@@ -1,6 +1,6 @@
 # ADR-0009: pnpm-versie vastleggen op pnpm 12
 
-- Status: voorgesteld
+- Status: besloten
 - Datum: 2026-10-16
 - Beslisser: Matthijs
 

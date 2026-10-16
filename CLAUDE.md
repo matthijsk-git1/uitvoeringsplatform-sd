@@ -50,3 +50,7 @@ TypeScript strict; geen `any` zonder reden in een commentaar.
 
 (Hier komen goedgekeurde lessen uit `docs/lessen/`, kort. Lessen die in een test geborgd
 zijn, gaan er elk kwartaal weer uit.)
+
+- Maak `pnpm-lock.yaml` met precies de pnpm uit `packageManager`, rechtstreeks gestart,
+  niet via de versiewissel van een oudere globale pnpm. Anders mist het env-document en
+  faalt CI op `--frozen-lockfile` (LES-0002; geborgd in `scripts/ci/lockfile-pnpm-versie.sh`).

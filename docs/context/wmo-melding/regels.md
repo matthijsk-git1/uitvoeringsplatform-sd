@@ -71,3 +71,29 @@ Code verwijst naar het regel-ID.
   melding-ID, oplopend (besluit Matthijs, 2026-10-16), zodat de volgorde altijd vastligt.
 - Golden cases: GC-009
 - Code: `apps/api/src/wmo-melding/domain/werkvoorraad-volgorde.ts`
+
+## R-004 Status van een melding
+
+- Bron: eigen productregel [P], geen wettelijke regel. De Wmo regelt geen statussen, alleen het
+  onderzoek binnen zes weken (B-001, art. 2.3.2 lid 1) [F]. De interne bronnen beschrijven geen
+  statusmodel voor de melding (I-002 noemt alleen fasen). Besluiten S1 t/m S5 (Matthijs,
+  2026-10-16), toelichting in `besluiten-statusmodel.md`.
+- Geldig: vanaf de start van de PoC; productregel, geen wettelijke ingangsdatum.
+- Regel:
+  - Een melding heeft precies één status: `nieuw`, `in behandeling` of `afgerond`. Een nieuwe
+    melding is `nieuw` (S2).
+  - De status staat los van de toewijzing; een `nieuw`e melding kan al toegewezen zijn (S1).
+  - Oppakken: `nieuw` wordt `in behandeling`. Alleen de consulent aan wie de melding is
+    toegewezen; anders weigeren zoals bij inzien (ADR-0015) (S3).
+  - Opnieuw oppakken van een melding `in behandeling` wijzigt niets en is geen fout (S4).
+  - `afgerond` is definitief; oppakken wordt geweigerd. De overgang naar `afgerond` is nog
+    niet gebouwd [Q].
+  - De werkvoorraad bevat alleen meldingen die niet `afgerond` zijn.
+  - De status verandert niets aan de onderzoekstermijn, de termijnstatus of de sortering
+    (R-001 t/m R-003) (S6).
+  - Een geslaagd oppakken en een geweigerde poging schrijven een auditregel (`oppakken`,
+    `oppakken geweigerd`) met doel `melding behandelen`; een statuswijziging en haar
+    auditregel gaan samen in één transactie (S5).
+- Golden cases: nog geen; concepten GC-012 t/m GC-015 staan in `besluiten-statusmodel.md` [Q].
+- Code: `apps/api/src/wmo-melding/domain/status.ts`, use case
+  `apps/api/src/wmo-melding/application/melding-oppakken.ts`

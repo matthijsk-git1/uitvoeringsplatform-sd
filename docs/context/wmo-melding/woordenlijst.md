@@ -16,4 +16,6 @@ Gebruik deze begrippen ook in code. Wijzigingen via een pull request met bron.
 | Teamleider | `Teamleider` | Medewerker met zicht op de werkvoorraad van een team. | Eigen definitie [P] |
 | Werkvoorraad | `Werkvoorraad` | De meldingen die aan een consulent of team zijn toegewezen en nog niet zijn afgerond. | Eigen definitie [P] |
 | Toewijzing | `Toewijzing` | De koppeling tussen een melding en de consulent die hem behandelt. Grondslag voor toegang. | Eigen definitie [P] |
+| Status | `Status` | Hoe ver de behandeling van een melding is: `nieuw`, `in behandeling` of `afgerond`. Staat los van de toewijzing. | Eigen definitie, R-004 [P] |
+| Oppakken | `pakOp` | Een consulent begint aan een aan hem of haar toegewezen melding: de status gaat van `nieuw` naar `in behandeling`. | Eigen definitie, R-004 [P] |
 | Peildatum | `peildatum` | De datum waarop een regel wordt toegepast. Altijd expliciet meegegeven. | Eigen definitie [P] |

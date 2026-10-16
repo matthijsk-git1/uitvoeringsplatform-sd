@@ -1,9 +1,9 @@
 # Statusmodel Wmo-melding: voorstel en besluiten
 
 Voorstel voor het statusmodel van een melding, nodig voor het scenario "Een consulent pakt een
-taak op" (`tests/specificaties/werkvoorraad.feature`). Stand 2026-10-16: voorstel, nog geen
-besluit genomen. Na akkoord gaat de regel als R-004 naar `regels.md` en de begrippen naar
-`woordenlijst.md`.
+taak op" (`tests/specificaties/werkvoorraad.feature`). Stand 2026-10-16: S1 t/m S5 besloten
+door Matthijs zoals voorgesteld. Verwerkt als R-004 in `regels.md` en in `woordenlijst.md`.
+De golden cases GC-012 t/m GC-015 zijn nog concepten.
 
 ## Wat de bronnen zeggen
 
@@ -72,7 +72,10 @@ besluit genomen. Na akkoord gaat de regel als R-004 naar `regels.md` en de begri
   staan en is het antwoord gewoon succesvol. Er wijzigt niets, dus er komt geen tweede
   auditregel `oppakken`.
 - Oppakken van een `afgerond`e melding wordt geweigerd: een conflict, geen 404, want de
-  consulent heeft wel toegang [P].
+  consulent heeft wel toegang [P]. Ook die poging krijgt een auditregel `oppakken geweigerd`,
+  net als een weigering omdat de melding niet is toegewezen.
+- Wijzigt de melding tussen lezen en schrijven (status of toewijzing), dan ook een conflict;
+  de statuswijziging en haar auditregel gaan in één transactie.
 - Alternatief: ook bij `in behandeling` weigeren. Dat geeft fouten bij dubbelklikken en
   opnieuw proberen na een netwerkfout, zonder dat het iets beschermt.
 
@@ -119,7 +122,9 @@ bestaande cases; jij beslist of ze erin komen.
   einde onderzoekstermijn blijft 2026-11-23, termijnstatus op 2026-11-16 blijft `let op`
   (S6; dezelfde data als het sorteerscenario).
 
-## Besluiten die Matthijs moet nemen
+## Besluiten
+
+Genomen op 2026-10-16: 1 t/m 4 zoals voorgesteld. Nog open: 5.
 
 1. S1: status los van toewijzing (voorstel) of één gecombineerd veld.
 2. S2: de drie statussen en hun namen; `afgerond` wel definiëren maar de overgang nog niet

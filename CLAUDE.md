@@ -72,7 +72,8 @@ TypeScript strict; geen `any` zonder reden in een commentaar.
   vereist een token uit de realm van een gemeente (ADR-0014); vereist de databasevariabelen,
   `KEYCLOAK_URL` en `API_AUDIENCE` in `.env`. Routes: `GET /ik`; `GET /werkvoorraad` en
   `GET /meldingen/:id` (consulent, alleen toegewezen meldingen, 404 bij weigeren, audit per
-  melding; optioneel `?peildatum=JJJJ-MM-DD`, ADR-0015)
+  melding; optioneel `?peildatum=JJJJ-MM-DD`, ADR-0015); `POST /meldingen/:id/oppakken`
+  (consulent, R-004; 404 zonder toewijzing, 409 als de melding niet meer kan worden opgepakt)
 - `pnpm --filter @uitvoeringsplatform/werkplek dev`: werkplek in de Vite-devserver
 - Dependencies toevoegen met pnpm 12.11.2 zelf, niet via de versiewissel (LES-0002)
 

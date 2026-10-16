@@ -8,6 +8,11 @@ stap() { echo; echo "== $1"; }
 stap "Bescherming van specificaties"
 bash scripts/ci/test-hook.sh
 
+if [ -f pnpm-lock.yaml ]; then
+  stap "Lockfile past bij packageManager"
+  bash scripts/ci/lockfile-pnpm-versie.sh
+fi
+
 stap "Lint"
 pnpm lint
 

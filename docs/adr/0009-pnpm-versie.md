@@ -75,6 +75,13 @@ Upgrade-afspraak [P]:
 - [Q] Een niet-officiele bron meldt dat een Dependabot-groep met `patterns: ["*"]` de
   cooldown omzeilt. Onze groep gebruikt `update-types` en geen `patterns`; we weten niet of
   die er ook onder valt.
+- Gevolg: pnpm 12 schrijft de vastgepinde versie in een apart env-document vooraan in
+  `pnpm-lock.yaml` (`packageManagerDependencies`) [F]. Bij het bijwerken van
+  `packageManager` maken we de lockfile opnieuw met die pnpm-versie zelf; zie LES-0002.
+  `scripts/ci/alles.sh` controleert dit.
+- [Q] Volgens de pnpm-documentatie rapporteren scanners die alleen het eerste document van
+  de lockfile lezen ten onrechte "geen dependencies". Leest Trivy (job `kwetsbaarheden`)
+  beide documenten? Zolang we geen dependencies hebben, maakt het niet uit; daarna wel.
 - [Q] SECURITY.md noemt voor 12.x geen einddatum. We weten dus niet hoe lang 12.x
   ondersteund blijft.
 - [Q] Werkt Dependabot het veld `packageManager` bij? Zo niet, dan houden we de versie zelf bij.

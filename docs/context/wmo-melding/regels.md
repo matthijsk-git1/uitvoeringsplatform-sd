@@ -18,8 +18,10 @@ Code verwijst naar het regel-ID.
     dag 0 (besluit B1).
   - Valt die dag op een zaterdag, zondag of algemeen erkende feestdag, dan eindigt de termijn
     op de eerstvolgende dag die dat niet is (Atw art. 1 lid 1; besluit B2). Feestdagen: Atw
-    art. 3 lid 1 en 2, plus de dagen die op grond van art. 3 lid 3 zijn gelijkgesteld (B-009,
-    review nodig).
+    art. 3 lid 1 en 2, plus de dagen die op grond van art. 3 lid 3 zijn gelijkgesteld (B-009).
+    De concrete datums staan in `feestdagen.md` (2026 en 2027 volledig). Valt een datum die de
+    regel moet beoordelen in een jaar dat de tabel niet volledig dekt, dan geeft de code een
+    fout in plaats van een einddatum.
   - De meldingsdatum is de kalenderdatum in Nederlandse tijd (Europe/Amsterdam) waarop de
     melding de gemeente bereikt, ongeacht het kanaal. Niet de datum van registratie en niet
     de datum waarop een contactmoment aan een werkproces wordt gekoppeld (besluit B4).
@@ -37,12 +39,13 @@ Code verwijst naar het regel-ID.
   - [Q] B3, opschorting: de Wmo regelt geen opschorting; de memorie van toelichting (B-008)
     noemt overleg en instemming met een langere duur. Voorlopig [P]: geen opschorting in het
     systeem; de wettelijke einddatum blijft altijd staan. Besluit nog open.
-  - [Q] Feestdagentabel: Atw art. 3 noemt de feestdagen, maar geen datums. Hemelvaart en
-    tweede Paas- en Pinksterdag hangen van Pasen af. Voordat R-001 gebouwd wordt, is een
-    tabel met concrete datums en een openbare bron nodig.
+  - [Q] Feestdagentabel 2028: de van Pasen afhankelijke dagen staan nog in geen officiële bron
+    (`feestdagen.md`). Voor 2026 en 2027 is de tabel volledig, met bron.
   - [Q] Startmoment bij een mondelinge of telefonische melding, en bij een melding die bij een
     partner van de gemeente binnenkomt, zoals een gebiedsteam (B-015).
 - Golden cases: GC-001, GC-002, GC-003 en GC-011
+- Code: `apps/api/src/wmo-melding/domain/onderzoekstermijn.ts`, `meldingsdatum.ts` (B4) en
+  `feestdagen.ts`
 
 ## R-002 Termijnrisico in de werkvoorraad
 
@@ -58,6 +61,7 @@ Code verwijst naar het regel-ID.
   [A].
 - De grenzen zijn een voorstel en worden later per gemeente configureerbaar binnen kaders.
 - Golden cases: GC-004 tot en met GC-008, en GC-010
+- Code: `apps/api/src/wmo-melding/domain/termijnstatus.ts`
 
 ## R-003 Sortering werkvoorraad
 
@@ -66,3 +70,4 @@ Code verwijst naar het regel-ID.
   gelijke einddatum op meldingsdatum, oudste eerst; bij gelijke einddatum en meldingsdatum op
   melding-ID, oplopend (besluit Matthijs, 2026-10-16), zodat de volgorde altijd vastligt.
 - Golden cases: GC-009
+- Code: `apps/api/src/wmo-melding/domain/werkvoorraad-volgorde.ts`

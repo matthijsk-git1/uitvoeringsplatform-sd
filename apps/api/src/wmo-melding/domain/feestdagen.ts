@@ -1,0 +1,71 @@
+import { type Kalenderdatum, jaar, kalenderdatum, weekdag } from './kalenderdatum.js';
+
+// Feestdagen voor de Algemene termijnenwet (R-001, besluit B2). Gelijk aan de tabel in
+// docs/context/wmo-melding/feestdagen.md; een test bewaakt dat. Wijzig tabel en code samen.
+// Bronnen: B-006 (Atw art. 3), B-009 (gelijkgestelde dagen), B-017 (Rijksoverheid, datums
+// 2026 en 2027), B-018 (Koningsdag).
+
+export interface Feestdag {
+  readonly naam: string;
+  readonly bronnen: readonly string[];
+}
+
+/** Alleen deze jaren zijn volledig gedekt; daarbuiten wordt niet gegokt. */
+export const GEDEKTE_JAREN: readonly number[] = [2026, 2027];
+
+const ATW_RIJKSOVERHEID = ['B-006', 'B-017'] as const;
+const KONINGSDAG = ['B-006', 'B-017', 'B-018'] as const;
+const GELIJKGESTELD = ['B-009'] as const;
+
+const tabel: readonly [string, string, readonly string[]][] = [
+  ['2026-01-01', 'Nieuwjaarsdag', ATW_RIJKSOVERHEID],
+  ['2026-01-02', 'Gelijkgesteld', GELIJKGESTELD],
+  ['2026-04-03', 'Goede Vrijdag', ATW_RIJKSOVERHEID],
+  ['2026-04-06', 'Tweede Paasdag', ATW_RIJKSOVERHEID],
+  ['2026-04-27', 'Koningsdag', KONINGSDAG],
+  ['2026-05-05', '5 mei', ATW_RIJKSOVERHEID],
+  ['2026-05-14', 'Hemelvaartsdag', ATW_RIJKSOVERHEID],
+  ['2026-05-15', 'Gelijkgesteld', GELIJKGESTELD],
+  ['2026-05-25', 'Tweede Pinksterdag', ATW_RIJKSOVERHEID],
+  ['2026-12-25', 'Eerste Kerstdag', ATW_RIJKSOVERHEID],
+  ['2026-12-26', 'Tweede Kerstdag', ATW_RIJKSOVERHEID],
+  ['2027-01-01', 'Nieuwjaarsdag', ATW_RIJKSOVERHEID],
+  ['2027-03-26', 'Goede Vrijdag', ATW_RIJKSOVERHEID],
+  ['2027-03-29', 'Tweede Paasdag', ATW_RIJKSOVERHEID],
+  ['2027-04-27', 'Koningsdag', KONINGSDAG],
+  ['2027-05-05', '5 mei', ATW_RIJKSOVERHEID],
+  ['2027-05-06', 'Hemelvaartsdag', ATW_RIJKSOVERHEID],
+  ['2027-05-07', 'Gelijkgesteld', GELIJKGESTELD],
+  ['2027-05-17', 'Tweede Pinksterdag', ATW_RIJKSOVERHEID],
+  ['2027-12-25', 'Eerste Kerstdag', ATW_RIJKSOVERHEID],
+  ['2027-12-26', 'Tweede Kerstdag', ATW_RIJKSOVERHEID],
+];
+
+export const FEESTDAGEN: ReadonlyMap<Kalenderdatum, Feestdag> = new Map(
+  tabel.map(([datum, naam, bronnen]) => [kalenderdatum(datum), { naam, bronnen }]),
+);
+
+export class BuitenFeestdagentabel extends Error {
+  constructor(readonly datum: Kalenderdatum) {
+    super(
+      `De feestdagentabel dekt ${jaar(datum)} niet volledig (datum ${datum}); ` +
+        'zie docs/context/wmo-melding/feestdagen.md. Er wordt geen einddatum gegokt.',
+    );
+    this.name = 'BuitenFeestdagentabel';
+  }
+}
+
+export type GeenWerkdag = { soort: 'zaterdag' } | { soort: 'zondag' } | { soort: 'feestdag'; naam: string };
+
+/** Waarom deze dag voor de Atw geen werkdag is, of null als het een gewone werkdag is. */
+export function geenWerkdagVolgensAtw(datum: Kalenderdatum): GeenWerkdag | null {
+  if (!GEDEKTE_JAREN.includes(jaar(datum))) {
+    throw new BuitenFeestdagentabel(datum);
+  }
+  const dag = weekdag(datum);
+  if (dag === 'zaterdag' || dag === 'zondag') {
+    return { soort: dag };
+  }
+  const feestdag = FEESTDAGEN.get(datum);
+  return feestdag ? { soort: 'feestdag', naam: feestdag.naam } : null;
+}

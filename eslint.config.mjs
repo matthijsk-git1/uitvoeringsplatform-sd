@@ -23,6 +23,8 @@ export default defineConfig(
   },
   {
     files: DOMEINLAAG,
+    // Tests naast de domeincode zijn geen domeincode; ze mogen vitest en node:fs gebruiken.
+    ignores: ['**/*.test.ts'],
     rules: {
       'no-restricted-imports': [
         'error',

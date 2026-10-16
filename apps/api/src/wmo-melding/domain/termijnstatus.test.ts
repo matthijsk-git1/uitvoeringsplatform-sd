@@ -1,0 +1,39 @@
+import { describe, expect, it } from 'vitest';
+import { kalenderdatum } from './kalenderdatum.js';
+import { bepaalOnderzoekstermijn } from './onderzoekstermijn.js';
+import { bepaalTermijnstatus } from './termijnstatus.js';
+
+const status = (meldingsdatum: string, peildatum: string) =>
+  bepaalTermijnstatus(bepaalOnderzoekstermijn(kalenderdatum(meldingsdatum)).einddatum, kalenderdatum(peildatum));
+
+// M-14 (7 oktober 2026) eindigt op woensdag 18 november 2026.
+describe('R-002 termijnstatus', () => {
+  it('GC-004: 15 dagen resterend is ruim', () => {
+    expect(status('2026-10-07', '2026-11-03')).toEqual({ regel: 'R-002', status: 'ruim', resterendeDagen: 15 });
+  });
+
+  it('GC-005: 14 dagen resterend is let op', () => {
+    expect(status('2026-10-07', '2026-11-04')).toEqual({ regel: 'R-002', status: 'let op', resterendeDagen: 14 });
+  });
+
+  it('GC-006: 1 dag resterend is let op', () => {
+    expect(status('2026-10-07', '2026-11-17')).toEqual({ regel: 'R-002', status: 'let op', resterendeDagen: 1 });
+  });
+
+  it('GC-007: op de einddatum is vandaag', () => {
+    expect(status('2026-10-07', '2026-11-18')).toEqual({ regel: 'R-002', status: 'vandaag', resterendeDagen: 0 });
+  });
+
+  it('GC-008: een dag na de einddatum is verstreken', () => {
+    expect(status('2026-10-07', '2026-11-19')).toEqual({ regel: 'R-002', status: 'verstreken', resterendeDagen: -1 });
+  });
+
+  it('GC-010: rekent met de verschoven einddatum (maandag 21 december 2026), niet met zaterdag 19 december', () => {
+    expect(status('2026-11-07', '2026-12-21')).toEqual({ regel: 'R-002', status: 'vandaag', resterendeDagen: 0 });
+  });
+
+  it('specificatie op peildatum 16 november 2026: M-3 let op, M-1 ruim', () => {
+    expect(status('2026-10-12', '2026-11-16').status).toBe('let op');
+    expect(status('2026-11-02', '2026-11-16').status).toBe('ruim');
+  });
+});

@@ -13,4 +13,4 @@ op basis van `0000-sjabloon.md`. Status: voorgesteld, besloten of vervangen.
 | [0006](0006-testarchitectuur.md) | Drie lagen en screenplay | besloten |
 | [0007](0007-design-system.md) | NL Design System, bron in de repository | besloten |
 | [0008](0008-git-platform.md) | GitHub, verhuisbaar ingericht | besloten |
-| [0009](0009-pnpm-versie.md) | pnpm 12, exact vastgelegd in packageManager | voorgesteld |
+| [0009](0009-pnpm-versie.md) | pnpm 12, exact vastgelegd in packageManager | besloten |

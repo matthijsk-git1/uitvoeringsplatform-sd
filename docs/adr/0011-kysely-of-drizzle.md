@@ -1,6 +1,6 @@
 # ADR-0011: Getypte SQL: Kysely of Drizzle
 
-- Status: voorgesteld
+- Status: besloten
 - Datum: 2026-10-16
 - Beslisser: Matthijs
 

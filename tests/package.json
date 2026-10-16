@@ -1,0 +1,20 @@
+{
+  "name": "@uitvoeringsplatform/acceptatietests",
+  "private": true,
+  "description": "Uitvoerbare specificaties: Cucumber met Serenity/JS, DSL en drivers (ADR-0006, ADR-0016).",
+  "type": "module",
+  "scripts": {
+    "acceptatie": "cucumber-js",
+    "typecheck": "tsc --noEmit"
+  },
+  "devDependencies": {
+    "@cucumber/cucumber": "^13.3.0",
+    "@serenity-js/assertions": "^3.49.0",
+    "@serenity-js/console-reporter": "^3.49.0",
+    "@serenity-js/core": "^3.49.0",
+    "@serenity-js/cucumber": "^3.49.0",
+    "@types/pg": "^8.23.1",
+    "kysely": "^0.29.6",
+    "pg": "^8.23.1"
+  }
+}

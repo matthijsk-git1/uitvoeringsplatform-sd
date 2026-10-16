@@ -16,6 +16,9 @@ fi
 stap "Lintregel domeinlaag"
 node scripts/ci/test-lintregel.mjs
 
+stap "Dekking van de scenario's"
+node tests/controleer-scenarios.ts
+
 stap "Lint"
 pnpm lint
 

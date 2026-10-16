@@ -68,3 +68,13 @@ jobs:
           docker run --rm -v "$PWD:/src:ro" aquasec/trivy:latest
           fs --scanners vuln,secret,misconfig --severity HIGH,CRITICAL
           --exit-code 1 /src
+
+  omgeving:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - name: Lokale omgeving starten en controleren
+        run: bash scripts/ci/test-omgeving.sh

@@ -3,10 +3,11 @@
 - Status: besloten
 - Datum: 2026-10-15
 - Beslisser: Matthijs
+- Herzien: 2026-10-16, context aangepast aan ADR-0013 (bronnen)
 
 ## Context
 
-GitHub heeft het grootste ecosysteem en de sterkste integratie met Claude Code, plus secret scanning, dependency-updates en kortlevende tokens via OIDC. GitHub valt onder Amerikaanse jurisdictie, wat schuurt met het soevereiniteitsverhaal. Voor een PoC met alleen synthetische data en openbare bronnen is dat acceptabel. [P]
+GitHub heeft het grootste ecosysteem en de sterkste integratie met Claude Code, plus secret scanning, dependency-updates en kortlevende tokens via OIDC. GitHub valt onder Amerikaanse jurisdictie, wat schuurt met het soevereiniteitsverhaal. Voor een PoC met alleen synthetische data, openbare bronnen en kennis uit interne documentatie in eigen woorden is dat acceptabel; interne documenten zelf komen niet in de repository (ADR-0013). [P]
 
 ## Besluit
 

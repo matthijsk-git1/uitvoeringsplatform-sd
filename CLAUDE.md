@@ -5,11 +5,18 @@ Eerste domein: Wmo. Alleen synthetische data. Elke gemeente heeft een eigen data
 
 ## Harde regels
 
-- Alleen openbare bronnen. Elke domeinregel verwijst naar een bron in
-  `docs/bronnen/bronregister.md`. Ontbreekt de bron: stop en meld het als [Q].
+- Elke domeinregel verwijst naar een bron in `docs/bronnen/bronregister.md`: een openbare
+  bron (`B-NNN`) of interne Centric-documentatie (`I-NNN`) (ADR-0013). Ontbreekt de bron:
+  stop en meld het als [Q].
+- Interne documenten komen nooit in de repository: geen kopieën, citaten,
+  schermafbeeldingen, datamodellen of broncode. Alleen de kennis eruit, in eigen woorden.
+  Je krijgt geen interne documenten; je werkt met wat in de repo staat.
+- Wat de wet eist, rust altijd op een openbare bron. Een `I-`bron alleen is genoeg voor
+  praktijk, randgevallen en productkeuzes, niet voor een wettelijke eis. Spreken bronnen
+  elkaar tegen: [Q].
 - Verzin geen wet, beleid of domeingedrag.
 - Labels in analyses en ADR's: [F] feit met bron, [P] voorstel, [A] aanname, [Q] open vraag.
-- Nooit echte persoonsgegevens. Alleen synthetische data en officiele test-BSN's.
+- Nooit echte persoonsgegevens of klantnamen. Alleen synthetische data en officiele test-BSN's.
 - Autorisatie altijd server-side. Elke query draagt tenantcontext; nooit een query zonder
   gemeente.
 - Elke raadpleging of wijziging van persoonsgegevens schrijft naar de audittrail.

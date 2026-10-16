@@ -1,10 +1,17 @@
 # Bronregister
 
 Elke domeinregel, elk begrip en elke golden case verwijst naar een bron in dit register.
-Alleen openbare bronnen. Geen interne documentatie, code, schermafbeeldingen of
-datamodellen van een bestaande leverancier.
+Er zijn twee soorten bronnen (ADR-0013):
+
+- `B-NNN`: openbare bronnen. Wat de wet eist, rust altijd op een openbare bron.
+- `I-NNN`: interne documentatie van Centric. Genoeg voor praktijk, randgevallen en
+  productkeuzes, niet voor een wettelijke eis. Het document zelf staat nooit in deze
+  repository; hier staat alleen waar het te vinden is en wat eruit is overgenomen, in eigen
+  woorden.
 
 Een bron zonder datum van verificatie geldt als niet geverifieerd.
+
+## Openbare bronnen
 
 | ID | Bron | Vindplaats | Versie | Geverifieerd op | Status |
 | --- | --- | --- | --- | --- | --- |
@@ -22,6 +29,15 @@ Een bron zonder datum van verificatie geldt als niet geverifieerd.
 | B-012 | CRvB 26 augustus 2020, melding is geen aanvraag | [ECLI:NL:CRVB:2020:2007](https://uitspraken.rechtspraak.nl/details?id=ECLI:NL:CRVB:2020:2007) | Uitspraak 2020-08-26 | 2026-10-16 | Voorstel uit bronnenonderzoek; review nodig |
 | B-013 | CRvB 2 februari 2023, ingebrekestelling vóór aanvraag te vroeg | [ECLI:NL:CRVB:2023:247](https://uitspraken.rechtspraak.nl/details?id=ECLI:NL:CRVB:2023:247) | Uitspraak 2023-02-02 | 2026-10-16 | Voorstel uit bronnenonderzoek; review nodig |
 | B-014 | CRvB 30 augustus 2011, Atw toegepast op beslistermijn van een college | [ECLI:NL:CRVB:2011:BR7002](https://uitspraken.rechtspraak.nl/details?id=ECLI:NL:CRVB:2011:BR7002) | Uitspraak 2011-08-30 | 2026-10-16 | Voorstel uit bronnenonderzoek; review nodig |
+
+## Interne bronnen
+
+Soort overname: wettelijk (het document noemt een wetsbron; die bron hoort dan ook als
+`B-`bron in dit register), productkeuze (een keuze van Centric), klantspecifiek of onduidelijk.
+
+| ID | Document | Vindplaats binnen Centric | Versie of datum | Gelezen door / op | Overgenomen, in eigen woorden | Soort |
+| --- | --- | --- | --- | --- | --- | --- |
+| | Nog geen interne bronnen | | | | | |
 
 ## Gebruikte artikelen
 

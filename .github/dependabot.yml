@@ -26,3 +26,8 @@ updates:
     directory: /infra/compose
     schedule:
       interval: weekly
+  # Het Trivy-image voor de job kwetsbaarheden (scripts/ci/kwetsbaarheden.sh).
+  - package-ecosystem: docker-compose
+    directory: /scripts/ci/trivy
+    schedule:
+      interval: weekly

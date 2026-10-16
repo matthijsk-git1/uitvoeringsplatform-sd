@@ -6,10 +6,8 @@ export const UITGEVOERD: readonly string[] = [
   'Een consulent ziet alleen de meldingen die aan haar zijn toegewezen',
   'Meldingen staan op volgorde van de onderzoekstermijn',
   'Een melding dicht bij het einde van de termijn krijgt een signaal',
+  'Een consulent pakt een taak op',
   'Een consulent van een andere gemeente ziet niets',
 ];
 
-export const UITGESTELD: Readonly<Record<string, string>> = {
-  'Een consulent pakt een taak op':
-    '[Q] statusmodel (begintoestand en overgangen naar "in behandeling") nog niet besloten in regels.md',
-};
+export const UITGESTELD: Readonly<Record<string, string>> = {};

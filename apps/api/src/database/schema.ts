@@ -1,4 +1,4 @@
-import type { Generated } from 'kysely';
+import type { ColumnType, Generated } from 'kysely';
 
 /** Databaseschema van een gemeentedatabase, met de hand bijgehouden (ADR-0011). */
 export interface Schema {
@@ -12,6 +12,8 @@ export interface MeldingTabel {
   meldingsdatum: string;
   /** Intern ID van de consulent, geen naam. */
   toegewezen_aan: string | null;
+  /** nieuw | in behandeling | afgerond (R-004); standaard nieuw, met een check in de database. */
+  status: ColumnType<string, string | undefined, string>;
 }
 
 /** Append-only; de app-rol heeft alleen SELECT en INSERT (ADR-0012). */

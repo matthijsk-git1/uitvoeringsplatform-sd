@@ -12,9 +12,9 @@ const daan = { id: 'u-daan', gemeente: vlietdorp };
 
 // Synthetische meldingen zoals in de specificatie.
 const meldingen: MeldingGegevens[] = [
-  { id: 'M-1', meldingsdatum: '2026-11-02', toegewezenAan: 'u-fatima' },
-  { id: 'M-2', meldingsdatum: '2026-11-02', toegewezenAan: 'u-daan' },
-  { id: 'M-3', meldingsdatum: '2026-10-12', toegewezenAan: 'u-fatima' },
+  { id: 'M-1', meldingsdatum: '2026-11-02', toegewezenAan: 'u-fatima', status: 'nieuw' },
+  { id: 'M-2', meldingsdatum: '2026-11-02', toegewezenAan: 'u-daan', status: 'nieuw' },
+  { id: 'M-3', meldingsdatum: '2026-10-12', toegewezenAan: 'u-fatima', status: 'in behandeling' },
 ];
 
 function opzet(extra: MeldingGegevens[] = []) {
@@ -65,6 +65,32 @@ describe('werkvoorraad bekijken', () => {
     );
   });
 
+  it('geeft per melding de status (R-004)', async () => {
+    const { werkvoorraad } = opzet();
+    const lijst = (await werkvoorraad.voor(fatima, kalenderdatum('2026-11-16'))).meldingen;
+    expect(lijst.map((m) => [m.id, m.status])).toEqual([
+      ['M-3', 'in behandeling'],
+      ['M-1', 'nieuw'],
+    ]);
+  });
+
+  it('een afgeronde melding staat niet in de werkvoorraad en krijgt geen auditregel (R-004, S2)', async () => {
+    const { werkvoorraad, audit } = opzet([{ id: 'M-5', meldingsdatum: '2026-10-05', toegewezenAan: 'u-fatima', status: 'afgerond' }]);
+    const lijst = (await werkvoorraad.voor(fatima, kalenderdatum('2026-11-16'))).meldingen;
+    expect(lijst.map((m) => m.id)).toEqual(['M-3', 'M-1']);
+    expect(audit.map((a) => a.regel.objectId)).not.toContain('M-5');
+  });
+
+  it('de status verandert de termijn niet: in behandeling en nieuw met dezelfde datum, dezelfde einddatum (S6)', async () => {
+    const { werkvoorraad } = opzet([{ id: 'M-6', meldingsdatum: '2026-10-12', toegewezenAan: 'u-fatima', status: 'nieuw' }]);
+    const lijst = (await werkvoorraad.voor(fatima, kalenderdatum('2026-11-16'))).meldingen;
+    const m3 = lijst.find((m) => m.id === 'M-3');
+    const m6 = lijst.find((m) => m.id === 'M-6');
+    expect([m3?.einddatum, m3?.termijnstatus]).toEqual(['2026-11-23', 'let op']);
+    expect([m6?.einddatum, m6?.termijnstatus]).toEqual(['2026-11-23', 'let op']);
+    expect(lijst.map((m) => m.id)).toEqual(['M-3', 'M-6', 'M-1']);
+  });
+
   it('gebruikt de klok als er geen peildatum is meegegeven', async () => {
     const { werkvoorraad } = opzet();
 
@@ -72,7 +98,7 @@ describe('werkvoorraad bekijken', () => {
   });
 
   it('een einde buiten de feestdagentabel: zonder einddatum en status, met uitleg, onderaan', async () => {
-    const { werkvoorraad } = opzet([{ id: 'M-9', meldingsdatum: '2027-11-25', toegewezenAan: 'u-fatima' }]);
+    const { werkvoorraad } = opzet([{ id: 'M-9', meldingsdatum: '2027-11-25', toegewezenAan: 'u-fatima', status: 'nieuw' }]);
 
     const lijst = (await werkvoorraad.voor(fatima, kalenderdatum('2026-11-16'))).meldingen;
 

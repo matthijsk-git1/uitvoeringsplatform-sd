@@ -5,6 +5,7 @@ import { vandaagInNederland } from '../klok.js';
 import { MeldingOpslag } from './adapters/database/melding-opslag.js';
 import { WerkvoorraadController } from './adapters/http/werkvoorraad.controller.js';
 import { MeldingInzien } from './application/melding-inzien.js';
+import { MeldingOppakken } from './application/melding-oppakken.js';
 import { WerkvoorraadBekijken } from './application/werkvoorraad-bekijken.js';
 
 // Koppelt de applicatielaag aan de adapters, met expliciete tokens (geen injectie op type).
@@ -21,6 +22,11 @@ import { WerkvoorraadBekijken } from './application/werkvoorraad-bekijken.js';
     {
       provide: MeldingInzien,
       useFactory: (opslag: MeldingOpslag, audit: Audittrail) => new MeldingInzien(opslag, audit, () => vandaagInNederland()),
+      inject: [MeldingOpslag, Audittrail],
+    },
+    {
+      provide: MeldingOppakken,
+      useFactory: (opslag: MeldingOpslag, audit: Audittrail) => new MeldingOppakken(opslag, opslag, audit),
       inject: [MeldingOpslag, Audittrail],
     },
   ],

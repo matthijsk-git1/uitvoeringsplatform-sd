@@ -18,7 +18,7 @@ import {
 
 interface Schema {
   melding: { id: string; meldingsdatum: string; toegewezen_aan: string | null };
-  audit: { actor: string; handeling: string; object_id: string; doel: string };
+  audit: { actor: string; handeling: string; object_id: string; doel: string; tijdstip: Date };
 }
 
 const databases = new Map<string, Kysely<Schema>>();
@@ -74,11 +74,11 @@ export class BeheerTestgegevensViaDeDatabase extends BeheerTestgegevens {
     const consulentId = await gebruikerId(gemeenteVan(consulent), gebruikersnaam(consulent));
     const rijen = await database(gemeentecode(gemeente))
       .selectFrom('audit')
-      .select(['object_id', 'handeling', 'doel'])
+      .select(['object_id', 'handeling', 'doel', 'tijdstip'])
       .where('actor', '=', consulentId)
       .execute();
     return rijen
       .filter((r) => isVanDitScenario(r.object_id))
-      .map((r) => ({ melding: idUitSpecificatie(r.object_id), handeling: r.handeling, doel: r.doel }));
+      .map((r) => ({ melding: idUitSpecificatie(r.object_id), handeling: r.handeling, doel: r.doel, tijdstip: r.tijdstip }));
   }
 }

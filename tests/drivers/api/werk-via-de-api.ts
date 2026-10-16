@@ -1,4 +1,4 @@
-import { type UitkomstInzien, WerkMetHetPlatform, type Werkvoorraadregel } from '../../dsl/poorten.ts';
+import { type UitkomstInzien, type UitkomstOppakken, WerkMetHetPlatform, type Werkvoorraadregel } from '../../dsl/poorten.ts';
 import { gebruikersnaam, gemeenteVan, idUitSpecificatie, isVanDitScenario, omgeving, uniekId } from '../context.ts';
 import { token } from './aanmelden.ts';
 
@@ -18,9 +18,9 @@ export class WerkMetHetPlatformViaDeApi extends WerkMetHetPlatform {
     this.#consulent = consulent;
   }
 
-  async #vraag(pad: string): Promise<Response> {
+  async #vraag(pad: string, method = 'GET'): Promise<Response> {
     const bearer = await token(gemeenteVan(this.#consulent), gebruikersnaam(this.#consulent));
-    return fetch(new URL(pad, omgeving('API_URL')), { headers: { authorization: `Bearer ${bearer}` } });
+    return fetch(new URL(pad, omgeving('API_URL')), { method, headers: { authorization: `Bearer ${bearer}` } });
   }
 
   async werkvoorraad(peildatum: string | undefined): Promise<readonly Werkvoorraadregel[]> {
@@ -38,5 +38,19 @@ export class WerkMetHetPlatformViaDeApi extends WerkMetHetPlatform {
     // 404 is weigeren (ADR-0015): onbekend in de eigen gemeente of niet toegewezen.
     if (antwoord.status === 404) return 'geweigerd';
     throw new Error(`GET /meldingen: onverwacht ${antwoord.status}`);
+  }
+
+  async pakOp(melding: string): Promise<UitkomstOppakken> {
+    const antwoord = await this.#vraag(`/meldingen/${encodeURIComponent(uniekId(melding))}/oppakken`, 'POST');
+    if (antwoord.status === 200) return 'opgepakt';
+    // 404: niet toegewezen of onbekend (ADR-0015); 409: kan niet meer worden opgepakt (R-004).
+    if (antwoord.status === 404 || antwoord.status === 409) return 'geweigerd';
+    throw new Error(`POST /meldingen/:id/oppakken: onverwacht ${antwoord.status}`);
+  }
+
+  async statusVan(melding: string): Promise<string> {
+    const antwoord = await this.#vraag(`/meldingen/${encodeURIComponent(uniekId(melding))}`);
+    if (antwoord.status !== 200) throw new Error(`GET /meldingen: ${antwoord.status}`);
+    return ((await antwoord.json()) as { status: string }).status;
   }
 }

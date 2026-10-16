@@ -39,7 +39,7 @@ describe('scheiding tussen gemeenten', () => {
 
     await opslag.opslaan(vlietdorp, { id, meldingsdatum: '2026-11-02', toegewezenAan: 'consulent-fatima' });
 
-    expect(await opslag.haal(vlietdorp, id)).toEqual({ id, meldingsdatum: '2026-11-02', toegewezenAan: 'consulent-fatima' });
+    expect(await opslag.haal(vlietdorp, id)).toEqual({ id, meldingsdatum: '2026-11-02', toegewezenAan: 'consulent-fatima', status: 'nieuw' });
     expect(await opslag.haal(heuvelstad, id)).toBeUndefined();
   });
 

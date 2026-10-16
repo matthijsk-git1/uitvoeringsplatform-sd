@@ -1,3 +1,5 @@
+import type { Insertable } from 'kysely';
+import type { AuditTabel } from '../database/schema.js';
 import type { GemeenteId } from '../gemeente/gemeente.js';
 import type { GemeenteDatabases } from '../gemeente/gemeente-databases.js';
 
@@ -8,6 +10,18 @@ export interface AuditRegel {
   objecttype: string;
   objectId: string;
   doel: string;
+}
+
+/** De rij voor de audittabel; ook gebruikt waar een wijziging en de auditregel samen in één transactie gaan. */
+export function auditrij(gemeente: GemeenteId, regel: AuditRegel): Insertable<AuditTabel> {
+  return {
+    gemeente,
+    actor: regel.actor,
+    handeling: regel.handeling,
+    objecttype: regel.objecttype,
+    object_id: regel.objectId,
+    doel: regel.doel,
+  };
 }
 
 /**
@@ -25,14 +39,7 @@ export class Audittrail {
     await this.#databases
       .voor(gemeente)
       .insertInto('audit')
-      .values({
-        gemeente,
-        actor: regel.actor,
-        handeling: regel.handeling,
-        objecttype: regel.objecttype,
-        object_id: regel.objectId,
-        doel: regel.doel,
-      })
+      .values(auditrij(gemeente, regel))
       .execute();
   }
 }

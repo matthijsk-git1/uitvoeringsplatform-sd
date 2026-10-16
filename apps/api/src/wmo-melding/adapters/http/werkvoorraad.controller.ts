@@ -1,8 +1,20 @@
-import { BadRequestException, Controller, Get, Inject, NotFoundException, Param, Query } from '@nestjs/common';
+import {
+  BadRequestException,
+  ConflictException,
+  Controller,
+  Get,
+  HttpCode,
+  Inject,
+  NotFoundException,
+  Param,
+  Post,
+  Query,
+} from '@nestjs/common';
 import { z } from 'zod';
 import { HuidigeGebruiker, Rollen } from '../../../authenticatie/decorators.js';
 import type { Gebruiker } from '../../../authenticatie/token-controle.js';
 import { MeldingInzien, MeldingNietGevonden } from '../../application/melding-inzien.js';
+import { MeldingOppakken, type Opgepakt, OppakkenNietMogelijk } from '../../application/melding-oppakken.js';
 import { type Werkvoorraad, WerkvoorraadBekijken } from '../../application/werkvoorraad-bekijken.js';
 import type { WerkvoorraadRegel } from '../../application/werkvoorraad-regel.js';
 import { type Kalenderdatum, kalenderdatum } from '../../domain/kalenderdatum.js';
@@ -13,6 +25,12 @@ const peildatumSchema = z
   .regex(/^\d{4}-\d{2}-\d{2}$/)
   .optional();
 const meldingIdSchema = z.string().regex(/^[A-Za-z0-9-]{1,64}$/);
+
+function leesMeldingId(waarde: unknown): string {
+  const uitkomst = meldingIdSchema.safeParse(waarde);
+  if (!uitkomst.success) throw new BadRequestException('Ongeldig melding-ID');
+  return uitkomst.data;
+}
 
 function leesPeildatum(waarde: unknown): Kalenderdatum | undefined {
   const uitkomst = peildatumSchema.safeParse(waarde);
@@ -25,12 +43,13 @@ function leesPeildatum(waarde: unknown): Kalenderdatum | undefined {
   }
 }
 
-/** Werkvoorraad en melding inzien (ADR-0015). Alleen consulenten; toegang via de toewijzing. */
+/** Werkvoorraad, melding inzien en oppakken (ADR-0015, R-004). Alleen consulenten; toegang via de toewijzing. */
 @Controller()
 export class WerkvoorraadController {
   constructor(
     @Inject(WerkvoorraadBekijken) private readonly werkvoorraad: WerkvoorraadBekijken,
     @Inject(MeldingInzien) private readonly melding: MeldingInzien,
+    @Inject(MeldingOppakken) private readonly oppakken: MeldingOppakken,
   ) {}
 
   @Get('werkvoorraad')
@@ -46,12 +65,26 @@ export class WerkvoorraadController {
     @Param('id') id: unknown,
     @Query('peildatum') peildatum: unknown,
   ): Promise<WerkvoorraadRegel> {
-    const meldingId = meldingIdSchema.safeParse(id);
-    if (!meldingId.success) throw new BadRequestException('Ongeldig melding-ID');
+    const meldingId = leesMeldingId(id);
     try {
-      return await this.melding.inzien(gebruiker, meldingId.data, leesPeildatum(peildatum));
+      return await this.melding.inzien(gebruiker, meldingId, leesPeildatum(peildatum));
     } catch (fout) {
       if (fout instanceof MeldingNietGevonden) throw new NotFoundException();
+      throw fout;
+    }
+  }
+
+  /** 404 als de melding niet aan jou is toegewezen (ADR-0015); 409 als hij niet meer kan worden opgepakt. */
+  @Post('meldingen/:id/oppakken')
+  @HttpCode(200)
+  @Rollen('consulent')
+  async pakOp(@HuidigeGebruiker() gebruiker: Gebruiker, @Param('id') id: unknown): Promise<Opgepakt> {
+    const meldingId = leesMeldingId(id);
+    try {
+      return await this.oppakken.pakOp(gebruiker, meldingId);
+    } catch (fout) {
+      if (fout instanceof MeldingNietGevonden) throw new NotFoundException();
+      if (fout instanceof OppakkenNietMogelijk) throw new ConflictException(fout.message);
       throw fout;
     }
   }

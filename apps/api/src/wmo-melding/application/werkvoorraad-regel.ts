@@ -1,14 +1,16 @@
 import { BuitenFeestdagentabel } from '../domain/feestdagen.js';
 import { type Kalenderdatum, jaar, kalenderdatum } from '../domain/kalenderdatum.js';
 import { bepaalOnderzoekstermijn } from '../domain/onderzoekstermijn.js';
+import type { Status } from '../domain/status.js';
 import { bepaalTermijnstatus, type Termijnstatus } from '../domain/termijnstatus.js';
 import { sorteerWerkvoorraad } from '../domain/werkvoorraad-volgorde.js';
 import type { MeldingGegevens } from './poorten.js';
 
-/** Een melding zoals de consulent hem ziet: R-001 (termijn) en R-002 (status) toegepast. */
+/** Een melding zoals de consulent hem ziet: R-001 (termijn), R-002 (termijnstatus) en R-004 (status). */
 export interface WerkvoorraadRegel {
   readonly id: string;
   readonly meldingsdatum: Kalenderdatum;
+  readonly status: Status;
   /** null als de feestdagentabel het jaar niet dekt (ADR-0015). */
   readonly einddatum: Kalenderdatum | null;
   readonly termijnstatus: Termijnstatus | null;
@@ -24,6 +26,7 @@ export function regelVoor(melding: MeldingGegevens, peildatum: Kalenderdatum): W
     return {
       id: melding.id,
       meldingsdatum,
+      status: melding.status,
       einddatum: termijn.einddatum,
       termijnstatus: status.status,
       resterendeDagen: status.resterendeDagen,
@@ -34,6 +37,7 @@ export function regelVoor(melding: MeldingGegevens, peildatum: Kalenderdatum): W
     return {
       id: melding.id,
       meldingsdatum,
+      status: melding.status,
       einddatum: null,
       termijnstatus: null,
       resterendeDagen: null,

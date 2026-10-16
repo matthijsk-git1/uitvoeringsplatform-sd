@@ -41,6 +41,8 @@ beforeAll(async () => {
   await opslag.opslaan(vlietdorp, { id: id('M-1'), meldingsdatum: '2026-11-02', toegewezenAan: fatima });
   await opslag.opslaan(vlietdorp, { id: id('M-2'), meldingsdatum: '2026-11-02', toegewezenAan: daan });
   await opslag.opslaan(vlietdorp, { id: id('M-3'), meldingsdatum: '2026-10-12', toegewezenAan: fatima });
+  await opslag.opslaan(vlietdorp, { id: id('M-4'), meldingsdatum: '2026-11-02', toegewezenAan: fatima });
+  await opslag.opslaan(vlietdorp, { id: id('M-5'), meldingsdatum: '2026-10-05', toegewezenAan: fatima, status: 'afgerond' });
   await opslag.opslaan(heuvelstad, { id: id('H-1'), meldingsdatum: '2026-11-04', toegewezenAan: iris });
 
   const module = await Test.createTestingModule({ imports: [AppModule] }).compile();
@@ -55,11 +57,13 @@ afterAll(async () => {
   await databases?.onModuleDestroy();
 });
 
-const vraag = async (pad: string, gebruiker?: string) =>
-  fetch(`${basis}${pad}`, gebruiker ? { headers: { authorization: `Bearer ${gebruikers[gebruiker]?.token ?? ''}` } } : undefined);
+const vraag = async (pad: string, gebruiker?: string, method = 'GET') =>
+  fetch(`${basis}${pad}`, { method, ...(gebruiker ? { headers: { authorization: `Bearer ${gebruikers[gebruiker]?.token ?? ''}` } } : {}) });
+const pakOp = async (melding: string, gebruiker?: string) => vraag(`/meldingen/${melding}/oppakken`, gebruiker, 'POST');
 
 interface Regel {
   id: string;
+  status: string;
   einddatum: string | null;
   termijnstatus: string | null;
   uitleg: string;
@@ -76,7 +80,13 @@ describe('GET /werkvoorraad', () => {
     expect(antwoord.status).toBe(200);
     const lichaam = (await antwoord.json()) as { peildatum: string; meldingen: Regel[] };
     expect(lichaam.peildatum).toBe('2026-11-16');
-    expect(vanDezeRun(lichaam.meldingen).map((m) => m.id)).toEqual([id('M-3'), id('M-1')]);
+    expect(vanDezeRun(lichaam.meldingen).map((m) => m.id)).toEqual([id('M-3'), id('M-1'), id('M-4')]);
+  });
+
+  it('een afgeronde melding (M-5) staat niet in de werkvoorraad', async () => {
+    const lichaam = (await (await vraag('/werkvoorraad?peildatum=2026-11-16', 'fatima')).json()) as { meldingen: Regel[] };
+
+    expect(lichaam.meldingen.map((m) => m.id)).not.toContain(id('M-5'));
   });
 
   it('M-3 heeft de termijnstatus let op, met als reden de onderzoekstermijn van zes weken', async () => {
@@ -150,5 +160,62 @@ describe('GET /meldingen/:id', () => {
 
   it('een ongeldig ID: 400', async () => {
     expect((await vraag('/meldingen/M-1;drop', 'fatima')).status).toBe(400);
+  });
+});
+
+describe('POST /meldingen/:id/oppakken', () => {
+  it('fatima pakt M-4 op: in behandeling, ook bij opnieuw inzien', async () => {
+    const antwoord = await pakOp(id('M-4'), 'fatima');
+
+    expect(antwoord.status).toBe(200);
+    expect(await antwoord.json()).toEqual({ id: id('M-4'), status: 'in behandeling' });
+    expect(((await (await vraag(`/meldingen/${id('M-4')}`, 'fatima')).json()) as Regel).status).toBe('in behandeling');
+  });
+
+  it('de audit van Vlietdorp heeft precies één regel oppakken, met doel en tijdstip, ook na opnieuw oppakken', async () => {
+    expect((await pakOp(id('M-4'), 'fatima')).status).toBe(200);
+
+    const regels = (await auditVan(vlietdorp, gebruikers['fatima']?.id ?? '')).filter((r) => r.object_id === id('M-4') && r.handeling === 'oppakken');
+    expect(regels).toHaveLength(1);
+    expect(regels[0]).toMatchObject({ doel: 'melding behandelen', gemeente: 'vlietdorp', objecttype: 'melding' });
+    expect(regels[0]?.tijdstip).toBeInstanceOf(Date);
+  });
+
+  it('een afgeronde melding: 409, status blijft afgerond', async () => {
+    expect((await pakOp(id('M-5'), 'fatima')).status).toBe(409);
+
+    const rij = await databases.voor(vlietdorp).selectFrom('melding').select('status').where('id', '=', id('M-5')).executeTakeFirst();
+    expect(rij?.status).toBe('afgerond');
+  });
+
+  it('zonder toewijzing (fatima pakt M-2 van daan op): 404, status blijft nieuw, geweigerd in de audit', async () => {
+    expect((await pakOp(id('M-2'), 'fatima')).status).toBe(404);
+
+    const rij = await databases.voor(vlietdorp).selectFrom('melding').select('status').where('id', '=', id('M-2')).executeTakeFirst();
+    expect(rij?.status).toBe('nieuw');
+    const regels = await auditVan(vlietdorp, gebruikers['fatima']?.id ?? '');
+    expect(regels.some((r) => r.object_id === id('M-2') && r.handeling === 'oppakken geweigerd')).toBe(true);
+  });
+
+  it('andere gemeente (iris pakt M-1 op): 404, geweigerd in Heuvelstad, niets in Vlietdorp', async () => {
+    const iris = gebruikers['iris']?.id ?? '';
+
+    expect((await pakOp(id('M-1'), 'iris')).status).toBe(404);
+
+    const inHeuvelstad = await auditVan(heuvelstad, iris);
+    expect(inHeuvelstad.map((r) => [r.object_id, r.handeling])).toContainEqual([id('M-1'), 'oppakken geweigerd']);
+    expect(await auditVan(vlietdorp, iris)).toEqual([]);
+  });
+
+  it('zonder token: 401', async () => {
+    expect((await pakOp(id('M-1'))).status).toBe(401);
+  });
+
+  it('verkeerde rol (tara is teamleider): 403', async () => {
+    expect((await pakOp(id('M-1'), 'tara')).status).toBe(403);
+  });
+
+  it('een ongeldig ID: 400', async () => {
+    expect((await pakOp('M-1;drop', 'fatima')).status).toBe(400);
   });
 });

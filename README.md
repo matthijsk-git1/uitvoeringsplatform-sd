@@ -7,12 +7,14 @@ bij twee fictieve gemeenten die volledig van elkaar gescheiden zijn.
 ## Herkomst en status
 
 - Gebouwd in eigen tijd, met eigen middelen en eigen accounts.
-- Uitsluitend op basis van openbare bronnen: wet- en regelgeving, iStandaarden, GEMMA,
-  NL Design System en VNG-publicaties. Elke bron staat in
-  [`docs/bronnen/bronregister.md`](docs/bronnen/bronregister.md).
-- Geen interne documentatie, broncode, schermafbeeldingen, datamodellen of klantgegevens
-  van een bestaande leverancier.
-- Uitsluitend synthetische gegevens. Nooit echte persoonsgegevens.
+- Gebaseerd op openbare bronnen (wet- en regelgeving, jurisprudentie, iStandaarden, GEMMA,
+  NL Design System en VNG-publicaties) en op kennis uit interne documentatie van Centric,
+  vertaald naar eigen woorden. Elke bron staat in
+  [`docs/bronnen/bronregister.md`](docs/bronnen/bronregister.md); interne bronnen hebben
+  een eigen nummering (ADR-0013).
+- Interne documenten, broncode, schermafbeeldingen en datamodellen van Centric staan niet in
+  deze repository. Wat de wet eist, rust altijd op een openbare bron.
+- Uitsluitend synthetische gegevens. Nooit echte persoonsgegevens of klantgegevens.
 - Bedoeld om als initiatief aan Centric aan te bieden.
 - Dit is een proof of concept, geen productiesysteem.
 

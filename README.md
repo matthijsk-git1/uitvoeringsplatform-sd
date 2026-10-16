@@ -6,7 +6,6 @@ bij twee fictieve gemeenten die volledig van elkaar gescheiden zijn.
 
 ## Herkomst en status
 
-- Gebouwd in eigen tijd, met eigen middelen en eigen accounts.
 - Gebaseerd op openbare bronnen (wet- en regelgeving, jurisprudentie, iStandaarden, GEMMA,
   NL Design System en VNG-publicaties) en op kennis uit interne documentatie van Centric,
   vertaald naar eigen woorden. Elke bron staat in

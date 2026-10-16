@@ -1,0 +1,25 @@
+#!/bin/bash
+# Alle controles die ook in de pipeline draaien (ADR-0008: logica in de repo, niet in Actions).
+set -euo pipefail
+cd "$(dirname "$0")/../.."
+
+stap() { echo; echo "== $1"; }
+
+stap "Bescherming van specificaties"
+bash scripts/ci/test-hook.sh
+
+stap "Lint"
+pnpm lint
+
+stap "Typecheck"
+pnpm typecheck
+
+stap "Tests"
+pnpm test
+
+if [ -f pnpm-lock.yaml ]; then
+  stap "Kwetsbaarheden in dependencies (hoog en kritiek)"
+  pnpm audit --audit-level high
+fi
+
+echo; echo "Alle controles groen."

@@ -1,0 +1,21 @@
+# ADR-0005: Infrastructure as code: OpenTofu
+
+- Status: besloten
+- Datum: 2026-10-15
+- Beslisser: Matthijs
+
+## Context
+
+De soevereiniteitsclaim is alleen te bewijzen als de hele omgeving in code staat. Opties: OpenTofu of Terraform. OpenTofu heeft een open licentie (MPL 2.0), valt onder de Linux Foundation, is een CNCF Sandbox-project en is een drop-in voor Terraform. Sinds versie 1.7 versleutelt OpenTofu state- en planbestanden client-side. [F]
+
+## Besluit
+
+OpenTofu voor het aanmaken van infrastructuur bij een hostingpartij. Kustomize en Flux voor wat er in het cluster draait. Policies met Kyverno of OPA; Checkov-scans op de IaC in de pipeline. Secrets nooit leesbaar in de repo (SOPS of externe secrets-manager). State versleuteld in eigen S3-compatibele opslag. Alleen functionaliteit die ook Terraform heeft, met één bewuste uitzondering: de state-versleuteling.
+
+Voor de PoC: week 1 docker compose; week 4 Kustomize en Flux op een lokaal cluster; OpenTofu pas bij echte hosting. Claude Code schrijft en reviewt IaC, maar krijgt nooit apply-rechten.
+
+## Gevolgen
+
+- Positief: open licentie, versleutelde state, reproduceerbare omgevingen, exit in het klein te bewijzen door weggooien en opnieuw opbouwen.
+- Negatief: terug naar Terraform kost één keer de state ontsleutelen.
+- Omkeerbaarheid: hoog.

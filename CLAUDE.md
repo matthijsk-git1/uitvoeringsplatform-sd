@@ -1,0 +1,52 @@
+# Uitvoeringsplatform sociaal domein (PoC)
+
+Proof of concept voor een multi-tenant uitvoeringsplatform voor het sociaal domein.
+Eerste domein: Wmo. Alleen synthetische data. Elke gemeente heeft een eigen database.
+
+## Harde regels
+
+- Alleen openbare bronnen. Elke domeinregel verwijst naar een bron in
+  `docs/bronnen/bronregister.md`. Ontbreekt de bron: stop en meld het als [Q].
+- Verzin geen wet, beleid of domeingedrag.
+- Labels in analyses en ADR's: [F] feit met bron, [P] voorstel, [A] aanname, [Q] open vraag.
+- Nooit echte persoonsgegevens. Alleen synthetische data en officiele test-BSN's.
+- Autorisatie altijd server-side. Elke query draagt tenantcontext; nooit een query zonder
+  gemeente.
+- Elke raadpleging of wijziging van persoonsgegevens schrijft naar de audittrail.
+- Alleen-lezen voor jou (een hook blokkeert schrijven):
+  - `tests/specificaties/`
+  - `docs/context/*/golden-cases/`
+  - `.claude/settings.json` en `.claude/hooks/`
+  Faalt een specificatie, dan pas je de code aan, nooit de specificatie. Denk je dat de
+  specificatie fout is: stop en leg het voor.
+- Geen nieuwe dependency zonder ADR.
+- Nooit deployen, `tofu apply` of `kubectl apply` naar iets buiten de lokale omgeving.
+- De domeinlaag (`*/domain/`) importeert geen NestJS, React of andere frameworks.
+
+## Werkwijze
+
+Verkennen -> plan -> tests eerst -> bouwen -> verifieren -> documenteren.
+
+- Bij alles wat een ADR raakt: eerst een plan, wachten op akkoord.
+- Kleine stappen, kleine commits, conventionele commitberichten.
+- Consequente ontwerpkeuze: ADR in `docs/adr/` (skill `adr`).
+- Opgeloste fout die een patroon, aanname of domeinmisverstand blootlegt: lesrecord in
+  `docs/lessen/` (skill `lesrecord`). Niet voor tikfouten.
+- Klaar is pas klaar als `pnpm controle` groen is.
+
+## Stack (ADR-0002)
+
+TypeScript, Node.js LTS, pnpm-monorepo, NestJS, Kysely of Drizzle (getypte SQL),
+Zod op elke grens, React met NL Design System, Vitest, Playwright, Serenity/JS.
+TypeScript strict; geen `any` zonder reden in een commentaar.
+
+## Commando's
+
+- `pnpm infra:up` / `pnpm infra:down`: lokale omgeving starten en weggooien
+- `pnpm controle`: alle controles die de pipeline ook draait
+- `pnpm test`: alle tests
+
+## Bekende valkuilen
+
+(Hier komen goedgekeurde lessen uit `docs/lessen/`, kort. Lessen die in een test geborgd
+zijn, gaan er elk kwartaal weer uit.)

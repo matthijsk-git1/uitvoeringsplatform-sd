@@ -1,0 +1,16 @@
+{
+  "name": "uitvoeringsplatform-sd",
+  "private": true,
+  "description": "PoC uitvoeringsplatform sociaal domein. Alleen synthetische data en openbare bronnen.",
+  "engines": {
+    "node": ">=22"
+  },
+  "scripts": {
+    "infra:up": "docker compose -f infra/compose/docker-compose.yml --env-file .env up -d --wait",
+    "infra:down": "docker compose -f infra/compose/docker-compose.yml --env-file .env down -v",
+    "lint": "pnpm -r --if-present run lint",
+    "typecheck": "pnpm -r --if-present run typecheck",
+    "test": "pnpm -r --if-present run test",
+    "controle": "bash scripts/ci/alles.sh"
+  }
+}

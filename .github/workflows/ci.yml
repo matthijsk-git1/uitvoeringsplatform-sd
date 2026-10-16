@@ -1,0 +1,66 @@
+# Dunne schil om scripts/ci/ (ADR-0008). Pin actions op een commit-SHA zodra de
+# repository bestaat; Dependabot houdt die pins daarna bij.
+name: ci
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  controles:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 10
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+
+      - name: Dependencies installeren
+        run: |
+          if [ -f pnpm-lock.yaml ]; then pnpm install --frozen-lockfile; else pnpm install; fi
+
+      - name: Controles
+        run: pnpm controle
+
+  geheimen:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: gitleaks/gitleaks-action@v2
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+
+  kwetsbaarheden:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Repository scannen op kwetsbaarheden, geheimen en misconfiguraties
+        # Pin het image op een digest (aquasec/trivy@sha256:...) zodra de repo bestaat.
+        run: >
+          docker run --rm -v "$PWD:/src:ro" aquasec/trivy:latest
+          fs --scanners vuln,secret,misconfig --severity HIGH,CRITICAL
+          --exit-code 1 /src

@@ -1,0 +1,40 @@
+# Lokale ontwikkelomgeving. Alleen synthetische data.
+# Alle poorten luisteren alleen op 127.0.0.1.
+name: uitvoeringsplatform-sd
+
+services:
+  postgres:
+    image: postgres:17
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: ${POSTGRES_ADMIN_USER:?zet POSTGRES_ADMIN_USER in .env}
+      POSTGRES_PASSWORD: ${POSTGRES_ADMIN_PASSWORD:?zet POSTGRES_ADMIN_PASSWORD in .env}
+      POSTGRES_DB: beheer
+      # Doorgegeven aan het init-script: per gemeente een eigen rol en database.
+      APP_VLIETDORP_PASSWORD: ${APP_VLIETDORP_PASSWORD:?zet APP_VLIETDORP_PASSWORD in .env}
+      APP_HEUVELSTAD_PASSWORD: ${APP_HEUVELSTAD_PASSWORD:?zet APP_HEUVELSTAD_PASSWORD in .env}
+    ports:
+      - "127.0.0.1:5432:5432"
+    volumes:
+      - postgres-data:/var/lib/postgresql/data
+      - ./init:/docker-entrypoint-initdb.d:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER} -d beheer"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+
+  keycloak:
+    # Pin bij de eerste start op een concrete versie en leg die vast in ADR-0004.
+    image: quay.io/keycloak/keycloak:${KEYCLOAK_VERSION:-latest}
+    command: ["start-dev"]
+    restart: unless-stopped
+    environment:
+      KC_BOOTSTRAP_ADMIN_USERNAME: ${KEYCLOAK_ADMIN_USER:?zet KEYCLOAK_ADMIN_USER in .env}
+      KC_BOOTSTRAP_ADMIN_PASSWORD: ${KEYCLOAK_ADMIN_PASSWORD:?zet KEYCLOAK_ADMIN_PASSWORD in .env}
+      KC_HEALTH_ENABLED: "true"
+    ports:
+      - "127.0.0.1:8080:8080"
+
+volumes:
+  postgres-data:

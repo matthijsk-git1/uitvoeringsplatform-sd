@@ -1,0 +1,23 @@
+---
+paths:
+  - "tests/**"
+  - "apps/**/*.test.ts"
+  - "apps/**/*.spec.ts"
+---
+
+# Testen
+
+- Scenario's in `tests/specificaties/` beschrijven handelingen en uitkomsten in domeintaal.
+  Nooit knoppen, velden, CSS-selectors, URL's of statuscodes.
+- Tasks en questions in `tests/dsl/` volgen het screenplay pattern en zijn vrij van
+  browser- en HTTP-details.
+- Alle browser- en HTTP-details zitten alleen in `tests/drivers/`.
+- Geselecteerde kernhandelingen moeten via de browser- en de API-driver werken.
+  Heeft de API-driver meerdere aanroepen of rekenwerk nodig voor wat de werkplek in een
+  klik doet, dan zit er logica in de frontend: maak er een use case in de backend van.
+- Browserdrivers lokaliseren op rol en toegankelijke naam. Test-id's alleen als laatste
+  redmiddel.
+- Testdata alleen synthetisch, via data-builders. Nooit geanonimiseerde echte data.
+- Datums in tests altijd expliciet (peildatum), nooit de systeemklok.
+- Een falende test die vaker faalt zonder codewijziging is flaky: meld het, niet opnieuw
+  draaien tot groen.

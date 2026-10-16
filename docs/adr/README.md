@@ -1,0 +1,15 @@
+# Architectuurbesluiten
+
+Elk consequent ontwerpbesluit krijgt een ADR. Nieuwe ADR's maak je met de skill `adr`
+op basis van `0000-sjabloon.md`. Status: voorgesteld, besloten of vervangen.
+
+| ADR | Onderwerp | Status |
+| --- | --- | --- |
+| [0001](0001-architectuurstijl.md) | Modulaire monoliet met hexagonale grenzen | besloten |
+| [0002](0002-stack.md) | TypeScript met NestJS | besloten |
+| [0003](0003-tenancy.md) | Database per gemeente, als hypothese | besloten |
+| [0004](0004-identiteit.md) | Keycloak lokaal, gemeente en rollen in het token | besloten |
+| [0005](0005-infrastructure-as-code.md) | OpenTofu | besloten |
+| [0006](0006-testarchitectuur.md) | Drie lagen en screenplay | besloten |
+| [0007](0007-design-system.md) | NL Design System, bron in de repository | besloten |
+| [0008](0008-git-platform.md) | GitHub, verhuisbaar ingericht | besloten |

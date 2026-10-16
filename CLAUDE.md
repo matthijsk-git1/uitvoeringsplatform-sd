@@ -54,7 +54,10 @@ TypeScript strict; geen `any` zonder reden in een commentaar.
 - `pnpm controle`: alle controles die de pipeline ook draait, behalve de omgevingstest
 - `pnpm controle:omgeving`: start postgres en Keycloak met wegwerpwachtwoorden, controleert
   gezondheid en de scheiding tussen gemeenten, draait de migraties en de integratietests van de
-  API, en ruimt op (CI-job `omgeving`; vereist Docker en `pnpm install`)
+  API, start de gebouwde API en voert de specificaties uit (Cucumber en Serenity/JS,
+  ADR-0016), en ruimt op (CI-job `omgeving`; vereist Docker en `pnpm install`)
+- `tests/scenarios.ts`: elk scenario uit `tests/specificaties/` staat erin, uitgevoerd of
+  uitgesteld met reden; `pnpm controle` bewaakt dat
 - `pnpm test`: alle unittests (zonder database)
 - `pnpm --filter @uitvoeringsplatform/api migreer`: migraties per gemeente als beheerrol
   (ADR-0012); leest `.env` (`DB_HOST`, `DB_PORT`, `GEMEENTEN`, `APP_<NAAM>_PASSWORD`,

@@ -27,7 +27,9 @@ dc() {
   docker compose -p "$project" --env-file "$envbestand" \
     -f infra/compose/docker-compose.yml -f scripts/ci/omgeving-test.override.yml "$@"
 }
+api_pid=""
 opruimen() {
+  [ -n "$api_pid" ] && kill "$api_pid" >/dev/null 2>&1
   dc down -v --remove-orphans >/dev/null 2>&1
   rm -f "$envbestand"
 }
@@ -99,5 +101,26 @@ export KEYCLOAK_URL="http://127.0.0.1:$kc_poort" API_AUDIENCE=uitvoeringsplatfor
 
 if pnpm --silent --filter @uitvoeringsplatform/api migreer; then ok "migraties in elke gemeente"; else nok "migraties in elke gemeente"; fi
 if pnpm --silent --filter @uitvoeringsplatform/api test:integratie; then ok "integratietests API"; else nok "integratietests API"; fi
+
+# Acceptatietests: de goedgekeurde specificaties tegen de gebouwde API (ADR-0016).
+api_poort=$(node -e "const s=require('net').createServer().listen(0,'127.0.0.1',()=>{console.log(s.address().port);s.close()})")
+if pnpm --silent --filter @uitvoeringsplatform/api build; then
+  HOST=127.0.0.1 PORT="$api_poort" node apps/api/dist/main.js >"$envbestand.api.log" 2>&1 &
+  api_pid=$!
+  if curl -s -o /dev/null --retry 30 --retry-connrefused --retry-delay 1 "http://127.0.0.1:$api_poort/health"; then
+    export API_URL="http://127.0.0.1:$api_poort"
+    if pnpm --silent --filter @uitvoeringsplatform/acceptatietests acceptatie; then
+      ok "acceptatietests (specificaties)"
+    else
+      nok "acceptatietests (specificaties)"
+    fi
+  else
+    nok "API start voor de acceptatietests"
+    tail -20 "$envbestand.api.log"
+  fi
+  rm -f "$envbestand.api.log"
+else
+  nok "API bouwen voor de acceptatietests"
+fi
 
 exit $fout

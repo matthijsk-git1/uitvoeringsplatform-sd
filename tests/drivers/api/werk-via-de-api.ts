@@ -1,0 +1,42 @@
+import { type UitkomstInzien, WerkMetHetPlatform, type Werkvoorraadregel } from '../../dsl/poorten.ts';
+import { gebruikersnaam, gemeenteVan, idUitSpecificatie, isVanDitScenario, omgeving, uniekId } from '../context.ts';
+import { token } from './aanmelden.ts';
+
+// API-driver (ADR-0016): alle HTTP-details staan hier, niet in de DSL.
+
+interface ApiRegel {
+  id: string;
+  termijnstatus: string | null;
+  uitleg: string;
+}
+
+export class WerkMetHetPlatformViaDeApi extends WerkMetHetPlatform {
+  readonly #consulent: string;
+
+  constructor(consulent: string) {
+    super();
+    this.#consulent = consulent;
+  }
+
+  async #vraag(pad: string): Promise<Response> {
+    const bearer = await token(gemeenteVan(this.#consulent), gebruikersnaam(this.#consulent));
+    return fetch(new URL(pad, omgeving('API_URL')), { headers: { authorization: `Bearer ${bearer}` } });
+  }
+
+  async werkvoorraad(peildatum: string | undefined): Promise<readonly Werkvoorraadregel[]> {
+    const antwoord = await this.#vraag(peildatum ? `/werkvoorraad?peildatum=${peildatum}` : '/werkvoorraad');
+    if (antwoord.status !== 200) throw new Error(`GET /werkvoorraad: ${antwoord.status}`);
+    const { meldingen } = (await antwoord.json()) as { meldingen: ApiRegel[] };
+    return meldingen
+      .filter((m) => isVanDitScenario(m.id))
+      .map((m) => ({ melding: idUitSpecificatie(m.id), termijnstatus: m.termijnstatus, uitleg: m.uitleg }));
+  }
+
+  async bekijkMelding(melding: string): Promise<UitkomstInzien> {
+    const antwoord = await this.#vraag(`/meldingen/${encodeURIComponent(uniekId(melding))}`);
+    if (antwoord.status === 200) return 'getoond';
+    // 404 is weigeren (ADR-0015): onbekend in de eigen gemeente of niet toegewezen.
+    if (antwoord.status === 404) return 'geweigerd';
+    throw new Error(`GET /meldingen: onverwacht ${antwoord.status}`);
+  }
+}

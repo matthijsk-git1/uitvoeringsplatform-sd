@@ -38,7 +38,7 @@ Stoppen en alles weggooien: `pnpm infra:down`.
 | `apps/` | `api` (NestJS, health-check op `/health`) en `werkplek` (React met NL Design System) |
 | `packages/` | Gedeelde code, waaronder het design system |
 | `tests/specificaties/` | Gherkin-scenario's. Alleen door mensen te wijzigen |
-| `tests/dsl/`, `tests/drivers/` | Screenplay-taal en de browser- en API-driver |
+| `tests/dsl/`, `tests/drivers/` | Screenplay-taal (Serenity/JS) en de drivers: nu API en database, later de browser |
 | `infra/` | Lokale omgeving, Kubernetes-manifests en GitOps |
 | `docs/adr/` | Architectuurbesluiten |
 | `docs/context/` | Kennis per bounded context: woordenlijst, regels, golden cases |

@@ -2,3 +2,11 @@ packages:
   - "apps/*"
   - "packages/*"
   - "tests"
+
+# Uitzonderingen op pnpm audit. Alleen met reden en herzieningsdatum; zie ADR-0016.
+audit:
+  ignore:
+    # braces <=3.0.3 (high, DoS bij diep geneste glob-patronen), alleen in tests/ via
+    # @serenity-js/core > fast-glob > micromatch. Geen patch beschikbaar (2026-10-16). Patronen
+    # komen niet van buiten. Herzien zodra er een patch is, uiterlijk 2027-01-16.
+    - GHSA-vfj7-8cjw-p6xm

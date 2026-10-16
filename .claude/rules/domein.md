@@ -9,8 +9,10 @@ paths:
 - De domeinlaag importeert geen NestJS, database-, HTTP- of UI-code.
 - Gebruik de begrippen uit `docs/context/<context>/woordenlijst.md`, ook in code.
   Een melding is geen aanvraag.
-- Elke regel heeft een bron (wetsartikel of beleidsregel) en een geldigheidsperiode.
-  Zet de bronverwijzing in een commentaar bij de regel.
+- Elke regel heeft een bron uit `docs/bronnen/bronregister.md` en een geldigheidsperiode
+  (ADR-0013): een `B-`bron (wetsartikel, beleidsregel, jurisprudentie) voor wat de wet eist;
+  een `I-`bron of een eigen productregel met [P] voor praktijk en productkeuzes. Zet het
+  regel-ID en de bron-ID in een commentaar bij de regel.
 - Regels zijn deterministisch en uitlegbaar: een functie geeft een uitkomst plus de
   reden (welke regel, welk feit).
 - Tijd komt binnen als parameter (peildatum). De domeinlaag leest nooit zelf de klok.

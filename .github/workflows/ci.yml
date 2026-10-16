@@ -1,5 +1,6 @@
 # Dunne schil om scripts/ci/ (ADR-0008). Actions staan op een commit-SHA met de versie als
-# commentaar; Dependabot houdt die pins bij.
+# commentaar; Dependabot houdt die pins bij. De runner staat vast op ubuntu-24.04; overstappen
+# naar een nieuwe Ubuntu gebeurt bewust, in een eigen pull request.
 name: ci
 
 on:
@@ -11,12 +12,14 @@ permissions:
   contents: read
 
 concurrency:
-  group: ci-${{ github.ref }}
+  # Pull requests: een nieuwe push breekt de vorige run af. main: elke commit een eigen,
+  # volledige run, zodat snel achter elkaar mergen geen run halverwege annuleert.
+  group: ci-${{ github.event_name == 'pull_request' && github.ref || github.sha }}
   cancel-in-progress: true
 
 jobs:
   controles:
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     timeout-minutes: 20
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -40,7 +43,7 @@ jobs:
         run: pnpm controle
 
   geheimen:
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     timeout-minutes: 10
     # gitleaks-action leest bij een pull_request de commits van de PR via de API.
     permissions:
@@ -56,7 +59,7 @@ jobs:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
 
   kwetsbaarheden:
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     timeout-minutes: 10
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -66,7 +69,7 @@ jobs:
         run: bash scripts/ci/kwetsbaarheden.sh
 
   omgeving:
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     timeout-minutes: 15
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1

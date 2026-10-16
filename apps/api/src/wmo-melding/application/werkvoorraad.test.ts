@@ -1,0 +1,112 @@
+import { describe, expect, it } from 'vitest';
+import type { AuditRegel } from '../../audit/audittrail.js';
+import { type GemeenteId, parseGemeente } from '../../gemeente/gemeente.js';
+import { kalenderdatum } from '../domain/kalenderdatum.js';
+import { MeldingInzien, MeldingNietGevonden } from './melding-inzien.js';
+import type { MeldingGegevens } from './poorten.js';
+import { WerkvoorraadBekijken } from './werkvoorraad-bekijken.js';
+
+const vlietdorp = parseGemeente('vlietdorp', ['vlietdorp']);
+const fatima = { id: 'u-fatima', gemeente: vlietdorp };
+const daan = { id: 'u-daan', gemeente: vlietdorp };
+
+// Synthetische meldingen zoals in de specificatie.
+const meldingen: MeldingGegevens[] = [
+  { id: 'M-1', meldingsdatum: '2026-11-02', toegewezenAan: 'u-fatima' },
+  { id: 'M-2', meldingsdatum: '2026-11-02', toegewezenAan: 'u-daan' },
+  { id: 'M-3', meldingsdatum: '2026-10-12', toegewezenAan: 'u-fatima' },
+];
+
+function opzet(extra: MeldingGegevens[] = []) {
+  const alle = [...meldingen, ...extra];
+  const audit: { gemeente: GemeenteId; regel: AuditRegel }[] = [];
+  const lezer = {
+    toegewezenAan: async (_gemeente: GemeenteId, consulent: string) => alle.filter((m) => m.toegewezenAan === consulent),
+    haal: async (_gemeente: GemeenteId, id: string) => alle.find((m) => m.id === id),
+  };
+  const schrijver = { schrijf: async (gemeente: GemeenteId, regel: AuditRegel) => void audit.push({ gemeente, regel }) };
+  const vandaag = () => kalenderdatum('2026-11-16');
+  return {
+    audit,
+    werkvoorraad: new WerkvoorraadBekijken(lezer, schrijver, vandaag),
+    inzien: new MeldingInzien(lezer, schrijver, vandaag),
+  };
+}
+
+describe('werkvoorraad bekijken', () => {
+  it('toont alleen de meldingen die aan de consulent zijn toegewezen, M-3 boven M-1', async () => {
+    const { werkvoorraad } = opzet();
+
+    const uitkomst = await werkvoorraad.voor(fatima, kalenderdatum('2026-11-16'));
+
+    expect(uitkomst.peildatum).toBe('2026-11-16');
+    expect(uitkomst.meldingen.map((m) => m.id)).toEqual(['M-3', 'M-1']);
+  });
+
+  it('geeft per melding einddatum, termijnstatus en uitleg (R-001, R-002)', async () => {
+    const { werkvoorraad } = opzet();
+
+    const [m3] = (await werkvoorraad.voor(fatima, kalenderdatum('2026-11-16'))).meldingen;
+
+    expect(m3).toMatchObject({ id: 'M-3', meldingsdatum: '2026-10-12', einddatum: '2026-11-23', termijnstatus: 'let op', resterendeDagen: 7 });
+    expect(m3?.uitleg).toContain('zes weken na de melding van 12 oktober 2026');
+  });
+
+  it('schrijft een auditregel per getoonde melding, in de eigen gemeente, met doel', async () => {
+    const { werkvoorraad, audit } = opzet();
+
+    await werkvoorraad.voor(fatima, kalenderdatum('2026-11-16'));
+
+    expect(audit).toEqual(
+      ['M-3', 'M-1'].map((id) => ({
+        gemeente: 'vlietdorp',
+        regel: { actor: 'u-fatima', handeling: 'raadplegen', objecttype: 'melding', objectId: id, doel: 'werkvoorraad bekijken' },
+      })),
+    );
+  });
+
+  it('gebruikt de klok als er geen peildatum is meegegeven', async () => {
+    const { werkvoorraad } = opzet();
+
+    expect((await werkvoorraad.voor(daan)).peildatum).toBe('2026-11-16');
+  });
+
+  it('een einde buiten de feestdagentabel: zonder einddatum en status, met uitleg, onderaan', async () => {
+    const { werkvoorraad } = opzet([{ id: 'M-9', meldingsdatum: '2027-11-25', toegewezenAan: 'u-fatima' }]);
+
+    const lijst = (await werkvoorraad.voor(fatima, kalenderdatum('2026-11-16'))).meldingen;
+
+    expect(lijst.map((m) => m.id)).toEqual(['M-3', 'M-1', 'M-9']);
+    expect(lijst[2]).toMatchObject({ einddatum: null, termijnstatus: null, resterendeDagen: null });
+    expect(lijst[2]?.uitleg).toContain('2028');
+  });
+});
+
+describe('melding inzien', () => {
+  it('een toegewezen melding: de gegevens en een auditregel met doel melding inzien', async () => {
+    const { inzien, audit } = opzet();
+
+    const melding = await inzien.inzien(fatima, 'M-1', kalenderdatum('2026-11-16'));
+
+    expect(melding).toMatchObject({ id: 'M-1', einddatum: '2026-12-14', termijnstatus: 'ruim' });
+    expect(audit).toEqual([
+      { gemeente: 'vlietdorp', regel: { actor: 'u-fatima', handeling: 'raadplegen', objecttype: 'melding', objectId: 'M-1', doel: 'melding inzien' } },
+    ]);
+  });
+
+  it('een melding van een collega: geweigerd, met een auditregel raadplegen geweigerd', async () => {
+    const { inzien, audit } = opzet();
+
+    await expect(inzien.inzien(fatima, 'M-2')).rejects.toBeInstanceOf(MeldingNietGevonden);
+    expect(audit).toEqual([
+      { gemeente: 'vlietdorp', regel: { actor: 'u-fatima', handeling: 'raadplegen geweigerd', objecttype: 'melding', objectId: 'M-2', doel: 'melding inzien' } },
+    ]);
+  });
+
+  it('een onbekende melding: hetzelfde antwoord, ook met een auditregel', async () => {
+    const { inzien, audit } = opzet();
+
+    await expect(inzien.inzien(fatima, 'M-404')).rejects.toBeInstanceOf(MeldingNietGevonden);
+    expect(audit.map((a) => a.regel.handeling)).toEqual(['raadplegen geweigerd']);
+  });
+});

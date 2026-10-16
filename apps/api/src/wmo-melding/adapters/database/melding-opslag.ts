@@ -29,4 +29,15 @@ export class MeldingOpslag {
     const rij = await this.#databases.voor(gemeente).selectFrom('melding').selectAll().where('id', '=', id).executeTakeFirst();
     return rij && { id: rij.id, meldingsdatum: rij.meldingsdatum, toegewezenAan: rij.toegewezen_aan };
   }
+
+  /** De meldingen die aan deze consulent zijn toegewezen, in de database van de eigen gemeente. */
+  async toegewezenAan(gemeente: GemeenteId, consulentId: string): Promise<MeldingRecord[]> {
+    const rijen = await this.#databases
+      .voor(gemeente)
+      .selectFrom('melding')
+      .selectAll()
+      .where('toegewezen_aan', '=', consulentId)
+      .execute();
+    return rijen.map((rij) => ({ id: rij.id, meldingsdatum: rij.meldingsdatum, toegewezenAan: rij.toegewezen_aan }));
+  }
 }

@@ -4,6 +4,9 @@ Bij GC-001 tot en met GC-011. Alle datums nagerekend (weekdag erbij).
 
 ## Besluiten die Matthijs moet nemen
 
+Stand 2026-10-16: B1, B2 en B4 genomen zoals voorgesteld; B3 nog open. Derde sorteersleutel
+voor R-003: melding-ID (twijfel 1). Verwerkt in `regels.md`.
+
 De cases gaan uit van het voorstel hieronder. Kies je anders, dan veranderen de verwachte
 uitkomsten; zie per besluit welke cases.
 

@@ -14,3 +14,5 @@ op basis van `0000-sjabloon.md`. Status: voorgesteld, besloten of vervangen.
 | [0007](0007-design-system.md) | NL Design System, bron in de repository | besloten |
 | [0008](0008-git-platform.md) | GitHub, verhuisbaar ingericht | besloten |
 | [0009](0009-pnpm-versie.md) | pnpm 12, exact vastgelegd in packageManager | besloten |
+| [0010](0010-lint-en-build-tooling.md) | ESLint, TypeScript 6.0 en Vite | besloten |
+| [0011](0011-kysely-of-drizzle.md) | Getypte SQL: Kysely of Drizzle | voorgesteld |

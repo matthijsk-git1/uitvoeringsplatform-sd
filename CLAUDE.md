@@ -32,18 +32,21 @@ Verkennen -> plan -> tests eerst -> bouwen -> verifieren -> documenteren.
 - Consequente ontwerpkeuze: ADR in `docs/adr/` (skill `adr`).
 - Opgeloste fout die een patroon, aanname of domeinmisverstand blootlegt: lesrecord in
   `docs/lessen/` (skill `lesrecord`). Niet voor tikfouten.
-- Klaar is pas klaar als `pnpm controle` groen is.
+- Klaar is pas klaar als `pnpm controle` groen is. Raakt de wijziging `infra/compose/` of
+  `scripts/ci/test-omgeving.sh`, dan ook `pnpm controle:omgeving` (vereist Docker).
 
 ## Stack (ADR-0002)
 
-TypeScript, Node.js LTS, pnpm-monorepo, NestJS, Kysely of Drizzle (getypte SQL),
+TypeScript, Node.js LTS, pnpm-monorepo, NestJS, Kysely (getypte SQL, ADR-0011),
 Zod op elke grens, React met NL Design System, Vitest, Playwright, Serenity/JS.
 TypeScript strict; geen `any` zonder reden in een commentaar.
 
 ## Commando's
 
 - `pnpm infra:up` / `pnpm infra:down`: lokale omgeving starten en weggooien
-- `pnpm controle`: alle controles die de pipeline ook draait
+- `pnpm controle`: alle controles die de pipeline ook draait, behalve de omgevingstest
+- `pnpm controle:omgeving`: start postgres en Keycloak met wegwerpwachtwoorden, controleert
+  gezondheid en de scheiding tussen gemeenten, en ruimt op (CI-job `omgeving`; vereist Docker)
 - `pnpm test`: alle tests
 - `pnpm lint` / `pnpm typecheck` / `pnpm build`: lint (root, één config), typecheck en build
   van alle pakketten

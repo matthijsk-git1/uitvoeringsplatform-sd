@@ -1,0 +1,89 @@
+#!/bin/bash
+# Start de lokale omgeving (infra/compose) met wegwerpwachtwoorden en controleert dat die werkt:
+# postgres en Keycloak gezond, een database per gemeente, en geen toegang van de ene gemeente
+# tot de database van de andere (ADR-0003). Ruimt altijd op. Vereist Docker.
+set -uo pipefail
+cd "$(dirname "$0")/../.."
+
+if ! docker info >/dev/null 2>&1; then
+  echo "FOUT: Docker draait niet; deze controle heeft Docker nodig."
+  exit 1
+fi
+
+project="sd-omgeving-$$"
+envbestand=$(mktemp)
+wachtwoord() { openssl rand -hex 16; }
+cat >"$envbestand" <<EOT
+POSTGRES_ADMIN_USER=beheerder
+POSTGRES_ADMIN_PASSWORD=$(wachtwoord)
+APP_VLIETDORP_PASSWORD=$(wachtwoord)
+APP_HEUVELSTAD_PASSWORD=$(wachtwoord)
+KEYCLOAK_ADMIN_USER=admin
+KEYCLOAK_ADMIN_PASSWORD=$(wachtwoord)
+EOT
+
+dc() {
+  docker compose -p "$project" --env-file "$envbestand" \
+    -f infra/compose/docker-compose.yml -f scripts/ci/omgeving-test.override.yml "$@"
+}
+opruimen() {
+  dc down -v --remove-orphans >/dev/null 2>&1
+  rm -f "$envbestand"
+}
+trap opruimen EXIT
+
+# psql in de postgres-container; $1 is de SQL, $2 optioneel "gebruiker database".
+psql_beheer() { dc exec -T postgres sh -c "psql -U \"\$POSTGRES_USER\" -d beheer -Atc \"$1\""; }
+psql_als() { # rol, wachtwoordvariabele, database
+  dc exec -T postgres sh -c "PGPASSWORD=\"\$$2\" psql -h 127.0.0.1 -U $1 -d $3 -Atc 'select current_database()'" 2>&1
+}
+
+fout=0
+ok() { echo "ok: $1"; }
+nok() { echo "FOUT: $1"; fout=1; }
+
+echo "Omgeving starten (project $project)..."
+if ! dc up -d --wait --wait-timeout 300 --quiet-pull; then
+  echo "FOUT: de omgeving werd niet gezond"
+  dc ps
+  dc logs --tail 40
+  exit 1
+fi
+
+for dienst in postgres keycloak; do
+  status=$(dc ps --format '{{.Health}}' "$dienst")
+  if [ "$status" = "healthy" ]; then ok "$dienst is gezond"; else nok "$dienst is gezond (status: $status)"; fi
+done
+
+databases=$(psql_beheer "select string_agg(datname, ',' order by datname) from pg_database where datname like 'gemeente_%'")
+if [ "$databases" = "gemeente_heuvelstad,gemeente_vlietdorp" ]; then
+  ok "een database per gemeente"
+else
+  nok "een database per gemeente (gevonden: $databases)"
+fi
+
+for gemeente in vlietdorp heuvelstad; do
+  variabele="APP_$(echo "$gemeente" | tr '[:lower:]' '[:upper:]')_PASSWORD"
+  uitkomst=$(psql_als "app_$gemeente" "$variabele" "gemeente_$gemeente")
+  if [ "$uitkomst" = "gemeente_$gemeente" ]; then ok "app_$gemeente kan bij de eigen database"; else nok "app_$gemeente kan bij de eigen database ($uitkomst)"; fi
+done
+
+for paar in "vlietdorp heuvelstad" "heuvelstad vlietdorp"; do
+  set -- $paar
+  variabele="APP_$(echo "$1" | tr '[:lower:]' '[:upper:]')_PASSWORD"
+  uitkomst=$(psql_als "app_$1" "$variabele" "gemeente_$2")
+  # Geweigerd om de juiste reden: ontbrekend CONNECT-recht, niet een verkeerd wachtwoord.
+  if echo "$uitkomst" | grep -q "does not have CONNECT privilege"; then
+    ok "app_$1 wordt geweigerd bij gemeente_$2"
+  else
+    nok "app_$1 wordt geweigerd bij gemeente_$2 ($uitkomst)"
+  fi
+  uitkomst=$(psql_als "app_$1" "$variabele" "beheer")
+  if echo "$uitkomst" | grep -q "does not have CONNECT privilege"; then
+    ok "app_$1 wordt geweigerd bij de beheerdatabase"
+  else
+    nok "app_$1 wordt geweigerd bij de beheerdatabase ($uitkomst)"
+  fi
+done
+
+exit $fout

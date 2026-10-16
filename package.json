@@ -13,6 +13,7 @@
     "typecheck": "pnpm -r --if-present run typecheck",
     "test": "pnpm -r --if-present run test",
     "controle": "bash scripts/ci/alles.sh",
+    "controle:omgeving": "bash scripts/ci/test-omgeving.sh",
     "build": "pnpm -r --if-present run build"
   },
   "devDependencies": {

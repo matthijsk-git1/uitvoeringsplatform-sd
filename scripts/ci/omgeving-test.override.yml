@@ -1,0 +1,7 @@
+# Alleen voor scripts/ci/test-omgeving.sh: geen poorten op de host, zodat de test niet botst
+# met een lokaal draaiende omgeving (pnpm infra:up).
+services:
+  postgres:
+    ports: !reset []
+  keycloak:
+    ports: !reset []

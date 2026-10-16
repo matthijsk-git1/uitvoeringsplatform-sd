@@ -45,6 +45,12 @@ TypeScript strict; geen `any` zonder reden in een commentaar.
 - `pnpm infra:up` / `pnpm infra:down`: lokale omgeving starten en weggooien
 - `pnpm controle`: alle controles die de pipeline ook draait
 - `pnpm test`: alle tests
+- `pnpm lint` / `pnpm typecheck` / `pnpm build`: lint (root, één config), typecheck en build
+  van alle pakketten
+- `pnpm --filter @uitvoeringsplatform/api start`: API na `pnpm build`, op
+  `127.0.0.1:3000` (`HOST`, `PORT`); `GET /health` geeft 200
+- `pnpm --filter @uitvoeringsplatform/werkplek dev`: werkplek in de Vite-devserver
+- Dependencies toevoegen met pnpm 12.11.2 zelf, niet via de versiewissel (LES-0002)
 
 ## Bekende valkuilen
 

@@ -79,9 +79,14 @@ Upgrade-afspraak [P]:
   `pnpm-lock.yaml` (`packageManagerDependencies`) [F]. Bij het bijwerken van
   `packageManager` maken we de lockfile opnieuw met die pnpm-versie zelf; zie LES-0002.
   `scripts/ci/alles.sh` controleert dit.
-- [Q] Volgens de pnpm-documentatie rapporteren scanners die alleen het eerste document van
-  de lockfile lezen ten onrechte "geen dependencies". Leest Trivy (job `kwetsbaarheden`)
-  beide documenten? Zolang we geen dependencies hebben, maakt het niet uit; daarna wel.
+- Gevolg: volgens de pnpm-documentatie rapporteren scanners die alleen het eerste document
+  van de lockfile lezen ten onrechte "geen dependencies". Trivy (job `kwetsbaarheden`) las
+  tot en met v0.71.x alleen het eerste document en scande dus stilletjes niets [F]. Vanaf
+  v0.72.0 leest Trivy het projectdocument en slaat het env-document over [F]. Bron:
+  aquasecurity/trivy#10861 (gemerged 2026-06-24); met een compare op de merge-commit
+  vastgesteld dat v0.72.0 de fix bevat en v0.71.2 niet. Op PR #9 draaide Trivy v0.76 en
+  herkende het `pnpm-lock.yaml`, met 0 bevindingen [F]. Pinnen we het Trivy-image op een
+  digest, dan op v0.72.0 of nieuwer [P].
 - [Q] SECURITY.md noemt voor 12.x geen einddatum. We weten dus niet hoe lang 12.x
   ondersteund blijft.
 - [Q] Werkt Dependabot het veld `packageManager` bij? Zo niet, dan houden we de versie zelf bij.

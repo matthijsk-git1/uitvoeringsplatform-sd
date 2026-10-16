@@ -19,3 +19,4 @@ op basis van `0000-sjabloon.md`. Status: voorgesteld, besloten of vervangen.
 | [0012](0012-databasetoegang-per-gemeente.md) | Databasetoegang per gemeente: rollen, migraties, audit | besloten |
 | [0013](0013-bronnenbeleid.md) | Bronnen: openbaar en intern, in eigen woorden | besloten |
 | [0014](0014-authenticatie-realm-per-gemeente.md) | Authenticatie: realm per gemeente, gemeente uit de issuer | besloten |
+| [0015](0015-raadplegen-toewijzing-en-audit.md) | Raadplegen: toewijzing, 404 bij weigeren, audit per melding | besloten |

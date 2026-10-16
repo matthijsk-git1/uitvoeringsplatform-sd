@@ -13,6 +13,9 @@ if [ -f pnpm-lock.yaml ]; then
   bash scripts/ci/lockfile-pnpm-versie.sh
 fi
 
+stap "Lintregel domeinlaag"
+node scripts/ci/test-lintregel.mjs
+
 stap "Lint"
 pnpm lint
 
@@ -21,6 +24,9 @@ pnpm typecheck
 
 stap "Tests"
 pnpm test
+
+stap "Build"
+pnpm build
 
 if [ -f pnpm-lock.yaml ]; then
   stap "Kwetsbaarheden in dependencies (hoog en kritiek)"

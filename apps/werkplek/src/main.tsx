@@ -1,0 +1,15 @@
+import '@uitvoeringsplatform/design-system/thema.css';
+import { StrictMode } from 'react';
+import { createRoot } from 'react-dom/client';
+import { App } from './App';
+
+const wortel = document.getElementById('root');
+if (!wortel) {
+  throw new Error('Element #root ontbreekt in index.html');
+}
+
+createRoot(wortel).render(
+  <StrictMode>
+    <App />
+  </StrictMode>,
+);

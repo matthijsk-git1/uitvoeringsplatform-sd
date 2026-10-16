@@ -1,0 +1,9 @@
+{
+  "name": "@uitvoeringsplatform/design-system",
+  "private": true,
+  "description": "Thema en tokens op basis van NL Design System (ADR-0007).",
+  "type": "module",
+  "exports": {
+    "./thema.css": "./src/thema.css"
+  }
+}

@@ -1,0 +1,28 @@
+/*
+ * Thema van het uitvoeringsplatform op basis van NL Design System (ADR-0007).
+ * Minimaal: alleen de tokens voor de componenten die de werkplek nu gebruikt.
+ * Een latere huisstijl is een andere waarde voor dezelfde tokens.
+ */
+.uitvoeringsplatform-thema {
+  --uitvoeringsplatform-font-family: system-ui, -apple-system, "Segoe UI", sans-serif;
+  --uitvoeringsplatform-color-text: #1a1a1a;
+
+  font-family: var(--uitvoeringsplatform-font-family);
+  color: var(--uitvoeringsplatform-color-text);
+
+  --nl-heading-level-1-color: var(--uitvoeringsplatform-color-text);
+  --nl-heading-level-1-font-family: var(--uitvoeringsplatform-font-family);
+  --nl-heading-level-1-font-size: 2rem;
+  --nl-heading-level-1-font-weight: 700;
+  --nl-heading-level-1-line-height: 1.25;
+  --nl-heading-level-1-margin-block-start: 0;
+  --nl-heading-level-1-margin-block-end: 1rem;
+
+  --nl-paragraph-color: var(--uitvoeringsplatform-color-text);
+  --nl-paragraph-font-family: var(--uitvoeringsplatform-font-family);
+  --nl-paragraph-font-size: 1rem;
+  --nl-paragraph-font-weight: 400;
+  --nl-paragraph-line-height: 1.5;
+  --nl-paragraph-margin-block-start: 0;
+  --nl-paragraph-margin-block-end: 1rem;
+}

@@ -1,0 +1,97 @@
+import 'reflect-metadata';
+import { Controller, Get, type INestApplication, Module } from '@nestjs/common';
+import { Test } from '@nestjs/testing';
+import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { pasInstellingenToe } from '../app-instellingen.js';
+import { parseGemeente } from '../gemeente/gemeente.js';
+import { GezondheidModule } from '../gezondheid/gezondheid.module.js';
+import { IkModule } from '../ik/ik.module.js';
+import { AuthenticatieModule } from './authenticatie.module.js';
+import { leesAuthenticatieConfiguratie } from './configuratie.js';
+import { Rollen } from './decorators.js';
+import { AUDIENCE, KEYCLOAK_URL, maakTestSleutels, maakToken, type TestSleutels } from './sleutels.testhulp.js';
+import { TokenControle } from './token-controle.js';
+
+// Alleen voor deze test: een route die alleen consulenten mogen, en een zonder @Rollen.
+@Controller('test')
+class TestController {
+  @Get('alleen-consulent')
+  @Rollen('consulent')
+  alleenConsulent(): { ok: true } {
+    return { ok: true };
+  }
+
+  @Get('zonder-rollen')
+  zonderRollen(): { ok: true } {
+    return { ok: true };
+  }
+}
+
+@Module({ controllers: [TestController] })
+class TestModule {}
+
+const gemeenten = ['vlietdorp', 'heuvelstad'].map((g) => parseGemeente(g, ['vlietdorp', 'heuvelstad']));
+
+let sleutels: TestSleutels;
+let app: INestApplication;
+let basis: string;
+
+beforeAll(async () => {
+  sleutels = await maakTestSleutels(['vlietdorp', 'heuvelstad']);
+  const controle = new TokenControle(leesAuthenticatieConfiguratie({ KEYCLOAK_URL, API_AUDIENCE: AUDIENCE }, gemeenten), sleutels.bron);
+  const module = await Test.createTestingModule({ imports: [AuthenticatieModule, GezondheidModule, IkModule, TestModule] })
+    .overrideProvider(TokenControle)
+    .useValue(controle)
+    .compile();
+  app = module.createNestApplication({ logger: false });
+  pasInstellingenToe(app);
+  await app.listen(0, '127.0.0.1');
+  basis = await app.getUrl();
+});
+
+afterAll(async () => {
+  await app.close();
+});
+
+const vraag = async (pad: string, token?: string) =>
+  fetch(`${basis}${pad}`, token ? { headers: { authorization: `Bearer ${token}` } } : undefined);
+
+describe('guards', () => {
+  it('/health blijft publiek: 200 zonder token', async () => {
+    expect((await vraag('/health')).status).toBe(200);
+  });
+
+  it('GET /ik zonder token: 401', async () => {
+    expect((await vraag('/ik')).status).toBe(401);
+  });
+
+  it('GET /ik met een geldig token: 200 met id, gemeente en rollen, zonder persoonsgegevens', async () => {
+    const token = await maakToken(sleutels, { realm: 'vlietdorp', rollen: ['consulent'], sub: 'u-fatima' });
+    const antwoord = await vraag('/ik', token);
+
+    expect(antwoord.status).toBe(200);
+    expect(await antwoord.json()).toEqual({ id: 'u-fatima', gemeente: 'vlietdorp', rollen: ['consulent'] });
+  });
+
+  it('GET /ik met een token zonder consulent- of teamleiderrol: 403', async () => {
+    const token = await maakToken(sleutels, { realm: 'vlietdorp', rollen: ['offline_access'] });
+
+    expect((await vraag('/ik', token)).status).toBe(403);
+  });
+
+  it('een route voor alleen consulenten: 403 voor een teamleider', async () => {
+    const token = await maakToken(sleutels, { realm: 'vlietdorp', rollen: ['teamleider'] });
+
+    expect((await vraag('/test/alleen-consulent', token)).status).toBe(403);
+  });
+
+  it('een route zonder @Rollen en zonder @Publiek: 403, ook met een geldig token (bij twijfel weigeren)', async () => {
+    const token = await maakToken(sleutels, { realm: 'vlietdorp', rollen: ['consulent', 'teamleider'] });
+
+    expect((await vraag('/test/zonder-rollen', token)).status).toBe(403);
+  });
+
+  it('verstuurt geen X-Powered-By', async () => {
+    expect((await vraag('/health')).headers.get('x-powered-by')).toBeNull();
+  });
+});

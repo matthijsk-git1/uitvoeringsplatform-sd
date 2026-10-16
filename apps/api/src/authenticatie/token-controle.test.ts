@@ -1,0 +1,90 @@
+import { UnsecuredJWT } from 'jose';
+import { beforeAll, describe, expect, it } from 'vitest';
+import { parseGemeente } from '../gemeente/gemeente.js';
+import { leesAuthenticatieConfiguratie } from './configuratie.js';
+import { AUDIENCE, KEYCLOAK_URL, issuerVan, maakTestSleutels, maakToken, type TestSleutels } from './sleutels.testhulp.js';
+import { NietGeauthenticeerd, TokenControle } from './token-controle.js';
+
+const gemeenten = ['vlietdorp', 'heuvelstad'].map((g) => parseGemeente(g, ['vlietdorp', 'heuvelstad']));
+const configuratie = leesAuthenticatieConfiguratie({ KEYCLOAK_URL, API_AUDIENCE: AUDIENCE }, gemeenten);
+
+let sleutels: TestSleutels;
+let controle: TokenControle;
+
+beforeAll(async () => {
+  // 'elders' heeft sleutels, maar staat niet in GEMEENTEN.
+  sleutels = await maakTestSleutels(['vlietdorp', 'heuvelstad', 'elders']);
+  controle = new TokenControle(configuratie, sleutels.bron);
+});
+
+const bearer = (token: string) => `Bearer ${token}`;
+
+describe('TokenControle', () => {
+  it('een geldig token van de Vlietdorp-realm geeft gemeente vlietdorp met de rollen', async () => {
+    const token = await maakToken(sleutels, { realm: 'vlietdorp', rollen: ['consulent'], sub: 'u-fatima' });
+
+    expect(await controle.controleer(bearer(token))).toEqual({ id: 'u-fatima', gemeente: 'vlietdorp', rollen: ['consulent'] });
+  });
+
+  it('de gemeente volgt uit de issuer: een Heuvelstad-token geeft heuvelstad', async () => {
+    const token = await maakToken(sleutels, { realm: 'heuvelstad' });
+
+    expect((await controle.controleer(bearer(token))).gemeente).toBe('heuvelstad');
+  });
+
+  it.each([
+    ['geen header', undefined],
+    ['geen Bearer', 'Basic abc'],
+    ['leeg token', 'Bearer '],
+    ['geen JWT', 'Bearer dit-is-geen-token'],
+  ])('weigert %s', async (_omschrijving, header) => {
+    await expect(controle.controleer(header)).rejects.toBeInstanceOf(NietGeauthenticeerd);
+  });
+
+  it('weigert een verlopen token', async () => {
+    const token = await maakToken(sleutels, { realm: 'vlietdorp', verlooptOver: '-1m' });
+
+    await expect(controle.controleer(bearer(token))).rejects.toBeInstanceOf(NietGeauthenticeerd);
+  });
+
+  it('weigert een verkeerde audience', async () => {
+    const token = await maakToken(sleutels, { realm: 'vlietdorp', audience: 'account' });
+
+    await expect(controle.controleer(bearer(token))).rejects.toBeInstanceOf(NietGeauthenticeerd);
+  });
+
+  it('weigert een issuer van een realm die niet in GEMEENTEN staat', async () => {
+    const token = await maakToken(sleutels, { realm: 'elders' });
+
+    await expect(controle.controleer(bearer(token))).rejects.toBeInstanceOf(NietGeauthenticeerd);
+  });
+
+  it('weigert een onbekende issuer, ook als die op een gemeente lijkt', async () => {
+    const token = await maakToken(sleutels, { realm: 'vlietdorp', issuer: 'http://elders.test/realms/vlietdorp' });
+
+    await expect(controle.controleer(bearer(token))).rejects.toBeInstanceOf(NietGeauthenticeerd);
+  });
+
+  it('weigert een token met de Vlietdorp-issuer maar ondertekend met de Heuvelstad-sleutel', async () => {
+    const token = await maakToken(sleutels, { realm: 'vlietdorp', sleutelVan: 'heuvelstad' });
+
+    await expect(controle.controleer(bearer(token))).rejects.toBeInstanceOf(NietGeauthenticeerd);
+  });
+
+  it('weigert een niet-ondertekend token (alg none)', async () => {
+    const token = new UnsecuredJWT({ realm_access: { roles: ['consulent'] } })
+      .setIssuer(issuerVan('vlietdorp'))
+      .setAudience(AUDIENCE)
+      .setSubject('u-indringer')
+      .setExpirationTime('5m')
+      .encode();
+
+    await expect(controle.controleer(bearer(token))).rejects.toBeInstanceOf(NietGeauthenticeerd);
+  });
+
+  it('weigert een token zonder subject', async () => {
+    const token = await maakToken(sleutels, { realm: 'vlietdorp', sub: '' });
+
+    await expect(controle.controleer(bearer(token))).rejects.toBeInstanceOf(NietGeauthenticeerd);
+  });
+});

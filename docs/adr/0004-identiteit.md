@@ -12,6 +12,9 @@ De PoC heeft authenticatie nodig met rollen en een gemeente per gebruiker, zonde
 
 Keycloak als OIDC-provider in de lokale omgeving. Eén realm per fictieve gemeente of één realm met een gemeenteclaim (keuze in week 3). De backend accepteert alleen OIDC-tokens en leest de gemeente uit een claim. Geen Keycloak-specifieke code buiten één adapter.
 
+Keuze (2026-10-16): een realm per gemeente; de gemeente volgt uit de issuer van het token. Zie
+ADR-0014.
+
 Versie (2026-10-16): Keycloak 26.8.1, in `infra/compose/docker-compose.yml` gepind op tag plus
 digest. Dependabot (ecosystem `docker-compose`) houdt de versie bij; elke update gaat via een
 pull request. 26.8.1 bevat onder meer de securityfixes voor CVE-2026-94215 en CVE-2026-94000

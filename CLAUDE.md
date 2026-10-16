@@ -63,3 +63,8 @@ zijn, gaan er elk kwartaal weer uit.)
 - Maak `pnpm-lock.yaml` met precies de pnpm uit `packageManager`, rechtstreeks gestart,
   niet via de versiewissel van een oudere globale pnpm. Anders mist het env-document en
   faalt CI op `--frozen-lockfile` (LES-0002; geborgd in `scripts/ci/lockfile-pnpm-versie.sh`).
+- Geef een script geen naam die ook een pnpm- of npm-commando is (`ci`, `install`, ...);
+  `pnpm ci` voert het script niet uit (LES-0001; geborgd doordat CI `pnpm controle` aanroept).
+- Een groene check bewijst alleen iets over wat hij uitvoert. Wijzigingen in `infra/compose/`
+  (ook van Dependabot) pas mergen als de job `omgeving` groen is (LES-0003; geborgd in
+  `scripts/ci/test-omgeving.sh`).

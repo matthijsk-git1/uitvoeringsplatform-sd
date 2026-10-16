@@ -21,7 +21,7 @@ Een bron zonder datum van verificatie geldt als niet geverifieerd.
 | B-004 | NL Design System | [nldesignsystem.nl](https://nldesignsystem.nl) | Nog vast te stellen | | Niet geverifieerd |
 | B-005 | Haven, standaard voor platformonafhankelijke hosting | [vng.nl/projecten/haven](https://vng.nl/projecten/haven) | Nog vast te stellen | | Niet geverifieerd |
 | B-006 | Algemene termijnenwet (Atw) | [wetten.overheid.nl/BWBR0002448](https://wetten.overheid.nl/BWBR0002448) | Geldend vanaf 2010-10-10 | 2026-10-16 | Geverifieerd (art. 1 lid 1, art. 3 lid 1–2, art. 4 onder a nagelezen) |
-| B-007 | Algemene wet bestuursrecht (Awb) | [wetten.overheid.nl/BWBR0005537](https://wetten.overheid.nl/BWBR0005537) | Geldend vanaf 2026-08-15 | 2026-10-16 | Voorstel uit bronnenonderzoek; alleen art. 4:13–4:15, 4:17 en 6:8 gelezen; review nodig |
+| B-007 | Algemene wet bestuursrecht (Awb) | [wetten.overheid.nl/BWBR0005537](https://wetten.overheid.nl/BWBR0005537) | Geldend vanaf 2026-08-15 | 2026-10-16 | Voorstel uit bronnenonderzoek; alleen art. 2:20, 4:13–4:15, 4:17 en 6:8 gelezen; review nodig |
 | B-008 | Memorie van toelichting Wmo 2015, Kamerstukken II 2013/14, 33 841, nr. 3 | [zoek.officielebekendmakingen.nl/kst-33841-3.html](https://zoek.officielebekendmakingen.nl/kst-33841-3.html) | Gepubliceerd 2014-01-15 | 2026-10-16 | Voorstel uit bronnenonderzoek; toelichting bij art. 2.3.2, 2.3.3 en 2.3.5; review nodig |
 | B-009 | Besluit gelijkstelling feestdagen 2026–2028 (Atw art. 3 lid 3), Stcrt. 2025, 24713 | [zoek.officielebekendmakingen.nl/stcrt-2025-24713.html](https://zoek.officielebekendmakingen.nl/stcrt-2025-24713.html) | Besluit van 2025-07-01 | 2026-10-16 | Voorstel uit bronnenonderzoek; review nodig |
 | B-010 | CRvB 4 juli 2018, systematiek melding en aanvraag | [ECLI:NL:CRVB:2018:2013](https://uitspraken.rechtspraak.nl/details?id=ECLI:NL:CRVB:2018:2013) | Uitspraak 2018-07-04 | 2026-10-16 | Voorstel uit bronnenonderzoek; review nodig |
@@ -29,6 +29,8 @@ Een bron zonder datum van verificatie geldt als niet geverifieerd.
 | B-012 | CRvB 26 augustus 2020, melding is geen aanvraag | [ECLI:NL:CRVB:2020:2007](https://uitspraken.rechtspraak.nl/details?id=ECLI:NL:CRVB:2020:2007) | Uitspraak 2020-08-26 | 2026-10-16 | Voorstel uit bronnenonderzoek; review nodig |
 | B-013 | CRvB 2 februari 2023, ingebrekestelling vóór aanvraag te vroeg | [ECLI:NL:CRVB:2023:247](https://uitspraken.rechtspraak.nl/details?id=ECLI:NL:CRVB:2023:247) | Uitspraak 2023-02-02 | 2026-10-16 | Voorstel uit bronnenonderzoek; review nodig |
 | B-014 | CRvB 30 augustus 2011, Atw toegepast op beslistermijn van een college | [ECLI:NL:CRVB:2011:BR7002](https://uitspraken.rechtspraak.nl/details?id=ECLI:NL:CRVB:2011:BR7002) | Uitspraak 2011-08-30 | 2026-10-16 | Voorstel uit bronnenonderzoek; review nodig |
+| B-015 | Beleidsregels maatschappelijke ondersteuning Vlieland 2021 | [lokaleregelgeving.overheid.nl/CVDR656567](https://lokaleregelgeving.overheid.nl/CVDR656567/1) | Versie 1; of deze nog geldt, is niet nagegaan | 2026-10-16 | Voorstel; lokale praktijk, geen wet; review nodig |
+| B-016 | Beleidsregels maatschappelijke ondersteuning Losser 2024 | [lokaleregelgeving.overheid.nl/CVDR710430](https://lokaleregelgeving.overheid.nl/CVDR710430/1) | Vervallen per 2025-01-01 | 2026-10-16 | Voorstel; lokale praktijk ter illustratie, vervallen; review nodig |
 
 ## Interne bronnen
 
@@ -37,7 +39,11 @@ Soort overname: wettelijk (het document noemt een wetsbron; die bron hoort dan o
 
 | ID | Document | Vindplaats binnen Centric | Versie of datum | Gelezen door / op | Overgenomen, in eigen woorden | Soort |
 | --- | --- | --- | --- | --- | --- | --- |
-| | Nog geen interne bronnen | | | | | |
+| I-001 | Schriftelijke vragen marktconsultatie, beantwoording Centric | Nog aan te vullen | Geen datum in de metadata | Samenvatting door Copilot, 2026-10-16; niet zelf nagelezen | Bij de start van een proces gelden de wettelijke termijnen als uitgangspunt; een gemeente kan daarnaast een eigen termijn hanteren, niet in plaats daarvan. Een casus kan starten vanuit een werkproces, een koppeling of een contactmoment dat later aan een proces wordt gekoppeld. | productkeuze |
+| I-002 | Werkprocessen Wmo | Nog aan te vullen | Gewijzigd in 2026 | Samenvatting door Copilot, 2026-10-16; niet zelf nagelezen | Het meldingsproces kent fasen, waaronder een fase "Hersteltermijn". Het document zegt niet dat die fase de wettelijke termijn stilzet. | productkeuze |
+| I-003 | Suites Sociaal Domein versie 22, Basis Sociaal Domein | Nog aan te vullen | Juni 2026 | Samenvatting door Copilot, 2026-10-16; niet zelf nagelezen | Er is een generiek mechanisme om een opschorting van een zaak aan zaaksystemen door te geven; niet specifiek voor de Wmo-melding en zonder juridische grondslag. | productkeuze |
+| I-004 | Procesbeschrijving Wmo-meldingen en afhandeling bij een gemeente | Nog aan te vullen | 2026-06-05 | Samenvatting door Copilot, 2026-10-16; niet zelf nagelezen | Een melding komt binnen via telefoon, e-mail, klantcontact, een consulent of de website; een medewerker beslist daarna of er een melding wordt geregistreerd. Bij een telefonische melding met direct een afspraak krijgt de inwoner alleen de afspraakbrief, geen aparte ontvangstbevestiging. | klantspecifiek |
+| I-005 | Releasenotes IWP en Postex Wmebv versie 23 | Nog aan te vullen | Concept 23.0 | Samenvatting door Copilot, 2026-10-16; niet zelf nagelezen | Reactietermijnen voor documentnotificaties worden in kalenderdagen ingericht en per gemeente in de tekst getoond. Gaat niet over de onderzoekstermijn van de Wmo. | productkeuze |
 
 ## Gebruikte artikelen
 
@@ -49,6 +55,10 @@ Soort overname: wettelijk (het document noemt een wetsbron; die bron hoort dan o
 | B-001 | Art. 2.3.3 | Bij spoed verstrekt het college onverwijld een tijdelijke maatwerkvoorziening, los van de onderzoekstermijn | R-001 (afbakening) |
 | B-001 | Art. 2.3.5 lid 2 | Het college geeft de beschikking binnen twee weken na ontvangst van de aanvraag | `docs/context/wmo-melding/woordenlijst.md` "Beslistermijn" (eerder ten onrechte bij R-002 genoemd; R-002 is een eigen productregel) |
 | B-006 | Art. 1 lid 1, art. 3 lid 1–3, art. 4 onder a | Een termijn die op een zaterdag, zondag of algemeen erkende feestdag eindigt, schuift naar de eerstvolgende dag die dat niet is; lijst van feestdagen; geldt niet voor termijnen van meer dan twaalf weken | R-001 (open vraag weekend en feestdagen) |
+| B-001 | Art. 2.3.2 lid 1, tweede zin | Het college bevestigt de ontvangst van de melding; de termijn loopt als bij het college melding wordt gedaan | R-001, meldingsdatum (besluit B4); GC-011 |
+| B-007 | Art. 2:20 | Een elektronisch bericht geldt als ontvangen zodra het het systeem van het bestuursorgaan bereikt of daar elektronisch toegankelijk wordt | R-001, meldingsdatum bij een digitale melding (besluit B4); GC-011 |
+| B-015 | Art. 2.2 en 2.3 | Een melding kan via het gebiedsteam, telefonisch, aan het loket of digitaal; de datum van ontvangst wordt geregistreerd; verlenging in overleg met de inwoner, schriftelijk bevestigd | R-001 (besluiten B3 en B4) |
+| B-016 | Par. 2.2 en 2.9 | De melding is vormvrij; het college registreert de ontvangstdatum; opschorting op grond van Awb 4:14 voor de hele procedure | R-001 (besluiten B3 en B4) |
 | B-007 | Art. 4:15, art. 6:8 lid 1 | Opschorting is alleen geregeld voor de termijn voor een beschikking op aanvraag; elders telt de Awb vanaf de dag na de gebeurtenis | R-001 (analogie bij open vragen) |
 | B-008 | Toelichting art. 2.3.2 lid 1 en lid 6 (nu lid 9) | Kan het onderzoek niet binnen zes weken klaar, dan ligt overleg met de cliënt in de rede; instemming met een langere duur is niet per definitie nadelig; een aanvraag als de cliënt niet langer wil wachten | R-001 (open vraag opschorting) |
 | B-009 | Art. 1 | Gelijkgestelde dagen: 2 januari 2026, 15 mei 2026, 7 mei 2027, 28 april 2028 en 26 mei 2028 | R-001 (open vraag weekend en feestdagen) |

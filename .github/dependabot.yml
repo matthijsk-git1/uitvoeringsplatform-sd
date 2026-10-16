@@ -11,10 +11,13 @@ updates:
     groups:
       minor-en-patch:
         update-types: [minor, patch]
-    # typescript-eslint ondersteunt TypeScript alleen tot 6.1; zie ADR-0010.
     ignore:
+      # typescript-eslint ondersteunt TypeScript alleen tot 6.1; zie ADR-0010.
       - dependency-name: typescript
         versions: [">=6.1.0"]
+      # De Node-types volgen de Node-versie uit .nvmrc (24). Ophogen samen met .nvmrc.
+      - dependency-name: "@types/node"
+        versions: [">=25.0.0"]
   - package-ecosystem: github-actions
     directory: /
     schedule:

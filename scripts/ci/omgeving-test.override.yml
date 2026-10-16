@@ -1,7 +1,9 @@
-# Alleen voor scripts/ci/test-omgeving.sh: geen poorten op de host, zodat de test niet botst
-# met een lokaal draaiende omgeving (pnpm infra:up).
+# Alleen voor scripts/ci/test-omgeving.sh. Geen vaste poorten op de host, zodat de test niet
+# botst met een lokaal draaiende omgeving (pnpm infra:up). Postgres krijgt een willekeurige
+# poort op 127.0.0.1 voor de integratietests van de API; het script vraagt die op.
 services:
   postgres:
-    ports: !reset []
+    ports: !override
+      - "127.0.0.1::5432"
   keycloak:
     ports: !reset []

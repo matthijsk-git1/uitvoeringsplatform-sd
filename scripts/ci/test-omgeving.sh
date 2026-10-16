@@ -1,7 +1,8 @@
 #!/bin/bash
 # Start de lokale omgeving (infra/compose) met wegwerpwachtwoorden en controleert dat die werkt:
 # postgres en Keycloak gezond, een database per gemeente, en geen toegang van de ene gemeente
-# tot de database van de andere (ADR-0003). Ruimt altijd op. Vereist Docker.
+# tot de database van de andere (ADR-0003). Daarna de migraties en de integratietests van de
+# API tegen deze omgeving (ADR-0012). Ruimt altijd op. Vereist Docker en `pnpm install`.
 set -uo pipefail
 cd "$(dirname "$0")/../.."
 
@@ -85,5 +86,16 @@ for paar in "vlietdorp heuvelstad" "heuvelstad vlietdorp"; do
     nok "app_$1 wordt geweigerd bij de beheerdatabase ($uitkomst)"
   fi
 done
+
+# Migraties en integratietests van de API, via de willekeurige host-poort uit de override.
+poort=$(dc port postgres 5432 | sed 's/.*://')
+set -a
+# shellcheck source=/dev/null
+. "$envbestand"
+set +a
+export DB_HOST=127.0.0.1 DB_PORT="$poort" GEMEENTEN=vlietdorp,heuvelstad
+
+if pnpm --silent --filter @uitvoeringsplatform/api migreer; then ok "migraties in elke gemeente"; else nok "migraties in elke gemeente"; fi
+if pnpm --silent --filter @uitvoeringsplatform/api test:integratie; then ok "integratietests API"; else nok "integratietests API"; fi
 
 exit $fout

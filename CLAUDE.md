@@ -46,12 +46,19 @@ TypeScript strict; geen `any` zonder reden in een commentaar.
 - `pnpm infra:up` / `pnpm infra:down`: lokale omgeving starten en weggooien
 - `pnpm controle`: alle controles die de pipeline ook draait, behalve de omgevingstest
 - `pnpm controle:omgeving`: start postgres en Keycloak met wegwerpwachtwoorden, controleert
-  gezondheid en de scheiding tussen gemeenten, en ruimt op (CI-job `omgeving`; vereist Docker)
-- `pnpm test`: alle tests
+  gezondheid en de scheiding tussen gemeenten, draait de migraties en de integratietests van de
+  API, en ruimt op (CI-job `omgeving`; vereist Docker en `pnpm install`)
+- `pnpm test`: alle unittests (zonder database)
+- `pnpm --filter @uitvoeringsplatform/api migreer`: migraties per gemeente als beheerrol
+  (ADR-0012); leest `.env` (`DB_HOST`, `DB_PORT`, `GEMEENTEN`, `APP_<NAAM>_PASSWORD`,
+  `POSTGRES_ADMIN_USER`, `POSTGRES_ADMIN_PASSWORD`)
+- `pnpm --filter @uitvoeringsplatform/api test:integratie`: integratietests tegen een
+  draaiende database, met dezelfde variabelen in de omgeving
 - `pnpm lint` / `pnpm typecheck` / `pnpm build`: lint (root, één config), typecheck en build
   van alle pakketten
 - `pnpm --filter @uitvoeringsplatform/api start`: API na `pnpm build`, op
-  `127.0.0.1:3000` (`HOST`, `PORT`); `GET /health` geeft 200
+  `127.0.0.1:3000` (`HOST`, `PORT`); `GET /health` geeft 200; vereist de databasevariabelen
+  in `.env`
 - `pnpm --filter @uitvoeringsplatform/werkplek dev`: werkplek in de Vite-devserver
 - Dependencies toevoegen met pnpm 12.11.2 zelf, niet via de versiewissel (LES-0002)
 

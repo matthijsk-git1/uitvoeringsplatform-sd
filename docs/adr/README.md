@@ -16,3 +16,4 @@ op basis van `0000-sjabloon.md`. Status: voorgesteld, besloten of vervangen.
 | [0009](0009-pnpm-versie.md) | pnpm 12, exact vastgelegd in packageManager | besloten |
 | [0010](0010-lint-en-build-tooling.md) | ESLint, TypeScript 6.0 en Vite | besloten |
 | [0011](0011-kysely-of-drizzle.md) | Getypte SQL: Kysely of Drizzle | besloten |
+| [0012](0012-databasetoegang-per-gemeente.md) | Databasetoegang per gemeente: rollen, migraties, audit | besloten |

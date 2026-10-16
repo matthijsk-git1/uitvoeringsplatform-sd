@@ -1,0 +1,54 @@
+# ADR-0012: Databasetoegang per gemeente: rollen, migraties en audittrail
+
+- Status: besloten
+- Datum: 2026-10-16
+- Beslisser: Matthijs (akkoord via het plan voor de databaselaag)
+
+## Context
+
+ADR-0003 geeft elke gemeente een eigen database en een eigen rol. ADR-0011 kiest Kysely.
+`.claude/rules/security.md` eist een audittrail die alleen kan groeien ("geen update of delete
+op de audittabel"). Nu de eerste tabellen komen, moet vastliggen wie de tabellen bezit, wie
+migreert en hoe de API een verbinding krijgt.
+
+- [F] `infra/compose/init/01-gemeenten.sh` maakte `app_<gemeente>` eigenaar van
+  `gemeente_<gemeente>`. Een eigenaar kan in die database alles: tabellen aanmaken, wijzigen en
+  verwijderen, ook de audittabel. Append-only was zo alleen door code af te dwingen.
+- [F] Kysely bouwt een `Migrator` rond één `db`-instantie (https://kysely.dev/docs/migrations).
+- [F] Kysely gebruikt voor PostgreSQL de driver `pg` (node-postgres) via `PostgresDialect`.
+
+## Opties
+
+### Optie A: de app-rol blijft eigenaar en migreert zelf
+- Voor: één rol per gemeente, eenvoudig.
+- Tegen: de API kan de audittrail wijzigen of verwijderen; append-only hangt dan alleen aan
+  code en review.
+
+### Optie B: de beheerrol is eigenaar en migreert; de app-rol krijgt alleen grants
+- Voor: de database dwingt de rechten af. De app-rol kan op `audit` alleen `SELECT` en `INSERT`,
+  op `melding` geen `DELETE`, en geen tabellen aanmaken of verwijderen. Er komen geen nieuwe
+  wachtwoorden bij; de beheerrol bestaat al.
+- Tegen: migreren vraagt de beheergegevens; die mogen niet in de API terechtkomen.
+
+## Besluit
+
+Optie B.
+- `gemeente_<naam>` is eigendom van de beheerrol (`POSTGRES_ADMIN_USER`). `app_<naam>` heeft
+  `CONNECT` en de grants die de migraties expliciet geven.
+- Migraties staan in `apps/api/src/database/migraties/`, draaien per gemeente als beheerrol
+  (`pnpm --filter @uitvoeringsplatform/api migreer`) en leiden de app-rol af uit
+  `current_database()`.
+- De API verbindt altijd als `app_<naam>`, en alleen via `GemeenteDatabases.voor(gemeente)`.
+  Die heeft geen standaardgemeente en geen methode die alle databases teruggeeft. Een onbekende
+  gemeente geeft een fout.
+- Driver: `pg`. Typen in `apps/api/src/database/schema.ts`, met de hand (ADR-0011).
+
+## Gevolgen
+
+- Positief: append-only en "geen code-pad naar een andere gemeente" worden door de database en
+  de verbindingsopbouw afgedwongen, en in de job `omgeving` getest.
+- Negatief: elke nieuwe tabel vraagt in de migratie expliciete grants.
+- Negatief: een bestaande lokale database heeft de oude eigenaar; `pnpm infra:down` en
+  `pnpm infra:up` zijn nodig (alleen synthetische data).
+- [Q] Hoe schaalt één pool per gemeente bij 10 tot 300 gemeenten? Zie de [Q] in ADR-0003.
+- Omkeerbaarheid: hoog zolang er geen productiedata is.

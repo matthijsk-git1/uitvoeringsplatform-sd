@@ -1,6 +1,7 @@
 #!/bin/bash
 # Maakt per fictieve gemeente een eigen database en een eigen rol die alleen bij die
-# database kan (ADR-0003). Draait eenmalig bij de eerste start van een leeg volume.
+# database kan (ADR-0003). De database is eigendom van de beheerrol; de app-rol krijgt alleen
+# CONNECT en de grants uit de migraties (ADR-0012). Draait eenmalig bij een leeg volume.
 set -euo pipefail
 
 maak_gemeente() {
@@ -8,7 +9,7 @@ maak_gemeente() {
   psql -v ON_ERROR_STOP=1 --username "$POSTGRES_USER" --dbname beheer \
     -v naam="$naam" -v wachtwoord="$wachtwoord" <<-'SQL'
 	SELECT format('CREATE ROLE %I LOGIN PASSWORD %L', 'app_' || :'naam', :'wachtwoord') \gexec
-	SELECT format('CREATE DATABASE %I OWNER %I', 'gemeente_' || :'naam', 'app_' || :'naam') \gexec
+	SELECT format('CREATE DATABASE %I', 'gemeente_' || :'naam') \gexec
 	SELECT format('REVOKE ALL ON DATABASE %I FROM PUBLIC', 'gemeente_' || :'naam') \gexec
 	SELECT format('GRANT CONNECT ON DATABASE %I TO %I', 'gemeente_' || :'naam', 'app_' || :'naam') \gexec
 	SQL

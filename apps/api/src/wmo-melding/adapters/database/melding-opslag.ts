@@ -1,5 +1,10 @@
+import type { Selectable } from 'kysely';
+import { type AuditRegel, auditrij } from '../../../audit/audittrail.js';
+import type { MeldingTabel } from '../../../database/schema.js';
 import type { GemeenteId } from '../../../gemeente/gemeente.js';
 import type { GemeenteDatabases } from '../../../gemeente/gemeente-databases.js';
+import type { MeldingenSchrijver, StatusWijziging } from '../../application/poorten.js';
+import { parseStatus, type Status } from '../../domain/status.js';
 
 export interface MeldingRecord {
   id: string;
@@ -7,27 +12,36 @@ export interface MeldingRecord {
   meldingsdatum: string;
   /** Intern ID van de consulent. */
   toegewezenAan: string | null;
+  status: Status;
 }
 
+const naarRecord = (rij: Selectable<MeldingTabel>): MeldingRecord => ({
+  id: rij.id,
+  meldingsdatum: rij.meldingsdatum,
+  toegewezenAan: rij.toegewezen_aan,
+  status: parseStatus(rij.status),
+});
+
 /** Opslag van meldingen; elke aanroep is gebonden aan één gemeente (ADR-0012). */
-export class MeldingOpslag {
+export class MeldingOpslag implements MeldingenSchrijver {
   readonly #databases: GemeenteDatabases;
 
   constructor(databases: GemeenteDatabases) {
     this.#databases = databases;
   }
 
-  async opslaan(gemeente: GemeenteId, melding: MeldingRecord): Promise<void> {
+  /** Zonder status wordt een melding nieuw (R-004). */
+  async opslaan(gemeente: GemeenteId, melding: Omit<MeldingRecord, 'status'> & { status?: Status }): Promise<void> {
     await this.#databases
       .voor(gemeente)
       .insertInto('melding')
-      .values({ id: melding.id, meldingsdatum: melding.meldingsdatum, toegewezen_aan: melding.toegewezenAan })
+      .values({ id: melding.id, meldingsdatum: melding.meldingsdatum, toegewezen_aan: melding.toegewezenAan, status: melding.status })
       .execute();
   }
 
   async haal(gemeente: GemeenteId, id: string): Promise<MeldingRecord | undefined> {
     const rij = await this.#databases.voor(gemeente).selectFrom('melding').selectAll().where('id', '=', id).executeTakeFirst();
-    return rij && { id: rij.id, meldingsdatum: rij.meldingsdatum, toegewezenAan: rij.toegewezen_aan };
+    return rij && naarRecord(rij);
   }
 
   /** De meldingen die aan deze consulent zijn toegewezen, in de database van de eigen gemeente. */
@@ -38,6 +52,25 @@ export class MeldingOpslag {
       .selectAll()
       .where('toegewezen_aan', '=', consulentId)
       .execute();
-    return rijen.map((rij) => ({ id: rij.id, meldingsdatum: rij.meldingsdatum, toegewezenAan: rij.toegewezen_aan }));
+    return rijen.map(naarRecord);
+  }
+
+  /** Status en auditregel in één transactie; alleen als status en toewijzing nog kloppen. */
+  async wijzigStatus(gemeente: GemeenteId, wijziging: StatusWijziging, audit: AuditRegel): Promise<boolean> {
+    return this.#databases
+      .voor(gemeente)
+      .transaction()
+      .execute(async (trx) => {
+        const uitkomst = await trx
+          .updateTable('melding')
+          .set({ status: wijziging.naar })
+          .where('id', '=', wijziging.id)
+          .where('status', '=', wijziging.van)
+          .where('toegewezen_aan', '=', wijziging.toegewezenAan)
+          .executeTakeFirst();
+        if (uitkomst.numUpdatedRows !== 1n) return false;
+        await trx.insertInto('audit').values(auditrij(gemeente, audit)).execute();
+        return true;
+      });
   }
 }

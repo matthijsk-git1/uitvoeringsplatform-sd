@@ -12,16 +12,22 @@ export interface Werkvoorraadregel {
 
 export type UitkomstInzien = 'getoond' | 'geweigerd';
 
+export type UitkomstOppakken = 'opgepakt' | 'geweigerd';
+
 /** Wat een consulent op het platform doet. Nu via de API; later ook via de werkplek. */
 export abstract class WerkMetHetPlatform extends Ability {
   abstract werkvoorraad(peildatum: string | undefined): Promise<readonly Werkvoorraadregel[]>;
   abstract bekijkMelding(melding: string): Promise<UitkomstInzien>;
+  abstract pakOp(melding: string): Promise<UitkomstOppakken>;
+  /** De status zoals de consulent die ziet bij het inzien van de melding. */
+  abstract statusVan(melding: string): Promise<string>;
 }
 
 export interface Auditregel {
   readonly melding: string;
   readonly handeling: string;
   readonly doel: string;
+  readonly tijdstip: Date;
 }
 
 /** Testgegevens klaarzetten en de audittrail uitlezen, buiten de gebruikersinterface om. */

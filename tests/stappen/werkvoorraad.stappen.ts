@@ -3,14 +3,19 @@ import { Ensure, contain, equals, includes, isTrue, not } from '@serenity-js/ass
 import { actorCalled } from '@serenity-js/core';
 import {
   AuditregelsOver,
+  AuditregelsVanDeEigenGemeente,
   BekijkDeWerkvoorraad,
   ControleerGemeenten,
+  HeeftEenTijdstip,
   LegVast,
   MeldingenInDeWerkvoorraad,
+  PakMeldingOp,
   ProbeerMeldingTeBekijken,
   StaatBoven,
+  StatusVan,
   TermijnstatusVan,
   UitkomstVanDePoging,
+  UitkomstVanHetOppakken,
   UitlegBij,
   WijsMeldingToe,
   scenario,
@@ -56,6 +61,12 @@ When('{string} probeert melding {string} te bekijken', (consulent: string, meldi
   return actorCalled(consulent).attemptsTo(ProbeerMeldingTeBekijken(melding));
 });
 
+When('{string} melding {string} oppakt', (consulent: string, melding: string) => {
+  laatste.consulent = consulent;
+  laatste.melding = melding;
+  return actorCalled(consulent).attemptsTo(PakMeldingOp(melding));
+});
+
 Then('ziet zij melding {string}', (melding: string) =>
   actorCalled(bekend(laatste.consulent, 'consulent')).attemptsTo(Ensure.that(MeldingenInDeWerkvoorraad(), contain(melding))),
 );
@@ -97,5 +108,19 @@ Then('staat de geweigerde poging in de audittrail van gemeente {string}', (gemee
 Then('staat er niets over in de audittrail van gemeente {string}', (gemeente: string) =>
   actorCalled(TESTBEHEER).attemptsTo(
     Ensure.that(AuditregelsOver(gemeente, bekend(laatste.consulent, 'consulent'), bekend(laatste.melding, 'melding')), equals([])),
+  ),
+);
+
+Then('staat melding {string} op {string}', (melding: string, status: string) =>
+  actorCalled(bekend(laatste.consulent, 'consulent')).attemptsTo(
+    Ensure.that(UitkomstVanHetOppakken(), equals('opgepakt')),
+    Ensure.that(StatusVan(melding), equals(status)),
+  ),
+);
+
+Then('staat in de audittrail dat {string} melding {string} heeft opgepakt, met doel en tijdstip', (consulent: string, melding: string) =>
+  actorCalled(TESTBEHEER).attemptsTo(
+    Ensure.that(AuditregelsVanDeEigenGemeente(consulent, melding), contain({ melding, handeling: 'oppakken', doel: 'melding behandelen' })),
+    Ensure.that(HeeftEenTijdstip(consulent, melding, 'oppakken'), isTrue()),
   ),
 );

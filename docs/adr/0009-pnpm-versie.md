@@ -63,13 +63,18 @@ Upgrade-afspraak [P]:
   versie uit `packageManager`: pnpm 10.34.7 haalde 12.11.2 op in `~/Library/pnpm/.tools` [F].
 - Positief: `minimumReleaseAge` van 1440 minuten weert pakketversies die jonger zijn dan
   een dag [F].
-- Negatief: de zwevende tag `pnpm/action-setup@v6` wijst naar commit 0977fd9, niet naar
-  v6.1.0 (ea17c68). Pas v6.1.0 heeft het eigen installatiepad voor pnpm 12 [F]. [Q] Werkt
-  `@v6` correct met pnpm 12, of moeten we `@v6.1.0` (of de commit-SHA) pinnen?
+- Negatief: de zwevende tag `pnpm/action-setup@v6` wees naar commit 0977fd9, niet naar
+  v6.1.0 (ea17c68). Pas v6.1.0 heeft het eigen installatiepad voor pnpm 12 [F]. Daarom
+  pinnen we `pnpm/action-setup` op de commit-SHA van v6.1.0, zoals `ci.yml` al voorschrijft.
 - Negatief: pnpm controleert `minimumReleaseAge` standaard ook bij installaties vanuit de
   lockfile [F]. Dependabot wacht voor versie-updates standaard 3 dagen, maar voor
-  security-updates niet [F]. Een security-update naar een pakketversie van minder dan een
-  dag oud kan dus in CI falen [A].
+  security-updates niet [F]. We leggen `cooldown: default-days: 3` voor npm expliciet vast
+  in `dependabot.yml`, zodat dit niet stilletjes verandert als GitHub de standaard aanpast
+  [P]. Een security-update naar een pakketversie van minder dan een dag oud kan nog steeds
+  in CI falen [A]; dan gebruiken we per geval `minimumReleaseAgeExclude` [P].
+- [Q] Een niet-officiele bron meldt dat een Dependabot-groep met `patterns: ["*"]` de
+  cooldown omzeilt. Onze groep gebruikt `update-types` en geen `patterns`; we weten niet of
+  die er ook onder valt.
 - [Q] SECURITY.md noemt voor 12.x geen einddatum. We weten dus niet hoe lang 12.x
   ondersteund blijft.
 - [Q] Werkt Dependabot het veld `packageManager` bij? Zo niet, dan houden we de versie zelf bij.

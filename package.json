@@ -1,6 +1,7 @@
 {
   "name": "uitvoeringsplatform-sd",
   "private": true,
+  "packageManager": "pnpm@12.11.2",
   "description": "PoC uitvoeringsplatform sociaal domein. Alleen synthetische data en openbare bronnen.",
   "engines": {
     "node": ">=22"

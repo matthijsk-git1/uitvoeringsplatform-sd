@@ -24,9 +24,8 @@ jobs:
           fetch-depth: 0
           persist-credentials: false
 
+      # Versie komt uit packageManager in package.json (ADR-0009).
       - uses: pnpm/action-setup@v6
-        with:
-          version: 10
 
       - uses: actions/setup-node@v7
         with:

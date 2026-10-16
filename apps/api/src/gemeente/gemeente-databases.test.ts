@@ -1,0 +1,68 @@
+import type { Kysely } from 'kysely';
+import { describe, expect, it } from 'vitest';
+import type { Schema } from '../database/schema.js';
+import { leesConfiguratie } from './configuratie.js';
+import { parseGemeente } from './gemeente.js';
+import { GemeenteDatabases, type Verbinding } from './gemeente-databases.js';
+
+const configuratie = leesConfiguratie({
+  DB_HOST: 'db.lokaal',
+  DB_PORT: '6543',
+  GEMEENTEN: 'vlietdorp,heuvelstad',
+  APP_VLIETDORP_PASSWORD: 'geheim-v',
+  APP_HEUVELSTAD_PASSWORD: 'geheim-h',
+});
+
+function nepDatabases() {
+  const verbindingen: Verbinding[] = [];
+  const gesloten: string[] = [];
+  const databases = new GemeenteDatabases(configuratie, (verbinding) => {
+    verbindingen.push(verbinding);
+    return { verbinding, destroy: async () => void gesloten.push(verbinding.database) } as unknown as Kysely<Schema>;
+  });
+  return { databases, verbindingen, gesloten };
+}
+
+describe('GemeenteDatabases', () => {
+  it('verbindt elke gemeente met de eigen database en de eigen rol', () => {
+    const { databases } = nepDatabases();
+    const vlietdorp = databases.voor(parseGemeente('vlietdorp', ['vlietdorp'])) as unknown as { verbinding: Verbinding };
+    const heuvelstad = databases.voor(parseGemeente('heuvelstad', ['heuvelstad'])) as unknown as { verbinding: Verbinding };
+
+    expect(vlietdorp.verbinding).toEqual({
+      host: 'db.lokaal',
+      poort: 6543,
+      database: 'gemeente_vlietdorp',
+      gebruiker: 'app_vlietdorp',
+      wachtwoord: 'geheim-v',
+    });
+    expect(heuvelstad.verbinding).toEqual({
+      host: 'db.lokaal',
+      poort: 6543,
+      database: 'gemeente_heuvelstad',
+      gebruiker: 'app_heuvelstad',
+      wachtwoord: 'geheim-h',
+    });
+  });
+
+  it('geeft voor dezelfde gemeente steeds dezelfde verbinding', () => {
+    const { databases } = nepDatabases();
+    const gemeente = parseGemeente('vlietdorp', ['vlietdorp']);
+
+    expect(databases.voor(gemeente)).toBe(databases.voor(gemeente));
+  });
+
+  it('weigert een gemeente zonder configuratie, zonder terug te vallen op een andere', () => {
+    const { databases } = nepDatabases();
+
+    expect(() => databases.voor(parseGemeente('elders', ['elders']))).toThrow(/Geen database voor gemeente elders/);
+  });
+
+  it('sluit alle verbindingen bij afsluiten', async () => {
+    const { databases, gesloten } = nepDatabases();
+
+    await databases.onModuleDestroy();
+
+    expect(gesloten.sort()).toEqual(['gemeente_heuvelstad', 'gemeente_vlietdorp']);
+  });
+});

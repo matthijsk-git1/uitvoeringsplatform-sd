@@ -4,7 +4,7 @@ name: uitvoeringsplatform-sd
 
 services:
   postgres:
-    image: postgres:17
+    image: postgres:18
     restart: unless-stopped
     environment:
       POSTGRES_USER: ${POSTGRES_ADMIN_USER:?zet POSTGRES_ADMIN_USER in .env}

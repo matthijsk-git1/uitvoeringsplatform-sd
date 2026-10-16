@@ -3,6 +3,7 @@
 import { ESLint } from 'eslint';
 
 const DOMEIN = 'apps/api/src/wmo-melding/domain/lintcheck.ts';
+const DOMEIN_TEST = 'apps/api/src/wmo-melding/domain/lintcheck.test.ts';
 const ADAPTER = 'apps/api/src/wmo-melding/adapters/lintcheck.ts';
 const REGELS = new Set(['no-restricted-imports', 'no-restricted-syntax']);
 
@@ -16,6 +17,8 @@ const gevallen = [
   ['relatieve import binnen domain mag', DOMEIN, "import { y } from './y.js';\nexport const x = y;\n", false],
   ['new Date(peildatum) in domain mag', DOMEIN, 'export const datum = (peildatum: string): Date => new Date(peildatum);\n', false],
   ['framework-import in adapters mag', ADAPTER, "import { Injectable } from '@nestjs/common';\nexport const x = Injectable;\n", false],
+  ['vitest in een gewoon domeinbestand wordt geweigerd', DOMEIN, "import { it } from 'vitest';\nexport const x = it;\n", true],
+  ['vitest in een testbestand onder domain mag', DOMEIN_TEST, "import { it } from 'vitest';\nexport const x = it;\n", false],
 ];
 
 const eslint = new ESLint();

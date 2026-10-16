@@ -33,7 +33,7 @@ Stoppen en alles weggooien: `pnpm infra:down`.
 
 | Map | Inhoud |
 | --- | --- |
-| `apps/` | `api` (NestJS) en `werkplek` (React), nog aan te maken in week 1 |
+| `apps/` | `api` (NestJS, health-check op `/health`) en `werkplek` (React met NL Design System) |
 | `packages/` | Gedeelde code, waaronder het design system |
 | `tests/specificaties/` | Gherkin-scenario's. Alleen door mensen te wijzigen |
 | `tests/dsl/`, `tests/drivers/` | Screenplay-taal en de browser- en API-driver |

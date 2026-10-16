@@ -11,6 +11,10 @@ updates:
     groups:
       minor-en-patch:
         update-types: [minor, patch]
+    # typescript-eslint ondersteunt TypeScript alleen tot 6.1; zie ADR-0010.
+    ignore:
+      - dependency-name: typescript
+        versions: [">=6.1.0"]
   - package-ecosystem: github-actions
     directory: /
     schedule:

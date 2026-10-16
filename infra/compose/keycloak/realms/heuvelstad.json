@@ -1,0 +1,68 @@
+{
+  "realm": "heuvelstad",
+  "enabled": true,
+  "displayName": "Gemeente Heuvelstad (fictief, alleen synthetische gegevens)",
+  "sslRequired": "external",
+  "registrationAllowed": false,
+  "accessTokenLifespan": 300,
+  "roles": {
+    "realm": [
+      {
+        "name": "consulent",
+        "description": "Medewerker die meldingen behandelt (woordenlijst)"
+      },
+      {
+        "name": "teamleider",
+        "description": "Medewerker met zicht op de werkvoorraad van een team (woordenlijst)"
+      }
+    ]
+  },
+  "clients": [
+    {
+      "clientId": "uitvoeringsplatform-api",
+      "name": "Uitvoeringsplatform API",
+      "enabled": true,
+      "bearerOnly": true,
+      "publicClient": false,
+      "standardFlowEnabled": false,
+      "directAccessGrantsEnabled": false,
+      "serviceAccountsEnabled": false
+    },
+    {
+      "clientId": "testclient",
+      "name": "Alleen voor lokale tests (ADR-0014)",
+      "enabled": true,
+      "publicClient": true,
+      "standardFlowEnabled": false,
+      "directAccessGrantsEnabled": true,
+      "implicitFlowEnabled": false,
+      "serviceAccountsEnabled": false,
+      "protocolMappers": [
+        {
+          "name": "audience-api",
+          "protocol": "openid-connect",
+          "protocolMapper": "oidc-audience-mapper",
+          "config": {
+            "included.client.audience": "uitvoeringsplatform-api",
+            "access.token.claim": "true",
+            "id.token.claim": "false"
+          }
+        }
+      ]
+    }
+  ],
+  "users": [
+    {
+      "username": "iris",
+      "enabled": true,
+      "emailVerified": true,
+      "firstName": "Iris",
+      "lastName": "Synthetisch",
+      "email": "iris@heuvelstad.example",
+      "realmRoles": [
+        "consulent"
+      ],
+      "requiredActions": []
+    }
+  ]
+}

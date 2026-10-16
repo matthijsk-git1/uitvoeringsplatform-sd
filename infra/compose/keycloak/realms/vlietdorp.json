@@ -1,0 +1,92 @@
+{
+  "realm": "vlietdorp",
+  "enabled": true,
+  "displayName": "Gemeente Vlietdorp (fictief, alleen synthetische gegevens)",
+  "sslRequired": "external",
+  "registrationAllowed": false,
+  "accessTokenLifespan": 300,
+  "roles": {
+    "realm": [
+      {
+        "name": "consulent",
+        "description": "Medewerker die meldingen behandelt (woordenlijst)"
+      },
+      {
+        "name": "teamleider",
+        "description": "Medewerker met zicht op de werkvoorraad van een team (woordenlijst)"
+      }
+    ]
+  },
+  "clients": [
+    {
+      "clientId": "uitvoeringsplatform-api",
+      "name": "Uitvoeringsplatform API",
+      "enabled": true,
+      "bearerOnly": true,
+      "publicClient": false,
+      "standardFlowEnabled": false,
+      "directAccessGrantsEnabled": false,
+      "serviceAccountsEnabled": false
+    },
+    {
+      "clientId": "testclient",
+      "name": "Alleen voor lokale tests (ADR-0014)",
+      "enabled": true,
+      "publicClient": true,
+      "standardFlowEnabled": false,
+      "directAccessGrantsEnabled": true,
+      "implicitFlowEnabled": false,
+      "serviceAccountsEnabled": false,
+      "protocolMappers": [
+        {
+          "name": "audience-api",
+          "protocol": "openid-connect",
+          "protocolMapper": "oidc-audience-mapper",
+          "config": {
+            "included.client.audience": "uitvoeringsplatform-api",
+            "access.token.claim": "true",
+            "id.token.claim": "false"
+          }
+        }
+      ]
+    }
+  ],
+  "users": [
+    {
+      "username": "fatima",
+      "enabled": true,
+      "emailVerified": true,
+      "firstName": "Fatima",
+      "lastName": "Synthetisch",
+      "email": "fatima@vlietdorp.example",
+      "realmRoles": [
+        "consulent"
+      ],
+      "requiredActions": []
+    },
+    {
+      "username": "daan",
+      "enabled": true,
+      "emailVerified": true,
+      "firstName": "Daan",
+      "lastName": "Synthetisch",
+      "email": "daan@vlietdorp.example",
+      "realmRoles": [
+        "consulent"
+      ],
+      "requiredActions": []
+    },
+    {
+      "username": "tara",
+      "enabled": true,
+      "emailVerified": true,
+      "firstName": "Tara",
+      "lastName": "Synthetisch",
+      "email": "tara@vlietdorp.example",
+      "realmRoles": [
+        "teamleider"
+      ],
+      "requiredActions": []
+    }
+  ]
+}

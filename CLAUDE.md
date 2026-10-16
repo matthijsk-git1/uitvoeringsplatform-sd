@@ -60,12 +60,14 @@ TypeScript strict; geen `any` zonder reden in een commentaar.
   (ADR-0012); leest `.env` (`DB_HOST`, `DB_PORT`, `GEMEENTEN`, `APP_<NAAM>_PASSWORD`,
   `POSTGRES_ADMIN_USER`, `POSTGRES_ADMIN_PASSWORD`)
 - `pnpm --filter @uitvoeringsplatform/api test:integratie`: integratietests tegen een
-  draaiende database, met dezelfde variabelen in de omgeving
+  draaiende database en Keycloak, met dezelfde variabelen plus `KEYCLOAK_URL`,
+  `API_AUDIENCE`, `KEYCLOAK_ADMIN_USER` en `KEYCLOAK_ADMIN_PASSWORD` in de omgeving
 - `pnpm lint` / `pnpm typecheck` / `pnpm build`: lint (root, één config), typecheck en build
   van alle pakketten
 - `pnpm --filter @uitvoeringsplatform/api start`: API na `pnpm build`, op
-  `127.0.0.1:3000` (`HOST`, `PORT`); `GET /health` geeft 200; vereist de databasevariabelen
-  in `.env`
+  `127.0.0.1:3000` (`HOST`, `PORT`); `GET /health` geeft 200 zonder token, elke andere route
+  vereist een token uit de realm van een gemeente (ADR-0014); vereist de databasevariabelen,
+  `KEYCLOAK_URL` en `API_AUDIENCE` in `.env`
 - `pnpm --filter @uitvoeringsplatform/werkplek dev`: werkplek in de Vite-devserver
 - Dependencies toevoegen met pnpm 12.11.2 zelf, niet via de versiewissel (LES-0002)
 

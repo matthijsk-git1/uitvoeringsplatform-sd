@@ -1,0 +1,47 @@
+# Werkplek achter nginx (ADR-0021, ADR-0022). Eén origin zoals de Vite-devserver (ADR-0018):
+# de build komt van hier, /auth en /api gaan door naar de BFF. ${BFF_URL} vult het
+# entrypoint van het image bij de start in.
+server {
+    listen 8080;
+    server_name _;
+    server_tokens off;
+
+    # Securityheaders (dreigingsmodel M3). Alleen op serverniveau: een add_header in een
+    # location zou deze allemaal wegnemen. De werkplek laadt alleen eigen scripts en CSS.
+    add_header Content-Security-Policy "default-src 'self'; base-uri 'self'; object-src 'none'; form-action 'self'; frame-ancestors 'none'" always;
+    add_header X-Content-Type-Options "nosniff" always;
+    add_header Referrer-Policy "no-referrer" always;
+    add_header X-Frame-Options "DENY" always;
+    add_header Cross-Origin-Opener-Policy "same-origin" always;
+
+    location /auth/ {
+        proxy_pass ${BFF_URL};
+        proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+        proxy_set_header X-Forwarded-Proto $scheme;
+    }
+
+    location /api/ {
+        proxy_pass ${BFF_URL};
+        proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+        proxy_set_header X-Forwarded-Proto $scheme;
+    }
+
+    location /health {
+        access_log off;
+        default_type text/plain;
+        return 200 "ok\n";
+    }
+
+    # Bestanden met een hash in de naam veranderen nooit.
+    location /assets/ {
+        root /usr/share/nginx/html;
+        expires 1y;
+    }
+
+    # Elk ander pad is een scherm van de werkplek (bijvoorbeeld /meldingen/:id).
+    location / {
+        root /usr/share/nginx/html;
+        try_files $uri /index.html;
+        expires -1;
+    }
+}

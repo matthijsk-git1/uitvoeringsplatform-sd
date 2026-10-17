@@ -92,6 +92,11 @@ TypeScript strict; geen `any` zonder reden in een commentaar.
   melding; optioneel `?peildatum=JJJJ-MM-DD`, ADR-0020)
 - `bash scripts/ci/sast.sh`: SAST met Semgrep CE (ADR-0017, CI-job `sast`); faalt op ernst
   ERROR, HIGH of CRITICAL; eigen regels in `scripts/ci/semgrep/regels/`; vereist Docker en jq
+- `bash scripts/ci/images.sh`: bouwt de images van API, BFF en werkplek uit
+  `infra/images/Dockerfile` (een target per image), maakt per image een SBOM (CycloneDX) en
+  scant die met Trivy; faalt op HIGH of CRITICAL (ADR-0022, CI-job `images`). Optioneel
+  `IMAGE_PREFIX`, `IMAGE_TAG` en `SBOM_MAP`; vereist Docker. De werkplek draait nginx op poort
+  8080 met de securityheaders (M3) en zet `/auth` en `/api` door naar `BFF_URL`
 - `pnpm --filter @uitvoeringsplatform/bff start`: BFF van de werkplek na `pnpm build` (ADR-0018),
   op `127.0.0.1:3001` (`HOST`, `BFF_PORT`); vereist `GEMEENTEN`, `KEYCLOAK_URL`, `API_URL`,
   `WERKPLEK_URL` en `WERKPLEK_CLIENT_SECRET_<NAAM>` per gemeente. Routes: `GET /health`,

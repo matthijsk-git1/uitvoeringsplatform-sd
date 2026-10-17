@@ -7,7 +7,7 @@ import {
   UnauthorizedException,
 } from '@nestjs/common';
 import { Reflector } from '@nestjs/core';
-import { PUBLIEK, ROLLEN, type VerzoekMetGebruiker } from './decorators.js';
+import { PUBLIEK, ROLLEN, TOEGANG_IN_USE_CASE, type VerzoekMetGebruiker } from './decorators.js';
 import { NietGeauthenticeerd, TokenControle } from './token-controle.js';
 
 function isPubliek(reflector: Reflector, context: ExecutionContext): boolean {
@@ -37,7 +37,10 @@ export class AuthenticatieGuard implements CanActivate {
   }
 }
 
-/** Rol vereist; zonder @Rollen is de route dicht (bij twijfel weigeren, security.md). */
+/**
+ * Rol vereist; zonder @Rollen is de route dicht (bij twijfel weigeren, security.md). Met
+ * @ToegangInUseCase controleert de use case de rol (ADR-0020).
+ */
 @Injectable()
 export class RollenGuard implements CanActivate {
   constructor(@Inject(Reflector) private readonly reflector: Reflector) {}
@@ -50,6 +53,11 @@ export class RollenGuard implements CanActivate {
     ]);
     const gebruiker = context.switchToHttp().getRequest<VerzoekMetGebruiker>().gebruiker;
     if (!gebruiker) throw new UnauthorizedException();
+    const inUseCase = this.reflector.getAllAndOverride<boolean>(TOEGANG_IN_USE_CASE, [
+      context.getHandler(),
+      context.getClass(),
+    ]);
+    if (inUseCase === true) return true;
     if (!vereist || vereist.length === 0 || !vereist.some((rol) => gebruiker.rollen.includes(rol))) {
       throw new ForbiddenException();
     }

@@ -44,3 +44,19 @@ export interface Consulent {
   readonly id: string;
   readonly gemeente: GemeenteId;
 }
+
+/** Wie het vraagt, met de rollen uit het token: voor routes waar de use case de rol controleert (ADR-0020). */
+export interface Medewerker extends Consulent {
+  readonly rollen: readonly string[];
+}
+
+/**
+ * Mag deze medewerker deze melding behandelen: de rol consulent én de toewijzing (ADR-0015,
+ * ADR-0020). Nooit op rol of relatie alleen (security.md).
+ */
+export function magBehandelen(
+  medewerker: Medewerker,
+  melding: MeldingGegevens | undefined,
+): melding is MeldingGegevens {
+  return medewerker.rollen.includes('consulent') && melding !== undefined && melding.toegewezenAan === medewerker.id;
+}

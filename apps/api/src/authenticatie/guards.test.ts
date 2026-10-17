@@ -8,11 +8,12 @@ import { GezondheidModule } from '../gezondheid/gezondheid.module.js';
 import { IkModule } from '../ik/ik.module.js';
 import { AuthenticatieModule } from './authenticatie.module.js';
 import { leesAuthenticatieConfiguratie } from './configuratie.js';
-import { Rollen } from './decorators.js';
+import { Rollen, ToegangInUseCase } from './decorators.js';
 import { AUDIENCE, KEYCLOAK_URL, maakTestSleutels, maakToken, type TestSleutels } from './sleutels.testhulp.js';
 import { TokenControle } from './token-controle.js';
 
-// Alleen voor deze test: een route die alleen consulenten mogen, en een zonder @Rollen.
+// Alleen voor deze test: een route die alleen consulenten mogen, een zonder @Rollen, en een waar de
+// use case de rol controleert (ADR-0020).
 @Controller('test')
 class TestController {
   @Get('alleen-consulent')
@@ -23,6 +24,12 @@ class TestController {
 
   @Get('zonder-rollen')
   zonderRollen(): { ok: true } {
+    return { ok: true };
+  }
+
+  @Get('toegang-in-use-case')
+  @ToegangInUseCase()
+  toegangInUseCase(): { ok: true } {
     return { ok: true };
   }
 }
@@ -94,6 +101,16 @@ describe('guards', () => {
     const token = await maakToken(sleutels, { realm: 'vlietdorp', rollen: ['consulent', 'teamleider'] });
 
     expect((await vraag('/test/zonder-rollen', token)).status).toBe(403);
+  });
+
+  it('een route met @ToegangInUseCase: door de guard met elk geldig token, ook zonder rol; de use case beslist', async () => {
+    const token = await maakToken(sleutels, { realm: 'vlietdorp', rollen: ['offline_access'] });
+
+    expect((await vraag('/test/toegang-in-use-case', token)).status).toBe(200);
+  });
+
+  it('een route met @ToegangInUseCase zonder token: 401', async () => {
+    expect((await vraag('/test/toegang-in-use-case')).status).toBe(401);
   });
 
   it('verstuurt geen X-Powered-By', async () => {

@@ -1,8 +1,11 @@
 import type { Kalenderdatum } from '../domain/kalenderdatum.js';
-import type { AuditSchrijver, Consulent, MeldingenLezer } from './poorten.js';
+import { type AuditSchrijver, type MeldingenLezer, type Medewerker, magBehandelen } from './poorten.js';
 import { regelVoor, type WerkvoorraadRegel } from './werkvoorraad-regel.js';
 
-/** Bestaat niet in de eigen gemeente, of is niet aan jou toegewezen: hetzelfde antwoord (ADR-0015). */
+/**
+ * Bestaat niet in de eigen gemeente, is niet aan jou toegewezen, of je hebt de rol niet: hetzelfde
+ * antwoord (ADR-0015, ADR-0020).
+ */
 export class MeldingNietGevonden extends Error {
   constructor() {
     super('Melding niet gevonden');
@@ -12,7 +15,7 @@ export class MeldingNietGevonden extends Error {
 
 const DOEL = 'melding inzien';
 
-/** Eén melding inzien: alleen als die aan de consulent is toegewezen. Elke poging wordt geaudit. */
+/** Eén melding inzien: alleen met de rol consulent en als die melding aan jou is toegewezen. Elke poging wordt geaudit. */
 export class MeldingInzien {
   constructor(
     private readonly lezer: MeldingenLezer,
@@ -21,15 +24,15 @@ export class MeldingInzien {
   ) {}
 
   async inzien(
-    consulent: Consulent,
+    medewerker: Medewerker,
     id: string,
     peildatum: Kalenderdatum = this.vandaag(),
   ): Promise<WerkvoorraadRegel> {
-    const melding = await this.lezer.haal(consulent.gemeente, id);
-    const toegestaan = melding !== undefined && melding.toegewezenAan === consulent.id;
+    const melding = await this.lezer.haal(medewerker.gemeente, id);
+    const toegestaan = magBehandelen(medewerker, melding);
 
-    await this.audit.schrijf(consulent.gemeente, {
-      actor: consulent.id,
+    await this.audit.schrijf(medewerker.gemeente, {
+      actor: medewerker.id,
       handeling: toegestaan ? 'raadplegen' : 'raadplegen geweigerd',
       objecttype: 'melding',
       objectId: id,

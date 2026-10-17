@@ -7,14 +7,18 @@ import type { MeldingGegevens } from './poorten.js';
 import { WerkvoorraadBekijken } from './werkvoorraad-bekijken.js';
 
 const vlietdorp = parseGemeente('vlietdorp', ['vlietdorp']);
-const fatima = { id: 'u-fatima', gemeente: vlietdorp };
-const daan = { id: 'u-daan', gemeente: vlietdorp };
+const fatima = { id: 'u-fatima', gemeente: vlietdorp, rollen: ['consulent'] };
+const daan = { id: 'u-daan', gemeente: vlietdorp, rollen: ['consulent'] };
+// Teamleider zonder rol consulent; M-6 is (in strijd met de praktijk) aan haar toegewezen, om de
+// rolcontrole los van de toewijzing te testen (ADR-0020).
+const tara = { id: 'u-tara', gemeente: vlietdorp, rollen: ['teamleider'] };
 
 // Synthetische meldingen zoals in de specificatie.
 const meldingen: MeldingGegevens[] = [
   { id: 'M-1', meldingsdatum: '2026-11-02', toegewezenAan: 'u-fatima', status: 'nieuw' },
   { id: 'M-2', meldingsdatum: '2026-11-02', toegewezenAan: 'u-daan', status: 'nieuw' },
   { id: 'M-3', meldingsdatum: '2026-10-12', toegewezenAan: 'u-fatima', status: 'in behandeling' },
+  { id: 'M-6', meldingsdatum: '2026-11-02', toegewezenAan: 'u-tara', status: 'nieuw' },
 ];
 
 function opzet(extra: MeldingGegevens[] = []) {
@@ -173,5 +177,23 @@ describe('melding inzien', () => {
 
     await expect(inzien.inzien(fatima, 'M-404')).rejects.toBeInstanceOf(MeldingNietGevonden);
     expect(audit.map((a) => a.regel.handeling)).toEqual(['raadplegen geweigerd']);
+  });
+
+  it('zonder rol consulent, ook als de melding aan je is toegewezen: hetzelfde antwoord, met een auditregel (ADR-0020)', async () => {
+    const { inzien, audit } = opzet();
+
+    await expect(inzien.inzien(tara, 'M-6')).rejects.toBeInstanceOf(MeldingNietGevonden);
+    expect(audit).toEqual([
+      {
+        gemeente: 'vlietdorp',
+        regel: {
+          actor: 'u-tara',
+          handeling: 'raadplegen geweigerd',
+          objecttype: 'melding',
+          objectId: 'M-6',
+          doel: 'melding inzien',
+        },
+      },
+    ]);
   });
 });

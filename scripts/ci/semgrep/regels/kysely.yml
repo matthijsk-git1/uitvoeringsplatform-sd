@@ -1,0 +1,16 @@
+rules:
+  - id: kysely-sql-zonder-parameters
+    languages: [typescript]
+    severity: ERROR
+    message: >-
+      sql.raw, sql.lit, sql.id en sql.ref zetten tekst letterlijk in de query, zonder
+      parameter. Alleen geparametriseerde queries (.claude/rules/security.md). Gebruik de
+      querybuilder of een sql-template met waarden als parameter.
+    pattern-either:
+      - pattern: sql.raw(...)
+      - pattern: sql.lit(...)
+      - pattern: sql.id(...)
+      - pattern: sql.ref(...)
+    paths:
+      exclude:
+        - "**/database/migraties/**"

@@ -1,5 +1,5 @@
 # language: nl
-# goedgekeurd. Opgesteld en goedgekeurd op 2026-10-17 bij besluiten-teamleider.md.
+# goedgekeurd. Opgesteld en goedgekeurd door Matthijs op 2026-10-17 bij besluiten-teamleider.md.
 # Wordt pas specificatie na goedkeuring door een mens.
 # Bron: productkeuze, geen wettelijke bron (besluiten-teamleider.md, T1 t/m T7).
 #   Termijn, signaal en volgorde: docs/context/wmo-melding/regels.md (R-001 t/m R-003).

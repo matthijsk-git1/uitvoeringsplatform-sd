@@ -146,11 +146,11 @@ if pnpm --silent --filter @uitvoeringsplatform/api build; then
     else
       nok "acceptatietests (specificaties)"
     fi
-    # Inloggen via de BFF tegen de echte Keycloak en deze API (ADR-0018).
+    # Inloggen en /api/* via de BFF, tegen de echte Keycloak en deze API (ADR-0018).
     if WERKPLEK_URL=http://localhost:5173 pnpm --silent --filter @uitvoeringsplatform/bff test:integratie; then
-      ok "integratietests BFF (inloggen)"
+      ok "integratietests BFF (inloggen en API)"
     else
-      nok "integratietests BFF (inloggen)"
+      nok "integratietests BFF (inloggen en API)"
     fi
   else
     nok "API start voor de acceptatietests"

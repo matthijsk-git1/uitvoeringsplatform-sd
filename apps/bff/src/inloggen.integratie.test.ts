@@ -167,3 +167,31 @@ describe('inloggen in de werkplek via Keycloak (ADR-0018)', () => {
     expect((await fetch(`${bff}/auth/ik`, { headers: { cookie: pot.kop } })).status).toBe(401);
   });
 });
+
+describe('/api/* via de BFF naar de echte API (ADR-0018)', () => {
+  it('fatima haalt haar werkvoorraad op met alleen het sessiecookie', async () => {
+    const pot = await logIn('vlietdorp', 'fatima');
+    const antwoord = await fetch(`${bff}/api/werkvoorraad?peildatum=2026-11-16`, { headers: { cookie: pot.kop } });
+
+    expect(antwoord.status).toBe(200);
+    const lichaam = (await antwoord.json()) as { peildatum: string; meldingen: unknown[] };
+    expect(lichaam.peildatum).toBe('2026-11-16');
+    expect(Array.isArray(lichaam.meldingen)).toBe(true);
+  });
+
+  it('weigeringen van de API komen ongewijzigd door: een onbekende melding is 404', async () => {
+    const pot = await logIn('vlietdorp', 'fatima');
+
+    expect((await fetch(`${bff}/api/meldingen/bestaat-niet`, { headers: { cookie: pot.kop } })).status).toBe(404);
+  });
+
+  it('oppakken zonder de CSRF-header: 403 van de BFF', async () => {
+    const pot = await logIn('vlietdorp', 'fatima');
+
+    expect((await fetch(`${bff}/api/meldingen/bestaat-niet/oppakken`, { method: 'POST', headers: { cookie: pot.kop } })).status).toBe(403);
+  });
+
+  it('zonder sessie: 401, ook als de browser zelf een bearer-token meestuurt', async () => {
+    expect((await fetch(`${bff}/api/werkvoorraad`, { headers: { authorization: 'Bearer iets' } })).status).toBe(401);
+  });
+});

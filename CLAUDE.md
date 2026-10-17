@@ -81,8 +81,9 @@ TypeScript strict; geen `any` zonder reden in een commentaar.
   op `127.0.0.1:3001` (`HOST`, `BFF_PORT`); vereist `GEMEENTEN`, `KEYCLOAK_URL`, `API_URL`,
   `WERKPLEK_URL` en `WERKPLEK_CLIENT_SECRET_<NAAM>` per gemeente. Routes: `GET /health`,
   `GET /auth/gemeenten`, `GET /auth/inloggen/:gemeente`, `GET /auth/terug`, `GET /auth/ik`,
-  `POST /auth/uitloggen`; elk wijzigend verzoek vereist de header `X-Werkplek: 1` (CSRF)
-- `pnpm --filter @uitvoeringsplatform/bff test:integratie`: inloggen via de BFF tegen de echte
+  `POST /auth/uitloggen`, en `/api/*` door naar de API met het token uit de sessie; elk
+  wijzigend verzoek vereist de header `X-Werkplek: 1` (CSRF)
+- `pnpm --filter @uitvoeringsplatform/bff test:integratie`: inloggen en `/api/*` via de BFF tegen de echte
   Keycloak en API, met dezelfde variabelen als de integratietests van de API plus `API_URL`,
   `WERKPLEK_URL` en de client-secrets
 - `pnpm --filter @uitvoeringsplatform/werkplek dev`: werkplek in de Vite-devserver

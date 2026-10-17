@@ -1,0 +1,8 @@
+# Prettier formatteert alleen code en configuratie (ADR-0019); zie de glob in package.json.
+# Daarnaast uitgesloten:
+pnpm-lock.yaml
+dist/
+coverage/
+node_modules/
+# Alleen-lezen voor de agent (CLAUDE.md): instellingen en hooks van Claude Code.
+.claude/

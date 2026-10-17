@@ -1,8 +1,8 @@
 # ADR-0019: Formatter voor de code: Prettier
 
-- Status: voorgesteld
+- Status: besloten
 - Datum: 2026-10-17
-- Beslisser: Matthijs
+- Beslisser: Matthijs (akkoord op optie A met `printWidth` 120, 2026-10-17)
 
 ## Context
 
@@ -62,7 +62,7 @@ op 2026-10-17:
 
 ## Besluit
 
-Voorstel: optie A. Concreet:
+Optie A. Concreet:
 - `prettier` 3.9.10 als exacte devDependency in de root.
 - `.prettierrc.json` met `singleQuote: true` en `printWidth: 120`. De rest blijft standaard.
   120 sluit het best aan op de huidige code. [P]

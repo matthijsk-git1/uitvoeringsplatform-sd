@@ -1,4 +1,4 @@
-import { AfterAll, Before, setDefaultTimeout } from '@cucumber/cucumber';
+import { After, AfterAll, Before, setDefaultTimeout } from '@cucumber/cucumber';
 import { Cast, configure } from '@serenity-js/core';
 import { ConsoleReporter } from '@serenity-js/console-reporter';
 import { BeheerTestgegevensViaDeDatabase, sluitDatabases } from '../drivers/database/testgegevens-via-de-database.ts';
@@ -6,9 +6,11 @@ import { WerkMetHetPlatformViaDeApi } from '../drivers/api/werk-via-de-api.ts';
 import { sluitBrowser, WerkMetHetPlatformViaDeBrowser } from '../drivers/browser/werk-via-de-browser.ts';
 import { nieuwScenario as nieuwDriverScenario } from '../drivers/context.ts';
 import { nieuwScenario as nieuwDslScenario } from '../dsl/werkvoorraad.ts';
+import { nieuwScenario as nieuwStappenScenario } from './gedeeld.ts';
 
 // De cast: "Testbeheer" zet testgegevens klaar en leest de audit; iedereen anders is een
-// consulent die via de API of via de werkplek in de browser werkt (ADR-0006, ADR-0016).
+// consulent of teamleider die via de API of via de werkplek in de browser werkt (ADR-0006,
+// ADR-0016).
 // DRIVER=browser kiest de browser; zonder DRIVER de API.
 export const TESTBEHEER = 'Testbeheer';
 const viaDeBrowser = process.env['DRIVER'] === 'browser';
@@ -29,7 +31,12 @@ setDefaultTimeout(30_000);
 Before(() => {
   nieuwDriverScenario();
   nieuwDslScenario();
+  nieuwStappenScenario();
 });
+
+// Wat een scenario buiten de database verandert (een extra rol in Keycloak), gaat er na elk
+// scenario weer af, ook als het scenario faalt.
+After(() => new BeheerTestgegevensViaDeDatabase().ruimOp());
 
 AfterAll(async () => {
   await sluitDatabases();

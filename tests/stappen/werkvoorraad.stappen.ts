@@ -20,15 +20,17 @@ import {
   WijsMeldingToe,
   scenario,
 } from '../dsl/werkvoorraad.ts';
+import { bekend, laatste, raadpleegdoel } from './gedeeld.ts';
 import { TESTBEHEER } from './serenity.ts';
 
-// Stappen voor tests/specificaties/werkvoorraad.feature. Alleen de DSL; geen HTTP of database.
+// Stappen voor werkvoorraad.feature, en de stappen die teamwerkvoorraad.feature daarmee deelt.
+// Alleen de DSL; geen HTTP of database.
 
-const laatste: { consulent?: string; melding?: string } = {};
-const bekend = (waarde: string | undefined, wat: string): string => {
-  if (!waarde) throw new Error(`Geen ${wat} uit een eerdere stap`);
-  return waarde;
-};
+/** Wat een geweigerde poging in de audittrail zet (ADR-0015, ADR-0020, R-004). */
+const GEWEIGERD = {
+  inzien: { handeling: 'raadplegen geweigerd', doel: 'melding inzien' },
+  oppakken: { handeling: 'oppakken geweigerd', doel: 'melding behandelen' },
+} as const;
 
 Given('gemeente {string} en gemeente {string}', (eerste: string, tweede: string) =>
   actorCalled(TESTBEHEER).attemptsTo(ControleerGemeenten([eerste, tweede])),
@@ -54,14 +56,16 @@ Given(
     actorCalled(TESTBEHEER).attemptsTo(WijsMeldingToe(melding, consulent, { meldingsdatum })),
 );
 
-When('{string} haar werkvoorraad bekijkt', (consulent: string) => {
+When('{string} haar/zijn werkvoorraad bekijkt', (consulent: string) => {
   laatste.consulent = consulent;
+  raadpleegdoel.set(consulent, 'werkvoorraad bekijken');
   return actorCalled(consulent).attemptsTo(BekijkDeWerkvoorraad());
 });
 
 When('{string} probeert melding {string} te bekijken', (consulent: string, melding: string) => {
   laatste.consulent = consulent;
   laatste.melding = melding;
+  laatste.poging = 'inzien';
   return actorCalled(consulent).attemptsTo(ProbeerMeldingTeBekijken(melding));
 });
 
@@ -71,13 +75,13 @@ When('{string} melding {string} oppakt', (consulent: string, melding: string) =>
   return actorCalled(consulent).attemptsTo(PakMeldingOp(melding));
 });
 
-Then('ziet zij melding {string}', (melding: string) =>
+Then('ziet zij/hij melding {string}', (melding: string) =>
   actorCalled(bekend(laatste.consulent, 'consulent')).attemptsTo(
     Ensure.that(MeldingenInDeWerkvoorraad(), contain(melding)),
   ),
 );
 
-Then('ziet zij melding {string} niet', (melding: string) =>
+Then('ziet zij/hij melding {string} niet', (melding: string) =>
   actorCalled(bekend(laatste.consulent, 'consulent')).attemptsTo(
     Ensure.that(MeldingenInDeWerkvoorraad(), not(contain(melding))),
   ),
@@ -108,18 +112,16 @@ Then('wordt dat geweigerd', () =>
   ),
 );
 
-Then('staat de geweigerde poging in de audittrail van gemeente {string}', (gemeente: string) =>
-  actorCalled(TESTBEHEER).attemptsTo(
+Then('staat de geweigerde poging in de audittrail van gemeente {string}', (gemeente: string) => {
+  const melding = bekend(laatste.melding, 'melding');
+  const poging = GEWEIGERD[laatste.poging ?? 'inzien'];
+  return actorCalled(TESTBEHEER).attemptsTo(
     Ensure.that(
-      AuditregelsOver(gemeente, bekend(laatste.consulent, 'consulent'), bekend(laatste.melding, 'melding')),
-      contain({
-        melding: bekend(laatste.melding, 'melding'),
-        handeling: 'raadplegen geweigerd',
-        doel: 'melding inzien',
-      }),
+      AuditregelsOver(gemeente, bekend(laatste.consulent, 'consulent'), melding),
+      contain({ melding, ...poging }),
     ),
-  ),
-);
+  );
+});
 
 Then('staat er niets over in de audittrail van gemeente {string}', (gemeente: string) =>
   actorCalled(TESTBEHEER).attemptsTo(
@@ -138,13 +140,17 @@ Then('staat melding {string} op {string}', (melding: string, status: string) =>
 );
 
 Then(
-  'staat in de audittrail dat {string} melding {string} heeft opgepakt, met doel en tijdstip',
-  (consulent: string, melding: string) =>
-    actorCalled(TESTBEHEER).attemptsTo(
-      Ensure.that(
-        AuditregelsVanDeEigenGemeente(consulent, melding),
-        contain({ melding, handeling: 'oppakken', doel: 'melding behandelen' }),
-      ),
-      Ensure.that(HeeftEenTijdstip(consulent, melding, 'oppakken'), isTrue()),
-    ),
+  /^staat in de audittrail dat "([^"]+)" melding "([^"]+)" heeft (opgepakt|geraadpleegd), met doel en tijdstip$/,
+  (medewerker: string, melding: string, wat: string) => {
+    // Opgepakt: R-004, S5. Geraadpleegd: het doel van de laatste raadpleging door deze medewerker
+    // (ADR-0015, ADR-0020).
+    const verwacht =
+      wat === 'opgepakt'
+        ? { handeling: 'oppakken', doel: 'melding behandelen' }
+        : { handeling: 'raadplegen', doel: bekend(raadpleegdoel.get(medewerker), 'raadpleging') };
+    return actorCalled(TESTBEHEER).attemptsTo(
+      Ensure.that(AuditregelsVanDeEigenGemeente(medewerker, melding), contain({ melding, ...verwacht })),
+      Ensure.that(HeeftEenTijdstip(medewerker, melding, verwacht.handeling), isTrue()),
+    );
+  },
 );

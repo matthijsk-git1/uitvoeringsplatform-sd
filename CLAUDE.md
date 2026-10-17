@@ -65,7 +65,8 @@ TypeScript strict; geen `any` zonder reden in een commentaar.
   ADR-0006), controleert de toegankelijkheid van de werkplek met axe (WCAG A en AA), en ruimt op (CI-job `omgeving`; vereist Docker, jq, `pnpm install` en poort 5173
   vrij)
 - `tests/scenarios.ts`: elk scenario uit `tests/specificaties/` staat erin, uitgevoerd of
-  uitgesteld met reden; `pnpm controle` bewaakt dat
+  uitgesteld met reden; `pnpm controle` bewaakt dat. `ALLEEN_VIA_DE_API` noemt uitgevoerde
+  scenario's die de browserrun overslaat, elk met reden (ADR-0006)
 - `pnpm test`: alle unittests (zonder database)
 - `pnpm --filter @uitvoeringsplatform/api migreer`: migraties per gemeente als beheerrol
   (ADR-0012); leest `.env` (`DB_HOST`, `DB_PORT`, `GEMEENTEN`, `APP_<NAAM>_PASSWORD`,

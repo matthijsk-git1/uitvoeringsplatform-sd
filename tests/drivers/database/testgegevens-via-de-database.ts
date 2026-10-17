@@ -1,24 +1,35 @@
-import { Kysely, PostgresDialect } from 'kysely';
+import { type ColumnType, Kysely, PostgresDialect } from 'kysely';
 import pg from 'pg';
-import { type Auditregel, BeheerTestgegevens } from '../../dsl/poorten.ts';
-import { gebruikerId } from '../api/aanmelden.ts';
+import { type Auditregel, BeheerTestgegevens, type Teamrol } from '../../dsl/poorten.ts';
+import { gebruikerId, herstelRollen, voegRolToe } from '../api/aanmelden.ts';
 import {
   gebruikersnaam,
   gemeentecode,
   gemeenteVan,
+  gemeenteVanTeam,
   idUitSpecificatie,
   isVanDitScenario,
+  legTeamVast,
   legVast,
   omgeving,
   uniekId,
 } from '../context.ts';
 
 // Database-driver (ADR-0016): synthetische meldingen erin en de audittrail uitlezen, als
-// app-rol van de gemeente, net als de API (ADR-0012).
+// app-rol van de gemeente, net als de API (ADR-0012). Teams en lidmaatschappen mag de app-rol
+// alleen lezen (ADR-0020); die zet de driver klaar als beheerrol.
 
 interface Schema {
-  melding: { id: string; meldingsdatum: string; toegewezen_aan: string | null; team: string };
+  melding: {
+    id: string;
+    meldingsdatum: string;
+    toegewezen_aan: string | null;
+    team: string;
+    status: ColumnType<string, string | undefined, string>;
+  };
   audit: { actor: string; handeling: string; object_id: string; doel: string; tijdstip: Date };
+  team: { id: string; naam: string };
+  teamlid: { team: string; medewerker: string; rol: string };
 }
 
 // Een stap die geen team noemt, legt de melding bij het standaardteam uit migratie 0004
@@ -45,10 +56,34 @@ function database(gemeente: string): Kysely<Schema> {
   return nieuw;
 }
 
-export async function sluitDatabases(): Promise<void> {
-  await Promise.all([...databases.values()].map((db) => db.destroy()));
-  databases.clear();
+const beheerdatabases = new Map<string, Kysely<Schema>>();
+function alsBeheerder(gemeente: string): Kysely<Schema> {
+  const bestaand = beheerdatabases.get(gemeente);
+  if (bestaand) return bestaand;
+  const nieuw = new Kysely<Schema>({
+    dialect: new PostgresDialect({
+      pool: new pg.Pool({
+        host: omgeving('DB_HOST'),
+        port: Number(omgeving('DB_PORT')),
+        database: `gemeente_${gemeente}`,
+        user: omgeving('POSTGRES_ADMIN_USER'),
+        password: omgeving('POSTGRES_ADMIN_PASSWORD'),
+        max: 2,
+      }),
+    }),
+  });
+  beheerdatabases.set(gemeente, nieuw);
+  return nieuw;
 }
+
+export async function sluitDatabases(): Promise<void> {
+  await Promise.all([...databases.values(), ...beheerdatabases.values()].map((db) => db.destroy()));
+  databases.clear();
+  beheerdatabases.clear();
+}
+
+const medewerkerId = (medewerker: string): Promise<string> =>
+  gebruikerId(gemeenteVan(medewerker), gebruikersnaam(medewerker));
 
 export class BeheerTestgegevensViaDeDatabase extends BeheerTestgegevens {
   async gemeentenBestaan(gemeenten: readonly string[]): Promise<void> {
@@ -74,6 +109,66 @@ export class BeheerTestgegevensViaDeDatabase extends BeheerTestgegevens {
       .insertInto('melding')
       .values({ id: uniekId(melding), meldingsdatum, toegewezen_aan: consulentId, team: STANDAARDTEAM })
       .execute();
+  }
+
+  async werktOokAlsConsulent(medewerker: string): Promise<void> {
+    await voegRolToe(gemeenteVan(medewerker), gebruikersnaam(medewerker), 'consulent');
+  }
+
+  async teamBestaat(team: string, gemeente: string): Promise<void> {
+    legTeamVast(team, gemeente);
+    await alsBeheerder(gemeentecode(gemeente))
+      .insertInto('team')
+      .values({ id: uniekId(team), naam: team })
+      .execute();
+  }
+
+  async wordtLid(medewerker: string, team: string, rol: Teamrol): Promise<void> {
+    const gemeente = gemeenteVanTeam(team);
+    if (gemeenteVan(medewerker) !== gemeente) throw new Error(`${medewerker} werkt niet voor de gemeente van ${team}`);
+    await alsBeheerder(gemeente)
+      .insertInto('teamlid')
+      .values({ team: uniekId(team), medewerker: await medewerkerId(medewerker), rol })
+      .execute();
+  }
+
+  async verlaatTeam(medewerker: string, team: string): Promise<void> {
+    await alsBeheerder(gemeenteVanTeam(team))
+      .deleteFrom('teamlid')
+      .where('team', '=', uniekId(team))
+      .where('medewerker', '=', await medewerkerId(medewerker))
+      .execute();
+  }
+
+  async legMeldingBijTeam(
+    melding: string,
+    meldingsdatum: string,
+    team: string,
+    consulent: string | null,
+  ): Promise<void> {
+    await database(gemeenteVanTeam(team))
+      .insertInto('melding')
+      .values({
+        id: uniekId(melding),
+        meldingsdatum,
+        toegewezen_aan: consulent === null ? null : await medewerkerId(consulent),
+        team: uniekId(team),
+      })
+      .execute();
+  }
+
+  async statusVan(gemeente: string, melding: string): Promise<string> {
+    const rij = await database(gemeentecode(gemeente))
+      .selectFrom('melding')
+      .select('status')
+      .where('id', '=', uniekId(melding))
+      .executeTakeFirst();
+    if (!rij) throw new Error(`${melding} bestaat niet in ${gemeente}`);
+    return rij.status;
+  }
+
+  async ruimOp(): Promise<void> {
+    await herstelRollen();
   }
 
   async auditregels(gemeente: string, consulent: string): Promise<readonly Auditregel[]> {

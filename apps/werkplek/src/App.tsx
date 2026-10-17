@@ -42,7 +42,7 @@ export function App({ navigeer = (url: string) => window.location.assign(url) }:
         <WerkvoorraadScherm ik={stand.ik} peildatum={peildatum} onUitloggen={() => void uitloggen()} />
       )}
       {stand.soort === 'ingelogd' && !stand.ik.rollen.includes('consulent') && (
-        // Wat een teamleider ziet, is nog niet besloten (ADR-0015, [Q]).
+        // In week 3 geen scherm voor de teamleider; de teamwerkvoorraad is er via de API (ADR-0020, T7).
         <Paragraph>Voor teamleiders is er nog geen werkvoorraad in deze werkplek.</Paragraph>
       )}
     </main>

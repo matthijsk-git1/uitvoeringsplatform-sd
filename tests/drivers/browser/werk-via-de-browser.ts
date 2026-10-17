@@ -88,6 +88,11 @@ export class WerkMetHetPlatformViaDeBrowser extends WerkMetHetPlatform {
     return regels;
   }
 
+  async teamwerkvoorraad(): Promise<readonly Werkvoorraadregel[]> {
+    // Staat zo'n scenario in ALLEEN_VIA_DE_API (tests/scenarios.ts), dan komt de browserrun hier niet.
+    throw new Error('De werkplek heeft nog geen scherm voor de teamleider (besluiten-teamleider T7)');
+  }
+
   async bekijkMelding(melding: string): Promise<UitkomstInzien> {
     const pagina = await this.#openMelding(melding);
     return (await pagina.getByRole('alert').isVisible()) ? 'geweigerd' : 'getoond';

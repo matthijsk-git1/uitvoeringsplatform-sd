@@ -1,0 +1,24 @@
+// Wat de stappen van een scenario met elkaar delen: wie het laatst iets deed, met welke melding,
+// wat voor poging het was en met welk doel er werd geraadpleegd. Alleen namen uit de
+// specificatie; geen HTTP of database.
+
+export const laatste: {
+  consulent?: string;
+  melding?: string;
+  poging?: 'inzien' | 'oppakken';
+} = {};
+
+/** Het doel van de laatste raadpleging per medewerker, zoals de audittrail het vastlegt. */
+export const raadpleegdoel = new Map<string, string>();
+
+export function nieuwScenario(): void {
+  delete laatste.consulent;
+  delete laatste.melding;
+  delete laatste.poging;
+  raadpleegdoel.clear();
+}
+
+export const bekend = (waarde: string | undefined, wat: string): string => {
+  if (!waarde) throw new Error(`Geen ${wat} uit een eerdere stap`);
+  return waarde;
+};

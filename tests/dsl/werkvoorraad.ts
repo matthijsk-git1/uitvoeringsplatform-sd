@@ -2,6 +2,7 @@ import { Interaction, Question } from '@serenity-js/core';
 import {
   type Auditregel,
   BeheerTestgegevens,
+  type Teamrol,
   type UitkomstInzien,
   type UitkomstOppakken,
   WerkMetHetPlatform,
@@ -14,8 +15,9 @@ import {
 export const STANDAARD_MELDINGSDATUM = '2026-11-02';
 
 interface Waarneming {
+  /** De laatst bekeken werkvoorraad of teamwerkvoorraad. */
   werkvoorraad?: readonly Werkvoorraadregel[];
-  laatstePoging?: UitkomstInzien;
+  laatstePoging?: UitkomstInzien | UitkomstOppakken;
   laatsteOppakken?: UitkomstOppakken;
 }
 // Een actor zoals Serenity hem aan taken en vragen geeft; alleen de naam is nodig.
@@ -60,6 +62,53 @@ export const WijsMeldingToe = (
       opties.meldingsdatum ?? STANDAARD_MELDINGSDATUM,
       consulent,
     );
+  });
+
+export const GeefOokDeRolConsulent = (medewerker: string) =>
+  Interaction.where(`#actor geeft ${medewerker} ook de rol consulent`, (actor) =>
+    BeheerTestgegevens.as(actor).werktOokAlsConsulent(medewerker),
+  );
+
+export const RichtTeamIn = (team: string, gemeente: string) =>
+  Interaction.where(`#actor richt ${team} in bij ${gemeente}`, (actor) =>
+    BeheerTestgegevens.as(actor).teamBestaat(team, gemeente),
+  );
+
+export const MaakLid = (medewerker: string, team: string, rol: Teamrol) =>
+  Interaction.where(`#actor maakt ${medewerker} ${rol} in ${team}`, (actor) =>
+    BeheerTestgegevens.as(actor).wordtLid(medewerker, team, rol),
+  );
+
+export const HaalUitTeam = (medewerker: string, team: string) =>
+  Interaction.where(`#actor haalt ${medewerker} uit ${team}`, (actor) =>
+    BeheerTestgegevens.as(actor).verlaatTeam(medewerker, team),
+  );
+
+/**
+ * Een melding bij een team, toegewezen aan een consulent of aan niemand (null). Zonder
+ * meldingsdatum de synthetische standaard; Cucumber geeft null voor een optionele groep die niet
+ * voorkomt.
+ */
+export const LegMeldingBijTeam = (
+  melding: string,
+  team: string,
+  consulent: string | null,
+  meldingsdatum?: string | null,
+) =>
+  Interaction.where(`#actor legt ${melding} bij ${team}`, (actor) =>
+    BeheerTestgegevens.as(actor).legMeldingBijTeam(melding, meldingsdatum ?? STANDAARD_MELDINGSDATUM, team, consulent),
+  );
+
+export const BekijkDeTeamwerkvoorraad = () =>
+  Interaction.where('#actor bekijkt de teamwerkvoorraad', async (actor) => {
+    van(actor).werkvoorraad = await WerkMetHetPlatform.as(actor).teamwerkvoorraad(scenario.peildatum);
+  });
+
+export const ProbeerMeldingOpTePakken = (melding: string) =>
+  Interaction.where(`#actor probeert ${melding} op te pakken`, async (actor) => {
+    const uitkomst = await WerkMetHetPlatform.as(actor).pakOp(melding);
+    van(actor).laatsteOppakken = uitkomst;
+    van(actor).laatstePoging = uitkomst;
   });
 
 export const BekijkDeWerkvoorraad = () =>
@@ -121,6 +170,13 @@ export const UitkomstVanHetOppakken = () =>
     return uitkomst;
   });
 
+/** De status in de database van de gemeente van deze medewerker, buiten de gebruiker om. */
+export const StatusVolgensDeGemeente = (medewerker: string, melding: string) =>
+  Question.about(`de status van ${melding} in de gemeente van ${medewerker}`, (actor) => {
+    const beheer = BeheerTestgegevens.as(actor);
+    return beheer.statusVan(beheer.gemeenteVan(medewerker), melding);
+  });
+
 export const StatusVan = (melding: string) =>
   Question.about(`de status van ${melding}`, (actor) => WerkMetHetPlatform.as(actor).statusVan(melding));
 
@@ -165,3 +221,11 @@ export const HeeftEenTijdstip = (consulent: string, melding: string, handeling: 
     );
     return regels.length > 0 && regels.every((r) => r.tijdstip instanceof Date && !Number.isNaN(r.tijdstip.getTime()));
   });
+
+/** De handelingen van een medewerker in de audittrail van een gemeente, over meldingen van dit scenario. */
+export const HandelingenVan = (gemeente: string, medewerker: string) =>
+  Question.about(
+    `de handelingen van ${medewerker} in de audittrail van ${gemeente}`,
+    async (actor): Promise<readonly string[]> =>
+      (await BeheerTestgegevens.as(actor).auditregels(gemeente, medewerker)).map((r) => r.handeling),
+  );

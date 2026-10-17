@@ -91,6 +91,16 @@
       "email": "iris@heuvelstad.example",
       "realmRoles": ["consulent"],
       "requiredActions": []
+    },
+    {
+      "username": "hanna",
+      "enabled": true,
+      "emailVerified": true,
+      "firstName": "Hanna",
+      "lastName": "Synthetisch",
+      "email": "hanna@heuvelstad.example",
+      "realmRoles": ["teamleider"],
+      "requiredActions": []
     }
   ]
 }

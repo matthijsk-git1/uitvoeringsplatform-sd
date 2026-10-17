@@ -12,7 +12,11 @@ const inSpecificaties = readdirSync(map)
     ),
   );
 
-let lijsten: { UITGEVOERD: readonly string[]; UITGESTELD: Readonly<Record<string, string>> };
+let lijsten: {
+  UITGEVOERD: readonly string[];
+  UITGESTELD: Readonly<Record<string, string>>;
+  ALLEEN_VIA_DE_API: Readonly<Record<string, string>>;
+};
 try {
   lijsten = await import('./scenarios.ts');
 } catch (fout) {
@@ -33,6 +37,11 @@ for (const [scenario, reden] of Object.entries(uitgesteld)) {
   if (!reden.trim()) fouten.push(`uitgesteld scenario zonder reden: "${scenario}"`);
   if (uitgevoerd.has(scenario)) fouten.push(`scenario staat in beide lijsten: "${scenario}"`);
 }
+// Alleen via de API: altijd uitgevoerd, altijd met reden (aanvulling op ADR-0006).
+for (const [scenario, reden] of Object.entries(lijsten.ALLEEN_VIA_DE_API)) {
+  if (!reden.trim()) fouten.push(`scenario alleen via de API zonder reden: "${scenario}"`);
+  if (!uitgevoerd.has(scenario)) fouten.push(`scenario alleen via de API staat niet bij uitgevoerd: "${scenario}"`);
+}
 for (const scenario of [...uitgevoerd, ...Object.keys(uitgesteld)]) {
   if (!inSpecificaties.includes(scenario))
     fouten.push(`scenarios.ts noemt een scenario dat niet bestaat: "${scenario}"`);
@@ -44,3 +53,5 @@ if (fouten.length > 0) {
 }
 console.log(`ok: ${uitgevoerd.size} scenario's uitgevoerd, ${Object.keys(uitgesteld).length} uitgesteld`);
 for (const [scenario, reden] of Object.entries(uitgesteld)) console.log(`  uitgesteld: "${scenario}" (${reden})`);
+const alleenApi = Object.keys(lijsten.ALLEEN_VIA_DE_API).length;
+if (alleenApi > 0) console.log(`  waarvan ${alleenApi} alleen via de API (de browserrun slaat ze over)`);

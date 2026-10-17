@@ -104,7 +104,7 @@ Voorstel voor wat een team is en wat een teamleider ziet, nodig voor week 3 van 
 
 ## Gevolgen voor de code
 
-- ADR-0019 over autorisatie voor de teamleider (rol plus teamleiderschap uit de database),
+- ADR-0020 over autorisatie voor de teamleider (rol plus teamleiderschap uit de database),
   na de besluiten hieronder.
 - Migratie 0004: tabellen `team` (id, naam) en `teamlid` (team, gebruiker, rol in het team),
   kolom `team` in `melding` met een verwijzing naar `team`.

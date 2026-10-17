@@ -22,3 +22,7 @@ GitHub, eigen account, private repository. Afspraken om verhuisbaar te blijven:
 - Positief: snel starten, goede tooling.
 - Negatief: afhankelijkheid van een Amerikaanse dienst zolang de PoC daar staat.
 - Omkeerbaarheid: hoog, dankzij scripts in de repo en de spiegel.
+- [Q] De spiegel naar een EU-gehoste remote is nog niet ingericht. Uitgesteld tot na week 4
+  van het PoC-plan (besluit Matthijs, 2026-10-17). Daarvoor nodig: een keuze voor de host,
+  een account en een secret in GitHub. Tot die tijd rust de omkeerbaarheid alleen op de
+  scripts in de repo.

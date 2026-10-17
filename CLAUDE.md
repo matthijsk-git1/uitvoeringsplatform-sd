@@ -86,7 +86,10 @@ TypeScript strict; geen `any` zonder reden in een commentaar.
 - `pnpm --filter @uitvoeringsplatform/bff test:integratie`: inloggen en `/api/*` via de BFF tegen de echte
   Keycloak en API, met dezelfde variabelen als de integratietests van de API plus `API_URL`,
   `WERKPLEK_URL` en de client-secrets
-- `pnpm --filter @uitvoeringsplatform/werkplek dev`: werkplek in de Vite-devserver
+- `pnpm --filter @uitvoeringsplatform/werkplek dev`: werkplek in de Vite-devserver op
+  `localhost:5173` (de redirect-URI in Keycloak); zet `/auth` en `/api` door naar de BFF op
+  `127.0.0.1:3001` (`BFF_PORT`). Lokaal draaien: `pnpm infra:up`, migreren, API en BFF starten
+  (secrets van de client `werkplek` in `.env`), dan de devserver
 - Dependencies toevoegen met pnpm 12.11.2 zelf, niet via de versiewissel (LES-0002)
 
 ## Bekende valkuilen

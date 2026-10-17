@@ -1,11 +1,40 @@
-import { Heading } from '@nl-design-system-candidate/heading-react/css';
 import { Paragraph } from '@nl-design-system-candidate/paragraph-react/css';
+import { useEffect, useState } from 'react';
+import { haalIk, type Ik, logUit } from './bff';
+import { Startscherm } from './Startscherm';
+import { WerkvoorraadScherm } from './WerkvoorraadScherm';
 
-export function App() {
+type Stand = { soort: 'laden' } | { soort: 'uitgelogd' } | { soort: 'ingelogd'; ik: Ik } | { soort: 'fout' };
+
+/** De werkplek. `navigeer` is te vervangen in tests; standaard een volledige navigatie. */
+export function App({ navigeer = (url: string) => window.location.assign(url) }: { navigeer?: (url: string) => void }) {
+  const [stand, zetStand] = useState<Stand>({ soort: 'laden' });
+
+  useEffect(() => {
+    haalIk().then(
+      (ik) => zetStand(ik ? { soort: 'ingelogd', ik } : { soort: 'uitgelogd' }),
+      () => zetStand({ soort: 'fout' }),
+    );
+  }, []);
+
+  async function uitloggen() {
+    navigeer(await logUit());
+  }
+
   return (
     <main>
-      <Heading level={1}>Werkplek Wmo</Heading>
-      <Paragraph>Proof of concept. Alleen synthetische gegevens.</Paragraph>
+      {stand.soort === 'laden' && <Paragraph>Bezig met laden…</Paragraph>}
+      {stand.soort === 'fout' && <Paragraph role="alert">De werkplek is nu niet bereikbaar. Probeer het later opnieuw.</Paragraph>}
+      {stand.soort === 'uitgelogd' && (
+        <Startscherm inloggenMislukt={new URLSearchParams(window.location.search).get('inloggen') === 'mislukt'} />
+      )}
+      {stand.soort === 'ingelogd' && stand.ik.rollen.includes('consulent') && (
+        <WerkvoorraadScherm ik={stand.ik} onUitloggen={() => void uitloggen()} />
+      )}
+      {stand.soort === 'ingelogd' && !stand.ik.rollen.includes('consulent') && (
+        // Wat een teamleider ziet, is nog niet besloten (ADR-0015, [Q]).
+        <Paragraph>Voor teamleiders is er nog geen werkvoorraad in deze werkplek.</Paragraph>
+      )}
     </main>
   );
 }

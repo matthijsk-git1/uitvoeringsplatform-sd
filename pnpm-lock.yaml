@@ -255,9 +255,21 @@ importers:
 
   apps/werkplek:
     dependencies:
+      '@nl-design-system-candidate/button-css':
+        specifier: ^2.0.0
+        version: 2.0.0
+      '@nl-design-system-candidate/button-react':
+        specifier: ^1.1.0
+        version: 1.1.0(@babel/runtime@7.29.10)(react@19.3.1)
+      '@nl-design-system-candidate/data-badge-react':
+        specifier: ^1.1.8
+        version: 1.1.8(@babel/runtime@7.29.10)(react@19.3.1)
       '@nl-design-system-candidate/heading-react':
         specifier: ^1.1.8
         version: 1.1.8(@babel/runtime@7.29.10)(react@19.3.1)
+      '@nl-design-system-candidate/link-react':
+        specifier: ^1.1.9
+        version: 1.1.9(@babel/runtime@7.29.10)(react@19.3.1)
       '@nl-design-system-candidate/paragraph-react':
         specifier: ^2.2.3
         version: 2.2.3(@babel/runtime@7.29.10)(react@19.3.1)
@@ -270,6 +282,9 @@ importers:
       react-dom:
         specifier: ^19.3.1
         version: 19.3.1(react@19.3.1)
+      zod:
+        specifier: ^4.6.7
+        version: 4.6.7
     devDependencies:
       '@testing-library/dom':
         specifier: ^10.4.2
@@ -595,11 +610,38 @@ packages:
       '@nestjs/platform-express':
         optional: true
 
+  '@nl-design-system-candidate/button-css@2.0.0':
+    resolution: {integrity: sha512-puG1A5YET0y2acDOaPml59p4oo7+rQz69gPss3AX3wgNwzNn3r/sZTSpmiC+spOwBP+kvdMp19cyKcOkEhiorw==}
+
+  '@nl-design-system-candidate/button-react@1.1.0':
+    resolution: {integrity: sha512-Zi2QGpAq6/AWkL0hf9BNcNp8AQUV5yyDcKw7WDBuZ3W0ci/EF46ZfvntTbbBpHX09lYqS6F4Vf7hPGh1BdGxTg==}
+    peerDependencies:
+      '@babel/runtime': ^7
+      react: ^18 || ^19
+
+  '@nl-design-system-candidate/data-badge-css@1.0.5':
+    resolution: {integrity: sha512-CDcXpGQDonWIw9omDL5O/rn1IaS0y8s4WprVDCZRwYKOgpIE6N3T4MwiuESzijldhT4lnYIxK1q3jdp2G8enFQ==}
+
+  '@nl-design-system-candidate/data-badge-react@1.1.8':
+    resolution: {integrity: sha512-NJ8VQIPijClcsIreLwCUmWWqAONGm2VUeBcYGAixnlf0D4/+Dz8PTAG/lpJYwlLuaeSMdsJQialcIM06Oqoryw==}
+    peerDependencies:
+      '@babel/runtime': ^7
+      react: ^18 || ^19
+
   '@nl-design-system-candidate/heading-css@2.0.0':
     resolution: {integrity: sha512-z3SJ/wMwHkgM8RxULs5xVDEomCLM2kG6otDlLaPHBLJ3cF5ps2lC0JjvDHU2Vfz1ZHUozzb4eG4XntmRbsrXZQ==}
 
   '@nl-design-system-candidate/heading-react@1.1.8':
     resolution: {integrity: sha512-TfEmz1GVwwYVtfAMKecTMUVrJCUTZ7kOddviXJUvXHGJTsROsZODINkbFtruoHQRuTFKap12AB4oK+EvhPVMvQ==}
+    peerDependencies:
+      '@babel/runtime': ^7
+      react: ^18 || ^19
+
+  '@nl-design-system-candidate/link-css@3.0.0':
+    resolution: {integrity: sha512-M5J3edajdsGfcFOYuqx7tHoC0seCHqnFwh3ak6P8MAo20/OLA1Eod7lTQmoIvXzswyD6TiZp0qjLvGpwfHLqmg==}
+
+  '@nl-design-system-candidate/link-react@1.1.9':
+    resolution: {integrity: sha512-Yo582ngNWExFMdZm5Na+wr+drmgQ6Th+fFKv/YiRSJCwNokzmylYOLY28X93g6l8Oq0KrrHvIowSC09ExvBmZw==}
     peerDependencies:
       '@babel/runtime': ^7
       react: ^18 || ^19
@@ -2582,12 +2624,37 @@ snapshots:
     optionalDependencies:
       '@nestjs/platform-express': 12.1.3(@nestjs/common@12.1.3(reflect-metadata@0.2.2)(rxjs@7.8.2)(supports-color@11.0.0))(@nestjs/core@12.1.3)(supports-color@11.0.0)
 
+  '@nl-design-system-candidate/button-css@2.0.0': {}
+
+  '@nl-design-system-candidate/button-react@1.1.0(@babel/runtime@7.29.10)(react@19.3.1)':
+    dependencies:
+      '@babel/runtime': 7.29.10
+      clsx: 2.1.1
+      react: 19.3.1
+
+  '@nl-design-system-candidate/data-badge-css@1.0.5': {}
+
+  '@nl-design-system-candidate/data-badge-react@1.1.8(@babel/runtime@7.29.10)(react@19.3.1)':
+    dependencies:
+      '@babel/runtime': 7.29.10
+      '@nl-design-system-candidate/data-badge-css': 1.0.5
+      react: 19.3.1
+
   '@nl-design-system-candidate/heading-css@2.0.0': {}
 
   '@nl-design-system-candidate/heading-react@1.1.8(@babel/runtime@7.29.10)(react@19.3.1)':
     dependencies:
       '@babel/runtime': 7.29.10
       '@nl-design-system-candidate/heading-css': 2.0.0
+      react: 19.3.1
+
+  '@nl-design-system-candidate/link-css@3.0.0': {}
+
+  '@nl-design-system-candidate/link-react@1.1.9(@babel/runtime@7.29.10)(react@19.3.1)':
+    dependencies:
+      '@babel/runtime': 7.29.10
+      '@nl-design-system-candidate/link-css': 3.0.0
+      clsx: 2.1.1
       react: 19.3.1
 
   '@nl-design-system-candidate/paragraph-css@3.0.0': {}

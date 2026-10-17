@@ -50,6 +50,11 @@ Optie B, met `jose`.
 - Geen wachtwoorden in de repo: gebruikers in de realm-bestanden hebben geen credentials. Tests
   zetten per run een willekeurig wachtwoord via de Admin REST API en halen tokens op met de grant
   `password` op een aparte `testclient`, alleen in de lokale realms.
+- Aanvulling (2026-10-17, dreigingsmodel M2): de `testclient` staat niet meer in de
+  realm-export, die straks naar elke omgeving gaat. `scripts/ci/testclient.sh` zet hem via de
+  Admin REST API in een draaiende Keycloak; de omgevingstest doet dat, en lokaal kan het na
+  `pnpm infra:up`. `scripts/ci/controleer-realms.mjs` in `pnpm controle` weigert een realm-export
+  met een testclient of met de wachtwoordgrant.
 
 ## Gevolgen
 

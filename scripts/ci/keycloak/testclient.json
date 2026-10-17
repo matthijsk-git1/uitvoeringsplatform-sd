@@ -1,0 +1,22 @@
+{
+  "clientId": "testclient",
+  "name": "Alleen voor tests (ADR-0014); nooit in de realm-export (dreigingsmodel M2)",
+  "enabled": true,
+  "publicClient": true,
+  "standardFlowEnabled": false,
+  "directAccessGrantsEnabled": true,
+  "implicitFlowEnabled": false,
+  "serviceAccountsEnabled": false,
+  "protocolMappers": [
+    {
+      "name": "audience-api",
+      "protocol": "openid-connect",
+      "protocolMapper": "oidc-audience-mapper",
+      "config": {
+        "included.client.audience": "uitvoeringsplatform-api",
+        "access.token.claim": "true",
+        "id.token.claim": "false"
+      }
+    }
+  ]
+}

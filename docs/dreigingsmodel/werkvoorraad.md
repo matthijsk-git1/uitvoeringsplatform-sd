@@ -1,6 +1,6 @@
 # Dreigingsmodel: werkvoorraad, melding, oppakken en teamwerkvoorraad
 
-Stand 2026-10-17, na ADR-0020; M1 en M4 daarna uitgevoerd. Kort dreigingsmodel voor de eerste functionele route, zoals het
+Stand 2026-10-17, na ADR-0020; M1, M2 en M4 daarna uitgevoerd. Kort dreigingsmodel voor de eerste functionele route, zoals het
 PoC-plan voor week 3 vraagt. Methode: STRIDE per vertrouwensgrens, op wat er nu in de code
 staat. Elke maatregel verwijst naar code, test of ADR; elke open dreiging heeft een actie (M1
 t/m M7).
@@ -55,7 +55,7 @@ flowchart LR
 | S3 | Sessiecookie stelen | `HttpOnly`, `SameSite=Strict`, 256 bits willekeurig, 30 minuten inactief en 8 uur maximaal (`cookies.ts`, `sessie-opslag.ts`); `Secure` alleen als de werkplek op https draait | [F] gedekt; [A] productie draait op https |
 | S4 | Inlogflow kapen (code-injectie, replay) | PKCE, state en nonce; elke inlogpoging één keer te gebruiken (`neemInlog`); inlogcookie alleen op `/auth/terug` | [F] gedekt |
 | S5 | Wachtwoorden raden bij Keycloak | Brute-forcebescherming in beide realms: na 5 mislukte pogingen een blokkade van 60 seconden, oplopend tot 15 minuten; de teller vervalt na 12 uur; geen permanente blokkade (ADR-0004); integratietest blokkeert na vijf foute wachtwoorden, ook het juiste | [F] gedekt (M1, 2026-10-17); [A] een aanvaller kan zo een account tijdelijk blokkeren |
-| S6 | De `testclient` met wachtwoordgrant staat in de realm-export | Bedoeld voor tests (ADR-0014), maar dezelfde export is de basis voor elke omgeving | [P] alleen in de testomgeving laden, vóór week 4 (M2) |
+| S6 | De `testclient` met wachtwoordgrant gaat mee naar een echte omgeving | Niet meer in de realm-export; `scripts/ci/testclient.sh` zet hem alleen in de testomgeving; `pnpm controle` weigert een realm-export met een testclient of de wachtwoordgrant (`controleer-realms.mjs`, ADR-0014) | [F] gedekt (M2, 2026-10-17) |
 
 ### T: knoeien met gegevens
 
@@ -109,7 +109,7 @@ flowchart LR
 | ID | Actie | Wanneer |
 | --- | --- | --- |
 | M1 | ~~`bruteForceProtected` aanzetten in beide realms~~ Gedaan 2026-10-17 (S5) | – |
-| M2 | `testclient` uit de gewone realm-export; alleen laden in de testomgeving (bijvoorbeeld via `omgeving-test.override.yml`) [P] | Vóór week 4, voordat een realm in een cluster komt |
+| M2 | ~~`testclient` uit de gewone realm-export; alleen in de testomgeving~~ Gedaan 2026-10-17 (S6) | – |
 | M3 | Securityheaders: een strikte CSP (`default-src 'self'`, `frame-ancestors 'none'`), `X-Content-Type-Options: nosniff`, `Referrer-Policy`; zetten waar de werkplek straks geserveerd wordt (BFF of ingress) [P] | Week 4, samen met de uitrol |
 | M4 | ~~Bovengrens op openstaande inlogpogingen en een snelheidslimiet op `/auth/inloggen`~~ Gedaan 2026-10-17 (D1) | – |
 | M5 | TLS naar de database en tussen BFF en API zodra ze niet meer op één machine draaien [P] | Week 4 |

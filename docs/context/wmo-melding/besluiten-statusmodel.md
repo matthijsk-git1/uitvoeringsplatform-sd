@@ -3,7 +3,7 @@
 Voorstel voor het statusmodel van een melding, nodig voor het scenario "Een consulent pakt een
 taak op" (`tests/specificaties/werkvoorraad.feature`). Stand 2026-10-16: S1 t/m S5 besloten
 door Matthijs zoals voorgesteld. Verwerkt als R-004 in `regels.md` en in `woordenlijst.md`.
-De golden cases GC-012 t/m GC-015 zijn nog concepten.
+De golden cases GC-012 t/m GC-015 zijn op 2026-10-17 toegevoegd.
 
 ## Wat de bronnen zeggen
 
@@ -107,10 +107,10 @@ De golden cases GC-012 t/m GC-015 zijn nog concepten.
 - Werkvoorraad en melding inzien geven de status mee.
 - Het scenario gaat van `UITGESTELD` naar `UITGEVOERD` in `tests/scenarios.ts`.
 
-## Golden cases (concept, door jou toe te voegen)
+## Golden cases
 
-`golden-cases/` is alleen-lezen voor de agent. Dit zijn concepten in het formaat van de
-bestaande cases; jij beslist of ze erin komen.
+Oorspronkelijk als concept voorgesteld; op 2026-10-17 door Matthijs toegevoegd in
+`golden-cases/`. Daar staat de geldende tekst; dit is de samenvatting van het voorstel.
 
 - GC-012 Oppakken van een nieuwe melding: `nieuw` + oppakken door de toegewezen consulent →
   `in behandeling`, één auditregel `oppakken` met doel `melding behandelen`.
@@ -124,7 +124,7 @@ bestaande cases; jij beslist of ze erin komen.
 
 ## Besluiten
 
-Genomen op 2026-10-16: 1 t/m 4 zoals voorgesteld. Nog open: 5.
+Genomen op 2026-10-16: 1 t/m 4 zoals voorgesteld. 5 op 2026-10-17: toegevoegd.
 
 1. S1: status los van toewijzing (voorstel) of één gecombineerd veld.
 2. S2: de drie statussen en hun namen; `afgerond` wel definiëren maar de overgang nog niet

@@ -9,7 +9,8 @@ import type { MeldingGegevens, StatusWijziging } from './poorten.js';
 import { WerkvoorraadBekijken } from './werkvoorraad-bekijken.js';
 
 const vlietdorp = parseGemeente('vlietdorp', ['vlietdorp']);
-const fatima = { id: 'u-fatima', gemeente: vlietdorp };
+const fatima = { id: 'u-fatima', gemeente: vlietdorp, rollen: ['consulent'] };
+const tara = { id: 'u-tara', gemeente: vlietdorp, rollen: ['teamleider'] };
 
 function opzet(meldingen: MeldingGegevens[], opties: { gelijktijdigGewijzigd?: boolean } = {}) {
   const alle = meldingen.map((m) => ({ ...m }));
@@ -153,6 +154,14 @@ describe('melding oppakken (R-004)', () => {
 
     await expect(oppakken.pakOp(fatima, 'M-404')).rejects.toBeInstanceOf(MeldingNietGevonden);
     expect(audit.map((a) => a.regel.handeling)).toEqual(['oppakken geweigerd']);
+  });
+
+  it('zonder rol consulent, ook als de melding aan je is toegewezen: niet gevonden, status blijft, auditregel (ADR-0020)', async () => {
+    const { oppakken, alle, audit } = opzet([melding('M-6', 'nieuw', 'u-tara')]);
+
+    await expect(oppakken.pakOp(tara, 'M-6')).rejects.toBeInstanceOf(MeldingNietGevonden);
+    expect(alle[0]?.status).toBe('nieuw');
+    expect(audit.map((a) => [a.regel.actor, a.regel.handeling])).toEqual([['u-tara', 'oppakken geweigerd']]);
   });
 
   it('gelijktijdig gewijzigd (status of toewijzing): conflict, geen auditregel oppakken', async () => {

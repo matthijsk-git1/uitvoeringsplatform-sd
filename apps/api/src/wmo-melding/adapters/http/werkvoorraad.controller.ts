@@ -11,7 +11,7 @@ import {
   Query,
 } from '@nestjs/common';
 import { z } from 'zod';
-import { HuidigeGebruiker, Rollen } from '../../../authenticatie/decorators.js';
+import { HuidigeGebruiker, Rollen, ToegangInUseCase } from '../../../authenticatie/decorators.js';
 import type { Gebruiker } from '../../../authenticatie/token-controle.js';
 import { MeldingInzien, MeldingNietGevonden } from '../../application/melding-inzien.js';
 import { MeldingOppakken, type Opgepakt, OppakkenNietMogelijk } from '../../application/melding-oppakken.js';
@@ -43,7 +43,7 @@ function leesPeildatum(waarde: unknown): Kalenderdatum | undefined {
   }
 }
 
-/** Werkvoorraad, melding inzien en oppakken (ADR-0015, R-004). Alleen consulenten; toegang via de toewijzing. */
+/** Werkvoorraad, melding inzien en oppakken (ADR-0015, ADR-0020, R-004). Alleen consulenten; toegang via de toewijzing. */
 @Controller()
 export class WerkvoorraadController {
   constructor(
@@ -61,8 +61,9 @@ export class WerkvoorraadController {
     return this.werkvoorraad.voor(gebruiker, leesPeildatum(peildatum));
   }
 
+  /** De use case controleert rol en toewijzing; elke weigering is 404 met een auditregel (ADR-0020). */
   @Get('meldingen/:id')
-  @Rollen('consulent')
+  @ToegangInUseCase()
   async inzien(
     @HuidigeGebruiker() gebruiker: Gebruiker,
     @Param('id') id: unknown,
@@ -77,10 +78,13 @@ export class WerkvoorraadController {
     }
   }
 
-  /** 404 als de melding niet aan jou is toegewezen (ADR-0015); 409 als hij niet meer kan worden opgepakt. */
+  /**
+   * 404 zonder rol consulent of zonder toewijzing (ADR-0015, ADR-0020); 409 als de melding niet
+   * meer kan worden opgepakt.
+   */
   @Post('meldingen/:id/oppakken')
   @HttpCode(200)
-  @Rollen('consulent')
+  @ToegangInUseCase()
   async pakOp(@HuidigeGebruiker() gebruiker: Gebruiker, @Param('id') id: unknown): Promise<Opgepakt> {
     const meldingId = leesMeldingId(id);
     try {

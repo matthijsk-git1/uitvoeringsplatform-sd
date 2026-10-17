@@ -70,6 +70,14 @@ beforeAll(async () => {
     status: 'afgerond',
     team: STANDAARDTEAM,
   });
+  // M-6 is aan tara toegewezen, maar tara heeft de rol consulent niet: zo is de rolcontrole los van
+  // de toewijzing te testen (ADR-0020).
+  await opslag.opslaan(vlietdorp, {
+    id: id('M-6'),
+    meldingsdatum: '2026-11-02',
+    toegewezenAan: gebruikers['tara']?.id ?? '',
+    team: STANDAARDTEAM,
+  });
   await opslag.opslaan(heuvelstad, {
     id: id('H-1'),
     meldingsdatum: '2026-11-04',
@@ -209,8 +217,18 @@ describe('GET /meldingen/:id', () => {
     expect((await vraag(`/meldingen/${id('M-1')}`)).status).toBe(401);
   });
 
-  it('verkeerde rol (tara is teamleider): 403', async () => {
-    expect((await vraag(`/meldingen/${id('M-1')}`, 'tara')).status).toBe(403);
+  it('verkeerde rol (tara is teamleider): 404, en een geweigerde poging in de audit (ADR-0020)', async () => {
+    expect((await vraag(`/meldingen/${id('M-1')}`, 'tara')).status).toBe(404);
+
+    const regels = await auditVan(vlietdorp, gebruikers['tara']?.id ?? '');
+    expect(regels.some((r) => r.object_id === id('M-1') && r.handeling === 'raadplegen geweigerd')).toBe(true);
+  });
+
+  it('verkeerde rol, ook als de melding aan je is toegewezen (tara, M-6): 404 met een geweigerde poging', async () => {
+    expect((await vraag(`/meldingen/${id('M-6')}`, 'tara')).status).toBe(404);
+
+    const regels = await auditVan(vlietdorp, gebruikers['tara']?.id ?? '');
+    expect(regels.some((r) => r.object_id === id('M-6') && r.handeling === 'raadplegen geweigerd')).toBe(true);
   });
 
   it('een ongeldig ID: 400', async () => {
@@ -278,8 +296,18 @@ describe('POST /meldingen/:id/oppakken', () => {
     expect((await pakOp(id('M-1'))).status).toBe(401);
   });
 
-  it('verkeerde rol (tara is teamleider): 403', async () => {
-    expect((await pakOp(id('M-1'), 'tara')).status).toBe(403);
+  it('verkeerde rol, ook als de melding aan je is toegewezen (tara, M-6): 404, status blijft nieuw, geweigerd in de audit (ADR-0020)', async () => {
+    expect((await pakOp(id('M-6'), 'tara')).status).toBe(404);
+
+    const rij = await databases
+      .voor(vlietdorp)
+      .selectFrom('melding')
+      .select('status')
+      .where('id', '=', id('M-6'))
+      .executeTakeFirst();
+    expect(rij?.status).toBe('nieuw');
+    const regels = await auditVan(vlietdorp, gebruikers['tara']?.id ?? '');
+    expect(regels.some((r) => r.object_id === id('M-6') && r.handeling === 'oppakken geweigerd')).toBe(true);
   });
 
   it('een ongeldig ID: 400', async () => {

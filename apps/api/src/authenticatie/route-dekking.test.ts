@@ -1,0 +1,59 @@
+import 'reflect-metadata';
+import { describe, expect, it } from 'vitest';
+import { AppModule } from '../app.module.js';
+import { PUBLIEK, ROLLEN, TOEGANG_IN_USE_CASE } from './decorators.js';
+
+// Elke route in de app noemt expliciet wie erbij mag: @Publiek, @Rollen of @ToegangInUseCase
+// (ADR-0020). Zo komt geen route ongemerkt open te staan; de rollenguard weigert een route zonder
+// een van de drie al, deze test maakt het zichtbaar in de code. Leest alleen de metadata van de
+// modules, zonder de app te starten.
+
+type Klasse = abstract new (...args: never[]) => unknown;
+
+function controllers(module: unknown, gezien = new Set<unknown>()): Klasse[] {
+  // Een dynamische module is een object met een eigenschap module.
+  const klasse = typeof module === 'object' && module !== null && 'module' in module ? module.module : module;
+  if (typeof klasse !== 'function' || gezien.has(klasse)) return [];
+  gezien.add(klasse);
+  const eigen = (Reflect.getMetadata('controllers', klasse) ?? []) as Klasse[];
+  const imports = (Reflect.getMetadata('imports', klasse) ?? []) as unknown[];
+  return [...eigen, ...imports.flatMap((i) => controllers(i, gezien))];
+}
+
+function routes(controller: Klasse): { naam: string; handler: object }[] {
+  const prototype = controller.prototype as Record<string, unknown>;
+  return Object.getOwnPropertyNames(prototype)
+    .filter((naam) => naam !== 'constructor')
+    .map((naam) => ({ naam: `${controller.name}.${naam}`, handler: prototype[naam] }))
+    .filter((r): r is { naam: string; handler: object } => typeof r.handler === 'function')
+    .filter((r) => Reflect.getMetadata('path', r.handler) !== undefined);
+}
+
+const heeft = (sleutel: string, handler: object, controller: Klasse) =>
+  Reflect.getMetadata(sleutel, handler) !== undefined || Reflect.getMetadata(sleutel, controller) !== undefined;
+
+describe('dekking van de routes', () => {
+  const alle = controllers(AppModule).flatMap((c) => routes(c).map((r) => ({ ...r, controller: c })));
+
+  it('vindt de routes van de app', () => {
+    expect(alle.map((r) => r.naam)).toEqual(
+      expect.arrayContaining(['WerkvoorraadController.inzien', 'WerkvoorraadController.pakOp', 'IkController.ik']),
+    );
+  });
+
+  it('elke route heeft @Publiek, @Rollen of @ToegangInUseCase', () => {
+    const open = alle
+      .filter((r) => ![PUBLIEK, ROLLEN, TOEGANG_IN_USE_CASE].some((s) => heeft(s, r.handler, r.controller)))
+      .map((r) => r.naam);
+
+    expect(open).toEqual([]);
+  });
+
+  it('@ToegangInUseCase alleen op routes voor één melding (ADR-0020)', () => {
+    const metToegangInUseCase = alle
+      .filter((r) => heeft(TOEGANG_IN_USE_CASE, r.handler, r.controller))
+      .map((r) => r.naam);
+
+    expect(metToegangInUseCase.sort()).toEqual(['WerkvoorraadController.inzien', 'WerkvoorraadController.pakOp']);
+  });
+});

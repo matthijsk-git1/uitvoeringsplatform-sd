@@ -4,7 +4,14 @@ import { Test } from '@nestjs/testing';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { AppModule } from '../app.module.js';
 import { pasInstellingenToe } from '../app-instellingen.js';
-import { meldAan, type TestGebruiker } from '../testhulp/keycloak.testhulp.js';
+import {
+  hefBlokkadeOp,
+  isGeblokkeerd,
+  meldAan,
+  probeerWachtwoord,
+  type TestGebruiker,
+  zetWachtwoord,
+} from '../testhulp/keycloak.testhulp.js';
 
 // Tegen de echte Keycloak uit infra/compose (job omgeving).
 
@@ -84,5 +91,35 @@ describe('authenticatie tegen Keycloak', () => {
     });
 
     expect((await ik(vervalst)).status).toBe(401);
+  });
+});
+
+// Dreigingsmodel M1: na herhaald een fout wachtwoord blokkeert Keycloak het account tijdelijk,
+// ook voor het juiste wachtwoord. Daan wordt na afloop weer vrijgegeven; de integratietests
+// draaien na elkaar (fileParallelism: false), dus geen andere test merkt de blokkade.
+describe('brute-forcebescherming in de realm', () => {
+  let daan: { id: string; wachtwoord: string } | undefined;
+
+  afterAll(async () => {
+    if (daan) await hefBlokkadeOp('vlietdorp', daan.id);
+  });
+
+  it('na vijf keer een fout wachtwoord is het account geblokkeerd, ook voor het juiste wachtwoord', async () => {
+    daan = await zetWachtwoord('vlietdorp', 'daan');
+    expect(await probeerWachtwoord('vlietdorp', 'daan', daan.wachtwoord)).toBe(true);
+
+    for (let poging = 0; poging < 5; poging++) {
+      expect(await probeerWachtwoord('vlietdorp', 'daan', `fout-${poging}`)).toBe(false);
+    }
+
+    expect(await isGeblokkeerd('vlietdorp', daan.id)).toBe(true);
+    expect(await probeerWachtwoord('vlietdorp', 'daan', daan.wachtwoord)).toBe(false);
+  });
+
+  it('na opheffen van de blokkade werkt het juiste wachtwoord weer', async () => {
+    if (!daan) throw new Error('Vorige test niet gedraaid');
+    await hefBlokkadeOp('vlietdorp', daan.id);
+
+    expect(await probeerWachtwoord('vlietdorp', 'daan', daan.wachtwoord)).toBe(true);
   });
 });

@@ -37,6 +37,20 @@ export interface Termijnen {
   readonly inlogMs: number;
 }
 
+/**
+ * Er staan al zoveel inlogpogingen open dat er geen bij mag (dreigingsmodel M4). Iedereen kan een
+ * inlogpoging starten, ook zonder account; zonder grens vult dat het geheugen van de BFF.
+ */
+export class TeVeelInlogpogingen extends Error {
+  constructor() {
+    super('Te veel openstaande inlogpogingen');
+    this.name = 'TeVeelInlogpogingen';
+  }
+}
+
+/** Standaard hoeveel inlogpogingen tegelijk open mogen staan [P]. */
+export const STANDAARD_MAXIMAAL_OPEN_INLOGS = 1000;
+
 /** Standaardtermijnen [P]: 30 minuten inactief, 8 uur maximaal, 10 minuten om in te loggen. */
 export const STANDAARD_TERMIJNEN: Termijnen = {
   inactiefMs: 30 * 60_000,
@@ -63,6 +77,7 @@ export class InMemorySessieOpslag implements SessieOpslag {
   constructor(
     private readonly nu: () => number,
     private readonly termijnen: Termijnen = STANDAARD_TERMIJNEN,
+    private readonly maximaalOpenInlogs: number = STANDAARD_MAXIMAAL_OPEN_INLOGS,
   ) {}
 
   maak(sessie: Sessie): string {
@@ -94,6 +109,7 @@ export class InMemorySessieOpslag implements SessieOpslag {
 
   bewaarInlog(poging: InlogPoging): string {
     this.#ruimOp();
+    if (this.#inlogs.size >= this.maximaalOpenInlogs) throw new TeVeelInlogpogingen();
     const id = nieuwId();
     this.#inlogs.set(id, { waarde: poging, aangemaakt: this.nu(), laatstGebruikt: this.nu() });
     return id;
@@ -114,10 +130,14 @@ export class InMemorySessieOpslag implements SessieOpslag {
     );
   }
 
-  // Verlopen sessies en pogingen opruimen, zodat het geheugen niet blijft groeien.
+  // Verlopen sessies en pogingen opruimen, zodat het geheugen niet blijft groeien. Pogingen staan
+  // op volgorde van aanmaken en hebben allemaal dezelfde termijn: bij de eerste die nog geldt,
+  // kan het opruimen stoppen.
   #ruimOp(): void {
     for (const [id, opgeslagen] of this.#sessies) if (this.#sessieVerlopen(opgeslagen)) this.#sessies.delete(id);
-    for (const [id, opgeslagen] of this.#inlogs)
-      if (this.nu() - opgeslagen.aangemaakt > this.termijnen.inlogMs) this.#inlogs.delete(id);
+    for (const [id, opgeslagen] of this.#inlogs) {
+      if (this.nu() - opgeslagen.aangemaakt <= this.termijnen.inlogMs) break;
+      this.#inlogs.delete(id);
+    }
   }
 }

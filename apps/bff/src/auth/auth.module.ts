@@ -5,7 +5,11 @@ import { SessieService } from '../sessie/sessie.service.js';
 import { ApiClient } from './api-client.js';
 import { AuthController } from './auth.controller.js';
 import { OidcAanbieder } from './oidc-aanbieder.js';
-import { AANBIEDER, API, type Api, type Identiteitsaanbieder, OPSLAG, SESSIES } from './poorten.js';
+import { AANBIEDER, API, type Api, type Identiteitsaanbieder, INLOGLIMIET, OPSLAG, SESSIES } from './poorten.js';
+import { Snelheidslimiet } from './snelheidslimiet.js';
+
+/** Hoe vaak één IP-adres per minuut een inlogpoging mag starten [P] (dreigingsmodel M4). */
+export const INLOGGEN_PER_MINUUT = 20;
 
 /** Wat de BFF-modules delen. Eén set per BFF: anders kent de proxy de sessies van auth niet. */
 export interface Afhankelijkheden {
@@ -13,6 +17,8 @@ export interface Afhankelijkheden {
   readonly api: Api;
   readonly opslag: SessieOpslag;
   readonly klok: () => number;
+  /** Inlogpogingen per IP-adres (dreigingsmodel M4). */
+  readonly inloglimiet: Snelheidslimiet;
 }
 
 /** De echte adapters, behalve wat tests vervangen. Eén keer aanroepen per BFF. */
@@ -26,6 +32,7 @@ export function afhankelijkheden(
     aanbieder: vervangingen.aanbieder ?? new OidcAanbieder(configuratie, klok),
     api: vervangingen.api ?? new ApiClient(configuratie.apiUrl),
     opslag: vervangingen.opslag ?? new InMemorySessieOpslag(klok),
+    inloglimiet: vervangingen.inloglimiet ?? new Snelheidslimiet(klok, INLOGGEN_PER_MINUUT, 60_000),
   };
 }
 
@@ -43,6 +50,10 @@ export function gedeeldeProviders(configuratie: Configuratie, a: Afhankelijkhede
 @Module({})
 export class AuthModule {
   static met(configuratie: Configuratie, a: Afhankelijkheden): DynamicModule {
-    return { module: AuthModule, controllers: [AuthController], providers: gedeeldeProviders(configuratie, a) };
+    return {
+      module: AuthModule,
+      controllers: [AuthController],
+      providers: [...gedeeldeProviders(configuratie, a), { provide: INLOGLIMIET, useValue: a.inloglimiet }],
+    };
   }
 }

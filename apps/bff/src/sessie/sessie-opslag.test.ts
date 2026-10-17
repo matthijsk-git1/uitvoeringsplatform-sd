@@ -1,15 +1,19 @@
 import { describe, expect, it } from 'vitest';
-import { InMemorySessieOpslag, type Sessie } from './sessie-opslag.js';
+import { InMemorySessieOpslag, type Sessie, TeVeelInlogpogingen } from './sessie-opslag.js';
 
 const MINUUT = 60_000;
 
-function opzet() {
+function opzet(maximaalOpenInlogs?: number) {
   let nu = 1_000_000;
-  const opslag = new InMemorySessieOpslag(() => nu, {
-    inactiefMs: 30 * MINUUT,
-    maximaalMs: 8 * 60 * MINUUT,
-    inlogMs: 10 * MINUUT,
-  });
+  const opslag = new InMemorySessieOpslag(
+    () => nu,
+    {
+      inactiefMs: 30 * MINUUT,
+      maximaalMs: 8 * 60 * MINUUT,
+      inlogMs: 10 * MINUUT,
+    },
+    maximaalOpenInlogs,
+  );
   return { opslag, verstrijk: (ms: number) => void (nu += ms) };
 }
 
@@ -88,5 +92,38 @@ describe('sessieopslag in het geheugen (ADR-0018)', () => {
 
     expect(opslag.haal(inlog)).toBeUndefined();
     expect(opslag.neemInlog(id)).toBeUndefined();
+  });
+
+  describe('bovengrens op openstaande inlogpogingen (dreigingsmodel M4)', () => {
+    const poging = { gemeente: 'vlietdorp', state: 's', nonce: 'n', codeVerifier: 'v' };
+
+    it('weigert een nieuwe poging als het maximum openstaat', () => {
+      const { opslag } = opzet(2);
+      opslag.bewaarInlog(poging);
+      opslag.bewaarInlog(poging);
+
+      expect(() => opslag.bewaarInlog(poging)).toThrow(TeVeelInlogpogingen);
+    });
+
+    it('een gebruikte poging maakt weer ruimte', () => {
+      const { opslag } = opzet(1);
+      const id = opslag.bewaarInlog(poging);
+      opslag.neemInlog(id);
+
+      expect(() => opslag.bewaarInlog(poging)).not.toThrow();
+    });
+
+    it('verlopen pogingen maken weer ruimte; nog geldige blijven staan', () => {
+      const { opslag, verstrijk } = opzet(2);
+      opslag.bewaarInlog(poging);
+      verstrijk(6 * MINUUT);
+      const jonger = opslag.bewaarInlog(poging);
+      verstrijk(5 * MINUUT);
+
+      // De eerste is na 11 minuten verlopen, de tweede na 5 minuten nog niet.
+      expect(() => opslag.bewaarInlog(poging)).not.toThrow();
+      expect(() => opslag.bewaarInlog(poging)).toThrow(TeVeelInlogpogingen);
+      expect(opslag.neemInlog(jonger)).toEqual(poging);
+    });
   });
 });

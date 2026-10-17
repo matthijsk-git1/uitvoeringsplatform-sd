@@ -27,29 +27,71 @@ export interface TestGebruiker {
   readonly token: string;
 }
 
+const beheerkop = async (): Promise<Record<string, string>> => ({
+  authorization: `Bearer ${await beheertoken()}`,
+  'content-type': 'application/json',
+});
+
+/** Zet een willekeurig wachtwoord voor een gebruiker; geeft het Keycloak-ID en het wachtwoord. */
+export async function zetWachtwoord(realm: string, gebruiker: string): Promise<{ id: string; wachtwoord: string }> {
+  const kop = await beheerkop();
+  const lijst = (await (
+    await fetch(`${keycloak()}/admin/realms/${realm}/users?username=${gebruiker}&exact=true`, { headers: kop })
+  ).json()) as { id: string }[];
+  const id = lijst[0]?.id;
+  if (!id) throw new Error(`Gebruiker ${gebruiker} niet gevonden in realm ${realm}`);
+
+  const wachtwoord = randomBytes(18).toString('base64url');
+  const gezet = await fetch(`${keycloak()}/admin/realms/${realm}/users/${id}/reset-password`, {
+    method: 'PUT',
+    headers: kop,
+    body: JSON.stringify({ type: 'password', value: wachtwoord, temporary: false }),
+  });
+  if (gezet.status !== 204) throw new Error(`Wachtwoord zetten voor ${gebruiker}: ${gezet.status}`);
+  return { id, wachtwoord };
+}
+
+/** Probeert een token te halen met gebruikersnaam en wachtwoord via de testclient. */
+export async function probeerWachtwoord(realm: string, gebruiker: string, wachtwoord: string): Promise<boolean> {
+  const antwoord = await fetch(`${keycloak()}/realms/${realm}/protocol/openid-connect/token`, {
+    method: 'POST',
+    body: new URLSearchParams({
+      grant_type: 'password',
+      client_id: 'testclient',
+      username: gebruiker,
+      password: wachtwoord,
+      scope: 'openid',
+    }),
+  });
+  return antwoord.ok;
+}
+
+/** Of Keycloak de gebruiker tijdelijk heeft geblokkeerd na mislukte pogingen (brute-forcebescherming). */
+export async function isGeblokkeerd(realm: string, id: string): Promise<boolean> {
+  const antwoord = await fetch(`${keycloak()}/admin/realms/${realm}/attack-detection/brute-force/users/${id}`, {
+    headers: await beheerkop(),
+  });
+  if (!antwoord.ok) throw new Error(`Status brute-forcebescherming: ${antwoord.status}`);
+  return ((await antwoord.json()) as { disabled?: boolean }).disabled === true;
+}
+
+/** Heft de blokkade van een gebruiker op. */
+export async function hefBlokkadeOp(realm: string, id: string): Promise<void> {
+  const antwoord = await fetch(`${keycloak()}/admin/realms/${realm}/attack-detection/brute-force/users/${id}`, {
+    method: 'DELETE',
+    headers: await beheerkop(),
+  });
+  if (antwoord.status !== 204) throw new Error(`Blokkade opheffen: ${antwoord.status}`);
+}
+
 /** Zet per gebruiker een willekeurig wachtwoord en haalt een token op via de testclient. */
 export async function meldAan(
   gebruikers: readonly (readonly [realm: string, gebruiker: string])[],
 ): Promise<Record<string, TestGebruiker>> {
-  const beheer = await beheertoken();
-  const kop = { authorization: `Bearer ${beheer}`, 'content-type': 'application/json' };
   const uitkomst: Record<string, TestGebruiker> = {};
 
   for (const [realm, gebruiker] of gebruikers) {
-    const lijst = (await (
-      await fetch(`${keycloak()}/admin/realms/${realm}/users?username=${gebruiker}&exact=true`, { headers: kop })
-    ).json()) as { id: string }[];
-    const id = lijst[0]?.id;
-    if (!id) throw new Error(`Gebruiker ${gebruiker} niet gevonden in realm ${realm}`);
-
-    const wachtwoord = randomBytes(18).toString('base64url');
-    const gezet = await fetch(`${keycloak()}/admin/realms/${realm}/users/${id}/reset-password`, {
-      method: 'PUT',
-      headers: kop,
-      body: JSON.stringify({ type: 'password', value: wachtwoord, temporary: false }),
-    });
-    if (gezet.status !== 204) throw new Error(`Wachtwoord zetten voor ${gebruiker}: ${gezet.status}`);
-
+    const { id, wachtwoord } = await zetWachtwoord(realm, gebruiker);
     const token = await formulier(`${keycloak()}/realms/${realm}/protocol/openid-connect/token`, {
       grant_type: 'password',
       client_id: 'testclient',

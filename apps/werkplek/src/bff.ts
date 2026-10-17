@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { metPeildatum } from './adres';
 
 // De werkplek praat alleen met de BFF op dezelfde origin (ADR-0018). Cookies gaan vanzelf
 // mee; tokens ziet de werkplek nooit. Elk antwoord wordt gevalideerd: Zod op elke grens.
@@ -48,8 +49,15 @@ export async function haalGemeenten(): Promise<Gemeente[]> {
   return json(await fetch('/auth/gemeenten'), gemeentenSchema);
 }
 
-export async function haalWerkvoorraad(): Promise<Werkvoorraad> {
-  return json(await fetch('/api/werkvoorraad'), werkvoorraadSchema);
+export async function haalWerkvoorraad(peildatum?: string): Promise<Werkvoorraad> {
+  return json(await fetch(metPeildatum('/api/werkvoorraad', peildatum)), werkvoorraadSchema);
+}
+
+/** Eén melding; undefined als die niet bestaat of niet aan jou is toegewezen (404, ADR-0015). */
+export async function haalMelding(id: string, peildatum?: string): Promise<Melding | undefined> {
+  const antwoord = await fetch(metPeildatum(`/api/meldingen/${encodeURIComponent(id)}`, peildatum));
+  if (antwoord.status === 404) return undefined;
+  return json(antwoord, meldingSchema);
 }
 
 /** Geeft de HTTP-status terug; de aanroeper beslist wat 404 of 409 betekent. */

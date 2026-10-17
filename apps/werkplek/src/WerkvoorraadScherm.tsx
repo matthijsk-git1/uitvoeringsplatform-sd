@@ -1,16 +1,19 @@
 import { Button } from '@nl-design-system-candidate/button-react/css';
 import '@nl-design-system-candidate/button-css/button.css';
-import { DataBadge } from '@nl-design-system-candidate/data-badge-react/css';
 import { Heading } from '@nl-design-system-candidate/heading-react/css';
+import { Link } from '@nl-design-system-candidate/link-react/css';
 import { Paragraph } from '@nl-design-system-candidate/paragraph-react/css';
 import { useCallback, useEffect, useState } from 'react';
-import { haalWerkvoorraad, type Ik, type Melding, pakOp, type Werkvoorraad } from './bff';
-import { datum, termijn } from './opmaak';
+import { metPeildatum } from './adres';
+import { haalWerkvoorraad, type Ik, type Melding, type Werkvoorraad } from './bff';
+import { datum } from './opmaak';
+import { pakOpMetMelding } from './oppakken';
+import { Termijn } from './Termijn';
 
-const weergavenaam = (gemeente: string): string => gemeente.charAt(0).toUpperCase() + gemeente.slice(1).replace(/_/g, ' ');
+export const weergavenaam = (gemeente: string): string => gemeente.charAt(0).toUpperCase() + gemeente.slice(1).replace(/_/g, ' ');
 
 /** De werkvoorraad van de consulent: R-001 t/m R-004 komen uit de API, niet uit de werkplek. */
-export function WerkvoorraadScherm({ ik, onUitloggen }: { ik: Ik; onUitloggen: () => void }) {
+export function WerkvoorraadScherm({ ik, peildatum, onUitloggen }: { ik: Ik; peildatum: string | undefined; onUitloggen: () => void }) {
   const [werkvoorraad, zetWerkvoorraad] = useState<Werkvoorraad | undefined>();
   const [fout, zetFout] = useState(false);
   const [melding, zetMelding] = useState('');
@@ -18,12 +21,12 @@ export function WerkvoorraadScherm({ ik, onUitloggen }: { ik: Ik; onUitloggen: (
 
   const laad = useCallback(async () => {
     try {
-      zetWerkvoorraad(await haalWerkvoorraad());
+      zetWerkvoorraad(await haalWerkvoorraad(peildatum));
       zetFout(false);
     } catch {
       zetFout(true);
     }
-  }, []);
+  }, [peildatum]);
 
   useEffect(() => {
     void laad();
@@ -31,11 +34,7 @@ export function WerkvoorraadScherm({ ik, onUitloggen }: { ik: Ik; onUitloggen: (
 
   async function oppakken(id: string) {
     zetBezig(id);
-    const status = await pakOp(id).catch(() => 0);
-    if (status === 200) zetMelding(`Melding ${id} is opgepakt en staat nu in behandeling.`);
-    else if (status === 409) zetMelding(`Melding ${id} kan niet meer worden opgepakt.`);
-    else if (status === 404) zetMelding(`Melding ${id} is niet (meer) aan jou toegewezen.`);
-    else zetMelding(`Oppakken van melding ${id} is niet gelukt. Probeer het opnieuw.`);
+    zetMelding(await pakOpMetMelding(id));
     await laad();
     zetBezig(undefined);
   }
@@ -72,7 +71,7 @@ export function WerkvoorraadScherm({ ik, onUitloggen }: { ik: Ik; onUitloggen: (
           </thead>
           <tbody>
             {werkvoorraad.meldingen.map((m) => (
-              <Regel key={m.id} melding={m} bezig={bezig === m.id} onOppakken={() => void oppakken(m.id)} />
+              <Regel key={m.id} melding={m} peildatum={peildatum} bezig={bezig === m.id} onOppakken={() => void oppakken(m.id)} />
             ))}
           </tbody>
         </table>
@@ -81,20 +80,16 @@ export function WerkvoorraadScherm({ ik, onUitloggen }: { ik: Ik; onUitloggen: (
   );
 }
 
-function Regel({ melding: m, bezig, onOppakken }: { melding: Melding; bezig: boolean; onOppakken: () => void }) {
+function Regel({ melding: m, peildatum, bezig, onOppakken }: { melding: Melding; peildatum: string | undefined; bezig: boolean; onOppakken: () => void }) {
   return (
     <tr>
-      <td>{m.id}</td>
+      <td>
+        <Link href={metPeildatum(`/meldingen/${encodeURIComponent(m.id)}`, peildatum)}>{m.id}</Link>
+      </td>
       <td>{datum(m.meldingsdatum)}</td>
       <td>{m.einddatum ? datum(m.einddatum) : 'onbekend'}</td>
       <td>
-        {/* Geen badge als de termijn onbekend is; de kleur is extra, de tekst zegt het ook (WCAG 1.4.1). */}
-        {m.termijnstatus && (
-          <DataBadge className={`uitvoeringsplatform-termijn uitvoeringsplatform-termijn--${m.termijnstatus.replace(' ', '-')}`}>
-            {termijn(m)}
-          </DataBadge>
-        )}
-        <p className="uitvoeringsplatform-uitleg">{m.uitleg}</p>
+        <Termijn melding={m} />
       </td>
       <td>{m.status}</td>
       <td>

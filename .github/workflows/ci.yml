@@ -79,6 +79,26 @@ jobs:
       - name: Eigen code scannen op onveilige patronen
         run: bash scripts/ci/sast.sh
 
+  # Images bouwen, SBOM per image en scan op kwetsbaarheden (ADR-0022). Vraagt Docker.
+  images:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Images bouwen, SBOM maken en scannen
+        run: bash scripts/ci/images.sh
+        env:
+          SBOM_MAP: ${{ runner.temp }}/sbom
+      - name: SBOM's bewaren
+        if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: sbom
+          path: ${{ runner.temp }}/sbom/
+          if-no-files-found: error
+
   omgeving:
     runs-on: ubuntu-24.04
     timeout-minutes: 15

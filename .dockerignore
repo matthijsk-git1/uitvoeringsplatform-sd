@@ -1,0 +1,17 @@
+# Buildcontext van infra/images/Dockerfile: alleen wat de build nodig heeft. Geen geheimen,
+# geen lokale builds of dependencies (die maakt de build zelf).
+**/node_modules
+**/dist
+**/coverage
+**/.DS_Store
+**/.claude
+.git
+.github
+.pnpm-store
+.env
+.env.*
+docs
+scripts
+tests
+infra/*
+!infra/images

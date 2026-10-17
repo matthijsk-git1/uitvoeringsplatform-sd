@@ -82,10 +82,12 @@ for gemeente in $gemeenten; do
 done
 
 # Synthetische demomeldingen, zodat de werkvoorraad niet leeg is. Een melding heeft hier alleen
-# een ID, een meldingsdatum, een toewijzing en een status: geen persoonsgegevens. De
-# meldingsdata liggen relatief aan vandaag, verspreid over de termijnstatussen van R-002; de
-# precieze status hangt af van de verschuiving uit R-001. Elke start zet ze terug in hun
-# begintoestand. Geschreven als beheerrol, buiten de API om, net als de database-driver van
+# een ID, een meldingsdatum, een toewijzing en een status: geen persoonsgegevens. Het ID noemt
+# de testgebruiker aan wie de melding is toegewezen (of VRIJ), zodat je in de werkplek meteen
+# ziet of er een melding van een ander tussen staat. De meldingsdata liggen relatief aan
+# vandaag, verspreid over de termijnstatussen van R-002; de precieze status hangt af van de
+# verschuiving uit R-001. Elke start verwijdert alle DEMO-meldingen en zet ze opnieuw neer, in
+# hun begintoestand. Geschreven als beheerrol, buiten de API om, net als de database-driver van
 # de acceptatietests; daarom zonder audit.
 demomelding() { # id, dagen geleden, ID van de consulent (gecontroleerd hierboven) of leeg, status
   local toewijzing="null"
@@ -97,34 +99,41 @@ laad_demomeldingen() { # gemeente, regels uit demomelding
   waarden=$(printf '%s,\n' "${@:2}" | sed '$ s/,$//')
   docker compose -f infra/compose/docker-compose.yml --env-file .env exec -T postgres \
     psql -q -v ON_ERROR_STOP=1 -U "$POSTGRES_ADMIN_USER" -d "gemeente_$1" -c "
+      delete from melding where id like 'DEMO-%';
       insert into melding (id, meldingsdatum, toegewezen_aan, status) values
-      $waarden
-      on conflict (id) do update set meldingsdatum = excluded.meldingsdatum,
-        toegewezen_aan = excluded.toegewezen_aan, status = excluded.status"
+      $waarden"
 }
 
 stap "Synthetische demomeldingen"
+verwachting=""
 for gemeente in $gemeenten; do
   case "$gemeente" in
     vlietdorp)
       laad_demomeldingen vlietdorp \
-        "$(demomelding DEMO-VD-001 2 "${ID_FATIMA:-}" nieuw)" \
-        "$(demomelding DEMO-VD-002 12 "${ID_FATIMA:-}" 'in behandeling')" \
-        "$(demomelding DEMO-VD-003 25 "${ID_FATIMA:-}" nieuw)" \
-        "$(demomelding DEMO-VD-004 33 "${ID_FATIMA:-}" nieuw)" \
-        "$(demomelding DEMO-VD-005 41 "${ID_FATIMA:-}" nieuw)" \
-        "$(demomelding DEMO-VD-006 50 "${ID_FATIMA:-}" 'in behandeling')" \
-        "$(demomelding DEMO-VD-007 10 "${ID_DAAN:-}" nieuw)" \
-        "$(demomelding DEMO-VD-008 38 "${ID_DAAN:-}" nieuw)" \
-        "$(demomelding DEMO-VD-009 5 '' nieuw)"
-      echo "ok: vlietdorp (fatima 6, daan 2, niet toegewezen 1)" ;;
+        "$(demomelding DEMO-VD-FATIMA-1 2 "${ID_FATIMA:-}" nieuw)" \
+        "$(demomelding DEMO-VD-FATIMA-2 12 "${ID_FATIMA:-}" 'in behandeling')" \
+        "$(demomelding DEMO-VD-FATIMA-3 25 "${ID_FATIMA:-}" nieuw)" \
+        "$(demomelding DEMO-VD-FATIMA-4 33 "${ID_FATIMA:-}" nieuw)" \
+        "$(demomelding DEMO-VD-FATIMA-5 41 "${ID_FATIMA:-}" nieuw)" \
+        "$(demomelding DEMO-VD-FATIMA-6 50 "${ID_FATIMA:-}" 'in behandeling')" \
+        "$(demomelding DEMO-VD-DAAN-1 10 "${ID_DAAN:-}" nieuw)" \
+        "$(demomelding DEMO-VD-DAAN-2 38 "${ID_DAAN:-}" nieuw)" \
+        "$(demomelding DEMO-VD-VRIJ-1 5 '' nieuw)"
+      echo "ok: vlietdorp (fatima 6, daan 2, niet toegewezen 1)"
+      verwachting="$verwachting  vlietdorp    fatima     6 meldingen, alleen DEMO-VD-FATIMA-*
+  vlietdorp    daan       2 meldingen, alleen DEMO-VD-DAAN-*
+  vlietdorp    tara       teamleider; de teamweergave volgt in week 3
+  (DEMO-VD-VRIJ-1 is aan niemand toegewezen en hoort bij niemand te staan)
+" ;;
     heuvelstad)
       laad_demomeldingen heuvelstad \
-        "$(demomelding DEMO-HS-001 7 "${ID_IRIS:-}" nieuw)" \
-        "$(demomelding DEMO-HS-002 30 "${ID_IRIS:-}" nieuw)" \
-        "$(demomelding DEMO-HS-003 40 "${ID_IRIS:-}" 'in behandeling')" \
-        "$(demomelding DEMO-HS-004 46 "${ID_IRIS:-}" nieuw)"
-      echo "ok: heuvelstad (iris 4)" ;;
+        "$(demomelding DEMO-HS-IRIS-1 7 "${ID_IRIS:-}" nieuw)" \
+        "$(demomelding DEMO-HS-IRIS-2 30 "${ID_IRIS:-}" nieuw)" \
+        "$(demomelding DEMO-HS-IRIS-3 40 "${ID_IRIS:-}" 'in behandeling')" \
+        "$(demomelding DEMO-HS-IRIS-4 46 "${ID_IRIS:-}" nieuw)"
+      echo "ok: heuvelstad (iris 4)"
+      verwachting="$verwachting  heuvelstad   iris       4 meldingen, alleen DEMO-HS-IRIS-*, niets uit vlietdorp
+" ;;
     *) echo "geen demomeldingen voor $gemeente" ;;
   esac
 done
@@ -168,6 +177,8 @@ Alles draait. Open http://localhost:5173 en kies een gemeente.
 
 Testgebruikers (wachtwoorden gelden tot de volgende start):
 $aanmeldgegevens
+Wat elke gebruiker in de werkvoorraad hoort te zien:
+$verwachting
 Ctrl-C stopt API, BFF en werkplek.
 EOT
 wait

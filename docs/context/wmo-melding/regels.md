@@ -94,6 +94,6 @@ Code verwijst naar het regel-ID.
   - Een geslaagd oppakken en een geweigerde poging schrijven een auditregel (`oppakken`,
     `oppakken geweigerd`) met doel `melding behandelen`; een statuswijziging en haar
     auditregel gaan samen in één transactie (S5).
-- Golden cases: nog geen; concepten GC-012 t/m GC-015 staan in `besluiten-statusmodel.md` [Q].
+- Golden cases: GC-012, GC-013, GC-014 en GC-015
 - Code: `apps/api/src/wmo-melding/domain/status.ts`, use case
   `apps/api/src/wmo-melding/application/melding-oppakken.ts`

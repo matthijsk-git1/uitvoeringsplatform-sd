@@ -1,10 +1,12 @@
 import { describe, expect, it } from 'vitest';
 import type { AuditRegel } from '../../audit/audittrail.js';
 import { type GemeenteId, parseGemeente } from '../../gemeente/gemeente.js';
+import { kalenderdatum } from '../domain/kalenderdatum.js';
 import type { Status } from '../domain/status.js';
 import { MeldingNietGevonden } from './melding-inzien.js';
 import { MeldingOppakken, OppakkenNietMogelijk } from './melding-oppakken.js';
 import type { MeldingGegevens, StatusWijziging } from './poorten.js';
+import { WerkvoorraadBekijken } from './werkvoorraad-bekijken.js';
 
 const vlietdorp = parseGemeente('vlietdorp', ['vlietdorp']);
 const fatima = { id: 'u-fatima', gemeente: vlietdorp };
@@ -29,7 +31,13 @@ function opzet(meldingen: MeldingGegevens[], opties: { gelijktijdigGewijzigd?: b
     },
   };
   const auditSchrijver = { schrijf: async (gemeente: GemeenteId, regel: AuditRegel) => void audit.push({ gemeente, regel }) };
-  return { alle, audit, oppakken: new MeldingOppakken(lezer, schrijver, auditSchrijver) };
+  const vandaag = () => kalenderdatum('2026-11-16');
+  return {
+    alle,
+    audit,
+    oppakken: new MeldingOppakken(lezer, schrijver, auditSchrijver),
+    werkvoorraad: new WerkvoorraadBekijken(lezer, auditSchrijver, vandaag),
+  };
 }
 
 const melding = (id: string, status: Status, toegewezenAan: string | null = 'u-fatima'): MeldingGegevens => ({
@@ -40,7 +48,7 @@ const melding = (id: string, status: Status, toegewezenAan: string | null = 'u-f
 });
 
 describe('melding oppakken (R-004)', () => {
-  it('een nieuwe, toegewezen melding: in behandeling, met een auditregel oppakken en doel melding behandelen', async () => {
+  it('GC-012: een nieuwe, toegewezen melding: in behandeling, met een auditregel oppakken en doel melding behandelen', async () => {
     const { oppakken, alle, audit } = opzet([melding('M-1', 'nieuw')]);
 
     expect(await oppakken.pakOp(fatima, 'M-1')).toEqual({ id: 'M-1', status: 'in behandeling' });
@@ -50,19 +58,33 @@ describe('melding oppakken (R-004)', () => {
     ]);
   });
 
-  it('al in behandeling: hetzelfde antwoord, geen nieuwe auditregel (S4)', async () => {
+  it('GC-013: al in behandeling: hetzelfde antwoord, geen nieuwe auditregel (S4)', async () => {
     const { oppakken, audit } = opzet([melding('M-1', 'in behandeling')]);
 
     expect(await oppakken.pakOp(fatima, 'M-1')).toEqual({ id: 'M-1', status: 'in behandeling' });
     expect(audit).toEqual([]);
   });
 
-  it('afgerond: geweigerd als conflict, status blijft, auditregel oppakken geweigerd', async () => {
+  it('GC-014: afgerond: geweigerd als conflict, status blijft, auditregel oppakken geweigerd', async () => {
     const { oppakken, alle, audit } = opzet([melding('M-1', 'afgerond')]);
 
     await expect(oppakken.pakOp(fatima, 'M-1')).rejects.toBeInstanceOf(OppakkenNietMogelijk);
     expect(alle[0]?.status).toBe('afgerond');
-    expect(audit.map((a) => a.regel.handeling)).toEqual(['oppakken geweigerd']);
+    expect(audit).toEqual([
+      {
+        gemeente: 'vlietdorp',
+        regel: { actor: 'u-fatima', handeling: 'oppakken geweigerd', objecttype: 'melding', objectId: 'M-1', doel: 'melding behandelen' },
+      },
+    ]);
+  });
+
+  it('GC-015: oppakken verandert de termijn niet: einddatum 2026-11-23 en let op, voor en na', async () => {
+    const { oppakken, werkvoorraad } = opzet([{ id: 'M-3', meldingsdatum: '2026-10-12', toegewezenAan: 'u-fatima', status: 'nieuw' }]);
+    const m3 = async () => (await werkvoorraad.voor(fatima, kalenderdatum('2026-11-16'))).meldingen.find((m) => m.id === 'M-3');
+
+    expect(await m3()).toMatchObject({ status: 'nieuw', einddatum: '2026-11-23', termijnstatus: 'let op', resterendeDagen: 7 });
+    expect(await oppakken.pakOp(fatima, 'M-3')).toEqual({ id: 'M-3', status: 'in behandeling' });
+    expect(await m3()).toMatchObject({ status: 'in behandeling', einddatum: '2026-11-23', termijnstatus: 'let op', resterendeDagen: 7 });
   });
 
   it('een melding van een collega: niet gevonden, status blijft, auditregel oppakken geweigerd', async () => {

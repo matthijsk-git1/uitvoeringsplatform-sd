@@ -1,6 +1,6 @@
 # ADR-0019: Formatter voor de code: Prettier
 
-- Status: voorgesteld
+- Status: besloten
 - Datum: 2026-10-17
 - Beslisser: Matthijs
 

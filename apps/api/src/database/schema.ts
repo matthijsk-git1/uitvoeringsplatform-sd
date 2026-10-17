@@ -4,6 +4,8 @@ import type { ColumnType, Generated } from 'kysely';
 export interface Schema {
   melding: MeldingTabel;
   audit: AuditTabel;
+  team: TeamTabel;
+  teamlid: TeamlidTabel;
 }
 
 export interface MeldingTabel {
@@ -14,6 +16,23 @@ export interface MeldingTabel {
   toegewezen_aan: string | null;
   /** nieuw | in behandeling | afgerond (R-004); standaard nieuw, met een check in de database. */
   status: ColumnType<string, string | undefined, string>;
+  /** Het team waar de melding ligt; verplicht (ADR-0020). */
+  team: string;
+}
+
+/** Alleen-lezen voor de app-rol (ADR-0020). */
+export interface TeamTabel {
+  id: string;
+  naam: string;
+}
+
+/** Lidmaatschap met een rol in het team; alleen-lezen voor de app-rol (ADR-0020). */
+export interface TeamlidTabel {
+  team: string;
+  /** Intern ID van de medewerker (sub uit het token), geen naam. */
+  medewerker: string;
+  /** consulent | teamleider, met een check in de database. */
+  rol: string;
 }
 
 /** Append-only; de app-rol heeft alleen SELECT en INSERT (ADR-0012). */

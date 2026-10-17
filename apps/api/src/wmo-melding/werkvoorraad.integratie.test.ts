@@ -5,6 +5,7 @@ import { Test } from '@nestjs/testing';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { AppModule } from '../app.module.js';
 import { pasInstellingenToe } from '../app-instellingen.js';
+import { STANDAARDTEAM } from '../database/migraties/0004-team.js';
 import { leesConfiguratie } from '../gemeente/configuratie.js';
 import { type GemeenteId, parseGemeente } from '../gemeente/gemeente.js';
 import { GemeenteDatabases } from '../gemeente/gemeente-databases.js';
@@ -38,17 +39,43 @@ beforeAll(async () => {
   const fatima = gebruikers['fatima']?.id ?? '';
   const daan = gebruikers['daan']?.id ?? '';
   const iris = gebruikers['iris']?.id ?? '';
-  await opslag.opslaan(vlietdorp, { id: id('M-1'), meldingsdatum: '2026-11-02', toegewezenAan: fatima });
-  await opslag.opslaan(vlietdorp, { id: id('M-2'), meldingsdatum: '2026-11-02', toegewezenAan: daan });
-  await opslag.opslaan(vlietdorp, { id: id('M-3'), meldingsdatum: '2026-10-12', toegewezenAan: fatima });
-  await opslag.opslaan(vlietdorp, { id: id('M-4'), meldingsdatum: '2026-11-02', toegewezenAan: fatima });
+  await opslag.opslaan(vlietdorp, {
+    id: id('M-1'),
+    meldingsdatum: '2026-11-02',
+    toegewezenAan: fatima,
+    team: STANDAARDTEAM,
+  });
+  await opslag.opslaan(vlietdorp, {
+    id: id('M-2'),
+    meldingsdatum: '2026-11-02',
+    toegewezenAan: daan,
+    team: STANDAARDTEAM,
+  });
+  await opslag.opslaan(vlietdorp, {
+    id: id('M-3'),
+    meldingsdatum: '2026-10-12',
+    toegewezenAan: fatima,
+    team: STANDAARDTEAM,
+  });
+  await opslag.opslaan(vlietdorp, {
+    id: id('M-4'),
+    meldingsdatum: '2026-11-02',
+    toegewezenAan: fatima,
+    team: STANDAARDTEAM,
+  });
   await opslag.opslaan(vlietdorp, {
     id: id('M-5'),
     meldingsdatum: '2026-10-05',
     toegewezenAan: fatima,
     status: 'afgerond',
+    team: STANDAARDTEAM,
   });
-  await opslag.opslaan(heuvelstad, { id: id('H-1'), meldingsdatum: '2026-11-04', toegewezenAan: iris });
+  await opslag.opslaan(heuvelstad, {
+    id: id('H-1'),
+    meldingsdatum: '2026-11-04',
+    toegewezenAan: iris,
+    team: STANDAARDTEAM,
+  });
 
   const module = await Test.createTestingModule({ imports: [AppModule] }).compile();
   app = module.createNestApplication({ logger: false });

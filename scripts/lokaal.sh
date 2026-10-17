@@ -147,6 +147,7 @@ for gemeente in $gemeenten; do
         "$(demomelding DEMO-HS-IRIS-4 46 "${ID_IRIS:-}" nieuw standaard)"
       echo "ok: heuvelstad (iris 4)"
       verwachting="$verwachting  heuvelstad   iris       4 meldingen, alleen DEMO-HS-IRIS-*, niets uit vlietdorp
+  heuvelstad   hanna      teamleider van geen team: GET /api/teamwerkvoorraad geeft een lege lijst
 " ;;
     *) echo "geen demomeldingen voor $gemeente" ;;
   esac

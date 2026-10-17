@@ -29,8 +29,17 @@ export class WerkMetHetPlatformViaDeApi extends WerkMetHetPlatform {
   }
 
   async werkvoorraad(peildatum: string | undefined): Promise<readonly Werkvoorraadregel[]> {
-    const antwoord = await this.#vraag(peildatum ? `/werkvoorraad?peildatum=${peildatum}` : '/werkvoorraad');
-    if (antwoord.status !== 200) throw new Error(`GET /werkvoorraad: ${antwoord.status}`);
+    return this.#lijst('/werkvoorraad', peildatum);
+  }
+
+  async teamwerkvoorraad(peildatum: string | undefined): Promise<readonly Werkvoorraadregel[]> {
+    return this.#lijst('/teamwerkvoorraad', peildatum);
+  }
+
+  /** Een werkvoorraad of teamwerkvoorraad; alleen de meldingen van dit scenario. */
+  async #lijst(pad: string, peildatum: string | undefined): Promise<readonly Werkvoorraadregel[]> {
+    const antwoord = await this.#vraag(peildatum ? `${pad}?peildatum=${peildatum}` : pad);
+    if (antwoord.status !== 200) throw new Error(`GET ${pad}: ${antwoord.status}`);
     const { meldingen } = (await antwoord.json()) as { meldingen: ApiRegel[] };
     return meldingen
       .filter((m) => isVanDitScenario(m.id))
@@ -40,7 +49,7 @@ export class WerkMetHetPlatformViaDeApi extends WerkMetHetPlatform {
   async bekijkMelding(melding: string): Promise<UitkomstInzien> {
     const antwoord = await this.#vraag(`/meldingen/${encodeURIComponent(uniekId(melding))}`);
     if (antwoord.status === 200) return 'getoond';
-    // 404 is weigeren (ADR-0015): onbekend in de eigen gemeente of niet toegewezen.
+    // 404 is weigeren (ADR-0015, ADR-0020): onbekend in de eigen gemeente, niet toegewezen of geen consulent.
     if (antwoord.status === 404) return 'geweigerd';
     throw new Error(`GET /meldingen: onverwacht ${antwoord.status}`);
   }
@@ -48,7 +57,7 @@ export class WerkMetHetPlatformViaDeApi extends WerkMetHetPlatform {
   async pakOp(melding: string): Promise<UitkomstOppakken> {
     const antwoord = await this.#vraag(`/meldingen/${encodeURIComponent(uniekId(melding))}/oppakken`, 'POST');
     if (antwoord.status === 200) return 'opgepakt';
-    // 404: niet toegewezen of onbekend (ADR-0015); 409: kan niet meer worden opgepakt (R-004).
+    // 404: niet toegewezen, onbekend of geen consulent (ADR-0015, ADR-0020); 409: kan niet meer (R-004).
     if (antwoord.status === 404 || antwoord.status === 409) return 'geweigerd';
     throw new Error(`POST /meldingen/:id/oppakken: onverwacht ${antwoord.status}`);
   }

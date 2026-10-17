@@ -18,14 +18,18 @@ async function formulier(url: string, velden: Record<string, string>): Promise<R
   return (await antwoord.json()) as Record<string, unknown>;
 }
 
-async function bereidVoor(realm: string, gebruiker: string): Promise<Aanmelding> {
+async function beheerkop(): Promise<Record<string, string>> {
   const beheer = await formulier(`${keycloak()}/realms/master/protocol/openid-connect/token`, {
     grant_type: 'password',
     client_id: 'admin-cli',
     username: omgeving('KEYCLOAK_ADMIN_USER'),
     password: omgeving('KEYCLOAK_ADMIN_PASSWORD'),
   });
-  const kop = { authorization: `Bearer ${String(beheer['access_token'])}`, 'content-type': 'application/json' };
+  return { authorization: `Bearer ${String(beheer['access_token'])}`, 'content-type': 'application/json' };
+}
+
+async function bereidVoor(realm: string, gebruiker: string): Promise<Aanmelding> {
+  const kop = await beheerkop();
   const lijst = (await (
     await fetch(`${keycloak()}/admin/realms/${realm}/users?username=${gebruiker}&exact=true`, { headers: kop })
   ).json()) as { id: string }[];
@@ -69,4 +73,37 @@ export async function token(realm: string, gebruiker: string): Promise<string> {
     scope: 'openid',
   });
   return String(antwoord['access_token']);
+}
+
+// Een extra realmrol voor de duur van een scenario ("werkt ook als consulent"). Het volgende token
+// draagt de rol; herstelRollen haalt elke toegevoegde rol weer weg, na elk scenario.
+const toegevoegd: { realm: string; id: string; rol: { id: string; name: string } }[] = [];
+
+async function rolmapping(
+  realm: string,
+  id: string,
+  rol: { id: string; name: string },
+  method: 'POST' | 'DELETE',
+): Promise<void> {
+  const antwoord = await fetch(`${keycloak()}/admin/realms/${realm}/users/${id}/role-mappings/realm`, {
+    method,
+    headers: await beheerkop(),
+    body: JSON.stringify([rol]),
+  });
+  if (antwoord.status !== 204) throw new Error(`Rol ${rol.name} ${method} voor ${id} in ${realm}: ${antwoord.status}`);
+}
+
+export async function voegRolToe(realm: string, gebruiker: string, rolnaam: string): Promise<void> {
+  const { id } = await aanmelding(realm, gebruiker);
+  const antwoord = await fetch(`${keycloak()}/admin/realms/${realm}/roles/${encodeURIComponent(rolnaam)}`, {
+    headers: await beheerkop(),
+  });
+  if (!antwoord.ok) throw new Error(`Rol ${rolnaam} in ${realm}: ${antwoord.status}`);
+  const rol = (await antwoord.json()) as { id: string; name: string };
+  await rolmapping(realm, id, { id: rol.id, name: rol.name }, 'POST');
+  toegevoegd.push({ realm, id, rol: { id: rol.id, name: rol.name } });
+}
+
+export async function herstelRollen(): Promise<void> {
+  for (const { realm, id, rol } of toegevoegd.splice(0).reverse()) await rolmapping(realm, id, rol, 'DELETE');
 }

@@ -27,6 +27,18 @@ export function gemeenteVan(consulent: string): string {
   return gemeente;
 }
 
+// Teams uit de specificatie ("Team Noord") krijgen per scenario een eigen ID via uniekId, zodat
+// lidmaatschappen uit eerdere scenario's niet meetellen (bouwplan teamleider, beslispunt 4).
+const teamVan = new Map<string, string>();
+export function legTeamVast(team: string, gemeente: string): void {
+  teamVan.set(team, gemeentecode(gemeente));
+}
+export function gemeenteVanTeam(team: string): string {
+  const gemeente = teamVan.get(team);
+  if (!gemeente) throw new Error(`Onbekend bij welke gemeente ${team} hoort`);
+  return gemeente;
+}
+
 export function omgeving(naam: string): string {
   const waarde = process.env[naam];
   if (!waarde) throw new Error(`Omgevingsvariabele ${naam} ontbreekt (zie scripts/ci/test-omgeving.sh)`);

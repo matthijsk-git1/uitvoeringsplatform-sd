@@ -3,7 +3,8 @@
 # postgres en Keycloak gezond, een database per gemeente, en geen toegang van de ene gemeente
 # tot de database van de andere (ADR-0003). Daarna de migraties en de integratietests van de
 # API tegen deze omgeving (ADR-0012), de client werkplek met een wegwerpsecret en een
-# startcontrole van de BFF (ADR-0018). Ruimt altijd op. Vereist Docker, jq en `pnpm install`.
+# startcontrole van de BFF (ADR-0018) en dezelfde specificaties via de werkplek in Chromium
+# (ADR-0006). Ruimt altijd op. Vereist Docker, jq, `pnpm install` en poort 5173 vrij.
 set -uo pipefail
 cd "$(dirname "$0")/../.."
 
@@ -30,9 +31,11 @@ dc() {
 }
 api_pid=""
 bff_pid=""
+werkplek_pid=""
 opruimen() {
   [ -n "$api_pid" ] && kill "$api_pid" >/dev/null 2>&1
   [ -n "$bff_pid" ] && kill "$bff_pid" >/dev/null 2>&1
+  [ -n "$werkplek_pid" ] && kill "$werkplek_pid" >/dev/null 2>&1
   dc down -v --remove-orphans >/dev/null 2>&1
   rm -f "$envbestand"
 }
@@ -161,6 +164,37 @@ else
   nok "API bouwen voor de acceptatietests"
 fi
 
+# Dezelfde specificaties via de werkplek in de browser (ADR-0006): de gebouwde werkplek in
+# vite preview op localhost:5173 (de redirect-URI van de client werkplek), met /auth en /api
+# naar de BFF. Vereist Chromium van Playwright; in CI installeert ci.yml de systeembibliotheken.
+specificaties_via_de_browser() {
+  if curl -s -o /dev/null "http://localhost:5173/"; then
+    nok "poort 5173 is bezet (draait de devserver van de werkplek nog?)"
+    return
+  fi
+  if ! pnpm --silent --filter @uitvoeringsplatform/acceptatietests exec playwright install chromium >/dev/null; then
+    nok "Chromium voor de browserdriver installeren"
+    return
+  fi
+  if ! pnpm --silent --filter @uitvoeringsplatform/werkplek build >/dev/null; then
+    nok "werkplek bouwen"
+    return
+  fi
+  (cd apps/werkplek && BFF_PORT="$bff_poort" exec node node_modules/vite/bin/vite.js preview --logLevel warn) >"$envbestand.werkplek.log" 2>&1 &
+  werkplek_pid=$!
+  if ! curl -s -o /dev/null --retry 30 --retry-connrefused --retry-delay 1 "http://localhost:5173/"; then
+    nok "werkplek start in vite preview"
+    tail -20 "$envbestand.werkplek.log"
+    return
+  fi
+  if DRIVER=browser WERKPLEK_URL=http://localhost:5173 pnpm --silent --filter @uitvoeringsplatform/acceptatietests acceptatie; then
+    ok "acceptatietests via de browser (specificaties)"
+  else
+    nok "acceptatietests via de browser (specificaties)"
+  fi
+  rm -f "$envbestand.werkplek.log"
+}
+
 # De gebouwde BFF start met de wegwerpsecrets en noemt de gemeenten (ADR-0018).
 vrije_poort() { node -e "const s=require('net').createServer().listen(0,'127.0.0.1',()=>{console.log(s.address().port);s.close()})"; }
 bff_poort=$(vrije_poort)
@@ -171,6 +205,7 @@ if pnpm --silent --filter @uitvoeringsplatform/bff build; then
   if curl -s -o /dev/null --retry 30 --retry-connrefused --retry-delay 1 "http://127.0.0.1:$bff_poort/health"; then
     gemeenten=$(curl -s "http://127.0.0.1:$bff_poort/auth/gemeenten" | jq -c '[.[].id]')
     if [ "$gemeenten" = '["vlietdorp","heuvelstad"]' ]; then ok "BFF start en noemt de gemeenten"; else nok "BFF noemt de gemeenten ($gemeenten)"; fi
+    specificaties_via_de_browser
   else
     nok "BFF start"
     tail -20 "$envbestand.bff.log"

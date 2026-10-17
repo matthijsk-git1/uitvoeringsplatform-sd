@@ -49,6 +49,11 @@ async function aanmelding(realm: string, gebruiker: string): Promise<Aanmelding>
   return nieuw;
 }
 
+/** Het wegwerpwachtwoord van deze run, voor inloggen via het Keycloak-formulier (browserdriver). */
+export async function wachtwoord(realm: string, gebruiker: string): Promise<string> {
+  return (await aanmelding(realm, gebruiker)).wachtwoord;
+}
+
 /** Het Keycloak-ID (= sub in het token) van een gebruiker. */
 export async function gebruikerId(realm: string, gebruiker: string): Promise<string> {
   return (await aanmelding(realm, gebruiker)).id;

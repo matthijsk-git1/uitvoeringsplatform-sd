@@ -93,5 +93,8 @@ jobs:
           node-version-file: .nvmrc
       - name: Dependencies installeren
         run: pnpm install --frozen-lockfile
+      # Chromium met de systeembibliotheken van Ubuntu, voor de browserdriver (ADR-0006).
+      - name: Chromium voor de browserdriver
+        run: pnpm --filter @uitvoeringsplatform/acceptatietests exec playwright install --with-deps chromium
       - name: Lokale omgeving starten en controleren
         run: bash scripts/ci/test-omgeving.sh

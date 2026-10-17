@@ -2,7 +2,8 @@
 # Start de lokale omgeving (infra/compose) met wegwerpwachtwoorden en controleert dat die werkt:
 # postgres en Keycloak gezond, een database per gemeente, en geen toegang van de ene gemeente
 # tot de database van de andere (ADR-0003). Daarna de migraties en de integratietests van de
-# API tegen deze omgeving (ADR-0012). Ruimt altijd op. Vereist Docker en `pnpm install`.
+# API tegen deze omgeving (ADR-0012), de client werkplek met een wegwerpsecret en een
+# startcontrole van de BFF (ADR-0018). Ruimt altijd op. Vereist Docker, jq en `pnpm install`.
 set -uo pipefail
 cd "$(dirname "$0")/../.."
 
@@ -28,8 +29,10 @@ dc() {
     -f infra/compose/docker-compose.yml -f scripts/ci/omgeving-test.override.yml "$@"
 }
 api_pid=""
+bff_pid=""
 opruimen() {
   [ -n "$api_pid" ] && kill "$api_pid" >/dev/null 2>&1
+  [ -n "$bff_pid" ] && kill "$bff_pid" >/dev/null 2>&1
   dc down -v --remove-orphans >/dev/null 2>&1
   rm -f "$envbestand"
 }
@@ -99,6 +102,35 @@ export DB_HOST=127.0.0.1 DB_PORT="$poort" GEMEENTEN=vlietdorp,heuvelstad
 kc_poort=$(dc port keycloak 8080 | sed 's/.*://')
 export KEYCLOAK_URL="http://127.0.0.1:$kc_poort" API_AUDIENCE=uitvoeringsplatform-api
 
+# Client werkplek (ADR-0018): per realm een wegwerpsecret via de Admin REST API; het secret
+# staat nooit in de realm-bestanden. Daarna: Keycloak weigert een fout secret en accepteert
+# het juiste (een ongeldige code geeft dan invalid_grant). Keycloak 26.8 meldt een fout secret
+# als unauthorized_client, niet als invalid_client uit RFC 6749 (waargenomen 2026-10-17).
+beheertoken=$(curl -s -X POST "$KEYCLOAK_URL/realms/master/protocol/openid-connect/token" \
+  -d grant_type=password -d client_id=admin-cli \
+  --data-urlencode "username=$KEYCLOAK_ADMIN_USER" --data-urlencode "password=$KEYCLOAK_ADMIN_PASSWORD" | jq -r .access_token)
+tokenfout() { # realm, secret
+  curl -s -X POST "$KEYCLOAK_URL/realms/$1/protocol/openid-connect/token" \
+    -d grant_type=authorization_code -d client_id=werkplek --data-urlencode "client_secret=$2" \
+    -d code=ongeldig -d redirect_uri=http://localhost:5173/auth/terug | jq -r .error
+}
+for gemeente in vlietdorp heuvelstad; do
+  client=$(curl -s -H "Authorization: Bearer $beheertoken" \
+    "$KEYCLOAK_URL/admin/realms/$gemeente/clients?clientId=werkplek" | jq -r '.[0].id // empty')
+  secret=""
+  [ -n "$client" ] && secret=$(curl -s -X POST -H "Authorization: Bearer $beheertoken" \
+    "$KEYCLOAK_URL/admin/realms/$gemeente/clients/$client/client-secret" | jq -r '.value // empty')
+  if [ -z "$secret" ]; then nok "client werkplek met wegwerpsecret in $gemeente"; continue; fi
+  export "WERKPLEK_CLIENT_SECRET_$(echo "$gemeente" | tr '[:lower:]' '[:upper:]')=$secret"
+  fout_secret=$(tokenfout "$gemeente" "fout-$secret")
+  juist_secret=$(tokenfout "$gemeente" "$secret")
+  if [ "$fout_secret" = "unauthorized_client" ] && [ "$juist_secret" = "invalid_grant" ]; then
+    ok "client werkplek in $gemeente: juist secret geaccepteerd, fout secret geweigerd"
+  else
+    nok "client werkplek in $gemeente: juist secret geaccepteerd, fout secret geweigerd (fout: $fout_secret, juist: $juist_secret)"
+  fi
+done
+
 if pnpm --silent --filter @uitvoeringsplatform/api migreer; then ok "migraties in elke gemeente"; else nok "migraties in elke gemeente"; fi
 if pnpm --silent --filter @uitvoeringsplatform/api test:integratie; then ok "integratietests API"; else nok "integratietests API"; fi
 
@@ -121,6 +153,25 @@ if pnpm --silent --filter @uitvoeringsplatform/api build; then
   rm -f "$envbestand.api.log"
 else
   nok "API bouwen voor de acceptatietests"
+fi
+
+# De gebouwde BFF start met de wegwerpsecrets en noemt de gemeenten (ADR-0018).
+vrije_poort() { node -e "const s=require('net').createServer().listen(0,'127.0.0.1',()=>{console.log(s.address().port);s.close()})"; }
+bff_poort=$(vrije_poort)
+if pnpm --silent --filter @uitvoeringsplatform/bff build; then
+  HOST=127.0.0.1 BFF_PORT="$bff_poort" API_URL="http://127.0.0.1:$api_poort" WERKPLEK_URL=http://localhost:5173 \
+    node apps/bff/dist/main.js >"$envbestand.bff.log" 2>&1 &
+  bff_pid=$!
+  if curl -s -o /dev/null --retry 30 --retry-connrefused --retry-delay 1 "http://127.0.0.1:$bff_poort/health"; then
+    gemeenten=$(curl -s "http://127.0.0.1:$bff_poort/auth/gemeenten" | jq -c '[.[].id]')
+    if [ "$gemeenten" = '["vlietdorp","heuvelstad"]' ]; then ok "BFF start en noemt de gemeenten"; else nok "BFF noemt de gemeenten ($gemeenten)"; fi
+  else
+    nok "BFF start"
+    tail -20 "$envbestand.bff.log"
+  fi
+  rm -f "$envbestand.bff.log"
+else
+  nok "BFF bouwen"
 fi
 
 exit $fout

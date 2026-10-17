@@ -1,0 +1,127 @@
+# Dreigingsmodel: werkvoorraad, melding, oppakken en teamwerkvoorraad
+
+Stand 2026-10-17, na ADR-0020. Kort dreigingsmodel voor de eerste functionele route, zoals het
+PoC-plan voor week 3 vraagt. Methode: STRIDE per vertrouwensgrens, op wat er nu in de code
+staat. Elke maatregel verwijst naar code, test of ADR; elke open dreiging heeft een actie (M1
+t/m M7).
+Labels: [F] feit (staat in de code of is getest), [P] voorstel, [A] aanname, [Q] open vraag.
+
+## Wat er beschermd wordt
+
+- Meldingen van inwoners. Nu alleen een ID, een meldingsdatum, een status, een team en een
+  toewijzing; straks persoonsgegevens, mogelijk bijzondere (besluiten-teamleider, open vragen).
+- De scheiding tussen gemeenten: één database en één realm per gemeente (ADR-0003, ADR-0014).
+- De audittrail: wie wat wanneer en waarom raadpleegde of wijzigde (`security.md`).
+- Tokens en sessies van medewerkers.
+
+## Route en vertrouwensgrenzen
+
+```mermaid
+flowchart LR
+  subgraph browser[Browser van de medewerker]
+    W[Werkplek, React]
+  end
+  subgraph server[Platform]
+    B[BFF, sessie en tokens]
+    A[API, autorisatie en audit]
+    DV[(gemeente_vlietdorp)]
+    DH[(gemeente_heuvelstad)]
+  end
+  K[Keycloak, realm per gemeente]
+  W -- "1. sessiecookie, X-Werkplek" --> B
+  B -- "2. OIDC met PKCE" --> K
+  B -- "3. bearer-token" --> A
+  A -- "4. JWKS per issuer" --> K
+  A -- "5. app-rol van de gemeente uit het token" --> DV
+  A -.-> DH
+```
+
+| Grens | Wat erover gaat | Wie aan de andere kant staat |
+| --- | --- | --- |
+| G1 browser → BFF | Sessiecookie, `/auth/*`, `/api/*` | Iedereen op het netwerk; een kwaadaardige site in dezelfde browser |
+| G2 BFF ↔ Keycloak | Autorisatiecode, tokens | Keycloak; wie het verkeer kan zien |
+| G3 BFF → API | Bearer-token van de gebruiker | Alleen de BFF hoort de API aan te roepen [A] |
+| G4 API → database | Queries als app-rol van één gemeente | De database; de beheerrol staat buiten de API |
+| G5 gemeente ↔ gemeente | Niets: er is geen pad | Een medewerker van een andere gemeente |
+
+## Dreigingen en maatregelen
+
+### S: vervalsen van identiteit
+
+| # | Dreiging | Maatregel | Status |
+| --- | --- | --- | --- |
+| S1 | Vervalst of gemanipuleerd token, ook met een andere gemeente in de issuer | Alleen bekende issuers, de sleutels van precies die issuer, RS256, audience en looptijd (`token-controle.ts`, ADR-0014); integratietests "vervalst token" en "gemanipuleerde issuer" geven 401 | [F] gedekt |
+| S2 | Verlopen of gestolen token wordt hergebruikt | Access-token 5 minuten (`accessTokenLifespan` 300); tokens alleen in de BFF, nooit in de browser (ADR-0018) | [F] gedekt |
+| S3 | Sessiecookie stelen | `HttpOnly`, `SameSite=Strict`, 256 bits willekeurig, 30 minuten inactief en 8 uur maximaal (`cookies.ts`, `sessie-opslag.ts`); `Secure` alleen als de werkplek op https draait | [F] gedekt; [A] productie draait op https |
+| S4 | Inlogflow kapen (code-injectie, replay) | PKCE, state en nonce; elke inlogpoging één keer te gebruiken (`neemInlog`); inlogcookie alleen op `/auth/terug` | [F] gedekt |
+| S5 | Wachtwoorden raden bij Keycloak | Geen bescherming tegen brute force in de realms; `bruteForceProtected` staat niet aan | [P] aanzetten in beide realms (M1) |
+| S6 | De `testclient` met wachtwoordgrant staat in de realm-export | Bedoeld voor tests (ADR-0014), maar dezelfde export is de basis voor elke omgeving | [P] alleen in de testomgeving laden, vóór week 4 (M2) |
+
+### T: knoeien met gegevens
+
+| # | Dreiging | Maatregel | Status |
+| --- | --- | --- | --- |
+| T1 | SQL-injectie via melding-ID of peildatum | Zod aan de grens (ID-patroon, datumformaat), alleen geparametriseerde queries via Kysely (`security.md`, ADR-0011); SAST met Semgrep (ADR-0017) | [F] gedekt |
+| T2 | Status wijzigen van een melding die niet van jou is | Rol consulent én toewijzing in de use case (`magBehandelen`); de update controleert status en toewijzing nog eens in dezelfde transactie (R-004, S4) | [F] gedekt |
+| T3 | De audittrail achteraf aanpassen | App-rol heeft alleen SELECT en INSERT op `audit` (ADR-0012); test "de app-rol mag geen UPDATE, DELETE of TRUNCATE" | [F] voor de app-rol; [Q] de beheerrol kan wel alles (M6) |
+| T4 | Jezelf teamleider maken | De app-rol mag `team` en `teamlid` alleen lezen (migratie 0004, ADR-0020); getest. Wie de beheerrol heeft, kan lidmaatschappen wel wijzigen, en dat komt nu niet in de audit | [F] voor de app; [P] audit bij beheer van teams (besluiten-teamleider T2) |
+| T5 | Proxy van de BFF naar een andere host laten wijzen | Pad achter de API-origin geplakt en de origin daarna gecontroleerd; geen redirects volgen; alleen een vaste lijst headers mee (`api-proxy.controller.ts`) | [F] gedekt |
+
+### R: ontkennen
+
+| # | Dreiging | Maatregel | Status |
+| --- | --- | --- | --- |
+| R1 | Een medewerker ontkent dat hij een melding zag | Auditregel per getoonde melding, in de lijst en bij inzien, met actor (`sub`), doel en tijdstip uit de database (ADR-0015, ADR-0020); de raadpleging faalt als de auditregel niet geschreven kan worden | [F] gedekt |
+| R2 | Een geweigerde poging blijft onzichtbaar | Elke weigering op een melding geeft een auditregel, ook bij een verkeerde rol of een andere gemeente, in de eigen gemeente (ADR-0020; integratietests) | [F] gedekt |
+| R3 | Niemand merkt een reeks geweigerde pogingen op | De auditregels staan er, maar niemand kijkt ernaar; er is geen logging of melding | [P] na de PoC: signaal bij veel `geweigerd` per medewerker (M7) |
+
+### I: lekken van gegevens
+
+| # | Dreiging | Maatregel | Status |
+| --- | --- | --- | --- |
+| I1 | Een medewerker van gemeente B ziet iets van gemeente A | Gemeente alleen uit de issuer, nooit uit URL of body; databaseverbinding per gemeente als eigen app-rol, zonder pad naar een andere database (ADR-0003, ADR-0012, ADR-0014); omgevingstest controleert dat de rollen elkaars database niet in kunnen; integratietest met een team met hetzelfde ID in Heuvelstad | [F] gedekt |
+| I2 | Uit de foutcode afleiden dat een melding bestaat | Elke weigering op een melding is 404, wat de reden ook is (ADR-0015, ADR-0020) | [F] gedekt |
+| I3 | Een consulent ziet meldingen van collega's via het team | Toegang tot een melding alleen via de toewijzing; het team geeft leden geen toegang (T3); scenario's en integratietests | [F] gedekt |
+| I4 | De teamlijst groeit ongemerkt met persoonsgegevens | Vaste veldenlijst met een test die faalt bij een extra veld (T4) | [F] gedekt |
+| I5 | Lid zijn van een team wordt verward met teamleider zijn | Teamleiderschap per team via de rol in het lidmaatschap, plus de rol teamleider in het token (T5); unit-, integratie- en acceptatietests | [F] gedekt |
+| I6 | XSS in de werkplek leest gegevens of doet verzoeken namens de gebruiker | React escapet uitvoer; tokens staan niet in de browser (ADR-0018). Er zijn geen securityheaders: geen Content-Security-Policy, geen `frame-ancestors` of `X-Frame-Options`, geen `X-Content-Type-Options` | [P] headers zetten (M3) |
+| I7 | Tokens of persoonsgegevens in logs | API en BFF loggen geen verzoeken; foutmeldingen naar de client zijn generiek (401 zonder reden). NestJS logt wel onverwachte fouten, en een databasefout kan waarden bevatten | [F] verzoeken niet gelogd; [A] foutlogs bevatten nu alleen synthetische ID's; [Q] wat er gelogd moet worden, komt met R3 |
+| I8 | Afluisteren tussen BFF, API, Keycloak en database | Nu alles op één machine of in één compose-netwerk, zonder TLS; Keycloak eist TLS alleen voor externe verzoeken (`sslRequired: external`) | [A] acceptabel lokaal; [P] TLS bij uitrol (M5) |
+
+### D: onbereikbaar maken
+
+| # | Dreiging | Maatregel | Status |
+| --- | --- | --- | --- |
+| D1 | Het geheugen van de BFF vullen met inlogpogingen | Elke aanroep van `/auth/inloggen/:gemeente` zonder inlog bewaart een inlogpoging, 10 minuten lang, zonder bovengrens; de opruimronde loopt bij elk verzoek over alle pogingen | [P] bovengrens en snelheidslimiet (M4) |
+| D2 | Veel verzoeken op de API, of grote werkvoorraden met een auditregel per melding | Geen snelheidslimiet; auditregels worden één voor één geschreven | [A] acceptabel voor de PoC; [P] snelheidslimiet en audit in één insert, na de PoC |
+
+### E: meer rechten krijgen
+
+| # | Dreiging | Maatregel | Status |
+| --- | --- | --- | --- |
+| E1 | Een nieuwe route zonder autorisatie | Rollenguard weigert een route zonder `@Rollen`, `@Publiek` of `@ToegangInUseCase`; de route-dekkingstest maakt het zichtbaar en staat `@ToegangInUseCase` alleen toe op de twee meldingroutes (ADR-0020) | [F] gedekt |
+| E2 | Een verkeerde rol komt via `@ToegangInUseCase` toch binnen | De use case eist rol én toewijzing samen (`magBehandelen`); test met een melding die aan Tara is toegewezen terwijl zij geen consulent is | [F] gedekt |
+| E3 | CSRF: een andere site laat de browser iets wijzigen | `SameSite=Strict` plus de verplichte header `X-Werkplek: 1` op elk wijzigend verzoek, globaal in de BFF (`csrf.guard.ts`, ADR-0018) | [F] gedekt |
+| E4 | Een kwetsbare of kwaadaardige dependency | Trivy, gitleaks en Semgrep in CI; actions op commit-SHA; `minimumReleaseAge` en Dependabot-cooldown; geen nieuwe dependency zonder ADR | [F] gedekt voor zover een scan het ziet |
+
+## Acties
+
+| ID | Actie | Wanneer |
+| --- | --- | --- |
+| M1 | `bruteForceProtected` aanzetten in beide realms, met een redelijke drempel [P] | Klein, kan nu |
+| M2 | `testclient` uit de gewone realm-export; alleen laden in de testomgeving (bijvoorbeeld via `omgeving-test.override.yml`) [P] | Vóór week 4, voordat een realm in een cluster komt |
+| M3 | Securityheaders: een strikte CSP (`default-src 'self'`, `frame-ancestors 'none'`), `X-Content-Type-Options: nosniff`, `Referrer-Policy`; zetten waar de werkplek straks geserveerd wordt (BFF of ingress) [P] | Week 4, samen met de uitrol |
+| M4 | Bovengrens op openstaande inlogpogingen in de BFF, en een snelheidslimiet op `/auth/inloggen` [P] | Klein, kan nu |
+| M5 | TLS naar de database en tussen BFF en API zodra ze niet meer op één machine draaien [P] | Week 4 |
+| M6 | Integriteit van de audittrail tegen de beheerrol (bijvoorbeeld een hashketen of export naar een aparte opslag) [Q] | Na de PoC |
+| M7 | Signaal bij afwijkend gedrag in de audittrail, zoals veel geweigerde pogingen [P] | Na de PoC |
+
+## Buiten dit model
+
+- De werkplek heeft nog geen scherm voor de teamleider (T7); de teamwerkvoorraad is alleen via
+  de API bereikbaar.
+- Keycloak zelf, de hosting en het cluster: die komen in week 4.
+- Een beheerder van Keycloak of van de database kan alles; dat is een organisatorische
+  maatregel, geen maatregel in deze code [A].
+- Doelbinding en een DPIA zodra er echte persoonsgegevens komen (besluiten-teamleider, open
+  vragen).

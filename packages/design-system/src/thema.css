@@ -151,6 +151,21 @@
   max-inline-size: 32rem;
 }
 
+.uitvoeringsplatform-gegevens {
+  display: grid;
+  grid-template-columns: max-content 1fr;
+  gap: 0.5rem 1.5rem;
+  margin: 0 0 1.5rem;
+}
+
+.uitvoeringsplatform-gegevens dt {
+  font-weight: 600;
+}
+
+.uitvoeringsplatform-gegevens dd {
+  margin: 0;
+}
+
 /* Termijnstatus (R-002): de tekst zegt het al; de achtergrond helpt alleen bij het scannen. */
 .uitvoeringsplatform-termijn--ruim {
   --nl-data-badge-background-color: #e3f1e6;

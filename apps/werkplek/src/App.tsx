@@ -1,6 +1,8 @@
 import { Paragraph } from '@nl-design-system-candidate/paragraph-react/css';
 import { useEffect, useState } from 'react';
+import { leesPeildatum, meldingUitPad } from './adres';
 import { haalIk, type Ik, logUit } from './bff';
+import { MeldingScherm } from './MeldingScherm';
 import { Startscherm } from './Startscherm';
 import { WerkvoorraadScherm } from './WerkvoorraadScherm';
 
@@ -21,6 +23,9 @@ export function App({ navigeer = (url: string) => window.location.assign(url) }:
     navigeer(await logUit());
   }
 
+  const peildatum = leesPeildatum(window.location.search);
+  const meldingId = meldingUitPad(window.location.pathname);
+
   return (
     <main>
       {stand.soort === 'laden' && <Paragraph>Bezig met laden…</Paragraph>}
@@ -28,8 +33,11 @@ export function App({ navigeer = (url: string) => window.location.assign(url) }:
       {stand.soort === 'uitgelogd' && (
         <Startscherm inloggenMislukt={new URLSearchParams(window.location.search).get('inloggen') === 'mislukt'} />
       )}
-      {stand.soort === 'ingelogd' && stand.ik.rollen.includes('consulent') && (
-        <WerkvoorraadScherm ik={stand.ik} onUitloggen={() => void uitloggen()} />
+      {stand.soort === 'ingelogd' && stand.ik.rollen.includes('consulent') && meldingId !== undefined && (
+        <MeldingScherm id={meldingId} peildatum={peildatum} onUitloggen={() => void uitloggen()} />
+      )}
+      {stand.soort === 'ingelogd' && stand.ik.rollen.includes('consulent') && meldingId === undefined && (
+        <WerkvoorraadScherm ik={stand.ik} peildatum={peildatum} onUitloggen={() => void uitloggen()} />
       )}
       {stand.soort === 'ingelogd' && !stand.ik.rollen.includes('consulent') && (
         // Wat een teamleider ziet, is nog niet besloten (ADR-0015, [Q]).

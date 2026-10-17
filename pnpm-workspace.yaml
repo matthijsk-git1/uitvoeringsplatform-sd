@@ -3,11 +3,14 @@ packages:
   - "packages/*"
   - "tests"
 
-# Supply chain (ADR-0009). blockExoticSubdeps staat sinds pnpm 10.26 standaard aan; expliciet,
-# zodat het niet stil verandert. minimumReleaseAge expliciet op 1 dag maakt de regel streng:
-# is er geen versie die oud genoeg is, dan faalt de installatie in plaats van stil een nieuwere
-# te nemen. Een verse security-update krijgt per geval een minimumReleaseAgeExclude. trustPolicy: faal als een pakket met een lager
-# vertrouwensniveau wordt gepubliceerd dan eerdere versies (bijvoorbeeld zonder provenance).
+# Supply chain (ADR-0009).
+# - blockExoticSubdeps: staat sinds pnpm 10.26 standaard aan; expliciet, zodat het niet stil
+#   verandert.
+# - minimumReleaseAge: expliciet op 1 dag maakt de regel streng. Is er geen versie die oud
+#   genoeg is, dan faalt de installatie in plaats van stil een nieuwere te nemen. Een verse
+#   security-update krijgt per geval een minimumReleaseAgeExclude.
+# - trustPolicy: faal als een pakket met een lager vertrouwensniveau wordt gepubliceerd dan
+#   eerdere versies (bijvoorbeeld zonder provenance).
 blockExoticSubdeps: true
 # Bewust 1 dag en niet de 7 dagen die Semgrep voorstelt: een strengere wachttijd houdt
 # security-updates vaker tegen (ADR-0009, herziening 2026-10-17).

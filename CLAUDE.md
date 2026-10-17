@@ -55,7 +55,8 @@ TypeScript strict; geen `any` zonder reden in een commentaar.
 - `pnpm controle:omgeving`: start postgres en Keycloak met wegwerpwachtwoorden, controleert
   gezondheid en de scheiding tussen gemeenten, draait de migraties en de integratietests van de
   API, start de gebouwde API en voert de specificaties uit (Cucumber en Serenity/JS,
-  ADR-0016), en ruimt op (CI-job `omgeving`; vereist Docker en `pnpm install`)
+  ADR-0016), zet per realm een wegwerpsecret voor de client `werkplek` en start de BFF
+  (ADR-0018), en ruimt op (CI-job `omgeving`; vereist Docker, jq en `pnpm install`)
 - `tests/scenarios.ts`: elk scenario uit `tests/specificaties/` staat erin, uitgevoerd of
   uitgesteld met reden; `pnpm controle` bewaakt dat
 - `pnpm test`: alle unittests (zonder database)
@@ -76,6 +77,10 @@ TypeScript strict; geen `any` zonder reden in een commentaar.
   (consulent, R-004; 404 zonder toewijzing, 409 als de melding niet meer kan worden opgepakt)
 - `bash scripts/ci/sast.sh`: SAST met Semgrep CE (ADR-0017, CI-job `sast`); faalt op ernst
   ERROR, HIGH of CRITICAL; eigen regels in `scripts/ci/semgrep/regels/`; vereist Docker en jq
+- `pnpm --filter @uitvoeringsplatform/bff start`: BFF van de werkplek na `pnpm build` (ADR-0018),
+  op `127.0.0.1:3001` (`HOST`, `BFF_PORT`); vereist `GEMEENTEN`, `KEYCLOAK_URL`, `API_URL`,
+  `WERKPLEK_URL` en `WERKPLEK_CLIENT_SECRET_<NAAM>` per gemeente. Routes nu: `GET /health`,
+  `GET /auth/gemeenten`
 - `pnpm --filter @uitvoeringsplatform/werkplek dev`: werkplek in de Vite-devserver
 - Dependencies toevoegen met pnpm 12.11.2 zelf, niet via de versiewissel (LES-0002)
 

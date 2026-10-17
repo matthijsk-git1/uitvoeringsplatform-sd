@@ -88,6 +88,23 @@ Optie B, een aparte BFF met `openid-client`.
 Bewust buiten deze ADR: het werkvoorraadscherm zelf (NL Design System, ADR-0007) en de
 browserdriver voor de acceptatietests (ADR-0006); die volgen op deze ADR.
 
+## Uitwerking (2026-10-17, bij de bouw)
+
+- Naast het sessiecookie (`SameSite=Strict`) is er een kortlevend inlogcookie met state, nonce
+  en PKCE-verifier (alleen het ID; de waarden blijven in de BFF). Dat cookie is
+  `SameSite=Lax`, met `Path=/auth/terug` en 10 minuten geldig: de terugkeer van Keycloak is
+  een navigatie vanaf een andere site, en een `Strict`-cookie gaat dan niet mee [F]. Het is
+  maar één keer te gebruiken.
+- Het sessie-ID is altijd nieuw na het inloggen, nooit het ID van de inlogpoging (geen session
+  fixation).
+- Termijnen [P]: een sessie vervalt na 30 minuten zonder gebruik en na 8 uur hoe dan ook. Het
+  access-token wordt ververst als het binnen 30 seconden verloopt; lukt dat niet, dan is de
+  sessie weg.
+- `/auth/ik` vraagt gemeente en rollen op bij `GET /ik` van de API. De BFF leest zelf geen
+  rollen uit tokens; dat blijft op één plek (ADR-0014).
+- `http` naar Keycloak alleen op de eigen machine (`127.0.0.1`, `localhost`); daarbuiten eist
+  `openid-client` https.
+
 ## Gevolgen
 
 - Positief: geen token in de browser; een XSS-lek kan hooguit verzoeken doen zolang de pagina

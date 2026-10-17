@@ -27,7 +27,11 @@ Gemeten met Prettier 3.9.10 (`singleQuote`, verder de standaardinstellingen) op 
 codebestanden (`ts`, `tsx`, `mjs`, `js`, `json`, `yml`, `yaml`, `css`, zonder de lockfile)
 op 2026-10-17:
 - `printWidth` 100: 96 bestanden wijken af.
-- `printWidth` 120: 70 bestanden wijken af; samen 2103 regels erbij en 1047 eraf. [F]
+- `printWidth` 120: 70 bestanden wijken af. [F]
+
+Die meting telde ook de lockfile en `.claude/` mee. Het formatteercommit zelf, met de
+uitsluitingen hieronder, raakte 68 bestanden: 835 regels erbij en 234 eraf. In YAML en JSON
+veranderde alleen de opmaak; de inhoud bleef gelijk (geparsed en vergeleken). [F]
 
 ## Opties
 
@@ -79,7 +83,7 @@ Optie A. Concreet:
 
 - Positief: het DoD-punt "format" is gedekt. Diffs van de agent bevatten geen
   opmaakruis meer, en reviews gaan over inhoud.
-- Negatief: één groot formatteercommit (70 bestanden). Openstaande branches krijgen daardoor
+- Negatief: één groot formatteercommit (68 bestanden). Openstaande branches krijgen daardoor
   waarschijnlijk merge-conflicten; daarom het commit maken als er geen andere PR's open
   staan. [A]
 - Negatief: een extra devDependency om bij te houden.

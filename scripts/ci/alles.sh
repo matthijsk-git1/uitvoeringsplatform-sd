@@ -5,6 +5,9 @@ cd "$(dirname "$0")/../.."
 
 stap() { echo; echo "== $1"; }
 
+stap "Opmaak (ADR-0019)"
+pnpm format:controle
+
 stap "Bescherming van specificaties"
 bash scripts/ci/test-hook.sh
 

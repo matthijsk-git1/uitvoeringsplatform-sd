@@ -1,0 +1,5 @@
+# Commits die alleen opmaak wijzigen; git blame slaat ze over.
+# GitHub leest dit bestand zelf; lokaal: git config blame.ignoreRevsFile .git-blame-ignore-revs
+
+# style: alle code en configuratie met Prettier (ADR-0019)
+c628f5f8a9d0d4276ad731b5590cd20ad333e5ad

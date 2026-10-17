@@ -79,8 +79,12 @@ TypeScript strict; geen `any` zonder reden in een commentaar.
   ERROR, HIGH of CRITICAL; eigen regels in `scripts/ci/semgrep/regels/`; vereist Docker en jq
 - `pnpm --filter @uitvoeringsplatform/bff start`: BFF van de werkplek na `pnpm build` (ADR-0018),
   op `127.0.0.1:3001` (`HOST`, `BFF_PORT`); vereist `GEMEENTEN`, `KEYCLOAK_URL`, `API_URL`,
-  `WERKPLEK_URL` en `WERKPLEK_CLIENT_SECRET_<NAAM>` per gemeente. Routes nu: `GET /health`,
-  `GET /auth/gemeenten`
+  `WERKPLEK_URL` en `WERKPLEK_CLIENT_SECRET_<NAAM>` per gemeente. Routes: `GET /health`,
+  `GET /auth/gemeenten`, `GET /auth/inloggen/:gemeente`, `GET /auth/terug`, `GET /auth/ik`,
+  `POST /auth/uitloggen`; elk wijzigend verzoek vereist de header `X-Werkplek: 1` (CSRF)
+- `pnpm --filter @uitvoeringsplatform/bff test:integratie`: inloggen via de BFF tegen de echte
+  Keycloak en API, met dezelfde variabelen als de integratietests van de API plus `API_URL`,
+  `WERKPLEK_URL` en de client-secrets
 - `pnpm --filter @uitvoeringsplatform/werkplek dev`: werkplek in de Vite-devserver
 - Dependencies toevoegen met pnpm 12.11.2 zelf, niet via de versiewissel (LES-0002)
 

@@ -1,0 +1,261 @@
+import 'reflect-metadata';
+import type { INestApplication } from '@nestjs/common';
+import { Test } from '@nestjs/testing';
+import { afterEach, describe, expect, it } from 'vitest';
+import { pasInstellingenToe } from '../app-instellingen.js';
+import { leesConfiguratie } from '../configuratie.js';
+import { InMemorySessieOpslag } from '../sessie/sessie-opslag.js';
+import { AuthModule } from './auth.module.js';
+import type { Api, Identiteitsaanbieder, Inlog, Tokens } from './poorten.js';
+
+const MINUUT = 60_000;
+
+function configuratie(werkplekUrl = 'http://localhost:5173') {
+  return leesConfiguratie({
+    GEMEENTEN: 'vlietdorp,heuvelstad',
+    KEYCLOAK_URL: 'http://127.0.0.1:8080',
+    API_URL: 'http://127.0.0.1:3000',
+    WERKPLEK_URL: werkplekUrl,
+    WERKPLEK_CLIENT_SECRET_VLIETDORP: 'geheim-v',
+    WERKPLEK_CLIENT_SECRET_HEUVELSTAD: 'geheim-h',
+  });
+}
+
+class NepAanbieder implements Identiteitsaanbieder {
+  readonly wissels: { gemeente: string; callback: string; inlog: Inlog }[] = [];
+  readonly verversingen: string[] = [];
+  wisselFaalt = false;
+  verversFaalt = false;
+  constructor(private readonly nu: () => number) {}
+
+  async nieuweInlog(gemeente: string): Promise<{ url: URL; inlog: Inlog }> {
+    return {
+      url: new URL(`http://127.0.0.1:8080/realms/${gemeente}/auth?state=s-${gemeente}`),
+      inlog: { gemeente, state: `s-${gemeente}`, nonce: 'n', codeVerifier: 'v' },
+    };
+  }
+  async wisselCode(gemeente: string, callback: URL, inlog: Inlog): Promise<Tokens> {
+    this.wissels.push({ gemeente, callback: callback.href, inlog });
+    if (this.wisselFaalt) throw new Error('ongeldige code');
+    return { accessToken: 'toegang-1', verlooptOp: this.nu() + 5 * MINUUT, refreshToken: 'ververs-1', idToken: 'id-1' };
+  }
+  async ververs(_gemeente: string, refreshToken: string): Promise<Tokens> {
+    this.verversingen.push(refreshToken);
+    if (this.verversFaalt) throw new Error('verlopen');
+    return { accessToken: 'toegang-2', verlooptOp: this.nu() + 5 * MINUUT, refreshToken: 'ververs-2', idToken: 'id-1' };
+  }
+  async uitlogUrl(gemeente: string, idToken: string | undefined): Promise<URL> {
+    return new URL(`http://127.0.0.1:8080/realms/${gemeente}/logout?hint=${idToken ?? ''}`);
+  }
+}
+
+class NepApi implements Api {
+  readonly tokens: string[] = [];
+  async ik(accessToken: string) {
+    this.tokens.push(accessToken);
+    return { status: 200, lichaam: { id: 'u-fatima', gemeente: 'vlietdorp', rollen: ['consulent'] } };
+  }
+}
+
+let app: INestApplication | undefined;
+afterEach(async () => {
+  await app?.close();
+  app = undefined;
+});
+
+async function opzet(werkplekUrl?: string) {
+  let nu = 1_000_000;
+  const klok = () => nu;
+  const aanbieder = new NepAanbieder(klok);
+  const api = new NepApi();
+  const opslag = new InMemorySessieOpslag(klok, { inactiefMs: 30 * MINUUT, maximaalMs: 8 * 60 * MINUUT, inlogMs: 10 * MINUUT });
+  const module = await Test.createTestingModule({
+    imports: [AuthModule.met(configuratie(werkplekUrl), { aanbieder, api, opslag, klok })],
+  }).compile();
+  app = module.createNestApplication({ logger: false });
+  pasInstellingenToe(app);
+  await app.listen(0, '127.0.0.1');
+  const basis = await app.getUrl();
+  const vraag = (pad: string, init: RequestInit = {}) => fetch(`${basis}${pad}`, { redirect: 'manual', ...init });
+  return { aanbieder, api, vraag, verstrijk: (ms: number) => void (nu += ms) };
+}
+
+const cookie = (antwoord: Response, naam: string): string | undefined =>
+  antwoord.headers.getSetCookie().find((c) => c.startsWith(`${naam}=`));
+const waarde = (setCookie: string | undefined): string => setCookie?.split(';')[0] ?? '';
+
+async function logIn(vraag: (pad: string, init?: RequestInit) => Promise<Response>) {
+  const start = await vraag('/auth/inloggen/vlietdorp');
+  const inlog = waarde(cookie(start, 'werkplek_inlog'));
+  const terug = await vraag('/auth/terug?code=c&state=s-vlietdorp&iss=x', { headers: { cookie: inlog } });
+  return { start, inlog, terug, sessie: waarde(cookie(terug, 'werkplek_sessie')) };
+}
+
+describe('inloggen via de BFF (ADR-0018)', () => {
+  it('GET /auth/inloggen/:gemeente stuurt door naar de realm, met een inlogcookie Lax op /auth/terug', async () => {
+    const { vraag } = await opzet();
+    const antwoord = await vraag('/auth/inloggen/heuvelstad');
+
+    expect(antwoord.status).toBe(302);
+    expect(antwoord.headers.get('location')).toBe('http://127.0.0.1:8080/realms/heuvelstad/auth?state=s-heuvelstad');
+    const inlog = cookie(antwoord, 'werkplek_inlog') ?? '';
+    expect(inlog).toMatch(/; Path=\/auth\/terug; Max-Age=600; HttpOnly; SameSite=Lax$/);
+  });
+
+  it('een gemeente die niet in GEMEENTEN staat: 404, zonder cookie', async () => {
+    const { vraag } = await opzet();
+    const antwoord = await vraag('/auth/inloggen/elders');
+
+    expect(antwoord.status).toBe(404);
+    expect(antwoord.headers.getSetCookie()).toEqual([]);
+  });
+
+  it('GET /auth/terug wisselt de code met de redirect-URI van de werkplek en zet een sessiecookie Strict', async () => {
+    const { vraag, aanbieder } = await opzet();
+    const { terug } = await logIn(vraag);
+
+    expect(terug.status).toBe(302);
+    expect(terug.headers.get('location')).toBe('http://localhost:5173/');
+    expect(aanbieder.wissels).toEqual([
+      {
+        gemeente: 'vlietdorp',
+        callback: 'http://localhost:5173/auth/terug?code=c&state=s-vlietdorp&iss=x',
+        inlog: { gemeente: 'vlietdorp', state: 's-vlietdorp', nonce: 'n', codeVerifier: 'v' },
+      },
+    ]);
+    expect(cookie(terug, 'werkplek_sessie')).toMatch(/^werkplek_sessie=[\w-]{43}; Path=\/; Max-Age=28800; HttpOnly; SameSite=Strict$/);
+    expect(cookie(terug, 'werkplek_inlog')).toMatch(/^werkplek_inlog=; Path=\/auth\/terug; Max-Age=0/);
+  });
+
+  it('het sessie-ID is niet het inlog-ID (geen session fixation)', async () => {
+    const { vraag } = await opzet();
+    const { inlog, sessie } = await logIn(vraag);
+
+    expect(sessie.split('=')[1]).not.toBe(inlog.split('=')[1]);
+  });
+
+  it('GET /auth/terug zonder inlogcookie: 400, geen sessie', async () => {
+    const { vraag, aanbieder } = await opzet();
+    const antwoord = await vraag('/auth/terug?code=c&state=s-vlietdorp');
+
+    expect(antwoord.status).toBe(400);
+    expect(cookie(antwoord, 'werkplek_sessie')).toBeUndefined();
+    expect(aanbieder.wissels).toEqual([]);
+  });
+
+  it('een inlogcookie werkt maar één keer', async () => {
+    const { vraag } = await opzet();
+    const { inlog } = await logIn(vraag);
+    const nogmaals = await vraag('/auth/terug?code=c&state=s-vlietdorp', { headers: { cookie: inlog } });
+
+    expect(nogmaals.status).toBe(400);
+  });
+
+  it('weigert de aanbieder de code, dan 400 en geen sessie', async () => {
+    const { vraag, aanbieder } = await opzet();
+    aanbieder.wisselFaalt = true;
+    const { terug } = await logIn(vraag);
+
+    expect(terug.status).toBe(400);
+    expect(cookie(terug, 'werkplek_sessie')).toBeUndefined();
+  });
+
+  it('breekt de gebruiker het inloggen af, dan terug naar de werkplek met een melding', async () => {
+    const { vraag, aanbieder } = await opzet();
+    const start = await vraag('/auth/inloggen/vlietdorp');
+    const antwoord = await vraag('/auth/terug?error=access_denied&state=s-vlietdorp', {
+      headers: { cookie: waarde(cookie(start, 'werkplek_inlog')) },
+    });
+
+    expect(antwoord.status).toBe(302);
+    expect(antwoord.headers.get('location')).toBe('http://localhost:5173/?inloggen=mislukt');
+    expect(aanbieder.wissels).toEqual([]);
+  });
+
+  it('Secure op beide cookies als de werkplek op https staat', async () => {
+    const { vraag } = await opzet('https://werkplek.example');
+    const { start, terug } = await logIn(vraag);
+
+    expect(cookie(start, 'werkplek_inlog')).toMatch(/; Secure$/);
+    expect(cookie(terug, 'werkplek_sessie')).toMatch(/; Secure$/);
+  });
+});
+
+describe('GET /auth/ik', () => {
+  it('met een sessie: gemeente en rollen volgens de API, opgevraagd met het access-token', async () => {
+    const { vraag, api } = await opzet();
+    const { sessie } = await logIn(vraag);
+    const antwoord = await vraag('/auth/ik', { headers: { cookie: sessie } });
+
+    expect(antwoord.status).toBe(200);
+    expect(await antwoord.json()).toEqual({ gemeente: 'vlietdorp', rollen: ['consulent'] });
+    expect(api.tokens).toEqual(['toegang-1']);
+  });
+
+  it('geeft geen token of sessie-ID terug aan de browser', async () => {
+    const { vraag } = await opzet();
+    const { sessie } = await logIn(vraag);
+    const tekst = await (await vraag('/auth/ik', { headers: { cookie: sessie } })).text();
+
+    expect(tekst).not.toMatch(/toegang|ververs|id-1/);
+    expect(tekst).not.toContain(sessie.split('=')[1]);
+  });
+
+  it('zonder of met een onbekende sessie: 401', async () => {
+    const { vraag } = await opzet();
+
+    expect((await vraag('/auth/ik')).status).toBe(401);
+    expect((await vraag('/auth/ik', { headers: { cookie: 'werkplek_sessie=onbekend' } })).status).toBe(401);
+  });
+
+  it('een bijna verlopen access-token wordt eerst ververst', async () => {
+    const { vraag, api, aanbieder, verstrijk } = await opzet();
+    const { sessie } = await logIn(vraag);
+    verstrijk(5 * MINUUT - 10_000);
+
+    expect((await vraag('/auth/ik', { headers: { cookie: sessie } })).status).toBe(200);
+    expect(aanbieder.verversingen).toEqual(['ververs-1']);
+    expect(api.tokens).toEqual(['toegang-2']);
+  });
+
+  it('lukt verversen niet, dan 401 en is de sessie weg', async () => {
+    const { vraag, aanbieder, verstrijk } = await opzet();
+    const { sessie } = await logIn(vraag);
+    aanbieder.verversFaalt = true;
+    verstrijk(6 * MINUUT);
+
+    expect((await vraag('/auth/ik', { headers: { cookie: sessie } })).status).toBe(401);
+    aanbieder.verversFaalt = false;
+    expect((await vraag('/auth/ik', { headers: { cookie: sessie } })).status).toBe(401);
+  });
+});
+
+describe('POST /auth/uitloggen', () => {
+  it('zonder de CSRF-header: 403, en de sessie blijft', async () => {
+    const { vraag } = await opzet();
+    const { sessie } = await logIn(vraag);
+    const antwoord = await vraag('/auth/uitloggen', { method: 'POST', headers: { cookie: sessie } });
+
+    expect(antwoord.status).toBe(403);
+    expect((await vraag('/auth/ik', { headers: { cookie: sessie } })).status).toBe(200);
+  });
+
+  it('met de CSRF-header: sessie weg, cookie gewist, uitlog-URL van de realm', async () => {
+    const { vraag } = await opzet();
+    const { sessie } = await logIn(vraag);
+    const antwoord = await vraag('/auth/uitloggen', { method: 'POST', headers: { cookie: sessie, 'x-werkplek': '1' } });
+
+    expect(antwoord.status).toBe(200);
+    expect(await antwoord.json()).toEqual({ uitlogUrl: 'http://127.0.0.1:8080/realms/vlietdorp/logout?hint=id-1' });
+    expect(cookie(antwoord, 'werkplek_sessie')).toMatch(/^werkplek_sessie=; Path=\/; Max-Age=0/);
+    expect((await vraag('/auth/ik', { headers: { cookie: sessie } })).status).toBe(401);
+  });
+
+  it('zonder sessie: terug naar de werkplek', async () => {
+    const { vraag } = await opzet();
+    const antwoord = await vraag('/auth/uitloggen', { method: 'POST', headers: { 'x-werkplek': '1' } });
+
+    expect(antwoord.status).toBe(200);
+    expect(await antwoord.json()).toEqual({ uitlogUrl: 'http://localhost:5173/' });
+  });
+});

@@ -19,25 +19,33 @@ bij twee fictieve gemeenten die volledig van elkaar gescheiden zijn.
 
 ## Snel starten
 
-Vereisten: Docker, Node.js (zie `.nvmrc`) en pnpm.
+Vereisten: Docker, Node.js (zie `.nvmrc`), pnpm, jq en openssl. De poorten 3000, 3001,
+5173, 5432 en 8080 moeten vrij zijn.
 
 ```bash
-cp .env.example .env          # pas de wachtwoorden aan
-pnpm install
-pnpm infra:up                 # PostgreSQL (twee gemeenten) en Keycloak
-pnpm controle                 # dezelfde controles als de pipeline
+pnpm lokaal
 ```
 
-Stoppen en alles weggooien: `pnpm infra:down`.
+Dit ene commando doet het volgende:
+- Het maakt `.env` aan met willekeurige wachtwoorden als die nog niet bestaat.
+- Het installeert de dependencies, start PostgreSQL (een database per gemeente) en Keycloak,
+  en draait de migraties.
+- Het laadt synthetische demomeldingen en start de API, de BFF en de werkplek.
+
+Daarna open je <http://localhost:5173> en kies je een gemeente. De testgebruikers en hun
+wachtwoorden staan in de terminal; die wachtwoorden zijn bij elke start nieuw. Ctrl-C stopt
+API, BFF en werkplek. Alles weggooien: `pnpm infra:down`.
+
+Dezelfde controles als de pipeline: `pnpm controle`. Met Docker ook `pnpm controle:omgeving`.
 
 ## Waar staat wat
 
 | Map | Inhoud |
 | --- | --- |
-| `apps/` | `api` (NestJS, health-check op `/health`) en `werkplek` (React met NL Design System) |
+| `apps/` | `api` (NestJS), `bff` (inloggen en sessie voor de werkplek) en `werkplek` (React met NL Design System) |
 | `packages/` | Gedeelde code, waaronder het design system |
 | `tests/specificaties/` | Gherkin-scenario's. Alleen door mensen te wijzigen |
-| `tests/dsl/`, `tests/drivers/` | Screenplay-taal (Serenity/JS) en de drivers: nu API en database, later de browser |
+| `tests/dsl/`, `tests/drivers/` | Screenplay-taal (Serenity/JS) en de drivers: API, browser en database |
 | `infra/` | Lokale omgeving, Kubernetes-manifests en GitOps |
 | `docs/adr/` | Architectuurbesluiten |
 | `docs/context/` | Kennis per bounded context: woordenlijst, regels, golden cases |

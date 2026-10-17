@@ -9,6 +9,7 @@
   "scripts": {
     "infra:up": "docker compose -f infra/compose/docker-compose.yml --env-file .env up -d --wait",
     "infra:down": "docker compose -f infra/compose/docker-compose.yml --env-file .env down -v",
+    "lokaal": "bash scripts/lokaal.sh",
     "lint": "eslint .",
     "typecheck": "pnpm -r --if-present run typecheck",
     "test": "pnpm -r --if-present run test",

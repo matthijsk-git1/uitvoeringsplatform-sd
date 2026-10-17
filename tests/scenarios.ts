@@ -11,8 +11,8 @@ export const UITGEVOERD: readonly string[] = [
 ];
 
 const TEAMS_NIET_GEBOUWD = 'teams en de rol teamleider zijn nog niet gebouwd';
-const TOEWIJZING_NA_VERTREK_OPEN =
-  'besluit ontbreekt of een toewijzing blijft staan als de consulent het team verlaat (T3)';
+const VERTREK_UIT_TEAM_NIET_GEBOUWD =
+  'teams en vertrek uit een team zijn nog niet gebouwd (besloten in besluiten-teamleider T3)';
 
 export const UITGESTELD: Readonly<Record<string, string>> = {
   'Een teamleider ziet de meldingen van het eigen team, ook als ze nog niet zijn toegewezen': TEAMS_NIET_GEBOUWD,
@@ -33,6 +33,7 @@ export const UITGESTELD: Readonly<Record<string, string>> = {
   'Een consulent ziet geen melding van het eigen team die aan niemand is toegewezen': TEAMS_NIET_GEBOUWD,
   'Een consulent kan een melding van een teamgenoot niet inzien': TEAMS_NIET_GEBOUWD,
   'Een teamleider blijft een melding zien nadat de toegewezen consulent het team heeft verlaten':
-    TOEWIJZING_NA_VERTREK_OPEN,
-  'Een consulent die het team heeft verlaten, houdt de melding die aan hem is toegewezen': TOEWIJZING_NA_VERTREK_OPEN,
+    VERTREK_UIT_TEAM_NIET_GEBOUWD,
+  'Een consulent die het team heeft verlaten, houdt de melding die aan hem is toegewezen':
+    VERTREK_UIT_TEAM_NIET_GEBOUWD,
 };

@@ -17,9 +17,13 @@ import {
 // app-rol van de gemeente, net als de API (ADR-0012).
 
 interface Schema {
-  melding: { id: string; meldingsdatum: string; toegewezen_aan: string | null };
+  melding: { id: string; meldingsdatum: string; toegewezen_aan: string | null; team: string };
   audit: { actor: string; handeling: string; object_id: string; doel: string; tijdstip: Date };
 }
+
+// Een stap die geen team noemt, legt de melding bij het standaardteam uit migratie 0004
+// (ADR-0020); zo blijft werkvoorraad.feature ongewijzigd geldig.
+const STANDAARDTEAM = 'standaard';
 
 const databases = new Map<string, Kysely<Schema>>();
 function database(gemeente: string): Kysely<Schema> {
@@ -68,7 +72,7 @@ export class BeheerTestgegevensViaDeDatabase extends BeheerTestgegevens {
     const consulentId = await gebruikerId(gemeenteVan(consulent), gebruikersnaam(consulent));
     await database(code)
       .insertInto('melding')
-      .values({ id: uniekId(melding), meldingsdatum, toegewezen_aan: consulentId })
+      .values({ id: uniekId(melding), meldingsdatum, toegewezen_aan: consulentId, team: STANDAARDTEAM })
       .execute();
   }
 

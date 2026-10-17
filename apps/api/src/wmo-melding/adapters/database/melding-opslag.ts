@@ -13,6 +13,8 @@ export interface MeldingRecord {
   /** Intern ID van de consulent. */
   toegewezenAan: string | null;
   status: Status;
+  /** Het team waar de melding ligt (ADR-0020). */
+  team: string;
 }
 
 const naarRecord = (rij: Selectable<MeldingTabel>): MeldingRecord => ({
@@ -20,6 +22,7 @@ const naarRecord = (rij: Selectable<MeldingTabel>): MeldingRecord => ({
   meldingsdatum: rij.meldingsdatum,
   toegewezenAan: rij.toegewezen_aan,
   status: parseStatus(rij.status),
+  team: rij.team,
 });
 
 /** Opslag van meldingen; elke aanroep is gebonden aan één gemeente (ADR-0012). */
@@ -40,6 +43,7 @@ export class MeldingOpslag implements MeldingenSchrijver {
         meldingsdatum: melding.meldingsdatum,
         toegewezen_aan: melding.toegewezenAan,
         status: melding.status,
+        team: melding.team,
       })
       .execute();
   }

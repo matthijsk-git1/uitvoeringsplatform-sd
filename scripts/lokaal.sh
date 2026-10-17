@@ -82,9 +82,9 @@ for gemeente in $gemeenten; do
 done
 
 # Synthetische demomeldingen, zodat de werkvoorraad niet leeg is. Een melding heeft hier alleen
-# een ID, een meldingsdatum, een toewijzing en een status: geen persoonsgegevens. Het ID noemt
-# de testgebruiker aan wie de melding is toegewezen (of VRIJ), zodat je in de werkplek meteen
-# ziet of er een melding van een ander tussen staat. De meldingsdata liggen relatief aan
+# een ID, een meldingsdatum, een toewijzing, een status en het standaardteam (ADR-0020): geen
+# persoonsgegevens. Het ID noemt de testgebruiker aan wie de melding is toegewezen (of VRIJ),
+# zodat je in de werkplek meteen ziet of er een melding van een ander tussen staat. De meldingsdata liggen relatief aan
 # vandaag, verspreid over de termijnstatussen van R-002; de precieze status hangt af van de
 # verschuiving uit R-001. Elke start verwijdert alle DEMO-meldingen en zet ze opnieuw neer, in
 # hun begintoestand. Geschreven als beheerrol, buiten de API om, net als de database-driver van
@@ -92,7 +92,7 @@ done
 demomelding() { # id, dagen geleden, ID van de consulent (gecontroleerd hierboven) of leeg, status
   local toewijzing="null"
   [ -n "$3" ] && toewijzing="'$3'"
-  echo "('$1', current_date - $2, $toewijzing, '$4')"
+  echo "('$1', current_date - $2, $toewijzing, '$4', 'standaard')"
 }
 laad_demomeldingen() { # gemeente, regels uit demomelding
   local waarden
@@ -100,7 +100,7 @@ laad_demomeldingen() { # gemeente, regels uit demomelding
   docker compose -f infra/compose/docker-compose.yml --env-file .env exec -T postgres \
     psql -q -v ON_ERROR_STOP=1 -U "$POSTGRES_ADMIN_USER" -d "gemeente_$1" -c "
       delete from melding where id like 'DEMO-%';
-      insert into melding (id, meldingsdatum, toegewezen_aan, status) values
+      insert into melding (id, meldingsdatum, toegewezen_aan, status, team) values
       $waarden"
 }
 

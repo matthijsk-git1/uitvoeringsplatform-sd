@@ -6,6 +6,7 @@ import { leesBeheerConfiguratie, leesConfiguratie } from '../gemeente/configurat
 import { type GemeenteId, parseGemeente } from '../gemeente/gemeente.js';
 import { GemeenteDatabases } from '../gemeente/gemeente-databases.js';
 import { MeldingOpslag } from '../wmo-melding/adapters/database/melding-opslag.js';
+import { STANDAARDTEAM } from './migraties/0004-team.js';
 import { migreerAlleGemeenten } from './migreer.js';
 
 // Synthetische gegevens; vaste datums (peildatum), nooit de systeemklok.
@@ -39,13 +40,19 @@ describe('scheiding tussen gemeenten', () => {
     const opslag = new MeldingOpslag(databases);
     const id = `M-test-${randomUUID()}`;
 
-    await opslag.opslaan(vlietdorp, { id, meldingsdatum: '2026-11-02', toegewezenAan: 'consulent-fatima' });
+    await opslag.opslaan(vlietdorp, {
+      id,
+      meldingsdatum: '2026-11-02',
+      toegewezenAan: 'consulent-fatima',
+      team: STANDAARDTEAM,
+    });
 
     expect(await opslag.haal(vlietdorp, id)).toEqual({
       id,
       meldingsdatum: '2026-11-02',
       toegewezenAan: 'consulent-fatima',
       status: 'nieuw',
+      team: STANDAARDTEAM,
     });
     expect(await opslag.haal(heuvelstad, id)).toBeUndefined();
   });
@@ -60,6 +67,38 @@ describe('scheiding tussen gemeenten', () => {
 
     expect(await rol(vlietdorp)).toEqual({ rol: 'app_vlietdorp', db: 'gemeente_vlietdorp' });
     expect(await rol(heuvelstad)).toEqual({ rol: 'app_heuvelstad', db: 'gemeente_heuvelstad' });
+  });
+});
+
+describe('teams (ADR-0020, afgedwongen door de database)', () => {
+  it('een melding zonder team wordt geweigerd', async () => {
+    const id = `M-test-${randomUUID()}`;
+    await expect(
+      sql`insert into melding (id, meldingsdatum) values (${id}, '2026-11-02')`.execute(databases.voor(vlietdorp)),
+    ).rejects.toThrow(/null value in column "team"/);
+  });
+
+  it('een melding bij een onbekend team wordt geweigerd', async () => {
+    const opslag = new MeldingOpslag(databases);
+    await expect(
+      opslag.opslaan(vlietdorp, {
+        id: `M-test-${randomUUID()}`,
+        meldingsdatum: '2026-11-02',
+        toegewezenAan: null,
+        team: 'bestaat-niet',
+      }),
+    ).rejects.toThrow(/melding_team_fk/);
+  });
+
+  it('de app-rol kan teams en lidmaatschappen lezen', async () => {
+    const team = await databases
+      .voor(vlietdorp)
+      .selectFrom('team')
+      .selectAll()
+      .where('id', '=', STANDAARDTEAM)
+      .execute();
+    expect(team).toEqual([{ id: STANDAARDTEAM, naam: 'Standaardteam' }]);
+    await expect(databases.voor(vlietdorp).selectFrom('teamlid').selectAll().execute()).resolves.toBeDefined();
   });
 });
 
@@ -95,6 +134,13 @@ describe('audittrail is append-only (afgedwongen door de database)', () => {
     ['DELETE op audit', sql`delete from audit`],
     ['TRUNCATE op audit', sql`truncate audit`],
     ['DELETE op melding', sql`delete from melding`],
+    ['een team aanmaken', sql`insert into team (id, naam) values ('indringer', 'Indringer')`],
+    ['een team wijzigen', sql`update team set naam = 'gewijzigd'`],
+    [
+      'een lidmaatschap aanmaken',
+      sql`insert into teamlid (team, medewerker, rol) values ('standaard', 'x', 'teamleider')`,
+    ],
+    ['een lidmaatschap verwijderen', sql`delete from teamlid`],
     ['een tabel aanmaken', sql`create table indringer (id int)`],
   ])('de app-rol mag geen %s', async (_omschrijving, opdracht) => {
     await expect(opdracht.execute(databases.voor(vlietdorp))).rejects.toThrow(/permission denied/);

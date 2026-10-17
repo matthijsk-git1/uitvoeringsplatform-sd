@@ -1,6 +1,6 @@
 # ADR-0022: Container-images en supply chain: distroless, Trivy-scan, SBOM en cosign
 
-- Status: voorgesteld
+- Status: besloten
 - Datum: 2026-10-17
 - Beslisser: Matthijs (akkoord op het plan voor week 4, 2026-10-17)
 

@@ -69,6 +69,18 @@ export class MeldingOpslag implements MeldingenSchrijver {
     return rijen.map(naarRecord);
   }
 
+  /** De meldingen die bij een van deze teams liggen, in de database van de eigen gemeente (ADR-0020). */
+  async bijTeams(gemeente: GemeenteId, teams: readonly string[]): Promise<MeldingRecord[]> {
+    if (teams.length === 0) return [];
+    const rijen = await this.#databases
+      .voor(gemeente)
+      .selectFrom('melding')
+      .selectAll()
+      .where('team', 'in', teams)
+      .execute();
+    return rijen.map(naarRecord);
+  }
+
   /** Status en auditregel in één transactie; alleen als status en toewijzing nog kloppen. */
   async wijzigStatus(gemeente: GemeenteId, wijziging: StatusWijziging, audit: AuditRegel): Promise<boolean> {
     return this.#databases

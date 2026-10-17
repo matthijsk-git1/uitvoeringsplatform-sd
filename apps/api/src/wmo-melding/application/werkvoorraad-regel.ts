@@ -47,8 +47,8 @@ export function regelVoor(melding: MeldingGegevens, peildatum: Kalenderdatum): W
 }
 
 /** R-003 voor meldingen met een einddatum; meldingen zonder einddatum onderaan (ADR-0015). */
-export function sorteer(regels: readonly WerkvoorraadRegel[]): WerkvoorraadRegel[] {
-  const metEinde = regels.filter((r): r is WerkvoorraadRegel & { einddatum: Kalenderdatum } => r.einddatum !== null);
+export function sorteer<T extends WerkvoorraadRegel>(regels: readonly T[]): T[] {
+  const metEinde = regels.filter((r): r is T & { einddatum: Kalenderdatum } => r.einddatum !== null);
   const zonderEinde = regels.filter((r) => r.einddatum === null);
   return [
     ...sorteerWerkvoorraad(metEinde),

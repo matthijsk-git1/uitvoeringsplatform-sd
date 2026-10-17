@@ -19,6 +19,7 @@ function opzet(meldingen: MeldingGegevens[], opties: { gelijktijdigGewijzigd?: b
     toegewezenAan: async (_gemeente: GemeenteId, consulent: string) =>
       alle.filter((m) => m.toegewezenAan === consulent),
     haal: async (_gemeente: GemeenteId, id: string) => alle.find((m) => m.id === id),
+    bijTeams: async (_gemeente: GemeenteId, teams: readonly string[]) => alle.filter((m) => teams.includes(m.team)),
   };
   // Als de adapter: status en auditregel samen, alleen als de melding nog in de verwachte staat is.
   const schrijver = {
@@ -54,6 +55,7 @@ const melding = (id: string, status: Status, toegewezenAan: string | null = 'u-f
   meldingsdatum: '2026-11-02',
   toegewezenAan,
   status,
+  team: 'standaard',
 });
 
 describe('melding oppakken (R-004)', () => {
@@ -104,7 +106,7 @@ describe('melding oppakken (R-004)', () => {
 
   it('GC-015: oppakken verandert de termijn niet: einddatum 2026-11-23 en let op, voor en na', async () => {
     const { oppakken, werkvoorraad } = opzet([
-      { id: 'M-3', meldingsdatum: '2026-10-12', toegewezenAan: 'u-fatima', status: 'nieuw' },
+      { id: 'M-3', meldingsdatum: '2026-10-12', toegewezenAan: 'u-fatima', status: 'nieuw', team: 'standaard' },
     ]);
     const m3 = async () =>
       (await werkvoorraad.voor(fatima, kalenderdatum('2026-11-16'))).meldingen.find((m) => m.id === 'M-3');

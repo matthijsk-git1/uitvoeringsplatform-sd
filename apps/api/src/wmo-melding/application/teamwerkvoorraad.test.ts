@@ -1,0 +1,149 @@
+import { describe, expect, it } from 'vitest';
+import type { AuditRegel } from '../../audit/audittrail.js';
+import { type GemeenteId, parseGemeente } from '../../gemeente/gemeente.js';
+import { kalenderdatum } from '../domain/kalenderdatum.js';
+import type { Lidmaatschap } from '../domain/team.js';
+import type { MeldingGegevens } from './poorten.js';
+import { GeenTeamleider, TEAMWERKVOORRAAD_VELDEN, TeamwerkvoorraadBekijken } from './teamwerkvoorraad-bekijken.js';
+
+// Synthetische gegevens zoals in teamwerkvoorraad.feature; vaste peildatum.
+const vlietdorp = parseGemeente('vlietdorp', ['vlietdorp']);
+const tara = { id: 'u-tara', gemeente: vlietdorp, rollen: ['teamleider'] };
+const peildatum = kalenderdatum('2026-11-16');
+
+const meldingen: MeldingGegevens[] = [
+  { id: 'M-1', meldingsdatum: '2026-11-02', toegewezenAan: 'u-fatima', status: 'nieuw', team: 'noord' },
+  { id: 'M-3', meldingsdatum: '2026-10-12', toegewezenAan: null, status: 'nieuw', team: 'noord' },
+  { id: 'M-4', meldingsdatum: '2026-10-05', toegewezenAan: 'u-daan', status: 'afgerond', team: 'noord' },
+  { id: 'M-5', meldingsdatum: '2026-10-12', toegewezenAan: null, status: 'nieuw', team: 'zuid' },
+];
+
+function opzet(lidmaatschappen: Record<string, Lidmaatschap[]>) {
+  const audit: { gemeente: GemeenteId; regel: AuditRegel }[] = [];
+  const gevraagdeTeams: (readonly string[])[] = [];
+  const teams = {
+    lidmaatschappenVan: async (_gemeente: GemeenteId, medewerker: string) => lidmaatschappen[medewerker] ?? [],
+  };
+  const lezer = {
+    toegewezenAan: async () => [],
+    haal: async () => undefined,
+    bijTeams: async (_gemeente: GemeenteId, gevraagd: readonly string[]) => {
+      gevraagdeTeams.push(gevraagd);
+      return meldingen.filter((m) => gevraagd.includes(m.team));
+    },
+  };
+  const schrijver = {
+    schrijf: async (gemeente: GemeenteId, regel: AuditRegel) => void audit.push({ gemeente, regel }),
+  };
+  return {
+    audit,
+    gevraagdeTeams,
+    teamwerkvoorraad: new TeamwerkvoorraadBekijken(teams, lezer, schrijver, () => peildatum),
+  };
+}
+
+const taraLeidtNoord = { 'u-tara': [{ team: 'noord', rol: 'teamleider' as const }] };
+
+describe('teamwerkvoorraad bekijken (ADR-0020, besluiten-teamleider T4 t/m T6)', () => {
+  it('de niet-afgeronde meldingen van het eigen team, ook als ze aan niemand zijn toegewezen, op volgorde van de termijn', async () => {
+    const { teamwerkvoorraad } = opzet(taraLeidtNoord);
+
+    const { meldingen: regels } = await teamwerkvoorraad.voor(tara, peildatum);
+
+    expect(regels.map((r) => [r.id, r.team, r.toegewezenAan])).toEqual([
+      ['M-3', 'noord', null],
+      ['M-1', 'noord', 'u-fatima'],
+    ]);
+  });
+
+  it('per melding termijnstatus en uitleg, net als bij de consulent (R-001, R-002)', async () => {
+    const { teamwerkvoorraad } = opzet(taraLeidtNoord);
+
+    const m3 = (await teamwerkvoorraad.voor(tara, peildatum)).meldingen.find((r) => r.id === 'M-3');
+
+    expect(m3).toMatchObject({ einddatum: '2026-11-23', termijnstatus: 'let op' });
+    expect(m3?.uitleg).toContain('zes weken na de melding');
+  });
+
+  it('elke regel heeft precies de vaste velden, zodat er niet ongemerkt gegevens bij komen', async () => {
+    const { teamwerkvoorraad } = opzet(taraLeidtNoord);
+
+    const { meldingen: regels } = await teamwerkvoorraad.voor(tara, peildatum);
+
+    expect(regels.length).toBeGreaterThan(0);
+    for (const regel of regels) expect(Object.keys(regel).sort()).toEqual([...TEAMWERKVOORRAAD_VELDEN].sort());
+  });
+
+  it('een auditregel per getoonde melding, in de eigen gemeente, met doel teamwerkvoorraad bekijken', async () => {
+    const { teamwerkvoorraad, audit } = opzet(taraLeidtNoord);
+
+    await teamwerkvoorraad.voor(tara, peildatum);
+
+    expect(audit).toEqual(
+      ['M-3', 'M-1'].map((objectId) => ({
+        gemeente: 'vlietdorp',
+        regel: {
+          actor: 'u-tara',
+          handeling: 'raadplegen',
+          objecttype: 'melding',
+          objectId,
+          doel: 'teamwerkvoorraad bekijken',
+        },
+      })),
+    );
+  });
+
+  it('lid van een ander team met de rol consulent: die meldingen niet (T5)', async () => {
+    const { teamwerkvoorraad, gevraagdeTeams } = opzet({
+      'u-tara': [
+        { team: 'noord', rol: 'teamleider' },
+        { team: 'zuid', rol: 'consulent' },
+      ],
+    });
+
+    const { meldingen: regels } = await teamwerkvoorraad.voor(tara, peildatum);
+
+    expect(regels.map((r) => r.id)).not.toContain('M-5');
+    expect(gevraagdeTeams).toEqual([['noord']]);
+  });
+
+  it('teamleider van meer teams: één lijst over die teams (T5)', async () => {
+    const { teamwerkvoorraad } = opzet({
+      'u-tara': [
+        { team: 'noord', rol: 'teamleider' },
+        { team: 'zuid', rol: 'teamleider' },
+      ],
+    });
+
+    const { meldingen: regels } = await teamwerkvoorraad.voor(tara, peildatum);
+
+    expect(regels.map((r) => [r.id, r.team])).toEqual([
+      ['M-3', 'noord'],
+      ['M-5', 'zuid'],
+      ['M-1', 'noord'],
+    ]);
+  });
+
+  it('teamleider van geen enkel team: een lege lijst, geen auditregel en geen vraag naar meldingen (T6)', async () => {
+    const { teamwerkvoorraad, audit, gevraagdeTeams } = opzet({});
+
+    expect(await teamwerkvoorraad.voor(tara, peildatum)).toEqual({ peildatum, meldingen: [] });
+    expect(audit).toEqual([]);
+    expect(gevraagdeTeams).toEqual([]);
+  });
+
+  it('zonder de rol teamleider in het token: geweigerd, ook met een lidmaatschap als teamleider (rol én relatie)', async () => {
+    const { teamwerkvoorraad, audit } = opzet({ 'u-fatima': [{ team: 'noord', rol: 'teamleider' }] });
+
+    await expect(
+      teamwerkvoorraad.voor({ id: 'u-fatima', gemeente: vlietdorp, rollen: ['consulent'] }, peildatum),
+    ).rejects.toBeInstanceOf(GeenTeamleider);
+    expect(audit).toEqual([]);
+  });
+
+  it('gebruikt de klok als er geen peildatum is meegegeven', async () => {
+    const { teamwerkvoorraad } = opzet(taraLeidtNoord);
+
+    expect((await teamwerkvoorraad.voor(tara)).peildatum).toBe('2026-11-16');
+  });
+});

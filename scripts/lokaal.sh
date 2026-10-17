@@ -82,24 +82,31 @@ for gemeente in $gemeenten; do
 done
 
 # Synthetische demomeldingen, zodat de werkvoorraad niet leeg is. Een melding heeft hier alleen
-# een ID, een meldingsdatum, een toewijzing, een status en het standaardteam (ADR-0020): geen
-# persoonsgegevens. Het ID noemt de testgebruiker aan wie de melding is toegewezen (of VRIJ),
+# een ID, een meldingsdatum, een toewijzing, een status en een team (ADR-0020): geen
+# persoonsgegevens. In Vlietdorp liggen ze bij het demoteam Team Noord, met Tara als teamleider en
+# Fatima en Daan als consulent; in Heuvelstad bij het standaardteam. Het ID noemt de testgebruiker aan wie de melding is toegewezen (of VRIJ),
 # zodat je in de werkplek meteen ziet of er een melding van een ander tussen staat. De meldingsdata liggen relatief aan
 # vandaag, verspreid over de termijnstatussen van R-002; de precieze status hangt af van de
 # verschuiving uit R-001. Elke start verwijdert alle DEMO-meldingen en zet ze opnieuw neer, in
-# hun begintoestand. Geschreven als beheerrol, buiten de API om, net als de database-driver van
+# hun begintoestand, net als het demoteam. Geschreven als beheerrol, buiten de API om, net als de database-driver van
 # de acceptatietests; daarom zonder audit.
-demomelding() { # id, dagen geleden, ID van de consulent (gecontroleerd hierboven) of leeg, status
+demomelding() { # id, dagen geleden, ID van de consulent (gecontroleerd hierboven) of leeg, status, team
   local toewijzing="null"
   [ -n "$3" ] && toewijzing="'$3'"
-  echo "('$1', current_date - $2, $toewijzing, '$4', 'standaard')"
+  echo "('$1', current_date - $2, $toewijzing, '$4', '$5')"
 }
-laad_demomeldingen() { # gemeente, regels uit demomelding
+lidmaatschap() { # team, ID van de medewerker (gecontroleerd hierboven), rol in het team
+  echo "('$1', '$2', '$3')"
+}
+laad_demogegevens() { # gemeente, SQL voor het demoteam (of leeg), regels uit demomelding
   local waarden
-  waarden=$(printf '%s,\n' "${@:2}" | sed '$ s/,$//')
+  waarden=$(printf '%s,\n' "${@:3}" | sed '$ s/,$//')
   docker compose -f infra/compose/docker-compose.yml --env-file .env exec -T postgres \
     psql -q -v ON_ERROR_STOP=1 -U "$POSTGRES_ADMIN_USER" -d "gemeente_$1" -c "
       delete from melding where id like 'DEMO-%';
+      delete from teamlid where team like 'demo-%';
+      delete from team where id like 'demo-%';
+      $2
       insert into melding (id, meldingsdatum, toegewezen_aan, status, team) values
       $waarden"
 }
@@ -109,28 +116,35 @@ verwachting=""
 for gemeente in $gemeenten; do
   case "$gemeente" in
     vlietdorp)
-      laad_demomeldingen vlietdorp \
-        "$(demomelding DEMO-VD-FATIMA-1 2 "${ID_FATIMA:-}" nieuw)" \
-        "$(demomelding DEMO-VD-FATIMA-2 12 "${ID_FATIMA:-}" 'in behandeling')" \
-        "$(demomelding DEMO-VD-FATIMA-3 25 "${ID_FATIMA:-}" nieuw)" \
-        "$(demomelding DEMO-VD-FATIMA-4 33 "${ID_FATIMA:-}" nieuw)" \
-        "$(demomelding DEMO-VD-FATIMA-5 41 "${ID_FATIMA:-}" nieuw)" \
-        "$(demomelding DEMO-VD-FATIMA-6 50 "${ID_FATIMA:-}" 'in behandeling')" \
-        "$(demomelding DEMO-VD-DAAN-1 10 "${ID_DAAN:-}" nieuw)" \
-        "$(demomelding DEMO-VD-DAAN-2 38 "${ID_DAAN:-}" nieuw)" \
-        "$(demomelding DEMO-VD-VRIJ-1 5 '' nieuw)"
-      echo "ok: vlietdorp (fatima 6, daan 2, niet toegewezen 1)"
+      [ -n "${ID_TARA:-}" ] || fout "testgebruiker tara ontbreekt in vlietdorp"
+      laad_demogegevens vlietdorp \
+        "insert into team (id, naam) values ('demo-noord', 'Team Noord');
+         insert into teamlid (team, medewerker, rol) values
+         $(lidmaatschap demo-noord "$ID_TARA" teamleider),
+         $(lidmaatschap demo-noord "${ID_FATIMA:-}" consulent),
+         $(lidmaatschap demo-noord "${ID_DAAN:-}" consulent);" \
+        "$(demomelding DEMO-VD-FATIMA-1 2 "${ID_FATIMA:-}" nieuw demo-noord)" \
+        "$(demomelding DEMO-VD-FATIMA-2 12 "${ID_FATIMA:-}" 'in behandeling' demo-noord)" \
+        "$(demomelding DEMO-VD-FATIMA-3 25 "${ID_FATIMA:-}" nieuw demo-noord)" \
+        "$(demomelding DEMO-VD-FATIMA-4 33 "${ID_FATIMA:-}" nieuw demo-noord)" \
+        "$(demomelding DEMO-VD-FATIMA-5 41 "${ID_FATIMA:-}" nieuw demo-noord)" \
+        "$(demomelding DEMO-VD-FATIMA-6 50 "${ID_FATIMA:-}" 'in behandeling' demo-noord)" \
+        "$(demomelding DEMO-VD-DAAN-1 10 "${ID_DAAN:-}" nieuw demo-noord)" \
+        "$(demomelding DEMO-VD-DAAN-2 38 "${ID_DAAN:-}" nieuw demo-noord)" \
+        "$(demomelding DEMO-VD-VRIJ-1 5 '' nieuw demo-noord)"
+      echo "ok: vlietdorp (Team Noord: fatima 6, daan 2, niet toegewezen 1; tara teamleider)"
       verwachting="$verwachting  vlietdorp    fatima     6 meldingen, alleen DEMO-VD-FATIMA-*
   vlietdorp    daan       2 meldingen, alleen DEMO-VD-DAAN-*
-  vlietdorp    tara       teamleider; de teamweergave volgt in week 3
-  (DEMO-VD-VRIJ-1 is aan niemand toegewezen en hoort bij niemand te staan)
+  vlietdorp    tara       teamleider van Team Noord: in de werkplek nog geen scherm (week 3);
+                          GET /api/teamwerkvoorraad geeft alle 9 DEMO-VD-*, ook DEMO-VD-VRIJ-1
+  (DEMO-VD-VRIJ-1 is aan niemand toegewezen en hoort bij geen consulent te staan)
 " ;;
     heuvelstad)
-      laad_demomeldingen heuvelstad \
-        "$(demomelding DEMO-HS-IRIS-1 7 "${ID_IRIS:-}" nieuw)" \
-        "$(demomelding DEMO-HS-IRIS-2 30 "${ID_IRIS:-}" nieuw)" \
-        "$(demomelding DEMO-HS-IRIS-3 40 "${ID_IRIS:-}" 'in behandeling')" \
-        "$(demomelding DEMO-HS-IRIS-4 46 "${ID_IRIS:-}" nieuw)"
+      laad_demogegevens heuvelstad "" \
+        "$(demomelding DEMO-HS-IRIS-1 7 "${ID_IRIS:-}" nieuw standaard)" \
+        "$(demomelding DEMO-HS-IRIS-2 30 "${ID_IRIS:-}" nieuw standaard)" \
+        "$(demomelding DEMO-HS-IRIS-3 40 "${ID_IRIS:-}" 'in behandeling' standaard)" \
+        "$(demomelding DEMO-HS-IRIS-4 46 "${ID_IRIS:-}" nieuw standaard)"
       echo "ok: heuvelstad (iris 4)"
       verwachting="$verwachting  heuvelstad   iris       4 meldingen, alleen DEMO-HS-IRIS-*, niets uit vlietdorp
 " ;;

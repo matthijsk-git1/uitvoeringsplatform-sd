@@ -15,10 +15,10 @@ const tara = { id: 'u-tara', gemeente: vlietdorp, rollen: ['teamleider'] };
 
 // Synthetische meldingen zoals in de specificatie.
 const meldingen: MeldingGegevens[] = [
-  { id: 'M-1', meldingsdatum: '2026-11-02', toegewezenAan: 'u-fatima', status: 'nieuw' },
-  { id: 'M-2', meldingsdatum: '2026-11-02', toegewezenAan: 'u-daan', status: 'nieuw' },
-  { id: 'M-3', meldingsdatum: '2026-10-12', toegewezenAan: 'u-fatima', status: 'in behandeling' },
-  { id: 'M-6', meldingsdatum: '2026-11-02', toegewezenAan: 'u-tara', status: 'nieuw' },
+  { id: 'M-1', meldingsdatum: '2026-11-02', toegewezenAan: 'u-fatima', status: 'nieuw', team: 'standaard' },
+  { id: 'M-2', meldingsdatum: '2026-11-02', toegewezenAan: 'u-daan', status: 'nieuw', team: 'standaard' },
+  { id: 'M-3', meldingsdatum: '2026-10-12', toegewezenAan: 'u-fatima', status: 'in behandeling', team: 'standaard' },
+  { id: 'M-6', meldingsdatum: '2026-11-02', toegewezenAan: 'u-tara', status: 'nieuw', team: 'standaard' },
 ];
 
 function opzet(extra: MeldingGegevens[] = []) {
@@ -28,6 +28,7 @@ function opzet(extra: MeldingGegevens[] = []) {
     toegewezenAan: async (_gemeente: GemeenteId, consulent: string) =>
       alle.filter((m) => m.toegewezenAan === consulent),
     haal: async (_gemeente: GemeenteId, id: string) => alle.find((m) => m.id === id),
+    bijTeams: async (_gemeente: GemeenteId, teams: readonly string[]) => alle.filter((m) => teams.includes(m.team)),
   };
   const schrijver = {
     schrijf: async (gemeente: GemeenteId, regel: AuditRegel) => void audit.push({ gemeente, regel }),
@@ -95,7 +96,7 @@ describe('werkvoorraad bekijken', () => {
 
   it('een afgeronde melding staat niet in de werkvoorraad en krijgt geen auditregel (R-004, S2)', async () => {
     const { werkvoorraad, audit } = opzet([
-      { id: 'M-5', meldingsdatum: '2026-10-05', toegewezenAan: 'u-fatima', status: 'afgerond' },
+      { id: 'M-5', meldingsdatum: '2026-10-05', toegewezenAan: 'u-fatima', status: 'afgerond', team: 'standaard' },
     ]);
     const lijst = (await werkvoorraad.voor(fatima, kalenderdatum('2026-11-16'))).meldingen;
     expect(lijst.map((m) => m.id)).toEqual(['M-3', 'M-1']);
@@ -104,7 +105,7 @@ describe('werkvoorraad bekijken', () => {
 
   it('de status verandert de termijn niet: in behandeling en nieuw met dezelfde datum, dezelfde einddatum (S6)', async () => {
     const { werkvoorraad } = opzet([
-      { id: 'M-6', meldingsdatum: '2026-10-12', toegewezenAan: 'u-fatima', status: 'nieuw' },
+      { id: 'M-6', meldingsdatum: '2026-10-12', toegewezenAan: 'u-fatima', status: 'nieuw', team: 'standaard' },
     ]);
     const lijst = (await werkvoorraad.voor(fatima, kalenderdatum('2026-11-16'))).meldingen;
     const m3 = lijst.find((m) => m.id === 'M-3');
@@ -122,7 +123,7 @@ describe('werkvoorraad bekijken', () => {
 
   it('een einde buiten de feestdagentabel: zonder einddatum en status, met uitleg, onderaan', async () => {
     const { werkvoorraad } = opzet([
-      { id: 'M-9', meldingsdatum: '2027-11-25', toegewezenAan: 'u-fatima', status: 'nieuw' },
+      { id: 'M-9', meldingsdatum: '2027-11-25', toegewezenAan: 'u-fatima', status: 'nieuw', team: 'standaard' },
     ]);
 
     const lijst = (await werkvoorraad.voor(fatima, kalenderdatum('2026-11-16'))).meldingen;

@@ -2,6 +2,7 @@ import {
   BadRequestException,
   ConflictException,
   Controller,
+  ForbiddenException,
   Get,
   HttpCode,
   Inject,
@@ -15,6 +16,11 @@ import { HuidigeGebruiker, Rollen, ToegangInUseCase } from '../../../authenticat
 import type { Gebruiker } from '../../../authenticatie/token-controle.js';
 import { MeldingInzien, MeldingNietGevonden } from '../../application/melding-inzien.js';
 import { MeldingOppakken, type Opgepakt, OppakkenNietMogelijk } from '../../application/melding-oppakken.js';
+import {
+  GeenTeamleider,
+  type Teamwerkvoorraad,
+  TeamwerkvoorraadBekijken,
+} from '../../application/teamwerkvoorraad-bekijken.js';
 import { type Werkvoorraad, WerkvoorraadBekijken } from '../../application/werkvoorraad-bekijken.js';
 import type { WerkvoorraadRegel } from '../../application/werkvoorraad-regel.js';
 import { type Kalenderdatum, kalenderdatum } from '../../domain/kalenderdatum.js';
@@ -43,13 +49,17 @@ function leesPeildatum(waarde: unknown): Kalenderdatum | undefined {
   }
 }
 
-/** Werkvoorraad, melding inzien en oppakken (ADR-0015, ADR-0020, R-004). Alleen consulenten; toegang via de toewijzing. */
+/**
+ * Werkvoorraad, melding inzien en oppakken (ADR-0015, ADR-0020, R-004): alleen consulenten, toegang
+ * via de toewijzing. Teamwerkvoorraad: alleen teamleiders, per team (ADR-0020).
+ */
 @Controller()
 export class WerkvoorraadController {
   constructor(
     @Inject(WerkvoorraadBekijken) private readonly werkvoorraad: WerkvoorraadBekijken,
     @Inject(MeldingInzien) private readonly melding: MeldingInzien,
     @Inject(MeldingOppakken) private readonly oppakken: MeldingOppakken,
+    @Inject(TeamwerkvoorraadBekijken) private readonly teamwerkvoorraad: TeamwerkvoorraadBekijken,
   ) {}
 
   @Get('werkvoorraad')
@@ -59,6 +69,24 @@ export class WerkvoorraadController {
     @Query('peildatum') peildatum: unknown,
   ): Promise<Werkvoorraad> {
     return this.werkvoorraad.voor(gebruiker, leesPeildatum(peildatum));
+  }
+
+  /**
+   * De teamwerkvoorraad (ADR-0020): alleen met de rol teamleider, en dan alleen de teams waarvan je
+   * teamleider bent. Geen team-ID in de URL; welke teams volgt uit het token en de database.
+   */
+  @Get('teamwerkvoorraad')
+  @Rollen('teamleider')
+  async bekijkTeam(
+    @HuidigeGebruiker() gebruiker: Gebruiker,
+    @Query('peildatum') peildatum: unknown,
+  ): Promise<Teamwerkvoorraad> {
+    try {
+      return await this.teamwerkvoorraad.voor(gebruiker, leesPeildatum(peildatum));
+    } catch (fout) {
+      if (fout instanceof GeenTeamleider) throw new ForbiddenException();
+      throw fout;
+    }
   }
 
   /** De use case controleert rol en toewijzing; elke weigering is 404 met een auditregel (ADR-0020). */

@@ -1,6 +1,7 @@
 import type { AuditRegel } from '../../audit/audittrail.js';
 import type { GemeenteId } from '../../gemeente/gemeente.js';
 import type { Status } from '../domain/status.js';
+import type { Lidmaatschap } from '../domain/team.js';
 
 // Poorten van de applicatielaag (ADR-0001). De adapters in ../adapters implementeren ze.
 
@@ -11,11 +12,20 @@ export interface MeldingGegevens {
   /** Intern ID van de consulent (sub uit het token). */
   readonly toegewezenAan: string | null;
   readonly status: Status;
+  /** Het team waar de melding ligt (ADR-0020). */
+  readonly team: string;
 }
 
 export interface MeldingenLezer {
   toegewezenAan(gemeente: GemeenteId, consulentId: string): Promise<MeldingGegevens[]>;
   haal(gemeente: GemeenteId, id: string): Promise<MeldingGegevens | undefined>;
+  /** De meldingen die bij een van deze teams liggen, in de database van de eigen gemeente. */
+  bijTeams(gemeente: GemeenteId, teams: readonly string[]): Promise<MeldingGegevens[]>;
+}
+
+export interface TeamsLezer {
+  /** De lidmaatschappen van een medewerker (intern ID uit het token) in de eigen gemeente. */
+  lidmaatschappenVan(gemeente: GemeenteId, medewerker: string): Promise<Lidmaatschap[]>;
 }
 
 /** Een statusovergang, alleen geldig als de melding nog deze status en toewijzing heeft. */

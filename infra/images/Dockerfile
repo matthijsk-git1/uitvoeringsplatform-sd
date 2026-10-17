@@ -50,7 +50,7 @@ CMD ["dist/main.js"]
 
 # nginx zonder root (uid 101): serveert de build, zet /auth en /api door naar de BFF en zet de
 # securityheaders (M3). BFF_URL vult het template bij de start in.
-FROM nginxinc/nginx-unprivileged:1.30.6-alpine3.24@sha256:782bb89768cc87b7f95c18b95baa1af250e5d451f26794f59363540161147c01 AS werkplek
+FROM nginxinc/nginx-unprivileged:1.31.5-alpine3.24@sha256:19c132c9ab02d3b783f478743dafc7a7f42e27aa7d2bdcbec1bb1128ca8f2a07 AS werkplek
 # Tijdelijk: CVE-2026-77214 in libexpat (HIGH), gefixt in 2.9.0-r0. Het basisimage van
 # 2026-10-14 heeft nog 2.8.5. Weg zodra Dependabot een digest met de fix brengt.
 USER root

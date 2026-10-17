@@ -5,9 +5,9 @@ updates:
     schedule:
       interval: weekly
     open-pull-requests-limit: 10
-    # Minstens zo lang als minimumReleaseAge van pnpm (1 dag); zie ADR-0009.
+    # Gewone versie-updates wachten een week; security-updates komen direct (ADR-0009).
     cooldown:
-      default-days: 3
+      default-days: 7
     groups:
       minor-en-patch:
         update-types: [minor, patch]
@@ -22,29 +22,29 @@ updates:
     directory: /
     schedule:
       interval: weekly
-    # Zelfde wachttijd als npm: een net gepubliceerde versie krijgt eerst drie dagen.
+    # Zelfde wachttijd als npm (ADR-0009).
     cooldown:
-      default-days: 3
+      default-days: 7
   - package-ecosystem: docker-compose
     directory: /infra/compose
     schedule:
       interval: weekly
-    # Zelfde wachttijd als npm: een net gepubliceerde versie krijgt eerst drie dagen.
+    # Zelfde wachttijd als npm (ADR-0009).
     cooldown:
-      default-days: 3
+      default-days: 7
   # Het Trivy-image voor de job kwetsbaarheden (scripts/ci/kwetsbaarheden.sh).
   - package-ecosystem: docker-compose
     directory: /scripts/ci/trivy
     schedule:
       interval: weekly
-    # Zelfde wachttijd als npm: een net gepubliceerde versie krijgt eerst drie dagen.
+    # Zelfde wachttijd als npm (ADR-0009).
     cooldown:
-      default-days: 3
+      default-days: 7
   # Het Semgrep-image voor de job sast (scripts/ci/sast.sh, ADR-0017).
   - package-ecosystem: docker-compose
     directory: /scripts/ci/semgrep
     schedule:
       interval: weekly
-    # Zelfde wachttijd als npm: een net gepubliceerde versie krijgt eerst drie dagen.
+    # Zelfde wachttijd als npm (ADR-0009).
     cooldown:
-      default-days: 3
+      default-days: 7

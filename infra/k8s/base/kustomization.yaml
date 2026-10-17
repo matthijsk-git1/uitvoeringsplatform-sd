@@ -1,6 +1,5 @@
-# Het platform in Kubernetes (ADR-0021). Alleen synthetische data. Geheimen staan niet in
-# git: het script maakt per cluster de Secrets postgres-beheer, database-gemeenten,
-# keycloak-beheer en werkplek-client aan (zie de README in infra/k8s).
+# Het platform in Kubernetes (ADR-0021). Alleen synthetische data. Geheimen en certificaten
+# staan niet in git: scripts/cluster/op.sh maakt ze per cluster aan (zie infra/k8s/README.md).
 #
 # De realm-exports en het init-script van postgres staan buiten deze map, gedeeld met compose.
 # Bouwen kan daarom alleen zonder load restrictor:
@@ -34,9 +33,16 @@ configMapGenerator:
       - DB_PORT=5432
       - API_AUDIENCE=uitvoeringsplatform-api
       - API_URL=http://api:3000
+      # TLS naar postgres met controle van het certificaat (M5); de CA van het cluster staat in
+      # de ConfigMap platform-ca, die het script aanmaakt.
+      - PGSSLMODE=verify-full
+      - NODE_EXTRA_CA_CERTS=/etc/platform-ca/ca.crt
   - name: postgres-init
     files:
       - ../../compose/init/01-gemeenten.sh
+  - name: postgres-hba
+    files:
+      - postgres/pg_hba.conf
   - name: keycloak-realms
     files:
       - ../../keycloak/realms/vlietdorp.json

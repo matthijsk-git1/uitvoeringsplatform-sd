@@ -48,8 +48,9 @@ USER nonroot
 EXPOSE 3001
 CMD ["dist/main.js"]
 
-# nginx zonder root (uid 101): serveert de build, zet /auth en /api door naar de BFF en zet de
-# securityheaders (M3). BFF_URL vult het template bij de start in.
+# nginx zonder root (uid 101), alleen https: serveert de build, zet /auth en /api door naar de
+# BFF en zet de securityheaders (M3). BFF_URL vult het template bij de start in; certificaat en
+# sleutel komen in /etc/nginx/tls.
 FROM nginxinc/nginx-unprivileged:1.30.6-alpine3.24@sha256:782bb89768cc87b7f95c18b95baa1af250e5d451f26794f59363540161147c01 AS werkplek
 # Tijdelijk: CVE-2026-77214 in libexpat (HIGH), gefixt in 2.9.0-r0. Het basisimage van
 # 2026-10-14 heeft nog 2.8.5. Weg zodra Dependabot een digest met de fix brengt.
@@ -60,4 +61,4 @@ COPY infra/images/werkplek/default.conf.template /etc/nginx/templates/default.co
 COPY --from=bouw /bron/apps/werkplek/dist /usr/share/nginx/html
 ENV BFF_URL=http://bff:3001
 USER 101
-EXPOSE 8080
+EXPOSE 8443

@@ -1,4 +1,5 @@
 # Werkplek: nginx met de build, de securityheaders (M3) en de proxy naar de BFF (ADR-0021).
+# Alleen https, met het certificaat uit het Secret werkplek-tls (TLS aan de rand, M5).
 apiVersion: v1
 kind: Service
 metadata:
@@ -7,9 +8,9 @@ spec:
   selector:
     app.kubernetes.io/name: werkplek
   ports:
-    - name: http
-      port: 8080
-      targetPort: http
+    - name: https
+      port: 8443
+      targetPort: https
 ---
 apiVersion: apps/v1
 kind: Deployment
@@ -43,17 +44,19 @@ spec:
             - name: BFF_URL
               value: http://bff:3001
           ports:
-            - name: http
-              containerPort: 8080
+            - name: https
+              containerPort: 8443
           readinessProbe:
             httpGet:
               path: /health
-              port: http
+              port: https
+              scheme: HTTPS
             periodSeconds: 5
           livenessProbe:
             httpGet:
               path: /health
-              port: http
+              port: https
+              scheme: HTTPS
             periodSeconds: 10
           resources:
             requests:
@@ -73,7 +76,13 @@ spec:
               mountPath: /etc/nginx/conf.d
             - name: tmp
               mountPath: /tmp
+            - name: tls
+              mountPath: /etc/nginx/tls
+              readOnly: true
       volumes:
+        - name: tls
+          secret:
+            secretName: werkplek-tls
         - name: conf
           emptyDir: {}
         - name: tmp

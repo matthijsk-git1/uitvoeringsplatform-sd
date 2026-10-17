@@ -49,6 +49,14 @@ updates:
       # hand zodra die stable is.
       - dependency-name: nginxinc/nginx-unprivileged
         versions: ['>=1.31.0']
+  # De registry naast het kind-cluster (scripts/cluster/op.sh, ADR-0021).
+  - package-ecosystem: docker-compose
+    directory: /infra/kind/registry
+    schedule:
+      interval: weekly
+    # Zelfde wachttijd als npm (ADR-0009).
+    cooldown:
+      default-days: 7
   # Het Trivy-image voor de job kwetsbaarheden (scripts/ci/kwetsbaarheden.sh).
   - package-ecosystem: docker-compose
     directory: /scripts/ci/trivy

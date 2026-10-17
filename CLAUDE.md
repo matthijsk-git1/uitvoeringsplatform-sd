@@ -56,6 +56,15 @@ TypeScript strict; geen `any` zonder reden in een commentaar.
   (`DEMO-*`, zonder persoonsgegevens), zet per start een vers client-secret en vers
   wachtwoord per testgebruiker in Keycloak (alleen in het geheugen en in de terminal), en
   start API, BFF en werkplek. Vereist Docker, jq, openssl en de poorten 3000, 3001 en 5173
+- `pnpm cluster:op`: lokaal kind-cluster van niets tot werkend platform (ADR-0021, ADR-0022):
+  registry, images bouwen, SBOM, scan en ondertekenen met cosign (sleutel per cluster, niets naar
+  buiten), CA en certificaten, wegwerpsecrets, Flux vanaf een OCI-artefact van `infra/`, en een
+  rooktest die via de werkplek inlogt; meldt de tijd tegen de doeltijd van 15 minuten. Daarna
+  `https://localhost:5173`; wachtwoorden van de testgebruikers alleen in de terminal. Vereist
+  Docker, kind v0.33.0, flux v2.9.6, cosign v3.1.3, kubectl, jq, openssl, curl en de poorten
+  5001, 5173 en 8443 (dus niet tegelijk met `pnpm lokaal` of `pnpm controle:omgeving`).
+  Uitsluitend naar de context `kind-uitvoeringsplatform`. Zie `infra/k8s/README.md`
+- `pnpm cluster:af`: gooit cluster, registry en de map met sleutels en certificaten weg
 - `pnpm controle`: alle controles die de pipeline ook draait, behalve de omgevingstest
 - `pnpm controle:omgeving`: start postgres en Keycloak met wegwerpwachtwoorden, controleert
   gezondheid en de scheiding tussen gemeenten, draait de migraties en de integratietests van de

@@ -10,6 +10,8 @@
     "infra:up": "docker compose -f infra/compose/docker-compose.yml --env-file .env up -d --wait",
     "infra:down": "docker compose -f infra/compose/docker-compose.yml --env-file .env down -v",
     "lokaal": "bash scripts/lokaal.sh",
+    "cluster:op": "bash scripts/cluster/op.sh",
+    "cluster:af": "bash scripts/cluster/af.sh",
     "format": "prettier --write \"**/*.{ts,tsx,mjs,js,json,yml,yaml,css}\"",
     "format:controle": "prettier --check \"**/*.{ts,tsx,mjs,js,json,yml,yaml,css}\"",
     "lint": "eslint .",

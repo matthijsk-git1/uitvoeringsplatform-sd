@@ -20,6 +20,12 @@ digest. Dependabot (ecosystem `docker-compose`) houdt de versie bij; elke update
 pull request. 26.8.1 bevat onder meer de securityfixes voor CVE-2026-94215 en CVE-2026-94000
 [F] (releasenotes, https://github.com/keycloak/keycloak/releases/tag/26.8.1).
 
+Brute-forcebescherming (2026-10-17, dreigingsmodel M1): aan in beide realms. Na 5 mislukte
+pogingen blokkeert Keycloak het account 60 seconden, bij herhaling oplopend tot 15 minuten; de
+teller vervalt na 12 uur; nooit permanent, zodat een aanvaller een account niet blijvend kan
+afsluiten. Mislukte pogingen binnen een seconde na elkaar geven direct een blokkade van 60
+seconden (de quick-login-check van Keycloak). De waarden zijn een eigen keuze [P]; de integratietest bewijst dat de blokkade werkt.
+
 ## Gevolgen
 
 - Positief: open, standaard OIDC, lokaal te draaien.

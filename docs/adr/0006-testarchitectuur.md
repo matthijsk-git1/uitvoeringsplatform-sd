@@ -12,6 +12,16 @@ Acceptatietests die knoppen en velden noemen breken bij elke UI-wijziging en lat
 
 Drie lagen: specificaties in domeintaal (tests/specificaties/), een DSL volgens het screenplay pattern (tests/dsl/) en protocol drivers (tests/drivers/). Geselecteerde kernhandelingen moeten via een browser- en een API-driver werken; dat is een architectuurtest, geen verplichting voor elk scenario. Per niveau een eigen doel: domein- en unittests voor regels en invarianten, API-acceptatietests voor use cases, autorisatie en audit, browser-golden-paths voor gebruikersinteractie, contracttests voor ketenberichten, en securitytests voor tenantgrenzen. Specificaties en golden cases zijn alleen-lezen voor de agent.
 
+## Aanvulling (2026-10-17, Matthijs)
+
+Tools voor de browserdriver en de toegankelijkheidscheck vallen onder dit besluit: `playwright` (de library, niet de testrunner; ADR-0002 noemt Playwright al) en `axe-core` met `@axe-core/playwright`.
+
+Uitwerking browserdriver:
+- `tests/drivers/browser/` implementeert dezelfde DSL-poort als de API-driver; de scenario's en stappen blijven gelijk. `DRIVER=browser` kiest de browser, zonder `DRIVER` de API.
+- De driver werkt door de werkplek en de BFF heen (ADR-0018), zoekt op rol en toegankelijke naam, en logt in via het echte Keycloak-formulier.
+- De omgevingstest draait alle uitgevoerde scenario's twee keer: via de API en via de browser, met de gebouwde werkplek in `vite preview` op `localhost:5173`.
+- Bewijs dat de tweede driver iets toevoegt: een fout die alleen in de frontend zat (een verkeerd getoonde termijnstatus) liet de browserrun falen terwijl de API-run groen bleef (2026-10-17).
+
 ## Gevolgen
 
 - Positief: tests overleven UI-wijzigingen; frontendlogica wordt zichtbaar; de agent kan de lat niet verlagen.

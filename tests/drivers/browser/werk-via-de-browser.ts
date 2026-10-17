@@ -1,0 +1,103 @@
+import { type Browser, type BrowserContext, chromium, type Page } from 'playwright';
+import { type UitkomstInzien, type UitkomstOppakken, WerkMetHetPlatform, type Werkvoorraadregel } from '../../dsl/poorten.ts';
+import { wachtwoord } from '../api/aanmelden.ts';
+import { gebruikersnaam, gemeenteVan, idUitSpecificatie, isVanDitScenario, omgeving, uniekId } from '../context.ts';
+
+// Browserdriver (ADR-0006): dezelfde handelingen als de API-driver, maar via de werkplek in
+// Chromium, door de BFF heen (ADR-0018). Zoeken op rol en toegankelijke naam (testen.md); alleen
+// het inlogformulier van Keycloak gebruikt de veld-ID's van Keycloak.
+
+const TERMIJNSTATUS = /^(ruim|let op|vandaag|verstreken)\b/;
+
+let browser: Promise<Browser> | undefined;
+const deBrowser = (): Promise<Browser> => (browser ??= chromium.launch({ headless: true }));
+
+export async function sluitBrowser(): Promise<void> {
+  if (browser) await (await browser).close();
+  browser = undefined;
+}
+
+/** "vlietdorp" -> "Vlietdorp", zoals op het startscherm. */
+const weergavenaam = (gemeente: string): string => gemeente.charAt(0).toUpperCase() + gemeente.slice(1).replace(/_/g, ' ');
+
+export class WerkMetHetPlatformViaDeBrowser extends WerkMetHetPlatform {
+  readonly #consulent: string;
+  #pagina: Promise<Page> | undefined;
+  #context: BrowserContext | undefined;
+
+  constructor(consulent: string) {
+    super();
+    this.#consulent = consulent;
+  }
+
+  /** Een eigen browsercontext per actor, ingelogd via het startscherm en Keycloak. */
+  #ingelogd(): Promise<Page> {
+    this.#pagina ??= (async () => {
+      this.#context = await (await deBrowser()).newContext();
+      const pagina = await this.#context.newPage();
+      const gemeente = gemeenteVan(this.#consulent);
+      await pagina.goto(this.#url('/'));
+      await pagina.getByRole('link', { name: `Inloggen bij ${weergavenaam(gemeente)}` }).click();
+      await pagina.locator('#username').fill(gebruikersnaam(this.#consulent));
+      await pagina.locator('#password').fill(await wachtwoord(gemeente, gebruikersnaam(this.#consulent)));
+      await pagina.locator('#kc-login').click();
+      await pagina.getByRole('button', { name: 'Uitloggen' }).waitFor();
+      return pagina;
+    })();
+    return this.#pagina;
+  }
+
+  #url(pad: string): string {
+    return new URL(pad, omgeving('WERKPLEK_URL')).href;
+  }
+
+  async werkvoorraad(peildatum: string | undefined): Promise<readonly Werkvoorraadregel[]> {
+    const pagina = await this.#ingelogd();
+    await pagina.goto(this.#url(peildatum ? `/?peildatum=${peildatum}` : '/'));
+    const tabel = pagina.getByRole('table', { name: /Werkvoorraad/ });
+    const leeg = pagina.getByText('Er zijn geen meldingen aan jou toegewezen.');
+    await tabel.or(leeg).waitFor();
+    if (await leeg.isVisible()) return [];
+
+    const regels: Werkvoorraadregel[] = [];
+    for (const rij of await tabel.getByRole('row').all()) {
+      const cellen = rij.getByRole('cell');
+      if ((await cellen.count()) === 0) continue; // de kopregel
+      const id = (await cellen.nth(0).innerText()).trim();
+      if (!isVanDitScenario(id)) continue;
+      const termijn = (await cellen.nth(3).innerText()).trim();
+      regels.push({ melding: idUitSpecificatie(id), termijnstatus: TERMIJNSTATUS.exec(termijn)?.[1] ?? null, uitleg: termijn });
+    }
+    return regels;
+  }
+
+  async bekijkMelding(melding: string): Promise<UitkomstInzien> {
+    const pagina = await this.#openMelding(melding);
+    return (await pagina.getByRole('alert').isVisible()) ? 'geweigerd' : 'getoond';
+  }
+
+  async pakOp(melding: string): Promise<UitkomstOppakken> {
+    const pagina = await this.#openMelding(melding);
+    const knop = pagina.getByRole('button', { name: `Oppakken melding ${uniekId(melding)}` });
+    if (!(await knop.isVisible())) return 'geweigerd';
+    await knop.click();
+    const status = pagina.getByRole('status');
+    await status.filter({ hasText: /\S/ }).waitFor();
+    return (await status.innerText()).includes('is opgepakt') ? 'opgepakt' : 'geweigerd';
+  }
+
+  async statusVan(melding: string): Promise<string> {
+    const pagina = await this.#openMelding(melding);
+    // De waarde naast het begrip "Status" in de gegevenslijst van de melding.
+    const status = pagina.getByRole('term').filter({ hasText: /^Status$/ }).locator('xpath=following-sibling::dd[1]');
+    return (await status.innerText()).trim();
+  }
+
+  /** Opent /meldingen/:id en wacht tot de melding of de weigering er staat. */
+  async #openMelding(melding: string): Promise<Page> {
+    const pagina = await this.#ingelogd();
+    await pagina.goto(this.#url(`/meldingen/${encodeURIComponent(uniekId(melding))}`));
+    await pagina.getByRole('term').filter({ hasText: /^Status$/ }).or(pagina.getByRole('alert')).first().waitFor();
+    return pagina;
+  }
+}

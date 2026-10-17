@@ -10,7 +10,7 @@ import { gebruikersnaam, gemeenteVan, idUitSpecificatie, isVanDitScenario, omgev
 const TERMIJNSTATUS = /^(ruim|let op|vandaag|verstreken)\b/;
 
 let browser: Promise<Browser> | undefined;
-const deBrowser = (): Promise<Browser> => (browser ??= chromium.launch({ headless: true }));
+export const deBrowser = (): Promise<Browser> => (browser ??= chromium.launch({ headless: true }));
 
 export async function sluitBrowser(): Promise<void> {
   if (browser) await (await browser).close();
@@ -19,6 +19,21 @@ export async function sluitBrowser(): Promise<void> {
 
 /** "vlietdorp" -> "Vlietdorp", zoals op het startscherm. */
 const weergavenaam = (gemeente: string): string => gemeente.charAt(0).toUpperCase() + gemeente.slice(1).replace(/_/g, ' ');
+
+const werkplek = (pad: string): string => new URL(pad, omgeving('WERKPLEK_URL')).href;
+
+/** Logt de consulent in via het startscherm en het Keycloak-formulier, in een eigen context. */
+export async function logIn(context: BrowserContext, consulent: string): Promise<Page> {
+  const pagina = await context.newPage();
+  const gemeente = gemeenteVan(consulent);
+  await pagina.goto(werkplek('/'));
+  await pagina.getByRole('link', { name: `Inloggen bij ${weergavenaam(gemeente)}` }).click();
+  await pagina.locator('#username').fill(gebruikersnaam(consulent));
+  await pagina.locator('#password').fill(await wachtwoord(gemeente, gebruikersnaam(consulent)));
+  await pagina.locator('#kc-login').click();
+  await pagina.getByRole('button', { name: 'Uitloggen' }).waitFor();
+  return pagina;
+}
 
 export class WerkMetHetPlatformViaDeBrowser extends WerkMetHetPlatform {
   readonly #consulent: string;
@@ -34,21 +49,13 @@ export class WerkMetHetPlatformViaDeBrowser extends WerkMetHetPlatform {
   #ingelogd(): Promise<Page> {
     this.#pagina ??= (async () => {
       this.#context = await (await deBrowser()).newContext();
-      const pagina = await this.#context.newPage();
-      const gemeente = gemeenteVan(this.#consulent);
-      await pagina.goto(this.#url('/'));
-      await pagina.getByRole('link', { name: `Inloggen bij ${weergavenaam(gemeente)}` }).click();
-      await pagina.locator('#username').fill(gebruikersnaam(this.#consulent));
-      await pagina.locator('#password').fill(await wachtwoord(gemeente, gebruikersnaam(this.#consulent)));
-      await pagina.locator('#kc-login').click();
-      await pagina.getByRole('button', { name: 'Uitloggen' }).waitFor();
-      return pagina;
+      return logIn(this.#context, this.#consulent);
     })();
     return this.#pagina;
   }
 
   #url(pad: string): string {
-    return new URL(pad, omgeving('WERKPLEK_URL')).href;
+    return werkplek(pad);
   }
 
   async werkvoorraad(peildatum: string | undefined): Promise<readonly Werkvoorraadregel[]> {

@@ -192,6 +192,12 @@ specificaties_via_de_browser() {
   else
     nok "acceptatietests via de browser (specificaties)"
   fi
+  # Toegankelijkheid van de werkplek met axe (WCAG A en AA), op dezelfde draaiende werkplek.
+  if WERKPLEK_URL=http://localhost:5173 pnpm --silent --filter @uitvoeringsplatform/acceptatietests toegankelijkheid; then
+    ok "toegankelijkheid werkplek (axe, WCAG A en AA)"
+  else
+    nok "toegankelijkheid werkplek (axe, WCAG A en AA)"
+  fi
   rm -f "$envbestand.werkplek.log"
 }
 

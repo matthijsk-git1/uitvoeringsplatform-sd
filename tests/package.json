@@ -5,9 +5,11 @@
   "type": "module",
   "scripts": {
     "acceptatie": "cucumber-js",
-    "typecheck": "tsc --noEmit"
+    "typecheck": "tsc --noEmit",
+    "toegankelijkheid": "node toegankelijkheid/werkplek.ts"
   },
   "devDependencies": {
+    "@axe-core/playwright": "^4.14.0",
     "@cucumber/cucumber": "^13.3.0",
     "@serenity-js/assertions": "^3.49.0",
     "@serenity-js/console-reporter": "^3.49.0",

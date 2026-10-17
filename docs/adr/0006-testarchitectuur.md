@@ -20,6 +20,7 @@ Uitwerking browserdriver:
 - `tests/drivers/browser/` implementeert dezelfde DSL-poort als de API-driver; de scenario's en stappen blijven gelijk. `DRIVER=browser` kiest de browser, zonder `DRIVER` de API.
 - De driver werkt door de werkplek en de BFF heen (ADR-0018), zoekt op rol en toegankelijke naam, en logt in via het echte Keycloak-formulier.
 - De omgevingstest draait alle uitgevoerde scenario's twee keer: via de API en via de browser, met de gebouwde werkplek in `vite preview` op `localhost:5173`.
+- Toegankelijkheid: `tests/toegankelijkheid/werkplek.ts` draait axe op elke pagina en toestand van de werkplek (startscherm, ook na een mislukte inlog; werkvoorraad met alle termijnstatussen; een melding, ook na oppakken en als hij niet gevonden wordt), met de regels voor WCAG 2.0, 2.1 en 2.2 op niveau A en AA. Elke overtreding laat de omgevingstest falen. Een automatische check vindt maar een deel van de problemen; handmatig toetsen blijft nodig (PoC-plan). Een tijdelijk te laag contrast op de knop Oppakken liet de check falen terwijl alle functionele tests groen bleven (2026-10-17).
 - Bewijs dat de tweede driver iets toevoegt: een fout die alleen in de frontend zat (een verkeerd getoonde termijnstatus) liet de browserrun falen terwijl de API-run groen bleef (2026-10-17).
 
 ## Gevolgen

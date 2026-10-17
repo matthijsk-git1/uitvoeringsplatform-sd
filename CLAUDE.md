@@ -57,7 +57,7 @@ TypeScript strict; geen `any` zonder reden in een commentaar.
   API, start de gebouwde API en voert de specificaties uit (Cucumber en Serenity/JS,
   ADR-0016), zet per realm een wegwerpsecret voor de client `werkplek` en start de BFF
   (ADR-0018), voert de specificaties nog eens uit via de werkplek in Chromium (browserdriver,
-  ADR-0006), en ruimt op (CI-job `omgeving`; vereist Docker, jq, `pnpm install` en poort 5173
+  ADR-0006), controleert de toegankelijkheid van de werkplek met axe (WCAG A en AA), en ruimt op (CI-job `omgeving`; vereist Docker, jq, `pnpm install` en poort 5173
   vrij)
 - `tests/scenarios.ts`: elk scenario uit `tests/specificaties/` staat erin, uitgevoerd of
   uitgesteld met reden; `pnpm controle` bewaakt dat

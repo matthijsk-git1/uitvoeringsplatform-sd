@@ -9,5 +9,5 @@
     "lib": ["ES2023"],
     "types": ["node"]
   },
-  "include": ["*.ts", "stappen", "dsl", "drivers"]
+  "include": ["*.ts", "stappen", "dsl", "drivers", "toegankelijkheid"]
 }

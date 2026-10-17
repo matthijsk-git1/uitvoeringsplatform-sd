@@ -3,6 +3,12 @@ packages:
   - "packages/*"
   - "tests"
 
+# Supply chain (ADR-0009). blockExoticSubdeps staat sinds pnpm 10.26 standaard aan; expliciet,
+# zodat het niet stil verandert. trustPolicy: faal als een pakket met een lager
+# vertrouwensniveau wordt gepubliceerd dan eerdere versies (bijvoorbeeld zonder provenance).
+blockExoticSubdeps: true
+trustPolicy: no-downgrade
+
 # Uitzonderingen op pnpm audit. Alleen met reden en herzieningsdatum; zie ADR-0016.
 audit:
   ignore:

@@ -22,17 +22,29 @@ updates:
     directory: /
     schedule:
       interval: weekly
+    # Zelfde wachttijd als npm: een net gepubliceerde versie krijgt eerst drie dagen.
+    cooldown:
+      default-days: 3
   - package-ecosystem: docker-compose
     directory: /infra/compose
     schedule:
       interval: weekly
+    # Zelfde wachttijd als npm: een net gepubliceerde versie krijgt eerst drie dagen.
+    cooldown:
+      default-days: 3
   # Het Trivy-image voor de job kwetsbaarheden (scripts/ci/kwetsbaarheden.sh).
   - package-ecosystem: docker-compose
     directory: /scripts/ci/trivy
     schedule:
       interval: weekly
+    # Zelfde wachttijd als npm: een net gepubliceerde versie krijgt eerst drie dagen.
+    cooldown:
+      default-days: 3
   # Het Semgrep-image voor de job sast (scripts/ci/sast.sh, ADR-0017).
   - package-ecosystem: docker-compose
     directory: /scripts/ci/semgrep
     schedule:
       interval: weekly
+    # Zelfde wachttijd als npm: een net gepubliceerde versie krijgt eerst drie dagen.
+    cooldown:
+      default-days: 3

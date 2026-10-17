@@ -3,25 +3,35 @@ import {
   Controller,
   Get,
   HttpCode,
+  HttpException,
+  HttpStatus,
   Inject,
   NotFoundException,
   Param,
   Post,
   Req,
   Res,
+  ServiceUnavailableException,
   UnauthorizedException,
 } from '@nestjs/common';
 import { CONFIGURATIE, type Configuratie } from '../configuratie.js';
 import { leesCookies, maakCookie, verwijderCookie } from '../sessie/cookies.js';
-import type { SessieOpslag } from '../sessie/sessie-opslag.js';
+import { type SessieOpslag, TeVeelInlogpogingen } from '../sessie/sessie-opslag.js';
 import { cookieHeader, SESSIE_COOKIE, SessieService, type Verzoek } from '../sessie/sessie.service.js';
-import { AANBIEDER, API, type Api, type Identiteitsaanbieder, OPSLAG, SESSIES } from './poorten.js';
+import { AANBIEDER, API, type Api, type Identiteitsaanbieder, INLOGLIMIET, OPSLAG, SESSIES } from './poorten.js';
+import type { Snelheidslimiet } from './snelheidslimiet.js';
 
 const INLOG_COOKIE = 'werkplek_inlog';
 
 interface Antwoord {
   append(kop: string, waarde: string): void;
   redirect(status: number, url: string): void;
+}
+
+/** Het IP-adres van de afzender, zoals Express het ziet. Achter een proxy vraagt dat 'trust proxy' [A]. */
+interface VerzoekMetAfzender {
+  readonly ip?: string | undefined;
+  readonly socket?: { readonly remoteAddress?: string | undefined };
 }
 
 /** Inloggen, wie ben ik en uitloggen voor de werkplek (ADR-0018). */
@@ -35,16 +45,36 @@ export class AuthController {
     @Inject(API) private readonly api: Api,
     @Inject(OPSLAG) private readonly opslag: SessieOpslag,
     @Inject(SESSIES) private readonly sessies: SessieService,
+    @Inject(INLOGLIMIET) private readonly inloglimiet: Snelheidslimiet,
   ) {
     this.#secure = new URL(configuratie.werkplekUrl).protocol === 'https:';
   }
 
+  /**
+   * Start een inlogpoging. Iedereen kan dit aanroepen, ook zonder account; daarom een limiet per
+   * IP-adres (429) en een bovengrens op openstaande pogingen (503) (dreigingsmodel M4).
+   */
   @Get('inloggen/:gemeente')
-  async inloggen(@Param('gemeente') gemeente: string, @Res() antwoord: Antwoord): Promise<void> {
+  async inloggen(
+    @Param('gemeente') gemeente: string,
+    @Req() verzoek: VerzoekMetAfzender,
+    @Res() antwoord: Antwoord,
+  ): Promise<void> {
     // Alleen een gemeente uit GEMEENTEN; de keuze bepaalt de realm, niet de toegang (ADR-0018).
     if (!this.configuratie.gemeenten.some((g) => g.gemeente === gemeente)) throw new NotFoundException();
+    const afzender = verzoek.ip ?? verzoek.socket?.remoteAddress ?? 'onbekend';
+    if (!this.inloglimiet.mag(afzender)) {
+      antwoord.append('Retry-After', String(this.inloglimiet.wachttijdSeconden(afzender)));
+      throw new HttpException('Te veel inlogpogingen', HttpStatus.TOO_MANY_REQUESTS);
+    }
     const { url, inlog } = await this.aanbieder.nieuweInlog(gemeente);
-    const id = this.opslag.bewaarInlog(inlog);
+    let id: string;
+    try {
+      id = this.opslag.bewaarInlog(inlog);
+    } catch (fout) {
+      if (fout instanceof TeVeelInlogpogingen) throw new ServiceUnavailableException();
+      throw fout;
+    }
     // Lax: de terugkeer van de realm is een navigatie vanaf een andere site; Strict ging dan
     // niet mee. Alleen geldig op /auth/terug en tien minuten lang.
     antwoord.append(

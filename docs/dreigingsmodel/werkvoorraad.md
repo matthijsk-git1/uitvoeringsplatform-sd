@@ -1,6 +1,6 @@
 # Dreigingsmodel: werkvoorraad, melding, oppakken en teamwerkvoorraad
 
-Stand 2026-10-17, na ADR-0020. Kort dreigingsmodel voor de eerste functionele route, zoals het
+Stand 2026-10-17, na ADR-0020; M1 en M4 daarna uitgevoerd. Kort dreigingsmodel voor de eerste functionele route, zoals het
 PoC-plan voor week 3 vraagt. Methode: STRIDE per vertrouwensgrens, op wat er nu in de code
 staat. Elke maatregel verwijst naar code, test of ADR; elke open dreiging heeft een actie (M1
 t/m M7).
@@ -54,7 +54,7 @@ flowchart LR
 | S2 | Verlopen of gestolen token wordt hergebruikt | Access-token 5 minuten (`accessTokenLifespan` 300); tokens alleen in de BFF, nooit in de browser (ADR-0018) | [F] gedekt |
 | S3 | Sessiecookie stelen | `HttpOnly`, `SameSite=Strict`, 256 bits willekeurig, 30 minuten inactief en 8 uur maximaal (`cookies.ts`, `sessie-opslag.ts`); `Secure` alleen als de werkplek op https draait | [F] gedekt; [A] productie draait op https |
 | S4 | Inlogflow kapen (code-injectie, replay) | PKCE, state en nonce; elke inlogpoging één keer te gebruiken (`neemInlog`); inlogcookie alleen op `/auth/terug` | [F] gedekt |
-| S5 | Wachtwoorden raden bij Keycloak | Geen bescherming tegen brute force in de realms; `bruteForceProtected` staat niet aan | [P] aanzetten in beide realms (M1) |
+| S5 | Wachtwoorden raden bij Keycloak | Brute-forcebescherming in beide realms: na 5 mislukte pogingen een blokkade van 60 seconden, oplopend tot 15 minuten; de teller vervalt na 12 uur; geen permanente blokkade (ADR-0004); integratietest blokkeert na vijf foute wachtwoorden, ook het juiste | [F] gedekt (M1, 2026-10-17); [A] een aanvaller kan zo een account tijdelijk blokkeren |
 | S6 | De `testclient` met wachtwoordgrant staat in de realm-export | Bedoeld voor tests (ADR-0014), maar dezelfde export is de basis voor elke omgeving | [P] alleen in de testomgeving laden, vóór week 4 (M2) |
 
 ### T: knoeien met gegevens
@@ -92,7 +92,7 @@ flowchart LR
 
 | # | Dreiging | Maatregel | Status |
 | --- | --- | --- | --- |
-| D1 | Het geheugen van de BFF vullen met inlogpogingen | Elke aanroep van `/auth/inloggen/:gemeente` zonder inlog bewaart een inlogpoging, 10 minuten lang, zonder bovengrens; de opruimronde loopt bij elk verzoek over alle pogingen | [P] bovengrens en snelheidslimiet (M4) |
+| D1 | Het geheugen van de BFF vullen met inlogpogingen | Hoogstens 20 inlogpogingen per minuut per IP-adres (429 met `Retry-After`) en hoogstens 1000 openstaande pogingen (503) (`snelheidslimiet.ts`, `sessie-opslag.ts`); opruimen stopt bij de eerste poging die nog geldt | [F] gedekt (M4, 2026-10-17); [A] achter een proxy vraagt het IP-adres `trust proxy`; [A] wie 1000 pogingen openzet, blokkeert tien minuten het inloggen voor iedereen |
 | D2 | Veel verzoeken op de API, of grote werkvoorraden met een auditregel per melding | Geen snelheidslimiet; auditregels worden één voor één geschreven | [A] acceptabel voor de PoC; [P] snelheidslimiet en audit in één insert, na de PoC |
 
 ### E: meer rechten krijgen
@@ -108,10 +108,10 @@ flowchart LR
 
 | ID | Actie | Wanneer |
 | --- | --- | --- |
-| M1 | `bruteForceProtected` aanzetten in beide realms, met een redelijke drempel [P] | Klein, kan nu |
+| M1 | ~~`bruteForceProtected` aanzetten in beide realms~~ Gedaan 2026-10-17 (S5) | – |
 | M2 | `testclient` uit de gewone realm-export; alleen laden in de testomgeving (bijvoorbeeld via `omgeving-test.override.yml`) [P] | Vóór week 4, voordat een realm in een cluster komt |
 | M3 | Securityheaders: een strikte CSP (`default-src 'self'`, `frame-ancestors 'none'`), `X-Content-Type-Options: nosniff`, `Referrer-Policy`; zetten waar de werkplek straks geserveerd wordt (BFF of ingress) [P] | Week 4, samen met de uitrol |
-| M4 | Bovengrens op openstaande inlogpogingen in de BFF, en een snelheidslimiet op `/auth/inloggen` [P] | Klein, kan nu |
+| M4 | ~~Bovengrens op openstaande inlogpogingen en een snelheidslimiet op `/auth/inloggen`~~ Gedaan 2026-10-17 (D1) | – |
 | M5 | TLS naar de database en tussen BFF en API zodra ze niet meer op één machine draaien [P] | Week 4 |
 | M6 | Integriteit van de audittrail tegen de beheerrol (bijvoorbeeld een hashketen of export naar een aparte opslag) [Q] | Na de PoC |
 | M7 | Signaal bij afwijkend gedrag in de audittrail, zoals veel geweigerde pogingen [P] | Na de PoC |

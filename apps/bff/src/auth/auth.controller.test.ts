@@ -7,6 +7,7 @@ import { leesConfiguratie } from '../configuratie.js';
 import { InMemorySessieOpslag } from '../sessie/sessie-opslag.js';
 import { AuthModule } from './auth.module.js';
 import type { Api, Identiteitsaanbieder, Inlog, Tokens } from './poorten.js';
+import { Snelheidslimiet } from './snelheidslimiet.js';
 
 const MINUUT = 60_000;
 
@@ -24,11 +25,13 @@ function configuratie(werkplekUrl = 'http://localhost:5173') {
 class NepAanbieder implements Identiteitsaanbieder {
   readonly wissels: { gemeente: string; callback: string; inlog: Inlog }[] = [];
   readonly verversingen: string[] = [];
+  nieuweInlogs = 0;
   wisselFaalt = false;
   verversFaalt = false;
   constructor(private readonly nu: () => number) {}
 
   async nieuweInlog(gemeente: string): Promise<{ url: URL; inlog: Inlog }> {
+    this.nieuweInlogs += 1;
     return {
       url: new URL(`http://127.0.0.1:8080/realms/${gemeente}/auth?state=s-${gemeente}`),
       inlog: { gemeente, state: `s-${gemeente}`, nonce: 'n', codeVerifier: 'v' },
@@ -63,18 +66,23 @@ afterEach(async () => {
   app = undefined;
 });
 
-async function opzet(werkplekUrl?: string) {
+async function opzet(werkplekUrl?: string, grenzen: { perMinuut?: number; maximaalOpenInlogs?: number } = {}) {
   let nu = 1_000_000;
   const klok = () => nu;
   const aanbieder = new NepAanbieder(klok);
   const api = new NepApi();
-  const opslag = new InMemorySessieOpslag(klok, {
-    inactiefMs: 30 * MINUUT,
-    maximaalMs: 8 * 60 * MINUUT,
-    inlogMs: 10 * MINUUT,
-  });
+  const opslag = new InMemorySessieOpslag(
+    klok,
+    {
+      inactiefMs: 30 * MINUUT,
+      maximaalMs: 8 * 60 * MINUUT,
+      inlogMs: 10 * MINUUT,
+    },
+    grenzen.maximaalOpenInlogs,
+  );
+  const inloglimiet = new Snelheidslimiet(klok, grenzen.perMinuut ?? 100, MINUUT);
   const module = await Test.createTestingModule({
-    imports: [AuthModule.met(configuratie(werkplekUrl), { aanbieder, api, opslag, klok })],
+    imports: [AuthModule.met(configuratie(werkplekUrl), { aanbieder, api, opslag, klok, inloglimiet })],
   }).compile();
   app = module.createNestApplication({ logger: false });
   pasInstellingenToe(app);
@@ -184,6 +192,48 @@ describe('inloggen via de BFF (ADR-0018)', () => {
 
     expect(cookie(start, 'werkplek_inlog')).toMatch(/; Secure$/);
     expect(cookie(terug, 'werkplek_sessie')).toMatch(/; Secure$/);
+  });
+});
+
+describe('grenzen aan inlogpogingen (dreigingsmodel M4)', () => {
+  it('boven de limiet per IP-adres: 429 met Retry-After, geen cookie en geen nieuwe poging bij de realm', async () => {
+    const { vraag, aanbieder } = await opzet(undefined, { perMinuut: 2 });
+    await vraag('/auth/inloggen/vlietdorp');
+    await vraag('/auth/inloggen/vlietdorp');
+
+    const derde = await vraag('/auth/inloggen/vlietdorp');
+
+    expect(derde.status).toBe(429);
+    expect(Number(derde.headers.get('retry-after'))).toBeGreaterThan(0);
+    expect(cookie(derde, 'werkplek_inlog')).toBeUndefined();
+    expect(aanbieder.nieuweInlogs).toBe(2);
+  });
+
+  it('na een minuut mag het weer', async () => {
+    const { vraag, verstrijk } = await opzet(undefined, { perMinuut: 1 });
+    await vraag('/auth/inloggen/vlietdorp');
+    expect((await vraag('/auth/inloggen/vlietdorp')).status).toBe(429);
+
+    verstrijk(MINUUT);
+
+    expect((await vraag('/auth/inloggen/vlietdorp')).status).toBe(302);
+  });
+
+  it('staan er al te veel pogingen open: 503 en geen cookie', async () => {
+    const { vraag } = await opzet(undefined, { maximaalOpenInlogs: 1 });
+    await vraag('/auth/inloggen/vlietdorp');
+
+    const tweede = await vraag('/auth/inloggen/heuvelstad');
+
+    expect(tweede.status).toBe(503);
+    expect(cookie(tweede, 'werkplek_inlog')).toBeUndefined();
+  });
+
+  it('een afgeronde inlog maakt weer ruimte', async () => {
+    const { vraag } = await opzet(undefined, { maximaalOpenInlogs: 1 });
+    await logIn(vraag);
+
+    expect((await vraag('/auth/inloggen/vlietdorp')).status).toBe(302);
   });
 });
 

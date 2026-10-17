@@ -38,16 +38,20 @@ Given('consulent {string} werkt voor gemeente {string}', (consulent: string, gem
   actorCalled(TESTBEHEER).attemptsTo(LegVast(consulent, gemeente)),
 );
 
-Given('melding {string} bij gemeente {string} is toegewezen aan {string}', (melding: string, gemeente: string, consulent: string) =>
-  actorCalled(TESTBEHEER).attemptsTo(WijsMeldingToe(melding, consulent, { gemeente })),
+Given(
+  'melding {string} bij gemeente {string} is toegewezen aan {string}',
+  (melding: string, gemeente: string, consulent: string) =>
+    actorCalled(TESTBEHEER).attemptsTo(WijsMeldingToe(melding, consulent, { gemeente })),
 );
 
 Given(/^de peildatum is (\d{4}-\d{2}-\d{2})$/, (peildatum: string) => {
   scenario.peildatum = peildatum;
 });
 
-Given(/^melding "([^"]+)" van (\d{4}-\d{2}-\d{2}) is toegewezen aan "([^"]+)"$/, (melding: string, meldingsdatum: string, consulent: string) =>
-  actorCalled(TESTBEHEER).attemptsTo(WijsMeldingToe(melding, consulent, { meldingsdatum })),
+Given(
+  /^melding "([^"]+)" van (\d{4}-\d{2}-\d{2}) is toegewezen aan "([^"]+)"$/,
+  (melding: string, meldingsdatum: string, consulent: string) =>
+    actorCalled(TESTBEHEER).attemptsTo(WijsMeldingToe(melding, consulent, { meldingsdatum })),
 );
 
 When('{string} haar werkvoorraad bekijkt', (consulent: string) => {
@@ -68,11 +72,15 @@ When('{string} melding {string} oppakt', (consulent: string, melding: string) =>
 });
 
 Then('ziet zij melding {string}', (melding: string) =>
-  actorCalled(bekend(laatste.consulent, 'consulent')).attemptsTo(Ensure.that(MeldingenInDeWerkvoorraad(), contain(melding))),
+  actorCalled(bekend(laatste.consulent, 'consulent')).attemptsTo(
+    Ensure.that(MeldingenInDeWerkvoorraad(), contain(melding)),
+  ),
 );
 
 Then('ziet zij melding {string} niet', (melding: string) =>
-  actorCalled(bekend(laatste.consulent, 'consulent')).attemptsTo(Ensure.that(MeldingenInDeWerkvoorraad(), not(contain(melding)))),
+  actorCalled(bekend(laatste.consulent, 'consulent')).attemptsTo(
+    Ensure.that(MeldingenInDeWerkvoorraad(), not(contain(melding))),
+  ),
 );
 
 Then('staat melding {string} boven melding {string}', (eerste: string, tweede: string) =>
@@ -81,7 +89,9 @@ Then('staat melding {string} boven melding {string}', (eerste: string, tweede: s
 
 Then('heeft melding {string} de termijnstatus {string}', (melding: string, status: string) => {
   laatste.melding = melding;
-  return actorCalled(bekend(laatste.consulent, 'consulent')).attemptsTo(Ensure.that(TermijnstatusVan(melding), equals(status)));
+  return actorCalled(bekend(laatste.consulent, 'consulent')).attemptsTo(
+    Ensure.that(TermijnstatusVan(melding), equals(status)),
+  );
 });
 
 Then('ziet zij waarom: de wettelijke onderzoekstermijn van zes weken', () => {
@@ -93,21 +103,30 @@ Then('ziet zij waarom: de wettelijke onderzoekstermijn van zes weken', () => {
 });
 
 Then('wordt dat geweigerd', () =>
-  actorCalled(bekend(laatste.consulent, 'consulent')).attemptsTo(Ensure.that(UitkomstVanDePoging(), equals('geweigerd'))),
+  actorCalled(bekend(laatste.consulent, 'consulent')).attemptsTo(
+    Ensure.that(UitkomstVanDePoging(), equals('geweigerd')),
+  ),
 );
 
 Then('staat de geweigerde poging in de audittrail van gemeente {string}', (gemeente: string) =>
   actorCalled(TESTBEHEER).attemptsTo(
     Ensure.that(
       AuditregelsOver(gemeente, bekend(laatste.consulent, 'consulent'), bekend(laatste.melding, 'melding')),
-      contain({ melding: bekend(laatste.melding, 'melding'), handeling: 'raadplegen geweigerd', doel: 'melding inzien' }),
+      contain({
+        melding: bekend(laatste.melding, 'melding'),
+        handeling: 'raadplegen geweigerd',
+        doel: 'melding inzien',
+      }),
     ),
   ),
 );
 
 Then('staat er niets over in de audittrail van gemeente {string}', (gemeente: string) =>
   actorCalled(TESTBEHEER).attemptsTo(
-    Ensure.that(AuditregelsOver(gemeente, bekend(laatste.consulent, 'consulent'), bekend(laatste.melding, 'melding')), equals([])),
+    Ensure.that(
+      AuditregelsOver(gemeente, bekend(laatste.consulent, 'consulent'), bekend(laatste.melding, 'melding')),
+      equals([]),
+    ),
   ),
 );
 
@@ -118,9 +137,14 @@ Then('staat melding {string} op {string}', (melding: string, status: string) =>
   ),
 );
 
-Then('staat in de audittrail dat {string} melding {string} heeft opgepakt, met doel en tijdstip', (consulent: string, melding: string) =>
-  actorCalled(TESTBEHEER).attemptsTo(
-    Ensure.that(AuditregelsVanDeEigenGemeente(consulent, melding), contain({ melding, handeling: 'oppakken', doel: 'melding behandelen' })),
-    Ensure.that(HeeftEenTijdstip(consulent, melding, 'oppakken'), isTrue()),
-  ),
+Then(
+  'staat in de audittrail dat {string} melding {string} heeft opgepakt, met doel en tijdstip',
+  (consulent: string, melding: string) =>
+    actorCalled(TESTBEHEER).attemptsTo(
+      Ensure.that(
+        AuditregelsVanDeEigenGemeente(consulent, melding),
+        contain({ melding, handeling: 'oppakken', doel: 'melding behandelen' }),
+      ),
+      Ensure.that(HeeftEenTijdstip(consulent, melding, 'oppakken'), isTrue()),
+    ),
 );

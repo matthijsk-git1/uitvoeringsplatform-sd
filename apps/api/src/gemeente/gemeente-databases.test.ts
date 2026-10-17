@@ -26,8 +26,12 @@ function nepDatabases() {
 describe('GemeenteDatabases', () => {
   it('verbindt elke gemeente met de eigen database en de eigen rol', () => {
     const { databases } = nepDatabases();
-    const vlietdorp = databases.voor(parseGemeente('vlietdorp', ['vlietdorp'])) as unknown as { verbinding: Verbinding };
-    const heuvelstad = databases.voor(parseGemeente('heuvelstad', ['heuvelstad'])) as unknown as { verbinding: Verbinding };
+    const vlietdorp = databases.voor(parseGemeente('vlietdorp', ['vlietdorp'])) as unknown as {
+      verbinding: Verbinding;
+    };
+    const heuvelstad = databases.voor(parseGemeente('heuvelstad', ['heuvelstad'])) as unknown as {
+      verbinding: Verbinding;
+    };
 
     expect(vlietdorp.verbinding).toEqual({
       host: 'db.lokaal',

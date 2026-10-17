@@ -6,12 +6,9 @@ describe('kalenderdatum', () => {
     expect(kalenderdatum('2026-11-02')).toBe('2026-11-02');
   });
 
-  it.each(['2026-02-30', '2026-13-01', '2026-2-3', '02-11-2026', '2026-11-02T00:00:00Z', ''])(
-    'weigert %j',
-    (tekst) => {
-      expect(() => kalenderdatum(tekst)).toThrow(/Ongeldige kalenderdatum/);
-    },
-  );
+  it.each(['2026-02-30', '2026-13-01', '2026-2-3', '02-11-2026', '2026-11-02T00:00:00Z', ''])('weigert %j', (tekst) => {
+    expect(() => kalenderdatum(tekst)).toThrow(/Ongeldige kalenderdatum/);
+  });
 
   it('telt dagen op over maand- en jaargrenzen', () => {
     expect(plusDagen(kalenderdatum('2026-11-30'), 1)).toBe('2026-12-01');

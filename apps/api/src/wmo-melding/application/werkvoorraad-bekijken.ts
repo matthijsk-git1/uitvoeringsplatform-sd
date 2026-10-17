@@ -21,7 +21,9 @@ export class WerkvoorraadBekijken {
 
   async voor(consulent: Consulent, peildatum: Kalenderdatum = this.vandaag()): Promise<Werkvoorraad> {
     const meldingen = await this.lezer.toegewezenAan(consulent.gemeente, consulent.id);
-    const regels = sorteer(meldingen.filter((melding) => inWerkvoorraad(melding.status)).map((melding) => regelVoor(melding, peildatum)));
+    const regels = sorteer(
+      meldingen.filter((melding) => inWerkvoorraad(melding.status)).map((melding) => regelVoor(melding, peildatum)),
+    );
     for (const regel of regels) {
       await this.audit.schrijf(consulent.gemeente, {
         actor: consulent.id,

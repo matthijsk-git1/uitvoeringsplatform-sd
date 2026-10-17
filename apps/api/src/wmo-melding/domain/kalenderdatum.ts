@@ -7,8 +7,18 @@ export type Weekdag = 'zondag' | 'maandag' | 'dinsdag' | 'woensdag' | 'donderdag
 
 const WEEKDAGEN: readonly Weekdag[] = ['zondag', 'maandag', 'dinsdag', 'woensdag', 'donderdag', 'vrijdag', 'zaterdag'];
 const MAANDEN = [
-  'januari', 'februari', 'maart', 'april', 'mei', 'juni',
-  'juli', 'augustus', 'september', 'oktober', 'november', 'december',
+  'januari',
+  'februari',
+  'maart',
+  'april',
+  'mei',
+  'juni',
+  'juli',
+  'augustus',
+  'september',
+  'oktober',
+  'november',
+  'december',
 ] as const;
 const DAG_IN_MS = 86_400_000;
 

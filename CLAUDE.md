@@ -51,6 +51,11 @@ TypeScript strict; geen `any` zonder reden in een commentaar.
 ## Commando's
 
 - `pnpm infra:up` / `pnpm infra:down`: lokale omgeving starten en weggooien
+- `pnpm lokaal`: alles lokaal met één commando (`scripts/lokaal.sh`). Maakt zo nodig `.env`
+  met willekeurige wachtwoorden, start de infra, migreert, laadt synthetische demomeldingen
+  (`DEMO-*`, zonder persoonsgegevens), zet per start een vers client-secret en vers
+  wachtwoord per testgebruiker in Keycloak (alleen in het geheugen en in de terminal), en
+  start API, BFF en werkplek. Vereist Docker, jq, openssl en de poorten 3000, 3001 en 5173
 - `pnpm controle`: alle controles die de pipeline ook draait, behalve de omgevingstest
 - `pnpm controle:omgeving`: start postgres en Keycloak met wegwerpwachtwoorden, controleert
   gezondheid en de scheiding tussen gemeenten, draait de migraties en de integratietests van de

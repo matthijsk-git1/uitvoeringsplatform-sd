@@ -30,7 +30,12 @@ const basisSchema = z.object({
   DB_PORT: z.coerce.number().int().min(1).max(65_535),
   GEMEENTEN: z
     .string()
-    .transform((waarde) => waarde.split(',').map((naam) => naam.trim()).filter((naam) => naam.length > 0))
+    .transform((waarde) =>
+      waarde
+        .split(',')
+        .map((naam) => naam.trim())
+        .filter((naam) => naam.length > 0),
+    )
     .pipe(
       z
         .array(z.string().regex(gemeentenaam))

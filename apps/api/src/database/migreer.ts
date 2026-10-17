@@ -11,7 +11,10 @@ export interface MigratieUitkomst {
 }
 
 /** Migreert elke gemeentedatabase als beheerrol, een voor een (ADR-0012). */
-export async function migreerAlleGemeenten(configuratie: Configuratie, beheer: BeheerConfiguratie): Promise<MigratieUitkomst[]> {
+export async function migreerAlleGemeenten(
+  configuratie: Configuratie,
+  beheer: BeheerConfiguratie,
+): Promise<MigratieUitkomst[]> {
   const uitkomsten: MigratieUitkomst[] = [];
   for (const g of configuratie.gemeenten) {
     const db = maakPostgresDatabase({

@@ -3,7 +3,10 @@ import { describe, expect, it } from 'vitest';
 import { BuitenFeestdagentabel, FEESTDAGEN, GEDEKTE_JAREN, geenWerkdagVolgensAtw } from './feestdagen.js';
 import { kalenderdatum } from './kalenderdatum.js';
 
-const document = readFileSync(new URL('../../../../../docs/context/wmo-melding/feestdagen.md', import.meta.url), 'utf8');
+const document = readFileSync(
+  new URL('../../../../../docs/context/wmo-melding/feestdagen.md', import.meta.url),
+  'utf8',
+);
 
 function tabelUitDocument(): [string, string][] {
   const regels = [...document.matchAll(/^\| (\d{4})-(\d{2})-(\d{2}) \| \w+ \| ([^|]+?) \|/gm)];

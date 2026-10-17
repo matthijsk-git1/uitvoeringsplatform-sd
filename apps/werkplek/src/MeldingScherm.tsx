@@ -10,10 +10,19 @@ import { datum } from './opmaak';
 import { pakOpMetMelding } from './oppakken';
 import { Termijn } from './Termijn';
 
-type Stand = { soort: 'laden' } | { soort: 'gevonden'; melding: Melding } | { soort: 'niet gevonden' } | { soort: 'fout' };
+type Stand =
+  { soort: 'laden' } | { soort: 'gevonden'; melding: Melding } | { soort: 'niet gevonden' } | { soort: 'fout' };
 
 /** Eén melding. De API beslist of je hem mag zien; niet toegewezen is hetzelfde als niet gevonden. */
-export function MeldingScherm({ id, peildatum, onUitloggen }: { id: string; peildatum: string | undefined; onUitloggen: () => void }) {
+export function MeldingScherm({
+  id,
+  peildatum,
+  onUitloggen,
+}: {
+  id: string;
+  peildatum: string | undefined;
+  onUitloggen: () => void;
+}) {
   const [stand, zetStand] = useState<Stand>({ soort: 'laden' });
   const [melding, zetMelding] = useState('');
   const [bezig, zetBezig] = useState(false);
@@ -50,8 +59,14 @@ export function MeldingScherm({ id, peildatum, onUitloggen }: { id: string; peil
         <Link href={metPeildatum('/', peildatum)}>Terug naar de werkvoorraad</Link>
       </Paragraph>
       <div role="status">{melding && <Paragraph>{melding}</Paragraph>}</div>
-      {stand.soort === 'niet gevonden' && <Paragraph role="alert">Deze melding is niet gevonden of niet aan jou toegewezen.</Paragraph>}
-      {stand.soort === 'fout' && <Paragraph role="alert">De melding kon niet worden opgehaald. Vernieuw de pagina om het opnieuw te proberen.</Paragraph>}
+      {stand.soort === 'niet gevonden' && (
+        <Paragraph role="alert">Deze melding is niet gevonden of niet aan jou toegewezen.</Paragraph>
+      )}
+      {stand.soort === 'fout' && (
+        <Paragraph role="alert">
+          De melding kon niet worden opgehaald. Vernieuw de pagina om het opnieuw te proberen.
+        </Paragraph>
+      )}
       {stand.soort === 'gevonden' && (
         <>
           <dl className="uitvoeringsplatform-gegevens">
@@ -67,7 +82,12 @@ export function MeldingScherm({ id, peildatum, onUitloggen }: { id: string; peil
             <dd>{stand.melding.status}</dd>
           </dl>
           {stand.melding.status === 'nieuw' && (
-            <Button purpose="primary" aria-label={`Oppakken melding ${id}`} disabled={bezig} onClick={() => void oppakken()}>
+            <Button
+              purpose="primary"
+              aria-label={`Oppakken melding ${id}`}
+              disabled={bezig}
+              onClick={() => void oppakken()}
+            >
               Oppakken
             </Button>
           )}

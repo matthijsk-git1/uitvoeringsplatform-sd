@@ -35,12 +35,22 @@ export class MeldingOpslag implements MeldingenSchrijver {
     await this.#databases
       .voor(gemeente)
       .insertInto('melding')
-      .values({ id: melding.id, meldingsdatum: melding.meldingsdatum, toegewezen_aan: melding.toegewezenAan, status: melding.status })
+      .values({
+        id: melding.id,
+        meldingsdatum: melding.meldingsdatum,
+        toegewezen_aan: melding.toegewezenAan,
+        status: melding.status,
+      })
       .execute();
   }
 
   async haal(gemeente: GemeenteId, id: string): Promise<MeldingRecord | undefined> {
-    const rij = await this.#databases.voor(gemeente).selectFrom('melding').selectAll().where('id', '=', id).executeTakeFirst();
+    const rij = await this.#databases
+      .voor(gemeente)
+      .selectFrom('melding')
+      .selectAll()
+      .where('id', '=', id)
+      .executeTakeFirst();
     return rij && naarRecord(rij);
   }
 

@@ -20,9 +20,19 @@ export function leesCookies(header: string | undefined): Map<string, string> {
 // zeker geen ; of spatie.
 const veilig = /^[\w!#$%&'()*+\-./:<=>?@[\]^`{|}~]*$/;
 
-export function maakCookie(naam: string, waarde: string, opties: CookieOpties & { readonly maxAgeSeconden: number }): string {
+export function maakCookie(
+  naam: string,
+  waarde: string,
+  opties: CookieOpties & { readonly maxAgeSeconden: number },
+): string {
   if (!veilig.test(naam) || !veilig.test(waarde)) throw new Error('Ongeldige cookie');
-  const delen = [`${naam}=${waarde}`, `Path=${opties.pad}`, `Max-Age=${opties.maxAgeSeconden}`, 'HttpOnly', `SameSite=${opties.sameSite}`];
+  const delen = [
+    `${naam}=${waarde}`,
+    `Path=${opties.pad}`,
+    `Max-Age=${opties.maxAgeSeconden}`,
+    'HttpOnly',
+    `SameSite=${opties.sameSite}`,
+  ];
   if (opties.secure) delen.push('Secure');
   return delen.join('; ');
 }

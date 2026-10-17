@@ -38,7 +38,11 @@ export interface Termijnen {
 }
 
 /** Standaardtermijnen [P]: 30 minuten inactief, 8 uur maximaal, 10 minuten om in te loggen. */
-export const STANDAARD_TERMIJNEN: Termijnen = { inactiefMs: 30 * 60_000, maximaalMs: 8 * 60 * 60_000, inlogMs: 10 * 60_000 };
+export const STANDAARD_TERMIJNEN: Termijnen = {
+  inactiefMs: 30 * 60_000,
+  maximaalMs: 8 * 60 * 60_000,
+  inlogMs: 10 * 60_000,
+};
 
 interface Opgeslagen<T> {
   waarde: T;
@@ -104,12 +108,16 @@ export class InMemorySessieOpslag implements SessieOpslag {
 
   #sessieVerlopen(opgeslagen: Opgeslagen<Sessie>): boolean {
     const nu = this.nu();
-    return nu - opgeslagen.laatstGebruikt > this.termijnen.inactiefMs || nu - opgeslagen.aangemaakt > this.termijnen.maximaalMs;
+    return (
+      nu - opgeslagen.laatstGebruikt > this.termijnen.inactiefMs ||
+      nu - opgeslagen.aangemaakt > this.termijnen.maximaalMs
+    );
   }
 
   // Verlopen sessies en pogingen opruimen, zodat het geheugen niet blijft groeien.
   #ruimOp(): void {
     for (const [id, opgeslagen] of this.#sessies) if (this.#sessieVerlopen(opgeslagen)) this.#sessies.delete(id);
-    for (const [id, opgeslagen] of this.#inlogs) if (this.nu() - opgeslagen.aangemaakt > this.termijnen.inlogMs) this.#inlogs.delete(id);
+    for (const [id, opgeslagen] of this.#inlogs)
+      if (this.nu() - opgeslagen.aangemaakt > this.termijnen.inlogMs) this.#inlogs.delete(id);
   }
 }

@@ -23,3 +23,4 @@ op basis van `0000-sjabloon.md`. Status: voorgesteld, besloten of vervangen.
 | [0016](0016-acceptatietests-cucumber-serenity.md) | Acceptatietests: Cucumber, Serenity/JS en een API-driver | besloten |
 | [0017](0017-sast.md) | SAST: Semgrep CE in een container | besloten |
 | [0018](0018-inloggen-werkplek.md) | Inloggen in de werkplek: backend-for-frontend | besloten |
+| [0019](0019-formatter.md) | Formatter voor de code: Prettier | besloten |

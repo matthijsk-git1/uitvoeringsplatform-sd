@@ -29,7 +29,9 @@ export function App({ navigeer = (url: string) => window.location.assign(url) }:
   return (
     <main>
       {stand.soort === 'laden' && <Paragraph>Bezig met laden…</Paragraph>}
-      {stand.soort === 'fout' && <Paragraph role="alert">De werkplek is nu niet bereikbaar. Probeer het later opnieuw.</Paragraph>}
+      {stand.soort === 'fout' && (
+        <Paragraph role="alert">De werkplek is nu niet bereikbaar. Probeer het later opnieuw.</Paragraph>
+      )}
       {stand.soort === 'uitgelogd' && (
         <Startscherm inloggenMislukt={new URLSearchParams(window.location.search).get('inloggen') === 'mislukt'} />
       )}

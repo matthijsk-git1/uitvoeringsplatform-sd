@@ -20,7 +20,8 @@ export class NietGeauthenticeerd extends Error {
 export type SleutelBron = (issuer: string) => JWTVerifyGetKey;
 
 // Keycloak-specifiek (ADR-0004, ADR-0014): de JWKS-locatie van een realm.
-export const keycloakSleutels: SleutelBron = (issuer) => createRemoteJWKSet(new URL(`${issuer}/protocol/openid-connect/certs`));
+export const keycloakSleutels: SleutelBron = (issuer) =>
+  createRemoteJWKSet(new URL(`${issuer}/protocol/openid-connect/certs`));
 
 /**
  * Controleert een bearer-token en bepaalt de gemeente uit de issuer (ADR-0014). Een token wordt

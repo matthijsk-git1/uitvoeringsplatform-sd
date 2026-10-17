@@ -10,10 +10,19 @@ import { datum } from './opmaak';
 import { pakOpMetMelding } from './oppakken';
 import { Termijn } from './Termijn';
 
-export const weergavenaam = (gemeente: string): string => gemeente.charAt(0).toUpperCase() + gemeente.slice(1).replace(/_/g, ' ');
+export const weergavenaam = (gemeente: string): string =>
+  gemeente.charAt(0).toUpperCase() + gemeente.slice(1).replace(/_/g, ' ');
 
 /** De werkvoorraad van de consulent: R-001 t/m R-004 komen uit de API, niet uit de werkplek. */
-export function WerkvoorraadScherm({ ik, peildatum, onUitloggen }: { ik: Ik; peildatum: string | undefined; onUitloggen: () => void }) {
+export function WerkvoorraadScherm({
+  ik,
+  peildatum,
+  onUitloggen,
+}: {
+  ik: Ik;
+  peildatum: string | undefined;
+  onUitloggen: () => void;
+}) {
   const [werkvoorraad, zetWerkvoorraad] = useState<Werkvoorraad | undefined>();
   const [fout, zetFout] = useState(false);
   const [melding, zetMelding] = useState('');
@@ -52,8 +61,14 @@ export function WerkvoorraadScherm({ ik, peildatum, onUitloggen }: { ik: Ik; pei
         {werkvoorraad && <>, peildatum {datum(werkvoorraad.peildatum)}</>}.
       </Paragraph>
       <div role="status">{melding && <Paragraph>{melding}</Paragraph>}</div>
-      {fout && <Paragraph role="alert">De werkvoorraad kon niet worden opgehaald. Vernieuw de pagina om het opnieuw te proberen.</Paragraph>}
-      {werkvoorraad && werkvoorraad.meldingen.length === 0 && <Paragraph>Er zijn geen meldingen aan jou toegewezen.</Paragraph>}
+      {fout && (
+        <Paragraph role="alert">
+          De werkvoorraad kon niet worden opgehaald. Vernieuw de pagina om het opnieuw te proberen.
+        </Paragraph>
+      )}
+      {werkvoorraad && werkvoorraad.meldingen.length === 0 && (
+        <Paragraph>Er zijn geen meldingen aan jou toegewezen.</Paragraph>
+      )}
       {werkvoorraad && werkvoorraad.meldingen.length > 0 && (
         <table className="uitvoeringsplatform-tabel">
           <caption>Werkvoorraad: meldingen op volgorde van het einde van de onderzoekstermijn</caption>
@@ -71,7 +86,13 @@ export function WerkvoorraadScherm({ ik, peildatum, onUitloggen }: { ik: Ik; pei
           </thead>
           <tbody>
             {werkvoorraad.meldingen.map((m) => (
-              <Regel key={m.id} melding={m} peildatum={peildatum} bezig={bezig === m.id} onOppakken={() => void oppakken(m.id)} />
+              <Regel
+                key={m.id}
+                melding={m}
+                peildatum={peildatum}
+                bezig={bezig === m.id}
+                onOppakken={() => void oppakken(m.id)}
+              />
             ))}
           </tbody>
         </table>
@@ -80,7 +101,17 @@ export function WerkvoorraadScherm({ ik, peildatum, onUitloggen }: { ik: Ik; pei
   );
 }
 
-function Regel({ melding: m, peildatum, bezig, onOppakken }: { melding: Melding; peildatum: string | undefined; bezig: boolean; onOppakken: () => void }) {
+function Regel({
+  melding: m,
+  peildatum,
+  bezig,
+  onOppakken,
+}: {
+  melding: Melding;
+  peildatum: string | undefined;
+  bezig: boolean;
+  onOppakken: () => void;
+}) {
   return (
     <tr>
       <td>

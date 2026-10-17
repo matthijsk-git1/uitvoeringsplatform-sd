@@ -15,14 +15,20 @@ function opzet(meldingen: MeldingGegevens[], opties: { gelijktijdigGewijzigd?: b
   const alle = meldingen.map((m) => ({ ...m }));
   const audit: { gemeente: GemeenteId; regel: AuditRegel }[] = [];
   const lezer = {
-    toegewezenAan: async (_gemeente: GemeenteId, consulent: string) => alle.filter((m) => m.toegewezenAan === consulent),
+    toegewezenAan: async (_gemeente: GemeenteId, consulent: string) =>
+      alle.filter((m) => m.toegewezenAan === consulent),
     haal: async (_gemeente: GemeenteId, id: string) => alle.find((m) => m.id === id),
   };
   // Als de adapter: status en auditregel samen, alleen als de melding nog in de verwachte staat is.
   const schrijver = {
     wijzigStatus: async (gemeente: GemeenteId, wijziging: StatusWijziging, regel: AuditRegel) => {
       const melding = alle.find((m) => m.id === wijziging.id);
-      if (opties.gelijktijdigGewijzigd || !melding || melding.status !== wijziging.van || melding.toegewezenAan !== wijziging.toegewezenAan) {
+      if (
+        opties.gelijktijdigGewijzigd ||
+        !melding ||
+        melding.status !== wijziging.van ||
+        melding.toegewezenAan !== wijziging.toegewezenAan
+      ) {
         return false;
       }
       melding.status = wijziging.naar;
@@ -30,7 +36,9 @@ function opzet(meldingen: MeldingGegevens[], opties: { gelijktijdigGewijzigd?: b
       return true;
     },
   };
-  const auditSchrijver = { schrijf: async (gemeente: GemeenteId, regel: AuditRegel) => void audit.push({ gemeente, regel }) };
+  const auditSchrijver = {
+    schrijf: async (gemeente: GemeenteId, regel: AuditRegel) => void audit.push({ gemeente, regel }),
+  };
   const vandaag = () => kalenderdatum('2026-11-16');
   return {
     alle,
@@ -54,7 +62,16 @@ describe('melding oppakken (R-004)', () => {
     expect(await oppakken.pakOp(fatima, 'M-1')).toEqual({ id: 'M-1', status: 'in behandeling' });
     expect(alle[0]?.status).toBe('in behandeling');
     expect(audit).toEqual([
-      { gemeente: 'vlietdorp', regel: { actor: 'u-fatima', handeling: 'oppakken', objecttype: 'melding', objectId: 'M-1', doel: 'melding behandelen' } },
+      {
+        gemeente: 'vlietdorp',
+        regel: {
+          actor: 'u-fatima',
+          handeling: 'oppakken',
+          objecttype: 'melding',
+          objectId: 'M-1',
+          doel: 'melding behandelen',
+        },
+      },
     ]);
   });
 
@@ -73,18 +90,37 @@ describe('melding oppakken (R-004)', () => {
     expect(audit).toEqual([
       {
         gemeente: 'vlietdorp',
-        regel: { actor: 'u-fatima', handeling: 'oppakken geweigerd', objecttype: 'melding', objectId: 'M-1', doel: 'melding behandelen' },
+        regel: {
+          actor: 'u-fatima',
+          handeling: 'oppakken geweigerd',
+          objecttype: 'melding',
+          objectId: 'M-1',
+          doel: 'melding behandelen',
+        },
       },
     ]);
   });
 
   it('GC-015: oppakken verandert de termijn niet: einddatum 2026-11-23 en let op, voor en na', async () => {
-    const { oppakken, werkvoorraad } = opzet([{ id: 'M-3', meldingsdatum: '2026-10-12', toegewezenAan: 'u-fatima', status: 'nieuw' }]);
-    const m3 = async () => (await werkvoorraad.voor(fatima, kalenderdatum('2026-11-16'))).meldingen.find((m) => m.id === 'M-3');
+    const { oppakken, werkvoorraad } = opzet([
+      { id: 'M-3', meldingsdatum: '2026-10-12', toegewezenAan: 'u-fatima', status: 'nieuw' },
+    ]);
+    const m3 = async () =>
+      (await werkvoorraad.voor(fatima, kalenderdatum('2026-11-16'))).meldingen.find((m) => m.id === 'M-3');
 
-    expect(await m3()).toMatchObject({ status: 'nieuw', einddatum: '2026-11-23', termijnstatus: 'let op', resterendeDagen: 7 });
+    expect(await m3()).toMatchObject({
+      status: 'nieuw',
+      einddatum: '2026-11-23',
+      termijnstatus: 'let op',
+      resterendeDagen: 7,
+    });
     expect(await oppakken.pakOp(fatima, 'M-3')).toEqual({ id: 'M-3', status: 'in behandeling' });
-    expect(await m3()).toMatchObject({ status: 'in behandeling', einddatum: '2026-11-23', termijnstatus: 'let op', resterendeDagen: 7 });
+    expect(await m3()).toMatchObject({
+      status: 'in behandeling',
+      einddatum: '2026-11-23',
+      termijnstatus: 'let op',
+      resterendeDagen: 7,
+    });
   });
 
   it('een melding van een collega: niet gevonden, status blijft, auditregel oppakken geweigerd', async () => {
@@ -95,7 +131,13 @@ describe('melding oppakken (R-004)', () => {
     expect(audit).toEqual([
       {
         gemeente: 'vlietdorp',
-        regel: { actor: 'u-fatima', handeling: 'oppakken geweigerd', objecttype: 'melding', objectId: 'M-2', doel: 'melding behandelen' },
+        regel: {
+          actor: 'u-fatima',
+          handeling: 'oppakken geweigerd',
+          objecttype: 'melding',
+          objectId: 'M-2',
+          doel: 'melding behandelen',
+        },
       },
     ]);
   });

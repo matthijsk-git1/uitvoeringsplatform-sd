@@ -47,7 +47,11 @@ export const LegVast = (consulent: string, gemeente: string) =>
     BeheerTestgegevens.as(actor).consulentWerktVoor(consulent, gemeente),
   );
 
-export const WijsMeldingToe = (melding: string, consulent: string, opties: { gemeente?: string; meldingsdatum?: string } = {}) =>
+export const WijsMeldingToe = (
+  melding: string,
+  consulent: string,
+  opties: { gemeente?: string; meldingsdatum?: string } = {},
+) =>
   Interaction.where(`#actor wijst ${melding} toe aan ${consulent}`, async (actor) => {
     const beheer = BeheerTestgegevens.as(actor);
     await beheer.wijsMeldingToe(
@@ -92,13 +96,16 @@ export const MeldingenInDeWerkvoorraad = () =>
 export const StaatBoven = (eerste: string, tweede: string) =>
   Question.about(`of ${eerste} boven ${tweede} staat`, (actor) => {
     const volgorde = werkvoorraadVan(actor).map((r) => r.melding);
-    return volgorde.includes(eerste) && volgorde.includes(tweede) && volgorde.indexOf(eerste) < volgorde.indexOf(tweede);
+    return (
+      volgorde.includes(eerste) && volgorde.includes(tweede) && volgorde.indexOf(eerste) < volgorde.indexOf(tweede)
+    );
   });
 
 export const TermijnstatusVan = (melding: string) =>
   Question.about(`de termijnstatus van ${melding}`, (actor) => regel(actor, melding).termijnstatus ?? '(geen)');
 
-export const UitlegBij = (melding: string) => Question.about(`de uitleg bij ${melding}`, (actor) => regel(actor, melding).uitleg);
+export const UitlegBij = (melding: string) =>
+  Question.about(`de uitleg bij ${melding}`, (actor) => regel(actor, melding).uitleg);
 
 export const UitkomstVanDePoging = () =>
   Question.about('de uitkomst van de poging', (actor) => {
@@ -118,27 +125,43 @@ export const StatusVan = (melding: string) =>
   Question.about(`de status van ${melding}`, (actor) => WerkMetHetPlatform.as(actor).statusVan(melding));
 
 type AuditregelZonderTijdstip = Omit<Auditregel, 'tijdstip'>;
-const zonderTijdstip = ({ melding, handeling, doel }: Auditregel): AuditregelZonderTijdstip => ({ melding, handeling, doel });
-const regelsOver = async (beheer: BeheerTestgegevens, gemeente: string, consulent: string, melding: string): Promise<readonly Auditregel[]> =>
+const zonderTijdstip = ({ melding, handeling, doel }: Auditregel): AuditregelZonderTijdstip => ({
+  melding,
+  handeling,
+  doel,
+});
+const regelsOver = async (
+  beheer: BeheerTestgegevens,
+  gemeente: string,
+  consulent: string,
+  melding: string,
+): Promise<readonly Auditregel[]> =>
   (await beheer.auditregels(gemeente, consulent)).filter((r) => r.melding === melding);
 
 /** Wie, wat en waarom; het tijdstip verschilt per run en heeft een eigen vraag. */
 export const AuditregelsOver = (gemeente: string, consulent: string, melding: string) =>
-  Question.about(`de auditregels van ${gemeente} over ${consulent} en ${melding}`, async (actor): Promise<readonly AuditregelZonderTijdstip[]> =>
-    (await regelsOver(BeheerTestgegevens.as(actor), gemeente, consulent, melding)).map(zonderTijdstip),
+  Question.about(
+    `de auditregels van ${gemeente} over ${consulent} en ${melding}`,
+    async (actor): Promise<readonly AuditregelZonderTijdstip[]> =>
+      (await regelsOver(BeheerTestgegevens.as(actor), gemeente, consulent, melding)).map(zonderTijdstip),
   );
 
 /** De auditregels in de gemeente waar de consulent werkt. */
 export const AuditregelsVanDeEigenGemeente = (consulent: string, melding: string) =>
-  Question.about(`de auditregels over ${consulent} en ${melding} in de eigen gemeente`, async (actor): Promise<readonly AuditregelZonderTijdstip[]> => {
-    const beheer = BeheerTestgegevens.as(actor);
-    return (await regelsOver(beheer, beheer.gemeenteVan(consulent), consulent, melding)).map(zonderTijdstip);
-  });
+  Question.about(
+    `de auditregels over ${consulent} en ${melding} in de eigen gemeente`,
+    async (actor): Promise<readonly AuditregelZonderTijdstip[]> => {
+      const beheer = BeheerTestgegevens.as(actor);
+      return (await regelsOver(beheer, beheer.gemeenteVan(consulent), consulent, melding)).map(zonderTijdstip);
+    },
+  );
 
 /** Of elke auditregel over deze handeling een geldig tijdstip heeft (en er minstens één is). */
 export const HeeftEenTijdstip = (consulent: string, melding: string, handeling: string) =>
   Question.about(`of de auditregel ${handeling} over ${melding} een tijdstip heeft`, async (actor) => {
     const beheer = BeheerTestgegevens.as(actor);
-    const regels = (await regelsOver(beheer, beheer.gemeenteVan(consulent), consulent, melding)).filter((r) => r.handeling === handeling);
+    const regels = (await regelsOver(beheer, beheer.gemeenteVan(consulent), consulent, melding)).filter(
+      (r) => r.handeling === handeling,
+    );
     return regels.length > 0 && regels.every((r) => r.tijdstip instanceof Date && !Number.isNaN(r.tijdstip.getTime()));
   });

@@ -43,6 +43,8 @@ describe('configuratie van de BFF (ADR-0018)', () => {
   });
 
   it('weigert een werkplek-URL met een pad', () => {
-    expect(() => leesConfiguratie({ ...geldig, WERKPLEK_URL: 'http://localhost:5173/werkplek' })).toThrow('WERKPLEK_URL');
+    expect(() => leesConfiguratie({ ...geldig, WERKPLEK_URL: 'http://localhost:5173/werkplek' })).toThrow(
+      'WERKPLEK_URL',
+    );
   });
 });

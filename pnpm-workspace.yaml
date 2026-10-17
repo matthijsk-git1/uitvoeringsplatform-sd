@@ -1,7 +1,7 @@
 packages:
-  - "apps/*"
-  - "packages/*"
-  - "tests"
+  - 'apps/*'
+  - 'packages/*'
+  - 'tests'
 
 # Supply chain (ADR-0009).
 # - blockExoticSubdeps: staat sinds pnpm 10.26 standaard aan; expliciet, zodat het niet stil

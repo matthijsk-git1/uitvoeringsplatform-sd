@@ -31,10 +31,20 @@ export interface OppakkenUitkomst {
 export function pakOp(status: Status): OppakkenUitkomst {
   switch (status) {
     case 'nieuw':
-      return { regel: 'R-004', uitkomst: 'opgepakt', status: 'in behandeling', uitleg: 'De melding is opgepakt en staat nu in behandeling.' };
+      return {
+        regel: 'R-004',
+        uitkomst: 'opgepakt',
+        status: 'in behandeling',
+        uitleg: 'De melding is opgepakt en staat nu in behandeling.',
+      };
     case 'in behandeling':
       return { regel: 'R-004', uitkomst: 'ongewijzigd', status, uitleg: 'De melding staat al in behandeling.' };
     case 'afgerond':
-      return { regel: 'R-004', uitkomst: 'geweigerd', status, uitleg: 'De melding is afgerond en kan niet meer worden opgepakt.' };
+      return {
+        regel: 'R-004',
+        uitkomst: 'geweigerd',
+        status,
+        uitleg: 'De melding is afgerond en kan niet meer worden opgepakt.',
+      };
   }
 }

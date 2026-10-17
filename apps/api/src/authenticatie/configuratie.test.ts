@@ -20,7 +20,9 @@ describe('leesAuthenticatieConfiguratie', () => {
 
   it('weigert ontbrekende of ongeldige configuratie en noemt de variabele', () => {
     expect(() => leesAuthenticatieConfiguratie({ API_AUDIENCE: 'x' }, gemeenten)).toThrow(/KEYCLOAK_URL/);
-    expect(() => leesAuthenticatieConfiguratie({ KEYCLOAK_URL: 'geen url', API_AUDIENCE: 'x' }, gemeenten)).toThrow(/KEYCLOAK_URL/);
+    expect(() => leesAuthenticatieConfiguratie({ KEYCLOAK_URL: 'geen url', API_AUDIENCE: 'x' }, gemeenten)).toThrow(
+      /KEYCLOAK_URL/,
+    );
     expect(() => leesAuthenticatieConfiguratie({ KEYCLOAK_URL: 'http://kc' }, gemeenten)).toThrow(/API_AUDIENCE/);
   });
 });

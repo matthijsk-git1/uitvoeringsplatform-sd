@@ -48,7 +48,9 @@ export async function sluitDatabases(): Promise<void> {
 
 export class BeheerTestgegevensViaDeDatabase extends BeheerTestgegevens {
   async gemeentenBestaan(gemeenten: readonly string[]): Promise<void> {
-    const bekend = omgeving('GEMEENTEN').split(',').map((g) => g.trim());
+    const bekend = omgeving('GEMEENTEN')
+      .split(',')
+      .map((g) => g.trim());
     const onbekend = gemeenten.map(gemeentecode).filter((g) => !bekend.includes(g));
     if (onbekend.length > 0) throw new Error(`Gemeente(n) niet ingericht: ${onbekend.join(', ')}`);
   }
@@ -79,6 +81,11 @@ export class BeheerTestgegevensViaDeDatabase extends BeheerTestgegevens {
       .execute();
     return rijen
       .filter((r) => isVanDitScenario(r.object_id))
-      .map((r) => ({ melding: idUitSpecificatie(r.object_id), handeling: r.handeling, doel: r.doel, tijdstip: r.tijdstip }));
+      .map((r) => ({
+        melding: idUitSpecificatie(r.object_id),
+        handeling: r.handeling,
+        doel: r.doel,
+        tijdstip: r.tijdstip,
+      }));
   }
 }

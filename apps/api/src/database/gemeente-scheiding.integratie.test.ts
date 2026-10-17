@@ -28,7 +28,9 @@ describe('migraties', () => {
   it('zijn idempotent: een tweede run in elke gemeente verandert niets', async () => {
     const uitkomst = await migreerAlleGemeenten(configuratie, leesBeheerConfiguratie(process.env));
 
-    expect(uitkomst).toEqual(configuratie.gemeenten.map((g) => ({ gemeente: g.gemeente, uitgevoerd: [], fout: undefined })));
+    expect(uitkomst).toEqual(
+      configuratie.gemeenten.map((g) => ({ gemeente: g.gemeente, uitgevoerd: [], fout: undefined })),
+    );
   });
 });
 
@@ -39,13 +41,22 @@ describe('scheiding tussen gemeenten', () => {
 
     await opslag.opslaan(vlietdorp, { id, meldingsdatum: '2026-11-02', toegewezenAan: 'consulent-fatima' });
 
-    expect(await opslag.haal(vlietdorp, id)).toEqual({ id, meldingsdatum: '2026-11-02', toegewezenAan: 'consulent-fatima', status: 'nieuw' });
+    expect(await opslag.haal(vlietdorp, id)).toEqual({
+      id,
+      meldingsdatum: '2026-11-02',
+      toegewezenAan: 'consulent-fatima',
+      status: 'nieuw',
+    });
     expect(await opslag.haal(heuvelstad, id)).toBeUndefined();
   });
 
   it('elke verbinding draait als de app-rol van de eigen gemeente', async () => {
     const rol = async (gemeente: GemeenteId) =>
-      (await sql<{ rol: string; db: string }>`select current_user as rol, current_database() as db`.execute(databases.voor(gemeente))).rows[0];
+      (
+        await sql<{ rol: string; db: string }>`select current_user as rol, current_database() as db`.execute(
+          databases.voor(gemeente),
+        )
+      ).rows[0];
 
     expect(await rol(vlietdorp)).toEqual({ rol: 'app_vlietdorp', db: 'gemeente_vlietdorp' });
     expect(await rol(heuvelstad)).toEqual({ rol: 'app_heuvelstad', db: 'gemeente_heuvelstad' });
@@ -64,9 +75,19 @@ describe('audittrail is append-only (afgedwongen door de database)', () => {
       doel: 'integratietest',
     });
 
-    const regels = await databases.voor(vlietdorp).selectFrom('audit').selectAll().where('object_id', '=', objectId).execute();
+    const regels = await databases
+      .voor(vlietdorp)
+      .selectFrom('audit')
+      .selectAll()
+      .where('object_id', '=', objectId)
+      .execute();
     expect(regels).toHaveLength(1);
-    expect(regels[0]).toMatchObject({ gemeente: 'vlietdorp', actor: 'consulent-fatima', handeling: 'raadplegen', doel: 'integratietest' });
+    expect(regels[0]).toMatchObject({
+      gemeente: 'vlietdorp',
+      actor: 'consulent-fatima',
+      handeling: 'raadplegen',
+      doel: 'integratietest',
+    });
   });
 
   it.each([

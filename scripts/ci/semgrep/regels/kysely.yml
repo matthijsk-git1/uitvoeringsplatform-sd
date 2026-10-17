@@ -13,4 +13,4 @@ rules:
       - pattern: sql.ref(...)
     paths:
       exclude:
-        - "**/database/migraties/**"
+        - '**/database/migraties/**'

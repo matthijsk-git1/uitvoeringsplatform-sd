@@ -150,7 +150,10 @@ describe('inloggen in de werkplek via Keycloak (ADR-0018)', () => {
     pot.neem(start);
     const terug = await inloggenBijKeycloak(start.headers.get('location') ?? '', 'fatima');
     terug.searchParams.set('state', 'vervalst');
-    const antwoord = await fetch(`${bff}/auth/terug${terug.search}`, { redirect: 'manual', headers: { cookie: pot.kop } });
+    const antwoord = await fetch(`${bff}/auth/terug${terug.search}`, {
+      redirect: 'manual',
+      headers: { cookie: pot.kop },
+    });
 
     expect(antwoord.status).toBe(400);
     pot.neem(antwoord);
@@ -159,7 +162,10 @@ describe('inloggen in de werkplek via Keycloak (ADR-0018)', () => {
 
   it('uitloggen: sessie weg en een uitlog-URL bij de realm', async () => {
     const pot = await logIn('vlietdorp', 'fatima');
-    const antwoord = await fetch(`${bff}/auth/uitloggen`, { method: 'POST', headers: { cookie: pot.kop, 'x-werkplek': '1' } });
+    const antwoord = await fetch(`${bff}/auth/uitloggen`, {
+      method: 'POST',
+      headers: { cookie: pot.kop, 'x-werkplek': '1' },
+    });
 
     expect(antwoord.status).toBe(200);
     const { uitlogUrl } = (await antwoord.json()) as { uitlogUrl: string };
@@ -188,7 +194,10 @@ describe('/api/* via de BFF naar de echte API (ADR-0018)', () => {
   it('oppakken zonder de CSRF-header: 403 van de BFF', async () => {
     const pot = await logIn('vlietdorp', 'fatima');
 
-    expect((await fetch(`${bff}/api/meldingen/bestaat-niet/oppakken`, { method: 'POST', headers: { cookie: pot.kop } })).status).toBe(403);
+    expect(
+      (await fetch(`${bff}/api/meldingen/bestaat-niet/oppakken`, { method: 'POST', headers: { cookie: pot.kop } }))
+        .status,
+    ).toBe(403);
   });
 
   it('zonder sessie: 401, ook als de browser zelf een bearer-token meestuurt', async () => {

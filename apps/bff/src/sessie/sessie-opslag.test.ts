@@ -5,11 +5,21 @@ const MINUUT = 60_000;
 
 function opzet() {
   let nu = 1_000_000;
-  const opslag = new InMemorySessieOpslag(() => nu, { inactiefMs: 30 * MINUUT, maximaalMs: 8 * 60 * MINUUT, inlogMs: 10 * MINUUT });
+  const opslag = new InMemorySessieOpslag(() => nu, {
+    inactiefMs: 30 * MINUUT,
+    maximaalMs: 8 * 60 * MINUUT,
+    inlogMs: 10 * MINUUT,
+  });
   return { opslag, verstrijk: (ms: number) => void (nu += ms) };
 }
 
-const sessie: Sessie = { gemeente: 'vlietdorp', accessToken: 'a', accessVerlooptOp: 2_000_000, refreshToken: 'r', idToken: 'i' };
+const sessie: Sessie = {
+  gemeente: 'vlietdorp',
+  accessToken: 'a',
+  accessVerlooptOp: 2_000_000,
+  refreshToken: 'r',
+  idToken: 'i',
+};
 
 describe('sessieopslag in het geheugen (ADR-0018)', () => {
   it('maakt een sessie met een onvoorspelbaar ID van 256 bits', () => {

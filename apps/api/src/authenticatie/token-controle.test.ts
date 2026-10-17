@@ -2,7 +2,14 @@ import { UnsecuredJWT } from 'jose';
 import { beforeAll, describe, expect, it } from 'vitest';
 import { parseGemeente } from '../gemeente/gemeente.js';
 import { leesAuthenticatieConfiguratie } from './configuratie.js';
-import { AUDIENCE, KEYCLOAK_URL, issuerVan, maakTestSleutels, maakToken, type TestSleutels } from './sleutels.testhulp.js';
+import {
+  AUDIENCE,
+  KEYCLOAK_URL,
+  issuerVan,
+  maakTestSleutels,
+  maakToken,
+  type TestSleutels,
+} from './sleutels.testhulp.js';
 import { NietGeauthenticeerd, TokenControle } from './token-controle.js';
 
 const gemeenten = ['vlietdorp', 'heuvelstad'].map((g) => parseGemeente(g, ['vlietdorp', 'heuvelstad']));
@@ -23,7 +30,11 @@ describe('TokenControle', () => {
   it('een geldig token van de Vlietdorp-realm geeft gemeente vlietdorp met de rollen', async () => {
     const token = await maakToken(sleutels, { realm: 'vlietdorp', rollen: ['consulent'], sub: 'u-fatima' });
 
-    expect(await controle.controleer(bearer(token))).toEqual({ id: 'u-fatima', gemeente: 'vlietdorp', rollen: ['consulent'] });
+    expect(await controle.controleer(bearer(token))).toEqual({
+      id: 'u-fatima',
+      gemeente: 'vlietdorp',
+      rollen: ['consulent'],
+    });
   });
 
   it('de gemeente volgt uit de issuer: een Heuvelstad-token geeft heuvelstad', async () => {

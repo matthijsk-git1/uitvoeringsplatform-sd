@@ -16,7 +16,9 @@ export function meldingsdatumUit(ontvangenOp: string): Kalenderdatum {
     throw new Error(`Ongeldig tijdstip: ${JSON.stringify(ontvangenOp)}`);
   }
   if (!/(Z|[+-]\d{2}:\d{2})$/.test(ontvangenOp)) {
-    throw new Error(`Tijdstip zonder tijdzone: ${JSON.stringify(ontvangenOp)}; de meldingsdatum hangt af van de tijdzone`);
+    throw new Error(
+      `Tijdstip zonder tijdzone: ${JSON.stringify(ontvangenOp)}; de meldingsdatum hangt af van de tijdzone`,
+    );
   }
   const moment = new Date(ontvangenOp);
   if (Number.isNaN(moment.getTime())) {

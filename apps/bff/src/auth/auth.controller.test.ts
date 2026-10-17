@@ -68,7 +68,11 @@ async function opzet(werkplekUrl?: string) {
   const klok = () => nu;
   const aanbieder = new NepAanbieder(klok);
   const api = new NepApi();
-  const opslag = new InMemorySessieOpslag(klok, { inactiefMs: 30 * MINUUT, maximaalMs: 8 * 60 * MINUUT, inlogMs: 10 * MINUUT });
+  const opslag = new InMemorySessieOpslag(klok, {
+    inactiefMs: 30 * MINUUT,
+    maximaalMs: 8 * 60 * MINUUT,
+    inlogMs: 10 * MINUUT,
+  });
   const module = await Test.createTestingModule({
     imports: [AuthModule.met(configuratie(werkplekUrl), { aanbieder, api, opslag, klok })],
   }).compile();
@@ -123,7 +127,9 @@ describe('inloggen via de BFF (ADR-0018)', () => {
         inlog: { gemeente: 'vlietdorp', state: 's-vlietdorp', nonce: 'n', codeVerifier: 'v' },
       },
     ]);
-    expect(cookie(terug, 'werkplek_sessie')).toMatch(/^werkplek_sessie=[\w-]{43}; Path=\/; Max-Age=28800; HttpOnly; SameSite=Strict$/);
+    expect(cookie(terug, 'werkplek_sessie')).toMatch(
+      /^werkplek_sessie=[\w-]{43}; Path=\/; Max-Age=28800; HttpOnly; SameSite=Strict$/,
+    );
     expect(cookie(terug, 'werkplek_inlog')).toMatch(/^werkplek_inlog=; Path=\/auth\/terug; Max-Age=0/);
   });
 

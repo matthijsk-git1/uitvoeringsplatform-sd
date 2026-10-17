@@ -10,7 +10,11 @@ describe('R-004 status van een melding', () => {
   });
 
   it('in behandeling + oppakken: ongewijzigd, geen fout (S4)', () => {
-    expect(pakOp('in behandeling')).toMatchObject({ regel: 'R-004', uitkomst: 'ongewijzigd', status: 'in behandeling' });
+    expect(pakOp('in behandeling')).toMatchObject({
+      regel: 'R-004',
+      uitkomst: 'ongewijzigd',
+      status: 'in behandeling',
+    });
   });
 
   it('afgerond + oppakken: geweigerd, status blijft afgerond (S3, S4)', () => {

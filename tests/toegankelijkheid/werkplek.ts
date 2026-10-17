@@ -45,7 +45,10 @@ try {
 
   const anoniem = await (await browser.newContext()).newPage();
   await anoniem.goto(url('/'));
-  await anoniem.getByRole('link', { name: /^Inloggen bij / }).first().waitFor();
+  await anoniem
+    .getByRole('link', { name: /^Inloggen bij / })
+    .first()
+    .waitFor();
   await controleer(anoniem, 'startscherm');
   await anoniem.goto(url('/?inloggen=mislukt'));
   await anoniem.getByText('Inloggen is niet gelukt').waitFor();

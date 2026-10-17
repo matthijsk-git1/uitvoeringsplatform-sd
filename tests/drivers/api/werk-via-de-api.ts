@@ -1,4 +1,9 @@
-import { type UitkomstInzien, type UitkomstOppakken, WerkMetHetPlatform, type Werkvoorraadregel } from '../../dsl/poorten.ts';
+import {
+  type UitkomstInzien,
+  type UitkomstOppakken,
+  WerkMetHetPlatform,
+  type Werkvoorraadregel,
+} from '../../dsl/poorten.ts';
 import { gebruikersnaam, gemeenteVan, idUitSpecificatie, isVanDitScenario, omgeving, uniekId } from '../context.ts';
 import { token } from './aanmelden.ts';
 

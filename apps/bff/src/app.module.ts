@@ -13,7 +13,12 @@ export class AppModule {
     const a = afhankelijkheden(configuratie, vervangingen);
     return {
       module: AppModule,
-      imports: [GezondheidModule, GemeentenModule.met(configuratie), AuthModule.met(configuratie, a), ApiProxyModule.met(configuratie, a)],
+      imports: [
+        GezondheidModule,
+        GemeentenModule.met(configuratie),
+        AuthModule.met(configuratie, a),
+        ApiProxyModule.met(configuratie, a),
+      ],
     };
   }
 }

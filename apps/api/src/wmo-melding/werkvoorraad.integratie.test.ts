@@ -42,7 +42,12 @@ beforeAll(async () => {
   await opslag.opslaan(vlietdorp, { id: id('M-2'), meldingsdatum: '2026-11-02', toegewezenAan: daan });
   await opslag.opslaan(vlietdorp, { id: id('M-3'), meldingsdatum: '2026-10-12', toegewezenAan: fatima });
   await opslag.opslaan(vlietdorp, { id: id('M-4'), meldingsdatum: '2026-11-02', toegewezenAan: fatima });
-  await opslag.opslaan(vlietdorp, { id: id('M-5'), meldingsdatum: '2026-10-05', toegewezenAan: fatima, status: 'afgerond' });
+  await opslag.opslaan(vlietdorp, {
+    id: id('M-5'),
+    meldingsdatum: '2026-10-05',
+    toegewezenAan: fatima,
+    status: 'afgerond',
+  });
   await opslag.opslaan(heuvelstad, { id: id('H-1'), meldingsdatum: '2026-11-04', toegewezenAan: iris });
 
   const module = await Test.createTestingModule({ imports: [AppModule] }).compile();
@@ -58,7 +63,10 @@ afterAll(async () => {
 });
 
 const vraag = async (pad: string, gebruiker?: string, method = 'GET') =>
-  fetch(`${basis}${pad}`, { method, ...(gebruiker ? { headers: { authorization: `Bearer ${gebruikers[gebruiker]?.token ?? ''}` } } : {}) });
+  fetch(`${basis}${pad}`, {
+    method,
+    ...(gebruiker ? { headers: { authorization: `Bearer ${gebruikers[gebruiker]?.token ?? ''}` } } : {}),
+  });
 const pakOp = async (melding: string, gebruiker?: string) => vraag(`/meldingen/${melding}/oppakken`, gebruiker, 'POST');
 
 interface Regel {
@@ -71,7 +79,13 @@ interface Regel {
 const vanDezeRun = (meldingen: Regel[]) => meldingen.filter((m) => m.id.endsWith(`-${run}`));
 
 const auditVan = (gemeente: GemeenteId, actor: string) =>
-  databases.voor(gemeente).selectFrom('audit').selectAll().where('actor', '=', actor).where('object_id', 'like', `%-${run}`).execute();
+  databases
+    .voor(gemeente)
+    .selectFrom('audit')
+    .selectAll()
+    .where('actor', '=', actor)
+    .where('object_id', 'like', `%-${run}`)
+    .execute();
 
 describe('GET /werkvoorraad', () => {
   it('fatima ziet M-3 en M-1, op volgorde van de onderzoekstermijn, en niet M-2', async () => {
@@ -84,13 +98,17 @@ describe('GET /werkvoorraad', () => {
   });
 
   it('een afgeronde melding (M-5) staat niet in de werkvoorraad', async () => {
-    const lichaam = (await (await vraag('/werkvoorraad?peildatum=2026-11-16', 'fatima')).json()) as { meldingen: Regel[] };
+    const lichaam = (await (await vraag('/werkvoorraad?peildatum=2026-11-16', 'fatima')).json()) as {
+      meldingen: Regel[];
+    };
 
     expect(lichaam.meldingen.map((m) => m.id)).not.toContain(id('M-5'));
   });
 
   it('M-3 heeft de termijnstatus let op, met als reden de onderzoekstermijn van zes weken', async () => {
-    const lichaam = (await (await vraag('/werkvoorraad?peildatum=2026-11-16', 'fatima')).json()) as { meldingen: Regel[] };
+    const lichaam = (await (await vraag('/werkvoorraad?peildatum=2026-11-16', 'fatima')).json()) as {
+      meldingen: Regel[];
+    };
     const m3 = lichaam.meldingen.find((m) => m.id === id('M-3'));
 
     expect(m3).toMatchObject({ einddatum: '2026-11-23', termijnstatus: 'let op' });
@@ -98,7 +116,9 @@ describe('GET /werkvoorraad', () => {
   });
 
   it('daan ziet M-2', async () => {
-    const lichaam = (await (await vraag('/werkvoorraad?peildatum=2026-11-16', 'daan')).json()) as { meldingen: Regel[] };
+    const lichaam = (await (await vraag('/werkvoorraad?peildatum=2026-11-16', 'daan')).json()) as {
+      meldingen: Regel[];
+    };
 
     expect(vanDezeRun(lichaam.meldingen).map((m) => m.id)).toEqual([id('M-2')]);
   });
@@ -107,9 +127,9 @@ describe('GET /werkvoorraad', () => {
     const fatima = gebruikers['fatima']?.id ?? '';
     const regels = await auditVan(vlietdorp, fatima);
 
-    expect(regels.filter((r) => r.doel === 'werkvoorraad bekijken' && r.handeling === 'raadplegen').map((r) => r.object_id)).toEqual(
-      expect.arrayContaining([id('M-1'), id('M-3')]),
-    );
+    expect(
+      regels.filter((r) => r.doel === 'werkvoorraad bekijken' && r.handeling === 'raadplegen').map((r) => r.object_id),
+    ).toEqual(expect.arrayContaining([id('M-1'), id('M-3')]));
   });
 
   it('zonder token: 401', async () => {
@@ -130,7 +150,11 @@ describe('GET /meldingen/:id', () => {
     const antwoord = await vraag(`/meldingen/${id('M-1')}?peildatum=2026-11-16`, 'fatima');
 
     expect(antwoord.status).toBe(200);
-    expect((await antwoord.json()) as Regel).toMatchObject({ id: id('M-1'), einddatum: '2026-12-14', termijnstatus: 'ruim' });
+    expect((await antwoord.json()) as Regel).toMatchObject({
+      id: id('M-1'),
+      einddatum: '2026-12-14',
+      termijnstatus: 'ruim',
+    });
   });
 
   it('zonder toewijzing (fatima vraagt M-2 van daan op): 404, en een geweigerde poging in de audit', async () => {
@@ -146,7 +170,11 @@ describe('GET /meldingen/:id', () => {
     expect((await vraag(`/meldingen/${id('M-1')}`, 'iris')).status).toBe(404);
 
     const inHeuvelstad = await auditVan(heuvelstad, iris);
-    expect(inHeuvelstad.map((r) => [r.object_id, r.handeling, r.gemeente])).toContainEqual([id('M-1'), 'raadplegen geweigerd', 'heuvelstad']);
+    expect(inHeuvelstad.map((r) => [r.object_id, r.handeling, r.gemeente])).toContainEqual([
+      id('M-1'),
+      'raadplegen geweigerd',
+      'heuvelstad',
+    ]);
     expect(await auditVan(vlietdorp, iris)).toEqual([]);
   });
 
@@ -175,7 +203,9 @@ describe('POST /meldingen/:id/oppakken', () => {
   it('de audit van Vlietdorp heeft precies één regel oppakken, met doel en tijdstip, ook na opnieuw oppakken', async () => {
     expect((await pakOp(id('M-4'), 'fatima')).status).toBe(200);
 
-    const regels = (await auditVan(vlietdorp, gebruikers['fatima']?.id ?? '')).filter((r) => r.object_id === id('M-4') && r.handeling === 'oppakken');
+    const regels = (await auditVan(vlietdorp, gebruikers['fatima']?.id ?? '')).filter(
+      (r) => r.object_id === id('M-4') && r.handeling === 'oppakken',
+    );
     expect(regels).toHaveLength(1);
     expect(regels[0]).toMatchObject({ doel: 'melding behandelen', gemeente: 'vlietdorp', objecttype: 'melding' });
     expect(regels[0]?.tijdstip).toBeInstanceOf(Date);
@@ -184,14 +214,24 @@ describe('POST /meldingen/:id/oppakken', () => {
   it('een afgeronde melding: 409, status blijft afgerond', async () => {
     expect((await pakOp(id('M-5'), 'fatima')).status).toBe(409);
 
-    const rij = await databases.voor(vlietdorp).selectFrom('melding').select('status').where('id', '=', id('M-5')).executeTakeFirst();
+    const rij = await databases
+      .voor(vlietdorp)
+      .selectFrom('melding')
+      .select('status')
+      .where('id', '=', id('M-5'))
+      .executeTakeFirst();
     expect(rij?.status).toBe('afgerond');
   });
 
   it('zonder toewijzing (fatima pakt M-2 van daan op): 404, status blijft nieuw, geweigerd in de audit', async () => {
     expect((await pakOp(id('M-2'), 'fatima')).status).toBe(404);
 
-    const rij = await databases.voor(vlietdorp).selectFrom('melding').select('status').where('id', '=', id('M-2')).executeTakeFirst();
+    const rij = await databases
+      .voor(vlietdorp)
+      .selectFrom('melding')
+      .select('status')
+      .where('id', '=', id('M-2'))
+      .executeTakeFirst();
     expect(rij?.status).toBe('nieuw');
     const regels = await auditVan(vlietdorp, gebruikers['fatima']?.id ?? '');
     expect(regels.some((r) => r.object_id === id('M-2') && r.handeling === 'oppakken geweigerd')).toBe(true);

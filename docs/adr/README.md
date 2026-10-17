@@ -25,3 +25,5 @@ op basis van `0000-sjabloon.md`. Status: voorgesteld, besloten of vervangen.
 | [0018](0018-inloggen-werkplek.md) | Inloggen in de werkplek: backend-for-frontend | besloten |
 | [0019](0019-formatter.md) | Formatter voor de code: Prettier | besloten |
 | [0020](0020-autorisatie-teamleider.md) | Autorisatie teamleider: teams in de gemeentedatabase, 404 bij elke weigering op een melding | voorgesteld |
+| [0021](0021-lokaal-cluster-en-gitops.md) | Lokaal cluster en GitOps: kind, Kustomize en Flux vanaf een OCI-artefact | voorgesteld |
+| [0022](0022-images-en-supply-chain.md) | Container-images en supply chain: distroless, Trivy-scan, SBOM en cosign | voorgesteld |

@@ -14,6 +14,10 @@ OpenTofu voor het aanmaken van infrastructuur bij een hostingpartij. Kustomize e
 
 Voor de PoC: week 1 docker compose; week 4 Kustomize en Flux op een lokaal cluster; OpenTofu pas bij echte hosting. Claude Code schrijft en reviewt IaC, maar krijgt nooit apply-rechten.
 
+Aanvulling (2026-10-17, ADR-0021 en ADR-0022): voor de manifests in `infra/k8s/` gebruiken we de
+bestaande Trivy-scan op misconfiguraties in plaats van Checkov; één scangereedschap minder. Bij
+OpenTofu voor echte hosting opnieuw bekijken of Trivy de IaC-regels dekt die we nodig hebben. [P]
+
 ## Gevolgen
 
 - Positief: open licentie, versleutelde state, reproduceerbare omgevingen, exit in het klein te bewijzen door weggooien en opnieuw opbouwen.

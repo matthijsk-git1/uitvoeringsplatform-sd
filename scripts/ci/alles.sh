@@ -19,6 +19,9 @@ fi
 stap "Lintregel domeinlaag"
 node scripts/ci/test-lintregel.mjs
 
+stap "Realm-exports (dreigingsmodel M1 en M2)"
+node scripts/ci/controleer-realms.mjs
+
 stap "Dekking van de scenario's"
 node tests/controleer-scenarios.ts
 

@@ -38,8 +38,7 @@ dat de ene iets van de andere ziet. Dat klopt: elke PR is groen, ook de job `omg
 
 ## Open uit het dreigingsmodel
 
-- M2 (de `testclient` uit de gewone realm-export) vóór week 4, voordat een realm in een cluster
-  komt.
+- M2 (de `testclient` uit de gewone realm-export): direct na deze stand uitgevoerd.
 - M3 (securityheaders) en M5 (TLS) bij de uitrol in week 4.
 - M6 (integriteit van de audit) en M7 (signalen uit de audit) na de PoC.
 

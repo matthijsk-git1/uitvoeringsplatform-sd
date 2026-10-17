@@ -134,6 +134,14 @@ for gemeente in vlietdorp heuvelstad; do
   fi
 done
 
+# De testclient (wachtwoordgrant) staat niet in de realm-export (dreigingsmodel M2); de
+# integratie- en acceptatietests hebben hem nodig, dus hier en alleen hier komt hij erbij.
+if bash scripts/ci/testclient.sh >/dev/null; then
+  ok "testclient alleen in de testomgeving aangemaakt"
+else
+  nok "testclient alleen in de testomgeving aangemaakt"
+fi
+
 if pnpm --silent --filter @uitvoeringsplatform/api migreer; then ok "migraties in elke gemeente"; else nok "migraties in elke gemeente"; fi
 if pnpm --silent --filter @uitvoeringsplatform/api test:integratie; then ok "integratietests API"; else nok "integratietests API"; fi
 

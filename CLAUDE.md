@@ -73,7 +73,11 @@ TypeScript strict; geen `any` zonder reden in een commentaar.
   `POSTGRES_ADMIN_USER`, `POSTGRES_ADMIN_PASSWORD`)
 - `pnpm --filter @uitvoeringsplatform/api test:integratie`: integratietests tegen een
   draaiende database en Keycloak, met dezelfde variabelen plus `KEYCLOAK_URL`,
-  `API_AUDIENCE`, `KEYCLOAK_ADMIN_USER` en `KEYCLOAK_ADMIN_PASSWORD` in de omgeving
+  `API_AUDIENCE`, `KEYCLOAK_ADMIN_USER` en `KEYCLOAK_ADMIN_PASSWORD` in de omgeving; vereist de
+  testclient
+- `bash scripts/ci/testclient.sh`: zet de testclient (wachtwoordgrant, alleen voor tests) in elke
+  realm van een draaiende Keycloak; staat bewust niet in de realm-export (dreigingsmodel M2).
+  Leest `KEYCLOAK_URL`, `KEYCLOAK_ADMIN_USER`, `KEYCLOAK_ADMIN_PASSWORD` en `GEMEENTEN`
 - `pnpm lint` / `pnpm typecheck` / `pnpm build`: lint (root, één config), typecheck en build
   van alle pakketten
 - `pnpm --filter @uitvoeringsplatform/api start`: API na `pnpm build`, op

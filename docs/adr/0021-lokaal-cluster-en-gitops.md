@@ -1,6 +1,6 @@
 # ADR-0021: Lokaal cluster en GitOps: kind, Kustomize en Flux vanaf een OCI-artefact
 
-- Status: voorgesteld
+- Status: besloten
 - Datum: 2026-10-17
 - Beslisser: Matthijs (akkoord op het plan voor week 4 en de beslispunten 1 t/m 7, 2026-10-17)
 

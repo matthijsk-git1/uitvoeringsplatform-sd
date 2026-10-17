@@ -17,7 +17,9 @@ configure({
   actors: Cast.where((actor) =>
     actor.name === TESTBEHEER
       ? actor.whoCan(new BeheerTestgegevensViaDeDatabase())
-      : actor.whoCan(viaDeBrowser ? new WerkMetHetPlatformViaDeBrowser(actor.name) : new WerkMetHetPlatformViaDeApi(actor.name)),
+      : actor.whoCan(
+          viaDeBrowser ? new WerkMetHetPlatformViaDeBrowser(actor.name) : new WerkMetHetPlatformViaDeApi(actor.name),
+        ),
   ),
   crew: [ConsoleReporter.fromJSON({ theme: 'auto' })],
 });

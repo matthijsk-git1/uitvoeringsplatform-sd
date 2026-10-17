@@ -17,6 +17,8 @@ export const Publiek = () => SetMetadata(PUBLIEK, true);
 export const Rollen = (...rollen: string[]) => SetMetadata(ROLLEN, rollen);
 
 /** De gebruiker uit het token, gezet door de authenticatieguard. */
-export const HuidigeGebruiker = createParamDecorator((_data: unknown, context: ExecutionContext): Gebruiker | undefined => {
-  return context.switchToHttp().getRequest<VerzoekMetGebruiker>().gebruiker;
-});
+export const HuidigeGebruiker = createParamDecorator(
+  (_data: unknown, context: ExecutionContext): Gebruiker | undefined => {
+    return context.switchToHttp().getRequest<VerzoekMetGebruiker>().gebruiker;
+  },
+);

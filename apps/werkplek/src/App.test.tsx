@@ -12,7 +12,13 @@ beforeEach(() => {
   verzoeken = [];
   routes = {
     'GET /auth/ik': () => ({ status: 401 }),
-    'GET /auth/gemeenten': () => ({ status: 200, lichaam: [{ id: 'vlietdorp', naam: 'Vlietdorp' }, { id: 'heuvelstad', naam: 'Heuvelstad' }] }),
+    'GET /auth/gemeenten': () => ({
+      status: 200,
+      lichaam: [
+        { id: 'vlietdorp', naam: 'Vlietdorp' },
+        { id: 'heuvelstad', naam: 'Heuvelstad' },
+      ],
+    }),
   };
   vi.stubGlobal('fetch', async (pad: string, init?: RequestInit) => {
     const methode = init?.method ?? 'GET';
@@ -20,7 +26,10 @@ beforeEach(() => {
     const route = routes[`${methode} ${pad.split('?')[0]}`];
     if (!route) return new Response(null, { status: 404 });
     const { status, lichaam } = route(init);
-    return new Response(lichaam === undefined ? null : JSON.stringify(lichaam), { status, headers: { 'content-type': 'application/json' } });
+    return new Response(lichaam === undefined ? null : JSON.stringify(lichaam), {
+      status,
+      headers: { 'content-type': 'application/json' },
+    });
   });
   window.history.replaceState({}, '', '/');
 });
@@ -41,7 +50,8 @@ const regel = (id: string, extra: Record<string, unknown> = {}) => ({
   einddatum: '2026-11-23',
   termijnstatus: 'let op',
   resterendeDagen: 7,
-  uitleg: 'Het onderzoek moet uiterlijk op 23 november 2026 klaar zijn: zes weken na de melding van 12 oktober 2026 (Wmo 2015, art. 2.3.2).',
+  uitleg:
+    'Het onderzoek moet uiterlijk op 23 november 2026 klaar zijn: zes weken na de melding van 12 oktober 2026 (Wmo 2015, art. 2.3.2).',
   ...extra,
 });
 
@@ -50,8 +60,12 @@ describe('startscherm (niet ingelogd)', () => {
     render(<App />);
 
     expect(await screen.findByRole('heading', { level: 1, name: 'Werkplek Wmo' })).toBeDefined();
-    expect((await screen.findByRole('link', { name: 'Inloggen bij Vlietdorp' })).getAttribute('href')).toBe('/auth/inloggen/vlietdorp');
-    expect(screen.getByRole('link', { name: 'Inloggen bij Heuvelstad' }).getAttribute('href')).toBe('/auth/inloggen/heuvelstad');
+    expect((await screen.findByRole('link', { name: 'Inloggen bij Vlietdorp' })).getAttribute('href')).toBe(
+      '/auth/inloggen/vlietdorp',
+    );
+    expect(screen.getByRole('link', { name: 'Inloggen bij Heuvelstad' }).getAttribute('href')).toBe(
+      '/auth/inloggen/heuvelstad',
+    );
   });
 
   it('na een mislukte inlog: een melding', async () => {
@@ -69,7 +83,16 @@ describe('werkvoorraad (ingelogd als consulent)', () => {
       status: 200,
       lichaam: {
         peildatum: '2026-11-16',
-        meldingen: [regel('M-3'), regel('M-1', { meldingsdatum: '2026-11-02', einddatum: '2026-12-14', termijnstatus: 'ruim', resterendeDagen: 28, status: 'in behandeling' })],
+        meldingen: [
+          regel('M-3'),
+          regel('M-1', {
+            meldingsdatum: '2026-11-02',
+            einddatum: '2026-12-14',
+            termijnstatus: 'ruim',
+            resterendeDagen: 28,
+            status: 'in behandeling',
+          }),
+        ],
       },
     });
   });
@@ -113,7 +136,13 @@ describe('werkvoorraad (ingelogd als consulent)', () => {
       const antwoord = voor?.(init) ?? { status: 500 };
       if (!opgepakt) return antwoord;
       const lichaam = antwoord.lichaam as { meldingen: { id: string; status: string }[] };
-      return { status: 200, lichaam: { ...lichaam, meldingen: lichaam.meldingen.map((m) => (m.id === 'M-3' ? { ...m, status: 'in behandeling' } : m)) } };
+      return {
+        status: 200,
+        lichaam: {
+          ...lichaam,
+          meldingen: lichaam.meldingen.map((m) => (m.id === 'M-3' ? { ...m, status: 'in behandeling' } : m)),
+        },
+      };
     };
     render(<App />);
 
@@ -128,7 +157,10 @@ describe('werkvoorraad (ingelogd als consulent)', () => {
   });
 
   it('oppakken van een melding die niet meer kan: een melding, geen fout', async () => {
-    routes['POST /api/meldingen/M-3/oppakken'] = () => ({ status: 409, lichaam: { message: 'De melding is afgerond en kan niet meer worden opgepakt.' } });
+    routes['POST /api/meldingen/M-3/oppakken'] = () => ({
+      status: 409,
+      lichaam: { message: 'De melding is afgerond en kan niet meer worden opgepakt.' },
+    });
     render(<App />);
 
     fireEvent.click(await screen.findByRole('button', { name: 'Oppakken melding M-3' }));
@@ -141,12 +173,21 @@ describe('werkvoorraad (ingelogd als consulent)', () => {
       status: 200,
       lichaam: {
         peildatum: '2026-11-16',
-        meldingen: [regel('M-9', { einddatum: null, termijnstatus: null, resterendeDagen: null, uitleg: 'De einddatum is nog niet te bepalen: de feestdagentabel dekt 2028 niet volledig.' })],
+        meldingen: [
+          regel('M-9', {
+            einddatum: null,
+            termijnstatus: null,
+            resterendeDagen: null,
+            uitleg: 'De einddatum is nog niet te bepalen: de feestdagentabel dekt 2028 niet volledig.',
+          }),
+        ],
       },
     });
     render(<App />);
 
-    const rij = within((await screen.findByText(/feestdagentabel dekt 2028 niet volledig/)).closest('tr') as HTMLElement);
+    const rij = within(
+      (await screen.findByText(/feestdagentabel dekt 2028 niet volledig/)).closest('tr') as HTMLElement,
+    );
     expect(rij.getByText('onbekend')).toBeDefined();
     expect(rij.queryByText(/^(ruim|let op|vandaag|verstreken)/)).toBeNull();
   });
@@ -166,7 +207,10 @@ describe('werkvoorraad (ingelogd als consulent)', () => {
   });
 
   it('uitloggen: POST met de CSRF-header en dan naar de uitlog-URL', async () => {
-    routes['POST /auth/uitloggen'] = () => ({ status: 200, lichaam: { uitlogUrl: 'http://127.0.0.1:8080/realms/vlietdorp/logout' } });
+    routes['POST /auth/uitloggen'] = () => ({
+      status: 200,
+      lichaam: { uitlogUrl: 'http://127.0.0.1:8080/realms/vlietdorp/logout' },
+    });
     const naar = vi.fn();
     render(<App navigeer={naar} />);
 
@@ -190,15 +234,22 @@ describe('ingelogd als teamleider', () => {
 describe('peildatum in de URL', () => {
   beforeEach(() => {
     ingelogd();
-    routes['GET /api/werkvoorraad'] = () => ({ status: 200, lichaam: { peildatum: '2026-11-16', meldingen: [regel('M-3')] } });
+    routes['GET /api/werkvoorraad'] = () => ({
+      status: 200,
+      lichaam: { peildatum: '2026-11-16', meldingen: [regel('M-3')] },
+    });
   });
 
   it('een geldige peildatum gaat mee naar de API en naar de links', async () => {
     window.history.replaceState({}, '', '/?peildatum=2026-11-16');
     render(<App />);
 
-    expect((await screen.findByRole('link', { name: 'M-3' })).getAttribute('href')).toBe('/meldingen/M-3?peildatum=2026-11-16');
-    expect(verzoeken.find((v) => v.pad.startsWith('/api/werkvoorraad'))?.pad).toBe('/api/werkvoorraad?peildatum=2026-11-16');
+    expect((await screen.findByRole('link', { name: 'M-3' })).getAttribute('href')).toBe(
+      '/meldingen/M-3?peildatum=2026-11-16',
+    );
+    expect(verzoeken.find((v) => v.pad.startsWith('/api/werkvoorraad'))?.pad).toBe(
+      '/api/werkvoorraad?peildatum=2026-11-16',
+    );
   });
 
   it('een ongeldige peildatum wordt genegeerd', async () => {
@@ -213,7 +264,10 @@ describe('peildatum in de URL', () => {
 describe('een melding openen', () => {
   beforeEach(() => {
     ingelogd();
-    routes['GET /api/werkvoorraad'] = () => ({ status: 200, lichaam: { peildatum: '2026-11-16', meldingen: [regel('M-3')] } });
+    routes['GET /api/werkvoorraad'] = () => ({
+      status: 200,
+      lichaam: { peildatum: '2026-11-16', meldingen: [regel('M-3')] },
+    });
     routes['GET /api/meldingen/M-3'] = () => ({ status: 200, lichaam: regel('M-3') });
   });
 
@@ -232,8 +286,12 @@ describe('een melding openen', () => {
     expect(screen.getByText(/zes weken na de melding van 12 oktober 2026/)).toBeDefined();
     expect(screen.getByText('nieuw')).toBeDefined();
     expect(screen.getByRole('button', { name: 'Oppakken melding M-3' })).toBeDefined();
-    expect(verzoeken.find((v) => v.pad.startsWith('/api/meldingen/'))?.pad).toBe('/api/meldingen/M-3?peildatum=2026-11-16');
-    expect(screen.getByRole('link', { name: 'Terug naar de werkvoorraad' }).getAttribute('href')).toBe('/?peildatum=2026-11-16');
+    expect(verzoeken.find((v) => v.pad.startsWith('/api/meldingen/'))?.pad).toBe(
+      '/api/meldingen/M-3?peildatum=2026-11-16',
+    );
+    expect(screen.getByRole('link', { name: 'Terug naar de werkvoorraad' }).getAttribute('href')).toBe(
+      '/?peildatum=2026-11-16',
+    );
   });
 
   it('oppakken op de pagina van de melding: daarna in behandeling', async () => {
@@ -242,7 +300,10 @@ describe('een melding openen', () => {
       opgepakt = true;
       return { status: 200, lichaam: { id: 'M-3', status: 'in behandeling' } };
     };
-    routes['GET /api/meldingen/M-3'] = () => ({ status: 200, lichaam: regel('M-3', { status: opgepakt ? 'in behandeling' : 'nieuw' }) });
+    routes['GET /api/meldingen/M-3'] = () => ({
+      status: 200,
+      lichaam: regel('M-3', { status: opgepakt ? 'in behandeling' : 'nieuw' }),
+    });
     window.history.replaceState({}, '', '/meldingen/M-3');
     render(<App />);
 

@@ -15,7 +15,10 @@ const schema = z.object({
   API_AUDIENCE: z.string().trim().min(1),
 });
 
-export function leesAuthenticatieConfiguratie(omgeving: Omgeving, gemeenten: readonly GemeenteId[]): AuthenticatieConfiguratie {
+export function leesAuthenticatieConfiguratie(
+  omgeving: Omgeving,
+  gemeenten: readonly GemeenteId[],
+): AuthenticatieConfiguratie {
   const uitkomst = schema.safeParse(omgeving);
   if (!uitkomst.success) {
     // Alleen de namen van variabelen, nooit de waarden.

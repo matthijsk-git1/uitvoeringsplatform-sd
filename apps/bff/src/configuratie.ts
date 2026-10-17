@@ -30,7 +30,12 @@ const httpUrl = z.url({ protocol: /^https?$/ });
 const schema = z.object({
   GEMEENTEN: z
     .string()
-    .transform((waarde) => waarde.split(',').map((naam) => naam.trim()).filter((naam) => naam.length > 0))
+    .transform((waarde) =>
+      waarde
+        .split(',')
+        .map((naam) => naam.trim())
+        .filter((naam) => naam.length > 0),
+    )
     .pipe(
       z
         .array(z.string().regex(gemeentenaam))

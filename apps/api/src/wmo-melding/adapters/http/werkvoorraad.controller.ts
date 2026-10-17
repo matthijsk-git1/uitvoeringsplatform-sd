@@ -54,7 +54,10 @@ export class WerkvoorraadController {
 
   @Get('werkvoorraad')
   @Rollen('consulent')
-  async bekijk(@HuidigeGebruiker() gebruiker: Gebruiker, @Query('peildatum') peildatum: unknown): Promise<Werkvoorraad> {
+  async bekijk(
+    @HuidigeGebruiker() gebruiker: Gebruiker,
+    @Query('peildatum') peildatum: unknown,
+  ): Promise<Werkvoorraad> {
     return this.werkvoorraad.voor(gebruiker, leesPeildatum(peildatum));
   }
 

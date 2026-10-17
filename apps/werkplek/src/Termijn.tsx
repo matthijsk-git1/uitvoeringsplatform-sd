@@ -8,7 +8,9 @@ export function Termijn({ melding: m }: { melding: Melding }) {
     <>
       {/* Geen badge als de termijn onbekend is; de kleur is extra, de tekst zegt het ook (WCAG 1.4.1). */}
       {m.termijnstatus && (
-        <DataBadge className={`uitvoeringsplatform-termijn uitvoeringsplatform-termijn--${m.termijnstatus.replace(' ', '-')}`}>
+        <DataBadge
+          className={`uitvoeringsplatform-termijn uitvoeringsplatform-termijn--${m.termijnstatus.replace(' ', '-')}`}
+        >
           {termijn(m)}
         </DataBadge>
       )}

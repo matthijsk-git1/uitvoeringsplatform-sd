@@ -16,7 +16,10 @@ export interface Afhankelijkheden {
 }
 
 /** De echte adapters, behalve wat tests vervangen. Eén keer aanroepen per BFF. */
-export function afhankelijkheden(configuratie: Configuratie, vervangingen: Partial<Afhankelijkheden> = {}): Afhankelijkheden {
+export function afhankelijkheden(
+  configuratie: Configuratie,
+  vervangingen: Partial<Afhankelijkheden> = {},
+): Afhankelijkheden {
   const klok = vervangingen.klok ?? (() => Date.now());
   return {
     klok,

@@ -19,7 +19,9 @@ interface Ontvangen {
 }
 
 /** Een echte HTTP-server als nep-API: laat zien wat er werkelijk aankomt. */
-async function nepApi(antwoord: (o: Ontvangen) => { status: number; lichaam?: unknown; headers?: Record<string, string> }) {
+async function nepApi(
+  antwoord: (o: Ontvangen) => { status: number; lichaam?: unknown; headers?: Record<string, string> },
+) {
   const ontvangen: Ontvangen[] = [];
   const server: Server = createServer((verzoek, res) => {
     let lichaam = '';
@@ -40,7 +42,10 @@ class NepAanbieder implements Identiteitsaanbieder {
   readonly verversingen: string[] = [];
   constructor(private readonly nu: () => number) {}
   async nieuweInlog(gemeente: string): Promise<{ url: URL; inlog: Inlog }> {
-    return { url: new URL('http://127.0.0.1:8080/auth'), inlog: { gemeente, state: 's', nonce: 'n', codeVerifier: 'v' } };
+    return {
+      url: new URL('http://127.0.0.1:8080/auth'),
+      inlog: { gemeente, state: 's', nonce: 'n', codeVerifier: 'v' },
+    };
   }
   async wisselCode(): Promise<Tokens> {
     return { accessToken: 'toegang-1', verlooptOp: this.nu() + 5 * MINUUT, refreshToken: 'ververs-1', idToken: 'id-1' };
@@ -94,7 +99,11 @@ async function opzet(antwoord: Parameters<typeof nepApi>[0] = () => ({ status: 2
   const start = await vraag('/auth/inloggen/vlietdorp');
   const inlog = start.headers.getSetCookie()[0]?.split(';')[0] ?? '';
   const terug = await vraag('/auth/terug?code=c&state=s', { headers: { cookie: inlog } });
-  const sessie = terug.headers.getSetCookie().find((c) => c.startsWith('werkplek_sessie='))?.split(';')[0] ?? '';
+  const sessie =
+    terug.headers
+      .getSetCookie()
+      .find((c) => c.startsWith('werkplek_sessie='))
+      ?.split(';')[0] ?? '';
 
   return { vraag, sessie, ontvangen: nep.ontvangen, aanbieder, verstrijk: (ms: number) => void (nu += ms) };
 }
@@ -113,7 +122,9 @@ describe('/api/* naar de API (ADR-0018)', () => {
 
   it('stuurt geen cookie, CSRF-header of eigen Authorization van de browser door', async () => {
     const { vraag, sessie, ontvangen } = await opzet();
-    await vraag('/api/ik', { headers: { cookie: `${sessie}; ander=x`, authorization: 'Bearer van-de-browser', 'x-werkplek': '1' } });
+    await vraag('/api/ik', {
+      headers: { cookie: `${sessie}; ander=x`, authorization: 'Bearer van-de-browser', 'x-werkplek': '1' },
+    });
 
     const headers = ontvangen[0]?.headers ?? {};
     expect(headers['cookie']).toBeUndefined();
@@ -131,12 +142,17 @@ describe('/api/* naar de API (ADR-0018)', () => {
   it('POST zonder de CSRF-header: 403, en de API wordt niet aangeroepen', async () => {
     const { vraag, sessie, ontvangen } = await opzet();
 
-    expect((await vraag('/api/meldingen/M-1/oppakken', { method: 'POST', headers: { cookie: sessie } })).status).toBe(403);
+    expect((await vraag('/api/meldingen/M-1/oppakken', { method: 'POST', headers: { cookie: sessie } })).status).toBe(
+      403,
+    );
     expect(ontvangen).toEqual([]);
   });
 
   it('POST met de CSRF-header: doorgezet, ook met een JSON-lichaam', async () => {
-    const { vraag, sessie, ontvangen } = await opzet(() => ({ status: 200, lichaam: { id: 'M-1', status: 'in behandeling' } }));
+    const { vraag, sessie, ontvangen } = await opzet(() => ({
+      status: 200,
+      lichaam: { id: 'M-1', status: 'in behandeling' },
+    }));
     const antwoord = await vraag('/api/meldingen/M-1/oppakken', {
       method: 'POST',
       headers: { cookie: sessie, 'x-werkplek': '1', 'content-type': 'application/json' },
@@ -154,13 +170,20 @@ describe('/api/* naar de API (ADR-0018)', () => {
     );
 
     expect((await vraag('/api/meldingen/onbekend', { headers: { cookie: sessie } })).status).toBe(404);
-    const conflict = await vraag('/api/meldingen/M-5/oppakken', { method: 'POST', headers: { cookie: sessie, 'x-werkplek': '1' } });
+    const conflict = await vraag('/api/meldingen/M-5/oppakken', {
+      method: 'POST',
+      headers: { cookie: sessie, 'x-werkplek': '1' },
+    });
     expect(conflict.status).toBe(409);
     expect(await conflict.json()).toEqual({ message: 'afgerond' });
   });
 
   it('geeft geen Set-Cookie of andere headers van de API door, alleen het content-type', async () => {
-    const { vraag, sessie } = await opzet(() => ({ status: 200, lichaam: {}, headers: { 'set-cookie': 'api=1', 'x-intern': 'geheim' } }));
+    const { vraag, sessie } = await opzet(() => ({
+      status: 200,
+      lichaam: {},
+      headers: { 'set-cookie': 'api=1', 'x-intern': 'geheim' },
+    }));
     const antwoord = await vraag('/api/ik', { headers: { cookie: sessie } });
 
     expect(antwoord.headers.getSetCookie()).toEqual([]);

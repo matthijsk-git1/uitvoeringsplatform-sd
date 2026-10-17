@@ -36,10 +36,6 @@ export class Audittrail {
   }
 
   async schrijf(gemeente: GemeenteId, regel: AuditRegel): Promise<void> {
-    await this.#databases
-      .voor(gemeente)
-      .insertInto('audit')
-      .values(auditrij(gemeente, regel))
-      .execute();
+    await this.#databases.voor(gemeente).insertInto('audit').values(auditrij(gemeente, regel)).execute();
   }
 }

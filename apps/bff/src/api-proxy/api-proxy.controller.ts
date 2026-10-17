@@ -47,7 +47,9 @@ export class ApiProxyController {
 
     // Plak het pad achter de API-URL; nooit new URL(pad, basis), want //andere-host zou dan de
     // host vervangen. Daarna controleren dat de origin nog die van de API is.
-    const doel = new URL(`${this.#api.origin}${this.#api.pathname.replace(/\/$/, '')}${verzoek.originalUrl.slice('/api'.length)}`);
+    const doel = new URL(
+      `${this.#api.origin}${this.#api.pathname.replace(/\/$/, '')}${verzoek.originalUrl.slice('/api'.length)}`,
+    );
     if (doel.origin !== this.#api.origin) throw new BadGatewayException();
 
     const headers = new Headers({ authorization: `Bearer ${sessie.accessToken}` });
@@ -55,7 +57,10 @@ export class ApiProxyController {
       const waarde = kop(verzoek, naam);
       if (waarde) headers.set(naam, waarde);
     }
-    const heeftLichaam = !['GET', 'HEAD'].includes(verzoek.method) && verzoek.body !== undefined && Object.keys(verzoek.body as object).length > 0;
+    const heeftLichaam =
+      !['GET', 'HEAD'].includes(verzoek.method) &&
+      verzoek.body !== undefined &&
+      Object.keys(verzoek.body as object).length > 0;
 
     let uit: Response;
     try {

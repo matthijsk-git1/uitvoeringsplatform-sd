@@ -7,7 +7,9 @@ const map = new URL('./specificaties/', import.meta.url);
 const inSpecificaties = readdirSync(map)
   .filter((naam) => naam.endsWith('.feature'))
   .flatMap((naam) =>
-    [...readFileSync(new URL(naam, map), 'utf8').matchAll(/^\s*(?:Abstract )?Scenario:\s*(.+?)\s*$/gm)].map((m) => m[1] ?? ''),
+    [...readFileSync(new URL(naam, map), 'utf8').matchAll(/^\s*(?:Abstract )?Scenario:\s*(.+?)\s*$/gm)].map(
+      (m) => m[1] ?? '',
+    ),
   );
 
 let lijsten: { UITGEVOERD: readonly string[]; UITGESTELD: Readonly<Record<string, string>> };
@@ -32,7 +34,8 @@ for (const [scenario, reden] of Object.entries(uitgesteld)) {
   if (uitgevoerd.has(scenario)) fouten.push(`scenario staat in beide lijsten: "${scenario}"`);
 }
 for (const scenario of [...uitgevoerd, ...Object.keys(uitgesteld)]) {
-  if (!inSpecificaties.includes(scenario)) fouten.push(`scenarios.ts noemt een scenario dat niet bestaat: "${scenario}"`);
+  if (!inSpecificaties.includes(scenario))
+    fouten.push(`scenarios.ts noemt een scenario dat niet bestaat: "${scenario}"`);
 }
 
 if (fouten.length > 0) {

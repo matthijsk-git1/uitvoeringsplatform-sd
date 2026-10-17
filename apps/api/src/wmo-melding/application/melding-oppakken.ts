@@ -31,7 +31,13 @@ export class MeldingOppakken {
   ) {}
 
   async pakOp(consulent: Consulent, id: string): Promise<Opgepakt> {
-    const regel = (handeling: string): AuditRegel => ({ actor: consulent.id, handeling, objecttype: 'melding', objectId: id, doel: DOEL });
+    const regel = (handeling: string): AuditRegel => ({
+      actor: consulent.id,
+      handeling,
+      objecttype: 'melding',
+      objectId: id,
+      doel: DOEL,
+    });
     const weiger = async (fout: Error): Promise<never> => {
       await this.audit.schrijf(consulent.gemeente, regel('oppakken geweigerd'));
       throw fout;

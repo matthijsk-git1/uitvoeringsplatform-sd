@@ -1,5 +1,10 @@
 import { type Browser, type BrowserContext, chromium, type Page } from 'playwright';
-import { type UitkomstInzien, type UitkomstOppakken, WerkMetHetPlatform, type Werkvoorraadregel } from '../../dsl/poorten.ts';
+import {
+  type UitkomstInzien,
+  type UitkomstOppakken,
+  WerkMetHetPlatform,
+  type Werkvoorraadregel,
+} from '../../dsl/poorten.ts';
 import { wachtwoord } from '../api/aanmelden.ts';
 import { gebruikersnaam, gemeenteVan, idUitSpecificatie, isVanDitScenario, omgeving, uniekId } from '../context.ts';
 
@@ -18,7 +23,8 @@ export async function sluitBrowser(): Promise<void> {
 }
 
 /** "vlietdorp" -> "Vlietdorp", zoals op het startscherm. */
-const weergavenaam = (gemeente: string): string => gemeente.charAt(0).toUpperCase() + gemeente.slice(1).replace(/_/g, ' ');
+const weergavenaam = (gemeente: string): string =>
+  gemeente.charAt(0).toUpperCase() + gemeente.slice(1).replace(/_/g, ' ');
 
 const werkplek = (pad: string): string => new URL(pad, omgeving('WERKPLEK_URL')).href;
 
@@ -73,7 +79,11 @@ export class WerkMetHetPlatformViaDeBrowser extends WerkMetHetPlatform {
       const id = (await cellen.nth(0).innerText()).trim();
       if (!isVanDitScenario(id)) continue;
       const termijn = (await cellen.nth(3).innerText()).trim();
-      regels.push({ melding: idUitSpecificatie(id), termijnstatus: TERMIJNSTATUS.exec(termijn)?.[1] ?? null, uitleg: termijn });
+      regels.push({
+        melding: idUitSpecificatie(id),
+        termijnstatus: TERMIJNSTATUS.exec(termijn)?.[1] ?? null,
+        uitleg: termijn,
+      });
     }
     return regels;
   }
@@ -96,7 +106,10 @@ export class WerkMetHetPlatformViaDeBrowser extends WerkMetHetPlatform {
   async statusVan(melding: string): Promise<string> {
     const pagina = await this.#openMelding(melding);
     // De waarde naast het begrip "Status" in de gegevenslijst van de melding.
-    const status = pagina.getByRole('term').filter({ hasText: /^Status$/ }).locator('xpath=following-sibling::dd[1]');
+    const status = pagina
+      .getByRole('term')
+      .filter({ hasText: /^Status$/ })
+      .locator('xpath=following-sibling::dd[1]');
     return (await status.innerText()).trim();
   }
 
@@ -104,7 +117,12 @@ export class WerkMetHetPlatformViaDeBrowser extends WerkMetHetPlatform {
   async #openMelding(melding: string): Promise<Page> {
     const pagina = await this.#ingelogd();
     await pagina.goto(this.#url(`/meldingen/${encodeURIComponent(uniekId(melding))}`));
-    await pagina.getByRole('term').filter({ hasText: /^Status$/ }).or(pagina.getByRole('alert')).first().waitFor();
+    await pagina
+      .getByRole('term')
+      .filter({ hasText: /^Status$/ })
+      .or(pagina.getByRole('alert'))
+      .first()
+      .waitFor();
     return pagina;
   }
 }

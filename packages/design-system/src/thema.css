@@ -4,7 +4,7 @@
  * Een latere huisstijl is een andere waarde voor dezelfde tokens.
  */
 .uitvoeringsplatform-thema {
-  --uitvoeringsplatform-font-family: system-ui, -apple-system, "Segoe UI", sans-serif;
+  --uitvoeringsplatform-font-family: system-ui, -apple-system, 'Segoe UI', sans-serif;
   --uitvoeringsplatform-color-text: #1a1a1a;
 
   font-family: var(--uitvoeringsplatform-font-family);

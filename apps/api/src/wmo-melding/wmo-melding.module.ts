@@ -12,16 +12,26 @@ import { WerkvoorraadBekijken } from './application/werkvoorraad-bekijken.js';
 @Module({
   controllers: [WerkvoorraadController],
   providers: [
-    { provide: MeldingOpslag, useFactory: (databases: GemeenteDatabases) => new MeldingOpslag(databases), inject: [GemeenteDatabases] },
-    { provide: Audittrail, useFactory: (databases: GemeenteDatabases) => new Audittrail(databases), inject: [GemeenteDatabases] },
+    {
+      provide: MeldingOpslag,
+      useFactory: (databases: GemeenteDatabases) => new MeldingOpslag(databases),
+      inject: [GemeenteDatabases],
+    },
+    {
+      provide: Audittrail,
+      useFactory: (databases: GemeenteDatabases) => new Audittrail(databases),
+      inject: [GemeenteDatabases],
+    },
     {
       provide: WerkvoorraadBekijken,
-      useFactory: (opslag: MeldingOpslag, audit: Audittrail) => new WerkvoorraadBekijken(opslag, audit, () => vandaagInNederland()),
+      useFactory: (opslag: MeldingOpslag, audit: Audittrail) =>
+        new WerkvoorraadBekijken(opslag, audit, () => vandaagInNederland()),
       inject: [MeldingOpslag, Audittrail],
     },
     {
       provide: MeldingInzien,
-      useFactory: (opslag: MeldingOpslag, audit: Audittrail) => new MeldingInzien(opslag, audit, () => vandaagInNederland()),
+      useFactory: (opslag: MeldingOpslag, audit: Audittrail) =>
+        new MeldingInzien(opslag, audit, () => vandaagInNederland()),
       inject: [MeldingOpslag, Audittrail],
     },
     {

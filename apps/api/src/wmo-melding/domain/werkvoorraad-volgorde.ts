@@ -17,6 +17,7 @@ function vergelijk(a: string, b: string): number {
 
 export function sorteerWerkvoorraad<T extends TeSorterenMelding>(meldingen: readonly T[]): T[] {
   return [...meldingen].sort(
-    (a, b) => vergelijk(a.einddatum, b.einddatum) || vergelijk(a.meldingsdatum, b.meldingsdatum) || vergelijk(a.id, b.id),
+    (a, b) =>
+      vergelijk(a.einddatum, b.einddatum) || vergelijk(a.meldingsdatum, b.meldingsdatum) || vergelijk(a.id, b.id),
   );
 }

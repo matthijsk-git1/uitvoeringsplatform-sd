@@ -28,7 +28,9 @@ export interface TestGebruiker {
 }
 
 /** Zet per gebruiker een willekeurig wachtwoord en haalt een token op via de testclient. */
-export async function meldAan(gebruikers: readonly (readonly [realm: string, gebruiker: string])[]): Promise<Record<string, TestGebruiker>> {
+export async function meldAan(
+  gebruikers: readonly (readonly [realm: string, gebruiker: string])[],
+): Promise<Record<string, TestGebruiker>> {
   const beheer = await beheertoken();
   const kop = { authorization: `Bearer ${beheer}`, 'content-type': 'application/json' };
   const uitkomst: Record<string, TestGebruiker> = {};

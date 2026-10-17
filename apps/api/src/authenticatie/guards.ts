@@ -44,7 +44,10 @@ export class RollenGuard implements CanActivate {
 
   canActivate(context: ExecutionContext): boolean {
     if (isPubliek(this.reflector, context)) return true;
-    const vereist = this.reflector.getAllAndOverride<string[] | undefined>(ROLLEN, [context.getHandler(), context.getClass()]);
+    const vereist = this.reflector.getAllAndOverride<string[] | undefined>(ROLLEN, [
+      context.getHandler(),
+      context.getClass(),
+    ]);
     const gebruiker = context.switchToHttp().getRequest<VerzoekMetGebruiker>().gebruiker;
     if (!gebruiker) throw new UnauthorizedException();
     if (!vereist || vereist.length === 0 || !vereist.some((rol) => gebruiker.rollen.includes(rol))) {

@@ -15,14 +15,14 @@ services:
       APP_VLIETDORP_PASSWORD: ${APP_VLIETDORP_PASSWORD:?zet APP_VLIETDORP_PASSWORD in .env}
       APP_HEUVELSTAD_PASSWORD: ${APP_HEUVELSTAD_PASSWORD:?zet APP_HEUVELSTAD_PASSWORD in .env}
     ports:
-      - "127.0.0.1:5432:5432"
+      - '127.0.0.1:5432:5432'
     volumes:
       # Vanaf postgres 18 één mount op /var/lib/postgresql; de data staat in 18/docker.
       # Een mount op /var/lib/postgresql/data laat de container stoppen.
       - postgres-data:/var/lib/postgresql
       - ./init:/docker-entrypoint-initdb.d:ro
     healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER} -d beheer"]
+      test: ['CMD-SHELL', 'pg_isready -U $${POSTGRES_USER} -d beheer']
       interval: 5s
       timeout: 3s
       retries: 20
@@ -31,16 +31,16 @@ services:
     # Versie vastgelegd in ADR-0004. Tag plus digest; Dependabot houdt beide bij.
     image: quay.io/keycloak/keycloak:26.8.1@sha256:79c623a22abacf3fe6c00a5fb30f5b7843d717b234033b80995891c06116d244
     # Realm per gemeente, als code (ADR-0014). Een bestaande realm wordt niet overschreven.
-    command: ["start-dev", "--import-realm"]
+    command: ['start-dev', '--import-realm']
     volumes:
       - ./keycloak/realms:/opt/keycloak/data/import:ro
     restart: unless-stopped
     environment:
       KC_BOOTSTRAP_ADMIN_USERNAME: ${KEYCLOAK_ADMIN_USER:?zet KEYCLOAK_ADMIN_USER in .env}
       KC_BOOTSTRAP_ADMIN_PASSWORD: ${KEYCLOAK_ADMIN_PASSWORD:?zet KEYCLOAK_ADMIN_PASSWORD in .env}
-      KC_HEALTH_ENABLED: "true"
+      KC_HEALTH_ENABLED: 'true'
     ports:
-      - "127.0.0.1:8080:8080"
+      - '127.0.0.1:8080:8080'
     # Het image heeft geen curl; bash vraagt /health/ready op de managementpoort op.
     healthcheck:
       test:

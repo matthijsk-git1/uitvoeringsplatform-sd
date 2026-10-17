@@ -3,7 +3,13 @@ import { leesCookies, maakCookie, verwijderCookie } from './cookies.js';
 
 describe('cookies', () => {
   it('leest cookies uit de header, ook met spaties en een = in de waarde', () => {
-    expect(leesCookies('a=1; werkplek_sessie=abc=; b=2')).toEqual(new Map([['a', '1'], ['werkplek_sessie', 'abc='], ['b', '2']]));
+    expect(leesCookies('a=1; werkplek_sessie=abc=; b=2')).toEqual(
+      new Map([
+        ['a', '1'],
+        ['werkplek_sessie', 'abc='],
+        ['b', '2'],
+      ]),
+    );
   });
 
   it('een lege of ontbrekende header geeft geen cookies', () => {
@@ -25,6 +31,8 @@ describe('cookies', () => {
   });
 
   it('verwijdert een cookie met Max-Age=0 op hetzelfde pad', () => {
-    expect(verwijderCookie('s', { sameSite: 'Strict', pad: '/', secure: false })).toBe('s=; Path=/; Max-Age=0; HttpOnly; SameSite=Strict');
+    expect(verwijderCookie('s', { sameSite: 'Strict', pad: '/', secure: false })).toBe(
+      's=; Path=/; Max-Age=0; HttpOnly; SameSite=Strict',
+    );
   });
 });

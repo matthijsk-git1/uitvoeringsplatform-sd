@@ -38,8 +38,13 @@ let basis: string;
 
 beforeAll(async () => {
   sleutels = await maakTestSleutels(['vlietdorp', 'heuvelstad']);
-  const controle = new TokenControle(leesAuthenticatieConfiguratie({ KEYCLOAK_URL, API_AUDIENCE: AUDIENCE }, gemeenten), sleutels.bron);
-  const module = await Test.createTestingModule({ imports: [AuthenticatieModule, GezondheidModule, IkModule, TestModule] })
+  const controle = new TokenControle(
+    leesAuthenticatieConfiguratie({ KEYCLOAK_URL, API_AUDIENCE: AUDIENCE }, gemeenten),
+    sleutels.bron,
+  );
+  const module = await Test.createTestingModule({
+    imports: [AuthenticatieModule, GezondheidModule, IkModule, TestModule],
+  })
     .overrideProvider(TokenControle)
     .useValue(controle)
     .compile();

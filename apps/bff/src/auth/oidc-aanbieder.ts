@@ -71,7 +71,10 @@ export class OidcAanbieder implements Identiteitsaanbieder {
     if (!config) {
       const issuer = new URL(realm.issuer);
       // http alleen naar de eigen machine (lokale omgeving); daarbuiten altijd https.
-      const opties = issuer.protocol === 'http:' && LOOPBACK.has(issuer.hostname) ? { execute: [oidc.allowInsecureRequests] } : undefined;
+      const opties =
+        issuer.protocol === 'http:' && LOOPBACK.has(issuer.hostname)
+          ? { execute: [oidc.allowInsecureRequests] }
+          : undefined;
       config = oidc.discovery(issuer, this.configuratie.clientId, realm.clientSecret, undefined, opties);
       config.catch(() => this.#configuraties.delete(gemeente));
       this.#configuraties.set(gemeente, config);

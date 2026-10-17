@@ -20,7 +20,11 @@ export class MeldingInzien {
     private readonly vandaag: () => Kalenderdatum,
   ) {}
 
-  async inzien(consulent: Consulent, id: string, peildatum: Kalenderdatum = this.vandaag()): Promise<WerkvoorraadRegel> {
+  async inzien(
+    consulent: Consulent,
+    id: string,
+    peildatum: Kalenderdatum = this.vandaag(),
+  ): Promise<WerkvoorraadRegel> {
     const melding = await this.lezer.haal(consulent.gemeente, id);
     const toegestaan = melding !== undefined && melding.toegewezenAan === consulent.id;
 

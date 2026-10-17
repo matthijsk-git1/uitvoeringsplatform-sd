@@ -52,6 +52,8 @@ export function sorteer(regels: readonly WerkvoorraadRegel[]): WerkvoorraadRegel
   const zonderEinde = regels.filter((r) => r.einddatum === null);
   return [
     ...sorteerWerkvoorraad(metEinde),
-    ...[...zonderEinde].sort((a, b) => (a.meldingsdatum < b.meldingsdatum ? -1 : a.meldingsdatum > b.meldingsdatum ? 1 : a.id < b.id ? -1 : 1)),
+    ...[...zonderEinde].sort((a, b) =>
+      a.meldingsdatum < b.meldingsdatum ? -1 : a.meldingsdatum > b.meldingsdatum ? 1 : a.id < b.id ? -1 : 1,
+    ),
   ];
 }

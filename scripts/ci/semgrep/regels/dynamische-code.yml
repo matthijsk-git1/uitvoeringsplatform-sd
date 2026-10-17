@@ -10,7 +10,7 @@ rules:
       - pattern: new Function(...)
     paths:
       include:
-        - "/apps/**"
+        - '/apps/**'
   - id: geen-shell-vanuit-de-apps
     languages: [typescript, javascript]
     severity: ERROR
@@ -21,4 +21,4 @@ rules:
     pattern-regex: (from\s+|require\(\s*)['"](node:)?child_process['"]
     paths:
       include:
-        - "/apps/**"
+        - '/apps/**'

@@ -104,6 +104,14 @@ browserdriver voor de acceptatietests (ADR-0006); die volgen op deze ADR.
   rollen uit tokens; dat blijft op één plek (ADR-0014).
 - `http` naar Keycloak alleen op de eigen machine (`127.0.0.1`, `localhost`); daarbuiten eist
   `openid-client` https.
+- `/api/*` (proxy): het pad gaat letterlijk achter `API_URL` en de BFF controleert daarna dat
+  de origin die van de API is, zodat `//andere-host` de host niet kan vervangen. Naar de API
+  gaan alleen `accept`, `accept-language` en `content-type`, plus het bearer-token uit de
+  sessie; terug naar de browser alleen `content-type` en de status. Een lichaam alleen als
+  JSON [P]: de API kent geen andere invoer. Antwoordt de API niet binnen 10 seconden, dan 504;
+  is ze onbereikbaar, dan 502.
+- Auth en proxy delen één set afhankelijkheden, dus één sessieopslag; de test van de proxy
+  loopt via de `AppModule` om juist die bedrading te bewaken.
 
 ## Gevolgen
 

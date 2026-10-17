@@ -34,4 +34,4 @@ export interface Api {
 export const AANBIEDER = Symbol('Identiteitsaanbieder');
 export const API = Symbol('Api');
 export const OPSLAG = Symbol('SessieOpslag');
-export const KLOK = Symbol('Klok');
+export const SESSIES = Symbol('SessieService');

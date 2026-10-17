@@ -1,0 +1,195 @@
+import 'reflect-metadata';
+import { createServer, type IncomingHttpHeaders, type Server } from 'node:http';
+import type { AddressInfo } from 'node:net';
+import type { INestApplication } from '@nestjs/common';
+import { Test } from '@nestjs/testing';
+import { afterEach, describe, expect, it } from 'vitest';
+import { pasInstellingenToe } from '../app-instellingen.js';
+import { leesConfiguratie } from '../configuratie.js';
+import { AppModule } from '../app.module.js';
+import type { Api, Identiteitsaanbieder, Inlog, Tokens } from '../auth/poorten.js';
+
+const MINUUT = 60_000;
+
+interface Ontvangen {
+  methode: string;
+  pad: string;
+  headers: IncomingHttpHeaders;
+  lichaam: string;
+}
+
+/** Een echte HTTP-server als nep-API: laat zien wat er werkelijk aankomt. */
+async function nepApi(antwoord: (o: Ontvangen) => { status: number; lichaam?: unknown; headers?: Record<string, string> }) {
+  const ontvangen: Ontvangen[] = [];
+  const server: Server = createServer((verzoek, res) => {
+    let lichaam = '';
+    verzoek.on('data', (deel: Buffer) => (lichaam += deel.toString()));
+    verzoek.on('end', () => {
+      const o = { methode: verzoek.method ?? '', pad: verzoek.url ?? '', headers: verzoek.headers, lichaam };
+      ontvangen.push(o);
+      const { status, lichaam: uit, headers } = antwoord(o);
+      res.writeHead(status, { 'content-type': 'application/json', ...headers });
+      res.end(uit === undefined ? '' : JSON.stringify(uit));
+    });
+  });
+  await new Promise<void>((klaar) => server.listen(0, '127.0.0.1', klaar));
+  return { server, ontvangen, url: `http://127.0.0.1:${(server.address() as AddressInfo).port}` };
+}
+
+class NepAanbieder implements Identiteitsaanbieder {
+  readonly verversingen: string[] = [];
+  constructor(private readonly nu: () => number) {}
+  async nieuweInlog(gemeente: string): Promise<{ url: URL; inlog: Inlog }> {
+    return { url: new URL('http://127.0.0.1:8080/auth'), inlog: { gemeente, state: 's', nonce: 'n', codeVerifier: 'v' } };
+  }
+  async wisselCode(): Promise<Tokens> {
+    return { accessToken: 'toegang-1', verlooptOp: this.nu() + 5 * MINUUT, refreshToken: 'ververs-1', idToken: 'id-1' };
+  }
+  async ververs(_gemeente: string, refreshToken: string): Promise<Tokens> {
+    this.verversingen.push(refreshToken);
+    return { accessToken: 'toegang-2', verlooptOp: this.nu() + 5 * MINUUT, refreshToken: 'ververs-2' };
+  }
+  async uitlogUrl(): Promise<URL> {
+    return new URL('http://127.0.0.1:8080/logout');
+  }
+}
+
+const geenIk: Api = { ik: async () => ({ status: 500 }) };
+
+let app: INestApplication | undefined;
+let api: Server | undefined;
+afterEach(async () => {
+  await app?.close();
+  api?.close();
+  app = undefined;
+  api = undefined;
+});
+
+async function opzet(antwoord: Parameters<typeof nepApi>[0] = () => ({ status: 200, lichaam: { ok: true } })) {
+  const nep = await nepApi(antwoord);
+  api = nep.server;
+  let nu = 1_000_000;
+  const klok = () => nu;
+  const aanbieder = new NepAanbieder(klok);
+  const configuratie = leesConfiguratie({
+    GEMEENTEN: 'vlietdorp',
+    KEYCLOAK_URL: 'http://127.0.0.1:8080',
+    API_URL: nep.url,
+    WERKPLEK_URL: 'http://localhost:5173',
+    WERKPLEK_CLIENT_SECRET_VLIETDORP: 'geheim',
+  });
+  // Geen eigen opslag: de standaardopslag uit de AppModule moet voor auth en proxy dezelfde zijn.
+  const vervangingen = { aanbieder, api: geenIk, klok };
+  const module = await Test.createTestingModule({
+    // Via de AppModule: zo test dit ook dat auth en proxy dezelfde sessieopslag delen.
+    imports: [AppModule.met(configuratie, vervangingen)],
+  }).compile();
+  app = module.createNestApplication({ logger: false });
+  pasInstellingenToe(app);
+  await app.listen(0, '127.0.0.1');
+  const basis = await app.getUrl();
+  const vraag = (pad: string, init: RequestInit = {}) => fetch(`${basis}${pad}`, { redirect: 'manual', ...init });
+
+  // Inloggen met de nep-aanbieder.
+  const start = await vraag('/auth/inloggen/vlietdorp');
+  const inlog = start.headers.getSetCookie()[0]?.split(';')[0] ?? '';
+  const terug = await vraag('/auth/terug?code=c&state=s', { headers: { cookie: inlog } });
+  const sessie = terug.headers.getSetCookie().find((c) => c.startsWith('werkplek_sessie='))?.split(';')[0] ?? '';
+
+  return { vraag, sessie, ontvangen: nep.ontvangen, aanbieder, verstrijk: (ms: number) => void (nu += ms) };
+}
+
+describe('/api/* naar de API (ADR-0018)', () => {
+  it('GET zet pad en query door, met het bearer-token uit de sessie', async () => {
+    const { vraag, sessie, ontvangen } = await opzet(() => ({ status: 200, lichaam: { meldingen: [] } }));
+    const antwoord = await vraag('/api/werkvoorraad?peildatum=2026-11-16', { headers: { cookie: sessie } });
+
+    expect(antwoord.status).toBe(200);
+    expect(await antwoord.json()).toEqual({ meldingen: [] });
+    expect(ontvangen).toHaveLength(1);
+    expect(ontvangen[0]).toMatchObject({ methode: 'GET', pad: '/werkvoorraad?peildatum=2026-11-16' });
+    expect(ontvangen[0]?.headers['authorization']).toBe('Bearer toegang-1');
+  });
+
+  it('stuurt geen cookie, CSRF-header of eigen Authorization van de browser door', async () => {
+    const { vraag, sessie, ontvangen } = await opzet();
+    await vraag('/api/ik', { headers: { cookie: `${sessie}; ander=x`, authorization: 'Bearer van-de-browser', 'x-werkplek': '1' } });
+
+    const headers = ontvangen[0]?.headers ?? {};
+    expect(headers['cookie']).toBeUndefined();
+    expect(headers['x-werkplek']).toBeUndefined();
+    expect(headers['authorization']).toBe('Bearer toegang-1');
+  });
+
+  it('zonder sessie: 401, en de API wordt niet aangeroepen', async () => {
+    const { vraag, ontvangen } = await opzet();
+
+    expect((await vraag('/api/werkvoorraad')).status).toBe(401);
+    expect(ontvangen).toEqual([]);
+  });
+
+  it('POST zonder de CSRF-header: 403, en de API wordt niet aangeroepen', async () => {
+    const { vraag, sessie, ontvangen } = await opzet();
+
+    expect((await vraag('/api/meldingen/M-1/oppakken', { method: 'POST', headers: { cookie: sessie } })).status).toBe(403);
+    expect(ontvangen).toEqual([]);
+  });
+
+  it('POST met de CSRF-header: doorgezet, ook met een JSON-lichaam', async () => {
+    const { vraag, sessie, ontvangen } = await opzet(() => ({ status: 200, lichaam: { id: 'M-1', status: 'in behandeling' } }));
+    const antwoord = await vraag('/api/meldingen/M-1/oppakken', {
+      method: 'POST',
+      headers: { cookie: sessie, 'x-werkplek': '1', 'content-type': 'application/json' },
+      body: JSON.stringify({ reden: 'x' }),
+    });
+
+    expect(antwoord.status).toBe(200);
+    expect(await antwoord.json()).toEqual({ id: 'M-1', status: 'in behandeling' });
+    expect(ontvangen[0]).toMatchObject({ methode: 'POST', pad: '/meldingen/M-1/oppakken', lichaam: '{"reden":"x"}' });
+  });
+
+  it('statuscodes van de API komen ongewijzigd terug (404, 409)', async () => {
+    const { vraag, sessie } = await opzet((o) =>
+      o.pad.startsWith('/meldingen/M-5') ? { status: 409, lichaam: { message: 'afgerond' } } : { status: 404 },
+    );
+
+    expect((await vraag('/api/meldingen/onbekend', { headers: { cookie: sessie } })).status).toBe(404);
+    const conflict = await vraag('/api/meldingen/M-5/oppakken', { method: 'POST', headers: { cookie: sessie, 'x-werkplek': '1' } });
+    expect(conflict.status).toBe(409);
+    expect(await conflict.json()).toEqual({ message: 'afgerond' });
+  });
+
+  it('geeft geen Set-Cookie of andere headers van de API door, alleen het content-type', async () => {
+    const { vraag, sessie } = await opzet(() => ({ status: 200, lichaam: {}, headers: { 'set-cookie': 'api=1', 'x-intern': 'geheim' } }));
+    const antwoord = await vraag('/api/ik', { headers: { cookie: sessie } });
+
+    expect(antwoord.headers.getSetCookie()).toEqual([]);
+    expect(antwoord.headers.get('x-intern')).toBeNull();
+    expect(antwoord.headers.get('content-type')).toContain('application/json');
+  });
+
+  it('een pad als //andere-host blijft op de API', async () => {
+    const { vraag, sessie, ontvangen } = await opzet();
+    await vraag('/api//evil.example/x', { headers: { cookie: sessie } });
+
+    expect(ontvangen).toHaveLength(1);
+    expect(ontvangen[0]?.pad).toBe('//evil.example/x');
+  });
+
+  it('een bijna verlopen access-token wordt eerst ververst', async () => {
+    const { vraag, sessie, ontvangen, aanbieder, verstrijk } = await opzet();
+    verstrijk(5 * MINUUT - 10_000);
+    await vraag('/api/ik', { headers: { cookie: sessie } });
+
+    expect(aanbieder.verversingen).toEqual(['ververs-1']);
+    expect(ontvangen[0]?.headers['authorization']).toBe('Bearer toegang-2');
+  });
+
+  it('antwoordt de API niet, dan 502', async () => {
+    const { vraag, sessie } = await opzet();
+    api?.close();
+    api?.closeAllConnections();
+
+    expect((await vraag('/api/ik', { headers: { cookie: sessie } })).status).toBe(502);
+  });
+});

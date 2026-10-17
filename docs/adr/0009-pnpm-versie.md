@@ -3,6 +3,7 @@
 - Status: besloten
 - Datum: 2026-10-16
 - Beslisser: Matthijs
+- Herzien: 2026-10-17, `minimumReleaseAge` streng en Dependabot-cooldown 7 dagen (zie Gevolgen)
 
 ## Context
 
@@ -72,6 +73,16 @@ Upgrade-afspraak [P]:
   in `dependabot.yml`, zodat dit niet stilletjes verandert als GitHub de standaard aanpast
   [P]. Een security-update naar een pakketversie van minder dan een dag oud kan nog steeds
   in CI falen [A]; dan gebruiken we per geval `minimumReleaseAgeExclude` [P].
+- Herziening 2026-10-17 (Matthijs), na de eerste SAST-scan (ADR-0017):
+  - De standaard van 1440 minuten is soepel: als geen versie in het gevraagde bereik oud
+    genoeg is, neemt pnpm toch een nieuwere. Zet je `minimumReleaseAge` expliciet, dan gaat
+    `minimumReleaseAgeStrict` aan en faalt de installatie in dat geval [F] (pnpm-documentatie,
+    dependency resolution). We zetten `minimumReleaseAge: 1440` expliciet in
+    `pnpm-workspace.yaml`: streng, 1 dag. Een verse security-update krijgt per geval een
+    `minimumReleaseAgeExclude` met reden [P].
+  - De cooldown van Dependabot is 7 dagen voor alle ecosystemen (npm, GitHub Actions en de
+    docker-compose-mappen). Dat vertraagt alleen gewone versie-updates; security-updates
+    komen direct [F]. Een week geeft meer tijd om een kwaadaardige versie te ontdekken [A].
 - [Q] Een niet-officiele bron meldt dat een Dependabot-groep met `patterns: ["*"]` de
   cooldown omzeilt. Onze groep gebruikt `update-types` en geen `patterns`; we weten niet of
   die er ook onder valt.

@@ -74,6 +74,8 @@ TypeScript strict; geen `any` zonder reden in een commentaar.
   `GET /meldingen/:id` (consulent, alleen toegewezen meldingen, 404 bij weigeren, audit per
   melding; optioneel `?peildatum=JJJJ-MM-DD`, ADR-0015); `POST /meldingen/:id/oppakken`
   (consulent, R-004; 404 zonder toewijzing, 409 als de melding niet meer kan worden opgepakt)
+- `bash scripts/ci/sast.sh`: SAST met Semgrep CE (ADR-0017, CI-job `sast`); faalt op ernst
+  ERROR, HIGH of CRITICAL; eigen regels in `scripts/ci/semgrep/regels/`; vereist Docker en jq
 - `pnpm --filter @uitvoeringsplatform/werkplek dev`: werkplek in de Vite-devserver
 - Dependencies toevoegen met pnpm 12.11.2 zelf, niet via de versiewissel (LES-0002)
 

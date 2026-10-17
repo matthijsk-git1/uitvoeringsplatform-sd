@@ -1,0 +1,24 @@
+rules:
+  - id: geen-dynamische-code
+    languages: [typescript, javascript]
+    severity: ERROR
+    message: >-
+      eval en new Function voeren tekst uit als code. De apps hebben dat nooit nodig; met
+      invoer van buiten is het code-injectie.
+    pattern-either:
+      - pattern: eval(...)
+      - pattern: new Function(...)
+    paths:
+      include:
+        - "/apps/**"
+  - id: geen-shell-vanuit-de-apps
+    languages: [typescript, javascript]
+    severity: ERROR
+    message: >-
+      De API en de werkplek starten geen processen. child_process met invoer van buiten is
+      commando-injectie; de Registry-regels zien NestJS-invoer niet als bron (ADR-0017).
+    # Een regex, zodat elke importvorm meetelt (default, benoemd, namespace, require).
+    pattern-regex: (from\s+|require\(\s*)['"](node:)?child_process['"]
+    paths:
+      include:
+        - "/apps/**"

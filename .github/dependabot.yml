@@ -31,3 +31,8 @@ updates:
     directory: /scripts/ci/trivy
     schedule:
       interval: weekly
+  # Het Semgrep-image voor de job sast (scripts/ci/sast.sh, ADR-0017).
+  - package-ecosystem: docker-compose
+    directory: /scripts/ci/semgrep
+    schedule:
+      interval: weekly

@@ -1,0 +1,39 @@
+# Het lokale kind-cluster (ADR-0021). Van buiten bereikbaar via de poorten die kind doorzet
+# (NodePort): de werkplek op localhost:5173, dezelfde origin als de devserver, zodat de
+# redirect-URI in de realms klopt; Keycloak op poort 8080.
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+
+resources:
+  - ../../base
+
+configMapGenerator:
+  - name: platform
+    behavior: merge
+    literals:
+      # Eén hostnaam voor Keycloak, binnen en buiten het cluster: de issuer in de tokens moet
+      # gelijk zijn aan wat API en BFF verwachten (ADR-0021).
+      - KEYCLOAK_URL=http://keycloak.localhost:8080
+      - WERKPLEK_URL=http://localhost:5173
+
+patches:
+  - target:
+      kind: Service
+      name: werkplek
+    patch: |-
+      - op: add
+        path: /spec/type
+        value: NodePort
+      - op: add
+        path: /spec/ports/0/nodePort
+        value: 30173
+  - target:
+      kind: Service
+      name: keycloak
+    patch: |-
+      - op: add
+        path: /spec/type
+        value: NodePort
+      - op: add
+        path: /spec/ports/0/nodePort
+        value: 30080

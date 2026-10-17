@@ -22,6 +22,9 @@ node scripts/ci/test-lintregel.mjs
 stap "Realm-exports (dreigingsmodel M1 en M2)"
 node scripts/ci/controleer-realms.mjs
 
+stap "Images in infra/k8s gelijk aan compose (ADR-0021)"
+node scripts/ci/controleer-k8s-images.mjs
+
 stap "Dekking van de scenario's"
 node tests/controleer-scenarios.ts
 

@@ -40,6 +40,15 @@ updates:
     # Zelfde wachttijd als npm (ADR-0009).
     cooldown:
       default-days: 7
+    ignore:
+      # Bouwen met dezelfde Node als de runtime (distroless nodejs24) en .nvmrc (24). Ophogen
+      # samen met .nvmrc en het distroless-image.
+      - dependency-name: node
+        versions: ['>=25.0.0']
+      # Alleen de stable-lijn van nginx (even minor). 1.31 is mainline; ophogen naar 1.32 met de
+      # hand zodra die stable is.
+      - dependency-name: nginxinc/nginx-unprivileged
+        versions: ['>=1.31.0']
   # Het Trivy-image voor de job kwetsbaarheden (scripts/ci/kwetsbaarheden.sh).
   - package-ecosystem: docker-compose
     directory: /scripts/ci/trivy

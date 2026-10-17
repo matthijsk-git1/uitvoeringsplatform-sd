@@ -24,3 +24,4 @@ op basis van `0000-sjabloon.md`. Status: voorgesteld, besloten of vervangen.
 | [0017](0017-sast.md) | SAST: Semgrep CE in een container | besloten |
 | [0018](0018-inloggen-werkplek.md) | Inloggen in de werkplek: backend-for-frontend | besloten |
 | [0019](0019-formatter.md) | Formatter voor de code: Prettier | besloten |
+| [0020](0020-autorisatie-teamleider.md) | Autorisatie teamleider: teams in de gemeentedatabase, 404 bij elke weigering op een melding | voorgesteld |

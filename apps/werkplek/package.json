@@ -10,11 +10,16 @@
     "test": "vitest run"
   },
   "dependencies": {
+    "@nl-design-system-candidate/button-css": "^2.0.0",
+    "@nl-design-system-candidate/button-react": "^1.1.0",
+    "@nl-design-system-candidate/data-badge-react": "^1.1.8",
     "@nl-design-system-candidate/heading-react": "^1.1.8",
+    "@nl-design-system-candidate/link-react": "^1.1.9",
     "@nl-design-system-candidate/paragraph-react": "^2.2.3",
     "@uitvoeringsplatform/design-system": "workspace:*",
     "react": "^19.3.1",
-    "react-dom": "^19.3.1"
+    "react-dom": "^19.3.1",
+    "zod": "^4.6.7"
   },
   "devDependencies": {
     "@testing-library/dom": "^10.4.2",

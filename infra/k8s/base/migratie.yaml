@@ -1,0 +1,49 @@
+# Migraties per gemeente als beheerrol (ADR-0012), met het image van de API. Postgres hoeft
+# nog niet klaar te zijn: een mislukte poging komt terug via backoffLimit.
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: migratie
+  annotations:
+    # Een Job is onveranderlijk; bij een nieuw image vervangt Flux hem en draait hij opnieuw.
+    kustomize.toolkit.fluxcd.io/force: enabled
+spec:
+  backoffLimit: 10
+  template:
+    metadata:
+      labels:
+        app.kubernetes.io/name: migratie
+    spec:
+      restartPolicy: Never
+      automountServiceAccountToken: false
+      # Geen *_PORT en *_SERVICE_HOST per Service in de omgeving: BFF_PORT zou dan tcp://... zijn.
+      enableServiceLinks: false
+      securityContext:
+        runAsNonRoot: true
+        # nonroot uit het distroless-image.
+        runAsUser: 65532
+        runAsGroup: 65532
+        seccompProfile:
+          type: RuntimeDefault
+      containers:
+        - name: migratie
+          image: uitvoeringsplatform/api:lokaal
+          args: ['dist/database/migreer-cli.js']
+          envFrom:
+            - configMapRef:
+                name: platform
+            - secretRef:
+                name: postgres-beheer
+            - secretRef:
+                name: database-gemeenten
+          resources:
+            requests:
+              cpu: 50m
+              memory: 64Mi
+            limits:
+              memory: 256Mi
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop: [ALL]

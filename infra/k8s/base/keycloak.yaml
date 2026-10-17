@@ -1,0 +1,133 @@
+# Keycloak met een realm per gemeente als code (ADR-0004, ADR-0014). Net als in compose in
+# dev-modus met een eigen opslag in de pod: wegwerp, bij een herstart opnieuw geïmporteerd.
+apiVersion: v1
+kind: Service
+metadata:
+  name: keycloak
+spec:
+  selector:
+    app.kubernetes.io/name: keycloak
+  ports:
+    - name: http
+      port: 8080
+      targetPort: http
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: keycloak
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: keycloak
+  template:
+    metadata:
+      labels:
+        app.kubernetes.io/name: keycloak
+    spec:
+      automountServiceAccountToken: false
+      # Geen *_PORT en *_SERVICE_HOST per Service in de omgeving: BFF_PORT zou dan tcp://... zijn.
+      enableServiceLinks: false
+      securityContext:
+        runAsNonRoot: true
+        # De gebruiker keycloak uit het image.
+        runAsUser: 1000
+        runAsGroup: 1000
+        fsGroup: 1000
+        seccompProfile:
+          type: RuntimeDefault
+      # In dev-modus bouwt Keycloak bij de start opnieuw naar lib/quarkus. Met een alleen-lezen
+      # root-bestandssysteem gebeurt dat in een kopie op een eigen volume.
+      initContainers:
+        - name: quarkus-kopie
+          image: quay.io/keycloak/keycloak:26.8.1@sha256:79c623a22abacf3fe6c00a5fb30f5b7843d717b234033b80995891c06116d244
+          command: ['bash', '-c', 'cp -r /opt/keycloak/lib/quarkus/. /kopie/']
+          resources:
+            requests:
+              cpu: 50m
+              memory: 32Mi
+            limits:
+              memory: 64Mi
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop: [ALL]
+          volumeMounts:
+            - name: quarkus
+              mountPath: /kopie
+      containers:
+        - name: keycloak
+          # Gelijk aan infra/compose/docker-compose.yml (bewaakt door
+          # scripts/ci/controleer-k8s-images.mjs); Dependabot werkt het daar bij.
+          image: quay.io/keycloak/keycloak:26.8.1@sha256:79c623a22abacf3fe6c00a5fb30f5b7843d717b234033b80995891c06116d244
+          args: ['start-dev', '--import-realm']
+          env:
+            - name: KC_BOOTSTRAP_ADMIN_USERNAME
+              valueFrom:
+                secretKeyRef:
+                  name: keycloak-beheer
+                  key: KEYCLOAK_ADMIN_USER
+            - name: KC_BOOTSTRAP_ADMIN_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: keycloak-beheer
+                  key: KEYCLOAK_ADMIN_PASSWORD
+            - name: KC_HEALTH_ENABLED
+              value: 'true'
+            # Heap begrensd binnen de limiet van de container; de rest is voor metaspace en threads.
+            - name: JAVA_OPTS_KC_HEAP
+              value: '-XX:MaxRAMPercentage=50 -XX:InitialRAMPercentage=25'
+          ports:
+            - name: http
+              containerPort: 8080
+            - name: beheer
+              containerPort: 9000
+          startupProbe:
+            httpGet:
+              path: /health/started
+              port: beheer
+            periodSeconds: 5
+            failureThreshold: 60
+          readinessProbe:
+            httpGet:
+              path: /health/ready
+              port: beheer
+            periodSeconds: 5
+          livenessProbe:
+            httpGet:
+              path: /health/live
+              port: beheer
+            periodSeconds: 10
+          resources:
+            requests:
+              cpu: 250m
+              memory: 768Mi
+            limits:
+              memory: 1Gi
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop: [ALL]
+          volumeMounts:
+            - name: data
+              mountPath: /opt/keycloak/data
+            - name: realms
+              mountPath: /opt/keycloak/data/import
+              readOnly: true
+            - name: quarkus
+              mountPath: /opt/keycloak/lib/quarkus
+            - name: tmp
+              mountPath: /tmp
+      volumes:
+        - name: quarkus
+          emptyDir: {}
+        - name: data
+          emptyDir: {}
+        - name: realms
+          configMap:
+            name: keycloak-realms
+        - name: tmp
+          emptyDir: {}

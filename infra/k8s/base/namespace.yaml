@@ -1,0 +1,8 @@
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: uitvoeringsplatform
+  labels:
+    # Pods die meer vragen dan het profiel restricted, start Kubernetes niet.
+    pod-security.kubernetes.io/enforce: restricted
+    pod-security.kubernetes.io/enforce-version: latest

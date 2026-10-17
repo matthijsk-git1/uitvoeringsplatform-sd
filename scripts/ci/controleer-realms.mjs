@@ -1,8 +1,8 @@
-// Bewaakt de realm-exports in infra/compose/keycloak/realms (dreigingsmodel M1 en M2). Die gaan
+// Bewaakt de realm-exports in infra/keycloak/realms (dreigingsmodel M1 en M2). Die gaan
 // straks mee naar elke omgeving; wat alleen voor tests is, hoort er niet in. Draait in pnpm controle.
 import { readdirSync, readFileSync } from 'node:fs';
 
-const map = new URL('../../infra/compose/keycloak/realms/', import.meta.url);
+const map = new URL('../../infra/keycloak/realms/', import.meta.url);
 const fouten = [];
 const bestanden = readdirSync(map).filter((naam) => naam.endsWith('.json'));
 

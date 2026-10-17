@@ -30,10 +30,11 @@ services:
   keycloak:
     # Versie vastgelegd in ADR-0004. Tag plus digest; Dependabot houdt beide bij.
     image: quay.io/keycloak/keycloak:26.8.1@sha256:79c623a22abacf3fe6c00a5fb30f5b7843d717b234033b80995891c06116d244
-    # Realm per gemeente, als code (ADR-0014). Een bestaande realm wordt niet overschreven.
+    # Realm per gemeente, als code (ADR-0014), gedeeld met infra/k8s (ADR-0021). Een bestaande
+    # realm wordt niet overschreven.
     command: ['start-dev', '--import-realm']
     volumes:
-      - ./keycloak/realms:/opt/keycloak/data/import:ro
+      - ../keycloak/realms:/opt/keycloak/data/import:ro
     restart: unless-stopped
     environment:
       KC_BOOTSTRAP_ADMIN_USERNAME: ${KEYCLOAK_ADMIN_USER:?zet KEYCLOAK_ADMIN_USER in .env}

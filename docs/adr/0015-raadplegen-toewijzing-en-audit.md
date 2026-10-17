@@ -50,5 +50,6 @@ expliciet meegegeven".
 - Negatief: een 404 maakt het voor een consulent niet zichtbaar dat een melding wel bestaat
   maar bij een collega ligt.
 - Negatief: een audit per melding geeft veel regels bij grote werkvoorraden [A].
-- [Q] De werkvoorraad van een team (teamleider) volgt, als er een team in het model is.
+- De werkvoorraad van een team en 404 met auditregel ook bij een verkeerde rol: voorgesteld in
+  ADR-0020.
 - Omkeerbaarheid: hoog; de keuzes zitten in de use cases en de controller.

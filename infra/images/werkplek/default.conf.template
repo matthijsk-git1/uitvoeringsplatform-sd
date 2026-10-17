@@ -1,13 +1,19 @@
 # Werkplek achter nginx (ADR-0021, ADR-0022). Eén origin zoals de Vite-devserver (ADR-0018):
 # de build komt van hier, /auth en /api gaan door naar de BFF. ${BFF_URL} vult het
 # entrypoint van het image bij de start in.
+# Alleen https (TLS aan de rand, M5); certificaat en sleutel komen uit een Secret.
 server {
-    listen 8080;
+    listen 8443 ssl;
     server_name _;
     server_tokens off;
 
+    ssl_certificate /etc/nginx/tls/tls.crt;
+    ssl_certificate_key /etc/nginx/tls/tls.key;
+    ssl_protocols TLSv1.2 TLSv1.3;
+
     # Securityheaders (dreigingsmodel M3). Alleen op serverniveau: een add_header in een
     # location zou deze allemaal wegnemen. De werkplek laadt alleen eigen scripts en CSS.
+    # Geen HSTS: op localhost zou de browser dat ook afdwingen voor andere lokale diensten.
     add_header Content-Security-Policy "default-src 'self'; base-uri 'self'; object-src 'none'; form-action 'self'; frame-ancestors 'none'" always;
     add_header X-Content-Type-Options "nosniff" always;
     add_header Referrer-Policy "no-referrer" always;

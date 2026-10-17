@@ -1,5 +1,8 @@
 # Keycloak met een realm per gemeente als code (ADR-0004, ADR-0014). Net als in compose in
 # dev-modus met een eigen opslag in de pod: wegwerp, bij een herstart opnieuw geïmporteerd.
+# https met het certificaat uit het Secret keycloak-tls: de browser logt hier in en de BFF praat
+# alleen via https met Keycloak (oidc-aanbieder.ts). In dev-modus luistert Keycloak ook op http
+# (8080, ook met --http-enabled=false); de Service en de NetworkPolicy laten alleen 8443 door.
 apiVersion: v1
 kind: Service
 metadata:
@@ -8,9 +11,9 @@ spec:
   selector:
     app.kubernetes.io/name: keycloak
   ports:
-    - name: http
-      port: 8080
-      targetPort: http
+    - name: https
+      port: 8443
+      targetPort: https
 ---
 apiVersion: apps/v1
 kind: Deployment
@@ -76,29 +79,36 @@ spec:
                   key: KEYCLOAK_ADMIN_PASSWORD
             - name: KC_HEALTH_ENABLED
               value: 'true'
+            - name: KC_HTTPS_CERTIFICATE_FILE
+              value: /opt/keycloak/conf/tls/tls.crt
+            - name: KC_HTTPS_CERTIFICATE_KEY_FILE
+              value: /opt/keycloak/conf/tls/tls.key
             # Heap begrensd binnen de limiet van de container; de rest is voor metaspace en threads.
             - name: JAVA_OPTS_KC_HEAP
               value: '-XX:MaxRAMPercentage=50 -XX:InitialRAMPercentage=25'
           ports:
-            - name: http
-              containerPort: 8080
+            - name: https
+              containerPort: 8443
             - name: beheer
               containerPort: 9000
           startupProbe:
             httpGet:
               path: /health/started
               port: beheer
+              scheme: HTTPS
             periodSeconds: 5
             failureThreshold: 60
           readinessProbe:
             httpGet:
               path: /health/ready
               port: beheer
+              scheme: HTTPS
             periodSeconds: 5
           livenessProbe:
             httpGet:
               path: /health/live
               port: beheer
+              scheme: HTTPS
             periodSeconds: 10
           resources:
             requests:
@@ -119,11 +129,17 @@ spec:
               readOnly: true
             - name: quarkus
               mountPath: /opt/keycloak/lib/quarkus
+            - name: tls
+              mountPath: /opt/keycloak/conf/tls
+              readOnly: true
             - name: tmp
               mountPath: /tmp
       volumes:
         - name: quarkus
           emptyDir: {}
+        - name: tls
+          secret:
+            secretName: keycloak-tls
         - name: data
           emptyDir: {}
         - name: realms

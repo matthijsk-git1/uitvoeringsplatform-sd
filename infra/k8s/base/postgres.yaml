@@ -1,5 +1,6 @@
 # Postgres met een database en app-rol per gemeente (ADR-0003, ADR-0012). Het init-script is
-# hetzelfde als in compose en draait eenmalig bij een leeg volume.
+# hetzelfde als in compose en draait eenmalig bij een leeg volume. Verbindingen over het netwerk
+# alleen met TLS (pg_hba.conf, M5), met het certificaat uit het Secret postgres-tls.
 apiVersion: v1
 kind: Service
 metadata:
@@ -43,6 +44,15 @@ spec:
           # Gelijk aan infra/compose/docker-compose.yml (bewaakt door
           # scripts/ci/controleer-k8s-images.mjs); Dependabot werkt het daar bij.
           image: postgres:18.6@sha256:74935e72241653ca55e0414067e6d8763aceb8a810eb51b452253ec3dcfc4336
+          args:
+            - -c
+            - ssl=on
+            - -c
+            - ssl_cert_file=/etc/postgresql/tls/tls.crt
+            - -c
+            - ssl_key_file=/etc/postgresql/tls/tls.key
+            - -c
+            - hba_file=/etc/postgresql/hba/pg_hba.conf
           env:
             - name: POSTGRES_USER
               valueFrom:
@@ -94,7 +104,22 @@ spec:
               mountPath: /var/run/postgresql
             - name: tmp
               mountPath: /tmp
+            - name: tls
+              mountPath: /etc/postgresql/tls
+              readOnly: true
+            - name: hba
+              mountPath: /etc/postgresql/hba
+              readOnly: true
       volumes:
+        - name: tls
+          secret:
+            secretName: postgres-tls
+            # Postgres eist een sleutel die niet voor iedereen leesbaar is: eigenaar root, groep
+            # postgres (fsGroup), 0640.
+            defaultMode: 0640
+        - name: hba
+          configMap:
+            name: postgres-hba
         - name: init
           configMap:
             name: postgres-init

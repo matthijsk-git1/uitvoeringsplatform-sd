@@ -42,7 +42,7 @@ spec:
   policyTypes: [Ingress, Egress]
   ingress:
     - ports:
-        - port: 8080
+        - port: 8443
   egress:
     - to:
         - podSelector:
@@ -79,7 +79,7 @@ spec:
             matchLabels:
               app.kubernetes.io/name: keycloak
       ports:
-        - port: 8080
+        - port: 8443
 ---
 apiVersion: networking.k8s.io/v1
 kind: NetworkPolicy
@@ -110,7 +110,7 @@ spec:
             matchLabels:
               app.kubernetes.io/name: keycloak
       ports:
-        - port: 8080
+        - port: 8443
 ---
 apiVersion: networking.k8s.io/v1
 kind: NetworkPolicy
@@ -150,7 +150,7 @@ spec:
         - port: 5432
 ---
 # Keycloak: de browser van buiten (inloggen), de BFF (tokens) en de API (sleutels). Alleen de
-# HTTP-poort; de beheerpoort 9000 is voor de probes van de kubelet.
+# https-poort; de beheerpoort 9000 is voor de probes van de kubelet.
 apiVersion: networking.k8s.io/v1
 kind: NetworkPolicy
 metadata:
@@ -162,4 +162,4 @@ spec:
   policyTypes: [Ingress]
   ingress:
     - ports:
-        - port: 8080
+        - port: 8443

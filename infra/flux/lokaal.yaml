@@ -1,0 +1,42 @@
+# Flux in het lokale kind-cluster, variant 1 (ADR-0021): het OCI-artefact met infra/ uit de
+# lokale registry. scripts/cluster/op.sh vult de variabelen in met `flux envsubst --strict`: de
+# tag van het artefact en de digests van de images die het net heeft gescand en ondertekend.
+apiVersion: source.toolkit.fluxcd.io/v1
+kind: OCIRepository
+metadata:
+  name: uitvoeringsplatform
+  namespace: flux-system
+spec:
+  interval: 1m
+  # Vanuit het cluster heet de registry naar zijn container op het Docker-netwerk kind.
+  url: oci://uitvoeringsplatform-registry:5000/uitvoeringsplatform/manifests
+  ref:
+    tag: ${MANIFESTS_TAG}
+  # De lokale registry heeft geen TLS; hij is alleen bereikbaar op 127.0.0.1 en binnen Docker.
+  insecure: true
+---
+apiVersion: kustomize.toolkit.fluxcd.io/v1
+kind: Kustomization
+metadata:
+  name: uitvoeringsplatform
+  namespace: flux-system
+spec:
+  interval: 10m
+  sourceRef:
+    kind: OCIRepository
+    name: uitvoeringsplatform
+  path: ./k8s/overlays/lokaal
+  prune: true
+  wait: true
+  timeout: 10m
+  # Alleen de images die op digest gescand en ondertekend zijn (ADR-0022).
+  images:
+    - name: uitvoeringsplatform/api
+      newName: localhost:5001/uitvoeringsplatform/api
+      digest: ${DIGEST_API}
+    - name: uitvoeringsplatform/bff
+      newName: localhost:5001/uitvoeringsplatform/bff
+      digest: ${DIGEST_BFF}
+    - name: uitvoeringsplatform/werkplek
+      newName: localhost:5001/uitvoeringsplatform/werkplek
+      digest: ${DIGEST_WERKPLEK}

@@ -69,3 +69,11 @@ spec:
             readOnlyRootFilesystem: true
             capabilities:
               drop: [ALL]
+          volumeMounts:
+            - name: ca
+              mountPath: /etc/platform-ca
+              readOnly: true
+      volumes:
+        - name: ca
+          configMap:
+            name: platform-ca

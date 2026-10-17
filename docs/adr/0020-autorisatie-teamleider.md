@@ -1,6 +1,6 @@
 # ADR-0020: Autorisatie voor de teamleider: teams in de gemeentedatabase, 404 bij elke weigering op een melding
 
-- Status: voorgesteld
+- Status: besloten
 - Datum: 2026-10-17
 - Beslisser: Matthijs (inhoudelijke besluiten T1 t/m T7 genomen op 2026-10-17, zie
   `docs/context/wmo-melding/besluiten-teamleider.md`)

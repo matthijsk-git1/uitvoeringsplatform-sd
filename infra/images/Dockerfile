@@ -17,6 +17,8 @@ COPY apps/werkplek/package.json apps/werkplek/
 COPY packages/design-system/package.json packages/design-system/
 RUN pnpm install --frozen-lockfile --filter "./apps/**" --filter "./packages/**"
 COPY tsconfig.base.json ./
+# vite.config.ts leest de securityheaders uit het nginx-template (LES-0006).
+COPY infra/images/werkplek/default.conf.template infra/images/werkplek/
 COPY apps apps
 COPY packages packages
 RUN pnpm --filter "./apps/**" run build

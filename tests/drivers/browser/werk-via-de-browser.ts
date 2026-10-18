@@ -17,6 +17,28 @@ const TERMIJNSTATUS = /^(ruim|let op|vandaag|verstreken)\b/;
 let browser: Promise<Browser> | undefined;
 export const deBrowser = (): Promise<Browser> => (browser ??= chromium.launch({ headless: true }));
 
+// De werkplek moet werken onder de securityheaders van nginx (dreigingsmodel M3); vite preview
+// zet dezelfde (apps/werkplek/vite.config.ts). Elke schending van de CSP op de werkplek wordt
+// vastgelegd en laat het scenario falen (LES-0006). Het Keycloak-formulier valt erbuiten.
+const schendingen: string[] = [];
+
+/** Een nieuwe browsercontext die schendingen van de CSP op de werkplek vastlegt. */
+export async function nieuweContext(): Promise<BrowserContext> {
+  const context = await (await deBrowser()).newContext();
+  const origin = new URL(omgeving('WERKPLEK_URL')).origin;
+  await context.exposeBinding('meldCspSchending', ({ page }, melding: string) => {
+    if (new URL(page.url()).origin === origin) schendingen.push(`${page.url()}: ${melding}`);
+  });
+  await context.addInitScript(
+    `document.addEventListener('securitypolicyviolation', (e) => window.meldCspSchending(` +
+      `e.effectiveDirective + ' geblokkeerd (' + (e.blockedURI || 'inline') + ', ' + e.sourceFile + ':' + e.lineNumber + ')'));`,
+  );
+  return context;
+}
+
+/** De schendingen van de CSP sinds de vorige aanroep; daarna is de lijst leeg. */
+export const cspSchendingen = (): string[] => schendingen.splice(0);
+
 export async function sluitBrowser(): Promise<void> {
   if (browser) await (await browser).close();
   browser = undefined;
@@ -54,7 +76,7 @@ export class WerkMetHetPlatformViaDeBrowser extends WerkMetHetPlatform {
   /** Een eigen browsercontext per actor, ingelogd via het startscherm en Keycloak. */
   #ingelogd(): Promise<Page> {
     this.#pagina ??= (async () => {
-      this.#context = await (await deBrowser()).newContext();
+      this.#context = await nieuweContext();
       return logIn(this.#context, this.#consulent);
     })();
     return this.#pagina;

@@ -2,7 +2,7 @@ import { AxeBuilder } from '@axe-core/playwright';
 import type { Page } from 'playwright';
 import { omgeving, legVast, nieuwScenario, uniekId } from '../drivers/context.ts';
 import { BeheerTestgegevensViaDeDatabase, sluitDatabases } from '../drivers/database/testgegevens-via-de-database.ts';
-import { deBrowser, logIn, sluitBrowser } from '../drivers/browser/werk-via-de-browser.ts';
+import { cspSchendingen, logIn, nieuweContext, sluitBrowser } from '../drivers/browser/werk-via-de-browser.ts';
 
 // Geautomatiseerde toegankelijkheidscheck van de werkplek (PoC-plan week 2, ADR-0006): axe op
 // elke pagina en toestand van de werkplek, met de regels voor WCAG 2.0, 2.1 en 2.2 op niveau A
@@ -41,9 +41,7 @@ try {
   await beheer.wijsMeldingToe('Vlietdorp', 'T-vandaag', '2026-10-05', 'Fatima');
   await beheer.wijsMeldingToe('Vlietdorp', 'T-verstreken', '2026-09-28', 'Fatima');
 
-  const browser = await deBrowser();
-
-  const anoniem = await (await browser.newContext()).newPage();
+  const anoniem = await (await nieuweContext()).newPage();
   await anoniem.goto(url('/'));
   await anoniem
     .getByRole('link', { name: /^Inloggen bij / })
@@ -54,7 +52,7 @@ try {
   await anoniem.getByText('Inloggen is niet gelukt').waitFor();
   await controleer(anoniem, 'startscherm na een mislukte inlog');
 
-  const pagina = await logIn(await browser.newContext(), 'Fatima');
+  const pagina = await logIn(await nieuweContext(), 'Fatima');
   await pagina.goto(url(`/?peildatum=${PEILDATUM}`));
   await pagina.getByRole('table', { name: /Werkvoorraad/ }).waitFor();
   await controleer(pagina, 'werkvoorraad met alle termijnstatussen');
@@ -75,6 +73,11 @@ try {
   await sluitBrowser();
   await sluitDatabases();
 }
+
+// Ook de CSP: een pagina die alleen zonder de securityheaders werkt, is niet af (LES-0006).
+const schendingen = cspSchendingen();
+for (const schending of schendingen) console.log(`FOUT: schending van de CSP: ${schending}`);
+overtredingen += schendingen.length;
 
 if (overtredingen > 0) {
   console.log(`Toegankelijkheid: ${overtredingen} overtreding(en) van WCAG A/AA gevonden.`);

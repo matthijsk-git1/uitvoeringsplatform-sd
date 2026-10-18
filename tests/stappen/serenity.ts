@@ -3,7 +3,11 @@ import { Cast, configure } from '@serenity-js/core';
 import { ConsoleReporter } from '@serenity-js/console-reporter';
 import { BeheerTestgegevensViaDeDatabase, sluitDatabases } from '../drivers/database/testgegevens-via-de-database.ts';
 import { WerkMetHetPlatformViaDeApi } from '../drivers/api/werk-via-de-api.ts';
-import { sluitBrowser, WerkMetHetPlatformViaDeBrowser } from '../drivers/browser/werk-via-de-browser.ts';
+import {
+  cspSchendingen,
+  sluitBrowser,
+  WerkMetHetPlatformViaDeBrowser,
+} from '../drivers/browser/werk-via-de-browser.ts';
 import { nieuwScenario as nieuwDriverScenario } from '../drivers/context.ts';
 import { nieuwScenario as nieuwDslScenario } from '../dsl/werkvoorraad.ts';
 import { nieuwScenario as nieuwStappenScenario } from './gedeeld.ts';
@@ -37,6 +41,12 @@ Before(() => {
 // Wat een scenario buiten de database verandert (een extra rol in Keycloak), gaat er na elk
 // scenario weer af, ook als het scenario faalt.
 After(() => new BeheerTestgegevensViaDeDatabase().ruimOp());
+
+// Werkt de werkplek alleen door de CSP te schenden, dan faalt het scenario (LES-0006).
+After(() => {
+  const gevonden = cspSchendingen();
+  if (gevonden.length > 0) throw new Error(`Schending van de CSP in de werkplek:\n${gevonden.join('\n')}`);
+});
 
 AfterAll(async () => {
   await sluitDatabases();

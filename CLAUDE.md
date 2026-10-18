@@ -78,7 +78,8 @@ TypeScript strict; geen `any` zonder reden in een commentaar.
   gezondheid en de scheiding tussen gemeenten, draait de migraties en de integratietests van de
   API, start de gebouwde API en voert de specificaties uit (Cucumber en Serenity/JS,
   ADR-0016), zet per realm een wegwerpsecret voor de client `werkplek` en start de BFF
-  (ADR-0018), voert de specificaties nog eens uit via de werkplek in Chromium (browserdriver,
+  (ADR-0018), voert de specificaties nog eens uit via de werkplek in Chromium onder de
+  securityheaders van nginx (browserdriver; elke CSP-schending faalt, LES-0006;
   ADR-0006), controleert de toegankelijkheid van de werkplek met axe (WCAG A en AA), en ruimt op (CI-job `omgeving`; vereist Docker, jq, `pnpm install` en poort 5173
   vrij)
 - `tests/scenarios.ts`: elk scenario uit `tests/specificaties/` staat erin, uitgevoerd of

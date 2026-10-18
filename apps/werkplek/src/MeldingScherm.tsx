@@ -1,4 +1,4 @@
-import { Button } from '@nl-design-system-candidate/button-react/css';
+import { Button } from '@nl-design-system-candidate/button-react';
 import '@nl-design-system-candidate/button-css/button.css';
 import { Heading } from '@nl-design-system-candidate/heading-react/css';
 import { Link } from '@nl-design-system-candidate/link-react/css';

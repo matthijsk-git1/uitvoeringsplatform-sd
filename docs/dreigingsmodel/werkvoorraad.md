@@ -1,6 +1,6 @@
 # Dreigingsmodel: werkvoorraad, melding, oppakken en teamwerkvoorraad
 
-Stand 2026-10-17, na ADR-0020; M1, M2 en M4 daarna uitgevoerd. Kort dreigingsmodel voor de eerste functionele route, zoals het
+Stand 2026-10-17, na ADR-0020; M1, M2 en M4 daarna uitgevoerd; M3 en M5 (deels) op 2026-10-18 in het cluster (ADR-0021). Kort dreigingsmodel voor de eerste functionele route, zoals het
 PoC-plan voor week 3 vraagt. Methode: STRIDE per vertrouwensgrens, op wat er nu in de code
 staat. Elke maatregel verwijst naar code, test of ADR; elke open dreiging heeft een actie (M1
 t/m M7).
@@ -84,9 +84,9 @@ flowchart LR
 | I3 | Een consulent ziet meldingen van collega's via het team | Toegang tot een melding alleen via de toewijzing; het team geeft leden geen toegang (T3); scenario's en integratietests | [F] gedekt |
 | I4 | De teamlijst groeit ongemerkt met persoonsgegevens | Vaste veldenlijst met een test die faalt bij een extra veld (T4) | [F] gedekt |
 | I5 | Lid zijn van een team wordt verward met teamleider zijn | Teamleiderschap per team via de rol in het lidmaatschap, plus de rol teamleider in het token (T5); unit-, integratie- en acceptatietests | [F] gedekt |
-| I6 | XSS in de werkplek leest gegevens of doet verzoeken namens de gebruiker | React escapet uitvoer; tokens staan niet in de browser (ADR-0018). Er zijn geen securityheaders: geen Content-Security-Policy, geen `frame-ancestors` of `X-Frame-Options`, geen `X-Content-Type-Options` | [P] headers zetten (M3) |
+| I6 | XSS in de werkplek leest gegevens of doet verzoeken namens de gebruiker | React escapet uitvoer; tokens staan niet in de browser (ADR-0018). In het cluster zet nginx een strikte CSP (`default-src 'self'`, `frame-ancestors 'none'`), `X-Frame-Options`, `X-Content-Type-Options` en `Referrer-Policy` (`infra/images/werkplek/default.conf.template`); de browsertests en axe draaien onder dezelfde headers en falen bij een schending (LES-0006). Met `pnpm lokaal` (devserver) zijn er geen headers | [F] gedekt in het cluster (M3, 2026-10-18); [A] de devserver is alleen voor ontwikkelen |
 | I7 | Tokens of persoonsgegevens in logs | API en BFF loggen geen verzoeken; foutmeldingen naar de client zijn generiek (401 zonder reden). NestJS logt wel onverwachte fouten, en een databasefout kan waarden bevatten | [F] verzoeken niet gelogd; [A] foutlogs bevatten nu alleen synthetische ID's; [Q] wat er gelogd moet worden, komt met R3 |
-| I8 | Afluisteren tussen BFF, API, Keycloak en database | Nu alles op één machine of in één compose-netwerk, zonder TLS; Keycloak eist TLS alleen voor externe verzoeken (`sslRequired: external`) | [A] acceptabel lokaal; [P] TLS bij uitrol (M5) |
+| I8 | Afluisteren tussen BFF, API, Keycloak en database | In het cluster: TLS aan de rand (werkplek en Keycloak alleen https) en naar postgres (`hostssl`, `PGSSLMODE=verify-full`), met een CA per cluster. Tussen BFF en API geen TLS; NetworkPolicies laten alleen de nodige verbindingen toe (ADR-0021). In compose nog zonder TLS | [F] deels gedekt (M5, 2026-10-18); [P] TLS tussen BFF en API bij een gedeeld cluster |
 
 ### D: onbereikbaar maken
 
@@ -110,9 +110,9 @@ flowchart LR
 | --- | --- | --- |
 | M1 | ~~`bruteForceProtected` aanzetten in beide realms~~ Gedaan 2026-10-17 (S5) | – |
 | M2 | ~~`testclient` uit de gewone realm-export; alleen in de testomgeving~~ Gedaan 2026-10-17 (S6) | – |
-| M3 | Securityheaders: een strikte CSP (`default-src 'self'`, `frame-ancestors 'none'`), `X-Content-Type-Options: nosniff`, `Referrer-Policy`; zetten waar de werkplek straks geserveerd wordt (BFF of ingress) [P] | Week 4, samen met de uitrol |
+| M3 | ~~Securityheaders: een strikte CSP, `X-Content-Type-Options`, `Referrer-Policy`~~ Gedaan 2026-10-18 in nginx (I6), getest in de browser (LES-0006) | – |
 | M4 | ~~Bovengrens op openstaande inlogpogingen en een snelheidslimiet op `/auth/inloggen`~~ Gedaan 2026-10-17 (D1) | – |
-| M5 | TLS naar de database en tussen BFF en API zodra ze niet meer op één machine draaien [P] | Week 4 |
+| M5 | TLS naar de database: gedaan 2026-10-18 (I8). TLS tussen BFF en API: nog niet; binnen één lokaal cluster met NetworkPolicies [A] voldoende [P] | Bij een gedeeld cluster |
 | M6 | Integriteit van de audittrail tegen de beheerrol (bijvoorbeeld een hashketen of export naar een aparte opslag) [Q] | Na de PoC |
 | M7 | Signaal bij afwijkend gedrag in de audittrail, zoals veel geweigerde pogingen [P] | Na de PoC |
 
@@ -120,7 +120,9 @@ flowchart LR
 
 - De werkplek heeft nog geen scherm voor de teamleider (T7); de teamwerkvoorraad is alleen via
   de API bereikbaar.
-- Keycloak zelf, de hosting en het cluster: die komen in week 4.
+- Keycloak zelf, de hosting en het cluster. Het lokale cluster is in week 4 gebouwd (ADR-0021,
+  ADR-0022), maar nog niet met STRIDE doorgelopen: onder meer de registry zonder TLS, de
+  cosign-sleutel en CA per cluster in een tijdelijke map, en Keycloak in dev-modus. [Q]
 - Een beheerder van Keycloak of van de database kan alles; dat is een organisatorische
   maatregel, geen maatregel in deze code [A].
 - Doelbinding en een DPIA zodra er echte persoonsgegevens komen (besluiten-teamleider, open

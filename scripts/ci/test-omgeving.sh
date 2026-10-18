@@ -150,7 +150,7 @@ api_poort=$(node -e "const s=require('net').createServer().listen(0,'127.0.0.1',
 if pnpm --silent --filter @uitvoeringsplatform/api build; then
   HOST=127.0.0.1 PORT="$api_poort" node apps/api/dist/main.js >"$envbestand.api.log" 2>&1 &
   api_pid=$!
-  if curl -s -o /dev/null --retry 30 --retry-connrefused --retry-delay 1 "http://127.0.0.1:$api_poort/health"; then
+  if curl -s -o /dev/null --max-time 5 --retry 30 --retry-connrefused --retry-delay 1 "http://127.0.0.1:$api_poort/health"; then
     export API_URL="http://127.0.0.1:$api_poort"
     if pnpm --silent --filter @uitvoeringsplatform/acceptatietests acceptatie; then
       ok "acceptatietests (specificaties)"
@@ -190,7 +190,7 @@ specificaties_via_de_browser() {
   fi
   (cd apps/werkplek && BFF_PORT="$bff_poort" exec node node_modules/vite/bin/vite.js preview --logLevel warn) >"$envbestand.werkplek.log" 2>&1 &
   werkplek_pid=$!
-  if ! curl -s -o /dev/null --retry 30 --retry-connrefused --retry-delay 1 "http://localhost:5173/"; then
+  if ! curl -s -o /dev/null --max-time 5 --retry 30 --retry-connrefused --retry-delay 1 "http://localhost:5173/"; then
     nok "werkplek start in vite preview"
     tail -20 "$envbestand.werkplek.log"
     return
@@ -216,7 +216,7 @@ if pnpm --silent --filter @uitvoeringsplatform/bff build; then
   HOST=127.0.0.1 BFF_PORT="$bff_poort" API_URL="http://127.0.0.1:$api_poort" WERKPLEK_URL=http://localhost:5173 \
     node apps/bff/dist/main.js >"$envbestand.bff.log" 2>&1 &
   bff_pid=$!
-  if curl -s -o /dev/null --retry 30 --retry-connrefused --retry-delay 1 "http://127.0.0.1:$bff_poort/health"; then
+  if curl -s -o /dev/null --max-time 5 --retry 30 --retry-connrefused --retry-delay 1 "http://127.0.0.1:$bff_poort/health"; then
     gemeenten=$(curl -s "http://127.0.0.1:$bff_poort/auth/gemeenten" | jq -c '[.[].id]')
     if [ "$gemeenten" = '["vlietdorp","heuvelstad"]' ]; then ok "BFF start en noemt de gemeenten"; else nok "BFF noemt de gemeenten ($gemeenten)"; fi
     specificaties_via_de_browser

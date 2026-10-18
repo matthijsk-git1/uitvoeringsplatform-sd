@@ -65,6 +65,14 @@ TypeScript strict; geen `any` zonder reden in een commentaar.
   5001, 5173 en 8443 (dus niet tegelijk met `pnpm lokaal` of `pnpm controle:omgeving`).
   Uitsluitend naar de context `kind-uitvoeringsplatform`. Zie `infra/k8s/README.md`
 - `pnpm cluster:af`: gooit cluster, registry en de map met sleutels en certificaten weg
+- `pnpm cluster:back-up <gemeente> [bestand]` en `pnpm cluster:herstel <gemeente> <bestand>`:
+  `pg_dump` en `pg_restore` van één gemeentedatabase in het cluster, als beheerrol (niet in de
+  audittrail); herstel in één transactie en vervangt alles in die database, ook de audit.
+  `pnpm cluster:oefen-herstel [gemeente]` oefent dat met een merkteken en controleert dat de
+  andere gemeenten ongemoeid blijven
+- `bash scripts/ci/cluster.sh`: de CI-job `cluster`: `cluster:op`, `cluster:oefen-herstel` en
+  `cluster:af`; in CI met `scripts/ci/cluster-tools.sh` (kind, flux, cosign, kubectl als
+  release-binary met vaste checksum)
 - `pnpm controle`: alle controles die de pipeline ook draait, behalve de omgevingstest
 - `pnpm controle:omgeving`: start postgres en Keycloak met wegwerpwachtwoorden, controleert
   gezondheid en de scheiding tussen gemeenten, draait de migraties en de integratietests van de

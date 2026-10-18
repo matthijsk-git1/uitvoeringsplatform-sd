@@ -3,10 +3,7 @@
 # sleutels en certificaten (ADR-0021). Raakt niets anders.
 set -euo pipefail
 cd "$(dirname "$0")/../.."
-
-NAAM=uitvoeringsplatform
-tmp="${TMPDIR:-/tmp}"
-STAAT="${STAAT:-${tmp%/}/uitvoeringsplatform-cluster}"
+. scripts/cluster/gedeeld.sh
 
 if kind get clusters 2>/dev/null | grep -qx "$NAAM"; then
   kind delete cluster --name "$NAAM"

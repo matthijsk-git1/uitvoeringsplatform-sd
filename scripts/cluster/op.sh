@@ -14,22 +14,16 @@
 # en de poorten 5001, 5173 en 8443 vrij.
 set -euo pipefail
 cd "$(dirname "$0")/../.."
+. scripts/cluster/gedeeld.sh
 
 begin=$(date +%s)
-NAAM=uitvoeringsplatform
-CONTEXT="kind-$NAAM"
-NS=uitvoeringsplatform
 REGISTRY=localhost:5001
-tmp="${TMPDIR:-/tmp}"
-STAAT="${STAAT:-${tmp%/}/uitvoeringsplatform-cluster}"
 GEMEENTEN=(vlietdorp heuvelstad)
 WERKPLEK=https://localhost:5173
 KEYCLOAK=https://keycloak.localhost:8443
 DOELTIJD=900
 
-fout() { echo "FOUT: $1" >&2; exit 1; }
 stap() { echo; echo "== $1 ($(($(date +%s) - begin))s)"; }
-k() { kubectl --context "$CONTEXT" "$@"; }
 hoofdletters() { echo "$1" | tr '[:lower:]' '[:upper:]'; }
 geheim() { openssl rand -hex 24; }
 # cosign mag niet naar buiten (geen Rekor, geen TUF): elke verbinding buiten localhost loopt
@@ -62,8 +56,7 @@ chmod 700 "$STAAT"
 stap "Registry en kind-cluster"
 docker compose -f infra/kind/registry/compose.yml up -d --wait --quiet-pull
 kind create cluster --config infra/kind/cluster.yaml --wait 120s
-server=$(kubectl config view -o jsonpath="{.clusters[?(@.name==\"$CONTEXT\")].cluster.server}")
-[[ "$server" == https://127.0.0.1:* ]] || fout "context $CONTEXT wijst niet naar het lokale cluster: $server"
+controleer_context
 docker network connect kind uitvoeringsplatform-registry 2>/dev/null || true
 # containerd haalt localhost:5001 bij de registry op het Docker-netwerk.
 for node in $(kind get nodes --name "$NAAM"); do
@@ -226,6 +219,8 @@ rook "$WERKPLEK/api/werkvoorraad" | jq -e 'type == "array" or type == "object"' 
 echo "ok: werkplek met CSP, inloggen via Keycloak, sessie in de BFF, werkvoorraad via de API"
 
 duur=$(($(date +%s) - begin))
+# Niet in de log van CI (GitHub zet CI): ook wegwerpwachtwoorden horen daar niet.
+if [ -n "${CI:-}" ]; then aanmeldgegevens="  (niet getoond in CI)"$'\n'; fi
 if [ "$duur" -le "$DOELTIJD" ]; then oordeel="binnen de doeltijd van $((DOELTIJD / 60)) minuten"; else oordeel="BOVEN de doeltijd van $((DOELTIJD / 60)) minuten"; fi
 if node -e "require('dns').lookup('keycloak.localhost',e=>process.exit(e?1:0))" 2>/dev/null; then
   hosts=""

@@ -38,15 +38,14 @@ bij elke PR opnieuw.
 - [F] De werkplek werkt onder zijn CSP in Chromium; elke schending laat de browsertests falen.
 - [F] Herstel brengt de meldingen van één gemeente terug, met de grants, zonder de andere te
   raken.
+- [F] De NetworkPolicies laten alleen de bedoelde verbindingen door, en postgres weigert een
+  verbinding zonder TLS (`scripts/cluster/controleer-afscherming.sh`, in de job `cluster` sinds
+  de review; zie [review-week-4.md](review-week-4.md)).
 
 ## Wat niet bewezen is
 
 - De specificaties draaien tegen compose (job `omgeving`), niet tegen het cluster. In het cluster
   draait alleen de rooktest.
-- De NetworkPolicies zijn één keer met de hand getest, vóór de overstap naar https (werkplek kan
-  niet bij postgres, API of internet); er is geen automatische test.
-- Dat postgres een verbinding zonder TLS weigert: zo ingesteld (`hostssl` in `pg_hba.conf`),
-  niet getest.
 - Het cluster dwingt handtekeningen niet af; dat doet alleen het script vóór de uitrol (policy as
   code na week 4).
 - GitOps vanaf een gedeelde Git-server (variant 2), TLS tussen BFF en API, en Keycloak in

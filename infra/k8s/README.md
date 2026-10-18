@@ -32,6 +32,22 @@ Staan nooit in git. Het script maakt ze per cluster aan, met wegwerpwaarden:
 De sleutels, certificaten, cosign-sleutels en SBOM's staan daarnaast in de map die het script
 noemt (standaard `$TMPDIR/uitvoeringsplatform-cluster`); `pnpm cluster:af` gooit die weg.
 
+## Back-up en herstel
+
+Per gemeente, met `pg_dump` in het eigen formaat en `pg_restore` (`scripts/cluster/`):
+
+```
+pnpm cluster:back-up vlietdorp            # pad op stdout, standaard in de map van het script
+pnpm cluster:herstel vlietdorp <bestand>  # één transactie; vervangt alles in gemeente_vlietdorp
+pnpm cluster:oefen-herstel vlietdorp      # merkteken, back-up, verlies, herstel, controle
+```
+
+- Een back-up bevat ook de audittrail; herstel zet die terug naar de stand van de back-up.
+  Wat daarna is geschreven, ook auditregels, is weg. [Q] Wat dat voor M6 betekent.
+- De rollen en de database zelf staan niet in de back-up (init-script), de grants wel.
+- Back-up en herstel gaan als beheerrol buiten de API om en staan niet in de audittrail
+  (ADR-0012). [A] Voor de PoC met synthetische data voldoende.
+
 ## Bouwen
 
 De realm-exports (`infra/keycloak/realms/`) en het init-script van postgres

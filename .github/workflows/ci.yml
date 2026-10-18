@@ -99,6 +99,20 @@ jobs:
           path: ${{ runner.temp }}/sbom/
           if-no-files-found: error
 
+  # Het lokale cluster van niets: kind, images, cosign, Flux, rooktest en een hersteloefening
+  # (ADR-0021, ADR-0022). Vraagt Docker en netwerk naar GitHub, dl.k8s.io en de registries.
+  cluster:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: kind, flux, cosign en kubectl (vaste checksums)
+        run: bash scripts/ci/cluster-tools.sh "$RUNNER_TEMP/bin"
+      - name: Cluster opbouwen, rooktest, herstel oefenen en weggooien
+        run: bash scripts/ci/cluster.sh
+
   omgeving:
     runs-on: ubuntu-24.04
     timeout-minutes: 15

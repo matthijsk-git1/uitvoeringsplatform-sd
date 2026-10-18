@@ -17,10 +17,13 @@ sboms="${SBOM_MAP:-$werk/sbom}"
 mkdir -p "$sboms" "$werk/cache"
 
 trivy() { docker compose -f scripts/ci/trivy/compose.yml "$@"; }
+# Trivy als de eigen gebruiker: anders zijn cache en SBOM's op Linux van root en kan niemand ze
+# zonder sudo weggooien.
+trivy_run() {
+  trivy run --rm --quiet-pull --user "$(id -u):$(id -g)" -e HOME=/tmp -v "$werk/cache:/cache" "$@"
+}
 opruimen() {
   trivy down --remove-orphans >/dev/null 2>&1 || true
-  # Trivy draait als root; in CI (Linux) zijn de cachebestanden dan van root.
-  trivy run --rm --entrypoint rm -v "$werk:/werk" trivy -rf /werk/cache /werk/images >/dev/null 2>&1 || true
   rm -rf "$werk"
 }
 trap opruimen EXIT
@@ -34,11 +37,10 @@ for app in api bff werkplek; do
   docker save -o "$werk/images/$app.tar" "$image"
 
   echo "== $image: SBOM en scan"
-  trivy run --rm --quiet-pull -v "$werk/images:/images:ro" -v "$werk/cache:/root/.cache/trivy" \
-    -v "$sboms:/sbom" trivy \
-    image --input "/images/$app.tar" --format cyclonedx --output "/sbom/$app.cdx.json"
-  trivy run --rm --quiet-pull -v "$werk/cache:/root/.cache/trivy" -v "$sboms:/sbom:ro" trivy \
-    sbom --severity HIGH,CRITICAL --exit-code 1 "/sbom/$app.cdx.json"
+  trivy_run -v "$werk/images:/images:ro" -v "$sboms:/sbom" trivy \
+    image --cache-dir /cache --input "/images/$app.tar" --format cyclonedx --output "/sbom/$app.cdx.json"
+  trivy_run -v "$sboms:/sbom:ro" trivy \
+    sbom --cache-dir /cache --severity HIGH,CRITICAL --exit-code 1 "/sbom/$app.cdx.json"
 done
 
 echo; echo "Images gebouwd en gescand."

@@ -1,0 +1,23 @@
+#!/bin/bash
+# De job cluster (ADR-0021): het lokale cluster van niets opbouwen met pnpm cluster:op (met de
+# rooktest), herstel van één gemeente oefenen en alles weer weggooien. Een groene build bewijst
+# zo ook dat het cluster opkomt (LES-0003). Vereist wat scripts/cluster/op.sh vereist.
+set -euo pipefail
+cd "$(dirname "$0")/../.."
+
+opruimen() {
+  status=$?
+  if [ "$status" -ne 0 ] && kind get clusters 2>/dev/null | grep -qx uitvoeringsplatform; then
+    echo; echo "== Toestand bij de fout"
+    kubectl --context kind-uitvoeringsplatform get pods -A || true
+    kubectl --context kind-uitvoeringsplatform -n flux-system get ocirepository,kustomization || true
+    kubectl --context kind-uitvoeringsplatform -n uitvoeringsplatform get events --sort-by=.lastTimestamp | tail -30 || true
+  fi
+  bash scripts/cluster/af.sh >/dev/null 2>&1 || true
+  exit "$status"
+}
+trap opruimen EXIT
+
+bash scripts/cluster/op.sh
+echo
+bash scripts/cluster/oefen-herstel.sh vlietdorp

@@ -160,14 +160,21 @@ wacht_op_deployment() { # naam
   k -n "$NS" rollout status deployment "$1" --timeout=300s >/dev/null || fout "$1 komt niet op"
 }
 wacht_op_deployment keycloak
-echo "ok: keycloak"
+# Gezond in Kubernetes is nog niet bereikbaar via de NodePort: het endpoint komt iets later in de
+# regels van kube-proxy. Wachten tot Keycloak van buiten antwoordt.
+# Elke poging hoogstens 10 seconden: zonder grens blijft een poging minuten hangen.
+curl -sSf -o /dev/null --cacert "$STAAT/tls/ca.crt" --connect-timeout 5 --max-time 10 \
+  --retry 30 --retry-all-errors --retry-delay 2 \
+  "$KEYCLOAK/realms/master/.well-known/openid-configuration" || fout "Keycloak niet bereikbaar op $KEYCLOAK"
+echo "ok: keycloak op $KEYCLOAK"
 
 stap "Keycloak: secret van de client werkplek en wachtwoorden van de testgebruikers"
-kc_curl() { curl -sf --cacert "$STAAT/tls/ca.crt" "$@"; }
+kc_curl() { curl -sSf --cacert "$STAAT/tls/ca.crt" --connect-timeout 5 --max-time 30 "$@"; }
 beheertoken=$(kc_curl -X POST "$KEYCLOAK/realms/master/protocol/openid-connect/token" \
   -d grant_type=password -d client_id=admin-cli \
   --data-urlencode "username=$keycloak_beheerder" --data-urlencode "password=$keycloak_wachtwoord" |
-  jq -r .access_token) || fout "aanmelden als Keycloak-beheerder"
+  jq -r '.access_token // empty') || fout "aanmelden als Keycloak-beheerder"
+[ -n "$beheertoken" ] || fout "aanmelden als Keycloak-beheerder: geen token"
 kc() { kc_curl -H "Authorization: Bearer $beheertoken" -H 'Content-Type: application/json' "$@"; }
 client_secrets=()
 aanmeldgegevens=""
@@ -202,8 +209,9 @@ k -n "$NS" get pods
 stap "Rooktest: via de werkplek inloggen als fatima (vlietdorp) en de werkvoorraad ophalen"
 [ -n "${rook_wachtwoord:-}" ] || fout "testgebruiker fatima ontbreekt in vlietdorp"
 pot="$STAAT/rooktest.cookies"
-rook() { curl -sf --cacert "$STAAT/tls/ca.crt" -b "$pot" -c "$pot" "$@"; }
-headers=$(rook -D - -o /dev/null "$WERKPLEK/") || fout "werkplek niet bereikbaar op $WERKPLEK"
+rook() { curl -sSf --cacert "$STAAT/tls/ca.crt" --connect-timeout 5 --max-time 30 -b "$pot" -c "$pot" "$@"; }
+headers=$(rook --retry 15 --retry-all-errors --retry-delay 2 -D - -o /dev/null "$WERKPLEK/") ||
+  fout "werkplek niet bereikbaar op $WERKPLEK"
 grep -qi "^content-security-policy: default-src 'self'" <<<"$headers" || fout "werkplek zonder CSP (M3)"
 naar_keycloak=$(rook -o /dev/null -w '%{redirect_url}' "$WERKPLEK/auth/inloggen/vlietdorp")
 [[ "$naar_keycloak" == "$KEYCLOAK/realms/vlietdorp/"* ]] || fout "inloggen stuurt niet door naar Keycloak: $naar_keycloak"

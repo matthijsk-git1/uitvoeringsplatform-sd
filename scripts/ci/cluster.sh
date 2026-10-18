@@ -1,6 +1,7 @@
 #!/bin/bash
 # De job cluster (ADR-0021): het lokale cluster van niets opbouwen met pnpm cluster:op (met de
-# rooktest), herstel van één gemeente oefenen en alles weer weggooien. Een groene build bewijst
+# rooktest), de afscherming controleren (TLS naar postgres, NetworkPolicies, Pod Security,
+# cosign), herstel van één gemeente oefenen en alles weer weggooien. Een groene build bewijst
 # zo ook dat het cluster opkomt (LES-0003). Vereist wat scripts/cluster/op.sh vereist.
 set -euo pipefail
 cd "$(dirname "$0")/../.."
@@ -19,5 +20,7 @@ opruimen() {
 trap opruimen EXIT
 
 bash scripts/cluster/op.sh
+echo
+bash scripts/cluster/controleer-afscherming.sh
 echo
 bash scripts/cluster/oefen-herstel.sh vlietdorp

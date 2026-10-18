@@ -70,8 +70,11 @@ TypeScript strict; geen `any` zonder reden in een commentaar.
   audittrail); herstel in één transactie en vervangt alles in die database, ook de audit.
   `pnpm cluster:oefen-herstel [gemeente]` oefent dat met een merkteken en controleert dat de
   andere gemeenten ongemoeid blijven
-- `bash scripts/ci/cluster.sh`: de CI-job `cluster`: `cluster:op`, `cluster:oefen-herstel` en
-  `cluster:af`; in CI met `scripts/ci/cluster-tools.sh` (kind, flux, cosign, kubectl als
+- `bash scripts/cluster/controleer-afscherming.sh`: in een draaiend cluster: postgres weigert
+  verbindingen zonder TLS, de NetworkPolicies laten alleen de bedoelde verbindingen door, Pod
+  Security weigert een pod met `--privileged`, en `cosign verify` weigert een andere sleutel
+- `bash scripts/ci/cluster.sh`: de CI-job `cluster`: `cluster:op`, `controleer-afscherming.sh`,
+  `cluster:oefen-herstel` en `cluster:af`; in CI met `scripts/ci/cluster-tools.sh` (kind, flux, cosign, kubectl als
   release-binary met vaste checksum)
 - `pnpm controle`: alle controles die de pipeline ook draait, behalve de omgevingstest
 - `pnpm controle:omgeving`: start postgres en Keycloak met wegwerpwachtwoorden, controleert

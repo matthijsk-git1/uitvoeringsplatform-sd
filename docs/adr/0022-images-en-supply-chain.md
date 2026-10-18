@@ -56,6 +56,29 @@ Feiten (opgevraagd 2026-10-17):
 - Afdwingen dat het cluster alleen ondertekende images draait (Kyverno of de policy-controller
   van Sigstore) komt na week 4, met policy as code.
 
+## Aanvulling (2026-10-18, uitvoering)
+
+Hoe het besluit is uitgevoerd (PR #56, #60, #61, #62, #65), met wat gemeten of anders gelopen is:
+
+- [F] Eén `infra/images/Dockerfile` met een target per image; pnpm 12.11.2 via corepack in de
+  buildstage (LES-0002). API en BFF op `gcr.io/distroless/nodejs24-debian13:nonroot`, de
+  werkplek op `nginx-unprivileged` 1.30.6, alleen https.
+- [F] Trivy ziet de Node-runtime in distroless niet als pakket; een nieuwe Node 24 komt alleen
+  binnen via de digest die Dependabot bijwerkt.
+- [F] De scan werkt: op 2026-10-17 faalde de job `images` op CVE-2026-77214 (HIGH) in
+  `libexpat` van het nginx-image. Tot het basisimage de fix heeft, werkt de build `libexpat` zelf
+  bij (#60). Dependabot blijft op Node 24 en op de stable-lijn van nginx (#61).
+- [F] cosign zonder iets naar buiten: een signing-config zonder transparantielog en
+  tijdstempeldienst (`infra/kind/cosign-signing-config.json`), en `verify` met
+  `--insecure-ignore-tlog`. Bij het ondertekenen probeert cosign toch een trusted root bij TUF op
+  te halen; het script draait cosign daarom achter een proxy die niet bestaat, met alleen
+  localhost erbuiten. Met een andere sleutel faalt `verify`.
+- [F] De SBOM gaat als cosign-attestatie (`--type cyclonedx`) naast het image in de registry, en
+  in CI als artefact.
+- [F] De CSP van de werkplek werkt pas sinds #65 echt in de browser: daarvoor blokkeerde hij een
+  `<style>` van de NL DS-knop en de eval-proef van Zod (LES-0006). De browsertests en axe draaien
+  nu onder dezelfde headers.
+
 ## Gevolgen
 
 - Positief: elk image is gescand, heeft een SBOM en is ondertekend voordat het draait; Trivy

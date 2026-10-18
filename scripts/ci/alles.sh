@@ -25,6 +25,12 @@ node scripts/ci/controleer-realms.mjs
 stap "Images in infra/k8s gelijk aan compose (ADR-0021)"
 node scripts/ci/controleer-k8s-images.mjs
 
+stap "Pods in infra/k8s zonder service links (LES-0004)"
+node scripts/ci/controleer-k8s-pods.mjs
+
+stap "curl met --retry heeft --max-time (LES-0005)"
+node scripts/ci/controleer-curl.mjs
+
 stap "Dekking van de scenario's"
 node tests/controleer-scenarios.ts
 

@@ -84,13 +84,47 @@ Feiten over de tools (opgevraagd 2026-10-17 via de GitHub-releases):
 - Tools lokaal: kind, Flux-CLI en cosign (ADR-0022), met de versies hierboven; installeren met
   Homebrew of een release-binary met checksum.
 
+## Aanvulling (2026-10-18, uitvoering)
+
+Hoe het besluit is uitgevoerd (PR #56 t/m #64), met wat gemeten of anders gelopen is:
+
+- [F] Geheugen, gemeten met alles draaiend: de kind-node ongeveer 2,2 GiB, waarvan Keycloak
+  ongeveer 700 MiB; de registry ongeveer 40 MiB. Docker had 6 GB op een Mac met 8 GB.
+- [F] Doeltijd: `pnpm cluster:op` van leeg tot rooktest groen in 5m42s tot 10m57s op de Mac
+  (Intel, 8 GB) en in 4m7s tot 4m59s in CI. Het meeste is images bouwen en scannen, en Keycloak
+  starten; Keycloak, postgres en Flux komen bij elk nieuw cluster opnieuw van internet.
+- [F] Het artefact voor Flux is `infra/` in plaats van `infra/k8s/`: de realms
+  (`infra/keycloak/realms/`) en het init-script van postgres (`infra/compose/init/`) worden
+  gedeeld met compose. Flux laadt die binnen het artefact, ook buiten de kustomization; met
+  kubectl kan het alleen met `--load-restrictor LoadRestrictionsNone`.
+- [F] TLS ook voor Keycloak, niet alleen voor de werkplek: de BFF praat alleen via https met
+  Keycloak, behalve naar loopback (`apps/bff/src/auth/oidc-aanbieder.ts`), en in het cluster is
+  Keycloak geen loopback. De werkplek staat op `https://localhost:5173`, Keycloak op
+  `https://keycloak.localhost:8443`; de realms kennen beide redirect-URI's (http voor compose).
+  Tussen BFF en API blijft het http binnen het cluster, zoals besloten.
+- [F] Keycloak-issuer: de rewrite in CoreDNS werkt; `keycloak.localhost` is binnen en buiten
+  dezelfde URL. Op de Mac lossen browsers en curl `*.localhost` zelf op, Node en Python niet;
+  voor tests met Node tegen het cluster is een regel in `/etc/hosts` nodig.
+- [F] Keycloak in dev-modus luistert altijd ook op http 8080, ook met `--http-enabled=false`; de
+  Service en de NetworkPolicy laten alleen 8443 door. Voor een alleen-lezen root-bestandssysteem
+  kopieert een init-container `lib/quarkus` naar een eigen volume.
+- [F] Tools: lokaal met Homebrew; in CI als release-binary met vaste checksum, en daar ook
+  kubectl v1.37.1 (zelfde minor als het cluster). De registry (`registry:3.1.2`) staat in een
+  compose-bestand voor Dependabot; het node-image van kind op digest in
+  `infra/kind/cluster.yaml`.
+- [F] De CI-job `cluster` bouwt het cluster bij elke PR echt op, met rooktest en hersteloefening
+  (LES-0003, LES-0005).
+- [F] Back-up en herstel: `pnpm cluster:back-up`, `cluster:herstel` en `cluster:oefen-herstel`.
+  [Q] Herstel zet ook de audittrail terug naar de stand van de back-up (M6).
+
 ## Gevolgen
 
 - Positief: de hele omgeving staat in de repository en is zonder externe accounts op te bouwen
   en weg te gooien; de doeltijd maakt "reproduceerbaar" meetbaar.
 - Positief: NetworkPolicies en securityheaders dichten M3 en een deel van M5.
-- Negatief: drie tools erbij op de machine van de ontwikkelaar; Docker heeft waarschijnlijk 6 tot
-  8 GB geheugen nodig. [A]
+- Negatief: drie tools erbij op de machine van de ontwikkelaar. Het cluster vraagt ongeveer 2,2 GiB
+  geheugen in Docker (gemeten, zie de aanvulling); de eerdere schatting van 6 tot 8 GB was te
+  ruim. [F]
 - Negatief: variant 1 bewijst GitOps vanaf de repository, niet vanaf een gedeelde Git-server.
 - Negatief: geen TLS tussen pods; geen afdwinging van handtekeningen in het cluster (na week 4).
 - [Q] Of de PoC de Haven-standaard (B-005) haalt, is hiermee nog niet getoetst.

@@ -169,7 +169,7 @@ stoppen() {
 }
 trap stoppen EXIT INT TERM
 wacht_op() { # naam, url, logbestand
-  curl -s -o /dev/null --retry 30 --retry-connrefused --retry-delay 1 "$2" ||
+  curl -s -o /dev/null --max-time 5 --retry 30 --retry-connrefused --retry-delay 1 "$2" ||
     { tail -20 "$3"; fout "$1 start niet"; }
   echo "ok: $1 op $2"
 }

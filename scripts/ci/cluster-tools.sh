@@ -11,7 +11,7 @@ werk="$(mktemp -d)"
 trap 'rm -rf "$werk"' EXIT
 
 haal() { # url, sha256, bestand
-  curl -fsSL --retry 3 -o "$werk/$3" "$1"
+  curl -fsSL --connect-timeout 10 --max-time 300 --retry 3 -o "$werk/$3" "$1"
   echo "$2  $werk/$3" | sha256sum -c --quiet - || { echo "FOUT: checksum van $3 klopt niet" >&2; exit 1; }
 }
 

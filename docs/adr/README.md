@@ -27,4 +27,4 @@ op basis van `0000-sjabloon.md`. Status: voorgesteld, besloten of vervangen.
 | [0020](0020-autorisatie-teamleider.md)                  | Autorisatie teamleider: teams in de gemeentedatabase, 404 bij elke weigering op een melding | besloten    |
 | [0021](0021-lokaal-cluster-en-gitops.md)                | Lokaal cluster en GitOps: kind, Kustomize en Flux vanaf een OCI-artefact                    | besloten    |
 | [0022](0022-images-en-supply-chain.md)                  | Container-images en supply chain: distroless, Trivy-scan, SBOM en cosign                    | besloten    |
-| [0023](0023-handtekeningen-afdwingen-in-het-cluster.md) | Handtekeningen afdwingen in het cluster: Sigstore policy-controller                         | voorgesteld |
+| [0023](0023-handtekeningen-afdwingen-in-het-cluster.md) | Handtekeningen afdwingen in het cluster: keyless met een eigen Fulcio en TSA                | voorgesteld |

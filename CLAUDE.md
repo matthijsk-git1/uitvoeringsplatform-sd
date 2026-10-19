@@ -166,3 +166,10 @@ zijn, gaan er elk kwartaal weer uit.)
   `scripts/ci/controleer-curl.mjs`).
 - Test een securityheader zoals hij uitgerold wordt: de browsertests draaien onder de headers van
   het nginx-template en elke CSP-schending faalt (LES-0006; geborgd in de browserdriver).
+- Test een veiligheidscontrole vooral op wat hij moet weigeren, en op wat het commando echt
+  gebruikt: `kubectl --context X` gaat naar het cluster van die context, niet naar een cluster dat
+  ook X heet (LES-0007; geborgd in `scripts/ci/test-contextcontrole.sh`).
+- Loop bij een uitrol in een nieuwe vorm (achter een proxy, in een cluster) de [A]'s van het
+  dreigingsmodel na. Vertrouw een proxy op het aantal hops, niet op een adresbereik: in kind ziet
+  nginx verkeer van buiten als een pod-adres (LES-0008; geborgd in de unittests van de BFF en
+  `scripts/cluster/controleer-inloglimiet.sh`).

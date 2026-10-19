@@ -1,8 +1,13 @@
 #!/bin/bash
 # Oefent back-up en herstel van één gemeente in het lokale cluster (ADR-0021): een melding als
-# merkteken, back-up, gegevensverlies nabootsen, herstel, en dan controleren dat
-#   - het merkteken en alle meldingen terug zijn,
-#   - de app-rol van de gemeente weer bij de tabellen kan (grants),
+# merkteken, back-up, een auditregel van na de back-up, gegevensverlies nabootsen, eerst een
+# kapotte back-up en dan de echte terugzetten, en controleren dat
+#   - een kapotte back-up niets verandert;
+#   - het merkteken en alle meldingen terug zijn;
+#   - de audittrail alleen gegroeid is: de regels van na de back-up blijven, met een regel voor
+#     de back-up en een voor het herstel (security.md: append-only), en een auditregel die sinds
+#     de back-up is veranderd, gemeld wordt;
+#   - de app-rol van de gemeente weer bij de tabellen kan en auditregels kan schrijven;
 #   - de andere gemeenten niets gemerkt hebben.
 # Meldt hoe lang het herstel duurde. Gebruik: bash scripts/cluster/oefen-herstel.sh [gemeente]
 set -euo pipefail
@@ -24,40 +29,83 @@ tellingen() { # per gemeente: aantal meldingen en auditregels
   done
 }
 
+als_app() { # SQL als app_<gemeente>, zoals de API (via de socket; de grants bepalen wat mag)
+  in_postgres psql -v ON_ERROR_STOP=1 -U "app_$gemeente" -d "gemeente_$gemeente" -tAc "$1"
+}
+stand() { # meldingen, auditregels en hoogste audit-ID van de gemeente
+  sql "gemeente_$gemeente" "select (select count(*) from melding) || ' ' || (select count(*) from audit) || ' ' || (select coalesce(max(id), 0) from audit)"
+}
+telling() { sql "gemeente_$gemeente" "select count(*) from $1"; }
+
 echo "== Merkteken $merkteken in gemeente_$gemeente"
 sql "gemeente_$gemeente" "insert into melding (id, meldingsdatum, toegewezen_aan, status, team)
   values ('$merkteken', current_date, null, 'nieuw', 'standaard')" >/dev/null
-voor=$(tellingen)
-echo "$voor" | sed 's/^/   /'
+meldingen_voor=$(telling melding)
+anderen_voor=$(tellingen | grep -v "^$gemeente " || true)
 
 echo "== Back-up"
 bestand=$(bash scripts/cluster/back-up.sh "$gemeente")
+naam=$(basename "$bestand")
 echo "   $bestand ($(wc -c <"$bestand" | tr -d ' ') bytes)"
+[ "$(sql "gemeente_$gemeente" "select count(*) from audit where handeling = 'raadplegen' and objecttype = 'database' and doel = 'back-up naar $naam'")" = 1 ] ||
+  fout "geen auditregel voor de back-up"
+
+echo "== Na de back-up: een raadpleging (auditregel als app-rol) en een veranderde auditregel"
+als_app "insert into audit (gemeente, actor, handeling, objecttype, object_id, doel)
+  values ('$gemeente', 'oefen-herstel', 'raadplegen', 'melding', '$merkteken', 'oefening na de back-up')" >/dev/null
+sql "gemeente_$gemeente" "update audit set doel = 'veranderd na de back-up' where doel = 'back-up naar $naam'" >/dev/null
 
 echo "== Gegevensverlies nabootsen: alle meldingen van $gemeente weg"
 sql "gemeente_$gemeente" "delete from melding" >/dev/null
-[ "$(sql "gemeente_$gemeente" "select count(*) from melding")" = 0 ] || fout "meldingen niet weg"
+[ "$(telling melding)" = 0 ] || fout "meldingen niet weg"
+voor_herstel=$(stand)
+
+echo "== Een kapotte back-up terugzetten"
+kapot="$bestand.kapot"
+head -c "$(($(wc -c <"$bestand") / 2))" "$bestand" >"$kapot"
+if bash scripts/cluster/herstel.sh "$gemeente" "$kapot" >/dev/null 2>&1; then
+  rm -f "$kapot"; fout "herstel van een kapotte back-up meldde geen fout"
+fi
+rm -f "$kapot"
+[ "$(stand)" = "$voor_herstel" ] || fout "een kapotte back-up veranderde de database: $voor_herstel -> $(stand)"
+echo "   ok: geweigerd, niets veranderd"
 
 echo "== Herstel"
 begin=$(date +%s)
-bash scripts/cluster/herstel.sh "$gemeente" "$bestand" | sed 's/^/   /'
+uitvoer=$(bash scripts/cluster/herstel.sh "$gemeente" "$bestand")
 duur=$(($(date +%s) - begin))
+echo "$uitvoer" | sed 's/^/   /'
 
 echo "== Controle"
 [ "$(sql "gemeente_$gemeente" "select count(*) from melding where id = '$merkteken'")" = 1 ] ||
   fout "merkteken $merkteken niet terug"
-na=$(tellingen)
-[ "$voor" = "$na" ] || fout "tellingen na herstel wijken af:
+[ "$(telling melding)" = "$meldingen_voor" ] || fout "meldingen na herstel: $(telling melding), verwacht $meldingen_voor"
+echo "   ok: merkteken en alle $meldingen_voor meldingen terug"
+[ "$(sql "gemeente_$gemeente" "select count(*) from audit where object_id = '$merkteken' and doel = 'oefening na de back-up'")" = 1 ] ||
+  fout "de auditregel van na de back-up is weg"
+[ "$(sql "gemeente_$gemeente" "select count(*) from audit where handeling = 'wijzigen' and objecttype = 'database' and doel = 'herstel uit $naam'")" = 1 ] ||
+  fout "geen auditregel voor het herstel"
+audit_verwacht=$(($(echo "$voor_herstel" | cut -d' ' -f2) + 1))
+[ "$(telling audit)" = "$audit_verwacht" ] || fout "auditregels na herstel: $(telling audit), verwacht $audit_verwacht"
+echo "   ok: audittrail alleen gegroeid ($audit_verwacht regels): de regel van na de back-up staat er nog, plus het herstel"
+[ "$(sql "gemeente_$gemeente" "select count(*) from audit where doel = 'back-up naar $naam'")" = 1 ] ||
+  fout "de veranderde auditregel staat niet weer zoals in de back-up"
+echo "$uitvoer" | grep -q "1 auditregel(s) wijken af van de back-up" || fout "herstel meldt de veranderde auditregel niet"
+echo "   ok: de veranderde auditregel staat weer zoals in de back-up, en het herstel meldt het"
+als_app "select count(*) from melding" >/dev/null || fout "app_$gemeente kan na herstel niet bij melding"
+als_app "insert into audit (gemeente, actor, handeling, objecttype, object_id, doel)
+  values ('$gemeente', 'oefen-herstel', 'raadplegen', 'melding', '$merkteken', 'oefening na het herstel')" >/dev/null ||
+  fout "app_$gemeente kan na herstel geen auditregel schrijven"
+echo "   ok: app_$gemeente kan weer bij de meldingen en schrijft auditregels"
+anderen_na=$(tellingen | grep -v "^$gemeente " || true)
+[ "$anderen_voor" = "$anderen_na" ] || fout "andere gemeenten veranderd:
 voor:
-$voor
+$anderen_voor
 na:
-$na"
-echo "   ok: merkteken terug; meldingen en auditregels per gemeente gelijk aan voor de back-up"
-# Via de socket mag elke rol (pg_hba local trust); de grants bepalen of app_<gemeente> erbij kan.
-in_postgres psql -v ON_ERROR_STOP=1 -U "app_$gemeente" -d "gemeente_$gemeente" -tAc \
-  "select count(*) from melding" >/dev/null || fout "app_$gemeente kan na herstel niet bij melding"
-echo "   ok: app_$gemeente kan weer bij de meldingen"
+$anderen_na"
+echo "   ok: andere gemeenten ongemoeid"
 
+# De auditregels van de oefening blijven staan (append-only); alleen het merkteken gaat weg.
 sql "gemeente_$gemeente" "delete from melding where id = '$merkteken'" >/dev/null
 echo
 echo "Herstel van gemeente_$gemeente geoefend; herstel duurde ${duur}s. Back-up: $bestand"

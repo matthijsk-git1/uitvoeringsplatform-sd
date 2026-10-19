@@ -66,10 +66,11 @@ TypeScript strict; geen `any` zonder reden in een commentaar.
   Uitsluitend naar de context `kind-uitvoeringsplatform`. Zie `infra/k8s/README.md`
 - `pnpm cluster:af`: gooit cluster, registry en de map met sleutels en certificaten weg
 - `pnpm cluster:back-up <gemeente> [bestand]` en `pnpm cluster:herstel <gemeente> <bestand>`:
-  `pg_dump` en `pg_restore` van één gemeentedatabase in het cluster, als beheerrol (niet in de
-  audittrail); herstel in één transactie en vervangt alles in die database, ook de audit.
-  `pnpm cluster:oefen-herstel [gemeente]` oefent dat met een merkteken en controleert dat de
-  andere gemeenten ongemoeid blijven
+  `pg_dump` en `pg_restore` van één gemeentedatabase in het cluster, als beheerrol; beide schrijven
+  een auditregel. Herstel in één transactie: de gegevens uit de back-up, maar de audittrail groeit
+  alleen (regels van na de back-up blijven; afwijkende regels worden gemeld). Een kapotte back-up
+  verandert niets. `pnpm cluster:oefen-herstel [gemeente]` oefent dat met een merkteken en
+  controleert ook de audit en dat de andere gemeenten ongemoeid blijven
 - `pnpm cluster:specificaties`: na `cluster:op` de specificaties via de browser en axe tegen de
   werkplek in het cluster (achter nginx, https; zonder de scenario's in `ALLEEN_VIA_DE_API`).
   Testgegevens via `kubectl port-forward` naar postgres; zet daarna verse wachtwoorden voor de
@@ -166,3 +167,10 @@ zijn, gaan er elk kwartaal weer uit.)
   `scripts/ci/controleer-curl.mjs`).
 - Test een securityheader zoals hij uitgerold wordt: de browsertests draaien onder de headers van
   het nginx-template en elke CSP-schending faalt (LES-0006; geborgd in de browserdriver).
+- Test een veiligheidscontrole vooral op wat hij moet weigeren, en op wat het commando echt
+  gebruikt: `kubectl --context X` gaat naar het cluster van die context, niet naar een cluster dat
+  ook X heet (LES-0007; geborgd in `scripts/ci/test-contextcontrole.sh`).
+- Loop bij een uitrol in een nieuwe vorm (achter een proxy, in een cluster) de [A]'s van het
+  dreigingsmodel na. Vertrouw een proxy op het aantal hops, niet op een adresbereik: in kind ziet
+  nginx verkeer van buiten als een pod-adres (LES-0008; geborgd in de unittests van de BFF en
+  `scripts/cluster/controleer-inloglimiet.sh`).

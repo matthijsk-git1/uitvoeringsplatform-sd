@@ -63,7 +63,7 @@ flowchart LR
 | --- | --- | --- | --- |
 | T1 | SQL-injectie via melding-ID of peildatum | Zod aan de grens (ID-patroon, datumformaat), alleen geparametriseerde queries via Kysely (`security.md`, ADR-0011); SAST met Semgrep (ADR-0017) | [F] gedekt |
 | T2 | Status wijzigen van een melding die niet van jou is | Rol consulent én toewijzing in de use case (`magBehandelen`); de update controleert status en toewijzing nog eens in dezelfde transactie (R-004, S4) | [F] gedekt |
-| T3 | De audittrail achteraf aanpassen | App-rol heeft alleen SELECT en INSERT op `audit` (ADR-0012); test "de app-rol mag geen UPDATE, DELETE of TRUNCATE" | [F] voor de app-rol; [Q] de beheerrol kan wel alles (M6) |
+| T3 | De audittrail achteraf aanpassen | App-rol heeft alleen SELECT en INSERT op `audit` (ADR-0012); test "de app-rol mag geen UPDATE, DELETE of TRUNCATE". Een herstel laat de audit alleen groeien en meldt regels die afwijken van de back-up; back-up en herstel schrijven zelf een auditregel (ADR-0021; `oefen-herstel.sh` in de job `cluster`) | [F] voor de app-rol en voor een herstel (2026-10-19); [Q] de beheerrol kan buiten het herstel om wel alles (M6) |
 | T4 | Jezelf teamleider maken | De app-rol mag `team` en `teamlid` alleen lezen (migratie 0004, ADR-0020); getest. Wie de beheerrol heeft, kan lidmaatschappen wel wijzigen, en dat komt nu niet in de audit | [F] voor de app; [P] audit bij beheer van teams (besluiten-teamleider T2) |
 | T5 | Proxy van de BFF naar een andere host laten wijzen | Pad achter de API-origin geplakt en de origin daarna gecontroleerd; geen redirects volgen; alleen een vaste lijst headers mee (`api-proxy.controller.ts`) | [F] gedekt |
 
@@ -113,7 +113,7 @@ flowchart LR
 | M3 | ~~Securityheaders: een strikte CSP, `X-Content-Type-Options`, `Referrer-Policy`~~ Gedaan 2026-10-18 in nginx (I6), getest in de browser (LES-0006) | – |
 | M4 | ~~Bovengrens op openstaande inlogpogingen en een snelheidslimiet op `/auth/inloggen`~~ Gedaan 2026-10-17 (D1); achter nginx per afzender sinds 2026-10-19 (LES-0008) | – |
 | M5 | TLS naar de database: gedaan 2026-10-18 (I8). TLS tussen BFF en API: nog niet; binnen één lokaal cluster met NetworkPolicies [A] voldoende [P] | Bij een gedeeld cluster |
-| M6 | Integriteit van de audittrail tegen de beheerrol (bijvoorbeeld een hashketen of export naar een aparte opslag) [Q] | Na de PoC |
+| M6 | Integriteit van de audittrail tegen de beheerrol (bijvoorbeeld een hashketen of export naar een aparte opslag) [Q]. Herstel wist de audit niet meer (2026-10-19, T3) | Na de PoC |
 | M7 | Signaal bij afwijkend gedrag in de audittrail, zoals veel geweigerde pogingen [P] | Na de PoC |
 
 ## Buiten dit model

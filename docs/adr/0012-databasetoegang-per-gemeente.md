@@ -42,6 +42,12 @@ Optie B.
   Die heeft geen standaardgemeente en geen methode die alle databases teruggeeft. Een onbekende
   gemeente geeft een fout.
 - Driver: `pg`. Typen in `apps/api/src/database/schema.ts`, met de hand (ADR-0011).
+- Aanvulling (2026-10-19): beheerhandelingen op alle gegevens van een gemeente komen ook in de
+  audittrail van die gemeente. Een back-up is een raadpleging (`raadplegen`, objecttype
+  `database`), een herstel een wijziging (`wijzigen`). Actor is de databaserol
+  (`current_user`), niet de gebruiker op de machine: die naam zou een echt persoonsgegeven zijn.
+  [Q] Wie de beheerder is, moet bij de uitrol uit een eigen identiteit komen. Migraties staan
+  niet in de audit: die raken het schema, geen persoonsgegevens [A].
 
 ## Gevolgen
 

@@ -124,7 +124,16 @@ Hoe het besluit is uitgevoerd (PR #56 t/m #64), met wat gemeten of anders gelope
   weg als postgres een verbinding met een reset afsluit; het script start hem in een lus opnieuw,
   en de testdriver houdt zijn verbindingen open tot het eind van de run.
 - [F] Back-up en herstel: `pnpm cluster:back-up`, `cluster:herstel` en `cluster:oefen-herstel`.
-  [Q] Herstel zet ook de audittrail terug naar de stand van de back-up (M6).
+- [F] (2026-10-19, review week 4 punt G, LES-0009) Herstel laat de audittrail alleen groeien
+  (`security.md`: append-only). In één transactie zet `herstel.sh` de huidige auditregels apart,
+  zet de back-up terug, en zet de bewaarde regels die niet in de back-up staan er weer bij; de
+  teller van `audit.id` telt daarna verder. Heeft een regel hetzelfde ID maar een andere inhoud
+  dan in de back-up, dan wint de back-up en meldt het script het aantal: zo wordt geknoei sinds de
+  back-up zichtbaar. Het herstel zelf krijgt een auditregel. pg_restore schrijft eerst naar een
+  bestand in de pod, zodat een kapotte back-up faalt voordat er iets verandert.
+  `oefen-herstel.sh` controleert dit alles, ook een kapotte back-up. Een back-up uit een ouder
+  schema faalt (de kolommen van `audit` passen dan niet) en verandert niets. [Q] Integriteit
+  tegen de beheerrol zelf (M6) blijft na de PoC.
 
 ## Gevolgen
 

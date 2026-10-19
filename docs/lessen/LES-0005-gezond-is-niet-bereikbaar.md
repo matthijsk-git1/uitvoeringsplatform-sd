@@ -3,7 +3,7 @@
 - Context: lokaal cluster (scripts/cluster) en CI
 - Categorie: aanname-zonder-bron
 - Herhaling van: nee
-- Status: voorstel
+- Status: besloten
 
 ## Wat ging er mis
 

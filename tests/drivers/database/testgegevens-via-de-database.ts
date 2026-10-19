@@ -36,6 +36,9 @@ interface Schema {
 // (ADR-0020); zo blijft werkvoorraad.feature ongewijzigd geldig.
 const STANDAARDTEAM = 'standaard';
 
+// idleTimeoutMillis 0: verbindingen blijven open tot sluitDatabases. Tegen het cluster lopen ze
+// door kubectl port-forward, en een verbinding die halverwege de run sluit, kan de hele
+// port-forward laten vallen (scripts/cluster/specificaties.sh).
 const databases = new Map<string, Kysely<Schema>>();
 function database(gemeente: string): Kysely<Schema> {
   const bestaand = databases.get(gemeente);
@@ -49,6 +52,7 @@ function database(gemeente: string): Kysely<Schema> {
         user: `app_${gemeente}`,
         password: omgeving(`APP_${gemeente.toUpperCase()}_PASSWORD`),
         max: 2,
+        idleTimeoutMillis: 0,
       }),
     }),
   });
@@ -69,6 +73,7 @@ function alsBeheerder(gemeente: string): Kysely<Schema> {
         user: omgeving('POSTGRES_ADMIN_USER'),
         password: omgeving('POSTGRES_ADMIN_PASSWORD'),
         max: 2,
+        idleTimeoutMillis: 0,
       }),
     }),
   });

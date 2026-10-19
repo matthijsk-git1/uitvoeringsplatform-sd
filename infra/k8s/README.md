@@ -58,12 +58,32 @@ binnen het artefact; met kubectl kan het alleen zonder load restrictor:
 kubectl kustomize --load-restrictor LoadRestrictionsNone infra/k8s/overlays/lokaal
 ```
 
+## Specificaties tegen het cluster
+
+```
+pnpm cluster:specificaties   # na pnpm cluster:op; ook in de CI-job cluster
+```
+
+Draait de specificaties via de browser en de toegankelijkheidscheck (axe) tegen de werkplek in het
+cluster, achter nginx met de echte headers en https (ADR-0006). De scenario's die alleen via de
+API kunnen, draaien hier niet; die staan in de omgevingstest.
+
+- De testgegevens gaan via `kubectl port-forward` naar postgres, met TLS en `verify-full` zoals
+  de API. Er komt geen testclient bij: de browser logt in via het formulier van Keycloak (M2).
+- Chromium vertrouwt precies de certificaten van werkplek en Keycloak uit dit cluster.
+- De tests zetten eigen wachtwoorden voor de testgebruikers. Aan het eind krijgt elke
+  testgebruiker een vers wachtwoord, en dat staat op het scherm; die van `cluster:op` gelden dan
+  niet meer.
+- Eén run logt ongeveer 15 keer in. De BFF laat hoogstens 20 inlogpogingen per minuut per
+  IP-adres toe (M4), dus wacht een minuut tussen twee runs.
+- Vereist `pnpm install` en de regel voor `keycloak.localhost` hieronder.
+
 ## keycloak.localhost
 
 In het cluster wijst `keycloak.localhost` via een rewrite in CoreDNS naar de Service `keycloak`,
 zodat de issuer binnen en buiten het cluster gelijk is. Op de Mac lossen browsers en curl
-`*.localhost` zelf op naar 127.0.0.1; andere programma's (Node, Python) niet. Voor tests met Node
-tegen het cluster is één regel in `/etc/hosts` nodig (eenmalig, als beheerder):
+`*.localhost` zelf op naar 127.0.0.1; andere programma's (Node, Python) niet. Voor
+`pnpm cluster:specificaties` is één regel in `/etc/hosts` nodig (eenmalig, als beheerder):
 
 ```
 echo "127.0.0.1 keycloak.localhost" | sudo tee -a /etc/hosts

@@ -18,9 +18,6 @@ cd "$(dirname "$0")/../.."
 
 begin=$(date +%s)
 REGISTRY=localhost:5001
-GEMEENTEN=(vlietdorp heuvelstad)
-WERKPLEK=https://localhost:5173
-KEYCLOAK=https://keycloak.localhost:8443
 DOELTIJD=900
 
 stap() { echo; echo "== $1 ($(($(date +%s) - begin))s)"; }
@@ -78,7 +75,8 @@ certificaat() { # naam, subjectAltName
 }
 certificaat werkplek "DNS:localhost,IP:127.0.0.1"
 certificaat keycloak "DNS:keycloak.localhost"
-certificaat postgres "DNS:postgres,DNS:postgres.$NS.svc,DNS:postgres.$NS.svc.cluster.local"
+# 127.0.0.1 voor de testgegevens via kubectl port-forward (scripts/cluster/specificaties.sh).
+certificaat postgres "DNS:postgres,DNS:postgres.$NS.svc,DNS:postgres.$NS.svc.cluster.local,IP:127.0.0.1"
 
 stap "Images bouwen, SBOM en scan (ADR-0022)"
 tag="lokaal-$(git rev-parse --short HEAD)-$(date +%Y%m%d%H%M%S)"
@@ -169,34 +167,16 @@ curl -sSf -o /dev/null --cacert "$STAAT/tls/ca.crt" --connect-timeout 5 --max-ti
 echo "ok: keycloak op $KEYCLOAK"
 
 stap "Keycloak: secret van de client werkplek en wachtwoorden van de testgebruikers"
-kc_curl() { curl -sSf --cacert "$STAAT/tls/ca.crt" --connect-timeout 5 --max-time 30 "$@"; }
-beheertoken=$(kc_curl -X POST "$KEYCLOAK/realms/master/protocol/openid-connect/token" \
-  -d grant_type=password -d client_id=admin-cli \
-  --data-urlencode "username=$keycloak_beheerder" --data-urlencode "password=$keycloak_wachtwoord" |
-  jq -r '.access_token // empty') || fout "aanmelden als Keycloak-beheerder"
-[ -n "$beheertoken" ] || fout "aanmelden als Keycloak-beheerder: geen token"
-kc() { kc_curl -H "Authorization: Bearer $beheertoken" -H 'Content-Type: application/json' "$@"; }
+beheertoken=$(keycloak_beheertoken "$keycloak_beheerder" "$keycloak_wachtwoord")
 client_secrets=()
-aanmeldgegevens=""
 for gemeente in "${GEMEENTEN[@]}"; do
   client=$(kc "$KEYCLOAK/admin/realms/$gemeente/clients?clientId=werkplek" | jq -r '.[0].id // empty')
   [ -n "$client" ] || fout "client werkplek ontbreekt in realm $gemeente"
   client_secret=$(kc -X POST "$KEYCLOAK/admin/realms/$gemeente/clients/$client/client-secret" | jq -r '.value // empty')
   [ -n "$client_secret" ] || fout "secret van de client werkplek in $gemeente"
   client_secrets+=("--from-literal=WERKPLEK_CLIENT_SECRET_$(hoofdletters "$gemeente")=$client_secret")
-
-  gebruikers=$(kc "$KEYCLOAK/admin/realms/$gemeente/users?briefRepresentation=true" |
-    jq -r '.[] | select(.username | startswith("service-account-") | not) | "\(.username) \(.id)"')
-  while read -r gebruiker id; do
-    [[ "$gebruiker" =~ ^[a-z]+$ && "$id" =~ ^[0-9a-f-]{36}$ ]] || fout "onverwachte gebruiker in $gemeente: $gebruiker $id"
-    wachtwoord=$(openssl rand -base64 12 | tr -d '/+=')
-    kc -X PUT "$KEYCLOAK/admin/realms/$gemeente/users/$id/reset-password" \
-      -d "{\"type\":\"password\",\"value\":\"$wachtwoord\",\"temporary\":false}" >/dev/null ||
-      fout "wachtwoord zetten voor $gebruiker in $gemeente"
-    aanmeldgegevens="$aanmeldgegevens$(printf '  %-12s %-10s %s' "$gemeente" "$gebruiker" "$wachtwoord")"$'\n'
-    if [ "$gemeente/$gebruiker" = vlietdorp/fatima ]; then rook_wachtwoord=$wachtwoord; fi
-  done <<<"$gebruikers"
 done
+nieuwe_wachtwoorden
 # De BFF wacht hierop (CreateContainerConfigError) en start daarna vanzelf.
 secret werkplek-client "${client_secrets[@]}"
 
@@ -227,15 +207,13 @@ rook "$WERKPLEK/api/werkvoorraad" | jq -e 'type == "array" or type == "object"' 
 echo "ok: werkplek met CSP, inloggen via Keycloak, sessie in de BFF, werkvoorraad via de API"
 
 duur=$(($(date +%s) - begin))
-# Niet in de log van CI (GitHub zet CI): ook wegwerpwachtwoorden horen daar niet.
-if [ -n "${CI:-}" ]; then aanmeldgegevens="  (niet getoond in CI)"$'\n'; fi
 if [ "$duur" -le "$DOELTIJD" ]; then oordeel="binnen de doeltijd van $((DOELTIJD / 60)) minuten"; else oordeel="BOVEN de doeltijd van $((DOELTIJD / 60)) minuten"; fi
 if node -e "require('dns').lookup('keycloak.localhost',e=>process.exit(e?1:0))" 2>/dev/null; then
   hosts=""
 else
   hosts="
 Let op: keycloak.localhost wijst op deze machine niet naar 127.0.0.1 voor andere programma's dan de
-browser en curl. Nodig voor tests met Node tegen het cluster; zie infra/k8s/README.md.
+browser en curl. Nodig voor pnpm cluster:specificaties; zie infra/k8s/README.md.
 "
 fi
 

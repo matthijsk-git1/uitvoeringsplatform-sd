@@ -73,6 +73,9 @@ TypeScript strict; geen `any` zonder reden in een commentaar.
 - `bash scripts/cluster/controleer-afscherming.sh`: in een draaiend cluster: postgres weigert
   verbindingen zonder TLS, de NetworkPolicies laten alleen de bedoelde verbindingen door, Pod
   Security weigert een pod met `--privileged`, en `cosign verify` weigert een andere sleutel
+- `bash scripts/ci/test-contextcontrole.sh`: test met nep-kubeconfigs dat de clusterscripts alleen de
+  context `kind-uitvoeringsplatform` naar `https://127.0.0.1:<poort>` toelaten, zonder proxy
+  (LES-0007; in `pnpm controle`, vereist kubectl)
 - `bash scripts/ci/cluster.sh`: de CI-job `cluster`: `cluster:op`, `controleer-afscherming.sh`,
   `cluster:oefen-herstel` en `cluster:af`; in CI met `scripts/ci/cluster-tools.sh` (kind, flux, cosign, kubectl als
   release-binary met vaste checksum)

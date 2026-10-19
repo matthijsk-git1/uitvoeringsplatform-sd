@@ -9,6 +9,12 @@ export interface Configuratie {
   /** Origin van de werkplek; daar liggen ook /auth en /api (één origin, ADR-0018). */
   readonly werkplekUrl: string;
   readonly redirectUri: string;
+  /**
+   * Hoeveel proxy's vóór de BFF hun afzender achteraan in X-Forwarded-For zetten (dreigingsmodel
+   * D1). 0: de header telt niet. In het cluster 1: nginx in de pod van de werkplek. Een hop te veel
+   * laat de afzender zijn eigen adres kiezen.
+   */
+  readonly vertrouwdeProxyHops: number;
 }
 
 export interface GemeenteRealm {
@@ -46,6 +52,11 @@ const schema = z.object({
   API_URL: httpUrl,
   // Alleen een origin: de redirect-URI en de cookies horen bij de hele origin.
   WERKPLEK_URL: httpUrl.refine((url) => new URL(url).origin === url.replace(/\/$/, ''), 'alleen een origin'),
+  VERTROUWDE_PROXY_HOPS: z
+    .string()
+    .regex(/^[0-9]$/)
+    .transform(Number)
+    .default(0),
 });
 
 const zonderSlash = (url: string): string => url.replace(/\/+$/, '');
@@ -59,7 +70,7 @@ export function leesConfiguratie(omgeving: Omgeving): Configuratie {
     const variabelen = [...new Set(uitkomst.error.issues.map((issue) => String(issue.path[0])))];
     throw new Error(`Ongeldige of ontbrekende configuratie: ${variabelen.join(', ')}`);
   }
-  const { GEMEENTEN, KEYCLOAK_URL, API_URL, WERKPLEK_URL } = uitkomst.data;
+  const { GEMEENTEN, KEYCLOAK_URL, API_URL, WERKPLEK_URL, VERTROUWDE_PROXY_HOPS } = uitkomst.data;
 
   const ontbrekend = GEMEENTEN.map(secretVariabele).filter((variabele) => !omgeving[variabele]);
   if (ontbrekend.length > 0) throw new Error(`Ongeldige of ontbrekende configuratie: ${ontbrekend.join(', ')}`);
@@ -75,5 +86,6 @@ export function leesConfiguratie(omgeving: Omgeving): Configuratie {
     apiUrl: zonderSlash(API_URL),
     werkplekUrl,
     redirectUri: `${werkplekUrl}/auth/terug`,
+    vertrouwdeProxyHops: VERTROUWDE_PROXY_HOPS,
   };
 }

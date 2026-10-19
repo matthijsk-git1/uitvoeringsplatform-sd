@@ -112,6 +112,14 @@ browserdriver voor de acceptatietests (ADR-0006); die volgen op deze ADR.
   is ze onbereikbaar, dan 502.
 - Auth en proxy delen één set afhankelijkheden, dus één sessieopslag; de test van de proxy
   loopt via de `AppModule` om juist die bedrading te bewaken.
+- Aanvulling (2026-10-19): het adres van de afzender voor de inloglimiet (dreigingsmodel D1).
+  `VERTROUWDE_PROXY_HOPS` zegt hoeveel proxy's vóór de BFF hun afzender achteraan in
+  `X-Forwarded-For` zetten; Express (`trust proxy` met een aantal) neemt dan het adres op die
+  plek van achteren. Standaard 0: de header telt niet. In het cluster 1, voor nginx in de pod van
+  de werkplek. Bewust een aantal en geen adresbereik [P]: in kind komt verkeer van buiten via NAT
+  binnen, en een bereik dat de pods omvat, kan ook het adres omvatten dat nginx als afzender
+  ziet; dan telt een adres dat de afzender zelf invult. Een aantal hangt alleen af van wie de BFF
+  kan bereiken, en dat legt de NetworkPolicy vast (LES-0008).
 
 ## Gevolgen
 

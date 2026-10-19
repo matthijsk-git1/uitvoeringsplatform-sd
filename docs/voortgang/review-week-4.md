@@ -97,4 +97,7 @@ belangrijkste: `scripts/cluster/controleer-afscherming.sh`, de rooktest onderaan
   (LES-0007).
 - 3 (A): de specificaties via de browser en axe draaien ook in de job `cluster`, tegen de werkplek
   achter nginx (`pnpm cluster:specificaties`). Daarbij bleek dat de inloglimiet van de BFF (M4)
-  achter nginx voor alle gebruikers samen geldt: de BFF ziet één IP-adres. Apart opgepakt.
+  achter nginx voor alle gebruikers samen geldt: de BFF ziet één IP-adres.
+- M4 (vervolg op 3): de BFF telt achter nginx het adres dat nginx doorgeeft
+  (`VERTROUWDE_PROXY_HOPS`); een vervalste `X-Forwarded-For` telt niet. Gecontroleerd in de job
+  `cluster` (`controleer-inloglimiet.sh`). Open [Q]: één teller per kantooradres (LES-0008).

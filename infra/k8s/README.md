@@ -75,7 +75,21 @@ API kunnen, draaien hier niet; die staan in de omgevingstest.
   testgebruiker een vers wachtwoord, en dat staat op het scherm; die van `cluster:op` gelden dan
   niet meer.
 - Eén run logt ongeveer 15 keer in. De BFF laat hoogstens 20 inlogpogingen per minuut per
-  IP-adres toe (M4), dus wacht een minuut tussen twee runs.
+  IP-adres toe (M4), en van buiten komt al het verkeer van één adres; wacht dus een minuut tussen
+  twee runs.
+
+## Inloglimiet achter nginx
+
+```
+bash scripts/cluster/controleer-inloglimiet.sh   # na pnpm cluster:op; ook in de CI-job cluster
+```
+
+De BFF telt het adres dat nginx achteraan in `X-Forwarded-For` zet (`VERTROUWDE_PROXY_HOPS=1` in
+de overlay, dreigingsmodel D1). De controle stuurt van buiten inlogpogingen met steeds een ander
+vervalst adres; die moeten na hoogstens 21 pogingen 429 krijgen. Daarna moet een poging van
+binnen de pod van de werkplek (een ander adres voor nginx) gewoon doorgaan. Een eigen teller per
+echte client is hier niet te zien: van buiten is er maar één adres. De controle gebruikt de
+inloglimiet van die minuut op.
 - Vereist `pnpm install` en de regel voor `keycloak.localhost` hieronder.
 
 ## keycloak.localhost

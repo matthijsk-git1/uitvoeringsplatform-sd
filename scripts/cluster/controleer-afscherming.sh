@@ -2,7 +2,8 @@
 # Controleert in een draaiend lokaal cluster wat ADR-0021 en ADR-0022 beloven, en wat de
 # rooktest niet ziet (review week 4):
 #   - postgres weigert verbindingen zonder TLS (pg_hba.conf, M5);
-#   - de NetworkPolicies laten alleen de bedoelde verbindingen door;
+#   - de NetworkPolicies laten alleen de bedoelde verbindingen door (en alleen de werkplek bij de
+#     BFF, waarop VERTROUWDE_PROXY_HOPS rust);
 #   - Pod Security restricted weigert een pod met meer rechten;
 #   - cosign verify weigert een andere sleutel.
 # Elke controle meldt ok of FOUT; aan het eind het aantal fouten. Gebruik:
@@ -39,6 +40,9 @@ vanuit_node() { # deployment, host, poort
     for (const e of ["timeout", "error"]) s.on(e, () => { console.log("dicht"); process.exit(0); });
   ' "$2" "$3" 2>/dev/null || echo dicht
 }
+vanuit_postgres() { # host, poort; postgres (Debian) heeft bash, maar geen nc
+  in_postgres timeout 3 bash -c "</dev/tcp/$1/$2" >/dev/null 2>&1 && echo open || echo dicht
+}
 verwacht() { # wat, verwacht, gekregen
   if [ "$2" = "$3" ]; then ok "$1: $3"; else nok "$1: $3, verwacht $2"; fi
 }
@@ -55,6 +59,8 @@ verwacht "api -> postgres:5432" open "$(vanuit_node api postgres 5432)"
 verwacht "api -> keycloak:8443" open "$(vanuit_node api keycloak 8443)"
 verwacht "api -> bff:3001" dicht "$(vanuit_node api bff 3001)"
 verwacht "api -> internet (1.1.1.1:443)" dicht "$(vanuit_node api 1.1.1.1 443)"
+# Alleen de werkplek bij de BFF: daarop rust VERTROUWDE_PROXY_HOPS=1 (dreigingsmodel D1).
+verwacht "postgres -> bff:3001" dicht "$(vanuit_postgres bff 3001)"
 
 echo "== Pod Security restricted"
 if k -n "$NS" run afscherming-proef --image=busybox --restart=Never --privileged --dry-run=server -o name >/dev/null 2>&1; then

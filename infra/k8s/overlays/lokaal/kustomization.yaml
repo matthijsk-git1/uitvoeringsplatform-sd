@@ -17,6 +17,10 @@ configMapGenerator:
       # keycloak; daarbuiten naar 127.0.0.1.
       - KEYCLOAK_URL=https://keycloak.localhost:8443
       - WERKPLEK_URL=https://localhost:5173
+      # Voor de BFF staat precies één proxy: nginx in de pod van de werkplek, en de NetworkPolicy
+      # laat niets anders bij de BFF (dreigingsmodel D1). Komt er een loadbalancer voor die zijn
+      # afzender ook doorgeeft, dan 2; een hop te veel laat de afzender zijn eigen adres kiezen.
+      - VERTROUWDE_PROXY_HOPS=1
 
 patches:
   - target:

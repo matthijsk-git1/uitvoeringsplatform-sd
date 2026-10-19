@@ -11,8 +11,9 @@ import { Snelheidslimiet } from './snelheidslimiet.js';
 
 const MINUUT = 60_000;
 
-function configuratie(werkplekUrl = 'http://localhost:5173') {
+function configuratie(werkplekUrl = 'http://localhost:5173', extra: Record<string, string> = {}) {
   return leesConfiguratie({
+    ...extra,
     GEMEENTEN: 'vlietdorp,heuvelstad',
     KEYCLOAK_URL: 'http://127.0.0.1:8080',
     API_URL: 'http://127.0.0.1:3000',
@@ -66,7 +67,10 @@ afterEach(async () => {
   app = undefined;
 });
 
-async function opzet(werkplekUrl?: string, grenzen: { perMinuut?: number; maximaalOpenInlogs?: number } = {}) {
+async function opzet(
+  werkplekUrl?: string,
+  grenzen: { perMinuut?: number; maximaalOpenInlogs?: number; vertrouwdeProxyHops?: string } = {},
+) {
   let nu = 1_000_000;
   const klok = () => nu;
   const aanbieder = new NepAanbieder(klok);
@@ -81,11 +85,15 @@ async function opzet(werkplekUrl?: string, grenzen: { perMinuut?: number; maxima
     grenzen.maximaalOpenInlogs,
   );
   const inloglimiet = new Snelheidslimiet(klok, grenzen.perMinuut ?? 100, MINUUT);
+  const instellingen = configuratie(
+    werkplekUrl,
+    grenzen.vertrouwdeProxyHops === undefined ? {} : { VERTROUWDE_PROXY_HOPS: grenzen.vertrouwdeProxyHops },
+  );
   const module = await Test.createTestingModule({
-    imports: [AuthModule.met(configuratie(werkplekUrl), { aanbieder, api, opslag, klok, inloglimiet })],
+    imports: [AuthModule.met(instellingen, { aanbieder, api, opslag, klok, inloglimiet })],
   }).compile();
   app = module.createNestApplication({ logger: false });
-  pasInstellingenToe(app);
+  pasInstellingenToe(app, instellingen);
   await app.listen(0, '127.0.0.1');
   const basis = await app.getUrl();
   const vraag = (pad: string, init: RequestInit = {}) => fetch(`${basis}${pad}`, { redirect: 'manual', ...init });
@@ -234,6 +242,41 @@ describe('grenzen aan inlogpogingen (dreigingsmodel M4)', () => {
     await logIn(vraag);
 
     expect((await vraag('/auth/inloggen/vlietdorp')).status).toBe(302);
+  });
+
+  // Achter nginx (de werkplek) komt elk verzoek van hetzelfde adres; het adres van de afzender
+  // staat dan achteraan in X-Forwarded-For. Alleen wat de vertrouwde proxy zelf toevoegt telt.
+  const inloggenVanaf = (vraag: (pad: string, init?: RequestInit) => Promise<Response>, doorgestuurd?: string) =>
+    vraag('/auth/inloggen/vlietdorp', doorgestuurd ? { headers: { 'x-forwarded-for': doorgestuurd } } : {});
+
+  it('zonder vertrouwde proxy telt X-Forwarded-For niet: een vervalst adres geeft geen eigen teller', async () => {
+    const { vraag } = await opzet(undefined, { perMinuut: 1 });
+    await inloggenVanaf(vraag, '198.51.100.1');
+
+    expect((await inloggenVanaf(vraag, '198.51.100.2')).status).toBe(429);
+  });
+
+  it('met één vertrouwde proxy heeft elk adres dat de proxy doorgeeft een eigen teller', async () => {
+    const { vraag } = await opzet(undefined, { perMinuut: 1, vertrouwdeProxyHops: '1' });
+    await inloggenVanaf(vraag, '198.51.100.1');
+
+    expect((await inloggenVanaf(vraag, '198.51.100.1')).status).toBe(429);
+    expect((await inloggenVanaf(vraag, '198.51.100.2')).status).toBe(302);
+  });
+
+  it('met één vertrouwde proxy telt alleen het laatste adres: wat de afzender ervoor zet, telt niet', async () => {
+    const { vraag } = await opzet(undefined, { perMinuut: 1, vertrouwdeProxyHops: '1' });
+    await inloggenVanaf(vraag, '203.0.113.1, 198.51.100.1');
+
+    expect((await inloggenVanaf(vraag, '203.0.113.2, 198.51.100.1')).status).toBe(429);
+  });
+
+  it('met een vertrouwde proxy maar zonder X-Forwarded-For telt het adres van de verbinding', async () => {
+    const { vraag } = await opzet(undefined, { perMinuut: 1, vertrouwdeProxyHops: '1' });
+    await inloggenVanaf(vraag);
+
+    expect((await inloggenVanaf(vraag)).status).toBe(429);
+    expect((await inloggenVanaf(vraag, '198.51.100.1')).status).toBe(302);
   });
 });
 

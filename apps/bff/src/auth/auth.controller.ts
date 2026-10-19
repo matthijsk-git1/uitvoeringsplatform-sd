@@ -28,7 +28,7 @@ interface Antwoord {
   redirect(status: number, url: string): void;
 }
 
-/** Het IP-adres van de afzender, zoals Express het ziet. Achter een proxy vraagt dat 'trust proxy' [A]. */
+/** Het IP-adres van de afzender, zoals Express het ziet: achter een proxy volgens VERTROUWDE_PROXY_HOPS. */
 interface VerzoekMetAfzender {
   readonly ip?: string | undefined;
   readonly socket?: { readonly remoteAddress?: string | undefined };

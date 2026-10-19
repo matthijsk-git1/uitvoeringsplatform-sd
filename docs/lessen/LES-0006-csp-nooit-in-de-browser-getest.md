@@ -3,7 +3,7 @@
 - Context: werkplek en uitrol (dreigingsmodel M3)
 - Categorie: ontbrekende-test
 - Herhaling van: nee (verwant aan LES-0003: een groene check bewijst alleen wat hij uitvoert)
-- Status: besloten
+- Status: goedgekeurd
 
 ## Wat ging er mis
 

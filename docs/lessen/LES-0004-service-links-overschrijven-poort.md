@@ -3,7 +3,7 @@
 - Context: lokaal cluster (infra/k8s)
 - Categorie: aanname-zonder-bron
 - Herhaling van: nee
-- Status: besloten
+- Status: goedgekeurd
 
 ## Wat ging er mis
 

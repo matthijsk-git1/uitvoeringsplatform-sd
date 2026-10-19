@@ -14,8 +14,16 @@ import { gebruikersnaam, gemeenteVan, idUitSpecificatie, isVanDitScenario, omgev
 
 const TERMIJNSTATUS = /^(ruim|let op|vandaag|verstreken)\b/;
 
+// Tegen het lokale cluster (scripts/cluster/specificaties.sh) zijn de certificaten van een eigen
+// CA. VERTROUWDE_SPKI noemt de SHA-256 (base64, met komma's) van de publieke sleutels van precies
+// die servercertificaten: Chromium vertrouwt die, en blijft alle andere gewoon controleren.
+const vertrouwd = process.env['VERTROUWDE_SPKI'];
 let browser: Promise<Browser> | undefined;
-export const deBrowser = (): Promise<Browser> => (browser ??= chromium.launch({ headless: true }));
+export const deBrowser = (): Promise<Browser> =>
+  (browser ??= chromium.launch({
+    headless: true,
+    args: vertrouwd ? [`--ignore-certificate-errors-spki-list=${vertrouwd}`] : [],
+  }));
 
 // De werkplek moet werken onder de securityheaders van nginx (dreigingsmodel M3); vite preview
 // zet dezelfde (apps/werkplek/vite.config.ts). Elke schending van de CSP op de werkplek wordt

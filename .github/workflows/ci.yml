@@ -99,8 +99,9 @@ jobs:
           path: ${{ runner.temp }}/sbom/
           if-no-files-found: error
 
-  # Het lokale cluster van niets: kind, images, cosign, Flux, rooktest en een hersteloefening
-  # (ADR-0021, ADR-0022). Vraagt Docker en netwerk naar GitHub, dl.k8s.io en de registries.
+  # Het lokale cluster van niets: kind, images, cosign, Flux, rooktest, de specificaties via de
+  # browser en een hersteloefening (ADR-0021, ADR-0022, ADR-0006). Vraagt Docker en netwerk naar
+  # GitHub, dl.k8s.io en de registries.
   cluster:
     runs-on: ubuntu-24.04
     timeout-minutes: 30
@@ -110,7 +111,19 @@ jobs:
           persist-credentials: false
       - name: kind, flux, cosign en kubectl (vaste checksums)
         run: bash scripts/ci/cluster-tools.sh "$RUNNER_TEMP/bin"
-      - name: Cluster opbouwen, rooktest, herstel oefenen en weggooien
+      # Voor de specificaties via de browser tegen het cluster (scripts/cluster/specificaties.sh).
+      - uses: pnpm/action-setup@ea17c68df8912ef543352723c149a84f56e3d413 # v6.1.0
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version-file: .nvmrc
+      - name: Dependencies installeren
+        run: pnpm install --frozen-lockfile
+      - name: Chromium voor de browserdriver
+        run: pnpm --filter @uitvoeringsplatform/acceptatietests exec playwright install --with-deps chromium
+      # Node lost *.localhost niet zelf op; de tests praten met Keycloak op keycloak.localhost.
+      - name: keycloak.localhost naar 127.0.0.1
+        run: echo "127.0.0.1 keycloak.localhost" | sudo tee -a /etc/hosts
+      - name: Cluster opbouwen, rooktest, specificaties, herstel oefenen en weggooien
         run: bash scripts/ci/cluster.sh
 
   omgeving:

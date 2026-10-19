@@ -70,6 +70,11 @@ TypeScript strict; geen `any` zonder reden in een commentaar.
   audittrail); herstel in één transactie en vervangt alles in die database, ook de audit.
   `pnpm cluster:oefen-herstel [gemeente]` oefent dat met een merkteken en controleert dat de
   andere gemeenten ongemoeid blijven
+- `pnpm cluster:specificaties`: na `cluster:op` de specificaties via de browser en axe tegen de
+  werkplek in het cluster (achter nginx, https; zonder de scenario's in `ALLEEN_VIA_DE_API`).
+  Testgegevens via `kubectl port-forward` naar postgres; zet daarna verse wachtwoorden voor de
+  testgebruikers (op het scherm). Vereist `pnpm install` en `127.0.0.1 keycloak.localhost` in
+  `/etc/hosts`; een minuut tussen twee runs (inloglimiet van de BFF, M4)
 - `bash scripts/cluster/controleer-afscherming.sh`: in een draaiend cluster: postgres weigert
   verbindingen zonder TLS, de NetworkPolicies laten alleen de bedoelde verbindingen door, Pod
   Security weigert een pod met `--privileged`, en `cosign verify` weigert een andere sleutel
@@ -77,8 +82,8 @@ TypeScript strict; geen `any` zonder reden in een commentaar.
   context `kind-uitvoeringsplatform` naar `https://127.0.0.1:<poort>` toelaten, zonder proxy
   (LES-0007; in `pnpm controle`, vereist kubectl)
 - `bash scripts/ci/cluster.sh`: de CI-job `cluster`: `cluster:op`, `controleer-afscherming.sh`,
-  `cluster:oefen-herstel` en `cluster:af`; in CI met `scripts/ci/cluster-tools.sh` (kind, flux, cosign, kubectl als
-  release-binary met vaste checksum)
+  `cluster:specificaties`, `cluster:oefen-herstel` en `cluster:af`; in CI met
+  `scripts/ci/cluster-tools.sh` (kind, flux, cosign, kubectl als release-binary met vaste checksum)
 - `pnpm controle`: alle controles die de pipeline ook draait, behalve de omgevingstest
 - `pnpm controle:omgeving`: start postgres en Keycloak met wegwerpwachtwoorden, controleert
   gezondheid en de scheiding tussen gemeenten, draait de migraties en de integratietests van de

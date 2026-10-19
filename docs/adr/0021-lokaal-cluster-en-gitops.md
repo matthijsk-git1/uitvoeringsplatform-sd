@@ -114,6 +114,15 @@ Hoe het besluit is uitgevoerd (PR #56 t/m #64), met wat gemeten of anders gelope
   `infra/kind/cluster.yaml`.
 - [F] De CI-job `cluster` bouwt het cluster bij elke PR echt op, met rooktest en hersteloefening
   (LES-0003, LES-0005).
+- [F] (2026-10-19) De job `cluster` draait ook de specificaties via de browser en axe tegen het
+  cluster (`pnpm cluster:specificaties`, review week 4 punt A): de werkplek achter nginx met de
+  echte headers, https, de NetworkPolicies en Keycloak via TLS. De testgegevens gaan via
+  `kubectl port-forward` naar postgres, met `verify-full`; het certificaat van postgres noemt
+  daarvoor ook 127.0.0.1. Chromium vertrouwt precies de servercertificaten van werkplek en
+  Keycloak, op hun publieke sleutel (`--ignore-certificate-errors-spki-list`). De sleutel van de
+  CA werkt daar niet, omdat de servers de CA niet meesturen. kubectl port-forward valt helemaal
+  weg als postgres een verbinding met een reset afsluit; het script start hem in een lus opnieuw,
+  en de testdriver houdt zijn verbindingen open tot het eind van de run.
 - [F] Back-up en herstel: `pnpm cluster:back-up`, `cluster:herstel` en `cluster:oefen-herstel`.
   [Q] Herstel zet ook de audittrail terug naar de stand van de back-up (M6).
 

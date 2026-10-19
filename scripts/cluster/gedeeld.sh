@@ -8,8 +8,48 @@ NS=uitvoeringsplatform
 tmp="${TMPDIR:-/tmp}"
 STAAT="${STAAT:-${tmp%/}/uitvoeringsplatform-cluster}"
 
+GEMEENTEN=(vlietdorp heuvelstad)
+WERKPLEK=https://localhost:5173
+KEYCLOAK=https://keycloak.localhost:8443
+
 fout() { echo "FOUT: $1" >&2; exit 1; }
 k() { kubectl --context "$CONTEXT" "$@"; }
+
+# Keycloak-beheer via de Admin REST API, met de CA van het cluster. kc gebruikt $beheertoken.
+kc_curl() { curl -sSf --cacert "$STAAT/tls/ca.crt" --connect-timeout 5 --max-time 30 "$@"; }
+kc() { kc_curl -H "Authorization: Bearer $beheertoken" -H 'Content-Type: application/json' "$@"; }
+keycloak_beheertoken() { # gebruiker, wachtwoord
+  local token
+  token=$(kc_curl -X POST "$KEYCLOAK/realms/master/protocol/openid-connect/token" \
+    -d grant_type=password -d client_id=admin-cli \
+    --data-urlencode "username=$1" --data-urlencode "password=$2" | jq -r '.access_token // empty') ||
+    fout "aanmelden als Keycloak-beheerder"
+  [ -n "$token" ] || fout "aanmelden als Keycloak-beheerder: geen token"
+  echo "$token"
+}
+
+# Een vers wachtwoord voor elke testgebruiker in elke gemeente. Vult $aanmeldgegevens (een regel
+# per gebruiker, voor op het scherm; niet in CI) en $rook_wachtwoord (fatima in vlietdorp).
+nieuwe_wachtwoorden() {
+  local gemeente gebruikers gebruiker id wachtwoord
+  aanmeldgegevens=""
+  rook_wachtwoord=""
+  for gemeente in "${GEMEENTEN[@]}"; do
+    gebruikers=$(kc "$KEYCLOAK/admin/realms/$gemeente/users?briefRepresentation=true" |
+      jq -r '.[] | select(.username | startswith("service-account-") | not) | "\(.username) \(.id)"')
+    while read -r gebruiker id; do
+      [[ "$gebruiker" =~ ^[a-z]+$ && "$id" =~ ^[0-9a-f-]{36}$ ]] || fout "onverwachte gebruiker in $gemeente: $gebruiker $id"
+      wachtwoord=$(openssl rand -base64 12 | tr -d '/+=')
+      kc -X PUT "$KEYCLOAK/admin/realms/$gemeente/users/$id/reset-password" \
+        -d "{\"type\":\"password\",\"value\":\"$wachtwoord\",\"temporary\":false}" >/dev/null ||
+        fout "wachtwoord zetten voor $gebruiker in $gemeente"
+      aanmeldgegevens="$aanmeldgegevens$(printf '  %-12s %-10s %s' "$gemeente" "$gebruiker" "$wachtwoord")"$'\n'
+      if [ "$gemeente/$gebruiker" = vlietdorp/fatima ]; then rook_wachtwoord=$wachtwoord; fi
+    done <<<"$gebruikers"
+  done
+  # Niet in de log van CI (GitHub zet CI): ook wegwerpwachtwoorden horen daar niet.
+  if [ -n "${CI:-}" ]; then aanmeldgegevens="  (niet getoond in CI)"$'\n'; fi
+}
 
 # Het cluster waar de context naar wijst (--minify), niet het cluster met dezelfde naam; precies
 # https://127.0.0.1:<poort>, zonder pad of gebruikersnaam, en zonder proxy. Getest in

@@ -95,3 +95,6 @@ belangrijkste: `scripts/cluster/controleer-afscherming.sh`, de rooktest onderaan
 - 6 (C): `scripts/ci/test-contextcontrole.sh` test de contextcontrole met negen nep-kubeconfigs.
   De test vond vier soorten kubeconfig die de controle ten onrechte doorliet; opgelost
   (LES-0007).
+- 3 (A): de specificaties via de browser en axe draaien ook in de job `cluster`, tegen de werkplek
+  achter nginx (`pnpm cluster:specificaties`). Daarbij bleek dat de inloglimiet van de BFF (M4)
+  achter nginx voor alle gebruikers samen geldt: de BFF ziet één IP-adres. Apart opgepakt.

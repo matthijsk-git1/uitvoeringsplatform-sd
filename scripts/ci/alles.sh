@@ -31,6 +31,9 @@ node scripts/ci/controleer-k8s-pods.mjs
 stap "curl met --retry heeft --max-time (LES-0005)"
 node scripts/ci/controleer-curl.mjs
 
+stap "Contextcontrole van de clusterscripts (LES-0007)"
+bash scripts/ci/test-contextcontrole.sh
+
 stap "Dekking van de scenario's"
 node tests/controleer-scenarios.ts
 

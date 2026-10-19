@@ -86,3 +86,12 @@ belangrijkste: `scripts/cluster/controleer-afscherming.sh`, de rooktest onderaan
 4. Herstel en de audittrail (G, M6): nu iets mee, of na de PoC?
 5. Policy as code voor handtekeningen (B): wanneer, en met welk gereedschap (vraagt een ADR)?
 6. Een test voor de contextcontrole (C): nu toevoegen?
+
+## Afgehandeld na de review (2026-10-19)
+
+- 1: LES-0004 t/m LES-0006 goedgekeurd (#68).
+- 2: `main` heeft een ruleset: pull request verplicht, alle zeven jobs verplicht en de branch bij
+  met `main`. Geen force-push of verwijderen.
+- 6 (C): `scripts/ci/test-contextcontrole.sh` test de contextcontrole met negen nep-kubeconfigs.
+  De test vond vier soorten kubeconfig die de controle ten onrechte doorliet; opgelost
+  (LES-0007).

@@ -4,7 +4,7 @@
 - Categorie: ontbrekende-test
 - Herhaling van: deels LES-0006 (een beveiligingsmaatregel niet getest zoals hij uitgerold wordt);
   de oorzaak hier is een open [A] die bij de uitrol niet is nagelopen
-- Status: voorstel
+- Status: goedgekeurd
 
 ## Wat ging er mis
 

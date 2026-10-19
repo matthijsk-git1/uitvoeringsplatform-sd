@@ -116,8 +116,8 @@ TypeScript strict; geen `any` zonder reden in een commentaar.
 - `bash scripts/ci/images.sh`: bouwt de images van API, BFF en werkplek uit
   `infra/images/Dockerfile` (een target per image), maakt per image een SBOM (CycloneDX) en
   scant die met Trivy; faalt op HIGH of CRITICAL (ADR-0022, CI-job `images`). Optioneel
-  `IMAGE_PREFIX`, `IMAGE_TAG` en `SBOM_MAP`; vereist Docker. De werkplek draait nginx op poort
-  8080 met de securityheaders (M3) en zet `/auth` en `/api` door naar `BFF_URL`
+  `IMAGE_PREFIX`, `IMAGE_TAG` en `SBOM_MAP`; vereist Docker. De werkplek draait nginx met https op poort
+  8443 met de securityheaders (M3) en zet `/auth` en `/api` door naar `BFF_URL`
 - `pnpm --filter @uitvoeringsplatform/bff start`: BFF van de werkplek na `pnpm build` (ADR-0018),
   op `127.0.0.1:3001` (`HOST`, `BFF_PORT`); vereist `GEMEENTEN`, `KEYCLOAK_URL`, `API_URL`,
   `WERKPLEK_URL` en `WERKPLEK_CLIENT_SECRET_<NAAM>` per gemeente. Routes: `GET /health`,
@@ -147,3 +147,10 @@ zijn, gaan er elk kwartaal weer uit.)
 - Een groene check bewijst alleen iets over wat hij uitvoert. Wijzigingen in `infra/compose/`
   (ook van Dependabot) pas mergen als de job `omgeving` groen is (LES-0003; geborgd in
   `scripts/ci/test-omgeving.sh`).
+- Zet `enableServiceLinks: false` op elke pod: anders zet Kubernetes per Service variabelen als
+  `BFF_PORT=tcp://...` in de omgeving (LES-0004; geborgd in `scripts/ci/controleer-k8s-pods.mjs`).
+- Gezond in Kubernetes is nog niet bereikbaar: wacht op wat je daarna echt gebruikt. Elke curl
+  met `--retry` krijgt `--max-time`, anders hangt hij onbegrensd (LES-0005; geborgd in
+  `scripts/ci/controleer-curl.mjs`).
+- Test een securityheader zoals hij uitgerold wordt: de browsertests draaien onder de headers van
+  het nginx-template en elke CSP-schending faalt (LES-0006; geborgd in de browserdriver).

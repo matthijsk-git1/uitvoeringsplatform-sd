@@ -1,0 +1,35 @@
+# Het fundament van het platform in Kubernetes (ADR-0021): namespace, NetworkPolicies, postgres en
+# Keycloak, zonder eigen images. Flux rolt dit eerst uit: het ondertekenen van de eigen images
+# vraagt een token van Keycloak (ADR-0023). De apps staan in ../platform. Alleen synthetische
+# data. Geheimen en certificaten staan niet in git: scripts/cluster/op.sh maakt ze per cluster aan
+# (zie infra/k8s/README.md).
+#
+# De realm-exports en het init-script van postgres staan buiten deze map, gedeeld met compose.
+# Bouwen kan daarom alleen zonder load restrictor:
+#   kubectl kustomize --load-restrictor LoadRestrictionsNone infra/k8s/overlays/lokaal/basis
+# Flux (kustomize-controller) laadt bestanden binnen het artefact ook buiten de kustomization.
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+namespace: uitvoeringsplatform
+
+labels:
+  - pairs:
+      app.kubernetes.io/part-of: uitvoeringsplatform
+
+resources:
+  - namespace.yaml
+  - netwerkbeleid.yaml
+  - postgres.yaml
+  - keycloak.yaml
+
+configMapGenerator:
+  - name: postgres-init
+    files:
+      - ../../../compose/init/01-gemeenten.sh
+  - name: postgres-hba
+    files:
+      - postgres/pg_hba.conf
+  - name: keycloak-realms
+    files:
+      - ../../../keycloak/realms/vlietdorp.json
+      - ../../../keycloak/realms/heuvelstad.json

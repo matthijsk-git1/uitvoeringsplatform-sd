@@ -134,6 +134,12 @@ Hoe het besluit is uitgevoerd (PR #56 t/m #64), met wat gemeten of anders gelope
   `oefen-herstel.sh` controleert dit alles, ook een kapotte back-up. Een back-up uit een ouder
   schema faalt (de kolommen van `audit` passen dan niet) en verandert niets. [Q] Integriteit
   tegen de beheerrol zelf (M6) blijft na de PoC.
+- [F] (2026-10-20, ADR-0023) Flux rolt uit in twee delen, uit hetzelfde OCI-artefact: `basis`
+  (namespace, NetworkPolicies, postgres, Keycloak) en `uitvoeringsplatform` (migratie, API, BFF,
+  werkplek), dat van `basis` afhangt. `cluster:op` maakt het tweede deel pas aan nadat het de
+  images keyless heeft ondertekend en gecontroleerd; daarvoor is een token van Keycloak nodig.
+  `infra/k8s/base` en `overlays/lokaal` zijn daarvoor gesplitst in `basis` en `platform`; de
+  gerenderde manifests zijn gelijk gebleven (24 documenten).
 
 ## Gevolgen
 

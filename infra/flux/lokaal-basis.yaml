@@ -1,6 +1,8 @@
 # Flux in het lokale kind-cluster, variant 1 (ADR-0021): het OCI-artefact met infra/ uit de
-# lokale registry. scripts/cluster/op.sh vult de variabelen in met `flux envsubst --strict`: de
-# tag van het artefact en de digests van de images die het net heeft gescand en ondertekend.
+# lokale registry, en daaruit eerst het fundament (namespace, NetworkPolicies, postgres en
+# Keycloak). De apps volgen in lokaal-platform.yaml, pas nadat scripts/cluster/op.sh hun images
+# heeft ondertekend met een token van deze Keycloak (ADR-0023). op.sh vult de tag van het
+# artefact in met `flux envsubst --strict`.
 apiVersion: source.toolkit.fluxcd.io/v1
 kind: OCIRepository
 metadata:
@@ -18,25 +20,14 @@ spec:
 apiVersion: kustomize.toolkit.fluxcd.io/v1
 kind: Kustomization
 metadata:
-  name: uitvoeringsplatform
+  name: basis
   namespace: flux-system
 spec:
   interval: 10m
   sourceRef:
     kind: OCIRepository
     name: uitvoeringsplatform
-  path: ./k8s/overlays/lokaal
+  path: ./k8s/overlays/lokaal/basis
   prune: true
   wait: true
   timeout: 10m
-  # Alleen de images die op digest gescand en ondertekend zijn (ADR-0022).
-  images:
-    - name: uitvoeringsplatform/api
-      newName: localhost:5001/uitvoeringsplatform/api
-      digest: ${DIGEST_API}
-    - name: uitvoeringsplatform/bff
-      newName: localhost:5001/uitvoeringsplatform/bff
-      digest: ${DIGEST_BFF}
-    - name: uitvoeringsplatform/werkplek
-      newName: localhost:5001/uitvoeringsplatform/werkplek
-      digest: ${DIGEST_WERKPLEK}

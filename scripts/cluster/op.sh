@@ -1,8 +1,10 @@
 #!/bin/bash
 # Bouwt het lokale cluster van niets tot een werkend platform (ADR-0021, ADR-0022):
-#   kind-cluster met een lokale registry, images bouwen, SBOM, scannen en ondertekenen,
-#   wegwerpsecrets en certificaten, Flux vanaf een OCI-artefact van infra/, en een rooktest
-#   die via de werkplek inlogt en de werkvoorraad ophaalt.
+#   kind-cluster met een lokale registry, images bouwen, SBOM en scannen, wegwerpsecrets en
+#   certificaten, Flux vanaf een OCI-artefact van infra/ in twee delen, en een rooktest die via
+#   de werkplek inlogt en de werkvoorraad ophaalt. Eerst het fundament met Keycloak; dan
+#   ondertekent het script de images keyless, met een eigen Fulcio en TSA en een token van de
+#   realm bouw (ADR-0023), en pas daarna rolt Flux de apps uit.
 # Alleen het lokale kind-cluster: elke kubectl en flux krijgt de context kind-uitvoeringsplatform
 # mee, en die moet naar 127.0.0.1 wijzen (CLAUDE.md).
 #
@@ -11,7 +13,7 @@
 # scherm. Weggooien: pnpm cluster:af.
 #
 # Vereist Docker, kind v0.33.0, flux v2.9.6, cosign v3.1.3, kubectl, jq, openssl, curl en git,
-# en de poorten 5001, 5173 en 8443 vrij.
+# en de poorten 3004, 5001, 5173, 5555 en 8443 vrij.
 set -euo pipefail
 cd "$(dirname "$0")/../.."
 . scripts/cluster/gedeeld.sh
@@ -23,11 +25,9 @@ DOELTIJD=900
 stap() { echo; echo "== $1 ($(($(date +%s) - begin))s)"; }
 hoofdletters() { echo "$1" | tr '[:lower:]' '[:upper:]'; }
 geheim() { openssl rand -hex 24; }
-# cosign mag niet naar buiten (geen Rekor, geen TUF): elke verbinding buiten localhost loopt
-# vast op een proxy die niet bestaat (ADR-0022).
-cosign_lokaal() {
-  HTTPS_PROXY=http://127.0.0.1:9 HTTP_PROXY=http://127.0.0.1:9 NO_PROXY=localhost,127.0.0.1 \
-    COSIGN_PASSWORD="" cosign "$@"
+sigstore_compose() {
+  STAAT="$STAAT" GEBRUIKER="$(id -u):$(id -g)" FULCIO_CA_WACHTWOORD="$(cat "$SIGSTORE/fulcio-ca.wachtwoord")" \
+    docker compose -f infra/kind/sigstore/compose.yml "$@"
 }
 
 stap "Controles vooraf"
@@ -41,13 +41,13 @@ cosign version 2>/dev/null | grep -q 'GitVersion: *v3\.1\.3$' || fout "cosign v3
 if kind get clusters 2>/dev/null | grep -qx "$NAAM"; then
   fout "cluster $NAAM bestaat al; eerst pnpm cluster:af"
 fi
-for poort in 5001 5173 8443; do
+for poort in 3004 5001 5173 5555 8443; do
   if curl -s -o /dev/null --connect-timeout 1 "http://127.0.0.1:$poort/"; then
-    fout "poort $poort is bezet (draait er nog een registry, devserver of Keycloak?)"
+    fout "poort $poort is bezet (draait er nog een registry, devserver, Keycloak, Fulcio of TSA?)"
   fi
 done
 rm -rf "$STAAT"
-mkdir -p "$STAAT/tls" "$STAAT/sbom"
+mkdir -p "$STAAT/tls" "$STAAT/sbom" "$SIGSTORE"
 chmod 700 "$STAAT"
 
 stap "Registry en kind-cluster"
@@ -78,13 +78,62 @@ certificaat keycloak "DNS:keycloak.localhost"
 # 127.0.0.1 voor de testgegevens via kubectl port-forward (scripts/cluster/specificaties.sh).
 certificaat postgres "DNS:postgres,DNS:postgres.$NS.svc,DNS:postgres.$NS.svc.cluster.local,IP:127.0.0.1"
 
+stap "Eigen Sigstore: CA voor Fulcio en sleutel voor de TSA, per cluster (ADR-0023)"
+# Fulcio: een CA met een versleutelde sleutel (fileca). Het wachtwoord alleen in $SIGSTORE.
+geheim >"$SIGSTORE/fulcio-ca.wachtwoord"
+openssl ecparam -name prime256v1 -genkey -noout 2>/dev/null |
+  openssl pkcs8 -topk8 -v2 aes-256-cbc -passout "file:$SIGSTORE/fulcio-ca.wachtwoord" -out "$SIGSTORE/fulcio-ca.key"
+openssl req -x509 -new -key "$SIGSTORE/fulcio-ca.key" -passin "file:$SIGSTORE/fulcio-ca.wachtwoord" -days 30 \
+  -subj "/O=Uitvoeringsplatform lokaal/CN=Fulcio $(date +%Y-%m-%d)" \
+  -addext basicConstraints=critical,CA:TRUE,pathlen:0 -addext keyUsage=critical,keyCertSign,cRLSign \
+  -out "$SIGSTORE/fulcio-ca.crt" 2>/dev/null
+# TSA: een eigen root en een certificaat alleen voor tijdstempels. De sleutel van de root is daarna
+# niet meer nodig.
+openssl req -x509 -newkey ec -pkeyopt ec_paramgen_curve:P-256 -nodes -days 30 \
+  -subj "/O=Uitvoeringsplatform lokaal/CN=TSA-root $(date +%Y-%m-%d)" \
+  -addext basicConstraints=critical,CA:TRUE,pathlen:0 -addext keyUsage=critical,keyCertSign,cRLSign \
+  -keyout "$SIGSTORE/tsa-root.key" -out "$SIGSTORE/tsa-root.crt" 2>/dev/null
+openssl req -newkey ec -pkeyopt ec_paramgen_curve:P-256 -nodes -subj "/O=Uitvoeringsplatform lokaal/CN=TSA" \
+  -keyout "$SIGSTORE/tsa.key" -out "$SIGSTORE/tsa.csr" 2>/dev/null
+printf 'basicConstraints=critical,CA:FALSE\nkeyUsage=critical,digitalSignature\nextendedKeyUsage=critical,timeStamping\n' \
+  >"$SIGSTORE/tsa.ext"
+openssl x509 -req -in "$SIGSTORE/tsa.csr" -CA "$SIGSTORE/tsa-root.crt" -CAkey "$SIGSTORE/tsa-root.key" \
+  -CAcreateserial -days 30 -extfile "$SIGSTORE/tsa.ext" -out "$SIGSTORE/tsa.crt" 2>/dev/null
+rm -f "$SIGSTORE/tsa-root.key" "$SIGSTORE/tsa.csr" "$SIGSTORE/tsa.ext"
+cat "$SIGSTORE/tsa.crt" "$SIGSTORE/tsa-root.crt" >"$SIGSTORE/tsa-keten.pem"
+# Fulcio haalt de sleutels van Keycloak via https; alleen de uitgever bouw telt.
+cp "$STAAT/tls/ca.crt" "$SIGSTORE/cluster-ca.crt"
+cat >"$SIGSTORE/fulcio-config.yaml" <<EOF
+oidc-issuers:
+  $BOUW_UITGEVER:
+    issuer-url: $BOUW_UITGEVER
+    client-id: sigstore
+    type: email
+EOF
+# Wat cosign en straks het cluster vertrouwen: deze CA en deze TSA, geen transparantielog.
+der() { openssl x509 -in "$1" -outform der | base64 | tr -d '\n'; }
+jq -n --arg fulcio "$(der "$SIGSTORE/fulcio-ca.crt")" --arg tsa "$(der "$SIGSTORE/tsa.crt")" \
+  --arg tsaroot "$(der "$SIGSTORE/tsa-root.crt")" --arg van "$(date -u +%Y-%m-%dT%H:%M:%SZ)" '{
+    mediaType: "application/vnd.dev.sigstore.trustedroot+json;version=0.1", tlogs: [], ctlogs: [],
+    certificateAuthorities: [{subject: {organization: "Uitvoeringsplatform lokaal", commonName: "Fulcio"},
+      uri: "http://127.0.0.1:5555", certChain: {certificates: [{rawBytes: $fulcio}]}, validFor: {start: $van}}],
+    timestampAuthorities: [{subject: {organization: "Uitvoeringsplatform lokaal", commonName: "TSA"},
+      uri: "http://127.0.0.1:3004", certChain: {certificates: [{rawBytes: $tsa}, {rawBytes: $tsaroot}]},
+      validFor: {start: $van}}]}' >"$SIGSTORE/trusted_root.json"
+jq -n --arg van "$(date -u +%Y-%m-%dT%H:%M:%SZ)" '{
+    mediaType: "application/vnd.dev.sigstore.signingconfig.v0.2+json",
+    caUrls: [{url: "http://127.0.0.1:5555", majorApiVersion: 1, validFor: {start: $van}, operator: "lokaal"}],
+    oidcUrls: [], rekorTlogUrls: [],
+    tsaUrls: [{url: "http://127.0.0.1:3004/api/v1/timestamp", majorApiVersion: 1, validFor: {start: $van}, operator: "lokaal"}],
+    rekorTlogConfig: {selector: "ANY"}, tsaConfig: {selector: "ANY"}}' >"$SIGSTORE/signing-config.json"
+echo "ok: CA voor Fulcio, sleutel en keten voor de TSA, trusted root en signing-config"
+
 stap "Images bouwen, SBOM en scan (ADR-0022)"
 tag="lokaal-$(git rev-parse --short HEAD)-$(date +%Y%m%d%H%M%S)"
 IMAGE_PREFIX="$REGISTRY/uitvoeringsplatform" IMAGE_TAG="$tag" SBOM_MAP="$STAAT/sbom" \
   bash scripts/ci/images.sh
 
-stap "Images pushen, ondertekenen en controleren (cosign, sleutel per cluster)"
-(cd "$STAAT" && COSIGN_PASSWORD="" cosign generate-key-pair >/dev/null 2>&1)
+stap "Images pushen"
 # Per app de digest in digest_<app> (bash 3.2 op macOS kent geen associatieve arrays).
 for app in api bff werkplek; do
   image="$REGISTRY/uitvoeringsplatform/$app"
@@ -92,16 +141,7 @@ for app in api bff werkplek; do
   d=$(docker buildx imagetools inspect "$image:$tag" --format '{{json .Manifest}}' | jq -r .digest)
   [[ "$d" == sha256:* ]] || fout "geen digest voor $image:$tag"
   printf -v "digest_$app" '%s' "$d"
-  ref="$image@$d"
-  cosign_lokaal sign --yes --key "$STAAT/cosign.key" --signing-config infra/kind/cosign-signing-config.json \
-    "$ref" >/dev/null 2>&1 || fout "ondertekenen van $ref"
-  # De SBOM als attestatie naast het image in de registry.
-  cosign_lokaal attest --yes --key "$STAAT/cosign.key" --signing-config infra/kind/cosign-signing-config.json \
-    --type cyclonedx --predicate "$STAAT/sbom/$app.cdx.json" "$ref" >/dev/null 2>&1 ||
-    fout "SBOM-attestatie bij $ref"
-  cosign_lokaal verify --key "$STAAT/cosign.pub" --insecure-ignore-tlog=true "$ref" >/dev/null 2>&1 ||
-    fout "handtekening van $ref klopt niet; geen uitrol"
-  echo "ok: $app ondertekend en gecontroleerd ($d)"
+  echo "ok: $image@$d"
 done
 
 stap "CoreDNS: keycloak.localhost wijst in het cluster naar de Service keycloak"
@@ -144,9 +184,8 @@ flux push artifact "oci://$REGISTRY/uitvoeringsplatform/manifests:$tag" --path=i
   --ignore-paths='**/.DS_Store' >/dev/null 2>&1 || fout "artefact pushen"
 echo "ok: $REGISTRY/uitvoeringsplatform/manifests:$tag ($revisie)"
 
-stap "Flux synchroniseert vanaf het artefact"
-MANIFESTS_TAG="$tag" DIGEST_API="$digest_api" DIGEST_BFF="$digest_bff" DIGEST_WERKPLEK="$digest_werkplek" \
-  flux envsubst --strict <infra/flux/lokaal.yaml | k apply -f - >/dev/null
+stap "Flux rolt het fundament uit: namespace, NetworkPolicies, postgres en Keycloak"
+MANIFESTS_TAG="$tag" flux envsubst --strict <infra/flux/lokaal-basis.yaml | k apply -f - >/dev/null
 k -n flux-system wait ocirepository/uitvoeringsplatform --for=condition=Ready --timeout=120s >/dev/null
 
 wacht_op_deployment() { # naam
@@ -177,12 +216,62 @@ for gemeente in "${GEMEENTEN[@]}"; do
   client_secrets+=("--from-literal=WERKPLEK_CLIENT_SECRET_$(hoofdletters "$gemeente")=$client_secret")
 done
 nieuwe_wachtwoorden
-# De BFF wacht hierop (CreateContainerConfigError) en start daarna vanzelf.
 secret werkplek-client "${client_secrets[@]}"
 
+stap "Keycloak: de bouwidentiteit (realm bouw, client sigstore met service-account)"
+# Een eigen realm, los van de gemeenten: API en BFF accepteren alleen tokens uit de realms in
+# GEMEENTEN. Het token moet audience sigstore en een geverifieerd e-mailadres hebben (Fulcio).
+kc -X POST "$KEYCLOAK/admin/realms" -d '{"realm":"bouw","enabled":true,"registrationAllowed":false}' ||
+  fout "realm bouw aanmaken"
+kc -X POST "$KEYCLOAK/admin/realms/bouw/clients" -d '{
+  "clientId":"sigstore","enabled":true,"publicClient":false,"serviceAccountsEnabled":true,
+  "standardFlowEnabled":false,"directAccessGrantsEnabled":false,"implicitFlowEnabled":false,
+  "protocolMappers":[{"name":"audience sigstore","protocol":"openid-connect","protocolMapper":"oidc-audience-mapper",
+    "config":{"included.client.audience":"sigstore","access.token.claim":"true","id.token.claim":"false"}}]}' ||
+  fout "client sigstore aanmaken"
+bouw_client=$(kc "$KEYCLOAK/admin/realms/bouw/clients?clientId=sigstore" | jq -r '.[0].id // empty')
+[ -n "$bouw_client" ] || fout "client sigstore ontbreekt"
+kc -X POST "$KEYCLOAK/admin/realms/bouw/clients/$bouw_client/client-secret" | jq -r '.value // empty' >"$SIGSTORE/bouw.secret"
+[ -s "$SIGSTORE/bouw.secret" ] || fout "secret van de client sigstore"
+bouw_account=$(kc "$KEYCLOAK/admin/realms/bouw/clients/$bouw_client/service-account-user" | jq -r '.id // empty')
+kc -X PUT "$KEYCLOAK/admin/realms/bouw/users/$bouw_account" \
+  -d "{\"email\":\"$BOUW_IDENTITEIT\",\"emailVerified\":true}" || fout "e-mailadres van de bouwidentiteit"
+echo "ok: $BOUW_IDENTITEIT in $BOUW_UITGEVER"
+
+stap "Eigen Sigstore starten: Fulcio en TSA op 127.0.0.1 (ADR-0023)"
+sigstore_compose up -d --quiet-pull >/dev/null 2>&1 || fout "Fulcio en TSA starten"
+curl -sSf -o /dev/null --connect-timeout 2 --max-time 5 --retry 30 --retry-all-errors --retry-delay 1 \
+  http://127.0.0.1:5555/healthz || fout "Fulcio niet bereikbaar op 127.0.0.1:5555"
+curl -sSf -o /dev/null --connect-timeout 2 --max-time 5 --retry 30 --retry-all-errors --retry-delay 1 \
+  http://127.0.0.1:3004/ping || fout "TSA niet bereikbaar op 127.0.0.1:3004"
+echo "ok: Fulcio en TSA"
+
+stap "Images keyless ondertekenen en controleren (bouwidentiteit, ADR-0023)"
+for app in api bff werkplek; do
+  digest="digest_$app"
+  ref="$REGISTRY/uitvoeringsplatform/$app@${!digest}"
+  token=$(bouwtoken)
+  cosign_lokaal sign --yes --identity-token "$token" --signing-config "$SIGSTORE/signing-config.json" \
+    --trusted-root "$SIGSTORE/trusted_root.json" "$ref" >/dev/null 2>&1 || fout "ondertekenen van $ref"
+  # De SBOM als attestatie naast het image; die controleert straks ook het cluster.
+  cosign_lokaal attest --yes --identity-token "$token" --signing-config "$SIGSTORE/signing-config.json" \
+    --trusted-root "$SIGSTORE/trusted_root.json" --type cyclonedx --predicate "$STAAT/sbom/$app.cdx.json" \
+    "$ref" >/dev/null 2>&1 || fout "SBOM-attestatie bij $ref"
+  cosign_controleer verify "$ref" >/dev/null 2>&1 || fout "handtekening van $ref klopt niet; geen uitrol"
+  cosign_controleer verify-attestation "$ref" "$BOUW_IDENTITEIT" --type cyclonedx >/dev/null 2>&1 ||
+    fout "SBOM-attestatie van $ref klopt niet; geen uitrol"
+  echo "ok: $app ondertekend door $BOUW_IDENTITEIT en gecontroleerd"
+done
+
+stap "Flux rolt de apps uit: migratie, API, BFF en werkplek"
+DIGEST_API="$digest_api" DIGEST_BFF="$digest_bff" DIGEST_WERKPLEK="$digest_werkplek" \
+  flux envsubst --strict <infra/flux/lokaal-platform.yaml | k apply -f - >/dev/null
+
 stap "Wachten tot Flux alles gezond meldt"
-k -n flux-system wait kustomization/uitvoeringsplatform --for=condition=Ready --timeout=600s >/dev/null ||
-  { k -n flux-system get kustomization uitvoeringsplatform; fout "Flux meldt het platform niet gezond"; }
+for deel in basis uitvoeringsplatform; do
+  k -n flux-system wait "kustomization/$deel" --for=condition=Ready --timeout=600s >/dev/null ||
+    { k -n flux-system get kustomization; fout "Flux meldt $deel niet gezond"; }
+done
 k -n "$NS" wait job/migratie --for=condition=Complete --timeout=300s >/dev/null || fout "migratie mislukt"
 k -n "$NS" get pods
 

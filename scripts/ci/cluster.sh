@@ -14,6 +14,8 @@ opruimen() {
     echo; echo "== Toestand bij de fout"
     kubectl --context kind-uitvoeringsplatform get pods -A || true
     kubectl --context kind-uitvoeringsplatform -n flux-system get ocirepository,kustomization || true
+    docker logs --tail 20 uitvoeringsplatform-fulcio 2>&1 || true
+    docker logs --tail 20 uitvoeringsplatform-tsa 2>&1 || true
     kubectl --context kind-uitvoeringsplatform -n uitvoeringsplatform get events --sort-by=.lastTimestamp | tail -30 || true
   fi
   bash scripts/cluster/af.sh >/dev/null 2>&1 || true

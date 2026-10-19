@@ -2,13 +2,23 @@
 
 Het platform in Kubernetes, met Kustomize (ADR-0021). Alleen synthetische data.
 
-- `base/`: postgres, Keycloak, de migratie, API, BFF, werkplek en de NetworkPolicies, in de
-  namespace `uitvoeringsplatform` (Pod Security `restricted`).
-- `overlays/lokaal/`: het lokale kind-cluster (`infra/kind/`). De werkplek op
-  `https://localhost:5173` en Keycloak op `https://keycloak.localhost:8443`, via NodePort.
+- `base/basis/`: het fundament: de namespace `uitvoeringsplatform` (Pod Security `restricted`),
+  de NetworkPolicies, postgres en Keycloak. Geen eigen images.
+- `base/platform/`: de migratie, API, BFF en werkplek.
+- `overlays/lokaal/basis/` en `overlays/lokaal/platform/`: het lokale kind-cluster
+  (`infra/kind/`). De werkplek op `https://localhost:5173` en Keycloak op
+  `https://keycloak.localhost:8443`, via NodePort.
 
 Opbouwen en weggooien: `pnpm cluster:op` en `pnpm cluster:af` (`scripts/cluster/`). Flux
-synchroniseert vanaf een OCI-artefact van `infra/` in de lokale registry (`infra/flux/`).
+synchroniseert vanaf een OCI-artefact van `infra/` in de lokale registry (`infra/flux/`), in twee
+delen (ADR-0023):
+
+1. `basis` (`lokaal-basis.yaml`): het fundament.
+2. Het script maakt in Keycloak de bouwidentiteit (realm `bouw`), en ondertekent de eigen images
+   keyless met een eigen Fulcio en TSA (`infra/kind/sigstore/`). `cosign verify` controleert
+   handtekening en SBOM-attestatie op die identiteit.
+3. Pas dan `uitvoeringsplatform` (`lokaal-platform.yaml`): de apps, met de gecontroleerde digests.
+   Hangt af van `basis`.
 
 ## TLS
 
@@ -29,8 +39,30 @@ Staan nooit in git. Het script maakt ze per cluster aan, met wegwerpwaarden:
 | `werkplek-tls`, `keycloak-tls`, `postgres-tls` | Secret (TLS) | `tls.crt`, `tls.key` | werkplek, Keycloak, postgres |
 | `platform-ca` | ConfigMap | `ca.crt` | API, BFF, migratie |
 
-De sleutels, certificaten, cosign-sleutels en SBOM's staan daarnaast in de map die het script
-noemt (standaard `$TMPDIR/uitvoeringsplatform-cluster`); `pnpm cluster:af` gooit die weg.
+De sleutels, certificaten en SBOM's staan daarnaast in de map die het script noemt (standaard
+`$TMPDIR/uitvoeringsplatform-cluster`); `pnpm cluster:af` gooit die weg. In `sigstore/` daarvan:
+
+- de CA van Fulcio, met een versleutelde sleutel;
+- de sleutel en de keten van de TSA (de sleutel van de root gooit het script meteen weg);
+- het client-secret van de bouwidentiteit;
+- `trusted_root.json` en `signing-config.json` voor cosign.
+
+## Ondertekenen (ADR-0023)
+
+Fulcio en de TSA draaien naast het cluster, alleen op 127.0.0.1 (poorten 5555 en 3004), over
+http: cosign op macOS vertrouwt geen eigen CA. Fulcio accepteert alleen tokens van
+`https://keycloak.localhost:8443/realms/bouw` (client `sigstore`, audience `sigstore`) en haalt de
+sleutels van Keycloak via https. Een doorgeefcontainer zet die poort binnen Fulcio door naar de
+NodePort van Keycloak, zodat het op de Mac en op de Linux-runner hetzelfde werkt. Er is geen
+Rekor en geen CT-log: niets gaat naar buiten. Na het ondertekenen zijn Fulcio en de TSA niet meer
+nodig voor de controle.
+
+Zelf controleren, na `pnpm cluster:op`:
+
+```
+. scripts/cluster/gedeeld.sh
+cosign_controleer verify localhost:5001/uitvoeringsplatform/api@<digest>
+```
 
 ## Back-up en herstel
 
@@ -58,7 +90,8 @@ De realm-exports (`infra/keycloak/realms/`) en het init-script van postgres
 binnen het artefact; met kubectl kan het alleen zonder load restrictor:
 
 ```
-kubectl kustomize --load-restrictor LoadRestrictionsNone infra/k8s/overlays/lokaal
+kubectl kustomize --load-restrictor LoadRestrictionsNone infra/k8s/overlays/lokaal/basis
+kubectl kustomize --load-restrictor LoadRestrictionsNone infra/k8s/overlays/lokaal/platform
 ```
 
 ## Specificaties tegen het cluster

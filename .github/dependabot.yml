@@ -57,6 +57,13 @@ updates:
     # Zelfde wachttijd als npm (ADR-0009).
     cooldown:
       default-days: 7
+  # Fulcio, TSA en de doorgeefcontainer naast het kind-cluster (ADR-0023).
+  - package-ecosystem: docker-compose
+    directory: /infra/kind/sigstore
+    schedule:
+      interval: weekly
+    cooldown:
+      default-days: 7
   # Het Trivy-image voor de job kwetsbaarheden (scripts/ci/kwetsbaarheden.sh).
   - package-ecosystem: docker-compose
     directory: /scripts/ci/trivy

@@ -28,6 +28,35 @@ keycloak_beheertoken() { # gebruiker, wachtwoord
   echo "$token"
 }
 
+# Eigen Sigstore (ADR-0023): Fulcio en de TSA naast het cluster, op 127.0.0.1. Wie ondertekent,
+# bewijst dat met een token van de realm bouw in Keycloak (client sigstore, service-account).
+SIGSTORE="$STAAT/sigstore"
+BOUW_UITGEVER="$KEYCLOAK/realms/bouw"
+BOUW_IDENTITEIT=bouw@uitvoeringsplatform.test
+# cosign mag niet naar buiten (geen Rekor, geen TUF): elke verbinding buiten localhost loopt
+# vast op een proxy die niet bestaat (ADR-0022).
+cosign_lokaal() {
+  HTTPS_PROXY=http://127.0.0.1:9 HTTP_PROXY=http://127.0.0.1:9 NO_PROXY=localhost,127.0.0.1 \
+    COSIGN_PASSWORD="" cosign "$@"
+}
+bouwtoken() { # een vers token van de bouwidentiteit (5 minuten geldig)
+  local token
+  token=$(kc_curl -d grant_type=client_credentials -d client_id=sigstore \
+    --data-urlencode "client_secret=$(cat "$SIGSTORE/bouw.secret")" \
+    "$BOUW_UITGEVER/protocol/openid-connect/token" | jq -r '.access_token // empty') || fout "token van de bouwidentiteit"
+  [ -n "$token" ] || fout "token van de bouwidentiteit: leeg"
+  echo "$token"
+}
+# Controleert handtekening of attestatie van een image op identiteit en uitgever, met de eigen
+# trusted root: certificaat van onze Fulcio, tijdstempel van onze TSA, geen transparantielog.
+cosign_controleer() { # verify | verify-attestation, image@digest, [identiteit], [extra opties...]
+  local soort="$1" ref="$2" identiteit="${3:-$BOUW_IDENTITEIT}"
+  shift 3 2>/dev/null || shift $#
+  cosign_lokaal "$soort" --trusted-root "$SIGSTORE/trusted_root.json" --certificate-identity "$identiteit" \
+    --certificate-oidc-issuer "$BOUW_UITGEVER" --use-signed-timestamps --insecure-ignore-sct \
+    --insecure-ignore-tlog=true "$@" "$ref"
+}
+
 # Een vers wachtwoord voor elke testgebruiker in elke gemeente. Vult $aanmeldgegevens (een regel
 # per gebruiker, voor op het scherm; niet in CI) en $rook_wachtwoord (fatima in vlietdorp).
 nieuwe_wachtwoorden() {

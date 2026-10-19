@@ -201,6 +201,32 @@ Optie A. [P]
 - Transparantie: een eigen Rekor v2 (`rekor-tiles`) kan er later bij, als ondertekenen
   controleerbaar moet zijn voor anderen. [P]
 
+## Aanvulling (2026-10-20, uitvoering deel 1: ondertekenen)
+
+- [F] **http op 127.0.0.1** tussen cosign en Fulcio en de TSA, in plaats van https met de CA van
+  het cluster. Volgens de Go-documentatie (`crypto/x509`) werkt `SSL_CERT_FILE` op "Unix systems
+  other than macOS". cosign op de Mac vertrouwt dan alleen de sleutelhanger, en de CA verschilt per
+  cluster. Fulcio en de TSA luisteren alleen op 127.0.0.1, dus het token verlaat de machine niet.
+  Fulcio haalt de sleutels van Keycloak wel via https (in een Linux-container werkt
+  `SSL_CERT_FILE`). [A] Lokaal voldoende; bij productie https (zie hierboven).
+- [F] **Fulcio bereikt Keycloak via een doorgeefcontainer** (socat) in zijn eigen netwerk. De
+  uitgever in het token blijft `https://keycloak.localhost:8443/realms/bouw`.
+  - `host-gateway` (de proef) werkt op Docker Desktop, maar niet op Linux: kind zet de poort
+    alleen op 127.0.0.1 open.
+  - Naar 127.0.0.1 doorzetten kan niet: Fulcio v1.9.0 weigert een uitgever op een
+    loopback-adres ("connection to loopback IP 127.0.0.1 is not allowed").
+  - Daarom heet de Fulcio-container zelf `keycloak.localhost`. Docker zet die naam met het eigen
+    adres van de container in `/etc/hosts`, en de doorgeefcontainer zet poort 8443 daar door naar
+    de NodePort van Keycloak op het Docker-netwerk `kind`.
+- [F] **Flux in twee delen**: eerst het fundament met Keycloak, dan ondertekenen, dan de apps
+  (aanvulling op ADR-0021).
+- [F] **De realm `bouw`** maakt `cluster:op` via de beheer-API, niet in de realm-export: alleen
+  het cluster heeft hem nodig, compose en de omgevingstest blijven gelijk. API en BFF accepteren
+  alleen tokens uit de realms in `GEMEENTEN`.
+- [F] **Per cluster in de map van het script**: een CA voor Fulcio met een versleutelde sleutel
+  (`--ca fileca`), en een sleutel met keten voor de TSA (`--timestamp-signer file`; de sleutel van
+  de root gooit het script meteen weg). Fulcio en de TSA draaien als de eigenaar van die map.
+
 ## Gevolgen
 
 - Positief: punt B dicht. Wie met kubectl een image zonder attestatie van de bouwidentiteit in

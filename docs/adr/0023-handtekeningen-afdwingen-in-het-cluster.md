@@ -1,6 +1,6 @@
 # ADR-0023: Handtekeningen afdwingen in het cluster: keyless met een eigen Fulcio en TSA
 
-- Status: voorgesteld
+- Status: besloten
 - Datum: 2026-10-20
 - Beslisser: Matthijs
 

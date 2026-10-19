@@ -1,0 +1,75 @@
+# Een eigen Sigstore naast het kind-cluster (ADR-0023): Fulcio geeft kortlevende certificaten aan
+# wie een token van de realm bouw in Keycloak laat zien, de TSA zet een ondertekend tijdstempel.
+# Geen Rekor en geen CT-log: niets naar buiten. Alleen op 127.0.0.1, over http: cosign op macOS
+# vertrouwt geen eigen CA (ADR-0023, aanvulling). Een compose-bestand, zodat Dependabot de images
+# (tag plus digest) bijhoudt. scripts/cluster/op.sh maakt per cluster de CA, de sleutels en de
+# configuratie in $STAAT/sigstore en start dit met STAAT, GEBRUIKER (uid:gid) en FULCIO_CA_WACHTWOORD in
+# de omgeving.
+name: uitvoeringsplatform-sigstore
+
+services:
+  fulcio:
+    image: ghcr.io/sigstore/fulcio:v1.9.0@sha256:2de0226c5f82008091a4c9de4f7b84b081f2bff1d13530d7f7357a6ba19d3835
+    container_name: uitvoeringsplatform-fulcio
+    # Als de eigenaar van $STAAT: alleen die mag de sleutels lezen.
+    user: '${GEBRUIKER:?}'
+    command:
+      - serve
+      - --host=0.0.0.0
+      - --port=5555
+      - --grpc-port=5554
+      - --ca=fileca
+      - --fileca-cert=/sigstore/fulcio-ca.crt
+      - --fileca-key=/sigstore/fulcio-ca.key
+      - --fileca-key-passwd=${FULCIO_CA_WACHTWOORD:?}
+      - --fileca-watch=false
+      - --config-path=/sigstore/fulcio-config.yaml
+      # Leeg: geen CT-log.
+      - --ct-log-url=
+    environment:
+      # Fulcio haalt de sleutels van Keycloak via https, met de CA van het cluster.
+      SSL_CERT_FILE: /sigstore/cluster-ca.crt
+    volumes:
+      - ${STAAT:?}/sigstore:/sigstore:ro
+    ports:
+      - '127.0.0.1:5555:5555'
+    # De uitgever in het token is https://keycloak.localhost:8443. Fulcio weigert een loopback-adres
+    # voor de uitgever; met deze hostnaam zet Docker keycloak.localhost op het eigen adres van de
+    # container in /etc/hosts, en keycloak-door zet poort 8443 daar door naar de NodePort van
+    # Keycloak op het Docker-netwerk kind.
+    hostname: keycloak.localhost
+    networks:
+      - kind
+
+  keycloak-door:
+    image: alpine/socat:1.8.0.3@sha256:beb4a68d9e4fe6b0f21ea774a0fde6c31f580dde6368939ed70100c5385b015e
+    container_name: uitvoeringsplatform-keycloak-door
+    user: '${GEBRUIKER:?}'
+    network_mode: service:fulcio
+    command:
+      # IPv4 en IPv6: /etc/hosts noemt beide adressen.
+      - TCP6-LISTEN:8443,fork,reuseaddr,ipv6only=0
+      - TCP:uitvoeringsplatform-control-plane:30443
+
+  tsa:
+    image: ghcr.io/sigstore/timestamp-server:v2.1.5@sha256:624f1c54e3a1237867454612d316f6ecbe7b7f0a43a5ba3d14b5e4664f1bae5e
+    container_name: uitvoeringsplatform-tsa
+    user: '${GEBRUIKER:?}'
+    command:
+      - timestamp-server
+      - serve
+      - --host=0.0.0.0
+      - --port=3004
+      - --timestamp-signer=file
+      - --file-signer-key-path=/sigstore/tsa.key
+      - --certificate-chain-path=/sigstore/tsa-keten.pem
+      # Geen tijdservers op internet; de tijd van de machine geldt.
+      - --disable-ntp-monitoring
+    volumes:
+      - ${STAAT:?}/sigstore:/sigstore:ro
+    ports:
+      - '127.0.0.1:3004:3004'
+
+networks:
+  kind:
+    external: true

@@ -75,6 +75,11 @@ Hoe het besluit is uitgevoerd (PR #56, #60, #61, #62, #65), met wat gemeten of a
   localhost erbuiten. Met een andere sleutel faalt `verify`.
 - [F] De SBOM gaat als cosign-attestatie (`--type cyclonedx`) naast het image in de registry, en
   in CI als artefact.
+- [F] (2026-10-20) De sleutel per cluster is vervangen door keyless ondertekenen, met een eigen
+  Fulcio en TSA en de bouwidentiteit uit Keycloak (ADR-0023). Handtekening en SBOM-attestatie
+  staan in het nieuwe formaat; `cosign verify` controleert vóór de uitrol op identiteit en
+  uitgever. `infra/kind/cosign-signing-config.json` is weg; `cluster:op` maakt de signing-config
+  per cluster.
 - [F] De CSP van de werkplek werkt pas sinds #65 echt in de browser: daarvoor blokkeerde hij een
   `<style>` van de NL DS-knop en de eval-proef van Zod (LES-0006). De browsertests en axe draaien
   nu onder dezelfde headers.

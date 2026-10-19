@@ -56,15 +56,17 @@ TypeScript strict; geen `any` zonder reden in een commentaar.
   (`DEMO-*`, zonder persoonsgegevens), zet per start een vers client-secret en vers
   wachtwoord per testgebruiker in Keycloak (alleen in het geheugen en in de terminal), en
   start API, BFF en werkplek. Vereist Docker, jq, openssl en de poorten 3000, 3001 en 5173
-- `pnpm cluster:op`: lokaal kind-cluster van niets tot werkend platform (ADR-0021, ADR-0022):
-  registry, images bouwen, SBOM, scan en ondertekenen met cosign (sleutel per cluster, niets naar
-  buiten), CA en certificaten, wegwerpsecrets, Flux vanaf een OCI-artefact van `infra/`, en een
-  rooktest die via de werkplek inlogt; meldt de tijd tegen de doeltijd van 15 minuten. Daarna
-  `https://localhost:5173`; wachtwoorden van de testgebruikers alleen in de terminal. Vereist
-  Docker, kind v0.33.0, flux v2.9.6, cosign v3.1.3, kubectl, jq, openssl, curl en de poorten
-  5001, 5173 en 8443 (dus niet tegelijk met `pnpm lokaal` of `pnpm controle:omgeving`).
+- `pnpm cluster:op`: lokaal kind-cluster van niets tot werkend platform (ADR-0021, ADR-0022,
+  ADR-0023): registry, images bouwen, SBOM en scan, CA en certificaten, wegwerpsecrets, Flux
+  vanaf een OCI-artefact van `infra/` in twee delen (eerst het fundament met Keycloak), keyless
+  ondertekenen met een eigen Fulcio en TSA en de bouwidentiteit uit de realm `bouw` (niets naar
+  buiten), dan de apps, en een rooktest die via de werkplek inlogt; meldt de tijd tegen de
+  doeltijd van 15 minuten. Daarna `https://localhost:5173`; wachtwoorden van de testgebruikers
+  alleen in de terminal. Vereist Docker, kind v0.33.0, flux v2.9.6, cosign v3.1.3, kubectl, jq,
+  openssl, curl en de poorten 3004, 5001, 5173, 5555 en 8443 (dus niet tegelijk met `pnpm lokaal`
+  of `pnpm controle:omgeving`).
   Uitsluitend naar de context `kind-uitvoeringsplatform`. Zie `infra/k8s/README.md`
-- `pnpm cluster:af`: gooit cluster, registry en de map met sleutels en certificaten weg
+- `pnpm cluster:af`: gooit cluster, registry, Fulcio, TSA en de map met sleutels en certificaten weg
 - `pnpm cluster:back-up <gemeente> [bestand]` en `pnpm cluster:herstel <gemeente> <bestand>`:
   `pg_dump` en `pg_restore` van één gemeentedatabase in het cluster, als beheerrol; beide schrijven
   een auditregel. Herstel in één transactie: de gegevens uit de back-up, maar de audittrail groeit
@@ -78,7 +80,8 @@ TypeScript strict; geen `any` zonder reden in een commentaar.
   `/etc/hosts`; een minuut tussen twee runs (inloglimiet van de BFF, M4)
 - `bash scripts/cluster/controleer-afscherming.sh`: in een draaiend cluster: postgres weigert
   verbindingen zonder TLS, de NetworkPolicies laten alleen de bedoelde verbindingen door, Pod
-  Security weigert een pod met `--privileged`, en `cosign verify` weigert een andere sleutel
+  Security weigert een pod met `--privileged`, de images zijn ondertekend door de bouwidentiteit,
+  en `cosign verify` weigert een andere identiteit of uitgever
 - `bash scripts/cluster/controleer-inloglimiet.sh`: in een draaiend cluster: de inloglimiet van de BFF
   telt achter nginx het adres dat nginx doorgeeft, niet een vervalste `X-Forwarded-For`
   (dreigingsmodel D1, LES-0008); gebruikt de inloglimiet van die minuut op
@@ -174,3 +177,6 @@ zijn, gaan er elk kwartaal weer uit.)
   dreigingsmodel na. Vertrouw een proxy op het aantal hops, niet op een adresbereik: in kind ziet
   nginx verkeer van buiten als een pod-adres (LES-0008; geborgd in de unittests van de BFF en
   `scripts/cluster/controleer-inloglimiet.sh`).
+- Een harde regel over de audittrail geldt voor elk pad naar de gegevens, ook voor beheerscripts;
+  toets een herstel op "de audit is alleen gegroeid" (LES-0009; geborgd in
+  `scripts/cluster/oefen-herstel.sh`).

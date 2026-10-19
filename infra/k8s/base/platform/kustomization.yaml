@@ -1,0 +1,31 @@
+# De apps van het platform in Kubernetes (ADR-0021): migratie, API, BFF en werkplek. Flux rolt dit
+# pas uit nadat scripts/cluster/op.sh de images heeft ondertekend en gecontroleerd (ADR-0023);
+# het fundament (namespace, NetworkPolicies, postgres, Keycloak) staat in ../basis.
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+namespace: uitvoeringsplatform
+
+labels:
+  - pairs:
+      app.kubernetes.io/part-of: uitvoeringsplatform
+
+resources:
+  - migratie.yaml
+  - api.yaml
+  - bff.yaml
+  - werkplek.yaml
+
+configMapGenerator:
+  # Instellingen zonder geheimen, gedeeld door de migratie, de API en de BFF. KEYCLOAK_URL en
+  # WERKPLEK_URL hangen af van de omgeving en komen uit de overlay.
+  - name: platform
+    literals:
+      - GEMEENTEN=vlietdorp,heuvelstad
+      - DB_HOST=postgres
+      - DB_PORT=5432
+      - API_AUDIENCE=uitvoeringsplatform-api
+      - API_URL=http://api:3000
+      # TLS naar postgres met controle van het certificaat (M5); de CA van het cluster staat in
+      # de ConfigMap platform-ca, die het script aanmaakt.
+      - PGSSLMODE=verify-full
+      - NODE_EXTRA_CA_CERTS=/etc/platform-ca/ca.crt

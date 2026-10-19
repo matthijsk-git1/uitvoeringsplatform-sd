@@ -5,7 +5,8 @@
 #   - de NetworkPolicies laten alleen de bedoelde verbindingen door (en alleen de werkplek bij de
 #     BFF, waarop VERTROUWDE_PROXY_HOPS rust);
 #   - Pod Security restricted weigert een pod met meer rechten;
-#   - cosign verify weigert een andere sleutel.
+#   - de images zijn ondertekend door de bouwidentiteit, en cosign verify weigert een andere
+#     identiteit of uitgever (ADR-0023).
 # Elke controle meldt ok of FOUT; aan het eind het aantal fouten. Gebruik:
 #   bash scripts/cluster/controleer-afscherming.sh   (na pnpm cluster:op)
 set -euo pipefail
@@ -69,25 +70,31 @@ else
   ok "een pod met --privileged wordt geweigerd"
 fi
 
-echo "== cosign"
+echo "== cosign (keyless, eigen Fulcio en TSA, ADR-0023)"
 image=$(k -n flux-system get kustomization "$NAAM" -o jsonpath='{.spec.images[?(@.name=="uitvoeringsplatform/api")].newName}@{.spec.images[?(@.name=="uitvoeringsplatform/api")].digest}')
 [[ "$image" == localhost:5001/*@sha256:* ]] || fout "geen image van de API in de Kustomization van Flux"
-cosign_offline() {
-  HTTPS_PROXY=http://127.0.0.1:9 HTTP_PROXY=http://127.0.0.1:9 NO_PROXY=localhost,127.0.0.1 COSIGN_PASSWORD="" cosign "$@"
-}
-if cosign_offline verify --key "$STAAT/cosign.pub" --insecure-ignore-tlog=true "$image" >/dev/null 2>&1; then
-  ok "handtekening van de API klopt met de sleutel van het cluster"
+if cosign_controleer verify "$image" >/dev/null 2>&1; then
+  ok "handtekening van de API is van $BOUW_IDENTITEIT"
 else
-  nok "handtekening van de API klopt niet met de sleutel van het cluster"
+  nok "handtekening van de API is niet van $BOUW_IDENTITEIT"
 fi
-ander=$(mktemp -d)
-(cd "$ander" && COSIGN_PASSWORD="" cosign generate-key-pair >/dev/null 2>&1)
-if cosign_offline verify --key "$ander/cosign.pub" --insecure-ignore-tlog=true "$image" >/dev/null 2>&1; then
-  nok "cosign verify accepteert een andere sleutel"
+if cosign_controleer verify-attestation "$image" "$BOUW_IDENTITEIT" --type cyclonedx >/dev/null 2>&1; then
+  ok "SBOM-attestatie van de API is van $BOUW_IDENTITEIT"
 else
-  ok "cosign verify weigert een andere sleutel"
+  nok "SBOM-attestatie van de API is niet van $BOUW_IDENTITEIT"
 fi
-rm -rf "$ander"
+if cosign_controleer verify "$image" iemand@anders.test >/dev/null 2>&1; then
+  nok "cosign verify accepteert een andere identiteit"
+else
+  ok "cosign verify weigert een andere identiteit"
+fi
+if cosign_lokaal verify --trusted-root "$SIGSTORE/trusted_root.json" --certificate-identity "$BOUW_IDENTITEIT" \
+  --certificate-oidc-issuer "$KEYCLOAK/realms/vlietdorp" --use-signed-timestamps --insecure-ignore-sct \
+  --insecure-ignore-tlog=true "$image" >/dev/null 2>&1; then
+  nok "cosign verify accepteert een andere uitgever"
+else
+  ok "cosign verify weigert een andere uitgever"
+fi
 
 echo
 if [ "$fouten" -gt 0 ]; then echo "$fouten controle(s) mislukt."; exit 1; fi

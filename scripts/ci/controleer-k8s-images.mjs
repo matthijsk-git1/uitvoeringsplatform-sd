@@ -14,7 +14,8 @@ const k8sMap = new URL('infra/k8s/base/', root);
 const fouten = [];
 let gecontroleerd = 0;
 
-for (const bestand of readdirSync(k8sMap).filter((b) => b.endsWith('.yaml'))) {
+// Ook in de submappen (basis en platform, ADR-0023).
+for (const bestand of readdirSync(k8sMap, { recursive: true }).filter((b) => b.endsWith('.yaml'))) {
   for (const image of imagesIn(readFileSync(new URL(bestand, k8sMap), 'utf8'))) {
     const verwacht = compose.get(naam(image));
     if (verwacht === undefined) continue; // eigen images (uitvoeringsplatform/*) staan niet in compose

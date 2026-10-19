@@ -8,7 +8,8 @@ const metPod = new Set(['Deployment', 'StatefulSet', 'Job', 'CronJob', 'DaemonSe
 const fouten = [];
 let gecontroleerd = 0;
 
-for (const bestand of readdirSync(map).filter((b) => b.endsWith('.yaml'))) {
+// Ook in de submappen (basis en platform, ADR-0023).
+for (const bestand of readdirSync(map, { recursive: true }).filter((b) => b.endsWith('.yaml'))) {
   for (const document of readFileSync(new URL(bestand, map), 'utf8').split(/^---$/m)) {
     const soort = document.match(/^kind:\s*(\S+)/m)?.[1];
     if (soort === undefined || !metPod.has(soort)) continue;

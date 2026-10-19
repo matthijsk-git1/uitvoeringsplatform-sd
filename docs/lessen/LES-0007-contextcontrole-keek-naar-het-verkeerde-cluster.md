@@ -3,7 +3,7 @@
 - Context: lokaal cluster (scripts/cluster)
 - Categorie: ontbrekende-test
 - Herhaling van: nee (verwant aan LES-0003: een check bewijst alleen wat hij uitvoert)
-- Status: voorstel
+- Status: goedgekeurd
 
 ## Wat ging er mis
 

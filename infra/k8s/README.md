@@ -38,15 +38,18 @@ Per gemeente, met `pg_dump` in het eigen formaat en `pg_restore` (`scripts/clust
 
 ```
 pnpm cluster:back-up vlietdorp            # pad op stdout, standaard in de map van het script
-pnpm cluster:herstel vlietdorp <bestand>  # één transactie; vervangt alles in gemeente_vlietdorp
-pnpm cluster:oefen-herstel vlietdorp      # merkteken, back-up, verlies, herstel, controle
+pnpm cluster:herstel vlietdorp <bestand>  # één transactie; gegevens uit de back-up, audit groeit alleen
+pnpm cluster:oefen-herstel vlietdorp      # merkteken, back-up, verlies, kapotte en echte back-up, controle
 ```
 
-- Een back-up bevat ook de audittrail; herstel zet die terug naar de stand van de back-up.
-  Wat daarna is geschreven, ook auditregels, is weg. [Q] Wat dat voor M6 betekent.
+- Herstel zet de gegevens terug naar de stand van de back-up, maar de audittrail groeit alleen:
+  auditregels van na de back-up blijven staan, en het herstel krijgt zelf een regel. Wijkt een
+  auditregel af van de back-up, dan staat de versie uit de back-up er weer en meldt het script
+  hoeveel regels dat zijn (ADR-0021).
+- Een kapotte back-up, of een uit een ouder schema, faalt zonder iets te veranderen.
 - De rollen en de database zelf staan niet in de back-up (init-script), de grants wel.
-- Back-up en herstel gaan als beheerrol buiten de API om en staan niet in de audittrail
-  (ADR-0012). [A] Voor de PoC met synthetische data voldoende.
+- Back-up en herstel gaan als beheerrol buiten de API om. Beide schrijven een auditregel in de
+  gemeente, met de databaserol als actor (ADR-0012, aanvulling).
 
 ## Bouwen
 

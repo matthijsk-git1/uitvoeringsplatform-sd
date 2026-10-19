@@ -101,3 +101,7 @@ belangrijkste: `scripts/cluster/controleer-afscherming.sh`, de rooktest onderaan
 - M4 (vervolg op 3): de BFF telt achter nginx het adres dat nginx doorgeeft
   (`VERTROUWDE_PROXY_HOPS`); een vervalste `X-Forwarded-For` telt niet. Gecontroleerd in de job
   `cluster` (`controleer-inloglimiet.sh`). Open [Q]: één teller per kantooradres (LES-0008).
+- 4 (G): herstel laat de audittrail alleen groeien. Auditregels van na de back-up blijven,
+  afwijkende regels worden gemeld, en back-up en herstel schrijven zelf een auditregel. Een
+  kapotte back-up verandert niets; `oefen-herstel.sh` controleert dat. Integriteit tegen de
+  beheerrol zelf (M6) blijft na de PoC.

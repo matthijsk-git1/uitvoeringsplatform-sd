@@ -73,6 +73,9 @@ node scripts/ci/controleer-k8s-pods.mjs
 stap "curl met --retry heeft --max-time (LES-0005)" "Geen retry zonder tijdsgrens per poging in de scripts"
 node scripts/ci/controleer-curl.mjs
 
+stap "Contextcontrole van de clusterscripts (LES-0007)" "Clusterscripts gaan alleen naar het lokale kind-cluster"
+bash scripts/ci/test-contextcontrole.sh
+
 stap "Dekking van de scenario's" "Elk scenario uit de specificaties is uitgevoerd of uitgesteld met reden"
 node tests/controleer-scenarios.ts
 

@@ -78,11 +78,14 @@ TypeScript strict; geen `any` zonder reden in een commentaar.
 - `bash scripts/cluster/controleer-afscherming.sh`: in een draaiend cluster: postgres weigert
   verbindingen zonder TLS, de NetworkPolicies laten alleen de bedoelde verbindingen door, Pod
   Security weigert een pod met `--privileged`, en `cosign verify` weigert een andere sleutel
+- `bash scripts/cluster/controleer-inloglimiet.sh`: in een draaiend cluster: de inloglimiet van de BFF
+  telt achter nginx het adres dat nginx doorgeeft, niet een vervalste `X-Forwarded-For`
+  (dreigingsmodel D1, LES-0008); gebruikt de inloglimiet van die minuut op
 - `bash scripts/ci/test-contextcontrole.sh`: test met nep-kubeconfigs dat de clusterscripts alleen de
   context `kind-uitvoeringsplatform` naar `https://127.0.0.1:<poort>` toelaten, zonder proxy
   (LES-0007; in `pnpm controle`, vereist kubectl)
 - `bash scripts/ci/cluster.sh`: de CI-job `cluster`: `cluster:op`, `controleer-afscherming.sh`,
-  `cluster:specificaties`, `cluster:oefen-herstel` en `cluster:af`; in CI met
+  `cluster:specificaties`, `controleer-inloglimiet.sh`, `cluster:oefen-herstel` en `cluster:af`; in CI met
   `scripts/ci/cluster-tools.sh` (kind, flux, cosign, kubectl als release-binary met vaste checksum)
 - `pnpm controle`: alle controles die de pipeline ook draait, behalve de omgevingstest
 - `pnpm controle:omgeving`: start postgres en Keycloak met wegwerpwachtwoorden, controleert
@@ -128,7 +131,8 @@ TypeScript strict; geen `any` zonder reden in een commentaar.
   8443 met de securityheaders (M3) en zet `/auth` en `/api` door naar `BFF_URL`
 - `pnpm --filter @uitvoeringsplatform/bff start`: BFF van de werkplek na `pnpm build` (ADR-0018),
   op `127.0.0.1:3001` (`HOST`, `BFF_PORT`); vereist `GEMEENTEN`, `KEYCLOAK_URL`, `API_URL`,
-  `WERKPLEK_URL` en `WERKPLEK_CLIENT_SECRET_<NAAM>` per gemeente. Routes: `GET /health`,
+  `WERKPLEK_URL` en `WERKPLEK_CLIENT_SECRET_<NAAM>` per gemeente; optioneel `VERTROUWDE_PROXY_HOPS`
+  (standaard 0; achter nginx 1: dan telt het adres dat nginx in `X-Forwarded-For` zet). Routes: `GET /health`,
   `GET /auth/gemeenten`, `GET /auth/inloggen/:gemeente` (hoogstens 20 per minuut per IP-adres, anders 429;
   hoogstens 1000 open pogingen, anders 503; dreigingsmodel M4), `GET /auth/terug`, `GET /auth/ik`,
   `POST /auth/uitloggen`, en `/api/*` door naar de API met het token uit de sessie; elk

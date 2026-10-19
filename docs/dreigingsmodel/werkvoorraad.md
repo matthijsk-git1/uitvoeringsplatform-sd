@@ -92,7 +92,7 @@ flowchart LR
 
 | # | Dreiging | Maatregel | Status |
 | --- | --- | --- | --- |
-| D1 | Het geheugen van de BFF vullen met inlogpogingen | Hoogstens 20 inlogpogingen per minuut per IP-adres (429 met `Retry-After`) en hoogstens 1000 openstaande pogingen (503) (`snelheidslimiet.ts`, `sessie-opslag.ts`); opruimen stopt bij de eerste poging die nog geldt | [F] gedekt (M4, 2026-10-17); [A] achter een proxy vraagt het IP-adres `trust proxy`; [A] wie 1000 pogingen openzet, blokkeert tien minuten het inloggen voor iedereen |
+| D1 | Het geheugen van de BFF vullen met inlogpogingen | Hoogstens 20 inlogpogingen per minuut per IP-adres (429 met `Retry-After`) en hoogstens 1000 openstaande pogingen (503) (`snelheidslimiet.ts`, `sessie-opslag.ts`); opruimen stopt bij de eerste poging die nog geldt. Achter nginx telt het adres dat nginx achteraan in `X-Forwarded-For` zet (`VERTROUWDE_PROXY_HOPS=1` in het cluster); wat de afzender er zelf vóór zet, telt niet. Daarop rust dat alleen de werkplek de BFF bereikt (NetworkPolicy). Getest in de unittests en in het cluster (`controleer-inloglimiet.sh`) | [F] gedekt (M4, 2026-10-17; achter nginx pas sinds 2026-10-19: daarvoor blokkeerden 20 verzoeken per minuut van wie dan ook het inloggen voor alle gemeenten, LES-0008); [A] wie 1000 pogingen openzet, blokkeert tien minuten het inloggen voor iedereen; [Q] consulenten achter één kantooradres of VPN delen één teller van 20 per minuut; welke limiet past, is een productkeuze; [Q] bij een loadbalancer vóór nginx: hops op 2, en alleen als die zijn afzender doorgeeft |
 | D2 | Veel verzoeken op de API, of grote werkvoorraden met een auditregel per melding | Geen snelheidslimiet; auditregels worden één voor één geschreven | [A] acceptabel voor de PoC; [P] snelheidslimiet en audit in één insert, na de PoC |
 
 ### E: meer rechten krijgen
@@ -111,7 +111,7 @@ flowchart LR
 | M1 | ~~`bruteForceProtected` aanzetten in beide realms~~ Gedaan 2026-10-17 (S5) | – |
 | M2 | ~~`testclient` uit de gewone realm-export; alleen in de testomgeving~~ Gedaan 2026-10-17 (S6) | – |
 | M3 | ~~Securityheaders: een strikte CSP, `X-Content-Type-Options`, `Referrer-Policy`~~ Gedaan 2026-10-18 in nginx (I6), getest in de browser (LES-0006) | – |
-| M4 | ~~Bovengrens op openstaande inlogpogingen en een snelheidslimiet op `/auth/inloggen`~~ Gedaan 2026-10-17 (D1) | – |
+| M4 | ~~Bovengrens op openstaande inlogpogingen en een snelheidslimiet op `/auth/inloggen`~~ Gedaan 2026-10-17 (D1); achter nginx per afzender sinds 2026-10-19 (LES-0008) | – |
 | M5 | TLS naar de database: gedaan 2026-10-18 (I8). TLS tussen BFF en API: nog niet; binnen één lokaal cluster met NetworkPolicies [A] voldoende [P] | Bij een gedeeld cluster |
 | M6 | Integriteit van de audittrail tegen de beheerrol (bijvoorbeeld een hashketen of export naar een aparte opslag) [Q] | Na de PoC |
 | M7 | Signaal bij afwijkend gedrag in de audittrail, zoals veel geweigerde pogingen [P] | Na de PoC |

@@ -42,6 +42,18 @@ describe('configuratie van de BFF (ADR-0018)', () => {
     expect(() => leesConfiguratie({ ...geldig, API_URL: 'file:///etc/passwd' })).toThrow('API_URL');
   });
 
+  it('vertrouwt standaard geen proxy', () => {
+    expect(leesConfiguratie(geldig).vertrouwdeProxyHops).toBe(0);
+  });
+
+  it("leest het aantal vertrouwde proxy's", () => {
+    expect(leesConfiguratie({ ...geldig, VERTROUWDE_PROXY_HOPS: '1' }).vertrouwdeProxyHops).toBe(1);
+  });
+
+  it.each(['', 'ja', '-1', '1.5', '10', 'loopback'])('weigert VERTROUWDE_PROXY_HOPS=%j', (waarde) => {
+    expect(() => leesConfiguratie({ ...geldig, VERTROUWDE_PROXY_HOPS: waarde })).toThrow('VERTROUWDE_PROXY_HOPS');
+  });
+
   it('weigert een werkplek-URL met een pad', () => {
     expect(() => leesConfiguratie({ ...geldig, WERKPLEK_URL: 'http://localhost:5173/werkplek' })).toThrow(
       'WERKPLEK_URL',

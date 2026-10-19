@@ -3,7 +3,7 @@
 - Context: lokaal cluster (scripts/cluster), audittrail (ADR-0012, ADR-0021)
 - Categorie: audit
 - Herhaling van: nee
-- Status: voorstel
+- Status: goedgekeurd
 
 ## Wat ging er mis
 

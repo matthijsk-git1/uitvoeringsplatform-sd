@@ -5,15 +5,13 @@
 set -euo pipefail
 cd "$(dirname "$0")/../.."
 
-samenvatting="${GITHUB_STEP_SUMMARY:-}"
-regels=""
+. scripts/ci/samenvatting.sh
 huidige=""
 uitleg=""
 begin=0
 
-duur() { local s=$((SECONDS - begin)); if [ "$s" -ge 60 ]; then echo "$((s / 60))m$((s % 60))s"; else echo "${s}s"; fi; }
 afsluiten() { # uitkomst van de lopende stap
-  [ -n "$huidige" ] && regels+="| $1 | $huidige | $uitleg | $(duur) |"$'\n'
+  [ -n "$huidige" ] && samenvatting_regel "$1" "$huidige" "$uitleg" "$(samenvatting_duur $((SECONDS - begin)))"
   huidige=""
 }
 stap() { # naam, wat de stap bewaakt
@@ -26,24 +24,12 @@ stap() { # naam, wat de stap bewaakt
 overzicht() {
   local status=$?
   if [ "$status" -ne 0 ]; then afsluiten "❌"; else afsluiten "✅"; fi
-  [ -n "$samenvatting" ] || return 0
-  local tabellen
-  tabellen=$(cat "$samenvatting" 2>/dev/null || true)
-  {
-    echo "## pnpm controle"
-    echo
-    if [ "$status" -ne 0 ]; then
-      echo "**Mislukt.** De stap met ❌ faalde; de stappen erna zijn niet uitgevoerd. Zie de log van de stap Controles."
-    else
-      echo "Alle stappen groen. Elke regel is één stap uit \`scripts/ci/alles.sh\`."
-    fi
-    echo
-    echo "| | Stap | Wat hij bewaakt | Duur |"
-    echo "| --- | --- | --- | --- |"
-    printf '%s' "$regels"
-    echo
-    echo "$tabellen"
-  } >"$samenvatting"
+  if [ "$status" -ne 0 ]; then
+    toelichting="De stap met ❌ faalde; de stappen erna zijn niet uitgevoerd. Zie de log van de stap Controles."
+  else
+    toelichting="Elke regel is één stap uit \`scripts/ci/alles.sh\`."
+  fi
+  samenvatting_schrijven "pnpm controle" "$status" "$toelichting" "" "Stap" "Wat hij bewaakt" "Duur"
 }
 trap overzicht EXIT
 
@@ -91,7 +77,7 @@ pakketten=$(pnpm m ls --json --depth -1 | node -e '
     if (p.path !== process.cwd() && require(p.path + "/package.json").scripts?.test) console.log(p.name)')
 for pakket in $pakketten; do
   stap "Unittests ${pakket#@uitvoeringsplatform/}" "Vitest in $pakket, zonder database"
-  [ -z "$samenvatting" ] || printf '\n### Unittests %s\n\n' "$pakket" >>"$samenvatting"
+  samenvatting_kop "Unittests $pakket"
   pnpm --filter "$pakket" test
 done
 

@@ -5,11 +5,26 @@
 # API tegen deze omgeving (ADR-0012), de client werkplek met een wegwerpsecret en een
 # startcontrole van de BFF (ADR-0018) en dezelfde specificaties via de werkplek in Chromium
 # (ADR-0006). Ruimt altijd op. Vereist Docker, jq, `pnpm install` en poort 5173 vrij.
+# In GitHub Actions komt bovenaan de samenvatting van de job elke controle (ok of FOUT), per
+# onderdeel; de tabellen van Vitest staan eronder, met een kop.
 set -uo pipefail
 cd "$(dirname "$0")/../.."
 
+. scripts/ci/samenvatting.sh
+fout=0
+deel=""
+ok() { echo "ok: $1"; samenvatting_regel "✅" "$deel" "$1"; }
+nok() { echo "FOUT: $1"; samenvatting_regel "❌" "$deel" "$1"; fout=1; }
+overzicht() { # uitkomst
+  local toelichting="Elke regel is een controle uit \`scripts/ci/test-omgeving.sh\`, in $(samenvatting_duur "$SECONDS")."
+  [ "$1" -eq 0 ] || toelichting="De regels met ❌ faalden. Na een fout draait de rest door waar dat kan; ontbreekt een regel, dan kwam het script er niet aan toe. Zie de log van de stap \"Lokale omgeving starten en controleren\"."
+  samenvatting_schrijven "Omgevingstest" "$1" "$toelichting" "" "Onderdeel" "Controle"
+}
+trap 'overzicht $?' EXIT
+
+deel="Omgeving"
 if ! docker info >/dev/null 2>&1; then
-  echo "FOUT: Docker draait niet; deze controle heeft Docker nodig."
+  nok "Docker draait"
   exit 1
 fi
 
@@ -39,7 +54,7 @@ opruimen() {
   dc down -v --remove-orphans >/dev/null 2>&1
   rm -f "$envbestand"
 }
-trap opruimen EXIT
+trap 'status=$?; opruimen; overzicht $status' EXIT
 
 # psql in de postgres-container; $1 is de SQL, $2 optioneel "gebruiker database".
 psql_beheer() { dc exec -T postgres sh -c "psql -U \"\$POSTGRES_USER\" -d beheer -Atc \"$1\""; }
@@ -47,13 +62,9 @@ psql_als() { # rol, wachtwoordvariabele, database
   dc exec -T postgres sh -c "PGPASSWORD=\"\$$2\" psql -h 127.0.0.1 -U $1 -d $3 -Atc 'select current_database()'" 2>&1
 }
 
-fout=0
-ok() { echo "ok: $1"; }
-nok() { echo "FOUT: $1"; fout=1; }
-
 echo "Omgeving starten (project $project)..."
 if ! dc up -d --wait --wait-timeout 300 --quiet-pull; then
-  echo "FOUT: de omgeving werd niet gezond"
+  nok "de omgeving wordt gezond"
   dc ps
   dc logs --tail 40
   exit 1
@@ -64,6 +75,7 @@ for dienst in postgres keycloak; do
   if [ "$status" = "healthy" ]; then ok "$dienst is gezond"; else nok "$dienst is gezond (status: $status)"; fi
 done
 
+deel="Scheiding tussen gemeenten"
 databases=$(psql_beheer "select string_agg(datname, ',' order by datname) from pg_database where datname like 'gemeente_%'")
 if [ "$databases" = "gemeente_heuvelstad,gemeente_vlietdorp" ]; then
   ok "een database per gemeente"
@@ -109,6 +121,7 @@ export KEYCLOAK_URL="http://127.0.0.1:$kc_poort" API_AUDIENCE=uitvoeringsplatfor
 # staat nooit in de realm-bestanden. Daarna: Keycloak weigert een fout secret en accepteert
 # het juiste (een ongeldige code geeft dan invalid_grant). Keycloak 26.8 meldt een fout secret
 # als unauthorized_client, niet als invalid_client uit RFC 6749 (waargenomen 2026-10-17).
+deel="Keycloak"
 beheertoken=$(curl -s -X POST "$KEYCLOAK_URL/realms/master/protocol/openid-connect/token" \
   -d grant_type=password -d client_id=admin-cli \
   --data-urlencode "username=$KEYCLOAK_ADMIN_USER" --data-urlencode "password=$KEYCLOAK_ADMIN_PASSWORD" | jq -r .access_token)
@@ -142,7 +155,9 @@ else
   nok "testclient alleen in de testomgeving aangemaakt"
 fi
 
+deel="API"
 if pnpm --silent --filter @uitvoeringsplatform/api migreer; then ok "migraties in elke gemeente"; else nok "migraties in elke gemeente"; fi
+samenvatting_kop "Integratietests API"
 if pnpm --silent --filter @uitvoeringsplatform/api test:integratie; then ok "integratietests API"; else nok "integratietests API"; fi
 
 # Acceptatietests: de goedgekeurde specificaties tegen de gebouwde API (ADR-0016).
@@ -158,6 +173,8 @@ if pnpm --silent --filter @uitvoeringsplatform/api build; then
       nok "acceptatietests (specificaties)"
     fi
     # Inloggen en /api/* via de BFF, tegen de echte Keycloak en deze API (ADR-0018).
+    deel="BFF"
+    samenvatting_kop "Integratietests BFF"
     if WERKPLEK_URL=http://localhost:5173 pnpm --silent --filter @uitvoeringsplatform/bff test:integratie; then
       ok "integratietests BFF (inloggen en API)"
     else
@@ -176,6 +193,7 @@ fi
 # vite preview op localhost:5173 (de redirect-URI van de client werkplek), met /auth en /api
 # naar de BFF. Vereist Chromium van Playwright; in CI installeert ci.yml de systeembibliotheken.
 specificaties_via_de_browser() {
+  deel="Werkplek in de browser"
   if curl -s -o /dev/null "http://localhost:5173/"; then
     nok "poort 5173 is bezet (draait de devserver van de werkplek nog?)"
     return
@@ -212,6 +230,7 @@ specificaties_via_de_browser() {
 # De gebouwde BFF start met de wegwerpsecrets en noemt de gemeenten (ADR-0018).
 vrije_poort() { node -e "const s=require('net').createServer().listen(0,'127.0.0.1',()=>{console.log(s.address().port);s.close()})"; }
 bff_poort=$(vrije_poort)
+deel="BFF"
 if pnpm --silent --filter @uitvoeringsplatform/bff build; then
   HOST=127.0.0.1 BFF_PORT="$bff_poort" API_URL="http://127.0.0.1:$api_poort" WERKPLEK_URL=http://localhost:5173 \
     node apps/bff/dist/main.js >"$envbestand.bff.log" 2>&1 &

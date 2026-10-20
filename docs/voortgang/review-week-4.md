@@ -34,17 +34,17 @@ Hoe sterk een bewijs is:
 
 | # | Wat | Waarom het ertoe doet | Voorstel |
 | --- | --- | --- | --- |
-| A | De specificaties draaien tegen compose, niet tegen het cluster; in het cluster draait alleen de rooktest | Het gedrag van de werkplek in het cluster (TLS, nginx, NetworkPolicies) is maar voor één route getoetst | [P] De specificaties via de browser ook in de job `cluster` draaien; vraagt een regel in `/etc/hosts` op de runner |
-| B | Het cluster dwingt handtekeningen niet af; alleen het script controleert ze vóór de uitrol | Wie met kubectl een ander image zet, wordt niet tegengehouden | [P] Policy as code (Kyverno of de policy-controller van Sigstore), met een ADR, na week 4 |
-| C | De contextcontrole (`controleer_context`) is nooit getest met een verkeerde context | Dat is de grens "nooit naar iets buiten de lokale omgeving" (CLAUDE.md) | [P] Een test die het script met een nep-context laat weigeren |
+| A | De specificaties draaien tegen compose, niet tegen het cluster; in het cluster draait alleen de rooktest | Het gedrag van de werkplek in het cluster (TLS, nginx, NetworkPolicies) is maar voor één route getoetst | ~~[P] De specificaties via de browser ook in de job `cluster` draaien~~ Gedaan 2026-10-19 (#72) |
+| B | Het cluster dwingt handtekeningen niet af; alleen het script controleert ze vóór de uitrol | Wie met kubectl een ander image zet, wordt niet tegengehouden | ~~[P] Policy as code, met een ADR~~ Gedaan 2026-10-20 (ADR-0023, #76, #77, #79) |
+| C | De contextcontrole (`controleer_context`) is nooit getest met een verkeerde context | Dat is de grens "nooit naar iets buiten de lokale omgeving" (CLAUDE.md) | ~~[P] Een test die het script met een nep-context laat weigeren~~ Gedaan 2026-10-19 (#69, LES-0007) |
 | D | Geen TLS tussen BFF en API (M5 deels) | In één lokaal cluster met NetworkPolicies [A] voldoende; niet bij een gedeeld cluster | Bij een gedeeld cluster |
 | E | GitOps vanaf een gedeelde Git-server (variant 2) | Variant 1 volgt de werkkopie, niet `main` | Bij echte hosting (ADR-0021) |
 | F | Keycloak in productiemodus met eigen opslag | Na een herstart van Keycloak zijn het client-secret en de wachtwoorden weg | Na de PoC, of eerder als het cluster blijvend wordt |
-| G | Herstel zet ook de audittrail terug [Q] | Auditregels van na de back-up verdwijnen (M6) | Beslissen: nu of na de PoC |
+| G | Herstel zet ook de audittrail terug [Q] | Auditregels van na de back-up verdwijnen (M6) | ~~Beslissen: nu of na de PoC~~ Herstel laat de audit alleen groeien: gedaan 2026-10-19 (#75, LES-0009). Integriteit tegen de beheerrol (M6) na de PoC |
 | H | De Node-runtime in distroless wordt niet gescand | Een kwetsbaarheid in Node zelf ziet Trivy niet | [A] Dependabot op de digest; eventueel een eigen controle op de Node-versie |
 | I | Alleen getest op één Mac (Intel) en de Linux-runner | Op Apple Silicon (arm64) of met minder geheugen is het onbekend | Eén keer proberen op een andere machine |
 | J | [Q] Haven-standaard (B-005) | Eis voor hosting bij gemeenten | Toetsen met de checks van Haven |
-| K | Het cluster zelf is niet met STRIDE doorgelopen | Registry zonder TLS, sleutels en CA in een tijdelijke map, Keycloak in dev-modus | Een kort dreigingsmodel voor het cluster |
+| K | Het cluster zelf is niet met STRIDE doorgelopen | Registry zonder TLS, CA's (cluster, Fulcio, TSA) in een tijdelijke map, Fulcio en TSA over http op 127.0.0.1, Keycloak in dev-modus | Een kort dreigingsmodel voor het cluster; sinds ADR-0023 met Fulcio, TSA en de policy-controller erbij |
 
 ## Zelf nagaan (ongeveer 30 minuten)
 
@@ -87,26 +87,48 @@ belangrijkste: `scripts/cluster/controleer-afscherming.sh`, de rooktest onderaan
 5. Policy as code voor handtekeningen (B): wanneer, en met welk gereedschap (vraagt een ADR)?
 6. Een test voor de contextcontrole (C): nu toevoegen?
 
-## Afgehandeld na de review (2026-10-19)
+## Afgehandeld na de review (2026-10-19 en 2026-10-20)
+
+Alle zes beslispunten zijn afgehandeld.
 
 - 1: LES-0004 t/m LES-0006 goedgekeurd (#68).
 - 2: `main` heeft een ruleset: pull request verplicht, alle zeven jobs verplicht en de branch bij
   met `main`. Geen force-push of verwijderen.
-- 6 (C): `scripts/ci/test-contextcontrole.sh` test de contextcontrole met negen nep-kubeconfigs.
+- 6 (C, #69): `scripts/ci/test-contextcontrole.sh` test de contextcontrole met negen nep-kubeconfigs.
   De test vond vier soorten kubeconfig die de controle ten onrechte doorliet; opgelost
   (LES-0007).
-- 3 (A): de specificaties via de browser en axe draaien ook in de job `cluster`, tegen de werkplek
+- 3 (A, #72): de specificaties via de browser en axe draaien ook in de job `cluster`, tegen de werkplek
   achter nginx (`pnpm cluster:specificaties`). Daarbij bleek dat de inloglimiet van de BFF (M4)
   achter nginx voor alle gebruikers samen geldt: de BFF ziet één IP-adres.
-- M4 (vervolg op 3): de BFF telt achter nginx het adres dat nginx doorgeeft
+- M4 (vervolg op 3, #73): de BFF telt achter nginx het adres dat nginx doorgeeft
   (`VERTROUWDE_PROXY_HOPS`); een vervalste `X-Forwarded-For` telt niet. Gecontroleerd in de job
   `cluster` (`controleer-inloglimiet.sh`). Open [Q]: één teller per kantooradres (LES-0008).
-- 4 (G): herstel laat de audittrail alleen groeien. Auditregels van na de back-up blijven,
+- 4 (G, #75): herstel laat de audittrail alleen groeien. Auditregels van na de back-up blijven,
   afwijkende regels worden gemeld, en back-up en herstel schrijven zelf een auditregel. Een
   kapotte back-up verandert niets; `oefen-herstel.sh` controleert dat. Integriteit tegen de
   beheerrol zelf (M6) blijft na de PoC.
-- 5 (B): het cluster dwingt handtekeningen af (ADR-0023). Keyless ondertekenen met een eigen
-  Fulcio en TSA en de bouwidentiteit uit Keycloak (#77). De Sigstore policy-controller laat in
-  `uitvoeringsplatform` alleen eigen images toe met een SBOM-attestatie van die identiteit, en
-  images van anderen alleen op hun digest. `controleer-afscherming.sh` toetst zes gevallen in de
-  job `cluster`.
+- 5 (B, #76, #77, #79): het cluster dwingt handtekeningen af (ADR-0023). Keyless ondertekenen met
+  een eigen Fulcio en TSA en de bouwidentiteit uit Keycloak (#77). De Sigstore policy-controller
+  laat in `uitvoeringsplatform` alleen eigen images toe met een SBOM-attestatie van die
+  identiteit, en images van anderen alleen op hun digest (#79). `controleer-afscherming.sh` toetst
+  zes gevallen in de job `cluster`. De eerste uitzondering op Trivy (KSV-0114, alleen voor de
+  policy-controller, met akkoord) staat in `.trivyignore.yaml`.
+- Lessen: LES-0007 en LES-0008 goedgekeurd (#74), LES-0009 ook (#75). Alle drie staan bij de
+  bekende valkuilen in CLAUDE.md.
+
+## Stand na de review (2026-10-20)
+
+Wat sinds de momentopname hierboven (2026-10-18) anders is aan het bewijs:
+
+| # | Wat | Nu | Sterkte |
+| --- | --- | --- | --- |
+| 1 | Het cluster komt van niets op in minder dan 15 minuten | Job `cluster`: `cluster:op` in 3m52s tot 5m17s; de hele job (met specificaties, afscherming, inloglimiet en herstel) ongeveer 7,5 minuut. Lokaal tot 10m18s; de Mac (8 GB) zit aan de grens van het geheugen (zie I) | CI |
+| 2 | Flux rolt uit vanaf een OCI-artefact | In vier delen: `beleid`, `beleid-regels`, `basis` en, na het ondertekenen, de apps (`infra/flux/lokaal-basis.yaml`, `lokaal-platform.yaml`) | CI |
+| 4 | Alleen ondertekende images worden uitgerold | Keyless, door de bouwidentiteit, gecontroleerd vóór de uitrol (`cosign verify`) én door het cluster zelf (policy-controller). Geweigerd: zonder attestatie, een andere identiteit, een gewone sleutel, een onbekend image, een andere digest | CI |
+| 5 | Ondertekenen stuurt niets naar buiten | Eigen Fulcio en TSA op 127.0.0.1, geen Rekor en geen CT-log; de policy-controller mag alleen naar DNS, de API-server en de registry | CI (ondertekenen), ingesteld (NetworkPolicy) |
+| 15 | De specificaties werken ook in het cluster | 11 scenario's via de browser en axe tegen de werkplek achter nginx | CI |
+| 16 | De contextcontrole weigert een verkeerd cluster | Negen nep-kubeconfigs, in `pnpm controle` | CI |
+| 17 | De inloglimiet telt per afzender achter nginx | Een vervalste `X-Forwarded-For` telt niet; een ander adres achter nginx heeft een eigen teller | CI |
+| 18 | Herstel laat de audittrail alleen groeien | `oefen-herstel.sh`, ook met een kapotte back-up | CI |
+
+Nog open uit "Wat niet bewezen is": D, E, F, H, I, J en K.

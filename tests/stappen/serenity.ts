@@ -4,6 +4,7 @@ import { ConsoleReporter } from '@serenity-js/console-reporter';
 import { BeheerTestgegevensViaDeDatabase, sluitDatabases } from '../drivers/database/testgegevens-via-de-database.ts';
 import { WerkMetHetPlatformViaDeApi } from '../drivers/api/werk-via-de-api.ts';
 import {
+  bewaarSporen,
   cspSchendingen,
   sluitBrowser,
   WerkMetHetPlatformViaDeBrowser,
@@ -42,9 +43,12 @@ Before(() => {
 // scenario weer af, ook als het scenario faalt.
 After(() => new BeheerTestgegevensViaDeDatabase().ruimOp());
 
-// Werkt de werkplek alleen door de CSP te schenden, dan faalt het scenario (LES-0006).
-After(() => {
+// Werkt de werkplek alleen door de CSP te schenden, dan faalt het scenario (LES-0006). Bij een
+// fout, ook zo'n schending, de trace en schermafdrukken van de browser bewaren (BROWSER_SPOREN).
+// Eén hook: Cucumber draait After-hooks in omgekeerde volgorde.
+After(async ({ pickle, result }) => {
   const gevonden = cspSchendingen();
+  await bewaarSporen(pickle.name, result?.status === 'FAILED' || gevonden.length > 0);
   if (gevonden.length > 0) throw new Error(`Schending van de CSP in de werkplek:\n${gevonden.join('\n')}`);
 });
 

@@ -1,3 +1,4 @@
+import { mkdirSync } from 'node:fs';
 import { type Browser, type BrowserContext, chromium, type Page } from 'playwright';
 import {
   type UitkomstInzien,
@@ -30,9 +31,19 @@ export const deBrowser = (): Promise<Browser> =>
 // vastgelegd en laat het scenario falen (LES-0006). Het Keycloak-formulier valt erbuiten.
 const schendingen: string[] = [];
 
+// Met BROWSER_SPOREN=<map> legt elke context een Playwright-trace vast (schermen, DOM, netwerk).
+// bewaarSporen() bewaart die bij een fout als zip, met een schermafdruk per pagina, en gooit ze
+// anders weg. In CI uploadt de workflow die map als de job faalt.
+const sporenMap = process.env['BROWSER_SPOREN'];
+let openSporen: BrowserContext[] = [];
+
 /** Een nieuwe browsercontext die schendingen van de CSP op de werkplek vastlegt. */
 export async function nieuweContext(): Promise<BrowserContext> {
   const context = await (await deBrowser()).newContext();
+  if (sporenMap) {
+    await context.tracing.start({ screenshots: true, snapshots: true });
+    openSporen.push(context);
+  }
   const origin = new URL(omgeving('WERKPLEK_URL')).origin;
   await context.exposeBinding('meldCspSchending', ({ page }, melding: string) => {
     if (new URL(page.url()).origin === origin) schendingen.push(`${page.url()}: ${melding}`);
@@ -46,6 +57,29 @@ export async function nieuweContext(): Promise<BrowserContext> {
 
 /** De schendingen van de CSP sinds de vorige aanroep; daarna is de lijst leeg. */
 export const cspSchendingen = (): string[] => schendingen.splice(0);
+
+/** Stopt de traces van de contexten sinds de vorige aanroep; bewaart ze alleen bij een fout. */
+export async function bewaarSporen(naam: string, bewaren: boolean): Promise<void> {
+  if (!sporenMap) return;
+  const contexten = openSporen;
+  openSporen = [];
+  if (bewaren) mkdirSync(sporenMap, { recursive: true });
+  const veilig = naam.replace(/[^\p{L}\p{N}-]+/gu, '-').slice(0, 80);
+  for (const [i, context] of contexten.entries()) {
+    try {
+      if (!bewaren) {
+        await context.tracing.stop();
+        continue;
+      }
+      for (const [j, pagina] of context.pages().entries()) {
+        await pagina.screenshot({ path: `${sporenMap}/${veilig}-${i + 1}-${j + 1}.png`, fullPage: true });
+      }
+      await context.tracing.stop({ path: `${sporenMap}/${veilig}-${i + 1}.zip` });
+    } catch {
+      // Een gesloten context of pagina heeft geen spoor meer; de fout zelf staat al in de uitvoer.
+    }
+  }
+}
 
 export async function sluitBrowser(): Promise<void> {
   if (browser) await (await browser).close();

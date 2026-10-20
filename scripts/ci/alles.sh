@@ -65,6 +65,9 @@ bash scripts/ci/test-contextcontrole.sh
 stap "Dekking van de scenario's" "Elk scenario uit de specificaties is uitgevoerd of uitgesteld met reden"
 node tests/controleer-scenarios.ts
 
+stap "De controles hierboven zelf getest (LES-0003)" "Elke controle faalt op een opstelling met precies één fout"
+bash scripts/ci/test-controles.sh
+
 stap "Lint" "ESLint over alle pakketten"
 pnpm lint
 

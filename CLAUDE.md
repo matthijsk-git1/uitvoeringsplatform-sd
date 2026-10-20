@@ -91,6 +91,10 @@ TypeScript strict; geen `any` zonder reden in een commentaar.
 - `bash scripts/cluster/controleer-inloglimiet.sh`: in een draaiend cluster: de inloglimiet van de BFF
   telt achter nginx het adres dat nginx doorgeeft, niet een vervalste `X-Forwarded-For`
   (dreigingsmodel D1, LES-0008); gebruikt de inloglimiet van die minuut op
+- `bash scripts/ci/test-controles.sh`: test elke controle uit `pnpm controle` (lockfile, realms, images,
+  pods, curl, scenario's) op een synthetische opstelling met precies één fout; de controle moet
+  dan falen, met de juiste melding (LES-0003, LES-0007). Elke controle leest daarvoor
+  `CONTROLE_ROOT`; in `pnpm controle`, vereist kubectl
 - `bash scripts/ci/test-contextcontrole.sh`: test met nep-kubeconfigs dat de clusterscripts alleen de
   context `kind-uitvoeringsplatform` naar `https://127.0.0.1:<poort>` toelaten, zonder proxy
   (LES-0007; in `pnpm controle`, vereist kubectl)

@@ -1,9 +1,13 @@
 // Bewaakt dat elke curl met --retry in scripts/ ook --max-time heeft (LES-0005). Zonder grens per
 // poging kan elke poging minuten hangen, en dertig pogingen samen meer dan een uur. Draait in
 // pnpm controle.
+// CONTROLE_ROOT: een andere map controleren (scripts/ci/test-controles.sh).
 import { readdirSync, readFileSync } from 'node:fs';
+import { pathToFileURL } from 'node:url';
 
-const root = new URL('../../', import.meta.url);
+const root = process.env.CONTROLE_ROOT
+  ? pathToFileURL(`${process.env.CONTROLE_ROOT}/`)
+  : new URL('../../', import.meta.url);
 const fouten = [];
 let gecontroleerd = 0;
 

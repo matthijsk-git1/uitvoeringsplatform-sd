@@ -2,8 +2,9 @@
 # Controleert dat pnpm-lock.yaml de pnpm-versie uit packageManager vastlegt (LES-0002).
 # pnpm 12 schrijft die in packageManagerDependencies; zonder dat blok faalt
 # `pnpm install --frozen-lockfile` in CI, terwijl het lokaal via de versiewissel slaagt.
+# CONTROLE_ROOT: een andere map controleren (scripts/ci/test-controles.sh).
 set -euo pipefail
-cd "$(dirname "$0")/../.."
+cd "${CONTROLE_ROOT:-$(dirname "$0")/../..}"
 
 versie=$(node -p "(require('./package.json').packageManager || '').replace(/^pnpm@/, '').split('+')[0]")
 if [ -z "$versie" ]; then

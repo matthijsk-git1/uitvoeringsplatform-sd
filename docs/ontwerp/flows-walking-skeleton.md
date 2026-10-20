@@ -265,6 +265,9 @@ en start geen termijn. Zo is er zicht op alles wat binnenkomt (scan, punt 4). Sc
 
 Invoer voor de lo-fi ontwerpen (stap C). Per scherm de rol, de stap en wat er minimaal op staat.
 
+De ontwerpen en wat we ervan leerden staan in `lofi-walking-skeleton.md`; daar kwam T3 (werk van
+een afwezige collega) bij als eigen scherm.
+
 | Code | Scherm | Rol | Stap | Minimaal |
 | --- | --- | --- | --- | --- |
 | P1 | Melden | Inwoner | 1 | Stappen met voortgang; vooringevulde gegevens met herkomst; per veld waarom het nodig is; nakijken en per antwoord wijzigen |

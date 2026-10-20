@@ -2,27 +2,64 @@ import { readdirSync, readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
 
-// Elke golden case heeft een test met het GC-nummer vooraan in de naam. Dit bestand leest
-// alleen; de golden cases zijn alleen-lezen voor de agent.
+// Elke golden case heeft een test met het GC-nummer vooraan in de naam, en die test toetst de
+// verwachte uitkomst: de datums, statussen (tussen backticks), meldingen en resterende dagen uit
+// de regel "Verwacht" staan in de test zelf. Een test met alleen het goede nummer in de naam is
+// dus niet genoeg. Dit bestand leest alleen; de golden cases zijn alleen-lezen voor de agent.
 const map = new URL('../../../../docs/context/wmo-melding/golden-cases/', import.meta.url);
 const hier = new URL('./', import.meta.url);
 
 const casussen = readdirSync(map)
-  .map((naam) => /^(GC-\d{3})-/.exec(naam)?.[1])
-  .filter((id): id is string => id !== undefined)
-  .sort();
+  .map((naam) => ({ naam, id: /^(GC-\d{3})-/.exec(naam)?.[1] }))
+  .filter((c): c is { naam: string; id: string } => c.id !== undefined)
+  .sort((a, b) => a.id.localeCompare(b.id));
 
 const testteksten = readdirSync(fileURLToPath(hier), { recursive: true, encoding: 'utf8' })
   .filter((pad) => pad.endsWith('.test.ts') && !pad.endsWith('voorbeeldcasussen-dekking.test.ts'))
   .map((pad) => readFileSync(new URL(pad, hier), 'utf8'))
   .join('\n');
 
+/** De regel "Verwacht" uit een golden case, met de regels die erbij horen (ingesprongen). */
+function verwacht(naam: string): string {
+  const tekst = readFileSync(new URL(naam, map), 'utf8');
+  const blok = /^- Verwacht:([\s\S]*?)(?=^- |\n\n|$(?![\s\S]))/m.exec(tekst)?.[1] ?? '';
+  return blok.replace(/\s+/g, ' ').trim();
+}
+
+/** Wat een test letterlijk moet bevatten om de verwachte uitkomst te toetsen. */
+function waarden(regel: string): string[] {
+  const datums = regel.match(/\d{4}-\d{2}-\d{2}/g) ?? [];
+  const tussenBackticks = [...regel.matchAll(/`([^`]+)`/g)].map((m) => `'${m[1]}'`);
+  const meldingen = (regel.match(/\bM-\d+\b/g) ?? []).map((id) => `'${id}'`);
+  const dagen = [...regel.matchAll(/\((-?\d+) dag(?:en)? resterend\)/g)].map((m) => `resterendeDagen: ${m[1]}`);
+  return [...new Set([...datums, ...tussenBackticks, ...meldingen, ...dagen])];
+}
+
+/** De tekst van de test(s) met dit GC-nummer vooraan, tot de volgende it( of describe(. */
+function testVoor(id: string): string {
+  const begin = testteksten.search(new RegExp(`it\\(\\s*'${id}: `));
+  if (begin < 0) return '';
+  const rest = testteksten.slice(begin + 3);
+  const einde = rest.search(/\n\s*(it|describe)\(/);
+  return testteksten.slice(begin, einde < 0 ? undefined : begin + 3 + einde);
+}
+
 describe('dekking van de golden cases', () => {
   it('vindt golden cases', () => {
     expect(casussen.length).toBeGreaterThan(0);
   });
 
-  it.each(casussen)('%s heeft een test met dat nummer vooraan in de naam', (id) => {
-    expect(testteksten).toMatch(new RegExp(`it\\(\\s*'${id}: `));
+  it.each(casussen)('$id heeft een test met dat nummer vooraan in de naam', ({ id }) => {
+    expect(testVoor(id)).not.toBe('');
+  });
+
+  it.each(casussen)('$id: de regel "Verwacht" noemt iets wat een test kan toetsen', ({ naam }) => {
+    expect(waarden(verwacht(naam))).not.toEqual([]);
+  });
+
+  it.each(casussen)('$id: de test bevat de verwachte uitkomst', ({ id, naam }) => {
+    const test = testVoor(id);
+    const ontbrekend = waarden(verwacht(naam)).filter((waarde) => !test.includes(waarde));
+    expect(ontbrekend, `${id} toetst niet: ${ontbrekend.join(', ')}`).toEqual([]);
   });
 });

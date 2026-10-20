@@ -2,7 +2,13 @@ import { AxeBuilder } from '@axe-core/playwright';
 import type { Page } from 'playwright';
 import { omgeving, legVast, nieuwScenario, uniekId } from '../drivers/context.ts';
 import { BeheerTestgegevensViaDeDatabase, sluitDatabases } from '../drivers/database/testgegevens-via-de-database.ts';
-import { cspSchendingen, logIn, nieuweContext, sluitBrowser } from '../drivers/browser/werk-via-de-browser.ts';
+import {
+  bewaarSporen,
+  cspSchendingen,
+  logIn,
+  nieuweContext,
+  sluitBrowser,
+} from '../drivers/browser/werk-via-de-browser.ts';
 
 // Geautomatiseerde toegankelijkheidscheck van de werkplek (PoC-plan week 2, ADR-0006): axe op
 // elke pagina en toestand van de werkplek, met de regels voor WCAG 2.0, 2.1 en 2.2 op niveau A
@@ -30,6 +36,9 @@ async function controleer(pagina: Page, naam: string): Promise<void> {
   }
 }
 
+// Ook de CSP: een pagina die alleen zonder de securityheaders werkt, is niet af (LES-0006).
+let schendingen: string[];
+let mislukt = true;
 try {
   // Synthetische meldingen voor Fatima, zo gekozen dat op de peildatum alle vier de
   // termijnstatussen (R-002) op het scherm staan.
@@ -69,13 +78,15 @@ try {
   await pagina.goto(url('/meldingen/bestaat-niet'));
   await pagina.getByRole('alert').waitFor();
   await controleer(pagina, 'melding niet gevonden');
+  mislukt = false;
 } finally {
+  schendingen = cspSchendingen();
+  // Bij een fout de trace en schermafdrukken van de browser bewaren (BROWSER_SPOREN).
+  await bewaarSporen('toegankelijkheid', mislukt || overtredingen > 0 || schendingen.length > 0);
   await sluitBrowser();
   await sluitDatabases();
 }
 
-// Ook de CSP: een pagina die alleen zonder de securityheaders werkt, is niet af (LES-0006).
-const schendingen = cspSchendingen();
 for (const schending of schendingen) console.log(`FOUT: schending van de CSP: ${schending}`);
 overtredingen += schendingen.length;
 

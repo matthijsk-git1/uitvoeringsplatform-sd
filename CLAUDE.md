@@ -106,6 +106,9 @@ TypeScript strict; geen `any` zonder reden in een commentaar.
   securityheaders van nginx (browserdriver; elke CSP-schending faalt, LES-0006;
   ADR-0006), controleert de toegankelijkheid van de werkplek met axe (WCAG A en AA), en ruimt op (CI-job `omgeving`; vereist Docker, jq, `pnpm install` en poort 5173
   vrij)
+- `BROWSER_SPOREN=<map>` bij de specificaties via de browser en bij axe: bij een fout een
+  Playwright-trace (zip) en een schermafdruk per pagina in die map; in CI een artefact als de job
+  `omgeving` of `cluster` faalt
 - `tests/scenarios.ts`: elk scenario uit `tests/specificaties/` staat erin, uitgevoerd of
   uitgesteld met reden; `pnpm controle` bewaakt dat. `ALLEEN_VIA_DE_API` noemt uitgevoerde
   scenario's die de browserrun overslaat, elk met reden (ADR-0006)

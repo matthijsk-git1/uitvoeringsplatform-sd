@@ -1,8 +1,11 @@
 # Flux in het lokale kind-cluster, variant 1 (ADR-0021): het OCI-artefact met infra/ uit de
-# lokale registry, en daaruit eerst het fundament (namespace, NetworkPolicies, postgres en
-# Keycloak). De apps volgen in lokaal-platform.yaml, pas nadat scripts/cluster/op.sh hun images
-# heeft ondertekend met een token van deze Keycloak (ADR-0023). op.sh vult de tag van het
-# artefact in met `flux envsubst --strict`.
+# lokale registry. Daaruit, in deze volgorde (ADR-0023):
+#   beleid         de policy-controller;
+#   beleid-regels  wat die toelaat, met de vertrouwde gegevens van dit cluster;
+#   basis          het fundament: namespace, NetworkPolicies, postgres en Keycloak.
+# De apps volgen in lokaal-platform.yaml, pas nadat scripts/cluster/op.sh hun images heeft
+# ondertekend met een token van deze Keycloak. op.sh vult de tag van het artefact in met
+# `flux envsubst --strict`, en maakt de ConfigMap beleid-waarden voor postBuild.
 apiVersion: source.toolkit.fluxcd.io/v1
 kind: OCIRepository
 metadata:
@@ -20,14 +23,67 @@ spec:
 apiVersion: kustomize.toolkit.fluxcd.io/v1
 kind: Kustomization
 metadata:
+  name: beleid
+  namespace: flux-system
+spec:
+  interval: 10m
+  # Een mislukte poging (bijvoorbeeld een webhook die even niet antwoordt) snel opnieuw, niet
+  # pas na het interval.
+  retryInterval: 30s
+  sourceRef:
+    kind: OCIRepository
+    name: uitvoeringsplatform
+  path: ./k8s/overlays/lokaal/beleid
+  prune: true
+  wait: true
+  timeout: 5m
+  postBuild:
+    substituteFrom:
+      - kind: ConfigMap
+        name: beleid-waarden
+---
+apiVersion: kustomize.toolkit.fluxcd.io/v1
+kind: Kustomization
+metadata:
+  name: beleid-regels
+  namespace: flux-system
+spec:
+  interval: 10m
+  # Een mislukte poging (bijvoorbeeld een webhook die even niet antwoordt) snel opnieuw, niet
+  # pas na het interval.
+  retryInterval: 30s
+  sourceRef:
+    kind: OCIRepository
+    name: uitvoeringsplatform
+  path: ./k8s/overlays/lokaal/beleid-regels
+  dependsOn:
+    - name: beleid
+  prune: true
+  wait: true
+  timeout: 5m
+  postBuild:
+    substituteFrom:
+      - kind: ConfigMap
+        name: beleid-waarden
+---
+apiVersion: kustomize.toolkit.fluxcd.io/v1
+kind: Kustomization
+metadata:
   name: basis
   namespace: flux-system
 spec:
   interval: 10m
+  # Een mislukte poging (bijvoorbeeld een webhook die even niet antwoordt) snel opnieuw, niet
+  # pas na het interval.
+  retryInterval: 30s
   sourceRef:
     kind: OCIRepository
     name: uitvoeringsplatform
   path: ./k8s/overlays/lokaal/basis
+  # Pas als de controller en zijn regels er zijn: de namespace heeft het label
+  # policy.sigstore.dev/include.
+  dependsOn:
+    - name: beleid-regels
   prune: true
   wait: true
   timeout: 10m

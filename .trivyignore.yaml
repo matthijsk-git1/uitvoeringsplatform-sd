@@ -1,0 +1,10 @@
+# Uitzonderingen voor Trivy (scripts/ci/kwetsbaarheden.sh). Elke uitzondering noemt de bevinding,
+# het ene bestand waar hij geldt en de reden; een nieuwe uitzondering vraagt akkoord (ADR-0022).
+misconfigurations:
+  - id: KSV-0114
+    paths:
+      - infra/k8s/base/beleid/policy-controller.yaml
+    statement: >-
+      De Sigstore policy-controller houdt het certificaat van zijn eigen webhooks bij en moet die
+      configuraties daarom kunnen bijwerken. Het recht geldt alleen voor zijn eigen drie webhooks
+      (resourceNames in de ClusterRole). Akkoord 2026-10-20 (ADR-0023, aanvulling).

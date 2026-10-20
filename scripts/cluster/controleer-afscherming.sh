@@ -6,7 +6,9 @@
 #     BFF, waarop VERTROUWDE_PROXY_HOPS rust);
 #   - Pod Security restricted weigert een pod met meer rechten;
 #   - de images zijn ondertekend door de bouwidentiteit, en cosign verify weigert een andere
-#     identiteit of uitgever (ADR-0023).
+#     identiteit of uitgever (ADR-0023);
+#   - de policy-controller laat in de namespace alleen eigen images met een attestatie van de
+#     bouwidentiteit toe, en images van anderen alleen op hun digest (ADR-0023).
 # Elke controle meldt ok of FOUT; aan het eind het aantal fouten. Gebruik:
 #   bash scripts/cluster/controleer-afscherming.sh   (na pnpm cluster:op)
 set -euo pipefail
@@ -95,6 +97,74 @@ if cosign_lokaal verify --trusted-root "$SIGSTORE/trusted_root.json" --certifica
 else
   ok "cosign verify weigert een andere uitgever"
 fi
+
+echo "== Policy-controller: wat het cluster in $NS toelaat (ADR-0023)"
+# Pods die Pod Security restricted doorstaan, alleen via de server (admission, niets start). Een
+# weigering telt alleen als de policy-controller hem geeft.
+toegang() { # naam, image
+  local overrides uit
+  overrides=$(jq -cn --arg image "$2" '{spec: {securityContext: {runAsNonRoot: true, runAsUser: 65532,
+    seccompProfile: {type: "RuntimeDefault"}}, containers: [{name: "proef", image: $image,
+    securityContext: {allowPrivilegeEscalation: false, capabilities: {drop: ["ALL"]}}}]}}')
+  if uit=$(k -n "$NS" run "$1" --image="$2" --restart=Never --dry-run=server --overrides="$overrides" -o name 2>&1); then
+    echo toegelaten
+  elif grep -q 'admission webhook "policy.sigstore.dev" denied' <<<"$uit"; then
+    echo geweigerd
+  else
+    echo "fout: $(tail -1 <<<"$uit")"
+  fi
+}
+proefimage() { # soort; een eigen image zonder attestatie, per run uniek
+  local map
+  map=$(mktemp -d "${tmp%/}/proefimage.XXXXXX")
+  printf 'FROM scratch\nCOPY x /x\n' >"$map/Dockerfile"
+  echo "$1 $(date +%s) $RANDOM" >"$map/x"
+  docker build -q -t "localhost:5001/uitvoeringsplatform/proef:$1" "$map" >/dev/null
+  docker push -q "localhost:5001/uitvoeringsplatform/proef:$1" >/dev/null
+  rm -rf "$map"
+  echo "localhost:5001/uitvoeringsplatform/proef@$(docker buildx imagetools inspect \
+    "localhost:5001/uitvoeringsplatform/proef:$1" --format '{{json .Manifest}}' | jq -r .digest)"
+}
+tmp="${TMPDIR:-/tmp}"
+verwacht "eigen image (API), attestatie van $BOUW_IDENTITEIT" toegelaten "$(toegang proef-eigen "$image")"
+verwacht "eigen image zonder attestatie" geweigerd "$(toegang proef-zonder "$(proefimage zonder)")"
+
+# Een tweede identiteit in dezelfde realm: Fulcio geeft haar een certificaat, het cluster niet.
+geheim_uit() { k -n "$NS" get secret "$1" -o jsonpath="{.data.$2}" | base64 -d; }
+beheertoken=$(keycloak_beheertoken "$(geheim_uit keycloak-beheer KEYCLOAK_ADMIN_USER)" "$(geheim_uit keycloak-beheer KEYCLOAK_ADMIN_PASSWORD)")
+if [ -z "$(kc "$KEYCLOAK/admin/realms/bouw/clients?clientId=ander" | jq -r '.[0].id // empty')" ]; then
+  kc -X POST "$KEYCLOAK/admin/realms/bouw/clients" -d '{"clientId":"ander","enabled":true,"publicClient":false,
+    "serviceAccountsEnabled":true,"standardFlowEnabled":false,"protocolMappers":[{"name":"audience sigstore",
+    "protocol":"openid-connect","protocolMapper":"oidc-audience-mapper",
+    "config":{"included.client.audience":"sigstore","access.token.claim":"true"}}]}'
+fi
+ander=$(kc "$KEYCLOAK/admin/realms/bouw/clients?clientId=ander" | jq -r '.[0].id')
+ander_geheim=$(kc -X POST "$KEYCLOAK/admin/realms/bouw/clients/$ander/client-secret" | jq -r .value)
+ander_account=$(kc "$KEYCLOAK/admin/realms/bouw/clients/$ander/service-account-user" | jq -r .id)
+kc -X PUT "$KEYCLOAK/admin/realms/bouw/users/$ander_account" -d '{"email":"ander@uitvoeringsplatform.test","emailVerified":true}'
+ander_token=$(kc_curl -d grant_type=client_credentials -d client_id=ander --data-urlencode "client_secret=$ander_geheim" \
+  "$BOUW_UITGEVER/protocol/openid-connect/token" | jq -r .access_token)
+ref=$(proefimage ander)
+cosign_lokaal attest --yes --identity-token "$ander_token" --signing-config "$SIGSTORE/signing-config.json" \
+  --trusted-root "$SIGSTORE/trusted_root.json" --type cyclonedx --predicate "$STAAT/sbom/api.cdx.json" "$ref" >/dev/null 2>&1 ||
+  fout "attestatie met de identiteit ander@uitvoeringsplatform.test"
+verwacht "attestatie van een andere identiteit (ander@uitvoeringsplatform.test)" geweigerd "$(toegang proef-ander "$ref")"
+
+# Een gewone sleutel, zonder Fulcio en zonder tijdstempel.
+sleutels=$(mktemp -d "${tmp%/}/sleutels.XXXXXX")
+(cd "$sleutels" && COSIGN_PASSWORD="" cosign generate-key-pair >/dev/null 2>&1)
+jq '.caUrls = [] | .tsaUrls = []' "$SIGSTORE/signing-config.json" >"$sleutels/signing-config.json"
+ref=$(proefimage sleutel)
+cosign_lokaal attest --yes --key "$sleutels/cosign.key" --signing-config "$sleutels/signing-config.json" \
+  --type cyclonedx --predicate "$STAAT/sbom/api.cdx.json" "$ref" >/dev/null 2>&1 || fout "attestatie met een gewone sleutel"
+rm -rf "$sleutels"
+verwacht "attestatie met een gewone sleutel" geweigerd "$(toegang proef-sleutel "$ref")"
+
+# Onbekende images, op digest: geen passende ClusterImagePolicy.
+registry=$(grep -m1 -E '^[[:space:]]*image:' infra/kind/registry/compose.yml | awk '{print $2}')
+verwacht "onbekend image ($registry)" geweigerd "$(toegang proef-onbekend "$registry")"
+verwacht "postgres op een andere digest" geweigerd \
+  "$(toegang proef-postgres "postgres@sha256:$(printf 'a%.0s' $(seq 1 64))")"
 
 echo
 if [ "$fouten" -gt 0 ]; then echo "$fouten controle(s) mislukt."; exit 1; fi

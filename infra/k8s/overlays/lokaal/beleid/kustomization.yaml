@@ -1,0 +1,37 @@
+# De policy-controller in het lokale kind-cluster (ADR-0023). Flux vult ${KIND_NETWERK} in uit de
+# ConfigMap beleid-waarden die scripts/cluster/op.sh maakt (postBuild).
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+
+resources:
+  - ../../../base/beleid
+  - netwerkbeleid.yaml
+
+patches:
+  # Voor attestaties zoekt de controller het image bij de eigen registry ervan: localhost:5001,
+  # zoals op de Mac. In de pod wijst localhost naar de pod zelf; deze container zet die poort
+  # door naar de registry op het Docker-netwerk kind.
+  - target:
+      kind: Deployment
+      name: policy-controller-webhook
+    patch: |-
+      - op: add
+        path: /spec/template/spec/containers/-
+        value:
+          name: registry-door
+          image: alpine/socat:1.8.0.3@sha256:beb4a68d9e4fe6b0f21ea774a0fde6c31f580dde6368939ed70100c5385b015e
+          args:
+            # IPv4 en IPv6: localhost is beide.
+            - TCP6-LISTEN:5001,fork,reuseaddr,ipv6only=0
+            - TCP:uitvoeringsplatform-registry:5000
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop: [ALL]
+          resources:
+            requests:
+              cpu: 10m
+              memory: 16Mi
+            limits:
+              memory: 32Mi

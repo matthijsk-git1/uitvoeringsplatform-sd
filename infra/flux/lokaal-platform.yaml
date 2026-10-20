@@ -9,6 +9,9 @@ metadata:
   namespace: flux-system
 spec:
   interval: 10m
+  # Een mislukte poging (bijvoorbeeld een webhook die even niet antwoordt) snel opnieuw, niet
+  # pas na het interval.
+  retryInterval: 30s
   sourceRef:
     kind: OCIRepository
     name: uitvoeringsplatform

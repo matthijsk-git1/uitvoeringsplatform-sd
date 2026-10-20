@@ -1,0 +1,36 @@
+# De Sigstore policy-controller (ADR-0023): een admission webhook die in namespaces met het label
+# policy.sigstore.dev/include alleen pods toelaat waarvan elk image een ClusterImagePolicy
+# doorstaat. De regels zelf staan in de overlay (beleid-regels). policy-controller.yaml komt uit
+# scripts/cluster/maak-policy-controller.sh (met Pod Security restricted en zonder leesrecht op
+# secrets); de overige aanpassingen voor dit platform staan hieronder.
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+# De chart laat de namespace bij de PodDisruptionBudget weg; Helm vult hem bij installeren in.
+namespace: cosign-system
+
+labels:
+  - pairs:
+      app.kubernetes.io/part-of: uitvoeringsplatform
+
+resources:
+  - namespace.yaml
+  - policy-controller.yaml
+  - netwerkbeleid.yaml
+
+patches:
+  # Geen service links (LES-0004). Pod Security restricted zet het script al bij het renderen.
+  - target:
+      kind: Deployment
+      name: policy-controller-webhook
+    patch: |-
+      - op: add
+        path: /spec/template/spec/enableServiceLinks
+        value: false
+  # Een image zonder passende ClusterImagePolicy wordt geweigerd.
+  - target:
+      kind: ConfigMap
+      name: config-policy-controller
+    patch: |-
+      - op: add
+        path: /data/no-match-policy
+        value: deny

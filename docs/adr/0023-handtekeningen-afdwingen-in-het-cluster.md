@@ -227,6 +227,47 @@ Optie A. [P]
   (`--ca fileca`), en een sleutel met keten voor de TSA (`--timestamp-signer file`; de sleutel van
   de root gooit het script meteen weg). Fulcio en de TSA draaien als de eigenaar van die map.
 
+## Aanvulling (2026-10-20, uitvoering deel 2: afdwingen)
+
+- [F] **Flux in vier delen**, in deze volgorde: `beleid` (de controller), `beleid-regels`
+  (`TrustRoot` en de ClusterImagePolicies), `basis` en, na het ondertekenen, de apps.
+  - De regels staan apart, omdat de webhook van de controller ze pas kan controleren als hij
+    draait.
+  - De namespace `uitvoeringsplatform` heeft het label `policy.sigstore.dev/include`, dus ook
+    postgres en Keycloak worden gecontroleerd, op hun digest.
+- [F] **De vertrouwde gegevens en de digests van Keycloak en postgres** zet `cluster:op` in een
+  ConfigMap (`beleid-waarden`), en Flux vult ze in (`postBuild`). De digests komen uit de
+  manifests in `infra/k8s/base/basis`, dus een update van Dependabot gaat vanzelf mee.
+- [F] **De manifests** maakt `scripts/cluster/maak-policy-controller.sh` uit chart 0.10.8: de
+  chart op checksum, helm in een container op digest, zonder de Helm-hooks. Wat dit platform
+  anders wil, staat als patch in `infra/k8s/base/beleid/kustomization.yaml`:
+  - Pod Security `restricted`;
+  - geen service links;
+  - `no-match-policy: deny`;
+  - de namespace bij de PodDisruptionBudget. Die laat de chart weg, en Helm vult hem bij het
+    installeren in.
+- [F] **De doorgeefcontainer** in de pod van de controller zet `localhost:5001` door naar
+  `uitvoeringsplatform-registry:5000`: pods vinden de registry op naam, via CoreDNS en de DNS van
+  Docker. Een NetworkPolicy laat de controller alleen naar DNS en naar het Docker-netwerk `kind`
+  (de API-server en de registry).
+- [F] **Een webhook die niet binnen 10 seconden antwoordt**, blokkeert de uitrol: de controller
+  faalt dicht. Bij een zwaar belaste Mac (load average 25, swap 5,8 GB) mislukte zo de dry-run
+  van Flux voor de BFF. Flux probeerde het pas na 10 minuten opnieuw. Daarom hebben alle
+  Kustomizations `retryInterval: 30s`.
+- [F] **Trivy** (job `kwetsbaarheden`) scant de bestanden zoals ze in de repository staan. Daarom
+  zet `maak-policy-controller.sh` al bij het renderen de securityContext op podniveau (KSV-0118),
+  en haalt het het leesrecht op secrets weg (KSV-0041). Dat recht is alleen voor pull secrets, en
+  die gebruikt het platform niet; zo staat het ook in de chart.
+- [F] **Eerste uitzondering op de regel uit ADR-0022** ("faalt op HIGH of CRITICAL"), met akkoord
+  van 2026-10-20: KSV-0114 (CRITICAL) voor `infra/k8s/base/beleid/policy-controller.yaml`, in
+  `.trivyignore.yaml`. De controller houdt het certificaat van zijn eigen webhooks bij en moet die
+  configuraties kunnen bijwerken. Het recht geldt alleen voor zijn eigen drie webhooks
+  (`resourceNames`). Afgevallen: de webhooks zelf beheren met een eigen CA, omdat dat flink
+  afwijkt van de chart.
+- [F] **De controle op service links** (LES-0004) rendert nu elke overlay met `kubectl
+  kustomize`. De Deployment van de controller krijgt `enableServiceLinks: false` via een patch,
+  en de ruwe bestanden lieten dat niet zien. Zonder de patch faalt de controle (geprobeerd).
+
 ## Gevolgen
 
 - Positief: punt B dicht. Wie met kubectl een image zonder attestatie van de bouwidentiteit in

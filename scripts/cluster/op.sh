@@ -184,9 +184,35 @@ flux push artifact "oci://$REGISTRY/uitvoeringsplatform/manifests:$tag" --path=i
   --ignore-paths='**/.DS_Store' >/dev/null 2>&1 || fout "artefact pushen"
 echo "ok: $REGISTRY/uitvoeringsplatform/manifests:$tag ($revisie)"
 
-stap "Flux rolt het fundament uit: namespace, NetworkPolicies, postgres en Keycloak"
+stap "Flux rolt de policy-controller uit, zijn regels en het fundament (ADR-0023)"
+# Images van anderen: de digest uit de manifests, als patroon voor de controller (zonder tag, Docker
+# Hub voluit).
+patroon() { # image uit een manifest
+  local naam="${1%%@*}" digest="${1#*@}"
+  [[ "${naam##*/}" == *:* ]] && naam="${naam%:*}"
+  case "${naam%%/*}" in
+    *.* | *:* | localhost) ;;
+    *) [[ "$naam" == */* ]] && naam="index.docker.io/$naam" || naam="index.docker.io/library/$naam" ;;
+  esac
+  echo "$naam@$digest"
+}
+image_uit() { grep -m1 -E '^[[:space:]]*image:' "$1" | awk '{print $2}'; }
+kind_netwerk=$(docker network inspect kind -f '{{range .IPAM.Config}}{{.Subnet}} {{end}}' | tr ' ' '\n' | grep -m1 '\.')
+[ -n "$kind_netwerk" ] || fout "geen IPv4-subnet van het Docker-netwerk kind"
+basis64() { base64 <"$1" | tr -d '\n'; }
+k -n flux-system create configmap beleid-waarden \
+  --from-literal=KIND_NETWERK="$kind_netwerk" \
+  --from-literal=FULCIO_KETEN="$(basis64 "$SIGSTORE/fulcio-ca.crt")" \
+  --from-literal=TSA_KETEN="$(basis64 "$SIGSTORE/tsa-keten.pem")" \
+  --from-literal=KEYCLOAK_IMAGE="$(patroon "$(image_uit infra/k8s/base/basis/keycloak.yaml)")" \
+  --from-literal=POSTGRES_IMAGE="$(patroon "$(image_uit infra/k8s/base/basis/postgres.yaml)")" >/dev/null
 MANIFESTS_TAG="$tag" flux envsubst --strict <infra/flux/lokaal-basis.yaml | k apply -f - >/dev/null
 k -n flux-system wait ocirepository/uitvoeringsplatform --for=condition=Ready --timeout=120s >/dev/null
+for deel in beleid beleid-regels; do
+  k -n flux-system wait "kustomization/$deel" --for=condition=Ready --timeout=300s >/dev/null ||
+    { k -n flux-system get kustomization; fout "Flux meldt $deel niet gezond"; }
+done
+echo "ok: policy-controller met regels voor de namespace $NS"
 
 wacht_op_deployment() { # naam
   local i
@@ -268,7 +294,7 @@ DIGEST_API="$digest_api" DIGEST_BFF="$digest_bff" DIGEST_WERKPLEK="$digest_werkp
   flux envsubst --strict <infra/flux/lokaal-platform.yaml | k apply -f - >/dev/null
 
 stap "Wachten tot Flux alles gezond meldt"
-for deel in basis uitvoeringsplatform; do
+for deel in beleid beleid-regels basis uitvoeringsplatform; do
   k -n flux-system wait "kustomization/$deel" --for=condition=Ready --timeout=600s >/dev/null ||
     { k -n flux-system get kustomization; fout "Flux meldt $deel niet gezond"; }
 done

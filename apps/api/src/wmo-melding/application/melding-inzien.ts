@@ -1,3 +1,4 @@
+import type { Doel } from '../domain/doel.js';
 import type { Kalenderdatum } from '../domain/kalenderdatum.js';
 import { type AuditSchrijver, type MeldingenLezer, type Medewerker, magBehandelen } from './poorten.js';
 import { regelVoor, type WerkvoorraadRegel } from './werkvoorraad-regel.js';
@@ -13,7 +14,7 @@ export class MeldingNietGevonden extends Error {
   }
 }
 
-const DOEL = 'melding inzien';
+const DOEL: Doel = 'onderzoek';
 
 /** Eén melding inzien: alleen met de rol consulent en als die melding aan jou is toegewezen. Elke poging wordt geaudit. */
 export class MeldingInzien {

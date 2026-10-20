@@ -111,7 +111,7 @@ describe('audittrail is append-only (afgedwongen door de database)', () => {
       handeling: 'raadplegen',
       objecttype: 'melding',
       objectId,
-      doel: 'integratietest',
+      doel: 'onderzoek',
     });
 
     const regels = await databases
@@ -125,7 +125,7 @@ describe('audittrail is append-only (afgedwongen door de database)', () => {
       gemeente: 'vlietdorp',
       actor: 'consulent-fatima',
       handeling: 'raadplegen',
-      doel: 'integratietest',
+      doel: 'onderzoek',
     });
   });
 

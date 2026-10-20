@@ -30,7 +30,7 @@ export class WerkvoorraadBekijken {
         handeling: 'raadplegen',
         objecttype: 'melding',
         objectId: regel.id,
-        doel: 'werkvoorraad bekijken',
+        doel: 'onderzoek',
       });
     }
     return { peildatum, meldingen: regels };

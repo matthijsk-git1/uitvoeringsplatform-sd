@@ -158,12 +158,12 @@ describe('GET /werkvoorraad', () => {
     expect(vanDezeRun(lichaam.meldingen).map((m) => m.id)).toEqual([id('M-2')]);
   });
 
-  it('elke getoonde melding staat in de audit van Vlietdorp, met doel werkvoorraad bekijken', async () => {
+  it('elke getoonde melding staat in de audit van Vlietdorp, met doel onderzoek', async () => {
     const fatima = gebruikers['fatima']?.id ?? '';
     const regels = await auditVan(vlietdorp, fatima);
 
     expect(
-      regels.filter((r) => r.doel === 'werkvoorraad bekijken' && r.handeling === 'raadplegen').map((r) => r.object_id),
+      regels.filter((r) => r.doel === 'onderzoek' && r.handeling === 'raadplegen').map((r) => r.object_id),
     ).toEqual(expect.arrayContaining([id('M-1'), id('M-3')]));
   });
 
@@ -252,7 +252,7 @@ describe('POST /meldingen/:id/oppakken', () => {
       (r) => r.object_id === id('M-4') && r.handeling === 'oppakken',
     );
     expect(regels).toHaveLength(1);
-    expect(regels[0]).toMatchObject({ doel: 'melding behandelen', gemeente: 'vlietdorp', objecttype: 'melding' });
+    expect(regels[0]).toMatchObject({ doel: 'onderzoek', gemeente: 'vlietdorp', objecttype: 'melding' });
     expect(regels[0]?.tijdstip).toBeInstanceOf(Date);
   });
 

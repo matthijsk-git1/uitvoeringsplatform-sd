@@ -2,6 +2,7 @@ import type { Insertable } from 'kysely';
 import type { AuditTabel } from '../database/schema.js';
 import type { GemeenteId } from '../gemeente/gemeente.js';
 import type { GemeenteDatabases } from '../gemeente/gemeente-databases.js';
+import type { Doel } from '../wmo-melding/domain/doel.js';
 
 /** Wie, wat, wanneer (database), gemeente en doel. Alleen interne ID's, geen persoonsgegevens. */
 export interface AuditRegel {
@@ -9,7 +10,8 @@ export interface AuditRegel {
   handeling: string;
   objecttype: string;
   objectId: string;
-  doel: string;
+  /** Een doel uit de gesloten lijst (R-005, ADR-0024). */
+  doel: Doel;
 }
 
 /** De rij voor de audittabel; ook gebruikt waar een wijziging en de auditregel samen in één transactie gaan. */

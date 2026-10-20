@@ -1,4 +1,5 @@
 import type { AuditRegel } from '../../audit/audittrail.js';
+import type { Doel } from '../domain/doel.js';
 import { pakOp, type Status } from '../domain/status.js';
 import { MeldingNietGevonden } from './melding-inzien.js';
 import {
@@ -22,7 +23,7 @@ export interface Opgepakt {
   readonly status: Status;
 }
 
-const DOEL = 'melding behandelen';
+const DOEL: Doel = 'onderzoek';
 
 /**
  * Een melding oppakken (R-004, besluiten S1 t/m S5): alleen met de rol consulent en als de melding

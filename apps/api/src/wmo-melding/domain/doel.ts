@@ -1,0 +1,67 @@
+// R-005 Doel van een raadpleging of handeling (docs/context/wmo-melding/regels.md).
+// Eigen productregel [P] op wettelijke grondslagen: ADR-0024, besluiten P5 in
+// docs/context/wmo-melding/besluiten-personen-en-doelen.md. Een doel zegt waarvoor iemand gegevens
+// ziet of wijzigt, niet wat die doet; de handeling staat in een eigen kolom van de audit.
+
+export interface Doelomschrijving {
+  readonly code: string;
+  /** Het domein waarvoor het doel geldt; null als het doel bij geen domein hoort. */
+  readonly domein: 'wmo' | null;
+  /** Een bron uit docs/bronnen/bronregister.md, of uitdrukkelijk een eigen productregel. */
+  readonly grondslag: string;
+  readonly omschrijving: string;
+}
+
+export const DOELEN = [
+  {
+    code: 'onderzoek',
+    domein: 'wmo',
+    grondslag: 'B-001, art. 5.1.1 lid 1, voor art. 2.3.2',
+    omschrijving: 'Het onderzoek na een melding uitvoeren.',
+  },
+  {
+    code: 'besluit voorbereiden',
+    domein: 'wmo',
+    grondslag: 'B-001, art. 5.1.1 lid 1, voor art. 2.3.5',
+    omschrijving: 'Een besluit op een aanvraag voorbereiden.',
+  },
+  {
+    code: 'termijnen bewaken',
+    domein: 'wmo',
+    grondslag: 'B-001, art. 2.3.2 lid 1 en art. 2.3.5 lid 2',
+    omschrijving: 'Bewaken dat de wettelijke termijnen worden gehaald; zonder de inhoud.',
+  },
+  {
+    code: 'werk verdelen',
+    domein: 'wmo',
+    // [Q] grondslag in de AVG (B-020, art. 6), niet nagelezen.
+    grondslag: 'Eigen productregel (besluiten-teamleider T4, T7)',
+    omschrijving: 'Meldingen toewijzen en herverdelen binnen een team.',
+  },
+  {
+    code: 'persoon koppelen',
+    domein: null,
+    grondslag: 'B-001, art. 5.2.9 lid 3; B-028, art. 10',
+    omschrijving: 'Vaststellen om welke persoon het gaat.',
+  },
+  {
+    code: 'levering door aanbieder',
+    domein: 'wmo',
+    grondslag: 'B-001, art. 5.2.1 lid 1 en 2',
+    omschrijving: 'Gegevens aan de aanbieder geven die nodig zijn om een maatwerkvoorziening te leveren.',
+  },
+  {
+    code: 'eigen zaak volgen',
+    domein: null,
+    grondslag: 'B-001, art. 5.3.2',
+    omschrijving: 'De betrokkene ziet de eigen gegevens en de raadplegingen ervan.',
+  },
+  {
+    code: 'afstemmen met ander domein',
+    domein: 'wmo',
+    grondslag: 'B-001, art. 5.1.1 lid 4: alleen met uitdrukkelijke toestemming',
+    omschrijving: 'Afstemmen met de contactpersoon in een ander domein (P7; alleen ontwerp).',
+  },
+] as const satisfies readonly Doelomschrijving[];
+
+export type Doel = (typeof DOELEN)[number]['code'];

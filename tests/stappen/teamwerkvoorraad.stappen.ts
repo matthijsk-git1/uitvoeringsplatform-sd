@@ -58,7 +58,7 @@ Given(
 
 When('{string} de teamwerkvoorraad bekijkt', (teamleider: string) => {
   laatste.consulent = teamleider;
-  raadpleegdoel.set(teamleider, 'teamwerkvoorraad bekijken');
+  raadpleegdoel.set(teamleider, 'termijnen bewaken');
   return actorCalled(teamleider).attemptsTo(BekijkDeTeamwerkvoorraad());
 });
 

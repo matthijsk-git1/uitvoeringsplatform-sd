@@ -8,7 +8,7 @@
   consulent Fatima. Fatima pakt de melding op.
 - Verwacht: status `in behandeling`; precies één auditregel in de audittrail van Vlietdorp met
   handeling `oppakken`, objecttype `melding`, object M-1, actor Fatima en doel
-  `melding behandelen`
+  `onderzoek`
 - Toelichting: Oppakken is de enige overgang vanuit `nieuw` en mag alleen door de consulent
   aan wie de melding is toegewezen (S3). Een `nieuw`e melding kan al toegewezen zijn, want
   status en toewijzing staan los van elkaar (S1). Een geslaagde overgang schrijft één

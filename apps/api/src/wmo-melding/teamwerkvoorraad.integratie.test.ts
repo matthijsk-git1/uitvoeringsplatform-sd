@@ -184,14 +184,12 @@ describe('GET /teamwerkvoorraad', () => {
     expect(await auditVan(heuvelstad, sub('tara'))).toEqual([]);
   });
 
-  it('elke getoonde melding staat in de audit van Vlietdorp, met doel teamwerkvoorraad bekijken', async () => {
+  it('elke getoonde melding staat in de audit van Vlietdorp, met doel termijnen bewaken', async () => {
     await teamwerkvoorraadVan('tara');
 
     const regels = await auditVan(vlietdorp, sub('tara'));
     expect(
-      regels
-        .filter((r) => r.doel === 'teamwerkvoorraad bekijken' && r.handeling === 'raadplegen')
-        .map((r) => r.object_id),
+      regels.filter((r) => r.doel === 'termijnen bewaken' && r.handeling === 'raadplegen').map((r) => r.object_id),
     ).toEqual(expect.arrayContaining([id('T-1'), id('T-2')]));
     expect(regels.map((r) => r.object_id)).not.toContain(id('T-3'));
   });
@@ -212,7 +210,7 @@ describe('GET /teamwerkvoorraad', () => {
     expect((await vraag('/teamwerkvoorraad', token('fatima'))).status).toBe(403);
 
     const regels = await auditVan(vlietdorp, sub('fatima'));
-    expect(regels.filter((r) => r.doel === 'teamwerkvoorraad bekijken')).toEqual([]);
+    expect(regels.filter((r) => r.doel === 'termijnen bewaken')).toEqual([]);
   });
 
   it('andere gemeente (iris, consulent in Heuvelstad): 403', async () => {

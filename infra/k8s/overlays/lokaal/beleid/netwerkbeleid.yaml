@@ -1,0 +1,18 @@
+# De API-server (op de node) en de registry staan allebei op het Docker-netwerk kind.
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: api-server-en-registry
+  namespace: cosign-system
+spec:
+  podSelector: {}
+  policyTypes: [Egress]
+  egress:
+    - to:
+        - ipBlock:
+            cidr: ${KIND_NETWERK}
+      ports:
+        - protocol: TCP
+          port: 6443
+        - protocol: TCP
+          port: 5000

@@ -6,3 +6,5 @@ metadata:
     # Pods die meer vragen dan het profiel restricted, start Kubernetes niet.
     pod-security.kubernetes.io/enforce: restricted
     pod-security.kubernetes.io/enforce-version: latest
+    # Elk image moet een ClusterImagePolicy doorstaan, anders start de pod niet (ADR-0023).
+    policy.sigstore.dev/include: 'true'

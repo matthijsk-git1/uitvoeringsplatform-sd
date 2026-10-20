@@ -1,0 +1,20 @@
+# Wat de controller vertrouwt: de CA van onze Fulcio en de keten van onze TSA, per cluster (base64
+# van de PEM). Geen transparantielog. Fulcio en de TSA zelf zijn voor de controle niet nodig.
+apiVersion: policy.sigstore.dev/v1alpha1
+kind: TrustRoot
+metadata:
+  name: bouw
+spec:
+  sigstoreKeys:
+    certificateAuthorities:
+      - subject:
+          organization: Uitvoeringsplatform lokaal
+          commonName: Fulcio
+        uri: http://127.0.0.1:5555
+        certChain: ${FULCIO_KETEN}
+    timestampAuthorities:
+      - subject:
+          organization: Uitvoeringsplatform lokaal
+          commonName: TSA
+        uri: http://127.0.0.1:3004
+        certChain: ${TSA_KETEN}

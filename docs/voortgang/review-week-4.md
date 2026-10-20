@@ -105,3 +105,8 @@ belangrijkste: `scripts/cluster/controleer-afscherming.sh`, de rooktest onderaan
   afwijkende regels worden gemeld, en back-up en herstel schrijven zelf een auditregel. Een
   kapotte back-up verandert niets; `oefen-herstel.sh` controleert dat. Integriteit tegen de
   beheerrol zelf (M6) blijft na de PoC.
+- 5 (B): het cluster dwingt handtekeningen af (ADR-0023). Keyless ondertekenen met een eigen
+  Fulcio en TSA en de bouwidentiteit uit Keycloak (#77). De Sigstore policy-controller laat in
+  `uitvoeringsplatform` alleen eigen images toe met een SBOM-attestatie van die identiteit, en
+  images van anderen alleen op hun digest. `controleer-afscherming.sh` toetst zes gevallen in de
+  job `cluster`.

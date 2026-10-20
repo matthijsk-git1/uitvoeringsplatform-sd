@@ -1,8 +1,13 @@
 // Bewaakt de realm-exports in infra/keycloak/realms (dreigingsmodel M1 en M2). Die gaan
 // straks mee naar elke omgeving; wat alleen voor tests is, hoort er niet in. Draait in pnpm controle.
+// CONTROLE_ROOT: een andere map controleren (scripts/ci/test-controles.sh).
 import { readdirSync, readFileSync } from 'node:fs';
+import { pathToFileURL } from 'node:url';
 
-const map = new URL('../../infra/keycloak/realms/', import.meta.url);
+const root = process.env.CONTROLE_ROOT
+  ? pathToFileURL(`${process.env.CONTROLE_ROOT}/`)
+  : new URL('../../', import.meta.url);
+const map = new URL('infra/keycloak/realms/', root);
 const fouten = [];
 const bestanden = readdirSync(map).filter((naam) => naam.endsWith('.json'));
 

@@ -59,3 +59,14 @@ dezelfde naam).
   die toegelaten moeten worden, zeven die geweigerd moeten worden) en draait in `pnpm controle`.
   Getest: op de code van vóór de fix faalden vijf gevallen; na de fix slagen alle negen.
 - Waar: `scripts/ci/test-contextcontrole.sh`, aangeroepen vanuit `scripts/ci/alles.sh`.
+
+## Herhaling (2026-10-20)
+
+Bij de audit van de pipeline bleken zes andere controles in `pnpm controle` nooit getest op wat ze
+moeten weigeren. De eerste test vond meteen een gat: de controle op images naast compose zag
+`- image: ...` niet, de vorm waarin het image het eerste veld van een lijstitem is. Een image in die
+vorm werd dus nooit vergeleken.
+
+- Borging: `scripts/ci/test-controles.sh` (in `pnpm controle`) test elke controle op een
+  synthetische opstelling die goed is, en op varianten met precies één fout. Elke controle leest
+  daarvoor `CONTROLE_ROOT`.

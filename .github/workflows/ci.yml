@@ -7,14 +7,20 @@ on:
   pull_request:
   push:
     branches: [main]
+  # Elke maandag ook zonder wijziging: een nieuwe kwetsbaarheid in wat al op main staat (pnpm
+  # audit, Trivy, de images) komt anders pas bij de volgende pull request boven.
+  schedule:
+    - cron: '0 6 * * 1'
+  workflow_dispatch:
 
 permissions:
   contents: read
 
 concurrency:
   # Pull requests: een nieuwe push breekt de vorige run af. main: elke commit een eigen,
-  # volledige run, zodat snel achter elkaar mergen geen run halverwege annuleert.
-  group: ci-${{ github.event_name == 'pull_request' && github.ref || github.sha }}
+  # volledige run, zodat snel achter elkaar mergen geen run halverwege annuleert. Een geplande of
+  # handmatige run is altijd een eigen groep, en breekt dus nooit een run op main af.
+  group: ci-${{ github.event_name == 'pull_request' && github.ref || github.event_name == 'push' && github.sha || github.run_id }}
   cancel-in-progress: true
 
 jobs:
@@ -36,8 +42,7 @@ jobs:
           node-version-file: .nvmrc
 
       - name: Dependencies installeren
-        run: |
-          if [ -f pnpm-lock.yaml ]; then pnpm install --frozen-lockfile; else pnpm install; fi
+        run: pnpm install --frozen-lockfile
 
       - name: Controles
         run: pnpm controle

@@ -1,0 +1,153 @@
+#!/bin/bash
+# Test de controles uit pnpm controle op wat ze moeten weigeren (LES-0003: een groene controle
+# bewijst alleen wat hij uitvoert). Per controle een kleine, synthetische map die goed is, en
+# varianten met precies één fout. Elke controle krijgt die map via CONTROLE_ROOT; de echte
+# repository wordt niet aangeraakt. Vereist node en kubectl.
+set -euo pipefail
+cd "$(dirname "$0")/../.."
+repo=$(pwd)
+command -v kubectl >/dev/null || { echo "FOUT: kubectl vereist" >&2; exit 1; }
+
+tmp="${TMPDIR:-/tmp}"
+werk=$(mktemp -d "${tmp%/}/controles.XXXXXX")
+trap 'rm -rf "$werk"' EXIT
+fouten=0
+map=
+
+nieuw() { map=$(mktemp -d "$werk/geval.XXXXXX"); } # een lege map voor het volgende geval
+schrijf() { mkdir -p "$(dirname "$map/$1")"; cat >"$map/$1"; } # pad; inhoud op stdin
+geval() { # omschrijving, verwacht (ok|fout), [tekst die in de melding moet staan], controle...
+  local omschrijving="$1" verwacht="$2" melding="$3" uitkomst=fout uit
+  shift 3
+  if uit=$(cd "$repo" && CONTROLE_ROOT="$map" "$@" 2>&1); then uitkomst=ok; fi
+  if [ "$uitkomst" != "$verwacht" ]; then
+    echo "FOUT: $omschrijving: $uitkomst, verwacht $verwacht"; echo "$uit" | sed 's/^/    /'; fouten=$((fouten + 1))
+  elif [ -n "$melding" ] && ! grep -qF -- "$melding" <<<"$uit"; then
+    echo "FOUT: $omschrijving: melding mist \"$melding\""; echo "$uit" | sed 's/^/    /'; fouten=$((fouten + 1))
+  else
+    echo "ok: $omschrijving: $uitkomst"
+  fi
+}
+
+echo "== Lockfile legt de pnpm uit packageManager vast (LES-0002)"
+lockfile() { # versie in packageManager, versie in de lockfile (leeg: geen blok)
+  nieuw
+  echo "{\"packageManager\": \"pnpm@$1+sha512.abc\"}" | schrijf package.json
+  if [ -n "$2" ]; then
+    printf "lockfileVersion: '9.0'\n\npackageManagerDependencies:\n  pnpm:\n    specifier: %s\n    version: %s\n" "$2" "$2" | schrijf pnpm-lock.yaml
+  else
+    printf "lockfileVersion: '9.0'\n" | schrijf pnpm-lock.yaml
+  fi
+}
+lockfile 12.11.2 12.11.2
+geval "zelfde versie" ok "" bash scripts/ci/lockfile-pnpm-versie.sh
+lockfile 12.11.2 12.10.0
+geval "andere versie in de lockfile" fout "legt pnpm 12.11.2 niet vast" bash scripts/ci/lockfile-pnpm-versie.sh
+lockfile 12.11.2 ""
+geval "geen packageManagerDependencies (via de versiewissel)" fout "legt pnpm 12.11.2 niet vast" bash scripts/ci/lockfile-pnpm-versie.sh
+
+echo "== Realm-exports (dreigingsmodel M1 en M2)"
+realm() { # extra velden in JSON, extra client in JSON (of leeg)
+  nieuw
+  echo "{\"realm\": \"proef\", \"bruteForceProtected\": true, \"permanentLockout\": false, $1
+    \"clients\": [{\"clientId\": \"werkplek\", \"directAccessGrantsEnabled\": false}${2:+, $2}]}" |
+    schrijf infra/keycloak/realms/proef.json
+}
+realm "" ""
+geval "goede realm" ok "" node scripts/ci/controleer-realms.mjs
+realm "" '{"clientId": "testclient"}'
+geval "testclient in de export" fout "de testclient hoort niet in de realm-export" node scripts/ci/controleer-realms.mjs
+realm "" '{"clientId": "ander", "directAccessGrantsEnabled": true}'
+geval "client met de wachtwoordgrant" fout "staat de wachtwoordgrant toe" node scripts/ci/controleer-realms.mjs
+realm '"bruteForceProtected": false,' ""
+geval "brute-forcebescherming uit" fout "bruteForceProtected staat niet aan" node scripts/ci/controleer-realms.mjs
+realm '"permanentLockout": true,' ""
+geval "permanent blokkeren" fout "permanentLockout hoort uit te staan" node scripts/ci/controleer-realms.mjs
+
+echo "== Images in infra/k8s gelijk aan compose (ADR-0021, ADR-0023)"
+images() { # image in infra/compose, image in infra/kind/x, image in base, image in een overlay
+  nieuw
+  printf 'services:\n  db:\n    image: %s\n' "$1" | schrijf infra/compose/docker-compose.yml
+  printf 'services:\n  door:\n    image: %s\n' "$2" | schrijf infra/kind/x/compose.yml
+  printf 'spec:\n  containers:\n    - image: %s\n' "$3" | schrijf infra/k8s/base/basis/db.yaml
+  printf 'patch:\n  value:\n    image: %s\n' "$4" | schrijf infra/k8s/overlays/lokaal/x/kustomization.yaml
+}
+pg=postgres:18.6@sha256:aaaa
+socat=alpine/socat:1.8.1.1@sha256:bbbb
+images "$pg" "$socat" "$pg" "$socat"
+geval "gelijk" ok "" node scripts/ci/controleer-k8s-images.mjs
+images "$pg" "$socat" postgres:18.5@sha256:cccc "$socat"
+geval "base op een andere versie" fout "wijkt af van infra/compose/docker-compose.yml" node scripts/ci/controleer-k8s-images.mjs
+images "$pg" "$socat" "$pg" alpine/socat:1.8.0.3@sha256:dddd
+geval "overlay op een andere versie dan infra/kind" fout "wijkt af van infra/kind/x/compose.yml" node scripts/ci/controleer-k8s-images.mjs
+images "$pg" "$pg" "$pg" "$socat"
+nieuw
+printf 'services:\n  a:\n    image: %s\n' "$pg" | schrijf infra/compose/docker-compose.yml
+printf 'services:\n  b:\n    image: %s\n' postgres:18.5@sha256:cccc | schrijf infra/kind/x/compose.yml
+printf 'spec:\n  containers:\n    - image: %s\n' "$pg" | schrijf infra/k8s/base/db.yaml
+geval "twee compose-bestanden met een andere versie" fout "wijkt af van infra/compose/docker-compose.yml" node scripts/ci/controleer-k8s-images.mjs
+
+echo "== Pods zonder service links, gerenderd (LES-0004)"
+pods() { # extra regel in de pod-spec
+  nieuw
+  printf 'resources:\n  - pod.yaml\n' | schrijf infra/k8s/overlays/lokaal/x/kustomization.yaml
+  cat <<EOF | schrijf infra/k8s/overlays/lokaal/x/pod.yaml
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: proef
+spec:
+  selector:
+    matchLabels: { app: proef }
+  template:
+    metadata:
+      labels: { app: proef }
+    spec:
+      $1
+      containers:
+        - name: proef
+          image: proef@sha256:eeee
+EOF
+}
+pods "enableServiceLinks: false"
+geval "met enableServiceLinks: false" ok "" node scripts/ci/controleer-k8s-pods.mjs
+pods "automountServiceAccountToken: false"
+geval "zonder enableServiceLinks" fout "Deployment proef zonder enableServiceLinks: false" node scripts/ci/controleer-k8s-pods.mjs
+pods "enableServiceLinks: true"
+geval "enableServiceLinks: true" fout "Deployment proef zonder enableServiceLinks: false" node scripts/ci/controleer-k8s-pods.mjs
+
+echo "== curl met --retry heeft --max-time (LES-0005)"
+# Geen pipe naar een functie die nieuw aanroept: die draait dan in een subshell. De opdracht staat
+# in $c, anders vindt de controle zelf deze regels in dit script.
+c=curl
+curl_script() { nieuw; printf '%b' "$1" | schrijf scripts/proef.sh; } # inhoud, met \n
+curl_script "$c -sSf --retry 3 --max-time 5 https://example.org\n"
+geval "met --max-time" ok "" node scripts/ci/controleer-curl.mjs
+curl_script "$c -sSf --retry 3 https://example.org\n"
+geval "zonder --max-time" fout "curl met --retry zonder --max-time" node scripts/ci/controleer-curl.mjs
+curl_script "$c -sSf \\\\\n  --retry 3 \\\\\n  https://example.org\n"
+geval "zonder --max-time, over meer regels" fout "curl met --retry zonder --max-time" node scripts/ci/controleer-curl.mjs
+curl_script "# $c --retry 3 https://example.org\n"
+geval "alleen in een commentaar" ok "" node scripts/ci/controleer-curl.mjs
+
+echo "== Dekking van de scenario's (ADR-0016)"
+scenarios() { # scenario's in de feature, UITGEVOERD, UITGESTELD, ALLEEN_VIA_DE_API (als TypeScript)
+  nieuw
+  { echo "Functionaliteit: proef"; for s in $1; do echo "  Scenario: $s"; done; } | schrijf tests/specificaties/proef.feature
+  printf 'export const UITGEVOERD = %s;\nexport const UITGESTELD = %s;\nexport const ALLEEN_VIA_DE_API = %s;\n' \
+    "$2" "$3" "$4" | schrijf tests/scenarios.ts
+}
+scenarios "een twee" "['een']" "{ twee: 'wacht op het scherm' }" "{}"
+geval "uitgevoerd en uitgesteld met reden" ok "" node tests/controleer-scenarios.ts
+scenarios "een twee" "['een']" "{}" "{}"
+geval "scenario in geen van de lijsten" fout 'scenario staat niet in scenarios.ts: "twee"' node tests/controleer-scenarios.ts
+scenarios "een twee" "['een']" "{ twee: ' ' }" "{}"
+geval "uitgesteld zonder reden" fout 'uitgesteld scenario zonder reden: "twee"' node tests/controleer-scenarios.ts
+scenarios "een" "['een', 'drie']" "{}" "{}"
+geval "lijst noemt een scenario dat niet bestaat" fout 'scenarios.ts noemt een scenario dat niet bestaat: "drie"' node tests/controleer-scenarios.ts
+scenarios "een twee" "['een']" "{ twee: 'later' }" "{ twee: 'alleen API' }"
+geval "alleen via de API, maar niet uitgevoerd" fout 'scenario alleen via de API staat niet bij uitgevoerd: "twee"' node tests/controleer-scenarios.ts
+
+echo
+if [ "$fouten" -gt 0 ]; then echo "$fouten geval(len) mislukt."; exit 1; fi
+echo "Alle controles weigeren wat ze moeten weigeren."

@@ -8,7 +8,7 @@
   consulent Fatima. Fatima probeert de melding op te pakken.
 - Verwacht: het oppakken wordt geweigerd als conflict (niet als "niet gevonden"); status
   blijft `afgerond`; één auditregel in de audittrail van Vlietdorp met handeling
-  `oppakken geweigerd`, actor Fatima en doel `melding behandelen`
+  `oppakken geweigerd`, actor Fatima en doel `onderzoek`
 - Toelichting: `afgerond` is definitief; elke overgang eruit is niet toegestaan (S3). Fatima
   heeft wel toegang tot de melding, dus de weigering is een conflict en geen 404 (S4). Ook
   deze geweigerde poging komt in de audit, net als een weigering omdat de melding niet aan

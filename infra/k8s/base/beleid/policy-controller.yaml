@@ -1121,7 +1121,7 @@ rules:
   # be safely dropped, but the logic will fetch the service account to check for pull
   # secrets.
   - apiGroups: [""]
-    resources: ["serviceaccounts", "secrets"]
+    resources: ["serviceaccounts"]
     verbs: ["get"]
 
   # Allow reconciliation of the ClusterImagePolic CRDs.
@@ -1400,6 +1400,12 @@ spec:
       # Our webhook should gracefully terminate by lame ducking first, set this to a sufficiently
       # high value that we respect whatever value it has configured for the lame duck grace period.
       terminationGracePeriodSeconds: 300
+      securityContext:
+        runAsGroup: 65532
+        runAsNonRoot: true
+        runAsUser: 65532
+        seccompProfile:
+          type: RuntimeDefault
       volumes:
       - emptyDir: {}
         name: writable-home-dir

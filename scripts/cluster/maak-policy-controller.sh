@@ -2,12 +2,17 @@
 # Maakt infra/k8s/base/beleid/policy-controller.yaml opnieuw uit de Helm-chart van de Sigstore
 # policy-controller (ADR-0023). Flux draait hier zonder helm-controller, dus de manifests staan
 # vast in de repository; Dependabot kent ze niet. Bijwerken: versies en checksums hieronder
-# ophogen, dit script draaien en de diff nakijken. Aanpassingen voor dit platform (Pod Security,
-# instellingen) staan als patch in infra/k8s/base/beleid/kustomization.yaml, niet hier.
+# ophogen, dit script draaien en de diff nakijken.
 #
-# Wat dit script doet: de chart downloaden en tegen de checksum controleren, renderen met helm in
-# een container, en de Helm-hooks weglaten (een opruimjob met een image op tag, die met Flux
-# meteen zou draaien). Vereist Docker, curl en node.
+# Wat dit script doet:
+#   - de chart downloaden en tegen de checksum controleren;
+#   - renderen met helm in een container, met Pod Security restricted op podniveau;
+#   - de Helm-hooks weglaten (een opruimjob met een image op tag, die met Flux meteen zou draaien);
+#   - de controller geen secrets laten lezen: dat is alleen voor pull secrets, en die gebruikt het
+#     platform niet (zo staat het ook in de chart).
+# Wat Trivy (job kwetsbaarheden) in dit bestand ziet, moet dus al kloppen. De overige aanpassingen
+# (service links, instellingen) staan als patch in infra/k8s/base/beleid/kustomization.yaml.
+# Vereist Docker, curl en node.
 set -euo pipefail
 cd "$(dirname "$0")/../.."
 
@@ -30,7 +35,12 @@ echo "$CHART_SHA256  $werk/chart.tgz" | shasum -a 256 -c - >/dev/null || { echo 
 docker run --rm -v "$werk:/werk" "$HELM" template policy-controller /werk/chart.tgz \
   --namespace cosign-system \
   --set "webhook.image.version=$IMAGE_DIGEST" \
-  --set-string 'webhook.extraArgs.disable-tuf=true' >"$werk/gerenderd.yaml"
+  --set-string 'webhook.extraArgs.disable-tuf=true' \
+  --set webhook.securityContext.enabled=true \
+  --set webhook.securityContext.runAsNonRoot=true \
+  --set webhook.securityContext.runAsUser=65532 \
+  --set webhook.securityContext.runAsGroup=65532 \
+  --set webhook.securityContext.seccompProfile.type=RuntimeDefault >"$werk/gerenderd.yaml"
 
 node - "$werk/gerenderd.yaml" "$UIT" "$CHART_VERSIE" <<'JS'
 const { readFileSync, writeFileSync } = require('node:fs');
@@ -39,7 +49,16 @@ const documenten = readFileSync(bron, 'utf8')
   .split(/^---\s*$/m)
   .map((d) => d.trim())
   .filter((d) => d.length > 0 && !d.split('\n').every((r) => r.startsWith('#')));
-const zonderHooks = documenten.filter((d) => !d.includes('helm.sh/hook'));
+const geenPullSecrets = (d) => {
+  const oud = 'resources: ["serviceaccounts", "secrets"]';
+  if (!d.includes(oud)) return d;
+  return d.replace(oud, 'resources: ["serviceaccounts"]');
+};
+const zonderHooks = documenten.filter((d) => !d.includes('helm.sh/hook')).map(geenPullSecrets);
+if (!zonderHooks.some((d) => d.includes('resources: ["serviceaccounts"]'))) {
+  console.error('FOUT: de regel voor pull secrets staat niet meer in de chart; nakijken');
+  process.exit(1);
+}
 const kop = [
   `# Gegenereerd door scripts/cluster/maak-policy-controller.sh uit chart policy-controller ${versie}`,
   '# (ADR-0023). Niet met de hand aanpassen: aanpassingen als patch in kustomization.yaml.',

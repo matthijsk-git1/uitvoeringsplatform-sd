@@ -80,6 +80,9 @@ Hoe het besluit is uitgevoerd (PR #56, #60, #61, #62, #65), met wat gemeten of a
   staan in het nieuwe formaat; `cosign verify` controleert vóór de uitrol op identiteit en
   uitgever. `infra/kind/cosign-signing-config.json` is weg; `cluster:op` maakt de signing-config
   per cluster.
+- [F] (2026-10-20) Eerste uitzondering op "faalt op HIGH of CRITICAL": KSV-0114 voor de
+  policy-controller, met reden in `.trivyignore.yaml` (ADR-0023). Elke uitzondering geldt voor één
+  bestand en vraagt akkoord.
 - [F] De CSP van de werkplek werkt pas sinds #65 echt in de browser: daarvoor blokkeerde hij een
   `<style>` van de NL DS-knop en de eval-proef van Zod (LES-0006). De browsertests en axe draaien
   nu onder dezelfde headers.

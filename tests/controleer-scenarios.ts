@@ -1,8 +1,13 @@
 // Elk scenario in de specificaties staat in scenarios.ts: uitgevoerd, of uitgesteld met reden
 // (ADR-0016). Zo blijft er geen scenario stilletjes liggen. Draait in pnpm controle.
+// CONTROLE_ROOT: een andere map controleren (scripts/ci/test-controles.sh).
 import { readdirSync, readFileSync } from 'node:fs';
+import { pathToFileURL } from 'node:url';
 
-const map = new URL('./specificaties/', import.meta.url);
+const hier = process.env.CONTROLE_ROOT
+  ? pathToFileURL(`${process.env.CONTROLE_ROOT}/tests/`)
+  : new URL('./', import.meta.url);
+const map = new URL('specificaties/', hier);
 
 const inSpecificaties = readdirSync(map)
   .filter((naam) => naam.endsWith('.feature'))
@@ -18,7 +23,7 @@ let lijsten: {
   ALLEEN_VIA_DE_API: Readonly<Record<string, string>>;
 };
 try {
-  lijsten = await import('./scenarios.ts');
+  lijsten = await import(new URL('scenarios.ts', hier).href);
 } catch (fout) {
   console.log(`FOUT: tests/scenarios.ts ontbreekt of is ongeldig (${(fout as Error).message})`);
   process.exit(1);

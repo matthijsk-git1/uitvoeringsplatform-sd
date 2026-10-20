@@ -3,10 +3,14 @@
 // configuratie. Controleert de manifests zoals Flux ze uitrolt: elke overlay gerenderd met
 // kubectl kustomize, dus met de patches (de policy-controller krijgt het via een patch,
 // ADR-0023). Draait in pnpm controle; vereist kubectl.
+// CONTROLE_ROOT: een andere map controleren (scripts/ci/test-controles.sh).
 import { execFileSync } from 'node:child_process';
 import { readdirSync } from 'node:fs';
+import { pathToFileURL } from 'node:url';
 
-const root = new URL('../../', import.meta.url);
+const root = process.env.CONTROLE_ROOT
+  ? pathToFileURL(`${process.env.CONTROLE_ROOT}/`)
+  : new URL('../../', import.meta.url);
 const metPod = new Set(['Deployment', 'StatefulSet', 'Job', 'CronJob', 'DaemonSet', 'Pod']);
 const fouten = [];
 let gecontroleerd = 0;

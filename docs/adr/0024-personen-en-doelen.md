@@ -1,6 +1,6 @@
 # ADR-0024: Personen en doelen: één persoon per gemeente, een rol per zaak, en het doel als gesloten lijst
 
-- Status: voorgesteld
+- Status: besloten
 - Datum: 2026-10-20
 - Beslisser: Matthijs (inhoudelijke voorstellen P1 t/m P10 in
   `docs/context/wmo-melding/besluiten-personen-en-doelen.md`)

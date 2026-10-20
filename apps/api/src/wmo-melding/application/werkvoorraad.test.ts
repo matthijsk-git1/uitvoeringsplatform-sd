@@ -79,7 +79,7 @@ describe('werkvoorraad bekijken', () => {
           handeling: 'raadplegen',
           objecttype: 'melding',
           objectId: id,
-          doel: 'werkvoorraad bekijken',
+          doel: 'onderzoek',
         },
       })),
     );
@@ -135,7 +135,7 @@ describe('werkvoorraad bekijken', () => {
 });
 
 describe('melding inzien', () => {
-  it('een toegewezen melding: de gegevens en een auditregel met doel melding inzien', async () => {
+  it('een toegewezen melding: de gegevens en een auditregel met doel onderzoek', async () => {
     const { inzien, audit } = opzet();
 
     const melding = await inzien.inzien(fatima, 'M-1', kalenderdatum('2026-11-16'));
@@ -149,7 +149,7 @@ describe('melding inzien', () => {
           handeling: 'raadplegen',
           objecttype: 'melding',
           objectId: 'M-1',
-          doel: 'melding inzien',
+          doel: 'onderzoek',
         },
       },
     ]);
@@ -167,7 +167,7 @@ describe('melding inzien', () => {
           handeling: 'raadplegen geweigerd',
           objecttype: 'melding',
           objectId: 'M-2',
-          doel: 'melding inzien',
+          doel: 'onderzoek',
         },
       },
     ]);
@@ -192,7 +192,7 @@ describe('melding inzien', () => {
           handeling: 'raadplegen geweigerd',
           objecttype: 'melding',
           objectId: 'M-6',
-          doel: 'melding inzien',
+          doel: 'onderzoek',
         },
       },
     ]);

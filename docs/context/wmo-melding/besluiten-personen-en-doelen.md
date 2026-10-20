@@ -1,11 +1,12 @@
-# Personen en doelen: voorstel
+# Personen en doelen: voorstel en besluiten
 
 Besluiten over wie er in een zaak voorkomt en met welk doel iemand gegevens ziet. Nodig vóór de
 bouw van stap 1 en 2 van de walking skeleton (melden en koppelen); afspraak van 2026-10-20: dit is
 de keuze die later het duurst is, en we toetsen haar nu al aan Jeugd en Inkomen/Werk.
 
-- v1 (2026-10-20, dit document): voorstel P1 t/m P10. Uitgewerkt in ADR-0024 (voorgesteld). Nog
-  niets besloten en nog niets gebouwd.
+- v1 (2026-10-20): voorstel P1 t/m P10. Uitgewerkt in ADR-0024.
+- v2 (2026-10-20, dit document): ADR-0024 besloten door Matthijs. Gebouwd: P5, het doel als gesloten
+  lijst (R-005). De rest van P10 volgt bij de bouw van stap 1 en 2, met een eigen plan.
 
 Bronnen: `docs/ontwerp/scan-walking-skeleton.md` (stap 2 en 4), `docs/ontwerp/flows-walking-skeleton.md`
 (open vragen voor het ADR), en de artikelen hieronder.
@@ -177,6 +178,31 @@ Bronnen: `docs/ontwerp/scan-walking-skeleton.md` (stap 2 en 4), `docs/ontwerp/fl
 - De nieuwe doelen gelden voor nieuwe auditregels. Bestaande regels blijven zoals ze zijn, want de
   audit is append-only (ADR-0012). [Q] Of GC-012 en GC-014 het nieuwe doel krijgen: aan een mens.
 
+## Golden cases (voorstel)
+
+Voorstellen; een mens schrijft de echte golden cases in `golden-cases/`. GC-012 en GC-014 blijven
+over R-004 gaan; het doel staat erin omdat oppakken een auditregel schrijft (S5), maar ze zijn niet
+de golden cases voor de doelbinding.
+
+Bij R-005 (doel), zodra de bouw van P5 en P6 dat vraagt:
+
+1. Oppakken door de toegewezen consulent: een auditregel met doel `onderzoek`, met als grondslag
+   B-001, art. 5.1.1 lid 1.
+2. De teamwerkvoorraad: doel `termijnen bewaken`, en alleen de vaste velden; geen naam en geen BSN,
+   ook als de melding een persoon heeft (P6).
+3. Een teamleider die één melding wil inzien: 404 en een auditregel. [Q] Welk doel krijgt een
+   geweigerde poging: het gevraagde doel, of een vast doel? Eerst besluiten in R-005.
+4. Een doel dat niet bij de rol past, zoals een consulent met `werk verdelen`: 404 en een
+   auditregel (P6).
+5. De inwoner bekijkt de raadplegingen: per regel datum, rol en doel, geen naam (P8).
+6. Over de grens van een domein (P7): zonder vastgelegde toestemming geen contactpersoon bij Jeugd;
+   met toestemming wel; na intrekken weer niet. Alleen ontwerp, dus nu als `@concept`.
+
+Bij een eigen regel voor koppelen (P4):
+
+7. Gelijk BSN: koppelen aan de bestaande persoon, met de grondslag van de koppeling.
+8. Geen BSN, wel dezelfde naam en geboortedatum: een taak voor een medewerker, geen koppeling.
+
 ## Toets Jeugd en Inkomen/Werk
 
 | Vraag | Jeugd | Inkomen/Werk |
@@ -185,6 +211,17 @@ Bronnen: `docs/ontwerp/scan-walking-skeleton.md` (stap 2 en 4), `docs/ontwerp/fl
 | Past het doel als gesloten lijst? | [F] Art. 7.4.0 lid 1 noemt doelen per onderdeel (toeleiding, raad voor de kinderbescherming, bekostiging, controle) | [A] Ja; niet onderzocht |
 | Gaat het huishouden mis? | [A] Nee: ouders en jeugdige zijn rollen | [A] Mogelijk: het huishouden is daar een eenheid. Dan komt er een eigen begrip bij, naast de persoon. Dat kan later zonder de persoon te wijzigen |
 | Grens tussen domeinen | [F] Wmo art. 5.1.1 lid 4 noemt de Jeugdwet | [F] Wmo art. 5.1.1 lid 4 noemt ook de Participatiewet en de schuldhulpverlening |
+
+## Besluitenlog
+
+Genomen op 2026-10-20 door Matthijs: ADR-0024 besloten, met P1 t/m P10 als voorstel.
+
+1. Personen: één persoon per gemeentedatabase, met een rol per zaak (P1, P2).
+2. Koppelen alleen op het BSN, nooit stil samenvoegen (P4).
+3. Het doel als gesloten lijst met grondslag (P5); gebouwd als R-005.
+4. Over de grens van een domein standaard niets; alleen met uitdrukkelijke toestemming (P7).
+5. GC-012 en GC-014: het doel bij oppakken is `onderzoek` (aangepast door Matthijs, PR #87).
+6. Doelbinding krijgt eigen golden cases (zie "Golden cases (voorstel)").
 
 ## Open vragen
 

@@ -57,7 +57,7 @@ bij elke raadpleging [F].
   gelden).
 - De teamwerkvoorraad is een eigen route. Toegang vereist de rol `teamleider` in het token én
   een lidmaatschap met de rol `teamleider` in het team waar de melding ligt. Audit per getoonde
-  melding met doel `teamwerkvoorraad bekijken`. De velden liggen vast en een test bewaakt dat.
+  melding met doel `teamwerkvoorraad bekijken` (sinds ADR-0024 `termijnen bewaken`, R-005). De velden liggen vast en een test bewaakt dat.
 - Elke weigering op een melding (inzien, oppakken) is 404 met een auditregel in de eigen
   gemeente, ook bij een verkeerde rol (optie A). Dit vervangt op dat punt ADR-0015. Zonder
   geldig token blijft het 401; de teamwerkvoorraad zonder rol `teamleider` blijft 403.

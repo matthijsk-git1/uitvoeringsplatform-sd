@@ -59,7 +59,7 @@ const melding = (id: string, status: Status, toegewezenAan: string | null = 'u-f
 });
 
 describe('melding oppakken (R-004)', () => {
-  it('GC-012: een nieuwe, toegewezen melding: in behandeling, met een auditregel oppakken en doel melding behandelen', async () => {
+  it('GC-012: een nieuwe, toegewezen melding: in behandeling, met een auditregel oppakken en doel onderzoek', async () => {
     const { oppakken, alle, audit } = opzet([melding('M-1', 'nieuw')]);
 
     expect(await oppakken.pakOp(fatima, 'M-1')).toEqual({ id: 'M-1', status: 'in behandeling' });
@@ -72,7 +72,7 @@ describe('melding oppakken (R-004)', () => {
           handeling: 'oppakken',
           objecttype: 'melding',
           objectId: 'M-1',
-          doel: 'melding behandelen',
+          doel: 'onderzoek',
         },
       },
     ]);
@@ -98,7 +98,7 @@ describe('melding oppakken (R-004)', () => {
           handeling: 'oppakken geweigerd',
           objecttype: 'melding',
           objectId: 'M-1',
-          doel: 'melding behandelen',
+          doel: 'onderzoek',
         },
       },
     ]);
@@ -139,7 +139,7 @@ describe('melding oppakken (R-004)', () => {
           handeling: 'oppakken geweigerd',
           objecttype: 'melding',
           objectId: 'M-2',
-          doel: 'melding behandelen',
+          doel: 'onderzoek',
         },
       },
     ]);

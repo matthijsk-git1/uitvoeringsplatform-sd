@@ -74,7 +74,7 @@ describe('teamwerkvoorraad bekijken (ADR-0020, besluiten-teamleider T4 t/m T6)',
     for (const regel of regels) expect(Object.keys(regel).sort()).toEqual([...TEAMWERKVOORRAAD_VELDEN].sort());
   });
 
-  it('een auditregel per getoonde melding, in de eigen gemeente, met doel teamwerkvoorraad bekijken', async () => {
+  it('een auditregel per getoonde melding, in de eigen gemeente, met doel termijnen bewaken', async () => {
     const { teamwerkvoorraad, audit } = opzet(taraLeidtNoord);
 
     await teamwerkvoorraad.voor(tara, peildatum);
@@ -87,7 +87,7 @@ describe('teamwerkvoorraad bekijken (ADR-0020, besluiten-teamleider T4 t/m T6)',
           handeling: 'raadplegen',
           objecttype: 'melding',
           objectId,
-          doel: 'teamwerkvoorraad bekijken',
+          doel: 'termijnen bewaken',
         },
       })),
     );

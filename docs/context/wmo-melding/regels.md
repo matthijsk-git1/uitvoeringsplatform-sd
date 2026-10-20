@@ -92,8 +92,29 @@ Code verwijst naar het regel-ID.
   - De status verandert niets aan de onderzoekstermijn, de termijnstatus of de sortering
     (R-001 t/m R-003) (S6).
   - Een geslaagd oppakken en een geweigerde poging schrijven een auditregel (`oppakken`,
-    `oppakken geweigerd`) met doel `melding behandelen`; een statuswijziging en haar
-    auditregel gaan samen in één transactie (S5).
+    `oppakken geweigerd`) met doel `onderzoek` (R-005; tot ADR-0024 `melding behandelen`); een
+    statuswijziging en haar auditregel gaan samen in één transactie (S5).
 - Golden cases: GC-012, GC-013, GC-014 en GC-015
 - Code: `apps/api/src/wmo-melding/domain/status.ts`, use case
   `apps/api/src/wmo-melding/application/melding-oppakken.ts`
+
+## R-005 Doel van een raadpleging of handeling
+
+- Bron: eigen productregel [P] op wettelijke grondslagen. ADR-0024 (besloten 2026-10-20), besluit
+  P5 in `besluiten-personen-en-doelen.md`. De grondslag staat per doel in de lijst, bijvoorbeeld
+  B-001, art. 5.1.1 lid 1 voor `onderzoek` [F].
+- Geldig: vanaf 2026-10-20; productregel, geen wettelijke ingangsdatum.
+- Regel:
+  - Elke auditregel heeft een doel uit een gesloten lijst. Een doel zegt waarvoor iemand gegevens
+    ziet of wijzigt, niet wat die doet; dat staat in de handeling.
+  - Elk doel heeft een code, een domein (of geen) en een grondslag: een bron uit het register, of
+    uitdrukkelijk een eigen productregel.
+  - Werkvoorraad bekijken, een melding inzien en oppakken: `onderzoek`. De teamwerkvoorraad:
+    `termijnen bewaken`.
+  - Bestaande auditregels houden hun oude doel; de audit is append-only (ADR-0012).
+  - Nog niet: de toets of een doel bij de rol past (P6); die komt met de rollen in een zaak.
+  - [Q] De beheerscripts (`back-up.sh`, `herstel.sh`) schrijven nog een eigen doel, buiten de
+    lijst (`back-up naar …`, `herstel uit …`). Voorstel: een doel voor beheer, in een eigen stap.
+- Golden cases: nog geen eigen golden case; voorstellen in `besluiten-personen-en-doelen.md`,
+  "Golden cases (voorstel)". Een mens schrijft ze. GC-012 en GC-014 toetsen het doel bij oppakken.
+- Code: `apps/api/src/wmo-melding/domain/doel.ts`; het type in `apps/api/src/audit/audittrail.ts`

@@ -37,7 +37,7 @@ expliciet meegegeven".
   bij een melding die niet aan jou is toegewezen.
 - Audit: een regel per getoonde melding (`raadplegen`) en een regel per geweigerde poging
   (`raadplegen geweigerd`), altijd in de audit van de **eigen** gemeente. Het doel ligt vast per
-  route: `werkvoorraad bekijken` en `melding inzien`.
+  route: `werkvoorraad bekijken` en `melding inzien`. (Sinds ADR-0024 beide `onderzoek`, R-005.)
 - Peildatum: een optionele parameter `peildatum=JJJJ-MM-DD`; zonder parameter vandaag in
   Nederlandse tijd. De klok wordt alleen gelezen in `apps/api/src/klok.ts`.
 - Kan de einddatum niet bepaald worden (een jaar buiten de feestdagentabel), dan blijft de

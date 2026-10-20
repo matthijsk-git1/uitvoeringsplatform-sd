@@ -82,8 +82,8 @@ De golden cases GC-012 t/m GC-015 zijn op 2026-10-17 toegevoegd.
 ### S5 Audit bij oppakken [P]
 
 - Een geslaagde overgang schrijft één auditregel: handeling `oppakken`, objecttype `melding`,
-  het ID van de melding, de consulent als actor, doel `melding behandelen`. Het tijdstip zet
-  de database. Daarmee is de laatste stap van het scenario gedekt ("met doel en tijdstip").
+  het ID van de melding, de consulent als actor, doel `melding behandelen` (sinds ADR-0024 `onderzoek`, R-005). Het
+  tijdstip zet de database. Daarmee is de laatste stap van het scenario gedekt ("met doel en tijdstip").
 - Het antwoord op oppakken bevat alleen ID en nieuwe status, geen gegevens van de inwoner.
   Daarom is er geen aparte regel `raadplegen` nodig.
 - Een tijdstip "opgepakt op" in de meldingtabel is niet nodig; de audit legt het vast. Moet

@@ -28,8 +28,8 @@ import { TESTBEHEER } from './serenity.ts';
 
 /** Wat een geweigerde poging in de audittrail zet (ADR-0015, ADR-0020, R-004). */
 const GEWEIGERD = {
-  inzien: { handeling: 'raadplegen geweigerd', doel: 'melding inzien' },
-  oppakken: { handeling: 'oppakken geweigerd', doel: 'melding behandelen' },
+  inzien: { handeling: 'raadplegen geweigerd', doel: 'onderzoek' },
+  oppakken: { handeling: 'oppakken geweigerd', doel: 'onderzoek' },
 } as const;
 
 Given('gemeente {string} en gemeente {string}', (eerste: string, tweede: string) =>
@@ -58,7 +58,7 @@ Given(
 
 When('{string} haar/zijn werkvoorraad bekijkt', (consulent: string) => {
   laatste.consulent = consulent;
-  raadpleegdoel.set(consulent, 'werkvoorraad bekijken');
+  raadpleegdoel.set(consulent, 'onderzoek');
   return actorCalled(consulent).attemptsTo(BekijkDeWerkvoorraad());
 });
 
@@ -146,7 +146,7 @@ Then(
     // (ADR-0015, ADR-0020).
     const verwacht =
       wat === 'opgepakt'
-        ? { handeling: 'oppakken', doel: 'melding behandelen' }
+        ? { handeling: 'oppakken', doel: 'onderzoek' }
         : { handeling: 'raadplegen', doel: bekend(raadpleegdoel.get(medewerker), 'raadpleging') };
     return actorCalled(TESTBEHEER).attemptsTo(
       Ensure.that(AuditregelsVanDeEigenGemeente(medewerker, melding), contain({ melding, ...verwacht })),

@@ -93,7 +93,7 @@ Besluiten over wat een team is en wat een teamleider ziet, nodig voor week 3 van
 - De velden van de teamlijst liggen vast als lijst. Een test faalt zodra er een veld bij komt,
   zodat er niet ongemerkt persoonsgegevens in komen [P].
 - Audit: een regel `raadplegen` per getoonde melding, met doel `teamwerkvoorraad bekijken`, in
-  de eigen gemeente.
+  de eigen gemeente. (Sinds ADR-0024 `termijnen bewaken`, R-005.)
 - Een teamleider kan een melding niet inzien en niet oppakken. Een teamleider behandelt niet
   en heeft geen behandelrelatie met de melding. Termijnbewaking vraagt de termijn, niet de
   inhoud.

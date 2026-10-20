@@ -1,3 +1,4 @@
+import type { Doel } from '../domain/doel.js';
 import type { Kalenderdatum } from '../domain/kalenderdatum.js';
 import { inWerkvoorraad } from '../domain/status.js';
 import { teamsAlsTeamleider } from '../domain/team.js';
@@ -40,7 +41,7 @@ export class GeenTeamleider extends Error {
   }
 }
 
-const DOEL = 'teamwerkvoorraad bekijken';
+const DOEL: Doel = 'termijnen bewaken';
 
 /**
  * De teamwerkvoorraad (ADR-0020, besluiten-teamleider T4 t/m T6): de niet-afgeronde meldingen

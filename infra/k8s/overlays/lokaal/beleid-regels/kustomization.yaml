@@ -1,0 +1,13 @@
+# Wat het cluster in de namespace uitvoeringsplatform toelaat (ADR-0023). Apart van de controller,
+# omdat de webhook van de controller deze regels pas kan controleren als hij draait. Flux vult de
+# variabelen in uit de ConfigMap beleid-waarden die scripts/cluster/op.sh maakt (postBuild).
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+
+labels:
+  - pairs:
+      app.kubernetes.io/part-of: uitvoeringsplatform
+
+resources:
+  - vertrouwen.yaml
+  - regels.yaml

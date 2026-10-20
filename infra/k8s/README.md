@@ -5,15 +5,20 @@ Het platform in Kubernetes, met Kustomize (ADR-0021). Alleen synthetische data.
 - `base/basis/`: het fundament: de namespace `uitvoeringsplatform` (Pod Security `restricted`),
   de NetworkPolicies, postgres en Keycloak. Geen eigen images.
 - `base/platform/`: de migratie, API, BFF en werkplek.
+- `base/beleid/`: de Sigstore policy-controller in `cosign-system` (ADR-0023). Gemaakt door
+  `scripts/cluster/maak-policy-controller.sh`; aanpassingen als patch in de kustomization.
+- `overlays/lokaal/beleid-regels/`: wat de controller in `uitvoeringsplatform` toelaat
+  (`TrustRoot` en ClusterImagePolicies).
 - `overlays/lokaal/basis/` en `overlays/lokaal/platform/`: het lokale kind-cluster
   (`infra/kind/`). De werkplek op `https://localhost:5173` en Keycloak op
   `https://keycloak.localhost:8443`, via NodePort.
 
 Opbouwen en weggooien: `pnpm cluster:op` en `pnpm cluster:af` (`scripts/cluster/`). Flux
-synchroniseert vanaf een OCI-artefact van `infra/` in de lokale registry (`infra/flux/`), in twee
+synchroniseert vanaf een OCI-artefact van `infra/` in de lokale registry (`infra/flux/`), in
 delen (ADR-0023):
 
-1. `basis` (`lokaal-basis.yaml`): het fundament.
+1. `beleid` en `beleid-regels`, dan `basis` (`lokaal-basis.yaml`): de policy-controller, zijn
+   regels en het fundament.
 2. Het script maakt in Keycloak de bouwidentiteit (realm `bouw`), en ondertekent de eigen images
    keyless met een eigen Fulcio en TSA (`infra/kind/sigstore/`). `cosign verify` controleert
    handtekening en SBOM-attestatie op die identiteit.
@@ -56,6 +61,21 @@ sleutels van Keycloak via https. Een doorgeefcontainer zet die poort binnen Fulc
 NodePort van Keycloak, zodat het op de Mac en op de Linux-runner hetzelfde werkt. Er is geen
 Rekor en geen CT-log: niets gaat naar buiten. Na het ondertekenen zijn Fulcio en de TSA niet meer
 nodig voor de controle.
+
+## Wat het cluster toelaat (ADR-0023)
+
+In de namespace `uitvoeringsplatform` start een pod alleen als elk image een ClusterImagePolicy
+doorstaat:
+
+- **Eigen images** (`localhost:5001/uitvoeringsplatform/*`): een CycloneDX-attestatie van de
+  bouwidentiteit, keyless, met een tijdstempel van onze TSA. De policy-controller controleert in
+  het nieuwe formaat alleen attestaties, geen gewone handtekeningen.
+- **Keycloak en postgres**: alleen op de digest uit de manifests.
+- **Al het andere** wordt geweigerd, ook als de controller niet draait (`failurePolicy: Fail`).
+
+`cluster:op` zet de CA van Fulcio, de keten van de TSA en de digests in de ConfigMap
+`beleid-waarden` (`flux-system`); Flux vult ze in. Een doorgeefcontainer in de pod van de
+controller maakt `localhost:5001` daar bereikbaar.
 
 Zelf controleren, na `pnpm cluster:op`:
 

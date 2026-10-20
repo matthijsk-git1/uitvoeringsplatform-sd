@@ -103,6 +103,7 @@ flowchart LR
 | E2 | Een verkeerde rol komt via `@ToegangInUseCase` toch binnen | De use case eist rol én toewijzing samen (`magBehandelen`); test met een melding die aan Tara is toegewezen terwijl zij geen consulent is | [F] gedekt |
 | E3 | CSRF: een andere site laat de browser iets wijzigen | `SameSite=Strict` plus de verplichte header `X-Werkplek: 1` op elk wijzigend verzoek, globaal in de BFF (`csrf.guard.ts`, ADR-0018) | [F] gedekt |
 | E4 | Een kwetsbare of kwaadaardige dependency | Trivy, gitleaks en Semgrep in CI; actions op commit-SHA; `minimumReleaseAge` en Dependabot-cooldown; geen nieuwe dependency zonder ADR | [F] gedekt voor zover een scan het ziet |
+| E5 | Een ander of aangepast image in het cluster zetten, bijvoorbeeld met kubectl | In de namespace `uitvoeringsplatform` laat de Sigstore policy-controller alleen eigen images toe met een SBOM-attestatie van de bouwidentiteit (keyless, eigen Fulcio en TSA), en images van anderen alleen op hun digest uit de manifests; de rest wordt geweigerd, ook als de controller niet draait (ADR-0023). `cosign verify` vóór de uitrol blijft. Getest in `controleer-afscherming.sh` (job `cluster`) | [F] gedekt in het lokale cluster (2026-10-20, review week 4 punt B); [A] `kube-system`, `flux-system` en `cosign-system` vallen erbuiten; [A] wie kubectl met beheerrechten heeft, kan de controller of de regels weghalen (zie "Buiten dit model") |
 
 ## Acties
 
@@ -121,8 +122,9 @@ flowchart LR
 - De werkplek heeft nog geen scherm voor de teamleider (T7); de teamwerkvoorraad is alleen via
   de API bereikbaar.
 - Keycloak zelf, de hosting en het cluster. Het lokale cluster is in week 4 gebouwd (ADR-0021,
-  ADR-0022), maar nog niet met STRIDE doorgelopen: onder meer de registry zonder TLS, de
-  cosign-sleutel en CA per cluster in een tijdelijke map, en Keycloak in dev-modus. [Q]
+  ADR-0022, ADR-0023), maar nog niet met STRIDE doorgelopen: onder meer de registry zonder TLS,
+  de CA's (cluster, Fulcio, TSA) per cluster in een tijdelijke map, Fulcio en de TSA over http op
+  127.0.0.1, en Keycloak in dev-modus. [Q]
 - Een beheerder van Keycloak of van de database kan alles; dat is een organisatorische
   maatregel, geen maatregel in deze code [A].
 - Doelbinding en een DPIA zodra er echte persoonsgegevens komen (besluiten-teamleider, open

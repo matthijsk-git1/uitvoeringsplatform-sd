@@ -1,0 +1,33 @@
+# De controller mag alleen naar DNS en naar wat de overlay toevoegt (API-server en registry):
+# geen internet, geen Rekor en geen TUF (ADR-0023). Inkomend blijft open: de API-server roept de
+# webhook aan.
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: standaard-weigeren
+  namespace: cosign-system
+spec:
+  podSelector: {}
+  policyTypes: [Egress]
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: dns
+  namespace: cosign-system
+spec:
+  podSelector: {}
+  policyTypes: [Egress]
+  egress:
+    - to:
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: kube-system
+          podSelector:
+            matchLabels:
+              k8s-app: kube-dns
+      ports:
+        - protocol: UDP
+          port: 53
+        - protocol: TCP
+          port: 53

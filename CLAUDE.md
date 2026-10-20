@@ -81,7 +81,13 @@ TypeScript strict; geen `any` zonder reden in een commentaar.
 - `bash scripts/cluster/controleer-afscherming.sh`: in een draaiend cluster: postgres weigert
   verbindingen zonder TLS, de NetworkPolicies laten alleen de bedoelde verbindingen door, Pod
   Security weigert een pod met `--privileged`, de images zijn ondertekend door de bouwidentiteit,
-  en `cosign verify` weigert een andere identiteit of uitgever
+  `cosign verify` weigert een andere identiteit of uitgever, en de policy-controller laat alleen
+  eigen images met een attestatie van de bouwidentiteit en Keycloak en postgres op hun digest toe
+  (ADR-0023; zes gevallen met `kubectl run --dry-run=server`)
+- `bash scripts/cluster/maak-policy-controller.sh`: maakt `infra/k8s/base/beleid/policy-controller.yaml`
+  opnieuw uit de Helm-chart van de Sigstore policy-controller (chart op checksum, helm in een
+  container); bij een nieuwe versie checksums ophogen, draaien en de diff nakijken. Dependabot
+  kent dit bestand niet (ADR-0023). Vereist Docker, curl en node
 - `bash scripts/cluster/controleer-inloglimiet.sh`: in een draaiend cluster: de inloglimiet van de BFF
   telt achter nginx het adres dat nginx doorgeeft, niet een vervalste `X-Forwarded-For`
   (dreigingsmodel D1, LES-0008); gebruikt de inloglimiet van die minuut op
@@ -164,7 +170,8 @@ zijn, gaan er elk kwartaal weer uit.)
   (ook van Dependabot) pas mergen als de job `omgeving` groen is (LES-0003; geborgd in
   `scripts/ci/test-omgeving.sh`).
 - Zet `enableServiceLinks: false` op elke pod: anders zet Kubernetes per Service variabelen als
-  `BFF_PORT=tcp://...` in de omgeving (LES-0004; geborgd in `scripts/ci/controleer-k8s-pods.mjs`).
+  `BFF_PORT=tcp://...` in de omgeving (LES-0004; geborgd in `scripts/ci/controleer-k8s-pods.mjs`,
+  op de gerenderde overlays).
 - Gezond in Kubernetes is nog niet bereikbaar: wacht op wat je daarna echt gebruikt. Elke curl
   met `--retry` krijgt `--max-time`, anders hangt hij onbegrensd (LES-0005; geborgd in
   `scripts/ci/controleer-curl.mjs`).

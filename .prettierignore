@@ -6,3 +6,5 @@ coverage/
 node_modules/
 # Alleen-lezen voor de agent (CLAUDE.md): instellingen en hooks van Claude Code.
 .claude/
+# Gegenereerd door scripts/cluster/maak-policy-controller.sh (ADR-0023); niet met de hand aanpassen.
+infra/k8s/base/beleid/policy-controller.yaml

@@ -1,0 +1,40 @@
+# Eigen images: een CycloneDX-attestatie (SBOM) van de bouwidentiteit, keyless in het nieuwe
+# formaat, met een tijdstempel van onze TSA. De policy-controller controleert in dat formaat alleen
+# attestaties, geen gewone handtekeningen (ADR-0023).
+apiVersion: policy.sigstore.dev/v1beta1
+kind: ClusterImagePolicy
+metadata:
+  name: eigen-images
+spec:
+  images:
+    - glob: localhost:5001/uitvoeringsplatform/*
+  authorities:
+    - name: bouwidentiteit
+      signatureFormat: bundle
+      keyless:
+        trustRootRef: bouw
+        # Geen CT-log.
+        insecureIgnoreSCT: true
+        identities:
+          - issuer: https://keycloak.localhost:8443/realms/bouw
+            subject: bouw@uitvoeringsplatform.test
+      rfc3161timestamp:
+        trustRootRef: bouw
+      attestations:
+        - name: sbom
+          predicateType: https://cyclonedx.org/bom
+---
+# Images van anderen alleen op de digest uit de manifests; op.sh leest die uit
+# infra/k8s/base/basis, zodat een update van Dependabot vanzelf meegaat.
+apiVersion: policy.sigstore.dev/v1beta1
+kind: ClusterImagePolicy
+metadata:
+  name: anderen-op-vaste-digest
+spec:
+  images:
+    - glob: ${KEYCLOAK_IMAGE}
+    - glob: ${POSTGRES_IMAGE}
+  authorities:
+    - name: vaste-digest
+      static:
+        action: pass

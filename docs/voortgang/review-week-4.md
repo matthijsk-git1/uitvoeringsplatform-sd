@@ -46,6 +46,25 @@ Hoe sterk een bewijs is:
 | J | [Q] Haven-standaard (B-005) | Eis voor hosting bij gemeenten | Toetsen met de checks van Haven |
 | K | Het cluster zelf is niet met STRIDE doorgelopen | Registry zonder TLS, CA's (cluster, Fulcio, TSA) in een tijdelijke map, Fulcio en TSA over http op 127.0.0.1, Keycloak in dev-modus | Een kort dreigingsmodel voor het cluster; sinds ADR-0023 met Fulcio, TSA en de policy-controller erbij |
 
+## Fundering, niet de waarde voor gebruikers
+
+Het PoC-plan vraagt dit onderscheid expliciet. Wat hierboven bewezen is, is de fundering:
+
+- één functie (de werkvoorraad Wmo) werkt van begin tot eind, met tests op meerdere niveaus;
+- twee gemeenten zijn van elkaar gescheiden, en negatieve tests bewijzen dat;
+- autorisatie op toewijzing en een auditregel per raadpleging werken;
+- de omgeving is uit de repository opnieuw op te bouwen;
+- de werkwijze met Claude Code levert code op die te reviewen en getest is.
+
+Niet bewezen, en met deze PoC ook niet te bewijzen:
+
+- of consulenten er sneller of beter mee werken: daar zijn gebruikers en metingen voor nodig;
+- of de scheiding tussen gemeenten een onafhankelijke security-review doorstaat;
+- doelbinding over meerdere domeinen: er is alleen Wmo;
+- overdracht naar een tweede hostingpartij: er is één hostingprofiel (het lokale cluster);
+- of dit tempo houdbaar is bij een groter domein. Van 17 tot en met 20 oktober zijn 46 pull
+  requests gemerged; de reviewtijd blijft het grootste risico (zie "Over de werkwijze").
+
 ## Zelf nagaan (ongeveer 30 minuten)
 
 Vooraf: Docker draait, `pnpm lokaal` en de omgevingstest draaien niet (poorten 5173 en 8443).

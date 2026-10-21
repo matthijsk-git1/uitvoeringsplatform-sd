@@ -3,7 +3,7 @@
 Peildatum: 2026-10-21 (woensdag). Wat hier staat, blokkeert de cases niet, maar moet later nog beslist of uitgezocht worden.
 
 ## Nog te beslissen
-1. **GC-011.** Dekt GC-011 ontvangst buiten kantoortijd? Zo ja, GC-038 schrappen en verwachting 3 (ontvangsttijdstip) naar GC-011 verplaatsen.
+1. **GC-011.** Dekt GC-011 ontvangst buiten kantoortijd? Zo ja, GC-050 schrappen en verwachting 3 (ontvangsttijdstip) naar GC-011 verplaatsen.
 2. **Twijfelregel.** "Twijfelt de medewerker, dan wordt het een melding" (briefing) is niet besloten en niet getest. Om hem te testen is een handeling nodig, bijvoorbeeld `twijfel melden`.
 3. **Contactmoment: doel, bewaartermijn en vrije tekst.** Waarom bewaren we contactmomenten, hoe lang, en mag er vrije tekst in? Een bewaartermijn hangt af van archiefregels die ik niet heb gecontroleerd. B-020 (AVG) is niet zelf nagelezen.
 4. **Wanneer start het onderzoek?** Het recht op een persoonlijk plan loopt tot de start van het onderzoek. Met R-VB3 is dat voor het product minder dringend, maar voor het statusmodel blijft het een vraag.

@@ -1,10 +1,10 @@
 #!/bin/bash
-# Bouwt de images van API, BFF en werkplek, maakt per image een SBOM (CycloneDX) en scant die
+# Bouwt de images van API, BFF, werkplek en portaal, maakt per image een SBOM (CycloneDX) en scant die
 # met Trivy op kwetsbaarheden (hoog en kritiek) (ADR-0022). Trivy is hetzelfde gepinde image
 # als in scripts/ci/kwetsbaarheden.sh. Vereist Docker.
 #
 # Omgeving (allemaal optioneel):
-#   IMAGE_PREFIX  naam vóór /api, /bff en /werkplek (standaard: uitvoeringsplatform)
+#   IMAGE_PREFIX  naam vóór /api, /bff, /werkplek en /portaal (standaard: uitvoeringsplatform)
 #   IMAGE_TAG     tag van de images (standaard: lokaal)
 #   SBOM_MAP      map voor de SBOM's (standaard: een tijdelijke map, na afloop weg)
 set -euo pipefail
@@ -29,7 +29,7 @@ opruimen() {
 trap opruimen EXIT
 
 mkdir -p "$werk/images"
-for app in api bff werkplek; do
+for app in api bff werkplek portaal; do
   image="$prefix/$app:$tag"
   echo "== $image bouwen"
   docker build --quiet -f infra/images/Dockerfile --target "$app" -t "$image" .

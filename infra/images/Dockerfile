@@ -1,4 +1,4 @@
-# Images van API, BFF en werkplek (ADR-0022). Eén Dockerfile met een target per image; de
+# Images van API, BFF, werkplek en portaal (ADR-0022, ADR-0026). Eén Dockerfile met een target per image; de
 # buildcontext is de root van de repository:
 #   docker build -f infra/images/Dockerfile --target api .
 # Basisimages op tag plus digest; Dependabot houdt beide bij.
@@ -14,6 +14,7 @@ COPY package.json pnpm-lock.yaml pnpm-workspace.yaml ./
 COPY apps/api/package.json apps/api/
 COPY apps/bff/package.json apps/bff/
 COPY apps/werkplek/package.json apps/werkplek/
+COPY apps/portaal/package.json apps/portaal/
 COPY packages/design-system/package.json packages/design-system/
 RUN pnpm install --frozen-lockfile --filter "./apps/**" --filter "./packages/**"
 COPY tsconfig.base.json ./
@@ -21,8 +22,7 @@ COPY tsconfig.base.json ./
 COPY infra/images/werkplek/default.conf.template infra/images/werkplek/
 COPY apps apps
 COPY packages packages
-# Het portaal (ADR-0026) krijgt pas een image met de uitrol in het cluster; tot dan niet bouwen.
-RUN pnpm --filter "./apps/**" --filter "!@uitvoeringsplatform/portaal" run build
+RUN pnpm --filter "./apps/**" run build
 # Per Node-app een map met alleen de productie-dependencies.
 RUN pnpm --filter @uitvoeringsplatform/api deploy --prod /uit/api \
   && pnpm --filter @uitvoeringsplatform/bff deploy --prod /uit/bff
@@ -58,5 +58,14 @@ FROM nginxinc/nginx-unprivileged:1.30.6-alpine3.24@sha256:f5116ed4606f3eb015dd4a
 COPY infra/images/werkplek/default.conf.template /etc/nginx/templates/default.conf.template
 COPY --from=bouw /bron/apps/werkplek/dist /usr/share/nginx/html
 ENV BFF_URL=http://bff:3001
+USER 101
+EXPOSE 8443
+
+# Het portaal van de inwoner (ADR-0026): hetzelfde nginx en hetzelfde template als de werkplek,
+# met de BFF van het portaal achter /auth en /api.
+FROM nginxinc/nginx-unprivileged:1.30.6-alpine3.24@sha256:f5116ed4606f3eb015dd4a8e28cb9b351476dc0ad4bc6e9f93b19cec130cdf03 AS portaal
+COPY infra/images/werkplek/default.conf.template /etc/nginx/templates/default.conf.template
+COPY --from=bouw /bron/apps/portaal/dist /usr/share/nginx/html
+ENV BFF_URL=http://bff-portaal:3001
 USER 101
 EXPOSE 8443

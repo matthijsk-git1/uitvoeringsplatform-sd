@@ -10,6 +10,7 @@ STAAT="${STAAT:-${tmp%/}/uitvoeringsplatform-cluster}"
 
 GEMEENTEN=(vlietdorp heuvelstad)
 WERKPLEK=https://localhost:5173
+PORTAAL=https://localhost:5174
 KEYCLOAK=https://keycloak.localhost:8443
 
 fout() { echo "FOUT: $1" >&2; exit 1; }
@@ -58,11 +59,13 @@ cosign_controleer() { # verify | verify-attestation, image@digest, [identiteit],
 }
 
 # Een vers wachtwoord voor elke testgebruiker in elke gemeente. Vult $aanmeldgegevens (een regel
-# per gebruiker, voor op het scherm; niet in CI) en $rook_wachtwoord (fatima in vlietdorp).
+# per gebruiker, voor op het scherm; niet in CI), $rook_wachtwoord (fatima in vlietdorp) en
+# $rook_wachtwoord_inwoner (sam in vlietdorp, voor het portaal).
 nieuwe_wachtwoorden() {
   local gemeente gebruikers gebruiker id wachtwoord
   aanmeldgegevens=""
   rook_wachtwoord=""
+  rook_wachtwoord_inwoner=""
   for gemeente in "${GEMEENTEN[@]}"; do
     gebruikers=$(kc "$KEYCLOAK/admin/realms/$gemeente/users?briefRepresentation=true" |
       jq -r '.[] | select(.username | startswith("service-account-") | not) | "\(.username) \(.id)"')
@@ -74,6 +77,7 @@ nieuwe_wachtwoorden() {
         fout "wachtwoord zetten voor $gebruiker in $gemeente"
       aanmeldgegevens="$aanmeldgegevens$(printf '  %-12s %-10s %s' "$gemeente" "$gebruiker" "$wachtwoord")"$'\n'
       if [ "$gemeente/$gebruiker" = vlietdorp/fatima ]; then rook_wachtwoord=$wachtwoord; fi
+      if [ "$gemeente/$gebruiker" = vlietdorp/sam ]; then rook_wachtwoord_inwoner=$wachtwoord; fi
     done <<<"$gebruikers"
   done
   # Niet in de log van CI (GitHub zet CI): ook wegwerpwachtwoorden horen daar niet.

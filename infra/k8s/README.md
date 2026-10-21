@@ -4,14 +4,15 @@ Het platform in Kubernetes, met Kustomize (ADR-0021). Alleen synthetische data.
 
 - `base/basis/`: het fundament: de namespace `uitvoeringsplatform` (Pod Security `restricted`),
   de NetworkPolicies, postgres en Keycloak. Geen eigen images.
-- `base/platform/`: de migratie, API, BFF en werkplek.
+- `base/platform/`: de migratie, API, BFF en werkplek, en de BFF (`bff-portaal`, `BFF_APP=portaal`)
+  en het portaal van de inwoner (ADR-0026).
 - `base/beleid/`: de Sigstore policy-controller in `cosign-system` (ADR-0023). Gemaakt door
   `scripts/cluster/maak-policy-controller.sh`; aanpassingen als patch in de kustomization.
 - `overlays/lokaal/beleid-regels/`: wat de controller in `uitvoeringsplatform` toelaat
   (`TrustRoot` en ClusterImagePolicies).
 - `overlays/lokaal/basis/` en `overlays/lokaal/platform/`: het lokale kind-cluster
-  (`infra/kind/`). De werkplek op `https://localhost:5173` en Keycloak op
-  `https://keycloak.localhost:8443`, via NodePort.
+  (`infra/kind/`). De werkplek op `https://localhost:5173`, het portaal op `https://localhost:5174`
+  en Keycloak op `https://keycloak.localhost:8443`, via NodePort.
 
 Opbouwen en weggooien: `pnpm cluster:op` en `pnpm cluster:af` (`scripts/cluster/`). Flux
 synchroniseert vanaf een OCI-artefact van `infra/` in de lokale registry (`infra/flux/`), in
@@ -27,7 +28,7 @@ delen (ADR-0023):
 
 ## TLS
 
-Aan de rand (werkplek en Keycloak) en naar postgres; binnen het cluster verder niet (ADR-0021,
+Aan de rand (werkplek, portaal en Keycloak) en naar postgres; binnen het cluster verder niet (ADR-0021,
 M5 deels). Het script maakt per cluster een eigen CA (30 dagen geldig). API, BFF en migratie
 vertrouwen die via `NODE_EXTRA_CA_CERTS`; naar postgres met `PGSSLMODE=verify-full`.
 
@@ -35,14 +36,15 @@ vertrouwen die via `NODE_EXTRA_CA_CERTS`; naar postgres met `PGSSLMODE=verify-fu
 
 Staan nooit in git. Het script maakt ze per cluster aan, met wegwerpwaarden:
 
-| Naam | Soort | Sleutels | Wie |
-| --- | --- | --- | --- |
-| `postgres-beheer` | Secret | `POSTGRES_ADMIN_USER`, `POSTGRES_ADMIN_PASSWORD` | postgres, migratie |
-| `database-gemeenten` | Secret | `APP_<GEMEENTE>_PASSWORD` | postgres (init), migratie, API |
-| `keycloak-beheer` | Secret | `KEYCLOAK_ADMIN_USER`, `KEYCLOAK_ADMIN_PASSWORD` | Keycloak |
-| `werkplek-client` | Secret | `WERKPLEK_CLIENT_SECRET_<GEMEENTE>` | BFF |
-| `werkplek-tls`, `keycloak-tls`, `postgres-tls` | Secret (TLS) | `tls.crt`, `tls.key` | werkplek, Keycloak, postgres |
-| `platform-ca` | ConfigMap | `ca.crt` | API, BFF, migratie |
+| Naam                                                          | Soort        | Sleutels                                         | Wie                                   |
+| ------------------------------------------------------------- | ------------ | ------------------------------------------------ | ------------------------------------- |
+| `postgres-beheer`                                             | Secret       | `POSTGRES_ADMIN_USER`, `POSTGRES_ADMIN_PASSWORD` | postgres, migratie                    |
+| `database-gemeenten`                                          | Secret       | `APP_<GEMEENTE>_PASSWORD`                        | postgres (init), migratie, API        |
+| `keycloak-beheer`                                             | Secret       | `KEYCLOAK_ADMIN_USER`, `KEYCLOAK_ADMIN_PASSWORD` | Keycloak                              |
+| `werkplek-client`                                             | Secret       | `WERKPLEK_CLIENT_SECRET_<GEMEENTE>`              | BFF                                   |
+| `portaal-client`                                              | Secret       | `PORTAAL_CLIENT_SECRET_<GEMEENTE>`               | BFF van het portaal                   |
+| `werkplek-tls`, `portaal-tls`, `keycloak-tls`, `postgres-tls` | Secret (TLS) | `tls.crt`, `tls.key`                             | werkplek, portaal, Keycloak, postgres |
+| `platform-ca`                                                 | ConfigMap    | `ca.crt`                                         | API, BFF, migratie                    |
 
 De sleutels, certificaten en SBOM's staan daarnaast in de map die het script noemt (standaard
 `$TMPDIR/uitvoeringsplatform-cluster`); `pnpm cluster:af` gooit die weg. In `sigstore/` daarvan:
@@ -121,12 +123,12 @@ pnpm cluster:specificaties   # na pnpm cluster:op; ook in de CI-job cluster
 ```
 
 Draait de specificaties via de browser en de toegankelijkheidscheck (axe) tegen de werkplek in het
-cluster, achter nginx met de echte headers en https (ADR-0006). De scenario's die alleen via de
+cluster, en axe tegen het portaal (telefoon en laptop), achter nginx met de echte headers en https (ADR-0006). De scenario's die alleen via de
 API kunnen, draaien hier niet; die staan in de omgevingstest.
 
 - De testgegevens gaan via `kubectl port-forward` naar postgres, met TLS en `verify-full` zoals
   de API. Er komt geen testclient bij: de browser logt in via het formulier van Keycloak (M2).
-- Chromium vertrouwt precies de certificaten van werkplek en Keycloak uit dit cluster.
+- Chromium vertrouwt precies de certificaten van werkplek, portaal en Keycloak uit dit cluster.
 - De tests zetten eigen wachtwoorden voor de testgebruikers. Aan het eind krijgt elke
   testgebruiker een vers wachtwoord, en dat staat op het scherm; die van `cluster:op` gelden dan
   niet meer.
@@ -140,12 +142,13 @@ API kunnen, draaien hier niet; die staan in de omgevingstest.
 bash scripts/cluster/controleer-inloglimiet.sh   # na pnpm cluster:op; ook in de CI-job cluster
 ```
 
-De BFF telt het adres dat nginx achteraan in `X-Forwarded-For` zet (`VERTROUWDE_PROXY_HOPS=1` in
-de overlay, dreigingsmodel D1). De controle stuurt van buiten inlogpogingen met steeds een ander
+Elke BFF (werkplek en portaal) telt het adres dat nginx achteraan in `X-Forwarded-For` zet
+(`VERTROUWDE_PROXY_HOPS=1` in de overlay, dreigingsmodel D1); de controle loopt over beide. De controle stuurt van buiten inlogpogingen met steeds een ander
 vervalst adres; die moeten na hoogstens 21 pogingen 429 krijgen. Daarna moet een poging van
-binnen de pod van de werkplek (een ander adres voor nginx) gewoon doorgaan. Een eigen teller per
+binnen de pod van de app (een ander adres voor nginx) gewoon doorgaan. Een eigen teller per
 echte client is hier niet te zien: van buiten is er maar één adres. De controle gebruikt de
 inloglimiet van die minuut op.
+
 - Vereist `pnpm install` en de regel voor `keycloak.localhost` hieronder.
 
 ## keycloak.localhost
@@ -162,7 +165,7 @@ echo "127.0.0.1 keycloak.localhost" | sudo tee -a /etc/hosts
 ## Bekend
 
 - Keycloak draait in dev-modus met opslag in de pod: na een herstart zijn de realms opnieuw
-  geïmporteerd en moeten het secret van de client `werkplek` en de wachtwoorden opnieuw gezet
+  geïmporteerd en moeten de secrets van de clients `werkplek` en `portaal` en de wachtwoorden opnieuw gezet
   worden (`pnpm cluster:af` en `pnpm cluster:op`). [A]
 - De images van postgres en Keycloak zijn gelijk aan die in compose; Dependabot werkt ze daar
   bij en `scripts/ci/controleer-k8s-images.mjs` bewaakt dat ze gelijk blijven. Het node-image

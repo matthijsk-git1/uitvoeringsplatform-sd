@@ -1,6 +1,6 @@
-# De apps van het platform in Kubernetes (ADR-0021): migratie, API, BFF en werkplek. Flux rolt dit
-# pas uit nadat scripts/cluster/op.sh de images heeft ondertekend en gecontroleerd (ADR-0023);
-# het fundament (namespace, NetworkPolicies, postgres, Keycloak) staat in ../basis.
+# De apps van het platform in Kubernetes (ADR-0021): migratie, API, BFF en werkplek, en de BFF en
+# het portaal van de inwoner (ADR-0026). Flux rolt dit pas uit nadat scripts/cluster/op.sh de
+# images heeft ondertekend en gecontroleerd (ADR-0023); het fundament (namespace, NetworkPolicies, postgres, Keycloak) staat in ../basis.
 apiVersion: kustomize.config.k8s.io/v1beta1
 kind: Kustomization
 namespace: uitvoeringsplatform
@@ -14,10 +14,12 @@ resources:
   - api.yaml
   - bff.yaml
   - werkplek.yaml
+  - bff-portaal.yaml
+  - portaal.yaml
 
 configMapGenerator:
-  # Instellingen zonder geheimen, gedeeld door de migratie, de API en de BFF. KEYCLOAK_URL en
-  # WERKPLEK_URL hangen af van de omgeving en komen uit de overlay.
+  # Instellingen zonder geheimen, gedeeld door de migratie, de API en beide BFF's. KEYCLOAK_URL,
+  # WERKPLEK_URL en PORTAAL_URL hangen af van de omgeving en komen uit de overlay.
   - name: platform
     literals:
       - GEMEENTEN=vlietdorp,heuvelstad

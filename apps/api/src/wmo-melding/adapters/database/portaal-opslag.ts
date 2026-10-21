@@ -1,7 +1,7 @@
 import type { GemeenteId } from '../../../gemeente/gemeente.js';
 import type { GemeenteDatabases } from '../../../gemeente/gemeente-databases.js';
 import type { Bsn } from '../../../personen/domain/koppelen.js';
-import type { EigenZaak, PortaalLezer } from '../../application/eigen-zaak-inzien.js';
+import type { OpgeslagenMelding, OpgeslagenZaak, PortaalLezer } from '../../application/eigen-zaak-inzien.js';
 import type { Betrokkenheidsrol } from '../../application/zaakopslag.js';
 
 /** Wat het portaal leest, in de database van één gemeente (R-007). */
@@ -35,7 +35,7 @@ export class PortaalOpslag implements PortaalLezer {
       .filter((rol): rol is Betrokkenheidsrol => rol === 'cliënt' || rol === 'melder namens');
   }
 
-  async zaak(gemeente: GemeenteId, melding: string): Promise<EigenZaak | undefined> {
+  async zaak(gemeente: GemeenteId, melding: string): Promise<OpgeslagenZaak | undefined> {
     const db = this.#databases.voor(gemeente);
     const rij = await db
       .selectFrom('melding')
@@ -50,5 +50,18 @@ export class PortaalOpslag implements PortaalLezer {
       .orderBy('id')
       .execute();
     return { ...rij, verslagen: verslagen.map((v) => v.tekst) };
+  }
+
+  async meldingenAlsCliënt(gemeente: GemeenteId, persoon: string): Promise<OpgeslagenMelding[]> {
+    return this.#databases
+      .voor(gemeente)
+      .selectFrom('melding')
+      .innerJoin('betrokkenheid', 'betrokkenheid.melding', 'melding.id')
+      .select(['melding.id', 'melding.meldingsdatum', 'melding.status'])
+      .where('betrokkenheid.persoon', '=', persoon)
+      .where('betrokkenheid.rol', '=', 'cliënt')
+      .orderBy('melding.meldingsdatum', 'desc')
+      .orderBy('melding.id')
+      .execute();
   }
 }

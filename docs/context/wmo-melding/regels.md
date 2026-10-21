@@ -115,7 +115,7 @@ Code verwijst naar het regel-ID.
   - Een doel moet passen bij een rol (P6; besluiten Q1 en K1 in
     `besluiten-golden-cases-personen.md`): consulent `onderzoek`, `besluit voorbereiden` en
     `persoon koppelen`; teamleider `termijnen bewaken` en `werk verdelen`; inwoner `eigen zaak
-    volgen`, `melden` en `eigen melding volgen`; de systeemactor alleen `persoon koppelen`. De
+volgen`, `melden` en `eigen melding volgen`; de systeemactor alleen `persoon koppelen`. De
     teamleider koppelt niet. `levering door aanbieder` en `afstemmen met ander domein` passen nu bij
     geen rol.
   - Het doel hoort vast bij de use case; de aanvrager stuurt het niet mee (K2). Een geweigerde
@@ -174,18 +174,57 @@ Code verwijst naar het regel-ID.
 - Regel:
   - Wie inlogt en meldt, is de melder. Meldt die voor zichzelf, dan heeft die bij de melding de rol
     `cliënt`. Meldt die namens een ander, dan zijn het twee personen: de melder met de rol `melder
-    namens` en de ander met de rol `cliënt` (P3). Precies één cliënt per melding.
+namens` en de ander met de rol `cliënt` (P3). Precies één cliënt per melding.
   - De melding krijgt status `nieuw` en als meldingsdatum de dag van ontvangst (R-001, B4). De
     hulpvraag hoort bij de melding, niet bij de persoon (P2).
   - De auditregel heeft handeling `melding indienen`, objecttype `melding`, de melder als actor en
     doel `melden`.
   - De inhoud van de melding en het verslag ziet in het portaal alleen de `cliënt` (doel `eigen zaak
-    volgen`); de melder namens krijgt 404 en een auditregel (P3, P6).
+volgen`); de melder namens krijgt 404 en een auditregel (P3, P6).
+  - De lijst van eigen meldingen (P3 Mijn zaak) toont alleen meldingen waarin de inwoner `cliënt` is,
+    met de onderzoekstermijn (R-001) en een auditregel `raadplegen` per getoonde melding (doel `eigen
+zaak volgen`). Wie nog geen persoon is, krijgt een lege lijst zonder auditregel.
+  - Het meldformulier wordt vooraf ingevuld met de eigen gegevens uit de BRP: naam, geboortedatum en
+    adres, met de herkomst, zonder BSN (ADR-0026). Dat is een raadpleging: een auditregel
+    `raadplegen` met objecttype `persoon` en doel `melden`, ook als de BRP het BSN niet kent (K4).
+    [Q] Is de inwoner nog geen persoon, dan noemt de regel het interne ID van de inlog, zoals bij het
+    inzien.
 - Open vragen:
   - [Q] Mag de melder namens de status zien (V1)? Getoetst door de privacy officer; tot dan wacht
     GC-025.
   - [Q] Hoe een melder aantoont namens een ander te mogen melden (P3).
   - [Q] Een opgegeven BSN dat de BRP niet bevestigt (RG10).
 - Golden cases: GC-023, GC-024 en GC-026
-- Code: `apps/api/src/wmo-melding/application/melding-indienen.ts` en `eigen-zaak-inzien.ts`; de
-  routes in `adapters/http/portaal.controller.ts`
+- Code: `apps/api/src/wmo-melding/application/melding-indienen.ts`, `eigen-zaak-inzien.ts` en
+  `eigen-gegevens-inzien.ts`; de routes in `adapters/http/portaal.controller.ts`
+
+## R-008 Ontvangstbevestiging
+
+- Bron: B-001, Wmo 2015 art. 2.3.2 [F] (per lid samengevat op 2026-10-20, bronregister):
+  - lid 1: het college bevestigt de ontvangst van de melding; het onderzoek is uiterlijk binnen zes
+    weken klaar (R-001);
+  - lid 2: het college wijst op het persoonlijk plan en geeft binnen zeven dagen na de melding de
+    gelegenheid het in te dienen;
+  - lid 3: het college wijst cliënt en mantelzorger op gratis cliëntondersteuning.
+- Geldig: vanaf 2015-01-01 [A], zoals R-001; art. 2.3.2 gelijk in de versies van 2026-01-01 en
+  2026-07-01.
+- Regel:
+  - Bij een melding geeft het systeem een ontvangstbevestiging met de meldingsdatum, de uiterste
+    datum van het onderzoek met de uitleg van R-001, de termijn van zeven dagen voor het
+    persoonlijk plan en de cliëntondersteuning, ook voor de mantelzorger.
+  - De termijn voor het persoonlijk plan staat er als aantal dagen, zonder datum [P] (keuze
+    2026-10-21), tot de telling vastligt.
+- Uitleg aan de inwoner:
+  - "U kunt binnen 7 dagen na uw melding een persoonlijk plan indienen. Dat plan wordt bij het
+    onderzoek betrokken (Wmo 2015, art. 2.3.2 lid 2)."
+  - "U en uw mantelzorger kunnen gratis hulp krijgen van een cliëntondersteuner (Wmo 2015, art.
+    2.3.2 lid 3)."
+- Open vragen:
+  - [Q] Hoe tellen de zeven dagen: kalenderdagen, en geldt de Algemene termijnenwet (B-006)?
+  - [Q] Welk kanaal is de officiële bevestiging: het portaal, post of e-mail (lo-fi, P2)?
+  - [Q] Wat het persoonlijk plan inhoudt (lid 2 verwijst naar de onderwerpen van lid 4); de uitleg
+    noemt het nu alleen.
+- Golden cases: nog geen. [P] Voorstel: een case met een melding op 2026-11-07 (einde schuift, GC-002)
+  en de drie onderdelen van de bevestiging.
+- Code: `apps/api/src/wmo-melding/domain/ontvangstbevestiging.ts`; in het antwoord van
+  `POST /portaal/meldingen` (`melding-indienen.ts`)

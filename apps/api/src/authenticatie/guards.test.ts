@@ -85,7 +85,7 @@ describe('guards', () => {
     expect(await antwoord.json()).toEqual({ id: 'u-fatima', gemeente: 'vlietdorp', rollen: ['consulent'] });
   });
 
-  it('GET /ik met een token zonder consulent- of teamleiderrol: 403', async () => {
+  it('GET /ik met een token zonder consulent-, teamleider- of inwonerrol: 403', async () => {
     const token = await maakToken(sleutels, { realm: 'vlietdorp', rollen: ['offline_access'] });
 
     expect((await vraag('/ik', token)).status).toBe(403);
@@ -115,12 +115,19 @@ describe('guards', () => {
     expect((await vraag('/test/toegang-in-use-case', token)).status).toBe(403);
   });
 
-  it('een inwoner op GET /ik: 403, zonder het BSN in het antwoord', async () => {
-    const token = await maakToken(sleutels, { realm: 'vlietdorp', rollen: ['inwoner'], bsn: '111111111' });
+  it('een inwoner op GET /ik: 200 met id, gemeente en rollen, zonder het BSN (ADR-0026)', async () => {
+    const token = await maakToken(sleutels, {
+      realm: 'vlietdorp',
+      rollen: ['inwoner'],
+      sub: 'u-sam',
+      bsn: '111111111',
+    });
     const antwoord = await vraag('/ik', token);
 
-    expect(antwoord.status).toBe(403);
-    expect(await antwoord.text()).not.toContain('111111111');
+    expect(antwoord.status).toBe(200);
+    const tekst = await antwoord.text();
+    expect(JSON.parse(tekst)).toEqual({ id: 'u-sam', gemeente: 'vlietdorp', rollen: ['inwoner'] });
+    expect(tekst).not.toContain('111111111');
   });
 
   it('een route met @ToegangInUseCase zonder token: 401', async () => {

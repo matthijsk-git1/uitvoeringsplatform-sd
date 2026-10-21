@@ -24,8 +24,8 @@ Eerste domein: Wmo. Alleen synthetische data. Elke gemeente heeft een eigen data
   - `tests/specificaties/`
   - `docs/context/*/golden-cases/`
   - `.claude/settings.json` en `.claude/hooks/`
-  Faalt een specificatie, dan pas je de code aan, nooit de specificatie. Denk je dat de
-  specificatie fout is: stop en leg het voor.
+    Faalt een specificatie, dan pas je de code aan, nooit de specificatie. Denk je dat de
+    specificatie fout is: stop en leg het voor.
 - Geen nieuwe dependency zonder ADR.
 - Nooit deployen, `tofu apply` of `kubectl apply` naar iets buiten de lokale omgeving.
 - De domeinlaag (`*/domain/`) importeert geen NestJS, React of andere frameworks.
@@ -139,9 +139,12 @@ TypeScript strict; geen `any` zonder reden in een commentaar.
   met een auditregel, ook zonder rol consulent (`@ToegangInUseCase`, ADR-0020), behalve voor een
   inwoner: 403; `GET /teamwerkvoorraad` (teamleider, alleen de teams waarvan je teamleider bent,
   audit per melding; optioneel `?peildatum=JJJJ-MM-DD`, ADR-0020). Portaal (rol `inwoner`, BSN uit
-  de claim `bsn` van de gesimuleerde DigiD, ADR-0025): `POST /portaal/meldingen` (voor zichzelf of
-  namens een ander; 422 als de BRP een opgegeven BSN niet kent) en `GET /portaal/meldingen/:id`
-  (alleen de cliënt; anders 404 met een auditregel). Testinwoners `sam` en `noor` (Vlietdorp) en
+  de claim `bsn` van de gesimuleerde DigiD, ADR-0025): `GET /portaal/mijn-gegevens` (eigen gegevens uit
+  de gesimuleerde BRP, zonder BSN, met een auditregel; 404 als de BRP het BSN niet kent),
+  `POST /portaal/meldingen` (voor zichzelf of namens een ander, met de ontvangstbevestiging, R-008;
+  422 als de BRP een opgegeven BSN niet kent), `GET /portaal/meldingen` (de eigen meldingen als
+  cliënt, audit per melding) en `GET /portaal/meldingen/:id` (alleen de cliënt; anders 404 met een
+  auditregel). `GET /ik` ook voor een inwoner, zonder BSN (ADR-0026). Testinwoners `sam` en `noor` (Vlietdorp) en
   `lotte` (Heuvelstad); na een realmwijziging eerst `pnpm infra:down`, want Keycloak importeert een
   bestaande realm niet opnieuw
 - `bash scripts/ci/sast.sh`: SAST met Semgrep CE (ADR-0017, CI-job `sast`); faalt op ernst

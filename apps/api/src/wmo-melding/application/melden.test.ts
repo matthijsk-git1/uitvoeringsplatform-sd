@@ -4,7 +4,16 @@ import { type GemeenteId, parseGemeente } from '../../gemeente/gemeente.js';
 import { GesimuleerdeBrp } from '../../personen/adapters/gesimuleerde-brp.js';
 import { parseBsn } from '../../personen/domain/koppelen.js';
 import { kalenderdatum } from '../domain/kalenderdatum.js';
-import { EIGEN_ZAAK_VELDEN, type EigenZaak, EigenZaakInzien, type PortaalLezer } from './eigen-zaak-inzien.js';
+import { bevestigOntvangst } from '../domain/ontvangstbevestiging.js';
+import { EigenGegevensInzien, GeenGegevensInDeBrp } from './eigen-gegevens-inzien.js';
+import {
+  EIGEN_MELDING_VELDEN,
+  EIGEN_ZAAK_VELDEN,
+  EigenMeldingenBekijken,
+  EigenZaakInzien,
+  type OpgeslagenZaak,
+  type PortaalLezer,
+} from './eigen-zaak-inzien.js';
 import { GeheugenZaakopslag, volgnummers } from './geheugen-zaakopslag.testhulp.js';
 import { GeenInwoner, type Inwoner, MeldingIndienen, NamensZichzelf } from './melding-indienen.js';
 import { MeldingNietGevonden } from './melding-inzien.js';
@@ -79,7 +88,13 @@ describe('melden in het portaal (golden cases GC-023, GC-024 en GC-026)', () => 
       hulpvraag: 'Synthetische hulpvraag: hulp bij het huishouden',
     });
 
-    expect(ingediend).toEqual({ id: 'M-1', domein: 'wmo', status: 'nieuw', meldingsdatum: '2026-10-20' });
+    expect(ingediend).toEqual({
+      id: 'M-1',
+      domein: 'wmo',
+      status: 'nieuw',
+      meldingsdatum: '2026-10-20',
+      bevestiging: bevestigOntvangst(testklok),
+    });
     expect(opslag.meldingen).toEqual([
       {
         id: 'M-1',
@@ -118,7 +133,13 @@ describe('melden in het portaal (golden cases GC-023, GC-024 en GC-026)', () => 
       hulpvraag: 'Synthetische hulpvraag over Sam',
     });
 
-    expect(ingediend).toEqual({ id: 'M-1', domein: 'wmo', status: 'nieuw', meldingsdatum: '2026-10-20' });
+    expect(ingediend).toEqual({
+      id: 'M-1',
+      domein: 'wmo',
+      status: 'nieuw',
+      meldingsdatum: '2026-10-20',
+      bevestiging: bevestigOntvangst(testklok),
+    });
     expect(opslag.betrokkenheden.map((b) => [b.persoon, b.rol])).toEqual([
       ['P-1', 'melder namens'],
       ['P-2', 'cliënt'],
@@ -208,22 +229,44 @@ describe('melden in het portaal (golden cases GC-023, GC-024 en GC-026)', () => 
 
 function portaal(rollen: Record<string, Betrokkenheidsrol[]>, personen: Record<string, string>) {
   const audit: { gemeente: GemeenteId; regel: AuditRegel }[] = [];
-  const m1: EigenZaak = {
+  const m1: OpgeslagenZaak = {
     id: 'M-1',
     meldingsdatum: '2026-10-20',
     status: 'in behandeling',
     hulpvraag: 'Synthetische hulpvraag over Sam',
     verslagen: ['VERSLAG-1: synthetisch verslag'],
   };
+  // Een tweede, nieuwere melding van P-2 voor zichzelf, voor de lijst (P3).
+  const m2: OpgeslagenZaak = {
+    id: 'M-2',
+    meldingsdatum: '2026-11-07',
+    status: 'nieuw',
+    hulpvraag: 'Synthetische tweede hulpvraag',
+    verslagen: [],
+  };
+  const rolBij = (melding: string, persoon: string): Betrokkenheidsrol[] => {
+    if (melding === 'M-1') return rollen[persoon] ?? [];
+    return melding === 'M-2' && persoon === 'P-2' ? ['cliënt'] : [];
+  };
   const lezer: PortaalLezer = {
     persoonMetBsn: async (_g, bsn) => personen[bsn],
-    rollenBij: async (_g, melding, persoon) => (melding === 'M-1' ? (rollen[persoon] ?? []) : []),
-    zaak: async (_g, melding) => (melding === 'M-1' ? m1 : undefined),
+    rollenBij: async (_g, melding, persoon) => rolBij(melding, persoon),
+    zaak: async (_g, melding) => [m1, m2].find((m) => m.id === melding),
+    meldingenAlsCliënt: async (_g, persoon) =>
+      [m2, m1]
+        .filter((m) => rolBij(m.id, persoon).includes('cliënt'))
+        .map(({ id, meldingsdatum, status }) => ({ id, meldingsdatum, status })),
   };
   const schrijver = {
     schrijf: async (gemeente: GemeenteId, regel: AuditRegel) => void audit.push({ gemeente, regel }),
   };
-  return { audit, inzien: new EigenZaakInzien(lezer, schrijver) };
+  return {
+    audit,
+    inzien: new EigenZaakInzien(lezer, schrijver),
+    lijst: new EigenMeldingenBekijken(lezer, schrijver),
+    lezer,
+    schrijver,
+  };
 }
 
 describe('de eigen zaak in het portaal (golden case GC-026)', () => {
@@ -261,6 +304,7 @@ describe('de eigen zaak in het portaal (golden case GC-026)', () => {
 
     expect(Object.keys(zaak).sort()).toEqual([...EIGEN_ZAAK_VELDEN].sort());
     expect(zaak.verslagen).toEqual(['VERSLAG-1: synthetisch verslag']);
+    expect(zaak.onderzoekstermijn.einddatum).toBe('2026-12-01');
     expect(audit.map((a) => [a.regel.actor, a.regel.handeling, a.regel.doel])).toEqual([
       ['P-2', 'raadplegen', 'eigen zaak volgen'],
     ]);
@@ -277,5 +321,129 @@ describe('de eigen zaak in het portaal (golden case GC-026)', () => {
     const { inzien } = portaal(betrokken, bsns);
 
     await expect(inzien.inzien(inwoner(BSN['BSN-B']), 'M-9')).rejects.toBeInstanceOf(MeldingNietGevonden);
+  });
+});
+
+describe('de lijst van eigen meldingen in het portaal (P3, ADR-0026)', () => {
+  const betrokken = { 'P-1': ['melder namens'], 'P-2': ['cliënt'] } satisfies Record<string, Betrokkenheidsrol[]>;
+  const bsns = { [BSN['BSN-A']]: 'P-1', [BSN['BSN-B']]: 'P-2' };
+
+  it('de cliënt ziet de eigen meldingen, nieuwste eerst, met de termijn en een auditregel per melding', async () => {
+    const { lijst, audit } = portaal(betrokken, bsns);
+
+    const meldingen = await lijst.bekijk(inwoner(BSN['BSN-B']));
+
+    expect(meldingen.map((m) => [m.id, m.meldingsdatum, m.onderzoekstermijn.einddatum])).toEqual([
+      ['M-2', '2026-11-07', '2026-12-21'],
+      ['M-1', '2026-10-20', '2026-12-01'],
+    ]);
+    for (const melding of meldingen) expect(Object.keys(melding).sort()).toEqual([...EIGEN_MELDING_VELDEN].sort());
+    expect(
+      audit.map((a) => [a.regel.actor, a.regel.actortype, a.regel.handeling, a.regel.objectId, a.regel.doel]),
+    ).toEqual([
+      ['P-2', 'persoon', 'raadplegen', 'M-2', 'eigen zaak volgen'],
+      ['P-2', 'persoon', 'raadplegen', 'M-1', 'eigen zaak volgen'],
+    ]);
+  });
+
+  it('de melder namens ziet de melding niet in de lijst, en er komt geen auditregel', async () => {
+    const { lijst, audit } = portaal(betrokken, bsns);
+
+    expect(await lijst.bekijk(inwoner(BSN['BSN-A']))).toEqual([]);
+    expect(audit).toEqual([]);
+  });
+
+  it('een inwoner zonder persoon in de gemeente: een lege lijst, niets geraadpleegd', async () => {
+    const { lijst, audit } = portaal(betrokken, {});
+
+    expect(await lijst.bekijk(inwoner(BSN['BSN-B']))).toEqual([]);
+    expect(audit).toEqual([]);
+  });
+
+  it('zonder de rol inwoner: geweigerd, geen auditregel', async () => {
+    const { lijst, audit } = portaal(betrokken, bsns);
+
+    await expect(lijst.bekijk(inwoner(BSN['BSN-B'], ['consulent']))).rejects.toBeInstanceOf(GeenInwoner);
+    expect(audit).toEqual([]);
+  });
+});
+
+describe('de eigen gegevens uit de BRP in het portaal (P1, ADR-0026)', () => {
+  const sam = {
+    voornamen: 'Sam',
+    achternaam: 'Jansen',
+    geboortedatum: '1985-02-14',
+    straat: 'Voorbeeldstraat',
+    huisnummer: '7',
+    postcode: '0000 ZZ',
+    woonplaats: 'Vlietdorp',
+  };
+
+  function gegevens(personen: Record<string, string>, brp = { [BSN['BSN-A']]: sam }) {
+    const { lezer, schrijver, audit } = portaal({}, personen);
+    let bevraagd = 0;
+    const telBrp = new GesimuleerdeBrp({ vlietdorp: brp });
+    const inzien = new EigenGegevensInzien(
+      { bevraag: async (g, bsn) => (bevraagd++, telBrp.bevraag(g, bsn)) },
+      lezer,
+      schrijver,
+    );
+    return { inzien, audit, bevraagd: () => bevraagd };
+  }
+
+  it('naam, geboortedatum en adres met de herkomst BRP, zonder BSN; een auditregel met doel melden', async () => {
+    const { inzien, audit } = gegevens({ [BSN['BSN-A']]: 'P-1' });
+
+    const uitkomst = await inzien.inzien(inwoner(BSN['BSN-A']));
+
+    expect(uitkomst).toEqual({
+      voornamen: 'Sam',
+      achternaam: 'Jansen',
+      geboortedatum: '1985-02-14',
+      adres: { straat: 'Voorbeeldstraat', huisnummer: '7', postcode: '0000 ZZ', woonplaats: 'Vlietdorp' },
+      herkomst: 'brp',
+    });
+    expect(audit).toEqual([
+      {
+        gemeente: 'vlietdorp',
+        regel: {
+          actor: 'P-1',
+          actortype: 'persoon',
+          handeling: 'raadplegen',
+          objecttype: 'persoon',
+          objectId: 'P-1',
+          doel: 'melden',
+        },
+      },
+    ]);
+    expect(JSON.stringify(uitkomst) + JSON.stringify(audit) + log.join('\n')).not.toContain(BSN['BSN-A']);
+  });
+
+  it('een inwoner die nog geen persoon is: de auditregel noemt het interne ID van de inlog', async () => {
+    const { inzien, audit } = gegevens({});
+
+    await inzien.inzien(inwoner(BSN['BSN-A']));
+
+    expect(audit.map((a) => [a.regel.actor, a.regel.objectId, a.regel.handeling])).toEqual([
+      ['u-inwoner', 'u-inwoner', 'raadplegen'],
+    ]);
+  });
+
+  it('de BRP kent het BSN niet: GeenGegevensInDeBrp, en toch een auditregel, want de BRP is bevraagd', async () => {
+    const { inzien, audit } = gegevens({}, {});
+
+    const fout = await inzien.inzien(inwoner(BSN['BSN-A'])).catch((e: unknown) => e);
+
+    expect(fout).toBeInstanceOf(GeenGegevensInDeBrp);
+    expect(String(fout)).not.toContain(BSN['BSN-A']);
+    expect(audit.map((a) => a.regel.handeling)).toEqual(['raadplegen']);
+  });
+
+  it('zonder de rol inwoner: geweigerd, de BRP niet bevraagd en geen auditregel', async () => {
+    const { inzien, audit, bevraagd } = gegevens({ [BSN['BSN-A']]: 'P-1' });
+
+    await expect(inzien.inzien(inwoner(BSN['BSN-A'], ['consulent']))).rejects.toBeInstanceOf(GeenInwoner);
+    expect(bevraagd()).toBe(0);
+    expect(audit).toEqual([]);
   });
 });

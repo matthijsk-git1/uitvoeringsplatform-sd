@@ -11,7 +11,8 @@ import { TeamOpslag } from './adapters/database/team-opslag.js';
 import { ZaakOpslag } from './adapters/database/zaak-opslag.js';
 import { PortaalController } from './adapters/http/portaal.controller.js';
 import { WerkvoorraadController } from './adapters/http/werkvoorraad.controller.js';
-import { EigenZaakInzien } from './application/eigen-zaak-inzien.js';
+import { EigenGegevensInzien } from './application/eigen-gegevens-inzien.js';
+import { EigenMeldingenBekijken, EigenZaakInzien } from './application/eigen-zaak-inzien.js';
 import { MeldingIndienen } from './application/melding-indienen.js';
 import { MeldingInzien } from './application/melding-inzien.js';
 import { MeldingOppakken } from './application/melding-oppakken.js';
@@ -72,9 +73,14 @@ import { WerkvoorraadBekijken } from './application/werkvoorraad-bekijken.js';
       inject: [GemeenteDatabases],
     },
     {
-      // Gesimuleerde BRP met synthetische personen (ADR-0025, 2A).
+      // Gesimuleerde BRP met synthetische personen (ADR-0025, 2A); één voor koppelen en de eigen gegevens.
+      provide: GesimuleerdeBrp,
+      useFactory: () => new GesimuleerdeBrp(SYNTHETISCHE_BRP),
+    },
+    {
       provide: PersoonKoppelen,
-      useFactory: () => new PersoonKoppelen(new GesimuleerdeBrp(SYNTHETISCHE_BRP), randomUUID),
+      useFactory: (brp: GesimuleerdeBrp) => new PersoonKoppelen(brp, randomUUID),
+      inject: [GesimuleerdeBrp],
     },
     {
       provide: MeldingIndienen,
@@ -86,6 +92,17 @@ import { WerkvoorraadBekijken } from './application/werkvoorraad-bekijken.js';
       provide: EigenZaakInzien,
       useFactory: (portaal: PortaalOpslag, audit: Audittrail) => new EigenZaakInzien(portaal, audit),
       inject: [PortaalOpslag, Audittrail],
+    },
+    {
+      provide: EigenMeldingenBekijken,
+      useFactory: (portaal: PortaalOpslag, audit: Audittrail) => new EigenMeldingenBekijken(portaal, audit),
+      inject: [PortaalOpslag, Audittrail],
+    },
+    {
+      provide: EigenGegevensInzien,
+      useFactory: (brp: GesimuleerdeBrp, portaal: PortaalOpslag, audit: Audittrail) =>
+        new EigenGegevensInzien(brp, portaal, audit),
+      inject: [GesimuleerdeBrp, PortaalOpslag, Audittrail],
     },
   ],
 })

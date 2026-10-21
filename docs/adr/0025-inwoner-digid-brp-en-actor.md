@@ -1,6 +1,6 @@
 # ADR-0025: Inwoner inloggen met een gesimuleerde DigiD, een gesimuleerde BRP en de actor in de audit
 
-- Status: voorgesteld
+- Status: besloten
 - Datum: 2026-10-21
 - Beslisser: Matthijs
 

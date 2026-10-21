@@ -1,7 +1,7 @@
 #!/bin/bash
 # Voert de specificaties via de browser en de toegankelijkheidscheck uit tegen het draaiende
-# lokale cluster (ADR-0006, ADR-0021): de werkplek zoals hij uitgerold wordt, met nginx en zijn
-# headers, https met de CA van het cluster, de NetworkPolicies en Keycloak via TLS. De scenario's
+# lokale cluster (ADR-0006, ADR-0021): de werkplek en het portaal (ADR-0026) zoals ze uitgerold
+# worden, met nginx en de headers, https met de CA van het cluster, de NetworkPolicies en Keycloak via TLS. De scenario's
 # die alleen via de API kunnen, blijven in de omgevingstest: de API is van buiten het cluster
 # niet bereikbaar.
 #
@@ -62,12 +62,12 @@ wacht_op_postgres() { # tot de port-forward verbindingen aanneemt, hoogstens 15 
 wacht_op_postgres
 
 export DB_HOST=127.0.0.1 DB_PORT="$db_poort" PGSSLMODE=verify-full NODE_EXTRA_CA_CERTS="$ca"
-export KEYCLOAK_URL="$KEYCLOAK" WERKPLEK_URL="$WERKPLEK" DRIVER=browser
-# Chromium vertrouwt precies de certificaten van werkplek en Keycloak uit dit cluster, op hun
+export KEYCLOAK_URL="$KEYCLOAK" WERKPLEK_URL="$WERKPLEK" PORTAAL_URL="$PORTAAL" DRIVER=browser
+# Chromium vertrouwt precies de certificaten van werkplek, portaal en Keycloak uit dit cluster, op hun
 # publieke sleutel. De sleutel van de CA werkt niet: de servers sturen de CA niet mee, en Chromium
 # vergelijkt alleen de sleutels uit de keten die het krijgt.
 spki() { openssl x509 -in "$1" -pubkey -noout | openssl pkey -pubin -outform der | openssl dgst -sha256 -binary | base64; }
-VERTROUWDE_SPKI="$(spki "$STAAT/tls/werkplek.crt"),$(spki "$STAAT/tls/keycloak.crt")"
+VERTROUWDE_SPKI="$(spki "$STAAT/tls/werkplek.crt"),$(spki "$STAAT/tls/portaal.crt"),$(spki "$STAAT/tls/keycloak.crt")"
 export VERTROUWDE_SPKI
 # GEMEENTEN is hier een lijst; de tests willen hem met komma's.
 gemeenten=$(IFS=,; echo "${GEMEENTEN[*]}")
@@ -89,11 +89,17 @@ if env GEMEENTEN="$gemeenten" pnpm --silent --filter @uitvoeringsplatform/accept
 else
   echo "FOUT: toegankelijkheid werkplek in het cluster (axe, WCAG A en AA)"; fouten=$((fouten + 1))
 fi
+echo "== Toegankelijkheid van het portaal in het cluster (ADR-0026)"
+if env GEMEENTEN="$gemeenten" pnpm --silent --filter @uitvoeringsplatform/acceptatietests toegankelijkheid:portaal; then
+  echo "ok: toegankelijkheid portaal in het cluster (axe, WCAG A en AA, telefoon en laptop)"
+else
+  echo "FOUT: toegankelijkheid portaal in het cluster (axe, WCAG A en AA, telefoon en laptop)"; fouten=$((fouten + 1))
+fi
 
 echo "== Verse wachtwoorden voor de testgebruikers"
 beheertoken=$(keycloak_beheertoken "$KEYCLOAK_ADMIN_USER" "$KEYCLOAK_ADMIN_PASSWORD")
 nieuwe_wachtwoorden
 printf 'Testgebruikers (de wachtwoorden uit cluster:op gelden niet meer):\n%s' "$aanmeldgegevens"
 
-[ "$fouten" -eq 0 ] || fout "$fouten van de 2 onderdelen mislukt"
+[ "$fouten" -eq 0 ] || fout "$fouten van de 3 onderdelen mislukt"
 echo "Specificaties en toegankelijkheid tegen het cluster groen."

@@ -2,7 +2,7 @@
 # Bouwt het lokale cluster van niets tot een werkend platform (ADR-0021, ADR-0022):
 #   kind-cluster met een lokale registry, images bouwen, SBOM en scannen, wegwerpsecrets en
 #   certificaten, Flux vanaf een OCI-artefact van infra/ in twee delen, en een rooktest die via
-#   de werkplek inlogt en de werkvoorraad ophaalt. Eerst het fundament met Keycloak; dan
+#   de werkplek inlogt en de werkvoorraad ophaalt, en via het portaal (ADR-0026) de eigen meldingen. Eerst het fundament met Keycloak; dan
 #   ondertekent het script de images keyless, met een eigen Fulcio en TSA en een token van de
 #   realm bouw (ADR-0023), en pas daarna rolt Flux de apps uit.
 # Alleen het lokale kind-cluster: elke kubectl en flux krijgt de context kind-uitvoeringsplatform
@@ -13,7 +13,7 @@
 # scherm. Weggooien: pnpm cluster:af.
 #
 # Vereist Docker, kind v0.33.0, flux v2.9.6, cosign v3.1.3, kubectl, jq, openssl, curl en git,
-# en de poorten 3004, 5001, 5173, 5555 en 8443 vrij.
+# en de poorten 3004, 5001, 5173, 5174, 5555 en 8443 vrij.
 set -euo pipefail
 cd "$(dirname "$0")/../.."
 . scripts/cluster/gedeeld.sh
@@ -41,7 +41,7 @@ cosign version 2>/dev/null | grep -q 'GitVersion: *v3\.1\.3$' || fout "cosign v3
 if kind get clusters 2>/dev/null | grep -qx "$NAAM"; then
   fout "cluster $NAAM bestaat al; eerst pnpm cluster:af"
 fi
-for poort in 3004 5001 5173 5555 8443; do
+for poort in 3004 5001 5173 5174 5555 8443; do
   if curl -s -o /dev/null --connect-timeout 1 "http://127.0.0.1:$poort/"; then
     fout "poort $poort is bezet (draait er nog een registry, devserver, Keycloak, Fulcio of TSA?)"
   fi
@@ -74,6 +74,8 @@ certificaat() { # naam, subjectAltName
     -CAcreateserial -days 30 -extfile "$STAAT/tls/$1.ext" -out "$STAAT/tls/$1.crt" 2>/dev/null
 }
 certificaat werkplek "DNS:localhost,IP:127.0.0.1"
+# Het portaal staat op dezelfde host, met een eigen sleutel (ADR-0026).
+certificaat portaal "DNS:localhost,IP:127.0.0.1"
 certificaat keycloak "DNS:keycloak.localhost"
 # 127.0.0.1 voor de testgegevens via kubectl port-forward (scripts/cluster/specificaties.sh).
 certificaat postgres "DNS:postgres,DNS:postgres.$NS.svc,DNS:postgres.$NS.svc.cluster.local,IP:127.0.0.1"
@@ -135,7 +137,7 @@ IMAGE_PREFIX="$REGISTRY/uitvoeringsplatform" IMAGE_TAG="$tag" SBOM_MAP="$STAAT/s
 
 stap "Images pushen"
 # Per app de digest in digest_<app> (bash 3.2 op macOS kent geen associatieve arrays).
-for app in api bff werkplek; do
+for app in api bff werkplek portaal; do
   image="$REGISTRY/uitvoeringsplatform/$app"
   docker push --quiet "$image:$tag" >/dev/null
   d=$(docker buildx imagetools inspect "$image:$tag" --format '{{json .Manifest}}' | jq -r .digest)
@@ -165,7 +167,7 @@ keycloak_beheerder=beheer
 keycloak_wachtwoord=$(geheim)
 secret keycloak-beheer --from-literal=KEYCLOAK_ADMIN_USER="$keycloak_beheerder" \
   --from-literal=KEYCLOAK_ADMIN_PASSWORD="$keycloak_wachtwoord"
-for naam in werkplek keycloak postgres; do
+for naam in werkplek portaal keycloak postgres; do
   k -n "$NS" create secret tls "$naam-tls" --cert="$STAAT/tls/$naam.crt" --key="$STAAT/tls/$naam.key" >/dev/null
 done
 k -n "$NS" create configmap platform-ca --from-file=ca.crt="$STAAT/tls/ca.crt" >/dev/null
@@ -231,18 +233,20 @@ curl -sSf -o /dev/null --cacert "$STAAT/tls/ca.crt" --connect-timeout 5 --max-ti
   "$KEYCLOAK/realms/master/.well-known/openid-configuration" || fout "Keycloak niet bereikbaar op $KEYCLOAK"
 echo "ok: keycloak op $KEYCLOAK"
 
-stap "Keycloak: secret van de client werkplek en wachtwoorden van de testgebruikers"
+stap "Keycloak: secrets van de clients werkplek en portaal en wachtwoorden van de testgebruikers"
 beheertoken=$(keycloak_beheertoken "$keycloak_beheerder" "$keycloak_wachtwoord")
-client_secrets=()
-for gemeente in "${GEMEENTEN[@]}"; do
-  client=$(kc "$KEYCLOAK/admin/realms/$gemeente/clients?clientId=werkplek" | jq -r '.[0].id // empty')
-  [ -n "$client" ] || fout "client werkplek ontbreekt in realm $gemeente"
-  client_secret=$(kc -X POST "$KEYCLOAK/admin/realms/$gemeente/clients/$client/client-secret" | jq -r '.value // empty')
-  [ -n "$client_secret" ] || fout "secret van de client werkplek in $gemeente"
-  client_secrets+=("--from-literal=WERKPLEK_CLIENT_SECRET_$(hoofdletters "$gemeente")=$client_secret")
+for app in werkplek portaal; do
+  client_secrets=()
+  for gemeente in "${GEMEENTEN[@]}"; do
+    client=$(kc "$KEYCLOAK/admin/realms/$gemeente/clients?clientId=$app" | jq -r '.[0].id // empty')
+    [ -n "$client" ] || fout "client $app ontbreekt in realm $gemeente"
+    client_secret=$(kc -X POST "$KEYCLOAK/admin/realms/$gemeente/clients/$client/client-secret" | jq -r '.value // empty')
+    [ -n "$client_secret" ] || fout "secret van de client $app in $gemeente"
+    client_secrets+=("--from-literal=$(hoofdletters "$app")_CLIENT_SECRET_$(hoofdletters "$gemeente")=$client_secret")
+  done
+  secret "$app-client" "${client_secrets[@]}"
 done
 nieuwe_wachtwoorden
-secret werkplek-client "${client_secrets[@]}"
 
 stap "Keycloak: de bouwidentiteit (realm bouw, client sigstore met service-account)"
 # Een eigen realm, los van de gemeenten: API en BFF accepteren alleen tokens uit de realms in
@@ -273,7 +277,7 @@ curl -sSf -o /dev/null --connect-timeout 2 --max-time 5 --retry 30 --retry-all-e
 echo "ok: Fulcio en TSA"
 
 stap "Images keyless ondertekenen en controleren (bouwidentiteit, ADR-0023)"
-for app in api bff werkplek; do
+for app in api bff werkplek portaal; do
   digest="digest_$app"
   ref="$REGISTRY/uitvoeringsplatform/$app@${!digest}"
   token=$(bouwtoken)
@@ -289,8 +293,8 @@ for app in api bff werkplek; do
   echo "ok: $app ondertekend door $BOUW_IDENTITEIT en gecontroleerd"
 done
 
-stap "Flux rolt de apps uit: migratie, API, BFF en werkplek"
-DIGEST_API="$digest_api" DIGEST_BFF="$digest_bff" DIGEST_WERKPLEK="$digest_werkplek" \
+stap "Flux rolt de apps uit: migratie, API, BFF's, werkplek en portaal"
+DIGEST_API="$digest_api" DIGEST_BFF="$digest_bff" DIGEST_WERKPLEK="$digest_werkplek" DIGEST_PORTAAL="$digest_portaal" \
   flux envsubst --strict <infra/flux/lokaal-platform.yaml | k apply -f - >/dev/null
 
 stap "Wachten tot Flux alles gezond meldt"
@@ -301,25 +305,35 @@ done
 k -n "$NS" wait job/migratie --for=condition=Complete --timeout=300s >/dev/null || fout "migratie mislukt"
 k -n "$NS" get pods
 
-stap "Rooktest: via de werkplek inloggen als fatima (vlietdorp) en de werkvoorraad ophalen"
+stap "Rooktest: werkplek als fatima en portaal als sam (vlietdorp), via Keycloak, BFF en API"
 [ -n "${rook_wachtwoord:-}" ] || fout "testgebruiker fatima ontbreekt in vlietdorp"
-pot="$STAAT/rooktest.cookies"
+[ -n "${rook_wachtwoord_inwoner:-}" ] || fout "testinwoner sam ontbreekt in vlietdorp"
+# Per app een eigen cookiepot: ook bij Keycloak een eigen sessie, zoals twee browsers.
 rook() { curl -sSf --cacert "$STAAT/tls/ca.crt" --connect-timeout 5 --max-time 30 -b "$pot" -c "$pot" "$@"; }
-headers=$(rook --retry 15 --retry-all-errors --retry-delay 2 -D - -o /dev/null "$WERKPLEK/") ||
-  fout "werkplek niet bereikbaar op $WERKPLEK"
-grep -qi "^content-security-policy: default-src 'self'" <<<"$headers" || fout "werkplek zonder CSP (M3)"
-naar_keycloak=$(rook -o /dev/null -w '%{redirect_url}' "$WERKPLEK/auth/inloggen/vlietdorp")
-[[ "$naar_keycloak" == "$KEYCLOAK/realms/vlietdorp/"* ]] || fout "inloggen stuurt niet door naar Keycloak: $naar_keycloak"
-formulier=$(rook "$naar_keycloak" | grep -o 'id="kc-form-login"[^>]*action="[^"]*"' | sed 's/.*action="//; s/"$//; s/&amp;/\&/g')
-[ -n "$formulier" ] || fout "geen inlogformulier van Keycloak"
-terug=$(rook -o /dev/null -w '%{redirect_url}' --data-urlencode username=fatima \
-  --data-urlencode "password=$rook_wachtwoord" "$formulier")
-[[ "$terug" == "$WERKPLEK/auth/terug?"* ]] || fout "Keycloak stuurt niet terug naar de werkplek: ${terug%%\?*}"
-rook -o /dev/null "$terug" || fout "de BFF rondt het inloggen niet af"
-rook "$WERKPLEK/auth/ik" | jq -e '.gemeente == "vlietdorp"' >/dev/null || fout "geen sessie na inloggen"
+rook_inloggen() { # naam, URL van de app, gebruiker, wachtwoord
+  pot="$STAAT/rooktest-$1.cookies"
+  local headers naar_keycloak formulier terug
+  headers=$(rook --retry 15 --retry-all-errors --retry-delay 2 -D - -o /dev/null "$2/") ||
+    fout "$1 niet bereikbaar op $2"
+  grep -qi "^content-security-policy: default-src 'self'" <<<"$headers" || fout "$1 zonder CSP (M3)"
+  naar_keycloak=$(rook -o /dev/null -w '%{redirect_url}' "$2/auth/inloggen/vlietdorp")
+  [[ "$naar_keycloak" == "$KEYCLOAK/realms/vlietdorp/"* ]] || fout "$1: inloggen stuurt niet door naar Keycloak: $naar_keycloak"
+  formulier=$(rook "$naar_keycloak" | grep -o 'id="kc-form-login"[^>]*action="[^"]*"' | sed 's/.*action="//; s/"$//; s/&amp;/\&/g')
+  [ -n "$formulier" ] || fout "$1: geen inlogformulier van Keycloak"
+  terug=$(rook -o /dev/null -w '%{redirect_url}' --data-urlencode "username=$3" \
+    --data-urlencode "password=$4" "$formulier")
+  [[ "$terug" == "$2/auth/terug?"* ]] || fout "Keycloak stuurt niet terug naar $1: ${terug%%\?*}"
+  rook -o /dev/null "$terug" || fout "de BFF van $1 rondt het inloggen niet af"
+  rook "$2/auth/ik" | jq -e '.gemeente == "vlietdorp"' >/dev/null || fout "$1: geen sessie na inloggen"
+}
+rook_inloggen werkplek "$WERKPLEK" fatima "$rook_wachtwoord"
 rook "$WERKPLEK/api/werkvoorraad" | jq -e 'type == "array" or type == "object"' >/dev/null ||
   fout "werkvoorraad niet op te halen via BFF en API"
 echo "ok: werkplek met CSP, inloggen via Keycloak, sessie in de BFF, werkvoorraad via de API"
+rook_inloggen portaal "$PORTAAL" sam "$rook_wachtwoord_inwoner"
+rook "$PORTAAL/api/portaal/meldingen" | jq -e 'type == "array"' >/dev/null ||
+  fout "eigen meldingen niet op te halen via de BFF van het portaal en de API"
+echo "ok: portaal met CSP, inloggen als inwoner via de client portaal, eigen meldingen via de API"
 
 duur=$(($(date +%s) - begin))
 if [ "$duur" -le "$DOELTIJD" ]; then oordeel="binnen de doeltijd van $((DOELTIJD / 60)) minuten"; else oordeel="BOVEN de doeltijd van $((DOELTIJD / 60)) minuten"; fi
@@ -336,7 +350,7 @@ cat <<EOT
 
 Klaar in $((duur / 60))m$((duur % 60))s, $oordeel.
 
-Werkplek: $WERKPLEK  (Keycloak: $KEYCLOAK)
+Werkplek: $WERKPLEK  Portaal: $PORTAAL  (Keycloak: $KEYCLOAK)
 De certificaten zijn van een eigen CA; je browser waarschuwt daarom. Vertrouwen kan met:
   $STAAT/tls/ca.crt
 

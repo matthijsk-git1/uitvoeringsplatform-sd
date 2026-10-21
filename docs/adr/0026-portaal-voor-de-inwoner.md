@@ -106,6 +106,24 @@ Voorgesteld: optie A.
 - `controleer-realms.mjs` weigert een mapper voor `bsn` in een andere client dan `portaal` en in elke
   clientscope, want een clientscope kan voor elke client gelden.
 
+## Uitwerking (2026-10-21, het portaal in het lokale cluster)
+
+- Volgens het patroon van de werkplek (ADR-0021 tot en met ADR-0023), zonder nieuwe dependency of
+  extern image: een vierde eigen image `portaal` (nginx-unprivileged met hetzelfde template, dus
+  dezelfde securityheaders) en een tweede Deployment van het BFF-image, `bff-portaal`, met
+  `BFF_APP=portaal` en het Secret `portaal-client`.
+- Van buiten op `https://localhost:5174` (NodePort 30174), met een eigen certificaat en sleutel in
+  `portaal-tls`; dezelfde host als de werkplek, dus eigen cookienamen blijven nodig.
+- NetworkPolicies: het portaal alleen naar `bff-portaal`, en alleen het portaal bij `bff-portaal`;
+  de werkplek en het portaal kunnen niet bij elkaars BFF. Daarop rust `VERTROUWDE_PROXY_HOPS=1` voor
+  de BFF van het portaal (D1, LES-0008).
+- Het image wordt gescand, krijgt een SBOM, wordt keyless ondertekend en met de SBOM-attestatie
+  gecontroleerd zoals de andere; de `ClusterImagePolicy` voor `localhost:5001/uitvoeringsplatform/*`
+  dekt het al.
+- Getoetst in het cluster: de rooktest logt ook als `sam` in via het portaal, `controleer-afscherming.sh`
+  toetst de verbindingen van en naar het portaal en `bff-portaal`, `controleer-inloglimiet.sh` de
+  inloglimiet van beide BFF's, en `cluster:specificaties` draait axe ook op het portaal.
+
 ## Gevolgen
 
 - Positief: de inwoner logt in via een scherm, zonder token in de browser, en de claim `bsn` komt alleen

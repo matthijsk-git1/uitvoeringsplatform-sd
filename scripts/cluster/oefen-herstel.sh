@@ -1,9 +1,10 @@
 #!/bin/bash
-# Oefent back-up en herstel van één gemeente in het lokale cluster (ADR-0021): een melding als
-# merkteken, back-up, een auditregel van na de back-up, gegevensverlies nabootsen, eerst een
+# Oefent back-up en herstel van één gemeente in het lokale cluster (ADR-0021): een melding met een
+# synthetische persoon als cliënt als merkteken (zodat ook betrokkenheid, persoon en herkomst en hun
+# foreign keys meedoen, LES-0010), back-up, een auditregel van na de back-up, gegevensverlies nabootsen, eerst een
 # kapotte back-up en dan de echte terugzetten, en controleren dat
 #   - een kapotte back-up niets verandert;
-#   - het merkteken en alle meldingen terug zijn;
+#   - het merkteken, alle meldingen en alle betrokkenheden terug zijn;
 #   - de audittrail alleen gegroeid is: de regels van na de back-up blijven, met een regel voor
 #     de back-up en een voor het herstel (security.md: append-only), en een auditregel die sinds
 #     de back-up is veranderd, gemeld wordt;
@@ -38,9 +39,15 @@ stand() { # meldingen, auditregels en hoogste audit-ID van de gemeente
 telling() { sql "gemeente_$gemeente" "select count(*) from $1"; }
 
 echo "== Merkteken $merkteken in gemeente_$gemeente"
-sql "gemeente_$gemeente" "insert into melding (id, meldingsdatum, toegewezen_aan, status, team)
-  values ('$merkteken', current_date, null, 'nieuw', 'standaard')" >/dev/null
+# Een synthetische persoon zonder BSN (R-006, koppelgrond zonder BSN), met een eigen herkomst.
+sql "gemeente_$gemeente" "insert into herkomst (id, soort) values ('$merkteken-H', 'invoer');
+  insert into persoon (id, achternaam, gegevens_herkomst) values ('$merkteken-P', 'Oefenpersoon', '$merkteken-H');
+  insert into melding (id, meldingsdatum, toegewezen_aan, status, team)
+    values ('$merkteken', current_date, null, 'nieuw', 'standaard');
+  insert into betrokkenheid (melding, persoon, rol, koppelgrond, koppelherkomst)
+    values ('$merkteken', '$merkteken-P', 'cliënt', 'zonder BSN', '$merkteken-H')" >/dev/null
 meldingen_voor=$(telling melding)
+betrokkenheden_voor=$(telling betrokkenheid)
 anderen_voor=$(tellingen | grep -v "^$gemeente " || true)
 
 echo "== Back-up"
@@ -55,9 +62,11 @@ als_app "insert into audit (gemeente, actor, handeling, objecttype, object_id, d
   values ('$gemeente', 'oefen-herstel', 'raadplegen', 'melding', '$merkteken', 'oefening na de back-up')" >/dev/null
 sql "gemeente_$gemeente" "update audit set doel = 'veranderd na de back-up' where doel = 'back-up naar $naam'" >/dev/null
 
-echo "== Gegevensverlies nabootsen: alle meldingen van $gemeente weg"
-sql "gemeente_$gemeente" "delete from melding" >/dev/null
+echo "== Gegevensverlies nabootsen: alle meldingen van $gemeente weg, met alles wat ernaar verwijst"
+# cascade volgt elke foreign key naar melding, ook van tabellen die er later bij komen (LES-0010).
+sql "gemeente_$gemeente" "truncate melding cascade" >/dev/null
 [ "$(telling melding)" = 0 ] || fout "meldingen niet weg"
+[ "$(telling betrokkenheid)" = 0 ] || fout "betrokkenheden niet weg"
 voor_herstel=$(stand)
 
 echo "== Een kapotte back-up terugzetten"
@@ -80,7 +89,11 @@ echo "== Controle"
 [ "$(sql "gemeente_$gemeente" "select count(*) from melding where id = '$merkteken'")" = 1 ] ||
   fout "merkteken $merkteken niet terug"
 [ "$(telling melding)" = "$meldingen_voor" ] || fout "meldingen na herstel: $(telling melding), verwacht $meldingen_voor"
-echo "   ok: merkteken en alle $meldingen_voor meldingen terug"
+[ "$(telling betrokkenheid)" = "$betrokkenheden_voor" ] ||
+  fout "betrokkenheden na herstel: $(telling betrokkenheid), verwacht $betrokkenheden_voor"
+[ "$(sql "gemeente_$gemeente" "select count(*) from betrokkenheid where melding = '$merkteken' and persoon = '$merkteken-P'")" = 1 ] ||
+  fout "de betrokkenheid van het merkteken is niet terug"
+echo "   ok: merkteken, alle $meldingen_voor meldingen en alle $betrokkenheden_voor betrokkenheden terug"
 [ "$(sql "gemeente_$gemeente" "select count(*) from audit where object_id = '$merkteken' and doel = 'oefening na de back-up'")" = 1 ] ||
   fout "de auditregel van na de back-up is weg"
 [ "$(sql "gemeente_$gemeente" "select count(*) from audit where handeling = 'wijzigen' and objecttype = 'database' and doel = 'herstel uit $naam'")" = 1 ] ||
@@ -106,6 +119,9 @@ $anderen_na"
 echo "   ok: andere gemeenten ongemoeid"
 
 # De auditregels van de oefening blijven staan (append-only); alleen het merkteken gaat weg.
-sql "gemeente_$gemeente" "delete from melding where id = '$merkteken'" >/dev/null
+sql "gemeente_$gemeente" "delete from betrokkenheid where melding = '$merkteken';
+  delete from melding where id = '$merkteken';
+  delete from persoon where id = '$merkteken-P';
+  delete from herkomst where id = '$merkteken-H'" >/dev/null
 echo
 echo "Herstel van gemeente_$gemeente geoefend; herstel duurde ${duur}s. Back-up: $bestand"

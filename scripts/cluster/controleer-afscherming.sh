@@ -2,8 +2,8 @@
 # Controleert in een draaiend lokaal cluster wat ADR-0021 en ADR-0022 beloven, en wat de
 # rooktest niet ziet (review week 4):
 #   - postgres weigert verbindingen zonder TLS (pg_hba.conf, M5);
-#   - de NetworkPolicies laten alleen de bedoelde verbindingen door (en alleen de werkplek bij de
-#     BFF, waarop VERTROUWDE_PROXY_HOPS rust);
+#   - de NetworkPolicies laten alleen de bedoelde verbindingen door (alleen de werkplek bij de BFF
+#     en alleen het portaal bij de BFF van het portaal, waarop VERTROUWDE_PROXY_HOPS rust, ADR-0026);
 #   - Pod Security restricted weigert een pod met meer rechten;
 #   - de images zijn ondertekend door de bouwidentiteit, en cosign verify weigert een andere
 #     identiteit of uitgever (ADR-0023);
@@ -31,12 +31,15 @@ ssl=$(in_postgres sh -c 'PGPASSWORD="$POSTGRES_PASSWORD" psql "host=127.0.0.1 ss
 if [ "$ssl" = t ]; then ok "postgres accepteert een verbinding met TLS"; else nok "geen verbinding met TLS (kreeg: ${ssl:-niets})"; fi
 
 echo "== NetworkPolicies (open of dicht, gezien vanuit de pod)"
-# Van de werkplek (alpine, met nc) en van API en BFF (distroless: alleen node).
-vanuit_werkplek() { # host, poort
-  k -n "$NS" exec deploy/werkplek -c werkplek -- sh -c "nc -z -w 3 $1 $2" >/dev/null 2>&1 && echo open || echo dicht
+# Van werkplek en portaal (alpine, met nc) en van API en de BFF's (distroless: alleen node).
+vanuit_nginx() { # deployment, host, poort
+  k -n "$NS" exec "deploy/$1" -c "$1" -- sh -c "nc -z -w 3 $2 $3" >/dev/null 2>&1 && echo open || echo dicht
 }
-vanuit_node() { # deployment, host, poort
-  k -n "$NS" exec "deploy/$1" -c "$1" -- /nodejs/bin/node -e '
+vanuit_werkplek() { vanuit_nginx werkplek "$@"; }
+vanuit_node() { # deployment, host, poort; de container van bff-portaal heet ook bff
+  local container=$1
+  [ "$1" = bff-portaal ] && container=bff
+  k -n "$NS" exec "deploy/$1" -c "$container" -- /nodejs/bin/node -e '
     const s = require("net").connect(Number(process.argv[2]), process.argv[1]);
     s.setTimeout(3000);
     s.on("connect", () => { console.log("open"); process.exit(0); });
@@ -54,16 +57,30 @@ verwacht "werkplek -> api:3000" dicht "$(vanuit_werkplek api 3000)"
 verwacht "werkplek -> postgres:5432" dicht "$(vanuit_werkplek postgres 5432)"
 verwacht "werkplek -> keycloak:8443" dicht "$(vanuit_werkplek keycloak 8443)"
 verwacht "werkplek -> internet (1.1.1.1:443)" dicht "$(vanuit_werkplek 1.1.1.1 443)"
+verwacht "werkplek -> bff-portaal:3001" dicht "$(vanuit_werkplek bff-portaal 3001)"
+verwacht "portaal -> bff-portaal:3001" open "$(vanuit_nginx portaal bff-portaal 3001)"
+verwacht "portaal -> bff:3001" dicht "$(vanuit_nginx portaal bff 3001)"
+verwacht "portaal -> api:3000" dicht "$(vanuit_nginx portaal api 3000)"
+verwacht "portaal -> postgres:5432" dicht "$(vanuit_nginx portaal postgres 5432)"
+verwacht "portaal -> keycloak:8443" dicht "$(vanuit_nginx portaal keycloak 8443)"
+verwacht "portaal -> internet (1.1.1.1:443)" dicht "$(vanuit_nginx portaal 1.1.1.1 443)"
 verwacht "bff -> api:3000" open "$(vanuit_node bff api 3000)"
 verwacht "bff -> keycloak:8443" open "$(vanuit_node bff keycloak 8443)"
 verwacht "bff -> postgres:5432" dicht "$(vanuit_node bff postgres 5432)"
 verwacht "bff -> internet (1.1.1.1:443)" dicht "$(vanuit_node bff 1.1.1.1 443)"
+verwacht "bff-portaal -> api:3000" open "$(vanuit_node bff-portaal api 3000)"
+verwacht "bff-portaal -> keycloak:8443" open "$(vanuit_node bff-portaal keycloak 8443)"
+verwacht "bff-portaal -> postgres:5432" dicht "$(vanuit_node bff-portaal postgres 5432)"
+verwacht "bff-portaal -> internet (1.1.1.1:443)" dicht "$(vanuit_node bff-portaal 1.1.1.1 443)"
 verwacht "api -> postgres:5432" open "$(vanuit_node api postgres 5432)"
 verwacht "api -> keycloak:8443" open "$(vanuit_node api keycloak 8443)"
 verwacht "api -> bff:3001" dicht "$(vanuit_node api bff 3001)"
 verwacht "api -> internet (1.1.1.1:443)" dicht "$(vanuit_node api 1.1.1.1 443)"
-# Alleen de werkplek bij de BFF: daarop rust VERTROUWDE_PROXY_HOPS=1 (dreigingsmodel D1).
+# Alleen de werkplek bij de BFF en het portaal bij de BFF van het portaal: daarop rust
+# VERTROUWDE_PROXY_HOPS=1 (dreigingsmodel D1).
 verwacht "postgres -> bff:3001" dicht "$(vanuit_postgres bff 3001)"
+verwacht "postgres -> bff-portaal:3001" dicht "$(vanuit_postgres bff-portaal 3001)"
+verwacht "api -> bff-portaal:3001" dicht "$(vanuit_node api bff-portaal 3001)"
 
 echo "== Pod Security restricted"
 if k -n "$NS" run afscherming-proef --image=busybox --restart=Never --privileged --dry-run=server -o name >/dev/null 2>&1; then

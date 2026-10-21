@@ -121,6 +121,9 @@ Gekozen (Matthijs, 2026-10-21): 1A, 2A, 3A en de systeemactor uit 4.
   Uitwerking (migratie 0006): de standaardwaarde is `beheer`. De API geeft het actortype altijd mee;
   de beheerscripts noemen de kolom niet, zodat `herstel.sh` ook een back-up van vóór de migratie kan
   terugzetten.
+  Uitwerking (guards): een inwoner krijgt op de routes van de werkplek 403, ook op de twee
+  meldingroutes met `@ToegangInUseCase`. Daar schrijft de use case een medewerker als actor, en een
+  inwoner is nooit medewerker.
 - De systeemactor `koppelen` (actortype `systeem`, rol `systeem`) mag alleen `persoon koppelen`.
 - Persoon, BSN en herkomst komen in een eigen module `apps/api/src/personen/` (geen domein, P1). Het
   koppelen van de cliënt aan een melding blijft een use case van `wmo-melding`.

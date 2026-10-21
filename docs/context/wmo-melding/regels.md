@@ -162,7 +162,8 @@ Code verwijst naar het regel-ID.
   - [Q] De officiële test-BSN's als bron (V11); tot dan synthetische nummers die de elfproef niet
     halen [A].
 - Golden cases: GC-019, GC-020, GC-021 en GC-022
-- Code: `apps/api/src/personen/domain/koppelen.ts`
+- Code: `apps/api/src/personen/domain/koppelen.ts`; de use case
+  `apps/api/src/wmo-melding/application/persoon-koppelen.ts`
 
 ## R-007 Melden door een inwoner (voorlopig)
 
@@ -186,4 +187,5 @@ Code verwijst naar het regel-ID.
   - [Q] Hoe een melder aantoont namens een ander te mogen melden (P3).
   - [Q] Een opgegeven BSN dat de BRP niet bevestigt (RG10).
 - Golden cases: GC-023, GC-024 en GC-026
-- Code: volgt met ADR-0025
+- Code: `apps/api/src/wmo-melding/application/melding-indienen.ts` en `eigen-zaak-inzien.ts`; de
+  routes in `adapters/http/portaal.controller.ts`

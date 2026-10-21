@@ -1,0 +1,55 @@
+import { describe, expect, it } from 'vitest';
+import { DOELEN, type Doel } from './doel.js';
+import { DOELEN_PER_ROL, ROLLEN, toetsDoel } from './rol-doel.js';
+
+describe('R-005 welk doel bij welke rol past (ADR-0024 P6, besluit Q1 en K1)', () => {
+  it.each([
+    ['consulent', 'onderzoek'],
+    ['consulent', 'besluit voorbereiden'],
+    ['consulent', 'persoon koppelen'],
+    ['teamleider', 'termijnen bewaken'],
+    ['teamleider', 'werk verdelen'],
+    ['inwoner', 'eigen zaak volgen'],
+    ['inwoner', 'melden'],
+    ['inwoner', 'eigen melding volgen'],
+    ['systeem', 'persoon koppelen'],
+  ] as const)('%s mag %s', (rol, doel) => {
+    expect(toetsDoel([rol], doel)).toEqual({ regel: 'R-005', toegestaan: true, rol });
+  });
+
+  it.each([
+    ['teamleider', 'onderzoek'],
+    ['teamleider', 'persoon koppelen'],
+    ['consulent', 'termijnen bewaken'],
+    ['consulent', 'werk verdelen'],
+    ['inwoner', 'onderzoek'],
+    ['inwoner', 'persoon koppelen'],
+    ['systeem', 'onderzoek'],
+    ['systeem', 'melden'],
+  ] as const)('%s mag %s niet', (rol, doel) => {
+    expect(toetsDoel([rol], doel)).toEqual({ regel: 'R-005', toegestaan: false, rol: null });
+  });
+
+  it('zonder rol, of met een onbekende rol: niets', () => {
+    for (const { code } of DOELEN) {
+      expect(toetsDoel([], code).toegestaan).toBe(false);
+      expect(toetsDoel(['beheerder'], code).toegestaan).toBe(false);
+    }
+  });
+
+  it('met meer rollen: toegestaan als een van de rollen het doel heeft', () => {
+    expect(toetsDoel(['teamleider', 'consulent'], 'onderzoek')).toEqual({
+      regel: 'R-005',
+      toegestaan: true,
+      rol: 'consulent',
+    });
+  });
+
+  it('levering door aanbieder en afstemmen met ander domein passen nu bij geen rol', () => {
+    const toegekend = new Set<Doel>(ROLLEN.flatMap((rol) => DOELEN_PER_ROL[rol]));
+    expect(DOELEN.map((d) => d.code).filter((code) => !toegekend.has(code))).toEqual([
+      'levering door aanbieder',
+      'afstemmen met ander domein',
+    ]);
+  });
+});

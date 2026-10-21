@@ -57,6 +57,21 @@ export const DOELEN = [
     omschrijving: 'De betrokkene ziet de eigen gegevens en de raadplegingen ervan.',
   },
   {
+    code: 'melden',
+    domein: 'wmo',
+    // [Q] Kandidaat-grondslag (besluiten-golden-cases-personen Q3), nog niet getoetst.
+    grondslag: 'B-001, art. 2.3.2 lid 1',
+    omschrijving: 'Een melding doen, voor zichzelf of namens een ander.',
+  },
+  {
+    code: 'eigen melding volgen',
+    domein: 'wmo',
+    // [Q] Of de status aan een melder namens mag, toetst de privacy officer (V1); niet art. 5.3.2,
+    // want de melder namens is niet de betrokkene.
+    grondslag: 'Eigen productregel (ADR-0024 P3; besluiten-golden-cases-personen Q4)',
+    omschrijving: 'De melder namens een ander volgt de status van die melding, zonder de inhoud.',
+  },
+  {
     code: 'afstemmen met ander domein',
     domein: 'wmo',
     grondslag: 'B-001, art. 5.1.1 lid 4: alleen met uitdrukkelijke toestemming',

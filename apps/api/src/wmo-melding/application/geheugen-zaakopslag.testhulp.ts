@@ -1,0 +1,86 @@
+import type { AuditRegel } from '../../audit/audittrail.js';
+import type { GemeenteId } from '../../gemeente/gemeente.js';
+import type { BestaandePersoon, Bsn } from '../../personen/domain/koppelen.js';
+import {
+  BsnBestaatAl,
+  type Herkomstsoort,
+  type NieuweBetrokkenheid,
+  type NieuweMelding,
+  type NieuwePersoon,
+  type NieuweTaak,
+  type Transacties,
+  type Zaakopslag,
+} from './zaakopslag.js';
+
+/** Een melding zoals hij in de geheugenopslag staat. */
+export interface OpgeslagenMelding extends NieuweMelding {
+  readonly status: string;
+}
+
+/**
+ * Zaakopslag in het geheugen, per gemeente, met alles-of-niets per transactie. Voor de unittests van
+ * koppelen en melden; de echte transactie zit in de integratietest van de adapter.
+ */
+export class GeheugenZaakopslag implements Transacties {
+  herkomsten = new Map<string, Herkomstsoort>();
+  personen: NieuwePersoon[] = [];
+  betrokkenheden: NieuweBetrokkenheid[] = [];
+  taken: NieuweTaak[] = [];
+  meldingen: OpgeslagenMelding[] = [];
+  audit: { gemeente: GemeenteId; regel: AuditRegel }[] = [];
+
+  async binnen<T>(gemeente: GemeenteId, werk: (opslag: Zaakopslag) => Promise<T>): Promise<T> {
+    const kopie = {
+      herkomsten: new Map(this.herkomsten),
+      personen: [...this.personen],
+      betrokkenheden: [...this.betrokkenheden],
+      taken: [...this.taken],
+      meldingen: [...this.meldingen],
+      audit: [...this.audit],
+    };
+    const opslag: Zaakopslag = {
+      personenMetBsn: async (bsn: Bsn) => this.personen.filter((p) => p.bsn === bsn).map(alsBestaand),
+      personenMetAchternaamEnGeboortedatum: async (achternaam, geboortedatum) =>
+        this.personen.filter((p) => p.achternaam === achternaam && p.geboortedatum === geboortedatum).map(alsBestaand),
+      voegHerkomstToe: async (id, soort) => void this.herkomsten.set(id, soort),
+      voegPersoonToe: async (persoon) => {
+        if (persoon.bsn !== null && this.personen.some((p) => p.bsn === persoon.bsn)) throw new BsnBestaatAl();
+        this.personen.push(persoon);
+      },
+      voegBetrokkenheidToe: async (betrokkenheid) => {
+        const dubbeleCliënt =
+          betrokkenheid.rol === 'cliënt' &&
+          this.betrokkenheden.some((b) => b.melding === betrokkenheid.melding && b.rol === 'cliënt');
+        if (dubbeleCliënt) throw new Error('betrokkenheid_een_client');
+        this.betrokkenheden.push(betrokkenheid);
+      },
+      voegTaakToe: async (taak) => void this.taken.push(taak),
+      voegMeldingToe: async (melding) => void this.meldingen.push({ ...melding, status: 'nieuw' }),
+      schrijfAudit: async (regel) => void this.audit.push({ gemeente, regel }),
+    };
+    try {
+      return await werk(opslag);
+    } catch (fout) {
+      Object.assign(this, kopie);
+      throw fout;
+    }
+  }
+
+  /** Alles wat de use case schreef, als tekst: om te toetsen dat er geen BSN in staat. */
+  auditAlsTekst(): string {
+    return JSON.stringify(this.audit) + JSON.stringify(this.taken) + JSON.stringify([...this.herkomsten]);
+  }
+}
+
+const alsBestaand = (p: NieuwePersoon): BestaandePersoon => ({
+  id: p.id,
+  bsn: p.bsn,
+  achternaam: p.achternaam,
+  geboortedatum: p.geboortedatum,
+});
+
+/** Opeenvolgende ID's met een voorvoegsel, zodat tests ze kunnen noemen. */
+export function volgnummers(...namen: string[]): () => string {
+  let i = 0;
+  return () => namen[i++] ?? `ID-${i}`;
+}

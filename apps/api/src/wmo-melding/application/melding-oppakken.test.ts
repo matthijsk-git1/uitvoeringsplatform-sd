@@ -69,6 +69,7 @@ describe('melding oppakken (R-004)', () => {
         gemeente: 'vlietdorp',
         regel: {
           actor: 'u-fatima',
+          actortype: 'medewerker',
           handeling: 'oppakken',
           objecttype: 'melding',
           objectId: 'M-1',
@@ -95,6 +96,7 @@ describe('melding oppakken (R-004)', () => {
         gemeente: 'vlietdorp',
         regel: {
           actor: 'u-fatima',
+          actortype: 'medewerker',
           handeling: 'oppakken geweigerd',
           objecttype: 'melding',
           objectId: 'M-1',
@@ -136,6 +138,7 @@ describe('melding oppakken (R-004)', () => {
         gemeente: 'vlietdorp',
         regel: {
           actor: 'u-fatima',
+          actortype: 'medewerker',
           handeling: 'oppakken geweigerd',
           objecttype: 'melding',
           objectId: 'M-2',

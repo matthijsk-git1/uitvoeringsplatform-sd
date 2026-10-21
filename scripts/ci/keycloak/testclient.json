@@ -17,6 +17,19 @@
         "access.token.claim": "true",
         "id.token.claim": "false"
       }
+    },
+    {
+      "name": "bsn",
+      "protocol": "openid-connect",
+      "protocolMapper": "oidc-usermodel-attribute-mapper",
+      "config": {
+        "user.attribute": "bsn",
+        "claim.name": "bsn",
+        "jsonType.label": "String",
+        "access.token.claim": "true",
+        "id.token.claim": "false",
+        "userinfo.token.claim": "false"
+      }
     }
   ]
 }

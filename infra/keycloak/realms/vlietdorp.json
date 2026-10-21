@@ -22,6 +22,10 @@
       {
         "name": "teamleider",
         "description": "Medewerker met zicht op de werkvoorraad van een team (woordenlijst)"
+      },
+      {
+        "name": "inwoner",
+        "description": "Inwoner in het portaal, ingelogd met de gesimuleerde DigiD (ADR-0025)"
       }
     ]
   },
@@ -97,6 +101,45 @@
       "email": "tara@vlietdorp.example",
       "realmRoles": ["teamleider"],
       "requiredActions": []
+    },
+    {
+      "username": "sam",
+      "enabled": true,
+      "emailVerified": true,
+      "firstName": "Sam",
+      "lastName": "Jansen",
+      "email": "sam@vlietdorp.example",
+      "attributes": {
+        "bsn": ["111111111"]
+      },
+      "realmRoles": ["inwoner"],
+      "requiredActions": []
+    },
+    {
+      "username": "noor",
+      "enabled": true,
+      "emailVerified": true,
+      "firstName": "Noor",
+      "lastName": "Meijer",
+      "email": "noor@vlietdorp.example",
+      "attributes": {
+        "bsn": ["222222222"]
+      },
+      "realmRoles": ["inwoner"],
+      "requiredActions": []
     }
-  ]
+  ],
+  "components": {
+    "org.keycloak.userprofile.UserProfileProvider": [
+      {
+        "providerId": "declarative-user-profile",
+        "subComponents": {},
+        "config": {
+          "kc.user.profile.config": [
+            "{\"attributes\":[{\"name\":\"username\",\"displayName\":\"${username}\",\"validations\":{\"length\":{\"min\":3,\"max\":255},\"username-prohibited-characters\":{},\"up-username-not-idn-homograph\":{}},\"permissions\":{\"view\":[\"admin\",\"user\"],\"edit\":[\"admin\",\"user\"]},\"multivalued\":false},{\"name\":\"email\",\"displayName\":\"${email}\",\"validations\":{\"email\":{},\"length\":{\"max\":255}},\"required\":{\"roles\":[\"user\"]},\"permissions\":{\"view\":[\"admin\",\"user\"],\"edit\":[\"admin\",\"user\"]},\"multivalued\":false},{\"name\":\"firstName\",\"displayName\":\"${firstName}\",\"validations\":{\"length\":{\"max\":255},\"person-name-prohibited-characters\":{}},\"required\":{\"roles\":[\"user\"]},\"permissions\":{\"view\":[\"admin\",\"user\"],\"edit\":[\"admin\",\"user\"]},\"multivalued\":false},{\"name\":\"lastName\",\"displayName\":\"${lastName}\",\"validations\":{\"length\":{\"max\":255},\"person-name-prohibited-characters\":{}},\"required\":{\"roles\":[\"user\"]},\"permissions\":{\"view\":[\"admin\",\"user\"],\"edit\":[\"admin\",\"user\"]},\"multivalued\":false},{\"name\":\"bsn\",\"displayName\":\"BSN (gesimuleerde DigiD, synthetisch)\",\"validations\":{\"pattern\":{\"pattern\":\"^[0-9]{9}$\",\"error-message\":\"Negen cijfers\"}},\"permissions\":{\"view\":[\"admin\"],\"edit\":[\"admin\"]},\"multivalued\":false}],\"groups\":[{\"name\":\"user-metadata\",\"displayHeader\":\"User metadata\",\"displayDescription\":\"Attributes, which refer to user metadata\"}]}"
+          ]
+        }
+      }
+    ]
+  }
 }

@@ -1,0 +1,105 @@
+import {
+  BadRequestException,
+  Body,
+  Controller,
+  ForbiddenException,
+  Get,
+  Inject,
+  NotFoundException,
+  Param,
+  Post,
+  UnprocessableEntityException,
+} from '@nestjs/common';
+import { z } from 'zod';
+import { HuidigeGebruiker, Rollen } from '../../../authenticatie/decorators.js';
+import type { Gebruiker } from '../../../authenticatie/token-controle.js';
+import { parseBsn } from '../../../personen/domain/koppelen.js';
+import { type EigenZaak, EigenZaakInzien } from '../../application/eigen-zaak-inzien.js';
+import {
+  GeenInwoner,
+  type Ingediend,
+  type Inwoner,
+  MeldingIndienen,
+  type Meldinginvoer,
+  NamensZichzelf,
+} from '../../application/melding-indienen.js';
+import { MeldingNietGevonden } from '../../application/melding-inzien.js';
+import { BsnNietBevestigd } from '../../application/persoon-koppelen.js';
+
+// Invoer aan de grens altijd met Zod (security.md). Het BSN alleen in de body, nooit in de URL; een
+// fout in de invoer geeft een vaste melding, zonder de waarden terug (ADR-0024 P4).
+const tekst = (max: number) => z.string().trim().min(1).max(max);
+const gegevensZonderBsn = z.strictObject({
+  achternaam: tekst(200),
+  voornamen: tekst(200),
+  geboortedatum: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
+  postcode: z.string().regex(/^\d{4} ?[A-Z]{2}$/),
+  huisnummer: z.string().regex(/^\d{1,5}[A-Za-z0-9 -]{0,10}$/),
+});
+const meldingSchema = z.strictObject({
+  hulpvraag: tekst(4000),
+  melding: z.discriminatedUnion('voor', [
+    z.strictObject({ voor: z.literal('zichzelf') }),
+    z.strictObject({
+      voor: z.literal('ander'),
+      cliënt: z.union([
+        z.strictObject({ bsn: z.string().regex(/^\d{9}$/) }),
+        z.strictObject({ gegevens: gegevensZonderBsn }),
+      ]),
+    }),
+  ]),
+});
+const meldingIdSchema = z.string().regex(/^[A-Za-z0-9-]{1,64}$/);
+
+function leesMelding(body: unknown): Meldinginvoer {
+  const uitkomst = meldingSchema.safeParse(body);
+  if (!uitkomst.success) throw new BadRequestException('Ongeldige melding');
+  const { hulpvraag, melding } = uitkomst.data;
+  if (melding.voor === 'zichzelf') return { hulpvraag, melding };
+  const { cliënt } = melding;
+  return { hulpvraag, melding: { voor: 'ander', cliënt: 'bsn' in cliënt ? { bsn: parseBsn(cliënt.bsn) } : cliënt } };
+}
+
+function alsInwoner(gebruiker: Gebruiker): Inwoner {
+  // De tokencontrole geeft alleen een inwoner een BSN (ADR-0025).
+  if (gebruiker.bsn === undefined) throw new ForbiddenException();
+  return { id: gebruiker.id, gemeente: gebruiker.gemeente, rollen: gebruiker.rollen, bsn: gebruiker.bsn };
+}
+
+/** Het portaal van de inwoner (R-007, ADR-0025): melden en de eigen zaak inzien, alleen met de rol inwoner. */
+@Controller('portaal')
+export class PortaalController {
+  constructor(
+    @Inject(MeldingIndienen) private readonly melden: MeldingIndienen,
+    @Inject(EigenZaakInzien) private readonly zaak: EigenZaakInzien,
+  ) {}
+
+  /** 201 met het ID van de melding; 422 als een opgegeven BSN niet te gebruiken is (RG10, RG12). */
+  @Post('meldingen')
+  @Rollen('inwoner')
+  async indienen(@HuidigeGebruiker() gebruiker: Gebruiker, @Body() body: unknown): Promise<Ingediend> {
+    try {
+      return await this.melden.indienen(alsInwoner(gebruiker), leesMelding(body));
+    } catch (fout) {
+      if (fout instanceof GeenInwoner) throw new ForbiddenException();
+      if (fout instanceof BsnNietBevestigd || fout instanceof NamensZichzelf) {
+        throw new UnprocessableEntityException('Het BSN van de cliënt is niet te gebruiken');
+      }
+      throw fout;
+    }
+  }
+
+  /** Alleen de cliënt; anders 404 met een auditregel (P3, P6). */
+  @Get('meldingen/:id')
+  @Rollen('inwoner')
+  async inzien(@HuidigeGebruiker() gebruiker: Gebruiker, @Param('id') id: unknown): Promise<EigenZaak> {
+    const meldingId = meldingIdSchema.safeParse(id);
+    if (!meldingId.success) throw new BadRequestException('Ongeldig melding-ID');
+    try {
+      return await this.zaak.inzien(alsInwoner(gebruiker), meldingId.data);
+    } catch (fout) {
+      if (fout instanceof MeldingNietGevonden) throw new NotFoundException();
+      throw fout;
+    }
+  }
+}

@@ -1,5 +1,7 @@
 import type { AuditRegel } from '../../audit/audittrail.js';
 import type { GemeenteId } from '../../gemeente/gemeente.js';
+import type { Doel } from '../domain/doel.js';
+import { toetsDoel } from '../domain/rol-doel.js';
 import type { Status } from '../domain/status.js';
 import type { Lidmaatschap } from '../domain/team.js';
 
@@ -61,12 +63,19 @@ export interface Medewerker extends Consulent {
 }
 
 /**
- * Mag deze medewerker deze melding behandelen: de rol consulent én de toewijzing (ADR-0015,
- * ADR-0020). Nooit op rol of relatie alleen (security.md).
+ * Mag deze medewerker deze melding behandelen met dit doel: de rol consulent, een doel dat bij de
+ * rol past (R-005, ADR-0024 P6) én de toewijzing (ADR-0015, ADR-0020). Nooit op rol of relatie
+ * alleen (security.md).
  */
 export function magBehandelen(
   medewerker: Medewerker,
   melding: MeldingGegevens | undefined,
+  doel: Doel,
 ): melding is MeldingGegevens {
-  return medewerker.rollen.includes('consulent') && melding !== undefined && melding.toegewezenAan === medewerker.id;
+  return (
+    medewerker.rollen.includes('consulent') &&
+    toetsDoel(medewerker.rollen, doel).toegestaan &&
+    melding !== undefined &&
+    melding.toegewezenAan === medewerker.id
+  );
 }

@@ -84,6 +84,7 @@ describe('teamwerkvoorraad bekijken (ADR-0020, besluiten-teamleider T4 t/m T6)',
         gemeente: 'vlietdorp',
         regel: {
           actor: 'u-tara',
+          actortype: 'medewerker',
           handeling: 'raadplegen',
           objecttype: 'melding',
           objectId,

@@ -136,9 +136,14 @@ TypeScript strict; geen `any` zonder reden in een commentaar.
   `GET /meldingen/:id` (consulent, alleen toegewezen meldingen, audit per melding; optioneel
   `?peildatum=JJJJ-MM-DD`, ADR-0015); `POST /meldingen/:id/oppakken` (consulent, R-004; 409
   als de melding niet meer kan worden opgepakt). Op de twee meldingroutes is elke weigering 404
-  met een auditregel, ook zonder rol consulent (`@ToegangInUseCase`, ADR-0020);
-  `GET /teamwerkvoorraad` (teamleider, alleen de teams waarvan je teamleider bent, audit per
-  melding; optioneel `?peildatum=JJJJ-MM-DD`, ADR-0020)
+  met een auditregel, ook zonder rol consulent (`@ToegangInUseCase`, ADR-0020), behalve voor een
+  inwoner: 403; `GET /teamwerkvoorraad` (teamleider, alleen de teams waarvan je teamleider bent,
+  audit per melding; optioneel `?peildatum=JJJJ-MM-DD`, ADR-0020). Portaal (rol `inwoner`, BSN uit
+  de claim `bsn` van de gesimuleerde DigiD, ADR-0025): `POST /portaal/meldingen` (voor zichzelf of
+  namens een ander; 422 als de BRP een opgegeven BSN niet kent) en `GET /portaal/meldingen/:id`
+  (alleen de cliënt; anders 404 met een auditregel). Testinwoners `sam` en `noor` (Vlietdorp) en
+  `lotte` (Heuvelstad); na een realmwijziging eerst `pnpm infra:down`, want Keycloak importeert een
+  bestaande realm niet opnieuw
 - `bash scripts/ci/sast.sh`: SAST met Semgrep CE (ADR-0017, CI-job `sast`); faalt op ernst
   ERROR, HIGH of CRITICAL; eigen regels in `scripts/ci/semgrep/regels/`; vereist Docker en jq
 - `bash scripts/ci/images.sh`: bouwt de images van API, BFF en werkplek uit

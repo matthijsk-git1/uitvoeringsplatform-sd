@@ -30,10 +30,11 @@ export class MeldingInzien {
     peildatum: Kalenderdatum = this.vandaag(),
   ): Promise<WerkvoorraadRegel> {
     const melding = await this.lezer.haal(medewerker.gemeente, id);
-    const toegestaan = magBehandelen(medewerker, melding);
+    const toegestaan = magBehandelen(medewerker, melding, DOEL);
 
     await this.audit.schrijf(medewerker.gemeente, {
       actor: medewerker.id,
+      actortype: 'medewerker',
       handeling: toegestaan ? 'raadplegen' : 'raadplegen geweigerd',
       objecttype: 'melding',
       objectId: id,

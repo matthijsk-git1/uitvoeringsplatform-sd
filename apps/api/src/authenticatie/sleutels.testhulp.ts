@@ -32,6 +32,8 @@ export async function maakTestSleutels(realms: readonly string[]): Promise<TestS
 }
 
 export interface TokenOpties {
+  /** De claim `bsn` van de gesimuleerde DigiD (ADR-0025); synthetisch. */
+  bsn?: unknown;
   readonly realm: string;
   /** Onderteken met de sleutel van een andere realm dan de issuer. */
   readonly sleutelVan?: string;
@@ -46,7 +48,10 @@ export async function maakToken(sleutels: TestSleutels, opties: TokenOpties): Pr
   const sleutelRealm = opties.sleutelVan ?? opties.realm;
   const paar = sleutels.paren.get(sleutelRealm);
   if (!paar) throw new Error(`Geen sleutelpaar voor ${sleutelRealm}`);
-  const payload: JWTPayload = { realm_access: { roles: [...(opties.rollen ?? ['consulent'])] } };
+  const payload: JWTPayload = {
+    realm_access: { roles: [...(opties.rollen ?? ['consulent'])] },
+    ...(opties.bsn === undefined ? {} : { bsn: opties.bsn }),
+  };
   return new SignJWT(payload)
     .setProtectedHeader({ alg: 'RS256', kid: `${sleutelRealm}-sleutel`, typ: 'JWT' })
     .setIssuer(opties.issuer ?? issuerVan(opties.realm))

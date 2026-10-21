@@ -23,3 +23,11 @@ Gebruik deze begrippen ook in code. Wijzigingen via een pull request met bron.
 | Status | `Status` | Hoe ver de behandeling van een melding is: `nieuw`, `in behandeling` of `afgerond`. Staat los van de toewijzing. | Eigen definitie, R-004 [P] |
 | Oppakken | `pakOp` | Een consulent begint aan een aan hem of haar toegewezen melding: de status gaat van `nieuw` naar `in behandeling`. | Eigen definitie, R-004 [P] |
 | Peildatum | `peildatum` | De datum waarop een regel wordt toegepast. Altijd expliciet meegegeven. | Eigen definitie [P] |
+| Persoon | `Persoon` | Een natuurlijk persoon, één keer per gemeentedatabase en zonder domein. Bij de persoon staan alleen het BSN (of de gegevens zonder BSN), naam, geboortedatum en adres, elk met herkomst. | Eigen definitie, ADR-0024 P1, P2 [P] |
+| Betrokkenheid | `Betrokkenheid` | De rol van een persoon in één melding: nu `cliënt` of `melder namens`. | Eigen definitie, ADR-0024 P1 [P] |
+| Cliënt | `cliënt` | Degene voor wie ondersteuning wordt gevraagd; ook degene door of namens wie een melding is gedaan. Precies één per melding. | B-001, art. 1.1.1 [F] |
+| Melder namens | `melder namens` | Wie namens een ander meldt. Ziet niet de inhoud of het verslag. | Eigen definitie, ADR-0024 P3 [P] |
+| Herkomst | `Herkomst` | Waar een persoonsgegeven vandaan komt: DigiD, BRP of invoer. Bevat geen kopie van het BSN. | Eigen definitie, ADR-0024 P2 [P] |
+| Koppelen | `koppelen` | Vaststellen welke persoon de cliënt van een melding is, op het BSN; nooit op naam. | Eigen definitie, R-006 [P] |
+| Taak | `Taak` | Werk voor een medewerker, nu alleen een mogelijke dubbele persoon. | Eigen definitie, R-006 [P] |
+| Doel | `Doel` | Waarvoor iemand gegevens ziet of wijzigt; een gesloten lijst met grondslag, die bij de rol moet passen. | Eigen definitie, R-005 [P] |

@@ -4,9 +4,16 @@ import type { GemeenteId } from '../gemeente/gemeente.js';
 import type { GemeenteDatabases } from '../gemeente/gemeente-databases.js';
 import type { Doel } from '../wmo-melding/domain/doel.js';
 
+/**
+ * Wat voor actor (ADR-0025, 3A): een medewerker (`sub` uit het token), een persoon (intern ID van de
+ * persoon, nooit het BSN), de systeemactor, of beheer (alleen de beheerscripts, via de standaardwaarde).
+ */
+export type Actortype = 'medewerker' | 'persoon' | 'systeem';
+
 /** Wie, wat, wanneer (database), gemeente en doel. Alleen interne ID's, geen persoonsgegevens. */
 export interface AuditRegel {
   actor: string;
+  actortype: Actortype;
   handeling: string;
   objecttype: string;
   objectId: string;
@@ -19,6 +26,7 @@ export function auditrij(gemeente: GemeenteId, regel: AuditRegel): Insertable<Au
   return {
     gemeente,
     actor: regel.actor,
+    actortype: regel.actortype,
     handeling: regel.handeling,
     objecttype: regel.objecttype,
     object_id: regel.objectId,

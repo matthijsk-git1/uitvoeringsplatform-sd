@@ -29,3 +29,4 @@ op basis van `0000-sjabloon.md`. Status: voorgesteld, besloten of vervangen.
 | [0022](0022-images-en-supply-chain.md)                  | Container-images en supply chain: distroless, Trivy-scan, SBOM en cosign                    | besloten    |
 | [0023](0023-handtekeningen-afdwingen-in-het-cluster.md) | Handtekeningen afdwingen in het cluster: keyless met een eigen Fulcio en TSA                | voorgesteld |
 | [0024](0024-personen-en-doelen.md)                      | Personen en doelen: één persoon per gemeente, een rol per zaak, het doel als gesloten lijst | besloten    |
+| [0025](0025-inwoner-digid-brp-en-actor.md)              | Inwoner inloggen: gesimuleerde DigiD en BRP, de actor in de audit                           | besloten    |

@@ -1,0 +1,112 @@
+import type { GemeenteId } from '../../gemeente/gemeente.js';
+import type { Bsn, GegevensZonderBsn } from '../../personen/domain/koppelen.js';
+import type { Doel } from '../domain/doel.js';
+import type { Kalenderdatum } from '../domain/kalenderdatum.js';
+import { toetsDoel } from '../domain/rol-doel.js';
+import type { PersoonKoppelen } from './persoon-koppelen.js';
+import { metNieuwePoging, type Transacties } from './zaakopslag.js';
+
+// R-007 Melden door een inwoner (docs/context/wmo-melding/regels.md); ADR-0024 P3, ADR-0025.
+
+/** Wie in het portaal is ingelogd: intern ID, gemeente, rollen en het BSN uit de gesimuleerde DigiD. */
+export interface Inwoner {
+  readonly id: string;
+  readonly gemeente: GemeenteId;
+  readonly rollen: readonly string[];
+  readonly bsn: Bsn;
+}
+
+/** Voor wie de melding is. Namens een ander: het BSN van de cliënt, of de gegevens zonder BSN. */
+export type MeldingVoor =
+  | { readonly voor: 'zichzelf' }
+  | { readonly voor: 'ander'; readonly cliënt: { readonly bsn: Bsn } | { readonly gegevens: GegevensZonderBsn } };
+
+export interface Meldinginvoer {
+  readonly melding: MeldingVoor;
+  /** Synthetische vrije tekst; kan gezondheidsgegevens bevatten (V13). Nooit loggen. */
+  readonly hulpvraag: string;
+}
+
+export interface Ingediend {
+  readonly id: string;
+  readonly domein: 'wmo';
+  readonly status: 'nieuw';
+  readonly meldingsdatum: Kalenderdatum;
+}
+
+/** Zonder de rol inwoner; de route weigert dan al met 403. */
+export class GeenInwoner extends Error {
+  constructor() {
+    super('Geen inwoner');
+    this.name = 'GeenInwoner';
+  }
+}
+
+/** "Namens een ander" met het eigen BSN (RG12). [Q] Corrigeren of als zelfmelding behandelen is open; nu weigeren. */
+export class NamensZichzelf extends Error {
+  constructor() {
+    super('Een melding namens een ander met het eigen BSN');
+    this.name = 'NamensZichzelf';
+  }
+}
+
+const DOEL: Doel = 'melden';
+
+/**
+ * Een inwoner doet een melding, voor zichzelf of namens een ander (R-007). In één transactie: de
+ * melding, de koppeling van melder en cliënt door de systeemactor (R-006) en de auditregel met de
+ * melder als actor. De meldingsdatum is de dag van ontvangst in Nederlandse tijd (R-001, B4).
+ */
+export class MeldingIndienen {
+  constructor(
+    private readonly transacties: Transacties,
+    private readonly koppelen: PersoonKoppelen,
+    private readonly nieuwId: () => string,
+    private readonly vandaag: () => Kalenderdatum,
+    /** [P] Een melding uit het portaal komt bij het standaardteam; verdelen is stap 3 (ADR-0020). */
+    private readonly team: string,
+  ) {}
+
+  async indienen(inwoner: Inwoner, invoer: Meldinginvoer): Promise<Ingediend> {
+    if (!inwoner.rollen.includes('inwoner') || !toetsDoel(inwoner.rollen, DOEL).toegestaan) throw new GeenInwoner();
+    const { melding } = invoer;
+    if (melding.voor === 'ander' && 'bsn' in melding.cliënt && melding.cliënt.bsn === inwoner.bsn) {
+      throw new NamensZichzelf();
+    }
+    const meldingsdatum = this.vandaag();
+    const { gemeente } = inwoner;
+
+    return metNieuwePoging(this.transacties, gemeente, async (opslag) => {
+      const id = this.nieuwId();
+      await opslag.voegMeldingToe({ id, meldingsdatum, team: this.team, hulpvraag: invoer.hulpvraag });
+      const melder = await this.koppelen.koppel(
+        gemeente,
+        opslag,
+        id,
+        melding.voor === 'zichzelf' ? 'cliënt' : 'melder namens',
+        { soort: 'bsn', bsn: inwoner.bsn, herkomst: 'digid' },
+      );
+      if (melding.voor === 'ander') {
+        const { cliënt } = melding;
+        await this.koppelen.koppel(
+          gemeente,
+          opslag,
+          id,
+          'cliënt',
+          'bsn' in cliënt
+            ? { soort: 'bsn', bsn: cliënt.bsn, herkomst: 'invoer' }
+            : { soort: 'zonder bsn', gegevens: cliënt.gegevens },
+        );
+      }
+      await opslag.schrijfAudit({
+        actor: melder.persoon,
+        actortype: 'persoon',
+        handeling: 'melding indienen',
+        objecttype: 'melding',
+        objectId: id,
+        doel: DOEL,
+      });
+      return { id, domein: 'wmo', status: 'nieuw', meldingsdatum };
+    });
+  }
+}

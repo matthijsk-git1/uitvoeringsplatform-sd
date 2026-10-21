@@ -1,5 +1,6 @@
 import type { Doel } from '../domain/doel.js';
 import type { Kalenderdatum } from '../domain/kalenderdatum.js';
+import { toetsDoel } from '../domain/rol-doel.js';
 import { inWerkvoorraad } from '../domain/status.js';
 import { teamsAlsTeamleider } from '../domain/team.js';
 import type { AuditSchrijver, MeldingenLezer, Medewerker, TeamsLezer } from './poorten.js';
@@ -58,7 +59,10 @@ export class TeamwerkvoorraadBekijken {
   ) {}
 
   async voor(teamleider: Medewerker, peildatum: Kalenderdatum = this.vandaag()): Promise<Teamwerkvoorraad> {
-    if (!teamleider.rollen.includes('teamleider')) throw new GeenTeamleider();
+    // Rol én doel bij de rol (R-005, ADR-0024 P6); zonder een van beide 403 zonder auditregel (T6).
+    if (!teamleider.rollen.includes('teamleider') || !toetsDoel(teamleider.rollen, DOEL).toegestaan) {
+      throw new GeenTeamleider();
+    }
 
     const teams = teamsAlsTeamleider(await this.teams.lidmaatschappenVan(teamleider.gemeente, teamleider.id));
     if (teams.length === 0) return { peildatum, meldingen: [] };
@@ -77,6 +81,7 @@ export class TeamwerkvoorraadBekijken {
     for (const regel of regels) {
       await this.audit.schrijf(teamleider.gemeente, {
         actor: teamleider.id,
+        actortype: 'medewerker',
         handeling: 'raadplegen',
         objecttype: 'melding',
         objectId: regel.id,

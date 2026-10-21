@@ -5,6 +5,7 @@ import { Audittrail } from '../audit/audittrail.js';
 import { leesBeheerConfiguratie, leesConfiguratie } from '../gemeente/configuratie.js';
 import { type GemeenteId, parseGemeente } from '../gemeente/gemeente.js';
 import { GemeenteDatabases } from '../gemeente/gemeente-databases.js';
+import { synthetischNummer } from '../testhulp/bsn.testhulp.js';
 import { MeldingOpslag } from '../wmo-melding/adapters/database/melding-opslag.js';
 import { STANDAARDTEAM } from './migraties/0004-team.js';
 import { migreerAlleGemeenten } from './migreer.js';
@@ -99,6 +100,111 @@ describe('teams (ADR-0020, afgedwongen door de database)', () => {
       .execute();
     expect(team).toEqual([{ id: STANDAARDTEAM, naam: 'Standaardteam' }]);
     await expect(databases.voor(vlietdorp).selectFrom('teamlid').selectAll().execute()).resolves.toBeDefined();
+  });
+});
+
+describe('personen en betrokkenheden (ADR-0024, afgedwongen door de database)', () => {
+  async function herkomst(gemeente: GemeenteId, soort: 'digid' | 'brp' | 'invoer'): Promise<string> {
+    const { id } = await databases
+      .voor(gemeente)
+      .insertInto('herkomst')
+      .values({ soort })
+      .returning('id')
+      .executeTakeFirstOrThrow();
+    return id;
+  }
+
+  async function persoon(gemeente: GemeenteId, bsn: string | null): Promise<string> {
+    const { id } = await databases
+      .voor(gemeente)
+      .insertInto('persoon')
+      .values({
+        bsn,
+        bsn_herkomst: bsn === null ? null : await herkomst(gemeente, 'digid'),
+        achternaam: 'Jansen',
+        geboortedatum: '1985-02-14',
+        gegevens_herkomst: await herkomst(gemeente, 'brp'),
+      })
+      .returning('id')
+      .executeTakeFirstOrThrow();
+    return id;
+  }
+
+  async function melding(gemeente: GemeenteId): Promise<string> {
+    const id = `M-test-${randomUUID()}`;
+    await new MeldingOpslag(databases).opslaan(gemeente, {
+      id,
+      meldingsdatum: '2026-10-20',
+      toegewezenAan: null,
+      team: STANDAARDTEAM,
+    });
+    return id;
+  }
+
+  it('één persoon per BSN in een gemeente (P4)', async () => {
+    const bsn = synthetischNummer();
+    await persoon(vlietdorp, bsn);
+
+    await expect(persoon(vlietdorp, bsn)).rejects.toThrow(/persoon_bsn_key/);
+  });
+
+  it('hetzelfde BSN in een andere gemeente is een andere persoon, en daar niet te zien (RG1)', async () => {
+    const bsn = synthetischNummer();
+    const inVlietdorp = await persoon(vlietdorp, bsn);
+    const inHeuvelstad = await persoon(heuvelstad, bsn);
+
+    expect(inHeuvelstad).not.toBe(inVlietdorp);
+    const gezien = await databases
+      .voor(heuvelstad)
+      .selectFrom('persoon')
+      .select('id')
+      .where('id', '=', inVlietdorp)
+      .execute();
+    expect(gezien).toEqual([]);
+  });
+
+  it('een BSN zonder herkomst, of geen negen cijfers, wordt geweigerd (P2)', async () => {
+    const gegevens = await herkomst(vlietdorp, 'brp');
+    const zonderHerkomst = databases
+      .voor(vlietdorp)
+      .insertInto('persoon')
+      .values({ bsn: synthetischNummer(), bsn_herkomst: null, gegevens_herkomst: gegevens })
+      .execute();
+    await expect(zonderHerkomst).rejects.toThrow(/persoon_bsn_met_herkomst/);
+    await expect(persoon(vlietdorp, '12345678')).rejects.toThrow(/persoon_bsn_negen_cijfers/);
+  });
+
+  it('precies één cliënt per melding; een melder namens ernaast kan (P3)', async () => {
+    const id = await melding(vlietdorp);
+    const koppelherkomst = await herkomst(vlietdorp, 'digid');
+    const betrokkenheid = async (persoonId: string, rol: string) =>
+      databases
+        .voor(vlietdorp)
+        .insertInto('betrokkenheid')
+        .values({ melding: id, persoon: persoonId, rol, koppelgrond: 'gelijk BSN', koppelherkomst })
+        .execute();
+
+    await betrokkenheid(await persoon(vlietdorp, synthetischNummer()), 'cliënt');
+    await betrokkenheid(await persoon(vlietdorp, synthetischNummer()), 'melder namens');
+
+    await expect(betrokkenheid(await persoon(vlietdorp, synthetischNummer()), 'cliënt')).rejects.toThrow(
+      /betrokkenheid_een_client/,
+    );
+    await expect(betrokkenheid(await persoon(vlietdorp, null), 'mantelzorger')).rejects.toThrow(
+      /betrokkenheid_rol_geldig/,
+    );
+  });
+
+  it.each([
+    ['een persoon wijzigen', sql`update persoon set achternaam = 'gewijzigd'`],
+    ['een persoon verwijderen', sql`delete from persoon`],
+    ['een betrokkenheid wijzigen', sql`update betrokkenheid set rol = 'cliënt'`],
+    ['een betrokkenheid verwijderen', sql`delete from betrokkenheid`],
+    ['een herkomst wijzigen', sql`update herkomst set soort = 'brp'`],
+    ['een taak verwijderen', sql`delete from taak`],
+    ['een verslag schrijven', sql`insert into verslag (id, melding, tekst) values ('V-x', 'M-x', 'x')`],
+  ])('de app-rol mag niet: %s (nooit stil bijwerken, P4)', async (_omschrijving, opdracht) => {
+    await expect(opdracht.execute(databases.voor(vlietdorp))).rejects.toThrow(/permission denied/);
   });
 });
 

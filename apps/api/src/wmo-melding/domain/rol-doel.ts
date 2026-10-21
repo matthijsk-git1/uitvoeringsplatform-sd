@@ -28,7 +28,6 @@ export interface DoeltoetsUitkomst {
 
 /** Past het doel bij een van de rollen? Onbekende rollen tellen niet mee. */
 export function toetsDoel(rollen: readonly string[], doel: Doel): DoeltoetsUitkomst {
-  const rol =
-    ROLLEN.find((r) => rollen.includes(r) && (DOELEN_PER_ROL[r] as readonly Doel[]).includes(doel)) ?? null;
+  const rol = ROLLEN.find((r) => rollen.includes(r) && (DOELEN_PER_ROL[r] as readonly Doel[]).includes(doel)) ?? null;
   return { regel: 'R-005', toegestaan: rol !== null, rol };
 }

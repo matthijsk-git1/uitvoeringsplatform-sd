@@ -112,9 +112,78 @@ Code verwijst naar het regel-ID.
   - Werkvoorraad bekijken, een melding inzien en oppakken: `onderzoek`. De teamwerkvoorraad:
     `termijnen bewaken`.
   - Bestaande auditregels houden hun oude doel; de audit is append-only (ADR-0012).
-  - Nog niet: de toets of een doel bij de rol past (P6); die komt met de rollen in een zaak.
+  - Een doel moet passen bij een rol (P6; besluiten Q1 en K1 in
+    `besluiten-golden-cases-personen.md`): consulent `onderzoek`, `besluit voorbereiden` en
+    `persoon koppelen`; teamleider `termijnen bewaken` en `werk verdelen`; inwoner `eigen zaak
+    volgen`, `melden` en `eigen melding volgen`; de systeemactor alleen `persoon koppelen`. De
+    teamleider koppelt niet. `levering door aanbieder` en `afstemmen met ander domein` passen nu bij
+    geen rol.
+  - Het doel hoort vast bij de use case; de aanvrager stuurt het niet mee (K2). Een geweigerde
+    poging krijgt het doel van de gevraagde use case (Q2).
   - [Q] De beheerscripts (`back-up.sh`, `herstel.sh`) schrijven nog een eigen doel, buiten de
     lijst (`back-up naar …`, `herstel uit …`). Voorstel: een doel voor beheer, in een eigen stap.
-- Golden cases: nog geen eigen golden case; voorstellen in `besluiten-personen-en-doelen.md`,
-  "Golden cases (voorstel)". Een mens schrijft ze. GC-012 en GC-014 toetsen het doel bij oppakken.
-- Code: `apps/api/src/wmo-melding/domain/doel.ts`; het type in `apps/api/src/audit/audittrail.ts`
+- Golden cases: GC-016, GC-017 en GC-018 (doel bij de rol); GC-012 en GC-014 toetsen het doel bij
+  oppakken.
+- Code: `apps/api/src/wmo-melding/domain/doel.ts` en `rol-doel.ts`; het type in
+  `apps/api/src/audit/audittrail.ts`
+
+## R-006 Koppelen van een persoon (voorlopig)
+
+- Bron: eigen productregel [P]. ADR-0024 P1, P2 en P4 (besloten 2026-10-20); besluiten Q5, Q6, K1,
+  K4 en K5 in `besluiten-golden-cases-personen.md` (Matthijs, 2026-10-21). B-001, art. 5.2.9 lid 3
+  en 5: het college stelt het BSN vast, een BSN uit de BRP volstaat [F]; lid 6: zonder BSN in ieder
+  geval achternaam, voornamen, geboortedatum, postcode en huisnummer [F]. B-028, art. 10 [F].
+- Geldig: vanaf 2026-10-21; productregel, geen wettelijke ingangsdatum.
+- Regel:
+  - Eén persoon per BSN per gemeente. Is er een persoon met het ontvangen BSN, dan koppelt het
+    systeem de melding aan die persoon (grond: gelijk BSN). Is er geen, dan maakt het een nieuwe
+    persoon (grond: geen bestaande persoon met dit BSN). Het BSN beslist: een gelijke naam en
+    geboortedatum met een ander BSN is een ander persoon, zonder taak (Q6).
+  - Zonder BSN maakt het systeem een nieuwe persoon met de gegevens van art. 5.2.9 lid 6, elk met
+    herkomst invoer. Heeft een bestaande persoon exact dezelfde achternaam en geboortedatum, dan komt
+    er een taak voor een medewerker (mogelijke dubbele persoon); het adres telt niet mee (Q5). Het
+    systeem koppelt nooit zelf op naam. Een ontbrekend of onbekend BSN volgt dezelfde route; een
+    wettelijke basis claimen we alleen voor "geen BSN toegekend" (K5).
+  - Elk persoonsgegeven heeft een herkomst (DigiD, BRP of invoer). Bij de koppeling staat waarop zij
+    rust, zonder kopie van het BSN. Koppelen werkt bestaande persoonsgegevens niet bij.
+  - De systeemactor koppelt automatisch, met doel `persoon koppelen` (K1). Auditregels, alle met
+    objecttype `persoon`: `raadplegen` voor de BRP-bevraging, `persoon aanmaken` en `koppelen` (K3,
+    K4). Het BSN komt niet in een URL, log of auditregel (P4).
+  - Twee bestaande personen met hetzelfde BSN: niet kiezen en niet samenvoegen (RG3); de database
+    voorkomt het met een unieke index.
+  - [F] Bij het onderzoek stelt het college de identiteit van de cliënt vast met een
+    identiteitsdocument (B-001, art. 2.3.4 lid 1). Een persoon uit invoer is dus nog niet
+    geïdentificeerd; dat hoort bij het onderzoek (V6), niet bij het koppelen.
+- Open vragen:
+  - [Q] Normalisatie van namen bij het vergelijken (V8); nu exact gelijk.
+  - [Q] Wie de taak afhandelt, wat die van de kandidaat ziet, en of het aanmaken van een taak een
+    auditregel krijgt (V7).
+  - [Q] Hoe de auditregel van het koppelen naar de melding verwijst (V9).
+  - [Q] De officiële test-BSN's als bron (V11); tot dan synthetische nummers die de elfproef niet
+    halen [A].
+- Golden cases: GC-019, GC-020, GC-021 en GC-022
+- Code: `apps/api/src/personen/domain/koppelen.ts`
+
+## R-007 Melden door een inwoner (voorlopig)
+
+- Bron: eigen productregel [P]. ADR-0024 P1, P2 en P3; besluit Q3 in
+  `besluiten-golden-cases-personen.md`. B-001, art. 1.1.1: de cliënt is ook degene door of namens
+  wie een melding is gedaan [F]; art. 2.3.2 lid 1: na een melding doet het college onderzoek [F].
+- Geldig: vanaf 2026-10-21; productregel, geen wettelijke ingangsdatum.
+- Regel:
+  - Wie inlogt en meldt, is de melder. Meldt die voor zichzelf, dan heeft die bij de melding de rol
+    `cliënt`. Meldt die namens een ander, dan zijn het twee personen: de melder met de rol `melder
+    namens` en de ander met de rol `cliënt` (P3). Precies één cliënt per melding.
+  - De melding krijgt status `nieuw` en als meldingsdatum de dag van ontvangst (R-001, B4). De
+    hulpvraag hoort bij de melding, niet bij de persoon (P2).
+  - De auditregel heeft handeling `melding indienen`, objecttype `melding`, de melder als actor en
+    doel `melden`.
+  - De inhoud van de melding en het verslag ziet in het portaal alleen de `cliënt` (doel `eigen zaak
+    volgen`); de melder namens krijgt 404 en een auditregel (P3, P6).
+- Open vragen:
+  - [Q] Mag de melder namens de status zien (V1)? Getoetst door de privacy officer; tot dan wacht
+    GC-025.
+  - [Q] Hoe een melder aantoont namens een ander te mogen melden (P3).
+  - [Q] Een opgegeven BSN dat de BRP niet bevestigt (RG10).
+- Golden cases: GC-023, GC-024 en GC-026
+- Code: volgt met ADR-0025

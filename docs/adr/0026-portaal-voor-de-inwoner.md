@@ -1,6 +1,6 @@
 # ADR-0026: Het portaal voor de inwoner: een eigen app en een eigen BFF-proces met de client `portaal`
 
-- Status: voorgesteld
+- Status: besloten
 - Datum: 2026-10-21
 - Beslisser: Matthijs (richting gekozen 2026-10-21: optie A; nog niet besloten)
 

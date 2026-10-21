@@ -51,7 +51,7 @@ export class MeldingOppakken {
     };
 
     const melding = await this.lezer.haal(medewerker.gemeente, id);
-    if (!magBehandelen(medewerker, melding)) return weiger(new MeldingNietGevonden());
+    if (!magBehandelen(medewerker, melding, DOEL)) return weiger(new MeldingNietGevonden());
 
     const uitkomst = pakOp(melding.status);
     if (uitkomst.uitkomst === 'geweigerd') return weiger(new OppakkenNietMogelijk(uitkomst.uitleg));

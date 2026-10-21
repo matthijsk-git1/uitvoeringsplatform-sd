@@ -1,4 +1,4 @@
-# GC-038: Melding op zondag om 23:50, geopend op maandag
+# GC-050: Melding op zondag om 23:50, geopend op maandag
 
 - Regel: R-001
 - Bron: B-007 art. 2:20 en 2:25; B-001 art. 2.3.2 lid 1; B-008 paragraaf 3.4, eerste alinea; besluit B4; vraag 10 (GC-011 nog niet nagekeken)
@@ -14,4 +14,4 @@
   - Bewust geen plangelegenheid en onderzoeksdatum: die zijn bij ontvangst op zondag en op maandag gelijk (2026-11-30 (maandag) en 2027-01-04 (maandag)).
   - 23:50 Nederlandse tijd is 22:50 UTC op dezelfde dag. Deze case vangt dus geen tijdzonefout; dat doet GC-036.
   - Nog nagaan (vraag 10): dekt GC-011 ontvangst buiten kantoortijd al? Zo ja, dan vervalt GC-038 en verhuist verwachting 3 naar GC-011.
-- Opgesteld door / datum:
+- Opgesteld door / datum: Matthijs / 2026-10-21

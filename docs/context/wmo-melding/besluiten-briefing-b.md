@@ -7,7 +7,7 @@ Besloten door Matthijs op 2026-10-21 (woensdag). Peildatum: 2026-10-21 (woensdag
 | Regel-ID (voorlopig) | Inhoud | Soort | Cases |
 | --- | --- | --- | --- |
 | R-001 (aanvulling) | De zeven dagen voor het persoonlijk plan tellen als de onderzoekstermijn: meldingsdatum is dag 0, de Algemene termijnenwet geldt. De datum heet "einde wettelijke plangelegenheid", niet "uiterste datum". | wet (lezing) | GC-027, GC-028, GC-029, GC-030, GC-034, GC-035, GC-036, GC-037, GC-031, GC-032 |
-| R-001 (aanvulling) | Het exacte ontvangsttijdstip van een melding wordt bewaard en verandert niet door latere handelingen. | eigen productregel [P] | GC-038 |
+| R-001 (aanvulling) | Het exacte ontvangsttijdstip van een melding wordt bewaard en verandert niet door latere handelingen. | eigen productregel [P] | GC-050 |
 | R-005 (aanvulling) | Nieuw doel `melding ontvangen`, voor het vastleggen en bevestigen van een melding. Grondslag: B-001 art. 2.3.2 lid 1. | eigen productregel [P] | GC-027 |
 | R-VB1 | De ontvangstbevestiging noemt de uiterste onderzoeksdatum, de plangelegenheid ("in elk geval tot en met") en gratis cliëntondersteuning. Ze staat officieel in het portaal; de e-mail is alleen een kennisgeving, binnen 48 klokuren. | eigen productregel [P] binnen B-007 art. 2:8 en 2:10 | GC-027 |
 | R-VB2 | Een vraag die alleen gaat over een algemene voorziening, is een contactmoment: geen termijn, niet in de werkvoorraad. Een anonieme vraag blijft anoniem; een bekende inwoner mag gekoppeld worden. | eigen productregel [P] | GC-033, GC-034, GC-035 |
@@ -24,7 +24,7 @@ Besloten door Matthijs op 2026-10-21 (woensdag). Peildatum: 2026-10-21 (woensdag
 7. **Auditdoel:** nieuw doel `melding ontvangen` (R-005).
 8. **Inhoud bevestiging:** overgenomen uit flows stap 1, met "in elk geval tot en met" voor de plandatum (R-VB1).
 9. **Melding eerst ten onrechte contactmoment:** de wettelijke datum blijft; een later plan wordt toch aangenomen (via R-VB3).
-10. **GC-011:** nog niet nagekeken. GC-038 blijft tot dat gebeurd is.
+10. **GC-011:** nog niet nagekeken. GC-050 blijft tot dat gebeurd is.
 
 ## Nummering
 
@@ -43,4 +43,4 @@ De cases zijn omgenummerd van het voorlopige briefingnummer naar het GC-nummer.
 | GC-035 | B-6b | `GC-035-informatievraag-daarna-melding.md` |
 | GC-036 | B-8 | `GC-036-melding-na-middernacht-utc.md` |
 | GC-037 | B-9 | `GC-037-persoonlijk-plan-na-dag-7.md` |
-| GC-038 | B-7 | `GC-038-melding-zondag-2350-geopend-maandag.md` |
+| GC-050 | B-7 | `GC-050-melding-zondag-2350-geopend-maandag.md` |

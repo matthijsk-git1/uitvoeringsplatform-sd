@@ -26,9 +26,9 @@ export const deBrowser = (): Promise<Browser> =>
     args: vertrouwd ? [`--ignore-certificate-errors-spki-list=${vertrouwd}`] : [],
   }));
 
-// De werkplek moet werken onder de securityheaders van nginx (dreigingsmodel M3); vite preview
-// zet dezelfde (apps/werkplek/vite.config.ts). Elke schending van de CSP op de werkplek wordt
-// vastgelegd en laat het scenario falen (LES-0006). Het Keycloak-formulier valt erbuiten.
+// De werkplek en het portaal moeten werken onder de securityheaders van nginx (dreigingsmodel M3);
+// vite preview zet dezelfde (apps/*/vite.config.ts). Elke schending van de CSP op de werkplek of het
+// portaal wordt vastgelegd en laat het scenario falen (LES-0006). Het Keycloak-formulier valt erbuiten.
 const schendingen: string[] = [];
 
 // Met BROWSER_SPOREN=<map> legt elke context een Playwright-trace vast (schermen, DOM, netwerk).
@@ -37,16 +37,18 @@ const schendingen: string[] = [];
 const sporenMap = process.env['BROWSER_SPOREN'];
 let openSporen: BrowserContext[] = [];
 
-/** Een nieuwe browsercontext die schendingen van de CSP op de werkplek vastlegt. */
+/** Een nieuwe browsercontext die schendingen van de CSP op de werkplek en het portaal vastlegt. */
 export async function nieuweContext(): Promise<BrowserContext> {
   const context = await (await deBrowser()).newContext();
   if (sporenMap) {
     await context.tracing.start({ screenshots: true, snapshots: true });
     openSporen.push(context);
   }
-  const origin = new URL(omgeving('WERKPLEK_URL')).origin;
+  const origins = [omgeving('WERKPLEK_URL'), process.env['PORTAAL_URL']]
+    .filter((url): url is string => Boolean(url))
+    .map((url) => new URL(url).origin);
   await context.exposeBinding('meldCspSchending', ({ page }, melding: string) => {
-    if (new URL(page.url()).origin === origin) schendingen.push(`${page.url()}: ${melding}`);
+    if (origins.includes(new URL(page.url()).origin)) schendingen.push(`${page.url()}: ${melding}`);
   });
   await context.addInitScript(
     `document.addEventListener('securitypolicyviolation', (e) => window.meldCspSchending(` +
@@ -100,6 +102,19 @@ export async function logIn(context: BrowserContext, consulent: string): Promise
   await pagina.getByRole('link', { name: `Inloggen bij ${weergavenaam(gemeente)}` }).click();
   await pagina.locator('#username').fill(gebruikersnaam(consulent));
   await pagina.locator('#password').fill(await wachtwoord(gemeente, gebruikersnaam(consulent)));
+  await pagina.locator('#kc-login').click();
+  await pagina.getByRole('button', { name: 'Uitloggen' }).waitFor();
+  return pagina;
+}
+
+/** Logt een inwoner in via het startscherm van het portaal (ADR-0026) en het Keycloak-formulier. */
+export async function logInInHetPortaal(context: BrowserContext, inwoner: string): Promise<Page> {
+  const pagina = await context.newPage();
+  const gemeente = gemeenteVan(inwoner);
+  await pagina.goto(new URL('/', omgeving('PORTAAL_URL')).href);
+  await pagina.getByRole('link', { name: `Inloggen bij ${weergavenaam(gemeente)}` }).click();
+  await pagina.locator('#username').fill(gebruikersnaam(inwoner));
+  await pagina.locator('#password').fill(await wachtwoord(gemeente, gebruikersnaam(inwoner)));
   await pagina.locator('#kc-login').click();
   await pagina.getByRole('button', { name: 'Uitloggen' }).waitFor();
   return pagina;

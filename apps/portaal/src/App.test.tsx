@@ -1,0 +1,293 @@
+import { cleanup, fireEvent, render, screen, within } from '@testing-library/react';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { App } from './App';
+
+// Een nep-BFF: per methode en pad een antwoord. Alles gaat via de BFF van het portaal (ADR-0026);
+// het portaal ziet nooit een token of een BSN.
+type Route = (init?: RequestInit) => { status: number; lichaam?: unknown };
+let routes: Record<string, Route>;
+let verzoeken: { methode: string; pad: string; headers: Headers; lichaam?: string }[];
+
+beforeEach(() => {
+  verzoeken = [];
+  routes = {
+    'GET /auth/ik': () => ({ status: 401 }),
+    'GET /auth/gemeenten': () => ({
+      status: 200,
+      lichaam: [
+        { id: 'vlietdorp', naam: 'Vlietdorp' },
+        { id: 'heuvelstad', naam: 'Heuvelstad' },
+      ],
+    }),
+  };
+  vi.stubGlobal('fetch', async (pad: string, init?: RequestInit) => {
+    const methode = init?.method ?? 'GET';
+    verzoeken.push({
+      methode,
+      pad,
+      headers: new Headers(init?.headers),
+      ...(typeof init?.body === 'string' ? { lichaam: init.body } : {}),
+    });
+    const route = routes[`${methode} ${pad.split('?')[0]}`];
+    if (!route) return new Response(null, { status: 404 });
+    const { status, lichaam } = route(init);
+    return new Response(lichaam === undefined ? null : JSON.stringify(lichaam), {
+      status,
+      headers: { 'content-type': 'application/json' },
+    });
+  });
+  window.history.replaceState({}, '', '/');
+});
+
+afterEach(() => {
+  cleanup();
+  vi.unstubAllGlobals();
+});
+
+const ingelogd = () => {
+  routes['GET /auth/ik'] = () => ({ status: 200, lichaam: { gemeente: 'vlietdorp', rollen: ['inwoner'] } });
+};
+
+const sam = {
+  voornamen: 'Sam',
+  achternaam: 'Jansen',
+  geboortedatum: '1985-02-14',
+  adres: { straat: 'Voorbeeldstraat', huisnummer: '7', postcode: '0000 ZZ', woonplaats: 'Vlietdorp' },
+  herkomst: 'brp',
+};
+
+const ingediend = {
+  id: 'M-1',
+  domein: 'wmo',
+  status: 'nieuw',
+  meldingsdatum: '2026-11-07',
+  bevestiging: {
+    regel: 'R-008',
+    meldingsdatum: '2026-11-07',
+    onderzoek: {
+      einddatum: '2026-12-21',
+      uitleg:
+        'Het onderzoek moet uiterlijk op 21 december 2026 klaar zijn: zes weken na de melding van 7 november 2026 valt op een zaterdag, daarom schuift het einde naar de eerstvolgende werkdag (Wmo 2015, art. 2.3.2; Algemene termijnenwet, art. 1).',
+    },
+    persoonlijkPlan: {
+      dagenNaMelding: 7,
+      uitleg:
+        'U kunt binnen 7 dagen na uw melding een persoonlijk plan indienen. Dat plan wordt bij het onderzoek betrokken (Wmo 2015, art. 2.3.2 lid 2).',
+    },
+    cliëntondersteuning: {
+      uitleg:
+        'U en uw mantelzorger kunnen gratis hulp krijgen van een cliëntondersteuner (Wmo 2015, art. 2.3.2 lid 3).',
+    },
+    bronnen: ['B-001', 'B-006'],
+  },
+};
+
+describe('startscherm (niet ingelogd)', () => {
+  it('toont de gemeenten als links naar het inloggen bij die gemeente', async () => {
+    render(<App />);
+
+    const links = await screen.findAllByRole('link', { name: /^Inloggen bij / });
+    expect(links.map((l) => l.getAttribute('href'))).toEqual(['/auth/inloggen/vlietdorp', '/auth/inloggen/heuvelstad']);
+    expect(screen.queryByRole('button', { name: 'Uitloggen' })).toBeNull();
+  });
+
+  it('na een geweigerde inlog (geen inwoner): een eigen melding', async () => {
+    window.history.replaceState({}, '', '/?inloggen=geweigerd');
+    render(<App />);
+
+    expect((await screen.findByRole('status')).textContent).toContain('Het portaal is voor inwoners');
+  });
+
+  it('na een mislukte inlog: een melding', async () => {
+    window.history.replaceState({}, '', '/?inloggen=mislukt');
+    render(<App />);
+
+    expect((await screen.findByRole('status')).textContent).toContain('Inloggen is niet gelukt');
+  });
+});
+
+describe('melden (P1) en de ontvangstbevestiging (P2)', () => {
+  beforeEach(() => {
+    ingelogd();
+    window.history.replaceState({}, '', '/melden');
+    routes['GET /api/portaal/mijn-gegevens'] = () => ({ status: 200, lichaam: sam });
+    routes['POST /api/portaal/meldingen'] = () => ({ status: 201, lichaam: ingediend });
+  });
+
+  const volgende = () => fireEvent.click(screen.getByRole('button', { name: 'Volgende stap' }));
+
+  it('stap 1: de eigen gegevens uit de BRP, met de herkomst en waarom, niet te wijzigen', async () => {
+    render(<App />);
+
+    expect(await screen.findByText('Sam Jansen')).toBeTruthy();
+    expect(screen.getByText('Stap 1 van 3')).toBeTruthy();
+    expect(screen.getByRole('heading', { level: 1 }).textContent).toBe('Uw gegevens');
+    expect(screen.getByText(/komen uit de Basisregistratie Personen/).textContent).toContain('niet wijzigen');
+    expect(screen.getByText('14 februari 1985')).toBeTruthy();
+    expect(screen.getByText('Voorbeeldstraat 7, 0000 ZZ Vlietdorp')).toBeTruthy();
+    expect(screen.queryByRole('textbox')).toBeNull();
+  });
+
+  it('een lege hulpvraag: een foutmelding bij het veld, en geen volgende stap', async () => {
+    render(<App />);
+    await screen.findByText('Sam Jansen');
+    volgende();
+
+    volgende();
+
+    const veld = screen.getByRole('textbox', { name: 'Waar heeft u hulp bij nodig?' });
+    expect(veld.getAttribute('aria-invalid')).toBe('true');
+    expect(veld.getAttribute('aria-describedby')).toContain('hulpvraag-fout');
+    expect(screen.getByText('Beschrijf waar u hulp bij nodig heeft.')).toBeTruthy();
+    expect(screen.getByText('Stap 2 van 3')).toBeTruthy();
+  });
+
+  it('nakijken, wijzigen en versturen: een melding voor zichzelf, met de CSRF-header en zonder BSN', async () => {
+    render(<App />);
+    await screen.findByText('Sam Jansen');
+    volgende();
+    fireEvent.change(screen.getByRole('textbox'), { target: { value: 'Synthetisch: hulp bij het huishouden' } });
+    volgende();
+
+    expect(screen.getByText('Stap 3 van 3')).toBeTruthy();
+    expect(screen.getByText('Synthetisch: hulp bij het huishouden')).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: 'Wijzigen uw hulpvraag' }));
+    fireEvent.change(screen.getByRole('textbox'), { target: { value: '  Synthetisch: hulp bij het koken  ' } });
+    volgende();
+    expect(screen.getByText('Synthetisch: hulp bij het koken')).toBeTruthy();
+
+    fireEvent.click(screen.getByRole('button', { name: 'Melding versturen' }));
+
+    expect(await screen.findByRole('heading', { name: 'Uw melding is ontvangen' })).toBeTruthy();
+    const post = verzoeken.find((v) => v.methode === 'POST');
+    expect(post?.pad).toBe('/api/portaal/meldingen');
+    expect(post?.headers.get('X-Werkplek')).toBe('1');
+    expect(JSON.parse(post?.lichaam ?? '')).toEqual({
+      hulpvraag: 'Synthetisch: hulp bij het koken',
+      melding: { voor: 'zichzelf' },
+    });
+    expect(post?.lichaam).not.toMatch(/\d{9}/);
+  });
+
+  it('de bevestiging: meldingsdatum, uiterste datum, persoonlijk plan en cliëntondersteuning (R-008)', async () => {
+    render(<App />);
+    await screen.findByText('Sam Jansen');
+    volgende();
+    fireEvent.change(screen.getByRole('textbox'), { target: { value: 'Synthetisch' } });
+    volgende();
+    fireEvent.click(screen.getByRole('button', { name: 'Melding versturen' }));
+    await screen.findByRole('heading', { name: 'Uw melding is ontvangen' });
+
+    expect(screen.getByText('7 november 2026')).toBeTruthy();
+    expect(screen.getByText('21 december 2026')).toBeTruthy();
+    expect(screen.getByText(/binnen 7 dagen na uw melding een persoonlijk plan/)).toBeTruthy();
+    expect(screen.getByText(/U en uw mantelzorger kunnen gratis hulp/)).toBeTruthy();
+    expect(screen.getByRole('link', { name: 'Bekijk uw melding' }).getAttribute('href')).toBe('/meldingen/M-1');
+  });
+
+  it('lukt versturen niet, dan een melding en blijft het antwoord staan', async () => {
+    routes['POST /api/portaal/meldingen'] = () => ({ status: 422 });
+    render(<App />);
+    await screen.findByText('Sam Jansen');
+    volgende();
+    fireEvent.change(screen.getByRole('textbox'), { target: { value: 'Synthetisch' } });
+    volgende();
+    fireEvent.click(screen.getByRole('button', { name: 'Melding versturen' }));
+
+    expect((await screen.findByRole('alert')).textContent).toContain('kon niet worden verstuurd');
+    expect(screen.getByText('Synthetisch')).toBeTruthy();
+  });
+
+  it('kent de BRP de inwoner niet, dan geen melding via het portaal', async () => {
+    routes['GET /api/portaal/mijn-gegevens'] = () => ({ status: 404 });
+    render(<App />);
+
+    expect((await screen.findByRole('alert')).textContent).toContain('niet gevonden in de Basisregistratie');
+    expect(screen.queryByRole('button', { name: 'Volgende stap' })).toBeNull();
+  });
+});
+
+describe('mijn zaken (P3)', () => {
+  beforeEach(() => ingelogd());
+
+  it('de eigen meldingen met status en uiterste datum, en een link naar melden', async () => {
+    routes['GET /api/portaal/meldingen'] = () => ({
+      status: 200,
+      lichaam: [
+        {
+          id: 'M-2',
+          meldingsdatum: '2026-11-07',
+          status: 'nieuw',
+          onderzoekstermijn: { einddatum: '2026-12-21', uitleg: 'x' },
+        },
+        {
+          id: 'M-1',
+          meldingsdatum: '2026-10-20',
+          status: 'in behandeling',
+          onderzoekstermijn: { einddatum: '2026-12-01', uitleg: 'y' },
+        },
+      ],
+    });
+    render(<App />);
+
+    const lijst = await screen.findByRole('list', { name: 'Uw meldingen' });
+    const links = within(lijst).getAllByRole('link');
+    expect(links.map((l) => [l.textContent, l.getAttribute('href')])).toEqual([
+      ['Melding van 7 november 2026', '/meldingen/M-2'],
+      ['Melding van 20 oktober 2026', '/meldingen/M-1'],
+    ]);
+    expect(within(lijst).getByText('in behandeling')).toBeTruthy();
+    expect(within(lijst).getByText('1 december 2026')).toBeTruthy();
+    expect(screen.getByRole('link', { name: 'Een nieuwe melding doen' }).getAttribute('href')).toBe('/melden');
+  });
+
+  it('nog geen meldingen', async () => {
+    routes['GET /api/portaal/meldingen'] = () => ({ status: 200, lichaam: [] });
+    render(<App />);
+
+    expect(await screen.findByText('U heeft nog geen meldingen.')).toBeTruthy();
+  });
+
+  it('één melding: status, termijn met uitleg, hulpvraag en het verslag', async () => {
+    window.history.replaceState({}, '', '/meldingen/M-1');
+    routes['GET /api/portaal/meldingen/M-1'] = () => ({
+      status: 200,
+      lichaam: {
+        id: 'M-1',
+        meldingsdatum: '2026-10-20',
+        status: 'in behandeling',
+        onderzoekstermijn: {
+          einddatum: '2026-12-01',
+          uitleg: 'Het onderzoek moet uiterlijk op 1 december 2026 klaar zijn.',
+        },
+        hulpvraag: 'Synthetische hulpvraag',
+        verslagen: ['VERSLAG-1: synthetisch verslag'],
+      },
+    });
+    render(<App />);
+
+    expect(await screen.findByRole('heading', { name: 'Melding van 20 oktober 2026' })).toBeTruthy();
+    expect(screen.getByText('Het onderzoek moet uiterlijk op 1 december 2026 klaar zijn.')).toBeTruthy();
+    expect(screen.getByText('Synthetische hulpvraag')).toBeTruthy();
+    expect(screen.getByText('VERSLAG-1: synthetisch verslag')).toBeTruthy();
+  });
+
+  it('een melding die niet van u is of niet bestaat: niet gevonden', async () => {
+    window.history.replaceState({}, '', '/meldingen/M-9');
+    render(<App />);
+
+    expect((await screen.findByRole('alert')).textContent).toBe('Deze melding is niet gevonden.');
+  });
+
+  it('uitloggen: met de CSRF-header, daarna naar de uitlog-URL van de realm', async () => {
+    routes['GET /api/portaal/meldingen'] = () => ({ status: 200, lichaam: [] });
+    routes['POST /auth/uitloggen'] = () => ({ status: 200, lichaam: { uitlogUrl: 'http://kc/logout' } });
+    const navigeer = vi.fn();
+    render(<App navigeer={navigeer} />);
+
+    fireEvent.click(await screen.findByRole('button', { name: 'Uitloggen' }));
+
+    await vi.waitFor(() => expect(navigeer).toHaveBeenCalledWith('http://kc/logout'));
+    expect(verzoeken.find((v) => v.pad === '/auth/uitloggen')?.headers.get('X-Werkplek')).toBe('1');
+  });
+});

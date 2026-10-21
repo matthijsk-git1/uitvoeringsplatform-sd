@@ -53,9 +53,10 @@ TypeScript strict; geen `any` zonder reden in een commentaar.
 - `pnpm infra:up` / `pnpm infra:down`: lokale omgeving starten en weggooien
 - `pnpm lokaal`: alles lokaal met één commando (`scripts/lokaal.sh`). Maakt zo nodig `.env`
   met willekeurige wachtwoorden, start de infra, migreert, laadt synthetische demomeldingen
-  (`DEMO-*`, zonder persoonsgegevens), zet per start een vers client-secret en vers
-  wachtwoord per testgebruiker in Keycloak (alleen in het geheugen en in de terminal), en
-  start API, BFF en werkplek. Vereist Docker, jq, openssl en de poorten 3000, 3001 en 5173
+  (`DEMO-*`, zonder persoonsgegevens), zet per start een vers secret voor de clients `werkplek` en
+  `portaal` en een vers wachtwoord per testgebruiker in Keycloak (alleen in het geheugen en in de
+  terminal), en start API, BFF en werkplek (5173), en de BFF van het portaal (3002) en het portaal
+  (5174, ADR-0026). Vereist Docker, jq, openssl en de poorten 3000, 3001, 3002, 5173 en 5174
 - `pnpm cluster:op`: lokaal kind-cluster van niets tot werkend platform (ADR-0021, ADR-0022,
   ADR-0023): registry, images bouwen, SBOM en scan, CA en certificaten, wegwerpsecrets, Flux
   vanaf een OCI-artefact van `infra/` in twee delen (eerst het fundament met Keycloak), keyless
@@ -105,11 +106,13 @@ TypeScript strict; geen `any` zonder reden in een commentaar.
 - `pnpm controle:omgeving`: start postgres en Keycloak met wegwerpwachtwoorden, controleert
   gezondheid en de scheiding tussen gemeenten, draait de migraties en de integratietests van de
   API, start de gebouwde API en voert de specificaties uit (Cucumber en Serenity/JS,
-  ADR-0016), zet per realm een wegwerpsecret voor de client `werkplek` en start de BFF
-  (ADR-0018), voert de specificaties nog eens uit via de werkplek in Chromium onder de
+  ADR-0016), zet per realm een wegwerpsecret voor de clients `werkplek` en `portaal` en start de
+  BFF (ADR-0018), voert de specificaties nog eens uit via de werkplek in Chromium onder de
   securityheaders van nginx (browserdriver; elke CSP-schending faalt, LES-0006;
-  ADR-0006), controleert de toegankelijkheid van de werkplek met axe (WCAG A en AA), en ruimt op (CI-job `omgeving`; vereist Docker, jq, `pnpm install` en poort 5173
-  vrij)
+  ADR-0006), controleert de toegankelijkheid van de werkplek met axe (WCAG A en AA), start de BFF
+  van het portaal en het portaal en controleert dat met axe op elk scherm, op telefoon- en
+  laptopformaat, zonder horizontaal scrollen (ADR-0026), en ruimt op (CI-job `omgeving`; vereist
+  Docker, jq, `pnpm install` en de poorten 5173 en 5174 vrij)
 - `BROWSER_SPOREN=<map>` bij de specificaties via de browser en bij axe: bij een fout een
   Playwright-trace (zip) en een schermafdruk per pagina in die map; in CI een artefact als de job
   `omgeving` of `cluster` faalt
@@ -174,6 +177,11 @@ TypeScript strict; geen `any` zonder reden in een commentaar.
   `localhost:5173` (de redirect-URI in Keycloak); zet `/auth` en `/api` door naar de BFF op
   `127.0.0.1:3001` (`BFF_PORT`). Lokaal draaien: `pnpm infra:up`, migreren, API en BFF starten
   (secrets van de client `werkplek` in `.env`), dan de devserver
+- `pnpm --filter @uitvoeringsplatform/portaal dev`: portaal van de inwoner (ADR-0026) in de
+  Vite-devserver op `localhost:5174` (de redirect-URI van de client `portaal`); zet `/auth` en `/api`
+  door naar de BFF van het portaal op `127.0.0.1:3002` (`BFF_PORT`, met `BFF_APP=portaal`).
+  Schermen: start, mijn zaken (`/`), melden in drie stappen met de ontvangstbevestiging (`/melden`)
+  en één eigen melding (`/meldingen/:id`); alleen voor zichzelf melden. Het cluster volgt later
 - Dependencies toevoegen met pnpm 12.11.2 zelf, niet via de versiewissel (LES-0002)
 
 ## Bekende valkuilen

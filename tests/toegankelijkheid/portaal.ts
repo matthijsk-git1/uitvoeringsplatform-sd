@@ -1,0 +1,115 @@
+import { AxeBuilder } from '@axe-core/playwright';
+import type { Page } from 'playwright';
+import { legVast, omgeving } from '../drivers/context.ts';
+import {
+  bewaarSporen,
+  cspSchendingen,
+  logInInHetPortaal,
+  nieuweContext,
+  sluitBrowser,
+} from '../drivers/browser/werk-via-de-browser.ts';
+
+// Toegankelijkheid van het portaal (ADR-0026): axe op elk scherm en elke toestand, met de regels
+// voor WCAG 2.0, 2.1 en 2.2 op niveau A en AA, op het formaat van een telefoon (lo-fi: telefoon eerst)
+// en van een laptop. Elke overtreding en elke schending van de CSP laat de check falen (LES-0006).
+// Een automatische check vindt maar een deel van de problemen; handmatig toetsen blijft nodig. Het
+// Keycloak-formulier valt erbuiten. Draait in de omgevingstest, met het portaal in vite preview.
+// Sam is een synthetische testinwoner van Vlietdorp (ADR-0025); elke run maakt een nieuwe melding.
+
+const NORMEN = ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa'];
+const FORMATEN = [
+  { naam: 'telefoon', breedte: 375, hoogte: 812 },
+  { naam: 'laptop', breedte: 1280, hoogte: 800 },
+];
+
+const url = (pad: string): string => new URL(pad, omgeving('PORTAAL_URL')).href;
+let overtredingen = 0;
+
+async function controleer(pagina: Page, naam: string): Promise<void> {
+  for (const formaat of FORMATEN) {
+    await pagina.setViewportSize({ width: formaat.breedte, height: formaat.hoogte });
+    const { violations } = await new AxeBuilder({ page: pagina }).withTags(NORMEN).analyze();
+    // Geen horizontaal scrollen op een smal scherm (WCAG 1.4.10, reflow).
+    // Als tekst: de tests hebben geen DOM-typen; de browser voert het uit.
+    const teBreed = (await pagina.evaluate('document.documentElement.scrollWidth > window.innerWidth')) === true;
+    if (violations.length === 0 && !teBreed) {
+      console.log(`ok: ${naam} (${formaat.naam})`);
+      continue;
+    }
+    overtredingen += violations.length + (teBreed ? 1 : 0);
+    console.log(
+      `FOUT: ${naam} (${formaat.naam}): ${violations.length} overtreding(en)${teBreed ? ', breder dan het scherm' : ''}`,
+    );
+    for (const v of violations) {
+      console.log(`  - ${v.id} (${v.impact ?? 'onbekend'}): ${v.help}`);
+      for (const n of v.nodes) console.log(`      ${n.target.join(' ')}`);
+    }
+  }
+}
+
+let schendingen: string[];
+let mislukt = true;
+try {
+  legVast('Sam', 'Vlietdorp');
+
+  const anoniem = await (await nieuweContext()).newPage();
+  await anoniem.goto(url('/'));
+  await anoniem
+    .getByRole('link', { name: /^Inloggen bij / })
+    .first()
+    .waitFor();
+  await controleer(anoniem, 'startscherm');
+  await anoniem.goto(url('/?inloggen=geweigerd'));
+  await anoniem.getByText('Het portaal is voor inwoners').waitFor();
+  await controleer(anoniem, 'startscherm na een geweigerde inlog');
+
+  const pagina = await logInInHetPortaal(await nieuweContext(), 'Sam');
+  await pagina.getByRole('heading', { name: 'Mijn zaken' }).waitFor();
+  await pagina.getByText(/Bezig met laden/).waitFor({ state: 'detached' });
+  await controleer(pagina, 'mijn zaken');
+
+  await pagina.getByRole('link', { name: 'Een nieuwe melding doen' }).click();
+  await pagina.getByText('Stap 1 van 3').waitFor();
+  await pagina.getByText('Sam Jansen').waitFor();
+  await controleer(pagina, 'melden, stap 1: uw gegevens');
+
+  await pagina.getByRole('button', { name: 'Volgende stap' }).click();
+  await pagina.getByText('Stap 2 van 3').waitFor();
+  await controleer(pagina, 'melden, stap 2: uw hulpvraag');
+  await pagina.getByRole('button', { name: 'Volgende stap' }).click();
+  await pagina.getByText('Beschrijf waar u hulp bij nodig heeft.').waitFor();
+  await controleer(pagina, 'melden, stap 2 met een foutmelding');
+
+  await pagina
+    .getByRole('textbox', { name: 'Waar heeft u hulp bij nodig?' })
+    .fill('Synthetische hulpvraag voor de toegankelijkheidscheck');
+  await pagina.getByRole('button', { name: 'Volgende stap' }).click();
+  await pagina.getByText('Stap 3 van 3').waitFor();
+  await controleer(pagina, 'melden, stap 3: nakijken');
+
+  await pagina.getByRole('button', { name: 'Melding versturen' }).click();
+  await pagina.getByRole('heading', { name: 'Uw melding is ontvangen' }).waitFor();
+  await controleer(pagina, 'ontvangstbevestiging');
+
+  await pagina.getByRole('link', { name: 'Bekijk uw melding' }).click();
+  await pagina.getByRole('heading', { name: /^Melding van / }).waitFor();
+  await controleer(pagina, 'een eigen melding');
+
+  await pagina.goto(url('/meldingen/bestaat-niet'));
+  await pagina.getByRole('alert').waitFor();
+  await controleer(pagina, 'melding niet gevonden');
+  mislukt = false;
+} finally {
+  schendingen = cspSchendingen();
+  await bewaarSporen('toegankelijkheid-portaal', mislukt || overtredingen > 0 || schendingen.length > 0);
+  await sluitBrowser();
+}
+
+for (const schending of schendingen) console.log(`FOUT: schending van de CSP: ${schending}`);
+overtredingen += schendingen.length;
+
+if (overtredingen > 0) {
+  console.log(`Toegankelijkheid portaal: ${overtredingen} overtreding(en) gevonden.`);
+  process.exit(1);
+}
+console.log('Toegankelijkheid portaal: geen overtredingen van WCAG A/AA gevonden door axe.');

@@ -63,6 +63,17 @@ realm '"bruteForceProtected": false,' ""
 geval "brute-forcebescherming uit" fout "bruteForceProtected staat niet aan" node scripts/ci/controleer-realms.mjs
 realm '"permanentLockout": true,' ""
 geval "permanent blokkeren" fout "permanentLockout hoort uit te staan" node scripts/ci/controleer-realms.mjs
+inwoner() { realm "\"users\": [{\"username\": \"proef\", \"realmRoles\": $1, \"attributes\": {\"bsn\": $2}}]," ""; }
+inwoner '["inwoner"]' '["111111111"]'
+geval "inwoner met een synthetisch nummer" ok "" node scripts/ci/controleer-realms.mjs
+inwoner '["inwoner", "consulent"]' '["111111111"]'
+geval "inwoner en medewerker" fout "is inwoner en medewerker" node scripts/ci/controleer-realms.mjs
+inwoner '["consulent"]' '["111111111"]'
+geval "BSN bij een medewerker" fout "heeft een BSN maar is geen inwoner" node scripts/ci/controleer-realms.mjs
+inwoner '["inwoner"]' '[]'
+geval "inwoner zonder BSN" fout "heeft niet precies één BSN" node scripts/ci/controleer-realms.mjs
+inwoner '["inwoner"]' '["123456782"]'
+geval "nummer dat de elfproef haalt" fout "een echt BSN kan zijn" node scripts/ci/controleer-realms.mjs
 
 echo "== Images in infra/k8s gelijk aan compose (ADR-0021, ADR-0023)"
 images() { # image in infra/compose, image in infra/kind/x, image in base, image in een overlay

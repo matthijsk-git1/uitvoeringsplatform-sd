@@ -57,6 +57,9 @@ export class RollenGuard implements CanActivate {
       context.getHandler(),
       context.getClass(),
     ]);
+    // Een inwoner hoort alleen op de routes van het portaal (ADR-0025): de use cases van de werkplek
+    // schrijven een medewerker als actor.
+    if (inUseCase === true && gebruiker.rollen.includes('inwoner')) throw new ForbiddenException();
     if (inUseCase === true) return true;
     if (!vereist || vereist.length === 0 || !vereist.some((rol) => gebruiker.rollen.includes(rol))) {
       throw new ForbiddenException();

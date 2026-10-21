@@ -109,6 +109,20 @@ describe('guards', () => {
     expect((await vraag('/test/toegang-in-use-case', token)).status).toBe(200);
   });
 
+  it('een inwoner op een route met @ToegangInUseCase: 403, die routes zijn voor de werkplek (ADR-0025)', async () => {
+    const token = await maakToken(sleutels, { realm: 'vlietdorp', rollen: ['inwoner'], bsn: '111111111' });
+
+    expect((await vraag('/test/toegang-in-use-case', token)).status).toBe(403);
+  });
+
+  it('een inwoner op GET /ik: 403, zonder het BSN in het antwoord', async () => {
+    const token = await maakToken(sleutels, { realm: 'vlietdorp', rollen: ['inwoner'], bsn: '111111111' });
+    const antwoord = await vraag('/ik', token);
+
+    expect(antwoord.status).toBe(403);
+    expect(await antwoord.text()).not.toContain('111111111');
+  });
+
   it('een route met @ToegangInUseCase zonder token: 401', async () => {
     expect((await vraag('/test/toegang-in-use-case')).status).toBe(401);
   });

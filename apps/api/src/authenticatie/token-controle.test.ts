@@ -27,6 +27,44 @@ beforeAll(async () => {
 const bearer = (token: string) => `Bearer ${token}`;
 
 describe('TokenControle', () => {
+  it('een inwoner krijgt het BSN uit de claim bsn (gesimuleerde DigiD, ADR-0025)', async () => {
+    const token = await maakToken(sleutels, {
+      realm: 'vlietdorp',
+      rollen: ['inwoner'],
+      sub: 'u-sam',
+      bsn: '111111111',
+    });
+
+    expect(await controle.controleer(bearer(token))).toEqual({
+      id: 'u-sam',
+      gemeente: 'vlietdorp',
+      rollen: ['inwoner'],
+      bsn: '111111111',
+    });
+  });
+
+  it.each([
+    ['zonder claim bsn', undefined],
+    ['met een BSN van acht cijfers', '11111111'],
+    ['met een BSN als getal', 111111111],
+  ])('weigert een inwoner %s', async (_omschrijving, bsn) => {
+    const token = await maakToken(sleutels, { realm: 'vlietdorp', rollen: ['inwoner'], bsn });
+
+    await expect(controle.controleer(bearer(token))).rejects.toBeInstanceOf(NietGeauthenticeerd);
+  });
+
+  it.each([['consulent'], ['teamleider']])('weigert een token met inwoner en %s (ADR-0025)', async (rol) => {
+    const token = await maakToken(sleutels, { realm: 'vlietdorp', rollen: ['inwoner', rol], bsn: '111111111' });
+
+    await expect(controle.controleer(bearer(token))).rejects.toBeInstanceOf(NietGeauthenticeerd);
+  });
+
+  it('een medewerker krijgt nooit een BSN, ook niet als het token er een heeft', async () => {
+    const token = await maakToken(sleutels, { realm: 'vlietdorp', rollen: ['consulent'], bsn: '111111111' });
+
+    expect(await controle.controleer(bearer(token))).not.toHaveProperty('bsn');
+  });
+
   it('een geldig token van de Vlietdorp-realm geeft gemeente vlietdorp met de rollen', async () => {
     const token = await maakToken(sleutels, { realm: 'vlietdorp', rollen: ['consulent'], sub: 'u-fatima' });
 

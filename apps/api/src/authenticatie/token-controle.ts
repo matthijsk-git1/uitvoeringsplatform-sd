@@ -1,13 +1,22 @@
 import { createRemoteJWKSet, decodeJwt, type JWTVerifyGetKey, jwtVerify } from 'jose';
 import type { GemeenteId } from '../gemeente/gemeente.js';
+import { type Bsn, parseBsn } from '../personen/domain/koppelen.js';
 import type { AuthenticatieConfiguratie } from './configuratie.js';
 
-/** De geauthenticeerde gebruiker. Alleen interne ID's, geen persoonsgegevens. */
+/** De geauthenticeerde gebruiker. Alleen interne ID's, geen persoonsgegevens; het BSN alleen bij een inwoner. */
 export interface Gebruiker {
   readonly id: string;
   readonly gemeente: GemeenteId;
   readonly rollen: readonly string[];
+  /**
+   * Alleen bij de rol inwoner: het BSN uit de gesimuleerde DigiD (ADR-0025, 1A). Nooit loggen of
+   * teruggeven; het dient alleen om de persoon te vinden.
+   */
+  readonly bsn?: Bsn;
 }
+
+/** Rollen van een medewerker; een token met een van deze rollen én `inwoner` is ongeldig (ADR-0025). */
+export const MEDEWERKERSROLLEN = ['consulent', 'teamleider'] as const;
 
 export class NietGeauthenticeerd extends Error {
   constructor(reden: string) {
@@ -66,7 +75,12 @@ export class TokenControle {
       if (typeof payload.sub !== 'string' || payload.sub.length === 0) {
         throw new NietGeauthenticeerd('Token zonder subject');
       }
-      return { id: payload.sub, gemeente, rollen: realmRollen(payload) };
+      const rollen = realmRollen(payload);
+      if (!rollen.includes('inwoner')) return { id: payload.sub, gemeente, rollen };
+      if (MEDEWERKERSROLLEN.some((rol) => rollen.includes(rol))) {
+        throw new NietGeauthenticeerd('Token met de rol inwoner en een rol van een medewerker');
+      }
+      return { id: payload.sub, gemeente, rollen, bsn: bsnUitDigid(payload) };
     } catch (fout) {
       if (fout instanceof NietGeauthenticeerd) throw fout;
       throw new NietGeauthenticeerd('Token ongeldig');
@@ -80,4 +94,15 @@ function realmRollen(payload: Record<string, unknown>): string[] {
   if (typeof toegang !== 'object' || toegang === null) return [];
   const rollen = (toegang as { roles?: unknown }).roles;
   return Array.isArray(rollen) ? rollen.filter((rol): rol is string => typeof rol === 'string') : [];
+}
+
+// De gesimuleerde DigiD (ADR-0025, 1A): het BSN in de claim `bsn`. Zonder geldig BSN geen inwoner.
+function bsnUitDigid(payload: Record<string, unknown>): Bsn {
+  const waarde = payload['bsn'];
+  if (typeof waarde !== 'string') throw new NietGeauthenticeerd('Inwoner zonder BSN');
+  try {
+    return parseBsn(waarde);
+  } catch {
+    throw new NietGeauthenticeerd('Inwoner zonder geldig BSN');
+  }
 }

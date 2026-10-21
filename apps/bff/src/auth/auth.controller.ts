@@ -14,14 +14,13 @@ import {
   ServiceUnavailableException,
   UnauthorizedException,
 } from '@nestjs/common';
+import { rolPastBijApp } from '../app-soort.js';
 import { CONFIGURATIE, type Configuratie } from '../configuratie.js';
 import { leesCookies, maakCookie, verwijderCookie } from '../sessie/cookies.js';
 import { type SessieOpslag, TeVeelInlogpogingen } from '../sessie/sessie-opslag.js';
-import { cookieHeader, SESSIE_COOKIE, SessieService, type Verzoek } from '../sessie/sessie.service.js';
+import { cookieHeader, SessieService, type Verzoek } from '../sessie/sessie.service.js';
 import { AANBIEDER, API, type Api, type Identiteitsaanbieder, INLOGLIMIET, OPSLAG, SESSIES } from './poorten.js';
 import type { Snelheidslimiet } from './snelheidslimiet.js';
-
-const INLOG_COOKIE = 'werkplek_inlog';
 
 interface Antwoord {
   append(kop: string, waarde: string): void;
@@ -34,10 +33,12 @@ interface VerzoekMetAfzender {
   readonly socket?: { readonly remoteAddress?: string | undefined };
 }
 
-/** Inloggen, wie ben ik en uitloggen voor de werkplek (ADR-0018). */
+/** Inloggen, wie ben ik en uitloggen voor de werkplek of het portaal (ADR-0018, ADR-0026). */
 @Controller('auth')
 export class AuthController {
   readonly #secure: boolean;
+  readonly #inlogCookie: string;
+  readonly #sessieCookie: string;
 
   constructor(
     @Inject(CONFIGURATIE) private readonly configuratie: Configuratie,
@@ -47,7 +48,9 @@ export class AuthController {
     @Inject(SESSIES) private readonly sessies: SessieService,
     @Inject(INLOGLIMIET) private readonly inloglimiet: Snelheidslimiet,
   ) {
-    this.#secure = new URL(configuratie.werkplekUrl).protocol === 'https:';
+    this.#secure = new URL(configuratie.appUrl).protocol === 'https:';
+    this.#inlogCookie = configuratie.cookies.inlog;
+    this.#sessieCookie = configuratie.cookies.sessie;
   }
 
   /**
@@ -79,18 +82,23 @@ export class AuthController {
     // niet mee. Alleen geldig op /auth/terug en tien minuten lang.
     antwoord.append(
       'Set-Cookie',
-      maakCookie(INLOG_COOKIE, id, { sameSite: 'Lax', pad: '/auth/terug', maxAgeSeconden: 600, secure: this.#secure }),
+      maakCookie(this.#inlogCookie, id, {
+        sameSite: 'Lax',
+        pad: '/auth/terug',
+        maxAgeSeconden: 600,
+        secure: this.#secure,
+      }),
     );
     antwoord.redirect(302, url.href);
   }
 
   @Get('terug')
   async terug(@Req() verzoek: Verzoek, @Res() antwoord: Antwoord): Promise<void> {
-    const inlogId = leesCookies(cookieHeader(verzoek)).get(INLOG_COOKIE);
+    const inlogId = leesCookies(cookieHeader(verzoek)).get(this.#inlogCookie);
     const inlog = inlogId ? this.opslag.neemInlog(inlogId) : undefined;
     antwoord.append(
       'Set-Cookie',
-      verwijderCookie(INLOG_COOKIE, { sameSite: 'Lax', pad: '/auth/terug', secure: this.#secure }),
+      verwijderCookie(this.#inlogCookie, { sameSite: 'Lax', pad: '/auth/terug', secure: this.#secure }),
     );
     if (!inlog) throw new BadRequestException('Geen geldige inlogpoging');
 
@@ -98,7 +106,7 @@ export class AuthController {
     const callback = new URL(this.configuratie.redirectUri);
     callback.search = new URL(verzoek.url, 'http://bff.invalid').search;
     if (callback.searchParams.has('error')) {
-      antwoord.redirect(302, `${this.configuratie.werkplekUrl}/?inloggen=mislukt`);
+      antwoord.redirect(302, `${this.configuratie.appUrl}/?inloggen=mislukt`);
       return;
     }
 
@@ -108,6 +116,13 @@ export class AuthController {
     } catch {
       throw new BadRequestException('Inloggen mislukt');
     }
+    // Past de gebruiker bij deze app (ADR-0026)? De rollen zoals de API ze uit het token haalt; de
+    // BFF leest zelf geen tokens. Zo niet: geen sessie, en de tokens zijn meteen weer weg.
+    const ik = await this.api.ik(tokens.accessToken);
+    if (ik.status !== 200 || !ik.lichaam || !rolPastBijApp(this.configuratie.app, ik.lichaam.rollen)) {
+      antwoord.redirect(302, `${this.configuratie.appUrl}/?inloggen=geweigerd`);
+      return;
+    }
     // Een nieuw, eigen ID voor de sessie: nooit het ID van de inlogpoging (session fixation).
     const id = this.opslag.maak({
       gemeente: inlog.gemeente,
@@ -116,8 +131,8 @@ export class AuthController {
       refreshToken: tokens.refreshToken,
       idToken: tokens.idToken,
     });
-    antwoord.append('Set-Cookie', this.#sessieCookie(id));
-    antwoord.redirect(302, `${this.configuratie.werkplekUrl}/`);
+    antwoord.append('Set-Cookie', this.#maakSessieCookie(id));
+    antwoord.redirect(302, `${this.configuratie.appUrl}/`);
   }
 
   /** Gemeente en rollen zoals de API ze uit het token haalt; geen tokens naar de browser. */
@@ -136,19 +151,19 @@ export class AuthController {
     @Req() verzoek: Verzoek,
     @Res({ passthrough: true }) antwoord: Antwoord,
   ): Promise<{ uitlogUrl: string }> {
-    const id = leesCookies(cookieHeader(verzoek)).get(SESSIE_COOKIE);
+    const id = leesCookies(cookieHeader(verzoek)).get(this.#sessieCookie);
     const sessie = id ? this.opslag.haal(id) : undefined;
     if (id) this.opslag.verwijder(id);
     antwoord.append(
       'Set-Cookie',
-      verwijderCookie(SESSIE_COOKIE, { sameSite: 'Strict', pad: '/', secure: this.#secure }),
+      verwijderCookie(this.#sessieCookie, { sameSite: 'Strict', pad: '/', secure: this.#secure }),
     );
-    if (!sessie) return { uitlogUrl: `${this.configuratie.werkplekUrl}/` };
+    if (!sessie) return { uitlogUrl: `${this.configuratie.appUrl}/` };
     return { uitlogUrl: (await this.aanbieder.uitlogUrl(sessie.gemeente, sessie.idToken)).href };
   }
 
-  #sessieCookie(id: string): string {
-    return maakCookie(SESSIE_COOKIE, id, {
+  #maakSessieCookie(id: string): string {
+    return maakCookie(this.#sessieCookie, id, {
       sameSite: 'Strict',
       pad: '/',
       maxAgeSeconden: 8 * 60 * 60,

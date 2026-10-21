@@ -4,8 +4,11 @@ import { Paragraph } from '@nl-design-system-candidate/paragraph-react/css';
 import { useEffect, useState } from 'react';
 import { type Gemeente, haalGemeenten } from './bff';
 
+/** Wat de BFF na het inloggen in `?inloggen=` meegeeft (ADR-0018, ADR-0026). */
+export type Inlogmelding = 'mislukt' | 'geweigerd' | null;
+
 /** Kies je gemeente; de keuze bepaalt alleen bij welke realm je inlogt (ADR-0018). */
-export function Startscherm({ inloggenMislukt }: { inloggenMislukt: boolean }) {
+export function Startscherm({ inlogmelding }: { inlogmelding: Inlogmelding }) {
   const [gemeenten, zetGemeenten] = useState<Gemeente[] | undefined>();
   const [fout, zetFout] = useState(false);
 
@@ -17,7 +20,12 @@ export function Startscherm({ inloggenMislukt }: { inloggenMislukt: boolean }) {
     <>
       <Heading level={1}>Werkplek Wmo</Heading>
       <Paragraph>Proof of concept. Alleen synthetische gegevens.</Paragraph>
-      <div role="status">{inloggenMislukt && <Paragraph>Inloggen is niet gelukt. Probeer het opnieuw.</Paragraph>}</div>
+      <div role="status">
+        {inlogmelding === 'mislukt' && <Paragraph>Inloggen is niet gelukt. Probeer het opnieuw.</Paragraph>}
+        {inlogmelding === 'geweigerd' && (
+          <Paragraph>Met dit account kun je niet inloggen in de werkplek. De werkplek is voor medewerkers.</Paragraph>
+        )}
+      </div>
       {fout && <Paragraph role="alert">De gemeenten konden niet worden opgehaald.</Paragraph>}
       {gemeenten && (
         <nav aria-label="Gemeente kiezen">

@@ -15,6 +15,11 @@ function haaltElfproef(nummer) {
   const som = cijfers.slice(0, 8).reduce((totaal, cijfer, i) => totaal + (9 - i) * cijfer, 0) - cijfers[8];
   return som % 11 === 0;
 }
+// Een mapper die het attribuut bsn leest of een claim bsn maakt.
+const zetBsn = (mapper) =>
+  [mapper.config?.['user.attribute'], mapper.config?.['claim.name']].some(
+    (v) => String(v ?? '').toLowerCase() === 'bsn',
+  );
 const bestanden = readdirSync(map).filter((naam) => naam.endsWith('.json'));
 
 if (bestanden.length === 0) fouten.push('geen realm-exports gevonden');
@@ -27,6 +32,15 @@ for (const naam of bestanden) {
       fouten.push(`${naam}: client ${client.clientId} staat de wachtwoordgrant toe`);
     }
     if (client.clientId === 'testclient') fouten.push(`${naam}: de testclient hoort niet in de realm-export`);
+    // ADR-0026: het BSN komt alleen in tokens van de client portaal (dreigingsmodel portaal, P3).
+    if (client.clientId !== 'portaal' && (client.protocolMappers ?? []).some(zetBsn)) {
+      fouten.push(`${naam}: client ${client.clientId} zet het BSN in een token`);
+    }
+  }
+  // Een clientscope kan voor elke client gelden; daar hoort het BSN dus nooit in.
+  for (const scope of realm.clientScopes ?? []) {
+    if ((scope.protocolMappers ?? []).some(zetBsn))
+      fouten.push(`${naam}: clientscope ${scope.name} zet het BSN in een token`);
   }
   // ADR-0025: een inwoner is nooit ook medewerker, en een BSN staat alleen bij een inwoner. [Q] V11:
   // zolang de officiële test-BSN's niet in het bronregister staan, alleen synthetische nummers die de
@@ -56,5 +70,5 @@ if (fouten.length > 0) {
   process.exit(1);
 }
 console.log(
-  `ok: ${bestanden.length} realm-exports zonder testclient of wachtwoordgrant, met brute-forcebescherming, inwoners met een synthetisch nummer`,
+  `ok: ${bestanden.length} realm-exports zonder testclient of wachtwoordgrant, met brute-forcebescherming, inwoners met een synthetisch nummer, het BSN alleen in de client portaal`,
 );

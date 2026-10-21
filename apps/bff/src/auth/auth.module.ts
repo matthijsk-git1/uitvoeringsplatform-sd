@@ -43,7 +43,7 @@ export function gedeeldeProviders(configuratie: Configuratie, a: Afhankelijkhede
     { provide: AANBIEDER, useValue: a.aanbieder },
     { provide: API, useValue: a.api },
     { provide: OPSLAG, useValue: a.opslag },
-    { provide: SESSIES, useValue: new SessieService(a.aanbieder, a.opslag, a.klok) },
+    { provide: SESSIES, useValue: new SessieService(a.aanbieder, a.opslag, a.klok, configuratie.cookies.sessie) },
   ];
 }
 

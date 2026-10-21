@@ -156,15 +156,20 @@ TypeScript strict; geen `any` zonder reden in een commentaar.
   8443 met de securityheaders (M3) en zet `/auth` en `/api` door naar `BFF_URL`
 - `pnpm --filter @uitvoeringsplatform/bff start`: BFF van de werkplek na `pnpm build` (ADR-0018),
   op `127.0.0.1:3001` (`HOST`, `BFF_PORT`); vereist `GEMEENTEN`, `KEYCLOAK_URL`, `API_URL`,
-  `WERKPLEK_URL` en `WERKPLEK_CLIENT_SECRET_<NAAM>` per gemeente; optioneel `VERTROUWDE_PROXY_HOPS`
+  `WERKPLEK_URL` en `WERKPLEK_CLIENT_SECRET_<NAAM>` per gemeente. Met `BFF_APP=portaal` dezelfde
+  BFF voor het portaal (ADR-0026): client `portaal`, `PORTAAL_URL` en `PORTAAL_CLIENT_SECRET_<NAAM>`,
+  cookies `portaal_*`. Na het inloggen toetst de BFF de rol via `GET /ik`: het portaal eist
+  `inwoner`, de werkplek weigert die (terug met `?inloggen=geweigerd`); de proxy zet in het portaal
+  alleen `/api/ik` en `/api/portaal/*` door, in de werkplek alles behalve `/api/portaal/*`; optioneel `VERTROUWDE_PROXY_HOPS`
   (standaard 0; achter nginx 1: dan telt het adres dat nginx in `X-Forwarded-For` zet). Routes: `GET /health`,
   `GET /auth/gemeenten`, `GET /auth/inloggen/:gemeente` (hoogstens 20 per minuut per IP-adres, anders 429;
   hoogstens 1000 open pogingen, anders 503; dreigingsmodel M4), `GET /auth/terug`, `GET /auth/ik`,
   `POST /auth/uitloggen`, en `/api/*` door naar de API met het token uit de sessie; elk
   wijzigend verzoek vereist de header `X-Werkplek: 1` (CSRF)
-- `pnpm --filter @uitvoeringsplatform/bff test:integratie`: inloggen en `/api/*` via de BFF tegen de echte
-  Keycloak en API, met dezelfde variabelen als de integratietests van de API plus `API_URL`,
-  `WERKPLEK_URL` en de client-secrets
+- `pnpm --filter @uitvoeringsplatform/bff test:integratie`: inloggen en `/api/*` via de BFF van de
+  werkplek en die van het portaal tegen de echte Keycloak en API, met dezelfde variabelen als de
+  integratietests van de API plus `API_URL`, `WERKPLEK_URL`, `PORTAAL_URL` en de client-secrets van
+  beide clients
 - `pnpm --filter @uitvoeringsplatform/werkplek dev`: werkplek in de Vite-devserver op
   `localhost:5173` (de redirect-URI in Keycloak); zet `/auth` en `/api` door naar de BFF op
   `127.0.0.1:3001` (`BFF_PORT`). Lokaal draaien: `pnpm infra:up`, migreren, API en BFF starten

@@ -3,8 +3,6 @@ import type { Identiteitsaanbieder } from '../auth/poorten.js';
 import { leesCookies } from './cookies.js';
 import type { Sessie, SessieOpslag } from './sessie-opslag.js';
 
-export const SESSIE_COOKIE = 'werkplek_sessie';
-
 /** Ververs het access-token als het binnen zoveel ms verloopt. */
 const MARGE_MS = 30_000;
 
@@ -24,11 +22,13 @@ export class SessieService {
     private readonly aanbieder: Identiteitsaanbieder,
     private readonly opslag: SessieOpslag,
     private readonly nu: () => number,
+    /** De naam van het sessiecookie van deze app (ADR-0026). */
+    readonly cookie: string,
   ) {}
 
   /** De sessie met een access-token dat nog even geldig is; anders 401 en is de sessie weg. */
   async geldigeSessie(verzoek: Verzoek): Promise<{ id: string; sessie: Sessie }> {
-    const id = leesCookies(cookieHeader(verzoek)).get(SESSIE_COOKIE);
+    const id = leesCookies(cookieHeader(verzoek)).get(this.cookie);
     const sessie = id ? this.opslag.haal(id) : undefined;
     if (!id || !sessie) throw new UnauthorizedException();
     if (sessie.accessVerlooptOp - this.nu() > MARGE_MS) return { id, sessie };

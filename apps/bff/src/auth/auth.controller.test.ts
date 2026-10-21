@@ -20,6 +20,9 @@ function configuratie(werkplekUrl = 'http://localhost:5173', extra: Record<strin
     WERKPLEK_URL: werkplekUrl,
     WERKPLEK_CLIENT_SECRET_VLIETDORP: 'geheim-v',
     WERKPLEK_CLIENT_SECRET_HEUVELSTAD: 'geheim-h',
+    PORTAAL_URL: 'http://localhost:5174',
+    PORTAAL_CLIENT_SECRET_VLIETDORP: 'geheim-pv',
+    PORTAAL_CLIENT_SECRET_HEUVELSTAD: 'geheim-ph',
   });
 }
 
@@ -55,9 +58,12 @@ class NepAanbieder implements Identiteitsaanbieder {
 
 class NepApi implements Api {
   readonly tokens: string[] = [];
+  rollen: string[] = ['consulent'];
+  status = 200;
   async ik(accessToken: string) {
     this.tokens.push(accessToken);
-    return { status: 200, lichaam: { id: 'u-fatima', gemeente: 'vlietdorp', rollen: ['consulent'] } };
+    if (this.status !== 200) return { status: this.status };
+    return { status: 200, lichaam: { id: 'u-fatima', gemeente: 'vlietdorp', rollen: this.rollen } };
   }
 }
 
@@ -69,12 +75,19 @@ afterEach(async () => {
 
 async function opzet(
   werkplekUrl?: string,
-  grenzen: { perMinuut?: number; maximaalOpenInlogs?: number; vertrouwdeProxyHops?: string } = {},
+  grenzen: {
+    perMinuut?: number;
+    maximaalOpenInlogs?: number;
+    vertrouwdeProxyHops?: string;
+    app?: 'werkplek' | 'portaal';
+    rollen?: string[];
+  } = {},
 ) {
   let nu = 1_000_000;
   const klok = () => nu;
   const aanbieder = new NepAanbieder(klok);
   const api = new NepApi();
+  if (grenzen.rollen) api.rollen = grenzen.rollen;
   const opslag = new InMemorySessieOpslag(
     klok,
     {
@@ -85,10 +98,10 @@ async function opzet(
     grenzen.maximaalOpenInlogs,
   );
   const inloglimiet = new Snelheidslimiet(klok, grenzen.perMinuut ?? 100, MINUUT);
-  const instellingen = configuratie(
-    werkplekUrl,
-    grenzen.vertrouwdeProxyHops === undefined ? {} : { VERTROUWDE_PROXY_HOPS: grenzen.vertrouwdeProxyHops },
-  );
+  const instellingen = configuratie(werkplekUrl, {
+    ...(grenzen.vertrouwdeProxyHops === undefined ? {} : { VERTROUWDE_PROXY_HOPS: grenzen.vertrouwdeProxyHops }),
+    ...(grenzen.app === undefined ? {} : { BFF_APP: grenzen.app }),
+  });
   const module = await Test.createTestingModule({
     imports: [AuthModule.met(instellingen, { aanbieder, api, opslag, klok, inloglimiet })],
   }).compile();
@@ -104,11 +117,11 @@ const cookie = (antwoord: Response, naam: string): string | undefined =>
   antwoord.headers.getSetCookie().find((c) => c.startsWith(`${naam}=`));
 const waarde = (setCookie: string | undefined): string => setCookie?.split(';')[0] ?? '';
 
-async function logIn(vraag: (pad: string, init?: RequestInit) => Promise<Response>) {
+async function logIn(vraag: (pad: string, init?: RequestInit) => Promise<Response>, app = 'werkplek') {
   const start = await vraag('/auth/inloggen/vlietdorp');
-  const inlog = waarde(cookie(start, 'werkplek_inlog'));
+  const inlog = waarde(cookie(start, `${app}_inlog`));
   const terug = await vraag('/auth/terug?code=c&state=s-vlietdorp&iss=x', { headers: { cookie: inlog } });
-  return { start, inlog, terug, sessie: waarde(cookie(terug, 'werkplek_sessie')) };
+  return { start, inlog, terug, sessie: waarde(cookie(terug, `${app}_sessie`)) };
 }
 
 describe('inloggen via de BFF (ADR-0018)', () => {
@@ -288,7 +301,8 @@ describe('GET /auth/ik', () => {
 
     expect(antwoord.status).toBe(200);
     expect(await antwoord.json()).toEqual({ gemeente: 'vlietdorp', rollen: ['consulent'] });
-    expect(api.tokens).toEqual(['toegang-1']);
+    // Eén keer bij het inloggen (de rolcontrole, ADR-0026) en één keer voor /auth/ik.
+    expect(api.tokens).toEqual(['toegang-1', 'toegang-1']);
   });
 
   it('geeft geen token of sessie-ID terug aan de browser', async () => {
@@ -314,7 +328,7 @@ describe('GET /auth/ik', () => {
 
     expect((await vraag('/auth/ik', { headers: { cookie: sessie } })).status).toBe(200);
     expect(aanbieder.verversingen).toEqual(['ververs-1']);
-    expect(api.tokens).toEqual(['toegang-2']);
+    expect(api.tokens).toEqual(['toegang-1', 'toegang-2']);
   });
 
   it('lukt verversen niet, dan 401 en is de sessie weg', async () => {
@@ -356,5 +370,43 @@ describe('POST /auth/uitloggen', () => {
 
     expect(antwoord.status).toBe(200);
     expect(await antwoord.json()).toEqual({ uitlogUrl: 'http://localhost:5173/' });
+  });
+});
+
+describe('de rol past bij de app (ADR-0026)', () => {
+  it('het portaal: een inwoner krijgt een sessie met eigen cookienamen, op de origin van het portaal', async () => {
+    const { vraag, aanbieder } = await opzet(undefined, { app: 'portaal', rollen: ['inwoner'] });
+    const { start, terug, sessie } = await logIn(vraag, 'portaal');
+
+    expect(cookie(start, 'portaal_inlog')).toMatch(/; Path=\/auth\/terug; Max-Age=600; HttpOnly; SameSite=Lax$/);
+    expect(cookie(start, 'werkplek_inlog')).toBeUndefined();
+    expect(aanbieder.wissels[0]?.callback).toMatch(/^http:\/\/localhost:5174\/auth\/terug\?/);
+    expect(terug.headers.get('location')).toBe('http://localhost:5174/');
+    expect(sessie).toMatch(/^portaal_sessie=[\w-]{43}$/);
+    expect((await vraag('/auth/ik', { headers: { cookie: sessie } })).status).toBe(200);
+  });
+
+  it.each([
+    ['portaal', ['consulent'], 'http://localhost:5174'],
+    ['portaal', ['teamleider'], 'http://localhost:5174'],
+    ['portaal', [], 'http://localhost:5174'],
+    ['werkplek', ['inwoner'], 'http://localhost:5173'],
+  ] as const)('%s met de rollen %j: geen sessie, terug met een melding', async (app, rollen, origin) => {
+    const { vraag } = await opzet(undefined, { app, rollen: [...rollen] });
+    const { terug, sessie } = await logIn(vraag, app);
+
+    expect(terug.status).toBe(302);
+    expect(terug.headers.get('location')).toBe(`${origin}/?inloggen=geweigerd`);
+    expect(sessie).toBe('');
+    expect(terug.headers.getSetCookie().some((c) => /_sessie=[^;]/.test(c))).toBe(false);
+  });
+
+  it('kan de API de rollen niet geven, dan geen sessie', async () => {
+    const { vraag, api } = await opzet();
+    api.status = 503;
+    const { terug, sessie } = await logIn(vraag);
+
+    expect(terug.headers.get('location')).toBe('http://localhost:5173/?inloggen=geweigerd');
+    expect(sessie).toBe('');
   });
 });

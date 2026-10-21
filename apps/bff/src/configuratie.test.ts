@@ -18,9 +18,11 @@ describe('configuratie van de BFF (ADR-0018)', () => {
       { gemeente: 'vlietdorp', issuer: 'http://127.0.0.1:8080/realms/vlietdorp', clientSecret: 'geheim-v' },
       { gemeente: 'heuvelstad', issuer: 'http://127.0.0.1:8080/realms/heuvelstad', clientSecret: 'geheim-h' },
     ]);
+    expect(configuratie.app).toBe('werkplek');
     expect(configuratie.clientId).toBe('werkplek');
     expect(configuratie.apiUrl).toBe('http://127.0.0.1:3000');
-    expect(configuratie.werkplekUrl).toBe('http://localhost:5173');
+    expect(configuratie.appUrl).toBe('http://localhost:5173');
+    expect(configuratie.cookies).toEqual({ sessie: 'werkplek_sessie', inlog: 'werkplek_inlog' });
   });
 
   it('de redirect-URI ligt op de origin van de werkplek', () => {
@@ -58,5 +60,33 @@ describe('configuratie van de BFF (ADR-0018)', () => {
     expect(() => leesConfiguratie({ ...geldig, WERKPLEK_URL: 'http://localhost:5173/werkplek' })).toThrow(
       'WERKPLEK_URL',
     );
+  });
+
+  it('BFF_APP=portaal: client portaal, PORTAAL_URL, eigen secrets en eigen cookienamen (ADR-0026)', () => {
+    const configuratie = leesConfiguratie({
+      ...geldig,
+      BFF_APP: 'portaal',
+      PORTAAL_URL: 'http://localhost:5174/',
+      PORTAAL_CLIENT_SECRET_VLIETDORP: 'geheim-pv',
+      PORTAAL_CLIENT_SECRET_HEUVELSTAD: 'geheim-ph',
+    });
+
+    expect(configuratie.app).toBe('portaal');
+    expect(configuratie.clientId).toBe('portaal');
+    expect(configuratie.appUrl).toBe('http://localhost:5174');
+    expect(configuratie.redirectUri).toBe('http://localhost:5174/auth/terug');
+    expect(configuratie.gemeenten.map((g) => g.clientSecret)).toEqual(['geheim-pv', 'geheim-ph']);
+    expect(configuratie.cookies).toEqual({ sessie: 'portaal_sessie', inlog: 'portaal_inlog' });
+  });
+
+  it('BFF_APP=portaal gebruikt nooit de secrets of de URL van de werkplek', () => {
+    expect(() => leesConfiguratie({ ...geldig, BFF_APP: 'portaal' })).toThrow('PORTAAL_URL');
+    expect(() => leesConfiguratie({ ...geldig, BFF_APP: 'portaal', PORTAAL_URL: 'http://localhost:5174' })).toThrow(
+      'PORTAAL_CLIENT_SECRET_VLIETDORP',
+    );
+  });
+
+  it('weigert een onbekende app', () => {
+    expect(() => leesConfiguratie({ ...geldig, BFF_APP: 'beheer' })).toThrow('BFF_APP');
   });
 });

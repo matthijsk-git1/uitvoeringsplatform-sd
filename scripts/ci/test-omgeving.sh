@@ -2,8 +2,8 @@
 # Start de lokale omgeving (infra/compose) met wegwerpwachtwoorden en controleert dat die werkt:
 # postgres en Keycloak gezond, een database per gemeente, en geen toegang van de ene gemeente
 # tot de database van de andere (ADR-0003). Daarna de migraties en de integratietests van de
-# API tegen deze omgeving (ADR-0012), de client werkplek met een wegwerpsecret en een
-# startcontrole van de BFF (ADR-0018) en dezelfde specificaties via de werkplek in Chromium
+# API tegen deze omgeving (ADR-0012), de clients werkplek en portaal met een wegwerpsecret, de
+# integratietests en een startcontrole van de BFF (ADR-0018, ADR-0026) en dezelfde specificaties via de werkplek in Chromium
 # (ADR-0006). Ruimt altijd op. Vereist Docker, jq, `pnpm install` en poort 5173 vrij.
 # In GitHub Actions komt bovenaan de samenvatting van de job elke controle (ok of FOUT), per
 # onderdeel; de tabellen van Vitest staan eronder, met een kop.
@@ -117,34 +117,38 @@ export DB_HOST=127.0.0.1 DB_PORT="$poort" GEMEENTEN=vlietdorp,heuvelstad
 kc_poort=$(dc port keycloak 8080 | sed 's/.*://')
 export KEYCLOAK_URL="http://127.0.0.1:$kc_poort" API_AUDIENCE=uitvoeringsplatform-api
 
-# Client werkplek (ADR-0018): per realm een wegwerpsecret via de Admin REST API; het secret
-# staat nooit in de realm-bestanden. Daarna: Keycloak weigert een fout secret en accepteert
-# het juiste (een ongeldige code geeft dan invalid_grant). Keycloak 26.8 meldt een fout secret
-# als unauthorized_client, niet als invalid_client uit RFC 6749 (waargenomen 2026-10-17).
+# Clients werkplek (ADR-0018) en portaal (ADR-0026): per realm een wegwerpsecret via de Admin REST
+# API; het secret staat nooit in de realm-bestanden. Daarna: Keycloak weigert een fout secret en
+# accepteert het juiste (een ongeldige code geeft dan invalid_grant). Keycloak 26.8 meldt een fout
+# secret als unauthorized_client, niet als invalid_client uit RFC 6749 (waargenomen 2026-10-17).
 deel="Keycloak"
 beheertoken=$(curl -s -X POST "$KEYCLOAK_URL/realms/master/protocol/openid-connect/token" \
   -d grant_type=password -d client_id=admin-cli \
   --data-urlencode "username=$KEYCLOAK_ADMIN_USER" --data-urlencode "password=$KEYCLOAK_ADMIN_PASSWORD" | jq -r .access_token)
-tokenfout() { # realm, secret
+tokenfout() { # realm, client, redirect-URI, secret
   curl -s -X POST "$KEYCLOAK_URL/realms/$1/protocol/openid-connect/token" \
-    -d grant_type=authorization_code -d client_id=werkplek --data-urlencode "client_secret=$2" \
-    -d code=ongeldig -d redirect_uri=http://localhost:5173/auth/terug | jq -r .error
+    -d grant_type=authorization_code -d client_id="$2" --data-urlencode "client_secret=$4" \
+    -d code=ongeldig -d redirect_uri="$3" | jq -r .error
 }
-for gemeente in vlietdorp heuvelstad; do
-  client=$(curl -s -H "Authorization: Bearer $beheertoken" \
-    "$KEYCLOAK_URL/admin/realms/$gemeente/clients?clientId=werkplek" | jq -r '.[0].id // empty')
-  secret=""
-  [ -n "$client" ] && secret=$(curl -s -X POST -H "Authorization: Bearer $beheertoken" \
-    "$KEYCLOAK_URL/admin/realms/$gemeente/clients/$client/client-secret" | jq -r '.value // empty')
-  if [ -z "$secret" ]; then nok "client werkplek met wegwerpsecret in $gemeente"; continue; fi
-  export "WERKPLEK_CLIENT_SECRET_$(echo "$gemeente" | tr '[:lower:]' '[:upper:]')=$secret"
-  fout_secret=$(tokenfout "$gemeente" "fout-$secret")
-  juist_secret=$(tokenfout "$gemeente" "$secret")
-  if [ "$fout_secret" = "unauthorized_client" ] && [ "$juist_secret" = "invalid_grant" ]; then
-    ok "client werkplek in $gemeente: juist secret geaccepteerd, fout secret geweigerd"
-  else
-    nok "client werkplek in $gemeente: juist secret geaccepteerd, fout secret geweigerd (fout: $fout_secret, juist: $juist_secret)"
-  fi
+for paar in "werkplek http://localhost:5173" "portaal http://localhost:5174"; do
+  set -- $paar
+  app=$1 app_url=$2
+  for gemeente in vlietdorp heuvelstad; do
+    client=$(curl -s -H "Authorization: Bearer $beheertoken" \
+      "$KEYCLOAK_URL/admin/realms/$gemeente/clients?clientId=$app" | jq -r '.[0].id // empty')
+    secret=""
+    [ -n "$client" ] && secret=$(curl -s -X POST -H "Authorization: Bearer $beheertoken" \
+      "$KEYCLOAK_URL/admin/realms/$gemeente/clients/$client/client-secret" | jq -r '.value // empty')
+    if [ -z "$secret" ]; then nok "client $app met wegwerpsecret in $gemeente"; continue; fi
+    export "$(echo "$app" | tr '[:lower:]' '[:upper:]')_CLIENT_SECRET_$(echo "$gemeente" | tr '[:lower:]' '[:upper:]')=$secret"
+    fout_secret=$(tokenfout "$gemeente" "$app" "$app_url/auth/terug" "fout-$secret")
+    juist_secret=$(tokenfout "$gemeente" "$app" "$app_url/auth/terug" "$secret")
+    if [ "$fout_secret" = "unauthorized_client" ] && [ "$juist_secret" = "invalid_grant" ]; then
+      ok "client $app in $gemeente: juist secret geaccepteerd, fout secret geweigerd"
+    else
+      nok "client $app in $gemeente: juist secret geaccepteerd, fout secret geweigerd (fout: $fout_secret, juist: $juist_secret)"
+    fi
+  done
 done
 
 # De testclient (wachtwoordgrant) staat niet in de realm-export (dreigingsmodel M2); de
@@ -172,10 +176,12 @@ if pnpm --silent --filter @uitvoeringsplatform/api build; then
     else
       nok "acceptatietests (specificaties)"
     fi
-    # Inloggen en /api/* via de BFF, tegen de echte Keycloak en deze API (ADR-0018).
+    # Inloggen en /api/* via de BFF van de werkplek en die van het portaal, tegen de echte
+    # Keycloak en deze API (ADR-0018, ADR-0026).
     deel="BFF"
     samenvatting_kop "Integratietests BFF"
-    if WERKPLEK_URL=http://localhost:5173 pnpm --silent --filter @uitvoeringsplatform/bff test:integratie; then
+    if WERKPLEK_URL=http://localhost:5173 PORTAAL_URL=http://localhost:5174 \
+      pnpm --silent --filter @uitvoeringsplatform/bff test:integratie; then
       ok "integratietests BFF (inloggen en API)"
     else
       nok "integratietests BFF (inloggen en API)"

@@ -7,6 +7,7 @@ import { afterEach, describe, expect, it } from 'vitest';
 import { pasInstellingenToe } from '../app-instellingen.js';
 import { leesConfiguratie } from '../configuratie.js';
 import { AppModule } from '../app.module.js';
+import type { App } from '../app-soort.js';
 import type { Api, Identiteitsaanbieder, Inlog, Tokens } from '../auth/poorten.js';
 
 const MINUUT = 60_000;
@@ -59,7 +60,10 @@ class NepAanbieder implements Identiteitsaanbieder {
   }
 }
 
-const geenIk: Api = { ik: async () => ({ status: 500 }) };
+// Na het inloggen toetst de BFF de rol bij de API (ADR-0026); hier een vaste uitkomst per app.
+const ikAls = (rollen: string[]): Api => ({
+  ik: async () => ({ status: 200, lichaam: { id: 'u-1', gemeente: 'vlietdorp', rollen } }),
+});
 
 let app: INestApplication | undefined;
 let api: Server | undefined;
@@ -70,21 +74,27 @@ afterEach(async () => {
   api = undefined;
 });
 
-async function opzet(antwoord: Parameters<typeof nepApi>[0] = () => ({ status: 200, lichaam: { ok: true } })) {
+async function opzet(
+  antwoord: Parameters<typeof nepApi>[0] = () => ({ status: 200, lichaam: { ok: true } }),
+  soort: App = 'werkplek',
+) {
   const nep = await nepApi(antwoord);
   api = nep.server;
   let nu = 1_000_000;
   const klok = () => nu;
   const aanbieder = new NepAanbieder(klok);
   const configuratie = leesConfiguratie({
+    BFF_APP: soort,
     GEMEENTEN: 'vlietdorp',
     KEYCLOAK_URL: 'http://127.0.0.1:8080',
     API_URL: nep.url,
     WERKPLEK_URL: 'http://localhost:5173',
     WERKPLEK_CLIENT_SECRET_VLIETDORP: 'geheim',
+    PORTAAL_URL: 'http://localhost:5174',
+    PORTAAL_CLIENT_SECRET_VLIETDORP: 'geheim-p',
   });
   // Geen eigen opslag: de standaardopslag uit de AppModule moet voor auth en proxy dezelfde zijn.
-  const vervangingen = { aanbieder, api: geenIk, klok };
+  const vervangingen = { aanbieder, api: ikAls(soort === 'portaal' ? ['inwoner'] : ['consulent']), klok };
   const module = await Test.createTestingModule({
     // Via de AppModule: zo test dit ook dat auth en proxy dezelfde sessieopslag delen.
     imports: [AppModule.met(configuratie, vervangingen)],
@@ -102,7 +112,7 @@ async function opzet(antwoord: Parameters<typeof nepApi>[0] = () => ({ status: 2
   const sessie =
     terug.headers
       .getSetCookie()
-      .find((c) => c.startsWith('werkplek_sessie='))
+      .find((c) => c.startsWith(`${soort}_sessie=`))
       ?.split(';')[0] ?? '';
 
   return { vraag, sessie, ontvangen: nep.ontvangen, aanbieder, verstrijk: (ms: number) => void (nu += ms) };
@@ -191,12 +201,11 @@ describe('/api/* naar de API (ADR-0018)', () => {
     expect(antwoord.headers.get('content-type')).toContain('application/json');
   });
 
-  it('een pad als //andere-host blijft op de API', async () => {
+  it('een pad als //andere-host: 404, en de API wordt niet aangeroepen', async () => {
     const { vraag, sessie, ontvangen } = await opzet();
-    await vraag('/api//evil.example/x', { headers: { cookie: sessie } });
 
-    expect(ontvangen).toHaveLength(1);
-    expect(ontvangen[0]?.pad).toBe('//evil.example/x');
+    expect((await vraag('/api//evil.example/x', { headers: { cookie: sessie } })).status).toBe(404);
+    expect(ontvangen).toEqual([]);
   });
 
   it('een bijna verlopen access-token wordt eerst ververst', async () => {
@@ -214,5 +223,48 @@ describe('/api/* naar de API (ADR-0018)', () => {
     api?.closeAllConnections();
 
     expect((await vraag('/api/ik', { headers: { cookie: sessie } })).status).toBe(502);
+  });
+});
+
+describe('per app alleen de eigen routes (ADR-0026)', () => {
+  it.each(['/api/portaal/meldingen', '/api/PORTAAL/meldingen', '/api/portaal'])(
+    'de werkplek zet %s niet door: 404',
+    async (pad) => {
+      const { vraag, sessie, ontvangen } = await opzet();
+
+      expect((await vraag(pad, { headers: { cookie: sessie } })).status).toBe(404);
+      expect(ontvangen).toEqual([]);
+    },
+  );
+
+  it('het portaal zet /api/portaal/* en /api/ik door, met het token uit de eigen sessie', async () => {
+    const { vraag, sessie, ontvangen } = await opzet(undefined, 'portaal');
+
+    expect((await vraag('/api/portaal/meldingen', { headers: { cookie: sessie } })).status).toBe(200);
+    expect((await vraag('/api/ik', { headers: { cookie: sessie } })).status).toBe(200);
+    expect(ontvangen.map((o) => o.pad)).toEqual(['/portaal/meldingen', '/ik']);
+    expect(ontvangen[0]?.headers['authorization']).toBe('Bearer toegang-1');
+  });
+
+  it.each(['/api/werkvoorraad', '/api/meldingen/M-1', '/api/teamwerkvoorraad', '/api/portaal/../werkvoorraad'])(
+    'het portaal zet %s niet door: 404',
+    async (pad) => {
+      const { vraag, sessie, ontvangen } = await opzet(undefined, 'portaal');
+
+      expect((await vraag(pad, { headers: { cookie: sessie } })).status).toBe(404);
+      expect(ontvangen).toEqual([]);
+    },
+  );
+
+  it('het sessiecookie van de werkplek geldt niet in het portaal', async () => {
+    const werkplek = await opzet();
+    const werkplekSessie = werkplek.sessie;
+    await app?.close();
+    api?.close();
+    const { vraag, ontvangen } = await opzet(undefined, 'portaal');
+
+    expect(werkplekSessie).toMatch(/^werkplek_sessie=/);
+    expect((await vraag('/api/portaal/meldingen', { headers: { cookie: werkplekSessie } })).status).toBe(401);
+    expect(ontvangen).toEqual([]);
   });
 });

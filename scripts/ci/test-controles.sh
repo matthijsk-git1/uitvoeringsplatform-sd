@@ -74,6 +74,13 @@ inwoner '["inwoner"]' '[]'
 geval "inwoner zonder BSN" fout "heeft niet precies één BSN" node scripts/ci/controleer-realms.mjs
 inwoner '["inwoner"]' '["123456782"]'
 geval "nummer dat de elfproef haalt" fout "een echt BSN kan zijn" node scripts/ci/controleer-realms.mjs
+bsnmapper='"protocolMappers": [{"name": "x", "config": {"user.attribute": "bsn", "claim.name": "bsn"}}]'
+realm "" "{\"clientId\": \"portaal\", $bsnmapper}"
+geval "BSN-mapper in de client portaal" ok "" node scripts/ci/controleer-realms.mjs
+realm "" "{\"clientId\": \"werkplek2\", $bsnmapper}"
+geval "BSN-mapper in een andere client" fout "client werkplek2 zet het BSN in een token" node scripts/ci/controleer-realms.mjs
+realm '"clientScopes": [{"name": "profiel", "protocolMappers": [{"name": "x", "config": {"claim.name": "BSN"}}]}],' ""
+geval "BSN-mapper in een clientscope" fout "clientscope profiel zet het BSN in een token" node scripts/ci/controleer-realms.mjs
 
 echo "== Images in infra/k8s gelijk aan compose (ADR-0021, ADR-0023)"
 images() { # image in infra/compose, image in infra/kind/x, image in base, image in een overlay

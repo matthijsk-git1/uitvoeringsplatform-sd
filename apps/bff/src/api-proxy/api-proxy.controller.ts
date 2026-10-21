@@ -1,4 +1,14 @@
-import { All, BadGatewayException, Controller, GatewayTimeoutException, Inject, Req, Res } from '@nestjs/common';
+import {
+  All,
+  BadGatewayException,
+  Controller,
+  GatewayTimeoutException,
+  Inject,
+  NotFoundException,
+  Req,
+  Res,
+} from '@nestjs/common';
+import { type App, padPastBijApp } from '../app-soort.js';
 import { CONFIGURATIE, type Configuratie } from '../configuratie.js';
 import { SESSIES } from '../auth/poorten.js';
 import type { SessieService, Verzoek } from '../sessie/sessie.service.js';
@@ -28,17 +38,20 @@ const kop = (verzoek: Verzoek, naam: string): string | undefined => {
 
 /**
  * /api/* naar de API, met het bearer-token uit de sessie (ADR-0018). De API beslist over
- * toegang; de BFF voegt alleen het token toe en filtert headers.
+ * toegang; de BFF voegt het token toe, filtert headers en laat per app alleen de eigen routes door
+ * (ADR-0026).
  */
 @Controller('api')
 export class ApiProxyController {
   readonly #api: URL;
+  readonly #app: App;
 
   constructor(
     @Inject(CONFIGURATIE) configuratie: Configuratie,
     @Inject(SESSIES) private readonly sessies: SessieService,
   ) {
     this.#api = new URL(configuratie.apiUrl);
+    this.#app = configuratie.app;
   }
 
   @All('*pad')
@@ -51,6 +64,11 @@ export class ApiProxyController {
       `${this.#api.origin}${this.#api.pathname.replace(/\/$/, '')}${verzoek.originalUrl.slice('/api'.length)}`,
     );
     if (doel.origin !== this.#api.origin) throw new BadGatewayException();
+    // Na het normaliseren door de URL-parser (ook %2e%2e): alleen de routes van deze app.
+    const basis = this.#api.pathname.replace(/\/$/, '');
+    if (!doel.pathname.startsWith(basis) || !padPastBijApp(this.#app, doel.pathname.slice(basis.length))) {
+      throw new NotFoundException();
+    }
 
     const headers = new Headers({ authorization: `Bearer ${sessie.accessToken}` });
     for (const naam of MEE_NAAR_API) {

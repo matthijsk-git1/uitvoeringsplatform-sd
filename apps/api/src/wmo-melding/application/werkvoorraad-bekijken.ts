@@ -27,6 +27,7 @@ export class WerkvoorraadBekijken {
     for (const regel of regels) {
       await this.audit.schrijf(consulent.gemeente, {
         actor: consulent.id,
+        actortype: 'medewerker',
         handeling: 'raadplegen',
         objecttype: 'melding',
         objectId: regel.id,

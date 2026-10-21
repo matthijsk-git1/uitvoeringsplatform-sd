@@ -34,6 +34,7 @@ export class MeldingInzien {
 
     await this.audit.schrijf(medewerker.gemeente, {
       actor: medewerker.id,
+      actortype: 'medewerker',
       handeling: toegestaan ? 'raadplegen' : 'raadplegen geweigerd',
       objecttype: 'melding',
       objectId: id,

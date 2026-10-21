@@ -102,6 +102,8 @@ export interface AuditTabel {
   tijdstip: Generated<Date>;
   gemeente: string;
   actor: string;
+  /** medewerker | persoon | systeem | beheer (ADR-0025); zonder waarde beheer, voor de beheerscripts. */
+  actortype: ColumnType<string, string | undefined, never>;
   handeling: string;
   objecttype: string;
   object_id: string;

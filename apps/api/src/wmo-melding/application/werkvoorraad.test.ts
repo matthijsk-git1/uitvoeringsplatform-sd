@@ -76,6 +76,7 @@ describe('werkvoorraad bekijken', () => {
         gemeente: 'vlietdorp',
         regel: {
           actor: 'u-fatima',
+          actortype: 'medewerker',
           handeling: 'raadplegen',
           objecttype: 'melding',
           objectId: id,
@@ -146,6 +147,7 @@ describe('melding inzien', () => {
         gemeente: 'vlietdorp',
         regel: {
           actor: 'u-fatima',
+          actortype: 'medewerker',
           handeling: 'raadplegen',
           objecttype: 'melding',
           objectId: 'M-1',
@@ -164,6 +166,7 @@ describe('melding inzien', () => {
         gemeente: 'vlietdorp',
         regel: {
           actor: 'u-fatima',
+          actortype: 'medewerker',
           handeling: 'raadplegen geweigerd',
           objecttype: 'melding',
           objectId: 'M-2',
@@ -189,6 +192,7 @@ describe('melding inzien', () => {
         gemeente: 'vlietdorp',
         regel: {
           actor: 'u-tara',
+          actortype: 'medewerker',
           handeling: 'raadplegen geweigerd',
           objecttype: 'melding',
           objectId: 'M-6',

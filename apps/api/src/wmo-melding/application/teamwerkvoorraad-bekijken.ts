@@ -81,6 +81,7 @@ export class TeamwerkvoorraadBekijken {
     for (const regel of regels) {
       await this.audit.schrijf(teamleider.gemeente, {
         actor: teamleider.id,
+        actortype: 'medewerker',
         handeling: 'raadplegen',
         objecttype: 'melding',
         objectId: regel.id,

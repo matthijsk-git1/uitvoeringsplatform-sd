@@ -214,6 +214,7 @@ describe('audittrail is append-only (afgedwongen door de database)', () => {
 
     await new Audittrail(databases).schrijf(vlietdorp, {
       actor: 'consulent-fatima',
+      actortype: 'medewerker',
       handeling: 'raadplegen',
       objecttype: 'melding',
       objectId,
@@ -230,9 +231,25 @@ describe('audittrail is append-only (afgedwongen door de database)', () => {
     expect(regels[0]).toMatchObject({
       gemeente: 'vlietdorp',
       actor: 'consulent-fatima',
+      actortype: 'medewerker',
       handeling: 'raadplegen',
       doel: 'onderzoek',
     });
+  });
+
+  it('zonder actortype is het beheer (de beheerscripts), een onbekend actortype wordt geweigerd (ADR-0025)', async () => {
+    const objectId = `M-test-${randomUUID()}`;
+    const db = databases.voor(vlietdorp);
+
+    await sql`insert into audit (gemeente, actor, handeling, objecttype, object_id, doel)
+      values ('vlietdorp', 'beheerscript', 'raadplegen', 'database', ${objectId}, 'test')`.execute(db);
+    const regel = await db.selectFrom('audit').select('actortype').where('object_id', '=', objectId).executeTakeFirst();
+    expect(regel).toEqual({ actortype: 'beheer' });
+
+    await expect(
+      sql`insert into audit (gemeente, actor, actortype, handeling, objecttype, object_id, doel)
+        values ('vlietdorp', 'x', 'robot', 'raadplegen', 'melding', ${objectId}, 'test')`.execute(db),
+    ).rejects.toThrow(/audit_actortype_geldig/);
   });
 
   it.each([

@@ -40,6 +40,7 @@ export class MeldingOppakken {
   async pakOp(medewerker: Medewerker, id: string): Promise<Opgepakt> {
     const regel = (handeling: string): AuditRegel => ({
       actor: medewerker.id,
+      actortype: 'medewerker',
       handeling,
       objecttype: 'melding',
       objectId: id,

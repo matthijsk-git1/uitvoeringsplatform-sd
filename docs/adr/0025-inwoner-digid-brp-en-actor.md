@@ -2,7 +2,7 @@
 
 - Status: besloten
 - Datum: 2026-10-21
-- Beslisser: Matthijs
+- Beslisser: Matthijs (besloten 2026-10-21)
 
 ## Context
 
@@ -106,7 +106,7 @@ koppelen een eigen proces wordt.
 
 ## Besluit
 
-Voorgesteld: 1A, 2A, 3A en de systeemactor uit 4.
+Gekozen (Matthijs, 2026-10-21): 1A, 2A, 3A en de systeemactor uit 4.
 
 - De inwoner logt in bij de realm van de eigen gemeente, met de rol `inwoner` en het BSN in de claim
   `bsn`. Herkomst: gesimuleerde DigiD. De API neemt `bsn` alleen aan bij de rol `inwoner` en weigert
@@ -118,6 +118,9 @@ Voorgesteld: 1A, 2A, 3A en de systeemactor uit 4.
   bepalen is geen raadpleging en krijgt geen auditregel; het koppelen wel (K4). [Q] Laten toetsen.
 - De BRP is een poort met een gesimuleerde adapter met synthetische gegevens bij test-BSN's.
 - De audit krijgt `actortype`. Bij een persoon is `actor` het interne ID van de persoon.
+  Uitwerking (migratie 0006): de standaardwaarde is `beheer`. De API geeft het actortype altijd mee;
+  de beheerscripts noemen de kolom niet, zodat `herstel.sh` ook een back-up van vóór de migratie kan
+  terugzetten.
 - De systeemactor `koppelen` (actortype `systeem`, rol `systeem`) mag alleen `persoon koppelen`.
 - Persoon, BSN en herkomst komen in een eigen module `apps/api/src/personen/` (geen domein, P1). Het
   koppelen van de cliënt aan een melding blijft een use case van `wmo-melding`.

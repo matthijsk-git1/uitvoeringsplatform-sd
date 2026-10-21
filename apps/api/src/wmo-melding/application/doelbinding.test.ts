@@ -100,6 +100,7 @@ describe('doelbinding: teamleider en consulent (golden cases GC-016 t/m GC-018)'
         gemeente: 'vlietdorp',
         regel: {
           actor: 'MEDEWERKER-2',
+          actortype: 'medewerker',
           handeling: 'raadplegen',
           objecttype: 'melding',
           objectId: 'M-1',
@@ -122,6 +123,7 @@ describe('doelbinding: teamleider en consulent (golden cases GC-016 t/m GC-018)'
         gemeente: 'vlietdorp',
         regel: {
           actor: 'MEDEWERKER-2',
+          actortype: 'medewerker',
           handeling: 'raadplegen geweigerd',
           objecttype: 'melding',
           objectId: 'M-1',

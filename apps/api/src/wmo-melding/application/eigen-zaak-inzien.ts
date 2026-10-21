@@ -1,8 +1,10 @@
 import type { GemeenteId } from '../../gemeente/gemeente.js';
 import type { Bsn } from '../../personen/domain/koppelen.js';
 import type { Doel } from '../domain/doel.js';
+import { kalenderdatum } from '../domain/kalenderdatum.js';
+import { bepaalOnderzoekstermijn } from '../domain/onderzoekstermijn.js';
 import { toetsDoel } from '../domain/rol-doel.js';
-import type { Inwoner } from './melding-indienen.js';
+import { GeenInwoner, type Inwoner } from './melding-indienen.js';
 import { MeldingNietGevonden } from './melding-inzien.js';
 import type { AuditSchrijver } from './poorten.js';
 import type { Betrokkenheidsrol } from './zaakopslag.js';
@@ -10,12 +12,20 @@ import type { Betrokkenheidsrol } from './zaakopslag.js';
 // R-007: de inhoud van een melding en het verslag ziet in het portaal alleen de cliënt (ADR-0024 P3,
 // P6). Doel `eigen zaak volgen` (B-001, art. 5.3.2). De melder namens krijgt 404 en een auditregel.
 
+/** De onderzoekstermijn zoals de inwoner hem ziet (R-001). */
+export interface TermijnVoorDeInwoner {
+  /** JJJJ-MM-DD */
+  readonly einddatum: string;
+  readonly uitleg: string;
+}
+
 /** Wat de cliënt van de eigen melding ziet. */
 export interface EigenZaak {
   readonly id: string;
   /** JJJJ-MM-DD */
   readonly meldingsdatum: string;
   readonly status: string;
+  readonly onderzoekstermijn: TermijnVoorDeInwoner;
   readonly hulpvraag: string | null;
   readonly verslagen: readonly string[];
 }
@@ -25,18 +35,46 @@ export const EIGEN_ZAAK_VELDEN = [
   'id',
   'meldingsdatum',
   'status',
+  'onderzoekstermijn',
   'hulpvraag',
   'verslagen',
 ] as const satisfies readonly (keyof EigenZaak)[];
+
+/** Een regel in de lijst van eigen meldingen (P3 Mijn zaak), zonder hulpvraag of verslag. */
+export interface EigenMelding {
+  readonly id: string;
+  /** JJJJ-MM-DD */
+  readonly meldingsdatum: string;
+  readonly status: string;
+  readonly onderzoekstermijn: TermijnVoorDeInwoner;
+}
+
+export const EIGEN_MELDING_VELDEN = [
+  'id',
+  'meldingsdatum',
+  'status',
+  'onderzoekstermijn',
+] as const satisfies readonly (keyof EigenMelding)[];
+
+/** Zoals de opslag een melding geeft; de termijn rekent de use case uit. */
+export type OpgeslagenZaak = Omit<EigenZaak, 'onderzoekstermijn'>;
+export type OpgeslagenMelding = Omit<EigenMelding, 'onderzoekstermijn'>;
 
 export interface PortaalLezer {
   /** Het interne ID van de persoon met dit BSN in de eigen gemeente. */
   persoonMetBsn(gemeente: GemeenteId, bsn: Bsn): Promise<string | undefined>;
   rollenBij(gemeente: GemeenteId, melding: string, persoon: string): Promise<Betrokkenheidsrol[]>;
-  zaak(gemeente: GemeenteId, melding: string): Promise<EigenZaak | undefined>;
+  zaak(gemeente: GemeenteId, melding: string): Promise<OpgeslagenZaak | undefined>;
+  /** De meldingen waarin deze persoon cliënt is, nieuwste eerst. */
+  meldingenAlsCliënt(gemeente: GemeenteId, persoon: string): Promise<OpgeslagenMelding[]>;
 }
 
 const DOEL: Doel = 'eigen zaak volgen';
+
+function termijn(meldingsdatum: string): TermijnVoorDeInwoner {
+  const { einddatum, uitleg } = bepaalOnderzoekstermijn(kalenderdatum(meldingsdatum));
+  return { einddatum, uitleg };
+}
 
 export class EigenZaakInzien {
   constructor(
@@ -67,8 +105,45 @@ export class EigenZaakInzien {
       id: zaak.id,
       meldingsdatum: zaak.meldingsdatum,
       status: zaak.status,
+      onderzoekstermijn: termijn(zaak.meldingsdatum),
       hulpvraag: zaak.hulpvraag,
       verslagen: zaak.verslagen,
     };
+  }
+}
+
+/**
+ * De lijst van eigen meldingen (P3): alleen meldingen waarin de inwoner cliënt is, een auditregel per
+ * getoonde melding (zoals de werkvoorraad, ADR-0015). Nog geen persoon: een lege lijst, niets geraadpleegd.
+ */
+export class EigenMeldingenBekijken {
+  constructor(
+    private readonly lezer: PortaalLezer,
+    private readonly audit: AuditSchrijver,
+  ) {}
+
+  async bekijk(inwoner: Inwoner): Promise<EigenMelding[]> {
+    if (!inwoner.rollen.includes('inwoner') || !toetsDoel(inwoner.rollen, DOEL).toegestaan) throw new GeenInwoner();
+    const { gemeente } = inwoner;
+    const persoon = await this.lezer.persoonMetBsn(gemeente, inwoner.bsn);
+    if (persoon === undefined) return [];
+
+    const meldingen = await this.lezer.meldingenAlsCliënt(gemeente, persoon);
+    for (const melding of meldingen) {
+      await this.audit.schrijf(gemeente, {
+        actor: persoon,
+        actortype: 'persoon',
+        handeling: 'raadplegen',
+        objecttype: 'melding',
+        objectId: melding.id,
+        doel: DOEL,
+      });
+    }
+    return meldingen.map((m) => ({
+      id: m.id,
+      meldingsdatum: m.meldingsdatum,
+      status: m.status,
+      onderzoekstermijn: termijn(m.meldingsdatum),
+    }));
   }
 }

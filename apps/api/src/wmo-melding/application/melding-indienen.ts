@@ -2,6 +2,7 @@ import type { GemeenteId } from '../../gemeente/gemeente.js';
 import type { Bsn, GegevensZonderBsn } from '../../personen/domain/koppelen.js';
 import type { Doel } from '../domain/doel.js';
 import type { Kalenderdatum } from '../domain/kalenderdatum.js';
+import { bevestigOntvangst, type Ontvangstbevestiging } from '../domain/ontvangstbevestiging.js';
 import { toetsDoel } from '../domain/rol-doel.js';
 import type { PersoonKoppelen } from './persoon-koppelen.js';
 import { metNieuwePoging, type Transacties } from './zaakopslag.js';
@@ -32,6 +33,8 @@ export interface Ingediend {
   readonly domein: 'wmo';
   readonly status: 'nieuw';
   readonly meldingsdatum: Kalenderdatum;
+  /** Wat de ontvangstbevestiging noemt (R-008). */
+  readonly bevestiging: Ontvangstbevestiging;
 }
 
 /** Zonder de rol inwoner; de route weigert dan al met 403. */
@@ -106,7 +109,7 @@ export class MeldingIndienen {
         objectId: id,
         doel: DOEL,
       });
-      return { id, domein: 'wmo', status: 'nieuw', meldingsdatum };
+      return { id, domein: 'wmo', status: 'nieuw', meldingsdatum, bevestiging: bevestigOntvangst(meldingsdatum) };
     });
   }
 }

@@ -83,8 +83,14 @@ describe('portaal (ADR-0025, R-007)', () => {
     });
 
     expect(antwoord.status).toBe(201);
-    const ingediend = (await antwoord.json()) as { id: string; domein: string; status: string };
+    const ingediend = (await antwoord.json()) as {
+      id: string;
+      domein: string;
+      status: string;
+      bevestiging: { regel: string };
+    };
     expect(ingediend).toMatchObject({ domein: 'wmo', status: 'nieuw' });
+    expect(ingediend.bevestiging.regel).toBe('R-008');
     meldingVanSam = ingediend.id;
 
     const sam = await persoonMet(BSN_SAM);
@@ -135,6 +141,62 @@ describe('portaal (ADR-0025, R-007)', () => {
     expect(await bijSam.json()).toMatchObject({ id: meldingNamensSam, hulpvraag: 'Synthetische hulpvraag over Sam' });
   });
 
+  it('Sam ziet in de lijst beide meldingen waarin Sam cliënt is, Noor geen van beide', async () => {
+    const sam = await persoonMet(BSN_SAM);
+
+    const lijst = await vraag('/portaal/meldingen', 'sam');
+    expect(lijst.status).toBe(200);
+    const ids = ((await lijst.json()) as { id: string }[]).map((m) => m.id);
+    expect(ids).toEqual(expect.arrayContaining([meldingVanSam, meldingNamensSam]));
+    const geraadpleegd = (await auditVan(meldingNamensSam)).filter(
+      (r) => r.handeling === 'raadplegen' && r.actor === sam && r.doel === 'eigen zaak volgen',
+    );
+    expect(geraadpleegd.length).toBeGreaterThan(0);
+
+    const bijNoor = ((await (await vraag('/portaal/meldingen', 'noor')).json()) as { id: string }[]).map((m) => m.id);
+    expect(bijNoor).not.toContain(meldingNamensSam);
+    expect(bijNoor).not.toContain(meldingVanSam);
+  });
+
+  it('Sam ziet de eigen gegevens uit de BRP, met een auditregel raadplegen met doel melden', async () => {
+    const sam = await persoonMet(BSN_SAM);
+    const voor = await databases
+      .voor(vlietdorp)
+      .selectFrom('audit')
+      .select('id')
+      .where('object_id', '=', sam ?? '')
+      .where('doel', '=', 'melden')
+      .execute();
+
+    const antwoord = await vraag('/portaal/mijn-gegevens', 'sam');
+
+    expect(antwoord.status).toBe(200);
+    expect(await antwoord.json()).toMatchObject({ voornamen: 'Sam', achternaam: 'Jansen', herkomst: 'brp' });
+    const na = await databases
+      .voor(vlietdorp)
+      .selectFrom('audit')
+      .selectAll()
+      .where('object_id', '=', sam ?? '')
+      .where('doel', '=', 'melden')
+      .execute();
+    expect(na).toHaveLength(voor.length + 1);
+    expect(na.at(-1)).toMatchObject({
+      actor: sam,
+      actortype: 'persoon',
+      handeling: 'raadplegen',
+      objecttype: 'persoon',
+    });
+  });
+
+  it('GET /ik voor een inwoner: gemeente en rollen, zonder BSN', async () => {
+    const antwoord = await vraag('/ik', 'sam');
+
+    expect(antwoord.status).toBe(200);
+    const tekst = await antwoord.text();
+    expect(JSON.parse(tekst)).toMatchObject({ gemeente: 'vlietdorp', rollen: expect.arrayContaining(['inwoner']) });
+    expect(tekst).not.toContain(BSN_SAM);
+  });
+
   it('een opgegeven BSN dat de BRP niet kent: 422, geen melding en geen persoon', async () => {
     const onbekend = synthetischNummer();
     const voor = await databases.voor(vlietdorp).selectFrom('melding').select('id').execute();
@@ -154,6 +216,8 @@ describe('portaal (ADR-0025, R-007)', () => {
     const voor = (await auditVan(meldingVanSam)).length;
 
     expect((await vraag(`/portaal/meldingen/${meldingVanSam}`, 'lotte')).status).toBe(404);
+    const bijLotte = ((await (await vraag('/portaal/meldingen', 'lotte')).json()) as { id: string }[]).map((m) => m.id);
+    expect(bijLotte).not.toContain(meldingVanSam);
     expect(await auditVan(meldingVanSam)).toHaveLength(voor);
   });
 
@@ -164,6 +228,8 @@ describe('portaal (ADR-0025, R-007)', () => {
     expect((await vraag(`/portaal/meldingen/${meldingVanSam}`, 'fatima')).status).toBe(403);
     expect((await vraag(`/meldingen/${meldingVanSam}`, 'sam')).status).toBe(403);
     expect((await vraag('/werkvoorraad', 'sam')).status).toBe(403);
+    expect((await vraag('/portaal/meldingen', 'fatima')).status).toBe(403);
+    expect((await vraag('/portaal/mijn-gegevens', 'fatima')).status).toBe(403);
   });
 
   it('geen BSN in een URL, een applicatielog of een auditregel (V10)', async () => {

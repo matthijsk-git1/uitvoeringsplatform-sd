@@ -14,7 +14,17 @@ import { z } from 'zod';
 import { HuidigeGebruiker, Rollen } from '../../../authenticatie/decorators.js';
 import type { Gebruiker } from '../../../authenticatie/token-controle.js';
 import { parseBsn } from '../../../personen/domain/koppelen.js';
-import { type EigenZaak, EigenZaakInzien } from '../../application/eigen-zaak-inzien.js';
+import {
+  type EigenGegevens,
+  EigenGegevensInzien,
+  GeenGegevensInDeBrp,
+} from '../../application/eigen-gegevens-inzien.js';
+import {
+  type EigenMelding,
+  EigenMeldingenBekijken,
+  type EigenZaak,
+  EigenZaakInzien,
+} from '../../application/eigen-zaak-inzien.js';
 import {
   GeenInwoner,
   type Ingediend,
@@ -66,13 +76,43 @@ function alsInwoner(gebruiker: Gebruiker): Inwoner {
   return { id: gebruiker.id, gemeente: gebruiker.gemeente, rollen: gebruiker.rollen, bsn: gebruiker.bsn };
 }
 
-/** Het portaal van de inwoner (R-007, ADR-0025): melden en de eigen zaak inzien, alleen met de rol inwoner. */
+/**
+ * Het portaal van de inwoner (R-007, ADR-0025, ADR-0026): de eigen gegevens, melden en de eigen zaken
+ * inzien, alleen met de rol inwoner.
+ */
 @Controller('portaal')
 export class PortaalController {
   constructor(
     @Inject(MeldingIndienen) private readonly melden: MeldingIndienen,
     @Inject(EigenZaakInzien) private readonly zaak: EigenZaakInzien,
+    @Inject(EigenMeldingenBekijken) private readonly meldingen: EigenMeldingenBekijken,
+    @Inject(EigenGegevensInzien) private readonly gegevens: EigenGegevensInzien,
   ) {}
+
+  /** De eigen gegevens uit de BRP, om vooraf in te vullen; 404 als de BRP het BSN niet kent. */
+  @Get('mijn-gegevens')
+  @Rollen('inwoner')
+  async mijnGegevens(@HuidigeGebruiker() gebruiker: Gebruiker): Promise<EigenGegevens> {
+    try {
+      return await this.gegevens.inzien(alsInwoner(gebruiker));
+    } catch (fout) {
+      if (fout instanceof GeenInwoner) throw new ForbiddenException();
+      if (fout instanceof GeenGegevensInDeBrp) throw new NotFoundException();
+      throw fout;
+    }
+  }
+
+  /** De meldingen waarin de inwoner cliënt is, nieuwste eerst (P3). */
+  @Get('meldingen')
+  @Rollen('inwoner')
+  async eigenMeldingen(@HuidigeGebruiker() gebruiker: Gebruiker): Promise<EigenMelding[]> {
+    try {
+      return await this.meldingen.bekijk(alsInwoner(gebruiker));
+    } catch (fout) {
+      if (fout instanceof GeenInwoner) throw new ForbiddenException();
+      throw fout;
+    }
+  }
 
   /** 201 met het ID van de melding; 422 als een opgegeven BSN niet te gebruiken is (RG10, RG12). */
   @Post('meldingen')

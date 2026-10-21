@@ -21,4 +21,4 @@
   - "Uiterlijk binnen zes weken" is een maximum; het college moet zo spoedig mogelijk onderzoeken.
   - Verwachting 9: de 48 uur zijn klokuren en lopen door het weekend heen. De Algemene termijnenwet geldt niet voor termijnen in uren (B-006 art. 4 onder a). Wordt de bevestiging op 2026-11-20 (vrijdag) om 14:00 toegankelijk, dan moet de kennisgeving uiterlijk op 2026-11-22 (zondag) om 14:00 verstuurd zijn, niet op maandag. Voor art. 2:10 is een wijziging per 2027-01-01 (vrijdag) aangekondigd; deze case valt in 2026.
   - Verwachting 10 telt alleen regels met Handeling: `melding indienen`. Het versturen van de bevestiging en de kennisgeving zijn andere handelingen en vallen buiten deze case.
-- Opgesteld door / datum:
+- Opgesteld door / datum: Matthijs / 2026-10-21

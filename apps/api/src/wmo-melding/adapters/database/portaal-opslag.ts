@@ -1,0 +1,54 @@
+import type { GemeenteId } from '../../../gemeente/gemeente.js';
+import type { GemeenteDatabases } from '../../../gemeente/gemeente-databases.js';
+import type { Bsn } from '../../../personen/domain/koppelen.js';
+import type { EigenZaak, PortaalLezer } from '../../application/eigen-zaak-inzien.js';
+import type { Betrokkenheidsrol } from '../../application/zaakopslag.js';
+
+/** Wat het portaal leest, in de database van één gemeente (R-007). */
+export class PortaalOpslag implements PortaalLezer {
+  readonly #databases: GemeenteDatabases;
+
+  constructor(databases: GemeenteDatabases) {
+    this.#databases = databases;
+  }
+
+  async persoonMetBsn(gemeente: GemeenteId, bsn: Bsn): Promise<string | undefined> {
+    const rij = await this.#databases
+      .voor(gemeente)
+      .selectFrom('persoon')
+      .select('id')
+      .where('bsn', '=', bsn)
+      .executeTakeFirst();
+    return rij?.id;
+  }
+
+  async rollenBij(gemeente: GemeenteId, melding: string, persoon: string): Promise<Betrokkenheidsrol[]> {
+    const rijen = await this.#databases
+      .voor(gemeente)
+      .selectFrom('betrokkenheid')
+      .select('rol')
+      .where('melding', '=', melding)
+      .where('persoon', '=', persoon)
+      .execute();
+    return rijen
+      .map((r) => r.rol)
+      .filter((rol): rol is Betrokkenheidsrol => rol === 'cliënt' || rol === 'melder namens');
+  }
+
+  async zaak(gemeente: GemeenteId, melding: string): Promise<EigenZaak | undefined> {
+    const db = this.#databases.voor(gemeente);
+    const rij = await db
+      .selectFrom('melding')
+      .select(['id', 'meldingsdatum', 'status', 'hulpvraag'])
+      .where('id', '=', melding)
+      .executeTakeFirst();
+    if (!rij) return undefined;
+    const verslagen = await db
+      .selectFrom('verslag')
+      .select('tekst')
+      .where('melding', '=', melding)
+      .orderBy('id')
+      .execute();
+    return { ...rij, verslagen: verslagen.map((v) => v.tekst) };
+  }
+}

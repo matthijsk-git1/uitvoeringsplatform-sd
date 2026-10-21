@@ -1,18 +1,27 @@
+import { randomUUID } from 'node:crypto';
 import { Module } from '@nestjs/common';
 import { Audittrail } from '../audit/audittrail.js';
+import { STANDAARDTEAM } from '../database/migraties/0004-team.js';
 import { GemeenteDatabases } from '../gemeente/gemeente-databases.js';
 import { vandaagInNederland } from '../klok.js';
+import { GesimuleerdeBrp, SYNTHETISCHE_BRP } from '../personen/adapters/gesimuleerde-brp.js';
 import { MeldingOpslag } from './adapters/database/melding-opslag.js';
+import { PortaalOpslag } from './adapters/database/portaal-opslag.js';
 import { TeamOpslag } from './adapters/database/team-opslag.js';
+import { ZaakOpslag } from './adapters/database/zaak-opslag.js';
+import { PortaalController } from './adapters/http/portaal.controller.js';
 import { WerkvoorraadController } from './adapters/http/werkvoorraad.controller.js';
+import { EigenZaakInzien } from './application/eigen-zaak-inzien.js';
+import { MeldingIndienen } from './application/melding-indienen.js';
 import { MeldingInzien } from './application/melding-inzien.js';
 import { MeldingOppakken } from './application/melding-oppakken.js';
+import { PersoonKoppelen } from './application/persoon-koppelen.js';
 import { TeamwerkvoorraadBekijken } from './application/teamwerkvoorraad-bekijken.js';
 import { WerkvoorraadBekijken } from './application/werkvoorraad-bekijken.js';
 
 // Koppelt de applicatielaag aan de adapters, met expliciete tokens (geen injectie op type).
 @Module({
-  controllers: [WerkvoorraadController],
+  controllers: [WerkvoorraadController, PortaalController],
   providers: [
     {
       provide: MeldingOpslag,
@@ -51,6 +60,32 @@ import { WerkvoorraadBekijken } from './application/werkvoorraad-bekijken.js';
       provide: MeldingOppakken,
       useFactory: (opslag: MeldingOpslag, audit: Audittrail) => new MeldingOppakken(opslag, opslag, audit),
       inject: [MeldingOpslag, Audittrail],
+    },
+    {
+      provide: ZaakOpslag,
+      useFactory: (databases: GemeenteDatabases) => new ZaakOpslag(databases),
+      inject: [GemeenteDatabases],
+    },
+    {
+      provide: PortaalOpslag,
+      useFactory: (databases: GemeenteDatabases) => new PortaalOpslag(databases),
+      inject: [GemeenteDatabases],
+    },
+    {
+      // Gesimuleerde BRP met synthetische personen (ADR-0025, 2A).
+      provide: PersoonKoppelen,
+      useFactory: () => new PersoonKoppelen(new GesimuleerdeBrp(SYNTHETISCHE_BRP), randomUUID),
+    },
+    {
+      provide: MeldingIndienen,
+      useFactory: (zaken: ZaakOpslag, koppelen: PersoonKoppelen) =>
+        new MeldingIndienen(zaken, koppelen, randomUUID, () => vandaagInNederland(), STANDAARDTEAM),
+      inject: [ZaakOpslag, PersoonKoppelen],
+    },
+    {
+      provide: EigenZaakInzien,
+      useFactory: (portaal: PortaalOpslag, audit: Audittrail) => new EigenZaakInzien(portaal, audit),
+      inject: [PortaalOpslag, Audittrail],
     },
   ],
 })

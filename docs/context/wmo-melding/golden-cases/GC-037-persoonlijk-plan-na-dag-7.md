@@ -12,4 +12,4 @@
   - De wet geeft de inwoner het recht een plan in te dienen voordat het onderzoek start, met minstens zeven dagen gelegenheid (lid 2). Een plan uit lid 2 betrekt het college bij het onderzoek (lid 5). Een gevolg voor de zes weken staat er niet: geen opschorting, geen nieuwe start. Daarom verwachting 2 en 3.
   - Het product kiest de veilige kant: een plan wordt nooit geweigerd, ook niet na dag 7. Of en hoe de consulent het meeweegt, valt buiten deze test.
   - Deze regel vangt ook GC-034 op, waar de inwoner door een fout van de gemeente minder dan zeven dagen had (vraag 9).
-- Opgesteld door / datum:
+- Opgesteld door / datum: Matthijs / 2026-10-21

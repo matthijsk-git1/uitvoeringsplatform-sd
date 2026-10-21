@@ -1,0 +1,43 @@
+import { Heading } from '@nl-design-system-candidate/heading-react/css';
+import { Link } from '@nl-design-system-candidate/link-react/css';
+import { Paragraph } from '@nl-design-system-candidate/paragraph-react/css';
+import { useEffect, useRef } from 'react';
+import type { Ingediend } from './bff';
+import { datum } from './opmaak';
+
+// P2 Ontvangstbevestiging (R-008, Wmo 2015 art. 2.3.2 lid 1–3). De teksten over het onderzoek, het
+// persoonlijk plan en de cliëntondersteuning komen uit de API; het portaal verzint ze niet. "Samen met
+// u": het college onderzoekt in samenspraak met de melder (art. 2.3.2 lid 1, bronregister).
+
+export function BevestigingScherm({ ingediend }: { ingediend: Ingediend }) {
+  const kop = useRef<HTMLDivElement>(null);
+  useEffect(() => kop.current?.focus(), []);
+  const { bevestiging } = ingediend;
+
+  return (
+    <>
+      <div ref={kop} tabIndex={-1}>
+        <Heading level={1}>Uw melding is ontvangen</Heading>
+      </div>
+      <dl className="uitvoeringsplatform-gegevens">
+        <dt>Meldingsdatum</dt>
+        <dd>{datum(ingediend.meldingsdatum)}</dd>
+        <dt>Onderzoek uiterlijk klaar op</dt>
+        <dd>{datum(bevestiging.onderzoek.einddatum)}</dd>
+      </dl>
+      <Heading level={2}>Wat gebeurt er nu?</Heading>
+      <Paragraph>De gemeente onderzoekt samen met u welke ondersteuning nodig is.</Paragraph>
+      <Paragraph>{bevestiging.onderzoek.uitleg}</Paragraph>
+      <Heading level={2}>Persoonlijk plan</Heading>
+      <Paragraph>{bevestiging.persoonlijkPlan.uitleg}</Paragraph>
+      <Heading level={2}>Gratis cliëntondersteuning</Heading>
+      <Paragraph>{bevestiging.cliëntondersteuning.uitleg}</Paragraph>
+      <Paragraph>
+        <Link href={`/meldingen/${encodeURIComponent(ingediend.id)}`}>Bekijk uw melding</Link>
+      </Paragraph>
+      <Paragraph>
+        <Link href="/">Naar mijn zaken</Link>
+      </Paragraph>
+    </>
+  );
+}

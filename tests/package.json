@@ -6,7 +6,8 @@
   "scripts": {
     "acceptatie": "cucumber-js",
     "typecheck": "tsc --noEmit",
-    "toegankelijkheid": "node toegankelijkheid/werkplek.ts"
+    "toegankelijkheid": "node toegankelijkheid/werkplek.ts",
+    "toegankelijkheid:portaal": "node toegankelijkheid/portaal.ts"
   },
   "devDependencies": {
     "@axe-core/playwright": "^4.14.0",

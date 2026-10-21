@@ -4,7 +4,8 @@
 # tot de database van de andere (ADR-0003). Daarna de migraties en de integratietests van de
 # API tegen deze omgeving (ADR-0012), de clients werkplek en portaal met een wegwerpsecret, de
 # integratietests en een startcontrole van de BFF (ADR-0018, ADR-0026) en dezelfde specificaties via de werkplek in Chromium
-# (ADR-0006). Ruimt altijd op. Vereist Docker, jq, `pnpm install` en poort 5173 vrij.
+# (ADR-0006), met axe op de werkplek en het portaal (ADR-0026). Ruimt altijd op. Vereist Docker, jq,
+# `pnpm install` en de poorten 5173 en 5174 vrij.
 # In GitHub Actions komt bovenaan de samenvatting van de job elke controle (ok of FOUT), per
 # onderdeel; de tabellen van Vitest staan eronder, met een kop.
 set -uo pipefail
@@ -47,10 +48,14 @@ dc() {
 api_pid=""
 bff_pid=""
 werkplek_pid=""
+portaal_bff_pid=""
+portaal_pid=""
 opruimen() {
   [ -n "$api_pid" ] && kill "$api_pid" >/dev/null 2>&1
   [ -n "$bff_pid" ] && kill "$bff_pid" >/dev/null 2>&1
   [ -n "$werkplek_pid" ] && kill "$werkplek_pid" >/dev/null 2>&1
+  [ -n "$portaal_bff_pid" ] && kill "$portaal_bff_pid" >/dev/null 2>&1
+  [ -n "$portaal_pid" ] && kill "$portaal_pid" >/dev/null 2>&1
   dc down -v --remove-orphans >/dev/null 2>&1
   rm -f "$envbestand"
 }
@@ -233,6 +238,46 @@ specificaties_via_de_browser() {
   rm -f "$envbestand.werkplek.log"
 }
 
+# Het portaal in de browser (ADR-0026): de gebouwde BFF met BFF_APP=portaal en het gebouwde portaal
+# in vite preview op localhost:5174 (de redirect-URI van de client portaal), onder dezelfde
+# securityheaders. Daarop axe, op elk scherm, op telefoon- en laptopformaat.
+portaal_in_de_browser() {
+  deel="Portaal in de browser"
+  if curl -s -o /dev/null "http://localhost:5174/"; then
+    nok "poort 5174 is bezet (draait de devserver van het portaal nog?)"
+    return
+  fi
+  local poort
+  poort=$(vrije_poort)
+  HOST=127.0.0.1 BFF_PORT="$poort" BFF_APP=portaal API_URL="http://127.0.0.1:$api_poort" \
+    PORTAAL_URL=http://localhost:5174 node apps/bff/dist/main.js >"$envbestand.portaal-bff.log" 2>&1 &
+  portaal_bff_pid=$!
+  if ! curl -s -o /dev/null --max-time 5 --retry 30 --retry-connrefused --retry-delay 1 "http://127.0.0.1:$poort/health"; then
+    nok "BFF van het portaal start"
+    tail -20 "$envbestand.portaal-bff.log"
+    return
+  fi
+  ok "BFF van het portaal start (BFF_APP=portaal)"
+  if ! pnpm --silent --filter @uitvoeringsplatform/portaal build >/dev/null; then
+    nok "portaal bouwen"
+    return
+  fi
+  (cd apps/portaal && BFF_PORT="$poort" exec node node_modules/vite/bin/vite.js preview --logLevel warn) >"$envbestand.portaal.log" 2>&1 &
+  portaal_pid=$!
+  if ! curl -s -o /dev/null --max-time 5 --retry 30 --retry-connrefused --retry-delay 1 "http://localhost:5174/"; then
+    nok "portaal start in vite preview"
+    tail -20 "$envbestand.portaal.log"
+    return
+  fi
+  if WERKPLEK_URL=http://localhost:5173 PORTAAL_URL=http://localhost:5174 \
+    pnpm --silent --filter @uitvoeringsplatform/acceptatietests toegankelijkheid:portaal; then
+    ok "toegankelijkheid portaal (axe, WCAG A en AA, telefoon en laptop)"
+  else
+    nok "toegankelijkheid portaal (axe, WCAG A en AA, telefoon en laptop)"
+  fi
+  rm -f "$envbestand.portaal.log" "$envbestand.portaal-bff.log"
+}
+
 # De gebouwde BFF start met de wegwerpsecrets en noemt de gemeenten (ADR-0018).
 vrije_poort() { node -e "const s=require('net').createServer().listen(0,'127.0.0.1',()=>{console.log(s.address().port);s.close()})"; }
 bff_poort=$(vrije_poort)
@@ -245,6 +290,7 @@ if pnpm --silent --filter @uitvoeringsplatform/bff build; then
     gemeenten=$(curl -s "http://127.0.0.1:$bff_poort/auth/gemeenten" | jq -c '[.[].id]')
     if [ "$gemeenten" = '["vlietdorp","heuvelstad"]' ]; then ok "BFF start en noemt de gemeenten"; else nok "BFF noemt de gemeenten ($gemeenten)"; fi
     specificaties_via_de_browser
+    portaal_in_de_browser
   else
     nok "BFF start"
     tail -20 "$envbestand.bff.log"

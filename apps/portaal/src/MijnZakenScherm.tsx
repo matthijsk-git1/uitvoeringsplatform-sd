@@ -1,0 +1,53 @@
+import { Heading } from '@nl-design-system-candidate/heading-react/css';
+import { Link } from '@nl-design-system-candidate/link-react/css';
+import { Paragraph } from '@nl-design-system-candidate/paragraph-react/css';
+import { useEffect, useState } from 'react';
+import { type EigenMelding, haalEigenMeldingen } from './bff';
+import { datum } from './opmaak';
+
+// P3 Mijn zaak, eenvoudige vorm (ADR-0026): de meldingen waarin u cliënt bent, met status en de
+// uiterste datum van het onderzoek (R-001). Nog zonder de naam van de consulent ([Q] P8).
+
+type Stand = { soort: 'laden' } | { soort: 'geladen'; meldingen: EigenMelding[] } | { soort: 'fout' };
+
+export function MijnZakenScherm() {
+  const [stand, zetStand] = useState<Stand>({ soort: 'laden' });
+
+  useEffect(() => {
+    haalEigenMeldingen().then(
+      (meldingen) => zetStand({ soort: 'geladen', meldingen }),
+      () => zetStand({ soort: 'fout' }),
+    );
+  }, []);
+
+  return (
+    <>
+      <Heading level={1}>Mijn zaken</Heading>
+      <Paragraph>
+        <Link href="/melden">Een nieuwe melding doen</Link>
+      </Paragraph>
+      {stand.soort === 'laden' && <Paragraph>Bezig met laden…</Paragraph>}
+      {stand.soort === 'fout' && (
+        <Paragraph role="alert">Uw zaken konden niet worden opgehaald. Probeer het later opnieuw.</Paragraph>
+      )}
+      {stand.soort === 'geladen' && stand.meldingen.length === 0 && <Paragraph>U heeft nog geen meldingen.</Paragraph>}
+      {stand.soort === 'geladen' && stand.meldingen.length > 0 && (
+        <ul className="uitvoeringsplatform-kaarten" aria-label="Uw meldingen">
+          {stand.meldingen.map((m) => (
+            <li key={m.id}>
+              <Heading level={2}>
+                <Link href={`/meldingen/${encodeURIComponent(m.id)}`}>Melding van {datum(m.meldingsdatum)}</Link>
+              </Heading>
+              <dl className="uitvoeringsplatform-gegevens">
+                <dt>Status</dt>
+                <dd>{m.status}</dd>
+                <dt>Onderzoek uiterlijk klaar op</dt>
+                <dd>{datum(m.onderzoekstermijn.einddatum)}</dd>
+              </dl>
+            </li>
+          ))}
+        </ul>
+      )}
+    </>
+  );
+}

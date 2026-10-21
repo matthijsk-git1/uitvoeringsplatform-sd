@@ -1,0 +1,59 @@
+import { Button } from '@nl-design-system-candidate/button-react';
+import '@nl-design-system-candidate/button-css/button.css';
+import { Paragraph } from '@nl-design-system-candidate/paragraph-react/css';
+import { useEffect, useState } from 'react';
+import { haalIk, logUit } from './bff';
+import { MeldenScherm } from './MeldenScherm';
+import { MijnZakenScherm } from './MijnZakenScherm';
+import { paginaUitPad } from './opmaak';
+import { type Inlogmelding, Startscherm } from './Startscherm';
+import { ZaakScherm } from './ZaakScherm';
+
+function leesInlogmelding(zoek: string): Inlogmelding {
+  const waarde = new URLSearchParams(zoek).get('inloggen');
+  return waarde === 'mislukt' || waarde === 'geweigerd' ? waarde : null;
+}
+
+type Stand = { soort: 'laden' } | { soort: 'uitgelogd' } | { soort: 'ingelogd' } | { soort: 'fout' };
+
+/** Het portaal van de inwoner (ADR-0026). `navigeer` is te vervangen in tests. */
+export function App({ navigeer = (url: string) => window.location.assign(url) }: { navigeer?: (url: string) => void }) {
+  const [stand, zetStand] = useState<Stand>({ soort: 'laden' });
+
+  useEffect(() => {
+    haalIk().then(
+      // De BFF van het portaal geeft alleen een inwoner een sessie; de rollen hoeven hier niet nog eens.
+      (ik) => zetStand(ik ? { soort: 'ingelogd' } : { soort: 'uitgelogd' }),
+      () => zetStand({ soort: 'fout' }),
+    );
+  }, []);
+
+  async function uitloggen() {
+    navigeer(await logUit());
+  }
+
+  const pagina = paginaUitPad(window.location.pathname);
+
+  return (
+    <>
+      {stand.soort === 'ingelogd' && (
+        <header className="uitvoeringsplatform-kopregel uitvoeringsplatform-koptekst">
+          <Paragraph>Mijn Wmo</Paragraph>
+          <Button purpose="secondary" onClick={() => void uitloggen()}>
+            Uitloggen
+          </Button>
+        </header>
+      )}
+      <main>
+        {stand.soort === 'laden' && <Paragraph>Bezig met laden…</Paragraph>}
+        {stand.soort === 'fout' && (
+          <Paragraph role="alert">Het portaal is nu niet bereikbaar. Probeer het later opnieuw.</Paragraph>
+        )}
+        {stand.soort === 'uitgelogd' && <Startscherm inlogmelding={leesInlogmelding(window.location.search)} />}
+        {stand.soort === 'ingelogd' && pagina.soort === 'mijn zaken' && <MijnZakenScherm />}
+        {stand.soort === 'ingelogd' && pagina.soort === 'melden' && <MeldenScherm />}
+        {stand.soort === 'ingelogd' && pagina.soort === 'zaak' && <ZaakScherm id={pagina.id} />}
+      </main>
+    </>
+  );
+}

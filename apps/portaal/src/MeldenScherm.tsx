@@ -1,0 +1,198 @@
+import { Button } from '@nl-design-system-candidate/button-react';
+import '@nl-design-system-candidate/button-css/button.css';
+import { Heading } from '@nl-design-system-candidate/heading-react/css';
+import { Link } from '@nl-design-system-candidate/link-react/css';
+import { Paragraph } from '@nl-design-system-candidate/paragraph-react/css';
+import { useEffect, useRef, useState } from 'react';
+import { BevestigingScherm } from './BevestigingScherm';
+import { type EigenGegevens, haalEigenGegevens, type Ingediend, meld } from './bff';
+import { datum } from './opmaak';
+
+// P1 Melden (flows stap 1; lo-fi P1): drie stappen met voortgang. De eigen gegevens komen uit de
+// gesimuleerde BRP en zijn hier niet te wijzigen; de hulpvraag is het enige antwoord. Daarna nakijken,
+// met "wijzigen" bij het antwoord, en versturen. Alleen voor zichzelf (keuze 2 van het plan).
+
+const MAX_HULPVRAAG = 4000; // gelijk aan de grens in de API (portaal.controller.ts)
+
+type Stap = 'gegevens' | 'hulpvraag' | 'nakijken';
+const STAPPEN: Record<Stap, { nummer: number; titel: string }> = {
+  gegevens: { nummer: 1, titel: 'Uw gegevens' },
+  hulpvraag: { nummer: 2, titel: 'Uw hulpvraag' },
+  nakijken: { nummer: 3, titel: 'Nakijken en versturen' },
+};
+
+type Gegevensstand =
+  { soort: 'laden' } | { soort: 'gevonden'; gegevens: EigenGegevens } | { soort: 'onbekend' } | { soort: 'fout' };
+
+export function MeldenScherm() {
+  const [stap, zetStap] = useState<Stap>('gegevens');
+  const [gegevens, zetGegevens] = useState<Gegevensstand>({ soort: 'laden' });
+  const [hulpvraag, zetHulpvraag] = useState('');
+  const [invoerfout, zetInvoerfout] = useState<string | undefined>();
+  const [verzendfout, zetVerzendfout] = useState(false);
+  const [bezig, zetBezig] = useState(false);
+  const [ingediend, zetIngediend] = useState<Ingediend | undefined>();
+  const kop = useRef<HTMLDivElement>(null);
+  const veld = useRef<HTMLTextAreaElement>(null);
+  const eersteKeer = useRef(true);
+
+  useEffect(() => {
+    haalEigenGegevens().then(
+      (g) => zetGegevens(g ? { soort: 'gevonden', gegevens: g } : { soort: 'onbekend' }),
+      () => zetGegevens({ soort: 'fout' }),
+    );
+  }, []);
+
+  // Bij een nieuwe stap de focus op de kop, zodat een schermlezer de nieuwe stap meldt.
+  useEffect(() => {
+    if (eersteKeer.current) {
+      eersteKeer.current = false;
+      return;
+    }
+    kop.current?.focus();
+  }, [stap]);
+
+  function naarNakijken() {
+    const tekst = hulpvraag.trim();
+    if (tekst.length === 0) {
+      zetInvoerfout('Beschrijf waar u hulp bij nodig heeft.');
+      veld.current?.focus();
+      return;
+    }
+    if (tekst.length > MAX_HULPVRAAG) {
+      zetInvoerfout(`Gebruik hoogstens ${MAX_HULPVRAAG} tekens.`);
+      veld.current?.focus();
+      return;
+    }
+    zetInvoerfout(undefined);
+    zetStap('nakijken');
+  }
+
+  async function versturen() {
+    zetBezig(true);
+    zetVerzendfout(false);
+    try {
+      zetIngediend(await meld(hulpvraag.trim()));
+    } catch {
+      zetVerzendfout(true);
+    } finally {
+      zetBezig(false);
+    }
+  }
+
+  if (ingediend) return <BevestigingScherm ingediend={ingediend} />;
+
+  const { nummer, titel } = STAPPEN[stap];
+  return (
+    <>
+      <Paragraph>
+        <Link href="/">Terug naar mijn zaken</Link>
+      </Paragraph>
+      <div ref={kop} tabIndex={-1}>
+        <Paragraph className="uitvoeringsplatform-voortgang">Stap {nummer} van 3</Paragraph>
+        <Heading level={1}>{titel}</Heading>
+      </div>
+
+      {stap === 'gegevens' && (
+        <>
+          {gegevens.soort === 'laden' && <Paragraph>Bezig met laden…</Paragraph>}
+          {gegevens.soort === 'fout' && (
+            <Paragraph role="alert">Uw gegevens konden niet worden opgehaald. Probeer het later opnieuw.</Paragraph>
+          )}
+          {gegevens.soort === 'onbekend' && (
+            <Paragraph role="alert">
+              Uw gegevens zijn niet gevonden in de Basisregistratie Personen. U kunt nu geen melding doen via het
+              portaal.
+            </Paragraph>
+          )}
+          {gegevens.soort === 'gevonden' && (
+            <>
+              <Gegevens gegevens={gegevens.gegevens} />
+              <Button purpose="primary" onClick={() => zetStap('hulpvraag')}>
+                Volgende stap
+              </Button>
+            </>
+          )}
+        </>
+      )}
+
+      {stap === 'hulpvraag' && (
+        <>
+          <div className="uitvoeringsplatform-veld">
+            <label htmlFor="hulpvraag">Waar heeft u hulp bij nodig?</label>
+            <p id="hulpvraag-uitleg" className="uitvoeringsplatform-veld__uitleg">
+              Beschrijf in uw eigen woorden wat er speelt. Proof of concept: gebruik alleen verzonnen gegevens.
+            </p>
+            {invoerfout && (
+              <p id="hulpvraag-fout" className="uitvoeringsplatform-veld__fout">
+                {invoerfout}
+              </p>
+            )}
+            <textarea
+              ref={veld}
+              id="hulpvraag"
+              rows={6}
+              value={hulpvraag}
+              aria-describedby={invoerfout ? 'hulpvraag-uitleg hulpvraag-fout' : 'hulpvraag-uitleg'}
+              aria-invalid={invoerfout ? true : undefined}
+              onChange={(e) => zetHulpvraag(e.target.value)}
+            />
+          </div>
+          <div className="uitvoeringsplatform-knoppen">
+            <Button purpose="secondary" onClick={() => zetStap('gegevens')}>
+              Vorige stap
+            </Button>
+            <Button purpose="primary" onClick={naarNakijken}>
+              Volgende stap
+            </Button>
+          </div>
+        </>
+      )}
+
+      {stap === 'nakijken' && gegevens.soort === 'gevonden' && (
+        <>
+          <Heading level={2}>Uw gegevens</Heading>
+          <Gegevens gegevens={gegevens.gegevens} />
+          <Heading level={2}>Uw hulpvraag</Heading>
+          <Paragraph className="uitvoeringsplatform-vrije-tekst">{hulpvraag.trim()}</Paragraph>
+          <Paragraph>
+            <Button purpose="secondary" aria-label="Wijzigen uw hulpvraag" onClick={() => zetStap('hulpvraag')}>
+              Wijzigen
+            </Button>
+          </Paragraph>
+          {verzendfout && (
+            <Paragraph role="alert">Uw melding kon niet worden verstuurd. Probeer het opnieuw.</Paragraph>
+          )}
+          <Button purpose="primary" disabled={bezig} onClick={() => void versturen()}>
+            Melding versturen
+          </Button>
+        </>
+      )}
+    </>
+  );
+}
+
+/** De eigen gegevens met herkomst en waarom ze nodig zijn; niet te wijzigen (ADR-0026). */
+function Gegevens({ gegevens }: { gegevens: EigenGegevens }) {
+  const { adres } = gegevens;
+  return (
+    <>
+      <Paragraph>
+        Deze gegevens komen uit de Basisregistratie Personen (BRP). U kunt ze hier niet wijzigen. We gebruiken ze om uw
+        melding aan u te koppelen.
+      </Paragraph>
+      <dl className="uitvoeringsplatform-gegevens">
+        <dt>Naam</dt>
+        <dd>
+          {gegevens.voornamen} {gegevens.achternaam}
+        </dd>
+        <dt>Geboortedatum</dt>
+        <dd>{datum(gegevens.geboortedatum)}</dd>
+        <dt>Adres</dt>
+        <dd>
+          {adres.straat} {adres.huisnummer}, {adres.postcode} {adres.woonplaats}
+        </dd>
+      </dl>
+    </>
+  );
+}

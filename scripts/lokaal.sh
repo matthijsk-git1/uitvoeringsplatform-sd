@@ -1,12 +1,14 @@
 #!/bin/bash
 # Start het hele platform lokaal met één commando: postgres en Keycloak (infra/compose), de
-# migraties, synthetische demomeldingen, de API, de BFF en de werkplek in de devserver.
-# Ctrl-C stopt API, BFF en werkplek; de infra blijft draaien tot `pnpm infra:down`.
+# migraties, synthetische demomeldingen, de API, de BFF en de werkplek in de devserver, en de BFF
+# en het portaal van de inwoner (ADR-0026).
+# Ctrl-C stopt API, BFF's, werkplek en portaal; de infra blijft draaien tot `pnpm infra:down`.
 #
 # Maakt `.env` aan met willekeurige wachtwoorden als die nog niet bestaat. Per start krijgen
-# de client werkplek (ADR-0018) en de testgebruikers een vers secret en wachtwoord via de
-# Admin REST API van Keycloak; die staan alleen in het geheugen van dit proces en op het
-# scherm, nooit in een bestand. Vereist Docker, jq, openssl en de poorten 3000, 3001 en 5173.
+# de clients werkplek (ADR-0018) en portaal (ADR-0026) en de testgebruikers een vers secret en
+# wachtwoord via de Admin REST API van Keycloak; die staan alleen in het geheugen van dit proces en
+# op het scherm, nooit in een bestand. Vereist Docker, jq, openssl en de poorten 3000, 3001, 3002,
+# 5173 en 5174.
 set -euo pipefail
 cd "$(dirname "$0")/.."
 
@@ -17,7 +19,7 @@ docker info >/dev/null 2>&1 || fout "Docker draait niet."
 for programma in jq openssl curl node pnpm; do
   command -v "$programma" >/dev/null || fout "$programma ontbreekt."
 done
-for poort in 3000 3001 5173; do
+for poort in 3000 3001 3002 5173 5174; do
   if curl -s -o /dev/null "http://localhost:$poort/"; then
     fout "poort $poort is bezet (draait er nog een API, BFF of devserver?)"
   fi
@@ -53,7 +55,7 @@ pnpm --silent infra:up
 stap "Migraties per gemeente"
 pnpm --silent --filter @uitvoeringsplatform/api migreer
 
-stap "Keycloak: secret van de client werkplek en wachtwoorden van de testgebruikers"
+stap "Keycloak: secrets van de clients werkplek en portaal en wachtwoorden van de testgebruikers"
 beheertoken=$(curl -sf -X POST "$KEYCLOAK_URL/realms/master/protocol/openid-connect/token" \
   -d grant_type=password -d client_id=admin-cli \
   --data-urlencode "username=$KEYCLOAK_ADMIN_USER" --data-urlencode "password=$KEYCLOAK_ADMIN_PASSWORD" |
@@ -62,11 +64,13 @@ kc() { curl -sf -H "Authorization: Bearer $beheertoken" -H 'Content-Type: applic
 
 aanmeldgegevens=""
 for gemeente in $gemeenten; do
-  client=$(kc "$KEYCLOAK_URL/admin/realms/$gemeente/clients?clientId=werkplek" | jq -r '.[0].id // empty')
-  [ -n "$client" ] || fout "client werkplek ontbreekt in realm $gemeente"
-  secret=$(kc -X POST "$KEYCLOAK_URL/admin/realms/$gemeente/clients/$client/client-secret" | jq -r '.value // empty')
-  [ -n "$secret" ] || fout "secret van de client werkplek in $gemeente"
-  export "WERKPLEK_CLIENT_SECRET_$(hoofdletters "$gemeente")=$secret"
+  for app in werkplek portaal; do
+    client=$(kc "$KEYCLOAK_URL/admin/realms/$gemeente/clients?clientId=$app" | jq -r '.[0].id // empty')
+    [ -n "$client" ] || fout "client $app ontbreekt in realm $gemeente (na een realmwijziging eerst pnpm infra:down)"
+    secret=$(kc -X POST "$KEYCLOAK_URL/admin/realms/$gemeente/clients/$client/client-secret" | jq -r '.value // empty')
+    [ -n "$secret" ] || fout "secret van de client $app in $gemeente"
+    export "$(hoofdletters "$app")_CLIENT_SECRET_$(hoofdletters "$gemeente")=$secret"
+  done
 
   gebruikers=$(kc "$KEYCLOAK_URL/admin/realms/$gemeente/users?briefRepresentation=true" |
     jq -r '.[] | select(.username | startswith("service-account-") | not) | "\(.username) \(.id)"')
@@ -161,7 +165,7 @@ logs=$(mktemp -d)
 pids=""
 stoppen() {
   trap - EXIT INT TERM
-  echo; echo "API, BFF en werkplek stoppen. De infra draait door; weggooien met: pnpm infra:down"
+  echo; echo "API, BFF's, werkplek en portaal stoppen. De infra draait door; weggooien met: pnpm infra:down"
   # shellcheck disable=SC2086
   [ -n "$pids" ] && kill $pids >/dev/null 2>&1
   wait 2>/dev/null
@@ -174,7 +178,7 @@ wacht_op() { # naam, url, logbestand
   echo "ok: $1 op $2"
 }
 
-stap "API, BFF en werkplek starten (logs in $logs)"
+stap "API, BFF's, werkplek en portaal starten (logs in $logs)"
 HOST=127.0.0.1 PORT=3000 node apps/api/dist/main.js >"$logs/api.log" 2>&1 &
 pids="$pids $!"
 wacht_op API http://127.0.0.1:3000/health "$logs/api.log"
@@ -185,15 +189,23 @@ wacht_op BFF http://127.0.0.1:3001/health "$logs/bff.log"
 (cd apps/werkplek && BFF_PORT=3001 exec node node_modules/vite/bin/vite.js --logLevel warn) >"$logs/werkplek.log" 2>&1 &
 pids="$pids $!"
 wacht_op werkplek http://localhost:5173/ "$logs/werkplek.log"
+HOST=127.0.0.1 BFF_PORT=3002 BFF_APP=portaal API_URL=http://127.0.0.1:3000 PORTAAL_URL=http://localhost:5174 \
+  node apps/bff/dist/main.js >"$logs/bff-portaal.log" 2>&1 &
+pids="$pids $!"
+wacht_op "BFF van het portaal" http://127.0.0.1:3002/health "$logs/bff-portaal.log"
+(cd apps/portaal && BFF_PORT=3002 exec node node_modules/vite/bin/vite.js --logLevel warn) >"$logs/portaal.log" 2>&1 &
+pids="$pids $!"
+wacht_op portaal http://localhost:5174/ "$logs/portaal.log"
 
 cat <<EOT
 
-Alles draait. Open http://localhost:5173 en kies een gemeente.
+Alles draait. Open http://localhost:5173 (werkplek) of http://localhost:5174 (portaal, als sam, noor
+of lotte) en kies een gemeente.
 
 Testgebruikers (wachtwoorden gelden tot de volgende start):
 $aanmeldgegevens
 Wat elke gebruiker in de werkvoorraad hoort te zien:
 $verwachting
-Ctrl-C stopt API, BFF en werkplek.
+Ctrl-C stopt API, BFF's, werkplek en portaal.
 EOT
 wait

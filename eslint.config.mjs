@@ -18,7 +18,7 @@ export default defineConfig(
     languageOptions: { globals: { ...globals.node } },
   },
   {
-    files: ['apps/werkplek/src/**/*.{ts,tsx}'],
+    files: ['apps/werkplek/src/**/*.{ts,tsx}', 'apps/portaal/src/**/*.{ts,tsx}'],
     languageOptions: { globals: { ...globals.browser } },
   },
   {

@@ -1,6 +1,6 @@
 /*
  * Thema van het uitvoeringsplatform op basis van NL Design System (ADR-0007).
- * Minimaal: alleen de tokens voor de componenten die de werkplek nu gebruikt.
+ * Minimaal: alleen de tokens voor de componenten die de werkplek en het portaal nu gebruiken.
  * Een latere huisstijl is een andere waarde voor dezelfde tokens.
  */
 .uitvoeringsplatform-thema {
@@ -188,4 +188,93 @@
   overflow: hidden;
   clip-path: inset(50%);
   white-space: nowrap;
+}
+
+/* Portaal van de inwoner (ADR-0026): telefoon eerst. NL Design System heeft nog geen kandidaat voor
+   formuliervelden (npm, 2026-10-21); daarom semantische HTML op dezelfde tokens (ADR-0007). */
+.uitvoeringsplatform-koptekst {
+  max-inline-size: 72rem;
+  margin-inline: auto;
+  padding: 0.75rem 1.5rem 0;
+}
+
+.uitvoeringsplatform-voortgang {
+  --nl-paragraph-margin-block-end: 0.25rem;
+  font-weight: 600;
+}
+
+.uitvoeringsplatform-veld {
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+  margin-block-end: 1.5rem;
+  max-inline-size: 40rem;
+}
+
+.uitvoeringsplatform-veld label {
+  font-weight: 700;
+}
+
+.uitvoeringsplatform-veld__uitleg,
+.uitvoeringsplatform-veld__fout {
+  margin: 0;
+  line-height: 1.5;
+}
+
+/* Donkerrood: ruim 4,5:1 tegen wit (WCAG 1.4.3). De tekst zegt wat er mis is, niet alleen de kleur. */
+.uitvoeringsplatform-veld__fout {
+  color: #a4161a;
+  font-weight: 600;
+}
+
+.uitvoeringsplatform-veld textarea {
+  font: inherit;
+  color: inherit;
+  padding: 0.5rem;
+  border: 2px solid #6f6f6f;
+  border-radius: 4px;
+  inline-size: 100%;
+  box-sizing: border-box;
+}
+
+.uitvoeringsplatform-veld textarea[aria-invalid='true'] {
+  border-color: #a4161a;
+}
+
+.uitvoeringsplatform-knoppen {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 1rem;
+}
+
+.uitvoeringsplatform-vrije-tekst {
+  white-space: pre-wrap;
+}
+
+.uitvoeringsplatform-kaarten {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.uitvoeringsplatform-kaarten > li {
+  border-block-start: 1px solid var(--uitvoeringsplatform-color-rand);
+  padding-block-start: 0.5rem;
+}
+
+/* Op een smal scherm de gegevens onder elkaar in plaats van in twee kolommen. */
+@media (max-width: 30rem) {
+  .uitvoeringsplatform-gegevens {
+    grid-template-columns: 1fr;
+    gap: 0.125rem;
+  }
+
+  .uitvoeringsplatform-gegevens dd {
+    margin-block-end: 0.5rem;
+  }
+
+  .uitvoeringsplatform-thema main,
+  .uitvoeringsplatform-koptekst {
+    padding-inline: 1rem;
+  }
 }

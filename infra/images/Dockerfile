@@ -21,7 +21,8 @@ COPY tsconfig.base.json ./
 COPY infra/images/werkplek/default.conf.template infra/images/werkplek/
 COPY apps apps
 COPY packages packages
-RUN pnpm --filter "./apps/**" run build
+# Het portaal (ADR-0026) krijgt pas een image met de uitrol in het cluster; tot dan niet bouwen.
+RUN pnpm --filter "./apps/**" --filter "!@uitvoeringsplatform/portaal" run build
 # Per Node-app een map met alleen de productie-dependencies.
 RUN pnpm --filter @uitvoeringsplatform/api deploy --prod /uit/api \
   && pnpm --filter @uitvoeringsplatform/bff deploy --prod /uit/bff

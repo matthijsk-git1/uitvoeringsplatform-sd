@@ -74,6 +74,13 @@ describe('startscherm (niet ingelogd)', () => {
 
     expect((await screen.findByRole('status')).textContent).toContain('Inloggen is niet gelukt');
   });
+
+  it('na een geweigerde inlog (geen medewerker, ADR-0026): een eigen melding', async () => {
+    window.history.replaceState({}, '', '/?inloggen=geweigerd');
+    render(<App />);
+
+    expect((await screen.findByRole('status')).textContent).toContain('De werkplek is voor medewerkers');
+  });
 });
 
 describe('werkvoorraad (ingelogd als consulent)', () => {

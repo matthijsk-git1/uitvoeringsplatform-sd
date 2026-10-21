@@ -9,12 +9,16 @@ import { leesConfiguratie } from './configuratie.js';
 
 // Tegen de echte Keycloak en de draaiende API (job omgeving). Het inlogformulier van Keycloak
 // wordt met gewone HTTP-verzoeken ingevuld; de browser komt met de browserdriver (ADR-0006).
+// Twee BFF-processen, zoals in productie: de werkplek en het portaal (ADR-0026).
 const keycloak = (process.env['KEYCLOAK_URL'] ?? '').replace(/\/$/, '');
-const configuratie = leesConfiguratie(process.env);
+const configuratie = leesConfiguratie({ ...process.env, BFF_APP: 'werkplek' });
+const portaalConfiguratie = leesConfiguratie({ ...process.env, BFF_APP: 'portaal' });
 const wachtwoorden = new Map<string, string>();
 
 let app: INestApplication;
+let portaalApp: INestApplication;
 let bff: string;
+let portaal: string;
 
 async function zetWachtwoord(realm: string, gebruiker: string): Promise<void> {
   const beheer = (await (
@@ -82,30 +86,46 @@ async function inloggenBijKeycloak(autorisatieUrl: string, gebruiker: string): P
   return new URL(terug);
 }
 
-/** Volledige inlog via de BFF; geeft de cookiepot van de BFF terug. */
-async function logIn(gemeente: string, gebruiker: string): Promise<Pot> {
+/** Volledige inlog via een BFF; geeft de cookiepot van de BFF en de laatste doorverwijzing terug. */
+async function inloggenVia(
+  basis: string,
+  redirectUri: string,
+  gemeente: string,
+  gebruiker: string,
+): Promise<{ pot: Pot; naar: string }> {
   const pot = new Pot();
-  const start = await fetch(`${bff}/auth/inloggen/${gemeente}`, { redirect: 'manual' });
+  const start = await fetch(`${basis}/auth/inloggen/${gemeente}`, { redirect: 'manual' });
   pot.neem(start);
   const terug = await inloggenBijKeycloak(start.headers.get('location') ?? '', gebruiker);
-  expect(`${terug.origin}${terug.pathname}`).toBe(configuratie.redirectUri);
-  const klaar = await fetch(`${bff}/auth/terug${terug.search}`, { redirect: 'manual', headers: { cookie: pot.kop } });
+  expect(`${terug.origin}${terug.pathname}`).toBe(redirectUri);
+  const klaar = await fetch(`${basis}/auth/terug${terug.search}`, { redirect: 'manual', headers: { cookie: pot.kop } });
   expect(klaar.status).toBe(302);
   pot.neem(klaar);
-  return pot;
+  return { pot, naar: klaar.headers.get('location') ?? '' };
 }
+
+const logIn = async (gemeente: string, gebruiker: string): Promise<Pot> =>
+  (await inloggenVia(bff, configuratie.redirectUri, gemeente, gebruiker)).pot;
+const logInPortaal = (gemeente: string, gebruiker: string) =>
+  inloggenVia(portaal, portaalConfiguratie.redirectUri, gemeente, gebruiker);
 
 beforeAll(async () => {
   await zetWachtwoord('vlietdorp', 'fatima');
   await zetWachtwoord('heuvelstad', 'iris');
+  await zetWachtwoord('vlietdorp', 'sam');
   app = await NestFactory.create(AppModule.met(configuratie), { logger: false });
   pasInstellingenToe(app);
   await app.listen(0, '127.0.0.1');
   bff = await app.getUrl();
+  portaalApp = await NestFactory.create(AppModule.met(portaalConfiguratie), { logger: false });
+  pasInstellingenToe(portaalApp);
+  await portaalApp.listen(0, '127.0.0.1');
+  portaal = await portaalApp.getUrl();
 });
 
 afterAll(async () => {
   await app?.close();
+  await portaalApp?.close();
 });
 
 describe('inloggen in de werkplek via Keycloak (ADR-0018)', () => {
@@ -202,5 +222,45 @@ describe('/api/* via de BFF naar de echte API (ADR-0018)', () => {
 
   it('zonder sessie: 401, ook als de browser zelf een bearer-token meestuurt', async () => {
     expect((await fetch(`${bff}/api/werkvoorraad`, { headers: { authorization: 'Bearer iets' } })).status).toBe(401);
+  });
+});
+
+describe('inloggen in het portaal via Keycloak, met de client portaal (ADR-0026)', () => {
+  it('sam logt in bij Vlietdorp: een sessie van het portaal, inwoner van Vlietdorp', async () => {
+    const { pot, naar } = await logInPortaal('vlietdorp', 'sam');
+
+    expect(naar).toBe(`${portaalConfiguratie.appUrl}/`);
+    expect(pot.heeft('portaal_sessie')).toBe(true);
+    expect(pot.heeft('werkplek_sessie')).toBe(false);
+    const ik = await fetch(`${portaal}/auth/ik`, { headers: { cookie: pot.kop } });
+    expect(await ik.json()).toEqual({ gemeente: 'vlietdorp', rollen: expect.arrayContaining(['inwoner']) });
+  });
+
+  it('sam haalt de eigen gegevens op via het portaal: het token van de client portaal draagt het BSN', async () => {
+    const { pot } = await logInPortaal('vlietdorp', 'sam');
+    const antwoord = await fetch(`${portaal}/api/portaal/mijn-gegevens`, { headers: { cookie: pot.kop } });
+
+    expect(antwoord.status).toBe(200);
+    expect(await antwoord.json()).toMatchObject({ voornamen: 'Sam', achternaam: 'Jansen', herkomst: 'brp' });
+  });
+
+  it('het portaal zet routes van de werkplek niet door', async () => {
+    const { pot } = await logInPortaal('vlietdorp', 'sam');
+
+    expect((await fetch(`${portaal}/api/werkvoorraad`, { headers: { cookie: pot.kop } })).status).toBe(404);
+  });
+
+  it('fatima (consulent) in het portaal: geweigerd, geen sessie', async () => {
+    const { pot, naar } = await logInPortaal('vlietdorp', 'fatima');
+
+    expect(naar).toBe(`${portaalConfiguratie.appUrl}/?inloggen=geweigerd`);
+    expect(pot.heeft('portaal_sessie')).toBe(false);
+  });
+
+  it('sam (inwoner) in de werkplek: geweigerd, geen sessie', async () => {
+    const { pot, naar } = await inloggenVia(bff, configuratie.redirectUri, 'vlietdorp', 'sam');
+
+    expect(naar).toBe(`${configuratie.appUrl}/?inloggen=geweigerd`);
+    expect(pot.heeft('werkplek_sessie')).toBe(false);
   });
 });

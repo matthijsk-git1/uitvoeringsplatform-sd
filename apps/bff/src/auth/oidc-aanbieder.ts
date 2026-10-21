@@ -48,7 +48,7 @@ export class OidcAanbieder implements Identiteitsaanbieder {
 
   async uitlogUrl(gemeente: string, idToken: string | undefined): Promise<URL> {
     return oidc.buildEndSessionUrl(await this.#voor(gemeente), {
-      post_logout_redirect_uri: `${this.configuratie.werkplekUrl}/`,
+      post_logout_redirect_uri: `${this.configuratie.appUrl}/`,
       client_id: this.configuratie.clientId,
       ...(idToken ? { id_token_hint: idToken } : {}),
     });

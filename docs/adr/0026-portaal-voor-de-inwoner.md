@@ -90,6 +90,22 @@ Voorgesteld: optie A.
 - **Het cluster** (image, Deployment, NetworkPolicies, `cluster:specificaties`) volgt in een eigen stap,
   als het portaal lokaal werkt.
 
+## Uitwerking (2026-10-21, bij de bouw van de BFF)
+
+- De rolcontrole gebeurt bij `/auth/terug`, vóór er een sessie is: past de rol niet, of kan de API de
+  rollen niet geven, dan geen sessie en terug naar `?inloggen=geweigerd`. De BFF leest zelf geen rollen
+  uit het token; het blijft `GET /ik` van de API (ADR-0018).
+- Bij een weigering logt de BFF niet uit bij Keycloak [A]. De sessie bij de realm blijft, dus wie met het
+  verkeerde account is ingelogd, moet daar eerst uitloggen. Uitloggen bij de realm vraagt een eigen
+  terugkeer-URL per melding; dat volgt als het in de schermen lastig blijkt.
+- De proxy toetst het pad nadat de URL-parser het heeft genormaliseerd, zonder onderscheid tussen hoofd-
+  en kleine letters (de router van de API maakt dat onderscheid ook niet), en weigert een dubbele of
+  gecodeerde slash of backslash (`app-soort.ts`). Een geweigerd pad geeft 404 zonder de API te vragen.
+- De header tegen CSRF blijft `X-Werkplek: 1`, ook in het portaal [P]: een vaste header die een
+  formulier van een andere site niet kan meesturen; de naam doet er niet toe.
+- `controleer-realms.mjs` weigert een mapper voor `bsn` in een andere client dan `portaal` en in elke
+  clientscope, want een clientscope kan voor elke client gelden.
+
 ## Gevolgen
 
 - Positief: de inwoner logt in via een scherm, zonder token in de browser, en de claim `bsn` komt alleen

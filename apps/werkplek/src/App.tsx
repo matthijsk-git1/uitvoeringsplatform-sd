@@ -3,8 +3,13 @@ import { useEffect, useState } from 'react';
 import { leesPeildatum, meldingUitPad } from './adres';
 import { haalIk, type Ik, logUit } from './bff';
 import { MeldingScherm } from './MeldingScherm';
-import { Startscherm } from './Startscherm';
+import { type Inlogmelding, Startscherm } from './Startscherm';
 import { WerkvoorraadScherm } from './WerkvoorraadScherm';
+
+function leesInlogmelding(zoek: string): Inlogmelding {
+  const waarde = new URLSearchParams(zoek).get('inloggen');
+  return waarde === 'mislukt' || waarde === 'geweigerd' ? waarde : null;
+}
 
 type Stand = { soort: 'laden' } | { soort: 'uitgelogd' } | { soort: 'ingelogd'; ik: Ik } | { soort: 'fout' };
 
@@ -32,9 +37,7 @@ export function App({ navigeer = (url: string) => window.location.assign(url) }:
       {stand.soort === 'fout' && (
         <Paragraph role="alert">De werkplek is nu niet bereikbaar. Probeer het later opnieuw.</Paragraph>
       )}
-      {stand.soort === 'uitgelogd' && (
-        <Startscherm inloggenMislukt={new URLSearchParams(window.location.search).get('inloggen') === 'mislukt'} />
-      )}
+      {stand.soort === 'uitgelogd' && <Startscherm inlogmelding={leesInlogmelding(window.location.search)} />}
       {stand.soort === 'ingelogd' && stand.ik.rollen.includes('consulent') && meldingId !== undefined && (
         <MeldingScherm id={meldingId} peildatum={peildatum} onUitloggen={() => void uitloggen()} />
       )}

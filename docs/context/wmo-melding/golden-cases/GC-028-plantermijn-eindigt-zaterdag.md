@@ -13,4 +13,4 @@
   - Waarom optie A: de zeven dagen staan in een wet (B-001 lid 2). Art. 1 lid 1 van de Algemene termijnenwet geldt voor elke termijn in een wet die op een zaterdag, zondag of feestdag eindigt, en art. 4 sluit deze termijn niet uit. De Awb laat zien dat de wetgever ervan uitgaat dat de termijnenwet ook voor termijnen van een bestuursorgaan geldt: waar dat niet de bedoeling is, staat het er uitdrukkelijk bij (art. 4:17 lid 1 Awb). Een uitspraak die dit voor de Wmo bevestigt, is niet gevonden. Optie A is ook de lezing die de inwoner niet benadeelt. Art. 2 speelt niet: tussen 2026-11-22 (zondag) en 2026-11-28 (zaterdag) liggen vijf gewone dagen.
   - Onderzoek: dag 0 plus 42 is 2027-01-02 (zaterdag), daarna 2027-01-03 (zondag), einde 2027-01-04 (maandag).
   - Een melding op zaterdag krijgt dezelfde onderzoeksdatum als GC-027 (vrijdag). Alleen verwachting 1 en 2 laten zien of het systeem de goede meldingsdatum gebruikt.
-- Opgesteld door / datum:
+- Opgesteld door / datum: Matthijs / 2026-10-21

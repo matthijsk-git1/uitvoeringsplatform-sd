@@ -33,3 +33,4 @@ op basis van `0000-sjabloon.md`. Status: voorgesteld, besloten of vervangen.
 | [0026](0026-portaal-voor-de-inwoner.md)                 | Portaal voor de inwoner: eigen app en eigen BFF-proces met de client portaal                | besloten    |
 | [0027](0027-verdeelregels-en-toewijzingen.md)           | Verdelen: verdeelregels en toewijzingsgeschiedenis in de gemeentedatabase                   | besloten    |
 | [0028](0028-verslag-van-het-onderzoek.md)               | Verslag: concept, verstrekte versies en instemming met het portaal                          | besloten    |
+| [0029](0029-afleiden-in-plaats-van-bijwerken.md)        | Taken, reacties en correcties: afleiden in plaats van bijwerken                             | voorgesteld |

@@ -32,3 +32,4 @@ op basis van `0000-sjabloon.md`. Status: voorgesteld, besloten of vervangen.
 | [0025](0025-inwoner-digid-brp-en-actor.md)              | Inwoner inloggen: gesimuleerde DigiD en BRP, de actor in de audit                           | besloten    |
 | [0026](0026-portaal-voor-de-inwoner.md)                 | Portaal voor de inwoner: eigen app en eigen BFF-proces met de client portaal                | besloten    |
 | [0027](0027-verdeelregels-en-toewijzingen.md)           | Verdelen: verdeelregels en toewijzingsgeschiedenis in de gemeentedatabase                   | besloten    |
+| [0028](0028-verslag-van-het-onderzoek.md)               | Verslag: concept, verstrekte versies en instemming met het portaal                          | voorgesteld |

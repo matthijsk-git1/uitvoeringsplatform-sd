@@ -16,8 +16,9 @@ De cases heten GC-052 t/m GC-069; dat was D-1 t/m D-18, in dezelfde volgorde. Ze
   vergelijkt hem met het einde van de termijn.
 - **Verstrekken is beschikbaar stellen in het portaal:** de dag waarop het verslag voor de
   inwoner in het portaal staat. Dat past bij B-007 art. 2:19 onder b: een bericht geldt als
-  verzonden zodra het voor de geadresseerde toegankelijk is. De kennisgeving per e-mail komt
-  met GC-051; verstrekken per post valt buiten deze stap.
+  verzonden zodra het voor de geadresseerde toegankelijk is. Dat mag alleen als de cliënt heeft
+  ingestemd met berichten via het portaal (B-007 art. 2:8; punt 18). De kennisgeving per e-mail
+  komt met GC-051; verstrekken per post valt buiten deze stap.
 - **Waarom:** lid 1 zegt dat het onderzoek wordt uitgevoerd "overeenkomstig het tweede tot
   en met achtste lid" (B-001). Lid 8 is het verstrekken van de schriftelijke weergave.
   Zonder verstrekken is het onderzoek dus niet af. Een samenvatting van CRvB 2018:1113
@@ -174,7 +175,39 @@ De cases heten GC-052 t/m GC-069; dat was D-1 t/m D-18, in dezelfde volgorde. Ze
 
 | Deel | Cases | Wat | Voorwaarde |
 | --- | --- | --- | --- |
-| D1 | GC-052 t/m GC-056, GC-063, GC-064 | Voorbereiden, verslag met de zeven onderwerpen, verstrekken, de termijn | Plan |
-| D2 | GC-057 t/m GC-062 | Reageren, correctie vragen en afhandelen; open taken gaan mee (punt 16) | D1 |
-| D3 | GC-065, GC-066 | Het verslag in het portaal, met een eigen route (punt 13) | D1 |
+| D1a | GC-052, GC-053 | Voorbereiden; het model van het verslag; het concept voor de consulent | ADR-0028 |
+| D1b | GC-054 t/m GC-056, GC-063 t/m GC-066 | Instemming met het portaal (punt 18), verstrekken, de termijn, het verslag in het portaal (punt 13) | D1a |
+| D2 | GC-057 t/m GC-062 | Reageren, correctie vragen en afhandelen; open taken gaan mee (punt 16) | D1b |
 | D4 | GC-067 t/m GC-069 | Documenten en werkaantekeningen | ADR over de opslag van documenten; de toets uit punt 6 |
+
+D3 (het verslag in het portaal) is opgegaan in D1b: verstrekken is beschikbaar stellen in het
+portaal, dus zonder de portaalroute zou een verslag verstrekt heten dat de inwoner niet kan zien.
+
+## 18. Instemming met berichten via het portaal (Awb art. 2:8)
+
+- **Besloten:** het systeem verstrekt het verslag alleen in het portaal als de cliënt uitdrukkelijk
+  heeft laten weten via het portaal bereikbaar te zijn (B-007 art. 2:8). Zonder die instemming
+  weigert het verstrekken met `422` ("verstrekken per post is nog niet mogelijk") en een auditregel
+  `verstrekken geweigerd`.
+- **Waar de instemming vandaan komt:** de inwoner geeft haar bij het melden in het portaal, voor
+  zichzelf. Een melder namens kan niet instemmen voor de cliënt; zo'n verslag kan dus nog niet
+  worden verstrekt. Het vastleggen hoort bij de handeling `melding indienen` (ADR-0028).
+- **Waarom:** een verslag dat verstrekt heet maar de inwoner niet kan bereiken, maakt de termijn van
+  het onderzoek schijnbaar gehaald. Dat is erger dan een eerlijke weigering.
+- [Q] Instemming intrekken of later geven; verstrekken per post; de landelijke berichtenvoorziening
+  (art. 2:19 onder c), bij het ADR voor berichten (GC-051).
+
+## 19. Kleinere keuzes voor D1
+
+- **Besloten:**
+  - Het concept bijwerken is een wijziging van persoonsgegevens: handeling `verslag bijwerken`,
+    objecttype `verslag`, doel `onderzoek`, één regel per opslaan. Het concept lezen is
+    `raadplegen`.
+  - "Onderzoek uitgevoerd op" en "binnen de termijn" worden afgeleid uit de eerste verstrekte
+    versie en staan in `GET /meldingen/:id` voor de consulent, met de hulpvraag (GC-052, GC-063,
+    GC-064). Het tijdstip wordt bewaard, de dag in Nederlandse tijd afgeleid (zoals B4).
+  - De herkomst per onderwerp is vrije tekst tot D4 de documenten brengt.
+  - In de werkplek alleen de API; het scherm om het verslag te schrijven komt in een eigen stap, met
+    de scenario's.
+- [Q] De termijnstatus in de werkvoorraad (R-002) houdt nog geen rekening met een uitgevoerd
+  onderzoek; hoe dat moet tonen, is een eigen besluit.

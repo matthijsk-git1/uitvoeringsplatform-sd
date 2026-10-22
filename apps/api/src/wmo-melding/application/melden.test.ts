@@ -25,6 +25,7 @@ import type { Betrokkenheidsrol, NieuwePersoon } from './zaakopslag.js';
 const vlietdorp = parseGemeente('vlietdorp', ['vlietdorp']);
 const BSN = { 'BSN-A': parseBsn('111111111'), 'BSN-B': parseBsn('222222222') } as const;
 const testklok = kalenderdatum('2026-10-20');
+const testtijdstip = '2026-10-20T10:00:00.000Z';
 
 const persoon = (
   id: string,
@@ -60,7 +61,7 @@ function opzet(personen: NieuwePersoon[], ids: string[]) {
     opslag,
     new PersoonKoppelen(new GesimuleerdeBrp({}), volgende),
     volgende,
-    () => testklok,
+    () => testtijdstip,
     'standaard',
   );
   return { opslag, melden };
@@ -99,6 +100,7 @@ describe('melden in het portaal (golden cases GC-023, GC-024 en GC-026)', () => 
       {
         id: 'M-1',
         meldingsdatum: '2026-10-20',
+        ontvangenOp: testtijdstip,
         team: 'standaard',
         hulpvraag: 'Synthetische hulpvraag: hulp bij het huishouden',
         status: 'nieuw',

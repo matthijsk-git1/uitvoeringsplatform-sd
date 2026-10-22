@@ -3,7 +3,7 @@ import { Module } from '@nestjs/common';
 import { Audittrail } from '../audit/audittrail.js';
 import { STANDAARDTEAM } from '../database/migraties/0004-team.js';
 import { GemeenteDatabases } from '../gemeente/gemeente-databases.js';
-import { vandaagInNederland } from '../klok.js';
+import { nuAlsTijdstip, vandaagInNederland } from '../klok.js';
 import { GesimuleerdeBrp, SYNTHETISCHE_BRP } from '../personen/adapters/gesimuleerde-brp.js';
 import { MeldingOpslag } from './adapters/database/melding-opslag.js';
 import { PortaalOpslag } from './adapters/database/portaal-opslag.js';
@@ -85,7 +85,7 @@ import { WerkvoorraadBekijken } from './application/werkvoorraad-bekijken.js';
     {
       provide: MeldingIndienen,
       useFactory: (zaken: ZaakOpslag, koppelen: PersoonKoppelen) =>
-        new MeldingIndienen(zaken, koppelen, randomUUID, () => vandaagInNederland(), STANDAARDTEAM),
+        new MeldingIndienen(zaken, koppelen, randomUUID, () => nuAlsTijdstip(), STANDAARDTEAM),
       inject: [ZaakOpslag, PersoonKoppelen],
     },
     {

@@ -90,6 +90,7 @@ function opslagIn(trx: Transaction<Schema> | Kysely<Schema>, gemeente: GemeenteI
         .values({
           id: m.id,
           meldingsdatum: m.meldingsdatum,
+          ontvangen_op: m.ontvangenOp,
           team: m.team,
           hulpvraag: m.hulpvraag,
           toegewezen_aan: null,

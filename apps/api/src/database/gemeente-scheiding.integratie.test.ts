@@ -203,6 +203,8 @@ describe('personen en betrokkenheden (ADR-0024, afgedwongen door de database)', 
     ['een herkomst wijzigen', sql`update herkomst set soort = 'brp'`],
     ['een taak verwijderen', sql`delete from taak`],
     ['een verslag schrijven', sql`insert into verslag (id, melding, tekst) values ('V-x', 'M-x', 'x')`],
+    ['een meldingsdatum wijzigen (R-001, GC-050)', sql`update melding set meldingsdatum = '2026-01-05'`],
+    ['een ontvangsttijdstip wijzigen (R-001, GC-050)', sql`update melding set ontvangen_op = now()`],
   ])('de app-rol mag niet: %s (nooit stil bijwerken, P4)', async (_omschrijving, opdracht) => {
     await expect(opdracht.execute(databases.voor(vlietdorp))).rejects.toThrow(/permission denied/);
   });

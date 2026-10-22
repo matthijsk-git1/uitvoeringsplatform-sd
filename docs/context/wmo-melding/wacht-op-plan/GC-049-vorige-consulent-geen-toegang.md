@@ -6,7 +6,7 @@
   weigering is altijd `404`, met een auditregel: R-005, ADR-0024 [F]. Doel van de use
   case, ook bij een weigering: K2 en Q2 in `besluiten-golden-cases-personen.md` [P]; handeling
   `raadplegen geweigerd`: K3 [P]. Doel `onderzoek`: R-005, met als grondslag B-001
-  art. 5.1.1 voor art. 2.3.2 [F; lidnummer zie Twijfels].
+  art. 5.1.1 voor art. 2.3.2 [F; lidnummer zie `twijfels-briefing-c.md`].
 - Peildatum: 2026-11-16 (maandag)
 - Gegeven: [A] de eindtoestand van GC-044. In gemeente Vlietdorp ligt melding `M-1` van
   persoon `P-1` bij `T-V1`, met status `in behandeling`, en is toegewezen aan `C-20`.

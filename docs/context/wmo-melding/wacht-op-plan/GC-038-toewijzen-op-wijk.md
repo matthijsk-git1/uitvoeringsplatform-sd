@@ -4,7 +4,7 @@
 - Bron: C-R01 en C-R04 zijn eigen productregel [P]. Toewijzing binnen het team en
   toegang via toewijzing: T3, ADR-0015, ADR-0020 [F]. Auditregel met doel: R-005,
   ADR-0024 [F]. Namen van handelingen: K3 in `besluiten-golden-cases-personen.md`, aangevuld
-  (Besluiten, punt 11) [P].
+  (`besluiten-briefing-c.md`, punt 11) [P].
 - Peildatum: 2026-11-16 (maandag)
 - Gegeven: [A] gemeente Vlietdorp, team `T-V1`. Melding `M-1` van persoon `P-1`
   (Sam Jansen) ligt bij `T-V1`, met status `nieuw`, meldingsdatum 2026-11-02
@@ -35,8 +35,8 @@
     herverdelen en overdragen (GC-044, GC-047).
   - [P] De systeemactor verdeelt, zoals hij ook koppelt (K1). Volgens Q1 heeft de
     systeemactor nu alleen doel `persoon koppelen`; deze case vraagt dat `werk verdelen`
-    erbij komt (Besluiten, punt 11).
-  - Doel `werk verdelen` en de grondslag ervan: zie Besluiten, punt 8.
+    erbij komt (`besluiten-briefing-c.md`, punt 11).
+  - Doel `werk verdelen` en de grondslag ervan: zie `besluiten-briefing-c.md`, punt 8.
   - De wet zegt niets over verdelen; B-001 art. 2.3.2 lid 1 regelt alleen dat het
     college na een melding onderzoekt.
 - Opgesteld door / datum:

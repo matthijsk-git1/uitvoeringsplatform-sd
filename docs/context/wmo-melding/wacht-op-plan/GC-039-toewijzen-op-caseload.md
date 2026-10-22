@@ -3,7 +3,7 @@
 - Regel: C-R02 (verdelen op caseload), C-R04 (verdeelregel vastleggen); voorlopig
 - Bron: C-R02 en C-R04 zijn eigen productregel [P]. Teamvoorwaarde: T3 [F].
   Auditregel met doel: R-005, ADR-0024 [F]. Namen van handelingen: K3 in `besluiten-golden-cases-personen.md`, aangevuld
-  (Besluiten, punt 11) [P]. Dat gemeenten op caseload willen
+  (`besluiten-briefing-c.md`, punt 11) [P]. Dat gemeenten op caseload willen
   verdelen is praktijkwens (I-022, lager vertrouwen), geen bron voor de rekenregel.
 - Peildatum: 2026-11-16 (maandag)
 - Gegeven: [A] gemeente Heuvelstad, team `T-H1`. Melding `M-1` van persoon `P-1` ligt
@@ -31,6 +31,6 @@
     niet mee, want die is `afgerond`. `M-1` telt nog niet mee, want die is nog niet
     toegewezen. 1 < 2, dus `C-20`.
   - Bewust niet meegewogen [P]: deeltijd, zwaarte van de melding en werk in andere
-    teams. Zie Besluiten, punt 2.
+    teams. Zie `besluiten-briefing-c.md`, punt 2.
   - Gelijke caseload staat in GC-040.
 - Opgesteld door / datum:

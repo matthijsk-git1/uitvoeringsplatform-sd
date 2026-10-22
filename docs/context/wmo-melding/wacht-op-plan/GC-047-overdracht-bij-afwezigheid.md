@@ -4,7 +4,7 @@
 - Bron: C-R06 is eigen productregel [P]. Nieuwe consulent moet teamlid zijn: T3 [F].
   Overdracht wordt een taak met een eigenaar: briefing [P]. Auditregel met doel:
   R-005, ADR-0024 [F]. Namen van handelingen: K3 in `besluiten-golden-cases-personen.md`, aangevuld
-  (Besluiten, punt 11) [P]. Gemeenten willen het werk van een afwezige in één keer
+  (`besluiten-briefing-c.md`, punt 11) [P]. Gemeenten willen het werk van een afwezige in één keer
   overdragen: I-021, I-022 (praktijkwens, lager vertrouwen); dat onderbouwt de
   behoefte, niet de regel.
 - Peildatum: 2026-11-16 (maandag)
@@ -42,6 +42,6 @@
   - [P] De opdracht is alles of niets: lukt één melding niet, dan gaat geen enkele
     over. Deze case toetst alleen het geslaagde pad.
   - `M-3` blijft bij `C-15`. Gevolg: `C-15` houdt toegang tot een afgeronde melding.
-    Zie Twijfels.
+    Zie `twijfels-briefing-c.md`.
   - Terugkomst van `C-15` staat in GC-048.
 - Opgesteld door / datum:

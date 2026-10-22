@@ -5,7 +5,7 @@
   Herverdelen vraagt een reden en schrijft een auditregel met doel `werk verdelen`:
   briefing "Wat al vastligt" [P]. Overdracht wordt een taak, geen e-mail: briefing
   [P]. Termijn loopt vanaf de meldingsdatum: R-001 [F]. Namen van handelingen: K3 in `besluiten-golden-cases-personen.md`, aangevuld
-  (Besluiten, punt 11) [P].
+  (`besluiten-briefing-c.md`, punt 11) [P].
 - Peildatum: 2026-11-16 (maandag)
 - Gegeven: [A] gemeente Vlietdorp, team `T-V1`, teamleider `TL-1` van `T-V1`. Melding
   `M-1` van persoon `P-1` ligt bij `T-V1`, met status `in behandeling`, meldingsdatum

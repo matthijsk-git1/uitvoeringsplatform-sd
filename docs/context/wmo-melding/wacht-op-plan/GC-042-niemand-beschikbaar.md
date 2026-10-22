@@ -3,7 +3,7 @@
 - Regel: C-R02, C-R03 (geen kandidaat: optie A), C-R04; voorlopig
 - Bron: C-R02, C-R03 en C-R04 zijn eigen productregel [P]. Een melding ligt bij precies
   één team: T3 [F]. Auditregel met doel: R-005, ADR-0024 [F]. Namen van handelingen: K3 in `besluiten-golden-cases-personen.md`, aangevuld
-  (Besluiten, punt 11) [P].
+  (`besluiten-briefing-c.md`, punt 11) [P].
 - Peildatum: 2026-11-16 (maandag)
 - Gegeven: [A] gemeente Heuvelstad, team `T-H1`, teamleider `TL-2` van `T-H1`.
   Melding `M-1` van persoon `P-1` ligt bij `T-H1`, met status `nieuw` en nog geen
@@ -25,7 +25,7 @@
   - [P] Wie afwezig is, doet niet mee aan de caseloadtelling. De peildatum valt binnen
     de afwezigheid van beiden (maandag 2026-11-16 is de eerste dag).
   - Hoe afwezigheid wordt ingevoerd en door wie, is geen onderdeel van deze case; hier
-    staat ze vast in de testdata. Zie Twijfels.
+    staat ze vast in de testdata. Zie `twijfels-briefing-c.md`.
   - De reden is anders dan bij GC-041, zodat de teamleider ziet wat er speelt: een
     configuratieprobleem (wijk onbekend) of een bezettingsprobleem (niemand er).
 - Opgesteld door / datum:

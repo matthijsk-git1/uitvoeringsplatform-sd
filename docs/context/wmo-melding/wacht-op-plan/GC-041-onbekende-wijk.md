@@ -3,7 +3,7 @@
 - Regel: C-R01, C-R03 (geen kandidaat: optie A), C-R04; voorlopig
 - Bron: C-R01, C-R03 en C-R04 zijn eigen productregel [P]. Een melding ligt bij precies
   één team: T3 [F]. Auditregel met doel: R-005, ADR-0024 [F]. Namen van handelingen: K3 in `besluiten-golden-cases-personen.md`, aangevuld
-  (Besluiten, punt 11) [P].
+  (`besluiten-briefing-c.md`, punt 11) [P].
 - Peildatum: 2026-11-16 (maandag)
 - Gegeven: [A] gemeente Vlietdorp, team `T-V1`, teamleider `TL-1` van `T-V1`. Melding
   `M-1` van persoon `P-1` ligt bij `T-V1`, met status `nieuw`, wijkcode `W-OOST` en

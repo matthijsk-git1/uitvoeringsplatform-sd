@@ -9,8 +9,10 @@ import { MeldingOpslag } from './adapters/database/melding-opslag.js';
 import { PortaalOpslag } from './adapters/database/portaal-opslag.js';
 import { TeamOpslag } from './adapters/database/team-opslag.js';
 import { VerdeelOpslag } from './adapters/database/verdeel-opslag.js';
+import { VerslagOpslag } from './adapters/database/verslag-opslag.js';
 import { ZaakOpslag } from './adapters/database/zaak-opslag.js';
 import { PortaalController } from './adapters/http/portaal.controller.js';
+import { VerslagController } from './adapters/http/verslag.controller.js';
 import { WerkvoorraadController } from './adapters/http/werkvoorraad.controller.js';
 import { EigenGegevensInzien } from './application/eigen-gegevens-inzien.js';
 import { EigenMeldingenBekijken, EigenZaakInzien } from './application/eigen-zaak-inzien.js';
@@ -22,11 +24,12 @@ import { MeldingVerdelen } from './application/melding-verdelen.js';
 import { WerkOverdragen } from './application/werk-overdragen.js';
 import { PersoonKoppelen } from './application/persoon-koppelen.js';
 import { TeamwerkvoorraadBekijken } from './application/teamwerkvoorraad-bekijken.js';
+import { ConceptBijwerken, ConceptInzien } from './application/verslag-opstellen.js';
 import { WerkvoorraadBekijken } from './application/werkvoorraad-bekijken.js';
 
 // Koppelt de applicatielaag aan de adapters, met expliciete tokens (geen injectie op type).
 @Module({
-  controllers: [WerkvoorraadController, PortaalController],
+  controllers: [WerkvoorraadController, PortaalController, VerslagController],
   providers: [
     {
       provide: MeldingOpslag,
@@ -58,7 +61,7 @@ import { WerkvoorraadBekijken } from './application/werkvoorraad-bekijken.js';
     {
       provide: MeldingInzien,
       useFactory: (opslag: MeldingOpslag, audit: Audittrail) =>
-        new MeldingInzien(opslag, audit, () => vandaagInNederland()),
+        new MeldingInzien(opslag, audit, () => vandaagInNederland(), opslag),
       inject: [MeldingOpslag, Audittrail],
     },
     {
@@ -90,6 +93,17 @@ import { WerkvoorraadBekijken } from './application/werkvoorraad-bekijken.js';
       provide: MeldingVerdelen,
       useFactory: (databases: GemeenteDatabases) =>
         new MeldingVerdelen(new VerdeelOpslag(databases), () => nuAlsTijdstip()),
+      inject: [GemeenteDatabases],
+    },
+    {
+      provide: ConceptInzien,
+      useFactory: (databases: GemeenteDatabases) => new ConceptInzien(new VerslagOpslag(databases)),
+      inject: [GemeenteDatabases],
+    },
+    {
+      provide: ConceptBijwerken,
+      useFactory: (databases: GemeenteDatabases) =>
+        new ConceptBijwerken(new VerslagOpslag(databases), () => nuAlsTijdstip(), randomUUID),
       inject: [GemeenteDatabases],
     },
     {

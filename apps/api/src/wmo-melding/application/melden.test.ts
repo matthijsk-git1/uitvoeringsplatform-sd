@@ -250,7 +250,6 @@ function portaal(rollen: Record<string, Betrokkenheidsrol[]>, personen: Record<s
     meldingsdatum: '2026-10-20',
     status: 'in behandeling',
     hulpvraag: 'Synthetische hulpvraag over Sam',
-    verslagen: ['VERSLAG-1: synthetisch verslag'],
   };
   // Een tweede, nieuwere melding van P-2 voor zichzelf, voor de lijst (P3).
   const m2: OpgeslagenZaak = {
@@ -258,7 +257,6 @@ function portaal(rollen: Record<string, Betrokkenheidsrol[]>, personen: Record<s
     meldingsdatum: '2026-11-07',
     status: 'nieuw',
     hulpvraag: 'Synthetische tweede hulpvraag',
-    verslagen: [],
   };
   const rolBij = (melding: string, persoon: string): Betrokkenheidsrol[] => {
     if (melding === 'M-1') return rollen[persoon] ?? [];
@@ -313,13 +311,13 @@ describe('de eigen zaak in het portaal (golden case GC-026)', () => {
     expect(JSON.stringify(audit)).not.toContain(BSN['BSN-A']);
   });
 
-  it('de cliënt ziet de eigen melding met het verslag, met alleen de vaste velden', async () => {
+  it('de cliënt ziet de eigen melding met alleen de vaste velden, zonder verslag (ADR-0028)', async () => {
     const { inzien, audit } = portaal(betrokken, bsns);
 
     const zaak = await inzien.inzien(inwoner(BSN['BSN-B']), 'M-1');
 
     expect(Object.keys(zaak).sort()).toEqual([...EIGEN_ZAAK_VELDEN].sort());
-    expect(zaak.verslagen).toEqual(['VERSLAG-1: synthetisch verslag']);
+    expect(zaak).not.toHaveProperty('verslagen');
     expect(zaak.onderzoekstermijn.einddatum).toBe('2026-12-01');
     expect(audit.map((a) => [a.regel.actor, a.regel.handeling, a.regel.doel])).toEqual([
       ['P-2', 'raadplegen', 'eigen zaak volgen'],

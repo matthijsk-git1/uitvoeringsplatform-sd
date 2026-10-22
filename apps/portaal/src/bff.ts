@@ -33,7 +33,6 @@ const eigenMeldingSchema = z.object({
 });
 const eigenZaakSchema = eigenMeldingSchema.extend({
   hulpvraag: z.string().nullable(),
-  verslagen: z.array(z.string()),
 });
 
 export type Ik = z.infer<typeof ikSchema>;

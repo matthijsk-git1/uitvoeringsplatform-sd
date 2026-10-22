@@ -3,7 +3,12 @@ import { type AuditRegel, auditrij } from '../../../audit/audittrail.js';
 import type { MeldingTabel } from '../../../database/schema.js';
 import type { GemeenteId } from '../../../gemeente/gemeente.js';
 import type { GemeenteDatabases } from '../../../gemeente/gemeente-databases.js';
-import type { MeldingenSchrijver, StatusWijziging } from '../../application/poorten.js';
+import type {
+  MeldingenSchrijver,
+  MeldingInhoud,
+  MeldingInhoudLezer,
+  StatusWijziging,
+} from '../../application/poorten.js';
 import { parseStatus, type Status } from '../../domain/status.js';
 
 export interface MeldingRecord {
@@ -26,7 +31,7 @@ const naarRecord = (rij: Selectable<MeldingTabel>): MeldingRecord => ({
 });
 
 /** Opslag van meldingen; elke aanroep is gebonden aan één gemeente (ADR-0012). */
-export class MeldingOpslag implements MeldingenSchrijver {
+export class MeldingOpslag implements MeldingenSchrijver, MeldingInhoudLezer {
   readonly #databases: GemeenteDatabases;
 
   constructor(databases: GemeenteDatabases) {
@@ -56,6 +61,22 @@ export class MeldingOpslag implements MeldingenSchrijver {
       .where('id', '=', id)
       .executeTakeFirst();
     return rij && naarRecord(rij);
+  }
+
+  /** Hulpvraag en eerste verstrekking van het verslag; de use case leest dit pas na de toegangscontrole. */
+  async inhoud(gemeente: GemeenteId, id: string): Promise<MeldingInhoud> {
+    const db = this.#databases.voor(gemeente);
+    const melding = await db.selectFrom('melding').select('hulpvraag').where('id', '=', id).executeTakeFirst();
+    const eerste = await db
+      .selectFrom('verslagversie')
+      .innerJoin('verslag', 'verslag.id', 'verslagversie.verslag')
+      .select((eb) => eb.fn.min('verslagversie.verstrekt_op').as('eerste'))
+      .where('verslag.melding', '=', id)
+      .executeTakeFirst();
+    return {
+      hulpvraag: melding?.hulpvraag ?? null,
+      eersteVerstrekking: eerste?.eerste ? new Date(eerste.eerste).toISOString() : null,
+    };
   }
 
   /** De meldingen die aan deze consulent zijn toegewezen, in de database van de eigen gemeente. */

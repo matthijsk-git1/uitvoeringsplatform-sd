@@ -48,23 +48,23 @@ function leesBody<T>(schema: z.ZodType<T>, waarde: unknown): T {
 }
 
 /**
- * Weigeringen bij herverdelen en overdragen naar HTTP (ADR-0020; besluiten-briefing-c.md punt 9):
+ * Weigeringen naar HTTP (ADR-0020; besluiten-briefing-c.md punt 9; ook bij inzien en het verslag):
  * mag niet of bestaat niet 404, een invoerfout 422. Beide zonder gegevens van melding of persoon.
  */
-export function statusVoorVerdeelfout(fout: unknown): 404 | 422 | undefined {
+export function statusVoorWeigering(fout: unknown): 404 | 422 | undefined {
   if (fout instanceof MeldingNietGevonden || fout instanceof TeamNietGevonden) return 404;
   if (fout instanceof OngeldigeInvoer) return 422;
   return undefined;
 }
 
-function alsHttpFout(fout: unknown): unknown {
-  const status = statusVoorVerdeelfout(fout);
+export function alsHttpFout(fout: unknown): unknown {
+  const status = statusVoorWeigering(fout);
   if (status === 404) return new NotFoundException();
   if (status === 422) return new UnprocessableEntityException('Ongeldige invoer');
   return fout;
 }
 
-function leesMeldingId(waarde: unknown): string {
+export function leesMeldingId(waarde: unknown): string {
   const uitkomst = meldingIdSchema.safeParse(waarde);
   if (!uitkomst.success) throw new BadRequestException('Ongeldig melding-ID');
   return uitkomst.data;

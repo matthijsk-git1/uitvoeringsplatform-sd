@@ -1,6 +1,6 @@
 # ADR-0028: Het verslag van het onderzoek: concept, verstrekte versies en instemming met het portaal
 
-- Status: voorgesteld
+- Status: besloten
 - Datum: 2026-10-22
 - Beslisser: Matthijs (inhoudelijke besluiten in `docs/context/wmo-melding/besluiten-briefing-d.md`,
   2026-10-22; bouwplan D1 met de keuzes hieronder akkoord op 2026-10-22)

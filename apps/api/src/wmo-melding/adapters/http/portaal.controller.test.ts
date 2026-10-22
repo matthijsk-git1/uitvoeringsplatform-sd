@@ -44,7 +44,7 @@ const melden = {
 const zaak = {
   inzien: async (_inwoner: Inwoner, id: string) => {
     if (id !== 'M-1') throw new MeldingNietGevonden();
-    return { id: 'M-1', meldingsdatum: '2026-10-20', status: 'nieuw', hulpvraag: 'x', verslagen: [] };
+    return { id: 'M-1', meldingsdatum: '2026-10-20', status: 'nieuw', hulpvraag: 'x' };
   },
 };
 

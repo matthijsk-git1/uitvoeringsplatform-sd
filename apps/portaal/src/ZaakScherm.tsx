@@ -48,16 +48,6 @@ export function ZaakScherm({ id }: { id: string }) {
           <Paragraph>{stand.zaak.onderzoekstermijn.uitleg}</Paragraph>
           <Heading level={2}>Uw hulpvraag</Heading>
           <Paragraph className="uitvoeringsplatform-vrije-tekst">{stand.zaak.hulpvraag ?? 'Geen hulpvraag.'}</Paragraph>
-          <Heading level={2}>Verslag</Heading>
-          {stand.zaak.verslagen.length === 0 ? (
-            <Paragraph>Er is nog geen verslag.</Paragraph>
-          ) : (
-            stand.zaak.verslagen.map((tekst, i) => (
-              <Paragraph key={i} className="uitvoeringsplatform-vrije-tekst">
-                {tekst}
-              </Paragraph>
-            ))
-          )}
         </>
       )}
     </>

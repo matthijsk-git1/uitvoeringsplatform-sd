@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { AuditRegel } from '../../audit/audittrail.js';
 import { type GemeenteId, parseGemeente } from '../../gemeente/gemeente.js';
-import { statusVoorVerdeelfout } from '../adapters/http/werkvoorraad.controller.js';
+import { statusVoorWeigering } from '../adapters/http/werkvoorraad.controller.js';
 import { kalenderdatum } from '../domain/kalenderdatum.js';
 import { bepaalOnderzoekstermijn } from '../domain/onderzoekstermijn.js';
 import { type Geheugenmelding, GeheugenVerdeelopslag } from './geheugen-verdeelopslag.testhulp.js';
@@ -121,7 +121,7 @@ describe('herverdelen en overdragen (golden cases GC-044 t/m GC-049)', () => {
     const weigering = await fout(herverdelen.herverdeel(tl1, 'M-1', { naar: 'C-20' }));
 
     expect(weigering).toBeInstanceOf(OngeldigeInvoer);
-    expect(String(statusVoorVerdeelfout(weigering))).toBe('422');
+    expect(String(statusVoorWeigering(weigering))).toBe('422');
     expect(String(weigering)).not.toContain('M-1');
     expect(String(weigering)).not.toContain('P-1');
     expect(vind(opslag, 'M-1')).toMatchObject({ toegewezenAan: 'C-15', team: 'T-V1', status: 'in behandeling' });
@@ -152,7 +152,7 @@ describe('herverdelen en overdragen (golden cases GC-044 t/m GC-049)', () => {
     const weigering = await fout(herverdelen.herverdeel(tl1, 'M-1', { naar: 'C-20', reden: 'te hoge belasting' }));
 
     expect(weigering).toBeInstanceOf(MeldingNietGevonden);
-    expect(String(statusVoorVerdeelfout(weigering))).toBe('404');
+    expect(String(statusVoorWeigering(weigering))).toBe('404');
     expect(vind(opslag, 'M-1')).toMatchObject({ toegewezenAan: 'C-15', team: 'T-V1', status: 'in behandeling' });
     expect(opslag.taken).toEqual([]);
     expect(opslag.audit.map((a) => a.regel)).toEqual([
@@ -237,13 +237,14 @@ describe('herverdelen en overdragen (golden cases GC-044 t/m GC-049)', () => {
       },
       { schrijf: async (gemeente, regel) => void audit.push({ gemeente, regel }) },
       () => kalenderdatum('2026-11-16'),
+      { inhoud: async () => ({ hulpvraag: null, eersteVerstrekking: null }) },
     );
     const c15 = { id: 'C-15', gemeente: vlietdorp, rollen: ['consulent'] };
 
     const weigering = await fout(inzien.inzien(c15, 'M-1'));
 
     expect(weigering).toBeInstanceOf(MeldingNietGevonden);
-    expect(String(statusVoorVerdeelfout(weigering))).toBe('404');
+    expect(String(statusVoorWeigering(weigering))).toBe('404');
     expect(String(weigering)).not.toContain('M-1');
     expect(String(weigering)).not.toContain('P-1');
     expect(audit).toEqual([
@@ -269,7 +270,7 @@ describe('herverdelen en overdragen: randgevallen (R-010)', () => {
 
     const weigering = await fout(herverdelen.herverdeel(c20, 'M-1', { naar: 'C-20', reden: 'afwezig' }));
 
-    expect(statusVoorVerdeelfout(weigering)).toBe(404);
+    expect(statusVoorWeigering(weigering)).toBe(404);
     expect(handelingen(opslag)).toEqual(['herverdelen geweigerd']);
     expect(vind(opslag, 'M-1')?.toegewezenAan).toBe('C-15');
   });
@@ -278,7 +279,7 @@ describe('herverdelen en overdragen: randgevallen (R-010)', () => {
     const { opslag, herverdelen } = vlietdorpT_V1([melding('M-1')]);
     const tl9 = { id: 'TL-9', gemeente: vlietdorp, rollen: ['teamleider'] };
 
-    expect(statusVoorVerdeelfout(await fout(herverdelen.herverdeel(tl9, 'M-1', { naar: 'C-20' })))).toBe(404);
+    expect(statusVoorWeigering(await fout(herverdelen.herverdeel(tl9, 'M-1', { naar: 'C-20' })))).toBe(404);
     expect(handelingen(opslag)).toEqual(['herverdelen geweigerd']);
   });
 
@@ -287,17 +288,17 @@ describe('herverdelen en overdragen: randgevallen (R-010)', () => {
 
     const weigering = await fout(herverdelen.herverdeel(tl1, 'M-9', { naar: 'C-20', reden: 'afwezig' }));
 
-    expect(statusVoorVerdeelfout(weigering)).toBe(404);
+    expect(statusVoorWeigering(weigering)).toBe(404);
     expect(opslag.audit.map((a) => a.regel.objectId)).toEqual(['M-9']);
   });
 
   it('anders zonder toelichting en geen consulent opgegeven: 422', async () => {
     const { herverdelen } = vlietdorpT_V1([melding('M-1')]);
 
-    expect(
-      statusVoorVerdeelfout(await fout(herverdelen.herverdeel(tl1, 'M-1', { naar: 'C-20', reden: 'anders' }))),
-    ).toBe(422);
-    expect(statusVoorVerdeelfout(await fout(herverdelen.herverdeel(tl1, 'M-1', { reden: 'afwezig' })))).toBe(422);
+    expect(statusVoorWeigering(await fout(herverdelen.herverdeel(tl1, 'M-1', { naar: 'C-20', reden: 'anders' })))).toBe(
+      422,
+    );
+    expect(statusVoorWeigering(await fout(herverdelen.herverdeel(tl1, 'M-1', { reden: 'afwezig' })))).toBe(422);
   });
 
   it('een afwezige nieuwe consulent mag; de taak wacht (ADR-0027)', async () => {
@@ -335,7 +336,7 @@ describe('herverdelen en overdragen: randgevallen (R-010)', () => {
 
     const weigering = await fout(overdragen.draagOver(tl9, 'T-V1', { van: 'C-15', naar: 'C-20', reden: 'afwezig' }));
 
-    expect(statusVoorVerdeelfout(weigering)).toBe(404);
+    expect(statusVoorWeigering(weigering)).toBe(404);
     expect(opslag.audit.map((a) => a.regel)).toMatchObject([
       { handeling: 'overdragen geweigerd', objecttype: 'team', objectId: 'T-V1', actor: 'TL-9' },
     ]);

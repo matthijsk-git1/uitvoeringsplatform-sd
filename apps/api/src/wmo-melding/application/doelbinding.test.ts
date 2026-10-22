@@ -49,7 +49,9 @@ function opzet(lidmaatschappen: Record<string, Lidmaatschap[]>) {
   return {
     audit,
     teamwerkvoorraad: new TeamwerkvoorraadBekijken(teams, lezer, schrijver, () => peildatum),
-    inzien: new MeldingInzien(lezer, schrijver, () => peildatum),
+    inzien: new MeldingInzien(lezer, schrijver, () => peildatum, {
+      inhoud: async () => ({ hulpvraag: null, eersteVerstrekking: null }),
+    }),
   };
 }
 

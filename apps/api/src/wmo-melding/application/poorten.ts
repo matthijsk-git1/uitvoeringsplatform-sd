@@ -25,6 +25,18 @@ export interface MeldingenLezer {
   bijTeams(gemeente: GemeenteId, teams: readonly string[]): Promise<MeldingGegevens[]>;
 }
 
+/** De inhoud van één melding (GC-052; ADR-0028): alleen te lezen ná de toegangscontrole. */
+export interface MeldingInhoud {
+  /** Synthetische vrije tekst; kan gezondheidsgegevens bevatten (V13). Nooit loggen. */
+  readonly hulpvraag: string | null;
+  /** ISO-tijdstip van de eerste verstrekte versie van het verslag, of null. */
+  readonly eersteVerstrekking: string | null;
+}
+
+export interface MeldingInhoudLezer {
+  inhoud(gemeente: GemeenteId, id: string): Promise<MeldingInhoud>;
+}
+
 export interface TeamsLezer {
   /** De lidmaatschappen van een medewerker (intern ID uit het token) in de eigen gemeente. */
   lidmaatschappenVan(gemeente: GemeenteId, medewerker: string): Promise<Lidmaatschap[]>;

@@ -16,6 +16,10 @@ export interface Schema {
   afwezigheid: AfwezigheidTabel;
   toewijzing: ToewijzingTabel;
   signaal: SignaalTabel;
+  verslagconcept: VerslagconceptTabel;
+  conceptonderwerp: OnderwerpTabel;
+  verslagversie: VerslagversieTabel;
+  versieonderwerp: OnderwerpTabel & { versie: number };
 }
 
 export interface MeldingTabel {
@@ -90,11 +94,38 @@ export interface TaakTabel {
   aangemaakt: Generated<Date>;
 }
 
-/** Minimaal verslag van het onderzoek; alleen-lezen voor de app-rol tot stap 5. */
+/** Kop van het verslag, één per melding (ADR-0028); de app-rol leest en voegt toe. */
 export interface VerslagTabel {
   id: string;
   melding: string;
-  tekst: string;
+}
+
+/** Het concept dat de consulent bijwerkt (ADR-0028). */
+export interface VerslagconceptTabel {
+  verslag: string;
+  bijgewerkt: ColumnType<Date, string, string>;
+  /** Intern ID van de consulent. */
+  bijgewerkt_door: string;
+}
+
+/** Eén van de zeven onderwerpen (B-001 art. 2.3.2 lid 4), in het concept of in een verstrekte versie. */
+export interface OnderwerpTabel {
+  verslag: string;
+  /** a t/m g, met een check in de database. */
+  letter: string;
+  inhoud: string | null;
+  niet_van_toepassing_reden: string | null;
+  herkomst: string | null;
+}
+
+/** Een verstrekte versie: een momentopname waaraan de app-rol alleen toevoegt (ADR-0028). */
+export interface VerslagversieTabel {
+  verslag: string;
+  versie: number;
+  verstrekt_op: ColumnType<Date, string, never>;
+  /** De persoon aan wie is verstrekt: de cliënt. */
+  verstrekt_aan: string;
+  verstrekt_door: string;
 }
 
 /** Alleen-lezen voor de app-rol (ADR-0020). */

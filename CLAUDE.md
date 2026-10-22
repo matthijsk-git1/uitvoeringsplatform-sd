@@ -139,9 +139,11 @@ TypeScript strict; geen `any` zonder reden in een commentaar.
   `127.0.0.1:3000` (`HOST`, `PORT`); `GET /health` geeft 200 zonder token, elke andere route
   vereist een token uit de realm van een gemeente (ADR-0014); vereist de databasevariabelen,
   `KEYCLOAK_URL` en `API_AUDIENCE` in `.env`. Routes: `GET /ik`; `GET /werkvoorraad` en
-  `GET /meldingen/:id` (consulent, alleen toegewezen meldingen, audit per melding; optioneel
+  `GET /meldingen/:id` (consulent, alleen toegewezen meldingen, audit per melding; de detailroute
+  geeft ook de hulpvraag en of het onderzoek is uitgevoerd, R-011, R-013; optioneel
   `?peildatum=JJJJ-MM-DD`, ADR-0015); `POST /meldingen/:id/oppakken` (consulent, R-004; 409
-  als de melding niet meer kan worden opgepakt). Op de twee meldingroutes is elke weigering 404
+  als de melding niet meer kan worden opgepakt); `GET` en `PUT /meldingen/:id/verslag` (het concept van
+  het verslag, consulent met toewijzing, R-012, ADR-0028). Op de meldingroutes is elke weigering 404
   met een auditregel, ook zonder rol consulent (`@ToegangInUseCase`, ADR-0020), behalve voor een
   inwoner: 403; `GET /teamwerkvoorraad` (teamleider, alleen de teams waarvan je teamleider bent,
   audit per melding; optioneel `?peildatum=JJJJ-MM-DD`, ADR-0020); `POST /meldingen/:id/herverdelen`

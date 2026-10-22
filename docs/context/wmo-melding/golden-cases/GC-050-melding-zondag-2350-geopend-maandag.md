@@ -13,5 +13,5 @@
   - Volgens de memorie van toelichting legt de gemeente het tijdstip van de melding vast. Bij een portaal moet de gemeente bovendien kunnen bewijzen wanneer een bericht binnenkwam (art. 2:25). De wet schrijft geen opslag voor; dat het tijdstip bewaard blijft, is een productregel die daarop steunt.
   - Bewust geen plangelegenheid en onderzoeksdatum: die zijn bij ontvangst op zondag en op maandag gelijk (2026-11-30 (maandag) en 2027-01-04 (maandag)).
   - 23:50 Nederlandse tijd is 22:50 UTC op dezelfde dag. Deze case vangt dus geen tijdzonefout; dat doet GC-036.
-  - Nog nagaan (vraag 10): dekt GC-011 ontvangst buiten kantoortijd al? Zo ja, dan vervalt GC-038 en verhuist verwachting 3 naar GC-011.
+  - Nog nagaan (vraag 10): dekt GC-011 ontvangst buiten kantoortijd al? Zo ja, dan vervalt GC-050 en verhuist verwachting 3 naar GC-011.
 - Opgesteld door / datum: Matthijs / 2026-10-21

@@ -12,6 +12,7 @@ describe('R-005 welk doel bij welke rol past (ADR-0024 P6, besluit Q1 en K1)', (
     ['inwoner', 'eigen zaak volgen'],
     ['inwoner', 'melden'],
     ['inwoner', 'eigen melding volgen'],
+    ['inwoner', 'reageren op eigen zaak'],
     ['systeem', 'persoon koppelen'],
     ['systeem', 'werk verdelen'],
   ] as const)('%s mag %s', (rol, doel) => {
@@ -24,6 +25,7 @@ describe('R-005 welk doel bij welke rol past (ADR-0024 P6, besluit Q1 en K1)', (
     ['consulent', 'termijnen bewaken'],
     ['consulent', 'werk verdelen'],
     ['inwoner', 'onderzoek'],
+    ['consulent', 'reageren op eigen zaak'],
     ['inwoner', 'persoon koppelen'],
     ['systeem', 'onderzoek'],
     ['systeem', 'melden'],

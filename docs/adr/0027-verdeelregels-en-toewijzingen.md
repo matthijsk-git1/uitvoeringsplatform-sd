@@ -1,0 +1,113 @@
+# ADR-0027: Verdelen: verdeelregels en toewijzingsgeschiedenis in de gemeentedatabase
+
+- Status: voorgesteld
+- Datum: 2026-10-22
+- Beslisser: Matthijs (inhoudelijke besluiten in `docs/context/wmo-melding/besluiten-briefing-c.md`,
+  2026-10-21; bouwplan stap 3 met de keuzes hieronder akkoord op 2026-10-22)
+
+## Context
+
+Stap 3 van de walking skeleton is: de melding komt in de werkvoorraad en wordt op regels toegewezen
+(`docs/ontwerp/flows-walking-skeleton.md`). De golden cases GC-038 t/m GC-049 vragen dat het systeem
+automatisch toewijst, dat de teamleider herverdeelt met een reden en het werk van een afwezige in één
+keer overdraagt, en dat achteraf te zien is welke regel gold. [F]
+
+Nu is de toewijzing één kolom, `melding.toegewezen_aan`, zonder geschiedenis. Er is geen verdeelregel,
+geen afwezigheid en geen signaal voor de teamleider. De tabel `taak` kent alleen `mogelijke dubbele
+persoon` en heeft geen eigenaar of status. [F]
+
+De Wmo regelt niet hoe een gemeente werk verdeelt; B-001 art. 2.3.2 lid 1 regelt alleen dat het
+college na een melding onderzoekt. Verdelen is dus productkeuze (`bronnen-briefing-c.md`). De twee
+gemeenten verdelen verschillend: Vlietdorp op wijk, Heuvelstad op caseload (C-R01, C-R02). [F]
+Toegang tot één melding blijft alleen via de toewijzing lopen (T3, ADR-0015, ADR-0020). [F]
+
+## Opties
+
+### Waar de verdeelregels staan
+
+#### Optie A: gegevens met een versie, per team, in de gemeentedatabase
+- Voor: per gemeente gescheiden zoals teams en meldingen (ADR-0003, ADR-0020); een versie maakt
+  achteraf zichtbaar welke koppeling gold (C-R04); een gemeente kan haar regel wijzigen zonder nieuwe
+  release. [P]
+- Tegen: beheer vraagt later een eigen functie; nu alleen testgegevens en de beheerrol. [P]
+
+#### Optie B: configuratie per gemeente in de uitrol (omgevingsvariabelen of een bestand)
+- Voor: geen tabellen; wijzigingen gaan via GitOps met review (ADR-0021). [P]
+- Tegen: een wijziging vraagt een herstart; de versie die gold, staat niet bij de toewijzing in de
+  database; wijkcodes en consulent-ID's zijn gegevens van de gemeente, geen uitrolinstellingen. [P]
+
+#### Optie C: een regel in code per gemeente
+- Voor: eenvoudig te testen. [P]
+- Tegen: code per tenant; elke wijziging van een wijk is een release. [P]
+
+### Waar de geschiedenis van toewijzingen staat
+
+#### Optie A: een eigen tabel `toewijzing` waaraan alleen wordt toegevoegd
+- Voor: per toewijzing de regel en versie, of de reden en toelichting (C-R04, C-R05); de laatste
+  toewijzing per consulent is af te lezen voor de beslisregel bij gelijke stand (punt 2); de audit
+  blijft over raadplegingen en handelingen gaan. [P]
+- Tegen: een tabel meer; `melding.toegewezen_aan` en de laatste rij moeten samen in één transactie
+  wijzigen. [P]
+
+#### Optie B: de audittrail als geschiedenis
+- Voor: geen nieuwe tabel. [P]
+- Tegen: de audit kent geen regel, versie of reden; die erin zetten maakt er een tweede datamodel van,
+  en de audit dient een ander doel (R-005). [P]
+
+### De taak `overdracht`
+
+#### Optie A: de tabel `taak` uitbreiden
+- Voor: één begrip taak (woordenlijst); de database controleert per soort welke kolommen verplicht
+  zijn. [P]
+- Tegen: `persoon` en `kandidaat` worden nullable; de controle per soort moet in een check. [P]
+
+#### Optie B: een eigen tabel per soort taak
+- Voor: elke tabel heeft alleen de kolommen die bij die soort horen. [P]
+- Tegen: een werkvoorraad van taken moet later meerdere tabellen samenvoegen. [P]
+
+## Besluit
+
+- **Verdeelregels** zijn gegevens met een versie, per team, in de gemeentedatabase (optie A). Twee
+  soorten: `wijk` (een wijkcode naar precies één consulent) en `caseload`. Bij elke automatische
+  toewijzing staan regel en versie vastgelegd. De app-rol mag verdeelregels alleen lezen.
+- **De geschiedenis** staat in een tabel `toewijzing` waaraan alleen wordt toegevoegd (optie A):
+  melding, consulent of geen, tijdstip, soort (`verdeelregel`, `herverdelen`, `overdragen`), regel en
+  versie of reden en toelichting, en de actor. `melding.toegewezen_aan` blijft de huidige stand en de
+  grondslag voor toegang. Beide wijzigen in één transactie met de auditregel.
+- **Afwezigheid** staat in een tabel (medewerker, van, tot en met), alleen te lezen door de app-rol.
+  Wie afwezig is op de peildatum, doet niet mee (GC-042). Invoeren valt buiten deze stap.
+- **Een signaal** voor de teamleider staat in een tabel (melding, team, reden, tijdstip), zonder
+  inhoud van de melding (GC-041). Elke teamleider van het team ziet het. Lezen valt buiten deze stap.
+- **De taak `overdracht`** komt in de bestaande tabel `taak` (optie A), met `eigenaar` (medewerker)
+  en `status`; een check per soort bepaalt welke kolommen verplicht zijn.
+- **Wanneer:** het systeem verdeelt direct na `melding indienen`, in een eigen transactie; mislukt
+  verdelen, dan blijft de melding staan. Heeft het team geen verdeelregel, dan gebeurt er niets en
+  komt er geen auditregel. Een melding uit het portaal heeft nog geen wijkcode; in Vlietdorp geeft
+  dat `wijk onbekend` met een signaal, tot de wijkcode uit het adres is gebouwd. [P]
+- **Wie:** een vaste systeemactor `verdelen` met doel `werk verdelen` (aanvulling op Q1). De
+  grondslag van dat doel blijft [Q] tot de toetsing door de privacy officer (punt 8).
+- **Gelijktijdig:** de use case zet in de transactie een lock op het team, zodat twee toewijzingen
+  in één team niet dezelfde telling gebruiken.
+- **Gelijke stand:** wie het langst geen toewijzing kreeg, wint; wie nog nooit een toewijzing kreeg,
+  telt als het langst geleden. Toewijzingen van vóór deze migratie hebben geen geschiedenis en tellen
+  dus ook als nooit [A]. Daarna het ID als tekst.
+- **Herverdelen en overdragen** door de teamleider van het team: een weigering op rol of team is
+  `404`, een fout in de reden `422` (punt 9); elke weigering schrijft `herverdelen geweigerd`. Een
+  afwezige doelconsulent mag; de taak wacht tot die terug is. [P]
+
+## Gevolgen
+
+- Positief: elke toewijzing is uit te leggen (welke regel, welke versie, of welke reden en wie); de
+  regel verschilt per gemeente zonder code per gemeente; toegang blijft op één plek rusten.
+- Positief: geen nieuwe dependency; migraties, use cases en routes.
+- Negatief: zolang de wijkcode niet uit het adres komt, krijgt in Vlietdorp elke melding uit het
+  portaal een signaal `wijk onbekend`. [F]
+- Negatief: verdeelregels, afwezigheid en wijkcodes zijn alleen via testgegevens of de beheerrol te
+  wijzigen; een beheerfunctie komt later. [P]
+- Negatief: nieuwe tabellen met een foreign key naar `melding` (`toewijzing`, `signaal`) moet de
+  hersteloefening `oefen-herstel.sh` kennen, anders faalt die zodra er gegevens in staan
+  (LES-0010). [F]
+- [Q] Wie het signaal opent en met welke audit; meer of geen teamleiders in een team; een tweede
+  signaal als de regel opnieuw draait (`twijfels-briefing-c.md`).
+- Omkeerbaarheid: gemiddeld. De regels uit de database halen raakt schema, testgegevens en de
+  beheerscripts; de geschiedenis weggooien kan niet zonder verlies, want de tabel groeit alleen.

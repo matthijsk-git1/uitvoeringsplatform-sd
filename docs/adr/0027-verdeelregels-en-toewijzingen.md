@@ -1,6 +1,6 @@
 # ADR-0027: Verdelen: verdeelregels en toewijzingsgeschiedenis in de gemeentedatabase
 
-- Status: voorgesteld
+- Status: besloten
 - Datum: 2026-10-22
 - Beslisser: Matthijs (inhoudelijke besluiten in `docs/context/wmo-melding/besluiten-briefing-c.md`,
   2026-10-21; bouwplan stap 3 met de keuzes hieronder akkoord op 2026-10-22)

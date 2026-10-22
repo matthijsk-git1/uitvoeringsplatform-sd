@@ -17,7 +17,9 @@ import { EigenMeldingenBekijken, EigenZaakInzien } from './application/eigen-zaa
 import { MeldingIndienen } from './application/melding-indienen.js';
 import { MeldingInzien } from './application/melding-inzien.js';
 import { MeldingOppakken } from './application/melding-oppakken.js';
+import { MeldingHerverdelen } from './application/melding-herverdelen.js';
 import { MeldingVerdelen } from './application/melding-verdelen.js';
+import { WerkOverdragen } from './application/werk-overdragen.js';
 import { PersoonKoppelen } from './application/persoon-koppelen.js';
 import { TeamwerkvoorraadBekijken } from './application/teamwerkvoorraad-bekijken.js';
 import { WerkvoorraadBekijken } from './application/werkvoorraad-bekijken.js';
@@ -88,6 +90,18 @@ import { WerkvoorraadBekijken } from './application/werkvoorraad-bekijken.js';
       provide: MeldingVerdelen,
       useFactory: (databases: GemeenteDatabases) =>
         new MeldingVerdelen(new VerdeelOpslag(databases), () => nuAlsTijdstip()),
+      inject: [GemeenteDatabases],
+    },
+    {
+      provide: MeldingHerverdelen,
+      useFactory: (databases: GemeenteDatabases) =>
+        new MeldingHerverdelen(new VerdeelOpslag(databases), () => nuAlsTijdstip()),
+      inject: [GemeenteDatabases],
+    },
+    {
+      provide: WerkOverdragen,
+      useFactory: (databases: GemeenteDatabases) =>
+        new WerkOverdragen(new VerdeelOpslag(databases), () => nuAlsTijdstip()),
       inject: [GemeenteDatabases],
     },
     {

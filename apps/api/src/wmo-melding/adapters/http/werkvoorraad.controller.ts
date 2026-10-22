@@ -9,11 +9,14 @@ import {
   NotFoundException,
   Param,
   Post,
+  Body,
   Query,
+  UnprocessableEntityException,
 } from '@nestjs/common';
 import { z } from 'zod';
 import { HuidigeGebruiker, Rollen, ToegangInUseCase } from '../../../authenticatie/decorators.js';
 import type { Gebruiker } from '../../../authenticatie/token-controle.js';
+import { type Herverdeeld, MeldingHerverdelen, OngeldigeInvoer } from '../../application/melding-herverdelen.js';
 import { MeldingInzien, MeldingNietGevonden } from '../../application/melding-inzien.js';
 import { MeldingOppakken, type Opgepakt, OppakkenNietMogelijk } from '../../application/melding-oppakken.js';
 import {
@@ -22,6 +25,7 @@ import {
   TeamwerkvoorraadBekijken,
 } from '../../application/teamwerkvoorraad-bekijken.js';
 import { type Werkvoorraad, WerkvoorraadBekijken } from '../../application/werkvoorraad-bekijken.js';
+import { type Overgedragen, TeamNietGevonden, WerkOverdragen } from '../../application/werk-overdragen.js';
 import type { WerkvoorraadRegel } from '../../application/werkvoorraad-regel.js';
 import { type Kalenderdatum, kalenderdatum } from '../../domain/kalenderdatum.js';
 
@@ -31,6 +35,34 @@ const peildatumSchema = z
   .regex(/^\d{4}-\d{2}-\d{2}$/)
   .optional();
 const meldingIdSchema = z.string().regex(/^[A-Za-z0-9-]{1,64}$/);
+// Alleen de vorm; of de reden klopt, toetst de use case, zodat een invoerfout 422 met een auditregel
+// geeft en geen 400 zonder (besluiten-briefing-c.md punt 9).
+const veld = (max: number) => z.string().max(max).optional();
+const herverdeelSchema = z.object({ naar: veld(64), reden: veld(64), toelichting: veld(2000) }).strict();
+const overdrachtSchema = z.object({ van: veld(64), naar: veld(64), reden: veld(64), toelichting: veld(2000) }).strict();
+
+function leesBody<T>(schema: z.ZodType<T>, waarde: unknown): T {
+  const uitkomst = schema.safeParse(waarde ?? {});
+  if (!uitkomst.success) throw new BadRequestException('Ongeldig verzoek');
+  return uitkomst.data;
+}
+
+/**
+ * Weigeringen bij herverdelen en overdragen naar HTTP (ADR-0020; besluiten-briefing-c.md punt 9):
+ * mag niet of bestaat niet 404, een invoerfout 422. Beide zonder gegevens van melding of persoon.
+ */
+export function statusVoorVerdeelfout(fout: unknown): 404 | 422 | undefined {
+  if (fout instanceof MeldingNietGevonden || fout instanceof TeamNietGevonden) return 404;
+  if (fout instanceof OngeldigeInvoer) return 422;
+  return undefined;
+}
+
+function alsHttpFout(fout: unknown): unknown {
+  const status = statusVoorVerdeelfout(fout);
+  if (status === 404) return new NotFoundException();
+  if (status === 422) return new UnprocessableEntityException('Ongeldige invoer');
+  return fout;
+}
 
 function leesMeldingId(waarde: unknown): string {
   const uitkomst = meldingIdSchema.safeParse(waarde);
@@ -51,7 +83,8 @@ function leesPeildatum(waarde: unknown): Kalenderdatum | undefined {
 
 /**
  * Werkvoorraad, melding inzien en oppakken (ADR-0015, ADR-0020, R-004): alleen consulenten, toegang
- * via de toewijzing. Teamwerkvoorraad: alleen teamleiders, per team (ADR-0020).
+ * via de toewijzing. Teamwerkvoorraad, herverdelen en overdragen: alleen teamleiders, per team
+ * (ADR-0020, ADR-0027).
  */
 @Controller()
 export class WerkvoorraadController {
@@ -60,6 +93,8 @@ export class WerkvoorraadController {
     @Inject(MeldingInzien) private readonly melding: MeldingInzien,
     @Inject(MeldingOppakken) private readonly oppakken: MeldingOppakken,
     @Inject(TeamwerkvoorraadBekijken) private readonly teamwerkvoorraad: TeamwerkvoorraadBekijken,
+    @Inject(MeldingHerverdelen) private readonly herverdelen: MeldingHerverdelen,
+    @Inject(WerkOverdragen) private readonly overdragen: WerkOverdragen,
   ) {}
 
   @Get('werkvoorraad')
@@ -121,6 +156,50 @@ export class WerkvoorraadController {
       if (fout instanceof MeldingNietGevonden) throw new NotFoundException();
       if (fout instanceof OppakkenNietMogelijk) throw new ConflictException(fout.message);
       throw fout;
+    }
+  }
+
+  /**
+   * Herverdelen door de teamleider van het team (R-010): 404 als je dat niet bent, de melding niet
+   * bestaat of de nieuwe consulent niet in het team zit; 422 bij een invoerfout. Elke weigering schrijft
+   * een auditregel (ADR-0020).
+   */
+  @Post('meldingen/:id/herverdelen')
+  @HttpCode(200)
+  @ToegangInUseCase()
+  async herverdeel(
+    @HuidigeGebruiker() gebruiker: Gebruiker,
+    @Param('id') id: unknown,
+    @Body() body: unknown,
+  ): Promise<Herverdeeld> {
+    const meldingId = leesMeldingId(id);
+    const invoer = leesBody(herverdeelSchema, body);
+    try {
+      return await this.herverdelen.herverdeel(gebruiker, meldingId, invoer);
+    } catch (fout) {
+      throw alsHttpFout(fout);
+    }
+  }
+
+  /**
+   * Het werk van een consulent in één keer overdragen (R-010). Zonder de rol teamleider 403, zoals de
+   * teamwerkvoorraad (T6); geen teamleider van dit team of een consulent buiten het team 404, een
+   * invoerfout 422, beide met een auditregel.
+   */
+  @Post('teams/:team/overdragen')
+  @HttpCode(200)
+  @Rollen('teamleider')
+  async draagOver(
+    @HuidigeGebruiker() gebruiker: Gebruiker,
+    @Param('team') team: unknown,
+    @Body() body: unknown,
+  ): Promise<Overgedragen> {
+    const teamId = leesMeldingId(team);
+    const invoer = leesBody(overdrachtSchema, body);
+    try {
+      return await this.overdragen.draagOver(gebruiker, teamId, invoer);
+    } catch (fout) {
+      throw alsHttpFout(fout);
     }
   }
 }

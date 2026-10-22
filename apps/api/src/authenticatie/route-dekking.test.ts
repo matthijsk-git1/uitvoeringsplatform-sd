@@ -54,6 +54,10 @@ describe('dekking van de routes', () => {
       .filter((r) => heeft(TOEGANG_IN_USE_CASE, r.handler, r.controller))
       .map((r) => r.naam);
 
-    expect(metToegangInUseCase.sort()).toEqual(['WerkvoorraadController.inzien', 'WerkvoorraadController.pakOp']);
+    expect(metToegangInUseCase.sort()).toEqual([
+      'WerkvoorraadController.herverdeel',
+      'WerkvoorraadController.inzien',
+      'WerkvoorraadController.pakOp',
+    ]);
   });
 });

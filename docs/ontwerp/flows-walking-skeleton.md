@@ -311,8 +311,9 @@ Voor het portaal (stap 1, gebouwd na ADR-0026), als invoer voor een `.feature` p
 
 11. Sam, inwoner van Vlietdorp, meldt zich op 7 november 2026 voor zichzelf. De bevestiging noemt
     de meldingsdatum, 21 december 2026 als uiterste datum van het onderzoek (het einde schuift van
-    zaterdag 19 december naar maandag), de zeven dagen voor het persoonlijk plan en de gratis
-    cliëntondersteuning, ook voor de mantelzorger (R-008).
+    zaterdag 19 december naar maandag), dat een persoonlijk plan in elk geval tot en met
+    maandag 16 november 2026 kan (R-001, R-008) en de gratis cliëntondersteuning, ook voor de
+    mantelzorger (R-008).
 12. Sam ziet bij het melden de eigen naam, geboortedatum en het adres uit de BRP, met die herkomst,
     en kan ze daar niet wijzigen; het opvragen staat in de audittrail met doel `melden`.
 13. Sam ziet in de eigen zaken alleen de meldingen waarin Sam cliënt is, met status en uiterste
@@ -327,7 +328,8 @@ de toewijzing en de onderzoekstermijn (stappen 1, 3 en deels 7). [P] Nieuw nodig
 aangemaakt:
 
 - personen en doelen (stap 2, en dwars door alles): eerst het ADR;
-- onderzoek en verslag (stappen 4 tot en met 6), met de aanvraag;
+- onderzoek en verslag (stappen 4 tot en met 6): besloten als deel van `wmo-melding`
+  (`besluiten-briefing-d.md`, punt 15); de aanvraag hoort bij besluit en beschikking;
 - besluit en beschikking (stap 8), met de beslistermijn;
 - ketenberichten iWmo (stap 9);
 - audit en archief (stap 10).

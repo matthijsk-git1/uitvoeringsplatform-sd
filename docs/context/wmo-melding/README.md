@@ -1,8 +1,9 @@
 # Contextpakket: Wmo-melding
 
-Bounded context voor het ontvangen van een melding, het verdelen van het werk en het
-bewaken van de wettelijke termijnen tot en met de aanvraag. Besluitvorming, beschikking
-en levering vallen buiten deze context.
+Bounded context voor het ontvangen van een melding, het verdelen van het werk, het onderzoek
+met het verslag, en het bewaken van de wettelijke termijnen tot de aanvraag. De aanvraag,
+besluitvorming, beschikking en levering vallen buiten deze context (`besluiten-briefing-d.md`,
+punt 15).
 
 | Bestand | Inhoud | Wie wijzigt |
 | --- | --- | --- |
@@ -13,9 +14,10 @@ en levering vallen buiten deze context.
 
 ## Grenzen
 
-- Wel: melding, ontvangstbevestiging, werkvoorraad, toewijzing, onderzoekstermijn.
-- Niet (nog): onderzoek inhoudelijk, verslaglegging, aanvraag, besluit, beschikking,
-  levering, ketenberichten.
+- Wel: melding, ontvangstbevestiging, werkvoorraad, toewijzing, onderzoekstermijn,
+  onderzoek en verslag (de zeven onderwerpen, verstrekken, reageren en correctie),
+  documenten bij het onderzoek.
+- Niet (nog): aanvraag, besluit, beschikking, levering, ketenberichten.
 
 ## Verboden aannames
 

@@ -134,7 +134,7 @@ Code verwijst naar het regel-ID.
   - Een doel moet passen bij een rol (P6; besluiten Q1 en K1 in
     `besluiten-golden-cases-personen.md`): consulent `onderzoek`, `besluit voorbereiden` en
     `persoon koppelen`; teamleider `termijnen bewaken` en `werk verdelen`; inwoner `eigen zaak
-volgen`, `melden` en `eigen melding volgen`; de systeemactor alleen `persoon koppelen`. De
+volgen`, `melden` en `eigen melding volgen`; de systeemactor `persoon koppelen` en `werk verdelen` (R-009). De
     teamleider koppelt niet. `levering door aanbieder` en `afstemmen met ander domein` passen nu bij
     geen rol.
   - Het doel hoort vast bij de use case; de aanvrager stuurt het niet mee (K2). Een geweigerde
@@ -248,3 +248,78 @@ zaak volgen`). Wie nog geen persoon is, krijgt een lege lijst zonder auditregel.
 - Golden cases: GC-027
 - Code: `apps/api/src/wmo-melding/domain/ontvangstbevestiging.ts`; in het antwoord van
   `POST /portaal/meldingen` (`melding-indienen.ts`)
+
+## R-009 Verdelen (voorlopig)
+
+- Bron: eigen productregel [P]; de Wmo regelt niet hoe een gemeente werk verdeelt. B-001, art. 2.3.2
+  lid 1 regelt alleen dat het college na een melding onderzoekt [F]. Besluiten C-R01 t/m C-R04 in
+  `besluiten-briefing-c.md` (punt 1 t/m 3 en 11, Matthijs, 2026-10-21); ADR-0027. Dat gemeenten op
+  wijk of caseload willen verdelen is praktijkwens (I-021, I-022), geen bron voor de rekenregel.
+- Geldig: vanaf 2026-10-22; productregel, geen wettelijke ingangsdatum.
+- Regel:
+  - Elk team kan één verdeelregel hebben, met oplopende versies; de hoogste versie geldt. Bij elke
+    automatische toewijzing staan regel en versie vastgelegd (C-R04).
+  - Op wijk (C-R01): de wijkcode van de melding wijst naar precies één consulent. Kent de regel de
+    wijk niet, of heeft de melding geen wijkcode: geen consulent, reden `wijk onbekend`. Is die
+    consulent geen consulent in het team of afwezig: reden `niemand beschikbaar`.
+  - Op caseload (C-R02): het aantal meldingen in het team dat aan de consulent is toegewezen en niet
+    `afgerond` is, vlak vóór de toewijzing. De laagste wint. Bij gelijke stand wint wie het langst
+    geen toewijzing kreeg; wie er nooit een kreeg, telt als het langst geleden; daarna het ID als
+    tekst (punt 2; ADR-0027). Toewijzingen van vóór migratie 0008 hebben geen geschiedenis en tellen
+    als nooit [A].
+  - Alleen consulenten in het team die op de peildatum niet afwezig zijn, doen mee (T3).
+  - Vindt de regel niemand (C-R03, optie A), dan blijft de melding bij het team zonder consulent en
+    krijgen de teamleiders van het team een signaal met de reden, zonder inhoud van de melding.
+  - De systeemactor verdeelt direct na `melding indienen`, in een eigen transactie; mislukt dat, dan
+    blijft de melding staan. Een team zonder verdeelregel: er gebeurt niets, ook geen auditregel. Een
+    melding die al is toegewezen, wordt niet opnieuw verdeeld.
+  - Eén auditregel per verdeling: `toewijzen` of `toewijzen zonder consulent`, objecttype `melding`,
+    actor de systeemactor, doel `werk verdelen`. Het signaal hoort bij die handeling (punt 11).
+  - Toewijzen verandert de meldingsdatum en de onderzoekstermijn niet (R-001).
+- Open vragen:
+  - [Q] De grondslag van `werk verdelen`; gebouwd met de grondslag als [Q], de toetsing door de
+    privacy officer loopt (punt 8).
+  - [Q] Hoe de wijkcode op de melding komt. Uit het adres is een raadpleging met doel `werk
+    verdelen` en een eigen case (punt 1).
+  - [Q] Wie het signaal opent en met welke audit; teams met meer of geen teamleiders; een tweede
+    signaal als de regel opnieuw draait (`twijfels-briefing-c.md`).
+  - [Q] Wie afwezigheid vastlegt en hoe (`twijfels-briefing-c.md`); nu alleen testgegevens.
+- Golden cases: GC-038 t/m GC-043
+- Code: `apps/api/src/wmo-melding/domain/verdelen.ts`; de use case
+  `apps/api/src/wmo-melding/application/melding-verdelen.ts`; migratie `0008-verdelen.ts`
+
+## R-010 Herverdelen en overdragen (voorlopig)
+
+- Bron: eigen productregel [P]. Besluiten C-R05 en C-R06 in `besluiten-briefing-c.md` (punt 4, 5, 9
+  en 11, Matthijs, 2026-10-21); ADR-0027. Een consulent moet lid zijn van het team waar de melding
+  ligt, en toegang loopt alleen via de toewijzing: T3, ADR-0015, ADR-0020 [F]. Dat gemeenten het werk
+  van een afwezige in één keer willen overdragen, is praktijkwens (I-021, I-022).
+- Geldig: vanaf 2026-10-22; productregel, geen wettelijke ingangsdatum.
+- Regel:
+  - Alleen de teamleider van het team waar de melding ligt, herverdeelt of draagt over, en alleen naar
+    een consulent in dat team. Een afwezige consulent mag; de taak wacht tot die terug is (ADR-0027).
+  - Een reden uit de vaste lijst `afwezig`, `uit dienst`, `te hoge belasting`, `anders`; bij `anders`
+    een toelichting, hoogstens 500 tekens [P] (C-R05).
+  - Herverdelen: de nieuwe toewijzing werkt meteen. In één transactie: de toewijzing, de geschiedenis
+    met reden, een taak `overdracht` met status `open` voor de nieuwe consulent, en één auditregel
+    `herverdelen` met doel `werk verdelen`.
+  - Overdragen (C-R06): alles van de consulent in het team wat niet `afgerond` is, gaat over, in één
+    opdracht en alles of niets; per melding een toewijzing, een taak en een auditregel `overdragen`.
+    Terugzetten na terugkomst gebeurt nooit vanzelf; dat is een nieuwe herverdeling (4a).
+  - Weigeren (punt 9; ADR-0020): geen teamleider van het team, de melding bestaat niet, of de nieuwe
+    consulent is geen consulent in het team: 404. Een invoerfout (reden, toelichting, geen consulent):
+    422. Beide zonder gegevens van melding of persoon, en met een auditregel `herverdelen geweigerd`
+    of `overdragen geweigerd`. Bij overdragen heeft die auditregel objecttype `team` [P]. Zonder de rol
+    teamleider is overdragen 403, zoals de teamwerkvoorraad (T6); herverdelen is dan 404 met een
+    auditregel, zoals elke route voor één melding.
+  - Status, meldingsdatum en onderzoekstermijn blijven gelijk (R-001).
+- Open vragen:
+  - [Q] Herverdelen naar de consulent die de melding al heeft, en herverdelen van een `afgerond`e
+    melding: nu niet apart behandeld (vervolgcases in GC-044).
+  - [Q] Houdt de afwezige consulent toegang tot een afgeronde melding (GC-047,
+    `twijfels-briefing-c.md`)? Een besluit over T3.
+  - [Q] Gaan open taken mee bij een overdracht; wie handelt de taak `overdracht` af?
+- Golden cases: GC-044 t/m GC-049
+- Code: `apps/api/src/wmo-melding/domain/herverdelen.ts`; de use cases `melding-herverdelen.ts` en
+  `werk-overdragen.ts`; de routes `POST /meldingen/:id/herverdelen` en `POST /teams/:team/overdragen`
+  in `werkvoorraad.controller.ts`; migratie `0009-taak-overdracht.ts`

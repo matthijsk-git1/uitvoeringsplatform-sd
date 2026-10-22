@@ -1,5 +1,5 @@
 import { randomUUID } from 'node:crypto';
-import { Module } from '@nestjs/common';
+import { Logger, Module } from '@nestjs/common';
 import { Audittrail } from '../audit/audittrail.js';
 import { STANDAARDTEAM } from '../database/migraties/0004-team.js';
 import { GemeenteDatabases } from '../gemeente/gemeente-databases.js';
@@ -8,6 +8,7 @@ import { GesimuleerdeBrp, SYNTHETISCHE_BRP } from '../personen/adapters/gesimule
 import { MeldingOpslag } from './adapters/database/melding-opslag.js';
 import { PortaalOpslag } from './adapters/database/portaal-opslag.js';
 import { TeamOpslag } from './adapters/database/team-opslag.js';
+import { VerdeelOpslag } from './adapters/database/verdeel-opslag.js';
 import { ZaakOpslag } from './adapters/database/zaak-opslag.js';
 import { PortaalController } from './adapters/http/portaal.controller.js';
 import { WerkvoorraadController } from './adapters/http/werkvoorraad.controller.js';
@@ -16,6 +17,9 @@ import { EigenMeldingenBekijken, EigenZaakInzien } from './application/eigen-zaa
 import { MeldingIndienen } from './application/melding-indienen.js';
 import { MeldingInzien } from './application/melding-inzien.js';
 import { MeldingOppakken } from './application/melding-oppakken.js';
+import { MeldingHerverdelen } from './application/melding-herverdelen.js';
+import { MeldingVerdelen } from './application/melding-verdelen.js';
+import { WerkOverdragen } from './application/werk-overdragen.js';
 import { PersoonKoppelen } from './application/persoon-koppelen.js';
 import { TeamwerkvoorraadBekijken } from './application/teamwerkvoorraad-bekijken.js';
 import { WerkvoorraadBekijken } from './application/werkvoorraad-bekijken.js';
@@ -83,10 +87,45 @@ import { WerkvoorraadBekijken } from './application/werkvoorraad-bekijken.js';
       inject: [GesimuleerdeBrp],
     },
     {
+      provide: MeldingVerdelen,
+      useFactory: (databases: GemeenteDatabases) =>
+        new MeldingVerdelen(new VerdeelOpslag(databases), () => nuAlsTijdstip()),
+      inject: [GemeenteDatabases],
+    },
+    {
+      provide: MeldingHerverdelen,
+      useFactory: (databases: GemeenteDatabases) =>
+        new MeldingHerverdelen(new VerdeelOpslag(databases), () => nuAlsTijdstip()),
+      inject: [GemeenteDatabases],
+    },
+    {
+      provide: WerkOverdragen,
+      useFactory: (databases: GemeenteDatabases) =>
+        new WerkOverdragen(new VerdeelOpslag(databases), () => nuAlsTijdstip()),
+      inject: [GemeenteDatabases],
+    },
+    {
       provide: MeldingIndienen,
-      useFactory: (zaken: ZaakOpslag, koppelen: PersoonKoppelen) =>
-        new MeldingIndienen(zaken, koppelen, randomUUID, () => nuAlsTijdstip(), STANDAARDTEAM),
-      inject: [ZaakOpslag, PersoonKoppelen],
+      useFactory: (zaken: ZaakOpslag, koppelen: PersoonKoppelen, verdelen: MeldingVerdelen) =>
+        new MeldingIndienen(
+          zaken,
+          koppelen,
+          randomUUID,
+          () => nuAlsTijdstip(),
+          STANDAARDTEAM,
+          async (gemeente, id) => {
+            // Verdelen in een eigen transactie (ADR-0027): mislukt het, dan blijft de melding staan.
+            // Alleen het ID en de soort fout in het log; nooit de hulpvraag of een persoonsgegeven.
+            try {
+              await verdelen.verdeel(gemeente, id);
+            } catch (fout) {
+              new Logger('MeldingVerdelen').error(
+                `Verdelen van melding ${id} mislukt: ${fout instanceof Error ? fout.name : 'onbekende fout'}`,
+              );
+            }
+          },
+        ),
+      inject: [ZaakOpslag, PersoonKoppelen, MeldingVerdelen],
     },
     {
       provide: EigenZaakInzien,

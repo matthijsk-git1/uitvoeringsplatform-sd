@@ -266,6 +266,20 @@ describe('audittrail is append-only (afgedwongen door de database)', () => {
       sql`insert into teamlid (team, medewerker, rol) values ('standaard', 'x', 'teamleider')`,
     ],
     ['een lidmaatschap verwijderen', sql`delete from teamlid`],
+    [
+      'een verdeelregel aanmaken (ADR-0027)',
+      sql`insert into verdeelregel (id, versie, team, soort) values ('indringer', 1, 'standaard', 'caseload')`,
+    ],
+    ['een wijk in een verdeelregel wijzigen', sql`update verdeelregel_wijk set consulent = 'x'`],
+    [
+      'een afwezigheid aanmaken',
+      sql`insert into afwezigheid (medewerker, van, tot_en_met) values ('x', '2026-11-16', '2026-11-20')`,
+    ],
+    ['een toewijzing wijzigen (de geschiedenis groeit alleen)', sql`update toewijzing set consulent = 'x'`],
+    ['een toewijzing verwijderen', sql`delete from toewijzing`],
+    ['een signaal verwijderen', sql`delete from signaal`],
+    ['een taak afhandelen of overdragen (R-010)', sql`update taak set status = 'open', eigenaar = 'x'`],
+    ['een wijkcode wijzigen', sql`update melding set wijkcode = 'W-X'`],
     ['een tabel aanmaken', sql`create table indringer (id int)`],
   ])('de app-rol mag geen %s', async (_omschrijving, opdracht) => {
     await expect(opdracht.execute(databases.voor(vlietdorp))).rejects.toThrow(/permission denied/);

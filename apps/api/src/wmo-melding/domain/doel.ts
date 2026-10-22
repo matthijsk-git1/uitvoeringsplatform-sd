@@ -34,7 +34,8 @@ export const DOELEN = [
   {
     code: 'werk verdelen',
     domein: 'wmo',
-    // [Q] grondslag in de AVG (B-020, art. 6), niet nagelezen.
+    // [Q] Voorstel: B-001 art. 5.1.1 voor art. 2.3.2, met AVG (B-020) art. 6 lid 1 onder e; niet nagelezen.
+    // Gebouwd met de grondslag als [Q]; de toetsing door de privacy officer loopt (besluiten-briefing-c.md punt 8).
     grondslag: 'Eigen productregel (besluiten-teamleider T4, T7)',
     omschrijving: 'Meldingen toewijzen en herverdelen binnen een team.',
   },

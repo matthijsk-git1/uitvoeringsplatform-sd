@@ -11,6 +11,11 @@ export interface Schema {
   betrokkenheid: BetrokkenheidTabel;
   taak: TaakTabel;
   verslag: VerslagTabel;
+  verdeelregel: VerdeelregelTabel;
+  verdeelregel_wijk: VerdeelregelWijkTabel;
+  afwezigheid: AfwezigheidTabel;
+  toewijzing: ToewijzingTabel;
+  signaal: SignaalTabel;
 }
 
 export interface MeldingTabel {
@@ -30,6 +35,8 @@ export interface MeldingTabel {
   team: string;
   /** Synthetische vrije tekst; kan gezondheidsgegevens bevatten (V13). Nooit loggen. */
   hulpvraag: ColumnType<string | null, string | null | undefined, string | null>;
+  /** Wijkcode die de gemeente beheert (R-009, C-R01); null als die onbekend is. */
+  wijkcode: ColumnType<string | null, string | null | undefined, never>;
 }
 
 /** Waar een persoonsgegeven vandaan komt (ADR-0024 P2); zonder kopie van het BSN. */
@@ -113,4 +120,60 @@ export interface AuditTabel {
   objecttype: string;
   object_id: string;
   doel: string;
+}
+
+/** Verdeelregel met een versie per team; alleen-lezen voor de app-rol (ADR-0027). */
+export interface VerdeelregelTabel {
+  id: string;
+  versie: number;
+  team: string;
+  /** wijk | caseload, met een check in de database. */
+  soort: string;
+}
+
+/** Bij een regel op wijk: welke consulent bij welke wijk hoort; alleen-lezen voor de app-rol. */
+export interface VerdeelregelWijkTabel {
+  regel: string;
+  versie: number;
+  wijkcode: string;
+  consulent: string;
+}
+
+/** Afwezigheid van een medewerker; alleen-lezen voor de app-rol (ADR-0027). */
+export interface AfwezigheidTabel {
+  id: Generated<string>;
+  medewerker: string;
+  /** Kalenderdatum JJJJ-MM-DD. */
+  van: string;
+  /** Kalenderdatum JJJJ-MM-DD, tot en met. */
+  tot_en_met: string;
+}
+
+/** Geschiedenis van toewijzingen; de app-rol voegt alleen toe (ADR-0027). */
+export interface ToewijzingTabel {
+  id: Generated<string>;
+  melding: string;
+  /** null als de verdeelregel niemand vond. */
+  consulent: string | null;
+  tijdstip: ColumnType<Date, string, never>;
+  /** verdeelregel | herverdelen | overdragen, met een check in de database. */
+  soort: string;
+  verdeelregel: string | null;
+  verdeelregel_versie: number | null;
+  /** wijk onbekend | niemand beschikbaar, als de verdeelregel niemand vond. */
+  geen_consulent_reden: string | null;
+  /** De reden van de teamleider bij herverdelen en overdragen (stap 3b). */
+  reden: string | null;
+  toelichting: string | null;
+  actor: string;
+}
+
+/** Signaal voor de teamleiders van een team; zonder inhoud van de melding (ADR-0027, GC-041). */
+export interface SignaalTabel {
+  id: Generated<string>;
+  melding: string;
+  team: string;
+  /** wijk onbekend | niemand beschikbaar, met een check in de database. */
+  reden: string;
+  tijdstip: ColumnType<Date, string, never>;
 }

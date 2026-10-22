@@ -31,4 +31,4 @@ op basis van `0000-sjabloon.md`. Status: voorgesteld, besloten of vervangen.
 | [0024](0024-personen-en-doelen.md)                      | Personen en doelen: één persoon per gemeente, een rol per zaak, het doel als gesloten lijst | besloten    |
 | [0025](0025-inwoner-digid-brp-en-actor.md)              | Inwoner inloggen: gesimuleerde DigiD en BRP, de actor in de audit                           | besloten    |
 | [0026](0026-portaal-voor-de-inwoner.md)                 | Portaal voor de inwoner: eigen app en eigen BFF-proces met de client portaal                | besloten    |
-| [0027](0027-verdeelregels-en-toewijzingen.md)           | Verdelen: verdeelregels en toewijzingsgeschiedenis in de gemeentedatabase                   | voorgesteld |
+| [0027](0027-verdeelregels-en-toewijzingen.md)           | Verdelen: verdeelregels en toewijzingsgeschiedenis in de gemeentedatabase                   | besloten    |

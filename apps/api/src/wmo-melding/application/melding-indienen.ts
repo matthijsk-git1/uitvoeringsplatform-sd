@@ -68,8 +68,13 @@ export class MeldingIndienen {
     private readonly nieuwId: () => string,
     /** Het tijdstip van ontvangst, ISO met tijdzone; de meldingsdatum volgt eruit (R-001, B4). */
     private readonly nu: () => string,
-    /** [P] Een melding uit het portaal komt bij het standaardteam; verdelen is stap 3 (ADR-0020). */
+    /** [P] Een melding uit het portaal komt bij het standaardteam (ADR-0020). */
     private readonly team: string,
+    /**
+     * Na de transactie, in een eigen transactie: verdelen (R-009, ADR-0027). Mislukt dat, dan blijft de
+     * melding staan; de aanroeper vangt en logt de fout zelf, zodat de inwoner de bevestiging krijgt.
+     */
+    private readonly naOntvangst: (gemeente: GemeenteId, melding: string) => Promise<void> = async () => {},
   ) {}
 
   async indienen(inwoner: Inwoner, invoer: Meldinginvoer): Promise<Ingediend> {
@@ -82,7 +87,7 @@ export class MeldingIndienen {
     const meldingsdatum = meldingsdatumUit(ontvangenOp);
     const { gemeente } = inwoner;
 
-    return metNieuwePoging(this.transacties, gemeente, async (opslag) => {
+    const ingediend = await metNieuwePoging(this.transacties, gemeente, async (opslag): Promise<Ingediend> => {
       const id = this.nieuwId();
       await opslag.voegMeldingToe({ id, meldingsdatum, ontvangenOp, team: this.team, hulpvraag: invoer.hulpvraag });
       const melder = await this.koppelen.koppel(
@@ -114,5 +119,7 @@ export class MeldingIndienen {
       });
       return { id, domein: 'wmo', status: 'nieuw', meldingsdatum, bevestiging: bevestigOntvangst(meldingsdatum) };
     });
+    await this.naOntvangst(gemeente, ingediend.id);
+    return ingediend;
   }
 }

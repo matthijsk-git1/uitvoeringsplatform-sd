@@ -10,4 +10,7 @@ verwachte uitkomst toetst. Formaat en regels zijn die van `golden-cases/README.m
 | GC-033, GC-034, GC-035 | Contactmoment (briefing B) | Bouwstap contactmoment |
 | GC-037 | Persoonlijk plan na dag 7 (briefing B) | Bouwstap persoonlijk plan |
 | GC-051 | Bevestiging in het portaal, kennisgeving per e-mail (briefing B) | Plan en ADR voor berichten en het mailkanaal |
-| GC-052 t/m GC-069 | Onderzoek, verslag en documenten (briefing D) | Bouwstap onderzoek en verslag; besluiten in `besluiten-briefing-d.md` |
+| GC-052 t/m GC-056, GC-063, GC-064 | Voorbereiden, verslag en verstrekken, termijn (briefing D) | Bouwstap D1 (`besluiten-briefing-d.md`, punt 17) |
+| GC-057 t/m GC-062 | Reageren en correctie (briefing D) | Bouwstap D2, na D1 |
+| GC-065, GC-066 | Het verslag in het portaal (briefing D) | Bouwstap D3, na D1 |
+| GC-067 t/m GC-069 | Documenten en werkaantekeningen (briefing D) | Bouwstap D4: ADR over de opslag van documenten; GC-069 ook de toets uit punt 6 |

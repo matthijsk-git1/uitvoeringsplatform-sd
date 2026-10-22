@@ -12,25 +12,28 @@ De cases heten GC-052 t/m GC-069; dat was D-1 t/m D-18, in dezelfde volgorde.
   verstrekken aan anderen zonder toestemming, geen uitzondering voor een medisch advies.
   GC-068 gaat daarom uit van een portaalkeuze, niet van een wettelijke weigering.
 - [Q] **CRvB-uitspraken niet zelf gelezen.** Voor vraag 1 vond ik alleen een
-  samenvatting van ECLI:NL:CRVB:2018:1113 op een universiteitssite (B-nieuw-1). Die
+  samenvatting van ECLI:NL:CRVB:2018:1113 op een universiteitssite (nu B-029). Die
   ondersteunt optie A, maar zegt niets over "verstrekt" tegenover "ontvangen".
 - [Q] **B-025, pagina 14 of 15?** Het bronregister noemt p. 14, nagelezen. De
   ChatGPT-ronde zegt p. 15. De cases volgen het register.
-- [Q] **B-010 en B-012.** De twee rondes noemen verschillende ECLI's voor B-010
-  (2018:2013 en 2018:1113). Ik heb ze niet kunnen lezen en gebruik geen van beide als
-  onderbouwing. Let op: 2018:1113 is mijn B-nieuw-1 en gaat volgens de samenvatting
-  over de schriftelijke weergave, niet over de systematiek van melding en aanvraag.
+- [F] **B-010 is 2018:2013** volgens het bronregister (systematiek melding en aanvraag).
+  2018:1113 is een andere uitspraak, over de schriftelijke weergave; die staat nu als
+  B-029 in het register. Opgehelderd op 2026-10-22.
+- [Q] **2023:247 of 2023:259?** `bronnen-briefing-b.md` noemt ECLI:NL:CRVB:2023:247 voor
+  "een brief over passendheid is een melding". Het bronregister kent 2023:247 als B-013,
+  over een ingebrekestelling vóór de aanvraag. `bronnen-briefing-d.md` noemt voor de brief
+  als melding 2023:259. Na te lezen op rechtspraak.nl voordat een van beide als bron
+  wordt gebruikt.
 - [Q] **Wijzigingen per 2027-01-01.** Aangekondigd op wetten.overheid.nl, onder meer
   voor art. 2.4.1. Niet nagelopen of art. 2.3.2 of 2.1.4a meeverandert.
 
 ## Productregels
 
-- [Q] **Wat is "verstrekken" in het portaal?** Ik neem aan: het verslag is voor de
-  inwoner zichtbaar in het portaal, en hij krijgt daar bericht van. Wat als de inwoner
-  geen portaal gebruikt? Dan is verstrekken versturen per post, en is de datum de
-  verzenddatum. Nog geen case. Zie ook B-007 art. 2:25 in `bronnen-briefing-b.md`: het
-  bestuursorgaan moet kunnen bewijzen wanneer een bericht is verzonden. Dat past bij
-  "verstrekt" als meetmoment.
+- [F] **Verstrekken in het portaal:** besloten (`besluiten-briefing-d.md`, punt 1):
+  verstrekt is de dag waarop het verslag voor de inwoner in het portaal staat (B-007 art.
+  2:19 onder b). De kennisgeving per e-mail komt met GC-051.
+- [Q] **Een inwoner zonder portaal.** Dan is verstrekken versturen per post, en is de
+  datum de verzenddatum. Nog geen case; buiten deze bouwstap.
 - [Q] **Een concept dat de inwoner al gezien heeft.** Sommige consulenten laten het
   concept aan tafel zien. Telt dat als verstrekken? In deze set niet: alleen de
   handeling `verstrekken` telt.
@@ -41,13 +44,16 @@ De cases heten GC-052 t/m GC-069; dat was D-1 t/m D-18, in dezelfde volgorde.
   professionele afweging. Of en wanneer een feitelijke fout mag blijven staan, heb ik
   niet kunnen vaststellen. Deze set gaat ervan uit dat feitelijke fouten worden
   gecorrigeerd (GC-059).
-- [Q] **`404` voor de eigen inwoner.** In GC-068 krijgt `P-1` een `404` op een document in
-  de eigen zaak. Dat verbergt dat het document bestaat. Is dat wenselijk, of moet de
-  inwoner zien dát er een document is, met de mogelijkheid om inzage te vragen?
-- [Q] **Open taken bij overdracht.** Een correctietaak (GC-058) hoort bij de consulent. Gaat
-  hij mee bij overdracht (GC-047)? Zelfde open vraag als in C.
+- [F] **`404` voor de eigen inwoner** (GC-068): besloten (`besluiten-briefing-d.md`,
+  punt 7). [Q] Het formele inzageverzoek (art. 5.3.2) krijgt een eigen route.
+- [F] **Open taken bij overdracht:** besloten (`besluiten-briefing-d.md`, punt 16): ze
+  gaan mee naar de nieuwe consulent.
 - [Q] **Versies.** Wie mag oude versies zien: alleen de consulent, of ook de inwoner? In
-  GC-059 blijft versie 1 bewaard; wie hem ziet, toetst de case niet.
+  GC-059 blijft versie 1 bewaard; wie hem ziet, toetst de case niet. In het portaal ziet de
+  inwoner alleen verstrekte versies (punt 13); of daar ook `vervangen` versies bij horen,
+  is open.
+- [Q] **Werkaantekeningen:** de toets door privacy of archief (punt 6) loopt; GC-069 wacht
+  daarop.
 - [A] **Peildatum** 2026-11-16 (maandag), net als in C en het voorbeeld GC-012. De
   eerdere rondes gebruikten 2026-10-21.
 - [A] **Statussen van de melding** `nieuw`, `in behandeling`, `afgerond` uit R-004. Ik

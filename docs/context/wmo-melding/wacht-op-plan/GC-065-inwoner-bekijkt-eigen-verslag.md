@@ -15,6 +15,8 @@
   - in de audittrail van Vlietdorp komt precies één regel bij: handeling `raadplegen`,
     objecttype `verslag`, object `V-1`, actor `P-1`, doel `eigen zaak volgen`.
 - Toelichting:
+  - Het verslag heeft een eigen route in het portaal; "mijn zaak" verwijst ernaar
+    (`besluiten-briefing-d.md`, punt 13).
   - [P] In het portaal ziet de inwoner alleen verstrekte versies, niet een concept dat
     de consulent nog schrijft. Vervolgcase: `P-1` opent een verslag met status `concept`
     en krijgt `404`.

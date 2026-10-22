@@ -5,7 +5,8 @@
   De cliënt is de persoon door of namens wie de melding is gedaan, en een
   vertegenwoordiger vertegenwoordigt een cliënt die zijn belangen niet redelijk kan
   waarderen: B-001 art. 1.1.1 lid 1, begripsbepalingen `cliënt` en `vertegenwoordiger`
-  [F]. Een weigering is altijd `404`, met een auditregel: R-005, ADR-0024 [F].
+  [F]. Een weigering van toegang is `404`, met een auditregel: R-005, ADR-0024
+  [F].
   Auditvorm: K2, K3 en Q2 in `besluiten-golden-cases-personen.md` [P].
 - Peildatum: 2026-11-16 (maandag)
 - Gegeven: [A] gemeente Vlietdorp. Persoon `P-2` deed melding `M-1` namens `P-1`. `P-1`
@@ -22,9 +23,9 @@
 - Toelichting:
   - Overlapt met GC-026: daar vraagt de melder namens de inhoud van de melding op,
     inclusief het verslag (objecttype `melding`). Hier vraagt de melder namens het
-    verslag zelf op (objecttype `verslag`), via de route uit GC-065. Komt er geen aparte
-    route voor het verslag, dan vervalt deze case en dekt GC-026 het. Zie
-    `besluiten-briefing-d.md`, punt 13.
+    verslag zelf op (objecttype `verslag`), via de eigen route uit GC-065. Het verslag
+    heeft een eigen route (`besluiten-briefing-d.md`, punt 13); daarom blijft deze case
+    naast GC-026.
   - De cliënt is `P-1`, niet `P-2`: de wet noemt cliënt de persoon namens wie de melding
     is gedaan. Het verslag gaat naar de cliënt of diens vertegenwoordiger (lid 8), en
     `P-2` is geen van beide.

@@ -22,9 +22,9 @@
     `correctie vragen`, objecttype `verslag`, object `V-1`, actor `P-1`, doel
     `eigen zaak volgen`.
 - Toelichting:
-  - [P] De taak gaat naar de consulent aan wie `M-1` is toegewezen. Draagt de teamleider
-    het werk over (GC-047), dan gaat de open taak mee. Dat is de open vraag uit C over
-    taken bij overdracht.
+  - [P] De taak gaat naar de consulent aan wie `M-1` is toegewezen. Herverdeelt of draagt
+    de teamleider de melding over (GC-044, GC-047), dan gaat de open taak mee naar de
+    nieuwe consulent (`besluiten-briefing-d.md`, punt 16).
   - [P] Verzoek en taak horen bij één handeling. Daarom één auditregel, ook voor de taak
     (zoals GC-044).
   - [P] Het systeem wijzigt het verslag niet zelf. Wat de inwoner zegt, is een verzoek;

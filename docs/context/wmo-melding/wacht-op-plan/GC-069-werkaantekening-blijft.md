@@ -32,7 +32,8 @@
   - Wil je werkaantekeningen kunnen weggooien, dan zijn er twee wegen: ze buiten het
     dossier houden (een kladblok dat nooit wordt opgeslagen), of ze volgens de
     bewaartermijn vernietigen. Beide vragen een juridische toets. Zie
-    `besluiten-briefing-d.md`, punt 6.
+    `besluiten-briefing-d.md`, punt 6: optie C is besloten, maar deze case wordt pas
+    gebouwd na de toets door privacy of archief (deel D4).
   - Deze case toetst het verstrekken alleen voor zover nodig; de auditregel daarvan
     staat in GC-054.
 - Opgesteld door / datum:

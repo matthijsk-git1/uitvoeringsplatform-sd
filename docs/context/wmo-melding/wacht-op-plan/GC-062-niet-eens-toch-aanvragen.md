@@ -3,7 +3,8 @@
 - Regel: D-R04 (reactie van de inwoner: drie losse antwoorden), voorlopig; R-005
 - Bron: een aanvraag kan pas na het onderzoek, of als het onderzoek niet binnen de
   termijn is uitgevoerd: B-001 art. 2.3.2 lid 9 [F]. "Eens" is geen voorwaarde om aan te
-  vragen: flows stap 5, eigen productregel [P]. Doel `eigen zaak volgen`: R-005 [F].
+  vragen: flows stap 5, eigen productregel [P]. Doel `reageren op eigen zaak`, grondslag B-001 art. 2.3.2 lid 1
+  [F]; nieuw doel, `besluiten-briefing-d.md` punt 8 [P].
   Auditvorm: K2, K3 en Q2 in `besluiten-golden-cases-personen.md` [P].
 - Peildatum: 2026-11-16 (maandag)
 - Gegeven: [A] gemeente Vlietdorp. Melding `M-1` van persoon `P-1` heeft status
@@ -17,7 +18,7 @@
   - de handeling `aanvragen` is voor `P-1` beschikbaar bij `M-1`;
   - er is nog geen aanvraag ontstaan;
   - in de audittrail van Vlietdorp komt precies één regel bij: handeling `reageren`,
-    objecttype `verslag`, object `V-1`, actor `P-1`, doel `eigen zaak volgen`.
+    objecttype `verslag`, object `V-1`, actor `P-1`, doel `reageren op eigen zaak`.
 - Toelichting:
   - Lid 9 regelt alleen dat het onderzoek eerst moet zijn uitgevoerd. Over instemming
     zegt de wet niets. De inwoner die het niet eens is, moet juist kunnen aanvragen,

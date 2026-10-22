@@ -1,7 +1,7 @@
 # GC-053: Een eerdere melding van dezelfde inwoner is niet zichtbaar
 
 - Regel: D-R01 (voorbereiden: alleen de eigen melding), voorlopig; T3; R-005
-- Bron: toegang alleen via toewijzing: T3 [F]. Een weigering is altijd `404`, met een
+- Bron: toegang alleen via toewijzing: T3 [F]. Een weigering van toegang is `404`, met een
   auditregel: R-005, ADR-0024 [F]. Geen automatische toegang tot eerdere meldingen:
   eigen productregel [P]. Auditvorm: K2, K3 en Q2 in
   `besluiten-golden-cases-personen.md` [P].
@@ -23,5 +23,5 @@
   - Een opgegeven doel verleent op zichzelf geen toegang (zoals GC-049).
   - Wil je consulenten eerdere meldingen laten inzien (I-009), dan wordt dat een eigen
     handeling, bijvoorbeeld `eerdere meldingen raadplegen`, met een vastgelegde reden en
-    een eigen case. Tot dat besluit volgt deze case T3.
+    een eigen case (`besluiten-briefing-d.md`, punt 14). Tot dan volgt deze case T3.
 - Opgesteld door / datum:

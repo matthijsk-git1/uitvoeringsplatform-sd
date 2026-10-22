@@ -318,7 +318,9 @@ zaak volgen`). Wie nog geen persoon is, krijgt een lege lijst zonder auditregel.
     melding: nu niet apart behandeld (vervolgcases in GC-044).
   - [Q] Houdt de afwezige consulent toegang tot een afgeronde melding (GC-047,
     `twijfels-briefing-c.md`)? Een besluit over T3.
-  - [Q] Gaan open taken mee bij een overdracht; wie handelt de taak `overdracht` af?
+  - Open taken gaan mee bij herverdelen en overdragen (`besluiten-briefing-d.md`, punt 16);
+    nog niet gebouwd, dat komt met de correctietaak (bouwstap D2).
+  - [Q] Wie handelt de taak `overdracht` af, en wanneer?
 - Golden cases: GC-044 t/m GC-049
 - Code: `apps/api/src/wmo-melding/domain/herverdelen.ts`; de use cases `melding-herverdelen.ts` en
   `werk-overdragen.ts`; de routes `POST /meldingen/:id/herverdelen` en `POST /teams/:team/overdragen`

@@ -6,7 +6,7 @@
   schriftelijke weergave [F]. Einde = 42 kalenderdagen na de meldingsdatum, dag 0:
   R-001, besluit B1 [F]. Verschuiving bij weekend of feestdag: R-001, besluit B2 en
   B-006 art. 1 lid 1 [F]. "Uitgevoerd = verstrekt": eigen productregel [P] op basis van
-  lid 1 en lid 8, ondersteund door B-nieuw-1. Auditvorm: K2, K3 en Q2 in
+  lid 1 en lid 8, ondersteund door B-029. Auditvorm: K2, K3 en Q2 in
   `besluiten-golden-cases-personen.md` [P].
 - Peildatum: 2026-11-16 (maandag)
 - Gegeven: [A] gemeente Vlietdorp. Melding `M-1` van persoon `P-1` bereikte Vlietdorp op
@@ -28,7 +28,7 @@
     uitgevoerd op de dag dat het college de schriftelijke weergave verstrekt. Lid 1 zegt
     dat het onderzoek wordt uitgevoerd "overeenkomstig het tweede tot en met achtste
     lid", en lid 8 is het verstrekken. Volgens een samenvatting van CRvB 2018:1113
-    (B-nieuw-1) heeft een onderzoek zonder schriftelijke weergave niet plaatsgevonden
+    (B-029) heeft een onderzoek zonder schriftelijke weergave niet plaatsgevonden
     zoals art. 2.3.2 vraagt. De uitspraak zelf heb ik niet kunnen lezen.
   - Waarom "verstrekt" en niet "ontvangen": lid 8 zegt dat het college verstrekt. Dat is
     een handeling van het college, die het systeem zeker vastlegt. Een ontvangstbewijs

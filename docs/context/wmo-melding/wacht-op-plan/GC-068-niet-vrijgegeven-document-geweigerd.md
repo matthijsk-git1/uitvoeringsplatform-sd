@@ -1,8 +1,9 @@
 # GC-068: De inwoner ziet een niet-vrijgegeven medisch advies niet in het portaal
 
 - Regel: D-R06 (inzage door de inwoner), D-R07 (documenten), voorlopig; R-005
-- Bron: zichtbaarheid in het portaal: eigen productregel [P]. Een weigering is altijd
-  `404`, met een auditregel: R-005, ADR-0024 [F]. Inzagerecht van de betrokkene: B-001
+- Bron: zichtbaarheid in het portaal: eigen productregel [P]. Een weigering van toegang
+  is `404`, met een auditregel: R-005, ADR-0024 [F]. Besloten in `besluiten-briefing-d.md`,
+  punt 7. Inzagerecht van de betrokkene: B-001
   art. 5.3.2 [F; art. 5.3.2–5.3.5 gelezen volgens het bronregister]. Auditvorm: K2, K3
   en Q2 in `besluiten-golden-cases-personen.md` [P].
 - Peildatum: 2026-11-16 (maandag)

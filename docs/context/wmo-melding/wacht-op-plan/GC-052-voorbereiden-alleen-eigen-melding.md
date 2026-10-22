@@ -1,6 +1,6 @@
 # GC-052: Consulent bereidt het gesprek voor
 
-- Regel: D-R01 (voorbereiden: alleen de eigen melding), voorlopig; R-005
+- Regel: D-R01 (voorbereiden: alleen de eigen melding; `besluiten-briefing-d.md` punt 14), voorlopig; R-005
 - Bron: toegang alleen via toewijzing: T3 [F]. Elke raadpleging schrijft een auditregel
   met doel: R-005, ADR-0024 [F]. Doel `onderzoek`, grondslag B-001 art. 5.1.1 voor art.
   2.3.2 (R-005; art. 5.1.1 gelezen volgens het bronregister). Wat de consulent te zien
@@ -24,7 +24,7 @@
   - In de praktijk lezen consulenten vooraf de hulpvraag en eerdere dossiers (I-009).
     Dat is een praktijkpunt, geen grondslag. Wil je dat ondersteunen, dan is dat een
     aparte, bewuste raadpleging met een eigen noodzaaktoets (zie GC-053 en
-    `besluiten-briefing-d.md`, punt 1).
+    `besluiten-briefing-d.md`, punt 14).
   - Eén auditregel per opvraging, niet per veld of per scherm.
   - Datum: 2026-10-19 is dag 21 na de melding.
 - Opgesteld door / datum:

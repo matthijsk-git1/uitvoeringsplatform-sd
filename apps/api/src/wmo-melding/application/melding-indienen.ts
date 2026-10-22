@@ -27,6 +27,11 @@ export interface Meldinginvoer {
   readonly melding: MeldingVoor;
   /** Synthetische vrije tekst; kan gezondheidsgegevens bevatten (V13). Nooit loggen. */
   readonly hulpvraag: string;
+  /**
+   * De inwoner stemt uitdrukkelijk in met berichten via het portaal (B-007 art. 2:8; ADR-0028). Geldt
+   * voor de inwoner zelf, nooit voor de cliënt namens wie hij meldt.
+   */
+  readonly instemmingPortaal?: boolean | undefined;
 }
 
 export interface Ingediend {
@@ -97,6 +102,8 @@ export class MeldingIndienen {
         melding.voor === 'zichzelf' ? 'cliënt' : 'melder namens',
         { soort: 'bsn', bsn: inwoner.bsn, herkomst: 'digid' },
       );
+      // Hoort bij de handeling melding indienen; geen eigen auditregel (ADR-0028).
+      if (invoer.instemmingPortaal === true) await opslag.voegInstemmingToe(melder.persoon, ontvangenOp);
       if (melding.voor === 'ander') {
         const { cliënt } = melding;
         await this.koppelen.koppel(

@@ -58,6 +58,8 @@ export interface Zaakopslag {
   voegBetrokkenheidToe(betrokkenheid: NieuweBetrokkenheid): Promise<void>;
   voegTaakToe(taak: NieuweTaak): Promise<void>;
   voegMeldingToe(melding: NieuweMelding): Promise<void>;
+  /** De persoon stemt in met berichten via het portaal (B-007 art. 2:8; ADR-0028). */
+  voegInstemmingToe(persoon: string, tijdstip: string): Promise<void>;
   schrijfAudit(regel: AuditRegel): Promise<void>;
 }
 

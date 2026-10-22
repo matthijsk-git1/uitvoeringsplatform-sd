@@ -33,6 +33,23 @@ const eigenMeldingSchema = z.object({
 });
 const eigenZaakSchema = eigenMeldingSchema.extend({
   hulpvraag: z.string().nullable(),
+  verslagVerstrekt: z.boolean(),
+});
+const eigenVerslagSchema = z.object({
+  melding: z.string(),
+  verslag: z.string(),
+  versie: z.number().int(),
+  verstrektOp: z.string(),
+  onderwerpen: z.array(
+    z.object({
+      letter: z.string(),
+      wettekst: z.string(),
+      stand: z.enum(['ingevuld', 'niet van toepassing', 'leeg']),
+      inhoud: z.string().nullable(),
+      nietVanToepassingReden: z.string().nullable(),
+      herkomst: z.string().nullable(),
+    }),
+  ),
 });
 
 export type Ik = z.infer<typeof ikSchema>;
@@ -41,6 +58,7 @@ export type EigenGegevens = z.infer<typeof eigenGegevensSchema>;
 export type Ingediend = z.infer<typeof ingediendSchema>;
 export type EigenMelding = z.infer<typeof eigenMeldingSchema>;
 export type EigenZaak = z.infer<typeof eigenZaakSchema>;
+export type EigenVerslag = z.infer<typeof eigenVerslagSchema>;
 
 export class BffFout extends Error {
   constructor(readonly status: number) {
@@ -73,11 +91,12 @@ export async function haalEigenGegevens(): Promise<EigenGegevens | undefined> {
 }
 
 /** Een melding voor zichzelf (keuze 2 van het plan: namens een ander nog niet in de schermen). */
-export async function meld(hulpvraag: string): Promise<Ingediend> {
+/** Melden voor zichzelf; `instemmingPortaal` alleen als de inwoner het vakje aanvinkte (Awb art. 2:8). */
+export async function meld(hulpvraag: string, instemmingPortaal = false): Promise<Ingediend> {
   const antwoord = await fetch('/api/portaal/meldingen', {
     method: 'POST',
     headers: { ...CSRF, 'content-type': 'application/json' },
-    body: JSON.stringify({ hulpvraag, melding: { voor: 'zichzelf' } }),
+    body: JSON.stringify({ hulpvraag, melding: { voor: 'zichzelf' }, instemmingPortaal }),
   });
   return json(antwoord, ingediendSchema);
 }
@@ -91,6 +110,13 @@ export async function haalEigenZaak(id: string): Promise<EigenZaak | undefined> 
   const antwoord = await fetch(`/api/portaal/meldingen/${encodeURIComponent(id)}`);
   if (antwoord.status === 404) return undefined;
   return json(antwoord, eigenZaakSchema);
+}
+
+/** Het verslag van een eigen melding; undefined als er nog geen verstrekt verslag is of het niet van jou is (404). */
+export async function haalEigenVerslag(id: string): Promise<EigenVerslag | undefined> {
+  const antwoord = await fetch(`/api/portaal/meldingen/${encodeURIComponent(id)}/verslag`);
+  if (antwoord.status === 404) return undefined;
+  return json(antwoord, eigenVerslagSchema);
 }
 
 export async function logUit(): Promise<string> {

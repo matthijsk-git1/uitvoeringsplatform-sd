@@ -36,13 +36,20 @@ export class PortaalOpslag implements PortaalLezer {
   }
 
   async zaak(gemeente: GemeenteId, melding: string): Promise<OpgeslagenZaak | undefined> {
-    const rij = await this.#databases
-      .voor(gemeente)
+    const db = this.#databases.voor(gemeente);
+    const rij = await db
       .selectFrom('melding')
       .select(['id', 'meldingsdatum', 'status', 'hulpvraag'])
       .where('id', '=', melding)
       .executeTakeFirst();
-    return rij;
+    if (!rij) return undefined;
+    const versie = await db
+      .selectFrom('verslagversie')
+      .innerJoin('verslag', 'verslag.id', 'verslagversie.verslag')
+      .select('verslagversie.versie')
+      .where('verslag.melding', '=', melding)
+      .executeTakeFirst();
+    return { ...rij, verslagVerstrekt: versie !== undefined };
   }
 
   async meldingenAlsCliënt(gemeente: GemeenteId, persoon: string): Promise<OpgeslagenMelding[]> {

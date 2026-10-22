@@ -15,6 +15,7 @@ import {
 import { TokenControle } from '../../../authenticatie/token-controle.js';
 import { parseGemeente } from '../../../gemeente/gemeente.js';
 import { EigenGegevensInzien, GeenGegevensInDeBrp } from '../../application/eigen-gegevens-inzien.js';
+import { EigenVerslagInzien } from '../../application/eigen-verslag-inzien.js';
 import { EigenMeldingenBekijken, EigenZaakInzien } from '../../application/eigen-zaak-inzien.js';
 import { type Inwoner, MeldingIndienen, type Meldinginvoer } from '../../application/melding-indienen.js';
 import { MeldingNietGevonden } from '../../application/melding-inzien.js';
@@ -44,7 +45,14 @@ const melden = {
 const zaak = {
   inzien: async (_inwoner: Inwoner, id: string) => {
     if (id !== 'M-1') throw new MeldingNietGevonden();
-    return { id: 'M-1', meldingsdatum: '2026-10-20', status: 'nieuw', hulpvraag: 'x' };
+    return { id: 'M-1', meldingsdatum: '2026-10-20', status: 'nieuw', hulpvraag: 'x', verslagVerstrekt: false };
+  },
+};
+
+const verslag = {
+  inzien: async (_inwoner: Inwoner, id: string) => {
+    if (id !== 'M-1') throw new MeldingNietGevonden();
+    return { melding: 'M-1', verslag: 'V-1', versie: 1, verstrektOp: '2026-10-26T09:00:00.000Z', onderwerpen: [] };
   },
 };
 
@@ -70,6 +78,7 @@ const gegevens = {
     { provide: EigenZaakInzien, useValue: zaak },
     { provide: EigenMeldingenBekijken, useValue: meldingen },
     { provide: EigenGegevensInzien, useValue: gegevens },
+    { provide: EigenVerslagInzien, useValue: verslag },
   ],
 })
 class PortaalTestModule {}
@@ -202,6 +211,7 @@ describe('routes van het portaal (ADR-0025)', () => {
 
     expect((await post(JSON.stringify({ hulpvraag: 'x', melding: { voor: 'zichzelf' } }), token)).status).toBe(403);
     expect((await get('/portaal/meldingen/M-1', token)).status).toBe(403);
+    expect((await get('/portaal/meldingen/M-1/verslag', token)).status).toBe(403);
     expect((await get('/portaal/meldingen', token)).status).toBe(403);
     expect((await get('/portaal/mijn-gegevens', token)).status).toBe(403);
     expect(ingediend).toEqual([]);
@@ -214,6 +224,15 @@ describe('routes van het portaal (ADR-0025)', () => {
     expect((await get('/portaal/meldingen/M-1', token)).status).toBe(200);
     expect((await get('/portaal/meldingen/M-9', token)).status).toBe(404);
     expect((await get('/portaal/meldingen/M_1%27', token)).status).toBe(400);
+  });
+
+  it('GET /portaal/meldingen/:id/verslag: 200 voor de cliënt, 404 anders, 400 bij een ongeldig ID (ADR-0028)', async () => {
+    const token = await inwonerToken();
+
+    expect((await get('/portaal/meldingen/M-1/verslag', token)).status).toBe(200);
+    expect((await get('/portaal/meldingen/M-9/verslag', token)).status).toBe(404);
+    expect((await get('/portaal/meldingen/M_1%27/verslag', token)).status).toBe(400);
+    expect((await get('/portaal/meldingen/M-1/verslag')).status).toBe(401);
   });
 
   it('GET /portaal/meldingen: 200 met de eigen meldingen; gemeente en BSN uit het token', async () => {

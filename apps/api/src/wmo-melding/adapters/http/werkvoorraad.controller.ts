@@ -24,6 +24,7 @@ import {
   type Teamwerkvoorraad,
   TeamwerkvoorraadBekijken,
 } from '../../application/teamwerkvoorraad-bekijken.js';
+import { AlVerstrekt } from '../../application/verslag-verstrekken.js';
 import { type Werkvoorraad, WerkvoorraadBekijken } from '../../application/werkvoorraad-bekijken.js';
 import { type Overgedragen, TeamNietGevonden, WerkOverdragen } from '../../application/werk-overdragen.js';
 import type { WerkvoorraadRegel } from '../../application/werkvoorraad-regel.js';
@@ -51,8 +52,9 @@ function leesBody<T>(schema: z.ZodType<T>, waarde: unknown): T {
  * Weigeringen naar HTTP (ADR-0020; besluiten-briefing-c.md punt 9; ook bij inzien en het verslag):
  * mag niet of bestaat niet 404, een invoerfout 422. Beide zonder gegevens van melding of persoon.
  */
-export function statusVoorWeigering(fout: unknown): 404 | 422 | undefined {
+export function statusVoorWeigering(fout: unknown): 404 | 409 | 422 | undefined {
   if (fout instanceof MeldingNietGevonden || fout instanceof TeamNietGevonden) return 404;
+  if (fout instanceof AlVerstrekt) return 409;
   if (fout instanceof OngeldigeInvoer) return 422;
   return undefined;
 }
@@ -60,7 +62,8 @@ export function statusVoorWeigering(fout: unknown): 404 | 422 | undefined {
 export function alsHttpFout(fout: unknown): unknown {
   const status = statusVoorWeigering(fout);
   if (status === 404) return new NotFoundException();
-  if (status === 422) return new UnprocessableEntityException('Ongeldige invoer');
+  if (status === 409) return new ConflictException((fout as Error).message);
+  if (status === 422) return new UnprocessableEntityException((fout as Error).message);
   return fout;
 }
 

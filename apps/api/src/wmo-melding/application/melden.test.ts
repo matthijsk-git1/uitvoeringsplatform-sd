@@ -233,6 +233,21 @@ describe('melden in het portaal (golden cases GC-023, GC-024 en GC-026)', () => 
     expect(naOntvangst).toEqual([]);
   });
 
+  it('instemming met het portaal: vastgelegd voor de melder zelf, alleen als die uitdrukkelijk is gegeven', async () => {
+    const p1 = persoon('P-1', BSN['BSN-A'], 'DIGID-1', ['Sam', 'Jansen']);
+    const { opslag, melden } = opzet([p1], ['M-1', 'DIGID-2', 'M-2', 'DIGID-3']);
+
+    await melden.indienen(inwoner(BSN['BSN-A']), {
+      melding: { voor: 'zichzelf' },
+      hulpvraag: 'x',
+      instemmingPortaal: true,
+    });
+    await melden.indienen(inwoner(BSN['BSN-A']), { melding: { voor: 'zichzelf' }, hulpvraag: 'y' });
+
+    expect(opslag.instemmingen).toEqual([{ persoon: 'P-1', tijdstip: testtijdstip }]);
+    expect(meldingIndienen(opslag)).toHaveLength(2);
+  });
+
   it('na de transactie verdeelt het systeem de vastgelegde melding (R-009, ADR-0027)', async () => {
     const p1 = persoon('P-1', BSN['BSN-A'], 'DIGID-1', ['Sam', 'Jansen']);
     const { melden, naOntvangst } = opzet([p1], ['M-1', 'DIGID-2']);
@@ -250,6 +265,7 @@ function portaal(rollen: Record<string, Betrokkenheidsrol[]>, personen: Record<s
     meldingsdatum: '2026-10-20',
     status: 'in behandeling',
     hulpvraag: 'Synthetische hulpvraag over Sam',
+    verslagVerstrekt: false,
   };
   // Een tweede, nieuwere melding van P-2 voor zichzelf, voor de lijst (P3).
   const m2: OpgeslagenZaak = {
@@ -257,6 +273,7 @@ function portaal(rollen: Record<string, Betrokkenheidsrol[]>, personen: Record<s
     meldingsdatum: '2026-11-07',
     status: 'nieuw',
     hulpvraag: 'Synthetische tweede hulpvraag',
+    verslagVerstrekt: false,
   };
   const rolBij = (melding: string, persoon: string): Betrokkenheidsrol[] => {
     if (melding === 'M-1') return rollen[persoon] ?? [];

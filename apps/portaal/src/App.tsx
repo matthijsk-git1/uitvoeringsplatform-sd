@@ -7,6 +7,7 @@ import { MeldenScherm } from './MeldenScherm';
 import { MijnZakenScherm } from './MijnZakenScherm';
 import { paginaUitPad } from './opmaak';
 import { type Inlogmelding, Startscherm } from './Startscherm';
+import { VerslagScherm } from './VerslagScherm';
 import { ZaakScherm } from './ZaakScherm';
 
 function leesInlogmelding(zoek: string): Inlogmelding {
@@ -53,6 +54,7 @@ export function App({ navigeer = (url: string) => window.location.assign(url) }:
         {stand.soort === 'ingelogd' && pagina.soort === 'mijn zaken' && <MijnZakenScherm />}
         {stand.soort === 'ingelogd' && pagina.soort === 'melden' && <MeldenScherm />}
         {stand.soort === 'ingelogd' && pagina.soort === 'zaak' && <ZaakScherm id={pagina.id} />}
+        {stand.soort === 'ingelogd' && pagina.soort === 'verslag' && <VerslagScherm id={pagina.id} />}
       </main>
     </>
   );

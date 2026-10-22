@@ -1,10 +1,18 @@
 import type { AuditRegel } from '../../audit/audittrail.js';
 import type { Doel } from '../domain/doel.js';
-import { type Letter, ONDERWERPEN, type Onderwerp, type OnderwerpInvoer, toetsConcept } from '../domain/verslag.js';
+import {
+  type Letter,
+  ONDERWERPEN,
+  type Onderwerp,
+  type OnderwerpInvoer,
+  type Stand,
+  standVan,
+  toetsConcept,
+} from '../domain/verslag.js';
 import { OngeldigeInvoer } from './melding-herverdelen.js';
 import { MeldingNietGevonden } from './melding-inzien.js';
 import { magBehandelen, type Medewerker } from './poorten.js';
-import type { OpgeslagenConcept, Verslagopslag, Verslagtransacties } from './verslagopslag.js';
+import type { OpgeslagenConcept, Versie, Verslagopslag, Verslagtransacties } from './verslagopslag.js';
 
 // R-012 Het concept van het verslag (docs/context/wmo-melding/regels.md; besluiten-briefing-d.md punt 19;
 // ADR-0028). Alleen de consulent aan wie de melding is toegewezen (T3), met doel `onderzoek`.
@@ -19,32 +27,52 @@ import type { OpgeslagenConcept, Verslagopslag, Verslagtransacties } from './ver
 
 const DOEL: Doel = 'onderzoek';
 
-/** Een onderwerp zoals de consulent het ziet: met de letter en de wettekst als uitleg. */
+/** Een onderwerp zoals de consulent het ziet: met de letter, de wettekst als uitleg en de stand. */
 export interface ConceptOnderwerp extends Onderwerp {
   readonly wettekst: string;
+  readonly stand: Stand;
+}
+
+/** Een verstrekte versie; de laatste is `verstrekt`, eerdere zijn `vervangen` (besluiten-briefing-d.md punt 12). */
+export interface VersieVoorDeConsulent extends Versie {
+  readonly status: 'verstrekt' | 'vervangen';
 }
 
 export interface ConceptVoorDeConsulent {
   readonly melding: string;
   /** null als er nog geen verslag is. */
   readonly verslag: string | null;
+  /** `concept` zolang er niets is verstrekt; afgeleid, niet opgeslagen (ADR-0028). */
+  readonly status: 'concept' | 'verstrekt';
   readonly bijgewerkt: string | null;
   readonly onderwerpen: readonly ConceptOnderwerp[];
+  readonly versies: readonly VersieVoorDeConsulent[];
 }
 
-function alleZeven(melding: string, opgeslagen: OpgeslagenConcept | undefined): ConceptVoorDeConsulent {
+function alleZeven(
+  melding: string,
+  opgeslagen: OpgeslagenConcept | undefined,
+  versies: readonly Versie[] = [],
+): ConceptVoorDeConsulent {
   const per = new Map<Letter, Onderwerp>((opgeslagen?.onderwerpen ?? []).map((o) => [o.letter, o]));
   return {
     melding,
     verslag: opgeslagen?.verslag ?? null,
+    status: versies.length === 0 ? 'concept' : 'verstrekt',
     bijgewerkt: opgeslagen?.bijgewerkt ?? null,
-    onderwerpen: ONDERWERPEN.map(({ letter, wettekst }) => ({
-      letter,
-      wettekst,
-      inhoud: per.get(letter)?.inhoud ?? null,
-      nietVanToepassingReden: per.get(letter)?.nietVanToepassingReden ?? null,
-      herkomst: per.get(letter)?.herkomst ?? null,
-    })),
+    onderwerpen: ONDERWERPEN.map(({ letter, wettekst }) => {
+      const inhoud = per.get(letter)?.inhoud ?? null;
+      const nietVanToepassingReden = per.get(letter)?.nietVanToepassingReden ?? null;
+      return {
+        letter,
+        wettekst,
+        stand: standVan({ inhoud, nietVanToepassingReden }),
+        inhoud,
+        nietVanToepassingReden,
+        herkomst: per.get(letter)?.herkomst ?? null,
+      };
+    }),
+    versies: versies.map((v, i) => ({ ...v, status: i === versies.length - 1 ? 'verstrekt' : 'vervangen' })),
   };
 }
 
@@ -73,7 +101,7 @@ export class ConceptInzien {
       const verslag = await opslag.verslagVan(melding);
       if (verslag === undefined) return alleZeven(melding, undefined);
       await opslag.schrijfAudit(regel(medewerker, 'raadplegen', 'verslag', verslag));
-      return alleZeven(melding, await opslag.concept(verslag));
+      return alleZeven(melding, await opslag.concept(verslag), await opslag.versies(verslag));
     });
     if (uitkomst === undefined) throw new MeldingNietGevonden();
     return uitkomst;
@@ -106,12 +134,11 @@ export class ConceptBijwerken {
         if (!toets.geldig) return weiger(new OngeldigeInvoer(toets.fout));
 
         const verslag = await opslag.maakVerslag(this.nieuwId(), melding);
-        const zeven = alleZeven(melding, {
-          verslag,
-          bijgewerkt: tijdstip,
-          bijgewerktDoor: medewerker.id,
-          onderwerpen: toets.onderwerpen,
-        });
+        const zeven = alleZeven(
+          melding,
+          { verslag, bijgewerkt: tijdstip, bijgewerktDoor: medewerker.id, onderwerpen: toets.onderwerpen },
+          await opslag.versies(verslag),
+        );
         await opslag.bewaarConcept(
           verslag,
           tijdstip,

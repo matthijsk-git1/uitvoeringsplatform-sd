@@ -97,6 +97,12 @@ function opslagIn(trx: Transaction<Schema> | Kysely<Schema>, gemeente: GemeenteI
         })
         .execute();
     },
+    voegInstemmingToe: async (persoon, tijdstip) => {
+      await trx
+        .insertInto('instemming_portaal')
+        .values({ persoon, tijdstip, herkomst: 'melden in het portaal' })
+        .execute();
+    },
     schrijfAudit: async (regel) => {
       await trx.insertInto('audit').values(auditrij(gemeente, regel)).execute();
     },

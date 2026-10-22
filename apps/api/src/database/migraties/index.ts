@@ -9,6 +9,7 @@ import * as m0007 from './0007-ontvangsttijdstip.js';
 import * as m0008 from './0008-verdelen.js';
 import * as m0009 from './0009-taak-overdracht.js';
 import * as m0010 from './0010-verslag.js';
+import * as m0011 from './0011-instemming-portaal.js';
 
 // Statisch geïmporteerd, zodat de migraties ook na tsc werken (geen bestanden lezen van schijf).
 const alle: Record<string, Migration> = {
@@ -22,6 +23,7 @@ const alle: Record<string, Migration> = {
   '0008-verdelen': m0008,
   '0009-taak-overdracht': m0009,
   '0010-verslag': m0010,
+  '0011-instemming-portaal': m0011,
 };
 
 export const migraties: MigrationProvider = {

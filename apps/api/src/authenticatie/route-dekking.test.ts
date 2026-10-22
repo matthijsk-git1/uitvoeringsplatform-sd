@@ -57,6 +57,7 @@ describe('dekking van de routes', () => {
     expect(metToegangInUseCase.sort()).toEqual([
       'VerslagController.bijwerken',
       'VerslagController.concept',
+      'VerslagController.verstrek',
       'WerkvoorraadController.herverdeel',
       'WerkvoorraadController.inzien',
       'WerkvoorraadController.pakOp',

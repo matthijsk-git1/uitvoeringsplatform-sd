@@ -281,6 +281,7 @@ describe('mijn zaken (P3)', () => {
         },
         hulpvraag: 'Synthetische hulpvraag',
         verslagVerstrekt: false,
+        aanvragenMogelijk: { mogelijk: false, reden: null },
       },
     });
     render(<App />);
@@ -303,12 +304,14 @@ describe('mijn zaken (P3)', () => {
         onderzoekstermijn: { einddatum: '2026-11-09', uitleg: 'Synthetische uitleg.' },
         hulpvraag: 'Synthetische hulpvraag',
         verslagVerstrekt: true,
+        aanvragenMogelijk: { mogelijk: true, reden: 'onderzoek uitgevoerd' },
       },
     });
     render(<App />);
 
     const link = await screen.findByRole('link', { name: 'Bekijk het verslag van het onderzoek' });
     expect(link.getAttribute('href')).toBe('/meldingen/M-1/verslag');
+    expect(screen.getByText('U kunt nu een aanvraag doen (Wmo 2015, art. 2.3.2 lid 9).')).toBeTruthy();
   });
 
   it('het verslag: de dag van verstrekken en de zeven onderwerpen, met niet van toepassing en reden (GC-065)', async () => {
@@ -329,17 +332,61 @@ describe('mijn zaken (P3)', () => {
         versie: 1,
         verstrektOp: '2026-10-26T09:00:00.000Z',
         onderwerpen: ['a', 'b', 'c', 'd', 'e', 'f', 'g'].map(onderwerp),
+        reactie: null,
       },
     });
     render(<App />);
 
     expect(await screen.findByRole('heading', { level: 1, name: 'Verslag van het onderzoek' })).toBeTruthy();
     expect(screen.getByText('26 oktober 2026')).toBeTruthy();
-    expect(screen.getAllByRole('heading', { level: 2 }).map((h) => h.textContent)).toEqual(
-      ['a', 'b', 'c', 'd', 'e', 'f', 'g'].map((l) => `Onderwerp ${l}`),
-    );
+    expect(
+      screen
+        .getAllByRole('heading', { level: 2 })
+        .map((h) => h.textContent)
+        .filter((t) => t?.startsWith('Onderwerp')),
+    ).toEqual(['a', 'b', 'c', 'd', 'e', 'f', 'g'].map((l) => `Onderwerp ${l}`));
     expect(screen.getByText('Synthetisch onderwerp a')).toBeTruthy();
     expect(screen.getByText('Niet van toepassing: Geen mantelzorger')).toBeTruthy();
+  });
+
+  it('reageren: alleen "klopt het verslag?" is verplicht; de reactie gaat met de CSRF-header naar de API (R-015)', async () => {
+    window.history.replaceState({}, '', '/meldingen/M-1/verslag');
+    routes['GET /api/portaal/meldingen/M-1/verslag'] = () => ({
+      status: 200,
+      lichaam: {
+        melding: 'M-1',
+        verslag: 'V-1',
+        versie: 1,
+        verstrektOp: '2026-10-26T09:00:00.000Z',
+        onderwerpen: [],
+        reactie: null,
+      },
+    });
+    routes['POST /api/portaal/meldingen/M-1/verslag/reactie'] = () => ({
+      status: 201,
+      lichaam: {
+        reactie: {
+          verslag: 'klopt',
+          oplossing: 'niet eens',
+          aanvraag: 'niet opgegeven',
+          tijdstip: '2026-10-28T10:00:00.000Z',
+        },
+      },
+    });
+    render(<App />);
+    await screen.findByRole('heading', { level: 1, name: 'Verslag van het onderzoek' });
+
+    fireEvent.click(screen.getByRole('button', { name: 'Reactie versturen' }));
+    expect((await screen.findByRole('alert')).textContent).toBe('Geef aan of het verslag klopt.');
+
+    fireEvent.click(screen.getByRole('radio', { name: 'Ja, het verslag klopt' }));
+    fireEvent.click(screen.getByRole('radio', { name: 'Nee, ik ben het niet eens' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Reactie versturen' }));
+
+    expect((await screen.findByRole('status')).textContent).toBe('Uw reactie is opgeslagen.');
+    const post = verzoeken.find((v) => v.methode === 'POST');
+    expect(post?.headers.get('X-Werkplek')).toBe('1');
+    expect(JSON.parse(post?.lichaam ?? '')).toEqual({ verslag: 'klopt', oplossing: 'niet eens' });
   });
 
   it('geen verstrekt verslag of niet van u: niet gevonden', async () => {

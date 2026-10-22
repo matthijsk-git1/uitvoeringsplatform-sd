@@ -21,6 +21,7 @@ export interface Schema {
   verslagversie: VerslagversieTabel;
   versieonderwerp: OnderwerpTabel & { versie: number };
   instemming_portaal: InstemmingPortaalTabel;
+  reactie: ReactieTabel;
 }
 
 export interface MeldingTabel {
@@ -222,4 +223,19 @@ export interface InstemmingPortaalTabel {
   tijdstip: ColumnType<Date, string, never>;
   /** melden in het portaal, met een check in de database. */
   herkomst: string;
+}
+
+/** De reactie van de cliënt op een verstrekte versie (R-015; ADR-0029); alleen toevoegen, de laatste telt. */
+export interface ReactieTabel {
+  id: Generated<string>;
+  verslag: string;
+  versie: number;
+  persoon: string;
+  tijdstip: ColumnType<Date, string, never>;
+  /** klopt | klopt niet */
+  over_verslag: string;
+  /** eens | niet eens | niet opgegeven */
+  over_oplossing: string;
+  /** wil aanvragen | ziet af | niet opgegeven */
+  over_aanvraag: string;
 }

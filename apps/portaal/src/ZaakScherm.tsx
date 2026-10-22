@@ -48,6 +48,12 @@ export function ZaakScherm({ id }: { id: string }) {
           <Paragraph>{stand.zaak.onderzoekstermijn.uitleg}</Paragraph>
           <Heading level={2}>Uw hulpvraag</Heading>
           <Paragraph className="uitvoeringsplatform-vrije-tekst">{stand.zaak.hulpvraag ?? 'Geen hulpvraag.'}</Paragraph>
+          <Heading level={2}>Aanvraag</Heading>
+          <Paragraph>
+            {stand.zaak.aanvragenMogelijk.mogelijk
+              ? 'U kunt nu een aanvraag doen (Wmo 2015, art. 2.3.2 lid 9).'
+              : 'U kunt een aanvraag doen zodra het onderzoek klaar is.'}
+          </Paragraph>
           <Heading level={2}>Verslag</Heading>
           {stand.zaak.verslagVerstrekt ? (
             <Paragraph>

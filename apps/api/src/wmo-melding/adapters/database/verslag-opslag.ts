@@ -9,6 +9,7 @@ import type {
   Verslagtransacties,
   VerstrekteVersie,
 } from '../../application/verslagopslag.js';
+import { toetsReactie } from '../../domain/reactie.js';
 import { parseStatus } from '../../domain/status.js';
 import { type Letter, LETTERS } from '../../domain/verslag.js';
 
@@ -135,6 +136,38 @@ function opslagIn(trx: Transaction<Schema>, gemeente: GemeenteId): Verslagopslag
     heeftInstemming: async (persoon) =>
       (await trx.selectFrom('instemming_portaal').select('id').where('persoon', '=', persoon).executeTakeFirst()) !==
       undefined,
+    laatsteReactie: async (verslag, versie) => {
+      const rij = await trx
+        .selectFrom('reactie')
+        .select(['tijdstip', 'over_verslag', 'over_oplossing', 'over_aanvraag'])
+        .where('verslag', '=', verslag)
+        .where('versie', '=', versie)
+        .orderBy('tijdstip', 'desc')
+        .orderBy('id', 'desc')
+        .executeTakeFirst();
+      if (rij === undefined) return undefined;
+      const getoetst = toetsReactie({
+        verslag: rij.over_verslag,
+        oplossing: rij.over_oplossing,
+        aanvraag: rij.over_aanvraag,
+      });
+      if (!getoetst.geldig) throw new Error('Onbekende reactie in de database');
+      return { ...getoetst.reactie, tijdstip: new Date(rij.tijdstip).toISOString() };
+    },
+    voegReactieToe: async (verslag, versie, persoon, reactie) => {
+      await trx
+        .insertInto('reactie')
+        .values({
+          verslag,
+          versie,
+          persoon,
+          tijdstip: reactie.tijdstip,
+          over_verslag: reactie.verslag,
+          over_oplossing: reactie.oplossing,
+          over_aanvraag: reactie.aanvraag,
+        })
+        .execute();
+    },
     voegVersieToe: async (verslag, versie, door, onderwerpen) => {
       await trx
         .insertInto('verslagversie')
@@ -196,5 +229,9 @@ export class VerslagOpslag implements Verslagtransacties, PortaalVerslagLezer {
       .execute();
     const versie: VerstrekteVersie = { ...laatste, onderwerpen: onderwerpen.map(onderwerpUit) };
     return { verslag: kop.id, versie };
+  }
+
+  async laatsteReactieOp(gemeente: GemeenteId, verslag: string, versie: number) {
+    return this.binnen(gemeente, (opslag) => opslag.laatsteReactie(verslag, versie));
   }
 }

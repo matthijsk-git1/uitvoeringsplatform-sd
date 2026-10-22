@@ -43,13 +43,13 @@ export class PortaalOpslag implements PortaalLezer {
       .where('id', '=', melding)
       .executeTakeFirst();
     if (!rij) return undefined;
-    const versie = await db
+    const eerste = await db
       .selectFrom('verslagversie')
       .innerJoin('verslag', 'verslag.id', 'verslagversie.verslag')
-      .select('verslagversie.versie')
+      .select((eb) => eb.fn.min('verslagversie.verstrekt_op').as('eerste'))
       .where('verslag.melding', '=', melding)
       .executeTakeFirst();
-    return { ...rij, verslagVerstrekt: versie !== undefined };
+    return { ...rij, eersteVerstrekking: eerste?.eerste ? new Date(eerste.eerste).toISOString() : null };
   }
 
   async meldingenAlsCliënt(gemeente: GemeenteId, persoon: string): Promise<OpgeslagenMelding[]> {

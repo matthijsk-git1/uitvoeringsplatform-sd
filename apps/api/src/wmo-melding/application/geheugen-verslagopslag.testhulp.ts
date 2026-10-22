@@ -3,6 +3,7 @@ import type { GemeenteId } from '../../gemeente/gemeente.js';
 import type { Onderwerp } from '../domain/verslag.js';
 import type { MeldingGegevens } from './poorten.js';
 import type {
+  GegevenReactie,
   OpgeslagenConcept,
   PortaalVerslagLezer,
   Versie,
@@ -23,6 +24,8 @@ export class GeheugenVerslagopslag implements Verslagtransacties, PortaalVerslag
   verslagen = new Map<string, string>();
   concepten = new Map<string, OpgeslagenConcept>();
   versies = new Map<string, VerstrekteVersie[]>();
+  /** Per verslag en versie de reacties, in volgorde; de laatste telt. */
+  reacties: { verslag: string; versie: number; persoon: string; reactie: GegevenReactie }[] = [];
   audit: { gemeente: GemeenteId; regel: AuditRegel }[] = [];
 
   async binnen<T>(gemeente: GemeenteId, werk: (opslag: Verslagopslag) => Promise<T>): Promise<T> {
@@ -30,6 +33,7 @@ export class GeheugenVerslagopslag implements Verslagtransacties, PortaalVerslag
       verslagen: new Map(this.verslagen),
       concepten: new Map(this.concepten),
       versies: new Map([...this.versies].map(([k, v]) => [k, [...v]])),
+      reacties: [...this.reacties],
       audit: [...this.audit],
     };
     const opslag: Verslagopslag = {
@@ -49,6 +53,10 @@ export class GeheugenVerslagopslag implements Verslagtransacties, PortaalVerslag
           verstrektAan,
         })),
       cliëntVan: async (melding) => this.cliënten.get(melding),
+      laatsteReactie: async (verslag, versie) =>
+        this.reacties.filter((r) => r.verslag === verslag && r.versie === versie).at(-1)?.reactie,
+      voegReactieToe: async (verslag, versie, persoon, reactie) =>
+        void this.reacties.push({ verslag, versie, persoon, reactie }),
       heeftInstemming: async (persoon) => this.instemmingen.has(persoon),
       voegVersieToe: async (verslag: string, versie: Versie, _door: string, onderwerpen: readonly Onderwerp[]) =>
         void this.versies.set(verslag, [...(this.versies.get(verslag) ?? []), { ...versie, onderwerpen }]),
@@ -66,6 +74,10 @@ export class GeheugenVerslagopslag implements Verslagtransacties, PortaalVerslag
     const verslag = this.verslagen.get(melding);
     if (verslag === undefined) return undefined;
     return { verslag, versie: (this.versies.get(verslag) ?? []).at(-1) };
+  }
+
+  async laatsteReactieOp(_gemeente: GemeenteId, verslag: string, versie: number) {
+    return this.reacties.filter((r) => r.verslag === verslag && r.versie === versie).at(-1)?.reactie;
   }
 
   /** Een concept met deze onderwerpen klaarzetten, zoals de consulent het opsloeg. */

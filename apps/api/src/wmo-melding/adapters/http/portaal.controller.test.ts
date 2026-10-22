@@ -16,6 +16,7 @@ import { TokenControle } from '../../../authenticatie/token-controle.js';
 import { parseGemeente } from '../../../gemeente/gemeente.js';
 import { EigenGegevensInzien, GeenGegevensInDeBrp } from '../../application/eigen-gegevens-inzien.js';
 import { EigenVerslagInzien } from '../../application/eigen-verslag-inzien.js';
+import { VerslagReageren } from '../../application/verslag-reageren.js';
 import { EigenMeldingenBekijken, EigenZaakInzien } from '../../application/eigen-zaak-inzien.js';
 import { type Inwoner, MeldingIndienen, type Meldinginvoer } from '../../application/melding-indienen.js';
 import { MeldingNietGevonden } from '../../application/melding-inzien.js';
@@ -45,7 +46,14 @@ const melden = {
 const zaak = {
   inzien: async (_inwoner: Inwoner, id: string) => {
     if (id !== 'M-1') throw new MeldingNietGevonden();
-    return { id: 'M-1', meldingsdatum: '2026-10-20', status: 'nieuw', hulpvraag: 'x', verslagVerstrekt: false };
+    return {
+      id: 'M-1',
+      meldingsdatum: '2026-10-20',
+      status: 'nieuw',
+      hulpvraag: 'x',
+      verslagVerstrekt: false,
+      aanvragenMogelijk: { mogelijk: false, reden: null },
+    };
   },
 };
 
@@ -53,6 +61,15 @@ const verslag = {
   inzien: async (_inwoner: Inwoner, id: string) => {
     if (id !== 'M-1') throw new MeldingNietGevonden();
     return { melding: 'M-1', verslag: 'V-1', versie: 1, verstrektOp: '2026-10-26T09:00:00.000Z', onderwerpen: [] };
+  },
+};
+
+const reacties: { id: string; invoer: unknown }[] = [];
+const reageren = {
+  reageren: async (_inwoner: Inwoner, id: string, invoer: unknown) => {
+    if (id !== 'M-1') throw new MeldingNietGevonden();
+    reacties.push({ id, invoer });
+    return { melding: 'M-1', verslag: 'V-1', versie: 1, reactie: invoer };
   },
 };
 
@@ -79,6 +96,7 @@ const gegevens = {
     { provide: EigenMeldingenBekijken, useValue: meldingen },
     { provide: EigenGegevensInzien, useValue: gegevens },
     { provide: EigenVerslagInzien, useValue: verslag },
+    { provide: VerslagReageren, useValue: reageren },
   ],
 })
 class PortaalTestModule {}
@@ -125,6 +143,12 @@ const inwonerToken = (realm = 'vlietdorp', bsn = EIGEN_BSN) =>
   maakToken(sleutels, { realm, rollen: ['inwoner'], sub: 'u-sam', bsn });
 const post = async (body: string, token?: string) =>
   fetch(`${basis}/portaal/meldingen`, {
+    method: 'POST',
+    headers: { 'content-type': 'application/json', ...(token ? { authorization: `Bearer ${token}` } : {}) },
+    body,
+  });
+const reageer = async (id: string, body: string, token?: string) =>
+  fetch(`${basis}/portaal/meldingen/${id}/verslag/reactie`, {
     method: 'POST',
     headers: { 'content-type': 'application/json', ...(token ? { authorization: `Bearer ${token}` } : {}) },
     body,
@@ -224,6 +248,16 @@ describe('routes van het portaal (ADR-0025)', () => {
     expect((await get('/portaal/meldingen/M-1', token)).status).toBe(200);
     expect((await get('/portaal/meldingen/M-9', token)).status).toBe(404);
     expect((await get('/portaal/meldingen/M_1%27', token)).status).toBe(400);
+  });
+
+  it('POST /portaal/meldingen/:id/verslag/reactie: 201, 404, 400 bij een onbekend veld, 401 zonder token (R-015)', async () => {
+    const token = await inwonerToken();
+
+    expect((await reageer('M-1', JSON.stringify({ verslag: 'klopt' }), token)).status).toBe(201);
+    expect((await reageer('M-9', JSON.stringify({ verslag: 'klopt' }), token)).status).toBe(404);
+    expect((await reageer('M-1', JSON.stringify({ verslag: 'klopt', extra: 1 }), token)).status).toBe(400);
+    expect((await reageer('M-1', JSON.stringify({ verslag: 'klopt' }))).status).toBe(401);
+    expect(reacties).toEqual([{ id: 'M-1', invoer: { verslag: 'klopt' } }]);
   });
 
   it('GET /portaal/meldingen/:id/verslag: 200 voor de cliënt, 404 anders, 400 bij een ongeldig ID (ADR-0028)', async () => {

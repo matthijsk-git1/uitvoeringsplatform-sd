@@ -144,7 +144,10 @@ TypeScript strict; geen `any` zonder reden in een commentaar.
   als de melding niet meer kan worden opgepakt). Op de twee meldingroutes is elke weigering 404
   met een auditregel, ook zonder rol consulent (`@ToegangInUseCase`, ADR-0020), behalve voor een
   inwoner: 403; `GET /teamwerkvoorraad` (teamleider, alleen de teams waarvan je teamleider bent,
-  audit per melding; optioneel `?peildatum=JJJJ-MM-DD`, ADR-0020). Portaal (rol `inwoner`, BSN uit
+  audit per melding; optioneel `?peildatum=JJJJ-MM-DD`, ADR-0020); `POST /meldingen/:id/herverdelen`
+  (teamleider van het team, met `naar`, `reden`, `toelichting`; 404 of 422 met een auditregel, R-010)
+  en `POST /teams/:team/overdragen` (`van`, `naar`, `reden`; zonder rol teamleider 403, ADR-0027). Na
+  `POST /portaal/meldingen` verdeelt de systeemactor met de verdeelregel van het team (R-009). Portaal (rol `inwoner`, BSN uit
   de claim `bsn` van de gesimuleerde DigiD, ADR-0025): `GET /portaal/mijn-gegevens` (eigen gegevens uit
   de gesimuleerde BRP, zonder BSN, met een auditregel; 404 als de BRP het BSN niet kent),
   `POST /portaal/meldingen` (voor zichzelf of namens een ander, met de ontvangstbevestiging, R-008;

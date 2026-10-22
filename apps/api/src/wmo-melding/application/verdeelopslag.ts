@@ -1,28 +1,52 @@
 import type { AuditRegel } from '../../audit/audittrail.js';
 import type { GemeenteId } from '../../gemeente/gemeente.js';
+import type { Herverdeelreden } from '../domain/herverdelen.js';
 import type { Status } from '../domain/status.js';
+import type { Teamrol } from '../domain/team.js';
 import type { Afwezigheid, GeenConsulentReden, Verdeelregel } from '../domain/verdelen.js';
 
-// Poort voor verdelen (R-009; ADR-0027): alles in één transactie in de database van één gemeente, met
-// een lock op het team, zodat twee toewijzingen in één team niet dezelfde telling gebruiken.
+// Poort voor verdelen, herverdelen en overdragen (R-009, R-010; ADR-0027): alles in één transactie in de
+// database van één gemeente, met een lock op het team, zodat twee wijzigingen in één team niet dezelfde
+// telling of toewijzing gebruiken.
 
 export interface TeVerdelenMelding {
   readonly id: string;
   readonly team: string;
   readonly wijkcode: string | null;
   readonly toegewezenAan: string | null;
+  readonly status: Status;
 }
 
-export type NieuweToewijzing = {
+export type NieuweToewijzing =
+  | {
+      readonly melding: string;
+      readonly soort: 'verdeelregel';
+      readonly consulent: string | null;
+      readonly geenConsulentReden: GeenConsulentReden | null;
+      readonly verdeelregel: { readonly id: string; readonly versie: number };
+      /** ISO-tijdstip. */
+      readonly tijdstip: string;
+      readonly actor: string;
+    }
+  | {
+      readonly melding: string;
+      /** Door de teamleider (R-010). */
+      readonly soort: 'herverdelen' | 'overdragen';
+      readonly consulent: string;
+      readonly reden: Herverdeelreden;
+      readonly toelichting: string | null;
+      /** ISO-tijdstip. */
+      readonly tijdstip: string;
+      readonly actor: string;
+    };
+
+/** Een seintje aan de nieuwe consulent; geen acceptatiestap (GC-044). */
+export interface NieuweOverdrachttaak {
+  readonly soort: 'overdracht';
   readonly melding: string;
-  readonly soort: 'verdeelregel';
-  readonly consulent: string | null;
-  readonly geenConsulentReden: GeenConsulentReden | null;
-  readonly verdeelregel: { readonly id: string; readonly versie: number };
-  /** ISO-tijdstip. */
-  readonly tijdstip: string;
-  readonly actor: string;
-};
+  readonly eigenaar: string;
+  readonly status: 'open';
+}
 
 export interface NieuwSignaal {
   readonly melding: string;
@@ -49,8 +73,15 @@ export interface Verdeelopslag {
   /** Tijdstip (ISO) van de laatste toewijzing per consulent; null als die er nooit een kreeg. */
   laatsteToewijzingen(consulenten: readonly string[]): Promise<Map<string, string | null>>;
   wijsToe(melding: string, consulent: string): Promise<void>;
+  /** Alleen als de melding nog aan `van` is toegewezen; false als iemand anders hem net wijzigde. */
+  herverdeel(melding: string, van: string | null, naar: string): Promise<boolean>;
+  /** De rollen van een medewerker in een team (ADR-0020). */
+  teamrollenVan(team: string, medewerker: string): Promise<Teamrol[]>;
+  /** De meldingen in het team die aan deze consulent zijn toegewezen. */
+  meldingenVan(team: string, consulent: string): Promise<{ readonly id: string; readonly status: Status }[]>;
   voegToewijzingToe(toewijzing: NieuweToewijzing): Promise<void>;
   voegSignaalToe(signaal: NieuwSignaal): Promise<void>;
+  voegTaakToe(taak: NieuweOverdrachttaak): Promise<void>;
   schrijfAudit(regel: AuditRegel): Promise<void>;
 }
 

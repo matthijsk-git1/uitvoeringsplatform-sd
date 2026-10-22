@@ -9,5 +9,4 @@ verwachte uitkomst toetst. Formaat en regels zijn die van `golden-cases/README.m
 | --- | --- | --- |
 | GC-033, GC-034, GC-035 | Contactmoment (briefing B) | Bouwstap contactmoment |
 | GC-037 | Persoonlijk plan na dag 7 (briefing B) | Bouwstap persoonlijk plan |
-| GC-044 t/m GC-049 | Herverdelen en overdragen door de teamleider (briefing C) | Bouwstap 3b, verdelen (ADR-0027) |
 | GC-051 | Bevestiging in het portaal, kennisgeving per e-mail (briefing B) | Plan en ADR voor berichten en het mailkanaal |

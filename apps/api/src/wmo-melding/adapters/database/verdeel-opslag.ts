@@ -6,9 +6,10 @@ import type { GemeenteDatabases } from '../../../gemeente/gemeente-databases.js'
 import type { Verdeelopslag, Verdeeltransacties } from '../../application/verdeelopslag.js';
 import { kalenderdatum } from '../../domain/kalenderdatum.js';
 import { parseStatus } from '../../domain/status.js';
+import { parseTeamrol } from '../../domain/team.js';
 import type { Verdeelregel } from '../../domain/verdelen.js';
 
-// Verdelen in één transactie per gemeente (R-009; ADR-0027). De lock op het team is een advisory lock
+// Verdelen, herverdelen en overdragen in één transactie per gemeente (R-009, R-010; ADR-0027). De lock op het team is een advisory lock
 // voor de duur van de transactie: `select ... for update` op `team` vraagt UPDATE-rechten, en de
 // app-rol mag teams alleen lezen (ADR-0020). Alle verdelingen in een team wachten zo op elkaar.
 
@@ -20,10 +21,18 @@ function opslagIn(trx: Transaction<Schema>, gemeente: GemeenteId): Verdeelopslag
     haalMelding: async (id) => {
       const rij = await trx
         .selectFrom('melding')
-        .select(['id', 'team', 'wijkcode', 'toegewezen_aan'])
+        .select(['id', 'team', 'wijkcode', 'toegewezen_aan', 'status'])
         .where('id', '=', id)
         .executeTakeFirst();
-      return rij && { id: rij.id, team: rij.team, wijkcode: rij.wijkcode, toegewezenAan: rij.toegewezen_aan };
+      return (
+        rij && {
+          id: rij.id,
+          team: rij.team,
+          wijkcode: rij.wijkcode,
+          toegewezenAan: rij.toegewezen_aan,
+          status: parseStatus(rij.status),
+        }
+      );
     },
     verdeelregelVan: async (team) => {
       const regel = await trx
@@ -106,11 +115,48 @@ function opslagIn(trx: Transaction<Schema>, gemeente: GemeenteId): Verdeelopslag
           consulent: t.consulent,
           tijdstip: t.tijdstip,
           soort: t.soort,
-          verdeelregel: t.verdeelregel.id,
-          verdeelregel_versie: t.verdeelregel.versie,
-          geen_consulent_reden: t.geenConsulentReden,
           actor: t.actor,
+          ...(t.soort === 'verdeelregel'
+            ? {
+                verdeelregel: t.verdeelregel.id,
+                verdeelregel_versie: t.verdeelregel.versie,
+                geen_consulent_reden: t.geenConsulentReden,
+              }
+            : { reden: t.reden, toelichting: t.toelichting }),
         })
+        .execute();
+    },
+    herverdeel: async (melding, van, naar) => {
+      const uitkomst = await trx
+        .updateTable('melding')
+        .set({ toegewezen_aan: naar })
+        .where('id', '=', melding)
+        .where((eb) => (van === null ? eb('toegewezen_aan', 'is', null) : eb('toegewezen_aan', '=', van)))
+        .executeTakeFirst();
+      return uitkomst.numUpdatedRows === 1n;
+    },
+    teamrollenVan: async (team, medewerker) =>
+      (
+        await trx
+          .selectFrom('teamlid')
+          .select('rol')
+          .where('team', '=', team)
+          .where('medewerker', '=', medewerker)
+          .execute()
+      ).map((r) => parseTeamrol(r.rol)),
+    meldingenVan: async (team, consulent) =>
+      (
+        await trx
+          .selectFrom('melding')
+          .select(['id', 'status'])
+          .where('team', '=', team)
+          .where('toegewezen_aan', '=', consulent)
+          .execute()
+      ).map((r) => ({ id: r.id, status: parseStatus(r.status) })),
+    voegTaakToe: async (taak) => {
+      await trx
+        .insertInto('taak')
+        .values({ soort: taak.soort, melding: taak.melding, eigenaar: taak.eigenaar, status: taak.status })
         .execute();
     },
     voegSignaalToe: async (s) => {

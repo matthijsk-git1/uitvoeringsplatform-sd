@@ -75,13 +75,18 @@ export interface BetrokkenheidTabel {
   koppelherkomst: string;
 }
 
-/** Werk voor een medewerker, zoals een mogelijke dubbele persoon (R-006). */
+/** Werk voor een medewerker: een mogelijke dubbele persoon (R-006) of een overdracht (R-010). */
 export interface TaakTabel {
   id: Generated<string>;
+  /** mogelijke dubbele persoon | overdracht; een check per soort bepaalt de verplichte kolommen. */
   soort: string;
   melding: string;
-  persoon: string;
-  kandidaat: string;
+  persoon: string | null;
+  kandidaat: string | null;
+  /** Bij een overdracht: de nieuwe consulent (intern ID). */
+  eigenaar: string | null;
+  /** Bij een overdracht: open. */
+  status: string | null;
   aangemaakt: Generated<Date>;
 }
 

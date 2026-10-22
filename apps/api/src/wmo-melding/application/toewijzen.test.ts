@@ -109,7 +109,7 @@ describe('automatisch toewijzen (golden cases GC-038 t/m GC-043)', () => {
     await verdelen.verdeel(heuvelstad, 'M-1');
 
     expect(toegewezen(opslag, 'M-1')).toMatchObject({ toegewezenAan: 'C-20', team: 'T-H1', status: 'nieuw' });
-    expect(opslag.toewijzingen.map((t) => t.verdeelregel)).toEqual([{ id: 'VR-H1', versie: 1 }]);
+    expect(opslag.toewijzingen).toMatchObject([{ verdeelregel: { id: 'VR-H1', versie: 1 } }]);
     expect(auditVan(opslag)).toEqual([
       {
         actor: 'verdelen',
@@ -147,7 +147,7 @@ describe('automatisch toewijzen (golden cases GC-038 t/m GC-043)', () => {
     await verdelen.verdeel(heuvelstad, 'M-1');
 
     expect(toegewezen(opslag, 'M-1')).toMatchObject({ toegewezenAan: 'C-20', team: 'T-H1', status: 'nieuw' });
-    expect(opslag.toewijzingen.at(-1)?.verdeelregel).toEqual({ id: 'VR-H1', versie: 1 });
+    expect(opslag.toewijzingen.at(-1)).toMatchObject({ verdeelregel: { id: 'VR-H1', versie: 1 } });
     expect(auditVan(opslag)).toEqual([
       {
         actor: 'verdelen',

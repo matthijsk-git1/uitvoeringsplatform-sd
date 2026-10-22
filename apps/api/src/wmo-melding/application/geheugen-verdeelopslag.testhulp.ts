@@ -3,7 +3,13 @@ import type { GemeenteId } from '../../gemeente/gemeente.js';
 import type { Status } from '../domain/status.js';
 import type { Teamrol } from '../domain/team.js';
 import type { Afwezigheid, Verdeelregel } from '../domain/verdelen.js';
-import type { NieuweToewijzing, NieuwSignaal, Verdeelopslag, Verdeeltransacties } from './verdeelopslag.js';
+import type {
+  NieuweOverdrachttaak,
+  NieuweToewijzing,
+  NieuwSignaal,
+  Verdeelopslag,
+  Verdeeltransacties,
+} from './verdeelopslag.js';
 
 /** Een melding zoals de geheugenopslag hem bewaart. */
 export interface Geheugenmelding {
@@ -26,8 +32,8 @@ export class GeheugenVerdeelopslag implements Verdeeltransacties {
   afwezigheden: Afwezigheid[] = [];
   toewijzingen: NieuweToewijzing[] = [];
   signalen: NieuwSignaal[] = [];
-  /** Verdelen maakt geen taken (GC-038); de lijst toont dat er ook geen bijkomen. */
-  taken: unknown[] = [];
+  /** Automatisch verdelen maakt geen taken (GC-038); herverdelen en overdragen wel (GC-044, GC-047). */
+  taken: NieuweOverdrachttaak[] = [];
   audit: { gemeente: GemeenteId; regel: AuditRegel }[] = [];
   vergrendeld: string[] = [];
 
@@ -36,13 +42,14 @@ export class GeheugenVerdeelopslag implements Verdeeltransacties {
       meldingen: this.meldingen.map((m) => ({ ...m })),
       toewijzingen: [...this.toewijzingen],
       signalen: [...this.signalen],
+      taken: [...this.taken],
       audit: [...this.audit],
     };
     const opslag: Verdeelopslag = {
       vergrendelTeam: async (team) => void this.vergrendeld.push(team),
       haalMelding: async (id) => {
         const m = this.meldingen.find((x) => x.id === id);
-        return m && { id: m.id, team: m.team, wijkcode: m.wijkcode, toegewezenAan: m.toegewezenAan };
+        return m && { id: m.id, team: m.team, wijkcode: m.wijkcode, toegewezenAan: m.toegewezenAan, status: m.status };
       },
       verdeelregelVan: async (team) =>
         this.regels.filter((r) => r.team === team).sort((a, b) => b.versie - a.versie)[0],
@@ -66,6 +73,19 @@ export class GeheugenVerdeelopslag implements Verdeeltransacties {
       },
       voegToewijzingToe: async (toewijzing) => void this.toewijzingen.push(toewijzing),
       voegSignaalToe: async (signaal) => void this.signalen.push(signaal),
+      herverdeel: async (melding, van, naar) => {
+        const m = this.meldingen.find((x) => x.id === melding);
+        if (!m || m.toegewezenAan !== van) return false;
+        m.toegewezenAan = naar;
+        return true;
+      },
+      teamrollenVan: async (team, medewerker) =>
+        this.teamleden.filter((l) => l.team === team && l.medewerker === medewerker).map((l) => l.rol),
+      meldingenVan: async (team, consulent) =>
+        this.meldingen
+          .filter((m) => m.team === team && m.toegewezenAan === consulent)
+          .map((m) => ({ id: m.id, status: m.status })),
+      voegTaakToe: async (taak) => void this.taken.push(taak),
       schrijfAudit: async (regel) => void this.audit.push({ gemeente, regel }),
     };
     try {

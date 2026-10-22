@@ -9,6 +9,7 @@ en levering vallen buiten deze context.
 | `woordenlijst.md` | Begrippen en hun betekenis, met bron | Agent mag voorstellen; mens keurt goed |
 | `regels.md` | Regels met bron en geldigheid | Agent mag voorstellen; mens keurt goed |
 | `golden-cases/` | Voorbeeldcasussen met de juiste uitkomst | Alleen een mens |
+| `wacht-op-plan/` | Golden cases die nog op een bouwstap, plan of ADR wachten; ze gaan naar `golden-cases/` zodra die begint | Een mens; de agent alleen op verzoek |
 
 ## Grenzen
 

@@ -1,4 +1,4 @@
-# De apps in het lokale kind-cluster (ADR-0021): migratie, API, BFF en werkplek, uit hetzelfde
+# De apps in het lokale kind-cluster (ADR-0021): migratie, API, BFF en werkplek, BFF en portaal, uit hetzelfde
 # OCI-artefact als het fundament (lokaal-basis.yaml), en pas als dat gezond is. scripts/cluster/op.sh
 # maakt deze Kustomization pas aan nadat het de images heeft ondertekend en gecontroleerd
 # (ADR-0022, ADR-0023), en vult de digests in met `flux envsubst --strict`.
@@ -32,3 +32,6 @@ spec:
     - name: uitvoeringsplatform/werkplek
       newName: localhost:5001/uitvoeringsplatform/werkplek
       digest: ${DIGEST_WERKPLEK}
+    - name: uitvoeringsplatform/portaal
+      newName: localhost:5001/uitvoeringsplatform/portaal
+      digest: ${DIGEST_PORTAAL}

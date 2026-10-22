@@ -61,11 +61,12 @@ TypeScript strict; geen `any` zonder reden in een commentaar.
   ADR-0023): registry, images bouwen, SBOM en scan, CA en certificaten, wegwerpsecrets, Flux
   vanaf een OCI-artefact van `infra/` in twee delen (eerst het fundament met Keycloak), keyless
   ondertekenen met een eigen Fulcio en TSA en de bouwidentiteit uit de realm `bouw` (niets naar
-  buiten), dan de apps, en een rooktest die via de werkplek inlogt; meldt de tijd tegen de
-  doeltijd van 15 minuten. Daarna `https://localhost:5173`; wachtwoorden van de testgebruikers
-  alleen in de terminal. Vereist Docker, kind v0.33.0, flux v2.9.6, cosign v3.1.3, kubectl, jq,
-  openssl, curl en de poorten 3004, 5001, 5173, 5555 en 8443 (dus niet tegelijk met `pnpm lokaal`
-  of `pnpm controle:omgeving`).
+  buiten), dan de apps, en een rooktest die via de werkplek inlogt als `fatima` en via het portaal
+  als `sam` (ADR-0026); meldt de tijd tegen de doeltijd van 15 minuten. Daarna
+  `https://localhost:5173` (werkplek) en `https://localhost:5174` (portaal); wachtwoorden van de
+  testgebruikers alleen in de terminal. Vereist Docker, kind v0.33.0, flux v2.9.6, cosign v3.1.3,
+  kubectl, jq, openssl, curl en de poorten 3004, 5001, 5173, 5174, 5555 en 8443 (dus niet
+  tegelijk met `pnpm lokaal` of `pnpm controle:omgeving`).
   Uitsluitend naar de context `kind-uitvoeringsplatform`. Zie `infra/k8s/README.md`
 - `pnpm cluster:af`: gooit cluster, registry, Fulcio, TSA en de map met sleutels en certificaten weg
 - `pnpm cluster:back-up <gemeente> [bestand]` en `pnpm cluster:herstel <gemeente> <bestand>`:
@@ -75,12 +76,14 @@ TypeScript strict; geen `any` zonder reden in een commentaar.
   verandert niets. `pnpm cluster:oefen-herstel [gemeente]` oefent dat met een merkteken en
   controleert ook de audit en dat de andere gemeenten ongemoeid blijven
 - `pnpm cluster:specificaties`: na `cluster:op` de specificaties via de browser en axe tegen de
-  werkplek in het cluster (achter nginx, https; zonder de scenario's in `ALLEEN_VIA_DE_API`).
+  werkplek in het cluster, en axe tegen het portaal (achter nginx, https; zonder de scenario's in
+  `ALLEEN_VIA_DE_API`).
   Testgegevens via `kubectl port-forward` naar postgres; zet daarna verse wachtwoorden voor de
   testgebruikers (op het scherm). Vereist `pnpm install` en `127.0.0.1 keycloak.localhost` in
   `/etc/hosts`; een minuut tussen twee runs (inloglimiet van de BFF, M4)
 - `bash scripts/cluster/controleer-afscherming.sh`: in een draaiend cluster: postgres weigert
-  verbindingen zonder TLS, de NetworkPolicies laten alleen de bedoelde verbindingen door, Pod
+  verbindingen zonder TLS, de NetworkPolicies laten alleen de bedoelde verbindingen door (elke app
+  alleen naar de eigen BFF, en alleen die app bij die BFF), Pod
   Security weigert een pod met `--privileged`, de images zijn ondertekend door de bouwidentiteit,
   `cosign verify` weigert een andere identiteit of uitgever, en de policy-controller laat alleen
   eigen images met een attestatie van de bouwidentiteit en Keycloak en postgres op hun digest toe
@@ -90,8 +93,8 @@ TypeScript strict; geen `any` zonder reden in een commentaar.
   container); bij een nieuwe versie checksums ophogen, draaien en de diff nakijken. Dependabot
   kent dit bestand niet (ADR-0023). Vereist Docker, curl en node
 - `bash scripts/cluster/controleer-inloglimiet.sh`: in een draaiend cluster: de inloglimiet van de BFF
-  telt achter nginx het adres dat nginx doorgeeft, niet een vervalste `X-Forwarded-For`
-  (dreigingsmodel D1, LES-0008); gebruikt de inloglimiet van die minuut op
+  van werkplek en portaal telt achter nginx het adres dat nginx doorgeeft, niet een vervalste
+  `X-Forwarded-For` (dreigingsmodel D1, LES-0008); gebruikt de inloglimiet van die minuut op
 - `bash scripts/ci/test-controles.sh`: test elke controle uit `pnpm controle` (lockfile, realms, images,
   pods, curl, scenario's) op een synthetische opstelling met precies één fout; de controle moet
   dan falen, met de juiste melding (LES-0003, LES-0007). Elke controle leest daarvoor
@@ -181,7 +184,8 @@ TypeScript strict; geen `any` zonder reden in een commentaar.
   Vite-devserver op `localhost:5174` (de redirect-URI van de client `portaal`); zet `/auth` en `/api`
   door naar de BFF van het portaal op `127.0.0.1:3002` (`BFF_PORT`, met `BFF_APP=portaal`).
   Schermen: start, mijn zaken (`/`), melden in drie stappen met de ontvangstbevestiging (`/melden`)
-  en één eigen melding (`/meldingen/:id`); alleen voor zichzelf melden. Het cluster volgt later
+  en één eigen melding (`/meldingen/:id`); alleen voor zichzelf melden. In het cluster op
+  `https://localhost:5174`, met een eigen image en een eigen BFF-Deployment (`bff-portaal`)
 - Dependencies toevoegen met pnpm 12.11.2 zelf, niet via de versiewissel (LES-0002)
 
 ## Bekende valkuilen

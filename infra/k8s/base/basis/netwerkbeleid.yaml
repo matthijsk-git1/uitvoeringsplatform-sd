@@ -1,6 +1,6 @@
 # Standaard mag niets, in of uit; daarna alleen de verbindingen die het platform nodig heeft
-# (ADR-0021, dreigingsmodel M5 deels). Van buiten het cluster: alleen de werkplek en Keycloak
-# (de browser logt daar in).
+# (ADR-0021, dreigingsmodel M5 deels). Van buiten het cluster: alleen de werkplek, het portaal
+# (ADR-0026) en Keycloak (de browser logt daar in). Elke app praat alleen met de eigen BFF.
 apiVersion: networking.k8s.io/v1
 kind: NetworkPolicy
 metadata:
@@ -81,6 +81,58 @@ spec:
       ports:
         - port: 8443
 ---
+# Het portaal (ADR-0026): zoals de werkplek, maar alleen naar de eigen BFF.
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: portaal
+spec:
+  podSelector:
+    matchLabels:
+      app.kubernetes.io/name: portaal
+  policyTypes: [Ingress, Egress]
+  ingress:
+    - ports:
+        - port: 8443
+  egress:
+    - to:
+        - podSelector:
+            matchLabels:
+              app.kubernetes.io/name: bff-portaal
+      ports:
+        - port: 3001
+---
+# Alleen het portaal bij de BFF van het portaal: daarop rust VERTROUWDE_PROXY_HOPS=1 (D1, LES-0008).
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: bff-portaal
+spec:
+  podSelector:
+    matchLabels:
+      app.kubernetes.io/name: bff-portaal
+  policyTypes: [Ingress, Egress]
+  ingress:
+    - from:
+        - podSelector:
+            matchLabels:
+              app.kubernetes.io/name: portaal
+      ports:
+        - port: 3001
+  egress:
+    - to:
+        - podSelector:
+            matchLabels:
+              app.kubernetes.io/name: api
+      ports:
+        - port: 3000
+    - to:
+        - podSelector:
+            matchLabels:
+              app.kubernetes.io/name: keycloak
+      ports:
+        - port: 8443
+---
 apiVersion: networking.k8s.io/v1
 kind: NetworkPolicy
 metadata:
@@ -95,6 +147,9 @@ spec:
         - podSelector:
             matchLabels:
               app.kubernetes.io/name: bff
+        - podSelector:
+            matchLabels:
+              app.kubernetes.io/name: bff-portaal
       ports:
         - port: 3000
   egress:
@@ -149,7 +204,7 @@ spec:
       ports:
         - port: 5432
 ---
-# Keycloak: de browser van buiten (inloggen), de BFF (tokens) en de API (sleutels). Alleen de
+# Keycloak: de browser van buiten (inloggen), beide BFF's (tokens) en de API (sleutels). Alleen de
 # https-poort; de beheerpoort 9000 is voor de probes van de kubelet.
 apiVersion: networking.k8s.io/v1
 kind: NetworkPolicy

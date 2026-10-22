@@ -1,6 +1,6 @@
-# Werkplek achter nginx (ADR-0021, ADR-0022). Eén origin zoals de Vite-devserver (ADR-0018):
-# de build komt van hier, /auth en /api gaan door naar de BFF. ${BFF_URL} vult het
-# entrypoint van het image bij de start in.
+# Werkplek en portaal achter nginx (ADR-0021, ADR-0022, ADR-0026): één template voor beide images.
+# Eén origin zoals de Vite-devserver (ADR-0018): de build komt van hier, /auth en /api gaan door
+# naar de BFF van die app. ${BFF_URL} vult het entrypoint van het image bij de start in.
 # Alleen https (TLS aan de rand, M5); certificaat en sleutel komen uit een Secret.
 server {
     listen 8443 ssl;
@@ -12,7 +12,7 @@ server {
     ssl_protocols TLSv1.2 TLSv1.3;
 
     # Securityheaders (dreigingsmodel M3). Alleen op serverniveau: een add_header in een
-    # location zou deze allemaal wegnemen. De werkplek laadt alleen eigen scripts en CSS.
+    # location zou deze allemaal wegnemen. Werkplek en portaal laden alleen eigen scripts en CSS.
     # Geen HSTS: op localhost zou de browser dat ook afdwingen voor andere lokale diensten.
     add_header Content-Security-Policy "default-src 'self'; base-uri 'self'; object-src 'none'; form-action 'self'; frame-ancestors 'none'" always;
     add_header X-Content-Type-Options "nosniff" always;
@@ -44,7 +44,7 @@ server {
         expires 1y;
     }
 
-    # Elk ander pad is een scherm van de werkplek (bijvoorbeeld /meldingen/:id).
+    # Elk ander pad is een scherm van de app (bijvoorbeeld /meldingen/:id).
     location / {
         root /usr/share/nginx/html;
         try_files $uri /index.html;

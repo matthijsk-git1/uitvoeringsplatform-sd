@@ -15,8 +15,8 @@ export const DOELEN_PER_ROL = {
   // De teamleider koppelt niet (Q1).
   teamleider: ['termijnen bewaken', 'werk verdelen'],
   inwoner: ['eigen zaak volgen', 'melden', 'eigen melding volgen'],
-  // Alleen het automatische koppelen (K1).
-  systeem: ['persoon koppelen'],
+  // Het automatische koppelen (K1) en verdelen (besluiten-briefing-c.md punt 11; ADR-0027).
+  systeem: ['persoon koppelen', 'werk verdelen'],
 } as const satisfies Readonly<Record<Rol, readonly Doel[]>>;
 
 export interface DoeltoetsUitkomst {

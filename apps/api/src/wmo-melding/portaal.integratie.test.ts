@@ -7,6 +7,7 @@ import { pasInstellingenToe } from '../app-instellingen.js';
 import { leesConfiguratie } from '../gemeente/configuratie.js';
 import { type GemeenteId, parseGemeente } from '../gemeente/gemeente.js';
 import { GemeenteDatabases } from '../gemeente/gemeente-databases.js';
+import { vandaagInNederland } from '../klok.js';
 import { synthetischNummer } from '../testhulp/bsn.testhulp.js';
 import { meldAan, type TestGebruiker } from '../testhulp/keycloak.testhulp.js';
 
@@ -104,6 +105,18 @@ describe('portaal (ADR-0025, R-007)', () => {
     expect(betrokken).toEqual([{ persoon: sam, rol: 'cliënt' }]);
     const indienen = (await auditVan(meldingVanSam)).filter((r) => r.handeling === 'melding indienen');
     expect(indienen).toMatchObject([{ actor: sam, actortype: 'persoon', objecttype: 'melding', doel: 'melden' }]);
+  });
+
+  it('de melding bewaart het exacte ontvangsttijdstip, met de meldingsdatum in Nederlandse tijd (R-001)', async () => {
+    const melding = await databases
+      .voor(vlietdorp)
+      .selectFrom('melding')
+      .select(['meldingsdatum', 'ontvangen_op'])
+      .where('id', '=', meldingVanSam)
+      .executeTakeFirstOrThrow();
+
+    expect(melding.ontvangen_op).toBeInstanceOf(Date);
+    expect(vandaagInNederland(melding.ontvangen_op ?? undefined)).toBe(melding.meldingsdatum);
   });
 
   it('Noor meldt namens Sam: Noor is melder namens, Sam de cliënt, er komt niemand bij', async () => {

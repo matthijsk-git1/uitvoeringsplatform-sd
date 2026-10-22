@@ -9,6 +9,11 @@ const NEDERLANDSE_DATUM = new Intl.DateTimeFormat('en-CA', {
   day: '2-digit',
 });
 
+/** Het tijdstip van nu als ISO-tekst in UTC, bijvoorbeeld 2026-11-20T23:30:00.000Z (R-001, B4). */
+export function nuAlsTijdstip(nu: Date = new Date()): string {
+  return nu.toISOString();
+}
+
 export function vandaagInNederland(nu: Date = new Date()): Kalenderdatum {
   return kalenderdatum(NEDERLANDSE_DATUM.format(nu));
 }

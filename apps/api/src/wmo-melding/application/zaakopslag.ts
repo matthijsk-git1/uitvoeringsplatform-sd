@@ -44,6 +44,8 @@ export interface NieuweMelding {
   readonly id: string;
   /** JJJJ-MM-DD */
   readonly meldingsdatum: string;
+  /** Het exacte ontvangsttijdstip, ISO met tijdzone; verandert daarna nooit meer (R-001). */
+  readonly ontvangenOp: string;
   readonly team: string;
   readonly hulpvraag: string;
 }

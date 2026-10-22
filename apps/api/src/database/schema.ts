@@ -17,6 +17,11 @@ export interface MeldingTabel {
   id: string;
   /** Kalenderdatum JJJJ-MM-DD, zonder tijdzone (zie pg-typeparser in gemeente-databases.ts). */
   meldingsdatum: string;
+  /**
+   * Het exacte ontvangsttijdstip (R-001); null bij meldingen van vóór migratie 0007. De app-rol mag
+   * het niet wijzigen, net als de meldingsdatum.
+   */
+  ontvangen_op: ColumnType<Date | null, string | null | undefined, never>;
   /** Intern ID van de consulent, geen naam. */
   toegewezen_aan: string | null;
   /** nieuw | in behandeling | afgerond (R-004); standaard nieuw, met een check in de database. */

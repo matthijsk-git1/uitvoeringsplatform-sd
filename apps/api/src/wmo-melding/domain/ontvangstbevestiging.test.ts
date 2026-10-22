@@ -16,13 +16,26 @@ describe('R-008 ontvangstbevestiging', () => {
     expect(bevestiging.bronnen).toEqual(['B-001']);
   });
 
-  it('wijst op het persoonlijk plan binnen zeven dagen, zonder datum (lid 2; telling open)', () => {
-    const { persoonlijkPlan } = bevestigOntvangst(kalenderdatum('2026-10-20'));
+  it('wijst op het persoonlijk plan, in elk geval tot en met het einde van de plangelegenheid (lid 2)', () => {
+    const { persoonlijkPlan, bronnen } = bevestigOntvangst(kalenderdatum('2026-11-20'));
 
-    expect(persoonlijkPlan.dagenNaMelding).toBe(7);
-    expect(persoonlijkPlan.uitleg).toContain('binnen 7 dagen na uw melding');
-    expect(persoonlijkPlan.uitleg).toContain('art. 2.3.2 lid 2');
-    expect(persoonlijkPlan.uitleg).not.toMatch(/\d{1,2} (oktober|november)/);
+    expect(persoonlijkPlan).toEqual({
+      totEnMet: '2026-11-27',
+      uitleg:
+        'U kunt een persoonlijk plan indienen, in elk geval tot en met 27 november 2026. Dat plan wordt bij het onderzoek betrokken (Wmo 2015, art. 2.3.2 lid 2).',
+    });
+    expect(bronnen).toEqual(['B-001', 'B-006']);
+  });
+
+  it('zonder verschuiving alleen B-001; een verschoven plandatum noemt alleen de nieuwe datum, zonder reden', () => {
+    const bevestiging = bevestigOntvangst(kalenderdatum('2026-11-02'));
+
+    expect(bevestiging.onderzoek.einddatum).toBe('2026-12-14');
+    expect(bevestiging.persoonlijkPlan.totEnMet).toBe('2026-11-09');
+    expect(bevestiging.bronnen).toEqual(['B-001']);
+    expect(bevestigOntvangst(kalenderdatum('2026-11-21')).persoonlijkPlan.uitleg).toContain(
+      'in elk geval tot en met 30 november 2026.',
+    );
   });
 
   it('wijst cliënt en mantelzorger op gratis cliëntondersteuning (lid 3)', () => {

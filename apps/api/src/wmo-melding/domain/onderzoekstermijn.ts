@@ -1,4 +1,4 @@
-import { type GeenWerkdag, geenWerkdagVolgensAtw } from './feestdagen.js';
+import { eersteWerkdagVanaf, type GeenWerkdag, geenWerkdagVolgensAtw } from './feestdagen.js';
 import { type Kalenderdatum, formatteerLang, plusDagen } from './kalenderdatum.js';
 
 // R-001 Onderzoekstermijn (docs/context/wmo-melding/regels.md).
@@ -25,11 +25,7 @@ export interface Onderzoekstermijn {
 export function bepaalOnderzoekstermijn(meldingsdatum: Kalenderdatum): Onderzoekstermijn {
   const zesWekenNaMelding = plusDagen(meldingsdatum, ZES_WEKEN_IN_DAGEN);
   const reden = geenWerkdagVolgensAtw(zesWekenNaMelding);
-
-  let einddatum = zesWekenNaMelding;
-  while (geenWerkdagVolgensAtw(einddatum) !== null) {
-    einddatum = plusDagen(einddatum, 1);
-  }
+  const einddatum = eersteWerkdagVanaf(zesWekenNaMelding);
 
   const melding = formatteerLang(meldingsdatum);
   const einde = formatteerLang(einddatum);

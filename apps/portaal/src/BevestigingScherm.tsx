@@ -24,6 +24,8 @@ export function BevestigingScherm({ ingediend }: { ingediend: Ingediend }) {
         <dd>{datum(ingediend.meldingsdatum)}</dd>
         <dt>Onderzoek uiterlijk klaar op</dt>
         <dd>{datum(bevestiging.onderzoek.einddatum)}</dd>
+        <dt>Persoonlijk plan in elk geval tot en met</dt>
+        <dd>{datum(bevestiging.persoonlijkPlan.totEnMet)}</dd>
       </dl>
       <Heading level={2}>Wat gebeurt er nu?</Heading>
       <Paragraph>De gemeente onderzoekt samen met u welke ondersteuning nodig is.</Paragraph>

@@ -11,6 +11,10 @@ Code verwijst naar het regel-ID.
   - B-006, Algemene termijnenwet art. 1 lid 1, art. 3 en art. 4 onder a [F].
   - B-011, CRvB 2018:3972, telwijze (review nodig).
   - B-007, Awb art. 2:20, ontvangst van een digitale melding (review nodig).
+  - B-001, Wmo 2015 art. 2.3.2 lid 2 [F]: binnen zeven dagen na de melding de gelegenheid een
+    persoonlijk plan in te dienen. B-006, Atw art. 1 lid 1 en art. 2 [F].
+  - B-008, memorie van toelichting par. 3.4, en B-007, Awb art. 2:25 [F]: het tijdstip van de
+    melding vastleggen en kunnen bewijzen wanneer een bericht binnenkwam.
 - Geldig: vanaf 2015-01-01 [A]; art. 2.3.2 lid 1 nagelezen in de versies van 2026-01-01 en
   2026-07-01 (woordelijk gelijk). Of lid 1 sinds 2015 ongewijzigd is, is niet nagelopen [Q].
 - Regel:
@@ -25,6 +29,19 @@ Code verwijst naar het regel-ID.
   - De meldingsdatum is de kalenderdatum in Nederlandse tijd (Europe/Amsterdam) waarop de
     melding de gemeente bereikt, ongeacht het kanaal. Niet de datum van registratie en niet
     de datum waarop een contactmoment aan een werkproces wordt gekoppeld (besluit B4).
+  - Het exacte ontvangsttijdstip wordt bewaard en verandert daarna niet, net als de meldingsdatum
+    [P] (`besluiten-briefing-b.md`; steunt op B-008 par. 3.4 en B-007 art. 2:25). De database laat
+    de app-rol van een melding alleen status en toewijzing wijzigen. Meldingen van vóór migratie
+    0007 hebben geen ontvangsttijdstip; dat wordt niet gegokt.
+  - De wettelijke plangelegenheid voor het persoonlijk plan telt als de onderzoekstermijn: de
+    meldingsdatum is dag 0, het einde is dag 7, en valt dat op een zaterdag, zondag of feestdag,
+    dan schuift het naar de eerstvolgende dag die dat niet is (B-001 art. 2.3.2 lid 2; B-006 art. 1
+    lid 1; vraag 1 optie A in `besluiten-briefing-b.md`). De datum heet "einde wettelijke
+    plangelegenheid", niet "uiterste datum": een later plan wordt nooit geweigerd (R-VB3, nog niet
+    gebouwd).
+  - Atw art. 2 (minstens twee werkdagen in de termijn) is niet gebouwd [A]: met de feestdagentabel
+    van 2026 en 2027 bevat de plangelegenheid altijd minstens twee werkdagen. Een test loopt elke
+    meldingsdatum in die jaren na; een nieuw jaar in de tabel valt er vanzelf onder.
 - Uitleg aan de gebruiker:
   - Gewoon: "Het onderzoek moet uiterlijk op [datum] klaar zijn: zes weken na de melding van
     [datum] (Wmo 2015, art. 2.3.2)."
@@ -43,9 +60,11 @@ Code verwijst naar het regel-ID.
     (`feestdagen.md`). Voor 2026 en 2027 is de tabel volledig, met bron.
   - [Q] Startmoment bij een mondelinge of telefonische melding, en bij een melding die bij een
     partner van de gemeente binnenkomt, zoals een gebiedsteam (B-015).
-- Golden cases: GC-001, GC-002, GC-003 en GC-011
-- Code: `apps/api/src/wmo-melding/domain/onderzoekstermijn.ts`, `meldingsdatum.ts` (B4) en
-  `feestdagen.ts`
+- Golden cases: GC-001, GC-002, GC-003 en GC-011; plangelegenheid GC-027 t/m GC-032 en GC-036;
+  ontvangsttijdstip GC-050
+- Code: `apps/api/src/wmo-melding/domain/onderzoekstermijn.ts`, `plangelegenheid.ts`,
+  `meldingsdatum.ts` (B4) en `feestdagen.ts`; het ontvangsttijdstip in `melding-indienen.ts` en
+  migratie `0007-ontvangsttijdstip.ts`
 
 ## R-002 Termijnrisico in de werkvoorraad
 
@@ -208,23 +227,24 @@ zaak volgen`). Wie nog geen persoon is, krijgt een lege lijst zonder auditregel.
   - lid 3: het college wijst cliënt en mantelzorger op gratis cliëntondersteuning.
 - Geldig: vanaf 2015-01-01 [A], zoals R-001; art. 2.3.2 gelijk in de versies van 2026-01-01 en
   2026-07-01.
-- Regel:
+- Regel (met R-VB1 uit `besluiten-briefing-b.md`, vraag 3 en 8):
   - Bij een melding geeft het systeem een ontvangstbevestiging met de meldingsdatum, de uiterste
-    datum van het onderzoek met de uitleg van R-001, de termijn van zeven dagen voor het
-    persoonlijk plan en de cliëntondersteuning, ook voor de mantelzorger.
-  - De termijn voor het persoonlijk plan staat er als aantal dagen, zonder datum [P] (keuze
-    2026-10-21), tot de telling vastligt.
+    datum van het onderzoek met de uitleg van R-001, het einde van de wettelijke plangelegenheid
+    voor het persoonlijk plan (R-001) en de cliëntondersteuning, ook voor de mantelzorger.
+  - De plandatum staat er als "in elk geval tot en met [datum]": een later plan wordt nooit
+    geweigerd (R-VB3). Alleen de datum, zonder de reden van een verschuiving [P] (besluit
+    Matthijs, 2026-10-22); de reden staat wel in het antwoord van het domein.
 - Uitleg aan de inwoner:
-  - "U kunt binnen 7 dagen na uw melding een persoonlijk plan indienen. Dat plan wordt bij het
+  - "U kunt een persoonlijk plan indienen, in elk geval tot en met [datum]. Dat plan wordt bij het
     onderzoek betrokken (Wmo 2015, art. 2.3.2 lid 2)."
   - "U en uw mantelzorger kunnen gratis hulp krijgen van een cliëntondersteuner (Wmo 2015, art.
     2.3.2 lid 3)."
 - Open vragen:
-  - [Q] Hoe tellen de zeven dagen: kalenderdagen, en geldt de Algemene termijnenwet (B-006)?
-  - [Q] Welk kanaal is de officiële bevestiging: het portaal, post of e-mail (lo-fi, P2)?
+  - [Q] Het kanaal: besloten is het portaal als officiële bevestiging, met een kennisgeving per
+    e-mail binnen 48 klokuren (R-VB1, vraag 3), maar nog niet gebouwd. Dat wacht op een plan en een
+    ADR voor berichten en het mailkanaal (GC-051 in `wacht-op-plan/`).
   - [Q] Wat het persoonlijk plan inhoudt (lid 2 verwijst naar de onderwerpen van lid 4); de uitleg
     noemt het nu alleen.
-- Golden cases: nog geen. [P] Voorstel: een case met een melding op 2026-11-07 (einde schuift, GC-002)
-  en de drie onderdelen van de bevestiging.
+- Golden cases: GC-027
 - Code: `apps/api/src/wmo-melding/domain/ontvangstbevestiging.ts`; in het antwoord van
   `POST /portaal/meldingen` (`melding-indienen.ts`)

@@ -2,6 +2,7 @@ import type { GemeenteId } from '../../gemeente/gemeente.js';
 import type { Bsn, GegevensZonderBsn } from '../../personen/domain/koppelen.js';
 import type { Doel } from '../domain/doel.js';
 import type { Kalenderdatum } from '../domain/kalenderdatum.js';
+import { meldingsdatumUit } from '../domain/meldingsdatum.js';
 import { bevestigOntvangst, type Ontvangstbevestiging } from '../domain/ontvangstbevestiging.js';
 import { toetsDoel } from '../domain/rol-doel.js';
 import type { PersoonKoppelen } from './persoon-koppelen.js';
@@ -65,7 +66,8 @@ export class MeldingIndienen {
     private readonly transacties: Transacties,
     private readonly koppelen: PersoonKoppelen,
     private readonly nieuwId: () => string,
-    private readonly vandaag: () => Kalenderdatum,
+    /** Het tijdstip van ontvangst, ISO met tijdzone; de meldingsdatum volgt eruit (R-001, B4). */
+    private readonly nu: () => string,
     /** [P] Een melding uit het portaal komt bij het standaardteam; verdelen is stap 3 (ADR-0020). */
     private readonly team: string,
   ) {}
@@ -76,12 +78,13 @@ export class MeldingIndienen {
     if (melding.voor === 'ander' && 'bsn' in melding.cliënt && melding.cliënt.bsn === inwoner.bsn) {
       throw new NamensZichzelf();
     }
-    const meldingsdatum = this.vandaag();
+    const ontvangenOp = this.nu();
+    const meldingsdatum = meldingsdatumUit(ontvangenOp);
     const { gemeente } = inwoner;
 
     return metNieuwePoging(this.transacties, gemeente, async (opslag) => {
       const id = this.nieuwId();
-      await opslag.voegMeldingToe({ id, meldingsdatum, team: this.team, hulpvraag: invoer.hulpvraag });
+      await opslag.voegMeldingToe({ id, meldingsdatum, ontvangenOp, team: this.team, hulpvraag: invoer.hulpvraag });
       const melder = await this.koppelen.koppel(
         gemeente,
         opslag,

@@ -32,11 +32,11 @@ Gecontroleerd op 2026-10-21 (woensdag). Alles in eigen woorden.
 - Art. 2:10 lid 1: zet het bestuursorgaan een bericht in een systeem waar de geadresseerde bij kan, dan krijgt die binnen 48 uur een elektronische kennisgeving, tenzij hij die niet wil. (Nieuw in het register; gebruikt in GC-027.)
 - Art. 2:19 onder b: zo'n bericht geldt als verzonden op het moment dat het voor de geadresseerde toegankelijk wordt. (Nieuw.)
 - Art. 2:20: een bericht aan het bestuursorgaan is ontvangen zodra het zijn systeem of een aangewezen systeem bereikt, of op een andere manier elektronisch toegankelijk wordt. (Ongewijzigd.)
-- Art. 2:25: gebruikt het bestuursorgaan zo'n systeem, dan moet het zelf kunnen bewijzen wanneer berichten zijn ontvangen en verzonden. (Nieuw; onderbouwt dat het exacte ontvangsttijdstip bewaard moet blijven, GC-038.)
+- Art. 2:25: gebruikt het bestuursorgaan zo'n systeem, dan moet het zelf kunnen bewijzen wanneer berichten zijn ontvangen en verzonden. (Nieuw; onderbouwt dat het exacte ontvangsttijdstip bewaard moet blijven, GC-050.)
 
 ### B-008: Memorie van toelichting Wmo 2015, Kamerstukken II 2013/14, 33 841, nr. 3
 - URL: https://zoek.officielebekendmakingen.nl/kst-33841-3.html
-- Aanvulling op paragraaf 3.4, eerste alinea: de gemeente bevestigt de ontvangst van de melding en legt het tijdstip van de melding vast. (Gebruikt in GC-038 en vraag 7.)
+- Aanvulling op paragraaf 3.4, eerste alinea: de gemeente bevestigt de ontvangst van de melding en legt het tijdstip van de melding vast. (Gebruikt in GC-050 en vraag 7.)
 - Tweede alinea, ongewijzigd: wie alleen naar een algemene voorziening informeert, geeft geen aanleiding tot onderzoek.
 
 ### B-001: Wet maatschappelijke ondersteuning 2015

@@ -1,0 +1,188 @@
+import 'reflect-metadata';
+import { randomUUID } from 'node:crypto';
+import type { INestApplication } from '@nestjs/common';
+import { Test } from '@nestjs/testing';
+import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { AppModule } from '../app.module.js';
+import { pasInstellingenToe } from '../app-instellingen.js';
+import { leesBeheerConfiguratie, leesConfiguratie } from '../gemeente/configuratie.js';
+import { type GemeenteId, parseGemeente } from '../gemeente/gemeente.js';
+import { GemeenteDatabases, maakPostgresDatabase } from '../gemeente/gemeente-databases.js';
+import { meldAan, type TestGebruiker } from '../testhulp/keycloak.testhulp.js';
+
+// Het concept van het verslag tegen de echte Keycloak en database (job omgeving; R-012, ADR-0028), met
+// de negatieve tests uit security.md: zonder token, verkeerde rol, zonder toewijzing, andere gemeente.
+// De melding zet de beheerrol klaar; een achtervoegsel per run houdt de test herhaalbaar.
+const run = randomUUID().slice(0, 8);
+const id = (naam: string) => `${naam}-${run}`;
+
+const configuratie = leesConfiguratie(process.env);
+const beheer = leesBeheerConfiguratie(process.env);
+const toegestaan = configuratie.gemeenten.map((g) => g.gemeente);
+const vlietdorp: GemeenteId = parseGemeente('vlietdorp', toegestaan);
+const heuvelstad: GemeenteId = parseGemeente('heuvelstad', toegestaan);
+
+let databases: GemeenteDatabases;
+let gebruikers: Record<string, TestGebruiker>;
+let app: INestApplication;
+let basis: string;
+const sub = (gebruiker: string) => gebruikers[gebruiker]?.id ?? '';
+
+beforeAll(async () => {
+  gebruikers = await meldAan([
+    ['vlietdorp', 'fatima'],
+    ['vlietdorp', 'daan'],
+    ['vlietdorp', 'sam'],
+    ['heuvelstad', 'iris'],
+  ]);
+  databases = new GemeenteDatabases(configuratie);
+  const verbinding = configuratie.gemeenten.find((g) => g.gemeente === vlietdorp);
+  if (!verbinding) throw new Error('Geen verbinding voor vlietdorp');
+  const vd = maakPostgresDatabase({
+    host: configuratie.host,
+    poort: configuratie.poort,
+    database: verbinding.database,
+    gebruiker: beheer.gebruiker,
+    wachtwoord: beheer.wachtwoord,
+  });
+  try {
+    await vd
+      .insertInto('melding')
+      .values({
+        id: id('M-1'),
+        meldingsdatum: '2026-09-28',
+        toegewezen_aan: sub('fatima'),
+        team: 'standaard',
+        status: 'in behandeling',
+        hulpvraag: 'Synthetisch: hulp bij het huishouden',
+      })
+      .execute();
+  } finally {
+    await vd.destroy();
+  }
+
+  const module = await Test.createTestingModule({ imports: [AppModule] }).compile();
+  app = module.createNestApplication({ logger: false });
+  pasInstellingenToe(app);
+  await app.listen(0, '127.0.0.1');
+  basis = await app.getUrl();
+});
+
+afterAll(async () => {
+  await app?.close();
+  await databases?.onModuleDestroy();
+});
+
+const vraag = (pad: string, gebruiker?: string, body?: unknown) =>
+  fetch(`${basis}${pad}`, {
+    method: body === undefined ? 'GET' : 'PUT',
+    headers: {
+      ...(gebruiker ? { authorization: `Bearer ${gebruikers[gebruiker]?.token ?? ''}` } : {}),
+      ...(body === undefined ? {} : { 'content-type': 'application/json' }),
+    },
+    ...(body === undefined ? {} : { body: JSON.stringify(body) }),
+  });
+const pad = () => `/meldingen/${id('M-1')}/verslag`;
+const auditVan = (gemeente: GemeenteId, actor: string) =>
+  databases
+    .voor(gemeente)
+    .selectFrom('audit')
+    .select(['handeling', 'objecttype', 'doel'])
+    .where('actor', '=', actor)
+    .where('tijdstip', '>', new Date(Date.now() - 600_000))
+    .orderBy('id')
+    .execute();
+
+interface Concept {
+  verslag: string | null;
+  onderwerpen: { letter: string; wettekst: string; inhoud: string | null; nietVanToepassingReden: string | null }[];
+}
+
+describe('het concept van het verslag (R-012, ADR-0028)', () => {
+  it('zonder token 401; een inwoner 403', async () => {
+    expect((await vraag(pad())).status).toBe(401);
+    expect((await vraag(pad(), 'sam')).status).toBe(403);
+  });
+
+  it('een consulent zonder toewijzing: 404, met een auditregel op de melding', async () => {
+    expect((await vraag(pad(), 'daan')).status).toBe(404);
+    expect((await vraag(pad(), 'daan', { onderwerpen: [] })).status).toBe(404);
+    const regels = (await auditVan(vlietdorp, sub('daan'))).map((r) => [r.handeling, r.objecttype]);
+    expect(regels).toEqual(
+      expect.arrayContaining([
+        ['raadplegen geweigerd', 'melding'],
+        ['verslag bijwerken geweigerd', 'melding'],
+      ]),
+    );
+  });
+
+  it('een consulent van een andere gemeente: 404, de regel in de eigen gemeente', async () => {
+    expect((await vraag(pad(), 'iris')).status).toBe(404);
+    expect((await auditVan(heuvelstad, sub('iris'))).map((r) => r.handeling)).toContain('raadplegen geweigerd');
+  });
+
+  it('nog geen verslag: de zeven onderwerpen, leeg, zonder auditregel', async () => {
+    const antwoord = await vraag(pad(), 'fatima');
+
+    expect(antwoord.status).toBe(200);
+    const concept = (await antwoord.json()) as Concept;
+    expect(concept.verslag).toBeNull();
+    expect(concept.onderwerpen.map((o) => o.letter)).toEqual(['a', 'b', 'c', 'd', 'e', 'f', 'g']);
+    expect(await auditVan(vlietdorp, sub('fatima'))).toEqual([]);
+  });
+
+  it('een invoerfout: 422, geen verslag, een auditregel; een onbekend veld: 400', async () => {
+    expect((await vraag(pad(), 'fatima', { onderwerpen: [{ letter: 'h', inhoud: 'x' }] })).status).toBe(422);
+    expect((await vraag(pad(), 'fatima', { onderwerpen: [], extra: 1 })).status).toBe(400);
+    const verslagen = await databases
+      .voor(vlietdorp)
+      .selectFrom('verslag')
+      .select('id')
+      .where('melding', '=', id('M-1'))
+      .execute();
+    expect(verslagen).toEqual([]);
+    expect((await auditVan(vlietdorp, sub('fatima'))).map((r) => r.handeling)).toEqual(['verslag bijwerken geweigerd']);
+  });
+
+  it('fatima werkt het concept bij en leest het terug, met een auditregel per keer', async () => {
+    const eerste = await vraag(pad(), 'fatima', {
+      onderwerpen: [
+        { letter: 'a', inhoud: 'Synthetisch: woont alleen', herkomst: 'gesprek 2026-10-19' },
+        { letter: 'd', nietVanToepassing: { reden: 'Geen mantelzorger' } },
+      ],
+    });
+    expect(eerste.status).toBe(200);
+    const tweede = await vraag(pad(), 'fatima', { onderwerpen: [{ letter: 'b', inhoud: 'Synthetisch' }] });
+    const concept = (await tweede.json()) as Concept;
+
+    expect(concept.verslag).not.toBeNull();
+    const per = Object.fromEntries(concept.onderwerpen.map((o) => [o.letter, o]));
+    expect(per['a']?.inhoud).toBeNull();
+    expect(per['b']?.inhoud).toBe('Synthetisch');
+    const gelezen = (await (await vraag(pad(), 'fatima')).json()) as Concept;
+    expect(gelezen.onderwerpen).toEqual(concept.onderwerpen);
+    const rijen = await databases
+      .voor(vlietdorp)
+      .selectFrom('conceptonderwerp')
+      .select('letter')
+      .where('verslag', '=', concept.verslag ?? '')
+      .execute();
+    expect(rijen).toHaveLength(7);
+    expect((await auditVan(vlietdorp, sub('fatima'))).map((r) => [r.handeling, r.objecttype, r.doel])).toEqual([
+      ['verslag bijwerken geweigerd', 'melding', 'onderzoek'],
+      ['verslag bijwerken', 'verslag', 'onderzoek'],
+      ['verslag bijwerken', 'verslag', 'onderzoek'],
+      ['raadplegen', 'verslag', 'onderzoek'],
+    ]);
+  });
+
+  it('melding inzien geeft de hulpvraag; het onderzoek is nog niet uitgevoerd', async () => {
+    const antwoord = await vraag(`/meldingen/${id('M-1')}`, 'fatima');
+
+    expect(antwoord.status).toBe(200);
+    expect(await antwoord.json()).toMatchObject({
+      hulpvraag: 'Synthetisch: hulp bij het huishouden',
+      onderzoek: { uitgevoerdOp: null, dag: null, binnenTermijn: null },
+    });
+  });
+});

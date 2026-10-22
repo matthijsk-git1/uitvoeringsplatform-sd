@@ -1,6 +1,13 @@
 import type { Doel } from '../domain/doel.js';
 import type { Kalenderdatum } from '../domain/kalenderdatum.js';
-import { type AuditSchrijver, type MeldingenLezer, type Medewerker, magBehandelen } from './poorten.js';
+import { type OnderzoekUitgevoerd, onderzoekUitgevoerd } from '../domain/verslag.js';
+import {
+  type AuditSchrijver,
+  type MeldingenLezer,
+  type MeldingInhoudLezer,
+  type Medewerker,
+  magBehandelen,
+} from './poorten.js';
 import { regelVoor, type WerkvoorraadRegel } from './werkvoorraad-regel.js';
 
 /**
@@ -16,19 +23,26 @@ export class MeldingNietGevonden extends Error {
 
 const DOEL: Doel = 'onderzoek';
 
+/**
+ * Een melding zoals de consulent hem inziet en het gesprek voorbereidt (GC-052, D-R01): de regel uit de
+ * werkvoorraad, met de hulpvraag en of het onderzoek is uitgevoerd (R-013). Niets van andere meldingen.
+ */
+export interface MeldingDetail extends WerkvoorraadRegel {
+  readonly hulpvraag: string | null;
+  readonly onderzoek: OnderzoekUitgevoerd;
+}
+
 /** Eén melding inzien: alleen met de rol consulent en als die melding aan jou is toegewezen. Elke poging wordt geaudit. */
 export class MeldingInzien {
   constructor(
     private readonly lezer: MeldingenLezer,
     private readonly audit: AuditSchrijver,
     private readonly vandaag: () => Kalenderdatum,
+    /** De inhoud; alleen gelezen als de toegang klopt. */
+    private readonly inhoud: MeldingInhoudLezer,
   ) {}
 
-  async inzien(
-    medewerker: Medewerker,
-    id: string,
-    peildatum: Kalenderdatum = this.vandaag(),
-  ): Promise<WerkvoorraadRegel> {
+  async inzien(medewerker: Medewerker, id: string, peildatum: Kalenderdatum = this.vandaag()): Promise<MeldingDetail> {
     const melding = await this.lezer.haal(medewerker.gemeente, id);
     const toegestaan = magBehandelen(medewerker, melding, DOEL);
 
@@ -42,6 +56,8 @@ export class MeldingInzien {
     });
 
     if (!toegestaan) throw new MeldingNietGevonden();
-    return regelVoor(melding, peildatum);
+    const regel = regelVoor(melding, peildatum);
+    const { hulpvraag, eersteVerstrekking } = await this.inhoud.inhoud(medewerker.gemeente, id);
+    return { ...regel, hulpvraag, onderzoek: onderzoekUitgevoerd(eersteVerstrekking, regel.einddatum) };
   }
 }

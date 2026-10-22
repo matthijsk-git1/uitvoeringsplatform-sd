@@ -9,8 +9,9 @@ import { MeldingNietGevonden } from './melding-inzien.js';
 import type { AuditSchrijver } from './poorten.js';
 import type { Betrokkenheidsrol } from './zaakopslag.js';
 
-// R-007: de inhoud van een melding en het verslag ziet in het portaal alleen de cliënt (ADR-0024 P3,
-// P6). Doel `eigen zaak volgen` (B-001, art. 5.3.2). De melder namens krijgt 404 en een auditregel.
+// R-007: de inhoud van een melding ziet in het portaal alleen de cliënt (ADR-0024 P3, P6). Doel
+// `eigen zaak volgen` (B-001, art. 5.3.2). De melder namens krijgt 404 en een auditregel. Het verslag
+// staat hier niet in: dat krijgt een eigen route, alleen met verstrekte versies (ADR-0028).
 
 /** De onderzoekstermijn zoals de inwoner hem ziet (R-001). */
 export interface TermijnVoorDeInwoner {
@@ -27,7 +28,6 @@ export interface EigenZaak {
   readonly status: string;
   readonly onderzoekstermijn: TermijnVoorDeInwoner;
   readonly hulpvraag: string | null;
-  readonly verslagen: readonly string[];
 }
 
 /** Vaste velden; een test bewaakt dat er geen bij komt (P6). */
@@ -37,7 +37,6 @@ export const EIGEN_ZAAK_VELDEN = [
   'status',
   'onderzoekstermijn',
   'hulpvraag',
-  'verslagen',
 ] as const satisfies readonly (keyof EigenZaak)[];
 
 /** Een regel in de lijst van eigen meldingen (P3 Mijn zaak), zonder hulpvraag of verslag. */
@@ -107,7 +106,6 @@ export class EigenZaakInzien {
       status: zaak.status,
       onderzoekstermijn: termijn(zaak.meldingsdatum),
       hulpvraag: zaak.hulpvraag,
-      verslagen: zaak.verslagen,
     };
   }
 }

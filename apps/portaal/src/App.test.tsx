@@ -249,7 +249,7 @@ describe('mijn zaken (P3)', () => {
     expect(await screen.findByText('U heeft nog geen meldingen.')).toBeTruthy();
   });
 
-  it('één melding: status, termijn met uitleg, hulpvraag en het verslag', async () => {
+  it('één melding: status, termijn met uitleg en hulpvraag; geen verslagtekst (ADR-0028)', async () => {
     window.history.replaceState({}, '', '/meldingen/M-1');
     routes['GET /api/portaal/meldingen/M-1'] = () => ({
       status: 200,
@@ -262,7 +262,6 @@ describe('mijn zaken (P3)', () => {
           uitleg: 'Het onderzoek moet uiterlijk op 1 december 2026 klaar zijn.',
         },
         hulpvraag: 'Synthetische hulpvraag',
-        verslagen: ['VERSLAG-1: synthetisch verslag'],
       },
     });
     render(<App />);
@@ -270,7 +269,7 @@ describe('mijn zaken (P3)', () => {
     expect(await screen.findByRole('heading', { name: 'Melding van 20 oktober 2026' })).toBeTruthy();
     expect(screen.getByText('Het onderzoek moet uiterlijk op 1 december 2026 klaar zijn.')).toBeTruthy();
     expect(screen.getByText('Synthetische hulpvraag')).toBeTruthy();
-    expect(screen.getByText('VERSLAG-1: synthetisch verslag')).toBeTruthy();
+    expect(screen.queryByRole('heading', { name: 'Verslag' })).toBeNull();
   });
 
   it('een melding die niet van u is of niet bestaat: niet gevonden', async () => {

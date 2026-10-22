@@ -1,0 +1,134 @@
+import type { AuditRegel } from '../../audit/audittrail.js';
+import type { Doel } from '../domain/doel.js';
+import { type Letter, ONDERWERPEN, type Onderwerp, type OnderwerpInvoer, toetsConcept } from '../domain/verslag.js';
+import { OngeldigeInvoer } from './melding-herverdelen.js';
+import { MeldingNietGevonden } from './melding-inzien.js';
+import { magBehandelen, type Medewerker } from './poorten.js';
+import type { OpgeslagenConcept, Verslagopslag, Verslagtransacties } from './verslagopslag.js';
+
+// R-012 Het concept van het verslag (docs/context/wmo-melding/regels.md; besluiten-briefing-d.md punt 19;
+// ADR-0028). Alleen de consulent aan wie de melding is toegewezen (T3), met doel `onderzoek`.
+// - Lezen is een raadpleging: auditregel `raadplegen` met objecttype `verslag`. Is er nog geen verslag,
+//   dan ziet de consulent alleen de zeven lege onderwerpen met de wettekst: geen persoonsgegevens, dus
+//   geen auditregel.
+// - Bijwerken vervangt het hele concept: een onderwerp dat niet wordt meegestuurd, wordt leeg. Eén
+//   auditregel `verslag bijwerken` per keer opslaan, niet per onderwerp.
+// - Weigeren (ADR-0020; besluiten-briefing-c.md punt 9): geen toegang `404`, een invoerfout `422`; beide
+//   met een auditregel `raadplegen geweigerd` of `verslag bijwerken geweigerd` op de melding, want het
+//   verslag hoort het antwoord niet te verraden.
+
+const DOEL: Doel = 'onderzoek';
+
+/** Een onderwerp zoals de consulent het ziet: met de letter en de wettekst als uitleg. */
+export interface ConceptOnderwerp extends Onderwerp {
+  readonly wettekst: string;
+}
+
+export interface ConceptVoorDeConsulent {
+  readonly melding: string;
+  /** null als er nog geen verslag is. */
+  readonly verslag: string | null;
+  readonly bijgewerkt: string | null;
+  readonly onderwerpen: readonly ConceptOnderwerp[];
+}
+
+function alleZeven(melding: string, opgeslagen: OpgeslagenConcept | undefined): ConceptVoorDeConsulent {
+  const per = new Map<Letter, Onderwerp>((opgeslagen?.onderwerpen ?? []).map((o) => [o.letter, o]));
+  return {
+    melding,
+    verslag: opgeslagen?.verslag ?? null,
+    bijgewerkt: opgeslagen?.bijgewerkt ?? null,
+    onderwerpen: ONDERWERPEN.map(({ letter, wettekst }) => ({
+      letter,
+      wettekst,
+      inhoud: per.get(letter)?.inhoud ?? null,
+      nietVanToepassingReden: per.get(letter)?.nietVanToepassingReden ?? null,
+      herkomst: per.get(letter)?.herkomst ?? null,
+    })),
+  };
+}
+
+const regel = (medewerker: Medewerker, handeling: string, objecttype: string, objectId: string): AuditRegel => ({
+  actor: medewerker.id,
+  actortype: 'medewerker',
+  handeling,
+  objecttype,
+  objectId,
+  doel: DOEL,
+});
+
+async function magHet(opslag: Verslagopslag, medewerker: Medewerker, melding: string): Promise<boolean> {
+  return magBehandelen(medewerker, await opslag.haalMelding(melding), DOEL);
+}
+
+export class ConceptInzien {
+  constructor(private readonly transacties: Verslagtransacties) {}
+
+  async inzien(medewerker: Medewerker, melding: string): Promise<ConceptVoorDeConsulent> {
+    const uitkomst = await this.transacties.binnen(medewerker.gemeente, async (opslag) => {
+      if (!(await magHet(opslag, medewerker, melding))) {
+        await opslag.schrijfAudit(regel(medewerker, 'raadplegen geweigerd', 'melding', melding));
+        return undefined;
+      }
+      const verslag = await opslag.verslagVan(melding);
+      if (verslag === undefined) return alleZeven(melding, undefined);
+      await opslag.schrijfAudit(regel(medewerker, 'raadplegen', 'verslag', verslag));
+      return alleZeven(melding, await opslag.concept(verslag));
+    });
+    if (uitkomst === undefined) throw new MeldingNietGevonden();
+    return uitkomst;
+  }
+}
+
+export class ConceptBijwerken {
+  constructor(
+    private readonly transacties: Verslagtransacties,
+    /** Het tijdstip van nu, ISO met tijdzone. */
+    private readonly nu: () => string,
+    private readonly nieuwId: () => string,
+  ) {}
+
+  async bijwerken(
+    medewerker: Medewerker,
+    melding: string,
+    invoer: readonly OnderwerpInvoer[],
+  ): Promise<ConceptVoorDeConsulent> {
+    const tijdstip = this.nu();
+    const uitkomst = await this.transacties.binnen(
+      medewerker.gemeente,
+      async (opslag): Promise<ConceptVoorDeConsulent | 'niet gevonden' | OngeldigeInvoer> => {
+        const weiger = async <T>(weigering: T): Promise<T> => {
+          await opslag.schrijfAudit(regel(medewerker, 'verslag bijwerken geweigerd', 'melding', melding));
+          return weigering;
+        };
+        if (!(await magHet(opslag, medewerker, melding))) return weiger('niet gevonden' as const);
+        const toets = toetsConcept(invoer);
+        if (!toets.geldig) return weiger(new OngeldigeInvoer(toets.fout));
+
+        const verslag = await opslag.maakVerslag(this.nieuwId(), melding);
+        const zeven = alleZeven(melding, {
+          verslag,
+          bijgewerkt: tijdstip,
+          bijgewerktDoor: medewerker.id,
+          onderwerpen: toets.onderwerpen,
+        });
+        await opslag.bewaarConcept(
+          verslag,
+          tijdstip,
+          medewerker.id,
+          zeven.onderwerpen.map(({ letter, inhoud, nietVanToepassingReden, herkomst }) => ({
+            letter,
+            inhoud,
+            nietVanToepassingReden,
+            herkomst,
+          })),
+        );
+        await opslag.schrijfAudit(regel(medewerker, 'verslag bijwerken', 'verslag', verslag));
+        return zeven;
+      },
+    );
+    if (uitkomst === 'niet gevonden') throw new MeldingNietGevonden();
+    if (uitkomst instanceof OngeldigeInvoer) throw uitkomst;
+    return uitkomst;
+  }
+}

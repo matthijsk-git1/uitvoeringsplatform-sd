@@ -57,14 +57,18 @@ function opzet(personen: NieuwePersoon[], ids: string[]) {
   const opslag = new GeheugenZaakopslag();
   opslag.personen = [...personen];
   const volgende = volgnummers(...ids);
+  /** Wat na de transactie werd aangeroepen (verdelen, ADR-0027), met wat er toen al vastlag. */
+  const naOntvangst: { gemeente: GemeenteId; melding: string; vastgelegd: boolean }[] = [];
   const melden = new MeldingIndienen(
     opslag,
     new PersoonKoppelen(new GesimuleerdeBrp({}), volgende),
     volgende,
     () => testtijdstip,
     'standaard',
+    async (gemeente, melding) =>
+      void naOntvangst.push({ gemeente, melding, vastgelegd: opslag.meldingen.some((m) => m.id === melding) }),
   );
-  return { opslag, melden };
+  return { opslag, melden, naOntvangst };
 }
 
 let log: string[] = [];
@@ -218,7 +222,7 @@ describe('melden in het portaal (golden cases GC-023, GC-024 en GC-026)', () => 
   });
 
   it('mislukt het koppelen, dan blijft er geen melding zonder cliënt staan (één transactie)', async () => {
-    const { opslag, melden } = opzet([], ['M-1', 'P-1', 'DIGID-1', 'BRP-1']);
+    const { opslag, melden, naOntvangst } = opzet([], ['M-1', 'P-1', 'DIGID-1', 'BRP-1']);
 
     // De BRP kent het BSN uit DigiD niet: een fout, en alles wordt teruggedraaid.
     await expect(
@@ -226,6 +230,16 @@ describe('melden in het portaal (golden cases GC-023, GC-024 en GC-026)', () => 
     ).rejects.toThrow();
     expect(opslag.meldingen).toEqual([]);
     expect(opslag.audit).toEqual([]);
+    expect(naOntvangst).toEqual([]);
+  });
+
+  it('na de transactie verdeelt het systeem de vastgelegde melding (R-009, ADR-0027)', async () => {
+    const p1 = persoon('P-1', BSN['BSN-A'], 'DIGID-1', ['Sam', 'Jansen']);
+    const { melden, naOntvangst } = opzet([p1], ['M-1', 'DIGID-2']);
+
+    await melden.indienen(inwoner(BSN['BSN-A']), { melding: { voor: 'zichzelf' }, hulpvraag: 'x' });
+
+    expect(naOntvangst).toEqual([{ gemeente: 'vlietdorp', melding: 'M-1', vastgelegd: true }]);
   });
 });
 

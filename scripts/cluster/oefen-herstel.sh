@@ -120,6 +120,8 @@ echo "   ok: andere gemeenten ongemoeid"
 
 # De auditregels van de oefening blijven staan (append-only); alleen het merkteken gaat weg.
 sql "gemeente_$gemeente" "delete from betrokkenheid where melding = '$merkteken';
+  delete from toewijzing where melding = '$merkteken';
+  delete from signaal where melding = '$merkteken';
   delete from melding where id = '$merkteken';
   delete from persoon where id = '$merkteken-P';
   delete from herkomst where id = '$merkteken-H'" >/dev/null

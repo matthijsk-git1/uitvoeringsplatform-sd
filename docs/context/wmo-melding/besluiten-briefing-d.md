@@ -177,7 +177,8 @@ De cases heten GC-052 t/m GC-069; dat was D-1 t/m D-18, in dezelfde volgorde. Ze
 | --- | --- | --- | --- |
 | D1a | GC-052, GC-053 | Voorbereiden; het model van het verslag; het concept voor de consulent | ADR-0028 |
 | D1b | GC-054 t/m GC-056, GC-063 t/m GC-066 | Instemming met het portaal (punt 18), verstrekken, de termijn, het verslag in het portaal (punt 13) | D1a |
-| D2 | GC-057 t/m GC-062 | Reageren, correctie vragen en afhandelen; open taken gaan mee (punt 16) | D1b |
+| D2a | GC-057, GC-062 | Reageren; aanvragen mogelijk (punt 20) | D1b; ADR-0029 |
+| D2b | GC-058 t/m GC-061 | Correctie vragen, corrigeren en afhandelen; open taken gaan mee (punt 16) | D2a |
 | D4 | GC-067 t/m GC-069 | Documenten en werkaantekeningen | ADR over de opslag van documenten; de toets uit punt 6 |
 
 D3 (het verslag in het portaal) is opgegaan in D1b: verstrekken is beschikbaar stellen in het
@@ -211,3 +212,17 @@ portaal, dus zonder de portaalroute zou een verslag verstrekt heten dat de inwon
     de scenario's.
 - [Q] De termijnstatus in de werkvoorraad (R-002) houdt nog geen rekening met een uitgevoerd
   onderzoek; hoe dat moet tonen, is een eigen besluit.
+
+## 20. Keuzes voor D2 (besloten 2026-10-22)
+
+- **Taakmodel:** een open taak hoort bij de melding; de eigenaar wordt afgeleid uit de toewijzing van
+  dat moment, zodat open taken vanzelf meegaan bij herverdelen en overdragen (punt 16). Afhandelen is
+  een eigen rij; statussen worden afgeleid (ADR-0029).
+- **Reactie:** een tweede reactie op dezelfde versie is een nieuwe rij; de laatste telt. Zo kan de
+  inwoner van gedachten veranderen zonder dat er iets verloren gaat.
+- **Nieuwe versie:** alleen door een correctieverzoek te verwerken (GC-059). [Q] Een correctie op
+  initiatief van de consulent, zonder verzoek, is een eigen besluit.
+- **Aanvragen mogelijk:** "mijn zaak" toont of de inwoner kan aanvragen: zodra het onderzoek is
+  uitgevoerd, of als de onderzoekstermijn voorbij is (B-001 art. 2.3.2 lid 9; GC-062). De aanvraag zelf
+  hoort bij briefing E.
+- **Bouw in twee delen:** D2a reageren (GC-057, GC-062); D2b correctie (GC-058 t/m GC-061).

@@ -1,4 +1,4 @@
-import { type Kalenderdatum, jaar, kalenderdatum, weekdag } from './kalenderdatum.js';
+import { type Kalenderdatum, jaar, kalenderdatum, plusDagen, weekdag } from './kalenderdatum.js';
 
 // Feestdagen voor de Algemene termijnenwet (R-001, besluit B2). Gelijk aan de tabel in
 // docs/context/wmo-melding/feestdagen.md; een test bewaakt dat. Wijzig tabel en code samen.
@@ -68,4 +68,13 @@ export function geenWerkdagVolgensAtw(datum: Kalenderdatum): GeenWerkdag | null 
   }
   const feestdag = FEESTDAGEN.get(datum);
   return feestdag ? { soort: 'feestdag', naam: feestdag.naam } : null;
+}
+
+/** Atw art. 1 lid 1: de datum zelf, of de eerstvolgende dag die geen zaterdag, zondag of feestdag is. */
+export function eersteWerkdagVanaf(datum: Kalenderdatum): Kalenderdatum {
+  let dag = datum;
+  while (geenWerkdagVolgensAtw(dag) !== null) {
+    dag = plusDagen(dag, 1);
+  }
+  return dag;
 }

@@ -325,3 +325,62 @@ zaak volgen`). Wie nog geen persoon is, krijgt een lege lijst zonder auditregel.
 - Code: `apps/api/src/wmo-melding/domain/herverdelen.ts`; de use cases `melding-herverdelen.ts` en
   `werk-overdragen.ts`; de routes `POST /meldingen/:id/herverdelen` en `POST /teams/:team/overdragen`
   in `werkvoorraad.controller.ts`; migratie `0009-taak-overdracht.ts`
+
+## R-011 Voorbereiden: alleen de eigen melding (voorlopig)
+
+- Bron: toegang alleen via de toewijzing: T3, ADR-0015, ADR-0020 [F]. Wat de consulent ziet: eigen
+  productregel [P], `besluiten-briefing-d.md` punt 14 (D-R01). Dat consulenten in de praktijk eerdere
+  dossiers lezen (I-009), is praktijk, geen grondslag.
+- Geldig: vanaf 2026-10-22; productregel, geen wettelijke ingangsdatum.
+- Regel:
+  - Wie een melding inziet om het gesprek voor te bereiden, ziet die melding met de hulpvraag, en niets
+    van andere meldingen, ook niet van dezelfde inwoner. Een andere melding opvragen is `404` met een
+    auditregel `raadplegen geweigerd`, zoals elke weigering op een melding (ADR-0020).
+  - De hulpvraag wordt pas gelezen als de toegang klopt.
+- Golden cases: GC-052, GC-053
+- Code: `apps/api/src/wmo-melding/application/melding-inzien.ts` (`GET /meldingen/:id`)
+
+## R-012 Het concept van het verslag (voorlopig)
+
+- Bron: de zeven onderwerpen van het onderzoek: B-001 art. 2.3.2 lid 4, onderdelen a t/m g [F],
+  letterlijk in `zeven-onderwerpen.md`. Sjabloon, concept en herkomst: eigen productregel [P],
+  `besluiten-briefing-d.md` punt 5 en 19 (D-R02); ADR-0028.
+- Geldig: vanaf 2026-10-22; productregel, geen wettelijke ingangsdatum.
+- Regel:
+  - Alleen de consulent aan wie de melding is toegewezen, leest en werkt het concept bij, met doel
+    `onderzoek` (T3).
+  - Het concept heeft de zeven onderwerpen, elk met de letter en de wettekst als uitleg. Per onderwerp
+    inhoud, of `niet van toepassing` met een reden, nooit beide; een concept mag onvolledig zijn. De
+    herkomst is vrije tekst tot de documenten er zijn (D4). Grenzen [P]: inhoud 10.000, reden 1.000,
+    herkomst 200 tekens.
+  - Bijwerken vervangt het hele concept. Eén auditregel `verslag bijwerken` per keer opslaan; lezen is
+    `raadplegen`; beide met objecttype `verslag`. Zonder verslag ziet de consulent alleen de lege
+    onderwerpen, zonder auditregel.
+  - Weigeren: geen toegang `404`, een invoerfout `422`, beide met een auditregel op de melding
+    (`raadplegen geweigerd` of `verslag bijwerken geweigerd`).
+  - "Mijn zaak" in het portaal toont geen verslagtekst; het verslag krijgt een eigen route met alleen
+    verstrekte versies (bouwstap D1b).
+- Open vragen:
+  - [Q] Mag een concept nog worden bijgewerkt als de melding `afgerond` is? Nu niet apart behandeld.
+- Golden cases: geen eigen case; GC-054 t/m GC-056 bouwen erop (bouwstap D1b).
+- Code: `apps/api/src/wmo-melding/domain/verslag.ts`; de use cases in `verslag-opstellen.ts`; de routes
+  `GET` en `PUT /meldingen/:id/verslag`; migratie `0010-verslag.ts`
+
+## R-013 Onderzoek uitgevoerd (voorlopig)
+
+- Bron: het college voert het onderzoek uit overeenkomstig het tweede tot en met achtste lid, en lid 8
+  is het verstrekken van de schriftelijke weergave: B-001 art. 2.3.2 lid 1 en 8 [F]. Een samenvatting
+  van CRvB 2018:1113 (B-029) ondersteunt dat. Verzonden zodra toegankelijk: B-007 art. 2:19 onder b
+  [F]. "Uitgevoerd = verstrekt": eigen productregel [P], `besluiten-briefing-d.md` punt 1; ADR-0028.
+- Geldig: vanaf 2026-10-22; productregel op wettelijke grondslag.
+- Regel:
+  - Het onderzoek is uitgevoerd op het tijdstip waarop de eerste versie van het verslag is verstrekt;
+    de dag is die in Nederlandse tijd (zoals besluit B4). Een latere correctie verandert dat niet.
+  - Binnen de termijn als die dag niet na het einde van de onderzoekstermijn ligt (R-001); onbekend
+    als die einddatum niet te bepalen is.
+  - Afgeleid, niet opgeslagen; de consulent ziet het bij `GET /meldingen/:id`.
+- Open vragen:
+  - [Q] De termijnstatus in de werkvoorraad (R-002) houdt nog geen rekening met een uitgevoerd
+    onderzoek (`besluiten-briefing-d.md` punt 19).
+- Golden cases: GC-063, GC-064 (bouwstap D1b, met verstrekken)
+- Code: `onderzoekUitgevoerd` in `apps/api/src/wmo-melding/domain/verslag.ts`

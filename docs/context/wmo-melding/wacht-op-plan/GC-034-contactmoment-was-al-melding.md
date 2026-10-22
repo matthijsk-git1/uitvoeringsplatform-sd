@@ -12,5 +12,5 @@
   - De melding is vormvrij en kan telefonisch (B-008). Wat P-1 op vrijdag zei, was al een melding van een behoefte aan maatschappelijke ondersteuning. Het label `contactmoment` was een fout; die fout verschuift de meldingsdatum niet. Besluit B4 zegt hetzelfde: telt de dag waarop de melding de gemeente bereikt, niet de dag waarop iemand hem aan een werkproces koppelt.
   - K-1 mag aan P-1 gekoppeld zijn, omdat P-1 zich bekendmaakte (vraag 6). Alleen een anonieme vraag blijft anoniem (GC-033).
   - Verwachting 2 is een rekendatum: de wet zegt niet wat er gebeurt als de inwoner door een fout van de gemeente minder dan zeven dagen had. Het product volgt de wettelijke datum, maar weigert een later plan nooit (vraag 9, R-VB3, zie GC-037). Verwachting 2 is ook het onderscheid met GC-035, waar de plangelegenheid tot 2026-11-30 (maandag) loopt. De onderzoeksdatum is in beide gevallen 2027-01-04 (maandag) en zegt dus niets.
-  - Geen auditverwachting voor `registreren als melding`; dat staat als open punt in `twijfels.md`.
+  - Geen auditverwachting voor `registreren als melding`; dat staat als open punt in `twijfels-briefing-b.md`.
 - Opgesteld door / datum:

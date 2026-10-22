@@ -2,7 +2,8 @@
 
 - Regel: C-R05 (herverdelen), voorlopig
 - Bron: reden verplicht: briefing "Wat al vastligt" en C-R05, eigen productregel [P].
-  Een weigering is altijd `404`, met een auditregel: R-005, ADR-0024 [F]. Geen
+  Een invoerfout is geen weigering van toegang: `422`, als uitzondering op R-005
+  (`besluiten-briefing-c.md`, punt 9) [P]. De auditregel blijft: R-005, ADR-0024 [F]. Geen
   gedeeltelijke wijziging: eigen productregel [P]. Naam `herverdelen geweigerd` naar het
   patroon van K3; doel van een geweigerde poging: Q2 in
   `besluiten-golden-cases-personen.md` [P].
@@ -12,7 +13,7 @@
   toegewezen aan `C-15`. `C-20` is lid van `T-V1` en beschikbaar. Er is geen taak
   voor `M-1`. `TL-1` herverdeelt `M-1` naar `C-20` zonder reden.
 - Verwacht:
-  - het antwoord is `404`;
+  - het antwoord is `422`, zonder gegevens van `M-1` of `P-1`;
   - `M-1` is nog toegewezen aan `C-15`, en aan niemand anders;
   - `M-1` ligt nog bij `T-V1` en heeft nog status `in behandeling`;
   - er is geen taak voor `M-1`;
@@ -22,12 +23,11 @@
   - er komt geen regel met handeling `herverdelen` bij.
 - Toelichting:
   - Gekozen optie bij open vraag 3: zie GC-044. Zonder reden geen herverdeling.
-  - De `404` volgt letterlijk R-005: elke weigering is `404`. Ik twijfel of dat hier
-    de bedoeling is. De teamleider ziet `M-1` al in de teamwerkvoorraad (T4); `404`
-    verbergt hier dus niets, en de gebruiker hoort niet wat er mis is. Mijn advies is
-    onderscheid te maken tussen "je mag dit niet" (`404`) en "je invoer klopt niet"
-    (bijvoorbeeld `422`, zonder persoonsgegevens in de foutmelding). Zie Besluiten,
-    punt 9. Tot dat besluit volgt de case R-005.
+  - `422` en geen `404`: een invoerfout is geen weigering van toegang
+    (`besluiten-briefing-c.md`, punt 9). De teamleider ziet `M-1` al in de
+    teamwerkvoorraad (T4); `404` zou hier niets verbergen, en de gebruiker hoort zo wat
+    er mis is. "Je mag dit niet" blijft `404` (GC-046, GC-049). De auditregel
+    `herverdelen geweigerd` blijft.
   - Er is al een precedent voor dat onderscheid: oppakken van een `afgerond`e melding
     geeft een conflict en geen `404`, omdat de consulent wel toegang heeft (S4 in
     `besluiten-statusmodel.md`). Ook die poging krijgt een regel `oppakken geweigerd`.

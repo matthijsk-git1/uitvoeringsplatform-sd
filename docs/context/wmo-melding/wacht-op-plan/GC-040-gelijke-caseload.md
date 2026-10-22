@@ -13,6 +13,9 @@
   - `M-4`, status `afgerond`, toegewezen aan `C-15`;
   - `M-3`, status `in behandeling`, toegewezen aan `C-20`.
 
+  De laatste toewijzing aan `C-15` was op 2026-11-09 (maandag) om 10:00 (`M-2`), die
+  aan `C-20` op 2026-11-12 (donderdag) om 10:00 (`M-3`).
+
   Op de peildatum voert het systeem verdeelregel `VR-H1`, versie 1, één keer uit voor
   `M-1`.
 - Verwacht:
@@ -25,12 +28,9 @@
 - Toelichting:
   - Berekening: `C-15` heeft `M-2` = 1; `M-4` telt niet mee, want die is `afgerond`.
     `C-20` heeft `M-3` = 1. Gelijke stand.
-  - Gekozen optie bij open vraag 1 [P]: bij gelijke stand wint het laagste numerieke
-    deel van het consulent-ID. 15 < 20, dus `C-15`. Vergelijk het getal, niet de
-    tekst: als tekst zou `C-9` ná `C-15` komen.
+  - Bij gelijke stand wint wie het langst geen toewijzing kreeg; daarna het ID als
+    tekst [P] (`besluiten-briefing-c.md`, punt 2). De laatste toewijzing aan `C-15`
+    (2026-11-09) is ouder dan die aan `C-20` (2026-11-12), dus `C-15`.
   - `M-4` ligt bewust bij `C-15`: telt de software `afgerond` toch mee, dan staat
     `C-15` op 2 en wint `C-20`. De test faalt dan, zoals hij moet.
-  - Nadeel [P]: bij elke gelijke stand wint dezelfde consulent. Voor de walking
-    skeleton gaat voorspelbaarheid voor eerlijkheid; een eerlijker regel staat bij
-    Besluiten, punt 2.
 - Opgesteld door / datum:

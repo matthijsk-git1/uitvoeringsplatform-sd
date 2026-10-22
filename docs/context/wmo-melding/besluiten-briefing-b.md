@@ -9,7 +9,7 @@ Besloten door Matthijs op 2026-10-21 (woensdag). Peildatum: 2026-10-21 (woensdag
 | R-001 (aanvulling) | De zeven dagen voor het persoonlijk plan tellen als de onderzoekstermijn: meldingsdatum is dag 0, de Algemene termijnenwet geldt. De datum heet "einde wettelijke plangelegenheid", niet "uiterste datum". | wet (lezing) | GC-027, GC-028, GC-029, GC-030, GC-034, GC-035, GC-036, GC-037, GC-031, GC-032 |
 | R-001 (aanvulling) | Het exacte ontvangsttijdstip van een melding wordt bewaard en verandert niet door latere handelingen. | eigen productregel [P] | GC-050 |
 | R-005 (aanvulling) | Nieuw doel `melding ontvangen`, voor een medewerker die een melding vastlegt. Grondslag: B-001 art. 2.3.2 lid 1. | eigen productregel [P] | GC-034 |
-| R-VB1 | De ontvangstbevestiging noemt de uiterste onderzoeksdatum, de plangelegenheid ("in elk geval tot en met") en gratis cliëntondersteuning. Ze staat officieel in het portaal; de e-mail is alleen een kennisgeving, binnen 48 klokuren. | eigen productregel [P] binnen B-007 art. 2:8 en 2:10 | GC-027 |
+| R-VB1 | De ontvangstbevestiging noemt de uiterste onderzoeksdatum, de plangelegenheid ("in elk geval tot en met") en gratis cliëntondersteuning. Ze staat officieel in het portaal; de e-mail is alleen een kennisgeving, binnen 48 klokuren. | eigen productregel [P] binnen B-007 art. 2:8 en 2:10 | GC-027, GC-051 |
 | R-VB2 | Een vraag die alleen gaat over een algemene voorziening, is een contactmoment: geen termijn, niet in de werkvoorraad. Een anonieme vraag blijft anoniem; een bekende inwoner mag gekoppeld worden. | eigen productregel [P] | GC-033, GC-034, GC-035 |
 | R-VB3 | Een persoonlijk plan wordt nooit geweigerd, ook niet na de zevende dag. De onderzoekstermijn loopt gewoon door. | eigen productregel [P] | GC-037, GC-034 |
 
@@ -44,3 +44,4 @@ De cases zijn omgenummerd van het voorlopige briefingnummer naar het GC-nummer.
 | GC-036 | B-8 | `GC-036-melding-na-middernacht-utc.md` |
 | GC-037 | B-9 | `GC-037-persoonlijk-plan-na-dag-7.md` |
 | GC-050 | B-7 | `GC-050-melding-zondag-2350-geopend-maandag.md` |
+| GC-051 | B-1, verwachting 8 en 9 | `wacht-op-plan/GC-051-bevestiging-in-portaal-met-kennisgeving-per-e-mail.md` |

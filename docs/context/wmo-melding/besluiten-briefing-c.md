@@ -1,6 +1,8 @@
-# Besluiten voor Matthijs (Briefing C)
+# Besluiten briefing C
 
-Per open vraag de optie die ik in de cases gebruik. Alles hieronder is **eigen
+Besloten door Matthijs op 2026-10-21 (woensdag).
+
+Per open vraag de optie die de cases gebruiken. Alles hieronder is **eigen
 productregel [P]**, tenzij er een bron staat. Regel-ID's zijn voorlopig.
 
 De cases heten nu GC-038 t/m GC-049; dat was C-1 t/m C-12, in dezelfde volgorde.
@@ -21,13 +23,12 @@ De cases heten nu GC-038 t/m GC-049; dat was C-1 t/m C-12, in dezelfde volgorde.
 
 - **Gebruikt:** caseload = meldingen in het eigen team die aan de consulent zijn
   toegewezen en niet `afgerond` zijn, vlak vóór de toewijzing. Alleen beschikbare
-  teamleden doen mee. Laagste caseload wint; bij gelijke stand het laagste numerieke
-  consulent-ID.
+  teamleden doen mee. Laagste caseload wint; bij gelijke stand wint wie het langst geen
+  toewijzing kreeg; daarna het ID als tekst.
 - **Cases:** GC-039, GC-040, GC-042.
-- **Mijn twijfel:** laagste ID is voorspelbaar maar niet eerlijk; bij gelijke stand wint
-  steeds dezelfde. Eerlijker en nog steeds testbaar: "wie het langst geen toewijzing
-  kreeg", met laagste ID als laatste redmiddel. Voor de walking skeleton zou ik laagste
-  ID houden.
+- **Waarom:** laagste ID is voorspelbaar maar niet eerlijk; bij gelijke stand wint
+  steeds dezelfde. "Wie het langst geen toewijzing kreeg" is eerlijker en nog steeds
+  testbaar.
 - **Bewust niet meegewogen:** deeltijd, zwaarte, werk in andere teams.
 
 ## 3. Geen consulent gevonden (C-R03)
@@ -83,16 +84,17 @@ De cases heten nu GC-038 t/m GC-049; dat was C-1 t/m C-12, in dezelfde volgorde.
   teamlidmaatschap, beschikbaarheid en tellingen; nooit de hulpvraag. Dan verwerkt
   verdelen geen gezondheidsgegevens en is AVG art. 9 niet nodig.
 - **Let op:** art. 5.1.1 en AVG art. 6 heb ik niet op de officiële bron kunnen lezen
-  (zie Nieuwe bronnen). Laat dit door privacy of juridische zaken toetsen voordat
+  (zie `bronnen-briefing-c.md`). Laat dit door privacy of juridische zaken toetsen voordat
   `werk verdelen` uit de [Q] gaat.
+- **Besloten:** gebouwd met grondslag als [Q]; toetsing door de privacy officer loopt.
 
-## 9. `404` bij een invoerfout
+## 9. `422` bij een invoerfout
 
-- **Gebruikt:** R-005 letterlijk; ook herverdelen zonder reden geeft `404` (GC-045).
-- **Advies:** maak onderscheid. "Je mag dit niet" blijft `404` (GC-046, GC-049). "Je invoer
-  klopt niet" krijgt een eigen antwoord (bijvoorbeeld `422`), zonder persoonsgegevens.
-  De teamleider ziet de melding al in de werkvoorraad, dus `404` verbergt in GC-045 niets
-  en laat de gebruiker in het ongewisse. Kies je dit, dan verandert alleen GC-045.
+- **Besloten:** `422` bij een invoerfout, zonder persoonsgegevens (GC-045). Een
+  invoerfout is geen weigering van toegang. "Je mag dit niet" blijft `404` (GC-046,
+  GC-049).
+- **Waarom:** de teamleider ziet de melding al in de werkvoorraad, dus `404` verbergt in
+  GC-045 niets en laat de gebruiker in het ongewisse.
 
 ## 10. Mag de teamleider meer zien dan de termijn? (vraag 7)
 

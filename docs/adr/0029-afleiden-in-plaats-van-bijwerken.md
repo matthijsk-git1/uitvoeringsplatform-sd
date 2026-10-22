@@ -1,6 +1,6 @@
 # ADR-0029: Taken, reacties en correcties: afleiden in plaats van bijwerken
 
-- Status: voorgesteld
+- Status: besloten
 - Datum: 2026-10-22
 - Beslisser: Matthijs (bouwplan D2 met de keuzes hieronder akkoord op 2026-10-22; besluiten in
   `docs/context/wmo-melding/besluiten-briefing-d.md`, punt 4, 8, 11, 12, 16 en 20)

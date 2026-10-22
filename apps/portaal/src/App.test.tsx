@@ -70,9 +70,9 @@ const ingediend = {
         'Het onderzoek moet uiterlijk op 21 december 2026 klaar zijn: zes weken na de melding van 7 november 2026 valt op een zaterdag, daarom schuift het einde naar de eerstvolgende werkdag (Wmo 2015, art. 2.3.2; Algemene termijnenwet, art. 1).',
     },
     persoonlijkPlan: {
-      dagenNaMelding: 7,
+      totEnMet: '2026-11-16',
       uitleg:
-        'U kunt binnen 7 dagen na uw melding een persoonlijk plan indienen. Dat plan wordt bij het onderzoek betrokken (Wmo 2015, art. 2.3.2 lid 2).',
+        'U kunt een persoonlijk plan indienen, in elk geval tot en met 16 november 2026. Dat plan wordt bij het onderzoek betrokken (Wmo 2015, art. 2.3.2 lid 2).',
     },
     cliëntondersteuning: {
       uitleg:
@@ -180,7 +180,8 @@ describe('melden (P1) en de ontvangstbevestiging (P2)', () => {
 
     expect(screen.getByText('7 november 2026')).toBeTruthy();
     expect(screen.getByText('21 december 2026')).toBeTruthy();
-    expect(screen.getByText(/binnen 7 dagen na uw melding een persoonlijk plan/)).toBeTruthy();
+    expect(screen.getByText('16 november 2026')).toBeTruthy();
+    expect(screen.getByText(/een persoonlijk plan indienen, in elk geval tot en met 16 november 2026/)).toBeTruthy();
     expect(screen.getByText(/U en uw mantelzorger kunnen gratis hulp/)).toBeTruthy();
     expect(screen.getByRole('link', { name: 'Bekijk uw melding' }).getAttribute('href')).toBe('/meldingen/M-1');
   });

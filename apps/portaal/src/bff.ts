@@ -21,7 +21,7 @@ const ingediendSchema = z.object({
   meldingsdatum: z.string(),
   bevestiging: z.object({
     onderzoek: termijnSchema,
-    persoonlijkPlan: z.object({ dagenNaMelding: z.number().int(), uitleg: z.string() }),
+    persoonlijkPlan: z.object({ totEnMet: z.string(), uitleg: z.string() }),
     cliëntondersteuning: z.object({ uitleg: z.string() }),
   }),
 });

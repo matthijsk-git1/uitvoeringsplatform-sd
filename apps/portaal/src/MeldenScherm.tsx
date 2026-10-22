@@ -28,6 +28,7 @@ export function MeldenScherm() {
   const [stap, zetStap] = useState<Stap>('gegevens');
   const [gegevens, zetGegevens] = useState<Gegevensstand>({ soort: 'laden' });
   const [hulpvraag, zetHulpvraag] = useState('');
+  const [instemming, zetInstemming] = useState(false);
   const [invoerfout, zetInvoerfout] = useState<string | undefined>();
   const [verzendfout, zetVerzendfout] = useState(false);
   const [bezig, zetBezig] = useState(false);
@@ -72,7 +73,7 @@ export function MeldenScherm() {
     zetBezig(true);
     zetVerzendfout(false);
     try {
-      zetIngediend(await meld(hulpvraag.trim()));
+      zetIngediend(await meld(hulpvraag.trim(), instemming));
     } catch {
       zetVerzendfout(true);
     } finally {
@@ -160,6 +161,22 @@ export function MeldenScherm() {
               Wijzigen
             </Button>
           </Paragraph>
+          <Heading level={2}>Berichten van de gemeente</Heading>
+          <div className="uitvoeringsplatform-veld">
+            <p id="instemming-uitleg" className="uitvoeringsplatform-veld__uitleg">
+              De gemeente mag u alleen via dit portaal berichten sturen als u dat zelf aangeeft, zoals het verslag van
+              het onderzoek. Kruist u niets aan, dan kan de gemeente het verslag nog niet via het portaal met u delen.
+            </p>
+            <label>
+              <input
+                type="checkbox"
+                checked={instemming}
+                aria-describedby="instemming-uitleg"
+                onChange={(e) => zetInstemming(e.target.checked)}
+              />{' '}
+              Ik ontvang berichten van de gemeente via dit portaal
+            </label>
+          </div>
           {verzendfout && (
             <Paragraph role="alert">Uw melding kon niet worden verstuurd. Probeer het opnieuw.</Paragraph>
           )}

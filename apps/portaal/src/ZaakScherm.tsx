@@ -48,6 +48,16 @@ export function ZaakScherm({ id }: { id: string }) {
           <Paragraph>{stand.zaak.onderzoekstermijn.uitleg}</Paragraph>
           <Heading level={2}>Uw hulpvraag</Heading>
           <Paragraph className="uitvoeringsplatform-vrije-tekst">{stand.zaak.hulpvraag ?? 'Geen hulpvraag.'}</Paragraph>
+          <Heading level={2}>Verslag</Heading>
+          {stand.zaak.verslagVerstrekt ? (
+            <Paragraph>
+              <Link href={`/meldingen/${encodeURIComponent(stand.zaak.id)}/verslag`}>
+                Bekijk het verslag van het onderzoek
+              </Link>
+            </Paragraph>
+          ) : (
+            <Paragraph>Er is nog geen verslag.</Paragraph>
+          )}
         </>
       )}
     </>

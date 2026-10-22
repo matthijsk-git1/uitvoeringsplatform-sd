@@ -27,6 +27,7 @@ export class GeheugenZaakopslag implements Transacties {
   betrokkenheden: NieuweBetrokkenheid[] = [];
   taken: NieuweTaak[] = [];
   meldingen: OpgeslagenMelding[] = [];
+  instemmingen: { persoon: string; tijdstip: string }[] = [];
   audit: { gemeente: GemeenteId; regel: AuditRegel }[] = [];
 
   async binnen<T>(gemeente: GemeenteId, werk: (opslag: Zaakopslag) => Promise<T>): Promise<T> {
@@ -36,6 +37,7 @@ export class GeheugenZaakopslag implements Transacties {
       betrokkenheden: [...this.betrokkenheden],
       taken: [...this.taken],
       meldingen: [...this.meldingen],
+      instemmingen: [...this.instemmingen],
       audit: [...this.audit],
     };
     const opslag: Zaakopslag = {
@@ -56,6 +58,7 @@ export class GeheugenZaakopslag implements Transacties {
       },
       voegTaakToe: async (taak) => void this.taken.push(taak),
       voegMeldingToe: async (melding) => void this.meldingen.push({ ...melding, status: 'nieuw' }),
+      voegInstemmingToe: async (persoon, tijdstip) => void this.instemmingen.push({ persoon, tijdstip }),
       schrijfAudit: async (regel) => void this.audit.push({ gemeente, regel }),
     };
     try {

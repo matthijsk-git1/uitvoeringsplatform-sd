@@ -1,7 +1,7 @@
 import { meldingsdatumUit } from './meldingsdatum.js';
 import type { Kalenderdatum } from './kalenderdatum.js';
 
-// Het verslag van het onderzoek (docs/context/wmo-melding/regels.md R-011 t/m R-014; besluiten-briefing-d.md;
+// Het verslag van het onderzoek (docs/context/wmo-melding/regels.md R-012 t/m R-014; besluiten-briefing-d.md;
 // ADR-0028).
 // - B-001, Wmo 2015 art. 2.3.2 lid 4, onderdelen a t/m g: de zeven onderwerpen van het onderzoek. De
 //   wettekst staat letterlijk in docs/context/wmo-melding/zeven-onderwerpen.md; een test bewaakt dat de
@@ -67,6 +67,14 @@ export interface Onderwerp {
   readonly herkomst: string | null;
 }
 
+/** Hoe een onderwerp ervoor staat; afgeleid, niet opgeslagen. */
+export type Stand = 'ingevuld' | 'niet van toepassing' | 'leeg';
+
+export function standVan(onderwerp: Pick<Onderwerp, 'inhoud' | 'nietVanToepassingReden'>): Stand {
+  if (onderwerp.inhoud !== null) return 'ingevuld';
+  return onderwerp.nietVanToepassingReden !== null ? 'niet van toepassing' : 'leeg';
+}
+
 export type Concepttoets =
   | { readonly geldig: true; readonly onderwerpen: readonly Onderwerp[] }
   | { readonly geldig: false; readonly fout: string };
@@ -105,12 +113,29 @@ export function toetsConcept(invoer: readonly OnderwerpInvoer[]): Concepttoets {
   return { geldig: true, onderwerpen };
 }
 
+/**
+ * R-014: verstrekken kan alleen als elk van de zeven onderwerpen is ingevuld, of niet van toepassing is
+ * met een reden (punt 5). Een leeg onderwerp is een invoerfout; de fout noemt de lege letters.
+ */
+export function toetsVerstrekken(
+  onderwerpen: readonly Pick<Onderwerp, 'letter' | 'inhoud' | 'nietVanToepassingReden'>[],
+): { readonly geldig: true } | { readonly geldig: false; readonly leeg: readonly Letter[]; readonly fout: string } {
+  const per = new Map(onderwerpen.map((o) => [o.letter, o]));
+  const leegLetters = LETTERS.filter((letter) => {
+    const o = per.get(letter);
+    return o === undefined || standVan(o) === 'leeg';
+  });
+  return leegLetters.length === 0
+    ? { geldig: true }
+    : { geldig: false, leeg: leegLetters, fout: `onderwerp ${leegLetters.join(', ')} leeg` };
+}
+
 export interface OnderzoekUitgevoerd {
   /** ISO-tijdstip van de eerste verstrekte versie, of null. */
   readonly uitgevoerdOp: string | null;
   readonly dag: Kalenderdatum | null;
   /** null als nog niet uitgevoerd, of als het einde van de termijn niet te bepalen is. */
-  readonly binnenTermijn: boolean | null;
+  readonly binnenTermijn: 'ja' | 'nee' | null;
 }
 
 export function onderzoekUitgevoerd(
@@ -119,5 +144,6 @@ export function onderzoekUitgevoerd(
 ): OnderzoekUitgevoerd {
   if (eersteVerstrekking === null) return { uitgevoerdOp: null, dag: null, binnenTermijn: null };
   const dag = meldingsdatumUit(eersteVerstrekking);
-  return { uitgevoerdOp: eersteVerstrekking, dag, binnenTermijn: einddatum === null ? null : dag <= einddatum };
+  const binnenTermijn = einddatum === null ? null : dag <= einddatum ? 'ja' : 'nee';
+  return { uitgevoerdOp: eersteVerstrekking, dag, binnenTermijn };
 }

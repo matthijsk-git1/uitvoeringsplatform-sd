@@ -14,6 +14,7 @@ import { z } from 'zod';
 import { HuidigeGebruiker, Rollen } from '../../../authenticatie/decorators.js';
 import type { Gebruiker } from '../../../authenticatie/token-controle.js';
 import { parseBsn } from '../../../personen/domain/koppelen.js';
+import { type EigenVerslag, EigenVerslagInzien } from '../../application/eigen-verslag-inzien.js';
 import {
   type EigenGegevens,
   EigenGegevensInzien,
@@ -48,6 +49,8 @@ const gegevensZonderBsn = z.strictObject({
 });
 const meldingSchema = z.strictObject({
   hulpvraag: tekst(4000),
+  /** Uitdrukkelijk ingestemd met berichten via het portaal (B-007 art. 2:8; ADR-0028). */
+  instemmingPortaal: z.boolean().optional(),
   melding: z.discriminatedUnion('voor', [
     z.strictObject({ voor: z.literal('zichzelf') }),
     z.strictObject({
@@ -65,9 +68,14 @@ function leesMelding(body: unknown): Meldinginvoer {
   const uitkomst = meldingSchema.safeParse(body);
   if (!uitkomst.success) throw new BadRequestException('Ongeldige melding');
   const { hulpvraag, melding } = uitkomst.data;
-  if (melding.voor === 'zichzelf') return { hulpvraag, melding };
+  const instemmingPortaal = uitkomst.data.instemmingPortaal === true;
+  if (melding.voor === 'zichzelf') return { hulpvraag, melding, instemmingPortaal };
   const { cliënt } = melding;
-  return { hulpvraag, melding: { voor: 'ander', cliënt: 'bsn' in cliënt ? { bsn: parseBsn(cliënt.bsn) } : cliënt } };
+  return {
+    hulpvraag,
+    melding: { voor: 'ander', cliënt: 'bsn' in cliënt ? { bsn: parseBsn(cliënt.bsn) } : cliënt },
+    instemmingPortaal,
+  };
 }
 
 function alsInwoner(gebruiker: Gebruiker): Inwoner {
@@ -87,6 +95,7 @@ export class PortaalController {
     @Inject(EigenZaakInzien) private readonly zaak: EigenZaakInzien,
     @Inject(EigenMeldingenBekijken) private readonly meldingen: EigenMeldingenBekijken,
     @Inject(EigenGegevensInzien) private readonly gegevens: EigenGegevensInzien,
+    @Inject(EigenVerslagInzien) private readonly verslag: EigenVerslagInzien,
   ) {}
 
   /** De eigen gegevens uit de BRP, om vooraf in te vullen; 404 als de BRP het BSN niet kent. */
@@ -137,6 +146,20 @@ export class PortaalController {
     if (!meldingId.success) throw new BadRequestException('Ongeldig melding-ID');
     try {
       return await this.zaak.inzien(alsInwoner(gebruiker), meldingId.data);
+    } catch (fout) {
+      if (fout instanceof MeldingNietGevonden) throw new NotFoundException();
+      throw fout;
+    }
+  }
+
+  /** Het verslag (R-014, ADR-0028): alleen de cliënt, alleen de laatste verstrekte versie; anders 404. */
+  @Get('meldingen/:id/verslag')
+  @Rollen('inwoner')
+  async eigenVerslag(@HuidigeGebruiker() gebruiker: Gebruiker, @Param('id') id: unknown): Promise<EigenVerslag> {
+    const meldingId = meldingIdSchema.safeParse(id);
+    if (!meldingId.success) throw new BadRequestException('Ongeldig melding-ID');
+    try {
+      return await this.verslag.inzien(alsInwoner(gebruiker), meldingId.data);
     } catch (fout) {
       if (fout instanceof MeldingNietGevonden) throw new NotFoundException();
       throw fout;

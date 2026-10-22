@@ -1,0 +1,86 @@
+import type { AuditRegel } from '../../audit/audittrail.js';
+import type { Doel } from '../domain/doel.js';
+import { toetsVerstrekken } from '../domain/verslag.js';
+import { OngeldigeInvoer } from './melding-herverdelen.js';
+import { MeldingNietGevonden } from './melding-inzien.js';
+import { magBehandelen, type Medewerker } from './poorten.js';
+import type { Versie, Verslagtransacties } from './verslagopslag.js';
+
+// R-014 Verstrekken (docs/context/wmo-melding/regels.md; besluiten-briefing-d.md punt 1, 3, 5, 18;
+// ADR-0028). B-001 art. 2.3.2 lid 8: het college verstrekt de cliënt een schriftelijke weergave van de
+// uitkomsten van het onderzoek. De consulent aan wie de melding is toegewezen, accordeert door te
+// verstrekken (punt 3). Het systeem legt een momentopname vast: de versie met haar zeven onderwerpen,
+// die nooit meer verandert. Verstrekt op is het tijdstip waarop de versie in het portaal toegankelijk
+// wordt (B-007 art. 2:19 onder b): in dezelfde transactie, dus meteen.
+// Weigeren, eerst de toegang en dan de invoer:
+// - geen toegang: 404 (ADR-0020);
+// - geen verslag, een leeg onderwerp, of geen instemming van de cliënt met het portaal (B-007 art. 2:8):
+//   422, een invoerfout (besluiten-briefing-c.md punt 9);
+// - al verstrekt: 409; een nieuwe versie hoort bij een correctie (bouwstap D2).
+// Elke weigering schrijft `verstrekken geweigerd`; op het verslag als dat er is, anders op de melding.
+
+const DOEL: Doel = 'onderzoek';
+
+/** Al verstrekt; een nieuwe versie komt met een correctie (D2). */
+export class AlVerstrekt extends Error {
+  constructor() {
+    super('Het verslag is al verstrekt');
+    this.name = 'AlVerstrekt';
+  }
+}
+
+export interface Verstrekt extends Versie {
+  readonly verslag: string;
+}
+
+type Uitkomst = { readonly verstrekt: Verstrekt } | { readonly weigering: Error };
+
+export class VerslagVerstrekken {
+  constructor(
+    private readonly transacties: Verslagtransacties,
+    /** Het tijdstip van nu, ISO met tijdzone. */
+    private readonly nu: () => string,
+  ) {}
+
+  async verstrekken(medewerker: Medewerker, melding: string): Promise<Verstrekt> {
+    const tijdstip = this.nu();
+    const regel = (handeling: string, objecttype: string, objectId: string): AuditRegel => ({
+      actor: medewerker.id,
+      actortype: 'medewerker',
+      handeling,
+      objecttype,
+      objectId,
+      doel: DOEL,
+    });
+
+    const uitkomst = await this.transacties.binnen(medewerker.gemeente, async (opslag): Promise<Uitkomst> => {
+      const weiger = async (weigering: Error, objecttype: string, objectId: string): Promise<Uitkomst> => {
+        await opslag.schrijfAudit(regel('verstrekken geweigerd', objecttype, objectId));
+        return { weigering };
+      };
+      if (!magBehandelen(medewerker, await opslag.haalMelding(melding), DOEL)) {
+        return weiger(new MeldingNietGevonden(), 'melding', melding);
+      }
+      const verslag = await opslag.verslagVan(melding);
+      const concept = verslag === undefined ? undefined : await opslag.concept(verslag);
+      if (verslag === undefined || concept === undefined) {
+        return weiger(new OngeldigeInvoer('er is nog geen verslag'), 'melding', melding);
+      }
+      if ((await opslag.versies(verslag)).length > 0) return weiger(new AlVerstrekt(), 'verslag', verslag);
+      const toets = toetsVerstrekken(concept.onderwerpen);
+      if (!toets.geldig) return weiger(new OngeldigeInvoer(toets.fout), 'verslag', verslag);
+      const cliënt = await opslag.cliëntVan(melding);
+      if (cliënt === undefined || !(await opslag.heeftInstemming(cliënt))) {
+        return weiger(new OngeldigeInvoer('verstrekken per post is nog niet mogelijk'), 'verslag', verslag);
+      }
+
+      const versie: Versie = { versie: 1, verstrektOp: tijdstip, verstrektAan: cliënt };
+      await opslag.voegVersieToe(verslag, versie, medewerker.id, concept.onderwerpen);
+      await opslag.schrijfAudit(regel('verstrekken', 'verslag', verslag));
+      return { verstrekt: { verslag, ...versie } };
+    });
+
+    if ('verstrekt' in uitkomst) return uitkomst.verstrekt;
+    throw uitkomst.weigering;
+  }
+}

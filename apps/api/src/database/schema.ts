@@ -20,6 +20,7 @@ export interface Schema {
   conceptonderwerp: OnderwerpTabel;
   verslagversie: VerslagversieTabel;
   versieonderwerp: OnderwerpTabel & { versie: number };
+  instemming_portaal: InstemmingPortaalTabel;
 }
 
 export interface MeldingTabel {
@@ -212,4 +213,13 @@ export interface SignaalTabel {
   /** wijk onbekend | niemand beschikbaar, met een check in de database. */
   reden: string;
   tijdstip: ColumnType<Date, string, never>;
+}
+
+/** Instemming met berichten via het portaal (B-007 art. 2:8; ADR-0028); alleen toevoegen. */
+export interface InstemmingPortaalTabel {
+  id: Generated<string>;
+  persoon: string;
+  tijdstip: ColumnType<Date, string, never>;
+  /** melden in het portaal, met een check in de database. */
+  herkomst: string;
 }

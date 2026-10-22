@@ -165,8 +165,26 @@ describe('melden (P1) en de ontvangstbevestiging (P2)', () => {
     expect(JSON.parse(post?.lichaam ?? '')).toEqual({
       hulpvraag: 'Synthetisch: hulp bij het koken',
       melding: { voor: 'zichzelf' },
+      instemmingPortaal: false,
     });
     expect(post?.lichaam).not.toMatch(/\d{9}/);
+  });
+
+  it('instemming met berichten via het portaal: standaard uit; alleen als de inwoner het aanvinkt (Awb 2:8)', async () => {
+    render(<App />);
+    await screen.findByText('Sam Jansen');
+    volgende();
+    fireEvent.change(screen.getByRole('textbox'), { target: { value: 'Synthetisch' } });
+    volgende();
+
+    const vakje = screen.getByRole('checkbox', { name: 'Ik ontvang berichten van de gemeente via dit portaal' });
+    expect((vakje as HTMLInputElement).checked).toBe(false);
+    fireEvent.click(vakje);
+    fireEvent.click(screen.getByRole('button', { name: 'Melding versturen' }));
+    await screen.findByRole('heading', { name: 'Uw melding is ontvangen' });
+
+    const post = verzoeken.find((v) => v.methode === 'POST');
+    expect(JSON.parse(post?.lichaam ?? '')).toMatchObject({ instemmingPortaal: true });
   });
 
   it('de bevestiging: meldingsdatum, uiterste datum, persoonlijk plan en cliëntondersteuning (R-008)', async () => {
@@ -249,7 +267,7 @@ describe('mijn zaken (P3)', () => {
     expect(await screen.findByText('U heeft nog geen meldingen.')).toBeTruthy();
   });
 
-  it('één melding: status, termijn met uitleg en hulpvraag; geen verslagtekst (ADR-0028)', async () => {
+  it('één melding: status, termijn met uitleg en hulpvraag; zonder verstrekt verslag geen link (ADR-0028)', async () => {
     window.history.replaceState({}, '', '/meldingen/M-1');
     routes['GET /api/portaal/meldingen/M-1'] = () => ({
       status: 200,
@@ -262,6 +280,7 @@ describe('mijn zaken (P3)', () => {
           uitleg: 'Het onderzoek moet uiterlijk op 1 december 2026 klaar zijn.',
         },
         hulpvraag: 'Synthetische hulpvraag',
+        verslagVerstrekt: false,
       },
     });
     render(<App />);
@@ -269,7 +288,65 @@ describe('mijn zaken (P3)', () => {
     expect(await screen.findByRole('heading', { name: 'Melding van 20 oktober 2026' })).toBeTruthy();
     expect(screen.getByText('Het onderzoek moet uiterlijk op 1 december 2026 klaar zijn.')).toBeTruthy();
     expect(screen.getByText('Synthetische hulpvraag')).toBeTruthy();
-    expect(screen.queryByRole('heading', { name: 'Verslag' })).toBeNull();
+    expect(screen.getByText('Er is nog geen verslag.')).toBeTruthy();
+    expect(screen.queryByRole('link', { name: 'Bekijk het verslag van het onderzoek' })).toBeNull();
+  });
+
+  it('een melding met een verstrekt verslag: een link naar het verslag', async () => {
+    window.history.replaceState({}, '', '/meldingen/M-1');
+    routes['GET /api/portaal/meldingen/M-1'] = () => ({
+      status: 200,
+      lichaam: {
+        id: 'M-1',
+        meldingsdatum: '2026-09-28',
+        status: 'in behandeling',
+        onderzoekstermijn: { einddatum: '2026-11-09', uitleg: 'Synthetische uitleg.' },
+        hulpvraag: 'Synthetische hulpvraag',
+        verslagVerstrekt: true,
+      },
+    });
+    render(<App />);
+
+    const link = await screen.findByRole('link', { name: 'Bekijk het verslag van het onderzoek' });
+    expect(link.getAttribute('href')).toBe('/meldingen/M-1/verslag');
+  });
+
+  it('het verslag: de dag van verstrekken en de zeven onderwerpen, met niet van toepassing en reden (GC-065)', async () => {
+    window.history.replaceState({}, '', '/meldingen/M-1/verslag');
+    const onderwerp = (letter: string) => ({
+      letter,
+      wettekst: `wettekst ${letter};`,
+      stand: letter === 'd' ? 'niet van toepassing' : 'ingevuld',
+      inhoud: letter === 'd' ? null : `Synthetisch onderwerp ${letter}`,
+      nietVanToepassingReden: letter === 'd' ? 'Geen mantelzorger' : null,
+      herkomst: 'gesprek 2026-10-19',
+    });
+    routes['GET /api/portaal/meldingen/M-1/verslag'] = () => ({
+      status: 200,
+      lichaam: {
+        melding: 'M-1',
+        verslag: 'V-1',
+        versie: 1,
+        verstrektOp: '2026-10-26T09:00:00.000Z',
+        onderwerpen: ['a', 'b', 'c', 'd', 'e', 'f', 'g'].map(onderwerp),
+      },
+    });
+    render(<App />);
+
+    expect(await screen.findByRole('heading', { level: 1, name: 'Verslag van het onderzoek' })).toBeTruthy();
+    expect(screen.getByText('26 oktober 2026')).toBeTruthy();
+    expect(screen.getAllByRole('heading', { level: 2 }).map((h) => h.textContent)).toEqual(
+      ['a', 'b', 'c', 'd', 'e', 'f', 'g'].map((l) => `Onderwerp ${l}`),
+    );
+    expect(screen.getByText('Synthetisch onderwerp a')).toBeTruthy();
+    expect(screen.getByText('Niet van toepassing: Geen mantelzorger')).toBeTruthy();
+  });
+
+  it('geen verstrekt verslag of niet van u: niet gevonden', async () => {
+    window.history.replaceState({}, '', '/meldingen/M-1/verslag');
+    render(<App />);
+
+    expect((await screen.findByRole('alert')).textContent).toBe('Er is nog geen verslag dat u kunt bekijken.');
   });
 
   it('een melding die niet van u is of niet bestaat: niet gevonden', async () => {

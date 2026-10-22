@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { kalenderdatum } from './kalenderdatum.js';
-import { LETTERS, ONDERWERPEN, onderzoekUitgevoerd, toetsConcept } from './verslag.js';
+import { LETTERS, ONDERWERPEN, onderzoekUitgevoerd, standVan, toetsConcept, toetsVerstrekken } from './verslag.js';
 
 const document = readFileSync(
   new URL('../../../../../docs/context/wmo-melding/zeven-onderwerpen.md', import.meta.url),
@@ -77,18 +77,44 @@ describe('R-013 onderzoek uitgevoerd (besluiten-briefing-d.md punt 1)', () => {
     expect(onderzoekUitgevoerd('2026-11-09T22:30:00.000Z', einde)).toEqual({
       uitgevoerdOp: '2026-11-09T22:30:00.000Z',
       dag: '2026-11-09',
-      binnenTermijn: true,
+      binnenTermijn: 'ja',
     });
   });
 
   it('een dag later, ook als het in UTC nog de laatste dag is: niet binnen de termijn', () => {
     expect(onderzoekUitgevoerd('2026-11-09T23:30:00.000Z', einde)).toMatchObject({
       dag: '2026-11-10',
-      binnenTermijn: false,
+      binnenTermijn: 'nee',
     });
   });
 
   it('zonder einddatum (buiten de feestdagentabel): wel de dag, binnen de termijn onbekend', () => {
     expect(onderzoekUitgevoerd('2026-11-09T09:00:00.000Z', null)).toMatchObject({ binnenTermijn: null });
+  });
+});
+
+describe('R-014 verstrekken: alle zeven onderwerpen ingevuld of niet van toepassing', () => {
+  const vol = LETTERS.map((letter) => ({ letter, inhoud: `Synthetisch: ${letter}`, nietVanToepassingReden: null }));
+
+  it('alle zeven ingevuld, of een met niet van toepassing en reden: geldig', () => {
+    expect(toetsVerstrekken(vol)).toEqual({ geldig: true });
+    const metNvt = vol.map((o) =>
+      o.letter === 'd' ? { ...o, inhoud: null, nietVanToepassingReden: 'Geen mantelzorger' } : o,
+    );
+    expect(toetsVerstrekken(metNvt)).toEqual({ geldig: true });
+  });
+
+  it('een leeg of ontbrekend onderwerp: ongeldig, met de lege letters', () => {
+    const zonderD = vol.map((o) => (o.letter === 'd' ? { ...o, inhoud: null } : o));
+    expect(toetsVerstrekken(zonderD)).toEqual({ geldig: false, leeg: ['d'], fout: 'onderwerp d leeg' });
+    expect(toetsVerstrekken(vol.filter((o) => o.letter !== 'g' && o.letter !== 'a'))).toMatchObject({
+      leeg: ['a', 'g'],
+    });
+  });
+
+  it('de stand van een onderwerp', () => {
+    expect(standVan({ inhoud: 'x', nietVanToepassingReden: null })).toBe('ingevuld');
+    expect(standVan({ inhoud: null, nietVanToepassingReden: 'y' })).toBe('niet van toepassing');
+    expect(standVan({ inhoud: null, nietVanToepassingReden: null })).toBe('leeg');
   });
 });

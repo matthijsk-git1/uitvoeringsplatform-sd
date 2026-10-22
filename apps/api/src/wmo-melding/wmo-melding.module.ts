@@ -24,7 +24,9 @@ import { MeldingVerdelen } from './application/melding-verdelen.js';
 import { WerkOverdragen } from './application/werk-overdragen.js';
 import { PersoonKoppelen } from './application/persoon-koppelen.js';
 import { TeamwerkvoorraadBekijken } from './application/teamwerkvoorraad-bekijken.js';
+import { EigenVerslagInzien } from './application/eigen-verslag-inzien.js';
 import { ConceptBijwerken, ConceptInzien } from './application/verslag-opstellen.js';
+import { VerslagVerstrekken } from './application/verslag-verstrekken.js';
 import { WerkvoorraadBekijken } from './application/werkvoorraad-bekijken.js';
 
 // Koppelt de applicatielaag aan de adapters, met expliciete tokens (geen injectie op type).
@@ -105,6 +107,18 @@ import { WerkvoorraadBekijken } from './application/werkvoorraad-bekijken.js';
       useFactory: (databases: GemeenteDatabases) =>
         new ConceptBijwerken(new VerslagOpslag(databases), () => nuAlsTijdstip(), randomUUID),
       inject: [GemeenteDatabases],
+    },
+    {
+      provide: VerslagVerstrekken,
+      useFactory: (databases: GemeenteDatabases) =>
+        new VerslagVerstrekken(new VerslagOpslag(databases), () => nuAlsTijdstip()),
+      inject: [GemeenteDatabases],
+    },
+    {
+      provide: EigenVerslagInzien,
+      useFactory: (portaal: PortaalOpslag, databases: GemeenteDatabases, audit: Audittrail) =>
+        new EigenVerslagInzien(portaal, new VerslagOpslag(databases), audit),
+      inject: [PortaalOpslag, GemeenteDatabases, Audittrail],
     },
     {
       provide: MeldingHerverdelen,

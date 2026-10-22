@@ -203,6 +203,9 @@ volgen`); de melder namens krijgt 404 en een auditregel (P3, P6).
   - De lijst van eigen meldingen (P3 Mijn zaak) toont alleen meldingen waarin de inwoner `cliënt` is,
     met de onderzoekstermijn (R-001) en een auditregel `raadplegen` per getoonde melding (doel `eigen
 zaak volgen`). Wie nog geen persoon is, krijgt een lege lijst zonder auditregel.
+  - Bij het melden kan de inwoner uitdrukkelijk instemmen met berichten via het portaal (B-007 art.
+    2:8; R-014). Standaard niet; de instemming geldt voor de inwoner zelf, nooit voor de cliënt namens
+    wie hij meldt, en hoort bij de handeling `melding indienen`.
   - Het meldformulier wordt vooraf ingevuld met de eigen gegevens uit de BRP: naam, geboortedatum en
     adres, met de herkomst, zonder BSN (ADR-0026). Dat is een raadpleging: een auditregel
     `raadplegen` met objecttype `persoon` en doel `melden`, ook als de BRP het BSN niet kent (K4).
@@ -382,5 +385,40 @@ zaak volgen`). Wie nog geen persoon is, krijgt een lege lijst zonder auditregel.
 - Open vragen:
   - [Q] De termijnstatus in de werkvoorraad (R-002) houdt nog geen rekening met een uitgevoerd
     onderzoek (`besluiten-briefing-d.md` punt 19).
-- Golden cases: GC-063, GC-064 (bouwstap D1b, met verstrekken)
+- Golden cases: GC-063, GC-064
 - Code: `onderzoekUitgevoerd` in `apps/api/src/wmo-melding/domain/verslag.ts`
+
+## R-014 Verstrekken en het verslag in het portaal (voorlopig)
+
+- Bron: het college verstrekt de cliënt een schriftelijke weergave van de uitkomsten van het onderzoek:
+  B-001 art. 2.3.2 lid 8 [F]. De zeven onderwerpen: lid 4 [F]. Elektronisch verzenden alleen als de
+  geadresseerde uitdrukkelijk heeft laten weten zo bereikbaar te zijn: B-007 art. 2:8 [F]. Verzonden
+  zodra toegankelijk: B-007 art. 2:19 onder b [F]. Inzage door de betrokkene: B-001 art. 5.3.2 [F]. De
+  invulling: eigen productregel [P], `besluiten-briefing-d.md` punt 1, 3, 5, 13 en 18; ADR-0028.
+- Geldig: vanaf 2026-10-22; productregel op wettelijke grondslag.
+- Regel:
+  - De consulent aan wie de melding is toegewezen, verstrekt het verslag en accordeert daarmee (punt 3).
+    Verstrekken legt een momentopname vast: versie 1 met de zeven onderwerpen, aan de cliënt, met het
+    tijdstip. Die versie verandert nooit meer; de database dwingt dat af.
+  - Verstrekken kan alleen als elk onderwerp is ingevuld, of niet van toepassing is met een reden. Een
+    leeg onderwerp is `422`; de fout noemt alleen de lege letters.
+  - Verstrekken kan alleen als de cliënt heeft ingestemd met berichten via het portaal; anders `422`
+    ("verstrekken per post is nog niet mogelijk"). Een melding namens een ander kan dus nog niet worden
+    verstrekt, tot de cliënt zelf instemt of verstrekken per post er is.
+  - Al verstrekt is `409`; een nieuwe versie komt met een correctie (bouwstap D2). Zonder toegang `404`.
+    Elke weigering schrijft `verstrekken geweigerd`; geslaagd is `verstrekken`. Doel `onderzoek`.
+  - De melding blijft `in behandeling`; er wordt niets ondertekend en er ontstaat geen aanvraag (punt
+    2 en 4).
+  - In het portaal ziet alleen de cliënt het verslag, alleen de laatste verstrekte versie, met de
+    zeven onderwerpen en de dag van verstrekken. Een concept is nooit zichtbaar. Wie de melding namens
+    een ander deed, krijgt `404`. Elke opvraging schrijft een auditregel met doel `eigen zaak volgen`,
+    met objecttype `verslag` als er een verslag is. "Mijn zaak" verwijst naar het verslag zodra er
+    een verstrekte versie is.
+- Open vragen:
+  - [Q] Verstrekken per post, met de verzenddatum; instemming intrekken of later geven.
+  - [Q] De kennisgeving per e-mail dat er een bericht klaarstaat (GC-051).
+- Golden cases: GC-054, GC-055, GC-056, GC-065, GC-066
+- Code: `toetsVerstrekken` in `apps/api/src/wmo-melding/domain/verslag.ts`; de use cases
+  `verslag-verstrekken.ts` en `eigen-verslag-inzien.ts`; de routes
+  `POST /meldingen/:id/verslag/verstrekken` en `GET /portaal/meldingen/:id/verslag`; migratie
+  `0011-instemming-portaal.ts`

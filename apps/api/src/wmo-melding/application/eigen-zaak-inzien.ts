@@ -28,6 +28,8 @@ export interface EigenZaak {
   readonly status: string;
   readonly onderzoekstermijn: TermijnVoorDeInwoner;
   readonly hulpvraag: string | null;
+  /** Is er een verstrekte versie van het verslag? Dan verwijst het portaal ernaar (ADR-0028). */
+  readonly verslagVerstrekt: boolean;
 }
 
 /** Vaste velden; een test bewaakt dat er geen bij komt (P6). */
@@ -37,6 +39,7 @@ export const EIGEN_ZAAK_VELDEN = [
   'status',
   'onderzoekstermijn',
   'hulpvraag',
+  'verslagVerstrekt',
 ] as const satisfies readonly (keyof EigenZaak)[];
 
 /** Een regel in de lijst van eigen meldingen (P3 Mijn zaak), zonder hulpvraag of verslag. */
@@ -106,6 +109,7 @@ export class EigenZaakInzien {
       status: zaak.status,
       onderzoekstermijn: termijn(zaak.meldingsdatum),
       hulpvraag: zaak.hulpvraag,
+      verslagVerstrekt: zaak.verslagVerstrekt,
     };
   }
 }

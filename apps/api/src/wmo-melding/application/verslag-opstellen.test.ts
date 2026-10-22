@@ -1,12 +1,10 @@
 import { describe, expect, it } from 'vitest';
-import type { AuditRegel } from '../../audit/audittrail.js';
-import { type GemeenteId, parseGemeente } from '../../gemeente/gemeente.js';
+import { parseGemeente } from '../../gemeente/gemeente.js';
 import { statusVoorWeigering } from '../adapters/http/werkvoorraad.controller.js';
 import type { Onderwerp } from '../domain/verslag.js';
 import { MeldingNietGevonden } from './melding-inzien.js';
-import type { MeldingGegevens } from './poorten.js';
+import { GeheugenVerslagopslag } from './geheugen-verslagopslag.testhulp.js';
 import { ConceptBijwerken, ConceptInzien } from './verslag-opstellen.js';
-import type { OpgeslagenConcept, Verslagopslag, Verslagtransacties } from './verslagopslag.js';
 
 // R-012: het concept van het verslag (ADR-0028). Synthetische gegevens [A].
 const vlietdorp = parseGemeente('vlietdorp', ['vlietdorp']);
@@ -14,33 +12,11 @@ const C15 = { id: 'C-15', gemeente: vlietdorp, rollen: ['consulent'] };
 const C20 = { id: 'C-20', gemeente: vlietdorp, rollen: ['consulent'] };
 const NU = '2026-10-19T12:00:00.000Z';
 
-class GeheugenVerslagopslag implements Verslagtransacties {
-  meldingen: MeldingGegevens[] = [
-    { id: 'M-1', meldingsdatum: '2026-09-28', toegewezenAan: 'C-15', status: 'in behandeling', team: 'T-V1' },
-  ];
-  verslagen = new Map<string, string>();
-  concepten = new Map<string, OpgeslagenConcept>();
-  audit: { gemeente: GemeenteId; regel: AuditRegel }[] = [];
-
-  async binnen<T>(gemeente: GemeenteId, werk: (opslag: Verslagopslag) => Promise<T>): Promise<T> {
-    const opslag: Verslagopslag = {
-      haalMelding: async (id) => this.meldingen.find((m) => m.id === id),
-      verslagVan: async (melding) => this.verslagen.get(melding),
-      maakVerslag: async (nieuwId, melding) => {
-        if (!this.verslagen.has(melding)) this.verslagen.set(melding, nieuwId);
-        return this.verslagen.get(melding) ?? nieuwId;
-      },
-      concept: async (verslag) => this.concepten.get(verslag),
-      bewaarConcept: async (verslag, bijgewerkt, bijgewerktDoor, onderwerpen) =>
-        void this.concepten.set(verslag, { verslag, bijgewerkt, bijgewerktDoor, onderwerpen }),
-      schrijfAudit: async (regel) => void this.audit.push({ gemeente, regel }),
-    };
-    return werk(opslag);
-  }
-}
-
 function opzet() {
   const opslag = new GeheugenVerslagopslag();
+  opslag.meldingen = [
+    { id: 'M-1', meldingsdatum: '2026-09-28', toegewezenAan: 'C-15', status: 'in behandeling', team: 'T-V1' },
+  ];
   return {
     opslag,
     inzien: new ConceptInzien(opslag),

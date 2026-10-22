@@ -1,0 +1,84 @@
+import type { Doel } from '../domain/doel.js';
+import { toetsDoel } from '../domain/rol-doel.js';
+import { type Letter, ONDERWERPEN, type Stand, standVan } from '../domain/verslag.js';
+import type { PortaalLezer } from './eigen-zaak-inzien.js';
+import type { Inwoner } from './melding-indienen.js';
+import { MeldingNietGevonden } from './melding-inzien.js';
+import type { AuditSchrijver } from './poorten.js';
+import type { PortaalVerslagLezer } from './verslagopslag.js';
+
+// R-014 Het verslag in het portaal (besluiten-briefing-d.md punt 13; ADR-0028). Alleen de cliënt ziet
+// het, en alleen de laatste verstrekte versie, met de zeven onderwerpen en de dag van verstrekken
+// (GC-065). Doel `eigen zaak volgen` (B-001 art. 5.3.2). Wie de melding namens een ander deed, krijgt
+// 404 met een auditregel `raadplegen geweigerd` op het verslag (GC-066, ADR-0024 P3). Een concept is
+// nooit zichtbaar: zonder verstrekte versie ook 404, met een auditregel.
+
+const DOEL: Doel = 'eigen zaak volgen';
+
+export interface OnderwerpVoorDeInwoner {
+  readonly letter: Letter;
+  readonly wettekst: string;
+  readonly stand: Stand;
+  readonly inhoud: string | null;
+  readonly nietVanToepassingReden: string | null;
+  readonly herkomst: string | null;
+}
+
+export interface EigenVerslag {
+  readonly melding: string;
+  readonly verslag: string;
+  readonly versie: number;
+  /** ISO-tijdstip waarop het verslag in het portaal toegankelijk werd. */
+  readonly verstrektOp: string;
+  readonly onderwerpen: readonly OnderwerpVoorDeInwoner[];
+}
+
+export class EigenVerslagInzien {
+  constructor(
+    private readonly portaal: PortaalLezer,
+    private readonly verslagen: PortaalVerslagLezer,
+    private readonly audit: AuditSchrijver,
+  ) {}
+
+  async inzien(inwoner: Inwoner, melding: string): Promise<EigenVerslag> {
+    const { gemeente } = inwoner;
+    const persoon = await this.portaal.persoonMetBsn(gemeente, inwoner.bsn);
+    const rollen = persoon === undefined ? [] : await this.portaal.rollenBij(gemeente, melding, persoon);
+    const isCliënt =
+      inwoner.rollen.includes('inwoner') && toetsDoel(inwoner.rollen, DOEL).toegestaan && rollen.includes('cliënt');
+    const gevonden = await this.verslagen.laatsteVersie(gemeente, melding);
+    const versie = isCliënt ? gevonden?.versie : undefined;
+
+    await this.audit.schrijf(gemeente, {
+      // Zonder persoon in de gemeente het interne ID van de inlog, zoals bij "mijn zaak" (R-007).
+      actor: persoon ?? inwoner.id,
+      actortype: 'persoon',
+      handeling: versie ? 'raadplegen' : 'raadplegen geweigerd',
+      objecttype: gevonden ? 'verslag' : 'melding',
+      objectId: gevonden?.verslag ?? melding,
+      doel: DOEL,
+    });
+    if (!gevonden || !versie) throw new MeldingNietGevonden();
+
+    const per = new Map(versie.onderwerpen.map((o) => [o.letter, o]));
+    return {
+      melding,
+      verslag: gevonden.verslag,
+      versie: versie.versie,
+      verstrektOp: versie.verstrektOp,
+      onderwerpen: ONDERWERPEN.map(({ letter, wettekst }) => {
+        const o = per.get(letter);
+        const inhoud = o?.inhoud ?? null;
+        const nietVanToepassingReden = o?.nietVanToepassingReden ?? null;
+        return {
+          letter,
+          wettekst,
+          stand: standVan({ inhoud, nietVanToepassingReden }),
+          inhoud,
+          nietVanToepassingReden,
+          herkomst: o?.herkomst ?? null,
+        };
+      }),
+    };
+  }
+}

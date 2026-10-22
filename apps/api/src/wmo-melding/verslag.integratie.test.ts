@@ -83,13 +83,19 @@ const vraag = (pad: string, gebruiker?: string, body?: unknown) =>
     ...(body === undefined ? {} : { body: JSON.stringify(body) }),
   });
 const pad = () => `/meldingen/${id('M-1')}/verslag`;
+/** Alleen de regels over de melding en het verslag van deze run; andere tests schrijven ook regels. */
 const auditVan = (gemeente: GemeenteId, actor: string) =>
   databases
     .voor(gemeente)
     .selectFrom('audit')
     .select(['handeling', 'objecttype', 'doel'])
     .where('actor', '=', actor)
-    .where('tijdstip', '>', new Date(Date.now() - 600_000))
+    .where((eb) =>
+      eb.or([
+        eb('object_id', '=', id('M-1')),
+        eb('object_id', 'in', eb.selectFrom('verslag').select('id').where('melding', '=', id('M-1'))),
+      ]),
+    )
     .orderBy('id')
     .execute();
 

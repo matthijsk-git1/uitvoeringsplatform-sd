@@ -271,3 +271,5 @@ zijn, gaan er elk kwartaal weer uit.)
 - Testgebruikers (Sam, Noor, Fatima) zijn gedeeld tussen integratietests, specificaties en axe-runs: een
   test zet zelf de toestand die hij toetst en rekent niet op "de enige" of "nog niets" (LES-0011; als regel
   in `.claude/rules/testen.md`).
+- Een langlopend proces luistert op `error` van elke pool, socket of transport: een verbinding die wegvalt is
+  normaal, en zonder luisteraar stopt het hele proces (LES-0012; geborgd in de unittest van `maakPool`).

@@ -100,6 +100,12 @@ export const DOELEN = [
     omschrijving: 'Een medewerker legt een melding vast, zoals een contactmoment dat al een melding was.',
   },
   {
+    code: 'kennisgeving sturen',
+    domein: null,
+    grondslag: 'B-007, art. 2:10 lid 1',
+    omschrijving: 'De inwoner per e-mail laten weten dat er een bericht in het portaal klaarstaat (ADR-0031).',
+  },
+  {
     code: 'afstemmen met ander domein',
     domein: 'wmo',
     grondslag: 'B-001, art. 5.1.1 lid 4: alleen met uitdrukkelijke toestemming',

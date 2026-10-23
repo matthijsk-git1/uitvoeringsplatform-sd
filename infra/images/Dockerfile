@@ -38,7 +38,8 @@ COPY --from=bouw /uit/api/node_modules node_modules
 COPY --from=bouw /bron/apps/api/dist dist
 USER nonroot
 EXPOSE 3000
-# De migraties draaien met hetzelfde image: CMD ["dist/database/migreer-cli.js"].
+# De migraties en de kennisgever (ADR-0031) draaien met hetzelfde image: CMD ["dist/database/migreer-cli.js"]
+# en CMD ["dist/kennisgever/main.js"].
 CMD ["dist/main.js"]
 
 FROM gcr.io/distroless/nodejs24-debian13:nonroot@sha256:78f07ef1b5ea71ad7c055df15d0dd8997f2d288f9158623c4d4ae3d765b7d50d AS bff
@@ -55,6 +56,11 @@ CMD ["dist/main.js"]
 # BFF en zet de securityheaders (M3). BFF_URL vult het template bij de start in; certificaat en
 # sleutel komen in /etc/nginx/tls.
 FROM nginxinc/nginx-unprivileged:1.30.6-alpine3.24@sha256:f5116ed4606f3eb015dd4a8e28cb9b351476dc0ad4bc6e9f93b19cec130cdf03 AS werkplek
+# Tijdelijk: CVE-2026-111497 in brotli-libs (HIGH), gefixt in 1.2.1-r0. Het basisimage heeft nog
+# 1.2.0-r1. Weg zodra Dependabot een digest met de fix brengt.
+USER root
+RUN apk upgrade --no-cache brotli-libs
+USER 101
 COPY infra/images/werkplek/default.conf.template /etc/nginx/templates/default.conf.template
 COPY --from=bouw /bron/apps/werkplek/dist /usr/share/nginx/html
 ENV BFF_URL=http://bff:3001
@@ -64,6 +70,11 @@ EXPOSE 8443
 # Het portaal van de inwoner (ADR-0026): hetzelfde nginx en hetzelfde template als de werkplek,
 # met de BFF van het portaal achter /auth en /api.
 FROM nginxinc/nginx-unprivileged:1.30.6-alpine3.24@sha256:f5116ed4606f3eb015dd4a8e28cb9b351476dc0ad4bc6e9f93b19cec130cdf03 AS portaal
+# Tijdelijk: CVE-2026-111497 in brotli-libs (HIGH), gefixt in 1.2.1-r0. Het basisimage heeft nog
+# 1.2.0-r1. Weg zodra Dependabot een digest met de fix brengt.
+USER root
+RUN apk upgrade --no-cache brotli-libs
+USER 101
 COPY infra/images/werkplek/default.conf.template /etc/nginx/templates/default.conf.template
 COPY --from=bouw /bron/apps/portaal/dist /usr/share/nginx/html
 ENV BFF_URL=http://bff-portaal:3001

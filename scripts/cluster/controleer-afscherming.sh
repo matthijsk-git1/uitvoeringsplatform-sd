@@ -5,7 +5,9 @@
 #   - de objectopslag spreekt https en weigert zonder sleutel; alleen de API komt erbij, alleen op 8443
 #     (ADR-0030);
 #   - de NetworkPolicies laten alleen de bedoelde verbindingen door (alleen de werkplek bij de BFF
-#     en alleen het portaal bij de BFF van het portaal, waarop VERTROUWDE_PROXY_HOPS rust, ADR-0026);
+#     en alleen het portaal bij de BFF van het portaal, waarop VERTROUWDE_PROXY_HOPS rust, ADR-0026;
+#     alleen de kennisgever bij Mailpit, en de kennisgever alleen naar postgres en Mailpit, ADR-0031);
+#   - Mailpit spreekt SMTP alleen met TLS (ADR-0031);
 #   - Pod Security restricted weigert een pod met meer rechten;
 #   - de images zijn ondertekend door de bouwidentiteit, en cosign verify weigert een andere
 #     identiteit of uitgever (ADR-0023);
@@ -99,6 +101,48 @@ vanuit_objectopslag() { # host, poort; busybox nc in het image
 }
 verwacht "objectopslag -> internet (1.1.1.1:443)" dicht "$(vanuit_objectopslag 1.1.1.1 443)"
 verwacht "objectopslag -> postgres:5432" dicht "$(vanuit_objectopslag postgres 5432)"
+# De kennisgever en Mailpit (ADR-0031): de kennisgever is de enige met een weg naar een mailserver, en
+# kan verder alleen bij postgres (als de eigen rol). Niemand anders bij Mailpit, en 8025 (de mail in de
+# browser en de HTTP-API) voor niemand.
+verwacht "kennisgever -> mailpit:1025" open "$(vanuit_node kennisgever mailpit 1025)"
+verwacht "kennisgever -> postgres:5432" open "$(vanuit_node kennisgever postgres 5432)"
+verwacht "kennisgever -> mailpit:8025" dicht "$(vanuit_node kennisgever mailpit 8025)"
+verwacht "kennisgever -> api:3000" dicht "$(vanuit_node kennisgever api 3000)"
+verwacht "kennisgever -> keycloak:8443" dicht "$(vanuit_node kennisgever keycloak 8443)"
+verwacht "kennisgever -> objectopslag:8443" dicht "$(vanuit_node kennisgever objectopslag 8443)"
+verwacht "kennisgever -> internet (1.1.1.1:443)" dicht "$(vanuit_node kennisgever 1.1.1.1 443)"
+verwacht "kennisgever -> internet (1.1.1.1:25, SMTP)" dicht "$(vanuit_node kennisgever 1.1.1.1 25)"
+verwacht "api -> mailpit:1025" dicht "$(vanuit_node api mailpit 1025)"
+verwacht "bff -> mailpit:1025" dicht "$(vanuit_node bff mailpit 1025)"
+verwacht "bff-portaal -> mailpit:1025" dicht "$(vanuit_node bff-portaal mailpit 1025)"
+verwacht "werkplek -> mailpit:1025" dicht "$(vanuit_werkplek mailpit 1025)"
+verwacht "portaal -> mailpit:1025" dicht "$(vanuit_nginx portaal mailpit 1025)"
+verwacht "postgres -> mailpit:1025" dicht "$(vanuit_postgres mailpit 1025)"
+verwacht "api -> mailpit:8025" dicht "$(vanuit_node api mailpit 8025)"
+vanuit_mailpit() { # host, poort; busybox nc in het image (Alpine)
+  k -n "$NS" exec deploy/mailpit -c mailpit -- sh -c "nc -w 3 $1 $2 </dev/null" >/dev/null 2>&1 &&
+    echo open || echo dicht
+}
+verwacht "mailpit -> internet (1.1.1.1:443)" dicht "$(vanuit_mailpit 1.1.1.1 443)"
+verwacht "mailpit -> internet (1.1.1.1:25, SMTP)" dicht "$(vanuit_mailpit 1.1.1.1 25)"
+verwacht "mailpit -> postgres:5432" dicht "$(vanuit_mailpit postgres 5432)"
+
+echo "== Mailpit: SMTP alleen met TLS (ADR-0031)"
+# Vanuit de kennisgever: met TLS en de CA van het cluster (NODE_EXTRA_CA_CERTS) groet Mailpit met 220;
+# zonder TLS zegt hij niets (hij wacht op een TLS-handshake).
+smtp_groet() { # tls of tekst
+  k -n "$NS" exec deploy/kennisgever -c kennisgever -- /nodejs/bin/node -e '
+    const tls = process.argv[1] === "tls";
+    const s = tls ? require("tls").connect({ host: "mailpit", port: 1025, servername: "mailpit" })
+      : require("net").connect(1025, "mailpit");
+    s.setTimeout(3000);
+    s.once("data", (d) => { console.log(String(d).slice(0, 3)); process.exit(0); });
+    s.on("timeout", () => { console.log("stil"); process.exit(0); });
+    s.on("error", (f) => { console.log("fout " + (f.code ?? f.message)); process.exit(0); });
+  ' "$1" 2>/dev/null || echo fout
+}
+verwacht "SMTP met TLS en een geldig certificaat" 220 "$(smtp_groet tls)"
+verwacht "SMTP zonder TLS" stil "$(smtp_groet tekst)"
 
 echo "== objectopslag: TLS en geen open toegang (ADR-0030)"
 # Vanuit de API, met de CA van het cluster (NODE_EXTRA_CA_CERTS): https klopt, en zonder sleutel 403.
@@ -209,6 +253,8 @@ verwacht "postgres op een andere digest" geweigerd \
   "$(toegang proef-postgres "postgres@sha256:$(printf 'a%.0s' $(seq 1 64))")"
 verwacht "objectopslag op een andere digest" geweigerd \
   "$(toegang proef-objectopslag "chrislusf/seaweedfs@sha256:$(printf 'a%.0s' $(seq 1 64))")"
+verwacht "Mailpit op een andere digest" geweigerd \
+  "$(toegang proef-mailpit "axllent/mailpit@sha256:$(printf 'a%.0s' $(seq 1 64))")"
 
 echo
 if [ "$fouten" -gt 0 ]; then echo "$fouten controle(s) mislukt."; exit 1; fi

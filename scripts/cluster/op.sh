@@ -80,6 +80,8 @@ certificaat keycloak "DNS:keycloak.localhost"
 # 127.0.0.1 voor de testgegevens via kubectl port-forward (scripts/cluster/specificaties.sh).
 certificaat postgres "DNS:postgres,DNS:postgres.$NS.svc,DNS:postgres.$NS.svc.cluster.local,IP:127.0.0.1"
 certificaat objectopslag "DNS:objectopslag,DNS:objectopslag.$NS.svc,DNS:objectopslag.$NS.svc.cluster.local"
+# Mailpit (ADR-0031): SMTP met TLS voor de kennisgever.
+certificaat mailpit "DNS:mailpit,DNS:mailpit.$NS.svc,DNS:mailpit.$NS.svc.cluster.local"
 
 stap "Eigen Sigstore: CA voor Fulcio en sleutel voor de TSA, per cluster (ADR-0023)"
 # Fulcio: een CA met een versleutelde sleutel (fileca). Het wachtwoord alleen in $SIGSTORE.
@@ -164,6 +166,12 @@ for gemeente in "${GEMEENTEN[@]}"; do
   gemeente_wachtwoorden+=("--from-literal=APP_$(hoofdletters "$gemeente")_PASSWORD=$(geheim)")
 done
 secret database-gemeenten "${gemeente_wachtwoorden[@]}"
+# De eigen rol van de kennisgever per gemeente (ADR-0031); niet voor de API.
+kennisgever_wachtwoorden=()
+for gemeente in "${GEMEENTEN[@]}"; do
+  kennisgever_wachtwoorden+=("--from-literal=KENNISGEVER_$(hoofdletters "$gemeente")_PASSWORD=$(geheim)")
+done
+secret database-kennisgever "${kennisgever_wachtwoorden[@]}"
 # De objectopslag (ADR-0030): de sleutel beheer alleen voor de migratie, per gemeente app_<gemeente>.
 secret objectopslag-beheer --from-literal=OBJECTOPSLAG_BEHEER_PASSWORD="$(geheim)"
 objectopslag_geheimen=()
@@ -175,7 +183,7 @@ keycloak_beheerder=beheer
 keycloak_wachtwoord=$(geheim)
 secret keycloak-beheer --from-literal=KEYCLOAK_ADMIN_USER="$keycloak_beheerder" \
   --from-literal=KEYCLOAK_ADMIN_PASSWORD="$keycloak_wachtwoord"
-for naam in werkplek portaal keycloak postgres objectopslag; do
+for naam in werkplek portaal keycloak postgres objectopslag mailpit; do
   k -n "$NS" create secret tls "$naam-tls" --cert="$STAAT/tls/$naam.crt" --key="$STAAT/tls/$naam.key" >/dev/null
 done
 k -n "$NS" create configmap platform-ca --from-file=ca.crt="$STAAT/tls/ca.crt" >/dev/null
@@ -226,7 +234,8 @@ k -n flux-system create configmap beleid-waarden \
   --from-literal=TSA_KETEN="$(basis64 "$SIGSTORE/tsa-keten.pem")" \
   --from-literal=KEYCLOAK_IMAGE="$(patroon "$(image_uit infra/k8s/base/basis/keycloak.yaml)")" \
   --from-literal=POSTGRES_IMAGE="$(patroon "$(image_uit infra/k8s/base/basis/postgres.yaml)")" \
-  --from-literal=OBJECTOPSLAG_IMAGE="$(patroon "$objectopslag_image")" >/dev/null
+  --from-literal=OBJECTOPSLAG_IMAGE="$(patroon "$objectopslag_image")" \
+  --from-literal=MAILPIT_IMAGE="$(patroon "$(image_uit infra/k8s/base/basis/mailpit.yaml)")" >/dev/null
 MANIFESTS_TAG="$tag" flux envsubst --strict <infra/flux/lokaal-basis.yaml | k apply -f - >/dev/null
 k -n flux-system wait ocirepository/uitvoeringsplatform --for=condition=Ready --timeout=120s >/dev/null
 for deel in beleid beleid-regels; do
@@ -312,7 +321,7 @@ for app in api bff werkplek portaal; do
   echo "ok: $app ondertekend door $BOUW_IDENTITEIT en gecontroleerd"
 done
 
-stap "Flux rolt de apps uit: migratie, API, BFF's, werkplek en portaal"
+stap "Flux rolt de apps uit: migratie, API, BFF's, werkplek, portaal en kennisgever"
 DIGEST_API="$digest_api" DIGEST_BFF="$digest_bff" DIGEST_WERKPLEK="$digest_werkplek" DIGEST_PORTAAL="$digest_portaal" \
   flux envsubst --strict <infra/flux/lokaal-platform.yaml | k apply -f - >/dev/null
 
@@ -324,7 +333,7 @@ done
 k -n "$NS" wait job/migratie --for=condition=Complete --timeout=300s >/dev/null || fout "migratie mislukt"
 k -n "$NS" get pods
 
-stap "Rooktest: werkplek als fatima en portaal als sam (vlietdorp), via Keycloak, BFF en API"
+stap "Rooktest: werkplek als fatima en portaal als sam (vlietdorp), via Keycloak, BFF en API, en de kennisgeving"
 [ -n "${rook_wachtwoord:-}" ] || fout "testgebruiker fatima ontbreekt in vlietdorp"
 [ -n "${rook_wachtwoord_inwoner:-}" ] || fout "testinwoner sam ontbreekt in vlietdorp"
 # Per app een eigen cookiepot: ook bij Keycloak een eigen sessie, zoals twee browsers.
@@ -354,6 +363,35 @@ rook "$PORTAAL/api/portaal/meldingen" | jq -e 'type == "array"' >/dev/null ||
   fout "eigen meldingen niet op te halen via de BFF van het portaal en de API"
 echo "ok: portaal met CSP, inloggen als inwoner via de client portaal, eigen meldingen via de API"
 
+# De kennisgeving (ADR-0031): als sam een eigen adres opgeven (LES-0011) en melden met instemming; dan staat
+# de mail binnen twee minuten in Mailpit. Zo is ook de weg kennisgever -> postgres en -> Mailpit (TLS) getoetst.
+# Eerst een melding zonder instemming: in een vers cluster is sam nog geen persoon in de gemeente, en zonder
+# persoon geen voorkeur (404). Zonder instemming ontstaat geen bericht, dus de kennisgever kan niet vóór de
+# voorkeur een bericht afhandelen.
+rook_adres="rooktest.$(date +%s)@example.org"
+rook -o /dev/null -X POST -H 'X-Werkplek: 1' -H 'Content-Type: application/json' \
+  -d '{"hulpvraag":"Rooktest, synthetisch","melding":{"voor":"zichzelf"}}' \
+  "$PORTAAL/api/portaal/meldingen" || fout "melden via het portaal"
+rook -o /dev/null -X PUT -H 'X-Werkplek: 1' -H 'Content-Type: application/json' \
+  -d "{\"adres\":\"$rook_adres\",\"wilKennisgeving\":true}" "$PORTAAL/api/portaal/kennisgeving" ||
+  fout "voorkeur voor de kennisgeving niet op te slaan via het portaal"
+rook -o /dev/null -X POST -H 'X-Werkplek: 1' -H 'Content-Type: application/json' \
+  -d '{"hulpvraag":"Rooktest, synthetisch","melding":{"voor":"zichzelf"},"instemmingPortaal":true}' \
+  "$PORTAAL/api/portaal/meldingen" || fout "melden via het portaal"
+mailpit_poort=$(node -e "const s=require('net').createServer().listen(0,'127.0.0.1',()=>{console.log(s.address().port);s.close()})")
+k -n "$NS" port-forward deploy/mailpit "$mailpit_poort:8025" >/dev/null 2>&1 &
+mailpit_pid=$!
+aantal=0
+for _ in $(seq 1 60); do
+  aantal=$(curl -s --connect-timeout 2 --max-time 5 --get --data-urlencode "query=to:\"$rook_adres\"" \
+    "http://127.0.0.1:$mailpit_poort/api/v1/search" | jq -r '.messages_count // 0' 2>/dev/null || echo 0)
+  [ "$aantal" -ge 1 ] 2>/dev/null && break
+  sleep 2
+done
+kill "$mailpit_pid" >/dev/null 2>&1 || true
+[ "$aantal" -ge 1 ] 2>/dev/null || fout "geen mail van de kennisgever in Mailpit binnen twee minuten"
+echo "ok: kennisgeving in Mailpit, via de kennisgever (eigen rol, TLS naar postgres en Mailpit)"
+
 duur=$(($(date +%s) - begin))
 if [ "$duur" -le "$DOELTIJD" ]; then oordeel="binnen de doeltijd van $((DOELTIJD / 60)) minuten"; else oordeel="BOVEN de doeltijd van $((DOELTIJD / 60)) minuten"; fi
 if node -e "require('dns').lookup('keycloak.localhost',e=>process.exit(e?1:0))" 2>/dev/null; then
@@ -375,5 +413,7 @@ De certificaten zijn van een eigen CA; je browser waarschuwt daarom. Vertrouwen 
 
 Testgebruikers (wachtwoorden gelden voor dit cluster):
 $aanmeldgegevens$hosts
+De mail van de kennisgever (Mailpit): kubectl --context $CONTEXT -n $NS port-forward deploy/mailpit 8025
+en dan http://127.0.0.1:8025
 Weggooien: pnpm cluster:af
 EOT

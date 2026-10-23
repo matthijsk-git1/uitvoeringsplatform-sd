@@ -31,6 +31,7 @@ export interface Schema {
   contactmomentmelding: ContactmomentmeldingTabel;
   bericht: BerichtTabel;
   kennisgevingvoorkeur: KennisgevingvoorkeurTabel;
+  kennisgevingverzending: KennisgevingverzendingTabel;
 }
 
 export interface MeldingTabel {
@@ -355,4 +356,17 @@ export interface KennisgevingvoorkeurTabel {
   adres: string | null;
   wil_kennisgeving: boolean;
   tijdstip: ColumnType<Date, string, never>;
+}
+
+/** Een poging van de kennisgever (ADR-0031, aanvulling B3b); alleen toevoegen. */
+export interface KennisgevingverzendingTabel {
+  id: Generated<string>;
+  bericht: string;
+  tijdstip: ColumnType<Date, string, never>;
+  /** verstuurd, mislukt of niet verstuurd */
+  uitkomst: string;
+  /** geen adres, afgemeld of mailserver; nooit een foutmelding of een adres. */
+  reden: string | null;
+  /** De voorkeur met het gebruikte adres; null als er geen was. */
+  voorkeur: string | null;
 }

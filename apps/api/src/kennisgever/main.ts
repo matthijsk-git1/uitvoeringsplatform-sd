@@ -1,0 +1,64 @@
+import { leesKennisgeverConfiguratie } from '../gemeente/configuratie.js';
+import { GemeenteDatabases } from '../gemeente/gemeente-databases.js';
+import { nuAlsTijdstip } from '../klok.js';
+import { KennisgevingOpslag } from '../wmo-melding/adapters/database/kennisgeving-opslag.js';
+import { SmtpMailer } from '../wmo-melding/adapters/smtp/smtp-mailer.js';
+import { Kennisgever } from '../wmo-melding/application/kennisgever.js';
+import { leesKennisgeverInstellingen, weergavenaam } from './instellingen.js';
+
+// De kennisgever (ADR-0031): een eigen proces met hetzelfde image als de API. Elke ronde per gemeente de
+// berichten die aan de beurt zijn; stopt netjes bij SIGTERM of SIGINT, na de lopende ronde. De log noemt
+// alleen gemeenten, aantallen en interne ID's van berichten, nooit een adres.
+
+const configuratie = leesKennisgeverConfiguratie(process.env);
+const instellingen = leesKennisgeverInstellingen(process.env);
+const databases = new GemeenteDatabases(configuratie);
+const mailer = new SmtpMailer(instellingen.smtp);
+const kennisgever = new Kennisgever(new KennisgevingOpslag(databases), mailer, weergavenaam, instellingen.berichtenUrl);
+
+let stoppen = false;
+let wekken: (() => void) | undefined;
+for (const signaal of ['SIGTERM', 'SIGINT'] as const) {
+  process.on(signaal, () => {
+    stoppen = true;
+    wekken?.();
+  });
+}
+const wacht = (seconden: number) =>
+  new Promise<void>((klaar) => {
+    const wekker = setTimeout(klaar, seconden * 1000);
+    wekken = () => {
+      clearTimeout(wekker);
+      klaar();
+    };
+  });
+
+console.log(
+  `kennisgever: elke ${instellingen.intervalSeconden} s, gemeenten ${configuratie.gemeenten.map((g) => g.gemeente).join(', ')}`,
+);
+let eerste = true;
+while (!stoppen) {
+  for (const { gemeente } of configuratie.gemeenten) {
+    try {
+      const verslag = await kennisgever.ronde(gemeente, nuAlsTijdstip());
+      const iets = verslag.verstuurd + verslag.mislukt + verslag.nietVerstuurd > 0;
+      if (eerste || iets) {
+        console.log(
+          `${gemeente}: ${eerste ? 'eerste ' : ''}ronde klaar (verstuurd ${verslag.verstuurd}, mislukt ${verslag.mislukt}, niet verstuurd ${verslag.nietVerstuurd})`,
+        );
+      }
+      for (const bericht of verslag.teLaat) {
+        console.warn(`${gemeente}: kennisgeving bij ${bericht} na de termijn van 48 uur nog niet verstuurd`);
+      }
+    } catch (fout) {
+      // De volgende ronde probeert het opnieuw; de wachtrij staat in de database.
+      console.error(`${gemeente}: ronde mislukt: ${fout instanceof Error ? fout.message : String(fout)}`);
+    }
+  }
+  eerste = false;
+  if (!stoppen) await wacht(instellingen.intervalSeconden);
+}
+
+mailer.sluit();
+await databases.onModuleDestroy();
+console.log('kennisgever: gestopt');

@@ -35,6 +35,7 @@ spec:
     - glob: ${KEYCLOAK_IMAGE}
     - glob: ${POSTGRES_IMAGE}
     - glob: ${OBJECTOPSLAG_IMAGE}
+    - glob: ${MAILPIT_IMAGE}
   authorities:
     - name: vaste-digest
       static:

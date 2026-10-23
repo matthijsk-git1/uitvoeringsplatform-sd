@@ -8,3 +8,6 @@ services:
   keycloak:
     ports: !override
       - '127.0.0.1::8080'
+  objectopslag:
+    ports: !override
+      - '127.0.0.1::8333'

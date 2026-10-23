@@ -39,6 +39,9 @@ APP_VLIETDORP_PASSWORD=$(wachtwoord)
 APP_HEUVELSTAD_PASSWORD=$(wachtwoord)
 KEYCLOAK_ADMIN_USER=admin
 KEYCLOAK_ADMIN_PASSWORD=$(wachtwoord)
+OBJECTOPSLAG_BEHEER_PASSWORD=$(wachtwoord)
+OBJECTOPSLAG_APP_VLIETDORP_PASSWORD=$(wachtwoord)
+OBJECTOPSLAG_APP_HEUVELSTAD_PASSWORD=$(wachtwoord)
 EOT
 
 dc() {
@@ -75,7 +78,7 @@ if ! dc up -d --wait --wait-timeout 300 --quiet-pull; then
   exit 1
 fi
 
-for dienst in postgres keycloak; do
+for dienst in postgres keycloak objectopslag; do
   status=$(dc ps --format '{{.Health}}' "$dienst")
   if [ "$status" = "healthy" ]; then ok "$dienst is gezond"; else nok "$dienst is gezond (status: $status)"; fi
 done
@@ -121,6 +124,14 @@ set +a
 export DB_HOST=127.0.0.1 DB_PORT="$poort" GEMEENTEN=vlietdorp,heuvelstad
 kc_poort=$(dc port keycloak 8080 | sed 's/.*://')
 export KEYCLOAK_URL="http://127.0.0.1:$kc_poort" API_AUDIENCE=uitvoeringsplatform-api
+s3_poort=$(dc port objectopslag 8333 | sed 's/.*://')
+export OBJECTOPSLAG_URL="http://127.0.0.1:$s3_poort"
+
+# De objectopslag (ADR-0030) is niet open: zonder sleutel geen lijst van buckets. De rest van de
+# scheiding (per gemeente, alleen toevoegen) toetsen de integratietests van de API.
+deel="Objectopslag"
+s3_anoniem=$(curl -s -o /dev/null -w '%{http_code}' --max-time 5 "$OBJECTOPSLAG_URL/")
+if [ "$s3_anoniem" = "403" ]; then ok "objectopslag weigert zonder sleutel"; else nok "objectopslag weigert zonder sleutel (HTTP $s3_anoniem)"; fi
 
 # Clients werkplek (ADR-0018) en portaal (ADR-0026): per realm een wegwerpsecret via de Admin REST
 # API; het secret staat nooit in de realm-bestanden. Daarna: Keycloak weigert een fout secret en

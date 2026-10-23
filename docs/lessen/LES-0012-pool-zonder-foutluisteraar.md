@@ -3,7 +3,7 @@
 - Context: platform (databasetoegang per gemeente)
 - Categorie: afhankelijkheid
 - Herhaling van: nee
-- Status: voorstel
+- Status: goedgekeurd
 
 ## Wat ging er mis
 

@@ -15,8 +15,11 @@ import type { SessieService, Verzoek } from '../sessie/sessie.service.js';
 
 /** Headers van de browser die mee mogen naar de API. Nooit cookie, authorization of x-werkplek. */
 const MEE_NAAR_API = ['accept', 'accept-language', 'content-type'];
-/** Headers van de API die mee mogen naar de browser. Geen set-cookie of interne headers. */
-const MEE_NAAR_BROWSER = ['content-type'];
+/**
+ * Headers van de API die mee mogen naar de browser. Geen set-cookie of interne headers. Bij een document
+ * (ADR-0030): altijd als bijlage, niet in de pagina, en niet in een cache.
+ */
+const MEE_NAAR_BROWSER = ['content-type', 'content-disposition', 'content-security-policy', 'cache-control'];
 
 const TIMEOUT_MS = 10_000;
 

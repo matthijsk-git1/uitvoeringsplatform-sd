@@ -1,0 +1,228 @@
+import type { AuditRegel } from '../../audit/audittrail.js';
+import type { Doel } from '../domain/doel.js';
+import {
+  type DocumentInvoer,
+  type Documentsoort,
+  type Herkomst,
+  type Mediatype,
+  toetsDocument,
+  toetsInhoud,
+} from '../domain/document.js';
+import type { Documentopslag, Documenttransacties, Inhoudsopslag, OpgeslagenDocument } from './documentopslag.js';
+import { OngeldigeInvoer } from './melding-herverdelen.js';
+import { MeldingNietGevonden } from './melding-inzien.js';
+import { magBehandelen, type Medewerker } from './poorten.js';
+
+// R-018 Documenten voor de consulent (docs/context/wmo-melding/regels.md; besluiten-briefing-d.md punt 7
+// en 11; ADR-0030). Alleen de consulent aan wie de melding is toegewezen (T3), met doel `onderzoek`.
+// - Toevoegen (GC-067): eerst de toegang en de invoer; dan, in de transactie, de inhoud naar de
+//   objectopslag en het document met één auditregel `toevoegen`. Mislukt de transactie, dan blijft
+//   hoogstens een los object over; de database verwijst nooit naar iets wat er niet is (ADR-0030).
+// - De lijst: per document een auditregel `raadplegen`, zoals de werkvoorraad per melding; de lijst
+//   toont persoonsgegevens (soort, onderwerp).
+// - Ophalen: eerst de inhoud, met controle van het SHA-256; dan de auditregel `raadplegen`; dan het
+//   antwoord. Zo staat er geen raadpleging in de audit als er niets is geleverd.
+// - Vrijgeven aan de inwoner: één keer, met een auditregel `vrijgeven`; daarna 409.
+// Weigeren: geen toegang of een document bij een andere melding `404`; een invoerfout `422`; elke
+// weigering met een auditregel. Het onderwerp en de inhoud komen nooit in een log of foutmelding.
+
+const DOEL: Doel = 'onderzoek';
+
+/** Al vrijgegeven; intrekken bestaat nog niet (ADR-0030, [Q]). */
+export class AlVrijgegeven extends Error {
+  constructor() {
+    super('Het document is al vrijgegeven');
+    this.name = 'AlVrijgegeven';
+  }
+}
+
+/** Een document zoals de consulent het ziet, zonder inhoud. */
+export interface DocumentVoorDeConsulent {
+  readonly id: string;
+  readonly melding: string;
+  readonly soort: Documentsoort;
+  readonly herkomst: Herkomst;
+  readonly onderwerp: string;
+  readonly mediatype: Mediatype;
+  readonly grootte: number;
+  readonly toegevoegdOp: string;
+  /** Afgeleid uit de vrijgave (ADR-0029). */
+  readonly zichtbaarVoorDeInwoner: 'ja' | 'nee';
+}
+
+export interface Documentinhoud {
+  readonly id: string;
+  readonly mediatype: Mediatype;
+  readonly inhoud: Uint8Array;
+}
+
+type Uitkomst<T> = { readonly gelukt: T } | { readonly weigering: Error };
+
+const voorDeConsulent = (d: OpgeslagenDocument): DocumentVoorDeConsulent => ({
+  id: d.id,
+  melding: d.melding,
+  soort: d.soort,
+  herkomst: d.herkomst,
+  onderwerp: d.onderwerp,
+  mediatype: d.mediatype,
+  grootte: d.grootte,
+  toegevoegdOp: d.toegevoegdOp,
+  zichtbaarVoorDeInwoner: d.vrijgegeven === null ? 'nee' : 'ja',
+});
+
+const regelVoor =
+  (medewerker: Medewerker) =>
+  (handeling: string, objecttype: string, objectId: string): AuditRegel => ({
+    actor: medewerker.id,
+    actortype: 'medewerker',
+    handeling,
+    objecttype,
+    objectId,
+    doel: DOEL,
+  });
+
+async function magHet(opslag: Documentopslag, medewerker: Medewerker, melding: string): Promise<boolean> {
+  return magBehandelen(medewerker, await opslag.haalMelding(melding), DOEL);
+}
+
+/** Het document bij deze melding, als de consulent erbij mag; anders undefined. */
+async function documentBij(
+  opslag: Documentopslag,
+  medewerker: Medewerker,
+  melding: string,
+  id: string,
+): Promise<OpgeslagenDocument | undefined> {
+  if (!(await magHet(opslag, medewerker, melding))) return undefined;
+  const document = await opslag.document(id);
+  return document?.melding === melding ? document : undefined;
+}
+
+function uit<T>(uitkomst: Uitkomst<T>): T {
+  if ('gelukt' in uitkomst) return uitkomst.gelukt;
+  throw uitkomst.weigering;
+}
+
+export class DocumentToevoegen {
+  constructor(
+    private readonly transacties: Documenttransacties,
+    private readonly inhoudsopslag: Inhoudsopslag,
+    /** Het tijdstip van nu, ISO met tijdzone. */
+    private readonly nu: () => string,
+    private readonly nieuwId: () => string,
+  ) {}
+
+  async toevoegen(
+    medewerker: Medewerker,
+    melding: string,
+    invoer: DocumentInvoer & { readonly inhoud: Uint8Array },
+  ): Promise<DocumentVoorDeConsulent> {
+    const tijdstip = this.nu();
+    const regel = regelVoor(medewerker);
+    const { gemeente } = medewerker;
+
+    return uit(
+      await this.transacties.binnen(gemeente, async (opslag): Promise<Uitkomst<DocumentVoorDeConsulent>> => {
+        const weiger = async (weigering: Error): Promise<Uitkomst<DocumentVoorDeConsulent>> => {
+          await opslag.schrijfAudit(regel('toevoegen geweigerd', 'melding', melding));
+          return { weigering };
+        };
+        if (!(await magHet(opslag, medewerker, melding))) return weiger(new MeldingNietGevonden());
+        const gegevens = toetsDocument(invoer);
+        if (!gegevens.geldig) return weiger(new OngeldigeInvoer(gegevens.fout));
+        const inhoud = toetsInhoud(invoer.inhoud);
+        if (!inhoud.geldig) return weiger(new OngeldigeInvoer(inhoud.fout));
+
+        const bewaard = await this.inhoudsopslag.bewaar(gemeente, invoer.inhoud, inhoud.mediatype);
+        const document = {
+          id: this.nieuwId(),
+          melding,
+          ...gegevens.gegevens,
+          mediatype: inhoud.mediatype,
+          grootte: bewaard.grootte,
+          sha256: bewaard.sha256,
+          objectsleutel: bewaard.sleutel,
+          objectversie: bewaard.versie,
+          toegevoegdDoor: medewerker.id,
+          toegevoegdOp: tijdstip,
+        };
+        await opslag.voegDocumentToe(document);
+        await opslag.schrijfAudit(regel('toevoegen', 'document', document.id));
+        return { gelukt: voorDeConsulent({ ...document, vrijgegeven: null }) };
+      }),
+    );
+  }
+}
+
+export class DocumentenBekijken {
+  constructor(
+    private readonly transacties: Documenttransacties,
+    private readonly inhoudsopslag: Inhoudsopslag,
+  ) {}
+
+  async lijst(medewerker: Medewerker, melding: string): Promise<DocumentVoorDeConsulent[]> {
+    const regel = regelVoor(medewerker);
+    return uit(
+      await this.transacties.binnen(
+        medewerker.gemeente,
+        async (opslag): Promise<Uitkomst<DocumentVoorDeConsulent[]>> => {
+          if (!(await magHet(opslag, medewerker, melding))) {
+            await opslag.schrijfAudit(regel('raadplegen geweigerd', 'melding', melding));
+            return { weigering: new MeldingNietGevonden() };
+          }
+          const documenten = await opslag.documenten(melding);
+          for (const d of documenten) await opslag.schrijfAudit(regel('raadplegen', 'document', d.id));
+          return { gelukt: documenten.map(voorDeConsulent) };
+        },
+      ),
+    );
+  }
+
+  async ophalen(medewerker: Medewerker, melding: string, id: string): Promise<Documentinhoud> {
+    const regel = regelVoor(medewerker);
+    return uit(
+      await this.transacties.binnen(medewerker.gemeente, async (opslag): Promise<Uitkomst<Documentinhoud>> => {
+        const document = await documentBij(opslag, medewerker, melding, id);
+        if (document === undefined) {
+          await opslag.schrijfAudit(regel('raadplegen geweigerd', 'melding', melding));
+          return { weigering: new MeldingNietGevonden() };
+        }
+        const inhoud = await this.inhoudsopslag.haal(medewerker.gemeente, {
+          sleutel: document.objectsleutel,
+          versie: document.objectversie,
+          sha256: document.sha256,
+        });
+        await opslag.schrijfAudit(regel('raadplegen', 'document', document.id));
+        return { gelukt: { id: document.id, mediatype: document.mediatype, inhoud } };
+      }),
+    );
+  }
+}
+
+export class DocumentVrijgeven {
+  constructor(
+    private readonly transacties: Documenttransacties,
+    /** Het tijdstip van nu, ISO met tijdzone. */
+    private readonly nu: () => string,
+  ) {}
+
+  async vrijgeven(medewerker: Medewerker, melding: string, id: string): Promise<DocumentVoorDeConsulent> {
+    const tijdstip = this.nu();
+    const regel = regelVoor(medewerker);
+    return uit(
+      await this.transacties.binnen(medewerker.gemeente, async (opslag): Promise<Uitkomst<DocumentVoorDeConsulent>> => {
+        const document = await documentBij(opslag, medewerker, melding, id);
+        if (document === undefined) {
+          await opslag.schrijfAudit(regel('vrijgeven geweigerd', 'melding', melding));
+          return { weigering: new MeldingNietGevonden() };
+        }
+        if (document.vrijgegeven !== null) {
+          await opslag.schrijfAudit(regel('vrijgeven geweigerd', 'document', document.id));
+          return { weigering: new AlVrijgegeven() };
+        }
+        await opslag.geefVrij(document.id, medewerker.id, tijdstip);
+        await opslag.schrijfAudit(regel('vrijgeven', 'document', document.id));
+        return { gelukt: voorDeConsulent({ ...document, vrijgegeven: { door: medewerker.id, tijdstip } }) };
+      }),
+    );
+  }
+}

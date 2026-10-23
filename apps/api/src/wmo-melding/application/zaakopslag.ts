@@ -1,6 +1,7 @@
 import type { AuditRegel } from '../../audit/audittrail.js';
 import type { GemeenteId } from '../../gemeente/gemeente.js';
 import type { BestaandePersoon, Bsn, Koppelgrond } from '../../personen/domain/koppelen.js';
+import type { Contactonderwerp, Kanaal } from '../domain/contactmoment.js';
 
 // Poort voor koppelen en melden (R-006, R-007): alles in één transactie in de database van één
 // gemeente, zodat een melding nooit zonder cliënt of zonder auditregel blijft staan. Alleen
@@ -47,7 +48,20 @@ export interface NieuweMelding {
   /** Het exacte ontvangsttijdstip, ISO met tijdzone; verandert daarna nooit meer (R-001). */
   readonly ontvangenOp: string;
   readonly team: string;
-  readonly hulpvraag: string;
+  /** Null bij een melding uit een contactmoment: dat heeft geen vrije tekst (R-019). */
+  readonly hulpvraag: string | null;
+}
+
+/** Een contactmoment (R-019), zoals vastgelegd; `melding` als het achteraf een melding bleek (GC-034). */
+export interface Contactmoment {
+  readonly id: string;
+  readonly kanaal: Kanaal;
+  readonly onderwerp: Contactonderwerp;
+  /** ISO-tijdstip. */
+  readonly tijdstip: string;
+  /** Null als het contactmoment anoniem is. */
+  readonly persoon: string | null;
+  readonly vastgelegdDoor: string;
 }
 
 export interface Zaakopslag {
@@ -60,6 +74,12 @@ export interface Zaakopslag {
   voegMeldingToe(melding: NieuweMelding): Promise<void>;
   /** De persoon stemt in met berichten via het portaal (B-007 art. 2:8; ADR-0028). */
   voegInstemmingToe(persoon: string, tijdstip: string): Promise<void>;
+  /** Het BSN van een persoon, of null (een persoon zonder BSN). */
+  bsnVan(persoon: string): Promise<Bsn | null>;
+  voegContactmomentToe(contactmoment: Contactmoment): Promise<void>;
+  /** Het contactmoment met de melding die het achteraf bleek, of undefined. */
+  contactmoment(id: string): Promise<(Contactmoment & { readonly melding: string | null }) | undefined>;
+  registreerAlsMelding(contactmoment: string, melding: string, door: string, tijdstip: string): Promise<void>;
   schrijfAudit(regel: AuditRegel): Promise<void>;
 }
 

@@ -27,6 +27,8 @@ export interface Schema {
   taakafhandeling: TaakafhandelingTabel;
   document: DocumentTabel;
   documentvrijgave: DocumentvrijgaveTabel;
+  contactmoment: ContactmomentTabel;
+  contactmomentmelding: ContactmomentmeldingTabel;
 }
 
 export interface MeldingTabel {
@@ -306,5 +308,27 @@ export interface DocumentTabel {
 export interface DocumentvrijgaveTabel {
   document: string;
   vrijgegeven_door: string;
+  tijdstip: ColumnType<Date, string, never>;
+}
+
+/** Een contactmoment (R-019): geen melding, geen termijn, geen vrije tekst. Alleen toevoegen. */
+export interface ContactmomentTabel {
+  id: string;
+  /** telefoon | balie | e-mail */
+  kanaal: string;
+  /** algemene voorziening */
+  onderwerp: string;
+  tijdstip: ColumnType<Date, string, never>;
+  /** Alleen een persoon die de gemeente al kent; anders null (anoniem). */
+  persoon: string | null;
+  /** Intern ID van de consulent. */
+  vastgelegd_door: string;
+}
+
+/** Een contactmoment dat achteraf al een melding was (GC-034); één keer. */
+export interface ContactmomentmeldingTabel {
+  contactmoment: string;
+  melding: string;
+  geregistreerd_door: string;
   tijdstip: ColumnType<Date, string, never>;
 }

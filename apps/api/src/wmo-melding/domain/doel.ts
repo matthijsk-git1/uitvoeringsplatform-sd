@@ -80,6 +80,20 @@ export const DOELEN = [
     omschrijving: 'De cliënt reageert op het verslag van het onderzoek: klopt het, eens met de oplossing, aanvragen.',
   },
   {
+    code: 'contact vastleggen',
+    domein: 'wmo',
+    // [Q] Geen grondslag gevonden voor een informatievraag met naam; gebouwd met de grondslag als open vraag,
+    // de privacy officer toetst (besluiten-briefing-b.md, besluiten voor de bouw punt 2).
+    grondslag: 'Eigen productregel (R-VB2; besluiten-briefing-b.md, besluiten voor de bouw punt 2)',
+    omschrijving: 'Een contactmoment vastleggen dat aan een bekende persoon hangt; geen melding.',
+  },
+  {
+    code: 'melding ontvangen',
+    domein: 'wmo',
+    grondslag: 'B-001, art. 2.3.2 lid 1',
+    omschrijving: 'Een medewerker legt een melding vast, zoals een contactmoment dat al een melding was.',
+  },
+  {
     code: 'afstemmen met ander domein',
     domein: 'wmo',
     grondslag: 'B-001, art. 5.1.1 lid 4: alleen met uitdrukkelijke toestemming',

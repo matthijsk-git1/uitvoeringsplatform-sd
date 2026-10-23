@@ -2,6 +2,7 @@ import { randomUUID } from 'node:crypto';
 import { Logger, Module } from '@nestjs/common';
 import { Audittrail } from '../audit/audittrail.js';
 import { STANDAARDTEAM } from '../database/migraties/0004-team.js';
+import type { GemeenteId } from '../gemeente/gemeente.js';
 import { GemeenteDatabases } from '../gemeente/gemeente-databases.js';
 import { nuAlsTijdstip, vandaagInNederland } from '../klok.js';
 import { GesimuleerdeBrp, SYNTHETISCHE_BRP } from '../personen/adapters/gesimuleerde-brp.js';
@@ -13,6 +14,7 @@ import { TeamOpslag } from './adapters/database/team-opslag.js';
 import { VerdeelOpslag } from './adapters/database/verdeel-opslag.js';
 import { VerslagOpslag } from './adapters/database/verslag-opslag.js';
 import { ZaakOpslag } from './adapters/database/zaak-opslag.js';
+import { ContactmomentController } from './adapters/http/contactmoment.controller.js';
 import { DocumentenController } from './adapters/http/documenten.controller.js';
 import { PortaalController } from './adapters/http/portaal.controller.js';
 import { VerslagController } from './adapters/http/verslag.controller.js';
@@ -21,6 +23,7 @@ import { DocumentenBekijken, DocumentToevoegen, DocumentVrijgeven } from './appl
 import { DocumentenVoorDeInwoner } from './application/documenten-inwoner.js';
 import { EigenGegevensInzien } from './application/eigen-gegevens-inzien.js';
 import { EigenMeldingenBekijken, EigenZaakInzien } from './application/eigen-zaak-inzien.js';
+import { ContactmomentRegistreren, ContactmomentVastleggen } from './application/contactmoment.js';
 import { MeldingIndienen } from './application/melding-indienen.js';
 import { MeldingInzien } from './application/melding-inzien.js';
 import { MeldingOppakken } from './application/melding-oppakken.js';
@@ -37,9 +40,29 @@ import { VerslagReageren } from './application/verslag-reageren.js';
 import { VerslagVerstrekken } from './application/verslag-verstrekken.js';
 import { WerkvoorraadBekijken } from './application/werkvoorraad-bekijken.js';
 
+/**
+ * Verdelen na ontvangst, in een eigen transactie (ADR-0027): mislukt het, dan blijft de melding staan.
+ * Alleen het ID en de soort fout in het log; nooit de hulpvraag of een persoonsgegeven.
+ */
+const verdeelNaOntvangst = (verdelen: MeldingVerdelen) => async (gemeente: GemeenteId, id: string) => {
+  try {
+    await verdelen.verdeel(gemeente, id);
+  } catch (fout) {
+    new Logger('MeldingVerdelen').error(
+      `Verdelen van melding ${id} mislukt: ${fout instanceof Error ? fout.name : 'onbekende fout'}`,
+    );
+  }
+};
+
 // Koppelt de applicatielaag aan de adapters, met expliciete tokens (geen injectie op type).
 @Module({
-  controllers: [WerkvoorraadController, PortaalController, VerslagController, DocumentenController],
+  controllers: [
+    WerkvoorraadController,
+    PortaalController,
+    VerslagController,
+    DocumentenController,
+    ContactmomentController,
+  ],
   providers: [
     {
       provide: DocumentToevoegen,
@@ -203,17 +226,25 @@ import { WerkvoorraadBekijken } from './application/werkvoorraad-bekijken.js';
           randomUUID,
           () => nuAlsTijdstip(),
           STANDAARDTEAM,
-          async (gemeente, id) => {
-            // Verdelen in een eigen transactie (ADR-0027): mislukt het, dan blijft de melding staan.
-            // Alleen het ID en de soort fout in het log; nooit de hulpvraag of een persoonsgegeven.
-            try {
-              await verdelen.verdeel(gemeente, id);
-            } catch (fout) {
-              new Logger('MeldingVerdelen').error(
-                `Verdelen van melding ${id} mislukt: ${fout instanceof Error ? fout.name : 'onbekende fout'}`,
-              );
-            }
-          },
+          verdeelNaOntvangst(verdelen),
+        ),
+      inject: [ZaakOpslag, PersoonKoppelen, MeldingVerdelen],
+    },
+    {
+      provide: ContactmomentVastleggen,
+      useFactory: (zaken: ZaakOpslag) => new ContactmomentVastleggen(zaken, () => nuAlsTijdstip(), randomUUID),
+      inject: [ZaakOpslag],
+    },
+    {
+      provide: ContactmomentRegistreren,
+      useFactory: (zaken: ZaakOpslag, koppelen: PersoonKoppelen, verdelen: MeldingVerdelen) =>
+        new ContactmomentRegistreren(
+          zaken,
+          koppelen,
+          randomUUID,
+          () => nuAlsTijdstip(),
+          STANDAARDTEAM,
+          verdeelNaOntvangst(verdelen),
         ),
       inject: [ZaakOpslag, PersoonKoppelen, MeldingVerdelen],
     },

@@ -1,0 +1,196 @@
+import type { AuditRegel } from '../../audit/audittrail.js';
+import type { GemeenteId } from '../../gemeente/gemeente.js';
+import type { Bsn } from '../../personen/domain/koppelen.js';
+import {
+  type Contactmomentinvoer,
+  type Contactonderwerp,
+  type Kanaal,
+  toetsContactmoment,
+} from '../domain/contactmoment.js';
+import type { Doel } from '../domain/doel.js';
+import type { Kalenderdatum } from '../domain/kalenderdatum.js';
+import { meldingsdatumUit } from '../domain/meldingsdatum.js';
+import { bevestigOntvangst, type Ontvangstbevestiging } from '../domain/ontvangstbevestiging.js';
+import { toetsDoel } from '../domain/rol-doel.js';
+import { OngeldigeInvoer } from './melding-herverdelen.js';
+import { MeldingNietGevonden } from './melding-inzien.js';
+import type { PersoonKoppelen } from './persoon-koppelen.js';
+import type { Medewerker } from './poorten.js';
+import { metNieuwePoging, type Transacties } from './zaakopslag.js';
+
+// R-019 Contactmoment (docs/context/wmo-melding/regels.md; R-VB2 en de besluiten voor de bouw in
+// besluiten-briefing-b.md). Een consulent legt het vast; de rol beslist, want een contactmoment heeft geen
+// toewijzing.
+// - Vastleggen (GC-033): kanaal, onderwerp en tijdstip, geen vrije tekst. Anoniem: geen persoonsgegevens,
+//   dus geen auditregel. Met een BSN: alleen een persoon die de gemeente al kent, met één auditregel
+//   `contactmoment vastleggen` en doel `contact vastleggen`; anders 422 (de consulent legt het anoniem vast).
+// - Registreren als melding (GC-034): het contactmoment was al een melding. De melding krijgt het tijdstip
+//   van het contactmoment als ontvangsttijdstip, dus de meldingsdatum van toen (besluit B4); de koppeling
+//   van de cliënt doet de systeemactor (R-006); één auditregel `registreren als melding` op de melding, met
+//   doel `melding ontvangen`. Daarna verdelen, zoals elke nieuwe melding (R-009). Een onbekend contactmoment
+//   404; al geregistreerd 409; anoniem 422 (zonder cliënt geen melding; de inwoner meldt zelf, GC-035).
+
+/** De consulent mag dit doel niet; de route weigert dan al met 403. */
+export class GeenConsulent extends Error {
+  constructor() {
+    super('Geen consulent');
+    this.name = 'GeenConsulent';
+  }
+}
+
+/** Het contactmoment is al een melding geworden; één keer (GC-034). */
+export class AlGeregistreerd extends Error {
+  constructor() {
+    super('Het contactmoment is al een melding');
+    this.name = 'AlGeregistreerd';
+  }
+}
+
+export interface Vastgelegd {
+  /** Geen melding: geen termijn, niet in de werkvoorraad (R-019). */
+  readonly soort: 'contactmoment';
+  readonly id: string;
+  readonly kanaal: Kanaal;
+  readonly onderwerp: Contactonderwerp;
+  readonly tijdstip: string;
+  /** Hangt het aan een persoon? Welke, staat niet in het antwoord. */
+  readonly aanPersoon: boolean;
+}
+
+export interface Geregistreerd {
+  readonly contactmoment: string;
+  readonly melding: string;
+  readonly meldingsdatum: Kalenderdatum;
+  readonly bevestiging: Ontvangstbevestiging;
+}
+
+type Uitkomst<T> = { readonly gelukt: T } | { readonly weigering: Error };
+
+function uit<T>(uitkomst: Uitkomst<T>): T {
+  if ('gelukt' in uitkomst) return uitkomst.gelukt;
+  throw uitkomst.weigering;
+}
+
+const regelVoor =
+  (medewerker: Medewerker, doel: Doel) =>
+  (handeling: string, objecttype: string, objectId: string): AuditRegel => ({
+    actor: medewerker.id,
+    actortype: 'medewerker',
+    handeling,
+    objecttype,
+    objectId,
+    doel,
+  });
+
+export class ContactmomentVastleggen {
+  constructor(
+    private readonly transacties: Transacties,
+    /** Het tijdstip van nu, ISO met tijdzone. */
+    private readonly nu: () => string,
+    private readonly nieuwId: () => string,
+  ) {}
+
+  async vastleggen(
+    medewerker: Medewerker,
+    invoer: Contactmomentinvoer & { readonly bsn?: Bsn | undefined },
+  ): Promise<Vastgelegd> {
+    const doel: Doel = 'contact vastleggen';
+    if (!toetsDoel(medewerker.rollen, doel).toegestaan) throw new GeenConsulent();
+    const tijdstip = this.nu();
+    const regel = regelVoor(medewerker, doel);
+    const id = this.nieuwId();
+
+    return uit(
+      await this.transacties.binnen(medewerker.gemeente, async (opslag): Promise<Uitkomst<Vastgelegd>> => {
+        // Alleen met een BSN zijn er persoonsgegevens in het spel, en dus een auditregel (GC-033).
+        const weiger = async (fout: string): Promise<Uitkomst<Vastgelegd>> => {
+          if (invoer.bsn !== undefined)
+            await opslag.schrijfAudit(regel('contactmoment vastleggen geweigerd', 'contactmoment', id));
+          return { weigering: new OngeldigeInvoer(fout) };
+        };
+        const toets = toetsContactmoment(invoer);
+        if (!toets.geldig) return weiger(toets.fout);
+        let persoon: string | null = null;
+        if (invoer.bsn !== undefined) {
+          const bekend = await opslag.personenMetBsn(invoer.bsn);
+          if (bekend.length !== 1 || bekend[0] === undefined) {
+            return weiger('de gemeente kent deze persoon niet; leg het contactmoment anoniem vast');
+          }
+          persoon = bekend[0].id;
+        }
+        await opslag.voegContactmomentToe({
+          id,
+          kanaal: toets.kanaal,
+          onderwerp: toets.onderwerp,
+          tijdstip,
+          persoon,
+          vastgelegdDoor: medewerker.id,
+        });
+        if (persoon !== null) await opslag.schrijfAudit(regel('contactmoment vastleggen', 'contactmoment', id));
+        return {
+          gelukt: {
+            soort: 'contactmoment',
+            id,
+            kanaal: toets.kanaal,
+            onderwerp: toets.onderwerp,
+            tijdstip,
+            aanPersoon: persoon !== null,
+          },
+        };
+      }),
+    );
+  }
+}
+
+export class ContactmomentRegistreren {
+  constructor(
+    private readonly transacties: Transacties,
+    private readonly koppelen: PersoonKoppelen,
+    private readonly nieuwId: () => string,
+    /** Het tijdstip van nu, ISO met tijdzone. */
+    private readonly nu: () => string,
+    /** [P] Zoals een melding uit het portaal: bij het standaardteam (ADR-0020). */
+    private readonly team: string,
+    /** Na de transactie: verdelen (R-009, ADR-0027), zoals bij melding indienen. */
+    private readonly naOntvangst: (gemeente: GemeenteId, melding: string) => Promise<void> = async () => {},
+  ) {}
+
+  async registreer(medewerker: Medewerker, contactmoment: string): Promise<Geregistreerd> {
+    const doel: Doel = 'melding ontvangen';
+    if (!toetsDoel(medewerker.rollen, doel).toegestaan) throw new GeenConsulent();
+    const tijdstip = this.nu();
+    const regel = regelVoor(medewerker, doel);
+    const { gemeente } = medewerker;
+
+    const geregistreerd = uit(
+      await metNieuwePoging(this.transacties, gemeente, async (opslag): Promise<Uitkomst<Geregistreerd>> => {
+        const weiger = async (weigering: Error): Promise<Uitkomst<Geregistreerd>> => {
+          await opslag.schrijfAudit(regel('registreren als melding geweigerd', 'contactmoment', contactmoment));
+          return { weigering };
+        };
+        const k = await opslag.contactmoment(contactmoment);
+        if (k === undefined) return weiger(new MeldingNietGevonden());
+        if (k.melding !== null) return weiger(new AlGeregistreerd());
+        if (k.persoon === null) {
+          return weiger(
+            new OngeldigeInvoer('een anoniem contactmoment kan geen melding worden; de inwoner meldt zelf'),
+          );
+        }
+        const bsn = await opslag.bsnVan(k.persoon);
+        if (bsn === null) return weiger(new OngeldigeInvoer('de persoon bij het contactmoment heeft geen BSN'));
+
+        const id = this.nieuwId();
+        const meldingsdatum = meldingsdatumUit(k.tijdstip);
+        await opslag.voegMeldingToe({ id, meldingsdatum, ontvangenOp: k.tijdstip, team: this.team, hulpvraag: null });
+        await this.koppelen.koppel(gemeente, opslag, id, 'cliënt', { soort: 'bsn', bsn, herkomst: 'invoer' });
+        await opslag.registreerAlsMelding(k.id, id, medewerker.id, tijdstip);
+        await opslag.schrijfAudit(regel('registreren als melding', 'melding', id));
+        return {
+          gelukt: { contactmoment: k.id, melding: id, meldingsdatum, bevestiging: bevestigOntvangst(meldingsdatum) },
+        };
+      }),
+    );
+    await this.naOntvangst(gemeente, geregistreerd.melding);
+    return geregistreerd;
+  }
+}

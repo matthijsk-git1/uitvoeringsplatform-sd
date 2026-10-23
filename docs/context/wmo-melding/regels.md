@@ -537,3 +537,32 @@ zaak volgen`). Wie nog geen persoon is, krijgt een lege lijst zonder auditregel.
   in `documenten.controller.ts`; voor de inwoner `documenten-inwoner.ts` en de routes in
   `portaal.controller.ts`; migratie `0014-document.ts`; de inhoud in `apps/api/src/objectopslag/`
 
+## R-019 Contactmoment (voorlopig)
+
+- Bron: wie alleen informeert naar een algemene voorziening, of laat weten die te willen gebruiken, geeft
+  geen aanleiding tot een onderzoek: B-008 par. 3.4 [F]. Een melding is vormvrij; de inhoud beslist, niet
+  het kanaal (B-008 par. 3.4; `besluiten-briefing-b.md` vraag 4) [F]. Het contactmoment zelf: eigen
+  productregel [P] R-VB2, met de besluiten voor de bouw in `besluiten-briefing-b.md` (2026-10-23).
+- Geldig: vanaf 2026-10-23; productregel, geen wettelijke ingangsdatum.
+- Regel:
+  - Een vraag die alleen over een algemene voorziening gaat, legt de consulent vast als contactmoment:
+    geen melding, geen meldingsdatum, geen termijn, niet in de werkvoorraad. Alleen vaste velden: kanaal
+    (`telefoon`, `balie`, `e-mail`), onderwerp (`algemene voorziening`) en tijdstip; geen vrije tekst.
+  - Anoniem blijft anoniem: geen persoon, geen persoonsgegevens, geen auditregel (GC-033). Een persoon die
+    de gemeente al kent, mag eraan hangen (met BSN), met één auditregel `contactmoment vastleggen` en doel
+    `contact vastleggen`; een BSN dat de gemeente niet kent: `422`, geen nieuwe persoon.
+  - Was het contactmoment al een melding (GC-034), dan registreert een consulent het als melding: de
+    melding krijgt het tijdstip van het contactmoment als ontvangsttijdstip, dus de meldingsdatum van toen
+    (besluit B4); de systeemactor koppelt de cliënt; één auditregel `registreren als melding` met doel
+    `melding ontvangen`; daarna verdelen (R-009). Eén keer (`409`); anoniem kan niet (`422`), onbekend `404`.
+  - Een latere eigen melding van dezelfde persoon laat het contactmoment staan (GC-035).
+- Open vragen:
+  - [Q] De grondslag van het doel `contact vastleggen`; de privacy officer toetst.
+  - [Q] De bewaartermijn van een contactmoment; er wordt nu niets verwijderd.
+  - [Q] Contactmomenten zoeken per persoon; vrije tekst; meer onderwerpen; de twijfelregel ("twijfel is
+    melding", `twijfels-briefing-b.md` punt 2).
+- Golden cases: GC-033, GC-034, GC-035
+- Code: `apps/api/src/wmo-melding/domain/contactmoment.ts`; de use cases in `contactmoment.ts`; de routes
+  `POST /contactmomenten` en `POST /contactmomenten/:id/melding` in `contactmoment.controller.ts`; migratie
+  `0015-contactmoment.ts`
+

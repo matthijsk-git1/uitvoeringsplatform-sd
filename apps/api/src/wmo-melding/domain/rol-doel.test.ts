@@ -7,6 +7,8 @@ describe('R-005 welk doel bij welke rol past (ADR-0024 P6, besluit Q1 en K1)', (
     ['consulent', 'onderzoek'],
     ['consulent', 'besluit voorbereiden'],
     ['consulent', 'persoon koppelen'],
+    ['consulent', 'contact vastleggen'],
+    ['consulent', 'melding ontvangen'],
     ['teamleider', 'termijnen bewaken'],
     ['teamleider', 'werk verdelen'],
     ['inwoner', 'eigen zaak volgen'],

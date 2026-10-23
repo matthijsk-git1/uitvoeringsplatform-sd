@@ -37,8 +37,8 @@ Code verwijst naar het regel-ID.
     meldingsdatum is dag 0, het einde is dag 7, en valt dat op een zaterdag, zondag of feestdag,
     dan schuift het naar de eerstvolgende dag die dat niet is (B-001 art. 2.3.2 lid 2; B-006 art. 1
     lid 1; vraag 1 optie A in `besluiten-briefing-b.md`). De datum heet "einde wettelijke
-    plangelegenheid", niet "uiterste datum": een later plan wordt nooit geweigerd (R-VB3, nog niet
-    gebouwd).
+    plangelegenheid", niet "uiterste datum": een later plan wordt nooit geweigerd (R-VB3, gebouwd in
+    R-020).
   - Atw art. 2 (minstens twee werkdagen in de termijn) is niet gebouwd [A]: met de feestdagentabel
     van 2026 en 2027 bevat de plangelegenheid altijd minstens twee werkdagen. Een test loopt elke
     meldingsdatum in die jaren na; een nieuw jaar in de tabel valt er vanzelf onder.
@@ -565,4 +565,32 @@ zaak volgen`). Wie nog geen persoon is, krijgt een lege lijst zonder auditregel.
 - Code: `apps/api/src/wmo-melding/domain/contactmoment.ts`; de use cases in `contactmoment.ts`; de routes
   `POST /contactmomenten` en `POST /contactmomenten/:id/melding` in `contactmoment.controller.ts`; migratie
   `0015-contactmoment.ts`
+
+## R-020 Persoonlijk plan (voorlopig)
+
+- Bron: de cliënt mag een persoonlijk plan indienen, met minstens zeven dagen gelegenheid, en het college
+  betrekt het bij het onderzoek: B-001 art. 2.3.2 lid 2 en 5 [F], de grondslag van het doel
+  `persoonlijk plan indienen`. Nooit weigeren: eigen productregel [P] R-VB3 (`besluiten-briefing-b.md`,
+  vraag 2 en 9). Het plan als document: `besluiten-briefing-d.md` punt 9; R-018; ADR-0030.
+- Geldig: vanaf 2026-10-23; productregel op wettelijke grondslag.
+- Regel:
+  - Alleen de cliënt dient in het portaal een plan in: PDF, JPEG of PNG, hoogstens 5 MB. Het wordt een
+    document met soort `persoonlijk plan` en herkomst `inwoner`, met één auditregel `toevoegen` en doel
+    `persoonlijk plan indienen`.
+  - Een plan wordt nooit geweigerd om de datum, ook niet na het einde van de wettelijke plangelegenheid of
+    na het verslag (GC-037). De meldingsdatum, de plangelegenheid en de onderzoekstermijn veranderen niet.
+  - "Mijn zaak" toont het einde van de wettelijke plangelegenheid en wanneer de eigen plannen binnenkwamen;
+    het plan valt buiten het vrijgeven van R-018. De consulent ziet het in de lijst van documenten.
+  - Weigeren: niet de cliënt `404`; een ander type of te groot `422`; met een auditregel `toevoegen
+    geweigerd`.
+- Open vragen:
+  - [Q] Een virusscan: nu komt een bestand van de inwoner bij de consulent (dreigingsmodel documenten,
+    DOC9).
+  - [Q] Wanneer start het onderzoek (`twijfels-briefing-b.md` punt 4); met R-VB3 is dat voor het product
+    minder dringend.
+  - [Q] De herkomst bij een onderwerp in het verslag laten verwijzen naar het plan (punt 9 van briefing D).
+- Golden cases: GC-037
+- Code: `apps/api/src/wmo-melding/application/persoonlijk-plan.ts`; de route
+  `POST /portaal/meldingen/:id/persoonlijk-plan` in `portaal.controller.ts`; het scherm in
+  `apps/portaal/src/ZaakScherm.tsx`
 

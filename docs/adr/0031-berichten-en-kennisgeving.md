@@ -1,6 +1,6 @@
 # ADR-0031: Berichten in het portaal en de kennisgeving per e-mail
 
-- Status: voorgesteld
+- Status: besloten
 - Datum: 2026-10-23
 - Beslisser: Matthijs (briefing B, vraag 3 en R-VB1; besluiten voor de bouw punt 11, 2026-10-23)
 

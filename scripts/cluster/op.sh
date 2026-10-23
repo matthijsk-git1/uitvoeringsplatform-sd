@@ -365,7 +365,13 @@ echo "ok: portaal met CSP, inloggen als inwoner via de client portaal, eigen mel
 
 # De kennisgeving (ADR-0031): als sam een eigen adres opgeven (LES-0011) en melden met instemming; dan staat
 # de mail binnen twee minuten in Mailpit. Zo is ook de weg kennisgever -> postgres en -> Mailpit (TLS) getoetst.
+# Eerst een melding zonder instemming: in een vers cluster is sam nog geen persoon in de gemeente, en zonder
+# persoon geen voorkeur (404). Zonder instemming ontstaat geen bericht, dus de kennisgever kan niet vóór de
+# voorkeur een bericht afhandelen.
 rook_adres="rooktest.$(date +%s)@example.org"
+rook -o /dev/null -X POST -H 'X-Werkplek: 1' -H 'Content-Type: application/json' \
+  -d '{"hulpvraag":"Rooktest, synthetisch","melding":{"voor":"zichzelf"}}' \
+  "$PORTAAL/api/portaal/meldingen" || fout "melden via het portaal"
 rook -o /dev/null -X PUT -H 'X-Werkplek: 1' -H 'Content-Type: application/json' \
   -d "{\"adres\":\"$rook_adres\",\"wilKennisgeving\":true}" "$PORTAAL/api/portaal/kennisgeving" ||
   fout "voorkeur voor de kennisgeving niet op te slaan via het portaal"

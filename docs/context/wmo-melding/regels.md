@@ -503,3 +503,32 @@ zaak volgen`). Wie nog geen persoon is, krijgt een lege lijst zonder auditregel.
   `GET /portaal/meldingen/:id/verslag/correcties/:correctie` en
   `POST /meldingen/:id/verslag/correcties/:correctie/verwerken` of `/niet-overnemen`; migratie
   `0013-correctie.ts`
+
+## R-018 Documenten bij een melding (voorlopig)
+
+- Bron: medisch advies en offertes horen bij het onderzoek, documenten bij de onderzoeksnotities: I-004,
+  I-006 (praktijk). Soort, herkomst, onderwerp en standaard niet zichtbaar voor de inwoner: eigen
+  productregel [P], `besluiten-briefing-d.md` punt 7. Opslag: ADR-0030. Auditregel met doel: R-005,
+  ADR-0024 [F].
+- Geldig: vanaf 2026-10-23; productregel, geen wettelijke ingangsdatum.
+- Regel:
+  - Alleen de consulent aan wie de melding is toegewezen, met doel `onderzoek`, voegt een document toe: soort
+    `medisch advies`, `offerte`, `persoonlijk plan` of `overig`; herkomst `inwoner`, `consulent` of
+    `externe partij`; een onderwerp van hoogstens 200 tekens.
+  - Alleen PDF, JPEG of PNG, herkend aan de eerste bytes; hoogstens 5 MB [P]. Geen bestandsnaam.
+  - Een nieuw document is niet zichtbaar voor de inwoner. De consulent geeft het één keer vrij, met een
+    auditregel `vrijgeven`; daarna `409`. Intrekken bestaat nog niet.
+  - Auditregels: `toevoegen` op het document; de lijst een regel `raadplegen` per document; ophalen
+    `raadplegen` op het document, pas nadat de inhoud er is. Weigeren: geen toegang of een document bij een
+    andere melding `404`; een invoerfout `422`; elke weigering met een auditregel. Onderwerp en inhoud
+    komen nooit in een log of foutmelding.
+  - Ophalen altijd als bijlage, nooit getoond in de pagina.
+- Open vragen:
+  - [Q] Een virusscan vóór echte data (`docs/dreigingsmodel/documenten.md`, DOC5).
+  - [Q] Vrijgeven intrekken; het formele inzageverzoek (B-001 art. 5.3.2), dat nooit met `404` mag.
+  - [Q] De bewaartermijn en vernietigen (B-001 art. 5.3.4; B-021).
+  - [Q] De herkomst bij een onderwerp in het verslag laten verwijzen naar een document (GC-067).
+- Golden cases: GC-067 (GC-068 in D4-2b)
+- Code: `apps/api/src/wmo-melding/domain/document.ts`; de use cases in `documenten-consulent.ts`; de routes
+  in `documenten.controller.ts`; migratie `0014-document.ts`; de inhoud in `apps/api/src/objectopslag/`
+

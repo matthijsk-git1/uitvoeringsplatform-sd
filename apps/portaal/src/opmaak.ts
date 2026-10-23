@@ -25,10 +25,18 @@ export function dagVan(tijdstip: string): string {
 
 /** Welke pagina de URL noemt. Gewone links en volledige paginaladingen; geen router nodig. */
 export type Pagina =
-  { soort: 'mijn zaken' } | { soort: 'melden' } | { soort: 'zaak'; id: string } | { soort: 'verslag'; id: string };
+  | { soort: 'mijn zaken' }
+  | { soort: 'melden' }
+  | { soort: 'zaak'; id: string }
+  | { soort: 'verslag'; id: string }
+  | { soort: 'correctie'; id: string; correctie: string };
 
 export function paginaUitPad(pad: string): Pagina {
   if (/^\/melden\/?$/.test(pad)) return { soort: 'melden' };
+  const correctie = /^\/meldingen\/([^/]+)\/correcties\/([^/]+)\/?$/.exec(pad);
+  if (correctie?.[1] && correctie[2]) {
+    return { soort: 'correctie', id: decodeURIComponent(correctie[1]), correctie: decodeURIComponent(correctie[2]) };
+  }
   const verslag = /^\/meldingen\/([^/]+)\/verslag\/?$/.exec(pad)?.[1];
   if (verslag) return { soort: 'verslag', id: decodeURIComponent(verslag) };
   const id = /^\/meldingen\/([^/]+)\/?$/.exec(pad)?.[1];

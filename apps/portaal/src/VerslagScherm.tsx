@@ -3,7 +3,15 @@ import { Heading } from '@nl-design-system-candidate/heading-react/css';
 import { Link } from '@nl-design-system-candidate/link-react/css';
 import { Paragraph } from '@nl-design-system-candidate/paragraph-react/css';
 import { useEffect, useRef, useState } from 'react';
-import { type EigenVerslag, haalEigenVerslag, type Reactie, reageer } from './bff';
+import {
+  type CorrectieInHetVerslag,
+  type EigenVerslag,
+  haalEigenVerslag,
+  type Reactie,
+  reageer,
+  vraagCorrectie,
+} from './bff';
+import { CORRECTIESTATUS } from './CorrectieScherm';
 import { dagVan } from './opmaak';
 
 // Het verslag van het onderzoek (R-014, ADR-0028; GC-065): alleen voor de cliënt en alleen een verstrekte
@@ -68,6 +76,7 @@ export function VerslagScherm({ id }: { id: string }) {
             </section>
           ))}
           <ReactieFormulier id={id} huidige={stand.verslag.reactie} />
+          <Correcties id={id} eerdere={stand.verslag.correctieverzoeken} />
         </>
       )}
     </>
@@ -145,6 +154,80 @@ function ReactieFormulier({ id, huidige }: { id: string; huidige: Reactie | null
       {melding === 'opgeslagen' && <Paragraph role="status">Uw reactie is opgeslagen.</Paragraph>}
       <Button purpose="primary" onClick={() => void versturen()}>
         Reactie versturen
+      </Button>
+    </section>
+  );
+}
+
+// R-017: klopt er iets niet, dan vraagt de inwoner een correctie in eigen woorden. Het verslag verandert
+// niet vanzelf; de consulent past het aan of legt uit waarom niet. Per verzoek een eigen scherm met de
+// uitleg (GC-061).
+function Correcties({ id, eerdere }: { id: string; eerdere: readonly CorrectieInHetVerslag[] }) {
+  const [verzoeken, zetVerzoeken] = useState<readonly CorrectieInHetVerslag[]>(eerdere);
+  const [tekst, zetTekst] = useState('');
+  const [melding, zetMelding] = useState<'verstuurd' | 'leeg' | 'fout' | null>(null);
+  const veld = useRef<HTMLTextAreaElement>(null);
+
+  async function versturen() {
+    if (tekst.trim() === '') {
+      zetMelding('leeg');
+      veld.current?.focus();
+      return;
+    }
+    try {
+      const nieuw = await vraagCorrectie(id, tekst.trim());
+      zetVerzoeken([...verzoeken, nieuw]);
+      zetTekst('');
+      zetMelding('verstuurd');
+    } catch {
+      zetMelding('fout');
+    }
+  }
+
+  return (
+    <section aria-labelledby="correcties">
+      <Heading level={2} id="correcties">
+        Klopt er iets niet?
+      </Heading>
+      {verzoeken.length > 0 && (
+        <ul>
+          {verzoeken.map((v) => (
+            <li key={v.id}>
+              <Link href={`/meldingen/${encodeURIComponent(id)}/correcties/${encodeURIComponent(v.id)}`}>
+                Uw correctieverzoek van {dagVan(v.ingediendOp)}
+              </Link>
+              : {CORRECTIESTATUS[v.status]}
+            </li>
+          ))}
+        </ul>
+      )}
+      <div className="uitvoeringsplatform-veld">
+        <label htmlFor="correctie">Wat moet er anders in het verslag?</label>
+        <p id="correctie-uitleg" className="uitvoeringsplatform-veld__uitleg">
+          Schrijf in uw eigen woorden wat niet klopt. De consulent past het verslag aan, of legt uit waarom niet. Proof
+          of concept: gebruik alleen verzonnen gegevens.
+        </p>
+        {melding === 'leeg' && (
+          <p id="correctie-fout" className="uitvoeringsplatform-veld__fout">
+            Schrijf op wat er anders moet.
+          </p>
+        )}
+        <textarea
+          ref={veld}
+          id="correctie"
+          rows={4}
+          value={tekst}
+          aria-describedby={melding === 'leeg' ? 'correctie-uitleg correctie-fout' : 'correctie-uitleg'}
+          aria-invalid={melding === 'leeg' ? true : undefined}
+          onChange={(e) => zetTekst(e.target.value)}
+        />
+      </div>
+      {melding === 'fout' && (
+        <Paragraph role="alert">Uw correctieverzoek kon niet worden verstuurd. Probeer het opnieuw.</Paragraph>
+      )}
+      {melding === 'verstuurd' && <Paragraph role="status">Uw correctieverzoek is verstuurd.</Paragraph>}
+      <Button purpose="secondary" onClick={() => void versturen()}>
+        Correctie vragen
       </Button>
     </section>
   );

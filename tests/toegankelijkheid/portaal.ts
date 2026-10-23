@@ -1,6 +1,7 @@
 import { AxeBuilder } from '@axe-core/playwright';
 import type { Page } from 'playwright';
 import { legVast, omgeving } from '../drivers/context.ts';
+import { sluitDatabases, verstrekVerslagAlsTestgegeven } from '../drivers/database/testgegevens-via-de-database.ts';
 import {
   bewaarSporen,
   cspSchendingen,
@@ -14,7 +15,9 @@ import {
 // en van een laptop. Elke overtreding en elke schending van de CSP laat de check falen (LES-0006).
 // Een automatische check vindt maar een deel van de problemen; handmatig toetsen blijft nodig. Het
 // Keycloak-formulier valt erbuiten. Draait in de omgevingstest, met het portaal in vite preview.
-// Sam is een synthetische testinwoner van Vlietdorp (ADR-0025); elke run maakt een nieuwe melding.
+// Sam is een synthetische testinwoner van Vlietdorp (ADR-0025); elke run maakt een nieuwe melding. Het
+// verslag bij die melding zet de databasedriver klaar als testgegeven (verstrekken heeft een consulent
+// nodig, en een tweede inlog zou tegen de inloglimiet van de BFF kunnen lopen).
 
 const NORMEN = ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa'];
 const FORMATEN = [
@@ -95,6 +98,32 @@ try {
   await pagina.getByRole('heading', { name: /^Melding van / }).waitFor();
   await controleer(pagina, 'een eigen melding');
 
+  // Het verslag, de reactie en de correctie (R-014, R-015, R-017).
+  const melding = decodeURIComponent(new URL(pagina.url()).pathname.split('/')[2] ?? '');
+  await verstrekVerslagAlsTestgegeven('Vlietdorp', melding);
+  await pagina.reload();
+  await pagina.getByRole('link', { name: 'Bekijk het verslag van het onderzoek' }).click();
+  await pagina.getByRole('heading', { name: 'Verslag van het onderzoek' }).waitFor();
+  await controleer(pagina, 'het verslag');
+  await pagina.getByRole('button', { name: 'Reactie versturen' }).click();
+  await pagina.getByText('Geef aan of het verslag klopt.').waitFor();
+  await controleer(pagina, 'het verslag, reageren zonder antwoord');
+  await pagina.getByRole('button', { name: 'Correctie vragen' }).click();
+  await pagina.getByText('Schrijf op wat er anders moet.').waitFor();
+  await controleer(pagina, 'het verslag, correctie vragen zonder tekst');
+  await pagina
+    .getByRole('textbox', { name: 'Wat moet er anders in het verslag?' })
+    .fill('Synthetisch: ik woon niet alleen, ik woon samen.');
+  await pagina.getByRole('button', { name: 'Correctie vragen' }).click();
+  await pagina.getByText('Uw correctieverzoek is verstuurd.').waitFor();
+  await controleer(pagina, 'het verslag na een correctieverzoek');
+  await pagina.getByRole('link', { name: /^Uw correctieverzoek van / }).click();
+  await pagina.getByRole('heading', { name: 'Uw correctieverzoek' }).waitFor();
+  await controleer(pagina, 'een correctieverzoek');
+  await pagina.goto(url(`/meldingen/${encodeURIComponent(melding)}/correcties/bestaat-niet`));
+  await pagina.getByRole('alert').waitFor();
+  await controleer(pagina, 'correctieverzoek niet gevonden');
+
   await pagina.goto(url('/meldingen/bestaat-niet'));
   await pagina.getByRole('alert').waitFor();
   await controleer(pagina, 'melding niet gevonden');
@@ -103,6 +132,7 @@ try {
   schendingen = cspSchendingen();
   await bewaarSporen('toegankelijkheid-portaal', mislukt || overtredingen > 0 || schendingen.length > 0);
   await sluitBrowser();
+  await sluitDatabases();
 }
 
 for (const schending of schendingen) console.log(`FOUT: schending van de CSP: ${schending}`);

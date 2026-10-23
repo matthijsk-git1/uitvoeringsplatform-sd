@@ -49,6 +49,7 @@ function opzet() {
             status: 'in behandeling',
             hulpvraag: null,
             eersteVerstrekking: opslag.versies.get('V-1')?.[0]?.verstrektOp ?? null,
+            persoonlijkePlannen: [],
           }
         : undefined,
     meldingenAlsCliënt: async () => [],

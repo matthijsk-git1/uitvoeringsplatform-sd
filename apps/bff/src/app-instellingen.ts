@@ -17,8 +17,9 @@ export function pasInstellingenToe(
   // Het adres van de afzender (de inloglimiet, D1): achter n vertrouwde proxy's het n-de adres van
   // achteren in X-Forwarded-For. Wat de afzender er zelf vóór zet, telt zo niet mee.
   if (vertrouwdeProxyHops > 0) express.set('trust proxy', vertrouwdeProxyHops);
-  // Alleen een document toevoegen mag een grote body hebben (ADR-0030); elders blijft 100 kB.
-  app.use(groteJsonOp(/^\/api\/meldingen\/[^/]+\/documenten\/?$/));
+  // Alleen een document toevoegen (werkplek) en een persoonlijk plan indienen (portaal) mogen een grote body
+  // hebben (ADR-0030, R-020); elders blijft 100 kB. Welke route bij welke app hoort, bewaakt de proxy.
+  app.use(groteJsonOp(/^\/api\/(meldingen\/[^/]+\/documenten|portaal\/meldingen\/[^/]+\/persoonlijk-plan)\/?$/));
   // Op elke route, ook toekomstige: een wijzigend verzoek zonder de eigen header is geweigerd.
   app.useGlobalGuards(new CsrfGuard());
 }

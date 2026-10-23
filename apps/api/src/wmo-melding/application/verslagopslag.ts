@@ -1,11 +1,13 @@
 import type { AuditRegel } from '../../audit/audittrail.js';
 import type { GemeenteId } from '../../gemeente/gemeente.js';
+import type { Afhandeling } from '../domain/correctie.js';
 import type { Reactie } from '../domain/reactie.js';
 import type { Onderwerp } from '../domain/verslag.js';
 import type { MeldingGegevens } from './poorten.js';
 
 // Poort voor het verslag (R-011 t/m R-014; ADR-0028): alles in één transactie in de database van één
-// gemeente. Het concept mag de consulent bijwerken; verstrekte versies (bouwstap D1b) alleen toevoegen.
+// gemeente. Het concept mag de consulent bijwerken; verstrekte versies (bouwstap D1b), reacties en
+// correcties (D2) alleen toevoegen.
 
 export interface OpgeslagenConcept {
   readonly verslag: string;
@@ -34,6 +36,25 @@ export interface VerstrekteVersie extends Versie {
   readonly onderwerpen: readonly Onderwerp[];
 }
 
+/** Een correctieverzoek zoals de cliënt het indiende (R-017; ADR-0029). De tekst nooit loggen. */
+export interface NieuwCorrectieverzoek {
+  readonly id: string;
+  readonly verslag: string;
+  readonly versie: number;
+  readonly persoon: string;
+  readonly tekst: string;
+  /** ISO-tijdstip. */
+  readonly ingediendOp: string;
+}
+
+/** De uitkomst, met wie de consulent was en wanneer (ISO). */
+export type GegevenAfhandeling = Afhandeling & { readonly door: string; readonly tijdstip: string };
+
+export interface OpgeslagenCorrectieverzoek extends NieuwCorrectieverzoek {
+  /** null zolang het verzoek open is. */
+  readonly afhandeling: GegevenAfhandeling | null;
+}
+
 export interface Verslagopslag {
   haalMelding(id: string): Promise<MeldingGegevens | undefined>;
   /** Het ID van het verslag bij deze melding, of undefined als er nog geen is. */
@@ -54,6 +75,16 @@ export interface Verslagopslag {
   voegReactieToe(verslag: string, versie: number, persoon: string, reactie: GegevenReactie): Promise<void>;
   /** Een momentopname: de versie en haar zeven onderwerpen; daarna verandert ze nooit meer. */
   voegVersieToe(verslag: string, versie: Versie, door: string, onderwerpen: readonly Onderwerp[]): Promise<void>;
+  /** De onderwerpen van een verstrekte versie. */
+  onderwerpenVan(verslag: string, versie: number): Promise<Onderwerp[]>;
+  /** De correctieverzoeken bij het verslag, oplopend op het tijdstip van indienen. */
+  correctieverzoeken(verslag: string): Promise<OpgeslagenCorrectieverzoek[]>;
+  correctieverzoek(id: string): Promise<OpgeslagenCorrectieverzoek | undefined>;
+  voegCorrectieverzoekToe(verzoek: NieuwCorrectieverzoek): Promise<void>;
+  /** Een taak `correctieverzoek` bij de melding, zonder eigenaar: die wordt afgeleid (ADR-0029). */
+  voegCorrectietaakToe(melding: string, correctieverzoek: string): Promise<void>;
+  /** De uitkomst van het verzoek, en de taak bij het verzoek afgehandeld door dezelfde, op hetzelfde tijdstip. */
+  handelCorrectieverzoekAf(correctieverzoek: string, verslag: string, afhandeling: GegevenAfhandeling): Promise<void>;
   schrijfAudit(regel: AuditRegel): Promise<void>;
 }
 
@@ -64,6 +95,7 @@ export interface PortaalVerslagLezer {
     melding: string,
   ): Promise<{ readonly verslag: string; readonly versie: VerstrekteVersie | undefined } | undefined>;
   laatsteReactieOp(gemeente: GemeenteId, verslag: string, versie: number): Promise<GegevenReactie | undefined>;
+  correctieverzoekenVan(gemeente: GemeenteId, verslag: string): Promise<OpgeslagenCorrectieverzoek[]>;
 }
 
 export interface Verslagtransacties {

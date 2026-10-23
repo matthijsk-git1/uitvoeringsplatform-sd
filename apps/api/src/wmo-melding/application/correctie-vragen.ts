@@ -1,0 +1,159 @@
+import type { GemeenteId } from '../../gemeente/gemeente.js';
+import { type Correctiestatus, correctiestatus, toetsCorrectietekst } from '../domain/correctie.js';
+import type { Doel } from '../domain/doel.js';
+import { toetsDoel } from '../domain/rol-doel.js';
+import type { PortaalLezer } from './eigen-zaak-inzien.js';
+import { OngeldigeInvoer } from './melding-herverdelen.js';
+import type { Inwoner } from './melding-indienen.js';
+import { MeldingNietGevonden } from './melding-inzien.js';
+import type { Verslagtransacties } from './verslagopslag.js';
+
+// R-017 Correctie vragen en de afhandeling zien, in het portaal (docs/context/wmo-melding/regels.md;
+// besluiten-briefing-d.md punt 8, 11, 12 en 16; ADR-0029). Alleen de cliënt, met doel `eigen zaak volgen`
+// (grondslag B-001 art. 5.3.2: inzage en een verzoek om correctie).
+// - Vragen kan op de laatste verstrekte versie. Het verzoek en een taak voor de consulent ontstaan samen,
+//   met één auditregel `correctie vragen` op het verslag (GC-058). Het verslag zelf verandert niet.
+// - Inzien geeft de eigen tekst, de status en de uitleg van de consulent; de taak is intern (GC-061).
+// Weigeren: niet de cliënt, geen verstrekte versie of een onbekend verzoek `404`; een lege of te lange
+// tekst `422`; altijd met een auditregel. De tekst komt nooit in de audit of een foutmelding.
+
+const DOEL: Doel = 'eigen zaak volgen';
+
+export interface Gevraagd {
+  readonly melding: string;
+  readonly verslag: string;
+  readonly versie: number;
+  readonly correctieverzoek: string;
+  readonly status: 'open';
+  readonly ingediendOp: string;
+}
+
+export interface CorrectieVoorDeInwoner {
+  readonly id: string;
+  readonly melding: string;
+  readonly versie: number;
+  readonly tekst: string;
+  readonly ingediendOp: string;
+  readonly status: Correctiestatus;
+  /** Bij `niet overgenomen` de uitleg van de consulent, anders null. */
+  readonly uitleg: string | null;
+  /** Bij `verwerkt` de nieuwe versie, anders null. */
+  readonly nieuweVersie: number | null;
+}
+
+/** Is de inwoner de cliënt bij de melding? Met de persoon, of het interne ID van de inlog als actor. */
+async function alsCliënt(portaal: PortaalLezer, inwoner: Inwoner, melding: string) {
+  const persoon = await portaal.persoonMetBsn(inwoner.gemeente, inwoner.bsn);
+  const rollen = persoon === undefined ? [] : await portaal.rollenBij(inwoner.gemeente, melding, persoon);
+  const isCliënt =
+    inwoner.rollen.includes('inwoner') && toetsDoel(inwoner.rollen, DOEL).toegestaan && rollen.includes('cliënt');
+  return { persoon: isCliënt ? persoon : undefined, actor: persoon ?? inwoner.id };
+}
+
+const regel = (actor: string, handeling: string, objecttype: string, objectId: string) => ({
+  actor,
+  actortype: 'persoon' as const,
+  handeling,
+  objecttype,
+  objectId,
+  doel: DOEL,
+});
+
+type Uitkomst<T> = { readonly gelukt: T } | { readonly weigering: Error };
+
+export class CorrectieVragen {
+  constructor(
+    private readonly portaal: PortaalLezer,
+    private readonly transacties: Verslagtransacties,
+    /** Het tijdstip van nu, ISO met tijdzone. */
+    private readonly nu: () => string,
+    private readonly nieuwId: () => string,
+  ) {}
+
+  async vragen(inwoner: Inwoner, melding: string, invoer: { readonly tekst?: string | undefined }): Promise<Gevraagd> {
+    const tijdstip = this.nu();
+    const { persoon, actor } = await alsCliënt(this.portaal, inwoner, melding);
+
+    const uitkomst = await this.transacties.binnen(inwoner.gemeente, async (opslag): Promise<Uitkomst<Gevraagd>> => {
+      const verslag = await opslag.verslagVan(melding);
+      const laatste = verslag === undefined ? undefined : (await opslag.versies(verslag)).at(-1);
+      const weiger = async (weigering: Error): Promise<Uitkomst<Gevraagd>> => {
+        await opslag.schrijfAudit(
+          regel(actor, 'correctie vragen geweigerd', verslag === undefined ? 'melding' : 'verslag', verslag ?? melding),
+        );
+        return { weigering };
+      };
+      if (persoon === undefined || verslag === undefined || laatste === undefined) {
+        return weiger(new MeldingNietGevonden());
+      }
+      const toets = toetsCorrectietekst(invoer.tekst, 'tekst');
+      if (!toets.geldig) return weiger(new OngeldigeInvoer(toets.fout));
+
+      const id = this.nieuwId();
+      await opslag.voegCorrectieverzoekToe({
+        id,
+        verslag,
+        versie: laatste.versie,
+        persoon,
+        tekst: toets.tekst,
+        ingediendOp: tijdstip,
+      });
+      await opslag.voegCorrectietaakToe(melding, id);
+      await opslag.schrijfAudit(regel(actor, 'correctie vragen', 'verslag', verslag));
+      return {
+        gelukt: {
+          melding,
+          verslag,
+          versie: laatste.versie,
+          correctieverzoek: id,
+          status: 'open',
+          ingediendOp: tijdstip,
+        },
+      };
+    });
+
+    if ('gelukt' in uitkomst) return uitkomst.gelukt;
+    throw uitkomst.weigering;
+  }
+}
+
+export class CorrectieInzien {
+  constructor(
+    private readonly portaal: PortaalLezer,
+    private readonly transacties: Verslagtransacties,
+  ) {}
+
+  async inzien(inwoner: Inwoner, melding: string, id: string): Promise<CorrectieVoorDeInwoner> {
+    const { persoon, actor } = await alsCliënt(this.portaal, inwoner, melding);
+    const gemeente: GemeenteId = inwoner.gemeente;
+
+    const gevonden = await this.transacties.binnen(gemeente, async (opslag) => {
+      const verslag = await opslag.verslagVan(melding);
+      const verzoek = verslag === undefined ? undefined : await opslag.correctieverzoek(id);
+      // Een verzoek bij het verslag van een andere melding bestaat voor deze melding niet.
+      const hoortErbij = verzoek !== undefined && verzoek.verslag === verslag ? verzoek : undefined;
+      const toegestaan = persoon !== undefined && hoortErbij !== undefined;
+      await opslag.schrijfAudit(
+        regel(
+          actor,
+          toegestaan ? 'raadplegen' : 'raadplegen geweigerd',
+          hoortErbij ? 'correctieverzoek' : 'melding',
+          hoortErbij ? id : melding,
+        ),
+      );
+      return toegestaan ? hoortErbij : undefined;
+    });
+    if (gevonden === undefined) throw new MeldingNietGevonden();
+
+    return {
+      id: gevonden.id,
+      melding,
+      versie: gevonden.versie,
+      tekst: gevonden.tekst,
+      ingediendOp: gevonden.ingediendOp,
+      status: correctiestatus(gevonden.afhandeling),
+      uitleg: gevonden.afhandeling?.uitleg ?? null,
+      nieuweVersie: gevonden.afhandeling?.nieuweVersie ?? null,
+    };
+  }
+}

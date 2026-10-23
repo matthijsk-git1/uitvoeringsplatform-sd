@@ -15,10 +15,12 @@ import {
 import { TokenControle } from '../../../authenticatie/token-controle.js';
 import { parseGemeente } from '../../../gemeente/gemeente.js';
 import { EigenGegevensInzien, GeenGegevensInDeBrp } from '../../application/eigen-gegevens-inzien.js';
+import { CorrectieInzien, CorrectieVragen } from '../../application/correctie-vragen.js';
 import { EigenVerslagInzien } from '../../application/eigen-verslag-inzien.js';
 import { VerslagReageren } from '../../application/verslag-reageren.js';
 import { EigenMeldingenBekijken, EigenZaakInzien } from '../../application/eigen-zaak-inzien.js';
 import { type Inwoner, MeldingIndienen, type Meldinginvoer } from '../../application/melding-indienen.js';
+import { OngeldigeInvoer } from '../../application/melding-herverdelen.js';
 import { MeldingNietGevonden } from '../../application/melding-inzien.js';
 import { BsnNietBevestigd } from '../../application/persoon-koppelen.js';
 import { PortaalController } from './portaal.controller.js';
@@ -73,6 +75,22 @@ const reageren = {
   },
 };
 
+const correcties: { id: string; invoer: unknown }[] = [];
+const correctieVragen = {
+  vragen: async (_inwoner: Inwoner, id: string, invoer: { tekst?: string }) => {
+    if (id !== 'M-1') throw new MeldingNietGevonden();
+    if (!invoer.tekst) throw new OngeldigeInvoer('tekst ontbreekt');
+    correcties.push({ id, invoer });
+    return { melding: 'M-1', verslag: 'V-1', versie: 1, correctieverzoek: 'CV-1', status: 'open' };
+  },
+};
+const correctieInzien = {
+  inzien: async (_inwoner: Inwoner, id: string, correctie: string) => {
+    if (id !== 'M-1' || correctie !== 'CV-1') throw new MeldingNietGevonden();
+    return { id: 'CV-1', melding: 'M-1', versie: 1, tekst: 'x', status: 'open', uitleg: null, nieuweVersie: null };
+  },
+};
+
 const gevraagd: Inwoner[] = [];
 const meldingen = {
   bekijk: async (inwoner: Inwoner) => {
@@ -97,6 +115,8 @@ const gegevens = {
     { provide: EigenGegevensInzien, useValue: gegevens },
     { provide: EigenVerslagInzien, useValue: verslag },
     { provide: VerslagReageren, useValue: reageren },
+    { provide: CorrectieVragen, useValue: correctieVragen },
+    { provide: CorrectieInzien, useValue: correctieInzien },
   ],
 })
 class PortaalTestModule {}
@@ -136,6 +156,7 @@ afterAll(async () => {
 beforeEach(() => {
   ingediend.length = 0;
   gevraagd.length = 0;
+  correcties.length = 0;
   log.length = 0;
 });
 
@@ -149,6 +170,12 @@ const post = async (body: string, token?: string) =>
   });
 const reageer = async (id: string, body: string, token?: string) =>
   fetch(`${basis}/portaal/meldingen/${id}/verslag/reactie`, {
+    method: 'POST',
+    headers: { 'content-type': 'application/json', ...(token ? { authorization: `Bearer ${token}` } : {}) },
+    body,
+  });
+const vraagCorrectie = async (id: string, body: string, token?: string) =>
+  fetch(`${basis}/portaal/meldingen/${id}/verslag/correcties`, {
     method: 'POST',
     headers: { 'content-type': 'application/json', ...(token ? { authorization: `Bearer ${token}` } : {}) },
     body,
@@ -236,6 +263,8 @@ describe('routes van het portaal (ADR-0025)', () => {
     expect((await post(JSON.stringify({ hulpvraag: 'x', melding: { voor: 'zichzelf' } }), token)).status).toBe(403);
     expect((await get('/portaal/meldingen/M-1', token)).status).toBe(403);
     expect((await get('/portaal/meldingen/M-1/verslag', token)).status).toBe(403);
+    expect((await vraagCorrectie('M-1', JSON.stringify({ tekst: 'x' }), token)).status).toBe(403);
+    expect((await get('/portaal/meldingen/M-1/verslag/correcties/CV-1', token)).status).toBe(403);
     expect((await get('/portaal/meldingen', token)).status).toBe(403);
     expect((await get('/portaal/mijn-gegevens', token)).status).toBe(403);
     expect(ingediend).toEqual([]);
@@ -258,6 +287,26 @@ describe('routes van het portaal (ADR-0025)', () => {
     expect((await reageer('M-1', JSON.stringify({ verslag: 'klopt', extra: 1 }), token)).status).toBe(400);
     expect((await reageer('M-1', JSON.stringify({ verslag: 'klopt' }))).status).toBe(401);
     expect(reacties).toEqual([{ id: 'M-1', invoer: { verslag: 'klopt' } }]);
+  });
+
+  it('POST /portaal/meldingen/:id/verslag/correcties: 201, 404, 422 zonder tekst, 400 bij een onbekend veld, 401 zonder token (R-017)', async () => {
+    const token = await inwonerToken();
+
+    expect((await vraagCorrectie('M-1', JSON.stringify({ tekst: 'Ik woon samen.' }), token)).status).toBe(201);
+    expect((await vraagCorrectie('M-9', JSON.stringify({ tekst: 'Ik woon samen.' }), token)).status).toBe(404);
+    expect((await vraagCorrectie('M-1', JSON.stringify({ tekst: '' }), token)).status).toBe(422);
+    expect((await vraagCorrectie('M-1', JSON.stringify({ tekst: 'x', extra: 1 }), token)).status).toBe(400);
+    expect((await vraagCorrectie('M-1', JSON.stringify({ tekst: 'x' }))).status).toBe(401);
+    expect(correcties).toEqual([{ id: 'M-1', invoer: { tekst: 'Ik woon samen.' } }]);
+  });
+
+  it('GET /portaal/meldingen/:id/verslag/correcties/:cv: 200 voor de cliënt, 404 anders, 400 bij een ongeldig ID (GC-061)', async () => {
+    const token = await inwonerToken();
+
+    expect((await get('/portaal/meldingen/M-1/verslag/correcties/CV-1', token)).status).toBe(200);
+    expect((await get('/portaal/meldingen/M-1/verslag/correcties/CV-9', token)).status).toBe(404);
+    expect((await get('/portaal/meldingen/M-1/verslag/correcties/CV_1%27', token)).status).toBe(400);
+    expect((await get('/portaal/meldingen/M-1/verslag/correcties/CV-1')).status).toBe(401);
   });
 
   it('GET /portaal/meldingen/:id/verslag: 200 voor de cliënt, 404 anders, 400 bij een ongeldig ID (ADR-0028)', async () => {

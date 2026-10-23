@@ -24,6 +24,7 @@ import { MeldingVerdelen } from './application/melding-verdelen.js';
 import { WerkOverdragen } from './application/werk-overdragen.js';
 import { PersoonKoppelen } from './application/persoon-koppelen.js';
 import { TeamwerkvoorraadBekijken } from './application/teamwerkvoorraad-bekijken.js';
+import { CorrectieInzien, CorrectieVragen } from './application/correctie-vragen.js';
 import { EigenVerslagInzien } from './application/eigen-verslag-inzien.js';
 import { ConceptBijwerken, ConceptInzien } from './application/verslag-opstellen.js';
 import { VerslagReageren } from './application/verslag-reageren.js';
@@ -119,6 +120,18 @@ import { WerkvoorraadBekijken } from './application/werkvoorraad-bekijken.js';
       provide: VerslagReageren,
       useFactory: (portaal: PortaalOpslag, databases: GemeenteDatabases) =>
         new VerslagReageren(portaal, new VerslagOpslag(databases), () => nuAlsTijdstip()),
+      inject: [PortaalOpslag, GemeenteDatabases],
+    },
+    {
+      provide: CorrectieVragen,
+      useFactory: (portaal: PortaalOpslag, databases: GemeenteDatabases) =>
+        new CorrectieVragen(portaal, new VerslagOpslag(databases), () => nuAlsTijdstip(), randomUUID),
+      inject: [PortaalOpslag, GemeenteDatabases],
+    },
+    {
+      provide: CorrectieInzien,
+      useFactory: (portaal: PortaalOpslag, databases: GemeenteDatabases) =>
+        new CorrectieInzien(portaal, new VerslagOpslag(databases)),
       inject: [PortaalOpslag, GemeenteDatabases],
     },
     {

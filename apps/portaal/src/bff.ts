@@ -38,6 +38,7 @@ const eigenZaakSchema = eigenMeldingSchema.extend({
     mogelijk: z.boolean(),
     reden: z.enum(['onderzoek uitgevoerd', 'onderzoekstermijn voorbij']).nullable(),
   }),
+  persoonlijkPlan: z.object({ totEnMet: z.string(), ontvangen: z.array(z.string()) }),
 });
 const reactieSchema = z.object({
   verslag: z.enum(['klopt', 'klopt niet']),
@@ -213,6 +214,23 @@ export async function haalEigenDocumenten(id: string): Promise<EigenDocument[] |
   const antwoord = await fetch(`/api/portaal/meldingen/${encodeURIComponent(id)}/documenten`);
   if (antwoord.status === 404) return undefined;
   return json(antwoord, z.array(eigenDocumentSchema));
+}
+
+/** Een bestand als base64, in stukken: een groot bestand in één keer laat de stack overlopen. */
+function alsBase64(bytes: Uint8Array): string {
+  let tekens = '';
+  for (let i = 0; i < bytes.length; i += 0x8000) tekens += String.fromCharCode(...bytes.subarray(i, i + 0x8000));
+  return btoa(tekens);
+}
+
+/** Een persoonlijk plan indienen (R-020); geeft het tijdstip van ontvangst. 422 of 413 bij een verkeerd bestand. */
+export async function dienPlanIn(id: string, bestand: Blob): Promise<string> {
+  const antwoord = await fetch(`/api/portaal/meldingen/${encodeURIComponent(id)}/persoonlijk-plan`, {
+    method: 'POST',
+    headers: { ...CSRF, 'content-type': 'application/json' },
+    body: JSON.stringify({ inhoud: alsBase64(new Uint8Array(await bestand.arrayBuffer())) }),
+  });
+  return (await json(antwoord, z.object({ ontvangenOp: z.string() }))).ontvangenOp;
 }
 
 /** Waar de browser een gedeeld document ophaalt; de API stuurt het als bijlage. */

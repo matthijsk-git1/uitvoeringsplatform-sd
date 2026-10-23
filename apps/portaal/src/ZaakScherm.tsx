@@ -1,8 +1,17 @@
 import { Heading } from '@nl-design-system-candidate/heading-react/css';
 import { Link } from '@nl-design-system-candidate/link-react/css';
 import { Paragraph } from '@nl-design-system-candidate/paragraph-react/css';
-import { useEffect, useState } from 'react';
-import { documentUrl, type EigenDocument, type EigenZaak, haalEigenDocumenten, haalEigenZaak } from './bff';
+import { useEffect, useRef, useState } from 'react';
+import { Button } from '@nl-design-system-candidate/button-react';
+import {
+  BffFout,
+  dienPlanIn,
+  documentUrl,
+  type EigenDocument,
+  type EigenZaak,
+  haalEigenDocumenten,
+  haalEigenZaak,
+} from './bff';
 import { datum, dagVan } from './opmaak';
 
 // Eén eigen melding (P3): alleen voor de cliënt; anders zegt de API 404 en schrijft een auditregel
@@ -64,6 +73,7 @@ export function ZaakScherm({ id }: { id: string }) {
           ) : (
             <Paragraph>Er is nog geen verslag.</Paragraph>
           )}
+          <PersoonlijkPlan id={stand.zaak.id} plan={stand.zaak.persoonlijkPlan} />
           <Documenten id={stand.zaak.id} />
         </>
       )}
@@ -120,6 +130,90 @@ function Documenten({ id }: { id: string }) {
           ))}
         </ul>
       )}
+    </section>
+  );
+}
+
+// R-020: de inwoner dient een persoonlijk plan in, ook na de wettelijke plangelegenheid (R-VB3). Alleen PDF,
+// JPEG of PNG tot 5 MB; het portaal toetst de grootte vooraf, de API toetst het type aan de inhoud.
+const MAX_PLAN_BYTES = 5 * 1024 * 1024;
+
+function PersoonlijkPlan({ id, plan }: { id: string; plan: EigenZaak['persoonlijkPlan'] }) {
+  const [ontvangen, zetOntvangen] = useState<readonly string[]>(plan.ontvangen);
+  const [melding, zetMelding] = useState<'verstuurd' | 'kies' | 'bestand' | 'fout' | null>(null);
+  const veld = useRef<HTMLInputElement>(null);
+
+  async function versturen() {
+    const bestand = veld.current?.files?.[0];
+    if (bestand === undefined) {
+      zetMelding('kies');
+      veld.current?.focus();
+      return;
+    }
+    if (bestand.size > MAX_PLAN_BYTES) {
+      zetMelding('bestand');
+      veld.current?.focus();
+      return;
+    }
+    try {
+      const op = await dienPlanIn(id, bestand);
+      zetOntvangen([...ontvangen, op]);
+      zetMelding('verstuurd');
+      if (veld.current) veld.current.value = '';
+    } catch (fout) {
+      zetMelding(fout instanceof BffFout && (fout.status === 422 || fout.status === 413) ? 'bestand' : 'fout');
+    }
+  }
+
+  const veldfout =
+    melding === 'kies'
+      ? 'Kies eerst een bestand.'
+      : melding === 'bestand'
+        ? 'Alleen PDF, JPEG of PNG, hoogstens 5 MB.'
+        : null;
+
+  return (
+    <section aria-labelledby="persoonlijk-plan">
+      <Heading level={2} id="persoonlijk-plan">
+        Persoonlijk plan
+      </Heading>
+      <Paragraph>
+        U kunt een persoonlijk plan indienen: wat u zelf nodig vindt. Wettelijk kan dat in elk geval tot en met{' '}
+        {datum(plan.totEnMet)}; ook daarna nemen we uw plan aan en betrekken we het bij het onderzoek.
+      </Paragraph>
+      {ontvangen.length > 0 && (
+        <ul>
+          {ontvangen.map((op) => (
+            <li key={op}>Uw persoonlijk plan is ontvangen op {dagVan(op)}.</li>
+          ))}
+        </ul>
+      )}
+      <div className="uitvoeringsplatform-veld">
+        <label htmlFor="plan">Kies uw plan</label>
+        <p id="plan-uitleg" className="uitvoeringsplatform-veld__uitleg">
+          PDF, JPEG of PNG, hoogstens 5 MB. Proof of concept: gebruik alleen verzonnen gegevens.
+        </p>
+        {veldfout && (
+          <p id="plan-fout" className="uitvoeringsplatform-veld__fout">
+            {veldfout}
+          </p>
+        )}
+        <input
+          ref={veld}
+          id="plan"
+          type="file"
+          accept="application/pdf,image/jpeg,image/png"
+          aria-describedby={veldfout ? 'plan-uitleg plan-fout' : 'plan-uitleg'}
+          aria-invalid={veldfout ? true : undefined}
+        />
+      </div>
+      {melding === 'fout' && (
+        <Paragraph role="alert">Uw plan kon niet worden verstuurd. Probeer het opnieuw.</Paragraph>
+      )}
+      {melding === 'verstuurd' && <Paragraph role="status">Uw persoonlijk plan is verstuurd.</Paragraph>}
+      <Button purpose="secondary" onClick={() => void versturen()}>
+        Plan versturen
+      </Button>
     </section>
   );
 }

@@ -45,3 +45,62 @@ De cases zijn omgenummerd van het voorlopige briefingnummer naar het GC-nummer.
 | GC-037 | B-9 | `GC-037-persoonlijk-plan-na-dag-7.md` |
 | GC-050 | B-7 | `GC-050-melding-zondag-2350-geopend-maandag.md` |
 | GC-051 | B-1, verwachting 8 en 9 | `wacht-op-plan/GC-051-bevestiging-in-portaal-met-kennisgeving-per-e-mail.md` |
+
+## Besluiten voor de bouw (2026-10-23)
+
+Besloten door Matthijs op 2026-10-23, na uitleg per punt. Ze maken R-VB1, R-VB2 en R-VB3 bouwbaar en
+lossen een deel van `twijfels-briefing-b.md` op.
+
+### B1. Contactmoment (GC-033, GC-034, GC-035)
+
+1. **Wie:** elke consulent van de gemeente legt een contactmoment vast; een contactmoment heeft geen
+   toewijzing, dus de rol beslist. Alleen via de API; een scherm in de werkplek komt in een eigen stap. [P]
+2. **Doel:** nieuw doel `contact vastleggen`, alleen als het contactmoment aan een persoon hangt; een
+   anoniem contactmoment verwerkt geen persoonsgegevens en krijgt geen auditregel (GC-033). [Q] De
+   grondslag is niet gevonden en wordt niet verzonnen: gebouwd met de grondslag als open vraag, getoetst
+   door de privacy officer, zoals `werk verdelen`.
+3. **Geen vrije tekst** (twijfel 3): alleen vaste velden: kanaal, tijdstip en onderwerp uit een vaste lijst.
+   Minimale gegevensverwerking (B-020 art. 5 lid 1 onder c). Vrije tekst vraagt een eigen besluit. [P]
+4. **Bewaartermijn** (twijfel 3): niet bekend, niet verzonnen. Gebouwd zonder verwijderen; [Q] voor de
+   archiefcollega.
+5. **Registreren als melding** (GC-034): de melding krijgt het tijdstip van het contactmoment als
+   ontvangsttijdstip (besluit B4); daarna verdeelt de systeemactor met de verdeelregel (R-009). Eén
+   auditregel `registreren als melding` op de melding, met doel `melding ontvangen` (vraag 7; lost twijfel 5
+   op voor deze handeling). De consulent opent het contactmoment op zijn ID; zoeken per persoon is een [Q].
+
+Uitwerking bij de bouw [P]:
+
+- **Alleen een persoon die de gemeente al kent.** Een contactmoment met een BSN dat de gemeente nog niet
+  kent, wordt geweigerd (422); de consulent legt het dan anoniem vast. Voor een informatievraag maakt het
+  product geen nieuwe persoon aan (minimale gegevensverwerking).
+- **Onderwerp:** de lijst heeft nu één waarde, `algemene voorziening`: de enige soort vraag die R-VB2
+  een contactmoment noemt. Meer onderwerpen vragen een eigen besluit.
+- Een anoniem contactmoment kan geen melding worden (er is geen cliënt): 422; de inwoner meldt dan zelf
+  (GC-035).
+
+### B2. Persoonlijk plan (GC-037)
+
+6. **Hoe:** in het portaal, als document met soort `persoonlijk plan` en herkomst `inwoner`
+   (besluiten-briefing-d.md punt 9). Nieuw: de inwoner uploadt zelf; BFF en nginx van het portaal krijgen
+   de grote body alleen op die route.
+7. **Nooit weigeren** (R-VB3): ook niet na dag 7 en niet na het verslag. De termijnen veranderen niet.
+8. **Doel:** nieuw doel `persoonlijk plan indienen`, grondslag B-001 art. 2.3.2 lid 2 [F]. Auditregel
+   `toevoegen` op het document.
+9. **Wat de inwoner ziet:** een bevestiging met de dag van ontvangst, zonder download; het plan valt
+   buiten het vrijgeven van D4.
+10. **Risico:** een bestand van de inwoner bij de consulent, zonder virusscan: voor de PoC met synthetische
+    data bewust geaccepteerd, in het dreigingsmodel van documenten.
+
+### B3. Berichten en kennisgeving (GC-051)
+
+11. Eerst een ADR (berichtenbox, e-mailadres met afmelden, een wachtrij voor de 48 klokuren, een
+    mailvanger lokaal en in CI, een dependency voor SMTP); daarna bouwen.
+
+### Doel `melding ontvangen`
+
+12. Alleen voor registreren als melding (punt 5), waar een medewerker een melding vastlegt. Grondslag
+    B-001 art. 2.3.2 lid 1.
+
+### Volgorde
+
+B1, B2, B3, elk in een eigen pull request.

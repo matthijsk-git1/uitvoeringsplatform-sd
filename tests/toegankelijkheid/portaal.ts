@@ -145,6 +145,9 @@ try {
     .first()
     .waitFor();
   await controleer(pagina, 'berichten');
+  // Een e-mail willen zonder adres, ongeacht wat Sam eerder koos (ook in andere tests): de foutmelding.
+  await pagina.getByLabel('Ik wil een e-mail als er een bericht klaarstaat').check();
+  await pagina.getByLabel('Uw e-mailadres').fill('');
   await pagina.getByRole('button', { name: 'Opslaan' }).click();
   await pagina.getByText('Vul een geldig e-mailadres in, of vink de e-mail uit.').waitFor();
   await controleer(pagina, 'berichten, e-mail zonder adres');

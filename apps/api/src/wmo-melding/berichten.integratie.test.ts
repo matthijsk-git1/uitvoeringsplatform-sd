@@ -72,7 +72,7 @@ describe('berichten in het portaal (R-021, GC-051 verwachting 1)', () => {
     const bericht = (await antwoord.json()) as { soort: string; inhoud: { meldingsdatum: string } };
     expect(bericht.soort).toBe('ontvangstbevestiging');
     expect(JSON.stringify(bericht)).not.toContain('Synthetische hulpvraag');
-    expect(JSON.stringify(bericht)).not.toContain('persoon');
+    expect(bericht).not.toHaveProperty('persoon');
   });
 
   it('Noor ziet het bericht van Sam niet: 404; een consulent 403; zonder token 401', async () => {

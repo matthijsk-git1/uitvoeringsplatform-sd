@@ -139,12 +139,19 @@ try {
 
   // Berichten en de kennisgeving per e-mail (R-021, ADR-0031).
   await pagina.goto(url('/berichten'));
-  await pagina.getByRole('link', { name: /^Ontvangstbevestiging van / }).waitFor();
+  // Sam heeft meer berichten (ook uit andere tests); het nieuwste staat bovenaan.
+  await pagina
+    .getByRole('link', { name: /^Ontvangstbevestiging van / })
+    .first()
+    .waitFor();
   await controleer(pagina, 'berichten');
   await pagina.getByRole('button', { name: 'Opslaan' }).click();
   await pagina.getByText('Vul een geldig e-mailadres in, of vink de e-mail uit.').waitFor();
   await controleer(pagina, 'berichten, e-mail zonder adres');
-  await pagina.getByRole('link', { name: /^Ontvangstbevestiging van / }).click();
+  await pagina
+    .getByRole('link', { name: /^Ontvangstbevestiging van / })
+    .first()
+    .click();
   await pagina.getByRole('heading', { level: 1, name: 'Ontvangstbevestiging' }).waitFor();
   await controleer(pagina, 'een bericht');
 

@@ -1,7 +1,11 @@
 import { AxeBuilder } from '@axe-core/playwright';
 import type { Page } from 'playwright';
 import { legVast, omgeving } from '../drivers/context.ts';
-import { sluitDatabases, verstrekVerslagAlsTestgegeven } from '../drivers/database/testgegevens-via-de-database.ts';
+import {
+  deelDocumentAlsTestgegeven,
+  sluitDatabases,
+  verstrekVerslagAlsTestgegeven,
+} from '../drivers/database/testgegevens-via-de-database.ts';
 import {
   bewaarSporen,
   cspSchendingen,
@@ -16,8 +20,9 @@ import {
 // Een automatische check vindt maar een deel van de problemen; handmatig toetsen blijft nodig. Het
 // Keycloak-formulier valt erbuiten. Draait in de omgevingstest, met het portaal in vite preview.
 // Sam is een synthetische testinwoner van Vlietdorp (ADR-0025); elke run maakt een nieuwe melding. Het
-// verslag bij die melding zet de databasedriver klaar als testgegeven (verstrekken heeft een consulent
-// nodig, en een tweede inlog zou tegen de inloglimiet van de BFF kunnen lopen).
+// verslag en een gedeeld document bij die melding zet de databasedriver klaar als testgegeven
+// (verstrekken en toevoegen vragen een consulent, en een tweede inlog zou tegen de inloglimiet van de BFF
+// kunnen lopen). Het document heeft geen object in de objectopslag; de check volgt die link niet.
 
 const NORMEN = ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa'];
 const FORMATEN = [
@@ -101,7 +106,10 @@ try {
   // Het verslag, de reactie en de correctie (R-014, R-015, R-017).
   const melding = decodeURIComponent(new URL(pagina.url()).pathname.split('/')[2] ?? '');
   await verstrekVerslagAlsTestgegeven('Vlietdorp', melding);
+  await deelDocumentAlsTestgegeven('Vlietdorp', melding);
   await pagina.reload();
+  await pagina.getByRole('link', { name: 'Offerte: traplift' }).waitFor();
+  await controleer(pagina, 'een eigen melding met een verslag en een gedeeld document');
   await pagina.getByRole('link', { name: 'Bekijk het verslag van het onderzoek' }).click();
   await pagina.getByRole('heading', { name: 'Verslag van het onderzoek' }).waitFor();
   await controleer(pagina, 'het verslag');

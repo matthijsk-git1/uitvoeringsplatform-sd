@@ -293,6 +293,60 @@ describe('mijn zaken (P3)', () => {
     expect(screen.queryByRole('link', { name: 'Bekijk het verslag van het onderzoek' })).toBeNull();
   });
 
+  it('documenten die de consulent deelde: een link om op te halen, met soort, onderwerp, type en grootte (R-018)', async () => {
+    window.history.replaceState({}, '', '/meldingen/M-1');
+    routes['GET /api/portaal/meldingen/M-1'] = () => ({
+      status: 200,
+      lichaam: {
+        id: 'M-1',
+        meldingsdatum: '2026-10-20',
+        status: 'in behandeling',
+        onderzoekstermijn: { einddatum: '2026-12-01', uitleg: 'x' },
+        hulpvraag: null,
+        verslagVerstrekt: false,
+        aanvragenMogelijk: { mogelijk: false, reden: null },
+      },
+    });
+    routes['GET /api/portaal/meldingen/M-1/documenten'] = () => ({
+      status: 200,
+      lichaam: [
+        {
+          id: 'DOC-3',
+          soort: 'offerte',
+          onderwerp: 'traplift',
+          mediatype: 'application/pdf',
+          grootte: 122_880,
+          gedeeldOp: '2026-10-30T10:00:00.000Z',
+        },
+      ],
+    });
+    render(<App />);
+
+    const link = await screen.findByRole('link', { name: 'Offerte: traplift' });
+    expect(link.getAttribute('href')).toBe('/api/portaal/meldingen/M-1/documenten/DOC-3');
+    expect(link.parentElement?.textContent).toContain('(PDF, 120 kB, gedeeld op 30 oktober 2026)');
+  });
+
+  it('nog geen gedeelde documenten: een zin, geen lijst', async () => {
+    window.history.replaceState({}, '', '/meldingen/M-1');
+    routes['GET /api/portaal/meldingen/M-1'] = () => ({
+      status: 200,
+      lichaam: {
+        id: 'M-1',
+        meldingsdatum: '2026-10-20',
+        status: 'nieuw',
+        onderzoekstermijn: { einddatum: '2026-12-01', uitleg: 'x' },
+        hulpvraag: null,
+        verslagVerstrekt: false,
+        aanvragenMogelijk: { mogelijk: false, reden: null },
+      },
+    });
+    routes['GET /api/portaal/meldingen/M-1/documenten'] = () => ({ status: 200, lichaam: [] });
+    render(<App />);
+
+    expect(await screen.findByText('Er zijn nog geen documenten met u gedeeld.')).toBeTruthy();
+  });
+
   it('een melding met een verstrekt verslag: een link naar het verslag', async () => {
     window.history.replaceState({}, '', '/meldingen/M-1');
     routes['GET /api/portaal/meldingen/M-1'] = () => ({

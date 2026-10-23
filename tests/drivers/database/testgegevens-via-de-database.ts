@@ -39,6 +39,21 @@ interface Schema {
     verstrekt_aan: string;
     verstrekt_door: string;
   };
+  document: {
+    id: string;
+    melding: string;
+    soort: string;
+    herkomst: string;
+    onderwerp: string;
+    mediatype: string;
+    grootte: number;
+    sha256: string;
+    objectsleutel: string;
+    objectversie: string;
+    toegevoegd_door: string;
+    toegevoegd_op: string;
+  };
+  documentvrijgave: { document: string; vrijgegeven_door: string; tijdstip: string };
   versieonderwerp: {
     verslag: string;
     versie: number;
@@ -142,6 +157,40 @@ export async function verstrekVerslagAlsTestgegeven(gemeente: string, melding: s
         herkomst: 'gesprek',
       })),
     )
+    .execute();
+}
+
+/**
+ * Een vrijgegeven document bij een melding, als synthetisch testgegeven voor de toegankelijkheidscheck van
+ * het portaal (R-018): alleen de rij in de database, **zonder object in de objectopslag**. De check toetst
+ * het scherm met de lijst en volgt de link niet; een echt object vraagt een S3-client in het testpakket of
+ * een extra inlog (plan D4-2b). De objectsleutel zegt dat het een testgegeven is. Als app-rol, zonder
+ * auditregel, net als de andere testgegevens.
+ */
+export async function deelDocumentAlsTestgegeven(gemeente: string, melding: string): Promise<void> {
+  const db = database(gemeentecode(gemeente));
+  const id = `DOC-${melding}`;
+  await db
+    .insertInto('document')
+    .values({
+      id,
+      melding,
+      soort: 'offerte',
+      herkomst: 'externe partij',
+      onderwerp: 'traplift',
+      mediatype: 'application/pdf',
+      grootte: 122_880,
+      sha256: '0'.repeat(64),
+      objectsleutel: `testgegeven-zonder-object-${melding}`,
+      objectversie: 'testgegeven',
+      toegevoegd_door: 'testgegevens',
+      // Vaste tijdstippen (testen.md: geen systeemklok).
+      toegevoegd_op: '2026-10-19T10:00:00.000Z',
+    })
+    .execute();
+  await db
+    .insertInto('documentvrijgave')
+    .values({ document: id, vrijgegeven_door: 'testgegevens', tijdstip: '2026-10-30T10:00:00.000Z' })
     .execute();
 }
 

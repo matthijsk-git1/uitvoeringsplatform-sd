@@ -25,6 +25,8 @@ export interface Schema {
   correctieverzoek: CorrectieverzoekTabel;
   correctieafhandeling: CorrectieafhandelingTabel;
   taakafhandeling: TaakafhandelingTabel;
+  document: DocumentTabel;
+  documentvrijgave: DocumentvrijgaveTabel;
 }
 
 export interface MeldingTabel {
@@ -277,5 +279,32 @@ export interface CorrectieafhandelingTabel {
   /** Bij niet overgenomen: de uitleg van de consulent. */
   uitleg: string | null;
   afgehandeld_door: string;
+  tijdstip: ColumnType<Date, string, never>;
+}
+
+/** Een document bij een melding (R-018; ADR-0030); de inhoud staat in de objectopslag. Alleen toevoegen. */
+export interface DocumentTabel {
+  id: string;
+  melding: string;
+  /** medisch advies | offerte | persoonlijk plan | overig */
+  soort: string;
+  /** inwoner | consulent | externe partij */
+  herkomst: string;
+  /** Korte vrije tekst; kan persoonsgegevens bevatten. Nooit loggen. */
+  onderwerp: string;
+  mediatype: string;
+  grootte: number;
+  sha256: string;
+  objectsleutel: string;
+  objectversie: string;
+  /** Intern ID van de consulent. */
+  toegevoegd_door: string;
+  toegevoegd_op: ColumnType<Date, string, never>;
+}
+
+/** Vrijgegeven aan de inwoner (R-018), één per document; alleen toevoegen. */
+export interface DocumentvrijgaveTabel {
+  document: string;
+  vrijgegeven_door: string;
   tijdstip: ColumnType<Date, string, never>;
 }

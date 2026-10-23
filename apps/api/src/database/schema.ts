@@ -29,6 +29,8 @@ export interface Schema {
   documentvrijgave: DocumentvrijgaveTabel;
   contactmoment: ContactmomentTabel;
   contactmomentmelding: ContactmomentmeldingTabel;
+  bericht: BerichtTabel;
+  kennisgevingvoorkeur: KennisgevingvoorkeurTabel;
 }
 
 export interface MeldingTabel {
@@ -330,5 +332,27 @@ export interface ContactmomentmeldingTabel {
   contactmoment: string;
   melding: string;
   geregistreerd_door: string;
+  tijdstip: ColumnType<Date, string, never>;
+}
+
+/** Een bericht in het portaal (R-021; ADR-0031): een momentopname zoals het toegankelijk werd. Alleen toevoegen. */
+export interface BerichtTabel {
+  id: string;
+  persoon: string;
+  melding: string;
+  /** ontvangstbevestiging */
+  soort: string;
+  /** De momentopname, als JSON; geen vrije tekst van de inwoner. */
+  inhoud: ColumnType<unknown, string, never>;
+  toegankelijk_op: ColumnType<Date, string, never>;
+}
+
+/** De voorkeur voor een kennisgeving per e-mail (B-007 art. 2:10 lid 1); de laatste rij telt. */
+export interface KennisgevingvoorkeurTabel {
+  id: Generated<string>;
+  persoon: string;
+  /** Persoonsgegeven; nooit loggen. */
+  adres: string | null;
+  wil_kennisgeving: boolean;
   tijdstip: ColumnType<Date, string, never>;
 }

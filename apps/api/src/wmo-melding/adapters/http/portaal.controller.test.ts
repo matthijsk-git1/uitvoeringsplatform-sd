@@ -18,6 +18,7 @@ import { EigenGegevensInzien, GeenGegevensInDeBrp } from '../../application/eige
 import { CorrectieInzien, CorrectieVragen } from '../../application/correctie-vragen.js';
 import { DocumentenVoorDeInwoner } from '../../application/documenten-inwoner.js';
 import { PersoonlijkPlanIndienen } from '../../application/persoonlijk-plan.js';
+import { Berichten } from '../../application/berichten.js';
 import { EigenVerslagInzien } from '../../application/eigen-verslag-inzien.js';
 import { VerslagReageren } from '../../application/verslag-reageren.js';
 import { EigenMeldingenBekijken, EigenZaakInzien } from '../../application/eigen-zaak-inzien.js';
@@ -113,6 +114,22 @@ const plan = {
   },
 };
 
+const voorkeuren: unknown[] = [];
+const berichten = {
+  lijst: async () => [{ id: 'B-M-1', melding: 'M-1', soort: 'ontvangstbevestiging', toegankelijkOp: 'x' }],
+  inzien: async (_inwoner: Inwoner, id: string) => {
+    if (id !== 'B-M-1') throw new MeldingNietGevonden();
+    return { id, melding: 'M-1', soort: 'ontvangstbevestiging', inhoud: {}, toegankelijkOp: 'x' };
+  },
+  voorkeur: async () => ({ adres: null, wilKennisgeving: true }),
+  stelIn: async (_inwoner: Inwoner, invoer: { wilKennisgeving?: boolean; adres?: string | null }) => {
+    if (invoer.wilKennisgeving === true && !invoer.adres)
+      throw new OngeldigeInvoer('een kennisgeving vraagt een e-mailadres');
+    voorkeuren.push(invoer);
+    return { adres: invoer.adres ?? null, wilKennisgeving: invoer.wilKennisgeving ?? true };
+  },
+};
+
 const gevraagd: Inwoner[] = [];
 const meldingen = {
   bekijk: async (inwoner: Inwoner) => {
@@ -141,6 +158,7 @@ const gegevens = {
     { provide: CorrectieInzien, useValue: correctieInzien },
     { provide: DocumentenVoorDeInwoner, useValue: documenten },
     { provide: PersoonlijkPlanIndienen, useValue: plan },
+    { provide: Berichten, useValue: berichten },
   ],
 })
 class PortaalTestModule {}
@@ -298,6 +316,8 @@ describe('routes van het portaal (ADR-0025)', () => {
     expect((await get('/portaal/meldingen/M-1/documenten', token)).status).toBe(403);
     expect((await get('/portaal/meldingen/M-1/documenten/DOC-1', token)).status).toBe(403);
     expect((await stuurPlan('M-1', JSON.stringify({ inhoud: 'JVBERi0=' }), token)).status).toBe(403);
+    expect((await get('/portaal/berichten', token)).status).toBe(403);
+    expect((await get('/portaal/kennisgeving', token)).status).toBe(403);
     expect((await get('/portaal/meldingen', token)).status).toBe(403);
     expect((await get('/portaal/mijn-gegevens', token)).status).toBe(403);
     expect(ingediend).toEqual([]);
@@ -365,6 +385,30 @@ describe('routes van het portaal (ADR-0025)', () => {
     expect((await stuurPlan('M-1', JSON.stringify({ inhoud: 'JVBERi0=', naam: 'plan.pdf' }), token)).status).toBe(400);
     expect((await stuurPlan('M-1', JSON.stringify({ inhoud: 'JVBERi0=' }))).status).toBe(401);
     expect(plannen.at(-1)).toEqual({ id: 'M-1', grootte: 5 });
+  });
+
+  it('berichten en kennisgeving: 200, 404, 422, 400 bij een ongeldig ID of veld, 401 zonder token (R-021)', async () => {
+    const token = await inwonerToken();
+    const zet = (body: string, t?: string) =>
+      fetch(`${basis}/portaal/kennisgeving`, {
+        method: 'PUT',
+        headers: { 'content-type': 'application/json', ...(t ? { authorization: `Bearer ${t}` } : {}) },
+        body,
+      });
+
+    expect((await get('/portaal/berichten', token)).status).toBe(200);
+    expect((await get('/portaal/berichten/B-M-1', token)).status).toBe(200);
+    expect((await get('/portaal/berichten/B-M-9', token)).status).toBe(404);
+    expect((await get('/portaal/berichten/B_1%27', token)).status).toBe(400);
+    expect((await get('/portaal/kennisgeving', token)).status).toBe(200);
+    expect((await zet(JSON.stringify({ adres: 'sam.jansen@example.org', wilKennisgeving: true }), token)).status).toBe(
+      200,
+    );
+    expect((await zet(JSON.stringify({ wilKennisgeving: true }), token)).status).toBe(422);
+    expect((await zet(JSON.stringify({ wilKennisgeving: 'ja' }), token)).status).toBe(400);
+    expect((await zet(JSON.stringify({ wilKennisgeving: false }))).status).toBe(401);
+    expect((await get('/portaal/berichten')).status).toBe(401);
+    expect(voorkeuren).toEqual([{ adres: 'sam.jansen@example.org', wilKennisgeving: true }]);
   });
 
   it('GET /portaal/meldingen/:id/verslag: 200 voor de cliënt, 404 anders, 400 bij een ongeldig ID (ADR-0028)', async () => {

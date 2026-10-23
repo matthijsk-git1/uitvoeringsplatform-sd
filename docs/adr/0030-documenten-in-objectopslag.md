@@ -1,6 +1,6 @@
 # ADR-0030: Documenten: inhoud in S3-compatibele objectopslag per gemeente
 
-- Status: voorgesteld
+- Status: besloten
 - Datum: 2026-10-23
 - Beslisser: Matthijs (plan D4 met optie B akkoord op 2026-10-23; besluiten in
   `docs/context/wmo-melding/besluiten-briefing-d.md`, punt 6, 7 en 17)

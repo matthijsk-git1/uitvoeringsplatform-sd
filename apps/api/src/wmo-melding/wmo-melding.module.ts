@@ -26,6 +26,7 @@ import { PersoonKoppelen } from './application/persoon-koppelen.js';
 import { TeamwerkvoorraadBekijken } from './application/teamwerkvoorraad-bekijken.js';
 import { EigenVerslagInzien } from './application/eigen-verslag-inzien.js';
 import { ConceptBijwerken, ConceptInzien } from './application/verslag-opstellen.js';
+import { VerslagReageren } from './application/verslag-reageren.js';
 import { VerslagVerstrekken } from './application/verslag-verstrekken.js';
 import { WerkvoorraadBekijken } from './application/werkvoorraad-bekijken.js';
 
@@ -115,6 +116,12 @@ import { WerkvoorraadBekijken } from './application/werkvoorraad-bekijken.js';
       inject: [GemeenteDatabases],
     },
     {
+      provide: VerslagReageren,
+      useFactory: (portaal: PortaalOpslag, databases: GemeenteDatabases) =>
+        new VerslagReageren(portaal, new VerslagOpslag(databases), () => nuAlsTijdstip()),
+      inject: [PortaalOpslag, GemeenteDatabases],
+    },
+    {
       provide: EigenVerslagInzien,
       useFactory: (portaal: PortaalOpslag, databases: GemeenteDatabases, audit: Audittrail) =>
         new EigenVerslagInzien(portaal, new VerslagOpslag(databases), audit),
@@ -157,7 +164,8 @@ import { WerkvoorraadBekijken } from './application/werkvoorraad-bekijken.js';
     },
     {
       provide: EigenZaakInzien,
-      useFactory: (portaal: PortaalOpslag, audit: Audittrail) => new EigenZaakInzien(portaal, audit),
+      useFactory: (portaal: PortaalOpslag, audit: Audittrail) =>
+        new EigenZaakInzien(portaal, audit, () => vandaagInNederland()),
       inject: [PortaalOpslag, Audittrail],
     },
     {

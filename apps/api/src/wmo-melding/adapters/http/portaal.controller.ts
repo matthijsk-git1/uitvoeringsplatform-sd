@@ -4,6 +4,7 @@ import {
   Controller,
   ForbiddenException,
   Get,
+  HttpCode,
   Inject,
   NotFoundException,
   Param,
@@ -35,6 +36,8 @@ import {
   NamensZichzelf,
 } from '../../application/melding-indienen.js';
 import { MeldingNietGevonden } from '../../application/melding-inzien.js';
+import { type Gereageerd, VerslagReageren } from '../../application/verslag-reageren.js';
+import { alsHttpFout } from './werkvoorraad.controller.js';
 import { BsnNietBevestigd } from '../../application/persoon-koppelen.js';
 
 // Invoer aan de grens altijd met Zod (security.md). Het BSN alleen in de body, nooit in de URL; een
@@ -63,6 +66,12 @@ const meldingSchema = z.strictObject({
   ]),
 });
 const meldingIdSchema = z.string().regex(/^[A-Za-z0-9-]{1,64}$/);
+// Alleen de vorm; of de antwoorden kloppen, toetst de use case (422 met een auditregel, R-015).
+const reactieSchema = z.strictObject({
+  verslag: z.string().max(40).optional(),
+  oplossing: z.string().max(40).optional(),
+  aanvraag: z.string().max(40).optional(),
+});
 
 function leesMelding(body: unknown): Meldinginvoer {
   const uitkomst = meldingSchema.safeParse(body);
@@ -96,6 +105,7 @@ export class PortaalController {
     @Inject(EigenMeldingenBekijken) private readonly meldingen: EigenMeldingenBekijken,
     @Inject(EigenGegevensInzien) private readonly gegevens: EigenGegevensInzien,
     @Inject(EigenVerslagInzien) private readonly verslag: EigenVerslagInzien,
+    @Inject(VerslagReageren) private readonly reageren: VerslagReageren,
   ) {}
 
   /** De eigen gegevens uit de BRP, om vooraf in te vullen; 404 als de BRP het BSN niet kent. */
@@ -163,6 +173,26 @@ export class PortaalController {
     } catch (fout) {
       if (fout instanceof MeldingNietGevonden) throw new NotFoundException();
       throw fout;
+    }
+  }
+
+  /** Reageren op het verslag (R-015): alleen de cliënt, op de laatste verstrekte versie; 404 of 422 anders. */
+  @Post('meldingen/:id/verslag/reactie')
+  @HttpCode(201)
+  @Rollen('inwoner')
+  async reageer(
+    @HuidigeGebruiker() gebruiker: Gebruiker,
+    @Param('id') id: unknown,
+    @Body() body: unknown,
+  ): Promise<Gereageerd> {
+    const meldingId = meldingIdSchema.safeParse(id);
+    if (!meldingId.success) throw new BadRequestException('Ongeldig melding-ID');
+    const invoer = reactieSchema.safeParse(body ?? {});
+    if (!invoer.success) throw new BadRequestException('Ongeldige reactie');
+    try {
+      return await this.reageren.reageren(alsInwoner(gebruiker), meldingId.data, invoer.data);
+    } catch (fout) {
+      throw alsHttpFout(fout);
     }
   }
 }

@@ -34,6 +34,16 @@ const eigenMeldingSchema = z.object({
 const eigenZaakSchema = eigenMeldingSchema.extend({
   hulpvraag: z.string().nullable(),
   verslagVerstrekt: z.boolean(),
+  aanvragenMogelijk: z.object({
+    mogelijk: z.boolean(),
+    reden: z.enum(['onderzoek uitgevoerd', 'onderzoekstermijn voorbij']).nullable(),
+  }),
+});
+const reactieSchema = z.object({
+  verslag: z.enum(['klopt', 'klopt niet']),
+  oplossing: z.enum(['eens', 'niet eens', 'niet opgegeven']),
+  aanvraag: z.enum(['wil aanvragen', 'ziet af', 'niet opgegeven']),
+  tijdstip: z.string(),
 });
 const eigenVerslagSchema = z.object({
   melding: z.string(),
@@ -50,6 +60,7 @@ const eigenVerslagSchema = z.object({
       herkomst: z.string().nullable(),
     }),
   ),
+  reactie: reactieSchema.nullable(),
 });
 
 export type Ik = z.infer<typeof ikSchema>;
@@ -59,6 +70,7 @@ export type Ingediend = z.infer<typeof ingediendSchema>;
 export type EigenMelding = z.infer<typeof eigenMeldingSchema>;
 export type EigenZaak = z.infer<typeof eigenZaakSchema>;
 export type EigenVerslag = z.infer<typeof eigenVerslagSchema>;
+export type Reactie = z.infer<typeof reactieSchema>;
 
 export class BffFout extends Error {
   constructor(readonly status: number) {
@@ -117,6 +129,19 @@ export async function haalEigenVerslag(id: string): Promise<EigenVerslag | undef
   const antwoord = await fetch(`/api/portaal/meldingen/${encodeURIComponent(id)}/verslag`);
   if (antwoord.status === 404) return undefined;
   return json(antwoord, eigenVerslagSchema);
+}
+
+/** Reageren op het verslag (R-015); alleen verslag is verplicht, de rest is anders "niet opgegeven". */
+export async function reageer(
+  id: string,
+  antwoorden: { verslag: string; oplossing?: string; aanvraag?: string },
+): Promise<Reactie> {
+  const antwoord = await fetch(`/api/portaal/meldingen/${encodeURIComponent(id)}/verslag/reactie`, {
+    method: 'POST',
+    headers: { ...CSRF, 'content-type': 'application/json' },
+    body: JSON.stringify(antwoorden),
+  });
+  return (await json(antwoord, z.object({ reactie: reactieSchema }))).reactie;
 }
 
 export async function logUit(): Promise<string> {

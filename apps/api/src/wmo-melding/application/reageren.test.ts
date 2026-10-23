@@ -1,0 +1,179 @@
+import { describe, expect, it } from 'vitest';
+import type { AuditRegel } from '../../audit/audittrail.js';
+import { type GemeenteId, parseGemeente } from '../../gemeente/gemeente.js';
+import { parseBsn } from '../../personen/domain/koppelen.js';
+import { statusVoorWeigering } from '../adapters/http/werkvoorraad.controller.js';
+import { kalenderdatum } from '../domain/kalenderdatum.js';
+import { LETTERS, type Onderwerp } from '../domain/verslag.js';
+import { EigenZaakInzien, type PortaalLezer } from './eigen-zaak-inzien.js';
+import { GeheugenVerslagopslag } from './geheugen-verslagopslag.testhulp.js';
+import { ConceptInzien } from './verslag-opstellen.js';
+import { VerslagReageren } from './verslag-reageren.js';
+
+// Golden cases GC-057 en GC-062: de inwoner reageert op het verslag (R-015, R-016; besluiten-briefing-d.md
+// punt 4, 8, 12 en 20; ADR-0029). Gemeente Vlietdorp; ID's synthetisch [A]. M-1 is van P-1 (Sam Jansen),
+// toegewezen aan C-15, status in behandeling. V-1 versie 1 is op 2026-10-26 verstrekt aan P-1. P-2 (Noor)
+// deed geen melding bij M-1.
+const vlietdorp = parseGemeente('vlietdorp', ['vlietdorp']);
+const SAM = { id: 'u-sam', gemeente: vlietdorp, rollen: ['inwoner'], bsn: parseBsn('111111111') };
+const NOOR = { id: 'u-noor', gemeente: vlietdorp, rollen: ['inwoner'], bsn: parseBsn('222222222') };
+const C15 = { id: 'C-15', gemeente: vlietdorp, rollen: ['consulent'] };
+const VERSTREKT = '2026-10-26T09:00:00.000Z';
+
+const onderwerp = (letter: string): Onderwerp => ({
+  letter: letter as Onderwerp['letter'],
+  inhoud: `Synthetisch: onderwerp ${letter}`,
+  nietVanToepassingReden: null,
+  herkomst: 'gesprek 2026-10-19',
+});
+
+function opzet() {
+  const opslag = new GeheugenVerslagopslag();
+  opslag.meldingen = [
+    { id: 'M-1', meldingsdatum: '2026-09-28', toegewezenAan: 'C-15', status: 'in behandeling', team: 'T-V1' },
+  ];
+  opslag.cliënten.set('M-1', 'P-1');
+  opslag.zetConcept('M-1', 'V-1', LETTERS.map(onderwerp));
+  opslag.versies.set('V-1', [
+    { versie: 1, verstrektOp: VERSTREKT, verstrektAan: 'P-1', onderwerpen: LETTERS.map(onderwerp) },
+  ]);
+  const personen: Record<string, string> = { '111111111': 'P-1', '222222222': 'P-2' };
+  const portaal: PortaalLezer = {
+    persoonMetBsn: async (_g, bsn) => personen[bsn],
+    rollenBij: async (_g, melding, persoon) => (melding === 'M-1' && persoon === 'P-1' ? ['cliënt'] : []),
+    zaak: async (_g, id) =>
+      id === 'M-1'
+        ? {
+            id,
+            meldingsdatum: '2026-09-28',
+            status: 'in behandeling',
+            hulpvraag: null,
+            eersteVerstrekking: opslag.versies.get('V-1')?.[0]?.verstrektOp ?? null,
+          }
+        : undefined,
+    meldingenAlsCliënt: async () => [],
+  };
+  const zaakAudit: { gemeente: GemeenteId; regel: AuditRegel }[] = [];
+  return {
+    opslag,
+    reageren: new VerslagReageren(portaal, opslag, () => '2026-10-28T10:00:00.000Z'),
+    concept: new ConceptInzien(opslag),
+    mijnZaak: new EigenZaakInzien(
+      portaal,
+      { schrijf: async (gemeente, regel) => void zaakAudit.push({ gemeente, regel }) },
+      () => kalenderdatum('2026-10-28'),
+    ),
+  };
+}
+
+async function fout(belofte: Promise<unknown>): Promise<unknown> {
+  try {
+    await belofte;
+  } catch (f) {
+    return f;
+  }
+  throw new Error('Verwachtte een weigering');
+}
+
+const regels = (opslag: GeheugenVerslagopslag) => opslag.audit.map((a) => a.regel);
+
+describe('reageren op het verslag (golden cases GC-057 en GC-062)', () => {
+  it('GC-057: P-1 zegt alleen dat het verslag klopt: oplossing en aanvraag niet opgegeven, geen aanvraag', async () => {
+    const { opslag, reageren: r, concept } = opzet();
+
+    const gereageerd = await r.reageren(SAM, 'M-1', { verslag: 'klopt' });
+    const naReageren = regels(opslag);
+
+    expect(gereageerd).toMatchObject({ melding: 'M-1', verslag: 'V-1', versie: 1 });
+    expect(opslag.reacties).toEqual([
+      {
+        verslag: 'V-1',
+        versie: 1,
+        persoon: 'P-1',
+        reactie: {
+          verslag: 'klopt',
+          oplossing: 'niet opgegeven',
+          aanvraag: 'niet opgegeven',
+          tijdstip: '2026-10-28T10:00:00.000Z',
+        },
+      },
+    ]);
+    const versie = (await concept.inzien(C15, 'M-1')).versies[0];
+    expect(versie).toMatchObject({ versie: 1, status: 'verstrekt' });
+    expect(versie?.reactie).toMatchObject({ verslag: 'klopt', oplossing: 'niet opgegeven' });
+    expect(opslag.meldingen[0]?.status).toBe('in behandeling');
+    expect(naReageren).toEqual([
+      {
+        actor: 'P-1',
+        actortype: 'persoon',
+        handeling: 'reageren',
+        objecttype: 'verslag',
+        objectId: 'V-1',
+        doel: 'reageren op eigen zaak',
+      },
+    ]);
+  });
+
+  it('GC-062: klopt, niet eens met de oplossing en wil aanvragen; aanvragen is mogelijk, er is nog geen aanvraag', async () => {
+    const { opslag, reageren: r, mijnZaak } = opzet();
+
+    await r.reageren(SAM, 'M-1', { verslag: 'klopt', oplossing: 'niet eens', aanvraag: 'wil aanvragen' });
+
+    expect(opslag.reacties.map((x) => [x.versie, x.reactie.verslag, x.reactie.oplossing, x.reactie.aanvraag])).toEqual([
+      [1, 'klopt', 'niet eens', 'wil aanvragen'],
+    ]);
+    expect(regels(opslag)).toEqual([
+      {
+        actor: 'P-1',
+        actortype: 'persoon',
+        handeling: 'reageren',
+        objecttype: 'verslag',
+        objectId: 'V-1',
+        doel: 'reageren op eigen zaak',
+      },
+    ]);
+    // Aanvragen is mogelijk omdat het onderzoek is uitgevoerd (lid 9); de aanvraag zelf hoort bij briefing E.
+    const zaak = await mijnZaak.inzien(SAM, 'M-1');
+    expect(zaak.aanvragenMogelijk).toEqual({ mogelijk: true, reden: 'onderzoek uitgevoerd' });
+    const beschikbareHandelingen = zaak.aanvragenMogelijk.mogelijk ? ['aanvragen'] : [];
+    expect(beschikbareHandelingen).toEqual(['aanvragen']);
+    expect(zaak.id).toBe('M-1');
+    expect(opslag.reacties[0]?.persoon).toBe('P-1');
+  });
+});
+
+describe('reageren: randgevallen (R-015, ADR-0029)', () => {
+  it('een tweede reactie is een nieuwe rij; de laatste telt', async () => {
+    const { opslag, reageren: r, concept } = opzet();
+
+    await r.reageren(SAM, 'M-1', { verslag: 'klopt' });
+    await r.reageren(SAM, 'M-1', { verslag: 'klopt niet', oplossing: 'eens' });
+
+    expect(opslag.reacties).toHaveLength(2);
+    expect((await concept.inzien(C15, 'M-1')).versies[0]?.reactie).toMatchObject({
+      verslag: 'klopt niet',
+      oplossing: 'eens',
+    });
+  });
+
+  it('niet de cliënt: 404 met een auditregel reageren geweigerd, niets bewaard', async () => {
+    const { opslag, reageren: r } = opzet();
+
+    const weigering = await fout(r.reageren(NOOR, 'M-1', { verslag: 'klopt' }));
+
+    expect(statusVoorWeigering(weigering)).toBe(404);
+    expect(opslag.reacties).toEqual([]);
+    expect(regels(opslag).map((x) => [x.actor, x.handeling, x.objecttype])).toEqual([
+      ['P-2', 'reageren geweigerd', 'verslag'],
+    ]);
+  });
+
+  it('een onbekend antwoord 422; zonder verstrekte versie 404', async () => {
+    const { opslag, reageren: r } = opzet();
+
+    expect(statusVoorWeigering(await fout(r.reageren(SAM, 'M-1', { verslag: 'misschien' })))).toBe(422);
+    opslag.versies.clear();
+    expect(statusVoorWeigering(await fout(r.reageren(SAM, 'M-1', { verslag: 'klopt' })))).toBe(404);
+    expect(opslag.reacties).toEqual([]);
+  });
+});

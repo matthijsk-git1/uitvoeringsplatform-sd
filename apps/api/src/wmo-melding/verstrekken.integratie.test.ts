@@ -181,3 +181,37 @@ describe('het verslag in het portaal (R-014, GC-065, GC-066)', () => {
     expect((await vraag('GET', `/portaal/meldingen/${melding.noor}/verslag`, 'noor')).status).toBe(404);
   });
 });
+
+describe('reageren op het verslag (R-015, R-016, GC-057, GC-062)', () => {
+  const reactie = (id: string) => `/portaal/meldingen/${id}/verslag/reactie`;
+
+  it('Sam reageert: 201, de laatste reactie staat bij het verslag, en aanvragen is mogelijk', async () => {
+    const eerste = await vraag('POST', reactie(melding.sam), 'sam', { verslag: 'klopt' });
+    expect(eerste.status).toBe(201);
+    const tweede = await vraag('POST', reactie(melding.sam), 'sam', {
+      verslag: 'klopt',
+      oplossing: 'niet eens',
+      aanvraag: 'wil aanvragen',
+    });
+    expect(tweede.status).toBe(201);
+
+    const verslag = (await (await vraag('GET', `/portaal/meldingen/${melding.sam}/verslag`, 'sam')).json()) as {
+      reactie: { oplossing: string; aanvraag: string } | null;
+    };
+    expect(verslag.reactie).toMatchObject({ oplossing: 'niet eens', aanvraag: 'wil aanvragen' });
+    const zaak = (await (await vraag('GET', `/portaal/meldingen/${melding.sam}`, 'sam')).json()) as {
+      aanvragenMogelijk: { mogelijk: boolean; reden: string | null };
+    };
+    expect(zaak.aanvragenMogelijk).toEqual({ mogelijk: true, reden: 'onderzoek uitgevoerd' });
+  });
+
+  it('een onbekend antwoord 422; Noor bij de melding namens Sam 404; zonder token 401', async () => {
+    expect((await vraag('POST', reactie(melding.sam), 'sam', { verslag: 'misschien' })).status).toBe(422);
+    expect((await vraag('POST', reactie(melding.namens), 'noor', { verslag: 'klopt' })).status).toBe(404);
+    expect((await vraag('POST', reactie(melding.sam), undefined, { verslag: 'klopt' })).status).toBe(401);
+  });
+
+  it('een consulent kan niet reageren: 403', async () => {
+    expect((await vraag('POST', reactie(melding.sam), 'fatima', { verslag: 'klopt' })).status).toBe(403);
+  });
+});

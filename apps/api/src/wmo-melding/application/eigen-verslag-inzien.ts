@@ -5,7 +5,7 @@ import type { PortaalLezer } from './eigen-zaak-inzien.js';
 import type { Inwoner } from './melding-indienen.js';
 import { MeldingNietGevonden } from './melding-inzien.js';
 import type { AuditSchrijver } from './poorten.js';
-import type { PortaalVerslagLezer } from './verslagopslag.js';
+import type { GegevenReactie, PortaalVerslagLezer } from './verslagopslag.js';
 
 // R-014 Het verslag in het portaal (besluiten-briefing-d.md punt 13; ADR-0028). Alleen de cliënt ziet
 // het, en alleen de laatste verstrekte versie, met de zeven onderwerpen en de dag van verstrekken
@@ -31,6 +31,8 @@ export interface EigenVerslag {
   /** ISO-tijdstip waarop het verslag in het portaal toegankelijk werd. */
   readonly verstrektOp: string;
   readonly onderwerpen: readonly OnderwerpVoorDeInwoner[];
+  /** De laatste reactie van de cliënt op deze versie, of null (R-015). */
+  readonly reactie: GegevenReactie | null;
 }
 
 export class EigenVerslagInzien {
@@ -61,7 +63,9 @@ export class EigenVerslagInzien {
     if (!gevonden || !versie) throw new MeldingNietGevonden();
 
     const per = new Map(versie.onderwerpen.map((o) => [o.letter, o]));
+    const reactie = (await this.verslagen.laatsteReactieOp(gemeente, gevonden.verslag, versie.versie)) ?? null;
     return {
+      reactie,
       melding,
       verslag: gevonden.verslag,
       versie: versie.versie,

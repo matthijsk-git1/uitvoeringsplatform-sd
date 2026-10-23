@@ -1,8 +1,10 @@
 import type { GemeenteId } from '../../gemeente/gemeente.js';
 import type { Bsn } from '../../personen/domain/koppelen.js';
 import type { Doel } from '../domain/doel.js';
-import { kalenderdatum } from '../domain/kalenderdatum.js';
+import { type Kalenderdatum, kalenderdatum } from '../domain/kalenderdatum.js';
+import { meldingsdatumUit } from '../domain/meldingsdatum.js';
 import { bepaalOnderzoekstermijn } from '../domain/onderzoekstermijn.js';
+import { type AanvragenMogelijk, aanvragenMogelijk } from '../domain/reactie.js';
 import { toetsDoel } from '../domain/rol-doel.js';
 import { GeenInwoner, type Inwoner } from './melding-indienen.js';
 import { MeldingNietGevonden } from './melding-inzien.js';
@@ -16,7 +18,7 @@ import type { Betrokkenheidsrol } from './zaakopslag.js';
 /** De onderzoekstermijn zoals de inwoner hem ziet (R-001). */
 export interface TermijnVoorDeInwoner {
   /** JJJJ-MM-DD */
-  readonly einddatum: string;
+  readonly einddatum: Kalenderdatum;
   readonly uitleg: string;
 }
 
@@ -30,6 +32,8 @@ export interface EigenZaak {
   readonly hulpvraag: string | null;
   /** Is er een verstrekte versie van het verslag? Dan verwijst het portaal ernaar (ADR-0028). */
   readonly verslagVerstrekt: boolean;
+  /** Kan de inwoner nu een aanvraag doen (R-016, B-001 art. 2.3.2 lid 9)? De aanvraag zelf volgt in briefing E. */
+  readonly aanvragenMogelijk: AanvragenMogelijk;
 }
 
 /** Vaste velden; een test bewaakt dat er geen bij komt (P6). */
@@ -40,6 +44,7 @@ export const EIGEN_ZAAK_VELDEN = [
   'onderzoekstermijn',
   'hulpvraag',
   'verslagVerstrekt',
+  'aanvragenMogelijk',
 ] as const satisfies readonly (keyof EigenZaak)[];
 
 /** Een regel in de lijst van eigen meldingen (P3 Mijn zaak), zonder hulpvraag of verslag. */
@@ -59,7 +64,15 @@ export const EIGEN_MELDING_VELDEN = [
 ] as const satisfies readonly (keyof EigenMelding)[];
 
 /** Zoals de opslag een melding geeft; de termijn rekent de use case uit. */
-export type OpgeslagenZaak = Omit<EigenZaak, 'onderzoekstermijn'>;
+export interface OpgeslagenZaak {
+  readonly id: string;
+  /** JJJJ-MM-DD */
+  readonly meldingsdatum: string;
+  readonly status: string;
+  readonly hulpvraag: string | null;
+  /** ISO-tijdstip van de eerste verstrekte versie van het verslag, of null. */
+  readonly eersteVerstrekking: string | null;
+}
 export type OpgeslagenMelding = Omit<EigenMelding, 'onderzoekstermijn'>;
 
 export interface PortaalLezer {
@@ -82,6 +95,7 @@ export class EigenZaakInzien {
   constructor(
     private readonly lezer: PortaalLezer,
     private readonly audit: AuditSchrijver,
+    private readonly vandaag: () => Kalenderdatum,
   ) {}
 
   async inzien(inwoner: Inwoner, id: string): Promise<EigenZaak> {
@@ -109,7 +123,12 @@ export class EigenZaakInzien {
       status: zaak.status,
       onderzoekstermijn: termijn(zaak.meldingsdatum),
       hulpvraag: zaak.hulpvraag,
-      verslagVerstrekt: zaak.verslagVerstrekt,
+      verslagVerstrekt: zaak.eersteVerstrekking !== null,
+      aanvragenMogelijk: aanvragenMogelijk(
+        zaak.eersteVerstrekking === null ? null : meldingsdatumUit(zaak.eersteVerstrekking),
+        termijn(zaak.meldingsdatum).einddatum,
+        this.vandaag(),
+      ),
     };
   }
 }

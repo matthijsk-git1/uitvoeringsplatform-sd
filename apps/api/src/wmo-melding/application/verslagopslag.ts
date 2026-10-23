@@ -1,5 +1,6 @@
 import type { AuditRegel } from '../../audit/audittrail.js';
 import type { GemeenteId } from '../../gemeente/gemeente.js';
+import type { Reactie } from '../domain/reactie.js';
 import type { Onderwerp } from '../domain/verslag.js';
 import type { MeldingGegevens } from './poorten.js';
 
@@ -24,6 +25,11 @@ export interface Versie {
   readonly verstrektAan: string;
 }
 
+/** De laatste reactie van de cliënt op een versie (R-015), met het tijdstip (ISO). */
+export interface GegevenReactie extends Reactie {
+  readonly tijdstip: string;
+}
+
 export interface VerstrekteVersie extends Versie {
   readonly onderwerpen: readonly Onderwerp[];
 }
@@ -43,6 +49,9 @@ export interface Verslagopslag {
   cliëntVan(melding: string): Promise<string | undefined>;
   /** Heeft de persoon ingestemd met berichten via het portaal (B-007 art. 2:8)? */
   heeftInstemming(persoon: string): Promise<boolean>;
+  /** De laatste reactie op deze versie, of undefined. */
+  laatsteReactie(verslag: string, versie: number): Promise<GegevenReactie | undefined>;
+  voegReactieToe(verslag: string, versie: number, persoon: string, reactie: GegevenReactie): Promise<void>;
   /** Een momentopname: de versie en haar zeven onderwerpen; daarna verandert ze nooit meer. */
   voegVersieToe(verslag: string, versie: Versie, door: string, onderwerpen: readonly Onderwerp[]): Promise<void>;
   schrijfAudit(regel: AuditRegel): Promise<void>;
@@ -54,6 +63,7 @@ export interface PortaalVerslagLezer {
     gemeente: GemeenteId,
     melding: string,
   ): Promise<{ readonly verslag: string; readonly versie: VerstrekteVersie | undefined } | undefined>;
+  laatsteReactieOp(gemeente: GemeenteId, verslag: string, versie: number): Promise<GegevenReactie | undefined>;
 }
 
 export interface Verslagtransacties {

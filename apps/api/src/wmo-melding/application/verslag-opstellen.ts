@@ -12,7 +12,7 @@ import {
 import { OngeldigeInvoer } from './melding-herverdelen.js';
 import { MeldingNietGevonden } from './melding-inzien.js';
 import { magBehandelen, type Medewerker } from './poorten.js';
-import type { OpgeslagenConcept, Versie, Verslagopslag, Verslagtransacties } from './verslagopslag.js';
+import type { GegevenReactie, OpgeslagenConcept, Versie, Verslagopslag, Verslagtransacties } from './verslagopslag.js';
 
 // R-012 Het concept van het verslag (docs/context/wmo-melding/regels.md; besluiten-briefing-d.md punt 19;
 // ADR-0028). Alleen de consulent aan wie de melding is toegewezen (T3), met doel `onderzoek`.
@@ -36,6 +36,8 @@ export interface ConceptOnderwerp extends Onderwerp {
 /** Een verstrekte versie; de laatste is `verstrekt`, eerdere zijn `vervangen` (besluiten-briefing-d.md punt 12). */
 export interface VersieVoorDeConsulent extends Versie {
   readonly status: 'verstrekt' | 'vervangen';
+  /** De laatste reactie van de cliënt op deze versie (R-015), of null. */
+  readonly reactie: GegevenReactie | null;
 }
 
 export interface ConceptVoorDeConsulent {
@@ -52,7 +54,7 @@ export interface ConceptVoorDeConsulent {
 function alleZeven(
   melding: string,
   opgeslagen: OpgeslagenConcept | undefined,
-  versies: readonly Versie[] = [],
+  versies: readonly (Versie & { readonly reactie: GegevenReactie | null })[] = [],
 ): ConceptVoorDeConsulent {
   const per = new Map<Letter, Onderwerp>((opgeslagen?.onderwerpen ?? []).map((o) => [o.letter, o]));
   return {
@@ -85,6 +87,16 @@ const regel = (medewerker: Medewerker, handeling: string, objecttype: string, ob
   doel: DOEL,
 });
 
+/** De versies met de laatste reactie op elke versie. */
+async function versiesMetReactie(opslag: Verslagopslag, verslag: string) {
+  return Promise.all(
+    (await opslag.versies(verslag)).map(async (v) => ({
+      ...v,
+      reactie: (await opslag.laatsteReactie(verslag, v.versie)) ?? null,
+    })),
+  );
+}
+
 async function magHet(opslag: Verslagopslag, medewerker: Medewerker, melding: string): Promise<boolean> {
   return magBehandelen(medewerker, await opslag.haalMelding(melding), DOEL);
 }
@@ -101,7 +113,7 @@ export class ConceptInzien {
       const verslag = await opslag.verslagVan(melding);
       if (verslag === undefined) return alleZeven(melding, undefined);
       await opslag.schrijfAudit(regel(medewerker, 'raadplegen', 'verslag', verslag));
-      return alleZeven(melding, await opslag.concept(verslag), await opslag.versies(verslag));
+      return alleZeven(melding, await opslag.concept(verslag), await versiesMetReactie(opslag, verslag));
     });
     if (uitkomst === undefined) throw new MeldingNietGevonden();
     return uitkomst;
@@ -137,7 +149,7 @@ export class ConceptBijwerken {
         const zeven = alleZeven(
           melding,
           { verslag, bijgewerkt: tijdstip, bijgewerktDoor: medewerker.id, onderwerpen: toets.onderwerpen },
-          await opslag.versies(verslag),
+          await versiesMetReactie(opslag, verslag),
         );
         await opslag.bewaarConcept(
           verslag,

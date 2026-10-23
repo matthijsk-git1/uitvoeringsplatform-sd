@@ -1,8 +1,9 @@
+import { Button } from '@nl-design-system-candidate/button-react';
 import { Heading } from '@nl-design-system-candidate/heading-react/css';
 import { Link } from '@nl-design-system-candidate/link-react/css';
 import { Paragraph } from '@nl-design-system-candidate/paragraph-react/css';
 import { useEffect, useRef, useState } from 'react';
-import { type EigenVerslag, haalEigenVerslag } from './bff';
+import { type EigenVerslag, haalEigenVerslag, type Reactie, reageer } from './bff';
 import { dagVan } from './opmaak';
 
 // Het verslag van het onderzoek (R-014, ADR-0028; GC-065): alleen voor de cliënt en alleen een verstrekte
@@ -66,8 +67,85 @@ export function VerslagScherm({ id }: { id: string }) {
               )}
             </section>
           ))}
+          <ReactieFormulier id={id} huidige={stand.verslag.reactie} />
         </>
       )}
     </>
+  );
+}
+
+// R-015: drie losse vragen, geen handtekening. Alleen "klopt het verslag?" is verplicht; wie de andere
+// open laat, heeft ze "niet opgegeven". Een nieuwe reactie vervangt de vorige niet; de laatste telt.
+const VRAGEN = [
+  { naam: 'verslag', vraag: 'Klopt het verslag?', antwoorden: ['klopt', 'klopt niet'] },
+  { naam: 'oplossing', vraag: 'Bent u het eens met de oplossing?', antwoorden: ['eens', 'niet eens'] },
+  { naam: 'aanvraag', vraag: 'Wilt u een aanvraag doen?', antwoorden: ['wil aanvragen', 'ziet af'] },
+] as const;
+
+const TEKST: Record<string, string> = {
+  klopt: 'Ja, het verslag klopt',
+  'klopt niet': 'Nee, het verslag klopt niet',
+  eens: 'Ja, ik ben het eens',
+  'niet eens': 'Nee, ik ben het niet eens',
+  'wil aanvragen': 'Ja, ik wil een aanvraag doen',
+  'ziet af': 'Nee, ik doe geen aanvraag',
+  'niet opgegeven': 'Niet opgegeven',
+};
+
+function ReactieFormulier({ id, huidige }: { id: string; huidige: Reactie | null }) {
+  const [laatste, zetLaatste] = useState<Reactie | null>(huidige);
+  const [antwoorden, zetAntwoorden] = useState<Record<string, string>>({});
+  const [melding, zetMelding] = useState<'opgeslagen' | 'kies' | 'fout' | null>(null);
+
+  async function versturen() {
+    if (antwoorden['verslag'] === undefined) {
+      zetMelding('kies');
+      return;
+    }
+    try {
+      zetLaatste(await reageer(id, { verslag: antwoorden['verslag'], ...antwoorden }));
+      zetMelding('opgeslagen');
+    } catch {
+      zetMelding('fout');
+    }
+  }
+
+  return (
+    <section aria-labelledby="reactie">
+      <Heading level={2} id="reactie">
+        Uw reactie
+      </Heading>
+      {laatste && (
+        <Paragraph>
+          Uw laatste reactie: {TEKST[laatste.verslag]}; {TEKST[laatste.oplossing]?.toLowerCase()};{' '}
+          {TEKST[laatste.aanvraag]?.toLowerCase()}.
+        </Paragraph>
+      )}
+      {VRAGEN.map((v) => (
+        <fieldset key={v.naam} className="uitvoeringsplatform-veld">
+          <legend>{v.vraag}</legend>
+          {v.antwoorden.map((a) => (
+            <label key={a}>
+              <input
+                type="radio"
+                name={v.naam}
+                value={a}
+                checked={antwoorden[v.naam] === a}
+                onChange={() => zetAntwoorden({ ...antwoorden, [v.naam]: a })}
+              />{' '}
+              {TEKST[a]}
+            </label>
+          ))}
+        </fieldset>
+      ))}
+      {melding === 'kies' && <Paragraph role="alert">Geef aan of het verslag klopt.</Paragraph>}
+      {melding === 'fout' && (
+        <Paragraph role="alert">Uw reactie kon niet worden opgeslagen. Probeer het opnieuw.</Paragraph>
+      )}
+      {melding === 'opgeslagen' && <Paragraph role="status">Uw reactie is opgeslagen.</Paragraph>}
+      <Button purpose="primary" onClick={() => void versturen()}>
+        Reactie versturen
+      </Button>
+    </section>
   );
 }

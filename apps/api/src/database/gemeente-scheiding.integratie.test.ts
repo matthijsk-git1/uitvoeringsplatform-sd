@@ -284,6 +284,8 @@ describe('audittrail is append-only (afgedwongen door de database)', () => {
     ['een concept verwijderen', sql`delete from conceptonderwerp`],
     ['een verslag verwijderen', sql`delete from verslag`],
     ['een verslag aan een andere melding hangen', sql`update verslag set melding = 'x'`],
+    ['een reactie wijzigen (ADR-0029)', sql`update reactie set over_verslag = 'klopt niet'`],
+    ['een reactie verwijderen', sql`delete from reactie`],
     ['een wijkcode wijzigen', sql`update melding set wijkcode = 'W-X'`],
     ['een tabel aanmaken', sql`create table indringer (id int)`],
   ])('de app-rol mag geen %s', async (_omschrijving, opdracht) => {

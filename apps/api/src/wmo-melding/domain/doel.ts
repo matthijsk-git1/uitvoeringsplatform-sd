@@ -73,6 +73,13 @@ export const DOELEN = [
     omschrijving: 'De melder namens een ander volgt de status van die melding, zonder de inhoud.',
   },
   {
+    code: 'reageren op eigen zaak',
+    domein: 'wmo',
+    // Het onderzoek gebeurt in samenspraak met de cliënt (besluiten-briefing-d.md punt 8).
+    grondslag: 'B-001, art. 2.3.2 lid 1',
+    omschrijving: 'De cliënt reageert op het verslag van het onderzoek: klopt het, eens met de oplossing, aanvragen.',
+  },
+  {
     code: 'afstemmen met ander domein',
     domein: 'wmo',
     grondslag: 'B-001, art. 5.1.1 lid 4: alleen met uitdrukkelijke toestemming',

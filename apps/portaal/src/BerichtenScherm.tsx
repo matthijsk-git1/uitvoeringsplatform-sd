@@ -1,0 +1,192 @@
+import { Button } from '@nl-design-system-candidate/button-react';
+import { Heading } from '@nl-design-system-candidate/heading-react/css';
+import { Link } from '@nl-design-system-candidate/link-react/css';
+import { Paragraph } from '@nl-design-system-candidate/paragraph-react/css';
+import { useEffect, useRef, useState } from 'react';
+import { Bevestiging } from './BevestigingScherm';
+import {
+  type Bericht,
+  type BerichtInDeLijst,
+  BffFout,
+  haalBericht,
+  haalBerichten,
+  haalVoorkeur,
+  type Kennisgevingvoorkeur,
+  stelVoorkeurIn,
+} from './bff';
+import { dagVan } from './opmaak';
+
+// Berichten van de gemeente (R-021, ADR-0031): alleen voor wie instemde met berichten via het portaal
+// (Awb art. 2:8). Een bericht geldt als verzonden zodra het hier staat (art. 2:19 onder b). Binnen 48 uur
+// komt een e-mail dat er een bericht klaarstaat, op het adres dat de inwoner hier opgeeft, tenzij hij zich
+// afmeldt (art. 2:10 lid 1).
+
+const TITEL: Record<BerichtInDeLijst['soort'], string> = { ontvangstbevestiging: 'Ontvangstbevestiging' };
+
+export function BerichtenScherm() {
+  const [berichten, zetBerichten] = useState<BerichtInDeLijst[] | 'laden' | 'fout'>('laden');
+
+  useEffect(() => {
+    haalBerichten().then(zetBerichten, () => zetBerichten('fout'));
+  }, []);
+
+  return (
+    <>
+      <Paragraph>
+        <Link href="/">Terug naar mijn zaken</Link>
+      </Paragraph>
+      <Heading level={1}>Berichten van de gemeente</Heading>
+      {berichten === 'laden' && <Paragraph>Bezig met laden…</Paragraph>}
+      {berichten === 'fout' && (
+        <Paragraph role="alert">De berichten konden niet worden opgehaald. Probeer het later opnieuw.</Paragraph>
+      )}
+      {Array.isArray(berichten) && berichten.length === 0 && <Paragraph>Er zijn nog geen berichten.</Paragraph>}
+      {Array.isArray(berichten) && berichten.length > 0 && (
+        <ul>
+          {berichten.map((b) => (
+            <li key={b.id}>
+              <Link href={`/berichten/${encodeURIComponent(b.id)}`}>
+                {TITEL[b.soort]} van {dagVan(b.toegankelijkOp)}
+              </Link>
+            </li>
+          ))}
+        </ul>
+      )}
+      <Kennisgeving />
+    </>
+  );
+}
+
+function Kennisgeving() {
+  const [voorkeur, zetVoorkeur] = useState<Kennisgevingvoorkeur | 'laden' | 'fout'>('laden');
+  const [adres, zetAdres] = useState('');
+  const [wil, zetWil] = useState(true);
+  const [melding, zetMelding] = useState<'opgeslagen' | 'adres' | 'fout' | null>(null);
+  const veld = useRef<HTMLInputElement>(null);
+
+  useEffect(() => {
+    haalVoorkeur().then(
+      (v) => {
+        zetVoorkeur(v);
+        zetAdres(v.adres ?? '');
+        zetWil(v.wilKennisgeving);
+      },
+      () => zetVoorkeur('fout'),
+    );
+  }, []);
+
+  async function opslaan() {
+    try {
+      zetVoorkeur(await stelVoorkeurIn({ adres: adres.trim() === '' ? null : adres.trim(), wilKennisgeving: wil }));
+      zetMelding('opgeslagen');
+    } catch (fout) {
+      if (fout instanceof BffFout && fout.status === 422) {
+        zetMelding('adres');
+        veld.current?.focus();
+      } else {
+        zetMelding('fout');
+      }
+    }
+  }
+
+  if (voorkeur === 'laden') return null;
+  return (
+    <section aria-labelledby="kennisgeving">
+      <Heading level={2} id="kennisgeving">
+        E-mail als er een bericht klaarstaat
+      </Heading>
+      {voorkeur === 'fout' ? (
+        <Paragraph role="alert">Uw voorkeur kon niet worden opgehaald. Probeer het later opnieuw.</Paragraph>
+      ) : (
+        <>
+          <Paragraph>
+            Staat er een nieuw bericht voor u klaar, dan krijgt u binnen 48 uur een e-mail. In die e-mail staat niets
+            over uw zaak.
+          </Paragraph>
+          <div className="uitvoeringsplatform-veld">
+            <label htmlFor="adres">Uw e-mailadres</label>
+            <p id="adres-uitleg" className="uitvoeringsplatform-veld__uitleg">
+              Proof of concept: gebruik alleen een verzonnen adres, zoals naam@example.org.
+            </p>
+            {melding === 'adres' && (
+              <p id="adres-fout" className="uitvoeringsplatform-veld__fout">
+                Vul een geldig e-mailadres in, of vink de e-mail uit.
+              </p>
+            )}
+            <input
+              ref={veld}
+              id="adres"
+              type="email"
+              autoComplete="email"
+              value={adres}
+              aria-describedby={melding === 'adres' ? 'adres-uitleg adres-fout' : 'adres-uitleg'}
+              aria-invalid={melding === 'adres' ? true : undefined}
+              onChange={(e) => zetAdres(e.target.value)}
+            />
+          </div>
+          <div className="uitvoeringsplatform-veld">
+            <label>
+              <input type="checkbox" checked={wil} onChange={(e) => zetWil(e.target.checked)} /> Ik wil een e-mail als
+              er een bericht klaarstaat
+            </label>
+          </div>
+          {melding === 'fout' && (
+            <Paragraph role="alert">Uw voorkeur kon niet worden opgeslagen. Probeer het opnieuw.</Paragraph>
+          )}
+          {melding === 'opgeslagen' && <Paragraph role="status">Uw voorkeur is opgeslagen.</Paragraph>}
+          <Button purpose="secondary" onClick={() => void opslaan()}>
+            Opslaan
+          </Button>
+        </>
+      )}
+    </section>
+  );
+}
+
+type Stand =
+  { soort: 'laden' } | { soort: 'gevonden'; bericht: Bericht } | { soort: 'niet gevonden' } | { soort: 'fout' };
+
+export function BerichtScherm({ id }: { id: string }) {
+  const [stand, zetStand] = useState<Stand>({ soort: 'laden' });
+  const kop = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    haalBericht(id).then(
+      (bericht) => zetStand(bericht ? { soort: 'gevonden', bericht } : { soort: 'niet gevonden' }),
+      () => zetStand({ soort: 'fout' }),
+    );
+  }, [id]);
+  useEffect(() => {
+    if (stand.soort !== 'laden') kop.current?.focus();
+  }, [stand.soort]);
+
+  return (
+    <>
+      <Paragraph>
+        <Link href="/berichten">Terug naar de berichten</Link>
+      </Paragraph>
+      {stand.soort === 'laden' && <Paragraph>Bezig met laden…</Paragraph>}
+      {stand.soort === 'niet gevonden' && (
+        <div ref={kop} tabIndex={-1}>
+          <Heading level={1}>Bericht niet gevonden</Heading>
+          <Paragraph role="alert">Dit bericht kunt u niet bekijken.</Paragraph>
+        </div>
+      )}
+      {stand.soort === 'fout' && (
+        <Paragraph role="alert">Het bericht kon niet worden opgehaald. Probeer het later opnieuw.</Paragraph>
+      )}
+      {stand.soort === 'gevonden' && (
+        <>
+          <div ref={kop} tabIndex={-1}>
+            <Heading level={1}>{TITEL[stand.bericht.soort]}</Heading>
+          </div>
+          <Paragraph>Ontvangen op {dagVan(stand.bericht.toegankelijkOp)}.</Paragraph>
+          <Bevestiging bevestiging={stand.bericht.inhoud} />
+          <Paragraph>
+            <Link href={`/meldingen/${encodeURIComponent(stand.bericht.melding)}`}>Bekijk uw melding</Link>
+          </Paragraph>
+        </>
+      )}
+    </>
+  );
+}

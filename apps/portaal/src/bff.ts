@@ -64,6 +64,20 @@ const correctieSchema = z.object({
   uitleg: z.string().nullable(),
   nieuweVersie: z.number().int().nullable(),
 });
+const bevestigingSchema = z.object({
+  meldingsdatum: z.string(),
+  onderzoek: z.object({ einddatum: z.string(), uitleg: z.string() }),
+  persoonlijkPlan: z.object({ totEnMet: z.string(), uitleg: z.string() }),
+  cliëntondersteuning: z.object({ uitleg: z.string() }),
+});
+const berichtInDeLijstSchema = z.object({
+  id: z.string(),
+  melding: z.string(),
+  soort: z.literal('ontvangstbevestiging'),
+  toegankelijkOp: z.string(),
+});
+const berichtSchema = berichtInDeLijstSchema.extend({ inhoud: bevestigingSchema });
+const voorkeurSchema = z.object({ adres: z.string().nullable(), wilKennisgeving: z.boolean() });
 const eigenDocumentSchema = z.object({
   id: z.string(),
   soort: z.enum(['medisch advies', 'offerte', 'persoonlijk plan', 'overig']),
@@ -102,6 +116,9 @@ export type Reactie = z.infer<typeof reactieSchema>;
 export type CorrectieInHetVerslag = z.infer<typeof correctieInHetVerslagSchema>;
 export type Correctie = z.infer<typeof correctieSchema>;
 export type EigenDocument = z.infer<typeof eigenDocumentSchema>;
+export type BerichtInDeLijst = z.infer<typeof berichtInDeLijstSchema>;
+export type Bericht = z.infer<typeof berichtSchema>;
+export type Kennisgevingvoorkeur = z.infer<typeof voorkeurSchema>;
 
 export class BffFout extends Error {
   constructor(readonly status: number) {
@@ -231,6 +248,32 @@ export async function dienPlanIn(id: string, bestand: Blob): Promise<string> {
     body: JSON.stringify({ inhoud: alsBase64(new Uint8Array(await bestand.arrayBuffer())) }),
   });
   return (await json(antwoord, z.object({ ontvangenOp: z.string() }))).ontvangenOp;
+}
+
+/** De eigen berichten, nieuwste eerst (R-021, ADR-0031). */
+export async function haalBerichten(): Promise<BerichtInDeLijst[]> {
+  return json(await fetch('/api/portaal/berichten'), z.array(berichtInDeLijstSchema));
+}
+
+/** Eén eigen bericht; undefined als het niet bestaat of niet van jou is (404). */
+export async function haalBericht(id: string): Promise<Bericht | undefined> {
+  const antwoord = await fetch(`/api/portaal/berichten/${encodeURIComponent(id)}`);
+  if (antwoord.status === 404) return undefined;
+  return json(antwoord, berichtSchema);
+}
+
+export async function haalVoorkeur(): Promise<Kennisgevingvoorkeur> {
+  return json(await fetch('/api/portaal/kennisgeving'), voorkeurSchema);
+}
+
+/** De voorkeur voor een kennisgeving per e-mail (Awb art. 2:10 lid 1); 422 zonder geldig adres. */
+export async function stelVoorkeurIn(voorkeur: Kennisgevingvoorkeur): Promise<Kennisgevingvoorkeur> {
+  const antwoord = await fetch('/api/portaal/kennisgeving', {
+    method: 'PUT',
+    headers: { ...CSRF, 'content-type': 'application/json' },
+    body: JSON.stringify(voorkeur),
+  });
+  return json(antwoord, voorkeurSchema);
 }
 
 /** Waar de browser een gedeeld document ophaalt; de API stuurt het als bijlage. */

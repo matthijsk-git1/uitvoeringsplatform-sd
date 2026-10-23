@@ -95,6 +95,8 @@ try {
   await pagina.getByText('Stap 3 van 3').waitFor();
   await controleer(pagina, 'melden, stap 3: nakijken');
 
+  // Met instemming, zodat de ontvangstbevestiging ook als bericht in het portaal komt (R-021).
+  await pagina.getByLabel('Ik ontvang berichten van de gemeente via dit portaal').check();
   await pagina.getByRole('button', { name: 'Melding versturen' }).click();
   await pagina.getByRole('heading', { name: 'Uw melding is ontvangen' }).waitFor();
   await controleer(pagina, 'ontvangstbevestiging');
@@ -134,6 +136,17 @@ try {
   await pagina.goto(url(`/meldingen/${encodeURIComponent(melding)}/correcties/bestaat-niet`));
   await pagina.getByRole('alert').waitFor();
   await controleer(pagina, 'correctieverzoek niet gevonden');
+
+  // Berichten en de kennisgeving per e-mail (R-021, ADR-0031).
+  await pagina.goto(url('/berichten'));
+  await pagina.getByRole('link', { name: /^Ontvangstbevestiging van / }).waitFor();
+  await controleer(pagina, 'berichten');
+  await pagina.getByRole('button', { name: 'Opslaan' }).click();
+  await pagina.getByText('Vul een geldig e-mailadres in, of vink de e-mail uit.').waitFor();
+  await controleer(pagina, 'berichten, e-mail zonder adres');
+  await pagina.getByRole('link', { name: /^Ontvangstbevestiging van / }).click();
+  await pagina.getByRole('heading', { level: 1, name: 'Ontvangstbevestiging' }).waitFor();
+  await controleer(pagina, 'een bericht');
 
   await pagina.goto(url('/meldingen/bestaat-niet'));
   await pagina.getByRole('alert').waitFor();

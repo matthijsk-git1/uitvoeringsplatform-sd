@@ -21,7 +21,10 @@ import { dagVan } from './opmaak';
 // komt een e-mail dat er een bericht klaarstaat, op het adres dat de inwoner hier opgeeft, tenzij hij zich
 // afmeldt (art. 2:10 lid 1).
 
+/** In de lijst. */
 const TITEL: Record<BerichtInDeLijst['soort'], string> = { ontvangstbevestiging: 'Ontvangstbevestiging' };
+/** Als kop van het bericht: met spaties, zodat het op een smal scherm kan afbreken. */
+const KOP: Record<BerichtInDeLijst['soort'], string> = { ontvangstbevestiging: 'Uw melding is ontvangen' };
 
 export function BerichtenScherm() {
   const [berichten, zetBerichten] = useState<BerichtInDeLijst[] | 'laden' | 'fout'>('laden');
@@ -178,7 +181,7 @@ export function BerichtScherm({ id }: { id: string }) {
       {stand.soort === 'gevonden' && (
         <>
           <div ref={kop} tabIndex={-1}>
-            <Heading level={1}>{TITEL[stand.bericht.soort]}</Heading>
+            <Heading level={1}>{KOP[stand.bericht.soort]}</Heading>
           </div>
           <Paragraph>Ontvangen op {dagVan(stand.bericht.toegankelijkOp)}.</Paragraph>
           <Bevestiging bevestiging={stand.bericht.inhoud} />

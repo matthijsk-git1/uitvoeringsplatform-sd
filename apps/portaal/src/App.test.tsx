@@ -429,7 +429,7 @@ describe('mijn zaken (P3)', () => {
     });
     render(<App />);
 
-    expect(await screen.findByRole('heading', { level: 1, name: 'Ontvangstbevestiging' })).toBeTruthy();
+    expect(await screen.findByRole('heading', { level: 1, name: 'Uw melding is ontvangen' })).toBeTruthy();
     expect(screen.getByText('4 januari 2027')).toBeTruthy();
     expect(screen.getByText('27 november 2026')).toBeTruthy();
   });

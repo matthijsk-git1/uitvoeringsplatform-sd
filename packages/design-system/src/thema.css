@@ -289,3 +289,12 @@
 .uitvoeringsplatform-linklijst > li {
   padding-block: 0.375rem;
 }
+
+/* Een lang woord in een kop ("Ontvangstbevestiging") mag afbreken, zodat een kop de pagina op een smal
+   scherm nooit breder maakt dan het scherm (WCAG 1.4.10, reflow). Lettertypen verschillen per systeem: op
+   Linux paste een woord niet dat op macOS net paste. */
+h1,
+h2,
+h3 {
+  overflow-wrap: break-word;
+}

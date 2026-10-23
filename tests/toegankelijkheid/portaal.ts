@@ -155,7 +155,7 @@ try {
     .getByRole('link', { name: /^Ontvangstbevestiging van / })
     .first()
     .click();
-  await pagina.getByRole('heading', { level: 1, name: 'Ontvangstbevestiging' }).waitFor();
+  await pagina.getByRole('heading', { level: 1, name: 'Uw melding is ontvangen' }).waitFor();
   await controleer(pagina, 'een bericht');
 
   await pagina.goto(url('/meldingen/bestaat-niet'));

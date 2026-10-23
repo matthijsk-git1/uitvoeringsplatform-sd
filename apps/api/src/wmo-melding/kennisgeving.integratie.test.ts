@@ -55,10 +55,12 @@ async function vraag(methode: string, pad: string, gebruiker: string, body?: unk
   });
 }
 
-/** Zet de voorkeur met een eigen adres en meldt met instemming; geeft het bericht en het adres. */
+/**
+ * Meldt met instemming en zet daarna de voorkeur met een eigen adres; de kennisgever leest de voorkeur pas
+ * in de ronde. Eerst melden: een inwoner die nooit meldde, is nog geen persoon in de gemeente (404).
+ */
 async function meldMetVoorkeur(gebruiker: string, wilKennisgeving: boolean) {
   const adres = `${gebruiker}.${randomUUID()}@example.org`;
-  expect((await vraag('PUT', '/portaal/kennisgeving', gebruiker, { adres, wilKennisgeving })).status).toBe(200);
   const gemeld = await vraag('POST', '/portaal/meldingen', gebruiker, {
     hulpvraag: HULPVRAAG,
     melding: { voor: 'zichzelf' },
@@ -66,6 +68,7 @@ async function meldMetVoorkeur(gebruiker: string, wilKennisgeving: boolean) {
   });
   expect(gemeld.status).toBe(201);
   const melding = ((await gemeld.json()) as { id: string }).id;
+  expect((await vraag('PUT', '/portaal/kennisgeving', gebruiker, { adres, wilKennisgeving })).status).toBe(200);
   const lijst = (await (await vraag('GET', '/portaal/berichten', gebruiker)).json()) as {
     id: string;
     melding: string;

@@ -1,9 +1,10 @@
 #!/bin/bash
 # Start de lokale omgeving (infra/compose) met wegwerpwachtwoorden en controleert dat die werkt:
-# postgres en Keycloak gezond, een database per gemeente, en geen toegang van de ene gemeente
-# tot de database van de andere (ADR-0003). Daarna de migraties en de integratietests van de
-# API tegen deze omgeving (ADR-0012), de clients werkplek en portaal met een wegwerpsecret, de
-# integratietests en een startcontrole van de BFF (ADR-0018, ADR-0026) en dezelfde specificaties via de werkplek in Chromium
+# postgres, Keycloak, de objectopslag en Mailpit gezond, een database per gemeente, en geen toegang
+# van de ene gemeente tot de database van de andere (ADR-0003). Daarna de migraties en de
+# integratietests van de API tegen deze omgeving (ADR-0012), de clients werkplek en portaal met een
+# wegwerpsecret, de integratietests en een startcontrole van de BFF (ADR-0018, ADR-0026), een
+# startcontrole van de kennisgever (ADR-0031) en dezelfde specificaties via de werkplek in Chromium
 # (ADR-0006), met axe op de werkplek en het portaal (ADR-0026). Ruimt altijd op. Vereist Docker, jq,
 # `pnpm install` en de poorten 5173 en 5174 vrij.
 # In GitHub Actions komt bovenaan de samenvatting van de job elke controle (ok of FOUT), per
@@ -80,7 +81,7 @@ if ! dc up -d --wait --wait-timeout 300 --quiet-pull; then
   exit 1
 fi
 
-for dienst in postgres keycloak objectopslag; do
+for dienst in postgres keycloak objectopslag mailpit; do
   status=$(dc ps --format '{{.Health}}' "$dienst")
   if [ "$status" = "healthy" ]; then ok "$dienst is gezond"; else nok "$dienst is gezond (status: $status)"; fi
 done
@@ -135,6 +136,9 @@ kc_poort=$(dc port keycloak 8080 | sed 's/.*://')
 export KEYCLOAK_URL="http://127.0.0.1:$kc_poort" API_AUDIENCE=uitvoeringsplatform-api
 s3_poort=$(dc port objectopslag 8333 | sed 's/.*://')
 export OBJECTOPSLAG_URL="http://127.0.0.1:$s3_poort"
+# Mailpit (ADR-0031): SMTP voor de kennisgever, de HTTP-API voor de tests.
+export SMTP_HOST=127.0.0.1 SMTP_PORT="$(dc port mailpit 1025 | sed 's/.*://')" SMTP_TLS=nee
+export MAILPIT_URL="http://127.0.0.1:$(dc port mailpit 8025 | sed 's/.*://')"
 
 # De objectopslag (ADR-0030) is niet open: zonder sleutel geen lijst van buckets. De rest van de
 # scheiding (per gemeente, alleen toevoegen) toetsen de integratietests van de API.
@@ -297,6 +301,40 @@ portaal_in_de_browser() {
   fi
   rm -f "$envbestand.portaal.log" "$envbestand.portaal-bff.log"
 }
+
+# De gebouwde kennisgever (ADR-0031): start als de eigen rol, rondt per gemeente een ronde af, schrijft
+# geen adres in de log en stopt netjes bij SIGTERM. Wat hij verstuurt, toetsen de integratietests.
+kennisgever_controleren() {
+  deel="Kennisgever"
+  local log="$envbestand.kennisgever.log" pid gemeente status
+  KENNISGEVER_INTERVAL_SECONDEN=1 PORTAAL_URL=http://localhost:5174 \
+    node apps/api/dist/kennisgever/main.js >"$log" 2>&1 &
+  pid=$!
+  for gemeente in vlietdorp heuvelstad; do
+    for _ in $(seq 1 30); do
+      grep -q "^$gemeente: eerste ronde klaar" "$log" && break
+      sleep 1
+    done
+    if grep -q "^$gemeente: eerste ronde klaar" "$log"; then
+      ok "kennisgever rondt een ronde af in $gemeente"
+    else
+      nok "kennisgever rondt een ronde af in $gemeente"
+      tail -20 "$log"
+    fi
+  done
+  kill -TERM "$pid" >/dev/null 2>&1
+  wait "$pid"
+  status=$?
+  if [ "$status" -eq 0 ] && grep -q "^kennisgever: gestopt" "$log"; then
+    ok "kennisgever stopt netjes bij SIGTERM"
+  else
+    nok "kennisgever stopt netjes bij SIGTERM (status $status)"
+    tail -20 "$log"
+  fi
+  if grep -q "@" "$log"; then nok "geen e-mailadres in de log van de kennisgever"; else ok "geen e-mailadres in de log van de kennisgever"; fi
+  rm -f "$log"
+}
+[ -f apps/api/dist/kennisgever/main.js ] && kennisgever_controleren
 
 # De gebouwde BFF start met de wegwerpsecrets en noemt de gemeenten (ADR-0018).
 vrije_poort() { node -e "const s=require('net').createServer().listen(0,'127.0.0.1',()=>{console.log(s.address().port);s.close()})"; }

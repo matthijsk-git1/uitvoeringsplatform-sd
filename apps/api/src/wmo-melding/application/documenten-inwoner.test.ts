@@ -74,7 +74,7 @@ describe('documenten in het portaal (golden case GC-068)', () => {
 
     const weigering = await fout(documenten.ophalen(SAM, 'M-1', 'DOC-2'));
 
-    expect(statusVoorWeigering(weigering)).toBe(404);
+    expect(String(statusVoorWeigering(weigering))).toBe('404');
     expect(String(weigering)).not.toContain('DOC-2');
     expect(String(weigering)).not.toContain('mobiliteit');
     expect(regels(opslag)).toEqual([

@@ -254,3 +254,6 @@ zijn, gaan er elk kwartaal weer uit.)
 - Een harde regel over de audittrail geldt voor elk pad naar de gegevens, ook voor beheerscripts;
   toets een herstel op "de audit is alleen gegroeid" (LES-0009; geborgd in
   `scripts/cluster/oefen-herstel.sh`).
+- Testgebruikers (Sam, Noor, Fatima) zijn gedeeld tussen integratietests, specificaties en axe-runs: een
+  test zet zelf de toestand die hij toetst en rekent niet op "de enige" of "nog niets" (LES-0011; als regel
+  in `.claude/rules/testen.md`).

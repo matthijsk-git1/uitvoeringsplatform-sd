@@ -5,8 +5,9 @@ import { type Kysely, sql } from 'kysely';
 // als verwijzing naar de voorkeur (bewijs van B-007 art. 2:25), zonder het adres nog eens op te slaan.
 //
 // De kennisgever heeft een eigen rol kennisgever_<gemeente> (aangemaakt door het init-script van postgres):
-// hij is de enige met een verbinding naar buiten, dus hij leest alleen het bericht en de voorkeur, en voegt
-// alleen een poging en een auditregel toe. Geen melding, persoon, hulpvraag of BSN.
+// hij is de enige met een verbinding naar buiten, dus hij leest van een bericht alleen wie en wanneer (niet de
+// inhoud), de voorkeur, en voegt alleen een poging en een auditregel toe. Geen melding, persoon, hulpvraag of
+// BSN.
 const grants = sql`
   DO $$
   DECLARE
@@ -17,7 +18,8 @@ const grants = sql`
       RAISE EXCEPTION 'rol % ontbreekt: het init-script van postgres maakt hem bij een leeg volume (pnpm infra:down)',
         kennisgever;
     END IF;
-    EXECUTE format('GRANT SELECT ON bericht, kennisgevingvoorkeur TO %I', kennisgever);
+    EXECUTE format('GRANT SELECT (id, persoon, toegankelijk_op) ON bericht TO %I', kennisgever);
+    EXECUTE format('GRANT SELECT ON kennisgevingvoorkeur TO %I', kennisgever);
     EXECUTE format('GRANT SELECT, INSERT ON kennisgevingverzending TO %I', kennisgever);
     EXECUTE format('GRANT INSERT ON audit TO %I', kennisgever);
     EXECUTE format('GRANT USAGE ON SEQUENCE audit_id_seq TO %I', kennisgever);

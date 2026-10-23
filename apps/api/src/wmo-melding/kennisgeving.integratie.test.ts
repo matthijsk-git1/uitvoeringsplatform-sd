@@ -121,10 +121,7 @@ async function dichtePoort(): Promise<number> {
 }
 
 beforeAll(async () => {
-  gebruikers = await meldAan([
-    ['vlietdorp', 'sam'],
-    ['vlietdorp', 'noor'],
-  ]);
+  gebruikers = await meldAan([['vlietdorp', 'sam']]);
   databases = new GemeenteDatabases(configuratie);
   kennisgeverDatabases = new GemeenteDatabases(leesKennisgeverConfiguratie(process.env));
   opslag = new KennisgevingOpslag(kennisgeverDatabases);
@@ -145,21 +142,29 @@ afterAll(async () => {
 });
 
 describe('de kennisgeving per e-mail (GC-051 verwachting 2; R-021, ADR-0031)', () => {
-  it('Sam meldt met een adres: binnen 48 uur één mail in Mailpit, zonder iets over de zaak', async () => {
+  // Sam kan nog openstaande berichten uit andere tests hebben; de kennisgever stuurt die terecht naar zijn
+  // laatste adres. Daarom toetsen de tests op de pogingen bij het eigen bericht, niet op "precies één mail"
+  // (LES-0011).
+  it('Sam meldt met een adres: binnen 48 uur één verzending en de mail in Mailpit, zonder iets over de zaak', async () => {
     const sam = await meldMetVoorkeur('sam', true);
     const nu = later(sam.toegankelijkOp, 1);
 
     await kennisgever.ronde(vlietdorp, nu);
 
-    const [poging] = await pogingen(sam.bericht);
+    const [poging, ...meer] = await pogingen(sam.bericht);
+    expect(meer).toEqual([]);
     expect(poging).toMatchObject({ tijdstip: nu, uitkomst: 'verstuurd', reden: null });
     expect(poging?.voorkeur).toEqual(expect.any(String));
     expect(Date.parse(nu)).toBeLessThanOrEqual(Date.parse(uiterlijk(sam.toegankelijkOp)));
 
     const mails = await mailsAan(sam.adres, 1);
-    expect(mails.map((m) => [m.Subject, m.To.map((t) => t.Address)])).toEqual([
-      ['Er staat een bericht voor u klaar bij gemeente Vlietdorp', [sam.adres]],
-    ]);
+    expect(mails.length).toBeGreaterThanOrEqual(1);
+    for (const mail of mails) {
+      expect([mail.Subject, mail.To.map((t) => t.Address)]).toEqual([
+        'Er staat een bericht voor u klaar bij gemeente Vlietdorp',
+        [sam.adres],
+      ]);
+    }
     const { Text } = (await (await fetch(`${MAILPIT}/api/v1/message/${mails[0]!.ID}`)).json()) as { Text: string };
     expect(Text).toContain(BERICHTEN_URL);
     for (const geheim of [HULPVRAAG, sam.melding, 'Sam', 'Jansen']) expect(Text).not.toContain(geheim);
@@ -167,7 +172,7 @@ describe('de kennisgeving per e-mail (GC-051 verwachting 2; R-021, ADR-0031)', (
     // Een tweede ronde stuurt niet nog eens.
     await kennisgever.ronde(vlietdorp, later(sam.toegankelijkOp, 30));
     expect(await pogingen(sam.bericht)).toHaveLength(1);
-    expect(await mailsAan(sam.adres)).toHaveLength(1);
+    expect(await mailsAan(sam.adres)).toHaveLength(mails.length);
   });
 
   it('elke poging een auditregel van de kennisgever op het bericht; het adres staat nergens in de audit', async () => {
@@ -198,15 +203,17 @@ describe('de kennisgeving per e-mail (GC-051 verwachting 2; R-021, ADR-0031)', (
     expect(rows[0]?.aantal).toBe('0');
   });
 
-  it('Noor is afgemeld: geen mail, een poging "niet verstuurd" met reden afgemeld', async () => {
-    const noor = await meldMetVoorkeur('noor', false);
+  // Alleen Sam: melden met instemming blijft staan, en andere tests rekenen erop dat Noor nooit instemde
+  // (LES-0011).
+  it('Sam is afgemeld: geen mail, een poging "niet verstuurd" met reden afgemeld', async () => {
+    const sam = await meldMetVoorkeur('sam', false);
 
-    await kennisgever.ronde(vlietdorp, later(noor.toegankelijkOp, 1));
+    await kennisgever.ronde(vlietdorp, later(sam.toegankelijkOp, 1));
 
-    expect(await pogingen(noor.bericht)).toEqual([
+    expect(await pogingen(sam.bericht)).toEqual([
       expect.objectContaining({ uitkomst: 'niet verstuurd', reden: 'afgemeld' }),
     ]);
-    expect(await mailsAan(noor.adres)).toEqual([]);
+    expect(await mailsAan(sam.adres)).toEqual([]);
   });
 
   it('de mailserver is weg: "mislukt", niet opnieuw binnen 5 minuten, daarna wel en dan verstuurd', async () => {
@@ -224,7 +231,7 @@ describe('de kennisgeving per e-mail (GC-051 verwachting 2; R-021, ADR-0031)', (
       [begin, 'mislukt', 'mailserver'],
       [later(begin, 5), 'verstuurd', null],
     ]);
-    expect(await mailsAan(sam.adres, 1)).toHaveLength(1);
+    expect((await mailsAan(sam.adres, 1)).length).toBeGreaterThanOrEqual(1);
   });
 
   it('twee kennisgevers tegelijk: wie het slot niet krijgt, doet niets met dat bericht', async () => {
@@ -250,6 +257,14 @@ describe('de kennisgeving per e-mail (GC-051 verwachting 2; R-021, ADR-0031)', (
 describe('de rol kennisgever_<gemeente> (ADR-0031): alleen wat de kennisgever nodig heeft', () => {
   const geweigerd = async (query: ReturnType<typeof sql>) =>
     expect(query.execute(kennisgeverDatabases.voor(vlietdorp))).rejects.toThrow(/permission denied/);
+
+  it('leest van een bericht alleen wie en wanneer, niet de inhoud', async () => {
+    await expect(
+      sql`select id, persoon, toegankelijk_op from bericht limit 1`.execute(kennisgeverDatabases.voor(vlietdorp)),
+    ).resolves.toBeDefined();
+    await geweigerd(sql`select inhoud from bericht limit 1`);
+    await geweigerd(sql`select * from bericht limit 1`);
+  });
 
   it('leest geen melding, persoon, verslag of audit', async () => {
     await geweigerd(sql`select id from melding limit 1`);

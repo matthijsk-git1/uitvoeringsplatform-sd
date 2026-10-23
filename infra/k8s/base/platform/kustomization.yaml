@@ -31,3 +31,5 @@ configMapGenerator:
       # de ConfigMap platform-ca, die het script aanmaakt.
       - PGSSLMODE=verify-full
       - NODE_EXTRA_CA_CERTS=/etc/platform-ca/ca.crt
+      # De objectopslag (ADR-0030), over https met dezelfde CA.
+      - OBJECTOPSLAG_URL=https://objectopslag:8443

@@ -44,6 +44,9 @@ spec:
                 name: platform
             - secretRef:
                 name: database-gemeenten
+            # Per gemeente de sleutel app_<gemeente>; niet de sleutel beheer (ADR-0030).
+            - secretRef:
+                name: objectopslag-gemeenten
           ports:
             - name: http
               containerPort: 3000

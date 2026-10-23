@@ -74,10 +74,11 @@ Wat de opslag moet kunnen, net als de database (ADR-0003, ADR-0012) [P]:
 - **Optie B1, SeaweedFS, onder voorbehoud van een proef** aan het begin van D4-1. Valt een van de vijf eisen
   daarin af, dan komt dit ADR terug, met de uitkomst; er wordt niet stil van server gewisseld. [P]
 - **Per gemeente** een bucket met versiebeheer en Object Lock in `GOVERNANCE`-modus met een standaardtermijn.
-  Twee identiteiten per gemeente, zoals de rollen in postgres (ADR-0012): de app (`Read` en `Write` op de
-  eigen bucket, geen `Admin`, geen `BypassGovernanceRetention`) en beheer (wel omzeilen, voor vernietigen
-  volgens de bewaartermijn; nu niet gebruikt). Een configuratie met `defaultEffect: Deny`, nooit open
-  toegang.
+  Identiteiten zoals de rollen in postgres (ADR-0012): per gemeente de app (`Read`, `Write` en `List` op de
+  eigen bucket, geen `Admin`, geen `BypassGovernanceRetention`), en één sleutel beheer (`Admin`, wel
+  omzeilen), zoals de beheerrol: voor het inrichten van de buckets en later vernietigen volgens de
+  bewaartermijn. Altijd een configuratie met identiteiten; zonder start de opslag niet, want dan is hij
+  open.
 - **Wat de database bewaart:** per document soort, herkomst, onderwerp, mediatype, grootte, het SHA-256 van
   de inhoud, de objectsleutel en de versie in de opslag. De app leest altijd die ene versie en controleert
   het SHA-256. Overschrijven of een delete-marker verandert dus niet wat de API teruggeeft.
@@ -152,15 +153,30 @@ Wat de configuratie daarom moet regelen [F]:
   `-ip.bind=127.0.0.1` voor alles intern, `-s3.ip.bind=0.0.0.0` alleen voor S3,
   `-s3.port.iceberg=0` `-s3.port.lance=0`, `-filer.disableHttp`, `-s3.iam=false`,
   `-s3.autoCreateBucket=false`, `-s3.allowDeleteBucketNotEmpty=false`. Dan luisteren naar buiten nog
-  8443 (S3 met TLS), 8333 (S3 zonder TLS, wel met sleutel) en 18333 (gRPC van S3). In compose wordt
-  alleen 8443 gepubliceerd, op 127.0.0.1; in het cluster laat een NetworkPolicy alleen de API toe, en
-  alleen op 8443. `controleer-afscherming.sh` toetst dat.
+  8443 (S3 met TLS), 8333 (S3 zonder TLS, wel met sleutel) en 18333 (gRPC van S3). In het cluster laat
+  een NetworkPolicy alleen de API en de migratie toe, en alleen op 8443; `controleer-afscherming.sh`
+  toetst dat.
 - Geheugen: ongeveer 100 MiB in rust.
 - SSE-S3 (versleuteling van de opslag) bestaat, met een sleutel-voor-sleutels (KEK) in de configuratie;
   zonder KEK staat die uit. Dat beantwoordt de [Q] over versleuteling nog niet: het beheer van de KEK is
   een eigen keuze.
 - MinIO bevestigd in de README van MinIO zelf: gearchiveerd op 2026-04-25, "no longer maintained", de
   community-editie alleen als broncode.
+
+## Bij het bouwen (D4-1, 2026-10-23)
+
+- **Eén sleutel beheer** voor alle gemeenten, zoals de ene beheerrol van postgres, in plaats van een
+  beheersleutel per gemeente. Alleen de migratie krijgt hem; de API nooit. [P]
+- **Gebruiker 1000** (`seaweed` uit het image) in plaats van 65532: die is eigenaar van `/data` in het
+  image, dus een nieuw volume in compose is meteen beschrijfbaar; in het cluster ook met `fsGroup`. [F]
+- **Lokaal (compose) S3 zonder TLS**, alleen op `127.0.0.1:8333`, zoals postgres lokaal; in het cluster
+  alleen https op 8443, zoals postgres met `verify-full`. [P]
+- **Versiebeheer uitzetten** mag de app-sleutel proberen (`Write`), maar S3 staat dat bij een bucket met
+  Object Lock niet toe (409). Dat houdt de opslag tegen, niet de rechten; de integratietest toetst het. [F]
+- **Standaardtermijn**: `GOVERNANCE`, vijftien jaar, naar de bewaartermijn van het dossier (B-001
+  art. 5.3.4); de lock telt vanaf het opslaan, dus nooit langer dan de wet vraagt. De [Q] over vernietigen
+  blijft. [P]
+- **Client** `@aws-sdk/client-s3` 3.1155.0: de nieuwste die de wachttijd van één dag haalt (ADR-0009). [F]
 
 ## Bronnen
 

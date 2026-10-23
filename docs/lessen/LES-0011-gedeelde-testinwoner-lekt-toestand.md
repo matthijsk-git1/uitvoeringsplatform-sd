@@ -3,7 +3,7 @@
 - Context: wmo-melding (portaal), tests
 - Categorie: ontbrekende-test
 - Herhaling van: nee
-- Status: voorstel
+- Status: goedgekeurd
 
 ## Wat ging er mis
 

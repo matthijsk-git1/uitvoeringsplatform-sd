@@ -38,7 +38,8 @@ COPY --from=bouw /uit/api/node_modules node_modules
 COPY --from=bouw /bron/apps/api/dist dist
 USER nonroot
 EXPOSE 3000
-# De migraties draaien met hetzelfde image: CMD ["dist/database/migreer-cli.js"].
+# De migraties en de kennisgever (ADR-0031) draaien met hetzelfde image: CMD ["dist/database/migreer-cli.js"]
+# en CMD ["dist/kennisgever/main.js"].
 CMD ["dist/main.js"]
 
 FROM gcr.io/distroless/nodejs24-debian13:nonroot@sha256:78f07ef1b5ea71ad7c055df15d0dd8997f2d288f9158623c4d4ae3d765b7d50d AS bff

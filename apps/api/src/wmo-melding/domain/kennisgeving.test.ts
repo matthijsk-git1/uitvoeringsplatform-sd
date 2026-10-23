@@ -1,5 +1,13 @@
 import { describe, expect, it } from 'vitest';
-import { aanDeBeurt, afgerond, besluit, kennisgevingsmail, teLaat, uiterlijk } from './kennisgeving.js';
+import {
+  aanDeBeurt,
+  afgerond,
+  besluit,
+  kennisgevingsmail,
+  opnieuwAlsMisluktVoor,
+  teLaat,
+  uiterlijk,
+} from './kennisgeving.js';
 
 // GC-051: de bevestiging wordt op vrijdag 2026-11-20 om 14:00 Nederlandse tijd (13:00 UTC) toegankelijk.
 const TOEGANKELIJK = '2026-11-20T13:00:00.000Z';
@@ -42,11 +50,12 @@ describe('R-021 de kennisgeving per e-mail (B-007 art. 2:10 lid 1, ADR-0031)', (
       expect(aanDeBeurt(TOEGANKELIJK, pogingen, '2026-11-20T13:10:59.999Z')).toBe(false);
       expect(aanDeBeurt(TOEGANKELIJK, pogingen, '2026-11-20T13:11:00.000Z')).toBe(true);
       expect(aanDeBeurt(TOEGANKELIJK, pogingen, '2026-11-23T00:00:00.000Z')).toBe(true);
+      expect(opnieuwAlsMisluktVoor('2026-11-20T13:11:00.000Z')).toBe('2026-11-20T13:06:00.000Z');
     });
   });
 
   describe('besluit op de laatste voorkeur', () => {
-    it('GC-051: adres sam.jansen@example.org opgegeven en niet afgemeld: versturen naar dat adres', () => {
+    it('adres opgegeven en niet afgemeld (GC-051): versturen naar dat adres', () => {
       expect(besluit({ adres: 'sam.jansen@example.org', wilKennisgeving: true })).toEqual({
         versturen: true,
         adres: 'sam.jansen@example.org',

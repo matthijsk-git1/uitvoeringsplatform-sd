@@ -48,6 +48,11 @@ export function aanDeBeurt(toegankelijkOp: string, pogingen: readonly Poging[], 
   return pogingen.every((p) => Date.parse(p.tijdstip) + OPNIEUW_NA_MINUTEN * MINUUT <= tijd);
 }
 
+/** Een mislukte poging van vóór dit tijdstip houdt een nieuwe poging niet meer tegen (voor de wachtrij). */
+export function opnieuwAlsMisluktVoor(nu: string): string {
+  return new Date(Date.parse(nu) - OPNIEUW_NA_MINUTEN * MINUUT).toISOString();
+}
+
 /** Na de 48 uur en nog niet verstuurd (de kennisgever meldt dat in de log). */
 export function teLaat(toegankelijkOp: string, nu: string): boolean {
   return Date.parse(nu) > Date.parse(uiterlijk(toegankelijkOp));

@@ -1,0 +1,99 @@
+import { sql, type Transaction } from 'kysely';
+import { auditrij } from '../../../audit/audittrail.js';
+import type { Schema } from '../../../database/schema.js';
+import type { GemeenteId } from '../../../gemeente/gemeente.js';
+import type { GemeenteDatabases } from '../../../gemeente/gemeente-databases.js';
+import type { Kennisgevingopslag, Kennisgevingtransacties, OpenBericht } from '../../application/kennisgever.js';
+import { opnieuwAlsMisluktVoor, UITKOMSTEN } from '../../domain/kennisgeving.js';
+
+// De wachtrij en de pogingen van de kennisgever (R-021; ADR-0031, aanvulling B3b). Draait als de rol
+// kennisgever_<gemeente>: alleen het bericht en de voorkeur lezen, een poging en een auditregel toevoegen.
+// Twee kennisgevers tegelijk: elk bericht pas na pg_try_advisory_xact_lock; wie het slot niet krijgt, slaat
+// het bericht over.
+
+/** [P] Hoogstens zoveel berichten per gemeente per ronde; de rest volgt in de volgende ronde. */
+export const PER_RONDE = 100;
+
+const tijd = (waarde: Date | string): string => new Date(waarde).toISOString();
+
+function opslagIn(trx: Transaction<Schema>, gemeente: GemeenteId): Kennisgevingopslag {
+  return {
+    pogingen: async (bericht) =>
+      (
+        await trx
+          .selectFrom('kennisgevingverzending')
+          .select(['uitkomst', 'tijdstip'])
+          .where('bericht', '=', bericht)
+          .orderBy('tijdstip')
+          .execute()
+      ).map((r) => {
+        const uitkomst = UITKOMSTEN.find((u) => u === r.uitkomst);
+        if (uitkomst === undefined) throw new Error('Onbekende uitkomst van een kennisgeving in de database');
+        return { uitkomst, tijdstip: tijd(r.tijdstip) };
+      }),
+    voorkeur: async (persoon) => {
+      const rij = await trx
+        .selectFrom('kennisgevingvoorkeur')
+        .select(['id', 'adres', 'wil_kennisgeving'])
+        .where('persoon', '=', persoon)
+        .orderBy('tijdstip', 'desc')
+        .orderBy('id', 'desc')
+        .executeTakeFirst();
+      return rij && { id: rij.id, adres: rij.adres, wilKennisgeving: rij.wil_kennisgeving };
+    },
+    voegPogingToe: async (poging) => {
+      await trx.insertInto('kennisgevingverzending').values(poging).execute();
+    },
+    schrijfAudit: async (regel) => {
+      await trx.insertInto('audit').values(auditrij(gemeente, regel)).execute();
+    },
+  };
+}
+
+export class KennisgevingOpslag implements Kennisgevingtransacties {
+  readonly #databases: GemeenteDatabases;
+
+  constructor(databases: GemeenteDatabases) {
+    this.#databases = databases;
+  }
+
+  async openBerichten(gemeente: GemeenteId, nu: string): Promise<OpenBericht[]> {
+    const rijen = await this.#databases
+      .voor(gemeente)
+      .selectFrom('bericht as b')
+      .select(['b.id', 'b.persoon', 'b.toegankelijk_op'])
+      .where('b.toegankelijk_op', '<=', new Date(nu))
+      .where(({ exists, not, selectFrom }) =>
+        not(
+          exists(
+            selectFrom('kennisgevingverzending as v')
+              .select(sql`1`.as('een'))
+              .whereRef('v.bericht', '=', 'b.id')
+              .where((v) =>
+                v.or([v('v.uitkomst', '<>', 'mislukt'), v('v.tijdstip', '>', new Date(opnieuwAlsMisluktVoor(nu)))]),
+              ),
+          ),
+        ),
+      )
+      .orderBy('b.toegankelijk_op')
+      .orderBy('b.id')
+      .limit(PER_RONDE)
+      .execute();
+    return rijen.map((r) => ({ id: r.id, persoon: r.persoon, toegankelijkOp: tijd(r.toegankelijk_op) }));
+  }
+
+  async metSlot<T>(
+    gemeente: GemeenteId,
+    bericht: string,
+    werk: (opslag: Kennisgevingopslag) => Promise<T>,
+  ): Promise<T | undefined> {
+    return this.#databases
+      .voor(gemeente)
+      .transaction()
+      .execute(async (trx) => {
+        const { rows } = await sql<{ slot: boolean }>`
+          select pg_try_advisory_xact_lock(hashtextextended(${`kennisgeving:${bericht}`}, 0)) as slot`.execute(trx);
+        return rows[0]?.slot ? werk(opslagIn(trx, gemeente)) : undefined;
+      });
+  }
+}

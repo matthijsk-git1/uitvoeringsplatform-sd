@@ -17,6 +17,15 @@ opruimen() {
     docker logs --tail 20 uitvoeringsplatform-fulcio 2>&1 || true
     docker logs --tail 20 uitvoeringsplatform-tsa 2>&1 || true
     kubectl --context kind-uitvoeringsplatform -n uitvoeringsplatform get events --sort-by=.lastTimestamp | tail -30 || true
+    # Herstarte containers: waarom ze stopten (bijvoorbeeld OOMKilled) en de laatste regels van de vorige
+    # log. Alleen eigen pods met synthetische gegevens; de apps loggen geen persoonsgegevens.
+    kubectl --context kind-uitvoeringsplatform -n uitvoeringsplatform get pods -o json 2>/dev/null |
+      jq -r '.items[] | .metadata.name as $pod | .status.containerStatuses[]? | select(.restartCount > 0)
+        | "\($pod) \(.name) \(.restartCount) \(.lastState.terminated.reason // "-") \(.lastState.terminated.exitCode // "-")"' |
+      while read -r pod container keer reden code; do
+        echo; echo "== $pod/$container: $keer keer herstart, laatst $reden (exitcode $code)"
+        kubectl --context kind-uitvoeringsplatform -n uitvoeringsplatform logs "$pod" -c "$container" --previous --tail 40 || true
+      done
   fi
   bash scripts/cluster/af.sh >/dev/null 2>&1 || true
   exit "$status"

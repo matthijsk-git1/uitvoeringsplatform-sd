@@ -22,6 +22,9 @@ configMapGenerator:
       # NetworkPolicies laten niets anders bij die BFF (dreigingsmodel D1). Komt er een loadbalancer voor die zijn
       # afzender ook doorgeeft, dan 2; een hop te veel laat de afzender zijn eigen adres kiezen.
       - VERTROUWDE_PROXY_HOPS=1
+      # [P] De kennisgever elke 15 seconden in plaats van elke minuut, zodat de rooktest niet lang op
+      # de mail wacht; de 48 uur blijven ruim.
+      - KENNISGEVER_INTERVAL_SECONDEN=15
 
 patches:
   - target:

@@ -1,5 +1,5 @@
 # Het fundament van het platform in Kubernetes (ADR-0021): namespace, NetworkPolicies, postgres,
-# Keycloak en de objectopslag (ADR-0030), zonder eigen images. Flux rolt dit eerst uit: het
+# Keycloak, de objectopslag (ADR-0030) en Mailpit (ADR-0031), zonder eigen images. Flux rolt dit eerst uit: het
 # ondertekenen van de eigen images vraagt een token van Keycloak (ADR-0023). De apps staan in
 # ../platform. Alleen synthetische data. Geheimen en certificaten staan niet in git:
 # scripts/cluster/op.sh maakt ze per cluster aan (zie infra/k8s/README.md).
@@ -22,6 +22,7 @@ resources:
   - postgres.yaml
   - keycloak.yaml
   - objectopslag.yaml
+  - mailpit.yaml
 
 configMapGenerator:
   - name: postgres-init

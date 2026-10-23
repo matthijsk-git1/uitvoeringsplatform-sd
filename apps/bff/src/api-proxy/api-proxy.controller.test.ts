@@ -201,6 +201,39 @@ describe('/api/* naar de API (ADR-0018)', () => {
     expect(antwoord.headers.get('content-type')).toContain('application/json');
   });
 
+  it('bij een document: content-disposition, CSP en cache-control van de API mee naar de browser (ADR-0030)', async () => {
+    const { vraag, sessie } = await opzet(() => ({
+      status: 200,
+      lichaam: {},
+      headers: {
+        'content-disposition': 'attachment; filename="document-DOC-1.pdf"',
+        'content-security-policy': "sandbox; default-src 'none'",
+        'cache-control': 'no-store',
+      },
+    }));
+    const antwoord = await vraag('/api/meldingen/M-1/documenten/DOC-1', { headers: { cookie: sessie } });
+
+    expect(antwoord.headers.get('content-disposition')).toBe('attachment; filename="document-DOC-1.pdf"');
+    expect(antwoord.headers.get('content-security-policy')).toBe("sandbox; default-src 'none'");
+    expect(antwoord.headers.get('cache-control')).toBe('no-store');
+  });
+
+  it('een grote body alleen bij een document toevoegen: 1 MB naar die route door, 200 kB elders 413 (ADR-0030)', async () => {
+    const { vraag, sessie, ontvangen } = await opzet(() => ({ status: 201, lichaam: { id: 'DOC-1' } }));
+    const kop = { cookie: sessie, 'x-werkplek': '1', 'content-type': 'application/json' };
+    const groot = JSON.stringify({ soort: 'offerte', inhoud: 'A'.repeat(1024 * 1024) });
+
+    const document = await vraag('/api/meldingen/M-1/documenten', { method: 'POST', headers: kop, body: groot });
+    const elders = await vraag('/api/meldingen/M-1/oppakken', {
+      method: 'POST',
+      headers: kop,
+      body: JSON.stringify({ x: 'y'.repeat(200 * 1024) }),
+    });
+
+    expect([document.status, elders.status]).toEqual([201, 413]);
+    expect(ontvangen.map((o) => [o.pad, o.lichaam.length])).toEqual([['/meldingen/M-1/documenten', groot.length]]);
+  });
+
   it('een pad als //andere-host: 404, en de API wordt niet aangeroepen', async () => {
     const { vraag, sessie, ontvangen } = await opzet();
 

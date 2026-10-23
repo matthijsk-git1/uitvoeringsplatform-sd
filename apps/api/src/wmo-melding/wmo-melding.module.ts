@@ -5,15 +5,19 @@ import { STANDAARDTEAM } from '../database/migraties/0004-team.js';
 import { GemeenteDatabases } from '../gemeente/gemeente-databases.js';
 import { nuAlsTijdstip, vandaagInNederland } from '../klok.js';
 import { GesimuleerdeBrp, SYNTHETISCHE_BRP } from '../personen/adapters/gesimuleerde-brp.js';
+import { Objectopslag } from '../objectopslag/objectopslag.js';
+import { DocumentOpslag } from './adapters/database/document-opslag.js';
 import { MeldingOpslag } from './adapters/database/melding-opslag.js';
 import { PortaalOpslag } from './adapters/database/portaal-opslag.js';
 import { TeamOpslag } from './adapters/database/team-opslag.js';
 import { VerdeelOpslag } from './adapters/database/verdeel-opslag.js';
 import { VerslagOpslag } from './adapters/database/verslag-opslag.js';
 import { ZaakOpslag } from './adapters/database/zaak-opslag.js';
+import { DocumentenController } from './adapters/http/documenten.controller.js';
 import { PortaalController } from './adapters/http/portaal.controller.js';
 import { VerslagController } from './adapters/http/verslag.controller.js';
 import { WerkvoorraadController } from './adapters/http/werkvoorraad.controller.js';
+import { DocumentenBekijken, DocumentToevoegen, DocumentVrijgeven } from './application/documenten-consulent.js';
 import { EigenGegevensInzien } from './application/eigen-gegevens-inzien.js';
 import { EigenMeldingenBekijken, EigenZaakInzien } from './application/eigen-zaak-inzien.js';
 import { MeldingIndienen } from './application/melding-indienen.js';
@@ -34,8 +38,26 @@ import { WerkvoorraadBekijken } from './application/werkvoorraad-bekijken.js';
 
 // Koppelt de applicatielaag aan de adapters, met expliciete tokens (geen injectie op type).
 @Module({
-  controllers: [WerkvoorraadController, PortaalController, VerslagController],
+  controllers: [WerkvoorraadController, PortaalController, VerslagController, DocumentenController],
   providers: [
+    {
+      provide: DocumentToevoegen,
+      useFactory: (databases: GemeenteDatabases, objectopslag: Objectopslag) =>
+        new DocumentToevoegen(new DocumentOpslag(databases), objectopslag, () => nuAlsTijdstip(), randomUUID),
+      inject: [GemeenteDatabases, Objectopslag],
+    },
+    {
+      provide: DocumentenBekijken,
+      useFactory: (databases: GemeenteDatabases, objectopslag: Objectopslag) =>
+        new DocumentenBekijken(new DocumentOpslag(databases), objectopslag),
+      inject: [GemeenteDatabases, Objectopslag],
+    },
+    {
+      provide: DocumentVrijgeven,
+      useFactory: (databases: GemeenteDatabases) =>
+        new DocumentVrijgeven(new DocumentOpslag(databases), () => nuAlsTijdstip()),
+      inject: [GemeenteDatabases],
+    },
     {
       provide: MeldingOpslag,
       useFactory: (databases: GemeenteDatabases) => new MeldingOpslag(databases),

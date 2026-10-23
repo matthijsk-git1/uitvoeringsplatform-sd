@@ -293,6 +293,9 @@ describe('audittrail is append-only (afgedwongen door de database)', () => {
     ['een taak weer openen', sql`delete from taakafhandeling`],
     ['een taakafhandeling wijzigen', sql`update taakafhandeling set afgehandeld_door = 'x'`],
     ['een taak aan een ander correctieverzoek hangen', sql`update taak set correctieverzoek = 'x'`],
+    ['een document wijzigen (ADR-0030)', sql`update document set objectversie = 'x'`],
+    ['een document verwijderen', sql`delete from document`],
+    ['een vrijgave intrekken', sql`delete from documentvrijgave`],
     ['een wijkcode wijzigen', sql`update melding set wijkcode = 'W-X'`],
     ['een tabel aanmaken', sql`create table indringer (id int)`],
   ])('de app-rol mag geen %s', async (_omschrijving, opdracht) => {

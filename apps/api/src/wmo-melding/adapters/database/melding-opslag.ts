@@ -10,6 +10,7 @@ import type {
   StatusWijziging,
 } from '../../application/poorten.js';
 import { parseStatus, type Status } from '../../domain/status.js';
+import { alsTaaksoort, TAAKSOORTEN } from '../../domain/taak.js';
 
 export interface MeldingRecord {
   id: string;
@@ -63,7 +64,10 @@ export class MeldingOpslag implements MeldingenSchrijver, MeldingInhoudLezer {
     return rij && naarRecord(rij);
   }
 
-  /** Hulpvraag en eerste verstrekking van het verslag; de use case leest dit pas na de toegangscontrole. */
+  /**
+   * Hulpvraag, eerste verstrekking van het verslag en de taken; de use case leest dit pas na de
+   * toegangscontrole. De eigenaar van een taak leidt de use case af (ADR-0029).
+   */
   async inhoud(gemeente: GemeenteId, id: string): Promise<MeldingInhoud> {
     const db = this.#databases.voor(gemeente);
     const melding = await db.selectFrom('melding').select('hulpvraag').where('id', '=', id).executeTakeFirst();
@@ -73,9 +77,33 @@ export class MeldingOpslag implements MeldingenSchrijver, MeldingInhoudLezer {
       .select((eb) => eb.fn.min('verslagversie.verstrekt_op').as('eerste'))
       .where('verslag.melding', '=', id)
       .executeTakeFirst();
+    const taken = await db
+      .selectFrom('taak')
+      .leftJoin('taakafhandeling', 'taakafhandeling.taak', 'taak.id')
+      .select([
+        'taak.id',
+        'taak.soort',
+        'taak.correctieverzoek',
+        'taakafhandeling.afgehandeld_door',
+        'taakafhandeling.tijdstip',
+      ])
+      .where('taak.melding', '=', id)
+      .where('taak.soort', 'in', TAAKSOORTEN)
+      .orderBy('taak.aangemaakt')
+      .orderBy('taak.id')
+      .execute();
     return {
       hulpvraag: melding?.hulpvraag ?? null,
       eersteVerstrekking: eerste?.eerste ? new Date(eerste.eerste).toISOString() : null,
+      taken: taken.map((t) => ({
+        id: t.id,
+        soort: alsTaaksoort(t.soort),
+        correctieverzoek: t.correctieverzoek,
+        afgehandeld:
+          t.afgehandeld_door === null || t.tijdstip === null
+            ? null
+            : { door: t.afgehandeld_door, tijdstip: new Date(t.tijdstip).toISOString() },
+      })),
     };
   }
 

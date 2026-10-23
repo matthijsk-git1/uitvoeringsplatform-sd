@@ -4,6 +4,7 @@ import { type GemeenteId, parseGemeente } from '../../gemeente/gemeente.js';
 import { statusVoorWeigering } from '../adapters/http/werkvoorraad.controller.js';
 import { kalenderdatum } from '../domain/kalenderdatum.js';
 import { bepaalOnderzoekstermijn } from '../domain/onderzoekstermijn.js';
+import type { OpgeslagenTaak } from '../domain/taak.js';
 import { type Geheugenmelding, GeheugenVerdeelopslag } from './geheugen-verdeelopslag.testhulp.js';
 import { MeldingHerverdelen, OngeldigeInvoer } from './melding-herverdelen.js';
 import { MeldingInzien, MeldingNietGevonden } from './melding-inzien.js';
@@ -65,6 +66,32 @@ async function na047() {
   ];
   const overgedragen = await t.overdragen.draagOver(tl1, 'T-V1', { van: 'C-15', naar: 'C-20', reden: 'afwezig' });
   return { ...t, overgedragen };
+}
+
+/** Een melding inzien zoals de consulent, op de meldingen in de opslag, met deze taken bij elke melding. */
+function inzienOp(
+  opslag: GeheugenVerdeelopslag,
+  audit: { gemeente: GemeenteId; regel: AuditRegel }[],
+  taken: readonly OpgeslagenTaak[] = [],
+) {
+  const gelezen = () =>
+    opslag.meldingen.map((m) => ({
+      id: m.id,
+      meldingsdatum: m.meldingsdatum,
+      toegewezenAan: m.toegewezenAan,
+      status: m.status,
+      team: m.team,
+    }));
+  return new MeldingInzien(
+    {
+      toegewezenAan: async (_g, consulent) => gelezen().filter((m) => m.toegewezenAan === consulent),
+      haal: async (_g, id) => gelezen().find((m) => m.id === id),
+      bijTeams: async (_g, teams) => gelezen().filter((m) => teams.includes(m.team)),
+    },
+    { schrijf: async (gemeente, regel) => void audit.push({ gemeente, regel }) },
+    () => kalenderdatum('2026-11-16'),
+    { inhoud: async () => ({ hulpvraag: null, eersteVerstrekking: null, taken }) },
+  );
 }
 
 async function fout(belofte: Promise<unknown>): Promise<unknown> {
@@ -221,24 +248,7 @@ describe('herverdelen en overdragen (golden cases GC-044 t/m GC-049)', () => {
   it('GC-049: na herverdelen ziet de vorige consulent C-15 M-1 niet meer: 404 en raadplegen geweigerd', async () => {
     const { opslag } = await na044();
     const audit: { gemeente: GemeenteId; regel: AuditRegel }[] = [];
-    const gelezen = () =>
-      opslag.meldingen.map((m) => ({
-        id: m.id,
-        meldingsdatum: m.meldingsdatum,
-        toegewezenAan: m.toegewezenAan,
-        status: m.status,
-        team: m.team,
-      }));
-    const inzien = new MeldingInzien(
-      {
-        toegewezenAan: async (_g, consulent) => gelezen().filter((m) => m.toegewezenAan === consulent),
-        haal: async (_g, id) => gelezen().find((m) => m.id === id),
-        bijTeams: async (_g, teams) => gelezen().filter((m) => teams.includes(m.team)),
-      },
-      { schrijf: async (gemeente, regel) => void audit.push({ gemeente, regel }) },
-      () => kalenderdatum('2026-11-16'),
-      { inhoud: async () => ({ hulpvraag: null, eersteVerstrekking: null }) },
-    );
+    const inzien = inzienOp(opslag, audit);
     const c15 = { id: 'C-15', gemeente: vlietdorp, rollen: ['consulent'] };
 
     const weigering = await fout(inzien.inzien(c15, 'M-1'));
@@ -341,5 +351,20 @@ describe('herverdelen en overdragen: randgevallen (R-010)', () => {
       { handeling: 'overdragen geweigerd', objecttype: 'team', objectId: 'T-V1', actor: 'TL-9' },
     ]);
     expect(vind(opslag, 'M-1')?.toegewezenAan).toBe('C-15');
+  });
+  it('een open taak gaat mee: na herverdelen is C-20 de eigenaar, niet meer C-15 (besluiten-briefing-d.md punt 16)', async () => {
+    const { opslag } = await na044();
+    const taken = [
+      { id: 't-1', soort: 'correctieverzoek', correctieverzoek: 'CV-1', afgehandeld: null },
+      { id: 't-2', soort: 'overdracht', correctieverzoek: null, afgehandeld: null },
+    ] as const;
+    const c20 = { id: 'C-20', gemeente: vlietdorp, rollen: ['consulent'] };
+
+    const detail = await inzienOp(opslag, [], taken).inzien(c20, 'M-1');
+
+    expect(detail.taken.map((t) => [t.soort, t.status, t.eigenaar])).toEqual([
+      ['correctieverzoek', 'open', 'C-20'],
+      ['overdracht', 'open', 'C-20'],
+    ]);
   });
 });

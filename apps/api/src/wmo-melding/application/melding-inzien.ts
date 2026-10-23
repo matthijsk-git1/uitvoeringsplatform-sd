@@ -1,5 +1,6 @@
 import type { Doel } from '../domain/doel.js';
 import type { Kalenderdatum } from '../domain/kalenderdatum.js';
+import { type Taak, taakVan } from '../domain/taak.js';
 import { type OnderzoekUitgevoerd, onderzoekUitgevoerd } from '../domain/verslag.js';
 import {
   type AuditSchrijver,
@@ -25,11 +26,13 @@ const DOEL: Doel = 'onderzoek';
 
 /**
  * Een melding zoals de consulent hem inziet en het gesprek voorbereidt (GC-052, D-R01): de regel uit de
- * werkvoorraad, met de hulpvraag en of het onderzoek is uitgevoerd (R-013). Niets van andere meldingen.
+ * werkvoorraad, met de hulpvraag, of het onderzoek is uitgevoerd (R-013) en de taken met hun afgeleide
+ * eigenaar (ADR-0029). Niets van andere meldingen.
  */
 export interface MeldingDetail extends WerkvoorraadRegel {
   readonly hulpvraag: string | null;
   readonly onderzoek: OnderzoekUitgevoerd;
+  readonly taken: readonly Taak[];
 }
 
 /** Eén melding inzien: alleen met de rol consulent en als die melding aan jou is toegewezen. Elke poging wordt geaudit. */
@@ -57,7 +60,12 @@ export class MeldingInzien {
 
     if (!toegestaan) throw new MeldingNietGevonden();
     const regel = regelVoor(melding, peildatum);
-    const { hulpvraag, eersteVerstrekking } = await this.inhoud.inhoud(medewerker.gemeente, id);
-    return { ...regel, hulpvraag, onderzoek: onderzoekUitgevoerd(eersteVerstrekking, regel.einddatum) };
+    const { hulpvraag, eersteVerstrekking, taken } = await this.inhoud.inhoud(medewerker.gemeente, id);
+    return {
+      ...regel,
+      hulpvraag,
+      onderzoek: onderzoekUitgevoerd(eersteVerstrekking, regel.einddatum),
+      taken: taken.map((t) => taakVan(t, melding.toegewezenAan)),
+    };
   }
 }

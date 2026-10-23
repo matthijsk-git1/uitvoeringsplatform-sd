@@ -21,8 +21,9 @@ export const DOELEN_PER_ROL = {
     'reageren op eigen zaak',
     'persoonlijk plan indienen',
   ],
-  // Het automatische koppelen (K1) en verdelen (besluiten-briefing-c.md punt 11; ADR-0027).
-  systeem: ['persoon koppelen', 'werk verdelen'],
+  // Het automatische koppelen (K1) en verdelen (besluiten-briefing-c.md punt 11; ADR-0027), en de
+  // kennisgeving per e-mail (ADR-0031).
+  systeem: ['persoon koppelen', 'werk verdelen', 'kennisgeving sturen'],
 } as const satisfies Readonly<Record<Rol, readonly Doel[]>>;
 
 export interface DoeltoetsUitkomst {

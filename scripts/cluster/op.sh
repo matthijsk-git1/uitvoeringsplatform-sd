@@ -164,6 +164,12 @@ for gemeente in "${GEMEENTEN[@]}"; do
   gemeente_wachtwoorden+=("--from-literal=APP_$(hoofdletters "$gemeente")_PASSWORD=$(geheim)")
 done
 secret database-gemeenten "${gemeente_wachtwoorden[@]}"
+# De eigen rol van de kennisgever per gemeente (ADR-0031); niet voor de API.
+kennisgever_wachtwoorden=()
+for gemeente in "${GEMEENTEN[@]}"; do
+  kennisgever_wachtwoorden+=("--from-literal=KENNISGEVER_$(hoofdletters "$gemeente")_PASSWORD=$(geheim)")
+done
+secret database-kennisgever "${kennisgever_wachtwoorden[@]}"
 # De objectopslag (ADR-0030): de sleutel beheer alleen voor de migratie, per gemeente app_<gemeente>.
 secret objectopslag-beheer --from-literal=OBJECTOPSLAG_BEHEER_PASSWORD="$(geheim)"
 objectopslag_geheimen=()

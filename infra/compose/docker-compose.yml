@@ -14,6 +14,9 @@ services:
       # Doorgegeven aan het init-script: per gemeente een eigen rol en database.
       APP_VLIETDORP_PASSWORD: ${APP_VLIETDORP_PASSWORD:?zet APP_VLIETDORP_PASSWORD in .env}
       APP_HEUVELSTAD_PASSWORD: ${APP_HEUVELSTAD_PASSWORD:?zet APP_HEUVELSTAD_PASSWORD in .env}
+      # De eigen rol van de kennisgever per gemeente (ADR-0031).
+      KENNISGEVER_VLIETDORP_PASSWORD: ${KENNISGEVER_VLIETDORP_PASSWORD:?zet KENNISGEVER_VLIETDORP_PASSWORD in .env}
+      KENNISGEVER_HEUVELSTAD_PASSWORD: ${KENNISGEVER_HEUVELSTAD_PASSWORD:?zet KENNISGEVER_HEUVELSTAD_PASSWORD in .env}
     ports:
       - '127.0.0.1:5432:5432'
     volumes:

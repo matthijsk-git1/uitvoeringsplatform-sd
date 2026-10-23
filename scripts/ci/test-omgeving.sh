@@ -37,6 +37,8 @@ POSTGRES_ADMIN_USER=beheerder
 POSTGRES_ADMIN_PASSWORD=$(wachtwoord)
 APP_VLIETDORP_PASSWORD=$(wachtwoord)
 APP_HEUVELSTAD_PASSWORD=$(wachtwoord)
+KENNISGEVER_VLIETDORP_PASSWORD=$(wachtwoord)
+KENNISGEVER_HEUVELSTAD_PASSWORD=$(wachtwoord)
 KEYCLOAK_ADMIN_USER=admin
 KEYCLOAK_ADMIN_PASSWORD=$(wachtwoord)
 OBJECTOPSLAG_BEHEER_PASSWORD=$(wachtwoord)
@@ -112,6 +114,13 @@ for paar in "vlietdorp heuvelstad" "heuvelstad vlietdorp"; do
     ok "app_$1 wordt geweigerd bij de beheerdatabase"
   else
     nok "app_$1 wordt geweigerd bij de beheerdatabase ($uitkomst)"
+  fi
+  # De kennisgever (ADR-0031) heeft een eigen rol, ook alleen voor de eigen gemeente.
+  uitkomst=$(psql_als "kennisgever_$1" "KENNISGEVER_$(echo "$1" | tr '[:lower:]' '[:upper:]')_PASSWORD" "gemeente_$2")
+  if echo "$uitkomst" | grep -q "does not have CONNECT privilege"; then
+    ok "kennisgever_$1 wordt geweigerd bij gemeente_$2"
+  else
+    nok "kennisgever_$1 wordt geweigerd bij gemeente_$2 ($uitkomst)"
   fi
 done
 

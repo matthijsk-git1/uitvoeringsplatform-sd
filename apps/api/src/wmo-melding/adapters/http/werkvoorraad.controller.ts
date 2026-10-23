@@ -17,6 +17,7 @@ import { z } from 'zod';
 import { HuidigeGebruiker, Rollen, ToegangInUseCase } from '../../../authenticatie/decorators.js';
 import type { Gebruiker } from '../../../authenticatie/token-controle.js';
 import { AlAfgehandeld } from '../../application/correctie-afhandelen.js';
+import { AlVrijgegeven } from '../../application/documenten-consulent.js';
 import { type Herverdeeld, MeldingHerverdelen, OngeldigeInvoer } from '../../application/melding-herverdelen.js';
 import { MeldingInzien, MeldingNietGevonden } from '../../application/melding-inzien.js';
 import { MeldingOppakken, type Opgepakt, OppakkenNietMogelijk } from '../../application/melding-oppakken.js';
@@ -55,7 +56,7 @@ function leesBody<T>(schema: z.ZodType<T>, waarde: unknown): T {
  */
 export function statusVoorWeigering(fout: unknown): 404 | 409 | 422 | undefined {
   if (fout instanceof MeldingNietGevonden || fout instanceof TeamNietGevonden) return 404;
-  if (fout instanceof AlVerstrekt || fout instanceof AlAfgehandeld) return 409;
+  if (fout instanceof AlVerstrekt || fout instanceof AlAfgehandeld || fout instanceof AlVrijgegeven) return 409;
   if (fout instanceof OngeldigeInvoer) return 422;
   return undefined;
 }

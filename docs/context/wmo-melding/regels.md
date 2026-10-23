@@ -594,7 +594,7 @@ zaak volgen`). Wie nog geen persoon is, krijgt een lege lijst zonder auditregel.
   `POST /portaal/meldingen/:id/persoonlijk-plan` in `portaal.controller.ts`; het scherm in
   `apps/portaal/src/ZaakScherm.tsx`
 
-## R-021 Berichten en de kennisgeving (voorlopig)
+## R-021 Berichten en de kennisgeving
 
 - Bron: alleen elektronisch als de inwoner uitdrukkelijk liet weten zo bereikbaar te zijn: B-007 art. 2:8
   [F]. Een bericht in het portaal geldt als verzonden zodra het toegankelijk wordt (art. 2:19 onder b), en
@@ -612,13 +612,26 @@ zaak volgen`). Wie nog geen persoon is, krijgt een lege lijst zonder auditregel.
     de laatste telt. Een kennisgeving willen zonder geldig adres: `422`. Zonder keuze geldt de wettelijke
     standaard (wel een kennisgeving), die zonder adres niet te versturen is. Het adres komt nooit in de
     audit, een log of een foutmelding.
-  - De kennisgeving zelf (binnen 48 klokuren een e-mail zonder gegevens over de zaak) volgt in B3b.
+  - De kennisgeving: binnen 48 uur nadat een bericht toegankelijk werd een e-mail op het opgegeven adres, dat
+    er een bericht klaarstaat (art. 2:10 lid 1). De 48 uur lopen door het weekend (B-006 art. 4 onder a) [F];
+    [A] als verstreken tijd, ook bij de overgang naar wintertijd. De mail noemt alleen de gemeente en de link
+    naar de berichten; niets over de zaak (ADR-0031).
+  - De kennisgever (systeemactor `kennisgever`, doel `kennisgeving sturen`) beslist op de laatste voorkeur, op
+    het moment van versturen: afgemeld of geen adres geeft `niet verstuurd` met de reden, en daarna niets meer.
+    Weigert de mailserver, dan `mislukt` met reden `mailserver` en opnieuw na 5 minuten, zonder maximum, ook na
+    de 48 uur [P]; na de 48 uur meldt de kennisgever dat in de log. Elke poging is een rij en een auditregel
+    op het bericht (`kennisgeving sturen`, `kennisgeving sturen mislukt` of `kennisgeving niet sturen`); het
+    adres staat nooit in de audit of de log.
 - Open vragen:
   - [Q] Een bericht bij melden namens een ander of bij registreren als melding (R-019); post als de inwoner
     niet instemde (art. 2:8).
   - [Q] De berichtenbox van MijnOverheid (art. 2:19 onder c, art. 2:10 lid 3); de aangekondigde wijziging
     van art. 2:10 per 2027-01-01.
-- Golden cases: GC-051 (verwachting 1; de case blijft in `wacht-op-plan/` tot ook verwachting 2 gebouwd is)
-- Code: `apps/api/src/wmo-melding/domain/bericht.ts`; de use case `berichten.ts`; het bericht ontstaat in
-  `melding-indienen.ts`; de routes in `portaal.controller.ts`; migratie `0016-bericht.ts`
+  - [Q] Wie in de werkplek ziet dat een kennisgeving na 48 uur nog niet verstuurd is; nu alleen de log.
+  - [Q] Het adres laten bevestigen voordat de eerste kennisgeving gaat (dreigingsmodel KG6).
+- Golden cases: GC-051
+- Code: `apps/api/src/wmo-melding/domain/bericht.ts` en `kennisgeving.ts`; de use cases `berichten.ts` en
+  `kennisgever.ts`; het bericht ontstaat in `melding-indienen.ts`; de routes in `portaal.controller.ts`; de
+  kennisgever in `apps/api/src/kennisgever/main.ts`; migraties `0016-bericht.ts` en
+  `0017-kennisgevingverzending.ts`; dreigingsmodel `docs/dreigingsmodel/kennisgeving.md`
 

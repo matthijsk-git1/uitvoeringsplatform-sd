@@ -121,3 +121,32 @@ Bij elk punt optie A:
 
 - **B3a:** het bericht en de berichten in het portaal (GC-051 verwachting 1), het e-mailadres en afmelden.
 - **B3b:** de kennisgever, Mailpit in compose en kind, en de mail (GC-051 verwachting 2).
+
+## Aanvulling bij de bouw (B3b, 2026-10-23)
+
+Met akkoord van Matthijs op het plan voor B3b (2026-10-23). Het besluit blijft staan; dit is hoe het gebouwd
+is, en waar het afwijkt.
+
+- **Geen tabel `kennisgeving` als wachtrij.** De wachtrij volgt uit de berichten zonder afgeronde poging in
+  `kennisgevingverzending`; `uiterlijk` (toegankelijk + 48 uur) wordt berekend, niet opgeslagen. Hetzelfde
+  gedrag met één tabel minder, zoals ADR-0029 (afleiden in plaats van bijwerken) [P]. Een unieke index staat
+  hoogstens één afgeronde poging per bericht toe.
+- **Eén tabel voor adres en afmelden.** `kennisgevingvoorkeur` (al in B3a) in plaats van
+  `kennisgevingsadres` en `kennisgevingafmelding`: elke keuze een rij, de laatste telt. Gelijkwaardig en
+  eenvoudiger [P].
+- **Een eigen databaserol `kennisgever_<gemeente>`.** De kennisgever is het enige onderdeel met een
+  verbinding naar buiten. Hij leest van een bericht alleen ID, persoon en tijdstip (kolomrechten, niet de
+  inhoud), leest de voorkeur, en voegt alleen een poging en een auditregel toe. Het init-script van postgres
+  maakt de rol; een bestaand volume vraagt één keer `pnpm infra:down` [P].
+- **Opnieuw proberen** (open vraag hierboven, deels beantwoord): na een mislukte poging opnieuw na 5 minuten,
+  zonder maximum, ook na de 48 uur; dan een waarschuwing in de log met het ID van het bericht [P]. Wie dat in
+  de werkplek ziet, blijft [Q].
+- **Liever dubbel dan geen mail** [A]: mislukt de commit nadat de mail weg is, of zet beheer een back-up van
+  daarvoor terug, dan gaat de mail nog eens. De mail zegt niets over de zaak (dreigingsmodel KG8).
+- **De 48 uur als verstreken tijd** [A], ook bij de overgang naar wintertijd.
+- **SMTP:** `nodemailer` 10 heeft eigen types; `@types/nodemailer` is niet nodig. In kind SMTP met TLS vanaf de
+  verbinding naar Mailpit (`--smtp-require-tls`), met het certificaat van de eigen CA; lokaal en in CI zonder
+  TLS op 127.0.0.1.
+- **Ritme:** elke minuut; in kind elke 15 seconden en bij `pnpm lokaal` elke 10, zodat de rooktest en een demo
+  niet lang wachten [P].
+- **Dreigingsmodel:** `docs/dreigingsmodel/kennisgeving.md`.

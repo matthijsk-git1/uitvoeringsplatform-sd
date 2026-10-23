@@ -46,3 +46,21 @@ Een test die een gedeelde testgebruiker gebruikt, zet zelf de toestand die hij t
 - Voorstel voor een sterkere borging: een eigen testinwoner voor de axe-run van het portaal (een gebruiker in
   de realm van Vlietdorp die geen andere test gebruikt). Dat vraagt een wijziging van de realm-export en
   `pnpm infra:down`; een eigen stap, na akkoord.
+
+## Herhaling (B3b, 2026-10-23)
+
+In bouwstap B3b (de kennisgever) gebeurde het drie keer, nu ook van de andere kant:
+
+- de nieuwe integratietest zette de voorkeur van Noor vóór Noor ooit meldde; een inwoner die nooit meldde,
+  is nog geen persoon in de gemeente, dus 404. De test meldt nu eerst;
+- dezelfde test liet Noor melden mét instemming met het portaal. Die instemming blijft staan, en
+  `verstrekken.integratie.test.ts` rekent erop dat Noor nooit instemde: twee tests daar faalden. De
+  kennisgevingstest gebruikt nu alleen Sam;
+- de test verwachtte precies één mail op het nieuwe adres van Sam, maar Sam had nog berichten uit andere
+  tests open, en de kennisgever stuurt die terecht naar het laatste adres. De test toetst nu op de pogingen
+  bij het eigen bericht.
+
+Aanvulling op de les: een test laat geen blijvende toestand achter die een andere test uitsluit. Kan een
+toestand niet terug (zoals instemming), dan gebruikt de test een testgebruiker die die toestand al heeft. De
+regel in `.claude/rules/testen.md` is daarmee aangevuld. De sterkere borging blijft het voorstel hierboven:
+eigen testgebruikers per soort test.

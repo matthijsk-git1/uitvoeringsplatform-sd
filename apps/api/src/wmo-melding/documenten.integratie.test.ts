@@ -1,0 +1,175 @@
+import 'reflect-metadata';
+import type { INestApplication } from '@nestjs/common';
+import { Test } from '@nestjs/testing';
+import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { AppModule } from '../app.module.js';
+import { pasInstellingenToe } from '../app-instellingen.js';
+import { leesBeheerConfiguratie, leesConfiguratie } from '../gemeente/configuratie.js';
+import { type GemeenteId, parseGemeente } from '../gemeente/gemeente.js';
+import { GemeenteDatabases, maakPostgresDatabase } from '../gemeente/gemeente-databases.js';
+import { meldAan, type TestGebruiker } from '../testhulp/keycloak.testhulp.js';
+
+// Documenten tegen de echte Keycloak, database en objectopslag (job omgeving; R-018, ADR-0030). Het hele
+// pad: fatima voegt een document toe, de inhoud staat in de objectopslag en de gegevens in de database,
+// de lijst en het ophalen schrijven elk hun auditregel, vrijgeven één keer; met de negatieve tests uit
+// security.md en de grens op de grote body. Elke run maakt een eigen melding.
+
+const configuratie = leesConfiguratie(process.env);
+const beheer = leesBeheerConfiguratie(process.env);
+const vlietdorp: GemeenteId = parseGemeente(
+  'vlietdorp',
+  configuratie.gemeenten.map((g) => g.gemeente),
+);
+
+let databases: GemeenteDatabases;
+let gebruikers: Record<string, TestGebruiker>;
+let app: INestApplication;
+let basis: string;
+let melding = '';
+const sub = (gebruiker: string) => gebruikers[gebruiker]?.id ?? '';
+const pdf = Buffer.from(`%PDF-1.7 synthetische offerte voor een traplift ${Date.now()}`);
+
+async function vraag(methode: string, pad: string, gebruiker?: string, body?: unknown): Promise<Response> {
+  return fetch(`${basis}${pad}`, {
+    method: methode,
+    headers: {
+      ...(gebruiker ? { authorization: `Bearer ${gebruikers[gebruiker]?.token ?? ''}` } : {}),
+      ...(body === undefined ? {} : { 'content-type': 'application/json' }),
+    },
+    ...(body === undefined ? {} : { body: typeof body === 'string' ? body : JSON.stringify(body) }),
+  });
+}
+
+const document = (inhoud: Buffer = pdf, soort = 'offerte') => ({
+  soort,
+  herkomst: 'externe partij',
+  onderwerp: 'traplift',
+  inhoud: inhoud.toString('base64'),
+});
+const documenten = () => `/meldingen/${melding}/documenten`;
+
+beforeAll(async () => {
+  gebruikers = await meldAan([
+    ['vlietdorp', 'sam'],
+    ['vlietdorp', 'fatima'],
+    ['vlietdorp', 'daan'],
+    ['heuvelstad', 'iris'],
+  ]);
+  databases = new GemeenteDatabases(configuratie);
+  const module = await Test.createTestingModule({ imports: [AppModule] }).compile();
+  app = module.createNestApplication({ logger: false });
+  pasInstellingenToe(app);
+  await app.listen(0, '127.0.0.1');
+  basis = await app.getUrl();
+
+  const gemeld = await vraag('POST', '/portaal/meldingen', 'sam', {
+    hulpvraag: 'Synthetische hulpvraag voor documenten',
+    melding: { voor: 'zichzelf' },
+  });
+  expect(gemeld.status).toBe(201);
+  melding = ((await gemeld.json()) as { id: string }).id;
+  const verbinding = configuratie.gemeenten.find((g) => g.gemeente === vlietdorp);
+  if (!verbinding) throw new Error('Geen verbinding voor vlietdorp');
+  const vd = maakPostgresDatabase({
+    host: configuratie.host,
+    poort: configuratie.poort,
+    database: verbinding.database,
+    gebruiker: beheer.gebruiker,
+    wachtwoord: beheer.wachtwoord,
+  });
+  try {
+    await vd
+      .updateTable('melding')
+      .set({ toegewezen_aan: sub('fatima') })
+      .where('id', '=', melding)
+      .execute();
+  } finally {
+    await vd.destroy();
+  }
+});
+
+afterAll(async () => {
+  await app?.close();
+  await databases?.onModuleDestroy();
+});
+
+describe('documenten voor de consulent (R-018, GC-067)', () => {
+  let id = '';
+
+  it('zonder token 401; een inwoner 403; zonder toewijzing 404; een andere gemeente 404', async () => {
+    expect((await vraag('POST', documenten(), undefined, document())).status).toBe(401);
+    expect((await vraag('POST', documenten(), 'sam', document())).status).toBe(403);
+    expect((await vraag('POST', documenten(), 'daan', document())).status).toBe(404);
+    expect((await vraag('POST', documenten(), 'iris', document())).status).toBe(404);
+    expect((await vraag('GET', documenten(), 'daan')).status).toBe(404);
+  });
+
+  it('toevoegen: 201, niet zichtbaar voor de inwoner; de inhoud staat in de objectopslag, niet in de database', async () => {
+    const antwoord = await vraag('POST', documenten(), 'fatima', document());
+    expect(antwoord.status).toBe(201);
+    const toegevoegd = (await antwoord.json()) as { id: string; zichtbaarVoorDeInwoner: string; mediatype: string };
+    expect(toegevoegd).toMatchObject({ zichtbaarVoorDeInwoner: 'nee', mediatype: 'application/pdf' });
+    id = toegevoegd.id;
+
+    const rij = await databases
+      .voor(vlietdorp)
+      .selectFrom('document')
+      .selectAll()
+      .where('id', '=', id)
+      .executeTakeFirstOrThrow();
+    expect(rij).toMatchObject({ melding, soort: 'offerte', herkomst: 'externe partij', grootte: pdf.byteLength });
+    expect(JSON.stringify(rij)).not.toContain('PDF');
+    const audit = await databases
+      .voor(vlietdorp)
+      .selectFrom('audit')
+      .select(['handeling', 'objecttype', 'doel'])
+      .where('object_id', '=', id)
+      .execute();
+    expect(audit).toEqual([{ handeling: 'toevoegen', objecttype: 'document', doel: 'onderzoek' }]);
+  });
+
+  it('de lijst en ophalen: elk een auditregel; de inhoud als bijlage, gelijk aan wat er werd opgestuurd', async () => {
+    const lijst = (await (await vraag('GET', documenten(), 'fatima')).json()) as { id: string }[];
+    expect(lijst.map((d) => d.id)).toEqual([id]);
+
+    const antwoord = await vraag('GET', `${documenten()}/${id}`, 'fatima');
+    expect(antwoord.status).toBe(200);
+    expect(antwoord.headers.get('content-type')).toBe('application/pdf');
+    expect(antwoord.headers.get('content-disposition')).toBe(`attachment; filename="document-${id}.pdf"`);
+    expect(antwoord.headers.get('x-content-type-options')).toBe('nosniff');
+    expect(antwoord.headers.get('content-security-policy')).toContain('sandbox');
+    expect(Buffer.from(await antwoord.arrayBuffer())).toEqual(pdf);
+
+    const audit = await databases
+      .voor(vlietdorp)
+      .selectFrom('audit')
+      .select('handeling')
+      .where('object_id', '=', id)
+      .orderBy('id')
+      .execute();
+    expect(audit.map((a) => a.handeling)).toEqual(['toevoegen', 'raadplegen', 'raadplegen']);
+  });
+
+  it('vrijgeven: 200 en zichtbaar; een tweede keer 409; zonder toewijzing 404', async () => {
+    const vrij = await vraag('POST', `${documenten()}/${id}/vrijgeven`, 'fatima');
+    expect(vrij.status).toBe(200);
+    expect(await vrij.json()).toMatchObject({ zichtbaarVoorDeInwoner: 'ja' });
+    expect((await vraag('POST', `${documenten()}/${id}/vrijgeven`, 'fatima')).status).toBe(409);
+    expect((await vraag('POST', `${documenten()}/${id}/vrijgeven`, 'daan')).status).toBe(404);
+  });
+
+  it('invoerfouten: een ander type 422, ongeldige base64 400, een te groot document 422', async () => {
+    expect((await vraag('POST', documenten(), 'fatima', document(Buffer.from('<html>')))).status).toBe(422);
+    expect((await vraag('POST', documenten(), 'fatima', { ...document(), inhoud: 'geen base64!' })).status).toBe(400);
+    const zesMb = Buffer.alloc(6 * 1024 * 1024);
+    pdf.copy(zesMb);
+    expect((await vraag('POST', documenten(), 'fatima', document(zesMb))).status).toBe(422);
+  });
+
+  it('de grote body alleen op deze route: 200 kB naar een andere route 413; meer dan 7 MB ook hier 413', async () => {
+    const tweehonderdKb = JSON.stringify({ onderwerpen: [{ letter: 'a', inhoud: 'x'.repeat(200 * 1024) }] });
+    expect((await vraag('PUT', `/meldingen/${melding}/verslag`, 'fatima', tweehonderdKb)).status).toBe(413);
+    const achtMb = JSON.stringify({ ...document(), inhoud: 'A'.repeat(8 * 1024 * 1024) });
+    expect((await vraag('POST', documenten(), 'fatima', achtMb)).status).toBe(413);
+  });
+});

@@ -1,0 +1,119 @@
+import type { Selectable, Transaction } from 'kysely';
+import { auditrij } from '../../../audit/audittrail.js';
+import type { DocumentTabel, Schema } from '../../../database/schema.js';
+import type { GemeenteId } from '../../../gemeente/gemeente.js';
+import type { GemeenteDatabases } from '../../../gemeente/gemeente-databases.js';
+import type { Documentopslag, Documenttransacties, OpgeslagenDocument } from '../../application/documentopslag.js';
+import { DOCUMENTSOORTEN, HERKOMSTEN, type Mediatype } from '../../domain/document.js';
+import { parseStatus } from '../../domain/status.js';
+
+// Documenten in één transactie per gemeente (R-018; ADR-0030). De app-rol voegt alleen toe; de inhoud
+// staat in de objectopslag.
+
+const MEDIATYPES: readonly Mediatype[] = ['application/pdf', 'image/jpeg', 'image/png'];
+
+function kies<T extends string>(lijst: readonly T[], waarde: string, wat: string): T {
+  const gevonden = lijst.find((w) => w === waarde);
+  if (gevonden === undefined) throw new Error(`Onbekende ${wat} in de database`);
+  return gevonden;
+}
+
+type Rij = Selectable<DocumentTabel> & { vrijgegeven_door: string | null; vrijgave_tijdstip: Date | string | null };
+
+const documentUit = (r: Rij): OpgeslagenDocument => ({
+  id: r.id,
+  melding: r.melding,
+  soort: kies(DOCUMENTSOORTEN, r.soort, 'documentsoort'),
+  herkomst: kies(HERKOMSTEN, r.herkomst, 'herkomst'),
+  onderwerp: r.onderwerp,
+  mediatype: kies(MEDIATYPES, r.mediatype, 'mediatype'),
+  grootte: r.grootte,
+  sha256: r.sha256,
+  objectsleutel: r.objectsleutel,
+  objectversie: r.objectversie,
+  toegevoegdDoor: r.toegevoegd_door,
+  toegevoegdOp: new Date(r.toegevoegd_op).toISOString(),
+  vrijgegeven:
+    r.vrijgegeven_door === null || r.vrijgave_tijdstip === null
+      ? null
+      : { door: r.vrijgegeven_door, tijdstip: new Date(r.vrijgave_tijdstip).toISOString() },
+});
+
+function opslagIn(trx: Transaction<Schema>, gemeente: GemeenteId): Documentopslag {
+  const metVrijgave = () =>
+    trx
+      .selectFrom('document')
+      .leftJoin('documentvrijgave', 'documentvrijgave.document', 'document.id')
+      .selectAll('document')
+      .select(['documentvrijgave.vrijgegeven_door', 'documentvrijgave.tijdstip as vrijgave_tijdstip']);
+  return {
+    haalMelding: async (id) => {
+      const rij = await trx
+        .selectFrom('melding')
+        .select(['id', 'meldingsdatum', 'toegewezen_aan', 'status', 'team'])
+        .where('id', '=', id)
+        .executeTakeFirst();
+      return (
+        rij && {
+          id: rij.id,
+          meldingsdatum: rij.meldingsdatum,
+          toegewezenAan: rij.toegewezen_aan,
+          status: parseStatus(rij.status),
+          team: rij.team,
+        }
+      );
+    },
+    documenten: async (melding) =>
+      (
+        await metVrijgave()
+          .where('document.melding', '=', melding)
+          .orderBy('document.toegevoegd_op')
+          .orderBy('document.id')
+          .execute()
+      ).map(documentUit),
+    document: async (id) => {
+      const rij = await metVrijgave().where('document.id', '=', id).executeTakeFirst();
+      return rij && documentUit(rij);
+    },
+    voegDocumentToe: async (d) => {
+      await trx
+        .insertInto('document')
+        .values({
+          id: d.id,
+          melding: d.melding,
+          soort: d.soort,
+          herkomst: d.herkomst,
+          onderwerp: d.onderwerp,
+          mediatype: d.mediatype,
+          grootte: d.grootte,
+          sha256: d.sha256,
+          objectsleutel: d.objectsleutel,
+          objectversie: d.objectversie,
+          toegevoegd_door: d.toegevoegdDoor,
+          toegevoegd_op: d.toegevoegdOp,
+        })
+        .execute();
+    },
+    geefVrij: async (document, door, tijdstip) => {
+      await trx.insertInto('documentvrijgave').values({ document, vrijgegeven_door: door, tijdstip }).execute();
+    },
+    schrijfAudit: async (regel) => {
+      await trx.insertInto('audit').values(auditrij(gemeente, regel)).execute();
+    },
+  };
+}
+
+export class DocumentOpslag implements Documenttransacties {
+  readonly #databases: GemeenteDatabases;
+
+  constructor(databases: GemeenteDatabases) {
+    this.#databases = databases;
+  }
+
+  async binnen<T>(gemeente: GemeenteId, werk: (opslag: Documentopslag) => Promise<T>): Promise<T> {
+    return this.#databases
+      .voor(gemeente)
+      .transaction()
+      .execute((trx) => werk(opslagIn(trx, gemeente)));
+  }
+}

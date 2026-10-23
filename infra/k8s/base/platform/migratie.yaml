@@ -36,6 +36,9 @@ spec:
                 name: postgres-beheer
             - secretRef:
                 name: database-gemeenten
+            # De sleutel beheer, om de buckets in te richten (ADR-0030).
+            - secretRef:
+                name: objectopslag-beheer
           resources:
             requests:
               cpu: 50m

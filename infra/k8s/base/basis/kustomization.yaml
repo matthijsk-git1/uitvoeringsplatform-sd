@@ -1,8 +1,8 @@
-# Het fundament van het platform in Kubernetes (ADR-0021): namespace, NetworkPolicies, postgres en
-# Keycloak, zonder eigen images. Flux rolt dit eerst uit: het ondertekenen van de eigen images
-# vraagt een token van Keycloak (ADR-0023). De apps staan in ../platform. Alleen synthetische
-# data. Geheimen en certificaten staan niet in git: scripts/cluster/op.sh maakt ze per cluster aan
-# (zie infra/k8s/README.md).
+# Het fundament van het platform in Kubernetes (ADR-0021): namespace, NetworkPolicies, postgres,
+# Keycloak en de objectopslag (ADR-0030), zonder eigen images. Flux rolt dit eerst uit: het
+# ondertekenen van de eigen images vraagt een token van Keycloak (ADR-0023). De apps staan in
+# ../platform. Alleen synthetische data. Geheimen en certificaten staan niet in git:
+# scripts/cluster/op.sh maakt ze per cluster aan (zie infra/k8s/README.md).
 #
 # De realm-exports en het init-script van postgres staan buiten deze map, gedeeld met compose.
 # Bouwen kan daarom alleen zonder load restrictor:
@@ -21,11 +21,16 @@ resources:
   - netwerkbeleid.yaml
   - postgres.yaml
   - keycloak.yaml
+  - objectopslag.yaml
 
 configMapGenerator:
   - name: postgres-init
     files:
       - ../../../compose/init/01-gemeenten.sh
+  # Het startscript van de objectopslag, gedeeld met compose (ADR-0030).
+  - name: objectopslag-start
+    files:
+      - ../../../compose/objectopslag/start.sh
   - name: postgres-hba
     files:
       - postgres/pg_hba.conf

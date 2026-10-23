@@ -3,7 +3,7 @@
 Het platform in Kubernetes, met Kustomize (ADR-0021). Alleen synthetische data.
 
 - `base/basis/`: het fundament: de namespace `uitvoeringsplatform` (Pod Security `restricted`),
-  de NetworkPolicies, postgres en Keycloak. Geen eigen images.
+  de NetworkPolicies, postgres, Keycloak en de objectopslag (SeaweedFS, ADR-0030). Geen eigen images.
 - `base/platform/`: de migratie, API, BFF en werkplek, en de BFF (`bff-portaal`, `BFF_APP=portaal`)
   en het portaal van de inwoner (ADR-0026).
 - `base/beleid/`: de Sigstore policy-controller in `cosign-system` (ADR-0023). Gemaakt door
@@ -28,9 +28,10 @@ delen (ADR-0023):
 
 ## TLS
 
-Aan de rand (werkplek, portaal en Keycloak) en naar postgres; binnen het cluster verder niet (ADR-0021,
-M5 deels). Het script maakt per cluster een eigen CA (30 dagen geldig). API, BFF en migratie
-vertrouwen die via `NODE_EXTRA_CA_CERTS`; naar postgres met `PGSSLMODE=verify-full`.
+Aan de rand (werkplek, portaal en Keycloak), naar postgres en naar de objectopslag; binnen het cluster
+verder niet (ADR-0021, M5 deels). Het script maakt per cluster een eigen CA (30 dagen geldig). API,
+BFF en migratie vertrouwen die via `NODE_EXTRA_CA_CERTS`; naar postgres met `PGSSLMODE=verify-full`,
+naar de objectopslag over https op 8443 (`OBJECTOPSLAG_URL`).
 
 ## Geheimen en certificaten
 
@@ -43,7 +44,10 @@ Staan nooit in git. Het script maakt ze per cluster aan, met wegwerpwaarden:
 | `keycloak-beheer`                                             | Secret       | `KEYCLOAK_ADMIN_USER`, `KEYCLOAK_ADMIN_PASSWORD` | Keycloak                              |
 | `werkplek-client`                                             | Secret       | `WERKPLEK_CLIENT_SECRET_<GEMEENTE>`              | BFF                                   |
 | `portaal-client`                                              | Secret       | `PORTAAL_CLIENT_SECRET_<GEMEENTE>`               | BFF van het portaal                   |
+| `objectopslag-beheer`                                         | Secret       | `OBJECTOPSLAG_BEHEER_PASSWORD`                   | objectopslag, migratie                |
+| `objectopslag-gemeenten`                                      | Secret       | `OBJECTOPSLAG_APP_<GEMEENTE>_PASSWORD`           | objectopslag, API                     |
 | `werkplek-tls`, `portaal-tls`, `keycloak-tls`, `postgres-tls` | Secret (TLS) | `tls.crt`, `tls.key`                             | werkplek, portaal, Keycloak, postgres |
+| `objectopslag-tls`                                            | Secret (TLS) | `tls.crt`, `tls.key`                             | objectopslag                          |
 | `platform-ca`                                                 | ConfigMap    | `ca.crt`                                         | API, BFF, migratie                    |
 
 De sleutels, certificaten en SBOM's staan daarnaast in de map die het script noemt (standaard
@@ -72,7 +76,9 @@ doorstaat:
 - **Eigen images** (`localhost:5001/uitvoeringsplatform/*`): een CycloneDX-attestatie van de
   bouwidentiteit, keyless, met een tijdstempel van onze TSA. De policy-controller controleert in
   het nieuwe formaat alleen attestaties, geen gewone handtekeningen.
-- **Keycloak en postgres**: alleen op de digest uit de manifests.
+- **Keycloak, postgres en de objectopslag**: alleen op de digest uit de manifests. Van de objectopslag
+  controleert `cluster:op` daarnaast de handtekening van de release-workflow van SeaweedFS (publieke
+  Sigstore), vóór de uitrol.
 - **Al het andere** wordt geweigerd, ook als de controller niet draait (`failurePolicy: Fail`).
 
 `cluster:op` zet de CA van Fulcio, de keten van de TSA en de digests in de ConfigMap
@@ -167,6 +173,6 @@ echo "127.0.0.1 keycloak.localhost" | sudo tee -a /etc/hosts
 - Keycloak draait in dev-modus met opslag in de pod: na een herstart zijn de realms opnieuw
   geïmporteerd en moeten de secrets van de clients `werkplek` en `portaal` en de wachtwoorden opnieuw gezet
   worden (`pnpm cluster:af` en `pnpm cluster:op`). [A]
-- De images van postgres en Keycloak zijn gelijk aan die in compose; Dependabot werkt ze daar
+- De images van postgres, Keycloak en de objectopslag zijn gelijk aan die in compose; Dependabot werkt ze daar
   bij en `scripts/ci/controleer-k8s-images.mjs` bewaakt dat ze gelijk blijven. Het node-image
   in `infra/kind/cluster.yaml` kent Dependabot niet; ophogen samen met kind.

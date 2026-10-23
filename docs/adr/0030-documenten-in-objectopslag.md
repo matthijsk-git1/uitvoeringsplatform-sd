@@ -74,10 +74,11 @@ Wat de opslag moet kunnen, net als de database (ADR-0003, ADR-0012) [P]:
 - **Optie B1, SeaweedFS, onder voorbehoud van een proef** aan het begin van D4-1. Valt een van de vijf eisen
   daarin af, dan komt dit ADR terug, met de uitkomst; er wordt niet stil van server gewisseld. [P]
 - **Per gemeente** een bucket met versiebeheer en Object Lock in `GOVERNANCE`-modus met een standaardtermijn.
-  Twee identiteiten per gemeente, zoals de rollen in postgres (ADR-0012): de app (`Read` en `Write` op de
-  eigen bucket, geen `Admin`, geen `BypassGovernanceRetention`) en beheer (wel omzeilen, voor vernietigen
-  volgens de bewaartermijn; nu niet gebruikt). Een configuratie met `defaultEffect: Deny`, nooit open
-  toegang.
+  Identiteiten zoals de rollen in postgres (ADR-0012): per gemeente de app (`Read`, `Write` en `List` op de
+  eigen bucket, geen `Admin`, geen `BypassGovernanceRetention`), en één sleutel beheer (`Admin`, wel
+  omzeilen), zoals de beheerrol: voor het inrichten van de buckets en later vernietigen volgens de
+  bewaartermijn. Altijd een configuratie met identiteiten; zonder start de opslag niet, want dan is hij
+  open.
 - **Wat de database bewaart:** per document soort, herkomst, onderwerp, mediatype, grootte, het SHA-256 van
   de inhoud, de objectsleutel en de versie in de opslag. De app leest altijd die ene versie en controleert
   het SHA-256. Overschrijven of een delete-marker verandert dus niet wat de API teruggeeft.
@@ -125,12 +126,64 @@ false`, grenzen aan geheugen en CPU, en een NetworkPolicy: alleen de API mag bij
   inhoud één keer in de database te zetten. De keuze voor S3 zelf terugdraaien kost de infrastructuur van
   D4-1.
 
+## Uitkomst van de proef (2026-10-23)
+
+SeaweedFS 4.48 (`chrislusf/seaweedfs@sha256:4e61d15fd35994cb1e43e1e553dff106794841fd9a99ade2fc8c8bfce4d7872d`),
+één container met `weed server`, als gebruiker 65532, met de app-client `@aws-sdk/client-s3` 3.1156.0.
+De vijf eisen zijn gehaald [F]:
+
+1. De sleutel van Vlietdorp leest en schrijft niet bij Heuvelstad, en omgekeerd; de app maakt en
+   verwijdert geen bucket.
+2. De app verwijdert geen vastgelegde versie, ook niet met `BypassGovernanceRetention`, verkort de termijn
+   niet, haalt de standaardtermijn niet weg en zet versiebeheer niet uit. Verwijderen zonder versie maakt
+   een delete-marker; de vastgelegde versie blijft leesbaar met dezelfde SHA-256. Overschrijven maakt een
+   nieuwe versie. De beheersleutel met omzeilrecht kan een versie wel verwijderen.
+3. TLS op de S3-poort met een eigen CA; zonder die CA geen verbinding.
+4. Het image is keyless ondertekend door de release-workflow van `seaweedfs/seaweedfs` op `refs/tags/4.48`
+   (publieke Sigstore, `cosign verify` met die identiteit en de uitgever van GitHub Actions). In het
+   cluster laat de policy-controller het toe op digest, zoals postgres en Keycloak (ADR-0023); de
+   handtekening controleert het script dat het image binnenhaalt.
+5. Zonder sleutel geen lijst en geen opslag.
+
+Wat de configuratie daarom moet regelen [F]:
+
+- **Telemetrie staat standaard aan** (naar `telemetry.seaweedfs.com`): altijd `-master.telemetry=false`.
+- **Standaard luisteren veel poorten**, ook zonder authenticatie: master (HTTP, de topologie leesbaar),
+  volume (HTTP, inhoud leesbaar met een interne ID), gRPC, Iceberg en Lance. Daarom: `-ip=127.0.0.1`
+  `-ip.bind=127.0.0.1` voor alles intern, `-s3.ip.bind=0.0.0.0` alleen voor S3,
+  `-s3.port.iceberg=0` `-s3.port.lance=0`, `-filer.disableHttp`, `-s3.iam=false`,
+  `-s3.autoCreateBucket=false`, `-s3.allowDeleteBucketNotEmpty=false`. Dan luisteren naar buiten nog
+  8443 (S3 met TLS), 8333 (S3 zonder TLS, wel met sleutel) en 18333 (gRPC van S3). In het cluster laat
+  een NetworkPolicy alleen de API en de migratie toe, en alleen op 8443; `controleer-afscherming.sh`
+  toetst dat.
+- Geheugen: ongeveer 100 MiB in rust.
+- SSE-S3 (versleuteling van de opslag) bestaat, met een sleutel-voor-sleutels (KEK) in de configuratie;
+  zonder KEK staat die uit. Dat beantwoordt de [Q] over versleuteling nog niet: het beheer van de KEK is
+  een eigen keuze.
+- MinIO bevestigd in de README van MinIO zelf: gearchiveerd op 2026-04-25, "no longer maintained", de
+  community-editie alleen als broncode.
+
+## Bij het bouwen (D4-1, 2026-10-23)
+
+- **Eén sleutel beheer** voor alle gemeenten, zoals de ene beheerrol van postgres, in plaats van een
+  beheersleutel per gemeente. Alleen de migratie krijgt hem; de API nooit. [P]
+- **Gebruiker 1000** (`seaweed` uit het image) in plaats van 65532: die is eigenaar van `/data` in het
+  image, dus een nieuw volume in compose is meteen beschrijfbaar; in het cluster ook met `fsGroup`. [F]
+- **Lokaal (compose) S3 zonder TLS**, alleen op `127.0.0.1:8333`, zoals postgres lokaal; in het cluster
+  alleen https op 8443, zoals postgres met `verify-full`. [P]
+- **Versiebeheer uitzetten** mag de app-sleutel proberen (`Write`), maar S3 staat dat bij een bucket met
+  Object Lock niet toe (409). Dat houdt de opslag tegen, niet de rechten; de integratietest toetst het. [F]
+- **Standaardtermijn**: `GOVERNANCE`, vijftien jaar, naar de bewaartermijn van het dossier (B-001
+  art. 5.3.4); de lock telt vanaf het opslaan, dus nooit langer dan de wet vraagt. De [Q] over vernietigen
+  blijft. [P]
+- **Client** `@aws-sdk/client-s3` 3.1155.0: de nieuwste die de wachttijd van één dag haalt (ADR-0009). [F]
+
 ## Bronnen
 
 - MinIO: [MinIO Is Dead, Long Live MinIO](https://blog.vonng.com/en/db/minio-resurrect/),
   [MinIO images disappeared from Docker Hub](https://www.stablebuild.com/blog/minio-images-disappeared-from-docker-hub),
   [MinIO maintenance mode explained](https://alexandre-vazquez.com/minio-maintenance-mode-s3-open-source-alternatives/);
-  in de proef te controleren tegen de README van MinIO zelf.
+  en de [README van MinIO](https://github.com/minio/minio) zelf.
 - SeaweedFS: [S3 Configuration](https://github.com/seaweedfs/seaweedfs/wiki/S3-Configuration),
   [S3 Object Lock and Retention](https://github.com/seaweedfs/seaweedfs/wiki/S3-Object-Lock-and-Retention),
   [releases](https://github.com/seaweedfs/seaweedfs/releases) (4.45 t/m 4.49), en

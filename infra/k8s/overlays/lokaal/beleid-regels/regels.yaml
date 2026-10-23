@@ -34,6 +34,7 @@ spec:
   images:
     - glob: ${KEYCLOAK_IMAGE}
     - glob: ${POSTGRES_IMAGE}
+    - glob: ${OBJECTOPSLAG_IMAGE}
   authorities:
     - name: vaste-digest
       static:

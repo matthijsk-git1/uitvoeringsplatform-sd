@@ -159,6 +159,13 @@ spec:
               app.kubernetes.io/name: postgres
       ports:
         - port: 5432
+    # De inhoud van documenten (ADR-0030), alleen over https.
+    - to:
+        - podSelector:
+            matchLabels:
+              app.kubernetes.io/name: objectopslag
+      ports:
+        - port: 8443
     # Sleutels van de realms (JWKS).
     - to:
         - podSelector:
@@ -183,6 +190,13 @@ spec:
               app.kubernetes.io/name: postgres
       ports:
         - port: 5432
+    # De buckets per gemeente inrichten (ADR-0030).
+    - to:
+        - podSelector:
+            matchLabels:
+              app.kubernetes.io/name: objectopslag
+      ports:
+        - port: 8443
 ---
 apiVersion: networking.k8s.io/v1
 kind: NetworkPolicy
@@ -217,4 +231,27 @@ spec:
   policyTypes: [Ingress]
   ingress:
     - ports:
+        - port: 8443
+---
+# De objectopslag (ADR-0030): alleen de API en de migratie, alleen S3 over https. Niet 8333 (S3 zonder
+# TLS) of 18333 (gRPC van S3), die ook op de pod luisteren. Niets naar buiten: alles intern loopt via
+# 127.0.0.1 in de pod.
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: objectopslag
+spec:
+  podSelector:
+    matchLabels:
+      app.kubernetes.io/name: objectopslag
+  policyTypes: [Ingress, Egress]
+  ingress:
+    - from:
+        - podSelector:
+            matchLabels:
+              app.kubernetes.io/name: api
+        - podSelector:
+            matchLabels:
+              app.kubernetes.io/name: migratie
+      ports:
         - port: 8443

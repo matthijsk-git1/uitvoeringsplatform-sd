@@ -55,5 +55,33 @@ services:
       retries: 30
       start_period: 20s
 
+  objectopslag:
+    # SeaweedFS (ADR-0030): de inhoud van documenten, per gemeente een bucket met Object Lock.
+    # Tag plus digest; Dependabot houdt beide bij. Het image is keyless ondertekend door de
+    # release-workflow van seaweedfs/seaweedfs (scripts/cluster/op.sh controleert dat).
+    image: chrislusf/seaweedfs:4.48@sha256:4e61d15fd35994cb1e43e1e553dff106794841fd9a99ade2fc8c8bfce4d7872d
+    restart: unless-stopped
+    # Niet als root: de gebruiker seaweed uit het image, eigenaar van /data (een nieuw volume neemt
+    # dat over).
+    user: '1000:1000'
+    entrypoint: ['/bin/sh', '/start/start.sh']
+    environment:
+      OBJECTOPSLAG_BEHEER_PASSWORD: ${OBJECTOPSLAG_BEHEER_PASSWORD:?zet OBJECTOPSLAG_BEHEER_PASSWORD in .env}
+      OBJECTOPSLAG_APP_VLIETDORP_PASSWORD: ${OBJECTOPSLAG_APP_VLIETDORP_PASSWORD:?zet OBJECTOPSLAG_APP_VLIETDORP_PASSWORD in .env}
+      OBJECTOPSLAG_APP_HEUVELSTAD_PASSWORD: ${OBJECTOPSLAG_APP_HEUVELSTAD_PASSWORD:?zet OBJECTOPSLAG_APP_HEUVELSTAD_PASSWORD in .env}
+    # Alleen S3, zonder TLS, zoals postgres lokaal; in het cluster met TLS (infra/k8s).
+    ports:
+      - '127.0.0.1:8333:8333'
+    volumes:
+      - objectopslag-data:/data
+      - ./objectopslag:/start:ro
+    healthcheck:
+      test: ['CMD', 'wget', '-q', '-O', '/dev/null', 'http://127.0.0.1:8333/healthz']
+      interval: 5s
+      timeout: 3s
+      retries: 30
+      start_period: 10s
+
 volumes:
   postgres-data:
+  objectopslag-data:

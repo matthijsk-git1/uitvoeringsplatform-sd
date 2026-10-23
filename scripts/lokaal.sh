@@ -1,5 +1,6 @@
 #!/bin/bash
-# Start het hele platform lokaal met één commando: postgres en Keycloak (infra/compose), de
+# Start het hele platform lokaal met één commando: postgres, Keycloak en de objectopslag
+# (infra/compose, ADR-0030), de
 # migraties, synthetische demomeldingen, de API, de BFF en de werkplek in de devserver, en de BFF
 # en het portaal van de inwoner (ADR-0026).
 # Ctrl-C stopt API, BFF's, werkplek en portaal; de infra blijft draaien tot `pnpm infra:down`.
@@ -33,6 +34,21 @@ if [ ! -f .env ]; then
       *) echo "$regel" ;;
     esac
   done <.env.example >.env
+else
+  # Een bestaande .env van vóór een nieuwe variabele (zoals de objectopslag, ADR-0030): alleen wat
+  # ontbreekt erbij, met een willekeurig wachtwoord; niets bestaands verandert.
+  while IFS= read -r regel || [ -n "$regel" ]; do
+    case "$regel" in
+      [A-Z]*=*) ;;
+      *) continue ;;
+    esac
+    grep -q "^${regel%%=*}=" .env && continue
+    case "$regel" in
+      *_PASSWORD=*) echo "${regel%%=*}=$(openssl rand -hex 16)" ;;
+      *) echo "$regel" ;;
+    esac >>.env
+    echo "toegevoegd aan .env: ${regel%%=*}"
+  done <.env.example
 fi
 set -a
 # shellcheck source=/dev/null
@@ -40,7 +56,8 @@ set -a
 set +a
 : "${DB_HOST:=127.0.0.1}" "${DB_PORT:=5432}" "${GEMEENTEN:=vlietdorp,heuvelstad}"
 : "${KEYCLOAK_URL:=http://127.0.0.1:8080}" "${API_AUDIENCE:=uitvoeringsplatform-api}"
-export DB_HOST DB_PORT GEMEENTEN KEYCLOAK_URL API_AUDIENCE
+: "${OBJECTOPSLAG_URL:=http://127.0.0.1:8333}"
+export DB_HOST DB_PORT GEMEENTEN KEYCLOAK_URL API_AUDIENCE OBJECTOPSLAG_URL
 gemeenten=$(echo "$GEMEENTEN" | tr ',' ' ')
 hoofdletters() { echo "$1" | tr '[:lower:]' '[:upper:]'; }
 
@@ -49,7 +66,7 @@ if [ ! -d node_modules ]; then
   pnpm install --frozen-lockfile
 fi
 
-stap "Postgres en Keycloak starten"
+stap "Postgres, Keycloak en de objectopslag starten"
 pnpm --silent infra:up
 
 stap "Migraties per gemeente"

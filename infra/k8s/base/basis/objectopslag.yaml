@@ -1,0 +1,115 @@
+# De objectopslag (SeaweedFS, ADR-0030): per gemeente een bucket met Object Lock. Het startscript is
+# hetzelfde als in compose; het schrijft de identiteiten uit de Secrets objectopslag-beheer en
+# objectopslag-gemeenten. Alleen S3 over https op 8443, met het certificaat uit het Secret
+# objectopslag-tls; de rest luistert in de pod op 127.0.0.1. Ook 8333 (S3 zonder TLS) en 18333 (gRPC
+# van S3) luisteren op de pod, maar de NetworkPolicy laat alleen de API en de migratie toe, en alleen op
+# 8443 (scripts/cluster/controleer-afscherming.sh).
+apiVersion: v1
+kind: Service
+metadata:
+  name: objectopslag
+spec:
+  selector:
+    app.kubernetes.io/name: objectopslag
+  ports:
+    - name: https
+      port: 8443
+      targetPort: https
+---
+apiVersion: apps/v1
+kind: StatefulSet
+metadata:
+  name: objectopslag
+spec:
+  serviceName: objectopslag
+  replicas: 1
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: objectopslag
+  template:
+    metadata:
+      labels:
+        app.kubernetes.io/name: objectopslag
+    spec:
+      automountServiceAccountToken: false
+      # Geen *_PORT en *_SERVICE_HOST per Service in de omgeving: BFF_PORT zou dan tcp://... zijn.
+      enableServiceLinks: false
+      securityContext:
+        runAsNonRoot: true
+        # De gebruiker seaweed uit het image.
+        runAsUser: 1000
+        runAsGroup: 1000
+        fsGroup: 1000
+        seccompProfile:
+          type: RuntimeDefault
+      containers:
+        - name: objectopslag
+          # Gelijk aan infra/compose/docker-compose.yml (bewaakt door
+          # scripts/ci/controleer-k8s-images.mjs); Dependabot werkt het daar bij.
+          image: chrislusf/seaweedfs:4.48@sha256:4e61d15fd35994cb1e43e1e553dff106794841fd9a99ade2fc8c8bfce4d7872d
+          command: ['/bin/sh', '/start/start.sh']
+          envFrom:
+            - secretRef:
+                name: objectopslag-beheer
+            - secretRef:
+                name: objectopslag-gemeenten
+          ports:
+            - name: https
+              containerPort: 8443
+          readinessProbe:
+            httpGet:
+              scheme: HTTPS
+              path: /healthz
+              port: https
+            periodSeconds: 5
+          livenessProbe:
+            httpGet:
+              scheme: HTTPS
+              path: /healthz
+              port: https
+            initialDelaySeconds: 30
+            periodSeconds: 10
+          resources:
+            requests:
+              cpu: 50m
+              memory: 128Mi
+            limits:
+              memory: 384Mi
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop: [ALL]
+          volumeMounts:
+            - name: data
+              mountPath: /data
+            - name: start
+              mountPath: /start
+              readOnly: true
+            # De configuratie met de sleutels en de sockets van SeaweedFS.
+            - name: tmp
+              mountPath: /tmp
+            - name: tls
+              mountPath: /tls
+              readOnly: true
+      volumes:
+        - name: start
+          configMap:
+            name: objectopslag-start
+        - name: tmp
+          emptyDir:
+            medium: Memory
+            sizeLimit: 16Mi
+        - name: tls
+          secret:
+            secretName: objectopslag-tls
+            # Leesbaar voor de groep seaweed (fsGroup), niet voor iedereen.
+            defaultMode: 0440
+  volumeClaimTemplates:
+    - metadata:
+        name: data
+      spec:
+        accessModes: [ReadWriteOnce]
+        resources:
+          requests:
+            storage: 1Gi

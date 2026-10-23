@@ -2,6 +2,8 @@
 # Controleert in een draaiend lokaal cluster wat ADR-0021 en ADR-0022 beloven, en wat de
 # rooktest niet ziet (review week 4):
 #   - postgres weigert verbindingen zonder TLS (pg_hba.conf, M5);
+#   - de objectopslag spreekt https en weigert zonder sleutel; alleen de API komt erbij, alleen op 8443
+#     (ADR-0030);
 #   - de NetworkPolicies laten alleen de bedoelde verbindingen door (alleen de werkplek bij de BFF
 #     en alleen het portaal bij de BFF van het portaal, waarop VERTROUWDE_PROXY_HOPS rust, ADR-0026);
 #   - Pod Security restricted weigert een pod met meer rechten;
@@ -81,6 +83,29 @@ verwacht "api -> internet (1.1.1.1:443)" dicht "$(vanuit_node api 1.1.1.1 443)"
 verwacht "postgres -> bff:3001" dicht "$(vanuit_postgres bff 3001)"
 verwacht "postgres -> bff-portaal:3001" dicht "$(vanuit_postgres bff-portaal 3001)"
 verwacht "api -> bff-portaal:3001" dicht "$(vanuit_node api bff-portaal 3001)"
+# De objectopslag (ADR-0030): alleen de API (en de migratie), alleen S3 over https. 8333 en 18333
+# luisteren wel op de pod; de NetworkPolicy houdt ze dicht.
+verwacht "api -> objectopslag:8443" open "$(vanuit_node api objectopslag 8443)"
+verwacht "api -> objectopslag:8333 (S3 zonder TLS)" dicht "$(vanuit_node api objectopslag 8333)"
+verwacht "api -> objectopslag:18333 (gRPC van S3)" dicht "$(vanuit_node api objectopslag 18333)"
+verwacht "bff -> objectopslag:8443" dicht "$(vanuit_node bff objectopslag 8443)"
+verwacht "bff-portaal -> objectopslag:8443" dicht "$(vanuit_node bff-portaal objectopslag 8443)"
+verwacht "werkplek -> objectopslag:8443" dicht "$(vanuit_werkplek objectopslag 8443)"
+verwacht "portaal -> objectopslag:8443" dicht "$(vanuit_nginx portaal objectopslag 8443)"
+verwacht "postgres -> objectopslag:8443" dicht "$(vanuit_postgres objectopslag 8443)"
+vanuit_objectopslag() { # host, poort; busybox nc in het image
+  k -n "$NS" exec statefulset/objectopslag -c objectopslag -- sh -c "nc -w 3 $1 $2 </dev/null" >/dev/null 2>&1 &&
+    echo open || echo dicht
+}
+verwacht "objectopslag -> internet (1.1.1.1:443)" dicht "$(vanuit_objectopslag 1.1.1.1 443)"
+verwacht "objectopslag -> postgres:5432" dicht "$(vanuit_objectopslag postgres 5432)"
+
+echo "== objectopslag: TLS en geen open toegang (ADR-0030)"
+# Vanuit de API, met de CA van het cluster (NODE_EXTRA_CA_CERTS): https klopt, en zonder sleutel 403.
+s3_anoniem=$(k -n "$NS" exec deploy/api -c api -- /nodejs/bin/node -e '
+  fetch("https://objectopslag:8443/").then((a) => console.log(a.status), (f) => console.log("fout " + (f.cause?.code ?? f.message)));
+' 2>/dev/null || echo "fout")
+verwacht "objectopslag over https zonder sleutel" 403 "$s3_anoniem"
 
 echo "== Pod Security restricted"
 if k -n "$NS" run afscherming-proef --image=busybox --restart=Never --privileged --dry-run=server -o name >/dev/null 2>&1; then
@@ -182,6 +207,8 @@ registry=$(grep -m1 -E '^[[:space:]]*image:' infra/kind/registry/compose.yml | a
 verwacht "onbekend image ($registry)" geweigerd "$(toegang proef-onbekend "$registry")"
 verwacht "postgres op een andere digest" geweigerd \
   "$(toegang proef-postgres "postgres@sha256:$(printf 'a%.0s' $(seq 1 64))")"
+verwacht "objectopslag op een andere digest" geweigerd \
+  "$(toegang proef-objectopslag "chrislusf/seaweedfs@sha256:$(printf 'a%.0s' $(seq 1 64))")"
 
 echo
 if [ "$fouten" -gt 0 ]; then echo "$fouten controle(s) mislukt."; exit 1; fi

@@ -178,7 +178,9 @@ TypeScript strict; geen `any` zonder reden in een commentaar.
   consulent), `GET /portaal/meldingen/:id/verslag/correcties/:correctie` (de afhandeling, R-017), en
   `GET /portaal/meldingen/:id/documenten` en `.../documenten/:doc` (alleen de cliënt, alleen wat is
   vrijgegeven, de inhoud als bijlage; anders 404, R-018), en `POST /portaal/meldingen/:id/persoonlijk-plan`
-  (alleen de cliënt; nooit geweigerd om de datum, R-020, R-VB3). Bij
+  (alleen de cliënt; nooit geweigerd om de datum, R-020, R-VB3); `GET /portaal/berichten` en
+  `GET /portaal/berichten/:id` (de eigen berichten, zoals de ontvangstbevestiging; R-021) en `GET` en
+  `PUT /portaal/kennisgeving` (e-mailadres en aan of uit voor de kennisgeving, Awb 2:10, ADR-0031). Bij
   `POST /portaal/meldingen` optioneel `instemmingPortaal` (Awb 2:8); "mijn zaak" geeft
   `aanvragenMogelijk` (R-016). `GET /ik` ook voor een inwoner, zonder BSN (ADR-0026). Testinwoners `sam` en `noor` (Vlietdorp) en
   `lotte` (Heuvelstad); na een realmwijziging eerst `pnpm infra:down`, want Keycloak importeert een
@@ -214,7 +216,8 @@ TypeScript strict; geen `any` zonder reden in een commentaar.
   Vite-devserver op `localhost:5174` (de redirect-URI van de client `portaal`); zet `/auth` en `/api`
   door naar de BFF van het portaal op `127.0.0.1:3002` (`BFF_PORT`, met `BFF_APP=portaal`).
   Schermen: start, mijn zaken (`/`), melden in drie stappen met de ontvangstbevestiging (`/melden`),
-  één eigen melding (`/meldingen/:id`, met het persoonlijk plan en de gedeelde documenten), het verslag met reageren en correctie vragen
+  één eigen melding (`/meldingen/:id`, met het persoonlijk plan en de gedeelde documenten), de berichten met
+  de e-mail als er een bericht klaarstaat (`/berichten`, `/berichten/:id`), het verslag met reageren en correctie vragen
   (`/meldingen/:id/verslag`) en één correctieverzoek (`/meldingen/:id/correcties/:correctie`); alleen
   voor zichzelf melden. In het cluster op
   `https://localhost:5174`, met een eigen image en een eigen BFF-Deployment (`bff-portaal`)
@@ -251,3 +254,6 @@ zijn, gaan er elk kwartaal weer uit.)
 - Een harde regel over de audittrail geldt voor elk pad naar de gegevens, ook voor beheerscripts;
   toets een herstel op "de audit is alleen gegroeid" (LES-0009; geborgd in
   `scripts/cluster/oefen-herstel.sh`).
+- Testgebruikers (Sam, Noor, Fatima) zijn gedeeld tussen integratietests, specificaties en axe-runs: een
+  test zet zelf de toestand die hij toetst en rekent niet op "de enige" of "nog niets" (LES-0011; als regel
+  in `.claude/rules/testen.md`).

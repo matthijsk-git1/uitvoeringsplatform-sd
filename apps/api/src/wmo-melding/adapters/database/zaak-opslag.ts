@@ -104,6 +104,22 @@ function opslagIn(trx: Transaction<Schema> | Kysely<Schema>, gemeente: GemeenteI
         .values({ persoon, tijdstip, herkomst: 'melden in het portaal' })
         .execute();
     },
+    heeftInstemming: async (persoon) =>
+      (await trx.selectFrom('instemming_portaal').select('id').where('persoon', '=', persoon).executeTakeFirst()) !==
+      undefined,
+    voegBerichtToe: async (b) => {
+      await trx
+        .insertInto('bericht')
+        .values({
+          id: b.id,
+          persoon: b.persoon,
+          melding: b.melding,
+          soort: b.soort,
+          inhoud: JSON.stringify(b.inhoud),
+          toegankelijk_op: b.toegankelijkOp,
+        })
+        .execute();
+    },
     bsnVan: async (persoon) =>
       ((await trx.selectFrom('persoon').select('bsn').where('id', '=', persoon).executeTakeFirst())?.bsn ??
         null) as Bsn | null,

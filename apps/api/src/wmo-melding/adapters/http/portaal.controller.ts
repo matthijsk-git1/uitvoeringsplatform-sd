@@ -9,6 +9,7 @@ import {
   NotFoundException,
   Param,
   Post,
+  Put,
   Res,
   StreamableFile,
   UnprocessableEntityException,
@@ -24,7 +25,9 @@ import {
   type Gevraagd,
 } from '../../application/correctie-vragen.js';
 import { type DocumentVoorDeInwoner, DocumentenVoorDeInwoner } from '../../application/documenten-inwoner.js';
+import { Berichten, type BerichtInDeLijst, type BerichtVoorDeInwoner } from '../../application/berichten.js';
 import { type EigenVerslag, EigenVerslagInzien } from '../../application/eigen-verslag-inzien.js';
+import type { Kennisgevingvoorkeur } from '../../domain/bericht.js';
 import { type PlanOntvangen, PersoonlijkPlanIndienen } from '../../application/persoonlijk-plan.js';
 import {
   type EigenGegevens,
@@ -91,6 +94,11 @@ const planSchema = z.strictObject({
     .max(7_000_000)
     .regex(/^[A-Za-z0-9+/]*={0,2}$/),
 });
+// Alleen de vorm; of het adres klopt, toetst de use case (422 met een auditregel, R-021).
+const voorkeurSchema = z.strictObject({
+  adres: z.string().max(400).nullable().optional(),
+  wilKennisgeving: z.boolean().optional(),
+});
 // Alleen de vorm; leeg of te lang toetst de use case (422 met een auditregel, R-017).
 const correctieSchema = z.strictObject({ tekst: z.string().max(4_000).optional() });
 
@@ -131,6 +139,7 @@ export class PortaalController {
     @Inject(CorrectieInzien) private readonly correctieInzien: CorrectieInzien,
     @Inject(DocumentenVoorDeInwoner) private readonly documenten: DocumentenVoorDeInwoner,
     @Inject(PersoonlijkPlanIndienen) private readonly plan: PersoonlijkPlanIndienen,
+    @Inject(Berichten) private readonly berichten: Berichten,
   ) {}
 
   /** De eigen gegevens uit de BRP, om vooraf in te vullen; 404 als de BRP het BSN niet kent. */
@@ -316,6 +325,56 @@ export class PortaalController {
         meldingId.data,
         new Uint8Array(Buffer.from(invoer.data.inhoud, 'base64')),
       );
+    } catch (fout) {
+      throw alsHttpFout(fout);
+    }
+  }
+
+  /** De eigen berichten (R-021, ADR-0031), nieuwste eerst, zonder inhoud; een auditregel per bericht. */
+  @Get('berichten')
+  @Rollen('inwoner')
+  async eigenBerichten(@HuidigeGebruiker() gebruiker: Gebruiker): Promise<BerichtInDeLijst[]> {
+    return this.berichten.lijst(alsInwoner(gebruiker));
+  }
+
+  /** Eén eigen bericht; niet van jou of onbekend: 404 met een auditregel. */
+  @Get('berichten/:id')
+  @Rollen('inwoner')
+  async eigenBericht(
+    @HuidigeGebruiker() gebruiker: Gebruiker,
+    @Param('id') id: unknown,
+  ): Promise<BerichtVoorDeInwoner> {
+    const berichtId = meldingIdSchema.safeParse(id);
+    if (!berichtId.success) throw new BadRequestException('Ongeldig bericht-ID');
+    try {
+      return await this.berichten.inzien(alsInwoner(gebruiker), berichtId.data);
+    } catch (fout) {
+      throw alsHttpFout(fout);
+    }
+  }
+
+  /** De eigen voorkeur voor een kennisgeving per e-mail (B-007 art. 2:10 lid 1). */
+  @Get('kennisgeving')
+  @Rollen('inwoner')
+  async kennisgeving(@HuidigeGebruiker() gebruiker: Gebruiker): Promise<Kennisgevingvoorkeur> {
+    try {
+      return await this.berichten.voorkeur(alsInwoner(gebruiker));
+    } catch (fout) {
+      throw alsHttpFout(fout);
+    }
+  }
+
+  /** De voorkeur instellen: een adres, aan of uit; een kennisgeving willen zonder geldig adres 422. */
+  @Put('kennisgeving')
+  @Rollen('inwoner')
+  async stelKennisgevingIn(
+    @HuidigeGebruiker() gebruiker: Gebruiker,
+    @Body() body: unknown,
+  ): Promise<Kennisgevingvoorkeur> {
+    const invoer = voorkeurSchema.safeParse(body ?? {});
+    if (!invoer.success) throw new BadRequestException('Ongeldige voorkeur');
+    try {
+      return await this.berichten.stelIn(alsInwoner(gebruiker), invoer.data);
     } catch (fout) {
       throw alsHttpFout(fout);
     }

@@ -1,6 +1,7 @@
 import type { AuditRegel } from '../../audit/audittrail.js';
 import type { GemeenteId } from '../../gemeente/gemeente.js';
 import type { BestaandePersoon, Bsn, Koppelgrond } from '../../personen/domain/koppelen.js';
+import type { Berichtsoort } from '../domain/bericht.js';
 import type { Contactonderwerp, Kanaal } from '../domain/contactmoment.js';
 
 // Poort voor koppelen en melden (R-006, R-007): alles in één transactie in de database van één
@@ -52,6 +53,16 @@ export interface NieuweMelding {
   readonly hulpvraag: string | null;
 }
 
+/** Een bericht in het portaal (R-021): een momentopname, toegankelijk vanaf `toegankelijkOp` (ISO). */
+export interface NieuwBericht {
+  readonly id: string;
+  readonly persoon: string;
+  readonly melding: string;
+  readonly soort: Berichtsoort;
+  readonly inhoud: unknown;
+  readonly toegankelijkOp: string;
+}
+
 /** Een contactmoment (R-019), zoals vastgelegd; `melding` als het achteraf een melding bleek (GC-034). */
 export interface Contactmoment {
   readonly id: string;
@@ -74,6 +85,10 @@ export interface Zaakopslag {
   voegMeldingToe(melding: NieuweMelding): Promise<void>;
   /** De persoon stemt in met berichten via het portaal (B-007 art. 2:8; ADR-0028). */
   voegInstemmingToe(persoon: string, tijdstip: string): Promise<void>;
+  /** Heeft de persoon ooit ingestemd met berichten via het portaal (B-007 art. 2:8)? */
+  heeftInstemming(persoon: string): Promise<boolean>;
+  /** Een bericht in het portaal, zoals het toegankelijk werd (R-021; ADR-0031). */
+  voegBerichtToe(bericht: NieuwBericht): Promise<void>;
   /** Het BSN van een persoon, of null (een persoon zonder BSN). */
   bsnVan(persoon: string): Promise<Bsn | null>;
   voegContactmomentToe(contactmoment: Contactmoment): Promise<void>;

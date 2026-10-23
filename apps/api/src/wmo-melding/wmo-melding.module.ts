@@ -22,6 +22,8 @@ import { WerkvoorraadController } from './adapters/http/werkvoorraad.controller.
 import { DocumentenBekijken, DocumentToevoegen, DocumentVrijgeven } from './application/documenten-consulent.js';
 import { DocumentenVoorDeInwoner } from './application/documenten-inwoner.js';
 import { PersoonlijkPlanIndienen } from './application/persoonlijk-plan.js';
+import { Berichten } from './application/berichten.js';
+import { BerichtOpslag } from './adapters/database/bericht-opslag.js';
 import { EigenGegevensInzien } from './application/eigen-gegevens-inzien.js';
 import { EigenMeldingenBekijken, EigenZaakInzien } from './application/eigen-zaak-inzien.js';
 import { ContactmomentRegistreren, ContactmomentVastleggen } from './application/contactmoment.js';
@@ -76,6 +78,12 @@ const verdeelNaOntvangst = (verdelen: MeldingVerdelen) => async (gemeente: Gemee
       useFactory: (databases: GemeenteDatabases, objectopslag: Objectopslag) =>
         new DocumentenBekijken(new DocumentOpslag(databases), objectopslag),
       inject: [GemeenteDatabases, Objectopslag],
+    },
+    {
+      provide: Berichten,
+      useFactory: (portaal: PortaalOpslag, databases: GemeenteDatabases) =>
+        new Berichten(portaal, new BerichtOpslag(databases), () => nuAlsTijdstip()),
+      inject: [PortaalOpslag, GemeenteDatabases],
     },
     {
       provide: PersoonlijkPlanIndienen,

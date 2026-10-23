@@ -396,6 +396,66 @@ describe('mijn zaken (P3)', () => {
     expect(screen.getByLabelText('Kies uw plan').getAttribute('aria-invalid')).toBe('true');
   });
 
+  it('berichten: de ontvangstbevestiging als bericht, en het bericht zelf met de datums (R-021, GC-051)', async () => {
+    window.history.replaceState({}, '', '/berichten');
+    routes['GET /api/portaal/berichten'] = () => ({
+      status: 200,
+      lichaam: [
+        { id: 'B-M-1', melding: 'M-1', soort: 'ontvangstbevestiging', toegankelijkOp: '2026-11-20T13:00:00.000Z' },
+      ],
+    });
+    routes['GET /api/portaal/kennisgeving'] = () => ({ status: 200, lichaam: { adres: null, wilKennisgeving: true } });
+    render(<App />);
+
+    const link = await screen.findByRole('link', { name: 'Ontvangstbevestiging van 20 november 2026' });
+    expect(link.getAttribute('href')).toBe('/berichten/B-M-1');
+    cleanup();
+
+    window.history.replaceState({}, '', '/berichten/B-M-1');
+    routes['GET /api/portaal/berichten/B-M-1'] = () => ({
+      status: 200,
+      lichaam: {
+        id: 'B-M-1',
+        melding: 'M-1',
+        soort: 'ontvangstbevestiging',
+        toegankelijkOp: '2026-11-20T13:00:00.000Z',
+        inhoud: {
+          meldingsdatum: '2026-11-20',
+          onderzoek: { einddatum: '2027-01-04', uitleg: 'Onderzoek uitleg.' },
+          persoonlijkPlan: { totEnMet: '2026-11-27', uitleg: 'Plan uitleg.' },
+          cliëntondersteuning: { uitleg: 'Ondersteuning uitleg.' },
+        },
+      },
+    });
+    render(<App />);
+
+    expect(await screen.findByRole('heading', { level: 1, name: 'Uw melding is ontvangen' })).toBeTruthy();
+    expect(screen.getByText('4 januari 2027')).toBeTruthy();
+    expect(screen.getByText('27 november 2026')).toBeTruthy();
+  });
+
+  it('kennisgeving per e-mail: opslaan met de CSRF-header; aanmelden zonder geldig adres geeft een foutmelding', async () => {
+    window.history.replaceState({}, '', '/berichten');
+    routes['GET /api/portaal/berichten'] = () => ({ status: 200, lichaam: [] });
+    routes['GET /api/portaal/kennisgeving'] = () => ({ status: 200, lichaam: { adres: null, wilKennisgeving: true } });
+    let antwoord = { status: 422 } as { status: number; lichaam?: unknown };
+    routes['PUT /api/portaal/kennisgeving'] = () => antwoord;
+    render(<App />);
+    await screen.findByText('Er zijn nog geen berichten.');
+
+    fireEvent.click(await screen.findByRole('button', { name: 'Opslaan' }));
+    expect(await screen.findByText('Vul een geldig e-mailadres in, of vink de e-mail uit.')).toBeTruthy();
+
+    antwoord = { status: 200, lichaam: { adres: 'sam.jansen@example.org', wilKennisgeving: true } };
+    fireEvent.change(screen.getByLabelText('Uw e-mailadres'), { target: { value: 'sam.jansen@example.org' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Opslaan' }));
+
+    expect((await screen.findByRole('status')).textContent).toBe('Uw voorkeur is opgeslagen.');
+    const put = verzoeken.filter((v) => v.methode === 'PUT').at(-1);
+    expect(put?.headers.get('X-Werkplek')).toBe('1');
+    expect(JSON.parse(put?.lichaam ?? '')).toEqual({ adres: 'sam.jansen@example.org', wilKennisgeving: true });
+  });
+
   it('nog geen gedeelde documenten: een zin, geen lijst', async () => {
     window.history.replaceState({}, '', '/meldingen/M-1');
     routes['GET /api/portaal/meldingen/M-1'] = () => ({

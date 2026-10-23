@@ -594,3 +594,31 @@ zaak volgen`). Wie nog geen persoon is, krijgt een lege lijst zonder auditregel.
   `POST /portaal/meldingen/:id/persoonlijk-plan` in `portaal.controller.ts`; het scherm in
   `apps/portaal/src/ZaakScherm.tsx`
 
+## R-021 Berichten en de kennisgeving (voorlopig)
+
+- Bron: alleen elektronisch als de inwoner uitdrukkelijk liet weten zo bereikbaar te zijn: B-007 art. 2:8
+  [F]. Een bericht in het portaal geldt als verzonden zodra het toegankelijk wordt (art. 2:19 onder b), en
+  de gemeente moet kunnen bewijzen wanneer (art. 2:25) [F]. Binnen 48 uur een elektronische kennisgeving,
+  tenzij de inwoner liet weten die niet te willen (art. 2:10 lid 1) [F]. Het portaal als officieel kanaal,
+  de e-mail als kennisgeving: eigen productregel [P] R-VB1. Opslag en versturen: ADR-0031.
+- Geldig: vanaf 2026-10-23; productregel op wettelijke grondslag.
+- Regel:
+  - Meldt een inwoner voor zichzelf en stemde hij (nu of eerder) in met berichten via het portaal, dan
+    ontstaat de ontvangstbevestiging als bericht: een momentopname, toegankelijk op het moment van ontvangst,
+    zonder de hulpvraag. Hoort bij de handeling `melding indienen`; geen eigen auditregel.
+  - De inwoner ziet alleen de eigen berichten, met doel `eigen zaak volgen` en een auditregel `raadplegen`
+    per bericht; een bericht van een ander: `404` met `raadplegen geweigerd`.
+  - De inwoner geeft een e-mailadres op voor de kennisgeving en kan zich afmelden; elke keuze is een rij,
+    de laatste telt. Een kennisgeving willen zonder geldig adres: `422`. Zonder keuze geldt de wettelijke
+    standaard (wel een kennisgeving), die zonder adres niet te versturen is. Het adres komt nooit in de
+    audit, een log of een foutmelding.
+  - De kennisgeving zelf (binnen 48 klokuren een e-mail zonder gegevens over de zaak) volgt in B3b.
+- Open vragen:
+  - [Q] Een bericht bij melden namens een ander of bij registreren als melding (R-019); post als de inwoner
+    niet instemde (art. 2:8).
+  - [Q] De berichtenbox van MijnOverheid (art. 2:19 onder c, art. 2:10 lid 3); de aangekondigde wijziging
+    van art. 2:10 per 2027-01-01.
+- Golden cases: GC-051 (verwachting 1; de case blijft in `wacht-op-plan/` tot ook verwachting 2 gebouwd is)
+- Code: `apps/api/src/wmo-melding/domain/bericht.ts`; de use case `berichten.ts`; het bericht ontstaat in
+  `melding-indienen.ts`; de routes in `portaal.controller.ts`; migratie `0016-bericht.ts`
+

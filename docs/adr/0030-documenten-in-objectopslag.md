@@ -102,7 +102,7 @@ false`, grenzen aan geheugen en CPU, en een NetworkPolicy: alleen de API mag bij
   te controleren is.
 - **Back-up en herstel:** de back-up van een gemeente neemt de bucket mee, met alle versies. Herstel zet de
   database terug en vult ontbrekende objecten aan, maar verwijdert niets; de audittrail groeit alleen
-  (LES-0009).
+  (LES-0009). _Bijgesteld in D4-2b: zie "Bij het bouwen (D4-2b)"._
 - **De proef** (D4-1, vóór de rest) toetst: Vlietdorp kan niet bij Heuvelstad; de app-sleutel kan geen
   versie verwijderen of een lock opheffen; een delete-marker laat de vastgelegde versie leesbaar; TLS met
   verificatie; zonder configuratie geen toegang; het geheugengebruik in kind.
@@ -177,6 +177,20 @@ Wat de configuratie daarom moet regelen [F]:
   art. 5.3.4); de lock telt vanaf het opslaan, dus nooit langer dan de wet vraagt. De [Q] over vernietigen
   blijft. [P]
 - **Client** `@aws-sdk/client-s3` 3.1155.0: de nieuwste die de wachttijd van één dag haalt (ADR-0009). [F]
+
+## Bij het bouwen (D4-2b, 2026-10-23)
+
+- **Een object terugzetten geeft altijd een nieuwe versie-ID**, ook met dezelfde sleutel en inhoud; een
+  opgegeven versie-ID negeert de opslag (getoetst tegen SeaweedFS 4.48) [F]. Objecten terugzetten bij een
+  herstel breekt dus de verwijzingen in de database.
+- **Daarom zet herstel alleen de database terug** (besloten in plan D4-2b, 2026-10-23). Objecten worden
+  nooit verwijderd (Object Lock), dus elke verwijzing uit een oudere back-up blijft kloppen.
+  `oefen-herstel.sh` toetst dat met een echt object: na het herstel is het document terug, de inhoud is op
+  te halen met dezelfde versie en hetzelfde SHA-256, en de opslag verloor niets. [F]
+- [Q] **Het volume van de objectopslag kwijt** (dreigingsmodel documenten, DOC8): geen herstel. Een
+  back-up op volumeniveau met de gereedschappen van SeaweedFS is een eigen stap.
+- De testgegevens van de axe-run van het portaal hebben een document-rij zonder object; de check volgt die
+  link niet. Alleen in testgegevens. [P]
 
 ## Bronnen
 

@@ -1,8 +1,8 @@
 # Dreigingsmodel: documenten bij een melding
 
 Bouwstap D4 (R-018; ADR-0030). Een consulent voegt een document toe (offerte, medisch advies), de inhoud
-staat in de objectopslag per gemeente, de gegevens in de gemeentedatabase. Vrijgeven aan de inwoner en het
-portaal volgen in D4-2b. Alleen synthetische data.
+staat in de objectopslag per gemeente, de gegevens in de gemeentedatabase. De consulent geeft het vrij; de
+cliënt haalt het op in het portaal. Alleen synthetische data.
 
 ## Wat er beschermd wordt
 

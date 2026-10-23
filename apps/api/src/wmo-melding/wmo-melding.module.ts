@@ -18,6 +18,7 @@ import { PortaalController } from './adapters/http/portaal.controller.js';
 import { VerslagController } from './adapters/http/verslag.controller.js';
 import { WerkvoorraadController } from './adapters/http/werkvoorraad.controller.js';
 import { DocumentenBekijken, DocumentToevoegen, DocumentVrijgeven } from './application/documenten-consulent.js';
+import { DocumentenVoorDeInwoner } from './application/documenten-inwoner.js';
 import { EigenGegevensInzien } from './application/eigen-gegevens-inzien.js';
 import { EigenMeldingenBekijken, EigenZaakInzien } from './application/eigen-zaak-inzien.js';
 import { MeldingIndienen } from './application/melding-indienen.js';
@@ -51,6 +52,12 @@ import { WerkvoorraadBekijken } from './application/werkvoorraad-bekijken.js';
       useFactory: (databases: GemeenteDatabases, objectopslag: Objectopslag) =>
         new DocumentenBekijken(new DocumentOpslag(databases), objectopslag),
       inject: [GemeenteDatabases, Objectopslag],
+    },
+    {
+      provide: DocumentenVoorDeInwoner,
+      useFactory: (portaal: PortaalOpslag, databases: GemeenteDatabases, objectopslag: Objectopslag) =>
+        new DocumentenVoorDeInwoner(portaal, new DocumentOpslag(databases), objectopslag),
+      inject: [PortaalOpslag, GemeenteDatabases, Objectopslag],
     },
     {
       provide: DocumentVrijgeven,

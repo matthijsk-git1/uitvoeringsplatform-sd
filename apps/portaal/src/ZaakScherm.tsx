@@ -2,8 +2,8 @@ import { Heading } from '@nl-design-system-candidate/heading-react/css';
 import { Link } from '@nl-design-system-candidate/link-react/css';
 import { Paragraph } from '@nl-design-system-candidate/paragraph-react/css';
 import { useEffect, useState } from 'react';
-import { type EigenZaak, haalEigenZaak } from './bff';
-import { datum } from './opmaak';
+import { documentUrl, type EigenDocument, type EigenZaak, haalEigenDocumenten, haalEigenZaak } from './bff';
+import { datum, dagVan } from './opmaak';
 
 // Eén eigen melding (P3): alleen voor de cliënt; anders zegt de API 404 en schrijft een auditregel
 // (R-007). Het portaal maakt geen onderscheid tussen "bestaat niet" en "niet van u".
@@ -64,8 +64,62 @@ export function ZaakScherm({ id }: { id: string }) {
           ) : (
             <Paragraph>Er is nog geen verslag.</Paragraph>
           )}
+          <Documenten id={stand.zaak.id} />
         </>
       )}
     </>
+  );
+}
+
+// R-018: alleen wat de consulent met de inwoner deelde. Ophalen gaat als bijlage (de API zet
+// Content-Disposition); de browser slaat het op en toont het niet in het portaal.
+const SOORT: Record<EigenDocument['soort'], string> = {
+  'medisch advies': 'Medisch advies',
+  offerte: 'Offerte',
+  'persoonlijk plan': 'Persoonlijk plan',
+  overig: 'Document',
+};
+const TYPE: Record<EigenDocument['mediatype'], string> = {
+  'application/pdf': 'PDF',
+  'image/jpeg': 'JPEG',
+  'image/png': 'PNG',
+};
+const grootte = (bytes: number) => `${Math.max(1, Math.round(bytes / 1024))} kB`;
+
+function Documenten({ id }: { id: string }) {
+  const [documenten, zetDocumenten] = useState<EigenDocument[] | 'laden' | 'fout'>('laden');
+
+  useEffect(() => {
+    haalEigenDocumenten(id).then(
+      (lijst) => zetDocumenten(lijst ?? 'fout'),
+      () => zetDocumenten('fout'),
+    );
+  }, [id]);
+
+  return (
+    <section aria-labelledby="documenten">
+      <Heading level={2} id="documenten">
+        Documenten
+      </Heading>
+      {documenten === 'laden' && <Paragraph>Bezig met laden…</Paragraph>}
+      {documenten === 'fout' && (
+        <Paragraph role="alert">De documenten konden niet worden opgehaald. Probeer het later opnieuw.</Paragraph>
+      )}
+      {Array.isArray(documenten) && documenten.length === 0 && (
+        <Paragraph>Er zijn nog geen documenten met u gedeeld.</Paragraph>
+      )}
+      {Array.isArray(documenten) && documenten.length > 0 && (
+        <ul>
+          {documenten.map((d) => (
+            <li key={d.id}>
+              <Link href={documentUrl(id, d.id)}>
+                {SOORT[d.soort]}: {d.onderwerp}
+              </Link>{' '}
+              ({TYPE[d.mediatype]}, {grootte(d.grootte)}, gedeeld op {dagVan(d.gedeeldOp)})
+            </li>
+          ))}
+        </ul>
+      )}
+    </section>
   );
 }

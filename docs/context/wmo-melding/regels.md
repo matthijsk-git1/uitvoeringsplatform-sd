@@ -528,7 +528,12 @@ zaak volgen`). Wie nog geen persoon is, krijgt een lege lijst zonder auditregel.
   - [Q] Vrijgeven intrekken; het formele inzageverzoek (B-001 art. 5.3.2), dat nooit met `404` mag.
   - [Q] De bewaartermijn en vernietigen (B-001 art. 5.3.4; B-021).
   - [Q] De herkomst bij een onderwerp in het verslag laten verwijzen naar een document (GC-067).
-- Golden cases: GC-067 (GC-068 in D4-2b)
+  - In het portaal ziet alleen de cliënt de vrijgegeven documenten, met doel `eigen zaak volgen` en een
+    auditregel `raadplegen` per document; zonder herkomst of wie het toevoegde. Niet vrijgegeven of niet
+    de cliënt: `404` met `raadplegen geweigerd` op het document (GC-068). Dat is een keuze voor het portaal,
+    geen weigering van het wettelijke inzagerecht.
+- Golden cases: GC-067, GC-068
 - Code: `apps/api/src/wmo-melding/domain/document.ts`; de use cases in `documenten-consulent.ts`; de routes
-  in `documenten.controller.ts`; migratie `0014-document.ts`; de inhoud in `apps/api/src/objectopslag/`
+  in `documenten.controller.ts`; voor de inwoner `documenten-inwoner.ts` en de routes in
+  `portaal.controller.ts`; migratie `0014-document.ts`; de inhoud in `apps/api/src/objectopslag/`
 

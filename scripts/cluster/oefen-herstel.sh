@@ -9,6 +9,9 @@
 #     de back-up en een voor het herstel (security.md: append-only), en een auditregel die sinds
 #     de back-up is veranderd, gemeld wordt;
 #   - de app-rol van de gemeente weer bij de tabellen kan en auditregels kan schrijven;
+#   - een document bij het merkteken terug is en de inhoud ervan nog op te halen is, met dezelfde versie
+#     en hetzelfde SHA-256, en dat de objectopslag niets verloor (ADR-0030: herstel zet alleen de database
+#     terug; objecten worden nooit verwijderd);
 #   - de andere gemeenten niets gemerkt hebben.
 # Meldt hoe lang het herstel duurde. Gebruik: bash scripts/cluster/oefen-herstel.sh [gemeente]
 set -euo pipefail
@@ -37,6 +40,29 @@ stand() { # meldingen, auditregels en hoogste audit-ID van de gemeente
   sql "gemeente_$gemeente" "select (select count(*) from melding) || ' ' || (select count(*) from audit) || ' ' || (select coalesce(max(id), 0) from audit)"
 }
 telling() { sql "gemeente_$gemeente" "select count(*) from $1"; }
+in_api() { # JavaScript in de pod van de API: de eigen module en de eigen sleutel van de gemeente (ADR-0030)
+  k -n "$NS" exec deploy/api -c api -- /nodejs/bin/node --input-type=module -e "$1" "$gemeente" "${@:2}"
+}
+opslag_js="const { Objectopslag } = await import('/app/dist/objectopslag/objectopslag.js');
+  const { leesObjectopslagConfiguratie } = await import('/app/dist/objectopslag/configuratie.js');
+  const opslag = new Objectopslag(leesObjectopslagConfiguratie(process.env, process.env.GEMEENTEN.split(',')));
+  const gemeente = process.argv[1];"
+versies() { # het aantal versies en delete-markers in de bucket van de gemeente
+  in_api "$opslag_js
+    const { ListObjectVersionsCommand } = await import('@aws-sdk/client-s3');
+    const { maakS3Client } = await import('/app/dist/objectopslag/s3-client.js');
+    const { bucketVan } = await import('/app/dist/objectopslag/configuratie.js');
+    const g = leesObjectopslagConfiguratie(process.env, process.env.GEMEENTEN.split(',')).gemeenten.find((x) => x.gemeente === gemeente);
+    const c = maakS3Client(process.env.OBJECTOPSLAG_URL, g.sleutel, g.geheim);
+    let aantal = 0, marker, versie;
+    do {
+      const r = await c.send(new ListObjectVersionsCommand({ Bucket: bucketVan(gemeente), KeyMarker: marker, VersionIdMarker: versie }));
+      aantal += (r.Versions ?? []).length + (r.DeleteMarkers ?? []).length;
+      marker = r.NextKeyMarker; versie = r.NextVersionIdMarker;
+      if (!r.IsTruncated) break;
+    } while (true);
+    console.log(aantal); c.destroy(); opslag.sluit();"
+}
 
 echo "== Merkteken $merkteken in gemeente_$gemeente"
 # Een synthetische persoon zonder BSN (R-006, koppelgrond zonder BSN), met een eigen herkomst.
@@ -46,6 +72,16 @@ sql "gemeente_$gemeente" "insert into herkomst (id, soort) values ('$merkteken-H
     values ('$merkteken', current_date, null, 'nieuw', 'standaard');
   insert into betrokkenheid (melding, persoon, rol, koppelgrond, koppelherkomst)
     values ('$merkteken', '$merkteken-P', 'cliënt', 'zonder BSN', '$merkteken-H')" >/dev/null
+# Een document met een echt object in de objectopslag, bewaard zoals de API het doet.
+set -- $(in_api "$opslag_js
+  const b = await opslag.bewaar(gemeente, new TextEncoder().encode('%PDF-1.7 oefen-herstel ' + Date.now()), 'application/pdf');
+  console.log([b.sleutel, b.versie, b.sha256, b.grootte].join(' ')); opslag.sluit();")
+[ "$#" = 4 ] || fout "geen object in de objectopslag gezet"
+object_sleutel=$1 object_versie=$2 object_sha=$3 object_grootte=$4
+sql "gemeente_$gemeente" "insert into document (id, melding, soort, herkomst, onderwerp, mediatype, grootte, sha256,
+    objectsleutel, objectversie, toegevoegd_door, toegevoegd_op)
+  values ('$merkteken-D', '$merkteken', 'overig', 'consulent', 'oefen-herstel', 'application/pdf', $object_grootte,
+    '$object_sha', '$object_sleutel', '$object_versie', 'oefen-herstel', now())" >/dev/null
 meldingen_voor=$(telling melding)
 betrokkenheden_voor=$(telling betrokkenheid)
 anderen_voor=$(tellingen | grep -v "^$gemeente " || true)
@@ -68,6 +104,8 @@ sql "gemeente_$gemeente" "truncate melding cascade" >/dev/null
 [ "$(telling melding)" = 0 ] || fout "meldingen niet weg"
 [ "$(telling betrokkenheid)" = 0 ] || fout "betrokkenheden niet weg"
 voor_herstel=$(stand)
+[ "$(telling document)" = 0 ] || fout "documenten niet weg"
+versies_voor=$(versies)
 
 echo "== Een kapotte back-up terugzetten"
 kapot="$bestand.kapot"
@@ -110,6 +148,14 @@ als_app "insert into audit (gemeente, actor, handeling, objecttype, object_id, d
   values ('$gemeente', 'oefen-herstel', 'raadplegen', 'melding', '$merkteken', 'oefening na het herstel')" >/dev/null ||
   fout "app_$gemeente kan na herstel geen auditregel schrijven"
 echo "   ok: app_$gemeente kan weer bij de meldingen en schrijft auditregels"
+rij=$(sql "gemeente_$gemeente" "select objectsleutel || ' ' || objectversie || ' ' || sha256 from document where id = '$merkteken-D'")
+[ "$rij" = "$object_sleutel $object_versie $object_sha" ] || fout "het document van het merkteken is niet terug, of anders"
+in_api "$opslag_js
+  await opslag.haal(gemeente, { sleutel: process.argv[2], versie: process.argv[3], sha256: process.argv[4] });
+  opslag.sluit();" "$object_sleutel" "$object_versie" "$object_sha" >/dev/null ||
+  fout "de inhoud van het document is na het herstel niet op te halen met de versie en het SHA-256 uit de database"
+[ "$(versies)" = "$versies_voor" ] || fout "de objectopslag veranderde door het herstel: $versies_voor -> $(versies) versies"
+echo "   ok: het document is terug, de inhoud is op te halen met dezelfde versie en hetzelfde SHA-256, de objectopslag verloor niets"
 anderen_na=$(tellingen | grep -v "^$gemeente " || true)
 [ "$anderen_voor" = "$anderen_na" ] || fout "andere gemeenten veranderd:
 voor:
@@ -118,8 +164,10 @@ na:
 $anderen_na"
 echo "   ok: andere gemeenten ongemoeid"
 
-# De auditregels van de oefening blijven staan (append-only); alleen het merkteken gaat weg.
-sql "gemeente_$gemeente" "delete from betrokkenheid where melding = '$merkteken';
+# De auditregels van de oefening blijven staan (append-only); alleen het merkteken gaat weg. Het object
+# blijft in de objectopslag: Object Lock (ADR-0030).
+sql "gemeente_$gemeente" "delete from document where melding = '$merkteken';
+  delete from betrokkenheid where melding = '$merkteken';
   delete from toewijzing where melding = '$merkteken';
   delete from signaal where melding = '$merkteken';
   delete from melding where id = '$merkteken';

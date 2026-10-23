@@ -63,6 +63,14 @@ const correctieSchema = z.object({
   uitleg: z.string().nullable(),
   nieuweVersie: z.number().int().nullable(),
 });
+const eigenDocumentSchema = z.object({
+  id: z.string(),
+  soort: z.enum(['medisch advies', 'offerte', 'persoonlijk plan', 'overig']),
+  onderwerp: z.string(),
+  mediatype: z.enum(['application/pdf', 'image/jpeg', 'image/png']),
+  grootte: z.number().int(),
+  gedeeldOp: z.string(),
+});
 const eigenVerslagSchema = z.object({
   melding: z.string(),
   verslag: z.string(),
@@ -92,6 +100,7 @@ export type EigenVerslag = z.infer<typeof eigenVerslagSchema>;
 export type Reactie = z.infer<typeof reactieSchema>;
 export type CorrectieInHetVerslag = z.infer<typeof correctieInHetVerslagSchema>;
 export type Correctie = z.infer<typeof correctieSchema>;
+export type EigenDocument = z.infer<typeof eigenDocumentSchema>;
 
 export class BffFout extends Error {
   constructor(readonly status: number) {
@@ -198,6 +207,17 @@ export async function haalCorrectie(id: string, correctie: string): Promise<Corr
   if (antwoord.status === 404) return undefined;
   return json(antwoord, correctieSchema);
 }
+
+/** De documenten die de consulent met de inwoner deelde (R-018); undefined als de melding niet van jou is (404). */
+export async function haalEigenDocumenten(id: string): Promise<EigenDocument[] | undefined> {
+  const antwoord = await fetch(`/api/portaal/meldingen/${encodeURIComponent(id)}/documenten`);
+  if (antwoord.status === 404) return undefined;
+  return json(antwoord, z.array(eigenDocumentSchema));
+}
+
+/** Waar de browser een gedeeld document ophaalt; de API stuurt het als bijlage. */
+export const documentUrl = (melding: string, document: string): string =>
+  `/api/portaal/meldingen/${encodeURIComponent(melding)}/documenten/${encodeURIComponent(document)}`;
 
 export async function logUit(): Promise<string> {
   const antwoord = await fetch('/auth/uitloggen', { method: 'POST', headers: CSRF });

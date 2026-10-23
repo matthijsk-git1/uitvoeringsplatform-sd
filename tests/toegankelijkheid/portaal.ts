@@ -110,6 +110,9 @@ try {
   await pagina.reload();
   await pagina.getByRole('link', { name: 'Offerte: traplift' }).waitFor();
   await controleer(pagina, 'een eigen melding met een verslag en een gedeeld document');
+  await pagina.getByRole('button', { name: 'Plan versturen' }).click();
+  await pagina.getByText('Kies eerst een bestand.').waitFor();
+  await controleer(pagina, 'een eigen melding, persoonlijk plan zonder bestand');
   await pagina.getByRole('link', { name: 'Bekijk het verslag van het onderzoek' }).click();
   await pagina.getByRole('heading', { name: 'Verslag van het onderzoek' }).waitFor();
   await controleer(pagina, 'het verslag');

@@ -17,6 +17,7 @@ import { parseGemeente } from '../../../gemeente/gemeente.js';
 import { EigenGegevensInzien, GeenGegevensInDeBrp } from '../../application/eigen-gegevens-inzien.js';
 import { CorrectieInzien, CorrectieVragen } from '../../application/correctie-vragen.js';
 import { DocumentenVoorDeInwoner } from '../../application/documenten-inwoner.js';
+import { PersoonlijkPlanIndienen } from '../../application/persoonlijk-plan.js';
 import { EigenVerslagInzien } from '../../application/eigen-verslag-inzien.js';
 import { VerslagReageren } from '../../application/verslag-reageren.js';
 import { EigenMeldingenBekijken, EigenZaakInzien } from '../../application/eigen-zaak-inzien.js';
@@ -103,6 +104,15 @@ const documenten = {
   },
 };
 
+const plannen: { id: string; grootte: number }[] = [];
+const plan = {
+  indienen: async (_inwoner: Inwoner, id: string, inhoud: Uint8Array) => {
+    if (id !== 'M-1') throw new MeldingNietGevonden();
+    plannen.push({ id, grootte: inhoud.byteLength });
+    return { melding: 'M-1', document: 'DOC-1', ontvangenOp: '2026-12-01T09:00:00.000Z' };
+  },
+};
+
 const gevraagd: Inwoner[] = [];
 const meldingen = {
   bekijk: async (inwoner: Inwoner) => {
@@ -130,6 +140,7 @@ const gegevens = {
     { provide: CorrectieVragen, useValue: correctieVragen },
     { provide: CorrectieInzien, useValue: correctieInzien },
     { provide: DocumentenVoorDeInwoner, useValue: documenten },
+    { provide: PersoonlijkPlanIndienen, useValue: plan },
   ],
 })
 class PortaalTestModule {}
@@ -189,6 +200,12 @@ const reageer = async (id: string, body: string, token?: string) =>
   });
 const vraagCorrectie = async (id: string, body: string, token?: string) =>
   fetch(`${basis}/portaal/meldingen/${id}/verslag/correcties`, {
+    method: 'POST',
+    headers: { 'content-type': 'application/json', ...(token ? { authorization: `Bearer ${token}` } : {}) },
+    body,
+  });
+const stuurPlan = async (id: string, body: string, token?: string) =>
+  fetch(`${basis}/portaal/meldingen/${id}/persoonlijk-plan`, {
     method: 'POST',
     headers: { 'content-type': 'application/json', ...(token ? { authorization: `Bearer ${token}` } : {}) },
     body,
@@ -280,6 +297,7 @@ describe('routes van het portaal (ADR-0025)', () => {
     expect((await get('/portaal/meldingen/M-1/verslag/correcties/CV-1', token)).status).toBe(403);
     expect((await get('/portaal/meldingen/M-1/documenten', token)).status).toBe(403);
     expect((await get('/portaal/meldingen/M-1/documenten/DOC-1', token)).status).toBe(403);
+    expect((await stuurPlan('M-1', JSON.stringify({ inhoud: 'JVBERi0=' }), token)).status).toBe(403);
     expect((await get('/portaal/meldingen', token)).status).toBe(403);
     expect((await get('/portaal/mijn-gegevens', token)).status).toBe(403);
     expect(ingediend).toEqual([]);
@@ -336,6 +354,17 @@ describe('routes van het portaal (ADR-0025)', () => {
     expect((await get('/portaal/meldingen/M-1/documenten/DOC-2', token)).status).toBe(404);
     expect((await get('/portaal/meldingen/M-1/documenten/DOC_1%27', token)).status).toBe(400);
     expect((await get('/portaal/meldingen/M-1/documenten')).status).toBe(401);
+  });
+
+  it('POST /portaal/meldingen/:id/persoonlijk-plan: 201, 404, 400 bij geen base64 of een onbekend veld, 401 zonder token (R-020)', async () => {
+    const token = await inwonerToken();
+
+    expect((await stuurPlan('M-1', JSON.stringify({ inhoud: 'JVBERi0=' }), token)).status).toBe(201);
+    expect((await stuurPlan('M-9', JSON.stringify({ inhoud: 'JVBERi0=' }), token)).status).toBe(404);
+    expect((await stuurPlan('M-1', JSON.stringify({ inhoud: 'geen base64!' }), token)).status).toBe(400);
+    expect((await stuurPlan('M-1', JSON.stringify({ inhoud: 'JVBERi0=', naam: 'plan.pdf' }), token)).status).toBe(400);
+    expect((await stuurPlan('M-1', JSON.stringify({ inhoud: 'JVBERi0=' }))).status).toBe(401);
+    expect(plannen.at(-1)).toEqual({ id: 'M-1', grootte: 5 });
   });
 
   it('GET /portaal/meldingen/:id/verslag: 200 voor de cliënt, 404 anders, 400 bij een ongeldig ID (ADR-0028)', async () => {

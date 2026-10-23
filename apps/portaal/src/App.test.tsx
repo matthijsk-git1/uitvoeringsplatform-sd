@@ -282,6 +282,7 @@ describe('mijn zaken (P3)', () => {
         hulpvraag: 'Synthetische hulpvraag',
         verslagVerstrekt: false,
         aanvragenMogelijk: { mogelijk: false, reden: null },
+        persoonlijkPlan: { totEnMet: '2026-10-27', ontvangen: [] },
       },
     });
     render(<App />);
@@ -305,6 +306,7 @@ describe('mijn zaken (P3)', () => {
         hulpvraag: null,
         verslagVerstrekt: false,
         aanvragenMogelijk: { mogelijk: false, reden: null },
+        persoonlijkPlan: { totEnMet: '2026-10-27', ontvangen: [] },
       },
     });
     routes['GET /api/portaal/meldingen/M-1/documenten'] = () => ({
@@ -327,6 +329,73 @@ describe('mijn zaken (P3)', () => {
     expect(link.parentElement?.textContent).toContain('(PDF, 120 kB, gedeeld op 30 oktober 2026)');
   });
 
+  it('persoonlijk plan: de datum, wat al binnen is, en indienen met de CSRF-header (R-020, R-VB3)', async () => {
+    window.history.replaceState({}, '', '/meldingen/M-1');
+    routes['GET /api/portaal/meldingen/M-1'] = () => ({
+      status: 200,
+      lichaam: {
+        id: 'M-1',
+        meldingsdatum: '2026-11-20',
+        status: 'in behandeling',
+        onderzoekstermijn: { einddatum: '2027-01-04', uitleg: 'x' },
+        hulpvraag: null,
+        verslagVerstrekt: false,
+        aanvragenMogelijk: { mogelijk: false, reden: null },
+        persoonlijkPlan: { totEnMet: '2026-11-27', ontvangen: [] },
+      },
+    });
+    routes['POST /api/portaal/meldingen/M-1/persoonlijk-plan'] = () => ({
+      status: 201,
+      lichaam: { melding: 'M-1', document: 'DOC-1', ontvangenOp: '2026-12-01T09:00:00.000Z' },
+    });
+    render(<App />);
+
+    expect(
+      await screen.findByText(/in elk geval tot en met 27 november 2026; ook daarna nemen we uw plan aan/),
+    ).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: 'Plan versturen' }));
+    expect(screen.getByText('Kies eerst een bestand.')).toBeTruthy();
+
+    const veld = screen.getByLabelText('Kies uw plan');
+    const bestand = new File(['%PDF-1.7 synthetisch'], 'plan.pdf', { type: 'application/pdf' });
+    fireEvent.change(veld, { target: { files: [bestand] } });
+    fireEvent.click(screen.getByRole('button', { name: 'Plan versturen' }));
+
+    expect((await screen.findByRole('status')).textContent).toBe('Uw persoonlijk plan is verstuurd.');
+    expect(screen.getByText('Uw persoonlijk plan is ontvangen op 1 december 2026.')).toBeTruthy();
+    const post = verzoeken.find((v) => v.methode === 'POST');
+    expect(post?.headers.get('X-Werkplek')).toBe('1');
+    expect(JSON.parse(post?.lichaam ?? '')).toEqual({ inhoud: btoa('%PDF-1.7 synthetisch') });
+  });
+
+  it('persoonlijk plan: een bestand van het verkeerde type geeft een foutmelding bij het veld', async () => {
+    window.history.replaceState({}, '', '/meldingen/M-1');
+    routes['GET /api/portaal/meldingen/M-1'] = () => ({
+      status: 200,
+      lichaam: {
+        id: 'M-1',
+        meldingsdatum: '2026-11-20',
+        status: 'nieuw',
+        onderzoekstermijn: { einddatum: '2027-01-04', uitleg: 'x' },
+        hulpvraag: null,
+        verslagVerstrekt: false,
+        aanvragenMogelijk: { mogelijk: false, reden: null },
+        persoonlijkPlan: { totEnMet: '2026-11-27', ontvangen: [] },
+      },
+    });
+    routes['POST /api/portaal/meldingen/M-1/persoonlijk-plan'] = () => ({ status: 422 });
+    render(<App />);
+    await screen.findByRole('button', { name: 'Plan versturen' });
+
+    fireEvent.change(screen.getByLabelText('Kies uw plan'), {
+      target: { files: [new File(['MZ'], 'plan.exe', { type: 'application/octet-stream' })] },
+    });
+    fireEvent.click(screen.getByRole('button', { name: 'Plan versturen' }));
+
+    expect(await screen.findByText('Alleen PDF, JPEG of PNG, hoogstens 5 MB.')).toBeTruthy();
+    expect(screen.getByLabelText('Kies uw plan').getAttribute('aria-invalid')).toBe('true');
+  });
+
   it('nog geen gedeelde documenten: een zin, geen lijst', async () => {
     window.history.replaceState({}, '', '/meldingen/M-1');
     routes['GET /api/portaal/meldingen/M-1'] = () => ({
@@ -339,6 +408,7 @@ describe('mijn zaken (P3)', () => {
         hulpvraag: null,
         verslagVerstrekt: false,
         aanvragenMogelijk: { mogelijk: false, reden: null },
+        persoonlijkPlan: { totEnMet: '2026-10-27', ontvangen: [] },
       },
     });
     routes['GET /api/portaal/meldingen/M-1/documenten'] = () => ({ status: 200, lichaam: [] });
@@ -359,6 +429,7 @@ describe('mijn zaken (P3)', () => {
         hulpvraag: 'Synthetische hulpvraag',
         verslagVerstrekt: true,
         aanvragenMogelijk: { mogelijk: true, reden: 'onderzoek uitgevoerd' },
+        persoonlijkPlan: { totEnMet: '2026-10-27', ontvangen: [] },
       },
     });
     render(<App />);

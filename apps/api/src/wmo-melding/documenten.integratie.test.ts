@@ -219,3 +219,47 @@ describe('documenten in het portaal (R-018, GC-068)', () => {
     expect((await vraag('GET', portaal())).status).toBe(401);
   });
 });
+
+describe('het persoonlijk plan in het portaal (R-020, GC-037)', () => {
+  const planPad = () => `/portaal/meldingen/${melding}/persoonlijk-plan`;
+
+  it('Sam dient een plan in: 201; het staat bij de melding, en de consulent ziet het in de lijst', async () => {
+    const antwoord = await vraag('POST', planPad(), 'sam', { inhoud: pdf.toString('base64') });
+    expect(antwoord.status).toBe(201);
+    const ontvangen = (await antwoord.json()) as { document: string };
+
+    const zaak = (await (await vraag('GET', `/portaal/meldingen/${melding}`, 'sam')).json()) as {
+      persoonlijkPlan: { totEnMet: string; ontvangen: string[] };
+    };
+    expect(zaak.persoonlijkPlan.ontvangen).toHaveLength(1);
+    const lijst = (await (await vraag('GET', documenten(), 'fatima')).json()) as {
+      id: string;
+      soort: string;
+      herkomst: string;
+      zichtbaarVoorDeInwoner: string;
+    }[];
+    expect(lijst.find((d) => d.id === ontvangen.document)).toMatchObject({
+      soort: 'persoonlijk plan',
+      herkomst: 'inwoner',
+      zichtbaarVoorDeInwoner: 'nee',
+    });
+    const audit = await databases
+      .voor(vlietdorp)
+      .selectFrom('audit')
+      .select(['handeling', 'actortype', 'doel'])
+      .where('object_id', '=', ontvangen.document)
+      .orderBy('id')
+      .limit(1)
+      .execute();
+    expect(audit).toEqual([{ handeling: 'toevoegen', actortype: 'persoon', doel: 'persoonlijk plan indienen' }]);
+  });
+
+  it('Noor is niet de cliënt 404; een consulent 403; geen PDF, JPEG of PNG 422; zonder token 401', async () => {
+    expect((await vraag('POST', planPad(), 'noor', { inhoud: pdf.toString('base64') })).status).toBe(404);
+    expect((await vraag('POST', planPad(), 'fatima', { inhoud: pdf.toString('base64') })).status).toBe(403);
+    expect((await vraag('POST', planPad(), 'sam', { inhoud: Buffer.from('<html>').toString('base64') })).status).toBe(
+      422,
+    );
+    expect((await vraag('POST', planPad(), undefined, { inhoud: pdf.toString('base64') })).status).toBe(401);
+  });
+});

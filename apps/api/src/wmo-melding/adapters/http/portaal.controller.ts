@@ -25,6 +25,7 @@ import {
 } from '../../application/correctie-vragen.js';
 import { type DocumentVoorDeInwoner, DocumentenVoorDeInwoner } from '../../application/documenten-inwoner.js';
 import { type EigenVerslag, EigenVerslagInzien } from '../../application/eigen-verslag-inzien.js';
+import { type PlanOntvangen, PersoonlijkPlanIndienen } from '../../application/persoonlijk-plan.js';
 import {
   type EigenGegevens,
   EigenGegevensInzien,
@@ -82,6 +83,14 @@ const reactieSchema = z.strictObject({
   oplossing: z.string().max(40).optional(),
   aanvraag: z.string().max(40).optional(),
 });
+// Alleen de vorm; het type en de grootte toetst de use case (422 met een auditregel, R-020). De grote body
+// mag alleen op deze route (grote-json.ts).
+const planSchema = z.strictObject({
+  inhoud: z
+    .string()
+    .max(7_000_000)
+    .regex(/^[A-Za-z0-9+/]*={0,2}$/),
+});
 // Alleen de vorm; leeg of te lang toetst de use case (422 met een auditregel, R-017).
 const correctieSchema = z.strictObject({ tekst: z.string().max(4_000).optional() });
 
@@ -121,6 +130,7 @@ export class PortaalController {
     @Inject(CorrectieVragen) private readonly correctieVragen: CorrectieVragen,
     @Inject(CorrectieInzien) private readonly correctieInzien: CorrectieInzien,
     @Inject(DocumentenVoorDeInwoner) private readonly documenten: DocumentenVoorDeInwoner,
+    @Inject(PersoonlijkPlanIndienen) private readonly plan: PersoonlijkPlanIndienen,
   ) {}
 
   /** De eigen gegevens uit de BRP, om vooraf in te vullen; 404 als de BRP het BSN niet kent. */
@@ -281,6 +291,30 @@ export class PortaalController {
       return alsBijlage(
         antwoord,
         await this.documenten.ophalen(alsInwoner(gebruiker), meldingId.data, documentId.data),
+      );
+    } catch (fout) {
+      throw alsHttpFout(fout);
+    }
+  }
+
+  /** Een persoonlijk plan (R-020): alleen de cliënt; nooit geweigerd om de datum (R-VB3); 404 of 422 anders. */
+  @Post('meldingen/:id/persoonlijk-plan')
+  @HttpCode(201)
+  @Rollen('inwoner')
+  async dienPlanIn(
+    @HuidigeGebruiker() gebruiker: Gebruiker,
+    @Param('id') id: unknown,
+    @Body() body: unknown,
+  ): Promise<PlanOntvangen> {
+    const meldingId = meldingIdSchema.safeParse(id);
+    if (!meldingId.success) throw new BadRequestException('Ongeldig melding-ID');
+    const invoer = planSchema.safeParse(body ?? {});
+    if (!invoer.success) throw new BadRequestException('Ongeldig persoonlijk plan');
+    try {
+      return await this.plan.indienen(
+        alsInwoner(gebruiker),
+        meldingId.data,
+        new Uint8Array(Buffer.from(invoer.data.inhoud, 'base64')),
       );
     } catch (fout) {
       throw alsHttpFout(fout);

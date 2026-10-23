@@ -177,7 +177,8 @@ TypeScript strict; geen `any` zonder reden in een commentaar.
   `POST /portaal/meldingen/:id/verslag/correcties` (de cliënt vraagt een correctie, met een taak voor de
   consulent), `GET /portaal/meldingen/:id/verslag/correcties/:correctie` (de afhandeling, R-017), en
   `GET /portaal/meldingen/:id/documenten` en `.../documenten/:doc` (alleen de cliënt, alleen wat is
-  vrijgegeven, de inhoud als bijlage; anders 404, R-018). Bij
+  vrijgegeven, de inhoud als bijlage; anders 404, R-018), en `POST /portaal/meldingen/:id/persoonlijk-plan`
+  (alleen de cliënt; nooit geweigerd om de datum, R-020, R-VB3). Bij
   `POST /portaal/meldingen` optioneel `instemmingPortaal` (Awb 2:8); "mijn zaak" geeft
   `aanvragenMogelijk` (R-016). `GET /ik` ook voor een inwoner, zonder BSN (ADR-0026). Testinwoners `sam` en `noor` (Vlietdorp) en
   `lotte` (Heuvelstad); na een realmwijziging eerst `pnpm infra:down`, want Keycloak importeert een
@@ -213,7 +214,7 @@ TypeScript strict; geen `any` zonder reden in een commentaar.
   Vite-devserver op `localhost:5174` (de redirect-URI van de client `portaal`); zet `/auth` en `/api`
   door naar de BFF van het portaal op `127.0.0.1:3002` (`BFF_PORT`, met `BFF_APP=portaal`).
   Schermen: start, mijn zaken (`/`), melden in drie stappen met de ontvangstbevestiging (`/melden`),
-  één eigen melding (`/meldingen/:id`, met de gedeelde documenten), het verslag met reageren en correctie vragen
+  één eigen melding (`/meldingen/:id`, met het persoonlijk plan en de gedeelde documenten), het verslag met reageren en correctie vragen
   (`/meldingen/:id/verslag`) en één correctieverzoek (`/meldingen/:id/correcties/:correctie`); alleen
   voor zichzelf melden. In het cluster op
   `https://localhost:5174`, met een eigen image en een eigen BFF-Deployment (`bff-portaal`)

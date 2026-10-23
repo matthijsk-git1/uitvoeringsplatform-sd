@@ -80,6 +80,12 @@ export const DOELEN = [
     omschrijving: 'De cliënt reageert op het verslag van het onderzoek: klopt het, eens met de oplossing, aanvragen.',
   },
   {
+    code: 'persoonlijk plan indienen',
+    domein: 'wmo',
+    grondslag: 'B-001, art. 2.3.2 lid 2',
+    omschrijving: 'De cliënt dient een persoonlijk plan in; het wordt nooit geweigerd (R-VB3).',
+  },
+  {
     code: 'contact vastleggen',
     domein: 'wmo',
     // [Q] Geen grondslag gevonden voor een informatievraag met naam; gebouwd met de grondslag als open vraag,

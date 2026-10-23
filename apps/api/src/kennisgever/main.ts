@@ -16,6 +16,22 @@ const databases = new GemeenteDatabases(configuratie);
 const mailer = new SmtpMailer(instellingen.smtp);
 const kennisgever = new Kennisgever(new KennisgevingOpslag(databases), mailer, weergavenaam, instellingen.berichtenUrl);
 
+// Een fout buiten een ronde (zoals een event zonder luisteraar) stopt het proces. Dan eerst in de log wat het
+// was: de soort en de plek, niet de melding zelf, want die kan een adres bevatten.
+for (const soort of ['uncaughtException', 'unhandledRejection'] as const) {
+  process.on(soort, (fout: unknown) => {
+    const f = fout instanceof Error ? fout : undefined;
+    const code = f !== undefined && 'code' in f ? ` (${String(f.code)})` : '';
+    const plek =
+      f?.stack
+        ?.split('\n')
+        .filter((regel) => regel.trimStart().startsWith('at '))
+        .slice(0, 8) ?? [];
+    console.error([`kennisgever: gestopt na ${soort}: ${f?.name ?? typeof fout}${code}`, ...plek].join('\n'));
+    process.exit(1);
+  });
+}
+
 let stoppen = false;
 let wekken: (() => void) | undefined;
 for (const signaal of ['SIGTERM', 'SIGINT'] as const) {

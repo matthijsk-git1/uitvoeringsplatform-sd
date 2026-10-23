@@ -9,6 +9,8 @@ import {
   NotFoundException,
   Param,
   Post,
+  Res,
+  StreamableFile,
   UnprocessableEntityException,
 } from '@nestjs/common';
 import { z } from 'zod';
@@ -21,6 +23,7 @@ import {
   CorrectieVragen,
   type Gevraagd,
 } from '../../application/correctie-vragen.js';
+import { type DocumentVoorDeInwoner, DocumentenVoorDeInwoner } from '../../application/documenten-inwoner.js';
 import { type EigenVerslag, EigenVerslagInzien } from '../../application/eigen-verslag-inzien.js';
 import {
   type EigenGegevens,
@@ -43,6 +46,7 @@ import {
 } from '../../application/melding-indienen.js';
 import { MeldingNietGevonden } from '../../application/melding-inzien.js';
 import { type Gereageerd, VerslagReageren } from '../../application/verslag-reageren.js';
+import { alsBijlage, type DownloadAntwoord } from './documenten.controller.js';
 import { alsHttpFout } from './werkvoorraad.controller.js';
 import { BsnNietBevestigd } from '../../application/persoon-koppelen.js';
 
@@ -116,6 +120,7 @@ export class PortaalController {
     @Inject(VerslagReageren) private readonly reageren: VerslagReageren,
     @Inject(CorrectieVragen) private readonly correctieVragen: CorrectieVragen,
     @Inject(CorrectieInzien) private readonly correctieInzien: CorrectieInzien,
+    @Inject(DocumentenVoorDeInwoner) private readonly documenten: DocumentenVoorDeInwoner,
   ) {}
 
   /** De eigen gegevens uit de BRP, om vooraf in te vullen; 404 als de BRP het BSN niet kent. */
@@ -239,6 +244,44 @@ export class PortaalController {
     if (!meldingId.success || !correctieId.success) throw new BadRequestException('Ongeldig ID');
     try {
       return await this.correctieInzien.inzien(alsInwoner(gebruiker), meldingId.data, correctieId.data);
+    } catch (fout) {
+      throw alsHttpFout(fout);
+    }
+  }
+
+  /** De vrijgegeven documenten (R-018): alleen de cliënt; anders 404. */
+  @Get('meldingen/:id/documenten')
+  @Rollen('inwoner')
+  async eigenDocumenten(
+    @HuidigeGebruiker() gebruiker: Gebruiker,
+    @Param('id') id: unknown,
+  ): Promise<DocumentVoorDeInwoner[]> {
+    const meldingId = meldingIdSchema.safeParse(id);
+    if (!meldingId.success) throw new BadRequestException('Ongeldig melding-ID');
+    try {
+      return await this.documenten.lijst(alsInwoner(gebruiker), meldingId.data);
+    } catch (fout) {
+      throw alsHttpFout(fout);
+    }
+  }
+
+  /** Eén vrijgegeven document, als bijlage (R-018): niet vrijgegeven of niet van jou 404 (GC-068). */
+  @Get('meldingen/:id/documenten/:document')
+  @Rollen('inwoner')
+  async eigenDocument(
+    @HuidigeGebruiker() gebruiker: Gebruiker,
+    @Param('id') id: unknown,
+    @Param('document') document: unknown,
+    @Res({ passthrough: true }) antwoord: DownloadAntwoord,
+  ): Promise<StreamableFile> {
+    const meldingId = meldingIdSchema.safeParse(id);
+    const documentId = meldingIdSchema.safeParse(document);
+    if (!meldingId.success || !documentId.success) throw new BadRequestException('Ongeldig ID');
+    try {
+      return alsBijlage(
+        antwoord,
+        await this.documenten.ophalen(alsInwoner(gebruiker), meldingId.data, documentId.data),
+      );
     } catch (fout) {
       throw alsHttpFout(fout);
     }

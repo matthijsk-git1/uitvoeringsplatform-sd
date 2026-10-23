@@ -16,6 +16,7 @@ import { TokenControle } from '../../../authenticatie/token-controle.js';
 import { parseGemeente } from '../../../gemeente/gemeente.js';
 import { EigenGegevensInzien, GeenGegevensInDeBrp } from '../../application/eigen-gegevens-inzien.js';
 import { CorrectieInzien, CorrectieVragen } from '../../application/correctie-vragen.js';
+import { DocumentenVoorDeInwoner } from '../../application/documenten-inwoner.js';
 import { EigenVerslagInzien } from '../../application/eigen-verslag-inzien.js';
 import { VerslagReageren } from '../../application/verslag-reageren.js';
 import { EigenMeldingenBekijken, EigenZaakInzien } from '../../application/eigen-zaak-inzien.js';
@@ -91,6 +92,17 @@ const correctieInzien = {
   },
 };
 
+const documenten = {
+  lijst: async (_inwoner: Inwoner, id: string) => {
+    if (id !== 'M-1') throw new MeldingNietGevonden();
+    return [{ id: 'DOC-1', soort: 'offerte', onderwerp: 'traplift', mediatype: 'application/pdf', grootte: 3 }];
+  },
+  ophalen: async (_inwoner: Inwoner, id: string, document: string) => {
+    if (id !== 'M-1' || document !== 'DOC-1') throw new MeldingNietGevonden();
+    return { id: 'DOC-1', mediatype: 'application/pdf', inhoud: new TextEncoder().encode('%PDF') };
+  },
+};
+
 const gevraagd: Inwoner[] = [];
 const meldingen = {
   bekijk: async (inwoner: Inwoner) => {
@@ -117,6 +129,7 @@ const gegevens = {
     { provide: VerslagReageren, useValue: reageren },
     { provide: CorrectieVragen, useValue: correctieVragen },
     { provide: CorrectieInzien, useValue: correctieInzien },
+    { provide: DocumentenVoorDeInwoner, useValue: documenten },
   ],
 })
 class PortaalTestModule {}
@@ -265,6 +278,8 @@ describe('routes van het portaal (ADR-0025)', () => {
     expect((await get('/portaal/meldingen/M-1/verslag', token)).status).toBe(403);
     expect((await vraagCorrectie('M-1', JSON.stringify({ tekst: 'x' }), token)).status).toBe(403);
     expect((await get('/portaal/meldingen/M-1/verslag/correcties/CV-1', token)).status).toBe(403);
+    expect((await get('/portaal/meldingen/M-1/documenten', token)).status).toBe(403);
+    expect((await get('/portaal/meldingen/M-1/documenten/DOC-1', token)).status).toBe(403);
     expect((await get('/portaal/meldingen', token)).status).toBe(403);
     expect((await get('/portaal/mijn-gegevens', token)).status).toBe(403);
     expect(ingediend).toEqual([]);
@@ -307,6 +322,20 @@ describe('routes van het portaal (ADR-0025)', () => {
     expect((await get('/portaal/meldingen/M-1/verslag/correcties/CV-9', token)).status).toBe(404);
     expect((await get('/portaal/meldingen/M-1/verslag/correcties/CV_1%27', token)).status).toBe(400);
     expect((await get('/portaal/meldingen/M-1/verslag/correcties/CV-1')).status).toBe(401);
+  });
+
+  it('GET /portaal/meldingen/:id/documenten en /:doc: 200, 404, 400 bij een ongeldig ID, 401 zonder token (R-018)', async () => {
+    const token = await inwonerToken();
+
+    expect((await get('/portaal/meldingen/M-1/documenten', token)).status).toBe(200);
+    expect((await get('/portaal/meldingen/M-9/documenten', token)).status).toBe(404);
+    const document = await get('/portaal/meldingen/M-1/documenten/DOC-1', token);
+    expect(document.status).toBe(200);
+    expect(document.headers.get('content-disposition')).toBe('attachment; filename="document-DOC-1.pdf"');
+    expect(document.headers.get('x-content-type-options')).toBe('nosniff');
+    expect((await get('/portaal/meldingen/M-1/documenten/DOC-2', token)).status).toBe(404);
+    expect((await get('/portaal/meldingen/M-1/documenten/DOC_1%27', token)).status).toBe(400);
+    expect((await get('/portaal/meldingen/M-1/documenten')).status).toBe(401);
   });
 
   it('GET /portaal/meldingen/:id/verslag: 200 voor de cliënt, 404 anders, 400 bij een ongeldig ID (ADR-0028)', async () => {

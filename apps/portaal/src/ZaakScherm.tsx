@@ -119,7 +119,7 @@ function Documenten({ id }: { id: string }) {
         <Paragraph>Er zijn nog geen documenten met u gedeeld.</Paragraph>
       )}
       {Array.isArray(documenten) && documenten.length > 0 && (
-        <ul>
+        <ul className="uitvoeringsplatform-linklijst">
           {documenten.map((d) => (
             <li key={d.id}>
               <Link href={documentUrl(id, d.id)}>
@@ -182,7 +182,7 @@ function PersoonlijkPlan({ id, plan }: { id: string; plan: EigenZaak['persoonlij
         {datum(plan.totEnMet)}; ook daarna nemen we uw plan aan en betrekken we het bij het onderzoek.
       </Paragraph>
       {ontvangen.length > 0 && (
-        <ul>
+        <ul className="uitvoeringsplatform-linklijst">
           {ontvangen.map((op) => (
             <li key={op}>Uw persoonlijk plan is ontvangen op {dagVan(op)}.</li>
           ))}

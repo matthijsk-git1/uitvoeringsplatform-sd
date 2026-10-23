@@ -42,7 +42,7 @@ export function BerichtenScherm() {
       )}
       {Array.isArray(berichten) && berichten.length === 0 && <Paragraph>Er zijn nog geen berichten.</Paragraph>}
       {Array.isArray(berichten) && berichten.length > 0 && (
-        <ul>
+        <ul className="uitvoeringsplatform-linklijst">
           {berichten.map((b) => (
             <li key={b.id}>
               <Link href={`/berichten/${encodeURIComponent(b.id)}`}>

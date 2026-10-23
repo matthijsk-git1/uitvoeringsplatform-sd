@@ -296,6 +296,9 @@ describe('audittrail is append-only (afgedwongen door de database)', () => {
     ['een document wijzigen (ADR-0030)', sql`update document set objectversie = 'x'`],
     ['een document verwijderen', sql`delete from document`],
     ['een vrijgave intrekken', sql`delete from documentvrijgave`],
+    ['een contactmoment wijzigen (R-019)', sql`update contactmoment set persoon = null`],
+    ['een contactmoment verwijderen', sql`delete from contactmoment`],
+    ['een contactmoment weer los van de melding maken', sql`delete from contactmomentmelding`],
     ['een wijkcode wijzigen', sql`update melding set wijkcode = 'W-X'`],
     ['een tabel aanmaken', sql`create table indringer (id int)`],
   ])('de app-rol mag geen %s', async (_omschrijving, opdracht) => {

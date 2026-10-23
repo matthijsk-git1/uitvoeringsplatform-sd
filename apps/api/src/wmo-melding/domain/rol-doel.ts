@@ -11,7 +11,7 @@ export const ROLLEN = ['consulent', 'teamleider', 'inwoner', 'systeem'] as const
 export type Rol = (typeof ROLLEN)[number];
 
 export const DOELEN_PER_ROL = {
-  consulent: ['onderzoek', 'besluit voorbereiden', 'persoon koppelen'],
+  consulent: ['onderzoek', 'besluit voorbereiden', 'persoon koppelen', 'contact vastleggen', 'melding ontvangen'],
   // De teamleider koppelt niet (Q1).
   teamleider: ['termijnen bewaken', 'werk verdelen'],
   inwoner: ['eigen zaak volgen', 'melden', 'eigen melding volgen', 'reageren op eigen zaak'],

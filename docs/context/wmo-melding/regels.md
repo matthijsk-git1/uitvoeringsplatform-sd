@@ -304,7 +304,7 @@ zaak volgen`). Wie nog geen persoon is, krijgt een lege lijst zonder auditregel.
   - Een reden uit de vaste lijst `afwezig`, `uit dienst`, `te hoge belasting`, `anders`; bij `anders`
     een toelichting, hoogstens 500 tekens [P] (C-R05).
   - Herverdelen: de nieuwe toewijzing werkt meteen. In één transactie: de toewijzing, de geschiedenis
-    met reden, een taak `overdracht` met status `open` voor de nieuwe consulent, en één auditregel
+    met reden, een taak `overdracht` voor de nieuwe consulent, en één auditregel
     `herverdelen` met doel `werk verdelen`.
   - Overdragen (C-R06): alles van de consulent in het team wat niet `afgerond` is, gaat over, in één
     opdracht en alles of niets; per melding een toewijzing, een taak en een auditregel `overdragen`.
@@ -321,8 +321,9 @@ zaak volgen`). Wie nog geen persoon is, krijgt een lege lijst zonder auditregel.
     melding: nu niet apart behandeld (vervolgcases in GC-044).
   - [Q] Houdt de afwezige consulent toegang tot een afgeronde melding (GC-047,
     `twijfels-briefing-c.md`)? Een besluit over T3.
-  - Open taken gaan mee bij herverdelen en overdragen (`besluiten-briefing-d.md`, punt 16);
-    nog niet gebouwd, dat komt met de correctietaak (bouwstap D2).
+  - Open taken gaan mee bij herverdelen en overdragen (`besluiten-briefing-d.md`, punt 16): de
+    eigenaar van een open taak is de consulent aan wie de melding nu is toegewezen; afgeleid, niet
+    opgeslagen (ADR-0029). `GET /meldingen/:id` toont de taken met die eigenaar.
   - [Q] Wie handelt de taak `overdracht` af, en wanneer?
 - Golden cases: GC-044 t/m GC-049
 - Code: `apps/api/src/wmo-melding/domain/herverdelen.ts`; de use cases `melding-herverdelen.ts` en
@@ -405,7 +406,7 @@ zaak volgen`). Wie nog geen persoon is, krijgt een lege lijst zonder auditregel.
   - Verstrekken kan alleen als de cliënt heeft ingestemd met berichten via het portaal; anders `422`
     ("verstrekken per post is nog niet mogelijk"). Een melding namens een ander kan dus nog niet worden
     verstrekt, tot de cliënt zelf instemt of verstrekken per post er is.
-  - Al verstrekt is `409`; een nieuwe versie komt met een correctie (bouwstap D2). Zonder toegang `404`.
+  - Al verstrekt is `409`; een nieuwe versie komt alleen met een correctie (R-017). Zonder toegang `404`.
     Elke weigering schrijft `verstrekken geweigerd`; geslaagd is `verstrekken`. Doel `onderzoek`.
   - De melding blijft `in behandeling`; er wordt niets ondertekend en er ontstaat geen aanvraag (punt
     2 en 4).
@@ -458,3 +459,47 @@ zaak volgen`). Wie nog geen persoon is, krijgt een lege lijst zonder auditregel.
   - "Mijn zaak" toont of aanvragen mogelijk is, met de reden. De aanvraag zelf hoort bij briefing E.
 - Golden cases: GC-062
 - Code: `aanvragenMogelijk` in `apps/api/src/wmo-melding/domain/reactie.ts`; `eigen-zaak-inzien.ts`
+
+## R-017 Correctie van het verslag (voorlopig)
+
+- Bron: de cliënt mag om correctie vragen: B-001 art. 5.3.2 [F], de grondslag van het doel `eigen zaak
+  volgen`. Een verslag dat niet klopt, wordt niet altijd aangepast; maak corrigeren eenvoudiger: B-025,
+  p. 14 en 28 [F]. Verzoek, taak, aanpassen of uitleggen: eigen productregel [P], `besluiten-briefing-d.md`
+  punt 8, 11, 12, 16 en 20; ADR-0029.
+- Geldig: vanaf 2026-10-23; productregel, geen wettelijke ingangsdatum.
+- Regel:
+  - Alleen de cliënt vraagt een correctie, in het portaal, op de laatste verstrekte versie, met een
+    tekst van hoogstens 2.000 tekens. Het verzoek en een taak `correctieverzoek` ontstaan samen, met één
+    auditregel `correctie vragen` op het verslag. Het verslag verandert niet vanzelf. Meer verzoeken
+    tegelijk mag; elk krijgt een eigen taak.
+  - De taak hoort bij de consulent aan wie de melding is toegewezen, en gaat mee bij herverdelen en
+    overdragen (R-010).
+  - Die consulent handelt het verzoek af, één keer:
+    - verwerken: de aangepaste onderwerpen worden een nieuwe versie, verstrekt aan de cliënt (met de
+      instemming van R-014); het verzoek is `verwerkt` met die versie, de taak `afgehandeld`; één
+      auditregel `corrigeren` op het verslag. De vorige versie blijft ongewijzigd en heet `vervangen`.
+      Verwerken zonder wijziging ten opzichte van de laatste versie kan niet (`422`);
+    - niet overnemen: alleen met uitleg (hoogstens 2.000 tekens); het verzoek is `niet overgenomen` en
+      blijft bij het verslag horen, de taak `afgehandeld`; één auditregel `correctie afhandelen` op het
+      correctieverzoek.
+  - Het onderzoek blijft uitgevoerd op de dag van de eerste verstrekking (R-013).
+  - De cliënt ziet per verzoek de eigen tekst, de status en de volledige uitleg, met een auditregel
+    `raadplegen` op het correctieverzoek; de taak is intern. Het verslag in het portaal noemt de
+    verzoeken met hun status, zonder tekst.
+  - Weigeren: geen toegang, niet de cliënt, geen verstrekte versie of een onbekend verzoek `404`; al
+    afgehandeld `409`; een lege of te lange tekst of uitleg, een onvolledig verslag of geen instemming
+    `422`. Elke weigering met een auditregel (`correctie vragen geweigerd`, `corrigeren geweigerd`,
+    `correctie afhandelen geweigerd`, `raadplegen geweigerd`). De tekst van de cliënt komt nooit in een
+    log of foutmelding.
+- Open vragen:
+  - [Q] Een termijn voor het afhandelen van een verzoek; de wet die is gelezen noemt er geen
+    (`twijfels-briefing-d.md`).
+  - [Q] Wanneer een correctie juridisch geweigerd mag worden (`twijfels-briefing-d.md`).
+  - [Q] Een correctie op initiatief van de consulent, zonder verzoek (`besluiten-briefing-d.md`, punt 20).
+  - [Q] Hoe lang vervangen versies bewaard blijven: de bewaartermijn van het dossier (GC-069).
+- Golden cases: GC-058 t/m GC-061
+- Code: `apps/api/src/wmo-melding/domain/correctie.ts` en `taak.ts`; de use cases `correctie-vragen.ts`
+  en `correctie-afhandelen.ts`; de routes `POST /portaal/meldingen/:id/verslag/correcties`,
+  `GET /portaal/meldingen/:id/verslag/correcties/:correctie` en
+  `POST /meldingen/:id/verslag/correcties/:correctie/verwerken` of `/niet-overnemen`; migratie
+  `0013-correctie.ts`

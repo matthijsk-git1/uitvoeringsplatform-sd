@@ -134,7 +134,7 @@ Code verwijst naar het regel-ID.
   - Een doel moet passen bij een rol (P6; besluiten Q1 en K1 in
     `besluiten-golden-cases-personen.md`): consulent `onderzoek`, `besluit voorbereiden` en
     `persoon koppelen`; teamleider `termijnen bewaken` en `werk verdelen`; inwoner `eigen zaak
-volgen`, `melden` en `eigen melding volgen`; de systeemactor `persoon koppelen` en `werk verdelen` (R-009). De
+volgen`, `melden`, `eigen melding volgen` en `reageren op eigen zaak` (R-015); de systeemactor `persoon koppelen` en `werk verdelen` (R-009). De
     teamleider koppelt niet. `levering door aanbieder` en `afstemmen met ander domein` passen nu bij
     geen rol.
   - Het doel hoort vast bij de use case; de aanvrager stuurt het niet mee (K2). Een geweigerde
@@ -422,3 +422,39 @@ zaak volgen`). Wie nog geen persoon is, krijgt een lege lijst zonder auditregel.
   `verslag-verstrekken.ts` en `eigen-verslag-inzien.ts`; de routes
   `POST /meldingen/:id/verslag/verstrekken` en `GET /portaal/meldingen/:id/verslag`; migratie
   `0011-instemming-portaal.ts`
+
+## R-015 Reageren op het verslag (voorlopig)
+
+- Bron: het onderzoek gebeurt in samenspraak met de cliënt: B-001 art. 2.3.2 lid 1 [F], de grondslag van
+  het doel `reageren op eigen zaak`. Drie losse antwoorden, geen handtekening: eigen productregel [P],
+  `besluiten-briefing-d.md` punt 4, 8, 12 en 20; ADR-0029.
+- Geldig: vanaf 2026-10-22; productregel, geen wettelijke ingangsdatum.
+- Regel:
+  - Alleen de cliënt reageert, in het portaal, op de laatste verstrekte versie van het verslag.
+  - Drie losse antwoorden: over het verslag `klopt` of `klopt niet` (verplicht); over de oplossing
+    `eens`, `niet eens` of `niet opgegeven`; over de aanvraag `wil aanvragen`, `ziet af` of `niet
+    opgegeven`. "Klopt" is geen akkoord met de oplossing en geen aanvraag; `niet opgegeven` is niet
+    `nee`.
+  - Een tweede reactie op dezelfde versie is een nieuwe rij; de laatste telt (ADR-0029). De consulent
+    ziet de laatste reactie per versie; de inwoner ziet de eigen laatste reactie bij het verslag.
+  - Er ontstaat geen aanvraag; "wil aanvragen" is een wens (briefing E).
+  - Eén auditregel `reageren` met objecttype `verslag` en doel `reageren op eigen zaak`. Weigeren: niet
+    de cliënt of geen verstrekte versie `404`, een onbekend antwoord `422`; beide met een auditregel
+    `reageren geweigerd`.
+- Golden cases: GC-057, GC-062
+- Code: `apps/api/src/wmo-melding/domain/reactie.ts`; de use case `verslag-reageren.ts`; de route
+  `POST /portaal/meldingen/:id/verslag/reactie`; migratie `0012-reactie.ts`
+
+## R-016 Aanvragen mogelijk (voorlopig)
+
+- Bron: een aanvraag kan pas na het onderzoek, tenzij het onderzoek niet binnen de termijn van lid 1 is
+  uitgevoerd: B-001 art. 2.3.2 lid 9 [F]. "Uitgevoerd" is de dag van de eerste verstrekking (R-013).
+  Weergave in "mijn zaak": eigen productregel [P], `besluiten-briefing-d.md` punt 20.
+- Geldig: vanaf 2015-01-01 [A], zoals R-001.
+- Regel:
+  - Aanvragen is mogelijk zodra het onderzoek is uitgevoerd, of als de onderzoekstermijn op de
+    peildatum voorbij is zonder dat het onderzoek is uitgevoerd. Instemming met de oplossing is geen
+    voorwaarde (GC-062).
+  - "Mijn zaak" toont of aanvragen mogelijk is, met de reden. De aanvraag zelf hoort bij briefing E.
+- Golden cases: GC-062
+- Code: `aanvragenMogelijk` in `apps/api/src/wmo-melding/domain/reactie.ts`; `eigen-zaak-inzien.ts`

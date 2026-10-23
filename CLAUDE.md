@@ -158,7 +158,9 @@ TypeScript strict; geen `any` zonder reden in een commentaar.
   422 als de BRP een opgegeven BSN niet kent), `GET /portaal/meldingen` (de eigen meldingen als
   cliënt, audit per melding), `GET /portaal/meldingen/:id` (alleen de cliënt; anders 404 met een
   auditregel) en `GET /portaal/meldingen/:id/verslag` (alleen de cliënt, alleen de laatste verstrekte
-  versie, R-014). Bij `POST /portaal/meldingen` optioneel `instemmingPortaal` (Awb 2:8). `GET /ik` ook voor een inwoner, zonder BSN (ADR-0026). Testinwoners `sam` en `noor` (Vlietdorp) en
+  versie, R-014) en `POST /portaal/meldingen/:id/verslag/reactie` (de cliënt reageert, R-015). Bij
+  `POST /portaal/meldingen` optioneel `instemmingPortaal` (Awb 2:8); "mijn zaak" geeft
+  `aanvragenMogelijk` (R-016). `GET /ik` ook voor een inwoner, zonder BSN (ADR-0026). Testinwoners `sam` en `noor` (Vlietdorp) en
   `lotte` (Heuvelstad); na een realmwijziging eerst `pnpm infra:down`, want Keycloak importeert een
   bestaande realm niet opnieuw
 - `bash scripts/ci/sast.sh`: SAST met Semgrep CE (ADR-0017, CI-job `sast`); faalt op ernst

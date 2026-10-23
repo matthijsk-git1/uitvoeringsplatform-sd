@@ -5,6 +5,7 @@ import type { MeldingGegevens } from './poorten.js';
 import type {
   GegevenReactie,
   OpgeslagenConcept,
+  OpgeslagenCorrectieverzoek,
   PortaalVerslagLezer,
   Versie,
   Verslagopslag,
@@ -26,6 +27,9 @@ export class GeheugenVerslagopslag implements Verslagtransacties, PortaalVerslag
   versies = new Map<string, VerstrekteVersie[]>();
   /** Per verslag en versie de reacties, in volgorde; de laatste telt. */
   reacties: { verslag: string; versie: number; persoon: string; reactie: GegevenReactie }[] = [];
+  correctieverzoeken: OpgeslagenCorrectieverzoek[] = [];
+  /** De taken `correctieverzoek`; de eigenaar wordt afgeleid, dus die staat hier niet. */
+  taken: { melding: string; correctieverzoek: string; afgehandeld: { door: string; tijdstip: string } | null }[] = [];
   audit: { gemeente: GemeenteId; regel: AuditRegel }[] = [];
 
   async binnen<T>(gemeente: GemeenteId, werk: (opslag: Verslagopslag) => Promise<T>): Promise<T> {
@@ -34,6 +38,8 @@ export class GeheugenVerslagopslag implements Verslagtransacties, PortaalVerslag
       concepten: new Map(this.concepten),
       versies: new Map([...this.versies].map(([k, v]) => [k, [...v]])),
       reacties: [...this.reacties],
+      correctieverzoeken: [...this.correctieverzoeken],
+      taken: [...this.taken],
       audit: [...this.audit],
     };
     const opslag: Verslagopslag = {
@@ -60,6 +66,27 @@ export class GeheugenVerslagopslag implements Verslagtransacties, PortaalVerslag
       heeftInstemming: async (persoon) => this.instemmingen.has(persoon),
       voegVersieToe: async (verslag: string, versie: Versie, _door: string, onderwerpen: readonly Onderwerp[]) =>
         void this.versies.set(verslag, [...(this.versies.get(verslag) ?? []), { ...versie, onderwerpen }]),
+      onderwerpenVan: async (verslag, versie) => [
+        ...((this.versies.get(verslag) ?? []).find((v) => v.versie === versie)?.onderwerpen ?? []),
+      ],
+      correctieverzoeken: async (verslag) => this.correctieverzoeken.filter((v) => v.verslag === verslag),
+      correctieverzoek: async (id) => this.correctieverzoeken.find((v) => v.id === id),
+      voegCorrectieverzoekToe: async (verzoek) => void this.correctieverzoeken.push({ ...verzoek, afhandeling: null }),
+      voegCorrectietaakToe: async (melding, correctieverzoek) =>
+        void this.taken.push({ melding, correctieverzoek, afgehandeld: null }),
+      handelCorrectieverzoekAf: async (correctieverzoek, _verslag, afhandeling) => {
+        if (this.correctieverzoeken.find((v) => v.id === correctieverzoek)?.afhandeling) {
+          throw new Error('al afgehandeld (unique in de database)');
+        }
+        this.correctieverzoeken = this.correctieverzoeken.map((v) =>
+          v.id === correctieverzoek ? { ...v, afhandeling } : v,
+        );
+        this.taken = this.taken.map((t) =>
+          t.correctieverzoek === correctieverzoek
+            ? { ...t, afgehandeld: { door: afhandeling.door, tijdstip: afhandeling.tijdstip } }
+            : t,
+        );
+      },
       schrijfAudit: async (regel) => void this.audit.push({ gemeente, regel }),
     };
     try {
@@ -78,6 +105,10 @@ export class GeheugenVerslagopslag implements Verslagtransacties, PortaalVerslag
 
   async laatsteReactieOp(_gemeente: GemeenteId, verslag: string, versie: number) {
     return this.reacties.filter((r) => r.verslag === verslag && r.versie === versie).at(-1)?.reactie;
+  }
+
+  async correctieverzoekenVan(_gemeente: GemeenteId, verslag: string) {
+    return this.correctieverzoeken.filter((v) => v.verslag === verslag);
   }
 
   /** Een concept met deze onderwerpen klaarzetten, zoals de consulent het opsloeg. */

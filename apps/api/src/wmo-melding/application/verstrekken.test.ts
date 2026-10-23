@@ -53,7 +53,7 @@ function inzien(opslag: GeheugenVerslagopslag) {
       inhoud: async (_g, id) => {
         const verslag = opslag.verslagen.get(id);
         const eerste = verslag ? opslag.versies.get(verslag)?.[0] : undefined;
-        return { hulpvraag: null, eersteVerstrekking: eerste?.verstrektOp ?? null };
+        return { hulpvraag: null, eersteVerstrekking: eerste?.verstrektOp ?? null, taken: [] };
       },
     },
   );
@@ -103,7 +103,14 @@ describe('verstrekken, de termijn en het verslag in het portaal (golden cases D1
     const gelezen = await concept.inzien(C15, 'M-1');
     expect(gelezen.status).toBe('verstrekt');
     expect(gelezen.versies).toEqual([
-      { versie: 1, status: 'verstrekt', verstrektOp: '2026-10-26T09:00:00.000Z', verstrektAan: 'P-1', reactie: null },
+      {
+        versie: 1,
+        status: 'verstrekt',
+        verstrektOp: '2026-10-26T09:00:00.000Z',
+        verstrektAan: 'P-1',
+        reactie: null,
+        correctieverzoeken: [],
+      },
     ]);
     expect((await inzien(opslag).inzien(C15, 'M-1')).onderzoek.dag).toBe('2026-10-26');
     // De melding blijft in behandeling; er is niets ondertekend en er is geen aanvraag ontstaan.

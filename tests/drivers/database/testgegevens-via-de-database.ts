@@ -30,6 +30,23 @@ interface Schema {
   audit: { actor: string; handeling: string; object_id: string; doel: string; tijdstip: Date };
   team: { id: string; naam: string };
   teamlid: { team: string; medewerker: string; rol: string };
+  betrokkenheid: { melding: string; persoon: string; rol: string };
+  verslag: { id: string; melding: string };
+  verslagversie: {
+    verslag: string;
+    versie: number;
+    verstrekt_op: string;
+    verstrekt_aan: string;
+    verstrekt_door: string;
+  };
+  versieonderwerp: {
+    verslag: string;
+    versie: number;
+    letter: string;
+    inhoud: string | null;
+    niet_van_toepassing_reden: string | null;
+    herkomst: string | null;
+  };
 }
 
 // Een stap die geen team noemt, legt de melding bij het standaardteam uit migratie 0004
@@ -85,6 +102,47 @@ export async function sluitDatabases(): Promise<void> {
   await Promise.all([...databases.values(), ...beheerdatabases.values()].map((db) => db.destroy()));
   databases.clear();
   beheerdatabases.clear();
+}
+
+/**
+ * Een verstrekt verslag bij een melding, als synthetisch testgegeven voor de toegankelijkheidscheck van
+ * het portaal (ADR-0028): versie 1 met zeven ingevulde onderwerpen, verstrekt aan de cliënt. Als app-rol,
+ * zoals de API het verstrekt; zonder auditregel, net als de andere testgegevens.
+ */
+export async function verstrekVerslagAlsTestgegeven(gemeente: string, melding: string): Promise<void> {
+  const db = database(gemeentecode(gemeente));
+  const cliënt = await db
+    .selectFrom('betrokkenheid')
+    .select('persoon')
+    .where('melding', '=', melding)
+    .where('rol', '=', 'cliënt')
+    .executeTakeFirstOrThrow();
+  const verslag = `V-${melding}`;
+  await db.insertInto('verslag').values({ id: verslag, melding }).execute();
+  await db
+    .insertInto('verslagversie')
+    .values({
+      verslag,
+      versie: 1,
+      // Een vaste dag; de dag van verstrekken doet er voor de check niet toe (testen.md: geen systeemklok).
+      verstrekt_op: '2026-10-26T09:00:00.000Z',
+      verstrekt_aan: cliënt.persoon,
+      verstrekt_door: 'testgegevens',
+    })
+    .execute();
+  await db
+    .insertInto('versieonderwerp')
+    .values(
+      ['a', 'b', 'c', 'd', 'e', 'f', 'g'].map((letter) => ({
+        verslag,
+        versie: 1,
+        letter,
+        inhoud: `Synthetisch: de uitkomst van het onderzoek voor onderwerp ${letter}.`,
+        niet_van_toepassing_reden: null,
+        herkomst: 'gesprek',
+      })),
+    )
+    .execute();
 }
 
 const medewerkerId = (medewerker: string): Promise<string> =>

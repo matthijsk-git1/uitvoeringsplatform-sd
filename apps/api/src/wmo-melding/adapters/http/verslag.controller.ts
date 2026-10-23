@@ -2,6 +2,12 @@ import { BadRequestException, Body, Controller, Get, HttpCode, Inject, Param, Po
 import { z } from 'zod';
 import { HuidigeGebruiker, ToegangInUseCase } from '../../../authenticatie/decorators.js';
 import type { Gebruiker } from '../../../authenticatie/token-controle.js';
+import {
+  CorrectieNietOvernemen,
+  CorrectieVerwerken,
+  type NietOvergenomen,
+  type Verwerkt,
+} from '../../application/correctie-afhandelen.js';
 import { ConceptBijwerken, ConceptInzien, type ConceptVoorDeConsulent } from '../../application/verslag-opstellen.js';
 import { VerslagVerstrekken, type Verstrekt } from '../../application/verslag-verstrekken.js';
 import { alsHttpFout, leesMeldingId } from './werkvoorraad.controller.js';
@@ -21,6 +27,8 @@ const onderwerpSchema = z
   })
   .strict();
 const conceptSchema = z.object({ onderwerpen: z.array(onderwerpSchema).max(20) }).strict();
+// Alleen de vorm; leeg of te lang toetst de use case (422 met een auditregel, R-017).
+const uitlegSchema = z.object({ uitleg: z.string().max(4_000).optional() }).strict();
 
 /** Alleen de consulent aan wie de melding is toegewezen; elke weigering is 404 met een auditregel (ADR-0020). */
 @Controller()
@@ -29,6 +37,8 @@ export class VerslagController {
     @Inject(ConceptInzien) private readonly conceptInzien: ConceptInzien,
     @Inject(ConceptBijwerken) private readonly conceptBijwerken: ConceptBijwerken,
     @Inject(VerslagVerstrekken) private readonly verstrekken: VerslagVerstrekken,
+    @Inject(CorrectieVerwerken) private readonly verwerken: CorrectieVerwerken,
+    @Inject(CorrectieNietOvernemen) private readonly nietOvernemen: CorrectieNietOvernemen,
   ) {}
 
   @Get('meldingen/:id/verslag')
@@ -70,6 +80,52 @@ export class VerslagController {
     const meldingId = leesMeldingId(id);
     try {
       return await this.verstrekken.verstrekken(gebruiker, meldingId);
+    } catch (fout) {
+      throw alsHttpFout(fout);
+    }
+  }
+
+  /**
+   * Een correctieverzoek verwerken (R-017, GC-059): de onderwerpen worden een nieuwe versie, verstrekt aan
+   * de cliënt. 404 zonder toegang of bij een onbekend verzoek; 409 als het al is afgehandeld; 422 bij een
+   * onvolledig verslag, zonder wijziging of zonder instemming met het portaal.
+   */
+  @Post('meldingen/:id/verslag/correcties/:correctie/verwerken')
+  @HttpCode(200)
+  @ToegangInUseCase()
+  async verwerk(
+    @HuidigeGebruiker() gebruiker: Gebruiker,
+    @Param('id') id: unknown,
+    @Param('correctie') correctie: unknown,
+    @Body() body: unknown,
+  ): Promise<Verwerkt> {
+    const meldingId = leesMeldingId(id);
+    const correctieId = leesMeldingId(correctie);
+    const invoer = conceptSchema.safeParse(body ?? {});
+    if (!invoer.success) throw new BadRequestException('Ongeldig verzoek');
+    try {
+      return await this.verwerken.verwerken(gebruiker, meldingId, correctieId, invoer.data.onderwerpen);
+    } catch (fout) {
+      throw alsHttpFout(fout);
+    }
+  }
+
+  /** Een correctieverzoek niet overnemen, met uitleg (R-017, GC-060): 404, 409 of 422 zoals bij verwerken. */
+  @Post('meldingen/:id/verslag/correcties/:correctie/niet-overnemen')
+  @HttpCode(200)
+  @ToegangInUseCase()
+  async neemNietOver(
+    @HuidigeGebruiker() gebruiker: Gebruiker,
+    @Param('id') id: unknown,
+    @Param('correctie') correctie: unknown,
+    @Body() body: unknown,
+  ): Promise<NietOvergenomen> {
+    const meldingId = leesMeldingId(id);
+    const correctieId = leesMeldingId(correctie);
+    const invoer = uitlegSchema.safeParse(body ?? {});
+    if (!invoer.success) throw new BadRequestException('Ongeldig verzoek');
+    try {
+      return await this.nietOvernemen.nietOvernemen(gebruiker, meldingId, correctieId, invoer.data);
     } catch (fout) {
       throw alsHttpFout(fout);
     }

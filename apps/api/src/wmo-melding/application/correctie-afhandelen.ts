@@ -1,0 +1,186 @@
+import type { AuditRegel } from '../../audit/audittrail.js';
+import { toetsCorrectietekst, verschiltVan } from '../domain/correctie.js';
+import type { Doel } from '../domain/doel.js';
+import { LETTERS, type Onderwerp, type OnderwerpInvoer, toetsConcept, toetsVerstrekken } from '../domain/verslag.js';
+import { OngeldigeInvoer } from './melding-herverdelen.js';
+import { MeldingNietGevonden } from './melding-inzien.js';
+import { magBehandelen, type Medewerker } from './poorten.js';
+import type { OpgeslagenCorrectieverzoek, Versie, Verslagopslag, Verslagtransacties } from './verslagopslag.js';
+
+// R-017 Een correctieverzoek afhandelen (docs/context/wmo-melding/regels.md; besluiten-briefing-d.md punt 11,
+// 12 en 20; ADR-0029). Alleen de consulent aan wie de melding is toegewezen (T3), met doel `onderzoek`.
+// - Verwerken (GC-059): de onderwerpen in het concept, een nieuwe versie verstrekt aan de cliënt, het
+//   verzoek `verwerkt` met die versie en de taak afgehandeld; samen één handeling, één auditregel
+//   `corrigeren` op het verslag. Een nieuwe versie ontstaat alleen zo (punt 20). De vorige versie blijft
+//   ongewijzigd en heet `vervangen`; het onderzoek blijft uitgevoerd op de eerste verstrekking (R-013).
+// - Niet overnemen (GC-060): alleen met uitleg; het verslag blijft zoals het is, het verzoek hoort erbij.
+//   Eén auditregel `correctie afhandelen` op het correctieverzoek.
+// Weigeren, eerst de toegang: geen toegang of een onbekend verzoek `404` (op de melding); al afgehandeld
+// `409`; een onvolledig verslag, geen wijziging, geen instemming met het portaal of geen uitleg `422`.
+// Elke weigering schrijft `corrigeren geweigerd` of `correctie afhandelen geweigerd`.
+
+const DOEL: Doel = 'onderzoek';
+
+/** Het verzoek is al verwerkt of niet overgenomen; een afhandeling verandert niet meer. */
+export class AlAfgehandeld extends Error {
+  constructor() {
+    super('Het correctieverzoek is al afgehandeld');
+    this.name = 'AlAfgehandeld';
+  }
+}
+
+export interface Verwerkt extends Versie {
+  readonly verslag: string;
+  readonly correctieverzoek: string;
+  readonly status: 'verwerkt';
+}
+
+export interface NietOvergenomen {
+  readonly correctieverzoek: string;
+  readonly status: 'niet overgenomen';
+  readonly uitleg: string;
+}
+
+type Uitkomst<T> = { readonly gelukt: T } | { readonly weigering: Error };
+
+const regelVoor =
+  (medewerker: Medewerker) =>
+  (handeling: string, objecttype: string, objectId: string): AuditRegel => ({
+    actor: medewerker.id,
+    actortype: 'medewerker',
+    handeling,
+    objecttype,
+    objectId,
+    doel: DOEL,
+  });
+
+/** Het verzoek bij het verslag van deze melding, als de consulent erbij mag; anders undefined. */
+async function verzoekBij(
+  opslag: Verslagopslag,
+  medewerker: Medewerker,
+  melding: string,
+  correctie: string,
+): Promise<{ readonly verslag: string; readonly verzoek: OpgeslagenCorrectieverzoek } | undefined> {
+  if (!magBehandelen(medewerker, await opslag.haalMelding(melding), DOEL)) return undefined;
+  const verslag = await opslag.verslagVan(melding);
+  const verzoek = verslag === undefined ? undefined : await opslag.correctieverzoek(correctie);
+  return verslag !== undefined && verzoek?.verslag === verslag ? { verslag, verzoek } : undefined;
+}
+
+export class CorrectieVerwerken {
+  constructor(
+    private readonly transacties: Verslagtransacties,
+    /** Het tijdstip van nu, ISO met tijdzone. */
+    private readonly nu: () => string,
+  ) {}
+
+  async verwerken(
+    medewerker: Medewerker,
+    melding: string,
+    correctie: string,
+    invoer: readonly OnderwerpInvoer[],
+  ): Promise<Verwerkt> {
+    const tijdstip = this.nu();
+    const regel = regelVoor(medewerker);
+
+    const uitkomst = await this.transacties.binnen(medewerker.gemeente, async (opslag): Promise<Uitkomst<Verwerkt>> => {
+      const weiger = async (weigering: Error, objecttype: string, objectId: string): Promise<Uitkomst<Verwerkt>> => {
+        await opslag.schrijfAudit(regel('corrigeren geweigerd', objecttype, objectId));
+        return { weigering };
+      };
+      const gevonden = await verzoekBij(opslag, medewerker, melding, correctie);
+      if (gevonden === undefined) return weiger(new MeldingNietGevonden(), 'melding', melding);
+      const { verslag, verzoek } = gevonden;
+      if (verzoek.afhandeling !== null) return weiger(new AlAfgehandeld(), 'verslag', verslag);
+
+      const toets = toetsConcept(invoer);
+      if (!toets.geldig) return weiger(new OngeldigeInvoer(toets.fout), 'verslag', verslag);
+      const vol = toetsVerstrekken(toets.onderwerpen);
+      if (!vol.geldig) return weiger(new OngeldigeInvoer(vol.fout), 'verslag', verslag);
+      // Na toetsVerstrekken staan alle zeven erin.
+      const zeven = LETTERS.map((letter) => toets.onderwerpen.find((o) => o.letter === letter)).filter(
+        (o): o is Onderwerp => o !== undefined,
+      );
+      const laatste = (await opslag.versies(verslag)).at(-1);
+      if (laatste === undefined) return weiger(new MeldingNietGevonden(), 'melding', melding);
+      if (!verschiltVan(zeven, await opslag.onderwerpenVan(verslag, laatste.versie))) {
+        return weiger(
+          new OngeldigeInvoer('het verslag verandert niet; neem de correctie dan niet over, met uitleg'),
+          'verslag',
+          verslag,
+        );
+      }
+      const cliënt = await opslag.cliëntVan(melding);
+      if (cliënt === undefined || !(await opslag.heeftInstemming(cliënt))) {
+        return weiger(new OngeldigeInvoer('verstrekken per post is nog niet mogelijk'), 'verslag', verslag);
+      }
+
+      const versie: Versie = { versie: laatste.versie + 1, verstrektOp: tijdstip, verstrektAan: cliënt };
+      await opslag.bewaarConcept(verslag, tijdstip, medewerker.id, zeven);
+      await opslag.voegVersieToe(verslag, versie, medewerker.id, zeven);
+      await opslag.handelCorrectieverzoekAf(verzoek.id, verslag, {
+        uitkomst: 'verwerkt',
+        nieuweVersie: versie.versie,
+        uitleg: null,
+        door: medewerker.id,
+        tijdstip,
+      });
+      await opslag.schrijfAudit(regel('corrigeren', 'verslag', verslag));
+      return { gelukt: { verslag, ...versie, correctieverzoek: verzoek.id, status: 'verwerkt' } };
+    });
+
+    if ('gelukt' in uitkomst) return uitkomst.gelukt;
+    throw uitkomst.weigering;
+  }
+}
+
+export class CorrectieNietOvernemen {
+  constructor(
+    private readonly transacties: Verslagtransacties,
+    /** Het tijdstip van nu, ISO met tijdzone. */
+    private readonly nu: () => string,
+  ) {}
+
+  async nietOvernemen(
+    medewerker: Medewerker,
+    melding: string,
+    correctie: string,
+    invoer: { readonly uitleg?: string | undefined },
+  ): Promise<NietOvergenomen> {
+    const tijdstip = this.nu();
+    const regel = regelVoor(medewerker);
+
+    const uitkomst = await this.transacties.binnen(
+      medewerker.gemeente,
+      async (opslag): Promise<Uitkomst<NietOvergenomen>> => {
+        const weiger = async (
+          weigering: Error,
+          objecttype: string,
+          objectId: string,
+        ): Promise<Uitkomst<NietOvergenomen>> => {
+          await opslag.schrijfAudit(regel('correctie afhandelen geweigerd', objecttype, objectId));
+          return { weigering };
+        };
+        const gevonden = await verzoekBij(opslag, medewerker, melding, correctie);
+        if (gevonden === undefined) return weiger(new MeldingNietGevonden(), 'melding', melding);
+        const { verslag, verzoek } = gevonden;
+        if (verzoek.afhandeling !== null) return weiger(new AlAfgehandeld(), 'correctieverzoek', verzoek.id);
+        const toets = toetsCorrectietekst(invoer.uitleg, 'uitleg');
+        if (!toets.geldig) return weiger(new OngeldigeInvoer(toets.fout), 'correctieverzoek', verzoek.id);
+
+        await opslag.handelCorrectieverzoekAf(verzoek.id, verslag, {
+          uitkomst: 'niet overgenomen',
+          nieuweVersie: null,
+          uitleg: toets.tekst,
+          door: medewerker.id,
+          tijdstip,
+        });
+        await opslag.schrijfAudit(regel('correctie afhandelen', 'correctieverzoek', verzoek.id));
+        return { gelukt: { correctieverzoek: verzoek.id, status: 'niet overgenomen', uitleg: toets.tekst } };
+      },
+    );
+
+    if ('gelukt' in uitkomst) return uitkomst.gelukt;
+    throw uitkomst.weigering;
+  }
+}

@@ -140,12 +140,15 @@ TypeScript strict; geen `any` zonder reden in een commentaar.
   vereist een token uit de realm van een gemeente (ADR-0014); vereist de databasevariabelen,
   `KEYCLOAK_URL` en `API_AUDIENCE` in `.env`. Routes: `GET /ik`; `GET /werkvoorraad` en
   `GET /meldingen/:id` (consulent, alleen toegewezen meldingen, audit per melding; de detailroute
-  geeft ook de hulpvraag en of het onderzoek is uitgevoerd, R-011, R-013; optioneel
+  geeft ook de hulpvraag, of het onderzoek is uitgevoerd en de taken met hun afgeleide eigenaar, R-011,
+  R-013, ADR-0029; optioneel
   `?peildatum=JJJJ-MM-DD`, ADR-0015); `POST /meldingen/:id/oppakken` (consulent, R-004; 409
   als de melding niet meer kan worden opgepakt); `GET` en `PUT /meldingen/:id/verslag` (het concept van
   het verslag, consulent met toewijzing, R-012, ADR-0028) en `POST /meldingen/:id/verslag/verstrekken`
   (R-014; 422 zonder volledig verslag of zonder instemming van de cliënt met het portaal, 409 als het al
-  verstrekt is). Op de meldingroutes is elke weigering 404
+  verstrekt is); `POST /meldingen/:id/verslag/correcties/:correctie/verwerken` (met de onderwerpen: een
+  nieuwe versie) en `.../niet-overnemen` (met uitleg) (R-017; 422 bij een invoerfout of zonder wijziging,
+  409 als het verzoek al is afgehandeld). Op de meldingroutes is elke weigering 404
   met een auditregel, ook zonder rol consulent (`@ToegangInUseCase`, ADR-0020), behalve voor een
   inwoner: 403; `GET /teamwerkvoorraad` (teamleider, alleen de teams waarvan je teamleider bent,
   audit per melding; optioneel `?peildatum=JJJJ-MM-DD`, ADR-0020); `POST /meldingen/:id/herverdelen`
@@ -158,7 +161,9 @@ TypeScript strict; geen `any` zonder reden in een commentaar.
   422 als de BRP een opgegeven BSN niet kent), `GET /portaal/meldingen` (de eigen meldingen als
   cliënt, audit per melding), `GET /portaal/meldingen/:id` (alleen de cliënt; anders 404 met een
   auditregel) en `GET /portaal/meldingen/:id/verslag` (alleen de cliënt, alleen de laatste verstrekte
-  versie, R-014) en `POST /portaal/meldingen/:id/verslag/reactie` (de cliënt reageert, R-015). Bij
+  versie, R-014), `POST /portaal/meldingen/:id/verslag/reactie` (de cliënt reageert, R-015),
+  `POST /portaal/meldingen/:id/verslag/correcties` (de cliënt vraagt een correctie, met een taak voor de
+  consulent) en `GET /portaal/meldingen/:id/verslag/correcties/:correctie` (de afhandeling, R-017). Bij
   `POST /portaal/meldingen` optioneel `instemmingPortaal` (Awb 2:8); "mijn zaak" geeft
   `aanvragenMogelijk` (R-016). `GET /ik` ook voor een inwoner, zonder BSN (ADR-0026). Testinwoners `sam` en `noor` (Vlietdorp) en
   `lotte` (Heuvelstad); na een realmwijziging eerst `pnpm infra:down`, want Keycloak importeert een
@@ -193,8 +198,10 @@ TypeScript strict; geen `any` zonder reden in een commentaar.
 - `pnpm --filter @uitvoeringsplatform/portaal dev`: portaal van de inwoner (ADR-0026) in de
   Vite-devserver op `localhost:5174` (de redirect-URI van de client `portaal`); zet `/auth` en `/api`
   door naar de BFF van het portaal op `127.0.0.1:3002` (`BFF_PORT`, met `BFF_APP=portaal`).
-  Schermen: start, mijn zaken (`/`), melden in drie stappen met de ontvangstbevestiging (`/melden`)
-  en één eigen melding (`/meldingen/:id`); alleen voor zichzelf melden. In het cluster op
+  Schermen: start, mijn zaken (`/`), melden in drie stappen met de ontvangstbevestiging (`/melden`),
+  één eigen melding (`/meldingen/:id`), het verslag met reageren en correctie vragen
+  (`/meldingen/:id/verslag`) en één correctieverzoek (`/meldingen/:id/correcties/:correctie`); alleen
+  voor zichzelf melden. In het cluster op
   `https://localhost:5174`, met een eigen image en een eigen BFF-Deployment (`bff-portaal`)
 - Dependencies toevoegen met pnpm 12.11.2 zelf, niet via de versiewissel (LES-0002)
 

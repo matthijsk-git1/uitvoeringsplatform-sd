@@ -1,4 +1,5 @@
 import type { AuditRegel } from '../../audit/audittrail.js';
+import { type Correctiestatus, correctiestatus } from '../domain/correctie.js';
 import type { Doel } from '../domain/doel.js';
 import {
   type Letter,
@@ -33,11 +34,26 @@ export interface ConceptOnderwerp extends Onderwerp {
   readonly stand: Stand;
 }
 
-/** Een verstrekte versie; de laatste is `verstrekt`, eerdere zijn `vervangen` (besluiten-briefing-d.md punt 12). */
-export interface VersieVoorDeConsulent extends Versie {
-  readonly status: 'verstrekt' | 'vervangen';
+/** Een correctieverzoek bij een versie, met de uitkomst (R-017). De tekst van de cliënt nooit loggen. */
+export interface CorrectieVoorDeConsulent {
+  readonly id: string;
+  readonly tekst: string;
+  readonly ingediendOp: string;
+  readonly status: Correctiestatus;
+  readonly uitleg: string | null;
+  readonly nieuweVersie: number | null;
+}
+
+/** Wat bij een verstrekte versie hoort: de laatste reactie en de correctieverzoeken. */
+interface BijDeVersie {
   /** De laatste reactie van de cliënt op deze versie (R-015), of null. */
   readonly reactie: GegevenReactie | null;
+  readonly correctieverzoeken: readonly CorrectieVoorDeConsulent[];
+}
+
+/** Een verstrekte versie; de laatste is `verstrekt`, eerdere zijn `vervangen` (besluiten-briefing-d.md punt 12). */
+export interface VersieVoorDeConsulent extends Versie, BijDeVersie {
+  readonly status: 'verstrekt' | 'vervangen';
 }
 
 export interface ConceptVoorDeConsulent {
@@ -54,7 +70,7 @@ export interface ConceptVoorDeConsulent {
 function alleZeven(
   melding: string,
   opgeslagen: OpgeslagenConcept | undefined,
-  versies: readonly (Versie & { readonly reactie: GegevenReactie | null })[] = [],
+  versies: readonly (Versie & BijDeVersie)[] = [],
 ): ConceptVoorDeConsulent {
   const per = new Map<Letter, Onderwerp>((opgeslagen?.onderwerpen ?? []).map((o) => [o.letter, o]));
   return {
@@ -87,12 +103,23 @@ const regel = (medewerker: Medewerker, handeling: string, objecttype: string, ob
   doel: DOEL,
 });
 
-/** De versies met de laatste reactie op elke versie. */
-async function versiesMetReactie(opslag: Verslagopslag, verslag: string) {
+/** De versies met de laatste reactie en de correctieverzoeken bij elke versie. */
+async function versiesMetReactie(opslag: Verslagopslag, verslag: string): Promise<(Versie & BijDeVersie)[]> {
+  const verzoeken = await opslag.correctieverzoeken(verslag);
   return Promise.all(
     (await opslag.versies(verslag)).map(async (v) => ({
       ...v,
       reactie: (await opslag.laatsteReactie(verslag, v.versie)) ?? null,
+      correctieverzoeken: verzoeken
+        .filter((c) => c.versie === v.versie)
+        .map((c) => ({
+          id: c.id,
+          tekst: c.tekst,
+          ingediendOp: c.ingediendOp,
+          status: correctiestatus(c.afhandeling),
+          uitleg: c.afhandeling?.uitleg ?? null,
+          nieuweVersie: c.afhandeling?.nieuweVersie ?? null,
+        })),
     })),
   );
 }

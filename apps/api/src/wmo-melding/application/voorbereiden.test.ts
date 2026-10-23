@@ -33,7 +33,7 @@ function opzet() {
     {
       inhoud: async (_g, id) => {
         gelezenInhoud.push(id);
-        return { hulpvraag: hulpvragen[id] ?? null, eersteVerstrekking: null };
+        return { hulpvraag: hulpvragen[id] ?? null, eersteVerstrekking: null, taken: [] };
       },
     },
   );

@@ -22,6 +22,9 @@ export interface Schema {
   versieonderwerp: OnderwerpTabel & { versie: number };
   instemming_portaal: InstemmingPortaalTabel;
   reactie: ReactieTabel;
+  correctieverzoek: CorrectieverzoekTabel;
+  correctieafhandeling: CorrectieafhandelingTabel;
+  taakafhandeling: TaakafhandelingTabel;
 }
 
 export interface MeldingTabel {
@@ -81,19 +84,32 @@ export interface BetrokkenheidTabel {
   koppelherkomst: string;
 }
 
-/** Werk voor een medewerker: een mogelijke dubbele persoon (R-006) of een overdracht (R-010). */
+/**
+ * Werk voor een medewerker: een mogelijke dubbele persoon (R-006), een overdracht (R-010) of een
+ * correctieverzoek (R-017). De eigenaar en de status worden afgeleid (ADR-0029).
+ */
 export interface TaakTabel {
   id: Generated<string>;
-  /** mogelijke dubbele persoon | overdracht; een check per soort bepaalt de verplichte kolommen. */
+  /** mogelijke dubbele persoon | overdracht | correctieverzoek; een check per soort bepaalt de verplichte kolommen. */
   soort: string;
   melding: string;
   persoon: string | null;
   kandidaat: string | null;
-  /** Bij een overdracht: de nieuwe consulent (intern ID). */
+  /** Bij een overdracht: de nieuwe consulent (intern ID). Wordt niet meer gelezen (ADR-0029). */
   eigenaar: string | null;
-  /** Bij een overdracht: open. */
+  /** Bij een overdracht: open. Wordt niet meer gelezen (ADR-0029). */
   status: string | null;
+  /** Bij een taak correctieverzoek: het verzoek. */
+  correctieverzoek: string | null;
   aangemaakt: Generated<Date>;
+}
+
+/** Het afhandelen van een taak (ADR-0029): één per taak, alleen toevoegen. */
+export interface TaakafhandelingTabel {
+  taak: string;
+  /** Intern ID van de medewerker. */
+  afgehandeld_door: string;
+  tijdstip: ColumnType<Date, string, never>;
 }
 
 /** Kop van het verslag, één per melding (ADR-0028); de app-rol leest en voegt toe. */
@@ -238,4 +254,28 @@ export interface ReactieTabel {
   over_oplossing: string;
   /** wil aanvragen | ziet af | niet opgegeven */
   over_aanvraag: string;
+}
+
+/** Een correctieverzoek van de cliënt bij een verstrekte versie (R-017; ADR-0029). De tekst nooit loggen. */
+export interface CorrectieverzoekTabel {
+  id: string;
+  verslag: string;
+  versie: number;
+  persoon: string;
+  tekst: string;
+  ingediend_op: ColumnType<Date, string, never>;
+}
+
+/** De uitkomst van een correctieverzoek, één per verzoek (R-017; ADR-0029). */
+export interface CorrectieafhandelingTabel {
+  correctieverzoek: string;
+  verslag: string;
+  /** verwerkt | niet overgenomen */
+  uitkomst: string;
+  /** Bij verwerkt: de nieuwe versie. */
+  nieuwe_versie: number | null;
+  /** Bij niet overgenomen: de uitleg van de consulent. */
+  uitleg: string | null;
+  afgehandeld_door: string;
+  tijdstip: ColumnType<Date, string, never>;
 }

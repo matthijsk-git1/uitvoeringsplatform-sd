@@ -4,6 +4,8 @@ import type { Schema } from '../../../database/schema.js';
 import type { GemeenteId } from '../../../gemeente/gemeente.js';
 import type { GemeenteDatabases } from '../../../gemeente/gemeente-databases.js';
 import type {
+  GegevenAfhandeling,
+  OpgeslagenCorrectieverzoek,
   PortaalVerslagLezer,
   Verslagopslag,
   Verslagtransacties,
@@ -45,6 +47,69 @@ async function versiesVan(db: Kysely<Schema> | Transaction<Schema>, verslag: str
     versie: r.versie,
     verstrektOp: new Date(r.verstrekt_op).toISOString(),
     verstrektAan: r.verstrekt_aan,
+  }));
+}
+
+async function onderwerpenVan(db: Kysely<Schema> | Transaction<Schema>, verslag: string, versie: number) {
+  const rijen = await db
+    .selectFrom('versieonderwerp')
+    .select(['letter', 'inhoud', 'niet_van_toepassing_reden', 'herkomst'])
+    .where('verslag', '=', verslag)
+    .where('versie', '=', versie)
+    .orderBy('letter')
+    .execute();
+  return rijen.map(onderwerpUit);
+}
+
+function afhandelingUit(r: {
+  uitkomst: string | null;
+  nieuwe_versie: number | null;
+  uitleg: string | null;
+  afgehandeld_door: string | null;
+  tijdstip: Date | string | null;
+}): GegevenAfhandeling | null {
+  if (r.uitkomst === null || r.afgehandeld_door === null || r.tijdstip === null) return null;
+  const wie = { door: r.afgehandeld_door, tijdstip: new Date(r.tijdstip).toISOString() };
+  if (r.uitkomst === 'verwerkt' && r.nieuwe_versie !== null) {
+    return { uitkomst: 'verwerkt', nieuweVersie: r.nieuwe_versie, uitleg: null, ...wie };
+  }
+  if (r.uitkomst === 'niet overgenomen' && r.uitleg !== null) {
+    return { uitkomst: 'niet overgenomen', nieuweVersie: null, uitleg: r.uitleg, ...wie };
+  }
+  throw new Error('Onbekende afhandeling van een correctieverzoek in de database');
+}
+
+/** De correctieverzoeken met hun afhandeling; `waar` kiest op verslag of op ID. */
+async function correctieverzoekenWaar(
+  db: Kysely<Schema> | Transaction<Schema>,
+  waar: { readonly verslag: string } | { readonly id: string },
+): Promise<OpgeslagenCorrectieverzoek[]> {
+  let vraag = db
+    .selectFrom('correctieverzoek as v')
+    .leftJoin('correctieafhandeling as a', 'a.correctieverzoek', 'v.id')
+    .select([
+      'v.id',
+      'v.verslag',
+      'v.versie',
+      'v.persoon',
+      'v.tekst',
+      'v.ingediend_op',
+      'a.uitkomst',
+      'a.nieuwe_versie',
+      'a.uitleg',
+      'a.afgehandeld_door',
+      'a.tijdstip',
+    ]);
+  vraag = 'id' in waar ? vraag.where('v.id', '=', waar.id) : vraag.where('v.verslag', '=', waar.verslag);
+  const rijen = await vraag.orderBy('v.ingediend_op').orderBy('v.id').execute();
+  return rijen.map((r) => ({
+    id: r.id,
+    verslag: r.verslag,
+    versie: r.versie,
+    persoon: r.persoon,
+    tekst: r.tekst,
+    ingediendOp: new Date(r.ingediend_op).toISOString(),
+    afhandeling: afhandelingUit(r),
   }));
 }
 
@@ -193,6 +258,48 @@ function opslagIn(trx: Transaction<Schema>, gemeente: GemeenteId): Verslagopslag
         )
         .execute();
     },
+    onderwerpenVan: (verslag, versie) => onderwerpenVan(trx, verslag, versie),
+    correctieverzoeken: (verslag) => correctieverzoekenWaar(trx, { verslag }),
+    correctieverzoek: async (id) => (await correctieverzoekenWaar(trx, { id }))[0],
+    voegCorrectieverzoekToe: async (v) => {
+      await trx
+        .insertInto('correctieverzoek')
+        .values({
+          id: v.id,
+          verslag: v.verslag,
+          versie: v.versie,
+          persoon: v.persoon,
+          tekst: v.tekst,
+          ingediend_op: v.ingediendOp,
+        })
+        .execute();
+    },
+    voegCorrectietaakToe: async (melding, correctieverzoek) => {
+      await trx.insertInto('taak').values({ soort: 'correctieverzoek', melding, correctieverzoek }).execute();
+    },
+    handelCorrectieverzoekAf: async (correctieverzoek, verslag, a) => {
+      await trx
+        .insertInto('correctieafhandeling')
+        .values({
+          correctieverzoek,
+          verslag,
+          uitkomst: a.uitkomst,
+          nieuwe_versie: a.nieuweVersie,
+          uitleg: a.uitleg,
+          afgehandeld_door: a.door,
+          tijdstip: a.tijdstip,
+        })
+        .execute();
+      const taak = await trx
+        .selectFrom('taak')
+        .select('id')
+        .where('correctieverzoek', '=', correctieverzoek)
+        .executeTakeFirstOrThrow();
+      await trx
+        .insertInto('taakafhandeling')
+        .values({ taak: taak.id, afgehandeld_door: a.door, tijdstip: a.tijdstip })
+        .execute();
+    },
     schrijfAudit: async (regel) => {
       await trx.insertInto('audit').values(auditrij(gemeente, regel)).execute();
     },
@@ -220,18 +327,15 @@ export class VerslagOpslag implements Verslagtransacties, PortaalVerslagLezer {
     if (kop === undefined) return undefined;
     const laatste = (await versiesVan(db, kop.id)).at(-1);
     if (laatste === undefined) return { verslag: kop.id, versie: undefined };
-    const onderwerpen = await db
-      .selectFrom('versieonderwerp')
-      .select(['letter', 'inhoud', 'niet_van_toepassing_reden', 'herkomst'])
-      .where('verslag', '=', kop.id)
-      .where('versie', '=', laatste.versie)
-      .orderBy('letter')
-      .execute();
-    const versie: VerstrekteVersie = { ...laatste, onderwerpen: onderwerpen.map(onderwerpUit) };
+    const versie: VerstrekteVersie = { ...laatste, onderwerpen: await onderwerpenVan(db, kop.id, laatste.versie) };
     return { verslag: kop.id, versie };
   }
 
   async laatsteReactieOp(gemeente: GemeenteId, verslag: string, versie: number) {
     return this.binnen(gemeente, (opslag) => opslag.laatsteReactie(verslag, versie));
+  }
+
+  async correctieverzoekenVan(gemeente: GemeenteId, verslag: string) {
+    return correctieverzoekenWaar(this.#databases.voor(gemeente), { verslag });
   }
 }

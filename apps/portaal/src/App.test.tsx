@@ -333,6 +333,7 @@ describe('mijn zaken (P3)', () => {
         verstrektOp: '2026-10-26T09:00:00.000Z',
         onderwerpen: ['a', 'b', 'c', 'd', 'e', 'f', 'g'].map(onderwerp),
         reactie: null,
+        correctieverzoeken: [],
       },
     });
     render(<App />);
@@ -360,6 +361,7 @@ describe('mijn zaken (P3)', () => {
         verstrektOp: '2026-10-26T09:00:00.000Z',
         onderwerpen: [],
         reactie: null,
+        correctieverzoeken: [],
       },
     });
     routes['POST /api/portaal/meldingen/M-1/verslag/reactie'] = () => ({
@@ -387,6 +389,83 @@ describe('mijn zaken (P3)', () => {
     const post = verzoeken.find((v) => v.methode === 'POST');
     expect(post?.headers.get('X-Werkplek')).toBe('1');
     expect(JSON.parse(post?.lichaam ?? '')).toEqual({ verslag: 'klopt', oplossing: 'niet eens' });
+  });
+
+  it('correctie vragen: een tekst is verplicht; het verzoek gaat met de CSRF-header naar de API (R-017, GC-058)', async () => {
+    window.history.replaceState({}, '', '/meldingen/M-1/verslag');
+    routes['GET /api/portaal/meldingen/M-1/verslag'] = () => ({
+      status: 200,
+      lichaam: {
+        melding: 'M-1',
+        verslag: 'V-1',
+        versie: 1,
+        verstrektOp: '2026-10-26T09:00:00.000Z',
+        onderwerpen: [],
+        reactie: null,
+        correctieverzoeken: [],
+      },
+    });
+    routes['POST /api/portaal/meldingen/M-1/verslag/correcties'] = () => ({
+      status: 201,
+      lichaam: {
+        melding: 'M-1',
+        verslag: 'V-1',
+        versie: 1,
+        correctieverzoek: 'CV-1',
+        status: 'open',
+        ingediendOp: '2026-10-28T10:00:00.000Z',
+      },
+    });
+    render(<App />);
+    await screen.findByRole('heading', { level: 1, name: 'Verslag van het onderzoek' });
+
+    fireEvent.click(screen.getByRole('button', { name: 'Correctie vragen' }));
+    const veld = screen.getByRole('textbox', { name: 'Wat moet er anders in het verslag?' });
+    expect(veld.getAttribute('aria-invalid')).toBe('true');
+    expect(screen.getByText('Schrijf op wat er anders moet.')).toBeTruthy();
+    expect(verzoeken.some((v) => v.methode === 'POST')).toBe(false);
+
+    fireEvent.change(veld, { target: { value: ' Ik woon niet alleen, ik woon samen. ' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Correctie vragen' }));
+
+    expect((await screen.findByRole('status')).textContent).toBe('Uw correctieverzoek is verstuurd.');
+    const post = verzoeken.find((v) => v.methode === 'POST');
+    expect(post?.headers.get('X-Werkplek')).toBe('1');
+    expect(JSON.parse(post?.lichaam ?? '')).toEqual({ tekst: 'Ik woon niet alleen, ik woon samen.' });
+    const link = screen.getByRole('link', { name: 'Uw correctieverzoek van 28 oktober 2026' });
+    expect(link.getAttribute('href')).toBe('/meldingen/M-1/correcties/CV-1');
+    expect(link.parentElement?.textContent).toContain('open, de consulent bekijkt uw verzoek');
+  });
+
+  it('een correctieverzoek dat niet is overgenomen: de eigen tekst, de status en de volledige uitleg (GC-061)', async () => {
+    window.history.replaceState({}, '', '/meldingen/M-1/correcties/CV-1');
+    routes['GET /api/portaal/meldingen/M-1/verslag/correcties/CV-1'] = () => ({
+      status: 200,
+      lichaam: {
+        id: 'CV-1',
+        melding: 'M-1',
+        versie: 1,
+        tekst: 'Die algemene voorziening past niet bij mij',
+        ingediendOp: '2026-10-28T10:00:00.000Z',
+        status: 'niet overgenomen',
+        uitleg: 'Dit is een professionele afweging, geen feitelijke fout.',
+        nieuweVersie: null,
+      },
+    });
+    render(<App />);
+
+    expect(await screen.findByRole('heading', { level: 1, name: 'Uw correctieverzoek' })).toBeTruthy();
+    expect(screen.getByText('Die algemene voorziening past niet bij mij')).toBeTruthy();
+    expect(screen.getByText('niet overgenomen, met uitleg')).toBeTruthy();
+    expect(screen.getByRole('heading', { level: 2, name: 'Uitleg van de consulent' })).toBeTruthy();
+    expect(screen.getByText('Dit is een professionele afweging, geen feitelijke fout.')).toBeTruthy();
+  });
+
+  it('een correctieverzoek dat niet van u is of niet bestaat: niet gevonden', async () => {
+    window.history.replaceState({}, '', '/meldingen/M-1/correcties/CV-9');
+    render(<App />);
+
+    expect((await screen.findByRole('alert')).textContent).toBe('Dit correctieverzoek kunt u niet bekijken.');
   });
 
   it('geen verstrekt verslag of niet van u: niet gevonden', async () => {

@@ -15,6 +15,12 @@ import { z } from 'zod';
 import { HuidigeGebruiker, Rollen } from '../../../authenticatie/decorators.js';
 import type { Gebruiker } from '../../../authenticatie/token-controle.js';
 import { parseBsn } from '../../../personen/domain/koppelen.js';
+import {
+  CorrectieInzien,
+  type CorrectieVoorDeInwoner,
+  CorrectieVragen,
+  type Gevraagd,
+} from '../../application/correctie-vragen.js';
 import { type EigenVerslag, EigenVerslagInzien } from '../../application/eigen-verslag-inzien.js';
 import {
   type EigenGegevens,
@@ -72,6 +78,8 @@ const reactieSchema = z.strictObject({
   oplossing: z.string().max(40).optional(),
   aanvraag: z.string().max(40).optional(),
 });
+// Alleen de vorm; leeg of te lang toetst de use case (422 met een auditregel, R-017).
+const correctieSchema = z.strictObject({ tekst: z.string().max(4_000).optional() });
 
 function leesMelding(body: unknown): Meldinginvoer {
   const uitkomst = meldingSchema.safeParse(body);
@@ -106,6 +114,8 @@ export class PortaalController {
     @Inject(EigenGegevensInzien) private readonly gegevens: EigenGegevensInzien,
     @Inject(EigenVerslagInzien) private readonly verslag: EigenVerslagInzien,
     @Inject(VerslagReageren) private readonly reageren: VerslagReageren,
+    @Inject(CorrectieVragen) private readonly correctieVragen: CorrectieVragen,
+    @Inject(CorrectieInzien) private readonly correctieInzien: CorrectieInzien,
   ) {}
 
   /** De eigen gegevens uit de BRP, om vooraf in te vullen; 404 als de BRP het BSN niet kent. */
@@ -191,6 +201,44 @@ export class PortaalController {
     if (!invoer.success) throw new BadRequestException('Ongeldige reactie');
     try {
       return await this.reageren.reageren(alsInwoner(gebruiker), meldingId.data, invoer.data);
+    } catch (fout) {
+      throw alsHttpFout(fout);
+    }
+  }
+
+  /** Correctie vragen (R-017): alleen de cliënt, op de laatste verstrekte versie; 404 of 422 anders. */
+  @Post('meldingen/:id/verslag/correcties')
+  @HttpCode(201)
+  @Rollen('inwoner')
+  async vraagCorrectie(
+    @HuidigeGebruiker() gebruiker: Gebruiker,
+    @Param('id') id: unknown,
+    @Body() body: unknown,
+  ): Promise<Gevraagd> {
+    const meldingId = meldingIdSchema.safeParse(id);
+    if (!meldingId.success) throw new BadRequestException('Ongeldig melding-ID');
+    const invoer = correctieSchema.safeParse(body ?? {});
+    if (!invoer.success) throw new BadRequestException('Ongeldig correctieverzoek');
+    try {
+      return await this.correctieVragen.vragen(alsInwoner(gebruiker), meldingId.data, invoer.data);
+    } catch (fout) {
+      throw alsHttpFout(fout);
+    }
+  }
+
+  /** Een eigen correctieverzoek met de afhandeling (R-017, GC-061): alleen de cliënt; anders 404. */
+  @Get('meldingen/:id/verslag/correcties/:correctie')
+  @Rollen('inwoner')
+  async eigenCorrectie(
+    @HuidigeGebruiker() gebruiker: Gebruiker,
+    @Param('id') id: unknown,
+    @Param('correctie') correctie: unknown,
+  ): Promise<CorrectieVoorDeInwoner> {
+    const meldingId = meldingIdSchema.safeParse(id);
+    const correctieId = meldingIdSchema.safeParse(correctie);
+    if (!meldingId.success || !correctieId.success) throw new BadRequestException('Ongeldig ID');
+    try {
+      return await this.correctieInzien.inzien(alsInwoner(gebruiker), meldingId.data, correctieId.data);
     } catch (fout) {
       throw alsHttpFout(fout);
     }

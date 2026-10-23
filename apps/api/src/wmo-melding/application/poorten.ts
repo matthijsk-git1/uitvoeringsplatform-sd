@@ -3,6 +3,7 @@ import type { GemeenteId } from '../../gemeente/gemeente.js';
 import type { Doel } from '../domain/doel.js';
 import { toetsDoel } from '../domain/rol-doel.js';
 import type { Status } from '../domain/status.js';
+import type { OpgeslagenTaak } from '../domain/taak.js';
 import type { Lidmaatschap } from '../domain/team.js';
 
 // Poorten van de applicatielaag (ADR-0001). De adapters in ../adapters implementeren ze.
@@ -31,6 +32,8 @@ export interface MeldingInhoud {
   readonly hulpvraag: string | null;
   /** ISO-tijdstip van de eerste verstrekte versie van het verslag, of null. */
   readonly eersteVerstrekking: string | null;
+  /** De taken bij de melding (overdracht, correctieverzoek), zonder eigenaar: die wordt afgeleid (ADR-0029). */
+  readonly taken: readonly OpgeslagenTaak[];
 }
 
 export interface MeldingInhoudLezer {

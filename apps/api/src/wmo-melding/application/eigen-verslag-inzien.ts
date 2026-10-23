@@ -1,3 +1,4 @@
+import { type Correctiestatus, correctiestatus } from '../domain/correctie.js';
 import type { Doel } from '../domain/doel.js';
 import { toetsDoel } from '../domain/rol-doel.js';
 import { type Letter, ONDERWERPEN, type Stand, standVan } from '../domain/verslag.js';
@@ -11,7 +12,8 @@ import type { GegevenReactie, PortaalVerslagLezer } from './verslagopslag.js';
 // het, en alleen de laatste verstrekte versie, met de zeven onderwerpen en de dag van verstrekken
 // (GC-065). Doel `eigen zaak volgen` (B-001 art. 5.3.2). Wie de melding namens een ander deed, krijgt
 // 404 met een auditregel `raadplegen geweigerd` op het verslag (GC-066, ADR-0024 P3). Een concept is
-// nooit zichtbaar: zonder verstrekte versie ook 404, met een auditregel.
+// nooit zichtbaar: zonder verstrekte versie ook 404, met een auditregel. De correctieverzoeken staan erbij
+// zonder tekst en uitleg; die ziet de cliënt per verzoek, met een eigen auditregel (R-017, GC-061).
 
 const DOEL: Doel = 'eigen zaak volgen';
 
@@ -33,6 +35,16 @@ export interface EigenVerslag {
   readonly onderwerpen: readonly OnderwerpVoorDeInwoner[];
   /** De laatste reactie van de cliënt op deze versie, of null (R-015). */
   readonly reactie: GegevenReactie | null;
+  /** Alle correctieverzoeken bij het verslag, ook bij eerdere versies (R-017). */
+  readonly correctieverzoeken: readonly CorrectieInHetVerslag[];
+}
+
+export interface CorrectieInHetVerslag {
+  readonly id: string;
+  readonly versie: number;
+  readonly ingediendOp: string;
+  readonly status: Correctiestatus;
+  readonly nieuweVersie: number | null;
 }
 
 export class EigenVerslagInzien {
@@ -64,8 +76,16 @@ export class EigenVerslagInzien {
 
     const per = new Map(versie.onderwerpen.map((o) => [o.letter, o]));
     const reactie = (await this.verslagen.laatsteReactieOp(gemeente, gevonden.verslag, versie.versie)) ?? null;
+    const correctieverzoeken = (await this.verslagen.correctieverzoekenVan(gemeente, gevonden.verslag)).map((v) => ({
+      id: v.id,
+      versie: v.versie,
+      ingediendOp: v.ingediendOp,
+      status: correctiestatus(v.afhandeling),
+      nieuweVersie: v.afhandeling?.nieuweVersie ?? null,
+    }));
     return {
       reactie,
+      correctieverzoeken,
       melding,
       verslag: gevonden.verslag,
       versie: versie.versie,

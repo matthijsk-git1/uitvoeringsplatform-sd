@@ -45,6 +45,24 @@ const reactieSchema = z.object({
   aanvraag: z.enum(['wil aanvragen', 'ziet af', 'niet opgegeven']),
   tijdstip: z.string(),
 });
+const correctiestatusSchema = z.enum(['open', 'verwerkt', 'niet overgenomen']);
+const correctieInHetVerslagSchema = z.object({
+  id: z.string(),
+  versie: z.number().int(),
+  ingediendOp: z.string(),
+  status: correctiestatusSchema,
+  nieuweVersie: z.number().int().nullable(),
+});
+const correctieSchema = z.object({
+  id: z.string(),
+  melding: z.string(),
+  versie: z.number().int(),
+  tekst: z.string(),
+  ingediendOp: z.string(),
+  status: correctiestatusSchema,
+  uitleg: z.string().nullable(),
+  nieuweVersie: z.number().int().nullable(),
+});
 const eigenVerslagSchema = z.object({
   melding: z.string(),
   verslag: z.string(),
@@ -61,6 +79,7 @@ const eigenVerslagSchema = z.object({
     }),
   ),
   reactie: reactieSchema.nullable(),
+  correctieverzoeken: z.array(correctieInHetVerslagSchema),
 });
 
 export type Ik = z.infer<typeof ikSchema>;
@@ -71,6 +90,8 @@ export type EigenMelding = z.infer<typeof eigenMeldingSchema>;
 export type EigenZaak = z.infer<typeof eigenZaakSchema>;
 export type EigenVerslag = z.infer<typeof eigenVerslagSchema>;
 export type Reactie = z.infer<typeof reactieSchema>;
+export type CorrectieInHetVerslag = z.infer<typeof correctieInHetVerslagSchema>;
+export type Correctie = z.infer<typeof correctieSchema>;
 
 export class BffFout extends Error {
   constructor(readonly status: number) {
@@ -142,6 +163,40 @@ export async function reageer(
     body: JSON.stringify(antwoorden),
   });
   return (await json(antwoord, z.object({ reactie: reactieSchema }))).reactie;
+}
+
+/** Correctie vragen op de laatste versie van het verslag (R-017); de tekst is verplicht. */
+export async function vraagCorrectie(id: string, tekst: string): Promise<CorrectieInHetVerslag> {
+  const antwoord = await fetch(`/api/portaal/meldingen/${encodeURIComponent(id)}/verslag/correcties`, {
+    method: 'POST',
+    headers: { ...CSRF, 'content-type': 'application/json' },
+    body: JSON.stringify({ tekst }),
+  });
+  const gevraagd = await json(
+    antwoord,
+    z.object({
+      correctieverzoek: z.string(),
+      versie: z.number().int(),
+      ingediendOp: z.string(),
+      status: z.literal('open'),
+    }),
+  );
+  return {
+    id: gevraagd.correctieverzoek,
+    versie: gevraagd.versie,
+    ingediendOp: gevraagd.ingediendOp,
+    status: gevraagd.status,
+    nieuweVersie: null,
+  };
+}
+
+/** Een eigen correctieverzoek met de afhandeling; undefined als het niet bestaat of niet van jou is (404). */
+export async function haalCorrectie(id: string, correctie: string): Promise<Correctie | undefined> {
+  const antwoord = await fetch(
+    `/api/portaal/meldingen/${encodeURIComponent(id)}/verslag/correcties/${encodeURIComponent(correctie)}`,
+  );
+  if (antwoord.status === 404) return undefined;
+  return json(antwoord, correctieSchema);
 }
 
 export async function logUit(): Promise<string> {

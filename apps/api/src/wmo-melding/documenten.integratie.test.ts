@@ -158,18 +158,21 @@ describe('documenten voor de consulent (R-018, GC-067)', () => {
     expect((await vraag('POST', `${documenten()}/${id}/vrijgeven`, 'daan')).status).toBe(404);
   });
 
-  it('invoerfouten: een ander type 422, ongeldige base64 400, een te groot document 422', async () => {
+  it('invoerfouten: een ander type 422, ongeldige base64 400, net boven 5 MB 422', async () => {
     expect((await vraag('POST', documenten(), 'fatima', document(Buffer.from('<html>')))).status).toBe(422);
     expect((await vraag('POST', documenten(), 'fatima', { ...document(), inhoud: 'geen base64!' })).status).toBe(400);
-    const zesMb = Buffer.alloc(6 * 1024 * 1024);
-    pdf.copy(zesMb);
-    expect((await vraag('POST', documenten(), 'fatima', document(zesMb))).status).toBe(422);
+    // Net boven 5 MB, maar als base64 onder de 7 MB van de body: het domein weigert het.
+    const netTeGroot = Buffer.alloc(5 * 1024 * 1024 + 1024);
+    pdf.copy(netTeGroot);
+    expect((await vraag('POST', documenten(), 'fatima', document(netTeGroot))).status).toBe(422);
   });
 
   it('de grote body alleen op deze route: 200 kB naar een andere route 413; meer dan 7 MB ook hier 413', async () => {
     const tweehonderdKb = JSON.stringify({ onderwerpen: [{ letter: 'a', inhoud: 'x'.repeat(200 * 1024) }] });
     expect((await vraag('PUT', `/meldingen/${melding}/verslag`, 'fatima', tweehonderdKb)).status).toBe(413);
-    const achtMb = JSON.stringify({ ...document(), inhoud: 'A'.repeat(8 * 1024 * 1024) });
-    expect((await vraag('POST', documenten(), 'fatima', achtMb)).status).toBe(413);
+    // 6 MB is als base64 al meer dan 7 MB: de body is te groot, nog vóór het domein.
+    const zesMb = Buffer.alloc(6 * 1024 * 1024);
+    pdf.copy(zesMb);
+    expect((await vraag('POST', documenten(), 'fatima', document(zesMb))).status).toBe(413);
   });
 });

@@ -14,12 +14,11 @@ interface Verzoek {
   on(gebeurtenis: 'data', luisteraar: (stuk: Buffer) => void): unknown;
   on(gebeurtenis: 'end', luisteraar: () => void): unknown;
   on(gebeurtenis: 'error', luisteraar: (fout: Error) => void): unknown;
-  pause(): unknown;
+  resume(): unknown;
 }
 interface Antwoord {
   status(code: number): Antwoord;
   json(lichaam: unknown): unknown;
-  setHeader(naam: string, waarde: string): unknown;
 }
 
 export function groteJsonOp(pad: RegExp, limiet = GROTE_JSON_LIMIET) {
@@ -29,25 +28,19 @@ export function groteJsonOp(pad: RegExp, limiet = GROTE_JSON_LIMIET) {
       verder();
       return;
     }
-    const weiger = (code: number, melding: string) => {
-      verzoek.pause();
-      // De verbinding sluiten: de rest van een te grote body hoeft niet meer gelezen te worden.
-      antwoord.setHeader('Connection', 'close');
-      antwoord.status(code).json({ statusCode: code, message: melding });
-    };
-    if (Number(verzoek.headers['content-length'] ?? 0) > limiet) {
-      weiger(413, 'Verzoek te groot');
-      return;
-    }
+    // Te groot: niets meer bewaren, de rest weglezen en pas aan het eind 413 antwoorden, zoals body-parser.
+    // Wie meteen antwoordt en stopt met lezen, laat de afzender op een afgebroken verbinding (EPIPE) lopen
+    // in plaats van op 413. In het cluster begrenst nginx de body al vóór de BFF.
+    let teGroot = Number(verzoek.headers['content-length'] ?? 0) > limiet;
     const stukken: Buffer[] = [];
     let lengte = 0;
     let klaar = false;
     verzoek.on('data', (stuk) => {
-      if (klaar) return;
+      if (teGroot) return;
       lengte += stuk.length;
       if (lengte > limiet) {
-        klaar = true;
-        weiger(413, 'Verzoek te groot');
+        teGroot = true;
+        stukken.length = 0;
         return;
       }
       stukken.push(stuk);
@@ -57,9 +50,14 @@ export function groteJsonOp(pad: RegExp, limiet = GROTE_JSON_LIMIET) {
       klaar = true;
       verder(fout);
     });
+    verzoek.resume();
     verzoek.on('end', () => {
       if (klaar) return;
       klaar = true;
+      if (teGroot) {
+        antwoord.status(413).json({ statusCode: 413, message: 'Verzoek te groot' });
+        return;
+      }
       try {
         verzoek.body = JSON.parse(Buffer.concat(stukken).toString('utf8'));
       } catch {

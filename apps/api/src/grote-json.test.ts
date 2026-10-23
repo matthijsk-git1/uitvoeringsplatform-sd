@@ -11,7 +11,7 @@ function verzoek(path: string, lichaam: string, headers: Record<string, string> 
     path,
     headers: { 'content-type': 'application/json', ...headers },
     body: undefined as unknown,
-    pause: () => undefined,
+    resume: () => undefined,
   });
   return { v, stuur: () => (v.emit('data', Buffer.from(lichaam)), v.emit('end')) };
 }
@@ -20,16 +20,12 @@ function antwoord() {
   const a = {
     code: 0,
     lichaam: undefined as unknown,
-    headers: {} as Record<string, string>,
     status(code: number) {
       a.code = code;
       return a;
     },
     json(lichaam: unknown) {
       a.lichaam = lichaam;
-    },
-    setHeader(naam: string, waarde: string) {
-      a.headers[naam] = waarde;
     },
   };
   return a;
@@ -45,14 +41,15 @@ describe('groteJsonOp', () => {
     expect(v.body).toEqual({ soort: 'offerte' });
   });
 
-  it('boven de grens: 413 en de verbinding dicht; geen geldige JSON: 400', () => {
+  it('boven de grens: de rest weglezen en dan 413, niet meteen (anders EPIPE bij de afzender); geen geldige JSON: 400', () => {
     const groot = verzoek('/meldingen/M-1/documenten', JSON.stringify({ x: 'y'.repeat(200) }));
     const a = antwoord();
     groteJsonOp(PAD, 100)(groot.v, a, () => {
       throw new Error('mag niet verder');
     });
+    expect(a.code).toBe(0);
     groot.stuur();
-    expect([a.code, a.headers['Connection']]).toEqual([413, 'close']);
+    expect(a.code).toBe(413);
 
     const kapot = verzoek('/meldingen/M-1/documenten', '{kapot');
     const b = antwoord();
@@ -61,11 +58,14 @@ describe('groteJsonOp', () => {
     expect(b.code).toBe(400);
   });
 
-  it('een te grote content-length: meteen 413, zonder te lezen', () => {
-    const { v } = verzoek('/meldingen/M-1/documenten', '', { 'content-length': '101' });
+  it('een te grote content-length: niets bewaren, na het weglezen 413', () => {
+    const { v, stuur } = verzoek('/meldingen/M-1/documenten', '{"a":1}', { 'content-length': '101' });
     const a = antwoord();
-    groteJsonOp(PAD, 100)(v, a, () => undefined);
-    expect(a.code).toBe(413);
+    groteJsonOp(PAD, 100)(v, a, () => {
+      throw new Error('mag niet verder');
+    });
+    stuur();
+    expect([a.code, v.body]).toEqual([413, undefined]);
   });
 
   it('andere routes, methoden of types: niets gedaan, de standaard parser (100 kB) neemt het over', () => {

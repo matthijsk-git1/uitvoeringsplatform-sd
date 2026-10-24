@@ -37,7 +37,7 @@ nagaat. Daarna wat niet bewezen is en de beslispunten. De sterkte heeft dezelfde
 | G | Het volume van de objectopslag zit niet in de back-up (DOC8) | Herstel zet alleen de database terug | Na de PoC, bij echte hosting |
 | H | Bewaartermijnen buiten de documenten [Q] | Contactmomenten en meldingen worden nooit verwijderd; de termijn is niet bekend | Samen met E |
 | I | Waarom de verbinding van de kennisgever in kind wegviel [Q] | LES-0012 lost het gevolg op, niet de oorzaak | Kijken als het nog eens gebeurt; de breuk staat nu in de log |
-| J | Waarom `cluster:op` op 2026-10-23 na #113 (Dependabot, distroless) faalde | Pods werden niet op tijd gezond (Keycloak, objectopslag, postgres); de volgende run was groen. Oorzaak niet vastgesteld | [Q] Flaky, of te weinig ruimte in de runner? Bij herhaling uitzoeken |
+| J | Waarom Fulcio soms het eerste token weigert | Twee keer faalde `cluster:op` bij het ondertekenen van het eerste image (na #113 en op #131): Fulcio was gezond, maar weigerde het token ("error processing the identity token"). [A] Keycloak was via `keycloak-door` nog niet bereikbaar | #132: begrensd opnieuw proberen en een langere log van Fulcio. Bewezen is het pas als "poging 1 mislukt" in een groene run staat |
 
 Nog open uit week 4: D (TLS tussen BFF en API), E (GitOps vanaf een gedeelde Git-server), F
 (Keycloak in productiemodus), H (Node-runtime in distroless), I (andere machines), J (Haven) en K
@@ -65,7 +65,7 @@ Vooraf: Docker draait en `pnpm cluster:op` draait niet (poorten 3000 t/m 3002, 5
 - Op `main` waren sinds 2026-10-20 4 van de 48 runs rood, telkens in een job die op de PR groen
   was:
   - na #124 en #125 de job `cluster` (de kennisgever stopte, LES-0012);
-  - na #113 de job `cluster` (J);
+  - na #113 de job `cluster`: Fulcio weigerde het eerste token (J, #132);
   - na #127 vier jobs, door nieuwe adviezen voor multer en undici (#130).
 - De omgevingstest faalde in B3a drie keer terwijl de code klopte: integratietests en de axe-run
   deelden de testinwoner Sam (LES-0011). De regel staat nu in `.claude/rules/testen.md`.

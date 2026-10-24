@@ -3,7 +3,7 @@
 - Context: lokaal cluster (scripts/cluster), personen en betrokkenheid (ADR-0024, ADR-0025)
 - Categorie: ontbrekende-test
 - Herhaling van: nee; verwant aan LES-0003 (een groene check bewijst alleen wat hij uitvoert)
-- Status: voorstel
+- Status: goedgekeurd
 
 ## Wat ging er mis
 

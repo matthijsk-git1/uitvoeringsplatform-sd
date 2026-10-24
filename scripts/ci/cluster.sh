@@ -14,7 +14,9 @@ opruimen() {
     echo; echo "== Toestand bij de fout"
     kubectl --context kind-uitvoeringsplatform get pods -A || true
     kubectl --context kind-uitvoeringsplatform -n flux-system get ocirepository,kustomization || true
-    docker logs --tail 20 uitvoeringsplatform-fulcio 2>&1 || true
+    # Fulcio zet de reden van een weigering boven een lange stacktrace: daarom meer dan 20 regels.
+    docker logs --tail 150 uitvoeringsplatform-fulcio 2>&1 || true
+    docker logs --tail 20 uitvoeringsplatform-keycloak-door 2>&1 || true
     docker logs --tail 20 uitvoeringsplatform-tsa 2>&1 || true
     kubectl --context kind-uitvoeringsplatform -n uitvoeringsplatform get events --sort-by=.lastTimestamp | tail -30 || true
     # Herstarte containers: waarom ze stopten (bijvoorbeeld OOMKilled) en de laatste regels van de vorige

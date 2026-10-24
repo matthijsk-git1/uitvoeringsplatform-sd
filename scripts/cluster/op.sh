@@ -308,9 +308,18 @@ stap "Images keyless ondertekenen en controleren (bouwidentiteit, ADR-0023)"
 for app in api bff werkplek portaal; do
   digest="digest_$app"
   ref="$REGISTRY/uitvoeringsplatform/$app@${!digest}"
-  token=$(bouwtoken)
-  cosign_lokaal sign --yes --identity-token "$token" --signing-config "$SIGSTORE/signing-config.json" \
-    --trusted-root "$SIGSTORE/trusted_root.json" "$ref" >/dev/null 2>&1 || fout "ondertekenen van $ref"
+  # Gezond is Fulcio nog niet klaar: in CI weigerde hij het eerste token direct na de start
+  # ("error processing the identity token", 2026-10-23 en 2026-10-24) [A: keycloak-door luisterde
+  # nog niet]. Daarom hoogstens vijf pogingen, elk met een vers token (LES-0005).
+  poging=1
+  until token=$(bouwtoken) && cosign_lokaal sign --yes --identity-token "$token" \
+    --signing-config "$SIGSTORE/signing-config.json" --trusted-root "$SIGSTORE/trusted_root.json" \
+    "$ref" >/dev/null 2>&1; do
+    [ "$poging" -lt 5 ] || fout "ondertekenen van $ref"
+    echo "ondertekenen van $app: poging $poging mislukt, over 3 seconden opnieuw"
+    poging=$((poging + 1))
+    sleep 3
+  done
   # De SBOM als attestatie naast het image; die controleert straks ook het cluster.
   cosign_lokaal attest --yes --identity-token "$token" --signing-config "$SIGSTORE/signing-config.json" \
     --trusted-root "$SIGSTORE/trusted_root.json" --type cyclonedx --predicate "$STAAT/sbom/$app.cdx.json" \

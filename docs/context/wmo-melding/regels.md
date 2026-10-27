@@ -307,8 +307,8 @@ zaak volgen`). Wie nog geen persoon is, krijgt een lege lijst zonder auditregel.
   van een afwezige in één keer willen overdragen, is praktijkwens (I-021, I-022).
 - Geldig: vanaf 2026-10-22; productregel, geen wettelijke ingangsdatum.
 - Regel:
-  - Alleen de teamleider van het team waar de melding ligt, herverdeelt of draagt over, en alleen naar
-    een consulent in dat team. Een afwezige consulent mag; de taak wacht tot die terug is (ADR-0027).
+  - Alleen de teamleider van het team waar de melding ligt (R-022), herverdeelt of draagt over, en alleen
+    naar een consulent in dat team. Een afwezige consulent mag; de taak wacht tot die terug is (ADR-0027).
   - Een reden uit de vaste lijst `afwezig`, `uit dienst`, `te hoge belasting`, `anders`; bij `anders`
     een toelichting, hoogstens 500 tekens [P] (C-R05).
   - Herverdelen: de nieuwe toewijzing werkt meteen. In één transactie: de toewijzing, de geschiedenis
@@ -642,4 +642,23 @@ zaak volgen`). Wie nog geen persoon is, krijgt een lege lijst zonder auditregel.
   `kennisgever.ts`; het bericht ontstaat in `melding-indienen.ts`; de routes in `portaal.controller.ts`; de
   kennisgever in `apps/api/src/kennisgever/main.ts`; migraties `0016-bericht.ts` en
   `0017-kennisgevingverzending.ts`; dreigingsmodel `docs/dreigingsmodel/kennisgeving.md`
+
+## R-022 Teamleiderschap per team
+
+- Bron: eigen productregel [P], geen wettelijke regel. Hoe een gemeente het werk in teams organiseert,
+  regelt de Wmo niet. Besluiten T1 en T5 in `besluiten-teamleider.md` (Matthijs, 2026-10-17); ADR-0020.
+- Geldig: vanaf 2026-10-17; productregel, geen wettelijke ingangsdatum.
+- Regel:
+  - Een lidmaatschap koppelt een medewerker aan een team, met de rol `consulent` of `teamleider` in dat
+    team. Beide rollen in één team mag, en lid zijn van meer teams ook (T1).
+  - Een team hoort bij één gemeente; er is nooit een team over gemeenten heen (T1).
+  - Teamleider van een team ben je met de rol `teamleider` in het token én een lidmaatschap met de rol
+    `teamleider` in dát team. Lid zijn met een andere rol is niet genoeg (T5).
+  - Teamleiderschap geeft geen toegang tot de inhoud van een melding (T4, R-005).
+- Gebruikt door: de teamwerkvoorraad (T4), herverdelen en overdragen (R-010).
+- Golden cases: GC-016 en GC-017; GC-044 t/m GC-046 via R-010; de scenario's in
+  `tests/specificaties/teamwerkvoorraad.feature`
+- Code: `apps/api/src/wmo-melding/domain/team.ts` (`isTeamleiderVanTeam`, `teamsAlsTeamleider`); de rol in
+  het token toetsen de use cases `teamwerkvoorraad-bekijken.ts`, `melding-herverdelen.ts` en
+  `werk-overdragen.ts`; migratie `0004-team.ts`
 

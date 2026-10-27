@@ -2,6 +2,7 @@ import type { AuditRegel } from '../../audit/audittrail.js';
 import type { Doel } from '../domain/doel.js';
 import { teOverdragen, toetsReden } from '../domain/herverdelen.js';
 import { toetsDoel } from '../domain/rol-doel.js';
+import { isTeamleiderVanTeam } from '../domain/team.js';
 import { OngeldigeInvoer } from './melding-herverdelen.js';
 import type { Medewerker } from './poorten.js';
 import type { Verdeeltransacties } from './verdeelopslag.js';
@@ -68,7 +69,8 @@ export class WerkOverdragen {
         return weiger('niet gevonden');
       }
       await opslag.vergrendelTeam(team);
-      if (!(await opslag.teamrollenVan(team, teamleider.id)).includes('teamleider')) return weiger('niet gevonden');
+      // R-022: teamleider van dit team.
+      if (!isTeamleiderVanTeam(await opslag.teamrollenVan(team, teamleider.id))) return weiger('niet gevonden');
 
       const reden = toetsReden(invoer.reden, invoer.toelichting);
       if (!reden.geldig) return weiger(new OngeldigeInvoer(reden.fout));

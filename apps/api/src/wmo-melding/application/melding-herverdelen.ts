@@ -2,6 +2,7 @@ import type { AuditRegel } from '../../audit/audittrail.js';
 import type { Doel } from '../domain/doel.js';
 import { toetsReden } from '../domain/herverdelen.js';
 import { toetsDoel } from '../domain/rol-doel.js';
+import { isTeamleiderVanTeam } from '../domain/team.js';
 import { MeldingNietGevonden } from './melding-inzien.js';
 import type { Medewerker } from './poorten.js';
 import type { Verdeeltransacties } from './verdeelopslag.js';
@@ -69,7 +70,8 @@ export class MeldingHerverdelen {
       if (eerst === undefined) return weiger('niet gevonden');
       await opslag.vergrendelTeam(eerst.team);
       const melding = (await opslag.haalMelding(id)) ?? eerst;
-      if (!(await opslag.teamrollenVan(melding.team, teamleider.id)).includes('teamleider')) {
+      // R-022: teamleider van het team waar de melding ligt.
+      if (!isTeamleiderVanTeam(await opslag.teamrollenVan(melding.team, teamleider.id))) {
         return weiger('niet gevonden');
       }
 

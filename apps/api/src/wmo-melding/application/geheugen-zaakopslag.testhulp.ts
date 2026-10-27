@@ -1,17 +1,15 @@
 import type { AuditRegel } from '../../audit/audittrail.js';
 import type { GemeenteId } from '../../gemeente/gemeente.js';
+import { BsnBestaatAl, type Herkomstsoort, type NieuwePersoon } from '../../personen/application/personenopslag.js';
 import type { BestaandePersoon, Bsn } from '../../personen/domain/koppelen.js';
-import {
-  BsnBestaatAl,
-  type Herkomstsoort,
-  type Contactmoment,
-  type NieuwBericht,
-  type NieuweBetrokkenheid,
-  type NieuweMelding,
-  type NieuwePersoon,
-  type NieuweTaak,
-  type Transacties,
-  type Zaakopslag,
+import type {
+  Contactmoment,
+  NieuwBericht,
+  NieuweBetrokkenheid,
+  NieuweMelding,
+  NieuweTaak,
+  Transacties,
+  Zaakopslag,
 } from './zaakopslag.js';
 
 /** Een melding zoals hij in de geheugenopslag staat. */
@@ -50,13 +48,18 @@ export class GeheugenZaakopslag implements Transacties {
       audit: [...this.audit],
     };
     const opslag: Zaakopslag = {
-      personenMetBsn: async (bsn: Bsn) => this.personen.filter((p) => p.bsn === bsn).map(alsBestaand),
-      personenMetAchternaamEnGeboortedatum: async (achternaam, geboortedatum) =>
-        this.personen.filter((p) => p.achternaam === achternaam && p.geboortedatum === geboortedatum).map(alsBestaand),
-      voegHerkomstToe: async (id, soort) => void this.herkomsten.set(id, soort),
-      voegPersoonToe: async (persoon) => {
-        if (persoon.bsn !== null && this.personen.some((p) => p.bsn === persoon.bsn)) throw new BsnBestaatAl();
-        this.personen.push(persoon);
+      personen: {
+        metBsn: async (bsn: Bsn) => this.personen.filter((p) => p.bsn === bsn).map(alsBestaand),
+        metAchternaamEnGeboortedatum: async (achternaam, geboortedatum) =>
+          this.personen
+            .filter((p) => p.achternaam === achternaam && p.geboortedatum === geboortedatum)
+            .map(alsBestaand),
+        voegHerkomstToe: async (id, soort) => void this.herkomsten.set(id, soort),
+        voegToe: async (persoon) => {
+          if (persoon.bsn !== null && this.personen.some((p) => p.bsn === persoon.bsn)) throw new BsnBestaatAl();
+          this.personen.push(persoon);
+        },
+        bsnVan: async (persoon) => this.personen.find((p) => p.id === persoon)?.bsn ?? null,
       },
       voegBetrokkenheidToe: async (betrokkenheid) => {
         const dubbeleCliënt =
@@ -70,7 +73,6 @@ export class GeheugenZaakopslag implements Transacties {
       voegInstemmingToe: async (persoon, tijdstip) => void this.instemmingen.push({ persoon, tijdstip }),
       heeftInstemming: async (persoon) => this.instemmingen.some((i) => i.persoon === persoon),
       voegBerichtToe: async (bericht) => void this.berichten.push(bericht),
-      bsnVan: async (persoon) => this.personen.find((p) => p.id === persoon)?.bsn ?? null,
       voegContactmomentToe: async (k) => void this.contactmomenten.push(k),
       contactmoment: async (id) => {
         const k = this.contactmomenten.find((c) => c.id === id);

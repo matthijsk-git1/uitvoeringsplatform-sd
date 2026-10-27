@@ -1,5 +1,6 @@
 import type { GemeenteId } from '../../../gemeente/gemeente.js';
 import type { GemeenteDatabases } from '../../../gemeente/gemeente-databases.js';
+import { personenopslagIn } from '../../../personen/adapters/database/personen-opslag.js';
 import type { Bsn } from '../../../personen/domain/koppelen.js';
 import type { OpgeslagenMelding, OpgeslagenZaak, PortaalLezer } from '../../application/eigen-zaak-inzien.js';
 import type { Betrokkenheidsrol } from '../../application/zaakopslag.js';
@@ -13,13 +14,8 @@ export class PortaalOpslag implements PortaalLezer {
   }
 
   async persoonMetBsn(gemeente: GemeenteId, bsn: Bsn): Promise<string | undefined> {
-    const rij = await this.#databases
-      .voor(gemeente)
-      .selectFrom('persoon')
-      .select('id')
-      .where('bsn', '=', bsn)
-      .executeTakeFirst();
-    return rij?.id;
+    // Via de module personen (ADR-0025, aanvulling 2026-10-27); het BSN is uniek, dus hoogstens één.
+    return (await personenopslagIn(this.#databases.voor(gemeente)).metBsn(bsn))[0]?.id;
   }
 
   async rollenBij(gemeente: GemeenteId, melding: string, persoon: string): Promise<Betrokkenheidsrol[]> {

@@ -5,6 +5,12 @@ import { ESLint } from 'eslint';
 const DOMEIN = 'apps/api/src/wmo-melding/domain/lintcheck.ts';
 const DOMEIN_TEST = 'apps/api/src/wmo-melding/domain/lintcheck.test.ts';
 const ADAPTER = 'apps/api/src/wmo-melding/adapters/lintcheck.ts';
+const APPLICATION = 'apps/api/src/wmo-melding/application/lintcheck.ts';
+const PERSONEN_ADAPTER = 'apps/api/src/personen/adapters/database/lintcheck.ts';
+const MIGRATIE = 'apps/api/src/database/migraties/9999-lintcheck.ts';
+const DOMEIN_PERSONEN = 'apps/api/src/personen/domain/lintcheck.ts';
+/** Een query op de opgegeven tabel, als code voor een virtueel bestand. */
+const PERSOON = (query) => `declare const db: any;\nexport const x = ${query};\n`;
 const REGELS = new Set(['no-restricted-imports', 'no-restricted-syntax']);
 
 const gevallen = [
@@ -58,6 +64,27 @@ const gevallen = [
     DOMEIN_TEST,
     "import { it } from 'vitest';\nexport const x = it;\n",
     false,
+  ],
+  // De tabellen persoon en herkomst zijn van de module personen (ADR-0025, aanvulling 2026-10-27).
+  ['persoon lezen buiten personen wordt geweigerd', ADAPTER, PERSOON("db.selectFrom('persoon')"), true],
+  ['persoon met alias lezen buiten personen wordt geweigerd', ADAPTER, PERSOON("db.selectFrom('persoon as p')"), true],
+  ['herkomst toevoegen buiten personen wordt geweigerd', ADAPTER, PERSOON("db.insertInto('herkomst')"), true],
+  [
+    'persoon joinen buiten personen wordt geweigerd',
+    ADAPTER,
+    PERSOON("db.selectFrom('melding').innerJoin('persoon', 'a', 'b')"),
+    true,
+  ],
+  ['persoon wijzigen in de application-laag wordt geweigerd', APPLICATION, PERSOON("db.updateTable('persoon')"), true],
+  ['persoon lezen in de adapter van personen mag', PERSONEN_ADAPTER, PERSOON("db.selectFrom('persoon')"), false],
+  ['persoon in een migratie mag', MIGRATIE, PERSOON("db.selectFrom('persoon')"), false],
+  ['een andere tabel buiten personen mag', ADAPTER, PERSOON("db.selectFrom('persoonlijk_plan')"), false],
+  // Het blok voor personen mag de regels van de domeinlaag niet vervangen.
+  [
+    'Date.now() in domain van personen wordt nog steeds geweigerd',
+    DOMEIN_PERSONEN,
+    'export const nu = Date.now();\n',
+    true,
   ],
 ];
 

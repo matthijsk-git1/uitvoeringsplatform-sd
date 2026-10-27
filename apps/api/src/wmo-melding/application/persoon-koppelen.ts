@@ -4,7 +4,8 @@ import type { Brp } from '../../personen/application/brp.js';
 import { beslisKoppeling, type Bsn, type GegevensZonderBsn } from '../../personen/domain/koppelen.js';
 import type { Doel } from '../domain/doel.js';
 import { toetsDoel } from '../domain/rol-doel.js';
-import type { Betrokkenheidsrol, Herkomstsoort, Zaakopslag } from './zaakopslag.js';
+import type { Herkomstsoort } from '../../personen/application/personenopslag.js';
+import type { Betrokkenheidsrol, Zaakopslag } from './zaakopslag.js';
 
 // R-006 Koppelen van een persoon (docs/context/wmo-melding/regels.md); ADR-0024 P4, ADR-0025.
 // De systeemactor koppelt, zonder gebruikerstoken (besluit K1). Auditregels met objecttype
@@ -59,12 +60,12 @@ export class PersoonKoppelen {
     });
     const herkomst = async (soort: Herkomstsoort): Promise<string> => {
       const id = this.nieuwId();
-      await opslag.voegHerkomstToe(id, soort);
+      await opslag.personen.voegHerkomstToe(id, soort);
       return id;
     };
 
     if (ontvangen.soort === 'bsn') {
-      const beslissing = beslisKoppeling(ontvangen, await opslag.personenMetBsn(ontvangen.bsn));
+      const beslissing = beslisKoppeling(ontvangen, await opslag.personen.metBsn(ontvangen.bsn));
       if (beslissing.uitkomst === 'bestaande persoon') {
         const koppelherkomst = await herkomst(ontvangen.herkomst);
         await opslag.voegBetrokkenheidToe({
@@ -88,7 +89,7 @@ export class PersoonKoppelen {
       const koppelherkomst = await herkomst(ontvangen.herkomst);
       const brpHerkomst = await herkomst('brp');
       await opslag.schrijfAudit(audit('raadplegen', persoon));
-      await opslag.voegPersoonToe({
+      await opslag.personen.voegToe({
         id: persoon,
         bsn: ontvangen.bsn,
         // Opgegeven door een melder namens en bevestigd door de BRP: de BRP is de herkomst (P4).
@@ -112,11 +113,11 @@ export class PersoonKoppelen {
     const { gegevens } = ontvangen;
     const beslissing = beslisKoppeling(
       ontvangen,
-      await opslag.personenMetAchternaamEnGeboortedatum(gegevens.achternaam, gegevens.geboortedatum),
+      await opslag.personen.metAchternaamEnGeboortedatum(gegevens.achternaam, gegevens.geboortedatum),
     );
     const persoon = this.nieuwId();
     const invoer = await herkomst('invoer');
-    await opslag.voegPersoonToe({
+    await opslag.personen.voegToe({
       id: persoon,
       bsn: null,
       bsnHerkomst: null,

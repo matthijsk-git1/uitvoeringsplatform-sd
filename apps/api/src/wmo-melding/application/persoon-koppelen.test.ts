@@ -5,7 +5,7 @@ import type { BrpPersoon } from '../../personen/application/brp.js';
 import { parseBsn } from '../../personen/domain/koppelen.js';
 import { GeheugenZaakopslag, volgnummers } from './geheugen-zaakopslag.testhulp.js';
 import { BsnNietBevestigd, PersoonKoppelen, type Ontvangen } from './persoon-koppelen.js';
-import type { NieuwePersoon } from './zaakopslag.js';
+import type { NieuwePersoon } from '../../personen/application/personenopslag.js';
 
 // Golden cases GC-019 t/m GC-022: koppelen door de systeemactor (R-006). [Q] V11: `BSN-A` en
 // `BSN-B` zijn synthetische nummers die de elfproef niet halen [A], tot de officiële test-BSN's in het

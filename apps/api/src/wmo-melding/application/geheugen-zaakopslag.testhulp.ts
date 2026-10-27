@@ -4,6 +4,8 @@ import type { BestaandePersoon, Bsn } from '../../personen/domain/koppelen.js';
 import {
   BsnBestaatAl,
   type Herkomstsoort,
+  type Contactmoment,
+  type NieuwBericht,
   type NieuweBetrokkenheid,
   type NieuweMelding,
   type NieuwePersoon,
@@ -28,6 +30,10 @@ export class GeheugenZaakopslag implements Transacties {
   taken: NieuweTaak[] = [];
   meldingen: OpgeslagenMelding[] = [];
   instemmingen: { persoon: string; tijdstip: string }[] = [];
+  contactmomenten: Contactmoment[] = [];
+  berichten: NieuwBericht[] = [];
+  /** Contactmoment naar de melding die het achteraf bleek. */
+  contactmomentmeldingen = new Map<string, { melding: string; door: string; tijdstip: string }>();
   audit: { gemeente: GemeenteId; regel: AuditRegel }[] = [];
 
   async binnen<T>(gemeente: GemeenteId, werk: (opslag: Zaakopslag) => Promise<T>): Promise<T> {
@@ -38,6 +44,9 @@ export class GeheugenZaakopslag implements Transacties {
       taken: [...this.taken],
       meldingen: [...this.meldingen],
       instemmingen: [...this.instemmingen],
+      contactmomenten: [...this.contactmomenten],
+      berichten: [...this.berichten],
+      contactmomentmeldingen: new Map(this.contactmomentmeldingen),
       audit: [...this.audit],
     };
     const opslag: Zaakopslag = {
@@ -59,6 +68,18 @@ export class GeheugenZaakopslag implements Transacties {
       voegTaakToe: async (taak) => void this.taken.push(taak),
       voegMeldingToe: async (melding) => void this.meldingen.push({ ...melding, status: 'nieuw' }),
       voegInstemmingToe: async (persoon, tijdstip) => void this.instemmingen.push({ persoon, tijdstip }),
+      heeftInstemming: async (persoon) => this.instemmingen.some((i) => i.persoon === persoon),
+      voegBerichtToe: async (bericht) => void this.berichten.push(bericht),
+      bsnVan: async (persoon) => this.personen.find((p) => p.id === persoon)?.bsn ?? null,
+      voegContactmomentToe: async (k) => void this.contactmomenten.push(k),
+      contactmoment: async (id) => {
+        const k = this.contactmomenten.find((c) => c.id === id);
+        return k && { ...k, melding: this.contactmomentmeldingen.get(id)?.melding ?? null };
+      },
+      registreerAlsMelding: async (contactmoment, melding, door, tijdstip) => {
+        if (this.contactmomentmeldingen.has(contactmoment)) throw new Error('al geregistreerd (unique)');
+        this.contactmomentmeldingen.set(contactmoment, { melding, door, tijdstip });
+      },
       schrijfAudit: async (regel) => void this.audit.push({ gemeente, regel }),
     };
     try {

@@ -1,0 +1,62 @@
+import { BadRequestException, Body, Controller, HttpCode, Inject, Param, Post } from '@nestjs/common';
+import { z } from 'zod';
+import { HuidigeGebruiker, Rollen } from '../../../authenticatie/decorators.js';
+import type { Gebruiker } from '../../../authenticatie/token-controle.js';
+import { parseBsn } from '../../../personen/domain/koppelen.js';
+import {
+  ContactmomentRegistreren,
+  ContactmomentVastleggen,
+  type Geregistreerd,
+  type Vastgelegd,
+} from '../../application/contactmoment.js';
+import { alsHttpFout, leesMeldingId } from './werkvoorraad.controller.js';
+
+// Contactmomenten voor de consulent (R-019; R-VB2). Een contactmoment heeft geen toewijzing; de rol
+// consulent beslist (besluiten-briefing-b.md, besluiten voor de bouw punt 1). Zod controleert alleen de
+// vorm; kanaal en onderwerp toetst de use case (422). Het BSN staat nooit in een antwoord of log.
+const contactmomentSchema = z.strictObject({
+  kanaal: z.string().max(40).optional(),
+  onderwerp: z.string().max(80).optional(),
+  bsn: z
+    .string()
+    .regex(/^\d{9}$/)
+    .optional(),
+});
+
+@Controller('contactmomenten')
+export class ContactmomentController {
+  constructor(
+    @Inject(ContactmomentVastleggen) private readonly vastleggen: ContactmomentVastleggen,
+    @Inject(ContactmomentRegistreren) private readonly registreren: ContactmomentRegistreren,
+  ) {}
+
+  /** Vastleggen (GC-033): anoniem, of aan een persoon die de gemeente al kent; anders 422. */
+  @Post()
+  @HttpCode(201)
+  @Rollen('consulent')
+  async legVast(@HuidigeGebruiker() gebruiker: Gebruiker, @Body() body: unknown): Promise<Vastgelegd> {
+    const invoer = contactmomentSchema.safeParse(body ?? {});
+    if (!invoer.success) throw new BadRequestException('Ongeldig contactmoment');
+    const { bsn, ...rest } = invoer.data;
+    try {
+      return await this.vastleggen.vastleggen(gebruiker, {
+        ...rest,
+        ...(bsn === undefined ? {} : { bsn: parseBsn(bsn) }),
+      });
+    } catch (fout) {
+      throw alsHttpFout(fout);
+    }
+  }
+
+  /** Registreren als melding (GC-034): 404 onbekend, 409 al een melding, 422 anoniem. */
+  @Post(':id/melding')
+  @HttpCode(201)
+  @Rollen('consulent')
+  async registreer(@HuidigeGebruiker() gebruiker: Gebruiker, @Param('id') id: unknown): Promise<Geregistreerd> {
+    try {
+      return await this.registreren.registreer(gebruiker, leesMeldingId(id));
+    } catch (fout) {
+      throw alsHttpFout(fout);
+    }
+  }
+}

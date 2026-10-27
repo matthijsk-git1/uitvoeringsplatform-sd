@@ -5,6 +5,7 @@ import type { GemeenteId } from '../../../gemeente/gemeente.js';
 import type { GemeenteDatabases } from '../../../gemeente/gemeente-databases.js';
 import type { BestaandePersoon, Bsn } from '../../../personen/domain/koppelen.js';
 import { BsnBestaatAl, type Transacties, type Zaakopslag } from '../../application/zaakopslag.js';
+import { toetsContactmoment } from '../../domain/contactmoment.js';
 
 // Koppelen en melden in één transactie per gemeente (R-006, R-007). Alleen toevoegen; de app-rol
 // mag personen en betrokkenheden ook niet wijzigen (migratie 0005).
@@ -101,6 +102,65 @@ function opslagIn(trx: Transaction<Schema> | Kysely<Schema>, gemeente: GemeenteI
       await trx
         .insertInto('instemming_portaal')
         .values({ persoon, tijdstip, herkomst: 'melden in het portaal' })
+        .execute();
+    },
+    heeftInstemming: async (persoon) =>
+      (await trx.selectFrom('instemming_portaal').select('id').where('persoon', '=', persoon).executeTakeFirst()) !==
+      undefined,
+    voegBerichtToe: async (b) => {
+      await trx
+        .insertInto('bericht')
+        .values({
+          id: b.id,
+          persoon: b.persoon,
+          melding: b.melding,
+          soort: b.soort,
+          inhoud: JSON.stringify(b.inhoud),
+          toegankelijk_op: b.toegankelijkOp,
+        })
+        .execute();
+    },
+    bsnVan: async (persoon) =>
+      ((await trx.selectFrom('persoon').select('bsn').where('id', '=', persoon).executeTakeFirst())?.bsn ??
+        null) as Bsn | null,
+    voegContactmomentToe: async (k) => {
+      await trx
+        .insertInto('contactmoment')
+        .values({
+          id: k.id,
+          kanaal: k.kanaal,
+          onderwerp: k.onderwerp,
+          tijdstip: k.tijdstip,
+          persoon: k.persoon,
+          vastgelegd_door: k.vastgelegdDoor,
+        })
+        .execute();
+    },
+    contactmoment: async (id) => {
+      const rij = await trx
+        .selectFrom('contactmoment')
+        .leftJoin('contactmomentmelding', 'contactmomentmelding.contactmoment', 'contactmoment.id')
+        .selectAll('contactmoment')
+        .select('contactmomentmelding.melding')
+        .where('contactmoment.id', '=', id)
+        .executeTakeFirst();
+      if (rij === undefined) return undefined;
+      const getoetst = toetsContactmoment(rij);
+      if (!getoetst.geldig) throw new Error('Onbekend kanaal of onderwerp van een contactmoment in de database');
+      return {
+        id: rij.id,
+        kanaal: getoetst.kanaal,
+        onderwerp: getoetst.onderwerp,
+        tijdstip: new Date(rij.tijdstip).toISOString(),
+        persoon: rij.persoon,
+        vastgelegdDoor: rij.vastgelegd_door,
+        melding: rij.melding,
+      };
+    },
+    registreerAlsMelding: async (contactmoment, melding, door, tijdstip) => {
+      await trx
+        .insertInto('contactmomentmelding')
+        .values({ contactmoment, melding, geregistreerd_door: door, tijdstip })
         .execute();
     },
     schrijfAudit: async (regel) => {

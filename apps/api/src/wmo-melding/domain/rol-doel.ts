@@ -11,12 +11,19 @@ export const ROLLEN = ['consulent', 'teamleider', 'inwoner', 'systeem'] as const
 export type Rol = (typeof ROLLEN)[number];
 
 export const DOELEN_PER_ROL = {
-  consulent: ['onderzoek', 'besluit voorbereiden', 'persoon koppelen'],
+  consulent: ['onderzoek', 'besluit voorbereiden', 'persoon koppelen', 'contact vastleggen', 'melding ontvangen'],
   // De teamleider koppelt niet (Q1).
   teamleider: ['termijnen bewaken', 'werk verdelen'],
-  inwoner: ['eigen zaak volgen', 'melden', 'eigen melding volgen', 'reageren op eigen zaak'],
-  // Het automatische koppelen (K1) en verdelen (besluiten-briefing-c.md punt 11; ADR-0027).
-  systeem: ['persoon koppelen', 'werk verdelen'],
+  inwoner: [
+    'eigen zaak volgen',
+    'melden',
+    'eigen melding volgen',
+    'reageren op eigen zaak',
+    'persoonlijk plan indienen',
+  ],
+  // Het automatische koppelen (K1) en verdelen (besluiten-briefing-c.md punt 11; ADR-0027), en de
+  // kennisgeving per e-mail (ADR-0031).
+  systeem: ['persoon koppelen', 'werk verdelen', 'kennisgeving sturen'],
 } as const satisfies Readonly<Record<Rol, readonly Doel[]>>;
 
 export interface DoeltoetsUitkomst {

@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest';
 import type { Schema } from '../database/schema.js';
 import { leesConfiguratie } from './configuratie.js';
 import { parseGemeente } from './gemeente.js';
-import { GemeenteDatabases, type Verbinding } from './gemeente-databases.js';
+import { GemeenteDatabases, maakPool, type Verbinding } from './gemeente-databases.js';
 
 const configuratie = leesConfiguratie({
   DB_HOST: 'db.lokaal',
@@ -68,5 +68,28 @@ describe('GemeenteDatabases', () => {
     await databases.onModuleDestroy();
 
     expect(gesloten.sort()).toEqual(['gemeente_heuvelstad', 'gemeente_vlietdorp']);
+  });
+});
+
+describe('maakPool (LES-0012)', () => {
+  const verbinding: Verbinding = {
+    host: 'db.lokaal',
+    poort: 6543,
+    database: 'gemeente_vlietdorp',
+    gebruiker: 'app_vlietdorp',
+    wachtwoord: 'geheim-v',
+  };
+
+  it('een verbroken verbinding in de pool stopt het proces niet: de pool heeft een luisteraar voor error', async () => {
+    const meldingen: string[] = [];
+    const pool = maakPool(verbinding, (tekst) => meldingen.push(tekst));
+
+    // Zonder luisteraar gooit emit('error') de fout; met luisteraar niet.
+    expect(() => pool.emit('error', new Error('Connection terminated unexpectedly'))).not.toThrow();
+    expect(meldingen).toEqual([
+      'gemeente_vlietdorp: verbinding in de pool verbroken: Connection terminated unexpectedly',
+    ]);
+    expect(meldingen.join()).not.toContain('geheim-v');
+    await pool.end();
   });
 });

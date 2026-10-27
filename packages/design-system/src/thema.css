@@ -278,3 +278,23 @@
     padding-inline: 1rem;
   }
 }
+
+/* Een lijst met links (berichten, documenten, correctieverzoeken): genoeg ruimte tussen de links, zodat elk
+   doel minstens 24 pixels heeft (WCAG 2.2, 2.5.8 doelgrootte, minimum). */
+.uitvoeringsplatform-linklijst {
+  margin: 0 0 1.5rem;
+  padding-inline-start: 1.5rem;
+}
+
+.uitvoeringsplatform-linklijst > li {
+  padding-block: 0.375rem;
+}
+
+/* Een lang woord in een kop ("Ontvangstbevestiging") mag afbreken, zodat een kop de pagina op een smal
+   scherm nooit breder maakt dan het scherm (WCAG 1.4.10, reflow). Lettertypen verschillen per systeem: op
+   Linux paste een woord niet dat op macOS net paste. */
+h1,
+h2,
+h3 {
+  overflow-wrap: break-word;
+}

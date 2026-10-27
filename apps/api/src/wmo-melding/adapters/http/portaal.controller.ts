@@ -9,6 +9,9 @@ import {
   NotFoundException,
   Param,
   Post,
+  Put,
+  Res,
+  StreamableFile,
   UnprocessableEntityException,
 } from '@nestjs/common';
 import { z } from 'zod';
@@ -21,7 +24,11 @@ import {
   CorrectieVragen,
   type Gevraagd,
 } from '../../application/correctie-vragen.js';
+import { type DocumentVoorDeInwoner, DocumentenVoorDeInwoner } from '../../application/documenten-inwoner.js';
+import { Berichten, type BerichtInDeLijst, type BerichtVoorDeInwoner } from '../../application/berichten.js';
 import { type EigenVerslag, EigenVerslagInzien } from '../../application/eigen-verslag-inzien.js';
+import type { Kennisgevingvoorkeur } from '../../domain/bericht.js';
+import { type PlanOntvangen, PersoonlijkPlanIndienen } from '../../application/persoonlijk-plan.js';
 import {
   type EigenGegevens,
   EigenGegevensInzien,
@@ -43,6 +50,7 @@ import {
 } from '../../application/melding-indienen.js';
 import { MeldingNietGevonden } from '../../application/melding-inzien.js';
 import { type Gereageerd, VerslagReageren } from '../../application/verslag-reageren.js';
+import { alsBijlage, type DownloadAntwoord } from './documenten.controller.js';
 import { alsHttpFout } from './werkvoorraad.controller.js';
 import { BsnNietBevestigd } from '../../application/persoon-koppelen.js';
 
@@ -77,6 +85,19 @@ const reactieSchema = z.strictObject({
   verslag: z.string().max(40).optional(),
   oplossing: z.string().max(40).optional(),
   aanvraag: z.string().max(40).optional(),
+});
+// Alleen de vorm; het type en de grootte toetst de use case (422 met een auditregel, R-020). De grote body
+// mag alleen op deze route (grote-json.ts).
+const planSchema = z.strictObject({
+  inhoud: z
+    .string()
+    .max(7_000_000)
+    .regex(/^[A-Za-z0-9+/]*={0,2}$/),
+});
+// Alleen de vorm; of het adres klopt, toetst de use case (422 met een auditregel, R-021).
+const voorkeurSchema = z.strictObject({
+  adres: z.string().max(400).nullable().optional(),
+  wilKennisgeving: z.boolean().optional(),
 });
 // Alleen de vorm; leeg of te lang toetst de use case (422 met een auditregel, R-017).
 const correctieSchema = z.strictObject({ tekst: z.string().max(4_000).optional() });
@@ -116,6 +137,9 @@ export class PortaalController {
     @Inject(VerslagReageren) private readonly reageren: VerslagReageren,
     @Inject(CorrectieVragen) private readonly correctieVragen: CorrectieVragen,
     @Inject(CorrectieInzien) private readonly correctieInzien: CorrectieInzien,
+    @Inject(DocumentenVoorDeInwoner) private readonly documenten: DocumentenVoorDeInwoner,
+    @Inject(PersoonlijkPlanIndienen) private readonly plan: PersoonlijkPlanIndienen,
+    @Inject(Berichten) private readonly berichten: Berichten,
   ) {}
 
   /** De eigen gegevens uit de BRP, om vooraf in te vullen; 404 als de BRP het BSN niet kent. */
@@ -239,6 +263,118 @@ export class PortaalController {
     if (!meldingId.success || !correctieId.success) throw new BadRequestException('Ongeldig ID');
     try {
       return await this.correctieInzien.inzien(alsInwoner(gebruiker), meldingId.data, correctieId.data);
+    } catch (fout) {
+      throw alsHttpFout(fout);
+    }
+  }
+
+  /** De vrijgegeven documenten (R-018): alleen de cliënt; anders 404. */
+  @Get('meldingen/:id/documenten')
+  @Rollen('inwoner')
+  async eigenDocumenten(
+    @HuidigeGebruiker() gebruiker: Gebruiker,
+    @Param('id') id: unknown,
+  ): Promise<DocumentVoorDeInwoner[]> {
+    const meldingId = meldingIdSchema.safeParse(id);
+    if (!meldingId.success) throw new BadRequestException('Ongeldig melding-ID');
+    try {
+      return await this.documenten.lijst(alsInwoner(gebruiker), meldingId.data);
+    } catch (fout) {
+      throw alsHttpFout(fout);
+    }
+  }
+
+  /** Eén vrijgegeven document, als bijlage (R-018): niet vrijgegeven of niet van jou 404 (GC-068). */
+  @Get('meldingen/:id/documenten/:document')
+  @Rollen('inwoner')
+  async eigenDocument(
+    @HuidigeGebruiker() gebruiker: Gebruiker,
+    @Param('id') id: unknown,
+    @Param('document') document: unknown,
+    @Res({ passthrough: true }) antwoord: DownloadAntwoord,
+  ): Promise<StreamableFile> {
+    const meldingId = meldingIdSchema.safeParse(id);
+    const documentId = meldingIdSchema.safeParse(document);
+    if (!meldingId.success || !documentId.success) throw new BadRequestException('Ongeldig ID');
+    try {
+      return alsBijlage(
+        antwoord,
+        await this.documenten.ophalen(alsInwoner(gebruiker), meldingId.data, documentId.data),
+      );
+    } catch (fout) {
+      throw alsHttpFout(fout);
+    }
+  }
+
+  /** Een persoonlijk plan (R-020): alleen de cliënt; nooit geweigerd om de datum (R-VB3); 404 of 422 anders. */
+  @Post('meldingen/:id/persoonlijk-plan')
+  @HttpCode(201)
+  @Rollen('inwoner')
+  async dienPlanIn(
+    @HuidigeGebruiker() gebruiker: Gebruiker,
+    @Param('id') id: unknown,
+    @Body() body: unknown,
+  ): Promise<PlanOntvangen> {
+    const meldingId = meldingIdSchema.safeParse(id);
+    if (!meldingId.success) throw new BadRequestException('Ongeldig melding-ID');
+    const invoer = planSchema.safeParse(body ?? {});
+    if (!invoer.success) throw new BadRequestException('Ongeldig persoonlijk plan');
+    try {
+      return await this.plan.indienen(
+        alsInwoner(gebruiker),
+        meldingId.data,
+        new Uint8Array(Buffer.from(invoer.data.inhoud, 'base64')),
+      );
+    } catch (fout) {
+      throw alsHttpFout(fout);
+    }
+  }
+
+  /** De eigen berichten (R-021, ADR-0031), nieuwste eerst, zonder inhoud; een auditregel per bericht. */
+  @Get('berichten')
+  @Rollen('inwoner')
+  async eigenBerichten(@HuidigeGebruiker() gebruiker: Gebruiker): Promise<BerichtInDeLijst[]> {
+    return this.berichten.lijst(alsInwoner(gebruiker));
+  }
+
+  /** Eén eigen bericht; niet van jou of onbekend: 404 met een auditregel. */
+  @Get('berichten/:id')
+  @Rollen('inwoner')
+  async eigenBericht(
+    @HuidigeGebruiker() gebruiker: Gebruiker,
+    @Param('id') id: unknown,
+  ): Promise<BerichtVoorDeInwoner> {
+    const berichtId = meldingIdSchema.safeParse(id);
+    if (!berichtId.success) throw new BadRequestException('Ongeldig bericht-ID');
+    try {
+      return await this.berichten.inzien(alsInwoner(gebruiker), berichtId.data);
+    } catch (fout) {
+      throw alsHttpFout(fout);
+    }
+  }
+
+  /** De eigen voorkeur voor een kennisgeving per e-mail (B-007 art. 2:10 lid 1). */
+  @Get('kennisgeving')
+  @Rollen('inwoner')
+  async kennisgeving(@HuidigeGebruiker() gebruiker: Gebruiker): Promise<Kennisgevingvoorkeur> {
+    try {
+      return await this.berichten.voorkeur(alsInwoner(gebruiker));
+    } catch (fout) {
+      throw alsHttpFout(fout);
+    }
+  }
+
+  /** De voorkeur instellen: een adres, aan of uit; een kennisgeving willen zonder geldig adres 422. */
+  @Put('kennisgeving')
+  @Rollen('inwoner')
+  async stelKennisgevingIn(
+    @HuidigeGebruiker() gebruiker: Gebruiker,
+    @Body() body: unknown,
+  ): Promise<Kennisgevingvoorkeur> {
+    const invoer = voorkeurSchema.safeParse(body ?? {});
+    if (!invoer.success) throw new BadRequestException('Ongeldige voorkeur');
+    try {
+      return await this.berichten.stelIn(alsInwoner(gebruiker), invoer.data);
     } catch (fout) {
       throw alsHttpFout(fout);
     }

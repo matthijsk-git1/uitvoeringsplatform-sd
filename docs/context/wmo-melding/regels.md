@@ -37,8 +37,8 @@ Code verwijst naar het regel-ID.
     meldingsdatum is dag 0, het einde is dag 7, en valt dat op een zaterdag, zondag of feestdag,
     dan schuift het naar de eerstvolgende dag die dat niet is (B-001 art. 2.3.2 lid 2; B-006 art. 1
     lid 1; vraag 1 optie A in `besluiten-briefing-b.md`). De datum heet "einde wettelijke
-    plangelegenheid", niet "uiterste datum": een later plan wordt nooit geweigerd (R-VB3, nog niet
-    gebouwd).
+    plangelegenheid", niet "uiterste datum": een later plan wordt nooit geweigerd (R-VB3, gebouwd in
+    R-020).
   - Atw art. 2 (minstens twee werkdagen in de termijn) is niet gebouwd [A]: met de feestdagentabel
     van 2026 en 2027 bevat de plangelegenheid altijd minstens twee werkdagen. Een test loopt elke
     meldingsdatum in die jaren na; een nieuw jaar in de tabel valt er vanzelf onder.
@@ -528,7 +528,110 @@ zaak volgen`). Wie nog geen persoon is, krijgt een lege lijst zonder auditregel.
   - [Q] Vrijgeven intrekken; het formele inzageverzoek (B-001 art. 5.3.2), dat nooit met `404` mag.
   - [Q] De bewaartermijn en vernietigen (B-001 art. 5.3.4; B-021).
   - [Q] De herkomst bij een onderwerp in het verslag laten verwijzen naar een document (GC-067).
-- Golden cases: GC-067 (GC-068 in D4-2b)
+  - In het portaal ziet alleen de cliënt de vrijgegeven documenten, met doel `eigen zaak volgen` en een
+    auditregel `raadplegen` per document; zonder herkomst of wie het toevoegde. Niet vrijgegeven of niet
+    de cliënt: `404` met `raadplegen geweigerd` op het document (GC-068). Dat is een keuze voor het portaal,
+    geen weigering van het wettelijke inzagerecht.
+- Golden cases: GC-067, GC-068
 - Code: `apps/api/src/wmo-melding/domain/document.ts`; de use cases in `documenten-consulent.ts`; de routes
-  in `documenten.controller.ts`; migratie `0014-document.ts`; de inhoud in `apps/api/src/objectopslag/`
+  in `documenten.controller.ts`; voor de inwoner `documenten-inwoner.ts` en de routes in
+  `portaal.controller.ts`; migratie `0014-document.ts`; de inhoud in `apps/api/src/objectopslag/`
+
+## R-019 Contactmoment (voorlopig)
+
+- Bron: wie alleen informeert naar een algemene voorziening, of laat weten die te willen gebruiken, geeft
+  geen aanleiding tot een onderzoek: B-008 par. 3.4 [F]. Een melding is vormvrij; de inhoud beslist, niet
+  het kanaal (B-008 par. 3.4; `besluiten-briefing-b.md` vraag 4) [F]. Het contactmoment zelf: eigen
+  productregel [P] R-VB2, met de besluiten voor de bouw in `besluiten-briefing-b.md` (2026-10-23).
+- Geldig: vanaf 2026-10-23; productregel, geen wettelijke ingangsdatum.
+- Regel:
+  - Een vraag die alleen over een algemene voorziening gaat, legt de consulent vast als contactmoment:
+    geen melding, geen meldingsdatum, geen termijn, niet in de werkvoorraad. Alleen vaste velden: kanaal
+    (`telefoon`, `balie`, `e-mail`), onderwerp (`algemene voorziening`) en tijdstip; geen vrije tekst.
+  - Anoniem blijft anoniem: geen persoon, geen persoonsgegevens, geen auditregel (GC-033). Een persoon die
+    de gemeente al kent, mag eraan hangen (met BSN), met één auditregel `contactmoment vastleggen` en doel
+    `contact vastleggen`; een BSN dat de gemeente niet kent: `422`, geen nieuwe persoon.
+  - Was het contactmoment al een melding (GC-034), dan registreert een consulent het als melding: de
+    melding krijgt het tijdstip van het contactmoment als ontvangsttijdstip, dus de meldingsdatum van toen
+    (besluit B4); de systeemactor koppelt de cliënt; één auditregel `registreren als melding` met doel
+    `melding ontvangen`; daarna verdelen (R-009). Eén keer (`409`); anoniem kan niet (`422`), onbekend `404`.
+  - Een latere eigen melding van dezelfde persoon laat het contactmoment staan (GC-035).
+- Open vragen:
+  - [Q] De grondslag van het doel `contact vastleggen`; de privacy officer toetst.
+  - [Q] De bewaartermijn van een contactmoment; er wordt nu niets verwijderd.
+  - [Q] Contactmomenten zoeken per persoon; vrije tekst; meer onderwerpen; de twijfelregel ("twijfel is
+    melding", `twijfels-briefing-b.md` punt 2).
+- Golden cases: GC-033, GC-034, GC-035
+- Code: `apps/api/src/wmo-melding/domain/contactmoment.ts`; de use cases in `contactmoment.ts`; de routes
+  `POST /contactmomenten` en `POST /contactmomenten/:id/melding` in `contactmoment.controller.ts`; migratie
+  `0015-contactmoment.ts`
+
+## R-020 Persoonlijk plan (voorlopig)
+
+- Bron: de cliënt mag een persoonlijk plan indienen, met minstens zeven dagen gelegenheid, en het college
+  betrekt het bij het onderzoek: B-001 art. 2.3.2 lid 2 en 5 [F], de grondslag van het doel
+  `persoonlijk plan indienen`. Nooit weigeren: eigen productregel [P] R-VB3 (`besluiten-briefing-b.md`,
+  vraag 2 en 9). Het plan als document: `besluiten-briefing-d.md` punt 9; R-018; ADR-0030.
+- Geldig: vanaf 2026-10-23; productregel op wettelijke grondslag.
+- Regel:
+  - Alleen de cliënt dient in het portaal een plan in: PDF, JPEG of PNG, hoogstens 5 MB. Het wordt een
+    document met soort `persoonlijk plan` en herkomst `inwoner`, met één auditregel `toevoegen` en doel
+    `persoonlijk plan indienen`.
+  - Een plan wordt nooit geweigerd om de datum, ook niet na het einde van de wettelijke plangelegenheid of
+    na het verslag (GC-037). De meldingsdatum, de plangelegenheid en de onderzoekstermijn veranderen niet.
+  - "Mijn zaak" toont het einde van de wettelijke plangelegenheid en wanneer de eigen plannen binnenkwamen;
+    het plan valt buiten het vrijgeven van R-018. De consulent ziet het in de lijst van documenten.
+  - Weigeren: niet de cliënt `404`; een ander type of te groot `422`; met een auditregel `toevoegen
+    geweigerd`.
+- Open vragen:
+  - [Q] Een virusscan: nu komt een bestand van de inwoner bij de consulent (dreigingsmodel documenten,
+    DOC9).
+  - [Q] Wanneer start het onderzoek (`twijfels-briefing-b.md` punt 4); met R-VB3 is dat voor het product
+    minder dringend.
+  - [Q] De herkomst bij een onderwerp in het verslag laten verwijzen naar het plan (punt 9 van briefing D).
+- Golden cases: GC-037
+- Code: `apps/api/src/wmo-melding/application/persoonlijk-plan.ts`; de route
+  `POST /portaal/meldingen/:id/persoonlijk-plan` in `portaal.controller.ts`; het scherm in
+  `apps/portaal/src/ZaakScherm.tsx`
+
+## R-021 Berichten en de kennisgeving
+
+- Bron: alleen elektronisch als de inwoner uitdrukkelijk liet weten zo bereikbaar te zijn: B-007 art. 2:8
+  [F]. Een bericht in het portaal geldt als verzonden zodra het toegankelijk wordt (art. 2:19 onder b), en
+  de gemeente moet kunnen bewijzen wanneer (art. 2:25) [F]. Binnen 48 uur een elektronische kennisgeving,
+  tenzij de inwoner liet weten die niet te willen (art. 2:10 lid 1) [F]. Het portaal als officieel kanaal,
+  de e-mail als kennisgeving: eigen productregel [P] R-VB1. Opslag en versturen: ADR-0031.
+- Geldig: vanaf 2026-10-23; productregel op wettelijke grondslag.
+- Regel:
+  - Meldt een inwoner voor zichzelf en stemde hij (nu of eerder) in met berichten via het portaal, dan
+    ontstaat de ontvangstbevestiging als bericht: een momentopname, toegankelijk op het moment van ontvangst,
+    zonder de hulpvraag. Hoort bij de handeling `melding indienen`; geen eigen auditregel.
+  - De inwoner ziet alleen de eigen berichten, met doel `eigen zaak volgen` en een auditregel `raadplegen`
+    per bericht; een bericht van een ander: `404` met `raadplegen geweigerd`.
+  - De inwoner geeft een e-mailadres op voor de kennisgeving en kan zich afmelden; elke keuze is een rij,
+    de laatste telt. Een kennisgeving willen zonder geldig adres: `422`. Zonder keuze geldt de wettelijke
+    standaard (wel een kennisgeving), die zonder adres niet te versturen is. Het adres komt nooit in de
+    audit, een log of een foutmelding.
+  - De kennisgeving: binnen 48 uur nadat een bericht toegankelijk werd een e-mail op het opgegeven adres, dat
+    er een bericht klaarstaat (art. 2:10 lid 1). De 48 uur lopen door het weekend (B-006 art. 4 onder a) [F];
+    [A] als verstreken tijd, ook bij de overgang naar wintertijd. De mail noemt alleen de gemeente en de link
+    naar de berichten; niets over de zaak (ADR-0031).
+  - De kennisgever (systeemactor `kennisgever`, doel `kennisgeving sturen`) beslist op de laatste voorkeur, op
+    het moment van versturen: afgemeld of geen adres geeft `niet verstuurd` met de reden, en daarna niets meer.
+    Weigert de mailserver, dan `mislukt` met reden `mailserver` en opnieuw na 5 minuten, zonder maximum, ook na
+    de 48 uur [P]; na de 48 uur meldt de kennisgever dat in de log. Elke poging is een rij en een auditregel
+    op het bericht (`kennisgeving sturen`, `kennisgeving sturen mislukt` of `kennisgeving niet sturen`); het
+    adres staat nooit in de audit of de log.
+- Open vragen:
+  - [Q] Een bericht bij melden namens een ander of bij registreren als melding (R-019); post als de inwoner
+    niet instemde (art. 2:8).
+  - [Q] De berichtenbox van MijnOverheid (art. 2:19 onder c, art. 2:10 lid 3); de aangekondigde wijziging
+    van art. 2:10 per 2027-01-01.
+  - [Q] Wie in de werkplek ziet dat een kennisgeving na 48 uur nog niet verstuurd is; nu alleen de log.
+  - [Q] Het adres laten bevestigen voordat de eerste kennisgeving gaat (dreigingsmodel KG6).
+- Golden cases: GC-051
+- Code: `apps/api/src/wmo-melding/domain/bericht.ts` en `kennisgeving.ts`; de use cases `berichten.ts` en
+  `kennisgever.ts`; het bericht ontstaat in `melding-indienen.ts`; de routes in `portaal.controller.ts`; de
+  kennisgever in `apps/api/src/kennisgever/main.ts`; migraties `0016-bericht.ts` en
+  `0017-kennisgevingverzending.ts`; dreigingsmodel `docs/dreigingsmodel/kennisgeving.md`
 

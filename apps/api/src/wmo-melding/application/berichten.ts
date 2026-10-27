@@ -1,0 +1,136 @@
+import type { AuditRegel } from '../../audit/audittrail.js';
+import type { GemeenteId } from '../../gemeente/gemeente.js';
+import { type Berichtsoort, GEEN_VOORKEUR, type Kennisgevingvoorkeur, toetsVoorkeur } from '../domain/bericht.js';
+import type { Doel } from '../domain/doel.js';
+import { toetsDoel } from '../domain/rol-doel.js';
+import type { PortaalLezer } from './eigen-zaak-inzien.js';
+import { OngeldigeInvoer } from './melding-herverdelen.js';
+import type { Inwoner } from './melding-indienen.js';
+import { MeldingNietGevonden } from './melding-inzien.js';
+
+// R-021 Berichten en de kennisgeving voor de inwoner (docs/context/wmo-melding/regels.md; ADR-0031). Alleen
+// de eigen berichten en de eigen voorkeur, met doel `eigen zaak volgen` (B-001 art. 5.3.2).
+// - De lijst: per bericht een auditregel `raadplegen`; een bericht openen: `raadplegen` op het bericht; niet
+//   van jou of onbekend: 404 met `raadplegen geweigerd`.
+// - De voorkeur lezen: `raadplegen` op de kennisgeving; instellen: `kennisgeving instellen`, met de nieuwe
+//   voorkeur als rij. Het adres staat nooit in de audit, een log of een foutmelding. Is de inwoner nog geen
+//   persoon in de gemeente, dan is er niets te lezen of in te stellen: 404.
+
+const DOEL: Doel = 'eigen zaak volgen';
+
+export interface Bericht {
+  readonly id: string;
+  readonly persoon: string;
+  readonly melding: string;
+  readonly soort: Berichtsoort;
+  readonly inhoud: unknown;
+  /** ISO-tijdstip. */
+  readonly toegankelijkOp: string;
+}
+
+export interface Berichtenopslag {
+  /** De berichten van de persoon, nieuwste eerst. */
+  berichtenVan(persoon: string): Promise<Bericht[]>;
+  bericht(id: string): Promise<Bericht | undefined>;
+  /** De laatste voorkeur, of undefined als de persoon er nooit een opgaf. */
+  voorkeur(persoon: string): Promise<Kennisgevingvoorkeur | undefined>;
+  voegVoorkeurToe(persoon: string, voorkeur: Kennisgevingvoorkeur, tijdstip: string): Promise<void>;
+  schrijfAudit(regel: AuditRegel): Promise<void>;
+}
+
+export interface Berichttransacties {
+  binnen<T>(gemeente: GemeenteId, werk: (opslag: Berichtenopslag) => Promise<T>): Promise<T>;
+}
+
+/** Een bericht in de lijst, zonder inhoud. */
+export type BerichtInDeLijst = Omit<Bericht, 'persoon' | 'inhoud'>;
+/** Een bericht zoals de inwoner het opent: zonder het interne persoons-ID. */
+export type BerichtVoorDeInwoner = Omit<Bericht, 'persoon'>;
+
+const regel = (actor: string, handeling: string, objecttype: string, objectId: string): AuditRegel => ({
+  actor,
+  actortype: 'persoon',
+  handeling,
+  objecttype,
+  objectId,
+  doel: DOEL,
+});
+
+type Uitkomst<T> = { readonly gelukt: T } | { readonly weigering: Error };
+
+function uit<T>(uitkomst: Uitkomst<T>): T {
+  if ('gelukt' in uitkomst) return uitkomst.gelukt;
+  throw uitkomst.weigering;
+}
+
+export class Berichten {
+  constructor(
+    private readonly portaal: PortaalLezer,
+    private readonly transacties: Berichttransacties,
+    /** Het tijdstip van nu, ISO met tijdzone. */
+    private readonly nu: () => string,
+  ) {}
+
+  /** De persoon van de inwoner, als die het doel mag; anders undefined. Opzoeken is geen raadpleging (ADR-0025). */
+  async #persoon(inwoner: Inwoner): Promise<string | undefined> {
+    if (!inwoner.rollen.includes('inwoner') || !toetsDoel(inwoner.rollen, DOEL).toegestaan) return undefined;
+    return this.portaal.persoonMetBsn(inwoner.gemeente, inwoner.bsn);
+  }
+
+  async lijst(inwoner: Inwoner): Promise<BerichtInDeLijst[]> {
+    const persoon = await this.#persoon(inwoner);
+    if (persoon === undefined) return [];
+    return this.transacties.binnen(inwoner.gemeente, async (opslag) => {
+      const berichten = await opslag.berichtenVan(persoon);
+      for (const b of berichten) await opslag.schrijfAudit(regel(persoon, 'raadplegen', 'bericht', b.id));
+      return berichten.map(({ id, melding, soort, toegankelijkOp }) => ({ id, melding, soort, toegankelijkOp }));
+    });
+  }
+
+  async inzien(inwoner: Inwoner, id: string): Promise<BerichtVoorDeInwoner> {
+    const persoon = await this.#persoon(inwoner);
+    return uit(
+      await this.transacties.binnen(inwoner.gemeente, async (opslag): Promise<Uitkomst<BerichtVoorDeInwoner>> => {
+        const bericht = await opslag.bericht(id);
+        const actor = persoon ?? inwoner.id;
+        if (persoon === undefined || bericht?.persoon !== persoon) {
+          await opslag.schrijfAudit(regel(actor, 'raadplegen geweigerd', 'bericht', id));
+          return { weigering: new MeldingNietGevonden() };
+        }
+        await opslag.schrijfAudit(regel(persoon, 'raadplegen', 'bericht', id));
+        const { id: berichtId, melding, soort, inhoud, toegankelijkOp } = bericht;
+        return { gelukt: { id: berichtId, melding, soort, inhoud, toegankelijkOp } };
+      }),
+    );
+  }
+
+  async voorkeur(inwoner: Inwoner): Promise<Kennisgevingvoorkeur> {
+    const persoon = await this.#persoon(inwoner);
+    if (persoon === undefined) throw new MeldingNietGevonden();
+    return this.transacties.binnen(inwoner.gemeente, async (opslag) => {
+      await opslag.schrijfAudit(regel(persoon, 'raadplegen', 'kennisgeving', persoon));
+      return (await opslag.voorkeur(persoon)) ?? GEEN_VOORKEUR;
+    });
+  }
+
+  async stelIn(
+    inwoner: Inwoner,
+    invoer: { readonly adres?: string | null | undefined; readonly wilKennisgeving?: boolean | undefined },
+  ): Promise<Kennisgevingvoorkeur> {
+    const tijdstip = this.nu();
+    const persoon = await this.#persoon(inwoner);
+    if (persoon === undefined) throw new MeldingNietGevonden();
+    return uit(
+      await this.transacties.binnen(inwoner.gemeente, async (opslag): Promise<Uitkomst<Kennisgevingvoorkeur>> => {
+        const toets = toetsVoorkeur(invoer);
+        if (!toets.geldig) {
+          await opslag.schrijfAudit(regel(persoon, 'kennisgeving instellen geweigerd', 'kennisgeving', persoon));
+          return { weigering: new OngeldigeInvoer(toets.fout) };
+        }
+        await opslag.voegVoorkeurToe(persoon, toets.voorkeur, tijdstip);
+        await opslag.schrijfAudit(regel(persoon, 'kennisgeving instellen', 'kennisgeving', persoon));
+        return { gelukt: toets.voorkeur };
+      }),
+    );
+  }
+}

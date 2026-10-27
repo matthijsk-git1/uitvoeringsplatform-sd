@@ -1,6 +1,7 @@
 # Alleen voor scripts/ci/test-omgeving.sh. Geen vaste poorten op de host, zodat de test niet
 # botst met een lokaal draaiende omgeving (pnpm infra:up). Postgres en Keycloak krijgen een
 # willekeurige poort op 127.0.0.1 voor de integratietests van de API; het script vraagt die op.
+# Zo ook de objectopslag en Mailpit (SMTP en de HTTP-API).
 services:
   postgres:
     ports: !override
@@ -11,3 +12,7 @@ services:
   objectopslag:
     ports: !override
       - '127.0.0.1::8333'
+  mailpit:
+    ports: !override
+      - '127.0.0.1::1025'
+      - '127.0.0.1::8025'

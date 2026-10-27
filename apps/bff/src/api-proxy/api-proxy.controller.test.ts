@@ -270,6 +270,28 @@ describe('per app alleen de eigen routes (ADR-0026)', () => {
     },
   );
 
+  it('het portaal: een grote body alleen bij een persoonlijk plan; 200 kB elders 413 (R-020)', async () => {
+    const { vraag, sessie, ontvangen } = await opzet(() => ({ status: 201, lichaam: {} }), 'portaal');
+    const kop = { cookie: sessie, 'x-werkplek': '1', 'content-type': 'application/json' };
+    const groot = JSON.stringify({ inhoud: 'A'.repeat(1024 * 1024) });
+
+    const plan = await vraag('/api/portaal/meldingen/M-1/persoonlijk-plan', {
+      method: 'POST',
+      headers: kop,
+      body: groot,
+    });
+    const elders = await vraag('/api/portaal/meldingen/M-1/verslag/reactie', {
+      method: 'POST',
+      headers: kop,
+      body: JSON.stringify({ verslag: 'y'.repeat(200 * 1024) }),
+    });
+
+    expect([plan.status, elders.status]).toEqual([201, 413]);
+    expect(ontvangen.map((o) => [o.pad, o.lichaam.length])).toEqual([
+      ['/portaal/meldingen/M-1/persoonlijk-plan', groot.length],
+    ]);
+  });
+
   it('het portaal zet /api/portaal/* en /api/ik door, met het token uit de eigen sessie', async () => {
     const { vraag, sessie, ontvangen } = await opzet(undefined, 'portaal');
 

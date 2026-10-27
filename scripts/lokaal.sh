@@ -1,15 +1,14 @@
 #!/bin/bash
-# Start het hele platform lokaal met één commando: postgres, Keycloak en de objectopslag
-# (infra/compose, ADR-0030), de
-# migraties, synthetische demomeldingen, de API, de BFF en de werkplek in de devserver, en de BFF
-# en het portaal van de inwoner (ADR-0026).
-# Ctrl-C stopt API, BFF's, werkplek en portaal; de infra blijft draaien tot `pnpm infra:down`.
+# Start het hele platform lokaal met één commando: postgres, Keycloak, de objectopslag (ADR-0030) en
+# Mailpit (ADR-0031) in infra/compose, de migraties, synthetische demomeldingen, de API, de BFF en de
+# werkplek in de devserver, de BFF en het portaal van de inwoner (ADR-0026), en de kennisgever.
+# Ctrl-C stopt API, BFF's, werkplek, portaal en kennisgever; de infra blijft draaien tot `pnpm infra:down`.
 #
 # Maakt `.env` aan met willekeurige wachtwoorden als die nog niet bestaat. Per start krijgen
 # de clients werkplek (ADR-0018) en portaal (ADR-0026) en de testgebruikers een vers secret en
 # wachtwoord via de Admin REST API van Keycloak; die staan alleen in het geheugen van dit proces en
 # op het scherm, nooit in een bestand. Vereist Docker, jq, openssl en de poorten 3000, 3001, 3002,
-# 5173 en 5174.
+# 5173 en 5174, en voor de infra 1025, 5432, 8025, 8080 en 8333.
 set -euo pipefail
 cd "$(dirname "$0")/.."
 
@@ -57,7 +56,9 @@ set +a
 : "${DB_HOST:=127.0.0.1}" "${DB_PORT:=5432}" "${GEMEENTEN:=vlietdorp,heuvelstad}"
 : "${KEYCLOAK_URL:=http://127.0.0.1:8080}" "${API_AUDIENCE:=uitvoeringsplatform-api}"
 : "${OBJECTOPSLAG_URL:=http://127.0.0.1:8333}"
-export DB_HOST DB_PORT GEMEENTEN KEYCLOAK_URL API_AUDIENCE OBJECTOPSLAG_URL
+# Mailpit (ADR-0031): lokaal SMTP zonder TLS op 127.0.0.1, zoals postgres.
+: "${SMTP_HOST:=127.0.0.1}" "${SMTP_PORT:=1025}" "${SMTP_TLS:=nee}"
+export DB_HOST DB_PORT GEMEENTEN KEYCLOAK_URL API_AUDIENCE OBJECTOPSLAG_URL SMTP_HOST SMTP_PORT SMTP_TLS
 gemeenten=$(echo "$GEMEENTEN" | tr ',' ' ')
 hoofdletters() { echo "$1" | tr '[:lower:]' '[:upper:]'; }
 
@@ -66,7 +67,7 @@ if [ ! -d node_modules ]; then
   pnpm install --frozen-lockfile
 fi
 
-stap "Postgres, Keycloak en de objectopslag starten"
+stap "Postgres, Keycloak, de objectopslag en Mailpit starten"
 pnpm --silent infra:up
 
 stap "Migraties per gemeente"
@@ -182,7 +183,7 @@ logs=$(mktemp -d)
 pids=""
 stoppen() {
   trap - EXIT INT TERM
-  echo; echo "API, BFF's, werkplek en portaal stoppen. De infra draait door; weggooien met: pnpm infra:down"
+  echo; echo "API, BFF's, werkplek, portaal en kennisgever stoppen. De infra draait door; weggooien met: pnpm infra:down"
   # shellcheck disable=SC2086
   [ -n "$pids" ] && kill $pids >/dev/null 2>&1
   wait 2>/dev/null
@@ -195,7 +196,7 @@ wacht_op() { # naam, url, logbestand
   echo "ok: $1 op $2"
 }
 
-stap "API, BFF's, werkplek en portaal starten (logs in $logs)"
+stap "API, BFF's, werkplek, portaal en kennisgever starten (logs in $logs)"
 HOST=127.0.0.1 PORT=3000 node apps/api/dist/main.js >"$logs/api.log" 2>&1 &
 pids="$pids $!"
 wacht_op API http://127.0.0.1:3000/health "$logs/api.log"
@@ -213,16 +214,26 @@ wacht_op "BFF van het portaal" http://127.0.0.1:3002/health "$logs/bff-portaal.l
 (cd apps/portaal && BFF_PORT=3002 exec node node_modules/vite/bin/vite.js --logLevel warn) >"$logs/portaal.log" 2>&1 &
 pids="$pids $!"
 wacht_op portaal http://localhost:5174/ "$logs/portaal.log"
+# De kennisgever (ADR-0031) elke 10 seconden, zodat de mail in Mailpit snel te zien is.
+KENNISGEVER_INTERVAL_SECONDEN=10 PORTAAL_URL=http://localhost:5174 \
+  node apps/api/dist/kennisgever/main.js >"$logs/kennisgever.log" 2>&1 &
+pids="$pids $!"
+for _ in $(seq 1 30); do
+  grep -q "eerste ronde klaar" "$logs/kennisgever.log" && break
+  sleep 1
+done
+grep -q "eerste ronde klaar" "$logs/kennisgever.log" || { tail -20 "$logs/kennisgever.log"; fout "kennisgever start niet"; }
+echo "ok: kennisgever, de mail in Mailpit op http://127.0.0.1:8025"
 
 cat <<EOT
 
 Alles draait. Open http://localhost:5173 (werkplek) of http://localhost:5174 (portaal, als sam, noor
-of lotte) en kies een gemeente.
+of lotte) en kies een gemeente. De mail van de kennisgever staat in Mailpit: http://127.0.0.1:8025
 
 Testgebruikers (wachtwoorden gelden tot de volgende start):
 $aanmeldgegevens
 Wat elke gebruiker in de werkvoorraad hoort te zien:
 $verwachting
-Ctrl-C stopt API, BFF's, werkplek en portaal.
+Ctrl-C stopt API, BFF's, werkplek, portaal en kennisgever.
 EOT
 wait

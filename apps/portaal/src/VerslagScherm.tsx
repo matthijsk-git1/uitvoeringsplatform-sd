@@ -190,7 +190,7 @@ function Correcties({ id, eerdere }: { id: string; eerdere: readonly CorrectieIn
         Klopt er iets niet?
       </Heading>
       {verzoeken.length > 0 && (
-        <ul>
+        <ul className="uitvoeringsplatform-linklijst">
           {verzoeken.map((v) => (
             <li key={v.id}>
               <Link href={`/meldingen/${encodeURIComponent(id)}/correcties/${encodeURIComponent(v.id)}`}>

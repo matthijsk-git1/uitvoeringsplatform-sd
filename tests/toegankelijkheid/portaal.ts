@@ -1,7 +1,11 @@
 import { AxeBuilder } from '@axe-core/playwright';
 import type { Page } from 'playwright';
 import { legVast, omgeving } from '../drivers/context.ts';
-import { sluitDatabases, verstrekVerslagAlsTestgegeven } from '../drivers/database/testgegevens-via-de-database.ts';
+import {
+  deelDocumentAlsTestgegeven,
+  sluitDatabases,
+  verstrekVerslagAlsTestgegeven,
+} from '../drivers/database/testgegevens-via-de-database.ts';
 import {
   bewaarSporen,
   cspSchendingen,
@@ -16,8 +20,9 @@ import {
 // Een automatische check vindt maar een deel van de problemen; handmatig toetsen blijft nodig. Het
 // Keycloak-formulier valt erbuiten. Draait in de omgevingstest, met het portaal in vite preview.
 // Sam is een synthetische testinwoner van Vlietdorp (ADR-0025); elke run maakt een nieuwe melding. Het
-// verslag bij die melding zet de databasedriver klaar als testgegeven (verstrekken heeft een consulent
-// nodig, en een tweede inlog zou tegen de inloglimiet van de BFF kunnen lopen).
+// verslag en een gedeeld document bij die melding zet de databasedriver klaar als testgegeven
+// (verstrekken en toevoegen vragen een consulent, en een tweede inlog zou tegen de inloglimiet van de BFF
+// kunnen lopen). Het document heeft geen object in de objectopslag; de check volgt die link niet.
 
 const NORMEN = ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa'];
 const FORMATEN = [
@@ -90,6 +95,8 @@ try {
   await pagina.getByText('Stap 3 van 3').waitFor();
   await controleer(pagina, 'melden, stap 3: nakijken');
 
+  // Met instemming, zodat de ontvangstbevestiging ook als bericht in het portaal komt (R-021).
+  await pagina.getByLabel('Ik ontvang berichten van de gemeente via dit portaal').check();
   await pagina.getByRole('button', { name: 'Melding versturen' }).click();
   await pagina.getByRole('heading', { name: 'Uw melding is ontvangen' }).waitFor();
   await controleer(pagina, 'ontvangstbevestiging');
@@ -101,7 +108,13 @@ try {
   // Het verslag, de reactie en de correctie (R-014, R-015, R-017).
   const melding = decodeURIComponent(new URL(pagina.url()).pathname.split('/')[2] ?? '');
   await verstrekVerslagAlsTestgegeven('Vlietdorp', melding);
+  await deelDocumentAlsTestgegeven('Vlietdorp', melding);
   await pagina.reload();
+  await pagina.getByRole('link', { name: 'Offerte: traplift' }).waitFor();
+  await controleer(pagina, 'een eigen melding met een verslag en een gedeeld document');
+  await pagina.getByRole('button', { name: 'Plan versturen' }).click();
+  await pagina.getByText('Kies eerst een bestand.').waitFor();
+  await controleer(pagina, 'een eigen melding, persoonlijk plan zonder bestand');
   await pagina.getByRole('link', { name: 'Bekijk het verslag van het onderzoek' }).click();
   await pagina.getByRole('heading', { name: 'Verslag van het onderzoek' }).waitFor();
   await controleer(pagina, 'het verslag');
@@ -123,6 +136,27 @@ try {
   await pagina.goto(url(`/meldingen/${encodeURIComponent(melding)}/correcties/bestaat-niet`));
   await pagina.getByRole('alert').waitFor();
   await controleer(pagina, 'correctieverzoek niet gevonden');
+
+  // Berichten en de kennisgeving per e-mail (R-021, ADR-0031).
+  await pagina.goto(url('/berichten'));
+  // Sam heeft meer berichten (ook uit andere tests); het nieuwste staat bovenaan.
+  await pagina
+    .getByRole('link', { name: /^Ontvangstbevestiging van / })
+    .first()
+    .waitFor();
+  await controleer(pagina, 'berichten');
+  // Een e-mail willen zonder adres, ongeacht wat Sam eerder koos (ook in andere tests): de foutmelding.
+  await pagina.getByLabel('Ik wil een e-mail als er een bericht klaarstaat').check();
+  await pagina.getByLabel('Uw e-mailadres').fill('');
+  await pagina.getByRole('button', { name: 'Opslaan' }).click();
+  await pagina.getByText('Vul een geldig e-mailadres in, of vink de e-mail uit.').waitFor();
+  await controleer(pagina, 'berichten, e-mail zonder adres');
+  await pagina
+    .getByRole('link', { name: /^Ontvangstbevestiging van / })
+    .first()
+    .click();
+  await pagina.getByRole('heading', { level: 1, name: 'Uw melding is ontvangen' }).waitFor();
+  await controleer(pagina, 'een bericht');
 
   await pagina.goto(url('/meldingen/bestaat-niet'));
   await pagina.getByRole('alert').waitFor();

@@ -29,10 +29,15 @@ export type Pagina =
   | { soort: 'melden' }
   | { soort: 'zaak'; id: string }
   | { soort: 'verslag'; id: string }
-  | { soort: 'correctie'; id: string; correctie: string };
+  | { soort: 'correctie'; id: string; correctie: string }
+  | { soort: 'berichten' }
+  | { soort: 'bericht'; id: string };
 
 export function paginaUitPad(pad: string): Pagina {
   if (/^\/melden\/?$/.test(pad)) return { soort: 'melden' };
+  if (/^\/berichten\/?$/.test(pad)) return { soort: 'berichten' };
+  const bericht = /^\/berichten\/([^/]+)\/?$/.exec(pad)?.[1];
+  if (bericht) return { soort: 'bericht', id: decodeURIComponent(bericht) };
   const correctie = /^\/meldingen\/([^/]+)\/correcties\/([^/]+)\/?$/.exec(pad);
   if (correctie?.[1] && correctie[2]) {
     return { soort: 'correctie', id: decodeURIComponent(correctie[1]), correctie: decodeURIComponent(correctie[2]) };

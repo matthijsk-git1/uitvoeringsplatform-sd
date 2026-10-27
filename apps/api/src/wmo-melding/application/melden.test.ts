@@ -266,6 +266,7 @@ function portaal(rollen: Record<string, Betrokkenheidsrol[]>, personen: Record<s
     status: 'in behandeling',
     hulpvraag: 'Synthetische hulpvraag over Sam',
     eersteVerstrekking: null,
+    persoonlijkePlannen: [],
   };
   // Een tweede, nieuwere melding van P-2 voor zichzelf, voor de lijst (P3).
   const m2: OpgeslagenZaak = {
@@ -274,6 +275,7 @@ function portaal(rollen: Record<string, Betrokkenheidsrol[]>, personen: Record<s
     status: 'nieuw',
     hulpvraag: 'Synthetische tweede hulpvraag',
     eersteVerstrekking: null,
+    persoonlijkePlannen: [],
   };
   const rolBij = (melding: string, persoon: string): Betrokkenheidsrol[] => {
     if (melding === 'M-1') return rollen[persoon] ?? [];

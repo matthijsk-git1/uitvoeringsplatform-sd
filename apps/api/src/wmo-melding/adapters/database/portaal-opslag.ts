@@ -49,7 +49,20 @@ export class PortaalOpslag implements PortaalLezer {
       .select((eb) => eb.fn.min('verslagversie.verstrekt_op').as('eerste'))
       .where('verslag.melding', '=', melding)
       .executeTakeFirst();
-    return { ...rij, eersteVerstrekking: eerste?.eerste ? new Date(eerste.eerste).toISOString() : null };
+    // Het persoonlijk plan van de inwoner zelf (R-020): een document met soort en herkomst.
+    const plannen = await db
+      .selectFrom('document')
+      .select('toegevoegd_op')
+      .where('melding', '=', melding)
+      .where('soort', '=', 'persoonlijk plan')
+      .where('herkomst', '=', 'inwoner')
+      .orderBy('toegevoegd_op')
+      .execute();
+    return {
+      ...rij,
+      eersteVerstrekking: eerste?.eerste ? new Date(eerste.eerste).toISOString() : null,
+      persoonlijkePlannen: plannen.map((p) => new Date(p.toegevoegd_op).toISOString()),
+    };
   }
 
   async meldingenAlsCliënt(gemeente: GemeenteId, persoon: string): Promise<OpgeslagenMelding[]> {

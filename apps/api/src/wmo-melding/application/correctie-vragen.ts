@@ -41,12 +41,15 @@ export interface CorrectieVoorDeInwoner {
   readonly nieuweVersie: number | null;
 }
 
-/** Is de inwoner de cliënt bij de melding? Met de persoon, of het interne ID van de inlog als actor. */
-async function alsCliënt(portaal: PortaalLezer, inwoner: Inwoner, melding: string) {
+/**
+ * Is de inwoner de cliënt bij de melding, met dit doel (standaard `eigen zaak volgen`)? Met de persoon (alleen als cliënt),
+ * en de actor voor de audit: de persoon, of het interne ID van de inlog. Ook voor documenten (R-018).
+ */
+export async function alsCliënt(portaal: PortaalLezer, inwoner: Inwoner, melding: string, doel: Doel = DOEL) {
   const persoon = await portaal.persoonMetBsn(inwoner.gemeente, inwoner.bsn);
   const rollen = persoon === undefined ? [] : await portaal.rollenBij(inwoner.gemeente, melding, persoon);
   const isCliënt =
-    inwoner.rollen.includes('inwoner') && toetsDoel(inwoner.rollen, DOEL).toegestaan && rollen.includes('cliënt');
+    inwoner.rollen.includes('inwoner') && toetsDoel(inwoner.rollen, doel).toegestaan && rollen.includes('cliënt');
   return { persoon: isCliënt ? persoon : undefined, actor: persoon ?? inwoner.id };
 }
 

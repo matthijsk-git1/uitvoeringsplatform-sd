@@ -38,6 +38,7 @@ const eigenZaakSchema = eigenMeldingSchema.extend({
     mogelijk: z.boolean(),
     reden: z.enum(['onderzoek uitgevoerd', 'onderzoekstermijn voorbij']).nullable(),
   }),
+  persoonlijkPlan: z.object({ totEnMet: z.string(), ontvangen: z.array(z.string()) }),
 });
 const reactieSchema = z.object({
   verslag: z.enum(['klopt', 'klopt niet']),
@@ -62,6 +63,28 @@ const correctieSchema = z.object({
   status: correctiestatusSchema,
   uitleg: z.string().nullable(),
   nieuweVersie: z.number().int().nullable(),
+});
+const bevestigingSchema = z.object({
+  meldingsdatum: z.string(),
+  onderzoek: z.object({ einddatum: z.string(), uitleg: z.string() }),
+  persoonlijkPlan: z.object({ totEnMet: z.string(), uitleg: z.string() }),
+  cliëntondersteuning: z.object({ uitleg: z.string() }),
+});
+const berichtInDeLijstSchema = z.object({
+  id: z.string(),
+  melding: z.string(),
+  soort: z.literal('ontvangstbevestiging'),
+  toegankelijkOp: z.string(),
+});
+const berichtSchema = berichtInDeLijstSchema.extend({ inhoud: bevestigingSchema });
+const voorkeurSchema = z.object({ adres: z.string().nullable(), wilKennisgeving: z.boolean() });
+const eigenDocumentSchema = z.object({
+  id: z.string(),
+  soort: z.enum(['medisch advies', 'offerte', 'persoonlijk plan', 'overig']),
+  onderwerp: z.string(),
+  mediatype: z.enum(['application/pdf', 'image/jpeg', 'image/png']),
+  grootte: z.number().int(),
+  gedeeldOp: z.string(),
 });
 const eigenVerslagSchema = z.object({
   melding: z.string(),
@@ -92,6 +115,10 @@ export type EigenVerslag = z.infer<typeof eigenVerslagSchema>;
 export type Reactie = z.infer<typeof reactieSchema>;
 export type CorrectieInHetVerslag = z.infer<typeof correctieInHetVerslagSchema>;
 export type Correctie = z.infer<typeof correctieSchema>;
+export type EigenDocument = z.infer<typeof eigenDocumentSchema>;
+export type BerichtInDeLijst = z.infer<typeof berichtInDeLijstSchema>;
+export type Bericht = z.infer<typeof berichtSchema>;
+export type Kennisgevingvoorkeur = z.infer<typeof voorkeurSchema>;
 
 export class BffFout extends Error {
   constructor(readonly status: number) {
@@ -198,6 +225,60 @@ export async function haalCorrectie(id: string, correctie: string): Promise<Corr
   if (antwoord.status === 404) return undefined;
   return json(antwoord, correctieSchema);
 }
+
+/** De documenten die de consulent met de inwoner deelde (R-018); undefined als de melding niet van jou is (404). */
+export async function haalEigenDocumenten(id: string): Promise<EigenDocument[] | undefined> {
+  const antwoord = await fetch(`/api/portaal/meldingen/${encodeURIComponent(id)}/documenten`);
+  if (antwoord.status === 404) return undefined;
+  return json(antwoord, z.array(eigenDocumentSchema));
+}
+
+/** Een bestand als base64, in stukken: een groot bestand in één keer laat de stack overlopen. */
+function alsBase64(bytes: Uint8Array): string {
+  let tekens = '';
+  for (let i = 0; i < bytes.length; i += 0x8000) tekens += String.fromCharCode(...bytes.subarray(i, i + 0x8000));
+  return btoa(tekens);
+}
+
+/** Een persoonlijk plan indienen (R-020); geeft het tijdstip van ontvangst. 422 of 413 bij een verkeerd bestand. */
+export async function dienPlanIn(id: string, bestand: Blob): Promise<string> {
+  const antwoord = await fetch(`/api/portaal/meldingen/${encodeURIComponent(id)}/persoonlijk-plan`, {
+    method: 'POST',
+    headers: { ...CSRF, 'content-type': 'application/json' },
+    body: JSON.stringify({ inhoud: alsBase64(new Uint8Array(await bestand.arrayBuffer())) }),
+  });
+  return (await json(antwoord, z.object({ ontvangenOp: z.string() }))).ontvangenOp;
+}
+
+/** De eigen berichten, nieuwste eerst (R-021, ADR-0031). */
+export async function haalBerichten(): Promise<BerichtInDeLijst[]> {
+  return json(await fetch('/api/portaal/berichten'), z.array(berichtInDeLijstSchema));
+}
+
+/** Eén eigen bericht; undefined als het niet bestaat of niet van jou is (404). */
+export async function haalBericht(id: string): Promise<Bericht | undefined> {
+  const antwoord = await fetch(`/api/portaal/berichten/${encodeURIComponent(id)}`);
+  if (antwoord.status === 404) return undefined;
+  return json(antwoord, berichtSchema);
+}
+
+export async function haalVoorkeur(): Promise<Kennisgevingvoorkeur> {
+  return json(await fetch('/api/portaal/kennisgeving'), voorkeurSchema);
+}
+
+/** De voorkeur voor een kennisgeving per e-mail (Awb art. 2:10 lid 1); 422 zonder geldig adres. */
+export async function stelVoorkeurIn(voorkeur: Kennisgevingvoorkeur): Promise<Kennisgevingvoorkeur> {
+  const antwoord = await fetch('/api/portaal/kennisgeving', {
+    method: 'PUT',
+    headers: { ...CSRF, 'content-type': 'application/json' },
+    body: JSON.stringify(voorkeur),
+  });
+  return json(antwoord, voorkeurSchema);
+}
+
+/** Waar de browser een gedeeld document ophaalt; de API stuurt het als bijlage. */
+export const documentUrl = (melding: string, document: string): string =>
+  `/api/portaal/meldingen/${encodeURIComponent(melding)}/documenten/${encodeURIComponent(document)}`;
 
 export async function logUit(): Promise<string> {
   const antwoord = await fetch('/auth/uitloggen', { method: 'POST', headers: CSRF });

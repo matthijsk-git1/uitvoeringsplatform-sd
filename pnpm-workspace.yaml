@@ -17,6 +17,13 @@ blockExoticSubdeps: true
 minimumReleaseAge: 1440 # nosemgrep: package_managers.pnpm.pnpm-missing-minimum-release-age.pnpm-minimum-release-age
 trustPolicy: no-downgrade
 
+# Overrides van transitieve dependencies. Alleen met reden en herzieningsdatum.
+overrides:
+  # multer >=2.0.0 <2.5.0 (high, DoS via een afgebroken verzoek, GHSA-q7qp-rjg7-q26m), via
+  # @nestjs/platform-express, dat multer vastzet op 2.4.0 (ook 12.2.0, 2026-10-24). 2.5.0 heeft
+  # dezelfde dependencies. Weg zodra NestJS multer >=2.5.0 vraagt, uiterlijk 2027-01-24.
+  'multer@>=2.0.0 <2.5.0': 2.5.0
+
 # Uitzonderingen op pnpm audit. Alleen met reden en herzieningsdatum; zie ADR-0016.
 audit:
   ignore:

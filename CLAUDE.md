@@ -50,21 +50,27 @@ TypeScript strict; geen `any` zonder reden in een commentaar.
 
 ## Commando's
 
-- `pnpm infra:up` / `pnpm infra:down`: lokale omgeving starten en weggooien: postgres, Keycloak en
+- `pnpm infra:up` / `pnpm infra:down`: lokale omgeving starten en weggooien: postgres, Keycloak,
   de objectopslag (SeaweedFS, ADR-0030; S3 op `127.0.0.1:8333`, per gemeente een bucket met Object
-  Lock; vereist `OBJECTOPSLAG_BEHEER_PASSWORD` en `OBJECTOPSLAG_APP_<NAAM>_PASSWORD` in `.env`)
+  Lock; vereist `OBJECTOPSLAG_BEHEER_PASSWORD` en `OBJECTOPSLAG_APP_<NAAM>_PASSWORD` in `.env`) en
+  Mailpit (ADR-0031; vangt alle mail op en stuurt niets door: SMTP op `127.0.0.1:1025`, de mail in de
+  browser op `http://127.0.0.1:8025`). Postgres maakt bij een leeg volume per gemeente ook de rol
+  `kennisgever_<gemeente>` (`KENNISGEVER_<NAAM>_PASSWORD` in `.env`); een volume van daarvoor eerst
+  weggooien met `pnpm infra:down`, anders weigert migratie 0017
 - `pnpm lokaal`: alles lokaal met één commando (`scripts/lokaal.sh`). Maakt zo nodig `.env`
   met willekeurige wachtwoorden (en vult een bestaande `.env` aan met wat ontbreekt), start de infra, migreert, laadt synthetische demomeldingen
   (`DEMO-*`, zonder persoonsgegevens), zet per start een vers secret voor de clients `werkplek` en
   `portaal` en een vers wachtwoord per testgebruiker in Keycloak (alleen in het geheugen en in de
   terminal), en start API, BFF en werkplek (5173), en de BFF van het portaal (3002) en het portaal
-  (5174, ADR-0026). Vereist Docker, jq, openssl en de poorten 3000, 3001, 3002, 5173 en 5174
+  (5174, ADR-0026), en de kennisgever (elke 10 seconden; de mail in Mailpit op `http://127.0.0.1:8025`,
+  ADR-0031). Vereist Docker, jq, openssl en de poorten 3000, 3001, 3002, 5173 en 5174
 - `pnpm cluster:op`: lokaal kind-cluster van niets tot werkend platform (ADR-0021, ADR-0022,
   ADR-0023): registry, images bouwen, SBOM en scan, CA en certificaten, wegwerpsecrets, Flux
   vanaf een OCI-artefact van `infra/` in twee delen (eerst het fundament met Keycloak), keyless
   ondertekenen met een eigen Fulcio en TSA en de bouwidentiteit uit de realm `bouw` (niets naar
   buiten), dan de apps, en een rooktest die via de werkplek inlogt als `fatima` en via het portaal
-  als `sam` (ADR-0026); meldt de tijd tegen de doeltijd van 15 minuten. Daarna
+  als `sam` (ADR-0026), en als `sam` met een eigen adres meldt tot de kennisgeving in Mailpit staat
+  (ADR-0031); meldt de tijd tegen de doeltijd van 15 minuten. Daarna
   `https://localhost:5173` (werkplek) en `https://localhost:5174` (portaal); wachtwoorden van de
   testgebruikers alleen in de terminal. Vereist Docker, kind v0.33.0, flux v2.9.6, cosign v3.1.3,
   kubectl, jq, openssl, curl en de poorten 3004, 5001, 5173, 5174, 5555 en 8443 (dus niet
@@ -76,7 +82,8 @@ TypeScript strict; geen `any` zonder reden in een commentaar.
   een auditregel. Herstel in één transactie: de gegevens uit de back-up, maar de audittrail groeit
   alleen (regels van na de back-up blijven; afwijkende regels worden gemeld). Een kapotte back-up
   verandert niets. `pnpm cluster:oefen-herstel [gemeente]` oefent dat met een merkteken en
-  controleert ook de audit en dat de andere gemeenten ongemoeid blijven
+  controleert ook de audit en dat de andere gemeenten ongemoeid blijven, en dat een document met een echt
+  object na het herstel terug en op te halen is (herstel zet alleen de database terug, ADR-0030)
 - `pnpm cluster:specificaties`: na `cluster:op` de specificaties via de browser en axe tegen de
   werkplek in het cluster, en axe tegen het portaal (achter nginx, https; zonder de scenario's in
   `ALLEEN_VIA_DE_API`).
@@ -86,11 +93,12 @@ TypeScript strict; geen `any` zonder reden in een commentaar.
 - `bash scripts/cluster/controleer-afscherming.sh`: in een draaiend cluster: postgres weigert
   verbindingen zonder TLS, de objectopslag spreekt https en weigert zonder sleutel en alleen de API komt
   erbij, op 8443 (ADR-0030), de NetworkPolicies laten alleen de bedoelde verbindingen door (elke app
-  alleen naar de eigen BFF, en alleen die app bij die BFF), Pod
+  alleen naar de eigen BFF, en alleen die app bij die BFF; alleen de kennisgever bij Mailpit, en de
+  kennisgever alleen naar postgres en Mailpit), Mailpit spreekt SMTP alleen met TLS (ADR-0031), Pod
   Security weigert een pod met `--privileged`, de images zijn ondertekend door de bouwidentiteit,
   `cosign verify` weigert een andere identiteit of uitgever, en de policy-controller laat alleen
-  eigen images met een attestatie van de bouwidentiteit en Keycloak, postgres en de objectopslag op hun
-  digest toe (ADR-0023; zeven gevallen met `kubectl run --dry-run=server`)
+  eigen images met een attestatie van de bouwidentiteit en Keycloak, postgres, de objectopslag en Mailpit
+  op hun digest toe (ADR-0023; acht gevallen met `kubectl run --dry-run=server`)
 - `bash scripts/cluster/maak-policy-controller.sh`: maakt `infra/k8s/base/beleid/policy-controller.yaml`
   opnieuw uit de Helm-chart van de Sigstore policy-controller (chart op checksum, helm in een
   container); bij een nieuwe versie checksums ophogen, draaien en de diff nakijken. Dependabot
@@ -115,7 +123,8 @@ TypeScript strict; geen `any` zonder reden in een commentaar.
   ADR-0016), zet per realm een wegwerpsecret voor de clients `werkplek` en `portaal` en start de
   BFF (ADR-0018), voert de specificaties nog eens uit via de werkplek in Chromium onder de
   securityheaders van nginx (browserdriver; elke CSP-schending faalt, LES-0006;
-  ADR-0006), controleert de toegankelijkheid van de werkplek met axe (WCAG A en AA), start de BFF
+  ADR-0006), controleert de toegankelijkheid van de werkplek met axe (WCAG A en AA), start de gebouwde
+  kennisgever (een ronde per gemeente, netjes stoppen, geen adres in de log; ADR-0031), start de BFF
   van het portaal en het portaal en controleert dat met axe op elk scherm, op telefoon- en
   laptopformaat, zonder horizontaal scrollen (ADR-0026), en ruimt op (CI-job `omgeving`; vereist
   Docker, jq, `pnpm install` en de poorten 5173 en 5174 vrij)
@@ -134,7 +143,13 @@ TypeScript strict; geen `any` zonder reden in een commentaar.
 - `pnpm --filter @uitvoeringsplatform/api test:integratie`: integratietests tegen een
   draaiende database en Keycloak, met dezelfde variabelen plus `KEYCLOAK_URL`,
   `API_AUDIENCE`, `KEYCLOAK_ADMIN_USER`, `KEYCLOAK_ADMIN_PASSWORD` en `OBJECTOPSLAG_APP_<NAAM>_PASSWORD`
-  in de omgeving; vereist de testclient
+  in de omgeving, en voor de kennisgever `KENNISGEVER_<NAAM>_PASSWORD`, `SMTP_HOST`, `SMTP_PORT` en
+  `MAILPIT_URL` (de HTTP-API van Mailpit); vereist de testclient
+- `pnpm --filter @uitvoeringsplatform/api kennisgever`: de kennisgever na `pnpm build` (ADR-0031): elke
+  `KENNISGEVER_INTERVAL_SECONDEN` (standaard 60) per gemeente de berichten die aan de beurt zijn, als de rol
+  `kennisgever_<gemeente>` (`KENNISGEVER_<NAAM>_PASSWORD`); mail via `SMTP_HOST` en `SMTP_PORT`, met TLS tenzij
+  `SMTP_TLS=nee`; de link uit `PORTAAL_URL`; optioneel `MAIL_AFZENDER`. Stopt netjes bij SIGTERM. In het
+  cluster een eigen Deployment met het image van de API
 - `bash scripts/ci/testclient.sh`: zet de testclient (wachtwoordgrant, alleen voor tests) in elke
   realm van een draaiende Keycloak; staat bewust niet in de realm-export (dreigingsmodel M2).
   Leest `KEYCLOAK_URL`, `KEYCLOAK_ADMIN_USER`, `KEYCLOAK_ADMIN_PASSWORD` en `GEMEENTEN`
@@ -156,7 +171,10 @@ TypeScript strict; geen `any` zonder reden in een commentaar.
   409 als het verzoek al is afgehandeld); `POST /meldingen/:id/documenten` (soort, herkomst, onderwerp en
   de inhoud als base64; PDF, JPEG of PNG tot 5 MB; de enige route met een grote body, R-018, ADR-0030),
   `GET /meldingen/:id/documenten` (audit per document), `GET /meldingen/:id/documenten/:doc` (de inhoud als
-  bijlage) en `POST /meldingen/:id/documenten/:doc/vrijgeven` (409 als het al vrijgegeven is). Op de meldingroutes is elke weigering 404
+  bijlage) en `POST /meldingen/:id/documenten/:doc/vrijgeven` (409 als het al vrijgegeven is);
+  `POST /contactmomenten` (consulent; anoniem of aan een bekende persoon, R-019) en
+  `POST /contactmomenten/:id/melding` (registreren als melding met het tijdstip van het contactmoment; 404,
+  409 of 422). Op de meldingroutes is elke weigering 404
   met een auditregel, ook zonder rol consulent (`@ToegangInUseCase`, ADR-0020), behalve voor een
   inwoner: 403; `GET /teamwerkvoorraad` (teamleider, alleen de teams waarvan je teamleider bent,
   audit per melding; optioneel `?peildatum=JJJJ-MM-DD`, ADR-0020); `POST /meldingen/:id/herverdelen`
@@ -171,7 +189,12 @@ TypeScript strict; geen `any` zonder reden in een commentaar.
   auditregel) en `GET /portaal/meldingen/:id/verslag` (alleen de cliënt, alleen de laatste verstrekte
   versie, R-014), `POST /portaal/meldingen/:id/verslag/reactie` (de cliënt reageert, R-015),
   `POST /portaal/meldingen/:id/verslag/correcties` (de cliënt vraagt een correctie, met een taak voor de
-  consulent) en `GET /portaal/meldingen/:id/verslag/correcties/:correctie` (de afhandeling, R-017). Bij
+  consulent), `GET /portaal/meldingen/:id/verslag/correcties/:correctie` (de afhandeling, R-017), en
+  `GET /portaal/meldingen/:id/documenten` en `.../documenten/:doc` (alleen de cliënt, alleen wat is
+  vrijgegeven, de inhoud als bijlage; anders 404, R-018), en `POST /portaal/meldingen/:id/persoonlijk-plan`
+  (alleen de cliënt; nooit geweigerd om de datum, R-020, R-VB3); `GET /portaal/berichten` en
+  `GET /portaal/berichten/:id` (de eigen berichten, zoals de ontvangstbevestiging; R-021) en `GET` en
+  `PUT /portaal/kennisgeving` (e-mailadres en aan of uit voor de kennisgeving, Awb 2:10, ADR-0031). Bij
   `POST /portaal/meldingen` optioneel `instemmingPortaal` (Awb 2:8); "mijn zaak" geeft
   `aanvragenMogelijk` (R-016). `GET /ik` ook voor een inwoner, zonder BSN (ADR-0026). Testinwoners `sam` en `noor` (Vlietdorp) en
   `lotte` (Heuvelstad); na een realmwijziging eerst `pnpm infra:down`, want Keycloak importeert een
@@ -207,7 +230,8 @@ TypeScript strict; geen `any` zonder reden in een commentaar.
   Vite-devserver op `localhost:5174` (de redirect-URI van de client `portaal`); zet `/auth` en `/api`
   door naar de BFF van het portaal op `127.0.0.1:3002` (`BFF_PORT`, met `BFF_APP=portaal`).
   Schermen: start, mijn zaken (`/`), melden in drie stappen met de ontvangstbevestiging (`/melden`),
-  één eigen melding (`/meldingen/:id`), het verslag met reageren en correctie vragen
+  één eigen melding (`/meldingen/:id`, met het persoonlijk plan en de gedeelde documenten), de berichten met
+  de e-mail als er een bericht klaarstaat (`/berichten`, `/berichten/:id`), het verslag met reageren en correctie vragen
   (`/meldingen/:id/verslag`) en één correctieverzoek (`/meldingen/:id/correcties/:correctie`); alleen
   voor zichzelf melden. In het cluster op
   `https://localhost:5174`, met een eigen image en een eigen BFF-Deployment (`bff-portaal`)
@@ -244,3 +268,8 @@ zijn, gaan er elk kwartaal weer uit.)
 - Een harde regel over de audittrail geldt voor elk pad naar de gegevens, ook voor beheerscripts;
   toets een herstel op "de audit is alleen gegroeid" (LES-0009; geborgd in
   `scripts/cluster/oefen-herstel.sh`).
+- Testgebruikers (Sam, Noor, Fatima) zijn gedeeld tussen integratietests, specificaties en axe-runs: een
+  test zet zelf de toestand die hij toetst en rekent niet op "de enige" of "nog niets" (LES-0011; als regel
+  in `.claude/rules/testen.md`).
+- Een langlopend proces luistert op `error` van elke pool, socket of transport: een verbinding die wegvalt is
+  normaal, en zonder luisteraar stopt het hele proces (LES-0012; geborgd in de unittest van `maakPool`).

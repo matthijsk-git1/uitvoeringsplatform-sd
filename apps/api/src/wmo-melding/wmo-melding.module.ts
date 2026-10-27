@@ -2,6 +2,7 @@ import { randomUUID } from 'node:crypto';
 import { Logger, Module } from '@nestjs/common';
 import { Audittrail } from '../audit/audittrail.js';
 import { STANDAARDTEAM } from '../database/migraties/0004-team.js';
+import type { GemeenteId } from '../gemeente/gemeente.js';
 import { GemeenteDatabases } from '../gemeente/gemeente-databases.js';
 import { nuAlsTijdstip, vandaagInNederland } from '../klok.js';
 import { GesimuleerdeBrp, SYNTHETISCHE_BRP } from '../personen/adapters/gesimuleerde-brp.js';
@@ -13,13 +14,19 @@ import { TeamOpslag } from './adapters/database/team-opslag.js';
 import { VerdeelOpslag } from './adapters/database/verdeel-opslag.js';
 import { VerslagOpslag } from './adapters/database/verslag-opslag.js';
 import { ZaakOpslag } from './adapters/database/zaak-opslag.js';
+import { ContactmomentController } from './adapters/http/contactmoment.controller.js';
 import { DocumentenController } from './adapters/http/documenten.controller.js';
 import { PortaalController } from './adapters/http/portaal.controller.js';
 import { VerslagController } from './adapters/http/verslag.controller.js';
 import { WerkvoorraadController } from './adapters/http/werkvoorraad.controller.js';
 import { DocumentenBekijken, DocumentToevoegen, DocumentVrijgeven } from './application/documenten-consulent.js';
+import { DocumentenVoorDeInwoner } from './application/documenten-inwoner.js';
+import { PersoonlijkPlanIndienen } from './application/persoonlijk-plan.js';
+import { Berichten } from './application/berichten.js';
+import { BerichtOpslag } from './adapters/database/bericht-opslag.js';
 import { EigenGegevensInzien } from './application/eigen-gegevens-inzien.js';
 import { EigenMeldingenBekijken, EigenZaakInzien } from './application/eigen-zaak-inzien.js';
+import { ContactmomentRegistreren, ContactmomentVastleggen } from './application/contactmoment.js';
 import { MeldingIndienen } from './application/melding-indienen.js';
 import { MeldingInzien } from './application/melding-inzien.js';
 import { MeldingOppakken } from './application/melding-oppakken.js';
@@ -36,9 +43,29 @@ import { VerslagReageren } from './application/verslag-reageren.js';
 import { VerslagVerstrekken } from './application/verslag-verstrekken.js';
 import { WerkvoorraadBekijken } from './application/werkvoorraad-bekijken.js';
 
+/**
+ * Verdelen na ontvangst, in een eigen transactie (ADR-0027): mislukt het, dan blijft de melding staan.
+ * Alleen het ID en de soort fout in het log; nooit de hulpvraag of een persoonsgegeven.
+ */
+const verdeelNaOntvangst = (verdelen: MeldingVerdelen) => async (gemeente: GemeenteId, id: string) => {
+  try {
+    await verdelen.verdeel(gemeente, id);
+  } catch (fout) {
+    new Logger('MeldingVerdelen').error(
+      `Verdelen van melding ${id} mislukt: ${fout instanceof Error ? fout.name : 'onbekende fout'}`,
+    );
+  }
+};
+
 // Koppelt de applicatielaag aan de adapters, met expliciete tokens (geen injectie op type).
 @Module({
-  controllers: [WerkvoorraadController, PortaalController, VerslagController, DocumentenController],
+  controllers: [
+    WerkvoorraadController,
+    PortaalController,
+    VerslagController,
+    DocumentenController,
+    ContactmomentController,
+  ],
   providers: [
     {
       provide: DocumentToevoegen,
@@ -51,6 +78,30 @@ import { WerkvoorraadBekijken } from './application/werkvoorraad-bekijken.js';
       useFactory: (databases: GemeenteDatabases, objectopslag: Objectopslag) =>
         new DocumentenBekijken(new DocumentOpslag(databases), objectopslag),
       inject: [GemeenteDatabases, Objectopslag],
+    },
+    {
+      provide: Berichten,
+      useFactory: (portaal: PortaalOpslag, databases: GemeenteDatabases) =>
+        new Berichten(portaal, new BerichtOpslag(databases), () => nuAlsTijdstip()),
+      inject: [PortaalOpslag, GemeenteDatabases],
+    },
+    {
+      provide: PersoonlijkPlanIndienen,
+      useFactory: (portaal: PortaalOpslag, databases: GemeenteDatabases, objectopslag: Objectopslag) =>
+        new PersoonlijkPlanIndienen(
+          portaal,
+          new DocumentOpslag(databases),
+          objectopslag,
+          () => nuAlsTijdstip(),
+          randomUUID,
+        ),
+      inject: [PortaalOpslag, GemeenteDatabases, Objectopslag],
+    },
+    {
+      provide: DocumentenVoorDeInwoner,
+      useFactory: (portaal: PortaalOpslag, databases: GemeenteDatabases, objectopslag: Objectopslag) =>
+        new DocumentenVoorDeInwoner(portaal, new DocumentOpslag(databases), objectopslag),
+      inject: [PortaalOpslag, GemeenteDatabases, Objectopslag],
     },
     {
       provide: DocumentVrijgeven,
@@ -196,17 +247,25 @@ import { WerkvoorraadBekijken } from './application/werkvoorraad-bekijken.js';
           randomUUID,
           () => nuAlsTijdstip(),
           STANDAARDTEAM,
-          async (gemeente, id) => {
-            // Verdelen in een eigen transactie (ADR-0027): mislukt het, dan blijft de melding staan.
-            // Alleen het ID en de soort fout in het log; nooit de hulpvraag of een persoonsgegeven.
-            try {
-              await verdelen.verdeel(gemeente, id);
-            } catch (fout) {
-              new Logger('MeldingVerdelen').error(
-                `Verdelen van melding ${id} mislukt: ${fout instanceof Error ? fout.name : 'onbekende fout'}`,
-              );
-            }
-          },
+          verdeelNaOntvangst(verdelen),
+        ),
+      inject: [ZaakOpslag, PersoonKoppelen, MeldingVerdelen],
+    },
+    {
+      provide: ContactmomentVastleggen,
+      useFactory: (zaken: ZaakOpslag) => new ContactmomentVastleggen(zaken, () => nuAlsTijdstip(), randomUUID),
+      inject: [ZaakOpslag],
+    },
+    {
+      provide: ContactmomentRegistreren,
+      useFactory: (zaken: ZaakOpslag, koppelen: PersoonKoppelen, verdelen: MeldingVerdelen) =>
+        new ContactmomentRegistreren(
+          zaken,
+          koppelen,
+          randomUUID,
+          () => nuAlsTijdstip(),
+          STANDAARDTEAM,
+          verdeelNaOntvangst(verdelen),
         ),
       inject: [ZaakOpslag, PersoonKoppelen, MeldingVerdelen],
     },

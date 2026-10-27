@@ -14,6 +14,7 @@ import { z } from 'zod';
 import { HuidigeGebruiker, ToegangInUseCase } from '../../../authenticatie/decorators.js';
 import type { Gebruiker } from '../../../authenticatie/token-controle.js';
 import {
+  type Documentinhoud,
   DocumentenBekijken,
   DocumentToevoegen,
   type DocumentVoorDeConsulent,
@@ -36,8 +37,20 @@ const documentSchema = z.strictObject({
 
 const EXTENSIE: Record<Mediatype, string> = { 'application/pdf': 'pdf', 'image/jpeg': 'jpg', 'image/png': 'png' };
 
-interface DownloadAntwoord {
+export interface DownloadAntwoord {
   setHeader(naam: string, waarde: string): unknown;
+}
+
+/** De inhoud altijd als bijlage: nooit getoond in de pagina, niet geraden als ander type, niet bewaard. */
+export function alsBijlage(antwoord: DownloadAntwoord, gevonden: Documentinhoud): StreamableFile {
+  antwoord.setHeader('X-Content-Type-Options', 'nosniff');
+  antwoord.setHeader('Content-Security-Policy', "sandbox; default-src 'none'");
+  antwoord.setHeader('Cache-Control', 'no-store');
+  return new StreamableFile(gevonden.inhoud, {
+    type: gevonden.mediatype,
+    disposition: `attachment; filename="document-${gevonden.id}.${EXTENSIE[gevonden.mediatype]}"`,
+    length: gevonden.inhoud.byteLength,
+  });
 }
 
 /** Alleen de consulent aan wie de melding is toegewezen; elke weigering is 404 of 422 met een auditregel. */
@@ -94,15 +107,7 @@ export class DocumentenController {
     const meldingId = leesMeldingId(id);
     const documentId = leesMeldingId(document);
     try {
-      const gevonden = await this.bekijken.ophalen(gebruiker, meldingId, documentId);
-      antwoord.setHeader('X-Content-Type-Options', 'nosniff');
-      antwoord.setHeader('Content-Security-Policy', "sandbox; default-src 'none'");
-      antwoord.setHeader('Cache-Control', 'no-store');
-      return new StreamableFile(gevonden.inhoud, {
-        type: gevonden.mediatype,
-        disposition: `attachment; filename="document-${gevonden.id}.${EXTENSIE[gevonden.mediatype]}"`,
-        length: gevonden.inhoud.byteLength,
-      });
+      return alsBijlage(antwoord, await this.bekijken.ophalen(gebruiker, meldingId, documentId));
     } catch (fout) {
       throw alsHttpFout(fout);
     }

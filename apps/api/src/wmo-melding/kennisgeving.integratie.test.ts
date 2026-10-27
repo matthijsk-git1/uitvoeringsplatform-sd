@@ -1,0 +1,292 @@
+import 'reflect-metadata';
+import { randomUUID } from 'node:crypto';
+import { createServer } from 'node:net';
+import type { INestApplication } from '@nestjs/common';
+import { Test } from '@nestjs/testing';
+import { sql } from 'kysely';
+import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { AppModule } from '../app.module.js';
+import { pasInstellingenToe } from '../app-instellingen.js';
+import { leesConfiguratie, leesKennisgeverConfiguratie } from '../gemeente/configuratie.js';
+import { type GemeenteId, parseGemeente } from '../gemeente/gemeente.js';
+import { GemeenteDatabases } from '../gemeente/gemeente-databases.js';
+import { meldAan, type TestGebruiker } from '../testhulp/keycloak.testhulp.js';
+import { KennisgevingOpslag } from './adapters/database/kennisgeving-opslag.js';
+import { SmtpMailer } from './adapters/smtp/smtp-mailer.js';
+import { Kennisgever } from './application/kennisgever.js';
+import { uiterlijk } from './domain/kennisgeving.js';
+
+// De kennisgeving per e-mail tegen de echte database, Keycloak en Mailpit (job omgeving; GC-051 verwachting 2,
+// R-021, ADR-0031). De kennisgever draait als de eigen rol kennisgever_<gemeente>; de mail komt aan in
+// Mailpit en wordt via de HTTP-API van Mailpit gelezen. Elke test zet zelf de voorkeur, met een eigen adres
+// (LES-0011): de testinwoners zijn gedeeld. De tijd is het tijdstip waarop het bericht toegankelijk werd,
+// plus een vaste duur.
+// Vereist naast de variabelen van de integratietests SMTP_HOST, SMTP_PORT, MAILPIT_URL en
+// KENNISGEVER_<NAAM>_PASSWORD.
+
+const configuratie = leesConfiguratie(process.env);
+const vlietdorp: GemeenteId = parseGemeente(
+  'vlietdorp',
+  configuratie.gemeenten.map((g) => g.gemeente),
+);
+const MAILPIT = process.env['MAILPIT_URL'] ?? '';
+const SMTP = { host: process.env['SMTP_HOST'] ?? '', poort: Number(process.env['SMTP_PORT']), tls: false };
+const AFZENDER = 'geen-antwoord@uitvoeringsplatform.example';
+const BERICHTEN_URL = 'http://localhost:5174/berichten';
+const HULPVRAAG = 'Synthetische hulpvraag voor de kennisgeving';
+
+let databases: GemeenteDatabases;
+let kennisgeverDatabases: GemeenteDatabases;
+let opslag: KennisgevingOpslag;
+let mailer: SmtpMailer;
+let kennisgever: Kennisgever;
+let gebruikers: Record<string, TestGebruiker>;
+let app: INestApplication;
+let basis: string;
+
+async function vraag(methode: string, pad: string, gebruiker: string, body?: unknown): Promise<Response> {
+  return fetch(`${basis}${pad}`, {
+    method: methode,
+    headers: {
+      authorization: `Bearer ${gebruikers[gebruiker]?.token ?? ''}`,
+      ...(body === undefined ? {} : { 'content-type': 'application/json' }),
+    },
+    ...(body === undefined ? {} : { body: JSON.stringify(body) }),
+  });
+}
+
+/**
+ * Meldt met instemming en zet daarna de voorkeur met een eigen adres; de kennisgever leest de voorkeur pas
+ * in de ronde. Eerst melden: een inwoner die nooit meldde, is nog geen persoon in de gemeente (404).
+ */
+async function meldMetVoorkeur(gebruiker: string, wilKennisgeving: boolean) {
+  const adres = `${gebruiker}.${randomUUID()}@example.org`;
+  const gemeld = await vraag('POST', '/portaal/meldingen', gebruiker, {
+    hulpvraag: HULPVRAAG,
+    melding: { voor: 'zichzelf' },
+    instemmingPortaal: true,
+  });
+  expect(gemeld.status).toBe(201);
+  const melding = ((await gemeld.json()) as { id: string }).id;
+  expect((await vraag('PUT', '/portaal/kennisgeving', gebruiker, { adres, wilKennisgeving })).status).toBe(200);
+  const lijst = (await (await vraag('GET', '/portaal/berichten', gebruiker)).json()) as {
+    id: string;
+    melding: string;
+    toegankelijkOp: string;
+  }[];
+  const bericht = lijst.find((b) => b.melding === melding);
+  if (!bericht) throw new Error('geen bericht bij de melding');
+  return { adres, melding, bericht: bericht.id, toegankelijkOp: bericht.toegankelijkOp };
+}
+
+const later = (tijdstip: string, minuten: number) => new Date(Date.parse(tijdstip) + minuten * 60_000).toISOString();
+
+async function pogingen(bericht: string) {
+  return (
+    await kennisgeverDatabases
+      .voor(vlietdorp)
+      .selectFrom('kennisgevingverzending')
+      .select(['tijdstip', 'uitkomst', 'reden', 'voorkeur'])
+      .where('bericht', '=', bericht)
+      .orderBy('tijdstip')
+      .execute()
+  ).map((p) => ({ ...p, tijdstip: new Date(p.tijdstip).toISOString() }));
+}
+
+interface MailpitBericht {
+  ID: string;
+  Subject: string;
+  To: { Address: string }[];
+}
+
+/** De mails in Mailpit aan dit adres; wacht hoogstens 5 seconden tot er `minstens` zijn. */
+async function mailsAan(adres: string, minstens = 0): Promise<MailpitBericht[]> {
+  const query = encodeURIComponent(`to:"${adres}"`);
+  for (let poging = 0; ; poging += 1) {
+    const antwoord = await fetch(`${MAILPIT}/api/v1/search?query=${query}`, { signal: AbortSignal.timeout(5000) });
+    const { messages } = (await antwoord.json()) as { messages: MailpitBericht[] };
+    if (messages.length >= minstens || poging >= 50) return messages;
+    await new Promise((klaar) => setTimeout(klaar, 100));
+  }
+}
+
+/** Een poort waar niets luistert: de mailserver is weg. */
+async function dichtePoort(): Promise<number> {
+  const server = createServer();
+  await new Promise<void>((klaar) => server.listen(0, '127.0.0.1', klaar));
+  const adres = server.address();
+  await new Promise((klaar) => server.close(klaar));
+  if (adres === null || typeof adres === 'string') throw new Error('geen poort');
+  return adres.port;
+}
+
+beforeAll(async () => {
+  gebruikers = await meldAan([['vlietdorp', 'sam']]);
+  databases = new GemeenteDatabases(configuratie);
+  kennisgeverDatabases = new GemeenteDatabases(leesKennisgeverConfiguratie(process.env));
+  opslag = new KennisgevingOpslag(kennisgeverDatabases);
+  mailer = new SmtpMailer({ ...SMTP, afzender: AFZENDER });
+  kennisgever = new Kennisgever(opslag, mailer, () => 'Vlietdorp', BERICHTEN_URL);
+  const module = await Test.createTestingModule({ imports: [AppModule] }).compile();
+  app = module.createNestApplication({ logger: false });
+  pasInstellingenToe(app);
+  await app.listen(0, '127.0.0.1');
+  basis = await app.getUrl();
+});
+
+afterAll(async () => {
+  mailer?.sluit();
+  await app?.close();
+  await databases?.onModuleDestroy();
+  await kennisgeverDatabases?.onModuleDestroy();
+});
+
+describe('de kennisgeving per e-mail (GC-051 verwachting 2; R-021, ADR-0031)', () => {
+  // Sam kan nog openstaande berichten uit andere tests hebben; de kennisgever stuurt die terecht naar zijn
+  // laatste adres. Daarom toetsen de tests op de pogingen bij het eigen bericht, niet op "precies één mail"
+  // (LES-0011).
+  it('Sam meldt met een adres: binnen 48 uur één verzending en de mail in Mailpit, zonder iets over de zaak', async () => {
+    const sam = await meldMetVoorkeur('sam', true);
+    const nu = later(sam.toegankelijkOp, 1);
+
+    await kennisgever.ronde(vlietdorp, nu);
+
+    const [poging, ...meer] = await pogingen(sam.bericht);
+    expect(meer).toEqual([]);
+    expect(poging).toMatchObject({ tijdstip: nu, uitkomst: 'verstuurd', reden: null });
+    expect(poging?.voorkeur).toEqual(expect.any(String));
+    expect(Date.parse(nu)).toBeLessThanOrEqual(Date.parse(uiterlijk(sam.toegankelijkOp)));
+
+    const mails = await mailsAan(sam.adres, 1);
+    expect(mails.length).toBeGreaterThanOrEqual(1);
+    for (const mail of mails) {
+      expect([mail.Subject, mail.To.map((t) => t.Address)]).toEqual([
+        'Er staat een bericht voor u klaar bij gemeente Vlietdorp',
+        [sam.adres],
+      ]);
+    }
+    const { Text } = (await (await fetch(`${MAILPIT}/api/v1/message/${mails[0]!.ID}`)).json()) as { Text: string };
+    expect(Text).toContain(BERICHTEN_URL);
+    for (const geheim of [HULPVRAAG, sam.melding, 'Sam', 'Jansen']) expect(Text).not.toContain(geheim);
+
+    // Een tweede ronde stuurt niet nog eens.
+    await kennisgever.ronde(vlietdorp, later(sam.toegankelijkOp, 30));
+    expect(await pogingen(sam.bericht)).toHaveLength(1);
+    expect(await mailsAan(sam.adres)).toHaveLength(mails.length);
+  });
+
+  it('elke poging een auditregel van de kennisgever op het bericht; het adres staat nergens in de audit', async () => {
+    const sam = await meldMetVoorkeur('sam', true);
+    await kennisgever.ronde(vlietdorp, later(sam.toegankelijkOp, 1));
+
+    const regels = await databases
+      .voor(vlietdorp)
+      .selectFrom('audit')
+      .select(['actor', 'actortype', 'handeling', 'objecttype', 'doel'])
+      .where('object_id', '=', sam.bericht)
+      .where('actor', '=', 'kennisgever')
+      .execute();
+    expect(regels).toEqual([
+      {
+        actor: 'kennisgever',
+        actortype: 'systeem',
+        handeling: 'kennisgeving sturen',
+        objecttype: 'bericht',
+        doel: 'kennisgeving sturen',
+      },
+    ]);
+    const { rows } = await sql<{ aantal: string }>`
+      select count(*) as aantal from audit
+      where concat_ws(' ', actor, handeling, objecttype, object_id, doel) like ${`%${sam.adres}%`}`.execute(
+      databases.voor(vlietdorp),
+    );
+    expect(rows[0]?.aantal).toBe('0');
+  });
+
+  // Alleen Sam: melden met instemming blijft staan, en andere tests rekenen erop dat Noor nooit instemde
+  // (LES-0011).
+  it('Sam is afgemeld: geen mail, een poging "niet verstuurd" met reden afgemeld', async () => {
+    const sam = await meldMetVoorkeur('sam', false);
+
+    await kennisgever.ronde(vlietdorp, later(sam.toegankelijkOp, 1));
+
+    expect(await pogingen(sam.bericht)).toEqual([
+      expect.objectContaining({ uitkomst: 'niet verstuurd', reden: 'afgemeld' }),
+    ]);
+    expect(await mailsAan(sam.adres)).toEqual([]);
+  });
+
+  it('de mailserver is weg: "mislukt", niet opnieuw binnen 5 minuten, daarna wel en dan verstuurd', async () => {
+    const sam = await meldMetVoorkeur('sam', true);
+    const weg = new SmtpMailer({ host: '127.0.0.1', poort: await dichtePoort(), tls: false, afzender: AFZENDER });
+    const zonderMailserver = new Kennisgever(opslag, weg, () => 'Vlietdorp', BERICHTEN_URL);
+    const begin = later(sam.toegankelijkOp, 1);
+
+    await zonderMailserver.ronde(vlietdorp, begin);
+    weg.sluit();
+    await kennisgever.ronde(vlietdorp, later(begin, 4));
+    await kennisgever.ronde(vlietdorp, later(begin, 5));
+
+    expect((await pogingen(sam.bericht)).map((p) => [p.tijdstip, p.uitkomst, p.reden])).toEqual([
+      [begin, 'mislukt', 'mailserver'],
+      [later(begin, 5), 'verstuurd', null],
+    ]);
+    expect((await mailsAan(sam.adres, 1)).length).toBeGreaterThanOrEqual(1);
+  });
+
+  it('twee kennisgevers tegelijk: wie het slot niet krijgt, doet niets met dat bericht', async () => {
+    const bericht = `B-slot-${randomUUID()}`;
+    let binnen!: () => void;
+    const slotGenomen = new Promise<void>((klaar) => (binnen = klaar));
+    let los!: () => void;
+    const vrijgeven = new Promise<void>((klaar) => (los = klaar));
+
+    const eerste = opslag.metSlot(vlietdorp, bericht, async () => {
+      binnen();
+      await vrijgeven;
+      return 'eerste';
+    });
+    await slotGenomen;
+    expect(await opslag.metSlot(vlietdorp, bericht, async () => 'tweede')).toBeUndefined();
+    los();
+    expect(await eerste).toBe('eerste');
+    expect(await opslag.metSlot(vlietdorp, bericht, async () => 'derde')).toBe('derde');
+  });
+});
+
+describe('de rol kennisgever_<gemeente> (ADR-0031): alleen wat de kennisgever nodig heeft', () => {
+  const geweigerd = async (query: ReturnType<typeof sql>) =>
+    expect(query.execute(kennisgeverDatabases.voor(vlietdorp))).rejects.toThrow(/permission denied/);
+
+  it('leest van een bericht alleen wie en wanneer, niet de inhoud', async () => {
+    await expect(
+      sql`select id, persoon, toegankelijk_op from bericht limit 1`.execute(kennisgeverDatabases.voor(vlietdorp)),
+    ).resolves.toBeDefined();
+    await geweigerd(sql`select inhoud from bericht limit 1`);
+    await geweigerd(sql`select * from bericht limit 1`);
+  });
+
+  it('leest geen melding, persoon, verslag of audit', async () => {
+    await geweigerd(sql`select id from melding limit 1`);
+    await geweigerd(sql`select bsn from persoon limit 1`);
+    await geweigerd(sql`select * from verslag limit 1`);
+    await geweigerd(sql`select * from audit limit 1`);
+  });
+
+  it('wijzigt of verwijdert geen poging, voorkeur of bericht, en maakt geen bericht', async () => {
+    await geweigerd(sql`update kennisgevingverzending set uitkomst = 'verstuurd'`);
+    await geweigerd(sql`delete from kennisgevingverzending`);
+    await geweigerd(sql`update kennisgevingvoorkeur set adres = null`);
+    await geweigerd(sql`delete from bericht`);
+    await geweigerd(
+      sql`insert into bericht (id, persoon, melding, soort, inhoud, toegankelijk_op)
+          values ('B-x', 'P-x', 'M-x', 'ontvangstbevestiging', '{}', now())`,
+    );
+  });
+
+  it('draait als kennisgever_vlietdorp in de eigen database', async () => {
+    const { rows } = await sql<{ rol: string; db: string }>`
+      select current_user as rol, current_database() as db`.execute(kennisgeverDatabases.voor(vlietdorp));
+    expect(rows[0]).toEqual({ rol: 'kennisgever_vlietdorp', db: 'gemeente_vlietdorp' });
+  });
+});

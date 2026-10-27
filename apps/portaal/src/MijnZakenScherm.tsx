@@ -26,6 +26,9 @@ export function MijnZakenScherm() {
       <Paragraph>
         <Link href="/melden">Een nieuwe melding doen</Link>
       </Paragraph>
+      <Paragraph>
+        <Link href="/berichten">Berichten van de gemeente</Link>
+      </Paragraph>
       {stand.soort === 'laden' && <Paragraph>Bezig met laden…</Paragraph>}
       {stand.soort === 'fout' && (
         <Paragraph role="alert">Uw zaken konden niet worden opgehaald. Probeer het later opnieuw.</Paragraph>

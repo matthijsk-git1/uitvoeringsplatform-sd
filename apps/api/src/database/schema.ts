@@ -27,6 +27,11 @@ export interface Schema {
   taakafhandeling: TaakafhandelingTabel;
   document: DocumentTabel;
   documentvrijgave: DocumentvrijgaveTabel;
+  contactmoment: ContactmomentTabel;
+  contactmomentmelding: ContactmomentmeldingTabel;
+  bericht: BerichtTabel;
+  kennisgevingvoorkeur: KennisgevingvoorkeurTabel;
+  kennisgevingverzending: KennisgevingverzendingTabel;
 }
 
 export interface MeldingTabel {
@@ -307,4 +312,61 @@ export interface DocumentvrijgaveTabel {
   document: string;
   vrijgegeven_door: string;
   tijdstip: ColumnType<Date, string, never>;
+}
+
+/** Een contactmoment (R-019): geen melding, geen termijn, geen vrije tekst. Alleen toevoegen. */
+export interface ContactmomentTabel {
+  id: string;
+  /** telefoon | balie | e-mail */
+  kanaal: string;
+  /** algemene voorziening */
+  onderwerp: string;
+  tijdstip: ColumnType<Date, string, never>;
+  /** Alleen een persoon die de gemeente al kent; anders null (anoniem). */
+  persoon: string | null;
+  /** Intern ID van de consulent. */
+  vastgelegd_door: string;
+}
+
+/** Een contactmoment dat achteraf al een melding was (GC-034); één keer. */
+export interface ContactmomentmeldingTabel {
+  contactmoment: string;
+  melding: string;
+  geregistreerd_door: string;
+  tijdstip: ColumnType<Date, string, never>;
+}
+
+/** Een bericht in het portaal (R-021; ADR-0031): een momentopname zoals het toegankelijk werd. Alleen toevoegen. */
+export interface BerichtTabel {
+  id: string;
+  persoon: string;
+  melding: string;
+  /** ontvangstbevestiging */
+  soort: string;
+  /** De momentopname, als JSON; geen vrije tekst van de inwoner. */
+  inhoud: ColumnType<unknown, string, never>;
+  toegankelijk_op: ColumnType<Date, string, never>;
+}
+
+/** De voorkeur voor een kennisgeving per e-mail (B-007 art. 2:10 lid 1); de laatste rij telt. */
+export interface KennisgevingvoorkeurTabel {
+  id: Generated<string>;
+  persoon: string;
+  /** Persoonsgegeven; nooit loggen. */
+  adres: string | null;
+  wil_kennisgeving: boolean;
+  tijdstip: ColumnType<Date, string, never>;
+}
+
+/** Een poging van de kennisgever (ADR-0031, aanvulling B3b); alleen toevoegen. */
+export interface KennisgevingverzendingTabel {
+  id: Generated<string>;
+  bericht: string;
+  tijdstip: ColumnType<Date, string, never>;
+  /** verstuurd, mislukt of niet verstuurd */
+  uitkomst: string;
+  /** geen adres, afgemeld of mailserver; nooit een foutmelding of een adres. */
+  reden: string | null;
+  /** De voorkeur met het gebruikte adres; null als er geen was. */
+  voorkeur: string | null;
 }

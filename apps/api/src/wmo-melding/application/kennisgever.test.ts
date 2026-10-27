@@ -1,0 +1,249 @@
+import { describe, expect, it } from 'vitest';
+import type { AuditRegel } from '../../audit/audittrail.js';
+import { type GemeenteId, parseGemeente } from '../../gemeente/gemeente.js';
+import { GesimuleerdeBrp } from '../../personen/adapters/gesimuleerde-brp.js';
+import { parseBsn } from '../../personen/domain/koppelen.js';
+import { uiterlijk } from '../domain/kennisgeving.js';
+import { GeheugenZaakopslag, volgnummers } from './geheugen-zaakopslag.testhulp.js';
+import {
+  Kennisgever,
+  type Kennisgevingtransacties,
+  type Mail,
+  type NieuwePoging,
+  type Voorkeursrij,
+} from './kennisgever.js';
+import { MeldingIndienen } from './melding-indienen.js';
+import { PersoonKoppelen } from './persoon-koppelen.js';
+
+// GC-051 verwachting 2 en randgevallen bij de kennisgeving per e-mail (R-021; B-007 art. 2:10 lid 1;
+// ADR-0031). Gemeente Vlietdorp; ID's synthetisch [A]. Sam Jansen is P-1 (`BSN-A`).
+const vlietdorp = parseGemeente('vlietdorp', ['vlietdorp']);
+const BSN_A = parseBsn('111111111');
+const SAM = { id: 'u-sam', gemeente: vlietdorp, rollen: ['inwoner'], bsn: BSN_A };
+// Vrijdag 2026-11-20 14:00 Nederlandse tijd.
+const ONTVANGEN = '2026-11-20T13:00:00.000Z';
+const BERICHTEN_URL = 'https://portaal.example/berichten';
+
+function opzet(mailserver: 'werkt' | 'weg' = 'werkt') {
+  const zaken = new GeheugenZaakopslag();
+  zaken.personen = [
+    {
+      id: 'P-1',
+      bsn: BSN_A,
+      bsnHerkomst: 'H-0',
+      voornamen: 'Sam',
+      achternaam: 'Jansen',
+      geboortedatum: '1985-02-14',
+      straat: 'Voorbeeldstraat',
+      huisnummer: '7',
+      postcode: '0000 ZZ',
+      woonplaats: 'Vlietdorp',
+      gegevensHerkomst: 'H-0',
+    },
+  ];
+  const volgende = volgnummers('M-1', 'H-1', 'H-2', 'M-2', 'H-3', 'H-4');
+  const melden = new MeldingIndienen(
+    zaken,
+    new PersoonKoppelen(new GesimuleerdeBrp({}), volgende),
+    volgende,
+    () => ONTVANGEN,
+    'standaard',
+  );
+  const voorkeuren: (Voorkeursrij & { persoon: string })[] = [];
+  const pogingen: NieuwePoging[] = [];
+  const audit: { gemeente: GemeenteId; regel: AuditRegel }[] = [];
+  const mails: Mail[] = [];
+  const bezet = new Set<string>();
+  const transacties: Kennisgevingtransacties = {
+    openBerichten: async (_g, nu) =>
+      zaken.berichten
+        .filter((b) => b.toegankelijkOp <= nu)
+        .map((b) => ({ id: b.id, persoon: b.persoon, toegankelijkOp: b.toegankelijkOp })),
+    metSlot: async (gemeente, bericht, werk) =>
+      bezet.has(bericht)
+        ? undefined
+        : werk({
+            pogingen: async (b) => pogingen.filter((p) => p.bericht === b),
+            voorkeur: async (p) => voorkeuren.filter((v) => v.persoon === p).at(-1),
+            voegPogingToe: async (p) => void pogingen.push(p),
+            schrijfAudit: async (regel) => void audit.push({ gemeente, regel }),
+          }),
+  };
+  const mailer = {
+    verstuur: async (mail: Mail) => {
+      if (mailserver === 'weg') throw new Error(`550 geen bezorging aan ${mail.aan}`);
+      mails.push(mail);
+    },
+  };
+  const kennisgever = new Kennisgever(transacties, mailer, () => 'Vlietdorp', BERICHTEN_URL);
+  const meldMetInstemming = () =>
+    melden.indienen(SAM, {
+      hulpvraag: 'Synthetisch: ik krijg het huishouden niet meer rond.',
+      melding: { voor: 'zichzelf' },
+      instemmingPortaal: true,
+    });
+  return { zaken, voorkeuren, pogingen, audit, mails, bezet, kennisgever, meldMetInstemming };
+}
+
+describe('de kennisgeving per e-mail (GC-051 verwachting 2; R-021)', () => {
+  it('GC-051: de ontvangstbevestiging van M-1 is toegankelijk; binnen 48 klokuren een e-mail op sam.jansen@example.org', async () => {
+    const t = opzet();
+    t.voorkeuren.push({ id: 'V-1', persoon: 'P-1', adres: 'sam.jansen@example.org', wilKennisgeving: true });
+    await t.meldMetInstemming();
+    expect(t.zaken.berichten.map((b) => [b.id, b.melding, b.toegankelijkOp])).toEqual([['B-M-1', 'M-1', ONTVANGEN]]);
+
+    const verslag = await t.kennisgever.ronde(vlietdorp, '2026-11-20T13:01:00.000Z');
+
+    expect(verslag).toEqual({ verstuurd: 1, mislukt: 0, nietVerstuurd: 0, teLaat: [] });
+    expect(t.mails).toEqual([
+      {
+        aan: 'sam.jansen@example.org',
+        onderwerp: 'Er staat een bericht voor u klaar bij gemeente Vlietdorp',
+        tekst: expect.stringContaining(BERICHTEN_URL),
+      },
+    ]);
+    // Uiterlijk zondag 2026-11-22 14:00, niet maandag: de 48 uur lopen door het weekend.
+    expect(uiterlijk(ONTVANGEN)).toBe('2026-11-22T13:00:00.000Z');
+    expect(t.pogingen).toEqual([
+      { bericht: 'B-M-1', tijdstip: '2026-11-20T13:01:00.000Z', uitkomst: 'verstuurd', reden: null, voorkeur: 'V-1' },
+    ]);
+    expect(t.pogingen[0]!.tijdstip <= uiterlijk(ONTVANGEN)).toBe(true);
+    expect(t.audit).toEqual([
+      {
+        gemeente: vlietdorp,
+        regel: {
+          actor: 'kennisgever',
+          actortype: 'systeem',
+          handeling: 'kennisgeving sturen',
+          objecttype: 'bericht',
+          objectId: 'B-M-1',
+          doel: 'kennisgeving sturen',
+        },
+      },
+    ]);
+  });
+
+  it('de mail zegt niets over de zaak: geen hulpvraag, melding, naam of datum', async () => {
+    const t = opzet();
+    t.voorkeuren.push({ id: 'V-1', persoon: 'P-1', adres: 'sam.jansen@example.org', wilKennisgeving: true });
+    await t.meldMetInstemming();
+    await t.kennisgever.ronde(vlietdorp, '2026-11-20T13:01:00.000Z');
+
+    const { onderwerp, tekst } = t.mails[0]!;
+    for (const geheim of ['huishouden', 'M-1', 'Sam', 'Jansen', '2026', 'Wmo-melding']) {
+      expect(`${onderwerp}\n${tekst}`).not.toContain(geheim);
+    }
+  });
+
+  it('een tweede ronde stuurt niet nog eens', async () => {
+    const t = opzet();
+    t.voorkeuren.push({ id: 'V-1', persoon: 'P-1', adres: 'sam.jansen@example.org', wilKennisgeving: true });
+    await t.meldMetInstemming();
+    await t.kennisgever.ronde(vlietdorp, '2026-11-20T13:01:00.000Z');
+
+    expect(await t.kennisgever.ronde(vlietdorp, '2026-11-20T13:30:00.000Z')).toEqual({
+      verstuurd: 0,
+      mislukt: 0,
+      nietVerstuurd: 0,
+      teLaat: [],
+    });
+    expect(t.mails).toHaveLength(1);
+  });
+
+  it('niet vóór het bericht toegankelijk is', async () => {
+    const t = opzet();
+    t.voorkeuren.push({ id: 'V-1', persoon: 'P-1', adres: 'sam.jansen@example.org', wilKennisgeving: true });
+    await t.meldMetInstemming();
+
+    await t.kennisgever.ronde(vlietdorp, '2026-11-20T12:59:00.000Z');
+    expect(t.mails).toEqual([]);
+  });
+
+  it('afgemeld: geen mail, een poging "niet verstuurd" met de reden en de voorkeur', async () => {
+    const t = opzet();
+    t.voorkeuren.push({ id: 'V-1', persoon: 'P-1', adres: 'sam.jansen@example.org', wilKennisgeving: true });
+    t.voorkeuren.push({ id: 'V-2', persoon: 'P-1', adres: 'sam.jansen@example.org', wilKennisgeving: false });
+    await t.meldMetInstemming();
+
+    expect(await t.kennisgever.ronde(vlietdorp, '2026-11-20T13:01:00.000Z')).toMatchObject({ nietVerstuurd: 1 });
+    expect(t.mails).toEqual([]);
+    expect(t.pogingen).toEqual([
+      {
+        bericht: 'B-M-1',
+        tijdstip: '2026-11-20T13:01:00.000Z',
+        uitkomst: 'niet verstuurd',
+        reden: 'afgemeld',
+        voorkeur: 'V-2',
+      },
+    ]);
+    expect(t.audit.map((a) => a.regel.handeling)).toEqual(['kennisgeving niet sturen']);
+  });
+
+  it('nooit een adres opgegeven: geen mail, "niet verstuurd" met reden geen adres, en daarna niet meer', async () => {
+    const t = opzet();
+    await t.meldMetInstemming();
+
+    await t.kennisgever.ronde(vlietdorp, '2026-11-20T13:01:00.000Z');
+    t.voorkeuren.push({ id: 'V-1', persoon: 'P-1', adres: 'sam.jansen@example.org', wilKennisgeving: true });
+    await t.kennisgever.ronde(vlietdorp, '2026-11-20T14:00:00.000Z');
+
+    expect(t.mails).toEqual([]);
+    expect(t.pogingen).toEqual([
+      {
+        bericht: 'B-M-1',
+        tijdstip: '2026-11-20T13:01:00.000Z',
+        uitkomst: 'niet verstuurd',
+        reden: 'geen adres',
+        voorkeur: null,
+      },
+    ]);
+  });
+
+  it('de mailserver weigert: "mislukt" zonder de fout, opnieuw na 5 minuten', async () => {
+    const t = opzet('weg');
+    t.voorkeuren.push({ id: 'V-1', persoon: 'P-1', adres: 'sam.jansen@example.org', wilKennisgeving: true });
+    await t.meldMetInstemming();
+
+    await t.kennisgever.ronde(vlietdorp, '2026-11-20T13:01:00.000Z');
+    await t.kennisgever.ronde(vlietdorp, '2026-11-20T13:05:59.000Z');
+    await t.kennisgever.ronde(vlietdorp, '2026-11-20T13:06:00.000Z');
+
+    expect(t.pogingen.map((p) => [p.tijdstip, p.uitkomst, p.reden, p.voorkeur])).toEqual([
+      ['2026-11-20T13:01:00.000Z', 'mislukt', 'mailserver', 'V-1'],
+      ['2026-11-20T13:06:00.000Z', 'mislukt', 'mailserver', 'V-1'],
+    ]);
+    expect(t.audit.map((a) => a.regel.handeling)).toEqual([
+      'kennisgeving sturen mislukt',
+      'kennisgeving sturen mislukt',
+    ]);
+    expect(JSON.stringify([t.pogingen, t.audit])).not.toContain('sam.jansen');
+  });
+
+  it('na de 48 uur nog steeds mislukt: opnieuw proberen en het bericht melden als te laat', async () => {
+    const t = opzet('weg');
+    t.voorkeuren.push({ id: 'V-1', persoon: 'P-1', adres: 'sam.jansen@example.org', wilKennisgeving: true });
+    await t.meldMetInstemming();
+
+    expect(await t.kennisgever.ronde(vlietdorp, '2026-11-22T13:00:00.000Z')).toMatchObject({ mislukt: 1, teLaat: [] });
+    expect(await t.kennisgever.ronde(vlietdorp, '2026-11-22T13:05:00.000Z')).toMatchObject({
+      mislukt: 1,
+      teLaat: ['B-M-1'],
+    });
+  });
+
+  it('heeft een andere kennisgever het slot, dan doet deze niets met dat bericht', async () => {
+    const t = opzet();
+    t.voorkeuren.push({ id: 'V-1', persoon: 'P-1', adres: 'sam.jansen@example.org', wilKennisgeving: true });
+    await t.meldMetInstemming();
+    t.bezet.add('B-M-1');
+
+    expect(await t.kennisgever.ronde(vlietdorp, '2026-11-20T13:01:00.000Z')).toEqual({
+      verstuurd: 0,
+      mislukt: 0,
+      nietVerstuurd: 0,
+      teLaat: [],
+    });
+    expect(t.mails).toEqual([]);
+    expect(t.pogingen).toEqual([]);
+  });
+});

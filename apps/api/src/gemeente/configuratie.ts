@@ -56,11 +56,24 @@ function fout(fouten: z.ZodError): Error {
 }
 
 export function leesConfiguratie(omgeving: Omgeving): Configuratie {
+  return leesVerbindingen(omgeving, 'app');
+}
+
+/**
+ * De rol kennisgever_<gemeente> (ADR-0031): alleen voor de kennisgever, met minder grants dan de app-rol.
+ * Leest KENNISGEVER_<NAAM>_PASSWORD.
+ */
+export function leesKennisgeverConfiguratie(omgeving: Omgeving): Configuratie {
+  return leesVerbindingen(omgeving, 'kennisgever');
+}
+
+function leesVerbindingen(omgeving: Omgeving, rol: 'app' | 'kennisgever'): Configuratie {
   const basis = basisSchema.safeParse(omgeving);
   if (!basis.success) throw fout(basis.error);
 
   const namen = basis.data.GEMEENTEN;
-  const ontbrekend = namen.map(wachtwoordVariabele).filter((variabele) => !omgeving[variabele]);
+  const variabele = (naam: string) => `${rol.toUpperCase()}_${naam.toUpperCase()}_PASSWORD`;
+  const ontbrekend = namen.map(variabele).filter((v) => !omgeving[v]);
   if (ontbrekend.length > 0) {
     throw new Error(`Ongeldige of ontbrekende configuratie: ${ontbrekend.join(', ')}`);
   }
@@ -71,8 +84,8 @@ export function leesConfiguratie(omgeving: Omgeving): Configuratie {
     gemeenten: namen.map((naam) => ({
       gemeente: parseGemeente(naam, namen),
       database: `gemeente_${naam}`,
-      gebruiker: `app_${naam}`,
-      wachtwoord: omgeving[wachtwoordVariabele(naam)] as string,
+      gebruiker: `${rol}_${naam}`,
+      wachtwoord: omgeving[variabele(naam)] as string,
     })),
   };
 }
@@ -82,8 +95,4 @@ export function leesBeheerConfiguratie(omgeving: Omgeving): BeheerConfiguratie {
   const beheer = beheerSchema.safeParse(omgeving);
   if (!beheer.success) throw fout(beheer.error);
   return { gebruiker: beheer.data.POSTGRES_ADMIN_USER, wachtwoord: beheer.data.POSTGRES_ADMIN_PASSWORD };
-}
-
-function wachtwoordVariabele(naam: string): string {
-  return `APP_${naam.toUpperCase()}_PASSWORD`;
 }

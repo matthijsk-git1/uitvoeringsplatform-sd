@@ -66,10 +66,12 @@ spec:
                   key: POSTGRES_ADMIN_PASSWORD
             - name: POSTGRES_DB
               value: beheer
-          # Voor het init-script: APP_<GEMEENTE>_PASSWORD.
+          # Voor het init-script: APP_<GEMEENTE>_PASSWORD en KENNISGEVER_<GEMEENTE>_PASSWORD.
           envFrom:
             - secretRef:
                 name: database-gemeenten
+            - secretRef:
+                name: database-kennisgever
           ports:
             - name: postgres
               containerPort: 5432

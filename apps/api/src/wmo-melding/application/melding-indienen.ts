@@ -104,6 +104,19 @@ export class MeldingIndienen {
       );
       // Hoort bij de handeling melding indienen; geen eigen auditregel (ADR-0028).
       if (invoer.instemmingPortaal === true) await opslag.voegInstemmingToe(melder.persoon, ontvangenOp);
+      const bevestiging = bevestigOntvangst(meldingsdatum);
+      // De bevestiging als bericht in het portaal (R-021, ADR-0031): alleen voor zichzelf en met instemming
+      // (B-007 art. 2:8), toegankelijk op het moment van ontvangst. [Q] Namens een ander: aan wie, en per post.
+      if (melding.voor === 'zichzelf' && (await opslag.heeftInstemming(melder.persoon))) {
+        await opslag.voegBerichtToe({
+          id: `B-${id}`,
+          persoon: melder.persoon,
+          melding: id,
+          soort: 'ontvangstbevestiging',
+          inhoud: bevestiging,
+          toegankelijkOp: ontvangenOp,
+        });
+      }
       if (melding.voor === 'ander') {
         const { cliënt } = melding;
         await this.koppelen.koppel(
@@ -124,7 +137,7 @@ export class MeldingIndienen {
         objectId: id,
         doel: DOEL,
       });
-      return { id, domein: 'wmo', status: 'nieuw', meldingsdatum, bevestiging: bevestigOntvangst(meldingsdatum) };
+      return { id, domein: 'wmo', status: 'nieuw', meldingsdatum, bevestiging };
     });
     await this.naOntvangst(gemeente, ingediend.id);
     return ingediend;

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { leesBeheerConfiguratie, leesConfiguratie } from './configuratie.js';
+import { leesBeheerConfiguratie, leesConfiguratie, leesKennisgeverConfiguratie } from './configuratie.js';
 
 const geldig = {
   DB_HOST: '127.0.0.1',
@@ -54,5 +54,31 @@ describe('leesBeheerConfiguratie', () => {
 
   it('weigert ontbrekende beheergegevens', () => {
     expect(() => leesBeheerConfiguratie({ POSTGRES_ADMIN_USER: 'beheerder' })).toThrow(/POSTGRES_ADMIN_PASSWORD/);
+  });
+});
+
+describe('leesKennisgeverConfiguratie (ADR-0031)', () => {
+  const metKennisgever = {
+    ...geldig,
+    KENNISGEVER_VLIETDORP_PASSWORD: 'kg-v',
+    KENNISGEVER_HEUVELSTAD_PASSWORD: 'kg-h',
+  };
+
+  it('per gemeente de eigen rol van de kennisgever, niet de app-rol', () => {
+    expect(leesKennisgeverConfiguratie(metKennisgever).gemeenten).toEqual([
+      { gemeente: 'vlietdorp', database: 'gemeente_vlietdorp', gebruiker: 'kennisgever_vlietdorp', wachtwoord: 'kg-v' },
+      {
+        gemeente: 'heuvelstad',
+        database: 'gemeente_heuvelstad',
+        gebruiker: 'kennisgever_heuvelstad',
+        wachtwoord: 'kg-h',
+      },
+    ]);
+  });
+
+  it('weigert zonder het eigen wachtwoord, ook als het wachtwoord van de app-rol er is', () => {
+    expect(() => leesKennisgeverConfiguratie({ ...metKennisgever, KENNISGEVER_HEUVELSTAD_PASSWORD: '' })).toThrow(
+      /KENNISGEVER_HEUVELSTAD_PASSWORD/,
+    );
   });
 });

@@ -4,6 +4,7 @@ import type { Doel } from '../domain/doel.js';
 import { type Kalenderdatum, kalenderdatum } from '../domain/kalenderdatum.js';
 import { meldingsdatumUit } from '../domain/meldingsdatum.js';
 import { bepaalOnderzoekstermijn } from '../domain/onderzoekstermijn.js';
+import { bevestigOntvangst } from '../domain/ontvangstbevestiging.js';
 import { type AanvragenMogelijk, aanvragenMogelijk } from '../domain/reactie.js';
 import { toetsDoel } from '../domain/rol-doel.js';
 import { GeenInwoner, type Inwoner } from './melding-indienen.js';
@@ -34,6 +35,11 @@ export interface EigenZaak {
   readonly verslagVerstrekt: boolean;
   /** Kan de inwoner nu een aanvraag doen (R-016, B-001 art. 2.3.2 lid 9)? De aanvraag zelf volgt in briefing E. */
   readonly aanvragenMogelijk: AanvragenMogelijk;
+  /**
+   * Het persoonlijk plan (R-020): het einde van de wettelijke plangelegenheid (R-001; een later plan wordt
+   * toch aangenomen, R-VB3) en wanneer de eigen plannen binnenkwamen (ISO).
+   */
+  readonly persoonlijkPlan: { readonly totEnMet: Kalenderdatum; readonly ontvangen: readonly string[] };
 }
 
 /** Vaste velden; een test bewaakt dat er geen bij komt (P6). */
@@ -45,6 +51,7 @@ export const EIGEN_ZAAK_VELDEN = [
   'hulpvraag',
   'verslagVerstrekt',
   'aanvragenMogelijk',
+  'persoonlijkPlan',
 ] as const satisfies readonly (keyof EigenZaak)[];
 
 /** Een regel in de lijst van eigen meldingen (P3 Mijn zaak), zonder hulpvraag of verslag. */
@@ -72,6 +79,8 @@ export interface OpgeslagenZaak {
   readonly hulpvraag: string | null;
   /** ISO-tijdstip van de eerste verstrekte versie van het verslag, of null. */
   readonly eersteVerstrekking: string | null;
+  /** Wanneer de persoonlijke plannen van de inwoner binnenkwamen (ISO), oudste eerst. */
+  readonly persoonlijkePlannen: readonly string[];
 }
 export type OpgeslagenMelding = Omit<EigenMelding, 'onderzoekstermijn'>;
 
@@ -129,6 +138,10 @@ export class EigenZaakInzien {
         termijn(zaak.meldingsdatum).einddatum,
         this.vandaag(),
       ),
+      persoonlijkPlan: {
+        totEnMet: bevestigOntvangst(kalenderdatum(zaak.meldingsdatum)).persoonlijkPlan.totEnMet,
+        ontvangen: zaak.persoonlijkePlannen,
+      },
     };
   }
 }

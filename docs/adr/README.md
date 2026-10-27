@@ -35,3 +35,4 @@ op basis van `0000-sjabloon.md`. Status: voorgesteld, besloten of vervangen.
 | [0028](0028-verslag-van-het-onderzoek.md)               | Verslag: concept, verstrekte versies en instemming met het portaal                          | besloten    |
 | [0029](0029-afleiden-in-plaats-van-bijwerken.md)        | Taken, reacties en correcties: afleiden in plaats van bijwerken                             | besloten    |
 | [0030](0030-documenten-in-objectopslag.md)              | Documenten: inhoud in S3-compatibele objectopslag per gemeente                              | besloten    |
+| [0031](0031-berichten-en-kennisgeving.md)               | Berichten in het portaal en de kennisgeving per e-mail                                      | besloten    |

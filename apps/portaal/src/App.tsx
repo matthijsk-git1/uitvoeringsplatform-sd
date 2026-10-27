@@ -3,6 +3,7 @@ import '@nl-design-system-candidate/button-css/button.css';
 import { Paragraph } from '@nl-design-system-candidate/paragraph-react/css';
 import { useEffect, useState } from 'react';
 import { haalIk, logUit } from './bff';
+import { BerichtenScherm, BerichtScherm } from './BerichtenScherm';
 import { CorrectieScherm } from './CorrectieScherm';
 import { MeldenScherm } from './MeldenScherm';
 import { MijnZakenScherm } from './MijnZakenScherm';
@@ -56,6 +57,8 @@ export function App({ navigeer = (url: string) => window.location.assign(url) }:
         {stand.soort === 'ingelogd' && pagina.soort === 'melden' && <MeldenScherm />}
         {stand.soort === 'ingelogd' && pagina.soort === 'zaak' && <ZaakScherm id={pagina.id} />}
         {stand.soort === 'ingelogd' && pagina.soort === 'verslag' && <VerslagScherm id={pagina.id} />}
+        {stand.soort === 'ingelogd' && pagina.soort === 'berichten' && <BerichtenScherm />}
+        {stand.soort === 'ingelogd' && pagina.soort === 'bericht' && <BerichtScherm id={pagina.id} />}
         {stand.soort === 'ingelogd' && pagina.soort === 'correctie' && (
           <CorrectieScherm id={pagina.id} correctie={pagina.correctie} />
         )}

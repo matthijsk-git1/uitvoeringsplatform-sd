@@ -1,22 +1,25 @@
 #!/bin/bash
 # Maakt per fictieve gemeente een eigen database en een eigen rol die alleen bij die
 # database kan (ADR-0003). De database is eigendom van de beheerrol; de app-rol krijgt alleen
-# CONNECT en de grants uit de migraties (ADR-0012). Draait eenmalig bij een leeg volume.
+# CONNECT en de grants uit de migraties (ADR-0012). Zo ook de rol van de kennisgever, met nog
+# minder grants (ADR-0031). Draait eenmalig bij een leeg volume.
 set -euo pipefail
 
 maak_gemeente() {
-  local naam="$1" wachtwoord="$2"
+  local naam="$1" wachtwoord="$2" kennisgever="$3"
   psql -v ON_ERROR_STOP=1 --username "$POSTGRES_USER" --dbname beheer \
-    -v naam="$naam" -v wachtwoord="$wachtwoord" <<-'SQL'
+    -v naam="$naam" -v wachtwoord="$wachtwoord" -v kennisgever="$kennisgever" <<-'SQL'
 	SELECT format('CREATE ROLE %I LOGIN PASSWORD %L', 'app_' || :'naam', :'wachtwoord') \gexec
+	SELECT format('CREATE ROLE %I LOGIN PASSWORD %L', 'kennisgever_' || :'naam', :'kennisgever') \gexec
 	SELECT format('CREATE DATABASE %I', 'gemeente_' || :'naam') \gexec
 	SELECT format('REVOKE ALL ON DATABASE %I FROM PUBLIC', 'gemeente_' || :'naam') \gexec
 	SELECT format('GRANT CONNECT ON DATABASE %I TO %I', 'gemeente_' || :'naam', 'app_' || :'naam') \gexec
+	SELECT format('GRANT CONNECT ON DATABASE %I TO %I', 'gemeente_' || :'naam', 'kennisgever_' || :'naam') \gexec
 	SQL
 }
 
-maak_gemeente vlietdorp "$APP_VLIETDORP_PASSWORD"
-maak_gemeente heuvelstad "$APP_HEUVELSTAD_PASSWORD"
+maak_gemeente vlietdorp "$APP_VLIETDORP_PASSWORD" "$KENNISGEVER_VLIETDORP_PASSWORD"
+maak_gemeente heuvelstad "$APP_HEUVELSTAD_PASSWORD" "$KENNISGEVER_HEUVELSTAD_PASSWORD"
 
 # Standaard mag iedere rol verbinden met de beheer- en systeemdatabases; dicht die ook,
 # zodat een gemeente-rol alleen nog bij de eigen database kan.

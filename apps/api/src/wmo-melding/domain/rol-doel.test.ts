@@ -7,14 +7,18 @@ describe('R-005 welk doel bij welke rol past (ADR-0024 P6, besluit Q1 en K1)', (
     ['consulent', 'onderzoek'],
     ['consulent', 'besluit voorbereiden'],
     ['consulent', 'persoon koppelen'],
+    ['consulent', 'contact vastleggen'],
+    ['consulent', 'melding ontvangen'],
     ['teamleider', 'termijnen bewaken'],
     ['teamleider', 'werk verdelen'],
     ['inwoner', 'eigen zaak volgen'],
     ['inwoner', 'melden'],
     ['inwoner', 'eigen melding volgen'],
     ['inwoner', 'reageren op eigen zaak'],
+    ['inwoner', 'persoonlijk plan indienen'],
     ['systeem', 'persoon koppelen'],
     ['systeem', 'werk verdelen'],
+    ['systeem', 'kennisgeving sturen'],
   ] as const)('%s mag %s', (rol, doel) => {
     expect(toetsDoel([rol], doel)).toEqual({ regel: 'R-005', toegestaan: true, rol });
   });
@@ -30,6 +34,8 @@ describe('R-005 welk doel bij welke rol past (ADR-0024 P6, besluit Q1 en K1)', (
     ['systeem', 'onderzoek'],
     ['systeem', 'melden'],
     ['systeem', 'termijnen bewaken'],
+    ['inwoner', 'kennisgeving sturen'],
+    ['consulent', 'kennisgeving sturen'],
   ] as const)('%s mag %s niet', (rol, doel) => {
     expect(toetsDoel([rol], doel)).toEqual({ regel: 'R-005', toegestaan: false, rol: null });
   });

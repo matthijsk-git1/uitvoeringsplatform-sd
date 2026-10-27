@@ -1,30 +1,16 @@
 import type { AuditRegel } from '../../audit/audittrail.js';
 import type { GemeenteId } from '../../gemeente/gemeente.js';
-import type { BestaandePersoon, Bsn, Koppelgrond } from '../../personen/domain/koppelen.js';
+import { BsnBestaatAl, type Personenopslag } from '../../personen/application/personenopslag.js';
+import type { Koppelgrond } from '../../personen/domain/koppelen.js';
 import type { Berichtsoort } from '../domain/bericht.js';
 import type { Contactonderwerp, Kanaal } from '../domain/contactmoment.js';
 
 // Poort voor koppelen en melden (R-006, R-007): alles in één transactie in de database van één
 // gemeente, zodat een melding nooit zonder cliënt of zonder auditregel blijft staan. Alleen
-// toevoegen: koppelen werkt bestaande personen niet bij (ADR-0024 P4).
+// toevoegen: koppelen werkt bestaande personen niet bij (ADR-0024 P4). De personen zelf gaan via de poort
+// van de module personen, in dezelfde transactie (ADR-0025, aanvulling 2026-10-27).
 
-export type Herkomstsoort = 'digid' | 'brp' | 'invoer';
 export type Betrokkenheidsrol = 'cliënt' | 'melder namens';
-
-export interface NieuwePersoon {
-  readonly id: string;
-  readonly bsn: Bsn | null;
-  readonly bsnHerkomst: string | null;
-  readonly voornamen: string;
-  readonly achternaam: string;
-  /** JJJJ-MM-DD */
-  readonly geboortedatum: string;
-  readonly straat: string | null;
-  readonly huisnummer: string;
-  readonly postcode: string;
-  readonly woonplaats: string | null;
-  readonly gegevensHerkomst: string;
-}
 
 export interface NieuweBetrokkenheid {
   readonly melding: string;
@@ -76,10 +62,8 @@ export interface Contactmoment {
 }
 
 export interface Zaakopslag {
-  personenMetBsn(bsn: Bsn): Promise<BestaandePersoon[]>;
-  personenMetAchternaamEnGeboortedatum(achternaam: string, geboortedatum: string): Promise<BestaandePersoon[]>;
-  voegHerkomstToe(id: string, soort: Herkomstsoort): Promise<void>;
-  voegPersoonToe(persoon: NieuwePersoon): Promise<void>;
+  /** De personen, binnen dezelfde transactie. */
+  readonly personen: Personenopslag;
   voegBetrokkenheidToe(betrokkenheid: NieuweBetrokkenheid): Promise<void>;
   voegTaakToe(taak: NieuweTaak): Promise<void>;
   voegMeldingToe(melding: NieuweMelding): Promise<void>;
@@ -89,21 +73,11 @@ export interface Zaakopslag {
   heeftInstemming(persoon: string): Promise<boolean>;
   /** Een bericht in het portaal, zoals het toegankelijk werd (R-021; ADR-0031). */
   voegBerichtToe(bericht: NieuwBericht): Promise<void>;
-  /** Het BSN van een persoon, of null (een persoon zonder BSN). */
-  bsnVan(persoon: string): Promise<Bsn | null>;
   voegContactmomentToe(contactmoment: Contactmoment): Promise<void>;
   /** Het contactmoment met de melding die het achteraf bleek, of undefined. */
   contactmoment(id: string): Promise<(Contactmoment & { readonly melding: string | null }) | undefined>;
   registreerAlsMelding(contactmoment: string, melding: string, door: string, tijdstip: string): Promise<void>;
   schrijfAudit(regel: AuditRegel): Promise<void>;
-}
-
-/** Een ander maakte tegelijk een persoon met hetzelfde BSN aan (RG2); de transactie is teruggedraaid. */
-export class BsnBestaatAl extends Error {
-  constructor() {
-    super('Er bestaat al een persoon met dit BSN');
-    this.name = 'BsnBestaatAl';
-  }
 }
 
 export interface Transacties {

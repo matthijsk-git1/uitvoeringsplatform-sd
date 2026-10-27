@@ -189,7 +189,8 @@ Code verwijst naar het regel-ID.
     halen [A].
 - Golden cases: GC-019, GC-020, GC-021 en GC-022
 - Code: `apps/api/src/personen/domain/koppelen.ts`; de use case
-  `apps/api/src/wmo-melding/application/persoon-koppelen.ts`
+  `apps/api/src/wmo-melding/application/persoon-koppelen.ts`; de personen zelf via de poort
+  `apps/api/src/personen/application/personenopslag.ts` (ADR-0025, aanvulling 2026-10-27)
 
 ## R-007 Melden door een inwoner (voorlopig)
 

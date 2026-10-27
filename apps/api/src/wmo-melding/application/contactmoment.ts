@@ -112,7 +112,7 @@ export class ContactmomentVastleggen {
         if (!toets.geldig) return weiger(toets.fout);
         let persoon: string | null = null;
         if (invoer.bsn !== undefined) {
-          const bekend = await opslag.personenMetBsn(invoer.bsn);
+          const bekend = await opslag.personen.metBsn(invoer.bsn);
           if (bekend.length !== 1 || bekend[0] === undefined) {
             return weiger('de gemeente kent deze persoon niet; leg het contactmoment anoniem vast');
           }
@@ -176,7 +176,7 @@ export class ContactmomentRegistreren {
             new OngeldigeInvoer('een anoniem contactmoment kan geen melding worden; de inwoner meldt zelf'),
           );
         }
-        const bsn = await opslag.bsnVan(k.persoon);
+        const bsn = await opslag.personen.bsnVan(k.persoon);
         if (bsn === null) return weiger(new OngeldigeInvoer('de persoon bij het contactmoment heeft geen BSN'));
 
         const id = this.nieuwId();

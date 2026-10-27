@@ -144,3 +144,24 @@ Gekozen (Matthijs, 2026-10-21): 1A, 2A, 3A en de systeemactor uit 4.
   in de API zolang de claim `bsn` en de rol `inwoner` hetzelfde blijven. 2A naar een echte BRP kost
   één adapter. 3A terugdraaien kan niet zonder de audit te herschrijven, en dat mag niet (ADR-0012):
   de kolom blijft.
+
+## Aanvulling (2026-10-27, Matthijs): de tabellen van personen
+
+Aanleiding: de drift-check van 2026-10-27 (#134, punt 1). De module `personen` had alleen het type `Bsn`,
+de koppelregel (R-006) en de BRP; de adapters van `wmo-melding` lazen en schreven de tabellen `persoon` en
+`herkomst` zelf. Dat botst met ADR-0001 (modules praten via interfaces, niet via elkaars tabellen) en met
+ADR-0024 P1 (een persoon heeft geen domein).
+
+- [F] "Geen domein" in het besluit hierboven betekent: een persoon hoort bij geen vakdomein (ADR-0024 P1).
+  De module `personen` heeft wel een eigen domeinlaag, met de koppelregel R-006.
+- [P] De tabellen `persoon` en `herkomst` zijn van `personen`. Alleen de adapter
+  `personen/adapters/database/personen-opslag.ts` leest en schrijft ze; andere modules gaan via de poort
+  `Personenopslag`. Een lintregel weigert `persoon` en `herkomst` in een query buiten die adapter en de
+  migraties, met een test in `scripts/ci/test-lintregel.mjs`. Tests mogen de tabel lezen om de toestand
+  te toetsen.
+- [P] De poort werkt binnen de transactie van de aanroeper: koppelen en melden slagen of falen samen
+  (R-006, R-007), en een gelijktijdig aangemaakte persoon met hetzelfde BSN blijft `BsnBestaatAl` (RG2).
+- [P] Een foreign key op `persoon.id` vanuit een tabel van een andere module mag, zoals `betrokkenheid`,
+  `bericht` en `verslag`: dat is een verwijzing op ID, geen lezen of schrijven van de tabel. Splitst
+  `personen` ooit af als eigen service (ADR-0001), dan vervallen die foreign keys.
+- Geen wijziging in gedrag, schema of rechten.

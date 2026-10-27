@@ -104,9 +104,9 @@ describe('koppelen in de database (R-006)', () => {
     const bsn = synthetischNummer();
     const fout = await new ZaakOpslag(databases)
       .binnen(vlietdorp, async (o) => {
-        await o.voegHerkomstToe('H-' + randomUUID(), 'brp');
+        await o.personen.voegHerkomstToe('H-' + randomUUID(), 'brp');
         // Geen bestaande herkomst: de database weigert, met de rij in het detail.
-        await o.voegPersoonToe({
+        await o.personen.voegToe({
           id: randomUUID(),
           bsn: parseBsn(bsn),
           bsnHerkomst: 'bestaat-niet',

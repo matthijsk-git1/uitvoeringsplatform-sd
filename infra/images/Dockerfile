@@ -56,10 +56,11 @@ CMD ["dist/main.js"]
 # BFF en zet de securityheaders (M3). BFF_URL vult het template bij de start in; certificaat en
 # sleutel komen in /etc/nginx/tls.
 FROM nginxinc/nginx-unprivileged:1.30.6-alpine3.24@sha256:f5116ed4606f3eb015dd4a8e28cb9b351476dc0ad4bc6e9f93b19cec130cdf03 AS werkplek
-# Tijdelijk: CVE-2026-111497 in brotli-libs (HIGH), gefixt in 1.2.1-r0. Het basisimage heeft nog
-# 1.2.0-r1. Weg zodra Dependabot een digest met de fix brengt.
+# Tijdelijk: CVE-2026-111497 in brotli-libs (HIGH), gefixt in 1.2.1-r0, en CVE-2026-92392 in curl
+# en libcurl (HIGH), gefixt in 8.23.0-r0. Het basisimage heeft nog 1.2.0-r1 en 8.22.0-r0. Weg
+# zodra Dependabot een digest met de fixes brengt.
 USER root
-RUN apk upgrade --no-cache brotli-libs
+RUN apk upgrade --no-cache brotli-libs curl libcurl
 USER 101
 COPY infra/images/werkplek/default.conf.template /etc/nginx/templates/default.conf.template
 COPY --from=bouw /bron/apps/werkplek/dist /usr/share/nginx/html
@@ -70,10 +71,11 @@ EXPOSE 8443
 # Het portaal van de inwoner (ADR-0026): hetzelfde nginx en hetzelfde template als de werkplek,
 # met de BFF van het portaal achter /auth en /api.
 FROM nginxinc/nginx-unprivileged:1.30.6-alpine3.24@sha256:f5116ed4606f3eb015dd4a8e28cb9b351476dc0ad4bc6e9f93b19cec130cdf03 AS portaal
-# Tijdelijk: CVE-2026-111497 in brotli-libs (HIGH), gefixt in 1.2.1-r0. Het basisimage heeft nog
-# 1.2.0-r1. Weg zodra Dependabot een digest met de fix brengt.
+# Tijdelijk: CVE-2026-111497 in brotli-libs (HIGH), gefixt in 1.2.1-r0, en CVE-2026-92392 in curl
+# en libcurl (HIGH), gefixt in 8.23.0-r0. Het basisimage heeft nog 1.2.0-r1 en 8.22.0-r0. Weg
+# zodra Dependabot een digest met de fixes brengt.
 USER root
-RUN apk upgrade --no-cache brotli-libs
+RUN apk upgrade --no-cache brotli-libs curl libcurl
 USER 101
 COPY infra/images/werkplek/default.conf.template /etc/nginx/templates/default.conf.template
 COPY --from=bouw /bron/apps/portaal/dist /usr/share/nginx/html

@@ -70,6 +70,7 @@ Code verwijst naar het regel-ID.
 
 - Bron: eigen productregel [P], geen wettelijke regel. De interne documentatie kent voor deze
   termijn geen grenzen of statussen.
+- Geldig: vanaf de start van de PoC; productregel, geen wettelijke ingangsdatum.
 - Regel: een melding krijgt een termijnstatus op basis van de resterende kalenderdagen tot het
   einde van de onderzoekstermijn (R-001, dus na een eventuele verschuiving) op de peildatum:
   - `ruim`: meer dan 14 dagen
@@ -85,6 +86,7 @@ Code verwijst naar het regel-ID.
 ## R-003 Sortering werkvoorraad
 
 - Bron: eigen productregel [P]
+- Geldig: vanaf de start van de PoC; productregel, geen wettelijke ingangsdatum.
 - Regel: de werkvoorraad sorteert op einddatum onderzoekstermijn (R-001), oudste eerst; bij
   gelijke einddatum op meldingsdatum, oudste eerst; bij gelijke einddatum en meldingsdatum op
   melding-ID, oplopend (besluit Matthijs, 2026-10-16), zodat de volgorde altijd vastligt.
@@ -132,11 +134,16 @@ Code verwijst naar het regel-ID.
     `termijnen bewaken`.
   - Bestaande auditregels houden hun oude doel; de audit is append-only (ADR-0012).
   - Een doel moet passen bij een rol (P6; besluiten Q1 en K1 in
-    `besluiten-golden-cases-personen.md`): consulent `onderzoek`, `besluit voorbereiden` en
-    `persoon koppelen`; teamleider `termijnen bewaken` en `werk verdelen`; inwoner `eigen zaak
-volgen`, `melden`, `eigen melding volgen` en `reageren op eigen zaak` (R-015); de systeemactor `persoon koppelen` en `werk verdelen` (R-009). De
-    teamleider koppelt niet. `levering door aanbieder` en `afstemmen met ander domein` passen nu bij
-    geen rol.
+    `besluiten-golden-cases-personen.md`). `rol-doel.test.ts` legt deze lijst naast de code:
+    - consulent: `onderzoek`, `besluit voorbereiden`, `persoon koppelen`, `contact vastleggen` en
+      `melding ontvangen` (R-019)
+    - teamleider: `termijnen bewaken` en `werk verdelen`
+    - inwoner: `eigen zaak volgen`, `melden`, `eigen melding volgen`, `reageren op eigen zaak`
+      (R-015) en `persoonlijk plan indienen` (R-020)
+    - systeemactor: `persoon koppelen`, `werk verdelen` (R-009) en `kennisgeving sturen` (R-021)
+
+    De teamleider koppelt niet. `levering door aanbieder` en `afstemmen met ander domein` passen nu
+    bij geen rol.
   - Het doel hoort vast bij de use case; de aanvrager stuurt het niet mee (K2). Een geweigerde
     poging krijgt het doel van de gevraagde use case (Q2).
   - [Q] De beheerscripts (`back-up.sh`, `herstel.sh`) schrijven nog een eigen doel, buiten de

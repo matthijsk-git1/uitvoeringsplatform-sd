@@ -1,4 +1,5 @@
-// Taken bij een melding (ADR-0029; besluiten-briefing-d.md punt 12, 16 en 20). Eigen productregel [P]: een
+// Taken bij een melding (R-010 voor de taak `overdracht`, R-017 voor de taak `correctieverzoek`; ADR-0029;
+// besluiten-briefing-d.md punt 12, 16 en 20). Eigen productregel [P]: een
 // open taak hoort bij de melding, en de eigenaar is de consulent aan wie de melding nu is toegewezen. Zo
 // gaan open taken vanzelf mee als de teamleider herverdeelt of overdraagt (GC-044, GC-047, GC-058); een
 // taak ligt nooit bij iemand die geen toegang meer heeft (T3). Een afgehandelde taak hoort bij wie haar

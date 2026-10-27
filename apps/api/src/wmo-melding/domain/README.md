@@ -8,5 +8,5 @@ Regels en invarianten van de bounded context Wmo-melding (`docs/context/wmo-meld
   argument.
 - Elke regel verwijst naar een regel-ID en een bron. Zie `.claude/rules/domein.md`.
 
-Nog leeg: de regels R-001 tot en met R-003 wachten op antwoorden op de open vragen en op
-golden cases.
+Welke regel in welk bestand staat, met bron en golden cases: `docs/context/wmo-melding/regels.md`
+(onder "Code" per regel).

@@ -1,6 +1,22 @@
+import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { DOELEN, type Doel } from './doel.js';
 import { DOELEN_PER_ROL, ROLLEN, toetsDoel } from './rol-doel.js';
+
+/** De doelen per rol uit de lijst in R-005 (`- consulent: ...`), gesorteerd; de systeemactor heet in de code `systeem`. */
+function doelenPerRolUitRegels(): Record<string, string[]> {
+  const tekst = readFileSync(new URL('../../../../../docs/context/wmo-melding/regels.md', import.meta.url), 'utf8');
+  const r005 = /^## R-005 [\s\S]*?(?=^## )/m.exec(tekst)?.[0] ?? '';
+  const lijst: Record<string, string[]> = {};
+  for (const [, rol, rest] of r005.matchAll(
+    /^ {4}- (consulent|teamleider|inwoner|systeemactor): ([\s\S]*?)(?=\n {4}- |\n\n)/gm,
+  )) {
+    lijst[rol === 'systeemactor' ? 'systeem' : (rol ?? '')] = [...(rest ?? '').matchAll(/`([^`]+)`/g)]
+      .map((m) => m[1] ?? '')
+      .sort();
+  }
+  return lijst;
+}
 
 describe('R-005 welk doel bij welke rol past (ADR-0024 P6, besluit Q1 en K1)', () => {
   it.each([
@@ -53,6 +69,12 @@ describe('R-005 welk doel bij welke rol past (ADR-0024 P6, besluit Q1 en K1)', (
       toegestaan: true,
       rol: 'consulent',
     });
+  });
+
+  it('de lijst per rol in regels.md (R-005) is gelijk aan DOELEN_PER_ROL', () => {
+    expect(doelenPerRolUitRegels()).toEqual(
+      Object.fromEntries(ROLLEN.map((rol) => [rol, [...DOELEN_PER_ROL[rol]].sort()])),
+    );
   });
 
   it('levering door aanbieder en afstemmen met ander domein passen nu bij geen rol', () => {

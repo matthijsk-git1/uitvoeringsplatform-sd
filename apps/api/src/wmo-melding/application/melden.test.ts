@@ -18,7 +18,8 @@ import { GeheugenZaakopslag, volgnummers } from './geheugen-zaakopslag.testhulp.
 import { GeenInwoner, type Inwoner, MeldingIndienen, NamensZichzelf } from './melding-indienen.js';
 import { MeldingNietGevonden } from './melding-inzien.js';
 import { PersoonKoppelen } from './persoon-koppelen.js';
-import type { Betrokkenheidsrol, NieuwePersoon } from './zaakopslag.js';
+import type { NieuwePersoon } from '../../personen/application/personenopslag.js';
+import type { Betrokkenheidsrol } from './zaakopslag.js';
 
 // Golden cases GC-023, GC-024 en GC-026: melden in het portaal (R-007). [Q] V11: `BSN-A` en `BSN-B`
 // zijn synthetische nummers die de elfproef niet halen [A].

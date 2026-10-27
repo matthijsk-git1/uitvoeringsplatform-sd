@@ -8,6 +8,8 @@ const DOMEINLAAG = ['apps/*/src/**/domain/**/*.{ts,tsx}', 'packages/*/src/**/dom
 const GEEN_FRAMEWORK =
   'De domeinlaag importeert geen framework of infrastructuur, alleen bestanden binnen domain/ (ADR-0001). Uitzonderingen alleen via een ADR.';
 const GEEN_KLOK = 'De domeinlaag leest nooit zelf de klok; geef een peildatum mee (.claude/rules/domein.md).';
+const PERSONEN_VIA_POORT =
+  'De tabellen persoon en herkomst zijn van de module personen; gebruik de poort Personenopslag (ADR-0001, ADR-0025 aanvulling 2026-10-27).';
 
 export default defineConfig(
   { ignores: ['**/dist/**', '**/node_modules/**', '**/coverage/**'] },
@@ -39,6 +41,28 @@ export default defineConfig(
         'error',
         { selector: "CallExpression[callee.object.name='Date'][callee.property.name='now']", message: GEEN_KLOK },
         { selector: "NewExpression[callee.name='Date'][arguments.length=0]", message: GEEN_KLOK },
+      ],
+    },
+  },
+  {
+    // Alleen de adapter van personen en de migraties raken de tabellen persoon en herkomst. De domeinlaag
+    // valt erbuiten: die heeft een eigen no-restricted-syntax (hierboven), en een tweede blok zou die
+    // vervangen. Tests mogen de tabel lezen om de toestand te toetsen.
+    files: ['apps/api/src/**/*.ts'],
+    ignores: [
+      'apps/api/src/personen/adapters/**',
+      'apps/api/src/database/migraties/**',
+      '**/domain/**',
+      '**/*.test.ts',
+    ],
+    rules: {
+      'no-restricted-syntax': [
+        'error',
+        {
+          selector:
+            'CallExpression[callee.property.name=/^(selectFrom|insertInto|updateTable|deleteFrom|mergeInto|innerJoin|leftJoin|rightJoin|fullJoin)$/][arguments.0.value=/^(persoon|herkomst)(\\s|$)/]',
+          message: PERSONEN_VIA_POORT,
+        },
       ],
     },
   },

@@ -25,6 +25,19 @@ Uitwerking browserdriver:
 - Aanvulling (2026-10-19): dezelfde browserrun en axe draaien ook tegen het lokale cluster (`scripts/cluster/specificaties.sh`, ADR-0021), achter nginx in plaats van `vite preview`. De scenario's in `ALLEEN_VIA_DE_API` draaien daar niet: de API is van buiten het cluster niet bereikbaar. Ze draaien wel in de omgevingstest.
 - Bewijs dat de tweede driver iets toevoegt: een fout die alleen in de frontend zat (een verkeerd getoonde termijnstatus) liet de browserrun falen terwijl de API-run groen bleef (2026-10-17).
 
+## Aanvulling (2026-10-27, Matthijs): de geselecteerde kernhandelingen
+
+Aanleiding: de drift-check van 2026-10-27 (#134, punt 3) en beslispunt 1 uit `docs/voortgang/review-week-5.md`. Het besluit noemt "geselecteerde kernhandelingen", maar niet welke. Vanaf het melden (R-007 t/m R-021) toetsten alleen integratietests het gedrag, en die schrijft de agent zelf; de waarborg dat de agent de lat niet kan verlagen, gold dus niet voor de walking skeleton.
+
+- [P] De integratietests zijn niet de API-acceptatielaag. Een kernhandeling heeft specificaties in domeintaal, door een mens goedgekeurd.
+- [P] De kernhandelingen, in deze volgorde:
+  1. Melden in het portaal (stap 1; R-001, R-007, R-008, R-021). Via de API en via het portaal in de browser; daarvoor komt een browserdriver voor het portaal.
+  2. Het verslag verstrekken en een correctie (stap 5; R-012, R-014, R-017). Eerst alleen via de API (`ALLEEN_VIA_DE_API`): de werkplek heeft nog geen scherm voor het verslag.
+  3. Herverdelen met een reden (stap 3; R-010, R-022). Eerst alleen via de API: de werkplek heeft nog geen scherm voor de teamleider.
+- [P] De werkvoorraad en de teamwerkvoorraad (`werkvoorraad.feature`, `teamwerkvoorraad.feature`) blijven kernhandelingen.
+- [P] Werkwijze: Claude Code stelt de scenario's voor in `docs/ontwerp/concept-specificaties/`, uit de voorbeelden in `docs/ontwerp/flows-walking-skeleton.md`. Matthijs leest ze na, past ze aan en verplaatst ze naar `tests/specificaties/`; pas dan zijn ze goedgekeurd. De agent schrijft nooit zelf in `tests/specificaties/`.
+- [Q] Een vaste datum bij het melden vraagt een testklok in de API (raakt ADR-0015); zie de README bij de concepten.
+
 ## Gevolgen
 
 - Positief: tests overleven UI-wijzigingen; frontendlogica wordt zichtbaar; de agent kan de lat niet verlagen.

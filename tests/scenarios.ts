@@ -29,7 +29,39 @@ export const UITGEVOERD: readonly string[] = [
   'Een consulent die het team heeft verlaten, houdt de melding die aan hem is toegewezen',
 ];
 
-export const UITGESTELD: Readonly<Record<string, string>> = {};
+// Goedgekeurd op 2026-10-28 (herstelplan 3.2); de DSL, drivers en stappen volgen per bestand in 3.3.
+const PLAN_3_3 = 'goedgekeurd, nog niet gebouwd: herstelplan 3.3';
+
+export const UITGESTELD: Readonly<Record<string, string>> = {
+  // melden-in-het-portaal.feature
+  'De bevestiging noemt de uiterste datums en de cliëntondersteuning': PLAN_3_3,
+  'Wie instemt met berichten via het portaal, vindt de bevestiging bij de berichten': PLAN_3_3,
+  'Wie niet instemt met berichten via het portaal, krijgt de bevestiging niet als bericht': PLAN_3_3,
+  'Een nieuwe melding staat bij de eigen zaken, met status en uiterste datum': PLAN_3_3,
+  'Een inwoner ziet alleen de eigen meldingen': PLAN_3_3,
+  'Het melden staat in de audittrail, met doel en tijdstip': PLAN_3_3,
+  'In Heuvelstad komt een melding bij de consulent met de minste openstaande meldingen': PLAN_3_3,
+  'In Vlietdorp komt een melding zonder bekende wijk bij het team, niet bij een consulent': PLAN_3_3,
+  'Een inwoner van een andere gemeente ziet een melding niet, ook niet met het nummer': PLAN_3_3,
+  'Een medewerker kan zich niet melden in het portaal': PLAN_3_3,
+  // verslag-en-correctie.feature
+  'De consulent verstrekt een volledig verslag en de inwoner leest het in het portaal': PLAN_3_3,
+  'Een verslag met een leeg onderwerp kan niet worden verstrekt': PLAN_3_3,
+  'Zonder instemming met berichten via het portaal wordt het verslag niet verstrekt': PLAN_3_3,
+  'Alleen de cliënt leest het verslag': PLAN_3_3,
+  'Een correctieverzoek wordt een taak voor de consulent': PLAN_3_3,
+  'De consulent past het verslag aan en de inwoner ziet de nieuwe versie': PLAN_3_3,
+  'De consulent neemt de correctie niet over en de inwoner leest waarom': PLAN_3_3,
+  'Een correctieverzoek wordt maar één keer afgehandeld': PLAN_3_3,
+  'Een andere consulent kan een correctie op een melding van een collega niet afhandelen': PLAN_3_3,
+  // herverdelen.feature
+  'Een teamleider herverdeelt een melding met een reden': PLAN_3_3,
+  'Herverdelen zonder reden kan niet': PLAN_3_3,
+  'Met de reden "anders" is een toelichting nodig': PLAN_3_3,
+  'Herverdelen naar een consulent buiten het team kan niet': PLAN_3_3,
+  'Een teamleider kan een melding van een ander team niet herverdelen': PLAN_3_3,
+  'Een consulent kan een melding niet herverdelen': PLAN_3_3,
+};
 
 /**
  * Uitgevoerde scenario's die de browserrun (DRIVER=browser) overslaat, elk met een reden. Ze

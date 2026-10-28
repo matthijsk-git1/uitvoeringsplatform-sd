@@ -1,11 +1,16 @@
 # Concept-specificaties voor de kernhandelingen
 
 Concepten van Claude Code (2026-10-27) voor de drie kernhandelingen uit ADR-0006 (aanvulling
-2026-10-27), gemaakt van de voorbeelden in `../flows-walking-skeleton.md`. Ze staan hier en niet in
+2026-10-27), gemaakt van de voorbeelden in `../flows-walking-skeleton.md`. Concepten staan hier en niet in
 `tests/specificaties/`: die map is alleen-lezen voor Claude Code, zodat de agent de lat niet kan
 verlagen (ADR-0006). Cucumber leest deze map niet.
 
-| Bestand | Kernhandeling | Regels | Eerst via |
+**Stand 2026-10-28:** alle drie goedgekeurd door Matthijs en door hem verplaatst naar `tests/specificaties/`
+(herstelplan 3.2). De keuzes staan in het herstelplan. In `tests/scenarios.ts` zijn ze uitgesteld tot ze in 3.3
+gebouwd zijn. Deze map is nu leeg op deze README na; die blijft staan voor de afspraken hieronder en voor de
+volgende concepten.
+
+| Bestand (nu in `tests/specificaties/`) | Kernhandeling | Regels | Eerst via |
 | --- | --- | --- | --- |
 | `melden-in-het-portaal.feature` | Melden in het portaal (stap 1), en het verdelen daarna (stap 3) | R-001, R-007, R-008, R-009, R-021 | API en browser (portaal); het verdelen eerst alleen via de API |
 | `verslag-en-correctie.feature` | Het verslag verstrekken en een correctie (stap 5) | R-012, R-014, R-017 | API |
@@ -23,7 +28,7 @@ verlagen (ADR-0006). Cucumber leest deze map niet.
 ## Gebruikte testgebruikers
 
 Alleen gebruikers die al in de realms staan (`infra/keycloak/realms/`): Sam, Noor en Lotte (inwoners),
-Fatima en Daan (consulenten), Tara (teamleider). Noor stemt nooit in met berichten via het portaal;
+Fatima, Daan en Iris (consulenten), Tara (teamleider). Noor stemt nooit in met berichten via het portaal;
 andere tests rekenen daarop (LES-0011). Het scenario zonder instemming gebruikt daarom Noor.
 
 ## Open voor de bouw

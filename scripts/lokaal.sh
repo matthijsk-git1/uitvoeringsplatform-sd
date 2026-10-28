@@ -112,6 +112,11 @@ done
 # verschuiving uit R-001. Elke start verwijdert alle DEMO-meldingen en zet ze opnieuw neer, in
 # hun begintoestand, net als het demoteam. Geschreven als beheerrol, buiten de API om, net als de database-driver van
 # de acceptatietests; daarom zonder audit.
+# Het standaardteam krijgt meldingen uit het portaal (ADR-0020). In de demo krijgt het per gemeente een teamleider en
+# een verdeelregel (besluiten-briefing-c.md, punt 14; audit T-26), zodat een nieuwe portaalmelding ergens te zien
+# is: in Heuvelstad op caseload naar Iris, in Vlietdorp op wijk. Een portaalmelding heeft geen wijkcode (punt 13),
+# dus in Vlietdorp krijgt Tara die melding als niet toegewezen in de teamwerkvoorraad. Ook dit gaat er bij elke
+# start af en weer op. De regel krijgt een versie boven de hoogste op het team, zodat hij altijd geldt (ADR-0027).
 demomelding() { # id, dagen geleden, ID van de consulent (gecontroleerd hierboven) of leeg, status, team
   local toewijzing="null"
   [ -n "$3" ] && toewijzing="'$3'"
@@ -119,6 +124,21 @@ demomelding() { # id, dagen geleden, ID van de consulent (gecontroleerd hierbove
 }
 lidmaatschap() { # team, ID van de medewerker (gecontroleerd hierboven), rol in het team
   echo "('$1', '$2', '$3')"
+}
+standaardteam() { # soort verdeelregel, dan per lid: ID van de medewerker (gecontroleerd hierboven) en rol
+  local soort=$1 ids="" leden=""
+  shift
+  while [ $# -ge 2 ]; do
+    ids="$ids${ids:+, }'$1'"
+    leden="$leden${leden:+, }$(lidmaatschap standaard "$1" "$2")"
+    shift 2
+  done
+  echo "delete from teamlid where team = 'standaard' and medewerker in ($ids);
+    delete from verdeelregel_wijk where regel = 'demo-standaard';
+    delete from verdeelregel where id = 'demo-standaard';
+    insert into teamlid (team, medewerker, rol) values $leden;
+    insert into verdeelregel (id, versie, team, soort)
+      select 'demo-standaard', coalesce(max(versie), 0) + 1, 'standaard', '$soort' from verdeelregel where team = 'standaard';"
 }
 laad_demogegevens() { # gemeente, SQL voor het demoteam (of leeg), regels uit demomelding
   local waarden
@@ -144,7 +164,8 @@ for gemeente in $gemeenten; do
          insert into teamlid (team, medewerker, rol) values
          $(lidmaatschap demo-noord "$ID_TARA" teamleider),
          $(lidmaatschap demo-noord "${ID_FATIMA:-}" consulent),
-         $(lidmaatschap demo-noord "${ID_DAAN:-}" consulent);" \
+         $(lidmaatschap demo-noord "${ID_DAAN:-}" consulent);
+         $(standaardteam wijk "$ID_TARA" teamleider)" \
         "$(demomelding DEMO-VD-FATIMA-1 2 "${ID_FATIMA:-}" nieuw demo-noord)" \
         "$(demomelding DEMO-VD-FATIMA-2 12 "${ID_FATIMA:-}" 'in behandeling' demo-noord)" \
         "$(demomelding DEMO-VD-FATIMA-3 25 "${ID_FATIMA:-}" nieuw demo-noord)" \
@@ -154,22 +175,27 @@ for gemeente in $gemeenten; do
         "$(demomelding DEMO-VD-DAAN-1 10 "${ID_DAAN:-}" nieuw demo-noord)" \
         "$(demomelding DEMO-VD-DAAN-2 38 "${ID_DAAN:-}" nieuw demo-noord)" \
         "$(demomelding DEMO-VD-VRIJ-1 5 '' nieuw demo-noord)"
-      echo "ok: vlietdorp (Team Noord: fatima 6, daan 2, niet toegewezen 1; tara teamleider)"
+      echo "ok: vlietdorp (Team Noord: fatima 6, daan 2, niet toegewezen 1; tara teamleider, ook van het standaardteam, met een regel op wijk)"
       verwachting="$verwachting  vlietdorp    fatima     6 meldingen, alleen DEMO-VD-FATIMA-*
   vlietdorp    daan       2 meldingen, alleen DEMO-VD-DAAN-*
-  vlietdorp    tara       teamleider van Team Noord: in de werkplek nog geen scherm (week 3);
-                          GET /api/teamwerkvoorraad geeft alle 9 DEMO-VD-*, ook DEMO-VD-VRIJ-1
+  vlietdorp    tara       teamleider van Team Noord en van het standaardteam: in de werkplek nog geen scherm (week 3);
+                          GET /api/teamwerkvoorraad geeft alle 9 DEMO-VD-*, ook DEMO-VD-VRIJ-1, en elke nieuwe
+                          portaalmelding van Vlietdorp, aan niemand toegewezen (wijk onbekend, met een signaal)
   (DEMO-VD-VRIJ-1 is aan niemand toegewezen en hoort bij geen consulent te staan)
 " ;;
     heuvelstad)
-      laad_demogegevens heuvelstad "" \
+      [ -n "${ID_HANNA:-}" ] && [ -n "${ID_IRIS:-}" ] || fout "testgebruiker hanna of iris ontbreekt in heuvelstad"
+      laad_demogegevens heuvelstad \
+        "$(standaardteam caseload "$ID_HANNA" teamleider "$ID_IRIS" consulent)" \
         "$(demomelding DEMO-HS-IRIS-1 7 "${ID_IRIS:-}" nieuw standaard)" \
         "$(demomelding DEMO-HS-IRIS-2 30 "${ID_IRIS:-}" nieuw standaard)" \
         "$(demomelding DEMO-HS-IRIS-3 40 "${ID_IRIS:-}" 'in behandeling' standaard)" \
         "$(demomelding DEMO-HS-IRIS-4 46 "${ID_IRIS:-}" nieuw standaard)"
-      echo "ok: heuvelstad (iris 4)"
+      echo "ok: heuvelstad (iris 4; hanna teamleider van het standaardteam, met een regel op caseload)"
       verwachting="$verwachting  heuvelstad   iris       4 meldingen, alleen DEMO-HS-IRIS-*, niets uit vlietdorp
-  heuvelstad   hanna      teamleider van geen team: GET /api/teamwerkvoorraad geeft een lege lijst
+  heuvelstad   iris       krijgt ook elke nieuwe portaalmelding van Heuvelstad (regel op caseload, de enige consulent)
+  heuvelstad   hanna      teamleider van het standaardteam: GET /api/teamwerkvoorraad geeft de 4 DEMO-HS-IRIS-*
+                          en de portaalmeldingen van Heuvelstad
 " ;;
     *) echo "geen demomeldingen voor $gemeente" ;;
   esac

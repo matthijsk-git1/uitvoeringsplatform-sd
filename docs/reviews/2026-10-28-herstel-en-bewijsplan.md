@@ -111,6 +111,12 @@ De technische testisolatie staat los van het besluit over de demo. De opzet staa
 binnen de bestaande afspraken: echte `AppModule`, een tijdelijke verdeelregel en een tijdelijk lidmaatschap op het
 standaardteam, en opruimen in `afterAll`.
 
+**Stand 2026-10-28:**
+- **2.1: afgerond.** De ketentest staat erin; het bewijs met de rode en de groene uitvoer per SHA staat in
+  `2026-10-28-ketentest-verdelen.md`.
+- **2.2 en 2.3:** liggen bij Matthijs. 2.3 heeft er een reden bij: T-26.
+- **2.4:** in een aparte PR.
+
 | Stap | Eigenaar | Wat | Afgerond als |
 | --- | --- | --- | --- |
 | 2.1 | CC | De ketentest bouwen volgens T-02. Heuvelstad (caseload) met Lotte; Vlietdorp (wijk) met Sam, op het gedrag dat nu geldt (`wijk onbekend`); één melding zonder regel | Groen in de job `omgeving`. Rood als `verdeelNaOntvangst` tijdelijk is losgekoppeld. Na de test staat er geen verdeelregel of lidmaatschap van de test meer in de database (de test controleert dat zelf) |
@@ -188,7 +194,7 @@ Echte besluiten en beoordelingen. Wat uitvoering is van een bestaand uitgangspun
 | --- | --- | --- | --- | --- |
 | B-1 | De ruleset vastleggen; de bypass weg of met reden. **Afgerond** (bevestiging van Matthijs op 2026-10-28): de zeven jobs zijn verplicht, ook voor het beheerdersaccount, en een PR-branch moet bijgewerkt zijn met `main` | Een instelling buiten de repository | 1.3, 1.5 | niets meer (4.8 kan met de zeven bevestigde jobs) |
 | B-2 | Krijgt een portaalmelding een wijkcode? | Nieuw productgedrag | 2.2 | alleen de uitbreiding van 2.1 |
-| B-3 | Verdeelregels in de demo | Wat de demo laat zien | 2.3 | — |
+| B-3 | Verdeelregels in de demo, en een teamleider voor het team dat portaalmeldingen krijgt (T-26) | Wat de demo laat zien | 2.3 | — |
 | B-4 | De flows vaststellen; de plek van de lo-fi schermen | Goedkeuring van een voorstel | 3.1 | 3.2 |
 | B-5 | De concept-specificaties goedkeuren; de testklok | Acceptatiescenario's | 3.2 | 3.3 |
 | B-6 | De herkomst van de golden cases | Verwacht gedrag | 3.4 | 3.5 |
@@ -210,7 +216,11 @@ geen nieuw besluit.
   - [x] 1.3, volgens de bevestiging van Matthijs op 2026-10-28 (niet zelf uitgelezen of getest)
   - [x] 1.4
   - [x] 1.5 niet nodig
-- [ ] Fase 2: 2.1 · 2.2 · 2.3 · 2.4
+- [ ] Fase 2:
+  - [x] 2.1 de ketentest, voor beide gemeenten
+  - [ ] 2.2 de wijkcode van een portaalmelding (M)
+  - [ ] 2.3 de demo (M; zie T-26)
+  - [ ] 2.4 het conceptscenario
 - [ ] Fase 3: 3.1 · 3.2 · 3.3 · 3.4 · 3.5 · 3.6 · 3.7 · 3.8 · 3.9
 - [ ] Fase 4: 4.1 · 4.2 · 4.3 · 4.4 · 4.5 · 4.6 · 4.7 · 4.8 · 4.9 · 4.10
 - [ ] Fase 5: 5.1 t/m 5.10

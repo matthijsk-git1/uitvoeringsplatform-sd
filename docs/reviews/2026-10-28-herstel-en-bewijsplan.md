@@ -84,6 +84,23 @@ Streefdatum 2026-10-30. Bevindingen T-18 en T-07; rijen I-18 en I-19.
 | 1.4 | CC | Steekproef op de werking, alleen lezend via GitHub. Van de laatste 20 gemergde PR's: welke checks liepen op de head-commit, met welke uitkomst? Eerst naast de zeven jobs uit `ci.yml`; na 1.3 ook naast de vastgelegde lijst. Hangt dus niet van 1.3 af | Per PR de checks en de uitkomst; afwijkingen met nummer, in het document van 1.3 of het verslag van 1.1 |
 | 1.5 | M | Alleen als 1.3 of 1.4 een gat laat zien: de bypass weghalen of met reden laten staan, en de lijst gelijkzetten aan de zeven jobs | Instelling aangepast en opnieuw vastgelegd, of de reden genoteerd |
 
+### Stand van fase 1 (2026-10-28)
+
+- **1.1 en 1.2: afgerond.** Zie `2026-10-28-uitvoerronde.md`:
+  - `controles` en `omgeving` zijn lokaal groen op `e5919531`, met dezelfde uitkomst als CI;
+  - `geheimen`, `sast`, `kwetsbaarheden`, `images` en `cluster` zijn lokaal niet uitvoerbaar door de cloudproxy;
+    voor die jobs geldt de bestaande CI.
+- **1.3: afgerond.** De bron is een bevestiging van Matthijs op 2026-10-28, in twee delen op dezelfde dag. Er is
+  geen export van de ruleset; de instellingen zijn niet zelf uitgelezen en niet in de praktijk getest.
+  - de branchbescherming staat aan voor `main`;
+  - alle zeven CI-jobs zijn verplicht voordat er gemerged kan worden;
+  - dat geldt ook voor zijn beheerdersaccount;
+  - een PR-branch moet bijgewerkt zijn met `main` voordat er gemerged kan worden.
+- **1.4: afgerond.** Zelf uitgelezen, los van de bevestiging: 20 gemergde PR's, elk met de zeven groene checks.
+  Een uitgebreidere historische controle is niet nodig (Matthijs, 2026-10-28).
+- **1.5: niet nodig.** Volgens de bevestiging is er geen bypass, is de lijst gelijk aan de zeven jobs en moet de
+  branch bij zijn met `main`. Er is dus geen gat om te dichten.
+
 ---
 
 ## Fase 2: de keten melden → verdelen → werkvoorraad, voor beide gemeenten
@@ -143,7 +160,7 @@ T-07, T-09, T-15, T-16, T-17, T-18, T-19 en T-23. Elke nieuwe controle krijgt ee
 | 4.5 | CC | T-09: een tabelgedreven negatieve matrix. De routes komen uit de Nest-metadata; per route vier gevallen, of "n.v.t." met reden | Een nieuwe route zonder invulling laat de test falen |
 | 4.6 | CC | T-19: een controle tegen gemeentenamen in `apps/*/src` buiten de simulators en de tests (uitvoering van ADR-0027) | Faalt op een tijdelijke `if (gemeente === 'heuvelstad')`; groen op `main` |
 | 4.7 | CC | T-17: een controle die de ADR-index vergelijkt met de statusregel van elk ADR | Faalt op een afwijkende status; groen op `main` |
-| 4.8 | CC | T-18: een controle die de jobnamen in `ci.yml` vergelijkt met de lijst uit 1.3 | Faalt op een hernoemde job; groen op `main` |
+| 4.8 | CC | T-18: een controle die de jobnamen in `ci.yml` vergelijkt met de zeven verplichte jobs uit 1.3 (bevestigd door Matthijs op 2026-10-28) | Faalt op een hernoemde job; groen op `main` |
 | 4.9 | CC | T-23: een vroege waarschuwing voor de feestdagentabel. Hij maakt onderscheid tussen het ondersteunde bereik en de verwachte afwijzing, en faalt als vandaag plus acht weken buiten `GEDEKTE_JAREN` valt. De klok wordt alleen in deze controle gelezen, niet in een domeintest | Een geval met een nagebootste datum faalt; groen op `main` |
 | 4.10 | CC | T-16: een stap in `pnpm controle` die bij een PR elke wijziging aan de beschermde paden noemt in de samenvatting van de job, wie de wijziging ook maakte. Hij beslist niet op `Co-Authored-By` of andere tekst in het commitbericht. Hij laat zien en houdt niets tegen; de goedkeuring is de afspraak uit 3.8 | Een PR met een gewijzigde `.feature` toont die in de samenvatting; een PR zonder zo'n wijziging toont "geen beschermde paden gewijzigd" |
 
@@ -175,7 +192,7 @@ Echte besluiten en beoordelingen. Wat uitvoering is van een bestaand uitgangspun
 
 | # | Wat | Waarom het bij M ligt | Stap | Houdt tegen |
 | --- | --- | --- | --- | --- |
-| B-1 | De ruleset vastleggen; de bypass weg of met reden | Een instelling buiten de repository | 1.3, 1.5 | 4.8 |
+| B-1 | De ruleset vastleggen; de bypass weg of met reden. **Afgerond** (bevestiging van Matthijs op 2026-10-28): de zeven jobs zijn verplicht, ook voor het beheerdersaccount, en een PR-branch moet bijgewerkt zijn met `main` | Een instelling buiten de repository | 1.3, 1.5 | niets meer (4.8 kan met de zeven bevestigde jobs) |
 | B-2 | Krijgt een portaalmelding een wijkcode? | Nieuw productgedrag | 2.2 | alleen de uitbreiding van 2.1 |
 | B-3 | Verdeelregels in de demo, en een teamleider voor het team dat portaalmeldingen krijgt (T-26) | Wat de demo laat zien | 2.3 | — |
 | B-4 | De flows vaststellen; de plek van de lo-fi schermen | Goedkeuring van een voorstel | 3.1 | 3.2 |
@@ -193,7 +210,12 @@ geen nieuw besluit.
 
 ## Checklist
 
-- [ ] Fase 1: 1.1 · 1.2 · 1.3 · 1.4 · 1.5
+- [x] Fase 1 (zie Stand van fase 1):
+  - [x] 1.1, met de blokkades van de cloudproxy; daarvoor geldt de bestaande CI
+  - [x] 1.2
+  - [x] 1.3, volgens de bevestiging van Matthijs op 2026-10-28 (niet zelf uitgelezen of getest)
+  - [x] 1.4
+  - [x] 1.5 niet nodig
 - [ ] Fase 2:
   - [x] 2.1 de ketentest, voor beide gemeenten
   - [ ] 2.2 de wijkcode van een portaalmelding (M)

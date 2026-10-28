@@ -115,7 +115,10 @@ standaardteam, en opruimen in `afterAll`.
 - **2.1: afgerond.** De ketentest staat erin; het bewijs met de rode en de groene uitvoer per SHA staat in
   `2026-10-28-ketentest-verdelen.md`.
 - **2.2 en 2.3:** liggen bij Matthijs. 2.3 heeft er een reden bij: T-26.
-- **2.4:** in een aparte PR.
+- **2.4: afgerond (#145).** Twee conceptscenario's in `melden-in-het-portaal.feature`, voor Heuvelstad op caseload en
+  voor Vlietdorp op wijk. Matthijs beoordeelt ze in 3.2. Het Vlietdorp-scenario noemt als [Q] dat het signaal lezen
+  nog niet gebouwd is.
+- **Wat CC in fase 2 kan doen, is af.** Wat overblijft, is van Matthijs: 2.2 (de wijkcode) en 2.3 (de demo, T-26).
 
 | Stap | Eigenaar | Wat | Afgerond als |
 | --- | --- | --- | --- |
@@ -220,7 +223,7 @@ geen nieuw besluit.
   - [x] 2.1 de ketentest, voor beide gemeenten
   - [ ] 2.2 de wijkcode van een portaalmelding (M)
   - [ ] 2.3 de demo (M; zie T-26)
-  - [ ] 2.4 het conceptscenario
+  - [x] 2.4 het conceptscenario (#145)
 - [ ] Fase 3: 3.1 · 3.2 · 3.3 · 3.4 · 3.5 · 3.6 · 3.7 · 3.8 · 3.9
 - [ ] Fase 4: 4.1 · 4.2 · 4.3 · 4.4 · 4.5 · 4.6 · 4.7 · 4.8 · 4.9 · 4.10
 - [ ] Fase 5: 5.1 t/m 5.10

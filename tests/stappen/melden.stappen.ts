@@ -5,7 +5,6 @@ import {
   AuditOverDeMeldingHeeftEenTijdstip,
   AuditOverDeMeldingVan,
   BekijkDeEigenZaken,
-  BevestigingenBijDeBerichten,
   CliëntondersteuningInDeBevestiging,
   GeefDeMinsteOpenstaandeMeldingen,
   HandelingenDoorEenAnderOverDeMeldingVan,
@@ -21,6 +20,7 @@ import {
   ProbeerDeMeldingTeBekijkenVan,
   OnderzoekUiterlijkBijDeEigenZaak,
   ProbeerTeMelden,
+  StaatDeBevestigingBijDeBerichten,
   StatusVanDeEigenZaak,
   VerdeelPortaalmeldingen,
   meldingVan,
@@ -94,12 +94,12 @@ Then('ziet {string} de ontvangstbevestiging na het melden', (naam: string) =>
 // --- Berichten (R-021, Awb art. 2:8) ---
 
 Then('staat de ontvangstbevestiging bij de berichten van {string}', (naam: string) =>
-  actorCalled(naam).attemptsTo(Ensure.that(BevestigingenBijDeBerichten(), contain(meldingVan(naam)))),
+  actorCalled(naam).attemptsTo(Ensure.that(StaatDeBevestigingBijDeBerichten(naam), isTrue())),
 );
 
 // Over deze melding, niet "helemaal niets": testgebruikers zijn gedeeld (LES-0011).
 Then('staat er geen bericht bij de berichten van {string}', (naam: string) =>
-  actorCalled(naam).attemptsTo(Ensure.that(BevestigingenBijDeBerichten(), not(contain(meldingVan(naam))))),
+  actorCalled(naam).attemptsTo(Ensure.that(StaatDeBevestigingBijDeBerichten(naam), isFalse())),
 );
 
 // --- De eigen zaken (R-007) ---

@@ -28,7 +28,7 @@ configure({
     actor.name === TESTBEHEER
       ? actor.whoCan(new BeheerTestgegevensViaDeDatabase())
       : viaDeBrowser
-        ? actor.whoCan(new WerkMetHetPlatformViaDeBrowser(actor.name), new GebruikHetPortaalViaDeBrowser())
+        ? actor.whoCan(new WerkMetHetPlatformViaDeBrowser(actor.name), new GebruikHetPortaalViaDeBrowser(actor.name))
         : actor.whoCan(new WerkMetHetPlatformViaDeApi(actor.name), new GebruikHetPortaalViaDeApi(actor.name)),
   ),
   crew: [ConsoleReporter.fromJSON({ theme: 'auto' })],

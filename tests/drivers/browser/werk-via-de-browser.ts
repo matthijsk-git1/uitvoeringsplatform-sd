@@ -89,7 +89,7 @@ export async function sluitBrowser(): Promise<void> {
 }
 
 /** "vlietdorp" -> "Vlietdorp", zoals op het startscherm. */
-const weergavenaam = (gemeente: string): string =>
+export const weergavenaam = (gemeente: string): string =>
   gemeente.charAt(0).toUpperCase() + gemeente.slice(1).replace(/_/g, ' ');
 
 const werkplek = (pad: string): string => new URL(pad, omgeving('WERKPLEK_URL')).href;

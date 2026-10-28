@@ -248,7 +248,9 @@ specificaties_via_de_browser() {
     tail -20 "$envbestand.werkplek.log"
     return
   fi
-  if DRIVER=browser WERKPLEK_URL=http://localhost:5173 pnpm --silent --filter @uitvoeringsplatform/acceptatietests acceptatie; then
+  # Ook het portaal (portaal_starten draait eerst): melden is een kernhandeling via het portaal (ADR-0006).
+  if DRIVER=browser WERKPLEK_URL=http://localhost:5173 PORTAAL_URL=http://localhost:5174 \
+    pnpm --silent --filter @uitvoeringsplatform/acceptatietests acceptatie; then
     ok "acceptatietests via de browser (specificaties)"
   else
     nok "acceptatietests via de browser (specificaties)"
@@ -264,12 +266,13 @@ specificaties_via_de_browser() {
 
 # Het portaal in de browser (ADR-0026): de gebouwde BFF met BFF_APP=portaal en het gebouwde portaal
 # in vite preview op localhost:5174 (de redirect-URI van de client portaal), onder dezelfde
-# securityheaders. Daarop axe, op elk scherm, op telefoon- en laptopformaat.
-portaal_in_de_browser() {
+# securityheaders. Het start vóór de specificaties via de browser, die erin melden; daarna axe, op
+# elk scherm, op telefoon- en laptopformaat. Geeft 1 als het portaal niet draait.
+portaal_starten() {
   deel="Portaal in de browser"
   if curl -s -o /dev/null "http://localhost:5174/"; then
     nok "poort 5174 is bezet (draait de devserver van het portaal nog?)"
-    return
+    return 1
   fi
   local poort
   poort=$(vrije_poort)
@@ -279,20 +282,24 @@ portaal_in_de_browser() {
   if ! curl -s -o /dev/null --max-time 5 --retry 30 --retry-connrefused --retry-delay 1 "http://127.0.0.1:$poort/health"; then
     nok "BFF van het portaal start"
     tail -20 "$envbestand.portaal-bff.log"
-    return
+    return 1
   fi
   ok "BFF van het portaal start (BFF_APP=portaal)"
   if ! pnpm --silent --filter @uitvoeringsplatform/portaal build >/dev/null; then
     nok "portaal bouwen"
-    return
+    return 1
   fi
   (cd apps/portaal && BFF_PORT="$poort" exec node node_modules/vite/bin/vite.js preview --logLevel warn) >"$envbestand.portaal.log" 2>&1 &
   portaal_pid=$!
   if ! curl -s -o /dev/null --max-time 5 --retry 30 --retry-connrefused --retry-delay 1 "http://localhost:5174/"; then
     nok "portaal start in vite preview"
     tail -20 "$envbestand.portaal.log"
-    return
+    return 1
   fi
+}
+
+portaal_toegankelijkheid() {
+  deel="Portaal in de browser"
   if WERKPLEK_URL=http://localhost:5173 PORTAAL_URL=http://localhost:5174 \
     pnpm --silent --filter @uitvoeringsplatform/acceptatietests toegankelijkheid:portaal; then
     ok "toegankelijkheid portaal (axe, WCAG A en AA, telefoon en laptop)"
@@ -347,8 +354,12 @@ if pnpm --silent --filter @uitvoeringsplatform/bff build; then
   if curl -s -o /dev/null --max-time 5 --retry 30 --retry-connrefused --retry-delay 1 "http://127.0.0.1:$bff_poort/health"; then
     gemeenten=$(curl -s "http://127.0.0.1:$bff_poort/auth/gemeenten" | jq -c '[.[].id]')
     if [ "$gemeenten" = '["vlietdorp","heuvelstad"]' ]; then ok "BFF start en noemt de gemeenten"; else nok "BFF noemt de gemeenten ($gemeenten)"; fi
-    specificaties_via_de_browser
-    portaal_in_de_browser
+    if portaal_starten; then
+      specificaties_via_de_browser
+      portaal_toegankelijkheid
+    else
+      nok "specificaties via de browser en axe op het portaal (het portaal draait niet)"
+    fi
   else
     nok "BFF start"
     tail -20 "$envbestand.bff.log"

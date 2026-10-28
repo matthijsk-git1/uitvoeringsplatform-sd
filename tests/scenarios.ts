@@ -69,8 +69,6 @@ export const UITGESTELD: Readonly<Record<string, string>> = {
  * werkplek kan nog niet via de browser.
  */
 const TEAMLEIDER_ZONDER_SCHERM = 'in week 3 geen scherm voor de teamleider in de werkplek (besluiten-teamleider T7)';
-const PORTAAL_NOG_NIET_IN_DE_BROWSER =
-  'de browserdriver voor het portaal volgt in de volgende stap van herstelplan 3.3';
 
 export const ALLEEN_VIA_DE_API: Readonly<Record<string, string>> = {
   'Een teamleider ziet de meldingen van het eigen team, ook als ze nog niet zijn toegewezen': TEAMLEIDER_ZONDER_SCHERM,
@@ -89,15 +87,5 @@ export const ALLEEN_VIA_DE_API: Readonly<Record<string, string>> = {
   'Een teamleider blijft een melding zien nadat de toegewezen consulent het team heeft verlaten':
     TEAMLEIDER_ZONDER_SCHERM,
   // melden-in-het-portaal.feature
-  'De bevestiging noemt de uiterste datums en de cliëntondersteuning': PORTAAL_NOG_NIET_IN_DE_BROWSER,
-  'Wie instemt met berichten via het portaal, vindt de bevestiging bij de berichten': PORTAAL_NOG_NIET_IN_DE_BROWSER,
-  'Wie niet instemt met berichten via het portaal, krijgt de bevestiging niet als bericht':
-    PORTAAL_NOG_NIET_IN_DE_BROWSER,
-  'Een nieuwe melding staat bij de eigen zaken, met status en uiterste datum': PORTAAL_NOG_NIET_IN_DE_BROWSER,
-  'Een inwoner ziet alleen de eigen meldingen': PORTAAL_NOG_NIET_IN_DE_BROWSER,
-  'Het melden staat in de audittrail, met doel en tijdstip': PORTAAL_NOG_NIET_IN_DE_BROWSER,
-  'In Heuvelstad komt een melding bij de consulent met de minste openstaande meldingen': PORTAAL_NOG_NIET_IN_DE_BROWSER,
   'In Vlietdorp komt een melding zonder bekende wijk bij het team, niet bij een consulent': TEAMLEIDER_ZONDER_SCHERM,
-  'Een inwoner van een andere gemeente ziet een melding niet, ook niet met het nummer': PORTAAL_NOG_NIET_IN_DE_BROWSER,
-  'Een medewerker kan zich niet melden in het portaal': PORTAAL_NOG_NIET_IN_DE_BROWSER,
 };

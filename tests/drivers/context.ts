@@ -19,6 +19,8 @@ export function legIdVast(id: string): void {
 }
 
 export const uniekId = (melding: string): string => `${melding}-${achtervoegsel}`;
+/** Het ID bij de API: zoals de API het gaf (een melding uit het portaal), of uit de specificatie met het achtervoegsel. */
+export const apiId = (melding: string): string => (gemeld.has(melding) ? melding : uniekId(melding));
 export const isVanDitScenario = (id: string): boolean => gemeld.has(id) || id.endsWith(`-${achtervoegsel}`);
 export const idUitSpecificatie = (id: string): string =>
   gemeld.has(id) ? id : id.slice(0, -(achtervoegsel.length + 1));

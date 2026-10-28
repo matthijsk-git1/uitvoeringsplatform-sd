@@ -158,6 +158,13 @@ export const StaatBoven = (eerste: string, tweede: string) =>
 export const TermijnstatusVan = (melding: string) =>
   Question.about(`de termijnstatus van ${melding}`, (actor) => regel(actor, melding).termijnstatus ?? '(geen)');
 
+/** De uiterste datum van het onderzoek in de laatst bekeken werkvoorraad of teamwerkvoorraad (R-001). */
+export const EinddatumVan = (melding: string) =>
+  Question.about(
+    `de uiterste datum van het onderzoek van ${melding}`,
+    (actor) => regel(actor, melding).einddatum ?? '(geen)',
+  );
+
 export const UitlegBij = (melding: string) =>
   Question.about(`de uitleg bij ${melding}`, (actor) => regel(actor, melding).uitleg);
 

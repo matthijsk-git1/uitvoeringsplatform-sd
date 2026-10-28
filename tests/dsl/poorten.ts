@@ -8,6 +8,8 @@ export interface Werkvoorraadregel {
   readonly melding: string;
   readonly termijnstatus: string | null;
   readonly uitleg: string;
+  /** De uiterste datum van het onderzoek (JJJJ-MM-DD), of null als die niet te bepalen is (R-001). */
+  readonly einddatum: string | null;
 }
 
 export type UitkomstInzien = 'getoond' | 'geweigerd';
@@ -21,6 +23,8 @@ export type UitkomstVerstrekken =
   | { readonly geweigerd: 'geen instemming' | 'geen toegang' };
 
 export type UitkomstAfhandelen = 'afgehandeld' | 'geweigerd';
+
+export type UitkomstHerverdelen = 'herverdeeld' | 'geweigerd';
 
 /** Een taak bij een melding (ADR-0029), zoals de consulent hem ziet. */
 export interface Taak {
@@ -63,6 +67,13 @@ export abstract class WerkMetHetPlatform extends Ability {
   abstract verwerkCorrectie(melding: string, correctie: string): Promise<UitkomstAfhandelen>;
   abstract neemCorrectieNietOver(melding: string, correctie: string, uitleg: string): Promise<UitkomstAfhandelen>;
   abstract takenBij(melding: string): Promise<readonly Taak[]>;
+  /** Een melding bij een andere consulent leggen, met een reden en zo nodig een toelichting (R-010). */
+  abstract herverdeel(
+    melding: string,
+    naar: string,
+    reden: string | null,
+    toelichting: string | null,
+  ): Promise<UitkomstHerverdelen>;
 }
 
 /** Wat de ontvangstbevestiging noemt (R-008); datums als JJJJ-MM-DD. */
@@ -141,6 +152,8 @@ export abstract class BeheerTestgegevens extends Ability {
   /** Elke auditregel over een melding in de audittrail van een gemeente, ongeacht wie hem schreef. */
   abstract auditOverMelding(gemeente: string, melding: string): Promise<readonly AuditregelOverMelding[]>;
   abstract isToegewezen(gemeente: string, melding: string): Promise<boolean>;
+  /** Of de melding aan deze consulent is toegewezen, in de database van diens gemeente. */
+  abstract isToegewezenAan(melding: string, consulent: string): Promise<boolean>;
   /** Wijst een melding die een inwoner in het portaal deed, toe aan een consulent van dezelfde gemeente. */
   abstract wijsGemeldeMeldingToe(melding: string, consulent: string): Promise<void>;
   /**

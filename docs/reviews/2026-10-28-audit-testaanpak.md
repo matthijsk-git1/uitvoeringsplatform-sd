@@ -529,6 +529,8 @@ Deze komen uit de vergelijking in §I. De rijen van §I staan steeds tussen haak
   - Claude Code zet de index gelijk aan het bestand. Het besluit is al genomen, in `0e09807`.
   - Claude Code maakt een controle die de index vergelijkt met de statusregel van elk ADR.
   - Matthijs stelt de status van de flows vast (zie T-25 en I-03).
+- **Stand 2026-10-28:** de flows zijn voor stap 1 t/m 7 besloten en voor stap 8 t/m 10 nog voorstel (T-25). De index
+  van de ADR's is nog niet gelijkgezet (plan 3.7).
 
 ### T-18 · Branchbescherming: de drie instellingen bevestigd door Matthijs · P3 (was P1) · K (I-18)
 
@@ -714,6 +716,14 @@ Deze komen uit de vergelijking in §I. De rijen van §I staan steeds tussen haak
   - Matthijs stelt de flows vast, eventueel per stap. Dat is goedkeuren van een bestaand voorstel, geen nieuwe
     ronde.
   - Claude Code maakt een tabel schermcode → gebouwd scherm → test.
+- **Stand 2026-10-28: de flows deels besloten, de schermen in de repository** (plan 3.1).
+  - Matthijs besloot op 2026-10-28: stap 1 t/m 7 van de flows zijn besloten, stap 8 t/m 10 blijven voorstel. De
+    statusregel en elke stap in `flows-walking-skeleton.md` zeggen dat nu. De [Q]'s in de besloten stappen staan
+    nog open.
+  - Hij koos ook dat de lo-fi schermen als bestand in de repository komen. Ze staan in `docs/ontwerp/lofi/` (HTML en
+    PNG, overgenomen uit het canvas); de herkomst staat in `lofi-walking-skeleton.md`. Het canvas is niet langer de
+    enige plek.
+  - Nog open: de tabel schermcode → gebouwd scherm → test (Claude Code), en metingen per taak.
 
 ### T-26 · Een portaalmelding is in de demo en het cluster voor niemand in de werkplek zichtbaar · P2 · K (I-05)
 

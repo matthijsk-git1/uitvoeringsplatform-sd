@@ -1,14 +1,26 @@
 # Lo-fi ontwerpen voor de walking skeleton
 
-Status: voorstel, 2026-10-20. Stap C van het plan voor de flows en lo-fi ontwerpen. De bron blijft
+Status: voorstel, 2026-10-20. De plek van de schermen is besloten op 2026-10-28 (Matthijs): in de
+repository. Stap C van het plan voor de flows en lo-fi ontwerpen. De bron blijft
 `flows-walking-skeleton.md`: het ontwerp volgt de flows, niet andersom. Ontwerpen veranderen nog;
 dit legt vast wat we ervan leerden.
 
 ## Waar
 
-Het canvas staat in Claude Design: <https://claude.ai/artifact/Szd6PRiAZtj3VEs4JCm1Ki>. Het is
-privé; wie meekijkt, krijgt het gedeeld via claude.ai. Drie pagina's: inwoner, consulent en
-teamleider.
+De schermen staan in [`lofi/`](lofi/), per scherm een HTML-bestand en een PNG van de hele pagina.
+De repository is de bron (basisdocument, werkdocument van 14 oktober 2026, hoofdstuk Ontwerp,
+design system; audit T-25). Besloten door Matthijs op 2026-10-28.
+
+- **Herkomst.** De bestanden komen uit het canvas in Claude Design
+  (<https://claude.ai/artifact/Szd6PRiAZtj3VEs4JCm1Ki>, privé, drie pagina's: inwoner, consulent en
+  teamleider), versie van 2026-10-20, overgenomen op 2026-10-28. Tekst en opmaak zijn ongewijzigd. Wel
+  anders: de runtime van het canvas is eruit (geen scripts), de stijl staat in de pagina zelf, er
+  staat een regel commentaar met de herkomst bovenaan, en de links tussen de schermen wijzen naar de
+  bestanden ernaast. P1 heette in het canvas `Main`.
+- **De PNG's** zijn met Chromium gemaakt van de HTML, op telefoonbreedte (390 px) voor het portaal en
+  op 1280 px voor de werkplek.
+- **Wijzigen [P].** Het canvas mag een werkkopie blijven. Een wijziging telt pas als ze in `lofi/` staat,
+  met de PNG opnieuw gemaakt en een regel in de tabel hieronder als de les verandert.
 
 Alles is synthetisch: gemeente Vlietdorp, inwoner Sam Jansen, consulenten als intern ID (`C-15`),
 peildatum vrijdag 20 november 2026. Er staat geen BSN op de schermen. Lo-fi: grijstinten, geen
@@ -36,26 +48,26 @@ huisstijl, wel de maten van NL Design System (ADR-0007) voor tekst en klikvlakke
 
 ## Per scherm
 
-| Code | Scherm | Notitie |
-| --- | --- | --- |
-| P1 | Melden (nakijken) | Vooringevulde gegevens met herkomst; per antwoord wijzigen. Telefoonformaat. |
-| P2 | Ontvangstbevestiging | Persoonlijk plan uiterlijk zeven dagen na de melding (Wmo art. 2.3.2 lid 2, B-001). [Q] Hoe tellen we die dagen? [Q] Welk kanaal is de officiële bevestiging: portaal, post of e-mail? |
-| P3 | Mijn zaak | Status, volgende stap en termijn. [Q] Ziet de inwoner de naam van de consulent of alleen rol en team (P8)? |
-| P4 | Verslag nakijken | Per onderwerp "klopt" of "correctie vragen"; los daarvan "aanvragen" en "eens met de oplossing". |
-| P5 | Wie zag mijn gegevens | Wanneer, welke rol, met welk doel; rol en team, geen naam. [Q] Is dat de goede keuze (P8)? |
-| W1 | Werkvoorraad | Nieuw ten opzichte van de API: de kolommen Cliënt en Beslissen uiterlijk. [Q] Een naam in de lijst is een raadpleging per regel; is dat nodig voor het doel? |
-| W1 groot | Werkvoorraad bij 64 meldingen | Tellers, dan alleen wat aandacht vraagt; "Overige" pas op verzoek, per 25. [Q] Is 25 een goede maat? |
-| W2 | Zaak | Hulpvraag, termijnen, persoonlijk plan, status van het ketenbericht; het signaal over andere domeinen alleen met toestemming. |
-| W3 | Koppeling beoordelen | Doel `persoon koppelen`. Koppelen alleen op het BSN; het systeem stelt voor, de consulent bevestigt of kiest een nieuwe persoon (P4). |
-| W4 | Verslag | Zeven onderwerpen met herkomst; correcties met afhandeling. [Q] Accordeert de consulent zelf, of een tweede persoon? |
-| W5 | Documenten | Soort, herkomst, doel en onderwerp per document. Bewaren "met de zaak": vijftien jaar na de laatste wijziging (Wmo art. 5.3.4, B-001). [Q] Hoe verhoudt dat zich tot de selectielijst? |
-| W6 | Besluit voorbereiden | Aanvraagdatum en beslistermijn; conceptbeschikking. [Q] Wanneer moet een zaak langs een toetser? |
-| W7 | Taken | Overdracht, correctie, uitgebleven retourbericht en afstemverzoek, elk met aanleiding. |
-| W8 | Contactmoment | Vastleggen zonder melding, omzetten in een melding. [Q] Wat mogen we bewaren, met welk doel en hoe lang? |
-| T1 | Teamwerkvoorraad | Termijn, status, team en consulent als intern ID; geen inhoud (T4). [Q] Wordt dat een naam? [Q] Welke stuurinformatie gebruikt een teamleider echt? |
-| T1 groot | Teamwerkvoorraad bij 312 meldingen | Tellers en belasting per consulent; selecteren en toewijzen gaat naar T2. [Q] Gebruiken teamleiders belasting per consulent echt? [Q] Is een teller een raadpleging? |
-| T2 | Toewijzen en herverdelen | In drie stappen: geselecteerd, voorstel nakijken, bevestigen. Reden bij zelf kiezen of herverdelen; de consulent moet lid zijn van het team (T3). [Q] Is de werkverdeler een eigen rol? [Q] Mag de teamleider meer zien dan de termijn? |
-| T3 | Werk van een afwezige collega | Nieuw ten opzichte van de flows (was een deel van T2). Reden verplicht; verdelen volgens de regel, naar één collega, of alleen wat nu aandacht vraagt. [Q] Gaat het werk na de afwezigheid automatisch terug, of is dat een nieuwe keuze? |
+| Code | Scherm | Bestand | Notitie |
+| --- | --- | --- | --- |
+| P1 | Melden (nakijken) | [PNG](lofi/P1-melden.png) · [HTML](lofi/P1-melden.html) | Vooringevulde gegevens met herkomst; per antwoord wijzigen. Telefoonformaat. |
+| P2 | Ontvangstbevestiging | [PNG](lofi/P2-ontvangstbevestiging.png) · [HTML](lofi/P2-ontvangstbevestiging.html) | Persoonlijk plan uiterlijk zeven dagen na de melding (Wmo art. 2.3.2 lid 2, B-001). [Q] Hoe tellen we die dagen? [Q] Welk kanaal is de officiële bevestiging: portaal, post of e-mail? |
+| P3 | Mijn zaak | [PNG](lofi/P3-mijn-zaak.png) · [HTML](lofi/P3-mijn-zaak.html) | Status, volgende stap en termijn. [Q] Ziet de inwoner de naam van de consulent of alleen rol en team (P8)? |
+| P4 | Verslag nakijken | [PNG](lofi/P4-verslag-nakijken.png) · [HTML](lofi/P4-verslag-nakijken.html) | Per onderwerp "klopt" of "correctie vragen"; los daarvan "aanvragen" en "eens met de oplossing". |
+| P5 | Wie zag mijn gegevens | [PNG](lofi/P5-wie-zag-mijn-gegevens.png) · [HTML](lofi/P5-wie-zag-mijn-gegevens.html) | Wanneer, welke rol, met welk doel; rol en team, geen naam. [Q] Is dat de goede keuze (P8)? |
+| W1 | Werkvoorraad | [PNG](lofi/W1-werkvoorraad.png) · [HTML](lofi/W1-werkvoorraad.html) | Nieuw ten opzichte van de API: de kolommen Cliënt en Beslissen uiterlijk. [Q] Een naam in de lijst is een raadpleging per regel; is dat nodig voor het doel? |
+| W1 groot | Werkvoorraad bij 64 meldingen | [PNG](lofi/W1-groot.png) · [HTML](lofi/W1-groot.html) | Tellers, dan alleen wat aandacht vraagt; "Overige" pas op verzoek, per 25. [Q] Is 25 een goede maat? |
+| W2 | Zaak | [PNG](lofi/W2-zaak.png) · [HTML](lofi/W2-zaak.html) | Hulpvraag, termijnen, persoonlijk plan, status van het ketenbericht; het signaal over andere domeinen alleen met toestemming. |
+| W3 | Koppeling beoordelen | [PNG](lofi/W3-koppeling-beoordelen.png) · [HTML](lofi/W3-koppeling-beoordelen.html) | Doel `persoon koppelen`. Koppelen alleen op het BSN; het systeem stelt voor, de consulent bevestigt of kiest een nieuwe persoon (P4). |
+| W4 | Verslag | [PNG](lofi/W4-verslag.png) · [HTML](lofi/W4-verslag.html) | Zeven onderwerpen met herkomst; correcties met afhandeling. [Q] Accordeert de consulent zelf, of een tweede persoon? |
+| W5 | Documenten | [PNG](lofi/W5-documenten.png) · [HTML](lofi/W5-documenten.html) | Soort, herkomst, doel en onderwerp per document. Bewaren "met de zaak": vijftien jaar na de laatste wijziging (Wmo art. 5.3.4, B-001). [Q] Hoe verhoudt dat zich tot de selectielijst? |
+| W6 | Besluit voorbereiden | [PNG](lofi/W6-besluit-voorbereiden.png) · [HTML](lofi/W6-besluit-voorbereiden.html) | Aanvraagdatum en beslistermijn; conceptbeschikking. [Q] Wanneer moet een zaak langs een toetser? |
+| W7 | Taken | [PNG](lofi/W7-taken.png) · [HTML](lofi/W7-taken.html) | Overdracht, correctie, uitgebleven retourbericht en afstemverzoek, elk met aanleiding. |
+| W8 | Contactmoment | [PNG](lofi/W8-contactmoment.png) · [HTML](lofi/W8-contactmoment.html) | Vastleggen zonder melding, omzetten in een melding. [Q] Wat mogen we bewaren, met welk doel en hoe lang? |
+| T1 | Teamwerkvoorraad | [PNG](lofi/T1-teamwerkvoorraad.png) · [HTML](lofi/T1-teamwerkvoorraad.html) | Termijn, status, team en consulent als intern ID; geen inhoud (T4). [Q] Wordt dat een naam? [Q] Welke stuurinformatie gebruikt een teamleider echt? |
+| T1 groot | Teamwerkvoorraad bij 312 meldingen | [PNG](lofi/T1-groot.png) · [HTML](lofi/T1-groot.html) | Tellers en belasting per consulent; selecteren en toewijzen gaat naar T2. [Q] Gebruiken teamleiders belasting per consulent echt? [Q] Is een teller een raadpleging? |
+| T2 | Toewijzen en herverdelen | [PNG](lofi/T2-toewijzen-en-herverdelen.png) · [HTML](lofi/T2-toewijzen-en-herverdelen.html) | In drie stappen: geselecteerd, voorstel nakijken, bevestigen. Reden bij zelf kiezen of herverdelen; de consulent moet lid zijn van het team (T3). [Q] Is de werkverdeler een eigen rol? [Q] Mag de teamleider meer zien dan de termijn? |
+| T3 | Werk van een afwezige collega | [PNG](lofi/T3-werk-overdragen.png) · [HTML](lofi/T3-werk-overdragen.html) | Nieuw ten opzichte van de flows (was een deel van T2). Reden verplicht; verdelen volgens de regel, naar één collega, of alleen wat nu aandacht vraagt. [Q] Gaat het werk na de afwezigheid automatisch terug, of is dat een nieuwe keuze? |
 
 ## Nieuwe open vragen
 

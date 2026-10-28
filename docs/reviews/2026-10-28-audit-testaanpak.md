@@ -234,6 +234,23 @@ Omvang: **K** ongeveer een halve dag, **M** 1 tot 3 dagen, **G** meer dan 3 dage
     teamleider heeft, is niet nagegaan [?].
   - **Apart: de demo is een besluit van Matthijs.** Krijgen `pnpm lokaal` en het cluster verdeelregels, zodat
     stap 3 van de flow te zien is? Dat staat los van de test hierboven, en de test wacht er niet op.
+- **Stand 2026-10-28: de ketentest is gebouwd** (`apps/api/src/wmo-melding/keten-melden-verdelen.integratie.test.ts`;
+  bewijs in [2026-10-28-ketentest-verdelen.md](2026-10-28-ketentest-verdelen.md)).
+  - **Wat nu bewaakt is, op het huidige, afgesproken gedrag:**
+    - **Heuvelstad (caseload):** een portaalmelding wordt via de echte koppeling toegewezen aan de consulent met
+      de minste open meldingen, met geschiedenis, een auditregel `toewijzen` van de systeemactor, en zichtbaar in
+      de werkvoorraad van die consulent.
+    - **Vlietdorp (wijk):** geen toewijzing, `toewijzen zonder consulent` en een signaal `wijk onbekend`. De
+      teamleider van het team ziet de melding, aan niemand toegewezen, in de teamwerkvoorraad.
+    - **Zonder verdeelregel:** niets, ook geen auditregel.
+  - **Onderscheidend vermogen:** met `verdeelNaOntvangst` los falen de tests van Heuvelstad en Vlietdorp. De test
+    zonder regel blijft dan groen; dat kan niet anders, want het gedrag is in beide gevallen stil.
+  - **Wat dit niet bewijst:**
+    - **Automatisch toewijzen van een portaalmelding in Vlietdorp.** Dat blijft open zolang niet besloten en gebouwd
+      is waar de wijkcode vandaan komt (ADR-0027: "tot de wijkcode uit het adres is gebouwd").
+    - **Het signaal lezen via de applicatie.** Dat is niet gebouwd (ADR-0027: "Lezen valt buiten deze stap"). De test
+      controleert het signaal daarom in de database, en wat een teamleider wel via de applicatie ziet.
+    - **De demo en het cluster.** Daar heeft het standaardteam geen regel en geen leden (T-26).
 
 ### T-03 · De herkomst van de verwachte uitkomst staat niet in de meeste golden cases · P1 · K
 
@@ -511,7 +528,7 @@ Deze komen uit de vergelijking in §I. De rijen van §I staan steeds tussen haak
   - Claude Code maakt een controle die de index vergelijkt met de statusregel van elk ADR.
   - Matthijs stelt de status van de flows vast (zie T-25 en I-03).
 
-### T-18 · Branchbescherming geregistreerd, maar de werking niet aangetoond · P1 · K (I-18)
+### T-18 · Branchbescherming: de drie instellingen bevestigd door Matthijs · P3 (was P1) · K (I-18)
 
 - **Observatie [F]:**
   - `review-week-4.md:114-115` (2026-10-20): `main` heeft een ruleset. Een pull request is verplicht, alle
@@ -532,6 +549,29 @@ Deze komen uit de vergelijking in §I. De rijen van §I staan steeds tussen haak
   - Claude Code toetst de werking met de gegevens van gemergde PR's (stap 1.4).
   - Daarna komt er een controle die de jobnamen in `ci.yml` vergelijkt met de vastgelegde lijst (stap 4.8).
 - **Waarom P1:** zonder deze vaststelling bewijst een groene check niets over wat er gemerged wordt.
+- **Aanvulling 2026-10-28: bevestigd, met één punt open.** Er zijn drie soorten bron, met een verschillende
+  zekerheid:
+  - **Bevestigd door Matthijs** (bron: bevestiging van Matthijs op 2026-10-28):
+    - de branchbescherming staat aan voor `main`;
+    - alle zeven CI-jobs zijn verplicht voordat er gemerged kan worden;
+    - die verplichting geldt ook voor zijn beheerdersaccount, dus er is geen bypass;
+    - een PR-branch moet bijgewerkt zijn met `main` voordat er gemerged kan worden (aanvullende bevestiging, ook
+      op 2026-10-28).
+  - **Zelf uitgelezen uit GitHub, alleen lezend:**
+    - `protected: true` voor `main` (branchlijst);
+    - een steekproef van 20 gemergde PR's (#121 t/m #140), elk met precies de zeven checks en alle met
+      conclusie `success` (`2026-10-28-uitvoerronde.md`).
+    - De instellingen van de ruleset zelf heb ik niet kunnen uitlezen.
+  - **Eerder geregistreerd:** `review-week-4.md:114-115` (2026-10-20) noemde het bijwerken met `main` al. De
+    volgorde van #116 en #115 in het uitvoerverslag past daarbij. Dat is een aanwijzing, geen test van de
+    instelling.
+  
+  **Status:** alle drie de instellingen zijn bevestigd door Matthijs: de zeven verplichte jobs, de gelding voor
+  het beheerdersaccount, en het bijwerken met `main`. Er staat geen open punt meer over deze instellingen. Ze
+  zijn niet zelf uitgelezen en niet in de praktijk getest, bijvoorbeeld met een PR die rood is of achterloopt.
+  Het foutscenario "een bypass maakt verplicht vrijblijvend" is uitgesloten volgens die bevestiging. Wat blijft,
+  is een hernoemde of toegevoegde job waar de ruleset niet op wacht; daarvoor is stap 4.8. De prioriteit van het
+  restant is P3.
 
 ### T-19 · Variatie zonder gemeentecode: niet bewaakt en in de demo niet te zien · P2 · K (I-06)
 
@@ -673,6 +713,29 @@ Deze komen uit de vergelijking in §I. De rijen van §I staan steeds tussen haak
     ronde.
   - Claude Code maakt een tabel schermcode → gebouwd scherm → test.
 
+### T-26 · Een portaalmelding is in de demo en het cluster voor niemand in de werkplek zichtbaar · P2 · K (I-05)
+
+Gevonden bij het bouwen van T-02 (2026-10-28).
+
+- **Observatie [F]:**
+  - Een portaalmelding komt bij het standaardteam (`wmo-melding.module.ts`, `MeldingIndienen`).
+  - Het standaardteam krijgt nergens leden en nergens een verdeelregel. Migratie `0004-team.ts:37` maakt alleen het
+    team aan; `scripts/lokaal.sh:129-146` richt alleen `demo-noord` in; de clusterscripts doen het ook niet
+    (alleen `oefen-herstel.sh:72` legt er een merkteken neer).
+  - De werkvoorraad van een consulent toont alleen meldingen die aan hem of haar zijn toegewezen (ADR-0015). De
+    teamwerkvoorraad toont alleen teams waarvan je teamleider bent (ADR-0020).
+- **Gevolg [A, afgeleid uit de code, niet in de demo uitgeprobeerd]:**
+  - Een nieuwe portaalmelding wordt niet verdeeld, want er is geen regel. Ze verschijnt ook in geen enkele
+    teamwerkvoorraad, want er is geen teamleider.
+  - Ze is dus voor niemand in de werkplek zichtbaar, terwijl de wettelijke termijn loopt. Dat is het risico van
+    T-02, maar dan in de demo en niet door een fout in de code.
+- **Bestaande bescherming:** de ketentest (T-02) zet voor zijn duur zelf een regel en een teamleider neer; hij zegt
+  niets over de demo.
+- **Verbetering:** dit hoort bij het besluit van Matthijs over de demo (plan 2.3, B-3). De demo krijgt dan een
+  teamleider en een verdeelregel voor het standaardteam, of portaalmeldingen gaan naar een team dat die al heeft.
+  Daarna maakt Claude Code de demogegevens in een eigen PR. Dat is geen productgedrag: de regels en de toegang
+  blijven gelijk.
+
 ---
 
 ## E. De vijf verbeteringen met de hoogste verwachte waarde
@@ -774,8 +837,9 @@ Een fout in stap 2 of 3 rapporteer ik met de uitvoer en de log, zonder opnieuw t
 
 **Onbekend:**
 
-- **Branchbescherming:** `review-week-4.md:114-115` registreert een ruleset (2026-10-20). Of die nog zo werkt,
-  is niet vastgesteld (T-18). Welke checks verplicht zijn en of reviews verplicht zijn, is daarom nog onbekend.
+- **Branchbescherming:** de zeven verplichte checks, ook voor het beheerdersaccount, zijn bevestigd (bevestiging van Matthijs op 2026-10-28,
+  T-18). Ook bevestigd: een PR-branch moet bijgewerkt zijn met `main`. Niet uitgevraagd: of een goedkeuring
+  verplicht is; bij één account kan dat niet zinvol [A].
 - De werkelijke runtijden en hoe vaak tests flaky zijn, buiten wat `review-week-5.md` zelf meldt.
 
 **Aanvulling 2026-10-28, ook gelezen:**
@@ -853,7 +917,7 @@ Een fout in stap 2 of 3 rapporteer ik met de uitvoer en de log, zonder opnieuw t
 
 | ID | Bron en strekking (eigen woorden) | Status | Toepasselijk nu | Aangetroffen implementatie | Bewijs (aanwezig / uitgevoerd) | Afwijking of onbekend | Actie en eigenaar | Afgerond als |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| I-18 | PP, Definition of Done per pull request: alle tests groen, ook de negatieve, en gereviewd door Matthijs met het plan of de reden in de beschrijving. BD, AI Development Control Model: een release gaat via de pipeline en met vier ogen; [P] | Besluit: de ruleset, vastgelegd in `review-week-4.md:114-115` (2026-10-20) | Ja | Volgens de registratie: een PR verplicht, zeven jobs verplicht, de branch bij met `main`, geen force-push | Aanwezig: de registratie; `protected: true` (GitHub). Niet vastgesteld: de werking, de bypass, de goedkeuring | De werking is niet aangetoond (T-18). Vier ogen kan niet met één persoon en één account [A]; de solo-goedkeuring staat bij T-16 | M: de ruleset vastleggen. CC: de gemergde PR's naast hun checks leggen; een controle die de jobnamen vergelijkt | `docs/reviews/…-branchbescherming.md` met datum: de verplichte checks gelijk aan de zeven jobs, de bypass leeg (of met reden), en de uitkomst van de PR-steekproef |
+| I-18 | PP, Definition of Done per pull request: alle tests groen, ook de negatieve, en gereviewd door Matthijs met het plan of de reden in de beschrijving. BD, AI Development Control Model: een release gaat via de pipeline en met vier ogen; [P] | Besluit: de ruleset, vastgelegd in `review-week-4.md:114-115` (2026-10-20). **Bevestigd** (bevestiging van Matthijs op 2026-10-28): de bescherming staat aan voor `main`; alle zeven jobs zijn verplicht; dat geldt ook voor het beheerdersaccount; een PR-branch moet bijgewerkt zijn met `main` | Ja | Een PR is verplicht, de zeven jobs zijn verplicht, ook voor de beheerder, en de branch moet bij zijn met `main` (alles volgens de bevestiging) | Bevestigd door M: de vier punten hiernaast. Zelf uitgelezen: `protected: true`, en 20 gemergde PR's met de zeven groene checks (`2026-10-28-uitvoerronde.md`). De ruleset zelf is niet uitgelezen; de instellingen zijn niet in de praktijk getest | Geen open punt over deze instellingen. Vier ogen kan niet met één persoon en één account [A]; de solo-goedkeuring staat bij T-16 | CC: een controle die de jobnamen in `ci.yml` vergelijkt met de zeven bevestigde jobs (stap 4.8) | **Afgerond** voor de instellingen (bevestiging van Matthijs op 2026-10-28). Het restant, een hernoemde job, wordt afgevangen in 4.8 |
 | I-19 | PP, Definition of Done en controles (gefaseerde tabel): format, lint, typecheck en unittests en de secrets- en dependencyscan vanaf week 1; SAST, acceptatietests via API en browser en de toegankelijkheidscheck vanaf week 2; negatieve autorisatietests vanaf week 3; containerscan, SBOM en ondertekening vanaf week 4; policy as code in het cluster na week 4 | PP: voornemen; per onderdeel een ADR (0008, 0017, 0022, 0023) | Ja | Alles aanwezig: `alles.sh`, gitleaks, Trivy, `pnpm audit`, Semgrep, Cucumber via twee drivers, axe, images met SBOM en cosign, de policy-controller | Uitgevoerd: CI-run 40593673673 groen op `54a21c8` | De index noemt ADR-0023 "voorgesteld", het bestand "besloten" (T-17); de kennisgevercontrole kan stil wegvallen (T-07) | CC: de index gelijkzetten (het besluit staat in `0e09807`) en de afwijking bewaken; T-07 | Index en bestanden gelijk, bewaakt door een controle; T-07 opgelost |
 | I-20 | PP, Weekplan, week 4: back-up en herstel van één gemeentedatabase oefenen; de omgeving weggooien, opnieuw opbouwen uit de repository en de tijd noteren | PP: voornemen; uitgevoerd en vastgelegd (ADR-0021, LES-0009, LES-0010) | Ja | `oefen-herstel.sh`; `cluster:op` met rooktest en doeltijd | Uitgevoerd in CI; tijden in `review-week-4.md:18,144` en `review-week-5.md` (punt 13) | Het volume van de objectopslag zit niet in de back-up (`review-week-5.md`, punt G, bewust later) | Geen nieuwe | n.v.t. |
 | I-21 | PP, Repositorystructuur en eerste CLAUDE.md: alleen synthetische gegevens en officiële test-BSN's. BD, testdata van kwaliteit: voor BSN's de officieel uitgegeven testnummers; [P] | Later gewijzigd: [Q] V11, synthetische nummers die de elfproef niet halen, tot de test-BSN's in het bronregister staan (`testhulp/bsn.testhulp.ts:3-5`) | Ja | Synthetische nummers; geen elfproef in de validatie (`personen/domain/koppelen.ts:8-13`) | Aanwezig | Een bron voor de test-BSN's ontbreekt; de elfproef wordt niet getoetst | M: een B-bron voor de officiële test-BSN's (niet blokkerend) | De bron staat in het bronregister en de testhulp gebruikt de officiële nummers, of de [Q] blijft met een reden |
@@ -883,7 +947,9 @@ Een fout in stap 2 of 3 rapporteer ik met de uitvoer en de log, zonder opnieuw t
 - **Echt nieuw productgedrag, dus escalatie:**
   - Of een portaalmelding een wijkcode krijgt (I-05).
   - Wat melden doet buiten de feestdagentabel, alleen als de tabel niet op tijd is uitgebreid (I-12).
-- **Vastgelegd, maar de werking niet aangetoond:** de branchbescherming (I-18).
+- **Vastgelegd en inmiddels bevestigd:** de verplichte checks van de branchbescherming, ook voor de beheerder
+  (I-18, bevestiging van Matthijs op 2026-10-28), en het bijwerken van een PR-branch met `main` (aanvullende
+  bevestiging, dezelfde dag). Niet zelf uitgelezen of getest.
 - **Ontbrekende registratie, geen ontbrekende uitvoering:**
   - De cases met een leeg "Opgesteld door" (I-02). Git en de hook wijzen op een mens, maar bewijzen het niet.
   - Het ontbreken van quarantaine (I-14) is geen tekort: de regel in `testen.md` kiest anders.

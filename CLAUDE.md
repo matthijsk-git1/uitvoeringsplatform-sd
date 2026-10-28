@@ -59,7 +59,8 @@ TypeScript strict; geen `any` zonder reden in een commentaar.
   weggooien met `pnpm infra:down`, anders weigert migratie 0017
 - `pnpm lokaal`: alles lokaal met één commando (`scripts/lokaal.sh`). Maakt zo nodig `.env`
   met willekeurige wachtwoorden (en vult een bestaande `.env` aan met wat ontbreekt), start de infra, migreert, laadt synthetische demomeldingen
-  (`DEMO-*`, zonder persoonsgegevens), zet per start een vers secret voor de clients `werkplek` en
+  (`DEMO-*`, zonder persoonsgegevens) en geeft het standaardteam, waar portaalmeldingen terechtkomen, per gemeente een
+  teamleider en een verdeelregel (Vlietdorp: Tara, op wijk; Heuvelstad: Hanna, op caseload met Iris), zet per start een vers secret voor de clients `werkplek` en
   `portaal` en een vers wachtwoord per testgebruiker in Keycloak (alleen in het geheugen en in de
   terminal), en start API, BFF en werkplek (5173), en de BFF van het portaal (3002) en het portaal
   (5174, ADR-0026), en de kennisgever (elke 10 seconden; de mail in Mailpit op `http://127.0.0.1:8025`,

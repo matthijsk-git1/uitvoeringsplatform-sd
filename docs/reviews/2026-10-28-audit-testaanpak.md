@@ -737,6 +737,15 @@ Gevonden bij het bouwen van T-02 (2026-10-28).
   teamleider en een verdeelregel voor het standaardteam, of portaalmeldingen gaan naar een team dat die al heeft.
   Daarna maakt Claude Code de demogegevens in een eigen PR. Dat is geen productgedrag: de regels en de toegang
   blijven gelijk.
+- **Stand 2026-10-28: opgelost voor `pnpm lokaal`.** Matthijs besloot op 2026-10-28 (`besluiten-briefing-c.md`, punt
+  14) dat de demo een teamleider en een regel op het standaardteam krijgt. Het cluster valt daar bewust buiten.
+  `scripts/lokaal.sh` zet bij elke start neer:
+  - in Vlietdorp Tara als teamleider en een regel op wijk;
+  - in Heuvelstad Hanna als teamleider en een regel op caseload, met Iris als consulent.
+  
+  Een portaalmelding komt daarmee in Heuvelstad bij Iris en in Vlietdorp in de teamwerkvoorraad van Tara. In het
+  cluster blijft T-26 gelden; dat is een bewuste keuze. De controle staat in
+  `2026-10-28-ketentest-verdelen.md`, onder "Aanvulling: de demo".
 
 ---
 

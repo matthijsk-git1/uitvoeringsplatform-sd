@@ -1,7 +1,5 @@
 # language: nl
-# CONCEPT, opgesteld door Claude Code op 2026-10-27 (drift-check #134, punt 3).
-# Inhoudelijk goedgekeurd door Matthijs op 2026-10-28 (herstelplan 3.2). Hij verplaatst het naar tests/specificaties/
-# en vervangt deze drie regels door "Goedgekeurd door Matthijs, 2026-10-28".
+# Goedgekeurd door Matthijs, 2026-10-28. Alleen door een mens te wijzigen.
 # Bron: docs/context/wmo-melding/regels.md (R-001, R-007, R-008, R-021; R-VB1 in besluiten-briefing-b.md);
 #   ADR-0026. Voorbeelden 11, 13, 14 en 15 in docs/ontwerp/flows-walking-skeleton.md.
 # Kernhandeling (ADR-0006, aanvulling 2026-10-27): via de API en via het portaal in de browser.

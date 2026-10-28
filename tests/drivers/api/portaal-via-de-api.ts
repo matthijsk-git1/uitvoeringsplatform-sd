@@ -1,5 +1,12 @@
-import { type EigenZaak, GebruikHetPortaal, type UitkomstInzien, type UitkomstMelden } from '../../dsl/poorten.ts';
-import { gebruikersnaam, gemeenteVan, legMeldingVast, omgeving } from '../context.ts';
+import {
+  type Correctie,
+  type EigenZaak,
+  GebruikHetPortaal,
+  type UitkomstInzien,
+  type UitkomstMelden,
+  type VerslagVoorDeInwoner,
+} from '../../dsl/poorten.ts';
+import { gebruikersnaam, gemeenteVan, legIdVast, omgeving } from '../context.ts';
 import { token } from './aanmelden.ts';
 
 // API-driver voor het portaal van de inwoner (ADR-0016, ADR-0026): alle HTTP-details staan hier, niet in de DSL.
@@ -47,7 +54,7 @@ export class GebruikHetPortaalViaDeApi extends GebruikHetPortaal {
     if (antwoord.status === 403) return 'geweigerd';
     if (antwoord.status !== 201) throw new Error(`POST /portaal/meldingen: onverwacht ${antwoord.status}`);
     const ingediend = (await antwoord.json()) as Ingediend;
-    legMeldingVast(ingediend.id);
+    legIdVast(ingediend.id);
     return {
       melding: ingediend.id,
       meldingsdatum: ingediend.meldingsdatum,
@@ -78,6 +85,38 @@ export class GebruikHetPortaalViaDeApi extends GebruikHetPortaal {
     // 404 is weigeren: niet de cliënt, of onbekend in de eigen gemeente (P3, P6).
     if (antwoord.status === 404) return 'geweigerd';
     throw new Error(`GET /portaal/meldingen/:id: onverwacht ${antwoord.status}`);
+  }
+
+  async leesVerslag(melding: string): Promise<VerslagVoorDeInwoner | 'geweigerd'> {
+    const antwoord = await this.#vraag(`/portaal/meldingen/${encodeURIComponent(melding)}/verslag`);
+    // 404: niet de cliënt, of er is nog niets verstrekt (R-014).
+    if (antwoord.status === 404) return 'geweigerd';
+    if (antwoord.status !== 200) throw new Error(`GET /portaal/meldingen/:id/verslag: ${antwoord.status}`);
+    const verslag = (await antwoord.json()) as {
+      versie: number;
+      verstrektOp: string;
+      onderwerpen: { letter: string; inhoud: string | null; nietVanToepassingReden: string | null }[];
+    };
+    return {
+      versie: verslag.versie,
+      verstrektOp: verslag.verstrektOp,
+      ingevuld: verslag.onderwerpen.filter((o) => o.inhoud || o.nietVanToepassingReden).map((o) => o.letter),
+    };
+  }
+
+  async vraagCorrectie(melding: string, tekst: string): Promise<string> {
+    const pad = `/portaal/meldingen/${encodeURIComponent(melding)}/verslag/correcties`;
+    const antwoord = await this.#vraag(pad, { tekst });
+    if (antwoord.status !== 201) throw new Error(`POST ${pad}: ${antwoord.status}`);
+    return ((await antwoord.json()) as { correctieverzoek: string }).correctieverzoek;
+  }
+
+  async correctie(melding: string, correctie: string): Promise<Correctie> {
+    const pad = `/portaal/meldingen/${encodeURIComponent(melding)}/verslag/correcties/${encodeURIComponent(correctie)}`;
+    const antwoord = await this.#vraag(pad);
+    if (antwoord.status !== 200) throw new Error(`GET ${pad}: ${antwoord.status}`);
+    const { status, uitleg } = (await antwoord.json()) as Correctie;
+    return { status, uitleg };
   }
 
   async staatBevestigingBijDeBerichten(melding: string): Promise<boolean> {

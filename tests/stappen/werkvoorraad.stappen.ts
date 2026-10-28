@@ -31,6 +31,8 @@ import { TESTBEHEER } from './serenity.ts';
 const GEWEIGERD = {
   inzien: { handeling: 'raadplegen geweigerd', doel: 'onderzoek' },
   oppakken: { handeling: 'oppakken geweigerd', doel: 'onderzoek' },
+  // R-017: een correctie verwerken zonder toegang tot de melding.
+  corrigeren: { handeling: 'corrigeren geweigerd', doel: 'onderzoek' },
 } as const;
 
 Given('gemeente {string} en gemeente {string}', (eerste: string, tweede: string) =>

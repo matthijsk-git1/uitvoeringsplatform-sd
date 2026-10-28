@@ -1,7 +1,14 @@
 import type { BrowserContext, Page } from 'playwright';
-import { type EigenZaak, GebruikHetPortaal, type UitkomstInzien, type UitkomstMelden } from '../../dsl/poorten.ts';
+import {
+  type Correctie,
+  type EigenZaak,
+  GebruikHetPortaal,
+  type UitkomstInzien,
+  type UitkomstMelden,
+  type VerslagVoorDeInwoner,
+} from '../../dsl/poorten.ts';
 import { wachtwoord } from '../api/aanmelden.ts';
-import { gebruikersnaam, gemeenteVan, legMeldingVast, omgeving } from '../context.ts';
+import { gebruikersnaam, gemeenteVan, legIdVast, omgeving } from '../context.ts';
 import { nieuweContext, weergavenaam } from './werk-via-de-browser.ts';
 
 // Browserdriver voor het portaal van de inwoner (ADR-0006, ADR-0026): dezelfde handelingen als de API-driver, via
@@ -11,6 +18,8 @@ import { nieuweContext, weergavenaam } from './werk-via-de-browser.ts';
 
 /** Een synthetische hulpvraag (testen.md); wat erin staat, doet er voor de scenario's niet toe. */
 const HULPVRAAG = 'Synthetisch: hulp bij het huishouden na een operatie.';
+
+const VERSLAG_ALLEEN_VIA_DE_API = 'Het verslag draait nog alleen via de API (ALLEEN_VIA_DE_API)';
 
 const MAANDEN = [
   'januari',
@@ -108,7 +117,7 @@ export class GebruikHetPortaalViaDeBrowser extends GebruikHetPortaal {
     await pagina.getByRole('heading', { level: 1, name: 'Uw melding is ontvangen' }).waitFor();
 
     const melding = meldingUitLink(await pagina.getByRole('link', { name: 'Bekijk uw melding' }).getAttribute('href'));
-    legMeldingVast(melding);
+    legIdVast(melding);
     const ondersteuning = pagina
       .getByRole('heading', { level: 2, name: 'Gratis cliëntondersteuning' })
       .locator('xpath=following-sibling::p[1]');
@@ -148,6 +157,20 @@ export class GebruikHetPortaalViaDeBrowser extends GebruikHetPortaal {
     const geweigerd = pagina.getByRole('alert').filter({ hasText: 'Deze melding is niet gevonden.' });
     await getoond.or(geweigerd).first().waitFor();
     return (await geweigerd.isVisible()) ? 'geweigerd' : 'getoond';
+  }
+
+  // Het verslag in het portaal (R-014, R-017). Het scherm bestaat, maar de scenario's erover hebben ook de consulent
+  // nodig, en de werkplek heeft nog geen scherm voor het verslag: ze staan in ALLEEN_VIA_DE_API.
+  leesVerslag(): Promise<VerslagVoorDeInwoner | 'geweigerd'> {
+    throw new Error(VERSLAG_ALLEEN_VIA_DE_API);
+  }
+
+  vraagCorrectie(): Promise<string> {
+    throw new Error(VERSLAG_ALLEEN_VIA_DE_API);
+  }
+
+  correctie(): Promise<Correctie> {
+    throw new Error(VERSLAG_ALLEEN_VIA_DE_API);
   }
 
   /**

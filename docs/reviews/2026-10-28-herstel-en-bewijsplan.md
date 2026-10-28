@@ -211,6 +211,20 @@ I-03 en I-23. De volgorde begint bij wat andere stappen tegenhoudt.
   - **Run 2, alleen V4.** Alleen "Een correctieverzoek wordt maar één keer afgehandeld" werd rood, ook via een 500
     (de database staat geen tweede afhandeling toe). De andere acht bleven groen.
   - **Niet gemuteerd:** de toegang van een andere consulent ("Een andere consulent …").
+- **3.3, herverdelen via de API: gebouwd.** De 6 scenario's van `herverdelen.feature` zijn uitgevoerd via de API. Voor
+  de browserrun staan ze met reden in `ALLEEN_VIA_DE_API`, want de teamleider heeft nog geen scherm (T7). De
+  werkvoorraadregel kent nu de einddatum; zo ziet de teamleider dat herverdelen de termijn niet verandert.
+  Daarmee is **geen scenario meer uitgesteld**: `controleer-scenarios.ts` meldt "48 uitgevoerd, 0 uitgesteld".
+- **Onderscheidend vermogen van herverdelen (2026-10-28), op `1ef3cc9`.** De run had vijf tijdelijke mutaties:
+  - H1: bij "anders" geen toelichting nodig;
+  - H2: zonder reden toch geldig;
+  - H3: de nieuwe consulent hoeft niet in het team;
+  - H4: geen toets op teamleider van dát team;
+  - H6: geen taak voor de overdracht.
+  
+  Rood werden er vijf, elk om de verwachte reden: de taak (H6), zonder reden (H2), "anders" (H1), buiten het team (H3)
+  en een ander team (H3 en H4 samen; zonder H3 weigert de toets op het team van de nieuwe consulent al). "Een
+  consulent kan niet herverdelen" bleef groen, zoals verwacht, want de toets op de rol teamleider was niet gemuteerd.
 
 ---
 
@@ -293,7 +307,9 @@ geen nieuw besluit.
 - [ ] Fase 3:
   - [x] 3.1 de flows: stap 1 t/m 7 besloten, stap 8 t/m 10 voorstel; de schermen in `docs/ontwerp/lofi/` (M, 2026-10-28)
   - [x] 3.2 drie specificaties goedgekeurd en verplaatst (M, 2026-10-28); 25 scenario's uitgesteld tot 3.3
-  - [ ] 3.3 · 3.4 · 3.5 · 3.6 · 3.7 · 3.8 · 3.9
+  - [x] 3.3 alle 25 scenario's uitgevoerd: melden via de API en de browser, verslag en herverdelen via de API
+    (de werkplek heeft daar nog geen scherm voor); elk bestand met een rode run
+  - [ ] 3.4 · 3.5 · 3.6 · 3.7 · 3.8 · 3.9
 - [ ] Fase 4: 4.1 · 4.2 · 4.3 · 4.4 · 4.5 · 4.6 · 4.7 · 4.8 · 4.9 · 4.10
 - [ ] Fase 5: 5.1 t/m 5.10
 

@@ -1,0 +1,55 @@
+<!doctype html>
+<!-- Lo-fi ontwerp, synthetische gegevens. Overgenomen uit het canvas op 2026-10-28; zie ../lofi-walking-skeleton.md. -->
+<html lang="nl">
+<head>
+<meta charset="utf-8">
+<title>W3 Koppeling beoordelen</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<style>
+body{margin:0;font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;color:#1a1a1a;background:#ffffff}
+a{color:#1f4e9c}a:hover{color:#163a75}
+</style>
+</head>
+<body>
+<div style="width: 100%; min-height: 1000px; box-sizing: border-box; display: flex; flex-direction: column; background: #ffffff">
+<header style="display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px; padding: 12px 24px; border-bottom: 1px solid #8a8a8a">
+<div style="display: flex; align-items: center; gap: 10px"><div style="width: 28px; height: 28px; border: 1px dashed #8a8a8a"></div><span style="font-weight: 600">Vlietdorp · Werkplek Wmo</span></div>
+<nav style="display: flex; flex-wrap: wrap; gap: 20px">
+<a href="W1-werkvoorraad.html">Werkvoorraad</a>
+<a href="W7-taken.html" style="font-weight: 600; color: #1a1a1a">Taken (4)</a>
+<a href="W8-contactmoment.html">Contactmoment vastleggen</a>
+</nav>
+<span style="font-size: 14px; color: #595959">Consulent · team Noord</span>
+</header>
+<div style="width: 100%; max-width: 1280px; margin: 0 auto; box-sizing: border-box; padding: 24px; display: flex; flex-direction: column; gap: 16px">
+<div style="display: flex; flex-direction: column; gap: 4px"><a href="W7-taken.html" style="font-size: 14px">Terug naar taken</a><h1 style="margin: 0; font-size: 28px">Koppeling beoordelen · melding M-7</h1></div>
+<div style="display: flex; flex-wrap: wrap; gap: 8px; align-items: center; padding: 8px 12px; background: #f2f2f2; font-size: 14px">
+<span style="font-weight: 600">Doel: persoon koppelen</span><span style="color: #595959">· Wmo 2015, art. 5.2.9 lid 3 · u ziet alleen wat nodig is om te bepalen om wie het gaat</span>
+</div>
+<p style="margin: 0; line-height: 1.5; max-width: 760px">De melding kwam telefonisch binnen, zonder BSN. De gegevens lijken op een persoon die al bekend is. Het systeem koppelt nooit zelf op naam: u beslist.</p>
+<div style="overflow-x: auto; border: 1px solid #8a8a8a">
+<table style="width: 100%; border-collapse: collapse; min-width: 640px; font-size: 15px">
+<thead style="background: #f2f2f2; text-align: left"><tr><th style="padding: 10px 12px">Gegeven</th><th style="padding: 10px 12px">Uit de melding</th><th style="padding: 10px 12px">Bekende persoon P-102</th><th style="padding: 10px 12px">Gelijk?</th></tr></thead>
+<tbody>
+<tr style="border-top: 1px solid #d0d0d0"><td style="padding: 10px 12px">Achternaam</td><td style="padding: 10px 12px">[ACHTERNAAM]</td><td style="padding: 10px 12px">[ACHTERNAAM]</td><td style="padding: 10px 12px">gelijk</td></tr>
+<tr style="border-top: 1px solid #d0d0d0"><td style="padding: 10px 12px">Voornamen</td><td style="padding: 10px 12px">[VOORNAMEN]</td><td style="padding: 10px 12px">[VOORNAMEN]</td><td style="padding: 10px 12px">gelijk</td></tr>
+<tr style="border-top: 1px solid #d0d0d0"><td style="padding: 10px 12px">Geboortedatum</td><td style="padding: 10px 12px">[DATUM]</td><td style="padding: 10px 12px">[DATUM]</td><td style="padding: 10px 12px">gelijk</td></tr>
+<tr style="border-top: 1px solid #d0d0d0"><td style="padding: 10px 12px">Postcode en huisnummer</td><td style="padding: 10px 12px">[POSTCODE 1]</td><td style="padding: 10px 12px">[POSTCODE 2]</td><td style="padding: 10px 12px"><strong>verschilt</strong></td></tr>
+<tr style="border-top: 1px solid #d0d0d0"><td style="padding: 10px 12px">BSN</td><td style="padding: 10px 12px">niet bekend</td><td style="padding: 10px 12px">bekend (niet getoond)</td><td style="padding: 10px 12px">–</td></tr>
+</tbody>
+</table>
+</div>
+<span style="font-size: 13px; color: #595959">Zonder BSN legt het systeem deze vier gegevens vast (Wmo 2015, art. 5.2.9 lid 6).</span>
+<fieldset style="border: 1px solid #8a8a8a; padding: 16px; display: flex; flex-direction: column; gap: 10px; max-width: 760px; margin: 0">
+<legend style="font-weight: 600; padding: 0 6px">Uw beslissing</legend>
+<label style="display: flex; gap: 10px; align-items: center; min-height: 44px"><input type="radio" name="keuze"> Dit is dezelfde persoon: koppelen aan P-102</label>
+<label style="display: flex; gap: 10px; align-items: center; min-height: 44px"><input type="radio" name="keuze"> Dit is iemand anders: nieuwe persoon aanmaken</label>
+<label style="display: flex; gap: 10px; align-items: center; min-height: 44px"><input type="radio" name="keuze"> Eerst het BSN vaststellen (nummerregister raadplegen)</label>
+<label style="display: flex; flex-direction: column; gap: 4px">Waarop baseert u dit? (verplicht)<textarea rows="3" style="font: inherit; border: 1px solid #8a8a8a; padding: 8px"></textarea></label>
+<span style="font-size: 13px; color: #595959">Uw beslissing en de reden komen in de audittrail. Ontkoppelen kan later, ook met een reden.</span>
+<div style="display: flex; flex-wrap: wrap; gap: 8px"><button type="button" style="min-height: 48px; padding: 0 20px; background: #1f4e9c; color: #ffffff; border: 0; font: inherit; font-weight: 600">Beslissing vastleggen</button><a href="W7-taken.html" style="display: flex; align-items: center; min-height: 48px; padding: 0 12px">Later</a></div>
+</fieldset>
+</div>
+</div>
+</body>
+</html>

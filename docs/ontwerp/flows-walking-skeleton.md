@@ -1,8 +1,13 @@
 # Flows voor de walking skeleton
 
-Status: voorstel, 2026-10-20. Stap A van het plan voor de flows en lo-fi ontwerpen (PoC-plan, punt
-1 na week 4). Bouwt op `scan-walking-skeleton.md`. Dit legt vast **wat** er in de walking skeleton
-zit; hoe het eruitziet, volgt in de lo-fi ontwerpen. Nog geen besluit en nog geen code.
+Status: stap 1 t/m 7 besloten, 2026-10-28 (Matthijs); stap 8 t/m 10 voorstel, 2026-10-20. Stap A
+van het plan voor de flows en lo-fi ontwerpen (PoC-plan, punt 1 na week 4). Bouwt op
+`scan-walking-skeleton.md`. Dit legt vast **wat** er in de walking skeleton zit; hoe het eruitziet,
+staat in de lo-fi ontwerpen (`lofi-walking-skeleton.md`, de schermen in `lofi/`).
+
+Besloten is wat een stap doet. De [Q]'s in een besloten stap staan nog open: ze worden elk apart
+beantwoord. Verandert een antwoord een besloten stap, dan is dat een nieuw besluit. Elke stap noemt
+zijn eigen status.
 
 Afspraak van 2026-10-20: de flows blijven Wmo. Per stap staat een toets voor Jeugd en voor
 Inkomen/Werk, omdat die keuzes later duur zijn. Eén flow gaat over de grens van een domein heen, en
@@ -83,6 +88,8 @@ flowchart LR
 
 ### 1. De inwoner meldt zich via het inwonerportaal; bekende gegevens zijn vooringevuld
 
+**Status:** besloten, 2026-10-28 (Matthijs).
+
 |                      |                                                                                                                                                                                                                                                                                                                                                                                                                     |
 | -------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | Aanleiding           | De inwoner heeft een vraag over ondersteuning.                                                                                                                                                                                                                                                                                                                                                                      |
@@ -109,6 +116,8 @@ en start geen termijn. Zo is er zicht op alles wat binnenkomt (scan, punt 4). Sc
 
 ### 2. Het systeem koppelt de inwoner aan een bestaande cliënt of maakt een nieuwe aan
 
+**Status:** besloten, 2026-10-28 (Matthijs).
+
 |                      |                                                                                                                                                                                                                                                                                 |
 | -------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | Aanleiding           | Er is een melding binnen.                                                                                                                                                                                                                                                       |
@@ -124,6 +133,8 @@ en start geen termijn. Zo is er zicht op alles wat binnenkomt (scan, punt 4). Sc
 
 ### 3. De melding komt in de werkvoorraad en wordt op regels toegewezen; de onderzoekstermijn start
 
+**Status:** besloten, 2026-10-28 (Matthijs).
+
 |                      |                                                                                                                                                                                                                                                                                                                                                                                                                                                         |
 | -------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | Aanleiding           | De melding is geregistreerd en gekoppeld.                                                                                                                                                                                                                                                                                                                                                                                                               |
@@ -138,6 +149,8 @@ en start geen termijn. Zo is er zicht op alles wat binnenkomt (scan, punt 4). Sc
 | Open                 | [Q] Welke verdeelregels kennen gemeenten echt? Een algemene regel is niet gevonden (bronregister, "Niet gevonden"). [P] In de PoC verschillen de twee fictieve gemeenten er bewust in, bijvoorbeeld op wijk tegen op caseload. [Q] Mag een teamleider bij het verdelen meer zien dan de termijn, zoals de soort hulpvraag? Dat raakt T4.                                                                                                                |
 
 ### 4. De consulent opent een taakgerichte werkplek met het doelgebonden cliëntbeeld
+
+**Status:** besloten, 2026-10-28 (Matthijs).
 
 |                      |                                                                                                                                                                                                                                                                                                                                     |
 | -------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -173,6 +186,8 @@ en start geen termijn. Zo is er zicht op alles wat binnenkomt (scan, punt 4). Sc
 
 ### 5. Na het gesprek legt de consulent het verslag vast in een gestructureerd sjabloon
 
+**Status:** besloten, 2026-10-28 (Matthijs).
+
 |                      |                                                                                                                                                                                                                                                                                                                                                                                                                                                                                         |
 | -------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | Aanleiding           | Het gesprek heeft plaatsgevonden.                                                                                                                                                                                                                                                                                                                                                                                                                                                       |
@@ -187,6 +202,8 @@ en start geen termijn. Zo is er zicht op alles wat binnenkomt (scan, punt 4). Sc
 | Open                 | [Q] Wie accordeert het verslag: de consulent zelf, of een tweede persoon? Niet gevonden in de interne documentatie. [Q] Moet de inwoner het verslag kunnen ondertekenen, en wat betekent een handtekening dan? Niet zelf juridisch getoetst (scan, punt 1).                                                                                                                                                                                                                             |
 
 ### 6. Documenten worden geüpload en aan het dossier gekoppeld
+
+**Status:** besloten, 2026-10-28 (Matthijs).
 
 |                      |                                                                                                                                                                                                                                                  |
 | -------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
@@ -203,6 +220,8 @@ en start geen termijn. Zo is er zicht op alles wat binnenkomt (scan, punt 4). Sc
 
 ### 7. De regelmotor bewaakt de termijnen en signaleert risico op overschrijding
 
+**Status:** besloten, 2026-10-28 (Matthijs).
+
 |                      |                                                                                                                                                                                                                                                   |
 | -------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | Aanleiding           | Elke dag, en bij elke wijziging van een zaak.                                                                                                                                                                                                     |
@@ -217,6 +236,8 @@ en start geen termijn. Zo is er zicht op alles wat binnenkomt (scan, punt 4). Sc
 | Open                 | [Q] Hoe vraagt de inwoner aan als de inwoner het niet eens is met het verslag? [P] Dat kan altijd; aanvragen hangt niet af van "klopt" of "eens".                                                                                                 |
 
 ### 8. De consulent bereidt een besluit voor; het systeem maakt een conceptbeschikking
+
+**Status:** voorstel, 2026-10-20.
 
 |                      |                                                                                                                                                                                                                                                                                                                                                                    |
 | -------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
@@ -233,6 +254,8 @@ en start geen termijn. Zo is er zicht op alles wat binnenkomt (scan, punt 4). Sc
 
 ### 9. Eén ketenbericht gaat naar een gesimuleerde aanbieder (iWmo)
 
+**Status:** voorstel, 2026-10-20.
+
 |                      |                                                                                                                                                                                                                                                     |
 | -------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | Aanleiding           | Het besluit kent een maatwerkvoorziening in natura toe.                                                                                                                                                                                             |
@@ -247,6 +270,8 @@ en start geen termijn. Zo is er zicht op alles wat binnenkomt (scan, punt 4). Sc
 | Open                 | [Q] Wat telt als werkdag in OP090? Niet nagelezen.                                                                                                                                                                                                  |
 
 ### 10. Elke raadpleging en handeling staat in de audittrail, met doel; bewaarmetadata zijn gezet
+
+**Status:** voorstel, 2026-10-20.
 
 |                      |                                                                                                                                                                                                                                                                                                            |
 | -------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -265,8 +290,8 @@ en start geen termijn. Zo is er zicht op alles wat binnenkomt (scan, punt 4). Sc
 
 Invoer voor de lo-fi ontwerpen (stap C). Per scherm de rol, de stap en wat er minimaal op staat.
 
-De ontwerpen en wat we ervan leerden staan in `lofi-walking-skeleton.md`; daar kwam T3 (werk van
-een afwezige collega) bij als eigen scherm.
+De ontwerpen en wat we ervan leerden staan in `lofi-walking-skeleton.md`, de schermen zelf in `lofi/`;
+daar kwam T3 (werk van een afwezige collega) bij als eigen scherm.
 
 | Code | Scherm                   | Rol        | Stap    | Minimaal                                                                                                                                                      |
 | ---- | ------------------------ | ---------- | ------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------- |

@@ -152,6 +152,13 @@ I-03 en I-23. De volgorde begint bij wat andere stappen tegenhoudt.
 | 3.8 | M | De werkafspraak voor de goedkeuring bevestigen, eenmalig, zoals T-16 die beschrijft. Een specificatie keurt hij goed met de kopregel en een golden case met het veld "Opgesteld door". Bij een PR met beschermde paden leest hij de lijst uit de controle en zet hij een opmerking vóór de merge. Een technische vierogencontrole bestaat in de solowerkwijze niet | De afspraak staat in `CLAUDE.md` of in `.claude/rules/testen.md` (door M; `.claude/settings.json` en de hooks zijn alleen-lezen voor CC, deze bestanden niet) |
 | 3.9 | M | Niet blokkerend, wel met een datum: een bron voor de officiële test-BSN's (I-21), de handmatige toegankelijkheidstoets (I-16), logs per gemeente (I-08), wanneer expand-and-contract een eis wordt (I-22), en quarantaine voor flaky tests, alleen als hij die wil (I-14) | Per punt een besluit, of "later" met een datum om het opnieuw te bekijken |
 
+**Stand 2026-10-28:**
+- **3.1: besloten (Matthijs, 2026-10-28).** Stap 1 t/m 7 van de flows zijn besloten, stap 8 t/m 10 blijven voorstel.
+  Dat staat in de statusregel van `flows-walking-skeleton.md` en bij elke stap; de [Q]'s blijven open. De lo-fi
+  schermen komen in de repository: `docs/ontwerp/lofi/`, overgenomen uit het canvas, met de herkomst in
+  `lofi-walking-skeleton.md`. Voor 3.2 betekent dit: de concept-specificaties voor melden, verslag en correctie, en
+  herverdelen bouwen op besloten stappen (1, 3 en 5).
+
 ---
 
 ## Fase 4: drivers, controles en diagnose betrouwbaarder maken
@@ -230,7 +237,9 @@ geen nieuw besluit.
   - [x] 2.2 de wijkcode van een portaalmelding: besloten, nu niet (M, 2026-10-28)
   - [x] 2.3 de demo: besloten (M, 2026-10-28) en uitgevoerd in `scripts/lokaal.sh` (`91687e4`)
   - [x] 2.4 het conceptscenario (#145)
-- [ ] Fase 3: 3.1 · 3.2 · 3.3 · 3.4 · 3.5 · 3.6 · 3.7 · 3.8 · 3.9
+- [ ] Fase 3:
+  - [x] 3.1 de flows: stap 1 t/m 7 besloten, stap 8 t/m 10 voorstel; de schermen in `docs/ontwerp/lofi/` (M, 2026-10-28)
+  - [ ] 3.2 · 3.3 · 3.4 · 3.5 · 3.6 · 3.7 · 3.8 · 3.9
 - [ ] Fase 4: 4.1 · 4.2 · 4.3 · 4.4 · 4.5 · 4.6 · 4.7 · 4.8 · 4.9 · 4.10
 - [ ] Fase 5: 5.1 t/m 5.10
 

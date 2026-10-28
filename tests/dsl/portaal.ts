@@ -149,9 +149,9 @@ export const KreegEenBevestiging = (inwoner: string) =>
     /^\d{4}-\d{2}-\d{2}$/.test(bevestigingVan(inwoner).meldingsdatum),
   );
 
-export const BevestigingenBijDeBerichten = () =>
-  Question.about('de meldingen met een ontvangstbevestiging bij de berichten', (actor) =>
-    GebruikHetPortaal.as(actor).bevestigingenBijDeBerichten(),
+export const StaatDeBevestigingBijDeBerichten = (inwoner: string) =>
+  Question.about(`of de ontvangstbevestiging van de melding van ${inwoner} bij de berichten staat`, (actor) =>
+    GebruikHetPortaal.as(actor).staatBevestigingBijDeBerichten(meldingVan(inwoner)),
   );
 
 /** De eigen zaken zoals de inwoner ze nu ziet; met BekijkDeEigenZaken eerst, anders vers opgehaald. */

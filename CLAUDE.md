@@ -122,7 +122,7 @@ TypeScript strict; geen `any` zonder reden in een commentaar.
   gezondheid en de scheiding tussen gemeenten, draait de migraties en de integratietests van de
   API, start de gebouwde API en voert de specificaties uit (Cucumber en Serenity/JS,
   ADR-0016), zet per realm een wegwerpsecret voor de clients `werkplek` en `portaal` en start de
-  BFF (ADR-0018), voert de specificaties nog eens uit via de werkplek in Chromium onder de
+  BFF (ADR-0018), voert de specificaties nog eens uit via de werkplek en het portaal in Chromium onder de
   securityheaders van nginx (browserdriver; elke CSP-schending faalt, LES-0006;
   ADR-0006), controleert de toegankelijkheid van de werkplek met axe (WCAG A en AA), start de gebouwde
   kennisgever (een ronde per gemeente, netjes stoppen, geen adres in de log; ADR-0031), start de BFF

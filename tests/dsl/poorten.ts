@@ -50,8 +50,8 @@ export abstract class GebruikHetPortaal extends Ability {
   abstract meld(instemmingPortaal: boolean): Promise<UitkomstMelden>;
   abstract eigenZaken(): Promise<readonly EigenZaak[]>;
   abstract bekijkEigenMelding(melding: string): Promise<UitkomstInzien>;
-  /** De meldingen waar een ontvangstbevestiging over bij de berichten staat. */
-  abstract bevestigingenBijDeBerichten(): Promise<readonly string[]>;
+  /** Of de ontvangstbevestiging van deze melding bij de berichten staat (R-021). */
+  abstract staatBevestigingBijDeBerichten(melding: string): Promise<boolean>;
 }
 
 /** Wie een handeling in de audittrail deed, gezien vanuit de melding. */

@@ -182,6 +182,20 @@ I-03 en I-23. De volgorde begint bij wat andere stappen tegenhoudt.
     de stap zelfstandig en ruim: 42 en 7 dagen later, of hoogstens vier dagen daarna, nooit in het weekend. De
     exacte datums blijven in de golden cases.
   - **Volgorde:** eerst via de API, dan het portaal in de browser, elk in een eigen PR.
+- **3.3, melden via het portaal in de browser: gebouwd.** Een browserdriver voor het portaal. `test-omgeving.sh` start
+  het portaal nu vóór de specificaties via de browser. Zo draaien 9 van de 10 melden-scenario's ook in Chromium; het
+  Vlietdorp-scenario blijft alleen via de API, want de teamleider heeft nog geen scherm (T7).
+- **Onderscheidend vermogen van melden (2026-10-28), lokaal met `pnpm controle:omgeving`.** De run had vier
+  tijdelijke mutaties in de API, niet gecommit en daarna teruggezet:
+  1. de uiterste datum van het onderzoek in de bevestiging = de meldingsdatum;
+  2. geen bericht bij instemming;
+  3. de koppeling melden → verdelen los;
+  4. een geweigerde raadpleging in het portaal komt als gewone raadpleging in de audit.
+  
+  Via de API (`be1a6e6`) en via de browser faalden precies de vijf verwachte scenario's (uiterste datums, instemming,
+  eigen zaken, Heuvelstad, andere gemeente); de andere bleven groen. Het Vlietdorp-scenario vangt een losse
+  koppeling niet: met en zonder verdeelregel komt de melding aan niemand toegewezen bij het team. Dat toetst de
+  ketentest in de database, en die faalde in dezelfde run wel. Details staan in #150.
 
 ---
 

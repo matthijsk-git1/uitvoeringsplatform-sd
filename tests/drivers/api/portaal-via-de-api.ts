@@ -80,10 +80,10 @@ export class GebruikHetPortaalViaDeApi extends GebruikHetPortaal {
     throw new Error(`GET /portaal/meldingen/:id: onverwacht ${antwoord.status}`);
   }
 
-  async bevestigingenBijDeBerichten(): Promise<readonly string[]> {
+  async staatBevestigingBijDeBerichten(melding: string): Promise<boolean> {
     const antwoord = await this.#vraag('/portaal/berichten');
     if (antwoord.status !== 200) throw new Error(`GET /portaal/berichten: ${antwoord.status}`);
     const berichten = (await antwoord.json()) as { melding: string; soort: string }[];
-    return berichten.filter((b) => b.soort === 'ontvangstbevestiging').map((b) => b.melding);
+    return berichten.some((b) => b.soort === 'ontvangstbevestiging' && b.melding === melding);
   }
 }

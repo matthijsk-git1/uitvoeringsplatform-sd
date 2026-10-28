@@ -1,6 +1,12 @@
 import { type ColumnType, Kysely, PostgresDialect } from 'kysely';
 import pg from 'pg';
-import { type Auditregel, BeheerTestgegevens, type Teamrol } from '../../dsl/poorten.ts';
+import {
+  type Auditregel,
+  type AuditregelOverMelding,
+  BeheerTestgegevens,
+  type Teamrol,
+  type Verdeling,
+} from '../../dsl/poorten.ts';
 import { gebruikerId, herstelRollen, voegRolToe } from '../api/aanmelden.ts';
 import {
   gebruikersnaam,
@@ -27,7 +33,9 @@ interface Schema {
     team: string;
     status: ColumnType<string, string | undefined, string>;
   };
-  audit: { actor: string; handeling: string; object_id: string; doel: string; tijdstip: Date };
+  audit: { actor: string; actortype: string; handeling: string; object_id: string; doel: string; tijdstip: Date };
+  verdeelregel: { id: string; versie: number; team: string; soort: string };
+  verdeelregel_wijk: { regel: string; versie: number; wijkcode: string; consulent: string };
   team: { id: string; naam: string };
   teamlid: { team: string; medewerker: string; rol: string };
   betrokkenheid: { melding: string; persoon: string; rol: string };
@@ -197,6 +205,63 @@ export async function deelDocumentAlsTestgegeven(gemeente: string, melding: stri
 const medewerkerId = (medewerker: string): Promise<string> =>
   gebruikerId(gemeenteVan(medewerker), gebruikersnaam(medewerker));
 
+/**
+ * Wat een scenario aan het portaalteam (het standaardteam) verandert; ruimOp haalt precies dit weer weg, ook na een
+ * fout (LES-0011). Een lidmaatschap dat er al was, zoals in de demo van pnpm lokaal, blijft staan.
+ */
+const tijdelijk = {
+  regels: [] as { gemeente: string; id: string; versie: number }[],
+  leden: [] as { gemeente: string; medewerker: string }[],
+  hulpmeldingen: [] as { gemeente: string; id: string }[],
+};
+
+async function ruimHetPortaalteamOp(): Promise<void> {
+  for (const { gemeente, id, versie } of tijdelijk.regels.splice(0)) {
+    const db = alsBeheerder(gemeente);
+    await db.deleteFrom('verdeelregel_wijk').where('regel', '=', id).where('versie', '=', versie).execute();
+    await db.deleteFrom('verdeelregel').where('id', '=', id).where('versie', '=', versie).execute();
+  }
+  for (const { gemeente, medewerker } of tijdelijk.leden.splice(0)) {
+    await alsBeheerder(gemeente)
+      .deleteFrom('teamlid')
+      .where('team', '=', STANDAARDTEAM)
+      .where('medewerker', '=', medewerker)
+      .execute();
+  }
+  for (const { gemeente, id } of tijdelijk.hulpmeldingen.splice(0)) {
+    await alsBeheerder(gemeente).deleteFrom('melding').where('id', '=', id).execute();
+  }
+}
+
+/** Lid van het portaalteam, alleen als dat nog niet zo was; alleen dan ruimt ruimOp het op. */
+async function lidVanHetPortaalteam(gemeente: string, medewerker: string, rol: Teamrol): Promise<void> {
+  const db = alsBeheerder(gemeente);
+  const bestaand = await db
+    .selectFrom('teamlid')
+    .select('rol')
+    .where('team', '=', STANDAARDTEAM)
+    .where('medewerker', '=', medewerker)
+    .executeTakeFirst();
+  if (bestaand) {
+    if (bestaand.rol !== rol) throw new Error(`${medewerker} is al ${bestaand.rol} van het portaalteam in ${gemeente}`);
+    return;
+  }
+  await db.insertInto('teamlid').values({ team: STANDAARDTEAM, medewerker, rol }).execute();
+  tijdelijk.leden.push({ gemeente, medewerker });
+}
+
+/** Open meldingen in het portaalteam die aan deze consulent zijn toegewezen: de telling van C-R02. */
+const openInHetPortaalteam = async (gemeente: string, consulent: string): Promise<number> =>
+  (
+    await alsBeheerder(gemeente)
+      .selectFrom('melding')
+      .select('id')
+      .where('team', '=', STANDAARDTEAM)
+      .where('toegewezen_aan', '=', consulent)
+      .where('status', '<>', 'afgerond')
+      .execute()
+  ).length;
+
 export class BeheerTestgegevensViaDeDatabase extends BeheerTestgegevens {
   async gemeentenBestaan(gemeenten: readonly string[]): Promise<void> {
     const bekend = omgeving('GEMEENTEN')
@@ -280,7 +345,91 @@ export class BeheerTestgegevensViaDeDatabase extends BeheerTestgegevens {
   }
 
   async ruimOp(): Promise<void> {
-    await herstelRollen();
+    try {
+      await ruimHetPortaalteamOp();
+    } finally {
+      await herstelRollen();
+    }
+  }
+
+  async auditOverMelding(gemeente: string, melding: string): Promise<readonly AuditregelOverMelding[]> {
+    const db = database(gemeentecode(gemeente));
+    const cliënten = (
+      await db
+        .selectFrom('betrokkenheid')
+        .select('persoon')
+        .where('melding', '=', melding)
+        .where('rol', '=', 'cliënt')
+        .execute()
+    ).map((r) => r.persoon);
+    const rijen = await db
+      .selectFrom('audit')
+      .select(['actor', 'actortype', 'handeling', 'doel', 'tijdstip'])
+      .where('object_id', '=', melding)
+      .execute();
+    return rijen.map((r) => ({
+      handeling: r.handeling,
+      doel: r.doel,
+      door: r.actortype === 'systeem' ? 'het systeem' : cliënten.includes(r.actor) ? 'de cliënt' : 'een ander',
+      tijdstip: r.tijdstip,
+    }));
+  }
+
+  async isToegewezen(gemeente: string, melding: string): Promise<boolean> {
+    const rij = await database(gemeentecode(gemeente))
+      .selectFrom('melding')
+      .select('toegewezen_aan')
+      .where('id', '=', melding)
+      .executeTakeFirst();
+    if (!rij) throw new Error(`${melding} bestaat niet in ${gemeente}`);
+    return rij.toegewezen_aan !== null;
+  }
+
+  async verdeelPortaalmeldingen(gemeente: string, soort: Verdeling): Promise<void> {
+    const code = gemeentecode(gemeente);
+    const db = alsBeheerder(code);
+    const bestaand = await db.selectFrom('verdeelregel').select('versie').where('team', '=', STANDAARDTEAM).execute();
+    const regel = { id: uniekId(`VR-${soort}`), versie: Math.max(0, ...bestaand.map((r) => r.versie)) + 1 };
+    await db
+      .insertInto('verdeelregel')
+      .values({ ...regel, team: STANDAARDTEAM, soort })
+      .execute();
+    tijdelijk.regels.push({ gemeente: code, ...regel });
+    // Een wijk met een synthetische consulent; een melding uit het portaal heeft geen wijkcode (GC-041).
+    if (soort === 'wijk') {
+      await db
+        .insertInto('verdeelregel_wijk')
+        .values({ regel: regel.id, versie: regel.versie, wijkcode: uniekId('W-NOORD'), consulent: uniekId('C-15') })
+        .execute();
+    }
+  }
+
+  async wordtLidVanHetPortaalteam(medewerker: string, rol: Teamrol): Promise<void> {
+    await lidVanHetPortaalteam(gemeenteVan(medewerker), await medewerkerId(medewerker), rol);
+  }
+
+  async heeftDeMinsteInHetPortaalteam(consulent: string): Promise<void> {
+    const gemeente = gemeenteVan(consulent);
+    const id = await medewerkerId(consulent);
+    const collega = uniekId('C-COLLEGA');
+    // Alleen deze twee consulenten in het team; een ander lid zou de uitkomst onbepaald maken.
+    const anderen = await alsBeheerder(gemeente)
+      .selectFrom('teamlid')
+      .select('medewerker')
+      .where('team', '=', STANDAARDTEAM)
+      .where('rol', '=', 'consulent')
+      .where('medewerker', '<>', id)
+      .execute();
+    if (anderen.length > 0) throw new Error(`Het portaalteam in ${gemeente} heeft al een andere consulent`);
+    await lidVanHetPortaalteam(gemeente, id, 'consulent');
+    await lidVanHetPortaalteam(gemeente, collega, 'consulent');
+    // De collega krijgt één open melding meer dan de consulent nu heeft, wat eerdere runs ook achterlieten.
+    const hulp = Array.from({ length: (await openInHetPortaalteam(gemeente, id)) + 1 }, (_, i) => uniekId(`HULP-${i}`));
+    await alsBeheerder(gemeente)
+      .insertInto('melding')
+      .values(hulp.map((m) => ({ id: m, meldingsdatum: '2026-11-02', team: STANDAARDTEAM, toegewezen_aan: collega })))
+      .execute();
+    tijdelijk.hulpmeldingen.push(...hulp.map((m) => ({ gemeente, id: m })));
   }
 
   async auditregels(gemeente: string, consulent: string): Promise<readonly Auditregel[]> {

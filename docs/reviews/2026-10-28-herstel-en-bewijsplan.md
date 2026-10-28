@@ -174,6 +174,14 @@ I-03 en I-23. De volgorde begint bij wat andere stappen tegenhoudt.
   PR zet Claude Code de 25 nieuwe scenario's als uitgesteld in `tests/scenarios.ts`, met als reden "plan 3.3". Anders
   faalt `controleer-scenarios.ts` en wordt `main` rood. Cucumber voert uitgestelde scenario's niet uit. In 3.3 gaan ze
   per bestand naar uitgevoerd.
+- **3.3, melden via de API: gebouwd.** De 10 scenario's van `melden-in-het-portaal.feature` zijn uitgevoerd via de
+  API-driver; de browserdriver voor het portaal volgt in de volgende PR (tot dan staan ze met reden in
+  `ALLEEN_VIA_DE_API`). Twee keuzes van Matthijs (2026-10-28):
+  - **"Vandaag":** de stap leest de dag in Nederland vlak vóór en na het melden; de meldingsdatum moet een van die
+    twee zijn. Dat is een beschreven uitzondering op "nooit de systeemklok" (`testen.md`). De uiterste datums toetst
+    de stap zelfstandig en ruim: 42 en 7 dagen later, of hoogstens vier dagen daarna, nooit in het weekend. De
+    exacte datums blijven in de golden cases.
+  - **Volgorde:** eerst via de API, dan het portaal in de browser, elk in een eigen PR.
 
 ---
 

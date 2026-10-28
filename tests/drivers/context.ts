@@ -4,14 +4,23 @@ import { randomUUID } from 'node:crypto';
 // scenario een uniek achtervoegsel, zodat scenario's elkaar niet in de weg zitten.
 
 let achtervoegsel = randomUUID().slice(0, 8);
+// Een melding die een inwoner in het portaal doet, krijgt haar ID van de API, niet uit de specificatie. De
+// driver die meldt, legt dat ID hier vast; de drivers noemen zo'n melding bij dat ID.
+const gemeld = new Set<string>();
 
 export function nieuwScenario(): void {
   achtervoegsel = randomUUID().slice(0, 8);
+  gemeld.clear();
+}
+
+export function legMeldingVast(id: string): void {
+  gemeld.add(id);
 }
 
 export const uniekId = (melding: string): string => `${melding}-${achtervoegsel}`;
-export const isVanDitScenario = (id: string): boolean => id.endsWith(`-${achtervoegsel}`);
-export const idUitSpecificatie = (id: string): string => id.slice(0, -(achtervoegsel.length + 1));
+export const isVanDitScenario = (id: string): boolean => gemeld.has(id) || id.endsWith(`-${achtervoegsel}`);
+export const idUitSpecificatie = (id: string): string =>
+  gemeld.has(id) ? id : id.slice(0, -(achtervoegsel.length + 1));
 
 /** "Fatima" -> Keycloak-gebruiker "fatima"; "Vlietdorp" -> realm en gemeente "vlietdorp". */
 export const gebruikersnaam = (consulent: string): string => consulent.toLowerCase();

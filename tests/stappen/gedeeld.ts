@@ -5,8 +5,11 @@
 export const laatste: {
   consulent?: string;
   melding?: string;
-  /** Inzien of oppakken in de werkplek, of in het portaal een melding van een inwoner bekijken. */
-  poging?: 'inzien' | 'oppakken' | 'portaal';
+  /**
+   * Inzien, oppakken of een correctie verwerken in de werkplek, of in het portaal een melding van een inwoner
+   * bekijken.
+   */
+  poging?: 'inzien' | 'oppakken' | 'corrigeren' | 'portaal';
   /** De inwoner die zich het laatst meldde, of van wie iemand de melding probeerde te bekijken. */
   inwoner?: string;
 } = {};

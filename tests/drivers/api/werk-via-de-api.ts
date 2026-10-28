@@ -1,11 +1,22 @@
 import {
+  type Taak,
+  type UitkomstAfhandelen,
   type UitkomstInzien,
   type UitkomstOppakken,
+  type UitkomstVerstrekken,
   WerkMetHetPlatform,
   type Werkvoorraadregel,
 } from '../../dsl/poorten.ts';
-import { gebruikersnaam, gemeenteVan, idUitSpecificatie, isVanDitScenario, omgeving, uniekId } from '../context.ts';
-import { token } from './aanmelden.ts';
+import {
+  gebruikersnaam,
+  gemeenteVan,
+  idUitSpecificatie,
+  isVanDitScenario,
+  legIdVast,
+  omgeving,
+  uniekId,
+} from '../context.ts';
+import { gebruikerId, token } from './aanmelden.ts';
 
 // API-driver (ADR-0016): alle HTTP-details staan hier, niet in de DSL.
 
@@ -23,9 +34,16 @@ export class WerkMetHetPlatformViaDeApi extends WerkMetHetPlatform {
     this.#consulent = consulent;
   }
 
-  async #vraag(pad: string, method = 'GET'): Promise<Response> {
+  async #vraag(pad: string, method = 'GET', body?: unknown): Promise<Response> {
     const bearer = await token(gemeenteVan(this.#consulent), gebruikersnaam(this.#consulent));
-    return fetch(new URL(pad, omgeving('API_URL')), { method, headers: { authorization: `Bearer ${bearer}` } });
+    return fetch(new URL(pad, omgeving('API_URL')), {
+      method,
+      headers: {
+        authorization: `Bearer ${bearer}`,
+        ...(body === undefined ? {} : { 'content-type': 'application/json' }),
+      },
+      ...(body === undefined ? {} : { body: JSON.stringify(body) }),
+    });
   }
 
   async werkvoorraad(peildatum: string | undefined): Promise<readonly Werkvoorraadregel[]> {
@@ -67,4 +85,86 @@ export class WerkMetHetPlatformViaDeApi extends WerkMetHetPlatform {
     if (antwoord.status !== 200) throw new Error(`GET /meldingen: ${antwoord.status}`);
     return ((await antwoord.json()) as { status: string }).status;
   }
+
+  // Het verslag (R-012, R-014, R-017). Deze meldingen deed een inwoner in het portaal; ze heten bij hun ID van de API.
+
+  async vulVerslagIn(melding: string, letters: readonly string[]): Promise<void> {
+    const pad = `/meldingen/${encodeURIComponent(melding)}/verslag`;
+    const antwoord = await this.#vraag(pad, 'PUT', { onderwerpen: letters.map((l) => onderwerp(l)) });
+    if (antwoord.status !== 200) throw new Error(`PUT ${pad}: ${antwoord.status}`);
+  }
+
+  async verstrekVerslag(melding: string): Promise<UitkomstVerstrekken> {
+    const antwoord = await this.#vraag(`/meldingen/${encodeURIComponent(melding)}/verslag/verstrekken`, 'POST');
+    if (antwoord.status === 200) {
+      const verstrekt = (await antwoord.json()) as { verslag: string; verstrektOp: string };
+      legIdVast(verstrekt.verslag);
+      return { verslag: verstrekt.verslag, verstrektOp: verstrekt.verstrektOp };
+    }
+    // 404: geen toegang (ADR-0020). 422 noemt de reden: de lege letters, of geen instemming met het portaal.
+    if (antwoord.status === 404) return { geweigerd: 'geen toegang' };
+    if (antwoord.status === 422) {
+      const { message } = (await antwoord.json()) as { message: string };
+      const leeg = /onderwerp ([a-g](?:, [a-g])*) leeg/.exec(message)?.[1];
+      if (leeg) return { geweigerd: 'leeg onderwerp', leeg: leeg.split(', ') };
+      if (message.includes('per post')) return { geweigerd: 'geen instemming' };
+    }
+    throw new Error(`POST /meldingen/:id/verslag/verstrekken: onverwacht ${antwoord.status}`);
+  }
+
+  async verwerkCorrectie(melding: string, correctie: string): Promise<UitkomstAfhandelen> {
+    return afhandeling(
+      await this.#vraag(
+        `/meldingen/${encodeURIComponent(melding)}/verslag/correcties/${encodeURIComponent(correctie)}/verwerken`,
+        'POST',
+        { onderwerpen: LETTERS.map((l) => onderwerp(l, l === 'a')) },
+      ),
+    );
+  }
+
+  async neemCorrectieNietOver(melding: string, correctie: string, uitleg: string): Promise<UitkomstAfhandelen> {
+    return afhandeling(
+      await this.#vraag(
+        `/meldingen/${encodeURIComponent(melding)}/verslag/correcties/${encodeURIComponent(correctie)}/niet-overnemen`,
+        'POST',
+        { uitleg },
+      ),
+    );
+  }
+
+  async takenBij(melding: string): Promise<readonly Taak[]> {
+    const antwoord = await this.#vraag(`/meldingen/${encodeURIComponent(melding)}`);
+    if (antwoord.status !== 200) throw new Error(`GET /meldingen/:id: ${antwoord.status}`);
+    const ik = await gebruikerId(gemeenteVan(this.#consulent), gebruikersnaam(this.#consulent));
+    const { taken } = (await antwoord.json()) as {
+      taken: {
+        soort: string;
+        correctieverzoek: string | null;
+        status: 'open' | 'afgehandeld';
+        eigenaar: string | null;
+      }[];
+    };
+    return taken.map((t) => ({
+      soort: t.soort,
+      correctieverzoek: t.correctieverzoek,
+      status: t.status,
+      vanMij: t.eigenaar === ik,
+    }));
+  }
+}
+
+const LETTERS = ['a', 'b', 'c', 'd', 'e', 'f', 'g'];
+
+/** Een synthetisch onderwerp van het verslag (testen.md); aangepast na een correctie. */
+const onderwerp = (letter: string, aangepast = false) => ({
+  letter,
+  inhoud: `Synthetisch: de uitkomst van het onderzoek voor onderwerp ${letter}${aangepast ? ', aangepast na de correctie' : ''}.`,
+  herkomst: 'gesprek',
+});
+
+/** 200 is afgehandeld; 404 (geen toegang), 409 (al afgehandeld) en 422 (invoer) zijn geweigerd (R-017). */
+async function afhandeling(antwoord: Response): Promise<UitkomstAfhandelen> {
+  if (antwoord.status === 200) return 'afgehandeld';
+  if ([404, 409, 422].includes(antwoord.status)) return 'geweigerd';
+  throw new Error(`Een correctie afhandelen: onverwacht ${antwoord.status}`);
 }

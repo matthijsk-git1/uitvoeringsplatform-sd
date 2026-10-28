@@ -14,6 +14,37 @@ export type UitkomstInzien = 'getoond' | 'geweigerd';
 
 export type UitkomstOppakken = 'opgepakt' | 'geweigerd';
 
+/** Het verstrekken van het verslag (R-014): gelukt met het ID en het tijdstip (ISO), of geweigerd met de reden. */
+export type UitkomstVerstrekken =
+  | { readonly verslag: string; readonly verstrektOp: string }
+  | { readonly geweigerd: 'leeg onderwerp'; readonly leeg: readonly string[] }
+  | { readonly geweigerd: 'geen instemming' | 'geen toegang' };
+
+export type UitkomstAfhandelen = 'afgehandeld' | 'geweigerd';
+
+/** Een taak bij een melding (ADR-0029), zoals de consulent hem ziet. */
+export interface Taak {
+  readonly soort: string;
+  readonly correctieverzoek: string | null;
+  readonly status: 'open' | 'afgehandeld';
+  /** Is de consulent die kijkt de eigenaar? */
+  readonly vanMij: boolean;
+}
+
+/** Het verslag zoals de cliënt het in het portaal leest (R-014). */
+export interface VerslagVoorDeInwoner {
+  readonly versie: number;
+  readonly verstrektOp: string;
+  /** De letters van de onderwerpen die ingevuld zijn, of niet van toepassing met een reden. */
+  readonly ingevuld: readonly string[];
+}
+
+/** Hoe een correctieverzoek is afgehandeld (R-017). */
+export interface Correctie {
+  readonly status: 'open' | 'verwerkt' | 'niet overgenomen';
+  readonly uitleg: string | null;
+}
+
 export type Teamrol = 'consulent' | 'teamleider';
 
 /** Wat een consulent of teamleider op het platform doet, via de API of via de werkplek. */
@@ -25,6 +56,13 @@ export abstract class WerkMetHetPlatform extends Ability {
   abstract pakOp(melding: string): Promise<UitkomstOppakken>;
   /** De status zoals de consulent die ziet bij het inzien van de melding. */
   abstract statusVan(melding: string): Promise<string>;
+  /** Het concept van het verslag met deze onderwerpen ingevuld (R-012); de andere blijven leeg. */
+  abstract vulVerslagIn(melding: string, letters: readonly string[]): Promise<void>;
+  abstract verstrekVerslag(melding: string): Promise<UitkomstVerstrekken>;
+  /** Verwerkt het verzoek: een nieuwe versie waarin één onderwerp is aangepast (R-017). */
+  abstract verwerkCorrectie(melding: string, correctie: string): Promise<UitkomstAfhandelen>;
+  abstract neemCorrectieNietOver(melding: string, correctie: string, uitleg: string): Promise<UitkomstAfhandelen>;
+  abstract takenBij(melding: string): Promise<readonly Taak[]>;
 }
 
 /** Wat de ontvangstbevestiging noemt (R-008); datums als JJJJ-MM-DD. */
@@ -52,6 +90,11 @@ export abstract class GebruikHetPortaal extends Ability {
   abstract bekijkEigenMelding(melding: string): Promise<UitkomstInzien>;
   /** Of de ontvangstbevestiging van deze melding bij de berichten staat (R-021). */
   abstract staatBevestigingBijDeBerichten(melding: string): Promise<boolean>;
+  /** De laatste verstrekte versie, of geweigerd: niet de cliënt, of er is niets verstrekt (R-014). */
+  abstract leesVerslag(melding: string): Promise<VerslagVoorDeInwoner | 'geweigerd'>;
+  /** Vraagt om een correctie; geeft het ID van het verzoek (R-017). */
+  abstract vraagCorrectie(melding: string, tekst: string): Promise<string>;
+  abstract correctie(melding: string, correctie: string): Promise<Correctie>;
 }
 
 /** Wie een handeling in de audittrail deed, gezien vanuit de melding. */
@@ -98,6 +141,8 @@ export abstract class BeheerTestgegevens extends Ability {
   /** Elke auditregel over een melding in de audittrail van een gemeente, ongeacht wie hem schreef. */
   abstract auditOverMelding(gemeente: string, melding: string): Promise<readonly AuditregelOverMelding[]>;
   abstract isToegewezen(gemeente: string, melding: string): Promise<boolean>;
+  /** Wijst een melding die een inwoner in het portaal deed, toe aan een consulent van dezelfde gemeente. */
+  abstract wijsGemeldeMeldingToe(melding: string, consulent: string): Promise<void>;
   /**
    * Meldingen uit het portaal (het standaardteam, ADR-0020) krijgen voor de duur van het scenario een verdeelregel
    * met een versie boven de hoogste die er al is (ADR-0027).

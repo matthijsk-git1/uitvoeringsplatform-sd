@@ -385,6 +385,16 @@ export class BeheerTestgegevensViaDeDatabase extends BeheerTestgegevens {
     return rij.toegewezen_aan !== null;
   }
 
+  async wijsGemeldeMeldingToe(melding: string, consulent: string): Promise<void> {
+    // Als beheerrol, zoals de andere testgegevens voor teams; zonder auditregel en zonder toewijzingsgeschiedenis.
+    const gewijzigd = await alsBeheerder(gemeenteVan(consulent))
+      .updateTable('melding')
+      .set({ toegewezen_aan: await medewerkerId(consulent) })
+      .where('id', '=', melding)
+      .executeTakeFirst();
+    if (gewijzigd.numUpdatedRows !== 1n) throw new Error(`${melding} bestaat niet in de gemeente van ${consulent}`);
+  }
+
   async verdeelPortaalmeldingen(gemeente: string, soort: Verdeling): Promise<void> {
     const code = gemeentecode(gemeente);
     const db = alsBeheerder(code);

@@ -196,6 +196,21 @@ I-03 en I-23. De volgorde begint bij wat andere stappen tegenhoudt.
   eigen zaken, Heuvelstad, andere gemeente); de andere bleven groen. Het Vlietdorp-scenario vangt een losse
   koppeling niet: met en zonder verdeelregel komt de melding aan niemand toegewezen bij het team. Dat toetst de
   ketentest in de database, en die faalde in dezelfde run wel. Details staan in #150.
+- **3.3, het verslag en een correctie via de API: gebouwd.** De 9 scenario's van `verslag-en-correctie.feature` zijn
+  uitgevoerd via de API-drivers. Voor de browserrun staan ze met reden in `ALLEEN_VIA_DE_API`, want de werkplek
+  heeft nog geen scherm voor het verslag. "De dag van verstrekken" vergelijkt de dag in het portaal met wat het
+  verstrekken zelf teruggeeft; daar is geen klok voor nodig.
+- **Onderscheidend vermogen van het verslag (2026-10-28), op `770d7be`:**
+  - **Run 1, vijf mutaties.** V1 geen toets op lege onderwerpen, V2 geen toets op instemming, V3 geen taak bij een
+    correctie, V4 een afgehandeld verzoek opnieuw verwerken, V5 elke inwoner leest het verslag. Uitkomst: 7 van de 9
+    rood.
+    - Om de verwachte reden: zonder instemming, alleen de cliënt, en de taak.
+    - Leeg onderwerp: rood via een 500, want de database weigert het onderwerp alsnog.
+    - Aanpassen, niet overnemen en "één keer": rood via een 500, omdat afhandelen zonder taak (V3) niet kan. V3
+      maskeerde zo V4.
+  - **Run 2, alleen V4.** Alleen "Een correctieverzoek wordt maar één keer afgehandeld" werd rood, ook via een 500
+    (de database staat geen tweede afhandeling toe). De andere acht bleven groen.
+  - **Niet gemuteerd:** de toegang van een andere consulent ("Een andere consulent …").
 
 ---
 

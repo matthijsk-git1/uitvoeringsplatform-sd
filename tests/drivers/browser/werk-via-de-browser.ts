@@ -1,8 +1,11 @@
 import { mkdirSync } from 'node:fs';
 import { type Browser, type BrowserContext, chromium, type Page } from 'playwright';
 import {
+  type Taak,
+  type UitkomstAfhandelen,
   type UitkomstInzien,
   type UitkomstOppakken,
+  type UitkomstVerstrekken,
   WerkMetHetPlatform,
   type Werkvoorraadregel,
 } from '../../dsl/poorten.ts';
@@ -12,6 +15,8 @@ import { gebruikersnaam, gemeenteVan, idUitSpecificatie, isVanDitScenario, omgev
 // Browserdriver (ADR-0006): dezelfde handelingen als de API-driver, maar via de werkplek in
 // Chromium, door de BFF heen (ADR-0018). Zoeken op rol en toegankelijke naam (testen.md); alleen
 // het inlogformulier van Keycloak gebruikt de veld-ID's van Keycloak.
+
+const GEEN_SCHERM_VOOR_HET_VERSLAG = 'De werkplek heeft nog geen scherm voor het verslag (ALLEEN_VIA_DE_API)';
 
 const TERMIJNSTATUS = /^(ruim|let op|vandaag|verstreken)\b/;
 
@@ -195,6 +200,28 @@ export class WerkMetHetPlatformViaDeBrowser extends WerkMetHetPlatform {
       .filter({ hasText: /^Status$/ })
       .locator('xpath=following-sibling::dd[1]');
     return (await status.innerText()).trim();
+  }
+
+  // Het verslag (R-012, R-014, R-017): de werkplek heeft er nog geen scherm voor. Zo'n scenario staat in
+  // ALLEEN_VIA_DE_API (tests/scenarios.ts); komt de browserrun hier toch, dan faalt hij hardop.
+  vulVerslagIn(): Promise<void> {
+    throw new Error(GEEN_SCHERM_VOOR_HET_VERSLAG);
+  }
+
+  verstrekVerslag(): Promise<UitkomstVerstrekken> {
+    throw new Error(GEEN_SCHERM_VOOR_HET_VERSLAG);
+  }
+
+  verwerkCorrectie(): Promise<UitkomstAfhandelen> {
+    throw new Error(GEEN_SCHERM_VOOR_HET_VERSLAG);
+  }
+
+  neemCorrectieNietOver(): Promise<UitkomstAfhandelen> {
+    throw new Error(GEEN_SCHERM_VOOR_HET_VERSLAG);
+  }
+
+  takenBij(): Promise<readonly Taak[]> {
+    throw new Error(GEEN_SCHERM_VOOR_HET_VERSLAG);
   }
 
   /** Opent /meldingen/:id en wacht tot de melding of de weigering er staat. */

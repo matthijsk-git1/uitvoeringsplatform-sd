@@ -1,6 +1,7 @@
 # language: nl
-# CONCEPT, opgesteld door Claude Code op 2026-10-27 (drift-check #134, punt 3). Nog niet goedgekeurd.
-# Na goedkeuring door Matthijs naar tests/specificaties/, met "Goedgekeurd door Matthijs, <datum>".
+# CONCEPT, opgesteld door Claude Code op 2026-10-27 (drift-check #134, punt 3).
+# Inhoudelijk goedgekeurd door Matthijs op 2026-10-28 (herstelplan 3.2). Hij verplaatst het naar tests/specificaties/
+# en vervangt deze drie regels door "Goedgekeurd door Matthijs, 2026-10-28". Overdragen (C-R06) bewust nog niet.
 # Bron: docs/context/wmo-melding/regels.md (R-001, R-010, R-022); ADR-0027.
 #   Voorbeeld 4 in docs/ontwerp/flows-walking-skeleton.md.
 # Kernhandeling (ADR-0006, aanvulling 2026-10-27). Eerst alleen via de API: de werkplek heeft nog geen
@@ -52,6 +53,7 @@ Functionaliteit: Herverdelen van een melding
     Als "Tara" probeert melding "M-1" te herverdelen naar "Daan" met reden "anders" zonder toelichting
     Dan wordt dat geweigerd
     En is melding "M-1" nog steeds toegewezen aan "Fatima"
+    En staat de geweigerde poging in de audittrail van gemeente "Vlietdorp"
 
   # --- Wie, en naar wie ---------------------------------------------------------------
 
@@ -62,6 +64,7 @@ Functionaliteit: Herverdelen van een melding
     Als "Tara" probeert melding "M-1" te herverdelen naar "Daan" met reden "te hoge belasting"
     Dan wordt dat geweigerd
     En is melding "M-1" nog steeds toegewezen aan "Fatima"
+    En staat de geweigerde poging in de audittrail van gemeente "Vlietdorp"
 
   # R-022: teamleider van dát team
   Scenario: Een teamleider kan een melding van een ander team niet herverdelen
@@ -79,3 +82,4 @@ Functionaliteit: Herverdelen van een melding
     Als "Fatima" probeert melding "M-1" te herverdelen naar "Daan" met reden "te hoge belasting"
     Dan wordt dat geweigerd
     En is melding "M-1" nog steeds toegewezen aan "Fatima"
+    En staat de geweigerde poging in de audittrail van gemeente "Vlietdorp"

@@ -99,10 +99,13 @@ Bron: bevestiging van Matthijs op 2026-10-28. Dit is niet zelf uitgelezen; een e
 - **Bevestigd:**
   - de branchbescherming staat aan voor `main`;
   - alle zeven CI-jobs zijn verplicht voordat er gemerged kan worden;
-  - die verplichting geldt ook voor zijn beheerdersaccount: er is geen bypass.
-- **Niet bevestigd:** of een PR-branch bij moet zijn met `main`. `review-week-4.md:114-115` (2026-10-20) registreert
-  dat wel, en de volgorde van #116 en #115 hierboven past daarbij. Dit blijft een onbekend punt; het blokkeert
-  fase 2 niet.
+  - die verplichting geldt ook voor zijn beheerdersaccount: er is geen bypass;
+  - een PR-branch moet bijgewerkt zijn met `main` voordat er gemerged kan worden. Dat is een aanvullende
+    bevestiging van dezelfde dag. `review-week-4.md:114-115` (2026-10-20) registreerde het al, en de volgorde
+    van #116 en #115 hierboven past erbij.
+
+Daarmee zijn alle drie de instellingen bevestigd door Matthijs. Ze zijn niet zelf uitgelezen en niet in de
+praktijk getest.
 
 Wat ik zelf uitlas, staat erboven en verandert niet: `protected: true`, en 20 PR's met de zeven groene checks.
 Samen met de bevestiging is de vraag "kan er gemerged worden zonder de zeven groene jobs?" beantwoord met nee,
@@ -127,7 +130,7 @@ ook voor de beheerder.
 - **Lokaal niet uitvoerbaar:** `geheimen`, `sast`, `kwetsbaarheden`, `images` en `cluster`. Ze zijn groen in
   CI op deze SHA, maar door de blokkades hierboven lokaal niet onafhankelijk bevestigd.
 - **Branchbescherming:** in de steekproef heeft elke gemergde PR de zeven groene checks (zelf uitgelezen). Dat
-  ze verplicht zijn, ook voor het beheerdersaccount, staat vast door de bevestiging van Matthijs op 2026-10-28.
-  Open: of een PR-branch bij moet zijn met `main`.
+  ze verplicht zijn, ook voor het beheerdersaccount, en dat een PR-branch bij moet zijn met `main`, berust op de
+  bevestiging van Matthijs op 2026-10-28. Over deze instellingen staat geen punt meer open.
 - **Nieuwe bevindingen voor de audit:** geen. T-07 staat nog: de zwakte bestaat, alleen deed hij zich op deze SHA
   niet voor.

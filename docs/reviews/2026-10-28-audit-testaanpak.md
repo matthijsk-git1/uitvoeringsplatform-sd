@@ -511,7 +511,7 @@ Deze komen uit de vergelijking in §I. De rijen van §I staan steeds tussen haak
   - Claude Code maakt een controle die de index vergelijkt met de statusregel van elk ADR.
   - Matthijs stelt de status van de flows vast (zie T-25 en I-03).
 
-### T-18 · Branchbescherming: verplichte checks bevestigd, bijwerken met `main` nog onbekend · P3 (was P1) · K (I-18)
+### T-18 · Branchbescherming: de drie instellingen bevestigd door Matthijs · P3 (was P1) · K (I-18)
 
 - **Observatie [F]:**
   - `review-week-4.md:114-115` (2026-10-20): `main` heeft een ruleset. Een pull request is verplicht, alle
@@ -537,20 +537,24 @@ Deze komen uit de vergelijking in §I. De rijen van §I staan steeds tussen haak
   - **Bevestigd door Matthijs** (bron: bevestiging van Matthijs op 2026-10-28):
     - de branchbescherming staat aan voor `main`;
     - alle zeven CI-jobs zijn verplicht voordat er gemerged kan worden;
-    - die verplichting geldt ook voor zijn beheerdersaccount, dus er is geen bypass.
+    - die verplichting geldt ook voor zijn beheerdersaccount, dus er is geen bypass;
+    - een PR-branch moet bijgewerkt zijn met `main` voordat er gemerged kan worden (aanvullende bevestiging, ook
+      op 2026-10-28).
   - **Zelf uitgelezen uit GitHub, alleen lezend:**
     - `protected: true` voor `main` (branchlijst);
     - een steekproef van 20 gemergde PR's (#121 t/m #140), elk met precies de zeven checks en alle met
       conclusie `success` (`2026-10-28-uitvoerronde.md`).
     - De instellingen van de ruleset zelf heb ik niet kunnen uitlezen.
-  - **Geregistreerd, niet opnieuw bevestigd:** of een PR-branch bij moet zijn met `main`. `review-week-4.md:114-115`
-    (2026-10-20) zegt ja, en de volgorde van #116 en #115 past daarbij (uitvoerverslag). Matthijs heeft het op
-    2026-10-28 niet bevestigd. Dit blijft een **onbekend punt** [?]. Het blokkeert fase 2 niet.
+  - **Eerder geregistreerd:** `review-week-4.md:114-115` (2026-10-20) noemde het bijwerken met `main` al. De
+    volgorde van #116 en #115 in het uitvoerverslag past daarbij. Dat is een aanwijzing, geen test van de
+    instelling.
   
-  **Status:** de verplichte checks en hun gelding voor het beheerdersaccount zijn bevestigd. Het foutscenario
-  "een bypass maakt verplicht vrijblijvend" is daarmee uitgesloten. De andere twee blijven bestaan, en daar
-  helpt stap 4.8: een hernoemde of toegevoegde job, en het onbekende punt over bijwerken. De prioriteit van
-  het restant is P3.
+  **Status:** alle drie de instellingen zijn bevestigd door Matthijs: de zeven verplichte jobs, de gelding voor
+  het beheerdersaccount, en het bijwerken met `main`. Er staat geen open punt meer over deze instellingen. Ze
+  zijn niet zelf uitgelezen en niet in de praktijk getest, bijvoorbeeld met een PR die rood is of achterloopt.
+  Het foutscenario "een bypass maakt verplicht vrijblijvend" is uitgesloten volgens die bevestiging. Wat blijft,
+  is een hernoemde of toegevoegde job waar de ruleset niet op wacht; daarvoor is stap 4.8. De prioriteit van het
+  restant is P3.
 
 ### T-19 · Variatie zonder gemeentecode: niet bewaakt en in de demo niet te zien · P2 · K (I-06)
 
@@ -794,8 +798,8 @@ Een fout in stap 2 of 3 rapporteer ik met de uitvoer en de log, zonder opnieuw t
 **Onbekend:**
 
 - **Branchbescherming:** de zeven verplichte checks, ook voor het beheerdersaccount, zijn bevestigd (bevestiging van Matthijs op 2026-10-28,
-  T-18). Nog onbekend: of een PR-branch bij moet zijn met `main`, en of een goedkeuring verplicht is. Bij één
-  account kan dat laatste niet zinvol [A].
+  T-18). Ook bevestigd: een PR-branch moet bijgewerkt zijn met `main`. Niet uitgevraagd: of een goedkeuring
+  verplicht is; bij één account kan dat niet zinvol [A].
 - De werkelijke runtijden en hoe vaak tests flaky zijn, buiten wat `review-week-5.md` zelf meldt.
 
 **Aanvulling 2026-10-28, ook gelezen:**
@@ -873,7 +877,7 @@ Een fout in stap 2 of 3 rapporteer ik met de uitvoer en de log, zonder opnieuw t
 
 | ID | Bron en strekking (eigen woorden) | Status | Toepasselijk nu | Aangetroffen implementatie | Bewijs (aanwezig / uitgevoerd) | Afwijking of onbekend | Actie en eigenaar | Afgerond als |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| I-18 | PP, Definition of Done per pull request: alle tests groen, ook de negatieve, en gereviewd door Matthijs met het plan of de reden in de beschrijving. BD, AI Development Control Model: een release gaat via de pipeline en met vier ogen; [P] | Besluit: de ruleset, vastgelegd in `review-week-4.md:114-115` (2026-10-20). **Bevestigd** (bevestiging van Matthijs op 2026-10-28): de bescherming staat aan voor `main`; alle zeven jobs zijn verplicht; dat geldt ook voor het beheerdersaccount | Ja | Een PR is verplicht en de zeven jobs zijn verplicht, ook voor de beheerder (bevestigd). Bijwerken met `main`: geregistreerd op 2026-10-20, niet opnieuw bevestigd | Bevestigd door M: de drie punten hiernaast. Zelf uitgelezen: `protected: true`, en 20 gemergde PR's met de zeven groene checks (`2026-10-28-uitvoerronde.md`). De ruleset zelf is niet uitgelezen | Open [?]: of een PR-branch bij moet zijn met `main` (blokkeert niets). Vier ogen kan niet met één persoon en één account [A]; de solo-goedkeuring staat bij T-16 | CC: een controle die de jobnamen in `ci.yml` vergelijkt met de zeven bevestigde jobs (stap 4.8). M: alleen nog het punt over bijwerken bevestigen | Zeven verplichte checks en geen bypass: **afgerond** (bevestiging van Matthijs op 2026-10-28). Bijwerken met `main`: bevestigd of bewust open gelaten, met datum |
+| I-18 | PP, Definition of Done per pull request: alle tests groen, ook de negatieve, en gereviewd door Matthijs met het plan of de reden in de beschrijving. BD, AI Development Control Model: een release gaat via de pipeline en met vier ogen; [P] | Besluit: de ruleset, vastgelegd in `review-week-4.md:114-115` (2026-10-20). **Bevestigd** (bevestiging van Matthijs op 2026-10-28): de bescherming staat aan voor `main`; alle zeven jobs zijn verplicht; dat geldt ook voor het beheerdersaccount; een PR-branch moet bijgewerkt zijn met `main` | Ja | Een PR is verplicht, de zeven jobs zijn verplicht, ook voor de beheerder, en de branch moet bij zijn met `main` (alles volgens de bevestiging) | Bevestigd door M: de vier punten hiernaast. Zelf uitgelezen: `protected: true`, en 20 gemergde PR's met de zeven groene checks (`2026-10-28-uitvoerronde.md`). De ruleset zelf is niet uitgelezen; de instellingen zijn niet in de praktijk getest | Geen open punt over deze instellingen. Vier ogen kan niet met één persoon en één account [A]; de solo-goedkeuring staat bij T-16 | CC: een controle die de jobnamen in `ci.yml` vergelijkt met de zeven bevestigde jobs (stap 4.8) | **Afgerond** voor de instellingen (bevestiging van Matthijs op 2026-10-28). Het restant, een hernoemde job, wordt afgevangen in 4.8 |
 | I-19 | PP, Definition of Done en controles (gefaseerde tabel): format, lint, typecheck en unittests en de secrets- en dependencyscan vanaf week 1; SAST, acceptatietests via API en browser en de toegankelijkheidscheck vanaf week 2; negatieve autorisatietests vanaf week 3; containerscan, SBOM en ondertekening vanaf week 4; policy as code in het cluster na week 4 | PP: voornemen; per onderdeel een ADR (0008, 0017, 0022, 0023) | Ja | Alles aanwezig: `alles.sh`, gitleaks, Trivy, `pnpm audit`, Semgrep, Cucumber via twee drivers, axe, images met SBOM en cosign, de policy-controller | Uitgevoerd: CI-run 40593673673 groen op `54a21c8` | De index noemt ADR-0023 "voorgesteld", het bestand "besloten" (T-17); de kennisgevercontrole kan stil wegvallen (T-07) | CC: de index gelijkzetten (het besluit staat in `0e09807`) en de afwijking bewaken; T-07 | Index en bestanden gelijk, bewaakt door een controle; T-07 opgelost |
 | I-20 | PP, Weekplan, week 4: back-up en herstel van één gemeentedatabase oefenen; de omgeving weggooien, opnieuw opbouwen uit de repository en de tijd noteren | PP: voornemen; uitgevoerd en vastgelegd (ADR-0021, LES-0009, LES-0010) | Ja | `oefen-herstel.sh`; `cluster:op` met rooktest en doeltijd | Uitgevoerd in CI; tijden in `review-week-4.md:18,144` en `review-week-5.md` (punt 13) | Het volume van de objectopslag zit niet in de back-up (`review-week-5.md`, punt G, bewust later) | Geen nieuwe | n.v.t. |
 | I-21 | PP, Repositorystructuur en eerste CLAUDE.md: alleen synthetische gegevens en officiële test-BSN's. BD, testdata van kwaliteit: voor BSN's de officieel uitgegeven testnummers; [P] | Later gewijzigd: [Q] V11, synthetische nummers die de elfproef niet halen, tot de test-BSN's in het bronregister staan (`testhulp/bsn.testhulp.ts:3-5`) | Ja | Synthetische nummers; geen elfproef in de validatie (`personen/domain/koppelen.ts:8-13`) | Aanwezig | Een bron voor de test-BSN's ontbreekt; de elfproef wordt niet getoetst | M: een B-bron voor de officiële test-BSN's (niet blokkerend) | De bron staat in het bronregister en de testhulp gebruikt de officiële nummers, of de [Q] blijft met een reden |
@@ -904,7 +908,8 @@ Een fout in stap 2 of 3 rapporteer ik met de uitvoer en de log, zonder opnieuw t
   - Of een portaalmelding een wijkcode krijgt (I-05).
   - Wat melden doet buiten de feestdagentabel, alleen als de tabel niet op tijd is uitgebreid (I-12).
 - **Vastgelegd en inmiddels bevestigd:** de verplichte checks van de branchbescherming, ook voor de beheerder
-  (I-18, bevestiging van Matthijs op 2026-10-28). Open: of de branch bij moet zijn met `main`.
+  (I-18, bevestiging van Matthijs op 2026-10-28), en het bijwerken van een PR-branch met `main` (aanvullende
+  bevestiging, dezelfde dag). Niet zelf uitgelezen of getest.
 - **Ontbrekende registratie, geen ontbrekende uitvoering:**
   - De cases met een leeg "Opgesteld door" (I-02). Git en de hook wijzen op een mens, maar bewijzen het niet.
   - Het ontbreken van quarantaine (I-14) is geen tekort: de regel in `testen.md` kiest anders.

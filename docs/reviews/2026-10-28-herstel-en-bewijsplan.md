@@ -90,18 +90,16 @@ Streefdatum 2026-10-30. Bevindingen T-18 en T-07; rijen I-18 en I-19.
   - `controles` en `omgeving` zijn lokaal groen op `e5919531`, met dezelfde uitkomst als CI;
   - `geheimen`, `sast`, `kwetsbaarheden`, `images` en `cluster` zijn lokaal niet uitvoerbaar door de cloudproxy;
     voor die jobs geldt de bestaande CI.
-- **1.3: afgerond voor de verplichte checks, open voor één punt.** De bron is een bevestiging van Matthijs op
-  2026-10-28, geen export van de ruleset:
+- **1.3: afgerond.** De bron is een bevestiging van Matthijs op 2026-10-28, in twee delen op dezelfde dag. Er is
+  geen export van de ruleset; de instellingen zijn niet zelf uitgelezen en niet in de praktijk getest.
   - de branchbescherming staat aan voor `main`;
   - alle zeven CI-jobs zijn verplicht voordat er gemerged kan worden;
-  - dat geldt ook voor zijn beheerdersaccount.
-  
-  Niet bevestigd: of een PR-branch bij moet zijn met `main`. Dat blijft een onbekend punt en blokkeert fase 2
-  niet.
+  - dat geldt ook voor zijn beheerdersaccount;
+  - een PR-branch moet bijgewerkt zijn met `main` voordat er gemerged kan worden.
 - **1.4: afgerond.** Zelf uitgelezen, los van de bevestiging: 20 gemergde PR's, elk met de zeven groene checks.
   Een uitgebreidere historische controle is niet nodig (Matthijs, 2026-10-28).
-- **1.5: niet nodig voor de bevestigde punten.** Er is geen bypass en de lijst is gelijk aan de zeven jobs. Alleen
-  als het punt over bijwerken met `main` een gat blijkt, is er nog een besluit nodig.
+- **1.5: niet nodig.** Volgens de bevestiging is er geen bypass, is de lijst gelijk aan de zeven jobs en moet de
+  branch bij zijn met `main`. Er is dus geen gat om te dichten.
 
 ---
 
@@ -188,7 +186,7 @@ Echte besluiten en beoordelingen. Wat uitvoering is van een bestaand uitgangspun
 
 | # | Wat | Waarom het bij M ligt | Stap | Houdt tegen |
 | --- | --- | --- | --- | --- |
-| B-1 | De ruleset vastleggen; de bypass weg of met reden. **Grotendeels afgerond** (bevestiging van Matthijs op 2026-10-28): de zeven jobs zijn verplicht, ook voor het beheerdersaccount. Open: of een PR-branch bij moet zijn met `main` | Een instelling buiten de repository | 1.3, 1.5 | niets meer (4.8 kan met de zeven bevestigde jobs) |
+| B-1 | De ruleset vastleggen; de bypass weg of met reden. **Afgerond** (bevestiging van Matthijs op 2026-10-28): de zeven jobs zijn verplicht, ook voor het beheerdersaccount, en een PR-branch moet bijgewerkt zijn met `main` | Een instelling buiten de repository | 1.3, 1.5 | niets meer (4.8 kan met de zeven bevestigde jobs) |
 | B-2 | Krijgt een portaalmelding een wijkcode? | Nieuw productgedrag | 2.2 | alleen de uitbreiding van 2.1 |
 | B-3 | Verdeelregels in de demo | Wat de demo laat zien | 2.3 | — |
 | B-4 | De flows vaststellen; de plek van de lo-fi schermen | Goedkeuring van een voorstel | 3.1 | 3.2 |
@@ -206,12 +204,12 @@ geen nieuw besluit.
 
 ## Checklist
 
-- [ ] Fase 1 (zie Stand van fase 1):
+- [x] Fase 1 (zie Stand van fase 1):
   - [x] 1.1, met de blokkades van de cloudproxy; daarvoor geldt de bestaande CI
   - [x] 1.2
-  - [x] 1.3 voor de verplichte checks en de beheerder; open: bijwerken met `main`
+  - [x] 1.3, volgens de bevestiging van Matthijs op 2026-10-28 (niet zelf uitgelezen of getest)
   - [x] 1.4
-  - [x] 1.5 niet nodig voor de bevestigde punten
+  - [x] 1.5 niet nodig
 - [ ] Fase 2: 2.1 · 2.2 · 2.3 · 2.4
 - [ ] Fase 3: 3.1 · 3.2 · 3.3 · 3.4 · 3.5 · 3.6 · 3.7 · 3.8 · 3.9
 - [ ] Fase 4: 4.1 · 4.2 · 4.3 · 4.4 · 4.5 · 4.6 · 4.7 · 4.8 · 4.9 · 4.10

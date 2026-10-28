@@ -118,12 +118,13 @@ standaardteam, en opruimen in `afterAll`.
   gedrag `wijk onbekend` met een signaal. Zijn inbreng voor later: de BRP kent geen los wijkgegeven, dus een postcode is
   een bruikbaarder basis. Zie `besluiten-briefing-c.md`, punt 13.
 - **2.3: besloten (Matthijs, 2026-10-28).** De demo van `pnpm lokaal` krijgt per gemeente een teamleider en een
-  verdeelregel op het standaardteam; het cluster niet. Zie `besluiten-briefing-c.md`, punt 14. De uitvoering is een
-  eigen PR.
+  verdeelregel op het standaardteam; het cluster niet. Zie `besluiten-briefing-c.md`, punt 14. Uitgevoerd in
+  `scripts/lokaal.sh` (`91687e4`); het bewijs staat in `2026-10-28-ketentest-verdelen.md`, onder "Aanvulling: de demo".
 - **2.4: afgerond (#145).** Twee conceptscenario's in `melden-in-het-portaal.feature`, voor Heuvelstad op caseload en
   voor Vlietdorp op wijk. Matthijs beoordeelt ze in 3.2. Het Vlietdorp-scenario noemt als [Q] dat het signaal lezen
   nog niet gebouwd is.
-- **Wat CC in fase 2 kan doen, is af.** Wat overblijft, is van Matthijs: 2.2 (de wijkcode) en 2.3 (de demo, T-26).
+- **Fase 2 is af (2026-10-28).** 2.1 en 2.4 door CC, 2.2 en 2.3 besloten door Matthijs; 2.3 is ook uitgevoerd. Open voor
+  later: de herkomst van de wijkcode (punt 13 van `besluiten-briefing-c.md`) en het signaal lezen (ADR-0027).
 
 | Stap | Eigenaar | Wat | Afgerond als |
 | --- | --- | --- | --- |
@@ -224,10 +225,10 @@ geen nieuw besluit.
   - [x] 1.3, volgens de bevestiging van Matthijs op 2026-10-28 (niet zelf uitgelezen of getest)
   - [x] 1.4
   - [x] 1.5 niet nodig
-- [ ] Fase 2:
+- [x] Fase 2:
   - [x] 2.1 de ketentest, voor beide gemeenten
   - [x] 2.2 de wijkcode van een portaalmelding: besloten, nu niet (M, 2026-10-28)
-  - [ ] 2.3 de demo: besloten (M, 2026-10-28); de uitvoering in `scripts/lokaal.sh` volgt
+  - [x] 2.3 de demo: besloten (M, 2026-10-28) en uitgevoerd in `scripts/lokaal.sh` (`91687e4`)
   - [x] 2.4 het conceptscenario (#145)
 - [ ] Fase 3: 3.1 · 3.2 · 3.3 · 3.4 · 3.5 · 3.6 · 3.7 · 3.8 · 3.9
 - [ ] Fase 4: 4.1 · 4.2 · 4.3 · 4.4 · 4.5 · 4.6 · 4.7 · 4.8 · 4.9 · 4.10

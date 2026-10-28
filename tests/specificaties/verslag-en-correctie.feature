@@ -1,6 +1,5 @@
 # language: nl
-# CONCEPT, opgesteld door Claude Code op 2026-10-27 (drift-check #134, punt 3). Nog niet goedgekeurd.
-# Na goedkeuring door Matthijs naar tests/specificaties/, met "Goedgekeurd door Matthijs, <datum>".
+# Goedgekeurd door Matthijs, 2026-10-28. Alleen door een mens te wijzigen.
 # Bron: docs/context/wmo-melding/regels.md (R-012, R-014, R-017); ADR-0028, ADR-0029.
 #   Voorbeeld 6 in docs/ontwerp/flows-walking-skeleton.md.
 # Kernhandeling (ADR-0006, aanvulling 2026-10-27). Eerst alleen via de API: de werkplek heeft nog geen
@@ -35,6 +34,17 @@ Functionaliteit: Het verslag van het onderzoek en een correctie
     Als "Fatima" probeert het verslag te verstrekken
     Dan wordt dat geweigerd, met de letter van het lege onderwerp
     En kan "Sam" geen verslag lezen in het portaal
+
+  # R-014; Awb art. 2:8 (B-007): elektronisch alleen als de cliënt uitdrukkelijk heeft ingestemd. Verstrekken per
+  # post bestaat nog niet. Geen golden case. Toegevoegd op verzoek van Matthijs, 2026-10-28. Noor stemt nooit in
+  # (LES-0011).
+  Scenario: Zonder instemming met berichten via het portaal wordt het verslag niet verstrekt
+    Gegeven "Noor" heeft zich gemeld zonder in te stemmen met berichten via het portaal
+    En de melding van "Noor" is toegewezen aan "Fatima"
+    En "Fatima" heeft alle zeven onderwerpen van het verslag bij de melding van "Noor" ingevuld
+    Als "Fatima" probeert het verslag bij de melding van "Noor" te verstrekken
+    Dan wordt dat geweigerd, omdat "Noor" niet heeft ingestemd met berichten via het portaal
+    En kan "Noor" geen verslag lezen in het portaal
 
   # R-014: in het portaal ziet alleen de cliënt het verslag
   Scenario: Alleen de cliënt leest het verslag

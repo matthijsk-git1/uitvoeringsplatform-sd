@@ -1,6 +1,5 @@
 # language: nl
-# CONCEPT, opgesteld door Claude Code op 2026-10-27 (drift-check #134, punt 3). Nog niet goedgekeurd.
-# Na goedkeuring door Matthijs naar tests/specificaties/, met "Goedgekeurd door Matthijs, <datum>".
+# Goedgekeurd door Matthijs, 2026-10-28. Alleen door een mens te wijzigen.
 # Bron: docs/context/wmo-melding/regels.md (R-001, R-007, R-008, R-021; R-VB1 in besluiten-briefing-b.md);
 #   ADR-0026. Voorbeelden 11, 13, 14 en 15 in docs/ontwerp/flows-walking-skeleton.md.
 # Kernhandeling (ADR-0006, aanvulling 2026-10-27): via de API en via het portaal in de browser.
@@ -21,14 +20,14 @@ Functionaliteit: Melden in het portaal
 
   # --- De ontvangstbevestiging -----------------------------------------------------
 
-  # R-001, R-008, R-VB1; het einde van het onderzoek en van de plangelegenheid schuift van zaterdag
-  # naar maandag (GC-002, GC-028). [Q] De API heeft geen testklok: zie de README bij dit concept.
+  # R-001, R-008, R-VB1. Zonder vaste datum: de API leest de echte klok (ADR-0015). Keuze B uit de README,
+  # Matthijs 2026-10-28. De vaste datums, ook het doorschuiven van zaterdag naar maandag, staan in de golden
+  # cases (GC-001 t/m GC-003, GC-027 t/m GC-032) en de unittests.
   Scenario: De bevestiging noemt de uiterste datums en de cliëntondersteuning
-    Gegeven het is zaterdag 7 november 2026
     Als "Sam" zich meldt voor zichzelf
-    Dan noemt de ontvangstbevestiging 7 november 2026 als meldingsdatum
-    En noemt de bevestiging 21 december 2026 als uiterste datum van het onderzoek
-    En noemt de bevestiging dat een persoonlijk plan in elk geval tot en met 16 november 2026 kan
+    Dan noemt de ontvangstbevestiging vandaag als meldingsdatum
+    En noemt de bevestiging de uiterste datum van het onderzoek bij die meldingsdatum
+    En noemt de bevestiging tot wanneer een persoonlijk plan in elk geval kan
     En noemt de bevestiging de gratis cliëntondersteuning, ook voor de mantelzorger
 
   # R-021, R-VB1; Awb art. 2:8: een bericht in het portaal alleen met instemming (GC-051)
@@ -76,16 +75,15 @@ Functionaliteit: Melden in het portaal
     Dan staat de melding in de werkvoorraad van "Iris"
     En staat in de audittrail van gemeente "Heuvelstad" dat het systeem de melding heeft toegewezen, met doel "werk verdelen"
 
-  # R-009, C-R01 en C-R03 (GC-041), ADR-0027. Een melding uit het portaal heeft nog geen wijkcode; hoe die ontstaat,
-  # is niet besloten (herstelplan 2.2). [Q] Het signaal lezen is nog niet gebouwd (ADR-0027); tot dan uitstellen of
-  # alleen de teamwerkvoorraad toetsen.
+  # R-009, C-R01 en C-R03 (GC-041), ADR-0027. Een melding uit het portaal heeft nog geen wijkcode (herstelplan 2.2:
+  # nu niet). Het signaal "wijk onbekend" wordt geschreven, maar lezen is nog niet gebouwd; de ketentest toetst het
+  # in de database. Een scenario voor het signaal volgt als het lezen gebouwd is (Matthijs, 2026-10-28).
   Scenario: In Vlietdorp komt een melding zonder bekende wijk bij het team, niet bij een consulent
     Gegeven meldingen uit het portaal in gemeente "Vlietdorp" worden verdeeld op wijk
     En "Tara" is teamleider van het team dat die meldingen krijgt
     Als "Sam" zich meldt voor zichzelf
     Dan is de melding aan niemand toegewezen
     En ziet "Tara" de melding in de teamwerkvoorraad
-    En krijgen de teamleiders van dat team een signaal dat de wijk onbekend is
 
   # --- Weigeren ---------------------------------------------------------------------
 

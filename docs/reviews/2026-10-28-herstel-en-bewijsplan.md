@@ -158,6 +158,22 @@ I-03 en I-23. De volgorde begint bij wat andere stappen tegenhoudt.
   schermen komen in de repository: `docs/ontwerp/lofi/`, overgenomen uit het canvas, met de herkomst in
   `lofi-walking-skeleton.md`. Voor 3.2 betekent dit: de concept-specificaties voor melden, verslag en correctie, en
   herverdelen bouwen op besloten stappen (1, 3 en 5).
+- **3.2: afgerond (Matthijs, 2026-10-28).** Goedgekeurd en door hem verplaatst (`af9a227`). Per bestand doorgelopen met
+  Claude Code. De keuzes:
+  - de testklok: B. Het eerste melden-scenario meldt vandaag; de vaste datums blijven in de golden cases en de
+    unittests. A (een testklok in de API, met ADR) pas als een scenario echt een vaste dag nodig heeft;
+  - melden, Vlietdorp op wijk: de regel over het signaal eruit, want lezen is niet gebouwd. Het scenario toetst
+    "aan niemand toegewezen" en de teamwerkvoorraad van Tara;
+  - melden: geen scenario voor melden namens een ander of een onbekend BSN (dat staat in de integratietests);
+  - verslag en correctie: een scenario erbij. Zonder instemming met het portaal wordt het verslag niet verstrekt
+    (R-014, Awb art. 2:8), met Noor;
+  - herverdelen: bij elke weigering ook de auditregel (R-010); overdragen (C-R06) nu niet.
+
+  Matthijs verplaatst de drie bestanden naar `tests/specificaties/` en zet de kopregel "Goedgekeurd door Matthijs,
+  2026-10-28" (het pad is alleen-lezen voor Claude Code). Dat gebeurt op dezelfde branch als deze stand. In dezelfde
+  PR zet Claude Code de 25 nieuwe scenario's als uitgesteld in `tests/scenarios.ts`, met als reden "plan 3.3". Anders
+  faalt `controleer-scenarios.ts` en wordt `main` rood. Cucumber voert uitgestelde scenario's niet uit. In 3.3 gaan ze
+  per bestand naar uitgevoerd.
 
 ---
 
@@ -239,7 +255,8 @@ geen nieuw besluit.
   - [x] 2.4 het conceptscenario (#145)
 - [ ] Fase 3:
   - [x] 3.1 de flows: stap 1 t/m 7 besloten, stap 8 t/m 10 voorstel; de schermen in `docs/ontwerp/lofi/` (M, 2026-10-28)
-  - [ ] 3.2 · 3.3 · 3.4 · 3.5 · 3.6 · 3.7 · 3.8 · 3.9
+  - [x] 3.2 drie specificaties goedgekeurd en verplaatst (M, 2026-10-28); 25 scenario's uitgesteld tot 3.3
+  - [ ] 3.3 · 3.4 · 3.5 · 3.6 · 3.7 · 3.8 · 3.9
 - [ ] Fase 4: 4.1 · 4.2 · 4.3 · 4.4 · 4.5 · 4.6 · 4.7 · 4.8 · 4.9 · 4.10
 - [ ] Fase 5: 5.1 t/m 5.10
 

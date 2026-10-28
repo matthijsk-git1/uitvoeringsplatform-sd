@@ -1,0 +1,41 @@
+import { Interaction, Question } from '@serenity-js/core';
+import { BeheerTestgegevens, type Taak, WerkMetHetPlatform } from './poorten.ts';
+import { legPogingVast } from './werkvoorraad.ts';
+
+// Taken en vragen voor herverdelen door de teamleider (R-010, R-022; ADR-0027), in domeintaal (screenplay). Geen
+// HTTP- of browserdetails (.claude/rules/testen.md).
+
+export const HerverdeelMelding = (melding: string, naar: string, reden: string) =>
+  Interaction.where(`#actor herverdeelt ${melding} naar ${naar} met reden ${reden}`, async (actor) => {
+    const uitkomst = await WerkMetHetPlatform.as(actor).herverdeel(melding, naar, reden, null);
+    if (uitkomst !== 'herverdeeld') throw new Error(`${melding} kon niet worden herverdeeld`);
+  });
+
+/** Een poging die kan worden geweigerd; zonder reden of toelichting is null. */
+export const ProbeerTeHerverdelen = (
+  melding: string,
+  naar: string,
+  reden: string | null,
+  toelichting: string | null = null,
+) =>
+  Interaction.where(`#actor probeert ${melding} te herverdelen naar ${naar}`, async (actor) => {
+    const uitkomst = await WerkMetHetPlatform.as(actor).herverdeel(melding, naar, reden, toelichting);
+    legPogingVast(actor, uitkomst === 'geweigerd' ? 'geweigerd' : 'getoond');
+  });
+
+/** Of de melding aan de consulent is toegewezen, buiten de gebruiker om. */
+export const IsToegewezenAan = (melding: string, consulent: string) =>
+  Question.about(`of ${melding} is toegewezen aan ${consulent}`, (actor) =>
+    BeheerTestgegevens.as(actor).isToegewezenAan(melding, consulent),
+  );
+
+/** De taak voor de overdracht van de melding, zoals de consulent die ziet (ADR-0029). */
+export const TaakVoorDeOverdracht = (melding: string) =>
+  Question.about(
+    `de taak voor de overdracht van ${melding}`,
+    async (actor): Promise<Omit<Taak, 'correctieverzoek'>> => {
+      const taak = (await WerkMetHetPlatform.as(actor).takenBij(melding)).find((t) => t.soort === 'overdracht');
+      if (!taak) throw new Error(`Geen taak voor de overdracht van ${melding}`);
+      return { soort: taak.soort, status: taak.status, vanMij: taak.vanMij };
+    },
+  );

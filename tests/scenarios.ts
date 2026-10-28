@@ -48,20 +48,16 @@ export const UITGEVOERD: readonly string[] = [
   'De consulent neemt de correctie niet over en de inwoner leest waarom',
   'Een correctieverzoek wordt maar één keer afgehandeld',
   'Een andere consulent kan een correctie op een melding van een collega niet afhandelen',
+  // herverdelen.feature (herstelplan 3.3)
+  'Een teamleider herverdeelt een melding met een reden',
+  'Herverdelen zonder reden kan niet',
+  'Met de reden "anders" is een toelichting nodig',
+  'Herverdelen naar een consulent buiten het team kan niet',
+  'Een teamleider kan een melding van een ander team niet herverdelen',
+  'Een consulent kan een melding niet herverdelen',
 ];
 
-// Goedgekeurd op 2026-10-28 (herstelplan 3.2); de DSL, drivers en stappen volgen per bestand in 3.3.
-const PLAN_3_3 = 'goedgekeurd, nog niet gebouwd: herstelplan 3.3';
-
-export const UITGESTELD: Readonly<Record<string, string>> = {
-  // herverdelen.feature
-  'Een teamleider herverdeelt een melding met een reden': PLAN_3_3,
-  'Herverdelen zonder reden kan niet': PLAN_3_3,
-  'Met de reden "anders" is een toelichting nodig': PLAN_3_3,
-  'Herverdelen naar een consulent buiten het team kan niet': PLAN_3_3,
-  'Een teamleider kan een melding van een ander team niet herverdelen': PLAN_3_3,
-  'Een consulent kan een melding niet herverdelen': PLAN_3_3,
-};
+export const UITGESTELD: Readonly<Record<string, string>> = {};
 
 /**
  * Uitgevoerde scenario's die de browserrun (DRIVER=browser) overslaat, elk met een reden. Ze
@@ -99,4 +95,11 @@ export const ALLEEN_VIA_DE_API: Readonly<Record<string, string>> = {
   'De consulent neemt de correctie niet over en de inwoner leest waarom': VERSLAG_ZONDER_SCHERM,
   'Een correctieverzoek wordt maar één keer afgehandeld': VERSLAG_ZONDER_SCHERM,
   'Een andere consulent kan een correctie op een melding van een collega niet afhandelen': VERSLAG_ZONDER_SCHERM,
+  // herverdelen.feature
+  'Een teamleider herverdeelt een melding met een reden': TEAMLEIDER_ZONDER_SCHERM,
+  'Herverdelen zonder reden kan niet': TEAMLEIDER_ZONDER_SCHERM,
+  'Met de reden "anders" is een toelichting nodig': TEAMLEIDER_ZONDER_SCHERM,
+  'Herverdelen naar een consulent buiten het team kan niet': TEAMLEIDER_ZONDER_SCHERM,
+  'Een teamleider kan een melding van een ander team niet herverdelen': TEAMLEIDER_ZONDER_SCHERM,
+  'Een consulent kan een melding niet herverdelen': TEAMLEIDER_ZONDER_SCHERM,
 };

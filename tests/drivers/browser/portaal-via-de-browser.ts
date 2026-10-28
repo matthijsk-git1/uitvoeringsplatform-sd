@@ -9,6 +9,7 @@ import {
 } from '../../dsl/poorten.ts';
 import { wachtwoord } from '../api/aanmelden.ts';
 import { gebruikersnaam, gemeenteVan, legIdVast, omgeving } from '../context.ts';
+import { kalenderdatum } from './datum.ts';
 import { nieuweContext, weergavenaam } from './werk-via-de-browser.ts';
 
 // Browserdriver voor het portaal van de inwoner (ADR-0006, ADR-0026): dezelfde handelingen als de API-driver, via
@@ -20,29 +21,6 @@ import { nieuweContext, weergavenaam } from './werk-via-de-browser.ts';
 const HULPVRAAG = 'Synthetisch: hulp bij het huishouden na een operatie.';
 
 const VERSLAG_ALLEEN_VIA_DE_API = 'Het verslag draait nog alleen via de API (ALLEEN_VIA_DE_API)';
-
-const MAANDEN = [
-  'januari',
-  'februari',
-  'maart',
-  'april',
-  'mei',
-  'juni',
-  'juli',
-  'augustus',
-  'september',
-  'oktober',
-  'november',
-  'december',
-];
-
-/** "28 oktober 2026", zoals het portaal een kalenderdatum toont (apps/portaal/src/opmaak.ts) -> "2026-10-28". */
-function kalenderdatum(tekst: string): string {
-  const delen = /^(\d{1,2}) (\p{L}+) (\d{4})$/u.exec(tekst.trim());
-  const maand = delen ? MAANDEN.indexOf(delen[2] ?? '') + 1 : 0;
-  if (!delen || maand === 0) throw new Error(`Geen datum zoals het portaal die toont: "${tekst}"`);
-  return `${delen[3]}-${String(maand).padStart(2, '0')}-${(delen[1] ?? '').padStart(2, '0')}`;
-}
 
 /** Het laatste deel van een link naar /meldingen/:id. */
 const meldingUitLink = (href: string | null): string => {

@@ -1,6 +1,7 @@
 import {
   type Taak,
   type UitkomstAfhandelen,
+  type UitkomstHerverdelen,
   type UitkomstInzien,
   type UitkomstOppakken,
   type UitkomstVerstrekken,
@@ -8,6 +9,7 @@ import {
   type Werkvoorraadregel,
 } from '../../dsl/poorten.ts';
 import {
+  apiId,
   gebruikersnaam,
   gemeenteVan,
   idUitSpecificatie,
@@ -24,6 +26,7 @@ interface ApiRegel {
   id: string;
   termijnstatus: string | null;
   uitleg: string;
+  einddatum: string | null;
 }
 
 export class WerkMetHetPlatformViaDeApi extends WerkMetHetPlatform {
@@ -61,7 +64,12 @@ export class WerkMetHetPlatformViaDeApi extends WerkMetHetPlatform {
     const { meldingen } = (await antwoord.json()) as { meldingen: ApiRegel[] };
     return meldingen
       .filter((m) => isVanDitScenario(m.id))
-      .map((m) => ({ melding: idUitSpecificatie(m.id), termijnstatus: m.termijnstatus, uitleg: m.uitleg }));
+      .map((m) => ({
+        melding: idUitSpecificatie(m.id),
+        termijnstatus: m.termijnstatus,
+        uitleg: m.uitleg,
+        einddatum: m.einddatum,
+      }));
   }
 
   async bekijkMelding(melding: string): Promise<UitkomstInzien> {
@@ -133,7 +141,7 @@ export class WerkMetHetPlatformViaDeApi extends WerkMetHetPlatform {
   }
 
   async takenBij(melding: string): Promise<readonly Taak[]> {
-    const antwoord = await this.#vraag(`/meldingen/${encodeURIComponent(melding)}`);
+    const antwoord = await this.#vraag(`/meldingen/${encodeURIComponent(apiId(melding))}`);
     if (antwoord.status !== 200) throw new Error(`GET /meldingen/:id: ${antwoord.status}`);
     const ik = await gebruikerId(gemeenteVan(this.#consulent), gebruikersnaam(this.#consulent));
     const { taken } = (await antwoord.json()) as {
@@ -150,6 +158,23 @@ export class WerkMetHetPlatformViaDeApi extends WerkMetHetPlatform {
       status: t.status,
       vanMij: t.eigenaar === ik,
     }));
+  }
+
+  async herverdeel(
+    melding: string,
+    naar: string,
+    reden: string | null,
+    toelichting: string | null,
+  ): Promise<UitkomstHerverdelen> {
+    const antwoord = await this.#vraag(`/meldingen/${encodeURIComponent(apiId(melding))}/herverdelen`, 'POST', {
+      naar: await gebruikerId(gemeenteVan(naar), gebruikersnaam(naar)),
+      ...(reden === null ? {} : { reden }),
+      ...(toelichting === null ? {} : { toelichting }),
+    });
+    if (antwoord.status === 200) return 'herverdeeld';
+    // 404: geen teamleider van het team, of de nieuwe consulent zit er niet in; 422: een invoerfout (R-010).
+    if (antwoord.status === 404 || antwoord.status === 422) return 'geweigerd';
+    throw new Error(`POST /meldingen/:id/herverdelen: onverwacht ${antwoord.status}`);
   }
 }
 

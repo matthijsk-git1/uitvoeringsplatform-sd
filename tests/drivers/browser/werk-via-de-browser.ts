@@ -3,6 +3,7 @@ import { type Browser, type BrowserContext, chromium, type Page } from 'playwrig
 import {
   type Taak,
   type UitkomstAfhandelen,
+  type UitkomstHerverdelen,
   type UitkomstInzien,
   type UitkomstOppakken,
   type UitkomstVerstrekken,
@@ -10,6 +11,7 @@ import {
   type Werkvoorraadregel,
 } from '../../dsl/poorten.ts';
 import { wachtwoord } from '../api/aanmelden.ts';
+import { kalenderdatum } from './datum.ts';
 import { gebruikersnaam, gemeenteVan, idUitSpecificatie, isVanDitScenario, omgeving, uniekId } from '../context.ts';
 
 // Browserdriver (ADR-0006): dezelfde handelingen als de API-driver, maar via de werkplek in
@@ -163,10 +165,12 @@ export class WerkMetHetPlatformViaDeBrowser extends WerkMetHetPlatform {
       const id = (await cellen.nth(0).innerText()).trim();
       if (!isVanDitScenario(id)) continue;
       const termijn = (await cellen.nth(3).innerText()).trim();
+      const einde = (await cellen.nth(2).innerText()).trim();
       regels.push({
         melding: idUitSpecificatie(id),
         termijnstatus: TERMIJNSTATUS.exec(termijn)?.[1] ?? null,
         uitleg: termijn,
+        einddatum: einde === 'onbekend' ? null : kalenderdatum(einde),
       });
     }
     return regels;
@@ -222,6 +226,11 @@ export class WerkMetHetPlatformViaDeBrowser extends WerkMetHetPlatform {
 
   takenBij(): Promise<readonly Taak[]> {
     throw new Error(GEEN_SCHERM_VOOR_HET_VERSLAG);
+  }
+
+  herverdeel(): Promise<UitkomstHerverdelen> {
+    // Staat zo'n scenario in ALLEEN_VIA_DE_API (tests/scenarios.ts), dan komt de browserrun hier niet.
+    throw new Error('De werkplek heeft nog geen scherm voor de teamleider (besluiten-teamleider T7)');
   }
 
   /** Opent /meldingen/:id en wacht tot de melding of de weigering er staat. */

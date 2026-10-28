@@ -9,6 +9,7 @@ import {
 } from '../../dsl/poorten.ts';
 import { gebruikerId, herstelRollen, voegRolToe } from '../api/aanmelden.ts';
 import {
+  apiId,
   gebruikersnaam,
   gemeentecode,
   gemeenteVan,
@@ -383,6 +384,16 @@ export class BeheerTestgegevensViaDeDatabase extends BeheerTestgegevens {
       .executeTakeFirst();
     if (!rij) throw new Error(`${melding} bestaat niet in ${gemeente}`);
     return rij.toegewezen_aan !== null;
+  }
+
+  async isToegewezenAan(melding: string, consulent: string): Promise<boolean> {
+    const rij = await database(gemeenteVan(consulent))
+      .selectFrom('melding')
+      .select('toegewezen_aan')
+      .where('id', '=', apiId(melding))
+      .executeTakeFirst();
+    if (!rij) throw new Error(`${melding} bestaat niet in de gemeente van ${consulent}`);
+    return rij.toegewezen_aan === (await medewerkerId(consulent));
   }
 
   async wijsGemeldeMeldingToe(melding: string, consulent: string): Promise<void> {

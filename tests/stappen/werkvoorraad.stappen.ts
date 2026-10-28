@@ -33,6 +33,8 @@ const GEWEIGERD = {
   oppakken: { handeling: 'oppakken geweigerd', doel: 'onderzoek' },
   // R-017: een correctie verwerken zonder toegang tot de melding.
   corrigeren: { handeling: 'corrigeren geweigerd', doel: 'onderzoek' },
+  // R-010: herverdelen zonder geldige reden, buiten het team of zonder teamleiderschap.
+  herverdelen: { handeling: 'herverdelen geweigerd', doel: 'werk verdelen' },
 } as const;
 
 Given('gemeente {string} en gemeente {string}', (eerste: string, tweede: string) =>

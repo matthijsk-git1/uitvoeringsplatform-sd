@@ -7,7 +7,7 @@ verlagen (ADR-0006). Cucumber leest deze map niet.
 
 | Bestand | Kernhandeling | Regels | Eerst via |
 | --- | --- | --- | --- |
-| `melden-in-het-portaal.feature` | Melden in het portaal (stap 1) | R-001, R-007, R-008, R-021 | API en browser (portaal) |
+| `melden-in-het-portaal.feature` | Melden in het portaal (stap 1), en het verdelen daarna (stap 3) | R-001, R-007, R-008, R-009, R-021 | API en browser (portaal); het verdelen eerst alleen via de API |
 | `verslag-en-correctie.feature` | Het verslag verstrekken en een correctie (stap 5) | R-012, R-014, R-017 | API |
 | `herverdelen.feature` | Herverdelen met een reden (stap 3) | R-010, R-022 | API |
 

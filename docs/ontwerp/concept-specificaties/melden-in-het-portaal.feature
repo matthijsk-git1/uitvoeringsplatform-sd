@@ -16,6 +16,8 @@ Functionaliteit: Melden in het portaal
     En inwoner "Noor" woont in gemeente "Vlietdorp"
     En inwoner "Lotte" woont in gemeente "Heuvelstad"
     En consulent "Fatima" werkt voor gemeente "Vlietdorp"
+    En consulent "Iris" werkt voor gemeente "Heuvelstad"
+    En teamleider "Tara" werkt voor gemeente "Vlietdorp"
 
   # --- De ontvangstbevestiging -----------------------------------------------------
 
@@ -60,6 +62,30 @@ Functionaliteit: Melden in het portaal
   Scenario: Het melden staat in de audittrail, met doel en tijdstip
     Als "Sam" zich meldt voor zichzelf
     Dan staat in de audittrail van gemeente "Vlietdorp" dat "Sam" een melding heeft ingediend, met doel "melden" en tijdstip
+
+  # --- Na het melden: het werk verdelen ---------------------------------------------
+  # Toegevoegd door Claude Code op 2026-10-28 (herstelplan, stap 2.4; audit T-02). Het gedrag staat al in een
+  # integratietest (keten-melden-verdelen.integratie.test.ts); deze scenario's maken het een kernhandeling.
+  # Welk team meldingen uit het portaal krijgt, en met welke regel, is inrichting per gemeente (ADR-0027).
+
+  # R-009, C-R02 (GC-039), ADR-0027
+  Scenario: In Heuvelstad komt een melding bij de consulent met de minste openstaande meldingen
+    Gegeven meldingen uit het portaal in gemeente "Heuvelstad" worden verdeeld op caseload
+    En "Iris" heeft in dat team de minste openstaande meldingen
+    Als "Lotte" zich meldt voor zichzelf
+    Dan staat de melding in de werkvoorraad van "Iris"
+    En staat in de audittrail van gemeente "Heuvelstad" dat het systeem de melding heeft toegewezen, met doel "werk verdelen"
+
+  # R-009, C-R01 en C-R03 (GC-041), ADR-0027. Een melding uit het portaal heeft nog geen wijkcode; hoe die ontstaat,
+  # is niet besloten (herstelplan 2.2). [Q] Het signaal lezen is nog niet gebouwd (ADR-0027); tot dan uitstellen of
+  # alleen de teamwerkvoorraad toetsen.
+  Scenario: In Vlietdorp komt een melding zonder bekende wijk bij het team, niet bij een consulent
+    Gegeven meldingen uit het portaal in gemeente "Vlietdorp" worden verdeeld op wijk
+    En "Tara" is teamleider van het team dat die meldingen krijgt
+    Als "Sam" zich meldt voor zichzelf
+    Dan is de melding aan niemand toegewezen
+    En ziet "Tara" de melding in de teamwerkvoorraad
+    En krijgen de teamleiders van dat team een signaal dat de wijk onbekend is
 
   # --- Weigeren ---------------------------------------------------------------------
 

@@ -31,6 +31,11 @@ const van = (actor: Wie): Waarneming => {
   return nieuw;
 };
 
+/** Een poging uit een andere DSL (het portaal), zodat de vraag naar de uitkomst ervan dezelfde blijft. */
+export function legPogingVast(actor: Wie, uitkomst: UitkomstInzien): void {
+  van(actor).laatstePoging = uitkomst;
+}
+
 /** Wat in een scenario geldt, los van een actor: de peildatum. */
 export const scenario: { peildatum: string | undefined } = { peildatum: undefined };
 export function nieuwScenario(): void {

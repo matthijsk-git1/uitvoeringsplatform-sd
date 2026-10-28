@@ -5,7 +5,10 @@
 export const laatste: {
   consulent?: string;
   melding?: string;
-  poging?: 'inzien' | 'oppakken';
+  /** Inzien of oppakken in de werkplek, of in het portaal een melding van een inwoner bekijken. */
+  poging?: 'inzien' | 'oppakken' | 'portaal';
+  /** De inwoner die zich het laatst meldde, of van wie iemand de melding probeerde te bekijken. */
+  inwoner?: string;
 } = {};
 
 /** Het doel van de laatste raadpleging per medewerker, zoals de audittrail het vastlegt. */
@@ -15,6 +18,7 @@ export function nieuwScenario(): void {
   delete laatste.consulent;
   delete laatste.melding;
   delete laatste.poging;
+  delete laatste.inwoner;
   raadpleegdoel.clear();
 }
 

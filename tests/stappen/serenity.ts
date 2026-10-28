@@ -9,13 +9,16 @@ import {
   sluitBrowser,
   WerkMetHetPlatformViaDeBrowser,
 } from '../drivers/browser/werk-via-de-browser.ts';
+import { GebruikHetPortaalViaDeApi } from '../drivers/api/portaal-via-de-api.ts';
+import { GebruikHetPortaalViaDeBrowser } from '../drivers/browser/portaal-via-de-browser.ts';
 import { nieuwScenario as nieuwDriverScenario } from '../drivers/context.ts';
+import { nieuwScenario as nieuwPortaalScenario } from '../dsl/portaal.ts';
 import { nieuwScenario as nieuwDslScenario } from '../dsl/werkvoorraad.ts';
 import { nieuwScenario as nieuwStappenScenario } from './gedeeld.ts';
 
-// De cast: "Testbeheer" zet testgegevens klaar en leest de audit; iedereen anders is een
-// consulent of teamleider die via de API of via de werkplek in de browser werkt (ADR-0006,
-// ADR-0016).
+// De cast: "Testbeheer" zet testgegevens klaar en leest de audit; iedereen anders werkt via de API of
+// via de browser: als consulent of teamleider in de werkplek, of als inwoner in het portaal (ADR-0006,
+// ADR-0016, ADR-0026). Wat iemand mag, bepaalt de API, niet de cast.
 // DRIVER=browser kiest de browser; zonder DRIVER de API.
 export const TESTBEHEER = 'Testbeheer';
 const viaDeBrowser = process.env['DRIVER'] === 'browser';
@@ -24,9 +27,9 @@ configure({
   actors: Cast.where((actor) =>
     actor.name === TESTBEHEER
       ? actor.whoCan(new BeheerTestgegevensViaDeDatabase())
-      : actor.whoCan(
-          viaDeBrowser ? new WerkMetHetPlatformViaDeBrowser(actor.name) : new WerkMetHetPlatformViaDeApi(actor.name),
-        ),
+      : viaDeBrowser
+        ? actor.whoCan(new WerkMetHetPlatformViaDeBrowser(actor.name), new GebruikHetPortaalViaDeBrowser())
+        : actor.whoCan(new WerkMetHetPlatformViaDeApi(actor.name), new GebruikHetPortaalViaDeApi(actor.name)),
   ),
   crew: [ConsoleReporter.fromJSON({ theme: 'auto' })],
 });
@@ -36,11 +39,12 @@ setDefaultTimeout(30_000);
 Before(() => {
   nieuwDriverScenario();
   nieuwDslScenario();
+  nieuwPortaalScenario();
   nieuwStappenScenario();
 });
 
-// Wat een scenario buiten de database verandert (een extra rol in Keycloak), gaat er na elk
-// scenario weer af, ook als het scenario faalt.
+// Wat een scenario verandert (een extra rol in Keycloak, een verdeelregel of lidmaatschap van het
+// portaalteam), gaat er na elk scenario weer af, ook als het scenario faalt.
 After(() => new BeheerTestgegevensViaDeDatabase().ruimOp());
 
 // Werkt de werkplek alleen door de CSP te schenden, dan faalt het scenario (LES-0006). Bij een

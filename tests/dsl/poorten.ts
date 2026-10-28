@@ -27,6 +27,45 @@ export abstract class WerkMetHetPlatform extends Ability {
   abstract statusVan(melding: string): Promise<string>;
 }
 
+/** Wat de ontvangstbevestiging noemt (R-008); datums als JJJJ-MM-DD. */
+export interface Ontvangstbevestiging {
+  readonly melding: string;
+  readonly meldingsdatum: string;
+  readonly onderzoekUiterlijk: string;
+  readonly planInElkGevalTotEnMet: string;
+  readonly cliëntondersteuning: string;
+}
+
+export interface EigenZaak {
+  readonly melding: string;
+  readonly status: string;
+  readonly onderzoekUiterlijk: string;
+}
+
+export type UitkomstMelden = Ontvangstbevestiging | 'geweigerd';
+
+/** Wat een inwoner in het portaal doet (ADR-0026), via de API of via het portaal in de browser. */
+export abstract class GebruikHetPortaal extends Ability {
+  /** Melden voor zichzelf, met of zonder instemming met berichten via het portaal (Awb art. 2:8). */
+  abstract meld(instemmingPortaal: boolean): Promise<UitkomstMelden>;
+  abstract eigenZaken(): Promise<readonly EigenZaak[]>;
+  abstract bekijkEigenMelding(melding: string): Promise<UitkomstInzien>;
+  /** De meldingen waar een ontvangstbevestiging over bij de berichten staat. */
+  abstract bevestigingenBijDeBerichten(): Promise<readonly string[]>;
+}
+
+/** Wie een handeling in de audittrail deed, gezien vanuit de melding. */
+export type Door = 'de cliënt' | 'het systeem' | 'een ander';
+
+export interface AuditregelOverMelding {
+  readonly handeling: string;
+  readonly doel: string;
+  readonly door: Door;
+  readonly tijdstip: Date;
+}
+
+export type Verdeling = 'wijk' | 'caseload';
+
 export interface Auditregel {
   readonly melding: string;
   readonly handeling: string;
@@ -56,6 +95,21 @@ export abstract class BeheerTestgegevens extends Ability {
   ): Promise<void>;
   /** De status zoals die in de database van de gemeente staat, buiten de gebruiker om. */
   abstract statusVan(gemeente: string, melding: string): Promise<string>;
-  /** Herstelt wat een scenario buiten de database heeft veranderd, zoals een extra rol. */
+  /** Elke auditregel over een melding in de audittrail van een gemeente, ongeacht wie hem schreef. */
+  abstract auditOverMelding(gemeente: string, melding: string): Promise<readonly AuditregelOverMelding[]>;
+  abstract isToegewezen(gemeente: string, melding: string): Promise<boolean>;
+  /**
+   * Meldingen uit het portaal (het standaardteam, ADR-0020) krijgen voor de duur van het scenario een verdeelregel
+   * met een versie boven de hoogste die er al is (ADR-0027).
+   */
+  abstract verdeelPortaalmeldingen(gemeente: string, soort: Verdeling): Promise<void>;
+  /** Voor de duur van het scenario lid van het team dat de meldingen uit het portaal krijgt. */
+  abstract wordtLidVanHetPortaalteam(medewerker: string, rol: Teamrol): Promise<void>;
+  /**
+   * De consulent is lid van het portaalteam en heeft daar de minste openstaande meldingen (C-R02): een
+   * synthetische collega krijgt er één meer, wat eerdere runs ook achterlieten.
+   */
+  abstract heeftDeMinsteInHetPortaalteam(consulent: string): Promise<void>;
+  /** Herstelt wat een scenario heeft veranderd: een extra rol, en een verdeelregel of lidmaatschap van het portaalteam. */
   abstract ruimOp(): Promise<void>;
 }

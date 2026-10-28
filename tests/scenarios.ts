@@ -27,23 +27,23 @@ export const UITGEVOERD: readonly string[] = [
   'Een consulent kan een melding van een teamgenoot niet inzien',
   'Een teamleider blijft een melding zien nadat de toegewezen consulent het team heeft verlaten',
   'Een consulent die het team heeft verlaten, houdt de melding die aan hem is toegewezen',
+  // melden-in-het-portaal.feature (herstelplan 3.3)
+  'De bevestiging noemt de uiterste datums en de cliëntondersteuning',
+  'Wie instemt met berichten via het portaal, vindt de bevestiging bij de berichten',
+  'Wie niet instemt met berichten via het portaal, krijgt de bevestiging niet als bericht',
+  'Een nieuwe melding staat bij de eigen zaken, met status en uiterste datum',
+  'Een inwoner ziet alleen de eigen meldingen',
+  'Het melden staat in de audittrail, met doel en tijdstip',
+  'In Heuvelstad komt een melding bij de consulent met de minste openstaande meldingen',
+  'In Vlietdorp komt een melding zonder bekende wijk bij het team, niet bij een consulent',
+  'Een inwoner van een andere gemeente ziet een melding niet, ook niet met het nummer',
+  'Een medewerker kan zich niet melden in het portaal',
 ];
 
 // Goedgekeurd op 2026-10-28 (herstelplan 3.2); de DSL, drivers en stappen volgen per bestand in 3.3.
 const PLAN_3_3 = 'goedgekeurd, nog niet gebouwd: herstelplan 3.3';
 
 export const UITGESTELD: Readonly<Record<string, string>> = {
-  // melden-in-het-portaal.feature
-  'De bevestiging noemt de uiterste datums en de cliëntondersteuning': PLAN_3_3,
-  'Wie instemt met berichten via het portaal, vindt de bevestiging bij de berichten': PLAN_3_3,
-  'Wie niet instemt met berichten via het portaal, krijgt de bevestiging niet als bericht': PLAN_3_3,
-  'Een nieuwe melding staat bij de eigen zaken, met status en uiterste datum': PLAN_3_3,
-  'Een inwoner ziet alleen de eigen meldingen': PLAN_3_3,
-  'Het melden staat in de audittrail, met doel en tijdstip': PLAN_3_3,
-  'In Heuvelstad komt een melding bij de consulent met de minste openstaande meldingen': PLAN_3_3,
-  'In Vlietdorp komt een melding zonder bekende wijk bij het team, niet bij een consulent': PLAN_3_3,
-  'Een inwoner van een andere gemeente ziet een melding niet, ook niet met het nummer': PLAN_3_3,
-  'Een medewerker kan zich niet melden in het portaal': PLAN_3_3,
   // verslag-en-correctie.feature
   'De consulent verstrekt een volledig verslag en de inwoner leest het in het portaal': PLAN_3_3,
   'Een verslag met een leeg onderwerp kan niet worden verstrekt': PLAN_3_3,
@@ -69,6 +69,8 @@ export const UITGESTELD: Readonly<Record<string, string>> = {
  * werkplek kan nog niet via de browser.
  */
 const TEAMLEIDER_ZONDER_SCHERM = 'in week 3 geen scherm voor de teamleider in de werkplek (besluiten-teamleider T7)';
+const PORTAAL_NOG_NIET_IN_DE_BROWSER =
+  'de browserdriver voor het portaal volgt in de volgende stap van herstelplan 3.3';
 
 export const ALLEEN_VIA_DE_API: Readonly<Record<string, string>> = {
   'Een teamleider ziet de meldingen van het eigen team, ook als ze nog niet zijn toegewezen': TEAMLEIDER_ZONDER_SCHERM,
@@ -86,4 +88,16 @@ export const ALLEEN_VIA_DE_API: Readonly<Record<string, string>> = {
   'Een teamleider kan een melding niet oppakken': TEAMLEIDER_ZONDER_SCHERM,
   'Een teamleider blijft een melding zien nadat de toegewezen consulent het team heeft verlaten':
     TEAMLEIDER_ZONDER_SCHERM,
+  // melden-in-het-portaal.feature
+  'De bevestiging noemt de uiterste datums en de cliëntondersteuning': PORTAAL_NOG_NIET_IN_DE_BROWSER,
+  'Wie instemt met berichten via het portaal, vindt de bevestiging bij de berichten': PORTAAL_NOG_NIET_IN_DE_BROWSER,
+  'Wie niet instemt met berichten via het portaal, krijgt de bevestiging niet als bericht':
+    PORTAAL_NOG_NIET_IN_DE_BROWSER,
+  'Een nieuwe melding staat bij de eigen zaken, met status en uiterste datum': PORTAAL_NOG_NIET_IN_DE_BROWSER,
+  'Een inwoner ziet alleen de eigen meldingen': PORTAAL_NOG_NIET_IN_DE_BROWSER,
+  'Het melden staat in de audittrail, met doel en tijdstip': PORTAAL_NOG_NIET_IN_DE_BROWSER,
+  'In Heuvelstad komt een melding bij de consulent met de minste openstaande meldingen': PORTAAL_NOG_NIET_IN_DE_BROWSER,
+  'In Vlietdorp komt een melding zonder bekende wijk bij het team, niet bij een consulent': TEAMLEIDER_ZONDER_SCHERM,
+  'Een inwoner van een andere gemeente ziet een melding niet, ook niet met het nummer': PORTAAL_NOG_NIET_IN_DE_BROWSER,
+  'Een medewerker kan zich niet melden in het portaal': PORTAAL_NOG_NIET_IN_DE_BROWSER,
 };

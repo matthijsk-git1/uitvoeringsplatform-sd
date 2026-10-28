@@ -21,6 +21,7 @@ import {
   scenario,
 } from '../dsl/werkvoorraad.ts';
 import { bekend, laatste, raadpleegdoel } from './gedeeld.ts';
+import { geweigerdInHetPortaal, nietsInHetPortaal } from './melden.stappen.ts';
 import { TESTBEHEER } from './serenity.ts';
 
 // Stappen voor werkvoorraad.feature, en de stappen die teamwerkvoorraad.feature daarmee deelt.
@@ -113,6 +114,7 @@ Then('wordt dat geweigerd', () =>
 );
 
 Then('staat de geweigerde poging in de audittrail van gemeente {string}', (gemeente: string) => {
+  if (laatste.poging === 'portaal') return geweigerdInHetPortaal(gemeente);
   const melding = bekend(laatste.melding, 'melding');
   const poging = GEWEIGERD[laatste.poging ?? 'inzien'];
   return actorCalled(TESTBEHEER).attemptsTo(
@@ -124,12 +126,14 @@ Then('staat de geweigerde poging in de audittrail van gemeente {string}', (gemee
 });
 
 Then('staat er niets over in de audittrail van gemeente {string}', (gemeente: string) =>
-  actorCalled(TESTBEHEER).attemptsTo(
-    Ensure.that(
-      AuditregelsOver(gemeente, bekend(laatste.consulent, 'consulent'), bekend(laatste.melding, 'melding')),
-      equals([]),
-    ),
-  ),
+  laatste.poging === 'portaal'
+    ? nietsInHetPortaal(gemeente)
+    : actorCalled(TESTBEHEER).attemptsTo(
+        Ensure.that(
+          AuditregelsOver(gemeente, bekend(laatste.consulent, 'consulent'), bekend(laatste.melding, 'melding')),
+          equals([]),
+        ),
+      ),
 );
 
 Then('staat melding {string} op {string}', (melding: string, status: string) =>

@@ -234,6 +234,23 @@ Omvang: **K** ongeveer een halve dag, **M** 1 tot 3 dagen, **G** meer dan 3 dage
     teamleider heeft, is niet nagegaan [?].
   - **Apart: de demo is een besluit van Matthijs.** Krijgen `pnpm lokaal` en het cluster verdeelregels, zodat
     stap 3 van de flow te zien is? Dat staat los van de test hierboven, en de test wacht er niet op.
+- **Stand 2026-10-28: de ketentest is gebouwd** (`apps/api/src/wmo-melding/keten-melden-verdelen.integratie.test.ts`;
+  bewijs in [2026-10-28-ketentest-verdelen.md](2026-10-28-ketentest-verdelen.md)).
+  - **Wat nu bewaakt is, op het huidige, afgesproken gedrag:**
+    - **Heuvelstad (caseload):** een portaalmelding wordt via de echte koppeling toegewezen aan de consulent met
+      de minste open meldingen, met geschiedenis, een auditregel `toewijzen` van de systeemactor, en zichtbaar in
+      de werkvoorraad van die consulent.
+    - **Vlietdorp (wijk):** geen toewijzing, `toewijzen zonder consulent` en een signaal `wijk onbekend`. De
+      teamleider van het team ziet de melding, aan niemand toegewezen, in de teamwerkvoorraad.
+    - **Zonder verdeelregel:** niets, ook geen auditregel.
+  - **Onderscheidend vermogen:** met `verdeelNaOntvangst` los falen de tests van Heuvelstad en Vlietdorp. De test
+    zonder regel blijft dan groen; dat kan niet anders, want het gedrag is in beide gevallen stil.
+  - **Wat dit niet bewijst:**
+    - **Automatisch toewijzen van een portaalmelding in Vlietdorp.** Dat blijft open zolang niet besloten en gebouwd
+      is waar de wijkcode vandaan komt (ADR-0027: "tot de wijkcode uit het adres is gebouwd").
+    - **Het signaal lezen via de applicatie.** Dat is niet gebouwd (ADR-0027: "Lezen valt buiten deze stap"). De test
+      controleert het signaal daarom in de database, en wat een teamleider wel via de applicatie ziet.
+    - **De demo en het cluster.** Daar heeft het standaardteam geen regel en geen leden (T-26).
 
 ### T-03 · De herkomst van de verwachte uitkomst staat niet in de meeste golden cases · P1 · K
 
@@ -672,6 +689,29 @@ Deze komen uit de vergelijking in §I. De rijen van §I staan steeds tussen haak
   - Matthijs stelt de flows vast, eventueel per stap. Dat is goedkeuren van een bestaand voorstel, geen nieuwe
     ronde.
   - Claude Code maakt een tabel schermcode → gebouwd scherm → test.
+
+### T-26 · Een portaalmelding is in de demo en het cluster voor niemand in de werkplek zichtbaar · P2 · K (I-05)
+
+Gevonden bij het bouwen van T-02 (2026-10-28).
+
+- **Observatie [F]:**
+  - Een portaalmelding komt bij het standaardteam (`wmo-melding.module.ts`, `MeldingIndienen`).
+  - Het standaardteam krijgt nergens leden en nergens een verdeelregel. Migratie `0004-team.ts:37` maakt alleen het
+    team aan; `scripts/lokaal.sh:129-146` richt alleen `demo-noord` in; de clusterscripts doen het ook niet
+    (alleen `oefen-herstel.sh:72` legt er een merkteken neer).
+  - De werkvoorraad van een consulent toont alleen meldingen die aan hem of haar zijn toegewezen (ADR-0015). De
+    teamwerkvoorraad toont alleen teams waarvan je teamleider bent (ADR-0020).
+- **Gevolg [A, afgeleid uit de code, niet in de demo uitgeprobeerd]:**
+  - Een nieuwe portaalmelding wordt niet verdeeld, want er is geen regel. Ze verschijnt ook in geen enkele
+    teamwerkvoorraad, want er is geen teamleider.
+  - Ze is dus voor niemand in de werkplek zichtbaar, terwijl de wettelijke termijn loopt. Dat is het risico van
+    T-02, maar dan in de demo en niet door een fout in de code.
+- **Bestaande bescherming:** de ketentest (T-02) zet voor zijn duur zelf een regel en een teamleider neer; hij zegt
+  niets over de demo.
+- **Verbetering:** dit hoort bij het besluit van Matthijs over de demo (plan 2.3, B-3). De demo krijgt dan een
+  teamleider en een verdeelregel voor het standaardteam, of portaalmeldingen gaan naar een team dat die al heeft.
+  Daarna maakt Claude Code de demogegevens in een eigen PR. Dat is geen productgedrag: de regels en de toegang
+  blijven gelijk.
 
 ---
 

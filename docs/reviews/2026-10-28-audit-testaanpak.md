@@ -2,6 +2,13 @@
 
 Uitvoeringsplatform sociaal domein (PoC). Eerste ronde 2026-10-27; aangevuld op 2026-10-28 met de vergelijking
 tegen het basisdocument, het PoC-plan en de repositorybesluiten (§I) en de bevindingen T-16 t/m T-25.
+Op 2026-10-28 na review bijgewerkt:
+- de citaten zijn parafrases geworden;
+- de verwijzingen tussen de bevindingen en §I zijn gecorrigeerd;
+- T-02 heeft een technische opzet en staat los van de demo;
+- T-16 maakt de wijzigingen zichtbaar en beschrijft de goedkeuring apart;
+- T-22 en T-23 scheiden de ondersteunde berekening van de verwachte afwijzing;
+- T-08 is gecorrigeerd.
 Het herstel- en bewijsplan staat in [2026-10-28-herstel-en-bewijsplan.md](2026-10-28-herstel-en-bewijsplan.md).
 
 - **Commit:** `54a21c8` op `main` (merge van PR #139). Werkboom schoon: `git status` toont geen lokale wijzigingen.
@@ -177,20 +184,56 @@ Omvang: **K** ongeveer een halve dag, **M** 1 tot 3 dagen, **G** meer dan 3 dage
 - **Waarom P1:** de kans is klein maar reëel bij refactors; de impact raakt de kern ("geen melding blijft
   liggen"). Het herstel is goedkoop.
 - **Omvang:** K tot M. De testopzet bestaat al in `verdelen.integratie.test.ts`.
-- **Aanvulling 2026-10-28: voor beide gemeenten.**
-  - ADR-0027 legt vast dat Vlietdorp op wijk verdeelt en Heuvelstad op caseload (C-R01, C-R02) [F].
-  - De unittests toetsen beide, met een fake (`application/toewijzen.test.ts:50,101-109` voor Heuvelstad).
-  - De integratietest draait alleen tegen de database van Vlietdorp (`verdelen.integratie.test.ts:20-31,91`).
-  - Een portaalmelding komt bij het team dat de module meegeeft, het standaardteam
-    (`application/melding-indienen.ts:76-77,97`).
-  - Het standaardteam heeft in de testomgeving bewust geen verdeelregel (`verstrekken.integratie.test.ts:81`).
-  - De demogegevens van `scripts/lokaal.sh:106-150` zetten teams en meldingen neer, maar geen verdeelregels.
-  - In de demo en in het cluster komt een portaalmelding dus nooit vanzelf bij een consulent [A, niet
-    uitgevoerd].
-  - De ketentest moet daarom per gemeente draaien met haar eigen soort regel.
-  - Een verdeelregel op het standaardteam verandert de toestand voor de andere integratietests (LES-0011).
-    Daarvoor is eerst een keuze nodig: een eigen team voor de portaalmeldingen in de test, of een regel die
-    alleen de wijk van een eigen testinwoner raakt. Zie stap 2.1 van het plan.
+- **Aanvulling 2026-10-28: voor beide gemeenten, en hoe de test geïsoleerd blijft.**
+  - **Wat er nu is [F]:**
+    - ADR-0027 legt vast dat Vlietdorp op wijk verdeelt en Heuvelstad op caseload (C-R01, C-R02).
+    - De unittests toetsen beide met een fake (`application/toewijzen.test.ts:50,101-109` voor Heuvelstad).
+    - De integratietest draait alleen tegen de database van Vlietdorp en roept verdelen rechtstreeks aan
+      (`verdelen.integratie.test.ts:20-31,91`).
+  - **Hoe een portaalmelding verdeeld wordt [F]:**
+    - Ze komt bij `STANDAARDTEAM`: de factory van `MeldingIndienen` in `wmo-melding.module.ts` geeft dat team
+      mee (`application/melding-indienen.ts:76-77,97`).
+    - Zonder verdeelregel doet verdelen niets en schrijft het geen auditregel (`melding-verdelen.ts:21-22,54-55`;
+      ADR-0027).
+    - Het standaardteam heeft in de testomgeving bewust geen regel (`verstrekken.integratie.test.ts:81`).
+    - De demogegevens in `scripts/lokaal.sh:106-150` zetten teams en meldingen neer, maar geen verdeelregels.
+  - **Een portaalmelding heeft geen wijkcode [F]:**
+    - `melding-indienen.ts:97` zet geen wijkcode.
+    - Hoe een wijkcode ontstaat, valt buiten de bouwstap (`0008-verdelen.ts:8`, GC-038).
+    - Bij verdelen op wijk is de uitkomst daarom altijd `wijk onbekend`: geen consulent, wel een signaal voor
+      de teamleiders (`domain/verdelen.ts:6-7`, GC-041).
+  - **Opruimen kan [F]:** `toewijzing` verwijst zonder foreign key naar `verdeelregel` (`0008-verdelen.ts:58-83`).
+    Een verdeelregel uit een test is dus na afloop weer weg te halen.
+  - **Technische opzet.** Dit valt binnen de bestaande afspraken; er is geen besluit voor nodig.
+    - **Bestand:** één nieuw integratiebestand dat de echte `AppModule` start, zoals de andere integratietests.
+      Geen override van een provider: de koppeling in de module moet juist meedoen.
+    - **`beforeAll`, als beheerrol:** per gemeente een verdeelregel op het standaardteam, met een ID per run en
+      een versie boven de hoogste die er al is. In Heuvelstad komt een consulent als lid in het standaardteam.
+    - **`afterAll`, ook na een fout:** de regel (eerst `verdeelregel_wijk`, dan `verdeelregel`) en het
+      lidmaatschap gaan weer weg. Zo blijft er geen toestand achter die andere tests raakt (LES-0011). De
+      integratiebestanden draaien na elkaar (`fileParallelism: false`), dus tijdens deze test meldt geen ander
+      bestand iets.
+    - **Wat overblijft:** alleen de eigen meldingen van de test, met hun toewijzing en audit. Andere tests
+      filteren op hun eigen achtervoegsel. Stopt het proces vóór `afterAll`, dan blijft de regel staan tot het
+      einde van die omgeving; in CI is de omgeving wegwerp [A].
+    - **Heuvelstad (caseload):** Lotte meldt via `POST /portaal/meldingen`. De test toetst:
+      - de toewijzing aan de consulent uit het team;
+      - een rij in `toewijzing` met de regel en de versie;
+      - de auditregel `toewijzen` van de systeemactor;
+      - de melding in `GET /werkvoorraad` van die consulent.
+    - **Vlietdorp (wijk):** Sam meldt. De test toetst het gedrag dat nu geldt:
+      - `toewijzen zonder consulent`;
+      - een signaal `wijk onbekend` voor het standaardteam;
+      - geen toewijzing.
+    - **Zonder regel:** één melding zonder regel geeft niets, ook geen auditregel (ADR-0027). Zo staat vast
+      dat dit bewust stil is.
+    - **Bewijs dat de test onderscheidt:** hij wordt rood als `verdeelNaOntvangst` tijdelijk is losgekoppeld.
+  - **Escalatie, alleen dit: nieuw productgedrag [Q].** Zal een portaalmelding een wijkcode krijgen,
+    bijvoorbeeld uit het adres in de gesimuleerde BRP? Tot dat besloten is, komt in Vlietdorp geen portaalmelding
+    vanzelf bij een consulent. Ze komt als signaal bij de teamleiders van het standaardteam. Of dat team een
+    teamleider heeft, is niet nagegaan [?].
+  - **Apart: de demo is een besluit van Matthijs.** Krijgen `pnpm lokaal` en het cluster verdeelregels, zodat
+    stap 3 van de flow te zien is? Dat staat los van de test hierboven, en de test wacht er niet op.
 
 ### T-03 · De herkomst van de verwachte uitkomst staat niet in de meeste golden cases · P1 · K
 
@@ -307,8 +350,18 @@ Omvang: **K** ongeveer een halve dag, **M** 1 tot 3 dagen, **G** meer dan 3 dage
   volgens de fake); een vergrendeling bij verdelen.
 - **Verbetering:**
   - Integratietests met `Promise.all` voor oppakken, herverdelen en vrijgeven tegen de echte database.
-  - Voor dubbel melden eerst een [Q] voor de productkeuze: blokkeren in de UI, of een idempotentiesleutel in de
-    API. Daarna een test.
+  - Voor dubbel melden zijn twee maatregelen nodig, die elkaar aanvullen (correctie 2026-10-28; eerder stonden
+    ze hier als keuze tussen twee):
+    - **De knop blokkeren tijdens het versturen.** Dat voorkomt een dubbelklik, maar niet een nieuwe poging na
+      een time-out of een tweede tabblad.
+    - **Idempotentie in de API.** Een sleutel per verzending van het formulier geeft bij een herhaling dezelfde
+      melding en dezelfde bevestiging terug. Een nieuw formulier blijft een nieuwe melding, dus de inwoner ziet
+      geen ander gedrag [A].
+  - Beide volgen uit bestaande uitgangspunten: foutpreventie (basisdocument, Ontwerp, patronen voor de werkplek)
+    en idempotente verwerking (basisdocument, teststrategie). Het is uitvoering door Claude Code, met eerst een
+    plan, omdat het contract van de API verandert (ADR-0026). Escaleren alleen als de inwoner iets anders gaat
+    zien dan de eerste bevestiging.
+  - Daarna een test: twee keer dezelfde verzending geeft één melding.
 - **Prioriteit en omvang:** P2, M.
 
 ### T-09 · Geen systematische negatieve matrix per route · P2 · K-M
@@ -403,7 +456,7 @@ Omvang: **K** ongeveer een halve dag, **M** 1 tot 3 dagen, **G** meer dan 3 dage
 
 ### Nieuwe bevindingen (2026-10-28)
 
-Deze komen uit de vergelijking in §I. De rij in §I staat steeds tussen haakjes.
+Deze komen uit de vergelijking in §I. De rijen van §I staan steeds tussen haakjes achter de kop.
 
 ### T-16 · De alleen-lezen-waarborg voor specificaties en golden cases werkt alleen in de client · P2 · K (I-01, I-02)
 
@@ -411,154 +464,214 @@ Deze komen uit de vergelijking in §I. De rij in §I staat steeds tussen haakjes
   - De bescherming is een PreToolUse-hook van Claude Code (`.claude/hooks/bescherm-specs.mjs:8-26`).
   - Voor shell-commando's zoekt hij een padfragment plus een schrijvend patroon (`:16-26`, `:55-60`).
   - `scripts/ci/test-hook.sh` in `pnpm controle` toetst de hook zelf.
-  - Niet gevonden: een CI-controle op gewijzigde beschermde paden, of een `CODEOWNERS` (`.github/` bevat alleen
-    `dependabot.yml` en `workflows/`).
-- **Foutscenario:** een wijziging komt langs de hook. Denk aan een pad dat in een variabele is opgebouwd, of
-  een script dat een ander script laat schrijven. Zo'n wijziging aan een `.feature` of golden case gaat mee in
-  een PR. De reviewer ziet hem niet tussen veel PR's per dag (`review-week-5.md`: 44 PR's in vijf dagen).
-  CI is groen, want de lat is verlaagd.
-- **Bestaande bescherming:** de hook, de deny-regels in `.claude/settings.json` en de menselijke review.
-- **Verbetering:** een stap in `pnpm controle` die in een PR alle wijzigingen in de beschermde paden noemt in de
-  samenvatting van de job. Hij faalt als een commit met de trailer `Co-Authored-By: Claude` zo'n pad raakt.
-  Eerst een besluit van Matthijs, want het is ook een controle op hemzelf.
+  - Niet gevonden: een CI-stap die gewijzigde beschermde paden toont, en een `CODEOWNERS` (`.github/` bevat
+    alleen `dependabot.yml` en `workflows/`).
+- **Foutscenario:** een wijziging komt langs de hook, bijvoorbeeld via een pad dat in een variabele is
+  opgebouwd of via een script dat een ander script laat schrijven. Zo'n wijziging aan een `.feature` of golden
+  case gaat mee in een PR. De reviewer ziet hem niet tussen veel PR's per dag (`review-week-5.md`: 44 PR's in
+  vijf dagen). CI is groen, want de lat is verlaagd.
+- **Bestaande bescherming:** de hook, de deny-regels in `.claude/settings.json` en de review door Matthijs.
+- **Verbetering, de controle:** een stap in `pnpm controle` die bij een PR elke wijziging aan
+  `tests/specificaties/`, `docs/context/*/golden-cases/`, `.claude/settings.json` en `.claude/hooks/` noemt in
+  de samenvatting van de job. Hij kijkt niet naar wie de wijziging maakte. Het commitbericht
+  (`Co-Authored-By`) is geen betrouwbaar bewijs van de maker:
+  - het is vrije tekst die iedereen kan weglaten of toevoegen;
+  - Claude Code en Matthijs committen met hetzelfde GitHub-account.
+  
+  De stap maakt zichtbaar en houdt niets tegen. Een lege lijst zegt "geen beschermde paden gewijzigd". Dit is
+  uitvoering van ADR-0006 en de Definition of Done, dus Claude Code bouwt het zonder nieuw besluit (plan, stap
+  4.10).
+- **Menselijke goedkeuring, apart van de controle.** In de solowerkwijze kan GitHub de auteur van een PR die
+  niet zelf laten goedkeuren, en mens en agent delen het account. Een technische vierogencontrole bestaat dus
+  niet [A]. De goedkeuring is daarom een handeling van Matthijs die in de repository terug te vinden is:
+  - **Specificatie:** de kopregel "Goedgekeurd door Matthijs, <datum>", door hem zelf gezet in zijn eigen
+    editor. Beide huidige features hebben die al.
+  - **Golden case:** het veld "Opgesteld door / datum" (T-03).
+  - **PR met beschermde paden:** Matthijs leest de lijst uit de controle en zet vóór de merge een opmerking in
+    de PR ("beschermde paden nagelopen"). Dat is een afspraak, geen technische garantie.
+  - **Wat dit niet afdekt:** een agent die ook de kopregel wijzigt. Daartegen werken de hook, de zichtbaarheid
+    en de review samen. Een tweede, onafhankelijke beoordelaar komt pas met een team (basisdocument,
+    werkdocument 14 oktober 2026, hoofdstuk Aanpak en beslismomenten, kernteam).
 - **Waarom P2:** de waarborg is de kern van ADR-0006. Nu rust hij op één heuristiek aan de kant van de client.
 
-### T-17 · Statussen van besluiten en ontwerpen lopen uiteen · P3 · K (I-03, I-17)
+### T-17 · Statussen van besluiten en ontwerpen lopen uiteen · P3 · K (I-03, I-19)
 
 - **Observatie [F]:**
-  - `docs/adr/README.md` noemt ADR-0023 "voorgesteld". Het bestand zelf zegt "besloten".
+  - `docs/adr/README.md` noemt ADR-0023 "voorgesteld"; het bestand zelf zegt "besloten".
+    - Commit `0e09807` (2026-10-20, Matthijs Kuiken, "Update 0023-…", een bewerking in de webeditor van GitHub)
+      zette de status op besloten.
+    - De index ging niet mee, terwijl die bij ADR-0029 en ADR-0030 wel een eigen commit kreeg.
   - `docs/ontwerp/flows-walking-skeleton.md:3` en `lofi-walking-skeleton.md:3` staan op "voorstel,
     2026-10-20". Toch zijn het de bron voor de bouw en voor de concept-specificaties
     (`concept-specificaties/README.md:3-5`). Een later besluit dat ze vaststelt, is niet gevonden.
   - Zie ook T-13.
 - **Foutscenario:** een lezer, of de agent, weet niet wat geldt. Een "voorstel" wordt stilzwijgend een besluit.
-  Een bestuurlijke vraag wordt dan een bouwfout.
 - **Verbetering:**
-  - Claude Code maakt een controle die de status in de ADR-index vergelijkt met de statusregel van elk ADR.
-  - Matthijs stelt de status van flows en lo-fi vast (zie I-03).
+  - Claude Code zet de index gelijk aan het bestand. Het besluit is al genomen, in `0e09807`.
+  - Claude Code maakt een controle die de index vergelijkt met de statusregel van elk ADR.
+  - Matthijs stelt de status van de flows vast (zie T-25 en I-03).
 
 ### T-18 · Branchbescherming geregistreerd, maar de werking niet aangetoond · P1 · K (I-18)
 
 - **Observatie [F]:**
-  - `review-week-4.md:114-115` (2026-10-20): "`main` heeft een ruleset: pull request verplicht, alle zeven jobs
-    verplicht en de branch bij met `main`. Geen force-push of verwijderen."
+  - `review-week-4.md:114-115` (2026-10-20): `main` heeft een ruleset. Een pull request is verplicht, alle
+    zeven jobs zijn verplicht, de branch moet bij zijn met `main`, en force-push en verwijderen zijn uit.
   - GitHub geeft voor `main` `protected: true`.
   - `ci.yml` heeft nu precies zeven jobs met dezelfde namen.
   - Niet uitgelezen: de lijst met verplichte checks, uitzonderingen voor de beheerder (bypass) en of een
     goedkeuring verplicht is.
-- **Foutscenario:** een job wordt hernoemd of toegevoegd. De ruleset verwijst dan naar een check die nooit meer
-  rapporteert, of mist de nieuwe. Een beheerder-bypass maakt "verplicht" vrijblijvend. LES-0003 ("pas mergen als
-  de job `omgeving` groen is") hangt hiervan af.
-- **Bestaande bescherming:** de registratie in review week 4; alle runs van `main` sinds #131 zijn groen,
+- **Foutscenario:**
+  - Een job wordt hernoemd of toegevoegd. De ruleset wacht dan op een check die nooit meer komt, of mist de
+    nieuwe.
+  - Een bypass voor de beheerder maakt "verplicht" vrijblijvend.
+  - LES-0003 ("pas mergen als de job `omgeving` groen is") hangt hiervan af.
+- **Bestaande bescherming:** de registratie in review week 4. Alle runs van `main` sinds #131 zijn groen,
   behalve de geplande run van 2026-10-26.
-- **Verbetering:** zie stap 1.2 en 1.3 van het plan.
-  - Matthijs legt de ruleset vast (een export of een beschrijving met datum).
-  - Claude Code toetst de werking met de gegevens van gemergde PR's.
-  - Daarna komt er een controle die de jobnamen in `ci.yml` vergelijkt met de vastgelegde lijst.
+- **Verbetering:** zie fase 1 van het plan.
+  - Matthijs legt de ruleset vast (stap 1.3).
+  - Claude Code toetst de werking met de gegevens van gemergde PR's (stap 1.4).
+  - Daarna komt er een controle die de jobnamen in `ci.yml` vergelijkt met de vastgelegde lijst (stap 4.8).
 - **Waarom P1:** zonder deze vaststelling bewijst een groene check niets over wat er gemerged wordt.
 
 ### T-19 · Variatie zonder gemeentecode: niet bewaakt en in de demo niet te zien · P2 · K (I-06)
 
 - **Observatie [F]:**
-  - Productiecode zonder tests noemt de gemeentenamen alleen in de gesimuleerde BRP
+  - Productiecode buiten de tests noemt de gemeentenamen alleen in de gesimuleerde BRP
     (`personen/adapters/gesimuleerde-brp.ts:26-54`) en in een commentaar (`kennisgever/instellingen.ts:41`).
-  - Een controle die dat zo houdt, is niet gevonden. Dit is mijn eigen zoekactie, geen controle in CI.
+    Dat is mijn eigen zoekactie, geen controle in CI.
   - De verschillen tussen de gemeenten zijn alleen getoetst in unittests met fakes (T-02).
   - Procesfase en brieftekst, de twee andere verschillen uit het basisdocument, zijn niet gebouwd.
 - **Foutscenario:** iemand lost een verschil op met `if (gemeente === 'heuvelstad')`. Alle tests blijven groen,
   en de hypothese "variatie kan zonder code" is ongemerkt weerlegd.
 - **Verbetering:**
-  - Een controle in `pnpm controle` die gemeentenamen weigert in `apps/*/src` buiten simulators en tests, met
-    een geval in `test-controles.sh` (LES-0003).
+  - Een controle in `pnpm controle` die gemeentenamen weigert in `apps/*/src` buiten de simulators en de tests,
+    met een geval in `test-controles.sh` (LES-0003).
+  - ADR-0027 wees een regel in code per gemeente al af (optie C). De controle is dus uitvoering van een
+    bestaand uitgangspunt; Claude Code bouwt hem zonder nieuw besluit.
   - Daarnaast T-02 voor beide gemeenten.
-  - Matthijs kiest welke andere verschillen in de PoC moeten komen.
+  - Welke andere verschillen in de PoC komen, is productscope voor Matthijs. De controle wacht daar niet op.
 
-### T-20 · Mutatietests: de voorwaarde uit het plan is gehaald, een besluit ontbreekt · P2 · M (I-07)
+### T-20 · Mutatietests: de voorwaarde uit het plan is gehaald, een besluit ontbreekt · P2 · M (I-09)
 
 - **Observatie [F]:**
-  - Het PoC-plan (Definition of Done) noemt "Mutatietests op regels" met als moment "Zodra er regels zijn".
-  - De regels bestaan sinds week 2 (R-001, `regels.md:6`).
-  - Niet gevonden: een tool, een ADR of een besluit om het uit te stellen. Zie ook T-11.
+  - Het PoC-plan (15 oktober 2026, hoofdstuk Definition of Done en controles) zet mutatietests op regels in de
+    gefaseerde pipeline. Ze horen te beginnen zodra de eerste regels er zijn.
+  - Die regels bestaan sinds week 2 (R-001, `regels.md:6`).
+  - Niet gevonden: een tool, een ADR, of een besluit om het uit te stellen. Zie ook T-11.
 - **Gevolg:** niemand weet of de tests van de regels een bewust ingebrachte fout vinden. Juist daar zit het
   juridische risico.
 - **Verbetering:**
   - Eerst een handmatige mutatieproef zonder dependency (zie T-11).
-  - Daarna beslist Matthijs over een tool met een ADR (CLAUDE.md: geen dependency zonder ADR), met de scope
-    (`*/domain/` van wmo-melding) en wat er met een overlevende mutant gebeurt.
+  - Daarna een tool. Dat is een nieuwe dependency, dus volgens CLAUDE.md een ADR met een besluit van Matthijs:
+    de scope (`*/domain/` van wmo-melding) en wat er gebeurt met een mutant die overleeft.
 
-### T-21 · DAST staat in het plan "na week 4", zonder moment of besluit · P3 · M (I-08)
+### T-21 · DAST staat in het plan voor na week 4, zonder moment of besluit · P3 · M (I-10)
 
 - **Observatie [F]:**
-  - Het PoC-plan zet DAST op "Na week 4". Het basisdocument noemt "DAST op staging".
-  - Niet gevonden: een DAST-stap, een ADR of een gekozen moment.
-  - Er is geen staging. Het kind-cluster achter nginx en TLS komt het dichtst in de buurt.
-- **Gevolg:** fouten die alleen in een draaiende app te zien zijn (headers, cookies, fouten van de server,
-  open routes) worden alleen gevonden voor zover de eigen tests ernaar kijken. Er zijn al tests voor CSP,
-  CSRF en de inloglimiet.
+  - Het PoC-plan (hoofdstuk Definition of Done en controles) plant DAST na week 4.
+  - Het basisdocument (werkdocument 14 oktober 2026, hoofdstuk Secure software factory) ziet DAST tegen een
+    stagingomgeving.
+  - Niet gevonden: een DAST-stap, een ADR of een gekozen moment. Er is geen staging; het kind-cluster achter
+    nginx en TLS komt het dichtst in de buurt.
+- **Gevolg:** fouten die alleen in een draaiende app te zien zijn (headers, cookies, fouten van de server, open
+  routes) worden alleen gevonden waar de eigen tests ernaar kijken. Er zijn al tests voor de CSP, CSRF en de
+  inloglimiet.
 - **Verbetering:** Matthijs bepaalt het moment en de scope. Een baselinescan tegen het cluster is een nieuw image
   of een nieuwe dependency, dus eerst een ADR.
 
-### T-22 · Invarianten worden alleen met voorbeelden getoetst · P3 · K (I-09)
+### T-22 · Invarianten: uitputtend voor de plangelegenheid, niet voor de onderzoekstermijn · P3 · K (I-11)
 
+- **Correctie 2026-10-28.** Eerder stond hier dat een uitputtende doorloop niet bestond. Dat klopt niet:
+  `domain/plangelegenheid.test.ts:42-59` loopt elke meldingsdatum van 2026-01-01 tot 2027-12-20 af. De test
+  toont aan dat elke plangelegenheid minstens twee werkdagen bevat (Atw art. 2).
 - **Observatie [F]:**
-  - Het basisdocument noemt invarianten (property-based) als eigen testsoort.
-  - ADR-0006 geeft domein- en unittests het doel "regels en invarianten". Een techniek legt het niet vast.
-  - Invarianten worden nu met voorbeelden getoetst, bijvoorbeeld GC-015 en GC-043 ("verandert de termijn
-    niet").
-  - Niet gevonden: een bibliotheek voor property-based testen.
-- **Mogelijkheid:** de termijnberekening (R-001) heeft een eindige invoer: alle meldingsdatums in
-  `GEDEKTE_JAREN`, dus 730 dagen. Dan is een uitputtende test mogelijk zonder bibliotheek. Voorbeeld van een
-  eigenschap: "de einddatum valt nooit op een dag die volgens de Atw geen werkdag is".
+  - Het basisdocument (hoofdstuk Engineering met Claude Code, Teststrategie) noemt invarianten als eigen
+    testsoort, met property-based testen als techniek.
+  - ADR-0006 geeft domein- en unittests het doel "regels en invarianten", zonder techniek vast te leggen.
+  - Voor de onderzoekstermijn (R-001) zijn er alleen voorbeelden: GC-001 t/m GC-003, GC-010, GC-011 en
+    `onderzoekstermijn.test.ts:10-59`.
+  - Niet gevonden: een bibliotheek voor property-based testen. Die is ook niet nodig: de invoer is eindig.
+- **Verbetering:** een uitputtende test voor R-001, gebouwd zoals de test voor de plangelegenheid, met twee
+  gescheiden delen:
+  - **Ondersteunde berekening:** elke meldingsdatum waarvan de einddatum in `GEDEKTE_JAREN` valt. De
+    eigenschappen volgen direct uit R-001:
+    - de einddatum ligt nooit vóór de meldingsdatum plus 42 kalenderdagen (dag 0 is de meldingsdatum,
+      besluit B1);
+    - de einddatum is geen zaterdag, zondag of feestdag volgens de tabel;
+    - elke dag vanaf de 42e dag tot de einddatum is een zaterdag, zondag of feestdag (besluit B2).
+  - **Verwachte afwijzing:** elke meldingsdatum waarvoor de regel een dag buiten de tabel moet beoordelen,
+    geeft `BuitenFeestdagentabel` en geen gegokte datum. R-001 schrijft dat zelf voor.
+  
+  De eigenschappen zijn afgeleid van de goedgekeurde regel, dus Claude Code bouwt ze zonder nieuwe
+  goedkeuring. Volgt een eigenschap niet direct uit R-001, dan wordt het een [Q].
+
+### T-23 · Datums buiten de feestdagentabel: afwijzen is ontworpen, melden niet · P3 · K (I-12)
+
+- **Observatie [F]:** er zijn drie lagen, met elk ander gedrag.
+  - **Ondersteunde berekening:** 2026 en 2027 (`domain/feestdagen.ts:14`). Getoetst met voorbeelden (golden
+    cases) en voor de plangelegenheid uitputtend (T-22).
+  - **Verwachte afwijzing in het domein:** een datum buiten de tabel geeft `BuitenFeestdagentabel`; er wordt
+    niet gegokt (`feestdagen.ts:13,62-63`). Getoetst in `feestdagen.test.ts:33-35`,
+    `onderzoekstermijn.test.ts:58-59` en `plangelegenheid.test.ts:38-39`.
+  - **Afwijzing netjes doorgegeven in de werkvoorraad:** de werkvoorraad toont "nog niet te bepalen" met de
+    reden (`application/werkvoorraad-regel.ts:35-45`). Getoetst in `werkvoorraad.test.ts:136` en
+    `apps/werkplek/src/App.test.tsx:188-196`.
+  - **Melden:** de ontvangstbevestiging rekent met dezelfde tabel (`melding-indienen.ts:107`). Wat melden doet
+    als dat buiten de tabel valt, is niet gespecificeerd en niet getoetst [?]. Vermoedelijk faalt het verzoek
+    [A, niet uitgevoerd].
+  - Historische regressie (een casus rekent met de regels van toen) is er niet. Er is nog geen regel met twee
+    versies.
+- **Foutscenario [A]:** vanaf ongeveer 2027-11-20 valt het einde van de termijn van een nieuwe melding in 2028.
+  Wat met de echte klok meldt, komt dan van het ondersteunde bereik in het afwijzingsbereik: de integratietests
+  van het portaal en de kennisgeving, de axe-run van het portaal en de rooktest. Ook de wekelijkse geplande run
+  wordt rood, zonder dat er iets aan de code is veranderd.
 - **Verbetering:**
-  - Claude Code stelt een lijst eigenschappen voor, elk herleid tot R-001 of R-002.
-  - Matthijs keurt de lijst goed, want het is verwacht gedrag.
-  - Daarna bouwt Claude Code de uitputtende test.
+  - **Vroege waarschuwing (Claude Code):** een controle in `pnpm controle` die faalt als vandaag plus acht
+    weken buiten `GEDEKTE_JAREN` valt. Dat is een controle op de tabel, geen domeintest; de domeintests blijven
+    zonder systeemklok.
+  - **Gewone route (Matthijs, daarna Claude Code):** een B-bron voor de feestdagen van 2028 in het
+    bronregister. Daarna breidt Claude Code de tabel en `feestdagen.md` uit, en de test die beide gelijk houdt.
+  - **Escalatie, alleen als de tabel niet op tijd is uitgebreid:** wat melden moet doen buiten het bereik. Dat
+    is productgedrag. Weigeren raakt het recht om te melden; een melding zonder datum in de bevestiging is iets
+    nieuws.
+  - **Historische regressie:** pas bij de eerste regel die verandert.
 
-### T-23 · Geen historische regressie, en de feestdagentabel loopt af · P3 · K (I-10)
-
-- **Observatie [F]:**
-  - De regels hebben een geldigheidsperiode (`regels.md`), maar de code kent maar één versie per regel.
-  - `domain/feestdagen.ts:14` dekt alleen 2026 en 2027. `:62-63` gooit een fout voor andere jaren; dat is
-    bewust ("daarbuiten wordt niet gegokt").
-- **Foutscenario [A]:** een melding met een einde van de termijn in 2028 (meldingsdatum vanaf ongeveer
-  2027-11-20) gooit `BuitenFeestdagentabel`. De tests die met de echte klok melden (portaal, kennisgeving,
-  axe-portaal) worden dan rood. Dat geldt ook voor de wekelijkse geplande run, zonder dat er iets aan de
-  code is veranderd.
-- **Verbetering:**
-  - Een vroege waarschuwing in `pnpm controle`: hij faalt als vandaag plus acht weken buiten `GEDEKTE_JAREN`
-    valt. Dat is een controle op de tabel, geen test van het domein.
-  - Historische regressie pas bij de eerste regel die verandert. Dat beslist Matthijs.
-
-### T-24 · Evidence as code en testmetrics zijn er maar voor een deel · P3 · M (I-11, I-12)
+### T-24 · Evidence as code en testmetrics zijn er maar voor een deel · P3 · M (I-13, I-14)
 
 - **Observatie [F]:**
   - Herleidbaarheid bestaat per regel in tekst: `regels.md` noemt per regel bron, golden cases en code. Daarnaast
     zijn er `voorbeeldcasussen-dekking.test.ts` en `tests/scenarios.ts`.
-  - Niet gevonden: een rapport uit de pipeline dat per eis (R-xxx) bron, besluit, test en uitkomst van de run
+  - Niet gevonden: een rapport uit de pipeline dat per eis (R-xxx) bron, besluit, test en de uitkomst van de run
     toont.
-  - Metrics worden met de hand verzameld in de reviews (`review-week-5.md`: 4 van 48 runs rood). Flakiness of
-    de tijd van falen tot fix wordt niet systematisch bijgehouden.
-- **Gevolg:** de hypothese "elke eis in de skeleton heeft een test en een besluit" (basisdocument) is niet aan
-  te tonen met een rapport. Er zijn alleen losse bewijsstukken.
+  - Metrics worden met de hand verzameld in de reviews (`review-week-5.md`: 4 van de 48 runs rood). Flakiness en
+    de tijd van falen tot fix worden niet systematisch bijgehouden.
+- **Gevolg:** het basisdocument (hoofdstuk Het prototype: walking skeleton, wat de skeleton moet bewijzen)
+  wil dat elke eis een test en een besluit heeft, aangetoond met een rapport uit de pipeline. Nu zijn er alleen
+  losse bewijsstukken.
 - **Verbetering:**
   - Een script dat uit de bestaande bestanden een tabel R-xxx → bron → GC → test → scenario maakt, en faalt op
-    een regel zonder test of zonder [Q].
-  - Een korte metrictabel per week in de voortgang.
-  - Matthijs kiest de minimale set.
+    een regel zonder test en zonder [Q].
+  - Een korte metrictabel per week, met de metrics die het basisdocument al noemt.
+  - Claude Code bouwt beide zonder nieuwe dependency. Matthijs beslist alleen of het rapport het officiële
+    bewijs wordt; daar wacht het bouwen niet op.
 
 ### T-25 · Flows en lo-fi zijn de bron van de bouw, maar staan nog op voorstel · P2 · K, mensenwerk (I-03)
 
 - **Observatie [F]:**
-  - Zie T-17. Daarnaast: het lo-fi canvas staat in Claude Design, privé (`lofi-walking-skeleton.md:8-10`).
-    Het basisdocument zegt dat Claude Design "nooit de enige plek" mag zijn. De repository bevat alleen de
-    lessen uit het ontwerp, niet de schermen zelf. Of dat genoeg is, is [?].
-  - Metingen van schermwissels, klikken en velden per taak (basisdocument, werkwijze met Claude Design) zijn
-    niet gevonden.
+  - Zie T-17.
+  - Het lo-fi canvas staat privé in Claude Design (`lofi-walking-skeleton.md:8-10`). Volgens het basisdocument
+    (hoofdstuk Ontwerp, design system) is de repository de bron van waarheid en mag Claude Design niet de enige
+    plek zijn waar ontwerpkennis staat. De repository bevat de lessen uit het ontwerp, niet de schermen zelf. Of
+    dat genoeg is, is [?].
+  - Niet gevonden: metingen van schermwissels, klikken en velden per taak. Het basisdocument vraagt die vanaf de
+    eerste schets (hoofdstuk Ontwerp, werkwijze met Claude Design).
   - De werkplek dekt W1 en een deel van W2 (`review-week-5.md`, punt B).
-- **Gevolg:** de concept-specificaties (T-01) bouwen op flows die zelf niet zijn vastgesteld. Een correctie op
-  de flows maakt dan de specificaties ongeldig.
-- **Verbetering:** Matthijs stelt de flows vast, eventueel per stap. Claude Code maakt een tabel schermcode →
-  gebouwd scherm → test.
+- **Gevolg:** de concept-specificaties (T-01) bouwen op flows die zelf niet zijn vastgesteld. Een correctie op de
+  flows maakt dan de specificaties ongeldig.
+- **Verbetering:**
+  - Matthijs stelt de flows vast, eventueel per stap. Dat is goedkeuren van een bestaand voorstel, geen nieuwe
+    ronde.
+  - Claude Code maakt een tabel schermcode → gebouwd scherm → test.
 
 ---
 
@@ -572,8 +685,8 @@ Deze komen uit de vergelijking in §I. De rij in §I staat steeds tussen haakjes
 | 4 | **Negatieve matrix per route, afgeleid uit de metadata** (T-09), en de drivers laten onderscheiden tussen weigering en fout (T-04) | Houdt de securityregel vanzelf afgedwongen naarmate er routes bijkomen | K tot M |
 | 5 | **Diagnose en stille controles in `test-omgeving.sh`** (T-07), plus tests per integratietest los van elkaar (T-05) | Kortere tijd tot een oorzaak bij een rode job; minder misleidende kettingfouten | K |
 
-T-08 (gelijktijdigheid) en T-06 (contract) volgen direct daarna. Bij T-08 hoort eerst de productvraag over dubbel
-melden.
+T-08 (gelijktijdigheid) en T-06 (contract) volgen direct daarna. T-08 is uitvoering van bestaande uitgangspunten:
+de knop blokkeren én idempotentie in de API, elkaar aanvullend.
 
 **Aanvulling 2026-10-28.** Het herstel- en bewijsplan gebruikt een andere volgorde, op verzoek van Matthijs:
 
@@ -593,7 +706,8 @@ Doel: vaststellen dat de huidige controles groen zijn op `54a21c8`, en de echte 
 niet gemeten. Ik heb ook niet vastgesteld of Docker, kubectl en kind in deze container beschikbaar zijn.
 
 Leg de uitvoer vast buiten de repository (bijvoorbeeld `… 2>&1 | tee "$TMPDIR/run-<stap>.log"`). Wat het bewijs
-is, komt als samenvatting in `docs/reviews/` (zie stap 1.4 van het plan).
+is, komt als samenvatting in `docs/reviews/` (zie stap 1.1 van het plan, met de eisen voor exitcodes, de zeven
+CI-jobs, de scenario's die alleen via de API draaien en het bewijs per commit).
 
 | Stap | Commando | Vereist | Bijwerkingen |
 | --- | --- | --- | --- |
@@ -680,68 +794,71 @@ Een fout in stap 2 of 3 rapporteer ik met de uitvoer en de log, zonder opnieuw t
 
 ### I.0 Hoe te lezen
 
-- **Bronnen:**
-  - **BD:** het basisdocument (visie, architectuur, aanpak).
-  - **PP:** het PoC-plan van 2026-10-15.
-  - Beide staan niet in de repository (README, "Gerelateerde documenten"). Daarom staan hier alleen korte
-    citaten uit de delen over engineering en testen, met het hoofdstuk erbij.
-- **Status:**
+- **Bronnen.** Beide documenten staan niet in de repository (README, "Gerelateerde documenten"). Daarom staat
+  hier hun inhoud in eigen woorden, met de versie en het hoofdstuk. De betekenis en de status ([P], voornemen of
+  besloten) blijven gelijk aan het origineel.
+  - **BD:** het basisdocument, werkdocument van 14 oktober 2026.
+  - **PP:** het PoC-plan van 15 oktober 2026.
+- **Status.**
   - **Voorstel:** [P] in BD, of een voornemen in PP. Een planvoornemen is geen besluit.
   - **Besluit:** een ADR met "besloten", of een regel in `CLAUDE.md` of `.claude/rules/` (die gelden voor het
     werk).
   - **Later gewijzigd:** een later besluit wijkt bewust af.
+  - **Uitgangspunt:** een bestaand ontwerpprincipe, uit een besloten ADR of uit BD of PP en in de repository
+    gevolgd. Wie het uitvoert, vraagt geen nieuwe goedkeuring. Escaleren gebeurt alleen bij nieuw productgedrag
+    of een afwijking van de architectuur.
 - **Toepasselijk nu:** "ja", "deels", "later" (met reden) of "voorwaarde gehaald" (het plan noemt een moment en
   dat is voorbij).
-- **Bewijs:** **aanwezig** betekent dat de test of controle in de repository staat. **Uitgevoerd** betekent dat
-  ik een uitvoering heb gezien. Op `54a21c8` is dat CI-run 40593673673: de workflow is geslaagd. De logs per stap
-  heb ik niet nagelezen, dus "uitgevoerd in CI" betekent hier: in een job die groen werd.
-- **Eigenaar:** **CC** is Claude Code (bouwwerk, controles, analyses). **M** is Matthijs (inhoudelijke besluiten,
-  beoordelingen, goedkeuringen, instellingen buiten de repository).
-- **Bereik:** alleen afspraken over testen, kwaliteit, CI/CD en de bewijsdoelen van de walking skeleton.
-  Afspraken over product, eigendom en commercie vallen erbuiten.
+- **Bewijs.** "Aanwezig" betekent dat de test of controle in de repository staat. "Uitgevoerd" betekent dat ik
+  een uitvoering heb gezien. Op `54a21c8` is dat CI-run 40593673673: de workflow is geslaagd. De logs per stap
+  heb ik niet nagelezen; dat is stap 1.2 van het plan.
+- **Eigenaar.** **CC** is Claude Code: bouwen, controles en analyses. **M** is Matthijs: inhoudelijke besluiten,
+  beoordelingen, goedkeuringen en instellingen buiten de repository.
+- **Bereik.** Alleen afspraken over testen, kwaliteit, CI/CD en de bewijsdoelen van de walking skeleton. Over
+  product, eigendom en commercie gaat dit niet.
 
 ### I.1 Specificaties, golden cases, ontwerp en contract
 
-| ID | Bron en formulering | Status | Toepasselijk nu | Aangetroffen implementatie | Bewijs (aanwezig / uitgevoerd) | Afwijking of onbekend | Actie en eigenaar | Afgerond als |
+| ID | Bron en strekking (eigen woorden) | Status | Toepasselijk nu | Aangetroffen implementatie | Bewijs (aanwezig / uitgevoerd) | Afwijking of onbekend | Actie en eigenaar | Afgerond als |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| I-01 | PP, werkafspraken: "Specs alleen-lezen. Een hook blokkeert schrijven in `tests/specificaties/` en de golden cases." BD, AI Development Control Model: "Acceptatiescenario's: Product owner, domeinexpert en QA" | Besluit: ADR-0006 (besloten), aanvulling 2026-10-27 noemt de kernhandelingen; CLAUDE.md "Alleen-lezen voor jou" | Ja | Hook `bescherm-specs.mjs`; 2 goedgekeurde features (23 scenario's); 3 concepten in `docs/ontwerp/concept-specificaties/` (22 scenario's) | Aanwezig: `test-hook.sh`, `controleer-scenarios.ts`. Uitgevoerd: in CI (`controles`, `omgeving`) | Kernhandelingen 1 t/m 3 zonder goedgekeurde specificatie (T-01); waarborg alleen in de client (T-16) | M: concepten beoordelen en verplaatsen. CC: daarna DSL, drivers, stappen; CI-controle voor beschermde paden na besluit M | De drie features staan in `tests/specificaties/` met "Goedgekeurd door Matthijs, datum"; elk scenario uitgevoerd of uitgesteld met reden; job `omgeving` groen op die commit |
-| I-02 | BD, testdata: "Golden cases zijn de gezaghebbende set. Juridisch goedgekeurd, met bron en geldigheidsdatum". Repo: `golden-cases/README.md` "Alleen een mens schrijft en wijzigt deze bestanden", met het veld "Opgesteld door / datum" | BD: voorstel. Repo: geldende afspraak in het contextpakket | Ja (juridisch: M als domeinkenner; geen jurist in de PoC, BD kernteam) | 67 cases; bronverwijzing per case; de geldigheid per regel staat in `regels.md`, niet per case | Aanwezig: `voorbeeldcasussen-dekking.test.ts`. Uitgevoerd: in CI | 58 van 67 zonder "Opgesteld door / datum" (T-03); juridische goedkeuring niet vastgelegd | M: veld invullen of "voorstel" noteren. CC: controle op een leeg veld in de dekkingstest | Geen golden case met een leeg veld; de dekkingstest faalt op een planted lege case; job `controles` groen |
-| I-03 | PP, daarna punt 1: "Flows en lo-fi ontwerpen in Claude Design voor de hele walking skeleton". BD, werkwijze met Claude Design: "Meten vanaf de eerste schets: schermwissels, klikken en velden per taak"; "Claude Design (of later Figma) gebruikt die bron, maar is nooit de enige plek" | PP: voornemen. Repo: `flows-…`, `lofi-…` en `scan-…` "Status: voorstel, 2026-10-20"; later besluit niet gevonden | Ja: de bouw en de concepten volgen de flows | Flows (10 stappen, schermcodes P/W/T), lessen uit lo-fi; canvas privé in Claude Design; portaal gebouwd, werkplek W1 en een deel van W2 | Aanwezig: axe op alle portaalschermen. Niet gevonden: metingen per taak | Flows niet vastgesteld (T-25, T-17); de schermen alleen extern; geen metingen | M: flows vaststellen (per stap mag); kiezen of schermen als bestand in de repo komen. CC: tabel schermcode → scherm → test | Statusregel van de flows "besloten" (of per stap) met datum; tabel in `docs/ontwerp/`; beslissing over de plek van het canvas vastgelegd |
-| I-04 | PP, stack: "Validatie: Zod op elke grens: Eén schema voor invoer, API-contract en types"; "gedeelde types tussen API, werkplek en tests". BD, context engineering: "Contracten: API- en eventschema's" | Besluit: ADR-0002 "Zod op elke grens"; gedeelde types alleen als verwacht gevolg (ADR-0002:19), niet als besluit | Ja: drie afnemers (werkplek, portaal, tests) van één API | Zod in de API-controllers en los in `apps/*/src/bff.ts`; `packages/` bevat alleen `design-system` (een themabestand); geen contracten in `docs/context/` | Aanwezig: Zod-validatie aan beide kanten. Uitgevoerd: afwijkingen worden alleen op de paden van de browser- en axe-run gevonden | Geen gedeeld schema; fakes in de componenttests met de hand geschreven (T-06) | M: beslissen of gedeelde schema's er komen (ADR of aanvulling op ADR-0002). CC: plan met de gevolgen voor de pakketgrenzen | Besluit vastgelegd. Bij "ja": schema's in een pakket in `packages/`, gebruikt door de API-integratietests, beide frontends en hun fakes; een bewust hernoemd veld laat `pnpm test` falen |
+| I-01 | PP, werkafspraken met Claude Code: een hook houdt specificaties en golden cases alleen-lezen, zodat een opdracht niet te halen is door de eisen te verlagen. BD, AI Development Control Model (Wie beslist wat): acceptatiescenario's zijn aan product owner, domeinexpert en QA, niet aan de agent; [P] | Besluit: ADR-0006 (besloten), met de aanvulling van 2026-10-27 over de kernhandelingen; CLAUDE.md, alleen-lezen | Ja | Hook `bescherm-specs.mjs`; 2 goedgekeurde features (23 scenario's); 3 concepten in `docs/ontwerp/concept-specificaties/` (22 scenario's) | Aanwezig: `test-hook.sh`, `controleer-scenarios.ts`. Uitgevoerd: in CI (`controles`, `omgeving`) | Kernhandelingen 1 t/m 3 zonder goedgekeurde specificatie (T-01); de waarborg zit alleen in de client (T-16) | M: concepten beoordelen en verplaatsen. CC: daarna DSL, drivers en stappen; een zichtbaarheidscontrole op beschermde paden (uitvoering van ADR-0006, geen besluit nodig) | De drie features staan in `tests/specificaties/` met "Goedgekeurd door Matthijs, datum"; elk scenario uitgevoerd of uitgesteld met reden; job `omgeving` groen op die commit; de controle toont de gewijzigde beschermde paden in de samenvatting van de job |
+| I-02 | BD, Engineering met Claude Code, testdata van kwaliteit: golden cases zijn de set die telt, juridisch goedgekeurd, met bron en geldigheid; [P]. Repo, `golden-cases/README.md`: alleen een mens schrijft en wijzigt ze; het formaat heeft het veld "Opgesteld door / datum" | BD: voorstel. Repo: geldende afspraak in het contextpakket | Ja. Juridisch toetst M als domeinkenner; de PoC heeft geen jurist (BD, kernteam) | 67 cases met een bron; de geldigheid staat per regel in `regels.md`, niet per case | Aanwezig: `voorbeeldcasussen-dekking.test.ts`. Uitgevoerd: in CI | 58 van 67 zonder "Opgesteld door / datum" (T-03). Dat is een ontbrekende registratie, niet per se een ontbrekende beoordeling. De alleen-lezen-waarborg zit alleen in de client (T-16) | M: veld invullen, of "voorstel, nog niet beoordeeld". CC: controle op een leeg veld in de dekkingstest, na of met M | Geen golden case met een leeg veld; de dekkingstest faalt op een tijdelijke lege case; job `controles` groen |
+| I-03 | PP, Bewijs na week 4 en wat daarna komt, punt 1: flows en lo-fi ontwerpen voor de hele walking skeleton. BD, Ontwerp: de repository is de bron van waarheid en Claude Design is niet de enige plek voor ontwerpkennis; meten (schermwissels, klikken, velden per taak) begint bij de eerste schets; [P] | PP: voornemen. Repo: `flows-…`, `lofi-…` en `scan-…` staan op "voorstel, 2026-10-20"; later besluit niet gevonden | Ja: de bouw en de concepten volgen de flows | Flows (10 stappen, schermcodes P, W en T) en de lessen uit lo-fi; canvas privé in Claude Design; portaal gebouwd, werkplek W1 en een deel van W2 | Aanwezig: axe op alle portaalschermen. Niet gevonden: metingen per taak | Flows niet vastgesteld (T-25, T-17); de schermen alleen extern; geen metingen | M: flows vaststellen (per stap mag); kiezen of de schermen als bestand in de repository komen. CC: tabel schermcode → scherm → test | Statusregel van de flows "besloten" (of per stap) met datum; de tabel in `docs/ontwerp/`; het besluit over de plek van het canvas staat in `lofi-walking-skeleton.md` |
+| I-04 | PP, Eerste ADR's en stackkeuze (tabel met de vervolgkeuzes, [P]): Zod op elke grens; hetzelfde schema dient voor de invoer, het API-contract en de types; de monorepo deelt types tussen API, werkplek en tests. BD, context engineering: het contextpakket bevat de contracten (API- en eventschema's); [P] | Besluit: ADR-0002 neemt "Zod op elke grens" over en noemt gedeelde types als verwacht gevolg (ADR-0002:13,19). Dat is een uitgangspunt, geen open vraag | Ja: drie afnemers (werkplek, portaal, tests) van één API | Zod in de API-controllers en los daarvan in `apps/*/src/bff.ts`; `packages/` bevat alleen `design-system` (een themabestand); geen contracten in `docs/context/` | Aanwezig: Zod aan beide kanten. Uitgevoerd: een afwijking valt alleen op paden van de browser- en axe-run op | Het verwachte gevolg uit ADR-0002 is niet gerealiseerd (T-06) | CC: uitvoeren als een stap van ADR-0002. Plan eerst, omdat het de pakketgrenzen raakt; akkoord van M volgens de gewone werkwijze, geen nieuw besluit. Escaleren alleen als het plan van ADR-0002 af moet wijken | Schema's in een pakket in `packages/`, gebruikt door de API-integratietests, beide frontends en hun fakes; een bewust hernoemd veld laat `pnpm test` falen |
 
 ### I.2 Werkverdeling, configuratie en tenancy
 
-| ID | Bron en formulering | Status | Toepasselijk nu | Aangetroffen implementatie | Bewijs (aanwezig / uitgevoerd) | Afwijking of onbekend | Actie en eigenaar | Afgerond als |
+| ID | Bron en strekking (eigen woorden) | Status | Toepasselijk nu | Aangetroffen implementatie | Bewijs (aanwezig / uitgevoerd) | Afwijking of onbekend | Actie en eigenaar | Afgerond als |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| I-05 | BD, de flow, stap 3: "De melding komt in de werkvoorraad en wordt op regels toegewezen aan een consulent." | Besluit: ADR-0027 (Vlietdorp op wijk, Heuvelstad op caseload, C-R01, C-R02); R-009; GC-038 t/m GC-042 | Ja | Verdelen na ontvangst in een eigen transactie (`wmo-melding.module.ts:47-56`); portaalmelding bij het standaardteam; geen verdeelregels in de demo | Aanwezig: unit (beide gemeenten, fakes), integratie (alleen Vlietdorp, rechtstreeks). Uitgevoerd: in CI | Geen keten portaal → verdelen → werkvoorraad, voor geen van beide gemeenten (T-02) | CC: analyse van de testopzet en daarna de ketentest. M: keuze voor team en regel in test en demo als die de gedeelde toestand raken | Integratietest in `omgeving`: Sam (Vlietdorp, wijk) en een inwoner van Heuvelstad (caseload) melden via `POST /portaal/meldingen`; toewijzing volgens de regel, zichtbaar in `GET /werkvoorraad` van die consulent, auditregel `toewijzen` van de systeemactor; zonder geschikte consulent een signaal; groen in CI |
-| I-06 | BD, de flow: "De twee gemeenten verschillen bewust in configuratie: een andere procesfase, een andere verdeelregel en een andere brieftekst. Zo bewijzen we dat variatie via configuratie loopt en niet via code." BD, hypothese: "Variatie kan zonder code … Geen codewijziging nodig". BD, teststrategie: "Configuratie: Gemeentelijke inrichting is consistent" | BD: voorstel. Repo: besluit voor de verdeelregel (ADR-0027, optie A; optie C "regel in code per gemeente" afgewezen); procesfase en brieftekst: geen besluit gevonden | Deels: alleen de verdeelregel is gebouwd | Verdeelregels als gegevens met een versie; check-constraints op soort en versie (`0008-verdelen.ts:30-33`); geen gemeentecode buiten de simulator (zoekactie) | Aanwezig: unittests per gemeente; constraints. Niet gevonden: een controle tegen gemeentecode | Niet bewaakt; in de demo niet te zien; 2 van de 3 verschillen niet gebouwd (T-19) | CC: controle tegen gemeentenamen in `apps/*/src` met een geval in `test-controles.sh`. M: welke andere verschillen in de PoC komen | De controle faalt op een planted `if (gemeente === 'heuvelstad')` en is groen op `main`; besluit over procesfase en brieftekst vastgelegd |
-| I-07 | PP, week 3: "Negatieve tests: zonder toewijzing, andere gemeente, verlopen token, gemanipuleerd tenant-id". Regel `security.md`: "Elke nieuwe route krijgt een negatieve test: zonder token, verkeerde rol, zonder toewijzing, andere gemeente." | Besluit (regel) | Ja | Tokencontrole: verlopen, verkeerde audience, onbekende issuer, verkeerde sleutel, `alg none` (`token-controle.test.ts:93-134`); integratie: issuer en rol erbij geschreven (`authenticatie.integratie.test.ts:80-88`); per route in de integratiebestanden | Aanwezig en uitgevoerd: in CI (`controles`, `omgeving`) | Geen matrix per route (T-09); de drivers kunnen een fout als weigering lezen (T-04) | CC | Tabelgedreven test: elke route uit de Nest-metadata heeft vier ingevulde gevallen of "n.v.t." met reden; een nieuwe route zonder invulling laat de test falen |
-| I-08 | BD, multi-tenancy als beveiligingsdomein: "Tenantisolatie in alles wat gedeeld is: zoekindex, caches, wachtrijen, documentopslag, logging en observability, back-ups." ADR-0003: "alleen een scheiding als ook de identiteit, verbinding, logging, zoekindex en back-ups per gemeente gescheiden zijn" | Besluit: ADR-0003 (de zin zelf is een [P] in de context van het ADR) | Deels: geen zoekindex, cache of wachtrij in de PoC | Database, objectopslag, rol van de kennisgever en back-up per gemeente; logs in één stroom, zonder BSN | Aanwezig en uitgevoerd: `test-omgeving.sh:89-126`, `objectopslag.integratie.test.ts`, `kennisgeving.integratie.test.ts`, `oefen-herstel.sh` (andere gemeenten ongemoeid) | Of logs per gemeente gescheiden moeten zijn, is niet beslist [?] | M: scope voor logging in de PoC | Besluit vastgelegd; bij "ja" een test die het aantoont |
+| I-05 | BD, Het prototype: walking skeleton, de flow, stap 3: de melding komt in de werkvoorraad, wordt op regels aan een consulent toegewezen, en de onderzoekstermijn loopt; [P] | Besluit: ADR-0027 (Vlietdorp op wijk, Heuvelstad op caseload, C-R01 en C-R02); R-009; GC-038 t/m GC-042 | Ja | Verdelen na ontvangst in een eigen transactie (`wmo-melding.module.ts:47-56`); de portaalmelding gaat naar het standaardteam, zonder wijkcode; geen verdeelregels in de demo | Aanwezig: unit (beide gemeenten, fakes) en integratie (alleen Vlietdorp, rechtstreeks). Uitgevoerd: in CI | Geen keten portaal → verdelen → werkvoorraad, voor geen van beide gemeenten (T-02). Op wijk is de uitkomst voor een portaalmelding altijd "wijk onbekend" | CC: de ketentest met de technische opzet uit T-02 (geen besluit nodig). M, escalatie: krijgt een portaalmelding een wijkcode (nieuw productgedrag)? M, apart: verdeelregels in de demo | De test in `omgeving`. Heuvelstad: toegewezen volgens caseload, in `GET /werkvoorraad`, auditregel `toewijzen` van de systeemactor. Vlietdorp: `toewijzen zonder consulent` met een signaal. Zonder regel: niets. Na afloop geen regel of lidmaatschap van de test meer over; rood als de koppeling los is |
+| I-06 | BD, Het prototype: walking skeleton: de twee gemeenten verschillen bewust in procesfase, verdeelregel en brieftekst, om te laten zien dat variatie via configuratie gaat en niet via code; bewezen als een tweede gemeente zonder codewijziging in te richten is; testsoort "configuratie": de inrichting per gemeente is consistent; alles [P] | BD: voorstel. Repo: besluit voor de verdeelregel (ADR-0027, optie A; optie C, een regel in code per gemeente, afgewezen). Voor procesfase en brieftekst: geen besluit gevonden | Deels: alleen de verdeelregel is gebouwd | Verdeelregels als gegevens met een versie; check-constraints op soort en versie (`0008-verdelen.ts:30-33`); geen gemeentecode buiten de simulator (mijn zoekactie) | Aanwezig: unittests per gemeente; constraints. Niet gevonden: een controle tegen gemeentecode | Niet bewaakt; in de demo niet te zien; 2 van de 3 verschillen niet gebouwd (T-19) | CC: controle tegen gemeentenamen in `apps/*/src`, met een geval in `test-controles.sh` (uitvoering van ADR-0027, geen besluit nodig). M: productscope voor procesfase en brieftekst; houdt de controle niet tegen | De controle faalt op een tijdelijke `if (gemeente === 'heuvelstad')` en is groen op `main` |
+| I-07 | PP, Weekplan, week 3: negatieve tests zonder toewijzing, voor een andere gemeente, met een verlopen token en met een gemanipuleerd tenant-ID. Repo-regel `security.md`: elke nieuwe route krijgt negatieve tests zonder token, met een verkeerde rol, zonder toewijzing en voor een andere gemeente | Besluit (regel) | Ja | Tokencontrole: verlopen, verkeerde audience, onbekende issuer, verkeerde sleutel, `alg none` (`token-controle.test.ts:93-134`); integratie: issuer en rol erbij geschreven (`authenticatie.integratie.test.ts:80-88`); per route in de integratiebestanden | Aanwezig en uitgevoerd: in CI (`controles`, `omgeving`) | Geen matrix per route (T-09); de drivers kunnen een fout als weigering lezen (T-04) | CC | Een tabelgedreven test: elke route uit de Nest-metadata heeft vier ingevulde gevallen of "n.v.t." met reden; een nieuwe route zonder invulling laat de test falen |
+| I-08 | BD, Doelarchitectuur, multi-tenancy als beveiligingsdomein: isolatie per gemeente geldt voor alles wat gedeeld wordt, ook zoekindex, caches, wachtrijen, documentopslag, logging en back-ups, met tests op alle gegevensstromen; [P]. ADR-0003 (context): een database per gemeente scheidt pas echt als ook identiteit, verbinding, logging, zoekindex en back-ups gescheiden zijn | Besluit: ADR-0003. De zin over logging staat als [P] in de context van het ADR | Deels: geen zoekindex, cache of wachtrij in de PoC | Database, objectopslag, rol van de kennisgever en back-up per gemeente; logs in één stroom, zonder BSN | Aanwezig en uitgevoerd: `test-omgeving.sh:89-126`, `objectopslag.integratie.test.ts`, `kennisgeving.integratie.test.ts`, `oefen-herstel.sh` (andere gemeenten ongemoeid) | Of logs per gemeente gescheiden moeten zijn, is niet beslist [?] | M: de scope voor logging in de PoC (niet blokkerend) | Besluit vastgelegd; bij "ja" een test die het aantoont |
 
 ### I.3 Testsoorten, testtechniek en meting
 
-| ID | Bron en formulering | Status | Toepasselijk nu | Aangetroffen implementatie | Bewijs (aanwezig / uitgevoerd) | Afwijking of onbekend | Actie en eigenaar | Afgerond als |
+| ID | Bron en strekking (eigen woorden) | Status | Toepasselijk nu | Aangetroffen implementatie | Bewijs (aanwezig / uitgevoerd) | Afwijking of onbekend | Actie en eigenaar | Afgerond als |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| I-09 | PP, Definition of Done, controles: "Mutatietests op regels: Zodra er regels zijn". BD, onderhoud van tests: "een mutatiescore op de regelmotor" | PP: voornemen met een voorwaarde. Geen besluit in de repo | Voorwaarde gehaald (R-001 sinds week 2) | Geen | Niet gevonden | Niet uitgevoerd en niet uitgesteld (T-20, T-11) | CC: handmatige mutatieproef op `domain/`, verslag in `docs/reviews/`, concept-ADR. M: besluit over tool, scope en drempel, of over uitstel | Proef gedaan met de lijst gedode en overlevende mutanten; ADR besloten (of uitstel met datum) |
-| I-10 | PP, controles: "DAST: Na week 4". BD, secure software factory: "DAST op staging" | PP: voornemen zonder datum | Voorwaarde formeel gehaald (week 5 en 6); er is geen staging | Geen | Niet gevonden | Moment en doel niet bepaald (T-21) | M: moment en scope. CC: concept-ADR met een baselinescan tegen het kind-cluster | Besluit met datum; bij "nu" een script dat in `cluster` draait en faalt op hoog |
-| I-11 | BD, teststrategie: "Invarianten (property-based): Regels die nooit geschonden mogen worden". ADR-0006: "domein- en unittests voor regels en invarianten" | BD: voorstel. ADR-0006: besluit over het niveau, niet over de techniek | Ja, beperkt | Invarianten met voorbeelden (GC-015, GC-043, append-only audit in `gemeente-scheiding.integratie.test.ts:212-311`) | Aanwezig en uitgevoerd in CI | Geen generatie en geen uitputtende doorloop (T-22) | CC: lijst eigenschappen per regel voorstellen. M: lijst goedkeuren. CC: uitputtende test over `GEDEKTE_JAREN` | Goedgekeurde lijst in `regels.md` of een golden case; test over alle 730 meldingsdatums groen in `pnpm test` |
-| I-12 | BD, teststrategie: "Historische regressie: Een casus rekent met de regels van toen". BD, testdata: "Elke casus draagt zijn eigen peildatum" | BD: voorstel | Later: nog geen regel met twee versies | Regels met geldigheid; één versie in de code; feestdagen 2026 en 2027, daarbuiten een fout | Aanwezig: peildatum in elke specificatie en golden case | Tabel loopt af rond 2027-11-20 voor nieuwe meldingen (T-23) | CC: vroege waarschuwing. M: moment voor historische regressie | Controle in `pnpm controle` die faalt als vandaag plus acht weken buiten de tabel valt; besluit vastgelegd |
-| I-13 | BD, secure software factory: "evidence as code: per eis een herleidbare keten van bron naar eis, besluit, code, test, artifact, deployment en monitoring". BD, hypothese: "Herleidbaarheid van eis tot test, gegenereerd uit de pipeline: Elke eis in de skeleton heeft een test en een besluit" | BD: voorstel | Deels: de hypothese is een bewijsdoel van de PoC | `regels.md` per regel bron, golden cases en code; `tests/scenarios.ts`; de dekkingstest | Aanwezig: de losse stukken. Niet gevonden: een gegenereerd rapport | Geen rapport per eis (T-24) | CC: generator uit de bestaande bestanden, met een fout bij een regel zonder test of [Q]. M: is dit het formaat voor het bewijs? | Rapport als artefact van elke CI-run; nul regels zonder test of [Q] |
-| I-14 | BD, onderhoud van tests: "Metrics per week: slaagpercentage, doorlooptijd van de pipeline, flakiness, tijd van falen tot fix, requirements zonder test …" en "Flaky tests gaan in quarantaine met een deadline" | BD: voorstel. Repo, regel `testen.md`: "meld het, niet opnieuw draaien tot groen"; quarantaine is niet overgenomen | Deels | Handmatige tellingen in de reviews; duur per stap in de samenvatting van de job | Aanwezig: `samenvatting.sh`; reviews week 4 en 5 | Geen systematische metrics; geen quarantaine (geen besluit daarover gevonden) (T-24) | M: minimale set metrics; quarantaine wel of niet (botst met "nooit overslaan"). CC: tabel per week uit de CI-geschiedenis | Metrictabel in de volgende weekreview met de gekozen set, uit de CI-gegevens |
-| I-15 | BD, bestand tegen UI-wijzigingen: "Drivers lokaliseren op rol en toegankelijkheidsnaam … Eén component-object per NL Design System-component, gedeeld door alle drivers." Regel `testen.md`: "Browserdrivers lokaliseren op rol en toegankelijke naam" | Besluit (regel) voor het lokaliseren; het component-object is een voorstel in BD | Ja; het component-object zodra er een portaaldriver komt | Lokaliseren op rol; kolommen op positie; geen component-objecten | Aanwezig en uitgevoerd: browserrun in `omgeving` en `cluster` | T-15; T-04 | CC, samen met de portaaldriver (T-01) | Driver zonder `nth()` op inhoud; besluit over component-objecten genoteerd bij de portaaldriver |
-| I-16 | PP, controles: "Geautomatiseerde toegankelijkheidscheck (aanvullend op handmatig, later)". BD, niet-functionele eisen: "WCAG 2.2 AA als bouwdoel" | Besluit: ADR-0006 (axe op elke pagina en toestand) | Ja | axe WCAG A en AA op werkplek en portaal, telefoon en laptop, ook in het cluster | Aanwezig en uitgevoerd in CI | Handmatige toets niet gedaan (`review-week-5.md`, punt C) | M: wie en wanneer handmatig toetst | Verslag van de handmatige toets van het portaal in `docs/reviews/` |
-| I-17 | BD, onderhoud van tests: "per pull request de snelle lagen plus golden paths; nachtelijk de volledige browser- en ketensuite; wekelijks de exit- en soevereiniteitstest" | BD: voorstel. Repo: elke PR draait alles (ADR-0008: logica in scripts); wekelijks gepland (`ci.yml:12-13`) | Ja | Alle zeven jobs per PR en op `main`; maandag gepland | Uitgevoerd: run 40319866571 (gepland) vond een kwetsbaarheid op `main` | Strenger dan BD, dus geen tekort. De soevereiniteitstest (twee hostingprofielen) is later (BD, eerste vier weken) | Geen | n.v.t. |
+| I-09 | PP, Definition of Done en controles (gefaseerde tabel): mutatietests op regels, vanaf het moment dat er regels zijn. BD, Engineering met Claude Code, onderhoud en monitoring van tests: een mutatiescore op de regelmotor als weekmetric; [P] | PP: voornemen met een voorwaarde. Geen besluit in de repository | Voorwaarde gehaald: R-001 sinds week 2 | Geen | Niet gevonden | Niet uitgevoerd en niet uitgesteld (T-20, T-11) | CC: handmatige mutatieproef op `domain/`, verslag in `docs/reviews/`, concept-ADR. M: besluit over de tool (nieuwe dependency, dus een ADR volgens CLAUDE.md), of uitstel | Proef gedaan met de lijst van gedode en overlevende mutanten; ADR besloten, of uitstel met datum |
+| I-10 | PP, Definition of Done en controles: DAST na week 4. BD, Secure software factory: DAST tegen een stagingomgeving; [P] | PP: voornemen zonder datum | Voorwaarde formeel gehaald (we zitten in week 5 en 6); er is geen staging | Geen | Niet gevonden | Moment en doel niet bepaald (T-21) | M: moment en scope; een nieuw image of een nieuwe dependency vraagt een ADR. CC: concept-ADR met een baselinescan tegen het kind-cluster | Besluit met datum; bij "nu" een script in de job `cluster` dat faalt op hoog |
+| I-11 | BD, Engineering met Claude Code, teststrategie: invarianten als eigen testsoort (property-based): regels die nooit geschonden mogen worden; [P]. ADR-0006: domein- en unittests zijn er voor regels en invarianten | BD: voorstel. ADR-0006: besluit over het niveau, niet over de techniek | Ja | Uitputtend voor de plangelegenheid (`plangelegenheid.test.ts:42-59`); voor de rest voorbeelden (GC-015, GC-043, de append-only audit in `gemeente-scheiding.integratie.test.ts:212-311`) | Aanwezig en uitgevoerd in CI | Voor R-001 geen uitputtende doorloop (T-22) | CC: een uitputtende test voor R-001, met de ondersteunde berekening en de verwachte afwijzing gescheiden. De eigenschappen volgen uit de goedgekeurde regel; geen nieuwe goedkeuring. Volgt een eigenschap niet direct uit R-001: [Q] | Test over alle meldingsdatums van `GEDEKTE_JAREN` groen in `pnpm test`; elke eigenschap noemt het stuk van R-001 waar ze uit volgt |
+| I-12 | BD, Engineering met Claude Code, teststrategie: historische regressie, een casus rekent met de regels die toen golden; testdata: elke casus heeft een eigen peildatum; [P] | BD: voorstel. Repo: R-001 schrijft voor dat een datum buiten de feestdagentabel een fout geeft in plaats van een einddatum | Deels: er is nog geen regel met twee versies; de grens van de tabel speelt wel | Feestdagen voor 2026 en 2027, daarbuiten een afwijzing; de werkvoorraad toont dan "nog niet te bepalen" | Aanwezig en uitgevoerd: afwijzing in het domein (`feestdagen.test.ts:33-35`, `onderzoekstermijn.test.ts:58-59`, `plangelegenheid.test.ts:38-39`); werkvoorraad (`werkvoorraad.test.ts:136`, `App.test.tsx:188-196`) | Melden buiten het bereik is niet gespecificeerd en niet getoetst; de tabel loopt af rond 2027-11-20 (T-23) | CC: vroege waarschuwing. M: B-bron voor de feestdagen van 2028; daarna breidt CC de tabel uit. Escalatie alleen als de tabel niet op tijd is uitgebreid (wat melden dan doet, is productgedrag) | Controle in `pnpm controle` die faalt als vandaag plus acht weken buiten de tabel valt; de tabel voor 2028 met bron vóór 2027-10-01 |
+| I-13 | BD, Secure software factory: evidence as code, per eis een keten van bron via besluit, code en test tot artifact en monitoring, als rapport uit de pipeline; BD, wat de skeleton moet bewijzen: elke eis heeft een test en een besluit, gegenereerd uit de pipeline; [P] | BD: voorstel; als bewijsdoel van de PoC een uitgangspunt | Deels | `regels.md` noemt per regel bron, golden cases en code; `tests/scenarios.ts`; de dekkingstest | Aanwezig: de losse stukken. Niet gevonden: een gegenereerd rapport | Geen rapport per eis (T-24) | CC: een generator uit de bestaande bestanden, zonder dependency, die faalt op een regel zonder test of [Q]. M: alleen of dit het officiële bewijs wordt (niet blokkerend) | Het rapport als artefact van elke CI-run; nul regels zonder test of [Q] |
+| I-14 | BD, Engineering met Claude Code, onderhoud en monitoring van tests: elke week slaagpercentage, doorlooptijd van de pipeline, flakiness, tijd van falen tot fix en eisen zonder test; flaky tests gaan in quarantaine met een deadline en worden nooit opnieuw gedraaid tot ze groen zijn; [P] | BD: voorstel. Repo-regel `testen.md`: een flaky test melden, niet opnieuw draaien tot hij groen is. Over quarantaine is geen besluit gevonden | Deels | Handmatige tellingen in de reviews; duur per stap in de samenvatting van de job | Aanwezig: `samenvatting.sh`; reviews van week 4 en 5 | Geen systematische metrics. Quarantaine ontbreekt, maar dat botst niet met de repo-regel (T-24) | CC: een weektabel met de metrics die BD al noemt, uit de CI-geschiedenis (uitgangspunt, geen keuze nodig). M: quarantaine alleen als hij die wil | De metrictabel in de volgende weekreview, uit de CI-gegevens |
+| I-15 | BD, teststrategie, bestand tegen UI-wijzigingen: drivers zoeken op rol en toegankelijke naam; één component-object per NL Design System-component, gedeeld door de drivers; [P]. Repo-regel `testen.md`: browserdrivers zoeken op rol en toegankelijke naam | Besluit (regel) voor het zoeken; het component-object is een voorstel in BD | Ja; het component-object zodra er een portaaldriver komt | Zoeken op rol; kolommen op positie; geen component-objecten | Aanwezig en uitgevoerd: browserrun in `omgeving` en `cluster` | T-15; T-04 | CC, samen met de portaaldriver (T-01). Component-objecten zijn een uitvoeringskeuze; CC kiest bij de bouw | Geen `nth()` meer op de inhoud van een cel; de keuze voor component-objecten staat in de PR van de portaaldriver |
+| I-16 | PP, Definition of Done en controles: een geautomatiseerde toegankelijkheidscheck vanaf week 2, naast een handmatige toets later. BD, meetbare niet-functionele eisen: WCAG 2.2 AA als bouwdoel; [A] | Besluit: ADR-0006 (axe op elke pagina en toestand) | Ja | axe WCAG A en AA op werkplek en portaal, op telefoon en laptop, ook in het cluster | Aanwezig en uitgevoerd in CI | De handmatige toets is niet gedaan (`review-week-5.md`, punt C) | M: wie en wanneer handmatig toetst (niet blokkerend) | Een verslag van de handmatige toets van het portaal in `docs/reviews/` |
+| I-17 | BD, onderhoud en monitoring van tests: elke PR de snelle lagen en de golden paths, 's nachts de volledige browser- en ketensuite, elke week de exit- en soevereiniteitstest; [P] | BD: voorstel. Repo: elke PR draait alles (ADR-0008: logica in scripts); elke week een geplande run (`ci.yml:12-13`) | Ja | Alle zeven jobs per PR en op `main`; op maandag gepland | Uitgevoerd: run 40319866571 (gepland) vond een kwetsbaarheid op `main` | Strenger dan BD, dus geen tekort. De soevereiniteitstest (twee hostingprofielen) komt later (BD, De eerste vier weken) | Geen | n.v.t. |
 
 ### I.4 Pipeline, branchbescherming, herstel en testdata
 
-| ID | Bron en formulering | Status | Toepasselijk nu | Aangetroffen implementatie | Bewijs (aanwezig / uitgevoerd) | Afwijking of onbekend | Actie en eigenaar | Afgerond als |
+| ID | Bron en strekking (eigen woorden) | Status | Toepasselijk nu | Aangetroffen implementatie | Bewijs (aanwezig / uitgevoerd) | Afwijking of onbekend | Actie en eigenaar | Afgerond als |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| I-18 | PP, Definition of Done per PR: "Alle tests groen …"; "Gereviewd door jou, met het plan of de reden in de beschrijving". BD, AI Development Control Model: "release gaat via pipeline en vierogenprincipe" | Besluit: ruleset, geregistreerd in `review-week-4.md:114-115` (2026-10-20) | Ja | Volgens de registratie: PR verplicht, zeven jobs verplicht, branch bij met `main`, geen force-push | Aanwezig: de registratie; `protected: true` (GitHub). Niet vastgesteld: de werking, de bypass, de goedkeuring | De werking is niet aangetoond (T-18); vier ogen kan niet met één persoon [A] | M: ruleset vastleggen (export of beschrijving). CC: de laatste 20 gemergde PR's naast hun checks leggen; controle die de jobnamen vergelijkt | `docs/reviews/…-branchbescherming.md` met datum, de lijst met verplichte checks gelijk aan `ci.yml`, bypass leeg (of met reden), en de uitkomst van de PR-steekproef |
-| I-19 | PP, controles, gefaseerd: format, lint, typecheck en unit (wk 1); secrets- en dependencyscan (1); SAST (2); API- en browseracceptatie (2); a11y (2); negatieve autorisatie (3); containerscan, SBOM, signing (4); "Policy as code in het cluster: Na week 4" | PP: voornemen; per onderdeel een ADR (0008, 0017, 0022, 0023) | Ja | Alles aanwezig: `alles.sh`, gitleaks, Trivy, `pnpm audit`, Semgrep, Cucumber twee keer, axe, images met SBOM en cosign, policy-controller | Uitgevoerd: CI-run 40593673673 groen op `54a21c8` | De index noemt ADR-0023 "voorgesteld", het bestand "besloten" (T-17); de kennisgevercontrole kan stil wegvallen (T-07) | CC | De index gelijk aan de bestanden, bewaakt door een controle; T-07 opgelost |
-| I-20 | PP, week 4: "Back-up en herstel van één gemeentedatabase oefenen"; "Omgeving weggooien en opnieuw opbouwen uit de repository; tijd noteren" | PP: voornemen; uitgevoerd en vastgelegd (ADR-0021, LES-0009, LES-0010) | Ja | `oefen-herstel.sh`, `cluster:op` met rooktest en doeltijd | Uitgevoerd in CI; tijden in `review-week-4.md:18,144` en `review-week-5.md` (punt 13) | Het volume van de objectopslag zit niet in de back-up (`review-week-5.md`, punt G, bewust later) | Geen nieuwe | n.v.t. |
-| I-21 | PP, eerste CLAUDE.md: "alleen synthetische data en officiele test-BSN's". BD, testdata: "Voor BSN's gebruiken we officieel uitgegeven testnummers" | Later gewijzigd: [Q] V11, synthetische nummers die de elfproef niet halen tot de test-BSN's in het bronregister staan (`testhulp/bsn.testhulp.ts:3-5`) | Ja | Synthetische nummers; geen elfproef in de validatie (`personen/domain/koppelen.ts:8-13`) | Aanwezig | Bron voor de test-BSN's ontbreekt; elfproef niet getoetst | M: B-bron voor de officiële test-BSN's | Bron in het bronregister; testhulp gebruikt de officiële nummers, of een besluit dat de [Q] blijft |
-| I-22 | BD, secure software factory: "expand-and-contract voor databasemigraties" | BD: voorstel | Later: geen data die blijft bestaan | Migraties per gemeente, idempotent | Aanwezig en uitgevoerd: `gemeente-scheiding.integratie.test.ts:29-37` | Geen migratie N-1 → N met gegevens (T-10) | CC: test N-1 → N. M: wanneer expand-and-contract een eis wordt | Test N-1 → N met gegevens groen in `omgeving` |
-| I-23 | PP, risico's: "Claude Code schrijft meer dan je kunt reviewen: Kleine taken, kleine pull requests; reviewtijd plannen, niet alleen bouwtijd" | PP: beheersmaatregel | Ja | `review-week-5.md`: 44 PR's in vijf dagen, beslispunt 5 (het tempo) | Aanwezig: de reviews per week | Een inhoudelijke achterstand: 3 concepten, 58 golden cases zonder herkomst, flows op voorstel, T-13 | M: tijd voor review plannen; de volgorde staat in het plan (fase 3) | De punten van fase 3 afgerond |
+| I-18 | PP, Definition of Done per pull request: alle tests groen, ook de negatieve, en gereviewd door Matthijs met het plan of de reden in de beschrijving. BD, AI Development Control Model: een release gaat via de pipeline en met vier ogen; [P] | Besluit: de ruleset, vastgelegd in `review-week-4.md:114-115` (2026-10-20) | Ja | Volgens de registratie: een PR verplicht, zeven jobs verplicht, de branch bij met `main`, geen force-push | Aanwezig: de registratie; `protected: true` (GitHub). Niet vastgesteld: de werking, de bypass, de goedkeuring | De werking is niet aangetoond (T-18). Vier ogen kan niet met één persoon en één account [A]; de solo-goedkeuring staat bij T-16 | M: de ruleset vastleggen. CC: de gemergde PR's naast hun checks leggen; een controle die de jobnamen vergelijkt | `docs/reviews/…-branchbescherming.md` met datum: de verplichte checks gelijk aan de zeven jobs, de bypass leeg (of met reden), en de uitkomst van de PR-steekproef |
+| I-19 | PP, Definition of Done en controles (gefaseerde tabel): format, lint, typecheck en unittests en de secrets- en dependencyscan vanaf week 1; SAST, acceptatietests via API en browser en de toegankelijkheidscheck vanaf week 2; negatieve autorisatietests vanaf week 3; containerscan, SBOM en ondertekening vanaf week 4; policy as code in het cluster na week 4 | PP: voornemen; per onderdeel een ADR (0008, 0017, 0022, 0023) | Ja | Alles aanwezig: `alles.sh`, gitleaks, Trivy, `pnpm audit`, Semgrep, Cucumber via twee drivers, axe, images met SBOM en cosign, de policy-controller | Uitgevoerd: CI-run 40593673673 groen op `54a21c8` | De index noemt ADR-0023 "voorgesteld", het bestand "besloten" (T-17); de kennisgevercontrole kan stil wegvallen (T-07) | CC: de index gelijkzetten (het besluit staat in `0e09807`) en de afwijking bewaken; T-07 | Index en bestanden gelijk, bewaakt door een controle; T-07 opgelost |
+| I-20 | PP, Weekplan, week 4: back-up en herstel van één gemeentedatabase oefenen; de omgeving weggooien, opnieuw opbouwen uit de repository en de tijd noteren | PP: voornemen; uitgevoerd en vastgelegd (ADR-0021, LES-0009, LES-0010) | Ja | `oefen-herstel.sh`; `cluster:op` met rooktest en doeltijd | Uitgevoerd in CI; tijden in `review-week-4.md:18,144` en `review-week-5.md` (punt 13) | Het volume van de objectopslag zit niet in de back-up (`review-week-5.md`, punt G, bewust later) | Geen nieuwe | n.v.t. |
+| I-21 | PP, Repositorystructuur en eerste CLAUDE.md: alleen synthetische gegevens en officiële test-BSN's. BD, testdata van kwaliteit: voor BSN's de officieel uitgegeven testnummers; [P] | Later gewijzigd: [Q] V11, synthetische nummers die de elfproef niet halen, tot de test-BSN's in het bronregister staan (`testhulp/bsn.testhulp.ts:3-5`) | Ja | Synthetische nummers; geen elfproef in de validatie (`personen/domain/koppelen.ts:8-13`) | Aanwezig | Een bron voor de test-BSN's ontbreekt; de elfproef wordt niet getoetst | M: een B-bron voor de officiële test-BSN's (niet blokkerend) | De bron staat in het bronregister en de testhulp gebruikt de officiële nummers, of de [Q] blijft met een reden |
+| I-22 | BD, Secure software factory: databasemigraties volgens expand-and-contract; [P] | BD: voorstel | Later: er zijn geen gegevens die moeten blijven | Migraties per gemeente, idempotent | Aanwezig en uitgevoerd: `gemeente-scheiding.integratie.test.ts:29-37` | Geen migratie van N-1 naar N met gegevens (T-10) | CC: een test van N-1 naar N. M: wanneer expand-and-contract een eis wordt (niet blokkerend) | Test van N-1 naar N met gegevens groen in `omgeving` |
+| I-23 | PP, Risico's van de PoC zelf: Claude Code schrijft meer dan één persoon kan reviewen; beheersen met kleine taken, kleine PR's en geplande reviewtijd | PP: beheersmaatregel | Ja | `review-week-5.md`: 44 PR's in vijf dagen, beslispunt 5 (het tempo) | Aanwezig: de reviews per week | Een inhoudelijke achterstand: 3 concepten, 58 golden cases zonder herkomst, flows op voorstel, T-13 | M: reviewtijd plannen; de volgorde staat in fase 3 van het plan | De stappen van fase 3 zijn afgerond |
 
 ### I.5 Wat de vergelijking oplevert
 
@@ -750,16 +867,23 @@ Een fout in stap 2 of 3 rapporteer ik met de uitvoer en de log, zonder opnieuw t
   - Alles per PR in plaats van een nachtelijke suite (I-17).
   - Trivy in plaats van Checkov (ADR-0005, aanvulling).
   - OpenTofu pas bij echte hosting (ADR-0005).
-  - Interne bronnen naast openbare (ADR-0013; het plan zei nog "alleen openbare bronnen").
-- **Afgesproken maar zonder besluit om het uit te stellen:**
+  - Interne bronnen naast openbare (ADR-0013). Het eerste CLAUDE.md in PP noemde nog alleen openbare bronnen.
+- **Afgesproken, maar zonder besluit om het uit te stellen:**
   - Mutatietests: de voorwaarde is gehaald (I-09).
-  - DAST: "na week 4" is voorbij (I-10).
-  - De status van flows en lo-fi (I-03).
-- **Afgesproken als bewijsdoel, nu niet aantoonbaar:**
-  - Variatie via configuratie bij twee gemeenten, in de keten (I-05, I-06).
-  - Herleidbaarheid uit de pipeline (I-13).
+  - DAST: het moment "na week 4" is voorbij (I-10).
+  - De status van de flows en lo-fi (I-03).
+- **Uitgangspunt dat nog niet is uitgevoerd:**
+  - Gedeelde schema's (I-04, het gevolg uit ADR-0002).
+  - Variatie zonder code bewaakt (I-06, ADR-0027).
+  - De keten bij twee gemeenten (I-05, ADR-0027).
+  - Het rapport per eis (I-13).
+  
+  Dit is uitvoering. Het vraagt geen nieuw besluit, alleen het gewone akkoord op een plan waar een ADR in het
+  spel is.
+- **Echt nieuw productgedrag, dus escalatie:**
+  - Of een portaalmelding een wijkcode krijgt (I-05).
+  - Wat melden doet buiten de feestdagentabel, alleen als de tabel niet op tijd is uitgebreid (I-12).
 - **Vastgelegd, maar de werking niet aangetoond:** de branchbescherming (I-18).
 - **Ontbrekende registratie, geen ontbrekende uitvoering:**
-  - De cases met "Opgesteld door" leeg (I-02) kunnen wel door een mens zijn opgesteld. Git en de hook wijzen
-    die kant op, maar bewijzen het niet.
-  - Het ontbreken van een quarantaine (I-14) is geen tekort: de regel in `testen.md` kiest bewust iets anders.
+  - De cases met een leeg "Opgesteld door" (I-02). Git en de hook wijzen op een mens, maar bewijzen het niet.
+  - Het ontbreken van quarantaine (I-14) is geen tekort: de regel in `testen.md` kiest anders.

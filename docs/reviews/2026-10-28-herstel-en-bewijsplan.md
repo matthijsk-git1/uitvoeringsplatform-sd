@@ -1,40 +1,46 @@
 # Herstel- en bewijsplan testaanpak
 
-- Datum: 2026-10-28
-- Status: voorstel, ter beoordeling door Matthijs
-- Basis: [2026-10-28-audit-testaanpak.md](2026-10-28-audit-testaanpak.md). De bevindingen zijn T-01 t/m T-25,
-  de rijen uit de vergelijking I-01 t/m I-23.
+- Datum: 2026-10-28 (na de review van dezelfde dag bijgewerkt)
+- **Status: voorstel.** Matthijs moet het nog beoordelen. Dat het plan in de repository staat, betekent niet dat
+  de besluiten, de volgorde of de streefdatums zijn goedgekeurd.
+- Basis: [2026-10-28-audit-testaanpak.md](2026-10-28-audit-testaanpak.md). Bevindingen T-01 t/m T-25; de rijen
+  van de vergelijking zijn I-01 t/m I-23.
 - Onderzochte commit: `54a21c8` (`main`)
 
 ## Spelregels
 
 - **Wie doet wat.** Elke stap heeft één eigenaar.
-  - **CC** (Claude Code): bouwen, controles, analyses, concepten.
-  - **M** (Matthijs): inhoudelijke besluiten en beoordelingen, verwacht gedrag, instellingen buiten de
+  - **CC** (Claude Code): bouwen, controles, analyses en concepten.
+  - **M** (Matthijs): inhoudelijke besluiten en beoordelingen, verwacht gedrag, en instellingen buiten de
     repository.
-  - CC neemt nooit een besluit dat bij M ligt. Wacht een stap op M, dan zegt het plan dat.
-- **Geen functionele wijzigingen in deze ronde.** Dit plan en de audit zijn alleen documentatie. Elke stap
-  hieronder is een eigen PR in een volgende ronde.
-- **Bewijs eerst rood.** Een nieuwe test of controle laat eerst zien dat hij faalt op de fout die hij moet vangen.
-  Dat kan met een tijdelijke, niet gecommitte mutatie of een geval in `scripts/ci/test-controles.sh`. Zet die
-  rode uitvoer in de beschrijving van de PR (LES-0003, LES-0007).
-- **Klaar is klaar.** Klaar betekent `pnpm controle` groen. Raakt een stap `scripts/ci/test-omgeving.sh` of
+- **Bestaande uitgangspunten zijn geen nieuwe besluiten.** CC voert die uit zonder nieuwe goedkeuringsronde.
+  Het gaat om besloten ADR's, de regels in `CLAUDE.md` en `.claude/rules/`, en de ontwerpprincipes uit het
+  basisdocument en het PoC-plan die de repository al volgt. Raakt de uitvoering een ADR, dan schrijft CC eerst
+  een plan, en het akkoord daarop is de gewone werkwijze (CLAUDE.md). CC escaleert naar M alleen bij:
+  - nieuw productgedrag;
+  - een afwijking van de architectuur;
+  - een nieuwe dependency of tool (CLAUDE.md: ADR);
+  - wijzigingen in de alleen-lezen paden.
+- **Geen functionele wijzigingen in de ronde van 2026-10-28.** Elke stap hieronder is een eigen PR in een
+  volgende ronde, behalve de uitvoerwerkzaamheden van fase 1.
+- **Eerst rood bewijzen.** Een nieuwe test of controle laat eerst zien dat hij faalt op de fout die hij moet
+  vangen. Dat kan met een tijdelijke, niet gecommitte mutatie of met een geval in
+  `scripts/ci/test-controles.sh`. De rode uitvoer staat in de PR (LES-0003, LES-0007).
+- **Klaar is klaar.** Dat betekent `pnpm controle` groen. Raakt een stap `scripts/ci/test-omgeving.sh` of
   `infra/compose/`, dan ook `pnpm controle:omgeving` en een groene job `omgeving` op de PR.
 - **Niet opnieuw draaien tot het groen is.** Een fout die zonder codewijziging terugkomt, wordt gemeld
   (`testen.md`).
-- **Een ADR waar CLAUDE.md dat eist.** Dat geldt bij een nieuwe dependency of tool en bij een wijziging aan de
-  teststrategie. Eerst een plan en het akkoord van M.
-- **Datums zijn streefdatums [A].** Het is één bouwer naast een baan. Een fase mag uitlopen, maar niet worden
-  overgeslagen (PoC-plan, risico's).
+- **Datums zijn streefdatums [A].** Het is één bouwer naast een baan. Een fase mag uitlopen, maar wordt niet
+  overgeslagen (PoC-plan van 15 oktober 2026, hoofdstuk Risico's van de PoC zelf).
 
 ## Waar het bewijs komt
 
 | Soort bewijs | Plek |
 | --- | --- |
-| Uitkomst van een uitvoerronde of steekproef | `docs/reviews/<datum>-<onderwerp>.md`, met commit, commando, uitkomst en duur |
-| Een nieuwe test of controle | De PR: de rode uitvoer vóór de fix, de groene na de fix, en de link naar de CI-run |
+| Uitkomst van een uitvoerronde of steekproef | `docs/reviews/<datum>-<onderwerp>.md`: per resultaat de volledige SHA, het commando, de exitcode en de duur |
+| Een nieuwe test of controle | De PR: de rode uitvoer vóór de fix, de groene erna, en de link naar de CI-run |
 | Een besluit van M | Een ADR, de statusregel van het document zelf, of `docs/context/wmo-melding/besluiten-*.md` |
-| Status van dit plan | De checklist hieronder, bijgewerkt in de PR die een stap afrondt |
+| Status van dit plan | De checklist onderaan, bijgewerkt in de PR die een stap afrondt |
 
 ---
 
@@ -42,123 +48,156 @@
 
 Streefdatum 2026-10-30. Bevindingen T-18 en T-07; rijen I-18 en I-19.
 
+### Eisen voor elk verslag van fase 1
+
+1. **De oorspronkelijke exitcode blijft bewaard.**
+   - Elk commando draait met `set -o pipefail`; de exitcode komt uit `${PIPESTATUS[0]}`.
+   - Nooit `|| true`, `|| echo` of iets anders dat een fout wegwerkt.
+   - Kan een stap niet starten (een tool ontbreekt, geen toestemming), dan heet hij "niet uitgevoerd", met de
+     reden en zonder exitcode.
+2. **Elk van de zeven CI-jobs wordt vergeleken.**
+   - Het gaat om `controles`, `geheimen`, `kwetsbaarheden`, `sast`, `images`, `cluster` en `omgeving`.
+   - Per job:
+     - het lokale commando, of "niet lokaal" met de reden;
+     - de lokale exitcode;
+     - de uitkomst van de job in CI op dezelfde SHA, met de run-ID;
+     - het verschil.
+   - Een job die lokaal niet kan draaien, blijft in de tabel staan.
+3. **De scenario's die alleen via de API draaien, worden apart gerapporteerd.**
+   - Het gaat om de scenario's in `ALLEEN_VIA_DE_API` (`tests/scenarios.ts`).
+   - Per run apart: hoeveel uitgevoerd via de API en met welke uitkomst, en hoeveel overgeslagen in de
+     browserrun, met de reden uit `scenarios.ts`.
+   - De aantallen komen uit de uitvoer van Cucumber, niet uit de lijst.
+   - Een scenario dat in beide runs ontbreekt, is een bevinding.
+4. **Bewijs hoort bij een commit.**
+   - Elk resultaat noemt de volledige SHA.
+   - Verschuift `main` tijdens de ronde, dan krijgt elke SHA een eigen blok.
+   - Lokaal en CI worden alleen vergeleken op dezelfde SHA.
+
+### Stappen
+
 | Stap | Eigenaar | Wat | Afgerond als |
 | --- | --- | --- | --- |
-| 1.1 | CC | De uitvoerronde uit audit §F, stap 0 t/m 6, op de dan geldende `main`. Stap 7 (cluster) alleen als Docker en kind er zijn. Logs buiten de repository | Verslag `docs/reviews/<datum>-uitvoerronde.md`: per stap het commando, de commit, ok of fout, de duur, en bij een fout het stuk log dat ertoe doet. Wat niet kon draaien, staat erin met de reden |
-| 1.2 | CC | In de log van de job `omgeving` van CI-run 40593673673 nagaan of de controle van de kennisgever echt draaide (T-07: de regels "kennisgever rondt een ronde af") en of een stap stil werd overgeslagen | Bevinding in het verslag van 1.1, met een verwijzing naar de logregel |
-| 1.3 | M | De ruleset van `main` vastleggen in GitHub, onder Settings, Rules: de verplichte checks, de bypass-lijst, of een PR en een goedkeuring verplicht zijn, en of de branch bij moet zijn met `main`. Een JSON-export of een beschrijving | `docs/reviews/<datum>-branchbescherming.md` met datum en de instellingen. Geen geheimen of tokens |
-| 1.4 | CC | Steekproef op de werking: van de laatste 20 gemergde PR's de checks op de head-commit naast de lijst uit 1.3 leggen, alleen lezend via GitHub. Is er gemerged met een rode of ontbrekende verplichte check? | Uitkomst in het document van 1.3: per PR de checks; afwijkingen met nummer |
-| 1.5 | M | Besluit als 1.3 of 1.4 een gat laat zien: bypass weg of met reden, en de lijst gelijk aan de zeven jobs | Instelling aangepast en opnieuw vastgelegd, of de reden voor de afwijking genoteerd |
-
-Fase 1 is af als de verslagen van 1.1, 1.3 en 1.4 er zijn en elk gat uit 1.4 een besluit (1.5) heeft. De
-controle die de jobnamen bewaakt, komt in fase 4 (4.8).
+| 1.1 | CC | De uitvoerronde uit audit §F, stap 0 t/m 7, volgens de eisen hierboven. Logs buiten de repository; het verslag in de repository | `docs/reviews/<datum>-uitvoerronde.md` met de jobtabel (eis 2), de API-only-telling (eis 3) en per stap de SHA, de exitcode, de duur en bij een fout het stuk log dat ertoe doet |
+| 1.2 | CC | De logs van de CI-run op dezelfde SHA nalezen. Per job de conclusie; in `omgeving` alle regels "ok" en "FOUT"; of de controle van de kennisgever echt draaide (T-07); de aantallen scenario's | In het verslag van 1.1, met een verwijzing naar de job en de logregel |
+| 1.3 | M | De ruleset van `main` vastleggen: de verplichte checks, de bypass-lijst, of een PR en een goedkeuring verplicht zijn, en of de branch bij moet zijn met `main`. Als JSON-export of als beschrijving | `docs/reviews/<datum>-branchbescherming.md` met datum. Geen geheimen of tokens |
+| 1.4 | CC | Steekproef op de werking, alleen lezend via GitHub. Van de laatste 20 gemergde PR's: welke checks liepen op de head-commit, met welke uitkomst? Eerst naast de zeven jobs uit `ci.yml`; na 1.3 ook naast de vastgelegde lijst. Hangt dus niet van 1.3 af | Per PR de checks en de uitkomst; afwijkingen met nummer, in het document van 1.3 of het verslag van 1.1 |
+| 1.5 | M | Alleen als 1.3 of 1.4 een gat laat zien: de bypass weghalen of met reden laten staan, en de lijst gelijkzetten aan de zeven jobs | Instelling aangepast en opnieuw vastgelegd, of de reden genoteerd |
 
 ---
 
 ## Fase 2: de keten melden → verdelen → werkvoorraad, voor beide gemeenten
 
-Streefdatum 2026-11-04. Bevinding T-02 (met de aanvulling); rijen I-05 en I-06.
+Streefdatum 2026-11-04. Bevinding T-02; rijen I-05 en I-06.
+
+De technische testisolatie staat los van het besluit over de demo. De opzet staat in T-02 (aanvulling) en blijft
+binnen de bestaande afspraken: echte `AppModule`, een tijdelijke verdeelregel en een tijdelijk lidmaatschap op het
+standaardteam, en opruimen in `afterAll`.
 
 | Stap | Eigenaar | Wat | Afgerond als |
 | --- | --- | --- | --- |
-| 2.1 | CC | Een korte analyse, zonder code. Hoe krijgt een portaalmelding in de testomgeving een verdeelregel, per gemeente, zonder de gedeelde toestand voor andere tests te veranderen (LES-0011)? De opties: (a) een regel op het standaardteam die alleen de wijk van een eigen testinwoner raakt; (b) een eigen team voor portaalmeldingen in de testomgeving; (c) de testopzet van de andere integratietests aanpassen. Per optie: wat er verandert (realm, gesimuleerde BRP, configuratie, demo) en of het een ADR raakt | Notitie in `docs/reviews/<datum>-ketentest-verdelen.md` met een advies |
-| 2.2 | M | Kiezen uit 2.1. Ook beslissen of de demo (`pnpm lokaal`, het cluster) verdeelregels krijgt, zodat stap 3 van de flow te zien is | Besluit in die notitie of in `besluiten-briefing-c.md` |
-| 2.3 | CC | Integratietest(s) in de job `omgeving`, volgens 2.2. Vlietdorp op wijk en Heuvelstad op caseload, elk via `POST /portaal/meldingen`. Toets: de toewijzing volgens de regel van die gemeente, de melding in `GET /werkvoorraad` van die consulent, de auditregel `toewijzen` van de systeemactor. Zonder geschikte consulent ontstaat een signaal (GC-042) | Groen in CI. De PR laat zien dat de test rood wordt als `verdeelNaOntvangst` is losgekoppeld (tijdelijke mutatie) |
-| 2.4 | CC | Een voorstel voor een scenario in `docs/ontwerp/concept-specificaties/melden-in-het-portaal.feature`: de melding komt bij de consulent die de regel van de gemeente aanwijst | Het scenario staat in het concept. M beoordeelt het in fase 3 (3.2) |
+| 2.1 | CC | De ketentest bouwen volgens T-02. Heuvelstad (caseload) met Lotte; Vlietdorp (wijk) met Sam, op het gedrag dat nu geldt (`wijk onbekend`); één melding zonder regel | Groen in de job `omgeving`. Rood als `verdeelNaOntvangst` tijdelijk is losgekoppeld. Na de test staat er geen verdeelregel of lidmaatschap van de test meer in de database (de test controleert dat zelf) |
+| 2.2 | M | Escalatie, nieuw productgedrag [Q]: krijgt een portaalmelding een wijkcode, bijvoorbeeld uit het adres in de gesimuleerde BRP? Houdt 2.1 niet tegen | Besluit in `besluiten-briefing-c.md`. Bij "ja" breidt CC de test uit met de toewijzing op wijk in Vlietdorp |
+| 2.3 | M | Apart: krijgen de demo (`pnpm lokaal`) en het cluster verdeelregels, zodat stap 3 van de flow te zien is? Houdt 2.1 niet tegen | Besluit genoteerd; bij "ja" een eigen PR van CC voor `scripts/lokaal.sh` |
+| 2.4 | CC | Een voorstel voor een scenario in `docs/ontwerp/concept-specificaties/melden-in-het-portaal.feature`: de melding komt bij de consulent die de regel van de gemeente aanwijst | Het scenario staat in het concept; M beoordeelt het in 3.2 |
 
 ---
 
 ## Fase 3: de inhoudelijke reviewachterstand en de herkomst
 
-Streefdatum 2026-11-11, vooral werk van M. Bevindingen T-01, T-03, T-13, T-17 en T-25; rijen I-01, I-02,
-I-03, I-16, I-21 en I-23.
-
-Volgorde: eerst wat andere stappen tegenhoudt.
+Streefdatum 2026-11-11, vooral werk van M. Bevindingen T-01, T-03, T-13, T-16, T-17 en T-25; rijen I-01, I-02,
+I-03 en I-23. De volgorde begint bij wat andere stappen tegenhoudt.
 
 | Stap | Eigenaar | Wat | Afgerond als |
 | --- | --- | --- | --- |
-| 3.1 | M | De flows vaststellen, eventueel per stap; daar volgen de concept-specificaties uit. Kiezen of de lo-fi schermen als bestand in de repository komen (het basisdocument: Claude Design "nooit de enige plek") | De statusregel van `flows-walking-skeleton.md` is "besloten" (of per stap), met datum. Het besluit over het canvas is genoteerd in `lofi-walking-skeleton.md` |
-| 3.2 | M | De drie concept-specificaties beoordelen, aanpassen en verplaatsen naar `tests/specificaties/`, in de volgorde van ADR-0006: melden, verslag en correctie, herverdelen. Ook het scenario uit 2.4. Beslissen over de [Q] testklok (de README bij de concepten adviseert optie B) | Elk bestand staat in `tests/specificaties/` met "Goedgekeurd door Matthijs, <datum>" |
-| 3.3 | CC | Na elk verplaatst bestand: `tests/scenarios.ts`, de DSL, de drivers (een browserdriver voor het portaal) en de stappen. Wat nog niet via de browser kan, met reden in `ALLEEN_VIA_DE_API` | Job `omgeving` groen; `controleer-scenarios.ts` meldt het nieuwe aantal |
-| 3.4 | M | "Opgesteld door / datum" invullen in de 58 golden cases waar het leeg is. Eerst GC-001 t/m GC-018 (de wettelijke termijn). Een case die nog niet is beoordeeld, krijgt "voorstel, nog niet beoordeeld" | Geen leeg veld meer. Het is te tellen met `grep -L` op een ingevuld veld |
-| 3.5 | CC | De controle in `voorbeeldcasussen-dekking.test.ts`: het veld "Opgesteld door / datum" mag niet leeg zijn. Alleen samen met of na 3.4, anders wordt `main` rood | Rood op een tijdelijke lege case, groen op `main` |
-| 3.6 | M | De opmerking "Niet goedkeuren zonder dat besluit" in `teamwerkvoorraad.feature:163-166` bijwerken (T-13). Bevestigen of ADR-0023 "besloten" is | De opmerking is weg of aangepast; de status van ADR-0023 is bevestigd |
-| 3.7 | CC | Na 3.6: `docs/adr/README.md` gelijk maken aan de bestanden | De index en de bestanden zijn gelijk (de controle volgt in 4.7) |
-| 3.8 | M | Besluiten die later mogen, maar wel een datum krijgen: een bron voor de officiële test-BSN's (I-21), wie en wanneer de toegankelijkheid met de hand toetst (I-16), en of logs per gemeente gescheiden moeten zijn (I-08) | Per punt een besluit met datum, of "later" met een datum om het opnieuw te bekijken |
+| 3.1 | M | De flows vaststellen, eventueel per stap; daar volgen de concept-specificaties uit. Kiezen of de lo-fi schermen als bestand in de repository komen. Volgens het basisdocument (werkdocument van 14 oktober 2026, hoofdstuk Ontwerp, design system) is de repository de bron van waarheid, ook voor ontwerpkennis | De statusregel van `flows-walking-skeleton.md` is "besloten" (of per stap), met datum; de keuze voor het canvas staat in `lofi-walking-skeleton.md` |
+| 3.2 | M | De drie concept-specificaties beoordelen, aanpassen en verplaatsen naar `tests/specificaties/`, in de volgorde van ADR-0006: melden, verslag en correctie, herverdelen. Ook het scenario uit 2.4. Een keuze maken over de [Q] testklok (de README bij de concepten adviseert optie B) | Elk bestand staat in `tests/specificaties/` met "Goedgekeurd door Matthijs, <datum>" |
+| 3.3 | CC | Na elk verplaatst bestand: `tests/scenarios.ts`, de DSL, de drivers (een browserdriver voor het portaal) en de stappen. Wat nog niet via de browser kan, krijgt een reden in `ALLEEN_VIA_DE_API` | Job `omgeving` groen; `controleer-scenarios.ts` meldt het nieuwe aantal |
+| 3.4 | M | "Opgesteld door / datum" invullen in de 58 golden cases waar het leeg is. Eerst GC-001 t/m GC-018 (de wettelijke termijn). Een case die nog niet beoordeeld is, krijgt "voorstel, nog niet beoordeeld" | Geen leeg veld meer |
+| 3.5 | CC | Een controle in `voorbeeldcasussen-dekking.test.ts` dat het veld niet leeg is. Samen met of na 3.4, anders wordt `main` rood | Rood op een tijdelijke lege case, groen op `main` |
+| 3.6 | M | De opmerking "Niet goedkeuren zonder dat besluit" in `teamwerkvoorraad.feature:163-166` bijwerken (T-13). Een beschermd pad, dus werk van M | De opmerking is weg of aangepast |
+| 3.7 | CC | `docs/adr/README.md` gelijkzetten aan de bestanden. ADR-0023 is besloten volgens commit `0e09807` (M, 2026-10-20); geen nieuw besluit nodig | Index en bestanden gelijk (bewaakt in 4.7) |
+| 3.8 | M | De werkafspraak voor de goedkeuring bevestigen, eenmalig, zoals T-16 die beschrijft. Een specificatie keurt hij goed met de kopregel en een golden case met het veld "Opgesteld door". Bij een PR met beschermde paden leest hij de lijst uit de controle en zet hij een opmerking vóór de merge. Een technische vierogencontrole bestaat in de solowerkwijze niet | De afspraak staat in `CLAUDE.md` of in `.claude/rules/testen.md` (door M; `.claude/settings.json` en de hooks zijn alleen-lezen voor CC, deze bestanden niet) |
+| 3.9 | M | Niet blokkerend, wel met een datum: een bron voor de officiële test-BSN's (I-21), de handmatige toegankelijkheidstoets (I-16), logs per gemeente (I-08), wanneer expand-and-contract een eis wordt (I-22), en quarantaine voor flaky tests, alleen als hij die wil (I-14) | Per punt een besluit, of "later" met een datum om het opnieuw te bekijken |
 
 ---
 
 ## Fase 4: drivers, controles en diagnose betrouwbaarder maken
 
-Streefdatum 2026-11-11, vooral werk van CC. Bevindingen T-04, T-05, T-07, T-09, T-15, T-16, T-17, T-18, T-19
-en T-23.
-
-Elke controle krijgt een geval in `scripts/ci/test-controles.sh` dat moet falen (LES-0003).
+Streefdatum 2026-11-11. Uitvoering door CC; geen van deze stappen vraagt een besluit. Bevindingen T-04, T-05,
+T-07, T-09, T-15, T-16, T-17, T-18, T-19 en T-23. Elke nieuwe controle krijgt een geval in
+`scripts/ci/test-controles.sh` dat moet falen (LES-0003).
 
 | Stap | Eigenaar | Wat | Afgerond als |
 | --- | --- | --- | --- |
-| 4.1 | CC | T-07: bij een fout de logs van de API en de BFF tonen (na een controle dat er geen persoonsgegevens in staan). `[ -f …kennisgever/main.js ]` wordt een `nok` als het bestand ontbreekt | Een omgevingsrun met een expres kapotte API toont de serverlog; zonder `main.js` geeft de job een fout. Daarna `pnpm controle:omgeving` groen |
-| 4.2 | CC | T-04: de drivers onderscheiden een weigering van een algemene fout; bij iets onverwachts gooien ze een fout. Bij oppakken 404 en 409 los | Een scenario "wordt dat geweigerd" faalt als de API een 500 geeft (tijdelijk nagebootst); groen op `main` via de API en de browser |
-| 4.3 | CC | T-05: elke test in `herverdelen.integratie.test.ts` krijgt eigen meldingen of een eigen filter op de audit. Ook de andere integratiebestanden nalopen | Elke test slaagt als hij alleen draait (`vitest -t`) |
-| 4.4 | CC | T-15: de browserdriver zoekt kolommen op hun kop, niet op positie | Geen `nth()` meer op de inhoud van een cel; de browserrun groen |
-| 4.5 | CC | T-09: een tabelgedreven negatieve matrix. Routes uit de Nest-metadata, vier gevallen per route of "n.v.t." met reden | Een nieuwe route zonder invulling laat de test falen; groen op `main` |
-| 4.6 | CC | T-19: een controle tegen gemeentenamen in `apps/*/src` buiten de simulators en de tests | Faalt op een planted `if (gemeente === 'heuvelstad')`; groen op `main` |
+| 4.1 | CC | T-07: bij een fout de logs van de API en de BFF tonen, nadat is nagegaan dat er geen persoonsgegevens in staan. `[ -f …kennisgever/main.js ]` wordt een `nok` als het bestand ontbreekt | Een omgevingsrun met een expres kapotte API toont de serverlog; zonder `main.js` faalt de job; `pnpm controle:omgeving` groen |
+| 4.2 | CC | T-04: de drivers onderscheiden een weigering van een algemene fout en gooien een fout bij iets onverwachts. Bij oppakken komen 404 en 409 apart | "Wordt dat geweigerd" faalt bij een nagebootste 500; groen op `main`, via de API en via de browser |
+| 4.3 | CC | T-05: elke test in `herverdelen.integratie.test.ts` krijgt eigen meldingen of een eigen auditfilter. De andere integratiebestanden ook nalopen | Elke test slaagt ook als hij alleen draait (`vitest -t`) |
+| 4.4 | CC | T-15: kolommen zoeken op hun kop, niet op hun positie | Geen `nth()` meer op de inhoud van een cel; de browserrun groen |
+| 4.5 | CC | T-09: een tabelgedreven negatieve matrix. De routes komen uit de Nest-metadata; per route vier gevallen, of "n.v.t." met reden | Een nieuwe route zonder invulling laat de test falen |
+| 4.6 | CC | T-19: een controle tegen gemeentenamen in `apps/*/src` buiten de simulators en de tests (uitvoering van ADR-0027) | Faalt op een tijdelijke `if (gemeente === 'heuvelstad')`; groen op `main` |
 | 4.7 | CC | T-17: een controle die de ADR-index vergelijkt met de statusregel van elk ADR | Faalt op een afwijkende status; groen op `main` |
 | 4.8 | CC | T-18: een controle die de jobnamen in `ci.yml` vergelijkt met de lijst uit 1.3 | Faalt op een hernoemde job; groen op `main` |
-| 4.9 | CC | T-23: een vroege waarschuwing voor de feestdagentabel. Faalt als vandaag plus acht weken buiten `GEDEKTE_JAREN` valt; leest de klok in een controle, niet in een domeintest | Een geval met een nagebootste datum faalt; groen op `main` |
-| 4.10 | M, daarna CC | T-16: besluit over een controle in CI op beschermde paden. Voorstel: falen als een commit met de trailer `Co-Authored-By: Claude` iets wijzigt in `tests/specificaties/` of `golden-cases/` | Besluit genoteerd; bij "ja" faalt de controle op zo'n commit en meldt hij elke wijziging aan beschermde paden in de samenvatting van de job |
+| 4.9 | CC | T-23: een vroege waarschuwing voor de feestdagentabel. Hij maakt onderscheid tussen het ondersteunde bereik en de verwachte afwijzing, en faalt als vandaag plus acht weken buiten `GEDEKTE_JAREN` valt. De klok wordt alleen in deze controle gelezen, niet in een domeintest | Een geval met een nagebootste datum faalt; groen op `main` |
+| 4.10 | CC | T-16: een stap in `pnpm controle` die bij een PR elke wijziging aan de beschermde paden noemt in de samenvatting van de job, wie de wijziging ook maakte. Hij beslist niet op `Co-Authored-By` of andere tekst in het commitbericht. Hij laat zien en houdt niets tegen; de goedkeuring is de afspraak uit 3.8 | Een PR met een gewijzigde `.feature` toont die in de samenvatting; een PR zonder zo'n wijziging toont "geen beschermde paden gewijzigd" |
 
 ---
 
 ## Fase 5: gedeelde schema's, mutatietests, DAST en de rest, op risico en afspraak
 
-Besluiten van M uiterlijk 2026-11-18, het bouwwerk daarna. De volgorde volgt het risico en of er al iets is
+Besluiten van M uiterlijk 2026-11-18; het bouwen daarna. De volgorde volgt het risico en of er al iets is
 afgesproken.
 
 | Stap | Eigenaar | Wat | Afgerond als |
 | --- | --- | --- | --- |
-| 5.1 | CC | T-20 en T-11, afspraak I-09 (de voorwaarde is gehaald). Een handmatige mutatieproef op `apps/api/src/wmo-melding/domain/`, zonder dependency: tien tot twintig gerichte mutaties (grenzen in R-001 en R-002, de volgorde in R-003, statusovergangen in R-004). Daarna een concept-ADR voor een tool | Verslag `docs/reviews/<datum>-mutatieproef.md` met de gedode en de overlevende mutanten; het concept-ADR staat klaar |
-| 5.2 | M | Besluit over mutatietests: tool, scope, drempel en wanneer ze draaien, of uitstel met een datum | ADR besloten, of uitstel genoteerd |
-| 5.3 | M, daarna CC | T-06, afspraak I-04: gedeelde Zod-schema's in een pakket in `packages/`, ja of nee. Bij ja: CC maakt een plan voor de pakketgrenzen en bouwt het | Besluit genoteerd. Bij ja: de API-integratietests en beide frontends gebruiken dezelfde schema's; een expres hernoemd veld laat `pnpm test` falen |
-| 5.4 | M, daarna CC | T-08: de productvraag over dubbel melden (blokkeren in de UI of een idempotentiesleutel). CC voegt intussen integratietests toe voor gelijktijdig oppakken, herverdelen en vrijgeven tegen de echte database | Besluit over dubbel melden; tests voor gelijktijdigheid groen, en rood bij een tijdelijk weggehaalde voorwaarde |
-| 5.5 | CC, daarna M | T-22, afspraak I-11: een lijst eigenschappen per regel (R-001, R-002); M keurt goed; daarna een uitputtende test over `GEDEKTE_JAREN` | Lijst goedgekeurd; de test over 730 meldingsdatums groen in `pnpm test` |
+| 5.1 | CC | T-20 en T-11, afspraak I-09 (de voorwaarde is gehaald). Een handmatige mutatieproef op `apps/api/src/wmo-melding/domain/`, zonder dependency: tien tot twintig gerichte mutaties, op de grenzen in R-001 en R-002, de volgorde in R-003 en de statusovergangen in R-004. Daarna een concept-ADR voor een tool | `docs/reviews/<datum>-mutatieproef.md` met de gedode en de overlevende mutanten; een concept-ADR |
+| 5.2 | M | Besluit over de tool voor mutatietests (een nieuwe dependency, dus een ADR): de scope, de drempel en wanneer ze draaien. Of uitstel met een datum | ADR besloten, of uitstel genoteerd |
+| 5.3 | CC | T-06, afspraak I-04: gedeelde Zod-schema's in een pakket in `packages/`, als uitvoering van ADR-0002. Eerst een plan voor de pakketgrenzen, met het gewone akkoord. Daarna bouwen | De API-integratietests, beide frontends en hun fakes gebruiken dezelfde schema's; een expres hernoemd veld laat `pnpm test` falen |
+| 5.4 | CC | T-08: dubbel versturen. De knop blokkeren tijdens het versturen én idempotentie in de API, met een sleutel per verzending van het formulier. Die twee vullen elkaar aan: blokkeren helpt niet na een time-out of in een tweede tabblad. Eerst een plan, omdat het contract van de API verandert (ADR-0026). Daarnaast tests voor gelijktijdig oppakken, herverdelen en vrijgeven tegen de echte database. Escaleren alleen als de inwoner iets anders ziet dan de eerste bevestiging | Twee keer dezelfde verzending geeft één melding en dezelfde bevestiging; de tests voor gelijktijdigheid zijn groen, en rood als de voorwaarde tijdelijk weg is |
+| 5.5 | CC | T-22, afspraak I-11: een uitputtende test voor R-001 in twee delen. Het ondersteunde deel loopt elke meldingsdatum af waarvoor alles binnen `GEDEKTE_JAREN` valt en toetst de eigenschappen uit de regel. Het afwijzingsdeel toetst dat elke meldingsdatum waarvoor de regel een dag buiten de tabel moet beoordelen `BuitenFeestdagentabel` geeft. Afgeleid van de goedgekeurde regel, dus geen nieuwe goedkeuring; een eigenschap die niet direct uit R-001 volgt, wordt een [Q] | Beide delen groen in `pnpm test`; elke eigenschap noemt het stuk van R-001 waar ze uit volgt |
 | 5.6 | CC | T-10, afspraak I-22: een migratietest van N-1 naar N met gegevens, te beginnen bij de laatste migraties | Groen in `omgeving` |
-| 5.7 | M, daarna CC | T-21, afspraak I-10: het moment en de scope voor DAST. Bij "nu": een concept-ADR voor een baselinescan tegen het kind-cluster | Besluit met datum. Bij "nu": een script in de job `cluster` dat faalt op hoog |
-| 5.8 | M, daarna CC | T-24, afspraken I-13 en I-14: is een rapport per eis het formaat voor het bewijs, en welke metrics per week? CC bouwt de generator en de tabel | Rapport als artefact van een CI-run; de metrictabel in de volgende weekreview |
-| 5.9 | CC | T-12 (een meting op volume) en T-14 (één build doorgeven) | Pas als M er tijd voor geeft. T-14 pas bij een echte uitrolstap |
+| 5.7 | M, daarna CC | T-21, afspraak I-10: het moment en de scope voor DAST (een nieuw image of een nieuwe dependency, dus een ADR). CC levert een concept-ADR met een baselinescan tegen het kind-cluster | Besluit met datum; bij "nu" een script in de job `cluster` dat faalt op hoog |
+| 5.8 | CC | T-24, afspraken I-13 en I-14: een generator die per eis de keten van bron tot test laat zien, en een metrictabel per week. De metrics zijn de set die het basisdocument al noemt (werkdocument van 14 oktober 2026, hoofdstuk Engineering met Claude Code, onderhoud en monitoring van tests). Of het rapport het officiële bewijs wordt, beslist M; het bouwen wacht daar niet op | Het rapport als artefact van een CI-run; de metrictabel in de volgende weekreview |
+| 5.9 | M, daarna CC | T-23: een B-bron voor de feestdagen van 2028. CC breidt daarna de tabel, `feestdagen.md` en de gelijkheidstest uit. Escalatie over het gedrag bij melden buiten het bereik alleen als dat niet op tijd lukt | De tabel voor 2028 met bron, vóór 2027-10-01 |
+| 5.10 | CC | T-12 (een meting op volume) en T-14 (één build door de omgevingen) | T-12 als er tijd is; T-14 pas bij een echte uitrolstap |
 
 ---
 
-## Wat M moet beslissen, op een rij
+## Wat M moet beslissen of beoordelen
 
-| # | Besluit | Stap | Houdt tegen |
-| --- | --- | --- | --- |
-| B-1 | De ruleset vastleggen; de bypass weg of met reden | 1.3, 1.5 | 4.8 |
-| B-2 | Hoe de ketentest een verdeelregel krijgt; verdeelregels in de demo | 2.2 | 2.3 |
-| B-3 | De flows vaststellen; de plek van de lo-fi schermen | 3.1 | 3.2 |
-| B-4 | De concept-specificaties goedkeuren; de testklok | 3.2 | 3.3 |
-| B-5 | De herkomst van de golden cases | 3.4 | 3.5 |
-| B-6 | De status van ADR-0023; de opmerking in de feature | 3.6 | 3.7 |
-| B-7 | Test-BSN's, handmatige toegankelijkheidstoets, logs per gemeente | 3.8 | — |
-| B-8 | Een CI-controle op beschermde paden | 4.10 | — |
-| B-9 | Mutatietests | 5.2 | — |
-| B-10 | Gedeelde schema's | 5.3 | het bouwdeel van 5.3 |
-| B-11 | Dubbel melden | 5.4 | een deel van 5.4 |
-| B-12 | Eigenschappen van R-001 en R-002 | 5.5 | de test van 5.5 |
-| B-13 | DAST | 5.7 | het bouwdeel van 5.7 |
-| B-14 | Evidence as code en metrics | 5.8 | het bouwdeel van 5.8 |
+Echte besluiten en beoordelingen. Wat uitvoering is van een bestaand uitgangspunt, staat hier niet in.
+
+| # | Wat | Waarom het bij M ligt | Stap | Houdt tegen |
+| --- | --- | --- | --- | --- |
+| B-1 | De ruleset vastleggen; de bypass weg of met reden | Een instelling buiten de repository | 1.3, 1.5 | 4.8 |
+| B-2 | Krijgt een portaalmelding een wijkcode? | Nieuw productgedrag | 2.2 | alleen de uitbreiding van 2.1 |
+| B-3 | Verdeelregels in de demo | Wat de demo laat zien | 2.3 | — |
+| B-4 | De flows vaststellen; de plek van de lo-fi schermen | Goedkeuring van een voorstel | 3.1 | 3.2 |
+| B-5 | De concept-specificaties goedkeuren; de testklok | Acceptatiescenario's | 3.2 | 3.3 |
+| B-6 | De herkomst van de golden cases | Verwacht gedrag | 3.4 | 3.5 |
+| B-7 | De opmerking in `teamwerkvoorraad.feature` | Een beschermd pad | 3.6 | — |
+| B-8 | De werkafspraak voor de goedkeuring, eenmalig | De eigen werkwijze | 3.8 | — |
+| B-9 | Test-BSN's, de handmatige toegankelijkheidstoets, logs per gemeente, expand-and-contract, quarantaine | Productscope of een bron | 3.9 | — |
+| B-10 | De tool voor mutatietests | Een nieuwe dependency | 5.2 | het vervolg van 5.1 |
+| B-11 | DAST | Een nieuwe tool | 5.7 | het bouwdeel van 5.7 |
+| B-12 | Een bron voor de feestdagen van 2028 | Een B-bron in het bronregister | 5.9 | het bouwdeel van 5.9 |
+
+Het gewone akkoord op een plan, omdat een ADR geraakt wordt: stap 5.3 (ADR-0002) en 5.4 (ADR-0026). Dat is
+geen nieuw besluit.
 
 ## Checklist
 
 - [ ] Fase 1: 1.1 · 1.2 · 1.3 · 1.4 · 1.5
 - [ ] Fase 2: 2.1 · 2.2 · 2.3 · 2.4
-- [ ] Fase 3: 3.1 · 3.2 · 3.3 · 3.4 · 3.5 · 3.6 · 3.7 · 3.8
+- [ ] Fase 3: 3.1 · 3.2 · 3.3 · 3.4 · 3.5 · 3.6 · 3.7 · 3.8 · 3.9
 - [ ] Fase 4: 4.1 · 4.2 · 4.3 · 4.4 · 4.5 · 4.6 · 4.7 · 4.8 · 4.9 · 4.10
-- [ ] Fase 5: 5.1 t/m 5.9
+- [ ] Fase 5: 5.1 t/m 5.10
 
 ## Buiten dit plan
 
-- Functionele uitbreidingen: de werkplek voor het verslag en voor de teamleider, procesfase en brieftekst per
-  gemeente. Die volgen hun eigen plan. Dit plan toetst alleen of het bewijs ervoor klopt zodra ze er zijn.
-- De soevereiniteitstest op twee hostingprofielen en de onafhankelijke securityreview. Het basisdocument zet
-  die bewust later.
+- **Functionele uitbreidingen.** De werkplek voor het verslag en voor de teamleider, en procesfase en
+  brieftekst per gemeente. Die volgen hun eigen plan. Dit plan toetst alleen of het bewijs ervoor klopt zodra
+  ze er zijn.
+- **Soevereiniteit en een onafhankelijke review.** De test op twee hostingprofielen en de onafhankelijke
+  securityreview. Het basisdocument (hoofdstuk Aanpak en beslismomenten, de eerste vier weken) zet die bewust
+  later.

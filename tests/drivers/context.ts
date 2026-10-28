@@ -5,7 +5,8 @@ import { randomUUID } from 'node:crypto';
 
 let achtervoegsel = randomUUID().slice(0, 8);
 // Een melding die een inwoner in het portaal doet, krijgt haar ID van de API, niet uit de specificatie. De
-// driver die meldt, legt dat ID hier vast; de drivers noemen zo'n melding bij dat ID.
+// driver die meldt, legt dat ID hier vast; de drivers noemen zo'n melding bij dat ID. Zo ook het ID van een verslag,
+// zodat de auditvragen het vinden.
 const gemeld = new Set<string>();
 
 export function nieuwScenario(): void {
@@ -13,7 +14,7 @@ export function nieuwScenario(): void {
   gemeld.clear();
 }
 
-export function legMeldingVast(id: string): void {
+export function legIdVast(id: string): void {
   gemeld.add(id);
 }
 

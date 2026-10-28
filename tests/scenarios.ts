@@ -38,22 +38,22 @@ export const UITGEVOERD: readonly string[] = [
   'In Vlietdorp komt een melding zonder bekende wijk bij het team, niet bij een consulent',
   'Een inwoner van een andere gemeente ziet een melding niet, ook niet met het nummer',
   'Een medewerker kan zich niet melden in het portaal',
+  // verslag-en-correctie.feature (herstelplan 3.3)
+  'De consulent verstrekt een volledig verslag en de inwoner leest het in het portaal',
+  'Een verslag met een leeg onderwerp kan niet worden verstrekt',
+  'Zonder instemming met berichten via het portaal wordt het verslag niet verstrekt',
+  'Alleen de cliënt leest het verslag',
+  'Een correctieverzoek wordt een taak voor de consulent',
+  'De consulent past het verslag aan en de inwoner ziet de nieuwe versie',
+  'De consulent neemt de correctie niet over en de inwoner leest waarom',
+  'Een correctieverzoek wordt maar één keer afgehandeld',
+  'Een andere consulent kan een correctie op een melding van een collega niet afhandelen',
 ];
 
 // Goedgekeurd op 2026-10-28 (herstelplan 3.2); de DSL, drivers en stappen volgen per bestand in 3.3.
 const PLAN_3_3 = 'goedgekeurd, nog niet gebouwd: herstelplan 3.3';
 
 export const UITGESTELD: Readonly<Record<string, string>> = {
-  // verslag-en-correctie.feature
-  'De consulent verstrekt een volledig verslag en de inwoner leest het in het portaal': PLAN_3_3,
-  'Een verslag met een leeg onderwerp kan niet worden verstrekt': PLAN_3_3,
-  'Zonder instemming met berichten via het portaal wordt het verslag niet verstrekt': PLAN_3_3,
-  'Alleen de cliënt leest het verslag': PLAN_3_3,
-  'Een correctieverzoek wordt een taak voor de consulent': PLAN_3_3,
-  'De consulent past het verslag aan en de inwoner ziet de nieuwe versie': PLAN_3_3,
-  'De consulent neemt de correctie niet over en de inwoner leest waarom': PLAN_3_3,
-  'Een correctieverzoek wordt maar één keer afgehandeld': PLAN_3_3,
-  'Een andere consulent kan een correctie op een melding van een collega niet afhandelen': PLAN_3_3,
   // herverdelen.feature
   'Een teamleider herverdeelt een melding met een reden': PLAN_3_3,
   'Herverdelen zonder reden kan niet': PLAN_3_3,
@@ -69,6 +69,7 @@ export const UITGESTELD: Readonly<Record<string, string>> = {
  * werkplek kan nog niet via de browser.
  */
 const TEAMLEIDER_ZONDER_SCHERM = 'in week 3 geen scherm voor de teamleider in de werkplek (besluiten-teamleider T7)';
+const VERSLAG_ZONDER_SCHERM = 'de werkplek heeft nog geen scherm voor het verslag (R-012, R-014, R-017)';
 
 export const ALLEEN_VIA_DE_API: Readonly<Record<string, string>> = {
   'Een teamleider ziet de meldingen van het eigen team, ook als ze nog niet zijn toegewezen': TEAMLEIDER_ZONDER_SCHERM,
@@ -88,4 +89,14 @@ export const ALLEEN_VIA_DE_API: Readonly<Record<string, string>> = {
     TEAMLEIDER_ZONDER_SCHERM,
   // melden-in-het-portaal.feature
   'In Vlietdorp komt een melding zonder bekende wijk bij het team, niet bij een consulent': TEAMLEIDER_ZONDER_SCHERM,
+  // verslag-en-correctie.feature
+  'De consulent verstrekt een volledig verslag en de inwoner leest het in het portaal': VERSLAG_ZONDER_SCHERM,
+  'Een verslag met een leeg onderwerp kan niet worden verstrekt': VERSLAG_ZONDER_SCHERM,
+  'Zonder instemming met berichten via het portaal wordt het verslag niet verstrekt': VERSLAG_ZONDER_SCHERM,
+  'Alleen de cliënt leest het verslag': VERSLAG_ZONDER_SCHERM,
+  'Een correctieverzoek wordt een taak voor de consulent': VERSLAG_ZONDER_SCHERM,
+  'De consulent past het verslag aan en de inwoner ziet de nieuwe versie': VERSLAG_ZONDER_SCHERM,
+  'De consulent neemt de correctie niet over en de inwoner leest waarom': VERSLAG_ZONDER_SCHERM,
+  'Een correctieverzoek wordt maar één keer afgehandeld': VERSLAG_ZONDER_SCHERM,
+  'Een andere consulent kan een correctie op een melding van een collega niet afhandelen': VERSLAG_ZONDER_SCHERM,
 };

@@ -78,4 +78,30 @@ Alleen in de factory van `MeldingIndienen`; de koppeling van `ContactmomentRegis
   - Een portaalmelding in Vlietdorp automatisch toewijzen. Dat blijft open tot besloten en gebouwd is waar de
     wijkcode vandaan komt (plan 2.2).
   - Het signaal lezen via de applicatie (ADR-0027).
-  - Dat een portaalmelding in de demo of het cluster bij iemand terechtkomt (T-26, plan 2.3).
+  - Dat een portaalmelding in de demo of het cluster bij iemand terechtkomt (T-26, plan 2.3). Zie hieronder voor de
+    demo; het cluster valt er bewust buiten.
+
+## Aanvulling: de demo (plan 2.3, T-26)
+
+Matthijs besloot op 2026-10-28 dat de demo van `pnpm lokaal` een teamleider en een verdeelregel op het standaardteam
+krijgt (`besluiten-briefing-c.md`, punt 14). De uitvoering staat in `scripts/lokaal.sh`, commit `91687e4`.
+
+- **De ketentest met demogegevens:** de tests op caseload en op wijk zetten hun eigen regel met een hogere versie.
+  Daardoor werken ze ook als er al een demoregel staat. Alleen de test zonder regel vraagt een omgeving zonder
+  demogegevens, en die zegt dat in zijn foutmelding.
+- **`pnpm controle:omgeving` op `91687e4`** (zonder demogegevens, zoals in CI): exitcode 0, 241 s, 80 regels "ok",
+  0 "FOUT"; integratietests van de API 17 bestanden en 187 tests geslaagd.
+- **`pnpm lokaal`, twee keer gestart op `91687e4`.** Na beide starts staat op het standaardteam precies dit, uitgelezen
+  als databasebeheerder in de postgres-container:
+
+  | Gemeente | Regel | Leden |
+  | --- | --- | --- |
+  | Vlietdorp | `demo-standaard`, versie 1, op wijk | één teamleider (Tara) |
+  | Heuvelstad | `demo-standaard`, versie 1, op caseload | een teamleider (Hanna) en een consulent (Iris) |
+
+  De tweede start gaf exact dezelfde rijen; er is niets dubbel neergezet. Na de tweede start kwamen API, beide BFF's,
+  werkplek, portaal en kennisgever op. Daarna zijn de processen gestopt en is de infra weggegooid
+  (`pnpm infra:down`).
+- **Niet uitgevoerd:** een melding via het portaal in de draaiende demo. Daarvoor is een inlog nodig met de
+  wachtwoorden uit de terminal. Dat het gedrag met deze inrichting werkt, toont de ketentest; de demo levert alleen
+  dezelfde inrichting.

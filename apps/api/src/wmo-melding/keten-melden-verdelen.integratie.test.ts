@@ -164,7 +164,10 @@ const signalenVan = (gemeente: GemeenteId, melding: string) =>
 const regelsOpStandaardteam = (gemeente: GemeenteId) =>
   beheerder(gemeente).selectFrom('verdeelregel').select(['id', 'versie']).where('team', '=', STANDAARDTEAM).execute();
 
-/** Een verdeelregel op het standaardteam met een versie boven de hoogste die er al is. */
+/**
+ * Een verdeelregel op het standaardteam met een versie boven de hoogste die er al is. Die geldt dan (ADR-0027), ook
+ * als er al een regel staat, zoals in de demo van pnpm lokaal; na het opruimen geldt die weer.
+ */
 async function zetRegel(gemeente: GemeenteId, soort: 'wijk' | 'caseload'): Promise<{ id: string; versie: number }> {
   const hoogste = Math.max(0, ...(await regelsOpStandaardteam(gemeente)).map((r) => r.versie));
   const regel = { id: id(`VR-${soort}`), versie: hoogste + 1 };
@@ -207,8 +210,12 @@ const openMeldingenVan = async (gemeente: GemeenteId, consulent: string) =>
 
 describe('zonder verdeelregel (ADR-0027)', () => {
   it('Lotte meldt bij een team zonder regel: geen toewijzing, geen geschiedenis, geen auditregel van verdelen', async () => {
-    // Voorwaarde voor deze test, geen aanname: het standaardteam heeft in de testomgeving geen regel.
-    expect(await regelsOpStandaardteam(heuvelstad)).toEqual([]);
+    // Voorwaarde voor deze test, geen aanname: het standaardteam heeft geen regel. De demo van pnpm lokaal zet er wel
+    // een (besluiten-briefing-c.md, punt 14); deze ene test vraagt een omgeving zonder demogegevens.
+    expect(
+      await regelsOpStandaardteam(heuvelstad),
+      'het standaardteam heeft al een verdeelregel (de demo van pnpm lokaal?); draai deze test met pnpm controle:omgeving',
+    ).toEqual([]);
 
     const melding = await meld('lotte');
 
@@ -224,7 +231,6 @@ describe('Heuvelstad verdeelt een portaalmelding op caseload (C-R02)', () => {
   let regel: { id: string; versie: number };
 
   beforeAll(async () => {
-    expect(await regelsOpStandaardteam(heuvelstad)).toEqual([]);
     // Alleen deze twee consulenten in het team; een ander lid zou de uitkomst onbepaald maken.
     const andereLeden = await beheerder(heuvelstad)
       .selectFrom('teamlid')
@@ -288,7 +294,6 @@ describe('Vlietdorp verdeelt op wijk; een portaalmelding heeft geen wijkcode (C-
   let regel: { id: string; versie: number };
 
   beforeAll(async () => {
-    expect(await regelsOpStandaardteam(vlietdorp)).toEqual([]);
     regel = await zetRegel(vlietdorp, 'wijk');
     await beheerder(vlietdorp)
       .insertInto('verdeelregel_wijk')

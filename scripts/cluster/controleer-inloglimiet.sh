@@ -2,8 +2,11 @@
 # Controleert in een draaiend lokaal cluster dat de inloglimiet van elke BFF (werkplek en portaal,
 # ADR-0026; dreigingsmodel D1) telt per afzender zoals nginx die ziet, en niet volgens wat de
 # afzender in X-Forwarded-For zet:
-#   - van buiten, met elke keer een ander vervalst adres: na hoogstens 21 pogingen 429 (de
-#     limiet is 20 per minuut);
+#   - van buiten, met elke keer een ander vervalst adres: na hoogstens 42 pogingen 429. De limiet is 20
+#     per minuut, in een vast venster dat begint bij de eerste poging. Logde iemand vlak hiervoor al
+#     in (cluster:specificaties), dan loopt dat venster misschien af tijdens deze pogingen en begint
+#     de telling opnieuw; binnen 21 pogingen daarna volgt dan alsnog 429. Telt de BFF het vervalste
+#     adres, dan heeft elke poging een eigen teller en komt er nooit 429;
 #   - daarna een poging van een ander adres achter nginx (127.0.0.1, in de pod van de app):
 #     die heeft een eigen teller, dus 302. Telt de BFF niet wat nginx doorgeeft, dan 429.
 # Van buiten komt al het verkeer van één adres; een eigen teller per echte client is hier niet te
@@ -23,7 +26,7 @@ nok() { echo "FOUT: $1"; fouten=$((fouten + 1)); }
 inloglimiet() { # naam en URL van de app; de deployment van nginx heet als de app
   echo "== Inloglimiet van de BFF van $1 achter nginx"
   local poging status binnen
-  for poging in $(seq 1 21); do
+  for poging in $(seq 1 42); do
     status=$(curl -sS -o /dev/null -w '%{http_code}' --cacert "$STAAT/tls/ca.crt" --connect-timeout 5 --max-time 10 \
       -H "X-Forwarded-For: 198.51.100.$poging" "$2/auth/inloggen/vlietdorp")
     [ "$status" != 429 ] || break

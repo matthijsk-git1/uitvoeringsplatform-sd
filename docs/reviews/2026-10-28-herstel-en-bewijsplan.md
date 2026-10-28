@@ -114,7 +114,12 @@ standaardteam, en opruimen in `afterAll`.
 **Stand 2026-10-28:**
 - **2.1: afgerond.** De ketentest staat erin; het bewijs met de rode en de groene uitvoer per SHA staat in
   `2026-10-28-ketentest-verdelen.md`.
-- **2.2 en 2.3:** liggen bij Matthijs. 2.3 heeft er een reden bij: T-26.
+- **2.2: besloten (Matthijs, 2026-10-28): nu niet.** Een portaalmelding krijgt geen wijkcode; in Vlietdorp blijft het
+  gedrag `wijk onbekend` met een signaal. Zijn inbreng voor later: de BRP kent geen los wijkgegeven, dus een postcode is
+  een bruikbaarder basis. Zie `besluiten-briefing-c.md`, punt 13.
+- **2.3: besloten (Matthijs, 2026-10-28).** De demo van `pnpm lokaal` krijgt per gemeente een teamleider en een
+  verdeelregel op het standaardteam; het cluster niet. Zie `besluiten-briefing-c.md`, punt 14. De uitvoering is een
+  eigen PR.
 - **2.4: afgerond (#145).** Twee conceptscenario's in `melden-in-het-portaal.feature`, voor Heuvelstad op caseload en
   voor Vlietdorp op wijk. Matthijs beoordeelt ze in 3.2. Het Vlietdorp-scenario noemt als [Q] dat het signaal lezen
   nog niet gebouwd is.
@@ -196,8 +201,8 @@ Echte besluiten en beoordelingen. Wat uitvoering is van een bestaand uitgangspun
 | # | Wat | Waarom het bij M ligt | Stap | Houdt tegen |
 | --- | --- | --- | --- | --- |
 | B-1 | De ruleset vastleggen; de bypass weg of met reden. **Afgerond** (bevestiging van Matthijs op 2026-10-28): de zeven jobs zijn verplicht, ook voor het beheerdersaccount, en een PR-branch moet bijgewerkt zijn met `main` | Een instelling buiten de repository | 1.3, 1.5 | niets meer (4.8 kan met de zeven bevestigde jobs) |
-| B-2 | Krijgt een portaalmelding een wijkcode? | Nieuw productgedrag | 2.2 | alleen de uitbreiding van 2.1 |
-| B-3 | Verdeelregels in de demo, en een teamleider voor het team dat portaalmeldingen krijgt (T-26) | Wat de demo laat zien | 2.3 | — |
+| B-2 | Krijgt een portaalmelding een wijkcode? **Besloten 2026-10-28: nu niet**; het signaal blijft. Een wijkcode uit het adres is later nieuw productgedrag, vermoedelijk via de postcode (`besluiten-briefing-c.md`, punt 13) | Nieuw productgedrag | 2.2 | — |
+| B-3 | Verdeelregels in de demo, en een teamleider voor het team dat portaalmeldingen krijgt (T-26). **Besloten 2026-10-28:** teamleider en regel op het standaardteam, alleen in `pnpm lokaal` (`besluiten-briefing-c.md`, punt 14) | Wat de demo laat zien | 2.3 | — |
 | B-4 | De flows vaststellen; de plek van de lo-fi schermen | Goedkeuring van een voorstel | 3.1 | 3.2 |
 | B-5 | De concept-specificaties goedkeuren; de testklok | Acceptatiescenario's | 3.2 | 3.3 |
 | B-6 | De herkomst van de golden cases | Verwacht gedrag | 3.4 | 3.5 |
@@ -221,8 +226,8 @@ geen nieuw besluit.
   - [x] 1.5 niet nodig
 - [ ] Fase 2:
   - [x] 2.1 de ketentest, voor beide gemeenten
-  - [ ] 2.2 de wijkcode van een portaalmelding (M)
-  - [ ] 2.3 de demo (M; zie T-26)
+  - [x] 2.2 de wijkcode van een portaalmelding: besloten, nu niet (M, 2026-10-28)
+  - [ ] 2.3 de demo: besloten (M, 2026-10-28); de uitvoering in `scripts/lokaal.sh` volgt
   - [x] 2.4 het conceptscenario (#145)
 - [ ] Fase 3: 3.1 · 3.2 · 3.3 · 3.4 · 3.5 · 3.6 · 3.7 · 3.8 · 3.9
 - [ ] Fase 4: 4.1 · 4.2 · 4.3 · 4.4 · 4.5 · 4.6 · 4.7 · 4.8 · 4.9 · 4.10

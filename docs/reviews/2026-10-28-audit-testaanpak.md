@@ -228,7 +228,9 @@ Omvang: **K** ongeveer een halve dag, **M** 1 tot 3 dagen, **G** meer dan 3 dage
     - **Zonder regel:** één melding zonder regel geeft niets, ook geen auditregel (ADR-0027). Zo staat vast
       dat dit bewust stil is.
     - **Bewijs dat de test onderscheidt:** hij wordt rood als `verdeelNaOntvangst` tijdelijk is losgekoppeld.
-  - **Escalatie, alleen dit: nieuw productgedrag [Q].** Zal een portaalmelding een wijkcode krijgen,
+  - **Besloten op 2026-10-28 (Matthijs): nu niet** (`besluiten-briefing-c.md`, punt 13). Het gedrag hieronder blijft
+    dus het gedrag voor de PoC. De BRP kent geen los wijkgegeven; een postcode is later de bruikbaarste basis [A].
+  - **Escalatie, de vraag zoals die stond: nieuw productgedrag [Q].** Zal een portaalmelding een wijkcode krijgen,
     bijvoorbeeld uit het adres in de gesimuleerde BRP? Tot dat besloten is, komt in Vlietdorp geen portaalmelding
     vanzelf bij een consulent. Ze komt als signaal bij de teamleiders van het standaardteam. Of dat team een
     teamleider heeft, is niet nagegaan [?].

@@ -89,7 +89,24 @@ De aantallen komen uit de samenvatting van Serenity/JS in de uitvoer, niet uit d
   - Of er een bypass bestaat.
   - Of een goedkeuring verplicht is.
   
-  Dat kan alleen de vastlegging van de ruleset in stap 1.3 (Matthijs) laten zien.
+  Dat kan alleen de vastlegging van de ruleset in stap 1.3 (Matthijs) laten zien. Zie hieronder voor zijn
+  bevestiging van later op dezelfde dag.
+
+## Stap 1.3: bevestiging van Matthijs (2026-10-28, na deze ronde)
+
+Bron: bevestiging van Matthijs op 2026-10-28. Dit is niet zelf uitgelezen; een export van de ruleset is er niet.
+
+- **Bevestigd:**
+  - de branchbescherming staat aan voor `main`;
+  - alle zeven CI-jobs zijn verplicht voordat er gemerged kan worden;
+  - die verplichting geldt ook voor zijn beheerdersaccount: er is geen bypass.
+- **Niet bevestigd:** of een PR-branch bij moet zijn met `main`. `review-week-4.md:114-115` (2026-10-20) registreert
+  dat wel, en de volgorde van #116 en #115 hierboven past daarbij. Dit blijft een onbekend punt; het blokkeert
+  fase 2 niet.
+
+Wat ik zelf uitlas, staat erboven en verandert niet: `protected: true`, en 20 PR's met de zeven groene checks.
+Samen met de bevestiging is de vraag "kan er gemerged worden zonder de zeven groene jobs?" beantwoord met nee,
+ook voor de beheerder.
 
 ## Blokkades en wat ze oplossen
 
@@ -109,7 +126,8 @@ De aantallen komen uit de samenvatting van Serenity/JS in de uitvoer, niet uit d
   aantallen "ok", tests en scenario's, en geen fouten.
 - **Lokaal niet uitvoerbaar:** `geheimen`, `sast`, `kwetsbaarheden`, `images` en `cluster`. Ze zijn groen in
   CI op deze SHA, maar door de blokkades hierboven lokaal niet onafhankelijk bevestigd.
-- **Branchbescherming:** in de steekproef heeft elke gemergde PR de zeven groene checks. Of de ruleset een rode
-  merge ook echt tegenhoudt, en zonder bypass, blijft open tot stap 1.3.
+- **Branchbescherming:** in de steekproef heeft elke gemergde PR de zeven groene checks (zelf uitgelezen). Dat
+  ze verplicht zijn, ook voor het beheerdersaccount, staat vast door de bevestiging van Matthijs op 2026-10-28.
+  Open: of een PR-branch bij moet zijn met `main`.
 - **Nieuwe bevindingen voor de audit:** geen. T-07 staat nog: de zwakte bestaat, alleen deed hij zich op deze SHA
   niet voor.

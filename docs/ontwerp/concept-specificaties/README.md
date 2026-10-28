@@ -28,7 +28,9 @@ andere tests rekenen daarop (LES-0011). Het scenario zonder instemming gebruikt 
 
 ## Open voor de bouw
 
-- [Q] **Een vaste datum bij het melden.** Het eerste scenario van `melden-in-het-portaal.feature` meldt
+- **Een vaste datum bij het melden: besloten, B (Matthijs, 2026-10-28).** Het scenario hieronder staat nu in het
+  concept; A komt pas terug als een scenario echt een vaste dag nodig heeft.
+  Wat er speelde: het eerste scenario van `melden-in-het-portaal.feature` meldde eerst
   op zaterdag 7 november 2026 (voorbeeld 11). De API leest bij het melden de echte klok (`klok.ts`,
   ADR-0015); een test kan het tijdstip niet kiezen. Twee wegen:
   - A. Een testklok in de API, alleen aan in de testomgeving. Raakt ADR-0015 en het dreigingsmodel:

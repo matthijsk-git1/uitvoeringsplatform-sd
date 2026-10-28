@@ -127,3 +127,34 @@ De cases heten nu GC-038 t/m GC-049; dat was C-1 t/m C-12, in dezelfde volgorde.
 
 - **Gebruikt:** een handeling wordt helemaal vastgelegd of helemaal niet. Een weigering
   laat alleen de auditregel achter. Een bulkoverdracht is alles of niets.
+
+## 13. Aanvulling 2026-10-28: de wijkcode van een portaalmelding
+
+Besloten door Matthijs op 2026-10-28 (herstel- en bewijsplan, stap 2.2).
+
+- **Besluit:** nu niet. Een melding uit het portaal krijgt geen wijkcode. In Vlietdorp, dat op wijk verdeelt
+  (punt 1, C-R01), geeft dat `wijk onbekend`: geen toewijzing, wel een signaal voor de teamleiders van het team
+  (GC-041). Dat is het gedrag uit ADR-0027, en het blijft het gedrag voor de PoC.
+- **Inbreng van Matthijs voor later:** de BRP kent geen wijkcode of gemeentedeel als los gegeven. De
+  verblijfplaats in de BRP bestaat vooral uit adresgegevens die gekoppeld zijn aan de BAG (Basisregistratie
+  Adressen en Gebouwen). Een postcode is daarom een bruikbaarder basis om een wijk af te leiden. [A] Nog zonder
+  bron in het bronregister; voor een wijkcode uit het adres eerst een B-bron over de verblijfplaats in de BRP en
+  de BAG.
+- **Gevolg:** ADR-0027 spreekt over "de wijkcode uit het adres". Komt dat er, dan is het nieuw productgedrag met
+  een eigen plan, een aanvulling op ADR-0027 en een B-bron. Een tabel van postcode naar wijk per gemeente is dan
+  de eerste optie om te onderzoeken.
+
+## 14. Aanvulling 2026-10-28: verdelen in de demo
+
+Besloten door Matthijs op 2026-10-28 (herstel- en bewijsplan, stap 2.3; audit T-26).
+
+- **Besluit:** de demo van `pnpm lokaal` krijgt per gemeente een teamleider en een verdeelregel op het
+  standaardteam, het team dat meldingen uit het portaal krijgt:
+  - in Vlietdorp Tara als teamleider, met een regel op wijk;
+  - in Heuvelstad Hanna als teamleider, met een regel op caseload en Iris als consulent.
+  
+  Zo laat de demo beide paden zien: in Heuvelstad toewijzen op caseload, in Vlietdorp het signaal bij een
+  onbekende wijk, met de melding zichtbaar voor de teamleider.
+- **Alleen `pnpm lokaal`:** het cluster heeft geen demomeldingen en krijgt deze gegevens ook niet.
+- **Geen productgedrag:** de regels en de toegang blijven gelijk. Het zijn demogegevens, zoals het demoteam Team
+  Noord.

@@ -10,4 +10,4 @@
 - Toelichting: Opnieuw oppakken is idempotent (S4). Er wijzigt niets, dus er is ook niets te
   auditen. Weigeren zou fouten geven bij dubbelklikken of opnieuw proberen na een
   netwerkfout, zonder dat het iets beschermt.
-- Opgesteld door / datum:
+- Opgesteld door / datum: Matthijs / 2026-10-17

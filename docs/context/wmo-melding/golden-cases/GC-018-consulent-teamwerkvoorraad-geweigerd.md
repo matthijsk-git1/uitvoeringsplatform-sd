@@ -9,4 +9,4 @@
   - M-1 en P-1 blijven ongewijzigd.
   - Er komt geen regel bij in de audittrail van Vlietdorp.
 - Toelichting: Projectbesluit T6: een 403 op de lijst verraadt niets over een melding, dus geen 404 en geen auditregel. Dit is een vastgelegde uitzondering op P6 ("een weigering is altijd 404, met een auditregel"). Q1 (besloten 2026-10-21): `termijnen bewaken` hoort niet bij de rol `consulent`. Teamlidmaatschap en toewijzing zijn bewust geldig, zodat de weigering alleen uit de roltoets kan komen.
-- Opgesteld door / datum:
+- Opgesteld door / datum: Matthijs / 2026-10-21

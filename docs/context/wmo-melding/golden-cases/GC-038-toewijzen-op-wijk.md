@@ -33,10 +33,9 @@
   - [P] De eerste automatische toewijzing maakt geen taak. De consulent ziet de
     melding in de eigen werkvoorraad. Een taak `overdracht` hoort alleen bij
     herverdelen en overdragen (GC-044, GC-047).
-  - [P] De systeemactor verdeelt, zoals hij ook koppelt (K1). Volgens Q1 heeft de
-    systeemactor nu alleen doel `persoon koppelen`; deze case vraagt dat `werk verdelen`
-    erbij komt (`besluiten-briefing-c.md`, punt 11).
+  - [P] De systeemactor verdeelt, zoals hij ook koppelt (K1). Daarvoor heeft hij doel
+    `werk verdelen`, als aanvulling op Q1 (`besluiten-briefing-c.md`, punt 11; ADR-0027).
   - Doel `werk verdelen` en de grondslag ervan: zie `besluiten-briefing-c.md`, punt 8.
   - De wet zegt niets over verdelen; B-001 art. 2.3.2 lid 1 regelt alleen dat het
     college na een melding onderzoekt.
-- Opgesteld door / datum:
+- Opgesteld door / datum: Matthijs / 2026-10-29

@@ -16,4 +16,4 @@
   te laat. Ontvangst en registratie liggen in de praktijk vaker uit elkaar, bijvoorbeeld bij
   een contactmoment dat later aan een werkproces wordt gekoppeld (I-001, I-004). Gemeenten
   registreren daarom de datum van ontvangst (B-015).
-- Opgesteld door / datum:
+- Opgesteld door / datum: Matthijs / 2026-10-16

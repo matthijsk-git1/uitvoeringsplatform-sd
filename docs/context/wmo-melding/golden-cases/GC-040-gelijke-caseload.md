@@ -35,4 +35,4 @@
     stand alleen op ID, dan wint `C-15` en faalt de test.
   - `M-4` ligt bewust bij `C-20`: telt de software `afgerond` toch mee, dan staat
     `C-20` op 2 en wint `C-15`. De test faalt dan, zoals hij moet.
-- Opgesteld door / datum:
+- Opgesteld door / datum: Matthijs / 2026-10-29

@@ -13,4 +13,4 @@
   - De keten raakt feestdag, feestdag-op-zaterdag en zondag. Een implementatie die alleen weekenden kent, geeft 2026-12-25 (vrijdag); een die alleen feestdagen kent, geeft 2026-12-27 (zondag).
   - B-009 voegt rond Kerst 2026 geen dag toe.
   - Onderzoek: dag 0 plus 42 is 2027-01-29 (vrijdag), een gewone werkdag. Er schuift niets.
-- Opgesteld door / datum:
+- Opgesteld door / datum: Matthijs / 2026-10-22

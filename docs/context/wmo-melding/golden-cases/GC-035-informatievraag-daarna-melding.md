@@ -13,4 +13,4 @@
   - Op vrijdag vroeg P-1 alleen naar een algemene voorziening; dat is geen melding (B-008). Pas op maandag meldt hij een eigen hulpbehoefte. Dag 0 is dus 2026-11-23 (maandag).
   - Plan: 2026-11-23 (maandag) plus 7 is 2026-11-30 (maandag). Onderzoek: plus 42 is 2027-01-04 (maandag). Beide zijn gewone werkdagen.
   - Vraag 5 heeft geen winnaar: optie A en B zijn allebei juist, voor verschillende feiten. GC-034 en GC-035 laten de twee kanten zien.
-- Opgesteld door / datum:
+- Opgesteld door / datum: Matthijs / 2026-10-23

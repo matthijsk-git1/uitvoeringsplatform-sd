@@ -14,4 +14,4 @@
   - Het kanaal beslist niet. Had de inwoner verteld dat zij het zelf niet meer redt, dan was het een melding geweest (zie GC-034).
   - Verwachting 4 geldt omdat de inwoner anoniem bleef. Is de inwoner bekend, dan mag het contactmoment aan haar gekoppeld worden (vraag 6; zie GC-034 en GC-035). Verwachting 4 toetst alleen de vaste velden; of vrije tekst mag, is nog open.
   - Geen auditverwachting: er worden geen persoonsgegevens verwerkt, dus R-005 vraagt hier niets.
-- Opgesteld door / datum:
+- Opgesteld door / datum: Matthijs / 2026-10-23

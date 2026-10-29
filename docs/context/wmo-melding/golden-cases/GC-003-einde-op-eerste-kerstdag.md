@@ -11,4 +11,4 @@
   is Tweede Kerstdag en zaterdag -> zo 2026-12-27 -> ma 2026-12-28 is de eerste dag die geen
   zaterdag, zondag of feestdag is.
   Deze case toetst dat een feestdag en een weekend achter elkaar samen worden overgeslagen.
-- Opgesteld door / datum:
+- Opgesteld door / datum: Matthijs / 2026-10-16

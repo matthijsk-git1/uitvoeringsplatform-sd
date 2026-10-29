@@ -30,4 +30,4 @@
   - [P] Het verzoek blijft bij het verslag horen. Zo blijft ook de mening van de inwoner
     bij het dossier, ook als het verslag niet verandert.
   - Wat de inwoner ziet, staat in GC-061.
-- Opgesteld door / datum:
+- Opgesteld door / datum: Matthijs / 2026-10-23

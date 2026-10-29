@@ -226,6 +226,33 @@ I-03 en I-23. De volgorde begint bij wat andere stappen tegenhoudt.
   en een ander team (H3 en H4 samen; zonder H3 weigert de toets op het team van de nieuwe consulent al). "Een
   consulent kan niet herverdelen" bleef groen, zoals verwacht, want de toets op de rol teamleider was niet gemuteerd.
 
+**Stand 2026-10-29:**
+- **3.4: afgerond (Matthijs, 2026-10-29).** Alle 58 golden cases hebben een ingevuld "Opgesteld door / datum"
+  (`5ecf633`, door hem aangebracht en gestaged).
+  - **Toen al beoordeeld:** GC-001 t/m GC-035 en GC-052 t/m GC-068 krijgen `Matthijs` met de datum waarop de
+    case erin kwam.
+  - **Per case beoordeeld op 2026-10-29:** GC-038 t/m GC-049. Daarbij is ook tekst bijgewerkt:
+    - GC-038: de zin over Q1 verwijst naar ADR-0027;
+    - GC-042: Bron, Gegeven en Toelichting zijn herschreven, omdat hij niet logisch las; titel en Verwacht zijn
+      gelijk gebleven;
+    - GC-044, GC-045 en GC-047: een verwijzing naar "briefing", die niet in de repository staat, wijst nu naar
+      `besluiten-briefing-c.md` en ADR-0027.
+  - **Nog open, niet in deze stap:** de grondslag van `werk verdelen`, het lidnummer van art. 5.1.1 (GC-049) en
+    de toegang tot een afgeronde melding na overdracht (GC-047). Alle drie staan als [Q] in
+    `twijfels-briefing-c.md` of `besluiten-briefing-c.md`.
+- **3.5: gebouwd.** `voorbeeldcasussen-dekking.test.ts` eist per golden case `Naam / JJJJ-MM-DD`, eventueel met een
+  toelichting tussen haakjes (GC-051), of "voorstel, nog niet beoordeeld" (`cef9352`). De rode run is gedaan op een
+  kopie buiten de repository, want de golden cases zijn alleen-lezen voor CC:
+
+  | Toestand | Uitkomst |
+  | --- | --- |
+  | zoals op de branch | groen, 269 tests |
+  | GC-001 leeg | rood, alleen GC-001 |
+  | GC-001 met `TODO` | rood, alleen GC-001 |
+  | GC-001 zonder het veld | rood, alleen GC-001 |
+  | GC-001 als "voorstel, nog niet beoordeeld" | groen |
+  | de cases van `main` vóór 3.4 | rood, 58 cases |
+
 ---
 
 ## Fase 4: drivers, controles en diagnose betrouwbaarder maken
@@ -309,7 +336,9 @@ geen nieuw besluit.
   - [x] 3.2 drie specificaties goedgekeurd en verplaatst (M, 2026-10-28); 25 scenario's uitgesteld tot 3.3
   - [x] 3.3 alle 25 scenario's uitgevoerd: melden via de API en de browser, verslag en herverdelen via de API
     (de werkplek heeft daar nog geen scherm voor); elk bestand met een rode run
-  - [ ] 3.4 · 3.5 · 3.6 · 3.7 · 3.8 · 3.9
+  - [x] 3.4 "Opgesteld door" in alle 58 golden cases; GC-038 t/m GC-049 per case beoordeeld (M, 2026-10-29)
+  - [x] 3.5 de controle in `voorbeeldcasussen-dekking.test.ts`, met een rode run
+  - [ ] 3.6 · 3.7 · 3.8 · 3.9
 - [ ] Fase 4: 4.1 · 4.2 · 4.3 · 4.4 · 4.5 · 4.6 · 4.7 · 4.8 · 4.9 · 4.10
 - [ ] Fase 5: 5.1 t/m 5.10
 

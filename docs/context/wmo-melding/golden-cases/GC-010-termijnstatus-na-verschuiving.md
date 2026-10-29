@@ -11,4 +11,4 @@
   Resterend op peildatum ma 2026-12-21: 0 dagen, dus `vandaag`.
   Wie met de onverschoven datum (za 2026-12-19) rekent, krijgt -2 en dus `verstreken`, terwijl
   de wettelijke termijn nog loopt. Deze case vangt die fout.
-- Opgesteld door / datum:
+- Opgesteld door / datum: Matthijs / 2026-10-16

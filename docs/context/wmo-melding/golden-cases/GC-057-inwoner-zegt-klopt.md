@@ -27,4 +27,4 @@
   - [P] `niet opgegeven` is iets anders dan `nee`. Wie niets zegt over aanvragen, heeft
     niet afgezien van aanvragen.
   - Datum: 2026-10-28 is twee dagen na verstrekken.
-- Opgesteld door / datum:
+- Opgesteld door / datum: Matthijs / 2026-10-23

@@ -28,4 +28,4 @@
     of in welk team die zit.
   - Werk naar een ander team brengen is een andere handeling (de melding verhuist
     naar `T-V2`). Die valt buiten deze ronde.
-- Opgesteld door / datum:
+- Opgesteld door / datum: Matthijs / 2026-10-29

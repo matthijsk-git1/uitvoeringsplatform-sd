@@ -24,4 +24,4 @@
     onderzoek is afgerond (B-001 art. 2.3.2 lid 9). Dat is voor briefing E; deze case
     legt alleen de feiten vast waar E op bouwt.
   - Tussen 2026-11-09 en 2026-11-10 is er geen weekend of feestdag; er schuift niets.
-- Opgesteld door / datum:
+- Opgesteld door / datum: Matthijs / 2026-10-22

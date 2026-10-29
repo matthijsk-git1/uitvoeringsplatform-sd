@@ -14,4 +14,4 @@
   Met dag-0-telling eindigt de termijn op dezelfde weekdag als de melding; het einde valt dus
   alleen in het weekend als de melding dat ook doet. [A] Een melding kan op zaterdag
   binnenkomen, bijvoorbeeld digitaal.
-- Opgesteld door / datum:
+- Opgesteld door / datum: Matthijs / 2026-10-16

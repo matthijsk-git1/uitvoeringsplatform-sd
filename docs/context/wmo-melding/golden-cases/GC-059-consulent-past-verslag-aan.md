@@ -33,4 +33,4 @@
   - Eén handeling: aanpassen, opnieuw verstrekken en het verzoek afhandelen gebeuren
     samen. Daarom één auditregel.
   - Datum: 2026-10-30 is dag 32 na de melding.
-- Opgesteld door / datum:
+- Opgesteld door / datum: Matthijs / 2026-10-23

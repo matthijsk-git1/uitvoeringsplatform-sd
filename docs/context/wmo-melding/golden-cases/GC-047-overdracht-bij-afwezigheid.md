@@ -2,7 +2,7 @@
 
 - Regel: C-R06 (overdragen bij afwezigheid), voorlopig
 - Bron: C-R06 is eigen productregel [P]. Nieuwe consulent moet teamlid zijn: T3 [F].
-  Overdracht wordt een taak met een eigenaar: briefing [P]. Auditregel met doel:
+  Overdracht wordt een taak met een eigenaar: `besluiten-briefing-c.md`, punt 5, en ADR-0027 [P]. Auditregel met doel:
   R-005, ADR-0024 [F]. Namen van handelingen: K3 in `besluiten-golden-cases-personen.md`, aangevuld
   (`besluiten-briefing-c.md`, punt 11) [P]. Gemeenten willen het werk van een afwezige in één keer
   overdragen: I-021, I-022 (praktijkwens, lager vertrouwen); dat onderbouwt de
@@ -44,4 +44,4 @@
   - `M-3` blijft bij `C-15`. Gevolg: `C-15` houdt toegang tot een afgeronde melding.
     Zie `twijfels-briefing-c.md`.
   - Terugkomst van `C-15` staat in GC-048.
-- Opgesteld door / datum:
+- Opgesteld door / datum: Matthijs / 2026-10-29

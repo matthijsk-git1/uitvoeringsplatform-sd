@@ -26,4 +26,4 @@
   - Rekenwerk: van vrijdag 2026-11-20 naar maandag 2026-11-23 zijn drie
     kalenderdagen; de afwezigheid is op 2026-11-21 (zaterdag) voorbij.
   - In de test laat je de klok doorlopen tot de peildatum; er wordt niets aangeroepen.
-- Opgesteld door / datum:
+- Opgesteld door / datum: Matthijs / 2026-10-29

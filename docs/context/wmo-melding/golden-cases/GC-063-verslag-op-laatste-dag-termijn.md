@@ -35,4 +35,4 @@
     vraagt de wet niet, en is digitaal lastig te bewijzen.
   - Verstrekken op de laatste dag is op tijd. De late variant staat in GC-064.
   - Het klaarzetten op 2026-11-06 telt niet; zie GC-064.
-- Opgesteld door / datum:
+- Opgesteld door / datum: Matthijs / 2026-10-22

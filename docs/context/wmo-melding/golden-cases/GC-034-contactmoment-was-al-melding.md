@@ -13,4 +13,4 @@
   - K-1 mag aan P-1 gekoppeld zijn, omdat P-1 zich bekendmaakte (vraag 6). Alleen een anonieme vraag blijft anoniem (GC-033).
   - Verwachting 2 is een rekendatum: de wet zegt niet wat er gebeurt als de inwoner door een fout van de gemeente minder dan zeven dagen had. Het product volgt de wettelijke datum, maar weigert een later plan nooit (vraag 9, R-VB3, zie GC-037). Verwachting 2 is ook het onderscheid met GC-035, waar de plangelegenheid tot 2026-11-30 (maandag) loopt. De onderzoeksdatum is in beide gevallen 2027-01-04 (maandag) en zegt dus niets.
   - Geen auditverwachting voor `registreren als melding`; dat staat als open punt in `twijfels-briefing-b.md`.
-- Opgesteld door / datum:
+- Opgesteld door / datum: Matthijs / 2026-10-23

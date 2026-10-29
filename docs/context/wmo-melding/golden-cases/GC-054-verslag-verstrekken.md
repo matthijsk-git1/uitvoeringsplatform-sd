@@ -34,4 +34,4 @@
     (B-007 art. 2:19 onder b). Het systeem legt de dag van verstrekken vast, niet een
     ontvangstbewijs. Zie GC-063, GC-064 en `besluiten-briefing-d.md`, punt 1.
   - Datum: 2026-10-26 is dag 28 na de melding.
-- Opgesteld door / datum:
+- Opgesteld door / datum: Matthijs / 2026-10-22

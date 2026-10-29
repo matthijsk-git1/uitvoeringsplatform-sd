@@ -19,4 +19,4 @@
   (2026-11-16). De aanlevervolgorde is bewust anders dan de verwachte volgorde.
   Let op: twee verschillende meldingsdatums met dezelfde einddatum bestaan alleen door de
   verschuiving van de Atw. Zonder besluit B2 vervalt deze case.
-- Opgesteld door / datum:
+- Opgesteld door / datum: Matthijs / 2026-10-16

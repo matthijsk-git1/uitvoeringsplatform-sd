@@ -8,4 +8,4 @@
 - Toelichting: Einddatum wo 2026-11-18, zoals in GC-004.
   Resterend op peildatum do 2026-11-19: 2026-11-18 - 2026-11-19 = -1 dag.
   Minder dan 0 dagen is `verstreken`.
-- Opgesteld door / datum:
+- Opgesteld door / datum: Matthijs / 2026-10-16

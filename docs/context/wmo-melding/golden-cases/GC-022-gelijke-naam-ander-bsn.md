@@ -15,4 +15,4 @@
     - precies één regel met handeling `koppelen`.
   - Geen URL, applicatielog of auditregel die door deze stap ontstaat bevat `BSN-A` of `BSN-B`.
 - Toelichting: Q6 (besloten 2026-10-21): het BSN beslist. Twee verschillende BSN's zijn twee personen, ook bij gelijke naam en geboortedatum, en er komt geen taak. Dat past bij P4 ("koppelen gebeurt alleen op het BSN") en voorkomt veel onnodige taken bij veelvoorkomende namen. De gelijkenisregel van Q5 geldt alleen als er geen BSN is. De case gaat uit van een BSN met geaccepteerde herkomst (DigiD of BRP); een BSN dat alleen door een melder is ingetypt, is randgeval RG10. K1, K3 en K4 (besloten 2026-10-21): systeemactor, handelingnamen en eigen regels voor aanmaken en BRP-bevraging, zoals in GC-020.
-- Opgesteld door / datum:
+- Opgesteld door / datum: Matthijs / 2026-10-21

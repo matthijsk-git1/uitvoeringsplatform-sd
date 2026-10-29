@@ -34,4 +34,4 @@
     ronde.
   - Het doel `eigen zaak volgen` is het doel waarmee `P-2` het verslag opvroeg. Het
     geeft geen toegang (zoals GC-049).
-- Opgesteld door / datum:
+- Opgesteld door / datum: Matthijs / 2026-10-22

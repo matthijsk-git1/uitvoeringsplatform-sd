@@ -34,4 +34,4 @@
     Zodra `TL-1` het signaal opent, is dat een eigen raadpleging (buiten deze case).
   - Ook als de wijk wel bekend is maar de bijbehorende consulent afwezig is of geen
     teamlid is, vindt de regel niemand. Vervolgcase.
-- Opgesteld door / datum:
+- Opgesteld door / datum: Matthijs / 2026-10-29

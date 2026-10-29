@@ -14,4 +14,4 @@
   Resterend op ma 2026-11-16: 7 kalenderdagen, dus `let op`, vóór en na het oppakken.
   Dezelfde data als het scenario "Een melding dicht bij het einde van de termijn krijgt een
   signaal" in `werkvoorraad.feature`.
-- Opgesteld door / datum:
+- Opgesteld door / datum: Matthijs / 2026-10-17

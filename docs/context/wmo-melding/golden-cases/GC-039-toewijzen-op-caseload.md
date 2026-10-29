@@ -33,4 +33,4 @@
   - Bewust niet meegewogen [P]: deeltijd, zwaarte van de melding en werk in andere
     teams. Zie `besluiten-briefing-c.md`, punt 2.
   - Gelijke caseload staat in GC-040.
-- Opgesteld door / datum:
+- Opgesteld door / datum: Matthijs / 2026-10-29

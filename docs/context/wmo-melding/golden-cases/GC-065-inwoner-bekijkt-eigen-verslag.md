@@ -23,4 +23,4 @@
   - Het portaal is niet het hele inzagerecht. Vraagt de inwoner op grond van de wet
     inzage in het hele dossier, dan is dat een eigen verzoek met een eigen afhandeling
     (zie GC-068 en `twijfels-briefing-d.md`).
-- Opgesteld door / datum:
+- Opgesteld door / datum: Matthijs / 2026-10-22

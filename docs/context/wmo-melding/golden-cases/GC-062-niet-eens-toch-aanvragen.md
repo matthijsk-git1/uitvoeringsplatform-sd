@@ -27,4 +27,4 @@
     precies gebeurt, staat in briefing E.
   - Gekozen optie bij open vraag 1 [P]: het onderzoek is uitgevoerd op de dag van
     verstrekken (2026-10-26). Daarom is `aanvragen` beschikbaar.
-- Opgesteld door / datum:
+- Opgesteld door / datum: Matthijs / 2026-10-23

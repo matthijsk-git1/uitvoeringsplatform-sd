@@ -1,7 +1,7 @@
 # GC-045: Herverdelen zonder reden wordt geweigerd
 
 - Regel: C-R05 (herverdelen), voorlopig
-- Bron: reden verplicht: briefing "Wat al vastligt" en C-R05, eigen productregel [P].
+- Bron: reden verplicht: C-R05 (`besluiten-briefing-c.md`, punt 4), eigen productregel [P].
   Een invoerfout is geen weigering van toegang: `422`, als uitzondering op R-005
   (`besluiten-briefing-c.md`, punt 9) [P]. De auditregel blijft: R-005, ADR-0024 [F]. Geen
   gedeeltelijke wijziging: eigen productregel [P]. Naam `herverdelen geweigerd` naar het
@@ -32,4 +32,4 @@
     geeft een conflict en geen `404`, omdat de consulent wel toegang heeft (S4 in
     `besluiten-statusmodel.md`). Ook die poging krijgt een regel `oppakken geweigerd`.
   - [P] Eerst controleren, dan pas wijzigen; een weigering laat niets half achter.
-- Opgesteld door / datum:
+- Opgesteld door / datum: Matthijs / 2026-10-29

@@ -12,4 +12,4 @@
   - In de audittrail van Vlietdorp komt precies één regel met handeling `melding indienen` bij: objecttype `melding`, object M-1, actor P-1, doel `melden`.
   - Geen URL, applicatielog of auditregel die door deze aanvraag ontstaat bevat `BSN-A` of `BSN-B`.
 - Toelichting: P3: wie namens een ander meldt, levert twee personen op, een `melder namens` en een `cliënt`. [F] Dat past bij B-001 art. 1.1.1: de cliënt is degene door of namens wie de melding is gedaan, dus Sam en niet Noor. P-2 bestaat vooraf, zodat deze case alleen de betrokkenheden toetst; het aanmaken van een nieuwe cliënt zit in GC-020. [A] Het door Noor opgegeven `BSN-B` is hier al door BRP-1 bevestigd; een niet-bevestigd ingetypt BSN is randgeval RG10. De rol `melder namens` geeft Noor geen rol `wettelijk vertegenwoordiger`; dat is een andere, latere rol (P1). Q3 optie B is besloten 2026-10-21; voor de doelenlijst geldt hetzelfde als bij GC-023.
-- Opgesteld door / datum:
+- Opgesteld door / datum: Matthijs / 2026-10-21

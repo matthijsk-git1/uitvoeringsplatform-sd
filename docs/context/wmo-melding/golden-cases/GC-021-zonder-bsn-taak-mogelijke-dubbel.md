@@ -15,4 +15,4 @@
     - precies één regel met handeling `koppelen`.
   - Geen URL, applicatielog, taak of auditregel die door deze stap ontstaat bevat `BSN-A`.
 - Toelichting: P4: zonder BSN legt het systeem deze vijf gegevens vast, en bij gelijkenis maakt het een taak in plaats van zelf op naam te koppelen. Q5 optie A (besloten 2026-10-21): "lijkt op" betekent exact dezelfde achternaam en geboortedatum; adres telt niet mee, omdat mensen verhuizen. De vergelijking is hier exact; normalisatie van namen is open punt V8. K5 (besloten 2026-10-21): een melding waarin het BSN ontbreekt of onbekend is, volgt dezelfde route. Een wettelijke basis claimen we alleen voor "geen BSN toegekend" (B-001 art. 5.2.9 lid 6), niet voor "ontbreekt" of "onbekend". K1 en K4 (besloten 2026-10-21): de systeemactor koppelt, en het aanmaken krijgt een eigen regel. Niet getoetst: of het aanmaken van TAAK-1 een auditregel krijgt, aan wie TAAK-1 wordt toegewezen en wie de gegevens van kandidaat P-1 mag zien (V7).
-- Opgesteld door / datum:
+- Opgesteld door / datum: Matthijs / 2026-10-21

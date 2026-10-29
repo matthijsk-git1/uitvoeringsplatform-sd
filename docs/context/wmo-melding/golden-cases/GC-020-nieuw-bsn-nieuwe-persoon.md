@@ -14,4 +14,4 @@
     - precies één regel met handeling `koppelen`.
   - Geen URL, applicatielog of auditregel die door deze stap ontstaat bevat `BSN-A` of `BSN-B`.
 - Toelichting: P4 en P1: één persoon per BSN per gemeente, nooit stil samenvoegen. P2: elk persoonsgegeven heeft een herkomst. K1 (besloten 2026-10-21): de systeemactor koppelt. K4 (besloten 2026-10-21): het aanmaken van een persoon is een wijziging van persoonsgegevens en krijgt een eigen regel; de BRP-bevraging is een raadpleging en krijgt ook een eigen regel. De BRP-regel staat op naam van P-2, de persoon die na de stap bestaat. K3: handelingnamen. Adres en postcode zijn synthetisch.
-- Opgesteld door / datum:
+- Opgesteld door / datum: Matthijs / 2026-10-21

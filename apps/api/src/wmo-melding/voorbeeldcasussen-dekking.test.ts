@@ -5,7 +5,9 @@ import { describe, expect, it } from 'vitest';
 // Elke golden case heeft een test met het GC-nummer vooraan in de naam, en die test toetst de
 // verwachte uitkomst: de datums, statussen (tussen backticks), meldingen en resterende dagen uit
 // de regel "Verwacht" staan in de test zelf. Een test met alleen het goede nummer in de naam is
-// dus niet genoeg. Dit bestand leest alleen; de golden cases zijn alleen-lezen voor de agent.
+// dus niet genoeg. En elke golden case zegt wie hem opstelde of beoordeelde en wanneer, of dat hij
+// nog een voorstel is (herstelplan 3.4 en 3.5). Dit bestand leest alleen; de golden cases zijn
+// alleen-lezen voor de agent.
 const map = new URL('../../../../docs/context/wmo-melding/golden-cases/', import.meta.url);
 const hier = new URL('./', import.meta.url);
 
@@ -24,6 +26,11 @@ function verwacht(naam: string): string {
   const tekst = readFileSync(new URL(naam, map), 'utf8');
   const blok = /^- Verwacht:([\s\S]*?)(?=^- |\n\n|$(?![\s\S]))/m.exec(tekst)?.[1] ?? '';
   return blok.replace(/\s+/g, ' ').trim();
+}
+
+/** De waarde van het veld "Opgesteld door / datum", of undefined als het veld ontbreekt. */
+function opgesteldDoor(naam: string): string | undefined {
+  return /^- Opgesteld door \/ datum:(.*)$/m.exec(readFileSync(new URL(naam, map), 'utf8'))?.[1]?.trim();
 }
 
 /** Wat een test letterlijk moet bevatten om de verwachte uitkomst te toetsen. */
@@ -62,4 +69,12 @@ describe('dekking van de golden cases', () => {
     const ontbrekend = waarden(verwacht(naam)).filter((waarde) => !test.includes(waarde));
     expect(ontbrekend, `${id} toetst niet: ${ontbrekend.join(', ')}`).toEqual([]);
   });
+
+  it.each(casussen)(
+    '$id: "Opgesteld door / datum" noemt wie en wanneer, of "voorstel, nog niet beoordeeld"',
+    ({ naam }) => {
+      // Een toelichting tussen haakjes achter de datum mag, zoals bij GC-051.
+      expect(opgesteldDoor(naam)).toMatch(/^(\S.* \/ \d{4}-\d{2}-\d{2}( \(.+\))?|voorstel, nog niet beoordeeld)$/);
+    },
+  );
 });

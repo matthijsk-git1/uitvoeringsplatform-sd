@@ -31,4 +31,4 @@
     dag 0 is besluit B1, geen letterlijke wettekst.
   - Deze case toetst alleen de termijn. De auditregel van de toewijzing staat in GC-038;
     die hier herhalen maakt de test breekbaar zonder iets toe te voegen.
-- Opgesteld door / datum:
+- Opgesteld door / datum: Matthijs / 2026-10-29

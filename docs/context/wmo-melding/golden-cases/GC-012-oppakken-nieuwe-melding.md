@@ -13,4 +13,4 @@
   aan wie de melding is toegewezen (S3). Een `nieuw`e melding kan al toegewezen zijn, want
   status en toewijzing staan los van elkaar (S1). Een geslaagde overgang schrijft één
   auditregel; het tijdstip zet de database (S5).
-- Opgesteld door / datum:
+- Opgesteld door / datum: Matthijs / 2026-10-17

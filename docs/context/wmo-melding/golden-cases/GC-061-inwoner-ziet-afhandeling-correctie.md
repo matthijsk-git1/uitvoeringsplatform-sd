@@ -19,4 +19,4 @@
     kunnen lezen; dat is de kern van de aanbeveling in B-025.
   - De taak van de consulent is intern en zit niet in het antwoord.
   - Of het systeem de inwoner ook een bericht stuurt, toetst deze case niet.
-- Opgesteld door / datum:
+- Opgesteld door / datum: Matthijs / 2026-10-23

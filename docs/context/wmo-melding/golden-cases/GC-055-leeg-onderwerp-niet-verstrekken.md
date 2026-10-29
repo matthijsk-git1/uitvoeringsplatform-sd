@@ -29,4 +29,4 @@
   - `422` en niet `404`: een leeg onderwerp is een invoerfout, geen weigering van
     toegang. `C-15` ziet het verslag al, dus `404` zou niets verbergen. Zo besloten bij
     briefing C (`besluiten-briefing-c.md`, punt 9; GC-045).
-- Opgesteld door / datum:
+- Opgesteld door / datum: Matthijs / 2026-10-22

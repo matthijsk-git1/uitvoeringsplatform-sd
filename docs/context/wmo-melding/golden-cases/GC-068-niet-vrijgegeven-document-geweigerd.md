@@ -29,4 +29,4 @@
     verstrekking aan anderen zonder toestemming, maar geen uitzondering voor een medisch
     advies over de inwoner zelf. Deze `404` is dus een portaalkeuze, geen wettelijke
     weigering. Zie `twijfels-briefing-d.md`.
-- Opgesteld door / datum:
+- Opgesteld door / datum: Matthijs / 2026-10-23

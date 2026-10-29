@@ -13,4 +13,4 @@
   - Er komt geen regel met handeling `persoon aanmaken` bij.
   - Geen URL, applicatielog of auditregel die door deze stap ontstaat bevat `BSN-A`.
 - Toelichting: P4: koppelen gebeurt alleen op BSN, met vastgelegd waarop de koppeling rust, en de audit gebruikt P-1 in plaats van het BSN. Dat koppelen bestaande persoonsgegevens niet stil bijwerkt, is een eigen productregel [P] in lijn met "nooit stil samenvoegen". K1 (besloten 2026-10-21): een vaste systeemactor koppelt, zonder gebruikerstoken; de inwoner krijgt het doel `persoon koppelen` niet. K3 (besloten 2026-10-21): handelingnaam `koppelen`, objecttype `persoon`. Of het systeem bij een bestaande persoon de BRP opnieuw bevraagt, valt buiten deze case. Hoe de auditregel naar M-1 verwijst, is open punt V9.
-- Opgesteld door / datum:
+- Opgesteld door / datum: Matthijs / 2026-10-21

@@ -31,4 +31,4 @@
     er dan al.
   - Vervolgcase [P]: het `404`-antwoord voor `M-1` is gelijk aan dat voor een melding
     die niet bestaat, zodat het antwoord niet verraadt dat `M-1` bestaat.
-- Opgesteld door / datum:
+- Opgesteld door / datum: Matthijs / 2026-10-29

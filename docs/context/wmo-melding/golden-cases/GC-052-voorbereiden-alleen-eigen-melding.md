@@ -27,4 +27,4 @@
     `besluiten-briefing-d.md`, punt 14).
   - Eén auditregel per opvraging, niet per veld of per scherm.
   - Datum: 2026-10-19 is dag 21 na de melding.
-- Opgesteld door / datum:
+- Opgesteld door / datum: Matthijs / 2026-10-22

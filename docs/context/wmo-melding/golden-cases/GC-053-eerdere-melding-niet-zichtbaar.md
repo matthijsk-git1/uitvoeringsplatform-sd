@@ -24,4 +24,4 @@
   - Wil je consulenten eerdere meldingen laten inzien (I-009), dan wordt dat een eigen
     handeling, bijvoorbeeld `eerdere meldingen raadplegen`, met een vastgelegde reden en
     een eigen case (`besluiten-briefing-d.md`, punt 14). Tot dan volgt deze case T3.
-- Opgesteld door / datum:
+- Opgesteld door / datum: Matthijs / 2026-10-22

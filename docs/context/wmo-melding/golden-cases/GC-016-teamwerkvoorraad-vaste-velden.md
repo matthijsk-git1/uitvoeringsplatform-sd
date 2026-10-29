@@ -10,4 +10,4 @@
   - De hele response bevat geen naam, `BSN-A`, geboortedatum, adres of hulpvraag van P-1 en geen verslag, ook niet in geneste of verborgen velden.
   - In de audittrail van Vlietdorp komt precies één regel bij: handeling `raadplegen`, objecttype `melding`, object M-1, actor MEDEWERKER-2, doel `termijnen bewaken`. De regel bevat geen BSN.
 - Toelichting: Velden en audit volgen projectbesluit T4 en de bestaande specificatie: één regel `raadplegen` per getoonde melding. De einddatum volgt via R-001 uit de meldingsdatum: 2026-11-30 is zes weken na 2026-10-19 (B-001 art. 2.3.2 lid 1), en op 2026-10-21 zijn dat nog 40 dagen. De velden `termijnstatus` en `uitleg` moeten aanwezig zijn; hun waarden volgen R-001 en worden in deze case niet getoetst. Q1 (besloten 2026-10-21): de teamleider mag `termijnen bewaken`. Ruben moet teamleider van TEAM-1 zijn; gewoon lidmaatschap is niet genoeg (projectbesluit T5).
-- Opgesteld door / datum:
+- Opgesteld door / datum: Matthijs / 2026-10-21

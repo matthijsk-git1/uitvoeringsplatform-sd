@@ -13,4 +13,4 @@
   heeft wel toegang tot de melding, dus de weigering is een conflict en geen 404 (S4). Ook
   deze geweigerde poging komt in de audit, net als een weigering omdat de melding niet aan
   haar is toegewezen (S4, ADR-0015).
-- Opgesteld door / datum:
+- Opgesteld door / datum: Matthijs / 2026-10-17

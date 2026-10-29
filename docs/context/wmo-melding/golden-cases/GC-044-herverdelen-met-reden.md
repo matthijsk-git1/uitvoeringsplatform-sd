@@ -3,8 +3,9 @@
 - Regel: C-R05 (herverdelen), voorlopig
 - Bron: C-R05 is eigen productregel [P]. Nieuwe consulent moet teamlid zijn: T3 [F].
   Herverdelen vraagt een reden en schrijft een auditregel met doel `werk verdelen`:
-  briefing "Wat al vastligt" [P]. Overdracht wordt een taak, geen e-mail: briefing
-  [P]. Termijn loopt vanaf de meldingsdatum: R-001 [F]. Namen van handelingen: K3 in `besluiten-golden-cases-personen.md`, aangevuld
+  `besluiten-briefing-c.md`, punt 4 en 11 [P]. Overdracht wordt een taak, geen e-mail:
+  uitgangspunt van briefing C, uitgewerkt in `besluiten-briefing-c.md`, punt 5, en
+  ADR-0027 [P]. Termijn loopt vanaf de meldingsdatum: R-001 [F]. Namen van handelingen: K3 in `besluiten-golden-cases-personen.md`, aangevuld
   (`besluiten-briefing-c.md`, punt 11) [P].
 - Peildatum: 2026-11-16 (maandag)
 - Gegeven: [A] gemeente Vlietdorp, team `T-V1`, teamleider `TL-1` van `T-V1`. Melding
@@ -37,4 +38,4 @@
   - Status en termijn blijven gelijk: herverdelen is geen nieuwe melding (R-001).
   - Vervolgcases: reden `anders` met en zonder toelichting; herverdelen naar dezelfde
     consulent; doelconsulent afwezig.
-- Opgesteld door / datum:
+- Opgesteld door / datum: Matthijs / 2026-10-29

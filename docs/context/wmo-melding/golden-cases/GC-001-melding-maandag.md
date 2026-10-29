@@ -10,4 +10,4 @@
   Berekening: ma 2026-11-02 + 42 dagen = ma 2026-12-14.
   Dat is een gewone werkdag; de Algemene termijnenwet (besluit B2) verandert niets. Geen
   opschorting (besluit B3). Dezelfde meldingsdatum als melding M-1 in de specificatie.
-- Opgesteld door / datum:
+- Opgesteld door / datum: Matthijs / 2026-10-16

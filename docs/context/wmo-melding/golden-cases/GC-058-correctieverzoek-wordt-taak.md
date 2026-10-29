@@ -31,4 +31,4 @@
     de consulent beoordeelt het (GC-059, GC-060).
   - Geen termijn voor afhandeling: die staat niet in de wet die ik las, en ik verzin er
     geen. Zie `twijfels-briefing-d.md`.
-- Opgesteld door / datum:
+- Opgesteld door / datum: Matthijs / 2026-10-23

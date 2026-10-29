@@ -9,4 +9,4 @@
   verschuiving door de Atw (besluiten B1 en B2).
   Resterend op peildatum di 2026-11-03: 2026-11-18 - 2026-11-03 = 15 kalenderdagen.
   Meer dan 14 dagen, dus `ruim`. Dit is de laagste waarde die nog `ruim` is.
-- Opgesteld door / datum:
+- Opgesteld door / datum: Matthijs / 2026-10-16

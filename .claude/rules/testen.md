@@ -25,4 +25,6 @@ paths:
   axe-runs in één omgeving. Een test zet zelf de toestand die hij toetst en rekent niet op "de enige",
   "de eerste" of "nog niets"; toets op sleutels en waarden, niet op losse woorden in JSON. En hij laat
   geen blijvende toestand achter die een andere test uitsluit: kan iets niet terug (zoals instemming met het
-  portaal), gebruik dan een testgebruiker die het al heeft (LES-0011).
+  portaal), gebruik dan een testgebruiker die het al heeft (LES-0011). Hetzelfde geldt voor een
+  gedeelde teller of limiet, zoals de inloglimiet per adres: een controle rekent niet op een vers venster, maar
+  slaagt vanuit elke beginstand die een eerdere stap kan achterlaten (LES-0011).

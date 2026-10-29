@@ -68,3 +68,27 @@ Aanvulling op de les: een test laat geen blijvende toestand achter die een ander
 toestand niet terug (zoals instemming), dan gebruikt de test een testgebruiker die die toestand al heeft. De
 regel in `.claude/rules/testen.md` is daarmee aangevuld. De sterkere borging blijft het voorstel hierboven:
 eigen testgebruikers per soort test.
+
+## Herhaling (inloglimiet, 2026-10-28; voorstel)
+
+Status van deze aanvulling: voorstel. Hetzelfde patroon, nu niet bij een testgebruiker maar bij een gedeelde
+teller:
+
+- **Wat ging er mis.** De CI-job `cluster` faalde op een pull request die de inloglimiet niet raakte (#152,
+  run 40765709985): "werkplek: na 21 pogingen met een vervalste X-Forwarded-For nog geen 429".
+  `controleer-inloglimiet.sh` deed 21 pogingen, één meer dan de limiet van 20 per minuut. Daarmee nam hij aan
+  dat het venster van de inloglimiet bij zijn eigen eerste poging begint.
+- **Oorzaak.** Het venster is vast: 60 seconden per afzender, vanaf het eerste verzoek. Van buiten komt al het
+  verkeer in kind van één adres. Vlak voor de controle logt `cluster:specificaties` via de werkplek in, en
+  dat opent het venster al. Liep het af tijdens de pogingen van de controle, dan begon de telling opnieuw.
+  Na 21 pogingen was er dan nog geen 429. Lokaal en in de meeste runs viel het niet op; het hing af van de
+  timing.
+- **Oplossing.** #153: tot 42 pogingen, twee vensters. Wie het vervalste adres telt, krijgt nog steeds nooit
+  429, dus de controle weigert wat ze moet weigeren (LES-0007). In de eerste groene run kwam 429 al na 8
+  pogingen; het venster was toen al grotendeels gebruikt.
+- **Aanvulling op de les.** Gedeelde toestand is meer dan testgebruikers. Ook een teller of limiet per adres,
+  per realm of per proces is gedeeld door alles wat in dezelfde omgeving draait. Een controle rekent niet op
+  een vers venster of een lege teller. Ze is zo gebouwd dat ze slaagt vanuit elke beginstand die een eerdere
+  stap kan achterlaten, en blijft falen op wat ze moet tegenhouden.
+- **Borging.** De controle zelf: in `scripts/cluster/controleer-inloglimiet.sh` staat bij de pogingen waarom
+  het er 42 zijn. Daarnaast is de regel in `.claude/rules/testen.md` aangevuld met tellers en limieten.

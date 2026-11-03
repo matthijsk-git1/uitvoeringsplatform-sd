@@ -5,7 +5,7 @@
 
 # Bouwen met dezelfde Node en pnpm als lokaal en in CI. Corepack haalt de pnpm uit
 # packageManager zelf, zonder versiewissel (LES-0002).
-FROM node:24.22.0-alpine3.24@sha256:44fce696f38ba8c987c4db89954051000bbd05ffd8d8659ba15ed4a8602e937f AS bouw
+FROM node:24.22.1-alpine3.24@sha256:06d7adf3e0ef61a13f1d28682726366f97a15aa1888c934d3ecec86c33918b53 AS bouw
 ENV COREPACK_ENABLE_DOWNLOAD_PROMPT=0
 RUN corepack enable
 WORKDIR /bron
@@ -30,7 +30,7 @@ RUN pnpm --filter @uitvoeringsplatform/api deploy --prod /uit/api \
 # Distroless: alleen Node, geen shell of pakketbeheer; draait als nonroot (uid 65532).
 # Trivy ziet de Node-runtime hierin niet als pakket; een nieuwe Node 24 komt mee met de
 # digest die Dependabot bijwerkt.
-FROM gcr.io/distroless/nodejs24-debian13:nonroot@sha256:78f07ef1b5ea71ad7c055df15d0dd8997f2d288f9158623c4d4ae3d765b7d50d AS api
+FROM gcr.io/distroless/nodejs24-debian13:nonroot@sha256:a6c34457f6da4295807e051411c7783739c65b997a324fed14e4fa292615ae91 AS api
 WORKDIR /app
 ENV NODE_ENV=production HOST=0.0.0.0 PORT=3000
 COPY --from=bouw /uit/api/package.json ./
@@ -42,7 +42,7 @@ EXPOSE 3000
 # en CMD ["dist/kennisgever/main.js"].
 CMD ["dist/main.js"]
 
-FROM gcr.io/distroless/nodejs24-debian13:nonroot@sha256:78f07ef1b5ea71ad7c055df15d0dd8997f2d288f9158623c4d4ae3d765b7d50d AS bff
+FROM gcr.io/distroless/nodejs24-debian13:nonroot@sha256:a6c34457f6da4295807e051411c7783739c65b997a324fed14e4fa292615ae91 AS bff
 WORKDIR /app
 ENV NODE_ENV=production HOST=0.0.0.0 BFF_PORT=3001
 COPY --from=bouw /uit/bff/package.json ./

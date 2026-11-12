@@ -158,21 +158,47 @@ uitslag() { # Trivy-JSON voor postgres (of leeg: geen uitslag)
   mkdir -p "$map/uitslag"
   if [ -n "$1" ]; then printf '%s' "$1" | schrijf uitslag/postgres.json; fi
 }
-kwetsbaarheid() { # ernst
-  printf '{"Results":[{"Target":"proef","Vulnerabilities":[{"VulnerabilityID":"CVE-2026-0002","PkgName":"libproef","InstalledVersion":"1.0","FixedVersion":"1.1","Severity":"%s"}]}]}' "$1"
+kwetsbaarheid() { # ernst, versie met de fix (leeg: nog geen fix), [status]
+  printf '{"Results":[{"Target":"proef","Vulnerabilities":[{"VulnerabilityID":"CVE-2026-0002","PkgName":"libproef","InstalledVersion":"1.0","FixedVersion":"%s","Severity":"%s"%s}]}]}' \
+    "$2" "$1" "${3:+,\"Status\":\"$3\"}"
+}
+rapport_tonen() { # het rapport van de dagelijkse run, op stdout
+  node scripts/ci/images-van-anderen.mjs rapport "$map/uitslag" --uitvoer "$map/rapport.md" && cat "$map/rapport.md"
 }
 uitslag '{"Results":[{"Target":"proef"}]}'
 geval "geen bevindingen" ok "" node scripts/ci/images-van-anderen.mjs rapport "$map/uitslag"
-uitslag "$(kwetsbaarheid HIGH)"
-geval "HIGH blokkeert" fout "$pg: CVE-2026-0002 (HIGH) in libproef 1.0" node scripts/ci/images-van-anderen.mjs rapport "$map/uitslag"
-uitslag "$(kwetsbaarheid CRITICAL)"
-geval "CRITICAL blokkeert" fout "CVE-2026-0002 (CRITICAL)" node scripts/ci/images-van-anderen.mjs rapport "$map/uitslag"
-uitslag "$(kwetsbaarheid MEDIUM)"
+uitslag "$(kwetsbaarheid HIGH 1.1 fixed)"
+geval "HIGH met een fix blokkeert" fout "$pg: CVE-2026-0002 (HIGH) in libproef 1.0, opgelost in 1.1" node scripts/ci/images-van-anderen.mjs rapport "$map/uitslag"
+uitslag "$(kwetsbaarheid CRITICAL 1.1)"
+geval "CRITICAL met een fix blokkeert" fout "CVE-2026-0002 (CRITICAL)" node scripts/ci/images-van-anderen.mjs rapport "$map/uitslag"
+uitslag "$(kwetsbaarheid HIGH "" fixed)"
+geval "HIGH met status fixed maar zonder versie blokkeert (bij twijfel)" fout "CVE-2026-0002 (HIGH)" node scripts/ci/images-van-anderen.mjs rapport "$map/uitslag"
+uitslag "$(kwetsbaarheid HIGH "" affected)"
+geval "HIGH zonder fix blokkeert niet op een pull request" ok "zonder fix, blokkeert niet: $pg: CVE-2026-0002 (HIGH)" node scripts/ci/images-van-anderen.mjs rapport "$map/uitslag"
+uitslag "$(kwetsbaarheid HIGH "" affected)"
+geval "HIGH zonder fix staat wel in het rapport" ok "| CVE-2026-0002 | HIGH | libproef | 1.0 | nee |" rapport_tonen
+uitslag "$(kwetsbaarheid HIGH 1.1 fixed)"
+geval "HIGH met een fix in het rapport" ok "| CVE-2026-0002 | HIGH | libproef | 1.0 | ja: 1.1 |" rapport_tonen
+uitslag "$(kwetsbaarheid MEDIUM 1.1)"
 geval "MEDIUM blokkeert niet" ok "" node scripts/ci/images-van-anderen.mjs rapport "$map/uitslag"
-uitslag "$(kwetsbaarheid HIGH)"
-geval "HIGH met een rapport: niet blokkerend" ok "1 bevinding(en)" node scripts/ci/images-van-anderen.mjs rapport "$map/uitslag" --uitvoer "$map/rapport.md"
+uitslag "$(kwetsbaarheid HIGH 1.1)"
+geval "HIGH met een rapport: niet blokkerend" ok "1 bevinding(en), waarvan 1 met een fix" node scripts/ci/images-van-anderen.mjs rapport "$map/uitslag" --uitvoer "$map/rapport.md"
 uitslag ""
 geval "uitslag van een image ontbreekt" fout "geen uitslag voor postgres" node scripts/ci/images-van-anderen.mjs rapport "$map/uitslag"
+
+echo "== Moet de scan van de images van anderen draaien op een pull request (ADR-0022)"
+nodig() { printf '%b' "$1" | bash scripts/ci/images-van-anderen-nodig.sh; } # gewijzigde paden, met \n
+nodig_kort() { nodig "$1" 2>/dev/null; } # alleen het antwoord op stdout
+geval "compose gewijzigd" ok "images-van-anderen-nodig: ja: infra/compose/docker-compose.yml" nodig 'apps/api/x.ts\ninfra/compose/docker-compose.yml\n'
+geval "een manifest in base/basis" ok "images-van-anderen-nodig: ja: infra/k8s/base/basis/postgres/x.yaml" nodig 'infra/k8s/base/basis/postgres/x.yaml\n'
+geval "de uitzonderingen" ok "ja: scripts/ci/trivy/uitzonderingen-images.yaml" nodig 'scripts/ci/trivy/uitzonderingen-images.yaml\n'
+geval "de scan zelf" ok "ja: scripts/ci/images-van-anderen.sh" nodig 'scripts/ci/images-van-anderen.sh\n'
+geval "de workflow" ok "ja: .github/workflows/images-van-anderen.yml" nodig '.github/workflows/images-van-anderen.yml\n'
+geval "andere paden" ok "images-van-anderen-nodig: nee" nodig 'apps/api/x.ts\ninfra/k8s/base/platform/api.yaml\ninfra/compose/ander.yml\n'
+geval "andere paden: precies nee op stdout" ok "nee" nodig_kort 'apps/api/x.ts\n'
+geval "lege invoer: bij twijfel ja" ok "images-van-anderen-nodig: ja: geen enkel pad" nodig ''
+geval "pad met ..: bij twijfel ja" ok "images-van-anderen-nodig: ja: geen gewoon pad" nodig 'apps/../infra/compose/docker-compose.yml\n'
+geval "pad door git gequote: bij twijfel ja" ok "images-van-anderen-nodig: ja: geen gewoon pad" nodig '"apps/\\303\\251.ts"\n'
 
 echo "== Issue van de dagelijkse scan: één open issue, geen dubbele (ADR-0022)"
 # Een nep-gh die elke aanroep op stderr zet en antwoordt uit $CONTROLE_ROOT/nummer en /body. Een

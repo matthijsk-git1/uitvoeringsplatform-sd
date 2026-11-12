@@ -17,10 +17,9 @@ import { meldAan, type TestGebruiker } from '../testhulp/keycloak.testhulp.js';
 
 const configuratie = leesConfiguratie(process.env);
 const beheer = leesBeheerConfiguratie(process.env);
-const vlietdorp: GemeenteId = parseGemeente(
-  'vlietdorp',
-  configuratie.gemeenten.map((g) => g.gemeente),
-);
+const toegestaan = configuratie.gemeenten.map((g) => g.gemeente);
+const vlietdorp: GemeenteId = parseGemeente('vlietdorp', toegestaan);
+const heuvelstad: GemeenteId = parseGemeente('heuvelstad', toegestaan);
 
 let databases: GemeenteDatabases;
 let gebruikers: Record<string, TestGebruiker>;
@@ -91,6 +90,7 @@ beforeAll(async () => {
     ['vlietdorp', 'fatima'],
     ['vlietdorp', 'daan'],
     ['heuvelstad', 'iris'],
+    ['heuvelstad', 'lotte'],
   ]);
   databases = new GemeenteDatabases(configuratie);
   const module = await Test.createTestingModule({ imports: [AppModule] }).compile();
@@ -222,5 +222,106 @@ describe('niet overnemen en inzien (R-017, GC-060, GC-061)', () => {
         await databases.voor(vlietdorp).selectFrom('audit').selectAll().where('object_id', '=', cv).execute(),
       ),
     ).not.toContain('voorziening past');
+  });
+});
+
+describe('een andere gemeente (iris en lotte, Heuvelstad)', () => {
+  /** De auditregels in een gemeente op de melding, het verslag of een correctieverzoek van deze run. */
+  async function auditOp(gemeente: GemeenteId, ...ids: string[]) {
+    const verslagen = await databases
+      .voor(vlietdorp)
+      .selectFrom('verslag')
+      .select('id')
+      .where('melding', '=', melding)
+      .execute();
+    return databases
+      .voor(gemeente)
+      .selectFrom('audit')
+      .select(['actor', 'handeling', 'objecttype', 'object_id', 'gemeente'])
+      .where('object_id', 'in', [melding, ...verslagen.map((v) => v.id), ...ids])
+      .orderBy('id')
+      .execute();
+  }
+  const verzoekenBijDeMelding = () =>
+    databases
+      .voor(vlietdorp)
+      .selectFrom('correctieverzoek')
+      .innerJoin('verslag', 'verslag.id', 'correctieverzoek.verslag')
+      .select(['correctieverzoek.id', 'correctieverzoek.versie'])
+      .where('verslag.melding', '=', melding)
+      .orderBy('correctieverzoek.id')
+      .execute();
+  let cv = '';
+
+  beforeAll(async () => {
+    const gevraagd = await vraag('POST', correcties(), 'sam', { tekst: 'Synthetisch: nog een correctie.' });
+    expect(gevraagd.status).toBe(201);
+    cv = ((await gevraagd.json()) as { correctieverzoek: string }).correctieverzoek;
+  });
+
+  it('lotte vraagt een correctie bij het verslag van Sam: 404, geweigerd in Heuvelstad, niets in Vlietdorp', async () => {
+    const inVlietdorp = await auditOp(vlietdorp, cv);
+    const verzoeken = await verzoekenBijDeMelding();
+
+    expect((await vraag('POST', correcties(), 'lotte', { tekst: 'Synthetisch: van lotte.' })).status).toBe(404);
+
+    expect((await auditOp(heuvelstad)).map((r) => [r.handeling, r.object_id, r.gemeente])).toContainEqual([
+      'correctie vragen geweigerd',
+      melding,
+      'heuvelstad',
+    ]);
+    expect(await auditOp(vlietdorp, cv)).toEqual(inVlietdorp);
+    expect(await verzoekenBijDeMelding()).toEqual(verzoeken);
+  });
+
+  it('lotte ziet het correctieverzoek van Sam niet: 404, geweigerd in Heuvelstad, niets in Vlietdorp', async () => {
+    const inVlietdorp = await auditOp(vlietdorp, cv);
+
+    const antwoord = await vraag('GET', `${correcties()}/${cv}`, 'lotte');
+
+    expect(antwoord.status).toBe(404);
+    expect(await antwoord.text()).not.toContain('nog een correctie');
+    expect((await auditOp(heuvelstad)).map((r) => [r.handeling, r.object_id, r.gemeente])).toContainEqual([
+      'raadplegen geweigerd',
+      melding,
+      'heuvelstad',
+    ]);
+    expect(await auditOp(vlietdorp, cv)).toEqual(inVlietdorp);
+  });
+
+  it('iris neemt het verzoek niet over: 404, geweigerd in Heuvelstad, niets in Vlietdorp; het verzoek blijft open', async () => {
+    const inVlietdorp = await auditOp(vlietdorp, cv);
+    const uitleg = 'Synthetisch: uitleg van iris.';
+
+    expect((await vraag('POST', afhandelen(cv, 'niet-overnemen'), 'iris', { uitleg })).status).toBe(404);
+
+    expect((await auditOp(heuvelstad, cv)).map((r) => [r.actor, r.handeling, r.object_id, r.gemeente])).toContainEqual([
+      sub('iris'),
+      'correctie afhandelen geweigerd',
+      melding,
+      'heuvelstad',
+    ]);
+    expect(await auditOp(vlietdorp, cv)).toEqual(inVlietdorp);
+    expect(
+      await databases
+        .voor(vlietdorp)
+        .selectFrom('correctieafhandeling')
+        .select('correctieverzoek')
+        .where('correctieverzoek', '=', cv)
+        .execute(),
+    ).toEqual([]);
+    const bijSam = await vraag('GET', `${correcties()}/${cv}`, 'sam');
+    expect(await bijSam.json()).toMatchObject({ id: cv, status: 'open' });
+  });
+
+  it('niet overnemen zonder token 401; een inwoner 403', async () => {
+    const uitleg = 'Synthetisch: uitleg.';
+    expect((await vraag('POST', afhandelen(cv, 'niet-overnemen'), undefined, { uitleg })).status).toBe(401);
+    expect((await vraag('POST', afhandelen(cv, 'niet-overnemen'), 'sam', { uitleg })).status).toBe(403);
+  });
+
+  // Het verzoek van deze describe weer afgehandeld, zodat de melding niets open laat staan.
+  afterAll(async () => {
+    await vraag('POST', afhandelen(cv, 'niet-overnemen'), 'fatima', { uitleg: 'Synthetisch: opgeruimd.' });
   });
 });

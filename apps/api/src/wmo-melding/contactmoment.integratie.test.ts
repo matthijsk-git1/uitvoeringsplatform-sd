@@ -14,16 +14,16 @@ import { meldAan, type TestGebruiker } from '../testhulp/keycloak.testhulp.js';
 // tests uit security.md. Sam bestaat als persoon zodra hij één keer in het portaal meldde.
 
 const configuratie = leesConfiguratie(process.env);
-const vlietdorp: GemeenteId = parseGemeente(
-  'vlietdorp',
-  configuratie.gemeenten.map((g) => g.gemeente),
-);
+const toegestaan = configuratie.gemeenten.map((g) => g.gemeente);
+const vlietdorp: GemeenteId = parseGemeente('vlietdorp', toegestaan);
+const heuvelstad: GemeenteId = parseGemeente('heuvelstad', toegestaan);
 const BSN_SAM = '111111111';
 
 let databases: GemeenteDatabases;
 let gebruikers: Record<string, TestGebruiker>;
 let app: INestApplication;
 let basis: string;
+const sub = (gebruiker: string) => gebruikers[gebruiker]?.id ?? '';
 
 async function vraag(methode: string, pad: string, gebruiker?: string, body?: unknown): Promise<Response> {
   return fetch(`${basis}${pad}`, {
@@ -134,5 +134,41 @@ describe('contactmomenten (R-019, GC-033 t/m GC-035)', () => {
       { handeling: 'registreren als melding', objecttype: 'melding', doel: 'melding ontvangen' },
       { handeling: 'registreren als melding geweigerd', objecttype: 'contactmoment', doel: 'melding ontvangen' },
     ]);
+  });
+
+  it('andere gemeente: iris legt een contactmoment vast met het BSN van Sam; Heuvelstad kent Sam niet: 422, niets in Vlietdorp', async () => {
+    const iris = sub('iris');
+    const vanIris = async (gemeente: GemeenteId) => ({
+      contactmomenten: await databases
+        .voor(gemeente)
+        .selectFrom('contactmoment')
+        .select('id')
+        .where('vastgelegd_door', '=', iris)
+        .orderBy('id')
+        .execute(),
+      audit: await databases
+        .voor(gemeente)
+        .selectFrom('audit')
+        .select(['id', 'handeling', 'objecttype', 'object_id', 'gemeente'])
+        .where('actor', '=', iris)
+        .orderBy('id')
+        .execute(),
+    });
+    const vlietdorpVoor = await vanIris(vlietdorp);
+    const heuvelstadVoor = await vanIris(heuvelstad);
+
+    const antwoord = await vraag('POST', '/contactmomenten', 'iris', contact({ bsn: BSN_SAM }));
+
+    expect(antwoord.status).toBe(422);
+    const tekst = await antwoord.text();
+    expect(tekst).toContain('de gemeente kent deze persoon niet');
+    expect(tekst).not.toContain(BSN_SAM);
+    const heuvelstadNa = await vanIris(heuvelstad);
+    expect(heuvelstadNa.contactmomenten).toEqual(heuvelstadVoor.contactmomenten);
+    const nieuw = heuvelstadNa.audit.filter((r) => !heuvelstadVoor.audit.some((v) => v.id === r.id));
+    expect(nieuw.map((r) => [r.handeling, r.objecttype, r.gemeente])).toEqual([
+      ['contactmoment vastleggen geweigerd', 'contactmoment', 'heuvelstad'],
+    ]);
+    expect(await vanIris(vlietdorp)).toEqual(vlietdorpVoor);
   });
 });

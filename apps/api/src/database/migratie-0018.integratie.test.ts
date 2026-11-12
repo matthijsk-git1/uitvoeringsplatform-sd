@@ -22,13 +22,16 @@ let db: Kysely<Schema>;
 beforeAll(() => {
   const vlietdorp = configuratie.gemeenten.find((g) => g.gemeente === 'vlietdorp');
   if (!vlietdorp) throw new Error('Geen verbinding voor vlietdorp');
-  db = maakPostgresDatabase({
-    host: configuratie.host,
-    poort: configuratie.poort,
-    database: vlietdorp.database,
-    gebruiker: beheer.gebruiker,
-    wachtwoord: beheer.wachtwoord,
-  });
+  db = maakPostgresDatabase(
+    {
+      host: configuratie.host,
+      poort: configuratie.poort,
+      database: vlietdorp.database,
+      gebruiker: beheer.gebruiker,
+      wachtwoord: beheer.wachtwoord,
+    },
+    vlietdorp.gemeente,
+  );
 });
 
 afterAll(async () => {

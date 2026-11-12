@@ -274,3 +274,6 @@ zijn, gaan er elk kwartaal weer uit.)
   in `.claude/rules/testen.md`).
 - Een langlopend proces luistert op `error` van elke pool, socket of transport: een verbinding die wegvalt is
   normaal, en zonder luisteraar stopt het hele proces (LES-0012; geborgd in de unittest van `maakPool`).
+- Een image dat ook in `infra/k8s/` staat, hoog je in compose en k8s tegelijk op, met precies dezelfde
+  tag plus digest. Dependabot doet alleen compose; zo'n PR blijft rood tot k8s meegaat (LES-0013; geborgd
+  in `scripts/ci/controleer-k8s-images.mjs`).

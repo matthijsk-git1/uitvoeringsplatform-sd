@@ -30,7 +30,7 @@ RUN pnpm --filter @uitvoeringsplatform/api deploy --prod /uit/api \
 # Distroless: alleen Node, geen shell of pakketbeheer; draait als nonroot (uid 65532).
 # Trivy ziet de Node-runtime hierin niet als pakket; een nieuwe Node 24 komt mee met de
 # digest die Dependabot bijwerkt.
-FROM gcr.io/distroless/nodejs24-debian13:nonroot@sha256:a6c34457f6da4295807e051411c7783739c65b997a324fed14e4fa292615ae91 AS api
+FROM gcr.io/distroless/nodejs24-debian13:nonroot@sha256:9fc11f6ee65993285c0fe3c4c9bbc4fd275fd4470572f58834ce490df91056e3 AS api
 WORKDIR /app
 ENV NODE_ENV=production HOST=0.0.0.0 PORT=3000
 COPY --from=bouw /uit/api/package.json ./
@@ -42,7 +42,7 @@ EXPOSE 3000
 # en CMD ["dist/kennisgever/main.js"].
 CMD ["dist/main.js"]
 
-FROM gcr.io/distroless/nodejs24-debian13:nonroot@sha256:a6c34457f6da4295807e051411c7783739c65b997a324fed14e4fa292615ae91 AS bff
+FROM gcr.io/distroless/nodejs24-debian13:nonroot@sha256:9fc11f6ee65993285c0fe3c4c9bbc4fd275fd4470572f58834ce490df91056e3 AS bff
 WORKDIR /app
 ENV NODE_ENV=production HOST=0.0.0.0 BFF_PORT=3001
 COPY --from=bouw /uit/bff/package.json ./
@@ -56,11 +56,15 @@ CMD ["dist/main.js"]
 # BFF en zet de securityheaders (M3). BFF_URL vult het template bij de start in; certificaat en
 # sleutel komen in /etc/nginx/tls.
 FROM nginxinc/nginx-unprivileged:1.30.6-alpine3.24@sha256:f5116ed4606f3eb015dd4a8e28cb9b351476dc0ad4bc6e9f93b19cec130cdf03 AS werkplek
-# Tijdelijk: CVE-2026-111497 in brotli-libs (HIGH), gefixt in 1.2.1-r0, en CVE-2026-92392 in curl
-# en libcurl (HIGH), gefixt in 8.23.0-r0. Het basisimage heeft nog 1.2.0-r1 en 8.22.0-r0. Weg
-# zodra Dependabot een digest met de fixes brengt.
+# Tijdelijk: CVE-2026-111497 in brotli-libs (HIGH), gefixt in 1.2.1-r0, CVE-2026-92392 in curl
+# en libcurl (HIGH), gefixt in 8.23.0-r0, en CVE-2026-117610 en CVE-2026-118370 in libexpat (HIGH),
+# gefixt in 2.10.0-r0. Daarnaast (2026-11-12) CVE-2026-125350, CVE-2026-87636 en CVE-2026-9947 in
+# libxslt (HIGH), gefixt in 1.1.43-r4, CVE-2026-107891 in musl en musl-utils (HIGH), gefixt in
+# 1.2.6-r3, en CVE-2026-85091 in zlib (HIGH), gefixt in 1.3.2-r1. Het basisimage heeft nog
+# 1.2.0-r1, 8.22.0-r0, 2.9.0-r0, 1.1.43-r3, 1.2.6-r2 en 1.3.2-r0. Weg zodra Dependabot een digest
+# met de fixes brengt.
 USER root
-RUN apk upgrade --no-cache brotli-libs curl libcurl
+RUN apk upgrade --no-cache brotli-libs curl libcurl libexpat libxslt musl musl-utils zlib
 USER 101
 COPY infra/images/werkplek/default.conf.template /etc/nginx/templates/default.conf.template
 COPY --from=bouw /bron/apps/werkplek/dist /usr/share/nginx/html
@@ -71,11 +75,15 @@ EXPOSE 8443
 # Het portaal van de inwoner (ADR-0026): hetzelfde nginx en hetzelfde template als de werkplek,
 # met de BFF van het portaal achter /auth en /api.
 FROM nginxinc/nginx-unprivileged:1.30.6-alpine3.24@sha256:f5116ed4606f3eb015dd4a8e28cb9b351476dc0ad4bc6e9f93b19cec130cdf03 AS portaal
-# Tijdelijk: CVE-2026-111497 in brotli-libs (HIGH), gefixt in 1.2.1-r0, en CVE-2026-92392 in curl
-# en libcurl (HIGH), gefixt in 8.23.0-r0. Het basisimage heeft nog 1.2.0-r1 en 8.22.0-r0. Weg
-# zodra Dependabot een digest met de fixes brengt.
+# Tijdelijk: CVE-2026-111497 in brotli-libs (HIGH), gefixt in 1.2.1-r0, CVE-2026-92392 in curl
+# en libcurl (HIGH), gefixt in 8.23.0-r0, en CVE-2026-117610 en CVE-2026-118370 in libexpat (HIGH),
+# gefixt in 2.10.0-r0. Daarnaast (2026-11-12) CVE-2026-125350, CVE-2026-87636 en CVE-2026-9947 in
+# libxslt (HIGH), gefixt in 1.1.43-r4, CVE-2026-107891 in musl en musl-utils (HIGH), gefixt in
+# 1.2.6-r3, en CVE-2026-85091 in zlib (HIGH), gefixt in 1.3.2-r1. Het basisimage heeft nog
+# 1.2.0-r1, 8.22.0-r0, 2.9.0-r0, 1.1.43-r3, 1.2.6-r2 en 1.3.2-r0. Weg zodra Dependabot een digest
+# met de fixes brengt.
 USER root
-RUN apk upgrade --no-cache brotli-libs curl libcurl
+RUN apk upgrade --no-cache brotli-libs curl libcurl libexpat libxslt musl musl-utils zlib
 USER 101
 COPY infra/images/werkplek/default.conf.template /etc/nginx/templates/default.conf.template
 COPY --from=bouw /bron/apps/portaal/dist /usr/share/nginx/html

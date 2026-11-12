@@ -1,6 +1,6 @@
 # ADR-0032: Contactmoment: autorisatie op rol en doel, zonder toewijzing
 
-- Status: voorgesteld
+- Status: besloten
 - Datum: 2026-11-12
 - Beslisser: Matthijs (richting gekozen op 2026-11-12: optie A, het orakel als bewust risico; issue #133
   punt 2)

@@ -4,6 +4,7 @@ import { nuAlsTijdstip } from '../klok.js';
 import { KennisgevingOpslag } from '../wmo-melding/adapters/database/kennisgeving-opslag.js';
 import { SmtpMailer } from '../wmo-melding/adapters/smtp/smtp-mailer.js';
 import { Kennisgever } from '../wmo-melding/application/kennisgever.js';
+import { foutregel, stopregel } from './foutregel.js';
 import { leesKennisgeverInstellingen, weergavenaam } from './instellingen.js';
 
 // De kennisgever (ADR-0031): een eigen proces met hetzelfde image als de API. Elke ronde per gemeente de
@@ -20,14 +21,7 @@ const kennisgever = new Kennisgever(new KennisgevingOpslag(databases), mailer, w
 // was: de soort en de plek, niet de melding zelf, want die kan een adres bevatten.
 for (const soort of ['uncaughtException', 'unhandledRejection'] as const) {
   process.on(soort, (fout: unknown) => {
-    const f = fout instanceof Error ? fout : undefined;
-    const code = f !== undefined && 'code' in f ? ` (${String(f.code)})` : '';
-    const plek =
-      f?.stack
-        ?.split('\n')
-        .filter((regel) => regel.trimStart().startsWith('at '))
-        .slice(0, 8) ?? [];
-    console.error([`kennisgever: gestopt na ${soort}: ${f?.name ?? typeof fout}${code}`, ...plek].join('\n'));
+    console.error(stopregel(soort, fout));
     process.exit(1);
   });
 }
@@ -67,8 +61,9 @@ while (!stoppen) {
         console.warn(`${gemeente}: kennisgeving bij ${bericht} na de termijn van 48 uur nog niet verstuurd`);
       }
     } catch (fout) {
-      // De volgende ronde probeert het opnieuw; de wachtrij staat in de database.
-      console.error(`${gemeente}: ronde mislukt: ${fout instanceof Error ? fout.message : String(fout)}`);
+      // De volgende ronde probeert het opnieuw; de wachtrij staat in de database. Niet de melding in de log:
+      // die kan een adres bevatten (KG3).
+      console.error(foutregel(gemeente, fout));
     }
   }
   eerste = false;

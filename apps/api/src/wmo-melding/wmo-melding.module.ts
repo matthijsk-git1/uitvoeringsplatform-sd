@@ -1,8 +1,7 @@
 import { randomUUID } from 'node:crypto';
-import { Logger, Module } from '@nestjs/common';
+import { Module } from '@nestjs/common';
 import { Audittrail } from '../audit/audittrail.js';
 import { STANDAARDTEAM } from '../database/migraties/0004-team.js';
-import type { GemeenteId } from '../gemeente/gemeente.js';
 import { GemeenteDatabases } from '../gemeente/gemeente-databases.js';
 import { nuAlsTijdstip, vandaagInNederland } from '../klok.js';
 import { GesimuleerdeBrp, SYNTHETISCHE_BRP } from '../personen/adapters/gesimuleerde-brp.js';
@@ -42,20 +41,7 @@ import { ConceptBijwerken, ConceptInzien } from './application/verslag-opstellen
 import { VerslagReageren } from './application/verslag-reageren.js';
 import { VerslagVerstrekken } from './application/verslag-verstrekken.js';
 import { WerkvoorraadBekijken } from './application/werkvoorraad-bekijken.js';
-
-/**
- * Verdelen na ontvangst, in een eigen transactie (ADR-0027): mislukt het, dan blijft de melding staan.
- * Alleen het ID en de soort fout in het log; nooit de hulpvraag of een persoonsgegeven.
- */
-const verdeelNaOntvangst = (verdelen: MeldingVerdelen) => async (gemeente: GemeenteId, id: string) => {
-  try {
-    await verdelen.verdeel(gemeente, id);
-  } catch (fout) {
-    new Logger('MeldingVerdelen').error(
-      `Verdelen van melding ${id} mislukt: ${fout instanceof Error ? fout.name : 'onbekende fout'}`,
-    );
-  }
-};
+import { verdeelNaOntvangst } from './verdelen-na-ontvangst.js';
 
 // Koppelt de applicatielaag aan de adapters, met expliciete tokens (geen injectie op type).
 @Module({

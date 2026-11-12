@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { DOELEN, type Doel } from './doel.js';
-import { DOELEN_PER_ROL, ROLLEN, toetsDoel } from './rol-doel.js';
+import { DOELEN_PER_ROL, DoelNietToegestaan, eisDoel, ROLLEN, toetsDoel } from './rol-doel.js';
 
 /** De doelen per rol uit de lijst in R-005 (`- consulent: ...`), gesorteerd; de systeemactor heet in de code `systeem`. */
 function doelenPerRolUitRegels(): Record<string, string[]> {
@@ -83,5 +83,17 @@ describe('R-005 welk doel bij welke rol past (ADR-0024 P6, besluit Q1 en K1)', (
       'levering door aanbieder',
       'afstemmen met ander domein',
     ]);
+  });
+
+  it('eisDoel: een toegestaan doel gaat door en geeft de rol', () => {
+    expect(eisDoel({ id: 'verdelen', rollen: ['systeem'] }, 'werk verdelen')).toBe('systeem');
+  });
+
+  it('eisDoel: een doel dat bij geen van de rollen past, gooit met de actor, de rollen en het doel', () => {
+    const eis = () => eisDoel({ id: 'kennisgever', rollen: ['systeem'] }, 'onderzoek');
+
+    expect(eis).toThrow(DoelNietToegestaan);
+    expect(eis).toThrow("De actor kennisgever (rollen: systeem) mag niet met het doel 'onderzoek' (R-005)");
+    expect(() => eisDoel({ id: 'verdelen', rollen: [] }, 'werk verdelen')).toThrow(DoelNietToegestaan);
   });
 });

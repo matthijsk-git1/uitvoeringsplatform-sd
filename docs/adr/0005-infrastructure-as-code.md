@@ -18,6 +18,11 @@ Aanvulling (2026-10-17, ADR-0021 en ADR-0022): voor de manifests in `infra/k8s/`
 bestaande Trivy-scan op misconfiguraties in plaats van Checkov; één scangereedschap minder. Bij
 OpenTofu voor echte hosting opnieuw bekijken of Trivy de IaC-regels dekt die we nodig hebben. [P]
 
+Aanvulling (2026-11-12, ADR-0023, #157): de policies in het cluster draaien op de policy-controller
+van Sigstore, niet op Kyverno of OPA. ADR-0023 koos die om handtekeningen af te dwingen; de regels
+staan als code in `infra/k8s/overlays/lokaal/beleid-regels/` en de controller in
+`infra/k8s/base/beleid/`. [F]
+
 ## Gevolgen
 
 - Positief: open licentie, versleutelde state, reproduceerbare omgevingen, exit in het klein te bewijzen door weggooien en opnieuw opbouwen.

@@ -38,3 +38,29 @@ export function toetsDoel(rollen: readonly string[], doel: Doel): DoeltoetsUitko
   const rol = ROLLEN.find((r) => rollen.includes(r) && (DOELEN_PER_ROL[r] as readonly Doel[]).includes(doel)) ?? null;
   return { regel: 'R-005', toegestaan: rol !== null, rol };
 }
+
+/** Een actor met rollen, zoals een vaste systeemactor. Alleen een intern ID, geen persoonsgegevens. */
+export interface ActorMetRollen {
+  readonly id: string;
+  readonly rollen: readonly string[];
+}
+
+/** Het doel past bij geen van de rollen van de actor (R-005). */
+export class DoelNietToegestaan extends Error {
+  constructor(actor: ActorMetRollen, doel: Doel) {
+    super(
+      `De actor ${actor.id} (rollen: ${actor.rollen.join(', ') || 'geen'}) mag niet met het doel '${doel}' (R-005)`,
+    );
+    this.name = 'DoelNietToegestaan';
+  }
+}
+
+/**
+ * Eist dat het doel bij een van de rollen van de actor past (R-005), en geeft die rol. Anders een fout.
+ * Elke systeemactor roept dit aan bij het opstarten: zonder zijn doel start hij niet.
+ */
+export function eisDoel(actor: ActorMetRollen, doel: Doel): Rol {
+  const { rol } = toetsDoel(actor.rollen, doel);
+  if (rol === null) throw new DoelNietToegestaan(actor, doel);
+  return rol;
+}

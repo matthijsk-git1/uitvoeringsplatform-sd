@@ -20,11 +20,13 @@ migreert en hoe de API een verbinding krijgt.
 ## Opties
 
 ### Optie A: de app-rol blijft eigenaar en migreert zelf
+
 - Voor: één rol per gemeente, eenvoudig.
 - Tegen: de API kan de audittrail wijzigen of verwijderen; append-only hangt dan alleen aan
   code en review.
 
 ### Optie B: de beheerrol is eigenaar en migreert; de app-rol krijgt alleen grants
+
 - Voor: de database dwingt de rechten af. De app-rol kan op `audit` alleen `SELECT` en `INSERT`,
   op `melding` geen `DELETE`, en geen tabellen aanmaken of verwijderen. Er komen geen nieuwe
   wachtwoorden bij; de beheerrol bestaat al.
@@ -33,6 +35,7 @@ migreert en hoe de API een verbinding krijgt.
 ## Besluit
 
 Optie B.
+
 - `gemeente_<naam>` is eigendom van de beheerrol (`POSTGRES_ADMIN_USER`). `app_<naam>` heeft
   `CONNECT` en de grants die de migraties expliciet geven.
 - Migraties staan in `apps/api/src/database/migraties/`, draaien per gemeente als beheerrol
@@ -48,6 +51,12 @@ Optie B.
   (`current_user`), niet de gebruiker op de machine: die naam zou een echt persoonsgegeven zijn.
   [Q] Wie de beheerder is, moet bij de uitrol uit een eigen identiteit komen. Migraties staan
   niet in de audit: die raken het schema, geen persoonsgegevens [A].
+- Aanvulling (2026-11-12, ADR-0031, #164): naast `app_<naam>` bestaat per gemeente de rol
+  `kennisgever_<naam>`, voor het proces van de kennisgever, met minder grants dan de app-rol. Ook die
+  verbindt alleen via `GemeenteDatabases.voor(gemeente)`, met de configuratie uit
+  `leesKennisgeverConfiguratie` (`KENNISGEVER_<NAAM>_PASSWORD`). `infra/compose/init/01-gemeenten.sh`
+  maakt beide rollen. `scripts/ci/test-omgeving.sh` toetst dat `kennisgever_<naam>` geen verbinding
+  krijgt met de database van een andere gemeente. [F]
 
 ## Gevolgen
 

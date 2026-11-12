@@ -166,6 +166,24 @@ geval "lijst noemt een scenario dat niet bestaat" fout 'scenarios.ts noemt een s
 scenarios "een twee" "['een']" "{ twee: 'later' }" "{ twee: 'alleen API' }"
 geval "alleen via de API, maar niet uitgevoerd" fout 'scenario alleen via de API staat niet bij uitgevoerd: "twee"' node tests/controleer-scenarios.ts
 
+echo "== Status in de ADR-tabel gelijk aan het ADR-bestand (#99)"
+adrs() { # status in de tabel, status in het bestand, extra rij in de tabel (of leeg), extra bestand (of leeg)
+  nieuw
+  { echo "# ADR's"; echo; echo "| ADR | Onderwerp | Status |"; echo "| --- | --- | --- |"
+    echo "| [0001](0001-proef.md) | Proef | $1 |"; if [ -n "$3" ]; then echo "$3"; fi; } | schrijf docs/adr/README.md
+  printf '# ADR-0001: Proef\n\n- Status: %s\n- Datum: 2026-01-01\n' "$2" | schrijf docs/adr/0001-proef.md
+  printf '# ADR-NNNN: Titel\n\n- Status: voorgesteld | besloten\n' | schrijf docs/adr/0000-sjabloon.md
+  if [ -n "$4" ]; then printf '# ADR\n\n- Status: besloten\n' | schrijf "docs/adr/$4"; fi
+}
+adrs besloten besloten "" ""
+geval "zelfde status" ok "" node scripts/ci/controleer-adr-status.mjs
+adrs voorgesteld besloten "" ""
+geval "andere status in de tabel" fout 'status "besloten", maar docs/adr/README.md zegt "voorgesteld"' node scripts/ci/controleer-adr-status.mjs
+adrs besloten besloten "" 0002-zonder-rij.md
+geval "ADR-bestand zonder rij" fout "0002-zonder-rij.md: staat niet in de tabel" node scripts/ci/controleer-adr-status.mjs
+adrs besloten besloten "| [0003](0003-weg.md) | Weg | besloten |" ""
+geval "rij zonder bestand" fout "rij voor 0003-weg.md, maar dat bestand bestaat niet" node scripts/ci/controleer-adr-status.mjs
+
 echo
 if [ "$fouten" -gt 0 ]; then echo "$fouten geval(len) mislukt."; exit 1; fi
 echo "Alle controles weigeren wat ze moeten weigeren."

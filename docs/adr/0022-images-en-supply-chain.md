@@ -183,6 +183,7 @@ scant alleen de eigen images (API, BFF, werkplek, portaal). Besluit van de eigen
   Daarvoor staan 30 uitzonderingen in `uitzonderingen-images.yaml`, elk per CVE en pakket (purl zonder
   versie), met reden en einddatum 2026-12-12. Daarna was de scan groen (run 43330580839): 128
   bevindingen zonder fix, die alleen in het dagelijkse issue staan.
+
 - [F] **Uitzondering bij een fix die in geen uitgebracht image zit**: een uitzondering in
   `uitzonderingen-images.yaml`, elk apart, met reden en een einddatum van hoogstens 30 dagen (akkoord
   eigenaar 2026-11-12 voor deze situatie). Heeft een nieuwer image de fix wel, dan geen uitzondering

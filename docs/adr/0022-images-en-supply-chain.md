@@ -113,14 +113,26 @@ scant alleen de eigen images (API, BFF, werkplek, portaal). Besluit van de eigen
 - [F] **Hoe**: per image een SBOM (CycloneDX) en een scan op HIGH en CRITICAL, met hetzelfde gepinde
   Trivy-image (`scripts/ci/images-van-anderen.sh`). Trivy haalt het image zelf uit de registry
   (`--image-src remote`), voor `linux/amd64`. Geen nieuw gereedschap.
-- [F] **Blokkerend op een pull request die zo'n image wijzigt**: de workflow
-  `.github/workflows/images-van-anderen.yml` draait op een pull request die
-  `infra/compose/docker-compose.yml`, `infra/k8s/base/basis/` of de scan zelf raakt, en faalt op HIGH
-  of CRITICAL. Zo wordt een Dependabot-bump met een nieuwe kwetsbaarheid niet groen. Andere pull
-  requests draaien de scan niet: een nieuwe CVE in postgres hoort geen PR over iets anders rood te
-  maken.
+- [F] **Blokkerend op een pull request die zo'n image wijzigt, alleen op wat een fix heeft**: de
+  workflow `.github/workflows/images-van-anderen.yml` scant op een pull request die
+  `infra/compose/docker-compose.yml`, `infra/k8s/base/basis/` of de scan zelf raakt. Hij faalt op HIGH
+  of CRITICAL waarvoor een fix bestaat. Zo wordt een Dependabot-bump met een nieuwe kwetsbaarheid niet
+  groen. Een bevinding zonder fix noemt hij alleen: daar kan een pull request niets aan doen (besluit
+  eigenaar 2026-11-12, optie 1). "Een fix" is: Trivy noemt een `FixedVersion`, of de status `fixed`.
+  Dat filter zit in `scripts/ci/images-van-anderen.mjs`, niet in `--ignore-unfixed`. Eén scan dient
+  zo de pull request en het rapport met alles, en de keuze is zonder Docker te testen. Trivy zelf
+  houdt met `--ignore-unfixed` alleen de status `fixed` over (`pkg/flag/vulnerability_flags.go` van
+  v0.76.1); de versie erbij is "bij twijfel blokkeren".
+- [F] **Geen `paths:`, overslaan via `if`**: elke check op main is verplicht, en een verplichte check
+  die door `paths:` niet start, blijft wachten. De workflow draait op elke pull request. De job `nodig`
+  zet `git diff --name-only --no-renames` van base en head door
+  `scripts/ci/images-van-anderen-nodig.sh` (ja of nee; bij twijfel, lege invoer of een fout: ja). De
+  job `scan` draait als `nodig` ja zegt, faalt of overslaat (schedule, workflow_dispatch). Andere pull
+  requests slaan de scan over; een overgeslagen job telt als geslaagd. Een nieuwe CVE in postgres
+  hoort geen PR over iets anders rood te maken.
 - [F] **Dagelijks op main, niet blokkerend, met een issue**: dezelfde workflow draait elke dag (en met
-  de hand). Bij HIGH of CRITICAL maakt of werkt de job `issue` één issue bij, met het label
+  de hand). Bij HIGH of CRITICAL, ook zonder fix, maakt of werkt de job `issue` één issue bij. Per
+  bevinding staat erbij of er een fix is. Het issue heeft het label
   `kwetsbaarheid-image` (`scripts/ci/issue-images-van-anderen.sh`). Er is hoogstens één open issue;
   het krijgt alleen een nieuwe tekst en een comment als de bevindingen veranderen. Sluiten doet de
   eigenaar. De run zelf faalt niet op een bevinding; een scan die niet lukt, faalt wel. Alleen de job
@@ -144,11 +156,25 @@ scant alleen de eigen images (API, BFF, werkplek, portaal). Besluit van de eigen
   heeft. Eén lijst zou KSV-0114 een einddatum geven of de einddatum voor images onvoldoende afdwingen.
 - [A] Trivy noemt het YAML-ignorebestand "EXPERIMENTAL: This feature might change without preserving
   backwards compatibility". Bij een nieuwe versie van Trivy de tests en de eerste run nakijken.
-- [A] Niet lokaal getoetst: de scan zelf (vraagt Docker en de registries). De eerste run op de pull
-  request laat zien of postgres, Keycloak, SeaweedFS of Mailpit nu al HIGH of CRITICAL hebben. Dat is
-  dan een echte bevinding: melden aan de eigenaar, niet wegwerken met een uitzondering.
-- [Q] Moet de workflow `images van anderen` een verplichte check worden? Een workflow met `paths`
-  draait niet op elke pull request; een verplichte check die niet draait, blijft dan wachten.
+- [F] **Eerste run** (run 43322646816, 2026-11-12): HIGH en CRITICAL in alle vier.
+  - postgres 18.6: 63 unieke, waarvan ongeveer 15 met een fix (Go-stdlib in gosu, zlib1g); de rest is
+    Debian 13 zonder fix.
+  - Keycloak 26.8.2-2: 6, waarvan 1 met een fix (guava).
+  - SeaweedFS 4.50: 3, alle met een fix.
+  - Mailpit v1.32.0: 1, met een fix.
+- [F] **Opgehoogd** in compose en `infra/k8s/base/basis/` samen (LES-0013). Elke digest is opgevraagd
+  bij de registry van Docker Hub (HEAD op het manifest) en is gelijk aan wat de Hub-API noemt.
+  - postgres 18.7, `sha256:9f4fd4aa918f52ae3d6f3b687f1de90d8f867cd4d520021545a9a50c120eae3b`
+    (`PG_VERSION=18.7-1.pgdg13+2`, gebouwd 2026-11-12).
+  - SeaweedFS 4.52, `sha256:57877e32bb90073b37dc109b438ba66e84fd5ed9ced5f5c04f56444ef243ce59`; gelijk
+    aan Dependabot.
+  - Mailpit v1.33.1, `sha256:aef2aacc11f075ec0fb6874275ee4a421e688e11a96ebb296134d1735c7761ce`.
+  - Keycloak niet: quay.io is vanuit de sessie niet bereikbaar, en op Maven Central is 26.8.2 de
+    nieuwste release (2026-11-05). Wat na de ophoging nog een fix heeft, staat in de pull request (#191).
+- [F] **Uitzondering bij een fix die in geen uitgebracht image zit**: een uitzondering in
+  `uitzonderingen-images.yaml`, elk apart, met reden en een einddatum van hoogstens 30 dagen (akkoord
+  eigenaar 2026-11-12 voor deze situatie). Heeft een nieuwer image de fix wel, dan geen uitzondering
+  maar ophogen.
 
 ## Gevolgen
 

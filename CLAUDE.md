@@ -212,10 +212,12 @@ TypeScript strict; geen `any` zonder reden in een commentaar.
 - `bash scripts/ci/images-van-anderen.sh`: SBOM en Trivy-scan van de images van anderen uit
   `infra/k8s/base/basis/` (postgres, Keycloak, SeaweedFS, Mailpit; niet het gereedschap voor het lokale
   cluster), met de uitzonderingen uit `scripts/ci/trivy/uitzonderingen-images.yaml` (elk met reden en
-  einddatum; `pnpm controle` toetst dat). Faalt op HIGH of CRITICAL; met `RAPPORT=<bestand>` een rapport en
-  geen fout op een bevinding. Workflow `images van anderen`: blokkerend op een PR die
-  `infra/compose/docker-compose.yml` of `infra/k8s/base/basis/` wijzigt, dagelijks op main met één issue
-  (label `kwetsbaarheid-image`, ADR-0022). Optioneel `SBOM_MAP`; vereist Docker en node
+  einddatum; `pnpm controle` toetst dat). Faalt op HIGH of CRITICAL met een fix (zonder fix alleen
+  gemeld); met `RAPPORT=<bestand>` een rapport met alles en geen fout op een bevinding. Workflow `images van
+  anderen`, zonder `paths:`: de job `nodig` (`scripts/ci/images-van-anderen-nodig.sh`, bij twijfel ja)
+  laat `scan` overslaan op een PR die `infra/compose/docker-compose.yml`, `infra/k8s/base/basis/` en de scan
+  niet raakt; dagelijks op main met één issue (label `kwetsbaarheid-image`, ADR-0022). Optioneel
+  `SBOM_MAP`; vereist Docker en node
 - `pnpm --filter @uitvoeringsplatform/bff start`: BFF van de werkplek na `pnpm build` (ADR-0018),
   op `127.0.0.1:3001` (`HOST`, `BFF_PORT`); vereist `GEMEENTEN`, `KEYCLOAK_URL`, `API_URL`,
   `WERKPLEK_URL` en `WERKPLEK_CLIENT_SECRET_<NAAM>` per gemeente. Met `BFF_APP=portaal` dezelfde

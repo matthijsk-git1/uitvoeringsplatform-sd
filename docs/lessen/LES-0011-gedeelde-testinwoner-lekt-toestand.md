@@ -69,9 +69,9 @@ toestand niet terug (zoals instemming), dan gebruikt de test een testgebruiker d
 regel in `.claude/rules/testen.md` is daarmee aangevuld. De sterkere borging blijft het voorstel hierboven:
 eigen testgebruikers per soort test.
 
-## Herhaling (inloglimiet, 2026-10-28; voorstel)
+## Herhaling (inloglimiet, 2026-10-28)
 
-Status van deze aanvulling: voorstel. Hetzelfde patroon, nu niet bij een testgebruiker maar bij een gedeelde
+Status van deze aanvulling: goedgekeurd (2026-11-12). Hetzelfde patroon, nu niet bij een testgebruiker maar bij een gedeelde
 teller:
 
 - **Wat ging er mis.** De CI-job `cluster` faalde op een pull request die de inloglimiet niet raakte (#152,

@@ -209,6 +209,16 @@ describe('POST /teams/:team/overdragen (R-010)', () => {
     expect((await post(pad(), geldig(), 'fatima')).status).toBe(403);
   });
 
+  it('zonder rol teamleider: 403 zonder auditregel, zoals de teamwerkvoorraad (T6, ADR-0027)', async () => {
+    expect((await post(pad(), geldig(), 'fatima')).status).toBe(403);
+    // Alleen de sleutels van deze run (LES-0011): fatima heeft hierboven al `herverdelen geweigerd` op R-4.
+    const opHetTeam = (await auditVan(vlietdorp, sub('fatima'))).filter(
+      (r) => r.object_id === id('noord') || r.handeling.startsWith('overdragen'),
+    );
+    expect(opHetTeam).toEqual([]);
+    expect(await toegewezen('R-1')).toBe(sub('fatima'));
+  });
+
   it('teamleider van een andere gemeente: 404', async () => {
     expect((await post(pad(), geldig(), 'hanna')).status).toBe(404);
     expect(await toegewezen('R-1')).toBe(sub('fatima'));

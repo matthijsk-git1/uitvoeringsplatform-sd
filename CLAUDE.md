@@ -271,8 +271,10 @@ zijn, gaan er elk kwartaal weer uit.)
   toets een herstel op "de audit is alleen gegroeid" (LES-0009; geborgd in
   `scripts/cluster/oefen-herstel.sh`).
 - Testgebruikers (Sam, Noor, Fatima) zijn gedeeld tussen integratietests, specificaties en axe-runs: een
-  test zet zelf de toestand die hij toetst en rekent niet op "de enige" of "nog niets" (LES-0011; als regel
-  in `.claude/rules/testen.md`).
+  test zet zelf de toestand die hij toetst en rekent niet op "de enige" of "nog niets". Hetzelfde geldt voor
+  een gedeelde teller of limiet, zoals de inloglimiet per adres: een controle rekent niet op een vers venster,
+  maar slaagt vanuit elke beginstand die een eerdere stap kan achterlaten (LES-0011; als regel in
+  `.claude/rules/testen.md`).
 - Een langlopend proces luistert op `error` van elke pool, socket of transport: een verbinding die wegvalt is
   normaal, en zonder luisteraar stopt het hele proces (LES-0012; geborgd in de unittest van `maakPool`).
 - Een image dat ook in `infra/k8s/` staat, hoog je in compose en k8s tegelijk op, met precies dezelfde

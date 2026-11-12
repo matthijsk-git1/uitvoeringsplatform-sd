@@ -14,6 +14,7 @@ Wat er al is: Trivy draait in CI op de repository (job `kwetsbaarheden`, op dige
 ADR-0009) en scant ook misconfiguraties; Dependabot houdt actions en compose-images bij. [F]
 
 Feiten (opgevraagd 2026-10-17):
+
 - cosign v3.1.3 (2026-08-06, Apache-2.0, Sigstore) ondertekent en controleert images in een
   OCI-registry, met een sleutelpaar of zonder sleutel via OIDC. [F]
   (https://github.com/sigstore/cosign/releases/tag/v3.1.3)
@@ -24,6 +25,7 @@ Feiten (opgevraagd 2026-10-17):
 ## Opties
 
 ### Basisimage voor API en BFF
+
 - **Distroless Node 24** (`gcr.io/distroless/nodejs24`), gebouwd in een stage met
   `node:24-alpine` en pnpm: geen shell, draait als `nonroot`, kleine aanvalsruimte. Tegen: geen
   shell om in te debuggen. [P]
@@ -31,10 +33,12 @@ Feiten (opgevraagd 2026-10-17):
   het image, meer bevindingen in de scan. [A]
 
 ### SBOM
+
 - **Trivy** (CycloneDX), al in gebruik; geen nieuw gereedschap. [F]
 - **Syft**: gangbaar, maar een extra tool. [F]
 
 ### Ondertekenen
+
 - **cosign met een sleutelpaar per cluster** (variant 1 uit ADR-0021): het script maakt het
   sleutelpaar, ondertekent na de scan en controleert vóór de uitrol. Alleen lokaal. [P]
 - **cosign zonder sleutel in CI** (GitHub OIDC, Rekor): sterker en zonder sleutelbeheer, maar
@@ -51,10 +55,13 @@ Feiten (opgevraagd 2026-10-17):
 - **SBOM**: Trivy, CycloneDX, per image; in CI als artefact, in `cluster:op` naast het image.
 - **Ondertekenen**: cosign v3.1.3 met een sleutelpaar per cluster; `cluster:op` controleert de
   handtekening met `cosign verify` vóór Flux uitrolt. Zonder sleutel in CI bij echte hosting.
+  _Aanvulling (2026-11-12, #157): de sleutel per cluster is vervangen door keyless ondertekenen met
+  een eigen Fulcio en TSA (ADR-0023); zie de uitvoeringsregel van 2026-10-20 hieronder._
 - **IaC-scan**: de manifests in `infra/k8s/` vallen onder de bestaande Trivy-scan op
   misconfiguraties; geen Checkov (aanvulling op ADR-0005).
 - Afdwingen dat het cluster alleen ondertekende images draait (Kyverno of de policy-controller
-  van Sigstore) komt na week 4, met policy as code.
+  van Sigstore) komt na week 4, met policy as code. _Aanvulling (2026-11-12, #157): dat is gedaan
+  met de policy-controller van Sigstore (ADR-0023)._
 
 ## Aanvulling (2026-10-18, uitvoering)
 
@@ -94,6 +101,10 @@ Hoe het besluit is uitgevoerd (PR #56, #60, #61, #62, #65), met wat gemeten of a
 - Positief: distroless en niet-root verkleinen wat een aanvaller in een container kan.
 - Negatief: cosign erbij op de machine van de ontwikkelaar; een sleutel per cluster bewijst de
   werkwijze, niet de herkomst uit CI.
+- Aanvulling (2026-11-12, #157): er is geen sleutel per cluster meer. `cluster:op` ondertekent
+  keyless met de bouwidentiteit uit de realm `bouw`, een eigen Fulcio en een eigen TSA (ADR-0023;
+  de uitvoeringsregel van 2026-10-20 hierboven). [F] Herkomst uit CI (GitHub Actions als tweede
+  uitgever) staat in ADR-0023 onder "Bij productie" als [Q].
 - Negatief: zonder shell in de images is debuggen lastiger (`kubectl debug` met een ephemeral
   container).
 - Omkeerbaarheid: hoog. Images zijn standaard OCI; ondertekenen en SBOM staan los van de app.

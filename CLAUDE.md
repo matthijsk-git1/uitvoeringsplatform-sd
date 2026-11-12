@@ -170,7 +170,7 @@ TypeScript strict; geen `any` zonder reden in een commentaar.
   verstrekt is); `POST /meldingen/:id/verslag/correcties/:correctie/verwerken` (met de onderwerpen: een
   nieuwe versie) en `.../niet-overnemen` (met uitleg) (R-017; 422 bij een invoerfout of zonder wijziging,
   409 als het verzoek al is afgehandeld); `POST /meldingen/:id/documenten` (soort, herkomst, onderwerp en
-  de inhoud als base64; PDF, JPEG of PNG tot 5 MB; de enige route met een grote body, R-018, ADR-0030),
+  de inhoud als base64; PDF, JPEG of PNG tot 5 MB; met het persoonlijk plan de twee routes met een grote body, één per app, R-018, ADR-0030),
   `GET /meldingen/:id/documenten` (audit per document), `GET /meldingen/:id/documenten/:doc` (de inhoud als
   bijlage) en `POST /meldingen/:id/documenten/:doc/vrijgeven` (409 als het al vrijgegeven is);
   `POST /contactmomenten` (consulent; anoniem of aan een bekende persoon, R-019) en

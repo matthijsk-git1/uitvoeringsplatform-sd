@@ -154,10 +154,7 @@ function opslagIn(trx: Transaction<Schema>, gemeente: GemeenteId): Verdeelopslag
           .execute()
       ).map((r) => ({ id: r.id, status: parseStatus(r.status) })),
     voegTaakToe: async (taak) => {
-      await trx
-        .insertInto('taak')
-        .values({ soort: taak.soort, melding: taak.melding, eigenaar: taak.eigenaar, status: taak.status })
-        .execute();
+      await trx.insertInto('taak').values({ soort: taak.soort, melding: taak.melding }).execute();
     },
     voegSignaalToe: async (s) => {
       await trx

@@ -336,7 +336,8 @@ zaak volgen`). Wie nog geen persoon is, krijgt een lege lijst zonder auditregel.
 - Golden cases: GC-044 t/m GC-049
 - Code: `apps/api/src/wmo-melding/domain/herverdelen.ts`; de use cases `melding-herverdelen.ts` en
   `werk-overdragen.ts`; de routes `POST /meldingen/:id/herverdelen` en `POST /teams/:team/overdragen`
-  in `werkvoorraad.controller.ts`; migratie `0009-taak-overdracht.ts`
+  in `werkvoorraad.controller.ts`; migratie `0009-taak-overdracht.ts`, en `0018-taak-zonder-eigenaar.ts`
+  (eigenaar en status van de taak weg, ADR-0029)
 
 ## R-011 Voorbereiden: alleen de eigen melding (voorlopig)
 

@@ -4,7 +4,10 @@
 name: ci
 
 on:
+  # labeled: met het label cluster draait de job cluster ook als geen pad het cluster raakt
+  # (ADR-0021, aanvulling 2026-11-12). Elk ander label start de workflow ook opnieuw; dat is bewust.
   pull_request:
+    types: [opened, synchronize, reopened, labeled]
   push:
     branches: [main]
   # Elke maandag ook zonder wijziging: een nieuwe kwetsbaarheid in wat al op main staat (pnpm
@@ -104,10 +107,51 @@ jobs:
           path: ${{ runner.temp }}/sbom/
           if-no-files-found: error
 
+  # Raakt deze wijziging het cluster (ADR-0021, aanvulling 2026-11-12)? Op een pull request: de
+  # gewijzigde paden door scripts/ci/cluster-nodig.sh. Faalt de diff, dan ja. Op main, de schedule
+  # en handmatig: altijd ja. De SHA's gaan via env, niet als expressie in run (tegen injectie).
+  wijzigingen:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions:
+      contents: read
+    outputs:
+      cluster: ${{ steps.besluit.outputs.cluster }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Moet de job cluster draaien?
+        id: besluit
+        env:
+          GEBEURTENIS: ${{ github.event_name }}
+          BASE: ${{ github.event.pull_request.base.sha }}
+          HEAD: ${{ github.event.pull_request.head.sha }}
+        run: |
+          reden="$RUNNER_TEMP/cluster-nodig.txt"
+          if [ "$GEBEURTENIS" != pull_request ]; then
+            cluster=ja
+            echo "$GEBEURTENIS: altijd volledig" >"$reden"
+          elif paden=$(git diff --name-only --no-renames "$BASE...$HEAD"); then
+            cluster=$(printf '%s\n' "$paden" | bash scripts/ci/cluster-nodig.sh 2>"$reden")
+          else
+            cluster=ja
+            echo "git diff faalde: bij twijfel ja" >"$reden"
+          fi
+          case "$cluster" in ja | nee) ;; *) cluster=ja ;; esac
+          echo "cluster=$cluster" >>"$GITHUB_OUTPUT"
+          echo "Job cluster: **$cluster** ($(tail -1 "$reden"))" >>"$GITHUB_STEP_SUMMARY"
+
   # Het lokale cluster van niets: kind, images, cosign, Flux, rooktest, de specificaties via de
   # browser en een hersteloefening (ADR-0021, ADR-0022, ADR-0006). Vraagt Docker en netwerk naar
-  # GitHub, dl.k8s.io en de registries.
+  # GitHub, dl.k8s.io en de registries. Op een pull request alleen als wijzigingen ja zegt of met
+  # het label cluster. always(): een overgeslagen of gefaalde needs slaat deze job anders over, en
+  # een overgeslagen job telt als geslaagd. Faalt wijzigingen, dan draait cluster juist (bij twijfel
+  # draaien).
   cluster:
+    needs: wijzigingen
+    if: always() && (needs.wijzigingen.result != 'success' || needs.wijzigingen.outputs.cluster == 'ja' || contains(github.event.pull_request.labels.*.name, 'cluster'))
     runs-on: ubuntu-24.04
     timeout-minutes: 30
     steps:

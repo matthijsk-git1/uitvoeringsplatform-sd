@@ -41,9 +41,16 @@ Elders in het systeem verandert wat is vastgelegd niet: de audit, de geschiedeni
 
 - **Optie A.** Een open taak hoort bij de melding; de eigenaar wordt afgeleid uit de toewijzing van
   dat moment. Afhandelen is een rij in `taakafhandeling`, waaraan alleen wordt toegevoegd.
-- **De kolom `taak.eigenaar`** blijft staan voor bestaande rijen, maar wordt niet meer gelezen; de
-  afgeleide eigenaar geldt. Voor `overdracht` is die na herverdelen of overdragen dezelfde (GC-044,
-  GC-047, GC-048).
+- **De kolommen `taak.eigenaar` en `taak.status`**: de afgeleide eigenaar en status gelden. Voor
+  `overdracht` is de eigenaar na herverdelen of overdragen de nieuwe consulent (GC-044, GC-047, GC-048).
+  Aanvulling (2026-11-12, besluit van Matthijs, #166): de kolommen zijn weg, met de index `taak_eigenaar`
+  (migratie 0018). Waarom: niets las ze nog, en alleen de taak `overdracht` schreef ze nog. [F] Een kolom
+  die wel wordt geschreven maar niet gelezen, wekt de indruk dat hij telt, en wijkt stil af van wat de
+  werkplek toont. [P] De migratie toetst vooraf dat voor elke taak met een opgeslagen eigenaar de
+  eigenaar af te leiden is: de melding heeft een toewijzing, of de taak is afgehandeld, zoals `taakVan`
+  dat afleidt. Zo niet, dan faalt de migratie met de interne ID's van taak en melding en verandert er
+  niets. Een opgeslagen eigenaar die afwijkt van de afgeleide is verwacht (na een tweede herverdeling);
+  de migratie telt en meldt die alleen. [F]
 - **Correctie:** `correctieverzoek` (bij een verstrekte versie, met de tekst van de inwoner; die tekst
   wordt nooit gelogd) en `correctieafhandeling` (uitkomst, uitleg of de nieuwe versie, wie, wanneer).
   Een nieuwe versie van het verslag ontstaat alleen door een correctieverzoek te verwerken (punt 20).
@@ -57,6 +64,7 @@ Elders in het systeem verandert wat is vastgelegd niet: de audit, de geschiedeni
   volgen tot het verzoek en de versie.
 - Negatief: wie de taken van een consulent wil zien, moet ze via de toewijzing van de meldingen
   zoeken; een takenlijst bestaat nog niet. [P]
-- Negatief: de kolom `taak.eigenaar` blijft als overblijfsel; opruimen kan in een latere migratie. [P]
+- Opgeruimd (2026-11-12, #166): de kolommen `taak.eigenaar` en `taak.status` zijn weg in migratie 0018;
+  zie het besluit hierboven. [F]
 - Omkeerbaarheid: hoog. Naar optie B kan door de afgeleide waarden één keer op te slaan; de rijen
   blijven bestaan.

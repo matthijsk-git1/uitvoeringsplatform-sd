@@ -94,7 +94,7 @@ export class WerkOverdragen {
           tijdstip,
           actor: teamleider.id,
         });
-        await opslag.voegTaakToe({ soort: 'overdracht', melding: id, eigenaar: naar, status: 'open' });
+        await opslag.voegTaakToe({ soort: 'overdracht', melding: id });
         await opslag.schrijfAudit(regel('overdragen', 'melding', id));
       }
       return { overgedragen: { team, consulent: naar, meldingen } };

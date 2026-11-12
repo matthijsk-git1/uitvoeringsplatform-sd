@@ -3,7 +3,7 @@
 - Context: ontwikkelomgeving, CI en lokaal cluster
 - Categorie: afhankelijkheid
 - Herhaling van: nee (verwant aan LES-0003: een Dependabot-PR is niet vanzelf compleet)
-- Status: voorstel
+- Status: goedgekeurd
 
 ## Wat ging er mis
 

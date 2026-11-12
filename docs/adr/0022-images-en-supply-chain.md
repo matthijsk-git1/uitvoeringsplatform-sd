@@ -170,11 +170,28 @@ scant alleen de eigen images (API, BFF, werkplek, portaal). Besluit van de eigen
     aan Dependabot.
   - Mailpit v1.33.1, `sha256:aef2aacc11f075ec0fb6874275ee4a421e688e11a96ebb296134d1735c7761ce`.
   - Keycloak niet: quay.io is vanuit de sessie niet bereikbaar, en op Maven Central is 26.8.2 de
-    nieuwste release (2026-11-05). Wat na de ophoging nog een fix heeft, staat in de pull request (#191).
+    nieuwste release (2026-11-05).
+- [F] **Na de ophoging** (run 43329856366) bleven 30 bevindingen met een fix over. Elk van die fixes
+  zit in geen uitgebracht image.
+  - Mailpit v1.33.1: geen HIGH of CRITICAL.
+  - SeaweedFS 4.52: `golang.org/x/net` v0.61.0 (CVE-2026-78661, opgelost in 0.62.0). Ook 4.53, de
+    nieuwste release, heeft v0.61.0 (gezien in de Go-buildinfo van het image).
+  - postgres 18.7: 26 in Go 1.24.6 van gosu 1.19 en 2 in zlib1g. 18.7 is het nieuwste image van
+    postgres 18, gebouwd op 2026-11-12.
+  - Keycloak 26.8.2-2: guava 33.6.0-jre (CVE-2026-102554, opgelost in 33.7.2).
+
+  Daarvoor staan 30 uitzonderingen in `uitzonderingen-images.yaml`, elk per CVE en pakket (purl zonder
+  versie), met reden en einddatum 2026-12-12. Daarna was de scan groen (run 43330580839): 128
+  bevindingen zonder fix, die alleen in het dagelijkse issue staan.
 - [F] **Uitzondering bij een fix die in geen uitgebracht image zit**: een uitzondering in
   `uitzonderingen-images.yaml`, elk apart, met reden en een einddatum van hoogstens 30 dagen (akkoord
   eigenaar 2026-11-12 voor deze situatie). Heeft een nieuwer image de fix wel, dan geen uitzondering
   maar ophogen.
+- [A] Een purl zonder versie past bij elke versie van dat pakket (`pkg/purl/purl.go`, `Match`, Trivy
+  v0.76.1). Een uitzondering geldt dus voor die CVE in dat pakket, in elk image, tot de einddatum. De
+  versie staat er niet in omdat de exacte purl (epoch, qualifiers) hier niet na te gaan was.
+- [Q] Heeft quay.io een Keycloak-image met guava 33.7.2 of nieuwer (een `26.8.2-3` of een 26.8.3)?
+  De versie staat in ADR-0004. Vanuit de sessie was quay.io dicht; daarom niet zelf opgehoogd.
 
 ## Gevolgen
 

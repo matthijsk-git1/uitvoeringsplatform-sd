@@ -24,7 +24,8 @@ REGELS=(
 uitvoer=$(semgrep run --rm --quiet-pull semgrep \
   semgrep scan "${REGELS[@]}" --metrics off --json --quiet) || true
 
-if ! jq -e . >/dev/null 2>&1 <<<"$uitvoer"; then
+# De here-string vóór de andere redirects: Semgrep 1.183.0 leest `<<<` na een redirect niet.
+if ! jq -e . <<<"$uitvoer" >/dev/null 2>&1; then
   echo "Semgrep gaf geen geldige uitvoer:"; echo "$uitvoer"; exit 1
 fi
 

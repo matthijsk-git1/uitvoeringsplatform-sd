@@ -52,6 +52,8 @@ Feiten (opgevraagd 2026-10-17):
   alleen-lezen root-bestandssysteem in het cluster.
 - **Scan**: Trivy op elk image, in CI bij elke PR en in `cluster:op`; faalt op HIGH of CRITICAL,
   net als de bestaande job (`scripts/ci/kwetsbaarheden.sh`).
+  _Aanvulling (2026-11-12, #157 punt 1): "elk image" bleek alleen de eigen images te zijn. Nu ook
+  de images van anderen die het platform draait; zie de aanvulling van 2026-11-12 hieronder._
 - **SBOM**: Trivy, CycloneDX, per image; in CI als artefact, in `cluster:op` naast het image.
 - **Ondertekenen**: cosign v3.1.3 met een sleutelpaar per cluster; `cluster:op` controleert de
   handtekening met `cosign verify` vóór Flux uitrolt. Zonder sleutel in CI bij echte hosting.
@@ -94,10 +96,67 @@ Hoe het besluit is uitgevoerd (PR #56, #60, #61, #62, #65), met wat gemeten of a
   `<style>` van de NL DS-knop en de eval-proef van Zod (LES-0006). De browsertests en axe draaien
   nu onder dezelfde headers.
 
+## Aanvulling (2026-11-12, scan van de images van anderen)
+
+Aanleiding: drift-check #157 punt 1. Het Besluit zegt "Trivy op elk image", maar `scripts/ci/images.sh`
+scant alleen de eigen images (API, BFF, werkplek, portaal). Besluit van de eigenaar (Matthijs,
+2026-11-12):
+
+- [F] **Wat gescand wordt**: de images van anderen die het platform draait. Dat zijn de images in
+  `infra/k8s/base/basis/`: postgres, Keycloak, SeaweedFS en Mailpit, op tag plus digest. Compose
+  draait dezelfde (`scripts/ci/controleer-k8s-images.mjs`). De lijst komt uit de manifests, niet met
+  de hand (`scripts/ci/images-van-anderen.mjs`, dezelfde herkenning van images als
+  `controleer-k8s-images.mjs`). Een nieuw image in `base/basis` valt er dus vanzelf onder.
+- [F] **Wat niet**: Fulcio, de TSA, socat, de registry en de policy-controller. Dat is gereedschap
+  voor het lokale cluster (`infra/kind/`, de overlay `lokaal`), geen deel van het platform. Bij
+  productie (ADR-0023) opnieuw bekijken.
+- [F] **Hoe**: per image een SBOM (CycloneDX) en een scan op HIGH en CRITICAL, met hetzelfde gepinde
+  Trivy-image (`scripts/ci/images-van-anderen.sh`). Trivy haalt het image zelf uit de registry
+  (`--image-src remote`), voor `linux/amd64`. Geen nieuw gereedschap.
+- [F] **Blokkerend op een pull request die zo'n image wijzigt**: de workflow
+  `.github/workflows/images-van-anderen.yml` draait op een pull request die
+  `infra/compose/docker-compose.yml`, `infra/k8s/base/basis/` of de scan zelf raakt, en faalt op HIGH
+  of CRITICAL. Zo wordt een Dependabot-bump met een nieuwe kwetsbaarheid niet groen. Andere pull
+  requests draaien de scan niet: een nieuwe CVE in postgres hoort geen PR over iets anders rood te
+  maken.
+- [F] **Dagelijks op main, niet blokkerend, met een issue**: dezelfde workflow draait elke dag (en met
+  de hand). Bij HIGH of CRITICAL maakt of werkt de job `issue` één issue bij, met het label
+  `kwetsbaarheid-image` (`scripts/ci/issue-images-van-anderen.sh`). Er is hoogstens één open issue;
+  het krijgt alleen een nieuwe tekst en een comment als de bevindingen veranderen. Sluiten doet de
+  eigenaar. De run zelf faalt niet op een bevinding; een scan die niet lukt, faalt wel. Alleen de job
+  `issue` heeft `issues: write`; de scan zelf heeft alleen `contents: read`. Dat volgt het patroon van
+  de drift-check (een issue met een label), maar die draait buiten deze repository; er was geen
+  workflow om na te doen.
+- [F] **Uitzonderingen**: in `scripts/ci/trivy/uitzonderingen-images.yaml`, los van
+  `.trivyignore.yaml`. De lijst begint leeg. Elke uitzondering vraagt akkoord, een reden en een
+  einddatum. Trivy kent daarvoor `statement` ("The reason for ignoring the finding") en `expired_at`
+  ("The expiration date of the ignore finding. If `expired_at` is not set, the ignore finding is always
+  valid"); na die datum telt Trivy de bevinding weer mee. Bron: de documentatie van Trivy v0.76.1,
+  "Filtering", sectie `.trivyignore.yaml`, en de code die het bestand leest
+  (https://github.com/aquasecurity/trivy/blob/v0.76.1/docs/guide/configuration/filtering.md en
+  https://github.com/aquasecurity/trivy/blob/v0.76.1/pkg/result/ignore.go; gelezen 2026-11-12 in de
+  module `github.com/aquasecurity/trivy@v0.76.1` via de Go-proxy). Trivy eist beide
+  velden niet; `scripts/ci/controleer-uitzonderingen-images.mjs` wel, in `pnpm controle` en vóór de
+  scan. Die faalt ook op een verlopen uitzondering: weghalen, of verlengen met akkoord.
+- [F] **Waarom twee lijsten**: `.trivyignore.yaml` geldt voor de scan van de repository
+  (misconfiguraties, paden in de repository) en heeft een blijvende uitzondering zonder einddatum
+  (KSV-0114, ADR-0023). Een uitzondering voor een image is tijdelijk: tot de leverancier een fix
+  heeft. Eén lijst zou KSV-0114 een einddatum geven of de einddatum voor images onvoldoende afdwingen.
+- [A] Trivy noemt het YAML-ignorebestand "EXPERIMENTAL: This feature might change without preserving
+  backwards compatibility". Bij een nieuwe versie van Trivy de tests en de eerste run nakijken.
+- [A] Niet lokaal getoetst: de scan zelf (vraagt Docker en de registries). De eerste run op de pull
+  request laat zien of postgres, Keycloak, SeaweedFS of Mailpit nu al HIGH of CRITICAL hebben. Dat is
+  dan een echte bevinding: melden aan de eigenaar, niet wegwerken met een uitzondering.
+- [Q] Moet de workflow `images van anderen` een verplichte check worden? Een workflow met `paths`
+  draait niet op elke pull request; een verplichte check die niet draait, blijft dan wachten.
+
 ## Gevolgen
 
 - Positief: elk image is gescand, heeft een SBOM en is ondertekend voordat het draait; Trivy
   blijft het enige scangereedschap.
+- Aanvulling (2026-11-12, #157 punt 1): ondertekend zijn alleen de eigen images. De images van
+  anderen (postgres, Keycloak, SeaweedFS, Mailpit) zijn gescand en hebben een SBOM, maar draaien op
+  hun digest. Het gereedschap voor het lokale cluster wordt niet gescand (zie de aanvulling).
 - Positief: distroless en niet-root verkleinen wat een aanvaller in een container kan.
 - Negatief: cosign erbij op de machine van de ontwikkelaar; een sleutel per cluster bewijst de
   werkwijze, niet de herkomst uit CI.

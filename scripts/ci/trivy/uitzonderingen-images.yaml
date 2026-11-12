@@ -1,0 +1,16 @@
+# Uitzonderingen voor de scan van de images van anderen (scripts/ci/images-van-anderen.sh, ADR-0022,
+# aanvulling 2026-11-12). Los van .trivyignore.yaml: die geldt voor de scan van de repository.
+#
+# Een uitzondering vraagt akkoord van de eigenaar. Elke uitzondering heeft een reden (statement) en
+# een einddatum (expired_at, jjjj-mm-dd, zonder aanhalingstekens); op die datum telt Trivy de
+# bevinding weer mee. scripts/ci/controleer-uitzonderingen-images.mjs eist beide en faalt op een
+# verlopen uitzondering. Beperk een uitzondering zo veel als kan met purls. Vorm:
+#
+# vulnerabilities:
+#   - id: CVE-JJJJ-NNNNN
+#     purls:
+#       - pkg:deb/debian/pakket
+#     statement: >-
+#       Waarom het nu kan, en wie akkoord gaf op welke datum.
+#     expired_at: JJJJ-MM-DD
+vulnerabilities: []

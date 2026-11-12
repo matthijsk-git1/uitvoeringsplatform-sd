@@ -1,8 +1,9 @@
-// Een grotere JSON-body op één route, zonder de limiet elders op te hogen (ADR-0030). Overal geldt de
-// standaard van NestJS (100 kB); alleen een document toevoegen mag tot 7 MB (5 MB in base64). Deze
-// middleware leest de body van die route zelf, met een grens, en zet `body`. De standaard parser van
-// Express (body-parser 2) slaat daarna een verzoek over waarvan de stroom al gelezen is. Geen extra
-// dependency. Een te grote body: 413; geen geldige JSON: 400.
+// Een grotere JSON-body op de routes die erom vragen, zonder de limiet elders op te hogen (ADR-0030). Overal
+// geldt de standaard van NestJS (100 kB); een document toevoegen en een persoonlijk plan indienen (R-020)
+// mogen tot 7 MB (5 MB in base64). Deze middleware leest de body van die routes zelf, met een grens, en zet
+// `body`. De standaard parser van Express (body-parser 2) slaat daarna een verzoek over waarvan de stroom al
+// gelezen is. Geen extra dependency. Een te grote body: 413; geen geldige JSON: 400. De API laat beide routes
+// toe; alleen de twee BFF's bereiken haar (NetworkPolicy), en elke BFF laat er één toe, na sessie en CSRF.
 
 export const GROTE_JSON_LIMIET = 7 * 1024 * 1024;
 

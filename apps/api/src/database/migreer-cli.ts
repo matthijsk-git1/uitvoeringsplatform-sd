@@ -1,18 +1,21 @@
 import { leesBeheerConfiguratie, leesConfiguratie } from '../gemeente/configuratie.js';
 import { richtBucketsIn } from '../objectopslag/buckets.js';
 import { leesObjectopslagBeheer } from '../objectopslag/configuratie.js';
+import { GEEN_GEMEENTE, log } from '../log/log.js';
 import { migreerAlleGemeenten } from './migreer.js';
+
+// Elke regel begint met de gemeente; van een fout alleen de naam en de code, zoals de SQLSTATE (ADR-0003).
 
 const configuratie = leesConfiguratie(process.env);
 const uitkomsten = await migreerAlleGemeenten(configuratie, leesBeheerConfiguratie(process.env));
 
 for (const { gemeente, uitgevoerd, fout } of uitkomsten) {
-  if (fout) {
-    console.error(`${gemeente}: migratie mislukt: ${fout}`);
+  if (fout !== undefined) {
+    log.fout(gemeente, 'migratie mislukt', fout);
   } else if (uitgevoerd.length === 0) {
-    console.log(`${gemeente}: al bijgewerkt`);
+    log.info(gemeente, 'al bijgewerkt');
   } else {
-    console.log(`${gemeente}: uitgevoerd: ${uitgevoerd.join(', ')}`);
+    log.info(gemeente, `uitgevoerd: ${uitgevoerd.join(', ')}`);
   }
 }
 
@@ -24,11 +27,11 @@ try {
     configuratie.gemeenten.map((g) => g.gemeente),
   );
   for (const { gemeente, bucket, aangemaakt } of buckets) {
-    console.log(`${gemeente}: bucket ${bucket} ${aangemaakt ? 'aangemaakt' : 'in orde'}`);
+    log.info(gemeente, `bucket ${bucket} ${aangemaakt ? 'aangemaakt' : 'in orde'}`);
   }
 } catch (fout) {
   bucketsMislukt = true;
-  console.error(`objectopslag: buckets inrichten mislukt: ${fout instanceof Error ? fout.message : String(fout)}`);
+  log.fout(GEEN_GEMEENTE, 'objectopslag: buckets inrichten mislukt', fout);
 }
 
-process.exitCode = uitkomsten.some((u) => u.fout) || bucketsMislukt ? 1 : 0;
+process.exitCode = uitkomsten.some((u) => u.fout !== undefined) || bucketsMislukt ? 1 : 0;

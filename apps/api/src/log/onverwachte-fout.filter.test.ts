@@ -1,0 +1,201 @@
+import 'reflect-metadata';
+import {
+  Controller,
+  Get,
+  type INestApplication,
+  Module,
+  NotFoundException,
+  Param,
+  UnprocessableEntityException,
+} from '@nestjs/common';
+import { Test } from '@nestjs/testing';
+import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
+import { AuthenticatieModule } from '../authenticatie/authenticatie.module.js';
+import { leesAuthenticatieConfiguratie } from '../authenticatie/configuratie.js';
+import { Publiek, Rollen } from '../authenticatie/decorators.js';
+import {
+  AUDIENCE,
+  KEYCLOAK_URL,
+  maakTestSleutels,
+  maakToken,
+  type TestSleutels,
+} from '../authenticatie/sleutels.testhulp.js';
+import { TokenControle } from '../authenticatie/token-controle.js';
+import { parseGemeente } from '../gemeente/gemeente.js';
+import { synthetischNummer } from '../testhulp/bsn.testhulp.js';
+import { LogModule } from './log.module.js';
+
+// Een synthetisch nummer in de melding van een fout, zoals een databasefout met een waarde. Het mag nooit in de
+// log komen, en ook niet naar de client.
+const NUMMER = synthetischNummer();
+
+class DatabaseFout extends Error {
+  readonly code = '23505';
+  constructor() {
+    super(`duplicate key value violates unique constraint (bsn)=(${NUMMER})`);
+    this.name = 'error';
+  }
+}
+
+// Alleen voor deze test: routes die een bekende HTTP-fout of een onverwachte fout gooien.
+@Controller('test')
+class TestController {
+  @Get('kapot')
+  @Rollen('consulent')
+  kapot(): never {
+    throw new DatabaseFout();
+  }
+
+  @Get('kapot-zonder-token')
+  @Publiek()
+  kapotZonderToken(): never {
+    throw new TypeError(`ongeldig: ${NUMMER}`);
+  }
+
+  @Get('niet-gevonden/:id')
+  @Rollen('consulent')
+  nietGevonden(@Param('id') id: string): never {
+    throw new NotFoundException(`Geen melding ${id}`);
+  }
+
+  @Get('ongeldig')
+  @Rollen('consulent')
+  ongeldig(): never {
+    throw new UnprocessableEntityException({ fouten: ['veld ontbreekt'] });
+  }
+
+  @Get('http-fout')
+  @Publiek()
+  httpFout(): never {
+    // Zoals een fout uit `http-errors`: NestJS geeft de status en de melding door.
+    throw Object.assign(new Error('Payload Too Large'), { status: 413, statusCode: 413, expose: true });
+  }
+}
+
+@Module({ controllers: [TestController] })
+class TestModule {}
+
+const gemeenten = ['vlietdorp', 'heuvelstad'].map((g) => parseGemeente(g, ['vlietdorp', 'heuvelstad']));
+
+let sleutels: TestSleutels;
+let met: INestApplication;
+let zonder: INestApplication;
+
+async function start(metFilter: boolean): Promise<INestApplication> {
+  const controle = new TokenControle(
+    leesAuthenticatieConfiguratie({ KEYCLOAK_URL, API_AUDIENCE: AUDIENCE }, gemeenten),
+    sleutels.bron,
+  );
+  const module = await Test.createTestingModule({
+    imports: [AuthenticatieModule, TestModule, ...(metFilter ? [LogModule] : [])],
+  })
+    .overrideProvider(TokenControle)
+    .useValue(controle)
+    .compile();
+  const app = module.createNestApplication({ logger: false });
+  await app.listen(0, '127.0.0.1');
+  return app;
+}
+
+beforeAll(async () => {
+  sleutels = await maakTestSleutels(['vlietdorp', 'heuvelstad']);
+  met = await start(true);
+  zonder = await start(false);
+});
+
+afterAll(async () => {
+  await Promise.all([met.close(), zonder.close()]);
+});
+
+afterEach(() => {
+  vi.restoreAllMocks();
+});
+
+/** Wat de client krijgt: status, type en body. */
+async function antwoord(app: INestApplication, pad: string, token?: string) {
+  const r = await fetch(`${await app.getUrl()}${pad}`, token ? { headers: { authorization: `Bearer ${token}` } } : {});
+  return { status: r.status, type: r.headers.get('content-type'), body: await r.text() };
+}
+
+/** Vangt wat naar stdout en stderr gaat, via console. */
+function vangLog() {
+  const regels: string[] = [];
+  for (const methode of ['log', 'warn', 'error'] as const) {
+    vi.spyOn(console, methode).mockImplementation((...args: unknown[]) => {
+      regels.push(args.map(String).join(' '));
+    });
+  }
+  return regels;
+}
+
+const consulent = () => maakToken(sleutels, { realm: 'heuvelstad', rollen: ['consulent'] });
+
+describe('het filter verandert het antwoord aan de client niet', () => {
+  const gevallen: { naam: string; pad: string; token?: 'consulent' | 'zonder-rol' }[] = [
+    { naam: 'zonder token (401)', pad: '/test/kapot' },
+    { naam: 'verkeerde rol (403)', pad: '/test/kapot', token: 'zonder-rol' },
+    { naam: 'onbekende route (404)', pad: '/test/bestaat-niet', token: 'consulent' },
+    { naam: 'NotFoundException (404)', pad: '/test/niet-gevonden/M-1', token: 'consulent' },
+    { naam: 'UnprocessableEntityException (422)', pad: '/test/ongeldig', token: 'consulent' },
+    { naam: 'fout in de stijl van http-errors (413)', pad: '/test/http-fout' },
+    { naam: 'onverwachte fout (500)', pad: '/test/kapot', token: 'consulent' },
+    { naam: 'onverwachte fout zonder token (500)', pad: '/test/kapot-zonder-token' },
+  ];
+
+  for (const { naam, pad, token } of gevallen) {
+    it(naam, async () => {
+      vangLog();
+      const t =
+        token === 'consulent'
+          ? await consulent()
+          : token === 'zonder-rol'
+            ? await maakToken(sleutels, { realm: 'heuvelstad', rollen: ['offline_access'] })
+            : undefined;
+
+      const metFilter = await antwoord(met, pad, t);
+      const zonderFilter = await antwoord(zonder, pad, t);
+
+      expect(metFilter).toEqual(zonderFilter);
+      expect(metFilter.body).not.toContain(NUMMER);
+    });
+  }
+});
+
+describe('het filter logt een onverwachte fout met de gemeente en de foutnaam (ADR-0003, I7)', () => {
+  it('met token: één regel met de gemeente uit het token, de route en de naam en code van de fout', async () => {
+    const regels = vangLog();
+
+    await antwoord(met, '/test/kapot', await consulent());
+
+    expect(regels).toEqual(['heuvelstad: onverwachte fout bij GET /test/kapot: error (23505)']);
+  });
+
+  it('zonder token: de gemeente is "-"', async () => {
+    const regels = vangLog();
+
+    await antwoord(met, '/test/kapot-zonder-token');
+
+    expect(regels).toEqual(['-: onverwachte fout bij GET /test/kapot-zonder-token: TypeError']);
+  });
+
+  it('nooit de melding van de fout', async () => {
+    const regels = vangLog();
+
+    await antwoord(met, '/test/kapot', await consulent());
+    await antwoord(met, '/test/kapot-zonder-token');
+
+    expect(regels.join('\n')).not.toContain(NUMMER);
+    expect(regels.join('\n')).not.toContain('duplicate');
+  });
+
+  it('een bekende HTTP-fout logt niets', async () => {
+    const regels = vangLog();
+
+    await antwoord(met, '/test/kapot');
+    await antwoord(met, '/test/niet-gevonden/M-1', await consulent());
+    await antwoord(met, '/test/ongeldig', await consulent());
+    await antwoord(met, '/test/bestaat-niet', await consulent());
+
+    expect(regels).toEqual([]);
+  });
+});

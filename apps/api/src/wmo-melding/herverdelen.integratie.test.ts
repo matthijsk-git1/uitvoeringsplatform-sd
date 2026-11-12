@@ -27,13 +27,16 @@ const heuvelstad: GemeenteId = parseGemeente('heuvelstad', toegestaan);
 function alsBeheerder(gemeente: GemeenteId): Kysely<Schema> {
   const verbinding = configuratie.gemeenten.find((g) => g.gemeente === gemeente);
   if (!verbinding) throw new Error(`Geen verbinding voor ${gemeente}`);
-  return maakPostgresDatabase({
-    host: configuratie.host,
-    poort: configuratie.poort,
-    database: verbinding.database,
-    gebruiker: beheer.gebruiker,
-    wachtwoord: beheer.wachtwoord,
-  });
+  return maakPostgresDatabase(
+    {
+      host: configuratie.host,
+      poort: configuratie.poort,
+      database: verbinding.database,
+      gebruiker: beheer.gebruiker,
+      wachtwoord: beheer.wachtwoord,
+    },
+    gemeente,
+  );
 }
 
 let databases: GemeenteDatabases;
@@ -177,13 +180,21 @@ describe('POST /meldingen/:id/herverdelen (R-010)', () => {
     expect(antwoord.status).toBe(200);
     expect(await antwoord.json()).toEqual({ melding: id('R-4'), consulent: sub('daan') });
     expect(await toegewezen('R-4')).toBe(sub('daan'));
+    // De taak bewaart geen eigenaar en status meer (ADR-0029, migratie 0018) ...
     const taken = await databases
       .voor(vlietdorp)
       .selectFrom('taak')
-      .select(['soort', 'eigenaar', 'status'])
+      .selectAll()
       .where('melding', '=', id('R-4'))
       .execute();
-    expect(taken).toEqual([{ soort: 'overdracht', eigenaar: sub('daan'), status: 'open' }]);
+    expect(taken.map((t) => [t.soort, 'eigenaar' in t, 'status' in t])).toEqual([['overdracht', false, false]]);
+    // ... maar daan ziet hem als eigenaar, afgeleid uit de toewijzing.
+    const detail = await fetch(`${basis}/meldingen/${id('R-4')}`, {
+      headers: { authorization: `Bearer ${token('daan')}` },
+    });
+    expect(detail.status).toBe(200);
+    const { taken: gezien } = (await detail.json()) as { taken: { soort: string; status: string; eigenaar: string }[] };
+    expect(gezien).toEqual([expect.objectContaining({ soort: 'overdracht', status: 'open', eigenaar: sub('daan') })]);
     const geschiedenis = await databases
       .voor(vlietdorp)
       .selectFrom('toewijzing')

@@ -94,7 +94,7 @@ export class MeldingHerverdelen {
         tijdstip,
         actor: teamleider.id,
       });
-      await opslag.voegTaakToe({ soort: 'overdracht', melding: id, eigenaar: naar, status: 'open' });
+      await opslag.voegTaakToe({ soort: 'overdracht', melding: id });
       await opslag.schrijfAudit(audit('herverdelen'));
       return { herverdeeld: { melding: id, consulent: naar } };
     });

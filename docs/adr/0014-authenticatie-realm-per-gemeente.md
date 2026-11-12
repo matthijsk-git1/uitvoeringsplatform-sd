@@ -20,17 +20,20 @@ gemeente alleen een scheiding is als ook de identiteit per gemeente gescheiden i
 ## Opties
 
 ### Optie A: één realm met een gemeenteclaim
+
 - Voor: één realm om te beheren; dicht bij een gedeelde IdP.
 - Tegen: een verkeerd ingestelde mapper of gebruiker geeft toegang tot een andere gemeente; de
   identiteit is niet per gemeente gescheiden (ADR-0003).
 
 ### Optie B: een realm per gemeente, gemeente uit de issuer
+
 - Voor: eigen gebruikers, sleutels en issuer per gemeente. De API leidt de gemeente af uit
   `iss`, uit een vaste lijst; een token van de ene realm kan nooit voor een andere gemeente
   gelden.
 - Tegen: N realms beheren; een latere IdP van Centric werkt mogelijk met één issuer [A].
 
 ### Tokenvalidatie: `jose` of `passport-jwt` met `jwks-rsa`
+
 - `jose`: één pakket zonder dependencies, standaardcontroles (issuer, audience, exp, nbf, alg).
 - `passport-jwt` en `jwks-rsa`: meer dependencies en NestJS-passport-integratie die we niet
   nodig hebben.
@@ -38,6 +41,7 @@ gemeente alleen een scheiding is als ook de identiteit per gemeente gescheiden i
 ## Besluit
 
 Optie B, met `jose`.
+
 - Realms `vlietdorp` en `heuvelstad`, als code in `infra/compose/keycloak/realms/`. Realm-rollen
   `consulent` en `teamleider`. Client `uitvoeringsplatform-api` als audience.
 - De API accepteert alleen tokens met een issuer `{KEYCLOAK_URL}/realms/<gemeente>` voor een
@@ -55,6 +59,9 @@ Optie B, met `jose`.
   Admin REST API in een draaiende Keycloak; de omgevingstest doet dat, en lokaal kan het na
   `pnpm infra:up`. `scripts/ci/controleer-realms.mjs` in `pnpm controle` weigert een realm-export
   met een testclient of met de wachtwoordgrant.
+- Aanvulling (2026-11-12, ADR-0021, #99): de realms staan nu in `infra/keycloak/realms/`, niet
+  meer in `infra/compose/keycloak/realms/`. Compose en Kustomize delen die map (ADR-0021). De
+  besluittekst hierboven noemt nog de oude plek. [F]
 
 ## Gevolgen
 
@@ -62,6 +69,23 @@ Optie B, met `jose`.
   vergissing in een mapper kan geen andere gemeente openen.
 - Negatief: een nieuwe gemeente vraagt een nieuwe realm, een database en een regel in
   `GEMEENTEN`.
+- Aanvulling (2026-11-12, #99): een nieuwe gemeente vraagt meer dan een realm en een regel in
+  `GEMEENTEN`. De lijst blijft bewust handwerk: de eigenaar koos ervoor de plekken alleen te
+  documenteren. Nu zijn dit de plekken [F]:
+  - een realm-bestand in `infra/keycloak/realms/`, en dat bestand in de lijst van de configmap
+    `keycloak-realms` in `infra/k8s/base/basis/kustomization.yaml`;
+  - `infra/compose/init/01-gemeenten.sh`: een regel `maak_gemeente` (database, `app_<naam>` en
+    `kennisgever_<naam>`);
+  - `infra/compose/docker-compose.yml`: `APP_<NAAM>_PASSWORD` en `KENNISGEVER_<NAAM>_PASSWORD`
+    bij postgres, en `OBJECTOPSLAG_APP_<NAAM>_PASSWORD` bij de objectopslag; dezelfde wachtwoorden
+    in `.env` (`scripts/lokaal.sh` vult `.env` aan uit `.env.example`);
+  - `GEMEENTEN` in `infra/k8s/base/platform/kustomization.yaml`, in `scripts/cluster/gedeeld.sh`
+    (daaruit maakt `op.sh` de wegwerpsecrets per gemeente) en de standaard in `scripts/lokaal.sh`;
+  - `scripts/ci/test-omgeving.sh`: de wachtwoorden, `GEMEENTEN` en de lussen en verwachtingen die
+    de gemeenten bij naam noemen;
+  - voor de demo en het portaal: demomeldingen in `scripts/lokaal.sh` (anders "geen
+    demomeldingen") en testinwoners in de gesimuleerde BRP
+    (`apps/api/src/personen/adapters/gesimuleerde-brp.ts`).
 - Negatief: inloggen in de werkplek (OIDC met PKCE) en lokale wachtwoorden voor ontwikkelaars
   zijn nog niet geregeld.
 - [Q] Werkt een latere IdP van Centric met een issuer per gemeente of met één issuer? Dan is de

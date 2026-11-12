@@ -16,6 +16,7 @@ Het dreigingsmodel (`docs/dreigingsmodel/werkvoorraad.md`) zet M3 (securityheade
 op week 4. [F]
 
 Feiten over de tools (opgevraagd 2026-10-17 via de GitHub-releases):
+
 - kind v0.33.0 (2026-08-26, Apache-2.0) draait standaard Kubernetes 1.37.0 in Docker; sinds
   v0.24.0 ondersteunt de standaard-CNI kindnet NetworkPolicies via kube-network-policies. [F]
   (https://github.com/kubernetes-sigs/kind/releases/tag/v0.33.0, …/tag/v0.24.0)
@@ -27,12 +28,14 @@ Feiten over de tools (opgevraagd 2026-10-17 via de GitHub-releases):
 ## Opties
 
 ### Cluster
+
 - **kind**: standaard Kubernetes, gangbaar in CI, NetworkPolicies met de standaard-CNI. Tegen:
   geen ingebouwde ingress of loadbalancer; poorten via `extraPortMappings`. [F]
 - **k3d**: lichter, met ingress en loadbalancer erbij. Tegen: k3s wijkt op details af van
   standaard Kubernetes; Traefik is een extra onderdeel dat we niet nodig hebben. [A]
 
 ### Bron voor Flux
+
 - **Variant 1, alles lokaal**: het script pusht `infra/k8s/` uit de repository als OCI-artefact
   naar een lokale registry naast kind; Flux synchroniseert daarvandaan. Geen externe accounts of
   credentials; niets gaat naar buiten. Tegen: het cluster volgt de werkkopie, niet `main` op
@@ -42,17 +45,20 @@ Feiten over de tools (opgevraagd 2026-10-17 via de GitHub-releases):
   GitHub afhangt (ADR-0008). [P]
 
 ### Secrets
+
 - **Wegwerpsecrets** die het script per cluster aanmaakt, net als de omgevingstest. Nooit in git.
 - **SOPS met age** in git (ADR-0005). Nodig bij een gedeelde, blijvende omgeving; voor een lokaal
   wegwerpcluster alleen extra sleutelbeheer. [A]
 
 ### Postgres
+
 - **Gewone StatefulSet** met de bestaande init (een database en app-rol per gemeente, ADR-0012);
   back-up en herstel met `pg_dump` en `pg_restore`. [P]
 - **CloudNativePG-operator**: back-up en herstel naar een tijdstip ingebouwd. Tegen: een operator
   en CRD's erbij, en meer om te leren dan de PoC nodig heeft. [A]
 
 ### Werkplek en TLS
+
 - De werkplek in een nginx-container (unprivileged): serveert de build, zet `/auth` en `/api`
   door naar de BFF zoals de Vite-devserver nu doet, en zet de securityheaders (M3). Alternatief:
   de BFF serveert de build; dat vraagt een extra pakket of code in de BFF. [P]
@@ -151,6 +157,15 @@ Hoe het besluit is uitgevoerd (PR #56 t/m #64), met wat gemeten of anders gelope
   ruim. [F]
 - Negatief: variant 1 bewijst GitOps vanaf de repository, niet vanaf een gedeelde Git-server.
 - Negatief: geen TLS tussen pods; geen afdwinging van handtekeningen in het cluster (na week 4).
+- Aanvulling (2026-11-12, #157 en #171): de regel hierboven is ingehaald. [F]
+  - Handtekeningen worden nu afgedwongen in het cluster, met de policy-controller van Sigstore
+    (ADR-0023).
+  - TLS loopt nu ook naar de objectopslag (`OBJECTOPSLAG_URL=https://objectopslag:8443`, ADR-0030)
+    en van de kennisgever naar Mailpit (`SMTP_TLS=ja`, Mailpit eist TLS, ADR-0031), naast TLS aan
+    de rand, naar Keycloak en naar postgres.
+  - Nog http binnen het cluster: van de BFF naar de API (`API_URL=http://api:3000`, dreigingsmodel
+    M5), en van nginx in werkplek en portaal naar hun eigen BFF (`BFF_URL=http://bff:3001` en
+    `http://bff-portaal:3001`). NetworkPolicies beperken die verbindingen.
 - [Q] Of de PoC de Haven-standaard (B-005) haalt, is hiermee nog niet getoetst.
 - Omkeerbaarheid: hoog. Manifests zijn standaard Kubernetes; kind is te vervangen door elk ander
   cluster, Flux-variant 2 is een andere bron in dezelfde Kustomization.

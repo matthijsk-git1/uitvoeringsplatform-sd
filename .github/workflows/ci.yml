@@ -139,7 +139,9 @@ jobs:
             cluster=ja
             echo "git diff faalde: bij twijfel ja" >"$reden"
           fi
-          case "$cluster" in ja | nee) ;; *) cluster=ja ;; esac
+          # Alles wat geen ja of nee is, wordt ja. Een if en geen case op één regel: de bash-parser
+          # van Semgrep leest die case niet (sast faalt op PartialParsing).
+          if [ "$cluster" != ja ] && [ "$cluster" != nee ]; then cluster=ja; fi
           echo "cluster=$cluster" >>"$GITHUB_OUTPUT"
           echo "Job cluster: **$cluster** ($(tail -1 "$reden"))" >>"$GITHUB_STEP_SUMMARY"
 

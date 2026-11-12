@@ -146,12 +146,12 @@ jobs:
   # Het lokale cluster van niets: kind, images, cosign, Flux, rooktest, de specificaties via de
   # browser en een hersteloefening (ADR-0021, ADR-0022, ADR-0006). Vraagt Docker en netwerk naar
   # GitHub, dl.k8s.io en de registries. Op een pull request alleen als wijzigingen ja zegt of met
-  # het label cluster. always(): een overgeslagen of gefaalde needs slaat deze job anders over, en
-  # een overgeslagen job telt als geslaagd. Faalt wijzigingen, dan draait cluster juist (bij twijfel
-  # draaien).
+  # het label cluster. !cancelled(): een overgeslagen of gefaalde needs slaat deze job anders over,
+  # en een overgeslagen job telt als geslaagd. Faalt wijzigingen, dan draait cluster juist (bij
+  # twijfel draaien). Niet always(): dat start de job ook in een afgebroken run.
   cluster:
     needs: wijzigingen
-    if: always() && (needs.wijzigingen.result != 'success' || needs.wijzigingen.outputs.cluster == 'ja' || contains(github.event.pull_request.labels.*.name, 'cluster'))
+    if: ${{ !cancelled() && (needs.wijzigingen.result != 'success' || needs.wijzigingen.outputs.cluster == 'ja' || contains(github.event.pull_request.labels.*.name, 'cluster')) }}
     runs-on: ubuntu-24.04
     timeout-minutes: 30
     steps:

@@ -164,9 +164,11 @@ Akkoord van Matthijs op het plan, 2026-11-12.
   de diff, dan ook `ja`. Getest in `scripts/ci/test-cluster-nodig.sh` (in `pnpm controle`).
 - [F] Op `main` (push), in de schedule en bij `workflow_dispatch` draait `cluster` altijd
   volledig.
-- [F] `cluster` heeft `needs: wijzigingen` en een `if` met `always()`. Zonder `always()` slaat een
-  gefaalde of overgeslagen `wijzigingen` de job `cluster` over, en een overgeslagen job telt als
+- [F] `cluster` heeft `needs: wijzigingen` en een `if` met `!cancelled()`. Zonder die functie slaat
+  een gefaalde of overgeslagen `wijzigingen` de job `cluster` over, en een overgeslagen job telt als
   geslaagd. Met de regel draait `cluster` juist als `wijzigingen` niet slaagt: bij twijfel draaien.
+  Niet `always()`: die geeft ook `true` in een afgebroken run, en dan start `cluster` voor niets.
+  Besluit van de eigenaar, 2026-11-12.
 - [A] Een overgeslagen job telt in GitHub als geslaagd, ook voor een verplichte check. Dat volgt
   uit de documentatie van GitHub over overgeslagen jobs; niet hier gemeten.
 - De ruil: een fout die het filter mist, komt hooguit één merge later boven, in de run op `main`.
@@ -178,11 +180,6 @@ Akkoord van Matthijs op het plan, 2026-11-12.
   opnieuw, ook de labels die Dependabot zet. Dat kost een run per label en is bewust geaccepteerd;
   door de concurrency-regel breekt de nieuwe run de vorige af. [A] Het weghalen van het label
   (`unlabeled`) start geen run; de volgende push draait dan weer zonder het label.
-- [Q] Volgens de documentatie van GitHub geeft `always()` ook `true` als de run wordt
-  afgebroken; GitHub raadt daarom `!cancelled()` aan. Breekt een nieuwe push de run af terwijl
-  `wijzigingen` nog loopt, dan kan `cluster` in de afgebroken run alsnog starten. Dat kost
-  hooguit een run van `cluster` extra; niet gemeten. Overstappen op `!cancelled()` houdt het
-  gedrag bij een gefaalde `wijzigingen` gelijk.
 
 ## Gevolgen
 

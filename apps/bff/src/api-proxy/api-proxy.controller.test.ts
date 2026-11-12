@@ -1,11 +1,12 @@
 import 'reflect-metadata';
-import { createServer, type IncomingHttpHeaders, type Server } from 'node:http';
+import { createServer, type IncomingHttpHeaders, request, type Server } from 'node:http';
 import type { AddressInfo } from 'node:net';
 import type { INestApplication } from '@nestjs/common';
 import { Test } from '@nestjs/testing';
 import { afterEach, describe, expect, it } from 'vitest';
 import { pasInstellingenToe } from '../app-instellingen.js';
 import { leesConfiguratie } from '../configuratie.js';
+import { GROTE_JSON_LIMIET } from '../grote-json.js';
 import { AppModule } from '../app.module.js';
 import type { App } from '../app-soort.js';
 import type { Api, Identiteitsaanbieder, Inlog, Tokens } from '../auth/poorten.js';
@@ -37,6 +38,39 @@ async function nepApi(
   });
   await new Promise<void>((klaar) => server.listen(0, '127.0.0.1', klaar));
   return { server, ontvangen, url: `http://127.0.0.1:${(server.address() as AddressInfo).port}` };
+}
+
+/**
+ * Een POST die alleen de headers stuurt: content-length belooft een grote body, maar die komt nooit. Een
+ * antwoord kan dus alleen komen van een BFF die de body niet leest. Anders na `wachtMs`: geen antwoord.
+ */
+function zonderBody(
+  basis: string,
+  pad: string,
+  headers: Record<string, string>,
+  wachtMs = 2_000,
+): Promise<{ status: number; lichaam: unknown } | 'geen antwoord'> {
+  return new Promise((klaar) => {
+    const verzoek = request(new URL(pad, basis), {
+      method: 'POST',
+      headers: { ...headers, 'content-type': 'application/json', 'content-length': String(GROTE_JSON_LIMIET - 1) },
+    });
+    const wekker = setTimeout(() => {
+      verzoek.destroy();
+      klaar('geen antwoord');
+    }, wachtMs);
+    verzoek.on('error', () => undefined);
+    verzoek.on('response', (antwoord) => {
+      let lichaam = '';
+      antwoord.on('data', (deel: Buffer) => (lichaam += deel.toString()));
+      antwoord.on('end', () => {
+        clearTimeout(wekker);
+        verzoek.destroy();
+        klaar({ status: antwoord.statusCode ?? 0, lichaam: JSON.parse(lichaam) as unknown });
+      });
+    });
+    verzoek.flushHeaders();
+  });
 }
 
 class NepAanbieder implements Identiteitsaanbieder {
@@ -115,7 +149,7 @@ async function opzet(
       .find((c) => c.startsWith(`${soort}_sessie=`))
       ?.split(';')[0] ?? '';
 
-  return { vraag, sessie, ontvangen: nep.ontvangen, aanbieder, verstrijk: (ms: number) => void (nu += ms) };
+  return { basis, vraag, sessie, ontvangen: nep.ontvangen, aanbieder, verstrijk: (ms: number) => void (nu += ms) };
 }
 
 describe('/api/* naar de API (ADR-0018)', () => {
@@ -234,6 +268,59 @@ describe('/api/* naar de API (ADR-0018)', () => {
 
     expect([document.status, elders.status]).toEqual([201, 413]);
     expect(ontvangen.map((o) => [o.pad, o.lichaam.length])).toEqual([['/meldingen/M-1/documenten', groot.length]]);
+  });
+
+  it('ingelogd en met de CSRF-header: een body van bijna 7 MB naar de grote route gaat door (ADR-0030)', async () => {
+    const { vraag, sessie, ontvangen } = await opzet(() => ({ status: 201, lichaam: { id: 'DOC-1' } }));
+    const groot = JSON.stringify({ inhoud: 'A'.repeat(GROTE_JSON_LIMIET - 20) });
+    const antwoord = await vraag('/api/meldingen/M-1/documenten', {
+      method: 'POST',
+      headers: { cookie: sessie, 'x-werkplek': '1', 'content-type': 'application/json' },
+      body: groot,
+    });
+
+    expect(antwoord.status).toBe(201);
+    expect(ontvangen.map((o) => o.lichaam.length)).toEqual([groot.length]);
+  });
+
+  // Sessie en CSRF vóór de grote body (DOC4): wie niet mag, laat de BFF geen 7 MB lezen. Dezelfde weigering
+  // als op een gewone route.
+  it.each([
+    ['werkplek', '/api/meldingen/M-1/documenten'],
+    ['portaal', '/api/portaal/meldingen/M-1/persoonlijk-plan'],
+  ] as const)('%s, zonder sessie: 401 op %s vóórdat de body binnen is', async (soort, pad) => {
+    const { basis, vraag, ontvangen } = await opzet(undefined, soort);
+    const gewoon = await vraag('/api/ik', { method: 'POST', headers: { 'x-werkplek': '1' } });
+
+    const groot = await zonderBody(basis, pad, { 'x-werkplek': '1' });
+    // Wie de hele body toch stuurt, krijgt ook 401 en geen afgebroken verbinding.
+    const heel = await vraag(pad, {
+      method: 'POST',
+      headers: { 'x-werkplek': '1', 'content-type': 'application/json' },
+      body: JSON.stringify({ inhoud: 'A'.repeat(GROTE_JSON_LIMIET - 20) }),
+    });
+
+    expect(gewoon.status).toBe(401);
+    expect(groot).toEqual({ status: 401, lichaam: await gewoon.json() });
+    expect(heel.status).toBe(401);
+    expect(ontvangen).toEqual([]);
+  });
+
+  it.each([
+    ['werkplek', '/api/meldingen/M-1/documenten'],
+    ['portaal', '/api/portaal/meldingen/M-1/persoonlijk-plan'],
+  ] as const)('%s, zonder de CSRF-header: 403 op %s vóórdat de body binnen is', async (soort, pad) => {
+    const { basis, vraag, sessie, ontvangen } = await opzet(undefined, soort);
+    const gewoon = await vraag('/api/ik', { method: 'POST', headers: { cookie: sessie } });
+
+    const zonderSessie = await zonderBody(basis, pad, {});
+    const groot = await zonderBody(basis, pad, { cookie: sessie });
+
+    expect(gewoon.status).toBe(403);
+    expect(groot).toEqual({ status: 403, lichaam: await gewoon.json() });
+    // Zonder sessie én zonder header: 403, zoals nu (de CSRF-guard komt vóór de controller).
+    expect(zonderSessie).toEqual({ status: 403, lichaam: await (await vraag('/api/ik', { method: 'POST' })).json() });
+    expect(ontvangen).toEqual([]);
   });
 
   it('een pad als //andere-host: 404, en de API wordt niet aangeroepen', async () => {

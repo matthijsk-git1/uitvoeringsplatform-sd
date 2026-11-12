@@ -192,6 +192,22 @@ Wat de configuratie daarom moet regelen [F]:
 - De testgegevens van de axe-run van het portaal hebben een document-rij zonder object; de check volgt die
   link niet. Alleen in testgegevens. [P]
 
+## Aanvulling (2026-11-12): de grote body en de headers in de BFF
+
+- **Een tweede grote route:** het persoonlijk plan indienen (R-020) heeft ook een body tot 7 MB, in API, BFF
+  en nginx. Het besluit hierboven noemde alleen de route om een document toe te voegen. [F]
+- **Per app één grote route in de BFF** (dreigingsmodel documenten, DOC4): de werkplek alleen documenten
+  toevoegen, het portaal alleen het persoonlijk plan. Op de route van de andere app geldt 100 kB, dus 413.
+  nginx deelt één template en laat op beide paden 7 MB toe; de grens per app bewaakt de BFF. De API laat op
+  beide routes 7 MB toe; alleen de twee BFF's bereiken haar (NetworkPolicy). [F]
+- **Sessie en CSRF vóór de body:** de BFF toetst eerst de CSRF-header (403) en de sessie (401), met dezelfde
+  controles als op elke route, en leest de grote body pas daarna. Daarvoor las hij tot 7 MB van wie dan ook.
+  [F]
+- **`nosniff` door de BFF:** de BFF geeft `X-Content-Type-Options` van de API door naar de browser, naast
+  `Content-Disposition`, `Content-Security-Policy` en `Cache-Control`. Daarvoor kwam `nosniff` alleen van
+  nginx of `vite preview`, niet via de devserver. [F]
+- Getest in `apps/bff/src/api-proxy/api-proxy.controller.test.ts`. [F]
+
 ## Bronnen
 
 - MinIO: [MinIO Is Dead, Long Live MinIO](https://blog.vonng.com/en/db/minio-resurrect/),

@@ -344,11 +344,13 @@ describe('de eigen zaak in het portaal (golden case GC-026)', () => {
     ]);
   });
 
-  it('een inwoner zonder persoon in de gemeente: 404 en een auditregel', async () => {
+  it('een inwoner zonder persoon in de gemeente: 404 en een auditregel met de inlog als actor (actortype inlog)', async () => {
     const { inzien, audit } = portaal(betrokken, {});
 
     await expect(inzien.inzien(inwoner(BSN['BSN-A']), 'M-1')).rejects.toBeInstanceOf(MeldingNietGevonden);
-    expect(audit.map((a) => [a.regel.actor, a.regel.handeling])).toEqual([['u-inwoner', 'raadplegen geweigerd']]);
+    expect(audit.map((a) => [a.regel.actor, a.regel.actortype, a.regel.handeling])).toEqual([
+      ['u-inwoner', 'inlog', 'raadplegen geweigerd'],
+    ]);
   });
 
   it('een melding die niet bestaat: hetzelfde antwoord', async () => {
@@ -453,13 +455,13 @@ describe('de eigen gegevens uit de BRP in het portaal (P1, ADR-0026)', () => {
     expect(JSON.stringify(uitkomst) + JSON.stringify(audit) + log.join('\n')).not.toContain(BSN['BSN-A']);
   });
 
-  it('een inwoner die nog geen persoon is: de auditregel noemt het interne ID van de inlog', async () => {
+  it('een inwoner die nog geen persoon is: de auditregel noemt het interne ID van de inlog, met actortype inlog', async () => {
     const { inzien, audit } = gegevens({});
 
     await inzien.inzien(inwoner(BSN['BSN-A']));
 
-    expect(audit.map((a) => [a.regel.actor, a.regel.objectId, a.regel.handeling])).toEqual([
-      ['u-inwoner', 'u-inwoner', 'raadplegen'],
+    expect(audit.map((a) => [a.regel.actor, a.regel.actortype, a.regel.objectId, a.regel.handeling])).toEqual([
+      ['u-inwoner', 'inlog', 'u-inwoner', 'raadplegen'],
     ]);
   });
 

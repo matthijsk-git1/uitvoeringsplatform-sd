@@ -94,8 +94,19 @@ describe('het persoonlijk plan: randgevallen (R-020)', () => {
     expect(statusVoorWeigering(await fout(indienen.indienen(NOOR, 'M-1', plan)))).toBe(404);
     expect(opslag.documenten).toEqual([]);
     expect(opslag.objecten.size).toBe(0);
-    expect(opslag.audit.map((a) => [a.regel.actor, a.regel.handeling, a.regel.objecttype])).toEqual([
-      ['P-2', 'toevoegen geweigerd', 'melding'],
+    expect(opslag.audit.map((a) => [a.regel.actor, a.regel.actortype, a.regel.handeling, a.regel.objecttype])).toEqual([
+      ['P-2', 'persoon', 'toevoegen geweigerd', 'melding'],
+    ]);
+  });
+
+  it('een inwoner zonder persoon in de gemeente: 404, de auditregel noemt de inlog met actortype inlog', async () => {
+    const { opslag, indienen } = opzet();
+    const onbekend = { id: 'u-onbekend', gemeente: vlietdorp, rollen: ['inwoner'], bsn: parseBsn('333333333') };
+
+    expect(statusVoorWeigering(await fout(indienen.indienen(onbekend, 'M-1', plan)))).toBe(404);
+    expect(opslag.documenten).toEqual([]);
+    expect(opslag.audit.map((a) => [a.regel.actor, a.regel.actortype, a.regel.handeling, a.regel.objectId])).toEqual([
+      ['u-onbekend', 'inlog', 'toevoegen geweigerd', 'M-1'],
     ]);
   });
 

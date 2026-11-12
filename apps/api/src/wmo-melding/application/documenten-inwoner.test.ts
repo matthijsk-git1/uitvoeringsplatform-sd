@@ -129,10 +129,23 @@ describe('documenten in het portaal: randgevallen (R-018)', () => {
     expect(statusVoorWeigering(await fout(documenten.ophalen(NOOR, 'M-1', 'DOC-3')))).toBe(404);
     expect(statusVoorWeigering(await fout(documenten.ophalen(SAM, 'M-1', 'DOC-4')))).toBe(404);
 
-    expect(regels(opslag).map((r) => [r.actor, r.handeling, r.objecttype, r.objectId])).toEqual([
-      ['P-2', 'raadplegen geweigerd', 'melding', 'M-1'],
-      ['P-2', 'raadplegen geweigerd', 'document', 'DOC-3'],
-      ['P-1', 'raadplegen geweigerd', 'melding', 'M-1'],
+    expect(regels(opslag).map((r) => [r.actor, r.actortype, r.handeling, r.objecttype, r.objectId])).toEqual([
+      ['P-2', 'persoon', 'raadplegen geweigerd', 'melding', 'M-1'],
+      ['P-2', 'persoon', 'raadplegen geweigerd', 'document', 'DOC-3'],
+      ['P-1', 'persoon', 'raadplegen geweigerd', 'melding', 'M-1'],
+    ]);
+  });
+
+  it('een inwoner zonder persoon in de gemeente: 404, de auditregels noemen de inlog met actortype inlog', async () => {
+    const { opslag, documenten } = await opzet();
+    const onbekend = { id: 'u-onbekend', gemeente: vlietdorp, rollen: ['inwoner'], bsn: parseBsn('333333333') };
+
+    expect(statusVoorWeigering(await fout(documenten.lijst(onbekend, 'M-1')))).toBe(404);
+    expect(statusVoorWeigering(await fout(documenten.ophalen(onbekend, 'M-1', 'DOC-3')))).toBe(404);
+
+    expect(regels(opslag).map((r) => [r.actor, r.actortype, r.handeling, r.objecttype, r.objectId])).toEqual([
+      ['u-onbekend', 'inlog', 'raadplegen geweigerd', 'melding', 'M-1'],
+      ['u-onbekend', 'inlog', 'raadplegen geweigerd', 'document', 'DOC-3'],
     ]);
   });
 });

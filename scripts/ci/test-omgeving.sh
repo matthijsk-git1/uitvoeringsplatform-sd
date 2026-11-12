@@ -332,7 +332,7 @@ kennisgever_controleren() {
   kill -TERM "$pid" >/dev/null 2>&1
   wait "$pid"
   status=$?
-  if [ "$status" -eq 0 ] && grep -q "^kennisgever: gestopt" "$log"; then
+  if [ "$status" -eq 0 ] && grep -q "^-: kennisgever: gestopt" "$log"; then
     ok "kennisgever stopt netjes bij SIGTERM"
   else
     nok "kennisgever stopt netjes bij SIGTERM (status $status)"

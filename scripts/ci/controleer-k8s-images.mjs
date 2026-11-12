@@ -6,13 +6,12 @@
 // CONTROLE_ROOT: een andere map controleren (scripts/ci/test-controles.sh).
 import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { pathToFileURL } from 'node:url';
+// Zelfde herkenning van images als de scan van de images van anderen (ADR-0022).
+import { imagesIn, naamVan as naam } from './images-van-anderen.mjs';
 
 const root = process.env.CONTROLE_ROOT
   ? pathToFileURL(`${process.env.CONTROLE_ROOT}/`)
   : new URL('../../', import.meta.url);
-// Ook als image het eerste veld van een lijstitem is ("- image: ...").
-const imagesIn = (tekst) => [...tekst.matchAll(/^\s*(?:-\s+)?image:\s*["']?([^\s"']+)/gm)].map((m) => m[1]);
-const naam = (image) => image.split('@')[0].replace(/:[^/]*$/, '');
 const yamlIn = (map) =>
   existsSync(new URL(map, root))
     ? readdirSync(new URL(map, root), { recursive: true })

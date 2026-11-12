@@ -53,6 +53,12 @@ node scripts/ci/controleer-realms.mjs
 stap "Images in infra/k8s gelijk aan compose (ADR-0021)" "Cluster en compose draaien dezelfde postgres en Keycloak"
 node scripts/ci/controleer-k8s-images.mjs
 
+stap "Uitzonderingen voor de images van anderen (ADR-0022)" "Elke uitzondering op de scan heeft een reden en een einddatum, en is niet verlopen"
+node scripts/ci/controleer-uitzonderingen-images.mjs
+
+stap "Images van anderen uit infra/k8s/base/basis (ADR-0022)" "De scan vindt de images, elk op tag plus digest"
+node scripts/ci/images-van-anderen.mjs lijst
+
 stap "Pods in infra/k8s zonder service links (LES-0004)" "Elke pod heeft \`enableServiceLinks: false\`"
 node scripts/ci/controleer-k8s-pods.mjs
 

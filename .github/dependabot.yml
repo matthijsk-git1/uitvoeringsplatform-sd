@@ -32,7 +32,7 @@ updates:
     # Zelfde wachttijd als npm (ADR-0009).
     cooldown:
       default-days: 7
-  # Basisimages van API, BFF en werkplek (infra/images/Dockerfile, ADR-0022).
+  # Basisimages van API, BFF, werkplek en portaal (infra/images/Dockerfile, ADR-0022).
   - package-ecosystem: docker
     directory: /infra/images
     schedule:

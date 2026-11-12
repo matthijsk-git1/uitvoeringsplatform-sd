@@ -1,6 +1,6 @@
 # Dreigingsmodel: werkvoorraad, melding, oppakken en teamwerkvoorraad
 
-Stand 2026-10-17, na ADR-0020; M1, M2 en M4 daarna uitgevoerd; M3 en M5 (deels) op 2026-10-18 in het cluster (ADR-0021). Kort dreigingsmodel voor de eerste functionele route, zoals het
+Stand 2026-10-17, na ADR-0020; M1, M2 en M4 daarna uitgevoerd; M3 en M5 (deels) op 2026-10-18 in het cluster (ADR-0021); I8 en M5 bijgewerkt op 2026-11-12 (ADR-0021, aanvulling 2026-11-12). Kort dreigingsmodel voor de eerste functionele route, zoals het
 PoC-plan voor week 3 vraagt. Methode: STRIDE per vertrouwensgrens, op wat er nu in de code
 staat. Elke maatregel verwijst naar code, test of ADR; elke open dreiging heeft een actie (M1
 t/m M7).
@@ -86,7 +86,7 @@ flowchart LR
 | I5 | Lid zijn van een team wordt verward met teamleider zijn | Teamleiderschap per team via de rol in het lidmaatschap, plus de rol teamleider in het token (T5); unit-, integratie- en acceptatietests | [F] gedekt |
 | I6 | XSS in de werkplek leest gegevens of doet verzoeken namens de gebruiker | React escapet uitvoer; tokens staan niet in de browser (ADR-0018). In het cluster zet nginx een strikte CSP (`default-src 'self'`, `frame-ancestors 'none'`), `X-Frame-Options`, `X-Content-Type-Options` en `Referrer-Policy` (`infra/images/werkplek/default.conf.template`); de browsertests en axe draaien onder dezelfde headers en falen bij een schending (LES-0006). Met `pnpm lokaal` (devserver) zijn er geen headers | [F] gedekt in het cluster (M3, 2026-10-18); [A] de devserver is alleen voor ontwikkelen |
 | I7 | Tokens of persoonsgegevens in logs | API en BFF loggen geen verzoeken; foutmeldingen naar de client zijn generiek (401 zonder reden). NestJS logt wel onverwachte fouten, en een databasefout kan waarden bevatten | [F] verzoeken niet gelogd; [A] foutlogs bevatten nu alleen synthetische ID's; [Q] wat er gelogd moet worden, komt met R3 |
-| I8 | Afluisteren tussen BFF, API, Keycloak en database | In het cluster: TLS aan de rand (werkplek en Keycloak alleen https) en naar postgres (`hostssl`, `PGSSLMODE=verify-full`), met een CA per cluster. Tussen BFF en API geen TLS; NetworkPolicies laten alleen de nodige verbindingen toe (ADR-0021). In compose nog zonder TLS | [F] deels gedekt (M5, 2026-10-18); [P] TLS tussen BFF en API bij een gedeeld cluster |
+| I8 | Afluisteren tussen nginx, BFF, API, Keycloak, database, objectopslag en mailserver | In het cluster TLS aan de rand (werkplek en portaal alleen https) en naar Keycloak; naar postgres (`hostssl`, `PGSSLMODE=verify-full`); naar de objectopslag (`OBJECTOPSLAG_URL=https://objectopslag:8443`; DOC3 in `documenten.md`, ADR-0030); en van de kennisgever naar Mailpit (`SMTP_TLS=ja`, Mailpit weigert SMTP zonder TLS; KG4 in `kennisgeving.md`, ADR-0031). Alles met een CA per cluster. Nog http binnen het cluster: van nginx in werkplek en portaal naar de eigen BFF (`BFF_URL=http://bff:3001` en `http://bff-portaal:3001`; `infra/images/Dockerfile`, `infra/k8s/base/platform/werkplek.yaml` en `portaal.yaml`), en van de BFF's naar de API (`API_URL=http://api:3000`, `infra/k8s/base/platform/kustomization.yaml`). Daarover gaan de sessiecookie en het bearer-token, in het portaal met de claim `bsn` (I2 in `portaal.md`). NetworkPolicies laten alleen de nodige verbindingen toe: elke app alleen naar de eigen BFF, alleen die app bij die BFF (ADR-0021; `controleer-afscherming.sh`). In compose nog zonder TLS | [F] deels gedekt (M5: postgres 2026-10-18; objectopslag en Mailpit met ADR-0030 en ADR-0031); [A] binnen één lokaal cluster met NetworkPolicies voldoende; [P] TLS van nginx naar de BFF en van de BFF naar de API bij een gedeeld cluster (M5) |
 
 ### D: onbereikbaar maken
 
@@ -113,7 +113,7 @@ flowchart LR
 | M2 | ~~`testclient` uit de gewone realm-export; alleen in de testomgeving~~ Gedaan 2026-10-17 (S6) | – |
 | M3 | ~~Securityheaders: een strikte CSP, `X-Content-Type-Options`, `Referrer-Policy`~~ Gedaan 2026-10-18 in nginx (I6), getest in de browser (LES-0006) | – |
 | M4 | ~~Bovengrens op openstaande inlogpogingen en een snelheidslimiet op `/auth/inloggen`~~ Gedaan 2026-10-17 (D1); achter nginx per afzender sinds 2026-10-19 (LES-0008) | – |
-| M5 | TLS naar de database: gedaan 2026-10-18 (I8). TLS tussen BFF en API: nog niet; binnen één lokaal cluster met NetworkPolicies [A] voldoende [P] | Bij een gedeeld cluster |
+| M5 | TLS naar de database: gedaan 2026-10-18 (I8). TLS naar de objectopslag (DOC3, ADR-0030) en naar Mailpit (KG4, ADR-0031): gedaan. Nog niet: van nginx in werkplek en portaal naar de eigen BFF, en van de BFF naar de API; binnen één lokaal cluster met NetworkPolicies [A] voldoende [P] | Bij een gedeeld cluster |
 | M6 | Integriteit van de audittrail tegen de beheerrol (bijvoorbeeld een hashketen of export naar een aparte opslag) [Q]. Herstel wist de audit niet meer (2026-10-19, T3) | Na de PoC |
 | M7 | Signaal bij afwijkend gedrag in de audittrail, zoals veel geweigerde pogingen [P] | Na de PoC |
 

@@ -85,9 +85,9 @@ TypeScript strict; geen `any` zonder reden in een commentaar.
   verandert niets. `pnpm cluster:oefen-herstel [gemeente]` oefent dat met een merkteken en
   controleert ook de audit en dat de andere gemeenten ongemoeid blijven, en dat een document met een echt
   object na het herstel terug en op te halen is (herstel zet alleen de database terug, ADR-0030)
-- `pnpm cluster:specificaties`: na `cluster:op` de specificaties via de browser en axe tegen de
-  werkplek in het cluster, en axe tegen het portaal (achter nginx, https; zonder de scenario's in
-  `ALLEEN_VIA_DE_API`).
+- `pnpm cluster:specificaties`: na `cluster:op` de specificaties via de browser tegen de werkplek en
+  het portaal in het cluster (achter nginx, https; een inwoner via het portaal; zonder de scenario's in
+  `ALLEEN_VIA_DE_API`), en axe tegen de werkplek en tegen het portaal (telefoon en laptop).
   Testgegevens via `kubectl port-forward` naar postgres; zet daarna verse wachtwoorden voor de
   testgebruikers (op het scherm). Vereist `pnpm install` en `127.0.0.1 keycloak.localhost` in
   `/etc/hosts`; een minuut tussen twee runs (inloglimiet van de BFF, M4)
@@ -202,11 +202,12 @@ TypeScript strict; geen `any` zonder reden in een commentaar.
   bestaande realm niet opnieuw
 - `bash scripts/ci/sast.sh`: SAST met Semgrep CE (ADR-0017, CI-job `sast`); faalt op ernst
   ERROR, HIGH of CRITICAL; eigen regels in `scripts/ci/semgrep/regels/`; vereist Docker en jq
-- `bash scripts/ci/images.sh`: bouwt de images van API, BFF en werkplek uit
+- `bash scripts/ci/images.sh`: bouwt de images van API, BFF, werkplek en portaal uit
   `infra/images/Dockerfile` (een target per image), maakt per image een SBOM (CycloneDX) en
   scant die met Trivy; faalt op HIGH of CRITICAL (ADR-0022, CI-job `images`). Optioneel
-  `IMAGE_PREFIX`, `IMAGE_TAG` en `SBOM_MAP`; vereist Docker. De werkplek draait nginx met https op poort
-  8443 met de securityheaders (M3) en zet `/auth` en `/api` door naar `BFF_URL`
+  `IMAGE_PREFIX`, `IMAGE_TAG` en `SBOM_MAP`; vereist Docker. De werkplek en het portaal draaien nginx met https op
+  poort 8443 met de securityheaders (M3) en zetten `/auth` en `/api` door naar `BFF_URL` (in het
+  portaal de BFF van het portaal)
 - `pnpm --filter @uitvoeringsplatform/bff start`: BFF van de werkplek na `pnpm build` (ADR-0018),
   op `127.0.0.1:3001` (`HOST`, `BFF_PORT`); vereist `GEMEENTEN`, `KEYCLOAK_URL`, `API_URL`,
   `WERKPLEK_URL` en `WERKPLEK_CLIENT_SECRET_<NAAM>` per gemeente. Met `BFF_APP=portaal` dezelfde

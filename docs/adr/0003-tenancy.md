@@ -12,6 +12,8 @@ Gegevens van gemeenten mogen nooit door elkaar lopen. Opties: gedeeld schema met
 
 Elke gemeente een eigen PostgreSQL-database met een eigen databaserol die alleen bij die database kan. De backend kiest per request de verbinding op basis van de gemeente uit het token. Er is geen code-pad naar de database van een andere gemeente. Gedeelde voorzieningen (logs, later zoekindex en opslag) dragen de gemeente als verplicht kenmerk.
 
+Aanvulling (2026-11-12, ADR-0031, #164): een proces zonder request, zoals de kennisgever, heeft geen token. Het neemt de gemeenten uit de configuratie (`GEMEENTEN`) en draait per gemeente een eigen ronde, met de eigen rol van die gemeente (`kennisgever_<naam>`, ADR-0012) via `GemeenteDatabases.voor(gemeente)`. Ook dan is er geen code-pad naar de database van een andere gemeente. [F]
+
 ## Gevolgen
 
 - Positief: harde scheiding, export en herstel per gemeente, sleutel per gemeente mogelijk.

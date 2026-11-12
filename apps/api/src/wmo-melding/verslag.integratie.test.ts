@@ -127,6 +127,27 @@ describe('het concept van het verslag (R-012, ADR-0028)', () => {
     expect((await auditVan(heuvelstad, sub('iris'))).map((r) => r.handeling)).toContain('raadplegen geweigerd');
   });
 
+  it('een consulent van een andere gemeente werkt het concept bij: 404, geweigerd in Heuvelstad, niets in Vlietdorp', async () => {
+    const antwoord = await vraag(pad(), 'iris', { onderwerpen: [{ letter: 'a', inhoud: 'Synthetisch: van iris' }] });
+
+    expect(antwoord.status).toBe(404);
+    expect((await auditVan(heuvelstad, sub('iris'))).map((r) => [r.handeling, r.objecttype, r.doel])).toContainEqual([
+      'verslag bijwerken geweigerd',
+      'melding',
+      'onderzoek',
+    ]);
+    expect(await auditVan(vlietdorp, sub('iris'))).toEqual([]);
+    const inVlietdorp = await databases
+      .voor(vlietdorp)
+      .selectFrom('conceptonderwerp')
+      .innerJoin('verslag', 'verslag.id', 'conceptonderwerp.verslag')
+      .select('conceptonderwerp.inhoud')
+      .where('verslag.melding', '=', id('M-1'))
+      .where('conceptonderwerp.inhoud', '=', 'Synthetisch: van iris')
+      .execute();
+    expect(inVlietdorp).toEqual([]);
+  });
+
   it('nog geen verslag: de zeven onderwerpen, leeg, zonder auditregel', async () => {
     const antwoord = await vraag(pad(), 'fatima');
 

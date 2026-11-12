@@ -100,7 +100,7 @@ async function opzet(
     imports: [AppModule.met(configuratie, vervangingen)],
   }).compile();
   app = module.createNestApplication({ logger: false });
-  pasInstellingenToe(app);
+  pasInstellingenToe(app, configuratie);
   await app.listen(0, '127.0.0.1');
   const basis = await app.getUrl();
   const vraag = (pad: string, init: RequestInit = {}) => fetch(`${basis}${pad}`, { redirect: 'manual', ...init });
@@ -292,6 +292,22 @@ describe('per app alleen de eigen routes (ADR-0026)', () => {
     expect(ontvangen.map((o) => [o.pad, o.lichaam.length])).toEqual([
       ['/portaal/meldingen/M-1/persoonlijk-plan', groot.length],
     ]);
+  });
+
+  // Eén grote route per app (DOC4): de route van de andere app krijgt de standaardgrens van 100 kB.
+  it.each([
+    ['werkplek', '/api/portaal/meldingen/M-1/persoonlijk-plan'],
+    ['portaal', '/api/meldingen/M-1/documenten'],
+  ] as const)('%s: 200 kB naar %s (de grote route van de andere app) geeft 413', async (soort, pad) => {
+    const { vraag, sessie, ontvangen } = await opzet(() => ({ status: 201, lichaam: {} }), soort);
+    const antwoord = await vraag(pad, {
+      method: 'POST',
+      headers: { cookie: sessie, 'x-werkplek': '1', 'content-type': 'application/json' },
+      body: JSON.stringify({ inhoud: 'A'.repeat(200 * 1024) }),
+    });
+
+    expect(antwoord.status).toBe(413);
+    expect(ontvangen).toEqual([]);
   });
 
   it('het portaal zet /api/portaal/* en /api/ik door, met het token uit de eigen sessie', async () => {

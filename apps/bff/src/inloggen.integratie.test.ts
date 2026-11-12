@@ -114,11 +114,11 @@ beforeAll(async () => {
   await zetWachtwoord('heuvelstad', 'iris');
   await zetWachtwoord('vlietdorp', 'sam');
   app = await NestFactory.create(AppModule.met(configuratie), { logger: false });
-  pasInstellingenToe(app);
+  pasInstellingenToe(app, configuratie);
   await app.listen(0, '127.0.0.1');
   bff = await app.getUrl();
   portaalApp = await NestFactory.create(AppModule.met(portaalConfiguratie), { logger: false });
-  pasInstellingenToe(portaalApp);
+  pasInstellingenToe(portaalApp, portaalConfiguratie);
   await portaalApp.listen(0, '127.0.0.1');
   portaal = await portaalApp.getUrl();
 });

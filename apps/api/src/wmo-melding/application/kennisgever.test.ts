@@ -6,6 +6,7 @@ import { parseBsn } from '../../personen/domain/koppelen.js';
 import { uiterlijk } from '../domain/kennisgeving.js';
 import { GeheugenZaakopslag, volgnummers } from './geheugen-zaakopslag.testhulp.js';
 import {
+  KENNISGEVER,
   Kennisgever,
   type Kennisgevingtransacties,
   type Mail,
@@ -13,6 +14,7 @@ import {
   type Voorkeursrij,
 } from './kennisgever.js';
 import { MeldingIndienen } from './melding-indienen.js';
+import { DoelNietToegestaan, type eisDoel } from '../domain/rol-doel.js';
 import { PersoonKoppelen } from './persoon-koppelen.js';
 
 // GC-051 verwachting 2 en randgevallen bij de kennisgeving per e-mail (R-021; B-007 art. 2:10 lid 1;
@@ -245,5 +247,35 @@ describe('de kennisgeving per e-mail (GC-051 verwachting 2; R-021)', () => {
     });
     expect(t.mails).toEqual([]);
     expect(t.pogingen).toEqual([]);
+  });
+});
+
+describe('de systeemactor kennisgever eist zijn doel (R-005)', () => {
+  const geenTransacties: Kennisgevingtransacties = {
+    openBerichten: async () => [],
+    metSlot: async () => undefined,
+  };
+  const geenMail = { verstuur: async () => {} };
+
+  it('bij het opstarten: kennisgeving sturen, voor de vaste actor; gooit de eis, dan start hij niet', () => {
+    const gevraagd: Parameters<typeof eisDoel>[] = [];
+    new Kennisgever(
+      geenTransacties,
+      geenMail,
+      () => 'Vlietdorp',
+      BERICHTEN_URL,
+      (actor, doel) => {
+        gevraagd.push([actor, doel]);
+        return 'systeem';
+      },
+    );
+    expect(gevraagd).toEqual([[KENNISGEVER, 'kennisgeving sturen']]);
+
+    const weiger = () => {
+      throw new DoelNietToegestaan(KENNISGEVER, 'kennisgeving sturen');
+    };
+    expect(() => new Kennisgever(geenTransacties, geenMail, () => 'Vlietdorp', BERICHTEN_URL, weiger)).toThrow(
+      DoelNietToegestaan,
+    );
   });
 });

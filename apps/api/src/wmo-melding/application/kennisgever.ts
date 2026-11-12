@@ -2,6 +2,7 @@ import type { AuditRegel } from '../../audit/audittrail.js';
 import type { GemeenteId } from '../../gemeente/gemeente.js';
 import type { Kennisgevingvoorkeur } from '../domain/bericht.js';
 import type { Doel } from '../domain/doel.js';
+import { eisDoel } from '../domain/rol-doel.js';
 import {
   aanDeBeurt,
   besluit,
@@ -98,7 +99,10 @@ export class Kennisgever {
     mailer: Mailer,
     gemeentenaam: (gemeente: GemeenteId) => string,
     berichtenUrl: string,
+    /** De eis van R-005; alleen een test geeft een andere mee, om te zien dat hij bij het opstarten loopt. */
+    eis: typeof eisDoel = eisDoel,
   ) {
+    eis(KENNISGEVER, DOEL);
     this.#transacties = transacties;
     this.#mailer = mailer;
     this.#gemeentenaam = gemeentenaam;

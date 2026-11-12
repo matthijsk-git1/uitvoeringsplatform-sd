@@ -29,13 +29,16 @@ beforeAll(async () => {
   databases = new GemeenteDatabases(configuratie);
   const verbinding = configuratie.gemeenten.find((g) => g.gemeente === vlietdorp);
   if (!verbinding) throw new Error('Geen verbinding voor vlietdorp');
-  beheerder = maakPostgresDatabase({
-    host: configuratie.host,
-    poort: configuratie.poort,
-    database: verbinding.database,
-    gebruiker: beheer.gebruiker,
-    wachtwoord: beheer.wachtwoord,
-  });
+  beheerder = maakPostgresDatabase(
+    {
+      host: configuratie.host,
+      poort: configuratie.poort,
+      database: verbinding.database,
+      gebruiker: beheer.gebruiker,
+      wachtwoord: beheer.wachtwoord,
+    },
+    vlietdorp,
+  );
 
   await beheerder
     .insertInto('team')

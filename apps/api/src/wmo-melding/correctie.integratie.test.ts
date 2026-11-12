@@ -52,13 +52,16 @@ const verslag = (a: string) => ({
 async function wijsToe(consulent: string): Promise<void> {
   const verbinding = configuratie.gemeenten.find((g) => g.gemeente === vlietdorp);
   if (!verbinding) throw new Error('Geen verbinding voor vlietdorp');
-  const vd = maakPostgresDatabase({
-    host: configuratie.host,
-    poort: configuratie.poort,
-    database: verbinding.database,
-    gebruiker: beheer.gebruiker,
-    wachtwoord: beheer.wachtwoord,
-  });
+  const vd = maakPostgresDatabase(
+    {
+      host: configuratie.host,
+      poort: configuratie.poort,
+      database: verbinding.database,
+      gebruiker: beheer.gebruiker,
+      wachtwoord: beheer.wachtwoord,
+    },
+    vlietdorp,
+  );
   try {
     await vd
       .updateTable('melding')

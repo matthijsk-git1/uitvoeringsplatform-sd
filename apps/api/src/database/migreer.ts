@@ -17,13 +17,16 @@ export async function migreerAlleGemeenten(
 ): Promise<MigratieUitkomst[]> {
   const uitkomsten: MigratieUitkomst[] = [];
   for (const g of configuratie.gemeenten) {
-    const db = maakPostgresDatabase({
-      host: configuratie.host,
-      poort: configuratie.poort,
-      database: g.database,
-      gebruiker: beheer.gebruiker,
-      wachtwoord: beheer.wachtwoord,
-    });
+    const db = maakPostgresDatabase(
+      {
+        host: configuratie.host,
+        poort: configuratie.poort,
+        database: g.database,
+        gebruiker: beheer.gebruiker,
+        wachtwoord: beheer.wachtwoord,
+      },
+      g.gemeente,
+    );
     try {
       const { error, results } = await new Migrator({ db, provider: migraties }).migrateToLatest();
       uitkomsten.push({

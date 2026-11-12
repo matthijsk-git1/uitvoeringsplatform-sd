@@ -1,6 +1,7 @@
 import { Kysely, PostgresDialect } from 'kysely';
 import pg from 'pg';
 import type { Schema } from '../database/schema.js';
+import { log, type Log, type LogGemeente } from '../log/log.js';
 import type { Configuratie } from './configuratie.js';
 import type { GemeenteId } from './gemeente.js';
 
@@ -12,7 +13,7 @@ export interface Verbinding {
   readonly wachtwoord: string;
 }
 
-export type MaakDatabase = (verbinding: Verbinding) => Kysely<Schema>;
+export type MaakDatabase = (verbinding: Verbinding, gemeente: GemeenteId) => Kysely<Schema>;
 
 // DATE (OID 1082) als tekst JJJJ-MM-DD laten, zodat geen tijdzone een datum verschuift.
 pg.types.setTypeParser(pg.types.builtins.DATE, (waarde) => waarde);
@@ -20,10 +21,10 @@ pg.types.setTypeParser(pg.types.builtins.DATE, (waarde) => waarde);
 /**
  * Een pool voor één gemeentedatabase. Valt een verbinding weg die in de pool op werk wacht, dan geeft de pool een
  * `error`; zonder luisteraar stopt dat het hele proces (LES-0012). De pool gooit die verbinding weg en de
- * volgende query krijgt een nieuwe; hier alleen een regel in de log, met de database en de melding van pg
- * (geen gegevens uit een query).
+ * volgende query krijgt een nieuwe; hier alleen een regel in de log, met de gemeente, de database en de naam en code
+ * van de fout (ADR-0003). Niet de melding van pg: die kan een waarde uit een query bevatten.
  */
-export function maakPool(verbinding: Verbinding, meld: (tekst: string) => void = console.error): pg.Pool {
+export function maakPool(verbinding: Verbinding, gemeente: LogGemeente, logboek: Log = log): pg.Pool {
   const pool = new pg.Pool({
     host: verbinding.host,
     port: verbinding.poort,
@@ -32,12 +33,14 @@ export function maakPool(verbinding: Verbinding, meld: (tekst: string) => void =
     password: verbinding.wachtwoord,
     max: 5,
   });
-  pool.on('error', (fout) => meld(`${verbinding.database}: verbinding in de pool verbroken: ${fout.message}`));
+  pool.on('error', (fout) =>
+    logboek.fout(gemeente, `verbinding met ${verbinding.database} in de pool verbroken`, fout),
+  );
   return pool;
 }
 
-export const maakPostgresDatabase: MaakDatabase = (verbinding) =>
-  new Kysely<Schema>({ dialect: new PostgresDialect({ pool: maakPool(verbinding) }) });
+export const maakPostgresDatabase: MaakDatabase = (verbinding, gemeente) =>
+  new Kysely<Schema>({ dialect: new PostgresDialect({ pool: maakPool(verbinding, gemeente) }) });
 
 /**
  * De enige weg naar een gemeentedatabase (ADR-0003, ADR-0012). Elke gemeente heeft een eigen
@@ -51,13 +54,16 @@ export class GemeenteDatabases {
     this.#databases = new Map(
       configuratie.gemeenten.map((g) => [
         g.gemeente,
-        maak({
-          host: configuratie.host,
-          poort: configuratie.poort,
-          database: g.database,
-          gebruiker: g.gebruiker,
-          wachtwoord: g.wachtwoord,
-        }),
+        maak(
+          {
+            host: configuratie.host,
+            poort: configuratie.poort,
+            database: g.database,
+            gebruiker: g.gebruiker,
+            wachtwoord: g.wachtwoord,
+          },
+          g.gemeente,
+        ),
       ]),
     );
   }

@@ -201,12 +201,13 @@ describe('/api/* naar de API (ADR-0018)', () => {
     expect(antwoord.headers.get('content-type')).toContain('application/json');
   });
 
-  it('bij een document: content-disposition, CSP en cache-control van de API mee naar de browser (ADR-0030)', async () => {
+  it('bij een document: content-disposition, nosniff, CSP en cache-control van de API mee naar de browser (ADR-0030, DOC5)', async () => {
     const { vraag, sessie } = await opzet(() => ({
       status: 200,
       lichaam: {},
       headers: {
         'content-disposition': 'attachment; filename="document-DOC-1.pdf"',
+        'x-content-type-options': 'nosniff',
         'content-security-policy': "sandbox; default-src 'none'",
         'cache-control': 'no-store',
       },
@@ -214,6 +215,7 @@ describe('/api/* naar de API (ADR-0018)', () => {
     const antwoord = await vraag('/api/meldingen/M-1/documenten/DOC-1', { headers: { cookie: sessie } });
 
     expect(antwoord.headers.get('content-disposition')).toBe('attachment; filename="document-DOC-1.pdf"');
+    expect(antwoord.headers.get('x-content-type-options')).toBe('nosniff');
     expect(antwoord.headers.get('content-security-policy')).toBe("sandbox; default-src 'none'");
     expect(antwoord.headers.get('cache-control')).toBe('no-store');
   });

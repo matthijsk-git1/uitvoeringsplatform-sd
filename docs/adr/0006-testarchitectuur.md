@@ -17,6 +17,7 @@ Drie lagen: specificaties in domeintaal (tests/specificaties/), een DSL volgens 
 Tools voor de browserdriver en de toegankelijkheidscheck vallen onder dit besluit: `playwright` (de library, niet de testrunner; ADR-0002 noemt Playwright al) en `axe-core` met `@axe-core/playwright`.
 
 Uitwerking browserdriver:
+
 - `tests/drivers/browser/` implementeert dezelfde DSL-poort als de API-driver; de scenario's en stappen blijven gelijk. `DRIVER=browser` kiest de browser, zonder `DRIVER` de API.
 - De driver werkt door de werkplek en de BFF heen (ADR-0018), zoekt op rol en toegankelijke naam, en logt in via het echte Keycloak-formulier.
 - De omgevingstest draait alle uitgevoerde scenario's twee keer: via de API en via de browser, met de gebouwde werkplek in `vite preview` op `localhost:5173`.
@@ -36,7 +37,7 @@ Aanleiding: de drift-check van 2026-10-27 (#134, punt 3) en beslispunt 1 uit `do
   3. Herverdelen met een reden (stap 3; R-010, R-022). Eerst alleen via de API: de werkplek heeft nog geen scherm voor de teamleider.
 - [P] De werkvoorraad en de teamwerkvoorraad (`werkvoorraad.feature`, `teamwerkvoorraad.feature`) blijven kernhandelingen.
 - [P] Werkwijze: Claude Code stelt de scenario's voor in `docs/ontwerp/concept-specificaties/`, uit de voorbeelden in `docs/ontwerp/flows-walking-skeleton.md`. Matthijs leest ze na, past ze aan en verplaatst ze naar `tests/specificaties/`; pas dan zijn ze goedgekeurd. De agent schrijft nooit zelf in `tests/specificaties/`.
-- [Q] Een vaste datum bij het melden vraagt een testklok in de API (raakt ADR-0015); zie de README bij de concepten.
+- [F] Een vaste datum bij het melden vroeg een testklok in de API (raakt ADR-0015). Besloten op 2026-10-28 (optie B, Matthijs): het scenario meldt zonder vaste datum; de vaste datums blijven getoetst in de golden cases, in de unittests. Zie `docs/ontwerp/concept-specificaties/README.md`, "Open voor de bouw". _Aanvulling (2026-11-12, #157): was een [Q]._
 
 ## Gevolgen
 

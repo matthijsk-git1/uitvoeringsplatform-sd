@@ -3,9 +3,10 @@
 Het platform in Kubernetes, met Kustomize (ADR-0021). Alleen synthetische data.
 
 - `base/basis/`: het fundament: de namespace `uitvoeringsplatform` (Pod Security `restricted`),
-  de NetworkPolicies, postgres, Keycloak en de objectopslag (SeaweedFS, ADR-0030). Geen eigen images.
+  de NetworkPolicies, postgres, Keycloak, de objectopslag (SeaweedFS, ADR-0030) en Mailpit (ADR-0031).
+  Geen eigen images.
 - `base/platform/`: de migratie, API, BFF en werkplek, en de BFF (`bff-portaal`, `BFF_APP=portaal`)
-  en het portaal van de inwoner (ADR-0026).
+  en het portaal van de inwoner (ADR-0026), en de kennisgever (ADR-0031, met het image van de API).
 - `base/beleid/`: de Sigstore policy-controller in `cosign-system` (ADR-0023). Gemaakt door
   `scripts/cluster/maak-policy-controller.sh`; aanpassingen als patch in de kustomization.
 - `overlays/lokaal/beleid-regels/`: wat de controller in `uitvoeringsplatform` toelaat
@@ -28,10 +29,12 @@ delen (ADR-0023):
 
 ## TLS
 
-Aan de rand (werkplek, portaal en Keycloak), naar postgres en naar de objectopslag; binnen het cluster
-verder niet (ADR-0021, M5 deels). Het script maakt per cluster een eigen CA (30 dagen geldig). API,
-BFF en migratie vertrouwen die via `NODE_EXTRA_CA_CERTS`; naar postgres met `PGSSLMODE=verify-full`,
-naar de objectopslag over https op 8443 (`OBJECTOPSLAG_URL`).
+Aan de rand (werkplek, portaal en Keycloak), naar postgres, naar de objectopslag en naar Mailpit;
+binnen het cluster verder niet (ADR-0021, M5 deels). Het script maakt per cluster een eigen CA (30
+dagen geldig). API, BFF, migratie en kennisgever vertrouwen die via `NODE_EXTRA_CA_CERTS` (ConfigMap
+`platform-ca`); naar postgres met `PGSSLMODE=verify-full`, naar de objectopslag over https op 8443
+(`OBJECTOPSLAG_URL`). De kennisgever spreekt SMTP met Mailpit met TLS vanaf de verbinding
+(`SMTP_TLS=ja`, poort 1025); Mailpit weigert SMTP zonder TLS (`--smtp-require-tls`, ADR-0031).
 
 ## Geheimen en certificaten
 
@@ -48,8 +51,8 @@ Staan nooit in git. Het script maakt ze per cluster aan, met wegwerpwaarden:
 | `objectopslag-beheer`                                         | Secret       | `OBJECTOPSLAG_BEHEER_PASSWORD`                   | objectopslag, migratie                |
 | `objectopslag-gemeenten`                                      | Secret       | `OBJECTOPSLAG_APP_<GEMEENTE>_PASSWORD`           | objectopslag, API                     |
 | `werkplek-tls`, `portaal-tls`, `keycloak-tls`, `postgres-tls` | Secret (TLS) | `tls.crt`, `tls.key`                             | werkplek, portaal, Keycloak, postgres |
-| `objectopslag-tls`                                            | Secret (TLS) | `tls.crt`, `tls.key`                             | objectopslag                          |
-| `platform-ca`                                                 | ConfigMap    | `ca.crt`                                         | API, BFF, migratie                    |
+| `objectopslag-tls`, `mailpit-tls`                             | Secret (TLS) | `tls.crt`, `tls.key`                             | objectopslag, Mailpit                 |
+| `platform-ca`                                                 | ConfigMap    | `ca.crt`                                         | API, BFF, migratie, kennisgever       |
 
 De sleutels, certificaten en SBOM's staan daarnaast in de map die het script noemt (standaard
 `$TMPDIR/uitvoeringsplatform-cluster`); `pnpm cluster:af` gooit die weg. In `sigstore/` daarvan:
@@ -77,7 +80,7 @@ doorstaat:
 - **Eigen images** (`localhost:5001/uitvoeringsplatform/*`): een CycloneDX-attestatie van de
   bouwidentiteit, keyless, met een tijdstempel van onze TSA. De policy-controller controleert in
   het nieuwe formaat alleen attestaties, geen gewone handtekeningen.
-- **Keycloak, postgres en de objectopslag**: alleen op de digest uit de manifests. Van de objectopslag
+- **Keycloak, postgres, de objectopslag en Mailpit**: alleen op de digest uit de manifests. Van de objectopslag
   controleert `cluster:op` daarnaast de handtekening van de release-workflow van SeaweedFS (publieke
   Sigstore), vóór de uitrol.
 - **Al het andere** wordt geweigerd, ook als de controller niet draait (`failurePolicy: Fail`).
@@ -129,9 +132,10 @@ kubectl kustomize --load-restrictor LoadRestrictionsNone infra/k8s/overlays/loka
 pnpm cluster:specificaties   # na pnpm cluster:op; ook in de CI-job cluster
 ```
 
-Draait de specificaties via de browser en de toegankelijkheidscheck (axe) tegen de werkplek in het
-cluster, en axe tegen het portaal (telefoon en laptop), achter nginx met de echte headers en https (ADR-0006). De scenario's die alleen via de
-API kunnen, draaien hier niet; die staan in de omgevingstest.
+Draait de specificaties via de browser tegen de werkplek en het portaal in het cluster (een inwoner
+via het portaal), en de toegankelijkheidscheck (axe) tegen de werkplek en tegen het portaal (telefoon
+en laptop), achter nginx met de echte headers en https (ADR-0006, ADR-0026). De scenario's in
+`ALLEEN_VIA_DE_API` (`tests/scenarios.ts`) draaien hier niet; die staan in de omgevingstest.
 
 - De testgegevens gaan via `kubectl port-forward` naar postgres, met TLS en `verify-full` zoals
   de API. Er komt geen testclient bij: de browser logt in via het formulier van Keycloak (M2).
@@ -174,6 +178,6 @@ echo "127.0.0.1 keycloak.localhost" | sudo tee -a /etc/hosts
 - Keycloak draait in dev-modus met opslag in de pod: na een herstart zijn de realms opnieuw
   geïmporteerd en moeten de secrets van de clients `werkplek` en `portaal` en de wachtwoorden opnieuw gezet
   worden (`pnpm cluster:af` en `pnpm cluster:op`). [A]
-- De images van postgres, Keycloak en de objectopslag zijn gelijk aan die in compose; Dependabot werkt ze daar
+- De images van postgres, Keycloak, de objectopslag en Mailpit zijn gelijk aan die in compose; Dependabot werkt ze daar
   bij en `scripts/ci/controleer-k8s-images.mjs` bewaakt dat ze gelijk blijven. Het node-image
   in `infra/kind/cluster.yaml` kent Dependabot niet; ophogen samen met kind.

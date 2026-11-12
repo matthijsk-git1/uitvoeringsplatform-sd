@@ -51,10 +51,10 @@ jobs:
   scan:
     needs: nodig
     # Op schedule en workflow_dispatch slaat nodig over (result skipped): dan altijd scannen. Op een
-    # pull request ook als nodig faalt (bij twijfel scannen), en anders alleen bij ja. Zonder always()
+    # pull request ook als nodig faalt (bij twijfel scannen), en anders alleen bij ja. Zonder !cancelled()
     # zou een overgeslagen nodig deze job ook overslaan. Slaat scan zelf over, dan telt dat voor een
     # verplichte check als geslaagd.
-    if: ${{ always() && (needs.nodig.result != 'success' || needs.nodig.outputs.scan == 'ja') }}
+    if: ${{ !cancelled() && (needs.nodig.result != 'success' || needs.nodig.outputs.scan == 'ja') }}
     runs-on: ubuntu-24.04
     timeout-minutes: 15
     outputs:
@@ -85,9 +85,10 @@ jobs:
 
   issue:
     needs: scan
-    # Nooit op een pull request, en alleen na een scan die lukte. always() is nodig: de job nodig
-    # is dan overgeslagen, en zonder always() slaat GitHub deze job daarom ook over.
-    if: ${{ always() && github.event_name != 'pull_request' && needs.scan.result == 'success' }}
+    # Nooit op een pull request, en alleen na een scan die lukte. !cancelled() is nodig: de job nodig
+    # is dan overgeslagen, en zonder !cancelled() slaat GitHub deze job daarom ook over. Niet
+    # always(): dat start de job ook in een afgebroken run (zoals cluster in ci.yml).
+    if: ${{ !cancelled() && github.event_name != 'pull_request' && needs.scan.result == 'success' }}
     runs-on: ubuntu-24.04
     timeout-minutes: 5
     permissions:

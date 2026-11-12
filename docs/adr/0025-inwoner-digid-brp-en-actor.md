@@ -38,10 +38,12 @@ Wat vastligt:
 ### 1. De gesimuleerde DigiD
 
 #### Optie 1A: een inwoner in de realm van de gemeente, met het BSN in een claim
+
 Testinwoners staan in de realm van hun gemeente, met de realm-rol `inwoner` en een test-BSN als
 gebruikersattribuut. Een mapper zet het BSN in het access-token (claim `bsn`). De API neemt het BSN
 alleen aan uit een token met de rol `inwoner`, en weigert een token met `inwoner` naast een rol van een
 medewerker.
+
 - Voor: past op ADR-0014; de gemeente blijft de issuer, de scheiding tussen gemeenten blijft gelijk. [F]
 - Voor: geen nieuw onderdeel en geen dependency; dezelfde testclient en API-driver. [F]
 - Voor: de koppelstap krijgt echt een BSN met herkomst DigiD, zoals de golden cases vragen. [P]
@@ -52,8 +54,10 @@ medewerker.
   token wordt niet gelogd en komt niet in een URL. [F]
 
 #### Optie 1B: een eigen realm `digid`, met identity brokering naar elke gemeente
+
 Een gedeelde realm `digid` speelt de landelijke DigiD. De realm van elke gemeente laat de inwoner
 daar inloggen en maakt een eigen token met de rol `inwoner` en het BSN.
+
 - Voor: lijkt meer op de werkelijkheid: één landelijk inlogmiddel, een eigen gebruiker per gemeente. [A]
 - Voor: inwoners en medewerkers zijn gescheiden ingelogd. [A]
 - Tegen: veel meer configuratie: brokering, first-broker-login en mappers per gemeente; testen met de
@@ -61,6 +65,7 @@ daar inloggen en maakt een eigen token met de rol `inwoner` en het BSN.
 - Tegen: een realm die geen gemeente is, naast de lijst uit ADR-0014. [F]
 
 #### Optie 1C: geen BSN in het token; de API koppelt `sub` aan een persoon
+
 - Voor: geen BSN in het token. [F]
 - Tegen: zo werkt DigiD niet, en de koppelstap op het BSN wordt dan niet geoefend. [A]
 - Tegen: een tabel van `sub` naar persoon moet ergens vandaan komen; in de PoC alleen uit testdata. [F]
@@ -68,13 +73,16 @@ daar inloggen en maakt een eigen token met de rol `inwoner` en het BSN.
 ### 2. De gesimuleerde BRP
 
 #### Optie 2A: een adapter in de API, achter een poort, met synthetische gegevens
+
 Een poort `Brp` met één vraag: geef naam, geboortedatum en adres bij een BSN. De gesimuleerde
 adapter heeft een vaste set synthetische personen bij test-BSN's; tests geven hun eigen set mee.
+
 - Voor: geen dependency, geen container; snel en voorspelbaar in tests. [F]
 - Voor: een echte koppeling vervangt later alleen de adapter (ADR-0001). [P]
 - Tegen: het contract is ons eigen contract, niet dat van de echte BRP-bevraging. [F]
 
 #### Optie 2B: een mock van de landelijke BRP-API als container
+
 - Voor: het contract van de echte bevraging. [A] Niet nagegaan welke mock er is en onder welke licentie.
 - Tegen: een nieuw image in compose en het cluster, met scan, SBOM en handtekening (ADR-0022). [F]
 - Tegen: meer dan stap 1 en 2 nodig hebben: alleen naam, geboortedatum en adres. [P]
@@ -82,8 +90,10 @@ adapter heeft een vaste set synthetische personen bij test-BSN's; tests geven hu
 ### 3. De actor in de audit
 
 #### Optie 3A: een kolom `actortype` naast `actor`
+
 `actortype` is `medewerker`, `persoon`, `systeem` of `beheer`, met een check in de database. Bij een
 persoon is `actor` het interne ID van de persoon, nooit het BSN.
+
 - Voor: eenduidig en te bevragen; nodig voor het scherm waarop de inwoner de raadplegingen ziet (P8). [P]
 - Voor: de bestaande regels krijgen bij de migratie `medewerker`; de beheerscripts schrijven voortaan
   `beheer`. [P]
@@ -92,6 +102,7 @@ persoon is `actor` het interne ID van de persoon, nooit het BSN.
   laten wel zien dat het beheer was. [F]
 
 #### Optie 3B: een voorvoegsel in `actor` (`persoon:…`, `systeem:…`)
+
 - Voor: geen schemawijziging. [F]
 - Tegen: betekenis in een tekst; elke lezer moet hem ontleden, en een `sub` die toevallig zo begint,
   is niet te onderscheiden. [P]
@@ -165,3 +176,25 @@ ADR-0024 P1 (een persoon heeft geen domein).
   `bericht` en `verslag`: dat is een verwijzing op ID, geen lezen of schrijven van de tabel. Splitst
   `personen` ooit af als eigen service (ADR-0001), dan vervallen die foreign keys.
 - Geen wijziging in gedrag, schema of rechten.
+
+## Aanvulling (2026-11-12): de rol `systeem` in een token, en de eis van het doel
+
+Aanleiding: een open vraag in #107 en punt 5 van #133. De toets van rol en doel (R-005,
+`apps/api/src/wmo-melding/domain/rol-doel.ts`) telt `systeem` mee als hij in de rollen staat, en de rollen
+van een gebruiker komen uit `realm_access.roles` van het token. Geen realm kent de rol `systeem`, maar niets
+hield een token met die rol tegen.
+
+- [F] De systeemactoren `koppelen`, `verdelen` (ADR-0027) en `kennisgever` (ADR-0031) hebben geen token:
+  de API of de kennisgever roept ze zelf aan, met de vaste rol `systeem`.
+- [P] De tokencontrole (`apps/api/src/authenticatie/token-controle.ts`) weigert een token met de rol
+  `systeem`, alleen of naast een andere rol, met 401. Dat volgt de weigering van een token met `inwoner` en
+  een rol van een medewerker: een token dat niet kan kloppen, weigeren we heel, en we laten niet stil een
+  rol weg. Zo krijgt niemand met een token de rechten van een systeemactor, ook niet als een beheerder de
+  rol per ongeluk in een realm zet.
+- [P] Elke systeemactor eist bij het opstarten zijn doel met `eisDoel` (R-005): zonder dat doel start hij
+  niet. Dat gold al voor `koppelen` en `verdelen`; nu ook voor `kennisgever`.
+- Getest in `token-controle.test.ts` (de rol `systeem` alleen, naast `consulent` en naast `inwoner`), in
+  `rol-doel.test.ts` en per systeemactor in de test van zijn use case.
+- [A] Krijgt een systeemactor ooit een eigen client in Keycloak (client credentials, zie optie 4), dan
+  is een nieuw besluit nodig over hoe de API dat token herkent; deze weigering blijft dan voor tokens van
+  gebruikers.

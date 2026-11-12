@@ -18,6 +18,12 @@ export interface Gebruiker {
 /** Rollen van een medewerker; een token met een van deze rollen én `inwoner` is ongeldig (ADR-0025). */
 export const MEDEWERKERSROLLEN = ['consulent', 'teamleider'] as const;
 
+/**
+ * De rol van de vaste systeemactoren (R-005). Die hebben geen token; een token met deze rol is ongeldig, zodat
+ * niemand met een token de rechten van de systeemactor krijgt (ADR-0025, aanvulling 2026-11-12).
+ */
+export const SYSTEEMROL = 'systeem';
+
 export class NietGeauthenticeerd extends Error {
   constructor(reden: string) {
     super(reden);
@@ -76,6 +82,7 @@ export class TokenControle {
         throw new NietGeauthenticeerd('Token zonder subject');
       }
       const rollen = realmRollen(payload);
+      if (rollen.includes(SYSTEEMROL)) throw new NietGeauthenticeerd('Token met de rol systeem');
       if (!rollen.includes('inwoner')) return { id: payload.sub, gemeente, rollen };
       if (MEDEWERKERSROLLEN.some((rol) => rollen.includes(rol))) {
         throw new NietGeauthenticeerd('Token met de rol inwoner en een rol van een medewerker');

@@ -21,7 +21,7 @@ describe('GET /auth/gemeenten', () => {
     });
     const module = await Test.createTestingModule({ imports: [GemeentenModule.met(configuratie)] }).compile();
     app = module.createNestApplication({ logger: false });
-    pasInstellingenToe(app);
+    pasInstellingenToe(app, configuratie);
     await app.listen(0, '127.0.0.1');
     basis = await app.getUrl();
   });

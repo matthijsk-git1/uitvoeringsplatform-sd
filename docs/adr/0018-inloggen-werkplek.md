@@ -120,6 +120,20 @@ browserdriver voor de acceptatietests (ADR-0006); die volgen op deze ADR.
   binnen, en een bereik dat de pods omvat, kan ook het adres omvatten dat nginx als afzender
   ziet; dan telt een adres dat de afzender zelf invult. Een aantal hangt alleen af van wie de BFF
   kan bereiken, en dat legt de NetworkPolicy vast (LES-0008).
+- Aanvulling (2026-11-12): wat de BFF nu doet, waar het afwijkt van de tekst hierboven.
+  - **Headers terug naar de browser:** de status en alleen `content-type`, `content-disposition`,
+    `x-content-type-options`, `content-security-policy` en `cache-control`. De vier na `content-type` zet de
+    API bij een document: altijd als bijlage, niet als ander type geraden, niet in de pagina en niet in een
+    cache (ADR-0030, dreigingsmodel documenten DOC5). Nooit `set-cookie` of andere headers van de API. [F]
+  - **De build:** bij de uitrol serveert nginx de gebouwde werkplek en het portaal, en zet `/auth` en `/api`
+    door naar de BFF van die app (ADR-0021, ADR-0026). De BFF serveert geen bestanden. Dat vervangt "bij de
+    uitrol serveert de BFF ook de gebouwde werkplek" onder Eén origin. [F]
+  - **Logging:** de BFF logt nu geen verzoeken, ook niet methode, pad en status (dreigingsmodel I7 in
+    `docs/dreigingsmodel/werkvoorraad.md`). De [P] onder Gevolgen is dus niet gebouwd; wat er gelogd moet
+    worden, blijft daar open. [F]
+  - **De grote body:** op de ene route met een grote body van de app (ADR-0030) toetst de BFF eerst de
+    CSRF-header (403) en de sessie (401), met dezelfde controles als op elke route, en leest hij de body pas
+    daarna (dreigingsmodel documenten DOC4). [F]
 
 ## Gevolgen
 

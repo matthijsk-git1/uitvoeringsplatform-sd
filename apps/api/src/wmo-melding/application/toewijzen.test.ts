@@ -3,7 +3,8 @@ import { parseGemeente } from '../../gemeente/gemeente.js';
 import { kalenderdatum } from '../domain/kalenderdatum.js';
 import { bepaalOnderzoekstermijn } from '../domain/onderzoekstermijn.js';
 import { type Geheugenmelding, GeheugenVerdeelopslag } from './geheugen-verdeelopslag.testhulp.js';
-import { MeldingOnbekend, MeldingVerdelen } from './melding-verdelen.js';
+import { DoelNietToegestaan, type eisDoel } from '../domain/rol-doel.js';
+import { MeldingOnbekend, MeldingVerdelen, VERDEELACTOR } from './melding-verdelen.js';
 
 // Golden cases GC-038 t/m GC-043: automatisch toewijzen (R-009; besluiten-briefing-c.md; ADR-0027).
 // Teams, verdeelregels, wijkcodes en ID's zijn synthetisch [A]. De peildatum is maandag 2026-11-16;
@@ -256,5 +257,27 @@ describe('verdelen: randgevallen (ADR-0027)', () => {
 
     await expect(verdelen.verdeel(vlietdorp, 'M-9')).rejects.toThrow(MeldingOnbekend);
     expect(opslag.audit).toEqual([]);
+  });
+});
+
+describe('de systeemactor verdelen eist zijn doel (R-005)', () => {
+  it('bij het opstarten: werk verdelen, voor de vaste actor; gooit de eis, dan start hij niet', () => {
+    const gevraagd: Parameters<typeof eisDoel>[] = [];
+    new MeldingVerdelen(
+      new GeheugenVerdeelopslag(),
+      () => PEILMOMENT,
+      (actor, doel) => {
+        gevraagd.push([actor, doel]);
+        return 'systeem';
+      },
+    );
+    expect(gevraagd).toEqual([[VERDEELACTOR, 'werk verdelen']]);
+
+    const weiger = () => {
+      throw new DoelNietToegestaan(VERDEELACTOR, 'werk verdelen');
+    };
+    expect(() => new MeldingVerdelen(new GeheugenVerdeelopslag(), () => PEILMOMENT, weiger)).toThrow(
+      DoelNietToegestaan,
+    );
   });
 });

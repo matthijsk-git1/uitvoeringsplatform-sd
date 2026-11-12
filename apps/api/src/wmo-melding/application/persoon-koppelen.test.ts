@@ -4,7 +4,8 @@ import { GesimuleerdeBrp } from '../../personen/adapters/gesimuleerde-brp.js';
 import type { BrpPersoon } from '../../personen/application/brp.js';
 import { parseBsn } from '../../personen/domain/koppelen.js';
 import { GeheugenZaakopslag, volgnummers } from './geheugen-zaakopslag.testhulp.js';
-import { BsnNietBevestigd, PersoonKoppelen, type Ontvangen } from './persoon-koppelen.js';
+import { DoelNietToegestaan, type eisDoel } from '../domain/rol-doel.js';
+import { BsnNietBevestigd, PersoonKoppelen, SYSTEEMACTOR, type Ontvangen } from './persoon-koppelen.js';
 import type { NieuwePersoon } from '../../personen/application/personenopslag.js';
 
 // Golden cases GC-019 t/m GC-022: koppelen door de systeemactor (R-006). [Q] V11: `BSN-A` en
@@ -255,5 +256,21 @@ describe('koppelen door de systeemactor (golden cases GC-019 t/m GC-022)', () =>
 
     expect(opslag.personen[0]).toMatchObject({ bsnHerkomst: 'BRP-1', gegevensHerkomst: 'BRP-1' });
     expect(opslag.betrokkenheden[0]).toMatchObject({ koppelherkomst: 'INVOER-1' });
+  });
+});
+
+describe('de systeemactor koppelen eist zijn doel (R-005)', () => {
+  it('bij het opstarten: persoon koppelen, voor de vaste actor; gooit de eis, dan start hij niet', () => {
+    const gevraagd: Parameters<typeof eisDoel>[] = [];
+    new PersoonKoppelen(new GesimuleerdeBrp({}), volgnummers('P-9'), (actor, doel) => {
+      gevraagd.push([actor, doel]);
+      return 'systeem';
+    });
+    expect(gevraagd).toEqual([[SYSTEEMACTOR, 'persoon koppelen']]);
+
+    const weiger = () => {
+      throw new DoelNietToegestaan(SYSTEEMACTOR, 'persoon koppelen');
+    };
+    expect(() => new PersoonKoppelen(new GesimuleerdeBrp({}), volgnummers('P-9'), weiger)).toThrow(DoelNietToegestaan);
   });
 });

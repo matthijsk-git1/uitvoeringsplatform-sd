@@ -40,12 +40,13 @@ export type NieuweToewijzing =
       readonly actor: string;
     };
 
-/** Een seintje aan de nieuwe consulent; geen acceptatiestap (GC-044). */
+/**
+ * Een seintje aan de nieuwe consulent; geen acceptatiestap (GC-044). Zonder eigenaar en status: de eigenaar is
+ * wie de melding nu toegewezen heeft, de status volgt uit de afhandeling (ADR-0029, migratie 0018).
+ */
 export interface NieuweOverdrachttaak {
   readonly soort: 'overdracht';
   readonly melding: string;
-  readonly eigenaar: string;
-  readonly status: 'open';
 }
 
 export interface NieuwSignaal {

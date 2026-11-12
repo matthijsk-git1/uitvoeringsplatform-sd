@@ -70,7 +70,7 @@ async function overdrachttaak(trx: Transaction<Schema>, naam: string, melding: s
 }
 
 describe('migratie 0018: taak zonder opgeslagen eigenaar en status', () => {
-  it('een taak waarvan de melding geen toewijzing heeft: de migratie faalt met de interne ID\'s en niets verandert', async () => {
+  it("een taak waarvan de melding geen toewijzing heeft: de migratie faalt met de interne ID's en niets verandert", async () => {
     await inTerugdraaiendeTransactie(async (trx) => {
       await m0018.down(trx);
       await meldingMet(trx, 'M-zonder', null);

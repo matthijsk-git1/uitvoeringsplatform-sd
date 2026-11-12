@@ -94,6 +94,19 @@ function inzienOp(
   );
 }
 
+/**
+ * De taken van een melding zoals de consulent ze ziet. Eigenaar en status worden afgeleid uit de toewijzing en
+ * de afhandeling, niet opgeslagen (ADR-0029, migratie 0018).
+ */
+async function takenGezienDoor(opslag: GeheugenVerdeelopslag, consulent: string, meldingId: string) {
+  const opgeslagen: OpgeslagenTaak[] = opslag.taken
+    .filter((t) => t.melding === meldingId)
+    .map((t, i) => ({ id: `t-${i}`, soort: t.soort, correctieverzoek: null, afgehandeld: null }));
+  const medewerker = { id: consulent, gemeente: vlietdorp, rollen: ['consulent'] };
+  const detail = await inzienOp(opslag, [], opgeslagen).inzien(medewerker, meldingId);
+  return detail.taken.map((t) => [t.soort, t.status, t.eigenaar]);
+}
+
 async function fout(belofte: Promise<unknown>): Promise<unknown> {
   try {
     await belofte;
@@ -128,6 +141,7 @@ describe('herverdelen en overdragen (golden cases GC-044 t/m GC-049)', () => {
     ]);
     // Zonder eigenaar en status: die worden afgeleid (ADR-0029, migratie 0018).
     expect(opslag.taken).toEqual([{ soort: 'overdracht', melding: 'M-1' }]);
+    expect(await takenGezienDoor(opslag, 'C-20', 'M-1')).toEqual([['overdracht', 'open', 'C-20']]);
     expect(opslag.audit).toEqual([
       {
         gemeente: vlietdorp,
@@ -211,6 +225,8 @@ describe('herverdelen en overdragen (golden cases GC-044 t/m GC-049)', () => {
       { soort: 'overdracht', melding: 'M-1' },
       { soort: 'overdracht', melding: 'M-2' },
     ]);
+    expect(await takenGezienDoor(opslag, 'C-20', 'M-1')).toEqual([['overdracht', 'open', 'C-20']]);
+    expect(await takenGezienDoor(opslag, 'C-20', 'M-2')).toEqual([['overdracht', 'open', 'C-20']]);
     const regel = (objectId: string): AuditRegel => ({
       actor: 'TL-1',
       actortype: 'medewerker',
@@ -237,13 +253,9 @@ describe('herverdelen en overdragen (golden cases GC-044 t/m GC-049)', () => {
     expect(vind(opslag, 'M-1')?.toegewezenAan).toBe('C-20');
     expect(vind(opslag, 'M-2')?.toegewezenAan).toBe('C-20');
     expect(opslag.taken).toEqual(takenNa047);
-    // De afgeleide eigenaar van de open taak blijft C-20 (ADR-0029).
-    const c20 = { id: 'C-20', gemeente: vlietdorp, rollen: ['consulent'] };
-    const open = [{ id: 't-1', soort: 'overdracht', correctieverzoek: null, afgehandeld: null }] as const;
-    for (const m of ['M-1', 'M-2']) {
-      const detail = await inzienOp(opslag, [], open).inzien(c20, m);
-      expect(detail.taken.map((t) => [t.status, t.eigenaar])).toEqual([['open', 'C-20']]);
-    }
+    // Beide taken hebben nog eigenaar C-20 en status open, afgeleid (ADR-0029).
+    expect(await takenGezienDoor(opslag, 'C-20', 'M-1')).toEqual([['overdracht', 'open', 'C-20']]);
+    expect(await takenGezienDoor(opslag, 'C-20', 'M-2')).toEqual([['overdracht', 'open', 'C-20']]);
     const sindsdien = opslag.audit.slice(auditNa047).map((a) => a.regel);
     expect(
       sindsdien.filter(

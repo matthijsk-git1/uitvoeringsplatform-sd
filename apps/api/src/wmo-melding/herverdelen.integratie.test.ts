@@ -178,7 +178,12 @@ describe('POST /meldingen/:id/herverdelen (R-010)', () => {
     expect(await antwoord.json()).toEqual({ melding: id('R-4'), consulent: sub('daan') });
     expect(await toegewezen('R-4')).toBe(sub('daan'));
     // De taak bewaart geen eigenaar en status meer (ADR-0029, migratie 0018) ...
-    const taken = await databases.voor(vlietdorp).selectFrom('taak').selectAll().where('melding', '=', id('R-4')).execute();
+    const taken = await databases
+      .voor(vlietdorp)
+      .selectFrom('taak')
+      .selectAll()
+      .where('melding', '=', id('R-4'))
+      .execute();
     expect(taken.map((t) => [t.soort, 'eigenaar' in t, 'status' in t])).toEqual([['overdracht', false, false]]);
     // ... maar daan ziet hem als eigenaar, afgeleid uit de toewijzing.
     const detail = await fetch(`${basis}/meldingen/${id('R-4')}`, {

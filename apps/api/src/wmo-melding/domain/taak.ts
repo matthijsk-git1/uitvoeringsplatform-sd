@@ -3,7 +3,7 @@
 // open taak hoort bij de melding, en de eigenaar is de consulent aan wie de melding nu is toegewezen. Zo
 // gaan open taken vanzelf mee als de teamleider herverdeelt of overdraagt (GC-044, GC-047, GC-058); een
 // taak ligt nooit bij iemand die geen toegang meer heeft (T3). Een afgehandelde taak hoort bij wie haar
-// afhandelde. De opgeslagen kolom `taak.eigenaar` wordt niet gelezen.
+// afhandelde. Eigenaar en status worden niet opgeslagen (migratie 0018).
 
 export const TAAKSOORTEN = ['overdracht', 'correctieverzoek'] as const;
 

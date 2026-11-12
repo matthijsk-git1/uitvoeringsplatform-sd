@@ -1,7 +1,7 @@
 import type { GemeenteId } from '../../gemeente/gemeente.js';
 import type { Doel } from '../domain/doel.js';
 import { meldingsdatumUit } from '../domain/meldingsdatum.js';
-import { toetsDoel } from '../domain/rol-doel.js';
+import { eisDoel } from '../domain/rol-doel.js';
 import { kiesConsulent, type Verdeelbeslissing } from '../domain/verdelen.js';
 import type { Verdeeltransacties } from './verdeelopslag.js';
 
@@ -35,8 +35,10 @@ export class MeldingVerdelen {
     private readonly transacties: Verdeeltransacties,
     /** Het tijdstip van nu, ISO met tijdzone; de peildatum volgt eruit in Nederlandse tijd. */
     private readonly nu: () => string,
+    /** De eis van R-005; alleen een test geeft een andere mee, om te zien dat hij bij het opstarten loopt. */
+    eis: typeof eisDoel = eisDoel,
   ) {
-    if (!toetsDoel(VERDEELACTOR.rollen, DOEL).toegestaan) throw new Error('De systeemactor mag niet verdelen');
+    eis(VERDEELACTOR, DOEL);
   }
 
   async verdeel(gemeente: GemeenteId, id: string): Promise<Verdeeld> {

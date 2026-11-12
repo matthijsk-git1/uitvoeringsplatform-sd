@@ -3,7 +3,7 @@ import type { GemeenteId } from '../../gemeente/gemeente.js';
 import type { Brp } from '../../personen/application/brp.js';
 import { beslisKoppeling, type Bsn, type GegevensZonderBsn } from '../../personen/domain/koppelen.js';
 import type { Doel } from '../domain/doel.js';
-import { toetsDoel } from '../domain/rol-doel.js';
+import { eisDoel } from '../domain/rol-doel.js';
 import type { Herkomstsoort } from '../../personen/application/personenopslag.js';
 import type { Betrokkenheidsrol, Zaakopslag } from './zaakopslag.js';
 
@@ -38,8 +38,10 @@ export class PersoonKoppelen {
   constructor(
     private readonly brp: Brp,
     private readonly nieuwId: () => string,
+    /** De eis van R-005; alleen een test geeft een andere mee, om te zien dat hij bij het opstarten loopt. */
+    eis: typeof eisDoel = eisDoel,
   ) {
-    if (!toetsDoel(SYSTEEMACTOR.rollen, DOEL).toegestaan) throw new Error('De systeemactor mag niet koppelen');
+    eis(SYSTEEMACTOR, DOEL);
   }
 
   /** Koppelt binnen een lopende transactie een persoon met deze rol aan de melding. */

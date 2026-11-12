@@ -16,10 +16,9 @@ import { meldAan, type TestGebruiker } from '../testhulp/keycloak.testhulp.js';
 
 const configuratie = leesConfiguratie(process.env);
 const beheer = leesBeheerConfiguratie(process.env);
-const vlietdorp: GemeenteId = parseGemeente(
-  'vlietdorp',
-  configuratie.gemeenten.map((g) => g.gemeente),
-);
+const toegestaan = configuratie.gemeenten.map((g) => g.gemeente);
+const vlietdorp: GemeenteId = parseGemeente('vlietdorp', toegestaan);
+const heuvelstad: GemeenteId = parseGemeente('heuvelstad', toegestaan);
 
 let databases: GemeenteDatabases;
 let gebruikers: Record<string, TestGebruiker>;
@@ -55,6 +54,7 @@ beforeAll(async () => {
     ['vlietdorp', 'fatima'],
     ['vlietdorp', 'daan'],
     ['heuvelstad', 'iris'],
+    ['heuvelstad', 'lotte'],
   ]);
   databases = new GemeenteDatabases(configuratie);
   const module = await Test.createTestingModule({ imports: [AppModule] }).compile();
@@ -264,5 +264,121 @@ describe('het persoonlijk plan in het portaal (R-020, GC-037)', () => {
       422,
     );
     expect((await vraag('POST', planPad(), undefined, { inhoud: pdf.toString('base64') })).status).toBe(401);
+  });
+});
+
+describe('een andere gemeente (iris en lotte, Heuvelstad)', () => {
+  const portaal = () => `/portaal/meldingen/${melding}/documenten`;
+  /** De auditregels in een gemeente op de melding en de documenten van deze run. */
+  async function auditOp(gemeente: GemeenteId) {
+    const docs = await databases
+      .voor(vlietdorp)
+      .selectFrom('document')
+      .select('id')
+      .where('melding', '=', melding)
+      .execute();
+    return databases
+      .voor(gemeente)
+      .selectFrom('audit')
+      .select(['actor', 'handeling', 'objecttype', 'object_id', 'gemeente'])
+      .where('object_id', 'in', [melding, ...docs.map((d) => d.id)])
+      .orderBy('id')
+      .execute();
+  }
+  const documentenBij = (gemeente: GemeenteId) =>
+    databases
+      .voor(gemeente)
+      .selectFrom('document')
+      .select(['id', 'soort', 'herkomst'])
+      .where('melding', '=', melding)
+      .orderBy('id')
+      .execute();
+  const geweigerdIn = async (gemeente: GemeenteId) =>
+    (await auditOp(gemeente)).map((r) => [r.actor, r.handeling, r.objecttype, r.object_id, r.gemeente]);
+
+  it('werkplek, de lijst en ophalen: zonder token 401; een inwoner 403; zonder toewijzing 404 bij ophalen', async () => {
+    expect((await vraag('GET', documenten())).status).toBe(401);
+    expect((await vraag('GET', documenten(), 'sam')).status).toBe(403);
+    expect((await vraag('GET', `${documenten()}/${id}`)).status).toBe(401);
+    expect((await vraag('GET', `${documenten()}/${id}`, 'sam')).status).toBe(403);
+    expect((await vraag('GET', `${documenten()}/${id}`, 'daan')).status).toBe(404);
+  });
+
+  it('werkplek, vrijgeven: zonder token 401; een inwoner 403', async () => {
+    expect((await vraag('POST', `${documenten()}/${id}/vrijgeven`)).status).toBe(401);
+    expect((await vraag('POST', `${documenten()}/${id}/vrijgeven`, 'sam')).status).toBe(403);
+  });
+
+  it('iris vraagt de lijst en het document op: 404, geweigerd in Heuvelstad, niets in Vlietdorp', async () => {
+    const inVlietdorp = await auditOp(vlietdorp);
+
+    const lijst = await vraag('GET', documenten(), 'iris');
+    const ophalen = await vraag('GET', `${documenten()}/${id}`, 'iris');
+
+    expect([lijst.status, ophalen.status]).toEqual([404, 404]);
+    expect(Buffer.from(await ophalen.arrayBuffer()).includes(pdf)).toBe(false);
+    const inHeuvelstad = await geweigerdIn(heuvelstad);
+    expect(inHeuvelstad.filter((r) => r[0] === sub('iris') && r[1] === 'raadplegen geweigerd')).toEqual([
+      [sub('iris'), 'raadplegen geweigerd', 'melding', melding, 'heuvelstad'],
+      [sub('iris'), 'raadplegen geweigerd', 'melding', melding, 'heuvelstad'],
+    ]);
+    expect(await auditOp(vlietdorp)).toEqual(inVlietdorp);
+  });
+
+  it('iris geeft een document vrij: 404, geweigerd in Heuvelstad; in Vlietdorp niets, het blijft niet zichtbaar', async () => {
+    const nieuw = (await (await vraag('POST', documenten(), 'fatima', document(pdf, 'medisch advies'))).json()) as {
+      id: string;
+    };
+    const inVlietdorp = await auditOp(vlietdorp);
+
+    expect((await vraag('POST', `${documenten()}/${nieuw.id}/vrijgeven`, 'iris')).status).toBe(404);
+
+    expect(await geweigerdIn(heuvelstad)).toContainEqual([
+      sub('iris'),
+      'vrijgeven geweigerd',
+      'melding',
+      melding,
+      'heuvelstad',
+    ]);
+    expect(await auditOp(vlietdorp)).toEqual(inVlietdorp);
+    expect(
+      await databases
+        .voor(vlietdorp)
+        .selectFrom('documentvrijgave')
+        .selectAll()
+        .where('document', '=', nieuw.id)
+        .execute(),
+    ).toEqual([]);
+    const bijSam = (await (await vraag('GET', portaal(), 'sam')).json()) as { id: string }[];
+    expect(bijSam.map((d) => d.id)).not.toContain(nieuw.id);
+  });
+
+  it('lotte vraagt de documenten van Sam op, ook het vrijgegeven document: 404, geweigerd in Heuvelstad, niets in Vlietdorp', async () => {
+    const inVlietdorp = await auditOp(vlietdorp);
+
+    const lijst = await vraag('GET', portaal(), 'lotte');
+    const ophalen = await vraag('GET', `${portaal()}/${id}`, 'lotte');
+
+    expect([lijst.status, ophalen.status]).toEqual([404, 404]);
+    expect(Buffer.from(await ophalen.arrayBuffer()).includes(pdf)).toBe(false);
+    const inHeuvelstad = (await auditOp(heuvelstad)).map((r) => [r.handeling, r.objecttype, r.object_id, r.gemeente]);
+    expect(inHeuvelstad).toContainEqual(['raadplegen geweigerd', 'melding', melding, 'heuvelstad']);
+    expect(await auditOp(vlietdorp)).toEqual(inVlietdorp);
+  });
+
+  it('lotte dient een persoonlijk plan in bij de melding van Sam: 404, geweigerd in Heuvelstad, geen document in Vlietdorp', async () => {
+    const inVlietdorp = await auditOp(vlietdorp);
+    const voor = await documentenBij(vlietdorp);
+
+    const antwoord = await vraag('POST', `/portaal/meldingen/${melding}/persoonlijk-plan`, 'lotte', {
+      inhoud: pdf.toString('base64'),
+    });
+
+    expect(antwoord.status).toBe(404);
+    const inHeuvelstad = (await auditOp(heuvelstad)).map((r) => [r.handeling, r.objecttype, r.object_id, r.gemeente]);
+    expect(inHeuvelstad).toContainEqual(['toevoegen geweigerd', 'melding', melding, 'heuvelstad']);
+    expect(await auditOp(vlietdorp)).toEqual(inVlietdorp);
+    expect(await documentenBij(vlietdorp)).toEqual(voor);
+    expect(await documentenBij(heuvelstad)).toEqual([]);
   });
 });

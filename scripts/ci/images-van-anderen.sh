@@ -10,7 +10,8 @@
 # Omgeving (allemaal optioneel):
 #   RAPPORT        bestand voor een rapport in Markdown. Dan faalt het script niet op een bevinding
 #                  (de dagelijkse run op main, die er een issue van maakt). Zonder RAPPORT faalt het
-#                  op HIGH of CRITICAL (een pull request). Een scan die niet lukt, faalt altijd.
+#                  op HIGH of CRITICAL met een fix (een pull request); zonder fix noemt het ze
+#                  alleen. Een scan die niet lukt, faalt altijd.
 #   GITHUB_OUTPUT  met RAPPORT: het aantal bevindingen en het rapport als uitvoer van de stap
 #   SBOM_MAP       map voor de SBOM's (standaard: een tijdelijke map, na afloop weg)
 set -euo pipefail
@@ -58,6 +59,6 @@ if [ -n "${RAPPORT:-}" ]; then
   echo "Rapport in $RAPPORT."
 else
   node scripts/ci/images-van-anderen.mjs rapport "$uitslag"
-  echo "Images van anderen gescand: geen HIGH of CRITICAL."
+  echo "Images van anderen gescand: geen HIGH of CRITICAL met een fix."
 fi
 if [ -n "${SBOM_MAP:-}" ]; then echo "SBOM's in $SBOM_MAP."; fi

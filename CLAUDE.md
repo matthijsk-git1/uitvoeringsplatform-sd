@@ -208,6 +208,13 @@ TypeScript strict; geen `any` zonder reden in een commentaar.
   `IMAGE_PREFIX`, `IMAGE_TAG` en `SBOM_MAP`; vereist Docker. De werkplek en het portaal draaien nginx met https op
   poort 8443 met de securityheaders (M3) en zetten `/auth` en `/api` door naar `BFF_URL` (in het
   portaal de BFF van het portaal)
+- `bash scripts/ci/images-van-anderen.sh`: SBOM en Trivy-scan van de images van anderen uit
+  `infra/k8s/base/basis/` (postgres, Keycloak, SeaweedFS, Mailpit; niet het gereedschap voor het lokale
+  cluster), met de uitzonderingen uit `scripts/ci/trivy/uitzonderingen-images.yaml` (elk met reden en
+  einddatum; `pnpm controle` toetst dat). Faalt op HIGH of CRITICAL; met `RAPPORT=<bestand>` een rapport en
+  geen fout op een bevinding. Workflow `images van anderen`: blokkerend op een PR die
+  `infra/compose/docker-compose.yml` of `infra/k8s/base/basis/` wijzigt, dagelijks op main met één issue
+  (label `kwetsbaarheid-image`, ADR-0022). Optioneel `SBOM_MAP`; vereist Docker en node
 - `pnpm --filter @uitvoeringsplatform/bff start`: BFF van de werkplek na `pnpm build` (ADR-0018),
   op `127.0.0.1:3001` (`HOST`, `BFF_PORT`); vereist `GEMEENTEN`, `KEYCLOAK_URL`, `API_URL`,
   `WERKPLEK_URL` en `WERKPLEK_CLIENT_SECRET_<NAAM>` per gemeente. Met `BFF_APP=portaal` dezelfde

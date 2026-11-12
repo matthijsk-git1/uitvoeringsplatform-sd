@@ -81,7 +81,8 @@ TypeScript strict; geen `any` zonder reden in een commentaar.
 - `pnpm cluster:back-up <gemeente> [bestand]` en `pnpm cluster:herstel <gemeente> <bestand>`:
   `pg_dump` en `pg_restore` van één gemeentedatabase in het cluster, als beheerrol; beide schrijven
   een auditregel. Herstel in één transactie: de gegevens uit de back-up, maar de audittrail groeit
-  alleen (regels van na de back-up blijven; afwijkende regels worden gemeld). Een kapotte back-up
+  alleen (regels van na de back-up blijven; afwijkende regels worden gemeld, en ook wie na de back-up de
+  voorkeur voor de kennisgeving veranderde, met alleen het persoons-ID, KG9). Een kapotte back-up
   verandert niets. `pnpm cluster:oefen-herstel [gemeente]` oefent dat met een merkteken en
   controleert ook de audit en dat de andere gemeenten ongemoeid blijven, en dat een document met een echt
   object na het herstel terug en op te halen is (herstel zet alleen de database terug, ADR-0030)
@@ -99,7 +100,7 @@ TypeScript strict; geen `any` zonder reden in een commentaar.
   Security weigert een pod met `--privileged`, de images zijn ondertekend door de bouwidentiteit,
   `cosign verify` weigert een andere identiteit of uitgever, en de policy-controller laat alleen
   eigen images met een attestatie van de bouwidentiteit en Keycloak, postgres, de objectopslag en Mailpit
-  op hun digest toe (ADR-0023; acht gevallen met `kubectl run --dry-run=server`)
+  op hun digest toe (ADR-0023; negen gevallen met `kubectl run --dry-run=server`)
 - `bash scripts/cluster/maak-policy-controller.sh`: maakt `infra/k8s/base/beleid/policy-controller.yaml`
   opnieuw uit de Helm-chart van de Sigstore policy-controller (chart op checksum, helm in een
   container); bij een nieuwe versie checksums ophogen, draaien en de diff nakijken. Dependabot

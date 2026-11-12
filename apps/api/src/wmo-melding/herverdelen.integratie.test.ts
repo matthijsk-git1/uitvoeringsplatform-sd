@@ -27,13 +27,16 @@ const heuvelstad: GemeenteId = parseGemeente('heuvelstad', toegestaan);
 function alsBeheerder(gemeente: GemeenteId): Kysely<Schema> {
   const verbinding = configuratie.gemeenten.find((g) => g.gemeente === gemeente);
   if (!verbinding) throw new Error(`Geen verbinding voor ${gemeente}`);
-  return maakPostgresDatabase({
-    host: configuratie.host,
-    poort: configuratie.poort,
-    database: verbinding.database,
-    gebruiker: beheer.gebruiker,
-    wachtwoord: beheer.wachtwoord,
-  });
+  return maakPostgresDatabase(
+    {
+      host: configuratie.host,
+      poort: configuratie.poort,
+      database: verbinding.database,
+      gebruiker: beheer.gebruiker,
+      wachtwoord: beheer.wachtwoord,
+    },
+    gemeente,
+  );
 }
 
 let databases: GemeenteDatabases;

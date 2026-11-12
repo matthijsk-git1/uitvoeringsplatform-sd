@@ -277,7 +277,7 @@ describe('audittrail is append-only (afgedwongen door de database)', () => {
     ['een toewijzing wijzigen (de geschiedenis groeit alleen)', sql`update toewijzing set consulent = 'x'`],
     ['een toewijzing verwijderen', sql`delete from toewijzing`],
     ['een signaal verwijderen', sql`delete from signaal`],
-    ['een taak afhandelen of overdragen (R-010)', sql`update taak set status = 'open', eigenaar = 'x'`],
+    ['een taak aan een andere melding hangen (R-010, ADR-0029)', sql`update taak set melding = 'x'`],
     ['een verstrekte versie wijzigen (ADR-0028)', sql`update verslagversie set verstrekt_aan = 'x'`],
     ['een onderwerp van een verstrekte versie wijzigen', sql`update versieonderwerp set inhoud = 'x'`],
     ['een verstrekte versie verwijderen', sql`delete from verslagversie`],

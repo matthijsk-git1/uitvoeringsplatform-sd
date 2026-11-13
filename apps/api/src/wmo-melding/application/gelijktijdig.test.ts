@@ -4,6 +4,7 @@ import { LETTERS, type Onderwerp } from '../domain/verslag.js';
 import { AlAfgehandeld, CorrectieNietOvernemen, CorrectieVerwerken } from './correctie-afhandelen.js';
 import { GeheugenVerslagopslag } from './geheugen-verslagopslag.testhulp.js';
 import { AlVerstrekt, VerslagVerstrekken } from './verslag-verstrekken.js';
+import type { Verslagopslag } from './verslagopslag.js';
 
 // ADR-0033: twee schrijvers tegelijk op één melding. De tweede wacht op de lock, ziet daarna wat de eerste
 // deed en weigert met een auditregel: al verstrekt of al afgehandeld (409). Twee verschillende correcties
@@ -126,5 +127,62 @@ describe('gelijktijdig op één melding (ADR-0033)', () => {
     expect(uitkomst.map((u) => u.versie)).toEqual([2, 3]);
     expect(opslag.versies.get('V-1')?.map((v) => v.versie)).toEqual([1, 2, 3]);
     expect(handelingen(opslag)).toEqual(['corrigeren', 'corrigeren']);
+  });
+});
+
+describe('de geheugenopslag bewaakt de lock (ADR-0033)', () => {
+  it('weigert schrijven zonder lock op de melding', async () => {
+    const opslag = opzet();
+    metVerzoeken(opslag, 'CV-1');
+    const versie = { versie: 2, verstrektOp: NU, verstrektAan: 'P-1' };
+    const afhandeling = {
+      uitkomst: 'niet overgenomen',
+      nieuweVersie: null,
+      uitleg: 'Synthetisch: klopt al.',
+      door: 'C-15',
+      tijdstip: NU,
+    } as const;
+    const pogingen: ((o: Verslagopslag) => Promise<unknown>)[] = [
+      (o) => o.bewaarConcept('V-1', NU, 'C-15', onderwerpen('Synthetisch: anders.')),
+      (o) => o.voegVersieToe('V-1', versie, 'C-15', onderwerpen('Synthetisch: anders.')),
+      (o) => o.handelCorrectieverzoekAf('CV-1', 'V-1', afhandeling),
+      (o) => o.maakVerslag('V-2', 'M-1'),
+      (o) => o.voegCorrectietaakToe('M-1', 'CV-1'),
+      (o) =>
+        o.voegReactieToe('V-1', 1, 'P-1', { verslag: 'klopt', oplossing: 'eens', aanvraag: 'ziet af', tijdstip: NU }),
+    ];
+    for (const poging of pogingen) {
+      await expect(opslag.binnen(vlietdorp, poging)).rejects.toThrow(/zonder lock/);
+    }
+    await expect(
+      opslag.binnen(vlietdorp, async (o) => {
+        await o.vergrendelMelding('M-1');
+        await o.handelCorrectieverzoekAf('CV-1', 'V-1', afhandeling);
+      }),
+    ).resolves.toBeUndefined();
+  });
+
+  it('een tweede transactie wacht tot de eerste klaar is', async () => {
+    const opslag = opzet();
+    const volgorde: string[] = [];
+    let laatEersteGaan = (): void => undefined;
+    const poort = new Promise<void>((los) => {
+      laatEersteGaan = los;
+    });
+    const eerste = opslag.binnen(vlietdorp, async (o) => {
+      await o.vergrendelMelding('M-1');
+      volgorde.push('eerste heeft de lock');
+      await poort;
+      volgorde.push('eerste klaar');
+    });
+    const tweede = opslag.binnen(vlietdorp, async (o) => {
+      await o.vergrendelMelding('M-1');
+      volgorde.push('tweede heeft de lock');
+    });
+    await new Promise((los) => setTimeout(los, 10));
+    expect(volgorde).toEqual(['eerste heeft de lock']);
+    laatEersteGaan();
+    await Promise.all([eerste, tweede]);
+    expect(volgorde).toEqual(['eerste heeft de lock', 'eerste klaar', 'tweede heeft de lock']);
   });
 });

@@ -74,6 +74,9 @@ bash scripts/ci/test-contextcontrole.sh
 stap "Herstel vergrendelt de audit (ADR-0021)" "Een auditregel die de app tijdens een herstel schrijft, wacht en gaat niet verloren; wegwerp-postgres"
 bash scripts/ci/test-herstel-audit.sh
 
+stap "Map voor een back-up (dreigingsmodel verslag, VS3)" "back-up.sh weigert een map die niet van jou is of ruimer dan 700"
+bash scripts/ci/test-back-upmap.sh
+
 stap "NetworkPolicy-controles van het cluster (LES-0007)" "Open waar dicht moet, of een mislukte exec, laat de controle falen; tegelijk per pod, in vaste volgorde"
 bash scripts/ci/test-netwerkcontroles.sh
 

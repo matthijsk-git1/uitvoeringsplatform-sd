@@ -88,7 +88,8 @@ TypeScript strict; geen `any` zonder reden in een commentaar.
   object na het herstel terug en op te halen is (herstel zet alleen de database terug, ADR-0030)
 - `pnpm cluster:specificaties`: na `cluster:op` de specificaties via de browser tegen de werkplek en
   het portaal in het cluster (achter nginx, https; een inwoner via het portaal; zonder de scenario's in
-  `ALLEEN_VIA_DE_API`), en axe tegen de werkplek en tegen het portaal (telefoon en laptop).
+  `ALLEEN_VIA_DE_API`), en axe tegen de werkplek en tegen het portaal (telefoon en laptop), en
+  `terug-na-uitloggen` achter het echte nginx (VS8).
   Testgegevens via `kubectl port-forward` naar postgres; zet daarna verse wachtwoorden voor de
   testgebruikers (op het scherm). Vereist `pnpm install` en `127.0.0.1 keycloak.localhost` in
   `/etc/hosts`; een minuut tussen twee runs (inloglimiet van de BFF, M4)
@@ -135,9 +136,15 @@ TypeScript strict; geen `any` zonder reden in een commentaar.
   ADR-0006), controleert de toegankelijkheid van de werkplek met axe (WCAG A en AA), start de gebouwde
   kennisgever (een ronde per gemeente, netjes stoppen, geen adres in de log; ADR-0031), start de BFF
   van het portaal en het portaal en controleert dat met axe op elk scherm, op telefoon- en
-  laptopformaat, zonder horizontaal scrollen (ADR-0026), en ruimt op (CI-job `omgeving`; vereist
+  laptopformaat, zonder horizontaal scrollen (ADR-0026), toetst Terug na uitloggen in werkplek en portaal
+  (`terug-na-uitloggen`, VS8), en ruimt op (CI-job `omgeving`; vereist
   Docker, jq, `pnpm install` en de poorten 5173 en 5174 vrij)
-- `BROWSER_SPOREN=<map>` bij de specificaties via de browser en bij axe: bij een fout een
+- `pnpm --filter @uitvoeringsplatform/acceptatietests terug-na-uitloggen`: Sam in het portaal en Fatima in de
+  werkplek loggen uit en gaan Terug; de HTML moet `Cache-Control: no-store` hebben en daarna staan er geen
+  gegevens en geen knop Uitloggen meer (dreigingsmodel `verslag.md` I5, VS8). In de volledige Chromium
+  (`channel: 'chromium'`) met de bfcache aan. Vereist een draaiende werkplek en portaal (`WERKPLEK_URL`,
+  `PORTAAL_URL`); draait in `pnpm controle:omgeving` en `pnpm cluster:specificaties`
+- `BROWSER_SPOREN=<map>` bij de specificaties via de browser, bij axe en bij `terug-na-uitloggen`: bij een fout een
   Playwright-trace (zip) en een schermafdruk per pagina in die map; in CI een artefact als de job
   `omgeving` of `cluster` faalt
 - `tests/scenarios.ts`: elk scenario uit `tests/specificaties/` staat erin, uitgevoerd of
@@ -168,7 +175,8 @@ TypeScript strict; geen `any` zonder reden in een commentaar.
   `127.0.0.1:3000` (`HOST`, `PORT`); `GET /health` geeft 200 zonder token, elke andere route
   vereist een token uit de realm van een gemeente (ADR-0014); vereist de databasevariabelen,
   `KEYCLOAK_URL` en `API_AUDIENCE` in `.env`. Elk antwoord van API en BFF heeft `Cache-Control: no-store`,
-  op één plek in `pasInstellingenToe` (VS1). Routes: `GET /ik`; `GET /werkvoorraad` en
+  op één plek in `pasInstellingenToe` (VS1). nginx zet ook `no-store` op de HTML van werkplek en portaal (niet op
+  `/assets/`), zodat geen scherm in de back/forward-cache komt (VS8). Routes: `GET /ik`; `GET /werkvoorraad` en
   `GET /meldingen/:id` (consulent, alleen toegewezen meldingen, audit per melding; de detailroute
   geeft ook de hulpvraag, of het onderzoek is uitgevoerd en de taken met hun afgeleide eigenaar, R-011,
   R-013, ADR-0029; optioneel
@@ -303,3 +311,7 @@ zijn, gaan er elk kwartaal weer uit.)
   migratie `audit` veranderde (een check, een kolom). Toets elke migratie op `audit` met een herstel uit een
   back-up van daarvóór, en laat up ook slagen op een schema dat al nieuw is (LES-0014; nog niet in een test: de
   hersteloefening maakt haar back-up met het schema van nu).
+- Playwright zet de back/forward-cache (bfcache) van Chromium standaard uit, en de headless shell kent hem niet.
+  Een toets van wat Terug na uitloggen laat zien, start de volledige Chromium zonder
+  `--disable-back-forward-cache`. Een scherm met persoonsgegevens krijgt `no-store`, niet `no-cache` (#212,
+  dreigingsmodel `verslag.md` VS8; geborgd in `tests/veiligheid/terug-na-uitloggen.ts`).

@@ -229,6 +229,41 @@ describe('POST /meldingen/:id/herverdelen (R-010)', () => {
       'herverdelen',
     ]);
   });
+
+  it('naar de huidige consulent: 422 met een auditregel, de melding ongewijzigd (T4, W5)', async () => {
+    // Na de vorige test ligt R-4 bij daan.
+    const voor = await databases
+      .voor(vlietdorp)
+      .selectFrom('toewijzing')
+      .select('soort')
+      .where('melding', '=', id('R-4'))
+      .execute();
+
+    const antwoord = await post(pad(), geldig(), 'tara');
+
+    expect(antwoord.status).toBe(422);
+    expect(await antwoord.text()).not.toContain(id('R-4'));
+    expect(await toegewezen('R-4')).toBe(sub('daan'));
+    const na = await databases
+      .voor(vlietdorp)
+      .selectFrom('toewijzing')
+      .select('soort')
+      .where('melding', '=', id('R-4'))
+      .execute();
+    expect(na).toEqual(voor);
+    const taken = await databases
+      .voor(vlietdorp)
+      .selectFrom('taak')
+      .select('soort')
+      .where('melding', '=', id('R-4'))
+      .execute();
+    expect(taken).toEqual([{ soort: 'overdracht' }]);
+    expect((await auditVan(vlietdorp, sub('tara'))).map((r) => r.handeling)).toEqual([
+      'herverdelen geweigerd',
+      'herverdelen',
+      'herverdelen geweigerd',
+    ]);
+  });
 });
 
 describe('POST /teams/:team/overdragen (R-010)', () => {

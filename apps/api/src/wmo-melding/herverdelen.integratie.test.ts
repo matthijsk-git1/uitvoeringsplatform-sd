@@ -138,6 +138,19 @@ const auditVan = (gemeente: GemeenteId, actor: string) =>
     .where('object_id', 'like', `%-${run}`)
     .orderBy('id')
     .execute();
+// Alle regels van de actor, ook op een object zonder het achtervoegsel van deze run (een ID van de verkeerde
+// vorm). De integratietests draaien na elkaar (fileParallelism: false), dus voor en na vergelijken mag.
+const aantalAuditVan = async (gemeente: GemeenteId, actor: string) =>
+  Number(
+    (
+      await databases
+        .voor(gemeente)
+        .selectFrom('audit')
+        .select((eb) => eb.fn.countAll().as('aantal'))
+        .where('actor', '=', actor)
+        .executeTakeFirstOrThrow()
+    ).aantal,
+  );
 
 describe('POST /meldingen/:id/herverdelen (R-010)', () => {
   const pad = () => `/meldingen/${id('R-4')}/herverdelen`;
@@ -170,8 +183,15 @@ describe('POST /meldingen/:id/herverdelen (R-010)', () => {
     expect((await auditVan(vlietdorp, sub('tara'))).map((r) => r.handeling)).toEqual(['herverdelen geweigerd']);
   });
 
-  it('een onbekend veld in het verzoek: 400', async () => {
+  it('een vormfout (onbekend veld, te lang veld, ID van de verkeerde vorm): 400 zonder auditregel (ADR-0020, aanvulling 2026-11-13)', async () => {
+    const voor = await aantalAuditVan(vlietdorp, sub('tara'));
+
     expect((await post(pad(), { ...geldig(), team: 'x' }, 'tara')).status).toBe(400);
+    expect((await post(pad(), { ...geldig(), reden: 'x'.repeat(65) }, 'tara')).status).toBe(400);
+    expect((await post('/meldingen/R-4;drop/herverdelen', geldig(), 'tara')).status).toBe(400);
+
+    expect(await toegewezen('R-4')).toBe(sub('fatima'));
+    expect(await aantalAuditVan(vlietdorp, sub('tara'))).toBe(voor);
   });
 
   it('tara herverdeelt naar daan: toewijzing, geschiedenis, taak overdracht en auditregel herverdelen', async () => {
@@ -238,6 +258,16 @@ describe('POST /teams/:team/overdragen (R-010)', () => {
   it('een onbekende reden: 422', async () => {
     expect((await post(pad(), { ...geldig(), reden: 'vakantie' }, 'tara')).status).toBe(422);
     expect(await toegewezen('R-1')).toBe(sub('fatima'));
+  });
+
+  it('een vormfout (onbekend veld, team-ID van de verkeerde vorm): 400 zonder auditregel (ADR-0020, aanvulling 2026-11-13)', async () => {
+    const voor = await aantalAuditVan(vlietdorp, sub('tara'));
+
+    expect((await post(pad(), { ...geldig(), melding: 'x' }, 'tara')).status).toBe(400);
+    expect((await post('/teams/noord;drop/overdragen', geldig(), 'tara')).status).toBe(400);
+
+    expect(await toegewezen('R-1')).toBe(sub('fatima'));
+    expect(await aantalAuditVan(vlietdorp, sub('tara'))).toBe(voor);
   });
 
   it('van gelijk aan naar: 422 met een auditregel op het team, de meldingen van fatima ongewijzigd (T4, W5)', async () => {

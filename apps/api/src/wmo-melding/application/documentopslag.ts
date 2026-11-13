@@ -29,6 +29,11 @@ export interface OpgeslagenDocument extends NieuwDocument {
 }
 
 export interface Documentopslag {
+  /**
+   * Lock op de melding tot het einde van de transactie (ADR-0033). De eerste stap van elke schrijvende
+   * transactie op de melding; lees daarna de toewijzing opnieuw. Een tweede transactie wacht hier.
+   */
+  vergrendelMelding(id: string): Promise<void>;
   haalMelding(id: string): Promise<MeldingGegevens | undefined>;
   /** De documenten bij de melding, in volgorde van toevoegen. */
   documenten(melding: string): Promise<OpgeslagenDocument[]>;

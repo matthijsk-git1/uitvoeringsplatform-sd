@@ -8,6 +8,10 @@ import type { MeldingGegevens } from './poorten.js';
  * Documenten en hun inhoud in het geheugen, met alles-of-niets per transactie voor de database. De
  * objectopslag doet niet mee aan de transactie, net als de echte: een mislukte transactie laat een los
  * object achter. De rechten en de echte opslag zitten in de integratietest.
+ *
+ * De lock op de melding (ADR-0033) is een wachtrij per melding: een tweede transactie wacht tot de eerste
+ * klaar is. Met `eisLock` weigert de opslag schrijven op een melding zonder die lock; zo valt een vergeten
+ * lock op. De rollback bij een fout zet de hele opslag terug; dat is grof, maar genoeg voor de unittests.
  */
 export class GeheugenDocumentopslag implements Documenttransacties, Inhoudsopslag {
   meldingen: MeldingGegevens[] = [];
@@ -15,16 +19,56 @@ export class GeheugenDocumentopslag implements Documenttransacties, Inhoudsopsla
   audit: { gemeente: GemeenteId; regel: AuditRegel }[] = [];
   /** Per gemeente de objecten: sleutel en versie naar inhoud. */
   objecten = new Map<string, Uint8Array>();
+  /** Weigert schrijven op een melding zonder lock (ADR-0033). */
+  eisLock = false;
   #volgnummer = 0;
+  /** Per melding de wachtrij van locks. */
+  #sloten = new Map<string, Promise<void>>();
+  #vergrendeld = new Set<string>();
+
+  /** Neemt de lock op de melding, zoals een andere transactie; geeft een functie die hem vrijgeeft. */
+  async neemLock(melding: string): Promise<() => void> {
+    const vorige = this.#sloten.get(melding) ?? Promise.resolve();
+    let vrij = () => {};
+    const deze = new Promise<void>((klaar) => {
+      vrij = klaar;
+    });
+    const keten = vorige.then(() => deze);
+    this.#sloten.set(melding, keten);
+    await vorige;
+    this.#vergrendeld.add(melding);
+    return () => {
+      this.#vergrendeld.delete(melding);
+      if (this.#sloten.get(melding) === keten) this.#sloten.delete(melding);
+      vrij();
+    };
+  }
+
+  isVergrendeld(melding: string): boolean {
+    return this.#vergrendeld.has(melding);
+  }
 
   async binnen<T>(gemeente: GemeenteId, werk: (opslag: Documentopslag) => Promise<T>): Promise<T> {
     const kopie = { documenten: [...this.documenten], audit: [...this.audit] };
+    const gehouden = new Map<string, () => void>();
+    const magSchrijven = (melding: string | undefined) => {
+      if (this.eisLock && (melding === undefined || !gehouden.has(melding))) {
+        throw new Error('Schrijven zonder lock op de melding (ADR-0033)');
+      }
+    };
     const opslag: Documentopslag = {
+      vergrendelMelding: async (id) => {
+        if (!gehouden.has(id)) gehouden.set(id, await this.neemLock(id));
+      },
       haalMelding: async (id) => this.meldingen.find((m) => m.id === id),
       documenten: async (melding) => this.documenten.filter((d) => d.melding === melding),
       document: async (id) => this.documenten.find((d) => d.id === id),
-      voegDocumentToe: async (d) => void this.documenten.push({ ...d, vrijgegeven: null }),
+      voegDocumentToe: async (d) => {
+        magSchrijven(d.melding);
+        this.documenten.push({ ...d, vrijgegeven: null });
+      },
       geefVrij: async (id, door, tijdstip) => {
+        magSchrijven(this.documenten.find((d) => d.id === id)?.melding);
         if (this.documenten.find((d) => d.id === id)?.vrijgegeven) throw new Error('al vrijgegeven (unique)');
         this.documenten = this.documenten.map((d) => (d.id === id ? { ...d, vrijgegeven: { door, tijdstip } } : d));
       },
@@ -35,6 +79,8 @@ export class GeheugenDocumentopslag implements Documenttransacties, Inhoudsopsla
     } catch (fout) {
       Object.assign(this, kopie);
       throw fout;
+    } finally {
+      for (const vrij of gehouden.values()) vrij();
     }
   }
 

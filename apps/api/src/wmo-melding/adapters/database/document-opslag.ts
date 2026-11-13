@@ -47,6 +47,11 @@ function opslagIn(trx: Transaction<Schema>, gemeente: GemeenteId): Documentopsla
       .selectAll('document')
       .select(['documentvrijgave.vrijgegeven_door', 'documentvrijgave.tijdstip as vrijgave_tijdstip']);
   return {
+    // `for no key update`, niet `for update`: dat zou ook een insert met een foreign key naar de melding
+    // laten wachten. De app-rol heeft het UPDATE-recht op melding dat de lock vraagt (ADR-0033).
+    vergrendelMelding: async (id) => {
+      await trx.selectFrom('melding').select('id').where('id', '=', id).forNoKeyUpdate().execute();
+    },
     haalMelding: async (id) => {
       const rij = await trx
         .selectFrom('melding')

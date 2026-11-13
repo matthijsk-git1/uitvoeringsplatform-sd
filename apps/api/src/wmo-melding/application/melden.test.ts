@@ -344,11 +344,13 @@ describe('de eigen zaak in het portaal (golden case GC-026)', () => {
     ]);
   });
 
-  it('een inwoner zonder persoon in de gemeente: 404 en een auditregel', async () => {
+  it('een inwoner zonder persoon in de gemeente: 404 en een auditregel met de inlog als actor (actortype inlog)', async () => {
     const { inzien, audit } = portaal(betrokken, {});
 
     await expect(inzien.inzien(inwoner(BSN['BSN-A']), 'M-1')).rejects.toBeInstanceOf(MeldingNietGevonden);
-    expect(audit.map((a) => [a.regel.actor, a.regel.handeling])).toEqual([['u-inwoner', 'raadplegen geweigerd']]);
+    expect(audit.map((a) => [a.regel.actor, a.regel.actortype, a.regel.handeling])).toEqual([
+      ['u-inwoner', 'inlog', 'raadplegen geweigerd'],
+    ]);
   });
 
   it('een melding die niet bestaat: hetzelfde antwoord', async () => {
@@ -453,14 +455,26 @@ describe('de eigen gegevens uit de BRP in het portaal (P1, ADR-0026)', () => {
     expect(JSON.stringify(uitkomst) + JSON.stringify(audit) + log.join('\n')).not.toContain(BSN['BSN-A']);
   });
 
-  it('een inwoner die nog geen persoon is: de auditregel noemt het interne ID van de inlog', async () => {
+  it('een inwoner die nog geen persoon is: de auditregel noemt het interne ID van de inlog, met actortype en objecttype inlog', async () => {
     const { inzien, audit } = gegevens({});
 
     await inzien.inzien(inwoner(BSN['BSN-A']));
 
-    expect(audit.map((a) => [a.regel.actor, a.regel.objectId, a.regel.handeling])).toEqual([
-      ['u-inwoner', 'u-inwoner', 'raadplegen'],
-    ]);
+    // Bewust omgezet: het object is de inlog, niet een persoon. Besluit van de eigenaar van 2026-11-13 (ADR-0025,
+    // aanvulling 2026-11-13). Daarvoor stond hier objecttype `persoon` met het ID van de inlog.
+    expect(
+      audit.map((a) => [a.regel.actor, a.regel.actortype, a.regel.objecttype, a.regel.objectId, a.regel.handeling]),
+    ).toEqual([['u-inwoner', 'inlog', 'inlog', 'u-inwoner', 'raadplegen']]);
+  });
+
+  it('een inwoner die al een persoon is: objecttype blijft persoon, met het persoons-ID en niet de inlog', async () => {
+    const { inzien, audit } = gegevens({ [BSN['BSN-A']]: 'P-1' });
+
+    await inzien.inzien(inwoner(BSN['BSN-A']));
+
+    expect(
+      audit.map((a) => [a.regel.actor, a.regel.actortype, a.regel.objecttype, a.regel.objectId, a.regel.handeling]),
+    ).toEqual([['P-1', 'persoon', 'persoon', 'P-1', 'raadplegen']]);
   });
 
   it('de BRP kent het BSN niet: GeenGegevensInDeBrp, en toch een auditregel, want de BRP is bevraagd', async () => {

@@ -164,8 +164,19 @@ describe('reageren: randgevallen (R-015, ADR-0029)', () => {
 
     expect(statusVoorWeigering(weigering)).toBe(404);
     expect(opslag.reacties).toEqual([]);
-    expect(regels(opslag).map((x) => [x.actor, x.handeling, x.objecttype])).toEqual([
-      ['P-2', 'reageren geweigerd', 'verslag'],
+    expect(regels(opslag).map((x) => [x.actor, x.actortype, x.handeling, x.objecttype])).toEqual([
+      ['P-2', 'persoon', 'reageren geweigerd', 'verslag'],
+    ]);
+  });
+
+  it('een inwoner zonder persoon in de gemeente: 404, de auditregel noemt de inlog met actortype inlog', async () => {
+    const { opslag, reageren: r } = opzet();
+    const onbekend = { id: 'u-onbekend', gemeente: vlietdorp, rollen: ['inwoner'], bsn: parseBsn('333333333') };
+
+    expect(statusVoorWeigering(await fout(r.reageren(onbekend, 'M-1', { verslag: 'klopt' })))).toBe(404);
+    expect(opslag.reacties).toEqual([]);
+    expect(regels(opslag).map((x) => [x.actor, x.actortype, x.handeling, x.objectId])).toEqual([
+      ['u-onbekend', 'inlog', 'reageren geweigerd', 'V-1'],
     ]);
   });
 

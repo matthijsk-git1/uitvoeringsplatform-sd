@@ -7,8 +7,11 @@ import type { Doel } from '../wmo-melding/domain/doel.js';
 /**
  * Wat voor actor (ADR-0025, 3A): een medewerker (`sub` uit het token), een persoon (intern ID van de
  * persoon, nooit het BSN), de systeemactor, of beheer (alleen de beheerscripts, via de standaardwaarde).
+ * Een inwoner die nog geen persoon is in de gemeente: `inlog`, met het interne ID van de inlog (`sub`)
+ * (ADR-0025, aanvulling 2026-11-12; migratie 0019). Regels van vóór 0019 zijn gemengd: daar kan bij
+ * `persoon` ook het ID van een inlog staan.
  */
-export type Actortype = 'medewerker' | 'persoon' | 'systeem';
+export type Actortype = 'medewerker' | 'persoon' | 'systeem' | 'inlog';
 
 /** Wie, wat, wanneer (database), gemeente en doel. Alleen interne ID's, geen persoonsgegevens. */
 export interface AuditRegel {

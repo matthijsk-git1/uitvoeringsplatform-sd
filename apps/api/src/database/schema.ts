@@ -172,7 +172,10 @@ export interface AuditTabel {
   tijdstip: Generated<Date>;
   gemeente: string;
   actor: string;
-  /** medewerker | persoon | systeem | beheer (ADR-0025); zonder waarde beheer, voor de beheerscripts. */
+  /**
+   * medewerker | persoon | systeem | beheer | inlog (ADR-0025; inlog sinds migratie 0019); zonder waarde beheer, voor
+   * de beheerscripts.
+   */
   actortype: ColumnType<string, string | undefined, never>;
   handeling: string;
   objecttype: string;

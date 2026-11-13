@@ -198,3 +198,62 @@ hield een token met die rol tegen.
 - [A] Krijgt een systeemactor ooit een eigen client in Keycloak (client credentials, zie optie 4), dan
   is een nieuw besluit nodig over hoe de API dat token herkent; deze weigering blijft dan voor tokens van
   gebruikers.
+
+## Aanvulling (2026-11-12): het actortype `inlog`, voor een inwoner zonder persoon
+
+Aanleiding: punt 6 van #133. Het besluit zegt: "Bij een persoon is `actor` het interne ID van de persoon."
+Maar is een inwoner (nog) geen persoon in de gemeente, dan is er geen persoons-ID. Zes use cases van het
+portaal schreven dan het interne ID van de inlog (`sub` uit het token) als actor, met actortype `persoon`.
+`eigen-gegevens-inzien.ts` noemde dat zelf een [Q]. Zo'n regel zegt `persoon`, terwijl `actor` geen persoon
+is: wie de audit leest, zoekt dat ID tevergeefs in de tabel `persoon`.
+
+- [F] Besluit van de eigenaar (2026-11-12): een nieuw actortype `inlog` voor een auditregel waarbij `actor`
+  het interne ID van de inlog is. Alleen voor nieuwe regels.
+- [F] Migratie 0019 maakt alleen de check `audit_actortype_geldig` wijder met `inlog`. Geen UPDATE of DELETE
+  op de audit, ook niet om oudere regels recht te zetten (append-only, `.claude/rules/security.md`, ADR-0012,
+  LES-0009). Down zet de check van migratie 0006 terug met `not valid`, zodat regels met `inlog` blijven
+  staan. Up slaagt ook als de check `inlog` al kent.
+- [F] Regels van vóór migratie 0019 zijn daarom gemengd: bij actortype `persoon` kan `actor` het ID van een
+  inlog zijn. Wie de audit van vóór 0019 leest, kan een ID dat niet in `persoon` staat als een inlog lezen.
+  Vanaf 0019 betekent `persoon` altijd het interne ID van een persoon.
+- [P] Eén hulpfunctie bepaalt actor en actortype samen: `actorVanInwoner` in
+  `apps/api/src/wmo-melding/application/actor-van-inwoner.ts`. Met een persoon: het persoons-ID en
+  `persoon`; zonder: het ID van de inlog en `inlog`. Nooit het BSN. Die gebruiken eigen gegevens, eigen zaak,
+  eigen verslag, reageren, berichten en `alsCliënt` (correctie vragen, documenten en het persoonlijk plan).
+  Ook als de persoon wel bestaat maar niet is opgezocht (de inwoner mag het doel niet), staat het ID van de
+  inlog er, en dus `inlog`: het actortype zegt wat voor ID in `actor` staat.
+- [P] `scripts/cluster/herstel.sh` zet na het terugzetten de check van vóór het herstel terug als de
+  back-up een andere had. Anders weigert postgres bij een back-up van vóór 0019 de auditregels met `inlog`
+  van na de back-up, en lukt het herstel niet. Migratie 0019 draait daarna nog eens. De hersteloefening
+  schrijft na de back-up een regel met `inlog` en controleert dat die blijft (LES-0010).
+- Getest per use case in de unittests, in `apps/api/src/database/migratie-0019.integratie.test.ts` (vóór
+  0019 geweigerd, erna aangenomen, bestaande regels precies gelijk) en in
+  `apps/api/src/wmo-melding/actortype-inlog.integratie.test.ts` (de echte adapters als app-rol).
+
+## Aanvulling (2026-11-13): het objecttype `inlog`, als de inwoner zelf het object is
+
+Aanleiding: de aanvulling van 2026-11-12 gaf de actor het actortype `inlog`, maar bij de eigen gegevens
+(`eigen-gegevens-inzien.ts`) is de inwoner ook het object van de auditregel. Zonder persoon in de gemeente
+bleef dat objecttype `persoon`, met als object-ID het ID van de inlog. Het object zei dus "persoon", terwijl
+het ID een inlog was.
+
+- [F] Besluit van de eigenaar (2026-11-13): een nieuwe auditregel krijgt objecttype `inlog` als het
+  object-ID het interne ID van een inlog is. Met een persoon blijft het `persoon`, met het persoons-ID. Geen
+  persoon aanmaken bij de eerste raadpleging: dat is domeingedrag zonder bron.
+- [F] Geen migratie: `audit.objecttype` is `text not null` zonder check (migratie 0001), en in de code een
+  `string` (`AuditRegel` in `apps/api/src/audit/audittrail.ts`). Geen code of script zoekt in de audit op
+  objecttype `persoon`.
+- [F] Geen UPDATE of DELETE op de audit, ook niet om oudere regels recht te zetten (append-only,
+  `.claude/rules/security.md`, ADR-0012, LES-0009). Regels van vóór deze wijziging blijven gemengd: bij
+  objecttype `persoon` kan `object_id` het ID van een inlog zijn.
+- [P] Eén hulpfunctie naast `actorVanInwoner`: `inwonerAlsObject` in
+  `apps/api/src/wmo-melding/application/actor-van-inwoner.ts`. Met een persoon: `persoon` en het persoons-ID;
+  zonder: `inlog` en het ID van de inlog. Nooit het BSN. Alleen de eigen gegevens gebruiken hem: elders is
+  het object een melding, verslag, document, bericht, correctieverzoek of kennisgeving, en dat blijft zo.
+- [A] Een latere inzage in de audit voor een persoon moet beide objecttypes lezen: `persoon` met het
+  persoons-ID, en `inlog` (en bij oudere regels `persoon`) met het ID van de inlog die bij dat BSN hoorde.
+  Dat geldt ook voor de actor (aanvulling 2026-11-12).
+- [Q] Waar zo'n inzage het ID van de inlog bij een BSN vandaan haalt, is nog niet besloten; de audit noemt
+  het BSN niet.
+- Getest in `actor-van-inwoner.test.ts`, in de unittests van de eigen gegevens (`melden.test.ts`) en in
+  `apps/api/src/wmo-melding/actortype-inlog.integratie.test.ts` (de echte adapters als app-rol).

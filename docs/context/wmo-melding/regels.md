@@ -217,8 +217,9 @@ zaak volgen`). Wie nog geen persoon is, krijgt een lege lijst zonder auditregel.
   - Het meldformulier wordt vooraf ingevuld met de eigen gegevens uit de BRP: naam, geboortedatum en
     adres, met de herkomst, zonder BSN (ADR-0026). Dat is een raadpleging: een auditregel
     `raadplegen` met objecttype `persoon` en doel `melden`, ook als de BRP het BSN niet kent (K4).
-    [Q] Is de inwoner nog geen persoon, dan noemt de regel het interne ID van de inlog, zoals bij het
-    inzien.
+    [F] Besluit van de eigenaar: is de inwoner nog geen persoon, dan noemt de regel het interne ID van
+    de inlog, als actor en als object, met actortype en objecttype `inlog` (ADR-0025, aanvullingen
+    2026-11-12 en 2026-11-13). Oudere regels kunnen bij objecttype `persoon` het ID van een inlog hebben.
 - Open vragen:
   - [Q] Mag de melder namens de status zien (V1)? Getoetst door de privacy officer; tot dan wacht
     GC-025.
@@ -323,6 +324,9 @@ zaak volgen`). Wie nog geen persoon is, krijgt een lege lijst zonder auditregel.
     of `overdragen geweigerd`. Bij overdragen heeft die auditregel objecttype `team` [P]. Zonder de rol
     teamleider is overdragen 403, zoals de teamwerkvoorraad (T6); herverdelen is dan 404 met een
     auditregel, zoals elke route voor één melding.
+  - Overdragen met `van` gelijk aan `naar` (na het weghalen van spaties) is een invoerfout: 422 met een
+    auditregel `overdragen geweigerd` op het team, en er verandert niets. Eigen productregel [P], besluit
+    van de eigenaar (Matthijs, 2026-11-13); T4 en W5 in `docs/dreigingsmodel/verdelen.md`.
   - Status, meldingsdatum en onderzoekstermijn blijven gelijk (R-001).
 - Open vragen:
   - [Q] Herverdelen naar de consulent die de melding al heeft, en herverdelen van een `afgerond`e
@@ -552,6 +556,7 @@ zaak volgen`). Wie nog geen persoon is, krijgt een lege lijst zonder auditregel.
   geen aanleiding tot een onderzoek: B-008 par. 3.4 [F]. Een melding is vormvrij; de inhoud beslist, niet
   het kanaal (B-008 par. 3.4; `besluiten-briefing-b.md` vraag 4) [F]. Het contactmoment zelf: eigen
   productregel [P] R-VB2, met de besluiten voor de bouw in `besluiten-briefing-b.md` (2026-10-23).
+  Dat de rol beslist en niet een toewijzing (besluit B1.1): ADR-0032.
 - Geldig: vanaf 2026-10-23; productregel, geen wettelijke ingangsdatum.
 - Regel:
   - Een vraag die alleen over een algemene voorziening gaat, legt de consulent vast als contactmoment:

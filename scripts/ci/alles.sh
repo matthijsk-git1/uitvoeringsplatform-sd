@@ -53,6 +53,9 @@ node scripts/ci/controleer-realms.mjs
 stap "Images in infra/k8s gelijk aan compose (ADR-0021)" "Cluster en compose draaien dezelfde postgres en Keycloak"
 node scripts/ci/controleer-k8s-images.mjs
 
+stap "Dependabot werkt compose en infra/k8s samen bij (LES-0013)" "Eén pull request van Dependabot hoogt een image van anderen op elke plek op"
+node scripts/ci/controleer-dependabot-images.mjs
+
 stap "Uitzonderingen voor de images van anderen (ADR-0022)" "Elke uitzondering op de scan heeft een reden en een einddatum, en is niet verlopen"
 node scripts/ci/controleer-uitzonderingen-images.mjs
 
@@ -67,6 +70,12 @@ node scripts/ci/controleer-curl.mjs
 
 stap "Contextcontrole van de clusterscripts (LES-0007)" "Clusterscripts gaan alleen naar het lokale kind-cluster"
 bash scripts/ci/test-contextcontrole.sh
+
+stap "NetworkPolicy-controles van het cluster (LES-0007)" "Open waar dicht moet, of een mislukte exec, laat de controle falen; tegelijk per pod, in vaste volgorde"
+bash scripts/ci/test-netwerkcontroles.sh
+
+stap "Volgorde van cluster:op (ADR-0021)" "Bouwen tegelijk met het cluster; een bouwfout laat op.sh falen; pushen pas na het bouwen; geen weesproces"
+bash scripts/ci/test-cluster-op.sh
 
 stap "Wanneer de job cluster draait (ADR-0021)" "Elk pad dat het cluster raakt, en elke twijfel, zet de job cluster aan"
 bash scripts/ci/test-cluster-nodig.sh

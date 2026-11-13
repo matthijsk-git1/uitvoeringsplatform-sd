@@ -18,11 +18,10 @@
 set -euo pipefail
 cd "$(dirname "$0")/../.."
 . scripts/cluster/gedeeld.sh
+. scripts/cluster/netwerkcontroles.sh # ook ok, nok en verwacht
 
 controleer_context
 fouten=0
-ok() { echo "ok: $1"; }
-nok() { echo "FOUT: $1"; fouten=$((fouten + 1)); }
 
 echo "== postgres en TLS"
 # Met het juiste wachtwoord, zodat alleen TLS verschilt met de controle hierna.
@@ -35,97 +34,9 @@ ssl=$(in_postgres sh -c 'PGPASSWORD="$POSTGRES_PASSWORD" psql "host=127.0.0.1 ss
 if [ "$ssl" = t ]; then ok "postgres accepteert een verbinding met TLS"; else nok "geen verbinding met TLS (kreeg: ${ssl:-niets})"; fi
 
 echo "== NetworkPolicies (open of dicht, gezien vanuit de pod)"
-# Van werkplek en portaal (alpine, met nc) en van API en de BFF's (distroless: alleen node).
-vanuit_nginx() { # deployment, host, poort
-  k -n "$NS" exec "deploy/$1" -c "$1" -- sh -c "nc -z -w 3 $2 $3" >/dev/null 2>&1 && echo open || echo dicht
-}
-vanuit_werkplek() { vanuit_nginx werkplek "$@"; }
-vanuit_node() { # deployment, host, poort; de container van bff-portaal heet ook bff
-  local container=$1
-  [ "$1" = bff-portaal ] && container=bff
-  k -n "$NS" exec "deploy/$1" -c "$container" -- /nodejs/bin/node -e '
-    const s = require("net").connect(Number(process.argv[2]), process.argv[1]);
-    s.setTimeout(3000);
-    s.on("connect", () => { console.log("open"); process.exit(0); });
-    for (const e of ["timeout", "error"]) s.on(e, () => { console.log("dicht"); process.exit(0); });
-  ' "$2" "$3" 2>/dev/null || echo dicht
-}
-vanuit_postgres() { # host, poort; postgres (Debian) heeft bash, maar geen nc
-  in_postgres timeout 3 bash -c "</dev/tcp/$1/$2" >/dev/null 2>&1 && echo open || echo dicht
-}
-verwacht() { # wat, verwacht, gekregen
-  if [ "$2" = "$3" ]; then ok "$1: $3"; else nok "$1: $3, verwacht $2"; fi
-}
-verwacht "werkplek -> bff:3001" open "$(vanuit_werkplek bff 3001)"
-verwacht "werkplek -> api:3000" dicht "$(vanuit_werkplek api 3000)"
-verwacht "werkplek -> postgres:5432" dicht "$(vanuit_werkplek postgres 5432)"
-verwacht "werkplek -> keycloak:8443" dicht "$(vanuit_werkplek keycloak 8443)"
-verwacht "werkplek -> internet (1.1.1.1:443)" dicht "$(vanuit_werkplek 1.1.1.1 443)"
-verwacht "werkplek -> bff-portaal:3001" dicht "$(vanuit_werkplek bff-portaal 3001)"
-verwacht "portaal -> bff-portaal:3001" open "$(vanuit_nginx portaal bff-portaal 3001)"
-verwacht "portaal -> bff:3001" dicht "$(vanuit_nginx portaal bff 3001)"
-verwacht "portaal -> api:3000" dicht "$(vanuit_nginx portaal api 3000)"
-verwacht "portaal -> postgres:5432" dicht "$(vanuit_nginx portaal postgres 5432)"
-verwacht "portaal -> keycloak:8443" dicht "$(vanuit_nginx portaal keycloak 8443)"
-verwacht "portaal -> internet (1.1.1.1:443)" dicht "$(vanuit_nginx portaal 1.1.1.1 443)"
-verwacht "bff -> api:3000" open "$(vanuit_node bff api 3000)"
-verwacht "bff -> keycloak:8443" open "$(vanuit_node bff keycloak 8443)"
-verwacht "bff -> postgres:5432" dicht "$(vanuit_node bff postgres 5432)"
-verwacht "bff -> internet (1.1.1.1:443)" dicht "$(vanuit_node bff 1.1.1.1 443)"
-verwacht "bff-portaal -> api:3000" open "$(vanuit_node bff-portaal api 3000)"
-verwacht "bff-portaal -> keycloak:8443" open "$(vanuit_node bff-portaal keycloak 8443)"
-verwacht "bff-portaal -> postgres:5432" dicht "$(vanuit_node bff-portaal postgres 5432)"
-verwacht "bff-portaal -> internet (1.1.1.1:443)" dicht "$(vanuit_node bff-portaal 1.1.1.1 443)"
-verwacht "api -> postgres:5432" open "$(vanuit_node api postgres 5432)"
-verwacht "api -> keycloak:8443" open "$(vanuit_node api keycloak 8443)"
-verwacht "api -> bff:3001" dicht "$(vanuit_node api bff 3001)"
-verwacht "api -> internet (1.1.1.1:443)" dicht "$(vanuit_node api 1.1.1.1 443)"
-# Alleen de werkplek bij de BFF en het portaal bij de BFF van het portaal: daarop rust
-# VERTROUWDE_PROXY_HOPS=1 (dreigingsmodel D1).
-verwacht "postgres -> bff:3001" dicht "$(vanuit_postgres bff 3001)"
-verwacht "postgres -> bff-portaal:3001" dicht "$(vanuit_postgres bff-portaal 3001)"
-verwacht "api -> bff-portaal:3001" dicht "$(vanuit_node api bff-portaal 3001)"
-# De objectopslag (ADR-0030): alleen de API (en de migratie), alleen S3 over https. 8333 en 18333
-# luisteren wel op de pod; de NetworkPolicy houdt ze dicht.
-verwacht "api -> objectopslag:8443" open "$(vanuit_node api objectopslag 8443)"
-verwacht "api -> objectopslag:8333 (S3 zonder TLS)" dicht "$(vanuit_node api objectopslag 8333)"
-verwacht "api -> objectopslag:18333 (gRPC van S3)" dicht "$(vanuit_node api objectopslag 18333)"
-verwacht "bff -> objectopslag:8443" dicht "$(vanuit_node bff objectopslag 8443)"
-verwacht "bff-portaal -> objectopslag:8443" dicht "$(vanuit_node bff-portaal objectopslag 8443)"
-verwacht "werkplek -> objectopslag:8443" dicht "$(vanuit_werkplek objectopslag 8443)"
-verwacht "portaal -> objectopslag:8443" dicht "$(vanuit_nginx portaal objectopslag 8443)"
-verwacht "postgres -> objectopslag:8443" dicht "$(vanuit_postgres objectopslag 8443)"
-vanuit_objectopslag() { # host, poort; busybox nc in het image
-  k -n "$NS" exec statefulset/objectopslag -c objectopslag -- sh -c "nc -w 3 $1 $2 </dev/null" >/dev/null 2>&1 &&
-    echo open || echo dicht
-}
-verwacht "objectopslag -> internet (1.1.1.1:443)" dicht "$(vanuit_objectopslag 1.1.1.1 443)"
-verwacht "objectopslag -> postgres:5432" dicht "$(vanuit_objectopslag postgres 5432)"
-# De kennisgever en Mailpit (ADR-0031): de kennisgever is de enige met een weg naar een mailserver, en
-# kan verder alleen bij postgres (als de eigen rol). Niemand anders bij Mailpit, en 8025 (de mail in de
-# browser en de HTTP-API) voor niemand.
-verwacht "kennisgever -> mailpit:1025" open "$(vanuit_node kennisgever mailpit 1025)"
-verwacht "kennisgever -> postgres:5432" open "$(vanuit_node kennisgever postgres 5432)"
-verwacht "kennisgever -> mailpit:8025" dicht "$(vanuit_node kennisgever mailpit 8025)"
-verwacht "kennisgever -> api:3000" dicht "$(vanuit_node kennisgever api 3000)"
-verwacht "kennisgever -> keycloak:8443" dicht "$(vanuit_node kennisgever keycloak 8443)"
-verwacht "kennisgever -> objectopslag:8443" dicht "$(vanuit_node kennisgever objectopslag 8443)"
-verwacht "kennisgever -> internet (1.1.1.1:443)" dicht "$(vanuit_node kennisgever 1.1.1.1 443)"
-verwacht "kennisgever -> internet (1.1.1.1:25, SMTP)" dicht "$(vanuit_node kennisgever 1.1.1.1 25)"
-verwacht "api -> mailpit:1025" dicht "$(vanuit_node api mailpit 1025)"
-verwacht "bff -> mailpit:1025" dicht "$(vanuit_node bff mailpit 1025)"
-verwacht "bff-portaal -> mailpit:1025" dicht "$(vanuit_node bff-portaal mailpit 1025)"
-verwacht "werkplek -> mailpit:1025" dicht "$(vanuit_werkplek mailpit 1025)"
-verwacht "portaal -> mailpit:1025" dicht "$(vanuit_nginx portaal mailpit 1025)"
-verwacht "postgres -> mailpit:1025" dicht "$(vanuit_postgres mailpit 1025)"
-verwacht "api -> mailpit:8025" dicht "$(vanuit_node api mailpit 8025)"
-vanuit_mailpit() { # host, poort; busybox nc in het image (Alpine)
-  k -n "$NS" exec deploy/mailpit -c mailpit -- sh -c "nc -w 3 $1 $2 </dev/null" >/dev/null 2>&1 &&
-    echo open || echo dicht
-}
-verwacht "mailpit -> internet (1.1.1.1:443)" dicht "$(vanuit_mailpit 1.1.1.1 443)"
-verwacht "mailpit -> internet (1.1.1.1:25, SMTP)" dicht "$(vanuit_mailpit 1.1.1.1 25)"
-verwacht "mailpit -> postgres:5432" dicht "$(vanuit_mailpit postgres 5432)"
+# De lijst en de sondes staan in netwerkcontroles.sh: tegelijk per bron-pod, de uitkomsten in de vaste
+# volgorde (getest in scripts/ci/test-netwerkcontroles.sh).
+netwerkcontroles
 
 echo "== Mailpit: SMTP alleen met TLS (ADR-0031)"
 # Vanuit de kennisgever: met TLS en de CA van het cluster (NODE_EXTRA_CA_CERTS) groet Mailpit met 220;

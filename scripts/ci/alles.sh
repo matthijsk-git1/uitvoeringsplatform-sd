@@ -71,6 +71,9 @@ node scripts/ci/controleer-curl.mjs
 stap "Contextcontrole van de clusterscripts (LES-0007)" "Clusterscripts gaan alleen naar het lokale kind-cluster"
 bash scripts/ci/test-contextcontrole.sh
 
+stap "Herstel vergrendelt de audit (ADR-0021)" "Een auditregel die de app tijdens een herstel schrijft, wacht en gaat niet verloren; wegwerp-postgres"
+bash scripts/ci/test-herstel-audit.sh
+
 stap "NetworkPolicy-controles van het cluster (LES-0007)" "Open waar dicht moet, of een mislukte exec, laat de controle falen; tegelijk per pod, in vaste volgorde"
 bash scripts/ci/test-netwerkcontroles.sh
 

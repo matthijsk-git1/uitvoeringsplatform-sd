@@ -148,4 +148,17 @@ describe('niet overnemen: randgevallen (R-017)', () => {
     ongewijzigd(opslag);
     expect(regels(opslag)).toEqual([['correctie afhandelen geweigerd', 'melding']]);
   });
+
+  it('een verzoek bij een andere melding: 404 op de melding in het pad; het verzoek blijft open (S3)', async () => {
+    const { opslag, nietOvernemen } = opzet();
+
+    const weigering = await fout(nietOvernemen.nietOvernemen(C15, 'M-2', 'CV-1', { uitleg: 'x' }));
+
+    expect(statusVoorWeigering(weigering)).toBe(404);
+    expect(String(weigering)).not.toContain('woon');
+    ongewijzigd(opslag);
+    expect(opslag.audit.map((a) => [a.regel.actor, a.regel.handeling, a.regel.objecttype, a.regel.objectId])).toEqual([
+      ['C-15', 'correctie afhandelen geweigerd', 'melding', 'M-2'],
+    ]);
+  });
 });

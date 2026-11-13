@@ -371,6 +371,31 @@ describe('herverdelen en overdragen: randgevallen (R-010)', () => {
     ]);
     expect(vind(opslag, 'M-1')?.toegewezenAan).toBe('C-15');
   });
+
+  it('overdragen met van gelijk aan naar: 422, niets gewijzigd, alleen overdragen geweigerd (T4, W5)', async () => {
+    const { opslag, overdragen } = vlietdorpT_V1([melding('M-1'), melding('M-2', { status: 'nieuw' })]);
+
+    // Na trim() gelijk: de spaties maken er geen andere consulent van.
+    const weigering = await fout(overdragen.draagOver(tl1, 'T-V1', { van: 'C-15', naar: ' C-15 ', reden: 'afwezig' }));
+
+    expect(weigering).toBeInstanceOf(OngeldigeInvoer);
+    expect(statusVoorWeigering(weigering)).toBe(422);
+    expect(String(weigering)).not.toContain('M-1');
+    expect(opslag.meldingen.map((m) => m.toegewezenAan)).toEqual(['C-15', 'C-15']);
+    expect(opslag.toewijzingen).toEqual([]);
+    expect(opslag.taken).toEqual([]);
+    expect(opslag.audit.map((a) => a.regel)).toEqual([
+      {
+        actor: 'TL-1',
+        actortype: 'medewerker',
+        handeling: 'overdragen geweigerd',
+        objecttype: 'team',
+        objectId: 'T-V1',
+        doel: 'werk verdelen',
+      },
+    ]);
+  });
+
   it('een open taak gaat mee: na herverdelen is C-20 de eigenaar, niet meer C-15 (besluiten-briefing-d.md punt 16)', async () => {
     const { opslag } = await na044();
     const taken = [

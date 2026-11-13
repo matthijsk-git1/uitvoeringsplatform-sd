@@ -240,6 +240,39 @@ describe('POST /teams/:team/overdragen (R-010)', () => {
     expect(await toegewezen('R-1')).toBe(sub('fatima'));
   });
 
+  it('van gelijk aan naar: 422 met een auditregel op het team, de meldingen van fatima ongewijzigd (T4, W5)', async () => {
+    const geweigerd = async () =>
+      (await auditVan(vlietdorp, sub('tara'))).filter(
+        (r) => r.handeling === 'overdragen geweigerd' && r.object_id === id('noord'),
+      ).length;
+    const voor = await geweigerd();
+
+    const antwoord = await post(pad(), { ...geldig(), naar: sub('fatima') }, 'tara');
+
+    expect(antwoord.status).toBe(422);
+    expect([await toegewezen('R-1'), await toegewezen('R-2'), await toegewezen('R-3')]).toEqual([
+      sub('fatima'),
+      sub('fatima'),
+      sub('fatima'),
+    ]);
+    const geschiedenis = await databases
+      .voor(vlietdorp)
+      .selectFrom('toewijzing')
+      .select('melding')
+      .where('melding', 'in', [id('R-1'), id('R-2'), id('R-3')])
+      .execute();
+    expect(geschiedenis).toEqual([]);
+    const taken = await databases
+      .voor(vlietdorp)
+      .selectFrom('taak')
+      .select('melding')
+      .where('melding', 'in', [id('R-1'), id('R-2'), id('R-3')])
+      .execute();
+    expect(taken).toEqual([]);
+    expect(await geweigerd()).toBe(voor + 1);
+    expect((await auditVan(vlietdorp, sub('tara'))).filter((r) => r.handeling === 'overdragen')).toEqual([]);
+  });
+
   it('tara draagt het werk van fatima over aan daan: wat niet afgerond is, met per melding een taak', async () => {
     const antwoord = await post(pad(), geldig(), 'tara');
 

@@ -20,7 +20,9 @@ import { metNieuwePoging, type Transacties } from './zaakopslag.js';
 
 // R-019 Contactmoment (docs/context/wmo-melding/regels.md; R-VB2 en de besluiten voor de bouw in
 // besluiten-briefing-b.md). Een consulent legt het vast; de rol beslist, want een contactmoment heeft geen
-// toewijzing.
+// toewijzing. Dat is een bewuste uitzondering op "nooit op rol alleen" (security.md), ook voor registreren van
+// het contactmoment van een collega; het orakel bij een onbekend BSN is een geaccepteerd risico, traceerbaar
+// via de auditregel bij de weigering (ADR-0032; docs/dreigingsmodel/contactmoment.md, CM1 en CM2).
 // - Vastleggen (GC-033): kanaal, onderwerp en tijdstip, geen vrije tekst. Anoniem: geen persoonsgegevens,
 //   dus geen auditregel. Met een BSN: alleen een persoon die de gemeente al kent, met één auditregel
 //   `contactmoment vastleggen` en doel `contact vastleggen`; anders 422 (de consulent legt het anoniem vast).

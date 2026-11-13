@@ -2,14 +2,15 @@ import type { AuditRegel } from '../../audit/audittrail.js';
 import type { GemeenteId } from '../../gemeente/gemeente.js';
 import { BsnBestaatAl, type Herkomstsoort, type NieuwePersoon } from '../../personen/application/personenopslag.js';
 import type { BestaandePersoon, Bsn } from '../../personen/domain/koppelen.js';
-import type {
-  Contactmoment,
-  NieuwBericht,
-  NieuweBetrokkenheid,
-  NieuweMelding,
-  NieuweTaak,
-  Transacties,
-  Zaakopslag,
+import {
+  type Contactmoment,
+  ContactmomentTegelijkGeregistreerd,
+  type NieuwBericht,
+  type NieuweBetrokkenheid,
+  type NieuweMelding,
+  type NieuweTaak,
+  type Transacties,
+  type Zaakopslag,
 } from './zaakopslag.js';
 
 /** Een melding zoals hij in de geheugenopslag staat. */
@@ -85,7 +86,8 @@ export class GeheugenZaakopslag implements Transacties {
       },
       registreerAlsMelding: async (contactmoment, melding, door, tijdstip) => {
         const bezet = this.contactmomentmeldingen.has(contactmoment) || this.tegelijkGeregistreerd.has(contactmoment);
-        if (bezet) throw new Error('al geregistreerd (unique)');
+        // Zoals de adapter: de unieke sleutel gaat af en wordt deze fout.
+        if (bezet) throw new ContactmomentTegelijkGeregistreerd();
         this.contactmomentmeldingen.set(contactmoment, { melding, door, tijdstip });
       },
       schrijfAudit: async (regel) => void this.audit.push({ gemeente, regel }),

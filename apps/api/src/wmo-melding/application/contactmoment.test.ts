@@ -7,6 +7,7 @@ import { AlGeregistreerd, ContactmomentRegistreren, ContactmomentVastleggen } fr
 import { GeheugenZaakopslag, volgnummers } from './geheugen-zaakopslag.testhulp.js';
 import { MeldingIndienen } from './melding-indienen.js';
 import { PersoonKoppelen } from './persoon-koppelen.js';
+import { ContactmomentTegelijkGeregistreerd, metNieuwePoging, type Transacties } from './zaakopslag.js';
 
 // Golden cases GC-033, GC-034 en GC-035: het contactmoment (R-019; R-VB2 en de besluiten voor de bouw in
 // besluiten-briefing-b.md). Gemeente Vlietdorp; ID's synthetisch [A]. Fatima is C-15, de collega C-20. Sam
@@ -210,6 +211,28 @@ describe('het contactmoment: randgevallen (R-019)', () => {
     expect(
       t.opslag.audit.filter((a) => a.regel.actor === 'C-20').map((a) => [a.regel.handeling, a.regel.objectId]),
     ).toEqual([['registreren als melding geweigerd', 'K-1']]);
+  });
+
+  it('metNieuwePoging: bij een botsing precies één nieuwe poging; een andere fout niet opnieuw (ADR-0033)', async () => {
+    const tellend = (fout: Error) => {
+      let pogingen = 0;
+      const transacties: Transacties = {
+        binnen: async () => {
+          pogingen += 1;
+          throw fout;
+        },
+      };
+      return { transacties, pogingen: () => pogingen };
+    };
+    const botsing = tellend(new ContactmomentTegelijkGeregistreerd());
+    await expect(metNieuwePoging(botsing.transacties, vlietdorp, async () => 'klaar')).rejects.toBeInstanceOf(
+      ContactmomentTegelijkGeregistreerd,
+    );
+    expect(botsing.pogingen()).toBe(2);
+
+    const anders = tellend(new Error('Databasefout in de zaakopslag: 23505 contactmomentmelding_melding_key'));
+    await expect(metNieuwePoging(anders.transacties, vlietdorp, async () => 'klaar')).rejects.toThrow('Databasefout');
+    expect(anders.pogingen()).toBe(1);
   });
 
   it('zonder de rol consulent geen contactmoment', async () => {

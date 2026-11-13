@@ -53,6 +53,9 @@ node scripts/ci/controleer-realms.mjs
 stap "Images in infra/k8s gelijk aan compose (ADR-0021)" "Cluster en compose draaien dezelfde postgres en Keycloak"
 node scripts/ci/controleer-k8s-images.mjs
 
+stap "Dependabot werkt compose en infra/k8s samen bij (LES-0013)" "Eén pull request van Dependabot hoogt een image van anderen op elke plek op"
+node scripts/ci/controleer-dependabot-images.mjs
+
 stap "Uitzonderingen voor de images van anderen (ADR-0022)" "Elke uitzondering op de scan heeft een reden en een einddatum, en is niet verlopen"
 node scripts/ci/controleer-uitzonderingen-images.mjs
 

@@ -105,6 +105,39 @@ printf 'services:\n  b:\n    image: %s\n' postgres:18.5@sha256:cccc | schrijf in
 printf 'spec:\n  containers:\n    - image: %s\n' "$pg" | schrijf infra/k8s/base/db.yaml
 geval "twee compose-bestanden met een andere versie" fout "wijkt af van infra/compose/docker-compose.yml" node scripts/ci/controleer-k8s-images.mjs
 
+echo "== Dependabot werkt een image in compose en infra/k8s samen bij (LES-0013)"
+dependabot() { # items onder updates (met \n), groepen bovenaan (met \n, of leeg)
+  nieuw
+  printf 'services:\n  db:\n    image: %s\n' "$pg" | schrijf infra/compose/docker-compose.yml
+  printf 'services:\n  door:\n    image: %s\n' "$socat" | schrijf infra/kind/sigstore/compose.yml
+  printf 'apiVersion: apps/v1\nkind: Deployment\nspec:\n  containers:\n    - image: %s\n' "$pg" | schrijf infra/k8s/base/basis/db.yaml
+  printf 'patches:\n  - patch: |-\n      - value:\n          image: %s\n' "$socat" | schrijf infra/k8s/overlays/lokaal/beleid/kustomization.yaml
+  printf "version: 2\n${2:+multi-ecosystem-groups:\\n$2}updates:\n$1" | schrijf .github/dependabot.yml
+}
+groep='  anderen:\n    schedule:\n      interval: weekly\n'
+item() { # ecosysteem, map, groep (of leeg), patterns (of leeg)
+  printf '  - package-ecosystem: %s\\n    directories:\\n      - %s\\n' "$1" "$2"
+  if [ -n "$3" ]; then printf '    multi-ecosystem-group: %s\\n' "$3"; fi
+  if [ -n "$4" ]; then printf '    patterns: [%s]\\n' "$4"; fi
+}
+compose_in=$(item docker-compose /infra/compose anderen "'*'")
+k8s_in=$(item docker '/infra/k8s/base/*' anderen "'*'")
+dependabot "$compose_in$k8s_in" "$groep"
+geval "compose en k8s in één groep" ok "met de hand: infra/k8s/overlays/lokaal/beleid/kustomization.yaml" node scripts/ci/controleer-dependabot-images.mjs
+dependabot "$(item docker-compose /infra/compose "" "")" ""
+geval "alleen compose (de opzet van voor LES-0013)" fout "niet bij in dezelfde multi-ecosystem-group" node scripts/ci/controleer-dependabot-images.mjs
+dependabot "$compose_in$(item docker /infra/k8s/base/basis ander "'*'")" "$groep  ander:\n    schedule:\n      interval: weekly\n"
+geval "k8s in een andere groep" fout "infra/k8s/base/basis/db.yaml: postgres staat ook in infra/compose" node scripts/ci/controleer-dependabot-images.mjs
+dependabot "$compose_in$(item docker /infra/k8s/base anderen "'*'")" "$groep"
+geval "k8s-map niet gedekt" fout "werkt /infra/k8s/base/basis (docker)" node scripts/ci/controleer-dependabot-images.mjs
+dependabot "$(item docker-compose /infra/compose anderen "")$k8s_in" "$groep"
+geval "groep zonder patterns" fout "patterns ontbreekt" node scripts/ci/controleer-dependabot-images.mjs
+dependabot "$compose_in$k8s_in" ""
+geval "groep niet bovenaan" fout "multi-ecosystem-group anderen staat niet bovenaan" node scripts/ci/controleer-dependabot-images.mjs
+dependabot "$compose_in$k8s_in" "$groep"
+printf 'patches: []\n' | schrijf infra/k8s/overlays/lokaal/beleid/kustomization.yaml
+geval "met de hand zonder image uit compose" fout "heeft geen image uit compose meer" node scripts/ci/controleer-dependabot-images.mjs
+
 echo "== Images van anderen uit infra/k8s/base/basis (ADR-0022)"
 anderen() { # image in basis/db.yaml, image in basis/tweede.yaml (of leeg)
   nieuw

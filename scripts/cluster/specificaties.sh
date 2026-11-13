@@ -95,11 +95,18 @@ if env GEMEENTEN="$gemeenten" pnpm --silent --filter @uitvoeringsplatform/accept
 else
   echo "FOUT: toegankelijkheid portaal in het cluster (axe, WCAG A en AA, telefoon en laptop)"; fouten=$((fouten + 1))
 fi
+echo "== Terug na uitloggen in het cluster (dreigingsmodel VS8)"
+wacht_op_postgres
+if env GEMEENTEN="$gemeenten" pnpm --silent --filter @uitvoeringsplatform/acceptatietests terug-na-uitloggen; then
+  echo "ok: terug na uitloggen in het cluster: geen persoonsgegevens (werkplek en portaal, bfcache)"
+else
+  echo "FOUT: terug na uitloggen in het cluster: geen persoonsgegevens (werkplek en portaal, bfcache)"; fouten=$((fouten + 1))
+fi
 
 echo "== Verse wachtwoorden voor de testgebruikers"
 beheertoken=$(keycloak_beheertoken "$KEYCLOAK_ADMIN_USER" "$KEYCLOAK_ADMIN_PASSWORD")
 nieuwe_wachtwoorden
 printf 'Testgebruikers (de wachtwoorden uit cluster:op gelden niet meer):\n%s' "$aanmeldgegevens"
 
-[ "$fouten" -eq 0 ] || fout "$fouten van de 3 onderdelen mislukt"
-echo "Specificaties en toegankelijkheid tegen het cluster groen."
+[ "$fouten" -eq 0 ] || fout "$fouten van de 4 onderdelen mislukt"
+echo "Specificaties, toegankelijkheid en Terug na uitloggen tegen het cluster groen."

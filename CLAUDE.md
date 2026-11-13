@@ -117,7 +117,10 @@ TypeScript strict; geen `any` zonder reden in een commentaar.
   (LES-0007; in `pnpm controle`, vereist kubectl)
 - `bash scripts/ci/cluster.sh`: de CI-job `cluster`: `cluster:op`, `controleer-afscherming.sh`,
   `cluster:specificaties`, `controleer-inloglimiet.sh`, `cluster:oefen-herstel` en `cluster:af`; in CI met
-  `scripts/ci/cluster-tools.sh` (kind, flux, cosign, kubectl als release-binary met vaste checksum)
+  `scripts/ci/cluster-tools.sh` (kind, flux, cosign, kubectl als release-binary met vaste checksum).
+  Op een PR draait de job alleen als `scripts/ci/cluster-nodig.sh` `ja` zegt of met het label
+  `cluster`; op main, in de schedule en handmatig altijd (ADR-0021; getest in
+  `scripts/ci/test-cluster-nodig.sh`, in `pnpm controle`)
 - `pnpm controle`: alle controles die de pipeline ook draait, behalve de omgevingstest
 - `pnpm controle:omgeving`: start postgres en Keycloak met wegwerpwachtwoorden, controleert
   gezondheid en de scheiding tussen gemeenten, draait de migraties en de integratietests van de

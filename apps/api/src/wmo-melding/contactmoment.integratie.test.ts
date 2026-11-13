@@ -76,6 +76,68 @@ describe('contactmomenten (R-019, GC-033 t/m GC-035)', () => {
     expect((await vraag('POST', '/contactmomenten', 'fatima', contact({ bsn: '999999990' }))).status).toBe(422);
   });
 
+  it('eigen gemeente: fatima legt vast met een BSN dat Vlietdorp niet kent: 422 en één auditregel in Vlietdorp, zonder het BSN', async () => {
+    // Het bewust geaccepteerde orakel (ADR-0032, dreigingsmodel CM1): de weigering blijft traceerbaar. De
+    // test kijkt alleen naar de regels die deze run toevoegt, op hun eigen sleutels (LES-0011).
+    const fatima = sub('fatima');
+    const ONBEKEND = '999999990';
+    const vanFatima = async () => ({
+      contactmomenten: await databases
+        .voor(vlietdorp)
+        .selectFrom('contactmoment')
+        .select('id')
+        .where('vastgelegd_door', '=', fatima)
+        .execute(),
+      audit: await databases
+        .voor(vlietdorp)
+        .selectFrom('audit')
+        .select(['id', 'actor', 'actortype', 'handeling', 'objecttype', 'object_id', 'doel', 'gemeente'])
+        .where('actor', '=', fatima)
+        .orderBy('id')
+        .execute(),
+      personen: await databases
+        .voor(vlietdorp)
+        .selectFrom('persoon')
+        .select('id')
+        .where('bsn', '=', ONBEKEND)
+        .execute(),
+    });
+    const voor = await vanFatima();
+
+    const antwoord = await vraag('POST', '/contactmomenten', 'fatima', contact({ bsn: ONBEKEND }));
+
+    expect(antwoord.status).toBe(422);
+    const tekst = await antwoord.text();
+    expect(tekst).toContain('de gemeente kent deze persoon niet');
+    expect(tekst).not.toContain(ONBEKEND);
+    const na = await vanFatima();
+    expect(na.contactmomenten).toEqual(voor.contactmomenten);
+    expect(na.personen).toEqual([]);
+    const nieuw = na.audit.filter((r) => !voor.audit.some((v) => v.id === r.id));
+    expect(
+      nieuw.map((r) => ({
+        actor: r.actor,
+        actortype: r.actortype,
+        handeling: r.handeling,
+        objecttype: r.objecttype,
+        doel: r.doel,
+        gemeente: r.gemeente,
+      })),
+    ).toEqual([
+      {
+        actor: fatima,
+        actortype: 'medewerker',
+        handeling: 'contactmoment vastleggen geweigerd',
+        objecttype: 'contactmoment',
+        doel: 'contact vastleggen',
+        gemeente: 'vlietdorp',
+      },
+    ]);
+    // Het BSN staat nooit in een auditregel (ADR-0024); de regel noemt een ID dat geen contactmoment werd.
+    expect(nieuw.map((r) => r.object_id)).not.toContain(ONBEKEND);
+    expect(na.contactmomenten.map((k) => k.id)).not.toContain(nieuw[0]?.object_id);
+  });
+
   it('anoniem: 201, een contactmoment zonder persoon en zonder auditregel; geen melding', async () => {
     const antwoord = await vraag('POST', '/contactmomenten', 'fatima', contact());
     expect(antwoord.status).toBe(201);

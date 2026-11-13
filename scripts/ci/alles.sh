@@ -68,6 +68,9 @@ node scripts/ci/controleer-curl.mjs
 stap "Contextcontrole van de clusterscripts (LES-0007)" "Clusterscripts gaan alleen naar het lokale kind-cluster"
 bash scripts/ci/test-contextcontrole.sh
 
+stap "Wanneer de job cluster draait (ADR-0021)" "Elk pad dat het cluster raakt, en elke twijfel, zet de job cluster aan"
+bash scripts/ci/test-cluster-nodig.sh
+
 stap "Status van de ADR's (#99)" "De tabel in \`docs/adr/README.md\` noemt dezelfde status als elk ADR-bestand"
 node scripts/ci/controleer-adr-status.mjs
 

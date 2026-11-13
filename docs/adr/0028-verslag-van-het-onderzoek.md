@@ -98,6 +98,9 @@ de dag van verstrekken bepaalt of het onderzoek op tijd was (punt 1). [P]
 
 - Positief: een verstrekte versie verandert nooit, en de database dwingt dat af zonder trigger; elk
   verstrekken is uit te leggen (wanneer, aan wie, welke inhoud).
+- Aanvulling (2026-11-13): twee keer tegelijk verstrekken geeft nu de tweede een 500 zonder auditregel
+  (dreigingsmodel verslag, T3). ADR-0033 (voorgesteld) lost dat op met een lock op de melding; dit besluit
+  verandert niet.
 - Positief: verstrekken in het portaal voldoet aan art. 2:8; het systeem doet niet alsof het
   verstrekte wat de inwoner niet kan zien.
 - Negatief: zonder instemming kan het verslag nog niet worden verstrekt. Dat geldt ook voor elke

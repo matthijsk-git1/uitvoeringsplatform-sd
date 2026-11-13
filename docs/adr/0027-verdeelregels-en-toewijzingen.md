@@ -95,6 +95,10 @@ Toegang tot één melding blijft alleen via de toewijzing lopen (T3, ADR-0015, A
   grondslag van dat doel blijft [Q] tot de toetsing door de privacy officer (punt 8).
 - **Gelijktijdig:** de use case zet in de transactie een lock op het team, zodat twee toewijzingen
   in één team niet dezelfde telling gebruiken.
+  Aanvulling (2026-11-13): ADR-0033 (voorgesteld) legt de volgorde van locks vast. Eerst het team,
+  dan de melding; meerdere meldingen op volgorde van ID; nooit een team-lock terwijl je een melding
+  vasthoudt. De lock op het team blijft een advisory lock, want de app-rol mag teams niet bijwerken. Een
+  schrijvende transactie op één melding begint met een rij-lock op die melding (ADR-0033). [P]
 - **Gelijke stand:** wie het langst geen toewijzing kreeg, wint; wie nog nooit een toewijzing kreeg,
   telt als het langst geleden. Toewijzingen van vóór deze migratie hebben geen geschiedenis en tellen
   dus ook als nooit [A]. Daarna het ID als tekst.

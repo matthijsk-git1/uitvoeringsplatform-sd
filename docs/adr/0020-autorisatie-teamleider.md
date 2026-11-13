@@ -63,6 +63,8 @@ bij elke raadpleging [F].
   geldig token blijft het 401; de teamwerkvoorraad zonder rol `teamleider` blijft 403.
   _Aanvulling (2026-11-13): een verzoek met de verkeerde vorm is geen weigering op een melding. Dat is
   400 zonder auditregel; zie de aanvulling van 2026-11-13 hieronder._
+  _Aanvulling (2026-11-13): ook een tweede verzoek dat tegelijk met het eerste binnenkomt, moet zo
+  geweigerd worden, met een auditregel; nu geeft het 500 zonder auditregel. Hoe: ADR-0033 (voorgesteld)._
 
 ## Gevolgen
 

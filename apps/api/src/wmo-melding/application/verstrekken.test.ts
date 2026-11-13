@@ -302,4 +302,16 @@ describe('verstrekken: randgevallen (R-014, ADR-0028)', () => {
     expect(statusVoorWeigering(await fout(eigen.inzien(SAM, 'M-1')))).toBe(404);
     expect(audit.map((a) => [a.regel.handeling, a.regel.objecttype])).toEqual([['raadplegen geweigerd', 'verslag']]);
   });
+
+  it('een inwoner zonder persoon in de gemeente: 404, de auditregel noemt de inlog met actortype inlog', async () => {
+    const { opslag, verstrekken } = opzet();
+    await verstrekken.verstrekken(C15, 'M-1');
+    const { audit, eigen } = portaal(opslag);
+    const onbekend = { id: 'u-onbekend', gemeente: vlietdorp, rollen: ['inwoner'], bsn: parseBsn('333333333') };
+
+    expect(statusVoorWeigering(await fout(eigen.inzien(onbekend, 'M-1')))).toBe(404);
+    expect(audit.map((a) => [a.regel.actor, a.regel.actortype, a.regel.handeling, a.regel.objectId])).toEqual([
+      ['u-onbekend', 'inlog', 'raadplegen geweigerd', 'V-1'],
+    ]);
+  });
 });

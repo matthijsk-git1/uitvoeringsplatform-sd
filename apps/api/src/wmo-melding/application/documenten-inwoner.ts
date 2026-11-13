@@ -1,6 +1,7 @@
 import type { AuditRegel } from '../../audit/audittrail.js';
 import type { Doel } from '../domain/doel.js';
 import type { Documentsoort, Mediatype } from '../domain/document.js';
+import type { ActorVanInwoner } from './actor-van-inwoner.js';
 import { alsCliënt } from './correctie-vragen.js';
 import type { Documentinhoud } from './documenten-consulent.js';
 import type { Documenttransacties, Inhoudsopslag, OpgeslagenDocument } from './documentopslag.js';
@@ -33,9 +34,8 @@ export interface DocumentVoorDeInwoner {
 
 type Uitkomst<T> = { readonly gelukt: T } | { readonly weigering: Error };
 
-const regel = (actor: string, handeling: string, objecttype: string, objectId: string): AuditRegel => ({
-  actor,
-  actortype: 'persoon',
+const regel = (wie: ActorVanInwoner, handeling: string, objecttype: string, objectId: string): AuditRegel => ({
+  ...wie,
   handeling,
   objecttype,
   objectId,
@@ -67,22 +67,22 @@ export class DocumentenVoorDeInwoner {
   ) {}
 
   async lijst(inwoner: Inwoner, melding: string): Promise<DocumentVoorDeInwoner[]> {
-    const { persoon, actor } = await alsCliënt(this.portaal, inwoner, melding);
+    const { persoon, wie } = await alsCliënt(this.portaal, inwoner, melding);
     return uit(
       await this.transacties.binnen(inwoner.gemeente, async (opslag): Promise<Uitkomst<DocumentVoorDeInwoner[]>> => {
         if (persoon === undefined) {
-          await opslag.schrijfAudit(regel(actor, 'raadplegen geweigerd', 'melding', melding));
+          await opslag.schrijfAudit(regel(wie, 'raadplegen geweigerd', 'melding', melding));
           return { weigering: new MeldingNietGevonden() };
         }
         const zichtbaar = (await opslag.documenten(melding)).filter(isVrijgegeven);
-        for (const d of zichtbaar) await opslag.schrijfAudit(regel(actor, 'raadplegen', 'document', d.id));
+        for (const d of zichtbaar) await opslag.schrijfAudit(regel(wie, 'raadplegen', 'document', d.id));
         return { gelukt: zichtbaar.map(voorDeInwoner) };
       }),
     );
   }
 
   async ophalen(inwoner: Inwoner, melding: string, id: string): Promise<Documentinhoud> {
-    const { persoon, actor } = await alsCliënt(this.portaal, inwoner, melding);
+    const { persoon, wie } = await alsCliënt(this.portaal, inwoner, melding);
     return uit(
       await this.transacties.binnen(inwoner.gemeente, async (opslag): Promise<Uitkomst<Documentinhoud>> => {
         const gevonden = await opslag.document(id);
@@ -90,7 +90,7 @@ export class DocumentenVoorDeInwoner {
         if (persoon === undefined || hoortErbij === undefined || !isVrijgegeven(hoortErbij)) {
           await opslag.schrijfAudit(
             regel(
-              actor,
+              wie,
               'raadplegen geweigerd',
               hoortErbij ? 'document' : 'melding',
               hoortErbij ? hoortErbij.id : melding,
@@ -103,7 +103,7 @@ export class DocumentenVoorDeInwoner {
           versie: hoortErbij.objectversie,
           sha256: hoortErbij.sha256,
         });
-        await opslag.schrijfAudit(regel(actor, 'raadplegen', 'document', hoortErbij.id));
+        await opslag.schrijfAudit(regel(wie, 'raadplegen', 'document', hoortErbij.id));
         return { gelukt: { id: hoortErbij.id, mediatype: hoortErbij.mediatype, inhoud } };
       }),
     );

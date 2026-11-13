@@ -3,6 +3,7 @@ import type { GemeenteId } from '../../gemeente/gemeente.js';
 import { type Berichtsoort, GEEN_VOORKEUR, type Kennisgevingvoorkeur, toetsVoorkeur } from '../domain/bericht.js';
 import type { Doel } from '../domain/doel.js';
 import { toetsDoel } from '../domain/rol-doel.js';
+import { type ActorVanInwoner, actorVanInwoner } from './actor-van-inwoner.js';
 import type { PortaalLezer } from './eigen-zaak-inzien.js';
 import { OngeldigeInvoer } from './melding-herverdelen.js';
 import type { Inwoner } from './melding-indienen.js';
@@ -47,9 +48,8 @@ export type BerichtInDeLijst = Omit<Bericht, 'persoon' | 'inhoud'>;
 /** Een bericht zoals de inwoner het opent: zonder het interne persoons-ID. */
 export type BerichtVoorDeInwoner = Omit<Bericht, 'persoon'>;
 
-const regel = (actor: string, handeling: string, objecttype: string, objectId: string): AuditRegel => ({
-  actor,
-  actortype: 'persoon',
+const regel = (wie: ActorVanInwoner, handeling: string, objecttype: string, objectId: string): AuditRegel => ({
+  ...wie,
   handeling,
   objecttype,
   objectId,
@@ -82,7 +82,8 @@ export class Berichten {
     if (persoon === undefined) return [];
     return this.transacties.binnen(inwoner.gemeente, async (opslag) => {
       const berichten = await opslag.berichtenVan(persoon);
-      for (const b of berichten) await opslag.schrijfAudit(regel(persoon, 'raadplegen', 'bericht', b.id));
+      const wie = actorVanInwoner(inwoner, persoon);
+      for (const b of berichten) await opslag.schrijfAudit(regel(wie, 'raadplegen', 'bericht', b.id));
       return berichten.map(({ id, melding, soort, toegankelijkOp }) => ({ id, melding, soort, toegankelijkOp }));
     });
   }
@@ -92,12 +93,12 @@ export class Berichten {
     return uit(
       await this.transacties.binnen(inwoner.gemeente, async (opslag): Promise<Uitkomst<BerichtVoorDeInwoner>> => {
         const bericht = await opslag.bericht(id);
-        const actor = persoon ?? inwoner.id;
+        const wie = actorVanInwoner(inwoner, persoon);
         if (persoon === undefined || bericht?.persoon !== persoon) {
-          await opslag.schrijfAudit(regel(actor, 'raadplegen geweigerd', 'bericht', id));
+          await opslag.schrijfAudit(regel(wie, 'raadplegen geweigerd', 'bericht', id));
           return { weigering: new MeldingNietGevonden() };
         }
-        await opslag.schrijfAudit(regel(persoon, 'raadplegen', 'bericht', id));
+        await opslag.schrijfAudit(regel(wie, 'raadplegen', 'bericht', id));
         const { id: berichtId, melding, soort, inhoud, toegankelijkOp } = bericht;
         return { gelukt: { id: berichtId, melding, soort, inhoud, toegankelijkOp } };
       }),
@@ -108,7 +109,7 @@ export class Berichten {
     const persoon = await this.#persoon(inwoner);
     if (persoon === undefined) throw new MeldingNietGevonden();
     return this.transacties.binnen(inwoner.gemeente, async (opslag) => {
-      await opslag.schrijfAudit(regel(persoon, 'raadplegen', 'kennisgeving', persoon));
+      await opslag.schrijfAudit(regel(actorVanInwoner(inwoner, persoon), 'raadplegen', 'kennisgeving', persoon));
       return (await opslag.voorkeur(persoon)) ?? GEEN_VOORKEUR;
     });
   }
@@ -120,15 +121,16 @@ export class Berichten {
     const tijdstip = this.nu();
     const persoon = await this.#persoon(inwoner);
     if (persoon === undefined) throw new MeldingNietGevonden();
+    const wie = actorVanInwoner(inwoner, persoon);
     return uit(
       await this.transacties.binnen(inwoner.gemeente, async (opslag): Promise<Uitkomst<Kennisgevingvoorkeur>> => {
         const toets = toetsVoorkeur(invoer);
         if (!toets.geldig) {
-          await opslag.schrijfAudit(regel(persoon, 'kennisgeving instellen geweigerd', 'kennisgeving', persoon));
+          await opslag.schrijfAudit(regel(wie, 'kennisgeving instellen geweigerd', 'kennisgeving', persoon));
           return { weigering: new OngeldigeInvoer(toets.fout) };
         }
         await opslag.voegVoorkeurToe(persoon, toets.voorkeur, tijdstip);
-        await opslag.schrijfAudit(regel(persoon, 'kennisgeving instellen', 'kennisgeving', persoon));
+        await opslag.schrijfAudit(regel(wie, 'kennisgeving instellen', 'kennisgeving', persoon));
         return { gelukt: toets.voorkeur };
       }),
     );

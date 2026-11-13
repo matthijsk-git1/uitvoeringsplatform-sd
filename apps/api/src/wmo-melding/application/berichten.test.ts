@@ -132,8 +132,19 @@ describe('berichten: randgevallen (R-021; B-007 art. 2:8)', () => {
 
     expect(statusVoorWeigering(await fout(t.berichten.inzien(NOOR, 'B-M-1')))).toBe(404);
     expect(await t.berichten.lijst(NOOR)).toEqual([]);
-    expect(t.audit.map((a) => [a.regel.actor, a.regel.handeling, a.regel.objectId])).toEqual([
-      ['P-2', 'raadplegen geweigerd', 'B-M-1'],
+    expect(t.audit.map((a) => [a.regel.actor, a.regel.actortype, a.regel.handeling, a.regel.objectId])).toEqual([
+      ['P-2', 'persoon', 'raadplegen geweigerd', 'B-M-1'],
+    ]);
+  });
+
+  it('een inwoner zonder persoon in de gemeente: 404, de auditregel noemt de inlog met actortype inlog', async () => {
+    const t = opzet();
+    await t.melden.indienen(SAM, { hulpvraag: 'Synthetisch', melding: { voor: 'zichzelf' }, instemmingPortaal: true });
+    const onbekend = { id: 'u-onbekend', gemeente: vlietdorp, rollen: ['inwoner'], bsn: parseBsn('333333333') };
+
+    expect(statusVoorWeigering(await fout(t.berichten.inzien(onbekend, 'B-M-1')))).toBe(404);
+    expect(t.audit.map((a) => [a.regel.actor, a.regel.actortype, a.regel.handeling, a.regel.objectId])).toEqual([
+      ['u-onbekend', 'inlog', 'raadplegen geweigerd', 'B-M-1'],
     ]);
   });
 

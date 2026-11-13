@@ -2,6 +2,7 @@ import type { GemeenteId } from '../../gemeente/gemeente.js';
 import { type Correctiestatus, correctiestatus, toetsCorrectietekst } from '../domain/correctie.js';
 import type { Doel } from '../domain/doel.js';
 import { toetsDoel } from '../domain/rol-doel.js';
+import { type ActorVanInwoner, actorVanInwoner } from './actor-van-inwoner.js';
 import type { PortaalLezer } from './eigen-zaak-inzien.js';
 import { OngeldigeInvoer } from './melding-herverdelen.js';
 import type { Inwoner } from './melding-indienen.js';
@@ -43,19 +44,18 @@ export interface CorrectieVoorDeInwoner {
 
 /**
  * Is de inwoner de cliënt bij de melding, met dit doel (standaard `eigen zaak volgen`)? Met de persoon (alleen als cliënt),
- * en de actor voor de audit: de persoon, of het interne ID van de inlog. Ook voor documenten (R-018).
+ * en wie de inwoner is in de audit: de persoon, of de inlog (ADR-0025, aanvulling 2026-11-12). Ook voor documenten (R-018).
  */
 export async function alsCliënt(portaal: PortaalLezer, inwoner: Inwoner, melding: string, doel: Doel = DOEL) {
   const persoon = await portaal.persoonMetBsn(inwoner.gemeente, inwoner.bsn);
   const rollen = persoon === undefined ? [] : await portaal.rollenBij(inwoner.gemeente, melding, persoon);
   const isCliënt =
     inwoner.rollen.includes('inwoner') && toetsDoel(inwoner.rollen, doel).toegestaan && rollen.includes('cliënt');
-  return { persoon: isCliënt ? persoon : undefined, actor: persoon ?? inwoner.id };
+  return { persoon: isCliënt ? persoon : undefined, wie: actorVanInwoner(inwoner, persoon) };
 }
 
-const regel = (actor: string, handeling: string, objecttype: string, objectId: string) => ({
-  actor,
-  actortype: 'persoon' as const,
+const regel = (wie: ActorVanInwoner, handeling: string, objecttype: string, objectId: string) => ({
+  ...wie,
   handeling,
   objecttype,
   objectId,
@@ -75,14 +75,14 @@ export class CorrectieVragen {
 
   async vragen(inwoner: Inwoner, melding: string, invoer: { readonly tekst?: string | undefined }): Promise<Gevraagd> {
     const tijdstip = this.nu();
-    const { persoon, actor } = await alsCliënt(this.portaal, inwoner, melding);
+    const { persoon, wie } = await alsCliënt(this.portaal, inwoner, melding);
 
     const uitkomst = await this.transacties.binnen(inwoner.gemeente, async (opslag): Promise<Uitkomst<Gevraagd>> => {
       const verslag = await opslag.verslagVan(melding);
       const laatste = verslag === undefined ? undefined : (await opslag.versies(verslag)).at(-1);
       const weiger = async (weigering: Error): Promise<Uitkomst<Gevraagd>> => {
         await opslag.schrijfAudit(
-          regel(actor, 'correctie vragen geweigerd', verslag === undefined ? 'melding' : 'verslag', verslag ?? melding),
+          regel(wie, 'correctie vragen geweigerd', verslag === undefined ? 'melding' : 'verslag', verslag ?? melding),
         );
         return { weigering };
       };
@@ -102,7 +102,7 @@ export class CorrectieVragen {
         ingediendOp: tijdstip,
       });
       await opslag.voegCorrectietaakToe(melding, id);
-      await opslag.schrijfAudit(regel(actor, 'correctie vragen', 'verslag', verslag));
+      await opslag.schrijfAudit(regel(wie, 'correctie vragen', 'verslag', verslag));
       return {
         gelukt: {
           melding,
@@ -127,7 +127,7 @@ export class CorrectieInzien {
   ) {}
 
   async inzien(inwoner: Inwoner, melding: string, id: string): Promise<CorrectieVoorDeInwoner> {
-    const { persoon, actor } = await alsCliënt(this.portaal, inwoner, melding);
+    const { persoon, wie } = await alsCliënt(this.portaal, inwoner, melding);
     const gemeente: GemeenteId = inwoner.gemeente;
 
     const gevonden = await this.transacties.binnen(gemeente, async (opslag) => {
@@ -138,7 +138,7 @@ export class CorrectieInzien {
       const toegestaan = persoon !== undefined && hoortErbij !== undefined;
       await opslag.schrijfAudit(
         regel(
-          actor,
+          wie,
           toegestaan ? 'raadplegen' : 'raadplegen geweigerd',
           hoortErbij ? 'correctieverzoek' : 'melding',
           hoortErbij ? id : melding,

@@ -2,6 +2,7 @@ import { type Correctiestatus, correctiestatus } from '../domain/correctie.js';
 import type { Doel } from '../domain/doel.js';
 import { toetsDoel } from '../domain/rol-doel.js';
 import { type Letter, ONDERWERPEN, type Stand, standVan } from '../domain/verslag.js';
+import { actorVanInwoner } from './actor-van-inwoner.js';
 import type { PortaalLezer } from './eigen-zaak-inzien.js';
 import type { Inwoner } from './melding-indienen.js';
 import { MeldingNietGevonden } from './melding-inzien.js';
@@ -64,9 +65,9 @@ export class EigenVerslagInzien {
     const versie = isCliënt ? gevonden?.versie : undefined;
 
     await this.audit.schrijf(gemeente, {
-      // Zonder persoon in de gemeente het interne ID van de inlog, zoals bij "mijn zaak" (R-007).
-      actor: persoon ?? inwoner.id,
-      actortype: 'persoon',
+      // Zonder persoon in de gemeente de inlog, met actortype `inlog`, zoals bij "mijn zaak" (R-007; ADR-0025,
+      // aanvulling 2026-11-12).
+      ...actorVanInwoner(inwoner, persoon),
       handeling: versie ? 'raadplegen' : 'raadplegen geweigerd',
       objecttype: gevonden ? 'verslag' : 'melding',
       objectId: gevonden?.verslag ?? melding,

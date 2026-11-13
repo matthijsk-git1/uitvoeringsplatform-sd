@@ -348,6 +348,66 @@ describe('/api/* naar de API (ADR-0018)', () => {
   });
 });
 
+// Niets met persoonsgegevens in een cache, ook niet op een gedeelde computer (dreigingsmodel verslag I5, VS1).
+describe('Cache-Control: no-store (I5, VS1)', () => {
+  it('op /api/*, ook als de API zelf geen Cache-Control zet, en ook bij een fout van de API', async () => {
+    const { vraag, sessie } = await opzet((o) =>
+      o.pad.startsWith('/meldingen/M-9') ? { status: 404, lichaam: { message: 'niet gevonden' } } : { status: 200 },
+    );
+    const antwoorden = [
+      await vraag('/api/meldingen/M-1', { headers: { cookie: sessie } }),
+      await vraag('/api/meldingen/M-9', { headers: { cookie: sessie } }),
+    ];
+
+    expect(antwoorden.map((a) => [a.status, a.headers.get('cache-control')])).toEqual([
+      [200, 'no-store'],
+      [404, 'no-store'],
+    ]);
+  });
+
+  it('zet de API bewust iets anders, dan geeft de BFF dat door', async () => {
+    const { vraag, sessie } = await opzet(() => ({ status: 200, headers: { 'cache-control': 'private, max-age=60' } }));
+
+    expect((await vraag('/api/ik', { headers: { cookie: sessie } })).headers.get('cache-control')).toBe(
+      'private, max-age=60',
+    );
+  });
+
+  it('op de eigen antwoorden van de BFF: wie je bent, de gemeenten, de redirects van inloggen en elke weigering', async () => {
+    const { vraag, sessie } = await opzet();
+    const start = await vraag('/auth/inloggen/vlietdorp');
+    const inlog = start.headers.getSetCookie()[0]?.split(';')[0] ?? '';
+    const antwoorden = {
+      ik: await vraag('/auth/ik', { headers: { cookie: sessie } }),
+      gemeenten: await vraag('/auth/gemeenten'),
+      gezondheid: await vraag('/health'),
+      inloggen: start,
+      terug: await vraag('/auth/terug?code=c&state=s', { headers: { cookie: inlog } }),
+      zonderSessie: await vraag('/auth/ik'),
+      zonderCsrf: await vraag('/api/meldingen/M-1/oppakken', { method: 'POST', headers: { cookie: sessie } }),
+      andereApp: await vraag('/api/portaal/meldingen', { headers: { cookie: sessie } }),
+    };
+    api?.close();
+    api?.closeAllConnections();
+    Object.assign(antwoorden, { apiWeg: await vraag('/api/ik', { headers: { cookie: sessie } }) });
+
+    expect(Object.fromEntries(Object.entries(antwoorden).map(([naam, a]) => [naam, a.status]))).toEqual({
+      ik: 200,
+      gemeenten: 200,
+      gezondheid: 200,
+      inloggen: 302,
+      terug: 302,
+      zonderSessie: 401,
+      zonderCsrf: 403,
+      andereApp: 404,
+      apiWeg: 502,
+    });
+    for (const [naam, a] of Object.entries(antwoorden)) {
+      expect([naam, a.headers.get('cache-control')]).toEqual([naam, 'no-store']);
+    }
+  });
+});
+
 describe('per app alleen de eigen routes (ADR-0026)', () => {
   it.each(['/api/portaal/meldingen', '/api/PORTAAL/meldingen', '/api/portaal'])(
     'de werkplek zet %s niet door: 404',

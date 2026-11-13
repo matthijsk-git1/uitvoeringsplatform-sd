@@ -115,6 +115,10 @@ TypeScript strict; geen `any` zonder reden in een commentaar.
 - `bash scripts/ci/test-contextcontrole.sh`: test met nep-kubeconfigs dat de clusterscripts alleen de
   context `kind-uitvoeringsplatform` naar `https://127.0.0.1:<poort>` toelaten, zonder proxy
   (LES-0007; in `pnpm controle`, vereist kubectl)
+- `bash scripts/ci/test-netwerkcontroles.sh`: test de NetworkPolicy-controles van `controleer-afscherming.sh`
+  (`scripts/cluster/netwerkcontroles.sh`) met een nep-`kubectl`: open waar dicht moet, dicht waar open moet
+  en een exec die mislukt laten hem falen; de controles lopen tegelijk, hoogstens één exec per bron-pod, en
+  de uitkomsten komen in de vaste volgorde (LES-0007; in `pnpm controle`, vereist node)
 - `bash scripts/ci/cluster.sh`: de CI-job `cluster`: `cluster:op`, `controleer-afscherming.sh`,
   `cluster:specificaties`, `controleer-inloglimiet.sh`, `cluster:oefen-herstel` en `cluster:af`; in CI met
   `scripts/ci/cluster-tools.sh` (kind, flux, cosign, kubectl als release-binary met vaste checksum).
@@ -163,7 +167,8 @@ TypeScript strict; geen `any` zonder reden in een commentaar.
 - `pnpm --filter @uitvoeringsplatform/api start`: API na `pnpm build`, op
   `127.0.0.1:3000` (`HOST`, `PORT`); `GET /health` geeft 200 zonder token, elke andere route
   vereist een token uit de realm van een gemeente (ADR-0014); vereist de databasevariabelen,
-  `KEYCLOAK_URL` en `API_AUDIENCE` in `.env`. Routes: `GET /ik`; `GET /werkvoorraad` en
+  `KEYCLOAK_URL` en `API_AUDIENCE` in `.env`. Elk antwoord van API en BFF heeft `Cache-Control: no-store`,
+  op één plek in `pasInstellingenToe` (VS1). Routes: `GET /ik`; `GET /werkvoorraad` en
   `GET /meldingen/:id` (consulent, alleen toegewezen meldingen, audit per melding; de detailroute
   geeft ook de hulpvraag, of het onderzoek is uitgevoerd en de taken met hun afgeleide eigenaar, R-011,
   R-013, ADR-0029; optioneel
@@ -184,7 +189,7 @@ TypeScript strict; geen `any` zonder reden in een commentaar.
   inwoner: 403; `GET /teamwerkvoorraad` (teamleider, alleen de teams waarvan je teamleider bent,
   audit per melding; optioneel `?peildatum=JJJJ-MM-DD`, ADR-0020); `POST /meldingen/:id/herverdelen`
   (teamleider van het team, met `naar`, `reden`, `toelichting`; 404 of 422 met een auditregel, R-010)
-  en `POST /teams/:team/overdragen` (`van`, `naar`, `reden`; zonder rol teamleider 403, ADR-0027). Na
+  en `POST /teams/:team/overdragen` (`van`, `naar`, `reden`; zonder rol teamleider 403, 422 als `van` gelijk is aan `naar`, ADR-0027). Na
   `POST /portaal/meldingen` verdeelt de systeemactor met de verdeelregel van het team (R-009). Portaal (rol `inwoner`, BSN uit
   de claim `bsn` van de gesimuleerde DigiD, ADR-0025): `GET /portaal/mijn-gegevens` (eigen gegevens uit
   de gesimuleerde BRP, zonder BSN, met een auditregel; 404 als de BRP het BSN niet kent),
@@ -212,6 +217,15 @@ TypeScript strict; geen `any` zonder reden in een commentaar.
   `IMAGE_PREFIX`, `IMAGE_TAG` en `SBOM_MAP`; vereist Docker. De werkplek en het portaal draaien nginx met https op
   poort 8443 met de securityheaders (M3) en zetten `/auth` en `/api` door naar `BFF_URL` (in het
   portaal de BFF van het portaal)
+- `bash scripts/ci/images-van-anderen.sh`: SBOM en Trivy-scan van de images van anderen uit
+  `infra/k8s/base/basis/` (postgres, Keycloak, SeaweedFS, Mailpit; niet het gereedschap voor het lokale
+  cluster), met de uitzonderingen uit `scripts/ci/trivy/uitzonderingen-images.yaml` (elk met reden en
+  einddatum; `pnpm controle` toetst dat). Faalt op HIGH of CRITICAL met een fix (zonder fix alleen
+  gemeld); met `RAPPORT=<bestand>` een rapport met alles en geen fout op een bevinding. Workflow `images van
+  anderen`, zonder `paths:`: de job `nodig` (`scripts/ci/images-van-anderen-nodig.sh`, bij twijfel ja)
+  laat `scan` overslaan op een PR die `infra/compose/docker-compose.yml`, `infra/k8s/base/basis/` en de scan
+  niet raakt; dagelijks op main met één issue (label `kwetsbaarheid-image`, ADR-0022). Optioneel
+  `SBOM_MAP`; vereist Docker en node
 - `pnpm --filter @uitvoeringsplatform/bff start`: BFF van de werkplek na `pnpm build` (ADR-0018),
   op `127.0.0.1:3001` (`HOST`, `BFF_PORT`); vereist `GEMEENTEN`, `KEYCLOAK_URL`, `API_URL`,
   `WERKPLEK_URL` en `WERKPLEK_CLIENT_SECRET_<NAAM>` per gemeente. Met `BFF_APP=portaal` dezelfde
@@ -282,5 +296,10 @@ zijn, gaan er elk kwartaal weer uit.)
 - Een langlopend proces luistert op `error` van elke pool, socket of transport: een verbinding die wegvalt is
   normaal, en zonder luisteraar stopt het hele proces (LES-0012; geborgd in de unittest van `maakPool`).
 - Een image dat ook in `infra/k8s/` staat, hoog je in compose en k8s tegelijk op, met precies dezelfde
-  tag plus digest. Dependabot doet alleen compose; zo'n PR blijft rood tot k8s meegaat (LES-0013; geborgd
-  in `scripts/ci/controleer-k8s-images.mjs`).
+  tag plus digest. Dependabot werkt beide in één PR bij (groep `images-van-anderen`, ADR-0009); een PR die alleen
+  compose raakt, blijft rood (LES-0013; geborgd in `scripts/ci/controleer-k8s-images.mjs` en
+  `controleer-dependabot-images.mjs`).
+- Een back-up bevat ook het schema: een herstel dat auditregels van na de back-up bewaart, faalt als een latere
+  migratie `audit` veranderde (een check, een kolom). Toets elke migratie op `audit` met een herstel uit een
+  back-up van daarvóór, en laat up ook slagen op een schema dat al nieuw is (LES-0014; nog niet in een test: de
+  hersteloefening maakt haar back-up met het schema van nu).

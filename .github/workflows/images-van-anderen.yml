@@ -1,0 +1,108 @@
+# Scan van de images van anderen die het platform draait: postgres, Keycloak, SeaweedFS en Mailpit
+# uit infra/k8s/base/basis (ADR-0022, aanvulling 2026-11-12). Dunne schil om scripts/ci/ (ADR-0008).
+#
+# - Pull request die zo'n image wijzigt (of de scan zelf): blokkerend op HIGH en CRITICAL met een fix,
+#   zodat een Dependabot-bump met een nieuwe kwetsbaarheid niet groen wordt. Raakt de pull request
+#   niets daarvan, dan slaat de job scan over (job nodig).
+# - Elke dag op main (en met de hand): niet blokkerend. Bij HIGH of CRITICAL, ook zonder fix, maakt of
+#   werkt de job issue één issue bij (label kwetsbaarheid-image). Alleen die job mag issues schrijven.
+#
+# Geen `paths:` op pull_request: elke check op main is verplicht, en een verplichte check die door
+# `paths:` niet start, blijft eeuwig wachten. Een overgeslagen job telt wel als geslaagd.
+name: images van anderen
+
+on:
+  pull_request:
+  schedule:
+    - cron: '23 4 * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  # Pull requests: een nieuwe push breekt de vorige run af. Een geplande of handmatige run is altijd
+  # een eigen groep.
+  group: images-van-anderen-${{ github.event_name == 'pull_request' && github.ref || github.run_id }}
+  cancel-in-progress: true
+
+jobs:
+  # Alleen op een pull request: raakt hij een image van anderen of de scan zelf? Bij twijfel ja.
+  nodig:
+    if: ${{ github.event_name == 'pull_request' }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    outputs:
+      scan: ${{ steps.nodig.outputs.scan }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          # Beide commits van de pull request, voor git diff.
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Gewijzigde paden bekijken
+        id: nodig
+        # Lukt git diff niet, dan is de invoer leeg en zegt het script ja.
+        run: echo "scan=$(git diff --name-only --no-renames "$BASE...$HEAD" | bash scripts/ci/images-van-anderen-nodig.sh)" >>"$GITHUB_OUTPUT"
+        env:
+          BASE: ${{ github.event.pull_request.base.sha }}
+          HEAD: ${{ github.event.pull_request.head.sha }}
+
+  scan:
+    needs: nodig
+    # Op schedule en workflow_dispatch slaat nodig over (result skipped): dan altijd scannen. Op een
+    # pull request ook als nodig faalt (bij twijfel scannen), en anders alleen bij ja. Zonder !cancelled()
+    # zou een overgeslagen nodig deze job ook overslaan. Slaat scan zelf over, dan telt dat voor een
+    # verplichte check als geslaagd.
+    if: ${{ !cancelled() && (needs.nodig.result != 'success' || needs.nodig.outputs.scan == 'ja') }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    outputs:
+      bevindingen: ${{ steps.scan.outputs.bevindingen }}
+      rapport: ${{ steps.scan.outputs.rapport }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      # Voor de lijst en de uitslag (scripts/ci/images-van-anderen.mjs).
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version-file: .nvmrc
+      - name: Images van anderen scannen
+        id: scan
+        run: bash scripts/ci/images-van-anderen.sh
+        env:
+          SBOM_MAP: ${{ runner.temp }}/sbom
+          # Op een pull request leeg: dan blokkerend. Anders een rapport voor het issue.
+          RAPPORT: ${{ github.event_name != 'pull_request' && format('{0}/rapport.md', runner.temp) || '' }}
+      - name: SBOM's bewaren
+        if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: sbom-images-van-anderen
+          path: ${{ runner.temp }}/sbom/
+          if-no-files-found: ignore
+
+  issue:
+    needs: scan
+    # Nooit op een pull request, en alleen na een scan die lukte. !cancelled() is nodig: de job nodig
+    # is dan overgeslagen, en zonder !cancelled() slaat GitHub deze job daarom ook over. Niet
+    # always(): dat start de job ook in een afgebroken run (zoals cluster in ci.yml).
+    if: ${{ !cancelled() && github.event_name != 'pull_request' && needs.scan.result == 'success' }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      issues: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Issue maken of bijwerken
+        run: bash scripts/ci/issue-images-van-anderen.sh
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          BEVINDINGEN: ${{ needs.scan.outputs.bevindingen }}
+          RAPPORT_TEKST: ${{ needs.scan.outputs.rapport }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}

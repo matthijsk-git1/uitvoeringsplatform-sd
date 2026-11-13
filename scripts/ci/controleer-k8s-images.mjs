@@ -1,18 +1,18 @@
 // Bewaakt dat een image in infra/k8s precies hetzelfde is (tag plus digest) als in de
 // compose-bestanden: infra/compose (postgres, Keycloak) en infra/kind/* (registry, Fulcio, TSA,
-// socat). Dependabot werkt alleen de compose-bestanden bij; zonder deze controle blijft het
-// cluster stil op een oud image staan (ADR-0021, ADR-0023). Ook twee compose-bestanden met
-// hetzelfde image in een andere versie zijn een fout. Draait in pnpm controle.
+// socat). Dependabot werkt infra/compose en infra/k8s/base/basis samen bij, in één groep
+// (controleer-dependabot-images.mjs, LES-0013); de rest van infra/k8s niet. Zonder deze controle
+// blijft het cluster stil op een oud image staan (ADR-0021, ADR-0023). Ook twee compose-bestanden
+// met hetzelfde image in een andere versie zijn een fout. Draait in pnpm controle.
 // CONTROLE_ROOT: een andere map controleren (scripts/ci/test-controles.sh).
 import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { pathToFileURL } from 'node:url';
+// Zelfde herkenning van images als de scan van de images van anderen (ADR-0022).
+import { imagesIn, naamVan as naam } from './images-van-anderen.mjs';
 
 const root = process.env.CONTROLE_ROOT
   ? pathToFileURL(`${process.env.CONTROLE_ROOT}/`)
   : new URL('../../', import.meta.url);
-// Ook als image het eerste veld van een lijstitem is ("- image: ...").
-const imagesIn = (tekst) => [...tekst.matchAll(/^\s*(?:-\s+)?image:\s*["']?([^\s"']+)/gm)].map((m) => m[1]);
-const naam = (image) => image.split('@')[0].replace(/:[^/]*$/, '');
 const yamlIn = (map) =>
   existsSync(new URL(map, root))
     ? readdirSync(new URL(map, root), { recursive: true })

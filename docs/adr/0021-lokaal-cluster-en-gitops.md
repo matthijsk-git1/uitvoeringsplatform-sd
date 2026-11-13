@@ -181,6 +181,43 @@ Akkoord van Matthijs op het plan, 2026-11-12.
   door de concurrency-regel breekt de nieuwe run de vorige af. [A] Het weghalen van het label
   (`unlabeled`) start geen run; de volgende push draait dan weer zonder het label.
 
+## Aanvulling (2026-11-13, de volgorde van `cluster:op`: bouwen tegelijk met het cluster)
+
+Akkoord van Matthijs op het plan (P2), 2026-11-13.
+
+- [F] `scripts/cluster/op.sh` deed alles na elkaar. In CI (run 43232894824): registry en kind 56s,
+  images bouwen met SBOM en scan 1m52s, en de policy-controller met het fundament 1m57s, waarvan
+  86s wachten op Keycloak. Pas daarna kwamen ondertekenen en de apps.
+- [F] Bouwen, SBOM en scan hebben geen cluster nodig. Het OCI-artefact, de policy-controller en
+  zijn regels gebruiken de digests van de eigen images niet: de regels noemen alleen het patroon
+  `localhost:5001/uitvoeringsplatform/*`. Pushen heeft de registry nodig, ondertekenen de images
+  in de registry en Keycloak (de bouwidentiteit).
+- [F] De volgorde is nu:
+  1. Na de controles vooraf start `op.sh` bouwen, SBOM en scan (`scripts/ci/images.sh`) op de
+     achtergrond, in een eigen procesgroep. De uitvoer gaat naar `$STAAT/bouwen.log`.
+  2. Intussen op de voorgrond: registry en kind, certificaten, de CA van Sigstore, CoreDNS,
+     secrets, Flux, het OCI-artefact, de handtekening van de objectopslag en het fundament met
+     Keycloak.
+  3. Dan wacht `op.sh` op het bouwen, toont de log in één blok en pusht. Faalt het bouwen, dan
+     stopt `op.sh` met die log, al bij het begin van de eerstvolgende stap.
+  4. Dan ondertekenen en controleren, en pas daarna de apps. De volgorde van ADR-0023 blijft:
+     fundament eerst, dan ondertekenen, dan de apps.
+- [F] Stopt `op.sh` om een andere reden (een fout, Ctrl-C, SIGTERM), dan stopt een `trap` de hele
+  procesgroep van het bouwen. Er blijft geen bouwproces achter.
+- [F] Het script blijft werken met bash 3.2 op macOS: geen `wait -n` en geen associatieve arrays.
+  Het bouwen schrijft zelf zijn exitcode in `$STAAT/bouwen.status`.
+- [F] Getest zonder cluster en zonder Docker in `scripts/ci/test-cluster-op.sh` (in
+  `pnpm controle`): nep-docker, -kind, -kubectl, -flux, -cosign en -curl voorin de PATH, en
+  `images.sh` echt. De toets eist dat een bouwfout `op.sh` laat falen met de log in één blok, dat
+  het bouwen tegelijk met kind loopt, dat pushen pas na het bouwen begint, en dat een fout in een
+  clusterstap het bouwen stopt. Op de oude `op.sh` faalden de gevallen "tegelijk" en "geen
+  weesproces".
+- [A] Winst ongeveer 1 tot 1,5 minuut op de job `cluster`. Niet de volle 1m52s: Docker en kind
+  delen de cores van de runner, dus bouwen en de start van het cluster vertragen elkaar wat. De
+  echte winst staat in de regel "Klaar in ..." van de job `cluster`.
+- [P] Pushen staat direct na het fundament, niet vlak voor het ondertekenen. Het bouwen is dan in
+  de praktijk al klaar, en de stappen voor Keycloak en Fulcio zijn kort.
+
 ## Gevolgen
 
 - Positief: de hele omgeving staat in de repository en is zonder externe accounts op te bouwen

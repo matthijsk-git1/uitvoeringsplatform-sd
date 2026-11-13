@@ -134,6 +134,18 @@ browserdriver voor de acceptatietests (ADR-0006); die volgen op deze ADR.
   - **De grote body:** op de ene route met een grote body van de app (ADR-0030) toetst de BFF eerst de
     CSRF-header (403) en de sessie (401), met dezelfde controles als op elke route, en leest hij de body pas
     daarna (dreigingsmodel documenten DOC4). [F]
+- Aanvulling (2026-11-13): `Cache-Control` (dreigingsmodel verslag I5, VS1). De API zet `no-store` op elk
+  antwoord, ook op een fout. De BFF zet `no-store` op elk eigen antwoord, ook `/auth/ik`, de redirects van
+  inloggen en elke weigering. Op `/api/*` geeft hij daarna de `cache-control` van de API door, zoals hierboven;
+  zet de API er geen, dan blijft `no-store`. Beide op één plek, in `pasInstellingenToe`. Getest in
+  `guards.test.ts` en `portaal.controller.test.ts` van de API en `api-proxy.controller.test.ts` van de BFF. [F]
+- Aanvulling (2026-11-13): de schermen zelf (dreigingsmodel verslag I5, VS8). nginx zette `no-cache` op de HTML
+  van werkplek en portaal; Chromium liet een scherm met persoonsgegevens dan na uitloggen via Terug uit de
+  back/forward-cache weer zien. Nu zet nginx `no-store` op elk scherm (een `map` op het pad: niet op `/assets/`,
+  en op `/auth/` en `/api/` zet de BFF de header al), en vite preview leest die waarde uit het template
+  (LES-0006). Komt een scherm toch uit die cache, dan herlaadt de app en vraagt de sessie opnieuw op. Getest
+  in `tests/veiligheid/terug-na-uitloggen.ts` en `terugcache.test.ts`. Geen nieuw besluit: dezelfde regel als
+  hierboven, nu ook voor de HTML. [F]
 
 ## Gevolgen
 

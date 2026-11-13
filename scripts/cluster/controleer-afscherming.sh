@@ -34,7 +34,8 @@ ssl=$(in_postgres sh -c 'PGPASSWORD="$POSTGRES_PASSWORD" psql "host=127.0.0.1 ss
 if [ "$ssl" = t ]; then ok "postgres accepteert een verbinding met TLS"; else nok "geen verbinding met TLS (kreeg: ${ssl:-niets})"; fi
 
 echo "== NetworkPolicies (open of dicht, gezien vanuit de pod)"
-# De lijst en de sondes staan in netwerkcontroles.sh (getest in scripts/ci/test-netwerkcontroles.sh).
+# De lijst en de sondes staan in netwerkcontroles.sh: tegelijk per bron-pod, de uitkomsten in de vaste
+# volgorde (getest in scripts/ci/test-netwerkcontroles.sh).
 netwerkcontroles
 
 echo "== Mailpit: SMTP alleen met TLS (ADR-0031)"

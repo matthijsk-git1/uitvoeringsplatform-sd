@@ -2,6 +2,14 @@
 # vanuit de bron-pod. Ook ok, nok en verwacht, die de rest van dat script gebruikt. Vereist k en NS
 # uit gedeeld.sh en een teller fouten. Getest zonder cluster, met een nep-kubectl, in
 # scripts/ci/test-netwerkcontroles.sh.
+#
+# Een controle op "dicht" wacht tot de time-out van 3 seconden. Daarom per bron-pod één taak op de
+# achtergrond, met de controles van die pod na elkaar: hoogstens één exec per pod tegelijk, en
+# zoveel taken als er bron-pods zijn. De uitkomsten komen daarna in de vaste volgorde van de lijst.
+# De time-out blijft 3 seconden: een trage verbinding die open is, telt nooit als dicht.
+#
+# De sonde in de pod zegt zelf open of dicht. Mislukt de exec zelf (pod weg, API-server weigert),
+# dan is er geen uitkomst; ook geen "dicht". Na één herhaling telt dat als fout.
 # shellcheck shell=bash
 
 ok() { echo "ok: $1"; }
@@ -11,8 +19,10 @@ verwacht() { # wat, verwacht, gekregen
 }
 
 # Van werkplek en portaal (alpine, met nc) en van API, BFF's en kennisgever (distroless: alleen node).
+# Elke sonde schrijft open of dicht; verder niets.
 vanuit_nginx() { # deployment, host, poort
-  k -n "$NS" exec "deploy/$1" -c "$1" -- sh -c "nc -z -w 3 $2 $3" >/dev/null 2>&1 && echo open || echo dicht
+  k -n "$NS" exec "deploy/$1" -c "$1" -- sh -c \
+    'if nc -z -w 3 "$1" "$2" >/dev/null 2>&1; then echo open; else echo dicht; fi' sonde "$2" "$3"
 }
 vanuit_node() { # deployment, host, poort; de container van bff-portaal heet ook bff
   local container=$1
@@ -22,20 +32,21 @@ vanuit_node() { # deployment, host, poort; de container van bff-portaal heet ook
     s.setTimeout(3000);
     s.on("connect", () => { console.log("open"); process.exit(0); });
     for (const e of ["timeout", "error"]) s.on(e, () => { console.log("dicht"); process.exit(0); });
-  ' "$2" "$3" 2>/dev/null || echo dicht
+  ' "$2" "$3"
 }
 vanuit_postgres() { # host, poort; postgres (Debian) heeft bash, maar geen nc
-  in_postgres timeout 3 bash -c "</dev/tcp/$1/$2" >/dev/null 2>&1 && echo open || echo dicht
+  in_postgres bash -c \
+    'if timeout 3 bash -c "</dev/tcp/$1/$2" >/dev/null 2>&1; then echo open; else echo dicht; fi' sonde "$1" "$2"
 }
 vanuit_objectopslag() { # host, poort; busybox nc in het image
-  k -n "$NS" exec statefulset/objectopslag -c objectopslag -- sh -c "nc -w 3 $1 $2 </dev/null" >/dev/null 2>&1 &&
-    echo open || echo dicht
+  k -n "$NS" exec statefulset/objectopslag -c objectopslag -- sh -c \
+    'if nc -w 3 "$1" "$2" </dev/null >/dev/null 2>&1; then echo open; else echo dicht; fi' sonde "$1" "$2"
 }
 vanuit_mailpit() { # host, poort; busybox nc in het image (Alpine)
-  k -n "$NS" exec deploy/mailpit -c mailpit -- sh -c "nc -w 3 $1 $2 </dev/null" >/dev/null 2>&1 &&
-    echo open || echo dicht
+  k -n "$NS" exec deploy/mailpit -c mailpit -- sh -c \
+    'if nc -w 3 "$1" "$2" </dev/null >/dev/null 2>&1; then echo open; else echo dicht; fi' sonde "$1" "$2"
 }
-sonde() { # bron, host, poort: open of dicht
+sonde_exec() { # bron, host, poort
   local bron=$1
   shift
   if [ "$bron" = werkplek ] || [ "$bron" = portaal ]; then
@@ -49,6 +60,16 @@ sonde() { # bron, host, poort: open of dicht
   else
     vanuit_node "$bron" "$@"
   fi
+}
+sonde() { # bron, host, poort: open, dicht, of geen uitkomst als de exec twee keer mislukt
+  local uit poging
+  for poging in 1 2; do
+    if uit=$(sonde_exec "$@" 2>/dev/null) && { [ "$uit" = open ] || [ "$uit" = dicht ]; }; then
+      echo "$uit"
+      return 0
+    fi
+  done
+  echo "geen uitkomst (exec mislukt)"
 }
 
 # De lijst, in de volgorde van de uitvoer. Per controle: wat, verwacht, bron, host, poort.
@@ -127,10 +148,30 @@ controle "mailpit -> internet (1.1.1.1:443)" dicht mailpit 1.1.1.1 443
 controle "mailpit -> internet (1.1.1.1:25, SMTP)" dicht mailpit 1.1.1.1 25
 controle "mailpit -> postgres:5432" dicht mailpit postgres 5432
 
-netwerkcontroles() { # elke controle uit de lijst, in volgorde
+netwerk_werk=
+netwerk_taak() { # bron: de controles vanuit die pod, na elkaar; elke uitkomst in een eigen bestand
   local i
+  for i in "${!netwerk_bron[@]}"; do
+    if [ "${netwerk_bron[$i]}" = "$1" ]; then
+      sonde "$1" "${netwerk_host[$i]}" "${netwerk_poort[$i]}" >"$netwerk_werk/$i"
+    fi
+  done
+}
+netwerkcontroles() { # elke controle uit de lijst: per bron-pod een taak, de uitkomsten in volgorde
+  local bron i bronnen=" " basis="${TMPDIR:-/tmp}"
+  netwerk_werk=$(mktemp -d "${basis%/}/netwerkcontroles.XXXXXX")
+  trap 'kill $(jobs -p) 2>/dev/null; rm -rf "$netwerk_werk"' EXIT
+  for bron in "${netwerk_bron[@]}"; do
+    [[ "$bronnen" == *" $bron "* ]] || bronnen="$bronnen$bron "
+  done
+  for bron in $bronnen; do
+    netwerk_taak "$bron" &
+  done
+  wait
   for i in "${!netwerk_wat[@]}"; do
     verwacht "${netwerk_wat[$i]}" "${netwerk_verwacht[$i]}" \
-      "$(sonde "${netwerk_bron[$i]}" "${netwerk_host[$i]}" "${netwerk_poort[$i]}")"
+      "$(cat "$netwerk_werk/$i" 2>/dev/null || echo "geen uitkomst (taak mislukt)")"
   done
+  rm -rf "$netwerk_werk"
+  trap - EXIT
 }

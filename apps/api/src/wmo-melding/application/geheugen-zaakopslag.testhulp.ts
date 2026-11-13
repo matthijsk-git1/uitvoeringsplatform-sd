@@ -2,14 +2,15 @@ import type { AuditRegel } from '../../audit/audittrail.js';
 import type { GemeenteId } from '../../gemeente/gemeente.js';
 import { BsnBestaatAl, type Herkomstsoort, type NieuwePersoon } from '../../personen/application/personenopslag.js';
 import type { BestaandePersoon, Bsn } from '../../personen/domain/koppelen.js';
-import type {
-  Contactmoment,
-  NieuwBericht,
-  NieuweBetrokkenheid,
-  NieuweMelding,
-  NieuweTaak,
-  Transacties,
-  Zaakopslag,
+import {
+  type Contactmoment,
+  ContactmomentTegelijkGeregistreerd,
+  type NieuwBericht,
+  type NieuweBetrokkenheid,
+  type NieuweMelding,
+  type NieuweTaak,
+  type Transacties,
+  type Zaakopslag,
 } from './zaakopslag.js';
 
 /** Een melding zoals hij in de geheugenopslag staat. */
@@ -32,6 +33,11 @@ export class GeheugenZaakopslag implements Transacties {
   berichten: NieuwBericht[] = [];
   /** Contactmoment naar de melding die het achteraf bleek. */
   contactmomentmeldingen = new Map<string, { melding: string; door: string; tijdstip: string }>();
+  /**
+   * Een andere transactie registreert dit contactmoment tegelijk (ADR-0033). Deze transactie ziet het niet bij
+   * het lezen, maar botst bij het schrijven. Na deze transactie staat het in `contactmomentmeldingen`.
+   */
+  tegelijkGeregistreerd = new Map<string, { melding: string; door: string; tijdstip: string }>();
   audit: { gemeente: GemeenteId; regel: AuditRegel }[] = [];
 
   async binnen<T>(gemeente: GemeenteId, werk: (opslag: Zaakopslag) => Promise<T>): Promise<T> {
@@ -79,7 +85,9 @@ export class GeheugenZaakopslag implements Transacties {
         return k && { ...k, melding: this.contactmomentmeldingen.get(id)?.melding ?? null };
       },
       registreerAlsMelding: async (contactmoment, melding, door, tijdstip) => {
-        if (this.contactmomentmeldingen.has(contactmoment)) throw new Error('al geregistreerd (unique)');
+        const bezet = this.contactmomentmeldingen.has(contactmoment) || this.tegelijkGeregistreerd.has(contactmoment);
+        // Zoals de adapter: de unieke sleutel gaat af en wordt deze fout.
+        if (bezet) throw new ContactmomentTegelijkGeregistreerd();
         this.contactmomentmeldingen.set(contactmoment, { melding, door, tijdstip });
       },
       schrijfAudit: async (regel) => void this.audit.push({ gemeente, regel }),
@@ -89,6 +97,12 @@ export class GeheugenZaakopslag implements Transacties {
     } catch (fout) {
       Object.assign(this, kopie);
       throw fout;
+    } finally {
+      // De andere transactie is nu gecommit: een volgende transactie ziet haar wel.
+      for (const [contactmoment, registratie] of this.tegelijkGeregistreerd) {
+        this.contactmomentmeldingen.set(contactmoment, registratie);
+      }
+      this.tegelijkGeregistreerd.clear();
     }
   }
 

@@ -14,6 +14,8 @@ const pdf = new TextEncoder().encode('%PDF-1.7 synthetische offerte voor een tra
 
 function opzet(ids: string[] = ['DOC-1', 'DOC-2', 'DOC-3']) {
   const opslag = new GeheugenDocumentopslag();
+  // Schrijven zonder lock op de melding is een fout (ADR-0033).
+  opslag.eisLock = true;
   opslag.meldingen = [
     { id: 'M-1', meldingsdatum: '2026-09-28', toegewezenAan: 'C-15', status: 'in behandeling', team: 'T-V1' },
     { id: 'M-2', meldingsdatum: '2026-09-28', toegewezenAan: 'C-15', status: 'in behandeling', team: 'T-V1' },
@@ -186,6 +188,73 @@ describe('documenten: randgevallen (R-018)', () => {
       ['C-15', 'vrijgeven', 'document'],
       ['C-15', 'vrijgeven geweigerd', 'document'],
       ['C-99', 'vrijgeven geweigerd', 'melding'],
+    ]);
+  });
+});
+
+// Gelijktijdig (ADR-0033, T3 en T5 in docs/dreigingsmodel/verslag.md). De geheugenopslag weigert schrijven
+// zonder lock op de melding. Een andere transactie (zoals herverdelen) houdt de lock met `neemLock`.
+describe('documenten: gelijktijdig (ADR-0033)', () => {
+  const offerte = { soort: 'offerte', herkomst: 'externe partij', onderwerp: 'a', inhoud: pdf };
+
+  it('twee vrijgaven tegelijk: één lukt, de ander krijgt 409 met een auditregel; één vrijgave', async () => {
+    const { opslag, toevoegen, vrijgeven } = opzet();
+    await toevoegen.toevoegen(C15, 'M-1', offerte);
+    opslag.audit = [];
+
+    const uitkomsten = await Promise.allSettled([
+      vrijgeven.vrijgeven(C15, 'M-1', 'DOC-1'),
+      vrijgeven.vrijgeven(C15, 'M-1', 'DOC-1'),
+    ]);
+
+    expect(uitkomsten.filter((u) => u.status === 'fulfilled')).toHaveLength(1);
+    const geweigerd = uitkomsten.find((u) => u.status === 'rejected');
+    expect(geweigerd?.status === 'rejected' && geweigerd.reason).toBeInstanceOf(AlVrijgegeven);
+    expect(regels(opslag).map((r) => [r.handeling, r.objecttype, r.objectId])).toEqual([
+      ['vrijgeven', 'document', 'DOC-1'],
+      ['vrijgeven geweigerd', 'document', 'DOC-1'],
+    ]);
+  });
+
+  it('T5: herverdelen houdt de lock; daarna geeft vrijgeven door de vorige consulent 404 met een auditregel', async () => {
+    const { opslag, toevoegen, vrijgeven } = opzet();
+    await toevoegen.toevoegen(C15, 'M-1', offerte);
+    opslag.audit = [];
+
+    const vrij = await opslag.neemLock('M-1');
+    const bezig = fout(vrijgeven.vrijgeven(C15, 'M-1', 'DOC-1'));
+    // Herverdelen wijzigt de toewijzing onder de lock en geeft hem dan vrij.
+    await Promise.resolve();
+    opslag.meldingen = opslag.meldingen.map((m) => (m.id === 'M-1' ? { ...m, toegewezenAan: 'C-99' } : m));
+    vrij();
+
+    expect(statusVoorWeigering(await bezig)).toBe(404);
+    expect(opslag.documenten.map((d) => d.vrijgegeven)).toEqual([null]);
+    expect(regels(opslag).map((r) => [r.actor, r.handeling, r.objecttype, r.objectId])).toEqual([
+      ['C-15', 'vrijgeven geweigerd', 'melding', 'M-1'],
+    ]);
+  });
+
+  it('toevoegen: de upload gaat buiten de lock; is de toegang daarna weg, dan 404 met een auditregel', async () => {
+    const { opslag, toevoegen } = opzet();
+    const bewaar = opslag.bewaar.bind(opslag);
+    let lockTijdensUpload: boolean | undefined;
+    // Tijdens de upload herverdeelt de teamleider M-1 naar C-99.
+    opslag.bewaar = async (gemeente, inhoud) => {
+      lockTijdensUpload = opslag.isVergrendeld('M-1');
+      opslag.meldingen = opslag.meldingen.map((m) => (m.id === 'M-1' ? { ...m, toegewezenAan: 'C-99' } : m));
+      return bewaar(gemeente, inhoud);
+    };
+
+    const weigering = await fout(toevoegen.toevoegen(C15, 'M-1', offerte));
+
+    expect(lockTijdensUpload).toBe(false);
+    expect(statusVoorWeigering(weigering)).toBe(404);
+    expect(opslag.documenten).toEqual([]);
+    // Een los object in de bucket; dat accepteert ADR-0030.
+    expect(opslag.objecten.size).toBe(1);
+    expect(regels(opslag).map((r) => [r.actor, r.handeling, r.objecttype, r.objectId])).toEqual([
+      ['C-15', 'toevoegen geweigerd', 'melding', 'M-1'],
     ]);
   });
 });

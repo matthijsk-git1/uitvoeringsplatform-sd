@@ -7,6 +7,7 @@ import { AlGeregistreerd, ContactmomentRegistreren, ContactmomentVastleggen } fr
 import { GeheugenZaakopslag, volgnummers } from './geheugen-zaakopslag.testhulp.js';
 import { MeldingIndienen } from './melding-indienen.js';
 import { PersoonKoppelen } from './persoon-koppelen.js';
+import { ContactmomentTegelijkGeregistreerd, metNieuwePoging, type Transacties } from './zaakopslag.js';
 
 // Golden cases GC-033, GC-034 en GC-035: het contactmoment (R-019; R-VB2 en de besluiten voor de bouw in
 // besluiten-briefing-b.md). Gemeente Vlietdorp; ID's synthetisch [A]. Fatima is C-15, de collega C-20. Sam
@@ -189,6 +190,49 @@ describe('het contactmoment: randgevallen (R-019)', () => {
       ['registreren als melding geweigerd', 'K-1'],
       ['registreren als melding geweigerd', 'K-9'],
     ]);
+  });
+
+  it('twee keer tegelijk registreren: de tweede botst, probeert opnieuw en krijgt 409 met één auditregel (ADR-0033)', async () => {
+    const t = opzet();
+    await t.vastleggen.vastleggen(C15, { kanaal: 'telefoon', onderwerp: 'algemene voorziening', bsn: BSN_A });
+    // C-15 registreert K-1 als melding M-0, net nadat C-20 het las en voordat C-20 schrijft.
+    t.opslag.tegelijkGeregistreerd.set('K-1', { melding: 'M-0', door: 'C-15', tijdstip: MAANDAG });
+    t.zet(MAANDAG);
+
+    const weigering = await fout(t.registreren.registreer(C20, 'K-1'));
+
+    expect(weigering).toBeInstanceOf(AlGeregistreerd);
+    expect(statusVoorWeigering(weigering)).toBe(409);
+    expect(t.opslag.contactmomentmeldingen.get('K-1')?.melding).toBe('M-0');
+    // De eerste poging van C-20 rolde helemaal terug: geen melding, geen cliënt, geen verdeling.
+    expect(t.opslag.meldingen).toEqual([]);
+    expect(t.opslag.betrokkenheden).toEqual([]);
+    expect(t.verdeeld).toEqual([]);
+    expect(
+      t.opslag.audit.filter((a) => a.regel.actor === 'C-20').map((a) => [a.regel.handeling, a.regel.objectId]),
+    ).toEqual([['registreren als melding geweigerd', 'K-1']]);
+  });
+
+  it('metNieuwePoging: bij een botsing precies één nieuwe poging; een andere fout niet opnieuw (ADR-0033)', async () => {
+    const tellend = (fout: Error) => {
+      let pogingen = 0;
+      const transacties: Transacties = {
+        binnen: async () => {
+          pogingen += 1;
+          throw fout;
+        },
+      };
+      return { transacties, pogingen: () => pogingen };
+    };
+    const botsing = tellend(new ContactmomentTegelijkGeregistreerd());
+    await expect(metNieuwePoging(botsing.transacties, vlietdorp, async () => 'klaar')).rejects.toBeInstanceOf(
+      ContactmomentTegelijkGeregistreerd,
+    );
+    expect(botsing.pogingen()).toBe(2);
+
+    const anders = tellend(new Error('Databasefout in de zaakopslag: 23505 contactmomentmelding_melding_key'));
+    await expect(metNieuwePoging(anders.transacties, vlietdorp, async () => 'klaar')).rejects.toThrow('Databasefout');
+    expect(anders.pogingen()).toBe(1);
   });
 
   it('zonder de rol consulent geen contactmoment', async () => {

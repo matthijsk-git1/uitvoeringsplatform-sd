@@ -5,7 +5,7 @@ import type { GemeenteId } from '../../../gemeente/gemeente.js';
 import type { GemeenteDatabases } from '../../../gemeente/gemeente-databases.js';
 import { isDubbelBsn, personenopslagIn } from '../../../personen/adapters/database/personen-opslag.js';
 import { BsnBestaatAl } from '../../../personen/application/personenopslag.js';
-import type { Transacties, Zaakopslag } from '../../application/zaakopslag.js';
+import { ContactmomentTegelijkGeregistreerd, type Transacties, type Zaakopslag } from '../../application/zaakopslag.js';
 import { toetsContactmoment } from '../../domain/contactmoment.js';
 
 // Koppelen en melden in één transactie per gemeente (R-006, R-007). Alleen toevoegen; de app-rol
@@ -114,6 +114,19 @@ function opslagIn(trx: Transaction<Schema> | Kysely<Schema>, gemeente: GemeenteI
   };
 }
 
+/**
+ * De primaire sleutel van `contactmomentmelding` gaat af: een ander registreerde hetzelfde contactmoment tegelijk
+ * (migratie 0015; ADR-0033). Alleen deze sleutel; elke andere `23505` blijft een fout in de code.
+ */
+function isDubbeleContactmomentmelding(fout: unknown): boolean {
+  return (
+    typeof fout === 'object' &&
+    fout !== null &&
+    (fout as { code?: unknown }).code === '23505' &&
+    (fout as { constraint?: unknown }).constraint === 'contactmomentmelding_pkey'
+  );
+}
+
 export class ZaakOpslag implements Transacties {
   readonly #databases: GemeenteDatabases;
 
@@ -131,6 +144,7 @@ export class ZaakOpslag implements Transacties {
       // Geen databasefout doorgeven: het detail ervan kan de rij noemen, met het BSN (ADR-0024 P4).
       // Daarom bewust geen `cause`: die zou de oorspronkelijke fout, met detail, meenemen.
       if (isDubbelBsn(fout)) throw new BsnBestaatAl();
+      if (isDubbeleContactmomentmelding(fout)) throw new ContactmomentTegelijkGeregistreerd();
       if (typeof fout === 'object' && fout !== null && 'code' in fout && 'severity' in fout) {
         const { code, constraint } = fout as { code?: unknown; constraint?: unknown };
         // eslint-disable-next-line preserve-caught-error -- de oorzaak kan een BSN bevatten (zie hierboven)

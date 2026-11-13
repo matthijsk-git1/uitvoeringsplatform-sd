@@ -80,12 +80,30 @@ export interface Zaakopslag {
   schrijfAudit(regel: AuditRegel): Promise<void>;
 }
 
+/**
+ * Een gelijktijdige transactie registreerde hetzelfde contactmoment als melding (ADR-0033). Er is dan nog geen
+ * melding om te vergrendelen; een nieuwe poging ziet de registratie en weigert met een auditregel.
+ */
+export class ContactmomentTegelijkGeregistreerd extends Error {
+  constructor() {
+    super('Het contactmoment werd tegelijk als melding geregistreerd');
+    this.name = 'ContactmomentTegelijkGeregistreerd';
+  }
+}
+
 export interface Transacties {
-  /** Alles of niets. Faalt met BsnBestaatAl als een gelijktijdige transactie dezelfde persoon aanmaakte. */
+  /**
+   * Alles of niets. Faalt met BsnBestaatAl als een gelijktijdige transactie dezelfde persoon aanmaakte, en met
+   * ContactmomentTegelijkGeregistreerd als die hetzelfde contactmoment als melding registreerde.
+   */
   binnen<T>(gemeente: GemeenteId, werk: (opslag: Zaakopslag) => Promise<T>): Promise<T>;
 }
 
-/** Voert het werk uit, en bij een gelijktijdig aangemaakte persoon nog één keer: dan vindt het die persoon (RG2). */
+/**
+ * Voert het werk uit, en bij een gelijktijdige botsing nog één keer, in een nieuwe transactie. Een gelijktijdig
+ * aangemaakte persoon vindt de tweede poging dan (RG2); een gelijktijdig geregistreerd contactmoment ziet ze
+ * dan als geregistreerd (ADR-0033).
+ */
 export async function metNieuwePoging<T>(
   transacties: Transacties,
   gemeente: GemeenteId,
@@ -94,7 +112,7 @@ export async function metNieuwePoging<T>(
   try {
     return await transacties.binnen(gemeente, werk);
   } catch (fout) {
-    if (!(fout instanceof BsnBestaatAl)) throw fout;
+    if (!(fout instanceof BsnBestaatAl || fout instanceof ContactmomentTegelijkGeregistreerd)) throw fout;
     return transacties.binnen(gemeente, werk);
   }
 }

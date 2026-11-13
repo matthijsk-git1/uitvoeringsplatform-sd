@@ -17,7 +17,9 @@ Het platform in Kubernetes, met Kustomize (ADR-0021). Alleen synthetische data.
 
 Opbouwen en weggooien: `pnpm cluster:op` en `pnpm cluster:af` (`scripts/cluster/`). Flux
 synchroniseert vanaf een OCI-artefact van `infra/` in de lokale registry (`infra/flux/`), in
-delen (ADR-0023):
+delen (ADR-0023). Het script bouwt en scant de images op de achtergrond, terwijl het cluster en
+deel 1 opkomen (ADR-0021, aanvulling 2026-11-13); de log staat in `$STAAT/bouwen.log` en komt na
+het fundament in één blok op het scherm, voor het pushen.
 
 1. `beleid` en `beleid-regels`, dan `basis` (`lokaal-basis.yaml`): de policy-controller, zijn
    regels en het fundament.

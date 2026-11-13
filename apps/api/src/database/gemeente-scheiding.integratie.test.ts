@@ -303,6 +303,11 @@ describe('audittrail is append-only (afgedwongen door de database)', () => {
     ['een bericht verwijderen', sql`delete from bericht`],
     ['een voorkeur voor een kennisgeving wijzigen', sql`update kennisgevingvoorkeur set adres = null`],
     ['een wijkcode wijzigen', sql`update melding set wijkcode = 'W-X'`],
+    // E2 in docs/dreigingsmodel/verslag.md: instemming alleen lezen en toevoegen (migratie 0011, ADR-0028).
+    ['instemming met het portaal aan een ander hangen (E2)', sql`update instemming_portaal set persoon = 'x'`],
+    ['instemming met het portaal verplaatsen in de tijd', sql`update instemming_portaal set tijdstip = now()`],
+    ['instemming met het portaal verwijderen', sql`delete from instemming_portaal`],
+    ['alle instemmingen met het portaal leegmaken', sql`truncate instemming_portaal`],
     ['een tabel aanmaken', sql`create table indringer (id int)`],
   ])('de app-rol mag geen %s', async (_omschrijving, opdracht) => {
     await expect(opdracht.execute(databases.voor(vlietdorp))).rejects.toThrow(/permission denied/);

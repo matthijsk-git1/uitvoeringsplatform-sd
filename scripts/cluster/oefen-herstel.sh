@@ -5,9 +5,9 @@
 # kapotte back-up en dan de echte terugzetten, en controleren dat
 #   - een kapotte back-up niets verandert;
 #   - het merkteken, alle meldingen en alle betrokkenheden terug zijn;
-#   - de audittrail alleen gegroeid is: de regels van na de back-up blijven, met een regel voor
-#     de back-up en een voor het herstel (security.md: append-only), en een auditregel die sinds
-#     de back-up is veranderd, gemeld wordt;
+#   - de audittrail alleen gegroeid is: de regels van na de back-up blijven, ook een met actortype
+#     `inlog` (ADR-0025, aanvulling 2026-11-12), met een regel voor de back-up en een voor het herstel
+#     (security.md: append-only), en een auditregel die sinds de back-up is veranderd, gemeld wordt;
 #   - een voorkeur voor de kennisgeving per e-mail die na de back-up veranderde, gemeld wordt met het
 #     persoons-ID en zonder adres; het herstel zet de voorkeur uit de back-up terug (ADR-0031, KG9);
 #   - de app-rol van de gemeente weer bij de tabellen kan en auditregels kan schrijven;
@@ -121,9 +121,13 @@ echo "   $bestand ($(wc -c <"$bestand" | tr -d ' ') bytes)"
 [ "$(sql "gemeente_$gemeente" "select count(*) from audit where handeling = 'raadplegen' and objecttype = 'database' and doel = 'back-up naar $naam'")" = 1 ] ||
   fout "geen auditregel voor de back-up"
 
-echo "== Na de back-up: een raadpleging (auditregel als app-rol), een veranderde auditregel en een afmelding"
+echo "== Na de back-up: een raadpleging en een met actortype inlog (auditregels als app-rol), een veranderde auditregel en een afmelding"
 als_app "insert into audit (gemeente, actor, handeling, objecttype, object_id, doel)
   values ('$gemeente', 'oefen-herstel', 'raadplegen', 'melding', '$merkteken', 'oefening na de back-up')" >/dev/null
+# Zoals een inwoner die nog geen persoon is in de gemeente (migratie 0019).
+als_app "insert into audit (gemeente, actor, actortype, handeling, objecttype, object_id, doel)
+  values ('$gemeente', 'oefen-herstel-inlog', 'inlog', 'raadplegen geweigerd', 'melding', '$merkteken',
+    'oefening na de back-up, inlog')" >/dev/null
 sql "gemeente_$gemeente" "update audit set doel = 'veranderd na de back-up' where doel = 'back-up naar $naam'" >/dev/null
 # De persoon van het merkteken zet de kennisgeving per e-mail uit (KG9). Na het herstel staat ze weer aan.
 voorkeur uit
@@ -165,6 +169,8 @@ echo "== Controle"
 echo "   ok: merkteken, alle $meldingen_voor meldingen en alle $betrokkenheden_voor betrokkenheden terug"
 [ "$(sql "gemeente_$gemeente" "select count(*) from audit where object_id = '$merkteken' and doel = 'oefening na de back-up'")" = 1 ] ||
   fout "de auditregel van na de back-up is weg"
+[ "$(sql "gemeente_$gemeente" "select count(*) from audit where object_id = '$merkteken' and actortype = 'inlog'
+  and doel = 'oefening na de back-up, inlog'")" = 1 ] || fout "de auditregel met actortype inlog van na de back-up is weg"
 [ "$(sql "gemeente_$gemeente" "select count(*) from audit where handeling = 'wijzigen' and objecttype = 'database' and doel = 'herstel uit $naam'")" = 1 ] ||
   fout "geen auditregel voor het herstel"
 audit_verwacht=$(($(echo "$voor_herstel" | cut -d' ' -f2) + 1))

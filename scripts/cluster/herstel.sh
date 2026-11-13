@@ -5,7 +5,11 @@
 #   - auditregels van na de back-up blijven staan;
 #   - wijkt een auditregel af van de back-up, dan staat de versie uit de back-up er weer en meldt
 #     het script hoeveel regels dat zijn;
-#   - het herstel zelf krijgt een auditregel, met de databaserol als actor.
+#   - het herstel zelf krijgt een auditregel, met de databaserol als actor;
+#   - de check op het actortype van vóór het herstel staat er weer. Een back-up van vóór migratie 0019
+#     kent `inlog` niet; zonder dit weigert postgres de auditregels met `inlog` van na de back-up, en
+#     lukt het herstel niet (ADR-0025, aanvulling 2026-11-12). Migratie 0019 draait daarna gewoon nog
+#     eens: haar up slaagt ook als de check `inlog` al kent.
 # Een voorkeur voor de kennisgeving per e-mail (adres, aan of uit; ADR-0031) die na de back-up veranderde,
 # staat na het herstel weer zoals in de back-up. Het script zet die niet zelf terug, maar meldt wie het
 # betreft: de personen met een auditregel 'kennisgeving instellen' die niet in de back-up staat. Alleen
@@ -26,11 +30,14 @@ naam=$(basename "$bestand")
 controleer_context
 controleer_gemeente "$gemeente"
 
-# Vóór de back-up: de huidige auditregels apart (als er een audittabel is). De SQL van pg_restore
-# zet search_path leeg, dus overal met schema.
+# Vóór de back-up: de huidige auditregels en de huidige check op het actortype apart (als er een
+# audittabel is). De SQL van pg_restore zet search_path leeg, dus overal met schema.
+check_nu="select pg_catalog.pg_get_constraintdef(c.oid) from pg_catalog.pg_constraint c
+  where c.conrelid = 'public.audit'::regclass and c.conname = 'audit_actortype_geldig'"
 voor="do \$\$ begin
   if to_regclass('public.audit') is not null then
     create temp table audit_bewaard as select * from public.audit;
+    create temp table audit_check as $check_nu;
   end if;
 end \$\$;"
 # Na de back-up: wat de back-up niet heeft terugzetten, het ID verder laten tellen, tellen wat
@@ -38,6 +45,15 @@ end \$\$;"
 # een intern ID lijkt (9 cijfers zoals een BSN, of iets anders dan letters, cijfers, punt, - en _), toont
 # het script niet.
 na="create temp table if not exists audit_bewaard as select * from public.audit where false;
+create temp table if not exists audit_check as select null::text as pg_get_constraintdef where false;
+select 'check van voor het herstel terug' from pg_temp.audit_check b
+  where b.pg_get_constraintdef is distinct from ($check_nu);
+do \$\$ declare oud text := (select pg_get_constraintdef from pg_temp.audit_check); begin
+  if oud is not null and oud is distinct from ($check_nu) then
+    alter table public.audit drop constraint if exists audit_actortype_geldig;
+    execute 'alter table public.audit add constraint audit_actortype_geldig ' || oud;
+  end if;
+end \$\$;
 select 'afwijkend ' || count(*) from pg_temp.audit_bewaard b join public.audit a using (id)
   where row(a.*) is distinct from row(b.*);
 select 'voorkeur ' || case when b.object_id ~ '^[A-Za-z0-9._-]+\$' and b.object_id !~ '^[0-9]{9}\$'
@@ -70,6 +86,9 @@ afwijkend=$(echo "$uitvoer" | sed -n 's/^afwijkend //p')
 bewaard=$(echo "$uitvoer" | sed -n 's/^bewaard //p')
 echo "ok: gemeente_$gemeente teruggezet uit $bestand"
 echo "ok: ${bewaard:-?} auditregel(s) van na de back-up bewaard, plus een auditregel voor dit herstel"
+if echo "$uitvoer" | grep -qx 'check van voor het herstel terug'; then
+  echo "ok: de back-up had een andere check op het actortype; de check van vóór het herstel staat er weer"
+fi
 if [ "${afwijkend:-0}" != 0 ]; then
   echo "LET OP: $afwijkend auditregel(s) wijken af van de back-up; nu staat de versie uit de back-up er"
 fi

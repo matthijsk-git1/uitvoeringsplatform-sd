@@ -142,7 +142,9 @@ De vijf eisen zijn gehaald [F]:
 4. Het image is keyless ondertekend door de release-workflow van `seaweedfs/seaweedfs` op `refs/tags/4.48`
    (publieke Sigstore, `cosign verify` met die identiteit en de uitgever van GitHub Actions). In het
    cluster laat de policy-controller het toe op digest, zoals postgres en Keycloak (ADR-0023); de
-   handtekening controleert het script dat het image binnenhaalt.
+   handtekening controleert het script dat het image binnenhaalt. _Aanvulling (2026-11-13): dat is nu de
+   workflow `images-van-anderen`, op de pull request die het image wijzigt; `cluster:op` vertrouwt de
+   digest (ADR-0023, aanvulling 2026-11-13)._
 5. Zonder sleutel geen lijst en geen opslag.
 
 Wat de configuratie daarom moet regelen [F]:

@@ -77,6 +77,9 @@ bash scripts/ci/test-netwerkcontroles.sh
 stap "Volgorde van cluster:op (ADR-0021)" "Bouwen tegelijk met het cluster; een bouwfout laat op.sh falen; pushen pas na het bouwen; geen weesproces"
 bash scripts/ci/test-cluster-op.sh
 
+stap "Handtekening van SeaweedFS (ADR-0023)" "Een andere identiteit, tag of uitgever, of een storing, laat de controle falen"
+bash scripts/ci/test-images-van-anderen-handtekening.sh
+
 stap "Wanneer de job cluster draait (ADR-0021)" "Elk pad dat het cluster raakt, en elke twijfel, zet de job cluster aan"
 bash scripts/ci/test-cluster-nodig.sh
 

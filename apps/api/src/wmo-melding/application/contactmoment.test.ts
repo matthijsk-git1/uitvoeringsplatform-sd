@@ -191,6 +191,27 @@ describe('het contactmoment: randgevallen (R-019)', () => {
     ]);
   });
 
+  it('twee keer tegelijk registreren: de tweede botst, probeert opnieuw en krijgt 409 met één auditregel (ADR-0033)', async () => {
+    const t = opzet();
+    await t.vastleggen.vastleggen(C15, { kanaal: 'telefoon', onderwerp: 'algemene voorziening', bsn: BSN_A });
+    // C-15 registreert K-1 als melding M-0, net nadat C-20 het las en voordat C-20 schrijft.
+    t.opslag.tegelijkGeregistreerd.set('K-1', { melding: 'M-0', door: 'C-15', tijdstip: MAANDAG });
+    t.zet(MAANDAG);
+
+    const weigering = await fout(t.registreren.registreer(C20, 'K-1'));
+
+    expect(weigering).toBeInstanceOf(AlGeregistreerd);
+    expect(statusVoorWeigering(weigering)).toBe(409);
+    expect(t.opslag.contactmomentmeldingen.get('K-1')?.melding).toBe('M-0');
+    // De eerste poging van C-20 rolde helemaal terug: geen melding, geen cliënt, geen verdeling.
+    expect(t.opslag.meldingen).toEqual([]);
+    expect(t.opslag.betrokkenheden).toEqual([]);
+    expect(t.verdeeld).toEqual([]);
+    expect(
+      t.opslag.audit.filter((a) => a.regel.actor === 'C-20').map((a) => [a.regel.handeling, a.regel.objectId]),
+    ).toEqual([['registreren als melding geweigerd', 'K-1']]);
+  });
+
   it('zonder de rol consulent geen contactmoment', async () => {
     const { vastleggen } = opzet();
     const teamleider = { id: 'TL-1', gemeente: vlietdorp, rollen: ['teamleider'] };

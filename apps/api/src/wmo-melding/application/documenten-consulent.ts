@@ -1,6 +1,7 @@
 import type { AuditRegel } from '../../audit/audittrail.js';
 import type { Doel } from '../domain/doel.js';
 import {
+  type Documentgegevens,
   type DocumentInvoer,
   type Documentsoort,
   type Herkomst,
@@ -15,14 +16,16 @@ import { magBehandelen, type Medewerker } from './poorten.js';
 
 // R-018 Documenten voor de consulent (docs/context/wmo-melding/regels.md; besluiten-briefing-d.md punt 7
 // en 11; ADR-0030). Alleen de consulent aan wie de melding is toegewezen (T3), met doel `onderzoek`.
-// - Toevoegen (GC-067): eerst de toegang en de invoer; dan, in de transactie, de inhoud naar de
-//   objectopslag en het document met één auditregel `toevoegen`. Mislukt de transactie, dan blijft
-//   hoogstens een los object over; de database verwijst nooit naar iets wat er niet is (ADR-0030).
+// - Toevoegen (GC-067): eerst de toegang en de invoer, zonder lock; dan de inhoud naar de objectopslag,
+//   buiten de transactie; dan de transactie: lock op de melding, de toegang opnieuw, en het document met
+//   één auditregel `toevoegen` (ADR-0033: geen trage stap onder de lock). Mislukt de transactie, dan
+//   blijft hoogstens een los object over; de database verwijst nooit naar iets wat er niet is (ADR-0030).
 // - De lijst: per document een auditregel `raadplegen`, zoals de werkvoorraad per melding; de lijst
 //   toont persoonsgegevens (soort, onderwerp).
 // - Ophalen: eerst de inhoud, met controle van het SHA-256; dan de auditregel `raadplegen`; dan het
 //   antwoord. Zo staat er geen raadpleging in de audit als er niets is geleverd.
-// - Vrijgeven aan de inwoner: één keer, met een auditregel `vrijgeven`; daarna 409.
+// - Vrijgeven aan de inwoner: één keer, met een auditregel `vrijgeven`; daarna 409. De lock op de melding
+//   is de eerste stap; een tweede vrijgave tegelijk wacht en krijgt dan ook 409 (ADR-0033).
 // Weigeren: geen toegang of een document bij een andere melding `404`; een invoerfout `422`; elke
 // weigering met een auditregel. Het onderwerp en de inhoud komen nooit in een log of foutmelding.
 
@@ -120,24 +123,42 @@ export class DocumentToevoegen {
     const regel = regelVoor(medewerker);
     const { gemeente } = medewerker;
 
+    const weiger =
+      (opslag: Documentopslag) =>
+      async (weigering: Error): Promise<{ readonly weigering: Error }> => {
+        await opslag.schrijfAudit(regel('toevoegen geweigerd', 'melding', melding));
+        return { weigering };
+      };
+
+    // 1. De toegang en de invoer, zonder lock.
+    const getoetst = uit(
+      await this.transacties.binnen(
+        gemeente,
+        async (opslag): Promise<Uitkomst<{ gegevens: Documentgegevens; mediatype: Mediatype }>> => {
+          if (!(await magHet(opslag, medewerker, melding))) return weiger(opslag)(new MeldingNietGevonden());
+          const gegevens = toetsDocument(invoer);
+          if (!gegevens.geldig) return weiger(opslag)(new OngeldigeInvoer(gegevens.fout));
+          const inhoud = toetsInhoud(invoer.inhoud);
+          if (!inhoud.geldig) return weiger(opslag)(new OngeldigeInvoer(inhoud.fout));
+          return { gelukt: { gegevens: gegevens.gegevens, mediatype: inhoud.mediatype } };
+        },
+      ),
+    );
+
+    // 2. De inhoud naar de objectopslag, buiten de transactie en dus buiten de lock (ADR-0033).
+    const bewaard = await this.inhoudsopslag.bewaar(gemeente, invoer.inhoud, getoetst.mediatype);
+
+    // 3. Lock op de melding, de toegang opnieuw, en opslaan.
     return uit(
       await this.transacties.binnen(gemeente, async (opslag): Promise<Uitkomst<DocumentVoorDeConsulent>> => {
-        const weiger = async (weigering: Error): Promise<Uitkomst<DocumentVoorDeConsulent>> => {
-          await opslag.schrijfAudit(regel('toevoegen geweigerd', 'melding', melding));
-          return { weigering };
-        };
-        if (!(await magHet(opslag, medewerker, melding))) return weiger(new MeldingNietGevonden());
-        const gegevens = toetsDocument(invoer);
-        if (!gegevens.geldig) return weiger(new OngeldigeInvoer(gegevens.fout));
-        const inhoud = toetsInhoud(invoer.inhoud);
-        if (!inhoud.geldig) return weiger(new OngeldigeInvoer(inhoud.fout));
-
-        const bewaard = await this.inhoudsopslag.bewaar(gemeente, invoer.inhoud, inhoud.mediatype);
+        await opslag.vergrendelMelding(melding);
+        // Intussen herverdeeld: 404. Het object blijft los in de bucket; dat accepteert ADR-0030.
+        if (!(await magHet(opslag, medewerker, melding))) return weiger(opslag)(new MeldingNietGevonden());
         const document = {
           id: this.nieuwId(),
           melding,
-          ...gegevens.gegevens,
-          mediatype: inhoud.mediatype,
+          ...getoetst.gegevens,
+          mediatype: getoetst.mediatype,
           grootte: bewaard.grootte,
           sha256: bewaard.sha256,
           objectsleutel: bewaard.sleutel,
@@ -210,6 +231,8 @@ export class DocumentVrijgeven {
     const regel = regelVoor(medewerker);
     return uit(
       await this.transacties.binnen(medewerker.gemeente, async (opslag): Promise<Uitkomst<DocumentVoorDeConsulent>> => {
+        // Eerst de lock; daarna leest READ COMMITTED de verse toewijzing en vrijgave (ADR-0033).
+        await opslag.vergrendelMelding(melding);
         const document = await documentBij(opslag, medewerker, melding, id);
         if (document === undefined) {
           await opslag.schrijfAudit(regel('vrijgeven geweigerd', 'melding', melding));

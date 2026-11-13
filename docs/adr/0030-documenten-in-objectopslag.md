@@ -208,7 +208,7 @@ Wat de configuratie daarom moet regelen [F]:
   nginx of `vite preview`, niet via de devserver. [F]
 - Getest in `apps/bff/src/api-proxy/api-proxy.controller.test.ts`. [F]
 
-## Aanvulling (2026-11-13): het verslag tot 1 MB
+## Aanvulling (2026-11-13): het verslag tot 1 MB.
 
 - **Twee routes van het verslag met een grotere body** (dreigingsmodel verslag D2, VS4): het concept bijwerken
   (`PUT /meldingen/:id/verslag`) en een correctie verwerken nemen in de API en in de BFF van de werkplek tot

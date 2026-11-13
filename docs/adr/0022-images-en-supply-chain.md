@@ -154,6 +154,10 @@ scant alleen de eigen images (API, BFF, werkplek, portaal). Besluit van de eigen
   (misconfiguraties, paden in de repository) en heeft een blijvende uitzondering zonder einddatum
   (KSV-0114, ADR-0023). Een uitzondering voor een image is tijdelijk: tot de leverancier een fix
   heeft. Eén lijst zou KSV-0114 een einddatum geven of de einddatum voor images onvoldoende afdwingen.
+- [F] _Aanvulling (2026-11-13)_: de job `scan` controleert op een pull request (en met de hand) ook de
+  handtekening van SeaweedFS tegen de publieke Sigstore, vóór de scan
+  (`scripts/ci/images-van-anderen-handtekening.sh`, cosign uit `scripts/ci/cluster-tools.sh`). Die
+  controle stond eerst in `cluster:op`. Zie ADR-0023, aanvulling 2026-11-13.
 - [A] Trivy noemt het YAML-ignorebestand "EXPERIMENTAL: This feature might change without preserving
   backwards compatibility". Bij een nieuwe versie van Trivy de tests en de eerste run nakijken.
 - [F] **Eerste run** (run 43322646816, 2026-11-12): HIGH en CRITICAL in alle vier.

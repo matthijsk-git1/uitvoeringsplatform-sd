@@ -14,7 +14,8 @@ import type { Verdeeltransacties } from './verdeelopslag.js';
 // Weigeringen (ADR-0020, punt 9):
 // - geen teamleider van dit team, de melding bestaat niet, of de nieuwe consulent is geen consulent in
 //   het team: 404, zodat het antwoord niets verraadt (GC-046);
-// - de invoer klopt niet (reden, toelichting, geen consulent): 422 (GC-045).
+// - de invoer klopt niet (reden, toelichting, geen consulent, of de consulent die de melding al heeft): 422
+//   (GC-045).
 // Elke weigering schrijft `herverdelen geweigerd` en verder niets (GC-045, GC-046).
 
 const DOEL: Doel = 'werk verdelen';
@@ -79,6 +80,12 @@ export class MeldingHerverdelen {
       if (!reden.geldig) return weiger(new OngeldigeInvoer(reden.fout));
       const naar = invoer.naar?.trim() ?? '';
       if (naar === '') return weiger(new OngeldigeInvoer('consulent ontbreekt'));
+      // [P] Herverdelen naar wie de melding al heeft verandert niets; dat is een invoerfout, zoals overdragen
+      // met `van` gelijk aan `naar` (R-010, besluit eigenaar 2026-11-13; T4, W5). De toewijzing is hier
+      // betrouwbaar: gelezen na de lock op het team. Een melding zonder toewijzing valt hier niet onder.
+      if (melding.toegewezenAan === naar) {
+        return weiger(new OngeldigeInvoer('nieuwe consulent is dezelfde als de huidige'));
+      }
       // T3: alleen een consulent in het team waar de melding ligt. Een afwezige mag (ADR-0027).
       if (!(await opslag.teamrollenVan(melding.team, naar)).includes('consulent')) return weiger('niet gevonden');
 

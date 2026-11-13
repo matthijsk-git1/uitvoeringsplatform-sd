@@ -7,7 +7,8 @@
 #   1. Images bouwen, SBOM en scan lopen op de achtergrond, met de uitvoer in $STAAT/bouwen.log.
 #      Daarvoor is geen cluster nodig.
 #   2. Intussen op de voorgrond: registry en kind, certificaten, Sigstore-CA, CoreDNS, secrets,
-#      Flux, het OCI-artefact, de handtekening van de objectopslag en het fundament met Keycloak.
+#      Flux, het OCI-artefact en het fundament met Keycloak. De handtekening van de objectopslag
+#      alleen met CONTROLEER_SEAWEEDFS=ja; anders geldt de digest (ADR-0023, aanvulling 2026-11-13).
 #   3. Dan wacht het script op het bouwen, toont de log in één blok en pusht de images. Faalt het
 #      bouwen, dan stopt het script met die log, ook al eerder, bij het begin van een stap.
 #   4. Dan ondertekent het script de images keyless, met een eigen Fulcio en TSA en een token van
@@ -247,16 +248,14 @@ flux push artifact "oci://$REGISTRY/uitvoeringsplatform/manifests:$tag" --path=i
   --ignore-paths='**/.DS_Store' >/dev/null 2>&1 || fout "artefact pushen"
 echo "ok: $REGISTRY/uitvoeringsplatform/manifests:$tag ($revisie)"
 
-stap "Handtekening van de objectopslag: de release-workflow van SeaweedFS (publieke Sigstore, ADR-0030)"
 image_uit() { grep -m1 -E '^[[:space:]]*image:' "$1" | awk '{print $2}'; }
-objectopslag_image=$(image_uit infra/k8s/base/basis/objectopslag.yaml)
-objectopslag_tag=${objectopslag_image%@*}
-objectopslag_tag=${objectopslag_tag##*:}
-# Precies die workflow op precies die tag: een nieuwe tag van Dependabot moet ook kloppen.
-cosign verify "$objectopslag_image" --certificate-oidc-issuer https://token.actions.githubusercontent.com \
-  --certificate-identity "https://github.com/seaweedfs/seaweedfs/.github/workflows/container_release_unified.yml@refs/tags/$objectopslag_tag" \
-  >/dev/null 2>&1 || fout "handtekening van $objectopslag_image klopt niet; geen uitrol"
-echo "ok: $objectopslag_image ondertekend door seaweedfs/seaweedfs op refs/tags/$objectopslag_tag"
+# De handtekening van SeaweedFS (publieke Sigstore) controleert de workflow images-van-anderen, op de
+# pull request die het image wijzigt. Hier geldt de digest uit het manifest (ADR-0023, aanvulling
+# 2026-11-13). Wie het toch wil: CONTROLEER_SEAWEEDFS=ja (een verbinding naar buiten).
+if [ "${CONTROLEER_SEAWEEDFS:-}" = ja ]; then
+  stap "Handtekening van de objectopslag: de release-workflow van SeaweedFS (publieke Sigstore, ADR-0030)"
+  bash scripts/ci/images-van-anderen-handtekening.sh || fout "handtekening van de objectopslag niet bevestigd; geen uitrol"
+fi
 
 stap "Flux rolt de policy-controller uit, zijn regels en het fundament (ADR-0023)"
 # Images van anderen: de digest uit de manifests, als patroon voor de controller (zonder tag, Docker
@@ -279,7 +278,7 @@ k -n flux-system create configmap beleid-waarden \
   --from-literal=TSA_KETEN="$(basis64 "$SIGSTORE/tsa-keten.pem")" \
   --from-literal=KEYCLOAK_IMAGE="$(patroon "$(image_uit infra/k8s/base/basis/keycloak.yaml)")" \
   --from-literal=POSTGRES_IMAGE="$(patroon "$(image_uit infra/k8s/base/basis/postgres.yaml)")" \
-  --from-literal=OBJECTOPSLAG_IMAGE="$(patroon "$objectopslag_image")" \
+  --from-literal=OBJECTOPSLAG_IMAGE="$(patroon "$(image_uit infra/k8s/base/basis/objectopslag.yaml)")" \
   --from-literal=MAILPIT_IMAGE="$(patroon "$(image_uit infra/k8s/base/basis/mailpit.yaml)")" >/dev/null
 MANIFESTS_TAG="$tag" flux envsubst --strict <infra/flux/lokaal-basis.yaml | k apply -f - >/dev/null
 k -n flux-system wait ocirepository/uitvoeringsplatform --for=condition=Ready --timeout=120s >/dev/null

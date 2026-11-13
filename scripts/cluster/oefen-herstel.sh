@@ -14,6 +14,7 @@
 #   - een document bij het merkteken terug is en de inhoud ervan nog op te halen is, met dezelfde versie
 #     en hetzelfde SHA-256, en dat de objectopslag niets verloor (ADR-0030: herstel zet alleen de database
 #     terug; objecten worden nooit verwijderd);
+#   - de back-up alleen voor de eigenaar is: het bestand 600, de map 700 (dreigingsmodel verslag, VS3);
 #   - de andere gemeenten niets gemerkt hebben.
 # Meldt hoe lang het herstel duurde. Gebruik: bash scripts/cluster/oefen-herstel.sh [gemeente]
 set -euo pipefail
@@ -120,6 +121,11 @@ naam=$(basename "$bestand")
 echo "   $bestand ($(wc -c <"$bestand" | tr -d ' ') bytes)"
 [ "$(sql "gemeente_$gemeente" "select count(*) from audit where handeling = 'raadplegen' and objecttype = 'database' and doel = 'back-up naar $naam'")" = 1 ] ||
   fout "geen auditregel voor de back-up"
+# Alleen voor de eigenaar (dreigingsmodel verslag, VS3 stap 1): het bestand 600, de map 700, van jou.
+[[ "$(rechten "$bestand")" =~ ^-rw-------\.?\ $(id -u)$ ]] || fout "de back-up is niet 600 van jou: $(rechten "$bestand")"
+[[ "$(rechten "$(dirname "$bestand")")" =~ ^drwx------\.?\ $(id -u)$ ]] ||
+  fout "de map van de back-up is niet 700 van jou: $(rechten "$(dirname "$bestand")")"
+echo "   ok: de back-up is 600 en de map 700, van jou"
 
 echo "== Na de back-up: een raadpleging en een met actortype inlog (auditregels als app-rol), een veranderde auditregel en een afmelding"
 als_app "insert into audit (gemeente, actor, handeling, objecttype, object_id, doel)
@@ -144,7 +150,8 @@ versies_voor=$(versies)
 
 echo "== Een kapotte back-up terugzetten"
 kapot="$bestand.kapot"
-head -c "$(($(wc -c <"$bestand") / 2))" "$bestand" >"$kapot"
+# Ook de kapotte back-up alleen voor de eigenaar: hij bevat de helft van de gegevens.
+(umask 077 && head -c "$(($(wc -c <"$bestand") / 2))" "$bestand" >"$kapot")
 if bash scripts/cluster/herstel.sh "$gemeente" "$kapot" >/dev/null 2>&1; then
   rm -f "$kapot"; fout "herstel van een kapotte back-up meldde geen fout"
 fi

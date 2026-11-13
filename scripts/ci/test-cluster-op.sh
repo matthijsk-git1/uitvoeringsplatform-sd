@@ -9,11 +9,14 @@
 #   2. het bouwen loopt tegelijk met het cluster: nep-kind wacht tot het bouwen begint, en het bouwen
 #      wacht tot kind begint (hoogstens 5 seconden; na elkaar lukt dat dus niet);
 #   3. pushen begint pas als het bouwen klaar is, ook als de clusterstappen eerder klaar zijn;
-#   4. faalt een clusterstap terwijl het bouwen loopt, dan stopt het bouwen ook (geen weesproces).
-# Vereist bash, git, jq en openssl.
+#   4. faalt een clusterstap terwijl het bouwen loopt, dan stopt het bouwen ook (geen weesproces);
+#   5. standaard controleert op.sh de handtekening van SeaweedFS niet (geen cosign verify, geen
+#      verbinding naar buiten); met CONTROLEER_SEAWEEDFS=ja wel, en een weigering stopt de uitrol
+#      (ADR-0023, aanvulling 2026-11-13).
+# Vereist bash, git, jq, node en openssl.
 set -euo pipefail
 cd "$(dirname "$0")/../.."
-for programma in git jq openssl; do
+for programma in git jq node openssl; do
   command -v "$programma" >/dev/null || { echo "FOUT: $programma vereist" >&2; exit 1; }
 done
 
@@ -132,7 +135,15 @@ EOF
 
 cat >"$map/bin/cosign" <<'EOF'
 #!/bin/bash
+. "$(dirname "$0")/nep.sh"
 if [ "$1" = version ]; then echo "GitVersion:    v3.1.3"; fi
+if [ "$1" = verify ]; then
+  gebeurtenis "cosign verify $2"
+  if [ -n "${NEP_COSIGN_WEIGERT:-}" ]; then
+    echo "Error: none of the expected identities matched" >&2
+    exit 1
+  fi
+fi
 exit 0
 EOF
 
@@ -219,6 +230,13 @@ elif ! grep -q '^Images gebouwd en gescand\.$' "$map/uit"; then
 else
   echo "ok: pushen begint pas als het bouwen en de scan klaar zijn"
 fi
+# 5a. Zelfde run: standaard geen handtekening van SeaweedFS. op.sh kwam tot Keycloak, dus voorbij de
+# plek waar die controle stond.
+if grep -q '^cosign verify ' "$map/gebeurtenissen" || grep -q 'images-van-anderen-handtekening' "$map/uit"; then
+  nok "standaard controleert op.sh de handtekening van SeaweedFS nog (verbinding naar buiten)"
+else
+  echo "ok: standaard geen cosign verify van SeaweedFS in op.sh; de digest geldt"
+fi
 
 # 4. Een clusterstap faalt terwijl het bouwen nog loopt (20 seconden per image).
 draai NEP_BOUWTIJD=20 NEP_FLUX_FOUT=ja
@@ -242,6 +260,18 @@ elif [ "$duur" -ge 15 ]; then
   nok "clusterfout: op.sh wachtte ${duur}s op het bouwen in plaats van het te stoppen"
 else
   echo "ok: faalt een clusterstap, dan stopt ook het bouwen (${duur}s)"
+fi
+
+# 5b. Met CONTROLEER_SEAWEEDFS=ja wel, en een weigering stopt op.sh vóór Flux.
+draai CONTROLEER_SEAWEEDFS=ja NEP_COSIGN_WEIGERT=ja
+if ! grep -q '^cosign verify chrislusf/seaweedfs:' "$map/gebeurtenissen"; then
+  nok "CONTROLEER_SEAWEEDFS=ja: op.sh roept cosign verify niet aan voor SeaweedFS"
+elif [ "$(cat "$map/code")" = 0 ] || ! grep -q '^FOUT: handtekening van de objectopslag niet bevestigd; geen uitrol$' "$map/uit"; then
+  nok "CONTROLEER_SEAWEEDFS=ja: een geweigerde handtekening stopt op.sh niet (exitcode $(cat "$map/code"))"
+elif grep -q 'Flux rolt de policy-controller' "$map/uit"; then
+  nok "CONTROLEER_SEAWEEDFS=ja: op.sh rolt toch uit na een geweigerde handtekening"
+else
+  echo "ok: met CONTROLEER_SEAWEEDFS=ja stopt een geweigerde handtekening de uitrol"
 fi
 
 if [ "$fouten" -gt 0 ]; then echo "$fouten geval(len) mislukt."; exit 1; fi

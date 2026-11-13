@@ -31,6 +31,8 @@ import { metNieuwePoging, type Transacties } from './zaakopslag.js';
 //   van de cliënt doet de systeemactor (R-006); één auditregel `registreren als melding` op de melding, met
 //   doel `melding ontvangen`. Daarna verdelen, zoals elke nieuwe melding (R-009). Een onbekend contactmoment
 //   404; al geregistreerd 409; anoniem 422 (zonder cliënt geen melding; de inwoner meldt zelf, GC-035).
+// - Twee keer tegelijk (ADR-0033): de tweede botst op de sleutel van `contactmomentmelding`. `metNieuwePoging`
+//   probeert dan één keer opnieuw; die poging ziet de registratie en geeft 409 met een auditregel.
 
 /** De consulent mag dit doel niet; de route weigert dan al met 403. */
 export class GeenConsulent extends Error {

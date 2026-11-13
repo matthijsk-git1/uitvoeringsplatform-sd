@@ -1,9 +1,8 @@
 # ADR-0033: Gelijktijdigheid: lock op de melding
 
-- Status: voorgesteld
+- Status: besloten
 - Datum: 2026-11-13
-- Beslisser: Matthijs (plan akkoord op 2026-11-13; de status gaat naar besloten als hij dit ADR zo
-  overneemt)
+- Beslisser: Matthijs (plan akkoord en besloten op 2026-11-13)
 
 ## Context
 

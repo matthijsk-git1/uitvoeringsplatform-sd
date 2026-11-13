@@ -1,5 +1,5 @@
 import type { INestApplication } from '@nestjs/common';
-import { groteJsonOp } from './grote-json.js';
+import { groteJsonOp, VERSLAG_JSON_LIMIET } from './grote-json.js';
 
 interface Antwoord {
   setHeader(naam: string, waarde: string): unknown;
@@ -18,6 +18,10 @@ export function pasInstellingenToe(app: INestApplication): void {
     verder();
   });
   // Alleen een document toevoegen en een persoonlijk plan indienen mogen een grote body hebben (ADR-0030,
-  // R-020); elders blijft 100 kB. Vóór de parser van NestJS, die bij app.listen wordt geregistreerd.
+  // R-020); het verslag tot 1 MB (hieronder); elders blijft 100 kB. Vóór de parser van NestJS, die bij app.listen wordt geregistreerd.
   app.use(groteJsonOp(/^\/(meldingen\/[^/]+\/documenten|portaal\/meldingen\/[^/]+\/persoonlijk-plan)\/?$/));
+  // Een vol concept van het verslag past niet altijd in 100 kB: zeven onderwerpen in tekens van meer bytes
+  // (dreigingsmodel verslag D2, VS4). Het concept bijwerken en een correctie verwerken mogen tot 1 MB.
+  app.use(groteJsonOp(/^\/meldingen\/[^/]+\/verslag\/?$/, VERSLAG_JSON_LIMIET, 'PUT'));
+  app.use(groteJsonOp(/^\/meldingen\/[^/]+\/verslag\/correcties\/[^/]+\/verwerken\/?$/, VERSLAG_JSON_LIMIET));
 }

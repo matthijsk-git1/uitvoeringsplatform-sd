@@ -215,4 +215,25 @@ describe('het concept van het verslag (R-012, ADR-0028)', () => {
       onderzoek: { uitgevoerdOp: null, dag: null, binnenTermijn: null },
     });
   });
+
+  // Dreigingsmodel verslag D2, VS4: zeven keer 10.000 tekens van 3 bytes is meer dan 100 kB. Het hele concept
+  // komt aan en wordt bewaard. Na de test over het onderzoek: een vol concept is nog geen verstrekt verslag.
+  it('een vol concept in tekens van 3 bytes (meer dan 100 kB) wordt bewaard', async () => {
+    const vol = {
+      onderwerpen: ['a', 'b', 'c', 'd', 'e', 'f', 'g'].map((letter) => ({
+        letter,
+        inhoud: `Synthetisch ${'€'.repeat(9_988)}`,
+        herkomst: '€'.repeat(200),
+      })),
+    };
+    expect(Buffer.byteLength(JSON.stringify(vol))).toBeGreaterThan(100 * 1024);
+
+    const antwoord = await vraag(pad(), 'fatima', vol);
+
+    expect(antwoord.status).toBe(200);
+    const gelezen = (await (await vraag(pad(), 'fatima')).json()) as Concept;
+    expect(gelezen.onderwerpen.map((o) => [o.letter, o.inhoud])).toEqual(
+      vol.onderwerpen.map((o) => [o.letter, o.inhoud]),
+    );
+  });
 });

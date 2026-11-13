@@ -1,4 +1,4 @@
-# Alleen voor scripts/ci/kwetsbaarheden.sh. Een compose-bestand, zodat Dependabot het image
+# Voor scripts/ci/kwetsbaarheden.sh, images.sh en images-van-anderen.sh. Een compose-bestand, zodat Dependabot het image
 # (tag plus digest) bijhoudt. Trivy leest de pnpm-lockfile met twee documenten pas goed
 # vanaf v0.72.0 (ADR-0009); niet lager pinnen.
 name: sd-trivy

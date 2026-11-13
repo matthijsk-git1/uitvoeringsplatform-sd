@@ -331,14 +331,14 @@ zaak volgen`). Wie nog geen persoon is, krijgt een lege lijst zonder auditregel.
     invoerfout: 422 met een auditregel `herverdelen geweigerd`, en er verandert niets. Een melding zonder
     toewijzing valt hier niet onder. Eigen productregel [P], besluit van de eigenaar (Matthijs,
     2026-11-13); T4 en W5 in `docs/dreigingsmodel/verdelen.md`.
-  - Een teamleider die in hetzelfde team ook consulent is, mag een melding naar zichzelf herverdelen.
+  - Een teamleider die in hetzelfde team ook consulent is, mag een melding naar zichzelf herverdelen,
+    en het werk van een andere consulent aan zichzelf overdragen.
     Het blijft zichtbaar in de audit en in de geschiedenis, met een reden. Eigen productregel [P], geen
     wettelijke eis; besluit van de eigenaar (Matthijs, 2026-11-13); E1 en W1 in
     `docs/dreigingsmodel/verdelen.md`.
   - Status, meldingsdatum en onderzoekstermijn blijven gelijk (R-001).
 - Open vragen:
   - [Q] Herverdelen van een `afgerond`e melding: nu niet apart behandeld (vervolgcases in GC-044).
-  - [Q] Overdragen aan jezelf: het besluit van 2026-11-13 noemt alleen herverdelen (W1).
   - [Q] Houdt de afwezige consulent toegang tot een afgeronde melding (GC-047,
     `twijfels-briefing-c.md`)? Een besluit over T3.
   - Open taken gaan mee bij herverdelen en overdragen (`besluiten-briefing-d.md`, punt 16): de

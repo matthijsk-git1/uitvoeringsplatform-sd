@@ -32,6 +32,12 @@ class TestController {
   toegangInUseCase(): { ok: true } {
     return { ok: true };
   }
+
+  @Get('kapot')
+  @ToegangInUseCase()
+  kapot(): never {
+    throw new Error('onverwacht');
+  }
 }
 
 @Module({ controllers: [TestController] })
@@ -132,6 +138,29 @@ describe('guards', () => {
 
   it('een route met @ToegangInUseCase zonder token: 401', async () => {
     expect((await vraag('/test/toegang-in-use-case')).status).toBe(401);
+  });
+
+  // Op elk antwoord, ook een fout en een route die niet bestaat (dreigingsmodel verslag I5, VS1).
+  it('Cache-Control: no-store op elk antwoord: 200, 401, 403, 404 en 500', async () => {
+    const consulent = await maakToken(sleutels, { realm: 'vlietdorp', rollen: ['consulent'] });
+    const zonderRol = await maakToken(sleutels, { realm: 'vlietdorp', rollen: ['offline_access'] });
+    const antwoorden = [
+      await vraag('/health'),
+      await vraag('/ik', consulent),
+      await vraag('/ik'),
+      await vraag('/ik', zonderRol),
+      await vraag('/bestaat-niet', consulent),
+      await vraag('/test/kapot', consulent),
+    ];
+
+    expect(antwoorden.map((a) => [a.status, a.headers.get('cache-control')])).toEqual([
+      [200, 'no-store'],
+      [200, 'no-store'],
+      [401, 'no-store'],
+      [403, 'no-store'],
+      [404, 'no-store'],
+      [500, 'no-store'],
+    ]);
   });
 
   it('verstuurt geen X-Powered-By', async () => {

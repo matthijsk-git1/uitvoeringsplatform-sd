@@ -105,3 +105,21 @@ controleer_gemeente() { # naam; na de regex veilig in SQL
   in_postgres sh -c "psql -U \"\$POSTGRES_USER\" -d beheer -tAc \"select 1 from pg_database where datname = 'gemeente_$1'\"" |
     grep -qx 1 || fout "geen database voor gemeente $1"
 }
+
+# Modus en eigenaar (uid) van een pad, zoals "drwx------ 501". Uit ls -ldn, niet uit stat: dat werkt
+# met GNU (Linux) en BSD (macOS) op dezelfde manier. Een symlink geeft de link zelf.
+rechten() { ls -ldn -- "$1" | awk '{ print $1, $3 }'; }
+
+# De map voor een back-up (dreigingsmodel verslag, I7 en VS3): maakt hem met 700 en weigert een map die
+# niet van de gebruiker is, of ruimer dan 700, of een symlink, of met een ACL (+ achter de modus). Een
+# punt achter de modus (SELinux) mag. Getest in scripts/ci/test-back-upmap.sh.
+controleer_back_upmap() { # map
+  local r modus eigenaar
+  [ ! -L "$1" ] || fout "de map voor de back-up is een symlink: $1; kies een gewone map"
+  mkdir -p -m 700 -- "$1" || fout "de map voor de back-up is niet te maken: $1"
+  r=$(rechten "$1")
+  modus=${r%% *}
+  eigenaar=${r#* }
+  [ "$eigenaar" = "$(id -u)" ] || fout "de map voor de back-up is niet van jou (uid $eigenaar): $1; kies een eigen map"
+  [[ "$modus" =~ ^d...------\.?$ ]] || fout "de map voor de back-up is ruimer dan 700 ($modus): $1; eerst chmod 700 op die map"
+}

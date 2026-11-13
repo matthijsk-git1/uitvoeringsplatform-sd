@@ -82,9 +82,10 @@ doorstaat:
 - **Eigen images** (`localhost:5001/uitvoeringsplatform/*`): een CycloneDX-attestatie van de
   bouwidentiteit, keyless, met een tijdstempel van onze TSA. De policy-controller controleert in
   het nieuwe formaat alleen attestaties, geen gewone handtekeningen.
-- **Keycloak, postgres, de objectopslag en Mailpit**: alleen op de digest uit de manifests. Van de objectopslag
-  controleert `cluster:op` daarnaast de handtekening van de release-workflow van SeaweedFS (publieke
-  Sigstore), vóór de uitrol.
+- **Keycloak, postgres, de objectopslag en Mailpit**: alleen op de digest uit de manifests. De handtekening van
+  de release-workflow van SeaweedFS (publieke Sigstore) controleert de workflow `images-van-anderen` op
+  de pull request die het image wijzigt; `cluster:op` vertrouwt de digest. Met `CONTROLEER_SEAWEEDFS=ja`
+  doet `cluster:op` de controle toch, vóór de uitrol (ADR-0023, aanvulling 2026-11-13).
 - **Al het andere** wordt geweigerd, ook als de controller niet draait (`failurePolicy: Fail`).
 
 `cluster:op` zet de CA van Fulcio, de keten van de TSA en de digests in de ConfigMap
@@ -114,6 +115,11 @@ pnpm cluster:oefen-herstel vlietdorp      # merkteken, back-up, verlies, kapotte
   hoeveel regels dat zijn (ADR-0021).
 - Een kapotte back-up, of een uit een ouder schema, faalt zonder iets te veranderen.
 - De rollen en de database zelf staan niet in de back-up (init-script), de grants wel.
+- Een back-up is alleen voor de eigenaar: het bestand 600, de map 700. Een map die niet van jou is of
+  ruimer dan 700, weigert `back-up.sh` vóór er iets geschreven is. Nog niet versleuteld (dreigingsmodel
+  `verslag.md`, VS3).
+- Herstel zet de audit eerst op slot: een auditregel die de app tijdens het herstel schrijft, wacht tot
+  het herstel klaar is en gaat niet verloren.
 - Back-up en herstel gaan als beheerrol buiten de API om. Beide schrijven een auditregel in de
   gemeente, met de databaserol als actor (ADR-0012, aanvulling).
 

@@ -71,11 +71,20 @@ node scripts/ci/controleer-curl.mjs
 stap "Contextcontrole van de clusterscripts (LES-0007)" "Clusterscripts gaan alleen naar het lokale kind-cluster"
 bash scripts/ci/test-contextcontrole.sh
 
+stap "Herstel vergrendelt de audit (ADR-0021)" "Een auditregel die de app tijdens een herstel schrijft, wacht en gaat niet verloren; wegwerp-postgres"
+bash scripts/ci/test-herstel-audit.sh
+
+stap "Map voor een back-up (dreigingsmodel verslag, VS3)" "back-up.sh weigert een map die niet van jou is of ruimer dan 700"
+bash scripts/ci/test-back-upmap.sh
+
 stap "NetworkPolicy-controles van het cluster (LES-0007)" "Open waar dicht moet, of een mislukte exec, laat de controle falen; tegelijk per pod, in vaste volgorde"
 bash scripts/ci/test-netwerkcontroles.sh
 
 stap "Volgorde van cluster:op (ADR-0021)" "Bouwen tegelijk met het cluster; een bouwfout laat op.sh falen; pushen pas na het bouwen; geen weesproces"
 bash scripts/ci/test-cluster-op.sh
+
+stap "Handtekening van SeaweedFS (ADR-0023)" "Een andere identiteit, tag of uitgever, of een storing, laat de controle falen"
+bash scripts/ci/test-images-van-anderen-handtekening.sh
 
 stap "Wanneer de job cluster draait (ADR-0021)" "Elk pad dat het cluster raakt, en elke twijfel, zet de job cluster aan"
 bash scripts/ci/test-cluster-nodig.sh

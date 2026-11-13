@@ -172,8 +172,10 @@ describe('documenten voor de consulent (R-018, GC-067)', () => {
   });
 
   it('de grote body alleen op deze route: 200 kB naar een andere route 413; meer dan 7 MB ook hier 413', async () => {
-    const tweehonderdKb = JSON.stringify({ onderwerpen: [{ letter: 'a', inhoud: 'x'.repeat(200 * 1024) }] });
-    expect((await vraag('PUT', `/meldingen/${melding}/verslag`, 'fatima', tweehonderdKb)).status).toBe(413);
+    // Het verslag mag tot 1 MB (VS4); verstrekken heeft geen body nodig en houdt 100 kB.
+    const tweehonderdKb = JSON.stringify({ x: 'x'.repeat(200 * 1024) });
+    const verstrekken = `/meldingen/${melding}/verslag/verstrekken`;
+    expect((await vraag('POST', verstrekken, 'fatima', tweehonderdKb)).status).toBe(413);
     // 6 MB is als base64 al meer dan 7 MB: de body is te groot, nog vóór het domein.
     const zesMb = Buffer.alloc(6 * 1024 * 1024);
     pdf.copy(zesMb);

@@ -18,6 +18,8 @@ import type { OpgeslagenCorrectieverzoek, Versie, Verslagopslag, Verslagtransact
 // Weigeren, eerst de toegang: geen toegang of een onbekend verzoek `404` (op de melding); al afgehandeld
 // `409`; een onvolledig verslag, geen wijziging, geen instemming met het portaal of geen uitleg `422`.
 // Elke weigering schrijft `corrigeren geweigerd` of `correctie afhandelen geweigerd`.
+// Tegelijk (ADR-0033): na de lock ziet een tweede afhandeling de eerste (409), en een tweede verzoek dat
+// wordt verwerkt de nieuwe versie: het krijgt het nummer daarna.
 
 const DOEL: Doel = 'onderzoek';
 
@@ -54,14 +56,17 @@ const regelVoor =
     doel: DOEL,
   });
 
-/** Het verzoek bij het verslag van deze melding, als de consulent erbij mag; anders undefined. */
+/**
+ * Het verzoek bij het verslag van deze melding, als de consulent erbij mag; anders undefined. De eerste
+ * stap is de lock op de melding (ADR-0033): daarna zijn de toewijzing, de afhandeling en de versies vers.
+ */
 async function verzoekBij(
   opslag: Verslagopslag,
   medewerker: Medewerker,
   melding: string,
   correctie: string,
 ): Promise<{ readonly verslag: string; readonly verzoek: OpgeslagenCorrectieverzoek } | undefined> {
-  if (!magBehandelen(medewerker, await opslag.haalMelding(melding), DOEL)) return undefined;
+  if (!magBehandelen(medewerker, await opslag.vergrendelMelding(melding), DOEL)) return undefined;
   const verslag = await opslag.verslagVan(melding);
   const verzoek = verslag === undefined ? undefined : await opslag.correctieverzoek(correctie);
   return verslag !== undefined && verzoek?.verslag === verslag ? { verslag, verzoek } : undefined;

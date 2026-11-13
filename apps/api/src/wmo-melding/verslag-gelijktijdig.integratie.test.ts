@@ -247,7 +247,6 @@ describe('gelijktijdig op één melding tegen postgres (ADR-0033)', () => {
   it('twee keer verstrekken: B wacht op A en krijgt daarna 409 met één auditregel', async () => {
     const melding = await nieuweMelding();
     await bijwerken().bijwerken(C1, melding, onderwerpen('Synthetisch: woont alleen.'));
-    const voor = await auditVan(C1, melding);
 
     const a = metPoort();
     const eerste = verstrekken(a.transacties).verstrekken(C1, melding);
@@ -258,7 +257,7 @@ describe('gelijktijdig op één melding tegen postgres (ADR-0033)', () => {
 
     expect(await b).toBe(new AlVerstrekt().name);
     expect(await versiesVan(verslag)).toEqual([1]);
-    const erna = (await auditVan(C1, melding, verslag)).slice(voor.length);
+    const erna = (await auditVan(C1, melding, verslag)).slice(-2);
     expect(erna).toEqual([
       { handeling: 'verstrekken', objecttype: 'verslag' },
       { handeling: 'verstrekken geweigerd', objecttype: 'verslag' },

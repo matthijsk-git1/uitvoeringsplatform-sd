@@ -167,7 +167,8 @@ TypeScript strict; geen `any` zonder reden in een commentaar.
 - `pnpm --filter @uitvoeringsplatform/api start`: API na `pnpm build`, op
   `127.0.0.1:3000` (`HOST`, `PORT`); `GET /health` geeft 200 zonder token, elke andere route
   vereist een token uit de realm van een gemeente (ADR-0014); vereist de databasevariabelen,
-  `KEYCLOAK_URL` en `API_AUDIENCE` in `.env`. Routes: `GET /ik`; `GET /werkvoorraad` en
+  `KEYCLOAK_URL` en `API_AUDIENCE` in `.env`. Elk antwoord van API en BFF heeft `Cache-Control: no-store`,
+  op één plek in `pasInstellingenToe` (VS1). Routes: `GET /ik`; `GET /werkvoorraad` en
   `GET /meldingen/:id` (consulent, alleen toegewezen meldingen, audit per melding; de detailroute
   geeft ook de hulpvraag, of het onderzoek is uitgevoerd en de taken met hun afgeleide eigenaar, R-011,
   R-013, ADR-0029; optioneel
@@ -188,7 +189,7 @@ TypeScript strict; geen `any` zonder reden in een commentaar.
   inwoner: 403; `GET /teamwerkvoorraad` (teamleider, alleen de teams waarvan je teamleider bent,
   audit per melding; optioneel `?peildatum=JJJJ-MM-DD`, ADR-0020); `POST /meldingen/:id/herverdelen`
   (teamleider van het team, met `naar`, `reden`, `toelichting`; 404 of 422 met een auditregel, R-010)
-  en `POST /teams/:team/overdragen` (`van`, `naar`, `reden`; zonder rol teamleider 403, ADR-0027). Na
+  en `POST /teams/:team/overdragen` (`van`, `naar`, `reden`; zonder rol teamleider 403, 422 als `van` gelijk is aan `naar`, ADR-0027). Na
   `POST /portaal/meldingen` verdeelt de systeemactor met de verdeelregel van het team (R-009). Portaal (rol `inwoner`, BSN uit
   de claim `bsn` van de gesimuleerde DigiD, ADR-0025): `GET /portaal/mijn-gegevens` (eigen gegevens uit
   de gesimuleerde BRP, zonder BSN, met een auditregel; 404 als de BRP het BSN niet kent),
@@ -295,5 +296,10 @@ zijn, gaan er elk kwartaal weer uit.)
 - Een langlopend proces luistert op `error` van elke pool, socket of transport: een verbinding die wegvalt is
   normaal, en zonder luisteraar stopt het hele proces (LES-0012; geborgd in de unittest van `maakPool`).
 - Een image dat ook in `infra/k8s/` staat, hoog je in compose en k8s tegelijk op, met precies dezelfde
-  tag plus digest. Dependabot doet alleen compose; zo'n PR blijft rood tot k8s meegaat (LES-0013; geborgd
-  in `scripts/ci/controleer-k8s-images.mjs`).
+  tag plus digest. Dependabot werkt beide in één PR bij (groep `images-van-anderen`, ADR-0009); een PR die alleen
+  compose raakt, blijft rood (LES-0013; geborgd in `scripts/ci/controleer-k8s-images.mjs` en
+  `controleer-dependabot-images.mjs`).
+- Een back-up bevat ook het schema: een herstel dat auditregels van na de back-up bewaart, faalt als een latere
+  migratie `audit` veranderde (een check, een kolom). Toets elke migratie op `audit` met een herstel uit een
+  back-up van daarvóór, en laat up ook slagen op een schema dat al nieuw is (LES-0014; nog niet in een test: de
+  hersteloefening maakt haar back-up met het schema van nu).

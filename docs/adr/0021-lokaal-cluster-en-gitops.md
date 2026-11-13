@@ -218,6 +218,42 @@ Akkoord van Matthijs op het plan (P2), 2026-11-13.
 - [P] Pushen staat direct na het fundament, niet vlak voor het ondertekenen. Het bouwen is dan in
   de praktijk al klaar, en de stappen voor Keycloak en Fulcio zijn kort.
 
+## Aanvulling (2026-11-13, herstel vergrendelt de audit; back-up alleen voor de eigenaar)
+
+Akkoord van Matthijs op het werkpakket, 2026-11-13. Geen nieuw besluit: dit beschrijft wat de scripts nu
+doen.
+
+- [F] Er zat een race in `herstel.sh`. Het herstel zet eerst de auditregels apart
+  (`create temp table audit_bewaard ...`) en daarna gooit `pg_restore --clean` de tabel `audit` weg. Een
+  auditregel die de app daartussen schrijft, staat niet in de kopie en ook niet in de back-up. Die regel ging
+  verloren, zonder melding. Dat botst met append-only (`security.md`, LES-0009). Getoetst op een
+  wegwerp-postgres met twee sessies; er is nooit een echte regel verloren gegaan (alleen synthetische data).
+- [F] Nu zet het herstel als eerste stap in dezelfde transactie de audit op slot
+  (`lock table public.audit in exclusive mode`), vóór het apart zetten, als de tabel bestaat. Lezen kan dan
+  nog, maar een insert van de app wacht tot het herstel klaar is. Daarna komt de insert in de teruggezette
+  tabel terecht.
+- [F] De SQL vóór en na het terugzetten staat in `scripts/cluster/herstel-sql.sh`, zodat
+  `scripts/ci/test-herstel-audit.sh` hem zonder cluster toetst (in `pnpm controle`). De toets draait de SQL
+  zoals `herstel.sh`: voor, de uitvoer van `pg_restore --clean` en na, in één `psql --single-transaction`.
+  Na voor schrijft een tweede sessie een auditregel. De toets eist dat die insert wacht
+  (`pg_blocking_pids`) en dat de regel er daarna staat. Op de oude SQL faalt hij op allebei. De toets
+  vraagt de programma's van postgres op de machine (op de runner van CI: `/usr/lib/postgresql/<versie>/bin`).
+  De hersteloefening in het cluster toetst de race niet: dat lukt daar niet zonder slaap.
+- [A] Schrijft de app in een transactie eerst een andere tabel en dan de audit, dan kan dat met het herstel
+  een deadlock geven: het herstel wacht op die tabel, de app op de audit. Postgres breekt dan een van beide af,
+  en die transactie verandert niets. Er gaat niets verloren. Niet getoetst.
+- [F] `back-up.sh` schrijft de back-up alleen voor de eigenaar (dreigingsmodel `verslag.md`, I7 en VS3
+  stap 1): `umask 077` vóór het schrijven, zodat ook het tijdelijke `.deel` 600 is; de map met
+  `mkdir -p -m 700`; en het script weigert een map die niet van de gebruiker is, ruimer dan 700, een symlink
+  of met een ACL, vóór er iets geschreven is (ook de auditregel). `chmod 600` blijft als tweede laag. De
+  controle (`controleer_back_upmap` in `gedeeld.sh`) leest modus en eigenaar uit `ls -ldn`, dat op Linux en
+  macOS hetzelfde werkt, en werkt met bash 3.2. Getoetst zonder cluster in `scripts/ci/test-back-upmap.sh`;
+  `oefen-herstel.sh` toetst in de job `cluster` dat de back-up 600 is en de map 700, en schrijft ook de
+  kapotte back-up met `umask 077`.
+- [F] Een bestaande map met andere rechten, bijvoorbeeld van een eerdere back-up, weigert het script nu met
+  de melding om eerst `chmod 700` te doen.
+- [Q] Versleutelen van de back-up (stap 2 van VS3) en een vaste plek blijven open.
+
 ## Gevolgen
 
 - Positief: de hele omgeving staat in de repository en is zonder externe accounts op te bouwen

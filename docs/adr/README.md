@@ -37,3 +37,4 @@ op basis van `0000-sjabloon.md`. Status: voorgesteld, besloten of vervangen.
 | [0030](0030-documenten-in-objectopslag.md)              | Documenten: inhoud in S3-compatibele objectopslag per gemeente                              | besloten |
 | [0031](0031-berichten-en-kennisgeving.md)               | Berichten in het portaal en de kennisgeving per e-mail                                      | besloten |
 | [0032](0032-contactmoment-op-rol-en-doel.md)            | Contactmoment: autorisatie op rol en doel, zonder toewijzing                                | besloten |
+| [0033](0033-gelijktijdigheid-lock-op-de-melding.md)     | Gelijktijdigheid: lock op de melding                                                        | besloten |

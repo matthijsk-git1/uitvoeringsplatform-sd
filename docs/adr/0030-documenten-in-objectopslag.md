@@ -210,6 +210,19 @@ Wat de configuratie daarom moet regelen [F]:
   nginx of `vite preview`, niet via de devserver. [F]
 - Getest in `apps/bff/src/api-proxy/api-proxy.controller.test.ts`. [F]
 
+## Aanvulling (2026-11-13): het verslag tot 1 MB
+
+- **Twee routes van het verslag met een grotere body** (dreigingsmodel verslag D2, VS4): het concept bijwerken
+  (`PUT /meldingen/:id/verslag`) en een correctie verwerken nemen in de API en in de BFF van de werkplek tot
+  1 MB aan. Een vol concept in tekens van meer bytes kwam boven 100 kB en gaf dan 413. [F]
+- **De grens:** zeven onderwerpen op de grenzen van Zod, elk teken als `\uXXXX` (6 bytes), is 941.664 bytes.
+  1 MB is ook de standaard van nginx buiten de documenten en het persoonlijk plan; daar verandert niets. [F]
+- **Dezelfde weg:** `groteJsonOp` met een eigen grens en methode. In de BFF eerst de CSRF-header en de sessie,
+  dan de body, zoals hierboven. "Per app één grote route" blijft voor 7 MB; de werkplek heeft daarnaast deze
+  twee routes van 1 MB, het portaal niet. [F]
+- Getest in `apps/api/src/app-instellingen.test.ts`, `apps/bff/src/api-proxy/api-proxy.controller.test.ts` en
+  `apps/api/src/wmo-melding/verslag.integratie.test.ts`. [F]
+
 ## Bronnen
 
 - MinIO: [MinIO Is Dead, Long Live MinIO](https://blog.vonng.com/en/db/minio-resurrect/),

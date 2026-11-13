@@ -396,6 +396,40 @@ describe('herverdelen en overdragen: randgevallen (R-010)', () => {
     ]);
   });
 
+  it('herverdelen naar de huidige consulent: 422, niets gewijzigd, alleen herverdelen geweigerd (T4, W5)', async () => {
+    const { opslag, herverdelen } = vlietdorpT_V1([melding('M-1')]);
+
+    // Na trim() gelijk: de spaties maken er geen andere consulent van.
+    const weigering = await fout(herverdelen.herverdeel(tl1, 'M-1', { naar: ' C-15 ', reden: 'te hoge belasting' }));
+
+    expect(weigering).toBeInstanceOf(OngeldigeInvoer);
+    expect(statusVoorWeigering(weigering)).toBe(422);
+    expect(String(weigering)).not.toContain('M-1');
+    expect(String(weigering)).not.toContain('C-15');
+    expect(vind(opslag, 'M-1')).toMatchObject({ toegewezenAan: 'C-15', team: 'T-V1', status: 'in behandeling' });
+    expect(opslag.toewijzingen).toEqual([]);
+    expect(opslag.taken).toEqual([]);
+    expect(opslag.audit.map((a) => a.regel)).toEqual([
+      {
+        actor: 'TL-1',
+        actortype: 'medewerker',
+        handeling: 'herverdelen geweigerd',
+        objecttype: 'melding',
+        objectId: 'M-1',
+        doel: 'werk verdelen',
+      },
+    ]);
+  });
+
+  it('een melding zonder toewijzing valt niet onder die toets: herverdelen gaat door', async () => {
+    const { opslag, herverdelen } = vlietdorpT_V1([melding('M-1', { toegewezenAan: null, status: 'nieuw' })]);
+
+    await herverdelen.herverdeel(tl1, 'M-1', { naar: 'C-20', reden: 'te hoge belasting' });
+
+    expect(vind(opslag, 'M-1')?.toegewezenAan).toBe('C-20');
+    expect(handelingen(opslag)).toEqual(['herverdelen']);
+  });
+
   it('een open taak gaat mee: na herverdelen is C-20 de eigenaar, niet meer C-15 (besluiten-briefing-d.md punt 16)', async () => {
     const { opslag } = await na044();
     const taken = [

@@ -4,7 +4,7 @@
 - Categorie: ontbrekende-test
 - Herhaling van: nee; verwant aan LES-0009 (het herstel bewaart de auditregels van na de back-up) en
   LES-0010 (een schemawijziging gaf geen signaal in de hersteloefening)
-- Status: voorstel
+- Status: goedgekeurd
 
 ## Wat ging er mis
 

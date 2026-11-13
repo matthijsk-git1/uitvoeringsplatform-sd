@@ -3,16 +3,34 @@ import type { App } from './app-soort.js';
 import { CsrfGuard, csrfInOrde } from './auth/csrf.guard.js';
 import { SESSIES } from './auth/poorten.js';
 import type { Configuratie } from './configuratie.js';
-import { groteJsonOp } from './grote-json.js';
+import { GROTE_JSON_LIMIET, groteJsonOp, type ToegangVoorDeBody, VERSLAG_JSON_LIMIET } from './grote-json.js';
 import type { SessieService } from './sessie/sessie.service.js';
 
+interface GroteRoute {
+  readonly pad: RegExp;
+  readonly methode: 'POST' | 'PUT';
+  readonly limiet: number;
+}
+
 /**
- * De ene route met een grote body per app (ADR-0030, DOC4): een document toevoegen in de werkplek, een
- * persoonlijk plan indienen in het portaal (R-020). Elders, ook op de route van de andere app, 100 kB.
+ * De routes met een grotere body per app. De ene route met een grote body (7 MB; ADR-0030, DOC4): een document
+ * toevoegen in de werkplek, een persoonlijk plan indienen in het portaal (R-020). En in de werkplek het concept
+ * van het verslag bijwerken en een correctie verwerken, tot 1 MB (dreigingsmodel verslag D2, VS4). Elders,
+ * ook op de routes van de andere app, 100 kB.
  */
-const GROTE_ROUTE: Readonly<Record<App, RegExp>> = {
-  werkplek: /^\/api\/meldingen\/[^/]+\/documenten\/?$/,
-  portaal: /^\/api\/portaal\/meldingen\/[^/]+\/persoonlijk-plan\/?$/,
+const GROTE_ROUTES: Readonly<Record<App, readonly GroteRoute[]>> = {
+  werkplek: [
+    { pad: /^\/api\/meldingen\/[^/]+\/documenten\/?$/, methode: 'POST', limiet: GROTE_JSON_LIMIET },
+    { pad: /^\/api\/meldingen\/[^/]+\/verslag\/?$/, methode: 'PUT', limiet: VERSLAG_JSON_LIMIET },
+    {
+      pad: /^\/api\/meldingen\/[^/]+\/verslag\/correcties\/[^/]+\/verwerken\/?$/,
+      methode: 'POST',
+      limiet: VERSLAG_JSON_LIMIET,
+    },
+  ],
+  portaal: [
+    { pad: /^\/api\/portaal\/meldingen\/[^/]+\/persoonlijk-plan\/?$/, methode: 'POST', limiet: GROTE_JSON_LIMIET },
+  ],
 };
 
 /** Instellingen die voor elke BFF-instantie gelden, ook in tests. */
@@ -36,15 +54,15 @@ export function pasInstellingenToe(
     antwoord.setHeader('Cache-Control', 'no-store');
     verder();
   });
-  // Alleen de grote route van deze app mag een grote body hebben; elders blijft 100 kB. nginx laat op beide
-  // paden 7 MB toe; de grens per app bewaakt de BFF. Vóór het lezen dezelfde controles als daarna de guard
-  // (403) en de proxy (401), in die volgorde: wie niet mag, laat de BFF geen 7 MB lezen (DOC4).
-  app.use(
-    groteJsonOp(GROTE_ROUTE[soort], async (verzoek) => {
-      if (!csrfInOrde(verzoek)) throw new ForbiddenException();
-      await app.get<SessieService>(SESSIES).geldigeSessie(verzoek);
-    }),
-  );
+  // Alleen de grote routes van deze app mogen een grotere body hebben; elders blijft 100 kB. nginx laat op de
+  // documenten en het persoonlijk plan 7 MB toe en elders 1 MB; de grens per app bewaakt de BFF. Vóór het lezen
+  // dezelfde controles als daarna de guard (403) en de proxy (401), in die volgorde: wie niet mag, laat de BFF
+  // geen grote body lezen (DOC4).
+  const toegang: ToegangVoorDeBody = async (verzoek) => {
+    if (!csrfInOrde(verzoek)) throw new ForbiddenException();
+    await app.get<SessieService>(SESSIES).geldigeSessie(verzoek);
+  };
+  for (const { pad, methode, limiet } of GROTE_ROUTES[soort]) app.use(groteJsonOp(pad, toegang, limiet, methode));
   // Op elke route, ook toekomstige: een wijzigend verzoek zonder de eigen header is geweigerd.
   app.useGlobalGuards(new CsrfGuard());
 }

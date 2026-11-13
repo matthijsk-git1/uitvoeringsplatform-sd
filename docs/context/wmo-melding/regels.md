@@ -431,6 +431,9 @@ zaak volgen`). Wie nog geen persoon is, krijgt een lege lijst zonder auditregel.
 - Open vragen:
   - [Q] Verstrekken per post, met de verzenddatum; instemming intrekken of later geven.
   - [Q] De kennisgeving per e-mail dat er een bericht klaarstaat (GC-051).
+  - [Q] Wat de consulent over derden (mantelzorger, netwerk, hun gezondheid) in het verslag mag schrijven
+    nu de cliënt de hele verstrekte versie ziet, en of verstrekken dan een tweede persoon vraagt (VS2 in
+    `docs/dreigingsmodel/verslag.md`). De vraag aan de privacy officer: `vraag-privacy-officer-vs2.md`.
 - Golden cases: GC-054, GC-055, GC-056, GC-065, GC-066
 - Code: `toetsVerstrekken` in `apps/api/src/wmo-melding/domain/verslag.ts`; de use cases
   `verslag-verstrekken.ts` en `eigen-verslag-inzien.ts`; de routes

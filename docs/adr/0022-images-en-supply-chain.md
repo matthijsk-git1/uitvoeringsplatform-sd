@@ -52,6 +52,8 @@ Feiten (opgevraagd 2026-10-17):
   alleen-lezen root-bestandssysteem in het cluster.
 - **Scan**: Trivy op elk image, in CI bij elke PR en in `cluster:op`; faalt op HIGH of CRITICAL,
   net als de bestaande job (`scripts/ci/kwetsbaarheden.sh`).
+  _Aanvulling (2026-11-12, #157 punt 1): "elk image" bleek alleen de eigen images te zijn. Nu ook
+  de images van anderen die het platform draait; zie de aanvulling van 2026-11-12 hieronder._
 - **SBOM**: Trivy, CycloneDX, per image; in CI als artefact, in `cluster:op` naast het image.
 - **Ondertekenen**: cosign v3.1.3 met een sleutelpaar per cluster; `cluster:op` controleert de
   handtekening met `cosign verify` vóór Flux uitrolt. Zonder sleutel in CI bij echte hosting.
@@ -94,10 +96,111 @@ Hoe het besluit is uitgevoerd (PR #56, #60, #61, #62, #65), met wat gemeten of a
   `<style>` van de NL DS-knop en de eval-proef van Zod (LES-0006). De browsertests en axe draaien
   nu onder dezelfde headers.
 
+## Aanvulling (2026-11-12, scan van de images van anderen)
+
+Aanleiding: drift-check #157 punt 1. Het Besluit zegt "Trivy op elk image", maar `scripts/ci/images.sh`
+scant alleen de eigen images (API, BFF, werkplek, portaal). Besluit van de eigenaar (Matthijs,
+2026-11-12):
+
+- [F] **Wat gescand wordt**: de images van anderen die het platform draait. Dat zijn de images in
+  `infra/k8s/base/basis/`: postgres, Keycloak, SeaweedFS en Mailpit, op tag plus digest. Compose
+  draait dezelfde (`scripts/ci/controleer-k8s-images.mjs`). De lijst komt uit de manifests, niet met
+  de hand (`scripts/ci/images-van-anderen.mjs`, dezelfde herkenning van images als
+  `controleer-k8s-images.mjs`). Een nieuw image in `base/basis` valt er dus vanzelf onder.
+- [F] **Wat niet**: Fulcio, de TSA, socat, de registry en de policy-controller. Dat is gereedschap
+  voor het lokale cluster (`infra/kind/`, de overlay `lokaal`), geen deel van het platform. Bij
+  productie (ADR-0023) opnieuw bekijken.
+- [F] **Hoe**: per image een SBOM (CycloneDX) en een scan op HIGH en CRITICAL, met hetzelfde gepinde
+  Trivy-image (`scripts/ci/images-van-anderen.sh`). Trivy haalt het image zelf uit de registry
+  (`--image-src remote`), voor `linux/amd64`. Geen nieuw gereedschap.
+- [F] **Blokkerend op een pull request die zo'n image wijzigt, alleen op wat een fix heeft**: de
+  workflow `.github/workflows/images-van-anderen.yml` scant op een pull request die
+  `infra/compose/docker-compose.yml`, `infra/k8s/base/basis/` of de scan zelf raakt. Hij faalt op HIGH
+  of CRITICAL waarvoor een fix bestaat. Zo wordt een Dependabot-bump met een nieuwe kwetsbaarheid niet
+  groen. Een bevinding zonder fix noemt hij alleen: daar kan een pull request niets aan doen (besluit
+  eigenaar 2026-11-12, optie 1). "Een fix" is: Trivy noemt een `FixedVersion`, of de status `fixed`.
+  Dat filter zit in `scripts/ci/images-van-anderen.mjs`, niet in `--ignore-unfixed`. Eén scan dient
+  zo de pull request en het rapport met alles, en de keuze is zonder Docker te testen. Trivy zelf
+  houdt met `--ignore-unfixed` alleen de status `fixed` over (`pkg/flag/vulnerability_flags.go` van
+  v0.76.1); de versie erbij is "bij twijfel blokkeren".
+- [F] **Geen `paths:`, overslaan via `if`**: elke check op main is verplicht, en een verplichte check
+  die door `paths:` niet start, blijft wachten. De workflow draait op elke pull request. De job `nodig`
+  zet `git diff --name-only --no-renames` van base en head door
+  `scripts/ci/images-van-anderen-nodig.sh` (ja of nee; bij twijfel, lege invoer of een fout: ja). De
+  job `scan` draait als `nodig` ja zegt, faalt of overslaat (schedule, workflow_dispatch). Andere pull
+  requests slaan de scan over; een overgeslagen job telt als geslaagd. Een nieuwe CVE in postgres
+  hoort geen PR over iets anders rood te maken.
+- [F] **Dagelijks op main, niet blokkerend, met een issue**: dezelfde workflow draait elke dag (en met
+  de hand). Bij HIGH of CRITICAL, ook zonder fix, maakt of werkt de job `issue` één issue bij. Per
+  bevinding staat erbij of er een fix is. Het issue heeft het label
+  `kwetsbaarheid-image` (`scripts/ci/issue-images-van-anderen.sh`). Er is hoogstens één open issue;
+  het krijgt alleen een nieuwe tekst en een comment als de bevindingen veranderen. Sluiten doet de
+  eigenaar. De run zelf faalt niet op een bevinding; een scan die niet lukt, faalt wel. Alleen de job
+  `issue` heeft `issues: write`; de scan zelf heeft alleen `contents: read`. Dat volgt het patroon van
+  de drift-check (een issue met een label), maar die draait buiten deze repository; er was geen
+  workflow om na te doen.
+- [F] **Uitzonderingen**: in `scripts/ci/trivy/uitzonderingen-images.yaml`, los van
+  `.trivyignore.yaml`. De lijst begint leeg. Elke uitzondering vraagt akkoord, een reden en een
+  einddatum. Trivy kent daarvoor `statement` ("The reason for ignoring the finding") en `expired_at`
+  ("The expiration date of the ignore finding. If `expired_at` is not set, the ignore finding is always
+  valid"); na die datum telt Trivy de bevinding weer mee. Bron: de documentatie van Trivy v0.76.1,
+  "Filtering", sectie `.trivyignore.yaml`, en de code die het bestand leest
+  (https://github.com/aquasecurity/trivy/blob/v0.76.1/docs/guide/configuration/filtering.md en
+  https://github.com/aquasecurity/trivy/blob/v0.76.1/pkg/result/ignore.go; gelezen 2026-11-12 in de
+  module `github.com/aquasecurity/trivy@v0.76.1` via de Go-proxy). Trivy eist beide
+  velden niet; `scripts/ci/controleer-uitzonderingen-images.mjs` wel, in `pnpm controle` en vóór de
+  scan. Die faalt ook op een verlopen uitzondering: weghalen, of verlengen met akkoord.
+- [F] **Waarom twee lijsten**: `.trivyignore.yaml` geldt voor de scan van de repository
+  (misconfiguraties, paden in de repository) en heeft een blijvende uitzondering zonder einddatum
+  (KSV-0114, ADR-0023). Een uitzondering voor een image is tijdelijk: tot de leverancier een fix
+  heeft. Eén lijst zou KSV-0114 een einddatum geven of de einddatum voor images onvoldoende afdwingen.
+- [A] Trivy noemt het YAML-ignorebestand "EXPERIMENTAL: This feature might change without preserving
+  backwards compatibility". Bij een nieuwe versie van Trivy de tests en de eerste run nakijken.
+- [F] **Eerste run** (run 43322646816, 2026-11-12): HIGH en CRITICAL in alle vier.
+  - postgres 18.6: 63 unieke, waarvan ongeveer 15 met een fix (Go-stdlib in gosu, zlib1g); de rest is
+    Debian 13 zonder fix.
+  - Keycloak 26.8.2-2: 6, waarvan 1 met een fix (guava).
+  - SeaweedFS 4.50: 3, alle met een fix.
+  - Mailpit v1.32.0: 1, met een fix.
+- [F] **Opgehoogd** in compose en `infra/k8s/base/basis/` samen (LES-0013). Elke digest is opgevraagd
+  bij de registry van Docker Hub (HEAD op het manifest) en is gelijk aan wat de Hub-API noemt.
+  - postgres 18.7, `sha256:9f4fd4aa918f52ae3d6f3b687f1de90d8f867cd4d520021545a9a50c120eae3b`
+    (`PG_VERSION=18.7-1.pgdg13+2`, gebouwd 2026-11-12).
+  - SeaweedFS 4.52, `sha256:57877e32bb90073b37dc109b438ba66e84fd5ed9ced5f5c04f56444ef243ce59`; gelijk
+    aan Dependabot.
+  - Mailpit v1.33.1, `sha256:aef2aacc11f075ec0fb6874275ee4a421e688e11a96ebb296134d1735c7761ce`.
+  - Keycloak niet: quay.io is vanuit de sessie niet bereikbaar, en op Maven Central is 26.8.2 de
+    nieuwste release (2026-11-05).
+- [F] **Na de ophoging** (run 43329856366) bleven 30 bevindingen met een fix over. Elk van die fixes
+  zit in geen uitgebracht image.
+  - Mailpit v1.33.1: geen HIGH of CRITICAL.
+  - SeaweedFS 4.52: `golang.org/x/net` v0.61.0 (CVE-2026-78661, opgelost in 0.62.0). Ook 4.53, de
+    nieuwste release, heeft v0.61.0 (gezien in de Go-buildinfo van het image).
+  - postgres 18.7: 26 in Go 1.24.6 van gosu 1.19 en 2 in zlib1g. 18.7 is het nieuwste image van
+    postgres 18, gebouwd op 2026-11-12.
+  - Keycloak 26.8.2-2: guava 33.6.0-jre (CVE-2026-102554, opgelost in 33.7.2).
+
+  Daarvoor staan 30 uitzonderingen in `uitzonderingen-images.yaml`, elk per CVE en pakket (purl zonder
+  versie), met reden en einddatum 2026-12-12. Daarna was de scan groen (run 43330580839): 128
+  bevindingen zonder fix, die alleen in het dagelijkse issue staan.
+
+- [F] **Uitzondering bij een fix die in geen uitgebracht image zit**: een uitzondering in
+  `uitzonderingen-images.yaml`, elk apart, met reden en een einddatum van hoogstens 30 dagen (akkoord
+  eigenaar 2026-11-12 voor deze situatie). Heeft een nieuwer image de fix wel, dan geen uitzondering
+  maar ophogen.
+- [A] Een purl zonder versie past bij elke versie van dat pakket (`pkg/purl/purl.go`, `Match`, Trivy
+  v0.76.1). Een uitzondering geldt dus voor die CVE in dat pakket, in elk image, tot de einddatum. De
+  versie staat er niet in omdat de exacte purl (epoch, qualifiers) hier niet na te gaan was.
+- [Q] Heeft quay.io een Keycloak-image met guava 33.7.2 of nieuwer (een `26.8.2-3` of een 26.8.3)?
+  De versie staat in ADR-0004. Vanuit de sessie was quay.io dicht; daarom niet zelf opgehoogd.
+
 ## Gevolgen
 
 - Positief: elk image is gescand, heeft een SBOM en is ondertekend voordat het draait; Trivy
   blijft het enige scangereedschap.
+- Aanvulling (2026-11-12, #157 punt 1): ondertekend zijn alleen de eigen images. De images van
+  anderen (postgres, Keycloak, SeaweedFS, Mailpit) zijn gescand en hebben een SBOM, maar draaien op
+  hun digest. Het gereedschap voor het lokale cluster wordt niet gescand (zie de aanvulling).
 - Positief: distroless en niet-root verkleinen wat een aanvaller in een container kan.
 - Negatief: cosign erbij op de machine van de ontwikkelaar; een sleutel per cluster bewijst de
   werkwijze, niet de herkomst uit CI.

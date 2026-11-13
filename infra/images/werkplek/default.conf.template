@@ -2,6 +2,17 @@
 # Eén origin zoals de Vite-devserver (ADR-0018): de build komt van hier, /auth en /api gaan door
 # naar de BFF van die app. ${BFF_URL} vult het entrypoint van het image bij de start in.
 # Alleen https (TLS aan de rand, M5); certificaat en sleutel komen uit een Secret.
+
+# Geen enkel scherm in de cache van de browser, ook niet in de back/forward-cache (bfcache): anders komt
+# een pagina met persoonsgegevens na uitloggen met de knop Terug terug (dreigingsmodel I5, VS8). Een lege
+# waarde zet geen header: /assets/ mag in de cache (een hash in de naam, geen gegevens), en op /auth/ en
+# /api/ zet de BFF de header zelf (no-store). vite.config.ts van werkplek en portaal leest de standaardwaarde
+# (LES-0006).
+map $uri $cachebeleid {
+    ~^/(assets|auth|api)/ "";
+    default "no-store";
+}
+
 server {
     listen 8443 ssl;
     server_name _;
@@ -19,6 +30,7 @@ server {
     add_header Referrer-Policy "no-referrer" always;
     add_header X-Frame-Options "DENY" always;
     add_header Cross-Origin-Opener-Policy "same-origin" always;
+    add_header Cache-Control $cachebeleid always;
 
     location /auth/ {
         proxy_pass ${BFF_URL};
@@ -54,10 +66,10 @@ server {
         expires 1y;
     }
 
-    # Elk ander pad is een scherm van de app (bijvoorbeeld /meldingen/:id).
+    # Elk ander pad is een scherm van de app (bijvoorbeeld /meldingen/:id). Cache-Control: no-store
+    # komt van serverniveau ($cachebeleid); een eigen add_header hier zou de securityheaders wegnemen.
     location / {
         root /usr/share/nginx/html;
         try_files $uri /index.html;
-        expires -1;
     }
 }

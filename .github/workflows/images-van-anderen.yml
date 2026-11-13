@@ -4,6 +4,10 @@
 # - Pull request die zo'n image wijzigt (of de scan zelf): blokkerend op HIGH en CRITICAL met een fix,
 #   zodat een Dependabot-bump met een nieuwe kwetsbaarheid niet groen wordt. Raakt de pull request
 #   niets daarvan, dan slaat de job scan over (job nodig).
+# - Op een pull request (en met de hand) ook de handtekening van SeaweedFS, tegen de publieke Sigstore
+#   (ADR-0023, aanvulling 2026-11-13). Dat is het moment dat het image verandert; cluster:op vertrouwt
+#   daarna de digest. Niet in de dagelijkse run: de digest ligt vast, en een storing bij Sigstore hoort
+#   het dagelijkse issue niet tegen te houden.
 # - Elke dag op main (en met de hand): niet blokkerend. Bij HIGH of CRITICAL, ook zonder fix, maakt of
 #   werkt de job issue één issue bij (label kwetsbaarheid-image). Alleen die job mag issues schrijven.
 #
@@ -68,6 +72,12 @@ jobs:
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
           node-version-file: .nvmrc
+      - name: cosign (vaste checksum, scripts/ci/cluster-tools.sh)
+        if: ${{ github.event_name != 'schedule' }}
+        run: bash scripts/ci/cluster-tools.sh "$RUNNER_TEMP/bin" cosign
+      - name: Handtekening van SeaweedFS controleren
+        if: ${{ github.event_name != 'schedule' }}
+        run: bash scripts/ci/images-van-anderen-handtekening.sh
       - name: Images van anderen scannen
         id: scan
         run: bash scripts/ci/images-van-anderen.sh

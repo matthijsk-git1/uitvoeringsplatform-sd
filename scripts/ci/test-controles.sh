@@ -227,6 +227,8 @@ geval "een manifest in base/basis" ok "images-van-anderen-nodig: ja: infra/k8s/b
 geval "de uitzonderingen" ok "ja: scripts/ci/trivy/uitzonderingen-images.yaml" nodig 'scripts/ci/trivy/uitzonderingen-images.yaml\n'
 geval "de scan zelf" ok "ja: scripts/ci/images-van-anderen.sh" nodig 'scripts/ci/images-van-anderen.sh\n'
 geval "de workflow" ok "ja: .github/workflows/images-van-anderen.yml" nodig '.github/workflows/images-van-anderen.yml\n'
+geval "de handtekening" ok "ja: scripts/ci/images-van-anderen-handtekening.sh" nodig 'scripts/ci/images-van-anderen-handtekening.sh\n'
+geval "cosign uit cluster-tools.sh" ok "ja: scripts/ci/cluster-tools.sh" nodig 'scripts/ci/cluster-tools.sh\n'
 geval "andere paden" ok "images-van-anderen-nodig: nee" nodig 'apps/api/x.ts\ninfra/k8s/base/platform/api.yaml\ninfra/compose/ander.yml\n'
 geval "andere paden: precies nee op stdout" ok "nee" nodig_kort 'apps/api/x.ts\n'
 geval "lege invoer: bij twijfel ja" ok "images-van-anderen-nodig: ja: geen enkel pad" nodig ''

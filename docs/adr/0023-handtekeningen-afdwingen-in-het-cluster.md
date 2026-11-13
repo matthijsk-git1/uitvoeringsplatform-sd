@@ -285,7 +285,39 @@ Het beleid dekt meer dan de opsomming in het besluit (#157, punt 3):
   "niets naar buiten". ADR-0030 besloot dit (punt 4 bij "Uitkomst van de proef": "de handtekening
   controleert het script dat het image binnenhaalt").
 - [Q] ADR-0030 zegt niets over CI. De job `cluster` (`scripts/ci/cluster.sh`) draait `cluster:op`,
-  dus ook CI doet deze controle tegen de publieke Sigstore. Is dat zo bedoeld?
+  dus ook CI doet deze controle tegen de publieke Sigstore. Is dat zo bedoeld? _Beantwoord in de
+  aanvulling van 2026-11-13._
+
+## Aanvulling (2026-11-13, de handtekening van SeaweedFS bij een nieuw image)
+
+Antwoord op de [Q] van 2026-11-12 (#157, punt 3). Besluit van de eigenaar (Matthijs, 2026-11-13):
+
+- [F] **Ja, de controle tegen de publieke Sigstore blijft, bewust.** Er gaan geen gegevens van ons
+  naar buiten, alleen de naam van het image. Maar ze hoort bij het moment dat het image verandert,
+  niet bij elke opbouw van het cluster.
+- [F] **Waar**: in de workflow `images-van-anderen` (ADR-0022, aanvulling 2026-11-12), in de job
+  `scan`, op een pull request die een image van anderen raakt, en met de hand. Een Dependabot-bump
+  van SeaweedFS met een handtekening die niet klopt, wordt daar rood. Niet in de dagelijkse run: de
+  digest ligt vast, en een storing bij Sigstore hoort het dagelijkse issue niet tegen te houden.
+- [F] **Hoe**: `scripts/ci/images-van-anderen-handtekening.sh`. Het leest het image uit
+  `infra/k8s/base/basis` (dezelfde lijst als de scan) en draait `cosign verify` met precies de
+  identiteit van de release-workflow van `seaweedfs/seaweedfs` op de tag uit het manifest, en de
+  uitgever van GitHub Actions. Geen regexp. Een image zonder tag of digest, met `latest` of met
+  vreemde tekens in de tag weigert het zonder cosign. cosign v3.1.3 komt uit
+  `scripts/ci/cluster-tools.sh` (`cluster-tools.sh MAP cosign`), met dezelfde checksum; geen nieuw
+  gereedschap of nieuwe action. Een storing bij Sigstore telt als niet bevestigd: dan geen groen.
+- [F] **`cluster:op` vertrouwt de digest.** Het controleert de handtekening niet meer standaard, ook
+  niet in de job `cluster`. De policy-controller laat het image toe op die digest, zoals postgres,
+  Keycloak en Mailpit. Wie het toch bij de opbouw wil: `CONTROLEER_SEAWEEDFS=ja pnpm cluster:op`
+  (een verbinding naar buiten). Daarmee geldt "niets naar buiten" weer voor de hele opbouw.
+- [F] **Getoetst** in `pnpm controle`: `scripts/ci/test-images-van-anderen-handtekening.sh` (een
+  nep-cosign; een andere repository, workflow, tag, branch, uitgever of digest, en een storing,
+  worden geweigerd; LES-0007) en `scripts/ci/test-cluster-op.sh` (standaard geen `cosign verify` in
+  `op.sh`; met de vlag stopt een weigering de uitrol). Of de workflow zelf werkt, toetst alleen
+  GitHub.
+- [A] De ruil: een image dat buiten een pull request om in `base/basis` komt (een push rechtstreeks
+  op `main`), krijgt geen controle van de handtekening. Dat verwachten we niet: wijzigingen op `main`
+  lopen via een pull request met verplichte checks.
 
 ## Gevolgen
 

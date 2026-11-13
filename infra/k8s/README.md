@@ -82,9 +82,10 @@ doorstaat:
 - **Eigen images** (`localhost:5001/uitvoeringsplatform/*`): een CycloneDX-attestatie van de
   bouwidentiteit, keyless, met een tijdstempel van onze TSA. De policy-controller controleert in
   het nieuwe formaat alleen attestaties, geen gewone handtekeningen.
-- **Keycloak, postgres, de objectopslag en Mailpit**: alleen op de digest uit de manifests. Van de objectopslag
-  controleert `cluster:op` daarnaast de handtekening van de release-workflow van SeaweedFS (publieke
-  Sigstore), vóór de uitrol.
+- **Keycloak, postgres, de objectopslag en Mailpit**: alleen op de digest uit de manifests. De handtekening van
+  de release-workflow van SeaweedFS (publieke Sigstore) controleert de workflow `images-van-anderen` op
+  de pull request die het image wijzigt; `cluster:op` vertrouwt de digest. Met `CONTROLEER_SEAWEEDFS=ja`
+  doet `cluster:op` de controle toch, vóór de uitrol (ADR-0023, aanvulling 2026-11-13).
 - **Al het andere** wordt geweigerd, ook als de controller niet draait (`failurePolicy: Fail`).
 
 `cluster:op` zet de CA van Fulcio, de keten van de TSA en de digests in de ConfigMap

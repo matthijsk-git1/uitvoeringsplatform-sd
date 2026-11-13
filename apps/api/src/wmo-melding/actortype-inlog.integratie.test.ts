@@ -70,7 +70,8 @@ describe('actortype inlog in de database (ADR-0025, migratie 0019)', () => {
         actor: inwoner.id,
         actortype: 'inlog',
         handeling: 'raadplegen',
-        objecttype: 'persoon',
+        // Het object is de inlog, niet een persoon (besluit van de eigenaar, 2026-11-13; ADR-0025).
+        objecttype: 'inlog',
         object_id: inwoner.id,
         doel: 'melden',
       },

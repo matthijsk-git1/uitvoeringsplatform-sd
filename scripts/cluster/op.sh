@@ -2,9 +2,18 @@
 # Bouwt het lokale cluster van niets tot een werkend platform (ADR-0021, ADR-0022):
 #   kind-cluster met een lokale registry, images bouwen, SBOM en scannen, wegwerpsecrets en
 #   certificaten, Flux vanaf een OCI-artefact van infra/ in twee delen, en een rooktest die via
-#   de werkplek inlogt en de werkvoorraad ophaalt, en via het portaal (ADR-0026) de eigen meldingen. Eerst het fundament met Keycloak; dan
-#   ondertekent het script de images keyless, met een eigen Fulcio en TSA en een token van de
-#   realm bouw (ADR-0023), en pas daarna rolt Flux de apps uit.
+#   de werkplek inlogt en de werkvoorraad ophaalt, en via het portaal (ADR-0026) de eigen meldingen.
+# De volgorde (ADR-0021, aanvulling 2026-11-13):
+#   1. Images bouwen, SBOM en scan lopen op de achtergrond, met de uitvoer in $STAAT/bouwen.log.
+#      Daarvoor is geen cluster nodig.
+#   2. Intussen op de voorgrond: registry en kind, certificaten, Sigstore-CA, CoreDNS, secrets,
+#      Flux, het OCI-artefact, de handtekening van de objectopslag en het fundament met Keycloak.
+#   3. Dan wacht het script op het bouwen, toont de log in één blok en pusht de images. Faalt het
+#      bouwen, dan stopt het script met die log, ook al eerder, bij het begin van een stap.
+#   4. Dan ondertekent het script de images keyless, met een eigen Fulcio en TSA en een token van
+#      de realm bouw (ADR-0023), en pas daarna rolt Flux de apps uit.
+# Stopt het script om een andere reden, dan stopt het ook het bouwen (trap). Getest zonder cluster
+# in scripts/ci/test-cluster-op.sh.
 # Alleen het lokale kind-cluster: elke kubectl en flux krijgt de context kind-uitvoeringsplatform
 # mee, en die moet naar 127.0.0.1 wijzen (CLAUDE.md).
 #
@@ -22,7 +31,54 @@ begin=$(date +%s)
 REGISTRY=localhost:5001
 DOELTIJD=900
 
-stap() { echo; echo "== $1 ($(($(date +%s) - begin))s)"; }
+# Images bouwen, SBOM en scan op de achtergrond (scripts/ci/images.sh), in een eigen procesgroep
+# (set -m), zodat bouwen_stoppen ook docker en Trivy stopt. Bash 3.2 op macOS kent geen wait -n; het
+# bouwen schrijft daarom zelf zijn exitcode in $STAAT/bouwen.status, en de uitvoer in bouwen.log.
+bouw_pid=
+bouwen_starten() {
+  set -m
+  (
+    bouw_begin=$(date +%s)
+    if IMAGE_PREFIX="$REGISTRY/uitvoeringsplatform" IMAGE_TAG="$tag" SBOM_MAP="$STAAT/sbom" \
+      bash scripts/ci/images.sh </dev/null >"$STAAT/bouwen.log" 2>&1; then
+      code=0
+    else
+      code=$?
+    fi
+    echo "(klaar na $(($(date +%s) - bouw_begin))s, exitcode $code)" >>"$STAAT/bouwen.log"
+    echo "$code" >"$STAAT/bouwen.status.nieuw"
+    mv "$STAAT/bouwen.status.nieuw" "$STAAT/bouwen.status"
+  ) &
+  bouw_pid=$!
+  set +m
+}
+bouwen_stoppen() { # de hele procesgroep, als het bouwen nog loopt
+  if [ -n "$bouw_pid" ]; then
+    kill -TERM -- "-$bouw_pid" 2>/dev/null || true
+    wait "$bouw_pid" 2>/dev/null || true
+    bouw_pid=
+  fi
+}
+bouwen_afwachten() { # wacht op het bouwen, toont de log in één blok, en stopt als het mislukte
+  local code
+  wait "$bouw_pid" 2>/dev/null || true
+  bouw_pid=
+  code=$(cat "$STAAT/bouwen.status" 2>/dev/null || echo onbekend)
+  echo; echo "== Uitvoer van images bouwen, SBOM en scan ($STAAT/bouwen.log)"
+  cat "$STAAT/bouwen.log"
+  [ "$code" = 0 ] || fout "images bouwen, SBOM of scan mislukt (exitcode $code); de log staat hierboven"
+}
+trap bouwen_stoppen EXIT
+trap 'exit 130' INT
+trap 'exit 143' TERM
+
+stap() {
+  # Faalde het bouwen al, dan nu stoppen, met de log; niet pas als de images nodig zijn.
+  if [ -n "$bouw_pid" ] && [ -s "$STAAT/bouwen.status" ] && [ "$(cat "$STAAT/bouwen.status")" != 0 ]; then
+    bouwen_afwachten
+  fi
+  echo; echo "== $1 ($(($(date +%s) - begin))s)"
+}
 hoofdletters() { echo "$1" | tr '[:lower:]' '[:upper:]'; }
 geheim() { openssl rand -hex 24; }
 sigstore_compose() {
@@ -49,6 +105,11 @@ done
 rm -rf "$STAAT"
 mkdir -p "$STAAT/tls" "$STAAT/sbom" "$SIGSTORE"
 chmod 700 "$STAAT"
+
+stap "Images bouwen, SBOM en scan op de achtergrond (ADR-0022)"
+tag="lokaal-$(git rev-parse --short HEAD)-$(date +%Y%m%d%H%M%S)"
+bouwen_starten
+echo "ok: $tag, de log in $STAAT/bouwen.log"
 
 stap "Registry en kind-cluster"
 docker compose -f infra/kind/registry/compose.yml up -d --wait --quiet-pull
@@ -132,22 +193,6 @@ jq -n --arg van "$(date -u +%Y-%m-%dT%H:%M:%SZ)" '{
     tsaUrls: [{url: "http://127.0.0.1:3004/api/v1/timestamp", majorApiVersion: 1, validFor: {start: $van}, operator: "lokaal"}],
     rekorTlogConfig: {selector: "ANY"}, tsaConfig: {selector: "ANY"}}' >"$SIGSTORE/signing-config.json"
 echo "ok: CA voor Fulcio, sleutel en keten voor de TSA, trusted root en signing-config"
-
-stap "Images bouwen, SBOM en scan (ADR-0022)"
-tag="lokaal-$(git rev-parse --short HEAD)-$(date +%Y%m%d%H%M%S)"
-IMAGE_PREFIX="$REGISTRY/uitvoeringsplatform" IMAGE_TAG="$tag" SBOM_MAP="$STAAT/sbom" \
-  bash scripts/ci/images.sh
-
-stap "Images pushen"
-# Per app de digest in digest_<app> (bash 3.2 op macOS kent geen associatieve arrays).
-for app in api bff werkplek portaal; do
-  image="$REGISTRY/uitvoeringsplatform/$app"
-  docker push --quiet "$image:$tag" >/dev/null
-  d=$(docker buildx imagetools inspect "$image:$tag" --format '{{json .Manifest}}' | jq -r .digest)
-  [[ "$d" == sha256:* ]] || fout "geen digest voor $image:$tag"
-  printf -v "digest_$app" '%s' "$d"
-  echo "ok: $image@$d"
-done
 
 stap "CoreDNS: keycloak.localhost wijst in het cluster naar de Service keycloak"
 k -n kube-system get configmap coredns -o json |
@@ -260,6 +305,20 @@ curl -sSf -o /dev/null --cacert "$STAAT/tls/ca.crt" --connect-timeout 5 --max-ti
   --retry 30 --retry-all-errors --retry-delay 2 \
   "$KEYCLOAK/realms/master/.well-known/openid-configuration" || fout "Keycloak niet bereikbaar op $KEYCLOAK"
 echo "ok: keycloak op $KEYCLOAK"
+
+stap "Wachten op images bouwen, SBOM en scan (op de achtergrond sinds het begin)"
+bouwen_afwachten
+
+stap "Images pushen"
+# Per app de digest in digest_<app> (bash 3.2 op macOS kent geen associatieve arrays).
+for app in api bff werkplek portaal; do
+  image="$REGISTRY/uitvoeringsplatform/$app"
+  docker push --quiet "$image:$tag" >/dev/null
+  d=$(docker buildx imagetools inspect "$image:$tag" --format '{{json .Manifest}}' | jq -r .digest)
+  [[ "$d" == sha256:* ]] || fout "geen digest voor $image:$tag"
+  printf -v "digest_$app" '%s' "$d"
+  echo "ok: $image@$d"
+done
 
 stap "Keycloak: secrets van de clients werkplek en portaal en wachtwoorden van de testgebruikers"
 beheertoken=$(keycloak_beheertoken "$keycloak_beheerder" "$keycloak_wachtwoord")

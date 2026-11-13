@@ -29,6 +29,13 @@ export function pasInstellingenToe(
   // Het adres van de afzender (de inloglimiet, D1): achter n vertrouwde proxy's het n-de adres van
   // achteren in X-Forwarded-For. Wat de afzender er zelf vóór zet, telt zo niet mee.
   if (vertrouwdeProxyHops > 0) express.set('trust proxy', vertrouwdeProxyHops);
+  // Geen antwoord in een cache (dreigingsmodel verslag I5, VS1): niet wie je bent (/auth/ik), niet een redirect
+  // met een cookie, en niet /api/*. Als eerste, dus ook op elke weigering van de BFF zelf (401, 403, 404, 413,
+  // 502, 504). Op /api/* geeft de proxy daarna de Cache-Control van de API door, als die er een zet.
+  app.use((_verzoek: unknown, antwoord: { setHeader(naam: string, waarde: string): unknown }, verder: () => void) => {
+    antwoord.setHeader('Cache-Control', 'no-store');
+    verder();
+  });
   // Alleen de grote route van deze app mag een grote body hebben; elders blijft 100 kB. nginx laat op beide
   // paden 7 MB toe; de grens per app bewaakt de BFF. Vóór het lezen dezelfde controles als daarna de guard
   // (403) en de proxy (401), in die volgorde: wie niet mag, laat de BFF geen 7 MB lezen (DOC4).

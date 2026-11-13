@@ -434,6 +434,36 @@ describe('routes van het portaal (ADR-0025)', () => {
     expect((await get('/portaal/meldingen/M-1/verslag')).status).toBe(401);
   });
 
+  // Niets met persoonsgegevens in een cache, ook niet op een gedeelde computer (dreigingsmodel verslag I5, VS1).
+  // Ook een foutantwoord: ook dat zegt iets over een melding.
+  it('Cache-Control: no-store op het verslag, op een foutantwoord en op een document (I5, VS1)', async () => {
+    const token = await inwonerToken();
+    const antwoorden = {
+      verslag: await get('/portaal/meldingen/M-1/verslag', token),
+      mijnGegevens: await get('/portaal/mijn-gegevens', token),
+      document: await get('/portaal/meldingen/M-1/documenten/DOC-1', token),
+      nietGevonden: await get('/portaal/meldingen/M-9/verslag', token),
+      ongeldig: await get('/portaal/meldingen/M_1%27/verslag', token),
+      zonderToken: await get('/portaal/meldingen/M-1/verslag'),
+      onverwerkbaar: await vraagCorrectie('M-1', JSON.stringify({ tekst: '' }), token),
+      kapotteJson: await post('{kapot', token),
+    };
+
+    expect(Object.fromEntries(Object.entries(antwoorden).map(([naam, a]) => [naam, a.status]))).toEqual({
+      verslag: 200,
+      mijnGegevens: 200,
+      document: 200,
+      nietGevonden: 404,
+      ongeldig: 400,
+      zonderToken: 401,
+      onverwerkbaar: 422,
+      kapotteJson: 400,
+    });
+    for (const [naam, a] of Object.entries(antwoorden)) {
+      expect([naam, a.headers.get('cache-control')]).toEqual([naam, 'no-store']);
+    }
+  });
+
   it('GET /portaal/meldingen: 200 met de eigen meldingen; gemeente en BSN uit het token', async () => {
     const antwoord = await get('/portaal/meldingen', await inwonerToken('heuvelstad'));
 

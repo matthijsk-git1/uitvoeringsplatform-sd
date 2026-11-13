@@ -71,6 +71,12 @@ node scripts/ci/controleer-curl.mjs
 stap "Contextcontrole van de clusterscripts (LES-0007)" "Clusterscripts gaan alleen naar het lokale kind-cluster"
 bash scripts/ci/test-contextcontrole.sh
 
+stap "NetworkPolicy-controles van het cluster (LES-0007)" "Open waar dicht moet, of een mislukte exec, laat de controle falen; tegelijk per pod, in vaste volgorde"
+bash scripts/ci/test-netwerkcontroles.sh
+
+stap "Volgorde van cluster:op (ADR-0021)" "Bouwen tegelijk met het cluster; een bouwfout laat op.sh falen; pushen pas na het bouwen; geen weesproces"
+bash scripts/ci/test-cluster-op.sh
+
 stap "Wanneer de job cluster draait (ADR-0021)" "Elk pad dat het cluster raakt, en elke twijfel, zet de job cluster aan"
 bash scripts/ci/test-cluster-nodig.sh
 

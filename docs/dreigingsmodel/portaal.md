@@ -59,3 +59,4 @@ Labels: [F] feit (staat in de code of is getest), [P] voorstel, [A] aanname, [Q]
 
 - De echte DigiD en BRP: beide gesimuleerd (ADR-0025).
 - De schermen van het portaal: die volgen met een eigen plan.
+- Het verslag lezen, reageren en een correctie vragen (R-014, R-015, R-017): `verslag.md`.

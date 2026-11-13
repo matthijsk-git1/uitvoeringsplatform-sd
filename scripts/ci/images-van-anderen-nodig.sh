@@ -14,8 +14,10 @@ relevant() { # pad
     # Waar de images van anderen staan; controleer-k8s-images.mjs houdt ze gelijk.
     infra/compose/docker-compose.yml) return 0 ;;
     infra/k8s/base/basis/*) return 0 ;;
-    # De scan zelf: lijst, uitslag, uitzonderingen, Trivy en de workflow.
+    # De scan zelf: lijst, uitslag, uitzonderingen, Trivy, de handtekening en de workflow.
     scripts/ci/images-van-anderen*) return 0 ;;
+    # Waar cosign voor de handtekening vandaan komt.
+    scripts/ci/cluster-tools.sh) return 0 ;;
     scripts/ci/issue-images-van-anderen.sh) return 0 ;;
     scripts/ci/controleer-uitzonderingen-images.mjs) return 0 ;;
     scripts/ci/trivy/*) return 0 ;;

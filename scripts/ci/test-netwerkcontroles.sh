@@ -124,7 +124,10 @@ draai() { # vertraging in seconden; schrijft de uitvoer naar $map/uit
     netwerkcontroles
     echo "fouten: $fouten"
   ) >"$map/uit" 2>&1 || echo "(afgebroken met exitcode $?)" >>"$map/uit"
-  duur_ms=$(((${EPOCHREALTIME/./} - begin) / 1000))
+  # In twee stappen: Semgrep leest $((( niet (ADR-0017).
+  local eind=${EPOCHREALTIME/./}
+  duur_ms=$((eind - begin))
+  duur_ms=$((duur_ms / 1000))
 }
 geval() { # omschrijving, vertraging, aantal fouten, [wat, regel]; vergelijkt de uitvoer met verwachte_uitvoer
   local omschrijving=$1 vertraging=$2

@@ -12,8 +12,8 @@ import { meldAan, type TestGebruiker } from '../testhulp/keycloak.testhulp.js';
 // Correctie van het verslag tegen de echte Keycloak en database (job omgeving; R-017, ADR-0029). Het hele
 // pad: Sam vraagt een correctie, de taak ligt bij de consulent van de melding en gaat mee als de melding
 // naar een ander gaat, fatima verwerkt het verzoek tot versie 2, Sam vraagt nog een correctie, fatima neemt
-// die niet over en Sam ziet de uitleg; met de negatieve tests uit security.md. Elke run maakt een eigen
-// melding.
+// die niet over en Sam ziet de uitleg; met de negatieve tests uit security.md en een verzoek via een andere
+// melding (S3 in docs/dreigingsmodel/verslag.md). Elke run maakt eigen meldingen.
 
 const configuratie = leesConfiguratie(process.env);
 const beheer = leesBeheerConfiguratie(process.env);
@@ -48,7 +48,7 @@ const verslag = (a: string) => ({
 });
 
 /** Wijst de melding als beheerrol toe, zoals herverdelen of overdragen het doet (ADR-0027). */
-async function wijsToe(consulent: string): Promise<void> {
+async function wijsToe(consulent: string, id: string = melding): Promise<void> {
   const verbinding = configuratie.gemeenten.find((g) => g.gemeente === vlietdorp);
   if (!verbinding) throw new Error('Geen verbinding voor vlietdorp');
   const vd = maakPostgresDatabase(
@@ -65,7 +65,7 @@ async function wijsToe(consulent: string): Promise<void> {
     await vd
       .updateTable('melding')
       .set({ toegewezen_aan: sub(consulent) })
-      .where('id', '=', melding)
+      .where('id', '=', id)
       .execute();
   } finally {
     await vd.destroy();
@@ -324,6 +324,104 @@ describe('een andere gemeente (iris en lotte, Heuvelstad)', () => {
   });
 
   // Het verzoek van deze describe weer afgehandeld, zodat de melding niets open laat staan.
+  afterAll(async () => {
+    await vraag('POST', afhandelen(cv, 'niet-overnemen'), 'fatima', { uitleg: 'Synthetisch: opgeruimd.' });
+  });
+});
+
+describe('een verzoek via een andere melding (S3 in het dreigingsmodel, ADR-0020)', () => {
+  // Sam heeft twee meldingen, beide bij fatima en elk met een verstrekt verslag. Het verzoek hoort bij de
+  // eerste; via de tweede bestaat het niet. Zo zijn cliënt en toewijzing goed en toetst alleen dit de koppeling.
+  let andere = '';
+  let cv = '';
+  const tekst = 'Synthetisch: correctie bij de eerste melding.';
+  const viaAndere = (hoe: 'verwerken' | 'niet-overnemen') => `/meldingen/${andere}/verslag/correcties/${cv}/${hoe}`;
+  const auditOpAndere = () =>
+    databases
+      .voor(vlietdorp)
+      .selectFrom('audit')
+      .select(['actor', 'handeling', 'objecttype', 'object_id'])
+      .where('object_id', 'in', [andere, cv])
+      .orderBy('id')
+      .execute();
+  const afhandelingen = () =>
+    databases
+      .voor(vlietdorp)
+      .selectFrom('correctieafhandeling')
+      .select('correctieverzoek')
+      .where('correctieverzoek', '=', cv)
+      .execute();
+
+  beforeAll(async () => {
+    const gemeld = await vraag('POST', '/portaal/meldingen', 'sam', {
+      hulpvraag: 'Synthetische hulpvraag voor een tweede melding',
+      melding: { voor: 'zichzelf' },
+      instemmingPortaal: true,
+    });
+    expect(gemeld.status).toBe(201);
+    andere = ((await gemeld.json()) as { id: string }).id;
+    await wijsToe('fatima', andere);
+    expect((await vraag('PUT', `/meldingen/${andere}/verslag`, 'fatima', verslag('woont alleen'))).status).toBe(200);
+    expect((await vraag('POST', `/meldingen/${andere}/verslag/verstrekken`, 'fatima')).status).toBe(200);
+
+    const gevraagd = await vraag('POST', correcties(), 'sam', { tekst });
+    expect(gevraagd.status).toBe(201);
+    cv = ((await gevraagd.json()) as { correctieverzoek: string }).correctieverzoek;
+  });
+
+  it('Sam ziet het verzoek niet via de andere melding: 404 zonder gegevens, raadplegen geweigerd op die melding', async () => {
+    const antwoord = await vraag('GET', `/portaal/meldingen/${andere}/verslag/correcties/${cv}`, 'sam');
+
+    expect(antwoord.status).toBe(404);
+    expect(await antwoord.text()).not.toContain('eerste melding');
+    // De actor van een inwoner is de persoon of de inlog (actorVanInwoner), niet het account.
+    expect((await auditOpAndere()).map((r) => [r.handeling, r.objecttype, r.object_id])).toContainEqual([
+      'raadplegen geweigerd',
+      'melding',
+      andere,
+    ]);
+  });
+
+  it('fatima verwerkt het verzoek niet via de andere melding: 404, corrigeren geweigerd; geen nieuwe versie', async () => {
+    const antwoord = await vraag('POST', viaAndere('verwerken'), 'fatima', verslag('woont samen via de andere'));
+
+    expect(antwoord.status).toBe(404);
+    expect(await antwoord.text()).not.toContain('eerste melding');
+    expect((await auditOpAndere()).map((r) => [r.actor, r.handeling, r.objecttype, r.object_id])).toContainEqual([
+      sub('fatima'),
+      'corrigeren geweigerd',
+      'melding',
+      andere,
+    ]);
+    expect(await afhandelingen()).toEqual([]);
+    const versies = await databases
+      .voor(vlietdorp)
+      .selectFrom('verslagversie')
+      .innerJoin('verslag', 'verslag.id', 'verslagversie.verslag')
+      .select('verslagversie.versie')
+      .where('verslag.melding', '=', andere)
+      .execute();
+    expect(versies.map((v) => v.versie)).toEqual([1]);
+  });
+
+  it('fatima neemt het verzoek niet over via de andere melding: 404, geweigerd; het verzoek blijft open', async () => {
+    const antwoord = await vraag('POST', viaAndere('niet-overnemen'), 'fatima', {
+      uitleg: 'Synthetisch: via de andere.',
+    });
+
+    expect(antwoord.status).toBe(404);
+    expect((await auditOpAndere()).map((r) => [r.actor, r.handeling, r.objecttype, r.object_id])).toContainEqual([
+      sub('fatima'),
+      'correctie afhandelen geweigerd',
+      'melding',
+      andere,
+    ]);
+    expect(await afhandelingen()).toEqual([]);
+    const bijSam = await vraag('GET', `${correcties()}/${cv}`, 'sam');
+    expect(await bijSam.json()).toMatchObject({ id: cv, status: 'open' });
+  });
+
+  // Het verzoek weer afgehandeld via de eigen melding, zodat niets open blijft staan.
   afterAll(async () => {
     await vraag('POST', afhandelen(cv, 'niet-overnemen'), 'fatima', { uitleg: 'Synthetisch: opgeruimd.' });
   });

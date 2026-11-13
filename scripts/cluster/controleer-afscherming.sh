@@ -255,6 +255,8 @@ verwacht "objectopslag op een andere digest" geweigerd \
   "$(toegang proef-objectopslag "chrislusf/seaweedfs@sha256:$(printf 'a%.0s' $(seq 1 64))")"
 verwacht "Mailpit op een andere digest" geweigerd \
   "$(toegang proef-mailpit "axllent/mailpit@sha256:$(printf 'a%.0s' $(seq 1 64))")"
+verwacht "Keycloak op een andere digest" geweigerd \
+  "$(toegang proef-keycloak "quay.io/keycloak/keycloak@sha256:$(printf 'a%.0s' $(seq 1 64))")"
 
 echo
 if [ "$fouten" -gt 0 ]; then echo "$fouten controle(s) mislukt."; exit 1; fi

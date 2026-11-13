@@ -119,7 +119,8 @@ Hoe het besluit is uitgevoerd (PR #56 t/m #64), met wat gemeten of anders gelope
   compose-bestand voor Dependabot; het node-image van kind op digest in
   `infra/kind/cluster.yaml`.
 - [F] De CI-job `cluster` bouwt het cluster bij elke PR echt op, met rooktest en hersteloefening
-  (LES-0003, LES-0005).
+  (LES-0003, LES-0005). Ingehaald: op een PR niet meer bij elke PR, zie de aanvulling van
+  2026-11-12.
 - [F] (2026-10-19) De job `cluster` draait ook de specificaties via de browser en axe tegen het
   cluster (`pnpm cluster:specificaties`, review week 4 punt A): de werkplek achter nginx met de
   echte headers, https, de NetworkPolicies en Keycloak via TLS. De testgegevens gaan via
@@ -146,6 +147,39 @@ Hoe het besluit is uitgevoerd (PR #56 t/m #64), met wat gemeten of anders gelope
   images keyless heeft ondertekend en gecontroleerd; daarvoor is een token van Keycloak nodig.
   `infra/k8s/base` en `overlays/lokaal` zijn daarvoor gesplitst in `basis` en `platform`; de
   gerenderde manifests zijn gelijk gebleven (24 documenten).
+
+## Aanvulling (2026-11-12, de job `cluster` op een PR alleen als het ertoe doet)
+
+Akkoord van Matthijs op het plan, 2026-11-12.
+
+- [F] De job `cluster` duurt ongeveer 11 minuten (run 43232894824). Elke PR wachtte daarop, ook
+  een PR die alleen documenten of de domeinlaag raakt.
+- [F] Op een PR draait `cluster` nu alleen als `scripts/ci/cluster-nodig.sh` `ja` zegt, of met het
+  label `cluster`. De job `wijzigingen` zet daarvoor `git diff --name-only --no-renames` tussen
+  de basis en de kop van de PR door dat script. Het script noemt de paden, elk met de reden:
+  `infra/`, `scripts/cluster/`, `scripts/ci/cluster*.sh`, `apps/bff/`, de migraties, de pools en
+  TLS naar postgres (`apps/api/src/gemeente/`), de adapters van de objectopslag en van SMTP, de
+  kennisgever, `apps/api/src/main.ts`, `pnpm-lock.yaml`, `.github/workflows/` en de browserdriver.
+  Bij twijfel zegt het `ja`: lege invoer, een regel die geen gewoon pad is, of een leesfout. Faalt
+  de diff, dan ook `ja`. Getest in `scripts/ci/test-cluster-nodig.sh` (in `pnpm controle`).
+- [F] Op `main` (push), in de schedule en bij `workflow_dispatch` draait `cluster` altijd
+  volledig.
+- [F] `cluster` heeft `needs: wijzigingen` en een `if` met `!cancelled()`. Zonder die functie slaat
+  een gefaalde of overgeslagen `wijzigingen` de job `cluster` over, en een overgeslagen job telt als
+  geslaagd. Met de regel draait `cluster` juist als `wijzigingen` niet slaagt: bij twijfel draaien.
+  Niet `always()`: die geeft ook `true` in een afgebroken run, en dan start `cluster` voor niets.
+  Besluit van de eigenaar, 2026-11-12.
+- [A] Een overgeslagen job telt in GitHub als geslaagd, ook voor een verplichte check. Dat volgt
+  uit de documentatie van GitHub over overgeslagen jobs; niet hier gemeten.
+- De ruil: een fout die het filter mist, komt hooguit één merge later boven, in de run op `main`.
+  Daar draait `cluster` altijd. [P]
+- Een overgeslagen `cluster` is geen groen bewijs voor het cluster (LES-0003). Een groene PR
+  zonder `cluster` zegt alleen dat geen pad uit de lijst is geraakt. Twijfel je, zet dan het label
+  `cluster`. [P]
+- `labeled` staat in de typen van `pull_request`. Daardoor start elk label de hele workflow
+  opnieuw, ook de labels die Dependabot zet. Dat kost een run per label en is bewust geaccepteerd;
+  door de concurrency-regel breekt de nieuwe run de vorige af. [A] Het weghalen van het label
+  (`unlabeled`) start geen run; de volgende push draait dan weer zonder het label.
 
 ## Gevolgen
 

@@ -36,3 +36,4 @@ op basis van `0000-sjabloon.md`. Status: voorgesteld, besloten of vervangen.
 | [0029](0029-afleiden-in-plaats-van-bijwerken.md)        | Taken, reacties en correcties: afleiden in plaats van bijwerken                             | besloten |
 | [0030](0030-documenten-in-objectopslag.md)              | Documenten: inhoud in S3-compatibele objectopslag per gemeente                              | besloten |
 | [0031](0031-berichten-en-kennisgeving.md)               | Berichten in het portaal en de kennisgeving per e-mail                                      | besloten |
+| [0032](0032-contactmoment-op-rol-en-doel.md)            | Contactmoment: autorisatie op rol en doel, zonder toewijzing                                | besloten |

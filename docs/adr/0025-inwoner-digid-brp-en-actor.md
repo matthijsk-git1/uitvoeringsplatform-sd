@@ -229,3 +229,31 @@ is: wie de audit leest, zoekt dat ID tevergeefs in de tabel `persoon`.
 - Getest per use case in de unittests, in `apps/api/src/database/migratie-0019.integratie.test.ts` (vóór
   0019 geweigerd, erna aangenomen, bestaande regels precies gelijk) en in
   `apps/api/src/wmo-melding/actortype-inlog.integratie.test.ts` (de echte adapters als app-rol).
+
+## Aanvulling (2026-11-13): het objecttype `inlog`, als de inwoner zelf het object is
+
+Aanleiding: de aanvulling van 2026-11-12 gaf de actor het actortype `inlog`, maar bij de eigen gegevens
+(`eigen-gegevens-inzien.ts`) is de inwoner ook het object van de auditregel. Zonder persoon in de gemeente
+bleef dat objecttype `persoon`, met als object-ID het ID van de inlog. Het object zei dus "persoon", terwijl
+het ID een inlog was.
+
+- [F] Besluit van de eigenaar (2026-11-13): een nieuwe auditregel krijgt objecttype `inlog` als het
+  object-ID het interne ID van een inlog is. Met een persoon blijft het `persoon`, met het persoons-ID. Geen
+  persoon aanmaken bij de eerste raadpleging: dat is domeingedrag zonder bron.
+- [F] Geen migratie: `audit.objecttype` is `text not null` zonder check (migratie 0001), en in de code een
+  `string` (`AuditRegel` in `apps/api/src/audit/audittrail.ts`). Geen code of script zoekt in de audit op
+  objecttype `persoon`.
+- [F] Geen UPDATE of DELETE op de audit, ook niet om oudere regels recht te zetten (append-only,
+  `.claude/rules/security.md`, ADR-0012, LES-0009). Regels van vóór deze wijziging blijven gemengd: bij
+  objecttype `persoon` kan `object_id` het ID van een inlog zijn.
+- [P] Eén hulpfunctie naast `actorVanInwoner`: `inwonerAlsObject` in
+  `apps/api/src/wmo-melding/application/actor-van-inwoner.ts`. Met een persoon: `persoon` en het persoons-ID;
+  zonder: `inlog` en het ID van de inlog. Nooit het BSN. Alleen de eigen gegevens gebruiken hem: elders is
+  het object een melding, verslag, document, bericht, correctieverzoek of kennisgeving, en dat blijft zo.
+- [A] Een latere inzage in de audit voor een persoon moet beide objecttypes lezen: `persoon` met het
+  persoons-ID, en `inlog` (en bij oudere regels `persoon`) met het ID van de inlog die bij dat BSN hoorde.
+  Dat geldt ook voor de actor (aanvulling 2026-11-12).
+- [Q] Waar zo'n inzage het ID van de inlog bij een BSN vandaan haalt, is nog niet besloten; de audit noemt
+  het BSN niet.
+- Getest in `actor-van-inwoner.test.ts`, in de unittests van de eigen gegevens (`melden.test.ts`) en in
+  `apps/api/src/wmo-melding/actortype-inlog.integratie.test.ts` (de echte adapters als app-rol).

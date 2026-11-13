@@ -198,3 +198,34 @@ hield een token met die rol tegen.
 - [A] Krijgt een systeemactor ooit een eigen client in Keycloak (client credentials, zie optie 4), dan
   is een nieuw besluit nodig over hoe de API dat token herkent; deze weigering blijft dan voor tokens van
   gebruikers.
+
+## Aanvulling (2026-11-12): het actortype `inlog`, voor een inwoner zonder persoon
+
+Aanleiding: punt 6 van #133. Het besluit zegt: "Bij een persoon is `actor` het interne ID van de persoon."
+Maar is een inwoner (nog) geen persoon in de gemeente, dan is er geen persoons-ID. Zes use cases van het
+portaal schreven dan het interne ID van de inlog (`sub` uit het token) als actor, met actortype `persoon`.
+`eigen-gegevens-inzien.ts` noemde dat zelf een [Q]. Zo'n regel zegt `persoon`, terwijl `actor` geen persoon
+is: wie de audit leest, zoekt dat ID tevergeefs in de tabel `persoon`.
+
+- [F] Besluit van de eigenaar (2026-11-12): een nieuw actortype `inlog` voor een auditregel waarbij `actor`
+  het interne ID van de inlog is. Alleen voor nieuwe regels.
+- [F] Migratie 0019 maakt alleen de check `audit_actortype_geldig` wijder met `inlog`. Geen UPDATE of DELETE
+  op de audit, ook niet om oudere regels recht te zetten (append-only, `.claude/rules/security.md`, ADR-0012,
+  LES-0009). Down zet de check van migratie 0006 terug met `not valid`, zodat regels met `inlog` blijven
+  staan. Up slaagt ook als de check `inlog` al kent.
+- [F] Regels van vóór migratie 0019 zijn daarom gemengd: bij actortype `persoon` kan `actor` het ID van een
+  inlog zijn. Wie de audit van vóór 0019 leest, kan een ID dat niet in `persoon` staat als een inlog lezen.
+  Vanaf 0019 betekent `persoon` altijd het interne ID van een persoon.
+- [P] Eén hulpfunctie bepaalt actor en actortype samen: `actorVanInwoner` in
+  `apps/api/src/wmo-melding/application/actor-van-inwoner.ts`. Met een persoon: het persoons-ID en
+  `persoon`; zonder: het ID van de inlog en `inlog`. Nooit het BSN. Die gebruiken eigen gegevens, eigen zaak,
+  eigen verslag, reageren, berichten en `alsCliënt` (correctie vragen, documenten en het persoonlijk plan).
+  Ook als de persoon wel bestaat maar niet is opgezocht (de inwoner mag het doel niet), staat het ID van de
+  inlog er, en dus `inlog`: het actortype zegt wat voor ID in `actor` staat.
+- [P] `scripts/cluster/herstel.sh` zet na het terugzetten de check van vóór het herstel terug als de
+  back-up een andere had. Anders weigert postgres bij een back-up van vóór 0019 de auditregels met `inlog`
+  van na de back-up, en lukt het herstel niet. Migratie 0019 draait daarna nog eens. De hersteloefening
+  schrijft na de back-up een regel met `inlog` en controleert dat die blijft (LES-0010).
+- Getest per use case in de unittests, in `apps/api/src/database/migratie-0019.integratie.test.ts` (vóór
+  0019 geweigerd, erna aangenomen, bestaande regels precies gelijk) en in
+  `apps/api/src/wmo-melding/actortype-inlog.integratie.test.ts` (de echte adapters als app-rol).

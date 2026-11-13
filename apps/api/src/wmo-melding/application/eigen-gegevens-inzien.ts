@@ -1,6 +1,7 @@
 import type { Brp } from '../../personen/application/brp.js';
 import type { Doel } from '../domain/doel.js';
 import { toetsDoel } from '../domain/rol-doel.js';
+import { actorVanInwoner } from './actor-van-inwoner.js';
 import type { PortaalLezer } from './eigen-zaak-inzien.js';
 import { GeenInwoner, type Inwoner } from './melding-indienen.js';
 import type { AuditSchrijver } from './poorten.js';
@@ -49,14 +50,14 @@ export class EigenGegevensInzien {
     const gegevens = await this.brp.bevraag(gemeente, inwoner.bsn);
 
     // De BRP is bevraagd, dus altijd een auditregel, ook als ze niets kent.
-    // [Q] Zonder persoon in de gemeente is er geen persoons-ID; dan het interne ID van de inlog.
-    const wie = persoon ?? inwoner.id;
+    // Zonder persoon in de gemeente is er geen persoons-ID; dan de inlog, met actortype `inlog` (ADR-0025,
+    // aanvulling 2026-11-12). Het object is dan ook het interne ID van de inlog.
+    const wie = actorVanInwoner(inwoner, persoon);
     await this.audit.schrijf(gemeente, {
-      actor: wie,
-      actortype: 'persoon',
+      ...wie,
       handeling: 'raadplegen',
       objecttype: 'persoon',
-      objectId: wie,
+      objectId: wie.actor,
       doel: DOEL,
     });
     if (!gegevens) throw new GeenGegevensInDeBrp();

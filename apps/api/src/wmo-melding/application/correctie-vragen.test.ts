@@ -14,6 +14,8 @@ import { GeheugenVerslagopslag } from './geheugen-verslagopslag.testhulp.js';
 const vlietdorp = parseGemeente('vlietdorp', ['vlietdorp']);
 const SAM = { id: 'u-sam', gemeente: vlietdorp, rollen: ['inwoner'], bsn: parseBsn('111111111') };
 const NOOR = { id: 'u-noor', gemeente: vlietdorp, rollen: ['inwoner'], bsn: parseBsn('222222222') };
+/** Een inwoner die nog geen persoon is in de gemeente: de audit noemt de inlog (ADR-0025, aanvulling 2026-11-12). */
+const ONBEKEND = { id: 'u-onbekend', gemeente: vlietdorp, rollen: ['inwoner'], bsn: parseBsn('333333333') };
 
 const onderwerp = (letter: Onderwerp['letter']): Onderwerp => ({
   letter,
@@ -70,8 +72,18 @@ describe('correctie vragen: randgevallen (R-017)', () => {
     expect(statusVoorWeigering(weigering)).toBe(404);
     expect(opslag.correctieverzoeken).toEqual([]);
     expect(opslag.taken).toEqual([]);
-    expect(regels(opslag).map((r) => [r.actor, r.handeling, r.objecttype, r.objectId, r.doel])).toEqual([
-      ['P-2', 'correctie vragen geweigerd', 'verslag', 'V-1', 'eigen zaak volgen'],
+    expect(regels(opslag).map((r) => [r.actor, r.actortype, r.handeling, r.objecttype, r.objectId, r.doel])).toEqual([
+      ['P-2', 'persoon', 'correctie vragen geweigerd', 'verslag', 'V-1', 'eigen zaak volgen'],
+    ]);
+  });
+
+  it('een inwoner zonder persoon in de gemeente: 404, de auditregel noemt de inlog met actortype inlog', async () => {
+    const { opslag, vragen } = opzet();
+
+    expect(statusVoorWeigering(await fout(vragen.vragen(ONBEKEND, 'M-1', { tekst: 'Ik woon samen.' })))).toBe(404);
+    expect(opslag.correctieverzoeken).toEqual([]);
+    expect(regels(opslag).map((r) => [r.actor, r.actortype, r.handeling, r.objectId])).toEqual([
+      ['u-onbekend', 'inlog', 'correctie vragen geweigerd', 'V-1'],
     ]);
   });
 
@@ -131,8 +143,19 @@ describe('correctie inzien en het verslag in het portaal (R-017)', () => {
     opslag.audit = [];
 
     expect(statusVoorWeigering(await fout(inzien.inzien(NOOR, 'M-1', 'CV-1')))).toBe(404);
-    expect(regels(opslag).map((r) => [r.actor, r.handeling, r.objecttype, r.objectId])).toEqual([
-      ['P-2', 'raadplegen geweigerd', 'correctieverzoek', 'CV-1'],
+    expect(regels(opslag).map((r) => [r.actor, r.actortype, r.handeling, r.objecttype, r.objectId])).toEqual([
+      ['P-2', 'persoon', 'raadplegen geweigerd', 'correctieverzoek', 'CV-1'],
+    ]);
+  });
+
+  it('een inwoner zonder persoon in de gemeente: 404, de auditregel noemt de inlog met actortype inlog', async () => {
+    const { opslag, vragen, inzien } = opzet();
+    await vragen.vragen(SAM, 'M-1', { tekst: 'Ik woon samen.' });
+    opslag.audit = [];
+
+    expect(statusVoorWeigering(await fout(inzien.inzien(ONBEKEND, 'M-1', 'CV-1')))).toBe(404);
+    expect(regels(opslag).map((r) => [r.actor, r.actortype, r.handeling, r.objectId])).toEqual([
+      ['u-onbekend', 'inlog', 'raadplegen geweigerd', 'CV-1'],
     ]);
   });
 

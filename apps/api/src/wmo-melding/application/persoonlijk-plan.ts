@@ -1,6 +1,7 @@
 import type { AuditRegel } from '../../audit/audittrail.js';
 import type { Doel } from '../domain/doel.js';
 import { toetsInhoud } from '../domain/document.js';
+import type { ActorVanInwoner } from './actor-van-inwoner.js';
 import { alsCliënt } from './correctie-vragen.js';
 import type { Documenttransacties, Inhoudsopslag } from './documentopslag.js';
 import type { PortaalLezer } from './eigen-zaak-inzien.js';
@@ -29,9 +30,8 @@ export interface PlanOntvangen {
 
 type Uitkomst<T> = { readonly gelukt: T } | { readonly weigering: Error };
 
-const regel = (actor: string, handeling: string, objecttype: string, objectId: string): AuditRegel => ({
-  actor,
-  actortype: 'persoon',
+const regel = (wie: ActorVanInwoner, handeling: string, objecttype: string, objectId: string): AuditRegel => ({
+  ...wie,
   handeling,
   objecttype,
   objectId,
@@ -50,12 +50,12 @@ export class PersoonlijkPlanIndienen {
 
   async indienen(inwoner: Inwoner, melding: string, inhoud: Uint8Array): Promise<PlanOntvangen> {
     const tijdstip = this.nu();
-    const { persoon, actor } = await alsCliënt(this.portaal, inwoner, melding, DOEL);
+    const { persoon, wie } = await alsCliënt(this.portaal, inwoner, melding, DOEL);
     const uitkomst = await this.transacties.binnen(
       inwoner.gemeente,
       async (opslag): Promise<Uitkomst<PlanOntvangen>> => {
         const weiger = async (weigering: Error): Promise<Uitkomst<PlanOntvangen>> => {
-          await opslag.schrijfAudit(regel(actor, 'toevoegen geweigerd', 'melding', melding));
+          await opslag.schrijfAudit(regel(wie, 'toevoegen geweigerd', 'melding', melding));
           return { weigering };
         };
         if (persoon === undefined) return weiger(new MeldingNietGevonden());
@@ -79,7 +79,7 @@ export class PersoonlijkPlanIndienen {
           toegevoegdDoor: persoon,
           toegevoegdOp: tijdstip,
         });
-        await opslag.schrijfAudit(regel(actor, 'toevoegen', 'document', id));
+        await opslag.schrijfAudit(regel(wie, 'toevoegen', 'document', id));
         return { gelukt: { melding, document: id, ontvangenOp: tijdstip } };
       },
     );

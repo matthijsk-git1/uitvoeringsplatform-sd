@@ -26,9 +26,11 @@ async function nepApi(
 ) {
   const ontvangen: Ontvangen[] = [];
   const server: Server = createServer((verzoek, res) => {
-    let lichaam = '';
-    verzoek.on('data', (deel: Buffer) => (lichaam += deel.toString()));
+    // Eerst de bytes, dan de tekst: een teken van meer bytes kan over twee stukken vallen.
+    const delen: Buffer[] = [];
+    verzoek.on('data', (deel: Buffer) => delen.push(deel));
     verzoek.on('end', () => {
+      const lichaam = Buffer.concat(delen).toString('utf8');
       const o = { methode: verzoek.method ?? '', pad: verzoek.url ?? '', headers: verzoek.headers, lichaam };
       ontvangen.push(o);
       const { status, lichaam: uit, headers } = antwoord(o);

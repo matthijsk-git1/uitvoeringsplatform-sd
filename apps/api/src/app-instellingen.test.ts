@@ -1,5 +1,5 @@
 import 'reflect-metadata';
-import { Body, Controller, type INestApplication, Module, Post, Put } from '@nestjs/common';
+import { Body, Controller, HttpCode, type INestApplication, Module, Post, Put } from '@nestjs/common';
 import { Test } from '@nestjs/testing';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { pasInstellingenToe } from './app-instellingen.js';
@@ -14,6 +14,7 @@ class TestController {
   }
 
   @Post('meldingen/:id/verslag/correcties/:correctie/verwerken')
+  @HttpCode(200)
   verwerken(@Body() body: { onderwerpen: unknown[] }) {
     return { onderwerpen: body.onderwerpen.length };
   }

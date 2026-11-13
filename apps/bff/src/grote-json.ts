@@ -4,9 +4,13 @@
 // eerst of het verzoek mag (sessie en CSRF), leest dan pas de body zelf, met een grens, en zet `body`. De
 // standaard parser van Express (body-parser 2) slaat daarna een verzoek over waarvan de stroom al gelezen
 // is. Geen extra dependency. Een te grote body: 413; geen geldige JSON: 400. Het lezen is gelijk aan
-// apps/api/src/grote-json.ts; de API toetst geen sessie, want alleen de BFF's bereiken haar.
+// apps/api/src/grote-json.ts; de API toetst geen sessie, want alleen de BFF's bereiken haar. In de werkplek
+// gaan ook het verslag bijwerken en een correctie verwerken langs deze weg, tot 1 MB (VS4).
 
 export const GROTE_JSON_LIMIET = 7 * 1024 * 1024;
+
+/** Een vol concept van het verslag; de berekening staat bij dezelfde grens in apps/api/src/grote-json.ts (VS4). */
+export const VERSLAG_JSON_LIMIET = 1024 * 1024;
 
 interface Verzoek {
   readonly method: string;
@@ -30,10 +34,10 @@ interface Antwoord {
  */
 export type ToegangVoorDeBody = (verzoek: Verzoek) => Promise<void>;
 
-export function groteJsonOp(pad: RegExp, toegang: ToegangVoorDeBody, limiet = GROTE_JSON_LIMIET) {
+export function groteJsonOp(pad: RegExp, toegang: ToegangVoorDeBody, limiet = GROTE_JSON_LIMIET, methode = 'POST') {
   return (verzoek: Verzoek, antwoord: Antwoord, verder: (fout?: unknown) => void): void => {
     const soort = String(verzoek.headers['content-type'] ?? '').toLowerCase();
-    if (verzoek.method !== 'POST' || !pad.test(verzoek.path) || !soort.startsWith('application/json')) {
+    if (verzoek.method !== methode || !pad.test(verzoek.path) || !soort.startsWith('application/json')) {
       verder();
       return;
     }

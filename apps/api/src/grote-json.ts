@@ -4,8 +4,17 @@
 // `body`. De standaard parser van Express (body-parser 2) slaat daarna een verzoek over waarvan de stroom al
 // gelezen is. Geen extra dependency. Een te grote body: 413; geen geldige JSON: 400. De API laat beide routes
 // toe; alleen de twee BFF's bereiken haar (NetworkPolicy), en elke BFF laat er één toe, na sessie en CSRF.
+// Het verslag bijwerken en een correctie verwerken gaan langs dezelfde weg, met een grens van 1 MB (VS4).
 
 export const GROTE_JSON_LIMIET = 7 * 1024 * 1024;
+
+/**
+ * Het concept van het verslag bijwerken en een correctie verwerken (R-012, R-017; dreigingsmodel verslag D2,
+ * VS4). Zod laat per onderwerp 8 + 20.000 + 2.000 + 400 tekens toe; het domein hoogstens zeven onderwerpen.
+ * JSON schrijft een teken in hoogstens 6 bytes (\uXXXX). 7 x 22.408 x 6 = 941.136 bytes, plus de vorm: onder
+ * 1 MB. Dat is ook de standaard van nginx, dus daar hoeft niets bij.
+ */
+export const VERSLAG_JSON_LIMIET = 1024 * 1024;
 
 interface Verzoek {
   readonly method: string;
@@ -22,10 +31,10 @@ interface Antwoord {
   json(lichaam: unknown): unknown;
 }
 
-export function groteJsonOp(pad: RegExp, limiet = GROTE_JSON_LIMIET) {
+export function groteJsonOp(pad: RegExp, limiet = GROTE_JSON_LIMIET, methode = 'POST') {
   return (verzoek: Verzoek, antwoord: Antwoord, verder: (fout?: unknown) => void): void => {
     const soort = String(verzoek.headers['content-type'] ?? '').toLowerCase();
-    if (verzoek.method !== 'POST' || !pad.test(verzoek.path) || !soort.startsWith('application/json')) {
+    if (verzoek.method !== methode || !pad.test(verzoek.path) || !soort.startsWith('application/json')) {
       verder();
       return;
     }

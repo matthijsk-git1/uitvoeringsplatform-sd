@@ -7,6 +7,7 @@ import { bepaalOnderzoekstermijn } from '../domain/onderzoekstermijn.js';
 import { bevestigOntvangst } from '../domain/ontvangstbevestiging.js';
 import { type AanvragenMogelijk, aanvragenMogelijk } from '../domain/reactie.js';
 import { toetsDoel } from '../domain/rol-doel.js';
+import { actorVanInwoner } from './actor-van-inwoner.js';
 import { GeenInwoner, type Inwoner } from './melding-indienen.js';
 import { MeldingNietGevonden } from './melding-inzien.js';
 import type { AuditSchrijver } from './poorten.js';
@@ -117,9 +118,8 @@ export class EigenZaakInzien {
     const zaak = toegestaan ? await this.lezer.zaak(gemeente, id) : undefined;
 
     await this.audit.schrijf(gemeente, {
-      // [Q] Zonder persoon in de gemeente is er geen persoons-ID; dan het interne ID van de inlog.
-      actor: persoon ?? inwoner.id,
-      actortype: 'persoon',
+      // Zonder persoon in de gemeente de inlog, met actortype `inlog` (ADR-0025, aanvulling 2026-11-12).
+      ...actorVanInwoner(inwoner, persoon),
       handeling: zaak ? 'raadplegen' : 'raadplegen geweigerd',
       objecttype: 'melding',
       objectId: id,

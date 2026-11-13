@@ -1,6 +1,7 @@
 import type { Doel } from '../domain/doel.js';
 import { type ReactieInvoer, toetsReactie } from '../domain/reactie.js';
 import { toetsDoel } from '../domain/rol-doel.js';
+import { actorVanInwoner } from './actor-van-inwoner.js';
 import type { PortaalLezer } from './eigen-zaak-inzien.js';
 import { OngeldigeInvoer } from './melding-herverdelen.js';
 import type { Inwoner } from './melding-indienen.js';
@@ -40,15 +41,14 @@ export class VerslagReageren {
     const rollen = persoon === undefined ? [] : await this.portaal.rollenBij(gemeente, melding, persoon);
     const isCliënt =
       inwoner.rollen.includes('inwoner') && toetsDoel(inwoner.rollen, DOEL).toegestaan && rollen.includes('cliënt');
-    const actor = persoon ?? inwoner.id;
+    const wie = actorVanInwoner(inwoner, persoon);
 
     const uitkomst = await this.transacties.binnen(gemeente, async (opslag): Promise<Uitkomst> => {
       const verslag = await opslag.verslagVan(melding);
       const laatste = verslag === undefined ? undefined : (await opslag.versies(verslag)).at(-1);
       const weiger = async (weigering: Error): Promise<Uitkomst> => {
         await opslag.schrijfAudit({
-          actor,
-          actortype: 'persoon',
+          ...wie,
           handeling: 'reageren geweigerd',
           objecttype: verslag === undefined ? 'melding' : 'verslag',
           objectId: verslag ?? melding,
@@ -65,8 +65,7 @@ export class VerslagReageren {
       const reactie: GegevenReactie = { ...toets.reactie, tijdstip };
       await opslag.voegReactieToe(verslag, laatste.versie, persoon, reactie);
       await opslag.schrijfAudit({
-        actor,
-        actortype: 'persoon',
+        ...wie,
         handeling: 'reageren',
         objecttype: 'verslag',
         objectId: verslag,

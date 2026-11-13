@@ -115,6 +115,11 @@ pnpm cluster:oefen-herstel vlietdorp      # merkteken, back-up, verlies, kapotte
   hoeveel regels dat zijn (ADR-0021).
 - Een kapotte back-up, of een uit een ouder schema, faalt zonder iets te veranderen.
 - De rollen en de database zelf staan niet in de back-up (init-script), de grants wel.
+- Een back-up is alleen voor de eigenaar: het bestand 600, de map 700. Een map die niet van jou is of
+  ruimer dan 700, weigert `back-up.sh` vóór er iets geschreven is. Nog niet versleuteld (dreigingsmodel
+  `verslag.md`, VS3).
+- Herstel zet de audit eerst op slot: een auditregel die de app tijdens het herstel schrijft, wacht tot
+  het herstel klaar is en gaat niet verloren.
 - Back-up en herstel gaan als beheerrol buiten de API om. Beide schrijven een auditregel in de
   gemeente, met de databaserol als actor (ADR-0012, aanvulling).
 

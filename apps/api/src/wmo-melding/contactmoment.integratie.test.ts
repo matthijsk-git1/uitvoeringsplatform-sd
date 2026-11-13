@@ -1,9 +1,12 @@
 import 'reflect-metadata';
+import { randomUUID } from 'node:crypto';
 import type { INestApplication } from '@nestjs/common';
 import { Test } from '@nestjs/testing';
+import { sql } from 'kysely';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { AppModule } from '../app.module.js';
 import { pasInstellingenToe } from '../app-instellingen.js';
+import { STANDAARDTEAM } from '../database/migraties/0004-team.js';
 import { leesConfiguratie } from '../gemeente/configuratie.js';
 import { type GemeenteId, parseGemeente } from '../gemeente/gemeente.js';
 import { GemeenteDatabases } from '../gemeente/gemeente-databases.js';
@@ -195,6 +198,86 @@ describe('contactmomenten (R-019, GC-033 t/m GC-035)', () => {
       { handeling: 'contactmoment vastleggen', objecttype: 'contactmoment', doel: 'contact vastleggen' },
       { handeling: 'registreren als melding', objecttype: 'melding', doel: 'melding ontvangen' },
       { handeling: 'registreren als melding geweigerd', objecttype: 'contactmoment', doel: 'melding ontvangen' },
+    ]);
+  });
+
+  it('twee keer tegelijk registreren: de tweede wacht, botst en krijgt 409 met één auditregel; één melding (ADR-0033)', async () => {
+    // Echt tegelijk, zonder pg_sleep: transactie A registreert het contactmoment en blijft open. Verzoek B
+    // wacht dan op A; dat ziet de test aan pg_blocking_pids. Dan commit A, en B botst op de sleutel.
+    const vastgelegd = await vraag('POST', '/contactmomenten', 'fatima', contact({ bsn: BSN_SAM }));
+    expect(vastgelegd.status).toBe(201);
+    const k = (await vastgelegd.json()) as { id: string; tijdstip: string };
+    const db = databases.voor(vlietdorp);
+    const meldingVanA = randomUUID();
+
+    const a = await db.startTransaction().execute();
+    let b: Promise<Response> | undefined;
+    try {
+      const { rows } = await sql<{ pid: number }>`select pg_backend_pid() as pid`.execute(a);
+      const pidVanA = rows[0]?.pid;
+      await a
+        .insertInto('melding')
+        .values({
+          id: meldingVanA,
+          meldingsdatum: k.tijdstip.slice(0, 10),
+          ontvangen_op: k.tijdstip,
+          team: STANDAARDTEAM,
+          hulpvraag: null,
+          toegewezen_aan: null,
+        })
+        .execute();
+      await a
+        .insertInto('contactmomentmelding')
+        .values({ contactmoment: k.id, melding: meldingVanA, geregistreerd_door: sub('fatima'), tijdstip: k.tijdstip })
+        .execute();
+
+      b = vraag('POST', `/contactmomenten/${k.id}/melding`, 'daan');
+      const tot = Date.now() + 10_000;
+      for (;;) {
+        const wachtend = await sql<{ aantal: number }>`
+          select count(*)::int as aantal from pg_stat_activity where ${pidVanA} = any(pg_blocking_pids(pid))`.execute(
+          db,
+        );
+        if ((wachtend.rows[0]?.aantal ?? 0) > 0) break;
+        if (Date.now() > tot) throw new Error('Verzoek B wacht niet op transactie A');
+        await new Promise((klaar) => setTimeout(klaar, 20));
+      }
+      await a.commit().execute();
+    } catch (fout) {
+      await a.rollback().execute();
+      await b?.catch(() => undefined);
+      throw fout;
+    }
+
+    const antwoord = await b;
+    expect(antwoord.status).toBe(409);
+
+    const registraties = await db
+      .selectFrom('contactmomentmelding')
+      .select('melding')
+      .where('contactmoment', '=', k.id)
+      .execute();
+    expect(registraties).toEqual([{ melding: meldingVanA }]);
+    // De eerste poging van B rolde terug: alleen de melding van A heeft het tijdstip van dit contactmoment.
+    const meldingen = await db
+      .selectFrom('melding')
+      .select('id')
+      .where('ontvangen_op', '=', new Date(k.tijdstip))
+      .execute();
+    expect(meldingen).toEqual([{ id: meldingVanA }]);
+    const audit = await db
+      .selectFrom('audit')
+      .select(['actor', 'handeling', 'objecttype', 'doel'])
+      .where('object_id', '=', k.id)
+      .where('handeling', '=', 'registreren als melding geweigerd')
+      .execute();
+    expect(audit).toEqual([
+      {
+        actor: sub('daan'),
+        handeling: 'registreren als melding geweigerd',
+        objecttype: 'contactmoment',
+        doel: 'melding ontvangen',
+      },
     ]);
   });
 

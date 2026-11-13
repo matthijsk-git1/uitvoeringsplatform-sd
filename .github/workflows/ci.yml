@@ -4,7 +4,10 @@
 name: ci
 
 on:
+  # labeled: met het label cluster draait de job cluster ook als geen pad het cluster raakt
+  # (ADR-0021, aanvulling 2026-11-12). Elk ander label start de workflow ook opnieuw; dat is bewust.
   pull_request:
+    types: [opened, synchronize, reopened, labeled]
   push:
     branches: [main]
   # Elke maandag ook zonder wijziging: een nieuwe kwetsbaarheid in wat al op main staat (pnpm
@@ -35,7 +38,7 @@ jobs:
 
       # Versie komt uit packageManager in package.json (ADR-0009). Pas v6.1.0 kan pnpm 12
       # zelf installeren; de zwevende tag v6 wees naar een oudere commit.
-      - uses: pnpm/action-setup@ea17c68df8912ef543352723c149a84f56e3d413 # v6.1.0
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
 
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
@@ -104,10 +107,53 @@ jobs:
           path: ${{ runner.temp }}/sbom/
           if-no-files-found: error
 
+  # Raakt deze wijziging het cluster (ADR-0021, aanvulling 2026-11-12)? Op een pull request: de
+  # gewijzigde paden door scripts/ci/cluster-nodig.sh. Faalt de diff, dan ja. Op main, de schedule
+  # en handmatig: altijd ja. De SHA's gaan via env, niet als expressie in run (tegen injectie).
+  wijzigingen:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions:
+      contents: read
+    outputs:
+      cluster: ${{ steps.besluit.outputs.cluster }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Moet de job cluster draaien?
+        id: besluit
+        env:
+          GEBEURTENIS: ${{ github.event_name }}
+          BASE: ${{ github.event.pull_request.base.sha }}
+          HEAD: ${{ github.event.pull_request.head.sha }}
+        run: |
+          reden="$RUNNER_TEMP/cluster-nodig.txt"
+          if [ "$GEBEURTENIS" != pull_request ]; then
+            cluster=ja
+            echo "$GEBEURTENIS: altijd volledig" >"$reden"
+          elif paden=$(git diff --name-only --no-renames "$BASE...$HEAD"); then
+            cluster=$(printf '%s\n' "$paden" | bash scripts/ci/cluster-nodig.sh 2>"$reden")
+          else
+            cluster=ja
+            echo "git diff faalde: bij twijfel ja" >"$reden"
+          fi
+          # Alles wat geen ja of nee is, wordt ja. Een if en geen case op één regel: de bash-parser
+          # van Semgrep leest die case niet (sast faalt op PartialParsing).
+          if [ "$cluster" != ja ] && [ "$cluster" != nee ]; then cluster=ja; fi
+          echo "cluster=$cluster" >>"$GITHUB_OUTPUT"
+          echo "Job cluster: **$cluster** ($(tail -1 "$reden"))" >>"$GITHUB_STEP_SUMMARY"
+
   # Het lokale cluster van niets: kind, images, cosign, Flux, rooktest, de specificaties via de
   # browser en een hersteloefening (ADR-0021, ADR-0022, ADR-0006). Vraagt Docker en netwerk naar
-  # GitHub, dl.k8s.io en de registries.
+  # GitHub, dl.k8s.io en de registries. Op een pull request alleen als wijzigingen ja zegt of met
+  # het label cluster. !cancelled(): een overgeslagen of gefaalde needs slaat deze job anders over,
+  # en een overgeslagen job telt als geslaagd. Faalt wijzigingen, dan draait cluster juist (bij
+  # twijfel draaien). Niet always(): dat start de job ook in een afgebroken run.
   cluster:
+    needs: wijzigingen
+    if: ${{ !cancelled() && (needs.wijzigingen.result != 'success' || needs.wijzigingen.outputs.cluster == 'ja' || contains(github.event.pull_request.labels.*.name, 'cluster')) }}
     runs-on: ubuntu-24.04
     timeout-minutes: 30
     steps:
@@ -117,7 +163,7 @@ jobs:
       - name: kind, flux, cosign en kubectl (vaste checksums)
         run: bash scripts/ci/cluster-tools.sh "$RUNNER_TEMP/bin"
       # Voor de specificaties via de browser tegen het cluster (scripts/cluster/specificaties.sh).
-      - uses: pnpm/action-setup@ea17c68df8912ef543352723c149a84f56e3d413 # v6.1.0
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
           node-version-file: .nvmrc
@@ -149,7 +195,7 @@ jobs:
         with:
           persist-credentials: false
       # Voor de migraties en integratietests van de API (ADR-0012).
-      - uses: pnpm/action-setup@ea17c68df8912ef543352723c149a84f56e3d413 # v6.1.0
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
           node-version-file: .nvmrc

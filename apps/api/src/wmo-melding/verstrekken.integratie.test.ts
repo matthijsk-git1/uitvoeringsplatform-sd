@@ -16,10 +16,9 @@ import { meldAan, type TestGebruiker } from '../testhulp/keycloak.testhulp.js';
 
 const configuratie = leesConfiguratie(process.env);
 const beheer = leesBeheerConfiguratie(process.env);
-const vlietdorp: GemeenteId = parseGemeente(
-  'vlietdorp',
-  configuratie.gemeenten.map((g) => g.gemeente),
-);
+const toegestaan = configuratie.gemeenten.map((g) => g.gemeente);
+const vlietdorp: GemeenteId = parseGemeente('vlietdorp', toegestaan);
+const heuvelstad: GemeenteId = parseGemeente('heuvelstad', toegestaan);
 const BSN_SAM = '111111111';
 
 let databases: GemeenteDatabases;
@@ -66,6 +65,8 @@ beforeAll(async () => {
     ['vlietdorp', 'noor'],
     ['vlietdorp', 'fatima'],
     ['vlietdorp', 'daan'],
+    ['heuvelstad', 'iris'],
+    ['heuvelstad', 'lotte'],
   ]);
   databases = new GemeenteDatabases(configuratie);
   const module = await Test.createTestingModule({ imports: [AppModule] }).compile();
@@ -81,13 +82,16 @@ beforeAll(async () => {
   // De beheerrol wijst de meldingen aan fatima toe; de verdeelregels doen in het standaardteam niets.
   const verbinding = configuratie.gemeenten.find((g) => g.gemeente === vlietdorp);
   if (!verbinding) throw new Error('Geen verbinding voor vlietdorp');
-  const vd = maakPostgresDatabase({
-    host: configuratie.host,
-    poort: configuratie.poort,
-    database: verbinding.database,
-    gebruiker: beheer.gebruiker,
-    wachtwoord: beheer.wachtwoord,
-  });
+  const vd = maakPostgresDatabase(
+    {
+      host: configuratie.host,
+      poort: configuratie.poort,
+      database: verbinding.database,
+      gebruiker: beheer.gebruiker,
+      wachtwoord: beheer.wachtwoord,
+    },
+    vlietdorp,
+  );
   try {
     await vd
       .updateTable('melding')
@@ -105,6 +109,23 @@ afterAll(async () => {
 });
 
 const verslagVan = (id: string) => `/meldingen/${id}/verslag`;
+
+/** De auditregels in een gemeente op een melding van deze run en op het verslag ervan in Vlietdorp. */
+async function auditOp(gemeente: GemeenteId, id: string) {
+  const verslagen = await databases
+    .voor(vlietdorp)
+    .selectFrom('verslag')
+    .select('id')
+    .where('melding', '=', id)
+    .execute();
+  return databases
+    .voor(gemeente)
+    .selectFrom('audit')
+    .select(['actor', 'handeling', 'objecttype', 'object_id', 'gemeente'])
+    .where('object_id', 'in', [id, ...verslagen.map((v) => v.id)])
+    .orderBy('id')
+    .execute();
+}
 const verstrek = (id: string, gebruiker?: string) => vraag('POST', `${verslagVan(id)}/verstrekken`, gebruiker);
 
 describe('verstrekken (R-014, ADR-0028)', () => {
@@ -112,6 +133,18 @@ describe('verstrekken (R-014, ADR-0028)', () => {
     expect((await verstrek(melding.sam)).status).toBe(401);
     expect((await verstrek(melding.sam, 'sam')).status).toBe(403);
     expect((await verstrek(melding.sam, 'daan')).status).toBe(404);
+  });
+
+  it('een consulent van een andere gemeente (iris): 404, geweigerd in Heuvelstad, niets in Vlietdorp', async () => {
+    const inVlietdorp = (await auditOp(vlietdorp, melding.sam)).length;
+
+    expect((await verstrek(melding.sam, 'iris')).status).toBe(404);
+
+    expect(
+      (await auditOp(heuvelstad, melding.sam)).map((r) => [r.actor, r.handeling, r.objecttype, r.gemeente]),
+    ).toContainEqual([sub('iris'), 'verstrekken geweigerd', 'melding', 'heuvelstad']);
+    expect(await auditOp(vlietdorp, melding.sam)).toHaveLength(inVlietdorp);
+    expect((await auditOp(vlietdorp, melding.sam)).map((r) => r.actor)).not.toContain(sub('iris'));
   });
 
   it('zonder verslag of met een leeg onderwerp: 422; niets verstrekt', async () => {
@@ -177,6 +210,25 @@ describe('het verslag in het portaal (R-014, GC-065, GC-066)', () => {
     expect(regels).toEqual([{ handeling: 'raadplegen geweigerd', objecttype: 'verslag', doel: 'eigen zaak volgen' }]);
   });
 
+  it('een inwoner van een andere gemeente (lotte) ziet het verslag van Sam niet: 404, niets in Vlietdorp', async () => {
+    const inVlietdorp = (await auditOp(vlietdorp, melding.sam)).length;
+
+    const antwoord = await vraag('GET', `/portaal/meldingen/${melding.sam}/verslag`, 'lotte');
+
+    expect(antwoord.status).toBe(404);
+    expect(await antwoord.text()).not.toContain('Synthetisch: onderwerp a');
+    expect((await auditOp(heuvelstad, melding.sam)).map((r) => [r.handeling, r.object_id, r.gemeente])).toContainEqual([
+      'raadplegen geweigerd',
+      melding.sam,
+      'heuvelstad',
+    ]);
+    expect(await auditOp(vlietdorp, melding.sam)).toHaveLength(inVlietdorp);
+  });
+
+  it('zonder token 401', async () => {
+    expect((await vraag('GET', `/portaal/meldingen/${melding.sam}/verslag`)).status).toBe(401);
+  });
+
   it('een concept is nooit zichtbaar in het portaal: 404 voor Noor bij haar eigen melding', async () => {
     expect((await vraag('GET', `/portaal/meldingen/${melding.noor}/verslag`, 'noor')).status).toBe(404);
   });
@@ -209,6 +261,39 @@ describe('reageren op het verslag (R-015, R-016, GC-057, GC-062)', () => {
     expect((await vraag('POST', reactie(melding.sam), 'sam', { verslag: 'misschien' })).status).toBe(422);
     expect((await vraag('POST', reactie(melding.namens), 'noor', { verslag: 'klopt' })).status).toBe(404);
     expect((await vraag('POST', reactie(melding.sam), undefined, { verslag: 'klopt' })).status).toBe(401);
+  });
+
+  it('een inwoner van een andere gemeente (lotte) reageert op het verslag van Sam: 404, niets in Vlietdorp', async () => {
+    const inVlietdorp = (await auditOp(vlietdorp, melding.sam)).length;
+    const verslag = await databases
+      .voor(vlietdorp)
+      .selectFrom('verslag')
+      .select('id')
+      .where('melding', '=', melding.sam)
+      .executeTakeFirstOrThrow();
+    const reactiesVoor = await databases
+      .voor(vlietdorp)
+      .selectFrom('reactie')
+      .selectAll()
+      .where('verslag', '=', verslag.id)
+      .execute();
+
+    const antwoord = await vraag('POST', reactie(melding.sam), 'lotte', { verslag: 'klopt niet' });
+
+    expect(antwoord.status).toBe(404);
+    expect((await auditOp(heuvelstad, melding.sam)).map((r) => [r.handeling, r.object_id, r.gemeente])).toContainEqual([
+      'reageren geweigerd',
+      melding.sam,
+      'heuvelstad',
+    ]);
+    expect(await auditOp(vlietdorp, melding.sam)).toHaveLength(inVlietdorp);
+    const reactiesNa = await databases
+      .voor(vlietdorp)
+      .selectFrom('reactie')
+      .selectAll()
+      .where('verslag', '=', verslag.id)
+      .execute();
+    expect(reactiesNa).toEqual(reactiesVoor);
   });
 
   it('een consulent kan niet reageren: 403', async () => {

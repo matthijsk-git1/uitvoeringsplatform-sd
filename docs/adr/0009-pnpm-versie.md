@@ -4,6 +4,8 @@
 - Datum: 2026-10-16
 - Beslisser: Matthijs
 - Herzien: 2026-10-17, `minimumReleaseAge` streng en Dependabot-cooldown 7 dagen (zie Gevolgen)
+- Aanvulling: 2026-11-13, Dependabot werkt de images van anderen in compose en `infra/k8s` samen bij
+  (zie onderaan)
 
 ## Context
 
@@ -103,3 +105,95 @@ Upgrade-afspraak [P]:
 - [Q] Werkt Dependabot het veld `packageManager` bij? Zo niet, dan houden we de versie zelf bij.
 - Omkeerbaarheid: hoog. Terug naar 10 of 11 kost een wijziging van `packageManager` en een
   opnieuw gegenereerde lockfile.
+
+## Aanvulling (2026-11-13, de images van anderen in één pull request)
+
+Aanleiding: LES-0013. Dependabot hoogde postgres, Keycloak, SeaweedFS en Mailpit op in
+`infra/compose/`, maar niet in `infra/k8s/base/basis/`. Elke pull request faalde dan op
+`scripts/ci/controleer-k8s-images.mjs` tot iemand `infra/k8s/` met de hand bijwerkte. Doel, met
+akkoord van de eigenaar: één pull request van Dependabot die zo'n image overal tegelijk bijwerkt. De
+controle blijft het vangnet.
+
+Wat GitHub zegt. Gelezen op 2026-11-13 in de bron van docs.github.com (repository `github/docs`,
+branch `main`); de site zelf was vanuit de sessie niet bereikbaar.
+
+- [F] Het ecosystem `docker` werkt ook images in Kubernetes-manifests bij: "Add an entry to the
+  Docker `package-ecosystem` element of your `dependabot.yml` file for each directory containing a
+  Kubernetes manifest which references Docker image tags."
+  https://docs.github.com/en/code-security/reference/supply-chain-security/supported-ecosystems-and-repositories#docker
+- [F] Met `multi-ecosystem-groups` komen "updates across multiple package ecosystems in the same
+  group [...] combined into a single pull request". De groep heeft een eigen schema; elk item in de
+  groep noemt de groep met `multi-ecosystem-group` en heeft `patterns` nodig (`['*']` is alles).
+  https://docs.github.com/en/code-security/reference/supply-chain-security/dependabot-options-reference#multi-ecosystem-groups-
+  en https://docs.github.com/en/code-security/how-tos/secure-your-supply-chain/secure-your-dependencies/configuring-multi-ecosystem-updates
+- [F] Alleen op de groep: `milestone`, `commit-message`, `target-branch` en
+  `pull-request-branch-name`. Op beide niveaus en dan opgeteld: `assignees` en `labels`.
+  https://docs.github.com/en/code-security/concepts/supply-chain-security/multi-ecosystem-updates
+- [F] Docker en Docker Compose krijgen alleen version updates, geen security updates. `cooldown`
+  werkt voor beide met `default-days`.
+  https://docs.github.com/en/code-security/reference/supply-chain-security/supported-ecosystems-and-repositories
+  en de optiereferentie, sectie `cooldown`.
+- [F] `directories` kan globs hebben, `directory` niet. Twee blokken van hetzelfde ecosystem mogen
+  geen map delen. Optiereferentie, sectie `directories`.
+- [F] De docs zeggen niet of `cooldown` en `ignore` binnen een groep per ecosystem blijven werken.
+  Het schema van SchemaStore (`dependabot-2.0.json`, niet van GitHub) staat ze op de groep niet toe,
+  wel op elk item. Ze staan dus per item.
+
+Wat de code van Dependabot doet (`dependabot/dependabot-core`, `main`, gelezen op 2026-11-13; dit
+is code, geen belofte):
+
+- [F] `docker` leest in een map alleen de bestanden in die map zelf. Een YAML-bestand telt mee als het
+  eerste document `apiVersion` en `kind` heeft. Images komen uit elk veld `image`. Een image in tekst,
+  zoals een JSON-patch in een kustomization, ziet hij niet. `naam:tag@sha256:...` vervangt hij in
+  zijn geheel, op elke plek in het bestand (`docker/lib/dependabot/docker/file_parser.rb`,
+  `shared/shared_file_fetcher.rb` en `shared/shared_file_updater.rb`).
+- [F] Cooldown bij Docker gebruikt alleen de publicatiedatum van Docker Hub. Voor andere registries,
+  zoals quay.io (Keycloak), is er geen datum. Dan laat Dependabot de update toe, met de waarschuwing
+  `cooldown_date_unavailable` (`docker/README.md`, "Cooldown publication dates"). Dat gold al voor
+  compose; het is hier alleen opgeschreven.
+- [F] Ook een update in een groep loopt per afhankelijkheid door dezelfde cooldown-berekening
+  (`updater/lib/dependabot/updater/group_update_creation.rb`). Wat de dienst van GitHub daaromheen
+  doet, is niet openbaar.
+
+Wat er verandert:
+
+- [F] `.github/dependabot.yml` heeft een groep `images-van-anderen` (wekelijks) met
+  `docker-compose` voor `/infra/compose` en `docker` voor `/infra/k8s/base/basis`, elk met
+  `patterns: ['*']` en `cooldown: default-days: 7`. Het schema staat op de groep, niet meer op het
+  item voor compose (zo in het voorbeeld van GitHub; het schema van SchemaStore eist dan geen schema
+  op het item). De andere items (`npm`, `github-actions`, `/infra/images`, `infra/kind/*`,
+  `scripts/ci/*`) en hun `ignore`-regels blijven zoals ze waren.
+- [F] `scripts/ci/controleer-dependabot-images.mjs` (in `pnpm controle`, getest in
+  `scripts/ci/test-controles.sh`) faalt als een image uit compose ook in `infra/k8s/` staat en
+  `dependabot.yml` die twee mappen niet in dezelfde groep bijwerkt. Op de opzet van voor deze
+  aanvulling faalde hij op alle vijf de plekken in `base/basis`.
+
+Gevolgen:
+
+- Positief: een nieuwe versie van een van de vier images komt in één pull request voor compose en
+  het cluster. De digests voor de policy-controller (ADR-0023) gaan vanzelf mee: `cluster:op` leest
+  ze uit `infra/k8s/base/basis`. De scan van de images van anderen (ADR-0022) start op zo'n pull
+  request, want die raakt `infra/compose/docker-compose.yml` en `infra/k8s/base/basis/`.
+- Negatief: Dependabot zet alle updates van de groep in één pull request per week. Eerst kwam er een
+  pull request per image. Faalt één image (de scan, de omgeving), dan wachten de andere ook. Een groep
+  per image kan niet: een item hoort bij één groep, en twee items van hetzelfde ecosystem mogen geen
+  map delen. [F]
+- Niet bijgewerkt door Dependabot, nog met de hand [F]:
+  - `alpine/socat` in de patch van `infra/k8s/overlays/lokaal/beleid/kustomization.yaml`. Die staat
+    als tekst in een JSON-patch. Een pull request van Dependabot voor `infra/kind/sigstore` blijft
+    daarom falen op `controleer-k8s-images.mjs`. `controleer-dependabot-images.mjs` noemt dit bestand
+    als "met de hand".
+  - Het node-image van kind in `infra/kind/cluster.yaml` en de manifests van de policy-controller
+    (ADR-0021, ADR-0023): zoals eerder.
+  - De commentaarregels in `scripts/ci/trivy/uitzonderingen-images.yaml` noemen een versie. De
+    uitzonderingen zelf gelden per CVE, niet per image; ze laten een pull request niet falen.
+- [P] Voor socat: de patch als eigen bestand met een veld `image` (een strategic merge patch), en dan
+  `/infra/kind/sigstore` en die overlay ook in een groep. Dat raakt de opbouw van het cluster
+  (ADR-0023); niet gedaan, voor de eigenaar.
+- [A] Niet getoetst: dat GitHub deze configuratie aanneemt, dat Dependabot in compose en in de
+  manifests dezelfde digest kiest, en dat de cooldown binnen de groep zo werkt als hierboven. Dat
+  blijkt pas na de merge, onder Insights, Dependency graph, Dependabot, en in de log van de
+  update-job. De controles blijven de vangrail.
+- [Q] De cooldown van 7 dagen geldt in de praktijk niet voor Keycloak (quay.io), ook niet in compose.
+  Accepteren, of Keycloak op een andere manier laten wachten?
+- Omkeerbaarheid: hoog. Terug is de twee items weer los zetten, met een eigen schema.

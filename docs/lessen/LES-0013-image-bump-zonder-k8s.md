@@ -62,4 +62,10 @@ verschil, maar lost het niet op: de PR blijft rood tot iemand het met de hand do
   `keycloak.yaml`), dat het in compose en `infra/k8s/` dezelfde digest kiest, en hoe `cooldown` binnen een
   `multi-ecosystem-group` werkt. Dat blijkt pas uit de eerste PR na de wijziging; de controle blijft dan
   de vangrail.
-- Waar: `scripts/ci/controleer-k8s-images.mjs`, `scripts/ci/test-controles.sh`.
+- Vervolg (2026-11-13, na akkoord van de eigenaar op het doel): het voorstel hierboven is uitgevoerd.
+  `dependabot.yml` werkt `/infra/compose` en `/infra/k8s/base/basis` bij in één `multi-ecosystem-group`.
+  `scripts/ci/controleer-dependabot-images.mjs` (in `pnpm controle`) faalt als die koppeling weer
+  wegvalt. Een gat blijft: socat in de patch van `infra/k8s/overlays/lokaal/beleid/` ziet Dependabot
+  niet, dus een bump van `infra/kind/sigstore` blijft met de hand. Zie ADR-0009, aanvulling 2026-11-13.
+- Waar: `scripts/ci/controleer-k8s-images.mjs`, `scripts/ci/controleer-dependabot-images.mjs`,
+  `scripts/ci/test-controles.sh`.

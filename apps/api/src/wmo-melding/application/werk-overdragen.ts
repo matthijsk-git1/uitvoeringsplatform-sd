@@ -13,8 +13,8 @@ import type { Verdeeltransacties } from './verdeelopslag.js';
 // of niets: per melding een toewijzing, een taak `overdracht` en een auditregel `overdragen`, in één
 // transactie met een lock op het team (GC-047). Terugzetten gebeurt nooit vanzelf (4a, GC-048).
 // Weigeringen [P]: geen teamleider van dit team of een nieuwe consulent buiten het team: 404; de
-// invoer klopt niet: 422. Elke weigering schrijft `overdragen geweigerd` met objecttype `team`, want er
-// is nog geen melding gekozen.
+// invoer klopt niet, ook `van` gelijk aan `naar`: 422. Elke weigering schrijft `overdragen geweigerd`
+// met objecttype `team`, want er is nog geen melding gekozen.
 
 const DOEL: Doel = 'werk verdelen';
 
@@ -78,6 +78,10 @@ export class WerkOverdragen {
       const naar = invoer.naar?.trim() ?? '';
       if (van === '') return weiger(new OngeldigeInvoer('vorige consulent ontbreekt'));
       if (naar === '') return weiger(new OngeldigeInvoer('consulent ontbreekt'));
+      // [P] Overdragen aan dezelfde consulent verandert niets; zonder deze toets kwam er toch per melding een
+      // toewijzing, een taak en een auditregel bij. Besluit eigenaar 2026-11-13 (T4, W5 in
+      // docs/dreigingsmodel/verdelen.md).
+      if (van === naar) return weiger(new OngeldigeInvoer('nieuwe consulent is dezelfde als de vorige'));
       if (!(await opslag.teamrollenVan(team, naar)).includes('consulent')) return weiger('niet gevonden');
 
       const meldingen = teOverdragen(await opslag.meldingenVan(team, van)).sort();
@@ -94,7 +98,7 @@ export class WerkOverdragen {
           tijdstip,
           actor: teamleider.id,
         });
-        await opslag.voegTaakToe({ soort: 'overdracht', melding: id, eigenaar: naar, status: 'open' });
+        await opslag.voegTaakToe({ soort: 'overdracht', melding: id });
         await opslag.schrijfAudit(regel('overdragen', 'melding', id));
       }
       return { overgedragen: { team, consulent: naar, meldingen } };

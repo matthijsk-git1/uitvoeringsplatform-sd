@@ -16,6 +16,7 @@ Het dreigingsmodel (`docs/dreigingsmodel/werkvoorraad.md`) zet M3 (securityheade
 op week 4. [F]
 
 Feiten over de tools (opgevraagd 2026-10-17 via de GitHub-releases):
+
 - kind v0.33.0 (2026-08-26, Apache-2.0) draait standaard Kubernetes 1.37.0 in Docker; sinds
   v0.24.0 ondersteunt de standaard-CNI kindnet NetworkPolicies via kube-network-policies. [F]
   (https://github.com/kubernetes-sigs/kind/releases/tag/v0.33.0, …/tag/v0.24.0)
@@ -27,12 +28,14 @@ Feiten over de tools (opgevraagd 2026-10-17 via de GitHub-releases):
 ## Opties
 
 ### Cluster
+
 - **kind**: standaard Kubernetes, gangbaar in CI, NetworkPolicies met de standaard-CNI. Tegen:
   geen ingebouwde ingress of loadbalancer; poorten via `extraPortMappings`. [F]
 - **k3d**: lichter, met ingress en loadbalancer erbij. Tegen: k3s wijkt op details af van
   standaard Kubernetes; Traefik is een extra onderdeel dat we niet nodig hebben. [A]
 
 ### Bron voor Flux
+
 - **Variant 1, alles lokaal**: het script pusht `infra/k8s/` uit de repository als OCI-artefact
   naar een lokale registry naast kind; Flux synchroniseert daarvandaan. Geen externe accounts of
   credentials; niets gaat naar buiten. Tegen: het cluster volgt de werkkopie, niet `main` op
@@ -42,17 +45,20 @@ Feiten over de tools (opgevraagd 2026-10-17 via de GitHub-releases):
   GitHub afhangt (ADR-0008). [P]
 
 ### Secrets
+
 - **Wegwerpsecrets** die het script per cluster aanmaakt, net als de omgevingstest. Nooit in git.
 - **SOPS met age** in git (ADR-0005). Nodig bij een gedeelde, blijvende omgeving; voor een lokaal
   wegwerpcluster alleen extra sleutelbeheer. [A]
 
 ### Postgres
+
 - **Gewone StatefulSet** met de bestaande init (een database en app-rol per gemeente, ADR-0012);
   back-up en herstel met `pg_dump` en `pg_restore`. [P]
 - **CloudNativePG-operator**: back-up en herstel naar een tijdstip ingebouwd. Tegen: een operator
   en CRD's erbij, en meer om te leren dan de PoC nodig heeft. [A]
 
 ### Werkplek en TLS
+
 - De werkplek in een nginx-container (unprivileged): serveert de build, zet `/auth` en `/api`
   door naar de BFF zoals de Vite-devserver nu doet, en zet de securityheaders (M3). Alternatief:
   de BFF serveert de build; dat vraagt een extra pakket of code in de BFF. [P]
@@ -113,7 +119,8 @@ Hoe het besluit is uitgevoerd (PR #56 t/m #64), met wat gemeten of anders gelope
   compose-bestand voor Dependabot; het node-image van kind op digest in
   `infra/kind/cluster.yaml`.
 - [F] De CI-job `cluster` bouwt het cluster bij elke PR echt op, met rooktest en hersteloefening
-  (LES-0003, LES-0005).
+  (LES-0003, LES-0005). Ingehaald: op een PR niet meer bij elke PR, zie de aanvulling van
+  2026-11-12.
 - [F] (2026-10-19) De job `cluster` draait ook de specificaties via de browser en axe tegen het
   cluster (`pnpm cluster:specificaties`, review week 4 punt A): de werkplek achter nginx met de
   echte headers, https, de NetworkPolicies en Keycloak via TLS. De testgegevens gaan via
@@ -141,6 +148,76 @@ Hoe het besluit is uitgevoerd (PR #56 t/m #64), met wat gemeten of anders gelope
   `infra/k8s/base` en `overlays/lokaal` zijn daarvoor gesplitst in `basis` en `platform`; de
   gerenderde manifests zijn gelijk gebleven (24 documenten).
 
+## Aanvulling (2026-11-12, de job `cluster` op een PR alleen als het ertoe doet)
+
+Akkoord van Matthijs op het plan, 2026-11-12.
+
+- [F] De job `cluster` duurt ongeveer 11 minuten (run 43232894824). Elke PR wachtte daarop, ook
+  een PR die alleen documenten of de domeinlaag raakt.
+- [F] Op een PR draait `cluster` nu alleen als `scripts/ci/cluster-nodig.sh` `ja` zegt, of met het
+  label `cluster`. De job `wijzigingen` zet daarvoor `git diff --name-only --no-renames` tussen
+  de basis en de kop van de PR door dat script. Het script noemt de paden, elk met de reden:
+  `infra/`, `scripts/cluster/`, `scripts/ci/cluster*.sh`, `apps/bff/`, de migraties, de pools en
+  TLS naar postgres (`apps/api/src/gemeente/`), de adapters van de objectopslag en van SMTP, de
+  kennisgever, `apps/api/src/main.ts`, `pnpm-lock.yaml`, `.github/workflows/` en de browserdriver.
+  Bij twijfel zegt het `ja`: lege invoer, een regel die geen gewoon pad is, of een leesfout. Faalt
+  de diff, dan ook `ja`. Getest in `scripts/ci/test-cluster-nodig.sh` (in `pnpm controle`).
+- [F] Op `main` (push), in de schedule en bij `workflow_dispatch` draait `cluster` altijd
+  volledig.
+- [F] `cluster` heeft `needs: wijzigingen` en een `if` met `!cancelled()`. Zonder die functie slaat
+  een gefaalde of overgeslagen `wijzigingen` de job `cluster` over, en een overgeslagen job telt als
+  geslaagd. Met de regel draait `cluster` juist als `wijzigingen` niet slaagt: bij twijfel draaien.
+  Niet `always()`: die geeft ook `true` in een afgebroken run, en dan start `cluster` voor niets.
+  Besluit van de eigenaar, 2026-11-12.
+- [A] Een overgeslagen job telt in GitHub als geslaagd, ook voor een verplichte check. Dat volgt
+  uit de documentatie van GitHub over overgeslagen jobs; niet hier gemeten.
+- De ruil: een fout die het filter mist, komt hooguit één merge later boven, in de run op `main`.
+  Daar draait `cluster` altijd. [P]
+- Een overgeslagen `cluster` is geen groen bewijs voor het cluster (LES-0003). Een groene PR
+  zonder `cluster` zegt alleen dat geen pad uit de lijst is geraakt. Twijfel je, zet dan het label
+  `cluster`. [P]
+- `labeled` staat in de typen van `pull_request`. Daardoor start elk label de hele workflow
+  opnieuw, ook de labels die Dependabot zet. Dat kost een run per label en is bewust geaccepteerd;
+  door de concurrency-regel breekt de nieuwe run de vorige af. [A] Het weghalen van het label
+  (`unlabeled`) start geen run; de volgende push draait dan weer zonder het label.
+
+## Aanvulling (2026-11-13, de volgorde van `cluster:op`: bouwen tegelijk met het cluster)
+
+Akkoord van Matthijs op het plan (P2), 2026-11-13.
+
+- [F] `scripts/cluster/op.sh` deed alles na elkaar. In CI (run 43232894824): registry en kind 56s,
+  images bouwen met SBOM en scan 1m52s, en de policy-controller met het fundament 1m57s, waarvan
+  86s wachten op Keycloak. Pas daarna kwamen ondertekenen en de apps.
+- [F] Bouwen, SBOM en scan hebben geen cluster nodig. Het OCI-artefact, de policy-controller en
+  zijn regels gebruiken de digests van de eigen images niet: de regels noemen alleen het patroon
+  `localhost:5001/uitvoeringsplatform/*`. Pushen heeft de registry nodig, ondertekenen de images
+  in de registry en Keycloak (de bouwidentiteit).
+- [F] De volgorde is nu:
+  1. Na de controles vooraf start `op.sh` bouwen, SBOM en scan (`scripts/ci/images.sh`) op de
+     achtergrond, in een eigen procesgroep. De uitvoer gaat naar `$STAAT/bouwen.log`.
+  2. Intussen op de voorgrond: registry en kind, certificaten, de CA van Sigstore, CoreDNS,
+     secrets, Flux, het OCI-artefact, de handtekening van de objectopslag en het fundament met
+     Keycloak.
+  3. Dan wacht `op.sh` op het bouwen, toont de log in één blok en pusht. Faalt het bouwen, dan
+     stopt `op.sh` met die log, al bij het begin van de eerstvolgende stap.
+  4. Dan ondertekenen en controleren, en pas daarna de apps. De volgorde van ADR-0023 blijft:
+     fundament eerst, dan ondertekenen, dan de apps.
+- [F] Stopt `op.sh` om een andere reden (een fout, Ctrl-C, SIGTERM), dan stopt een `trap` de hele
+  procesgroep van het bouwen. Er blijft geen bouwproces achter.
+- [F] Het script blijft werken met bash 3.2 op macOS: geen `wait -n` en geen associatieve arrays.
+  Het bouwen schrijft zelf zijn exitcode in `$STAAT/bouwen.status`.
+- [F] Getest zonder cluster en zonder Docker in `scripts/ci/test-cluster-op.sh` (in
+  `pnpm controle`): nep-docker, -kind, -kubectl, -flux, -cosign en -curl voorin de PATH, en
+  `images.sh` echt. De toets eist dat een bouwfout `op.sh` laat falen met de log in één blok, dat
+  het bouwen tegelijk met kind loopt, dat pushen pas na het bouwen begint, en dat een fout in een
+  clusterstap het bouwen stopt. Op de oude `op.sh` faalden de gevallen "tegelijk" en "geen
+  weesproces".
+- [A] Winst ongeveer 1 tot 1,5 minuut op de job `cluster`. Niet de volle 1m52s: Docker en kind
+  delen de cores van de runner, dus bouwen en de start van het cluster vertragen elkaar wat. De
+  echte winst staat in de regel "Klaar in ..." van de job `cluster`.
+- [P] Pushen staat direct na het fundament, niet vlak voor het ondertekenen. Het bouwen is dan in
+  de praktijk al klaar, en de stappen voor Keycloak en Fulcio zijn kort.
+
 ## Gevolgen
 
 - Positief: de hele omgeving staat in de repository en is zonder externe accounts op te bouwen
@@ -151,6 +228,15 @@ Hoe het besluit is uitgevoerd (PR #56 t/m #64), met wat gemeten of anders gelope
   ruim. [F]
 - Negatief: variant 1 bewijst GitOps vanaf de repository, niet vanaf een gedeelde Git-server.
 - Negatief: geen TLS tussen pods; geen afdwinging van handtekeningen in het cluster (na week 4).
+- Aanvulling (2026-11-12, #157 en #171): de regel hierboven is ingehaald. [F]
+  - Handtekeningen worden nu afgedwongen in het cluster, met de policy-controller van Sigstore
+    (ADR-0023).
+  - TLS loopt nu ook naar de objectopslag (`OBJECTOPSLAG_URL=https://objectopslag:8443`, ADR-0030)
+    en van de kennisgever naar Mailpit (`SMTP_TLS=ja`, Mailpit eist TLS, ADR-0031), naast TLS aan
+    de rand, naar Keycloak en naar postgres.
+  - Nog http binnen het cluster: van de BFF naar de API (`API_URL=http://api:3000`, dreigingsmodel
+    M5), en van nginx in werkplek en portaal naar hun eigen BFF (`BFF_URL=http://bff:3001` en
+    `http://bff-portaal:3001`). NetworkPolicies beperken die verbindingen.
 - [Q] Of de PoC de Haven-standaard (B-005) haalt, is hiermee nog niet getoetst.
 - Omkeerbaarheid: hoog. Manifests zijn standaard Kubernetes; kind is te vervangen door elk ander
   cluster, Flux-variant 2 is een andere bron in dezelfde Kustomization.

@@ -26,23 +26,27 @@ Toegang tot één melding blijft alleen via de toewijzing lopen (T3, ADR-0015, A
 ### Waar de verdeelregels staan
 
 #### Optie A: gegevens met een versie, per team, in de gemeentedatabase
+
 - Voor: per gemeente gescheiden zoals teams en meldingen (ADR-0003, ADR-0020); een versie maakt
   achteraf zichtbaar welke koppeling gold (C-R04); een gemeente kan haar regel wijzigen zonder nieuwe
   release. [P]
 - Tegen: beheer vraagt later een eigen functie; nu alleen testgegevens en de beheerrol. [P]
 
 #### Optie B: configuratie per gemeente in de uitrol (omgevingsvariabelen of een bestand)
+
 - Voor: geen tabellen; wijzigingen gaan via GitOps met review (ADR-0021). [P]
 - Tegen: een wijziging vraagt een herstart; de versie die gold, staat niet bij de toewijzing in de
   database; wijkcodes en consulent-ID's zijn gegevens van de gemeente, geen uitrolinstellingen. [P]
 
 #### Optie C: een regel in code per gemeente
+
 - Voor: eenvoudig te testen. [P]
 - Tegen: code per tenant; elke wijziging van een wijk is een release. [P]
 
 ### Waar de geschiedenis van toewijzingen staat
 
 #### Optie A: een eigen tabel `toewijzing` waaraan alleen wordt toegevoegd
+
 - Voor: per toewijzing de regel en versie, of de reden en toelichting (C-R04, C-R05); de laatste
   toewijzing per consulent is af te lezen voor de beslisregel bij gelijke stand (punt 2); de audit
   blijft over raadplegingen en handelingen gaan. [P]
@@ -50,6 +54,7 @@ Toegang tot één melding blijft alleen via de toewijzing lopen (T3, ADR-0015, A
   wijzigen. [P]
 
 #### Optie B: de audittrail als geschiedenis
+
 - Voor: geen nieuwe tabel. [P]
 - Tegen: de audit kent geen regel, versie of reden; die erin zetten maakt er een tweede datamodel van,
   en de audit dient een ander doel (R-005). [P]
@@ -57,11 +62,13 @@ Toegang tot één melding blijft alleen via de toewijzing lopen (T3, ADR-0015, A
 ### De taak `overdracht`
 
 #### Optie A: de tabel `taak` uitbreiden
+
 - Voor: één begrip taak (woordenlijst); de database controleert per soort welke kolommen verplicht
   zijn. [P]
 - Tegen: `persoon` en `kandidaat` worden nullable; de controle per soort moet in een check. [P]
 
 #### Optie B: een eigen tabel per soort taak
+
 - Voor: elke tabel heeft alleen de kolommen die bij die soort horen. [P]
 - Tegen: een werkvoorraad van taken moet later meerdere tabellen samenvoegen. [P]
 
@@ -94,6 +101,14 @@ Toegang tot één melding blijft alleen via de toewijzing lopen (T3, ADR-0015, A
 - **Herverdelen en overdragen** door de teamleider van het team: een weigering op rol of team is
   `404`, een fout in de reden `422` (punt 9); elke weigering schrijft `herverdelen geweigerd`. Een
   afwezige doelconsulent mag; de taak wacht tot die terug is. [P]
+- Aanvulling (2026-11-12, #107): de zin hierboven klopt voor herverdelen, niet helemaal voor
+  overdragen. Overdragen zonder de rol teamleider is `403` zonder auditregel, zoals de
+  teamwerkvoorraad (T6): de route eist de rol vooraf (`@Rollen('teamleider')`). Herverdelen blijft
+  dan `404` met een auditregel, zoals elke route voor één melding. Een weigering bij overdragen
+  schrijft `overdragen geweigerd` met objecttype `team`, want er is nog geen melding gekozen. Zo staat
+  het ook in `docs/context/wmo-melding/regels.md` (R-010) en in
+  `apps/api/src/wmo-melding/application/werk-overdragen.ts`; de integratietest
+  `herverdelen.integratie.test.ts` toetst dat de `403` geen auditregel schrijft. [F]
 
 ## Gevolgen
 

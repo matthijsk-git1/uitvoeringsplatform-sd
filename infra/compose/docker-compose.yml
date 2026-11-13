@@ -5,7 +5,7 @@ name: uitvoeringsplatform-sd
 services:
   postgres:
     # Tag plus digest; Dependabot houdt beide bij.
-    image: postgres:18.6@sha256:74935e72241653ca55e0414067e6d8763aceb8a810eb51b452253ec3dcfc4336
+    image: postgres:18.7@sha256:9f4fd4aa918f52ae3d6f3b687f1de90d8f867cd4d520021545a9a50c120eae3b
     restart: unless-stopped
     environment:
       POSTGRES_USER: ${POSTGRES_ADMIN_USER:?zet POSTGRES_ADMIN_USER in .env}
@@ -32,7 +32,7 @@ services:
 
   keycloak:
     # Versie vastgelegd in ADR-0004. Tag plus digest; Dependabot houdt beide bij.
-    image: quay.io/keycloak/keycloak:26.8.1@sha256:79c623a22abacf3fe6c00a5fb30f5b7843d717b234033b80995891c06116d244
+    image: quay.io/keycloak/keycloak:26.8.2-2@sha256:c68e286cacd87b942ac1939a0a1481461109d6acd3a57dc496969a319a76bbf0
     # Realm per gemeente, als code (ADR-0014), gedeeld met infra/k8s (ADR-0021). Een bestaande
     # realm wordt niet overschreven.
     command: ['start-dev', '--import-realm']
@@ -62,7 +62,7 @@ services:
     # SeaweedFS (ADR-0030): de inhoud van documenten, per gemeente een bucket met Object Lock.
     # Tag plus digest; Dependabot houdt beide bij. Het image is keyless ondertekend door de
     # release-workflow van seaweedfs/seaweedfs (scripts/cluster/op.sh controleert dat).
-    image: chrislusf/seaweedfs:4.50@sha256:c2658820e763294a9e9de7b36c81e59b879e3459148351aee4e31a126ca64860
+    image: chrislusf/seaweedfs:4.52@sha256:57877e32bb90073b37dc109b438ba66e84fd5ed9ced5f5c04f56444ef243ce59
     restart: unless-stopped
     # Niet als root: de gebruiker seaweed uit het image, eigenaar van /data (een nieuw volume neemt
     # dat over).
@@ -88,7 +88,7 @@ services:
   mailpit:
     # Mailpit (ADR-0031): vangt alle mail van de kennisgever op en stuurt niets door. Tag plus digest;
     # Dependabot houdt beide bij. Niet ondertekend: in het cluster alleen op deze digest (ADR-0023).
-    image: axllent/mailpit:v1.32.0@sha256:0790692be935ea4420d085694f7985b1f692ca6a8771ab0e0bd8ba75ac180498
+    image: axllent/mailpit:v1.33.1@sha256:aef2aacc11f075ec0fb6874275ee4a421e688e11a96ebb296134d1735c7761ce
     restart: unless-stopped
     # Niet als root (het image zet geen gebruiker); de mail staat alleen in /tmp, weg bij een herstart.
     user: '65532:65532'

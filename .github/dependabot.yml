@@ -1,4 +1,9 @@
 version: 2
+# Groepen over meer ecosystems heen: één pull request per groep, met een eigen schema.
+multi-ecosystem-groups:
+  images-van-anderen:
+    schedule:
+      interval: weekly
 updates:
   - package-ecosystem: npm
     directory: /
@@ -25,10 +30,21 @@ updates:
     # Zelfde wachttijd als npm (ADR-0009).
     cooldown:
       default-days: 7
+  # De images van anderen (postgres, Keycloak, SeaweedFS, Mailpit) staan in compose en in
+  # infra/k8s/base/basis. Eén groep over beide ecosystems geeft één pull request voor beide plekken
+  # (LES-0013, ADR-0009 aanvulling 2026-11-13). De groep heeft het schema; patterns is verplicht.
+  # scripts/ci/controleer-dependabot-images.mjs bewaakt deze koppeling.
   - package-ecosystem: docker-compose
     directory: /infra/compose
-    schedule:
-      interval: weekly
+    multi-ecosystem-group: images-van-anderen
+    patterns: ['*']
+    # Zelfde wachttijd als npm (ADR-0009).
+    cooldown:
+      default-days: 7
+  - package-ecosystem: docker
+    directory: /infra/k8s/base/basis
+    multi-ecosystem-group: images-van-anderen
+    patterns: ['*']
     # Zelfde wachttijd als npm (ADR-0009).
     cooldown:
       default-days: 7

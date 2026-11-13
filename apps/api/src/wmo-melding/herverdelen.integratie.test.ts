@@ -27,13 +27,16 @@ const heuvelstad: GemeenteId = parseGemeente('heuvelstad', toegestaan);
 function alsBeheerder(gemeente: GemeenteId): Kysely<Schema> {
   const verbinding = configuratie.gemeenten.find((g) => g.gemeente === gemeente);
   if (!verbinding) throw new Error(`Geen verbinding voor ${gemeente}`);
-  return maakPostgresDatabase({
-    host: configuratie.host,
-    poort: configuratie.poort,
-    database: verbinding.database,
-    gebruiker: beheer.gebruiker,
-    wachtwoord: beheer.wachtwoord,
-  });
+  return maakPostgresDatabase(
+    {
+      host: configuratie.host,
+      poort: configuratie.poort,
+      database: verbinding.database,
+      gebruiker: beheer.gebruiker,
+      wachtwoord: beheer.wachtwoord,
+    },
+    gemeente,
+  );
 }
 
 let databases: GemeenteDatabases;
@@ -135,6 +138,19 @@ const auditVan = (gemeente: GemeenteId, actor: string) =>
     .where('object_id', 'like', `%-${run}`)
     .orderBy('id')
     .execute();
+// Alle regels van de actor, ook op een object zonder het achtervoegsel van deze run (een ID van de verkeerde
+// vorm). De integratietests draaien na elkaar (fileParallelism: false), dus voor en na vergelijken mag.
+const aantalAuditVan = async (gemeente: GemeenteId, actor: string) =>
+  Number(
+    (
+      await databases
+        .voor(gemeente)
+        .selectFrom('audit')
+        .select((eb) => eb.fn.countAll().as('aantal'))
+        .where('actor', '=', actor)
+        .executeTakeFirstOrThrow()
+    ).aantal,
+  );
 
 describe('POST /meldingen/:id/herverdelen (R-010)', () => {
   const pad = () => `/meldingen/${id('R-4')}/herverdelen`;
@@ -167,8 +183,15 @@ describe('POST /meldingen/:id/herverdelen (R-010)', () => {
     expect((await auditVan(vlietdorp, sub('tara'))).map((r) => r.handeling)).toEqual(['herverdelen geweigerd']);
   });
 
-  it('een onbekend veld in het verzoek: 400', async () => {
+  it('een vormfout (onbekend veld, te lang veld, ID van de verkeerde vorm): 400 zonder auditregel (ADR-0020, aanvulling 2026-11-13)', async () => {
+    const voor = await aantalAuditVan(vlietdorp, sub('tara'));
+
     expect((await post(pad(), { ...geldig(), team: 'x' }, 'tara')).status).toBe(400);
+    expect((await post(pad(), { ...geldig(), reden: 'x'.repeat(65) }, 'tara')).status).toBe(400);
+    expect((await post('/meldingen/R-4;drop/herverdelen', geldig(), 'tara')).status).toBe(400);
+
+    expect(await toegewezen('R-4')).toBe(sub('fatima'));
+    expect(await aantalAuditVan(vlietdorp, sub('tara'))).toBe(voor);
   });
 
   it('tara herverdeelt naar daan: toewijzing, geschiedenis, taak overdracht en auditregel herverdelen', async () => {
@@ -177,13 +200,21 @@ describe('POST /meldingen/:id/herverdelen (R-010)', () => {
     expect(antwoord.status).toBe(200);
     expect(await antwoord.json()).toEqual({ melding: id('R-4'), consulent: sub('daan') });
     expect(await toegewezen('R-4')).toBe(sub('daan'));
+    // De taak bewaart geen eigenaar en status meer (ADR-0029, migratie 0018) ...
     const taken = await databases
       .voor(vlietdorp)
       .selectFrom('taak')
-      .select(['soort', 'eigenaar', 'status'])
+      .selectAll()
       .where('melding', '=', id('R-4'))
       .execute();
-    expect(taken).toEqual([{ soort: 'overdracht', eigenaar: sub('daan'), status: 'open' }]);
+    expect(taken.map((t) => [t.soort, 'eigenaar' in t, 'status' in t])).toEqual([['overdracht', false, false]]);
+    // ... maar daan ziet hem als eigenaar, afgeleid uit de toewijzing.
+    const detail = await fetch(`${basis}/meldingen/${id('R-4')}`, {
+      headers: { authorization: `Bearer ${token('daan')}` },
+    });
+    expect(detail.status).toBe(200);
+    const { taken: gezien } = (await detail.json()) as { taken: { soort: string; status: string; eigenaar: string }[] };
+    expect(gezien).toEqual([expect.objectContaining({ soort: 'overdracht', status: 'open', eigenaar: sub('daan') })]);
     const geschiedenis = await databases
       .voor(vlietdorp)
       .selectFrom('toewijzing')
@@ -209,6 +240,16 @@ describe('POST /teams/:team/overdragen (R-010)', () => {
     expect((await post(pad(), geldig(), 'fatima')).status).toBe(403);
   });
 
+  it('zonder rol teamleider: 403 zonder auditregel, zoals de teamwerkvoorraad (T6, ADR-0027)', async () => {
+    expect((await post(pad(), geldig(), 'fatima')).status).toBe(403);
+    // Alleen de sleutels van deze run (LES-0011): fatima heeft hierboven al `herverdelen geweigerd` op R-4.
+    const opHetTeam = (await auditVan(vlietdorp, sub('fatima'))).filter(
+      (r) => r.object_id === id('noord') || r.handeling.startsWith('overdragen'),
+    );
+    expect(opHetTeam).toEqual([]);
+    expect(await toegewezen('R-1')).toBe(sub('fatima'));
+  });
+
   it('teamleider van een andere gemeente: 404', async () => {
     expect((await post(pad(), geldig(), 'hanna')).status).toBe(404);
     expect(await toegewezen('R-1')).toBe(sub('fatima'));
@@ -217,6 +258,49 @@ describe('POST /teams/:team/overdragen (R-010)', () => {
   it('een onbekende reden: 422', async () => {
     expect((await post(pad(), { ...geldig(), reden: 'vakantie' }, 'tara')).status).toBe(422);
     expect(await toegewezen('R-1')).toBe(sub('fatima'));
+  });
+
+  it('een vormfout (onbekend veld, team-ID van de verkeerde vorm): 400 zonder auditregel (ADR-0020, aanvulling 2026-11-13)', async () => {
+    const voor = await aantalAuditVan(vlietdorp, sub('tara'));
+
+    expect((await post(pad(), { ...geldig(), melding: 'x' }, 'tara')).status).toBe(400);
+    expect((await post('/teams/noord;drop/overdragen', geldig(), 'tara')).status).toBe(400);
+
+    expect(await toegewezen('R-1')).toBe(sub('fatima'));
+    expect(await aantalAuditVan(vlietdorp, sub('tara'))).toBe(voor);
+  });
+
+  it('van gelijk aan naar: 422 met een auditregel op het team, de meldingen van fatima ongewijzigd (T4, W5)', async () => {
+    const geweigerd = async () =>
+      (await auditVan(vlietdorp, sub('tara'))).filter(
+        (r) => r.handeling === 'overdragen geweigerd' && r.object_id === id('noord'),
+      ).length;
+    const voor = await geweigerd();
+
+    const antwoord = await post(pad(), { ...geldig(), naar: sub('fatima') }, 'tara');
+
+    expect(antwoord.status).toBe(422);
+    expect([await toegewezen('R-1'), await toegewezen('R-2'), await toegewezen('R-3')]).toEqual([
+      sub('fatima'),
+      sub('fatima'),
+      sub('fatima'),
+    ]);
+    const geschiedenis = await databases
+      .voor(vlietdorp)
+      .selectFrom('toewijzing')
+      .select('melding')
+      .where('melding', 'in', [id('R-1'), id('R-2'), id('R-3')])
+      .execute();
+    expect(geschiedenis).toEqual([]);
+    const taken = await databases
+      .voor(vlietdorp)
+      .selectFrom('taak')
+      .select('melding')
+      .where('melding', 'in', [id('R-1'), id('R-2'), id('R-3')])
+      .execute();
+    expect(taken).toEqual([]);
+    expect(await geweigerd()).toBe(voor + 1);
+    expect((await auditVan(vlietdorp, sub('tara'))).filter((r) => r.handeling === 'overdragen')).toEqual([]);
   });
 
   it('tara draagt het werk van fatima over aan daan: wat niet afgerond is, met per melding een taak', async () => {

@@ -93,7 +93,8 @@ export interface BetrokkenheidTabel {
 
 /**
  * Werk voor een medewerker: een mogelijke dubbele persoon (R-006), een overdracht (R-010) of een
- * correctieverzoek (R-017). De eigenaar en de status worden afgeleid (ADR-0029).
+ * correctieverzoek (R-017). De eigenaar en de status worden afgeleid, niet opgeslagen (ADR-0029; de kolommen
+ * gingen weg in migratie 0018).
  */
 export interface TaakTabel {
   id: Generated<string>;
@@ -102,10 +103,6 @@ export interface TaakTabel {
   melding: string;
   persoon: string | null;
   kandidaat: string | null;
-  /** Bij een overdracht: de nieuwe consulent (intern ID). Wordt niet meer gelezen (ADR-0029). */
-  eigenaar: string | null;
-  /** Bij een overdracht: open. Wordt niet meer gelezen (ADR-0029). */
-  status: string | null;
   /** Bij een taak correctieverzoek: het verzoek. */
   correctieverzoek: string | null;
   aangemaakt: Generated<Date>;
@@ -175,7 +172,10 @@ export interface AuditTabel {
   tijdstip: Generated<Date>;
   gemeente: string;
   actor: string;
-  /** medewerker | persoon | systeem | beheer (ADR-0025); zonder waarde beheer, voor de beheerscripts. */
+  /**
+   * medewerker | persoon | systeem | beheer | inlog (ADR-0025; inlog sinds migratie 0019); zonder waarde beheer, voor
+   * de beheerscripts.
+   */
   actortype: ColumnType<string, string | undefined, never>;
   handeling: string;
   objecttype: string;

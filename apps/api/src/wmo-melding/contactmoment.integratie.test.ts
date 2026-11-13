@@ -14,16 +14,16 @@ import { meldAan, type TestGebruiker } from '../testhulp/keycloak.testhulp.js';
 // tests uit security.md. Sam bestaat als persoon zodra hij één keer in het portaal meldde.
 
 const configuratie = leesConfiguratie(process.env);
-const vlietdorp: GemeenteId = parseGemeente(
-  'vlietdorp',
-  configuratie.gemeenten.map((g) => g.gemeente),
-);
+const toegestaan = configuratie.gemeenten.map((g) => g.gemeente);
+const vlietdorp: GemeenteId = parseGemeente('vlietdorp', toegestaan);
+const heuvelstad: GemeenteId = parseGemeente('heuvelstad', toegestaan);
 const BSN_SAM = '111111111';
 
 let databases: GemeenteDatabases;
 let gebruikers: Record<string, TestGebruiker>;
 let app: INestApplication;
 let basis: string;
+const sub = (gebruiker: string) => gebruikers[gebruiker]?.id ?? '';
 
 async function vraag(methode: string, pad: string, gebruiker?: string, body?: unknown): Promise<Response> {
   return fetch(`${basis}${pad}`, {
@@ -74,6 +74,68 @@ describe('contactmomenten (R-019, GC-033 t/m GC-035)', () => {
     expect((await vraag('POST', '/contactmomenten', 'sam', contact())).status).toBe(403);
     expect((await vraag('POST', '/contactmomenten', 'fatima', contact({ kanaal: 'brief' }))).status).toBe(422);
     expect((await vraag('POST', '/contactmomenten', 'fatima', contact({ bsn: '999999990' }))).status).toBe(422);
+  });
+
+  it('eigen gemeente: fatima legt vast met een BSN dat Vlietdorp niet kent: 422 en één auditregel in Vlietdorp, zonder het BSN', async () => {
+    // Het bewust geaccepteerde orakel (ADR-0032, dreigingsmodel CM1): de weigering blijft traceerbaar. De
+    // test kijkt alleen naar de regels die deze run toevoegt, op hun eigen sleutels (LES-0011).
+    const fatima = sub('fatima');
+    const ONBEKEND = '999999990';
+    const vanFatima = async () => ({
+      contactmomenten: await databases
+        .voor(vlietdorp)
+        .selectFrom('contactmoment')
+        .select('id')
+        .where('vastgelegd_door', '=', fatima)
+        .execute(),
+      audit: await databases
+        .voor(vlietdorp)
+        .selectFrom('audit')
+        .select(['id', 'actor', 'actortype', 'handeling', 'objecttype', 'object_id', 'doel', 'gemeente'])
+        .where('actor', '=', fatima)
+        .orderBy('id')
+        .execute(),
+      personen: await databases
+        .voor(vlietdorp)
+        .selectFrom('persoon')
+        .select('id')
+        .where('bsn', '=', ONBEKEND)
+        .execute(),
+    });
+    const voor = await vanFatima();
+
+    const antwoord = await vraag('POST', '/contactmomenten', 'fatima', contact({ bsn: ONBEKEND }));
+
+    expect(antwoord.status).toBe(422);
+    const tekst = await antwoord.text();
+    expect(tekst).toContain('de gemeente kent deze persoon niet');
+    expect(tekst).not.toContain(ONBEKEND);
+    const na = await vanFatima();
+    expect(na.contactmomenten).toEqual(voor.contactmomenten);
+    expect(na.personen).toEqual([]);
+    const nieuw = na.audit.filter((r) => !voor.audit.some((v) => v.id === r.id));
+    expect(
+      nieuw.map((r) => ({
+        actor: r.actor,
+        actortype: r.actortype,
+        handeling: r.handeling,
+        objecttype: r.objecttype,
+        doel: r.doel,
+        gemeente: r.gemeente,
+      })),
+    ).toEqual([
+      {
+        actor: fatima,
+        actortype: 'medewerker',
+        handeling: 'contactmoment vastleggen geweigerd',
+        objecttype: 'contactmoment',
+        doel: 'contact vastleggen',
+        gemeente: 'vlietdorp',
+      },
+    ]);
+    // Het BSN staat nooit in een auditregel (ADR-0024); de regel noemt een ID dat geen contactmoment werd.
+    expect(nieuw.map((r) => r.object_id)).not.toContain(ONBEKEND);
+    expect(na.contactmomenten.map((k) => k.id)).not.toContain(nieuw[0]?.object_id);
   });
 
   it('anoniem: 201, een contactmoment zonder persoon en zonder auditregel; geen melding', async () => {
@@ -134,5 +196,41 @@ describe('contactmomenten (R-019, GC-033 t/m GC-035)', () => {
       { handeling: 'registreren als melding', objecttype: 'melding', doel: 'melding ontvangen' },
       { handeling: 'registreren als melding geweigerd', objecttype: 'contactmoment', doel: 'melding ontvangen' },
     ]);
+  });
+
+  it('andere gemeente: iris legt een contactmoment vast met het BSN van Sam; Heuvelstad kent Sam niet: 422, niets in Vlietdorp', async () => {
+    const iris = sub('iris');
+    const vanIris = async (gemeente: GemeenteId) => ({
+      contactmomenten: await databases
+        .voor(gemeente)
+        .selectFrom('contactmoment')
+        .select('id')
+        .where('vastgelegd_door', '=', iris)
+        .orderBy('id')
+        .execute(),
+      audit: await databases
+        .voor(gemeente)
+        .selectFrom('audit')
+        .select(['id', 'handeling', 'objecttype', 'object_id', 'gemeente'])
+        .where('actor', '=', iris)
+        .orderBy('id')
+        .execute(),
+    });
+    const vlietdorpVoor = await vanIris(vlietdorp);
+    const heuvelstadVoor = await vanIris(heuvelstad);
+
+    const antwoord = await vraag('POST', '/contactmomenten', 'iris', contact({ bsn: BSN_SAM }));
+
+    expect(antwoord.status).toBe(422);
+    const tekst = await antwoord.text();
+    expect(tekst).toContain('de gemeente kent deze persoon niet');
+    expect(tekst).not.toContain(BSN_SAM);
+    const heuvelstadNa = await vanIris(heuvelstad);
+    expect(heuvelstadNa.contactmomenten).toEqual(heuvelstadVoor.contactmomenten);
+    const nieuw = heuvelstadNa.audit.filter((r) => !heuvelstadVoor.audit.some((v) => v.id === r.id));
+    expect(nieuw.map((r) => [r.handeling, r.objecttype, r.gemeente])).toEqual([
+      ['contactmoment vastleggen geweigerd', 'contactmoment', 'heuvelstad'],
+    ]);
+    expect(await vanIris(vlietdorp)).toEqual(vlietdorpVoor);
   });
 });

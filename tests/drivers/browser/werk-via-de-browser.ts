@@ -26,11 +26,20 @@ const TERMIJNSTATUS = /^(ruim|let op|vandaag|verstreken)\b/;
 // CA. VERTROUWDE_SPKI noemt de SHA-256 (base64, met komma's) van de publieke sleutels van precies
 // die servercertificaten: Chromium vertrouwt die, en blijft alle andere gewoon controleren.
 const vertrouwd = process.env['VERTROUWDE_SPKI'];
+const args = vertrouwd ? [`--ignore-certificate-errors-spki-list=${vertrouwd}`] : [];
 let browser: Promise<Browser> | undefined;
-export const deBrowser = (): Promise<Browser> =>
-  (browser ??= chromium.launch({
+export const deBrowser = (): Promise<Browser> => (browser ??= chromium.launch({ headless: true, args }));
+
+// Playwright zet de back/forward-cache (bfcache) van Chromium standaard uit, en de headless shell kent
+// hem niet. Wat een gebruiker met de knop Terug ziet, toetst alleen de volledige Chromium met de bfcache
+// aan (dreigingsmodel VS8). Alleen voor die toets: elders zou Terug anders werken dan de drivers verwachten.
+let browserMetTerugcache: Promise<Browser> | undefined;
+export const deBrowserMetTerugcache = (): Promise<Browser> =>
+  (browserMetTerugcache ??= chromium.launch({
+    channel: 'chromium',
     headless: true,
-    args: vertrouwd ? [`--ignore-certificate-errors-spki-list=${vertrouwd}`] : [],
+    args,
+    ignoreDefaultArgs: ['--disable-back-forward-cache'],
   }));
 
 // De werkplek en het portaal moeten werken onder de securityheaders van nginx (dreigingsmodel M3);
@@ -45,8 +54,8 @@ const sporenMap = process.env['BROWSER_SPOREN'];
 let openSporen: BrowserContext[] = [];
 
 /** Een nieuwe browsercontext die schendingen van de CSP op de werkplek en het portaal vastlegt. */
-export async function nieuweContext(): Promise<BrowserContext> {
-  const context = await (await deBrowser()).newContext();
+export async function nieuweContext(metTerugcache = false): Promise<BrowserContext> {
+  const context = await (await (metTerugcache ? deBrowserMetTerugcache() : deBrowser())).newContext();
   if (sporenMap) {
     await context.tracing.start({ screenshots: true, snapshots: true });
     openSporen.push(context);
@@ -92,7 +101,9 @@ export async function bewaarSporen(naam: string, bewaren: boolean): Promise<void
 
 export async function sluitBrowser(): Promise<void> {
   if (browser) await (await browser).close();
+  if (browserMetTerugcache) await (await browserMetTerugcache).close();
   browser = undefined;
+  browserMetTerugcache = undefined;
 }
 
 /** "vlietdorp" -> "Vlietdorp", zoals op het startscherm. */
@@ -103,25 +114,30 @@ const werkplek = (pad: string): string => new URL(pad, omgeving('WERKPLEK_URL'))
 
 /** Logt de consulent in via het startscherm en het Keycloak-formulier, in een eigen context. */
 export async function logIn(context: BrowserContext, consulent: string): Promise<Page> {
-  const pagina = await context.newPage();
-  const gemeente = gemeenteVan(consulent);
-  await pagina.goto(werkplek('/'));
-  await pagina.getByRole('link', { name: `Inloggen bij ${weergavenaam(gemeente)}` }).click();
-  await pagina.locator('#username').fill(gebruikersnaam(consulent));
-  await pagina.locator('#password').fill(await wachtwoord(gemeente, gebruikersnaam(consulent)));
-  await pagina.locator('#kc-login').click();
-  await pagina.getByRole('button', { name: 'Uitloggen' }).waitFor();
-  return pagina;
+  return logInOp(context, werkplek('/'), consulent);
 }
 
 /** Logt een inwoner in via het startscherm van het portaal (ADR-0026) en het Keycloak-formulier. */
 export async function logInInHetPortaal(context: BrowserContext, inwoner: string): Promise<Page> {
+  return logInOp(context, new URL('/', omgeving('PORTAAL_URL')).href, inwoner);
+}
+
+async function logInOp(context: BrowserContext, startscherm: string, gebruiker: string): Promise<Page> {
   const pagina = await context.newPage();
-  const gemeente = gemeenteVan(inwoner);
-  await pagina.goto(new URL('/', omgeving('PORTAAL_URL')).href);
-  await pagina.getByRole('link', { name: `Inloggen bij ${weergavenaam(gemeente)}` }).click();
-  await pagina.locator('#username').fill(gebruikersnaam(inwoner));
-  await pagina.locator('#password').fill(await wachtwoord(gemeente, gebruikersnaam(inwoner)));
+  const gemeente = gemeenteVan(gebruiker);
+  // De BFF laat per adres maar een paar inlogpogingen per minuut toe (M4). Een eerdere stap kan die al
+  // hebben opgebruikt: dan wachten zoals Retry-After zegt, in plaats van te rekenen op een vers venster (LES-0011).
+  for (let poging = 1; ; poging++) {
+    await pagina.goto(startscherm);
+    const [antwoord] = await Promise.all([
+      pagina.waitForResponse((r) => new URL(r.url()).pathname.startsWith('/auth/inloggen/')),
+      pagina.getByRole('link', { name: `Inloggen bij ${weergavenaam(gemeente)}` }).click(),
+    ]);
+    if (antwoord.status() !== 429 || poging === 3) break;
+    await pagina.waitForTimeout((Number(antwoord.headers()['retry-after'] ?? '60') + 1) * 1000);
+  }
+  await pagina.locator('#username').fill(gebruikersnaam(gebruiker));
+  await pagina.locator('#password').fill(await wachtwoord(gemeente, gebruikersnaam(gebruiker)));
   await pagina.locator('#kc-login').click();
   await pagina.getByRole('button', { name: 'Uitloggen' }).waitFor();
   return pagina;

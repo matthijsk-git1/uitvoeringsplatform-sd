@@ -265,8 +265,27 @@ Optie A. [P]
   (`resourceNames`). Afgevallen: de webhooks zelf beheren met een eigen CA, omdat dat flink
   afwijkt van de chart.
 - [F] **De controle op service links** (LES-0004) rendert nu elke overlay met `kubectl
-  kustomize`. De Deployment van de controller krijgt `enableServiceLinks: false` via een patch,
+kustomize`. De Deployment van de controller krijgt `enableServiceLinks: false` via een patch,
   en de ruwe bestanden lieten dat niet zien. Zonder de patch faalt de controle (geprobeerd).
+
+## Aanvulling (2026-11-12, uitvoering na het portaal, de objectopslag en Mailpit)
+
+Het beleid dekt meer dan de opsomming in het besluit (#157, punt 3):
+
+- [F] **Eigen images**: de regel geldt voor een glob, `localhost:5001/uitvoeringsplatform/*`
+  (`infra/k8s/overlays/lokaal/beleid-regels/regels.yaml`). Daarmee valt ook het image van het
+  portaal (ADR-0026) eronder. De kennisgever draait op het image van de API (ADR-0031).
+- [F] **Images van anderen op hun digest** (`static: pass`): naast Keycloak en postgres ook de
+  objectopslag SeaweedFS (ADR-0030) en Mailpit (ADR-0031). `cluster:op` leest die digests uit
+  `infra/k8s/base/basis` en zet ze in de ConfigMap `beleid-waarden`.
+- [F] **De handtekening van SeaweedFS** controleert `cluster:op` vóór de uitrol met `cosign verify`
+  tegen de publieke Sigstore: de release-workflow van `seaweedfs/seaweedfs` op de tag uit het
+  manifest, met de uitgever van GitHub Actions. Klopt die niet, dan rolt het script niet uit. Dat is
+  een verbinding naar buiten, alleen bij die controle; voor het eigen ondertekenen blijft gelden
+  "niets naar buiten". ADR-0030 besloot dit (punt 4 bij "Uitkomst van de proef": "de handtekening
+  controleert het script dat het image binnenhaalt").
+- [Q] ADR-0030 zegt niets over CI. De job `cluster` (`scripts/ci/cluster.sh`) draait `cluster:op`,
+  dus ook CI doet deze controle tegen de publieke Sigstore. Is dat zo bedoeld?
 
 ## Gevolgen
 

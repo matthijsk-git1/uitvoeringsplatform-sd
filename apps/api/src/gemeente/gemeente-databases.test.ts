@@ -1,6 +1,7 @@
 import type { Kysely } from 'kysely';
 import { describe, expect, it } from 'vitest';
 import type { Schema } from '../database/schema.js';
+import { Log } from '../log/log.js';
 import { leesConfiguratie } from './configuratie.js';
 import { parseGemeente } from './gemeente.js';
 import { GemeenteDatabases, maakPool, type Verbinding } from './gemeente-databases.js';
@@ -81,15 +82,17 @@ describe('maakPool (LES-0012)', () => {
   };
 
   it('een verbroken verbinding in de pool stopt het proces niet: de pool heeft een luisteraar voor error', async () => {
-    const meldingen: string[] = [];
-    const pool = maakPool(verbinding, (tekst) => meldingen.push(tekst));
+    const regels: string[] = [];
+    const logboek = new Log({ info: () => undefined, waarschuwing: () => undefined, fout: (r) => regels.push(r) });
+    const pool = maakPool(verbinding, parseGemeente('vlietdorp', ['vlietdorp']), logboek);
 
     // Zonder luisteraar gooit emit('error') de fout; met luisteraar niet.
-    expect(() => pool.emit('error', new Error('Connection terminated unexpectedly'))).not.toThrow();
-    expect(meldingen).toEqual([
-      'gemeente_vlietdorp: verbinding in de pool verbroken: Connection terminated unexpectedly',
-    ]);
-    expect(meldingen.join()).not.toContain('geheim-v');
+    expect(() =>
+      pool.emit('error', Object.assign(new Error('Connection terminated unexpectedly'), { code: 'ECONNRESET' })),
+    ).not.toThrow();
+    // De gemeente vooraan (ADR-0003); van de fout alleen de naam en de code, niet de melding.
+    expect(regels).toEqual(['vlietdorp: verbinding met gemeente_vlietdorp in de pool verbroken: Error (ECONNRESET)']);
+    expect(regels.join()).not.toContain('geheim-v');
     await pool.end();
   });
 });

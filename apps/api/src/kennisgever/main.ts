@@ -4,11 +4,14 @@ import { nuAlsTijdstip } from '../klok.js';
 import { KennisgevingOpslag } from '../wmo-melding/adapters/database/kennisgeving-opslag.js';
 import { SmtpMailer } from '../wmo-melding/adapters/smtp/smtp-mailer.js';
 import { Kennisgever } from '../wmo-melding/application/kennisgever.js';
+import { GEEN_GEMEENTE, log } from '../log/log.js';
+import { stopregel } from './foutregel.js';
 import { leesKennisgeverInstellingen, weergavenaam } from './instellingen.js';
 
 // De kennisgever (ADR-0031): een eigen proces met hetzelfde image als de API. Elke ronde per gemeente de
 // berichten die aan de beurt zijn; stopt netjes bij SIGTERM of SIGINT, na de lopende ronde. De log noemt
-// alleen gemeenten, aantallen en interne ID's van berichten, nooit een adres.
+// alleen gemeenten, aantallen en interne ID's van berichten, nooit een adres. Elke regel begint met de gemeente,
+// of met `-` voor het proces zelf (ADR-0003, `log/log.ts`).
 
 const configuratie = leesKennisgeverConfiguratie(process.env);
 const instellingen = leesKennisgeverInstellingen(process.env);
@@ -20,14 +23,7 @@ const kennisgever = new Kennisgever(new KennisgevingOpslag(databases), mailer, w
 // was: de soort en de plek, niet de melding zelf, want die kan een adres bevatten.
 for (const soort of ['uncaughtException', 'unhandledRejection'] as const) {
   process.on(soort, (fout: unknown) => {
-    const f = fout instanceof Error ? fout : undefined;
-    const code = f !== undefined && 'code' in f ? ` (${String(f.code)})` : '';
-    const plek =
-      f?.stack
-        ?.split('\n')
-        .filter((regel) => regel.trimStart().startsWith('at '))
-        .slice(0, 8) ?? [];
-    console.error([`kennisgever: gestopt na ${soort}: ${f?.name ?? typeof fout}${code}`, ...plek].join('\n'));
+    console.error(stopregel(soort, fout));
     process.exit(1);
   });
 }
@@ -49,7 +45,8 @@ const wacht = (seconden: number) =>
     };
   });
 
-console.log(
+log.info(
+  GEEN_GEMEENTE,
   `kennisgever: elke ${instellingen.intervalSeconden} s, gemeenten ${configuratie.gemeenten.map((g) => g.gemeente).join(', ')}`,
 );
 let eerste = true;
@@ -59,16 +56,18 @@ while (!stoppen) {
       const verslag = await kennisgever.ronde(gemeente, nuAlsTijdstip());
       const iets = verslag.verstuurd + verslag.mislukt + verslag.nietVerstuurd > 0;
       if (eerste || iets) {
-        console.log(
-          `${gemeente}: ${eerste ? 'eerste ' : ''}ronde klaar (verstuurd ${verslag.verstuurd}, mislukt ${verslag.mislukt}, niet verstuurd ${verslag.nietVerstuurd})`,
+        log.info(
+          gemeente,
+          `${eerste ? 'eerste ' : ''}ronde klaar (verstuurd ${verslag.verstuurd}, mislukt ${verslag.mislukt}, niet verstuurd ${verslag.nietVerstuurd})`,
         );
       }
       for (const bericht of verslag.teLaat) {
-        console.warn(`${gemeente}: kennisgeving bij ${bericht} na de termijn van 48 uur nog niet verstuurd`);
+        log.waarschuwing(gemeente, `kennisgeving bij ${bericht} na de termijn van 48 uur nog niet verstuurd`);
       }
     } catch (fout) {
-      // De volgende ronde probeert het opnieuw; de wachtrij staat in de database.
-      console.error(`${gemeente}: ronde mislukt: ${fout instanceof Error ? fout.message : String(fout)}`);
+      // De volgende ronde probeert het opnieuw; de wachtrij staat in de database. Niet de melding in de log:
+      // die kan een adres bevatten (KG3).
+      log.fout(gemeente, 'ronde mislukt', fout);
     }
   }
   eerste = false;
@@ -77,4 +76,4 @@ while (!stoppen) {
 
 mailer.sluit();
 await databases.onModuleDestroy();
-console.log('kennisgever: gestopt');
+log.info(GEEN_GEMEENTE, 'kennisgever: gestopt');

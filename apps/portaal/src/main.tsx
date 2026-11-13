@@ -4,6 +4,9 @@ import '@uitvoeringsplatform/design-system/thema.css';
 import { StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';
 import { App } from './App';
+import { herlaadUitDeTerugcache } from './terugcache';
+
+herlaadUitDeTerugcache(window);
 
 const wortel = document.getElementById('root');
 if (!wortel) {

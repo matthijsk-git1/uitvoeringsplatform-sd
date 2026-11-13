@@ -59,6 +59,17 @@ describe('TokenControle', () => {
     await expect(controle.controleer(bearer(token))).rejects.toBeInstanceOf(NietGeauthenticeerd);
   });
 
+  // De rol systeem hoort alleen bij de vaste systeemactoren, zonder token (ADR-0025, aanvulling 2026-11-12).
+  // Geen realm kent hem; staat hij toch in een token, dan weigeren we het hele token.
+  it.each([[['systeem']], [['consulent', 'systeem']], [['inwoner', 'systeem']]])(
+    'weigert een token met de rol systeem (%j)',
+    async (rollen) => {
+      const token = await maakToken(sleutels, { realm: 'vlietdorp', rollen, bsn: '111111111' });
+
+      await expect(controle.controleer(bearer(token))).rejects.toBeInstanceOf(NietGeauthenticeerd);
+    },
+  );
+
   it('een medewerker krijgt nooit een BSN, ook niet als het token er een heeft', async () => {
     const token = await maakToken(sleutels, { realm: 'vlietdorp', rollen: ['consulent'], bsn: '111111111' });
 

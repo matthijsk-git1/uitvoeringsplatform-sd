@@ -200,6 +200,7 @@ beforeEach(() => {
   gevraagd.length = 0;
   correcties.length = 0;
   log.length = 0;
+  voorkeuren.length = 0;
 });
 
 const inwonerToken = (realm = 'vlietdorp', bsn = EIGEN_BSN) =>
@@ -230,6 +231,12 @@ const stuurPlan = async (id: string, body: string, token?: string) =>
   });
 const get = async (pad: string, token?: string) =>
   fetch(`${basis}${pad}`, token ? { headers: { authorization: `Bearer ${token}` } } : undefined);
+const zetKennisgeving = async (body: string, token?: string) =>
+  fetch(`${basis}/portaal/kennisgeving`, {
+    method: 'PUT',
+    headers: { 'content-type': 'application/json', ...(token ? { authorization: `Bearer ${token}` } : {}) },
+    body,
+  });
 
 describe('routes van het portaal (ADR-0025)', () => {
   it('POST /portaal/meldingen als inwoner: 201, met de gemeente en het BSN uit het token', async () => {
@@ -302,6 +309,8 @@ describe('routes van het portaal (ADR-0025)', () => {
     expect((await get('/portaal/meldingen/M-1')).status).toBe(401);
     expect((await get('/portaal/meldingen')).status).toBe(401);
     expect((await get('/portaal/mijn-gegevens')).status).toBe(401);
+    expect((await get('/portaal/kennisgeving')).status).toBe(401);
+    expect((await get('/portaal/berichten/B-M-1')).status).toBe(401);
     expect(gevraagd).toEqual([]);
   });
 
@@ -318,10 +327,15 @@ describe('routes van het portaal (ADR-0025)', () => {
     expect((await stuurPlan('M-1', JSON.stringify({ inhoud: 'JVBERi0=' }), token)).status).toBe(403);
     expect((await get('/portaal/berichten', token)).status).toBe(403);
     expect((await get('/portaal/kennisgeving', token)).status).toBe(403);
+    expect(
+      (await zetKennisgeving(JSON.stringify({ adres: 'sam.jansen@example.org', wilKennisgeving: true }), token)).status,
+    ).toBe(403);
+    expect((await get('/portaal/berichten/B-M-1', token)).status).toBe(403);
     expect((await get('/portaal/meldingen', token)).status).toBe(403);
     expect((await get('/portaal/mijn-gegevens', token)).status).toBe(403);
     expect(ingediend).toEqual([]);
     expect(gevraagd).toEqual([]);
+    expect(voorkeuren).toEqual([]);
   });
 
   it('GET /portaal/meldingen/:id: 200 voor de eigen melding, 404 anders, 400 bij een ongeldig ID', async () => {
@@ -418,6 +432,36 @@ describe('routes van het portaal (ADR-0025)', () => {
     expect((await get('/portaal/meldingen/M-9/verslag', token)).status).toBe(404);
     expect((await get('/portaal/meldingen/M_1%27/verslag', token)).status).toBe(400);
     expect((await get('/portaal/meldingen/M-1/verslag')).status).toBe(401);
+  });
+
+  // Niets met persoonsgegevens in een cache, ook niet op een gedeelde computer (dreigingsmodel verslag I5, VS1).
+  // Ook een foutantwoord: ook dat zegt iets over een melding.
+  it('Cache-Control: no-store op het verslag, op een foutantwoord en op een document (I5, VS1)', async () => {
+    const token = await inwonerToken();
+    const antwoorden = {
+      verslag: await get('/portaal/meldingen/M-1/verslag', token),
+      mijnGegevens: await get('/portaal/mijn-gegevens', token),
+      document: await get('/portaal/meldingen/M-1/documenten/DOC-1', token),
+      nietGevonden: await get('/portaal/meldingen/M-9/verslag', token),
+      ongeldig: await get('/portaal/meldingen/M_1%27/verslag', token),
+      zonderToken: await get('/portaal/meldingen/M-1/verslag'),
+      onverwerkbaar: await vraagCorrectie('M-1', JSON.stringify({ tekst: '' }), token),
+      kapotteJson: await post('{kapot', token),
+    };
+
+    expect(Object.fromEntries(Object.entries(antwoorden).map(([naam, a]) => [naam, a.status]))).toEqual({
+      verslag: 200,
+      mijnGegevens: 200,
+      document: 200,
+      nietGevonden: 404,
+      ongeldig: 400,
+      zonderToken: 401,
+      onverwerkbaar: 422,
+      kapotteJson: 400,
+    });
+    for (const [naam, a] of Object.entries(antwoorden)) {
+      expect([naam, a.headers.get('cache-control')]).toEqual([naam, 'no-store']);
+    }
   });
 
   it('GET /portaal/meldingen: 200 met de eigen meldingen; gemeente en BSN uit het token', async () => {

@@ -105,6 +105,167 @@ printf 'services:\n  b:\n    image: %s\n' postgres:18.5@sha256:cccc | schrijf in
 printf 'spec:\n  containers:\n    - image: %s\n' "$pg" | schrijf infra/k8s/base/db.yaml
 geval "twee compose-bestanden met een andere versie" fout "wijkt af van infra/compose/docker-compose.yml" node scripts/ci/controleer-k8s-images.mjs
 
+echo "== Dependabot werkt een image in compose en infra/k8s samen bij (LES-0013)"
+dependabot() { # items onder updates (met \n), groepen bovenaan (met \n, of leeg)
+  nieuw
+  printf 'services:\n  db:\n    image: %s\n' "$pg" | schrijf infra/compose/docker-compose.yml
+  printf 'services:\n  door:\n    image: %s\n' "$socat" | schrijf infra/kind/sigstore/compose.yml
+  printf 'apiVersion: apps/v1\nkind: Deployment\nspec:\n  containers:\n    - image: %s\n' "$pg" | schrijf infra/k8s/base/basis/db.yaml
+  printf 'patches:\n  - patch: |-\n      - value:\n          image: %s\n' "$socat" | schrijf infra/k8s/overlays/lokaal/beleid/kustomization.yaml
+  printf "version: 2\n${2:+multi-ecosystem-groups:\\n$2}updates:\n$1" | schrijf .github/dependabot.yml
+}
+groep='  anderen:\n    schedule:\n      interval: weekly\n'
+item() { # ecosysteem, map, groep (of leeg), patterns (of leeg)
+  printf '  - package-ecosystem: %s\\n    directories:\\n      - %s\\n' "$1" "$2"
+  if [ -n "$3" ]; then printf '    multi-ecosystem-group: %s\\n' "$3"; fi
+  if [ -n "$4" ]; then printf '    patterns: [%s]\\n' "$4"; fi
+}
+compose_in=$(item docker-compose /infra/compose anderen "'*'")
+k8s_in=$(item docker '/infra/k8s/base/*' anderen "'*'")
+dependabot "$compose_in$k8s_in" "$groep"
+geval "compose en k8s in één groep" ok "met de hand: infra/k8s/overlays/lokaal/beleid/kustomization.yaml" node scripts/ci/controleer-dependabot-images.mjs
+dependabot "$(item docker-compose /infra/compose "" "")" ""
+geval "alleen compose (de opzet van voor LES-0013)" fout "niet bij in dezelfde multi-ecosystem-group" node scripts/ci/controleer-dependabot-images.mjs
+dependabot "$compose_in$(item docker /infra/k8s/base/basis ander "'*'")" "$groep  ander:\n    schedule:\n      interval: weekly\n"
+geval "k8s in een andere groep" fout "infra/k8s/base/basis/db.yaml: postgres staat ook in infra/compose" node scripts/ci/controleer-dependabot-images.mjs
+dependabot "$compose_in$(item docker /infra/k8s/base anderen "'*'")" "$groep"
+geval "k8s-map niet gedekt" fout "werkt /infra/k8s/base/basis (docker)" node scripts/ci/controleer-dependabot-images.mjs
+dependabot "$(item docker-compose /infra/compose anderen "")$k8s_in" "$groep"
+geval "groep zonder patterns" fout "patterns ontbreekt" node scripts/ci/controleer-dependabot-images.mjs
+dependabot "$compose_in$k8s_in" ""
+geval "groep niet bovenaan" fout "multi-ecosystem-group anderen staat niet bovenaan" node scripts/ci/controleer-dependabot-images.mjs
+dependabot "$compose_in$k8s_in" "$groep"
+printf 'patches: []\n' | schrijf infra/k8s/overlays/lokaal/beleid/kustomization.yaml
+geval "met de hand zonder image uit compose" fout "heeft geen image uit compose meer" node scripts/ci/controleer-dependabot-images.mjs
+
+echo "== Images van anderen uit infra/k8s/base/basis (ADR-0022)"
+anderen() { # image in basis/db.yaml, image in basis/tweede.yaml (of leeg)
+  nieuw
+  printf 'spec:\n  containers:\n    - image: %s\n' "$1" | schrijf infra/k8s/base/basis/db.yaml
+  if [ -n "$2" ]; then printf 'spec:\n  containers:\n    - name: b\n      image: %s\n' "$2" | schrijf infra/k8s/base/basis/tweede.yaml; fi
+  # Gereedschap voor het lokale cluster, buiten base/basis: hoort niet in de lijst.
+  printf 'spec:\n  containers:\n    - image: %s\n' "$socat" | schrijf infra/k8s/overlays/lokaal/x/pod.yaml
+}
+anderen "$pg" "$pg"
+geval "zelfde image twee keer, de overlay niet" ok "ok: 1 image(s) van anderen" node scripts/ci/images-van-anderen.mjs lijst
+anderen "$pg" quay.io/keycloak/keycloak:26.8.2
+geval "image zonder digest" fout "quay.io/keycloak/keycloak:26.8.2: zonder digest" node scripts/ci/images-van-anderen.mjs lijst
+anderen "$pg" postgres:18.5@sha256:cccc
+geval "twee versies van hetzelfde image" fout "twee versies van postgres" node scripts/ci/images-van-anderen.mjs lijst
+nieuw
+printf 'kind: Namespace\n' | schrijf infra/k8s/base/basis/namespace.yaml
+geval "geen images in base/basis" fout "geen images gevonden in infra/k8s/base/basis" node scripts/ci/images-van-anderen.mjs lijst
+
+echo "== Uitzonderingen voor de images van anderen: reden en einddatum (ADR-0022)"
+uitzondering() { nieuw; printf '%b' "$1" | schrijf scripts/ci/trivy/uitzonderingen-images.yaml; } # inhoud, met \n
+controle_uitz=(node scripts/ci/controleer-uitzonderingen-images.mjs)
+kop='# proef\nvulnerabilities:\n  - id: CVE-2026-0001\n    purls:\n      - pkg:deb/debian/libproef\n'
+reden='    statement: >-\n      Nog geen fix; de functie wordt niet gebruikt. Akkoord 2026-11-12.\n'
+uitzondering 'vulnerabilities: []\n'
+geval "lege lijst" ok "" "${controle_uitz[@]}"
+uitzondering "${kop}${reden}    expired_at: 2099-12-31\n"
+geval "met reden en einddatum" ok "" "${controle_uitz[@]}"
+uitzondering "${kop}    expired_at: 2099-12-31\n"
+geval "zonder reden" fout "CVE-2026-0001: geen reden (statement)" "${controle_uitz[@]}"
+uitzondering "${kop}    statement: >-\n    expired_at: 2099-12-31\n"
+geval "lege reden" fout "CVE-2026-0001: geen reden (statement)" "${controle_uitz[@]}"
+uitzondering "${kop}${reden}"
+geval "zonder einddatum" fout "CVE-2026-0001: geen einddatum (expired_at)" "${controle_uitz[@]}"
+uitzondering "${kop}${reden}    expired_at: 2020-01-01\n"
+geval "verlopen" fout "CVE-2026-0001: verlopen op 2020-01-01" "${controle_uitz[@]}"
+uitzondering "${kop}${reden}    expired_at: \"2099-12-31\"\n"
+geval "einddatum tussen aanhalingstekens" fout "CVE-2026-0001: einddatum \"2099-12-31\" is geen datum (jjjj-mm-dd)" "${controle_uitz[@]}"
+uitzondering "${kop}${reden}    expired_at: 2099-02-30\n"
+geval "einddatum die niet bestaat" fout "CVE-2026-0001: einddatum 2099-02-30 is geen datum (jjjj-mm-dd)" "${controle_uitz[@]}"
+uitzondering "vulnerabilities: []\nmisconfigurations:\n  - id: KSV-0114\n"
+geval "andere soort dan vulnerabilities" fout "alleen vulnerabilities" "${controle_uitz[@]}"
+uitzondering "vulnerabilities:\n  - statement: reden\n    id: CVE-2026-0001\n    expired_at: 2099-12-31\n"
+geval "uitzondering die niet met id begint" fout "begint niet met id" "${controle_uitz[@]}"
+nieuw
+geval "geen bestand" fout "scripts/ci/trivy/uitzonderingen-images.yaml ontbreekt" "${controle_uitz[@]}"
+
+echo "== Uitslag van de scan van de images van anderen (ADR-0022)"
+uitslag() { # Trivy-JSON voor postgres (of leeg: geen uitslag)
+  nieuw
+  printf 'spec:\n  containers:\n    - image: %s\n' "$pg" | schrijf infra/k8s/base/basis/db.yaml
+  mkdir -p "$map/uitslag"
+  if [ -n "$1" ]; then printf '%s' "$1" | schrijf uitslag/postgres.json; fi
+}
+kwetsbaarheid() { # ernst, versie met de fix (leeg: nog geen fix), [status]
+  printf '{"Results":[{"Target":"proef","Vulnerabilities":[{"VulnerabilityID":"CVE-2026-0002","PkgName":"libproef","InstalledVersion":"1.0","FixedVersion":"%s","Severity":"%s"%s}]}]}' \
+    "$2" "$1" "${3:+,\"Status\":\"$3\"}"
+}
+rapport_tonen() { # het rapport van de dagelijkse run, op stdout
+  node scripts/ci/images-van-anderen.mjs rapport "$map/uitslag" --uitvoer "$map/rapport.md" && cat "$map/rapport.md"
+}
+uitslag '{"Results":[{"Target":"proef"}]}'
+geval "geen bevindingen" ok "" node scripts/ci/images-van-anderen.mjs rapport "$map/uitslag"
+uitslag "$(kwetsbaarheid HIGH 1.1 fixed)"
+geval "HIGH met een fix blokkeert" fout "$pg: CVE-2026-0002 (HIGH) in libproef 1.0, opgelost in 1.1" node scripts/ci/images-van-anderen.mjs rapport "$map/uitslag"
+uitslag "$(kwetsbaarheid CRITICAL 1.1)"
+geval "CRITICAL met een fix blokkeert" fout "CVE-2026-0002 (CRITICAL)" node scripts/ci/images-van-anderen.mjs rapport "$map/uitslag"
+uitslag "$(kwetsbaarheid HIGH "" fixed)"
+geval "HIGH met status fixed maar zonder versie blokkeert (bij twijfel)" fout "CVE-2026-0002 (HIGH)" node scripts/ci/images-van-anderen.mjs rapport "$map/uitslag"
+uitslag "$(kwetsbaarheid HIGH "" affected)"
+geval "HIGH zonder fix blokkeert niet op een pull request" ok "zonder fix, blokkeert niet: $pg: CVE-2026-0002 (HIGH)" node scripts/ci/images-van-anderen.mjs rapport "$map/uitslag"
+uitslag "$(kwetsbaarheid HIGH "" affected)"
+geval "HIGH zonder fix staat wel in het rapport" ok "| CVE-2026-0002 | HIGH | libproef | 1.0 | nee |" rapport_tonen
+uitslag "$(kwetsbaarheid HIGH 1.1 fixed)"
+geval "HIGH met een fix in het rapport" ok "| CVE-2026-0002 | HIGH | libproef | 1.0 | ja: 1.1 |" rapport_tonen
+uitslag "$(kwetsbaarheid MEDIUM 1.1)"
+geval "MEDIUM blokkeert niet" ok "" node scripts/ci/images-van-anderen.mjs rapport "$map/uitslag"
+uitslag "$(kwetsbaarheid HIGH 1.1)"
+geval "HIGH met een rapport: niet blokkerend" ok "1 bevinding(en), waarvan 1 met een fix" node scripts/ci/images-van-anderen.mjs rapport "$map/uitslag" --uitvoer "$map/rapport.md"
+uitslag ""
+geval "uitslag van een image ontbreekt" fout "geen uitslag voor postgres" node scripts/ci/images-van-anderen.mjs rapport "$map/uitslag"
+
+echo "== Moet de scan van de images van anderen draaien op een pull request (ADR-0022)"
+nodig() { printf '%b' "$1" | bash scripts/ci/images-van-anderen-nodig.sh; } # gewijzigde paden, met \n
+nodig_kort() { nodig "$1" 2>/dev/null; } # alleen het antwoord op stdout
+geval "compose gewijzigd" ok "images-van-anderen-nodig: ja: infra/compose/docker-compose.yml" nodig 'apps/api/x.ts\ninfra/compose/docker-compose.yml\n'
+geval "een manifest in base/basis" ok "images-van-anderen-nodig: ja: infra/k8s/base/basis/postgres/x.yaml" nodig 'infra/k8s/base/basis/postgres/x.yaml\n'
+geval "de uitzonderingen" ok "ja: scripts/ci/trivy/uitzonderingen-images.yaml" nodig 'scripts/ci/trivy/uitzonderingen-images.yaml\n'
+geval "de scan zelf" ok "ja: scripts/ci/images-van-anderen.sh" nodig 'scripts/ci/images-van-anderen.sh\n'
+geval "de workflow" ok "ja: .github/workflows/images-van-anderen.yml" nodig '.github/workflows/images-van-anderen.yml\n'
+geval "andere paden" ok "images-van-anderen-nodig: nee" nodig 'apps/api/x.ts\ninfra/k8s/base/platform/api.yaml\ninfra/compose/ander.yml\n'
+geval "andere paden: precies nee op stdout" ok "nee" nodig_kort 'apps/api/x.ts\n'
+geval "lege invoer: bij twijfel ja" ok "images-van-anderen-nodig: ja: geen enkel pad" nodig ''
+geval "pad met ..: bij twijfel ja" ok "images-van-anderen-nodig: ja: geen gewoon pad" nodig 'apps/../infra/compose/docker-compose.yml\n'
+geval "pad door git gequote: bij twijfel ja" ok "images-van-anderen-nodig: ja: geen gewoon pad" nodig '"apps/\\303\\251.ts"\n'
+
+echo "== Issue van de dagelijkse scan: één open issue, geen dubbele (ADR-0022)"
+# Een nep-gh die elke aanroep op stderr zet en antwoordt uit $CONTROLE_ROOT/nummer en /body. Een
+# tweede issue naast een open issue is een fout.
+issue() { # nummer van het open issue (of leeg), vingerafdruk in dat issue
+  nieuw
+  cat <<'EOF' | schrijf bin/gh
+#!/bin/bash
+echo "gh $*" >&2
+case "$1 $2" in
+  "issue list") cat "$CONTROLE_ROOT/nummer" 2>/dev/null || true ;;
+  "issue view") cat "$CONTROLE_ROOT/body" ;;
+  "issue create") if [ -s "$CONTROLE_ROOT/nummer" ]; then echo "FOUT: tweede issue" >&2; exit 1; fi ;;
+esac
+EOF
+  chmod +x "$map/bin/gh"
+  if [ -n "$1" ]; then echo "$1" >"$map/nummer"; fi
+  printf 'oud rapport\n<!-- vingerafdruk: %s -->\n' "$2" >"$map/body"
+}
+issue_script() { # bevindingen, vingerafdruk in het nieuwe rapport
+  env PATH="$map/bin:$PATH" BEVINDINGEN="$1" RAPPORT_TEKST="$(printf 'rapport\n<!-- vingerafdruk: %s -->' "$2")" \
+    RUN_URL=https://example.org/run bash scripts/ci/issue-images-van-anderen.sh
+}
+issue "" ""
+geval "bevinding zonder open issue: nieuw issue" ok "gh issue create" issue_script 1 aaaa
+issue 7 aaaa
+geval "zelfde bevindingen: niets nieuws" ok "issue #7 ongewijzigd" issue_script 1 aaaa
+issue 7 aaaa
+geval "andere bevindingen: issue bijwerken, niet een tweede" ok "gh issue edit 7" issue_script 2 bbbb
+issue 7 aaaa
+geval "geen bevindingen meer: melden in het issue" ok "geen HIGH of CRITICAL meer" issue_script 0 cccc
+issue "" ""
+geval "geen bevindingen, geen issue: niets" ok "geen bevindingen en geen open issue" issue_script 0 cccc
+
 echo "== Pods zonder service links, gerenderd (LES-0004)"
 pods() { # extra regel in de pod-spec
   nieuw
@@ -165,6 +326,24 @@ scenarios "een" "['een', 'drie']" "{}" "{}"
 geval "lijst noemt een scenario dat niet bestaat" fout 'scenarios.ts noemt een scenario dat niet bestaat: "drie"' node tests/controleer-scenarios.ts
 scenarios "een twee" "['een']" "{ twee: 'later' }" "{ twee: 'alleen API' }"
 geval "alleen via de API, maar niet uitgevoerd" fout 'scenario alleen via de API staat niet bij uitgevoerd: "twee"' node tests/controleer-scenarios.ts
+
+echo "== Status in de ADR-tabel gelijk aan het ADR-bestand (#99)"
+adrs() { # status in de tabel, status in het bestand, extra rij in de tabel (of leeg), extra bestand (of leeg)
+  nieuw
+  { echo "# ADR's"; echo; echo "| ADR | Onderwerp | Status |"; echo "| --- | --- | --- |"
+    echo "| [0001](0001-proef.md) | Proef | $1 |"; if [ -n "$3" ]; then echo "$3"; fi; } | schrijf docs/adr/README.md
+  printf '# ADR-0001: Proef\n\n- Status: %s\n- Datum: 2026-01-01\n' "$2" | schrijf docs/adr/0001-proef.md
+  printf '# ADR-NNNN: Titel\n\n- Status: voorgesteld | besloten\n' | schrijf docs/adr/0000-sjabloon.md
+  if [ -n "$4" ]; then printf '# ADR\n\n- Status: besloten\n' | schrijf "docs/adr/$4"; fi
+}
+adrs besloten besloten "" ""
+geval "zelfde status" ok "" node scripts/ci/controleer-adr-status.mjs
+adrs voorgesteld besloten "" ""
+geval "andere status in de tabel" fout 'status "besloten", maar docs/adr/README.md zegt "voorgesteld"' node scripts/ci/controleer-adr-status.mjs
+adrs besloten besloten "" 0002-zonder-rij.md
+geval "ADR-bestand zonder rij" fout "0002-zonder-rij.md: staat niet in de tabel" node scripts/ci/controleer-adr-status.mjs
+adrs besloten besloten "| [0003](0003-weg.md) | Weg | besloten |" ""
+geval "rij zonder bestand" fout "rij voor 0003-weg.md, maar dat bestand bestaat niet" node scripts/ci/controleer-adr-status.mjs
 
 echo
 if [ "$fouten" -gt 0 ]; then echo "$fouten geval(len) mislukt."; exit 1; fi

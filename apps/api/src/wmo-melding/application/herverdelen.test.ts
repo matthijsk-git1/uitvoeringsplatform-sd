@@ -94,6 +94,19 @@ function inzienOp(
   );
 }
 
+/**
+ * De taken van een melding zoals de consulent ze ziet. Eigenaar en status worden afgeleid uit de toewijzing en
+ * de afhandeling, niet opgeslagen (ADR-0029, migratie 0018).
+ */
+async function takenGezienDoor(opslag: GeheugenVerdeelopslag, consulent: string, meldingId: string) {
+  const opgeslagen: OpgeslagenTaak[] = opslag.taken
+    .filter((t) => t.melding === meldingId)
+    .map((t, i) => ({ id: `t-${i}`, soort: t.soort, correctieverzoek: null, afgehandeld: null }));
+  const medewerker = { id: consulent, gemeente: vlietdorp, rollen: ['consulent'] };
+  const detail = await inzienOp(opslag, [], opgeslagen).inzien(medewerker, meldingId);
+  return detail.taken.map((t) => [t.soort, t.status, t.eigenaar]);
+}
+
 async function fout(belofte: Promise<unknown>): Promise<unknown> {
   try {
     await belofte;
@@ -126,7 +139,9 @@ describe('herverdelen en overdragen (golden cases GC-044 t/m GC-049)', () => {
         actor: 'TL-1',
       },
     ]);
-    expect(opslag.taken).toEqual([{ soort: 'overdracht', melding: 'M-1', eigenaar: 'C-20', status: 'open' }]);
+    // Zonder eigenaar en status: die worden afgeleid (ADR-0029, migratie 0018).
+    expect(opslag.taken).toEqual([{ soort: 'overdracht', melding: 'M-1' }]);
+    expect(await takenGezienDoor(opslag, 'C-20', 'M-1')).toEqual([['overdracht', 'open', 'C-20']]);
     expect(opslag.audit).toEqual([
       {
         gemeente: vlietdorp,
@@ -207,9 +222,11 @@ describe('herverdelen en overdragen (golden cases GC-044 t/m GC-049)', () => {
       { melding: 'M-2', soort: 'overdragen', consulent: 'C-20', reden: 'afwezig' },
     ]);
     expect(opslag.taken).toEqual([
-      { soort: 'overdracht', melding: 'M-1', eigenaar: 'C-20', status: 'open' },
-      { soort: 'overdracht', melding: 'M-2', eigenaar: 'C-20', status: 'open' },
+      { soort: 'overdracht', melding: 'M-1' },
+      { soort: 'overdracht', melding: 'M-2' },
     ]);
+    expect(await takenGezienDoor(opslag, 'C-20', 'M-1')).toEqual([['overdracht', 'open', 'C-20']]);
+    expect(await takenGezienDoor(opslag, 'C-20', 'M-2')).toEqual([['overdracht', 'open', 'C-20']]);
     const regel = (objectId: string): AuditRegel => ({
       actor: 'TL-1',
       actortype: 'medewerker',
@@ -236,7 +253,9 @@ describe('herverdelen en overdragen (golden cases GC-044 t/m GC-049)', () => {
     expect(vind(opslag, 'M-1')?.toegewezenAan).toBe('C-20');
     expect(vind(opslag, 'M-2')?.toegewezenAan).toBe('C-20');
     expect(opslag.taken).toEqual(takenNa047);
-    expect(opslag.taken.every((t) => t.eigenaar === 'C-20' && t.status === 'open')).toBe(true);
+    // Beide taken hebben nog eigenaar C-20 en status open, afgeleid (ADR-0029).
+    expect(await takenGezienDoor(opslag, 'C-20', 'M-1')).toEqual([['overdracht', 'open', 'C-20']]);
+    expect(await takenGezienDoor(opslag, 'C-20', 'M-2')).toEqual([['overdracht', 'open', 'C-20']]);
     const sindsdien = opslag.audit.slice(auditNa047).map((a) => a.regel);
     expect(
       sindsdien.filter(
@@ -352,6 +371,31 @@ describe('herverdelen en overdragen: randgevallen (R-010)', () => {
     ]);
     expect(vind(opslag, 'M-1')?.toegewezenAan).toBe('C-15');
   });
+
+  it('overdragen met van gelijk aan naar: 422, niets gewijzigd, alleen overdragen geweigerd (T4, W5)', async () => {
+    const { opslag, overdragen } = vlietdorpT_V1([melding('M-1'), melding('M-2', { status: 'nieuw' })]);
+
+    // Na trim() gelijk: de spaties maken er geen andere consulent van.
+    const weigering = await fout(overdragen.draagOver(tl1, 'T-V1', { van: 'C-15', naar: ' C-15 ', reden: 'afwezig' }));
+
+    expect(weigering).toBeInstanceOf(OngeldigeInvoer);
+    expect(statusVoorWeigering(weigering)).toBe(422);
+    expect(String(weigering)).not.toContain('M-1');
+    expect(opslag.meldingen.map((m) => m.toegewezenAan)).toEqual(['C-15', 'C-15']);
+    expect(opslag.toewijzingen).toEqual([]);
+    expect(opslag.taken).toEqual([]);
+    expect(opslag.audit.map((a) => a.regel)).toEqual([
+      {
+        actor: 'TL-1',
+        actortype: 'medewerker',
+        handeling: 'overdragen geweigerd',
+        objecttype: 'team',
+        objectId: 'T-V1',
+        doel: 'werk verdelen',
+      },
+    ]);
+  });
+
   it('een open taak gaat mee: na herverdelen is C-20 de eigenaar, niet meer C-15 (besluiten-briefing-d.md punt 16)', async () => {
     const { opslag } = await na044();
     const taken = [

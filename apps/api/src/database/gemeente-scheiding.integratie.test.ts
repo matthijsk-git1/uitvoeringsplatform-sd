@@ -277,7 +277,7 @@ describe('audittrail is append-only (afgedwongen door de database)', () => {
     ['een toewijzing wijzigen (de geschiedenis groeit alleen)', sql`update toewijzing set consulent = 'x'`],
     ['een toewijzing verwijderen', sql`delete from toewijzing`],
     ['een signaal verwijderen', sql`delete from signaal`],
-    ['een taak afhandelen of overdragen (R-010)', sql`update taak set status = 'open', eigenaar = 'x'`],
+    ['een taak aan een andere melding hangen (R-010, ADR-0029)', sql`update taak set melding = 'x'`],
     ['een verstrekte versie wijzigen (ADR-0028)', sql`update verslagversie set verstrekt_aan = 'x'`],
     ['een onderwerp van een verstrekte versie wijzigen', sql`update versieonderwerp set inhoud = 'x'`],
     ['een verstrekte versie verwijderen', sql`delete from verslagversie`],
@@ -303,6 +303,11 @@ describe('audittrail is append-only (afgedwongen door de database)', () => {
     ['een bericht verwijderen', sql`delete from bericht`],
     ['een voorkeur voor een kennisgeving wijzigen', sql`update kennisgevingvoorkeur set adres = null`],
     ['een wijkcode wijzigen', sql`update melding set wijkcode = 'W-X'`],
+    // E2 in docs/dreigingsmodel/verslag.md: instemming alleen lezen en toevoegen (migratie 0011, ADR-0028).
+    ['instemming met het portaal aan een ander hangen (E2)', sql`update instemming_portaal set persoon = 'x'`],
+    ['instemming met het portaal verplaatsen in de tijd', sql`update instemming_portaal set tijdstip = now()`],
+    ['instemming met het portaal verwijderen', sql`delete from instemming_portaal`],
+    ['alle instemmingen met het portaal leegmaken', sql`truncate instemming_portaal`],
     ['een tabel aanmaken', sql`create table indringer (id int)`],
   ])('de app-rol mag geen %s', async (_omschrijving, opdracht) => {
     await expect(opdracht.execute(databases.voor(vlietdorp))).rejects.toThrow(/permission denied/);

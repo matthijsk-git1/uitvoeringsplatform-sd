@@ -81,13 +81,15 @@ TypeScript strict; geen `any` zonder reden in een commentaar.
 - `pnpm cluster:back-up <gemeente> [bestand]` en `pnpm cluster:herstel <gemeente> <bestand>`:
   `pg_dump` en `pg_restore` van één gemeentedatabase in het cluster, als beheerrol; beide schrijven
   een auditregel. Herstel in één transactie: de gegevens uit de back-up, maar de audittrail groeit
-  alleen (regels van na de back-up blijven; afwijkende regels worden gemeld). Een kapotte back-up
+  alleen (regels van na de back-up blijven; afwijkende regels worden gemeld, en ook wie na de back-up de
+  voorkeur voor de kennisgeving veranderde, met alleen het persoons-ID, KG9). Een kapotte back-up
   verandert niets. `pnpm cluster:oefen-herstel [gemeente]` oefent dat met een merkteken en
   controleert ook de audit en dat de andere gemeenten ongemoeid blijven, en dat een document met een echt
   object na het herstel terug en op te halen is (herstel zet alleen de database terug, ADR-0030)
 - `pnpm cluster:specificaties`: na `cluster:op` de specificaties via de browser tegen de werkplek en
   het portaal in het cluster (achter nginx, https; een inwoner via het portaal; zonder de scenario's in
-  `ALLEEN_VIA_DE_API`), en axe tegen de werkplek en tegen het portaal (telefoon en laptop).
+  `ALLEEN_VIA_DE_API`), en axe tegen de werkplek en tegen het portaal (telefoon en laptop), en
+  `terug-na-uitloggen` achter het echte nginx (VS8).
   Testgegevens via `kubectl port-forward` naar postgres; zet daarna verse wachtwoorden voor de
   testgebruikers (op het scherm). Vereist `pnpm install` en `127.0.0.1 keycloak.localhost` in
   `/etc/hosts`; een minuut tussen twee runs (inloglimiet van de BFF, M4)
@@ -99,7 +101,7 @@ TypeScript strict; geen `any` zonder reden in een commentaar.
   Security weigert een pod met `--privileged`, de images zijn ondertekend door de bouwidentiteit,
   `cosign verify` weigert een andere identiteit of uitgever, en de policy-controller laat alleen
   eigen images met een attestatie van de bouwidentiteit en Keycloak, postgres, de objectopslag en Mailpit
-  op hun digest toe (ADR-0023; acht gevallen met `kubectl run --dry-run=server`)
+  op hun digest toe (ADR-0023; negen gevallen met `kubectl run --dry-run=server`)
 - `bash scripts/cluster/maak-policy-controller.sh`: maakt `infra/k8s/base/beleid/policy-controller.yaml`
   opnieuw uit de Helm-chart van de Sigstore policy-controller (chart op checksum, helm in een
   container); bij een nieuwe versie checksums ophogen, draaien en de diff nakijken. Dependabot
@@ -114,9 +116,16 @@ TypeScript strict; geen `any` zonder reden in een commentaar.
 - `bash scripts/ci/test-contextcontrole.sh`: test met nep-kubeconfigs dat de clusterscripts alleen de
   context `kind-uitvoeringsplatform` naar `https://127.0.0.1:<poort>` toelaten, zonder proxy
   (LES-0007; in `pnpm controle`, vereist kubectl)
+- `bash scripts/ci/test-netwerkcontroles.sh`: test de NetworkPolicy-controles van `controleer-afscherming.sh`
+  (`scripts/cluster/netwerkcontroles.sh`) met een nep-`kubectl`: open waar dicht moet, dicht waar open moet
+  en een exec die mislukt laten hem falen; de controles lopen tegelijk, hoogstens één exec per bron-pod, en
+  de uitkomsten komen in de vaste volgorde (LES-0007; in `pnpm controle`, vereist node)
 - `bash scripts/ci/cluster.sh`: de CI-job `cluster`: `cluster:op`, `controleer-afscherming.sh`,
   `cluster:specificaties`, `controleer-inloglimiet.sh`, `cluster:oefen-herstel` en `cluster:af`; in CI met
-  `scripts/ci/cluster-tools.sh` (kind, flux, cosign, kubectl als release-binary met vaste checksum)
+  `scripts/ci/cluster-tools.sh` (kind, flux, cosign, kubectl als release-binary met vaste checksum).
+  Op een PR draait de job alleen als `scripts/ci/cluster-nodig.sh` `ja` zegt of met het label
+  `cluster`; op main, in de schedule en handmatig altijd (ADR-0021; getest in
+  `scripts/ci/test-cluster-nodig.sh`, in `pnpm controle`)
 - `pnpm controle`: alle controles die de pipeline ook draait, behalve de omgevingstest
 - `pnpm controle:omgeving`: start postgres en Keycloak met wegwerpwachtwoorden, controleert
   gezondheid en de scheiding tussen gemeenten, draait de migraties en de integratietests van de
@@ -127,9 +136,15 @@ TypeScript strict; geen `any` zonder reden in een commentaar.
   ADR-0006), controleert de toegankelijkheid van de werkplek met axe (WCAG A en AA), start de gebouwde
   kennisgever (een ronde per gemeente, netjes stoppen, geen adres in de log; ADR-0031), start de BFF
   van het portaal en het portaal en controleert dat met axe op elk scherm, op telefoon- en
-  laptopformaat, zonder horizontaal scrollen (ADR-0026), en ruimt op (CI-job `omgeving`; vereist
+  laptopformaat, zonder horizontaal scrollen (ADR-0026), toetst Terug na uitloggen in werkplek en portaal
+  (`terug-na-uitloggen`, VS8), en ruimt op (CI-job `omgeving`; vereist
   Docker, jq, `pnpm install` en de poorten 5173 en 5174 vrij)
-- `BROWSER_SPOREN=<map>` bij de specificaties via de browser en bij axe: bij een fout een
+- `pnpm --filter @uitvoeringsplatform/acceptatietests terug-na-uitloggen`: Sam in het portaal en Fatima in de
+  werkplek loggen uit en gaan Terug; de HTML moet `Cache-Control: no-store` hebben en daarna staan er geen
+  gegevens en geen knop Uitloggen meer (dreigingsmodel `verslag.md` I5, VS8). In de volledige Chromium
+  (`channel: 'chromium'`) met de bfcache aan. Vereist een draaiende werkplek en portaal (`WERKPLEK_URL`,
+  `PORTAAL_URL`); draait in `pnpm controle:omgeving` en `pnpm cluster:specificaties`
+- `BROWSER_SPOREN=<map>` bij de specificaties via de browser, bij axe en bij `terug-na-uitloggen`: bij een fout een
   Playwright-trace (zip) en een schermafdruk per pagina in die map; in CI een artefact als de job
   `omgeving` of `cluster` faalt
 - `tests/scenarios.ts`: elk scenario uit `tests/specificaties/` staat erin, uitgevoerd of
@@ -159,7 +174,9 @@ TypeScript strict; geen `any` zonder reden in een commentaar.
 - `pnpm --filter @uitvoeringsplatform/api start`: API na `pnpm build`, op
   `127.0.0.1:3000` (`HOST`, `PORT`); `GET /health` geeft 200 zonder token, elke andere route
   vereist een token uit de realm van een gemeente (ADR-0014); vereist de databasevariabelen,
-  `KEYCLOAK_URL` en `API_AUDIENCE` in `.env`. Routes: `GET /ik`; `GET /werkvoorraad` en
+  `KEYCLOAK_URL` en `API_AUDIENCE` in `.env`. Elk antwoord van API en BFF heeft `Cache-Control: no-store`,
+  op één plek in `pasInstellingenToe` (VS1). nginx zet ook `no-store` op de HTML van werkplek en portaal (niet op
+  `/assets/`), zodat geen scherm in de back/forward-cache komt (VS8). Routes: `GET /ik`; `GET /werkvoorraad` en
   `GET /meldingen/:id` (consulent, alleen toegewezen meldingen, audit per melding; de detailroute
   geeft ook de hulpvraag, of het onderzoek is uitgevoerd en de taken met hun afgeleide eigenaar, R-011,
   R-013, ADR-0029; optioneel
@@ -170,7 +187,7 @@ TypeScript strict; geen `any` zonder reden in een commentaar.
   verstrekt is); `POST /meldingen/:id/verslag/correcties/:correctie/verwerken` (met de onderwerpen: een
   nieuwe versie) en `.../niet-overnemen` (met uitleg) (R-017; 422 bij een invoerfout of zonder wijziging,
   409 als het verzoek al is afgehandeld); `POST /meldingen/:id/documenten` (soort, herkomst, onderwerp en
-  de inhoud als base64; PDF, JPEG of PNG tot 5 MB; de enige route met een grote body, R-018, ADR-0030),
+  de inhoud als base64; PDF, JPEG of PNG tot 5 MB; met het persoonlijk plan de twee routes met een grote body, één per app, R-018, ADR-0030),
   `GET /meldingen/:id/documenten` (audit per document), `GET /meldingen/:id/documenten/:doc` (de inhoud als
   bijlage) en `POST /meldingen/:id/documenten/:doc/vrijgeven` (409 als het al vrijgegeven is);
   `POST /contactmomenten` (consulent; anoniem of aan een bekende persoon, R-019) en
@@ -180,7 +197,7 @@ TypeScript strict; geen `any` zonder reden in een commentaar.
   inwoner: 403; `GET /teamwerkvoorraad` (teamleider, alleen de teams waarvan je teamleider bent,
   audit per melding; optioneel `?peildatum=JJJJ-MM-DD`, ADR-0020); `POST /meldingen/:id/herverdelen`
   (teamleider van het team, met `naar`, `reden`, `toelichting`; 404 of 422 met een auditregel, R-010)
-  en `POST /teams/:team/overdragen` (`van`, `naar`, `reden`; zonder rol teamleider 403, ADR-0027). Na
+  en `POST /teams/:team/overdragen` (`van`, `naar`, `reden`; zonder rol teamleider 403, 422 als `van` gelijk is aan `naar`, ADR-0027). Na
   `POST /portaal/meldingen` verdeelt de systeemactor met de verdeelregel van het team (R-009). Portaal (rol `inwoner`, BSN uit
   de claim `bsn` van de gesimuleerde DigiD, ADR-0025): `GET /portaal/mijn-gegevens` (eigen gegevens uit
   de gesimuleerde BRP, zonder BSN, met een auditregel; 404 als de BRP het BSN niet kent),
@@ -208,6 +225,15 @@ TypeScript strict; geen `any` zonder reden in een commentaar.
   `IMAGE_PREFIX`, `IMAGE_TAG` en `SBOM_MAP`; vereist Docker. De werkplek en het portaal draaien nginx met https op
   poort 8443 met de securityheaders (M3) en zetten `/auth` en `/api` door naar `BFF_URL` (in het
   portaal de BFF van het portaal)
+- `bash scripts/ci/images-van-anderen.sh`: SBOM en Trivy-scan van de images van anderen uit
+  `infra/k8s/base/basis/` (postgres, Keycloak, SeaweedFS, Mailpit; niet het gereedschap voor het lokale
+  cluster), met de uitzonderingen uit `scripts/ci/trivy/uitzonderingen-images.yaml` (elk met reden en
+  einddatum; `pnpm controle` toetst dat). Faalt op HIGH of CRITICAL met een fix (zonder fix alleen
+  gemeld); met `RAPPORT=<bestand>` een rapport met alles en geen fout op een bevinding. Workflow `images van
+  anderen`, zonder `paths:`: de job `nodig` (`scripts/ci/images-van-anderen-nodig.sh`, bij twijfel ja)
+  laat `scan` overslaan op een PR die `infra/compose/docker-compose.yml`, `infra/k8s/base/basis/` en de scan
+  niet raakt; dagelijks op main met één issue (label `kwetsbaarheid-image`, ADR-0022). Optioneel
+  `SBOM_MAP`; vereist Docker en node
 - `pnpm --filter @uitvoeringsplatform/bff start`: BFF van de werkplek na `pnpm build` (ADR-0018),
   op `127.0.0.1:3001` (`HOST`, `BFF_PORT`); vereist `GEMEENTEN`, `KEYCLOAK_URL`, `API_URL`,
   `WERKPLEK_URL` en `WERKPLEK_CLIENT_SECRET_<NAAM>` per gemeente. Met `BFF_APP=portaal` dezelfde
@@ -271,10 +297,21 @@ zijn, gaan er elk kwartaal weer uit.)
   toets een herstel op "de audit is alleen gegroeid" (LES-0009; geborgd in
   `scripts/cluster/oefen-herstel.sh`).
 - Testgebruikers (Sam, Noor, Fatima) zijn gedeeld tussen integratietests, specificaties en axe-runs: een
-  test zet zelf de toestand die hij toetst en rekent niet op "de enige" of "nog niets" (LES-0011; als regel
-  in `.claude/rules/testen.md`).
+  test zet zelf de toestand die hij toetst en rekent niet op "de enige" of "nog niets". Hetzelfde geldt voor
+  een gedeelde teller of limiet, zoals de inloglimiet per adres: een controle rekent niet op een vers venster,
+  maar slaagt vanuit elke beginstand die een eerdere stap kan achterlaten (LES-0011; als regel in
+  `.claude/rules/testen.md`).
 - Een langlopend proces luistert op `error` van elke pool, socket of transport: een verbinding die wegvalt is
   normaal, en zonder luisteraar stopt het hele proces (LES-0012; geborgd in de unittest van `maakPool`).
 - Een image dat ook in `infra/k8s/` staat, hoog je in compose en k8s tegelijk op, met precies dezelfde
-  tag plus digest. Dependabot doet alleen compose; zo'n PR blijft rood tot k8s meegaat (LES-0013; geborgd
-  in `scripts/ci/controleer-k8s-images.mjs`).
+  tag plus digest. Dependabot werkt beide in één PR bij (groep `images-van-anderen`, ADR-0009); een PR die alleen
+  compose raakt, blijft rood (LES-0013; geborgd in `scripts/ci/controleer-k8s-images.mjs` en
+  `controleer-dependabot-images.mjs`).
+- Een back-up bevat ook het schema: een herstel dat auditregels van na de back-up bewaart, faalt als een latere
+  migratie `audit` veranderde (een check, een kolom). Toets elke migratie op `audit` met een herstel uit een
+  back-up van daarvóór, en laat up ook slagen op een schema dat al nieuw is (LES-0014; nog niet in een test: de
+  hersteloefening maakt haar back-up met het schema van nu).
+- Playwright zet de back/forward-cache (bfcache) van Chromium standaard uit, en de headless shell kent hem niet.
+  Een toets van wat Terug na uitloggen laat zien, start de volledige Chromium zonder
+  `--disable-back-forward-cache`. Een scherm met persoonsgegevens krijgt `no-store`, niet `no-cache` (#212,
+  dreigingsmodel `verslag.md` VS8; geborgd in `tests/veiligheid/terug-na-uitloggen.ts`).

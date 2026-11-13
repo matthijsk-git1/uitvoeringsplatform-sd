@@ -5,7 +5,7 @@
 # integratietests van de API tegen deze omgeving (ADR-0012), de clients werkplek en portaal met een
 # wegwerpsecret, de integratietests en een startcontrole van de BFF (ADR-0018, ADR-0026), een
 # startcontrole van de kennisgever (ADR-0031) en dezelfde specificaties via de werkplek in Chromium
-# (ADR-0006), met axe op de werkplek en het portaal (ADR-0026). Ruimt altijd op. Vereist Docker, jq,
+# (ADR-0006), met axe op de werkplek en het portaal (ADR-0026) en Terug na uitloggen (VS8). Ruimt altijd op. Vereist Docker, jq,
 # `pnpm install` en de poorten 5173 en 5174 vrij.
 # In GitHub Actions komt bovenaan de samenvatting van de job elke controle (ok of FOUT), per
 # onderdeel; de tabellen van Vitest staan eronder, met een kop.
@@ -306,6 +306,14 @@ portaal_toegankelijkheid() {
   else
     nok "toegankelijkheid portaal (axe, WCAG A en AA, telefoon en laptop)"
   fi
+  # Na uitloggen en Terug geen persoonsgegevens, in Chromium met de bfcache aan (dreigingsmodel VS8).
+  # Werkplek en portaal draaien nog allebei in vite preview.
+  if WERKPLEK_URL=http://localhost:5173 PORTAAL_URL=http://localhost:5174 \
+    pnpm --silent --filter @uitvoeringsplatform/acceptatietests terug-na-uitloggen; then
+    ok "terug na uitloggen: geen persoonsgegevens (werkplek en portaal, bfcache)"
+  else
+    nok "terug na uitloggen: geen persoonsgegevens (werkplek en portaal, bfcache)"
+  fi
   rm -f "$envbestand.portaal.log" "$envbestand.portaal-bff.log"
 }
 
@@ -332,7 +340,7 @@ kennisgever_controleren() {
   kill -TERM "$pid" >/dev/null 2>&1
   wait "$pid"
   status=$?
-  if [ "$status" -eq 0 ] && grep -q "^kennisgever: gestopt" "$log"; then
+  if [ "$status" -eq 0 ] && grep -q "^-: kennisgever: gestopt" "$log"; then
     ok "kennisgever stopt netjes bij SIGTERM"
   else
     nok "kennisgever stopt netjes bij SIGTERM (status $status)"

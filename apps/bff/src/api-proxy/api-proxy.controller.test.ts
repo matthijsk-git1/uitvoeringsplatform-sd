@@ -48,12 +48,12 @@ function zonderBody(
   basis: string,
   pad: string,
   headers: Record<string, string>,
-  wachtMs = 2_000,
+  { methode = 'POST', lengte = GROTE_JSON_LIMIET - 1, wachtMs = 2_000 } = {},
 ): Promise<{ status: number; lichaam: unknown } | 'geen antwoord'> {
   return new Promise((klaar) => {
     const verzoek = request(new URL(pad, basis), {
-      method: 'POST',
-      headers: { ...headers, 'content-type': 'application/json', 'content-length': String(GROTE_JSON_LIMIET - 1) },
+      method: methode,
+      headers: { ...headers, 'content-type': 'application/json', 'content-length': String(lengte) },
     });
     const wekker = setTimeout(() => {
       verzoek.destroy();
@@ -320,6 +320,74 @@ describe('/api/* naar de API (ADR-0018)', () => {
     expect(groot).toEqual({ status: 403, lichaam: await gewoon.json() });
     // Zonder sessie én zonder header: 403, zoals nu (de CSRF-guard komt vóór de controller).
     expect(zonderSessie).toEqual({ status: 403, lichaam: await (await vraag('/api/ik', { method: 'POST' })).json() });
+    expect(ontvangen).toEqual([]);
+  });
+
+  // Een vol concept van het verslag (dreigingsmodel verslag D2, VS4): zeven keer 10.000 tekens van 3 bytes is
+  // meer dan 100 kB. Het concept bijwerken en een correctie verwerken nemen het in de werkplek toch aan.
+  const volConcept = () =>
+    JSON.stringify({
+      onderwerpen: ['a', 'b', 'c', 'd', 'e', 'f', 'g'].map((letter) => ({
+        letter,
+        inhoud: '€'.repeat(10_000),
+        herkomst: '€'.repeat(200),
+      })),
+    });
+
+  it('werkplek: een vol concept in tekens van 3 bytes gaat door naar de API (VS4)', async () => {
+    const { vraag, sessie, ontvangen } = await opzet(() => ({ status: 200, lichaam: {} }));
+    const kop = { cookie: sessie, 'x-werkplek': '1', 'content-type': 'application/json' };
+    const concept = volConcept();
+    expect(Buffer.byteLength(concept)).toBeGreaterThan(100 * 1024);
+
+    const bijwerken = await vraag('/api/meldingen/M-1/verslag', { method: 'PUT', headers: kop, body: concept });
+    const verwerken = await vraag('/api/meldingen/M-1/verslag/correcties/C-1/verwerken', {
+      method: 'POST',
+      headers: kop,
+      body: concept,
+    });
+
+    expect([bijwerken.status, verwerken.status]).toEqual([200, 200]);
+    expect(ontvangen.map((o) => [o.methode, o.pad, Buffer.byteLength(o.lichaam)])).toEqual([
+      ['PUT', '/meldingen/M-1/verslag', Buffer.byteLength(concept)],
+      ['POST', '/meldingen/M-1/verslag/correcties/C-1/verwerken', Buffer.byteLength(concept)],
+    ]);
+  });
+
+  it('werkplek: boven 1 MB op het verslag 413 (VS4)', async () => {
+    const werkplek = await opzet(() => ({ status: 200, lichaam: {} }));
+    const teGroot = JSON.stringify({ onderwerpen: [{ letter: 'a', inhoud: 'x'.repeat(1024 * 1024) }] });
+    const antwoord = await werkplek.vraag('/api/meldingen/M-1/verslag', {
+      method: 'PUT',
+      headers: { cookie: werkplek.sessie, 'x-werkplek': '1', 'content-type': 'application/json' },
+      body: teGroot,
+    });
+    expect(antwoord.status).toBe(413);
+    expect(werkplek.ontvangen).toEqual([]);
+  });
+
+  it('portaal: op het pad van het verslag blijft 100 kB (VS4)', async () => {
+    const portaal = await opzet(() => ({ status: 200, lichaam: {} }), 'portaal');
+    const inPortaal = await portaal.vraag('/api/meldingen/M-1/verslag', {
+      method: 'PUT',
+      headers: { cookie: portaal.sessie, 'x-werkplek': '1', 'content-type': 'application/json' },
+      body: volConcept(),
+    });
+    expect(inPortaal.status).toBe(413);
+    expect(portaal.ontvangen).toEqual([]);
+  });
+
+  it('werkplek, zonder sessie of zonder de CSRF-header: 401 of 403 op het verslag vóórdat de body binnen is (DOC4)', async () => {
+    const { basis, vraag, sessie, ontvangen } = await opzet();
+    const opties = { methode: 'PUT', lengte: 1024 * 1024 - 1 };
+    const gewoon401 = await vraag('/api/ik', { method: 'POST', headers: { 'x-werkplek': '1' } });
+    const gewoon403 = await vraag('/api/ik', { method: 'POST', headers: { cookie: sessie } });
+
+    const zonderSessie = await zonderBody(basis, '/api/meldingen/M-1/verslag', { 'x-werkplek': '1' }, opties);
+    const zonderCsrf = await zonderBody(basis, '/api/meldingen/M-1/verslag', { cookie: sessie }, opties);
+
+    expect(zonderSessie).toEqual({ status: 401, lichaam: await gewoon401.json() });
+    expect(zonderCsrf).toEqual({ status: 403, lichaam: await gewoon403.json() });
     expect(ontvangen).toEqual([]);
   });
 

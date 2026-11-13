@@ -217,8 +217,9 @@ zaak volgen`). Wie nog geen persoon is, krijgt een lege lijst zonder auditregel.
   - Het meldformulier wordt vooraf ingevuld met de eigen gegevens uit de BRP: naam, geboortedatum en
     adres, met de herkomst, zonder BSN (ADR-0026). Dat is een raadpleging: een auditregel
     `raadplegen` met objecttype `persoon` en doel `melden`, ook als de BRP het BSN niet kent (K4).
-    [Q] Is de inwoner nog geen persoon, dan noemt de regel het interne ID van de inlog, zoals bij het
-    inzien.
+    [F] Besluit van de eigenaar: is de inwoner nog geen persoon, dan noemt de regel het interne ID van
+    de inlog, als actor en als object, met actortype en objecttype `inlog` (ADR-0025, aanvullingen
+    2026-11-12 en 2026-11-13). Oudere regels kunnen bij objecttype `persoon` het ID van een inlog hebben.
 - Open vragen:
   - [Q] Mag de melder namens de status zien (V1)? Getoetst door de privacy officer; tot dan wacht
     GC-025.

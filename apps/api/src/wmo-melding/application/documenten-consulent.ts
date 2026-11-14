@@ -11,6 +11,7 @@ import {
 } from '../domain/document.js';
 import type { Documentopslag, Documenttransacties, Inhoudsopslag, OpgeslagenDocument } from './documentopslag.js';
 import { OngeldigeInvoer } from './melding-herverdelen.js';
+import { auditInNieuweTransactie, metAuditBijBezet } from './melding-bezet.js';
 import { MeldingNietGevonden } from './melding-inzien.js';
 import { magBehandelen, type Medewerker } from './poorten.js';
 
@@ -148,28 +149,34 @@ export class DocumentToevoegen {
     // 2. De inhoud naar de objectopslag, buiten de transactie en dus buiten de lock (ADR-0033).
     const bewaard = await this.inhoudsopslag.bewaar(gemeente, invoer.inhoud, getoetst.mediatype);
 
-    // 3. Lock op de melding, de toegang opnieuw, en opslaan.
+    // 3. Lock op de melding, de toegang opnieuw, en opslaan. Bij een lock_timeout een auditregel in een nieuwe
+    // transactie (ADR-0033, aanvulling 2026-11-14); ook dan blijft het object los in de bucket.
+    const bezet = auditInNieuweTransactie(this.transacties, gemeente, regel('toevoegen bezet', 'melding', melding));
     return uit(
-      await this.transacties.binnen(gemeente, async (opslag): Promise<Uitkomst<DocumentVoorDeConsulent>> => {
-        await opslag.vergrendelMelding(melding);
-        // Intussen herverdeeld: 404. Het object blijft los in de bucket; dat accepteert ADR-0030.
-        if (!(await magHet(opslag, medewerker, melding))) return weiger(opslag)(new MeldingNietGevonden());
-        const document = {
-          id: this.nieuwId(),
-          melding,
-          ...getoetst.gegevens,
-          mediatype: getoetst.mediatype,
-          grootte: bewaard.grootte,
-          sha256: bewaard.sha256,
-          objectsleutel: bewaard.sleutel,
-          objectversie: bewaard.versie,
-          toegevoegdDoor: medewerker.id,
-          toegevoegdOp: tijdstip,
-        };
-        await opslag.voegDocumentToe(document);
-        await opslag.schrijfAudit(regel('toevoegen', 'document', document.id));
-        return { gelukt: voorDeConsulent({ ...document, vrijgegeven: null }) };
-      }),
+      await metAuditBijBezet(
+        () =>
+          this.transacties.binnen(gemeente, async (opslag): Promise<Uitkomst<DocumentVoorDeConsulent>> => {
+            await opslag.vergrendelMelding(melding);
+            // Intussen herverdeeld: 404. Het object blijft los in de bucket; dat accepteert ADR-0030.
+            if (!(await magHet(opslag, medewerker, melding))) return weiger(opslag)(new MeldingNietGevonden());
+            const document = {
+              id: this.nieuwId(),
+              melding,
+              ...getoetst.gegevens,
+              mediatype: getoetst.mediatype,
+              grootte: bewaard.grootte,
+              sha256: bewaard.sha256,
+              objectsleutel: bewaard.sleutel,
+              objectversie: bewaard.versie,
+              toegevoegdDoor: medewerker.id,
+              toegevoegdOp: tijdstip,
+            };
+            await opslag.voegDocumentToe(document);
+            await opslag.schrijfAudit(regel('toevoegen', 'document', document.id));
+            return { gelukt: voorDeConsulent({ ...document, vrijgegeven: null }) };
+          }),
+        bezet,
+      ),
     );
   }
 }
@@ -229,23 +236,33 @@ export class DocumentVrijgeven {
   async vrijgeven(medewerker: Medewerker, melding: string, id: string): Promise<DocumentVoorDeConsulent> {
     const tijdstip = this.nu();
     const regel = regelVoor(medewerker);
+    // ADR-0033, aanvulling 2026-11-14: bij een lock_timeout een auditregel in een nieuwe transactie.
+    const bezet = auditInNieuweTransactie(
+      this.transacties,
+      medewerker.gemeente,
+      regel('vrijgeven bezet', 'melding', melding),
+    );
     return uit(
-      await this.transacties.binnen(medewerker.gemeente, async (opslag): Promise<Uitkomst<DocumentVoorDeConsulent>> => {
-        // Eerst de lock; daarna leest READ COMMITTED de verse toewijzing en vrijgave (ADR-0033).
-        await opslag.vergrendelMelding(melding);
-        const document = await documentBij(opslag, medewerker, melding, id);
-        if (document === undefined) {
-          await opslag.schrijfAudit(regel('vrijgeven geweigerd', 'melding', melding));
-          return { weigering: new MeldingNietGevonden() };
-        }
-        if (document.vrijgegeven !== null) {
-          await opslag.schrijfAudit(regel('vrijgeven geweigerd', 'document', document.id));
-          return { weigering: new AlVrijgegeven() };
-        }
-        await opslag.geefVrij(document.id, medewerker.id, tijdstip);
-        await opslag.schrijfAudit(regel('vrijgeven', 'document', document.id));
-        return { gelukt: voorDeConsulent({ ...document, vrijgegeven: { door: medewerker.id, tijdstip } }) };
-      }),
+      await metAuditBijBezet(
+        () =>
+          this.transacties.binnen(medewerker.gemeente, async (opslag): Promise<Uitkomst<DocumentVoorDeConsulent>> => {
+            // Eerst de lock; daarna leest READ COMMITTED de verse toewijzing en vrijgave (ADR-0033).
+            await opslag.vergrendelMelding(melding);
+            const document = await documentBij(opslag, medewerker, melding, id);
+            if (document === undefined) {
+              await opslag.schrijfAudit(regel('vrijgeven geweigerd', 'melding', melding));
+              return { weigering: new MeldingNietGevonden() };
+            }
+            if (document.vrijgegeven !== null) {
+              await opslag.schrijfAudit(regel('vrijgeven geweigerd', 'document', document.id));
+              return { weigering: new AlVrijgegeven() };
+            }
+            await opslag.geefVrij(document.id, medewerker.id, tijdstip);
+            await opslag.schrijfAudit(regel('vrijgeven', 'document', document.id));
+            return { gelukt: voorDeConsulent({ ...document, vrijgegeven: { door: medewerker.id, tijdstip } }) };
+          }),
+        bezet,
+      ),
     );
   }
 }

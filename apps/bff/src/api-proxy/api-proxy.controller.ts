@@ -18,10 +18,12 @@ const MEE_NAAR_API = ['accept', 'accept-language', 'content-type'];
 /**
  * Headers van de API die mee mogen naar de browser. Nooit set-cookie of interne headers. Bij een document
  * (ADR-0030, DOC5): altijd als bijlage, niet in de pagina, niet als ander type geraden (nosniff), en niet
- * in een cache.
+ * in een cache. Bij een 503 omdat de melding even bezet is: `retry-after` (ADR-0033, aanvulling 2026-11-14). De
+ * BFF probeert het niet zelf opnieuw.
  */
 const MEE_NAAR_BROWSER = [
   'content-type',
+  'retry-after',
   'content-disposition',
   'x-content-type-options',
   'content-security-policy',

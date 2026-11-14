@@ -2,6 +2,7 @@ import { createHash } from 'node:crypto';
 import type { AuditRegel } from '../../audit/audittrail.js';
 import type { GemeenteId } from '../../gemeente/gemeente.js';
 import type { Documentopslag, Documenttransacties, Inhoudsopslag, OpgeslagenDocument } from './documentopslag.js';
+import { MeldingBezet } from './melding-bezet.js';
 import type { MeldingGegevens } from './poorten.js';
 import type { Betrokkenheidsrol } from './zaakopslag.js';
 
@@ -24,6 +25,8 @@ export class GeheugenDocumentopslag implements Documenttransacties, Inhoudsopsla
   objecten = new Map<string, Uint8Array>();
   /** Weigert schrijven op een melding zonder lock (ADR-0033). */
   eisLock = true;
+  /** Meldingen waarvan de lock bezet blijft: `vergrendelMelding` geeft dan `MeldingBezet`. */
+  bezet = new Set<string>();
   #volgnummer = 0;
   /** Per melding de wachtrij van locks. */
   #sloten = new Map<string, Promise<void>>();
@@ -61,6 +64,8 @@ export class GeheugenDocumentopslag implements Documenttransacties, Inhoudsopsla
     };
     const opslag: Documentopslag = {
       vergrendelMelding: async (id) => {
+        // Zoals de echte opslag na lock_timeout (ADR-0033, aanvulling 2026-11-14).
+        if (this.bezet.has(id)) throw new MeldingBezet();
         if (!gehouden.has(id)) gehouden.set(id, await this.neemLock(id));
       },
       haalMelding: async (id) => this.meldingen.find((m) => m.id === id),

@@ -6,6 +6,7 @@ import { type ActorVanInwoner, actorVanInwoner } from './actor-van-inwoner.js';
 import type { PortaalLezer } from './eigen-zaak-inzien.js';
 import { OngeldigeInvoer } from './melding-herverdelen.js';
 import type { Inwoner } from './melding-indienen.js';
+import { auditInNieuweTransactie, metAuditBijBezet } from './melding-bezet.js';
 import { MeldingNietGevonden } from './melding-inzien.js';
 import type { Verslagtransacties } from './verslagopslag.js';
 
@@ -77,45 +78,60 @@ export class CorrectieVragen {
     const tijdstip = this.nu();
     const { persoon, wie } = await alsCliënt(this.portaal, inwoner, melding);
 
-    const uitkomst = await this.transacties.binnen(inwoner.gemeente, async (opslag): Promise<Uitkomst<Gevraagd>> => {
-      // ADR-0033: eerst de lock op de melding, dan de laatste versie.
-      await opslag.vergrendelMelding(melding);
-      const verslag = await opslag.verslagVan(melding);
-      const laatste = verslag === undefined ? undefined : (await opslag.versies(verslag)).at(-1);
-      const weiger = async (weigering: Error): Promise<Uitkomst<Gevraagd>> => {
-        await opslag.schrijfAudit(
-          regel(wie, 'correctie vragen geweigerd', verslag === undefined ? 'melding' : 'verslag', verslag ?? melding),
-        );
-        return { weigering };
-      };
-      if (persoon === undefined || verslag === undefined || laatste === undefined) {
-        return weiger(new MeldingNietGevonden());
-      }
-      const toets = toetsCorrectietekst(invoer.tekst, 'tekst');
-      if (!toets.geldig) return weiger(new OngeldigeInvoer(toets.fout));
+    // ADR-0033, aanvulling 2026-11-14: bij een lock_timeout een auditregel in een nieuwe transactie.
+    const bezet = auditInNieuweTransactie(
+      this.transacties,
+      inwoner.gemeente,
+      regel(wie, 'correctie vragen bezet', 'melding', melding),
+    );
+    const uitkomst = await metAuditBijBezet(
+      () =>
+        this.transacties.binnen(inwoner.gemeente, async (opslag): Promise<Uitkomst<Gevraagd>> => {
+          // ADR-0033: eerst de lock op de melding, dan de laatste versie.
+          await opslag.vergrendelMelding(melding);
+          const verslag = await opslag.verslagVan(melding);
+          const laatste = verslag === undefined ? undefined : (await opslag.versies(verslag)).at(-1);
+          const weiger = async (weigering: Error): Promise<Uitkomst<Gevraagd>> => {
+            await opslag.schrijfAudit(
+              regel(
+                wie,
+                'correctie vragen geweigerd',
+                verslag === undefined ? 'melding' : 'verslag',
+                verslag ?? melding,
+              ),
+            );
+            return { weigering };
+          };
+          if (persoon === undefined || verslag === undefined || laatste === undefined) {
+            return weiger(new MeldingNietGevonden());
+          }
+          const toets = toetsCorrectietekst(invoer.tekst, 'tekst');
+          if (!toets.geldig) return weiger(new OngeldigeInvoer(toets.fout));
 
-      const id = this.nieuwId();
-      await opslag.voegCorrectieverzoekToe({
-        id,
-        verslag,
-        versie: laatste.versie,
-        persoon,
-        tekst: toets.tekst,
-        ingediendOp: tijdstip,
-      });
-      await opslag.voegCorrectietaakToe(melding, id);
-      await opslag.schrijfAudit(regel(wie, 'correctie vragen', 'verslag', verslag));
-      return {
-        gelukt: {
-          melding,
-          verslag,
-          versie: laatste.versie,
-          correctieverzoek: id,
-          status: 'open',
-          ingediendOp: tijdstip,
-        },
-      };
-    });
+          const id = this.nieuwId();
+          await opslag.voegCorrectieverzoekToe({
+            id,
+            verslag,
+            versie: laatste.versie,
+            persoon,
+            tekst: toets.tekst,
+            ingediendOp: tijdstip,
+          });
+          await opslag.voegCorrectietaakToe(melding, id);
+          await opslag.schrijfAudit(regel(wie, 'correctie vragen', 'verslag', verslag));
+          return {
+            gelukt: {
+              melding,
+              verslag,
+              versie: laatste.versie,
+              correctieverzoek: id,
+              status: 'open',
+              ingediendOp: tijdstip,
+            },
+          };
+        }),
+      bezet,
+    );
 
     if ('gelukt' in uitkomst) return uitkomst.gelukt;
     throw uitkomst.weigering;

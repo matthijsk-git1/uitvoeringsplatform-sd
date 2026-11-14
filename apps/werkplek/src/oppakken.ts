@@ -1,4 +1,4 @@
-import { pakOp } from './bff';
+import { pakOp } from './bff/melding';
 
 /** Pakt een melding op en geeft de tekst voor de gebruiker (R-004, ADR-0015). */
 export async function pakOpMetMelding(id: string): Promise<string> {

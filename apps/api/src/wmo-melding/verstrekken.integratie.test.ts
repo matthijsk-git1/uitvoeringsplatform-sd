@@ -132,7 +132,10 @@ describe('verstrekken (R-014, ADR-0028)', () => {
   it('zonder token 401; een inwoner 403; een consulent zonder toewijzing 404', async () => {
     expect((await verstrek(melding.sam)).status).toBe(401);
     expect((await verstrek(melding.sam, 'sam')).status).toBe(403);
-    expect((await verstrek(melding.sam, 'daan')).status).toBe(404);
+    const zonderToewijzing = await verstrek(melding.sam, 'daan');
+    expect(zonderToewijzing.status).toBe(404);
+    // Een kale 404, zonder reden (ADR-0028, aanvulling 2026-11-14): de reden hoort alleen bij een 422.
+    expect(await zonderToewijzing.json()).toEqual({ message: 'Not Found', statusCode: 404 });
   });
 
   it('een consulent van een andere gemeente (iris): 404, geweigerd in Heuvelstad, niets in Vlietdorp', async () => {
@@ -147,12 +150,32 @@ describe('verstrekken (R-014, ADR-0028)', () => {
     expect((await auditOp(vlietdorp, melding.sam)).map((r) => r.actor)).not.toContain(sub('iris'));
   });
 
-  it('zonder verslag of met een leeg onderwerp: 422; niets verstrekt', async () => {
-    expect((await verstrek(melding.sam, 'fatima')).status).toBe(422);
+  it('zonder verslag of met een leeg onderwerp: 422 met de reden en de lege letters; niets verstrekt', async () => {
+    const geweigerd = async () =>
+      (await auditOp(vlietdorp, melding.sam)).filter((r) => r.handeling === 'verstrekken geweigerd').length;
+    const voor = await geweigerd();
+
+    const zonderVerslag = await verstrek(melding.sam, 'fatima');
+    expect(zonderVerslag.status).toBe(422);
+    expect(await zonderVerslag.json()).toEqual({
+      message: 'Ongeldige invoer: er is nog geen verslag',
+      error: 'Unprocessable Entity',
+      statusCode: 422,
+      reden: 'geen verslag',
+    });
     await vraag('PUT', verslagVan(melding.sam), 'fatima', { onderwerpen: [{ letter: 'a', inhoud: 'Synthetisch' }] });
     const antwoord = await verstrek(melding.sam, 'fatima');
     expect(antwoord.status).toBe(422);
-    expect(await antwoord.text()).toContain('onderwerp b, c, d, e, f, g leeg');
+    // message blijft zoals voorheen; reden en leeg komen erbij (ADR-0028, aanvulling 2026-11-14).
+    expect(await antwoord.json()).toEqual({
+      message: 'Ongeldige invoer: onderwerp b, c, d, e, f, g leeg',
+      error: 'Unprocessable Entity',
+      statusCode: 422,
+      reden: 'leeg onderwerp',
+      leeg: ['b', 'c', 'd', 'e', 'f', 'g'],
+    });
+    // De audit verandert niet: één regel `verstrekken geweigerd` per weigering.
+    expect((await geweigerd()) - voor).toBe(2);
   });
 
   it('een volledig verslag aan Sam, die instemde: 200, één keer; de tweede keer 409', async () => {
@@ -175,7 +198,12 @@ describe('verstrekken (R-014, ADR-0028)', () => {
     const antwoord = await verstrek(melding.noor, 'fatima');
 
     expect(antwoord.status).toBe(422);
-    expect(await antwoord.text()).toContain('verstrekken per post is nog niet mogelijk');
+    expect(await antwoord.json()).toEqual({
+      message: 'Ongeldige invoer: verstrekken per post is nog niet mogelijk',
+      error: 'Unprocessable Entity',
+      statusCode: 422,
+      reden: 'geen instemming',
+    });
   });
 });
 

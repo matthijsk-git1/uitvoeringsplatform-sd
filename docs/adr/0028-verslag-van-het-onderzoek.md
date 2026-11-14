@@ -115,3 +115,33 @@ de dag van verstrekken bepaalt of het onderzoek op tijd was (punt 1). [P]
   en het mailkanaal (GC-051).
 - Omkeerbaarheid: gemiddeld. Terug naar één tabel met versies kan met een migratie; de momentopnames
   zelf blijven, want daar wordt alleen aan toegevoegd.
+
+## Aanvulling (2026-11-14, Matthijs): de reden van een weigering als veld
+
+- **Wat:** een `422` van verstrekken (`POST /meldingen/:id/verslag/verstrekken`) en van een correctie verwerken
+  (`POST /meldingen/:id/verslag/correcties/:correctie/verwerken`) heeft naast `message` het veld `reden`, en bij
+  een leeg onderwerp het veld `leeg` met de lege letters, in de volgorde a tot en met g. `message` blijft
+  precies zoals hij was, dus wie alleen `message` leest, merkt niets. [F]
+- **Waarom:** de werkplek moet na een weigering zeggen waarom: welke onderwerpen leeg zijn, of dat de cliënt
+  niet heeft ingestemd met berichten via het portaal. Tot nu toe stond dat alleen in een zin, en de API-driver
+  haalde het er met een reguliere expressie uit. Een vaste waarde is een contract; een zin niet. Besluit 1 van
+  Matthijs op 2026-11-14, met akkoord op deze wijziging van het contract. Een productkeuze, geen wettelijke
+  eis. [F]
+- **De waarden:**
+  - `geen verslag`: er is nog geen concept (alleen verstrekken);
+  - `leeg onderwerp`: een of meer onderwerpen zijn leeg, niet ingevuld en niet "niet van toepassing" met een
+    reden (R-014); alleen hier staat `leeg`;
+  - `geen instemming`: de cliënt stemde niet in met berichten via het portaal (B-007 art. 2:8; punt 18); de
+    zin blijft "verstrekken per post is nog niet mogelijk";
+  - `ongeldig onderwerp`: de onderwerpen in het verzoek kloppen niet, zoals een onbekende letter, een letter
+    dubbel, inhoud én niet van toepassing, of te lang (R-012; alleen verwerken);
+  - `geen wijziging`: de nieuwe versie is gelijk aan de laatste (R-017; alleen verwerken). [F]
+- **Wat niet verandert:** een `404` blijft een kale `404` en een `409` houdt alleen zijn zin; een weigering van
+  toegang krijgt nooit een reden. De reden zegt niets wat de zin niet al zei, en komt uit de use case
+  (`NietVerstrekt` in `apps/api/src/wmo-melding/application/niet-verstrekt.ts`), niet uit de zin. De
+  auditregels blijven gelijk. Het concept bijwerken, niet overnemen en correctie vragen geven een `422` met
+  alleen `message`. De BFF geeft de body ongewijzigd door. [F]
+- Getest in `adapters/http/verslag.controller.test.ts`, `application/verstrekken.test.ts` en
+  `application/correctie-afhandelen.test.ts` onder `apps/api/src/wmo-melding/`, de integratietests
+  `verstrekken.integratie.test.ts` en `correctie.integratie.test.ts`, en
+  `apps/bff/src/api-proxy/api-proxy.controller.test.ts`. [F]

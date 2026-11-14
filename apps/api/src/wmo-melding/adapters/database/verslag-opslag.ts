@@ -15,6 +15,7 @@ import type { MeldingGegevens } from '../../application/poorten.js';
 import { toetsReactie } from '../../domain/reactie.js';
 import { parseStatus } from '../../domain/status.js';
 import { type Letter, LETTERS } from '../../domain/verslag.js';
+import { vertaalLockTimeout } from './lock-timeout.js';
 
 // Het verslag in één transactie per gemeente (ADR-0028). Het concept wordt vervangen met een upsert per
 // onderwerp: de app-rol mag het concept bijwerken, maar niets verwijderen.
@@ -322,11 +323,14 @@ export class VerslagOpslag implements Verslagtransacties, PortaalVerslagLezer {
     this.#databases = databases;
   }
 
+  /** Een `55P03` (lock_timeout) wordt `MeldingBezet` (ADR-0033, aanvulling 2026-11-14). */
   async binnen<T>(gemeente: GemeenteId, werk: (opslag: Verslagopslag) => Promise<T>): Promise<T> {
-    return this.#databases
-      .voor(gemeente)
-      .transaction()
-      .execute((trx) => werk(opslagIn(trx, gemeente)));
+    return vertaalLockTimeout(() =>
+      this.#databases
+        .voor(gemeente)
+        .transaction()
+        .execute((trx) => werk(opslagIn(trx, gemeente))),
+    );
   }
 
   /** Het verslag bij de melding en de laatste verstrekte versie, voor het portaal (ADR-0028). */

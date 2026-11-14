@@ -53,6 +53,8 @@ function opzet(mailserver: 'werkt' | 'weg' = 'werkt') {
   );
   const voorkeuren: (Voorkeursrij & { persoon: string })[] = [];
   const pogingen: NieuwePoging[] = [];
+  // Markeringen van een herstel (KG9): de laatste voorkeur op het moment van het herstel, of null.
+  const markeringen: { persoon: string; voorkeur: string | null }[] = [];
   const audit: { gemeente: GemeenteId; regel: AuditRegel }[] = [];
   const mails: Mail[] = [];
   const bezet = new Set<string>();
@@ -67,6 +69,10 @@ function opzet(mailserver: 'werkt' | 'weg' = 'werkt') {
         : werk({
             pogingen: async (b) => pogingen.filter((p) => p.bericht === b),
             voorkeur: async (p) => voorkeuren.filter((v) => v.persoon === p).at(-1),
+            moetOpnieuwInstellen: async (p) => {
+              const laatste = voorkeuren.filter((v) => v.persoon === p).at(-1)?.id ?? null;
+              return markeringen.some((m) => m.persoon === p && m.voorkeur === laatste);
+            },
             voegPogingToe: async (p) => void pogingen.push(p),
             schrijfAudit: async (regel) => void audit.push({ gemeente, regel }),
           }),
@@ -84,7 +90,7 @@ function opzet(mailserver: 'werkt' | 'weg' = 'werkt') {
       melding: { voor: 'zichzelf' },
       instemmingPortaal: true,
     });
-  return { zaken, voorkeuren, pogingen, audit, mails, bezet, kennisgever, meldMetInstemming };
+  return { zaken, voorkeuren, pogingen, markeringen, audit, mails, bezet, kennisgever, meldMetInstemming };
 }
 
 describe('de kennisgeving per e-mail (GC-051 verwachting 2; R-021)', () => {
@@ -179,6 +185,62 @@ describe('de kennisgeving per e-mail (GC-051 verwachting 2; R-021)', () => {
       },
     ]);
     expect(t.audit.map((a) => a.regel.handeling)).toEqual(['kennisgeving niet sturen']);
+  });
+
+  // KG9 (ADR-0031, aanvulling 2026-11-14): na een herstel geen mail tot de voorkeur opnieuw is ingesteld.
+  it('na een herstel gemarkeerd: geen mail, "niet verstuurd" met reden opnieuw instellen en de voorkeur', async () => {
+    const t = opzet();
+    t.voorkeuren.push({ id: 'V-1', persoon: 'P-1', adres: 'sam.jansen@example.org', wilKennisgeving: true });
+    t.markeringen.push({ persoon: 'P-1', voorkeur: 'V-1' });
+    await t.meldMetInstemming();
+
+    expect(await t.kennisgever.ronde(vlietdorp, '2026-11-20T13:01:00.000Z')).toMatchObject({ nietVerstuurd: 1 });
+    expect(t.mails).toEqual([]);
+    expect(t.pogingen).toEqual([
+      {
+        bericht: 'B-M-1',
+        tijdstip: '2026-11-20T13:01:00.000Z',
+        uitkomst: 'niet verstuurd',
+        reden: 'opnieuw instellen',
+        voorkeur: 'V-1',
+      },
+    ]);
+    expect(t.audit.map((a) => a.regel.handeling)).toEqual(['kennisgeving niet sturen']);
+  });
+
+  it('na een herstel gemarkeerd zonder voorkeur: ook geen mail', async () => {
+    const t = opzet();
+    t.markeringen.push({ persoon: 'P-1', voorkeur: null });
+    await t.meldMetInstemming();
+
+    await t.kennisgever.ronde(vlietdorp, '2026-11-20T13:01:00.000Z');
+    expect(t.pogingen.map((p) => [p.uitkomst, p.reden, p.voorkeur])).toEqual([
+      ['niet verstuurd', 'opnieuw instellen', null],
+    ]);
+  });
+
+  it('na het opnieuw instellen van de voorkeur mailt de kennisgever weer, bij een nieuw bericht', async () => {
+    const t = opzet();
+    t.voorkeuren.push({ id: 'V-1', persoon: 'P-1', adres: 'oud@example.org', wilKennisgeving: true });
+    t.markeringen.push({ persoon: 'P-1', voorkeur: 'V-1' });
+    await t.meldMetInstemming();
+    await t.kennisgever.ronde(vlietdorp, '2026-11-20T13:01:00.000Z');
+    expect(t.mails).toEqual([]);
+
+    // Zoals PUT /portaal/kennisgeving: een nieuwe voorkeur, die is nu de laatste.
+    t.voorkeuren.push({ id: 'V-2', persoon: 'P-1', adres: 'sam.jansen@example.org', wilKennisgeving: true });
+    await t.meldMetInstemming();
+    expect(await t.kennisgever.ronde(vlietdorp, '2026-11-20T13:30:00.000Z')).toMatchObject({ verstuurd: 1 });
+    expect(t.mails.map((m) => m.aan)).toEqual(['sam.jansen@example.org']);
+  });
+
+  it('een markering bij een andere persoon raakt Sam niet', async () => {
+    const t = opzet();
+    t.voorkeuren.push({ id: 'V-1', persoon: 'P-1', adres: 'sam.jansen@example.org', wilKennisgeving: true });
+    t.markeringen.push({ persoon: 'P-9', voorkeur: 'V-1' });
+    await t.meldMetInstemming();
+
+    expect(await t.kennisgever.ronde(vlietdorp, '2026-11-20T13:01:00.000Z')).toMatchObject({ verstuurd: 1 });
   });
 
   it('nooit een adres opgegeven: geen mail, "niet verstuurd" met reden geen adres, en daarna niet meer', async () => {

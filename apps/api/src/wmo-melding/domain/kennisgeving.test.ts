@@ -72,6 +72,29 @@ describe('R-021 de kennisgeving per e-mail (B-007 art. 2:10 lid 1, ADR-0031)', (
     it('nooit een voorkeur opgegeven: de wettelijke standaard, maar zonder adres niet te versturen', () => {
       expect(besluit(undefined)).toEqual({ versturen: false, reden: 'geen adres' });
     });
+
+    // KG9, ADR-0031 aanvulling 2026-11-14: na een herstel is de voorkeur uit de back-up niet te vertrouwen.
+    it('na een herstel nog niet opnieuw ingesteld: niet versturen, met reden opnieuw instellen', () => {
+      expect(besluit({ adres: 'sam.jansen@example.org', wilKennisgeving: true }, true)).toEqual({
+        versturen: false,
+        reden: 'opnieuw instellen',
+      });
+    });
+
+    it('de markering gaat vóór afgemeld en geen adres', () => {
+      expect(besluit({ adres: null, wilKennisgeving: false }, true)).toEqual({
+        versturen: false,
+        reden: 'opnieuw instellen',
+      });
+      expect(besluit(undefined, true)).toEqual({ versturen: false, reden: 'opnieuw instellen' });
+    });
+
+    it('zonder markering verandert er niets', () => {
+      expect(besluit({ adres: 'sam.jansen@example.org', wilKennisgeving: true }, false)).toEqual({
+        versturen: true,
+        adres: 'sam.jansen@example.org',
+      });
+    });
   });
 
   it('de mail noemt alleen de gemeente en de plek van het bericht, niets over de zaak', () => {

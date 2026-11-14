@@ -17,7 +17,12 @@ function leesInlogmelding(zoek: string): Inlogmelding {
 /** Een scherm na het inloggen: welk pad, voor welke rol, met welk doel in de audit (`./Doelbalk.tsx`). */
 interface Scherm {
   pad: string;
-  rol: string;
+  /**
+   * De rol die het scherm nodig heeft om iets te tonen, of `null`: dan beslist de API. Een scherm dat de API
+   * om één melding vraagt, heeft geen rol: wie het adres opent zonder toegang, krijgt van de API 404 met een
+   * auditregel, en het scherm zegt "niet gevonden" (ADR-0020; plan van aanpak, keuze 6).
+   */
+  rol: string | null;
   doel: Doel;
   /** Het scherm voor dit adres, of undefined als het pad niet past. */
   bij(pad: string, peildatum: string | undefined): ReactNode | undefined;
@@ -25,7 +30,7 @@ interface Scherm {
 
 function scherm<P extends string>(
   pad: P,
-  rol: string,
+  rol: string | null,
   doel: Doel,
   toon: (adres: { parameters: Padparameters<P>; peildatum: string | undefined }) => ReactNode,
 ): Scherm {
@@ -43,7 +48,7 @@ function scherm<P extends string>(
 // De schermen van de werkplek, zonder router: een nieuw scherm is één regel. De eerste die past, wint.
 const SCHERMEN: readonly Scherm[] = [
   scherm('/', 'consulent', DOELEN.werkvoorraad, ({ peildatum }) => <WerkvoorraadScherm peildatum={peildatum} />),
-  scherm('/meldingen/:id', 'consulent', DOELEN.zaak, ({ parameters, peildatum }) => (
+  scherm('/meldingen/:id', null, DOELEN.zaak, ({ parameters, peildatum }) => (
     <ZaakScherm id={parameters.id} peildatum={peildatum} />
   )),
 ];
@@ -90,10 +95,18 @@ function Ingelogd({ ik, pad, peildatum }: { ik: Ik; pad: string; peildatum: stri
   for (const s of SCHERMEN) {
     const inhoud = s.bij(pad, peildatum);
     if (inhoud === undefined) continue;
-    if (!ik.rollen.includes(s.rol)) {
-      // Nog geen scherm voor de teamleider; de teamwerkvoorraad is er via de API (ADR-0020, T7).
-      return <Paragraph>Voor teamleiders is er nog geen werkvoorraad in deze werkplek.</Paragraph>;
+    if (s.rol !== null && !ik.rollen.includes(s.rol)) {
+      // Nog geen scherm voor de teamleider; de teamwerkvoorraad is er via de API (ADR-0020, T7). Zonder rol
+      // geen tekst over teamleiders.
+      return (
+        <Paragraph>
+          {ik.rollen.includes('teamleider')
+            ? 'Voor teamleiders is er nog geen werkvoorraad in deze werkplek.'
+            : 'Voor jouw account is er nog geen werkvoorraad in deze werkplek.'}
+        </Paragraph>
+      );
     }
+    // De doelbalk ook als de API weigert: de poging staat met hetzelfde doel in de audit (melding-inzien.ts).
     return (
       <>
         <Doelbalk doel={s.doel} />

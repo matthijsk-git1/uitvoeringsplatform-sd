@@ -423,6 +423,47 @@ describe('verwerken in een nieuwe versie', () => {
       );
     });
 
+    it('geen duidelijk antwoord (504), en opnieuw ophalen lukt ook niet (500): de invoer blijft, niet zeker (review #251, M1)', async () => {
+      let opgehaald = 0;
+      bff.routes[`GET ${PAD}`] = () =>
+        opgehaald++ === 0 ? { status: 200, lichaam: structuredClone(metOpenCorrectie) } : { status: 500 };
+      verwerkt_(() => ({ status: 504 }));
+      await open();
+
+      fireEvent.change(inhoud('a'), { target: { value: 'Synthetisch: twintig minuten werk.' } });
+      fireEvent.change(inhoud('c'), { target: { value: 'Synthetisch: ook aangepast.' } });
+      verwerken();
+      ja();
+
+      expect((await screen.findByRole('alert')).textContent).toBe(
+        'Het is niet zeker of het correctieverzoek is afgehandeld: er kwam geen duidelijk antwoord, en het verslag kon niet opnieuw worden opgehaald. Je invoer staat nog op het scherm. Probeer het zo opnieuw: was het al afgehandeld, dan zegt het scherm dat.',
+      );
+      expect(screen.getAllByRole('alert')).toHaveLength(1);
+      expect(gets()).toHaveLength(2);
+      expect(inhoud('a').value).toBe('Synthetisch: twintig minuten werk.');
+      expect(inhoud('c').value).toBe('Synthetisch: ook aangepast.');
+      expect(inhoud('a').readOnly).toBe(false);
+      await waitFor(() =>
+        expect(document.activeElement).toBe(verzoek().getByRole('button', { name: 'Verwerken in een nieuwe versie' })),
+      );
+    });
+
+    it('al afgehandeld (409), en opnieuw ophalen lukt niet: de invoer blijft, en vernieuwen laat zien hoe', async () => {
+      let opgehaald = 0;
+      bff.routes[`GET ${PAD}`] = () =>
+        opgehaald++ === 0 ? { status: 200, lichaam: structuredClone(metOpenCorrectie) } : { status: 502 };
+      verwerkt_(() => ({ status: 409 }));
+      await open();
+
+      verwerken();
+      ja();
+
+      expect((await screen.findByRole('alert')).textContent).toBe(
+        'Dit correctieverzoek was al afgehandeld, maar het verslag kon niet opnieuw worden opgehaald. Vernieuw de pagina om te zien hoe het is afgehandeld.',
+      );
+      expect(screen.getByRole('region', { name: 'Onderwerp a' })).toBeDefined();
+    });
+
     it('geen duidelijk antwoord (504) en niet afgehandeld: opnieuw opgehaald, de invoer blijft staan', async () => {
       eerstDanDaarna(metOpenCorrectie, metOpenCorrectie);
       verwerkt_(() => ({ status: 504 }));

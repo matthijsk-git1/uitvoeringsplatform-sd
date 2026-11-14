@@ -329,12 +329,19 @@ export function VerslagScherm({ id, peildatum }: { id: string; peildatum: string
 
   /**
    * Haalt het verslag opnieuw op na 409 of geen duidelijk antwoord. Staat er dan nog een verzoek open, dan blijft wat
-   * de consulent typte op het scherm staan; anders is het formulier op slot en staat er wat de API gaf.
+   * de consulent typte op het scherm staan; anders is het formulier op slot en staat er wat de API gaf. Lukt ophalen
+   * niet (een fout, of 404), dan blijft het scherm zoals het was, met de invoer: anders ging die verloren, terwijl
+   * verwerken juist stuurt wat op het scherm staat (review #251, M1). Geeft undefined als ophalen niet lukte.
    */
   async function herlaad(): Promise<Verslag | undefined> {
     const invoer = stand.soort === 'gevonden' ? stand.invoer : undefined;
-    const opnieuw = await laad();
-    if (opnieuw && invoer && heeftOpenVerzoek(opnieuw)) zetStand({ soort: 'gevonden', verslag: opnieuw, invoer });
+    const opnieuw = await haalVerslag(id).catch(() => undefined);
+    if (opnieuw === undefined) return undefined;
+    zetStand({
+      soort: 'gevonden',
+      verslag: opnieuw,
+      invoer: invoer && heeftOpenVerzoek(opnieuw) ? invoer : invoerVan(opnieuw.onderwerpen),
+    });
     return opnieuw;
   }
 
@@ -432,11 +439,15 @@ export function VerslagScherm({ id, peildatum }: { id: string; peildatum: string
         focusNa(AFGEHANDELD);
         return;
       }
+      // Lukte opnieuw ophalen niet, dan staat het scherm er nog zoals het was, met de invoer (`herlaad`). Opnieuw
+      // proberen is veilig: was het toch afgehandeld, dan zegt de API 409 en het scherm dat.
       zetCorrectiebericht({
         soort: 'fout',
         tekst: opnieuw
           ? 'Er kwam geen duidelijk antwoord. Het verslag is opnieuw opgehaald en het correctieverzoek is niet afgehandeld; probeer het opnieuw.'
-          : 'Het is niet zeker of het correctieverzoek is afgehandeld: er kwam geen duidelijk antwoord, of het verslag kon niet opnieuw worden opgehaald. Vernieuw de pagina om te zien of het is afgehandeld.',
+          : uitkomst.uitkomst === 'al afgehandeld'
+            ? 'Dit correctieverzoek was al afgehandeld, maar het verslag kon niet opnieuw worden opgehaald. Vernieuw de pagina om te zien hoe het is afgehandeld.'
+            : 'Het is niet zeker of het correctieverzoek is afgehandeld: er kwam geen duidelijk antwoord, en het verslag kon niet opnieuw worden opgehaald. Je invoer staat nog op het scherm. Probeer het zo opnieuw: was het al afgehandeld, dan zegt het scherm dat.',
       });
       focusNa(...focus);
       return;

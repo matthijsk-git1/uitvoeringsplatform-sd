@@ -61,6 +61,36 @@ is een nieuw bestand in `tests/schermenboek/<app>/`; een nieuwe toestand een reg
 
 ![Zaak, Niet gevonden of niet aan jou toegewezen](werkplek/zaak--niet-gevonden.png)
 
+### Verslag
+
+#### Nog geen verslag: de zeven lege onderwerpen met de wettekst
+
+![Verslag, Nog geen verslag: de zeven lege onderwerpen met de wettekst](werkplek/verslag--nog-geen-verslag.png)
+
+#### Een concept: ingevuld, niet van toepassing met een reden, en leeg
+
+![Verslag, Een concept: ingevuld, niet van toepassing met een reden, en leeg](werkplek/verslag--concept.png)
+
+#### Na het opslaan, met een bevestiging
+
+![Verslag, Na het opslaan, met een bevestiging](werkplek/verslag--opgeslagen.png)
+
+#### Niet van toepassing zonder reden: de API weigert, de invoer blijft staan
+
+![Verslag, Niet van toepassing zonder reden: de API weigert, de invoer blijft staan](werkplek/verslag--niet-opgeslagen.png)
+
+#### Even bezet (503, ADR-0033): opnieuw proberen
+
+![Verslag, Even bezet (503, ADR-0033): opnieuw proberen](werkplek/verslag--even-bezet.png)
+
+#### Al gedeeld met de inwoner
+
+![Verslag, Al gedeeld met de inwoner](werkplek/verslag--gedeeld.png)
+
+#### Niet gevonden of niet aan jou toegewezen
+
+![Verslag, Niet gevonden of niet aan jou toegewezen](werkplek/verslag--niet-gevonden.png)
+
 ### Teamleider en zonder rol
 
 #### Ingelogd als teamleider, zonder rol consulent

@@ -64,8 +64,15 @@ export const UITGESTELD: Readonly<Record<string, string>> = {};
  * draaien wel via de API-driver. Aanvulling op ADR-0006: een kernhandeling zonder scherm in de
  * werkplek kan nog niet via de browser.
  */
-// Sinds T1 heeft de teamleider de teamwerkvoorraad; alleen herverdelen heeft nog geen scherm.
-const TEAMLEIDER_ZONDER_SCHERM = 'de werkplek heeft nog geen scherm voor herverdelen (T2)';
+// Sinds T2 herverdeelt de teamleider op de teamwerkvoorraad. Wat dat scherm niet aanbiedt, toetst alleen de API-run
+// (plan-werkplek-herverdelen-en-overdragen.md, "De scenario's naar de browser"); die reden keurt Matthijs goed.
+const HERVERDELEN_NIET_AANGEBODEN =
+  'het scherm biedt deze poging niet aan; de weigering van de API toetst alleen de API-run (T2)';
+// Het eerste scenario herverdeelt via het scherm, maar de stap daarna leest de taak van de overdracht met "van mij":
+// `takenBij` in de browserdriver en "van jou" op de zaak komen met stap 4 van het verslag (V4,
+// plan-werkplek-zaak-en-verslag.md).
+const TAAK_NOG_NIET_IN_DE_BROWSER =
+  'de werkplek toont nog niet van wie een taak is; takenBij in de browser komt met V4 (plan zaak en verslag, stap 4)';
 const TEAMLEIDER_ZONDER_OPPAKKEN =
   'de teamwerkvoorraad biedt de teamleider geen oppakken; de weigering van de API toetst alleen de API-run (T1)';
 const VERSLAG_ZONDER_SCHERM = 'de werkplek heeft nog geen scherm voor het verslag (R-012, R-014, R-017)';
@@ -84,11 +91,13 @@ export const ALLEEN_VIA_DE_API: Readonly<Record<string, string>> = {
   'De consulent neemt de correctie niet over en de inwoner leest waarom': VERSLAG_ZONDER_SCHERM,
   'Een correctieverzoek wordt maar één keer afgehandeld': VERSLAG_ZONDER_SCHERM,
   'Een andere consulent kan een correctie op een melding van een collega niet afhandelen': VERSLAG_ZONDER_SCHERM,
-  // herverdelen.feature
-  'Een teamleider herverdeelt een melding met een reden': TEAMLEIDER_ZONDER_SCHERM,
-  'Herverdelen zonder reden kan niet': TEAMLEIDER_ZONDER_SCHERM,
-  'Met de reden "anders" is een toelichting nodig': TEAMLEIDER_ZONDER_SCHERM,
-  'Herverdelen naar een consulent buiten het team kan niet': TEAMLEIDER_ZONDER_SCHERM,
-  'Een teamleider kan een melding van een ander team niet herverdelen': TEAMLEIDER_ZONDER_SCHERM,
-  'Een consulent kan een melding niet herverdelen': TEAMLEIDER_ZONDER_SCHERM,
+  // herverdelen.feature. "Herverdelen zonder reden kan niet" en 'Met de reden "anders" is een toelichting nodig'
+  // lopen ook via de browser: het scherm toetst de reden niet zelf (T2, beslispunt D).
+  'Een teamleider herverdeelt een melding met een reden': TAAK_NOG_NIET_IN_DE_BROWSER,
+  // De keuzelijst biedt alleen de consulenten van het team van de melding.
+  'Herverdelen naar een consulent buiten het team kan niet': HERVERDELEN_NIET_AANGEBODEN,
+  // De teamwerkvoorraad toont geen melding van een ander team.
+  'Een teamleider kan een melding van een ander team niet herverdelen': HERVERDELEN_NIET_AANGEBODEN,
+  // De werkplek biedt een consulent geen herverdelen.
+  'Een consulent kan een melding niet herverdelen': HERVERDELEN_NIET_AANGEBODEN,
 };

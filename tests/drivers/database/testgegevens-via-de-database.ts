@@ -343,6 +343,10 @@ export class BeheerTestgegevensViaDeDatabase extends BeheerTestgegevens {
       .insertInto('teamlid')
       .values({ team: uniekId(team), medewerker: await medewerkerId(medewerker), rol })
       .execute();
+    // Een teamlid heeft een naam, zoals in de demo (ADR-0034): de teamleider kiest een consulent op naam in de
+    // werkplek (T2). Dezelfde synthetische naam als in de realm ("Fatima Synthetisch"); de browserdriver zoekt alleen
+    // op de voornaam uit de specificatie.
+    await geefMedewerkerEenNaamAlsTestgegeven(medewerker, `${medewerker} Synthetisch`);
   }
 
   async verlaatTeam(medewerker: string, team: string): Promise<void> {

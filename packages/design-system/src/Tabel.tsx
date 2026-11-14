@@ -1,9 +1,10 @@
-import type { ReactNode } from 'react';
+import { Fragment, type ReactNode } from 'react';
 import './tabel.css';
 
 // Een tabel met een bijschrift en kolomkoppen (ADR-0007: NL Design System heeft nog geen kandidaat voor een
 // tabel). Het bijschrift is de toegankelijke naam van de tabel; elke kolom heeft een kopcel met `scope="col"`.
-// Alle cellen zijn gewone cellen (`td`), ook de eerste.
+// Alle cellen zijn gewone cellen (`td`), ook de eerste. Een rij kan iets onder zich hebben, zoals een formulier voor
+// die rij: een eigen rij direct eronder, met één cel over alle kolommen.
 
 export interface Kolom {
   kop: string;
@@ -16,6 +17,8 @@ export interface Rij {
   sleutel: string;
   /** Eén cel per kolom, in dezelfde volgorde. */
   cellen: readonly ReactNode[];
+  /** Iets dat bij deze rij hoort en eronder staat, over de hele breedte, zoals een formulier. */
+  onder?: ReactNode;
 }
 
 export interface TabelProps {
@@ -47,11 +50,18 @@ export function Tabel({ bijschrift, bijschriftVerborgen = false, kolommen, rijen
       </thead>
       <tbody>
         {rijen.map((rij) => (
-          <tr key={rij.sleutel}>
-            {kolommen.map((kolom, i) => (
-              <td key={kolom.kop}>{rij.cellen[i]}</td>
-            ))}
-          </tr>
+          <Fragment key={rij.sleutel}>
+            <tr>
+              {kolommen.map((kolom, i) => (
+                <td key={kolom.kop}>{rij.cellen[i]}</td>
+              ))}
+            </tr>
+            {rij.onder !== undefined && rij.onder !== null && rij.onder !== false && (
+              <tr className="uitvoeringsplatform-tabel__onder">
+                <td colSpan={kolommen.length}>{rij.onder}</td>
+              </tr>
+            )}
+          </Fragment>
         ))}
       </tbody>
     </table>

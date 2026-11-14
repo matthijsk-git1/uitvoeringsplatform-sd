@@ -35,4 +35,20 @@ describe('Tabel', () => {
     expect(screen.getByText('Actie').className).toBe('uitvoeringsplatform-verborgen');
     expect(screen.getByText('Taken bij deze melding').className).toBe('uitvoeringsplatform-verborgen');
   });
+
+  it('een rij met iets eronder: één cel over alle kolommen, direct na die rij', () => {
+    const metFormulier = [
+      { ...rijen[0], onder: <form aria-label="Melding M-3 toewijzen">Formulier</form> },
+      rijen[1],
+    ] as const;
+    render(<Tabel bijschrift="Werkvoorraad" kolommen={kolommen} rijen={metFormulier} />);
+
+    const [, eerste, onder, tweede] = within(screen.getByRole('table')).getAllByRole('row') as HTMLElement[];
+    expect(within(eerste as HTMLElement).getAllByRole('cell')).toHaveLength(3);
+    const cellen = within(onder as HTMLElement).getAllByRole('cell');
+    expect(cellen).toHaveLength(1);
+    expect(cellen[0]?.getAttribute('colspan')).toBe('3');
+    expect(within(onder as HTMLElement).getByRole('form', { name: 'Melding M-3 toewijzen' })).toBeDefined();
+    expect(within(tweede as HTMLElement).getAllByRole('cell')[0]?.textContent).toBe('M-1');
+  });
 });

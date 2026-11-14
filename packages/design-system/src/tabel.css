@@ -22,3 +22,11 @@
   padding: 0.75rem 0.5rem;
   border-block-end: 1px solid var(--uitvoeringsplatform-color-rand);
 }
+
+/* Iets onder een rij, zoals een formulier voor die rij: een eigen rij, ingesprongen en met een rand ervoor, zodat
+   je ziet bij welke rij het hoort. */
+.uitvoeringsplatform-tabel__onder > td {
+  padding-block: 1rem 1.5rem;
+  padding-inline: 1rem;
+  border-inline-start: 4px solid var(--uitvoeringsplatform-color-primair);
+}

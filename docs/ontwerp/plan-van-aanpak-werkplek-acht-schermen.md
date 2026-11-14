@@ -182,3 +182,18 @@ Akkoord op dit plan en de vier plannen per spoor, en ja op alle zes keuzes:
   die het teruggeeft. Later registreren vraagt een eigen plan (plan W8).
 - [Q] "Toegewezen aan" in de teamwerkvoorraad: nu alleen toegewezen of niet. Een naam komt terug bij het plan
   voor de leden van een team (T2).
+
+## Aanvulling 2026-11-14: stand na de ronde
+
+De besloten tekst hierboven blijft staan. De stand na de ronde staat in
+[`docs/reviews/2026-11-14-stand-werkplek-acht-schermen.md`](../reviews/2026-11-14-stand-werkplek-acht-schermen.md), het
+demoscript in [`docs/demo/werkplek-en-portaal.md`](../demo/werkplek-en-portaal.md).
+
+- [F] Gemerged: P0 (#230), A1 (#233), F1 (#234), H1 (#236), F2 (#238), S1 (#239, #244), T1 (#240), D1 (#241), V2
+  (#242), C1 (#243), V3 (#247), T2 (#248, #249), T3 (#250) en V4 (#251). Het plan voor T2 en T3 is #231.
+- [F] Van de 48 scenario's lopen er 43 ook via de browser; 5 alleen via de API, elk met een reden in
+  `tests/scenarios.ts`. Aan het begin (`c4eb32d`) waren dat er 28.
+- [F] Open uit de tabel "De sporen": D2 en C2, na de goedkeuring van de concept-specificaties.
+- [F] De rij "Afronden" noemt `docs/voortgang/`. Die map is sinds 2026-10-28 geschiedenis (#221,
+  `docs/voortgang/README.md`); de stand staat daarom in `docs/reviews/`, zoals elke stand sindsdien.
+- Wat op Matthijs wacht, de nieuwe [Q]'s en de kandidaat-issues staan in de stand.

@@ -1,10 +1,10 @@
 import { uniekId } from '../../drivers/context.ts';
 import { PEILDATUM, type Scherm, url } from './scherm.ts';
-import { MELDING_LET_OP } from './werkvoorraad.ts';
+import { MELDING_LET_OP } from './20-werkvoorraad.ts';
 
-// Het scherm van één melding. De melding zet de werkvoorraad klaar (`./werkvoorraad.ts`); het ID pas
+// Het scherm van één melding. De melding zet de werkvoorraad klaar (`./20-werkvoorraad.ts`); het ID pas
 // opvragen in de toestand, als het scenario er is.
-export const melding: Scherm = {
+export const scherm: Scherm = {
   wie: 'consulent',
   toestanden: [
     {

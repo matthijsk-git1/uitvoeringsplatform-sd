@@ -1,7 +1,7 @@
 import { type Scherm, url } from './scherm.ts';
 
 // Het startscherm, zonder sessie: kies je gemeente.
-export const startscherm: Scherm = {
+export const scherm: Scherm = {
   wie: 'anoniem',
   toestanden: [
     {

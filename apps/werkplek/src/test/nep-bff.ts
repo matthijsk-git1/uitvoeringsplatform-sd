@@ -25,10 +25,13 @@ export interface NepBff {
   ingelogd(ik?: Ik): void;
 }
 
-/** Een route die altijd 200 met dit lichaam geeft. */
+/**
+ * Een route die altijd 200 met dit lichaam geeft, bij elke aanroep een eigen kopie: een test die het antwoord
+ * verandert, verandert het gedeelde voorbeeld niet.
+ */
 export const ok =
   (lichaam: unknown): Route =>
-  () => ({ status: 200, lichaam });
+  () => ({ status: 200, lichaam: structuredClone(lichaam) });
 
 /**
  * Zet voor elke test een verse nep-BFF neer in plaats van `fetch`, met het adres op `/`, en ruimt na elke

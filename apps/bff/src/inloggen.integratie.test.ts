@@ -220,6 +220,34 @@ describe('/api/* via de BFF naar de echte API (ADR-0018)', () => {
     ).toBe(403);
   });
 
+  // plan-werkplek-zaak-en-verslag.md stap 2, dreigingsmodel verslag D2: wat het verslagscherm stuurt als alle zeven
+  // onderwerpen vol zijn (10.000 tekens met accenten en regeleinden), komt door de BFF en wordt door de API gelezen
+  // en gevalideerd. Zonder melding van fatima eindigt het bij de toegang (404, met een auditregel); een lichaam dat
+  // de API niet heeft gelezen of niet past, gaf 413 of 400. Bewaren en teruglezen toetst de API zelf
+  // (`verslag.integratie.test.ts`, "een vol concept"); hier geen melding, want de BFF heeft geen database.
+  it('een vol verslag komt door de BFF tot de toegangscontrole van de API: 404, niet 413 of 400', async () => {
+    const pot = await logIn('vlietdorp', 'fatima');
+    const regel = 'Synthetisch: één café, ’s ochtends naïef geëvalueerd — € 12,50.\n';
+    const vol = {
+      onderwerpen: ['a', 'b', 'c', 'd', 'e', 'f', 'g'].map((letter) => ({
+        letter,
+        inhoud: regel.repeat(200).slice(0, 10_000),
+        herkomst: 'gesprek',
+      })),
+    };
+    const verstuur = (lichaam: unknown) =>
+      fetch(`${bff}/api/meldingen/bestaat-niet/verslag`, {
+        method: 'PUT',
+        headers: { cookie: pot.kop, 'X-Werkplek': '1', 'content-type': 'application/json' },
+        body: JSON.stringify(lichaam),
+      });
+    expect(Buffer.byteLength(JSON.stringify(vol))).toBeGreaterThan(100 * 1024);
+
+    expect((await verstuur(vol)).status).toBe(404);
+    // Hetzelfde lichaam met één veld dat de API niet kent: dan leest en weigert de API het (400).
+    expect((await verstuur({ ...vol, extra: true })).status).toBe(400);
+  });
+
   it('zonder sessie: 401, ook als de browser zelf een bearer-token meestuurt', async () => {
     expect((await fetch(`${bff}/api/werkvoorraad`, { headers: { authorization: 'Bearer iets' } })).status).toBe(401);
   });

@@ -180,7 +180,9 @@ TypeScript strict; geen `any` zonder reden in een commentaar.
 - `pnpm lint` / `pnpm typecheck` / `pnpm build`: lint (root, één config), typecheck en build
   van alle pakketten
 - `pnpm --filter @uitvoeringsplatform/api start`: API na `pnpm build`, op
-  `127.0.0.1:3000` (`HOST`, `PORT`); `GET /health` geeft 200 zonder token, elke andere route
+  `127.0.0.1:3000` (`HOST`, `PORT`); elke databaseverbinding krijgt `lock_timeout` (`DB_LOCK_TIMEOUT_MS`,
+  standaard 5000, ook voor `migreer`); wacht een verzoek te lang op een lock, dan 503 met `Retry-After: 2` en een
+  auditregel `<handeling> bezet` (ADR-0033, aanvulling 2026-11-14); `GET /health` geeft 200 zonder token, elke andere route
   vereist een token uit de realm van een gemeente (ADR-0014); vereist de databasevariabelen,
   `KEYCLOAK_URL` en `API_AUDIENCE` in `.env`. Elk antwoord van API en BFF heeft `Cache-Control: no-store`,
   op één plek in `pasInstellingenToe` (VS1). nginx zet ook `no-store` op de HTML van werkplek en portaal (niet op

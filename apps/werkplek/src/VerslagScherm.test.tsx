@@ -1,5 +1,5 @@
-import { fireEvent, render, screen, within } from '@testing-library/react';
-import { beforeEach, describe, expect, it } from 'vitest';
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { App } from './App';
 import type { OnderwerpInvoer } from './bff/verslag';
 import { gebruikNepBff, ok } from './test/nep-bff';
@@ -68,7 +68,9 @@ describe('nog geen verslag', () => {
       const wettekst = geenVerslag.onderwerpen[i]?.wettekst ?? '';
       expect(inhoud(letter).value).toBe('');
       expect(inhoud(letter).getAttribute('aria-describedby')).toBe(`inhoud-${letter}-uitleg`);
-      expect(document.getElementById(`inhoud-${letter}-uitleg`)?.textContent).toBe(`Het college onderzoekt ${wettekst}`);
+      expect(document.getElementById(`inhoud-${letter}-uitleg`)?.textContent).toBe(
+        `Het college onderzoekt ${wettekst}`,
+      );
       expect(herkomst(letter).value).toBe('');
       expect(nietVanToepassing(letter).checked).toBe(false);
       expect(onderwerp(letter).queryByRole('textbox', { name: `Reden onderwerp ${letter}` })).toBeNull();
@@ -115,7 +117,7 @@ describe('een concept', () => {
     fireEvent.change(reden('g'), { target: { value: 'Synthetisch: geen kosten.' } });
     opslaan();
 
-    expect((await screen.findByRole('status')).textContent).toContain('Het concept is opgeslagen.');
+    expect((await screen.findByText('Het concept is opgeslagen.')).closest('[role="status"]')).not.toBeNull();
     expect(opgeslagen).toHaveLength(1);
     expect(opgeslagen[0]?.onderwerpen).toEqual([
       { letter: 'a', inhoud: concept.onderwerpen[0]?.inhoud, herkomst: 'gesprek op 12 november 2026' },
@@ -169,7 +171,10 @@ describe('een concept', () => {
   });
 
   it('inhoud én niet van toepassing: beide gaan mee, de API beslist (R-012)', async () => {
-    bewaar(() => ({ status: 422, lichaam: { statusCode: 422, message: 'onderwerp d heeft inhoud én niet van toepassing' } }));
+    bewaar(() => ({
+      status: 422,
+      lichaam: { statusCode: 422, message: 'onderwerp d heeft inhoud én niet van toepassing' },
+    }));
     await open();
 
     fireEvent.change(inhoud('d'), { target: { value: 'Synthetisch: toch een mantelzorger.' } });
@@ -187,21 +192,29 @@ describe('een concept', () => {
     expect(inhoud('d').value).toBe('Synthetisch: toch een mantelzorger.');
   });
 
-  it('tijdens het opslaan kan er niet nog eens worden opgeslagen', async () => {
-    let klaar: (() => void) | undefined;
-    bff.routes[`PUT ${PAD}`] = () => ({ status: 200, lichaam: concept });
-    const echt = globalThis.fetch;
-    globalThis.fetch = (async (...args: Parameters<typeof fetch>) => {
-      if (args[1]?.method === 'PUT') await new Promise<void>((r) => (klaar = r));
-      return echt(...args);
-    }) as typeof fetch;
+  it('tijdens het opslaan: de knop is uitgeschakeld en een tweede klik stuurt niets (één klik, één auditregel)', async () => {
+    // Elk PUT-verzoek wacht tot de test het loslaat; de teller telt ze bij het versturen.
+    const wachtend: (() => void)[] = [];
+    bewaar(() => ({ status: 200, lichaam: concept }));
+    const nep = globalThis.fetch;
+    vi.stubGlobal('fetch', async (...args: Parameters<typeof fetch>) => {
+      if (args[1]?.method === 'PUT') await new Promise<void>((r) => wachtend.push(r));
+      return nep(...args);
+    });
     await open();
+    const knop = screen.getByRole('button', { name: 'Opslaan' });
 
     opslaan();
-    expect((screen.getByRole('button', { name: 'Opslaan' }) as HTMLButtonElement).disabled).toBe(true);
-    klaar?.();
+    opslaan();
+    // NL Design System schakelt de knop uit met aria-disabled; het scherm negeert de klik zelf.
+    expect(knop.getAttribute('aria-disabled')).toBe('true');
+    await waitFor(() => expect(wachtend).toHaveLength(1));
+    for (const los of wachtend) los();
     await screen.findByText('Het concept is opgeslagen.');
-    expect((screen.getByRole('button', { name: 'Opslaan' }) as HTMLButtonElement).disabled).toBe(false);
+
+    expect(wachtend).toHaveLength(1);
+    expect(opgeslagen).toHaveLength(1);
+    expect(knop.getAttribute('aria-disabled')).not.toBe('true');
   });
 });
 
@@ -210,7 +223,7 @@ describe('een vol verslag (plan stap 2)', () => {
     bewaar(() => ({ status: 200, lichaam: concept }));
     bff.routes[`GET ${PAD}`] = ok(geenVerslag);
     await open();
-    const regel = 'Synthetisch: één café, ’s ochtends naïef geëvalueerd — € 12,50.\r\n';
+    const regel = 'Synthetisch: één café, ’s ochtends naïef geëvalueerd — € 12,50.\n';
     const vol = Object.fromEntries(
       LETTERS.map((letter) => [letter, `${letter}: ${regel.repeat(200)}`.slice(0, 10_000)]),
     ) as Record<(typeof LETTERS)[number], string>;

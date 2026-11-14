@@ -6,6 +6,7 @@ import { haalIk, type Ik, logUit } from './bff/ik';
 import { type Doel, Doelbalk, DOELEN } from './Doelbalk';
 import { Kop } from './Kop';
 import { type Inlogmelding, Startscherm } from './Startscherm';
+import { VerslagScherm } from './VerslagScherm';
 import { WerkvoorraadScherm } from './WerkvoorraadScherm';
 import { ZaakScherm } from './ZaakScherm';
 
@@ -50,6 +51,9 @@ const SCHERMEN: readonly Scherm[] = [
   scherm('/', 'consulent', DOELEN.werkvoorraad, ({ peildatum }) => <WerkvoorraadScherm peildatum={peildatum} />),
   scherm('/meldingen/:id', null, DOELEN.zaak, ({ parameters, peildatum }) => (
     <ZaakScherm id={parameters.id} peildatum={peildatum} />
+  )),
+  scherm('/meldingen/:id/verslag', null, DOELEN.verslag, ({ parameters, peildatum }) => (
+    <VerslagScherm id={parameters.id} peildatum={peildatum} />
   )),
 ];
 

@@ -7,7 +7,8 @@ import { Melding as Mededeling } from '@uitvoeringsplatform/design-system/meldin
 // route van dat scherm in de audit schrijft. Nagekeken in de API op 2026-11-14:
 // - de werkvoorraad, `GET /werkvoorraad`: `onderzoek` (apps/api/src/wmo-melding/application/werkvoorraad-bekijken.ts);
 // - de zaak, `GET /meldingen/:id`: `onderzoek` (melding-inzien.ts), en oppakken, `POST /meldingen/:id/oppakken`,
-//   ook `onderzoek` (melding-oppakken.ts).
+//   ook `onderzoek` (melding-oppakken.ts);
+// - het verslag, `GET` en `PUT /meldingen/:id/verslag`: `onderzoek` (verslag-opstellen.ts).
 // De omschrijving volgt het doel `onderzoek` in apps/api/src/wmo-melding/domain/doel.ts: het onderzoek na een
 // melding uitvoeren, grondslag Wmo 2015 art. 5.1.1 lid 1 (B-001). Kent een scherm meer dan één doel, dan komt het
 // doel eerst als veld in de API; dan is deze tabel weg.
@@ -28,6 +29,10 @@ export const DOELEN = {
   zaak: {
     code: 'onderzoek',
     uitleg: 'Je ziet wat je nodig hebt voor het onderzoek na deze melding (Wmo 2015, art. 5.1.1 lid 1).',
+  },
+  verslag: {
+    code: 'onderzoek',
+    uitleg: 'Je ziet en schrijft het verslag van het onderzoek na deze melding (Wmo 2015, art. 5.1.1 lid 1).',
   },
 } as const satisfies Record<string, Doel>;
 

@@ -24,7 +24,8 @@
   font-weight: 600;
 }
 
-.uitvoeringsplatform-veld textarea {
+.uitvoeringsplatform-veld textarea,
+.uitvoeringsplatform-veld input[type='text'] {
   font: inherit;
   color: inherit;
   padding: 0.5rem;
@@ -34,6 +35,7 @@
   box-sizing: border-box;
 }
 
-.uitvoeringsplatform-veld textarea[aria-invalid='true'] {
+.uitvoeringsplatform-veld textarea[aria-invalid='true'],
+.uitvoeringsplatform-veld input[type='text'][aria-invalid='true'] {
   border-color: var(--uitvoeringsplatform-color-fout);
 }

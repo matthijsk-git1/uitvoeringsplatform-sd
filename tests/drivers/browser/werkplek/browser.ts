@@ -120,19 +120,36 @@ export async function logInInHetPortaal(context: BrowserContext, inwoner: string
   return logInOp(context, new URL('/', omgeving('PORTAAL_URL')).href, inwoner);
 }
 
+// De BFF laat per adres 20 inlogpogingen per minuut toe, in een vast venster van een minuut (M4). Een eerdere stap
+// kan die al hebben opgebruikt: dan wachten zoals Retry-After zegt, in plaats van te rekenen op een vers venster
+// (LES-0011). Na één keer wachten is het venster vers; een tweede keer wachten vangt een venster op dat een ander
+// proces tegelijk gebruikte. Elk scenario dat naar de browser gaat, logt in en telt mee (LES-0016).
+const INLOGPOGINGEN = 3;
+/** Het venster van de BFF is een minuut; Retry-After is dus hoogstens 60 seconden, plus een seconde marge. */
+const LANGSTE_WACHT_MS = 61_000;
+
+/**
+ * Hoe lang inloggen hoogstens wacht op de inloglimiet: elke poging behalve de laatste één venster. Een stap die
+ * inlogt, moet dat binnen zijn time-out kunnen (`tests/stappen/serenity.ts`, LES-0016).
+ */
+export const LANGSTE_WACHT_OP_INLOGLIMIET_MS = (INLOGPOGINGEN - 1) * LANGSTE_WACHT_MS;
+
 async function logInOp(context: BrowserContext, startscherm: string, gebruiker: string): Promise<Page> {
   const pagina = await context.newPage();
   const gemeente = gemeenteVan(gebruiker);
-  // De BFF laat per adres maar een paar inlogpogingen per minuut toe (M4). Een eerdere stap kan die al
-  // hebben opgebruikt: dan wachten zoals Retry-After zegt, in plaats van te rekenen op een vers venster (LES-0011).
   for (let poging = 1; ; poging++) {
     await pagina.goto(startscherm);
     const [antwoord] = await Promise.all([
       pagina.waitForResponse((r) => new URL(r.url()).pathname.startsWith('/auth/inloggen/')),
       pagina.getByRole('link', { name: `Inloggen bij ${weergavenaam(gemeente)}` }).click(),
     ]);
-    if (antwoord.status() !== 429 || poging === 3) break;
-    await pagina.waitForTimeout((Number(antwoord.headers()['retry-after'] ?? '60') + 1) * 1000);
+    if (antwoord.status() !== 429) break;
+    if (poging === INLOGPOGINGEN) {
+      throw new Error(`Inloggen als ${gebruiker}: na ${INLOGPOGINGEN} pogingen nog steeds de inloglimiet van de BFF`);
+    }
+    const seconden = Number(antwoord.headers()['retry-after'] ?? '60');
+    const wacht = Number.isFinite(seconden) ? (seconden + 1) * 1000 : LANGSTE_WACHT_MS;
+    await pagina.waitForTimeout(Math.min(wacht, LANGSTE_WACHT_MS));
   }
   await pagina.locator('#username').fill(gebruikersnaam(gebruiker));
   await pagina.locator('#password').fill(await wachtwoord(gemeente, gebruikersnaam(gebruiker)));

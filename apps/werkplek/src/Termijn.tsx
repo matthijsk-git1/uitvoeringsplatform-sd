@@ -1,5 +1,5 @@
 import { DataBadge } from '@nl-design-system-candidate/data-badge-react/css';
-import type { Melding } from './bff';
+import type { Melding } from './bff/melding';
 import { termijn } from './opmaak';
 
 /** Termijnstatus (R-002) als badge, met de uitleg van R-001 eronder. */

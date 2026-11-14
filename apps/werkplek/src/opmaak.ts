@@ -1,4 +1,4 @@
-import type { Melding } from './bff';
+import type { Melding } from './bff/melding';
 
 // Kalenderdatums (JJJJ-MM-DD) zonder tijdzone tonen: in UTC opmaken, anders verschuift een
 // datum in een andere tijdzone een dag.

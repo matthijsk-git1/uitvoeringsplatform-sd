@@ -239,9 +239,11 @@ export async function herstel(db: Kysely<any>, opties: HerstelOpties): Promise<H
 
     // 3. Het schema public weg en opnieuw, met dezelfde eigenaar, grants en hetzelfde commentaar.
     await sql`drop schema public cascade`.execute(trx);
+    // nosemgrep: scripts.ci.semgrep.regels.kysely-sql-zonder-parameters -- de statements komen uit de catalogus van deze database (schemaOpnieuw), niet uit invoer
     for (const statement of opnieuw) await sql.raw(statement).execute(trx);
 
     // 4. De SQL van de back-up, zonder --clean. Alleen hier SQL als tekst: het is de back-up zelf.
+    // nosemgrep: scripts.ci.semgrep.regels.kysely-sql-zonder-parameters -- de SQL is de back-up zelf, van de beheerder via herstel.sh (ADR-0021); niet uit een verzoek
     await sql.raw(backUp).execute(trx);
     // 5. De SQL van pg_restore zet search_path leeg; zonder reset vinden de migraties hun tabellen niet.
     await sql`reset search_path`.execute(trx);
@@ -267,8 +269,11 @@ export async function herstel(db: Kysely<any>, opties: HerstelOpties): Promise<H
 
     // 8. De bewaarde auditregels terug, met een expliciete kolomlijst. Eerst tellen wat afwijkt.
     const namen = await kolommenVanAudit(trx);
+    // nosemgrep: scripts.ci.semgrep.regels.kysely-sql-zonder-parameters -- kolomnamen uit pg_attribute (kolommenVanAudit), als identifier gequote
     const kolommen = sql.join(namen.map((k) => sql.id(k)));
+    // nosemgrep: scripts.ci.semgrep.regels.kysely-sql-zonder-parameters -- kolomnamen uit pg_attribute (kolommenVanAudit), als identifier gequote
     const bKolommen = sql.join(namen.map((k) => sql.id('b', k)));
+    // nosemgrep: scripts.ci.semgrep.regels.kysely-sql-zonder-parameters -- kolomnamen uit pg_attribute (kolommenVanAudit), als identifier gequote
     const aKolommen = sql.join(namen.map((k) => sql.id('a', k)));
     const { rows: afwijkend } = await sql<{ aantal: string }>`
       select count(*) as aantal from pg_temp.audit_bewaard b join public.audit a on a.id = b.id

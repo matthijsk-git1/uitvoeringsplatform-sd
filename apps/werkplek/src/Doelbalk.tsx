@@ -58,6 +58,17 @@ export const DOELEN = {
       'Openen komt met dit doel in de audittrail als er al een verslag is of als het wordt geweigerd; elke keer ' +
       'opslaan en delen ook.',
   },
+  // [A] Het contactmoment (W8): `POST /contactmomenten` schrijft `contact vastleggen`, maar alleen met een BSN, ook
+  // bij een weigering; anoniem geen regel (R-019, GC-033). Registreren (`POST /contactmomenten/:id/melding`) schrijft
+  // `melding ontvangen` (application/contactmoment.ts). De grondslag van `contact vastleggen` is een open vraag
+  // (domain/doel.ts, B1.2); de balk noemt daarom geen grondslag.
+  contactmoment: {
+    code: 'contact vastleggen',
+    uitleg: 'Je legt een vraag vast die geen melding is (R-019).',
+    audit:
+      'Met een BSN komt het vastleggen met dit doel in de audittrail, ook als het wordt geweigerd; een anoniem ' +
+      'contactmoment niet. Registreren als melding komt erin met het doel melding ontvangen.',
+  },
 } as const satisfies Record<string, Doel>;
 
 export function Doelbalk({ doel }: { doel: Doel }) {

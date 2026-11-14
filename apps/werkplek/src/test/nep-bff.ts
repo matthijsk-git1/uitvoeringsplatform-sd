@@ -15,6 +15,8 @@ export interface Verzoek {
   methode: string;
   pad: string;
   headers: Headers;
+  /** De body als JSON, of undefined zonder body. */
+  body?: unknown;
 }
 
 export interface NepBff {
@@ -56,7 +58,13 @@ export function gebruikNepBff(): NepBff {
     };
     vi.stubGlobal('fetch', async (pad: string, init?: RequestInit) => {
       const methode = init?.method ?? 'GET';
-      bff.verzoeken.push({ methode, pad, headers: new Headers(init?.headers) });
+      const body = typeof init?.body === 'string' ? (JSON.parse(init.body) as unknown) : undefined;
+      bff.verzoeken.push({
+        methode,
+        pad,
+        headers: new Headers(init?.headers),
+        ...(body === undefined ? {} : { body }),
+      });
       const route = bff.routes[`${methode} ${pad.split('?')[0]}`];
       if (!route) return new Response(null, { status: 404 });
       const { status, lichaam, headers } = route(init);

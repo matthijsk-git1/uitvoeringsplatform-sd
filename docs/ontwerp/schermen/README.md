@@ -5,6 +5,11 @@ toestand, met een nagebootste BFF en alleen synthetische gegevens. De werkplek o
 peildatum 2026-11-16), het portaal op een telefoon (390 breed) en een laptop (1280 breed). Een nieuw scherm
 is een nieuw bestand in `tests/schermenboek/<app>/`; een nieuwe toestand een regel in dat bestand.
 
+Een pull request legt alleen de eigen schermen vast, met `pnpm schermenboek <app>/<scherm>`: het lettertype
+verschilt per machine, en een volledige run maakt dan elke afbeelding opnieuw. Alle schermen alleen als de kop
+of een gedeelde bouwsteen verandert. De afbeeldingen hier komen van Linux met de Chromium van Playwright, zoals
+in de cloudomgeving; een volledige run hoort daar ook, anders wisselt een scherm bij elke PR van lettertype.
+
 ## Werkplek
 
 ### Startscherm
@@ -198,6 +203,36 @@ is een nieuw bestand in `tests/schermenboek/<app>/`; een nieuwe toestand een reg
 #### Pagina niet gevonden, met de kop
 
 ![Onbekend adres, Pagina niet gevonden, met de kop](werkplek/onbekend-adres--pagina-niet-gevonden.png)
+
+### Contactmoment
+
+#### Het lege formulier, met de uitleg en de doelbalk
+
+![Contactmoment, Het lege formulier, met de uitleg en de doelbalk](werkplek/contactmoment--leeg.png)
+
+#### Vastleggen zonder kanaal: een fout bij het kanaal, geen verzoek
+
+![Contactmoment, Vastleggen zonder kanaal: een fout bij het kanaal, geen verzoek](werkplek/contactmoment--zonder-kanaal.png)
+
+#### Anoniem vastgelegd: geen knop, met de uitleg dat de inwoner zelf meldt
+
+![Contactmoment, Anoniem vastgelegd: geen knop, met de uitleg dat de inwoner zelf meldt](werkplek/contactmoment--anoniem-vastgelegd.png)
+
+#### Vastgelegd bij een inwoner die de gemeente kent: niet wie, met de knop registreren als melding
+
+![Contactmoment, Vastgelegd bij een inwoner die de gemeente kent: niet wie, met de knop registreren als melding](werkplek/contactmoment--aan-inwoner-vastgelegd.png)
+
+#### Een BSN dat de gemeente niet kent: de vaste zin, het veld leeg, het kanaal blijft
+
+![Contactmoment, Een BSN dat de gemeente niet kent: de vaste zin, het veld leeg, het kanaal blijft](werkplek/contactmoment--bsn-geweigerd.png)
+
+#### Geregistreerd als melding: nummer, meldingsdatum en dat de melding wordt verdeeld
+
+![Contactmoment, Geregistreerd als melding: nummer, meldingsdatum en dat de melding wordt verdeeld](werkplek/contactmoment--geregistreerd.png)
+
+#### Registreren als melding, maar het contactmoment is al een melding: geen knop meer
+
+![Contactmoment, Registreren als melding, maar het contactmoment is al een melding: geen knop meer](werkplek/contactmoment--al-een-melding.png)
 
 ## Portaal
 

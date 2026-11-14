@@ -221,13 +221,14 @@ describe('/api/* via de BFF naar de echte API (ADR-0018)', () => {
   });
 
   // plan-werkplek-zaak-en-verslag.md stap 2, dreigingsmodel verslag D2: wat het verslagscherm stuurt als alle zeven
-  // onderwerpen vol zijn (10.000 tekens met accenten en regeleinden), komt door de BFF en wordt door de API gelezen
-  // en gevalideerd. Zonder melding van fatima eindigt het bij de toegang (404, met een auditregel); een lichaam dat
+  // onderwerpen vol zijn (10.000 tekens met accenten en regeleinden, vooral tekens van 3 bytes, samen ruim 100 kB),
+  // komt door de BFF en wordt door de API gelezen en gevalideerd. De grens van het domein is 10.000 tekens per
+  // onderwerp, niet een aantal bytes: met tekens van meer bytes is het lichaam groter dan de standaard van 100 kB. Zonder melding van fatima eindigt het bij de toegang (404, met een auditregel); een lichaam dat
   // de API niet heeft gelezen of niet past, gaf 413 of 400. Bewaren en teruglezen toetst de API zelf
   // (`verslag.integratie.test.ts`, "een vol concept"); hier geen melding, want de BFF heeft geen database.
   it('een vol verslag komt door de BFF tot de toegangscontrole van de API: 404, niet 413 of 400', async () => {
     const pot = await logIn('vlietdorp', 'fatima');
-    const regel = 'Synthetisch: één café, ’s ochtends naïef geëvalueerd — € 12,50.\n';
+    const regel = `Synthetisch: één café, ’s ochtends geëvalueerd — ${'€'.repeat(40)}\n`;
     const vol = {
       onderwerpen: ['a', 'b', 'c', 'd', 'e', 'f', 'g'].map((letter) => ({
         letter,

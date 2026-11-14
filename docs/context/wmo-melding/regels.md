@@ -672,10 +672,11 @@ zaak volgen`). Wie nog geen persoon is, krijgt een lege lijst zonder auditregel.
   - Teamleider van een team ben je met de rol `teamleider` in het token én een lidmaatschap met de rol
     `teamleider` in dát team. Lid zijn met een andere rol is niet genoeg (T5).
   - Teamleiderschap geeft geen toegang tot de inhoud van een melding (T4, R-005).
-- Gebruikt door: de teamwerkvoorraad (T4), herverdelen en overdragen (R-010).
+- Gebruikt door: de teamwerkvoorraad (T4), herverdelen en overdragen (R-010), en de eigen teams met hun consulenten
+  (`GET /mijn-teams`, ADR-0034).
 - Golden cases: GC-016 en GC-017; GC-044 t/m GC-046 via R-010; de scenario's in
   `tests/specificaties/teamwerkvoorraad.feature`
-- Code: `apps/api/src/wmo-melding/domain/team.ts` (`isTeamleiderVanTeam`, `teamsAlsTeamleider`); de rol in
-  het token toetsen de use cases `teamwerkvoorraad-bekijken.ts`, `melding-herverdelen.ts` en
-  `werk-overdragen.ts`; migratie `0004-team.ts`
+- Code: `apps/api/src/wmo-melding/domain/team.ts` (`isTeamleiderVanTeam`, `teamsAlsTeamleider`, `consulentenVan`);
+  de rol in het token toetsen de use cases `teamwerkvoorraad-bekijken.ts`, `melding-herverdelen.ts`,
+  `werk-overdragen.ts` en `mijn-teams-bekijken.ts`; migraties `0004-team.ts` en `0020-medewerker.ts`
 

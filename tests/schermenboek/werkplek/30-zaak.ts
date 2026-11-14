@@ -1,30 +1,40 @@
 import { consulent } from '../../../apps/werkplek/src/voorbeelden/ik.ts';
 import {
   meldingInBehandeling,
+  meldingNaDeTermijn,
   meldingZonderEinddatum,
+  meldingZonderHulpvraag,
   nieuweMelding,
 } from '../../../apps/werkplek/src/voorbeelden/melding.ts';
 import { nietGevonden, ok, PEILDATUM, type Scherm } from '../scherm.ts';
 
-// Eén melding, zoals de werkplek hem na F1 laat zien; F2 vervangt hem door de zaak. De voorbeelden zijn die van
-// de componenttests.
+// De zaak (W2): één melding met de kop en de doelbalk, de hulpvraag, de termijnen met of het onderzoek is
+// uitgevoerd (R-013) en de taken. De voorbeelden zijn die van de componenttests.
 const opgepakt = `POST /api/meldingen/${nieuweMelding.id}/oppakken`;
+const adres = (id: string, peildatum = PEILDATUM) => `/meldingen/${id}?peildatum=${peildatum}`;
 
 export const scherm: Scherm = {
-  titel: 'Melding',
+  titel: 'Zaak',
   wie: consulent,
   toestanden: [
     {
+      naam: 'hulpvraag-taken-onderzoek-uitgevoerd',
+      beschrijving: 'In behandeling, met hulpvraag, taken en een uitgevoerd onderzoek',
+      adres: adres(meldingInBehandeling.id),
+      bff: { [`GET /api/meldingen/${meldingInBehandeling.id}`]: ok(meldingInBehandeling) },
+      klaar: (pagina) => pagina.getByRole('table', { name: `Taken bij melding ${meldingInBehandeling.id}` }),
+    },
+    {
       naam: 'nieuw',
       beschrijving: 'Een nieuwe melding, met de knop Oppakken',
-      adres: `/meldingen/${nieuweMelding.id}?peildatum=${PEILDATUM}`,
+      adres: adres(nieuweMelding.id),
       bff: { [`GET /api/meldingen/${nieuweMelding.id}`]: ok(nieuweMelding) },
       klaar: (pagina) => pagina.getByRole('button', { name: `Oppakken melding ${nieuweMelding.id}` }),
     },
     {
       naam: 'opgepakt',
       beschrijving: 'Na het oppakken: in behandeling, met een bevestiging',
-      adres: `/meldingen/${nieuweMelding.id}?peildatum=${PEILDATUM}`,
+      adres: adres(nieuweMelding.id),
       bff: {
         [`GET /api/meldingen/${nieuweMelding.id}`]: (eerder) =>
           ok({ ...nieuweMelding, status: eerder.includes(opgepakt) ? 'in behandeling' : 'nieuw' }),
@@ -34,23 +44,30 @@ export const scherm: Scherm = {
       klaar: (pagina) => pagina.getByRole('status').getByText('is opgepakt'),
     },
     {
-      naam: 'in-behandeling',
-      beschrijving: 'Een melding in behandeling',
-      adres: `/meldingen/${meldingInBehandeling.id}?peildatum=${PEILDATUM}`,
-      bff: { [`GET /api/meldingen/${meldingInBehandeling.id}`]: ok(meldingInBehandeling) },
-      klaar: (pagina) => pagina.getByText('ruim, nog 28 dagen'),
+      naam: 'zonder-hulpvraag',
+      beschrijving: 'Zonder hulpvraag, onderzoek of taken',
+      adres: adres(meldingZonderHulpvraag.id),
+      bff: { [`GET /api/meldingen/${meldingZonderHulpvraag.id}`]: ok(meldingZonderHulpvraag) },
+      klaar: (pagina) => pagina.getByText('Geen hulpvraag vastgelegd.'),
+    },
+    {
+      naam: 'na-de-termijn',
+      beschrijving: 'Het onderzoek is uitgevoerd na het einde van de termijn',
+      adres: adres(meldingNaDeTermijn.id),
+      bff: { [`GET /api/meldingen/${meldingNaDeTermijn.id}`]: ok(meldingNaDeTermijn) },
+      klaar: (pagina) => pagina.getByText('verstreken, 7 dagen geleden'),
     },
     {
       naam: 'zonder-einddatum',
-      beschrijving: 'Een melding waarvan de einddatum nog niet te bepalen is',
-      adres: `/meldingen/${meldingZonderEinddatum.id}?peildatum=2027-12-13`,
+      beschrijving: 'De einddatum is nog niet te bepalen',
+      adres: adres(meldingZonderEinddatum.id, '2027-12-27'),
       bff: { [`GET /api/meldingen/${meldingZonderEinddatum.id}`]: ok(meldingZonderEinddatum) },
       klaar: (pagina) => pagina.getByText(/feestdagentabel dekt 2028 niet volledig/),
     },
     {
       naam: 'niet-gevonden',
       beschrijving: 'Niet gevonden of niet aan jou toegewezen',
-      adres: `/meldingen/M-99?peildatum=${PEILDATUM}`,
+      adres: adres('M-99'),
       bff: { 'GET /api/meldingen/M-99': nietGevonden },
       klaar: (pagina) => pagina.getByRole('alert'),
     },

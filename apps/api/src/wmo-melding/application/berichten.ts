@@ -16,13 +16,16 @@ import { MeldingNietGevonden } from './melding-inzien.js';
 // - De voorkeur lezen: `raadplegen` op de kennisgeving; instellen: `kennisgeving instellen`, met de nieuwe
 //   voorkeur als rij. Het adres staat nooit in de audit, een log of een foutmelding. Is de inwoner nog geen
 //   persoon in de gemeente, dan is er niets te lezen of in te stellen: 404.
+// - Na een herstel uit een back-up geeft de voorkeur `opnieuwInstellen` tot de inwoner hem opnieuw instelt
+//   (KG9; ADR-0031, aanvulling 2026-11-14).
 
 const DOEL: Doel = 'eigen zaak volgen';
 
 export interface Bericht {
   readonly id: string;
   readonly persoon: string;
-  readonly melding: string;
+  /** Null bij een bericht dat bij geen melding hoort, zoals `voorkeur opnieuw instellen` (KG9). */
+  readonly melding: string | null;
   readonly soort: Berichtsoort;
   readonly inhoud: unknown;
   /** ISO-tijdstip. */
@@ -36,11 +39,21 @@ export interface Berichtenopslag {
   /** De laatste voorkeur, of undefined als de persoon er nooit een opgaf. */
   voorkeur(persoon: string): Promise<Kennisgevingvoorkeur | undefined>;
   voegVoorkeurToe(persoon: string, voorkeur: Kennisgevingvoorkeur, tijdstip: string): Promise<void>;
+  /**
+   * Na een herstel: moet de persoon de voorkeur opnieuw instellen? Zolang er een markering is bij de laatste
+   * voorkeur; een nieuwe voorkeur heft dat op (KG9; ADR-0031, aanvulling 2026-11-14).
+   */
+  moetOpnieuwInstellen(persoon: string): Promise<boolean>;
   schrijfAudit(regel: AuditRegel): Promise<void>;
 }
 
 export interface Berichttransacties {
   binnen<T>(gemeente: GemeenteId, werk: (opslag: Berichtenopslag) => Promise<T>): Promise<T>;
+}
+
+/** De voorkeur zoals de inwoner hem ziet: met de vraag hem opnieuw in te stellen na een herstel (KG9). */
+export interface VoorkeurVoorDeInwoner extends Kennisgevingvoorkeur {
+  readonly opnieuwInstellen: boolean;
 }
 
 /** Een bericht in de lijst, zonder inhoud. */
@@ -105,25 +118,26 @@ export class Berichten {
     );
   }
 
-  async voorkeur(inwoner: Inwoner): Promise<Kennisgevingvoorkeur> {
+  async voorkeur(inwoner: Inwoner): Promise<VoorkeurVoorDeInwoner> {
     const persoon = await this.#persoon(inwoner);
     if (persoon === undefined) throw new MeldingNietGevonden();
     return this.transacties.binnen(inwoner.gemeente, async (opslag) => {
       await opslag.schrijfAudit(regel(actorVanInwoner(inwoner, persoon), 'raadplegen', 'kennisgeving', persoon));
-      return (await opslag.voorkeur(persoon)) ?? GEEN_VOORKEUR;
+      const { adres, wilKennisgeving } = (await opslag.voorkeur(persoon)) ?? GEEN_VOORKEUR;
+      return { adres, wilKennisgeving, opnieuwInstellen: await opslag.moetOpnieuwInstellen(persoon) };
     });
   }
 
   async stelIn(
     inwoner: Inwoner,
     invoer: { readonly adres?: string | null | undefined; readonly wilKennisgeving?: boolean | undefined },
-  ): Promise<Kennisgevingvoorkeur> {
+  ): Promise<VoorkeurVoorDeInwoner> {
     const tijdstip = this.nu();
     const persoon = await this.#persoon(inwoner);
     if (persoon === undefined) throw new MeldingNietGevonden();
     const wie = actorVanInwoner(inwoner, persoon);
     return uit(
-      await this.transacties.binnen(inwoner.gemeente, async (opslag): Promise<Uitkomst<Kennisgevingvoorkeur>> => {
+      await this.transacties.binnen(inwoner.gemeente, async (opslag): Promise<Uitkomst<VoorkeurVoorDeInwoner>> => {
         const toets = toetsVoorkeur(invoer);
         if (!toets.geldig) {
           await opslag.schrijfAudit(regel(wie, 'kennisgeving instellen geweigerd', 'kennisgeving', persoon));
@@ -131,7 +145,8 @@ export class Berichten {
         }
         await opslag.voegVoorkeurToe(persoon, toets.voorkeur, tijdstip);
         await opslag.schrijfAudit(regel(wie, 'kennisgeving instellen', 'kennisgeving', persoon));
-        return { gelukt: toets.voorkeur };
+        // De nieuwe voorkeur is nu de laatste; een markering van een herstel geldt dan niet meer (KG9).
+        return { gelukt: { ...toets.voorkeur, opnieuwInstellen: await opslag.moetOpnieuwInstellen(persoon) } };
       }),
     );
   }

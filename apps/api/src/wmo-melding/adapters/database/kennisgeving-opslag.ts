@@ -5,6 +5,7 @@ import type { GemeenteId } from '../../../gemeente/gemeente.js';
 import type { GemeenteDatabases } from '../../../gemeente/gemeente-databases.js';
 import type { Kennisgevingopslag, Kennisgevingtransacties, OpenBericht } from '../../application/kennisgever.js';
 import { opnieuwAlsMisluktVoor, UITKOMSTEN } from '../../domain/kennisgeving.js';
+import { moetOpnieuwInstellen } from './opnieuw-instellen.js';
 
 // De wachtrij en de pogingen van de kennisgever (R-021; ADR-0031, aanvulling B3b). Draait als de rol
 // kennisgever_<gemeente>: alleen het bericht en de voorkeur lezen, een poging en een auditregel toevoegen.
@@ -41,6 +42,7 @@ function opslagIn(trx: Transaction<Schema>, gemeente: GemeenteId): Kennisgevingo
         .executeTakeFirst();
       return rij && { id: rij.id, adres: rij.adres, wilKennisgeving: rij.wil_kennisgeving };
     },
+    moetOpnieuwInstellen: async (persoon) => moetOpnieuwInstellen(trx, persoon),
     voegPogingToe: async (poging) => {
       await trx.insertInto('kennisgevingverzending').values(poging).execute();
     },

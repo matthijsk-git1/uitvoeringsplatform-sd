@@ -5,6 +5,7 @@ import type { GemeenteId } from '../../../gemeente/gemeente.js';
 import type { GemeenteDatabases } from '../../../gemeente/gemeente-databases.js';
 import type { Bericht, Berichtenopslag, Berichttransacties } from '../../application/berichten.js';
 import { BERICHTSOORTEN } from '../../domain/bericht.js';
+import { moetOpnieuwInstellen } from './opnieuw-instellen.js';
 
 // Berichten en de voorkeur voor een kennisgeving in één transactie per gemeente (R-021; ADR-0031). De
 // app-rol voegt alleen toe; de laatste voorkeur telt.
@@ -12,7 +13,7 @@ import { BERICHTSOORTEN } from '../../domain/bericht.js';
 function berichtUit(r: {
   id: string;
   persoon: string;
-  melding: string;
+  melding: string | null;
   soort: string;
   inhoud: unknown;
   toegankelijk_op: Date | string;
@@ -61,6 +62,7 @@ function opslagIn(trx: Transaction<Schema>, gemeente: GemeenteId): Berichtenopsl
         .values({ persoon, adres: voorkeur.adres, wil_kennisgeving: voorkeur.wilKennisgeving, tijdstip })
         .execute();
     },
+    moetOpnieuwInstellen: async (persoon) => moetOpnieuwInstellen(trx, persoon),
     schrijfAudit: async (regel) => {
       await trx.insertInto('audit').values(auditrij(gemeente, regel)).execute();
     },

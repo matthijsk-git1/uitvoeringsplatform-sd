@@ -49,6 +49,8 @@ export interface NieuwePoging {
 export interface Kennisgevingopslag {
   pogingen(bericht: string): Promise<Poging[]>;
   voorkeur(persoon: string): Promise<Voorkeursrij | undefined>;
+  /** Na een herstel: moet de persoon de voorkeur nog opnieuw instellen (KG9; ADR-0031, aanvulling 2026-11-14)? */
+  moetOpnieuwInstellen(persoon: string): Promise<boolean>;
   voegPogingToe(poging: NieuwePoging): Promise<void>;
   schrijfAudit(regel: AuditRegel): Promise<void>;
 }
@@ -136,7 +138,7 @@ export class Kennisgever {
   ): Promise<Uitkomst | undefined> {
     if (!aanDeBeurt(bericht.toegankelijkOp, await opslag.pogingen(bericht.id), nu)) return undefined;
     const voorkeur = await opslag.voorkeur(bericht.persoon);
-    const keuze = besluit(voorkeur);
+    const keuze = besluit(voorkeur, await opslag.moetOpnieuwInstellen(bericht.persoon));
 
     let uitkomst: Uitkomst;
     let reden: Reden | null;

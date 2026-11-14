@@ -2,7 +2,7 @@
 # Start de lokale omgeving (infra/compose) met wegwerpwachtwoorden en controleert dat die werkt:
 # postgres, Keycloak, de objectopslag en Mailpit gezond, een database per gemeente, en geen toegang
 # van de ene gemeente tot de database van de andere (ADR-0003). Daarna de migraties en de
-# integratietests van de API tegen deze omgeving (ADR-0012), de clients werkplek en portaal met een
+# integratietests van de API tegen deze omgeving (ADR-0012), het herstel uit een oudere back-up (LES-0014), de clients werkplek en portaal met een
 # wegwerpsecret, de integratietests en een startcontrole van de BFF (ADR-0018, ADR-0026), een
 # startcontrole van de kennisgever (ADR-0031) en dezelfde specificaties via de werkplek in Chromium
 # (ADR-0006), met axe op de werkplek en het portaal (ADR-0026) en Terug na uitloggen (VS8). Ruimt altijd op. Vereist Docker, jq,
@@ -196,6 +196,16 @@ if pnpm --silent --filter @uitvoeringsplatform/api test:integratie; then ok "int
 # Acceptatietests: de goedgekeurde specificaties tegen de gebouwde API (ADR-0016).
 api_poort=$(node -e "const s=require('net').createServer().listen(0,'127.0.0.1',()=>{console.log(s.address().port);s.close()})")
 if pnpm --silent --filter @uitvoeringsplatform/api build; then
+  # Herstel uit een back-up van vóór een migratie (ADR-0021, aanvulling 2026-11-14; LES-0014): herstel-cli en de
+  # echte migraties op een wegwerpgemeente in deze postgres. psql, pg_dump en pg_restore in de container.
+  deel="Herstel"
+  if PG_COMMANDO="docker compose -p $project --env-file $envbestand -f infra/compose/docker-compose.yml -f scripts/ci/omgeving-test.override.yml exec -T postgres" \
+    bash scripts/ci/test-herstel-schema.sh; then
+    ok "herstel uit een back-up van vóór een migratie, en een migratie die faalt verandert niets"
+  else
+    nok "herstel uit een back-up van vóór een migratie, en een migratie die faalt verandert niets"
+  fi
+  deel="API"
   HOST=127.0.0.1 PORT="$api_poort" node apps/api/dist/main.js >"$envbestand.api.log" 2>&1 &
   api_pid=$!
   if curl -s -o /dev/null --max-time 5 --retry 30 --retry-connrefused --retry-delay 1 "http://127.0.0.1:$api_poort/health"; then

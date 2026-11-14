@@ -404,7 +404,7 @@ describe('mijn zaken (P3)', () => {
         { id: 'B-M-1', melding: 'M-1', soort: 'ontvangstbevestiging', toegankelijkOp: '2026-11-20T13:00:00.000Z' },
       ],
     });
-    routes['GET /api/portaal/kennisgeving'] = () => ({ status: 200, lichaam: { adres: null, wilKennisgeving: true } });
+    routes['GET /api/portaal/kennisgeving'] = () => ({ status: 200, lichaam: { adres: null, wilKennisgeving: true, opnieuwInstellen: false } });
     render(<App />);
 
     const link = await screen.findByRole('link', { name: 'Ontvangstbevestiging van 20 november 2026' });
@@ -437,7 +437,7 @@ describe('mijn zaken (P3)', () => {
   it('kennisgeving per e-mail: opslaan met de CSRF-header; aanmelden zonder geldig adres geeft een foutmelding', async () => {
     window.history.replaceState({}, '', '/berichten');
     routes['GET /api/portaal/berichten'] = () => ({ status: 200, lichaam: [] });
-    routes['GET /api/portaal/kennisgeving'] = () => ({ status: 200, lichaam: { adres: null, wilKennisgeving: true } });
+    routes['GET /api/portaal/kennisgeving'] = () => ({ status: 200, lichaam: { adres: null, wilKennisgeving: true, opnieuwInstellen: false } });
     let antwoord = { status: 422 } as { status: number; lichaam?: unknown };
     routes['PUT /api/portaal/kennisgeving'] = () => antwoord;
     render(<App />);
@@ -446,13 +446,82 @@ describe('mijn zaken (P3)', () => {
     fireEvent.click(await screen.findByRole('button', { name: 'Opslaan' }));
     expect(await screen.findByText('Vul een geldig e-mailadres in, of vink de e-mail uit.')).toBeTruthy();
 
-    antwoord = { status: 200, lichaam: { adres: 'sam.jansen@example.org', wilKennisgeving: true } };
+    antwoord = {
+      status: 200,
+      lichaam: { adres: 'sam.jansen@example.org', wilKennisgeving: true, opnieuwInstellen: false },
+    };
     fireEvent.change(screen.getByLabelText('Uw e-mailadres'), { target: { value: 'sam.jansen@example.org' } });
     fireEvent.click(screen.getByRole('button', { name: 'Opslaan' }));
 
     expect((await screen.findByRole('status')).textContent).toBe('Uw voorkeur is opgeslagen.');
     const put = verzoeken.filter((v) => v.methode === 'PUT').at(-1);
     expect(put?.headers.get('X-Werkplek')).toBe('1');
+    expect(JSON.parse(put?.lichaam ?? '')).toEqual({ adres: 'sam.jansen@example.org', wilKennisgeving: true });
+  });
+
+  // KG9 (ADR-0031, aanvulling 2026-11-14): na een herstel een bericht en een melding bij de voorkeur.
+  it('na een herstel: het bericht in de lijst en het bericht zelf, zonder melding', async () => {
+    window.history.replaceState({}, '', '/berichten');
+    routes['GET /api/portaal/berichten'] = () => ({
+      status: 200,
+      lichaam: [
+        { id: 'B-HERSTEL-1', melding: null, soort: 'voorkeur opnieuw instellen', toegankelijkOp: '2026-11-14T10:00:00.000Z' },
+      ],
+    });
+    routes['GET /api/portaal/kennisgeving'] = () => ({
+      status: 200,
+      lichaam: { adres: 'sam.jansen@example.org', wilKennisgeving: true, opnieuwInstellen: true },
+    });
+    render(<App />);
+
+    const link = await screen.findByRole('link', { name: 'Uw keuze voor e-mail van 14 november 2026' });
+    expect(link.getAttribute('href')).toBe('/berichten/B-HERSTEL-1');
+    cleanup();
+
+    const tekst =
+      'We hebben een back-up teruggezet. Uw keuze voor e-mail is daardoor misschien niet meer juist. ' +
+      'Stel die opnieuw in onder Berichten, bij "E-mail als er een bericht klaarstaat". ' +
+      'Tot u dat doet, sturen we u geen e-mail als er een nieuw bericht voor u klaarstaat.';
+    window.history.replaceState({}, '', '/berichten/B-HERSTEL-1');
+    routes['GET /api/portaal/berichten/B-HERSTEL-1'] = () => ({
+      status: 200,
+      lichaam: {
+        id: 'B-HERSTEL-1',
+        melding: null,
+        soort: 'voorkeur opnieuw instellen',
+        toegankelijkOp: '2026-11-14T10:00:00.000Z',
+        inhoud: { tekst },
+      },
+    });
+    render(<App />);
+
+    expect(await screen.findByRole('heading', { level: 1, name: 'Stel uw keuze voor e-mail opnieuw in' })).toBeTruthy();
+    expect(screen.getByText(tekst)).toBeTruthy();
+    expect(screen.queryByRole('link', { name: 'Bekijk uw melding' })).toBeNull();
+    expect(screen.getByRole('link', { name: 'Naar uw keuze voor e-mail' }).getAttribute('href')).toBe(
+      '/berichten#kennisgeving',
+    );
+  });
+
+  it('na een herstel: een melding bij de keuze voor e-mail, tot die is opgeslagen', async () => {
+    window.history.replaceState({}, '', '/berichten');
+    routes['GET /api/portaal/berichten'] = () => ({ status: 200, lichaam: [] });
+    routes['GET /api/portaal/kennisgeving'] = () => ({
+      status: 200,
+      lichaam: { adres: 'sam.jansen@example.org', wilKennisgeving: true, opnieuwInstellen: true },
+    });
+    routes['PUT /api/portaal/kennisgeving'] = () => ({
+      status: 200,
+      lichaam: { adres: 'sam.jansen@example.org', wilKennisgeving: true, opnieuwInstellen: false },
+    });
+    render(<App />);
+
+    expect(await screen.findByText(/Kijk uw keuze hieronder na en kies Opslaan/)).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: 'Opslaan' }));
+
+    expect((await screen.findByRole('status')).textContent).toBe('Uw voorkeur is opgeslagen.');
+    expect(screen.queryByText(/Kijk uw keuze hieronder na en kies Opslaan/)).toBeNull();
+    const put = verzoeken.filter((v) => v.methode === 'PUT').at(-1);
     expect(JSON.parse(put?.lichaam ?? '')).toEqual({ adres: 'sam.jansen@example.org', wilKennisgeving: true });
   });
 

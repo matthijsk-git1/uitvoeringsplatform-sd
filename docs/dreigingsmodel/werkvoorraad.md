@@ -74,6 +74,7 @@ flowchart LR
 | R1 | Een medewerker ontkent dat hij een melding zag | Auditregel per getoonde melding, in de lijst en bij inzien, met actor (`sub`), doel en tijdstip uit de database (ADR-0015, ADR-0020); de raadpleging faalt als de auditregel niet geschreven kan worden | [F] gedekt |
 | R2 | Een geweigerde poging blijft onzichtbaar | Elke weigering op een melding geeft een auditregel, ook bij een verkeerde rol of een andere gemeente, in de eigen gemeente (ADR-0020; integratietests) | [F] gedekt |
 | R3 | Niemand merkt een reeks geweigerde pogingen op | De auditregels staan er, maar niemand kijkt ernaar; er is geen logging of melding | [P] na de PoC: signaal bij veel `geweigerd` per medewerker (M7) |
+| R4 | Een auditregel `raadplegen` van een teamleider lijkt een gerichte handeling, maar komt van het binnenkomen in de werkplek | Sinds T1 (2026-11-14) is de teamwerkvoorraad het startscherm van een teamleider zonder rol consulent (keuze 5). De BFF stuurt na het inloggen altijd naar `/` (`apps/bff/src/auth/auth.controller.ts`). Bij elke inlog en elk bezoek aan `/` of `/team` raadpleegt die teamleider dus de hele lijst van de eigen teams, met een auditregel per melding, doel `termijnen bewaken` (ADR-0020, gevolgen). Een regel van het binnenkomen is in de audit niet te onderscheiden van een regel van het bewust openen van de lijst. In de browserrun staat zo'n regel bijvoorbeeld vlak vóór een `raadplegen geweigerd` op dezelfde melding | [A] bedoeld: de teamleider komt binnen op het werk van de eigen teams (keuze 5); [Q] moet de audit het binnenkomen onderscheiden van een raadpleging op verzoek, of begint het startscherm van een teamleider liever zonder melding te tonen (bijvoorbeeld met tellers, zie de [Q] in `lofi-walking-skeleton.md`)? |
 
 ### I: lekken van gegevens
 
@@ -116,13 +117,14 @@ flowchart LR
 | M5 | TLS naar de database: gedaan 2026-10-18 (I8). TLS naar de objectopslag (DOC3, ADR-0030) en naar Mailpit (KG4, ADR-0031): gedaan. Nog niet: van nginx in werkplek en portaal naar de eigen BFF, en van de BFF naar de API; binnen één lokaal cluster met NetworkPolicies [A] voldoende [P] | Bij een gedeeld cluster |
 | M6 | Integriteit van de audittrail tegen de beheerrol (bijvoorbeeld een hashketen of export naar een aparte opslag) [Q]. Herstel wist de audit niet meer (2026-10-19, T3) | Na de PoC |
 | M7 | Signaal bij afwijkend gedrag in de audittrail, zoals veel geweigerde pogingen [P] | Na de PoC |
+| M8 | Besluit over R4: binnenkomen en raadplegen op verzoek onderscheiden in de audit, of een startscherm voor de teamleider zonder meldingen [Q] | Bij het plan voor T2 en T3 |
 
 ## Buiten dit model
 
 - Herverdelen en overdragen hebben nog geen scherm in de werkplek (T2, T3); ze zijn alleen via de API
-  bereikbaar. De teamwerkvoorraad heeft sinds T1 (2026-11-14) een scherm: het vraagt alleen
-  `GET /teamwerkvoorraad`, met dezelfde autorisatie en audit als via de API [F]. Het is het startscherm van een
-  teamleider zonder rol consulent, dus elk bezoek schrijft een auditregel per getoonde melding (ADR-0020, gevolgen).
+  bereikbaar. De teamwerkvoorraad heeft sinds T1 (2026-11-14) wel een scherm. Dat vraagt alleen
+  `GET /teamwerkvoorraad`, met dezelfde autorisatie en audit als via de API [F]; wat dat voor de audit betekent,
+  staat bij R4.
 - Keycloak zelf, de hosting en het cluster. Het lokale cluster is in week 4 gebouwd (ADR-0021,
   ADR-0022, ADR-0023), maar nog niet met STRIDE doorgelopen: onder meer de registry zonder TLS,
   de CA's (cluster, Fulcio, TSA) per cluster in een tijdelijke map, Fulcio en de TSA over http op

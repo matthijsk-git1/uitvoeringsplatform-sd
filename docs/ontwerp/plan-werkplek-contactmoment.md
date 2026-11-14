@@ -95,3 +95,13 @@ concept in `docs/ontwerp/concept-specificaties/contactmoment.feature`, in de PR 
 
 - [Q] Een contactmoment later nog registreren vraagt een route die het teruggeeft; dat raakt CM2 en vraagt een
   eigen plan. Nu niet.
+
+## Aanvulling 2026-11-14 (avond): besluiten van Matthijs
+
+De besloten tekst hierboven blijft staan.
+
+- [F] De uitleg op het scherm heeft de zin "Bij twijfel is het een melding" (hierboven, "Wat we bouwen") niet: die
+  twijfelregel is nog niet besloten (R-019, `twijfels-briefing-b.md` punt 2; lo-fi W8). Besloten (Matthijs,
+  2026-11-14): de twijfelregel blijft weg. De [Q] over de regel zelf staat in `regels.md` (R-019).
+- Besloten (Matthijs, 2026-11-14): de concept-specificatie `contactmoment.feature` is goedgekeurd, met scenario 5
+  tot en met 7 alleen via de API. Matthijs verplaatst haar naar `tests/specificaties/`; daarna C2.

@@ -357,3 +357,7 @@ zijn, gaan er elk kwartaal weer uit.)
   Een schrijvende use case op een melding neemt eerst de lock (`vergrendelMelding`) en toetst daarna; test
   gelijktijdigheid met twee echte transacties en `pg_blocking_pids`, niet met `pg_sleep` (LES-0015, ADR-0033;
   geborgd in de `*-gelijktijdig`-tests en de geheugenopslag, die schrijven zonder lock weigert).
+- Een wachttijd in een driver past binnen de time-out van de stap, en een gedeelde limiet groeit mee met elk scenario
+  dat naar de browser gaat. Leid de time-out van een stap via de browser af van de langste wachttijd op de
+  inloglimiet, niet van het aantal scenario's van nu (LES-0016; geborgd doordat `tests/stappen/serenity.ts`
+  `LANGSTE_WACHT_OP_INLOGLIMIET_MS` uit de browserdriver optelt bij de time-out).

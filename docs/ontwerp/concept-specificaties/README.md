@@ -16,6 +16,17 @@ volgende concepten.
 | `verslag-en-correctie.feature` | Het verslag verstrekken en een correctie (stap 5) | R-012, R-014, R-017 | API |
 | `herverdelen.feature` | Herverdelen met een reden (stap 3) | R-010, R-022 | API |
 
+**Stand 2026-11-14:** drie nieuwe concepten in deze map. Documenten en contactmoment zijn goedgekeurd door Matthijs
+(2026-11-14, "Alles akkoord en doen"), met het voorstel om scenario 5 tot en met 7 van het contactmoment alleen via
+de API te draaien; ze wachten op het verplaatsen naar `tests/specificaties/`, dat doet Matthijs (het pad is
+alleen-lezen voor Claude Code). Overdragen is een concept ter goedkeuring.
+
+| Bestand (in deze map) | Handeling | Regels | Stand |
+| --- | --- | --- | --- |
+| `documenten.feature` | Documenten bij een melding (D1, stap 6) | R-005, R-018, R-020 | Goedgekeurd 2026-11-14; wacht op verplaatsen, daarna D2 |
+| `contactmoment.feature` | Contactmoment vastleggen en registreren als melding (C1) | R-005, R-019 | Goedgekeurd 2026-11-14; wacht op verplaatsen, daarna C2 |
+| `overdragen.feature` | Werk overdragen (T3) | R-001, R-005, R-010, R-022, C-R06 | Concept, ter goedkeuring |
+
 ## Overnemen
 
 1. Matthijs leest elk scenario na: klopt het gedrag, ontbreekt er iets, staat er iets dat niet hoort?

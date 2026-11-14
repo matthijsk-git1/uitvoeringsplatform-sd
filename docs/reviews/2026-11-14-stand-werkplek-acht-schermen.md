@@ -16,7 +16,8 @@ teamwerkvoorraad met toewijzen en herverdelen, werk overdragen, contactmoment, e
 melding tot afgehandelde correctie loopt in twee browsers, ook in Vlietdorp: nagelezen in de code en groen in de
 specificaties via de browser, maar de demo is niet doorgelopen (zie "Wat niet nagekeken is"). Van de 48 scenario's
 lopen er 43 ook via de browser; aan het begin van de ronde liepen er 20 via de browser. Open zijn de specificaties voor documenten en
-contactmoment (D2 en C2), die wachten op de goedkeuring van Matthijs.
+contactmoment (D2 en C2), die wachten op de goedkeuring van Matthijs. Bijgewerkt 2026-11-14 (avond): goedgekeurd; ze
+wachten nu op het verplaatsen (zie "Besluiten Matthijs").
 
 ## Per spoor
 
@@ -75,12 +76,13 @@ de use cases op 2026-11-14 (`apps/werkplek/src/Doelbalk.tsx`). Niets toetst dat 
 
 - **De vijf alleen via de API** (`tests/scenarios.ts`). Vier redenen staan met hun tekst in een besloten plan; alleen
   de tekst van `CORRECTIE_VAN_EEN_COLLEGA` wacht nog op akkoord (besluit 3 legt vast dat scenario 9 alleen via de API
-  blijft, "met een nieuwe reden"; gevraagd in #251).
+  blijft, "met een nieuwe reden"; gevraagd in #251). Bijgewerkt 2026-11-14 (avond): ook die tekst is besloten; alle
+  vijf redenen zijn nu besloten ("Besluiten Matthijs", punt 1).
 
   | Scenario | Reden | Stand |
   | --- | --- | --- |
   | Een teamleider kan een melding niet oppakken | De teamwerkvoorraad biedt de teamleider geen oppakken; de weigering van de API toetst alleen de API-run (T1) | Besloten: `plan-werkplek-teamwerkvoorraad.md`, "De scenario's naar de browser" |
-  | Een andere consulent kan een correctie op een melding van een collega niet afhandelen | Het scherm biedt een collega geen knop om af te handelen; de weigering van de API zelf toetst alleen de API-run (besluit 3) | Wacht op akkoord op de tekst |
+  | Een andere consulent kan een correctie op een melding van een collega niet afhandelen | Het scherm biedt een collega geen knop om af te handelen; de weigering van de API zelf toetst alleen de API-run (besluit 3) | Besloten (Matthijs, 2026-11-14) |
   | Herverdelen naar een consulent buiten het team kan niet | Het scherm biedt deze poging niet aan: de keuzelijst biedt alleen de consulenten van het team van de melding (T2) | Besloten: `plan-werkplek-herverdelen-en-overdragen.md`, "De scenario's naar de browser" |
   | Een teamleider kan een melding van een ander team niet herverdelen | Idem: de teamwerkvoorraad toont geen melding van een ander team (T2) | Besloten, idem |
   | Een consulent kan een melding niet herverdelen | Idem: de werkplek biedt een consulent geen herverdelen (T2) | Besloten, idem |
@@ -93,17 +95,16 @@ de use cases op 2026-11-14 (`apps/werkplek/src/Doelbalk.tsx`). Niets toetst dat 
 - **Unittests** (`pnpm test`, lokaal op `a98437c`): API 910, BFF 138, werkplek 368, portaal 32, design system 17. In
   week 5 waren dat API 638, BFF 119, werkplek 19 en portaal 28. Integratietests: 26 bestanden in API en BFF.
 - **ADR's:** ADR-0034 nieuw en besloten; aanvullingen op ADR-0028 (A1) en ADR-0033. **Lessen:** LES-0016, status
-  voorstel.
+  voorstel; goedgekeurd 2026-11-14 (avond).
 - **Het schermenboek:** 101 afbeeldingen, samen 38 MB (kandidaat-issue 15).
 
 ## Wat open is
 
 - **D2 en C2:** de handelingen in de DSL, de drivers en de stappen voor documenten en contactmoment. Ze wachten op
-  de goedkeuring van de concept-specificaties (hieronder).
+  de goedkeuring van de concept-specificaties (hieronder). Bijgewerkt 2026-11-14 (avond): goedgekeurd; ze wachten op
+  het verplaatsen naar `tests/specificaties/`.
 - **Een vol verslag door de browser achter het echte nginx** (stap 2): [F] niet getoetst; [A] het past (941.664 bytes
   is minder dan de 1 MB van nginx). Zo staat het ook bij D2 in het dreigingsmodel `verslag.md` (kandidaat-issue 5).
-- **De rode run op een tijdelijke mutatie voor V3** (stap 3 van het plan): niet gedaan; ligt bij Matthijs (M1 uit de
-  review van #247).
 - **De kopregels** van `verslag-en-correctie.feature` en `herverdelen.feature` zeggen nog "Eerst alleen via de API"
   (nagekeken op `a98437c`; het pad is alleen-lezen voor Claude Code).
 - [Q] **V11: officiële test-BSN's** (al open sinds 2026-10-24: `regels.md`, `besluiten-golden-cases-personen.md`,
@@ -112,37 +113,55 @@ de use cases op 2026-11-14 (`apps/werkplek/src/Doelbalk.tsx`). Niets toetst dat 
 - **Niet gebouwd in deze ronde, en niet gepland:** taken (W7), koppeling beoordelen (W3), besluit voorbereiden (W6),
   "wie zag mijn gegevens" (P5), alle toestanden van het portaal in het schermenboek.
 
+## Besluiten Matthijs (2026-11-14, avond)
+
+Matthijs, 2026-11-14: "Alles akkoord en doen". Wat dat betekent, en waar het nu staat:
+
+1. **De reden `CORRECTIE_VAN_EEN_COLLEGA`** in `ALLEEN_VIA_DE_API` (scenario 9 van het verslag): akkoord op de tekst.
+   Alle vijf redenen in de tabel onder "In cijfers" zijn nu besloten.
+2. **De [P]'s:** besloten.
+   - "H2 afgerond": [F] inmiddels met drie scenario's via de browser, het besloten criterium. Vastgelegd in de
+     aanvulling van `plan-werkplek-herverdelen-en-overdragen.md`.
+   - Overdragen zonder team toetst het scherm zelf ("Kies een team", zonder aanroep). Vastgelegd in de lo-fi, T3.
+   - "Van" bij overdragen biedt alleen de huidige consulenten van het team. Vastgelegd in de lo-fi, T3.
+   - De twijfelregel bij het contactmoment blijft weggelaten. Vastgelegd in de lo-fi, W8, en in een aanvulling op
+     `plan-werkplek-contactmoment.md`; de [Q] over de regel zelf blijft open (`regels.md`, R-019).
+3. **LES-0016 goedgekeurd.** Status `goedgekeurd`, met een regel in "Bekende valkuilen" van `CLAUDE.md`.
+4. **B1: namen, teams en lidmaatschappen** blijven voorlopig een testgegeven, gezet door `lokaal.sh` en de beheerrol,
+   zonder audit, omdat het alleen synthetische testgebruikers zijn. Een beheerfunctie moet later elke wijziging
+   auditen. Vastgelegd in het dreigingsmodel `verdelen.md` (T5, actie W8).
+5. **De concept-specificaties van documenten en contactmoment** zijn goedgekeurd, met het voorstel om scenario 5 tot
+   en met 7 van het contactmoment alleen via de API te draaien. Het verplaatsen naar `tests/specificaties/` kan
+   Claude Code niet (het pad is alleen-lezen); dat doet Matthijs. Daarna D2 en C2.
+6. **Een concept-specificatie voor overdragen:** "doen". Ze staat in
+   `docs/ontwerp/concept-specificaties/overdragen.feature` (9 scenario's, drie daarvan alleen via de API [P]).
+7. **De 23 kandidaat-issues** zijn aangemaakt als #254 tot en met #276 (het nummer staat bij elk punt hieronder).
+   Daarnaast #277: de hook reageert ook op shellcommando's met "golden-cases" in een bestandsnaam buiten de beschermde
+   map.
+8. **De rode run op de mutatie van V3:** gedaan in draft-PR #253 ("NIET MERGEN"), gesloten zonder merge. [F] De
+   uitkomst (run 43643303576 op `c8a8497`, de reactie op #253): de mutatie wordt gevangen.
+   - `controles` was rood: de componenttests van `VerslagScherm` faalden.
+   - `omgeving`: via de API alle 48 scenario's groen; via de browser gaf "Het verslag van het onderzoek" 8 broken van
+     8, en de andere features waren groen (herverdelen 3 van 3, melden 10 van 10, teamwerkvoorraad 17 van 17,
+     werkvoorraad 5 van 5).
+   - De axe-run van de werkplek faalde in `35-verslag.ts`.
+
+   Daarmee is het afrondcriterium van stap 3 gehaald (M1 uit de review van #247); het staat niet meer onder "Wat open
+   is". Vastgelegd bij stap 3 in een aanvulling op `plan-werkplek-zaak-en-verslag.md`.
+
 ## Wat op Matthijs wacht
 
-1. **De concept-specificaties goedkeuren en verplaatsen** naar `tests/specificaties/`:
-   - `docs/ontwerp/concept-specificaties/documenten.feature` (8 scenario's);
-   - `docs/ontwerp/concept-specificaties/contactmoment.feature` (8 scenario's, met het voorstel [P] om scenario 5 tot
-     en met 7 alleen via de API te draaien: het contactmoment van een collega, maar één keer een melding, en een
-     anoniem contactmoment; de werkplek biedt die pogingen niet aan).
+Bijgewerkt 2026-11-14 (avond). Wat hierboven besloten is, staat niet meer in deze lijst; #252 is gemerged.
 
-   Daarna D2 en C2.
+1. **De twee goedgekeurde concept-specificaties verplaatsen** naar `tests/specificaties/`:
+   `docs/ontwerp/concept-specificaties/documenten.feature` en `contactmoment.feature`. Daarna D2 en C2.
 2. **De kopregels** van `verslag-en-correctie.feature` en `herverdelen.feature` (regel 5 en 6). Een voorstel staat in
    de beschrijving van #251.
-3. **Akkoord op de tekst van de reden `CORRECTIE_VAN_EEN_COLLEGA`** in `ALLEEN_VIA_DE_API` (scenario 9 van het
-   verslag). De andere vier redenen staan al in besloten plannen (de tabel hierboven).
-4. **De [P]'s:**
-   - "H2 afgerond met twee scenario's" (aanvulling in `plan-werkplek-herverdelen-en-overdragen.md`). [F] Inmiddels
-     ingehaald: sinds V4 loopt ook het derde scenario via de browser, dus het besloten criterium (drie) is gehaald;
-     alleen bevestigen;
-   - overdragen zonder team toetst het scherm zelf ("Kies een team", zonder aanroep), omdat er zonder team geen adres
-     is om de API te vragen;
-   - "Van" biedt bij overdragen alleen wie nu consulent is in het team;
-   - de twijfelregel bij het contactmoment ("Twijfelt u? Dan is het een melding") is weggelaten, omdat ze nog niet is
-     besloten (R-019, `twijfels-briefing-b.md` punt 2).
-5. **LES-0016 goedkeuren** (de driver wacht op de inloglimiet langer dan de stap mag duren). Tot dan staat ze niet in
-   "Bekende valkuilen".
-6. **De rode run op de mutatie van V3:** doen of laten.
-7. **Een concept-specificatie voor overdragen**, als je die wilt. Nu toetsen componenttests, axe en het schermenboek
-   het scherm, en de integratietests de route; geen scenario.
-8. **B1: de namen die `lokaal.sh` zet, zonder audit.** Namen, teams en lidmaatschappen worden nu alleen als testgegeven
-   gezet, als beheerrol en buiten de API om; een beheerfunctie moet elke wijziging auditen (dreigingsmodel
-   `verdelen.md`, T5; LES-0009).
-9. **Mergen:** deze PR.
+3. **De open [Q]'s:** V11 (onder "Wat open is") en de [Q]'s onder "Nieuwe [Q]'s".
+4. **De concept-specificatie voor overdragen** nalezen en goedkeuren (punt 6 hierboven), met haar eigen [Q]'s. Eén
+   ervan [F]: de teams van de testgegevens hebben een spatie in het ID, en zo'n team kan de API niet overdragen
+   (#264).
+5. **Mergen:** #278, deze PR.
 
 ## Nieuwe [Q]'s
 
@@ -164,7 +183,9 @@ de use cases op 2026-11-14 (`apps/werkplek/src/Doelbalk.tsx`). Niets toetst dat 
 - [Q] **Eén doel in de doelbalk bij een scherm dat er twee gebruikt:** de teamwerkvoorraad schrijft
   `termijnen bewaken` en `werk verdelen`; de balk noemt het tweede alleen in de zin over de audit [A].
 - [Q] **Werk overdragen van een consulent die het team verliet:** de API kan het (`van` hoeft geen lid te zijn), het
-  scherm biedt het niet; nu per melding met herverdelen.
+  scherm biedt het niet; nu per melding met herverdelen. Bijgewerkt 2026-11-14 (avond): besloten voor het scherm
+  ("Besluiten Matthijs", punt 2: "Van" biedt alleen de huidige consulenten van het team). Niet voorgelegd, en dus
+  nog open: of de API `van` aan het team moet toetsen.
 - [Q] **Een contactmoment later registreren:** er is geen route die een contactmoment teruggeeft (CM2). Vraagt een
   eigen plan.
 - [Q] **Golden cases ontbreken** bij de scenario's in de concept-specificatie van documenten: elk van de acht heeft
@@ -172,54 +193,56 @@ de use cases op 2026-11-14 (`apps/werkplek/src/Doelbalk.tsx`). Niets toetst dat 
 
 ## Kandidaat-issues
 
-Uit de reviews van deze ronde en het afronden. Niet gebouwd; elk wordt een issue als Matthijs dat wil.
+Uit de reviews van deze ronde en het afronden. Niet gebouwd; elk wordt een issue als Matthijs dat wil. Bijgewerkt
+2026-11-14 (avond): alle 23 zijn een issue, #254 tot en met #276; het nummer staat bij elk punt. Daarnaast #277 (de
+hook, zie "Besluiten Matthijs").
 
-1. **Doelbalk en audit.** Niets toetst dat het doel in de doelbalk gelijk is aan het doel dat de route in de audit
+1. (#254) **Doelbalk en audit.** Niets toetst dat het doel in de doelbalk gelijk is aan het doel dat de route in de audit
    schrijft. Het doel kan een veld in de API worden (besluit 4 noemt dat al voor een scherm met meer doelen).
-2. **Een reden als veld bij de 422 van documenten, herverdelen en overdragen**, zoals bij verstrekken en verwerken
+2. (#255) **Een reden als veld bij de 422 van documenten, herverdelen en overdragen**, zoals bij verstrekken en verwerken
    (ADR-0028, aanvulling 2026-11-14). Dan zijn de tabellen met foutzinnen in de werkplek en hun contracttests niet meer
    nodig.
-3. **`ongeldig onderwerp` bij verwerken** krijgt de letter als veld.
-4. **K3, het verslag:** `bijgewerkt` als voorwaarde bij verstrekken en verwerken, of de verstrekte onderwerpen in het
+3. (#256) **`ongeldig onderwerp` bij verwerken** krijgt de letter als veld.
+4. (#257) **K3, het verslag:** `bijgewerkt` als voorwaarde bij verstrekken en verwerken, of de verstrekte onderwerpen in het
    antwoord. Anders kunnen twee tabbladen elkaars werk overschrijven (`verslag.md`, T2).
-5. **Een vol verslag achter nginx** (7 × 10.000 tekens van 3 bytes) in de job `cluster`. Stap 2 noemt dit; nu een [F]
+5. (#258) **Een vol verslag achter nginx** (7 × 10.000 tekens van 3 bytes) in de job `cluster`. Stap 2 noemt dit; nu een [F]
    dat het niet getoetst is.
-6. **`cluster-nodig.sh` kent `tests/toegankelijkheid/*` en `tests/drivers/database/*` niet** [F]: alleen
+6. (#259) **`cluster-nodig.sh` kent `tests/toegankelijkheid/*` en `tests/drivers/database/*` niet** [F]: alleen
    `tests/drivers/browser/*` zet de job `cluster` aan, terwijl `cluster:specificaties` ook axe en de databasedriver
    gebruikt.
-7. **De afschermingscontrole van de herstelpod faalde één keer:** Keycloak op 8443 was open. Waarschijnlijk een race
+7. (#260) **De afschermingscontrole van de herstelpod faalde één keer:** Keycloak op 8443 was open. Waarschijnlijk een race
    tussen de start van de pod en de NetworkPolicy [A]. De controle zou moeten wachten of opnieuw proberen.
-8. **Een 400 van de Zod-controle op `POST /contactmomenten` met een BSN in de body schrijft geen auditregel** [F]
+8. (#261) **Een 400 van de Zod-controle op `POST /contactmomenten` met een BSN in de body schrijft geen auditregel** [F]
    (`contactmoment.controller.ts`); ADR-0032 vraagt er een bij elke weigering met een BSN.
-9. **Bouwstenen in het design system:**
+9. (#262) **Bouwstenen in het design system:**
    - bevestiging (verslag, documenten en correcties hebben elk een eigen versie);
    - keuzegroep en rondjes (er staat al een `Keuzegroep`; het portaal bouwt zijn rondjes nog zelf, zoals in
      `VerslagScherm.tsx`);
    - keuzelijst;
    - `Melding` hernoemen naar `Mededeling` (de werkplek importeert hem nu als `Melding as Mededeling`).
-10. **De woorden bij de redenen staan dubbel,** in herverdelen en in overdragen.
-11. **De vorm van het team-ID vastleggen.** [F] Een ID met een spatie kan niet worden overgedragen: de API leest het
+10. (#263) **De woorden bij de redenen staan dubbel,** in herverdelen en in overdragen.
+11. (#264) **De vorm van het team-ID vastleggen.** [F] Een ID met een spatie kan niet worden overgedragen: de API leest het
     pad met alleen letters, cijfers en streepjes, en niets in de database dwingt die vorm af (lo-fi T3).
-12. **De BFF-timeout van 10 seconden op de grote routes** (`TIMEOUT_MS` in `api-proxy.controller.ts`): een ruimere
+12. (#265) **De BFF-timeout van 10 seconden op de grote routes** (`TIMEOUT_MS` in `api-proxy.controller.ts`): een ruimere
     time-out, of een idempotentiesleutel bij toevoegen.
-13. **Het schermenboek:**
+13. (#266) **Het schermenboek:**
     - gedeelde voorbeelden en alle toestanden voor het portaal;
     - bewaking in CI (nu niet in de pipeline, besloten in het plan);
     - headers in `Antwoord`.
-14. **`engines` in `package.json` staat op `>=22`,** maar de `.ts`-scripts in `tests/` vragen Node 22.18.
-15. **De PNG's zijn groot** (`deviceScaleFactor: 2`; 38 MB in totaal).
-16. **De lintwaarschuwing** over een ongebruikte `eslint-disable` in
+14. (#267) **`engines` in `package.json` staat op `>=22`,** maar de `.ts`-scripts in `tests/` vragen Node 22.18.
+15. (#268) **De PNG's zijn groot** (`deviceScaleFactor: 2`; 38 MB in totaal).
+16. (#269) **De lintwaarschuwing** over een ongebruikte `eslint-disable` in
     `apps/api/src/wmo-melding/adapters/database/lock-timeout.ts` [F] (`pnpm lint`, 0 fouten, 1 waarschuwing).
-17. **De rij met het formulier in de teamwerkvoorraad** toetsen met NVDA of JAWS.
-18. **Formuliergeschiedenis bij het BSN-veld** toetsen in een browser die niet headless draait.
-19. **Een waarschuwing als je wegklikt met onopgeslagen wijzigingen** (verslag).
-20. **De verschillen tussen versies van het verslag tonen** (`verslag.md`, T4).
-21. **De ontvangstbevestiging na het registreren van een contactmoment bereikt niemand** (R-021) [F]: de API geeft
+17. (#270) **De rij met het formulier in de teamwerkvoorraad** toetsen met NVDA of JAWS.
+18. (#271) **Formuliergeschiedenis bij het BSN-veld** toetsen in een browser die niet headless draait.
+19. (#272) **Een waarschuwing als je wegklikt met onopgeslagen wijzigingen** (verslag).
+20. (#273) **De verschillen tussen versies van het verslag tonen** (`verslag.md`, T4).
+21. (#274) **De ontvangstbevestiging na het registreren van een contactmoment bereikt niemand** (R-021) [F]: de API geeft
     haar terug in het antwoord, maar maakt er geen bericht van (`ContactmomentRegistreren` in
     `application/contactmoment.ts`).
-22. **De teamwerkvoorraad van Tara groeit in een langlevende omgeving:** elke melding uit het portaal van Vlietdorp
+22. (#275) **De teamwerkvoorraad van Tara groeit in een langlevende omgeving:** elke melding uit het portaal van Vlietdorp
     blijft er staan tot ze is toegewezen, en `lokaal.sh` ruimt alleen `DEMO-*` op.
-23. **De samenvatting van `lokaal.sh` is verouderd** [F]: bij `tara` staat nog "in de werkplek nog geen scherm (week
+23. (#276) **De samenvatting van `lokaal.sh` is verouderd** [F]: bij `tara` staat nog "in de werkplek nog geen scherm (week
     3)". Gevonden bij het demoscript.
 
 ## Wat niet nagekeken is

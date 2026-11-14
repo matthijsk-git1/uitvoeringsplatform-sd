@@ -247,6 +247,18 @@ Waar stap 4 afwijkt van dit plan of een open punt invult, met de reden. Labels z
   in de job `cluster`. [F] niet getoetst (open, stap 2); [A] het past (941.664 bytes is minder dan de 1 MB van nginx).
   Zo staat het ook bij D2 in het dreigingsmodel.
 
+## Aanvulling 2026-11-14 (avond): de rode run van stap 3
+
+[F] Het laatste deel van het afrondcriterium van stap 3, "met een rode run op een tijdelijke mutatie" (M1 uit de
+review van #247), is gehaald. Draft-PR #253 ("NIET MERGEN", gesloten zonder merge) liet "Ja, delen" niets doen; run
+43643303576 op `c8a8497` ving dat:
+
+- `controles` rood: de componenttests van `VerslagScherm` faalden;
+- `omgeving`: via de API alle 48 scenario's groen, want die run komt niet langs het scherm; via de browser
+  "Het verslag van het onderzoek" 8 broken van 8, de andere features groen (herverdelen 3 van 3, melden 10 van 10,
+  teamwerkvoorraad 17 van 17, werkvoorraad 5 van 5);
+- de axe-run van de werkplek faalde in `35-verslag.ts`.
+
 ## Zelf zien (na stap 4, ongeveer tien minuten)
 
 In `pnpm lokaal` komt een portaalmelding alleen in Heuvelstad bij een consulent: daar verdeelt de regel op

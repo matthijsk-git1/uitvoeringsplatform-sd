@@ -1,5 +1,3 @@
-// Als eerste: de haken waarmee Node de voorbeelden uit `apps/*/src/` kan laden.
-import './apps-laden.ts';
 import { type ChildProcess, spawn, spawnSync } from 'node:child_process';
 import { existsSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
@@ -8,6 +6,8 @@ import { dirname, join } from 'node:path';
 import { setTimeout as wacht } from 'node:timers/promises';
 import { fileURLToPath } from 'node:url';
 import { type Browser, chromium, type Page } from 'playwright';
+import { gemeenten as werkplekGemeenten } from '../../apps/werkplek/src/voorbeelden/gemeenten.ts';
+import { gemeenten as portaalGemeenten } from './portaal/voorbeelden.ts';
 import { type Antwoord, type NagebootsteBff, PEILDATUM, type Scherm, type Toestand, type Wie } from './scherm.ts';
 
 // Het schermenboek (docs/ontwerp/plan-schermenboek.md): bouwt de werkplek en het portaal, start ze in vite preview
@@ -15,7 +15,7 @@ import { type Antwoord, type NagebootsteBff, PEILDATUM, type Scherm, type Toesta
 // legt een afbeelding vast in docs/ontwerp/schermen/, met een README erbij. Geen database, geen Keycloak, geen
 // Docker. Een schending van de CSP laat het commando falen (LES-0006). De afbeeldingen zijn om naar te kijken; er
 // is geen poort die op pixels vergelijkt. Met SCHERMENBOEK_CHROMIUM=<pad> een andere Chromium dan die van
-// Playwright.
+// Playwright. Start via `./start.mjs`: die toetst de versie van Node en zet de haken neer die dit bestand laden.
 
 const ROOT = fileURLToPath(new URL('../../', import.meta.url));
 const UITVOER = join(ROOT, 'docs/ontwerp/schermen');
@@ -37,20 +37,19 @@ interface App {
   formaten: readonly Formaat[];
 }
 
-// Dynamisch: een statische import wordt opgezocht voordat de haken van `./apps-laden.ts` er zijn.
 const APPS: readonly App[] = [
   {
     naam: 'werkplek',
     titel: 'Werkplek',
     pakket: '@uitvoeringsplatform/werkplek',
-    gemeenten: (await import('../../apps/werkplek/src/voorbeelden/gemeenten.ts')).gemeenten,
+    gemeenten: werkplekGemeenten,
     formaten: [{ breedte: 1280, hoogte: 800 }],
   },
   {
     naam: 'portaal',
     titel: 'Portaal',
     pakket: '@uitvoeringsplatform/portaal',
-    gemeenten: (await import('./portaal/voorbeelden.ts')).gemeenten,
+    gemeenten: portaalGemeenten,
     formaten: [
       { naam: 'telefoon', breedte: 390, hoogte: 844 },
       { naam: 'laptop', breedte: 1280, hoogte: 800 },

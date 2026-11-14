@@ -75,7 +75,7 @@ export default defineConfig(
   {
     // Node voert tests/schermenboek/ uit met alleen het strippen van typen. De tsconfig daar kan geen
     // erasableSyntaxOnly aan: hij volgt de imports naar apps/*/src/, en die halen het niet (de haken van
-    // apps-laden.ts zetten ze om). Daarom bewaakt deze regel de eigen bestanden van het schermenboek.
+    // start.mjs zetten ze om). Daarom bewaakt deze regel de eigen bestanden van het schermenboek.
     files: ['tests/schermenboek/**/*.ts'],
     rules: {
       'no-restricted-syntax': [

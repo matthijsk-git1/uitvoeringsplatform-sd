@@ -9,7 +9,7 @@
     "toegankelijkheid": "node toegankelijkheid/werkplek.ts",
     "toegankelijkheid:portaal": "node toegankelijkheid/portaal.ts",
     "terug-na-uitloggen": "node veiligheid/terug-na-uitloggen.ts",
-    "schermenboek": "node --disable-warning=ExperimentalWarning schermenboek/schermenboek.ts"
+    "schermenboek": "node --disable-warning=ExperimentalWarning schermenboek/start.mjs"
   },
   "devDependencies": {
     "@axe-core/playwright": "^4.14.0",

@@ -1,0 +1,42 @@
+import { Melding as Mededeling } from '@uitvoeringsplatform/design-system/melding';
+
+// De doelbalk (lo-fi W2; lofi-walking-skeleton.md, "Wat we leerden"): bovenaan elk scherm dat persoonsgegevens
+// raadpleegt staat met welk doel (R-005, ADR-0024), en dat de raadpleging in de audittrail komt.
+//
+// [A] Een vaste tekst per scherm (besluit 4 in docs/ontwerp/plan-werkplek-zaak-en-verslag.md), met het doel dat de
+// route van dat scherm in de audit schrijft. Nagekeken in de API op 2026-11-14:
+// - de werkvoorraad, `GET /werkvoorraad`: `onderzoek` (apps/api/src/wmo-melding/application/werkvoorraad-bekijken.ts);
+// - de zaak, `GET /meldingen/:id`: `onderzoek` (melding-inzien.ts), en oppakken, `POST /meldingen/:id/oppakken`,
+//   ook `onderzoek` (melding-oppakken.ts).
+// De omschrijving volgt het doel `onderzoek` in apps/api/src/wmo-melding/domain/doel.ts: het onderzoek na een
+// melding uitvoeren, grondslag Wmo 2015 art. 5.1.1 lid 1 (B-001). Kent een scherm meer dan één doel, dan komt het
+// doel eerst als veld in de API; dan is deze tabel weg.
+
+export interface Doel {
+  /** De code van het doel zoals de audit hem schrijft (R-005). */
+  code: string;
+  /** Wat de medewerker met dit doel ziet, met de grondslag. */
+  uitleg: string;
+}
+
+export const DOELEN = {
+  werkvoorraad: {
+    code: 'onderzoek',
+    uitleg:
+      'Je ziet de meldingen die aan jou zijn toegewezen, voor het onderzoek na de melding (Wmo 2015, art. 5.1.1 lid 1).',
+  },
+  zaak: {
+    code: 'onderzoek',
+    uitleg: 'Je ziet wat je nodig hebt voor het onderzoek na deze melding (Wmo 2015, art. 5.1.1 lid 1).',
+  },
+} as const satisfies Record<string, Doel>;
+
+export function Doelbalk({ doel }: { doel: Doel }) {
+  return (
+    <Mededeling soort="neutraal">
+      <p>
+        <strong>Doel: {doel.code}.</strong> {doel.uitleg} Deze raadpleging komt met dit doel in de audittrail.
+      </p>
+    </Mededeling>
+  );
+}

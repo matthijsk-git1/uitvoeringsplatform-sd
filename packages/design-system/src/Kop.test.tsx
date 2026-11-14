@@ -31,6 +31,17 @@ describe('Kop', () => {
     expect(within(kop).getByRole('button', { name: 'Uitloggen' })).toBeDefined();
   });
 
+  it('de volgorde in de HTML is die in beeld: titel, navigatie, handelingen (WCAG 1.3.2, 2.4.3)', () => {
+    render(
+      <Kop titel="Vlietdorp · Werkplek Wmo" navigatie={[{ tekst: 'Werkvoorraad', href: '/' }]}>
+        <button>Uitloggen</button>
+      </Kop>,
+    );
+
+    const volgorde = [...screen.getByRole('banner').querySelectorAll('p, a, button')].map((e) => e.textContent);
+    expect(volgorde).toEqual(['Vlietdorp · Werkplek Wmo', 'Werkvoorraad', 'Uitloggen']);
+  });
+
   it('zonder links geen navigatie', () => {
     render(<Kop titel="Vlietdorp · Werkplek Wmo" />);
 

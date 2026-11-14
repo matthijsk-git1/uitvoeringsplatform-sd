@@ -3,18 +3,32 @@
   border-block-end: 1px solid var(--uitvoeringsplatform-color-rand);
 }
 
+/*
+ * Twee regels: de titel bovenaan, met daaronder de navigatie links en de handelingen (Uitloggen) rechts. Zo past een
+ * navigatie van vier links op de breedte van de werkplek zonder dat Uitloggen eronder valt, en blijft de volgorde in
+ * beeld dezelfde als in de HTML: titel, navigatie, handelingen (WCAG 1.3.2, 2.4.3). Zonder navigatie staan de
+ * handelingen naast de titel. Op een smal scherm alles onder elkaar (WCAG 1.4.10).
+ */
 .uitvoeringsplatform-kop__balk {
-  display: flex;
-  flex-wrap: wrap;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  grid-template-areas:
+    'wie wie'
+    'navigatie acties';
   align-items: center;
-  gap: 0.75rem 2rem;
+  gap: 0.5rem 2rem;
   max-inline-size: 72rem;
   margin-inline: auto;
   padding: 0.75rem 1.5rem;
   box-sizing: border-box;
 }
 
+.uitvoeringsplatform-kop__balk--zonder-navigatie {
+  grid-template-areas: 'wie acties';
+}
+
 .uitvoeringsplatform-kop__wie {
+  grid-area: wie;
   display: flex;
   flex-direction: column;
   gap: 0.125rem;
@@ -32,7 +46,7 @@
 }
 
 .uitvoeringsplatform-kop__navigatie {
-  flex: 1 1 auto;
+  grid-area: navigatie;
 }
 
 .uitvoeringsplatform-kop__navigatie ul {
@@ -65,14 +79,30 @@
 }
 
 .uitvoeringsplatform-kop__acties {
+  grid-area: acties;
   display: flex;
   flex-wrap: wrap;
+  justify-content: flex-end;
   gap: 1rem;
-  margin-inline-start: auto;
 }
 
 @media (max-width: 30rem) {
   .uitvoeringsplatform-kop__balk {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-areas:
+      'wie'
+      'navigatie'
+      'acties';
     padding-inline: 1rem;
+  }
+
+  .uitvoeringsplatform-kop__balk--zonder-navigatie {
+    grid-template-areas:
+      'wie'
+      'acties';
+  }
+
+  .uitvoeringsplatform-kop__acties {
+    justify-content: flex-start;
   }
 }

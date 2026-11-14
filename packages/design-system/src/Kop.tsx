@@ -28,7 +28,9 @@ export interface KopProps {
 export function Kop({ titel, toelichting, navigatie = [], navigatieLabel = 'Hoofdnavigatie', children }: KopProps) {
   return (
     <header className="uitvoeringsplatform-kop">
-      <div className="uitvoeringsplatform-kop__balk">
+      <div
+        className={`uitvoeringsplatform-kop__balk${navigatie.length === 0 ? ' uitvoeringsplatform-kop__balk--zonder-navigatie' : ''}`}
+      >
         <div className="uitvoeringsplatform-kop__wie">
           <p className="uitvoeringsplatform-kop__titel">{titel}</p>
           {toelichting !== undefined && <p className="uitvoeringsplatform-kop__toelichting">{toelichting}</p>}

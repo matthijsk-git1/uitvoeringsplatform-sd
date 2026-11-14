@@ -3,13 +3,18 @@
 // `domain/herverdelen.ts`). Ze noemt één fout per keer, in deze volgorde: eerst de reden, dan van wie, dan naar wie.
 // `overdrachtfouten.test.ts` legt de sleutels naast de fouten in de code van de API.
 
+import { FOUT_BIJ_VELD } from './herverdeeleisen';
+
 export type Overdrachtveld = 'van' | 'naar' | 'reden' | 'toelichting';
 
+/**
+ * De fouten van `toetsReden` (reden en toelichting) zijn bij herverdelen en overdragen dezelfde, met dezelfde tekst:
+ * die komen uit `herverdeeleisen.ts`. Wat daar bij `naar` staat, hoort bij herverdelen alleen.
+ */
+const VAN_TOETS_REDEN = Object.fromEntries(Object.entries(FOUT_BIJ_VELD).filter(([, { veld }]) => veld !== 'naar'));
+
 export const FOUT_BIJ_OVERDRAGEN: Readonly<Record<string, { veld: Overdrachtveld; tekst: string }>> = {
-  'reden ontbreekt': { veld: 'reden', tekst: 'Kies een reden.' },
-  'onbekende reden': { veld: 'reden', tekst: 'Kies een reden uit de lijst.' },
-  'toelichting ontbreekt': { veld: 'toelichting', tekst: 'Bij de reden Anders is een toelichting nodig.' },
-  'toelichting te lang': { veld: 'toelichting', tekst: 'De toelichting is te lang: hoogstens 500 tekens.' },
+  ...VAN_TOETS_REDEN,
   'vorige consulent ontbreekt': { veld: 'van', tekst: 'Kies van wie het werk overgaat.' },
   'consulent ontbreekt': { veld: 'naar', tekst: 'Kies naar wie het werk gaat.' },
   'nieuwe consulent is dezelfde als de vorige': {

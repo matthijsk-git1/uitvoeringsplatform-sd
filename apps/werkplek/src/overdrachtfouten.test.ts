@@ -17,7 +17,17 @@ const domein = api('domain/herverdelen.ts');
 describe('de fouten van de API bij overdragen', () => {
   it('elke fout uit werk-overdragen.ts en toetsReden heeft een tekst bij een veld, en andersom', () => {
     const vanDeUsecase = [...usecase.matchAll(/new OngeldigeInvoer\('([^']+)'\)/g)].map((m) => m[1]);
-    const vanToetsReden = [...domein.matchAll(/fout: '([^']+)'/g)].map((m) => m[1]);
+    // Elke `new OngeldigeInvoer(` is een letterlijke zin, of de fout van toetsReden; een zin in een andere vorm laat
+    // het aantal niet kloppen.
+    expect(usecase.split('new OngeldigeInvoer(').length - 1).toBe(vanDeUsecase.length + 1);
+    // Uit de union van `Redentoets`, zoals `herverdeeleisen.test.ts` (review PR #249, punt 2): TypeScript dwingt af dat
+    // elke fout die toetsReden geeft daarin staat.
+    const union = /readonly fout:\s*([^;]+);/.exec(domein)?.[1] ?? '';
+    const vanToetsReden = union.split('|').map((deel) => {
+      const letterlijk = /^\s*(['"])(.+)\1\s*$/.exec(deel);
+      if (!letterlijk) throw new Error(`Geen letterlijke zin in Redentoets: ${deel}`);
+      return letterlijk[2];
+    });
     // De use case geeft ook de fout van toetsReden door.
     expect(usecase).toContain('new OngeldigeInvoer(reden.fout)');
     expect(vanDeUsecase.length).toBeGreaterThan(0);

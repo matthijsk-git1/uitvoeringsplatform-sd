@@ -12,6 +12,7 @@ import { BffFout } from './bff/basis';
 import { HERVERDEELREDENEN } from './bff/herverdelen';
 import { haalMijnTeams, type MijnTeam, type MijnTeams } from './bff/mijn-teams';
 import { draagOver, type Overdracht } from './bff/overdragen';
+import { MAX_TOELICHTING } from './herverdeeleisen';
 import { FOUT_BIJ_OVERDRAGEN, type Overdrachtveld } from './overdrachtfouten';
 import { type Keuze, teamnamen } from './teamnamen';
 
@@ -213,7 +214,7 @@ function Overdrachtformulier({ mijnTeams, peildatum }: { mijnTeams: MijnTeams; p
             ? 'Er is niets overgedragen: de API kan dit team niet in het adres lezen, dus kan het werk van dit team ' +
                 'niet in één keer over. Herverdeel de meldingen een voor een op de teamwerkvoorraad.'
             : overdracht.oorzaak === 'invoer'
-              ? 'Er is niets overgedragen: het verzoek had niet de goede vorm. Een toelichting is hoogstens 500 tekens.'
+              ? `Er is niets overgedragen: het verzoek had niet de goede vorm. Een toelichting is hoogstens ${MAX_TOELICHTING} tekens.`
               : 'Er is niets overgedragen: het verzoek had niet de goede vorm.',
         );
         return;
@@ -345,7 +346,7 @@ function Overdrachtformulier({ mijnTeams, peildatum }: { mijnTeams: MijnTeams; p
         <Veld
           id={`${id}-toelichting`}
           label="Toelichting"
-          uitleg="Nodig bij de reden Anders, hoogstens 500 tekens. Schrijf er geen gegevens van een inwoner in, en niets over de gezondheid van een collega."
+          uitleg={`Nodig bij de reden Anders, hoogstens ${MAX_TOELICHTING} tekens. Schrijf er geen gegevens van een inwoner in, en niets over de gezondheid van een collega.`}
           fout={fouten.toelichting}
         >
           {(koppeling) => (

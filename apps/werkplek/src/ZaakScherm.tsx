@@ -77,6 +77,16 @@ export function ZaakScherm({
         </Mededeling>
       )}
       {stand.soort === 'gevonden' && <Zaak melding={stand.melding} bezig={bezig} onOppakken={() => void oppakken()} />}
+      {/* Het verslag (W4): een eigen scherm met een eigen raadpleging; de zaak vraagt het niet op. */}
+      {stand.soort === 'gevonden' && (
+        <Kaart titel="Verslag">
+          <Paragraph>
+            <Link href={metPeildatum(`/meldingen/${encodeURIComponent(id)}/verslag`, peildatum)}>
+              Verslag van het onderzoek
+            </Link>
+          </Paragraph>
+        </Kaart>
+      )}
       {stand.soort === 'gevonden' && <NaarDeDocumenten id={id} peildatum={peildatum} />}
     </>
   );

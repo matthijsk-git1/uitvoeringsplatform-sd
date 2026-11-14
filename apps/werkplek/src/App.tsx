@@ -8,6 +8,7 @@ import { DocumentenScherm } from './DocumentenScherm';
 import { Kop } from './Kop';
 import { type Inlogmelding, Startscherm } from './Startscherm';
 import { TeamwerkvoorraadScherm } from './TeamwerkvoorraadScherm';
+import { VerslagScherm } from './VerslagScherm';
 import { WerkvoorraadScherm } from './WerkvoorraadScherm';
 import { ZaakScherm } from './ZaakScherm';
 
@@ -68,6 +69,9 @@ const SCHERMEN: readonly Scherm[] = [
   scherm('/team', 'teamleider', DOELEN.teamwerkvoorraad, teamwerkvoorraad),
   scherm('/meldingen/:id', null, DOELEN.zaak, ({ parameters, peildatum, ik }) => (
     <ZaakScherm id={parameters.id} peildatum={peildatum} terugNaar={startschermVan(ik)} />
+  )),
+  scherm('/meldingen/:id/verslag', null, DOELEN.verslag, ({ parameters, peildatum }) => (
+    <VerslagScherm id={parameters.id} peildatum={peildatum} />
   )),
   scherm('/meldingen/:id/documenten', null, DOELEN.documenten, ({ parameters, peildatum }) => (
     <DocumentenScherm id={parameters.id} peildatum={peildatum} />

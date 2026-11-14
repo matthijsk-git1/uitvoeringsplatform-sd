@@ -546,7 +546,10 @@ export function VerslagScherm({ id, peildatum }: { id: string; peildatum: string
               niveau={3}
               ja="Ja, delen"
               bezig={bezig}
-              onJa={() => void deel()}
+              // TIJDELIJKE MUTATIE (plan zaak-en-verslag, stap 3): "Ja, delen" doet niets. Nooit mergen.
+              onJa={() => {
+                void deel; // wel genoemd, niet aangeroepen: de build blijft slagen
+              }}
               onAnnuleren={annuleer}
             >
               De inwoner leest het daarna in het portaal. Delen kan niet worden teruggedraaid; wat nog niet is

@@ -119,8 +119,10 @@ flowchart LR
 
 ## Buiten dit model
 
-- De werkplek heeft nog geen scherm voor de teamleider (T7); de teamwerkvoorraad is alleen via
-  de API bereikbaar.
+- Herverdelen en overdragen hebben nog geen scherm in de werkplek (T2, T3); ze zijn alleen via de API
+  bereikbaar. De teamwerkvoorraad heeft sinds T1 (2026-11-14) een scherm: het vraagt alleen
+  `GET /teamwerkvoorraad`, met dezelfde autorisatie en audit als via de API [F]. Het is het startscherm van een
+  teamleider zonder rol consulent, dus elk bezoek schrijft een auditregel per getoonde melding (ADR-0020, gevolgen).
 - Keycloak zelf, de hosting en het cluster. Het lokale cluster is in week 4 gebouwd (ADR-0021,
   ADR-0022, ADR-0023), maar nog niet met STRIDE doorgelopen: onder meer de registry zonder TLS,
   de CA's (cluster, Fulcio, TSA) per cluster in een tijdelijke map, Fulcio en de TSA over http op

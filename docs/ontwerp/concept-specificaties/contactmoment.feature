@@ -7,8 +7,9 @@
 #   [P] Alleen via de API (ALLEEN_VIA_DE_API, met reden): "maar één keer een melding" en "een anoniem contactmoment
 #   kan geen melding worden". De werkplek biedt die poging niet aan: na het registreren en bij een anoniem
 #   contactmoment is er geen knop, en het contactmoment van een collega is in de werkplek niet te vinden (er is geen
-#   route die een contactmoment teruggeeft, CM2 en CM12). Registreren door een collega (ADR-0032) staat daarom in
-#   het scenario "maar één keer", via de API.
+#   route die een contactmoment teruggeeft, CM2 en CM12). Om dezelfde reden alleen via de API: "een consulent
+#   registreert het contactmoment van een collega" (ADR-0032). Dat scenario is een achtste, naast de zeven uit het
+#   plan (review #243, K5): zonder dat scenario toetst geen scenario dat de uitzondering van ADR-0032 ook echt mag.
 # Elk scenario noemt in een commentaarregel de regels en golden cases waarop het rust.
 # Geen vaste datum: de API leest bij het vastleggen de echte klok (ADR-0015), zoals bij melden in het portaal
 #   (keuze B, 2026-10-28). De vaste datums van GC-034 staan in de golden cases en de unittests.
@@ -61,8 +62,16 @@ Functionaliteit: Contactmoment vastleggen
     En is de meldingsdatum van die melding de dag van het contactmoment
     En staat in de audittrail van gemeente "Vlietdorp" dat "Fatima" de melding heeft geregistreerd, met doel "melding ontvangen" en tijdstip
 
-  # R-019; GC-034 (één melding per contactmoment, CM7). Ook een collega mag registreren (ADR-0032, CM2), maar
-  # niet nog eens
+  # R-019; GC-034; ADR-0032 (elke consulent van de gemeente mag het, ook bij het contactmoment van een collega, CM2).
+  # Registreren geeft geen toegang tot de melding: die volgt de verdeelregel (R-009) en de toewijzing (ADR-0015)
+  Scenario: Een consulent registreert het contactmoment van een collega als melding
+    Gegeven "Sam" heeft zich gemeld
+    En "Fatima" heeft een contactmoment vastgelegd bij "Sam"
+    Als "Daan" het contactmoment als melding registreert
+    Dan is er een melding met "Sam" als cliënt
+    En staat in de audittrail van gemeente "Vlietdorp" dat "Daan" de melding heeft geregistreerd, met doel "melding ontvangen" en tijdstip
+
+  # R-019; GC-034 (één melding per contactmoment, CM7)
   Scenario: Een contactmoment wordt maar één keer een melding
     Gegeven "Sam" heeft zich gemeld
     En "Fatima" heeft een contactmoment vastgelegd bij "Sam"

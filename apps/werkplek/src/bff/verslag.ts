@@ -2,8 +2,8 @@ import { z } from 'zod';
 import { CSRF, json, opnieuwNa } from './basis';
 
 // Het verslag van het onderzoek (W4; R-012, R-014, ADR-0028): het concept lezen en opslaan, en delen met de inwoner
-// (plan-werkplek-zaak-en-verslag.md, stap 2 en 3). De correcties komen later (stap 4); het schema kent het hele
-// antwoord al.
+// (plan-werkplek-zaak-en-verslag.md, stap 2 en 3), en een correctieverzoek afhandelen: verwerken in een nieuwe versie
+// of niet overnemen met een uitleg (R-017, stap 4).
 // [A] De schema's blijven in de werkplek; gedeelde schema's in packages/ zijn stap 5.3 van het herstelplan.
 
 const letterSchema = z.enum(['a', 'b', 'c', 'd', 'e', 'f', 'g']);
@@ -211,6 +211,138 @@ export async function deelVerslag(id: string): Promise<Delen> {
   if (!antwoord.ok) return { uitkomst: 'fout' };
   try {
     return { uitkomst: 'gedeeld', verstrekt: await json(antwoord, verstrektSchema) };
+  } catch {
+    return { uitkomst: 'onzeker' };
+  }
+}
+
+// Een correctieverzoek afhandelen (R-017; plan stap 4). Eén aanroep per keer, één auditregel `corrigeren` of
+// `correctie afhandelen` (of de weigering ervan). Geeft de uitkomst, nooit een uitzondering: wat op het scherm staat,
+// blijft staan.
+
+/** Het antwoord van verwerken (`Verwerkt` in de API): de nieuwe versie, verstrekt aan de cliënt. */
+export const verwerktSchema = verstrektSchema.extend({
+  correctieverzoek: z.string(),
+  status: z.literal('verwerkt'),
+});
+
+export type Verwerkt = z.infer<typeof verwerktSchema>;
+
+/** Het antwoord van niet overnemen (`NietOvergenomen` in de API): de afhandeling met de uitleg. */
+export const nietOvergenomenSchema = z.object({
+  correctieverzoek: z.string(),
+  status: z.literal('niet overgenomen'),
+  uitleg: z.string(),
+});
+
+export type NietOvergenomen = z.infer<typeof nietOvergenomenSchema>;
+
+/** Wat beide handelingen kunnen opleveren, buiten het gelukte antwoord en een 422. */
+type NietAfgehandeld =
+  /** 409: het verzoek is al afgehandeld, bijvoorbeeld in een ander tabblad (R-017). */
+  | { uitkomst: 'al afgehandeld' }
+  /** 404: niet gevonden of niet (meer) aan jou toegewezen, of het verzoek hoort niet bij deze melding. */
+  | { uitkomst: 'niet gevonden' }
+  /** 503 met Retry-After: de melding is even bezet (ADR-0033, aanvulling 2026-11-14); er is niets afgehandeld. */
+  | { uitkomst: 'bezet'; opnieuwNa: number | null }
+  | { uitkomst: 'sessie verlopen' }
+  /** 400: de API nam de vorm niet aan, zoals een tekst boven de grens van het verzoek. */
+  | { uitkomst: 'niet aangenomen' }
+  /** 413: het verzoek is groter dan de BFF of de API aanneemt. */
+  | { uitkomst: 'te groot' }
+  /** Geen duidelijk antwoord (502, 504, een verbinding die wegviel, een antwoord dat niet te lezen is). */
+  | { uitkomst: 'onzeker' }
+  | { uitkomst: 'fout' };
+
+export type Verwerken =
+  | { uitkomst: 'verwerkt'; verwerkt: Verwerkt }
+  /** 422: een of meer onderwerpen zijn leeg (R-014, punt 5). */
+  | { uitkomst: 'leeg onderwerp'; leeg: readonly Letter[] }
+  /** 422: de onderwerpen zijn gelijk aan de laatste versie; dan is niet overnemen met uitleg de weg (R-017). */
+  | { uitkomst: 'geen wijziging' }
+  /** 422: een onderwerp klopt niet, zoals niet van toepassing zonder reden (R-012). */
+  | { uitkomst: 'ongeldig onderwerp' }
+  /** 422: de cliënt stemde niet in met berichten via het portaal (B-007 art. 2:8). */
+  | { uitkomst: 'geen instemming' }
+  /** 422 met een reden die het scherm niet kent, of zonder leesbare reden. */
+  | { uitkomst: 'niet verwerkt' }
+  | NietAfgehandeld;
+
+export type NietOvernemen =
+  | { uitkomst: 'niet overgenomen'; nietOvergenomen: NietOvergenomen }
+  /** 422: de uitleg ontbreekt of is te lang (R-017); de API geeft hier geen reden als veld. */
+  | { uitkomst: 'ongeldige uitleg' }
+  | NietAfgehandeld;
+
+const correctiePad = (id: string, correctie: string, handeling: 'verwerken' | 'niet-overnemen') =>
+  `/api/meldingen/${encodeURIComponent(id)}/verslag/correcties/${encodeURIComponent(correctie)}/${handeling}`;
+
+/** Een POST met JSON; een verbinding die wegvalt, is undefined. */
+async function stuur(pad: string, lichaam: unknown): Promise<Response | undefined> {
+  try {
+    return await fetch(pad, {
+      method: 'POST',
+      headers: { ...CSRF, 'content-type': 'application/json' },
+      body: JSON.stringify(lichaam),
+    });
+  } catch {
+    return undefined;
+  }
+}
+
+/** De uitkomsten die bij beide handelingen hetzelfde zijn; undefined bij een geslaagd antwoord of een 422. */
+function nietAfgehandeld(antwoord: Response | undefined): NietAfgehandeld | undefined {
+  if (antwoord === undefined || ONZEKER.includes(antwoord.status)) return { uitkomst: 'onzeker' };
+  if (antwoord.status === 404) return { uitkomst: 'niet gevonden' };
+  if (antwoord.status === 409) return { uitkomst: 'al afgehandeld' };
+  if (antwoord.status === 401) return { uitkomst: 'sessie verlopen' };
+  if (antwoord.status === 503) return { uitkomst: 'bezet', opnieuwNa: opnieuwNa(antwoord) };
+  if (antwoord.status === 400) return { uitkomst: 'niet aangenomen' };
+  if (antwoord.status === 413) return { uitkomst: 'te groot' };
+  if (antwoord.status === 422 || antwoord.ok) return undefined;
+  return { uitkomst: 'fout' };
+}
+
+/**
+ * Verwerkt het verzoek: de onderwerpen zoals ze op het scherm staan, worden een nieuwe versie, verstrekt aan de cliënt,
+ * en ook het concept (R-017). Een weigering leest het scherm uit het veld `reden`, nooit uit de zin (besluit 1).
+ */
+export async function verwerkCorrectie(
+  id: string,
+  correctie: string,
+  onderwerpen: readonly OnderwerpInvoer[],
+): Promise<Verwerken> {
+  const antwoord = await stuur(correctiePad(id, correctie, 'verwerken'), { onderwerpen });
+  const anders = nietAfgehandeld(antwoord);
+  if (anders !== undefined) return anders;
+  if (antwoord === undefined) return { uitkomst: 'onzeker' };
+  if (antwoord.status === 422) {
+    const lichaam = nietGedeeldSchema.partial().safeParse(await antwoord.json().catch(() => undefined));
+    const reden = lichaam.success ? lichaam.data.reden : undefined;
+    const leeg = lichaam.success ? lichaam.data.leeg : undefined;
+    if (reden === 'leeg onderwerp' && leeg !== undefined && leeg.length > 0)
+      return { uitkomst: 'leeg onderwerp', leeg };
+    if (reden === 'geen wijziging') return { uitkomst: 'geen wijziging' };
+    if (reden === 'ongeldig onderwerp') return { uitkomst: 'ongeldig onderwerp' };
+    if (reden === 'geen instemming') return { uitkomst: 'geen instemming' };
+    return { uitkomst: 'niet verwerkt' };
+  }
+  try {
+    return { uitkomst: 'verwerkt', verwerkt: await json(antwoord, verwerktSchema) };
+  } catch {
+    return { uitkomst: 'onzeker' };
+  }
+}
+
+/** Neemt het verzoek niet over, met een uitleg die de cliënt in het portaal leest (R-017, GC-060, GC-061). */
+export async function neemCorrectieNietOver(id: string, correctie: string, uitleg: string): Promise<NietOvernemen> {
+  const antwoord = await stuur(correctiePad(id, correctie, 'niet-overnemen'), { uitleg });
+  const anders = nietAfgehandeld(antwoord);
+  if (anders !== undefined) return anders;
+  if (antwoord === undefined) return { uitkomst: 'onzeker' };
+  if (antwoord.status === 422) return { uitkomst: 'ongeldige uitleg' };
+  try {
+    return { uitkomst: 'niet overgenomen', nietOvergenomen: await json(antwoord, nietOvergenomenSchema) };
   } catch {
     return { uitkomst: 'onzeker' };
   }

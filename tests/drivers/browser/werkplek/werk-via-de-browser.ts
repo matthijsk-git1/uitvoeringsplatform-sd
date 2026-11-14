@@ -76,7 +76,7 @@ export class WerkMetHetPlatformViaDeBrowser extends WerkMetHetPlatform {
   }
 
   takenBij(melding: string): Promise<readonly Taak[]> {
-    return verslagscherm.takenBij(this.#ingelogd, melding);
+    return meldingscherm.takenBij(this.#ingelogd, melding);
   }
 
   herverdeel(

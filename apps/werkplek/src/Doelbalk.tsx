@@ -74,13 +74,14 @@ export const DOELEN = {
       'inhoudelijk weigert.',
   },
   // Het verslag: zonder verslag schrijft openen geen auditregel, want er zijn geen persoonsgegevens; een weigering,
-  // elke keer opslaan en elke poging om te delen wel (R-012, R-014; verslag-opstellen.ts, verslag-verstrekken.ts).
+  // elke keer opslaan en elke poging om te delen wel (R-012, R-014; verslag-opstellen.ts, verslag-verstrekken.ts). Een
+  // correctie afhandelen (verwerken of niet overnemen) ook, met hetzelfde doel (R-017; correctie-afhandelen.ts, V4).
   verslag: {
     code: 'onderzoek',
     uitleg: 'Je ziet en schrijft het verslag van het onderzoek na deze melding (Wmo 2015, art. 5.1.1 lid 1).',
     audit:
       'Openen komt met dit doel in de audittrail als er al een verslag is of als het wordt geweigerd; elke keer ' +
-      'opslaan en delen ook.',
+      'opslaan, delen en een correctie afhandelen ook.',
   },
   // [A] Het contactmoment (W8): `POST /contactmomenten` schrijft `contact vastleggen`, maar alleen met een BSN, ook
   // bij een weigering; anoniem geen regel (R-019, GC-033). Registreren (`POST /contactmomenten/:id/melding`) schrijft

@@ -99,3 +99,90 @@ export const verstrekt: Verslag = {
     },
   ],
 };
+
+/**
+ * Gedeeld (versie 1); de inwoner reageerde dat het verslag niet klopt en vroeg op 13 november 2026 een correctie, die
+ * nog openstaat (R-015, R-017). Het formulier gaat dan weer open.
+ */
+export const metOpenCorrectie: Verslag = {
+  ...verstrekt,
+  versies: [
+    {
+      versie: 1,
+      verstrektOp: '2026-11-12T10:15:00.000Z',
+      verstrektAan: 'P-1',
+      reactie: {
+        verslag: 'klopt niet',
+        oplossing: 'niet opgegeven',
+        aanvraag: 'wil aanvragen',
+        tijdstip: '2026-11-13T08:30:00.000Z',
+      },
+      correctieverzoeken: [
+        {
+          id: 'CV-2',
+          tekst: 'Synthetisch: bij onderwerp a staat niet wat ik zei.\nIk wil ook zelf naar de markt kunnen.',
+          ingediendOp: '2026-11-13T08:40:00.000Z',
+          status: 'open',
+          uitleg: null,
+          nieuweVersie: null,
+        },
+      ],
+      status: 'verstrekt',
+    },
+  ],
+};
+
+/**
+ * Twee versies: het eerste verzoek is verwerkt in versie 2 (14 november 2026), op versie 2 vroeg de inwoner nog een
+ * correctie, die niet is overgenomen, met uitleg. Geen open verzoek, dus op slot.
+ */
+export const naCorrecties: Verslag = {
+  ...verstrekt,
+  bijgewerkt: '2026-11-14T09:00:00.000Z',
+  versies: [
+    {
+      versie: 1,
+      verstrektOp: '2026-11-12T10:15:00.000Z',
+      verstrektAan: 'P-1',
+      reactie: {
+        verslag: 'klopt niet',
+        oplossing: 'niet opgegeven',
+        aanvraag: 'niet opgegeven',
+        tijdstip: '2026-11-13T08:30:00.000Z',
+      },
+      correctieverzoeken: [
+        {
+          id: 'CV-1',
+          tekst: 'Synthetisch: bij onderwerp a staat niet wat ik zei.',
+          ingediendOp: '2026-11-13T08:40:00.000Z',
+          status: 'verwerkt',
+          uitleg: null,
+          nieuweVersie: 2,
+        },
+      ],
+      status: 'vervangen',
+    },
+    {
+      versie: 2,
+      verstrektOp: '2026-11-14T09:00:00.000Z',
+      verstrektAan: 'P-1',
+      reactie: {
+        verslag: 'klopt',
+        oplossing: 'eens',
+        aanvraag: 'wil aanvragen',
+        tijdstip: '2026-11-15T07:45:00.000Z',
+      },
+      correctieverzoeken: [
+        {
+          id: 'CV-2',
+          tekst: 'Synthetisch: de boodschappendienst past niet bij mij.',
+          ingediendOp: '2026-11-15T08:00:00.000Z',
+          status: 'niet overgenomen',
+          uitleg: 'Synthetisch: dat is een afweging in het onderzoek, geen fout in het verslag.',
+          nieuweVersie: null,
+        },
+      ],
+      status: 'verstrekt',
+    },
+  ],
+};

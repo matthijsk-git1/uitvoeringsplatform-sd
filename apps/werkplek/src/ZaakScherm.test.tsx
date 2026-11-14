@@ -1,7 +1,8 @@
-import { fireEvent, render, screen, within } from '@testing-library/react';
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { beforeEach, describe, expect, it } from 'vitest';
 import { App } from './App';
 import { gebruikNepBff, ok } from './test/nep-bff';
+import { consulentC15 } from './voorbeelden/medewerker';
 import {
   meldingInBehandeling,
   meldingNaDeTermijn,
@@ -32,6 +33,7 @@ beforeEach(() => {
   bff.routes['GET /api/meldingen/M-5'] = ok(meldingZonderHulpvraag);
   bff.routes['GET /api/meldingen/M-7'] = ok(meldingNaDeTermijn);
   bff.routes['GET /api/meldingen/M-9'] = ok(meldingZonderEinddatum);
+  bff.routes['GET /api/ik'] = ok(consulentC15);
 });
 
 describe('een nieuwe melding', () => {
@@ -123,31 +125,78 @@ describe('een melding in behandeling', () => {
     expect(tekst.className).toContain('uitvoeringsplatform-vrije-tekst');
   });
 
-  it('de taken met soort en status, in de volgorde van de API, zonder link en zonder eigenaar', async () => {
-    await open('M-1');
-
-    const tabel = within(screen.getByRole('region', { name: 'Taken' })).getByRole('table', {
+  /** De cellen van elke rij van de tabel met taken. */
+  const takenrijen = async (): Promise<(string | null)[][]> => {
+    const tabel = await within(screen.getByRole('region', { name: 'Taken' })).findByRole('table', {
       name: 'Taken bij melding M-1',
     });
-    expect(
-      within(tabel)
-        .getAllByRole('columnheader')
-        .map((k) => k.textContent),
-    ).toEqual(['Taak', 'Status']);
-    const rijen = within(tabel).getAllByRole('row').slice(1);
-    expect(
-      rijen.map((r) =>
+    return within(tabel)
+      .getAllByRole('row')
+      .slice(1)
+      .map((r) =>
         within(r)
           .getAllByRole('cell')
           .map((c) => c.textContent),
-      ),
-    ).toEqual([
-      ['Overdracht', 'open'],
-      ['Correctieverzoek', 'afgehandeld'],
-      ['Correctieverzoek', 'open'],
+      );
+  };
+
+  it('de taken met soort, status en van wie, in de volgorde van de API; nooit het ID van de eigenaar (V4)', async () => {
+    await open('M-1');
+
+    const rijen = await takenrijen();
+    const tabel = within(screen.getByRole('table', { name: 'Taken bij melding M-1' }));
+    expect(tabel.getAllByRole('columnheader').map((k) => k.textContent)).toEqual(['Taak', 'Status', 'Van wie']);
+    expect(rijen).toEqual([
+      ['Overdracht', 'open', 'van jou'],
+      ['Correctieverzoek', 'afgehandeld', 'van een collega'],
+      ['Correctieverzoek', 'open', 'van jou'],
     ]);
-    expect(within(tabel).queryByRole('link')).toBeNull();
-    expect(screen.queryByText('C-15')).toBeNull();
+    expect(screen.queryByText(/C-15|C-22/)).toBeNull();
+  });
+
+  it('van wie: de eigenaar vergeleken met het ID uit /api/ik, één verzoek erbij, zonder auditregel', async () => {
+    await open('M-1');
+    await takenrijen();
+
+    expect(bff.verzoeken.filter((v) => v.pad.startsWith('/api/')).map((v) => v.pad)).toEqual([
+      '/api/meldingen/M-1',
+      '/api/ik',
+    ]);
+  });
+
+  it('een taak correctieverzoek is een link naar het verzoek op het verslag, met de peildatum; een overdracht niet', async () => {
+    await open('M-1', '?peildatum=2026-11-16');
+    await takenrijen();
+
+    const links = within(screen.getByRole('table', { name: 'Taken bij melding M-1' })).getAllByRole('link');
+    expect(links.map((l) => [l.textContent, l.getAttribute('href')])).toEqual([
+      ['Correctieverzoek', '/meldingen/M-1/verslag?peildatum=2026-11-16#correctieverzoek-CV-1'],
+      ['Correctieverzoek', '/meldingen/M-1/verslag?peildatum=2026-11-16#correctieverzoek-CV-2'],
+    ]);
+  });
+
+  it('een open taak bij een melding zonder toewijzing is van niemand', async () => {
+    bff.routes['GET /api/meldingen/M-1'] = ok({
+      ...meldingInBehandeling,
+      taken: [{ id: 't', soort: 'overdracht', correctieverzoek: null, status: 'open', eigenaar: null }],
+    });
+    await open('M-1');
+
+    expect(await takenrijen()).toEqual([['Overdracht', 'open', 'van niemand']]);
+  });
+
+  it('lukt /api/ik niet: van wie is onbekend, de rest van de zaak staat er', async () => {
+    bff.routes['GET /api/ik'] = () => ({ status: 500 });
+    await open('M-1');
+
+    await waitFor(async () =>
+      expect(await takenrijen()).toEqual([
+        ['Overdracht', 'open', 'onbekend'],
+        ['Correctieverzoek', 'afgehandeld', 'onbekend'],
+        ['Correctieverzoek', 'open', 'onbekend'],
+      ]),
+    );
+    expect(screen.queryByRole('alert')).toBeNull();
   });
 });
 

@@ -1,17 +1,44 @@
 import type { Page } from 'playwright';
 import { gedeeld } from '../../../apps/werkplek/src/voorbeelden/delen.ts';
 import { consulent } from '../../../apps/werkplek/src/voorbeelden/ik.ts';
-import { geenInstemming, legeOnderwerpen } from '../../../apps/werkplek/src/voorbeelden/niet-gedeeld.ts';
-import { concept, geenVerslag, verstrekt, volledig } from '../../../apps/werkplek/src/voorbeelden/verslag.ts';
+import { nietOvergenomen } from '../../../apps/werkplek/src/voorbeelden/niet-overgenomen.ts';
+import { geenInstemming, geenWijziging, legeOnderwerpen } from '../../../apps/werkplek/src/voorbeelden/niet-gedeeld.ts';
+import {
+  concept,
+  geenVerslag,
+  metOpenCorrectie,
+  naCorrecties,
+  verstrekt,
+  volledig,
+} from '../../../apps/werkplek/src/voorbeelden/verslag.ts';
+import { verwerkt } from '../../../apps/werkplek/src/voorbeelden/verwerkt.ts';
 import { nietGevonden, ok, PEILDATUM, type Scherm } from '../scherm.ts';
 
 // Het verslag van het onderzoek (W4): het concept lezen en opslaan, met de zeven onderwerpen a tot en met g en de
-// wettekst als uitleg (stap 2), en delen met de inwoner met de weigeringen (stap 3). De correcties komen later
-// (stap 4). De voorbeelden zijn die van de componenttests.
+// wettekst als uitleg (stap 2), delen met de inwoner met de weigeringen (stap 3), en na het delen de versies met de
+// reactie en de correcties, met verwerken en niet overnemen (stap 4). De voorbeelden zijn die van de componenttests.
 const PAD = '/api/meldingen/M-1/verslag';
 const adres = `/meldingen/M-1/verslag?peildatum=${PEILDATUM}`;
 const opgeslagen = `PUT ${PAD}`;
 const delen = `POST ${PAD}/verstrekken`;
+const verwerken = `POST ${PAD}/correcties/CV-2/verwerken`;
+const nietOvernemen = `POST ${PAD}/correcties/CV-2/niet-overnemen`;
+const UITLEG = 'Synthetisch: in het gesprek ging het over de winkel om de hoek, niet over de markt.';
+
+/** Verwerken in een nieuwe versie, na een aanpassing van onderwerp a. */
+async function pasAanEnVerwerk(pagina: Page): Promise<void> {
+  await pagina
+    .getByRole('textbox', { name: 'Inhoud onderwerp a' })
+    .fill('Synthetisch: de inwoner wil weer zelf boodschappen doen, ook op de markt.');
+  await pagina.getByRole('button', { name: 'Verwerken in een nieuwe versie' }).click();
+}
+
+/** Niet overnemen, met de uitleg. */
+async function nietOver(pagina: Page, uitleg: string): Promise<void> {
+  await pagina.getByRole('button', { name: 'Niet overnemen', exact: true }).click();
+  await pagina.getByRole('textbox', { name: 'Uitleg aan de inwoner' }).fill(uitleg);
+  await pagina.getByRole('button', { name: 'Niet overnemen, met deze uitleg' }).click();
+}
 
 /** De knop Delen en dan Ja, delen. */
 async function deel(pagina: Page): Promise<void> {
@@ -154,6 +181,70 @@ export const scherm: Scherm = {
       adres,
       bff: { [`GET ${PAD}`]: ok(verstrekt) },
       klaar: (pagina) => pagina.getByText(/Een nieuwe versie komt er alleen met een correctieverzoek/),
+    },
+    {
+      naam: 'met-open-correctie',
+      beschrijving:
+        'Gedeeld, met de reactie en een open correctieverzoek: het formulier weer open, verwerken of niet overnemen',
+      adres: `${adres}#correctieverzoek-CV-2`,
+      bff: { [`GET ${PAD}`]: ok(metOpenCorrectie) },
+      klaar: (pagina) => pagina.getByRole('button', { name: 'Verwerken in een nieuwe versie' }),
+    },
+    {
+      naam: 'verwerken-bevestigen',
+      beschrijving: 'Onderwerp a aangepast, verwerken: eerst de vraag, want de nieuwe versie gaat naar de inwoner',
+      adres,
+      bff: { [`GET ${PAD}`]: ok(metOpenCorrectie) },
+      handeling: pasAanEnVerwerk,
+      klaar: (pagina) => pagina.getByRole('button', { name: 'Ja, verwerken' }),
+    },
+    {
+      naam: 'correctie-verwerkt',
+      beschrijving: 'Verwerkt: versie 2 gedeeld, het verzoek verwerkt, het formulier weer op slot',
+      adres,
+      bff: { [`GET ${PAD}`]: ok(metOpenCorrectie), [verwerken]: ok(verwerkt) },
+      async handeling(pagina) {
+        await pasAanEnVerwerk(pagina);
+        await pagina.getByRole('button', { name: 'Ja, verwerken' }).click();
+      },
+      klaar: (pagina) => pagina.getByRole('status').getByText(/^Het correctieverzoek is verwerkt/),
+    },
+    {
+      naam: 'niet-verwerkt-geen-wijziging',
+      beschrijving: 'Niet verwerkt: het verslag is niet veranderd sinds de laatste versie (reden uit de API)',
+      adres,
+      bff: { [`GET ${PAD}`]: ok(metOpenCorrectie), [verwerken]: { status: 422, lichaam: geenWijziging } },
+      async handeling(pagina) {
+        await pagina.getByRole('button', { name: 'Verwerken in een nieuwe versie' }).click();
+        await pagina.getByRole('button', { name: 'Ja, verwerken' }).click();
+      },
+      klaar: (pagina) => pagina.getByRole('alert').getByText(/niet veranderd sinds de laatste versie/),
+    },
+    {
+      naam: 'niet-overnemen-uitleg-ontbreekt',
+      beschrijving: 'Niet overnemen zonder uitleg: de fout aan het veld',
+      adres,
+      bff: {
+        [`GET ${PAD}`]: ok(metOpenCorrectie),
+        [nietOvernemen]: { status: 422, lichaam: { statusCode: 422, message: 'Ongeldige invoer: uitleg ontbreekt' } },
+      },
+      handeling: (pagina) => nietOver(pagina, ''),
+      klaar: (pagina) => pagina.getByText('Schrijf een uitleg voor de inwoner, van hoogstens 2.000 tekens.'),
+    },
+    {
+      naam: 'niet-overgenomen',
+      beschrijving: 'Niet overgenomen, met de uitleg die de inwoner leest; het formulier weer op slot',
+      adres,
+      bff: { [`GET ${PAD}`]: ok(metOpenCorrectie), [nietOvernemen]: ok(nietOvergenomen) },
+      handeling: (pagina) => nietOver(pagina, UITLEG),
+      klaar: (pagina) => pagina.getByRole('status').getByText(/^Het correctieverzoek is niet overgenomen/),
+    },
+    {
+      naam: 'na-correcties',
+      beschrijving: 'Twee versies met de reactie, een verzoek verwerkt in versie 2 en een niet overgenomen',
+      adres,
+      bff: { [`GET ${PAD}`]: ok(naCorrecties) },
+      klaar: (pagina) => pagina.getByRole('table', { name: 'Versies van het verslag' }),
     },
     {
       naam: 'niet-gevonden',

@@ -1,4 +1,5 @@
 import { uniekId } from '../../drivers/context.ts';
+import { vraagCorrectieAlsTestgegeven } from '../../drivers/database/testgegevens-via-de-database.ts';
 import { PEILDATUM, type Scherm, TESTGEBRUIKERS, url } from './scherm.ts';
 
 // Het verslag van het onderzoek (W4) in de toestanden die de testgegevens kunnen klaarzetten: nog geen verslag,
@@ -7,8 +8,13 @@ import { PEILDATUM, type Scherm, TESTGEBRUIKERS, url } from './scherm.ts';
 // dus geen verslag van een andere test (LES-0011). Die melding heeft geen cliënt, dus delen wordt nooit gedeeld: de API
 // zegt "geen instemming" (`verslag-verstrekken.ts`). Gedeeld, even bezet (503) en al gedeeld toetsen de componenttests
 // (`apps/werkplek/src/VerslagScherm.test.tsx`) en het schermenboek; die schermen gebruiken dezelfde bouwstenen.
+// Een correctie afhandelen (V4) vraagt een gedeeld verslag met een correctieverzoek: dat zet de databasedriver klaar
+// als testgegeven bij een tweede eigen melding (`vraagCorrectieAlsTestgegeven`), ook in het cluster, waar de API van
+// buiten niet bereikbaar is. De cliënt heeft geen instemming met het portaal, dus verwerken zou niet lukken; de check
+// toetst verwerken met "niets veranderd" en neemt het verzoek daarna niet over, zodat er niets openblijft (LES-0011).
 
 const MELDING = 'T-verslag';
+const MET_CORRECTIE = 'T-verslag-correctie';
 
 const { naam: consulent, gemeente } = TESTGEBRUIKERS.consulent;
 
@@ -16,6 +22,12 @@ export const scherm: Scherm = {
   wie: 'consulent',
   async testgegevens(beheer) {
     await beheer.wijsMeldingToe(gemeente, MELDING, '2026-11-02', consulent);
+    await beheer.wijsMeldingToe(gemeente, MET_CORRECTIE, '2026-11-02', consulent);
+    await vraagCorrectieAlsTestgegeven(
+      gemeente,
+      uniekId(MET_CORRECTIE),
+      'Synthetisch: bij onderwerp a staat niet wat ik zei.',
+    );
   },
   toestanden: [
     {
@@ -79,6 +91,63 @@ export const scherm: Scherm = {
         await pagina
           .getByRole('alert')
           .getByText(/niet ingestemd met berichten via het portaal/)
+          .waitFor();
+      },
+    },
+    {
+      naam: 'zaak met een open taak correctieverzoek, van jou, met de link naar het verzoek',
+      async zet(pagina) {
+        await pagina.goto(url(`/meldingen/${uniekId(MET_CORRECTIE)}?peildatum=${PEILDATUM}`));
+        await pagina.getByRole('region', { name: 'Taken' }).getByRole('cell', { name: 'van jou' }).first().waitFor();
+      },
+    },
+    {
+      naam: 'verslag gedeeld, met de versies en een open correctieverzoek (het anker uit de taak)',
+      async zet(pagina) {
+        await pagina
+          .getByRole('region', { name: 'Taken' })
+          .getByRole('link', { name: 'Correctieverzoek' })
+          .first()
+          .click();
+        await pagina.getByRole('button', { name: 'Verwerken in een nieuwe versie' }).waitFor();
+        await pagina.getByRole('table', { name: 'Versies van het verslag' }).waitFor();
+      },
+    },
+    {
+      naam: 'correctie verwerken: de vraag of je het zeker weet',
+      async zet(pagina) {
+        await pagina.getByRole('button', { name: 'Verwerken in een nieuwe versie' }).click();
+        await pagina.getByRole('button', { name: 'Ja, verwerken' }).waitFor();
+      },
+    },
+    {
+      naam: 'correctie niet verwerkt: het verslag is niet veranderd',
+      async zet(pagina) {
+        await pagina.getByRole('button', { name: 'Ja, verwerken' }).click();
+        await pagina
+          .getByRole('alert')
+          .getByText(/niet veranderd sinds de laatste versie/)
+          .waitFor();
+      },
+    },
+    {
+      naam: 'correctie niet overnemen: de uitleg ontbreekt, met de fout aan het veld',
+      async zet(pagina) {
+        await pagina.getByRole('button', { name: 'Niet overnemen', exact: true }).click();
+        await pagina.getByRole('button', { name: 'Niet overnemen, met deze uitleg' }).click();
+        await pagina.getByText('Schrijf een uitleg voor de inwoner, van hoogstens 2.000 tekens.').waitFor();
+      },
+    },
+    {
+      naam: 'correctie niet overgenomen, met de uitleg; het verslag weer op slot',
+      async zet(pagina) {
+        await pagina
+          .getByRole('textbox', { name: 'Uitleg aan de inwoner' })
+          .fill('Synthetisch: in het gesprek ging het over de winkel om de hoek.');
+        await pagina.getByRole('button', { name: 'Niet overnemen, met deze uitleg' }).click();
+        await pagina
+          .getByRole('status')
+          .getByText(/^Het correctieverzoek is niet overgenomen/)
           .waitFor();
       },
     },

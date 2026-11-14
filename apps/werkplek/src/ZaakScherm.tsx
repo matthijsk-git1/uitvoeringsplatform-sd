@@ -7,10 +7,12 @@ import { Kaart } from '@uitvoeringsplatform/design-system/kaart';
 // Een mededeling, zoals een fout of een bevestiging; niet te verwarren met een Wmo-melding.
 import { Melding as Mededeling } from '@uitvoeringsplatform/design-system/melding';
 import { Tabel } from '@uitvoeringsplatform/design-system/tabel';
-import { useCallback, useEffect, useState } from 'react';
+import { type ReactNode, useCallback, useEffect, useRef, useState } from 'react';
 import { metPeildatum } from './adres';
+import { correctieverzoekAnker } from './anker';
 import { BffFout } from './bff/basis';
-import { haalMelding, type Melding } from './bff/melding';
+import { haalMedewerker } from './bff/medewerker';
+import { haalMelding, type Melding, type Taak } from './bff/melding';
 import { datum, onderzoek, taaksoort } from './opmaak';
 import { pakOpMetMelding } from './oppakken';
 import { Termijn } from './Termijn';
@@ -19,9 +21,15 @@ import { Termijn } from './Termijn';
 // verzoek, `GET /api/meldingen/:id`, dus één auditregel per keer openen; het verslag vraagt dit scherm niet op
 // (plan-werkplek-zaak-en-verslag.md). Het scherm rekent niets uit: alles komt uit de API. Niets van andere
 // meldingen, ook niet van dezelfde inwoner (R-011).
+// Van wie een taak is (V4): de API geeft de eigenaar als intern ID (ADR-0029); de zaak vergelijkt dat met het ID uit
+// `GET /api/ik` en toont "van jou" of "van een collega", nooit het ID zelf ([P] in het plan, open punt "Van jou" bij een
+// taak). `/api/ik` schrijft geen auditregel, en de zaak vraagt het alleen als er taken zijn.
 
 type Stand =
   { soort: 'laden' } | { soort: 'gevonden'; melding: Melding } | { soort: 'niet gevonden' } | { soort: 'fout' };
+
+/** Wie je bent volgens de API: het ID, of onbekend als `/api/ik` niet lukte; undefined zolang het niet bekend is. */
+type Ik = { id: string } | 'onbekend' | undefined;
 
 /** De API beslist of je de melding mag zien; niet toegewezen is hetzelfde als niet gevonden. */
 export function ZaakScherm({
@@ -37,11 +45,23 @@ export function ZaakScherm({
   const [stand, zetStand] = useState<Stand>({ soort: 'laden' });
   const [bericht, zetBericht] = useState('');
   const [bezig, zetBezig] = useState(false);
+  const [ik, zetIk] = useState<Ik>(undefined);
+  /** Of `/api/ik` al is gevraagd: één keer per scherm, ook als de melding opnieuw wordt opgehaald. */
+  const ikGevraagd = useRef(false);
 
   const laad = useCallback(async () => {
     try {
       const gevonden = await haalMelding(id, peildatum);
       zetStand(gevonden ? { soort: 'gevonden', melding: gevonden } : { soort: 'niet gevonden' });
+      if (gevonden && gevonden.taken.length > 0 && !ikGevraagd.current) {
+        ikGevraagd.current = true;
+        zetIk(
+          await haalMedewerker().then(
+            ({ id: mijnId }) => ({ id: mijnId }),
+            () => 'onbekend' as const,
+          ),
+        );
+      }
     } catch (fout) {
       zetStand(fout instanceof BffFout && fout.status === 404 ? { soort: 'niet gevonden' } : { soort: 'fout' });
     }
@@ -76,7 +96,9 @@ export function ZaakScherm({
           De melding kon niet worden opgehaald. Vernieuw de pagina om het opnieuw te proberen.
         </Mededeling>
       )}
-      {stand.soort === 'gevonden' && <Zaak melding={stand.melding} bezig={bezig} onOppakken={() => void oppakken()} />}
+      {stand.soort === 'gevonden' && (
+        <Zaak melding={stand.melding} peildatum={peildatum} ik={ik} bezig={bezig} onOppakken={() => void oppakken()} />
+      )}
       {/* Het verslag (W4): een eigen scherm met een eigen raadpleging; de zaak vraagt het niet op. */}
       {stand.soort === 'gevonden' && (
         <Kaart titel="Verslag">
@@ -92,7 +114,19 @@ export function ZaakScherm({
   );
 }
 
-function Zaak({ melding: m, bezig, onOppakken }: { melding: Melding; bezig: boolean; onOppakken: () => void }) {
+function Zaak({
+  melding: m,
+  peildatum,
+  ik,
+  bezig,
+  onOppakken,
+}: {
+  melding: Melding;
+  peildatum: string | undefined;
+  ik: Ik;
+  bezig: boolean;
+  onOppakken: () => void;
+}) {
   return (
     <>
       <dl className="uitvoeringsplatform-gegevens">
@@ -133,17 +167,39 @@ function Zaak({ melding: m, bezig, onOppakken }: { melding: Melding; bezig: bool
       <Kaart titel="Taken">
         {m.taken.length === 0 ? (
           <Paragraph>Er zijn geen taken bij deze melding.</Paragraph>
+        ) : ik === undefined ? (
+          <Paragraph>Bezig met laden…</Paragraph>
         ) : (
           <Tabel
             bijschrift={`Taken bij melding ${m.id}`}
             bijschriftVerborgen
-            kolommen={[{ kop: 'Taak' }, { kop: 'Status' }]}
-            rijen={m.taken.map((t) => ({ sleutel: t.id, cellen: [taaksoort[t.soort], t.status] }))}
+            kolommen={[{ kop: 'Taak' }, { kop: 'Status' }, { kop: 'Van wie' }]}
+            rijen={m.taken.map((t) => ({
+              sleutel: t.id,
+              cellen: [taakMetLink(m.id, t, peildatum), t.status, vanWie(t.eigenaar, ik)],
+            }))}
           />
         )}
       </Kaart>
     </>
   );
+}
+
+/**
+ * De soort van de taak; bij een correctieverzoek een link naar dat verzoek op het verslagscherm (V4), ook als de taak
+ * is afgehandeld: daar staat dan hoe.
+ */
+function taakMetLink(melding: string, taak: Taak, peildatum: string | undefined): ReactNode {
+  if (taak.soort !== 'correctieverzoek' || taak.correctieverzoek === null) return taaksoort[taak.soort];
+  const adres = metPeildatum(`/meldingen/${encodeURIComponent(melding)}/verslag`, peildatum);
+  return <Link href={`${adres}#${correctieverzoekAnker(taak.correctieverzoek)}`}>{taaksoort[taak.soort]}</Link>;
+}
+
+/** Van wie de taak is, in woorden; nooit het ID. */
+function vanWie(eigenaar: string | null, ik: Exclude<Ik, undefined>): string {
+  if (eigenaar === null) return 'van niemand';
+  if (ik === 'onbekend') return 'onbekend';
+  return eigenaar === ik.id ? 'van jou' : 'van een collega';
 }
 
 /**

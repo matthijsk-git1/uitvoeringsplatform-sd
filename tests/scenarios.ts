@@ -68,31 +68,24 @@ export const UITGESTELD: Readonly<Record<string, string>> = {};
 // (plan-werkplek-herverdelen-en-overdragen.md, "De scenario's naar de browser"); die reden keurt Matthijs goed.
 const HERVERDELEN_NIET_AANGEBODEN =
   'het scherm biedt deze poging niet aan; de weigering van de API toetst alleen de API-run (T2)';
-// Het eerste scenario herverdeelt via het scherm, maar de stap daarna leest de taak van de overdracht met "van mij":
-// `takenBij` in de browserdriver en "van jou" op de zaak komen met stap 4 van het verslag (V4,
-// plan-werkplek-zaak-en-verslag.md).
-const TAAK_NOG_NIET_IN_DE_BROWSER =
-  'de werkplek toont nog niet van wie een taak is; takenBij in de browser komt met V4 (plan zaak en verslag, stap 4)';
 const TEAMLEIDER_ZONDER_OPPAKKEN =
   'de teamwerkvoorraad biedt de teamleider geen oppakken; de weigering van de API toetst alleen de API-run (T1)';
-// Sinds V3 kan de werkplek het verslag invullen en delen, en leest de portaal-driver het verslag: scenario 1 tot en met
-// 4 lopen ook via de browser. Een correctie afhandelen en vragen komt met stap 4 (plan-werkplek-zaak-en-verslag.md).
-const VERSLAG_ZONDER_SCHERM =
-  'de werkplek heeft nog geen scherm voor het afhandelen van een correctie (R-017; plan stap 4)';
+// Daan komt in de werkplek niet bij een knop om af te handelen: het verslagscherm geeft hem "niet gevonden", en dat
+// schrijft `raadplegen geweigerd`, niet de `corrigeren geweigerd` die de stap eist. Besluit 3 in
+// plan-werkplek-zaak-en-verslag.md; de reden keurt Matthijs goed.
+const CORRECTIE_VAN_EEN_COLLEGA =
+  'het scherm biedt een collega geen knop om af te handelen; de weigering van de API zelf toetst alleen de API-run (besluit 3)';
 
 export const ALLEEN_VIA_DE_API: Readonly<Record<string, string>> = {
   // teamwerkvoorraad.feature. De andere elf, en het scenario over Vlietdorp in melden-in-het-portaal.feature, lopen
   // ook via de browser: het scherm teamwerkvoorraad en het adres van de zaak (T1; plan van aanpak, keuze 6).
   'Een teamleider kan een melding niet oppakken': TEAMLEIDER_ZONDER_OPPAKKEN,
-  // verslag-en-correctie.feature. De vier over verstrekken en lezen lopen ook via de browser (V3).
-  'Een correctieverzoek wordt een taak voor de consulent': VERSLAG_ZONDER_SCHERM,
-  'De consulent past het verslag aan en de inwoner ziet de nieuwe versie': VERSLAG_ZONDER_SCHERM,
-  'De consulent neemt de correctie niet over en de inwoner leest waarom': VERSLAG_ZONDER_SCHERM,
-  'Een correctieverzoek wordt maar één keer afgehandeld': VERSLAG_ZONDER_SCHERM,
-  'Een andere consulent kan een correctie op een melding van een collega niet afhandelen': VERSLAG_ZONDER_SCHERM,
-  // herverdelen.feature. "Herverdelen zonder reden kan niet" en 'Met de reden "anders" is een toelichting nodig'
-  // lopen ook via de browser: het scherm toetst de reden niet zelf (T2, beslispunt D).
-  'Een teamleider herverdeelt een melding met een reden': TAAK_NOG_NIET_IN_DE_BROWSER,
+  // verslag-en-correctie.feature. De andere acht lopen ook via de browser: verstrekken en lezen sinds V3, een correctie
+  // vragen, de taak en het afhandelen sinds V4 (plan-werkplek-zaak-en-verslag.md, stap 3 en 4).
+  'Een andere consulent kan een correctie op een melding van een collega niet afhandelen': CORRECTIE_VAN_EEN_COLLEGA,
+  // herverdelen.feature. "Een teamleider herverdeelt een melding met een reden", "Herverdelen zonder reden kan niet" en
+  // 'Met de reden "anders" is een toelichting nodig' lopen ook via de browser: het scherm toetst de reden niet zelf (T2,
+  // beslispunt D), en de taak van de overdracht leest de nieuwe consulent op de zaak, met "van jou" (V4).
   // De keuzelijst biedt alleen de consulenten van het team van de melding.
   'Herverdelen naar een consulent buiten het team kan niet': HERVERDELEN_NIET_AANGEBODEN,
   // De teamwerkvoorraad toont geen melding van een ander team.

@@ -243,8 +243,9 @@ Waar stap 4 afwijkt van dit plan of een open punt invult, met de reden. Labels z
   (`vraagCorrectieAlsTestgegeven`), omdat de API in het cluster van buiten niet bereikbaar is. Verwerken met een
   gelukte nieuwe versie toetsen de componenttests en het schermenboek: de cliënt van dat testgegeven heeft geen
   instemming met het portaal.
-- [A] **Nog open uit stap 2** (review #247, K4): een vol verslag door de browser achter het echte nginx, in de job
-  `cluster`. Dat het niet getoetst is, staat als [A] bij D2 in het dreigingsmodel.
+- **Nog open uit stap 2** (review #247, K4; review #251, K3): een vol verslag door de browser achter het echte nginx,
+  in de job `cluster`. [F] niet getoetst (open, stap 2); [A] het past (941.664 bytes is minder dan de 1 MB van nginx).
+  Zo staat het ook bij D2 in het dreigingsmodel.
 
 ## Zelf zien (na stap 4, ongeveer tien minuten)
 

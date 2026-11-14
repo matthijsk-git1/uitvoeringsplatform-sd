@@ -76,7 +76,8 @@ de use cases op 2026-11-14 (`apps/werkplek/src/Doelbalk.tsx`). Niets toetst dat 
 
 - **De vijf alleen via de API** (`tests/scenarios.ts`). Vier redenen staan met hun tekst in een besloten plan; alleen
   de tekst van `CORRECTIE_VAN_EEN_COLLEGA` wacht nog op akkoord (besluit 3 legt vast dat scenario 9 alleen via de API
-  blijft, "met een nieuwe reden"; gevraagd in #251).
+  blijft, "met een nieuwe reden"; gevraagd in #251). Bijgewerkt 2026-11-14 (avond): ook die tekst is besloten; alle
+  vijf redenen zijn nu besloten ("Besluiten Matthijs", punt 1).
 
   | Scenario | Reden | Stand |
   | --- | --- | --- |
@@ -104,8 +105,6 @@ de use cases op 2026-11-14 (`apps/werkplek/src/Doelbalk.tsx`). Niets toetst dat 
   het verplaatsen naar `tests/specificaties/`.
 - **Een vol verslag door de browser achter het echte nginx** (stap 2): [F] niet getoetst; [A] het past (941.664 bytes
   is minder dan de 1 MB van nginx). Zo staat het ook bij D2 in het dreigingsmodel `verslag.md` (kandidaat-issue 5).
-- **De rode run op een tijdelijke mutatie voor V3** (stap 3 van het plan): niet gedaan; ligt bij Matthijs (M1 uit de
-  review van #247). Bijgewerkt 2026-11-14 (avond): draft-PR #253, de uitkomst volgt.
 - **De kopregels** van `verslag-en-correctie.feature` en `herverdelen.feature` zeggen nog "Eerst alleen via de API"
   (nagekeken op `a98437c`; het pad is alleen-lezen voor Claude Code).
 - [Q] **V11: officiële test-BSN's** (al open sinds 2026-10-24: `regels.md`, `besluiten-golden-cases-personen.md`,
@@ -135,11 +134,20 @@ Matthijs, 2026-11-14: "Alles akkoord en doen". Wat dat betekent, en waar het nu 
    en met 7 van het contactmoment alleen via de API te draaien. Het verplaatsen naar `tests/specificaties/` kan
    Claude Code niet (het pad is alleen-lezen); dat doet Matthijs. Daarna D2 en C2.
 6. **Een concept-specificatie voor overdragen:** "doen". Ze staat in
-   `docs/ontwerp/concept-specificaties/overdragen.feature` (8 scenario's, drie daarvan alleen via de API [P]).
+   `docs/ontwerp/concept-specificaties/overdragen.feature` (9 scenario's, drie daarvan alleen via de API [P]).
 7. **De 23 kandidaat-issues** zijn aangemaakt als #254 tot en met #276 (het nummer staat bij elk punt hieronder).
    Daarnaast #277: de hook reageert ook op shellcommando's met "golden-cases" in een bestandsnaam buiten de beschermde
    map.
-8. **De rode run op de mutatie van V3:** draft-PR #253 ("NIET MERGEN"); de uitkomst volgt.
+8. **De rode run op de mutatie van V3:** gedaan in draft-PR #253 ("NIET MERGEN"), gesloten zonder merge. [F] De
+   uitkomst (run 43643303576 op `c8a8497`, de reactie op #253): de mutatie wordt gevangen.
+   - `controles` was rood: de componenttests van `VerslagScherm` faalden.
+   - `omgeving`: via de API alle 48 scenario's groen; via de browser gaf "Het verslag van het onderzoek" 8 broken van
+     8, en de andere features waren groen (herverdelen 3 van 3, melden 10 van 10, teamwerkvoorraad 17 van 17,
+     werkvoorraad 5 van 5).
+   - De axe-run van de werkplek faalde in `35-verslag.ts`.
+
+   Daarmee is het afrondcriterium van stap 3 gehaald (M1 uit de review van #247); het staat niet meer onder "Wat open
+   is". Vastgelegd bij stap 3 in een aanvulling op `plan-werkplek-zaak-en-verslag.md`.
 
 ## Wat op Matthijs wacht
 
@@ -153,6 +161,7 @@ Bijgewerkt 2026-11-14 (avond). Wat hierboven besloten is, staat niet meer in dez
 4. **De concept-specificatie voor overdragen** nalezen en goedkeuren (punt 6 hierboven), met haar eigen [Q]'s. Eén
    ervan [F]: de teams van de testgegevens hebben een spatie in het ID, en zo'n team kan de API niet overdragen
    (#264).
+5. **Mergen:** #278, deze PR.
 
 ## Nieuwe [Q]'s
 
@@ -174,7 +183,9 @@ Bijgewerkt 2026-11-14 (avond). Wat hierboven besloten is, staat niet meer in dez
 - [Q] **Eén doel in de doelbalk bij een scherm dat er twee gebruikt:** de teamwerkvoorraad schrijft
   `termijnen bewaken` en `werk verdelen`; de balk noemt het tweede alleen in de zin over de audit [A].
 - [Q] **Werk overdragen van een consulent die het team verliet:** de API kan het (`van` hoeft geen lid te zijn), het
-  scherm biedt het niet; nu per melding met herverdelen.
+  scherm biedt het niet; nu per melding met herverdelen. Bijgewerkt 2026-11-14 (avond): besloten voor het scherm
+  ("Besluiten Matthijs", punt 2: "Van" biedt alleen de huidige consulenten van het team). Niet voorgelegd, en dus
+  nog open: of de API `van` aan het team moet toetsen.
 - [Q] **Een contactmoment later registreren:** er is geen route die een contactmoment teruggeeft (CM2). Vraagt een
   eigen plan.
 - [Q] **Golden cases ontbreken** bij de scenario's in de concept-specificatie van documenten: elk van de acht heeft

@@ -1,0 +1,18 @@
+/* Kaart (Kaart.tsx). */
+.uitvoeringsplatform-kaart {
+  border: 1px solid var(--uitvoeringsplatform-color-rand);
+  border-radius: 4px;
+  padding: 1rem 1.25rem;
+  margin-block-end: 1rem;
+}
+
+.uitvoeringsplatform-kaart__kop {
+  margin: 0 0 0.75rem;
+  font-size: var(--uitvoeringsplatform-kaart-kop-font-size);
+  line-height: 1.3;
+}
+
+/* De ruimte onder de kaart komt van de kaart, niet van wat erin staat. */
+.uitvoeringsplatform-kaart > :last-child {
+  margin-block-end: 0;
+}

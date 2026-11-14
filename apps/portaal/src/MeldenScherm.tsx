@@ -1,5 +1,6 @@
 import { Button } from '@nl-design-system-candidate/button-react';
 import '@nl-design-system-candidate/button-css/button.css';
+import { Veld } from '@uitvoeringsplatform/design-system/veld';
 import { Heading } from '@nl-design-system-candidate/heading-react/css';
 import { Link } from '@nl-design-system-candidate/link-react/css';
 import { Paragraph } from '@nl-design-system-candidate/paragraph-react/css';
@@ -119,26 +120,22 @@ export function MeldenScherm() {
 
       {stap === 'hulpvraag' && (
         <>
-          <div className="uitvoeringsplatform-veld">
-            <label htmlFor="hulpvraag">Waar heeft u hulp bij nodig?</label>
-            <p id="hulpvraag-uitleg" className="uitvoeringsplatform-veld__uitleg">
-              Beschrijf in uw eigen woorden wat er speelt. Proof of concept: gebruik alleen verzonnen gegevens.
-            </p>
-            {invoerfout && (
-              <p id="hulpvraag-fout" className="uitvoeringsplatform-veld__fout">
-                {invoerfout}
-              </p>
+          <Veld
+            id="hulpvraag"
+            label="Waar heeft u hulp bij nodig?"
+            uitleg="Beschrijf in uw eigen woorden wat er speelt. Proof of concept: gebruik alleen verzonnen gegevens."
+            fout={invoerfout}
+          >
+            {(koppeling) => (
+              <textarea
+                ref={veld}
+                rows={6}
+                value={hulpvraag}
+                {...koppeling}
+                onChange={(e) => zetHulpvraag(e.target.value)}
+              />
             )}
-            <textarea
-              ref={veld}
-              id="hulpvraag"
-              rows={6}
-              value={hulpvraag}
-              aria-describedby={invoerfout ? 'hulpvraag-uitleg hulpvraag-fout' : 'hulpvraag-uitleg'}
-              aria-invalid={invoerfout ? true : undefined}
-              onChange={(e) => zetHulpvraag(e.target.value)}
-            />
-          </div>
+          </Veld>
           <div className="uitvoeringsplatform-knoppen">
             <Button purpose="secondary" onClick={() => zetStap('gegevens')}>
               Vorige stap
@@ -162,21 +159,23 @@ export function MeldenScherm() {
             </Button>
           </Paragraph>
           <Heading level={2}>Berichten van de gemeente</Heading>
-          <div className="uitvoeringsplatform-veld">
-            <p id="instemming-uitleg" className="uitvoeringsplatform-veld__uitleg">
-              De gemeente mag u alleen via dit portaal berichten sturen als u dat zelf aangeeft, zoals het verslag van
-              het onderzoek. Kruist u niets aan, dan kan de gemeente het verslag nog niet via het portaal met u delen.
-            </p>
-            <label>
-              <input
-                type="checkbox"
-                checked={instemming}
-                aria-describedby="instemming-uitleg"
-                onChange={(e) => zetInstemming(e.target.checked)}
-              />{' '}
-              Ik ontvang berichten van de gemeente via dit portaal
-            </label>
-          </div>
+          <Veld
+            id="instemming"
+            uitleg="De gemeente mag u alleen via dit portaal berichten sturen als u dat zelf aangeeft, zoals het verslag van het onderzoek. Kruist u niets aan, dan kan de gemeente het verslag nog niet via het portaal met u delen."
+          >
+            {/* Het keuzevakje binnen zijn eigen label; geen ID nodig. */}
+            {({ 'aria-describedby': beschrijving }) => (
+              <label>
+                <input
+                  type="checkbox"
+                  checked={instemming}
+                  aria-describedby={beschrijving}
+                  onChange={(e) => zetInstemming(e.target.checked)}
+                />{' '}
+                Ik ontvang berichten van de gemeente via dit portaal
+              </label>
+            )}
+          </Veld>
           {verzendfout && (
             <Paragraph role="alert">Uw melding kon niet worden verstuurd. Probeer het opnieuw.</Paragraph>
           )}

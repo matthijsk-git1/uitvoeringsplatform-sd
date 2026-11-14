@@ -33,6 +33,7 @@ interface Schema {
     toegewezen_aan: string | null;
     team: string;
     status: ColumnType<string, string | undefined, string>;
+    hulpvraag: ColumnType<string | null, string | null | undefined, string | null>;
   };
   audit: { actor: string; actortype: string; handeling: string; object_id: string; doel: string; tijdstip: Date };
   verdeelregel: { id: string; versie: number; team: string; soort: string };
@@ -202,6 +203,24 @@ export async function deelDocumentAlsTestgegeven(gemeente: string, melding: stri
     .insertInto('documentvrijgave')
     .values({ document: id, vrijgegeven_door: 'testgegevens', tijdstip: '2026-10-30T10:00:00.000Z' })
     .execute();
+}
+
+/**
+ * Een hulpvraag bij een melding uit `wijsMeldingToe`, als synthetisch testgegeven voor de toegankelijkheidscheck
+ * van de werkplek (de zaak, W2): zo'n melding heeft er geen. Als beheerrol: de app-rol mag van een melding alleen
+ * de status en de toewijzing wijzigen (migratie 0007). Zonder auditregel, net als de andere testgegevens.
+ */
+export async function legHulpvraagVastAlsTestgegeven(
+  gemeente: string,
+  melding: string,
+  hulpvraag: string,
+): Promise<void> {
+  const gewijzigd = await alsBeheerder(gemeentecode(gemeente))
+    .updateTable('melding')
+    .set({ hulpvraag })
+    .where('id', '=', uniekId(melding))
+    .executeTakeFirst();
+  if (gewijzigd.numUpdatedRows !== 1n) throw new Error(`${melding} bestaat niet in ${gemeente}`);
 }
 
 const medewerkerId = (medewerker: string): Promise<string> =>

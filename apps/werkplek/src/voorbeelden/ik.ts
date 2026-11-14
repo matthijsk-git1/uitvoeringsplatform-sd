@@ -9,3 +9,6 @@ export const schema = ikSchema;
 export const consulent: Ik = { gemeente: 'vlietdorp', rollen: ['consulent'] };
 
 export const teamleider: Ik = { gemeente: 'vlietdorp', rollen: ['teamleider'] };
+
+/** Een medewerker zonder rol voor de werkplek; de API weigert dan elke melding. */
+export const zonderRol: Ik = { gemeente: 'vlietdorp', rollen: [] };

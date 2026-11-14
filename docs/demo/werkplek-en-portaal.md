@@ -25,7 +25,8 @@ gegevens van echte mensen.
    Waarom twee: [F] uitloggen in de werkplek en het portaal beëindigt ook de sessie bij Keycloak (`uitlogUrl` in
    `apps/bff/src/auth/oidc-aanbieder.ts`), dus in browser A kun je wisselen tussen Tara en Fatima. [A] Werkplek en
    portaal van één gemeente delen de realm in Keycloak; in één browser logt de werkplek dan in als Sam, en die weigert
-   een inwoner (terug naar het startscherm met "geen medewerker").
+   een inwoner (terug naar het startscherm met "Met dit account kun je niet inloggen in de werkplek. De werkplek is
+   voor medewerkers.").
 3. Mailpit staat op `http://127.0.0.1:8025` (de mail van de kennisgever, die niets naar buiten stuurt; ADR-0031).
 
 **Wie is wie in Vlietdorp** (realm `vlietdorp` en `scripts/lokaal.sh`):
@@ -49,17 +50,14 @@ komt ze bij het team te liggen, aan niemand toegewezen (R-009, C-R01). Dat is he
 ### 1. Sam meldt zich (portaal, browser B)
 
 1. Kies Vlietdorp en log in als `sam`.
-2. Optioneel, voor de mail: **Berichten van de gemeente**, vul bij de kennisgeving een verzonnen e-mailadres in en
-   sla op. Doe dat vóór het melden: [F] een bericht zonder adres wordt afgesloten als "niet verstuurd" en krijgt later
-   geen mail meer (`afgerond` en `aanDeBeurt` in `apps/api/src/wmo-melding/domain/kennisgeving.ts`).
-3. **Een nieuwe melding doen.** Stap 1 toont de gegevens uit de gesimuleerde BRP, stap 2 de hulpvraag, stap 3
+2. **Een nieuwe melding doen.** Stap 1 toont de gegevens uit de gesimuleerde BRP, stap 2 de hulpvraag, stap 3
    nakijken. Vink aan: **Ik ontvang berichten van de gemeente via dit portaal**. Zonder die instemming kan Fatima het
    verslag straks niet delen (Awb 2:8, R-014). [F] De instemming geldt daarna voor Sam, ook bij een volgende melding,
    en kan niet terug (`instemming_portaal`, migratie 0011).
-4. **Melding versturen.** De ontvangstbevestiging noemt de meldingsdatum, de uiterste datum van het onderzoek, tot
-   wanneer een persoonlijk plan kan en de cliëntondersteuning (R-008). Met de instemming staat ze ook bij de berichten
-   (R-021); met een adres staat binnen ongeveer tien seconden een mail in Mailpit (de kennisgever loopt in `pnpm
-   lokaal` elke 10 seconden).
+3. **Melding versturen.** De ontvangstbevestiging noemt de meldingsdatum, de uiterste datum van het onderzoek, tot
+   wanneer een persoonlijk plan kan en de cliëntondersteuning (R-008). Met de instemming staat ze ook bij **Berichten
+   van de gemeente** (R-021). Een mail in Mailpit komt er bij deze eerste melding niet: zie "De mail van de
+   kennisgever" onderaan.
 
 ### 2. Tara wijst de melding toe (werkplek, browser A)
 
@@ -90,7 +88,8 @@ komt ze bij het team te liggen, aan niemand toegewezen (R-009, C-R01). Dat is he
 
 ### 4. Sam leest het verslag en vraagt een correctie (portaal, browser B)
 
-1. **Mijn zaken**, de melding van vandaag, **Verslag**: de zeven onderwerpen, versie 1 en de dag van delen.
+1. **Mijn zaken**, **Melding van** (de datum van vandaag), **Bekijk het verslag van het onderzoek**: de zeven
+   onderwerpen, versie 1 en de dag van delen.
 2. Optioneel: **Uw reactie** (R-015), en **Reactie versturen**.
 3. Onder **Klopt er iets niet?**: typ wat er anders moet en kies **Correctie vragen**. Het verzoek staat open in de
    lijst.
@@ -120,7 +119,8 @@ Daarmee is het verhaal rond: melding, toewijzen, oppakken, verslag, delen, corre
 1. Fatima, op de zaak van Sam: **Naar de documenten bij melding …**. De doelbalk zegt dat elk document in de lijst
    als raadpleging telt.
 2. Kies een eigen bestand (PDF, JPEG of PNG, hoogstens 5 MB, zonder echte gegevens), de soort, de herkomst en de
-   **Omschrijving van het document**, en **Document toevoegen**. In de lijst: "zichtbaar voor de inwoner: nee".
+   **Omschrijving van het document**, en **Document toevoegen**. In de lijst staat in de kolom "Ziet de inwoner
+   het?": nee.
 3. **Vrijgeven**, dan **Ja, vrijgeven**. Dat kan niet terug (R-018, DOC2).
 4. Sam, op de melding in het portaal: het document staat onder **Documenten** en is op te halen (als bijlage, DOC5).
 5. Sam, op dezelfde pagina: **Persoonlijk plan**, kies een eigen bestand en **Plan versturen** (R-020). Fatima
@@ -133,8 +133,9 @@ Daarmee is het verhaal rond: melding, toewijzen, oppakken, verslag, delen, corre
    termijn en komt niet in de werkvoorraad (R-019).
 2. Anoniem: kanaal **Telefoon**, onderwerp **Algemene voorziening**, BSN leeg, **Contactmoment vastleggen**. Vastgelegd,
    zonder knop om te registreren: de inwoner meldt dan zelf.
-3. Onbekend: BSN `999999999` (een nummer dat de gesimuleerde BRP niet kent; zo ook in de tests). Niet vastgelegd,
-   met een vaste zin zonder het BSN; het veld is leeg (CM5, CM10).
+3. Onbekend: BSN `999999999`, een nummer dat Vlietdorp niet kent (zo ook in de tests). [F] De API toetst de personen
+   van de gemeente, niet de BRP (`ContactmomentVastleggen`): ook een BSN dat de BRP wel kent, wordt geweigerd zolang
+   de gemeente de persoon niet kent. Niet vastgelegd, met een vaste zin zonder het BSN; het veld is leeg (CM5, CM10).
 4. Bij Sam: BSN `111111111`. Dat kan nu, omdat Vlietdorp Sam kent sinds de melding van stap 1 (R-019: alleen een
    persoon die de gemeente al kent). Vastgelegd "aan een inwoner die de gemeente kent", zonder te zeggen wie.
 5. **Registreren als melding**: het nummer, de meldingsdatum (de dag van het contactmoment) en de zin dat de
@@ -156,6 +157,34 @@ Doe dit na het verhaal hierboven: het verplaatst meldingen.
 5. In de teamwerkvoorraad staan de twee meldingen nu bij Fatima. Als Fatima: beide in de werkvoorraad, met een taak
    Overdracht "van jou".
 
+### De mail van de kennisgever (portaal en Mailpit)
+
+Doe dit na het verhaal: het maakt een tweede melding van Sam.
+
+- [F] **Bij de eerste melding komt er geen mail.** Een inwoner kan een e-mailadres pas opgeven als hij een persoon is
+  in de gemeente; dat wordt Sam pas met de eerste melding. Daarvoor geven het lezen en instellen van de voorkeur 404
+  (`apps/api/src/wmo-melding/application/berichten.ts`), en op **Berichten van de gemeente** staat onder **E-mail als
+  er een bericht klaarstaat** dat de voorkeur niet kon worden opgehaald.
+- [F] **Een later adres helpt niet voor dat eerste bericht.** Zonder adres sluit de kennisgever de ontvangstbevestiging
+  af als "niet verstuurd" (reden `geen adres`), en een afgesloten bericht komt niet meer aan de beurt (`besluit`,
+  `afgerond` en `aanDeBeurt` in `apps/api/src/wmo-melding/domain/kennisgeving.ts`).
+
+Zo zie je de mail wel:
+
+1. Sam, na de melding van stap 1: **Berichten van de gemeente**, onder **E-mail als er een bericht klaarstaat** een
+   verzonnen e-mailadres, en opslaan.
+2. Sam doet een tweede melding (**Een nieuwe melding doen**). [F] De instemming van stap 1 geldt nog
+   (`heeftInstemming` in `melding-indienen.ts`), dus de ontvangstbevestiging komt weer bij de berichten, nu met een
+   adres.
+3. Binnen een ronde van de kennisgever (10 seconden in `pnpm lokaal`) staat de kennisgeving in Mailpit
+   (`http://127.0.0.1:8025`). De mail noemt niets over de zaak (ADR-0031).
+
+De tweede melding komt, net als de eerste, aan niemand toegewezen in de teamwerkvoorraad van Tara.
+
+Op een database waarin Sam al eerder meldde (een volume van een vorige `pnpm lokaal`), kan het adres al vóór stap 1;
+dan komt de mail bij de eerste melding van de demo. [Q] Dat een inwoner vóór de eerste melding geen adres kan opgeven,
+staat in de stand.
+
 ## Wat dit laat zien, en wat niet
 
 - **Elk scherm van de werkplek** komt voorbij: startscherm, werkvoorraad, zaak, verslag, documenten,
@@ -172,8 +201,9 @@ Doe dit na het verhaal hierboven: het verplaatst meldingen.
   - een teamleider die ook consulent is: geen testgebruiker heeft beide rollen (de schermen in
     `docs/ontwerp/schermen/werkplek/teamwerkvoorraad--beide-rollen*.png`);
   - verdelen op caseload: dat gebeurt in Heuvelstad, met `lotte`, `iris` en `hanna`. Een melding van Lotte komt
-    meteen bij Iris; de rest van het verhaal loopt daar hetzelfde, behalve werk overdragen (het standaardteam van
-    Heuvelstad heeft één consulent);
+    meteen bij Iris. Het standaardteam van Heuvelstad heeft alleen Iris als consulent, dus daar kan stap 2 niet (er
+    is niets toe te wijzen, en herverdelen naar Iris weigert de API met 422 omdat zij de melding al heeft) en werk
+    overdragen ook niet. Vanaf stap 3 loopt het verhaal daar hetzelfde, met `iris` en `lotte`;
   - een collega die een correctie probeert af te handelen: de werkplek biedt Daan geen knop, alleen "niet gevonden"
     (scenario 9, alleen via de API).
 
@@ -183,3 +213,6 @@ Doe dit na het verhaal hierboven: het verplaatst meldingen.
   code en de schermen; de kernhandelingen zijn ook groen in de specificaties via de browser (43 scenario's, job
   `omgeving` en `cluster` op #251).
 - Hoe snel de mail in Mailpit staat, hangt af van de ronde van de kennisgever (10 seconden in `pnpm lokaal`).
+- De mail van de kennisgever: eerst stond hier dat je het adres vóór het melden instelt. Dat kan niet bij een verse
+  database (review #252, M1); de volgorde hieronder is nagelezen in `berichten.ts`, `melding-indienen.ts` en
+  `kennisgeving.ts`, niet uitgeprobeerd.

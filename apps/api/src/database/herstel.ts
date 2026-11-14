@@ -67,10 +67,10 @@ export function maakSqlKlaar(invoer: string): string {
   return zonder.join('\n');
 }
 
-// Een vingerafdruk van het schema public: eigenaar, grants en commentaar van het schema, en van elke relatie,
+// Het schema public als regels: eigenaar, grants en commentaar van het schema, en van elke relatie,
 // kolom, constraint, index, trigger, functie, view, sequence en policy. Kolommen op volgorde, zonder attnum (een
 // weggegooide kolom laat een gat dat een teruggezette tabel niet heeft). Grants gesorteerd.
-const VINGERAFDRUK = sql<{ vingerafdruk: string }>`
+const SCHEMA = sql<{ regel: string }>`
   with regels(regel) as (
     select 'schema ' || pg_get_userbyid(n.nspowner) || ' '
         || coalesce((select string_agg(a::text, ',' order by a::text) from unnest(n.nspacl) a), '') || ' '
@@ -122,14 +122,33 @@ const VINGERAFDRUK = sql<{ vingerafdruk: string }>`
         || coalesce(pg_get_expr(p.polqual, p.polrelid), '') || ' ' || coalesce(pg_get_expr(p.polwithcheck, p.polrelid), '')
       from pg_policy p join pg_class c on c.oid = p.polrelid where c.relnamespace = 'public'::regnamespace
   )
-  select encode(sha256(convert_to(coalesce(string_agg(regel, E'\n' order by regel), ''), 'UTF8')), 'hex') as vingerafdruk
-  from regels`;
+  select regel from regels order by regel`;
 
-async function vingerafdruk(trx: Transaction<unknown>): Promise<string> {
-  const { rows } = await VINGERAFDRUK.execute(trx);
-  const rij = rows[0];
-  if (!rij) throw new Error('geen vingerafdruk van het schema');
-  return rij.vingerafdruk;
+/**
+ * Een regel van het schema zonder haakjes. Postgres schrijft `a and b and c` uit een migratie soms als
+ * `((a AND b) AND c)`, en na een back-up en herstel als `(a AND b AND c)`. Dat is dezelfde check. Zonder haakjes
+ * zijn ze gelijk. Een verschil alleen in de groepering zien we zo niet; namen, typen, kolommen en operatoren wel.
+ */
+export function zonderHaakjes(regel: string): string {
+  return regel.replace(/[()]/g, '');
+}
+
+/** Het schema als regels, zonder haakjes en gesorteerd. Alleen namen en definities, geen gegevens. */
+async function schema(trx: Transaction<unknown>): Promise<string[]> {
+  const { rows } = await SCHEMA.execute(trx);
+  return rows.map((r) => zonderHaakjes(r.regel)).sort();
+}
+
+/** De eerste regels die maar in één van de twee standen staan, ingekort; voor de melding als het schema afwijkt. */
+export function verschilInSchema(voor: string[], na: string[], hoogstens = 3): string[] {
+  const inVoor = new Set(voor);
+  const inNa = new Set(na);
+  return [
+    ...voor.filter((r) => !inNa.has(r)).map((r) => `weg: ${r}`),
+    ...na.filter((r) => !inVoor.has(r)).map((r) => `erbij: ${r}`),
+  ]
+    .slice(0, hoogstens)
+    .map((r) => (r.length > 200 ? `${r.slice(0, 200)}...` : r));
 }
 
 async function stand(trx: Transaction<unknown>): Promise<string[]> {
@@ -204,7 +223,7 @@ export async function herstel(db: Kysely<any>, opties: HerstelOpties): Promise<H
     if (standVoor.join(',') !== alle.join(',')) {
       throw new HerstelGeweigerd('de database staat niet op de laatste migratie; eerst migreren');
     }
-    const schemaVoor = await vingerafdruk(trx);
+    const schemaVoor = await schema(trx);
     await sql`create temp table audit_bewaard on commit drop as select * from public.audit`.execute(trx);
     const opnieuw = await schemaOpnieuw(trx);
 
@@ -231,8 +250,9 @@ export async function herstel(db: Kysely<any>, opties: HerstelOpties): Promise<H
     if (standNa.join(',') !== standVoor.join(',')) {
       throw new HerstelGeweigerd('de stand van de migraties na het herstel wijkt af van ervoor');
     }
-    if ((await vingerafdruk(trx)) !== schemaVoor) {
-      throw new HerstelGeweigerd('het schema na het herstel wijkt af van ervoor');
+    const verschil = verschilInSchema(schemaVoor, await schema(trx));
+    if (verschil.length > 0) {
+      throw new HerstelGeweigerd(`het schema na het herstel wijkt af van ervoor: ${verschil.join('; ')}`);
     }
 
     // 8. De bewaarde auditregels terug, met een expliciete kolomlijst. Eerst tellen wat afwijkt.

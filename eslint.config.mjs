@@ -8,6 +8,8 @@ const DOMEINLAAG = ['apps/*/src/**/domain/**/*.{ts,tsx}', 'packages/*/src/**/dom
 const GEEN_FRAMEWORK =
   'De domeinlaag importeert geen framework of infrastructuur, alleen bestanden binnen domain/ (ADR-0001). Uitzonderingen alleen via een ADR.';
 const GEEN_KLOK = 'De domeinlaag leest nooit zelf de klok; geef een peildatum mee (.claude/rules/domein.md).';
+const STRIPPEN =
+  'Node voert het schermenboek uit door de typen te strippen: geen enum, namespace, parameter property, import = of <T>-cast.';
 const PERSONEN_VIA_POORT =
   'De tabellen persoon en herkomst zijn van de module personen; gebruik de poort Personenopslag (ADR-0001, ADR-0025 aanvulling 2026-10-27).';
 
@@ -67,6 +69,25 @@ export default defineConfig(
             'CallExpression[callee.property.name=/^(selectFrom|insertInto|updateTable|deleteFrom|mergeInto|innerJoin|leftJoin|rightJoin|fullJoin)$/][arguments.0.value=/^(persoon|herkomst)(\\s|$)/]',
           message: PERSONEN_VIA_POORT,
         },
+      ],
+    },
+  },
+  {
+    // Node voert tests/schermenboek/ uit met alleen het strippen van typen. De tsconfig daar kan geen
+    // erasableSyntaxOnly aan: hij volgt de imports naar apps/*/src/, en die halen het niet (de haken van
+    // start.mjs zetten ze om). Daarom bewaakt deze regel de eigen bestanden van het schermenboek.
+    files: ['tests/schermenboek/**/*.ts'],
+    rules: {
+      'no-restricted-syntax': [
+        'error',
+        ...[
+          'TSEnumDeclaration',
+          'TSParameterProperty',
+          'TSModuleDeclaration[declare!=true][kind!="global"]',
+          'TSImportEqualsDeclaration',
+          'TSExportAssignment',
+          'TSTypeAssertion',
+        ].map((selector) => ({ selector, message: STRIPPEN })),
       ],
     },
   },

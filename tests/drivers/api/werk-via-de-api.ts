@@ -109,13 +109,15 @@ export class WerkMetHetPlatformViaDeApi extends WerkMetHetPlatform {
       legIdVast(verstrekt.verslag);
       return { verslag: verstrekt.verslag, verstrektOp: verstrekt.verstrektOp };
     }
-    // 404: geen toegang (ADR-0020). 422 noemt de reden: de lege letters, of geen instemming met het portaal.
+    // 404: geen toegang (ADR-0020). 422 noemt de reden als veld, en bij een leeg onderwerp de lege letters
+    // (ADR-0028, aanvulling 2026-11-14); de zin in `message` leest de driver niet.
     if (antwoord.status === 404) return { geweigerd: 'geen toegang' };
     if (antwoord.status === 422) {
-      const { message } = (await antwoord.json()) as { message: string };
-      const leeg = /onderwerp ([a-g](?:, [a-g])*) leeg/.exec(message)?.[1];
-      if (leeg) return { geweigerd: 'leeg onderwerp', leeg: leeg.split(', ') };
-      if (message.includes('per post')) return { geweigerd: 'geen instemming' };
+      const { reden, leeg } = (await antwoord.json()) as { reden?: unknown; leeg?: unknown };
+      if (reden === 'leeg onderwerp' && Array.isArray(leeg) && leeg.every((l) => typeof l === 'string')) {
+        return { geweigerd: 'leeg onderwerp', leeg };
+      }
+      if (reden === 'geen instemming') return { geweigerd: 'geen instemming' };
     }
     throw new Error(`POST /meldingen/:id/verslag/verstrekken: onverwacht ${antwoord.status}`);
   }

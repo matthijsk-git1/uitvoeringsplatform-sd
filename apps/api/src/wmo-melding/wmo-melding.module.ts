@@ -9,12 +9,13 @@ import { Objectopslag } from '../objectopslag/objectopslag.js';
 import { DocumentOpslag } from './adapters/database/document-opslag.js';
 import { MeldingOpslag } from './adapters/database/melding-opslag.js';
 import { PortaalOpslag } from './adapters/database/portaal-opslag.js';
-import { TeamOpslag } from './adapters/database/team-opslag.js';
+import { MijnTeamsOpslag, TeamOpslag } from './adapters/database/team-opslag.js';
 import { VerdeelOpslag } from './adapters/database/verdeel-opslag.js';
 import { VerslagOpslag } from './adapters/database/verslag-opslag.js';
 import { ZaakOpslag } from './adapters/database/zaak-opslag.js';
 import { ContactmomentController } from './adapters/http/contactmoment.controller.js';
 import { DocumentenController } from './adapters/http/documenten.controller.js';
+import { MijnTeamsController } from './adapters/http/mijn-teams.controller.js';
 import { PortaalController } from './adapters/http/portaal.controller.js';
 import { VerslagController } from './adapters/http/verslag.controller.js';
 import { WerkvoorraadController } from './adapters/http/werkvoorraad.controller.js';
@@ -27,6 +28,7 @@ import { EigenGegevensInzien } from './application/eigen-gegevens-inzien.js';
 import { EigenMeldingenBekijken, EigenZaakInzien } from './application/eigen-zaak-inzien.js';
 import { ContactmomentRegistreren, ContactmomentVastleggen } from './application/contactmoment.js';
 import { MeldingIndienen } from './application/melding-indienen.js';
+import { MijnTeamsBekijken } from './application/mijn-teams-bekijken.js';
 import { MeldingInzien } from './application/melding-inzien.js';
 import { MeldingOppakken } from './application/melding-oppakken.js';
 import { MeldingHerverdelen } from './application/melding-herverdelen.js';
@@ -51,6 +53,7 @@ import { verdeelNaOntvangst } from './verdelen-na-ontvangst.js';
     VerslagController,
     DocumentenController,
     ContactmomentController,
+    MijnTeamsController,
   ],
   providers: [
     {
@@ -121,6 +124,11 @@ import { verdeelNaOntvangst } from './verdelen-na-ontvangst.js';
       useFactory: (teams: TeamOpslag, opslag: MeldingOpslag, audit: Audittrail) =>
         new TeamwerkvoorraadBekijken(teams, opslag, audit, () => vandaagInNederland()),
       inject: [TeamOpslag, MeldingOpslag, Audittrail],
+    },
+    {
+      provide: MijnTeamsBekijken,
+      useFactory: (databases: GemeenteDatabases) => new MijnTeamsBekijken(new MijnTeamsOpslag(databases)),
+      inject: [GemeenteDatabases],
     },
     {
       provide: MeldingInzien,

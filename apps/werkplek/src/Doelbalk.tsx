@@ -31,6 +31,15 @@ export const DOELEN = {
     code: 'onderzoek',
     uitleg: 'Je ziet wat je nodig hebt voor het onderzoek na deze melding (Wmo 2015, art. 5.1.1 lid 1).',
   },
+  // De teamwerkvoorraad, `GET /teamwerkvoorraad`: `termijnen bewaken` (teamwerkvoorraad-bekijken.ts, nagekeken op
+  // 2026-11-14). De omschrijving en de grondslag volgen dat doel in doel.ts: bewaken dat de wettelijke termijnen
+  // worden gehaald, zonder de inhoud; B-001, art. 2.3.2 lid 1 en art. 2.3.5 lid 2. Zonder inhoud: T4.
+  teamwerkvoorraad: {
+    code: 'termijnen bewaken',
+    uitleg:
+      'Je ziet van de meldingen van jouw teams de termijn, de status en of ze zijn toegewezen, niet de inhoud ' +
+      '(Wmo 2015, art. 2.3.2 lid 1 en art. 2.3.5 lid 2).',
+  },
   // [A] Het contactmoment (W8): `POST /contactmomenten` schrijft `contact vastleggen`, maar alleen met een BSN, ook
   // bij een weigering; anoniem geen regel (R-019, GC-033). Registreren (`POST /contactmomenten/:id/melding`) schrijft
   // `melding ontvangen` (application/contactmoment.ts). De grondslag van `contact vastleggen` is een open vraag

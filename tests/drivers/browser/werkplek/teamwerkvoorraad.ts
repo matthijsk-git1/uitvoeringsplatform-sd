@@ -1,9 +1,46 @@
-import type { Handeling } from './browser.ts';
+import type { Werkvoorraadregel } from '../../../dsl/poorten.ts';
+import { idUitSpecificatie, isVanDitScenario } from '../../context.ts';
+import { kalenderdatum } from '../datum.ts';
+import { type Handeling, werkplek } from './browser.ts';
 
-// De teamwerkvoorraad van de teamleider: de werkplek heeft er nog geen scherm voor. De handeling heeft al de
-// signatuur van de DSL; het scherm vult hem hier in, zonder de klasse te wijzigen.
+// Het scherm Teamwerkvoorraad van de teamleider (`/team`, T1). Rechtstreeks op het adres, zoals de werkvoorraad:
+// voor wie ook consulent is, is `/` de eigen werkvoorraad (plan van aanpak, keuze 5).
 
-export const teamwerkvoorraad: Handeling<'teamwerkvoorraad'> = async () => {
-  // Staat zo'n scenario in ALLEEN_VIA_DE_API (tests/scenarios.ts), dan komt de browserrun hier niet.
-  throw new Error('De werkplek heeft nog geen scherm voor de teamleider (besluiten-teamleider T7)');
+const TERMIJNSTATUS = /^(ruim|let op|vandaag|verstreken)\b/;
+
+export const teamwerkvoorraad: Handeling<'teamwerkvoorraad'> = async (ingelogd, peildatum) => {
+  const pagina = await ingelogd();
+  await pagina.goto(werkplek(peildatum ? `/team?peildatum=${peildatum}` : '/team'));
+  const tabel = pagina.getByRole('table', { name: /^Teamwerkvoorraad/ });
+  const leeg = pagina.getByText('Er liggen geen meldingen bij jouw teams.');
+  const fout = pagina.getByRole('alert');
+  await tabel.or(leeg).or(fout).first().waitFor();
+  if (await fout.isVisible()) throw new Error(`De teamwerkvoorraad: ${await fout.innerText()}`);
+  if (await leeg.isVisible()) return [];
+
+  // De teamleider ziet ook meldingen van eerdere scenario's en van de demo: alle cellen in twee keer lezen, en dan
+  // alleen die van dit scenario. De kolommen op hun kop, niet op hun plek.
+  const koppen = (await tabel.getByRole('columnheader').allInnerTexts()).map((k) => k.trim());
+  const cellen = await tabel.getByRole('cell').allInnerTexts();
+  const kolom = (kop: string): number => {
+    const index = koppen.indexOf(kop);
+    if (index < 0) throw new Error(`De teamwerkvoorraad heeft geen kolom ${kop}`);
+    return index;
+  };
+  const [id, einde, termijn] = [kolom('Melding'), kolom('Einde onderzoek'), kolom('Termijn')];
+
+  const regels: Werkvoorraadregel[] = [];
+  for (let start = 0; start < cellen.length; start += koppen.length) {
+    const rij = cellen.slice(start, start + koppen.length).map((c) => c.trim());
+    const melding = rij[id] ?? '';
+    if (!isVanDitScenario(melding)) continue;
+    const tekst = rij[termijn] ?? '';
+    regels.push({
+      melding: idUitSpecificatie(melding),
+      termijnstatus: TERMIJNSTATUS.exec(tekst)?.[1] ?? null,
+      uitleg: tekst,
+      einddatum: rij[einde] === 'onbekend' ? null : kalenderdatum(rij[einde] ?? ''),
+    });
+  }
+  return regels;
 };

@@ -1,19 +1,14 @@
-import { teamleider, zonderRol } from '../../../apps/werkplek/src/voorbeelden/ik.ts';
+import { consulent, teamleider, zonderRol } from '../../../apps/werkplek/src/voorbeelden/ik.ts';
 import { nietGevonden, PEILDATUM, type Scherm } from '../scherm.ts';
 
-// Een teamleider die geen consulent is: de werkplek heeft nog geen scherm voor hem, alleen de kop en een zin
-// (ADR-0020). T1 maakt hier de teamwerkvoorraad van. De zaak hangt niet aan een rol: opent de teamleider een
-// melding, dan beslist de API (404 met een auditregel), en staat de doelbalk er wel.
+// Een teamleider, een consulent en een medewerker zonder rol op een adres dat niet bij hun rol hoort. De
+// teamwerkvoorraad, het startscherm van een teamleider, staat in `45-teamwerkvoorraad.ts`. De zaak hangt niet aan
+// een rol: opent de teamleider een melding, dan beslist de API (404 met een auditregel), en staat de doelbalk er
+// wel.
 export const scherm: Scherm = {
   titel: 'Teamleider en zonder rol',
   wie: teamleider,
   toestanden: [
-    {
-      naam: 'nog-geen-scherm',
-      beschrijving: 'Ingelogd als teamleider, zonder rol consulent',
-      adres: `/?peildatum=${PEILDATUM}`,
-      klaar: (pagina) => pagina.getByText('Voor teamleiders is er nog geen werkvoorraad in deze werkplek.'),
-    },
     {
       naam: 'zaak-niet-gevonden',
       beschrijving: 'Een teamleider opent een melding: de API geeft 404',
@@ -27,6 +22,13 @@ export const scherm: Scherm = {
       wie: zonderRol,
       adres: `/?peildatum=${PEILDATUM}`,
       klaar: (pagina) => pagina.getByText('Voor jouw account is er nog geen werkvoorraad in deze werkplek.'),
+    },
+    {
+      naam: 'consulent-op-teamwerkvoorraad',
+      beschrijving: 'Een consulent opent de teamwerkvoorraad: een zin, geen verzoek naar de API',
+      wie: consulent,
+      adres: `/team?peildatum=${PEILDATUM}`,
+      klaar: (pagina) => pagina.getByText('Dit scherm is er niet voor jouw rol.'),
     },
   ],
 };

@@ -161,6 +161,25 @@ describe('het scherm', () => {
     ).toBeDefined();
   });
 
+  it('de knop Overdragen heeft de waarschuwing als beschrijving, met de gekozen namen (review #250, 3)', async () => {
+    const f = await openNoord();
+    const knop = within(f).getByRole('button', { name: 'Overdragen' });
+    const beschrijving = () => document.getElementById(knop.getAttribute('aria-describedby') ?? '')?.textContent;
+
+    expect(beschrijving()).toMatch(/^Alles van deze consulent in dit team wat niet is afgerond, gaat over\./);
+
+    kies(keuzelijst(f, 'Van consulent'), 'C-15');
+    expect(beschrijving()).toMatch(/^Alles van Fatima Synthetisch in Team Noord wat niet is afgerond, gaat over\. /);
+
+    kies(keuzelijst(f, 'Naar consulent'), 'C-20');
+    expect(beschrijving()).toBe(
+      'Alles van Fatima Synthetisch in Team Noord wat niet is afgerond, gaat over naar Daan Synthetisch. Elke ' +
+        'melding krijgt een taak voor de overdracht; de termijn van het onderzoek loopt door. Komt de consulent ' +
+        'terug, dan gaat het werk niet vanzelf terug.',
+    );
+    expect(screen.queryByText(/C-\d/)).toBeNull();
+  });
+
   it('twee teams met dezelfde naam: de keuzelijst zegt dat er twee zijn, zonder ID', async () => {
     bff.routes['GET /api/mijn-teams'] = ok({
       teams: [...mijnTeams.teams, { id: 'noord-2', naam: 'Team Noord', consulenten: [] }],

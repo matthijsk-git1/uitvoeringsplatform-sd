@@ -133,6 +133,16 @@ function Overdrachtformulier({ mijnTeams, peildatum }: { mijnTeams: MijnTeams; p
         : `De consulenten van ${teamnaam}.`;
   const teamwerkvoorraad = metPeildatum('/team', peildatum);
 
+  // Wat er overgaat, in woorden, met de namen zoals in de keuzelijsten (ook "(1 van 2 met deze naam)"); geen ID.
+  const label = (keuzes: readonly Keuze[], gekozen: string) => keuzes.find((k) => k.id === gekozen)?.label;
+  const vanNaam = label(consulenten, van);
+  const naarNaam = label(consulenten, naar);
+  const teamLabel = eenTeam ? eenTeam.naam : label(teamkeuzes(mijnTeams.teams), team);
+  const gevolg =
+    vanNaam && teamLabel
+      ? `Alles van ${vanNaam} in ${teamLabel} wat niet is afgerond, gaat over${naarNaam ? ` naar ${naarNaam}` : ''}.`
+      : 'Alles van deze consulent in dit team wat niet is afgerond, gaat over.';
+
   function kiesTeam(nieuw: string) {
     zetTeam(nieuw);
     // Van en naar horen bij het team: bij een ander team opnieuw kiezen.
@@ -344,12 +354,13 @@ function Overdrachtformulier({ mijnTeams, peildatum }: { mijnTeams: MijnTeams; p
         </Veld>
         {/* C-R06 (alles wat niet afgerond is), de taak per melding (`werk-overdragen.ts`, ADR-0029), de termijn loopt
             door (GC-044) en geen terugkeer vanzelf (R-010 4a, GC-048). */}
-        <Paragraph>
-          Alles van deze consulent in dit team wat niet is afgerond, gaat over. Elke melding krijgt een taak voor de
-          overdracht; de termijn van het onderzoek loopt door. Komt de consulent terug, dan gaat het werk niet vanzelf
-          terug.
+        {/* De beschrijving van de knop, met de gekozen namen: wie met Tab naar Overdragen gaat, hoort hem ook (review
+            #250, 3; dreigingsmodel `verdelen.md`, T7). */}
+        <Paragraph id={`${id}-gevolg`}>
+          {gevolg} Elke melding krijgt een taak voor de overdracht; de termijn van het onderzoek loopt door. Komt de
+          consulent terug, dan gaat het werk niet vanzelf terug.
         </Paragraph>
-        <Button type="submit" purpose="primary" disabled={bezig}>
+        <Button type="submit" purpose="primary" disabled={bezig} aria-describedby={`${id}-gevolg`}>
           Overdragen
         </Button>
       </form>

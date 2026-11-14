@@ -10,7 +10,7 @@ import type {
   Gemeente,
   Ik,
   Ingediend,
-  Kennisgevingvoorkeur,
+  VoorkeurVanDeApi,
 } from '../../../apps/portaal/src/bff.ts';
 import { ONDERWERPEN } from '../../../apps/api/src/wmo-melding/domain/verslag.ts';
 
@@ -156,4 +156,8 @@ export const bericht: Bericht = {
 };
 
 /** Een e-mail als er een bericht klaarstaat (Awb 2:10, ADR-0031); een synthetisch adres. */
-export const kennisgeving: Kennisgevingvoorkeur = { adres: 'sam.jansen@example.org', wilKennisgeving: true };
+export const kennisgeving: VoorkeurVanDeApi = {
+  adres: 'sam.jansen@example.org',
+  wilKennisgeving: true,
+  opnieuwInstellen: false,
+};

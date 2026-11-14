@@ -65,7 +65,8 @@ TypeScript strict; geen `any` zonder reden in een commentaar.
   `portaal` en een vers wachtwoord per testgebruiker in Keycloak (alleen in het geheugen en in de
   terminal), en start API, BFF en werkplek (5173), en de BFF van het portaal (3002) en het portaal
   (5174, ADR-0026), en de kennisgever (elke 10 seconden; de mail in Mailpit op `http://127.0.0.1:8025`,
-  ADR-0031). Vereist Docker, jq, openssl en de poorten 3000, 3001, 3002, 5173 en 5174
+  ADR-0031). Vereist Docker, jq, openssl en de poorten 3000, 3001, 3002, 5173 en 5174. Een demo met alle
+  schermen van werkplek en portaal: `docs/demo/werkplek-en-portaal.md`
 - `pnpm cluster:op`: lokaal kind-cluster van niets tot werkend platform (ADR-0021, ADR-0022,
   ADR-0023): registry, images bouwen, SBOM en scan, CA en certificaten, wegwerpsecrets, Flux
   vanaf een OCI-artefact van `infra/` in twee delen (eerst het fundament met Keycloak), keyless
@@ -276,7 +277,16 @@ TypeScript strict; geen `any` zonder reden in een commentaar.
 - `pnpm --filter @uitvoeringsplatform/werkplek dev`: werkplek in de Vite-devserver op
   `localhost:5173` (de redirect-URI in Keycloak); zet `/auth` en `/api` door naar de BFF op
   `127.0.0.1:3001` (`BFF_PORT`). Lokaal draaien: `pnpm infra:up`, migreren, API en BFF starten
-  (secrets van de client `werkplek` in `.env`), dan de devserver
+  (secrets van de client `werkplek` in `.env`), dan de devserver.
+  Schermen (een tabel in `App.tsx`, zonder router; de plannen in `docs/ontwerp/plan-van-aanpak-werkplek-acht-schermen.md`):
+  start met de keuze van de gemeente; de eigen werkvoorraad (`/`, rol `consulent`); de zaak met de taken en van wie
+  ze zijn (`/meldingen/:id`), het verslag met delen, versies en correcties (`/meldingen/:id/verslag`) en de documenten
+  (`/meldingen/:id/documenten`), waar de API beslist wie ze ziet (404 is "niet gevonden"); de teamwerkvoorraad met
+  toewijzen en herverdelen (`/team`, rol `teamleider`; met alleen die rol ook op `/`), werk overdragen
+  (`/team/overdragen`) en het contactmoment (`/contactmoment`, rol `consulent`). De kop toont per rol de links (Mijn
+  werkvoorraad en Contactmoment vastleggen; Teamwerkvoorraad en Werk overdragen); de API beslist per route. Onder de
+  kop de doelbalk: het doel dat de route in de audit schrijft, als vaste tekst per scherm (`Doelbalk.tsx`). Elk
+  scherm in elke toestand: `docs/ontwerp/schermen/` (`pnpm schermenboek`)
 - `pnpm --filter @uitvoeringsplatform/portaal dev`: portaal van de inwoner (ADR-0026) in de
   Vite-devserver op `localhost:5174` (de redirect-URI van de client `portaal`); zet `/auth` en `/api`
   door naar de BFF van het portaal op `127.0.0.1:3002` (`BFF_PORT`, met `BFF_APP=portaal`).

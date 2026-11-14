@@ -12,7 +12,7 @@ import type { Betrokkenheidsrol } from './zaakopslag.js';
  *
  * De lock op de melding (ADR-0033) is een wachtrij per melding: een tweede transactie wacht tot de eerste
  * klaar is. Met `eisLock` weigert de opslag schrijven op een melding zonder die lock; zo valt een vergeten
- * lock op. De rollback bij een fout zet de hele opslag terug; dat is grof, maar genoeg voor de unittests.
+ * lock op. Het staat standaard aan: elke schrijver neemt de lock. De rollback bij een fout zet de hele opslag terug; dat is grof, maar genoeg voor de unittests.
  */
 export class GeheugenDocumentopslag implements Documenttransacties, Inhoudsopslag {
   meldingen: MeldingGegevens[] = [];
@@ -23,7 +23,7 @@ export class GeheugenDocumentopslag implements Documenttransacties, Inhoudsopsla
   /** Per gemeente de objecten: sleutel en versie naar inhoud. */
   objecten = new Map<string, Uint8Array>();
   /** Weigert schrijven op een melding zonder lock (ADR-0033). */
-  eisLock = false;
+  eisLock = true;
   #volgnummer = 0;
   /** Per melding de wachtrij van locks. */
   #sloten = new Map<string, Promise<void>>();

@@ -304,6 +304,7 @@ async function leg(
         await route.fulfill({
           status: antwoord.status,
           contentType: 'application/json',
+          ...(antwoord.headers ? { headers: antwoord.headers } : {}),
           body: antwoord.lichaam === undefined ? '' : JSON.stringify(antwoord.lichaam),
         });
       },

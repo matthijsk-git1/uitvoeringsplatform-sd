@@ -8,6 +8,7 @@ import { Veld } from '@uitvoeringsplatform/design-system/veld';
 import { type FormEvent, useEffect, useId, useRef, useState } from 'react';
 import { HERVERDEELREDENEN, herverdeel } from './bff/herverdelen';
 import type { Teamwerkvoorraadregel } from './bff/teamwerkvoorraad';
+import { FOUT_BIJ_VELD, MAX_TOELICHTING, type Veldnaam } from './herverdeeleisen';
 import type { Teamnamen } from './teamnamen';
 
 // Toewijzen of herverdelen van één melding (T2; R-010, R-022; plan-werkplek-herverdelen-en-overdragen.md), onder de
@@ -21,21 +22,6 @@ const REDEN: Record<(typeof HERVERDEELREDENEN)[number], string> = {
   'uit dienst': 'Uit dienst',
   'te hoge belasting': 'Te hoge belasting',
   anders: 'Anders',
-};
-
-type Veldnaam = 'naar' | 'reden' | 'toelichting';
-
-/** Welke fout van de API bij welk veld hoort, en in welke woorden (`toetsReden` en `melding-herverdelen.ts`). */
-const FOUT_BIJ_VELD: Record<string, { veld: Veldnaam; tekst: string }> = {
-  'consulent ontbreekt': { veld: 'naar', tekst: 'Kies een consulent.' },
-  'nieuwe consulent is dezelfde als de huidige': {
-    veld: 'naar',
-    tekst: 'Deze consulent heeft de melding al. Kies een andere.',
-  },
-  'reden ontbreekt': { veld: 'reden', tekst: 'Kies een reden.' },
-  'onbekende reden': { veld: 'reden', tekst: 'Kies een reden uit de lijst.' },
-  'toelichting ontbreekt': { veld: 'toelichting', tekst: 'Bij de reden Anders is een toelichting nodig.' },
-  'toelichting te lang': { veld: 'toelichting', tekst: 'De toelichting is te lang: hoogstens 500 tekens.' },
 };
 
 /** Hoe het formulier eindigt, als het niet open blijft. */
@@ -53,10 +39,13 @@ export function handelingVoor(melding: Pick<Teamwerkvoorraadregel, 'toegewezenAa
 }
 
 export function HerverdeelFormulier({
+  id: formulierId,
   melding,
   namen,
   onAfloop,
 }: {
+  /** Het ID van het formulier, waar de knop van de regel met `aria-controls` naar wijst. */
+  id: string;
   melding: Teamwerkvoorraadregel;
   namen: Teamnamen;
   onAfloop: (afloop: Afloop) => void;
@@ -112,7 +101,7 @@ export function HerverdeelFormulier({
       );
     } else if (uitkomst.soort === 'vormfout') {
       zetMededeling(
-        `${handeling.naam} is niet gelukt: het verzoek had niet de goede vorm. Een toelichting is hoogstens 500 tekens.`,
+        `${handeling.naam} is niet gelukt: het verzoek had niet de goede vorm. Een toelichting is hoogstens ${MAX_TOELICHTING} tekens.`,
       );
     } else {
       const bekend = FOUT_BIJ_VELD[uitkomst.fout];
@@ -133,7 +122,7 @@ export function HerverdeelFormulier({
   const huidig = melding.toegewezenAan === null ? undefined : namen.consulent(melding.toegewezenAan);
 
   return (
-    <form aria-labelledby={`${id}-kop`} onSubmit={(e) => void bevestig(e)} noValidate>
+    <form id={formulierId} aria-labelledby={`${id}-kop`} onSubmit={(e) => void bevestig(e)} noValidate>
       <Heading level={2} id={`${id}-kop`} ref={kop} tabIndex={-1}>
         Melding {melding.id} {handeling.naam.toLowerCase()}
       </Heading>
@@ -175,7 +164,7 @@ export function HerverdeelFormulier({
       <Veld
         id={`${id}-toelichting`}
         label="Toelichting"
-        uitleg="Nodig bij de reden Anders, hoogstens 500 tekens. Schrijf er geen gegevens van de inwoner in, en niets over de gezondheid van een collega."
+        uitleg={`Nodig bij de reden Anders, hoogstens ${MAX_TOELICHTING} tekens. Schrijf er geen gegevens van de inwoner in, en niets over de gezondheid van een collega.`}
         fout={fouten.toelichting}
       >
         {(koppeling) => (

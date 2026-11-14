@@ -17,6 +17,17 @@ export function datum(kalenderdatum: string): string {
   return datumOpmaak.format(new Date(`${kalenderdatum}T00:00:00Z`));
 }
 
+// Een tijdstip (ISO, met tijdzone) in Nederlandse tijd, met de dag en het uur: "12 november 2026 om 10:15".
+const tijdstipOpmaak = new Intl.DateTimeFormat('nl-NL', {
+  dateStyle: 'long',
+  timeStyle: 'short',
+  timeZone: 'Europe/Amsterdam',
+});
+
+export function tijdstip(iso: string): string {
+  return tijdstipOpmaak.format(new Date(iso));
+}
+
 /** "vlietdorp" -> "Vlietdorp", zoals op het startscherm. */
 export const weergavenaam = (gemeente: string): string =>
   gemeente.charAt(0).toUpperCase() + gemeente.slice(1).replace(/_/g, ' ');
@@ -47,14 +58,3 @@ export const taaksoort: Record<Taak['soort'], string> = {
   overdracht: 'Overdracht',
   correctieverzoek: 'Correctieverzoek',
 };
-
-const tijdstipOpmaak = new Intl.DateTimeFormat('nl-NL', {
-  dateStyle: 'long',
-  timeStyle: 'short',
-  timeZone: 'Europe/Amsterdam',
-});
-
-/** Een tijdstip uit de API (ISO met tijdzone) in Nederlandse tijd: "12 november 2026 om 16:40". */
-export function tijdstip(iso: string): string {
-  return tijdstipOpmaak.format(new Date(iso));
-}

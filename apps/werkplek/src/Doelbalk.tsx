@@ -8,6 +8,7 @@ import { Melding as Mededeling } from '@uitvoeringsplatform/design-system/meldin
 // - de werkvoorraad, `GET /werkvoorraad`: `onderzoek` (apps/api/src/wmo-melding/application/werkvoorraad-bekijken.ts);
 // - de zaak, `GET /meldingen/:id`: `onderzoek` (melding-inzien.ts), en oppakken, `POST /meldingen/:id/oppakken`,
 //   ook `onderzoek` (melding-oppakken.ts);
+// - het verslag, `GET` en `PUT /meldingen/:id/verslag`: `onderzoek` (verslag-opstellen.ts);
 // - de documenten, `GET`, `POST /meldingen/:id/documenten`, het ophalen en het vrijgeven: `onderzoek`
 //   (documenten-consulent.ts), met een auditregel per document in de lijst.
 // De omschrijving volgt het doel `onderzoek` in apps/api/src/wmo-melding/domain/doel.ts: het onderzoek na een
@@ -46,6 +47,15 @@ export const DOELEN = {
     uitleg:
       'Je ziet van de meldingen van jouw teams de termijn, de status en of ze zijn toegewezen, niet de inhoud ' +
       '(Wmo 2015, art. 2.3.2 lid 1 en art. 2.3.5 lid 2).',
+  },
+  // Het verslag: zonder verslag schrijft openen geen auditregel, want er zijn geen persoonsgegevens; een weigering
+  // en elke keer opslaan wel (R-012, verslag-opstellen.ts).
+  verslag: {
+    code: 'onderzoek',
+    uitleg: 'Je ziet en schrijft het verslag van het onderzoek na deze melding (Wmo 2015, art. 5.1.1 lid 1).',
+    audit:
+      'Openen komt met dit doel in de audittrail als er al een verslag is of als het wordt geweigerd; elke keer ' +
+      'opslaan ook.',
   },
   // [A] Het contactmoment (W8): `POST /contactmomenten` schrijft `contact vastleggen`, maar alleen met een BSN, ook
   // bij een weigering; anoniem geen regel (R-019, GC-033). Registreren (`POST /contactmomenten/:id/melding`) schrijft

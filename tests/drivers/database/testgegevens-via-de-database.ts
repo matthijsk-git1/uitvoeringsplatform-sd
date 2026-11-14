@@ -1,3 +1,4 @@
+import { randomUUID } from 'node:crypto';
 import { type ColumnType, Kysely, PostgresDialect } from 'kysely';
 import pg from 'pg';
 import {
@@ -41,7 +42,8 @@ interface Schema {
   team: { id: string; naam: string };
   teamlid: { team: string; medewerker: string; rol: string };
   medewerker: { id: string; weergavenaam: string };
-  betrokkenheid: { melding: string; persoon: string; rol: string };
+  /** De grond van de koppeling (R-006) alleen bij het toevoegen, in `vraagCorrectieAlsTestgegeven`. */
+  betrokkenheid: { melding: string; persoon: string; rol: string; koppelgrond?: string; koppelherkomst?: string };
   verslag: { id: string; melding: string };
   verslagversie: {
     verslag: string;
@@ -83,6 +85,25 @@ interface Schema {
     niet_van_toepassing_reden: string | null;
     herkomst: string | null;
   };
+  herkomst: { id: string; soort: string };
+  persoon: { id: string; bsn: string | null; bsn_herkomst: string | null; gegevens_herkomst: string };
+  verslagconcept: { verslag: string; bijgewerkt: string; bijgewerkt_door: string };
+  conceptonderwerp: {
+    verslag: string;
+    letter: string;
+    inhoud: string | null;
+    niet_van_toepassing_reden: string | null;
+    herkomst: string | null;
+  };
+  correctieverzoek: {
+    id: string;
+    verslag: string;
+    versie: number;
+    persoon: string;
+    tekst: string;
+    ingediend_op: string;
+  };
+  taak: { id: string; soort: string; melding: string; correctieverzoek: string | null };
 }
 
 // Een stap die geen team noemt, legt de melding bij het standaardteam uit migratie 0004
@@ -213,6 +234,71 @@ export async function deelDocumentAlsTestgegeven(gemeente: string, melding: stri
     .insertInto('documentvrijgave')
     .values({ document: id, vrijgegeven_door: 'testgegevens', tijdstip: '2026-10-30T10:00:00.000Z' })
     .execute();
+}
+
+/**
+ * Een gedeeld verslag met een open correctieverzoek bij een melding uit `wijsMeldingToe`, als synthetisch testgegeven
+ * voor de toegankelijkheidscheck van de werkplek (W4 en de zaak, V4; R-017). Zo'n melding heeft geen cliënt; die komt
+ * erbij als persoon zonder BSN en zonder naam. Dan versie 1 en het concept met dezelfde zeven onderwerpen, het verzoek
+ * en de taak, zoals de API ze bij correctie vragen schrijft. Geen instemming met het portaal: de check verwerkt niets
+ * (het verslag verandert niet, 422) en neemt het verzoek niet over. Als beheerrol in één transactie, met vaste
+ * tijdstippen (testen.md: geen systeemklok) en zonder auditregel, net als de andere testgegevens. Geeft het ID van het
+ * verzoek.
+ */
+export async function vraagCorrectieAlsTestgegeven(gemeente: string, melding: string, tekst: string): Promise<string> {
+  const herkomst = randomUUID();
+  const persoon = randomUUID();
+  const verslag = `V-${melding}`;
+  const correctieverzoek = `CV-${melding}`;
+  const onderwerpen = ['a', 'b', 'c', 'd', 'e', 'f', 'g'].map((letter) => ({
+    verslag,
+    letter,
+    inhoud: `Synthetisch: de uitkomst van het onderzoek voor onderwerp ${letter}.`,
+    niet_van_toepassing_reden: null,
+    herkomst: 'gesprek',
+  }));
+  await alsBeheerder(gemeentecode(gemeente))
+    .transaction()
+    .execute(async (trx) => {
+      await trx.insertInto('herkomst').values({ id: herkomst, soort: 'invoer' }).execute();
+      await trx
+        .insertInto('persoon')
+        .values({ id: persoon, bsn: null, bsn_herkomst: null, gegevens_herkomst: herkomst })
+        .execute();
+      await trx
+        .insertInto('betrokkenheid')
+        .values({ melding, persoon, rol: 'cliënt', koppelgrond: 'zonder BSN', koppelherkomst: herkomst })
+        .execute();
+      await trx.insertInto('verslag').values({ id: verslag, melding }).execute();
+      await trx
+        .insertInto('verslagversie')
+        .values({
+          verslag,
+          versie: 1,
+          verstrekt_op: '2026-11-12T10:15:00.000Z',
+          verstrekt_aan: persoon,
+          verstrekt_door: 'testgegevens',
+        })
+        .execute();
+      await trx
+        .insertInto('versieonderwerp')
+        .values(onderwerpen.map((o) => ({ ...o, versie: 1 })))
+        .execute();
+      await trx
+        .insertInto('verslagconcept')
+        .values({ verslag, bijgewerkt: '2026-11-12T10:15:00.000Z', bijgewerkt_door: 'testgegevens' })
+        .execute();
+      await trx.insertInto('conceptonderwerp').values(onderwerpen).execute();
+      await trx
+        .insertInto('correctieverzoek')
+        .values({ id: correctieverzoek, verslag, versie: 1, persoon, tekst, ingediend_op: '2026-11-13T08:40:00.000Z' })
+        .execute();
+      await trx
+        .insertInto('taak')
+        .values({ id: randomUUID(), soort: 'correctieverzoek', melding, correctieverzoek })
+        .execute();
+    });
+  return correctieverzoek;
 }
 
 /**

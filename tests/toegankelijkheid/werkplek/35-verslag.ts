@@ -1,6 +1,5 @@
-import { GebruikHetPortaalViaDeApi } from '../../drivers/api/portaal-via-de-api.ts';
-import { WerkMetHetPlatformViaDeApi } from '../../drivers/api/werk-via-de-api.ts';
-import { legVast, uniekId } from '../../drivers/context.ts';
+import { uniekId } from '../../drivers/context.ts';
+import { vraagCorrectieAlsTestgegeven } from '../../drivers/database/testgegevens-via-de-database.ts';
 import { PEILDATUM, type Scherm, TESTGEBRUIKERS, url } from './scherm.ts';
 
 // Het verslag van het onderzoek (W4) in de toestanden die de testgegevens kunnen klaarzetten: nog geen verslag,
@@ -9,39 +8,26 @@ import { PEILDATUM, type Scherm, TESTGEBRUIKERS, url } from './scherm.ts';
 // dus geen verslag van een andere test (LES-0011). Die melding heeft geen cliënt, dus delen wordt nooit gedeeld: de API
 // zegt "geen instemming" (`verslag-verstrekken.ts`). Gedeeld, even bezet (503) en al gedeeld toetsen de componenttests
 // (`apps/werkplek/src/VerslagScherm.test.tsx`) en het schermenboek; die schermen gebruiken dezelfde bouwstenen.
-// Een correctie afhandelen (V4) vraagt een gedeeld verslag met een correctieverzoek: Sam meldt met instemming, Fatima
-// vult in en deelt, Sam vraagt een correctie, via de API-drivers, met een eigen melding per run. De laatste toestand
-// handelt het verzoek af (niet overgenomen), zodat er niets openstaat dat een andere test ziet. Sam heeft al ingestemd
-// met berichten via het portaal (LES-0011).
+// Een correctie afhandelen (V4) vraagt een gedeeld verslag met een correctieverzoek: dat zet de databasedriver klaar
+// als testgegeven bij een tweede eigen melding (`vraagCorrectieAlsTestgegeven`), ook in het cluster, waar de API van
+// buiten niet bereikbaar is. De cliënt heeft geen instemming met het portaal, dus verwerken zou niet lukken; de check
+// toetst verwerken met "niets veranderd" en neemt het verzoek daarna niet over, zodat er niets openblijft (LES-0011).
 
 const MELDING = 'T-verslag';
-const INWONER = 'Sam';
+const MET_CORRECTIE = 'T-verslag-correctie';
 
 const { naam: consulent, gemeente } = TESTGEBRUIKERS.consulent;
-
-/** De melding van Sam met het gedeelde verslag en een open correctieverzoek; gezet door de testgegevens. */
-let metCorrectie: string | undefined;
-const verslagMetCorrectie = (): string => {
-  if (metCorrectie === undefined) throw new Error('De testgegevens voor de correctie zijn niet klaargezet');
-  return metCorrectie;
-};
 
 export const scherm: Scherm = {
   wie: 'consulent',
   async testgegevens(beheer) {
     await beheer.wijsMeldingToe(gemeente, MELDING, '2026-11-02', consulent);
-
-    legVast(INWONER, gemeente);
-    const inwoner = new GebruikHetPortaalViaDeApi(INWONER);
-    const gemeld = await inwoner.meld(true);
-    if (gemeld === 'geweigerd') throw new Error(`${INWONER} kon niet melden`);
-    await beheer.wijsGemeldeMeldingToe(gemeld.melding, consulent);
-    const werk = new WerkMetHetPlatformViaDeApi(consulent);
-    await werk.vulVerslagIn(gemeld.melding, ['a', 'b', 'c', 'd', 'e', 'f', 'g']);
-    const verstrekt = await werk.verstrekVerslag(gemeld.melding);
-    if ('geweigerd' in verstrekt) throw new Error(`Het verslag kon niet worden gedeeld: ${verstrekt.geweigerd}`);
-    await inwoner.vraagCorrectie(gemeld.melding, 'Synthetisch: bij onderwerp a staat niet wat ik zei.');
-    metCorrectie = gemeld.melding;
+    await beheer.wijsMeldingToe(gemeente, MET_CORRECTIE, '2026-11-02', consulent);
+    await vraagCorrectieAlsTestgegeven(
+      gemeente,
+      uniekId(MET_CORRECTIE),
+      'Synthetisch: bij onderwerp a staat niet wat ik zei.',
+    );
   },
   toestanden: [
     {
@@ -111,7 +97,7 @@ export const scherm: Scherm = {
     {
       naam: 'zaak met een open taak correctieverzoek, van jou, met de link naar het verzoek',
       async zet(pagina) {
-        await pagina.goto(url(`/meldingen/${encodeURIComponent(verslagMetCorrectie())}?peildatum=${PEILDATUM}`));
+        await pagina.goto(url(`/meldingen/${uniekId(MET_CORRECTIE)}?peildatum=${PEILDATUM}`));
         await pagina.getByRole('region', { name: 'Taken' }).getByRole('cell', { name: 'van jou' }).first().waitFor();
       },
     },

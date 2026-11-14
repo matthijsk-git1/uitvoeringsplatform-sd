@@ -1,0 +1,113 @@
+import type { Page } from 'playwright';
+import {
+  fotoVanDeConsulent,
+  medischAdvies,
+  offerte,
+  persoonlijkPlan,
+} from '../../../apps/werkplek/src/voorbeelden/documenten.ts';
+import { consulent } from '../../../apps/werkplek/src/voorbeelden/ik.ts';
+import { nietGevonden, ok, PEILDATUM, type Scherm } from '../scherm.ts';
+
+// De documenten bij een melding (W5; R-018, R-020): de lijst, vrijgeven met een bevestiging en toevoegen. De
+// voorbeelden zijn die van de componenttests; het bestand is synthetisch (de eerste bytes van een PNG).
+const id = offerte.melding;
+const adres = (melding = id) => `/meldingen/${melding}/documenten?peildatum=${PEILDATUM}`;
+const lijst = `GET /api/meldingen/${id}/documenten`;
+const toevoegen = `POST /api/meldingen/${id}/documenten`;
+const vrijgeven = `POST /api/meldingen/${id}/documenten/${offerte.id}/vrijgeven`;
+const drie = ok([offerte, medischAdvies, persoonlijkPlan]);
+
+const PNG = Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0, 0, 0, 0]);
+
+/** Vult het formulier in zoals een consulent dat doet. */
+async function vulIn(pagina: Page): Promise<void> {
+  await pagina.getByLabel('Bestand').setInputFiles({ name: 'drempel.png', mimeType: 'image/png', buffer: PNG });
+  await pagina.getByRole('group', { name: 'Soort' }).getByLabel('Overig').check();
+  await pagina.getByRole('group', { name: 'Herkomst' }).getByLabel('Consulent').check();
+  await pagina.getByLabel('Omschrijving van het document').fill(fotoVanDeConsulent.onderwerp);
+}
+
+const knopVrijgeven = (pagina: Page) => pagina.getByRole('button', { name: `Vrijgeven: ${offerte.onderwerp}` });
+
+export const scherm: Scherm = {
+  titel: 'Documenten',
+  wie: consulent,
+  toestanden: [
+    {
+      naam: 'drie-documenten',
+      beschrijving: 'Een offerte, een vrijgegeven medisch advies en het persoonlijk plan van de inwoner',
+      adres: adres(),
+      bff: { [lijst]: drie },
+      klaar: (pagina) => pagina.getByRole('table', { name: `Documenten bij melding ${id}` }),
+    },
+    {
+      naam: 'leeg',
+      beschrijving: 'Nog geen documenten, met het formulier',
+      adres: adres(),
+      bff: { [lijst]: ok([]) },
+      klaar: (pagina) => pagina.getByText('Er zijn nog geen documenten bij deze melding.'),
+    },
+    {
+      naam: 'vrijgeven-bevestigen',
+      beschrijving: 'Vrijgeven aan de inwoner: eerst een bevestiging, omdat het niet terug kan',
+      adres: adres(),
+      bff: { [lijst]: drie },
+      handeling: (pagina) => knopVrijgeven(pagina).click(),
+      klaar: (pagina) => pagina.getByRole('region', { name: 'Vrijgeven aan de inwoner' }),
+    },
+    {
+      naam: 'vrijgegeven',
+      beschrijving: 'Na het vrijgeven ziet de inwoner de offerte',
+      adres: adres(),
+      bff: { [lijst]: drie, [vrijgeven]: ok({ ...offerte, zichtbaarVoorDeInwoner: 'ja' }) },
+      handeling: async (pagina) => {
+        await knopVrijgeven(pagina).click();
+        await pagina.getByRole('button', { name: 'Ja, vrijgeven' }).click();
+      },
+      klaar: (pagina) => pagina.getByRole('status').getByText('is vrijgegeven aan de inwoner'),
+    },
+    {
+      naam: 'toegevoegd',
+      beschrijving: 'Na het toevoegen van een foto: in de lijst, nog niet zichtbaar voor de inwoner',
+      adres: adres(),
+      bff: {
+        [lijst]: ok([offerte]),
+        [toevoegen]: { status: 201, lichaam: fotoVanDeConsulent },
+      },
+      handeling: async (pagina) => {
+        await vulIn(pagina);
+        await pagina.getByRole('button', { name: 'Document toevoegen' }).click();
+      },
+      klaar: (pagina) => pagina.getByRole('status').getByText('is toegevoegd'),
+    },
+    {
+      naam: 'formulier-onvolledig',
+      beschrijving: 'Toevoegen zonder iets in te vullen: per veld wat er ontbreekt',
+      adres: adres(),
+      bff: { [lijst]: ok([offerte]) },
+      handeling: (pagina) => pagina.getByRole('button', { name: 'Document toevoegen' }).click(),
+      klaar: (pagina) => pagina.getByText('Kies een bestand.'),
+    },
+    {
+      naam: 'geweigerd-type',
+      beschrijving: 'De API herkent het bestand niet als PDF, JPEG of PNG',
+      adres: adres(),
+      bff: {
+        [lijst]: ok([offerte]),
+        [toevoegen]: { status: 422, lichaam: { message: 'Ongeldige invoer: alleen PDF, JPEG of PNG' } },
+      },
+      handeling: async (pagina) => {
+        await vulIn(pagina);
+        await pagina.getByRole('button', { name: 'Document toevoegen' }).click();
+      },
+      klaar: (pagina) => pagina.getByText('De inhoud van dit bestand is geen PDF, JPEG of PNG.'),
+    },
+    {
+      naam: 'niet-gevonden',
+      beschrijving: 'Niet gevonden of niet aan jou toegewezen',
+      adres: adres('M-99'),
+      bff: { 'GET /api/meldingen/M-99/documenten': nietGevonden },
+      klaar: (pagina) => pagina.getByRole('alert'),
+    },
+  ],
+};

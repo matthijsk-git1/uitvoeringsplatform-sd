@@ -77,6 +77,7 @@ export function ZaakScherm({
         </Mededeling>
       )}
       {stand.soort === 'gevonden' && <Zaak melding={stand.melding} bezig={bezig} onOppakken={() => void oppakken()} />}
+      {stand.soort === 'gevonden' && <NaarDeDocumenten id={id} peildatum={peildatum} />}
     </>
   );
 }
@@ -132,5 +133,21 @@ function Zaak({ melding: m, bezig, onOppakken }: { melding: Melding; bezig: bool
         )}
       </Kaart>
     </>
+  );
+}
+
+/**
+ * De documenten (W5) op een eigen scherm: de lijst schrijft een auditregel per document, dus de zaak vraagt haar
+ * niet op (plan-werkplek-documenten.md).
+ */
+function NaarDeDocumenten({ id, peildatum }: { id: string; peildatum: string | undefined }) {
+  return (
+    <Kaart titel="Documenten">
+      <Paragraph>
+        <Link href={metPeildatum(`/meldingen/${encodeURIComponent(id)}/documenten`, peildatum)}>
+          Naar de documenten bij melding {id}
+        </Link>
+      </Paragraph>
+    </Kaart>
   );
 }

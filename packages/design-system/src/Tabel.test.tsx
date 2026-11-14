@@ -38,9 +38,13 @@ describe('Tabel', () => {
 
   it('een rij met iets eronder: één cel over alle kolommen, direct na die rij', () => {
     const metFormulier = [
-      { ...rijen[0], onder: <form aria-label="Melding M-3 toewijzen">Formulier</form> },
-      rijen[1],
-    ] as const;
+      {
+        sleutel: 'M-3',
+        cellen: ['M-3', 'nieuw', null],
+        onder: <form aria-label="Melding M-3 toewijzen">Formulier</form>,
+      },
+      { sleutel: 'M-1', cellen: ['M-1', 'in behandeling', null] },
+    ];
     render(<Tabel bijschrift="Werkvoorraad" kolommen={kolommen} rijen={metFormulier} />);
 
     const [, eerste, onder, tweede] = within(screen.getByRole('table')).getAllByRole('row') as HTMLElement[];

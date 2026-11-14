@@ -8,3 +8,6 @@ node_modules/
 .claude/
 # Gegenereerd door scripts/cluster/maak-policy-controller.sh (ADR-0023); niet met de hand aanpassen.
 infra/k8s/base/beleid/policy-controller.yaml
+# Markdown niet, ook niet bij een losse `prettier --write`: dan lijnt Prettier hele tabellen opnieuw uit,
+# en botst elke PR die één rij wijzigt met elke andere (ADR-0019, aanvulling 2026-11-13).
+*.md

@@ -89,3 +89,14 @@ Optie A. Concreet:
 - Negatief: een extra devDependency om bij te houden.
 - Omkeerbaarheid: hoog. Prettier verwijderen kost een regel in `package.json` en een stap in
   `alles.sh`; de geformatteerde code blijft gewoon geldig.
+
+## Aanvulling (2026-11-13): Markdown ook niet bij een losse `prettier --write`
+
+- [F] Markdown viel al buiten de glob van `pnpm format`. Toch draaiden agents en mensen `prettier --write` op
+  losse `.md`-bestanden, voor nette tabellen. Prettier lijnt dan alle kolommen van een tabel opnieuw uit. Elke
+  PR die één rij van een tabel in het dreigingsmodel wijzigde, raakte zo de hele tabel en botste met elke andere
+  PR op dat bestand (#215, #216, #218, #220).
+- Besluit (eigenaar, 2026-11-13): `*.md` staat in `.prettierignore`, zodat ook een losse `prettier --write` een
+  Markdown-bestand niet meer verandert. De tabellen in `docs/dreigingsmodel/` zijn één keer compact gemaakt:
+  geen opvulling met spaties, `| --- |` als scheiding. Een wijziging raakt dan alleen de eigen rij.
+- Nieuwe tabellen in Markdown schrijf je compact. Uitlijnen hoeft niet: de tabel wordt toch gerenderd.

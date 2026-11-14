@@ -18,10 +18,14 @@ const plan = new TextEncoder().encode('%PDF-1.7 synthetisch persoonlijk plan');
 
 function opzet(nu = '2026-12-01T09:00:00.000Z') {
   const opslag = new GeheugenDocumentopslag();
+  // Schrijven zonder lock op de melding faalt (ADR-0033).
+  opslag.eisLock = true;
+  opslag.betrokkenheden = [{ melding: 'M-1', persoon: 'P-1', rol: 'cliënt' }];
   const personen: Record<string, string> = { '111111111': 'P-1', '222222222': 'P-2' };
   const portaal: PortaalLezer = {
     persoonMetBsn: async (_g, bsn) => personen[bsn],
-    rollenBij: async (_g, melding, persoon) => (melding === 'M-1' && persoon === 'P-1' ? ['cliënt'] : []),
+    rollenBij: async (_g, melding, persoon) =>
+      opslag.betrokkenheden.filter((b) => b.melding === melding && b.persoon === persoon).map((b) => b.rol),
     zaak: async (_g, id) =>
       id === 'M-1'
         ? {
@@ -118,5 +122,37 @@ describe('het persoonlijk plan: randgevallen (R-020)', () => {
     expect(statusVoorWeigering(weigering)).toBe(422);
     expect(String(weigering)).toContain('alleen PDF, JPEG of PNG');
     expect(opslag.objecten.size).toBe(0);
+  });
+
+  it('de cliënt is na de eerste toets geen cliënt meer: 404 met toevoegen geweigerd; los object, geen document', async () => {
+    const { opslag, indienen } = opzet();
+    const bewaar = opslag.bewaar.bind(opslag);
+    // Tussen de eerste toets en de lock verandert de betrokkenheid (ADR-0033).
+    opslag.bewaar = async (gemeente, inhoud) => {
+      const bewaard = await bewaar(gemeente, inhoud);
+      opslag.betrokkenheden = [];
+      return bewaard;
+    };
+
+    expect(statusVoorWeigering(await fout(indienen.indienen(SAM, 'M-1', plan)))).toBe(404);
+    expect(opslag.documenten).toEqual([]);
+    expect(opslag.objecten.size).toBe(1);
+    expect(opslag.audit.map((a) => [a.regel.actor, a.regel.handeling, a.regel.objecttype, a.regel.objectId])).toEqual([
+      ['P-1', 'toevoegen geweigerd', 'melding', 'M-1'],
+    ]);
+  });
+
+  it('wacht op de lock op de melding en slaat pas daarna op (ADR-0033)', async () => {
+    const { opslag, indienen } = opzet();
+    const vrij = await opslag.neemLock('M-1');
+
+    const bezig = indienen.indienen(SAM, 'M-1', plan);
+    await new Promise((klaar) => setTimeout(klaar, 0));
+    expect(opslag.objecten.size).toBe(1);
+    expect(opslag.documenten).toEqual([]);
+
+    vrij();
+    await bezig;
+    expect(opslag.documenten).toHaveLength(1);
   });
 });

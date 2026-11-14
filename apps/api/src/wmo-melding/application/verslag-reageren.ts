@@ -44,6 +44,8 @@ export class VerslagReageren {
     const wie = actorVanInwoner(inwoner, persoon);
 
     const uitkomst = await this.transacties.binnen(gemeente, async (opslag): Promise<Uitkomst> => {
+      // ADR-0033: eerst de lock op de melding, dan de laatste versie.
+      await opslag.vergrendelMelding(melding);
       const verslag = await opslag.verslagVan(melding);
       const laatste = verslag === undefined ? undefined : (await opslag.versies(verslag)).at(-1);
       const weiger = async (weigering: Error): Promise<Uitkomst> => {

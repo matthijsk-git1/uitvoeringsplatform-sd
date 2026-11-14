@@ -7,7 +7,8 @@
 #      gelijk aan ervoor, de stand is de laatste migratie, de app-rol kan lezen en auditregels schrijven, het herstel
 #      staat in de audit en de voorkeur wordt gemeld;
 #   2. hetzelfde met een back-up van vóór migratie 0006 (audit had toen nog geen actortype);
-#   3. een migratie die binnen het herstel faalt (een testprovider): het herstel faalt en niets is veranderd.
+#   3. een migratie die binnen het herstel faalt (een testprovider): het herstel faalt en niets is veranderd;
+#   4. een back-up met COPY (van vóór --inserts): herstel-cli weigert hem met een melding, en niets is veranderd.
 # Ruimt de wegwerpgemeente op. In de job omgeving tegen postgres in compose (PG_COMMANDO, DB_HOST, DB_PORT,
 # POSTGRES_ADMIN_USER en _PASSWORD; scripts/ci/test-omgeving.sh). Zonder DB_HOST start het een wegwerp-postgres.
 # Vereist de gebouwde API (pnpm build).
@@ -161,6 +162,19 @@ geval "de audit is niet veranderd" "$(alles)" "$audit_voor"
 geval "het schema is niet veranderd" "$(proef_schema)" "$schema_voor"
 geval "de stand is niet veranderd" "$(proef_stand)" "$laatste"
 geval "de teller is niet veranderd" "$(sql_proef "select last_value from audit_id_seq")" "$volgnummer_voor"
+proef_ruim_gemeente_op
+
+echo "== Geval 4: een back-up met COPY, van vóór --inserts"
+proef_maak_gemeente
+proef_migreer_tot "$laatste"
+bestand="$map/$proef_gemeente-copy.dump"
+pg pg_dump -Fc -d "gemeente_$proef_gemeente" >"$bestand" || proef_fout "pg_dump zonder --inserts"
+audit_voor=$(alles)
+schema_voor=$(proef_schema)
+uitvoer=$(proef_herstel "$bestand") && geval "herstel weigert een back-up met COPY" gelukt geweigerd
+geval "herstel meldt dat een nieuwe back-up nodig is" "$(echo "$uitvoer" | grep -c 'bevat COPY.*nieuwe back-up')" 1
+geval "de audit is niet veranderd" "$(alles)" "$audit_voor"
+geval "het schema is niet veranderd" "$(proef_schema)" "$schema_voor"
 proef_ruim_gemeente_op
 
 [ "$fouten" = 0 ] || { echo "$fouten fout(en)"; exit 1; }

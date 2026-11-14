@@ -1,6 +1,7 @@
 import type { AuditRegel } from '../../audit/audittrail.js';
 import type { Doel } from '../domain/doel.js';
 import { pakOp, type Status } from '../domain/status.js';
+import { metAuditBijBezet } from './melding-bezet.js';
 import { MeldingNietGevonden } from './melding-inzien.js';
 import {
   type AuditSchrijver,
@@ -58,10 +59,16 @@ export class MeldingOppakken {
     if (uitkomst.uitkomst === 'geweigerd') return weiger(new OppakkenNietMogelijk(uitkomst.uitleg));
     if (uitkomst.uitkomst === 'ongewijzigd') return { id, status: uitkomst.status };
 
-    const gewijzigd = await this.schrijver.wijzigStatus(
-      medewerker.gemeente,
-      { id, van: melding.status, naar: uitkomst.status, toegewezenAan: medewerker.id },
-      regel('oppakken'),
+    // De update wacht op een lock op de melding. Bij een lock_timeout een auditregel apart (ADR-0033, aanvulling
+    // 2026-11-14); de transactie van de update is dan al teruggedraaid.
+    const gewijzigd = await metAuditBijBezet(
+      () =>
+        this.schrijver.wijzigStatus(
+          medewerker.gemeente,
+          { id, van: melding.status, naar: uitkomst.status, toegewezenAan: medewerker.id },
+          regel('oppakken'),
+        ),
+      () => this.audit.schrijf(medewerker.gemeente, regel('oppakken bezet')),
     );
     if (!gewijzigd) return weiger(new OppakkenNietMogelijk('De melding is intussen gewijzigd.'));
     return { id, status: uitkomst.status };

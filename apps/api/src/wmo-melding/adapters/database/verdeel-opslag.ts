@@ -8,6 +8,7 @@ import { kalenderdatum } from '../../domain/kalenderdatum.js';
 import { parseStatus } from '../../domain/status.js';
 import { parseTeamrol } from '../../domain/team.js';
 import type { Verdeelregel } from '../../domain/verdelen.js';
+import { vertaalLockTimeout } from './lock-timeout.js';
 
 // Verdelen, herverdelen en overdragen in één transactie per gemeente (R-009, R-010; ADR-0027). De lock op het team is een advisory lock
 // voor de duur van de transactie: `select ... for update` op `team` vraagt UPDATE-rechten, en de
@@ -175,10 +176,13 @@ export class VerdeelOpslag implements Verdeeltransacties {
     this.#databases = databases;
   }
 
+  /** Een `55P03` (lock_timeout) op het team of een melding wordt `MeldingBezet` (ADR-0033, aanvulling 2026-11-14). */
   async binnen<T>(gemeente: GemeenteId, werk: (opslag: Verdeelopslag) => Promise<T>): Promise<T> {
-    return this.#databases
-      .voor(gemeente)
-      .transaction()
-      .execute((trx) => werk(opslagIn(trx, gemeente)));
+    return vertaalLockTimeout(() =>
+      this.#databases
+        .voor(gemeente)
+        .transaction()
+        .execute((trx) => werk(opslagIn(trx, gemeente))),
+    );
   }
 }

@@ -57,6 +57,12 @@ Optie B.
   `leesKennisgeverConfiguratie` (`KENNISGEVER_<NAAM>_PASSWORD`). `infra/compose/init/01-gemeenten.sh`
   maakt beide rollen. `scripts/ci/test-omgeving.sh` toetst dat `kennisgever_<naam>` geen verbinding
   krijgt met de database van een andere gemeente. [F]
+- Aanvulling (2026-11-14, ADR-0021, LES-0014): de beheerrol werkt ook in een kortlevende herstelpod, met de
+  secrets en de securityContext van de Job `migratie`. Een herstel draait de migraties zelf, binnen de transactie
+  van het herstel, met dezelfde migraties als `migreer`: een back-up van vóór een migratie komt zo op de stand van
+  nu. Daarom moet elke migratie ook slagen op een database die net uit een back-up is teruggezet, en mag ze geen
+  eigen transactie nemen. Migraties staan nog steeds niet los in de audit; de auditregel van het herstel noemt de
+  stand van de back-up en de migraties die het herstel draaide. [F]
 
 ## Gevolgen
 

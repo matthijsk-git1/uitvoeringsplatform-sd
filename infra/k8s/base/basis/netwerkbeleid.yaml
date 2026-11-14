@@ -219,6 +219,29 @@ spec:
         - podSelector:
             matchLabels:
               app.kubernetes.io/name: kennisgever
+        # De kortlevende pod van scripts/cluster/herstel.sh (ADR-0021, aanvulling 2026-11-14).
+        - podSelector:
+            matchLabels:
+              app.kubernetes.io/name: herstel
+      ports:
+        - port: 5432
+---
+# De herstelpod van scripts/cluster/herstel.sh (ADR-0021, aanvulling 2026-11-14): alleen naar postgres. Hij draait
+# herstel-cli als beheerrol; de objectopslag raakt een herstel niet (ADR-0030).
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: herstel
+spec:
+  podSelector:
+    matchLabels:
+      app.kubernetes.io/name: herstel
+  policyTypes: [Egress]
+  egress:
+    - to:
+        - podSelector:
+            matchLabels:
+              app.kubernetes.io/name: postgres
       ports:
         - port: 5432
 ---

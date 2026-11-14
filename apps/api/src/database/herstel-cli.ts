@@ -8,7 +8,7 @@ import { migraties } from './migraties/index.js';
 // stdin en zet die terug als beheerrol, met dezelfde migraties als `migreer` (ADR-0012). Gebruik:
 //   node dist/database/herstel-cli.js <gemeente> <bestandsnaam> < herstel.sql
 // Elke regel begint met de gemeente (ADR-0003); van een fout alleen de naam en de code. `scripts/cluster/herstel.sh`
-// leest de regels `bewaard`, `afwijkend`, `voorkeur` en `herstel klaar`.
+// leest de regels `bewaard`, `afwijkend`, `voorkeur`, `opnieuw instellen`, `zonder persoon` en `herstel klaar`.
 
 const [gemeenteNaam, naam] = process.argv.slice(2);
 if (gemeenteNaam === undefined || naam === undefined) {
@@ -47,6 +47,8 @@ try {
   log.info(gemeente, `bewaard ${uitkomst.bewaard}`);
   log.info(gemeente, `afwijkend ${uitkomst.afwijkend}`);
   for (const persoon of uitkomst.voorkeuren) log.info(gemeente, `voorkeur ${persoon}`);
+  log.info(gemeente, `opnieuw instellen ${uitkomst.opnieuwInstellen}`);
+  log.info(gemeente, `zonder persoon ${uitkomst.zonderPersoon}`);
   log.info(gemeente, 'herstel klaar');
 } catch (fout) {
   // De tekst van HerstelGeweigerd en MigratieMislukt noemt geen gegevens; die mag in de log. Van andere fouten

@@ -1,6 +1,7 @@
 import type { AuditRegel } from '../../audit/audittrail.js';
 import type { GemeenteId } from '../../gemeente/gemeente.js';
 import type { Onderwerp } from '../domain/verslag.js';
+import { MeldingBezet } from './melding-bezet.js';
 import type { MeldingGegevens } from './poorten.js';
 import type {
   GegevenReactie,
@@ -35,6 +36,8 @@ export class GeheugenVerslagopslag implements Verslagtransacties, PortaalVerslag
   /** De taken `correctieverzoek`; de eigenaar wordt afgeleid, dus die staat hier niet. */
   taken: { melding: string; correctieverzoek: string; afgehandeld: { door: string; tijdstip: string } | null }[] = [];
   audit: { gemeente: GemeenteId; regel: AuditRegel }[] = [];
+  /** Meldingen waarvan de lock bezet blijft: `vergrendelMelding` geeft dan `MeldingBezet`. */
+  bezet = new Set<string>();
   /** Per melding de transactie die de lock heeft: een belofte die vrijkomt aan het einde ervan. */
   readonly #locks = new Map<string, Promise<void>>();
 
@@ -67,6 +70,8 @@ export class GeheugenVerslagopslag implements Verslagtransacties, PortaalVerslag
     const opslag: Verslagopslag = {
       haalMelding: async (id) => this.meldingen.find((m) => m.id === id),
       vergrendelMelding: async (id) => {
+        // Zoals de echte opslag na lock_timeout (ADR-0033, aanvulling 2026-11-14).
+        if (this.bezet.has(id)) throw new MeldingBezet();
         if (!vast.has(id)) {
           for (let ander = this.#locks.get(id); ander !== undefined; ander = this.#locks.get(id)) await ander;
           this.#locks.set(id, klaar);

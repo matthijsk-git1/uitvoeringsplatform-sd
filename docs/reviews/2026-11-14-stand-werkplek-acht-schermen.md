@@ -12,9 +12,10 @@
 - **Demo:** [`docs/demo/werkplek-en-portaal.md`](../demo/werkplek-en-portaal.md)
 
 **Kort:** de werkplek heeft nu acht schermen na het inloggen: werkvoorraad, zaak, verslag, documenten,
-teamwerkvoorraad met toewijzen en herverdelen, werk overdragen, contactmoment, en het startscherm. Het verhaal van
-melding tot afgehandelde correctie loopt in twee browsers, ook in Vlietdorp. Van de 48 scenario's lopen er 43 ook
-via de browser; aan het begin van de ronde waren dat er 20. Open zijn de specificaties voor documenten en
+teamwerkvoorraad met toewijzen en herverdelen, werk overdragen, contactmoment, en het startscherm. [A] Het verhaal van
+melding tot afgehandelde correctie loopt in twee browsers, ook in Vlietdorp: nagelezen in de code en groen in de
+specificaties via de browser, maar de demo is niet doorgelopen (zie "Wat niet nagekeken is"). Van de 48 scenario's
+lopen er 43 ook via de browser; aan het begin van de ronde liepen er 20 via de browser. Open zijn de specificaties voor documenten en
 contactmoment (D2 en C2), die wachten op de goedkeuring van Matthijs.
 
 ## Per spoor
@@ -72,15 +73,17 @@ de use cases op 2026-11-14 (`apps/werkplek/src/Doelbalk.tsx`). Niets toetst dat 
   | `verslag-en-correctie.feature` | 9 | 8 |
   | `herverdelen.feature` | 6 | 3 |
 
-- **De vijf alleen via de API** (`tests/scenarios.ts`; de redenen wachten op het akkoord van Matthijs):
+- **De vijf alleen via de API** (`tests/scenarios.ts`). Vier redenen staan met hun tekst in een besloten plan; alleen
+  de tekst van `CORRECTIE_VAN_EEN_COLLEGA` wacht nog op akkoord (besluit 3 legt vast dat scenario 9 alleen via de API
+  blijft, "met een nieuwe reden"; gevraagd in #251).
 
-  | Scenario | Reden |
-  | --- | --- |
-  | Een teamleider kan een melding niet oppakken | De teamwerkvoorraad biedt de teamleider geen oppakken; de weigering van de API toetst alleen de API-run (T1) |
-  | Een andere consulent kan een correctie op een melding van een collega niet afhandelen | Het scherm biedt een collega geen knop om af te handelen; de weigering van de API zelf toetst alleen de API-run (besluit 3) |
-  | Herverdelen naar een consulent buiten het team kan niet | Het scherm biedt deze poging niet aan: de keuzelijst biedt alleen de consulenten van het team van de melding (T2) |
-  | Een teamleider kan een melding van een ander team niet herverdelen | Idem: de teamwerkvoorraad toont geen melding van een ander team (T2) |
-  | Een consulent kan een melding niet herverdelen | Idem: de werkplek biedt een consulent geen herverdelen (T2) |
+  | Scenario | Reden | Stand |
+  | --- | --- | --- |
+  | Een teamleider kan een melding niet oppakken | De teamwerkvoorraad biedt de teamleider geen oppakken; de weigering van de API toetst alleen de API-run (T1) | Besloten: `plan-werkplek-teamwerkvoorraad.md`, "De scenario's naar de browser" |
+  | Een andere consulent kan een correctie op een melding van een collega niet afhandelen | Het scherm biedt een collega geen knop om af te handelen; de weigering van de API zelf toetst alleen de API-run (besluit 3) | Wacht op akkoord op de tekst |
+  | Herverdelen naar een consulent buiten het team kan niet | Het scherm biedt deze poging niet aan: de keuzelijst biedt alleen de consulenten van het team van de melding (T2) | Besloten: `plan-werkplek-herverdelen-en-overdragen.md`, "De scenario's naar de browser" |
+  | Een teamleider kan een melding van een ander team niet herverdelen | Idem: de teamwerkvoorraad toont geen melding van een ander team (T2) | Besloten, idem |
+  | Een consulent kan een melding niet herverdelen | Idem: de werkplek biedt een consulent geen herverdelen (T2) | Besloten, idem |
 
 - **CI op de head van #251** (`d80a279`, run 43616329050), uit de logs van de jobs: `omgeving` 48 scenario's via de
   API en 43 via de browser, alle geslaagd, 193 regels "ok" en 0 "FOUT"; `cluster` 43 via de browser achter nginx,
@@ -103,6 +106,9 @@ de use cases op 2026-11-14 (`apps/werkplek/src/Doelbalk.tsx`). Niets toetst dat 
   review van #247).
 - **De kopregels** van `verslag-en-correctie.feature` en `herverdelen.feature` zeggen nog "Eerst alleen via de API"
   (nagekeken op `a98437c`; het pad is alleen-lezen voor Claude Code).
+- [Q] **V11: officiële test-BSN's** (al open sinds 2026-10-24: `regels.md`, `besluiten-golden-cases-personen.md`,
+  dreigingsmodel `portaal.md` P5). De gesimuleerde BRP en het demoscript gebruiken tot dan synthetische nummers die de
+  elfproef niet halen (`111111111`, `222222222`, `333333333`).
 - **Niet gebouwd in deze ronde, en niet gepland:** taken (W7), koppeling beoordelen (W3), besluit voorbereiden (W6),
   "wie zag mijn gegevens" (P5), alle toestanden van het portaal in het schermenboek.
 
@@ -117,7 +123,8 @@ de use cases op 2026-11-14 (`apps/werkplek/src/Doelbalk.tsx`). Niets toetst dat 
    Daarna D2 en C2.
 2. **De kopregels** van `verslag-en-correctie.feature` en `herverdelen.feature` (regel 5 en 6). Een voorstel staat in
    de beschrijving van #251.
-3. **Akkoord op de redenen in `ALLEEN_VIA_DE_API`** (de tabel hierboven).
+3. **Akkoord op de tekst van de reden `CORRECTIE_VAN_EEN_COLLEGA`** in `ALLEEN_VIA_DE_API` (scenario 9 van het
+   verslag). De andere vier redenen staan al in besloten plannen (de tabel hierboven).
 4. **De [P]'s:**
    - "H2 afgerond met twee scenario's" (aanvulling in `plan-werkplek-herverdelen-en-overdragen.md`). [F] Inmiddels
      ingehaald: sinds V4 loopt ook het derde scenario via de browser, dus het besloten criterium (drie) is gehaald;
@@ -146,8 +153,11 @@ de use cases op 2026-11-14 (`apps/werkplek/src/Doelbalk.tsx`). Niets toetst dat 
 - [Q] **Het startscherm van een teamleider schrijft bij elke inlog een auditregel** per melding en, sinds T2, per
   team. Binnenkomen en raadplegen op verzoek onderscheiden, of een startscherm zonder meldingen (`werkvoorraad.md`, R4
   en M8).
-- [Q] **V11: officiële test-BSN's.** De gesimuleerde BRP gebruikt synthetische nummers die de elfproef niet halen
-  (`111111111`, `222222222`, `333333333`) tot de officiële test-BSN's in het bronregister staan.
+- [Q] **Een inwoner kan pas na de eerste melding een e-mailadres opgeven** (review #252, M1). [F] Zolang de inwoner
+  geen persoon is in de gemeente, geven `GET` en `PUT /portaal/kennisgeving` 404 (`berichten.ts`); de
+  ontvangstbevestiging van de eerste melding wordt zonder adres afgesloten als "niet verstuurd" en krijgt later geen
+  mail meer (`kennisgeving.ts`). Is dat gewenst, of moet een eerste melding ook een mail kunnen krijgen (R-021, Awb
+  2:10)? Het demoscript laat de mail zien bij een tweede melding.
 - [Q] **Moet herverdelen weigeren als de melding intussen bij een ander ligt** (`verdelen.md`, T6 en W7)?
 - [Q] **Twee consulenten met dezelfde naam** (`verdelen.md`, T5): de keuzelijst zegt "(1 van 2 met deze naam)", maar
   niet wie wie is. Een tweede gegeven is een nieuw gegeven over de medewerker.

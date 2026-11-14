@@ -658,6 +658,11 @@ zaak volgen`). Wie nog geen persoon is, krijgt een lege lijst zonder auditregel.
     de 48 uur [P]; na de 48 uur meldt de kennisgever dat in de log. Elke poging is een rij en een auditregel
     op het bericht (`kennisgeving sturen`, `kennisgeving sturen mislukt` of `kennisgeving niet sturen`); het
     adres staat nooit in de audit of de log.
+  - Na een herstel uit een back-up [P] (ADR-0031, aanvulling 2026-11-14; besluit van de eigenaar 2026-11-13; KG9):
+    wie na de back-up de voorkeur veranderde, krijgt een bericht `voorkeur opnieuw instellen` (bij geen melding,
+    met een vaste tekst zonder wettelijke claim) en een markering bij de laatste voorkeur. Zolang die markering
+    geldt, geeft de kennisgever `niet verstuurd` met reden `opnieuw instellen`, ook als de voorkeur aan staat. Een
+    nieuwe voorkeur heft de markering op. Het herstel schrijft een auditregel per bericht, als beheer.
 - Open vragen:
   - [Q] Een bericht bij melden namens een ander of bij registreren als melding (R-019); post als de inwoner
     niet instemde (art. 2:8).
@@ -665,11 +670,13 @@ zaak volgen`). Wie nog geen persoon is, krijgt een lege lijst zonder auditregel.
     van art. 2:10 per 2027-01-01.
   - [Q] Wie in de werkplek ziet dat een kennisgeving na 48 uur nog niet verstuurd is; nu alleen de log.
   - [Q] Het adres laten bevestigen voordat de eerste kennisgeving gaat (dreigingsmodel KG6).
+  - [Q] Na een herstel niet mailen tot de inwoner kiest: past dat bij art. 2:10 lid 1? Juridisch niet getoetst.
 - Golden cases: GC-051
 - Code: `apps/api/src/wmo-melding/domain/bericht.ts` en `kennisgeving.ts`; de use cases `berichten.ts` en
   `kennisgever.ts`; het bericht ontstaat in `melding-indienen.ts`; de routes in `portaal.controller.ts`; de
-  kennisgever in `apps/api/src/kennisgever/main.ts`; migraties `0016-bericht.ts` en
-  `0017-kennisgevingverzending.ts`; dreigingsmodel `docs/dreigingsmodel/kennisgeving.md`
+  kennisgever in `apps/api/src/kennisgever/main.ts`; migraties `0016-bericht.ts`,
+  `0017-kennisgevingverzending.ts` en `0020-voorkeur-opnieuw-instellen.ts`; het herstel in
+  `apps/api/src/database/herstel.ts`; dreigingsmodel `docs/dreigingsmodel/kennisgeving.md`
 
 ## R-022 Teamleiderschap per team
 

@@ -298,6 +298,15 @@ besloten.
   back-up van één migratie terug en een van vóór migratie 0006, met na de back-up een auditregel per actortype via
   de auditopslag van de API; en een migratie die faalt, waarna niets veranderd is. `test-herstel-audit.sh` (in
   `pnpm controle`) toetst het slot nu met de CLI. `oefen-herstel.sh` loopt in de job `cluster` via de nieuwe weg.
+- [F] Postgres schrijft een check uit een migratie soms anders dan na een back-up en herstel: `((a AND b) AND c)`
+  tegen `(a AND b AND c)` (gezien op `kennisgevingvoorkeur_adres_geldig`, in `test-herstel-schema.sh`). De
+  vergelijking van het schema in stap 7 laat daarom de haakjes weg. Een verschil alleen in de groepering ziet ze dus
+  niet; namen, typen, kolommen en operatoren wel. Wijkt het schema af, dan noemt de melding de eerste regels die
+  verschillen (alleen definities, geen gegevens).
+- [F] Wacht het herstel te lang op een lock (SQLSTATE `55P03`, als de pool een `lock_timeout` zet), dan verandert er
+  niets en meldt herstel-cli "database bezet, probeer opnieuw".
+- [F] `controleer-afscherming.sh` start een pod zoals de herstelpod, met een sonde: postgres open; Keycloak, de
+  objectopslag en de API dicht. `test-herstel-schema.sh` toetst ook dat een back-up met `COPY` geweigerd wordt.
 - [A] Een herstel duurt nu iets langer: de pod moet starten. Niet gemeten.
 
 ## Gevolgen

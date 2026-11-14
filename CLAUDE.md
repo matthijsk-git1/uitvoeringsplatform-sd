@@ -315,3 +315,5 @@ zijn, gaan er elk kwartaal weer uit.)
   Een toets van wat Terug na uitloggen laat zien, start de volledige Chromium zonder
   `--disable-back-forward-cache`. Een scherm met persoonsgegevens krijgt `no-store`, niet `no-cache` (#212,
   dreigingsmodel `verslag.md` VS8; geborgd in `tests/veiligheid/terug-na-uitloggen.ts`).
+- Lijn Markdown-tabellen niet uit en draai geen Prettier op `.md` (het staat in `.prettierignore`): een opnieuw
+  uitgelijnde tabel laat elke andere PR op hetzelfde bestand botsen (ADR-0019, aanvulling 2026-11-13).

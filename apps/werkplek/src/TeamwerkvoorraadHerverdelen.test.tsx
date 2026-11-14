@@ -1,4 +1,4 @@
-import { fireEvent, render, screen, within } from '@testing-library/react';
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { beforeEach, describe, expect, it } from 'vitest';
 import { App } from './App';
 import { gebruikNepBff, ok, type Route } from './test/nep-bff';
@@ -51,6 +51,15 @@ const ongeldig =
     lichaam: { message: `Ongeldige invoer: ${fout}`, error: 'Unprocessable Entity', statusCode: 422 },
   });
 
+/** De lijst zonder M-2: een collega-teamleider heeft hem intussen weggezet. */
+const zonderM2 = { ...teamwerkvoorraad, meldingen: teamwerkvoorraad.meldingen.filter((m) => m.id !== 'M-2') };
+
+/** De focus staat op het blok met de foutmelding (met tabindex -1), niet op de pagina zelf. */
+const focusOpFoutmelding = (fout: HTMLElement) =>
+  document.activeElement !== document.body &&
+  document.activeElement?.getAttribute('tabindex') === '-1' &&
+  document.activeElement.contains(fout);
+
 const aantalKeerOpgehaald = () => bff.verzoeken.filter((v) => v.pad.startsWith('/api/teamwerkvoorraad')).length;
 
 beforeEach(() => {
@@ -85,7 +94,12 @@ describe('het formulier onder de regel', () => {
     const rijen = within(await tabel()).getAllByRole('row');
     expect(within(rijen[1] as HTMLElement).getAllByRole('cell')[0]?.textContent).toBe('M-2');
     expect(within(rijen[2] as HTMLElement).getByRole('form', { name: 'Melding M-2 herverdelen' })).toBeDefined();
-    expect((await knop('Herverdelen melding M-2')).getAttribute('aria-expanded')).toBe('true');
+    const open = await knop('Herverdelen melding M-2');
+    expect(open.getAttribute('aria-expanded')).toBe('true');
+    // De knop wijst naar het formulier dat hij opent (review PR #248, punt 5).
+    expect(document.getElementById(open.getAttribute('aria-controls') ?? '')).toBe(
+      await formulier('Melding M-2 herverdelen'),
+    );
   });
 
   it('de reden uit de vaste lijst van de API, en een toelichting', async () => {
@@ -319,6 +333,27 @@ describe('andere antwoorden', () => {
     expect(aantalKeerOpgehaald()).toBe(2);
   });
 
+  // Review PR #248, punt 1: het formulier gaat dicht, en daarmee de knop Bevestigen die de focus had (WCAG 2.4.3).
+  it('404, de melding staat na het opnieuw ophalen nog in de lijst: de focus op de knop van die regel', async () => {
+    legVast(() => ({ status: 404 }));
+    const f = await openM2();
+    fireEvent.click(f.getByRole('button', { name: 'Bevestigen' }));
+
+    await screen.findByRole('alert');
+    await waitFor(async () => expect(document.activeElement).toBe(await knop('Herverdelen melding M-2')));
+  });
+
+  it('404, de melding staat er na het opnieuw ophalen niet meer: de focus op de foutmelding', async () => {
+    legVast(() => ({ status: 404 }));
+    const f = await openM2();
+    bff.routes['GET /api/teamwerkvoorraad'] = ok(zonderM2);
+    fireEvent.click(f.getByRole('button', { name: 'Bevestigen' }));
+
+    const fout = await screen.findByRole('alert');
+    await waitFor(() => expect(focusOpFoutmelding(fout)).toBe(true));
+    expect(screen.queryByRole('button', { name: 'Herverdelen melding M-2' })).toBeNull();
+  });
+
   it('even bezet (503): in het formulier, met wanneer opnieuw', async () => {
     legVast(() => ({ status: 503, headers: { 'Retry-After': '2' } }));
     const f = await openM2();
@@ -352,6 +387,31 @@ describe('andere antwoorden', () => {
       );
       expect(screen.queryByRole('form')).toBeNull();
       expect(aantalKeerOpgehaald()).toBe(2);
+    },
+  );
+
+  it.each([502, 504])(
+    'geen duidelijk antwoord (%i), de melding staat er nog: de focus op de knop van die regel',
+    async (status) => {
+      legVast(() => ({ status }));
+      const f = await openM2();
+      fireEvent.click(f.getByRole('button', { name: 'Bevestigen' }));
+
+      await screen.findByRole('alert');
+      await waitFor(async () => expect(document.activeElement).toBe(await knop('Herverdelen melding M-2')));
+    },
+  );
+
+  it.each([502, 504])(
+    'geen duidelijk antwoord (%i), de melding staat er niet meer: de focus op de foutmelding',
+    async (status) => {
+      legVast(() => ({ status }));
+      const f = await openM2();
+      bff.routes['GET /api/teamwerkvoorraad'] = ok(zonderM2);
+      fireEvent.click(f.getByRole('button', { name: 'Bevestigen' }));
+
+      const fout = await screen.findByRole('alert');
+      await waitFor(() => expect(focusOpFoutmelding(fout)).toBe(true));
     },
   );
 

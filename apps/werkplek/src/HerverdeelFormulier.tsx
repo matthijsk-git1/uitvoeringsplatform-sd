@@ -53,10 +53,13 @@ export function handelingVoor(melding: Pick<Teamwerkvoorraadregel, 'toegewezenAa
 }
 
 export function HerverdeelFormulier({
+  id: formulierId,
   melding,
   namen,
   onAfloop,
 }: {
+  /** Het ID van het formulier, waar de knop van de regel met `aria-controls` naar wijst. */
+  id: string;
   melding: Teamwerkvoorraadregel;
   namen: Teamnamen;
   onAfloop: (afloop: Afloop) => void;
@@ -133,7 +136,7 @@ export function HerverdeelFormulier({
   const huidig = melding.toegewezenAan === null ? undefined : namen.consulent(melding.toegewezenAan);
 
   return (
-    <form aria-labelledby={`${id}-kop`} onSubmit={(e) => void bevestig(e)} noValidate>
+    <form id={formulierId} aria-labelledby={`${id}-kop`} onSubmit={(e) => void bevestig(e)} noValidate>
       <Heading level={2} id={`${id}-kop`} ref={kop} tabIndex={-1}>
         Melding {melding.id} {handeling.naam.toLowerCase()}
       </Heading>

@@ -2,7 +2,7 @@ import type { Kysely } from 'kysely';
 import { describe, expect, it } from 'vitest';
 import type { Schema } from '../database/schema.js';
 import { Log } from '../log/log.js';
-import { leesConfiguratie } from './configuratie.js';
+import { leesConfiguratie, leesLockTimeout } from './configuratie.js';
 import { parseGemeente } from './gemeente.js';
 import { GemeenteDatabases, maakPool, type Verbinding } from './gemeente-databases.js';
 
@@ -94,5 +94,54 @@ describe('maakPool (LES-0012)', () => {
     expect(regels).toEqual(['vlietdorp: verbinding met gemeente_vlietdorp in de pool verbroken: Error (ECONNRESET)']);
     expect(regels.join()).not.toContain('geheim-v');
     await pool.end();
+  });
+});
+
+describe('maakPool: lock_timeout (ADR-0033, aanvulling 2026-11-14)', () => {
+  const verbinding: Verbinding = {
+    host: 'db.lokaal',
+    poort: 6543,
+    database: 'gemeente_vlietdorp',
+    gebruiker: 'app_vlietdorp',
+    wachtwoord: 'geheim-v',
+  };
+  const vlietdorp = parseGemeente('vlietdorp', ['vlietdorp']);
+
+  it('zonder variabele: elke verbinding krijgt lock_timeout=5000 als startoptie', async () => {
+    const pool = maakPool(verbinding, vlietdorp, undefined, leesLockTimeout({}));
+    expect(pool.options.options).toBe('-c lock_timeout=5000');
+    await pool.end();
+  });
+
+  it('DB_LOCK_TIMEOUT_MS overschrijft de standaard', async () => {
+    const pool = maakPool(verbinding, vlietdorp, undefined, leesLockTimeout({ DB_LOCK_TIMEOUT_MS: '200' }));
+    expect(pool.options.options).toBe('-c lock_timeout=200');
+    await pool.end();
+  });
+
+  it('zonder vierde argument leest maakPool de variabele uit de omgeving', async () => {
+    const vorige = process.env['DB_LOCK_TIMEOUT_MS'];
+    process.env['DB_LOCK_TIMEOUT_MS'] = '750';
+    try {
+      const pool = maakPool(verbinding, vlietdorp);
+      expect(pool.options.options).toBe('-c lock_timeout=750');
+      await pool.end();
+    } finally {
+      if (vorige === undefined) delete process.env['DB_LOCK_TIMEOUT_MS'];
+      else process.env['DB_LOCK_TIMEOUT_MS'] = vorige;
+    }
+  });
+
+  it.each(['0', '-1', '1.5', 'abc', '', ' 200', '200ms', '99999999999'])(
+    'weigert DB_LOCK_TIMEOUT_MS=%j, met alleen de naam van de variabele in de melding',
+    (waarde) => {
+      expect(() => leesLockTimeout({ DB_LOCK_TIMEOUT_MS: waarde })).toThrow(
+        /^Ongeldige of ontbrekende configuratie: DB_LOCK_TIMEOUT_MS$/,
+      );
+    },
+  );
+
+  it.each([0, -5, 1.5, Number.NaN])('maakPool weigert een lock_timeout van %s', (waarde) => {
+    expect(() => maakPool(verbinding, vlietdorp, undefined, waarde)).toThrow(/lock_timeout/);
   });
 });

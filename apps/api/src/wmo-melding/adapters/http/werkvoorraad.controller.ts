@@ -22,6 +22,7 @@ import { AlVrijgegeven } from '../../application/documenten-consulent.js';
 import { type Herverdeeld, MeldingHerverdelen, OngeldigeInvoer } from '../../application/melding-herverdelen.js';
 import { MeldingInzien, MeldingNietGevonden } from '../../application/melding-inzien.js';
 import { MeldingOppakken, type Opgepakt, OppakkenNietMogelijk } from '../../application/melding-oppakken.js';
+import { NietVerstrekt } from '../../application/niet-verstrekt.js';
 import {
   GeenTeamleider,
   type Teamwerkvoorraad,
@@ -53,7 +54,8 @@ function leesBody<T>(schema: z.ZodType<T>, waarde: unknown): T {
 
 /**
  * Weigeringen naar HTTP (ADR-0020; besluiten-briefing-c.md punt 9; ook bij inzien en het verslag):
- * mag niet of bestaat niet 404, een invoerfout 422. Beide zonder gegevens van melding of persoon.
+ * mag niet of bestaat niet 404, een invoerfout 422. Beide zonder gegevens van melding of persoon. Een 422
+ * van verstrekken of verwerken heeft ook `reden` en zo nodig `leeg` (NietVerstrekt; ADR-0028).
  */
 export function statusVoorWeigering(fout: unknown): 404 | 409 | 422 | undefined {
   if (fout instanceof MeldingNietGevonden || fout instanceof TeamNietGevonden) return 404;
@@ -73,7 +75,18 @@ export function alsHttpFout(fout: unknown): unknown {
   const status = statusVoorWeigering(fout);
   if (status === 404) return new NotFoundException();
   if (status === 409) return new ConflictException((fout as Error).message);
-  if (status === 422) return new UnprocessableEntityException((fout as Error).message);
+  if (status === 422) {
+    const message = (fout as Error).message;
+    // Verstrekken en verwerken: de reden en de lege letters als veld naast de zin (ADR-0028, aanvulling
+    // 2026-11-14). Verder dezelfde vorm als een 422 met alleen de zin.
+    if (fout instanceof NietVerstrekt) {
+      return new UnprocessableEntityException({
+        ...(new UnprocessableEntityException(message).getResponse() as object),
+        ...fout.weigering,
+      });
+    }
+    return new UnprocessableEntityException(message);
+  }
   return fout;
 }
 

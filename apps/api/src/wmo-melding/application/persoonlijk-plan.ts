@@ -7,6 +7,7 @@ import type { Documentopslag, Documenttransacties, Inhoudsopslag } from './docum
 import type { PortaalLezer } from './eigen-zaak-inzien.js';
 import { OngeldigeInvoer } from './melding-herverdelen.js';
 import type { Inwoner } from './melding-indienen.js';
+import { auditInNieuweTransactie, metAuditBijBezet } from './melding-bezet.js';
 import { MeldingNietGevonden } from './melding-inzien.js';
 
 // R-020 Persoonlijk plan (docs/context/wmo-melding/regels.md; R-VB3 en de besluiten voor de bouw in
@@ -85,32 +86,42 @@ export class PersoonlijkPlanIndienen {
     // 2. De inhoud naar de objectopslag, buiten de transactie en dus buiten de lock (ADR-0033).
     const bewaard = await this.inhoudsopslag.bewaar(gemeente, inhoud, getoetst.mediatype);
 
-    // 3. Lock op de melding, opnieuw toetsen of de persoon de cliënt is, en opslaan.
+    // 3. Lock op de melding, opnieuw toetsen of de persoon de cliënt is, en opslaan. Bij een lock_timeout een
+    // auditregel in een nieuwe transactie (ADR-0033, aanvulling 2026-11-14).
+    const bezet = auditInNieuweTransactie(
+      this.transacties,
+      gemeente,
+      regel(wie, 'toevoegen bezet', 'melding', melding),
+    );
     return uit(
-      await this.transacties.binnen(gemeente, async (opslag): Promise<Uitkomst<PlanOntvangen>> => {
-        await opslag.vergrendelMelding(melding);
-        if (!(await opslag.rollenBij(melding, getoetst.persoon)).includes('cliënt')) {
-          return weiger(opslag)(new MeldingNietGevonden());
-        }
-        const id = this.nieuwId();
-        await opslag.voegDocumentToe({
-          id,
-          melding,
-          soort: 'persoonlijk plan',
-          herkomst: 'inwoner',
-          // Geen vrije tekst van de inwoner nodig: wat het is, zegt de soort.
-          onderwerp: 'persoonlijk plan',
-          mediatype: getoetst.mediatype,
-          grootte: bewaard.grootte,
-          sha256: bewaard.sha256,
-          objectsleutel: bewaard.sleutel,
-          objectversie: bewaard.versie,
-          toegevoegdDoor: getoetst.persoon,
-          toegevoegdOp: tijdstip,
-        });
-        await opslag.schrijfAudit(regel(wie, 'toevoegen', 'document', id));
-        return { gelukt: { melding, document: id, ontvangenOp: tijdstip } };
-      }),
+      await metAuditBijBezet(
+        () =>
+          this.transacties.binnen(gemeente, async (opslag): Promise<Uitkomst<PlanOntvangen>> => {
+            await opslag.vergrendelMelding(melding);
+            if (!(await opslag.rollenBij(melding, getoetst.persoon)).includes('cliënt')) {
+              return weiger(opslag)(new MeldingNietGevonden());
+            }
+            const id = this.nieuwId();
+            await opslag.voegDocumentToe({
+              id,
+              melding,
+              soort: 'persoonlijk plan',
+              herkomst: 'inwoner',
+              // Geen vrije tekst van de inwoner nodig: wat het is, zegt de soort.
+              onderwerp: 'persoonlijk plan',
+              mediatype: getoetst.mediatype,
+              grootte: bewaard.grootte,
+              sha256: bewaard.sha256,
+              objectsleutel: bewaard.sleutel,
+              objectversie: bewaard.versie,
+              toegevoegdDoor: getoetst.persoon,
+              toegevoegdOp: tijdstip,
+            });
+            await opslag.schrijfAudit(regel(wie, 'toevoegen', 'document', id));
+            return { gelukt: { melding, document: id, ontvangenOp: tijdstip } };
+          }),
+        bezet,
+      ),
     );
   }
 }

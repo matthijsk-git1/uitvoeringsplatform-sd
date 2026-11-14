@@ -3,6 +3,7 @@ import type { Doel } from '../domain/doel.js';
 import { teOverdragen, toetsReden } from '../domain/herverdelen.js';
 import { toetsDoel } from '../domain/rol-doel.js';
 import { isTeamleiderVanTeam } from '../domain/team.js';
+import { auditInNieuweTransactie, metAuditBijBezet } from './melding-bezet.js';
 import { OngeldigeInvoer } from './melding-herverdelen.js';
 import type { Medewerker } from './poorten.js';
 import type { Verdeeltransacties } from './verdeelopslag.js';
@@ -60,49 +61,59 @@ export class WerkOverdragen {
       doel: DOEL,
     });
 
-    const uitkomst = await this.transacties.binnen(teamleider.gemeente, async (opslag): Promise<Uitkomst> => {
-      const weiger = async (weigering: 'niet gevonden' | OngeldigeInvoer): Promise<Uitkomst> => {
-        await opslag.schrijfAudit(regel('overdragen geweigerd', 'team', team));
-        return { weigering };
-      };
-      if (!teamleider.rollen.includes('teamleider') || !toetsDoel(teamleider.rollen, DOEL).toegestaan) {
-        return weiger('niet gevonden');
-      }
-      await opslag.vergrendelTeam(team);
-      // R-022: teamleider van dit team.
-      if (!isTeamleiderVanTeam(await opslag.teamrollenVan(team, teamleider.id))) return weiger('niet gevonden');
+    // ADR-0033, aanvulling 2026-11-14: bij een lock_timeout (team of melding) een auditregel in een nieuwe transactie.
+    const bezet = auditInNieuweTransactie(
+      this.transacties,
+      teamleider.gemeente,
+      regel('overdragen bezet', 'team', team),
+    );
+    const uitkomst = await metAuditBijBezet(
+      () =>
+        this.transacties.binnen(teamleider.gemeente, async (opslag): Promise<Uitkomst> => {
+          const weiger = async (weigering: 'niet gevonden' | OngeldigeInvoer): Promise<Uitkomst> => {
+            await opslag.schrijfAudit(regel('overdragen geweigerd', 'team', team));
+            return { weigering };
+          };
+          if (!teamleider.rollen.includes('teamleider') || !toetsDoel(teamleider.rollen, DOEL).toegestaan) {
+            return weiger('niet gevonden');
+          }
+          await opslag.vergrendelTeam(team);
+          // R-022: teamleider van dit team.
+          if (!isTeamleiderVanTeam(await opslag.teamrollenVan(team, teamleider.id))) return weiger('niet gevonden');
 
-      const reden = toetsReden(invoer.reden, invoer.toelichting);
-      if (!reden.geldig) return weiger(new OngeldigeInvoer(reden.fout));
-      const van = invoer.van?.trim() ?? '';
-      const naar = invoer.naar?.trim() ?? '';
-      if (van === '') return weiger(new OngeldigeInvoer('vorige consulent ontbreekt'));
-      if (naar === '') return weiger(new OngeldigeInvoer('consulent ontbreekt'));
-      // [P] Overdragen aan dezelfde consulent verandert niets; zonder deze toets kwam er toch per melding een
-      // toewijzing, een taak en een auditregel bij. Besluit eigenaar 2026-11-13 (T4, W5 in
-      // docs/dreigingsmodel/verdelen.md).
-      if (van === naar) return weiger(new OngeldigeInvoer('nieuwe consulent is dezelfde als de vorige'));
-      if (!(await opslag.teamrollenVan(team, naar)).includes('consulent')) return weiger('niet gevonden');
+          const reden = toetsReden(invoer.reden, invoer.toelichting);
+          if (!reden.geldig) return weiger(new OngeldigeInvoer(reden.fout));
+          const van = invoer.van?.trim() ?? '';
+          const naar = invoer.naar?.trim() ?? '';
+          if (van === '') return weiger(new OngeldigeInvoer('vorige consulent ontbreekt'));
+          if (naar === '') return weiger(new OngeldigeInvoer('consulent ontbreekt'));
+          // [P] Overdragen aan dezelfde consulent verandert niets; zonder deze toets kwam er toch per melding een
+          // toewijzing, een taak en een auditregel bij. Besluit eigenaar 2026-11-13 (T4, W5 in
+          // docs/dreigingsmodel/verdelen.md).
+          if (van === naar) return weiger(new OngeldigeInvoer('nieuwe consulent is dezelfde als de vorige'));
+          if (!(await opslag.teamrollenVan(team, naar)).includes('consulent')) return weiger('niet gevonden');
 
-      const meldingen = teOverdragen(await opslag.meldingenVan(team, van)).sort();
-      for (const id of meldingen) {
-        // Alles of niets: is één melding intussen gewijzigd, dan draait de fout de hele opdracht terug.
-        if (!(await opslag.herverdeel(id, van, naar)))
-          throw new Error('Een toewijzing veranderde tijdens het overdragen');
-        await opslag.voegToewijzingToe({
-          melding: id,
-          soort: 'overdragen',
-          consulent: naar,
-          reden: reden.reden,
-          toelichting: reden.toelichting,
-          tijdstip,
-          actor: teamleider.id,
-        });
-        await opslag.voegTaakToe({ soort: 'overdracht', melding: id });
-        await opslag.schrijfAudit(regel('overdragen', 'melding', id));
-      }
-      return { overgedragen: { team, consulent: naar, meldingen } };
-    });
+          const meldingen = teOverdragen(await opslag.meldingenVan(team, van)).sort();
+          for (const id of meldingen) {
+            // Alles of niets: is één melding intussen gewijzigd, dan draait de fout de hele opdracht terug.
+            if (!(await opslag.herverdeel(id, van, naar)))
+              throw new Error('Een toewijzing veranderde tijdens het overdragen');
+            await opslag.voegToewijzingToe({
+              melding: id,
+              soort: 'overdragen',
+              consulent: naar,
+              reden: reden.reden,
+              toelichting: reden.toelichting,
+              tijdstip,
+              actor: teamleider.id,
+            });
+            await opslag.voegTaakToe({ soort: 'overdracht', melding: id });
+            await opslag.schrijfAudit(regel('overdragen', 'melding', id));
+          }
+          return { overgedragen: { team, consulent: naar, meldingen } };
+        }),
+      bezet,
+    );
 
     if ('overgedragen' in uitkomst) return uitkomst.overgedragen;
     if (uitkomst.weigering === 'niet gevonden') throw new TeamNietGevonden();

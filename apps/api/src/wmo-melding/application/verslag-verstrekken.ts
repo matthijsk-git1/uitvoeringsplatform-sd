@@ -18,6 +18,8 @@ import type { Versie, Verslagtransacties } from './verslagopslag.js';
 //   422, een invoerfout (besluiten-briefing-c.md punt 9);
 // - al verstrekt: 409; een nieuwe versie hoort bij een correctie (bouwstap D2).
 // Elke weigering schrijft `verstrekken geweigerd`; op het verslag als dat er is, anders op de melding.
+// Tegelijk (ADR-0033): de lock op de melding is de eerste stap. Een tweede poging wacht en krijgt dan 409,
+// of 404 als de melding intussen is herverdeeld; altijd met een auditregel.
 
 const DOEL: Doel = 'onderzoek';
 
@@ -58,7 +60,8 @@ export class VerslagVerstrekken {
         await opslag.schrijfAudit(regel('verstrekken geweigerd', objecttype, objectId));
         return { weigering };
       };
-      if (!magBehandelen(medewerker, await opslag.haalMelding(melding), DOEL)) {
+      // ADR-0033: eerst de lock op de melding. Een tweede verstrekking wacht hier en ziet daarna de versie.
+      if (!magBehandelen(medewerker, await opslag.vergrendelMelding(melding), DOEL)) {
         return weiger(new MeldingNietGevonden(), 'melding', melding);
       }
       const verslag = await opslag.verslagVan(melding);

@@ -737,7 +737,7 @@ describe('delen met de inwoner (R-014; plan stap 3)', () => {
       ).toBe('_blank');
     });
 
-    it('geen duidelijk antwoord (504): niet zeker, en het verslag opnieuw ophalen', async () => {
+    it('geen duidelijk antwoord (504) en niet gedeeld: opnieuw opgehaald, dat zegt het scherm; de focus op de knop', async () => {
       deelt(() => ({ status: 504 }));
       await open();
 
@@ -745,9 +745,81 @@ describe('delen met de inwoner (R-014; plan stap 3)', () => {
       jaDelen();
 
       expect((await screen.findByRole('alert')).textContent).toBe(
-        'Het is niet zeker of het verslag is gedeeld: er kwam geen duidelijk antwoord. Het verslag is opnieuw opgehaald; staat er niet dat het gedeeld is, probeer het dan opnieuw.',
+        'Er kwam geen duidelijk antwoord. Het verslag is opnieuw opgehaald en is niet gedeeld; probeer het opnieuw.',
       );
-      await waitFor(() => expect(gets()).toHaveLength(2));
+      expect(gets()).toHaveLength(2);
+      await waitFor(() =>
+        expect(document.activeElement).toBe(screen.getByRole('button', { name: 'Delen met de inwoner' })),
+      );
+    });
+
+    it('geen duidelijk antwoord (504), maar toch gedeeld: de bevestiging, op slot, de focus erop (review #247, M2)', async () => {
+      let opgehaald = 0;
+      bff.routes[`GET ${PAD}`] = () => ({
+        status: 200,
+        lichaam: structuredClone(opgehaald++ === 0 ? volledig : verstrekt),
+      });
+      deelt(() => ({ status: 504 }));
+      await open();
+
+      delen();
+      jaDelen();
+
+      const bevestiging = await screen.findByText(
+        'Er kwam geen duidelijk antwoord, maar het verslag is gedeeld met de inwoner; het is opnieuw opgehaald.',
+      );
+      expect(bevestiging.closest('[role="status"]')).not.toBeNull();
+      expect(screen.queryByRole('alert')).toBeNull();
+      expect(waarde('Versie')).toBe('1');
+      expect(screen.queryByRole('button', { name: 'Opslaan' })).toBeNull();
+      await waitFor(() => expect(document.activeElement).toBe(bevestiging));
+    });
+
+    it('geen duidelijk antwoord, en opnieuw ophalen lukt ook niet: niet zeker; de focus op de kop', async () => {
+      let opgehaald = 0;
+      bff.routes[`GET ${PAD}`] = () =>
+        opgehaald++ === 0 ? { status: 200, lichaam: structuredClone(volledig) } : { status: 500 };
+      deelt(() => ({ status: 502 }));
+      await open();
+
+      delen();
+      jaDelen();
+
+      expect(
+        await screen.findByText(
+          'Het is niet zeker of het verslag is gedeeld: er kwam geen duidelijk antwoord, en het verslag kon niet opnieuw worden opgehaald. Vernieuw de pagina om te zien of het gedeeld is.',
+        ),
+      ).toBeDefined();
+      await waitFor(() =>
+        expect(document.activeElement).toBe(screen.getByRole('heading', { level: 1, name: 'Verslag van melding M-1' })),
+      );
+    });
+
+    it('na een geslaagd delen staat de focus op de bevestiging', async () => {
+      deelt(ok(gedeeld));
+      await open();
+
+      delen();
+      jaDelen();
+
+      const bevestiging = await screen.findByText(/^Het verslag is gedeeld met de inwoner/);
+      await waitFor(() => expect(document.activeElement).toBe(bevestiging));
+    });
+
+    it('na al gedeeld (409) staat de focus op de bevestiging', async () => {
+      let opgehaald = 0;
+      bff.routes[`GET ${PAD}`] = () => ({
+        status: 200,
+        lichaam: structuredClone(opgehaald++ === 0 ? volledig : verstrekt),
+      });
+      deelt(() => ({ status: 409 }));
+      await open();
+
+      delen();
+      jaDelen();
+
+      const bevestiging = await screen.findByText(/^Het verslag was al gedeeld met de inwoner/);
+      await waitFor(() => expect(document.activeElement).toBe(bevestiging));
     });
 
     it('een andere fout (500): opnieuw proberen', async () => {

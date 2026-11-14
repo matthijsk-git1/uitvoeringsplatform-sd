@@ -58,6 +58,11 @@ type Delenstap = 'knop' | 'bevestigen';
 
 const DELEN_KNOP = 'verslag-delen';
 const GELUKT = 'verslag-gedeeld';
+/**
+ * De kop van het scherm: de vaste plek voor de focus als het element waar die heen moest, er niet (meer) is. Zo valt
+ * de focus nooit op de pagina, ook niet als het scherm na opnieuw ophalen anders is dan verwacht (review #247, M2).
+ */
+const KOP = 'verslag-kop';
 
 const lijst = new Intl.ListFormat('nl-NL', { type: 'conjunction' });
 function invoerVan(onderwerpen: readonly Onderwerp[]): Record<Letter, Invoer> {
@@ -112,15 +117,18 @@ function naDelen(verslag: Verslag, verstrekt: Verstrekt): Verslag {
 }
 
 /**
- * Zet na de volgende render de focus op het element met dit ID: een knop die dan weer aan staat, of een veld met een
- * fout. Een knop die weggaat terwijl hij de focus heeft, laat de focus anders op de pagina vallen (WCAG 2.4.3).
+ * Zet na de volgende render de focus op het eerste element dat er is, van de ID's in deze volgorde: een knop die dan
+ * weer aan staat, of een veld met een fout. Is er geen van alle, dan op de kop van het scherm. Een knop die weggaat
+ * terwijl hij de focus heeft, laat de focus anders op de pagina vallen (WCAG 2.4.3).
  */
-function useFocusNa(): (elementId: string) => void {
-  const [doel, zetDoel] = useState<{ elementId: string } | null>(null);
+function useFocusNa(): (...elementIds: string[]) => void {
+  const [doel, zetDoel] = useState<{ elementIds: readonly string[] } | null>(null);
   useEffect(() => {
-    if (doel) document.getElementById(doel.elementId)?.focus();
+    if (!doel) return;
+    const gevonden = [...doel.elementIds, KOP].map((id) => document.getElementById(id)).find((e) => e !== null);
+    gevonden?.focus();
   }, [doel]);
-  return useCallback((elementId: string) => zetDoel({ elementId }), []);
+  return useCallback((...elementIds: string[]) => zetDoel({ elementIds }), []);
 }
 
 /** De API beslist of je het verslag mag zien; niet toegewezen is hetzelfde als niet gevonden (ADR-0020). */
@@ -134,14 +142,17 @@ export function VerslagScherm({ id, peildatum }: { id: string; peildatum: string
   const [leeg, zetLeeg] = useState<readonly Letter[]>([]);
   const focusNa = useFocusNa();
 
-  const laad = useCallback(async () => {
+  /** Haalt het verslag (opnieuw) op en zet het formulier; geeft wat de API gaf, of undefined als dat niet lukte. */
+  const laad = useCallback(async (): Promise<Verslag | undefined> => {
     try {
       const verslag = await haalVerslag(id);
       zetStand(
         verslag ? { soort: 'gevonden', verslag, invoer: invoerVan(verslag.onderwerpen) } : { soort: 'niet gevonden' },
       );
+      return verslag;
     } catch (fout) {
       zetStand(fout instanceof BffFout && fout.status === 404 ? { soort: 'niet gevonden' } : { soort: 'fout' });
+      return undefined;
     }
   }, [id]);
 
@@ -236,10 +247,24 @@ export function VerslagScherm({ id, peildatum }: { id: string; peildatum: string
       });
       await laad();
       focusNa(GELUKT);
+    } else if (uitkomst.uitkomst === 'onzeker') {
+      // Geen duidelijk antwoord: opnieuw ophalen. Is het toch gedeeld, dan is dat hetzelfde als al gedeeld: de
+      // bevestiging, en het scherm op slot. Anders zegt het scherm dat het niet gedeeld is (review #247, M2).
+      const opnieuw = await laad();
+      if (opnieuw?.status === 'verstrekt') {
+        zetDeelbericht({
+          soort: 'gelukt',
+          tekst:
+            'Er kwam geen duidelijk antwoord, maar het verslag is gedeeld met de inwoner; het is opnieuw opgehaald.',
+        });
+        focusNa(GELUKT);
+      } else {
+        zetDeelbericht({ soort: 'fout', tekst: opnieuw ? NA_ONZEKER_NIET_GEDEELD : nietGedeeld(uitkomst) });
+        focusNa(DELEN_KNOP);
+      }
     } else {
       zetDeelbericht({ soort: 'fout', tekst: nietGedeeld(uitkomst) });
-      if (uitkomst.uitkomst === 'onzeker') await laad();
-      // Bij lege onderwerpen naar het eerste lege veld; anders terug naar de knop, als die er nog is.
+      // Bij lege onderwerpen naar het eerste lege veld; anders terug naar de knop.
       focusNa(uitkomst.uitkomst === 'leeg onderwerp' ? `inhoud-${uitkomst.leeg[0] ?? 'a'}` : DELEN_KNOP);
     }
     zetBezig(false);
@@ -250,7 +275,9 @@ export function VerslagScherm({ id, peildatum }: { id: string; peildatum: string
       <Paragraph>
         <Link href={metPeildatum(`/meldingen/${encodeURIComponent(id)}`, peildatum)}>Terug naar de zaak</Link>
       </Paragraph>
-      <Heading level={1}>Verslag van melding {id}</Heading>
+      <Heading level={1} id={KOP} tabIndex={-1}>
+        Verslag van melding {id}
+      </Heading>
       {stand.soort === 'laden' && <Paragraph>Bezig met laden…</Paragraph>}
       {stand.soort === 'niet gevonden' && (
         <Mededeling soort="fout" rol="alert">
@@ -328,6 +355,10 @@ export function VerslagScherm({ id, peildatum }: { id: string; peildatum: string
   );
 }
 
+/** Geen duidelijk antwoord, en het verslag dat daarna is opgehaald, is niet gedeeld. */
+const NA_ONZEKER_NIET_GEDEELD =
+  'Er kwam geen duidelijk antwoord. Het verslag is opnieuw opgehaald en is niet gedeeld; probeer het opnieuw.';
+
 const EERST_OPSLAAN =
   'Sla het verslag eerst op. Delen deelt wat is opgeslagen, en op het scherm staan wijzigingen die nog niet zijn opgeslagen.';
 
@@ -394,7 +425,8 @@ function nietGedeeld(uitkomst: Exclude<Delen, { uitkomst: 'gedeeld' | 'al gedeel
         </>
       );
     case 'onzeker':
-      return 'Het is niet zeker of het verslag is gedeeld: er kwam geen duidelijk antwoord. Het verslag is opnieuw opgehaald; staat er niet dat het gedeeld is, probeer het dan opnieuw.';
+      // Alleen als ook opnieuw ophalen niet lukte; anders weet het scherm het wel (`deel`).
+      return 'Het is niet zeker of het verslag is gedeeld: er kwam geen duidelijk antwoord, en het verslag kon niet opnieuw worden opgehaald. Vernieuw de pagina om te zien of het gedeeld is.';
     case 'fout':
       return 'Het verslag kon niet worden gedeeld. Probeer het opnieuw.';
   }

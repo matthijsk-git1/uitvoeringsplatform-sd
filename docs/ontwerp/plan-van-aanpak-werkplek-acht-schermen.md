@@ -192,7 +192,7 @@ demoscript in [`docs/demo/werkplek-en-portaal.md`](../demo/werkplek-en-portaal.m
 - [F] Gemerged: P0 (#230), A1 (#233), F1 (#234), H1 (#236), F2 (#238), S1 (#239, #244), T1 (#240), D1 (#241), V2
   (#242), C1 (#243), V3 (#247), T2 (#248, #249), T3 (#250) en V4 (#251). Het plan voor T2 en T3 is #231.
 - [F] Van de 48 scenario's lopen er 43 ook via de browser; 5 alleen via de API, elk met een reden in
-  `tests/scenarios.ts`. Aan het begin (`c4eb32d`) waren dat er 28.
+  `tests/scenarios.ts`. Aan het begin (`c4eb32d`) stonden er 28 in `ALLEEN_VIA_DE_API`.
 - [F] Open uit de tabel "De sporen": D2 en C2, na de goedkeuring van de concept-specificaties.
 - [F] De rij "Afronden" noemt `docs/voortgang/`. Die map is sinds 2026-10-28 geschiedenis (#221,
   `docs/voortgang/README.md`); de stand staat daarom in `docs/reviews/`, zoals elke stand sindsdien.

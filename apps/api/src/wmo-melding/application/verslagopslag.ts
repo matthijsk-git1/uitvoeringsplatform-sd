@@ -7,7 +7,7 @@ import type { MeldingGegevens } from './poorten.js';
 
 // Poort voor het verslag (R-011 t/m R-014; ADR-0028): alles in één transactie in de database van één
 // gemeente. Het concept mag de consulent bijwerken; verstrekte versies (bouwstap D1b), reacties en
-// correcties (D2) alleen toevoegen.
+// correcties (D2) alleen toevoegen. Wie schrijft, neemt eerst de lock op de melding (ADR-0033).
 
 export interface OpgeslagenConcept {
   readonly verslag: string;
@@ -56,7 +56,14 @@ export interface OpgeslagenCorrectieverzoek extends NieuwCorrectieverzoek {
 }
 
 export interface Verslagopslag {
+  /** De melding zonder lock: alleen om te lezen (ADR-0033). */
   haalMelding(id: string): Promise<MeldingGegevens | undefined>;
+  /**
+   * De eerste stap van elke schrijvende transactie op een melding (ADR-0033): een rij-lock op de melding
+   * (`for no key update`) tot het einde van de transactie. Een tweede schrijver wacht en leest daarna de
+   * verse stand. Geeft de melding, of undefined als die er niet is.
+   */
+  vergrendelMelding(id: string): Promise<MeldingGegevens | undefined>;
   /** Het ID van het verslag bij deze melding, of undefined als er nog geen is. */
   verslagVan(melding: string): Promise<string | undefined>;
   /** Maakt de kop aan als die er nog niet is; geeft het ID van het verslag bij de melding. */

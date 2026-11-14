@@ -25,6 +25,8 @@ import type { GegevenReactie, OpgeslagenConcept, Versie, Verslagopslag, Verslagt
 // - Weigeren (ADR-0020; besluiten-briefing-c.md punt 9): geen toegang `404`, een invoerfout `422`; beide
 //   met een auditregel `raadplegen geweigerd` of `verslag bijwerken geweigerd` op de melding, want het
 //   verslag hoort het antwoord niet te verraden.
+// - Bijwerken neemt eerst de lock op de melding (ADR-0033). Is de melding net herverdeeld, dan ziet de
+//   vorige consulent dat na de lock en krijgt hij 404 (T5).
 
 const DOEL: Doel = 'onderzoek';
 
@@ -124,16 +126,12 @@ async function versiesMetReactie(opslag: Verslagopslag, verslag: string): Promis
   );
 }
 
-async function magHet(opslag: Verslagopslag, medewerker: Medewerker, melding: string): Promise<boolean> {
-  return magBehandelen(medewerker, await opslag.haalMelding(melding), DOEL);
-}
-
 export class ConceptInzien {
   constructor(private readonly transacties: Verslagtransacties) {}
 
   async inzien(medewerker: Medewerker, melding: string): Promise<ConceptVoorDeConsulent> {
     const uitkomst = await this.transacties.binnen(medewerker.gemeente, async (opslag) => {
-      if (!(await magHet(opslag, medewerker, melding))) {
+      if (!magBehandelen(medewerker, await opslag.haalMelding(melding), DOEL)) {
         await opslag.schrijfAudit(regel(medewerker, 'raadplegen geweigerd', 'melding', melding));
         return undefined;
       }
@@ -168,7 +166,10 @@ export class ConceptBijwerken {
           await opslag.schrijfAudit(regel(medewerker, 'verslag bijwerken geweigerd', 'melding', melding));
           return weigering;
         };
-        if (!(await magHet(opslag, medewerker, melding))) return weiger('niet gevonden' as const);
+        // ADR-0033: eerst de lock op de melding; daarna is de toewijzing vers.
+        if (!magBehandelen(medewerker, await opslag.vergrendelMelding(melding), DOEL)) {
+          return weiger('niet gevonden' as const);
+        }
         const toets = toetsConcept(invoer);
         if (!toets.geldig) return weiger(new OngeldigeInvoer(toets.fout));
 

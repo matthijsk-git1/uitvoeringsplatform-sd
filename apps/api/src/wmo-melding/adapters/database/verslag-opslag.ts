@@ -11,6 +11,7 @@ import type {
   Verslagtransacties,
   VerstrekteVersie,
 } from '../../application/verslagopslag.js';
+import type { MeldingGegevens } from '../../application/poorten.js';
 import { toetsReactie } from '../../domain/reactie.js';
 import { parseStatus } from '../../domain/status.js';
 import { type Letter, LETTERS } from '../../domain/verslag.js';
@@ -113,24 +114,32 @@ async function correctieverzoekenWaar(
   }));
 }
 
+const MELDING = ['id', 'meldingsdatum', 'toegewezen_aan', 'status', 'team'] as const;
+
+async function meldingUit(vraag: {
+  executeTakeFirst(): Promise<
+    { id: string; meldingsdatum: string; toegewezen_aan: string | null; status: string; team: string } | undefined
+  >;
+}): Promise<MeldingGegevens | undefined> {
+  const rij = await vraag.executeTakeFirst();
+  return (
+    rij && {
+      id: rij.id,
+      meldingsdatum: rij.meldingsdatum,
+      toegewezenAan: rij.toegewezen_aan,
+      status: parseStatus(rij.status),
+      team: rij.team,
+    }
+  );
+}
+
 function opslagIn(trx: Transaction<Schema>, gemeente: GemeenteId): Verslagopslag {
   return {
-    haalMelding: async (id) => {
-      const rij = await trx
-        .selectFrom('melding')
-        .select(['id', 'meldingsdatum', 'toegewezen_aan', 'status', 'team'])
-        .where('id', '=', id)
-        .executeTakeFirst();
-      return (
-        rij && {
-          id: rij.id,
-          meldingsdatum: rij.meldingsdatum,
-          toegewezenAan: rij.toegewezen_aan,
-          status: parseStatus(rij.status),
-          team: rij.team,
-        }
-      );
-    },
+    haalMelding: (id) => meldingUit(trx.selectFrom('melding').select(MELDING).where('id', '=', id)),
+    // ADR-0033: `for no key update`, niet `for update`; dat zou een insert met een foreign key naar de
+    // melding (een taak, een verslag) laten wachten. De app-rol heeft UPDATE op `melding` (migratie 0007).
+    vergrendelMelding: (id) =>
+      meldingUit(trx.selectFrom('melding').select(MELDING).where('id', '=', id).forNoKeyUpdate()),
     verslagVan: async (melding) =>
       (await trx.selectFrom('verslag').select('id').where('melding', '=', melding).executeTakeFirst())?.id,
     maakVerslag: async (nieuwId, melding) => {

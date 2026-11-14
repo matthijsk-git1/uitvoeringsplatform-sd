@@ -1,0 +1,282 @@
+import { type Kysely, sql, type Transaction } from 'kysely';
+import { Migrator, type MigrationProvider } from 'kysely/migration';
+import type { GemeenteId } from '../gemeente/gemeente.js';
+
+// Herstel uit een back-up, ook van vóór de laatste migratie (ADR-0021, aanvulling 2026-11-14; LES-0014, variant B).
+// Alles in één transactie, als beheerrol (ADR-0012): faalt een stap, ook een migratie, dan verandert er niets.
+// De audittrail groeit alleen (security.md, LES-0009): de auditregels van na de back-up komen terug, en het herstel
+// krijgt zelf een auditregel.
+
+/** Een fout in de invoer of in de stand van de database; de tekst noemt geen gegevens, alleen wat er mis is. */
+export class HerstelGeweigerd extends Error {
+  override name = 'HerstelGeweigerd';
+}
+
+/** Een migratie faalde binnen het herstel; de transactie gaat terug. */
+export class MigratieMislukt extends Error {
+  override name = 'MigratieMislukt';
+  constructor(
+    readonly migratie: string,
+    readonly oorzaak: unknown,
+  ) {
+    super(`migratie ${migratie} mislukt`);
+  }
+}
+
+export interface HerstelUitkomst {
+  /** De laatste migratie in de back-up, of null als de back-up geen migraties had. */
+  standBackUp: string | null;
+  /** De migraties die het herstel na het terugzetten draaide. */
+  uitgevoerd: string[];
+  /** De laatste migratie na het herstel. */
+  stand: string | null;
+  /** Auditregels van na de back-up, teruggezet. */
+  bewaard: number;
+  /** Auditregels met hetzelfde ID maar een andere inhoud dan in de back-up; nu staat de versie uit de back-up. */
+  afwijkend: number;
+  /** Personen die na de back-up hun voorkeur voor de kennisgeving veranderden (ADR-0031, KG9); alleen het ID. */
+  voorkeuren: string[];
+}
+
+const KOP = '-- PostgreSQL database dump';
+const SLOT = '-- PostgreSQL database dump complete';
+// Een ID dat op een intern ID lijkt; 9 cijfers (zoals een BSN) of iets anders tonen we niet.
+const INTERN_ID = /^[A-Za-z0-9._-]+$/;
+const NEGEN_CIJFERS = /^[0-9]{9}$/;
+
+/**
+ * Controleert de SQL van `pg_restore -f` en maakt hem klaar voor node-pg. Weigert lege of afgebroken invoer (de
+ * kop of het slot van pg_dump ontbreekt), `COPY ... FROM stdin` (een back-up zonder `--inserts`: node-pg kan dat
+ * niet) en elk ander psql-commando. Haalt alleen `\restrict` en `\unrestrict` weg: die zet pg_dump er sinds
+ * 16.10 en 18 omheen, voor psql.
+ */
+export function maakSqlKlaar(invoer: string): string {
+  const regels = invoer.split('\n');
+  const tekst = regels.map((r) => r.trimEnd());
+  if (!tekst.includes(KOP)) throw new HerstelGeweigerd('geen SQL van pg_restore: de kop ontbreekt');
+  if (!tekst.includes(SLOT)) throw new HerstelGeweigerd('de SQL van de back-up is niet compleet: het slot ontbreekt');
+  if (tekst.some((r) => /^COPY .* FROM stdin;$/.test(r))) {
+    throw new HerstelGeweigerd(
+      'de back-up bevat COPY: een back-up van vóór --inserts; maak eerst een nieuwe back-up met back-up.sh',
+    );
+  }
+  const zonder = regels.filter((r) => !/^\\(un)?restrict [A-Za-z0-9]+\s*$/.test(r));
+  if (zonder.some((r) => r.startsWith('\\'))) {
+    throw new HerstelGeweigerd('de SQL van de back-up bevat een psql-commando');
+  }
+  return zonder.join('\n');
+}
+
+// Een vingerafdruk van het schema public: eigenaar, grants en commentaar van het schema, en van elke relatie,
+// kolom, constraint, index, trigger, functie, view, sequence en policy. Kolommen op volgorde, zonder attnum (een
+// weggegooide kolom laat een gat dat een teruggezette tabel niet heeft). Grants gesorteerd.
+const VINGERAFDRUK = sql<{ vingerafdruk: string }>`
+  with regels(regel) as (
+    select 'schema ' || pg_get_userbyid(n.nspowner) || ' '
+        || coalesce((select string_agg(a::text, ',' order by a::text) from unnest(n.nspacl) a), '') || ' '
+        || coalesce(obj_description(n.oid, 'pg_namespace'), '')
+      from pg_namespace n where n.nspname = 'public'
+    union all
+    select 'relatie ' || c.relname || ' ' || c.relkind::text || ' ' || pg_get_userbyid(c.relowner) || ' '
+        || coalesce((select string_agg(a::text, ',' order by a::text) from unnest(c.relacl) a), '') || ' '
+        || coalesce(obj_description(c.oid, 'pg_class'), '')
+      from pg_class c where c.relnamespace = 'public'::regnamespace
+    union all
+    select 'kolom ' || c.relname || ' ' || lpad((row_number() over (partition by c.oid order by a.attnum))::text, 4, '0')
+        || ' ' || a.attname || ' ' || format_type(a.atttypid, a.atttypmod) || ' ' || a.attnotnull::text || ' '
+        || coalesce(pg_get_expr(d.adbin, d.adrelid), '') || ' ' || a.attidentity::text || a.attgenerated::text || ' '
+        || coalesce((select string_agg(x::text, ',' order by x::text) from unnest(a.attacl) x), '') || ' '
+        || coalesce(col_description(c.oid, a.attnum), '')
+      from pg_attribute a join pg_class c on c.oid = a.attrelid
+        left join pg_attrdef d on d.adrelid = a.attrelid and d.adnum = a.attnum
+      where c.relnamespace = 'public'::regnamespace and a.attnum > 0 and not a.attisdropped
+    union all
+    select 'constraint ' || coalesce(c.relname, '') || ' ' || k.conname || ' ' || pg_get_constraintdef(k.oid)
+      from pg_constraint k left join pg_class c on c.oid = k.conrelid
+      where k.connamespace = 'public'::regnamespace
+    union all
+    select 'index ' || pg_get_indexdef(i.indexrelid)
+      from pg_index i join pg_class c on c.oid = i.indexrelid where c.relnamespace = 'public'::regnamespace
+    union all
+    select 'trigger ' || pg_get_triggerdef(t.oid)
+      from pg_trigger t join pg_class c on c.oid = t.tgrelid
+      where c.relnamespace = 'public'::regnamespace and not t.tgisinternal
+    union all
+    select 'functie ' || pg_get_functiondef(p.oid) || ' '
+        || coalesce((select string_agg(a::text, ',' order by a::text) from unnest(p.proacl) a), '')
+      from pg_proc p where p.pronamespace = 'public'::regnamespace and p.prokind in ('f', 'p')
+    union all
+    select 'view ' || c.relname || ' ' || pg_get_viewdef(c.oid)
+      from pg_class c where c.relnamespace = 'public'::regnamespace and c.relkind in ('v', 'm')
+    union all
+    select 'sequence ' || c.relname || ' ' || format_type(s.seqtypid, null) || ' ' || s.seqstart || ' '
+        || s.seqincrement || ' ' || s.seqmin || ' ' || s.seqmax || ' ' || s.seqcache || ' ' || s.seqcycle::text
+      from pg_sequence s join pg_class c on c.oid = s.seqrelid where c.relnamespace = 'public'::regnamespace
+    union all
+    select 'type ' || t.typname || ' ' || t.typtype::text || ' '
+        || coalesce((select string_agg(e.enumlabel, ',' order by e.enumsortorder) from pg_enum e
+          where e.enumtypid = t.oid), '')
+      from pg_type t where t.typnamespace = 'public'::regnamespace and t.typtype in ('e', 'd')
+    union all
+    select 'policy ' || c.relname || ' ' || p.polname || ' ' || p.polcmd::text || ' ' || p.polpermissive::text || ' '
+        || coalesce(pg_get_expr(p.polqual, p.polrelid), '') || ' ' || coalesce(pg_get_expr(p.polwithcheck, p.polrelid), '')
+      from pg_policy p join pg_class c on c.oid = p.polrelid where c.relnamespace = 'public'::regnamespace
+  )
+  select encode(sha256(convert_to(coalesce(string_agg(regel, E'\n' order by regel), ''), 'UTF8')), 'hex') as vingerafdruk
+  from regels`;
+
+async function vingerafdruk(trx: Transaction<unknown>): Promise<string> {
+  const { rows } = await VINGERAFDRUK.execute(trx);
+  const rij = rows[0];
+  if (!rij) throw new Error('geen vingerafdruk van het schema');
+  return rij.vingerafdruk;
+}
+
+async function stand(trx: Transaction<unknown>): Promise<string[]> {
+  const { rows } = await sql<{ name: string }>`select name from public.kysely_migration order by name`.execute(trx);
+  return rows.map((r) => r.name);
+}
+
+async function bestaat(trx: Transaction<unknown>, relatie: string): Promise<boolean> {
+  const { rows } = await sql<{ bestaat: boolean }>`select to_regclass(${relatie}) is not null as bestaat`.execute(trx);
+  return rows[0]?.bestaat === true;
+}
+
+/** Statements die postgres zelf maakt (format met %I en %L), om het schema public met dezelfde eigenaar, grants en
+ * hetzelfde commentaar opnieuw te maken. */
+async function schemaOpnieuw(trx: Transaction<unknown>): Promise<string[]> {
+  const { rows } = await sql<{ statement: string }>`
+    select format('create schema public authorization %I', pg_get_userbyid(n.nspowner)) as statement, 0 as volgorde
+      from pg_namespace n where n.nspname = 'public'
+    union all
+    select format('grant %s on schema public to %s', g.privilege_type,
+        case when g.grantee = 0 then 'public' else quote_ident(pg_get_userbyid(g.grantee)) end), 1
+      from pg_namespace n, aclexplode(n.nspacl) g
+      where n.nspname = 'public' and g.grantee <> n.nspowner
+    union all
+    select format('comment on schema public is %L', obj_description(n.oid, 'pg_namespace')), 2
+      from pg_namespace n where n.nspname = 'public' and obj_description(n.oid, 'pg_namespace') is not null
+    order by volgorde, statement`.execute(trx);
+  return rows.map((r) => r.statement);
+}
+
+async function kolommenVanAudit(trx: Transaction<unknown>): Promise<string[]> {
+  const { rows } = await sql<{ attname: string }>`
+    select attname from pg_attribute
+    where attrelid = 'public.audit'::regclass and attnum > 0 and not attisdropped order by attnum`.execute(trx);
+  return rows.map((r) => r.attname);
+}
+
+export interface HerstelOpties {
+  gemeente: GemeenteId;
+  /** De naam van het bestand van de back-up, voor de auditregel; alleen letters, cijfers, punt, - en _. */
+  naam: string;
+  /** De SQL van `pg_restore -f`, zoals hij binnenkomt; `maakSqlKlaar` controleert hem. */
+  sqlBackUp: string;
+  /** De migraties; in productie dezelfde als `migreer`. Een test geeft een provider met een migratie die faalt. */
+  provider: MigrationProvider;
+}
+
+/**
+ * Zet een back-up terug in de database van `db` en migreert daarna, in één transactie, als beheerrol. `db` moet
+ * verbonden zijn met `gemeente_<gemeente>`: de migraties leiden de app-rol af uit `current_database()`.
+ */
+// eslint-disable-next-line @typescript-eslint/no-explicit-any -- de Migrator van Kysely werkt op Kysely<any> (https://kysely.dev/docs/migrations)
+export async function herstel(db: Kysely<any>, opties: HerstelOpties): Promise<HerstelUitkomst> {
+  if (!INTERN_ID.test(opties.naam)) throw new HerstelGeweigerd('bestandsnaam alleen met letters, cijfers, punt, - en _');
+  const backUp = maakSqlKlaar(opties.sqlBackUp);
+  const alle = Object.keys(await opties.provider.getMigrations()).sort();
+
+  return db.transaction().execute(async (trx) => {
+    const { rows: database } = await sql<{ naam: string }>`select current_database() as naam`.execute(trx);
+    if (database[0]?.naam !== `gemeente_${opties.gemeente}`) {
+      throw new HerstelGeweigerd(`verbonden met een andere database dan gemeente_${opties.gemeente}`);
+    }
+    // 1. De audit op slot: een auditregel die de app nu schrijft, wacht tot het herstel klaar is (ADR-0021,
+    // aanvulling 2026-11-13). Lezen kan nog.
+    if (!(await bestaat(trx, 'public.audit')) || !(await bestaat(trx, 'public.kysely_migration'))) {
+      throw new HerstelGeweigerd('de database heeft geen audit of migraties; eerst migreren');
+    }
+    await sql`lock table public.audit in exclusive mode`.execute(trx);
+
+    // 2. Auditregels, stand en schema apart.
+    const standVoor = await stand(trx);
+    if (standVoor.join(',') !== alle.join(',')) {
+      throw new HerstelGeweigerd('de database staat niet op de laatste migratie; eerst migreren');
+    }
+    const schemaVoor = await vingerafdruk(trx);
+    await sql`create temp table audit_bewaard on commit drop as select * from public.audit`.execute(trx);
+    const opnieuw = await schemaOpnieuw(trx);
+
+    // 3. Het schema public weg en opnieuw, met dezelfde eigenaar, grants en hetzelfde commentaar.
+    await sql`drop schema public cascade`.execute(trx);
+    for (const statement of opnieuw) await sql.raw(statement).execute(trx);
+
+    // 4. De SQL van de back-up, zonder --clean. Alleen hier SQL als tekst: het is de back-up zelf.
+    await sql.raw(backUp).execute(trx);
+    // 5. De SQL van pg_restore zet search_path leeg; zonder reset vinden de migraties hun tabellen niet.
+    await sql`reset search_path`.execute(trx);
+    const standBackUp = (await stand(trx)).at(-1) ?? null;
+
+    // 6. De migraties die de back-up nog niet had. Met een Transaction neemt de Migrator geen eigen transactie.
+    const { error, results } = await new Migrator({ db: trx, provider: opties.provider }).migrateToLatest();
+    if (error !== undefined) {
+      const mislukt = (results ?? []).find((r) => r.status === 'Error')?.migrationName ?? 'onbekend';
+      throw new MigratieMislukt(mislukt, error);
+    }
+    const uitgevoerd = (results ?? []).filter((r) => r.status === 'Success').map((r) => r.migrationName);
+
+    // 7. Stand en schema gelijk aan vóór het herstel.
+    const standNa = await stand(trx);
+    if (standNa.join(',') !== standVoor.join(',')) {
+      throw new HerstelGeweigerd('de stand van de migraties na het herstel wijkt af van ervoor');
+    }
+    if ((await vingerafdruk(trx)) !== schemaVoor) {
+      throw new HerstelGeweigerd('het schema na het herstel wijkt af van ervoor');
+    }
+
+    // 8. De bewaarde auditregels terug, met een expliciete kolomlijst. Eerst tellen wat afwijkt.
+    const namen = await kolommenVanAudit(trx);
+    const kolommen = sql.join(namen.map((k) => sql.id(k)));
+    const bKolommen = sql.join(namen.map((k) => sql.id('b', k)));
+    const aKolommen = sql.join(namen.map((k) => sql.id('a', k)));
+    const { rows: afwijkend } = await sql<{ aantal: string }>`
+      select count(*) as aantal from pg_temp.audit_bewaard b join public.audit a on a.id = b.id
+      where (${aKolommen}) is distinct from (${bKolommen})`.execute(trx);
+    const { rows: voorkeuren } = await sql<{ persoon: string }>`
+      select b.object_id as persoon from pg_temp.audit_bewaard b
+      where b.handeling = 'kennisgeving instellen' and b.objecttype = 'kennisgeving'
+        and not exists (select 1 from public.audit a where a.id = b.id)
+      group by b.object_id order by min(b.id)`.execute(trx);
+    const { rows: bewaard } = await sql<{ aantal: string }>`
+      with terug as (
+        insert into public.audit (${kolommen})
+        select ${bKolommen} from pg_temp.audit_bewaard b
+        where not exists (select 1 from public.audit a where a.id = b.id)
+        returning 1)
+      select count(*) as aantal from terug`.execute(trx);
+
+    // 9. De teller verder laten tellen, en het herstel zelf in de audit, met de databaserol als actor.
+    await sql`select setval(pg_get_serial_sequence('public.audit', 'id'),
+      (select coalesce(max(id), 1) from public.audit))`.execute(trx);
+    const laatste = standNa.at(-1) ?? null;
+    const doel =
+      `herstel uit ${opties.naam}, stand ${standBackUp ?? 'geen'}` +
+      (uitgevoerd.length > 0 ? `, daarna gemigreerd tot ${laatste}` : '');
+    await sql`insert into public.audit (gemeente, actor, handeling, objecttype, object_id, doel)
+      values (${opties.gemeente}, current_user, 'wijzigen', 'database', ${`gemeente_${opties.gemeente}`}, ${doel})`.execute(
+      trx,
+    );
+
+    return {
+      standBackUp,
+      uitgevoerd,
+      stand: laatste,
+      bewaard: Number(bewaard[0]?.aantal ?? 0),
+      afwijkend: Number(afwijkend[0]?.aantal ?? 0),
+      voorkeuren: voorkeuren.map((v) =>
+        INTERN_ID.test(v.persoon) && !NEGEN_CIJFERS.test(v.persoon) ? v.persoon : '(ID niet getoond)',
+      ),
+    };
+  });
+}

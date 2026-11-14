@@ -3,6 +3,7 @@ import type { Doel } from '../domain/doel.js';
 import { toetsReden } from '../domain/herverdelen.js';
 import { toetsDoel } from '../domain/rol-doel.js';
 import { isTeamleiderVanTeam } from '../domain/team.js';
+import { auditInNieuweTransactie, metAuditBijBezet } from './melding-bezet.js';
 import { MeldingNietGevonden } from './melding-inzien.js';
 import type { Medewerker } from './poorten.js';
 import type { Verdeeltransacties } from './verdeelopslag.js';
@@ -59,52 +60,58 @@ export class MeldingHerverdelen {
       doel: DOEL,
     });
 
-    const uitkomst = await this.transacties.binnen(teamleider.gemeente, async (opslag): Promise<Uitkomst> => {
-      const weiger = async (weigering: 'niet gevonden' | OngeldigeInvoer): Promise<Uitkomst> => {
-        await opslag.schrijfAudit(audit('herverdelen geweigerd'));
-        return { weigering };
-      };
-      if (!teamleider.rollen.includes('teamleider') || !toetsDoel(teamleider.rollen, DOEL).toegestaan) {
-        return weiger('niet gevonden');
-      }
-      const eerst = await opslag.haalMelding(id);
-      if (eerst === undefined) return weiger('niet gevonden');
-      await opslag.vergrendelTeam(eerst.team);
-      const melding = (await opslag.haalMelding(id)) ?? eerst;
-      // R-022: teamleider van het team waar de melding ligt.
-      if (!isTeamleiderVanTeam(await opslag.teamrollenVan(melding.team, teamleider.id))) {
-        return weiger('niet gevonden');
-      }
+    // ADR-0033, aanvulling 2026-11-14: bij een lock_timeout (team of melding) een auditregel in een nieuwe transactie.
+    const bezet = auditInNieuweTransactie(this.transacties, teamleider.gemeente, audit('herverdelen bezet'));
+    const uitkomst = await metAuditBijBezet(
+      () =>
+        this.transacties.binnen(teamleider.gemeente, async (opslag): Promise<Uitkomst> => {
+          const weiger = async (weigering: 'niet gevonden' | OngeldigeInvoer): Promise<Uitkomst> => {
+            await opslag.schrijfAudit(audit('herverdelen geweigerd'));
+            return { weigering };
+          };
+          if (!teamleider.rollen.includes('teamleider') || !toetsDoel(teamleider.rollen, DOEL).toegestaan) {
+            return weiger('niet gevonden');
+          }
+          const eerst = await opslag.haalMelding(id);
+          if (eerst === undefined) return weiger('niet gevonden');
+          await opslag.vergrendelTeam(eerst.team);
+          const melding = (await opslag.haalMelding(id)) ?? eerst;
+          // R-022: teamleider van het team waar de melding ligt.
+          if (!isTeamleiderVanTeam(await opslag.teamrollenVan(melding.team, teamleider.id))) {
+            return weiger('niet gevonden');
+          }
 
-      const reden = toetsReden(invoer.reden, invoer.toelichting);
-      if (!reden.geldig) return weiger(new OngeldigeInvoer(reden.fout));
-      const naar = invoer.naar?.trim() ?? '';
-      if (naar === '') return weiger(new OngeldigeInvoer('consulent ontbreekt'));
-      // [P] Herverdelen naar wie de melding al heeft verandert niets; dat is een invoerfout, zoals overdragen
-      // met `van` gelijk aan `naar` (R-010, besluit eigenaar 2026-11-13; T4, W5). De toewijzing is hier
-      // betrouwbaar: gelezen na de lock op het team. Een melding zonder toewijzing valt hier niet onder.
-      if (melding.toegewezenAan === naar) {
-        return weiger(new OngeldigeInvoer('nieuwe consulent is dezelfde als de huidige'));
-      }
-      // T3: alleen een consulent in het team waar de melding ligt. Een afwezige mag (ADR-0027).
-      if (!(await opslag.teamrollenVan(melding.team, naar)).includes('consulent')) return weiger('niet gevonden');
+          const reden = toetsReden(invoer.reden, invoer.toelichting);
+          if (!reden.geldig) return weiger(new OngeldigeInvoer(reden.fout));
+          const naar = invoer.naar?.trim() ?? '';
+          if (naar === '') return weiger(new OngeldigeInvoer('consulent ontbreekt'));
+          // [P] Herverdelen naar wie de melding al heeft verandert niets; dat is een invoerfout, zoals overdragen
+          // met `van` gelijk aan `naar` (R-010, besluit eigenaar 2026-11-13; T4, W5). De toewijzing is hier
+          // betrouwbaar: gelezen na de lock op het team. Een melding zonder toewijzing valt hier niet onder.
+          if (melding.toegewezenAan === naar) {
+            return weiger(new OngeldigeInvoer('nieuwe consulent is dezelfde als de huidige'));
+          }
+          // T3: alleen een consulent in het team waar de melding ligt. Een afwezige mag (ADR-0027).
+          if (!(await opslag.teamrollenVan(melding.team, naar)).includes('consulent')) return weiger('niet gevonden');
 
-      if (!(await opslag.herverdeel(id, melding.toegewezenAan, naar))) {
-        throw new Error('De toewijzing veranderde tijdens het herverdelen');
-      }
-      await opslag.voegToewijzingToe({
-        melding: id,
-        soort: 'herverdelen',
-        consulent: naar,
-        reden: reden.reden,
-        toelichting: reden.toelichting,
-        tijdstip,
-        actor: teamleider.id,
-      });
-      await opslag.voegTaakToe({ soort: 'overdracht', melding: id });
-      await opslag.schrijfAudit(audit('herverdelen'));
-      return { herverdeeld: { melding: id, consulent: naar } };
-    });
+          if (!(await opslag.herverdeel(id, melding.toegewezenAan, naar))) {
+            throw new Error('De toewijzing veranderde tijdens het herverdelen');
+          }
+          await opslag.voegToewijzingToe({
+            melding: id,
+            soort: 'herverdelen',
+            consulent: naar,
+            reden: reden.reden,
+            toelichting: reden.toelichting,
+            tijdstip,
+            actor: teamleider.id,
+          });
+          await opslag.voegTaakToe({ soort: 'overdracht', melding: id });
+          await opslag.schrijfAudit(audit('herverdelen'));
+          return { herverdeeld: { melding: id, consulent: naar } };
+        }),
+      bezet,
+    );
 
     if ('herverdeeld' in uitkomst) return uitkomst.herverdeeld;
     if (uitkomst.weigering === 'niet gevonden') throw new MeldingNietGevonden();

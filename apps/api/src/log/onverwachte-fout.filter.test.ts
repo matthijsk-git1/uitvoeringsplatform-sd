@@ -23,6 +23,7 @@ import {
 import { TokenControle } from '../authenticatie/token-controle.js';
 import { parseGemeente } from '../gemeente/gemeente.js';
 import { synthetischNummer } from '../testhulp/bsn.testhulp.js';
+import { MeldingBezet } from '../wmo-melding/application/melding-bezet.js';
 import { LogModule } from './log.module.js';
 
 // Een synthetisch nummer in de melding van een fout, zoals een databasefout met een waarde. Het mag nooit in de
@@ -62,6 +63,12 @@ class TestController {
   @Rollen('consulent')
   ongeldig(): never {
     throw new UnprocessableEntityException({ fouten: ['veld ontbreekt'] });
+  }
+
+  @Get('bezet')
+  @Rollen('consulent')
+  bezet(): never {
+    throw new MeldingBezet();
   }
 
   @Get('http-fout')
@@ -188,6 +195,14 @@ describe('het filter logt een onverwachte fout met de gemeente en de foutnaam (A
     expect(regels.join('\n')).not.toContain('duplicate');
   });
 
+  it('MeldingBezet: een waarschuwing met de gemeente en de route, geen fout', async () => {
+    const regels = vangLog();
+
+    await antwoord(met, '/test/bezet', await consulent());
+
+    expect(regels).toEqual(['heuvelstad: melding bezet (lock_timeout) bij GET /test/bezet']);
+  });
+
   it('een bekende HTTP-fout logt niets', async () => {
     const regels = vangLog();
 
@@ -197,5 +212,23 @@ describe('het filter logt een onverwachte fout met de gemeente en de foutnaam (A
     await antwoord(met, '/test/bestaat-niet', await consulent());
 
     expect(regels).toEqual([]);
+  });
+});
+
+describe('MeldingBezet wordt 503 met Retry-After (ADR-0033, aanvulling 2026-11-14)', () => {
+  it('503, Retry-After: 2 en een korte melding; geen 500', async () => {
+    vangLog();
+    const r = await fetch(`${await met.getUrl()}/test/bezet`, {
+      headers: { authorization: `Bearer ${await consulent()}` },
+    });
+
+    expect(r.status).toBe(503);
+    expect(r.headers.get('retry-after')).toBe('2');
+    expect(await r.json()).toEqual({ statusCode: 503, message: 'Even bezet, probeer het zo opnieuw' });
+  });
+
+  it('zonder token blijft het 401: de rol en het token gaan voor', async () => {
+    vangLog();
+    expect((await antwoord(met, '/test/bezet')).status).toBe(401);
   });
 });

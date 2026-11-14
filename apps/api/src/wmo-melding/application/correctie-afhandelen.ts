@@ -3,6 +3,7 @@ import { toetsCorrectietekst, verschiltVan } from '../domain/correctie.js';
 import type { Doel } from '../domain/doel.js';
 import { LETTERS, type Onderwerp, type OnderwerpInvoer, toetsConcept, toetsVerstrekken } from '../domain/verslag.js';
 import { OngeldigeInvoer } from './melding-herverdelen.js';
+import { auditInNieuweTransactie, metAuditBijBezet } from './melding-bezet.js';
 import { MeldingNietGevonden } from './melding-inzien.js';
 import { geenInstemming, NietVerstrekt } from './niet-verstrekt.js';
 import { magBehandelen, type Medewerker } from './poorten.js';
@@ -90,57 +91,71 @@ export class CorrectieVerwerken {
     const tijdstip = this.nu();
     const regel = regelVoor(medewerker);
 
-    const uitkomst = await this.transacties.binnen(medewerker.gemeente, async (opslag): Promise<Uitkomst<Verwerkt>> => {
-      const weiger = async (weigering: Error, objecttype: string, objectId: string): Promise<Uitkomst<Verwerkt>> => {
-        await opslag.schrijfAudit(regel('corrigeren geweigerd', objecttype, objectId));
-        return { weigering };
-      };
-      const gevonden = await verzoekBij(opslag, medewerker, melding, correctie);
-      if (gevonden === undefined) return weiger(new MeldingNietGevonden(), 'melding', melding);
-      const { verslag, verzoek } = gevonden;
-      if (verzoek.afhandeling !== null) return weiger(new AlAfgehandeld(), 'verslag', verslag);
+    // ADR-0033, aanvulling 2026-11-14: bij een lock_timeout een auditregel in een nieuwe transactie.
+    const bezet = auditInNieuweTransactie(
+      this.transacties,
+      medewerker.gemeente,
+      regel('corrigeren bezet', 'melding', melding),
+    );
+    const uitkomst = await metAuditBijBezet(
+      () =>
+        this.transacties.binnen(medewerker.gemeente, async (opslag): Promise<Uitkomst<Verwerkt>> => {
+          const weiger = async (
+            weigering: Error,
+            objecttype: string,
+            objectId: string,
+          ): Promise<Uitkomst<Verwerkt>> => {
+            await opslag.schrijfAudit(regel('corrigeren geweigerd', objecttype, objectId));
+            return { weigering };
+          };
+          const gevonden = await verzoekBij(opslag, medewerker, melding, correctie);
+          if (gevonden === undefined) return weiger(new MeldingNietGevonden(), 'melding', melding);
+          const { verslag, verzoek } = gevonden;
+          if (verzoek.afhandeling !== null) return weiger(new AlAfgehandeld(), 'verslag', verslag);
 
-      const toets = toetsConcept(invoer);
-      if (!toets.geldig) {
-        return weiger(new NietVerstrekt(toets.fout, { reden: 'ongeldig onderwerp' }), 'verslag', verslag);
-      }
-      const vol = toetsVerstrekken(toets.onderwerpen);
-      if (!vol.geldig) {
-        return weiger(new NietVerstrekt(vol.fout, { reden: 'leeg onderwerp', leeg: vol.leeg }), 'verslag', verslag);
-      }
-      // Na toetsVerstrekken staan alle zeven erin.
-      const zeven = LETTERS.map((letter) => toets.onderwerpen.find((o) => o.letter === letter)).filter(
-        (o): o is Onderwerp => o !== undefined,
-      );
-      const laatste = (await opslag.versies(verslag)).at(-1);
-      if (laatste === undefined) return weiger(new MeldingNietGevonden(), 'melding', melding);
-      if (!verschiltVan(zeven, await opslag.onderwerpenVan(verslag, laatste.versie))) {
-        return weiger(
-          new NietVerstrekt('het verslag verandert niet; neem de correctie dan niet over, met uitleg', {
-            reden: 'geen wijziging',
-          }),
-          'verslag',
-          verslag,
-        );
-      }
-      const cliënt = await opslag.cliëntVan(melding);
-      if (cliënt === undefined || !(await opslag.heeftInstemming(cliënt))) {
-        return weiger(geenInstemming(), 'verslag', verslag);
-      }
+          const toets = toetsConcept(invoer);
+          if (!toets.geldig) {
+            return weiger(new NietVerstrekt(toets.fout, { reden: 'ongeldig onderwerp' }), 'verslag', verslag);
+          }
+          const vol = toetsVerstrekken(toets.onderwerpen);
+          if (!vol.geldig) {
+            return weiger(new NietVerstrekt(vol.fout, { reden: 'leeg onderwerp', leeg: vol.leeg }), 'verslag', verslag);
+          }
+          // Na toetsVerstrekken staan alle zeven erin.
+          const zeven = LETTERS.map((letter) => toets.onderwerpen.find((o) => o.letter === letter)).filter(
+            (o): o is Onderwerp => o !== undefined,
+          );
+          const laatste = (await opslag.versies(verslag)).at(-1);
+          if (laatste === undefined) return weiger(new MeldingNietGevonden(), 'melding', melding);
+          if (!verschiltVan(zeven, await opslag.onderwerpenVan(verslag, laatste.versie))) {
+            return weiger(
+              new NietVerstrekt('het verslag verandert niet; neem de correctie dan niet over, met uitleg', {
+                reden: 'geen wijziging',
+              }),
+              'verslag',
+              verslag,
+            );
+          }
+          const cliënt = await opslag.cliëntVan(melding);
+          if (cliënt === undefined || !(await opslag.heeftInstemming(cliënt))) {
+            return weiger(geenInstemming(), 'verslag', verslag);
+          }
 
-      const versie: Versie = { versie: laatste.versie + 1, verstrektOp: tijdstip, verstrektAan: cliënt };
-      await opslag.bewaarConcept(verslag, tijdstip, medewerker.id, zeven);
-      await opslag.voegVersieToe(verslag, versie, medewerker.id, zeven);
-      await opslag.handelCorrectieverzoekAf(verzoek.id, verslag, {
-        uitkomst: 'verwerkt',
-        nieuweVersie: versie.versie,
-        uitleg: null,
-        door: medewerker.id,
-        tijdstip,
-      });
-      await opslag.schrijfAudit(regel('corrigeren', 'verslag', verslag));
-      return { gelukt: { verslag, ...versie, correctieverzoek: verzoek.id, status: 'verwerkt' } };
-    });
+          const versie: Versie = { versie: laatste.versie + 1, verstrektOp: tijdstip, verstrektAan: cliënt };
+          await opslag.bewaarConcept(verslag, tijdstip, medewerker.id, zeven);
+          await opslag.voegVersieToe(verslag, versie, medewerker.id, zeven);
+          await opslag.handelCorrectieverzoekAf(verzoek.id, verslag, {
+            uitkomst: 'verwerkt',
+            nieuweVersie: versie.versie,
+            uitleg: null,
+            door: medewerker.id,
+            tijdstip,
+          });
+          await opslag.schrijfAudit(regel('corrigeren', 'verslag', verslag));
+          return { gelukt: { verslag, ...versie, correctieverzoek: verzoek.id, status: 'verwerkt' } };
+        }),
+      bezet,
+    );
 
     if ('gelukt' in uitkomst) return uitkomst.gelukt;
     throw uitkomst.weigering;
@@ -163,34 +178,40 @@ export class CorrectieNietOvernemen {
     const tijdstip = this.nu();
     const regel = regelVoor(medewerker);
 
-    const uitkomst = await this.transacties.binnen(
+    const bezet = auditInNieuweTransactie(
+      this.transacties,
       medewerker.gemeente,
-      async (opslag): Promise<Uitkomst<NietOvergenomen>> => {
-        const weiger = async (
-          weigering: Error,
-          objecttype: string,
-          objectId: string,
-        ): Promise<Uitkomst<NietOvergenomen>> => {
-          await opslag.schrijfAudit(regel('correctie afhandelen geweigerd', objecttype, objectId));
-          return { weigering };
-        };
-        const gevonden = await verzoekBij(opslag, medewerker, melding, correctie);
-        if (gevonden === undefined) return weiger(new MeldingNietGevonden(), 'melding', melding);
-        const { verslag, verzoek } = gevonden;
-        if (verzoek.afhandeling !== null) return weiger(new AlAfgehandeld(), 'correctieverzoek', verzoek.id);
-        const toets = toetsCorrectietekst(invoer.uitleg, 'uitleg');
-        if (!toets.geldig) return weiger(new OngeldigeInvoer(toets.fout), 'correctieverzoek', verzoek.id);
+      regel('correctie afhandelen bezet', 'melding', melding),
+    );
+    const uitkomst = await metAuditBijBezet(
+      () =>
+        this.transacties.binnen(medewerker.gemeente, async (opslag): Promise<Uitkomst<NietOvergenomen>> => {
+          const weiger = async (
+            weigering: Error,
+            objecttype: string,
+            objectId: string,
+          ): Promise<Uitkomst<NietOvergenomen>> => {
+            await opslag.schrijfAudit(regel('correctie afhandelen geweigerd', objecttype, objectId));
+            return { weigering };
+          };
+          const gevonden = await verzoekBij(opslag, medewerker, melding, correctie);
+          if (gevonden === undefined) return weiger(new MeldingNietGevonden(), 'melding', melding);
+          const { verslag, verzoek } = gevonden;
+          if (verzoek.afhandeling !== null) return weiger(new AlAfgehandeld(), 'correctieverzoek', verzoek.id);
+          const toets = toetsCorrectietekst(invoer.uitleg, 'uitleg');
+          if (!toets.geldig) return weiger(new OngeldigeInvoer(toets.fout), 'correctieverzoek', verzoek.id);
 
-        await opslag.handelCorrectieverzoekAf(verzoek.id, verslag, {
-          uitkomst: 'niet overgenomen',
-          nieuweVersie: null,
-          uitleg: toets.tekst,
-          door: medewerker.id,
-          tijdstip,
-        });
-        await opslag.schrijfAudit(regel('correctie afhandelen', 'correctieverzoek', verzoek.id));
-        return { gelukt: { correctieverzoek: verzoek.id, status: 'niet overgenomen', uitleg: toets.tekst } };
-      },
+          await opslag.handelCorrectieverzoekAf(verzoek.id, verslag, {
+            uitkomst: 'niet overgenomen',
+            nieuweVersie: null,
+            uitleg: toets.tekst,
+            door: medewerker.id,
+            tijdstip,
+          });
+          await opslag.schrijfAudit(regel('correctie afhandelen', 'correctieverzoek', verzoek.id));
+          return { gelukt: { correctieverzoek: verzoek.id, status: 'niet overgenomen', uitleg: toets.tekst } };
+        }),
+      bezet,
     );
 
     if ('gelukt' in uitkomst) return uitkomst.gelukt;

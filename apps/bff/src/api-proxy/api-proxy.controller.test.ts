@@ -243,6 +243,35 @@ describe('/api/* naar de API (ADR-0018)', () => {
     expect(await antwoord.json()).toEqual(weigering);
   });
 
+  it('503 met Retry-After van de API komt ongewijzigd terug, in werkplek en portaal (ADR-0033, aanvulling 2026-11-14)', async () => {
+    const bezet = () => ({
+      status: 503,
+      lichaam: { statusCode: 503, message: 'Even bezet, probeer het zo opnieuw' },
+      headers: { 'retry-after': '2' },
+    });
+    const werkplek = await opzet(bezet);
+    const viaWerkplek = await werkplek.vraag('/api/meldingen/M-1/verslag/verstrekken', {
+      method: 'POST',
+      headers: { cookie: werkplek.sessie, 'x-werkplek': '1' },
+    });
+    expect(viaWerkplek.status).toBe(503);
+    expect(viaWerkplek.headers.get('retry-after')).toBe('2');
+    expect(await viaWerkplek.json()).toEqual({ statusCode: 503, message: 'Even bezet, probeer het zo opnieuw' });
+    // Eén verzoek naar de API: de BFF probeert het niet zelf opnieuw.
+    expect(werkplek.ontvangen).toHaveLength(1);
+
+    await app?.close();
+    api?.close();
+    const portaal = await opzet(bezet, 'portaal');
+    const viaPortaal = await portaal.vraag('/api/portaal/meldingen/M-1/verslag/reactie', {
+      method: 'POST',
+      headers: { cookie: portaal.sessie, 'x-werkplek': '1' },
+    });
+    expect(viaPortaal.status).toBe(503);
+    expect(viaPortaal.headers.get('retry-after')).toBe('2');
+    expect(portaal.ontvangen).toHaveLength(1);
+  });
+
   it('geeft geen Set-Cookie of andere headers van de API door, alleen het content-type', async () => {
     const { vraag, sessie } = await opzet(() => ({
       status: 200,

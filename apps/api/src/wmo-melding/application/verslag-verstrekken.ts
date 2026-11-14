@@ -1,6 +1,7 @@
 import type { AuditRegel } from '../../audit/audittrail.js';
 import type { Doel } from '../domain/doel.js';
 import { toetsVerstrekken } from '../domain/verslag.js';
+import { auditInNieuweTransactie, metAuditBijBezet } from './melding-bezet.js';
 import { MeldingNietGevonden } from './melding-inzien.js';
 import { geenInstemming, NietVerstrekt } from './niet-verstrekt.js';
 import { magBehandelen, type Medewerker } from './poorten.js';
@@ -56,35 +57,49 @@ export class VerslagVerstrekken {
       doel: DOEL,
     });
 
-    const uitkomst = await this.transacties.binnen(medewerker.gemeente, async (opslag): Promise<Uitkomst> => {
-      const weiger = async (weigering: Error, objecttype: string, objectId: string): Promise<Uitkomst> => {
-        await opslag.schrijfAudit(regel('verstrekken geweigerd', objecttype, objectId));
-        return { weigering };
-      };
-      // ADR-0033: eerst de lock op de melding. Een tweede verstrekking wacht hier en ziet daarna de versie.
-      if (!magBehandelen(medewerker, await opslag.vergrendelMelding(melding), DOEL)) {
-        return weiger(new MeldingNietGevonden(), 'melding', melding);
-      }
-      const verslag = await opslag.verslagVan(melding);
-      const concept = verslag === undefined ? undefined : await opslag.concept(verslag);
-      if (verslag === undefined || concept === undefined) {
-        return weiger(new NietVerstrekt('er is nog geen verslag', { reden: 'geen verslag' }), 'melding', melding);
-      }
-      if ((await opslag.versies(verslag)).length > 0) return weiger(new AlVerstrekt(), 'verslag', verslag);
-      const toets = toetsVerstrekken(concept.onderwerpen);
-      if (!toets.geldig) {
-        return weiger(new NietVerstrekt(toets.fout, { reden: 'leeg onderwerp', leeg: toets.leeg }), 'verslag', verslag);
-      }
-      const cliënt = await opslag.cliëntVan(melding);
-      if (cliënt === undefined || !(await opslag.heeftInstemming(cliënt))) {
-        return weiger(geenInstemming(), 'verslag', verslag);
-      }
+    const bezet = auditInNieuweTransactie(
+      this.transacties,
+      medewerker.gemeente,
+      regel('verstrekken bezet', 'melding', melding),
+    );
+    // ADR-0033, aanvulling 2026-11-14: bij een lock_timeout een auditregel in een nieuwe transactie.
+    const uitkomst = await metAuditBijBezet(
+      () =>
+        this.transacties.binnen(medewerker.gemeente, async (opslag): Promise<Uitkomst> => {
+          const weiger = async (weigering: Error, objecttype: string, objectId: string): Promise<Uitkomst> => {
+            await opslag.schrijfAudit(regel('verstrekken geweigerd', objecttype, objectId));
+            return { weigering };
+          };
+          // ADR-0033: eerst de lock op de melding. Een tweede verstrekking wacht hier en ziet daarna de versie.
+          if (!magBehandelen(medewerker, await opslag.vergrendelMelding(melding), DOEL)) {
+            return weiger(new MeldingNietGevonden(), 'melding', melding);
+          }
+          const verslag = await opslag.verslagVan(melding);
+          const concept = verslag === undefined ? undefined : await opslag.concept(verslag);
+          if (verslag === undefined || concept === undefined) {
+            return weiger(new NietVerstrekt('er is nog geen verslag', { reden: 'geen verslag' }), 'melding', melding);
+          }
+          if ((await opslag.versies(verslag)).length > 0) return weiger(new AlVerstrekt(), 'verslag', verslag);
+          const toets = toetsVerstrekken(concept.onderwerpen);
+          if (!toets.geldig) {
+            return weiger(
+              new NietVerstrekt(toets.fout, { reden: 'leeg onderwerp', leeg: toets.leeg }),
+              'verslag',
+              verslag,
+            );
+          }
+          const cliënt = await opslag.cliëntVan(melding);
+          if (cliënt === undefined || !(await opslag.heeftInstemming(cliënt))) {
+            return weiger(geenInstemming(), 'verslag', verslag);
+          }
 
-      const versie: Versie = { versie: 1, verstrektOp: tijdstip, verstrektAan: cliënt };
-      await opslag.voegVersieToe(verslag, versie, medewerker.id, concept.onderwerpen);
-      await opslag.schrijfAudit(regel('verstrekken', 'verslag', verslag));
-      return { verstrekt: { verslag, ...versie } };
-    });
+          const versie: Versie = { versie: 1, verstrektOp: tijdstip, verstrektAan: cliënt };
+          await opslag.voegVersieToe(verslag, versie, medewerker.id, concept.onderwerpen);
+          await opslag.schrijfAudit(regel('verstrekken', 'verslag', verslag));
+          return { verstrekt: { verslag, ...versie } };
+        }),
+      bezet,
+    );
 
     if ('verstrekt' in uitkomst) return uitkomst.verstrekt;
     throw uitkomst.weigering;

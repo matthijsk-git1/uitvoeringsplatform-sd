@@ -133,15 +133,25 @@ for (const s of ['SIGINT', 'SIGTERM', 'SIGHUP'] as const) {
 }
 
 /**
- * Een belofte die niemand opving, bijvoorbeeld een handeling zonder `await`. Het commando loopt door (de `finally`
- * ruimt op), maar faalt aan het eind, net als bij een fout in een toestand.
+ * Fouten die niet uit `leg` komen: een belofte die niemand opving (bijvoorbeeld een handeling zonder `await`) of een
+ * verzoek in de valkuil. Terwijl een toestand loopt, telt de fout voor die toestand: die faalt en zijn afbeelding
+ * wordt niet geschreven. Daarbuiten faalt het commando aan het eind. Het loopt in beide gevallen door, zodat de
+ * `finally` opruimt.
  */
-const onopgevangen: string[] = [];
-process.on('unhandledRejection', (reden) => {
-  const melding = `een fout die niemand opving: ${reden instanceof Error ? reden.message : String(reden)}`;
-  onopgevangen.push(melding);
-  console.error(`FOUT: ${melding}`);
-});
+let lopend: string | undefined;
+const foutenVanDeToestand: string[] = [];
+const losseFouten: string[] = [];
+function meldFout(melding: string): void {
+  if (lopend !== undefined) {
+    foutenVanDeToestand.push(melding);
+  } else {
+    losseFouten.push(melding);
+    console.error(`FOUT: ${melding}`);
+  }
+}
+process.on('unhandledRejection', (reden) =>
+  meldFout(`een fout die niemand opving: ${reden instanceof Error ? reden.message : String(reden)}`),
+);
 // Na een exceptie die niemand opving, is de toestand van het proces onbekend: stoppen. `exit` ruimt op.
 process.on('uncaughtException', (fout) => {
   console.error(`FOUT: een exceptie die niemand opving: ${fout.stack ?? fout.message}`);
@@ -153,10 +163,9 @@ process.on('uncaughtException', (fout) => {
  * zet /auth en /api daarheen door in plaats van naar een BFF. De nagebootste BFF vangt alles af; komt hier toch
  * een verbinding binnen, dan glipte er een verzoek langs en faalt het commando.
  */
-const langsDeNagebootsteBff: string[] = [];
 async function valkuil(): Promise<Server> {
   const server = createServer((socket) => {
-    langsDeNagebootsteBff.push('een verzoek ging langs de nagebootste BFF naar vite preview');
+    meldFout('een verzoek ging langs de nagebootste BFF naar vite preview');
     socket.destroy();
   });
   await new Promise<void>((klaar) => server.listen(0, '127.0.0.1', klaar));
@@ -243,7 +252,7 @@ const BSN = /(?<!\d)\d(?:[ .]?\d){8}(?!\d)/;
 
 /** De tekst op het scherm en de waarden van de formuliervelden; die laatste staan niet in `innerText`. */
 const ZICHTBARE_TEKST =
-  `[document.body.innerText, ...Array.from(document.querySelectorAll('input, textarea, select'), (e) => e.value)]` +
+  `[document.body.innerText, ...Array.from(document.querySelectorAll('input, textarea, select'), (e) => [e.value, e.placeholder].join('\\n'))]` +
   `.join('\\n')`;
 
 /** Opent één toestand in één formaat en geeft de afbeelding; gooit met alles wat er mis was. */
@@ -347,7 +356,8 @@ function readme(schermen: Map<App['naam'], SchermBestand[]>): string {
     '',
     'Een pull request legt alleen de eigen schermen vast, met `pnpm schermenboek <app>/<scherm>`: het lettertype',
     'verschilt per machine, en een volledige run maakt dan elke afbeelding opnieuw. Alle schermen alleen als de kop',
-    'of een gedeelde bouwsteen verandert.',
+    'of een gedeelde bouwsteen verandert. De afbeeldingen hier komen van Linux met de Chromium van Playwright, zoals',
+    'in de cloudomgeving; een volledige run hoort daar ook, anders wisselt een scherm bij elke PR van lettertype.',
   ];
   for (const app of APPS) {
     regels.push('', `## ${app.titel}`);
@@ -382,7 +392,8 @@ const schermen = new Map<App['naam'], SchermBestand[]>();
 for (const app of APPS) schermen.set(app.naam, await schermenVan(app.naam));
 
 // Het filter: `pnpm schermenboek [<app> | <app>/<scherm>]...`. Zonder filter alle schermen.
-const filter = process.argv.slice(2);
+// `pnpm schermenboek -- werkplek/zaak` geeft de `--` door; die telt niet mee.
+const filter = process.argv.slice(2).filter((argument) => argument !== '--');
 const bekend = APPS.flatMap((app) => [app.naam, ...(schermen.get(app.naam) ?? []).map((s) => `${app.naam}/${s.naam}`)]);
 const onbekend = filter.filter((f) => !bekend.includes(f));
 if (onbekend.length > 0) {
@@ -432,14 +443,22 @@ try {
       for (const toestand of scherm.toestanden) {
         for (const formaat of app.formaten) {
           const bestand = bestandsnaam(naam, toestand, formaat);
+          lopend = `${app.naam}/${bestand}`;
+          foutenVanDeToestand.length = 0;
           try {
             const wie = toestand.wie ?? scherm.wie;
             const afbeelding = await leg(browser, app, origins[i] as string, wie, toestand, formaat);
+            // Een fout die buiten `leg` om binnenkwam (zie `meldFout`): dan geen afbeelding.
+            if (foutenVanDeToestand.length > 0) throw new Error(foutenVanDeToestand.join('\n  '));
             telling[schrijf(join(UITVOER, app.naam, bestand), afbeelding)]++;
-            console.log(`ok: ${app.naam}/${bestand}`);
+            console.log(`ok: ${lopend}`);
           } catch (fout) {
-            fouten.push(`${app.naam}/${bestand}: ${fout instanceof Error ? fout.message : String(fout)}`);
+            const melding = fout instanceof Error ? fout.message : String(fout);
+            const erbij = foutenVanDeToestand.filter((m) => !melding.includes(m));
+            fouten.push(`${lopend}: ${[melding, ...erbij].join('\n  ')}`);
             console.log(`FOUT: ${fouten.at(-1)}`);
+          } finally {
+            lopend = undefined;
           }
         }
       }
@@ -452,7 +471,7 @@ try {
   await Promise.all(processen.map(stop));
   bffValkuil?.close();
 }
-fouten.push(...onopgevangen, ...new Set(langsDeNagebootsteBff));
+fouten.push(...new Set(losseFouten));
 
 if (fouten.length > 0) {
   console.error(`\nSchermenboek: ${fouten.length} fout(en); niets opgeruimd en de README niet bijgewerkt.`);

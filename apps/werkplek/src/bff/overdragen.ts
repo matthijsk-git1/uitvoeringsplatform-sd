@@ -35,8 +35,11 @@ export type Overdracht =
   | { soort: 'niet gevonden' }
   /** Een invoerfout (422); `fout` is wat de API noemt, zonder voorvoegsel, zoals `reden ontbreekt`. */
   | { soort: 'ongeldig'; fout: string }
-  /** Een verzoek dat niet de vorm heeft, zoals een toelichting van duizenden tekens (400, zonder auditregel). */
-  | { soort: 'vormfout' }
+  /**
+   * Een verzoek dat niet de vorm heeft (400, zonder auditregel): het team-ID in het pad (alleen letters, cijfers en
+   * streepjes), het lichaam (zoals een toelichting van duizenden tekens), of een zin die de werkplek niet kent.
+   */
+  | { soort: 'vormfout'; oorzaak: 'team' | 'invoer' | 'onbekend' }
   /** De sessie bij de BFF is verlopen (401): er ging niets naar de API. */
   | { soort: 'sessie verlopen' }
   /** Het team is even bezet (503, ADR-0033): na hoeveel seconden opnieuw. Alles of niets, dus niets overgedragen. */
@@ -48,6 +51,12 @@ export type Overdracht =
 const weigeringSchema = z.object({ message: z.string() });
 
 export const VOORVOEGSEL = 'Ongeldige invoer: ';
+
+/**
+ * Wat de API zegt bij een 400 (`werkvoorraad.controller.ts`): `leesMeldingId` over het team-ID in het pad, `leesBody`
+ * over het lichaam. `overdrachtfouten.test.ts` legt ze naast de code van de API.
+ */
+export const VORMFOUT = { team: 'Ongeldig melding-ID', invoer: 'Ongeldig verzoek' } as const;
 
 const ONZEKER = [502, 504];
 
@@ -77,7 +86,12 @@ export async function draagOver(team: string, invoer: Overdrachtinvoer): Promise
   if (antwoord.status === 401) return { soort: 'sessie verlopen' };
   if (antwoord.status === 403) return { soort: 'geen teamleider' };
   if (antwoord.status === 404) return { soort: 'niet gevonden' };
-  if (antwoord.status === 400) return { soort: 'vormfout' };
+  if (antwoord.status === 400) {
+    const weigering = weigeringSchema.safeParse(await antwoord.json().catch(() => null));
+    const message = weigering.success ? weigering.data.message : '';
+    const oorzaak = message === VORMFOUT.team ? 'team' : message === VORMFOUT.invoer ? 'invoer' : 'onbekend';
+    return { soort: 'vormfout', oorzaak };
+  }
   if (antwoord.status === 503) return { soort: 'bezet', opnieuwNa: opnieuwNa(antwoord) };
   if (antwoord.status === 422) {
     const weigering = weigeringSchema.safeParse(await antwoord.json().catch(() => null));

@@ -58,19 +58,20 @@ export const DOELEN = {
   },
   // [A] Werk overdragen (T3), `/team/overdragen`: `GET /mijn-teams` en `POST /teams/:team/overdragen` schrijven beide
   // `werk verdelen` (mijn-teams-bekijken.ts, werk-overdragen.ts; nagekeken op 2026-11-14): per team in het antwoord
-  // `raadplegen`, per overgedragen melding `overdragen`, en bij een 404 of 422 `overdragen geweigerd` op het team. Een 403
-  // (zonder de rol teamleider) en een 400 (een verzoek zonder de goede vorm) schrijven niets (dreigingsmodel
-  // `verdelen.md`, R3); die komen bij een teamleider op dit scherm niet voor, op een toelichting van meer dan 2000
-  // tekens na. De grondslag van `werk verdelen` is een open vraag (domain/doel.ts, besluiten-briefing-c.md punt 8); de
-  // balk noemt daarom geen grondslag, zoals bij het contactmoment.
+  // `raadplegen`, per overgedragen melding `overdragen`, en bij een 404 of 422 `overdragen geweigerd` op het team: de
+  // weigeringen om de inhoud van het verzoek. Niets schrijven een 403 (zonder de rol teamleider), een 400 (een
+  // toelichting van meer dan 2000 tekens, of een team-ID dat de API niet in het pad leest) en een poging zonder team,
+  // die de API niet ziet (dreigingsmodel `verdelen.md`, R3 en S6). De balk zegt daarom "inhoudelijk" (review #250, 4).
+  // De grondslag van `werk verdelen` is een open vraag (domain/doel.ts, besluiten-briefing-c.md punt 8); de balk noemt
+  // daarom geen grondslag, zoals bij het contactmoment.
   overdragen: {
     code: 'werk verdelen',
     uitleg:
       'Je draagt het werk van een consulent over aan een andere consulent in hetzelfde team, met een reden (R-010). ' +
       'Je ziet de namen van de consulenten van jouw teams, niet de inhoud van de meldingen.',
     audit:
-      'De namen komen per team met dit doel in de audittrail, en elke overgedragen melding en elke geweigerde poging ' +
-      'ook.',
+      'De namen komen per team met dit doel in de audittrail, elke overgedragen melding ook, en een poging die de API ' +
+      'inhoudelijk weigert.',
   },
   // Het verslag: zonder verslag schrijft openen geen auditregel, want er zijn geen persoonsgegevens; een weigering,
   // elke keer opslaan en elke poging om te delen wel (R-012, R-014; verslag-opstellen.ts, verslag-verstrekken.ts).

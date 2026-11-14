@@ -30,6 +30,17 @@ describe('de fouten van de API bij overdragen', () => {
     expect(api('application/melding-herverdelen.ts')).toContain(`super(\`${VOORVOEGSEL}\${fout}\`);`);
   });
 
+  it('een 400 noemt het team-ID of het lichaam, met de zinnen die de werkplek herkent', async () => {
+    const { VORMFOUT } = await import('./bff/overdragen');
+    const controller = api('adapters/http/werkvoorraad.controller.ts');
+    // `draagOver` leest eerst het team uit het pad (`leesMeldingId`), dan het lichaam (`leesBody`).
+    expect(controller).toMatch(
+      /const teamId = leesMeldingId\(team\);\s+const invoer = leesBody\(overdrachtSchema, body\);/,
+    );
+    expect(controller).toContain(`throw new BadRequestException('${VORMFOUT.team}');`);
+    expect(controller).toContain(`throw new BadRequestException('${VORMFOUT.invoer}');`);
+  });
+
   it('de redenen in de werkplek zijn die van de API', () => {
     expect(domein).toContain(
       `export const HERVERDEELREDENEN = [${HERVERDEELREDENEN.map((r) => `'${r}'`).join(', ')}] as const;`,

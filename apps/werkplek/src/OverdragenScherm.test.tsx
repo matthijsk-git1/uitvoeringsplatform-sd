@@ -413,9 +413,20 @@ describe('andere antwoorden: in de uitkomst, met de focus op de vaste plek', () 
       'Het team is even bezet. Er is niets overgedragen; probeer het zo opnieuw.',
     ],
     [
-      '400',
+      '400 op het lichaam',
       () => ({ status: 400, lichaam: { message: 'Ongeldig verzoek' } }),
       'Er is niets overgedragen: het verzoek had niet de goede vorm. Een toelichting is hoogstens 500 tekens.',
+    ],
+    [
+      '400 op het team-ID',
+      () => ({ status: 400, lichaam: { message: 'Ongeldig melding-ID' } }),
+      'Er is niets overgedragen: de API kan dit team niet in het adres lezen, dus kan het werk van dit team niet in ' +
+        'één keer over. Herverdeel de meldingen een voor een op de teamwerkvoorraad.',
+    ],
+    [
+      '400 zonder bekende zin',
+      () => ({ status: 400 }),
+      'Er is niets overgedragen: het verzoek had niet de goede vorm.',
     ],
     [
       '401',

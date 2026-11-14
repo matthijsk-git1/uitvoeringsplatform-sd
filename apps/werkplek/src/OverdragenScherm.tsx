@@ -196,7 +196,16 @@ function Overdrachtformulier({ mijnTeams, peildatum }: { mijnTeams: MijnTeams; p
         return;
       }
       case 'vormfout':
-        fout('Er is niets overgedragen: het verzoek had niet de goede vorm. Een toelichting is hoogstens 500 tekens.');
+        // Een 400 heeft twee oorzaken bij een teamleider op dit scherm: een toelichting van meer dan 2000 tekens, of
+        // een team-ID dat de API niet in het pad leest (dreigingsmodel `verdelen.md`, R3). De zin wijst naar de goede.
+        fout(
+          overdracht.oorzaak === 'team'
+            ? 'Er is niets overgedragen: de API kan dit team niet in het adres lezen, dus kan het werk van dit team ' +
+                'niet in één keer over. Herverdeel de meldingen een voor een op de teamwerkvoorraad.'
+            : overdracht.oorzaak === 'invoer'
+              ? 'Er is niets overgedragen: het verzoek had niet de goede vorm. Een toelichting is hoogstens 500 tekens.'
+              : 'Er is niets overgedragen: het verzoek had niet de goede vorm.',
+        );
         return;
       case 'sessie verlopen':
         // Herladen gooit de invoer weg; inloggen in een ander tabblad zet een nieuwe sessie voor beide.

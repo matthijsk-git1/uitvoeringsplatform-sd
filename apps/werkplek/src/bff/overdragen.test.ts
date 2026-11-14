@@ -76,7 +76,6 @@ describe('de aanroep', () => {
   it.each([
     [403, { soort: 'geen teamleider' }],
     [404, { soort: 'niet gevonden' }],
-    [400, { soort: 'vormfout' }],
     [401, { soort: 'sessie verlopen' }],
     [502, { soort: 'onzeker' }],
     [504, { soort: 'onzeker' }],
@@ -84,6 +83,22 @@ describe('de aanroep', () => {
     antwoord(() => new Response(null, { status }));
 
     expect(await draagOver('noord', invoer)).toEqual(verwacht);
+  });
+
+  it.each([
+    ['het team-ID', 'Ongeldig melding-ID', 'team'],
+    ['het lichaam', 'Ongeldig verzoek', 'invoer'],
+    ['iets anders', 'Iets nieuws', 'onbekend'],
+  ])('400 op %s: vormfout, met de oorzaak uit de zin van de API', async (_, message, oorzaak) => {
+    antwoord(() => Response.json({ message, error: 'Bad Request', statusCode: 400 }, { status: 400 }));
+
+    expect(await draagOver('noord', invoer)).toEqual({ soort: 'vormfout', oorzaak });
+  });
+
+  it('400 zonder leesbaar lichaam: vormfout, oorzaak onbekend', async () => {
+    antwoord(() => new Response(null, { status: 400 }));
+
+    expect(await draagOver('noord', invoer)).toEqual({ soort: 'vormfout', oorzaak: 'onbekend' });
   });
 
   it('503: bezet, met Retry-After', async () => {

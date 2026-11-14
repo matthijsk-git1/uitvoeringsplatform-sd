@@ -1,0 +1,156 @@
+import { fireEvent, render, screen, within } from '@testing-library/react';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { App } from './App';
+import { gebruikNepBff, ok } from './test/nep-bff';
+import {
+  legeWerkvoorraad,
+  werkvoorraad,
+  werkvoorraadMetEenMelding,
+  werkvoorraadZonderEinddatum,
+} from './voorbeelden/werkvoorraad';
+
+const bff = gebruikNepBff();
+
+describe('werkvoorraad (ingelogd als consulent)', () => {
+  beforeEach(() => {
+    bff.ingelogd();
+    bff.routes['GET /api/werkvoorraad'] = ok(werkvoorraad);
+  });
+
+  it('toont de meldingen in de volgorde van de API, met termijn, uitleg en status', async () => {
+    render(<App />);
+
+    const tabel = await screen.findByRole('table', { name: /Werkvoorraad/ });
+    const rijen = within(tabel).getAllByRole('row').slice(1);
+    expect(rijen.map((r) => within(r).getAllByRole('cell')[0]?.textContent)).toEqual(['M-3', 'M-1']);
+
+    const m3 = within(rijen[0] as HTMLElement);
+    expect(m3.getByText('12 oktober 2026')).toBeDefined();
+    expect(m3.getByText('23 november 2026')).toBeDefined();
+    expect(m3.getByText('let op, nog 7 dagen')).toBeDefined();
+    expect(m3.getByText(/zes weken na de melding van 12 oktober 2026 \(Wmo 2015, art\. 2\.3\.2\)/)).toBeDefined();
+    expect(m3.getByText('nieuw')).toBeDefined();
+  });
+
+  it('noemt de gemeente en de peildatum', async () => {
+    render(<App />);
+
+    expect(await screen.findByText(/Ingelogd bij Vlietdorp, peildatum 16 november 2026/)).toBeDefined();
+  });
+
+  it('alleen een nieuwe melding heeft de knop oppakken', async () => {
+    render(<App />);
+
+    expect(await screen.findByRole('button', { name: 'Oppakken melding M-3' })).toBeDefined();
+    expect(screen.queryByRole('button', { name: 'Oppakken melding M-1' })).toBeNull();
+  });
+
+  it('oppakken: POST met de CSRF-header, daarna de werkvoorraad opnieuw en een bevestiging', async () => {
+    let opgepakt = false;
+    bff.routes['POST /api/meldingen/M-3/oppakken'] = () => {
+      opgepakt = true;
+      return { status: 200, lichaam: { id: 'M-3', status: 'in behandeling' } };
+    };
+    const voor = bff.routes['GET /api/werkvoorraad'];
+    bff.routes['GET /api/werkvoorraad'] = (init) => {
+      const antwoord = voor?.(init) ?? { status: 500 };
+      if (!opgepakt) return antwoord;
+      const lichaam = antwoord.lichaam as { meldingen: { id: string; status: string }[] };
+      return {
+        status: 200,
+        lichaam: {
+          ...lichaam,
+          meldingen: lichaam.meldingen.map((m) => (m.id === 'M-3' ? { ...m, status: 'in behandeling' } : m)),
+        },
+      };
+    };
+    render(<App />);
+
+    fireEvent.click(await screen.findByRole('button', { name: 'Oppakken melding M-3' }));
+
+    expect((await screen.findByRole('status')).textContent).toContain('Melding M-3 is opgepakt');
+    const post = bff.verzoeken.find((v) => v.methode === 'POST');
+    expect(post?.pad).toBe('/api/meldingen/M-3/oppakken');
+    expect(post?.headers.get('x-werkplek')).toBe('1');
+    expect(screen.queryByRole('button', { name: 'Oppakken melding M-3' })).toBeNull();
+    expect(bff.verzoeken.filter((v) => v.pad.startsWith('/api/werkvoorraad'))).toHaveLength(2);
+  });
+
+  it('oppakken van een melding die niet meer kan: een melding, geen fout', async () => {
+    bff.routes['POST /api/meldingen/M-3/oppakken'] = () => ({
+      status: 409,
+      lichaam: { message: 'De melding is afgerond en kan niet meer worden opgepakt.' },
+    });
+    render(<App />);
+
+    fireEvent.click(await screen.findByRole('button', { name: 'Oppakken melding M-3' }));
+
+    expect((await screen.findByRole('status')).textContent).toContain('Melding M-3 kan niet meer worden opgepakt');
+  });
+
+  it('een melding zonder einddatum: geen badge, wel de uitleg', async () => {
+    bff.routes['GET /api/werkvoorraad'] = ok(werkvoorraadZonderEinddatum);
+    render(<App />);
+
+    const rij = within(
+      (await screen.findByText(/feestdagentabel dekt 2028 niet volledig/)).closest('tr') as HTMLElement,
+    );
+    expect(rij.getByText('onbekend')).toBeDefined();
+    expect(rij.queryByText(/^(ruim|let op|vandaag|verstreken)/)).toBeNull();
+  });
+
+  it('een lege werkvoorraad: dat staat er', async () => {
+    bff.routes['GET /api/werkvoorraad'] = ok(legeWerkvoorraad);
+    render(<App />);
+
+    expect(await screen.findByText('Er zijn geen meldingen aan jou toegewezen.')).toBeDefined();
+  });
+
+  it('lukt het ophalen niet: een foutmelding', async () => {
+    bff.routes['GET /api/werkvoorraad'] = () => ({ status: 500 });
+    render(<App />);
+
+    expect((await screen.findByRole('alert')).textContent).toContain('De werkvoorraad kon niet worden opgehaald');
+  });
+
+  it('uitloggen: POST met de CSRF-header en dan naar de uitlog-URL', async () => {
+    bff.routes['POST /auth/uitloggen'] = () => ({
+      status: 200,
+      lichaam: { uitlogUrl: 'http://127.0.0.1:8080/realms/vlietdorp/logout' },
+    });
+    const naar = vi.fn();
+    render(<App navigeer={naar} />);
+
+    fireEvent.click(await screen.findByRole('button', { name: 'Uitloggen' }));
+
+    await vi.waitFor(() => expect(naar).toHaveBeenCalledWith('http://127.0.0.1:8080/realms/vlietdorp/logout'));
+    expect(bff.verzoeken.find((v) => v.pad === '/auth/uitloggen')?.headers.get('x-werkplek')).toBe('1');
+  });
+});
+
+describe('peildatum in de URL', () => {
+  beforeEach(() => {
+    bff.ingelogd();
+    bff.routes['GET /api/werkvoorraad'] = ok(werkvoorraadMetEenMelding);
+  });
+
+  it('een geldige peildatum gaat mee naar de API en naar de links', async () => {
+    window.history.replaceState({}, '', '/?peildatum=2026-11-16');
+    render(<App />);
+
+    expect((await screen.findByRole('link', { name: 'M-3' })).getAttribute('href')).toBe(
+      '/meldingen/M-3?peildatum=2026-11-16',
+    );
+    expect(bff.verzoeken.find((v) => v.pad.startsWith('/api/werkvoorraad'))?.pad).toBe(
+      '/api/werkvoorraad?peildatum=2026-11-16',
+    );
+  });
+
+  it('een ongeldige peildatum wordt genegeerd', async () => {
+    window.history.replaceState({}, '', '/?peildatum=morgen');
+    render(<App />);
+
+    expect((await screen.findByRole('link', { name: 'M-3' })).getAttribute('href')).toBe('/meldingen/M-3');
+    expect(bff.verzoeken.find((v) => v.pad.startsWith('/api/werkvoorraad'))?.pad).toBe('/api/werkvoorraad');
+  });
+});

@@ -36,6 +36,15 @@ export const DOELEN = {
     uitleg:
       'Je ziet de documenten bij deze melding, voor het onderzoek na de melding (Wmo 2015, art. 5.1.1 lid 1). Elk document in de lijst telt als een raadpleging.',
   },
+  // De teamwerkvoorraad, `GET /teamwerkvoorraad`: `termijnen bewaken` (teamwerkvoorraad-bekijken.ts, nagekeken op
+  // 2026-11-14). De omschrijving en de grondslag volgen dat doel in doel.ts: bewaken dat de wettelijke termijnen
+  // worden gehaald, zonder de inhoud; B-001, art. 2.3.2 lid 1 en art. 2.3.5 lid 2. Zonder inhoud: T4.
+  teamwerkvoorraad: {
+    code: 'termijnen bewaken',
+    uitleg:
+      'Je ziet van de meldingen van jouw teams de termijn, de status en of ze zijn toegewezen, niet de inhoud ' +
+      '(Wmo 2015, art. 2.3.2 lid 1 en art. 2.3.5 lid 2).',
+  },
 } as const satisfies Record<string, Doel>;
 
 export function Doelbalk({ doel }: { doel: Doel }) {

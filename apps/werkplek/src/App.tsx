@@ -7,6 +7,7 @@ import { type Doel, Doelbalk, DOELEN } from './Doelbalk';
 import { DocumentenScherm } from './DocumentenScherm';
 import { Kop } from './Kop';
 import { type Inlogmelding, Startscherm } from './Startscherm';
+import { TeamwerkvoorraadScherm } from './TeamwerkvoorraadScherm';
 import { WerkvoorraadScherm } from './WerkvoorraadScherm';
 import { ZaakScherm } from './ZaakScherm';
 
@@ -25,32 +26,48 @@ interface Scherm {
    */
   rol: string | null;
   doel: Doel;
+  /** Het pad van de link in de kop die bij dit scherm hoort (`./Kop.tsx`); meestal het eigen pad. */
+  kop: string;
   /** Het scherm voor dit adres, of undefined als het pad niet past. */
-  bij(pad: string, peildatum: string | undefined): ReactNode | undefined;
+  bij(pad: string, peildatum: string | undefined, ik: Ik): ReactNode | undefined;
 }
 
 function scherm<P extends string>(
   pad: P,
   rol: string | null,
   doel: Doel,
-  toon: (adres: { parameters: Padparameters<P>; peildatum: string | undefined }) => ReactNode,
+  toon: (adres: { parameters: Padparameters<P>; peildatum: string | undefined; ik: Ik }) => ReactNode,
+  kop: string = pad,
 ): Scherm {
   return {
     pad,
     rol,
     doel,
-    bij(huidig, peildatum) {
+    kop,
+    bij(huidig, peildatum, ik) {
       const parameters = leesPad(pad, huidig);
-      return parameters && toon({ parameters, peildatum });
+      return parameters && toon({ parameters, peildatum, ik });
     },
   };
 }
 
-// De schermen van de werkplek, zonder router: een nieuw scherm is één regel. De eerste die past, wint.
+/** Wat op het startscherm (`/`) staat, in woorden: met alleen de rol teamleider de teamwerkvoorraad (keuze 5). */
+const startschermVan = (ik: Ik): string =>
+  ik.rollen.includes('teamleider') && !ik.rollen.includes('consulent') ? 'de teamwerkvoorraad' : 'de werkvoorraad';
+
+const teamwerkvoorraad = ({ peildatum }: { peildatum: string | undefined }) => (
+  <TeamwerkvoorraadScherm peildatum={peildatum} />
+);
+
+// De schermen van de werkplek, zonder router: een nieuw scherm is één regel. Het eerste scherm dat past op het pad
+// en op je rollen, wint.
 const SCHERMEN: readonly Scherm[] = [
   scherm('/', 'consulent', DOELEN.werkvoorraad, ({ peildatum }) => <WerkvoorraadScherm peildatum={peildatum} />),
-  scherm('/meldingen/:id', null, DOELEN.zaak, ({ parameters, peildatum }) => (
-    <ZaakScherm id={parameters.id} peildatum={peildatum} />
+  // Met alleen de rol teamleider is de teamwerkvoorraad het startscherm (plan van aanpak, keuze 5).
+  scherm('/', 'teamleider', DOELEN.teamwerkvoorraad, teamwerkvoorraad, '/team'),
+  scherm('/team', 'teamleider', DOELEN.teamwerkvoorraad, teamwerkvoorraad),
+  scherm('/meldingen/:id', null, DOELEN.zaak, ({ parameters, peildatum, ik }) => (
+    <ZaakScherm id={parameters.id} peildatum={peildatum} terugNaar={startschermVan(ik)} />
   )),
   scherm('/meldingen/:id/documenten', null, DOELEN.documenten, ({ parameters, peildatum }) => (
     <DocumentenScherm id={parameters.id} peildatum={peildatum} />
@@ -76,11 +93,17 @@ export function App({ navigeer = (url: string) => window.location.assign(url) }:
 
   const pad = window.location.pathname;
   const peildatum = leesPeildatum(window.location.search);
+  const keuze = stand.soort === 'ingelogd' ? kies(stand.ik, pad, peildatum) : undefined;
 
   return (
     <>
       {stand.soort === 'ingelogd' && (
-        <Kop ik={stand.ik} pad={pad} peildatum={peildatum} onUitloggen={() => void uitloggen()} />
+        <Kop
+          ik={stand.ik}
+          pad={keuze?.soort === 'scherm' ? keuze.scherm.kop : pad}
+          peildatum={peildatum}
+          onUitloggen={() => void uitloggen()}
+        />
       )}
       <main>
         {stand.soort === 'laden' && <Paragraph>Bezig met laden…</Paragraph>}
@@ -88,40 +111,52 @@ export function App({ navigeer = (url: string) => window.location.assign(url) }:
           <Paragraph role="alert">De werkplek is nu niet bereikbaar. Probeer het later opnieuw.</Paragraph>
         )}
         {stand.soort === 'uitgelogd' && <Startscherm inlogmelding={leesInlogmelding(window.location.search)} />}
-        {stand.soort === 'ingelogd' && <Ingelogd ik={stand.ik} pad={pad} peildatum={peildatum} />}
+        {keuze && <Ingelogd keuze={keuze} pad={pad} />}
       </main>
     </>
   );
 }
 
-/** Het scherm bij het pad, met de doelbalk erboven; of waarom er geen scherm is. */
-function Ingelogd({ ik, pad, peildatum }: { ik: Ik; pad: string; peildatum: string | undefined }) {
+/** Welk scherm bij dit pad en deze rollen hoort; of dat het pad wel bestaat, maar niet voor jouw rollen. */
+type Keuze = { soort: 'scherm'; scherm: Scherm; inhoud: ReactNode } | { soort: 'geen rol' } | { soort: 'onbekend' };
+
+function kies(ik: Ik, pad: string, peildatum: string | undefined): Keuze {
+  let bestaat = false;
   for (const s of SCHERMEN) {
-    const inhoud = s.bij(pad, peildatum);
+    const inhoud = s.bij(pad, peildatum, ik);
     if (inhoud === undefined) continue;
-    if (s.rol !== null && !ik.rollen.includes(s.rol)) {
-      // Nog geen scherm voor de teamleider; de teamwerkvoorraad is er via de API (ADR-0020, T7). Zonder rol
-      // geen tekst over teamleiders.
-      return (
-        <Paragraph>
-          {ik.rollen.includes('teamleider')
-            ? 'Voor teamleiders is er nog geen werkvoorraad in deze werkplek.'
-            : 'Voor jouw account is er nog geen werkvoorraad in deze werkplek.'}
-        </Paragraph>
-      );
-    }
-    // De doelbalk ook als de API weigert: de poging staat met hetzelfde doel in de audit (melding-inzien.ts).
+    bestaat = true;
+    if (s.rol === null || ik.rollen.includes(s.rol)) return { soort: 'scherm', scherm: s, inhoud };
+  }
+  return bestaat ? { soort: 'geen rol' } : { soort: 'onbekend' };
+}
+
+/** Het gekozen scherm met de doelbalk erboven; of waarom er geen scherm is. */
+function Ingelogd({ keuze, pad }: { keuze: Keuze; pad: string }) {
+  if (keuze.soort === 'geen rol') {
+    // Zonder rol voor het scherm vraagt de werkplek de API niets; de API zou weigeren (403). Zonder rol consulent of
+    // teamleider is er geen startscherm.
+    return (
+      <Paragraph>
+        {leesPad('/', pad)
+          ? 'Voor jouw account is er nog geen werkvoorraad in deze werkplek.'
+          : 'Dit scherm is er niet voor jouw rol.'}
+      </Paragraph>
+    );
+  }
+  if (keuze.soort === 'onbekend') {
     return (
       <>
-        <Doelbalk doel={s.doel} />
-        {inhoud}
+        <Heading level={1}>Pagina niet gevonden</Heading>
+        <Paragraph>Dit adres bestaat niet in de werkplek.</Paragraph>
       </>
     );
   }
+  // De doelbalk ook als de API weigert: de poging staat met hetzelfde doel in de audit (melding-inzien.ts).
   return (
     <>
-      <Heading level={1}>Pagina niet gevonden</Heading>
-      <Paragraph>Dit adres bestaat niet in de werkplek.</Paragraph>
+      <Doelbalk doel={keuze.scherm.doel} />
+      {keuze.inhoud}
     </>
   );
 }

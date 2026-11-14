@@ -2,8 +2,9 @@ import { fireEvent, render, screen, within } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { App } from './App';
 import { gebruikNepBff, ok } from './test/nep-bff';
-import { teamleider } from './voorbeelden/ik';
+import { consulentEnTeamleider, teamleider } from './voorbeelden/ik';
 import { nieuweMelding } from './voorbeelden/melding';
+import { teamwerkvoorraad } from './voorbeelden/teamwerkvoorraad';
 import { werkvoorraad } from './voorbeelden/werkvoorraad';
 
 // De kop en de doelbalk op elk scherm na het inloggen. Wat een scherm zelf toont, staat in de test van dat scherm.
@@ -26,8 +27,8 @@ describe('de kop van de consulent', () => {
     expect(k.getByText('Vlietdorp · Werkplek Wmo')).toBeDefined();
     expect(k.getByText('Proof of concept: alleen verzonnen gegevens.')).toBeDefined();
     const navigatie = within(k.getByRole('navigation', { name: 'Werkplek' }));
-    expect(navigatie.getAllByRole('link').map((l) => l.textContent)).toEqual(['Werkvoorraad']);
-    expect(navigatie.getByRole('link', { name: 'Werkvoorraad' }).getAttribute('aria-current')).toBe('page');
+    expect(navigatie.getAllByRole('link').map((l) => l.textContent)).toEqual(['Mijn werkvoorraad']);
+    expect(navigatie.getByRole('link', { name: 'Mijn werkvoorraad' }).getAttribute('aria-current')).toBe('page');
     expect(k.getByRole('button', { name: 'Uitloggen' })).toBeDefined();
   });
 
@@ -35,7 +36,7 @@ describe('de kop van de consulent', () => {
     window.history.replaceState({}, '', '/meldingen/M-3?peildatum=2026-11-16');
     render(<App />);
 
-    const link = (await kop()).getByRole('link', { name: 'Werkvoorraad' });
+    const link = (await kop()).getByRole('link', { name: 'Mijn werkvoorraad' });
     expect(link.getAttribute('href')).toBe('/?peildatum=2026-11-16');
     expect(link.hasAttribute('aria-current')).toBe(false);
   });
@@ -110,16 +111,62 @@ describe('de doelbalk', () => {
   });
 });
 
+// De wissel tussen de lijsten (T5): de kop toont de werkvoorraad bij de rol consulent en de teamwerkvoorraad bij
+// de rol teamleider, en wie beide heeft, ziet beide. De rollen bepalen alleen wat de kop toont; de API beslist per
+// route.
 describe('de kop van de teamleider', () => {
-  it('gemeente en uitloggen, geen links naar schermen voor de consulent en geen doelbalk', async () => {
+  beforeEach(() => {
+    bff.routes['GET /api/werkvoorraad'] = ok(werkvoorraad);
+    bff.routes['GET /api/teamwerkvoorraad'] = ok(teamwerkvoorraad);
+  });
+
+  const links = async () => within((await kop()).getByRole('navigation', { name: 'Werkplek' })).getAllByRole('link');
+
+  it('alleen teamleider, op het startscherm: alleen de teamwerkvoorraad, als huidig scherm', async () => {
     bff.ingelogd(teamleider);
     render(<App />);
 
-    const k = await kop();
-    expect(k.getByText('Vlietdorp · Werkplek Wmo')).toBeDefined();
-    expect(k.queryByRole('navigation')).toBeNull();
-    expect(k.getByRole('button', { name: 'Uitloggen' })).toBeDefined();
-    expect(screen.queryByText(/Doel:/)).toBeNull();
+    const [link, ...rest] = await links();
+    expect(rest).toHaveLength(0);
+    expect(link?.textContent).toBe('Teamwerkvoorraad');
+    expect(link?.getAttribute('href')).toBe('/team');
+    expect(link?.getAttribute('aria-current')).toBe('page');
+    expect((await kop()).getByRole('button', { name: 'Uitloggen' })).toBeDefined();
+  });
+
+  it('consulent en teamleider, op het startscherm: beide lijsten, de eigen werkvoorraad als huidig scherm', async () => {
+    bff.ingelogd(consulentEnTeamleider);
+    render(<App />);
+
+    const gevonden = await links();
+    expect(gevonden.map((l) => l.textContent)).toEqual(['Mijn werkvoorraad', 'Teamwerkvoorraad']);
+    expect(gevonden.map((l) => l.getAttribute('aria-current'))).toEqual(['page', null]);
+    expect((await kop()).getByText('Heuvelstad · Werkplek Wmo')).toBeDefined();
+  });
+
+  it('consulent en teamleider, op de teamwerkvoorraad: die is het huidige scherm, de peildatum gaat mee', async () => {
+    bff.ingelogd(consulentEnTeamleider);
+    window.history.replaceState({}, '', '/team?peildatum=2026-11-16');
+    render(<App />);
+
+    await screen.findByRole('table', { name: /^Teamwerkvoorraad/ });
+    const gevonden = await links();
+    expect(gevonden.map((l) => l.getAttribute('href'))).toEqual([
+      '/?peildatum=2026-11-16',
+      '/team?peildatum=2026-11-16',
+    ]);
+    expect(gevonden.map((l) => l.getAttribute('aria-current'))).toEqual([null, 'page']);
+  });
+
+  it('op het adres van een zaak: de teamwerkvoorraad is een link terug, niet het huidige scherm', async () => {
+    bff.ingelogd(teamleider);
+    window.history.replaceState({}, '', '/meldingen/M-1');
+    render(<App />);
+
+    await screen.findByRole('alert');
+    const [link] = await links();
+    expect(link?.textContent).toBe('Teamwerkvoorraad');
+    expect(link?.hasAttribute('aria-current')).toBe(false);
   });
 });
 

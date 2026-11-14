@@ -1,0 +1,29 @@
+import { z } from 'zod';
+import { metPeildatum } from '../adres';
+import { json } from './basis';
+import { werkvoorraadregelSchema } from './werkvoorraad';
+
+// De teamwerkvoorraad van de teamleider (ADR-0020, T1): de niet-afgeronde meldingen van de teams waarvan je
+// teamleider bent, toegewezen of niet, in de volgorde van de API (R-003).
+
+/**
+ * Eén regel van de teamwerkvoorraad: de negen vaste velden van de API (`TEAMWERKVOORRAAD_VELDEN` in
+ * `teamwerkvoorraad-bekijken.ts`, T4). De regel van de werkvoorraad, plus het team en het interne ID van de
+ * toegewezen consulent, of `null` als de melding aan niemand is toegewezen.
+ */
+export const teamwerkvoorraadregelSchema = werkvoorraadregelSchema.extend({
+  team: z.string(),
+  toegewezenAan: z.string().nullable(),
+});
+
+export const teamwerkvoorraadSchema = z.object({
+  peildatum: z.string(),
+  meldingen: z.array(teamwerkvoorraadregelSchema),
+});
+
+export type Teamwerkvoorraadregel = z.infer<typeof teamwerkvoorraadregelSchema>;
+export type Teamwerkvoorraad = z.infer<typeof teamwerkvoorraadSchema>;
+
+export async function haalTeamwerkvoorraad(peildatum?: string): Promise<Teamwerkvoorraad> {
+  return json(await fetch(metPeildatum('/api/teamwerkvoorraad', peildatum)), teamwerkvoorraadSchema);
+}

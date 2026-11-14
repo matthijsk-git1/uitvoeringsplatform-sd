@@ -97,10 +97,6 @@ is een nieuw bestand in `tests/schermenboek/<app>/`; een nieuwe toestand een reg
 
 ### Teamleider en zonder rol
 
-#### Ingelogd als teamleider, zonder rol consulent
-
-![Teamleider en zonder rol, Ingelogd als teamleider, zonder rol consulent](werkplek/teamleider--nog-geen-scherm.png)
-
 #### Een teamleider opent een melding: de API geeft 404
 
 ![Teamleider en zonder rol, Een teamleider opent een melding: de API geeft 404](werkplek/teamleider--zaak-niet-gevonden.png)
@@ -108,6 +104,32 @@ is een nieuw bestand in `tests/schermenboek/<app>/`; een nieuwe toestand een reg
 #### Ingelogd zonder rol voor de werkplek
 
 ![Teamleider en zonder rol, Ingelogd zonder rol voor de werkplek](werkplek/teamleider--zonder-rol.png)
+
+#### Een consulent opent de teamwerkvoorraad: een zin, geen verzoek naar de API
+
+![Teamleider en zonder rol, Een consulent opent de teamwerkvoorraad: een zin, geen verzoek naar de API](werkplek/teamleider--consulent-op-teamwerkvoorraad.png)
+
+### Teamwerkvoorraad
+
+#### Startscherm van een teamleider: vier meldingen van twee teams, twee toegewezen en twee niet
+
+![Teamwerkvoorraad, Startscherm van een teamleider: vier meldingen van twee teams, twee toegewezen en twee niet](werkplek/teamwerkvoorraad--vol.png)
+
+#### Geen meldingen bij jouw teams, of geen team (T6)
+
+![Teamwerkvoorraad, Geen meldingen bij jouw teams, of geen team (T6)](werkplek/teamwerkvoorraad--leeg.png)
+
+#### De API is niet bereikbaar
+
+![Teamwerkvoorraad, De API is niet bereikbaar](werkplek/teamwerkvoorraad--fout.png)
+
+#### Consulent en teamleider op de teamwerkvoorraad: beide lijsten in de kop
+
+![Teamwerkvoorraad, Consulent en teamleider op de teamwerkvoorraad: beide lijsten in de kop](werkplek/teamwerkvoorraad--beide-rollen.png)
+
+#### Consulent en teamleider op het startscherm: de eigen werkvoorraad
+
+![Teamwerkvoorraad, Consulent en teamleider op het startscherm: de eigen werkvoorraad](werkplek/teamwerkvoorraad--beide-rollen-startscherm.png)
 
 ### Onbekend adres
 

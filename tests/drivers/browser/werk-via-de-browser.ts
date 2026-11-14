@@ -14,6 +14,7 @@ export {
   cspSchendingen,
   deBrowser,
   deBrowserMetTerugcache,
+  LANGSTE_WACHT_OP_INLOGLIMIET_MS,
   logIn,
   logInInHetPortaal,
   nieuweContext,

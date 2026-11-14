@@ -168,10 +168,10 @@ De besloten tekst hierboven blijft staan. Wat er in H2 (PR #248) anders liep:
   (V4). Daarna gaat het scenario naar de browser: één regel in `tests/scenarios.ts`.
 - [F] Het geslaagde pad tegen de echte API zit wel in de axe-run (`tests/toegankelijkheid/werkplek/45-teamwerkvoorraad.ts`,
   "toewijzen: toegewezen").
-- Besloten (Matthijs, 2026-11-14; was [P], zie de regel hieronder): H2 is dus afgerond met twee scenario's; het
-  derde volgt na V4. Wacht op akkoord van Matthijs: het afrondcriterium van H2 in de tabel Stappen is besloten, en
-  blijft tot dan zoals het er staat.
+- [P] H2 is dus afgerond met twee scenario's; het derde volgt na V4. Wacht op akkoord van Matthijs: het
+  afrondcriterium van H2 in de tabel Stappen is besloten, en blijft tot dan zoals het er staat.
 
 **2026-11-14, avond.** [F] Sinds V4 (PR #251, commit `3d1f811`) loopt ook "Een teamleider herverdeelt een melding
-met een reden" via de browser (`tests/scenarios.ts`): drie scenario's van `herverdelen.feature` via de browser, het
-besloten criterium van H2 in de tabel Stappen. Matthijs gaf akkoord op "H2 afgerond" ("Alles akkoord en doen").
+met een reden" via de browser (`tests/scenarios.ts`): drie scenario's van `herverdelen.feature` via de browser. Dat is
+het besloten criterium van H2 in de tabel Stappen. Besloten (Matthijs, 2026-11-14): H2 is afgerond, met drie
+scenario's via de browser. De [P] hierboven (twee scenario's) is daarmee ingehaald.

@@ -1,0 +1,26 @@
+/* Melding (Melding.tsx). De rand links en de achtergrond helpen alleen bij het scannen; de tekst zegt het al. */
+.uitvoeringsplatform-melding {
+  padding: 0.75rem 1rem;
+  margin-block-end: 1rem;
+  border-inline-start: 4px solid var(--uitvoeringsplatform-color-rand-sterk);
+  background-color: var(--uitvoeringsplatform-color-vlak);
+  line-height: 1.5;
+}
+
+.uitvoeringsplatform-melding > * {
+  margin-block: 0;
+}
+
+.uitvoeringsplatform-melding > * + * {
+  margin-block-start: 0.5rem;
+}
+
+.uitvoeringsplatform-melding--info {
+  border-inline-start-color: var(--uitvoeringsplatform-color-primair);
+  background-color: var(--uitvoeringsplatform-color-info-vlak);
+}
+
+.uitvoeringsplatform-melding--fout {
+  border-inline-start-color: var(--uitvoeringsplatform-color-fout);
+  background-color: var(--uitvoeringsplatform-color-fout-vlak);
+}

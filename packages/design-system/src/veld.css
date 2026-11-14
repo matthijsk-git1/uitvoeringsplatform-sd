@@ -1,0 +1,39 @@
+/* Veld (Veld.tsx). Het portaal gebruikt deze klassen ook nog rechtstreeks, op schermen die het veld nog niet
+   overnamen; de app bundelt dit bestand mee zodra één scherm `Veld` importeert. */
+.uitvoeringsplatform-veld {
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+  margin-block-end: 1.5rem;
+  max-inline-size: 40rem;
+}
+
+.uitvoeringsplatform-veld label {
+  font-weight: 700;
+}
+
+.uitvoeringsplatform-veld__uitleg,
+.uitvoeringsplatform-veld__fout {
+  margin: 0;
+  line-height: 1.5;
+}
+
+/* De tekst zegt wat er mis is, niet alleen de kleur. */
+.uitvoeringsplatform-veld__fout {
+  color: var(--uitvoeringsplatform-color-fout);
+  font-weight: 600;
+}
+
+.uitvoeringsplatform-veld textarea {
+  font: inherit;
+  color: inherit;
+  padding: 0.5rem;
+  border: 2px solid var(--uitvoeringsplatform-color-rand-sterk);
+  border-radius: 4px;
+  inline-size: 100%;
+  box-sizing: border-box;
+}
+
+.uitvoeringsplatform-veld textarea[aria-invalid='true'] {
+  border-color: var(--uitvoeringsplatform-color-fout);
+}

@@ -4,6 +4,7 @@ import { type ReactNode, useEffect, useState } from 'react';
 import { leesPad, leesPeildatum, type Padparameters } from './adres';
 import { haalIk, type Ik, logUit } from './bff/ik';
 import { type Doel, Doelbalk, DOELEN } from './Doelbalk';
+import { DocumentenScherm } from './DocumentenScherm';
 import { Kop } from './Kop';
 import { type Inlogmelding, Startscherm } from './Startscherm';
 import { TeamwerkvoorraadScherm } from './TeamwerkvoorraadScherm';
@@ -71,6 +72,9 @@ const SCHERMEN: readonly Scherm[] = [
   )),
   scherm('/meldingen/:id/verslag', null, DOELEN.verslag, ({ parameters, peildatum }) => (
     <VerslagScherm id={parameters.id} peildatum={peildatum} />
+  )),
+  scherm('/meldingen/:id/documenten', null, DOELEN.documenten, ({ parameters, peildatum }) => (
+    <DocumentenScherm id={parameters.id} peildatum={peildatum} />
   )),
 ];
 

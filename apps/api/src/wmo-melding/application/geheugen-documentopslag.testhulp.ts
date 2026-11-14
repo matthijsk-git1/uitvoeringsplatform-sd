@@ -64,6 +64,8 @@ export class GeheugenDocumentopslag implements Documenttransacties, Inhoudsopsla
         if (!gehouden.has(id)) gehouden.set(id, await this.neemLock(id));
       },
       haalMelding: async (id) => this.meldingen.find((m) => m.id === id),
+      rollenBij: async (melding, persoon) =>
+        this.betrokkenheden.filter((b) => b.melding === melding && b.persoon === persoon).map((b) => b.rol),
       documenten: async (melding) => this.documenten.filter((d) => d.melding === melding),
       document: async (id) => this.documenten.find((d) => d.id === id),
       voegDocumentToe: async (d) => {

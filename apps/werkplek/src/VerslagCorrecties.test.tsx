@@ -294,7 +294,7 @@ describe('verwerken in een nieuwe versie', () => {
       );
     });
 
-    it('een onderwerp klopt niet', async () => {
+    it('een onderwerp klopt niet: Opslaan noemt welk (review #251, K2)', async () => {
       verwerkt_(() => ({ status: 422, lichaam: ongeldigOnderwerp }));
       await open();
 
@@ -303,7 +303,7 @@ describe('verwerken in een nieuwe versie', () => {
 
       const fout = (await screen.findByRole('alert')).textContent;
       expect(fout).toBe(
-        'Het correctieverzoek is niet verwerkt: een onderwerp klopt niet. Vul per onderwerp de inhoud in, of kies niet van toepassing met een reden, niet allebei.',
+        'Het correctieverzoek is niet verwerkt: een onderwerp klopt niet. Vul per onderwerp de inhoud in, of kies niet van toepassing met een reden, niet allebei. Klik op Opslaan: dan zegt het scherm welk onderwerp het is.',
       );
       expect(fout).not.toContain('reden ontbreekt');
     });

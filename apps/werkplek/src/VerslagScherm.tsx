@@ -605,7 +605,9 @@ function nietAfgehandeldTekst(
       // R-017: een verzoek dat niets verandert, neem je niet over, met een uitleg.
       return 'Het correctieverzoek is niet verwerkt: het verslag is niet veranderd sinds de laatste versie. Pas het verslag aan, of neem de correctie niet over, met een uitleg.';
     case 'ongeldig onderwerp':
-      return 'Het correctieverzoek is niet verwerkt: een onderwerp klopt niet. Vul per onderwerp de inhoud in, of kies niet van toepassing met een reden, niet allebei.';
+      // De 422 noemt de letter alleen in de zin, en die leest het scherm niet (besluit 1). Opslaan toetst hetzelfde en
+      // toont de zin wel; met dezelfde fout bewaart het niets (review #251, K2). De letter als veld: kandidaat-issue.
+      return 'Het correctieverzoek is niet verwerkt: een onderwerp klopt niet. Vul per onderwerp de inhoud in, of kies niet van toepassing met een reden, niet allebei. Klik op Opslaan: dan zegt het scherm welk onderwerp het is.';
     case 'geen instemming':
       // B-007 art. 2:8: elektronisch alleen met uitdrukkelijke instemming; per post bestaat nog niet (R-014).
       return 'Het correctieverzoek is niet verwerkt: de inwoner heeft niet ingestemd met berichten via het portaal. Delen per post kan nog niet.';

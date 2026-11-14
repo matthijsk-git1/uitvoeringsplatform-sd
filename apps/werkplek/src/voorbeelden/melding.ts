@@ -19,9 +19,9 @@ export const nieuweMelding: Melding = {
 };
 
 /**
- * In behandeling: de consulent kreeg de melding na een overdracht (open taak). Het verslag is op 12 november 2026
- * verstrekt, binnen de termijn tot 14 december. Daarna vroeg de inwoner twee keer een correctie: de eerste is
- * afgehandeld, de tweede staat open. De taken in de volgorde van de API.
+ * In behandeling: de consulent (C-15, zie `medewerker.ts`) kreeg de melding na een overdracht (open taak). Het verslag
+ * is op 12 november 2026 verstrekt, binnen de termijn tot 14 december. Daarna vroeg de inwoner twee keer een
+ * correctie: de eerste handelde een collega (C-22) nog af, de tweede staat open. De taken in de volgorde van de API.
  */
 export const meldingInBehandeling: Melding = {
   ...regelInBehandeling,
@@ -30,7 +30,7 @@ export const meldingInBehandeling: Melding = {
   onderzoek: { uitgevoerdOp: '2026-11-12T10:15:00.000Z', dag: '2026-11-12', binnenTermijn: 'ja' },
   taken: [
     { id: 'taak-OV-1', soort: 'overdracht', correctieverzoek: null, status: 'open', eigenaar: 'C-15' },
-    { id: 'taak-CV-1', soort: 'correctieverzoek', correctieverzoek: 'CV-1', status: 'afgehandeld', eigenaar: 'C-15' },
+    { id: 'taak-CV-1', soort: 'correctieverzoek', correctieverzoek: 'CV-1', status: 'afgehandeld', eigenaar: 'C-22' },
     { id: 'taak-CV-2', soort: 'correctieverzoek', correctieverzoek: 'CV-2', status: 'open', eigenaar: 'C-15' },
   ],
 };

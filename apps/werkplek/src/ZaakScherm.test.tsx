@@ -63,7 +63,15 @@ describe('een nieuwe melding', () => {
     expect(screen.getByRole('link', { name: 'Terug naar de werkvoorraad' }).getAttribute('href')).toBe(
       '/?peildatum=2026-11-16',
     );
-    expect(screen.queryByRole('link', { name: /verslag/i })).toBeNull();
+  });
+
+  it('een link naar het verslag van het onderzoek, met de peildatum (W4)', async () => {
+    await open('M-3', '?peildatum=2026-11-16');
+
+    const verslag = within(screen.getByRole('region', { name: 'Verslag' }));
+    expect(verslag.getByRole('link', { name: 'Verslag van het onderzoek' }).getAttribute('href')).toBe(
+      '/meldingen/M-3/verslag?peildatum=2026-11-16',
+    );
   });
 
   it('oppakken: daarna in behandeling, met een bevestiging en zonder knop', async () => {

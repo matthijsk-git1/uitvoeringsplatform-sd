@@ -1,11 +1,14 @@
 import { type Kysely, sql, type Transaction } from 'kysely';
 import { Migrator, type MigrationProvider } from 'kysely/migration';
 import type { GemeenteId } from '../gemeente/gemeente.js';
+import { VOORKEUR_OPNIEUW_INSTELLEN } from '../wmo-melding/domain/bericht.js';
 
 // Herstel uit een back-up, ook van vóór de laatste migratie (ADR-0021, aanvulling 2026-11-14; LES-0014, variant B).
 // Alles in één transactie, als beheerrol (ADR-0012): faalt een stap, ook een migratie, dan verandert er niets.
 // De audittrail groeit alleen (security.md, LES-0009): de auditregels van na de back-up komen terug, en het herstel
 // krijgt zelf een auditregel.
+// Wie na de back-up de voorkeur voor de kennisgeving veranderde, krijgt een bericht in het portaal en een markering:
+// geen e-mail tot die persoon de voorkeur opnieuw instelt (ADR-0031, aanvulling 2026-11-14; KG9).
 
 /** Een fout in de invoer of in de stand van de database; de tekst noemt geen gegevens, alleen wat er mis is. */
 export class HerstelGeweigerd extends Error {
@@ -45,6 +48,10 @@ export interface HerstelUitkomst {
   afwijkend: number;
   /** Personen die na de back-up hun voorkeur voor de kennisgeving veranderden (ADR-0031, KG9); alleen het ID. */
   voorkeuren: string[];
+  /** Van hen: met een bericht en een markering; geen e-mail tot ze de voorkeur opnieuw instellen. */
+  opnieuwInstellen: number;
+  /** Van hen: overgeslagen, omdat de persoon pas na de back-up ontstond en nu niet meer bestaat. */
+  zonderPersoon: number;
 }
 
 const KOP = '-- PostgreSQL database dump';
@@ -409,6 +416,39 @@ export async function herstel(db: Kysely<any>, opties: HerstelOpties): Promise<H
       trx,
     );
 
+    // 10. Per persoon van wie de voorkeur na de back-up veranderde: een bericht, een markering en een auditregel
+    // (KG9). De markering wijst naar de laatste voorkeur van nu, dus die uit de back-up; een nieuwe voorkeur heft
+    // hem op. Bestaat de persoon niet meer (pas na de back-up ontstaan), dan is er ook geen voorkeur en geen
+    // bericht; die slaan we over. De auditregel per bericht: zo vindt een inwoner zijn eigen regel (ADR-0031).
+    let opnieuwInstellen = 0;
+    let zonderPersoon = 0;
+    for (const { persoon } of voorkeuren) {
+      const { rows } = await sql<{ bericht: string }>`
+        with bestaat as (select id from public.persoon where id = ${persoon}),
+        bericht as (
+          insert into public.bericht (id, persoon, melding, soort, inhoud, toegankelijk_op)
+          select 'B-HERSTEL-' || gen_random_uuid()::text, id, null, 'voorkeur opnieuw instellen',
+            ${JSON.stringify(VOORKEUR_OPNIEUW_INSTELLEN)}::jsonb, now()
+          from bestaat
+          returning id, persoon)
+        insert into public.kennisgeving_opnieuw_instellen (persoon, voorkeur, bericht, tijdstip)
+        select b.persoon,
+          (select v.id from public.kennisgevingvoorkeur v where v.persoon = b.persoon
+            order by v.tijdstip desc, v.id desc limit 1),
+          b.id, now()
+        from bericht b
+        returning bericht`.execute(trx);
+      const bericht = rows[0]?.bericht;
+      if (bericht === undefined) {
+        zonderPersoon += 1;
+        continue;
+      }
+      await sql`insert into public.audit (gemeente, actor, actortype, handeling, objecttype, object_id, doel)
+        values (${opties.gemeente}, current_user, 'beheer', 'voorkeur opnieuw instellen gevraagd', 'bericht',
+          ${bericht}, ${doel})`.execute(trx);
+      opnieuwInstellen += 1;
+    }
+
     return {
       standBackUp,
       uitgevoerd,
@@ -418,6 +458,8 @@ export async function herstel(db: Kysely<any>, opties: HerstelOpties): Promise<H
       voorkeuren: voorkeuren.map((v) =>
         INTERN_ID.test(v.persoon) && !NEGEN_CIJFERS.test(v.persoon) ? v.persoon : '(ID niet getoond)',
       ),
+      opnieuwInstellen,
+      zonderPersoon,
     };
   });
 }

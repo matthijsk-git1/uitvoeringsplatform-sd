@@ -4,6 +4,7 @@ import { legVast, omgeving } from '../drivers/context.ts';
 import {
   deelDocumentAlsTestgegeven,
   sluitDatabases,
+  vraagVoorkeurOpnieuwAlsTestgegeven,
   verstrekVerslagAlsTestgegeven,
 } from '../drivers/database/testgegevens-via-de-database.ts';
 import {
@@ -136,6 +137,20 @@ try {
   await pagina.goto(url(`/meldingen/${encodeURIComponent(melding)}/correcties/bestaat-niet`));
   await pagina.getByRole('alert').waitFor();
   await controleer(pagina, 'correctieverzoek niet gevonden');
+
+  // Na een herstel uit een back-up: het bericht en de melding bij de keuze voor e-mail (KG9). De markering gaat
+  // daarna weer weg, zodat Sam geen blijvende toestand houdt (LES-0011).
+  const ruimMarkeringOp = await vraagVoorkeurOpnieuwAlsTestgegeven('Vlietdorp', melding);
+  try {
+    await pagina.goto(url('/berichten'));
+    await pagina.getByText('Uw keuze voor e-mail is misschien niet meer juist.').waitFor();
+    await controleer(pagina, 'berichten, keuze voor e-mail opnieuw instellen');
+    await pagina.goto(url(`/berichten/${encodeURIComponent(`B-HERSTEL-${melding}`)}`));
+    await pagina.getByRole('heading', { level: 1, name: 'Stel uw keuze voor e-mail opnieuw in' }).waitFor();
+    await controleer(pagina, 'een bericht na een herstel');
+  } finally {
+    await ruimMarkeringOp();
+  }
 
   // Berichten en de kennisgeving per e-mail (R-021, ADR-0031).
   await pagina.goto(url('/berichten'));

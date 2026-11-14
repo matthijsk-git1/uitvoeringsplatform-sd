@@ -25,9 +25,13 @@ import {
   type Gevraagd,
 } from '../../application/correctie-vragen.js';
 import { type DocumentVoorDeInwoner, DocumentenVoorDeInwoner } from '../../application/documenten-inwoner.js';
-import { Berichten, type BerichtInDeLijst, type BerichtVoorDeInwoner } from '../../application/berichten.js';
+import {
+  Berichten,
+  type BerichtInDeLijst,
+  type BerichtVoorDeInwoner,
+  type VoorkeurVoorDeInwoner,
+} from '../../application/berichten.js';
 import { type EigenVerslag, EigenVerslagInzien } from '../../application/eigen-verslag-inzien.js';
-import type { Kennisgevingvoorkeur } from '../../domain/bericht.js';
 import { type PlanOntvangen, PersoonlijkPlanIndienen } from '../../application/persoonlijk-plan.js';
 import {
   type EigenGegevens,
@@ -353,10 +357,13 @@ export class PortaalController {
     }
   }
 
-  /** De eigen voorkeur voor een kennisgeving per e-mail (B-007 art. 2:10 lid 1). */
+  /**
+   * De eigen voorkeur voor een kennisgeving per e-mail (B-007 art. 2:10 lid 1), met `opnieuwInstellen` na een
+   * herstel (KG9).
+   */
   @Get('kennisgeving')
   @Rollen('inwoner')
-  async kennisgeving(@HuidigeGebruiker() gebruiker: Gebruiker): Promise<Kennisgevingvoorkeur> {
+  async kennisgeving(@HuidigeGebruiker() gebruiker: Gebruiker): Promise<VoorkeurVoorDeInwoner> {
     try {
       return await this.berichten.voorkeur(alsInwoner(gebruiker));
     } catch (fout) {
@@ -370,7 +377,7 @@ export class PortaalController {
   async stelKennisgevingIn(
     @HuidigeGebruiker() gebruiker: Gebruiker,
     @Body() body: unknown,
-  ): Promise<Kennisgevingvoorkeur> {
+  ): Promise<VoorkeurVoorDeInwoner> {
     const invoer = voorkeurSchema.safeParse(body ?? {});
     if (!invoer.success) throw new BadRequestException('Ongeldige voorkeur');
     try {

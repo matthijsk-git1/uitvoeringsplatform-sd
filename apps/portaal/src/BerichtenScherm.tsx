@@ -11,20 +11,27 @@ import {
   haalBericht,
   haalBerichten,
   haalVoorkeur,
-  type Kennisgevingvoorkeur,
   stelVoorkeurIn,
+  type VoorkeurVanDeApi,
 } from './bff';
 import { dagVan } from './opmaak';
 
 // Berichten van de gemeente (R-021, ADR-0031): alleen voor wie instemde met berichten via het portaal
 // (Awb art. 2:8). Een bericht geldt als verzonden zodra het hier staat (art. 2:19 onder b). Binnen 48 uur
 // komt een e-mail dat er een bericht klaarstaat, op het adres dat de inwoner hier opgeeft, tenzij hij zich
-// afmeldt (art. 2:10 lid 1).
+// afmeldt (art. 2:10 lid 1). Na een herstel uit een back-up vraagt een bericht de inwoner de keuze voor e-mail
+// opnieuw in te stellen; tot dan komt er geen e-mail (KG9; ADR-0031, aanvulling 2026-11-14).
 
 /** In de lijst. */
-const TITEL: Record<BerichtInDeLijst['soort'], string> = { ontvangstbevestiging: 'Ontvangstbevestiging' };
+const TITEL: Record<BerichtInDeLijst['soort'], string> = {
+  ontvangstbevestiging: 'Ontvangstbevestiging',
+  'voorkeur opnieuw instellen': 'Uw keuze voor e-mail',
+};
 /** Als kop van het bericht: met spaties, zodat het op een smal scherm kan afbreken. */
-const KOP: Record<BerichtInDeLijst['soort'], string> = { ontvangstbevestiging: 'Uw melding is ontvangen' };
+const KOP: Record<BerichtInDeLijst['soort'], string> = {
+  ontvangstbevestiging: 'Uw melding is ontvangen',
+  'voorkeur opnieuw instellen': 'Stel uw keuze voor e-mail opnieuw in',
+};
 
 export function BerichtenScherm() {
   const [berichten, zetBerichten] = useState<BerichtInDeLijst[] | 'laden' | 'fout'>('laden');
@@ -61,7 +68,7 @@ export function BerichtenScherm() {
 }
 
 function Kennisgeving() {
-  const [voorkeur, zetVoorkeur] = useState<Kennisgevingvoorkeur | 'laden' | 'fout'>('laden');
+  const [voorkeur, zetVoorkeur] = useState<VoorkeurVanDeApi | 'laden' | 'fout'>('laden');
   const [adres, zetAdres] = useState('');
   const [wil, zetWil] = useState(true);
   const [melding, zetMelding] = useState<'opgeslagen' | 'adres' | 'fout' | null>(null);
@@ -102,6 +109,15 @@ function Kennisgeving() {
         <Paragraph role="alert">Uw voorkeur kon niet worden opgehaald. Probeer het later opnieuw.</Paragraph>
       ) : (
         <>
+          {voorkeur.opnieuwInstellen && (
+            <div className="uitvoeringsplatform-aandacht">
+              <Paragraph>
+                <strong>Uw keuze voor e-mail is misschien niet meer juist.</strong> We hebben een back-up teruggezet.
+                Kijk uw keuze hieronder na en kies Opslaan. Tot u dat doet, sturen we u geen e-mail als er een nieuw
+                bericht voor u klaarstaat.
+              </Paragraph>
+            </div>
+          )}
           <Paragraph>
             Staat er een nieuw bericht voor u klaar, dan krijgt u binnen 48 uur een e-mail. In die e-mail staat niets
             over uw zaak.
@@ -184,10 +200,21 @@ export function BerichtScherm({ id }: { id: string }) {
             <Heading level={1}>{KOP[stand.bericht.soort]}</Heading>
           </div>
           <Paragraph>Ontvangen op {dagVan(stand.bericht.toegankelijkOp)}.</Paragraph>
-          <Bevestiging bevestiging={stand.bericht.inhoud} />
-          <Paragraph>
-            <Link href={`/meldingen/${encodeURIComponent(stand.bericht.melding)}`}>Bekijk uw melding</Link>
-          </Paragraph>
+          {stand.bericht.soort === 'ontvangstbevestiging' ? (
+            <>
+              <Bevestiging bevestiging={stand.bericht.inhoud} />
+              <Paragraph>
+                <Link href={`/meldingen/${encodeURIComponent(stand.bericht.melding)}`}>Bekijk uw melding</Link>
+              </Paragraph>
+            </>
+          ) : (
+            <>
+              <Paragraph>{stand.bericht.inhoud.tekst}</Paragraph>
+              <Paragraph>
+                <Link href="/berichten#kennisgeving">Naar uw keuze voor e-mail</Link>
+              </Paragraph>
+            </>
+          )}
         </>
       )}
     </>

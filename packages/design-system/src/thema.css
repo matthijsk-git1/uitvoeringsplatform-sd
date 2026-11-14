@@ -255,3 +255,11 @@ h3 {
   --uitvoeringsplatform-color-rand-sterk: #6f6f6f;
   --uitvoeringsplatform-kaart-kop-font-size: 1.25rem;
 }
+
+/* Een melding die aandacht vraagt, zoals "stel uw keuze voor e-mail opnieuw in" (KG9). Een rand links, geen
+   kleur alleen: de tekst zegt zelf wat er aan de hand is (WCAG 1.4.1). */
+.uitvoeringsplatform-aandacht {
+  border-inline-start: 4px solid var(--uitvoeringsplatform-color-primair);
+  margin: 0 0 1rem;
+  padding: 0.75rem 1rem 0.01rem;
+}

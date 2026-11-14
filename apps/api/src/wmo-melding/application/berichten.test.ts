@@ -48,6 +48,12 @@ function opzet() {
   );
   const voorkeuren: { persoon: string; voorkeur: Kennisgevingvoorkeur; tijdstip: string }[] = [];
   const audit: { gemeente: GemeenteId; regel: AuditRegel }[] = [];
+  // Markeringen van een herstel (KG9): het volgnummer van de laatste voorkeur toen, of null.
+  const markeringen: { persoon: string; voorkeur: number | null }[] = [];
+  const laatsteVoorkeur = (p: string): number | null => {
+    const i = voorkeuren.findLastIndex((v) => v.persoon === p);
+    return i === -1 ? null : i;
+  };
   const transacties: Berichttransacties = {
     binnen: async (gemeente, werk) =>
       werk({
@@ -55,6 +61,8 @@ function opzet() {
         bericht: async (id) => zaken.berichten.find((b) => b.id === id),
         voorkeur: async (p) => voorkeuren.filter((v) => v.persoon === p).at(-1)?.voorkeur,
         voegVoorkeurToe: async (p, voorkeur, tijdstip) => void voorkeuren.push({ persoon: p, voorkeur, tijdstip }),
+        moetOpnieuwInstellen: async (p) =>
+          markeringen.some((m) => m.persoon === p && m.voorkeur === laatsteVoorkeur(p)),
         schrijfAudit: async (regel) => void audit.push({ gemeente, regel }),
       }),
   };
@@ -69,6 +77,8 @@ function opzet() {
     zaken,
     melden,
     voorkeuren,
+    markeringen,
+    laatsteVoorkeur,
     audit,
     berichten: new Berichten(portaal, transacties, () => '2026-11-21T10:00:00.000Z'),
   };
@@ -151,9 +161,13 @@ describe('berichten: randgevallen (R-021; B-007 art. 2:8)', () => {
   it('de voorkeur: zonder rij de wettelijke standaard; instellen met een auditregel, zonder het adres erin', async () => {
     const t = opzet();
 
-    expect(await t.berichten.voorkeur(SAM)).toEqual({ adres: null, wilKennisgeving: true });
+    expect(await t.berichten.voorkeur(SAM)).toEqual({ adres: null, wilKennisgeving: true, opnieuwInstellen: false });
     await t.berichten.stelIn(SAM, { adres: 'sam.jansen@example.org', wilKennisgeving: true });
-    expect(await t.berichten.voorkeur(SAM)).toEqual({ adres: 'sam.jansen@example.org', wilKennisgeving: true });
+    expect(await t.berichten.voorkeur(SAM)).toEqual({
+      adres: 'sam.jansen@example.org',
+      wilKennisgeving: true,
+      opnieuwInstellen: false,
+    });
     await t.berichten.stelIn(SAM, { adres: 'sam.jansen@example.org', wilKennisgeving: false });
 
     expect(t.voorkeuren.map((v) => v.voorkeur.wilKennisgeving)).toEqual([true, false]);
@@ -173,5 +187,44 @@ describe('berichten: randgevallen (R-021; B-007 art. 2:8)', () => {
     expect(t.voorkeuren).toEqual([]);
     const onbekend = { ...SAM, bsn: parseBsn('333333333') };
     expect(statusVoorWeigering(await fout(t.berichten.voorkeur(onbekend)))).toBe(404);
+  });
+
+  // KG9 (ADR-0031, aanvulling 2026-11-14): na een herstel moet de voorkeur opnieuw worden ingesteld.
+  it('na een herstel: de voorkeur geeft opnieuwInstellen; na opnieuw instellen niet meer', async () => {
+    const t = opzet();
+    await t.berichten.stelIn(SAM, { adres: 'oud@example.org', wilKennisgeving: true });
+    t.markeringen.push({ persoon: 'P-1', voorkeur: t.laatsteVoorkeur('P-1') });
+
+    expect(await t.berichten.voorkeur(SAM)).toEqual({
+      adres: 'oud@example.org',
+      wilKennisgeving: true,
+      opnieuwInstellen: true,
+    });
+    expect(await t.berichten.voorkeur(NOOR)).toMatchObject({ opnieuwInstellen: false });
+
+    // Dezelfde keuze nog eens opslaan telt ook: de inwoner heeft hem nagekeken.
+    expect(await t.berichten.stelIn(SAM, { adres: 'oud@example.org', wilKennisgeving: true })).toEqual({
+      adres: 'oud@example.org',
+      wilKennisgeving: true,
+      opnieuwInstellen: false,
+    });
+    expect(await t.berichten.voorkeur(SAM)).toMatchObject({ opnieuwInstellen: false });
+  });
+
+  it('na een herstel zonder voorkeur: opnieuwInstellen, en afmelden telt als opnieuw ingesteld', async () => {
+    const t = opzet();
+    t.markeringen.push({ persoon: 'P-1', voorkeur: null });
+
+    expect(await t.berichten.voorkeur(SAM)).toEqual({ adres: null, wilKennisgeving: true, opnieuwInstellen: true });
+    await t.berichten.stelIn(SAM, { wilKennisgeving: false });
+    expect(await t.berichten.voorkeur(SAM)).toEqual({ adres: null, wilKennisgeving: false, opnieuwInstellen: false });
+  });
+
+  it('een geweigerde voorkeur (422) laat de markering staan', async () => {
+    const t = opzet();
+    t.markeringen.push({ persoon: 'P-1', voorkeur: null });
+
+    expect(statusVoorWeigering(await fout(t.berichten.stelIn(SAM, { wilKennisgeving: true })))).toBe(422);
+    expect(await t.berichten.voorkeur(SAM)).toMatchObject({ opnieuwInstellen: true });
   });
 });

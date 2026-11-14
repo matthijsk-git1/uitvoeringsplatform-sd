@@ -5,7 +5,11 @@
 #      auditregel via de auditopslag van de API (en `beheer` via de standaardwaarde), en een voorkeur voor de
 #      kennisgeving; herstel. Verwacht: elke regel van na de back-up staat er nog met dezelfde inhoud, het schema is
 #      gelijk aan ervoor, de stand is de laatste migratie, de app-rol kan lezen en auditregels schrijven, het herstel
-#      staat in de audit en de voorkeur wordt gemeld;
+#      staat in de audit en de voorkeur wordt gemeld. Ook KG9 (ADR-0031, aanvulling 2026-11-14): de persoon van wie de
+#      voorkeur na de back-up veranderde, is gemarkeerd en heeft een bericht met de vaste tekst, met één auditregel
+#      per bericht, en de audit is alleen gegroeid; een persoon die pas na de back-up ontstond, wordt overgeslagen. De
+#      kennisgever (als kennisgever_<gemeente>) mailt niet en legt "niet verstuurd" vast met de reden; na het opnieuw
+#      instellen (de use case van PUT /portaal/kennisgeving, als app-rol) geldt de markering niet meer;
 #   2. hetzelfde met een back-up van vóór migratie 0006 (audit had toen nog geen actortype);
 #   3. een migratie die binnen het herstel faalt (een testprovider): het herstel faalt en niets is veranderd;
 #   4. een back-up met COPY (van vóór --inserts): herstel-cli weigert hem met een melding, en niets is veranderd.
@@ -56,6 +60,47 @@ schrijf_via_api() { # merkteken, actortypes...
       }
     } finally { await databases.onModuleDestroy(); }" "$PWD/apps/api/dist" "$proef_gemeente" "$@"
 }
+# De kennisgever, als kennisgever_<gemeente>, met een mailer die alleen telt. Geeft "mails <n> niet-verstuurd <n>".
+kennisgever_ronde() {
+  node --input-type=module -e "
+    const dist = process.argv[1];
+    const { leesKennisgeverConfiguratie } = await import(dist + '/gemeente/configuratie.js');
+    const { GemeenteDatabases } = await import(dist + '/gemeente/gemeente-databases.js');
+    const { KennisgevingOpslag } = await import(dist + '/wmo-melding/adapters/database/kennisgeving-opslag.js');
+    const { Kennisgever } = await import(dist + '/wmo-melding/application/kennisgever.js');
+    const configuratie = leesKennisgeverConfiguratie(process.env);
+    const databases = new GemeenteDatabases(configuratie);
+    const mails = [];
+    try {
+      const mailer = { verstuur: async (mail) => void mails.push(mail) };
+      const kennisgever = new Kennisgever(new KennisgevingOpslag(databases), mailer, () => 'Proef',
+        'https://portaal.example/berichten');
+      const verslag = await kennisgever.ronde(configuratie.gemeenten[0].gemeente, new Date().toISOString());
+      console.log('mails ' + mails.length + ' niet-verstuurd ' + verslag.nietVerstuurd);
+    } finally { await databases.onModuleDestroy(); }" "$PWD/apps/api/dist"
+}
+# De voorkeur van een persoon via de use case achter GET en PUT /portaal/kennisgeving, als app-rol, zoals de API.
+# Het opzoeken op BSN valt weg: de proefpersoon heeft geen BSN. Geeft opnieuwInstellen (true of false).
+voorkeur_via_api() { # persoon, lees|aan
+  node --input-type=module -e "
+    const dist = process.argv[1];
+    const [persoon, actie] = process.argv.slice(2);
+    const { leesConfiguratie } = await import(dist + '/gemeente/configuratie.js');
+    const { GemeenteDatabases } = await import(dist + '/gemeente/gemeente-databases.js');
+    const { BerichtOpslag } = await import(dist + '/wmo-melding/adapters/database/bericht-opslag.js');
+    const { Berichten } = await import(dist + '/wmo-melding/application/berichten.js');
+    const configuratie = leesConfiguratie(process.env);
+    const databases = new GemeenteDatabases(configuratie);
+    const berichten = new Berichten({ persoonMetBsn: async () => persoon }, new BerichtOpslag(databases),
+      () => new Date().toISOString());
+    const inwoner = { id: 'proef', gemeente: configuratie.gemeenten[0].gemeente, rollen: ['inwoner'], bsn: '' };
+    try {
+      const uitkomst = actie === 'aan'
+        ? await berichten.stelIn(inwoner, { adres: 'proef-nieuw@example.org', wilKennisgeving: true })
+        : await berichten.voorkeur(inwoner);
+      console.log(uitkomst.opnieuwInstellen);
+    } finally { await databases.onModuleDestroy(); }" "$PWD/apps/api/dist" "$1" "$2"
+}
 regels_na() { # hoogste ID van de back-up, hoogste ID om mee te nemen
   sql_proef "select string_agg(row_to_json(a)::text, E'\n' order by id) from audit a where id > $1 and id <= $2"
 }
@@ -68,7 +113,16 @@ herstel_vanaf() { # stand van de back-up, omschrijving
   local merkteken="PROEF-$(proef_willekeurig)"
   sql_proef "insert into team (id, naam) values ('$merkteken', 'Proefteam');
     insert into audit (gemeente, actor, handeling, objecttype, object_id, doel)
-    values ('$proef_gemeente', 'proef', 'raadplegen', 'melding', '$merkteken', 'voor de back-up')"
+    values ('$proef_gemeente', 'proef', 'raadplegen', 'melding', '$merkteken', 'voor de back-up');
+    insert into herkomst (id, soort) values ('$merkteken-H', 'invoer');
+    insert into persoon (id, achternaam, gegevens_herkomst) values ('$merkteken-P', 'Proefpersoon', '$merkteken-H')"
+  # Een voorkeur in de back-up, als de tabel er al is (KG9): na het herstel wijst de markering ernaar.
+  local voorkeur_back_up=""
+  if [ "$(sql_proef "select to_regclass('public.kennisgevingvoorkeur') is not null")" = t ]; then
+    voorkeur_back_up="$merkteken-V"
+    sql_proef "insert into kennisgevingvoorkeur (id, persoon, adres, wil_kennisgeving, tijdstip)
+      values ('$voorkeur_back_up', '$merkteken-P', 'proef-oud@example.org', true, now())"
+  fi
   local bestand="$map/$proef_gemeente.dump"
   proef_back_up "$bestand"
   local max_back_up
@@ -83,12 +137,20 @@ herstel_vanaf() { # stand van de back-up, omschrijving
   # beheer: alleen via de standaardwaarde, zoals de beheerscripts.
   sql_proef "insert into audit (gemeente, actor, handeling, objecttype, object_id, doel)
     values ('$proef_gemeente', current_user, 'raadplegen', 'melding', '$merkteken', 'na de back-up, beheer')"
-  # Een voorkeur voor de kennisgeving die na de back-up veranderde (ADR-0031, KG9).
-  sql_proef "insert into audit (gemeente, actor, actortype, handeling, objecttype, object_id, doel)
+  # Een voorkeur voor de kennisgeving die na de back-up veranderde (ADR-0031, KG9): een afmelding van P, die het
+  # herstel kwijtraakt. En Q, die pas na de back-up ontstond en een voorkeur instelde.
+  sql_proef "insert into kennisgevingvoorkeur (persoon, adres, wil_kennisgeving, tijdstip)
+      values ('$merkteken-P', null, false, now());
+    insert into audit (gemeente, actor, actortype, handeling, objecttype, object_id, doel)
     values ('$proef_gemeente', '$merkteken-P', 'persoon', 'kennisgeving instellen', 'kennisgeving', '$merkteken-P',
+      'kennisgeving');
+    insert into persoon (id, achternaam, gegevens_herkomst) values ('$merkteken-Q', 'Nieuw', '$merkteken-H');
+    insert into audit (gemeente, actor, actortype, handeling, objecttype, object_id, doel)
+    values ('$proef_gemeente', '$merkteken-Q', 'persoon', 'kennisgeving instellen', 'kennisgeving', '$merkteken-Q',
       'kennisgeving')"
-  local max_na regels_voor schema_voor aantal
+  local max_na regels_voor schema_voor aantal aantal_voor
   max_na=$(sql_proef "select max(id) from audit")
+  aantal_voor=$(sql_proef "select count(*) from audit")
   aantal=$((max_na - max_back_up))
   regels_voor=$(regels_na "$max_back_up" "$max_na")
   schema_voor=$(proef_schema)
@@ -104,6 +166,37 @@ herstel_vanaf() { # stand van de back-up, omschrijving
   geval "herstel meldt de bewaarde regels" "$(echo "$uitvoer" | sed -n 's/^.*: bewaard //p')" "$aantal"
   geval "geen regel wijkt af" "$(echo "$uitvoer" | sed -n 's/^.*: afwijkend //p')" 0
   geval "herstel meldt de voorkeur" "$(echo "$uitvoer" | grep -c ": voorkeur $merkteken-P$")" 1
+  geval "herstel meldt de persoon die pas na de back-up ontstond" "$(echo "$uitvoer" | grep -c ": voorkeur $merkteken-Q$")" 1
+
+  # KG9: een bericht, een markering en een auditregel per bericht; de audit is alleen gegroeid.
+  geval "herstel meldt één persoon die de voorkeur opnieuw moet instellen" \
+    "$(echo "$uitvoer" | sed -n 's/^.*: opnieuw instellen //p')" 1
+  geval "herstel slaat de persoon over die niet meer bestaat" "$(echo "$uitvoer" | sed -n 's/^.*: zonder persoon //p')" 1
+  local bericht
+  bericht=$(sql_proef "select id from bericht where persoon = '$merkteken-P' and soort = 'voorkeur opnieuw instellen'
+    and melding is null and inhoud->>'tekst' like 'We hebben een back-up teruggezet. %'")
+  geval "er staat een bericht met de vaste tekst, zonder melding" "$(echo "$bericht" | grep -c '^B-HERSTEL-')" 1
+  geval "de persoon is gemarkeerd, bij de voorkeur uit de back-up" \
+    "$(sql_proef "select coalesce(voorkeur, '') from kennisgeving_opnieuw_instellen
+      where persoon = '$merkteken-P' and bericht = '$bericht'")" "$voorkeur_back_up"
+  geval "geen markering voor wie niet meer bestaat" \
+    "$(sql_proef "select count(*) from kennisgeving_opnieuw_instellen where persoon = '$merkteken-Q'")" 0
+  geval "één auditregel per bericht, als beheer, met het doel van het herstel" "$(sql_proef "select count(*) from audit
+    where id > $max_na and handeling = 'voorkeur opnieuw instellen gevraagd' and objecttype = 'bericht'
+    and object_id = '$bericht' and actortype = 'beheer' and actor = current_user
+    and doel = 'herstel uit $(basename "$bestand"), stand $1, daarna gemigreerd tot $laatste'")" 1
+  geval "de audit is alleen gegroeid: het herstel en één regel per bericht erbij" \
+    "$(sql_proef "select count(*) from audit")" "$((aantal_voor + 2))"
+  geval "geen adres in de uitvoer van het herstel" "$(echo "$uitvoer" | grep -c '@' || true)" 0
+  geval "de voorkeur moet opnieuw worden ingesteld (GET /portaal/kennisgeving)" \
+    "$(voorkeur_via_api "$merkteken-P" lees)" true
+  geval "de kennisgever mailt niet en legt niet verstuurd vast" "$(kennisgever_ronde)" "mails 0 niet-verstuurd 1"
+  geval "de poging heeft de reden opnieuw instellen" "$(sql_proef "select uitkomst || ', ' || reden
+    from kennisgevingverzending where bericht = '$bericht'")" "niet verstuurd, opnieuw instellen"
+  geval "na opnieuw instellen (PUT /portaal/kennisgeving) geldt de markering niet meer" \
+    "$(voorkeur_via_api "$merkteken-P" aan)" false
+  geval "en blijft dat zo" "$(voorkeur_via_api "$merkteken-P" lees)" false
+
   geval "het merkteken is terug" "$(sql_proef "select count(*) from team where id = '$merkteken'")" 1
   geval "het schema is gelijk aan ervoor" "$(proef_schema)" "$schema_voor"
   geval "de stand is de laatste migratie" "$(proef_stand)" "$laatste"

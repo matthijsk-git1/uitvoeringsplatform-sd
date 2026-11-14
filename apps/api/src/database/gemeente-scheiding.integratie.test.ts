@@ -311,6 +311,14 @@ describe('audittrail is append-only (afgedwongen door de database)', () => {
     ['een bericht wijzigen (ADR-0031, Awb 2:25)', sql`update bericht set toegankelijk_op = now()`],
     ['een bericht verwijderen', sql`delete from bericht`],
     ['een voorkeur voor een kennisgeving wijzigen', sql`update kennisgevingvoorkeur set adres = null`],
+    // KG9 (ADR-0031, aanvulling 2026-11-14): alleen het herstel, als beheerrol, zet een markering.
+    [
+      'een markering na een herstel toevoegen',
+      sql`insert into kennisgeving_opnieuw_instellen (persoon, voorkeur, bericht, tijdstip)
+        values ('P-x', null, 'B-x', now())`,
+    ],
+    ['een markering na een herstel wissen', sql`delete from kennisgeving_opnieuw_instellen`],
+    ['een markering na een herstel verleggen', sql`update kennisgeving_opnieuw_instellen set voorkeur = null`],
     ['een wijkcode wijzigen', sql`update melding set wijkcode = 'W-X'`],
     // E2 in docs/dreigingsmodel/verslag.md: instemming alleen lezen en toevoegen (migratie 0011, ADR-0028).
     ['instemming met het portaal aan een ander hangen (E2)', sql`update instemming_portaal set persoon = 'x'`],

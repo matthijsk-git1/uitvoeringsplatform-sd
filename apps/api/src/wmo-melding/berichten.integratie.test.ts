@@ -92,11 +92,13 @@ describe('berichten in het portaal (R-021, GC-051 verwachting 1)', () => {
     expect(await (await vraag('GET', '/portaal/kennisgeving', 'sam')).json()).toEqual({
       adres: 'sam.jansen@example.org',
       wilKennisgeving: true,
+      opnieuwInstellen: false,
     });
     expect((await vraag('PUT', '/portaal/kennisgeving', 'sam', { wilKennisgeving: false })).status).toBe(200);
     expect(await (await vraag('GET', '/portaal/kennisgeving', 'sam')).json()).toEqual({
       adres: null,
       wilKennisgeving: false,
+      opnieuwInstellen: false,
     });
 
     const audit = await databases
@@ -174,10 +176,12 @@ describe('een inwoner van een andere gemeente (lotte, Heuvelstad)', () => {
     expect(await (await vraag('GET', '/portaal/kennisgeving', 'lotte')).json()).toEqual({
       adres: adresLotte,
       wilKennisgeving: true,
+      opnieuwInstellen: false,
     });
     expect(await (await vraag('GET', '/portaal/kennisgeving', 'sam')).json()).toEqual({
       adres: adresSam,
       wilKennisgeving: true,
+      opnieuwInstellen: false,
     });
     expect(await voorkeurenMet(heuvelstad, adresLotte)).toHaveLength(1);
     expect(await voorkeurenMet(vlietdorp, adresLotte)).toEqual([]);

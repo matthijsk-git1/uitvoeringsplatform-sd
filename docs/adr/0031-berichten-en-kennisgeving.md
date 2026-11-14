@@ -150,3 +150,107 @@ is, en waar het afwijkt.
 - **Ritme:** elke minuut; in kind elke 15 seconden en bij `pnpm lokaal` elke 10, zodat de rooktest en een demo
   niet lang wachten [P].
 - **Dreigingsmodel:** `docs/dreigingsmodel/kennisgeving.md`.
+
+## Aanvulling (2026-11-14): na een herstel geen e-mail tot de voorkeur opnieuw is ingesteld (KG9)
+
+- Status: besloten (Matthijs, 2026-11-13).
+
+### Aanleiding
+
+- [F] Een herstel uit een back-up zet ook `kennisgevingvoorkeur` terug naar de stand van de back-up, ook over een
+  latere afmelding of een nieuw adres heen (dreigingsmodel `kennisgeving.md`, KG9). De auditregels van na de
+  back-up blijven staan (LES-0009).
+- [F] `herstel` (`apps/api/src/database/herstel.ts`) weet al wie het betreft: de personen met een auditregel
+  `kennisgeving instellen` die niet in de back-up staat. `herstel.sh` meldt alleen hun persoons-ID.
+- [F] De kennisgever beslist op de laatste voorkeur. Na een herstel is dat de voorkeur uit de back-up. Hij kan dus
+  mailen naar iemand die zich had afgemeld, of naar een oud adres.
+- [F] De open vraag in KG9 was: wie vraagt die inwoners de voorkeur opnieuw in te stellen, en wat doet de
+  kennisgever tot dan?
+
+### Besluit van de eigenaar (2026-11-13)
+
+1. Na een herstel stuurt de kennisgever geen e-mail aan de betrokken personen, tot de persoon de voorkeur opnieuw
+   heeft ingesteld via `PUT /portaal/kennisgeving`.
+2. Elke betrokken persoon krijgt een bericht in het portaal: de instelling voor e-mail is teruggezet en moet
+   opnieuw. Het herstel maakt dat bericht, in naam van de beheerder.
+
+### Vorm
+
+- **Een markering als rij, niet als vlag.** Een nieuwe tabel `kennisgeving_opnieuw_instellen` (persoon, voorkeur,
+  bericht, tijdstip). `voorkeur` is de laatste voorkeur van de persoon op het moment van het herstel, dus de
+  voorkeur uit de back-up; null als die er niet is. Alleen toevoegen, zoals de rest van de kennisgeving. [P]
+- **Afgeleid, niet gewist.** Een persoon moet de voorkeur opnieuw instellen zolang er een markering is waarvan
+  `voorkeur` gelijk is aan zijn laatste voorkeur (`is not distinct from`, dus ook beide null). `PUT
+  /portaal/kennisgeving` voegt een nieuwe voorkeur toe; die is dan de laatste, en de markering geldt niet meer.
+  Er is geen DELETE of UPDATE nodig, en geen extra stap in `PUT`. Zo ook ADR-0029 (afleiden in plaats van
+  bijwerken). [P]
+  - Waarom de voorkeur en niet het tijdstip: het tijdstip van de markering komt van de klok van de database bij
+    het herstel, dat van de voorkeur van de klok van de API. Een verwijzing hangt niet van klokken af. [P]
+  - Een tweede herstel uit een nog oudere back-up: de markering staat niet in die back-up, maar het herstel
+    leidt de personen opnieuw af uit de audit, en die groeit alleen. Wie in de tussentijd iets veranderde, wordt
+    weer gemarkeerd. [F] (zie `herstel.ts`)
+- **Gezet door het herstel, in dezelfde transactie.** Na het terugzetten van de auditregels: per persoon uit de
+  lijst die als `persoon` bestaat een bericht, een markering en een auditregel. Een persoon die pas na de back-up
+  ontstond, bestaat na het herstel niet meer; die heeft dan ook geen voorkeur en geen berichten. Het herstel
+  telt hem en slaat hem over. [P]
+- **De kennisgever.** Een gemarkeerde persoon krijgt geen mail. De poging wordt `niet verstuurd` met de nieuwe
+  reden `opnieuw instellen`, en de auditregel `kennisgeving niet sturen`. Dat is een afgeronde poging: dat bericht
+  krijgt later ook geen mail meer. Berichten na het opnieuw instellen krijgen weer gewoon mail. [P]
+  - Waarom niet wachten tot de persoon de voorkeur opnieuw instelt: dan blijft het bericht in de wachtrij. De
+    wachtrij neemt de oudste 100 per ronde (`PER_RONDE`); wachtende berichten kunnen dan de rest tegenhouden.
+    En een mail lang na het bericht helpt de inwoner weinig. [P]
+  - De markering gaat vóór afgemeld en geen adres: die voorkeur is juist niet te vertrouwen. [P]
+- **Het bericht.** In de bestaande tabel `bericht` (R-021), met een nieuwe soort `voorkeur opnieuw instellen`.
+  Zo'n bericht hoort bij geen melding: `bericht.melding` mag daarom leeg zijn, alleen niet bij een
+  ontvangstbevestiging (een check). De inhoud is een momentopname van een vaste tekst (art. 2:25, B-007),
+  zonder wettelijke claim:
+
+  > We hebben een back-up teruggezet. Uw keuze voor e-mail is daardoor misschien niet meer juist. Stel die
+  > opnieuw in onder Berichten, bij "E-mail als er een bericht klaarstaat". Tot u dat doet, sturen we u geen
+  > e-mail als er een nieuw bericht voor u klaarstaat.
+
+  De tekst staat in `apps/api/src/wmo-melding/domain/bericht.ts`. Het portaal toont het bericht, en bij de
+  voorkeur een melding zolang die opnieuw moet. `GET /portaal/kennisgeving` geeft `opnieuwInstellen`. [P]
+- **Audit: één regel per bericht.** Het herstel schrijft per bericht een auditregel: actor de databaserol
+  (`current_user`), actortype `beheer`, handeling `voorkeur opnieuw instellen gevraagd`, objecttype `bericht`, het
+  ID van het bericht, en als doel hetzelfde doel als de auditregel van het herstel (`herstel uit <bestand>, ...`).
+  Waarom niet één regel met de aantallen: een inwoner die vraagt wie wat met zijn gegevens deed (B-001 art.
+  5.3.2), vindt zijn eigen regel; een aantal zegt niet wie. Het aantal staat in de uitvoer van het herstel. [P]
+  Het doel volgt de beheerscripts (regels.md R-005, de [Q] over een doel voor beheer).
+- **Rechten (migratie 0021).** De migraties draaien als beheerrol (ADR-0012); het herstel ook, en die is eigenaar.
+  De app-rol mag de markering alleen lezen (`SELECT`), voor `GET /portaal/kennisgeving`. De rol
+  `kennisgever_<gemeente>` leest alleen `persoon` en `voorkeur` van de markering. Niemand anders dan de beheerrol
+  voegt toe. [P]
+- **Migratie 0021** haalt de checks eerst weg en maakt ze opnieuw, zoals 0019. Zo slaagt ze ook op een database
+  die net uit een back-up van vóór 0021 is teruggezet (ADR-0012, aanvulling 2026-11-14). [F]
+
+### Aannames en open vragen
+
+- [A] Wie een voorkeur instelde, gebruikt het portaal. Het bericht is informatie over een instelling, geen
+  besluit; de eis van instemming (art. 2:8, B-007) voor de ontvangstbevestiging passen we hier niet toe.
+- [Q] Art. 2:10 lid 1 (B-007) vraagt een kennisgeving, tenzij de inwoner liet weten die niet te willen. Na een
+  herstel weten we zijn laatste keuze niet meer. Mailen naar het adres uit de back-up kan tegen een afmelding
+  ingaan; niet mailen kan tegen de wens van een inwoner ingaan die wel mail wilde. De eigenaar koos voor niet
+  mailen tot de inwoner kiest. Of dat juridisch past, is niet getoetst.
+- [Q] Een inwoner die het portaal niet opent, ziet het bericht niet en krijgt ook geen mail. Een brief of een
+  taak in de werkplek is niet gebouwd.
+- [A] Het herstel slaat een persoon over die na de back-up ontstond: die persoon bestaat dan niet meer.
+
+### Toetsen (eerst rood)
+
+- Unit: `besluit` met een markering geeft `niet verstuurd`, reden `opnieuw instellen`, ook bij afgemeld; de
+  kennisgever mailt dan niet; na een nieuwe voorkeur weer wel. `GET /portaal/kennisgeving` geeft
+  `opnieuwInstellen`.
+- Integratie (postgres): de markering vervalt door `PUT`; de kennisgever-rol kan de markering lezen maar niet
+  toevoegen.
+- `scripts/ci/test-herstel-schema.sh`: na het herstel is de persoon gemarkeerd, staat er een bericht met de vaste
+  tekst, een auditregel per bericht, en de audit is alleen gegroeid.
+- `scripts/cluster/oefen-herstel.sh`: na het herstel staat er een bericht, de kennisgever stuurt `niet
+  verstuurd` met reden `opnieuw instellen`, en na het opnieuw instellen geldt de markering niet meer.
+
+### Gevolgen
+
+- Positief: na een herstel gaat geen mail naar een adres dat de inwoner misschien niet meer wil. [P]
+- Negatief: een inwoner die wel mail wilde, mist die tot hij de voorkeur opnieuw instelt. [P]
+- Raakt R-021 (een nieuwe soort bericht, een nieuwe reden) en KG9. Een migratie, geen nieuwe dependency.
+- Omkeerbaarheid: hoog. De tabel en de reden weghalen; de berichten blijven staan (alleen toevoegen). [F]

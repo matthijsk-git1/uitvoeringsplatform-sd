@@ -7,9 +7,9 @@ import { sql } from 'kysely';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { AppModule } from '../app.module.js';
 import { pasInstellingenToe } from '../app-instellingen.js';
-import { leesConfiguratie, leesKennisgeverConfiguratie } from '../gemeente/configuratie.js';
+import { leesBeheerConfiguratie, leesConfiguratie, leesKennisgeverConfiguratie } from '../gemeente/configuratie.js';
 import { type GemeenteId, parseGemeente } from '../gemeente/gemeente.js';
-import { GemeenteDatabases } from '../gemeente/gemeente-databases.js';
+import { GemeenteDatabases, maakPostgresDatabase } from '../gemeente/gemeente-databases.js';
 import { meldAan, type TestGebruiker } from '../testhulp/keycloak.testhulp.js';
 import { KennisgevingOpslag } from './adapters/database/kennisgeving-opslag.js';
 import { SmtpMailer } from './adapters/smtp/smtp-mailer.js';
@@ -254,6 +254,85 @@ describe('de kennisgeving per e-mail (GC-051 verwachting 2; R-021, ADR-0031)', (
   });
 });
 
+// KG9 (ADR-0031, aanvulling 2026-11-14): na een herstel geen mail tot de voorkeur opnieuw is ingesteld. De
+// markering zet hier de beheerrol, zoals het herstel; de echte herstel-cli toetst scripts/ci/test-herstel-schema.sh.
+// Sam zet daarna zelf een nieuwe voorkeur, zodat de markering niet blijft staan (LES-0011).
+describe('na een herstel: geen mail tot de voorkeur opnieuw is ingesteld (KG9)', () => {
+  it('gemarkeerd: "niet verstuurd" met reden opnieuw instellen; na PUT /portaal/kennisgeving weer mail', async () => {
+    const sam = await meldMetVoorkeur('sam', true);
+    const verbinding = configuratie.gemeenten.find((g) => g.gemeente === vlietdorp);
+    if (!verbinding) throw new Error('Geen verbinding voor vlietdorp');
+    const beheer = leesBeheerConfiguratie(process.env);
+    const db = maakPostgresDatabase(
+      {
+        host: configuratie.host,
+        poort: configuratie.poort,
+        database: verbinding.database,
+        gebruiker: beheer.gebruiker,
+        wachtwoord: beheer.wachtwoord,
+      },
+      vlietdorp,
+    );
+    try {
+      const { persoon } = await db
+        .selectFrom('bericht')
+        .select('persoon')
+        .where('id', '=', sam.bericht)
+        .executeTakeFirstOrThrow();
+      const laatste = await db
+        .selectFrom('kennisgevingvoorkeur')
+        .select('id')
+        .where('persoon', '=', persoon)
+        .orderBy('tijdstip', 'desc')
+        .orderBy('id', 'desc')
+        .executeTakeFirstOrThrow();
+      const herstelbericht = `B-HERSTEL-${randomUUID()}`;
+      await db
+        .insertInto('bericht')
+        .values({
+          id: herstelbericht,
+          persoon,
+          melding: null,
+          soort: 'voorkeur opnieuw instellen',
+          inhoud: JSON.stringify({ tekst: 'Synthetisch' }),
+          toegankelijk_op: sam.toegankelijkOp,
+        })
+        .execute();
+      await db
+        .insertInto('kennisgeving_opnieuw_instellen')
+        .values({ persoon, voorkeur: laatste.id, bericht: herstelbericht, tijdstip: sam.toegankelijkOp })
+        .execute();
+    } finally {
+      await db.destroy();
+    }
+
+    const voorkeur = (await (await vraag('GET', '/portaal/kennisgeving', 'sam')).json()) as Record<string, unknown>;
+    expect(voorkeur).toEqual({ adres: sam.adres, wilKennisgeving: true, opnieuwInstellen: true });
+
+    await kennisgever.ronde(vlietdorp, later(sam.toegankelijkOp, 1));
+    expect(await pogingen(sam.bericht)).toEqual([
+      expect.objectContaining({ uitkomst: 'niet verstuurd', reden: 'opnieuw instellen' }),
+    ]);
+    expect(await mailsAan(sam.adres)).toEqual([]);
+
+    // Opnieuw ingesteld, hier met hetzelfde adres: de markering geldt niet meer.
+    const opnieuw = await vraag('PUT', '/portaal/kennisgeving', 'sam', { adres: sam.adres, wilKennisgeving: true });
+    expect(await opnieuw.json()).toEqual({ adres: sam.adres, wilKennisgeving: true, opnieuwInstellen: false });
+    const nieuw = await meldMetVoorkeur('sam', true);
+    await kennisgever.ronde(vlietdorp, later(nieuw.toegankelijkOp, 1));
+    expect(await pogingen(nieuw.bericht)).toEqual([expect.objectContaining({ uitkomst: 'verstuurd' })]);
+    expect(await mailsAan(nieuw.adres, 1)).toHaveLength(1);
+  });
+
+  it('het bericht van het herstel staat in de berichten van Sam, zonder melding', async () => {
+    const lijst = (await (await vraag('GET', '/portaal/berichten', 'sam')).json()) as {
+      soort: string;
+      melding: string | null;
+    }[];
+    expect(lijst).toContainEqual(expect.objectContaining({ soort: 'voorkeur opnieuw instellen', melding: null }));
+  });
+});
+
 describe('de rol kennisgever_<gemeente> (ADR-0031): alleen wat de kennisgever nodig heeft', () => {
   const geweigerd = async (query: ReturnType<typeof sql>) =>
     expect(query.execute(kennisgeverDatabases.voor(vlietdorp))).rejects.toThrow(/permission denied/);
@@ -282,6 +361,20 @@ describe('de rol kennisgever_<gemeente> (ADR-0031): alleen wat de kennisgever no
       sql`insert into bericht (id, persoon, melding, soort, inhoud, toegankelijk_op)
           values ('B-x', 'P-x', 'M-x', 'ontvangstbevestiging', '{}', now())`,
     );
+  });
+
+  it('leest van een markering na een herstel alleen persoon en voorkeur, en voegt er geen toe (KG9)', async () => {
+    await expect(
+      sql`select persoon, voorkeur from kennisgeving_opnieuw_instellen limit 1`.execute(
+        kennisgeverDatabases.voor(vlietdorp),
+      ),
+    ).resolves.toBeDefined();
+    await geweigerd(sql`select bericht from kennisgeving_opnieuw_instellen limit 1`);
+    await geweigerd(
+      sql`insert into kennisgeving_opnieuw_instellen (persoon, voorkeur, bericht, tijdstip)
+          values ('P-x', null, 'B-x', now())`,
+    );
+    await geweigerd(sql`delete from kennisgeving_opnieuw_instellen`);
   });
 
   it('draait als kennisgever_vlietdorp in de eigen database', async () => {

@@ -58,7 +58,8 @@ proef_willekeurig() { od -An -N8 -tx1 /dev/urandom | tr -d ' \n'; }
 
 # Een wegwerpgemeente herstelproef_<willekeurig>: database gemeente_<naam>, rollen app_<naam> en kennisgever_<naam>
 # met een wegwerpwachtwoord. De migraties leiden de rollen af uit current_database(); een andere databasenaam kan
-# dus niet. Zet $proef_gemeente en de omgeving voor node (GEMEENTEN, APP_<NAAM>_PASSWORD).
+# dus niet. Zet $proef_gemeente en de omgeving voor node (GEMEENTEN, APP_<NAAM>_PASSWORD en
+# KENNISGEVER_<NAAM>_PASSWORD).
 proef_maak_gemeente() {
   proef_gemeente="herstelproef_$(proef_willekeurig)"
   local wachtwoord groot
@@ -71,7 +72,7 @@ proef_maak_gemeente() {
     -c "revoke all on database gemeente_$proef_gemeente from public" \
     -c "grant connect on database gemeente_$proef_gemeente to app_$proef_gemeente, kennisgever_$proef_gemeente" ||
     proef_fout "wegwerpgemeente maken"
-  export GEMEENTEN="$proef_gemeente" "APP_${groot}_PASSWORD=$wachtwoord"
+  export GEMEENTEN="$proef_gemeente" "APP_${groot}_PASSWORD=$wachtwoord" "KENNISGEVER_${groot}_PASSWORD=$wachtwoord"
 }
 proef_ruim_gemeente_op() {
   [ -n "${proef_gemeente:-}" ] || return 0

@@ -7,7 +7,7 @@ import type { Antwoord, Scherm } from '../scherm.ts';
 // Het contactmoment (W8; R-019, R-VB2): vastleggen, anoniem of aan een inwoner die de gemeente kent, en registreren
 // als melding. De voorbeelden zijn die van de componenttests. Het BSN staat in geen enkele afbeelding: het veld is
 // leeg zodra het antwoord er is, en elke handeling met een BSN toetst dat voor de afbeelding (dreigingsmodel
-// contactmoment, CW1). Synthetische nummers die de elfproef niet halen ([Q] V11): het eerste kent de gemeente, het
+// contactmoment, CM10). Synthetische nummers die de elfproef niet halen ([Q] V11): het eerste kent de gemeente, het
 // tweede niet.
 const BSN_BEKEND = '111111111';
 const BSN_ONBEKEND = '999999999';

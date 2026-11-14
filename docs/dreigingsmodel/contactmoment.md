@@ -1,10 +1,10 @@
 # Dreigingsmodel: het contactmoment
 
-Stand 2026-11-12, bij ADR-0032 (voorgesteld). Kort dreigingsmodel voor het contactmoment (R-019; R-VB2 en de
+Stand 2026-11-12, bij ADR-0032 (voorgesteld); bijgewerkt op 2026-11-14 bij het scherm in de werkplek (W8, actie CA4). Kort dreigingsmodel voor het contactmoment (R-019; R-VB2 en de
 besluiten voor de bouw B1 in `docs/context/wmo-melding/besluiten-briefing-b.md`). Een consulent legt een
 vraag over een algemene voorziening vast als contactmoment: anoniem, of aan een persoon die de gemeente al
-kent. Was het contactmoment al een melding, dan registreert een consulent het als melding (GC-034). Alleen
-via de API; er is nog geen scherm in de werkplek. Methode: STRIDE, op wat er nu in de code staat; wat al in
+kent. Was het contactmoment al een melding, dan registreert een consulent het als melding (GC-034). Via de
+API en sinds W8 via het scherm `/contactmoment` in de werkplek (`plan-werkplek-contactmoment.md`). Methode: STRIDE, op wat er nu in de code staat; wat al in
 `werkvoorraad.md` en `portaal.md` staat (tokens, gemeentescheiding, audit append-only, het BSN alleen in de
 tabel `persoon`) geldt hier ook en wordt niet herhaald. Alleen synthetische data.
 Labels: [F] feit (staat in de code of is getest), [P] voorstel, [A] aanname, [Q] open vraag.
@@ -23,6 +23,7 @@ Labels: [F] feit (staat in de code of is getest), [P] voorstel, [A] aanname, [Q]
 | Grens | Wat erover gaat | Wie aan de andere kant staat |
 | --- | --- | --- |
 | G1 werkplek → API | Bearer-token met rol `consulent`; kanaal, onderwerp en optioneel een BSN (`POST /contactmomenten`); een ID van een contactmoment (`POST /contactmomenten/:id/melding`) | Elke consulent van de gemeente; via de BFF van de werkplek, in tests ook via de testclient |
+| G0 browser → nginx → BFF (W8) | Het formulier van het scherm `/contactmoment`: kanaal, onderwerp en optioneel een BSN in de JSON-body; daarna het ID van het contactmoment in de toestand van het scherm | De consulent in de werkplek; nginx van de werkplek en de BFF zetten de body door naar G1 |
 | G2 API → database | Contactmoment, persoon (alleen lezen), melding, koppeling en audit in één transactie | De app-rol van de gemeente: op `contactmoment` en `contactmomentmelding` alleen SELECT en INSERT (migratie 0015) |
 
 ## Dreigingen en maatregelen
@@ -38,6 +39,9 @@ Labels: [F] feit (staat in de code of is getest), [P] voorstel, [A] aanname, [Q]
 | CM7 | T | Een contactmoment wijzigen, of twee keer als melding registreren | De app-rol mag alleen toevoegen; `contactmomentmelding` heeft het contactmoment als primaire sleutel, dus één melding per contactmoment; een tweede keer 409 met een auditregel | [F] gedekt, getest |
 | CM8 | R | Een consulent ontkent een vastlegging of registratie | Bij het contactmoment staat `vastgelegd_door`; bij de registratie `geregistreerd_door` en het tijdstip; daarnaast de auditregels met de medewerker als actor | [F] gedekt. [F] De regel `contactmoment vastleggen geweigerd` maakt geen onderscheid tussen een onbekend BSN en een ongeldig kanaal of onderwerp met een BSN erbij |
 | CM9 | D | Veel BSN's proberen, of veel contactmomenten vastleggen | Geen snelheidslimiet op de API (zoals D2 in `werkvoorraad.md`); wel een auditregel per poging met een BSN | [A] acceptabel voor de PoC met synthetische data; [Q] een limiet per consulent (actie CA1) |
+| CM10 | I | Het BSN uit het formulier blijft achter in de browser: in het adres, de opslag van de browser, het automatisch aanvullen, een foutmelding, het scherm of een afbeelding | Het BSN is een gewoon tekstveld met `autocomplete="off"` en zonder `name`, dus nooit in een gewone formulierverzending of een adres. Het gaat alleen in de JSON-body van `POST /api/contactmomenten`; het veld is leeg zodra het antwoord er is, ook na een weigering. Elke fout is een vaste zin, nooit de tekst van de API. Het antwoord noemt alleen `aanPersoon`, dus het scherm toont alleen "aan een inwoner", niet wie. Geen opslag in de browser; de HTML heeft `no-store`, dus geen scherm in de back/forward-cache (VS8). De werkplek toetst alleen de vorm (negen cijfers); de API beslist | [F] gedekt, getest in `apps/werkplek/src/ContactmomentScherm.test.tsx`: na 201, 422, 400, 401, 403, 500, 503 en een antwoord dat niet past staat het BSN niet meer in het document, in een veld, in het adres of in `localStorage` en `sessionStorage`, en het verzoek heeft het alleen in de body. Het schermenboek faalt op negen cijfers op het scherm, en elke handeling met een BSN toetst dat het veld leeg is (`tests/schermenboek/werkplek/80-contactmoment.ts`); de axe-run ook (`tests/toegankelijkheid/werkplek/80-contactmoment.ts`). [A] Het BSN staat tussen typen en antwoord in het geheugen van de browser, en extensies of een gedeeld scherm zien het veld; dat valt buiten de app |
+| CM11 | I | Het BSN in een log van nginx of de BFF, op het pad van de body | nginx van de werkplek logt met het standaardformaat (`combined`: de verzoekregel, de status, geen body); het template zet geen eigen `log_format` (`infra/images/werkplek/default.conf.template`). De body is klein en blijft in het geheugen. Het pad is `/api/contactmomenten`, zonder BSN. De BFF logt per verzoek niets: de proxy zet de body alleen door naar de API (`api-proxy.controller.ts`), en bij een time-out of verbindingsfout geeft hij 504 of 502 zonder log. Een body boven 100 kB weigert de BFF (413) | [F] nagelopen in de code op 2026-11-14. [F] Proef met de gebouwde BFF (zonder Keycloak): een body met een synthetisch BSN, als geldige JSON, ongeldige JSON en te groot, gaf 401, 403, 400 of 413, en het BSN stond niet in de uitvoer van het proces en niet in het antwoord. [P] Die proef als unittest van de BFF (kandidaat-issue) |
+| CM12 | I/E | Het scherm maakt het orakel (CM1) makkelijker, of geeft meer dan de API | Het scherm doet wat de API al toestaat, niet meer: één BSN per keer, met een auditregel per poging met een BSN (CM1). Geen lijst van contactmomenten en geen zoeken per persoon (B1.5, ADR-0032): er is geen route. Het ID van het contactmoment staat alleen in de toestand van het scherm, niet op het scherm, in het adres of in de opslag; wie het scherm verlaat, kan het niet meer vanuit de werkplek registreren. Registreren geeft het nummer van de melding, geen link: de melding volgt de verdeelregel (R-009) en de toewijzing (ADR-0015) | [F] gedekt; getest in de componenttests. [Q] Een contactmoment later registreren vraagt een route die het teruggeeft, en raakt CM2: een eigen plan (`plan-werkplek-contactmoment.md`) |
 
 ## Acties
 
@@ -46,7 +50,7 @@ Labels: [F] feit (staat in de code of is getest), [P] voorstel, [A] aanname, [Q]
 | CA1 | Bepalen wie de audit op patronen naloopt (veel weigeringen door één consulent), en of er een limiet komt | Voor gebruik met echte gegevens |
 | CA2 | De grondslag van het doel `contact vastleggen` laten toetsen door de privacy officer (B1.2) | Voor gebruik met echte gegevens |
 | CA3 | De bewaartermijn van contactmomenten bepalen met de archiefcollega (B1.4) | Voor gebruik met echte gegevens |
-| CA4 | Dit model nalopen bij het scherm in de werkplek, en bij zoeken per persoon (B1.5): dat maakt het orakel groter | Met die stap |
+| CA4 | Dit model nalopen bij het scherm in de werkplek, en bij zoeken per persoon (B1.5): dat maakt het orakel groter | Het scherm: gedaan op 2026-11-14 (W8): CM10, CM11, CM12 en grens G0; CM1 tot en met CM9 veranderen niet, want het scherm gebruikt alleen de twee routes. Zoeken per persoon: met die stap |
 
 ## Buiten dit model
 

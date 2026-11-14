@@ -6,7 +6,7 @@ import { CSRF } from './basis';
 // (`Vastgelegd` en `Geregistreerd` in apps/api/src/wmo-melding/application/contactmoment.ts). Er is geen route die
 // een contactmoment teruggeeft of opsomt (CM2): het ID leeft alleen in het scherm.
 //
-// Het BSN (dreigingsmodel contactmoment, CM5 en CW1): alleen in de body van het verzoek, nooit in het adres, in de
+// Het BSN (dreigingsmodel contactmoment, CM5 en CM10): alleen in de body van het verzoek, nooit in het adres, in de
 // opslag van de browser of in een fout. De werkplek toetst alleen de vorm; de API beslist of de gemeente de
 // persoon kent. Een fout hier noemt alleen de status, nooit de invoer.
 

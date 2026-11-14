@@ -26,7 +26,7 @@ import { datum, tijdstip } from './opmaak';
 // een inwoner die de gemeente al kent, en zo'n contactmoment als melding registreren (R-019, R-VB2, ADR-0032). Alleen
 // vaste velden, geen vrije tekst (CM6). Elke consulent van de gemeente mag het; de rol beslist (ADR-0032).
 //
-// Het BSN (dreigingsmodel contactmoment, CW1): een gewoon tekstveld zonder automatisch aanvullen en zonder `name`
+// Het BSN (dreigingsmodel contactmoment, CM10): een gewoon tekstveld zonder automatisch aanvullen en zonder `name`
 // (dus nooit in een gewone formulierverzending of een adres). Het gaat alleen in de body van het verzoek, en het veld
 // is leeg zodra het antwoord er is, ook na een weigering. Nooit in de opslag van de browser, nooit in een melding op
 // het scherm: elke fout is een vaste zin. De werkplek toetst alleen de vorm; de API beslist.

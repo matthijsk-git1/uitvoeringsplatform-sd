@@ -8,7 +8,7 @@ import { teamleider } from './voorbeelden/ik';
 
 // Het contactmoment (W8) in elke toestand, op `/contactmoment` (R-019, R-VB2, ADR-0032). De werkplek toetst alleen
 // de vorm; de API beslist. Het BSN gaat alleen in de body van het verzoek en staat daarna nergens meer: niet in het
-// document, niet in het adres, niet in de opslag van de browser (dreigingsmodel contactmoment, CW1).
+// document, niet in het adres, niet in de opslag van de browser (dreigingsmodel contactmoment, CM10).
 
 const bff = gebruikNepBff();
 

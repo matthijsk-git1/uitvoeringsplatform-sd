@@ -5,10 +5,11 @@
   "type": "module",
   "scripts": {
     "acceptatie": "cucumber-js",
-    "typecheck": "tsc --noEmit",
+    "typecheck": "tsc --noEmit && tsc --noEmit -p schermenboek",
     "toegankelijkheid": "node toegankelijkheid/werkplek.ts",
     "toegankelijkheid:portaal": "node toegankelijkheid/portaal.ts",
-    "terug-na-uitloggen": "node veiligheid/terug-na-uitloggen.ts"
+    "terug-na-uitloggen": "node veiligheid/terug-na-uitloggen.ts",
+    "schermenboek": "node --disable-warning=ExperimentalWarning schermenboek/schermenboek.ts"
   },
   "devDependencies": {
     "@axe-core/playwright": "^4.14.0",

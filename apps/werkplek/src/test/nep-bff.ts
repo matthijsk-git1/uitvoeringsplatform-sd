@@ -8,7 +8,7 @@ import { consulent } from '../voorbeelden/ik';
 // de werkplek ziet nooit een token. De antwoorden komen uit `src/voorbeelden/`, dezelfde gegevens die het
 // schermenboek gebruikt.
 
-/** Een antwoord; `headers` naast `content-type`, zoals `retry-after` bij een 503. */
+/** Een antwoord, met zo nodig headers erbij (zoals `Retry-After` bij 503). */
 export type Route = (init?: RequestInit) => { status: number; lichaam?: unknown; headers?: Record<string, string> };
 
 export interface Verzoek {

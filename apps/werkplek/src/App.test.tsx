@@ -21,6 +21,8 @@ describe('het startscherm', () => {
     render(<App />);
 
     expect(await screen.findByRole('heading', { level: 1, name: 'Teamwerkvoorraad' })).toBeDefined();
+    // Eerst wachten tot de melding er staat: dan zijn alle verzoeken van het scherm gedaan.
+    await screen.findByText('M-3');
     expect(bff.verzoeken.filter((v) => v.pad.startsWith('/api/')).map((v) => v.pad)).toEqual(['/api/teamwerkvoorraad']);
   });
 
@@ -30,6 +32,8 @@ describe('het startscherm', () => {
     render(<App />);
 
     expect(await screen.findByRole('heading', { level: 1, name: 'Werkvoorraad' })).toBeDefined();
+    // Eerst wachten tot de melding er staat: dan zijn alle verzoeken van het scherm gedaan.
+    await screen.findByRole('link', { name: 'M-3' });
     expect(bff.verzoeken.filter((v) => v.pad.startsWith('/api/')).map((v) => v.pad)).toEqual(['/api/werkvoorraad']);
   });
 

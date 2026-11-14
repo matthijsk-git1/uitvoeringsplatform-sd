@@ -7,7 +7,9 @@ import { Melding as Mededeling } from '@uitvoeringsplatform/design-system/meldin
 // route van dat scherm in de audit schrijft. Nagekeken in de API op 2026-11-14:
 // - de werkvoorraad, `GET /werkvoorraad`: `onderzoek` (apps/api/src/wmo-melding/application/werkvoorraad-bekijken.ts);
 // - de zaak, `GET /meldingen/:id`: `onderzoek` (melding-inzien.ts), en oppakken, `POST /meldingen/:id/oppakken`,
-//   ook `onderzoek` (melding-oppakken.ts).
+//   ook `onderzoek` (melding-oppakken.ts);
+// - de documenten, `GET`, `POST /meldingen/:id/documenten`, het ophalen en het vrijgeven: `onderzoek`
+//   (documenten-consulent.ts), met een auditregel per document in de lijst.
 // De omschrijving volgt het doel `onderzoek` in apps/api/src/wmo-melding/domain/doel.ts: het onderzoek na een
 // melding uitvoeren, grondslag Wmo 2015 art. 5.1.1 lid 1 (B-001). Kent een scherm meer dan één doel, dan komt het
 // doel eerst als veld in de API; dan is deze tabel weg.
@@ -30,6 +32,11 @@ export const DOELEN = {
   zaak: {
     code: 'onderzoek',
     uitleg: 'Je ziet wat je nodig hebt voor het onderzoek na deze melding (Wmo 2015, art. 5.1.1 lid 1).',
+  },
+  documenten: {
+    code: 'onderzoek',
+    uitleg:
+      'Je ziet de documenten bij deze melding, voor het onderzoek na de melding (Wmo 2015, art. 5.1.1 lid 1). Elk document in de lijst telt als een raadpleging.',
   },
   // De teamwerkvoorraad, `GET /teamwerkvoorraad`: `termijnen bewaken` (teamwerkvoorraad-bekijken.ts, nagekeken op
   // 2026-11-14). De omschrijving en de grondslag volgen dat doel in doel.ts: bewaken dat de wettelijke termijnen

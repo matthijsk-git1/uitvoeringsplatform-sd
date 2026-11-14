@@ -25,6 +25,17 @@ const antwoord =
   (status: number, lichaam?: unknown, headers?: Record<string, string>): Route =>
   () => ({ status, lichaam, ...(headers ? { headers } : {}) });
 
+/** Geen verbinding: `fetch` gooit. */
+const geenVerbinding: Route = () => {
+  throw new TypeError('Failed to fetch');
+};
+
+const ONZEKER_VASTGELEGD =
+  'Het is niet zeker of het contactmoment is vastgelegd: er kwam geen antwoord. Probeer het later opnieuw.';
+const ONZEKER_GEREGISTREERD =
+  'Het is niet zeker of het contactmoment als melding is geregistreerd: er kwam geen antwoord. Probeer het ' +
+  'opnieuw; is het al een melding, dan staat dat hier.';
+
 async function open(): Promise<void> {
   window.history.replaceState({}, '', '/contactmoment');
   render(<App />);
@@ -71,8 +82,16 @@ describe('het lege formulier', () => {
   it('de uitleg, kanaal (drie), onderwerp (één, al gekozen), het BSN zonder automatisch aanvullen', async () => {
     await open();
 
-    expect(screen.getByText(/een vraag die geen melding is/)).toBeDefined();
+    expect(screen.getByText(/voor een vraag die alleen over een algemene voorziening gaat/)).toBeDefined();
     expect(screen.getByText(/start geen termijn en komt niet in de werkvoorraad/)).toBeDefined();
+    // Precies wat de bron zegt (R-019, B-008 par. 3.4): niet dat elke andere vraag een melding is (review #243, M1).
+    expect(
+      screen.getByText(
+        'Een vraag over meer dan een algemene voorziening is geen contactmoment. Of het een melding is, beslist de ' +
+          'inhoud van de vraag, niet het kanaal.',
+      ),
+    ).toBeDefined();
+    expect(document.body.textContent).not.toMatch(/dan is het een melding/);
     const kanaal = within(screen.getByRole('group', { name: 'Kanaal' }));
     expect(kanaal.getAllByRole('radio').map((r) => r.closest('label')?.textContent?.trim())).toEqual([
       'Telefoon',
@@ -121,6 +140,18 @@ describe('de vorm toetst de werkplek zelf; dan geen verzoek', () => {
 
     expect(within(screen.getByRole('group', { name: 'Kanaal' })).getByText('Kies het kanaal.')).toBeDefined();
     expect(bff.verzoeken.some((v) => v.pad.startsWith('/api/'))).toBe(false);
+    // De focus op het eerste keuzerondje: een schermlezer hoort de fout als beschrijving van de groep (M2).
+    expect(document.activeElement).toBe(screen.getByRole('radio', { name: 'Telefoon' }));
+  });
+
+  it('zonder kanaal en met een fout BSN: de focus op het kanaal, het eerste foute veld', async () => {
+    await open();
+    vulIn({ bsn: '1234' });
+
+    vastleggen();
+
+    expect(document.activeElement).toBe(screen.getByRole('radio', { name: 'Telefoon' }));
+    expect(bsnVeld().getAttribute('aria-invalid')).toBe('true');
   });
 
   it.each(['12345678', '1234567890', '12345678a'])(
@@ -136,6 +167,7 @@ describe('de vorm toetst de werkplek zelf; dan geen verzoek', () => {
         screen.getByText('Een BSN heeft negen cijfers. Laat het veld leeg als de inwoner anoniem blijft.'),
       ).toBeDefined();
       expect(bff.verzoeken.some((v) => v.pad.startsWith('/api/'))).toBe(false);
+      expect(document.activeElement).toBe(bsnVeld());
     },
   );
 
@@ -244,6 +276,7 @@ describe('registreren als melding', () => {
     expect(waarde('Meldingsdatum')).toBe('12 november 2026');
     expect(within(melding).getByText(/de dag van het contactmoment/)).toBeDefined();
     expect(within(melding).getByText(/wordt verdeeld volgens de verdeelregel van het team/)).toBeDefined();
+    expect(within(melding).getByText(/Ze komt dus niet per se bij jou\./)).toBeDefined();
     expect(within(melding).queryByRole('link')).toBeNull();
     expect(screen.queryByRole('button', { name: 'Registreren als melding' })).toBeNull();
     expect(screen.getByRole('status').textContent).toContain('Het contactmoment is geregistreerd als melding.');
@@ -256,6 +289,9 @@ describe('registreren als melding', () => {
     [403, 'Alleen een consulent kan een contactmoment als melding registreren.', false],
     [401, 'Je bent niet meer ingelogd. Log opnieuw in.', false],
     [500, 'Registreren als melding is niet gelukt. Probeer het opnieuw.', true],
+    // Geen antwoord van de API: misschien wel gelukt; opnieuw kan, een tweede keer geeft 409 (K2).
+    [502, ONZEKER_GEREGISTREERD, true],
+    [504, ONZEKER_GEREGISTREERD, true],
   ])('%i: een fout, en de knop alleen nog als het opnieuw kan', async (status, tekst, knopBlijft) => {
     bff.routes[REGISTREREN] = antwoord(status, { message: 'van de API' });
     fireEvent.click(await totDeKnop());
@@ -263,6 +299,33 @@ describe('registreren als melding', () => {
     expect((await screen.findByRole('alert')).textContent).toBe(tekst);
     expect(screen.queryByText('van de API')).toBeNull();
     expect(screen.queryByRole('button', { name: 'Registreren als melding' }) !== null).toBe(knopBlijft);
+  });
+
+  it('geen verbinding: niet zeker of het gelukt is; de knop blijft', async () => {
+    bff.routes[REGISTREREN] = geenVerbinding;
+    fireEvent.click(await totDeKnop());
+
+    expect((await screen.findByRole('alert')).textContent).toBe(ONZEKER_GEREGISTREERD);
+    expect(screen.getByRole('button', { name: 'Registreren als melding' })).toBeDefined();
+  });
+
+  it('201 met een antwoord dat niet past: wel geregistreerd, maar het nummer is niet bekend; geen knop', async () => {
+    bff.routes[REGISTREREN] = antwoord(201, { ...geregistreerdeMelding, melding: 5 });
+    fireEvent.click(await totDeKnop());
+
+    expect((await screen.findByRole('alert')).textContent).toBe(
+      'Het contactmoment is geregistreerd als melding, maar het antwoord kon niet worden gelezen. Het nummer van ' +
+        'de melding is daarom niet bekend.',
+    );
+    expect(screen.queryByRole('button', { name: 'Registreren als melding' })).toBeNull();
+  });
+
+  it('de ontvangstbevestiging toetst het scherm niet: ook met een andere vorm is de registratie gelukt', async () => {
+    bff.routes[REGISTREREN] = antwoord(201, { ...geregistreerdeMelding, bevestiging: { regel: 'R-008', nieuw: 1 } });
+    fireEvent.click(await totDeKnop());
+
+    await screen.findByRole('region', { name: 'Geregistreerd als melding' });
+    expect(waarde('Melding')).toBe(geregistreerdeMelding.melding);
   });
 
   it('503 met Retry-After: even bezet, opnieuw na zoveel seconden; de knop blijft', async () => {
@@ -319,6 +382,9 @@ describe('een weigering bij het vastleggen', () => {
     [401, 'Je bent niet meer ingelogd. Log opnieuw in.'],
     [500, 'Het contactmoment is niet vastgelegd. Probeer het opnieuw.'],
     [503, 'Het is even bezet. Probeer het zo opnieuw.'],
+    // Geen antwoord van de API (de BFF: 502 of na 10 seconden 504): misschien wel vastgelegd (K2).
+    [502, ONZEKER_VASTGELEGD],
+    [504, ONZEKER_VASTGELEGD],
   ])('%i zonder BSN: een fout met een vaste zin', async (status, tekst) => {
     bff.routes[VASTLEGGEN] = antwoord(status, { message: 'van de API' });
     await open();
@@ -330,10 +396,10 @@ describe('een weigering bij het vastleggen', () => {
     expect(screen.queryByText('van de API')).toBeNull();
   });
 
-  it.each([400, 403, 401, 500, 503])(
-    '%i met een BSN: ook dan is het veld leeg en staat het nergens',
+  it.each([400, 403, 401, 500, 502, 503, 504, 'geen verbinding'] as const)(
+    '%s met een BSN: ook dan is het veld leeg en staat het nergens',
     async (status) => {
-      bff.routes[VASTLEGGEN] = antwoord(status);
+      bff.routes[VASTLEGGEN] = status === 'geen verbinding' ? geenVerbinding : antwoord(status);
       await open();
       vulIn({ kanaal: 'Telefoon', bsn: BSN_BEKEND });
 
@@ -345,7 +411,18 @@ describe('een weigering bij het vastleggen', () => {
     },
   );
 
-  it('een antwoord dat niet past: een fout, en het BSN nergens', async () => {
+  it('geen verbinding: niet zeker of het is vastgelegd (K4)', async () => {
+    bff.routes[VASTLEGGEN] = geenVerbinding;
+    await open();
+    vulIn({ kanaal: 'Balie' });
+
+    vastleggen();
+
+    expect((await screen.findByRole('alert')).textContent).toBe(ONZEKER_VASTGELEGD);
+    expect((screen.getByRole('radio', { name: 'Balie' }) as HTMLInputElement).checked).toBe(true);
+  });
+
+  it('201 met een antwoord dat niet past: wel vastgelegd, maar niet te registreren; het BSN nergens', async () => {
     bff.routes[VASTLEGGEN] = antwoord(201, { ...contactmomentAanInwoner, kanaal: 'fax' });
     await open();
     vulIn({ kanaal: 'Telefoon', bsn: BSN_BEKEND });
@@ -353,9 +430,49 @@ describe('een weigering bij het vastleggen', () => {
     vastleggen();
 
     expect((await screen.findByRole('alert')).textContent).toBe(
-      'Het contactmoment is niet vastgelegd. Probeer het opnieuw.',
+      'Het contactmoment is vastgelegd, maar het antwoord kon niet worden gelezen. Als melding registreren kan ' +
+        'daarom niet vanuit dit scherm.',
     );
+    expect(screen.queryByRole('button', { name: 'Registreren als melding' })).toBeNull();
     nergensMeer(BSN_BEKEND);
+  });
+});
+
+describe('opnieuw vastleggen terwijl er nog een contactmoment op het scherm staat (K1)', () => {
+  it('lukt het nieuwe niet, dan blijft het vorige staan, met de knop registreren', async () => {
+    let keer = 0;
+    bff.routes[VASTLEGGEN] = () => (keer++ === 0 ? { status: 201, lichaam: contactmomentAanInwoner } : { status: 422 });
+    await open();
+    vulIn({ kanaal: 'Telefoon', bsn: BSN_BEKEND });
+    vastleggen();
+    await screen.findByRole('button', { name: 'Registreren als melding' });
+
+    vulIn({ kanaal: 'Balie', bsn: BSN_ONBEKEND });
+    vastleggen();
+
+    await screen.findByRole('alert');
+    expect(waarde('Kanaal')).toBe('Telefoon');
+    expect(waarde('Inwoner')).toBe('Ja, aan een inwoner die de gemeente kent');
+    expect(screen.getByRole('button', { name: 'Registreren als melding' })).toBeDefined();
+    nergensMeer(BSN_ONBEKEND);
+  });
+
+  it('lukt het nieuwe wel, dan staat alleen het nieuwe er', async () => {
+    let keer = 0;
+    bff.routes[VASTLEGGEN] = () =>
+      keer++ === 0 ? { status: 201, lichaam: contactmomentAanInwoner } : { status: 201, lichaam: anoniemContactmoment };
+    await open();
+    vulIn({ kanaal: 'Telefoon', bsn: BSN_BEKEND });
+    vastleggen();
+    await screen.findByRole('button', { name: 'Registreren als melding' });
+
+    vulIn({ kanaal: 'Balie' });
+    vastleggen();
+
+    await screen.findByText(/Een anoniem contactmoment kan geen melding worden/);
+    expect(screen.getAllByRole('region', { name: 'Vastgelegd' })).toHaveLength(1);
+    expect(waarde('Kanaal')).toBe('Balie');
+    expect(screen.queryByRole('button', { name: 'Registreren als melding' })).toBeNull();
   });
 });
 

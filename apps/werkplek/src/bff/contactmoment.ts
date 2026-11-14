@@ -31,22 +31,16 @@ export const vastgelegdSchema = z.object({
   aanPersoon: z.boolean(),
 });
 
-/** De ontvangstbevestiging (R-008), zoals de API haar meegeeft; het scherm toont haar niet. */
-const ontvangstbevestigingSchema = z.object({
-  regel: z.literal('R-008'),
-  meldingsdatum: z.string(),
-  onderzoek: z.object({ einddatum: z.string(), uitleg: z.string() }),
-  persoonlijkPlan: z.object({ totEnMet: z.string(), uitleg: z.string() }),
-  cliëntondersteuning: z.object({ uitleg: z.string() }),
-  bronnen: z.array(z.string()),
-});
-
 export const geregistreerdSchema = z.object({
   contactmoment: z.string(),
   melding: z.string(),
   /** De dag van het contactmoment (besluit B4). */
   meldingsdatum: z.string(),
-  bevestiging: ontvangstbevestigingSchema,
+  /**
+   * De ontvangstbevestiging (R-008). Het scherm toont haar niet en toetst haar dus ook niet: verandert R-008, dan
+   * blijft een geslaagde registratie een geslaagde registratie (review #243, K2).
+   */
+  bevestiging: z.unknown(),
 });
 
 export type Vastgelegd = z.infer<typeof vastgelegdSchema>;
@@ -58,7 +52,17 @@ export interface Geweigerd {
   opnieuwNaSeconden?: number;
 }
 
-export type Uitkomst<T> = { gelukt: T } | { geweigerd: Geweigerd };
+/**
+ * De uitkomst van een verzoek:
+ * - `gelukt`: 201 met een antwoord dat past;
+ * - `geweigerd`: de API (of de BFF) zei nee, met de status;
+ * - `onzeker`: geen antwoord van de API (geen verbinding, 502 of 504 van de BFF): het kan wel gelukt zijn;
+ * - `onleesbaar`: 201, dus gelukt, maar het antwoord past niet bij het schema.
+ */
+export type Uitkomst<T> = { gelukt: T } | { geweigerd: Geweigerd } | { onzeker: true } | { onleesbaar: true };
+
+/** De BFF kreeg geen antwoord van de API: 502 (geen verbinding) of 504 (na 10 seconden, api-proxy.controller.ts). */
+const GEEN_ANTWOORD = [502, 504];
 
 async function verstuur<T>(pad: string, body: unknown, schema: z.ZodType<T>): Promise<Uitkomst<T>> {
   let antwoord: Response;
@@ -70,9 +74,10 @@ async function verstuur<T>(pad: string, body: unknown, schema: z.ZodType<T>): Pr
         : { headers: { ...CSRF, 'content-type': 'application/json' }, body: JSON.stringify(body) }),
     });
   } catch {
-    // Geen verbinding; status 0, zoals bij oppakken.
-    return { geweigerd: { status: 0 } };
+    // Geen antwoord: het verzoek kan de API wel bereikt hebben.
+    return { onzeker: true };
   }
+  if (GEEN_ANTWOORD.includes(antwoord.status)) return { onzeker: true };
   if (antwoord.status !== 201) {
     const seconden = Number.parseInt(antwoord.headers.get('retry-after') ?? '', 10);
     return {
@@ -83,8 +88,7 @@ async function verstuur<T>(pad: string, body: unknown, schema: z.ZodType<T>): Pr
     };
   }
   const gelezen = schema.safeParse(await antwoord.json().catch(() => undefined));
-  // Een antwoord dat niet past, is een fout van de keten, niet van de invoer: zoals een 502.
-  return gelezen.success ? { gelukt: gelezen.data } : { geweigerd: { status: 502 } };
+  return gelezen.success ? { gelukt: gelezen.data } : { onleesbaar: true };
 }
 
 /** Legt een contactmoment vast; anoniem zonder BSN. Het BSN gaat alleen in de body. */

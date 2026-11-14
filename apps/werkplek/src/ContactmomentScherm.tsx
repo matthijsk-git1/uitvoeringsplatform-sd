@@ -7,7 +7,7 @@ import { Keuzegroep } from '@uitvoeringsplatform/design-system/keuzegroep';
 // Een mededeling, zoals een fout of een bevestiging; niet te verwarren met een Wmo-melding.
 import { Melding as Mededeling } from '@uitvoeringsplatform/design-system/melding';
 import { Veld } from '@uitvoeringsplatform/design-system/veld';
-import { type FormEvent, useState } from 'react';
+import { type FormEvent, useEffect, useRef, useState } from 'react';
 import {
   BSN_VORM,
   type Geregistreerd,
@@ -18,6 +18,7 @@ import {
   type Onderwerp,
   ONDERWERPEN,
   registreerAlsMelding,
+  type Uitkomst,
   type Vastgelegd,
 } from './bff/contactmoment';
 import { datum, tijdstip } from './opmaak';
@@ -47,8 +48,21 @@ const bezet = ({ opnieuwNaSeconden: s }: Geweigerd): string =>
     ? 'Het is even bezet. Probeer het zo opnieuw.'
     : `Het is even bezet. Probeer het over ${s} seconden opnieuw.`;
 
-/** De zin bij een geweigerd vastleggen; nooit de tekst van de API (die kan de invoer noemen). */
-function vastlegfout(geweigerd: Geweigerd, metBsn: boolean): string {
+type NietGelukt<T> = Exclude<Uitkomst<T>, { gelukt: T }>;
+
+/**
+ * De zin bij een vastleggen dat niet (zeker) gelukt is; nooit de tekst van de API (die kan de invoer noemen). Zonder
+ * antwoord van de API is de uitkomst onbekend: dan zegt het scherm niet dat het mislukt is (review #243, K2).
+ */
+function vastlegfout(uitkomst: NietGelukt<Vastgelegd>, metBsn: boolean): string {
+  if ('onzeker' in uitkomst)
+    return 'Het is niet zeker of het contactmoment is vastgelegd: er kwam geen antwoord. Probeer het later opnieuw.';
+  if ('onleesbaar' in uitkomst)
+    return (
+      'Het contactmoment is vastgelegd, maar het antwoord kon niet worden gelezen. Als melding registreren kan ' +
+      'daarom niet vanuit dit scherm.'
+    );
+  const { geweigerd } = uitkomst;
   switch (geweigerd.status) {
     case 422:
       return metBsn ? ONBEKEND_BSN : 'Niet vastgelegd. Kies het kanaal en het onderwerp opnieuw.';
@@ -65,8 +79,26 @@ function vastlegfout(geweigerd: Geweigerd, metBsn: boolean): string {
   }
 }
 
-/** De zin bij een geweigerd registreren, en of het opnieuw kan (dan blijft de knop). */
-function registreerfout(geweigerd: Geweigerd): { tekst: string; opnieuw: boolean } {
+/**
+ * De zin bij een registreren dat niet (zeker) gelukt is, en of het opnieuw kan (dan blijft de knop). Zonder antwoord
+ * kan het opnieuw: is het al een melding, dan zegt de API dat (409), zonder tweede melding (CM7).
+ */
+function registreerfout(uitkomst: NietGelukt<Geregistreerd>): { tekst: string; opnieuw: boolean } {
+  if ('onzeker' in uitkomst)
+    return {
+      tekst:
+        'Het is niet zeker of het contactmoment als melding is geregistreerd: er kwam geen antwoord. Probeer het ' +
+        'opnieuw; is het al een melding, dan staat dat hier.',
+      opnieuw: true,
+    };
+  if ('onleesbaar' in uitkomst)
+    return {
+      tekst:
+        'Het contactmoment is geregistreerd als melding, maar het antwoord kon niet worden gelezen. Het nummer van ' +
+        'de melding is daarom niet bekend.',
+      opnieuw: false,
+    };
+  const { geweigerd } = uitkomst;
   switch (geweigerd.status) {
     case 409:
       return { tekst: 'Dit contactmoment is al een melding.', opnieuw: false };
@@ -101,6 +133,20 @@ export function ContactmomentScherm() {
   const [vastgelegd, zetVastgelegd] = useState<Vastgelegd | null>(null);
   const [registratie, zetRegistratie] = useState<Registratie>({ soort: 'kan' });
   const [registreerFout, zetRegistreerFout] = useState<string | null>(null);
+  // Na een fout in het formulier de focus op het eerste foute veld, als de fout er staat (review #243, M2): zo hoort
+  // een schermlezer de fout, als beschrijving van het veld.
+  const formulier = useRef<HTMLFormElement>(null);
+  const [focusNaFout, zetFocusNaFout] = useState(0);
+  useEffect(() => {
+    if (focusNaFout === 0) return;
+    const eerste = invoerfouten.kanaal
+      ? formulier.current?.querySelector<HTMLInputElement>('input[name="contactmoment-kanaal"]')
+      : invoerfouten.bsn
+        ? formulier.current?.querySelector<HTMLInputElement>('#contactmoment-bsn')
+        : null;
+    eerste?.focus();
+    // Alleen na een nieuwe poging met een fout, niet bij elke wijziging van de fouten.
+  }, [focusNaFout]);
 
   async function vastleggen(gebeurtenis: FormEvent) {
     gebeurtenis.preventDefault();
@@ -111,13 +157,14 @@ export function ContactmomentScherm() {
     if (opgegeven !== '' && !BSN_VORM.test(opgegeven))
       fouten.bsn = 'Een BSN heeft negen cijfers. Laat het veld leeg als de inwoner anoniem blijft.';
     zetInvoerfouten(fouten);
-    if (kanaal === undefined || fouten.bsn !== undefined) return;
+    if (kanaal === undefined || fouten.bsn !== undefined) {
+      zetFocusNaFout((n) => n + 1);
+      return;
+    }
 
     zetBezig(true);
     zetFout(null);
     zetBevestiging('');
-    zetVastgelegd(null);
-    zetRegistreerFout(null);
     const uitkomst = await legContactmomentVast({
       kanaal,
       onderwerp,
@@ -125,14 +172,19 @@ export function ContactmomentScherm() {
     });
     // Het antwoord is er: het BSN gaat uit het veld, wat het antwoord ook is.
     zetBsn('');
+    // Het vorige contactmoment (met de knop registreren) blijft staan tot er een nieuw is vastgelegd: er is geen
+    // route om het terug te halen (CM12; review #243, K1).
     if ('gelukt' in uitkomst) {
       zetVastgelegd(uitkomst.gelukt);
       zetRegistratie({ soort: 'kan' });
+      zetRegistreerFout(null);
       zetBevestiging('Het contactmoment is vastgelegd.');
+    } else {
+      zetFout(vastlegfout(uitkomst, opgegeven !== ''));
+    }
+    if ('gelukt' in uitkomst || 'onleesbaar' in uitkomst) {
       zetKanaal(undefined);
       zetOnderwerp(ONDERWERPEN[0]);
-    } else {
-      zetFout(vastlegfout(uitkomst.geweigerd, opgegeven !== ''));
     }
     zetBezig(false);
   }
@@ -146,7 +198,7 @@ export function ContactmomentScherm() {
       zetRegistratie({ soort: 'gelukt', geregistreerd: uitkomst.gelukt });
       zetBevestiging('Het contactmoment is geregistreerd als melding.');
     } else {
-      const { tekst, opnieuw } = registreerfout(uitkomst.geweigerd);
+      const { tekst, opnieuw } = registreerfout(uitkomst);
       zetRegistreerFout(tekst);
       if (!opnieuw) zetRegistratie({ soort: 'kan niet meer' });
     }
@@ -156,15 +208,18 @@ export function ContactmomentScherm() {
   return (
     <>
       <Heading level={1}>Contactmoment vastleggen</Heading>
+      {/* R-019 en R-VB2; B-008 par. 3.4 en besluit vraag 4 (besluiten-briefing-b.md). Niet "anders is het een melding":
+          dat zegt geen bron (review #243, M1), en de twijfelregel is nog niet besloten (twijfels-briefing-b.md punt 2). */}
       <Paragraph>
-        Een contactmoment is voor een vraag die geen melding is: alleen een vraag over een algemene voorziening. Een
-        contactmoment start geen termijn en komt niet in de werkvoorraad.
+        Een contactmoment is voor een vraag die alleen over een algemene voorziening gaat. Een contactmoment is geen
+        melding: het start geen termijn en komt niet in de werkvoorraad.
       </Paragraph>
       <Paragraph>
-        Gaat de vraag over meer, dan is het een melding: de inhoud van de vraag beslist, niet het kanaal.
+        Een vraag over meer dan een algemene voorziening is geen contactmoment. Of het een melding is, beslist de inhoud
+        van de vraag, niet het kanaal.
       </Paragraph>
 
-      <form noValidate onSubmit={(e) => void vastleggen(e)}>
+      <form ref={formulier} noValidate onSubmit={(e) => void vastleggen(e)}>
         <Keuzegroep
           id="contactmoment-kanaal"
           legenda="Kanaal"
@@ -277,7 +332,7 @@ function GeregistreerdeMelding({ geregistreerd }: { geregistreerd: Geregistreerd
       </dl>
       <Paragraph>De meldingsdatum is de dag van het contactmoment.</Paragraph>
       <Paragraph>
-        De melding wordt verdeeld volgens de verdeelregel van het team. Ze komt dus niet vanzelf in jouw werkvoorraad.
+        De melding wordt verdeeld volgens de verdeelregel van het team. Ze komt dus niet per se bij jou.
       </Paragraph>
     </Kaart>
   );

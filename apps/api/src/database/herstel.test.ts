@@ -1,5 +1,12 @@
 import { describe, expect, it } from 'vitest';
-import { HerstelGeweigerd, maakSqlKlaar, verschilInSchema, zonderHaakjes } from './herstel.js';
+import {
+  databaseBezet,
+  HerstelGeweigerd,
+  maakSqlKlaar,
+  MigratieMislukt,
+  verschilInSchema,
+  zonderHaakjes,
+} from './herstel.js';
 
 // Synthetische SQL, zoals pg_restore -f hem schrijft (ADR-0021, aanvulling 2026-11-14).
 const kop = '--\n-- PostgreSQL database dump\n--\n';
@@ -44,5 +51,15 @@ describe('zonderHaakjes en verschilInSchema', () => {
     expect(verschil[1]?.startsWith('erbij: kolom audit 0010 extra')).toBe(true);
     expect(verschil[1]?.endsWith('...')).toBe(true);
     expect(verschilInSchema(['a', 'b'], ['b', 'a'])).toEqual([]);
+  });
+});
+
+describe('databaseBezet', () => {
+  it('herkent 55P03 (lock_timeout), ook als oorzaak van een migratie die faalde', () => {
+    const bezet = Object.assign(new Error('lock'), { code: '55P03' });
+    expect(databaseBezet(bezet)).toBe(true);
+    expect(databaseBezet(new MigratieMislukt('0019-actortype-inlog', bezet))).toBe(true);
+    expect(databaseBezet(Object.assign(new Error('anders'), { code: '23505' }))).toBe(false);
+    expect(databaseBezet(new HerstelGeweigerd('x'))).toBe(false);
   });
 });

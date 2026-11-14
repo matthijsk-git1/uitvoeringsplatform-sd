@@ -1,7 +1,7 @@
 import { leesBeheerConfiguratie, leesConfiguratie } from '../gemeente/configuratie.js';
 import { maakPostgresDatabase } from '../gemeente/gemeente-databases.js';
 import { GEEN_GEMEENTE, log } from '../log/log.js';
-import { herstel, HerstelGeweigerd, MigratieMislukt } from './herstel.js';
+import { databaseBezet, herstel, HerstelGeweigerd, MigratieMislukt } from './herstel.js';
 import { migraties } from './migraties/index.js';
 
 // Herstel van één gemeente uit een back-up (ADR-0021, aanvulling 2026-11-14): leest de SQL van `pg_restore -f` van
@@ -51,7 +51,10 @@ try {
 } catch (fout) {
   // De tekst van HerstelGeweigerd en MigratieMislukt noemt geen gegevens; die mag in de log. Van andere fouten
   // alleen de soort.
-  if (fout instanceof MigratieMislukt) {
+  if (databaseBezet(fout)) {
+    // lock_timeout: de database is bezet (een lange transactie houdt een lock vast).
+    log.fout(gemeente, 'herstel mislukt, niets veranderd: database bezet, probeer opnieuw', fout);
+  } else if (fout instanceof MigratieMislukt) {
     log.fout(gemeente, `herstel mislukt, niets veranderd: ${fout.message}`, fout.oorzaak);
   } else if (fout instanceof HerstelGeweigerd) {
     log.fout(gemeente, `herstel geweigerd, niets veranderd: ${fout.message}`);

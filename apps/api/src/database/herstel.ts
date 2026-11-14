@@ -23,6 +23,15 @@ export class MigratieMislukt extends Error {
   }
 }
 
+/**
+ * Wachtte het herstel te lang op een lock (SQLSTATE 55P03, lock_timeout)? Ook als oorzaak van een migratie die
+ * faalde. Dan is er niets veranderd en kan het later opnieuw.
+ */
+export function databaseBezet(fout: unknown): boolean {
+  const kern = fout instanceof MigratieMislukt ? fout.oorzaak : fout;
+  return typeof kern === 'object' && kern !== null && 'code' in kern && kern.code === '55P03';
+}
+
 export interface HerstelUitkomst {
   /** De laatste migratie in de back-up, of null als de back-up geen migraties had. */
   standBackUp: string | null;
@@ -202,7 +211,8 @@ export interface HerstelOpties {
  */
 // eslint-disable-next-line @typescript-eslint/no-explicit-any -- de Migrator van Kysely werkt op Kysely<any> (https://kysely.dev/docs/migrations)
 export async function herstel(db: Kysely<any>, opties: HerstelOpties): Promise<HerstelUitkomst> {
-  if (!INTERN_ID.test(opties.naam)) throw new HerstelGeweigerd('bestandsnaam alleen met letters, cijfers, punt, - en _');
+  if (!INTERN_ID.test(opties.naam))
+    throw new HerstelGeweigerd('bestandsnaam alleen met letters, cijfers, punt, - en _');
   const backUp = maakSqlKlaar(opties.sqlBackUp);
   const alle = Object.keys(await opties.provider.getMigrations()).sort();
 

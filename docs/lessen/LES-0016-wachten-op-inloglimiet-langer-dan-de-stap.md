@@ -3,7 +3,7 @@
 - Context: werkplek, tests (browserdriver en Cucumber)
 - Categorie: ontbrekende-test
 - Herhaling van: nee (verwant aan LES-0011: een gedeelde limiet, niet rekenen op een vers venster)
-- Status: voorstel
+- Status: goedgekeurd
 
 ## Wat ging er mis
 

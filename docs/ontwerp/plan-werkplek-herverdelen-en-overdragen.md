@@ -168,4 +168,5 @@ De besloten tekst hierboven blijft staan. Wat er in H2 (PR #248) anders liep:
   (V4). Daarna gaat het scenario naar de browser: één regel in `tests/scenarios.ts`.
 - [F] Het geslaagde pad tegen de echte API zit wel in de axe-run (`tests/toegankelijkheid/werkplek/45-teamwerkvoorraad.ts`,
   "toewijzen: toegewezen").
-- H2 is dus afgerond met twee scenario's; het derde volgt na V4.
+- [P] H2 is dus afgerond met twee scenario's; het derde volgt na V4. Wacht op akkoord van Matthijs: het
+  afrondcriterium van H2 in de tabel Stappen is besloten, en blijft tot dan zoals het er staat.

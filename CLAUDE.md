@@ -60,7 +60,8 @@ TypeScript strict; geen `any` zonder reden in een commentaar.
 - `pnpm lokaal`: alles lokaal met één commando (`scripts/lokaal.sh`). Maakt zo nodig `.env`
   met willekeurige wachtwoorden (en vult een bestaande `.env` aan met wat ontbreekt), start de infra, migreert, laadt synthetische demomeldingen
   (`DEMO-*`, zonder persoonsgegevens) en geeft het standaardteam, waar portaalmeldingen terechtkomen, per gemeente een
-  teamleider en een verdeelregel (Vlietdorp: Tara, op wijk; Heuvelstad: Hanna, op caseload met Iris), zet per start een vers secret voor de clients `werkplek` en
+  teamleider en een verdeelregel (Vlietdorp: Tara, op wijk, met Fatima en Daan als consulent; Heuvelstad: Hanna, op caseload
+  met Iris), zet de testmedewerkers met hun synthetische naam uit de realm in `medewerker` (ADR-0034), zet per start een vers secret voor de clients `werkplek` en
   `portaal` en een vers wachtwoord per testgebruiker in Keycloak (alleen in het geheugen en in de
   terminal), en start API, BFF en werkplek (5173), en de BFF van het portaal (3002) en het portaal
   (5174, ADR-0026), en de kennisgever (elke 10 seconden; de mail in Mailpit op `http://127.0.0.1:8025`,
@@ -179,7 +180,9 @@ TypeScript strict; geen `any` zonder reden in een commentaar.
 - `pnpm lint` / `pnpm typecheck` / `pnpm build`: lint (root, één config), typecheck en build
   van alle pakketten
 - `pnpm --filter @uitvoeringsplatform/api start`: API na `pnpm build`, op
-  `127.0.0.1:3000` (`HOST`, `PORT`); `GET /health` geeft 200 zonder token, elke andere route
+  `127.0.0.1:3000` (`HOST`, `PORT`); elke databaseverbinding krijgt `lock_timeout` (`DB_LOCK_TIMEOUT_MS`,
+  standaard 5000, ook voor `migreer`); wacht een verzoek te lang op een lock, dan 503 met `Retry-After: 2` en een
+  auditregel `<handeling> bezet` (ADR-0033, aanvulling 2026-11-14); `GET /health` geeft 200 zonder token, elke andere route
   vereist een token uit de realm van een gemeente (ADR-0014); vereist de databasevariabelen,
   `KEYCLOAK_URL` en `API_AUDIENCE` in `.env`. Elk antwoord van API en BFF heeft `Cache-Control: no-store`,
   op één plek in `pasInstellingenToe` (VS1). nginx zet ook `no-store` op de HTML van werkplek en portaal (niet op
@@ -205,7 +208,8 @@ TypeScript strict; geen `any` zonder reden in een commentaar.
   inwoner: 403; `GET /teamwerkvoorraad` (teamleider, alleen de teams waarvan je teamleider bent,
   audit per melding; optioneel `?peildatum=JJJJ-MM-DD`, ADR-0020); `POST /meldingen/:id/herverdelen`
   (teamleider van het team, met `naar`, `reden`, `toelichting`; 404 of 422 met een auditregel, ook 422 als `naar` de huidige consulent is, R-010)
-  en `POST /teams/:team/overdragen` (`van`, `naar`, `reden`; zonder rol teamleider 403, 422 als `van` gelijk is aan `naar`, ADR-0027). Na
+  en `POST /teams/:team/overdragen` (`van`, `naar`, `reden`; zonder rol teamleider 403, 422 als `van` gelijk is aan `naar`, ADR-0027).
+  `GET /mijn-teams` (teamleider): de eigen teams met hun consulenten op naam, een auditregel per team (ADR-0034). Na
   `POST /portaal/meldingen` verdeelt de systeemactor met de verdeelregel van het team (R-009). Portaal (rol `inwoner`, BSN uit
   de claim `bsn` van de gesimuleerde DigiD, ADR-0025): `GET /portaal/mijn-gegevens` (eigen gegevens uit
   de gesimuleerde BRP, zonder BSN, met een auditregel; 404 als de BRP het BSN niet kent),

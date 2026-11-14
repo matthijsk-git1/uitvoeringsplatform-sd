@@ -2,7 +2,8 @@
   "extends": "../../tsconfig.base.json",
   // Het schermenboek leest voorbeelden uit apps/*/src/, en die zijn geschreven voor Vite: imports zonder extensie
   // en TypeScript die niet alleen te strippen is. Daarom resolutie als een bundler en geen erasableSyntaxOnly; Node
-  // laadt die bestanden met de haken van apps-laden.ts.
+  // laadt die bestanden met de haken van apps-laden.ts. erasableSyntaxOnly zou ook die bestanden toetsen (TypeScript
+  // toetst elk bestand in het programma); voor de eigen bestanden doet een lintregel het (eslint.config.mjs).
   "compilerOptions": {
     "module": "ESNext",
     "moduleResolution": "Bundler",

@@ -1,3 +1,4 @@
+import type { Page } from 'playwright';
 import { uniekId } from '../../drivers/context.ts';
 import { PEILDATUM, type Scherm, TESTGEBRUIKERS, url } from './scherm.ts';
 
@@ -5,6 +6,9 @@ import { PEILDATUM, type Scherm, TESTGEBRUIKERS, url } from './scherm.ts';
 // team, met een uniek ID per run; de teamleider ziet ook meldingen van eerdere runs en scenario's, dus de toestand
 // wacht op een melding van deze run, niet op "de enige" (LES-0011). Leeg en een fout toetsen de componenttests
 // (`apps/werkplek/src/TeamwerkvoorraadScherm.test.tsx`).
+// Toewijzen (T2): het formulier onder de regel, twee weigeringen van de API bij het veld (zonder reden, en "anders"
+// zonder toelichting; beslispunt D), en daarna toegewezen. Elke weigering schrijft een auditregel `herverdelen
+// geweigerd` op een melding van deze run; de toewijzing ook, en die blijft: de melding is van deze run (LES-0011).
 
 const TEAM_NOORD = 'Team Axe Noord';
 const TEAM_WEST = 'Team Axe West';
@@ -15,6 +19,17 @@ const BIJ_WEST = 'T-team-west';
 const teamleider = TESTGEBRUIKERS.teamleider;
 const consulent = TESTGEBRUIKERS.consulent;
 const beide = TESTGEBRUIKERS['consulent en teamleider'];
+
+/** Het formulier onder de regel van de melding die nog aan niemand is toegewezen. */
+const toewijzen = (pagina: Page) => pagina.getByRole('form', { name: `Melding ${uniekId(NIET_TOEGEWEZEN)} toewijzen` });
+
+/** Kiest de consulent op naam (de testgegevens geven elk teamlid zijn synthetische naam). */
+async function kiesConsulent(pagina: Page): Promise<void> {
+  const keuzelijst = toewijzen(pagina).getByRole('combobox', { name: 'Consulent' });
+  const naam = (await keuzelijst.getByRole('option').allTextContents()).find((o) => o.startsWith(consulent.naam));
+  if (!naam) throw new Error(`${consulent.naam} staat niet in de keuzelijst`);
+  await keuzelijst.selectOption({ label: naam });
+}
 
 export const scherm: Scherm = {
   wie: 'teamleider',
@@ -38,6 +53,44 @@ export const scherm: Scherm = {
         await tabel.getByRole('cell', { name: uniekId(TOEGEWEZEN), exact: true }).waitFor();
         await tabel.getByRole('cell', { name: uniekId(NIET_TOEGEWEZEN), exact: true }).waitFor();
         await pagina.getByText('Doel: termijnen bewaken.', { exact: true }).waitFor();
+      },
+    },
+    {
+      naam: 'toewijzen: het formulier onder de regel',
+      async zet(pagina) {
+        await pagina
+          .getByRole('button', { name: `Toewijzen melding ${uniekId(NIET_TOEGEWEZEN)}`, exact: true })
+          .click();
+        await toewijzen(pagina).getByRole('combobox', { name: 'Consulent' }).waitFor();
+      },
+    },
+    {
+      naam: 'toewijzen: zonder reden, de fout van de API bij het veld',
+      async zet(pagina) {
+        await kiesConsulent(pagina);
+        await toewijzen(pagina).getByRole('button', { name: 'Bevestigen' }).click();
+        await toewijzen(pagina).getByText('Kies een reden.', { exact: true }).waitFor();
+      },
+    },
+    {
+      naam: 'toewijzen: "anders" zonder toelichting, de fout bij de toelichting',
+      async zet(pagina) {
+        await toewijzen(pagina).getByRole('combobox', { name: 'Reden' }).selectOption({ label: 'Anders' });
+        await toewijzen(pagina).getByRole('button', { name: 'Bevestigen' }).click();
+        await toewijzen(pagina).getByText('Bij de reden Anders is een toelichting nodig.', { exact: true }).waitFor();
+      },
+    },
+    {
+      naam: 'toewijzen: toegewezen, de lijst opnieuw en naar wie',
+      async zet(pagina) {
+        await toewijzen(pagina)
+          .getByRole('textbox', { name: 'Toelichting' })
+          .fill('Synthetisch: toegewezen voor de toegankelijkheidscheck.');
+        await toewijzen(pagina).getByRole('button', { name: 'Bevestigen' }).click();
+        await pagina
+          .getByRole('status')
+          .getByText(`Melding ${uniekId(NIET_TOEGEWEZEN)} is toegewezen aan ${consulent.naam}`)
+          .waitFor();
       },
     },
     {

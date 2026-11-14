@@ -1,6 +1,6 @@
 # Dreigingsmodel: werkvoorraad, melding, oppakken en teamwerkvoorraad
 
-Stand 2026-10-17, na ADR-0020; M1, M2 en M4 daarna uitgevoerd; M3 en M5 (deels) op 2026-10-18 in het cluster (ADR-0021); I8 en M5 bijgewerkt op 2026-11-12 (ADR-0021, aanvulling 2026-11-12). Kort dreigingsmodel voor de eerste functionele route, zoals het
+Stand 2026-10-17, na ADR-0020; M1, M2 en M4 daarna uitgevoerd; M3 en M5 (deels) op 2026-10-18 in het cluster (ADR-0021); I8 en M5 bijgewerkt op 2026-11-12 (ADR-0021, aanvulling 2026-11-12); R4 en M8 aangevuld op 2026-11-14 (T2, herverdelen). Kort dreigingsmodel voor de eerste functionele route, zoals het
 PoC-plan voor week 3 vraagt. Methode: STRIDE per vertrouwensgrens, op wat er nu in de code
 staat. Elke maatregel verwijst naar code, test of ADR; elke open dreiging heeft een actie (M1
 t/m M7).
@@ -74,7 +74,7 @@ flowchart LR
 | R1 | Een medewerker ontkent dat hij een melding zag | Auditregel per getoonde melding, in de lijst en bij inzien, met actor (`sub`), doel en tijdstip uit de database (ADR-0015, ADR-0020); de raadpleging faalt als de auditregel niet geschreven kan worden | [F] gedekt |
 | R2 | Een geweigerde poging blijft onzichtbaar | Elke weigering op een melding geeft een auditregel, ook bij een verkeerde rol of een andere gemeente, in de eigen gemeente (ADR-0020; integratietests) | [F] gedekt |
 | R3 | Niemand merkt een reeks geweigerde pogingen op | De auditregels staan er, maar niemand kijkt ernaar; er is geen logging of melding | [P] na de PoC: signaal bij veel `geweigerd` per medewerker (M7) |
-| R4 | Een auditregel `raadplegen` van een teamleider lijkt een gerichte handeling, maar komt van het binnenkomen in de werkplek | Sinds T1 (2026-11-14) is de teamwerkvoorraad het startscherm van een teamleider zonder rol consulent (keuze 5). De BFF stuurt na het inloggen altijd naar `/` (`apps/bff/src/auth/auth.controller.ts`). Bij elke inlog en elk bezoek aan `/` of `/team` raadpleegt die teamleider dus de hele lijst van de eigen teams, met een auditregel per melding, doel `termijnen bewaken` (ADR-0020, gevolgen). Een regel van het binnenkomen is in de audit niet te onderscheiden van een regel van het bewust openen van de lijst. In de browserrun staat zo'n regel bijvoorbeeld vlak vóór een `raadplegen geweigerd` op dezelfde melding | [A] bedoeld: de teamleider komt binnen op het werk van de eigen teams (keuze 5); [Q] moet de audit het binnenkomen onderscheiden van een raadpleging op verzoek, of begint het startscherm van een teamleider liever zonder melding te tonen (bijvoorbeeld met tellers, zie de [Q] in `lofi-walking-skeleton.md`)? |
+| R4 | Een auditregel `raadplegen` van een teamleider lijkt een gerichte handeling, maar komt van het binnenkomen in de werkplek | Sinds T1 (2026-11-14) is de teamwerkvoorraad het startscherm van een teamleider zonder rol consulent (keuze 5). De BFF stuurt na het inloggen altijd naar `/` (`apps/bff/src/auth/auth.controller.ts`). Bij elke inlog en elk bezoek aan `/` of `/team` raadpleegt die teamleider dus de hele lijst van de eigen teams, met een auditregel per melding, doel `termijnen bewaken` (ADR-0020, gevolgen). Een regel van het binnenkomen is in de audit niet te onderscheiden van een regel van het bewust openen van de lijst. In de browserrun staat zo'n regel bijvoorbeeld vlak vóór een `raadplegen geweigerd` op dezelfde melding. Sinds T2 (2026-11-14) vraagt hetzelfde scherm bij elk bezoek ook `GET /mijn-teams`, voor de namen in de kolom Toegewezen en de keuzelijst bij herverdelen: bij het binnenkomen komt er dus ook per eigen team een auditregel `raadplegen` met doel `werk verdelen` (objecttype `team`, ADR-0034), ook als de teamleider niets herverdeelt. Na elk herverdelen haalt het scherm de lijst opnieuw op: nog eens een regel per melding (`TeamwerkvoorraadScherm.tsx`) | [A] bedoeld: de teamleider komt binnen op het werk van de eigen teams (keuze 5); [Q] moet de audit het binnenkomen onderscheiden van een raadpleging op verzoek, of begint het startscherm van een teamleider liever zonder melding te tonen (bijvoorbeeld met tellers, zie de [Q] in `lofi-walking-skeleton.md`)? |
 
 ### I: lekken van gegevens
 
@@ -117,14 +117,15 @@ flowchart LR
 | M5 | TLS naar de database: gedaan 2026-10-18 (I8). TLS naar de objectopslag (DOC3, ADR-0030) en naar Mailpit (KG4, ADR-0031): gedaan. Nog niet: van nginx in werkplek en portaal naar de eigen BFF, en van de BFF naar de API; binnen één lokaal cluster met NetworkPolicies [A] voldoende [P] | Bij een gedeeld cluster |
 | M6 | Integriteit van de audittrail tegen de beheerrol (bijvoorbeeld een hashketen of export naar een aparte opslag) [Q]. Herstel wist de audit niet meer (2026-10-19, T3) | Na de PoC |
 | M7 | Signaal bij afwijkend gedrag in de audittrail, zoals veel geweigerde pogingen [P] | Na de PoC |
-| M8 | Besluit over R4: binnenkomen en raadplegen op verzoek onderscheiden in de audit, of een startscherm voor de teamleider zonder meldingen [Q] | Bij het plan voor T2 en T3 |
+| M8 | Besluit over R4: binnenkomen en raadplegen op verzoek onderscheiden in de audit, of een startscherm voor de teamleider zonder meldingen [Q]. Wat T2 (2026-11-14) eraan verandert, zonder het te beslissen: bij het binnenkomen komen er nu twee soorten regels, per melding met doel `termijnen bewaken` en per team met doel `werk verdelen`; en na elk herverdelen nog eens een regel per melding. Hoe meer teams en meldingen, hoe meer regels per inlog (D2). Mogelijke richtingen, elk een besluit voor de eigenaar: de namen pas ophalen als de teamleider een formulier opent (dan toont de kolom Toegewezen alleen "toegewezen", zoals in T1, en vervalt beslispunt C); of het startscherm zonder meldingen (tellers, de [Q] in de lo-fi); of het binnenkomen als eigen handeling in de audit | Besluit eigenaar; niet beslist in T2 |
 
 ## Buiten dit model
 
-- Herverdelen en overdragen hebben nog geen scherm in de werkplek (T2, T3); ze zijn alleen via de API
-  bereikbaar. De teamwerkvoorraad heeft sinds T1 (2026-11-14) wel een scherm. Dat vraagt alleen
-  `GET /teamwerkvoorraad`, met dezelfde autorisatie en audit als via de API [F]; wat dat voor de audit betekent,
-  staat bij R4.
+- Overdragen heeft nog geen scherm in de werkplek (T3); het is alleen via de API bereikbaar. De teamwerkvoorraad
+  heeft sinds T1 (2026-11-14) een scherm, en sinds T2 herverdeelt de teamleider daar. Het scherm vraagt
+  `GET /teamwerkvoorraad` en `GET /mijn-teams`, en herverdelen is `POST /meldingen/:id/herverdelen`, met dezelfde
+  autorisatie en audit als via de API [F]; wat dat voor de audit betekent, staat bij R4. Het scherm zelf staat in
+  `verdelen.md` (S5, R4, T6, I9).
 - Keycloak zelf, de hosting en het cluster. Het lokale cluster is in week 4 gebouwd (ADR-0021,
   ADR-0022, ADR-0023), maar nog niet met STRIDE doorgelopen: onder meer de registry zonder TLS,
   de CA's (cluster, Fulcio, TSA) per cluster in een tijdelijke map, Fulcio en de TSA over http op

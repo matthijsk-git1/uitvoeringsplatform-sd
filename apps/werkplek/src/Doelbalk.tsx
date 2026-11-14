@@ -43,11 +43,18 @@ export const DOELEN = {
   // De teamwerkvoorraad, `GET /teamwerkvoorraad`: `termijnen bewaken` (teamwerkvoorraad-bekijken.ts, nagekeken op
   // 2026-11-14). De omschrijving en de grondslag volgen dat doel in doel.ts: bewaken dat de wettelijke termijnen
   // worden gehaald, zonder de inhoud; B-001, art. 2.3.2 lid 1 en art. 2.3.5 lid 2. Zonder inhoud: T4.
+  // Sinds T2 (2026-11-14) vraagt het scherm ook `GET /mijn-teams` voor de namen en herverdeelt het
+  // (`POST /meldingen/:id/herverdelen`): beide met het doel `werk verdelen` (mijn-teams-bekijken.ts,
+  // melding-herverdelen.ts). [A] Een scherm met twee doelen, zonder het doel als veld in de API: de tweede staat in
+  // de zin over de audit, als vaste tekst.
   teamwerkvoorraad: {
     code: 'termijnen bewaken',
     uitleg:
-      'Je ziet van de meldingen van jouw teams de termijn, de status en of ze zijn toegewezen, niet de inhoud ' +
+      'Je ziet van de meldingen van jouw teams de termijn, de status en aan wie ze zijn toegewezen, niet de inhoud ' +
       '(Wmo 2015, art. 2.3.2 lid 1 en art. 2.3.5 lid 2).',
+    audit:
+      'Deze raadpleging komt met dit doel in de audittrail. De namen van de consulenten van jouw teams komen er per ' +
+      'team in met het doel werk verdelen, en elke toewijzing en herverdeling ook.',
   },
   // Het verslag: zonder verslag schrijft openen geen auditregel, want er zijn geen persoonsgegevens; een weigering,
   // elke keer opslaan en elke poging om te delen wel (R-012, R-014; verslag-opstellen.ts, verslag-verstrekken.ts).

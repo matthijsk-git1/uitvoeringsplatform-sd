@@ -1,0 +1,66 @@
+import type { MijnTeams } from './bff/mijn-teams';
+
+// De namen bij de interne ID's van de teamwerkvoorraad (beslispunt C in plan-werkplek-herverdelen-en-overdragen.md;
+// ADR-0034): de teamnaam en de weergavenaam van een consulent, uit `GET /api/mijn-teams`. Geen extra veld in de
+// teamwerkvoorraad. Is een naam onbekend, dan zegt het scherm dat; het interne ID van een medewerker komt nooit in
+// beeld (T2, "nooit de gebruikersnaam").
+
+/** Een keuze in de keuzelijst: het interne ID als waarde, en een naam die in beeld staat. */
+export interface Keuze {
+  id: string;
+  label: string;
+}
+
+export interface Teamnamen {
+  /** De naam van het team, of undefined als het niet bij de eigen teams staat. */
+  team(id: string): string | undefined;
+  /**
+   * Aan wie een melding is toegewezen, in woorden: de naam, of wat er bekend is. `null` is aan niemand.
+   */
+  toegewezen(consulent: string | null): string;
+  /** De naam van een consulent, of een omschrijving zonder ID: voor "nu bij" en na het herverdelen. */
+  consulent(id: string): string;
+  /** De consulenten van een team voor de keuzelijst, in de volgorde van de API; wie de melding nu heeft, met een opmerking. */
+  keuzes(team: string, huidig: string | null): Keuze[];
+}
+
+const ONBEKEND = 'Naam onbekend';
+
+/** De namen uit de eigen teams. Een consulent in meer teams heeft overal dezelfde naam: die volgt uit zijn ID. */
+export function teamnamen(mijnTeams: MijnTeams): Teamnamen {
+  const namen = new Map<string, string | null>();
+  for (const team of mijnTeams.teams) for (const c of team.consulenten) namen.set(c.id, c.naam);
+
+  return {
+    team: (id) => mijnTeams.teams.find((t) => t.id === id)?.naam,
+    toegewezen(consulent) {
+      if (consulent === null) return 'niet toegewezen';
+      if (!namen.has(consulent)) return 'toegewezen, niet aan een consulent van jouw teams';
+      return namen.get(consulent) ?? 'toegewezen, naam onbekend';
+    },
+    consulent(id) {
+      if (!namen.has(id)) return 'een consulent buiten jouw teams';
+      return namen.get(id) ?? 'een consulent zonder bekende naam';
+    },
+    keuzes(team, huidig) {
+      const consulenten = mijnTeams.teams.find((t) => t.id === team)?.consulenten ?? [];
+      const basis = consulenten.map((c) => c.naam ?? ONBEKEND);
+      // [A] Twee consulenten met dezelfde naam (of zonder naam) zijn alleen aan het ID te onderscheiden, en dat komt
+      // niet in beeld (dreigingsmodel `verdelen.md`, T5). De keuzelijst zegt dan dat er meer zijn, op volgorde.
+      return consulenten.map((c, i) => {
+        const naam = basis[i] ?? ONBEKEND;
+        const zelfde = basis.filter((b) => b === naam).length;
+        const nummer = basis.slice(0, i + 1).filter((b) => b === naam).length;
+        const telling =
+          zelfde > 1 ? ` (${nummer} van ${zelfde} ${c.naam === null ? 'zonder naam' : 'met deze naam'})` : '';
+        const nu = c.id === huidig ? ' (heeft deze melding nu)' : '';
+        return { id: c.id, label: `${naam}${telling}${nu}` };
+      });
+    },
+  };
+}
+
+/** Zonder de eigen teams (die konden niet worden opgehaald): alleen toegewezen of niet, zoals in T1. */
+export const zonderNamen: Pick<Teamnamen, 'toegewezen'> = {
+  toegewezen: (consulent) => (consulent === null ? 'niet toegewezen' : 'toegewezen'),
+};

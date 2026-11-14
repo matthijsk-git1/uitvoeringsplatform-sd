@@ -178,9 +178,33 @@ in de cloudomgeving; een volledige run hoort daar ook, anders wisselt een scherm
 
 ### Teamwerkvoorraad
 
-#### Startscherm van een teamleider: vier meldingen van twee teams, twee toegewezen en twee niet
+#### Startscherm van een teamleider: vier meldingen van twee teams, twee toegewezen en twee niet, met de namen uit de eigen teams en per regel toewijzen of herverdelen
 
-![Teamwerkvoorraad, Startscherm van een teamleider: vier meldingen van twee teams, twee toegewezen en twee niet](werkplek/teamwerkvoorraad--vol.png)
+![Teamwerkvoorraad, Startscherm van een teamleider: vier meldingen van twee teams, twee toegewezen en twee niet, met de namen uit de eigen teams en per regel toewijzen of herverdelen](werkplek/teamwerkvoorraad--vol.png)
+
+#### Herverdelen: onder de regel de consulenten van het team van die melding op naam, de reden en de toelichting
+
+![Teamwerkvoorraad, Herverdelen: onder de regel de consulenten van het team van die melding op naam, de reden en de toelichting](werkplek/teamwerkvoorraad--herverdelen-formulier.png)
+
+#### Bevestigd zonder reden: het scherm toetst niets zelf, de API weigert (422) en dat staat bij het veld
+
+![Teamwerkvoorraad, Bevestigd zonder reden: het scherm toetst niets zelf, de API weigert (422) en dat staat bij het veld](werkplek/teamwerkvoorraad--herverdelen-zonder-reden.png)
+
+#### De reden Anders zonder toelichting: de fout van de API bij de toelichting
+
+![Teamwerkvoorraad, De reden Anders zonder toelichting: de fout van de API bij de toelichting](werkplek/teamwerkvoorraad--herverdelen-anders-zonder-toelichting.png)
+
+#### Herverdeeld: de lijst opnieuw opgehaald, en het scherm zegt naar wie de melding ging
+
+![Teamwerkvoorraad, Herverdeeld: de lijst opnieuw opgehaald, en het scherm zegt naar wie de melding ging](werkplek/teamwerkvoorraad--herverdeeld.png)
+
+#### Geweigerd op toegang (404): de melding ligt niet meer bij jouw team, of de consulent niet
+
+![Teamwerkvoorraad, Geweigerd op toegang (404): de melding ligt niet meer bij jouw team, of de consulent niet](werkplek/teamwerkvoorraad--herverdelen-geweigerd.png)
+
+#### De eigen teams zijn niet op te halen: de lijst zonder namen, en zonder toewijzen of herverdelen
+
+![Teamwerkvoorraad, De eigen teams zijn niet op te halen: de lijst zonder namen, en zonder toewijzen of herverdelen](werkplek/teamwerkvoorraad--teams-niet-opgehaald.png)
 
 #### Geen meldingen bij jouw teams, of geen team (T6)
 

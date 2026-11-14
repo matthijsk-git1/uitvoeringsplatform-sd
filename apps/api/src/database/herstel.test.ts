@@ -4,8 +4,8 @@ import {
   HerstelGeweigerd,
   maakSqlKlaar,
   MigratieMislukt,
+  platteGroepering,
   verschilInSchema,
-  zonderHaakjes,
 } from './herstel.js';
 
 // Synthetische SQL, zoals pg_restore -f hem schrijft (ADR-0021, aanvulling 2026-11-14).
@@ -36,11 +36,43 @@ describe('maakSqlKlaar', () => {
   });
 });
 
-describe('zonderHaakjes en verschilInSchema', () => {
+describe('platteGroepering en verschilInSchema', () => {
   it('ziet een check uit een migratie en dezelfde check na een herstel als gelijk', () => {
     const uitMigratie = 'constraint k k_geldig CHECK (((a >= 3) AND (a <= 254)) AND (b ~~ x))';
     const naHerstel = 'constraint k k_geldig CHECK ((a >= 3) AND (a <= 254) AND (b ~~ x))';
-    expect(zonderHaakjes(uitMigratie)).toBe(zonderHaakjes(naHerstel));
+    expect(platteGroepering(uitMigratie)).toBe(platteGroepering(naHerstel));
+  });
+
+  it('slaat geneste AND met dezelfde operator plat', () => {
+    expect(platteGroepering('((a AND b) AND c)')).toBe('(a AND b AND c)');
+    expect(platteGroepering('((a AND b) AND c)')).toBe(platteGroepering('(a AND b AND c)'));
+    expect(platteGroepering('(((a OR b) OR c) OR d)')).toBe('(a OR b OR c OR d)');
+  });
+
+  it('ziet een andere groepering van AND en OR als verschil', () => {
+    expect(platteGroepering('((a OR b) AND c)')).not.toBe(platteGroepering('(a OR (b AND c))'));
+    expect(platteGroepering('((a OR b) AND c)')).toBe('((a OR b) AND c)');
+    expect(platteGroepering('CHECK ((a OR b) AND c)')).not.toBe(platteGroepering('CHECK (a OR (b AND c))'));
+  });
+
+  it('ziet een andere varchar(n) als verschil', () => {
+    const kort = 'kolom persoon 0002 adres character varying(254) false  n ';
+    const lang = 'kolom persoon 0002 adres character varying(255) false  n ';
+    expect(platteGroepering(kort)).toBe(kort);
+    expect(platteGroepering(kort)).not.toBe(platteGroepering(lang));
+  });
+
+  it('laat tekst tussen quotes ongemoeid, ook met haakjes en AND', () => {
+    const regel = "constraint k k_tekst CHECK (((t <> '((x AND y) AND z)'::text) AND (u <> 'a)')) AND (\"k(\" <> ''))";
+    expect(platteGroepering(regel)).toBe(
+      "constraint k k_tekst CHECK ((t <> '((x AND y) AND z)'::text) AND (u <> 'a)') AND (\"k(\" <> ''))",
+    );
+    expect(platteGroepering("d DEFAULT '(a)'::text")).toBe("d DEFAULT '(a)'::text");
+  });
+
+  it('laat een regel met haakjes die niet kloppen letterlijk staan', () => {
+    expect(platteGroepering('((a AND b) AND c')).toBe('((a AND b) AND c');
+    expect(platteGroepering("x 'open")).toBe("x 'open");
   });
 
   it('noemt wat weg is en wat erbij is, hoogstens drie, ingekort', () => {

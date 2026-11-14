@@ -133,19 +133,125 @@ const SCHEMA = sql<{ regel: string }>`
   )
   select regel from regels order by regel`;
 
-/**
- * Een regel van het schema zonder haakjes. Postgres schrijft `a and b and c` uit een migratie soms als
- * `((a AND b) AND c)`, en na een back-up en herstel als `(a AND b AND c)`. Dat is dezelfde check. Zonder haakjes
- * zijn ze gelijk. Een verschil alleen in de groepering zien we zo niet; namen, typen, kolommen en operatoren wel.
- */
-export function zonderHaakjes(regel: string): string {
-  return regel.replace(/[()]/g, '');
+// Een stuk van een regel: tekst, iets letterlijks (tussen quotes), AND of OR, of een groep tussen haakjes.
+type Stuk =
+  | { soort: 'tekst'; tekst: string }
+  | { soort: 'letterlijk'; tekst: string }
+  | { soort: 'operator'; tekst: 'AND' | 'OR' }
+  | { soort: 'groep'; stukken: Stuk[] };
+
+// Het einde van iets tussen quotes vanaf positie i (de quote zelf), of -1 als het niet sluit. Een dubbele quote
+// binnen de quotes telt als één teken. Na E' is een backslash een escape. $tag$ ... $tag$ is een dollar-quote.
+function eindVanLetterlijk(regel: string, i: number): number {
+  const teken = regel[i];
+  if (teken === '$') {
+    const tag = /^\$[A-Za-z_0-9]*\$/.exec(regel.slice(i))?.[0];
+    if (tag === undefined) return -1;
+    const slot = regel.indexOf(tag, i + tag.length);
+    return slot === -1 ? -1 : slot + tag.length - 1;
+  }
+  const escape = teken === "'" && /[Ee]/.test(regel[i - 1] ?? '') && !/[A-Za-z0-9_]/.test(regel[i - 2] ?? '');
+  for (let j = i + 1; j < regel.length; j++) {
+    if (escape && regel[j] === '\\') j++;
+    else if (regel[j] === teken) {
+      if (regel[j + 1] !== teken) return j;
+      j++;
+    }
+  }
+  return -1;
 }
 
-/** Het schema als regels, zonder haakjes en gesorteerd. Alleen namen en definities, geen gegevens. */
+// Splitst tekst buiten quotes op AND en OR als los woord.
+function metOperatoren(tekst: string): Stuk[] {
+  const stukken: Stuk[] = [];
+  let vanaf = 0;
+  for (const m of tekst.matchAll(/\b(AND|OR)\b/g)) {
+    if (m.index > vanaf) stukken.push({ soort: 'tekst', tekst: tekst.slice(vanaf, m.index) });
+    stukken.push({ soort: 'operator', tekst: m[1] as 'AND' | 'OR' });
+    vanaf = m.index + m[0].length;
+  }
+  if (vanaf < tekst.length) stukken.push({ soort: 'tekst', tekst: tekst.slice(vanaf) });
+  return stukken;
+}
+
+// De regel als boom van groepen; null als haakjes of quotes niet sluiten.
+function ontleed(regel: string): Stuk[] | null {
+  const stapel: Stuk[][] = [[]];
+  let tekst = '';
+  const bovenste = (): Stuk[] => stapel[stapel.length - 1] ?? [];
+  const tekstKlaar = (): void => {
+    if (tekst !== '') bovenste().push(...metOperatoren(tekst));
+    tekst = '';
+  };
+  for (let i = 0; i < regel.length; i++) {
+    const teken = regel[i] ?? '';
+    if (teken === "'" || teken === '"' || (teken === '$' && /^\$[A-Za-z_0-9]*\$/.test(regel.slice(i)))) {
+      const eind = eindVanLetterlijk(regel, i);
+      if (eind === -1) return null;
+      tekstKlaar();
+      bovenste().push({ soort: 'letterlijk', tekst: regel.slice(i, eind + 1) });
+      i = eind;
+    } else if (teken === '(') {
+      tekstKlaar();
+      stapel.push([]);
+    } else if (teken === ')') {
+      tekstKlaar();
+      const groep = stapel.pop();
+      if (groep === undefined || stapel.length === 0) return null;
+      bovenste().push({ soort: 'groep', stukken: groep });
+    } else tekst += teken;
+  }
+  tekstKlaar();
+  return stapel.length === 1 ? bovenste() : null;
+}
+
+// De operator van een groep als die er maar één heeft (bijvoorbeeld alleen AND), anders null.
+function enigeOperator(stukken: Stuk[]): 'AND' | 'OR' | null {
+  const operatoren = new Set(stukken.flatMap((s) => (s.soort === 'operator' ? [s.tekst] : [])));
+  return operatoren.size === 1 ? ([...operatoren][0] ?? null) : null;
+}
+
+// Van binnen naar buiten: een deel van een groep met alleen operator X, dat zelf een groep is met alleen X, verliest
+// zijn haakjes. Een deel is wat tussen twee operatoren staat; alleen witruimte eromheen mag.
+function plat(stukken: Stuk[], inGroep: boolean): Stuk[] {
+  const binnen = stukken.map((s) =>
+    s.soort === 'groep' ? { soort: 'groep' as const, stukken: plat(s.stukken, true) } : s,
+  );
+  const operator = inGroep ? enigeOperator(binnen) : null;
+  if (operator === null) return binnen;
+  const delen: Stuk[][] = [[]];
+  for (const s of binnen) {
+    if (s.soort === 'operator') delen.push([s], []);
+    else delen[delen.length - 1]?.push(s);
+  }
+  return delen.flatMap((deel) => {
+    const kern = deel.filter((s) => !(s.soort === 'tekst' && s.tekst.trim() === ''));
+    const enige = kern.length === 1 ? kern[0] : undefined;
+    if (enige?.soort !== 'groep' || enigeOperator(enige.stukken) !== operator) return deel;
+    return deel.flatMap((s) => (s === enige ? enige.stukken : [s]));
+  });
+}
+
+function alsTekst(stukken: Stuk[]): string {
+  return stukken.map((s) => (s.soort === 'groep' ? `(${alsTekst(s.stukken)})` : s.tekst)).join('');
+}
+
+/**
+ * Een regel van het schema met geneste AND (of OR) platgeslagen. Postgres schrijft `a and b and c` uit een migratie
+ * soms als `((a AND b) AND c)`, en na een back-up en herstel als `(a AND b AND c)`. Dat is dezelfde check. Alleen
+ * haakjes om een deel met dezelfde operator als de groep eromheen vallen weg; de rest blijft letterlijk. Zo blijft
+ * `((a OR b) AND c)` anders dan `(a OR (b AND c))`, en `varchar(254)` anders dan `varchar(255)`. Tekst tussen quotes
+ * telt niet mee. Kloppen de haakjes of quotes niet, dan blijft de regel zoals hij is.
+ */
+export function platteGroepering(regel: string): string {
+  const stukken = ontleed(regel);
+  return stukken === null ? regel : alsTekst(plat(stukken, false));
+}
+
+/** Het schema als regels, met geneste AND en OR platgeslagen, en gesorteerd. Alleen namen en definities, geen gegevens. */
 async function schema(trx: Transaction<unknown>): Promise<string[]> {
   const { rows } = await SCHEMA.execute(trx);
-  return rows.map((r) => zonderHaakjes(r.regel)).sort();
+  return rows.map((r) => platteGroepering(r.regel)).sort();
 }
 
 /** De eerste regels die maar in één van de twee standen staan, ingekort; voor de melding als het schema afwijkt. */

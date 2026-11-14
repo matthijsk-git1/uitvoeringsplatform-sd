@@ -96,9 +96,13 @@ proef_back_up() { # bestand
 proef_herstel() { # bestand
   pg pg_restore -f - <"$1" | node apps/api/dist/database/herstel-cli.js "$proef_gemeente" "$(basename "$1")" 2>&1
 }
-# Het schema zoals pg_dump het ziet, zonder de regels \restrict en \unrestrict (die verschillen per run) en
-# zonder haakjes: na een herstel schrijft postgres `((a AND b) AND c)` als `(a AND b AND c)`, net als in
-# zonderHaakjes in herstel.ts.
+# Het schema zoals pg_dump het ziet, zonder de regels \restrict en \unrestrict (die verschillen per run). Per regel
+# met platteGroepering uit herstel.ts: na een herstel schrijft postgres `((a AND b) AND c)` als `(a AND b AND c)`.
 proef_schema() {
-  pg pg_dump -s -d "gemeente_$proef_gemeente" | grep -Ev '^\\(un)?restrict ' | tr -d '()' | sha256sum | cut -d' ' -f1
+  pg pg_dump -s -d "gemeente_$proef_gemeente" | grep -Ev '^\\(un)?restrict ' | node --input-type=module -e "
+    const { platteGroepering } = await import(process.argv[1]);
+    const delen = [];
+    for await (const d of process.stdin) delen.push(d);
+    process.stdout.write(Buffer.concat(delen).toString('utf8').split('\\n').map(platteGroepering).join('\\n'));" \
+    "$PWD/apps/api/dist/database/herstel.js" | sha256sum | cut -d' ' -f1
 }

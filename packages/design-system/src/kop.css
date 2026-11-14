@@ -1,7 +1,6 @@
 /* Kop (Kop.tsx). Even breed als `main` in het thema, zodat kop en scherm op één lijn staan. */
 .uitvoeringsplatform-kop {
   border-block-end: 1px solid var(--uitvoeringsplatform-color-rand);
-  background-color: var(--uitvoeringsplatform-color-vlak);
 }
 
 .uitvoeringsplatform-kop__balk {

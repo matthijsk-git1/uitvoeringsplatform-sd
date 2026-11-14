@@ -155,6 +155,13 @@ TypeScript strict; geen `any` zonder reden in een commentaar.
 - `BROWSER_SPOREN=<map>` bij de specificaties via de browser, bij axe en bij `terug-na-uitloggen`: bij een fout een
   Playwright-trace (zip) en een schermafdruk per pagina in die map; in CI een artefact als de job
   `omgeving` of `cluster` faalt
+- `pnpm schermenboek`: bouwt werkplek en portaal, start ze in `vite preview` op een vrije poort (naast `pnpm lokaal`)
+  met een nagebootste BFF (`page.route`) en legt elk scherm in elke toestand vast in `docs/ontwerp/schermen/`
+  (`<app>/<scherm>--<toestand>[--<formaat>].png`, met een gegenereerde `README.md`; wat er niet meer is, gaat weg).
+  Per scherm een bestand in `tests/schermenboek/<app>/`; de werkplek leest de voorbeelden van de componenttests.
+  Faalt op een schending van de CSP, een verzoek zonder nagebootst antwoord of negen cijfers op het scherm. Geen
+  database, Keycloak of Docker; niet in de pipeline en geen vergelijking op pixels. `SCHERMENBOEK_CHROMIUM=<pad>`
+  voor een andere Chromium dan die van Playwright
 - `tests/scenarios.ts`: elk scenario uit `tests/specificaties/` staat erin, uitgevoerd of
   uitgesteld met reden; `pnpm controle` bewaakt dat. `ALLEEN_VIA_DE_API` noemt uitgevoerde
   scenario's die de browserrun overslaat, elk met reden (ADR-0006)

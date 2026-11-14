@@ -1,0 +1,28 @@
+import { type Scherm, ok } from '../scherm.ts';
+import { ingediend, inwoner, sam } from './voorbeelden.ts';
+
+// De ontvangstbevestiging na het melden (R-008): de inwoner doorloopt de drie stappen en verstuurt.
+export const scherm: Scherm = {
+  titel: 'Ontvangstbevestiging',
+  wie: inwoner,
+  toestanden: [
+    {
+      naam: 'ontvangen',
+      beschrijving: 'Na het versturen van een melding',
+      adres: '/melden',
+      bff: {
+        'GET /api/portaal/mijn-gegevens': ok(sam),
+        'POST /api/portaal/meldingen': { status: 201, lichaam: ingediend },
+      },
+      async handeling(pagina) {
+        await pagina.getByRole('button', { name: 'Volgende stap' }).click();
+        await pagina
+          .getByRole('textbox', { name: 'Waar heeft u hulp bij nodig?' })
+          .fill('Synthetisch: hulp bij het huishouden');
+        await pagina.getByRole('button', { name: 'Volgende stap' }).click();
+        await pagina.getByRole('button', { name: 'Melding versturen' }).click();
+      },
+      klaar: (pagina) => pagina.getByRole('heading', { name: 'Uw melding is ontvangen' }),
+    },
+  ],
+};

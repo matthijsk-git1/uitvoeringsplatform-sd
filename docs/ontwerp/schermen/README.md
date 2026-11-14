@@ -1,0 +1,192 @@
+# Schermen
+
+Gemaakt door `pnpm schermenboek` (`tests/schermenboek/`); niet met de hand aanpassen. Elk scherm in elke
+toestand, met een nagebootste BFF en alleen synthetische gegevens. De werkplek op laptopformaat (1280 breed,
+peildatum 2026-11-16), het portaal op een telefoon (390 breed) en een laptop (1280 breed). Een nieuw scherm
+is een nieuw bestand in `tests/schermenboek/<app>/`; een nieuwe toestand een regel in dat bestand.
+
+## Werkplek
+
+### Startscherm
+
+#### Uitgelogd: kies je gemeente
+
+![Startscherm, Uitgelogd: kies je gemeente](werkplek/startscherm--uitgelogd.png)
+
+#### Na een mislukte inlog
+
+![Startscherm, Na een mislukte inlog](werkplek/startscherm--inloggen-mislukt.png)
+
+#### Na een inlog met een account dat geen medewerker is
+
+![Startscherm, Na een inlog met een account dat geen medewerker is](werkplek/startscherm--inloggen-geweigerd.png)
+
+### Werkvoorraad
+
+#### Vier meldingen, elk met een andere termijnstatus
+
+![Werkvoorraad, Vier meldingen, elk met een andere termijnstatus](werkplek/werkvoorraad--vol.png)
+
+#### Niets aan jou toegewezen
+
+![Werkvoorraad, Niets aan jou toegewezen](werkplek/werkvoorraad--leeg.png)
+
+### Zaak
+
+#### In behandeling, met hulpvraag, taken en een uitgevoerd onderzoek
+
+![Zaak, In behandeling, met hulpvraag, taken en een uitgevoerd onderzoek](werkplek/zaak--hulpvraag-taken-onderzoek-uitgevoerd.png)
+
+#### Een nieuwe melding, met de knop Oppakken
+
+![Zaak, Een nieuwe melding, met de knop Oppakken](werkplek/zaak--nieuw.png)
+
+#### Na het oppakken: in behandeling, met een bevestiging
+
+![Zaak, Na het oppakken: in behandeling, met een bevestiging](werkplek/zaak--opgepakt.png)
+
+#### Zonder hulpvraag, onderzoek of taken
+
+![Zaak, Zonder hulpvraag, onderzoek of taken](werkplek/zaak--zonder-hulpvraag.png)
+
+#### Het onderzoek is uitgevoerd na het einde van de termijn
+
+![Zaak, Het onderzoek is uitgevoerd na het einde van de termijn](werkplek/zaak--na-de-termijn.png)
+
+#### De einddatum is nog niet te bepalen
+
+![Zaak, De einddatum is nog niet te bepalen](werkplek/zaak--zonder-einddatum.png)
+
+#### Niet gevonden of niet aan jou toegewezen
+
+![Zaak, Niet gevonden of niet aan jou toegewezen](werkplek/zaak--niet-gevonden.png)
+
+### Teamleider en zonder rol
+
+#### Ingelogd als teamleider, zonder rol consulent
+
+![Teamleider en zonder rol, Ingelogd als teamleider, zonder rol consulent](werkplek/teamleider--nog-geen-scherm.png)
+
+#### Een teamleider opent een melding: de API geeft 404
+
+![Teamleider en zonder rol, Een teamleider opent een melding: de API geeft 404](werkplek/teamleider--zaak-niet-gevonden.png)
+
+#### Ingelogd zonder rol voor de werkplek
+
+![Teamleider en zonder rol, Ingelogd zonder rol voor de werkplek](werkplek/teamleider--zonder-rol.png)
+
+### Onbekend adres
+
+#### Pagina niet gevonden, met de kop
+
+![Onbekend adres, Pagina niet gevonden, met de kop](werkplek/onbekend-adres--pagina-niet-gevonden.png)
+
+## Portaal
+
+### Startscherm
+
+#### Uitgelogd: kies uw gemeente
+
+Telefoon:
+
+![Startscherm, Uitgelogd: kies uw gemeente (telefoon)](portaal/startscherm--uitgelogd--telefoon.png)
+
+Laptop:
+
+![Startscherm, Uitgelogd: kies uw gemeente (laptop)](portaal/startscherm--uitgelogd--laptop.png)
+
+### Mijn zaken
+
+#### Twee eigen meldingen
+
+Telefoon:
+
+![Mijn zaken, Twee eigen meldingen (telefoon)](portaal/mijn-zaken--twee-meldingen--telefoon.png)
+
+Laptop:
+
+![Mijn zaken, Twee eigen meldingen (laptop)](portaal/mijn-zaken--twee-meldingen--laptop.png)
+
+### Melden
+
+#### Stap 1: uw gegevens
+
+Telefoon:
+
+![Melden, Stap 1: uw gegevens (telefoon)](portaal/melden--stap-1--telefoon.png)
+
+Laptop:
+
+![Melden, Stap 1: uw gegevens (laptop)](portaal/melden--stap-1--laptop.png)
+
+### Ontvangstbevestiging
+
+#### Na het versturen van een melding
+
+Telefoon:
+
+![Ontvangstbevestiging, Na het versturen van een melding (telefoon)](portaal/ontvangstbevestiging--ontvangen--telefoon.png)
+
+Laptop:
+
+![Ontvangstbevestiging, Na het versturen van een melding (laptop)](portaal/ontvangstbevestiging--ontvangen--laptop.png)
+
+### Eén eigen melding
+
+#### Met een verstrekt verslag en een gedeeld document
+
+Telefoon:
+
+![Eén eigen melding, Met een verstrekt verslag en een gedeeld document (telefoon)](portaal/zaak--met-verslag-en-document--telefoon.png)
+
+Laptop:
+
+![Eén eigen melding, Met een verstrekt verslag en een gedeeld document (laptop)](portaal/zaak--met-verslag-en-document--laptop.png)
+
+### Verslag
+
+#### Het verstrekte verslag, met een correctieverzoek
+
+Telefoon:
+
+![Verslag, Het verstrekte verslag, met een correctieverzoek (telefoon)](portaal/verslag--verstrekt--telefoon.png)
+
+Laptop:
+
+![Verslag, Het verstrekte verslag, met een correctieverzoek (laptop)](portaal/verslag--verstrekt--laptop.png)
+
+### Correctieverzoek
+
+#### Niet overgenomen, met de uitleg van de consulent
+
+Telefoon:
+
+![Correctieverzoek, Niet overgenomen, met de uitleg van de consulent (telefoon)](portaal/correctie--niet-overgenomen--telefoon.png)
+
+Laptop:
+
+![Correctieverzoek, Niet overgenomen, met de uitleg van de consulent (laptop)](portaal/correctie--niet-overgenomen--laptop.png)
+
+### Berichten
+
+#### Eén bericht, met een e-mailadres voor de kennisgeving
+
+Telefoon:
+
+![Berichten, Eén bericht, met een e-mailadres voor de kennisgeving (telefoon)](portaal/berichten--een-bericht--telefoon.png)
+
+Laptop:
+
+![Berichten, Eén bericht, met een e-mailadres voor de kennisgeving (laptop)](portaal/berichten--een-bericht--laptop.png)
+
+### Bericht
+
+#### De ontvangstbevestiging als bericht
+
+Telefoon:
+
+![Bericht, De ontvangstbevestiging als bericht (telefoon)](portaal/bericht--ontvangstbevestiging--telefoon.png)
+
+Laptop:
+
+![Bericht, De ontvangstbevestiging als bericht (laptop)](portaal/bericht--ontvangstbevestiging--laptop.png)

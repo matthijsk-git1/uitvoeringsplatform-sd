@@ -5,6 +5,7 @@ import { gebruikNepBff, ok } from './test/nep-bff';
 import {
   legeWerkvoorraad,
   werkvoorraad,
+  werkvoorraadMetAlleTermijnstatussen,
   werkvoorraadMetEenMelding,
   werkvoorraadZonderEinddatum,
 } from './voorbeelden/werkvoorraad';
@@ -86,6 +87,17 @@ describe('werkvoorraad (ingelogd als consulent)', () => {
     fireEvent.click(await screen.findByRole('button', { name: 'Oppakken melding M-3' }));
 
     expect((await screen.findByRole('status')).textContent).toContain('Melding M-3 kan niet meer worden opgepakt');
+  });
+
+  it('elke termijnstatus in woorden, met de dagen erbij (R-002)', async () => {
+    bff.routes['GET /api/werkvoorraad'] = ok(werkvoorraadMetAlleTermijnstatussen);
+    render(<App />);
+
+    const tabel = await screen.findByRole('table', { name: /Werkvoorraad/ });
+    const rijen = within(tabel).getAllByRole('row').slice(1);
+    const termijnen = ['verstreken, 7 dagen geleden', 'vandaag', 'let op, nog 7 dagen', 'ruim, nog 28 dagen'];
+    expect(rijen).toHaveLength(termijnen.length);
+    rijen.forEach((rij, i) => expect(within(rij).getByText(termijnen[i] ?? '')).toBeDefined());
   });
 
   it('een melding zonder einddatum: geen badge, wel de uitleg', async () => {

@@ -4,6 +4,7 @@ import type { DocumentTabel, Schema } from '../../../database/schema.js';
 import type { GemeenteId } from '../../../gemeente/gemeente.js';
 import type { GemeenteDatabases } from '../../../gemeente/gemeente-databases.js';
 import type { Documentopslag, Documenttransacties, OpgeslagenDocument } from '../../application/documentopslag.js';
+import type { Betrokkenheidsrol } from '../../application/zaakopslag.js';
 import { DOCUMENTSOORTEN, HERKOMSTEN, type Mediatype } from '../../domain/document.js';
 import { parseStatus } from '../../domain/status.js';
 
@@ -68,6 +69,17 @@ function opslagIn(trx: Transaction<Schema>, gemeente: GemeenteId): Documentopsla
         }
       );
     },
+    rollenBij: async (melding, persoon) =>
+      (
+        await trx
+          .selectFrom('betrokkenheid')
+          .select('rol')
+          .where('melding', '=', melding)
+          .where('persoon', '=', persoon)
+          .execute()
+      )
+        .map((r) => r.rol)
+        .filter((rol): rol is Betrokkenheidsrol => rol === 'cliënt' || rol === 'melder namens'),
     documenten: async (melding) =>
       (
         await metVrijgave()

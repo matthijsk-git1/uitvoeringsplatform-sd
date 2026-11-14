@@ -8,7 +8,10 @@ import { GemeenteDatabases, maakPostgresDatabase } from '../gemeente/gemeente-da
 import { DocumentOpslag } from './adapters/database/document-opslag.js';
 import { AlVrijgegeven, DocumentToevoegen, DocumentVrijgeven } from './application/documenten-consulent.js';
 import type { Inhoudsopslag } from './application/documentopslag.js';
+import type { PortaalLezer } from './application/eigen-zaak-inzien.js';
 import { MeldingNietGevonden } from './application/melding-inzien.js';
+import { PersoonlijkPlanIndienen } from './application/persoonlijk-plan.js';
+import { parseBsn } from '../personen/domain/koppelen.js';
 
 // Gelijktijdig bij documenten (ADR-0033; T3 en T5 in docs/dreigingsmodel/verslag.md), tegen de echte
 // database met de app-rol. Alleen postgres: de inhoud gaat naar een opslag in het geheugen.
@@ -156,6 +159,35 @@ const auditVan = (objectId: string) =>
     .orderBy('id')
     .execute();
 
+/**
+ * Een persoon zonder BSN als cliënt van de melding; de BSN-zoekslag zit in de PortaalLezer hieronder.
+ * Zo hoeft de test geen uniek BSN per run te verzinnen.
+ */
+async function maakCliënt(melding: string): Promise<string> {
+  const herkomst = async () =>
+    (await vd.insertInto('herkomst').values({ soort: 'invoer' }).returning('id').executeTakeFirstOrThrow()).id;
+  const { id: persoon } = await vd
+    .insertInto('persoon')
+    .values({ bsn: null, gegevens_herkomst: await herkomst() })
+    .returning('id')
+    .executeTakeFirstOrThrow();
+  await vd
+    .insertInto('betrokkenheid')
+    .values({ melding, persoon, rol: 'cliënt', koppelgrond: 'zonder BSN', koppelherkomst: await herkomst() })
+    .execute();
+  return persoon;
+}
+
+/** De eerste toets, buiten de transactie: deze inwoner is de persoon, en die is cliënt. */
+const portaalVoor = (persoon: string): PortaalLezer => ({
+  persoonMetBsn: async () => persoon,
+  rollenBij: async () => ['cliënt'],
+  zaak: async () => undefined,
+  meldingenAlsCliënt: async () => [],
+});
+
+const SAM = { id: id('u-sam'), gemeente: vlietdorp, rollen: ['inwoner'], bsn: parseBsn('111111111') };
+
 const herverdeel = (melding: string) => async (trx: Transaction<Schema>) => {
   // Zoals herverdelen: een update op de toewijzing, nog niet gecommit.
   await trx
@@ -233,5 +265,59 @@ describe('documenten: gelijktijdig tegen postgres (ADR-0033)', () => {
     ]);
     const documenten = await vd.selectFrom('document').select('id').where('melding', '=', melding).execute();
     expect(documenten).toHaveLength(1);
+  });
+
+  it('persoonlijk plan: een andere schrijver houdt de lock vast; het plan wacht en wordt daarna opgeslagen', async () => {
+    const { melding } = await maakMelding();
+    const persoon = await maakCliënt(melding);
+    const plan = new PersoonlijkPlanIndienen(
+      portaalVoor(persoon),
+      new DocumentOpslag(databases),
+      inhoudsopslag,
+      nu,
+      () => id('PLAN-1'),
+    );
+
+    const uitkomst = await terwijlDeEersteVasthoudt(
+      async (trx) => {
+        await trx.selectFrom('melding').select('id').where('id', '=', melding).forNoKeyUpdate().execute();
+      },
+      () => plan.indienen(SAM, melding, pdf),
+    );
+
+    expect(uitkomst.status).toBe('fulfilled');
+    expect(await auditVan(id('PLAN-1'))).toEqual([{ actor: persoon, handeling: 'toevoegen', objecttype: 'document' }]);
+  });
+
+  it('persoonlijk plan: de cliënt verdwijnt onder de lock; het plan wacht en krijgt daarna 404 met een auditregel', async () => {
+    const { melding } = await maakMelding();
+    const persoon = await maakCliënt(melding);
+    const plan = new PersoonlijkPlanIndienen(
+      portaalVoor(persoon),
+      new DocumentOpslag(databases),
+      inhoudsopslag,
+      nu,
+      () => id('PLAN-2'),
+    );
+
+    const uitkomst = await terwijlDeEersteVasthoudt(
+      async (trx) => {
+        await trx.selectFrom('melding').select('id').where('id', '=', melding).forNoKeyUpdate().execute();
+        await trx.deleteFrom('betrokkenheid').where('melding', '=', melding).where('persoon', '=', persoon).execute();
+      },
+      () => plan.indienen(SAM, melding, pdf),
+    );
+
+    expect(weigering(uitkomst)).toBeInstanceOf(MeldingNietGevonden);
+    expect(await auditVan(melding)).toEqual([
+      { actor: persoon, handeling: 'toevoegen geweigerd', objecttype: 'melding' },
+    ]);
+    const plannen = await vd
+      .selectFrom('document')
+      .select('id')
+      .where('melding', '=', melding)
+      .where('soort', '=', 'persoonlijk plan')
+      .execute();
+    expect(plannen).toEqual([]);
   });
 });

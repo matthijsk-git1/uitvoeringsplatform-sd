@@ -3,6 +3,7 @@ import type { AuditRegel } from '../../audit/audittrail.js';
 import type { GemeenteId } from '../../gemeente/gemeente.js';
 import type { Documentopslag, Documenttransacties, Inhoudsopslag, OpgeslagenDocument } from './documentopslag.js';
 import type { MeldingGegevens } from './poorten.js';
+import type { Betrokkenheidsrol } from './zaakopslag.js';
 
 /**
  * Documenten en hun inhoud in het geheugen, met alles-of-niets per transactie voor de database. De
@@ -11,16 +12,18 @@ import type { MeldingGegevens } from './poorten.js';
  *
  * De lock op de melding (ADR-0033) is een wachtrij per melding: een tweede transactie wacht tot de eerste
  * klaar is. Met `eisLock` weigert de opslag schrijven op een melding zonder die lock; zo valt een vergeten
- * lock op. De rollback bij een fout zet de hele opslag terug; dat is grof, maar genoeg voor de unittests.
+ * lock op. Het staat standaard aan: elke schrijver neemt de lock. De rollback bij een fout zet de hele opslag terug; dat is grof, maar genoeg voor de unittests.
  */
 export class GeheugenDocumentopslag implements Documenttransacties, Inhoudsopslag {
   meldingen: MeldingGegevens[] = [];
+  /** Wie bij welke melding betrokken is, en als wat (cliënt of melder namens). */
+  betrokkenheden: { melding: string; persoon: string; rol: Betrokkenheidsrol }[] = [];
   documenten: OpgeslagenDocument[] = [];
   audit: { gemeente: GemeenteId; regel: AuditRegel }[] = [];
   /** Per gemeente de objecten: sleutel en versie naar inhoud. */
   objecten = new Map<string, Uint8Array>();
   /** Weigert schrijven op een melding zonder lock (ADR-0033). */
-  eisLock = false;
+  eisLock = true;
   #volgnummer = 0;
   /** Per melding de wachtrij van locks. */
   #sloten = new Map<string, Promise<void>>();
@@ -61,6 +64,8 @@ export class GeheugenDocumentopslag implements Documenttransacties, Inhoudsopsla
         if (!gehouden.has(id)) gehouden.set(id, await this.neemLock(id));
       },
       haalMelding: async (id) => this.meldingen.find((m) => m.id === id),
+      rollenBij: async (melding, persoon) =>
+        this.betrokkenheden.filter((b) => b.melding === melding && b.persoon === persoon).map((b) => b.rol),
       documenten: async (melding) => this.documenten.filter((d) => d.melding === melding),
       document: async (id) => this.documenten.find((d) => d.id === id),
       voegDocumentToe: async (d) => {

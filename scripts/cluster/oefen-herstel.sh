@@ -9,7 +9,9 @@
 #     `inlog` (ADR-0025, aanvulling 2026-11-12), met een regel voor de back-up en een voor het herstel
 #     (security.md: append-only), en een auditregel die sinds de back-up is veranderd, gemeld wordt;
 #   - een voorkeur voor de kennisgeving per e-mail die na de back-up veranderde, gemeld wordt met het
-#     persoons-ID en zonder adres; het herstel zet de voorkeur uit de back-up terug (ADR-0031, KG9);
+#     persoons-ID en zonder adres; het herstel zet de voorkeur uit de back-up terug, maar de persoon krijgt een
+#     bericht in het portaal en de kennisgever mailt niet: "niet verstuurd" met de reden "opnieuw instellen". Na het
+#     opnieuw instellen geldt dat niet meer (ADR-0031, aanvulling 2026-11-14; KG9);
 #   - de app-rol van de gemeente weer bij de tabellen kan en auditregels kan schrijven;
 #   - een document bij het merkteken terug is en de inhoud ervan nog op te halen is, met dezelfde versie
 #     en hetzelfde SHA-256, en dat de objectopslag niets verloor (ADR-0030: herstel zet alleen de database
@@ -71,6 +73,12 @@ voorkeur() { # aan|uit, [adres]: de persoon van het merkteken stelt de kennisgev
 laatste_voorkeur() { # aan of uit voor de persoon van het merkteken; nooit het adres
   sql "gemeente_$gemeente" "select case when wil_kennisgeving then 'aan' else 'uit' end from kennisgevingvoorkeur
     where persoon = '$merkteken-P' order by tijdstip desc, id desc limit 1"
+}
+moet_opnieuw() { # t of f: moet de persoon van het merkteken de voorkeur opnieuw instellen? Dezelfde regel als de API
+  # (opnieuw-instellen.ts): een markering bij de laatste voorkeur.
+  sql "gemeente_$gemeente" "select exists (select 1 from kennisgeving_opnieuw_instellen o
+    where o.persoon = '$merkteken-P' and o.voorkeur is not distinct from (select v.id from kennisgevingvoorkeur v
+      where v.persoon = '$merkteken-P' order by v.tijdstip desc, v.id desc limit 1))"
 }
 versies() { # het aantal versies en delete-markers in de bucket van de gemeente
   in_api "$opslag_js
@@ -138,7 +146,8 @@ als_app "insert into audit (gemeente, actor, actortype, handeling, objecttype, o
   values ('$gemeente', 'oefen-herstel-inlog', 'inlog', 'raadplegen geweigerd', 'melding', '$merkteken',
     'oefening na de back-up, inlog')" >/dev/null
 sql "gemeente_$gemeente" "update audit set doel = 'veranderd na de back-up' where doel = '$doel_back_up'" >/dev/null
-# De persoon van het merkteken zet de kennisgeving per e-mail uit (KG9). Na het herstel staat ze weer aan.
+# De persoon van het merkteken zet de kennisgeving per e-mail uit (KG9). Na het herstel staat ze weer aan, maar is
+# de persoon gemarkeerd: geen mail tot de voorkeur opnieuw is ingesteld.
 voorkeur uit
 [ "$(laatste_voorkeur)" = uit ] || fout "de afmelding van het merkteken staat er niet"
 
@@ -163,6 +172,7 @@ rm -f "$kapot"
 echo "   ok: geweigerd, niets veranderd"
 
 echo "== Herstel"
+max_voor=$(echo "$voor_herstel" | cut -d' ' -f3)
 begin=$(date +%s)
 uitvoer=$(bash scripts/cluster/herstel.sh "$gemeente" "$bestand")
 duur=$(($(date +%s) - begin))
@@ -183,9 +193,15 @@ echo "   ok: merkteken, alle $meldingen_voor meldingen en alle $betrokkenheden_v
   and doel = 'oefening na de back-up, inlog'")" = 1 ] || fout "de auditregel met actortype inlog van na de back-up is weg"
 [ "$(sql "gemeente_$gemeente" "select count(*) from audit where handeling = 'wijzigen' and objecttype = 'database' and doel = 'herstel uit $naam, stand $stand_db'")" = 1 ] ||
   fout "geen auditregel voor het herstel"
-audit_verwacht=$(($(echo "$voor_herstel" | cut -d' ' -f2) + 1))
-[ "$(telling audit)" = "$audit_verwacht" ] || fout "auditregels na herstel: $(telling audit), verwacht $audit_verwacht"
-echo "   ok: audittrail alleen gegroeid ($audit_verwacht regels): de regel van na de back-up staat er nog, plus het herstel"
+# Het herstel schrijft ook een auditregel per bericht aan wie de voorkeur opnieuw moet instellen (KG9). De kennisgever
+# draait intussen door en schrijft zijn eigen regels; die tellen hier niet mee.
+gevraagd=$(sql "gemeente_$gemeente" "select count(*) from audit where id > $max_voor
+  and handeling = 'voorkeur opnieuw instellen gevraagd' and actortype = 'beheer'")
+[ "$gevraagd" -ge 1 ] || fout "geen auditregel voor een bericht aan wie de voorkeur opnieuw moet instellen"
+audit_verwacht=$(($(echo "$voor_herstel" | cut -d' ' -f2) + 1 + gevraagd))
+audit_na=$(sql "gemeente_$gemeente" "select count(*) from audit where not (id > $max_voor and actor = 'kennisgever')")
+[ "$audit_na" = "$audit_verwacht" ] || fout "auditregels na herstel: $audit_na, verwacht $audit_verwacht"
+echo "   ok: audittrail alleen gegroeid ($audit_verwacht regels zonder de kennisgever): de regel van na de back-up staat er nog, plus het herstel en $gevraagd regel(s) per bericht"
 [ "$(sql "gemeente_$gemeente" "select count(*) from audit where doel = '$doel_back_up'")" = 1 ] ||
   fout "de veranderde auditregel staat niet weer zoals in de back-up"
 echo "$uitvoer" | grep -q "1 auditregel(s) wijken af van de back-up" || fout "herstel meldt de veranderde auditregel niet"
@@ -200,7 +216,32 @@ echo "$uitvoer" | grep -q "veranderden na de back-up hun voorkeur" ||
 echo "$uitvoer" | grep -qxF -- "  - $merkteken-P" || fout "herstel noemt de persoon van het merkteken niet bij de voorkeuren"
 if echo "$uitvoer" | grep -q @; then fout "herstel toont een e-mailadres"; fi
 [ "$(laatste_voorkeur)" = aan ] || fout "na het herstel verwacht: de voorkeur uit de back-up (aan)"
-echo "   ok: de afmelding van na de back-up is gemeld met het persoons-ID, zonder adres; nu geldt weer de voorkeur uit de back-up"
+echo "   ok: de afmelding van na de back-up is gemeld met het persoons-ID, zonder adres; nu staat weer de voorkeur uit de back-up"
+# KG9: een bericht in het portaal, een markering, en de kennisgever mailt niet.
+herstelbericht=$(sql "gemeente_$gemeente" "select id from bericht where persoon = '$merkteken-P'
+  and soort = 'voorkeur opnieuw instellen' and melding is null")
+[ -n "$herstelbericht" ] || fout "geen bericht in het portaal voor de persoon van het merkteken"
+[ "$(sql "gemeente_$gemeente" "select count(*) from audit where id > $max_voor and object_id = '$herstelbericht'
+  and handeling = 'voorkeur opnieuw instellen gevraagd' and actortype = 'beheer'")" = 1 ] ||
+  fout "geen auditregel bij het bericht aan de persoon van het merkteken"
+[ "$(moet_opnieuw)" = t ] || fout "de persoon van het merkteken is niet gemarkeerd"
+# De kennisgever draait elke 15 seconden; wacht hoogstens 90 seconden op zijn poging bij het bericht.
+poging=""
+for _ in $(seq 1 45); do
+  poging=$(sql "gemeente_$gemeente" "select uitkomst || ', ' || coalesce(reden, '') from kennisgevingverzending
+    where bericht = '$herstelbericht' order by tijdstip limit 1")
+  [ -z "$poging" ] || break
+  sleep 2
+done
+[ "$poging" = "niet verstuurd, opnieuw instellen" ] ||
+  fout "de kennisgever deed bij het bericht: '${poging:-niets}', verwacht 'niet verstuurd, opnieuw instellen'"
+[ "$(sql "gemeente_$gemeente" "select count(*) from kennisgevingverzending where bericht = '$herstelbericht'
+  and uitkomst = 'verstuurd'")" = 0 ] || fout "de kennisgever mailde toch"
+echo "   ok: een bericht in het portaal en een auditregel; de kennisgever mailt niet (niet verstuurd, opnieuw instellen)"
+# De persoon stelt de voorkeur opnieuw in, zoals PUT /portaal/kennisgeving: de markering geldt niet meer.
+voorkeur uit
+[ "$(moet_opnieuw)" = f ] || fout "na het opnieuw instellen is de persoon nog steeds gemarkeerd"
+echo "   ok: na het opnieuw instellen geldt de markering niet meer"
 als_app "select count(*) from melding" >/dev/null || fout "app_$gemeente kan na herstel niet bij melding"
 als_app "insert into audit (gemeente, actor, handeling, objecttype, object_id, doel)
   values ('$gemeente', 'oefen-herstel', 'raadplegen', 'melding', '$merkteken', 'oefening na het herstel')" >/dev/null ||
@@ -229,6 +270,9 @@ sql "gemeente_$gemeente" "delete from document where melding = '$merkteken';
   delete from toewijzing where melding = '$merkteken';
   delete from signaal where melding = '$merkteken';
   delete from melding where id = '$merkteken';
+  delete from kennisgeving_opnieuw_instellen where persoon = '$merkteken-P';
+  delete from kennisgevingverzending where bericht in (select id from bericht where persoon = '$merkteken-P');
+  delete from bericht where persoon = '$merkteken-P';
   delete from kennisgevingvoorkeur where persoon = '$merkteken-P';
   delete from persoon where id = '$merkteken-P';
   delete from herkomst where id = '$merkteken-H'" >/dev/null

@@ -417,8 +417,8 @@ zaak volgen`). Wie nog geen persoon is, krijgt een lege lijst zonder auditregel.
   geadresseerde uitdrukkelijk heeft laten weten zo bereikbaar te zijn: B-007 art. 2:8 [F]. Verzonden
   zodra toegankelijk: B-007 art. 2:19 onder b [F]. Inzage door de betrokkene: B-001 art. 5.3.2 [F]. De
   invulling: eigen productregel [P], `besluiten-briefing-d.md` punt 1, 3, 5, 13 en 18; ADR-0028. De reden van
-  een weigering als veld: productkeuze van Matthijs, 2026-11-14 (besluit 1), geen wettelijke eis; ADR-0028,
-  aanvulling 2026-11-14.
+  een weigering als veld: productkeuze van Matthijs, 2026-11-14 (besluit 1), geen wettelijke eis [P];
+  ADR-0028, aanvulling 2026-11-14.
 - Geldig: vanaf 2026-10-22; productregel op wettelijke grondslag.
 - Regel:
   - De consulent aan wie de melding is toegewezen, verstrekt het verslag en accordeert daarmee (punt 3).
@@ -495,7 +495,7 @@ zaak volgen`). Wie nog geen persoon is, krijgt een lege lijst zonder auditregel.
   volgen`. Een verslag dat niet klopt, wordt niet altijd aangepast; maak corrigeren eenvoudiger: B-025,
   p. 14 en 28 [F]. Verzoek, taak, aanpassen of uitleggen: eigen productregel [P], `besluiten-briefing-d.md`
   punt 8, 11, 12, 16 en 20; ADR-0029. De reden van een weigering bij verwerken als veld: productkeuze van
-  Matthijs, 2026-11-14 (besluit 1), geen wettelijke eis; ADR-0028, aanvulling 2026-11-14.
+  Matthijs, 2026-11-14 (besluit 1), geen wettelijke eis [P]; ADR-0028, aanvulling 2026-11-14.
 - Geldig: vanaf 2026-10-23; productregel, geen wettelijke ingangsdatum.
 - Regel:
   - Alleen de cliënt vraagt een correctie, in het portaal, op de laatste verstrekte versie, met een
@@ -533,7 +533,8 @@ zaak volgen`). Wie nog geen persoon is, krijgt een lege lijst zonder auditregel.
   - [Q] Hoe lang vervangen versies bewaard blijven: de bewaartermijn van het dossier (GC-069).
 - Golden cases: GC-058 t/m GC-061
 - Code: `apps/api/src/wmo-melding/domain/correctie.ts` en `taak.ts`; de use cases `correctie-vragen.ts`
-  en `correctie-afhandelen.ts`, de reden in `niet-verstrekt.ts`; de routes `POST /portaal/meldingen/:id/verslag/correcties`,
+  en `correctie-afhandelen.ts`, de reden in `niet-verstrekt.ts`; de routes
+  `POST /portaal/meldingen/:id/verslag/correcties`,
   `GET /portaal/meldingen/:id/verslag/correcties/:correctie` en
   `POST /meldingen/:id/verslag/correcties/:correctie/verwerken` of `/niet-overnemen`; migratie
   `0013-correctie.ts`

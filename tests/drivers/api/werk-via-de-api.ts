@@ -118,6 +118,8 @@ export class WerkMetHetPlatformViaDeApi extends WerkMetHetPlatform {
         return { geweigerd: 'leeg onderwerp', leeg };
       }
       if (reden === 'geen instemming') return { geweigerd: 'geen instemming' };
+      // Een vaste waarde, geen inhoud: veilig in de foutmelding, en de falende specificatie zegt dan waarom.
+      throw new Error(`POST /meldingen/:id/verslag/verstrekken: onverwacht 422, reden ${JSON.stringify(reden)}`);
     }
     throw new Error(`POST /meldingen/:id/verslag/verstrekken: onverwacht ${antwoord.status}`);
   }

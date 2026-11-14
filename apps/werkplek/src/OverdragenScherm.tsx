@@ -287,10 +287,8 @@ function Overdrachtformulier({ mijnTeams, peildatum }: { mijnTeams: MijnTeams; p
           </Mededeling>
         )}
       </div>
-      <form aria-labelledby={`${id}-kop`} onSubmit={(e) => void bevestig(e)} noValidate>
-        <Heading level={2} id={`${id}-kop`}>
-          Werk overdragen
-        </Heading>
+      {/* Het formulier heet zoals de kop van de pagina; een tweede kop met dezelfde woorden zegt niets. */}
+      <form aria-label="Werk overdragen" onSubmit={(e) => void bevestig(e)} noValidate>
         {eenTeam ? (
           <Paragraph>Het werk gaat over binnen {eenTeam.naam}.</Paragraph>
         ) : (
@@ -335,6 +333,8 @@ function Overdrachtformulier({ mijnTeams, peildatum }: { mijnTeams: MijnTeams; p
             <textarea {...koppeling} rows={3} value={toelichting} onChange={(e) => zetToelichting(e.target.value)} />
           )}
         </Veld>
+        {/* C-R06 (alles wat niet afgerond is), de taak per melding (`werk-overdragen.ts`, ADR-0029), de termijn loopt
+            door (GC-044) en geen terugkeer vanzelf (R-010 4a, GC-048). */}
         <Paragraph>
           Alles van deze consulent in dit team wat niet is afgerond, gaat over. Elke melding krijgt een taak voor de
           overdracht; de termijn van het onderzoek loopt door. Komt de consulent terug, dan gaat het werk niet vanzelf

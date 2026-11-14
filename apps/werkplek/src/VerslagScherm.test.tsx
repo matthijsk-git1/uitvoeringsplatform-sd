@@ -8,7 +8,8 @@ import { geenInstemming, legeOnderwerpen, zonderVerslag } from './voorbeelden/ni
 import { concept, geenVerslag, verstrekt, volledig } from './voorbeelden/verslag';
 
 // Het verslag van het onderzoek (W4) in elke toestand, op `/meldingen/:id/verslag`: het concept lezen en opslaan
-// (plan-werkplek-zaak-en-verslag.md, stap 2) en delen met de inwoner (stap 3). De correcties komen met stap 4.
+// (plan-werkplek-zaak-en-verslag.md, stap 2) en delen met de inwoner (stap 3). De versies en de correcties (stap 4)
+// staan in `VerslagCorrecties.test.tsx`.
 
 const bff = gebruikNepBff();
 const LETTERS = ['a', 'b', 'c', 'd', 'e', 'f', 'g'] as const;
@@ -92,7 +93,9 @@ describe('nog geen verslag', () => {
     expect(screen.getByText(/verslag van het onderzoek na deze melding/)).toBeDefined();
     // Zonder verslag schrijft openen geen auditregel (R-012): de doelbalk zegt niet dat deze raadpleging erin komt.
     expect(
-      screen.getByText(/als er al een verslag is of als het wordt geweigerd; elke keer opslaan en delen ook\./),
+      screen.getByText(
+        /als er al een verslag is of als het wordt geweigerd; elke keer opslaan, delen en een correctie afhandelen ook\./,
+      ),
     ).toBeDefined();
     expect(screen.queryByText(/Deze raadpleging komt met dit doel in de audittrail/)).toBeNull();
     expect(screen.getByRole('link', { name: 'Terug naar de zaak' }).getAttribute('href')).toBe(

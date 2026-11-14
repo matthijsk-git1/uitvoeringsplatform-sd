@@ -161,7 +161,7 @@ Optie A, met de regels hieronder. [P]
   Dat accepteert ADR-0030 al. [P]
 - Negatief: wie lang op een lock wacht, wacht ook op de verbinding uit de pool. Een lock wordt alleen kort
   vastgehouden, want er staat geen trage stap onder. [A]
-- [Q] Of een `lock_timeout` nodig is, en welke. Nu wacht de tweede zo lang als de eerste duurt.
+- Een `lock_timeout`: zie de aanvulling van 2026-11-14 hieronder (voorstel).
 - **Bouw**, in kleine PR's, elk met de tests hierboven:
   1. het verslag: verstrekken, verwerken, niet overnemen, bijwerken, en de routes van de inwoner;
   2. de documenten: toevoegen (uploaden vóór de transactie) en vrijgeven;
@@ -170,3 +170,72 @@ Optie A, met de regels hieronder. [P]
   Stand 2026-11-14: 1 in #224, 2 in #223 (toevoegen en vrijgeven; het persoonlijk plan in #226), 3 in #222, 4 met LES-0015.
 - Omkeerbaarheid: hoog. De lock zit in de opslag en de use cases; er verandert geen schema. Terug is de
   regel weghalen, met T3 en T5 weer open. [F]
+
+## Aanvulling (2026-11-14): een `lock_timeout` van 5 seconden
+
+- Status: voorstel; de eigenaar vroeg op 2026-11-14 om dit uit te werken. Bouw pas na akkoord.
+
+### Aanleiding
+
+Het besluit liet open of een `lock_timeout` nodig is. Nu wacht een tweede verzoek zo lang als het eerste
+duurt. Een lock wordt kort vastgehouden, want er staat geen trage stap onder (zie Gevolgen). Maar blijft een
+transactie toch hangen, bijvoorbeeld door een fout in de code of een beheerder met een open `psql`, dan wacht
+elk volgend verzoek op die melding of dat team. Elk wachtend verzoek houdt een verbinding uit de pool vast. De
+pool heeft er 5 per gemeente (`maakPool` in `apps/api/src/gemeente/gemeente-databases.ts` r34). Na 5
+wachtende verzoeken wacht de hele gemeente, ook wie alleen wil lezen.
+
+### Feiten
+
+- [F] `lock_timeout` breekt een statement af dat langer dan de ingestelde tijd op een lock wacht. Postgres
+  geeft dan SQLSTATE `55P03` (`lock_not_available`) (PostgreSQL-documentatie, "Client Connection Defaults",
+  `lock_timeout`; "PostgreSQL Error Codes"). Daarna is de hele transactie afgebroken (`25P02` op elk volgend
+  statement); er wordt niets geschreven.
+- [F] Getoetst op 2026-11-14 op een wegwerp-postgres 16, met `lock_timeout` als startoptie van de verbinding
+  (`-c lock_timeout=2000`) en een rol met alleen `SELECT` en `UPDATE (status)`: terwijl een andere transactie
+  de lock vasthoudt, geeft zowel `select ... for no key update` op de melding als `pg_advisory_xact_lock` (de
+  lock van het team, ADR-0027) na 2,0 seconden `55P03`.
+- [F] `pg` (in `apps/api/package.json`) kent de optie `options` van een verbinding; die gaat als startoptie
+  naar postgres, net als `PGOPTIONS`.
+- [F] Alle databaseverbindingen van de API en de kennisgever komen uit `maakPool`.
+
+### Voorstel
+
+- **Waar.** `maakPool` geeft elke verbinding `options: '-c lock_timeout=<ms>'`. Eén plek, ook voor
+  toekomstige use cases; geen code per transactie. Standaard 5000 ms; `DB_LOCK_TIMEOUT_MS` overschrijft dat
+  (de integratietests zetten een korte waarde). [P]
+- **Waarom 5 seconden.** Een lock duurt zonder trage stap milliseconden. 5 seconden is ruim genoeg voor een
+  drukke database en kort genoeg om de pool niet lang vast te houden. [A] Er is geen meting; de waarde is een
+  schatting en kan via de variabele omhoog of omlaag.
+- **Wat de gebruiker krijgt.** De opslag vertaalt `55P03` naar een eigen fout, `MeldingBezet`. De API geeft
+  503 met `Retry-After: 2`. Niet 409: er is niets fout aan het verzoek, het kan zo opnieuw. Werkplek en
+  portaal tonen "Even bezet, probeer het zo opnieuw". Geen automatische nieuwe poging in de API: dat zou de
+  pool juist langer vasthouden. [P]
+- **De auditregel.** Bij `MeldingBezet` schrijft de use case in een nieuwe transactie een auditregel
+  `<handeling> bezet`, met de actor, de melding en het doel. Reden: een deel van de use cases leest al vóór de
+  lock (de toegang bij een document, het team bij herverdelen). Zo blijft ook die raadpleging zichtbaar, en
+  geldt "elke weigering op een melding met een auditregel" (ADR-0020) ook hier. De auditregel neemt geen lock
+  op de melding, dus hij wacht niet op de transactie die de lock vasthoudt. Lukt ook die niet, dan 500 en een
+  regel in de log, zoals bij elke databasefout. [P]
+- **Waar het nog meer geldt.** Het geldt voor elke lock, dus ook voor verdelen na een melding uit het portaal
+  (team-lock). Dan faalt de hele melding met 503 en is er niets opgeslagen; de inwoner meldt opnieuw. [A] Dat
+  komt alleen voor als een transactie op dat team blijft hangen. De kennisgever: een ronde die op een lock
+  stuit, faalt en de volgende ronde probeert het opnieuw (`kennisgever` logt "ronde mislukt").
+- **Bewust niet.** `statement_timeout`: dat breekt ook een trage, maar geldige query af; voor de PoC niet
+  nodig. Een `lock_timeout` per transactie (`set local`): dat moet elke use case zelf doen en wordt vergeten.
+- **Toetsen (eerst rood).**
+  - Unit: de geheugenopslag kan een lock als bezet melden; de use case geeft `MeldingBezet` en schrijft een
+    auditregel `... bezet`; de controller geeft 503 met `Retry-After`.
+  - Integratie, tegen postgres, met `DB_LOCK_TIMEOUT_MS=200`: transactie A houdt de lock vast; B wacht en
+    krijgt na ongeveer 200 ms 503 met één auditregel `... bezet`; er is niets geschreven. Eén geval met de
+    rij-lock (verstrekken) en één met de team-lock (herverdelen).
+  - Unit van `maakPool`: de optie `options` staat erin, ook met de variabele.
+
+### Gevolgen
+
+- Positief: een hangende transactie houdt hoogstens 5 seconden per verzoek een verbinding vast; de rest van
+  de gemeente blijft werken. [P]
+- Negatief: bij een zeer drukke melding kan een geldig verzoek 503 krijgen en moet de gebruiker het opnieuw
+  doen. [A] In de PoC werkt één consulent per melding.
+- Raakt ADR-0020 (een 503 met een auditregel naast 404, 409 en 422) en ADR-0027 (de team-lock krijgt
+  dezelfde grens). Geen migratie, geen nieuw recht, geen nieuwe dependency.
+- Omkeerbaarheid: hoog. De optie uit `maakPool` halen. [F]

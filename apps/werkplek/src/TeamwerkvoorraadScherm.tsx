@@ -104,6 +104,10 @@ export function TeamwerkvoorraadScherm({ peildatum }: { peildatum: string | unde
       focusNa(knopId(melding));
       return;
     }
+    // Eerst de lijst opnieuw, dan pas het bericht: dat zegt alleen "opnieuw opgehaald" als dat ook lukte (review
+    // PR #249, punt 1).
+    const lijst = await laad();
+    const opgehaald = lijst !== undefined;
     if (uitkomst.soort === 'herverdeeld') {
       zetBericht({
         soort: 'bevestiging',
@@ -115,20 +119,25 @@ export function TeamwerkvoorraadScherm({ peildatum }: { peildatum: string | unde
         tekst:
           `${gedaan === 'toegewezen' ? 'Toewijzen' : 'Herverdelen'} van melding ${melding} is geweigerd: de melding ` +
           'ligt niet (meer) bij een team waarvan je teamleider bent, of de gekozen consulent is geen consulent in ' +
-          'dat team. De lijst is opnieuw opgehaald.',
+          (opgehaald
+            ? 'dat team. De lijst is opnieuw opgehaald.'
+            : 'dat team. De lijst kon niet opnieuw worden opgehaald; wat er staat, kan verouderd zijn.'),
       });
     } else {
       zetBericht({
         soort: 'fout',
         tekst:
-          `Het is niet zeker of melding ${melding} is ${gedaan}: er kwam geen duidelijk antwoord. De lijst is ` +
-          'opnieuw opgehaald; kijk daar eerst voordat je het opnieuw probeert.',
+          `Het is niet zeker of melding ${melding} is ${gedaan}: er kwam geen duidelijk antwoord. ` +
+          (opgehaald
+            ? 'De lijst is opnieuw opgehaald; kijk daar eerst voordat je het opnieuw probeert.'
+            : 'De lijst kon ook niet opnieuw worden opgehaald; vernieuw de pagina voordat je het opnieuw probeert.'),
       });
     }
     // Het formulier is dicht, en daarmee de knop die de focus had (WCAG 2.4.3; review PR #248, punt 1). Staat de
-    // melding na het opnieuw ophalen nog in de lijst, dan de focus op haar knop; anders op wat het scherm zegt.
-    const lijst = await laad();
-    focusNa(lijst?.meldingen.some((m) => m.id === melding) ? knopId(melding) : BERICHT_ID);
+    // melding nog in de lijst, dan de focus op haar knop; anders op wat het scherm zegt. Mislukte het opnieuw ophalen,
+    // dan blijft de oude lijst staan, met de knop van deze regel (review PR #249, punt 1).
+    const getoond = lijst ?? teamwerkvoorraad;
+    focusNa(getoond?.meldingen.some((m) => m.id === melding) ? knopId(melding) : BERICHT_ID);
   }
 
   function openFormulier(melding: string) {

@@ -354,6 +354,24 @@ describe('andere antwoorden', () => {
     expect(screen.queryByRole('button', { name: 'Herverdelen melding M-2' })).toBeNull();
   });
 
+  // Review PR #249, punt 1: mislukt het opnieuw ophalen, dan zegt het bericht dat niet, en blijft de oude lijst staan,
+  // met de knop van de regel; daar gaat de focus heen.
+  it.each([
+    [404, 'Herverdelen van melding M-2 is geweigerd'],
+    [504, 'Het is niet zeker of melding M-2 is herverdeeld'],
+  ])('%i en daarna lukt het opnieuw ophalen niet: dat staat erbij, en de focus op de knop', async (status, begin) => {
+    legVast(() => ({ status }));
+    const f = await openM2();
+    bff.routes['GET /api/teamwerkvoorraad'] = () => ({ status: 500 });
+    fireEvent.click(f.getByRole('button', { name: 'Bevestigen' }));
+
+    const bericht = await screen.findByText(new RegExp(`^${begin}`));
+    expect(bericht.textContent).not.toContain('is opnieuw opgehaald');
+    expect(bericht.textContent).toMatch(/De lijst kon (ook )?niet opnieuw worden opgehaald/);
+    expect(await screen.findByText(/De teamwerkvoorraad kon niet worden opgehaald/)).toBeDefined();
+    await waitFor(async () => expect(document.activeElement).toBe(await knop('Herverdelen melding M-2')));
+  });
+
   it('even bezet (503): in het formulier, met wanneer opnieuw', async () => {
     legVast(() => ({ status: 503, headers: { 'Retry-After': '2' } }));
     const f = await openM2();

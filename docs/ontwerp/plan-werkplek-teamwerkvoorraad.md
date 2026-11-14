@@ -1,7 +1,7 @@
 # Plan: de teamwerkvoorraad (T1) in de werkplek
 
 - Datum: 2026-11-14
-- **Status: voorstel.** Hoort bij `plan-van-aanpak-werkplek-acht-schermen.md` (spoor T).
+- **Status: besloten** (Matthijs, 2026-11-14; keuze 5 en 6 van het plan van aanpak: ja). Hoort bij `plan-van-aanpak-werkplek-acht-schermen.md` (spoor T).
 - Onderzochte commit: `c4eb32d` (`main`)
 
 ## Wat er al ligt
@@ -40,7 +40,7 @@ Alles [F], nagelezen in de genoemde bestanden.
   "Teamwerkvoorraad" bij de rol teamleider. Wie beide heeft, ziet beide links. De rollen bepalen alleen wat de
   kop toont; de server beslist per route.
 - **Het startscherm (`/`):** met de rol consulent de eigen werkvoorraad, met alleen de rol teamleider de
-  teamwerkvoorraad [P]. Zie de [Q] in het plan van aanpak.
+  teamwerkvoorraad (besloten, keuze 5).
 - **Een melding openen via het adres.** `/meldingen/:id` vraagt de zaak op voor elke ingelogde medewerker. De API
   weigert een teamleider met 404 en een auditregel; het scherm toont "niet gevonden", zoals bij een collega.
 
@@ -65,16 +65,15 @@ Twaalf van de dertien gaan naar de browser.
 | De acht scenario's die de lijst bekijken (eigen team, ander team, lid van een ander team, volgorde, signaal, audit, zonder team, andere gemeente) | `teamwerkvoorraad` |
 | Een teamleider blijft een melding zien nadat de toegewezen consulent het team heeft verlaten | `teamwerkvoorraad` |
 | In Vlietdorp komt een melding zonder bekende wijk bij het team, niet bij een consulent | `teamwerkvoorraad` |
-| Een teamleider van een andere gemeente kan een melding niet bekijken; een teamleider kan een melding van het eigen team niet inzien | `bekijkMelding`, via het adres van de zaak [P] |
+| Een teamleider van een andere gemeente kan een melding niet bekijken; een teamleider kan een melding van het eigen team niet inzien | `bekijkMelding`, via het adres van de zaak (besloten, keuze 6) |
 | Een teamleider kan een melding niet oppakken | **blijft alleen via de API** |
 
 - **Oppakken blijft achter.** De teamwerkvoorraad biedt geen knop "Oppakken", en de stap eist de auditregel van
   de geweigerde poging. Nieuwe reden: "de teamwerkvoorraad biedt de teamleider geen oppakken; de weigering van de
   API toetst alleen de API-run".
-- **Bekijken via het adres [P].** De lijst biedt geen link, maar het adres van een zaak is een echte weg de
-  werkplek in, en de scenario's van de consulent ("kan een melding van een teamgenoot niet inzien") lopen nu al
-  zo door de browser. Vind je dat dit onder "het scherm biedt het niet aan" valt, dan blijven deze twee ook
-  achter, met dezelfde reden.
+- **Bekijken via het adres (besloten, keuze 6).** De lijst biedt geen link, maar het adres van een zaak is een
+  echte weg de werkplek in, en de scenario's van de consulent ("kan een melding van een teamgenoot niet inzien")
+  lopen nu al zo door de browser.
 
 ## Stappen
 
@@ -85,5 +84,4 @@ scherm in de axe-run, de afbeeldingen in het schermenboek, de driver, en de twaa
 
 ## Open punten
 
-- [Q] Welke lijst is het startscherm bij beide rollen (plan van aanpak)?
-- [P] Bekijken via het adres telt als handeling van de werkplek (hierboven).
+Geen; keuze 5 en 6 zijn besloten.

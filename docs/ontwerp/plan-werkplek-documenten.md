@@ -1,7 +1,7 @@
 # Plan: de documenten (W5) in de werkplek
 
 - Datum: 2026-11-14
-- **Status: voorstel.** Hoort bij `plan-van-aanpak-werkplek-acht-schermen.md` (spoor D).
+- **Status: besloten** (Matthijs, 2026-11-14). Hoort bij `plan-van-aanpak-werkplek-acht-schermen.md` (spoor D).
 - Onderzochte commit: `c4eb32d` (`main`)
 
 ## Wat er al ligt

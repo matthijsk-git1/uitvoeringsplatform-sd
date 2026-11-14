@@ -1,7 +1,8 @@
 # Plan: het schermenboek
 
 - Datum: 2026-11-14
-- **Status: voorstel.** Hoort bij `plan-van-aanpak-werkplek-acht-schermen.md` (spoor S).
+- **Status: besloten** (Matthijs, 2026-11-14; keuze 3 van het plan van aanpak: de afbeeldingen in de repo).
+  Hoort bij `plan-van-aanpak-werkplek-acht-schermen.md` (spoor S).
 - Onderzochte commit: `c4eb32d` (`main`)
 
 ## Waarom
@@ -62,5 +63,4 @@ Elke toestand van elk scherm van het portaal is meer werk dan deze ronde nodig h
 
 ## Open punten
 
-- [P] De afbeeldingen in de repo (plan van aanpak, keuze 3). Zonder dat kan er geen schermafdruk in de
-  beschrijving van een PR: ik kan daar alleen naar een bestand in de repo verwijzen.
+Geen; de afbeeldingen staan in de repo (keuze 3).

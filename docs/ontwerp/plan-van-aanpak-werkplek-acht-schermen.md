@@ -1,18 +1,19 @@
 # Plan van aanpak: de werkplek van twee naar acht schermen
 
 - Datum: 2026-11-14; tweede versie op dezelfde dag (zie "Wat er veranderd is")
-- **Status: voorstel.** Wacht op het akkoord van Matthijs. Daarna bouwt Claude Code door zonder per spoor
-  opnieuw te vragen, behalve bij het plan voor T2 en T3 en bij alles wat volgens `CLAUDE.md` een ADR raakt.
+- **Status: besloten.** Akkoord van Matthijs op 2026-11-14, met een ja op de zes keuzes (zie "Besluiten").
+  Claude Code bouwt door zonder per spoor opnieuw te vragen, behalve bij het plan voor T2 en T3 en bij alles wat
+  volgens `CLAUDE.md` een ADR raakt.
 - Uitgangspunt: `main` op `c4eb32d`
 - De plannen per spoor:
 
 | Spoor | Plan | Status |
 | --- | --- | --- |
 | Fundament (W2), Verslag (W4), stap 0 | `plan-werkplek-zaak-en-verslag.md` | besloten |
-| Teamwerkvoorraad (T1) | `plan-werkplek-teamwerkvoorraad.md` | voorstel |
-| Documenten (W5) | `plan-werkplek-documenten.md` | voorstel |
-| Contactmoment (W8) | `plan-werkplek-contactmoment.md` | voorstel |
-| Schermenboek | `plan-schermenboek.md` | voorstel |
+| Teamwerkvoorraad (T1) | `plan-werkplek-teamwerkvoorraad.md` | besloten |
+| Documenten (W5) | `plan-werkplek-documenten.md` | besloten |
+| Contactmoment (W8) | `plan-werkplek-contactmoment.md` | besloten |
+| Schermenboek | `plan-schermenboek.md` | besloten |
 | Herverdelen en overdragen (T2, T3) | volgt, terwijl de andere sporen lopen | – |
 
 ## Wat er veranderd is sinds de eerste versie
@@ -88,7 +89,7 @@ kan de componenttests raken: liefst eerst mergen of sluiten).
 | Verslag (W4) | V | `claude/werkplek-verslag-concept`, `-delen`, `-correcties` | V2: concept lezen en opslaan (stap 2). V3: delen en weigeringen, de versie in het portaal en de portaal-driver voor het lezen (stap 3, scenario 1–4). V4: versies en correcties, en de rest van de portaal-driver (stap 4, scenario 5–8) | op F2; V3 ook op A1 |
 | Teamwerkvoorraad (T1) | T | `claude/werkplek-teamwerkvoorraad` | T1: de lijst, de wissel in de kop, twaalf scenario's | op F2 |
 | Documenten (W5) | D | `claude/werkplek-documenten`, `claude/documenten-scenarios` | D1: het scherm en de concept-specificatie. D2: de scenario's | op F2; D2 na jouw goedkeuring |
-| Contactmoment (W8) | C | `claude/werkplek-contactmoment` | C1: het scherm en de link in de kop; met een ja op keuze 4 ook een concept-specificatie, en later C2 | op F2 |
+| Contactmoment (W8) | C | `claude/werkplek-contactmoment` | C1: het scherm, de link in de kop en de concept-specificatie. C2: de scenario's | op F2 |
 | Herverdelen (T2, T3) | ik, daarna T | `claude/plan-teamleden`, later per scherm | Het plan voor de route met de leden van een team; na akkoord de route, T2 en T3, en de zes scenario's van `herverdelen.feature` | het plan meteen |
 | Afronden | ik | `claude/werkplek-afronden` | Stap 5: `CLAUDE.md`, de stand in `docs/voortgang/`, het demoscript met alle schermen | als alles erin zit |
 
@@ -111,10 +112,9 @@ F2 zet de schermen in een kleine tabel in `App.tsx` (pad naar scherm), zonder ro
 één regel.
 
 **Bouwstenen** (F2, `packages/design-system/`): kop, kaart, veld, tabel en melding als React-componenten met
-semantische HTML en tokens, elk met een eigen CSS-bestand; `thema.css` houdt alleen de tokens. [P] React wordt
+semantische HTML en tokens, elk met een eigen CSS-bestand; `thema.css` houdt alleen de tokens. React wordt
 een peerDependency van `@uitvoeringsplatform/design-system`, in dezelfde versie als de apps: geen nieuw pakket
-in de monorepo, en ADR-0007 zet componenten in dit pakket. Zie je dat als een nieuwe dependency, dan alleen
-CSS-klassen en per app een dunne component. Het portaal neemt in F2 alleen `veld` over (dat is nu al
+in de monorepo, en ADR-0007 zet componenten in dit pakket (besloten, keuze 2). Het portaal neemt in F2 alleen `veld` over (dat is nu al
 `uitvoeringsplatform-veld`); de rest wordt een issue.
 
 ## Bestanden die meer dan één spoor raakt
@@ -153,29 +153,23 @@ CSS-klassen en per app een dunne component. Het portaal neemt in F2 alleen `veld
 - De [P]'s in de plannen per spoor die het scherm zelf betreffen, zoals de bevestiging bij vrijgeven en de naam
   "Omschrijving" bij een document, en "toegewezen of niet" in de teamwerkvoorraad.
 
+## Besluiten (Matthijs, 2026-11-14)
+
+Akkoord op dit plan en de vier plannen per spoor, en ja op alle zes keuzes:
+
+| # | Keuze | Besluit |
+| --- | --- | --- |
+| 1 | Branches per agent | De namen uit de tabel "De sporen"; het akkoord is de toestemming om daarnaar te pushen |
+| 2 | React in `packages/design-system/` | React wordt een peerDependency, in dezelfde versie als de apps; geen nieuw pakket in de monorepo (ADR-0007) |
+| 3 | Het schermenboek | De afbeeldingen in de repo, in `docs/ontwerp/schermen/`, één bestand per scherm per toestand |
+| 4 | Het contactmoment zonder specificatie | Een concept-specificatie in C1, zoals bij de documenten; C2 na de goedkeuring |
+| 5 | Het startscherm bij beide rollen | De eigen werkvoorraad, met de teamwerkvoorraad in de kop |
+| 6 | Een teamleider die het adres van een zaak opent | Telt als handeling van de werkplek: de twee scenario's "kan een melding niet bekijken" gaan naar de browser. "Kan een melding niet oppakken" blijft alleen via de API |
+
 ## Wat op Matthijs wacht
 
-**Nu:** akkoord op dit plan en de vier plannen per spoor, en op deze keuzes:
-
-1. **Branches per agent,** met de namen uit de tabel. Zonder jouw toestemming mag ik alleen naar
-   `claude/werkplek-acht-schermen-dkyd4k` pushen; je akkoord op dit plan geldt als die toestemming.
-2. **React als peerDependency** van `packages/design-system/` [P], of alleen CSS (zie Bouwstenen).
-3. **Het schermenboek in de repo,** in `docs/ontwerp/schermen/`, één bestand per scherm per toestand. Dat laat
-   de repo groeien met binaire bestanden [A]. Zonder dat kan er geen schermafdruk in de beschrijving van een PR:
-   ik kan daar alleen naar een bestand in de repo verwijzen.
-4. **Een concept-specificatie voor het contactmoment** (W8 heeft er geen), zoals bij de documenten. Zonder
-   specificatie alleen componenttests en axe.
-5. **Het startscherm bij beide rollen** (teamleider en consulent). Voorstel [A]: de eigen werkvoorraad, met de
-   teamwerkvoorraad in de kop.
-6. **Een teamleider die het adres van een zaak opent** (plan T1): telt dat als een handeling van de werkplek,
-   zodat de twee scenario's "kan een melding niet bekijken" naar de browser gaan? Voorstel: ja. Het scenario
-   "kan een melding niet oppakken" blijft hoe dan ook alleen via de API.
-
-**Onderweg:**
-
-- Elke PR beoordelen en mergen: P0, F1, F2, S1, A1, V2, V3, V4, T1, D1, D2, C1 en de afronding, plus T2/T3 (en
-  C2 met een ja op keuze 4).
-- De concept-specificatie voor documenten (in D1), en voor het contactmoment met een ja op keuze 4: goedkeuren en
+- Elke PR beoordelen en mergen: P0, F1, F2, S1, A1, V2, V3, V4, T1, D1, D2, C1 en de afronding, plus T2/T3 en C2.
+- De concept-specificatie voor documenten (in D1), en voor het contactmoment (in C1): goedkeuren en
   verplaatsen naar `tests/specificaties/`.
 - De nieuwe redenen in `ALLEEN_VIA_DE_API`: scenario 9 van het verslag en het oppakken door een teamleider.
 - De kopregel van `verslag-en-correctie.feature`, na V4.
@@ -184,7 +178,6 @@ CSS-klassen en per app een dunne component. Het portaal neemt in F2 alleen `veld
 
 ## Nieuwe [Q]'s
 
-- [Q] Keuze 4, 5 en 6 hierboven.
 - [Q] Een contactmoment kan alleen worden geregistreerd in het scherm waarin het is vastgelegd: er is geen route
   die het teruggeeft. Later registreren vraagt een eigen plan (plan W8).
 - [Q] "Toegewezen aan" in de teamwerkvoorraad: nu alleen toegewezen of niet. Een naam komt terug bij het plan

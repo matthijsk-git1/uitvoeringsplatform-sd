@@ -1,7 +1,7 @@
 # Plan: het contactmoment (W8) in de werkplek
 
 - Datum: 2026-11-14
-- **Status: voorstel.** Hoort bij `plan-van-aanpak-werkplek-acht-schermen.md` (spoor C).
+- **Status: besloten** (Matthijs, 2026-11-14; keuze 4 van het plan van aanpak: ja, een concept-specificatie). Hoort bij `plan-van-aanpak-werkplek-acht-schermen.md` (spoor C).
 - Onderzochte commit: `c4eb32d` (`main`)
 
 ## Wat er al ligt
@@ -73,7 +73,7 @@ ADR-0032 en `docs/dreigingsmodel/contactmoment.md`.
 
 ## De specificatie
 
-Er is geen specificatie voor het contactmoment. Voorstel, als Matthijs ja zegt (plan van aanpak, keuze 4): een
+Er is geen specificatie voor het contactmoment. Besloten (keuze 4): een
 concept in `docs/ontwerp/concept-specificaties/contactmoment.feature`, in de PR van het scherm:
 
 1. Een consulent legt een anonieme vraag vast, zonder regel in de audittrail
@@ -88,11 +88,10 @@ concept in `docs/ontwerp/concept-specificaties/contactmoment.feature`, in de PR 
 
 | Stap | Wat | Afgerond als |
 | --- | --- | --- |
-| C1 | Het scherm, de link in de kop, het dreigingsmodel bijgewerkt; met een ja op keuze 4 ook het concept | Componenttests met de nep-BFF in elke toestand, axe onder de CSP, de afbeeldingen in het schermenboek |
-| C2 | Alleen met een goedgekeurde specificatie: DSL, drivers en stappen | De scenario's groen via de API en via de browser |
+| C1 | Het scherm, de link in de kop, het dreigingsmodel bijgewerkt, en het concept van de specificatie | Componenttests met de nep-BFF in elke toestand, axe onder de CSP, de afbeeldingen in het schermenboek |
+| C2 | Na de goedkeuring van de specificatie: DSL, drivers en stappen | De scenario's groen via de API en via de browser |
 
 ## Open punten
 
-- [Q] Een concept-specificatie voor het contactmoment (keuze 4)?
 - [Q] Een contactmoment later nog registreren vraagt een route die het teruggeeft; dat raakt CM2 en vraagt een
   eigen plan. Nu niet.

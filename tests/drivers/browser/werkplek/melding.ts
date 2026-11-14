@@ -1,5 +1,6 @@
 import type { Page } from 'playwright';
 import type { Taak, UitkomstInzien, UitkomstOppakken } from '../../../dsl/poorten.ts';
+import { correctieverzoekAnker } from '../../../../apps/werkplek/src/anker.ts';
 import { apiId, uniekId } from '../../context.ts';
 import { type IngelogdePagina, werkplek } from './browser.ts';
 
@@ -61,10 +62,13 @@ export async function takenBij(ingelogd: IngelogdePagina, melding: string): Prom
     if (van === 'onbekend') throw new Error('De zaak weet niet van wie de taak is: /api/ik lukte niet');
     const link = cellen.first().getByRole('link');
     const href = (await link.count()) === 1 ? await link.getAttribute('href') : null;
-    const anker = /#correctieverzoek-([^#]+)$/.exec(href ?? '')?.[1];
+    // Het anker van de link, zoals de zaak het maakt (`anker.ts` van de werkplek).
+    const fragment = decodeURIComponent(href?.split('#')[1] ?? '');
+    const voorvoegsel = correctieverzoekAnker('');
+    const anker = fragment.startsWith(voorvoegsel) ? fragment.slice(voorvoegsel.length) : undefined;
     taken.push({
       soort,
-      correctieverzoek: anker === undefined ? null : decodeURIComponent(anker),
+      correctieverzoek: anker ?? null,
       status,
       vanMij: van === 'van jou',
     });

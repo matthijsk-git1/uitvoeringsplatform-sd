@@ -1,5 +1,6 @@
 import type { Locator, Page } from 'playwright';
 import type { UitkomstAfhandelen, UitkomstVerstrekken } from '../../../dsl/poorten.ts';
+import { correctieverzoekAnker } from '../../../../apps/werkplek/src/anker.ts';
 import { legIdVast } from '../../context.ts';
 import { type Handeling, type IngelogdePagina, werkplek } from './browser.ts';
 
@@ -117,23 +118,31 @@ async function weigering(pagina: Page, melding: ReturnType<Page['getByRole']>): 
 /** Dezelfde aanpassing als de API-driver: onderwerp a, aangepast na de correctie. */
 const AANGEPAST = 'Synthetisch: de uitkomst van het onderzoek voor onderwerp a, aangepast na de correctie.';
 
-/** Het blok van het verzoek op het verslagscherm; undefined als het er niet staat. */
-async function verzoekOp(pagina: Page, correctie: string) {
-  const blok = pagina.locator(`section[id="correctieverzoek-${correctie.replaceAll('"', '\\"')}"]`);
-  return (await blok.count()) === 1 ? blok : undefined;
+/**
+ * Het blok van het verzoek op het verslagscherm, en of het nog open is (de dt/dd "Status" in het blok). Staat het blok
+ * er niet, dan faalt de driver: een verzoek dat van het scherm verdwijnt, is geen weigering (review #251, K1).
+ */
+async function verzoekOp(pagina: Page, correctie: string): Promise<{ blok: Locator; open: boolean }> {
+  const blok = pagina.locator(`section[id="${correctieverzoekAnker(correctie).replaceAll('"', '\\"')}"]`);
+  if ((await blok.count()) !== 1) throw new Error('Het correctieverzoek staat niet op het verslagscherm');
+  const status = blok
+    .getByRole('term')
+    .filter({ hasText: /^Status$/ })
+    .locator('xpath=following-sibling::dd[1]');
+  return { blok, open: (await status.innerText()).trim() === 'open' };
 }
 
 /**
- * Verwerkt het verzoek: onderwerp a aangepast, dan "Verwerken in een nieuwe versie" en de bevestiging. Staat het verzoek
- * er niet, of is het al afgehandeld (geen knop meer), dan `geweigerd` ([P] in het plan, scenario 8); de 409 van de API
- * toetst de API-run.
+ * Verwerkt het verzoek: onderwerp a aangepast, dan "Verwerken in een nieuwe versie" en de bevestiging. Is het verzoek al
+ * afgehandeld (de status is niet meer open), dan `geweigerd` ([P] in het plan, scenario 8); de 409 van de API toetst de
+ * API-run. Is het open maar zonder knop, dan faalt de driver.
  */
 export const verwerkCorrectie: Handeling<'verwerkCorrectie'> = async (ingelogd, melding, correctie) => {
   const pagina = await openVerslag(ingelogd, melding);
   if (pagina === 'geweigerd') return 'geweigerd';
-  const verzoek = await verzoekOp(pagina, correctie);
-  const knop = verzoek?.getByRole('button', { name: 'Verwerken in een nieuwe versie' });
-  if (!verzoek || !knop || !(await knop.isVisible())) return 'geweigerd';
+  const { blok: verzoek, open } = await verzoekOp(pagina, correctie);
+  if (!open) return 'geweigerd';
+  const knop = verzoek.getByRole('button', { name: 'Verwerken in een nieuwe versie' });
 
   await pagina
     .getByRole('region', { name: 'Onderwerp a' })
@@ -144,7 +153,7 @@ export const verwerkCorrectie: Handeling<'verwerkCorrectie'> = async (ingelogd, 
   return afgehandeld(pagina, verzoek);
 };
 
-/** Neemt het verzoek niet over, met de uitleg; geen knop meer is `geweigerd`, zoals bij verwerken. */
+/** Neemt het verzoek niet over, met de uitleg; al afgehandeld is `geweigerd`, zoals bij verwerken. */
 export const neemCorrectieNietOver: Handeling<'neemCorrectieNietOver'> = async (
   ingelogd,
   melding,
@@ -153,25 +162,27 @@ export const neemCorrectieNietOver: Handeling<'neemCorrectieNietOver'> = async (
 ) => {
   const pagina = await openVerslag(ingelogd, melding);
   if (pagina === 'geweigerd') return 'geweigerd';
-  const verzoek = await verzoekOp(pagina, correctie);
-  const knop = verzoek?.getByRole('button', { name: 'Niet overnemen', exact: true });
-  if (!verzoek || !knop || !(await knop.isVisible())) return 'geweigerd';
+  const { blok: verzoek, open } = await verzoekOp(pagina, correctie);
+  if (!open) return 'geweigerd';
 
-  await knop.click();
+  await verzoek.getByRole('button', { name: 'Niet overnemen', exact: true }).click();
   await verzoek.getByRole('textbox', { name: 'Uitleg aan de inwoner' }).fill(uitleg);
   await verzoek.getByRole('button', { name: 'Niet overnemen, met deze uitleg' }).click();
   return afgehandeld(pagina, verzoek);
 };
 
 /**
- * Wat het scherm na het afhandelen zegt. Gelukt staat in het live-gebied; al afgehandeld (409) ook, en dat is een
- * weigering, zoals bij de API-driver. Niet gevonden, een invoerfout en een te groot verzoek (404, 422, 400, 413) zijn
- * een weigering in een alert, of bij de uitleg een fout aan het veld. Al het andere (even bezet, een verlopen sessie,
- * geen duidelijk antwoord, een serverfout) laat de driver hardop falen.
+ * Wat het scherm na het afhandelen zegt. Gelukt staat in het live-gebied, ook na geen duidelijk antwoord als het
+ * opnieuw opgehaalde verslag het verzoek afgehandeld toont; al afgehandeld (409) staat er ook, en dat is een weigering,
+ * zoals bij de API-driver. Niet gevonden, een invoerfout en een te groot verzoek (404, 422, 400, 413) zijn een weigering
+ * in een alert, of bij de uitleg een fout aan het veld. Al het andere (even bezet, een verlopen sessie, niet zeker, een
+ * serverfout) laat de driver hardop falen.
  */
 async function afgehandeld(pagina: Page, verzoek: Locator): Promise<UitkomstAfhandelen> {
   const status = pagina.getByRole('status');
-  const gelukt = status.getByText(/^Het correctieverzoek is (verwerkt|niet overgenomen);?/);
+  const gelukt = status.getByText(
+    /^(Het correctieverzoek is (verwerkt|niet overgenomen)|Er kwam geen duidelijk antwoord, maar het correctieverzoek is afgehandeld)/,
+  );
   const alAfgehandeld = status.getByText(/^Dit correctieverzoek was al afgehandeld/);
   const alert = pagina.getByRole('alert');
   const uitlegFout = verzoek.getByText(/^Schrijf een uitleg voor de inwoner/);

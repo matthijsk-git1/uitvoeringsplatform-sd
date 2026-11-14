@@ -61,6 +61,40 @@ is een nieuw bestand in `tests/schermenboek/<app>/`; een nieuwe toestand een reg
 
 ![Zaak, Niet gevonden of niet aan jou toegewezen](werkplek/zaak--niet-gevonden.png)
 
+### Documenten
+
+#### Een offerte, een vrijgegeven medisch advies en het persoonlijk plan van de inwoner
+
+![Documenten, Een offerte, een vrijgegeven medisch advies en het persoonlijk plan van de inwoner](werkplek/documenten--drie-documenten.png)
+
+#### Nog geen documenten, met het formulier
+
+![Documenten, Nog geen documenten, met het formulier](werkplek/documenten--leeg.png)
+
+#### Vrijgeven aan de inwoner: eerst een bevestiging, omdat het niet terug kan
+
+![Documenten, Vrijgeven aan de inwoner: eerst een bevestiging, omdat het niet terug kan](werkplek/documenten--vrijgeven-bevestigen.png)
+
+#### Na het vrijgeven ziet de inwoner de offerte
+
+![Documenten, Na het vrijgeven ziet de inwoner de offerte](werkplek/documenten--vrijgegeven.png)
+
+#### Na het toevoegen van een foto: in de lijst, nog niet zichtbaar voor de inwoner
+
+![Documenten, Na het toevoegen van een foto: in de lijst, nog niet zichtbaar voor de inwoner](werkplek/documenten--toegevoegd.png)
+
+#### Toevoegen zonder iets in te vullen: per veld wat er ontbreekt
+
+![Documenten, Toevoegen zonder iets in te vullen: per veld wat er ontbreekt](werkplek/documenten--formulier-onvolledig.png)
+
+#### De API herkent het bestand niet als PDF, JPEG of PNG
+
+![Documenten, De API herkent het bestand niet als PDF, JPEG of PNG](werkplek/documenten--geweigerd-type.png)
+
+#### Niet gevonden of niet aan jou toegewezen
+
+![Documenten, Niet gevonden of niet aan jou toegewezen](werkplek/documenten--niet-gevonden.png)
+
 ### Teamleider en zonder rol
 
 #### Ingelogd als teamleider, zonder rol consulent

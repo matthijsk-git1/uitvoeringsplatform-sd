@@ -69,9 +69,12 @@ const dagVan = (tijdstip: string): string => dagOpmaak.format(new Date(tijdstip)
 const MB = 1024 * 1024;
 const megabytes = new Intl.NumberFormat('nl-NL', { maximumFractionDigits: 1 });
 
-/** De grootte zoals de consulent hem leest: onder een MB in kB, daarboven in MB met één decimaal. */
+/**
+ * De grootte zoals de consulent hem leest: onder een MB in kB, daarboven in MB met één decimaal. Een harde spatie
+ * tussen getal en eenheid, zodat die in een smalle kolom bij elkaar blijven.
+ */
 const grootte = (bytes: number): string =>
-  bytes < MB ? `${Math.max(1, Math.round(bytes / 1024))} kB` : `${megabytes.format(bytes / MB)} MB`;
+  bytes < MB ? `${Math.max(1, Math.round(bytes / 1024))}\u00a0kB` : `${megabytes.format(bytes / MB)}\u00a0MB`;
 
 const NIET_GEVONDEN = 'Deze melding is niet gevonden of niet aan jou toegewezen.';
 

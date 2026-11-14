@@ -82,16 +82,16 @@ describe('de lijst', () => {
         .map((k) => k.textContent),
     ).toEqual(['Omschrijving', 'Soort', 'Herkomst', 'Toegevoegd op', 'Bestand', 'Ziet de inwoner het?', 'Vrijgeven']);
     expect(rijen().map((r) => cellen(r).slice(0, 6))).toEqual([
-      ['Synthetisch: offerte traplift', 'Offerte', 'Externe partij', '19 oktober 2026', 'PDF, 240 kB', 'nee'],
+      ['Synthetisch: offerte traplift', 'Offerte', 'Externe partij', '19 oktober 2026', 'PDF, 240\u00a0kB', 'nee'],
       [
         'Synthetisch: advies over de trap naar de voordeur',
         'Medisch advies',
         'Externe partij',
         '26 oktober 2026',
-        'PDF, 1,5 MB',
+        'PDF, 1,5\u00a0MB',
         'ja',
       ],
-      ['persoonlijk plan', 'Persoonlijk plan', 'Inwoner', '21 oktober 2026', 'JPEG, 800 kB', 'nee'],
+      ['persoonlijk plan', 'Persoonlijk plan', 'Inwoner', '21 oktober 2026', 'JPEG, 800\u00a0kB', 'nee'],
     ]);
   });
 
@@ -189,7 +189,7 @@ describe('toevoegen', () => {
       'Overig',
       'Consulent',
       '16 november 2026',
-      'PNG, 1 kB',
+      'PNG, 1\u00a0kB',
       'nee',
     ]);
     // De lijst niet opnieuw opgehaald: dat zou elk document nog eens in de audit zetten.

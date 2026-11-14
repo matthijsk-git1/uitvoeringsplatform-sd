@@ -1,6 +1,7 @@
 import { AxeBuilder } from '@axe-core/playwright';
 import type { Page } from 'playwright';
-import { omgeving, legVast, nieuwScenario, uniekId } from '../drivers/context.ts';
+import { herstelRollen } from '../drivers/api/aanmelden.ts';
+import { legVast, nieuwScenario } from '../drivers/context.ts';
 import { BeheerTestgegevensViaDeDatabase, sluitDatabases } from '../drivers/database/testgegevens-via-de-database.ts';
 import {
   bewaarSporen,
@@ -9,17 +10,18 @@ import {
   nieuweContext,
   sluitBrowser,
 } from '../drivers/browser/werk-via-de-browser.ts';
+import { alleSchermen, type Gebruiker, TESTGEBRUIKERS } from './werkplek/scherm.ts';
 
 // Geautomatiseerde toegankelijkheidscheck van de werkplek (PoC-plan week 2, ADR-0006): axe op
 // elke pagina en toestand van de werkplek, met de regels voor WCAG 2.0, 2.1 en 2.2 op niveau A
 // en AA. Elke overtreding laat de check falen. Een automatische check vindt maar een deel van
 // de problemen; handmatig toetsen blijft nodig. Het Keycloak-formulier is niet van ons en valt
 // erbuiten. Draait in de omgevingstest, terwijl de werkplek in vite preview draait.
+// De schermen staan elk in een eigen bestand in `werkplek/` (zie `werkplek/scherm.ts`); de check loopt ze af
+// op de volgorde van hun nummer, en per scherm de toestanden op volgorde.
 
 const NORMEN = ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa'];
-const PEILDATUM = '2026-11-16';
 
-const url = (pad: string): string => new URL(pad, omgeving('WERKPLEK_URL')).href;
 let overtredingen = 0;
 
 async function controleer(pagina: Page, naam: string): Promise<void> {
@@ -36,48 +38,41 @@ async function controleer(pagina: Page, naam: string): Promise<void> {
   }
 }
 
+// Per gebruiker één pagina, pas gemaakt bij de eerste toestand die hem nodig heeft: zonder sessie een nieuwe
+// context, anders ingelogd als de testgebruiker van die gebruiker.
+const paginas = new Map<Gebruiker, Page>();
+async function paginaVan(wie: Gebruiker, beheer: BeheerTestgegevensViaDeDatabase): Promise<Page> {
+  let pagina = paginas.get(wie);
+  if (!pagina) {
+    if (wie === 'anoniem') pagina = await (await nieuweContext()).newPage();
+    else {
+      const testgebruiker: { naam: string; ookConsulent?: boolean } = TESTGEBRUIKERS[wie];
+      if (testgebruiker.ookConsulent) await beheer.werktOokAlsConsulent(testgebruiker.naam);
+      pagina = await logIn(await nieuweContext(), testgebruiker.naam);
+    }
+    paginas.set(wie, pagina);
+  }
+  return pagina;
+}
+
 // Ook de CSP: een pagina die alleen zonder de securityheaders werkt, is niet af (LES-0006).
 let schendingen: string[];
 let mislukt = true;
 try {
-  // Synthetische meldingen voor Fatima, zo gekozen dat op de peildatum alle vier de
-  // termijnstatussen (R-002) op het scherm staan.
+  const schermen = await alleSchermen();
+  // Synthetische testgegevens; elk scherm zet klaar wat het nodig heeft.
   nieuwScenario();
-  legVast('Fatima', 'Vlietdorp');
+  for (const { naam, gemeente } of Object.values(TESTGEBRUIKERS)) legVast(naam, gemeente);
   const beheer = new BeheerTestgegevensViaDeDatabase();
-  await beheer.wijsMeldingToe('Vlietdorp', 'T-ruim', '2026-11-02', 'Fatima');
-  await beheer.wijsMeldingToe('Vlietdorp', 'T-let-op', '2026-10-12', 'Fatima');
-  await beheer.wijsMeldingToe('Vlietdorp', 'T-vandaag', '2026-10-05', 'Fatima');
-  await beheer.wijsMeldingToe('Vlietdorp', 'T-verstreken', '2026-09-28', 'Fatima');
+  for (const scherm of schermen) await scherm.testgegevens?.(beheer);
 
-  const anoniem = await (await nieuweContext()).newPage();
-  await anoniem.goto(url('/'));
-  await anoniem
-    .getByRole('link', { name: /^Inloggen bij / })
-    .first()
-    .waitFor();
-  await controleer(anoniem, 'startscherm');
-  await anoniem.goto(url('/?inloggen=mislukt'));
-  await anoniem.getByText('Inloggen is niet gelukt').waitFor();
-  await controleer(anoniem, 'startscherm na een mislukte inlog');
-
-  const pagina = await logIn(await nieuweContext(), 'Fatima');
-  await pagina.goto(url(`/?peildatum=${PEILDATUM}`));
-  await pagina.getByRole('table', { name: /Werkvoorraad/ }).waitFor();
-  await controleer(pagina, 'werkvoorraad met alle termijnstatussen');
-
-  const id = uniekId('T-let-op');
-  await pagina.goto(url(`/meldingen/${id}?peildatum=${PEILDATUM}`));
-  await pagina.getByRole('button', { name: `Oppakken melding ${id}` }).waitFor();
-  await controleer(pagina, 'pagina van een melding');
-
-  await pagina.getByRole('button', { name: `Oppakken melding ${id}` }).click();
-  await pagina.getByRole('status').getByText('is opgepakt').waitFor();
-  await controleer(pagina, 'melding na oppakken, met bevestiging');
-
-  await pagina.goto(url('/meldingen/bestaat-niet'));
-  await pagina.getByRole('alert').waitFor();
-  await controleer(pagina, 'melding niet gevonden');
+  for (const scherm of schermen) {
+    for (const toestand of scherm.toestanden) {
+      const pagina = await paginaVan(toestand.wie ?? scherm.wie, beheer);
+      await toestand.zet(pagina);
+      await controleer(pagina, toestand.naam);
+    }
+  }
   mislukt = false;
 } finally {
   schendingen = cspSchendingen();
@@ -85,6 +80,8 @@ try {
   await bewaarSporen('toegankelijkheid', mislukt || overtredingen > 0 || schendingen.length > 0);
   await sluitBrowser();
   await sluitDatabases();
+  // Een rol die een testgebruiker voor deze check kreeg, gaat er weer af (LES-0011); zonder zo'n rol niets.
+  await herstelRollen();
 }
 
 for (const schending of schendingen) console.log(`FOUT: schending van de CSP: ${schending}`);

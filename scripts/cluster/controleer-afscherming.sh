@@ -6,7 +6,8 @@
 #     (ADR-0030);
 #   - de NetworkPolicies laten alleen de bedoelde verbindingen door (alleen de werkplek bij de BFF
 #     en alleen het portaal bij de BFF van het portaal, waarop VERTROUWDE_PROXY_HOPS rust, ADR-0026;
-#     alleen de kennisgever bij Mailpit, en de kennisgever alleen naar postgres en Mailpit, ADR-0031);
+#     alleen de kennisgever bij Mailpit, en de kennisgever alleen naar postgres en Mailpit, ADR-0031;
+#     de herstelpod van herstel.sh alleen naar postgres, ADR-0021, aanvulling 2026-11-14);
 #   - Mailpit spreekt SMTP alleen met TLS (ADR-0031);
 #   - Pod Security restricted weigert een pod met meer rechten;
 #   - de images zijn ondertekend door de bouwidentiteit, en cosign verify weigert een andere
@@ -37,6 +38,26 @@ echo "== NetworkPolicies (open of dicht, gezien vanuit de pod)"
 # De lijst en de sondes staan in netwerkcontroles.sh: tegelijk per bron-pod, de uitkomsten in de vaste
 # volgorde (getest in scripts/ci/test-netwerkcontroles.sh).
 netwerkcontroles
+
+echo "== De herstelpod: alleen naar postgres (ADR-0021, aanvulling 2026-11-14)"
+# Een pod zoals herstel.sh hem start (gedeeld.sh), met een sonde in plaats van herstel-cli. Hij leeft alleen zo
+# lang als de sonde. Per doel open of dicht, op één regel.
+herstel_sonde='
+  const net = require("net");
+  const doelen = process.argv.slice(1).map((d) => d.split(":"));
+  Promise.all(doelen.map(([h, p]) => new Promise((klaar) => {
+    const s = net.connect(Number(p), h);
+    s.setTimeout(3000);
+    s.on("connect", () => { s.destroy(); klaar("open"); });
+    for (const e of ["timeout", "error"]) s.on(e, () => { s.destroy(); klaar("dicht"); });
+  }))).then((u) => console.log("sonde " + u.join(" ")));'
+herstel_pod="herstel-sonde-$(od -An -N4 -tx1 /dev/urandom | tr -d ' \n')"
+herstel_uit=$(k -n "$NS" run "$herstel_pod" -i --rm --quiet --restart=Never --image="$(api_image)" \
+  --override-type=strategic --overrides="$(herstelpod_overrides "$herstel_pod" "$(api_image)" \
+  "$(jq -cn --arg c "$herstel_sonde" '["-e", $c, "postgres:5432", "keycloak:8443", "objectopslag:8443", "api:3000"]')")" \
+  </dev/null 2>&1 | sed -n 's/^sonde //p' || true)
+verwacht "herstelpod -> postgres:5432, keycloak:8443, objectopslag:8443, api:3000" "open dicht dicht dicht" \
+  "${herstel_uit:-geen uitkomst (pod niet gestart)}"
 
 echo "== Mailpit: SMTP alleen met TLS (ADR-0031)"
 # Vanuit de kennisgever: met TLS en de CA van het cluster (NODE_EXTRA_CA_CERTS) groet Mailpit met 220;

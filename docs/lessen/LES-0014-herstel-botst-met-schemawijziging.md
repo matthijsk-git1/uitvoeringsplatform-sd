@@ -59,49 +59,37 @@ gegevens houdt (nu: `audit`) tegen een herstel uit een back-up van vóór die mi
 
 ## Borging
 
-- Gekozen borging: pipeline-controle, in de CI-job `cluster`: `oefen-herstel.sh` (aangeroepen in
-  `scripts/ci/cluster.sh`, regel 46).
-- Waar: `scripts/cluster/oefen-herstel.sh`, regels 124-130 en 172-173.
+Bijgewerkt in PR #235, na het besluit voor variant B: terugzetten en daarna migreren (ADR-0021, aanvulling
+2026-11-14).
 
-De borging is niet volledig:
+- Gekozen borging: pipeline-controle, in de CI-job `omgeving`: `scripts/ci/test-herstel-schema.sh` (aangeroepen
+  in `scripts/ci/test-omgeving.sh`, tegen postgres in compose). Zonder `DB_HOST` start het script een
+  wegwerp-postgres.
+- Het script draait herstel-cli met de echte migraties op een wegwerpgemeente. Vier gevallen:
+  1. een back-up op de één-na-laatste migratie, dan de laatste migratie, dan per actortype een auditregel en een
+     voorkeur voor de kennisgeving, dan herstel. Elke regel van na de back-up staat er nog, met dezelfde inhoud.
+     Het schema is gelijk aan ervoor en de stand is de laatste migratie. De app-rol kan lezen en auditregels
+     schrijven;
+  2. hetzelfde met een back-up van vóór migratie 0006: `audit` had toen nog geen kolom `actortype`;
+  3. een migratie die binnen het herstel faalt: het herstel faalt, en audit, schema, stand en teller zijn niet
+     veranderd;
+  4. een back-up met `COPY` (van vóór `--inserts`): herstel-cli weigert hem met een melding, en er is niets
+     veranderd.
+- De actortypes komen uit de check op `audit` in `pg_catalog`, niet met de hand. Een nieuw actortype toetst zich
+  dus zelf. Het schema vergelijkt het script per regel met `platteGroepering` uit `herstel.ts`, net als het
+  herstel zelf.
 
-- [F] De oefening toetst niet wat hier misging. Ze maakt haar back-up met het schema van nu (zie "Hoe
-  ontdekt"), dus de check in de back-up kent `inlog` al. Ze toetst alleen dat een regel met `inlog` een
-  herstel met hetzelfde schema overleeft.
-- [A] Niet gedraaid, afgeleid uit de code: met het oude `herstel.sh` was de oefening ook groen geweest.
-  De terugval naar de oude check is in CI dus niet geborgd; alleen met de hand getoetst in PR #197.
-- [F] `herstel.sh` regelt alleen de check met de naam `audit_actortype_geldig`. Een andere of nieuwe check op
-  `audit` valt erbuiten. De oefening zou dat niet zien, om dezelfde reden.
-- [F] Een nieuwe kolom op `audit` breekt het herstel uit een oudere back-up ook. Getoetst in een
-  wegwerp-postgres 16 met de kern van `herstel.sh` (bewaren, `pg_restore --clean --if-exists`, terugzetten
-  in één transactie): `audit` met twee kolommen, back-up, een kolom erbij en een regel, herstel. Uitkomst:
-  `INSERT has more expressions than target columns`; alles teruggedraaid. Migratie 0006 voegde zo'n kolom
-  (`actortype`) toe. Haar commentaar zegt dat de beheerscripts ook een back-up van vóór 0006 kunnen
-  herstellen. [A] Niet gedraaid, maar volgens deze test lukt dat met de bewaarde regels van nu niet meer.
-- [F] Een nieuwe tabel met een foreign key naar een tabel uit de back-up breekt het herstel ook. Getoetst
-  op dezelfde manier: `pg_restore --clean` kan de oude tabel niet weggooien
-  (`cannot drop constraint melding_pkey ... because other objects depend on it`); alles teruggedraaid.
-  LES-0010 ging over de oefening; dit gaat over het herstel zelf, uit een back-up van vóór zo'n tabel.
+Wat dit dekt van de punten hiervoor:
 
-Bij een volgende migratie die `audit` raakt (een check, een kolom, een standaardwaarde), of een tabel met
-een foreign key naar een tabel die al bestaat:
+- [F] De oefening in de job `cluster` maakt haar back-up met het schema van nu. Geval 1 en 2 maken de back-up
+  op een oudere migratie. Dat toetst wat hier misging.
+- [F] Een nieuwe check, een nieuwe kolom of een nieuwe tabel met een foreign key: het herstel gooit het schema
+  `public` weg, zet de back-up terug en migreert daarna. De bewaarde regels komen pas terug in het schema van
+  nu. Geval 2 toetst een nieuwe kolom op `audit` (0006).
+- [F] Het voorstel voor een test buiten het cluster is uitgevoerd: dat is `test-herstel-schema.sh`. De [Q] over
+  weigeren of terugzetten en migreren is beantwoord: variant B.
+- [A] Een nieuwe tabel met een foreign key naar een bestaande tabel is niet apart getoetst. Het herstel gooit het
+  hele schema weg en draait `pg_restore` zonder `--clean`. De fout van `--clean` kan daarom niet meer optreden.
 
-1. Maak een back-up op de migratie ervóór, draai de nieuwe migratie, schrijf een regel die alleen in het
-   nieuwe schema past, en draai `herstel.sh` (of de kern ervan) met die back-up. Het moet lukken, en de regel
-   moet blijven staan. Noem in de PR dat dit gedraaid is.
-2. Lukt het niet: pas `herstel.sh` aan, zoals in PR #197 voor de check, of leg het voor als [Q].
-3. Maak up van de migratie zo dat hij ook slaagt als het schema al nieuw is: na het herstel draait hij
-   opnieuw.
-
-Voorstellen voor een betere borging, niet uitgevoerd (ze raken ADR-0021 en de werkwijze voor migraties):
-
-- [P] Een test die een herstel uit een oudere back-up echt doet, buiten het cluster, bijvoorbeeld in de job
-  `omgeving`: een wegwerpdatabase migreren tot de één-na-laatste migratie, een back-up maken, naar de
-  laatste migreren, per check op `audit` een regel schrijven die alleen het nieuwe schema toelaat (de checks
-  en kolommen uit `pg_catalog`, niet met de hand), dan herstellen en controleren dat elke regel er nog
-  staat. Dan toetst een nieuwe check of kolom zichzelf. Daarvoor moet de SQL van `herstel.sh` ook buiten
-  het cluster te draaien zijn.
-- [P] `herstel.sh` alle checks op `audit` laten bewaren en terugzetten, niet één op naam.
-- [Q] Voor de eigenaar: moet `herstel.sh` een back-up uit een ander schema (een andere stand van de
-  migratietabel) weigeren met een duidelijke melding, of terugzetten en daarna migreren? Een nieuwe kolom
-  of een nieuwe tabel met een foreign key laat zich niet zo eenvoudig terugzetten als een check.
+Bij een volgende migratie die `audit` raakt: draai `test-herstel-schema.sh` (lokaal met een wegwerp-postgres, of
+in de job `omgeving`). Noem in de PR dat dit gedraaid is.

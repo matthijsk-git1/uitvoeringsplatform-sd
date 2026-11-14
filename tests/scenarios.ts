@@ -75,17 +75,16 @@ const TAAK_NOG_NIET_IN_DE_BROWSER =
   'de werkplek toont nog niet van wie een taak is; takenBij in de browser komt met V4 (plan zaak en verslag, stap 4)';
 const TEAMLEIDER_ZONDER_OPPAKKEN =
   'de teamwerkvoorraad biedt de teamleider geen oppakken; de weigering van de API toetst alleen de API-run (T1)';
-const VERSLAG_ZONDER_SCHERM = 'de werkplek heeft nog geen scherm voor het verslag (R-012, R-014, R-017)';
+// Sinds V3 kan de werkplek het verslag invullen en delen, en leest de portaal-driver het verslag: scenario 1 tot en met
+// 4 lopen ook via de browser. Een correctie afhandelen en vragen komt met stap 4 (plan-werkplek-zaak-en-verslag.md).
+const VERSLAG_ZONDER_SCHERM =
+  'de werkplek heeft nog geen scherm voor het afhandelen van een correctie (R-017; plan stap 4)';
 
 export const ALLEEN_VIA_DE_API: Readonly<Record<string, string>> = {
   // teamwerkvoorraad.feature. De andere elf, en het scenario over Vlietdorp in melden-in-het-portaal.feature, lopen
   // ook via de browser: het scherm teamwerkvoorraad en het adres van de zaak (T1; plan van aanpak, keuze 6).
   'Een teamleider kan een melding niet oppakken': TEAMLEIDER_ZONDER_OPPAKKEN,
-  // verslag-en-correctie.feature
-  'De consulent verstrekt een volledig verslag en de inwoner leest het in het portaal': VERSLAG_ZONDER_SCHERM,
-  'Een verslag met een leeg onderwerp kan niet worden verstrekt': VERSLAG_ZONDER_SCHERM,
-  'Zonder instemming met berichten via het portaal wordt het verslag niet verstrekt': VERSLAG_ZONDER_SCHERM,
-  'Alleen de cliënt leest het verslag': VERSLAG_ZONDER_SCHERM,
+  // verslag-en-correctie.feature. De vier over verstrekken en lezen lopen ook via de browser (V3).
   'Een correctieverzoek wordt een taak voor de consulent': VERSLAG_ZONDER_SCHERM,
   'De consulent past het verslag aan en de inwoner ziet de nieuwe versie': VERSLAG_ZONDER_SCHERM,
   'De consulent neemt de correctie niet over en de inwoner leest waarom': VERSLAG_ZONDER_SCHERM,

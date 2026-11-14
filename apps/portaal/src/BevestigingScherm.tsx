@@ -31,7 +31,11 @@ export function BevestigingScherm({ ingediend }: { ingediend: Ingediend }) {
 }
 
 /** De inhoud van een ontvangstbevestiging; hier na het melden, en als bericht (R-021). */
-export function Bevestiging({ bevestiging }: { bevestiging: Bericht['inhoud'] }) {
+export function Bevestiging({
+  bevestiging,
+}: {
+  bevestiging: Extract<Bericht, { soort: 'ontvangstbevestiging' }>['inhoud'];
+}) {
   return (
     <>
       <dl className="uitvoeringsplatform-gegevens">

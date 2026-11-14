@@ -33,6 +33,7 @@ export interface Schema {
   bericht: BerichtTabel;
   kennisgevingvoorkeur: KennisgevingvoorkeurTabel;
   kennisgevingverzending: KennisgevingverzendingTabel;
+  kennisgeving_opnieuw_instellen: KennisgevingOpnieuwInstellenTabel;
 }
 
 export interface MeldingTabel {
@@ -352,8 +353,9 @@ export interface ContactmomentmeldingTabel {
 export interface BerichtTabel {
   id: string;
   persoon: string;
-  melding: string;
-  /** ontvangstbevestiging */
+  /** Null bij een bericht dat bij geen melding hoort (sinds migratie 0021). */
+  melding: string | null;
+  /** ontvangstbevestiging of voorkeur opnieuw instellen */
   soort: string;
   /** De momentopname, als JSON; geen vrije tekst van de inwoner. */
   inhoud: ColumnType<unknown, string, never>;
@@ -377,8 +379,21 @@ export interface KennisgevingverzendingTabel {
   tijdstip: ColumnType<Date, string, never>;
   /** verstuurd, mislukt of niet verstuurd */
   uitkomst: string;
-  /** geen adres, afgemeld of mailserver; nooit een foutmelding of een adres. */
+  /** geen adres, afgemeld, opnieuw instellen of mailserver; nooit een foutmelding of een adres. */
   reden: string | null;
   /** De voorkeur met het gebruikte adres; null als er geen was. */
   voorkeur: string | null;
+}
+
+/**
+ * Na een herstel: de persoon moet de voorkeur opnieuw instellen zolang `voorkeur` (de laatste voorkeur bij het
+ * herstel, of null) nog zijn laatste voorkeur is (ADR-0031, aanvulling 2026-11-14; KG9). Alleen de beheerrol
+ * voegt toe.
+ */
+export interface KennisgevingOpnieuwInstellenTabel {
+  id: Generated<string>;
+  persoon: string;
+  voorkeur: string | null;
+  bericht: string;
+  tijdstip: ColumnType<Date, string, never>;
 }

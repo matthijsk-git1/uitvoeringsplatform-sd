@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { BffFout, CSRF, json } from './basis';
+import { BffFout, CSRF, json, opnieuwNa } from './basis';
 
 // De documenten bij een melding (W5; R-018, ADR-0030): de lijst, toevoegen, ophalen als bijlage en vrijgeven aan
 // de inwoner. De schema's volgen precies wat de API geeft (`DocumentVoorDeConsulent` in
@@ -52,12 +52,6 @@ export async function haalDocumenten(melding: string): Promise<Document[] | unde
 
 /** Wat de API zegt bij een weigering met 422: welke eis niet gehaald is (`Ongeldige invoer: <fout>`). */
 const weigeringSchema = z.object({ message: z.string() });
-
-/** Een 503 omdat de melding even bezet is (ADR-0033, aanvulling 2026-11-14): na hoeveel seconden opnieuw. */
-function opnieuwNa(antwoord: Response): number | null {
-  const waarde = Number.parseInt(antwoord.headers.get('retry-after') ?? '', 10);
-  return Number.isFinite(waarde) && waarde >= 0 ? waarde : null;
-}
 
 /**
  * Het antwoord zegt niet of de API het deed: de BFF brak het verzoek af na zijn timeout (504) of bereikte de API

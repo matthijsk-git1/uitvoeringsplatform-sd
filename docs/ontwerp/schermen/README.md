@@ -126,6 +126,34 @@ in de cloudomgeving; een volledige run hoort daar ook, anders wisselt een scherm
 
 ![Verslag, De sessie is verlopen (401): de invoer blijft staan, opnieuw inloggen in een nieuw tabblad](werkplek/verslag--sessie-verlopen.png)
 
+#### Een volledig verslag delen: eerst de vraag, want het kan niet terug
+
+![Verslag, Een volledig verslag delen: eerst de vraag, want het kan niet terug](werkplek/verslag--delen-bevestigen.png)
+
+#### Na het delen: de versie en het tijdstip, en het formulier op slot
+
+![Verslag, Na het delen: de versie en het tijdstip, en het formulier op slot](werkplek/verslag--na-het-delen.png)
+
+#### Delen met wijzigingen die nog niet zijn opgeslagen: eerst opslaan, er gaat niets weg
+
+![Verslag, Delen met wijzigingen die nog niet zijn opgeslagen: eerst opslaan, er gaat niets weg](werkplek/verslag--eerst-opslaan.png)
+
+#### Niet gedeeld: twee onderwerpen leeg, met de fout aan elk leeg veld
+
+![Verslag, Niet gedeeld: twee onderwerpen leeg, met de fout aan elk leeg veld](werkplek/verslag--niet-gedeeld-leeg.png)
+
+#### Niet gedeeld: de inwoner stemde niet in met berichten via het portaal
+
+![Verslag, Niet gedeeld: de inwoner stemde niet in met berichten via het portaal](werkplek/verslag--niet-gedeeld-geen-instemming.png)
+
+#### Delen terwijl de melding even bezet is (503 met Retry-After, ADR-0033)
+
+![Verslag, Delen terwijl de melding even bezet is (503 met Retry-After, ADR-0033)](werkplek/verslag--delen-even-bezet.png)
+
+#### Al gedeeld, bijvoorbeeld in een ander tabblad (409): opnieuw opgehaald, op slot
+
+![Verslag, Al gedeeld, bijvoorbeeld in een ander tabblad (409): opnieuw opgehaald, op slot](werkplek/verslag--al-gedeeld.png)
+
 #### Al gedeeld met de inwoner: te lezen, op slot
 
 ![Verslag, Al gedeeld met de inwoner: te lezen, op slot](werkplek/verslag--gedeeld.png)

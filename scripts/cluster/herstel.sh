@@ -11,9 +11,11 @@
 #   - het herstel zelf krijgt een auditregel, met de databaserol als actor, de stand van de back-up en de
 #     migraties die het herstel draaide.
 # Een voorkeur voor de kennisgeving per e-mail (adres, aan of uit; ADR-0031) die na de back-up veranderde,
-# staat na het herstel weer zoals in de back-up. Het script zet die niet zelf terug, maar meldt wie het
-# betreft: de personen met een auditregel 'kennisgeving instellen' die niet in de back-up staat. Alleen
-# het persoons-ID, nooit een adres of BSN (dreigingsmodel kennisgeving, KG9).
+# staat na het herstel weer zoals in de back-up. Het herstel zet die niet zelf terug. Het meldt wie het betreft:
+# de personen met een auditregel 'kennisgeving instellen' die niet in de back-up staat. Alleen het persoons-ID,
+# nooit een adres of BSN. Elk van hen krijgt in dezelfde transactie een bericht in het portaal en een markering:
+# de kennisgever mailt niet tot de persoon de voorkeur opnieuw instelt (dreigingsmodel kennisgeving KG9; ADR-0031,
+# aanvulling 2026-11-14).
 #
 # Zo gaat het:
 #   1. pg_restore maakt in de postgres-pod eerst een SQL-bestand (/tmp, een emptyDir). Een kapotte back-up faalt
@@ -72,6 +74,8 @@ gemigreerd=$(regel 'gemigreerd ')
 bewaard=$(regel 'bewaard ')
 afwijkend=$(regel 'afwijkend ')
 voorkeuren=$(regel 'voorkeur ')
+opnieuw=$(regel 'opnieuw instellen ')
+zonder_persoon=$(regel 'zonder persoon ')
 echo "ok: gemeente_$gemeente teruggezet uit $bestand (stand van de back-up: $stand_back_up)"
 if [ "$gemigreerd" != niets ]; then
   echo "ok: daarna gemigreerd: $gemigreerd"
@@ -82,7 +86,11 @@ if [ "${afwijkend:-0}" != 0 ]; then
 fi
 if [ -n "$voorkeuren" ]; then
   echo "LET OP: $(echo "$voorkeuren" | wc -l | tr -d ' ') persoon/personen veranderden na de back-up hun voorkeur voor de"
-  echo "kennisgeving per e-mail (adres, aan of uit). Nu geldt weer de voorkeur uit de back-up; het herstel zet die"
-  echo "niet terug. Vraag hen de voorkeur opnieuw in te stellen. Persoons-ID's:"
+  echo "kennisgeving per e-mail (adres, aan of uit). Nu staat weer de voorkeur uit de back-up. ${opnieuw:-?} van hen"
+  echo "kregen een bericht in het portaal; de kennisgever mailt hen niet tot ze de voorkeur opnieuw instellen."
+  if [ "${zonder_persoon:-0}" != 0 ]; then
+    echo "$zonder_persoon persoon/personen ontstonden pas na de back-up en bestaan nu niet meer; geen bericht."
+  fi
+  echo "Persoons-ID's:"
   echo "$voorkeuren" | sed 's/^/  - /'
 fi

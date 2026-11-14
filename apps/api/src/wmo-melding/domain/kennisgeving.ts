@@ -8,6 +8,9 @@ import { GEEN_VOORKEUR, type Kennisgevingvoorkeur } from './bericht.js';
 // - Opnieuw proberen na een mislukte poging: na 5 minuten, zonder maximum, ook na de 48 uur [P] (ADR-0031,
 //   aanvulling B3b).
 // - De mail bevat geen persoonsgegevens en niets over de zaak (ADR-0031).
+// - Na een herstel uit een back-up is de voorkeur niet te vertrouwen: geen mail tot de inwoner de voorkeur
+//   opnieuw instelt [P] (ADR-0031, aanvulling 2026-11-14; dreigingsmodel kennisgeving KG9; besluit van de
+//   eigenaar 2026-11-13).
 
 export const TERMIJN_UREN = 48;
 export const OPNIEUW_NA_MINUTEN = 5;
@@ -16,7 +19,7 @@ export const UITKOMSTEN = ['verstuurd', 'mislukt', 'niet verstuurd'] as const;
 export type Uitkomst = (typeof UITKOMSTEN)[number];
 
 /** Een vaste code, nooit een foutmelding van de mailserver: die kan het adres bevatten. */
-export const REDENEN = ['geen adres', 'afgemeld', 'mailserver'] as const;
+export const REDENEN = ['geen adres', 'afgemeld', 'opnieuw instellen', 'mailserver'] as const;
 export type Reden = (typeof REDENEN)[number];
 
 export interface Poging {
@@ -60,13 +63,16 @@ export function teLaat(toegankelijkOp: string, nu: string): boolean {
 
 export type Besluit =
   | { readonly versturen: true; readonly adres: string }
-  | { readonly versturen: false; readonly reden: Extract<Reden, 'geen adres' | 'afgemeld'> };
+  | { readonly versturen: false; readonly reden: Exclude<Reden, 'mailserver'> };
 
 /**
  * Wat er met de kennisgeving gebeurt, op grond van de laatste voorkeur van de inwoner. Zonder voorkeur geldt
- * de wettelijke standaard (wel een kennisgeving), die zonder adres niet te versturen is.
+ * de wettelijke standaard (wel een kennisgeving), die zonder adres niet te versturen is. `opnieuwInstellen`:
+ * na een herstel moet de inwoner de voorkeur eerst opnieuw instellen (KG9); die gaat vóór alles, want juist de
+ * voorkeur is dan niet te vertrouwen.
  */
-export function besluit(voorkeur: Kennisgevingvoorkeur | undefined): Besluit {
+export function besluit(voorkeur: Kennisgevingvoorkeur | undefined, opnieuwInstellen = false): Besluit {
+  if (opnieuwInstellen) return { versturen: false, reden: 'opnieuw instellen' };
   const { adres, wilKennisgeving } = voorkeur ?? GEEN_VOORKEUR;
   if (!wilKennisgeving) return { versturen: false, reden: 'afgemeld' };
   if (adres === null) return { versturen: false, reden: 'geen adres' };

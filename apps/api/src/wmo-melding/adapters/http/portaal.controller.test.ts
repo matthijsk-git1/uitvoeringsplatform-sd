@@ -121,12 +121,12 @@ const berichten = {
     if (id !== 'B-M-1') throw new MeldingNietGevonden();
     return { id, melding: 'M-1', soort: 'ontvangstbevestiging', inhoud: {}, toegankelijkOp: 'x' };
   },
-  voorkeur: async () => ({ adres: null, wilKennisgeving: true }),
+  voorkeur: async () => ({ adres: null, wilKennisgeving: true, opnieuwInstellen: false }),
   stelIn: async (_inwoner: Inwoner, invoer: { wilKennisgeving?: boolean; adres?: string | null }) => {
     if (invoer.wilKennisgeving === true && !invoer.adres)
       throw new OngeldigeInvoer('een kennisgeving vraagt een e-mailadres');
     voorkeuren.push(invoer);
-    return { adres: invoer.adres ?? null, wilKennisgeving: invoer.wilKennisgeving ?? true };
+    return { adres: invoer.adres ?? null, wilKennisgeving: invoer.wilKennisgeving ?? true, opnieuwInstellen: false };
   },
 };
 

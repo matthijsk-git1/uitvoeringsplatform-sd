@@ -60,6 +60,21 @@ export const concept: Verslag = {
   versies: [],
 };
 
+/** Een volledig concept, nog niet gedeeld: alle zeven onderwerpen ingevuld of niet van toepassing met een reden. */
+export const volledig: Verslag = {
+  ...concept,
+  bijgewerkt: '2026-11-16T12:40:00.000Z',
+  onderwerpen: zeven({
+    a: { inhoud: 'Synthetisch: de inwoner wil weer zelf boodschappen doen.', herkomst: 'gesprek' },
+    b: { inhoud: 'Synthetisch: met een tweede trapleuning lukt de trap misschien zelf.', herkomst: 'gesprek' },
+    c: { inhoud: 'Synthetisch: een buurman helpt eens per week.', herkomst: 'hulpvraag' },
+    d: { nietVanToepassingReden: 'Synthetisch: er is geen mantelzorger.', herkomst: 'gesprek' },
+    e: { inhoud: 'Synthetisch: de boodschappendienst van het wijkcentrum.', herkomst: 'gesprek' },
+    f: { nietVanToepassingReden: 'Synthetisch: geen andere partijen nodig.', herkomst: 'gesprek' },
+    g: { inhoud: 'Synthetisch: een eigen bijdrage volgens de verordening.', herkomst: 'gesprek' },
+  }),
+};
+
 /** Gedeeld met de inwoner op 12 november 2026 (versie 1, nog geen reactie); het concept is dat van versie 1. */
 export const verstrekt: Verslag = {
   ...concept,

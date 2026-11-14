@@ -15,6 +15,8 @@ export type Wie = { gemeente: string; rollen: string[] } | 'anoniem';
 export interface Antwoord {
   status: number;
   lichaam?: unknown;
+  /** Headers erbij, zoals `Retry-After` bij 503. */
+  headers?: Record<string, string>;
 }
 
 /**

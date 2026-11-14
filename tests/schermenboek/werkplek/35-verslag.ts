@@ -1,12 +1,23 @@
+import type { Page } from 'playwright';
+import { gedeeld } from '../../../apps/werkplek/src/voorbeelden/delen.ts';
 import { consulent } from '../../../apps/werkplek/src/voorbeelden/ik.ts';
-import { concept, geenVerslag, verstrekt } from '../../../apps/werkplek/src/voorbeelden/verslag.ts';
+import { geenInstemming, legeOnderwerpen } from '../../../apps/werkplek/src/voorbeelden/niet-gedeeld.ts';
+import { concept, geenVerslag, verstrekt, volledig } from '../../../apps/werkplek/src/voorbeelden/verslag.ts';
 import { nietGevonden, ok, PEILDATUM, type Scherm } from '../scherm.ts';
 
 // Het verslag van het onderzoek (W4): het concept lezen en opslaan, met de zeven onderwerpen a tot en met g en de
-// wettekst als uitleg. Delen en correcties komen later (stap 3 en 4). De voorbeelden zijn die van de componenttests.
+// wettekst als uitleg (stap 2), en delen met de inwoner met de weigeringen (stap 3). De correcties komen later
+// (stap 4). De voorbeelden zijn die van de componenttests.
 const PAD = '/api/meldingen/M-1/verslag';
 const adres = `/meldingen/M-1/verslag?peildatum=${PEILDATUM}`;
 const opgeslagen = `PUT ${PAD}`;
+const delen = `POST ${PAD}/verstrekken`;
+
+/** De knop Delen en dan Ja, delen. */
+async function deel(pagina: Page): Promise<void> {
+  await pagina.getByRole('button', { name: 'Delen met de inwoner' }).click();
+  await pagina.getByRole('button', { name: 'Ja, delen' }).click();
+}
 
 export const scherm: Scherm = {
   titel: 'Verslag',
@@ -69,6 +80,73 @@ export const scherm: Scherm = {
       bff: { [`GET ${PAD}`]: ok(concept), [opgeslagen]: { status: 401 } },
       handeling: (pagina) => pagina.getByRole('button', { name: 'Opslaan' }).click(),
       klaar: (pagina) => pagina.getByRole('alert').getByRole('link', { name: 'log opnieuw in in een nieuw tabblad' }),
+    },
+    {
+      naam: 'delen-bevestigen',
+      beschrijving: 'Een volledig verslag delen: eerst de vraag, want het kan niet terug',
+      adres,
+      bff: { [`GET ${PAD}`]: ok(volledig) },
+      handeling: (pagina) => pagina.getByRole('button', { name: 'Delen met de inwoner' }).click(),
+      klaar: (pagina) => pagina.getByRole('button', { name: 'Ja, delen' }),
+    },
+    {
+      naam: 'na-het-delen',
+      beschrijving: 'Na het delen: de versie en het tijdstip, en het formulier op slot',
+      adres,
+      bff: { [`GET ${PAD}`]: ok(volledig), [delen]: ok(gedeeld) },
+      handeling: deel,
+      klaar: (pagina) => pagina.getByRole('status').getByText(/^Het verslag is gedeeld met de inwoner/),
+    },
+    {
+      naam: 'eerst-opslaan',
+      beschrijving: 'Delen met wijzigingen die nog niet zijn opgeslagen: eerst opslaan, er gaat niets weg',
+      adres,
+      bff: { [`GET ${PAD}`]: ok(volledig) },
+      async handeling(pagina) {
+        await pagina
+          .getByRole('textbox', { name: 'Inhoud onderwerp b' })
+          .fill('Synthetisch: een tweede trapleuning en een beugel bij de voordeur.');
+        await pagina.getByRole('button', { name: 'Delen met de inwoner' }).click();
+      },
+      klaar: (pagina) => pagina.getByRole('alert').getByText(/^Sla het verslag eerst op/),
+    },
+    {
+      naam: 'niet-gedeeld-leeg',
+      beschrijving: 'Niet gedeeld: twee onderwerpen leeg, met de fout aan elk leeg veld',
+      adres,
+      bff: { [`GET ${PAD}`]: ok(concept), [delen]: { status: 422, lichaam: legeOnderwerpen } },
+      handeling: deel,
+      klaar: (pagina) => pagina.getByRole('alert').getByText(/onderwerp f en g zijn leeg/),
+    },
+    {
+      naam: 'niet-gedeeld-geen-instemming',
+      beschrijving: 'Niet gedeeld: de inwoner stemde niet in met berichten via het portaal',
+      adres,
+      bff: { [`GET ${PAD}`]: ok(volledig), [delen]: { status: 422, lichaam: geenInstemming } },
+      handeling: deel,
+      klaar: (pagina) => pagina.getByRole('alert').getByText(/niet ingestemd met berichten via het portaal/),
+    },
+    {
+      naam: 'delen-even-bezet',
+      beschrijving: 'Delen terwijl de melding even bezet is (503 met Retry-After, ADR-0033)',
+      adres,
+      bff: {
+        [`GET ${PAD}`]: ok(volledig),
+        [delen]: { status: 503, lichaam: { statusCode: 503 }, headers: { 'Retry-After': '2' } },
+      },
+      handeling: deel,
+      klaar: (pagina) => pagina.getByRole('alert').getByText(/over 2 seconden/),
+    },
+    {
+      naam: 'al-gedeeld',
+      beschrijving: 'Al gedeeld, bijvoorbeeld in een ander tabblad (409): opnieuw opgehaald, op slot',
+      adres,
+      bff: {
+        [`GET ${PAD}`]: (eerder) => ok(eerder.includes(delen) ? verstrekt : volledig),
+        [delen]: { status: 409, lichaam: { statusCode: 409, message: 'Het verslag is al verstrekt' } },
+      },
+      handeling: deel,
+      klaar: (pagina) => pagina.getByRole('status').getByText(/^Het verslag was al gedeeld/),
     },
     {
       naam: 'gedeeld',

@@ -70,14 +70,40 @@ const bevestigingSchema = z.object({
   persoonlijkPlan: z.object({ totEnMet: z.string(), uitleg: z.string() }),
   cliëntondersteuning: z.object({ uitleg: z.string() }),
 });
-const berichtInDeLijstSchema = z.object({
-  id: z.string(),
-  melding: z.string(),
-  soort: z.literal('ontvangstbevestiging'),
-  toegankelijkOp: z.string(),
-});
-const berichtSchema = berichtInDeLijstSchema.extend({ inhoud: bevestigingSchema });
+// Een bericht hoort bij een melding, behalve het bericht na een herstel (KG9; ADR-0031, aanvulling 2026-11-14).
+const berichtInDeLijstSchema = z.discriminatedUnion('soort', [
+  z.object({
+    id: z.string(),
+    melding: z.string(),
+    soort: z.literal('ontvangstbevestiging'),
+    toegankelijkOp: z.string(),
+  }),
+  z.object({
+    id: z.string(),
+    melding: z.null(),
+    soort: z.literal('voorkeur opnieuw instellen'),
+    toegankelijkOp: z.string(),
+  }),
+]);
+const berichtSchema = z.discriminatedUnion('soort', [
+  z.object({
+    id: z.string(),
+    melding: z.string(),
+    soort: z.literal('ontvangstbevestiging'),
+    toegankelijkOp: z.string(),
+    inhoud: bevestigingSchema,
+  }),
+  z.object({
+    id: z.string(),
+    melding: z.null(),
+    soort: z.literal('voorkeur opnieuw instellen'),
+    toegankelijkOp: z.string(),
+    inhoud: z.object({ tekst: z.string() }),
+  }),
+]);
 const voorkeurSchema = z.object({ adres: z.string().nullable(), wilKennisgeving: z.boolean() });
+/** Zoals de API hem geeft: met `opnieuwInstellen` na een herstel (KG9). */
+const voorkeurVanDeApiSchema = voorkeurSchema.extend({ opnieuwInstellen: z.boolean() });
 const eigenDocumentSchema = z.object({
   id: z.string(),
   soort: z.enum(['medisch advies', 'offerte', 'persoonlijk plan', 'overig']),
@@ -119,6 +145,7 @@ export type EigenDocument = z.infer<typeof eigenDocumentSchema>;
 export type BerichtInDeLijst = z.infer<typeof berichtInDeLijstSchema>;
 export type Bericht = z.infer<typeof berichtSchema>;
 export type Kennisgevingvoorkeur = z.infer<typeof voorkeurSchema>;
+export type VoorkeurVanDeApi = z.infer<typeof voorkeurVanDeApiSchema>;
 
 export class BffFout extends Error {
   constructor(readonly status: number) {
@@ -262,18 +289,18 @@ export async function haalBericht(id: string): Promise<Bericht | undefined> {
   return json(antwoord, berichtSchema);
 }
 
-export async function haalVoorkeur(): Promise<Kennisgevingvoorkeur> {
-  return json(await fetch('/api/portaal/kennisgeving'), voorkeurSchema);
+export async function haalVoorkeur(): Promise<VoorkeurVanDeApi> {
+  return json(await fetch('/api/portaal/kennisgeving'), voorkeurVanDeApiSchema);
 }
 
 /** De voorkeur voor een kennisgeving per e-mail (Awb art. 2:10 lid 1); 422 zonder geldig adres. */
-export async function stelVoorkeurIn(voorkeur: Kennisgevingvoorkeur): Promise<Kennisgevingvoorkeur> {
+export async function stelVoorkeurIn(voorkeur: Kennisgevingvoorkeur): Promise<VoorkeurVanDeApi> {
   const antwoord = await fetch('/api/portaal/kennisgeving', {
     method: 'PUT',
     headers: { ...CSRF, 'content-type': 'application/json' },
-    body: JSON.stringify(voorkeur),
+    body: JSON.stringify({ adres: voorkeur.adres, wilKennisgeving: voorkeur.wilKennisgeving }),
   });
-  return json(antwoord, voorkeurSchema);
+  return json(antwoord, voorkeurVanDeApiSchema);
 }
 
 /** Waar de browser een gedeeld document ophaalt; de API stuurt het als bijlage. */

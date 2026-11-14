@@ -19,6 +19,7 @@ import * as m0017 from './0017-kennisgevingverzending.js';
 import * as m0018 from './0018-taak-zonder-eigenaar.js';
 import * as m0019 from './0019-actortype-inlog.js';
 import * as m0020 from './0020-medewerker.js';
+import * as m0021 from './0021-voorkeur-opnieuw-instellen.js';
 
 // Statisch geïmporteerd, zodat de migraties ook na tsc werken (geen bestanden lezen van schijf).
 const alle: Record<string, Migration> = {
@@ -42,6 +43,7 @@ const alle: Record<string, Migration> = {
   '0018-taak-zonder-eigenaar': m0018,
   '0019-actortype-inlog': m0019,
   '0020-medewerker': m0020,
+  '0021-voorkeur-opnieuw-instellen': m0021,
 };
 
 export const migraties: MigrationProvider = {

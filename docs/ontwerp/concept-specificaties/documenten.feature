@@ -17,17 +17,22 @@ Functionaliteit: Documenten bij een melding
     En consulent "Daan" werkt voor gemeente "Vlietdorp"
     En inwoner "Sam" woont in gemeente "Vlietdorp"
     En inwoner "Noor" woont in gemeente "Vlietdorp"
+    # De instemming met berichten via het portaal is geen voorwaarde voor documenten: R-018 en R-020 noemen haar
+    # niet. Dit is de bestaande stap waarmee Sam zich meldt; Sam heeft al ingestemd in andere tests en dat kan niet
+    # terug (LES-0011), dus de stap past bij de echte toestand.
     En "Sam" heeft zich gemeld en ingestemd met berichten via het portaal
     En de melding van "Sam" is toegewezen aan "Fatima"
 
   # --- Toevoegen en vrijgeven -------------------------------------------------------
 
-  # R-018, R-005; GC-067 (toevoegen, niet zichtbaar, één auditregel), GC-068 (niet vrijgegeven: niet in het portaal)
+  # R-018, R-005; GC-067 (toevoegen, niet zichtbaar, één auditregel); GC-068 (een niet-vrijgegeven document
+  # ophalen wordt geweigerd). Dat het document ook niet in de lijst van het portaal staat: R-018, [Q] geen golden case.
   Scenario: De consulent voegt een document toe; de inwoner ziet het pas na het vrijgeven
     Als "Fatima" een offerte van een externe partij toevoegt aan de melding van "Sam"
     Dan staat de offerte bij de documenten van de melding, niet zichtbaar voor de inwoner
     En staat in de audittrail van gemeente "Vlietdorp" dat "Fatima" de offerte heeft toegevoegd, met doel "onderzoek" en tijdstip
     En ziet "Sam" de offerte niet bij zijn melding in het portaal
+    En kan "Sam" de offerte niet ophalen
 
   # R-018: de consulent geeft het één keer vrij; in het portaal haalt de cliënt het op, altijd als bijlage.
   # [Q] Geen golden case voor het ophalen na het vrijgeven.
@@ -81,9 +86,10 @@ Functionaliteit: Documenten bij een melding
 
   # --- Het persoonlijk plan ---------------------------------------------------------
 
-  # R-020 (de consulent ziet het plan in de lijst van documenten, als persoonlijk plan van de inwoner), R-VB3;
-  # GC-037 (het plan wordt aangenomen). [Q] Kan de portaal-driver het plan indienen zonder veel nieuw werk; anders
-  # alleen via de API, met een reden (plan-werkplek-documenten.md, open punten).
+  # R-020 (de consulent ziet het plan in de lijst van documenten, als persoonlijk plan van de inwoner). Verwant:
+  # GC-037 (een plan na de zevende dag wordt aangenomen, R-VB3); dat toetst dit scenario niet. [Q] Geen golden case
+  # voor het plan in de lijst van de consulent. [Q] Kan de portaal-driver het plan indienen zonder veel nieuw werk;
+  # anders alleen via de API, met een reden (plan-werkplek-documenten.md, open punten).
   Scenario: Het persoonlijk plan van de inwoner staat bij de documenten van de consulent
     Als "Sam" een persoonlijk plan indient bij zijn melding
     Dan staat bij de documenten van de melding een persoonlijk plan van de inwoner

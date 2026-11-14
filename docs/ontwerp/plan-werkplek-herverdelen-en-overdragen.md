@@ -154,3 +154,19 @@ weigering van de API toetst alleen de API-run". Die reden keurt Matthijs goed. D
 - [Q] Afwezigheid in de keuzelijst ("afwezig tot …")? Een afwezige mag (ADR-0027), maar het tonen is een nieuw
   gegeven over de medewerker. Nu niet.
 - [Q] Actie W3 van `verdelen.md` (de geschiedenis van toewijzingen lezen): niet in dit plan.
+
+## Aanvulling 2026-11-14: H2 zet twee scenario's naar de browser, niet drie
+
+De besloten tekst hierboven blijft staan. Wat er in H2 (PR #248) anders liep:
+
+- [F] Twee scenario's lopen via de browser: "Herverdelen zonder reden kan niet" en 'Met de reden "anders" is een
+  toelichting nodig'.
+- [F] "Een teamleider herverdeelt een melding met een reden" staat nog in `ALLEEN_VIA_DE_API`, met de reden
+  `TAAK_NOG_NIET_IN_DE_BROWSER` (`tests/scenarios.ts`). Het herverdelen zelf kan via het scherm, maar de stap daarna
+  ("heeft Daan een open taak voor de overdracht") leest de taak met "van mij": `takenBij` gooit nog een fout in de
+  browserdriver, en de zaak toont niet van wie een taak is. Dat komt met stap 4 van `plan-werkplek-zaak-en-verslag.md`
+  (V4). Daarna gaat het scenario naar de browser: één regel in `tests/scenarios.ts`.
+- [F] Het geslaagde pad tegen de echte API zit wel in de axe-run (`tests/toegankelijkheid/werkplek/45-teamwerkvoorraad.ts`,
+  "toewijzen: toegewezen").
+- [P] H2 is dus afgerond met twee scenario's; het derde volgt na V4. Wacht op akkoord van Matthijs: het
+  afrondcriterium van H2 in de tabel Stappen is besloten, en blijft tot dan zoals het er staat.

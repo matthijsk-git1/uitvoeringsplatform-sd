@@ -38,9 +38,9 @@ in de cloudomgeving; een volledige run hoort daar ook, anders wisselt een scherm
 
 ### Zaak
 
-#### In behandeling, met hulpvraag, taken en een uitgevoerd onderzoek
+#### In behandeling, met hulpvraag, een uitgevoerd onderzoek en taken: van jou of van een collega, een correctieverzoek als link
 
-![Zaak, In behandeling, met hulpvraag, taken en een uitgevoerd onderzoek](werkplek/zaak--hulpvraag-taken-onderzoek-uitgevoerd.png)
+![Zaak, In behandeling, met hulpvraag, een uitgevoerd onderzoek en taken: van jou of van een collega, een correctieverzoek als link](werkplek/zaak--hulpvraag-taken-onderzoek-uitgevoerd.png)
 
 #### Een nieuwe melding, met de knop Oppakken
 
@@ -157,6 +157,34 @@ in de cloudomgeving; een volledige run hoort daar ook, anders wisselt een scherm
 #### Al gedeeld met de inwoner: te lezen, op slot
 
 ![Verslag, Al gedeeld met de inwoner: te lezen, op slot](werkplek/verslag--gedeeld.png)
+
+#### Gedeeld, met de reactie en een open correctieverzoek: het formulier weer open, verwerken of niet overnemen
+
+![Verslag, Gedeeld, met de reactie en een open correctieverzoek: het formulier weer open, verwerken of niet overnemen](werkplek/verslag--met-open-correctie.png)
+
+#### Onderwerp a aangepast, verwerken: eerst de vraag, want de nieuwe versie gaat naar de inwoner
+
+![Verslag, Onderwerp a aangepast, verwerken: eerst de vraag, want de nieuwe versie gaat naar de inwoner](werkplek/verslag--verwerken-bevestigen.png)
+
+#### Verwerkt: versie 2 gedeeld, het verzoek verwerkt, het formulier weer op slot
+
+![Verslag, Verwerkt: versie 2 gedeeld, het verzoek verwerkt, het formulier weer op slot](werkplek/verslag--correctie-verwerkt.png)
+
+#### Niet verwerkt: het verslag is niet veranderd sinds de laatste versie (reden uit de API)
+
+![Verslag, Niet verwerkt: het verslag is niet veranderd sinds de laatste versie (reden uit de API)](werkplek/verslag--niet-verwerkt-geen-wijziging.png)
+
+#### Niet overnemen zonder uitleg: de fout aan het veld
+
+![Verslag, Niet overnemen zonder uitleg: de fout aan het veld](werkplek/verslag--niet-overnemen-uitleg-ontbreekt.png)
+
+#### Niet overgenomen, met de uitleg die de inwoner leest; het formulier weer op slot
+
+![Verslag, Niet overgenomen, met de uitleg die de inwoner leest; het formulier weer op slot](werkplek/verslag--niet-overgenomen.png)
+
+#### Twee versies met de reactie, een verzoek verwerkt in versie 2 en een niet overgenomen
+
+![Verslag, Twee versies met de reactie, een verzoek verwerkt in versie 2 en een niet overgenomen](werkplek/verslag--na-correcties.png)
 
 #### Niet gevonden of niet aan jou toegewezen
 
@@ -332,7 +360,37 @@ Laptop:
 
 ![Verslag, Het verstrekte verslag, met een correctieverzoek (laptop)](portaal/verslag--verstrekt--laptop.png)
 
+#### Een correctie gevraagd: het nieuwe verzoek staat open in de lijst
+
+Telefoon:
+
+![Verslag, Een correctie gevraagd: het nieuwe verzoek staat open in de lijst (telefoon)](portaal/verslag--correctie-gevraagd--telefoon.png)
+
+Laptop:
+
+![Verslag, Een correctie gevraagd: het nieuwe verzoek staat open in de lijst (laptop)](portaal/verslag--correctie-gevraagd--laptop.png)
+
 ### Correctieverzoek
+
+#### Nog open: de consulent bekijkt het verzoek
+
+Telefoon:
+
+![Correctieverzoek, Nog open: de consulent bekijkt het verzoek (telefoon)](portaal/correctie--open--telefoon.png)
+
+Laptop:
+
+![Correctieverzoek, Nog open: de consulent bekijkt het verzoek (laptop)](portaal/correctie--open--laptop.png)
+
+#### Verwerkt: het verslag is aangepast, in versie 2
+
+Telefoon:
+
+![Correctieverzoek, Verwerkt: het verslag is aangepast, in versie 2 (telefoon)](portaal/correctie--verwerkt--telefoon.png)
+
+Laptop:
+
+![Correctieverzoek, Verwerkt: het verslag is aangepast, in versie 2 (laptop)](portaal/correctie--verwerkt--laptop.png)
 
 #### Niet overgenomen, met de uitleg van de consulent
 

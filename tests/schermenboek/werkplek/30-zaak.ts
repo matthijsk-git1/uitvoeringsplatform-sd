@@ -1,4 +1,5 @@
 import { consulent } from '../../../apps/werkplek/src/voorbeelden/ik.ts';
+import { consulentC15 } from '../../../apps/werkplek/src/voorbeelden/medewerker.ts';
 import {
   meldingInBehandeling,
   meldingNaDeTermijn,
@@ -19,9 +20,13 @@ export const scherm: Scherm = {
   toestanden: [
     {
       naam: 'hulpvraag-taken-onderzoek-uitgevoerd',
-      beschrijving: 'In behandeling, met hulpvraag, taken en een uitgevoerd onderzoek',
+      beschrijving:
+        'In behandeling, met hulpvraag, een uitgevoerd onderzoek en taken: van jou of van een collega, een correctieverzoek als link',
       adres: adres(meldingInBehandeling.id),
-      bff: { [`GET /api/meldingen/${meldingInBehandeling.id}`]: ok(meldingInBehandeling) },
+      bff: {
+        [`GET /api/meldingen/${meldingInBehandeling.id}`]: ok(meldingInBehandeling),
+        'GET /api/ik': ok(consulentC15),
+      },
       klaar: (pagina) => pagina.getByRole('table', { name: `Taken bij melding ${meldingInBehandeling.id}` }),
     },
     {

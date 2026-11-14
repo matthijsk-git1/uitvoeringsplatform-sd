@@ -83,9 +83,13 @@ is een nieuw bestand in `tests/schermenboek/<app>/`; een nieuwe toestand een reg
 
 ![Verslag, Even bezet (503, ADR-0033): opnieuw proberen](werkplek/verslag--even-bezet.png)
 
-#### Al gedeeld met de inwoner
+#### De sessie is verlopen (401): de invoer blijft staan, opnieuw inloggen in een nieuw tabblad
 
-![Verslag, Al gedeeld met de inwoner](werkplek/verslag--gedeeld.png)
+![Verslag, De sessie is verlopen (401): de invoer blijft staan, opnieuw inloggen in een nieuw tabblad](werkplek/verslag--sessie-verlopen.png)
+
+#### Al gedeeld met de inwoner: te lezen, op slot
+
+![Verslag, Al gedeeld met de inwoner: te lezen, op slot](werkplek/verslag--gedeeld.png)
 
 #### Niet gevonden of niet aan jou toegewezen
 

@@ -63,11 +63,19 @@ export const scherm: Scherm = {
       klaar: (pagina) => pagina.getByRole('alert').getByText(/Even bezet/),
     },
     {
+      naam: 'sessie-verlopen',
+      beschrijving: 'De sessie is verlopen (401): de invoer blijft staan, opnieuw inloggen in een nieuw tabblad',
+      adres,
+      bff: { [`GET ${PAD}`]: ok(concept), [opgeslagen]: { status: 401 } },
+      handeling: (pagina) => pagina.getByRole('button', { name: 'Opslaan' }).click(),
+      klaar: (pagina) => pagina.getByRole('alert').getByRole('link', { name: 'log opnieuw in in een nieuw tabblad' }),
+    },
+    {
       naam: 'gedeeld',
-      beschrijving: 'Al gedeeld met de inwoner',
+      beschrijving: 'Al gedeeld met de inwoner: te lezen, op slot',
       adres,
       bff: { [`GET ${PAD}`]: ok(verstrekt) },
-      klaar: (pagina) => pagina.getByText(/een nieuwe versie komt er alleen met een correctieverzoek/),
+      klaar: (pagina) => pagina.getByText(/Een nieuwe versie komt er alleen met een correctieverzoek/),
     },
     {
       naam: 'niet-gevonden',

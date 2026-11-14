@@ -1,6 +1,6 @@
 import { AxeBuilder } from '@axe-core/playwright';
 import type { Page } from 'playwright';
-import { omgeving, legVast, nieuwScenario, uniekId } from '../drivers/context.ts';
+import { legVast, nieuwScenario } from '../drivers/context.ts';
 import { BeheerTestgegevensViaDeDatabase, sluitDatabases } from '../drivers/database/testgegevens-via-de-database.ts';
 import {
   bewaarSporen,
@@ -9,17 +9,23 @@ import {
   nieuweContext,
   sluitBrowser,
 } from '../drivers/browser/werk-via-de-browser.ts';
+import { melding } from './werkplek/melding.ts';
+import type { Scherm } from './werkplek/scherm.ts';
+import { startscherm } from './werkplek/startscherm.ts';
+import { werkvoorraad } from './werkplek/werkvoorraad.ts';
 
 // Geautomatiseerde toegankelijkheidscheck van de werkplek (PoC-plan week 2, ADR-0006): axe op
 // elke pagina en toestand van de werkplek, met de regels voor WCAG 2.0, 2.1 en 2.2 op niveau A
 // en AA. Elke overtreding laat de check falen. Een automatische check vindt maar een deel van
 // de problemen; handmatig toetsen blijft nodig. Het Keycloak-formulier is niet van ons en valt
 // erbuiten. Draait in de omgevingstest, terwijl de werkplek in vite preview draait.
+// Per scherm staan de toestanden in `werkplek/<scherm>.ts`; een nieuw scherm is een nieuw bestand en een
+// regel in SCHERMEN. De check loopt de schermen in deze volgorde af, en per scherm de toestanden op volgorde.
+
+const SCHERMEN: readonly Scherm[] = [startscherm, werkvoorraad, melding];
 
 const NORMEN = ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa'];
-const PEILDATUM = '2026-11-16';
 
-const url = (pad: string): string => new URL(pad, omgeving('WERKPLEK_URL')).href;
 let overtredingen = 0;
 
 async function controleer(pagina: Page, naam: string): Promise<void> {
@@ -40,44 +46,25 @@ async function controleer(pagina: Page, naam: string): Promise<void> {
 let schendingen: string[];
 let mislukt = true;
 try {
-  // Synthetische meldingen voor Fatima, zo gekozen dat op de peildatum alle vier de
-  // termijnstatussen (R-002) op het scherm staan.
+  // Synthetische testgegevens voor Fatima; elk scherm zet klaar wat het nodig heeft.
   nieuwScenario();
   legVast('Fatima', 'Vlietdorp');
   const beheer = new BeheerTestgegevensViaDeDatabase();
-  await beheer.wijsMeldingToe('Vlietdorp', 'T-ruim', '2026-11-02', 'Fatima');
-  await beheer.wijsMeldingToe('Vlietdorp', 'T-let-op', '2026-10-12', 'Fatima');
-  await beheer.wijsMeldingToe('Vlietdorp', 'T-vandaag', '2026-10-05', 'Fatima');
-  await beheer.wijsMeldingToe('Vlietdorp', 'T-verstreken', '2026-09-28', 'Fatima');
+  for (const scherm of SCHERMEN) await scherm.testgegevens?.(beheer);
 
-  const anoniem = await (await nieuweContext()).newPage();
-  await anoniem.goto(url('/'));
-  await anoniem
-    .getByRole('link', { name: /^Inloggen bij / })
-    .first()
-    .waitFor();
-  await controleer(anoniem, 'startscherm');
-  await anoniem.goto(url('/?inloggen=mislukt'));
-  await anoniem.getByText('Inloggen is niet gelukt').waitFor();
-  await controleer(anoniem, 'startscherm na een mislukte inlog');
-
-  const pagina = await logIn(await nieuweContext(), 'Fatima');
-  await pagina.goto(url(`/?peildatum=${PEILDATUM}`));
-  await pagina.getByRole('table', { name: /Werkvoorraad/ }).waitFor();
-  await controleer(pagina, 'werkvoorraad met alle termijnstatussen');
-
-  const id = uniekId('T-let-op');
-  await pagina.goto(url(`/meldingen/${id}?peildatum=${PEILDATUM}`));
-  await pagina.getByRole('button', { name: `Oppakken melding ${id}` }).waitFor();
-  await controleer(pagina, 'pagina van een melding');
-
-  await pagina.getByRole('button', { name: `Oppakken melding ${id}` }).click();
-  await pagina.getByRole('status').getByText('is opgepakt').waitFor();
-  await controleer(pagina, 'melding na oppakken, met bevestiging');
-
-  await pagina.goto(url('/meldingen/bestaat-niet'));
-  await pagina.getByRole('alert').waitFor();
-  await controleer(pagina, 'melding niet gevonden');
+  // Eén pagina zonder sessie en één ingelogd als Fatima, elk pas bij het eerste scherm dat hem nodig heeft.
+  let anoniem: Page | undefined;
+  let consulent: Page | undefined;
+  for (const scherm of SCHERMEN) {
+    const pagina =
+      scherm.wie === 'anoniem'
+        ? (anoniem ??= await (await nieuweContext()).newPage())
+        : (consulent ??= await logIn(await nieuweContext(), 'Fatima'));
+    for (const toestand of scherm.toestanden) {
+      await toestand.zet(pagina);
+      await controleer(pagina, toestand.naam);
+    }
+  }
   mislukt = false;
 } finally {
   schendingen = cspSchendingen();

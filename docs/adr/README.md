@@ -38,3 +38,4 @@ op basis van `0000-sjabloon.md`. Status: voorgesteld, besloten of vervangen.
 | [0031](0031-berichten-en-kennisgeving.md)               | Berichten in het portaal en de kennisgeving per e-mail                                      | besloten |
 | [0032](0032-contactmoment-op-rol-en-doel.md)            | Contactmoment: autorisatie op rol en doel, zonder toewijzing                                | besloten |
 | [0033](0033-gelijktijdigheid-lock-op-de-melding.md)     | Gelijktijdigheid: lock op de melding                                                        | besloten |
+| [0034](0034-medewerkers-en-mijn-teams.md) | Medewerkers met een weergavenaam, en de eigen teams met hun consulenten | voorgesteld |

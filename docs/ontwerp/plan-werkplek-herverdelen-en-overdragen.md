@@ -1,8 +1,8 @@
 # Plan: herverdelen en overdragen (T2, T3) in de werkplek, en de route met de leden van een team
 
 - Datum: 2026-11-14
-- **Status: voorstel.** Wacht op het akkoord van Matthijs; er wordt niets gebouwd voor dat akkoord. Raakt een
-  ADR (een nieuwe tabel en een nieuwe route), dus de beslispunten onderaan gaan vóór de bouw.
+- **Status: besloten** (Matthijs, 2026-11-14: akkoord, beslispunten A tot en met E zoals voorgesteld). De bouw
+  (H1) begint als ADR-0034 op `besloten` staat.
 - Onderzochte commit: `c4eb32d` (`main`)
 - Hoort bij `plan-van-aanpak-werkplek-acht-schermen.md` (spoor "Herverdelen", na T1).
 
@@ -126,7 +126,7 @@ weigering van de API toetst alleen de API-run". Die reden keurt Matthijs goed. D
 
 | Stap | Wat | Afgerond als |
 | --- | --- | --- |
-| H0 | ADR-0034 (de tabel `medewerker` en `GET /mijn-teams`), na akkoord op A en B | Matthijs heeft de ADR besloten |
+| H0 | ADR-0034 (de tabel `medewerker` en `GET /mijn-teams`), voorgesteld in PR #231 | Matthijs heeft de ADR besloten |
 | H1 | Migratie (tabel `medewerker`, app-rol alleen lezen), de route met de negatieve tests, de testgegevens en `lokaal.sh` (namen, en Fatima en Daan als consulent in het standaardteam van Vlietdorp), de herstelscripts (LES-0010), het dreigingsmodel. Geen scherm, dus geen schermafdruk | Integratietests groen in `omgeving`; `cluster:oefen-herstel` groen in `cluster` |
 | H2 | T2 op de teamwerkvoorraad, de driver `herverdeel`, drie scenario's naar de browser | Scenario's groen in de browserrun; schermafdruk |
 | H3 | T3 op `/team/overdragen`, de link in de kop | Componenttests, axe, schermafdruk |
@@ -139,9 +139,9 @@ weigering van de API toetst alleen de API-run". Die reden keurt Matthijs goed. D
 3. Werkplek als `fatima`: de melding staat in de werkvoorraad, met een open taak `overdracht`. Verder als in de
    demo van Heuvelstad.
 
-## Beslispunten voor Matthijs
+## Beslispunten (besloten door Matthijs, 2026-11-14: alle vijf zoals voorgesteld)
 
-| # | Vraag | Voorstel |
+| # | Vraag | Voorstel en besluit |
 | --- | --- | --- |
 | A | Waar komt de naam van een collega vandaan? | A1: een tabel `medewerker` in de gemeentedatabase, alleen-lezen voor de app |
 | B | Hoe vraagt het scherm de leden op? | B1: `GET /mijn-teams`, zonder team-ID in de URL |

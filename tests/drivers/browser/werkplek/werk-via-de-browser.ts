@@ -43,8 +43,8 @@ export class WerkMetHetPlatformViaDeBrowser extends WerkMetHetPlatform {
     return werkvoorraadscherm.werkvoorraad(this.#ingelogd, peildatum);
   }
 
-  teamwerkvoorraad(): Promise<readonly Werkvoorraadregel[]> {
-    return teamwerkvoorraadscherm.teamwerkvoorraad();
+  teamwerkvoorraad(peildatum: string | undefined): Promise<readonly Werkvoorraadregel[]> {
+    return teamwerkvoorraadscherm.teamwerkvoorraad(this.#ingelogd, peildatum);
   }
 
   bekijkMelding(melding: string): Promise<UitkomstInzien> {
@@ -59,27 +59,32 @@ export class WerkMetHetPlatformViaDeBrowser extends WerkMetHetPlatform {
     return meldingscherm.statusVan(this.#ingelogd, melding);
   }
 
-  vulVerslagIn(): Promise<void> {
-    return verslagscherm.vulVerslagIn();
+  vulVerslagIn(melding: string, letters: readonly string[]): Promise<void> {
+    return verslagscherm.vulVerslagIn(this.#ingelogd, melding, letters);
   }
 
-  verstrekVerslag(): Promise<UitkomstVerstrekken> {
-    return verslagscherm.verstrekVerslag();
+  verstrekVerslag(melding: string): Promise<UitkomstVerstrekken> {
+    return verslagscherm.verstrekVerslag(this.#ingelogd, melding);
   }
 
-  verwerkCorrectie(): Promise<UitkomstAfhandelen> {
-    return verslagscherm.verwerkCorrectie();
+  verwerkCorrectie(melding: string, correctie: string): Promise<UitkomstAfhandelen> {
+    return verslagscherm.verwerkCorrectie(this.#ingelogd, melding, correctie);
   }
 
-  neemCorrectieNietOver(): Promise<UitkomstAfhandelen> {
-    return verslagscherm.neemCorrectieNietOver();
+  neemCorrectieNietOver(melding: string, correctie: string, uitleg: string): Promise<UitkomstAfhandelen> {
+    return verslagscherm.neemCorrectieNietOver(this.#ingelogd, melding, correctie, uitleg);
   }
 
-  takenBij(): Promise<readonly Taak[]> {
-    return verslagscherm.takenBij();
+  takenBij(melding: string): Promise<readonly Taak[]> {
+    return verslagscherm.takenBij(this.#ingelogd, melding);
   }
 
-  herverdeel(): Promise<UitkomstHerverdelen> {
-    return herverdelenscherm.herverdeel();
+  herverdeel(
+    melding: string,
+    naar: string,
+    reden: string | null,
+    toelichting: string | null,
+  ): Promise<UitkomstHerverdelen> {
+    return herverdelenscherm.herverdeel(this.#ingelogd, melding, naar, reden, toelichting);
   }
 }

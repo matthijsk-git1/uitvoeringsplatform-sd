@@ -1,5 +1,6 @@
 import { mkdirSync } from 'node:fs';
 import { type Browser, type BrowserContext, chromium, type Page } from 'playwright';
+import type { WerkMetHetPlatform } from '../../../dsl/poorten.ts';
 import { wachtwoord } from '../../api/aanmelden.ts';
 import { gebruikersnaam, gemeenteVan, omgeving } from '../../context.ts';
 
@@ -97,6 +98,14 @@ export const weergavenaam = (gemeente: string): string =>
 
 /** De pagina van een ingelogde actor; logt bij de eerste aanroep in. Wat de schermmodules krijgen. */
 export type IngelogdePagina = () => Promise<Page>;
+
+/**
+ * Een handeling uit de DSL (`WerkMetHetPlatform` in `tests/dsl/poorten.ts`) zoals een schermmodule hem
+ * uitvoert: met de ingelogde pagina ervoor, daarna precies de parameters en het resultaat van de DSL.
+ */
+export type Handeling<N extends keyof WerkMetHetPlatform> = WerkMetHetPlatform[N] extends (...args: infer A) => infer R
+  ? (ingelogd: IngelogdePagina, ...args: A) => R
+  : never;
 
 /** Het volledige adres van een pad in de werkplek. */
 export const werkplek = (pad: string): string => new URL(pad, omgeving('WERKPLEK_URL')).href;

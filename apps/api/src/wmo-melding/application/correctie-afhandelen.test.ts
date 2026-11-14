@@ -4,6 +4,7 @@ import { statusVoorWeigering } from '../adapters/http/werkvoorraad.controller.js
 import { LETTERS, type Onderwerp } from '../domain/verslag.js';
 import { CorrectieNietOvernemen, CorrectieVerwerken } from './correctie-afhandelen.js';
 import { GeheugenVerslagopslag } from './geheugen-verslagopslag.testhulp.js';
+import { NietVerstrekt } from './niet-verstrekt.js';
 
 // Randgevallen bij het afhandelen van een correctieverzoek (R-017; ADR-0029). Gemeente Vlietdorp; ID's
 // synthetisch [A]. M-1 is van P-1, toegewezen aan C-15; V-1 versie 1 is verstrekt; CV-1 staat open, met
@@ -96,12 +97,50 @@ describe('verwerken: randgevallen (R-017)', () => {
 
     expect([zelfde, onvolledig, zonderInstemming].map(statusVoorWeigering)).toEqual([422, 422, 422]);
     expect(String(zelfde)).toContain('het verslag verandert niet');
+    // Besluit 1 (2026-11-14): de reden als veld, en bij een leeg onderwerp de lege letters (ADR-0028, aanvulling).
+    expect([zelfde, onvolledig, zonderInstemming].map((w) => (w as NietVerstrekt).weigering)).toEqual([
+      { reden: 'geen wijziging' },
+      { reden: 'leeg onderwerp', leeg: ['b', 'c', 'd', 'e', 'f', 'g'] },
+      { reden: 'geen instemming' },
+    ]);
+    expect(String(onvolledig)).toContain('onderwerp b, c, d, e, f, g leeg');
     ongewijzigd(opslag);
     expect(regels(opslag)).toEqual([
       ['corrigeren geweigerd', 'verslag'],
       ['corrigeren geweigerd', 'verslag'],
       ['corrigeren geweigerd', 'verslag'],
     ]);
+  });
+
+  it.each([
+    ['een onbekende letter', [{ letter: 'h', inhoud: 'x' }], 'onbekend onderwerp h'],
+    ['een letter dubbel', [...invoer('woont samen'), { letter: 'a', inhoud: 'x' }], 'onderwerp a dubbel'],
+    [
+      'niet van toepassing zonder reden',
+      [{ letter: 'a', nietVanToepassing: { reden: ' ' } }],
+      'onderwerp a: reden ontbreekt',
+    ],
+  ])('%s: 422 met de reden ongeldig onderwerp, zonder lege letters; één auditregel', async (_wat, onderwerpen, zin) => {
+    const { opslag, verwerken } = opzet();
+
+    const weigering = await fout(verwerken.verwerken(C15, 'M-1', 'CV-1', onderwerpen));
+
+    expect(statusVoorWeigering(weigering)).toBe(422);
+    expect((weigering as NietVerstrekt).weigering).toEqual({ reden: 'ongeldig onderwerp' });
+    expect((weigering as NietVerstrekt).message).toBe(`Ongeldige invoer: ${zin}`);
+    ongewijzigd(opslag);
+    expect(regels(opslag)).toEqual([['corrigeren geweigerd', 'verslag']]);
+  });
+
+  it('een weigering van toegang (404) of al afgehandeld (409) krijgt geen reden', async () => {
+    const { verwerken } = opzet();
+    const zonderToegang = await fout(verwerken.verwerken(C99, 'M-1', 'CV-1', invoer('woont samen')));
+    await verwerken.verwerken(C15, 'M-1', 'CV-1', invoer('woont samen'));
+    const nogEens = await fout(verwerken.verwerken(C15, 'M-1', 'CV-1', invoer('woont samen met kind')));
+
+    expect([zonderToegang, nogEens].map(statusVoorWeigering)).toEqual([404, 409]);
+    expect(zonderToegang).not.toBeInstanceOf(NietVerstrekt);
+    expect(nogEens).not.toBeInstanceOf(NietVerstrekt);
   });
 
   it('al afgehandeld: 409, ook voor niet overnemen; er komt geen derde versie', async () => {
@@ -130,6 +169,15 @@ describe('verwerken: randgevallen (R-017)', () => {
 });
 
 describe('niet overnemen: randgevallen (R-017)', () => {
+  it('zonder uitleg: een gewone invoerfout, zonder reden; besluit 1 gaat over verstrekken en verwerken', async () => {
+    const { nietOvernemen } = opzet();
+
+    const weigering = await fout(nietOvernemen.nietOvernemen(C15, 'M-1', 'CV-1', { uitleg: ' ' }));
+
+    expect(statusVoorWeigering(weigering)).toBe(422);
+    expect(weigering).not.toBeInstanceOf(NietVerstrekt);
+  });
+
   it('zonder uitleg: 422 met een auditregel op het verzoek; de tekst van de cliënt staat niet in de fout', async () => {
     const { opslag, nietOvernemen } = opzet();
 

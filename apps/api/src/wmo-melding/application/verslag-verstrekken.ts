@@ -1,9 +1,9 @@
 import type { AuditRegel } from '../../audit/audittrail.js';
 import type { Doel } from '../domain/doel.js';
 import { toetsVerstrekken } from '../domain/verslag.js';
-import { OngeldigeInvoer } from './melding-herverdelen.js';
 import { auditInNieuweTransactie, metAuditBijBezet } from './melding-bezet.js';
 import { MeldingNietGevonden } from './melding-inzien.js';
+import { geenInstemming, NietVerstrekt } from './niet-verstrekt.js';
 import { magBehandelen, type Medewerker } from './poorten.js';
 import type { Versie, Verslagtransacties } from './verslagopslag.js';
 
@@ -16,7 +16,8 @@ import type { Versie, Verslagtransacties } from './verslagopslag.js';
 // Weigeren, eerst de toegang en dan de invoer:
 // - geen toegang: 404 (ADR-0020);
 // - geen verslag, een leeg onderwerp, of geen instemming van de cliënt met het portaal (B-007 art. 2:8):
-//   422, een invoerfout (besluiten-briefing-c.md punt 9);
+//   422, een invoerfout (besluiten-briefing-c.md punt 9), met de reden als veld (NietVerstrekt; ADR-0028,
+//   aanvulling 2026-11-14);
 // - al verstrekt: 409; een nieuwe versie hoort bij een correctie (bouwstap D2).
 // Elke weigering schrijft `verstrekken geweigerd`; op het verslag als dat er is, anders op de melding.
 // Tegelijk (ADR-0033): de lock op de melding is de eerste stap. Een tweede poging wacht en krijgt dan 409,
@@ -76,14 +77,20 @@ export class VerslagVerstrekken {
           const verslag = await opslag.verslagVan(melding);
           const concept = verslag === undefined ? undefined : await opslag.concept(verslag);
           if (verslag === undefined || concept === undefined) {
-            return weiger(new OngeldigeInvoer('er is nog geen verslag'), 'melding', melding);
+            return weiger(new NietVerstrekt('er is nog geen verslag', { reden: 'geen verslag' }), 'melding', melding);
           }
           if ((await opslag.versies(verslag)).length > 0) return weiger(new AlVerstrekt(), 'verslag', verslag);
           const toets = toetsVerstrekken(concept.onderwerpen);
-          if (!toets.geldig) return weiger(new OngeldigeInvoer(toets.fout), 'verslag', verslag);
+          if (!toets.geldig) {
+            return weiger(
+              new NietVerstrekt(toets.fout, { reden: 'leeg onderwerp', leeg: toets.leeg }),
+              'verslag',
+              verslag,
+            );
+          }
           const cliënt = await opslag.cliëntVan(melding);
           if (cliënt === undefined || !(await opslag.heeftInstemming(cliënt))) {
-            return weiger(new OngeldigeInvoer('verstrekken per post is nog niet mogelijk'), 'verslag', verslag);
+            return weiger(geenInstemming(), 'verslag', verslag);
           }
 
           const versie: Versie = { versie: 1, verstrektOp: tijdstip, verstrektAan: cliënt };

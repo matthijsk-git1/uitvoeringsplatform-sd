@@ -43,3 +43,27 @@ export const regelZonderEinddatum: Werkvoorraadregel = {
   resterendeDagen: null,
   uitleg: 'De einddatum is nog niet te bepalen: de feestdagentabel dekt 2028 niet volledig.',
 };
+
+/** Nieuw, de termijn eindigt op 16 november 2026: zes weken na de melding van 5 oktober 2026 (R-001, R-002). */
+export const regelVandaag: Werkvoorraadregel = {
+  id: 'M-4',
+  meldingsdatum: '2026-10-05',
+  status: 'nieuw',
+  einddatum: '2026-11-16',
+  termijnstatus: 'vandaag',
+  resterendeDagen: 0,
+  uitleg:
+    'Het onderzoek moet uiterlijk op 16 november 2026 klaar zijn: zes weken na de melding van 5 oktober 2026 (Wmo 2015, art. 2.3.2).',
+};
+
+/** Opgepakt, de termijn op 16 november 2026 een week verstreken: zes weken na 28 september 2026 (R-001, R-002). */
+export const regelVerstreken: Werkvoorraadregel = {
+  id: 'M-2',
+  meldingsdatum: '2026-09-28',
+  status: 'in behandeling',
+  einddatum: '2026-11-09',
+  termijnstatus: 'verstreken',
+  resterendeDagen: -7,
+  uitleg:
+    'Het onderzoek moet uiterlijk op 9 november 2026 klaar zijn: zes weken na de melding van 28 september 2026 (Wmo 2015, art. 2.3.2).',
+};

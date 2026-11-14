@@ -416,7 +416,9 @@ zaak volgen`). Wie nog geen persoon is, krijgt een lege lijst zonder auditregel.
   B-001 art. 2.3.2 lid 8 [F]. De zeven onderwerpen: lid 4 [F]. Elektronisch verzenden alleen als de
   geadresseerde uitdrukkelijk heeft laten weten zo bereikbaar te zijn: B-007 art. 2:8 [F]. Verzonden
   zodra toegankelijk: B-007 art. 2:19 onder b [F]. Inzage door de betrokkene: B-001 art. 5.3.2 [F]. De
-  invulling: eigen productregel [P], `besluiten-briefing-d.md` punt 1, 3, 5, 13 en 18; ADR-0028.
+  invulling: eigen productregel [P], `besluiten-briefing-d.md` punt 1, 3, 5, 13 en 18; ADR-0028. De reden van
+  een weigering als veld: productkeuze van Matthijs, 2026-11-14 (besluit 1), geen wettelijke eis [P];
+  ADR-0028, aanvulling 2026-11-14.
 - Geldig: vanaf 2026-10-22; productregel op wettelijke grondslag.
 - Regel:
   - De consulent aan wie de melding is toegewezen, verstrekt het verslag en accordeert daarmee (punt 3).
@@ -429,6 +431,9 @@ zaak volgen`). Wie nog geen persoon is, krijgt een lege lijst zonder auditregel.
     verstrekt, tot de cliënt zelf instemt of verstrekken per post er is.
   - Al verstrekt is `409`; een nieuwe versie komt alleen met een correctie (R-017). Zonder toegang `404`.
     Elke weigering schrijft `verstrekken geweigerd`; geslaagd is `verstrekken`. Doel `onderzoek`.
+  - Een `422` noemt naast de zin in `message` het veld `reden`: `geen verslag`, `leeg onderwerp` of
+    `geen instemming`; bij `leeg onderwerp` ook `leeg`, de lege letters. `message` blijft zoals hij was. Een
+    `404` en een `409` krijgen geen reden (besluit 1 van Matthijs, 2026-11-14; ADR-0028, aanvulling).
   - De melding blijft `in behandeling`; er wordt niets ondertekend en er ontstaat geen aanvraag (punt
     2 en 4).
   - In het portaal ziet alleen de cliënt het verslag, alleen de laatste verstrekte versie, met de
@@ -444,7 +449,7 @@ zaak volgen`). Wie nog geen persoon is, krijgt een lege lijst zonder auditregel.
     `docs/dreigingsmodel/verslag.md`). De vraag aan de privacy officer: `vraag-privacy-officer-vs2.md`.
 - Golden cases: GC-054, GC-055, GC-056, GC-065, GC-066
 - Code: `toetsVerstrekken` in `apps/api/src/wmo-melding/domain/verslag.ts`; de use cases
-  `verslag-verstrekken.ts` en `eigen-verslag-inzien.ts`; de routes
+  `verslag-verstrekken.ts` en `eigen-verslag-inzien.ts`, de reden in `niet-verstrekt.ts`; de routes
   `POST /meldingen/:id/verslag/verstrekken` en `GET /portaal/meldingen/:id/verslag`; migratie
   `0011-instemming-portaal.ts`
 
@@ -489,7 +494,8 @@ zaak volgen`). Wie nog geen persoon is, krijgt een lege lijst zonder auditregel.
 - Bron: de cliënt mag om correctie vragen: B-001 art. 5.3.2 [F], de grondslag van het doel `eigen zaak
   volgen`. Een verslag dat niet klopt, wordt niet altijd aangepast; maak corrigeren eenvoudiger: B-025,
   p. 14 en 28 [F]. Verzoek, taak, aanpassen of uitleggen: eigen productregel [P], `besluiten-briefing-d.md`
-  punt 8, 11, 12, 16 en 20; ADR-0029.
+  punt 8, 11, 12, 16 en 20; ADR-0029. De reden van een weigering bij verwerken als veld: productkeuze van
+  Matthijs, 2026-11-14 (besluit 1), geen wettelijke eis [P]; ADR-0028, aanvulling 2026-11-14.
 - Geldig: vanaf 2026-10-23; productregel, geen wettelijke ingangsdatum.
 - Regel:
   - Alleen de cliënt vraagt een correctie, in het portaal, op de laatste verstrekte versie, met een
@@ -515,6 +521,10 @@ zaak volgen`). Wie nog geen persoon is, krijgt een lege lijst zonder auditregel.
     `422`. Elke weigering met een auditregel (`correctie vragen geweigerd`, `corrigeren geweigerd`,
     `correctie afhandelen geweigerd`, `raadplegen geweigerd`). De tekst van de cliënt komt nooit in een
     log of foutmelding.
+  - Een `422` van verwerken noemt naast de zin in `message` het veld `reden`: `ongeldig onderwerp` (de
+    onderwerpen kloppen niet, R-012), `leeg onderwerp` (met `leeg`, de lege letters), `geen wijziging` of
+    `geen instemming`, zoals bij verstrekken (R-014). Niet overnemen en correctie vragen geven een `422` met
+    alleen `message` (besluit 1 van Matthijs, 2026-11-14; ADR-0028, aanvulling).
 - Open vragen:
   - [Q] Een termijn voor het afhandelen van een verzoek; de wet die is gelezen noemt er geen
     (`twijfels-briefing-d.md`).
@@ -523,7 +533,8 @@ zaak volgen`). Wie nog geen persoon is, krijgt een lege lijst zonder auditregel.
   - [Q] Hoe lang vervangen versies bewaard blijven: de bewaartermijn van het dossier (GC-069).
 - Golden cases: GC-058 t/m GC-061
 - Code: `apps/api/src/wmo-melding/domain/correctie.ts` en `taak.ts`; de use cases `correctie-vragen.ts`
-  en `correctie-afhandelen.ts`; de routes `POST /portaal/meldingen/:id/verslag/correcties`,
+  en `correctie-afhandelen.ts`, de reden in `niet-verstrekt.ts`; de routes
+  `POST /portaal/meldingen/:id/verslag/correcties`,
   `GET /portaal/meldingen/:id/verslag/correcties/:correctie` en
   `POST /meldingen/:id/verslag/correcties/:correctie/verwerken` of `/niet-overnemen`; migratie
   `0013-correctie.ts`
@@ -672,10 +683,11 @@ zaak volgen`). Wie nog geen persoon is, krijgt een lege lijst zonder auditregel.
   - Teamleider van een team ben je met de rol `teamleider` in het token én een lidmaatschap met de rol
     `teamleider` in dát team. Lid zijn met een andere rol is niet genoeg (T5).
   - Teamleiderschap geeft geen toegang tot de inhoud van een melding (T4, R-005).
-- Gebruikt door: de teamwerkvoorraad (T4), herverdelen en overdragen (R-010).
+- Gebruikt door: de teamwerkvoorraad (T4), herverdelen en overdragen (R-010), en de eigen teams met hun consulenten
+  (`GET /mijn-teams`, ADR-0034).
 - Golden cases: GC-016 en GC-017; GC-044 t/m GC-046 via R-010; de scenario's in
   `tests/specificaties/teamwerkvoorraad.feature`
-- Code: `apps/api/src/wmo-melding/domain/team.ts` (`isTeamleiderVanTeam`, `teamsAlsTeamleider`); de rol in
-  het token toetsen de use cases `teamwerkvoorraad-bekijken.ts`, `melding-herverdelen.ts` en
-  `werk-overdragen.ts`; migratie `0004-team.ts`
+- Code: `apps/api/src/wmo-melding/domain/team.ts` (`isTeamleiderVanTeam`, `teamsAlsTeamleider`, `consulentenVan`);
+  de rol in het token toetsen de use cases `teamwerkvoorraad-bekijken.ts`, `melding-herverdelen.ts`,
+  `werk-overdragen.ts` en `mijn-teams-bekijken.ts`; migraties `0004-team.ts` en `0020-medewerker.ts`
 

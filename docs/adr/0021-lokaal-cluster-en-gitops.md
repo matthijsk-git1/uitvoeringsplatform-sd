@@ -139,8 +139,9 @@ Hoe het besluit is uitgevoerd (PR #56 t/m #64), met wat gemeten of anders gelope
   back-up zichtbaar. Het herstel zelf krijgt een auditregel. pg_restore schrijft eerst naar een
   bestand in de pod, zodat een kapotte back-up faalt voordat er iets verandert.
   `oefen-herstel.sh` controleert dit alles, ook een kapotte back-up. Een back-up uit een ouder
-  schema faalt (de kolommen van `audit` passen dan niet) en verandert niets. [Q] Integriteit
-  tegen de beheerrol zelf (M6) blijft na de PoC.
+  schema faalde (de kolommen van `audit` passen dan niet) en veranderde niets. Sinds de aanvulling
+  van 2026-11-14 zet het herstel zo'n back-up terug en migreert daarna (LES-0014, variant B). [Q]
+  Integriteit tegen de beheerrol zelf (M6) blijft na de PoC.
 - [F] (2026-10-20, ADR-0023) Flux rolt uit in twee delen, uit hetzelfde OCI-artefact: `basis`
   (namespace, NetworkPolicies, postgres, Keycloak) en `uitvoeringsplatform` (migratie, API, BFF,
   werkplek), dat van `basis` afhangt. `cluster:op` maakt het tweede deel pas aan nadat het de
@@ -253,6 +254,62 @@ doen.
 - [F] Een bestaande map met andere rechten, bijvoorbeeld van een eerdere back-up, weigert het script nu met
   de melding om eerst `chmod 700` te doen.
 - [Q] Versleutelen van de back-up (stap 2 van VS3) en een vaste plek blijven open.
+
+## Aanvulling (2026-11-14, herstel uit een back-up van vóór een migratie: terugzetten en daarna migreren)
+
+Besluit van Matthijs, 2026-11-13: variant B uit LES-0014, "terugzetten en daarna migreren". Status van het besluit:
+besloten.
+
+- [F] Tot nu toe zette `herstel.sh` de auditregels van na de back-up terug in het schema van de back-up. Was het
+  schema sinds de back-up veranderd (een kolom of check op `audit`, een tabel met een foreign key), dan mislukte
+  het herstel. Er veranderde niets, maar herstellen kon niet meer (LES-0014). #197 repareerde alleen de check
+  `audit_actortype_geldig`.
+- [F] Getoetst door een planagent op een wegwerp-postgres 16 met de echte Migrator van Kysely 0.29: de stappen
+  hieronder werken in één transactie, en `Migrator` aanvaardt een `Transaction` en neemt dan geen eigen
+  transactie.
+- Het herstel loopt nu zo, in één transactie, als beheerrol (ADR-0012, aanvulling 2026-11-14):
+  1. de audit op slot (`lock table public.audit in exclusive mode`, aanvulling 2026-11-13);
+  2. de auditregels, de stand (de migraties in `kysely_migration`) en een vingerafdruk van het schema apart;
+  3. `drop schema public cascade` en het schema opnieuw, met dezelfde eigenaar, grants en hetzelfde commentaar;
+  4. de SQL van de back-up (de uitvoer van `pg_restore -f`, zonder `--clean`);
+  5. `reset search_path`: de SQL van `pg_restore` zet hem leeg, en dan vinden de migraties hun tabellen niet;
+  6. de migraties die de back-up nog niet had, met dezelfde migraties als `migreer`;
+  7. controleren dat stand en schema gelijk zijn aan vóór het herstel; anders faalt het herstel;
+  8. pas dan de bewaarde auditregels terug, met een expliciete kolomlijst;
+  9. tellen wat afwijkt, de voorkeuren voor de kennisgeving melden, de teller van `audit.id` verder laten tellen,
+     en een auditregel voor het herstel, zoals tot nu toe.
+
+  Faalt een stap, ook een migratie, dan verandert er niets.
+- [F] De stappen staan in TypeScript, in `apps/api/src/database/herstel.ts`, met de CLI
+  `apps/api/src/database/herstel-cli.ts` naast `migreer-cli.ts`. De SQL rond het terugzetten
+  (`scripts/cluster/herstel-sql.sh`) is weg. De CLI leest de SQL van de back-up van stdin.
+- [F] node-pg kan geen `COPY ... FROM stdin`. `back-up.sh` maakt de back-up daarom met
+  `pg_dump -Fc --inserts --rows-per-insert=1000`. Een back-up van vóór deze aanvulling (met `COPY`) weigert
+  `herstel.sh` met een melding; maak dan eerst een nieuwe back-up. De stand van de back-up (de laatste migratie)
+  staat in de uitvoer van `back-up.sh` en in het doel van de auditregel.
+- [F] `herstel.sh` maakt de SQL nog steeds eerst met `pg_restore -f` in de postgres-pod, zodat een kapotte back-up
+  faalt voordat er iets verandert. Daarna gaat de SQL via een pipe naar een kortlevende pod (`kubectl run -i --rm`)
+  met het image van `deploy/api` op digest, de secrets en de securityContext van de Job `migratie`,
+  `enableServiceLinks: false` (LES-0004) en het label `app.kubernetes.io/name: herstel`. De NetworkPolicy laat die
+  pod alleen naar postgres, en postgres laat hem binnen.
+- [F] Een herstel in een wegwerpdatabase met een andere naam kan niet: 14 van de 19 migraties leiden de app-rol af
+  uit `current_database()`. Het herstel gebeurt dus altijd in de database van de gemeente zelf.
+- [F] Getoetst in `scripts/ci/test-herstel-schema.sh`, in de job `omgeving` (tegen postgres in compose): een
+  back-up van één migratie terug en een van vóór migratie 0006, met na de back-up een auditregel per actortype via
+  de auditopslag van de API; en een migratie die faalt, waarna niets veranderd is. `test-herstel-audit.sh` (in
+  `pnpm controle`) toetst het slot nu met de CLI. `oefen-herstel.sh` loopt in de job `cluster` via de nieuwe weg.
+- [F] Postgres schrijft een check uit een migratie soms anders dan na een back-up en herstel: `((a AND b) AND c)`
+  tegen `(a AND b AND c)` (gezien op `kennisgevingvoorkeur_adres_geldig`, in `test-herstel-schema.sh`). De
+  vergelijking van het schema in stap 7 slaat daarom alleen geneste AND, of geneste OR, met dezelfde operator plat
+  (`platteGroepering` in `herstel.ts`). Al het andere blijft letterlijk, ook tekst tussen quotes. Een andere
+  groepering, zoals `((a OR b) AND c)` tegen `(a OR (b AND c))`, ziet ze dus wel, net als een andere `varchar(n)`.
+  Wijkt het schema af, dan noemt de melding de eerste regels die verschillen (alleen definities, geen gegevens).
+  `test-herstel-schema.sh` vergelijkt het schema met dezelfde functie.
+- [F] Wacht het herstel te lang op een lock (SQLSTATE `55P03`, als de pool een `lock_timeout` zet), dan verandert er
+  niets en meldt herstel-cli "database bezet, probeer opnieuw".
+- [F] `controleer-afscherming.sh` start een pod zoals de herstelpod, met een sonde: postgres open; Keycloak, de
+  objectopslag en de API dicht. `test-herstel-schema.sh` toetst ook dat een back-up met `COPY` geweigerd wordt.
+- [A] Een herstel duurt nu iets langer: de pod moet starten. Niet gemeten.
 
 ## Gevolgen
 

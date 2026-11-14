@@ -10,7 +10,9 @@
 #     (security.md: append-only), en een auditregel die sinds de back-up is veranderd, gemeld wordt;
 #   - een voorkeur voor de kennisgeving per e-mail die na de back-up veranderde, gemeld wordt met het
 #     persoons-ID en zonder adres; het herstel zet de voorkeur uit de back-up terug (ADR-0031, KG9);
-#   - de app-rol van de gemeente weer bij de tabellen kan en auditregels kan schrijven;
+#   - de app-rol van de gemeente weer bij de tabellen kan en auditregels kan schrijven, en een medewerker met een
+#     weergavenaam terug is en door de app-rol te lezen (ADR-0034; de tabel heeft geen foreign key naar melding,
+#     dus het merkteken zet er zelf een rij in, LES-0010);
 #   - een document bij het merkteken terug is en de inhoud ervan nog op te halen is, met dezelfde versie
 #     en hetzelfde SHA-256, en dat de objectopslag niets verloor (ADR-0030: herstel zet alleen de database
 #     terug; objecten worden nooit verwijderd);
@@ -96,7 +98,8 @@ sql "gemeente_$gemeente" "insert into herkomst (id, soort) values ('$merkteken-H
   insert into melding (id, meldingsdatum, toegewezen_aan, status, team)
     values ('$merkteken', current_date, null, 'nieuw', 'standaard');
   insert into betrokkenheid (melding, persoon, rol, koppelgrond, koppelherkomst)
-    values ('$merkteken', '$merkteken-P', 'cliënt', 'zonder BSN', '$merkteken-H')" >/dev/null
+    values ('$merkteken', '$merkteken-P', 'cliënt', 'zonder BSN', '$merkteken-H');
+  insert into medewerker (id, weergavenaam) values ('$merkteken-M', 'Oefenmedewerker Synthetisch')" >/dev/null
 # Een document met een echt object in de objectopslag, bewaard zoals de API het doet.
 set -- $(in_api "$opslag_js
   const b = await opslag.bewaar(gemeente, new TextEncoder().encode('%PDF-1.7 oefen-herstel ' + Date.now()), 'application/pdf');
@@ -116,10 +119,13 @@ betrokkenheden_voor=$(telling betrokkenheid)
 anderen_voor=$(tellingen | grep -v "^$gemeente " || true)
 
 echo "== Back-up"
+stand_db=$(sql "gemeente_$gemeente" "select max(name) from kysely_migration")
 bestand=$(bash scripts/cluster/back-up.sh "$gemeente")
 naam=$(basename "$bestand")
-echo "   $bestand ($(wc -c <"$bestand" | tr -d ' ') bytes)"
-[ "$(sql "gemeente_$gemeente" "select count(*) from audit where handeling = 'raadplegen' and objecttype = 'database' and doel = 'back-up naar $naam'")" = 1 ] ||
+# back-up.sh zet de stand in het doel (ADR-0021, aanvulling 2026-11-14).
+doel_back_up="back-up naar $naam, stand $stand_db"
+echo "   $bestand ($(wc -c <"$bestand" | tr -d ' ') bytes, stand $stand_db)"
+[ "$(sql "gemeente_$gemeente" "select count(*) from audit where handeling = 'raadplegen' and objecttype = 'database' and doel = '$doel_back_up'")" = 1 ] ||
   fout "geen auditregel voor de back-up"
 # Alleen voor de eigenaar (dreigingsmodel verslag, VS3 stap 1): het bestand 600, de map 700, van jou.
 [[ "$(rechten "$bestand")" =~ ^-rw-------\.?\ $(id -u)$ ]] || fout "de back-up is niet 600 van jou: $(rechten "$bestand")"
@@ -134,7 +140,7 @@ als_app "insert into audit (gemeente, actor, handeling, objecttype, object_id, d
 als_app "insert into audit (gemeente, actor, actortype, handeling, objecttype, object_id, doel)
   values ('$gemeente', 'oefen-herstel-inlog', 'inlog', 'raadplegen geweigerd', 'melding', '$merkteken',
     'oefening na de back-up, inlog')" >/dev/null
-sql "gemeente_$gemeente" "update audit set doel = 'veranderd na de back-up' where doel = 'back-up naar $naam'" >/dev/null
+sql "gemeente_$gemeente" "update audit set doel = 'veranderd na de back-up' where doel = '$doel_back_up'" >/dev/null
 # De persoon van het merkteken zet de kennisgeving per e-mail uit (KG9). Na het herstel staat ze weer aan.
 voorkeur uit
 [ "$(laatste_voorkeur)" = uit ] || fout "de afmelding van het merkteken staat er niet"
@@ -142,6 +148,8 @@ voorkeur uit
 echo "== Gegevensverlies nabootsen: alle meldingen van $gemeente weg, met alles wat ernaar verwijst"
 # cascade volgt elke foreign key naar melding, ook van tabellen die er later bij komen (LES-0010).
 sql "gemeente_$gemeente" "truncate melding cascade" >/dev/null
+# De medewerker van het merkteken ook: die tabel hangt niet aan melding (ADR-0034).
+sql "gemeente_$gemeente" "delete from medewerker where id = '$merkteken-M'" >/dev/null
 [ "$(telling melding)" = 0 ] || fout "meldingen niet weg"
 [ "$(telling betrokkenheid)" = 0 ] || fout "betrokkenheden niet weg"
 voor_herstel=$(stand)
@@ -178,12 +186,12 @@ echo "   ok: merkteken, alle $meldingen_voor meldingen en alle $betrokkenheden_v
   fout "de auditregel van na de back-up is weg"
 [ "$(sql "gemeente_$gemeente" "select count(*) from audit where object_id = '$merkteken' and actortype = 'inlog'
   and doel = 'oefening na de back-up, inlog'")" = 1 ] || fout "de auditregel met actortype inlog van na de back-up is weg"
-[ "$(sql "gemeente_$gemeente" "select count(*) from audit where handeling = 'wijzigen' and objecttype = 'database' and doel = 'herstel uit $naam'")" = 1 ] ||
+[ "$(sql "gemeente_$gemeente" "select count(*) from audit where handeling = 'wijzigen' and objecttype = 'database' and doel = 'herstel uit $naam, stand $stand_db'")" = 1 ] ||
   fout "geen auditregel voor het herstel"
 audit_verwacht=$(($(echo "$voor_herstel" | cut -d' ' -f2) + 1))
 [ "$(telling audit)" = "$audit_verwacht" ] || fout "auditregels na herstel: $(telling audit), verwacht $audit_verwacht"
 echo "   ok: audittrail alleen gegroeid ($audit_verwacht regels): de regel van na de back-up staat er nog, plus het herstel"
-[ "$(sql "gemeente_$gemeente" "select count(*) from audit where doel = 'back-up naar $naam'")" = 1 ] ||
+[ "$(sql "gemeente_$gemeente" "select count(*) from audit where doel = '$doel_back_up'")" = 1 ] ||
   fout "de veranderde auditregel staat niet weer zoals in de back-up"
 echo "$uitvoer" | grep -q "1 auditregel(s) wijken af van de back-up" || fout "herstel meldt de veranderde auditregel niet"
 echo "   ok: de veranderde auditregel staat weer zoals in de back-up, en het herstel meldt het"
@@ -203,6 +211,12 @@ als_app "insert into audit (gemeente, actor, handeling, objecttype, object_id, d
   values ('$gemeente', 'oefen-herstel', 'raadplegen', 'melding', '$merkteken', 'oefening na het herstel')" >/dev/null ||
   fout "app_$gemeente kan na herstel geen auditregel schrijven"
 echo "   ok: app_$gemeente kan weer bij de meldingen en schrijft auditregels"
+[ "$(als_app "select weergavenaam from medewerker where id = '$merkteken-M'")" = "Oefenmedewerker Synthetisch" ] ||
+  fout "de medewerker van het merkteken is niet terug, of app_$gemeente kan de tabel medewerker niet lezen"
+if als_app "insert into medewerker (id, weergavenaam) values ('$merkteken-X', 'Indringer Synthetisch')" >/dev/null 2>&1; then
+  fout "app_$gemeente kan na herstel een medewerker toevoegen; de tabel is alleen-lezen voor de app (ADR-0034)"
+fi
+echo "   ok: de medewerker van het merkteken is terug, app_$gemeente leest de tabel medewerker en schrijft er niet in"
 rij=$(sql "gemeente_$gemeente" "select objectsleutel || ' ' || objectversie || ' ' || sha256 from document where id = '$merkteken-D'")
 [ "$rij" = "$object_sleutel $object_versie $object_sha" ] || fout "het document van het merkteken is niet terug, of anders"
 in_api "$opslag_js
@@ -227,6 +241,7 @@ sql "gemeente_$gemeente" "delete from document where melding = '$merkteken';
   delete from signaal where melding = '$merkteken';
   delete from melding where id = '$merkteken';
   delete from kennisgevingvoorkeur where persoon = '$merkteken-P';
+  delete from medewerker where id = '$merkteken-M';
   delete from persoon where id = '$merkteken-P';
   delete from herkomst where id = '$merkteken-H'" >/dev/null
 echo

@@ -5,6 +5,7 @@ import { LETTERS, type Onderwerp, type OnderwerpInvoer, toetsConcept, toetsVerst
 import { OngeldigeInvoer } from './melding-herverdelen.js';
 import { auditInNieuweTransactie, metAuditBijBezet } from './melding-bezet.js';
 import { MeldingNietGevonden } from './melding-inzien.js';
+import { geenInstemming, NietVerstrekt } from './niet-verstrekt.js';
 import { magBehandelen, type Medewerker } from './poorten.js';
 import type { OpgeslagenCorrectieverzoek, Versie, Verslagopslag, Verslagtransacties } from './verslagopslag.js';
 
@@ -17,7 +18,8 @@ import type { OpgeslagenCorrectieverzoek, Versie, Verslagopslag, Verslagtransact
 // - Niet overnemen (GC-060): alleen met uitleg; het verslag blijft zoals het is, het verzoek hoort erbij.
 //   Eén auditregel `correctie afhandelen` op het correctieverzoek.
 // Weigeren, eerst de toegang: geen toegang of een onbekend verzoek `404` (op de melding); al afgehandeld
-// `409`; een onvolledig verslag, geen wijziging, geen instemming met het portaal of geen uitleg `422`.
+// `409`; een onvolledig verslag, geen wijziging, geen instemming met het portaal of geen uitleg `422`. Bij
+// verwerken met de reden als veld (NietVerstrekt; ADR-0028, aanvulling 2026-11-14), bij niet overnemen zonder.
 // Elke weigering schrijft `corrigeren geweigerd` of `correctie afhandelen geweigerd`.
 // Tegelijk (ADR-0033): na de lock ziet een tweede afhandeling de eerste (409), en een tweede verzoek dat
 // wordt verwerkt de nieuwe versie: het krijgt het nummer daarna.
@@ -112,9 +114,13 @@ export class CorrectieVerwerken {
           if (verzoek.afhandeling !== null) return weiger(new AlAfgehandeld(), 'verslag', verslag);
 
           const toets = toetsConcept(invoer);
-          if (!toets.geldig) return weiger(new OngeldigeInvoer(toets.fout), 'verslag', verslag);
+          if (!toets.geldig) {
+            return weiger(new NietVerstrekt(toets.fout, { reden: 'ongeldig onderwerp' }), 'verslag', verslag);
+          }
           const vol = toetsVerstrekken(toets.onderwerpen);
-          if (!vol.geldig) return weiger(new OngeldigeInvoer(vol.fout), 'verslag', verslag);
+          if (!vol.geldig) {
+            return weiger(new NietVerstrekt(vol.fout, { reden: 'leeg onderwerp', leeg: vol.leeg }), 'verslag', verslag);
+          }
           // Na toetsVerstrekken staan alle zeven erin.
           const zeven = LETTERS.map((letter) => toets.onderwerpen.find((o) => o.letter === letter)).filter(
             (o): o is Onderwerp => o !== undefined,
@@ -123,14 +129,16 @@ export class CorrectieVerwerken {
           if (laatste === undefined) return weiger(new MeldingNietGevonden(), 'melding', melding);
           if (!verschiltVan(zeven, await opslag.onderwerpenVan(verslag, laatste.versie))) {
             return weiger(
-              new OngeldigeInvoer('het verslag verandert niet; neem de correctie dan niet over, met uitleg'),
+              new NietVerstrekt('het verslag verandert niet; neem de correctie dan niet over, met uitleg', {
+                reden: 'geen wijziging',
+              }),
               'verslag',
               verslag,
             );
           }
           const cliënt = await opslag.cliëntVan(melding);
           if (cliënt === undefined || !(await opslag.heeftInstemming(cliënt))) {
-            return weiger(new OngeldigeInvoer('verstrekken per post is nog niet mogelijk'), 'verslag', verslag);
+            return weiger(geenInstemming(), 'verslag', verslag);
           }
 
           const versie: Versie = { versie: laatste.versie + 1, verstrektOp: tijdstip, verstrektAan: cliënt };

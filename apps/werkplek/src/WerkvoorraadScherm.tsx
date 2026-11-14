@@ -5,7 +5,8 @@ import { Link } from '@nl-design-system-candidate/link-react/css';
 import { Paragraph } from '@nl-design-system-candidate/paragraph-react/css';
 import { useCallback, useEffect, useState } from 'react';
 import { metPeildatum } from './adres';
-import { haalWerkvoorraad, type Ik, type Melding, type Werkvoorraad } from './bff';
+import type { Ik } from './bff/ik';
+import { haalWerkvoorraad, type Werkvoorraad, type Werkvoorraadregel } from './bff/werkvoorraad';
 import { datum } from './opmaak';
 import { pakOpMetMelding } from './oppakken';
 import { Termijn } from './Termijn';
@@ -107,7 +108,7 @@ function Regel({
   bezig,
   onOppakken,
 }: {
-  melding: Melding;
+  melding: Werkvoorraadregel;
   peildatum: string | undefined;
   bezig: boolean;
   onOppakken: () => void;

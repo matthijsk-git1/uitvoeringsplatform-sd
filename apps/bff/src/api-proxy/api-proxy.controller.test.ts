@@ -224,6 +224,25 @@ describe('/api/* naar de API (ADR-0018)', () => {
     expect(await conflict.json()).toEqual({ message: 'afgerond' });
   });
 
+  it('een 422 komt met de body ongewijzigd terug, ook met reden en leeg (ADR-0028, aanvulling 2026-11-14)', async () => {
+    const weigering = {
+      message: 'Ongeldige invoer: onderwerp d, g leeg',
+      error: 'Unprocessable Entity',
+      statusCode: 422,
+      reden: 'leeg onderwerp',
+      leeg: ['d', 'g'],
+    };
+    const { vraag, sessie } = await opzet(() => ({ status: 422, lichaam: weigering }));
+
+    const antwoord = await vraag('/api/meldingen/M-1/verslag/verstrekken', {
+      method: 'POST',
+      headers: { cookie: sessie, 'x-werkplek': '1' },
+    });
+
+    expect(antwoord.status).toBe(422);
+    expect(await antwoord.json()).toEqual(weigering);
+  });
+
   it('503 met Retry-After van de API komt ongewijzigd terug, in werkplek en portaal (ADR-0033, aanvulling 2026-11-14)', async () => {
     const bezet = () => ({
       status: 503,
@@ -565,15 +584,30 @@ describe('per app alleen de eigen routes (ADR-0026)', () => {
     expect(ontvangen[0]?.headers['authorization']).toBe('Bearer toegang-1');
   });
 
-  it.each(['/api/werkvoorraad', '/api/meldingen/M-1', '/api/teamwerkvoorraad', '/api/portaal/../werkvoorraad'])(
-    'het portaal zet %s niet door: 404',
-    async (pad) => {
-      const { vraag, sessie, ontvangen } = await opzet(undefined, 'portaal');
+  it.each([
+    '/api/werkvoorraad',
+    '/api/meldingen/M-1',
+    '/api/teamwerkvoorraad',
+    '/api/mijn-teams',
+    '/api/portaal/../werkvoorraad',
+    '/api/portaal/../mijn-teams',
+  ])('het portaal zet %s niet door: 404', async (pad) => {
+    const { vraag, sessie, ontvangen } = await opzet(undefined, 'portaal');
 
-      expect((await vraag(pad, { headers: { cookie: sessie } })).status).toBe(404);
-      expect(ontvangen).toEqual([]);
-    },
-  );
+    expect((await vraag(pad, { headers: { cookie: sessie } })).status).toBe(404);
+    expect(ontvangen).toEqual([]);
+  });
+
+  it('de werkplek zet /api/mijn-teams door, met het token uit de sessie (ADR-0034)', async () => {
+    const { vraag, sessie, ontvangen } = await opzet(() => ({ status: 200, lichaam: { teams: [] } }));
+
+    const antwoord = await vraag('/api/mijn-teams', { headers: { cookie: sessie } });
+
+    expect(antwoord.status).toBe(200);
+    expect(await antwoord.json()).toEqual({ teams: [] });
+    expect(ontvangen.map((o) => [o.methode, o.pad])).toEqual([['GET', '/mijn-teams']]);
+    expect(ontvangen[0]?.headers['authorization']).toBe('Bearer toegang-1');
+  });
 
   it('het sessiecookie van de werkplek geldt niet in het portaal', async () => {
     const werkplek = await opzet();

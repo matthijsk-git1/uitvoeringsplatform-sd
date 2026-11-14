@@ -154,13 +154,63 @@ describe('verwerken (R-017, GC-059)', () => {
     const body = verslag('woont samen');
     expect((await vraag('POST', afhandelen(cv, 'verwerken'), undefined, body)).status).toBe(401);
     expect((await vraag('POST', afhandelen(cv, 'verwerken'), 'sam', body)).status).toBe(403);
-    expect((await vraag('POST', afhandelen(cv, 'verwerken'), 'daan', body)).status).toBe(404);
-    expect((await vraag('POST', afhandelen(cv, 'verwerken'), 'iris', body)).status).toBe(404);
+    // Een kale 404, zonder reden (ADR-0028, aanvulling 2026-11-14), ook met een verslag dat zelf 422 zou geven.
+    for (const consulent of ['daan', 'iris']) {
+      const antwoord = await vraag('POST', afhandelen(cv, 'verwerken'), consulent, { onderwerpen: [] });
+      expect(antwoord.status).toBe(404);
+      expect(await antwoord.json()).toEqual({ message: 'Not Found', statusCode: 404 });
+    }
+  });
+
+  it('een invoerfout: 422 met de reden, en bij een leeg onderwerp de lege letters; één auditregel per keer', async () => {
+    const cv = correctieIds[0] ?? '';
+    const geweigerd = async () =>
+      (
+        await databases
+          .voor(vlietdorp)
+          .selectFrom('audit')
+          .innerJoin('verslag', 'verslag.id', 'audit.object_id')
+          .select('audit.handeling')
+          .where('verslag.melding', '=', melding)
+          .where('audit.handeling', '=', 'corrigeren geweigerd')
+          .execute()
+      ).length;
+    const voor = await geweigerd();
+    const vierTweeTwee = (message: string, veld: object) => ({
+      message: `Ongeldige invoer: ${message}`,
+      error: 'Unprocessable Entity',
+      statusCode: 422,
+      ...veld,
+    });
+
+    const onvolledig = await vraag('POST', afhandelen(cv, 'verwerken'), 'fatima', {
+      onderwerpen: [{ letter: 'a', inhoud: 'woont samen' }],
+    });
+    const ongeldig = await vraag('POST', afhandelen(cv, 'verwerken'), 'fatima', {
+      onderwerpen: [{ letter: 'h', inhoud: 'Synthetisch' }],
+    });
+
+    expect([onvolledig.status, ongeldig.status]).toEqual([422, 422]);
+    expect(await onvolledig.json()).toEqual(
+      vierTweeTwee('onderwerp b, c, d, e, f, g leeg', {
+        reden: 'leeg onderwerp',
+        leeg: ['b', 'c', 'd', 'e', 'f', 'g'],
+      }),
+    );
+    expect(await ongeldig.json()).toEqual(vierTweeTwee('onbekend onderwerp h', { reden: 'ongeldig onderwerp' }));
+    expect((await geweigerd()) - voor).toBe(2);
   });
 
   it('zonder wijziging 422; met de wijziging 200 en versie 2; een tweede keer 409', async () => {
     const cv = correctieIds[0] ?? '';
-    expect((await vraag('POST', afhandelen(cv, 'verwerken'), 'fatima', verslag('woont alleen'))).status).toBe(422);
+    const zonderWijziging = await vraag('POST', afhandelen(cv, 'verwerken'), 'fatima', verslag('woont alleen'));
+    expect(zonderWijziging.status).toBe(422);
+    expect(await zonderWijziging.json()).toEqual({
+      message: 'Ongeldige invoer: het verslag verandert niet; neem de correctie dan niet over, met uitleg',
+      error: 'Unprocessable Entity',
+      statusCode: 422,
+      reden: 'geen wijziging',
+    });
 
     const antwoord = await vraag('POST', afhandelen(cv, 'verwerken'), 'fatima', verslag('woont samen'));
     expect(antwoord.status).toBe(200);

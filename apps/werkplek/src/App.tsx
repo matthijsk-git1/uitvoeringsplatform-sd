@@ -1,7 +1,7 @@
 import { Paragraph } from '@nl-design-system-candidate/paragraph-react/css';
 import { useEffect, useState } from 'react';
 import { leesPeildatum, meldingUitPad } from './adres';
-import { haalIk, type Ik, logUit } from './bff';
+import { haalIk, type Ik, logUit } from './bff/ik';
 import { MeldingScherm } from './MeldingScherm';
 import { type Inlogmelding, Startscherm } from './Startscherm';
 import { WerkvoorraadScherm } from './WerkvoorraadScherm';

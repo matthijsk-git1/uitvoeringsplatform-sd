@@ -123,3 +123,27 @@ controleer_back_upmap() { # map
   [ "$eigenaar" = "$(id -u)" ] || fout "de map voor de back-up is niet van jou (uid $eigenaar): $1; kies een eigen map"
   [[ "$modus" =~ ^d...------\.?$ ]] || fout "de map voor de back-up is ruimer dan 700 ($modus): $1; eerst chmod 700 op die map"
 }
+
+# De kortlevende herstelpod (ADR-0021, aanvulling 2026-11-14). Het image van deploy/api, op digest; de pod krijgt de
+# secrets, de volumes en de securityContext van de Job migratie (beheerrol, ADR-0012), maar niet de sleutel van de
+# objectopslag: een herstel zet alleen de database terug (ADR-0030). Met enableServiceLinks: false (LES-0004) en
+# het label app.kubernetes.io/name: herstel voor de NetworkPolicy: alleen naar postgres.
+api_image() { # het image van deploy/api, alleen op digest
+  local image
+  image=$(k -n "$NS" get deploy/api -o jsonpath='{.spec.template.spec.containers[?(@.name=="api")].image}') ||
+    fout "geen deploy/api"
+  [[ "$image" =~ @sha256:[0-9a-f]{64}$ ]] || fout "het image van deploy/api staat niet op digest: $image"
+  echo "$image"
+}
+herstelpod_overrides() { # podnaam, image, argumenten als JSON-lijst; geeft de pod als JSON voor kubectl run --overrides
+  k -n "$NS" get job migratie -o json | jq -c --arg naam "$1" --arg image "$2" --argjson args "$3" '
+    .spec.template.spec as $s | ($s.containers[0]) as $c | {
+      apiVersion: "v1", kind: "Pod",
+      metadata: { labels: { "app.kubernetes.io/name": "herstel" } },
+      spec: ($s | del(.containers) | .restartPolicy = "Never" | .enableServiceLinks = false
+        | .automountServiceAccountToken = false
+        | .containers = [ $c | .name = $naam | .image = $image | .args = $args
+          | .envFrom = [ .envFrom[] | select(.secretRef.name != "objectopslag-beheer") ]
+          | .stdin = true | .stdinOnce = true | .tty = false ])
+    }' || fout "geen Job migratie om de herstelpod op te baseren"
+}

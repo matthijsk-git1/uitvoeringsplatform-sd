@@ -1,0 +1,90 @@
+import type { BrowserContext, Page } from 'playwright';
+import {
+  type Taak,
+  type UitkomstAfhandelen,
+  type UitkomstHerverdelen,
+  type UitkomstInzien,
+  type UitkomstOppakken,
+  type UitkomstVerstrekken,
+  WerkMetHetPlatform,
+  type Werkvoorraadregel,
+} from '../../../dsl/poorten.ts';
+import { logIn, nieuweContext } from './browser.ts';
+import * as herverdelenscherm from './herverdelen.ts';
+import * as meldingscherm from './melding.ts';
+import * as teamwerkvoorraadscherm from './teamwerkvoorraad.ts';
+import * as verslagscherm from './verslag.ts';
+import * as werkvoorraadscherm from './werkvoorraad.ts';
+
+// Browserdriver (ADR-0006): dezelfde handelingen als de API-driver, maar via de werkplek in
+// Chromium, door de BFF heen (ADR-0018). Elke handeling staat in de module van haar scherm; de
+// klasse houdt alleen de ingelogde pagina per actor bij en geeft die door, één regel per handeling.
+
+export class WerkMetHetPlatformViaDeBrowser extends WerkMetHetPlatform {
+  readonly #consulent: string;
+  #pagina: Promise<Page> | undefined;
+  #context: BrowserContext | undefined;
+
+  constructor(consulent: string) {
+    super();
+    this.#consulent = consulent;
+  }
+
+  /** Een eigen browsercontext per actor, ingelogd via het startscherm en Keycloak. */
+  readonly #ingelogd = (): Promise<Page> => {
+    this.#pagina ??= (async () => {
+      this.#context = await nieuweContext();
+      return logIn(this.#context, this.#consulent);
+    })();
+    return this.#pagina;
+  };
+
+  werkvoorraad(peildatum: string | undefined): Promise<readonly Werkvoorraadregel[]> {
+    return werkvoorraadscherm.werkvoorraad(this.#ingelogd, peildatum);
+  }
+
+  teamwerkvoorraad(peildatum: string | undefined): Promise<readonly Werkvoorraadregel[]> {
+    return teamwerkvoorraadscherm.teamwerkvoorraad(this.#ingelogd, peildatum);
+  }
+
+  bekijkMelding(melding: string): Promise<UitkomstInzien> {
+    return meldingscherm.bekijkMelding(this.#ingelogd, melding);
+  }
+
+  pakOp(melding: string): Promise<UitkomstOppakken> {
+    return meldingscherm.pakOp(this.#ingelogd, melding);
+  }
+
+  statusVan(melding: string): Promise<string> {
+    return meldingscherm.statusVan(this.#ingelogd, melding);
+  }
+
+  vulVerslagIn(melding: string, letters: readonly string[]): Promise<void> {
+    return verslagscherm.vulVerslagIn(this.#ingelogd, melding, letters);
+  }
+
+  verstrekVerslag(melding: string): Promise<UitkomstVerstrekken> {
+    return verslagscherm.verstrekVerslag(this.#ingelogd, melding);
+  }
+
+  verwerkCorrectie(melding: string, correctie: string): Promise<UitkomstAfhandelen> {
+    return verslagscherm.verwerkCorrectie(this.#ingelogd, melding, correctie);
+  }
+
+  neemCorrectieNietOver(melding: string, correctie: string, uitleg: string): Promise<UitkomstAfhandelen> {
+    return verslagscherm.neemCorrectieNietOver(this.#ingelogd, melding, correctie, uitleg);
+  }
+
+  takenBij(melding: string): Promise<readonly Taak[]> {
+    return verslagscherm.takenBij(this.#ingelogd, melding);
+  }
+
+  herverdeel(
+    melding: string,
+    naar: string,
+    reden: string | null,
+    toelichting: string | null,
+  ): Promise<UitkomstHerverdelen> {
+    return herverdelenscherm.herverdeel(this.#ingelogd, melding, naar, reden, toelichting);
+  }
+}

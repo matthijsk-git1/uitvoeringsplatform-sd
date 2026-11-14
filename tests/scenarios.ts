@@ -76,9 +76,15 @@ const TAAK_NOG_NIET_IN_DE_BROWSER =
 const TEAMLEIDER_ZONDER_OPPAKKEN =
   'de teamwerkvoorraad biedt de teamleider geen oppakken; de weigering van de API toetst alleen de API-run (T1)';
 // Sinds V3 kan de werkplek het verslag invullen en delen, en leest de portaal-driver het verslag: scenario 1 tot en met
-// 4 lopen ook via de browser. Een correctie afhandelen en vragen komt met stap 4 (plan-werkplek-zaak-en-verslag.md).
+// 4 lopen ook via de browser. Een correctie vragen, de taak ervan en het afhandelen komen met stap 4
+// (plan-werkplek-zaak-en-verslag.md; review #247, K1).
 const VERSLAG_ZONDER_SCHERM =
-  'de werkplek heeft nog geen scherm voor het afhandelen van een correctie (R-017; plan stap 4)';
+  'een correctie vragen, de taak ervan en het afhandelen lopen nog niet via de browser (drivers vraagCorrectie, takenBij, verwerkCorrectie; plan stap 4)';
+// Daan komt in de werkplek niet bij een knop om af te handelen: het verslagscherm geeft hem "niet gevonden", en dat
+// schrijft `raadplegen geweigerd`, niet de `corrigeren geweigerd` die de stap eist. Besluit 3 in
+// plan-werkplek-zaak-en-verslag.md; de reden keurt Matthijs goed.
+const CORRECTIE_VAN_EEN_COLLEGA =
+  'het scherm biedt een collega geen knop om af te handelen; de weigering van de API zelf toetst alleen de API-run (besluit 3)';
 
 export const ALLEEN_VIA_DE_API: Readonly<Record<string, string>> = {
   // teamwerkvoorraad.feature. De andere elf, en het scenario over Vlietdorp in melden-in-het-portaal.feature, lopen
@@ -89,7 +95,7 @@ export const ALLEEN_VIA_DE_API: Readonly<Record<string, string>> = {
   'De consulent past het verslag aan en de inwoner ziet de nieuwe versie': VERSLAG_ZONDER_SCHERM,
   'De consulent neemt de correctie niet over en de inwoner leest waarom': VERSLAG_ZONDER_SCHERM,
   'Een correctieverzoek wordt maar één keer afgehandeld': VERSLAG_ZONDER_SCHERM,
-  'Een andere consulent kan een correctie op een melding van een collega niet afhandelen': VERSLAG_ZONDER_SCHERM,
+  'Een andere consulent kan een correctie op een melding van een collega niet afhandelen': CORRECTIE_VAN_EEN_COLLEGA,
   // herverdelen.feature. "Herverdelen zonder reden kan niet" en 'Met de reden "anders" is een toelichting nodig'
   // lopen ook via de browser: het scherm toetst de reden niet zelf (T2, beslispunt D).
   'Een teamleider herverdeelt een melding met een reden': TAAK_NOG_NIET_IN_DE_BROWSER,

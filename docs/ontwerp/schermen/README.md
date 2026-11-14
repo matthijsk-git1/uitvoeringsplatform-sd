@@ -5,6 +5,10 @@ toestand, met een nagebootste BFF en alleen synthetische gegevens. De werkplek o
 peildatum 2026-11-16), het portaal op een telefoon (390 breed) en een laptop (1280 breed). Een nieuw scherm
 is een nieuw bestand in `tests/schermenboek/<app>/`; een nieuwe toestand een regel in dat bestand.
 
+Een pull request legt alleen de eigen schermen vast, met `pnpm schermenboek <app>/<scherm>`: het lettertype
+verschilt per machine, en een volledige run maakt dan elke afbeelding opnieuw. Alle schermen alleen als de kop
+of een gedeelde bouwsteen verandert.
+
 ## Werkplek
 
 ### Startscherm

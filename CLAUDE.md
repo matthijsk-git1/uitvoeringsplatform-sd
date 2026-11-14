@@ -159,9 +159,11 @@ TypeScript strict; geen `any` zonder reden in een commentaar.
   met een nagebootste BFF (`page.route`) en legt elk scherm in elke toestand vast in `docs/ontwerp/schermen/`
   (`<app>/<scherm>--<toestand>[--<formaat>].png`, met een gegenereerde `README.md`; wat er niet meer is, gaat weg).
   Per scherm een bestand in `tests/schermenboek/<app>/`; de werkplek leest de voorbeelden van de componenttests.
-  Faalt op een schending van de CSP, een verzoek zonder nagebootst antwoord of negen cijfers op het scherm. Geen
+  Faalt op een schending van de CSP, een verzoek zonder nagebootst antwoord of een BSN op het scherm. Geen
   database, Keycloak of Docker; niet in de pipeline en geen vergelijking op pixels. `SCHERMENBOEK_CHROMIUM=<pad>`
-  voor een andere Chromium dan die van Playwright
+  voor een andere Chromium dan die van Playwright. Met `pnpm schermenboek <app>/<scherm> ...` (of `<app>`) alleen
+  die schermen; de rest blijft staan. Het lettertype verschilt per machine: een PR legt alleen de eigen schermen
+  vast, alle schermen alleen als de kop of een gedeelde bouwsteen verandert. Vraagt Node 22.15 of nieuwer
 - `tests/scenarios.ts`: elk scenario uit `tests/specificaties/` staat erin, uitgevoerd of
   uitgesteld met reden; `pnpm controle` bewaakt dat. `ALLEEN_VIA_DE_API` noemt uitgevoerde
   scenario's die de browserrun overslaat, elk met reden (ADR-0006)

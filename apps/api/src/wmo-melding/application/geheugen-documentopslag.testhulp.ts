@@ -3,6 +3,7 @@ import type { AuditRegel } from '../../audit/audittrail.js';
 import type { GemeenteId } from '../../gemeente/gemeente.js';
 import type { Documentopslag, Documenttransacties, Inhoudsopslag, OpgeslagenDocument } from './documentopslag.js';
 import type { MeldingGegevens } from './poorten.js';
+import type { Betrokkenheidsrol } from './zaakopslag.js';
 
 /**
  * Documenten en hun inhoud in het geheugen, met alles-of-niets per transactie voor de database. De
@@ -15,6 +16,8 @@ import type { MeldingGegevens } from './poorten.js';
  */
 export class GeheugenDocumentopslag implements Documenttransacties, Inhoudsopslag {
   meldingen: MeldingGegevens[] = [];
+  /** Wie bij welke melding betrokken is, en als wat (cliënt of melder namens). */
+  betrokkenheden: { melding: string; persoon: string; rol: Betrokkenheidsrol }[] = [];
   documenten: OpgeslagenDocument[] = [];
   audit: { gemeente: GemeenteId; regel: AuditRegel }[] = [];
   /** Per gemeente de objecten: sleutel en versie naar inhoud. */

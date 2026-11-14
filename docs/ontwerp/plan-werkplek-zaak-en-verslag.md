@@ -214,6 +214,38 @@ Claude Code beslist deze zelf, met de reden in de PR.
 - **Synthetisch.** De schermen krijgen dezelfde regel als het portaal: proof of concept, alleen verzonnen
   gegevens.
 
+## Aanvulling 2026-11-14: stap 4 zoals gebouwd
+
+Waar stap 4 afwijkt van dit plan of een open punt invult, met de reden. Labels zoals in de rest van het plan.
+
+- [P] **"Van jou" via `/api/ik`** (open punt): zo gebouwd. De zaak vraagt `GET /api/ik` alleen als er taken zijn, en
+  toont "van jou", "van een collega" of "van niemand" (een open taak bij een melding zonder toewijzing), nooit het ID.
+  Lukt `/api/ik` niet, dan "onbekend" en de rest van de zaak staat er; de browserdriver faalt dan hardop. Geen veld in de
+  API nodig: het is één vergelijking, geen afleiding.
+- [P] **Ook een afgehandelde taak correctieverzoek linkt naar het verzoek**, niet alleen een open (het plan zei
+  "een open taak"). Op het verslag staat dan hoe het is afgehandeld, en `takenBij` heeft ook bij een afgehandelde taak
+  het ID van het verzoek nodig (scenario 6, "is de taak van Fatima afgehandeld").
+- [P] **Het formulier na het delen** (open punt): zo gebouwd. Met een open verzoek gaat het open, met de knop Opslaan:
+  een lange aanpassing kun je tussendoor bewaren. Delen staat er niet meer; een nieuwe versie komt alleen met verwerken.
+- [P] **Verwerken vraagt eerst of je het zeker weet**, zoals delen: de nieuwe versie gaat meteen naar de inwoner en kan
+  niet terug. Niet overnemen vraagt een uitleg; versturen met de knop "Niet overnemen, met deze uitleg" is de
+  bevestiging.
+- [F] **Na een gelukte afhandeling haalt het scherm het verslag niet opnieuw op** (zoals na delen); na 409 en geen
+  duidelijk antwoord wel, en dan blijft wat de consulent typte staan zolang het verzoek open is.
+- [P] **Scenario 8**: zo gebouwd. Na niet overnemen zijn de knoppen weg; de driver geeft dan `geweigerd`.
+- [F] **Scenario 9** blijft alleen via de API, met de reden uit besluit 3.
+- [F] **"Een teamleider herverdeelt een melding met een reden"** (`herverdelen.feature`) gaat ook naar de browser: de
+  nieuwe consulent leest de taak van de overdracht op de zaak, met "van jou".
+- [P] **De driver vindt een verzoek aan zijn anker** (`#correctieverzoek-<id>`, waar de taak naar linkt), en zoekt
+  daarbinnen op rol en naam. Het ID van een verzoek staat niet als tekst op het scherm, en twee verzoeken van dezelfde
+  minuut zouden dezelfde kop hebben.
+- [F] **Axe** toetst de zaak met een taak en het afhandelen met een verslag uit de databasedriver
+  (`vraagCorrectieAlsTestgegeven`), omdat de API in het cluster van buiten niet bereikbaar is. Verwerken met een
+  gelukte nieuwe versie toetsen de componenttests en het schermenboek: de cliënt van dat testgegeven heeft geen
+  instemming met het portaal.
+- [A] **Nog open uit stap 2** (review #247, K4): een vol verslag door de browser achter het echte nginx, in de job
+  `cluster`. Dat het niet getoetst is, staat als [A] bij D2 in het dreigingsmodel.
+
 ## Zelf zien (na stap 4, ongeveer tien minuten)
 
 In `pnpm lokaal` komt een portaalmelding alleen in Heuvelstad bij een consulent: daar verdeelt de regel op

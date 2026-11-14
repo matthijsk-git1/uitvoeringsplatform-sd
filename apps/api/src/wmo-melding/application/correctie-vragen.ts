@@ -78,6 +78,8 @@ export class CorrectieVragen {
     const { persoon, wie } = await alsCliënt(this.portaal, inwoner, melding);
 
     const uitkomst = await this.transacties.binnen(inwoner.gemeente, async (opslag): Promise<Uitkomst<Gevraagd>> => {
+      // ADR-0033: eerst de lock op de melding, dan de laatste versie.
+      await opslag.vergrendelMelding(melding);
       const verslag = await opslag.verslagVan(melding);
       const laatste = verslag === undefined ? undefined : (await opslag.versies(verslag)).at(-1);
       const weiger = async (weigering: Error): Promise<Uitkomst<Gevraagd>> => {

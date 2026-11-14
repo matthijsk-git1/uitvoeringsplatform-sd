@@ -1,0 +1,388 @@
+import { fireEvent, render, screen, within } from '@testing-library/react';
+import { beforeEach, describe, expect, it } from 'vitest';
+import { App } from './App';
+import { gebruikNepBff, ok, type Route } from './test/nep-bff';
+import { naarDaan, toegewezenAanFatima } from './voorbeelden/herverdelen';
+import { teamleider } from './voorbeelden/ik';
+import { mijnTeams } from './voorbeelden/mijn-teams';
+import { teamwerkvoorraad } from './voorbeelden/teamwerkvoorraad';
+
+// Toewijzen en herverdelen op de teamwerkvoorraad (T2; R-010, R-022; plan-werkplek-herverdelen-en-overdragen.md).
+// Per regel een handeling die onder de regel een formulier opent: de consulent uit de consulenten van het team van
+// die melding, op naam (`GET /api/mijn-teams`), de reden en de toelichting. Bevestigen is één aanroep. Het scherm
+// toetst de invoer niet zelf (beslispunt D): de API zegt met 422 wat er ontbreekt, en het scherm toont dat bij het
+// veld. Daarna laadt de lijst opnieuw en zegt het scherm naar wie de melding ging.
+
+const bff = gebruikNepBff();
+
+const POST_M2 = 'POST /api/meldingen/M-2/herverdelen';
+
+const tabel = () => screen.findByRole('table', { name: /^Teamwerkvoorraad/ });
+const knop = (naam: string) => screen.findByRole('button', { name: naam });
+const formulier = (naam: string) => screen.findByRole('form', { name: naam });
+const opties = (keuzelijst: HTMLElement) =>
+  within(keuzelijst)
+    .getAllByRole('option')
+    .map((o) => o.textContent);
+
+/** Opent het formulier van melding M-2 (Team Noord, nu bij Fatima). */
+async function openM2() {
+  render(<App />);
+  fireEvent.click(await knop('Herverdelen melding M-2'));
+  return within(await formulier('Melding M-2 herverdelen'));
+}
+
+const kies = (veld: HTMLElement, waarde: string) => fireEvent.change(veld, { target: { value: waarde } });
+
+/** De verzoeken naar herverdelen, met hun lichaam. */
+function legVast(route: Route): { lichamen: unknown[] } {
+  const vast = { lichamen: [] as unknown[] };
+  bff.routes[POST_M2] = (init) => {
+    vast.lichamen.push(JSON.parse(String(init?.body)));
+    return route(init);
+  };
+  return vast;
+}
+
+const ongeldig =
+  (fout: string): Route =>
+  () => ({
+    status: 422,
+    lichaam: { message: `Ongeldige invoer: ${fout}`, error: 'Unprocessable Entity', statusCode: 422 },
+  });
+
+const aantalKeerOpgehaald = () => bff.verzoeken.filter((v) => v.pad.startsWith('/api/teamwerkvoorraad')).length;
+
+beforeEach(() => {
+  bff.ingelogd(teamleider);
+  bff.routes['GET /api/teamwerkvoorraad'] = ok(teamwerkvoorraad);
+  bff.routes['GET /api/mijn-teams'] = ok(mijnTeams);
+  window.history.replaceState({}, '', '/team');
+});
+
+describe('het formulier onder de regel', () => {
+  it('herverdelen opent onder de regel een formulier, met de consulenten van het team van die melding op naam', async () => {
+    const f = await openM2();
+
+    const consulent = f.getByRole('combobox', { name: 'Consulent' });
+    expect(opties(consulent)).toEqual([
+      'Kies een consulent',
+      'Fatima Synthetisch (heeft deze melding nu)',
+      'Daan Synthetisch',
+      'Naam onbekend',
+    ]);
+    // De keuze gaat op het interne ID, maar dat staat nergens in beeld.
+    expect(
+      within(consulent)
+        .getAllByRole('option')
+        .map((o) => (o as HTMLOptionElement).value),
+    ).toEqual(['', 'C-15', 'C-20', 'C-23']);
+    expect(screen.queryByText(/C-15|C-20|C-23/)).toBeNull();
+    expect(f.getByText('De consulenten van Team Noord.')).toBeDefined();
+    expect(f.getByText('Nu bij Fatima Synthetisch.')).toBeDefined();
+
+    // Direct onder de regel van M-2, in de tabel.
+    const rijen = within(await tabel()).getAllByRole('row');
+    expect(within(rijen[1] as HTMLElement).getAllByRole('cell')[0]?.textContent).toBe('M-2');
+    expect(within(rijen[2] as HTMLElement).getByRole('form', { name: 'Melding M-2 herverdelen' })).toBeDefined();
+    expect((await knop('Herverdelen melding M-2')).getAttribute('aria-expanded')).toBe('true');
+  });
+
+  it('de reden uit de vaste lijst van de API, en een toelichting', async () => {
+    const f = await openM2();
+
+    expect(opties(f.getByRole('combobox', { name: 'Reden' }))).toEqual([
+      'Kies een reden',
+      'Afwezig',
+      'Uit dienst',
+      'Te hoge belasting',
+      'Anders',
+    ]);
+    const toelichting = f.getByRole('textbox', { name: 'Toelichting' });
+    expect(toelichting.getAttribute('aria-describedby')).toBeTruthy();
+    expect(f.getByText(/^Nodig bij de reden Anders, hoogstens 500 tekens\./)).toBeDefined();
+    expect(
+      f.getByText('De consulent krijgt een taak voor de overdracht. De termijn van het onderzoek loopt door.'),
+    ).toBeDefined();
+  });
+
+  it('een melding zonder consulent: toewijzen, met de consulenten van dat team', async () => {
+    render(<App />);
+    fireEvent.click(await knop('Toewijzen melding M-4'));
+    const f = within(await formulier('Melding M-4 toewijzen'));
+
+    expect(opties(f.getByRole('combobox', { name: 'Consulent' }))).toEqual(['Kies een consulent', 'Ravi Synthetisch']);
+    expect(f.getByText('De consulenten van Team Zuid.')).toBeDefined();
+    expect(f.queryByText(/^Nu bij/)).toBeNull();
+  });
+
+  it('twee consulenten met dezelfde naam: de keuzelijst zegt dat er twee zijn, zonder ID', async () => {
+    const dubbel = structuredClone(mijnTeams);
+    dubbel.teams[0]?.consulenten.push({ id: 'C-24', naam: 'Daan Synthetisch' }, { id: 'C-25', naam: null });
+    bff.routes['GET /api/mijn-teams'] = ok(dubbel);
+    const f = await openM2();
+
+    expect(opties(f.getByRole('combobox', { name: 'Consulent' }))).toEqual([
+      'Kies een consulent',
+      'Fatima Synthetisch (heeft deze melding nu)',
+      'Daan Synthetisch (1 van 2 met deze naam)',
+      'Naam onbekend (1 van 2 zonder naam)',
+      'Daan Synthetisch (2 van 2 met deze naam)',
+      'Naam onbekend (2 van 2 zonder naam)',
+    ]);
+  });
+
+  it('een team zonder consulenten: dat staat erbij, en bevestigen kan nog steeds (de API beslist)', async () => {
+    const leeg = structuredClone(mijnTeams);
+    if (leeg.teams[1]) leeg.teams[1].consulenten = [];
+    bff.routes['GET /api/mijn-teams'] = ok(leeg);
+    render(<App />);
+    fireEvent.click(await knop('Toewijzen melding M-4'));
+    const f = within(await formulier('Melding M-4 toewijzen'));
+
+    expect(opties(f.getByRole('combobox', { name: 'Consulent' }))).toEqual(['Kies een consulent']);
+    expect(f.getByText('Team Zuid heeft geen consulenten.')).toBeDefined();
+    expect(f.getByRole('button', { name: 'Bevestigen' })).toBeDefined();
+  });
+
+  it('één formulier tegelijk', async () => {
+    render(<App />);
+    fireEvent.click(await knop('Herverdelen melding M-2'));
+    fireEvent.click(await knop('Toewijzen melding M-3'));
+
+    expect(await formulier('Melding M-3 toewijzen')).toBeDefined();
+    expect(screen.queryByRole('form', { name: 'Melding M-2 herverdelen' })).toBeNull();
+    expect((await knop('Herverdelen melding M-2')).getAttribute('aria-expanded')).toBe('false');
+  });
+
+  it('annuleren sluit het formulier zonder aanroep, en de focus gaat terug naar de knop', async () => {
+    const f = await openM2();
+    fireEvent.click(f.getByRole('button', { name: 'Annuleren' }));
+
+    expect(screen.queryByRole('form')).toBeNull();
+    expect(bff.verzoeken.filter((v) => v.methode === 'POST')).toHaveLength(0);
+    expect(document.activeElement).toBe(await knop('Herverdelen melding M-2'));
+  });
+
+  it('openen zet de focus op de kop van het formulier', async () => {
+    await openM2();
+
+    expect(document.activeElement?.textContent).toBe('Melding M-2 herverdelen');
+  });
+});
+
+describe('bevestigen', () => {
+  it('één aanroep met naar, reden en toelichting en de CSRF-header; daarna de lijst opnieuw, en naar wie', async () => {
+    const vast = legVast(ok(naarDaan));
+    const f = await openM2();
+    kies(f.getByRole('combobox', { name: 'Consulent' }), 'C-20');
+    kies(f.getByRole('combobox', { name: 'Reden' }), 'anders');
+    fireEvent.change(f.getByRole('textbox', { name: 'Toelichting' }), {
+      target: { value: 'Synthetisch: andere verdeling van de wijk.' },
+    });
+    fireEvent.click(f.getByRole('button', { name: 'Bevestigen' }));
+
+    expect(
+      (await screen.findByText('Melding M-2 is toegewezen aan Daan Synthetisch.')).closest('[role="status"]'),
+    ).not.toBeNull();
+    expect(vast.lichamen).toEqual([
+      { naar: 'C-20', reden: 'anders', toelichting: 'Synthetisch: andere verdeling van de wijk.' },
+    ]);
+    const post = bff.verzoeken.filter((v) => v.methode === 'POST');
+    expect(post).toHaveLength(1);
+    expect(post[0]?.headers.get('X-Werkplek')).toBe('1');
+    expect(aantalKeerOpgehaald()).toBe(2);
+    expect(screen.queryByRole('form')).toBeNull();
+    expect(document.activeElement).toBe(await knop('Herverdelen melding M-2'));
+  });
+
+  it('toewijzen van een melding zonder consulent: dezelfde aanroep, en de bevestiging noemt de naam', async () => {
+    let lichaam: unknown;
+    bff.routes['POST /api/meldingen/M-3/herverdelen'] = (init) => {
+      lichaam = JSON.parse(String(init?.body));
+      return { status: 200, lichaam: toegewezenAanFatima };
+    };
+    render(<App />);
+    fireEvent.click(await knop('Toewijzen melding M-3'));
+    const f = within(await formulier('Melding M-3 toewijzen'));
+    kies(f.getByRole('combobox', { name: 'Consulent' }), 'C-15');
+    kies(f.getByRole('combobox', { name: 'Reden' }), 'afwezig');
+    fireEvent.click(f.getByRole('button', { name: 'Bevestigen' }));
+
+    expect(await screen.findByText('Melding M-3 is toegewezen aan Fatima Synthetisch.')).toBeDefined();
+    expect(lichaam).toEqual({ naar: 'C-15', reden: 'afwezig' });
+  });
+
+  it('naar een consulent zonder naam: de bevestiging zegt dat, zonder ID', async () => {
+    legVast(ok({ melding: 'M-2', consulent: 'C-23' }));
+    const f = await openM2();
+    kies(f.getByRole('combobox', { name: 'Consulent' }), 'C-23');
+    kies(f.getByRole('combobox', { name: 'Reden' }), 'afwezig');
+    fireEvent.click(f.getByRole('button', { name: 'Bevestigen' }));
+
+    expect(await screen.findByText('Melding M-2 is toegewezen aan een consulent zonder bekende naam.')).toBeDefined();
+  });
+});
+
+describe('het scherm toetst de invoer niet zelf (beslispunt D): de API zegt wat ontbreekt, bij het veld', () => {
+  it('zonder reden gaat de aanroep toch, zonder het veld; de fout van de API staat bij de reden', async () => {
+    const vast = legVast(ongeldig('reden ontbreekt'));
+    const f = await openM2();
+    kies(f.getByRole('combobox', { name: 'Consulent' }), 'C-20');
+    fireEvent.click(f.getByRole('button', { name: 'Bevestigen' }));
+
+    expect((await f.findByRole('alert')).textContent).toBe(
+      'Herverdelen is niet gelukt. Kijk bij het veld wat er mist.',
+    );
+    expect(vast.lichamen).toEqual([{ naar: 'C-20' }]);
+    const reden = f.getByRole('combobox', { name: 'Reden' });
+    expect(reden.getAttribute('aria-invalid')).toBe('true');
+    expect(document.getElementById(reden.getAttribute('aria-describedby') ?? '')?.textContent).toBe('Kies een reden.');
+    expect(document.activeElement).toBe(reden);
+    // Het formulier blijft open, met wat er al gekozen was; de lijst wordt niet opnieuw opgehaald.
+    expect((f.getByRole('combobox', { name: 'Consulent' }) as HTMLSelectElement).value).toBe('C-20');
+    expect(aantalKeerOpgehaald()).toBe(1);
+  });
+
+  it('niets ingevuld: de aanroep gaat toch, met een leeg lichaam', async () => {
+    const vast = legVast(ongeldig('reden ontbreekt'));
+    const f = await openM2();
+    fireEvent.click(f.getByRole('button', { name: 'Bevestigen' }));
+
+    await f.findByRole('alert');
+    expect(vast.lichamen).toEqual([{}]);
+  });
+
+  it.each([
+    ['reden ontbreekt', 'Reden', 'Kies een reden.'],
+    ['onbekende reden', 'Reden', 'Kies een reden uit de lijst.'],
+    ['toelichting ontbreekt', 'Toelichting', 'Bij de reden Anders is een toelichting nodig.'],
+    ['toelichting te lang', 'Toelichting', 'De toelichting is te lang: hoogstens 500 tekens.'],
+    ['consulent ontbreekt', 'Consulent', 'Kies een consulent.'],
+    [
+      'nieuwe consulent is dezelfde als de huidige',
+      'Consulent',
+      'Deze consulent heeft de melding al. Kies een andere.',
+    ],
+  ])('%s: bij het veld %s', async (fout, veld, tekst) => {
+    legVast(ongeldig(fout));
+    const f = await openM2();
+    fireEvent.click(f.getByRole('button', { name: 'Bevestigen' }));
+
+    await f.findByRole('alert');
+    const invoer = f.getByRole(veld === 'Toelichting' ? 'textbox' : 'combobox', { name: veld });
+    expect(invoer.getAttribute('aria-invalid')).toBe('true');
+    expect(f.getByText(tekst)).toBeDefined();
+    // Alleen dat ene veld.
+    expect(
+      f
+        .getAllByRole('combobox')
+        .concat(f.getAllByRole('textbox'))
+        .filter((v) => v.hasAttribute('aria-invalid')),
+    ).toHaveLength(1);
+  });
+
+  it('een fout die het scherm niet kent: wat de API zegt, in het formulier', async () => {
+    legVast(ongeldig('iets nieuws'));
+    const f = await openM2();
+    fireEvent.click(f.getByRole('button', { name: 'Bevestigen' }));
+
+    expect((await f.findByRole('alert')).textContent).toBe('Herverdelen is niet gelukt: iets nieuws.');
+  });
+
+  it('na een fout en een nieuwe poging: de oude fout is weg', async () => {
+    let keer = 0;
+    legVast((init) => (++keer === 1 ? ongeldig('reden ontbreekt')(init) : ok(naarDaan)(init)));
+    const f = await openM2();
+    kies(f.getByRole('combobox', { name: 'Consulent' }), 'C-20');
+    fireEvent.click(f.getByRole('button', { name: 'Bevestigen' }));
+    await f.findByText('Kies een reden.');
+    kies(f.getByRole('combobox', { name: 'Reden' }), 'afwezig');
+    fireEvent.click(f.getByRole('button', { name: 'Bevestigen' }));
+
+    expect(await screen.findByText('Melding M-2 is toegewezen aan Daan Synthetisch.')).toBeDefined();
+    expect(screen.queryByText('Kies een reden.')).toBeNull();
+  });
+});
+
+describe('andere antwoorden', () => {
+  it('404: geweigerd, het formulier dicht, en de lijst opnieuw', async () => {
+    legVast(() => ({ status: 404 }));
+    const f = await openM2();
+    fireEvent.click(f.getByRole('button', { name: 'Bevestigen' }));
+
+    expect((await screen.findByRole('alert')).textContent).toBe(
+      'Herverdelen van melding M-2 is geweigerd: de melding ligt niet (meer) bij een team waarvan je teamleider ' +
+        'bent, of de gekozen consulent is geen consulent in dat team. De lijst is opnieuw opgehaald.',
+    );
+    expect(screen.queryByRole('form')).toBeNull();
+    expect(aantalKeerOpgehaald()).toBe(2);
+  });
+
+  it('even bezet (503): in het formulier, met wanneer opnieuw', async () => {
+    legVast(() => ({ status: 503, headers: { 'Retry-After': '2' } }));
+    const f = await openM2();
+    fireEvent.click(f.getByRole('button', { name: 'Bevestigen' }));
+
+    expect((await f.findByRole('alert')).textContent).toBe(
+      'De melding is even bezet. Ze is niet herverdeeld; probeer het over 2 seconden opnieuw.',
+    );
+  });
+
+  it('een verzoek dat niet de vorm heeft (400): in het formulier, met de grens van de toelichting', async () => {
+    legVast(() => ({ status: 400, lichaam: { message: 'Ongeldig verzoek' } }));
+    const f = await openM2();
+    fireEvent.click(f.getByRole('button', { name: 'Bevestigen' }));
+
+    expect((await f.findByRole('alert')).textContent).toBe(
+      'Herverdelen is niet gelukt: het verzoek had niet de goede vorm. Een toelichting is hoogstens 500 tekens.',
+    );
+  });
+
+  it.each([502, 504])(
+    'geen duidelijk antwoord (%i): niet zeker, het formulier dicht, en de lijst opnieuw',
+    async (status) => {
+      legVast(() => ({ status }));
+      const f = await openM2();
+      fireEvent.click(f.getByRole('button', { name: 'Bevestigen' }));
+
+      expect((await screen.findByRole('alert')).textContent).toBe(
+        'Het is niet zeker of melding M-2 is herverdeeld: er kwam geen duidelijk antwoord. De lijst is opnieuw ' +
+          'opgehaald; kijk daar eerst voordat je het opnieuw probeert.',
+      );
+      expect(screen.queryByRole('form')).toBeNull();
+      expect(aantalKeerOpgehaald()).toBe(2);
+    },
+  );
+
+  it('een andere fout (500): in het formulier', async () => {
+    legVast(() => ({ status: 500 }));
+    const f = await openM2();
+    fireEvent.click(f.getByRole('button', { name: 'Bevestigen' }));
+
+    expect((await f.findByRole('alert')).textContent).toBe('Herverdelen is niet gelukt. Probeer het opnieuw.');
+  });
+
+  it('bevestigen staat uit zolang de aanroep loopt, en een tweede klik doet niets', async () => {
+    let klaar: (() => void) | undefined;
+    bff.routes[POST_M2] = () => ({ status: 200, lichaam: naarDaan });
+    const f = await openM2();
+    const bevestigen = f.getByRole('button', { name: 'Bevestigen' });
+    const echteFetch = globalThis.fetch;
+    globalThis.fetch = (async (...args: Parameters<typeof fetch>) => {
+      await new Promise<void>((r) => {
+        klaar = r;
+      });
+      return echteFetch(...args);
+    }) as typeof fetch;
+    fireEvent.click(bevestigen);
+
+    // NL Design System schakelt de knop uit met aria-disabled; het scherm negeert de klik zelf.
+    expect(bevestigen.getAttribute('aria-disabled')).toBe('true');
+    fireEvent.click(bevestigen);
+    globalThis.fetch = echteFetch;
+    klaar?.();
+    expect(await screen.findByText('Melding M-2 is toegewezen aan Daan Synthetisch.')).toBeDefined();
+    expect(bff.verzoeken.filter((v) => v.methode === 'POST')).toHaveLength(1);
+  });
+});

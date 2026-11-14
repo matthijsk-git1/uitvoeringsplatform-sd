@@ -1,0 +1,26 @@
+import { z } from 'zod';
+import { json } from './basis';
+
+// De eigen teams met hun consulenten (ADR-0034; `GET /api/mijn-teams`): de teams waarvan je teamleider bent, met per
+// team de consulenten met hun interne ID en weergavenaam. Voor de keuzelijst bij herverdelen (R-010) en de naam in
+// de kolom Toegewezen van de teamwerkvoorraad (beslispunt C). Het schema volgt precies de vaste velden van de API
+// (`MIJN_TEAMS_VELDEN` in apps/api/src/wmo-melding/application/mijn-teams-bekijken.ts): geen teamleiders, geen
+// afwezigheid, geen aantallen. `strict`: komt er in de API een veld bij, dan faalt het scherm hardop, en niet stil.
+
+/** Een consulent in een eigen team: het interne ID (voor `naar`) en de weergavenaam, of null als die er niet is. */
+export const collegaSchema = z.object({ id: z.string(), naam: z.string().nullable() }).strict();
+
+export const mijnTeamSchema = z
+  .object({ id: z.string(), naam: z.string(), consulenten: z.array(collegaSchema) })
+  .strict();
+
+export const mijnTeamsSchema = z.object({ teams: z.array(mijnTeamSchema) }).strict();
+
+export type Collega = z.infer<typeof collegaSchema>;
+export type MijnTeam = z.infer<typeof mijnTeamSchema>;
+export type MijnTeams = z.infer<typeof mijnTeamsSchema>;
+
+/** De eigen teams; een auditregel per team met het doel `werk verdelen` (ADR-0034). */
+export async function haalMijnTeams(): Promise<MijnTeams> {
+  return json(await fetch('/api/mijn-teams'), mijnTeamsSchema);
+}

@@ -1,0 +1,6 @@
+/* Toewijzen en herverdelen (HerverdeelFormulier.tsx): de knoppen naast elkaar, op een smal scherm onder elkaar. */
+.uitvoeringsplatform-herverdelen__knoppen {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.75rem;
+}

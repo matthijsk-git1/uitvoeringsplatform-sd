@@ -205,9 +205,11 @@ export function ContactmomentScherm() {
             {fout}
           </Mededeling>
         )}
-        <Button type="submit" purpose="primary" disabled={bezig}>
-          Contactmoment vastleggen
-        </Button>
+        <Paragraph>
+          <Button type="submit" purpose="primary" disabled={bezig}>
+            Contactmoment vastleggen
+          </Button>
+        </Paragraph>
       </form>
 
       <div role="status">{bevestiging && <Mededeling soort="info">{bevestiging}</Mededeling>}</div>

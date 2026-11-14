@@ -1,4 +1,4 @@
-import { fireEvent, render, screen, within } from '@testing-library/react';
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { beforeEach, describe, expect, it } from 'vitest';
 import { App } from './App';
 import { gebruikNepBff, ok, type Route } from './test/nep-bff';
@@ -51,6 +51,15 @@ const ongeldig =
     lichaam: { message: `Ongeldige invoer: ${fout}`, error: 'Unprocessable Entity', statusCode: 422 },
   });
 
+/** De lijst zonder M-2: een collega-teamleider heeft hem intussen weggezet. */
+const zonderM2 = { ...teamwerkvoorraad, meldingen: teamwerkvoorraad.meldingen.filter((m) => m.id !== 'M-2') };
+
+/** De focus staat op het blok met de foutmelding (met tabindex -1), niet op de pagina zelf. */
+const focusOpFoutmelding = (fout: HTMLElement) =>
+  document.activeElement !== document.body &&
+  document.activeElement?.getAttribute('tabindex') === '-1' &&
+  document.activeElement.contains(fout);
+
 const aantalKeerOpgehaald = () => bff.verzoeken.filter((v) => v.pad.startsWith('/api/teamwerkvoorraad')).length;
 
 beforeEach(() => {
@@ -85,7 +94,12 @@ describe('het formulier onder de regel', () => {
     const rijen = within(await tabel()).getAllByRole('row');
     expect(within(rijen[1] as HTMLElement).getAllByRole('cell')[0]?.textContent).toBe('M-2');
     expect(within(rijen[2] as HTMLElement).getByRole('form', { name: 'Melding M-2 herverdelen' })).toBeDefined();
-    expect((await knop('Herverdelen melding M-2')).getAttribute('aria-expanded')).toBe('true');
+    const open = await knop('Herverdelen melding M-2');
+    expect(open.getAttribute('aria-expanded')).toBe('true');
+    // De knop wijst naar het formulier dat hij opent (review PR #248, punt 5).
+    expect(document.getElementById(open.getAttribute('aria-controls') ?? '')).toBe(
+      await formulier('Melding M-2 herverdelen'),
+    );
   });
 
   it('de reden uit de vaste lijst van de API, en een toelichting', async () => {
@@ -161,13 +175,13 @@ describe('het formulier onder de regel', () => {
 
     expect(screen.queryByRole('form')).toBeNull();
     expect(bff.verzoeken.filter((v) => v.methode === 'POST')).toHaveLength(0);
-    expect(document.activeElement).toBe(await knop('Herverdelen melding M-2'));
+    await waitFor(async () => expect(document.activeElement).toBe(await knop('Herverdelen melding M-2')));
   });
 
   it('openen zet de focus op de kop van het formulier', async () => {
     await openM2();
 
-    expect(document.activeElement?.textContent).toBe('Melding M-2 herverdelen');
+    await waitFor(() => expect(document.activeElement?.textContent).toBe('Melding M-2 herverdelen'));
   });
 });
 
@@ -193,7 +207,7 @@ describe('bevestigen', () => {
     expect(post[0]?.headers.get('X-Werkplek')).toBe('1');
     expect(aantalKeerOpgehaald()).toBe(2);
     expect(screen.queryByRole('form')).toBeNull();
-    expect(document.activeElement).toBe(await knop('Herverdelen melding M-2'));
+    await waitFor(async () => expect(document.activeElement).toBe(await knop('Herverdelen melding M-2')));
   });
 
   it('toewijzen van een melding zonder consulent: dezelfde aanroep, en de bevestiging noemt de naam', async () => {
@@ -238,7 +252,7 @@ describe('het scherm toetst de invoer niet zelf (beslispunt D): de API zegt wat 
     const reden = f.getByRole('combobox', { name: 'Reden' });
     expect(reden.getAttribute('aria-invalid')).toBe('true');
     expect(document.getElementById(reden.getAttribute('aria-describedby') ?? '')?.textContent).toBe('Kies een reden.');
-    expect(document.activeElement).toBe(reden);
+    await waitFor(() => expect(document.activeElement).toBe(reden));
     // Het formulier blijft open, met wat er al gekozen was; de lijst wordt niet opnieuw opgehaald.
     expect((f.getByRole('combobox', { name: 'Consulent' }) as HTMLSelectElement).value).toBe('C-20');
     expect(aantalKeerOpgehaald()).toBe(1);
@@ -319,6 +333,45 @@ describe('andere antwoorden', () => {
     expect(aantalKeerOpgehaald()).toBe(2);
   });
 
+  // Review PR #248, punt 1: het formulier gaat dicht, en daarmee de knop Bevestigen die de focus had (WCAG 2.4.3).
+  it('404, de melding staat na het opnieuw ophalen nog in de lijst: de focus op de knop van die regel', async () => {
+    legVast(() => ({ status: 404 }));
+    const f = await openM2();
+    fireEvent.click(f.getByRole('button', { name: 'Bevestigen' }));
+
+    await screen.findByRole('alert');
+    await waitFor(async () => expect(document.activeElement).toBe(await knop('Herverdelen melding M-2')));
+  });
+
+  it('404, de melding staat er na het opnieuw ophalen niet meer: de focus op de foutmelding', async () => {
+    legVast(() => ({ status: 404 }));
+    const f = await openM2();
+    bff.routes['GET /api/teamwerkvoorraad'] = ok(zonderM2);
+    fireEvent.click(f.getByRole('button', { name: 'Bevestigen' }));
+
+    const fout = await screen.findByRole('alert');
+    await waitFor(() => expect(focusOpFoutmelding(fout)).toBe(true));
+    expect(screen.queryByRole('button', { name: 'Herverdelen melding M-2' })).toBeNull();
+  });
+
+  // Review PR #249, punt 1: mislukt het opnieuw ophalen, dan zegt het bericht dat niet, en blijft de oude lijst staan,
+  // met de knop van de regel; daar gaat de focus heen.
+  it.each([
+    [404, 'Herverdelen van melding M-2 is geweigerd'],
+    [504, 'Het is niet zeker of melding M-2 is herverdeeld'],
+  ])('%i en daarna lukt het opnieuw ophalen niet: dat staat erbij, en de focus op de knop', async (status, begin) => {
+    legVast(() => ({ status }));
+    const f = await openM2();
+    bff.routes['GET /api/teamwerkvoorraad'] = () => ({ status: 500 });
+    fireEvent.click(f.getByRole('button', { name: 'Bevestigen' }));
+
+    const bericht = await screen.findByText(new RegExp(`^${begin}`));
+    expect(bericht.textContent).not.toContain('is opnieuw opgehaald');
+    expect(bericht.textContent).toMatch(/De lijst kon (ook )?niet opnieuw worden opgehaald/);
+    expect(await screen.findByText(/De teamwerkvoorraad kon niet worden opgehaald/)).toBeDefined();
+    await waitFor(async () => expect(document.activeElement).toBe(await knop('Herverdelen melding M-2')));
+  });
+
   it('even bezet (503): in het formulier, met wanneer opnieuw', async () => {
     legVast(() => ({ status: 503, headers: { 'Retry-After': '2' } }));
     const f = await openM2();
@@ -352,6 +405,31 @@ describe('andere antwoorden', () => {
       );
       expect(screen.queryByRole('form')).toBeNull();
       expect(aantalKeerOpgehaald()).toBe(2);
+    },
+  );
+
+  it.each([502, 504])(
+    'geen duidelijk antwoord (%i), de melding staat er nog: de focus op de knop van die regel',
+    async (status) => {
+      legVast(() => ({ status }));
+      const f = await openM2();
+      fireEvent.click(f.getByRole('button', { name: 'Bevestigen' }));
+
+      await screen.findByRole('alert');
+      await waitFor(async () => expect(document.activeElement).toBe(await knop('Herverdelen melding M-2')));
+    },
+  );
+
+  it.each([502, 504])(
+    'geen duidelijk antwoord (%i), de melding staat er niet meer: de focus op de foutmelding',
+    async (status) => {
+      legVast(() => ({ status }));
+      const f = await openM2();
+      bff.routes['GET /api/teamwerkvoorraad'] = ok(zonderM2);
+      fireEvent.click(f.getByRole('button', { name: 'Bevestigen' }));
+
+      const fout = await screen.findByRole('alert');
+      await waitFor(() => expect(focusOpFoutmelding(fout)).toBe(true));
     },
   );
 

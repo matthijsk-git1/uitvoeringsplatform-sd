@@ -46,6 +46,12 @@ type Bericht = { soort: 'bevestiging' | 'fout'; tekst: string } | undefined;
 /** Het ID van de knop van een regel, voor de focus na het formulier. */
 const knopId = (melding: string) => `herverdelen-${melding}`;
 
+/** Het ID van het formulier van een regel, voor `aria-controls` op de knop. */
+const formulierId = (melding: string) => `herverdelen-formulier-${melding}`;
+
+/** Het blok met wat het scherm na een handeling zegt; de focus gaat erheen als de regel er niet meer is. */
+const BERICHT_ID = 'herverdelen-bericht';
+
 /**
  * Zet na de volgende render de focus op het element met dit ID, zoals de knop van een regel die na het opnieuw
  * ophalen weer in de lijst staat (WCAG 2.4.3).
@@ -66,12 +72,16 @@ export function TeamwerkvoorraadScherm({ peildatum }: { peildatum: string | unde
   const [bericht, zetBericht] = useState<Bericht>();
   const focusNa = useFocusNa();
 
-  const laad = useCallback(async () => {
+  /** Haalt de lijst (opnieuw) op; geeft hem terug, of undefined als dat niet lukte. */
+  const laad = useCallback(async (): Promise<Teamwerkvoorraad | undefined> => {
     try {
-      zetTeamwerkvoorraad(await haalTeamwerkvoorraad(peildatum));
+      const gevonden = await haalTeamwerkvoorraad(peildatum);
+      zetTeamwerkvoorraad(gevonden);
       zetFout(false);
+      return gevonden;
     } catch {
       zetFout(true);
+      return undefined;
     }
   }, [peildatum]);
 
@@ -94,6 +104,10 @@ export function TeamwerkvoorraadScherm({ peildatum }: { peildatum: string | unde
       focusNa(knopId(melding));
       return;
     }
+    // Eerst de lijst opnieuw, dan pas het bericht: dat zegt alleen "opnieuw opgehaald" als dat ook lukte (review
+    // PR #249, punt 1).
+    const lijst = await laad();
+    const opgehaald = lijst !== undefined;
     if (uitkomst.soort === 'herverdeeld') {
       zetBericht({
         soort: 'bevestiging',
@@ -105,18 +119,25 @@ export function TeamwerkvoorraadScherm({ peildatum }: { peildatum: string | unde
         tekst:
           `${gedaan === 'toegewezen' ? 'Toewijzen' : 'Herverdelen'} van melding ${melding} is geweigerd: de melding ` +
           'ligt niet (meer) bij een team waarvan je teamleider bent, of de gekozen consulent is geen consulent in ' +
-          'dat team. De lijst is opnieuw opgehaald.',
+          (opgehaald
+            ? 'dat team. De lijst is opnieuw opgehaald.'
+            : 'dat team. De lijst kon niet opnieuw worden opgehaald; wat er staat, kan verouderd zijn.'),
       });
     } else {
       zetBericht({
         soort: 'fout',
         tekst:
-          `Het is niet zeker of melding ${melding} is ${gedaan}: er kwam geen duidelijk antwoord. De lijst is ` +
-          'opnieuw opgehaald; kijk daar eerst voordat je het opnieuw probeert.',
+          `Het is niet zeker of melding ${melding} is ${gedaan}: er kwam geen duidelijk antwoord. ` +
+          (opgehaald
+            ? 'De lijst is opnieuw opgehaald; kijk daar eerst voordat je het opnieuw probeert.'
+            : 'De lijst kon ook niet opnieuw worden opgehaald; vernieuw de pagina voordat je het opnieuw probeert.'),
       });
     }
-    await laad();
-    if (uitkomst.soort === 'herverdeeld') focusNa(knopId(melding));
+    // Het formulier is dicht, en daarmee de knop die de focus had (WCAG 2.4.3; review PR #248, punt 1). Staat de
+    // melding nog in de lijst, dan de focus op haar knop; anders op wat het scherm zegt. Mislukte het opnieuw ophalen,
+    // dan blijft de oude lijst staan, met de knop van deze regel (review PR #249, punt 1).
+    const getoond = lijst ?? teamwerkvoorraad;
+    focusNa(getoond?.meldingen.some((m) => m.id === melding) ? knopId(melding) : BERICHT_ID);
   }
 
   function openFormulier(melding: string) {
@@ -128,14 +149,17 @@ export function TeamwerkvoorraadScherm({ peildatum }: { peildatum: string | unde
     <>
       <Heading level={1}>Teamwerkvoorraad</Heading>
       {teamwerkvoorraad && <Paragraph>Peildatum {datum(teamwerkvoorraad.peildatum)}.</Paragraph>}
-      <div role="status">
-        {bericht?.soort === 'bevestiging' && <Mededeling soort="info">{bericht.tekst}</Mededeling>}
+      {/* Eén blok voor de bevestiging en de fout, zodat de focus erheen kan als de regel weg is. */}
+      <div id={BERICHT_ID} tabIndex={-1}>
+        <div role="status">
+          {bericht?.soort === 'bevestiging' && <Mededeling soort="info">{bericht.tekst}</Mededeling>}
+        </div>
+        {bericht?.soort === 'fout' && (
+          <Mededeling soort="fout" rol="alert">
+            {bericht.tekst}
+          </Mededeling>
+        )}
       </div>
-      {bericht?.soort === 'fout' && (
-        <Mededeling soort="fout" rol="alert">
-          {bericht.tekst}
-        </Mededeling>
-      )}
       {fout && (
         <Mededeling soort="fout" rol="alert">
           De teamwerkvoorraad kon niet worden opgehaald. Vernieuw de pagina om het opnieuw te proberen.
@@ -174,6 +198,7 @@ export function TeamwerkvoorraadScherm({ peildatum }: { peildatum: string | unde
                     purpose="secondary"
                     aria-label={`${handeling.naam} melding ${m.id}`}
                     aria-expanded={open === m.id}
+                    aria-controls={open === m.id ? formulierId(m.id) : undefined}
                     onClick={() => openFormulier(m.id)}
                   >
                     {handeling.naam}
@@ -182,6 +207,7 @@ export function TeamwerkvoorraadScherm({ peildatum }: { peildatum: string | unde
               ],
               onder: namen && open === m.id && (
                 <HerverdeelFormulier
+                  id={formulierId(m.id)}
                   melding={m}
                   namen={namen}
                   onAfloop={(uitkomst) => void afloop(m.id, handeling.gedaan, uitkomst)}

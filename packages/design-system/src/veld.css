@@ -39,3 +39,9 @@
 .uitvoeringsplatform-veld input[type='text'][aria-invalid='true'] {
   border-color: var(--uitvoeringsplatform-color-fout);
 }
+
+/* Een kort tekstveld, voor een waarde met een vaste lengte (zoals negen cijfers). */
+.uitvoeringsplatform-veld input.uitvoeringsplatform-veld__kort {
+  inline-size: 14rem;
+  max-inline-size: 100%;
+}

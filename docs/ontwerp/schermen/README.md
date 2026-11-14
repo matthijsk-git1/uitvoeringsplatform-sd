@@ -171,6 +171,36 @@ is een nieuw bestand in `tests/schermenboek/<app>/`; een nieuwe toestand een reg
 
 ![Onbekend adres, Pagina niet gevonden, met de kop](werkplek/onbekend-adres--pagina-niet-gevonden.png)
 
+### Contactmoment
+
+#### Het lege formulier, met de uitleg en de doelbalk
+
+![Contactmoment, Het lege formulier, met de uitleg en de doelbalk](werkplek/contactmoment--leeg.png)
+
+#### Vastleggen zonder kanaal: een fout bij het kanaal, geen verzoek
+
+![Contactmoment, Vastleggen zonder kanaal: een fout bij het kanaal, geen verzoek](werkplek/contactmoment--zonder-kanaal.png)
+
+#### Anoniem vastgelegd: geen knop, met de uitleg dat de inwoner zelf meldt
+
+![Contactmoment, Anoniem vastgelegd: geen knop, met de uitleg dat de inwoner zelf meldt](werkplek/contactmoment--anoniem-vastgelegd.png)
+
+#### Vastgelegd bij een inwoner die de gemeente kent: niet wie, met de knop registreren als melding
+
+![Contactmoment, Vastgelegd bij een inwoner die de gemeente kent: niet wie, met de knop registreren als melding](werkplek/contactmoment--aan-inwoner-vastgelegd.png)
+
+#### Een BSN dat de gemeente niet kent: de vaste zin, het veld leeg, het kanaal blijft
+
+![Contactmoment, Een BSN dat de gemeente niet kent: de vaste zin, het veld leeg, het kanaal blijft](werkplek/contactmoment--bsn-geweigerd.png)
+
+#### Geregistreerd als melding: nummer, meldingsdatum en dat de melding wordt verdeeld
+
+![Contactmoment, Geregistreerd als melding: nummer, meldingsdatum en dat de melding wordt verdeeld](werkplek/contactmoment--geregistreerd.png)
+
+#### Registreren als melding, maar het contactmoment is al een melding: geen knop meer
+
+![Contactmoment, Registreren als melding, maar het contactmoment is al een melding: geen knop meer](werkplek/contactmoment--al-een-melding.png)
+
 ## Portaal
 
 ### Startscherm

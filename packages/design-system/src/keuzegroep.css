@@ -1,0 +1,45 @@
+/* Keuzegroep (Keuzegroep.tsx): zoals Veld, met een legenda in plaats van een label. */
+.uitvoeringsplatform-keuzegroep {
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+  margin: 0 0 1.5rem;
+  padding: 0;
+  border: 0;
+  min-inline-size: 0;
+  max-inline-size: 40rem;
+}
+
+.uitvoeringsplatform-keuzegroep legend {
+  padding: 0;
+  margin-block-end: 0.5rem;
+  font-weight: 700;
+}
+
+.uitvoeringsplatform-keuzegroep__uitleg,
+.uitvoeringsplatform-keuzegroep__fout {
+  margin: 0;
+  line-height: 1.5;
+}
+
+/* De tekst zegt wat er mis is, niet alleen de kleur. */
+.uitvoeringsplatform-keuzegroep__fout {
+  color: var(--uitvoeringsplatform-color-fout);
+  font-weight: 600;
+}
+
+/* Elke keuze minstens 24 pixels hoog, met het label als klikvlak (WCAG 2.2, 2.5.8). */
+.uitvoeringsplatform-keuzegroep__optie {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  min-block-size: 1.5rem;
+  line-height: 1.5;
+}
+
+.uitvoeringsplatform-keuzegroep__optie input {
+  inline-size: 1.25rem;
+  block-size: 1.25rem;
+  margin: 0;
+  accent-color: var(--uitvoeringsplatform-color-primair);
+}

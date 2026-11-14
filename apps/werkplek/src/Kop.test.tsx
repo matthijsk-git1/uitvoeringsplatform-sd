@@ -27,7 +27,10 @@ describe('de kop van de consulent', () => {
     expect(k.getByText('Vlietdorp · Werkplek Wmo')).toBeDefined();
     expect(k.getByText('Proof of concept: alleen verzonnen gegevens.')).toBeDefined();
     const navigatie = within(k.getByRole('navigation', { name: 'Werkplek' }));
-    expect(navigatie.getAllByRole('link').map((l) => l.textContent)).toEqual(['Mijn werkvoorraad']);
+    expect(navigatie.getAllByRole('link').map((l) => l.textContent)).toEqual([
+      'Mijn werkvoorraad',
+      'Contactmoment vastleggen',
+    ]);
     expect(navigatie.getByRole('link', { name: 'Mijn werkvoorraad' }).getAttribute('aria-current')).toBe('page');
     expect(k.getByRole('button', { name: 'Uitloggen' })).toBeDefined();
   });
@@ -139,8 +142,12 @@ describe('de kop van de teamleider', () => {
     render(<App />);
 
     const gevonden = await links();
-    expect(gevonden.map((l) => l.textContent)).toEqual(['Mijn werkvoorraad', 'Teamwerkvoorraad']);
-    expect(gevonden.map((l) => l.getAttribute('aria-current'))).toEqual(['page', null]);
+    expect(gevonden.map((l) => l.textContent)).toEqual([
+      'Mijn werkvoorraad',
+      'Teamwerkvoorraad',
+      'Contactmoment vastleggen',
+    ]);
+    expect(gevonden.map((l) => l.getAttribute('aria-current'))).toEqual(['page', null, null]);
     expect((await kop()).getByText('Heuvelstad · Werkplek Wmo')).toBeDefined();
   });
 
@@ -154,8 +161,9 @@ describe('de kop van de teamleider', () => {
     expect(gevonden.map((l) => l.getAttribute('href'))).toEqual([
       '/?peildatum=2026-11-16',
       '/team?peildatum=2026-11-16',
+      '/contactmoment?peildatum=2026-11-16',
     ]);
-    expect(gevonden.map((l) => l.getAttribute('aria-current'))).toEqual([null, 'page']);
+    expect(gevonden.map((l) => l.getAttribute('aria-current'))).toEqual([null, 'page', null]);
   });
 
   it('op het adres van een zaak: de teamwerkvoorraad is een link terug, niet het huidige scherm', async () => {

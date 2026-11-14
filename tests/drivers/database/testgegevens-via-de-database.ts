@@ -63,6 +63,16 @@ interface Schema {
     toegevoegd_op: string;
   };
   documentvrijgave: { document: string; vrijgegeven_door: string; tijdstip: string };
+  bericht: {
+    id: string;
+    persoon: string;
+    melding: string | null;
+    soort: string;
+    inhoud: string;
+    toegankelijk_op: string;
+  };
+  kennisgevingvoorkeur: { id: string; persoon: string; tijdstip: string };
+  kennisgeving_opnieuw_instellen: { persoon: string; voorkeur: string | null; bericht: string; tijdstip: string };
   versieonderwerp: {
     verslag: string;
     versie: number;
@@ -201,6 +211,59 @@ export async function deelDocumentAlsTestgegeven(gemeente: string, melding: stri
     .insertInto('documentvrijgave')
     .values({ document: id, vrijgegeven_door: 'testgegevens', tijdstip: '2026-10-30T10:00:00.000Z' })
     .execute();
+}
+
+/**
+ * Wat een herstel uit een back-up doet bij een inwoner van wie de voorkeur na de back-up veranderde (KG9; ADR-0031,
+ * aanvulling 2026-11-14): een bericht en een markering bij de laatste voorkeur. Als synthetisch testgegeven voor de
+ * toegankelijkheidscheck van het portaal, als beheerrol zoals het herstel; zonder auditregel, net als de andere
+ * testgegevens. De persoon is de cliënt van de melding. Geeft een functie die de markering weer weghaalt, zodat de
+ * check geen blijvende toestand achterlaat (LES-0011); het bericht blijft staan, zoals elk bericht.
+ */
+export async function vraagVoorkeurOpnieuwAlsTestgegeven(
+  gemeente: string,
+  melding: string,
+): Promise<() => Promise<void>> {
+  const code = gemeentecode(gemeente);
+  const db = alsBeheerder(code);
+  const { persoon } = await db
+    .selectFrom('betrokkenheid')
+    .select('persoon')
+    .where('melding', '=', melding)
+    .where('rol', '=', 'cliënt')
+    .executeTakeFirstOrThrow();
+  const laatste = await db
+    .selectFrom('kennisgevingvoorkeur')
+    .select('id')
+    .where('persoon', '=', persoon)
+    .orderBy('tijdstip', 'desc')
+    .orderBy('id', 'desc')
+    .executeTakeFirst();
+  const bericht = `B-HERSTEL-${melding}`;
+  // Vaste tijdstippen (testen.md: geen systeemklok).
+  await db
+    .insertInto('bericht')
+    .values({
+      id: bericht,
+      persoon,
+      melding: null,
+      soort: 'voorkeur opnieuw instellen',
+      inhoud: JSON.stringify({
+        tekst:
+          'We hebben een back-up teruggezet. Uw keuze voor e-mail is daardoor misschien niet meer juist. ' +
+          'Stel die opnieuw in onder Berichten, bij "E-mail als er een bericht klaarstaat". ' +
+          'Tot u dat doet, sturen we u geen e-mail als er een nieuw bericht voor u klaarstaat.',
+      }),
+      toegankelijk_op: '2026-11-14T10:00:00.000Z',
+    })
+    .execute();
+  await db
+    .insertInto('kennisgeving_opnieuw_instellen')
+    .values({ persoon, voorkeur: laatste?.id ?? null, bericht, tijdstip: '2026-11-14T10:00:00.000Z' })
+    .execute();
+  return async () => {
+    await db.deleteFrom('kennisgeving_opnieuw_instellen').where('bericht', '=', bericht).execute();
+  };
 }
 
 const medewerkerId = (medewerker: string): Promise<string> =>

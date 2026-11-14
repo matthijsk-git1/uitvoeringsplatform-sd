@@ -404,7 +404,10 @@ describe('mijn zaken (P3)', () => {
         { id: 'B-M-1', melding: 'M-1', soort: 'ontvangstbevestiging', toegankelijkOp: '2026-11-20T13:00:00.000Z' },
       ],
     });
-    routes['GET /api/portaal/kennisgeving'] = () => ({ status: 200, lichaam: { adres: null, wilKennisgeving: true, opnieuwInstellen: false } });
+    routes['GET /api/portaal/kennisgeving'] = () => ({
+      status: 200,
+      lichaam: { adres: null, wilKennisgeving: true, opnieuwInstellen: false },
+    });
     render(<App />);
 
     const link = await screen.findByRole('link', { name: 'Ontvangstbevestiging van 20 november 2026' });
@@ -437,7 +440,10 @@ describe('mijn zaken (P3)', () => {
   it('kennisgeving per e-mail: opslaan met de CSRF-header; aanmelden zonder geldig adres geeft een foutmelding', async () => {
     window.history.replaceState({}, '', '/berichten');
     routes['GET /api/portaal/berichten'] = () => ({ status: 200, lichaam: [] });
-    routes['GET /api/portaal/kennisgeving'] = () => ({ status: 200, lichaam: { adres: null, wilKennisgeving: true, opnieuwInstellen: false } });
+    routes['GET /api/portaal/kennisgeving'] = () => ({
+      status: 200,
+      lichaam: { adres: null, wilKennisgeving: true, opnieuwInstellen: false },
+    });
     let antwoord = { status: 422 } as { status: number; lichaam?: unknown };
     routes['PUT /api/portaal/kennisgeving'] = () => antwoord;
     render(<App />);
@@ -465,7 +471,12 @@ describe('mijn zaken (P3)', () => {
     routes['GET /api/portaal/berichten'] = () => ({
       status: 200,
       lichaam: [
-        { id: 'B-HERSTEL-1', melding: null, soort: 'voorkeur opnieuw instellen', toegankelijkOp: '2026-11-14T10:00:00.000Z' },
+        {
+          id: 'B-HERSTEL-1',
+          melding: null,
+          soort: 'voorkeur opnieuw instellen',
+          toegankelijkOp: '2026-11-14T10:00:00.000Z',
+        },
       ],
     });
     routes['GET /api/portaal/kennisgeving'] = () => ({

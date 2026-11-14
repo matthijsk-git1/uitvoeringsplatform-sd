@@ -64,27 +64,16 @@ export const UITGESTELD: Readonly<Record<string, string>> = {};
  * draaien wel via de API-driver. Aanvulling op ADR-0006: een kernhandeling zonder scherm in de
  * werkplek kan nog niet via de browser.
  */
-const TEAMLEIDER_ZONDER_SCHERM = 'in week 3 geen scherm voor de teamleider in de werkplek (besluiten-teamleider T7)';
+// Sinds T1 heeft de teamleider de teamwerkvoorraad; alleen herverdelen heeft nog geen scherm.
+const TEAMLEIDER_ZONDER_SCHERM = 'de werkplek heeft nog geen scherm voor herverdelen (T2)';
+const TEAMLEIDER_ZONDER_OPPAKKEN =
+  'de teamwerkvoorraad biedt de teamleider geen oppakken; de weigering van de API toetst alleen de API-run (T1)';
 const VERSLAG_ZONDER_SCHERM = 'de werkplek heeft nog geen scherm voor het verslag (R-012, R-014, R-017)';
 
 export const ALLEEN_VIA_DE_API: Readonly<Record<string, string>> = {
-  'Een teamleider ziet de meldingen van het eigen team, ook als ze nog niet zijn toegewezen': TEAMLEIDER_ZONDER_SCHERM,
-  'Een teamleider ziet geen meldingen van een ander team': TEAMLEIDER_ZONDER_SCHERM,
-  'Lid zijn van een ander team maakt een teamleider niet de teamleider van dat team': TEAMLEIDER_ZONDER_SCHERM,
-  'De teamwerkvoorraad staat op volgorde van de onderzoekstermijn': TEAMLEIDER_ZONDER_SCHERM,
-  'Ook in de teamwerkvoorraad krijgt een melding dicht bij het einde van de termijn een signaal':
-    TEAMLEIDER_ZONDER_SCHERM,
-  'Elke melding die een teamleider te zien krijgt, staat in de audittrail met doel en tijdstip':
-    TEAMLEIDER_ZONDER_SCHERM,
-  'Een teamleider zonder team heeft een lege teamwerkvoorraad en er wordt niets geraadpleegd': TEAMLEIDER_ZONDER_SCHERM,
-  'Een teamleider ziet in de teamwerkvoorraad niets van een andere gemeente': TEAMLEIDER_ZONDER_SCHERM,
-  'Een teamleider van een andere gemeente kan een melding niet bekijken': TEAMLEIDER_ZONDER_SCHERM,
-  'Een teamleider kan een melding van het eigen team niet inzien': TEAMLEIDER_ZONDER_SCHERM,
-  'Een teamleider kan een melding niet oppakken': TEAMLEIDER_ZONDER_SCHERM,
-  'Een teamleider blijft een melding zien nadat de toegewezen consulent het team heeft verlaten':
-    TEAMLEIDER_ZONDER_SCHERM,
-  // melden-in-het-portaal.feature
-  'In Vlietdorp komt een melding zonder bekende wijk bij het team, niet bij een consulent': TEAMLEIDER_ZONDER_SCHERM,
+  // teamwerkvoorraad.feature. De andere elf, en het scenario over Vlietdorp in melden-in-het-portaal.feature, lopen
+  // ook via de browser: het scherm teamwerkvoorraad en het adres van de zaak (T1; plan van aanpak, keuze 6).
+  'Een teamleider kan een melding niet oppakken': TEAMLEIDER_ZONDER_OPPAKKEN,
   // verslag-en-correctie.feature
   'De consulent verstrekt een volledig verslag en de inwoner leest het in het portaal': VERSLAG_ZONDER_SCHERM,
   'Een verslag met een leeg onderwerp kan niet worden verstrekt': VERSLAG_ZONDER_SCHERM,

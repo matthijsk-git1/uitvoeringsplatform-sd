@@ -91,8 +91,9 @@ for gemeente in $gemeenten; do
   done
 
   gebruikers=$(kc "$KEYCLOAK_URL/admin/realms/$gemeente/users?briefRepresentation=true" |
-    jq -r '.[] | select(.username | startswith("service-account-") | not) | "\(.username) \(.id)"')
-  while read -r gebruiker id; do
+    jq -r '.[] | select(.username | startswith("service-account-") | not) |
+      "\(.username) \(.id) \([.firstName, .lastName] | map(select(. != null and . != "")) | join(" "))"')
+  while read -r gebruiker id naam; do
     [[ "$gebruiker" =~ ^[a-z]+$ && "$id" =~ ^[0-9a-f-]{36}$ ]] || fout "onverwachte gebruiker in $gemeente: $gebruiker $id"
     wachtwoord=$(openssl rand -base64 12 | tr -d '/+=')
     kc -X PUT "$KEYCLOAK_URL/admin/realms/$gemeente/users/$id/reset-password" \
@@ -100,6 +101,9 @@ for gemeente in $gemeenten; do
       fout "wachtwoord zetten voor $gebruiker in $gemeente"
     aanmeldgegevens="$aanmeldgegevens$(printf '  %-12s %-10s %s' "$gemeente" "$gebruiker" "$wachtwoord")"$'\n'
     printf -v "ID_$(hoofdletters "$gebruiker")" '%s' "$id"
+    # De synthetische naam uit de realm (firstName en lastName), voor de tabel medewerker (ADR-0034); pas
+    # gecontroleerd waar hij in SQL komt (medewerkers hieronder).
+    printf -v "NAAM_$(hoofdletters "$gebruiker")" '%s' "$naam"
   done <<<"$gebruikers"
 done
 
@@ -115,7 +119,9 @@ done
 # Het standaardteam krijgt meldingen uit het portaal (ADR-0020). In de demo krijgt het per gemeente een teamleider en
 # een verdeelregel (besluiten-briefing-c.md, punt 14; audit T-26), zodat een nieuwe portaalmelding ergens te zien
 # is: in Heuvelstad op caseload naar Iris, in Vlietdorp op wijk. Een portaalmelding heeft geen wijkcode (punt 13),
-# dus in Vlietdorp krijgt Tara die melding als niet toegewezen in de teamwerkvoorraad. Ook dit gaat er bij elke
+# dus in Vlietdorp krijgt Tara die melding als niet toegewezen in de teamwerkvoorraad. Fatima en Daan zijn in Vlietdorp
+# consulent van het standaardteam (plan herverdelen en overdragen, besluit E), zodat Tara zo'n melding aan een van hen
+# kan geven; de regel blijft op wijk, dus de melding zelf blijft eerst niet toegewezen. Ook dit gaat er bij elke
 # start af en weer op. De regel krijgt een versie boven de hoogste op het team, zodat hij altijd geldt (ADR-0027).
 demomelding() { # id, dagen geleden, ID van de consulent (gecontroleerd hierboven) of leeg, status, team
   local toewijzing="null"
@@ -140,6 +146,22 @@ standaardteam() { # soort verdeelregel, dan per lid: ID van de medewerker (gecon
     insert into verdeelregel (id, versie, team, soort)
       select 'demo-standaard', coalesce(max(versie), 0) + 1, 'standaard', '$soort' from verdeelregel where team = 'standaard';"
 }
+# De testmedewerkers met hun synthetische naam uit de realm in de tabel medewerker (ADR-0034), zodat een teamleider
+# een collega op naam ziet (GET /mijn-teams). Een naam die er al staat, krijgt de naam uit de realm. Alleen letters,
+# spaties en -, omdat de naam in SQL komt.
+naampatroon='^[A-Za-z][A-Za-z -]{0,99}$'
+medewerkers() { # gebruikersnamen (gecontroleerd hierboven)
+  local gebruiker idvar naamvar waarden=""
+  for gebruiker in "$@"; do
+    idvar="ID_$(hoofdletters "$gebruiker")"
+    naamvar="NAAM_$(hoofdletters "$gebruiker")"
+    [ -n "${!idvar:-}" ] || fout "testgebruiker $gebruiker ontbreekt"
+    [[ "${!naamvar:-}" =~ $naampatroon ]] || fout "geen bruikbare naam in de realm voor $gebruiker: '${!naamvar:-}'"
+    waarden="$waarden${waarden:+, }('${!idvar}', '${!naamvar}')"
+  done
+  echo "insert into medewerker (id, weergavenaam) values $waarden
+    on conflict (id) do update set weergavenaam = excluded.weergavenaam;"
+}
 laad_demogegevens() { # gemeente, SQL voor het demoteam (of leeg), regels uit demomelding
   local waarden
   waarden=$(printf '%s,\n' "${@:3}" | sed '$ s/,$//')
@@ -158,14 +180,18 @@ verwachting=""
 for gemeente in $gemeenten; do
   case "$gemeente" in
     vlietdorp)
-      [ -n "${ID_TARA:-}" ] || fout "testgebruiker tara ontbreekt in vlietdorp"
+      [ -n "${ID_TARA:-}" ] && [ -n "${ID_FATIMA:-}" ] && [ -n "${ID_DAAN:-}" ] ||
+        fout "testgebruiker tara, fatima of daan ontbreekt in vlietdorp"
+      # Als toewijzing, zodat een fout in medewerkers het script stopt (set -e).
+      namen=$(medewerkers tara fatima daan)
       laad_demogegevens vlietdorp \
         "insert into team (id, naam) values ('demo-noord', 'Team Noord');
          insert into teamlid (team, medewerker, rol) values
          $(lidmaatschap demo-noord "$ID_TARA" teamleider),
-         $(lidmaatschap demo-noord "${ID_FATIMA:-}" consulent),
-         $(lidmaatschap demo-noord "${ID_DAAN:-}" consulent);
-         $(standaardteam wijk "$ID_TARA" teamleider)" \
+         $(lidmaatschap demo-noord "$ID_FATIMA" consulent),
+         $(lidmaatschap demo-noord "$ID_DAAN" consulent);
+         $(standaardteam wijk "$ID_TARA" teamleider "$ID_FATIMA" consulent "$ID_DAAN" consulent)
+         $namen" \
         "$(demomelding DEMO-VD-FATIMA-1 2 "${ID_FATIMA:-}" nieuw demo-noord)" \
         "$(demomelding DEMO-VD-FATIMA-2 12 "${ID_FATIMA:-}" 'in behandeling' demo-noord)" \
         "$(demomelding DEMO-VD-FATIMA-3 25 "${ID_FATIMA:-}" nieuw demo-noord)" \
@@ -175,27 +201,30 @@ for gemeente in $gemeenten; do
         "$(demomelding DEMO-VD-DAAN-1 10 "${ID_DAAN:-}" nieuw demo-noord)" \
         "$(demomelding DEMO-VD-DAAN-2 38 "${ID_DAAN:-}" nieuw demo-noord)" \
         "$(demomelding DEMO-VD-VRIJ-1 5 '' nieuw demo-noord)"
-      echo "ok: vlietdorp (Team Noord: fatima 6, daan 2, niet toegewezen 1; tara teamleider, ook van het standaardteam, met een regel op wijk)"
+      echo "ok: vlietdorp (Team Noord: fatima 6, daan 2, niet toegewezen 1; tara teamleider, ook van het standaardteam, met een regel op wijk, en fatima en daan als consulent; namen van tara, fatima en daan)"
       verwachting="$verwachting  vlietdorp    fatima     6 meldingen, alleen DEMO-VD-FATIMA-*
   vlietdorp    daan       2 meldingen, alleen DEMO-VD-DAAN-*
   vlietdorp    tara       teamleider van Team Noord en van het standaardteam: in de werkplek nog geen scherm (week 3);
                           GET /api/teamwerkvoorraad geeft alle 9 DEMO-VD-*, ook DEMO-VD-VRIJ-1, en elke nieuwe
-                          portaalmelding van Vlietdorp, aan niemand toegewezen (wijk onbekend, met een signaal)
+                          portaalmelding van Vlietdorp, aan niemand toegewezen (wijk onbekend, met een signaal);
+                          GET /api/mijn-teams geeft het Standaardteam en Team Noord, elk met Daan en Fatima op naam
   (DEMO-VD-VRIJ-1 is aan niemand toegewezen en hoort bij geen consulent te staan)
 " ;;
     heuvelstad)
       [ -n "${ID_HANNA:-}" ] && [ -n "${ID_IRIS:-}" ] || fout "testgebruiker hanna of iris ontbreekt in heuvelstad"
+      namen=$(medewerkers hanna iris)
       laad_demogegevens heuvelstad \
-        "$(standaardteam caseload "$ID_HANNA" teamleider "$ID_IRIS" consulent)" \
+        "$(standaardteam caseload "$ID_HANNA" teamleider "$ID_IRIS" consulent)
+         $namen" \
         "$(demomelding DEMO-HS-IRIS-1 7 "${ID_IRIS:-}" nieuw standaard)" \
         "$(demomelding DEMO-HS-IRIS-2 30 "${ID_IRIS:-}" nieuw standaard)" \
         "$(demomelding DEMO-HS-IRIS-3 40 "${ID_IRIS:-}" 'in behandeling' standaard)" \
         "$(demomelding DEMO-HS-IRIS-4 46 "${ID_IRIS:-}" nieuw standaard)"
-      echo "ok: heuvelstad (iris 4; hanna teamleider van het standaardteam, met een regel op caseload)"
+      echo "ok: heuvelstad (iris 4; hanna teamleider van het standaardteam, met een regel op caseload; namen van hanna en iris)"
       verwachting="$verwachting  heuvelstad   iris       4 meldingen, alleen DEMO-HS-IRIS-*, niets uit vlietdorp
   heuvelstad   iris       krijgt ook elke nieuwe portaalmelding van Heuvelstad (regel op caseload, de enige consulent)
   heuvelstad   hanna      teamleider van het standaardteam: GET /api/teamwerkvoorraad geeft de 4 DEMO-HS-IRIS-*
-                          en de portaalmeldingen van Heuvelstad
+                          en de portaalmeldingen van Heuvelstad; GET /api/mijn-teams het Standaardteam met Iris op naam
 " ;;
     *) echo "geen demomeldingen voor $gemeente" ;;
   esac

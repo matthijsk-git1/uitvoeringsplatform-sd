@@ -6,6 +6,7 @@ import { WerkMetHetPlatformViaDeApi } from '../drivers/api/werk-via-de-api.ts';
 import {
   bewaarSporen,
   cspSchendingen,
+  LANGSTE_WACHT_OP_INLOGLIMIET_MS,
   sluitBrowser,
   WerkMetHetPlatformViaDeBrowser,
 } from '../drivers/browser/werk-via-de-browser.ts';
@@ -35,7 +36,11 @@ configure({
   crew: [ConsoleReporter.fromJSON({ theme: 'auto' })],
 });
 
-setDefaultTimeout(30_000);
+// Een stap krijgt 30 seconden. Via de browser kan een stap die inlogt eerst op de inloglimiet van de BFF moeten
+// wachten (M4); die wachttijd komt erbij, anders breekt Cucumber de stap af terwijl de driver nog netjes wacht. De
+// limiet is gedeeld: elk scenario dat naar de browser gaat, logt in en telt mee (LES-0011, LES-0016).
+const STAP_MS = 30_000;
+setDefaultTimeout(viaDeBrowser ? STAP_MS + LANGSTE_WACHT_OP_INLOGLIMIET_MS : STAP_MS);
 
 Before(() => {
   nieuwDriverScenario();

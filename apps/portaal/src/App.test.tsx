@@ -499,7 +499,7 @@ describe('mijn zaken (P3)', () => {
     expect(screen.getByText('U kunt nu een aanvraag doen (Wmo 2015, art. 2.3.2 lid 9).')).toBeTruthy();
   });
 
-  it('het verslag: de dag van verstrekken en de zeven onderwerpen, met niet van toepassing en reden (GC-065)', async () => {
+  it('het verslag: de versie, de dag van verstrekken en de zeven onderwerpen, met niet van toepassing en reden (GC-065)', async () => {
     window.history.replaceState({}, '', '/meldingen/M-1/verslag');
     const onderwerp = (letter: string) => ({
       letter,
@@ -514,7 +514,7 @@ describe('mijn zaken (P3)', () => {
       lichaam: {
         melding: 'M-1',
         verslag: 'V-1',
-        versie: 1,
+        versie: 2,
         verstrektOp: '2026-10-26T09:00:00.000Z',
         onderwerpen: ['a', 'b', 'c', 'd', 'e', 'f', 'g'].map(onderwerp),
         reactie: null,
@@ -524,7 +524,12 @@ describe('mijn zaken (P3)', () => {
     render(<App />);
 
     expect(await screen.findByRole('heading', { level: 1, name: 'Verslag van het onderzoek' })).toBeTruthy();
-    expect(screen.getByText('26 oktober 2026')).toBeTruthy();
+    // De versie (plan-werkplek-zaak-en-verslag.md, "Portaal: één regel erbij"): na een correctie ziet de inwoner zo
+    // dat er iets is veranderd.
+    const waarde = (begrip: string) =>
+      screen.getAllByRole('term').find((t) => t.textContent === begrip)?.nextElementSibling?.textContent;
+    expect(waarde('Versie')).toBe('2');
+    expect(waarde('Met u gedeeld op')).toBe('26 oktober 2026');
     expect(
       screen
         .getAllByRole('heading', { level: 2 })

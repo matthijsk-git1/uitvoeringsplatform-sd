@@ -56,6 +56,9 @@ export function VerslagScherm({ id }: { id: string }) {
             <Heading level={1}>Verslag van het onderzoek</Heading>
           </div>
           <dl className="uitvoeringsplatform-gegevens">
+            {/* Na een correctie komt er een nieuwe versie (R-017); zo ziet de inwoner dat er iets is veranderd. */}
+            <dt>Versie</dt>
+            <dd>{stand.verslag.versie}</dd>
             <dt>Met u gedeeld op</dt>
             <dd>{dagVan(stand.verslag.verstrektOp)}</dd>
           </dl>

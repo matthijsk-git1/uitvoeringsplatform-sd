@@ -167,5 +167,6 @@ Optie A, met de regels hieronder. [P]
   2. de documenten: toevoegen (uploaden vóór de transactie) en vrijgeven;
   3. het contactmoment: `23505` vertalen en één nieuwe poging;
   4. daarna het dreigingsmodel (T3, T5 en VS5 naar [F]) en een lesrecord.
+  Stand 2026-11-14: 1 in #224, 2 in #223 (toevoegen en vrijgeven; het persoonlijk plan volgt), 3 in #222, 4 met LES-0015.
 - Omkeerbaarheid: hoog. De lock zit in de opslag en de use cases; er verandert geen schema. Terug is de
   regel weghalen, met T3 en T5 weer open. [F]

@@ -18,6 +18,10 @@
 #   tests/drivers/context.ts), en de API leest het team-ID in het pad met alleen letters, cijfers en streepjes
 #   (leesMeldingId): zo'n team geeft nu een vormfout vóór de use case. [Q] Voor de bouw: een team-ID zonder spatie in
 #   de database-driver, of de vorm van het team-ID vastleggen (#264).
+# Nieuwe stappen bij de bouw (nog niet in tests/stappen/): een melding "toegewezen aan … en afgerond", het werk
+#   overdragen en het proberen, "nul meldingen overgedragen", "geen open taak voor de overdracht", "niets over melding
+#   … in de audittrail" en "niets over het overdragen in … in de audittrail". Na te gaan of "staat er niets over in
+#   de audittrail" (werkvoorraad.stappen.ts) bruikbaar is; die leest de laatste consulent en melding, niet het team.
 # Elk scenario noemt in een commentaarregel de regels en golden cases waarop het rust. Ontbreekt een golden case,
 #   dan staat er [Q]. Alleen GC-047 en GC-048 gaan over overdragen; GC-044 tot en met GC-046 over herverdelen.
 
@@ -41,7 +45,8 @@ Functionaliteit: Werk overdragen
   # "overdragen" met doel "werk verdelen"); GC-047. De termijn loopt door: R-010 en R-001 (status, meldingsdatum en
   # onderzoekstermijn blijven gelijk); [Q] geen golden case voor de termijn bij overdragen (GC-044 toetst hem bij
   # herverdelen, met dezelfde datums). Dat het werk niet vanzelf teruggaat (4a, GC-048), toetst geen scenario: er
-  # gebeurt dan niets dat een actor doet; de unittest van GC-048 toetst het.
+  # gebeurt dan niets dat een actor doet; de unittest van GC-048 toetst het. Geen taak en geen auditregel voor de
+# afgeronde M-3: GC-047.
   Scenario: Een teamleider draagt het werk van een consulent over aan een collega in het team
     Gegeven de peildatum is 2026-11-16
     En "Daan" is consulent in "Team Noord"
@@ -54,9 +59,23 @@ Functionaliteit: Werk overdragen
     En is melding "M-3" nog steeds toegewezen aan "Fatima"
     En heeft "Daan" een open taak voor de overdracht van melding "M-1"
     En heeft "Daan" een open taak voor de overdracht van melding "M-2"
+    En heeft "Fatima" geen open taak voor de overdracht van melding "M-3"
     En is de uiterste datum van het onderzoek van melding "M-1" nog steeds 2026-12-14
     En staat in de audittrail van gemeente "Vlietdorp" dat "Tara" melding "M-1" heeft overgedragen, met doel "werk verdelen" en tijdstip
     En staat in de audittrail van gemeente "Vlietdorp" dat "Tara" melding "M-2" heeft overgedragen, met doel "werk verdelen" en tijdstip
+    En staat er niets over melding "M-3" in de audittrail van gemeente "Vlietdorp"
+
+  # R-010: een teamleider die in het team ook consulent is, mag het werk van een andere consulent aan zichzelf
+  # overdragen, met een reden, zichtbaar in audit en geschiedenis; eigen productregel [P], besluit van de eigenaar
+  # (Matthijs, 2026-11-13; E1 en W1 in docs/dreigingsmodel/verdelen.md). [F] werk-overdragen.ts toetst niet dat de
+  # nieuwe consulent een ander is dan de teamleider; geen unit- of integratietest toetst dit pad nu. [Q] Geen golden
+  # case. De taak van Tara toetst dit scenario niet: die leest ze alleen met de rol consulent in het token.
+  Scenario: Een teamleider die ook consulent is in het team, draagt het werk aan zichzelf over
+    Gegeven "Tara" is consulent in "Team Noord"
+    En melding "M-1" bij "Team Noord" is toegewezen aan "Fatima"
+    Als "Tara" het werk van "Fatima" in "Team Noord" overdraagt aan "Tara" met reden "afwezig"
+    Dan is melding "M-1" toegewezen aan "Tara"
+    En staat in de audittrail van gemeente "Vlietdorp" dat "Tara" melding "M-1" heeft overgedragen, met doel "werk verdelen" en tijdstip
 
   # R-010, C-R06 (4b). [F] Zonder meldingen die niet afgerond zijn, draagt de API niets over en noemt ze geen
   # melding; er komt dan ook geen auditregel, want die komt per overgedragen melding (werk-overdragen.ts). Het scherm
@@ -128,11 +147,13 @@ Functionaliteit: Werk overdragen
   # R-010, R-005: een consulent verdeelt geen werk. Zonder de rol teamleider is overdragen een weigering zonder
   # auditregel, zoals de teamwerkvoorraad (T6; R-010, ADR-0027; GC-018 voor de teamwerkvoorraad). [F] Getoetst in
   # herverdelen.integratie.test.ts. Anders dan bij herverdelen, waar het een weigering met een auditregel is.
-  # [Q] Geen golden case voor overdragen.
+  # [Q] Geen golden case voor overdragen. Voor de bouw: de laatste stap filtert zoals de integratietest, op de actor
+  # en daarbinnen op het team als object of een handeling die met "overdragen" begint; niet op de actor alleen, want
+  # Daan heeft in een gedeelde omgeving ook andere regels (LES-0011; review #278, K2).
   Scenario: Een consulent kan geen werk overdragen
     Gegeven "Daan" is consulent in "Team Noord"
     En melding "M-1" bij "Team Noord" is toegewezen aan "Fatima"
     Als "Daan" probeert het werk van "Fatima" in "Team Noord" over te dragen aan "Daan" met reden "afwezig"
     Dan wordt dat geweigerd
     En is melding "M-1" nog steeds toegewezen aan "Fatima"
-    En staat er geen regel over de poging van "Daan" in de audittrail van gemeente "Vlietdorp"
+    En staat er niets over het overdragen in "Team Noord" in de audittrail van gemeente "Vlietdorp"

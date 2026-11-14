@@ -25,7 +25,7 @@ alleen-lezen voor Claude Code). Overdragen is een concept ter goedkeuring.
 | --- | --- | --- | --- |
 | `documenten.feature` | Documenten bij een melding (D1, stap 6) | R-005, R-018, R-020 | Goedgekeurd 2026-11-14; wacht op verplaatsen, daarna D2 |
 | `contactmoment.feature` | Contactmoment vastleggen en registreren als melding (C1) | R-005, R-019 | Goedgekeurd 2026-11-14; wacht op verplaatsen, daarna C2 |
-| `overdragen.feature` | Werk overdragen (T3) | R-010, R-022, C-R06 | Concept, ter goedkeuring |
+| `overdragen.feature` | Werk overdragen (T3) | R-001, R-005, R-010, R-022, C-R06 | Concept, ter goedkeuring |
 
 ## Overnemen
 

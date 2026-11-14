@@ -1,12 +1,13 @@
 # language: nl
 # CONCEPT van Claude Code, 2026-11-14 (C1, plan-werkplek-contactmoment.md). Nog niet goedgekeurd; Matthijs
 #   verplaatst het naar tests/specificaties/ (keuze 4 van het plan van aanpak). Cucumber leest deze map niet.
-# Goedgekeurd door Matthijs, 2026-11-14 ("Alles akkoord en doen"), met het voorstel hieronder. Wacht op het
-#   verplaatsen; dat doet Matthijs. Daarna C2.
+# Bijgewerkt 2026-11-14 (avond): goedgekeurd door Matthijs ("Alles akkoord en doen"), ook het voorstel [P] hieronder
+#   om drie scenario's alleen via de API te draaien. "Nog niet goedgekeurd" hierboven is daarmee ingehaald. Wacht op
+#   het verplaatsen; dat doet Matthijs, en hij vervangt dan deze kopregels (README.md, "Overnemen"). Daarna C2.
 # Bron: docs/context/wmo-melding/regels.md (R-005, R-019; R-VB2 en de besluiten voor de bouw B1 en B4 in
 #   besluiten-briefing-b.md); ADR-0032; docs/dreigingsmodel/contactmoment.md (CM1 tot en met CM7).
 # Voorstel voor de bouw (C2): via de API en via de werkplek in de browser, met een DSL voor het contactmoment.
-#   Besloten (Matthijs, 2026-11-14) Alleen via de API (ALLEEN_VIA_DE_API, met reden): "maar één keer een melding" en "een anoniem contactmoment
+#   [P] Alleen via de API (ALLEEN_VIA_DE_API, met reden): "maar één keer een melding" en "een anoniem contactmoment
 #   kan geen melding worden". De werkplek biedt die poging niet aan: na het registreren en bij een anoniem
 #   contactmoment is er geen knop, en het contactmoment van een collega is in de werkplek niet te vinden (er is geen
 #   route die een contactmoment teruggeeft, CM2 en CM12). Om dezelfde reden alleen via de API: "een consulent

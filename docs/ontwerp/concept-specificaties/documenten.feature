@@ -1,8 +1,9 @@
 # language: nl
 # CONCEPT van Claude Code, 2026-11-14 (D1; docs/ontwerp/plan-werkplek-documenten.md). Ter goedkeuring door
 #   Matthijs; daarna verplaatst naar tests/specificaties/ (zie README.md in deze map). Cucumber leest deze map niet.
-# Goedgekeurd door Matthijs, 2026-11-14 ("Alles akkoord en doen"). Wacht op het verplaatsen; dat doet Matthijs.
-#   Daarna D2.
+# Bijgewerkt 2026-11-14 (avond): goedgekeurd door Matthijs ("Alles akkoord en doen"). "Ter goedkeuring" hierboven
+#   is daarmee ingehaald. Wacht op het verplaatsen; dat doet Matthijs, en hij vervangt dan deze kopregels (README.md,
+#   "Overnemen"). Daarna D2.
 # Bron: docs/context/wmo-melding/regels.md (R-005, R-018, R-020); ADR-0020, ADR-0030.
 # Stap 6 van de walking skeleton. Eerst via de API; daarna via de werkplek en het portaal in de browser, wat daar
 # niet kan in ALLEEN_VIA_DE_API, met reden (D2).

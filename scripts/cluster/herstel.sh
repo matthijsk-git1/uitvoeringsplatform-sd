@@ -1,28 +1,33 @@
 #!/bin/bash
-# Zet een back-up van back-up.sh terug in de database van één gemeente in het lokale cluster
-# (ADR-0021). Vervangt de gegevens door de stand van de back-up, maar de audittrail groeit alleen
-# (security.md, append-only; aanvulling op ADR-0021):
+# Zet een back-up van back-up.sh terug in de database van één gemeente in het lokale cluster (ADR-0021). Ook een
+# back-up van vóór de laatste migratie: het herstel zet hem terug en migreert daarna (aanvulling 2026-11-14,
+# LES-0014, variant B). Vervangt de gegevens door de stand van de back-up, maar de audittrail groeit alleen
+# (security.md, append-only; LES-0009):
 #   - de audit gaat eerst op slot: een auditregel die de app tijdens het herstel schrijft, wacht tot het
 #     herstel klaar is en gaat niet verloren (aanvulling 2026-11-13);
-#   - auditregels van na de back-up blijven staan;
+#   - auditregels van na de back-up blijven staan, ook als het schema sinds de back-up veranderde;
 #   - wijkt een auditregel af van de back-up, dan staat de versie uit de back-up er weer en meldt
 #     het script hoeveel regels dat zijn;
-#   - het herstel zelf krijgt een auditregel, met de databaserol als actor;
-#   - de check op het actortype van vóór het herstel staat er weer. Een back-up van vóór migratie 0019
-#     kent `inlog` niet; zonder dit weigert postgres de auditregels met `inlog` van na de back-up, en
-#     lukt het herstel niet (ADR-0025, aanvulling 2026-11-12). Migratie 0019 draait daarna gewoon nog
-#     eens: haar up slaagt ook als de check `inlog` al kent.
+#   - het herstel zelf krijgt een auditregel, met de databaserol als actor, de stand van de back-up en de
+#     migraties die het herstel draaide.
 # Een voorkeur voor de kennisgeving per e-mail (adres, aan of uit; ADR-0031) die na de back-up veranderde,
 # staat na het herstel weer zoals in de back-up. Het script zet die niet zelf terug, maar meldt wie het
 # betreft: de personen met een auditregel 'kennisgeving instellen' die niet in de back-up staat. Alleen
 # het persoons-ID, nooit een adres of BSN (dreigingsmodel kennisgeving, KG9).
-# Alles in één transactie: lukt het niet, ook bij een kapotte back-up, dan blijft alles zoals het
-# was. De andere gemeenten blijven ongemoeid. Gebruik:
+#
+# Zo gaat het:
+#   1. pg_restore maakt in de postgres-pod eerst een SQL-bestand (/tmp, een emptyDir). Een kapotte back-up faalt
+#      dan vóór er iets verandert.
+#   2. Een back-up met COPY (van vóór --inserts in back-up.sh) weigert het script: node-pg kan geen COPY.
+#   3. De SQL gaat via een pipe naar herstel-cli in een kortlevende pod (kubectl run -i --rm), met het image van
+#      deploy/api op digest en de secrets en securityContext van de Job migratie (gedeeld.sh). herstel-cli doet
+#      alles in één transactie, als beheerrol (apps/api/src/database/herstel.ts).
+# Lukt het niet, ook bij een kapotte back-up of een migratie die faalt, dan blijft alles zoals het was. De andere
+# gemeenten blijven ongemoeid. Gebruik:
 #   bash scripts/cluster/herstel.sh <gemeente> <bestand>
 set -euo pipefail
 cd "$(dirname "$0")/../.."
 . scripts/cluster/gedeeld.sh
-. scripts/cluster/herstel-sql.sh
 
 gemeente="${1:-}"
 bestand="${2:-}"
@@ -32,35 +37,49 @@ naam=$(basename "$bestand")
 [[ "$naam" =~ ^[A-Za-z0-9._-]+$ ]] || fout "bestandsnaam alleen met letters, cijfers, punt, - en _: $naam"
 controleer_context
 controleer_gemeente "$gemeente"
+image=$(api_image)
 
-# De SQL vóór en na de back-up (herstel-sql.sh): eerst de audit op slot en apart, na de back-up de
-# bewaarde regels terug en het herstel in de audit.
-voor=$(herstel_sql_voor)
-na=$(herstel_sql_na "$gemeente" "$naam")
+# 1. De SQL in de postgres-pod, alleen voor de eigenaar; weg als het script stopt.
+achtervoegsel=$(od -An -N6 -tx1 /dev/urandom | tr -d ' \n')
+sql="/tmp/herstel-$achtervoegsel.sql"
+opruimen() { in_postgres rm -f "$sql" >/dev/null 2>&1 || true; }
+trap opruimen EXIT
+in_postgres_invoer sh -c 'umask 077; pg_restore -f "$1"' _ "$sql" <"$bestand" ||
+  fout "pg_restore van $bestand: geen geldige back-up; niets veranderd"
 
-# pg_restore schrijft eerst naar een bestand in de pod (/tmp, een emptyDir), zodat een kapotte
-# back-up faalt vóór psql iets uitvoert; psql voert dan alles in één transactie uit. De rollen en
-# de database zelf staan niet in de back-up; de grants aan app_<gemeente> wel.
-uitvoer=$(in_postgres_invoer sh -c '
-  set -e
-  sql=$(mktemp /tmp/herstel.XXXXXX)
-  trap "rm -f \"$sql\"" EXIT
-  pg_restore --clean --if-exists -f "$sql"
-  { printf "%s\n" "$2"; cat "$sql"; printf "%s\n" "$3"; } |
-    psql -X -q -t -A -v ON_ERROR_STOP=1 --single-transaction -U "$POSTGRES_USER" -d "$1" -f -
-' _ "gemeente_$gemeente" "$voor" "$na" <"$bestand") || fout "herstel van gemeente_$gemeente uit $bestand; niets veranderd"
+# 2. Geen COPY. grep geeft 1 als er geen regel is; dat is goed.
+copy=$(in_postgres sh -c 'grep -c "^COPY .* FROM stdin;$" "$1" || true' _ "$sql")
+[ "$copy" = 0 ] || fout "$bestand is een back-up met COPY, van vóór deze versie van back-up.sh; herstel-cli kan die niet
+lezen. Niets veranderd. Maak eerst een nieuwe back-up met back-up.sh (die gebruikt --inserts)."
 
-afwijkend=$(echo "$uitvoer" | sed -n 's/^afwijkend //p')
-bewaard=$(echo "$uitvoer" | sed -n 's/^bewaard //p')
-echo "ok: gemeente_$gemeente teruggezet uit $bestand"
-echo "ok: ${bewaard:-?} auditregel(s) van na de back-up bewaard, plus een auditregel voor dit herstel"
-if echo "$uitvoer" | grep -qx 'check van voor het herstel terug'; then
-  echo "ok: de back-up had een andere check op het actortype; de check van vóór het herstel staat er weer"
+# 3. herstel-cli in een kortlevende pod. De SQL gaat via stdin; de uitvoer is per regel "<gemeente>: <tekst>".
+pod="herstel-$gemeente-$achtervoegsel"
+pod="${pod//_/-}"
+overrides=$(herstelpod_overrides "$pod" "$image" "[\"dist/database/herstel-cli.js\",\"$gemeente\",\"$naam\"]")
+uitvoer=$(in_postgres cat "$sql" | k -n "$NS" run "$pod" -i --rm --quiet --restart=Never --image="$image" \
+  --override-type=strategic --overrides="$overrides" 2>&1) || {
+  echo "$uitvoer" >&2 # kubectl en herstel-cli; herstel-cli logt alleen ID's en soorten fouten (ADR-0003)
+  fout "herstel van gemeente_$gemeente uit $bestand; niets veranderd"
+}
+regel() { echo "$uitvoer" | sed -n "s/^$gemeente: $1//p"; } # de tekst na het begin
+echo "$uitvoer" | grep -qx "$gemeente: herstel klaar" || {
+  echo "$uitvoer" >&2
+  fout "herstel van gemeente_$gemeente: geen bevestiging van herstel-cli"
+}
+
+stand_back_up=$(regel 'stand van de back-up ')
+gemigreerd=$(regel 'gemigreerd ')
+bewaard=$(regel 'bewaard ')
+afwijkend=$(regel 'afwijkend ')
+voorkeuren=$(regel 'voorkeur ')
+echo "ok: gemeente_$gemeente teruggezet uit $bestand (stand van de back-up: $stand_back_up)"
+if [ "$gemigreerd" != niets ]; then
+  echo "ok: daarna gemigreerd: $gemigreerd"
 fi
+echo "ok: ${bewaard:-?} auditregel(s) van na de back-up bewaard, plus een auditregel voor dit herstel"
 if [ "${afwijkend:-0}" != 0 ]; then
   echo "LET OP: $afwijkend auditregel(s) wijken af van de back-up; nu staat de versie uit de back-up er"
 fi
-voorkeuren=$(echo "$uitvoer" | sed -n 's/^voorkeur //p')
 if [ -n "$voorkeuren" ]; then
   echo "LET OP: $(echo "$voorkeuren" | wc -l | tr -d ' ') persoon/personen veranderden na de back-up hun voorkeur voor de"
   echo "kennisgeving per e-mail (adres, aan of uit). Nu geldt weer de voorkeur uit de back-up; het herstel zet die"

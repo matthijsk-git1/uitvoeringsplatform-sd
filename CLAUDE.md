@@ -81,11 +81,14 @@ TypeScript strict; geen `any` zonder reden in een commentaar.
   Uitsluitend naar de context `kind-uitvoeringsplatform`. Zie `infra/k8s/README.md`
 - `pnpm cluster:af`: gooit cluster, registry, Fulcio, TSA en de map met sleutels en certificaten weg
 - `pnpm cluster:back-up <gemeente> [bestand]` en `pnpm cluster:herstel <gemeente> <bestand>`:
-  `pg_dump` en `pg_restore` van één gemeentedatabase in het cluster, als beheerrol; beide schrijven
-  een auditregel. Herstel in één transactie: de gegevens uit de back-up, maar de audittrail groeit
-  alleen (regels van na de back-up blijven; afwijkende regels worden gemeld, en ook wie na de back-up de
-  voorkeur voor de kennisgeving veranderde, met alleen het persoons-ID, KG9). Een kapotte back-up
-  verandert niets. De map voor de back-up moet van jou zijn en hoogstens 700; een ruimere map wordt
+  `pg_dump` met `--inserts` van één gemeentedatabase in het cluster, als beheerrol; beide schrijven
+  een auditregel. De stand van de back-up (de laatste migratie) staat in de uitvoer en in de auditregel.
+  Herstel via herstel-cli in een kortlevende pod met het image van de API, als beheerrol, in één transactie:
+  eerst de gegevens uit de back-up terugzetten, dan de migraties die de back-up nog niet had, en de audittrail
+  groeit alleen (regels van na de back-up blijven; afwijkende regels worden gemeld, en ook wie na de back-up de
+  voorkeur voor de kennisgeving veranderde, met alleen het persoons-ID, KG9). Een back-up met `COPY` (van
+  vóór `--inserts`) wordt geweigerd; maak dan eerst een nieuwe. "database bezet" (`55P03`): niets veranderd,
+  later opnieuw. Een kapotte back-up verandert niets. De map voor de back-up moet van jou zijn en hoogstens 700; een ruimere map wordt
   geweigerd (dreigingsmodel `verslag.md` I7, VS3). `pnpm cluster:oefen-herstel [gemeente]` oefent dat met een merkteken en
   controleert ook de audit en dat de andere gemeenten ongemoeid blijven, en dat een document met een echt
   object na het herstel terug en op te halen is (herstel zet alleen de database terug, ADR-0030)
@@ -315,6 +318,9 @@ zijn, gaan er elk kwartaal weer uit.)
   `.claude/rules/testen.md`).
 - Een langlopend proces luistert op `error` van elke pool, socket of transport: een verbinding die wegvalt is
   normaal, en zonder luisteraar stopt het hele proces (LES-0012; geborgd in de unittest van `maakPool`).
+- Een back-up bevat ook het schema; het herstel zet hem terug en migreert daarna (LES-0014; geborgd in
+  `scripts/ci/test-herstel-schema.sh`). Een migratie moet daarom ook slagen op een database die net uit een
+  back-up is teruggezet, en neemt geen eigen transactie.
 - Een image dat ook in `infra/k8s/` staat, hoog je in compose en k8s tegelijk op, met precies dezelfde
   tag plus digest. Dependabot werkt beide in één PR bij (groep `images-van-anderen`, ADR-0009); een PR die alleen
   compose raakt, blijft rood (LES-0013; geborgd in `scripts/ci/controleer-k8s-images.mjs` en

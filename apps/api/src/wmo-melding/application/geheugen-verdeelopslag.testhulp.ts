@@ -3,6 +3,7 @@ import type { GemeenteId } from '../../gemeente/gemeente.js';
 import type { Status } from '../domain/status.js';
 import type { Teamrol } from '../domain/team.js';
 import type { Afwezigheid, Verdeelregel } from '../domain/verdelen.js';
+import { MeldingBezet } from './melding-bezet.js';
 import type {
   NieuweOverdrachttaak,
   NieuweToewijzing,
@@ -36,6 +37,8 @@ export class GeheugenVerdeelopslag implements Verdeeltransacties {
   taken: NieuweOverdrachttaak[] = [];
   audit: { gemeente: GemeenteId; regel: AuditRegel }[] = [];
   vergrendeld: string[] = [];
+  /** Teams waarvan de lock bezet blijft: `vergrendelTeam` geeft dan `MeldingBezet`. */
+  bezet = new Set<string>();
 
   async binnen<T>(gemeente: GemeenteId, werk: (opslag: Verdeelopslag) => Promise<T>): Promise<T> {
     const kopie = {
@@ -46,7 +49,11 @@ export class GeheugenVerdeelopslag implements Verdeeltransacties {
       audit: [...this.audit],
     };
     const opslag: Verdeelopslag = {
-      vergrendelTeam: async (team) => void this.vergrendeld.push(team),
+      vergrendelTeam: async (team) => {
+        // Zoals de echte opslag na lock_timeout (ADR-0033, aanvulling 2026-11-14).
+        if (this.bezet.has(team)) throw new MeldingBezet();
+        this.vergrendeld.push(team);
+      },
       haalMelding: async (id) => {
         const m = this.meldingen.find((x) => x.id === id);
         return m && { id: m.id, team: m.team, wijkcode: m.wijkcode, toegewezenAan: m.toegewezenAan, status: m.status };

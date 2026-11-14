@@ -71,9 +71,6 @@ node scripts/ci/controleer-curl.mjs
 stap "Contextcontrole van de clusterscripts (LES-0007)" "Clusterscripts gaan alleen naar het lokale kind-cluster"
 bash scripts/ci/test-contextcontrole.sh
 
-stap "Herstel vergrendelt de audit (ADR-0021)" "Een auditregel die de app tijdens een herstel schrijft, wacht en gaat niet verloren; wegwerp-postgres"
-bash scripts/ci/test-herstel-audit.sh
-
 stap "Map voor een back-up (dreigingsmodel verslag, VS3)" "back-up.sh weigert een map die niet van jou is of ruimer dan 700"
 bash scripts/ci/test-back-upmap.sh
 
@@ -116,6 +113,10 @@ done
 
 stap "Build" "Alle pakketten bouwen"
 pnpm build
+
+# Na de build: de toets gebruikt herstel-cli uit apps/api/dist.
+stap "Herstel vergrendelt de audit (ADR-0021)" "Een auditregel die de app tijdens een herstel schrijft, wacht en gaat niet verloren; herstel-cli op een wegwerp-postgres"
+bash scripts/ci/test-herstel-audit.sh
 
 if [ -f pnpm-lock.yaml ]; then
   stap "Kwetsbaarheden in dependencies (hoog en kritiek)" "\`pnpm audit\` op HIGH en CRITICAL"

@@ -2,7 +2,7 @@ import { Kysely, PostgresDialect } from 'kysely';
 import pg from 'pg';
 import type { Schema } from '../database/schema.js';
 import { log, type Log, type LogGemeente } from '../log/log.js';
-import type { Configuratie } from './configuratie.js';
+import { type Configuratie, leesLockTimeout, lockTimeoutMsSchema } from './configuratie.js';
 import type { GemeenteId } from './gemeente.js';
 
 export interface Verbinding {
@@ -23,9 +23,22 @@ pg.types.setTypeParser(pg.types.builtins.DATE, (waarde) => waarde);
  * `error`; zonder luisteraar stopt dat het hele proces (LES-0012). De pool gooit die verbinding weg en de
  * volgende query krijgt een nieuwe; hier alleen een regel in de log, met de gemeente, de database en de naam en code
  * van de fout (ADR-0003). Niet de melding van pg: die kan een waarde uit een query bevatten.
+ *
+ * Elke verbinding krijgt `lock_timeout` als startoptie (ADR-0033, aanvulling 2026-11-14): een statement dat
+ * langer op een lock wacht, krijgt SQLSTATE `55P03`. Zo houdt een hangende transactie de pool niet vast.
+ * Standaard 5000 ms; `DB_LOCK_TIMEOUT_MS` overschrijft dat.
  */
-export function maakPool(verbinding: Verbinding, gemeente: LogGemeente, logboek: Log = log): pg.Pool {
+export function maakPool(
+  verbinding: Verbinding,
+  gemeente: LogGemeente,
+  logboek: Log = log,
+  lockTimeoutMs: number = leesLockTimeout(process.env),
+): pg.Pool {
+  if (!lockTimeoutMsSchema.safeParse(lockTimeoutMs).success) {
+    throw new Error('Ongeldige lock_timeout: een geheel getal groter dan 0 (ms)');
+  }
   const pool = new pg.Pool({
+    options: `-c lock_timeout=${lockTimeoutMs}`,
     host: verbinding.host,
     port: verbinding.poort,
     database: verbinding.database,

@@ -11,6 +11,7 @@ import {
   toetsConcept,
 } from '../domain/verslag.js';
 import { OngeldigeInvoer } from './melding-herverdelen.js';
+import { auditInNieuweTransactie, metAuditBijBezet } from './melding-bezet.js';
 import { MeldingNietGevonden } from './melding-inzien.js';
 import { magBehandelen, type Medewerker } from './poorten.js';
 import type { GegevenReactie, OpgeslagenConcept, Versie, Verslagopslag, Verslagtransacties } from './verslagopslag.js';
@@ -159,40 +160,50 @@ export class ConceptBijwerken {
     invoer: readonly OnderwerpInvoer[],
   ): Promise<ConceptVoorDeConsulent> {
     const tijdstip = this.nu();
-    const uitkomst = await this.transacties.binnen(
+    // ADR-0033, aanvulling 2026-11-14: bij een lock_timeout een auditregel in een nieuwe transactie.
+    const bezet = auditInNieuweTransactie(
+      this.transacties,
       medewerker.gemeente,
-      async (opslag): Promise<ConceptVoorDeConsulent | 'niet gevonden' | OngeldigeInvoer> => {
-        const weiger = async <T>(weigering: T): Promise<T> => {
-          await opslag.schrijfAudit(regel(medewerker, 'verslag bijwerken geweigerd', 'melding', melding));
-          return weigering;
-        };
-        // ADR-0033: eerst de lock op de melding; daarna is de toewijzing vers.
-        if (!magBehandelen(medewerker, await opslag.vergrendelMelding(melding), DOEL)) {
-          return weiger('niet gevonden' as const);
-        }
-        const toets = toetsConcept(invoer);
-        if (!toets.geldig) return weiger(new OngeldigeInvoer(toets.fout));
+      regel(medewerker, 'verslag bijwerken bezet', 'melding', melding),
+    );
+    const uitkomst = await metAuditBijBezet(
+      () =>
+        this.transacties.binnen(
+          medewerker.gemeente,
+          async (opslag): Promise<ConceptVoorDeConsulent | 'niet gevonden' | OngeldigeInvoer> => {
+            const weiger = async <T>(weigering: T): Promise<T> => {
+              await opslag.schrijfAudit(regel(medewerker, 'verslag bijwerken geweigerd', 'melding', melding));
+              return weigering;
+            };
+            // ADR-0033: eerst de lock op de melding; daarna is de toewijzing vers.
+            if (!magBehandelen(medewerker, await opslag.vergrendelMelding(melding), DOEL)) {
+              return weiger('niet gevonden' as const);
+            }
+            const toets = toetsConcept(invoer);
+            if (!toets.geldig) return weiger(new OngeldigeInvoer(toets.fout));
 
-        const verslag = await opslag.maakVerslag(this.nieuwId(), melding);
-        const zeven = alleZeven(
-          melding,
-          { verslag, bijgewerkt: tijdstip, bijgewerktDoor: medewerker.id, onderwerpen: toets.onderwerpen },
-          await versiesMetReactie(opslag, verslag),
-        );
-        await opslag.bewaarConcept(
-          verslag,
-          tijdstip,
-          medewerker.id,
-          zeven.onderwerpen.map(({ letter, inhoud, nietVanToepassingReden, herkomst }) => ({
-            letter,
-            inhoud,
-            nietVanToepassingReden,
-            herkomst,
-          })),
-        );
-        await opslag.schrijfAudit(regel(medewerker, 'verslag bijwerken', 'verslag', verslag));
-        return zeven;
-      },
+            const verslag = await opslag.maakVerslag(this.nieuwId(), melding);
+            const zeven = alleZeven(
+              melding,
+              { verslag, bijgewerkt: tijdstip, bijgewerktDoor: medewerker.id, onderwerpen: toets.onderwerpen },
+              await versiesMetReactie(opslag, verslag),
+            );
+            await opslag.bewaarConcept(
+              verslag,
+              tijdstip,
+              medewerker.id,
+              zeven.onderwerpen.map(({ letter, inhoud, nietVanToepassingReden, herkomst }) => ({
+                letter,
+                inhoud,
+                nietVanToepassingReden,
+                herkomst,
+              })),
+            );
+            await opslag.schrijfAudit(regel(medewerker, 'verslag bijwerken', 'verslag', verslag));
+            return zeven;
+          },
+        ),
+      bezet,
     );
     if (uitkomst === 'niet gevonden') throw new MeldingNietGevonden();
     if (uitkomst instanceof OngeldigeInvoer) throw uitkomst;

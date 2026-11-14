@@ -5,6 +5,7 @@ import { actorVanInwoner } from './actor-van-inwoner.js';
 import type { PortaalLezer } from './eigen-zaak-inzien.js';
 import { OngeldigeInvoer } from './melding-herverdelen.js';
 import type { Inwoner } from './melding-indienen.js';
+import { auditInNieuweTransactie, metAuditBijBezet } from './melding-bezet.js';
 import { MeldingNietGevonden } from './melding-inzien.js';
 import type { GegevenReactie, Verslagtransacties } from './verslagopslag.js';
 
@@ -43,38 +44,50 @@ export class VerslagReageren {
       inwoner.rollen.includes('inwoner') && toetsDoel(inwoner.rollen, DOEL).toegestaan && rollen.includes('cliënt');
     const wie = actorVanInwoner(inwoner, persoon);
 
-    const uitkomst = await this.transacties.binnen(gemeente, async (opslag): Promise<Uitkomst> => {
-      // ADR-0033: eerst de lock op de melding, dan de laatste versie.
-      await opslag.vergrendelMelding(melding);
-      const verslag = await opslag.verslagVan(melding);
-      const laatste = verslag === undefined ? undefined : (await opslag.versies(verslag)).at(-1);
-      const weiger = async (weigering: Error): Promise<Uitkomst> => {
-        await opslag.schrijfAudit({
-          ...wie,
-          handeling: 'reageren geweigerd',
-          objecttype: verslag === undefined ? 'melding' : 'verslag',
-          objectId: verslag ?? melding,
-          doel: DOEL,
-        });
-        return { weigering };
-      };
-      if (!isCliënt || persoon === undefined || verslag === undefined || laatste === undefined) {
-        return weiger(new MeldingNietGevonden());
-      }
-      const toets = toetsReactie(invoer);
-      if (!toets.geldig) return weiger(new OngeldigeInvoer(toets.fout));
-
-      const reactie: GegevenReactie = { ...toets.reactie, tijdstip };
-      await opslag.voegReactieToe(verslag, laatste.versie, persoon, reactie);
-      await opslag.schrijfAudit({
-        ...wie,
-        handeling: 'reageren',
-        objecttype: 'verslag',
-        objectId: verslag,
-        doel: DOEL,
-      });
-      return { gereageerd: { melding, verslag, versie: laatste.versie, reactie } };
+    // ADR-0033, aanvulling 2026-11-14: bij een lock_timeout een auditregel in een nieuwe transactie.
+    const bezet = auditInNieuweTransactie(this.transacties, gemeente, {
+      ...wie,
+      handeling: 'reageren bezet',
+      objecttype: 'melding',
+      objectId: melding,
+      doel: DOEL,
     });
+    const uitkomst = await metAuditBijBezet(
+      () =>
+        this.transacties.binnen(gemeente, async (opslag): Promise<Uitkomst> => {
+          // ADR-0033: eerst de lock op de melding, dan de laatste versie.
+          await opslag.vergrendelMelding(melding);
+          const verslag = await opslag.verslagVan(melding);
+          const laatste = verslag === undefined ? undefined : (await opslag.versies(verslag)).at(-1);
+          const weiger = async (weigering: Error): Promise<Uitkomst> => {
+            await opslag.schrijfAudit({
+              ...wie,
+              handeling: 'reageren geweigerd',
+              objecttype: verslag === undefined ? 'melding' : 'verslag',
+              objectId: verslag ?? melding,
+              doel: DOEL,
+            });
+            return { weigering };
+          };
+          if (!isCliënt || persoon === undefined || verslag === undefined || laatste === undefined) {
+            return weiger(new MeldingNietGevonden());
+          }
+          const toets = toetsReactie(invoer);
+          if (!toets.geldig) return weiger(new OngeldigeInvoer(toets.fout));
+
+          const reactie: GegevenReactie = { ...toets.reactie, tijdstip };
+          await opslag.voegReactieToe(verslag, laatste.versie, persoon, reactie);
+          await opslag.schrijfAudit({
+            ...wie,
+            handeling: 'reageren',
+            objecttype: 'verslag',
+            objectId: verslag,
+            doel: DOEL,
+          });
+          return { gereageerd: { melding, verslag, versie: laatste.versie, reactie } };
+        }),
+      bezet,
+    );
 
     if ('gereageerd' in uitkomst) return uitkomst.gereageerd;
     throw uitkomst.weigering;

@@ -1,5 +1,5 @@
 import { fireEvent, render, screen, within } from '@testing-library/react';
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { beforeEach, describe, expect, it } from 'vitest';
 import { App } from './App';
 import { gebruikNepBff, ok } from './test/nep-bff';
 import {
@@ -33,10 +33,10 @@ describe('werkvoorraad (ingelogd als consulent)', () => {
     expect(m3.getByText('nieuw')).toBeDefined();
   });
 
-  it('noemt de gemeente en de peildatum', async () => {
+  it('noemt de peildatum (de gemeente staat in de kop)', async () => {
     render(<App />);
 
-    expect(await screen.findByText(/Ingelogd bij Vlietdorp, peildatum 16 november 2026/)).toBeDefined();
+    expect(await screen.findByText('Peildatum 16 november 2026.')).toBeDefined();
   });
 
   it('alleen een nieuwe melding heeft de knop oppakken', async () => {
@@ -123,20 +123,6 @@ describe('werkvoorraad (ingelogd als consulent)', () => {
     render(<App />);
 
     expect((await screen.findByRole('alert')).textContent).toContain('De werkvoorraad kon niet worden opgehaald');
-  });
-
-  it('uitloggen: POST met de CSRF-header en dan naar de uitlog-URL', async () => {
-    bff.routes['POST /auth/uitloggen'] = () => ({
-      status: 200,
-      lichaam: { uitlogUrl: 'http://127.0.0.1:8080/realms/vlietdorp/logout' },
-    });
-    const naar = vi.fn();
-    render(<App navigeer={naar} />);
-
-    fireEvent.click(await screen.findByRole('button', { name: 'Uitloggen' }));
-
-    await vi.waitFor(() => expect(naar).toHaveBeenCalledWith('http://127.0.0.1:8080/realms/vlietdorp/logout'));
-    expect(bff.verzoeken.find((v) => v.pad === '/auth/uitloggen')?.headers.get('x-werkplek')).toBe('1');
   });
 });
 

@@ -1,0 +1,59 @@
+import type { ReactNode } from 'react';
+import './tabel.css';
+
+// Een tabel met een bijschrift en kolomkoppen (ADR-0007: NL Design System heeft nog geen kandidaat voor een
+// tabel). Het bijschrift is de toegankelijke naam van de tabel; elke kolom heeft een kopcel met `scope="col"`.
+// Alle cellen zijn gewone cellen (`td`), ook de eerste.
+
+export interface Kolom {
+  kop: string;
+  /** De kop alleen voor schermlezers, zoals bij een kolom met knoppen. */
+  verborgen?: boolean;
+}
+
+export interface Rij {
+  /** Uniek binnen de tabel, zoals het ID van wat de rij toont. */
+  sleutel: string;
+  /** Eén cel per kolom, in dezelfde volgorde. */
+  cellen: readonly ReactNode[];
+}
+
+export interface TabelProps {
+  bijschrift: string;
+  /** Het bijschrift alleen voor schermlezers, als een kop erboven al zegt wat de tabel is. */
+  bijschriftVerborgen?: boolean;
+  kolommen: readonly Kolom[];
+  rijen: readonly Rij[];
+}
+
+export function Tabel({ bijschrift, bijschriftVerborgen = false, kolommen, rijen }: TabelProps) {
+  return (
+    <table className="uitvoeringsplatform-tabel">
+      {bijschriftVerborgen ? (
+        <caption className="uitvoeringsplatform-tabel__bijschrift--verborgen">
+          <span className="uitvoeringsplatform-verborgen">{bijschrift}</span>
+        </caption>
+      ) : (
+        <caption>{bijschrift}</caption>
+      )}
+      <thead>
+        <tr>
+          {kolommen.map((kolom) => (
+            <th key={kolom.kop} scope="col">
+              {kolom.verborgen ? <span className="uitvoeringsplatform-verborgen">{kolom.kop}</span> : kolom.kop}
+            </th>
+          ))}
+        </tr>
+      </thead>
+      <tbody>
+        {rijen.map((rij) => (
+          <tr key={rij.sleutel}>
+            {kolommen.map((kolom, i) => (
+              <td key={kolom.kop}>{rij.cellen[i]}</td>
+            ))}
+          </tr>
+        ))}
+      </tbody>
+    </table>
+  );
+}

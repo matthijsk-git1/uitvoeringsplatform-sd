@@ -286,9 +286,7 @@ describe('documenten: gelijktijdig tegen postgres (ADR-0033)', () => {
     );
 
     expect(uitkomst.status).toBe('fulfilled');
-    expect(await auditVan(id('PLAN-1'))).toEqual([
-      { actor: persoon, handeling: 'toevoegen', objecttype: 'document' },
-    ]);
+    expect(await auditVan(id('PLAN-1'))).toEqual([{ actor: persoon, handeling: 'toevoegen', objecttype: 'document' }]);
   });
 
   it('persoonlijk plan: de cliënt verdwijnt onder de lock; het plan wacht en krijgt daarna 404 met een auditregel', async () => {

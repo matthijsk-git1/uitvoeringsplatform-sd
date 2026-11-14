@@ -61,11 +61,19 @@ is een nieuw bestand in `tests/schermenboek/<app>/`; een nieuwe toestand een reg
 
 ![Zaak, Niet gevonden of niet aan jou toegewezen](werkplek/zaak--niet-gevonden.png)
 
-### Teamleider
+### Teamleider en zonder rol
 
 #### Ingelogd als teamleider, zonder rol consulent
 
-![Teamleider, Ingelogd als teamleider, zonder rol consulent](werkplek/teamleider--nog-geen-scherm.png)
+![Teamleider en zonder rol, Ingelogd als teamleider, zonder rol consulent](werkplek/teamleider--nog-geen-scherm.png)
+
+#### Een teamleider opent een melding: de API geeft 404
+
+![Teamleider en zonder rol, Een teamleider opent een melding: de API geeft 404](werkplek/teamleider--zaak-niet-gevonden.png)
+
+#### Ingelogd zonder rol voor de werkplek
+
+![Teamleider en zonder rol, Ingelogd zonder rol voor de werkplek](werkplek/teamleider--zonder-rol.png)
 
 ### Onbekend adres
 

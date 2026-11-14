@@ -10,7 +10,9 @@ import { weergavenaam } from './opmaak';
 // is één regel hieronder.
 
 const LINKS: readonly { tekst: string; pad: string; rol: string }[] = [
-  { tekst: 'Werkvoorraad', pad: '/', rol: 'consulent' },
+  { tekst: 'Mijn werkvoorraad', pad: '/', rol: 'consulent' },
+  { tekst: 'Teamwerkvoorraad', pad: '/team', rol: 'teamleider' },
+  { tekst: 'Contactmoment vastleggen', pad: '/contactmoment', rol: 'consulent' },
 ];
 
 export function Kop({
@@ -20,7 +22,7 @@ export function Kop({
   onUitloggen,
 }: {
   ik: Ik;
-  /** Het pad dat nu open is, voor de link die bij dit scherm hoort. */
+  /** Het pad van het scherm dat nu open is, voor de link die erbij hoort (`kop` in de schermtabel van `App.tsx`). */
   pad: string;
   peildatum: string | undefined;
   onUitloggen: () => void;

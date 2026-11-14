@@ -24,7 +24,16 @@ type Stand =
   { soort: 'laden' } | { soort: 'gevonden'; melding: Melding } | { soort: 'niet gevonden' } | { soort: 'fout' };
 
 /** De API beslist of je de melding mag zien; niet toegewezen is hetzelfde als niet gevonden. */
-export function ZaakScherm({ id, peildatum }: { id: string; peildatum: string | undefined }) {
+export function ZaakScherm({
+  id,
+  peildatum,
+  terugNaar = 'de werkvoorraad',
+}: {
+  id: string;
+  peildatum: string | undefined;
+  /** Wat op het startscherm staat, waar de link terug heen gaat (`App.tsx`). */
+  terugNaar?: string;
+}) {
   const [stand, zetStand] = useState<Stand>({ soort: 'laden' });
   const [bericht, zetBericht] = useState('');
   const [bezig, zetBezig] = useState(false);
@@ -52,7 +61,7 @@ export function ZaakScherm({ id, peildatum }: { id: string; peildatum: string | 
   return (
     <>
       <Paragraph>
-        <Link href={metPeildatum('/', peildatum)}>Terug naar de werkvoorraad</Link>
+        <Link href={metPeildatum('/', peildatum)}>{`Terug naar ${terugNaar}`}</Link>
       </Paragraph>
       <Heading level={1}>Melding {id}</Heading>
       <div role="status">{bericht && <Mededeling soort="info">{bericht}</Mededeling>}</div>
@@ -68,6 +77,17 @@ export function ZaakScherm({ id, peildatum }: { id: string; peildatum: string | 
         </Mededeling>
       )}
       {stand.soort === 'gevonden' && <Zaak melding={stand.melding} bezig={bezig} onOppakken={() => void oppakken()} />}
+      {/* Het verslag (W4): een eigen scherm met een eigen raadpleging; de zaak vraagt het niet op. */}
+      {stand.soort === 'gevonden' && (
+        <Kaart titel="Verslag">
+          <Paragraph>
+            <Link href={metPeildatum(`/meldingen/${encodeURIComponent(id)}/verslag`, peildatum)}>
+              Verslag van het onderzoek
+            </Link>
+          </Paragraph>
+        </Kaart>
+      )}
+      {stand.soort === 'gevonden' && <NaarDeDocumenten id={id} peildatum={peildatum} />}
     </>
   );
 }
@@ -123,5 +143,21 @@ function Zaak({ melding: m, bezig, onOppakken }: { melding: Melding; bezig: bool
         )}
       </Kaart>
     </>
+  );
+}
+
+/**
+ * De documenten (W5) op een eigen scherm: de lijst schrijft een auditregel per document, dus de zaak vraagt haar
+ * niet op (plan-werkplek-documenten.md).
+ */
+function NaarDeDocumenten({ id, peildatum }: { id: string; peildatum: string | undefined }) {
+  return (
+    <Kaart titel="Documenten">
+      <Paragraph>
+        <Link href={metPeildatum(`/meldingen/${encodeURIComponent(id)}/documenten`, peildatum)}>
+          Naar de documenten bij melding {id}
+        </Link>
+      </Paragraph>
+    </Kaart>
   );
 }

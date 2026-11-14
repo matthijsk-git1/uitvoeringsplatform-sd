@@ -1,0 +1,129 @@
+import { z } from 'zod';
+import { CSRF, json } from './basis';
+
+// Het verslag van het onderzoek (W4; R-012, ADR-0028): het concept lezen en opslaan. Delen met de inwoner en de
+// correcties komen later (plan-werkplek-zaak-en-verslag.md, stap 3 en 4); het schema kent het hele antwoord al.
+// [A] De schema's blijven in de werkplek; gedeelde schema's in packages/ zijn stap 5.3 van het herstelplan.
+
+const letterSchema = z.enum(['a', 'b', 'c', 'd', 'e', 'f', 'g']);
+
+/** Een onderwerp zoals de API het geeft: de letter, de wettekst als uitleg en de stand (afgeleid in de API). */
+const onderwerpSchema = z.object({
+  letter: letterSchema,
+  wettekst: z.string(),
+  stand: z.enum(['ingevuld', 'niet van toepassing', 'leeg']),
+  inhoud: z.string().nullable(),
+  nietVanToepassingReden: z.string().nullable(),
+  herkomst: z.string().nullable(),
+});
+
+/** De laatste reactie van de cliënt op een versie (R-015). */
+const reactieSchema = z.object({
+  verslag: z.enum(['klopt', 'klopt niet']),
+  oplossing: z.enum(['eens', 'niet eens', 'niet opgegeven']),
+  aanvraag: z.enum(['wil aanvragen', 'ziet af', 'niet opgegeven']),
+  tijdstip: z.string(),
+});
+
+/** Een correctieverzoek bij een versie, met de afhandeling (R-017). */
+const correctieverzoekSchema = z.object({
+  id: z.string(),
+  tekst: z.string(),
+  ingediendOp: z.string(),
+  status: z.enum(['open', 'verwerkt', 'niet overgenomen']),
+  uitleg: z.string().nullable(),
+  nieuweVersie: z.number().int().nullable(),
+});
+
+/** Een verstrekte versie (R-014); de laatste is `verstrekt`, eerdere zijn `vervangen`. */
+const versieSchema = z.object({
+  versie: z.number().int(),
+  verstrektOp: z.string(),
+  /** Het interne ID van de persoon aan wie is verstrekt: de cliënt. Het scherm toont het niet. */
+  verstrektAan: z.string(),
+  reactie: reactieSchema.nullable(),
+  correctieverzoeken: z.array(correctieverzoekSchema),
+  status: z.enum(['verstrekt', 'vervangen']),
+});
+
+/**
+ * Het verslag voor de consulent (`GET` en `PUT /api/meldingen/:id/verslag`, `ConceptVoorDeConsulent` in de API):
+ * altijd de zeven onderwerpen in de volgorde van de wet, ook als er nog geen verslag is.
+ */
+export const verslagSchema = z.object({
+  melding: z.string(),
+  /** null als er nog geen verslag is. */
+  verslag: z.string().nullable(),
+  status: z.enum(['concept', 'verstrekt']),
+  /** ISO-tijdstip van de laatste keer opslaan, of null. */
+  bijgewerkt: z.string().nullable(),
+  onderwerpen: z.array(onderwerpSchema),
+  versies: z.array(versieSchema),
+});
+
+export type Verslag = z.infer<typeof verslagSchema>;
+export type Onderwerp = Verslag['onderwerpen'][number];
+export type Letter = Onderwerp['letter'];
+
+/** Een onderwerp zoals het scherm het opslaat; de API toetst het (R-012). */
+export interface OnderwerpInvoer {
+  letter: Letter;
+  inhoud: string;
+  nietVanToepassing?: { reden: string };
+  herkomst: string;
+}
+
+/** Het verslag; undefined als de melding niet bestaat of niet aan jou is toegewezen (404, ADR-0020). */
+export async function haalVerslag(id: string): Promise<Verslag | undefined> {
+  const antwoord = await fetch(`/api/meldingen/${encodeURIComponent(id)}/verslag`);
+  if (antwoord.status === 404) return undefined;
+  return json(antwoord, verslagSchema);
+}
+
+export type Opslaan =
+  | { uitkomst: 'opgeslagen'; verslag: Verslag }
+  | { uitkomst: 'niet gevonden' }
+  /** 422: de API noemt in `message` wat er niet klopt, zoals `onderwerp a: reden ontbreekt`. */
+  | { uitkomst: 'ongeldig'; reden: string | undefined }
+  /** 503 met Retry-After: de melding is even bezet (ADR-0033, aanvulling 2026-11-14). */
+  | { uitkomst: 'bezet' }
+  /** 401 van de BFF: de sessie is verlopen; opnieuw inloggen helpt, opnieuw proberen niet. */
+  | { uitkomst: 'sessie verlopen' }
+  /** 400: de API nam de vorm niet aan, zoals een tekst boven de grens van het verzoek (Zod in de controller). */
+  | { uitkomst: 'niet aangenomen' }
+  /** 413: het verzoek is groter dan de BFF of de API aanneemt. */
+  | { uitkomst: 'te groot' }
+  | { uitkomst: 'fout' };
+
+const weigeringSchema = z.object({ message: z.string() });
+
+/**
+ * Slaat het hele concept op: wat niet meegaat, wordt leeg (`PUT` vervangt). Eén auditregel per keer (R-012).
+ * Geeft de uitkomst, nooit een uitzondering: de invoer blijft op het scherm staan.
+ */
+export async function slaConceptOp(id: string, onderwerpen: readonly OnderwerpInvoer[]): Promise<Opslaan> {
+  let antwoord: Response;
+  try {
+    antwoord = await fetch(`/api/meldingen/${encodeURIComponent(id)}/verslag`, {
+      method: 'PUT',
+      headers: { ...CSRF, 'content-type': 'application/json' },
+      body: JSON.stringify({ onderwerpen }),
+    });
+  } catch {
+    return { uitkomst: 'fout' };
+  }
+  if (antwoord.status === 404) return { uitkomst: 'niet gevonden' };
+  if (antwoord.status === 503) return { uitkomst: 'bezet' };
+  if (antwoord.status === 401) return { uitkomst: 'sessie verlopen' };
+  if (antwoord.status === 400) return { uitkomst: 'niet aangenomen' };
+  if (antwoord.status === 413) return { uitkomst: 'te groot' };
+  if (antwoord.status === 422) {
+    const lichaam = weigeringSchema.safeParse(await antwoord.json().catch(() => undefined));
+    return { uitkomst: 'ongeldig', reden: lichaam.success ? lichaam.data.message : undefined };
+  }
+  try {
+    return { uitkomst: 'opgeslagen', verslag: await json(antwoord, verslagSchema) };
+  } catch {
+    return { uitkomst: 'fout' };
+  }
+}

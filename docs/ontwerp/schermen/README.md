@@ -66,11 +66,75 @@ in de cloudomgeving; een volledige run hoort daar ook, anders wisselt een scherm
 
 ![Zaak, Niet gevonden of niet aan jou toegewezen](werkplek/zaak--niet-gevonden.png)
 
+### Documenten
+
+#### Een offerte, een vrijgegeven medisch advies en het persoonlijk plan van de inwoner
+
+![Documenten, Een offerte, een vrijgegeven medisch advies en het persoonlijk plan van de inwoner](werkplek/documenten--drie-documenten.png)
+
+#### Nog geen documenten, met het formulier
+
+![Documenten, Nog geen documenten, met het formulier](werkplek/documenten--leeg.png)
+
+#### Vrijgeven aan de inwoner: eerst een bevestiging, omdat het niet terug kan
+
+![Documenten, Vrijgeven aan de inwoner: eerst een bevestiging, omdat het niet terug kan](werkplek/documenten--vrijgeven-bevestigen.png)
+
+#### Na het vrijgeven ziet de inwoner de offerte
+
+![Documenten, Na het vrijgeven ziet de inwoner de offerte](werkplek/documenten--vrijgegeven.png)
+
+#### Na het toevoegen van een foto: in de lijst, nog niet zichtbaar voor de inwoner
+
+![Documenten, Na het toevoegen van een foto: in de lijst, nog niet zichtbaar voor de inwoner](werkplek/documenten--toegevoegd.png)
+
+#### Toevoegen zonder iets in te vullen: per veld wat er ontbreekt
+
+![Documenten, Toevoegen zonder iets in te vullen: per veld wat er ontbreekt](werkplek/documenten--formulier-onvolledig.png)
+
+#### De API herkent het bestand niet als PDF, JPEG of PNG
+
+![Documenten, De API herkent het bestand niet als PDF, JPEG of PNG](werkplek/documenten--geweigerd-type.png)
+
+#### Niet gevonden of niet aan jou toegewezen
+
+![Documenten, Niet gevonden of niet aan jou toegewezen](werkplek/documenten--niet-gevonden.png)
+
+### Verslag
+
+#### Nog geen verslag: de zeven lege onderwerpen met de wettekst
+
+![Verslag, Nog geen verslag: de zeven lege onderwerpen met de wettekst](werkplek/verslag--nog-geen-verslag.png)
+
+#### Een concept: ingevuld, niet van toepassing met een reden, en leeg
+
+![Verslag, Een concept: ingevuld, niet van toepassing met een reden, en leeg](werkplek/verslag--concept.png)
+
+#### Na het opslaan, met een bevestiging
+
+![Verslag, Na het opslaan, met een bevestiging](werkplek/verslag--opgeslagen.png)
+
+#### Niet van toepassing zonder reden: de API weigert, de invoer blijft staan
+
+![Verslag, Niet van toepassing zonder reden: de API weigert, de invoer blijft staan](werkplek/verslag--niet-opgeslagen.png)
+
+#### Even bezet (503, ADR-0033): opnieuw proberen
+
+![Verslag, Even bezet (503, ADR-0033): opnieuw proberen](werkplek/verslag--even-bezet.png)
+
+#### De sessie is verlopen (401): de invoer blijft staan, opnieuw inloggen in een nieuw tabblad
+
+![Verslag, De sessie is verlopen (401): de invoer blijft staan, opnieuw inloggen in een nieuw tabblad](werkplek/verslag--sessie-verlopen.png)
+
+#### Al gedeeld met de inwoner: te lezen, op slot
+
+![Verslag, Al gedeeld met de inwoner: te lezen, op slot](werkplek/verslag--gedeeld.png)
+
+#### Niet gevonden of niet aan jou toegewezen
+
+![Verslag, Niet gevonden of niet aan jou toegewezen](werkplek/verslag--niet-gevonden.png)
+
 ### Teamleider en zonder rol
-
-#### Ingelogd als teamleider, zonder rol consulent
-
-![Teamleider en zonder rol, Ingelogd als teamleider, zonder rol consulent](werkplek/teamleider--nog-geen-scherm.png)
 
 #### Een teamleider opent een melding: de API geeft 404
 
@@ -80,11 +144,67 @@ in de cloudomgeving; een volledige run hoort daar ook, anders wisselt een scherm
 
 ![Teamleider en zonder rol, Ingelogd zonder rol voor de werkplek](werkplek/teamleider--zonder-rol.png)
 
+#### Een consulent opent de teamwerkvoorraad: een zin, geen verzoek naar de API
+
+![Teamleider en zonder rol, Een consulent opent de teamwerkvoorraad: een zin, geen verzoek naar de API](werkplek/teamleider--consulent-op-teamwerkvoorraad.png)
+
+### Teamwerkvoorraad
+
+#### Startscherm van een teamleider: vier meldingen van twee teams, twee toegewezen en twee niet
+
+![Teamwerkvoorraad, Startscherm van een teamleider: vier meldingen van twee teams, twee toegewezen en twee niet](werkplek/teamwerkvoorraad--vol.png)
+
+#### Geen meldingen bij jouw teams, of geen team (T6)
+
+![Teamwerkvoorraad, Geen meldingen bij jouw teams, of geen team (T6)](werkplek/teamwerkvoorraad--leeg.png)
+
+#### De API is niet bereikbaar
+
+![Teamwerkvoorraad, De API is niet bereikbaar](werkplek/teamwerkvoorraad--fout.png)
+
+#### Consulent en teamleider op de teamwerkvoorraad: beide lijsten in de kop
+
+![Teamwerkvoorraad, Consulent en teamleider op de teamwerkvoorraad: beide lijsten in de kop](werkplek/teamwerkvoorraad--beide-rollen.png)
+
+#### Consulent en teamleider op het startscherm: de eigen werkvoorraad
+
+![Teamwerkvoorraad, Consulent en teamleider op het startscherm: de eigen werkvoorraad](werkplek/teamwerkvoorraad--beide-rollen-startscherm.png)
+
 ### Onbekend adres
 
 #### Pagina niet gevonden, met de kop
 
 ![Onbekend adres, Pagina niet gevonden, met de kop](werkplek/onbekend-adres--pagina-niet-gevonden.png)
+
+### Contactmoment
+
+#### Het lege formulier, met de uitleg en de doelbalk
+
+![Contactmoment, Het lege formulier, met de uitleg en de doelbalk](werkplek/contactmoment--leeg.png)
+
+#### Vastleggen zonder kanaal: een fout bij het kanaal, geen verzoek
+
+![Contactmoment, Vastleggen zonder kanaal: een fout bij het kanaal, geen verzoek](werkplek/contactmoment--zonder-kanaal.png)
+
+#### Anoniem vastgelegd: geen knop, met de uitleg dat de inwoner zelf meldt
+
+![Contactmoment, Anoniem vastgelegd: geen knop, met de uitleg dat de inwoner zelf meldt](werkplek/contactmoment--anoniem-vastgelegd.png)
+
+#### Vastgelegd bij een inwoner die de gemeente kent: niet wie, met de knop registreren als melding
+
+![Contactmoment, Vastgelegd bij een inwoner die de gemeente kent: niet wie, met de knop registreren als melding](werkplek/contactmoment--aan-inwoner-vastgelegd.png)
+
+#### Een BSN dat de gemeente niet kent: de vaste zin, het veld leeg, het kanaal blijft
+
+![Contactmoment, Een BSN dat de gemeente niet kent: de vaste zin, het veld leeg, het kanaal blijft](werkplek/contactmoment--bsn-geweigerd.png)
+
+#### Geregistreerd als melding: nummer, meldingsdatum en dat de melding wordt verdeeld
+
+![Contactmoment, Geregistreerd als melding: nummer, meldingsdatum en dat de melding wordt verdeeld](werkplek/contactmoment--geregistreerd.png)
+
+#### Registreren als melding, maar het contactmoment is al een melding: geen knop meer
+
+![Contactmoment, Registreren als melding, maar het contactmoment is al een melding: geen knop meer](werkplek/contactmoment--al-een-melding.png)
 
 ## Portaal
 

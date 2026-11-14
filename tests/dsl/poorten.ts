@@ -38,6 +38,7 @@ export interface Taak {
 /** Het verslag zoals de cliënt het in het portaal leest (R-014). */
 export interface VerslagVoorDeInwoner {
   readonly versie: number;
+  /** ISO-tijdstip, of alleen de dag (JJJJ-MM-DD) als het portaal alleen de dag toont; de DSL vergelijkt de dag. */
   readonly verstrektOp: string;
   /** De letters van de onderwerpen die ingevuld zijn, of niet van toepassing met een reden. */
   readonly ingevuld: readonly string[];

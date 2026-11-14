@@ -161,7 +161,7 @@ Optie A, met de regels hieronder. [P]
   Dat accepteert ADR-0030 al. [P]
 - Negatief: wie lang op een lock wacht, wacht ook op de verbinding uit de pool. Een lock wordt alleen kort
   vastgehouden, want er staat geen trage stap onder. [A]
-- Een `lock_timeout`: zie de aanvulling van 2026-11-14 hieronder (voorstel).
+- Een `lock_timeout`: zie de aanvulling van 2026-11-14 hieronder (besloten).
 - **Bouw**, in kleine PR's, elk met de tests hierboven:
   1. het verslag: verstrekken, verwerken, niet overnemen, bijwerken, en de routes van de inwoner;
   2. de documenten: toevoegen (uploaden vóór de transactie) en vrijgeven;
@@ -173,7 +173,7 @@ Optie A, met de regels hieronder. [P]
 
 ## Aanvulling (2026-11-14): een `lock_timeout` van 5 seconden
 
-- Status: voorstel; de eigenaar vroeg op 2026-11-14 om dit uit te werken. Bouw pas na akkoord.
+- Status: besloten (Matthijs, 2026-11-14).
 
 ### Aanleiding
 

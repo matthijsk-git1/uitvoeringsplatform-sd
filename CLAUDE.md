@@ -317,3 +317,7 @@ zijn, gaan er elk kwartaal weer uit.)
   dreigingsmodel `verslag.md` VS8; geborgd in `tests/veiligheid/terug-na-uitloggen.ts`).
 - Lijn Markdown-tabellen niet uit en draai geen Prettier op `.md` (het staat in `.prettierignore`): een opnieuw
   uitgelijnde tabel laat elke andere PR op hetzelfde bestand botsen (ADR-0019, aanvulling 2026-11-13).
+- Een unieke sleutel houdt de gegevens juist, maar geeft bij twee verzoeken tegelijk een 500 zonder auditregel.
+  Een schrijvende use case op een melding neemt eerst de lock (`vergrendelMelding`) en toetst daarna; test
+  gelijktijdigheid met twee echte transacties en `pg_blocking_pids`, niet met `pg_sleep` (LES-0015, ADR-0033;
+  geborgd in de `*-gelijktijdig`-tests en de geheugenopslag, die schrijven zonder lock weigert).

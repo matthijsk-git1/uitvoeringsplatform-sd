@@ -1,0 +1,118 @@
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import { drieOvergedragen } from '../voorbeelden/overdragen';
+import { draagOver, overgedragenSchema } from './overdragen';
+
+// Het antwoord van overdragen noemt alleen ID's: het team, de nieuwe consulent en de overgedragen meldingen
+// (`Overgedragen` in apps/api/src/wmo-melding/application/werk-overdragen.ts; dreigingsmodel `verdelen.md`, I1). Het
+// schema is `strict`: komt er in de API een veld bij, dan weigert de werkplek het antwoord in plaats van het stil weg
+// te laten, en zegt het scherm dat het niet zeker is.
+
+describe('het schema van overdragen', () => {
+  it('precies team, consulent en meldingen', () => {
+    expect(overgedragenSchema.parse(drieOvergedragen)).toEqual(drieOvergedragen);
+  });
+
+  it.each([
+    ['een veld erbij', { ...drieOvergedragen, van: 'C-15' }],
+    ['zonder meldingen', { team: 'noord', consulent: 'C-20' }],
+    ['een melding die geen tekst is', { ...drieOvergedragen, meldingen: [1] }],
+  ])('%s: geweigerd', (_, antwoord) => {
+    expect(overgedragenSchema.safeParse(antwoord).success).toBe(false);
+  });
+});
+
+describe('de aanroep', () => {
+  afterEach(() => {
+    vi.unstubAllGlobals();
+  });
+
+  /** Zet een fetch neer die dit antwoord geeft, en geeft de verzoeken terug. */
+  function antwoord(maak: () => Response | Promise<Response>) {
+    const verzoeken: { pad: string; init: RequestInit | undefined }[] = [];
+    vi.stubGlobal('fetch', async (pad: string, init?: RequestInit) => {
+      verzoeken.push({ pad, init });
+      return maak();
+    });
+    return verzoeken;
+  }
+
+  const invoer = { van: 'C-15', naar: 'C-20', reden: 'afwezig', toelichting: '' };
+
+  it('POST naar het team in het pad, met de CSRF-header en alleen wat is ingevuld', async () => {
+    const verzoeken = antwoord(() => Response.json(drieOvergedragen));
+
+    expect(await draagOver('team/noord', invoer)).toEqual({ soort: 'overgedragen', overgedragen: drieOvergedragen });
+    expect(verzoeken).toHaveLength(1);
+    expect(verzoeken[0]?.pad).toBe('/api/teams/team%2Fnoord/overdragen');
+    expect(verzoeken[0]?.init?.method).toBe('POST');
+    expect(new Headers(verzoeken[0]?.init?.headers).get('X-Werkplek')).toBe('1');
+    expect(JSON.parse(String(verzoeken[0]?.init?.body))).toEqual({ van: 'C-15', naar: 'C-20', reden: 'afwezig' });
+  });
+
+  it('een leeg veld gaat niet mee: de API zegt wat er ontbreekt', async () => {
+    const verzoeken = antwoord(() => Response.json(drieOvergedragen));
+
+    await draagOver('noord', { van: '', naar: '', reden: '', toelichting: '   ' });
+    expect(JSON.parse(String(verzoeken[0]?.init?.body))).toEqual({});
+  });
+
+  it('422: de fout zonder voorvoegsel', async () => {
+    antwoord(() =>
+      Response.json(
+        { message: 'Ongeldige invoer: vorige consulent ontbreekt', error: 'Unprocessable Entity', statusCode: 422 },
+        { status: 422 },
+      ),
+    );
+
+    expect(await draagOver('noord', invoer)).toEqual({ soort: 'ongeldig', fout: 'vorige consulent ontbreekt' });
+  });
+
+  it('422 zonder leesbaar lichaam: een lege fout', async () => {
+    antwoord(() => new Response('kapot', { status: 422 }));
+
+    expect(await draagOver('noord', invoer)).toEqual({ soort: 'ongeldig', fout: '' });
+  });
+
+  it.each([
+    [403, { soort: 'geen teamleider' }],
+    [404, { soort: 'niet gevonden' }],
+    [400, { soort: 'vormfout' }],
+    [401, { soort: 'sessie verlopen' }],
+    [502, { soort: 'onzeker' }],
+    [504, { soort: 'onzeker' }],
+  ])('%i', async (status, verwacht) => {
+    antwoord(() => new Response(null, { status }));
+
+    expect(await draagOver('noord', invoer)).toEqual(verwacht);
+  });
+
+  it('503: bezet, met Retry-After', async () => {
+    antwoord(() => new Response(null, { status: 503, headers: { 'Retry-After': '2' } }));
+
+    expect(await draagOver('noord', invoer)).toEqual({ soort: 'bezet', opnieuwNa: 2 });
+  });
+
+  it('503 zonder Retry-After: bezet, zonder tijd', async () => {
+    antwoord(() => new Response(null, { status: 503 }));
+
+    expect(await draagOver('noord', invoer)).toEqual({ soort: 'bezet', opnieuwNa: null });
+  });
+
+  it('geen antwoord: niet zeker', async () => {
+    antwoord(() => Promise.reject(new TypeError('Failed to fetch')));
+
+    expect(await draagOver('noord', invoer)).toEqual({ soort: 'onzeker' });
+  });
+
+  it('200 met een antwoord dat niet past: niet zeker, want de API kan het gedaan hebben', async () => {
+    antwoord(() => Response.json({ ...drieOvergedragen, van: 'C-15' }));
+
+    expect(await draagOver('noord', invoer)).toEqual({ soort: 'onzeker' });
+  });
+
+  it('een andere fout (500): gooit', async () => {
+    antwoord(() => new Response(null, { status: 500 }));
+
+    await expect(draagOver('noord', invoer)).rejects.toThrow('BFF antwoordde 500');
+  });
+});

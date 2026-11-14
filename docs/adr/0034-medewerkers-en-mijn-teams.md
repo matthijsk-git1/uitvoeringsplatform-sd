@@ -1,9 +1,10 @@
 # ADR-0034: Medewerkers met een weergavenaam, en de eigen teams met hun consulenten
 
-- Status: voorgesteld
+- Status: besloten
 - Datum: 2026-11-14
 - Beslisser: Matthijs (richting gekozen op 2026-11-14: beslispunten A tot en met E in
-  `docs/ontwerp/plan-werkplek-herverdelen-en-overdragen.md`, PR #231)
+  `docs/ontwerp/plan-werkplek-herverdelen-en-overdragen.md`, PR #231; de ADR besloten op 2026-11-14, akkoord in de
+  sessie met Claude Code)
 
 ## Context
 

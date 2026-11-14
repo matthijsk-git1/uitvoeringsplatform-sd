@@ -1,9 +1,9 @@
 import type { Page } from 'playwright';
-import type { UitkomstInzien, UitkomstOppakken } from '../../../dsl/poorten.ts';
-import { uniekId } from '../../context.ts';
+import type { Taak, UitkomstInzien, UitkomstOppakken } from '../../../dsl/poorten.ts';
+import { apiId, uniekId } from '../../context.ts';
 import { type IngelogdePagina, werkplek } from './browser.ts';
 
-// Het scherm van één melding (`/meldingen/:id`): bekijken, oppakken en de status.
+// Het scherm van één melding (`/meldingen/:id`): bekijken, oppakken, de status en de taken.
 
 export async function bekijkMelding(ingelogd: IngelogdePagina, melding: string): Promise<UitkomstInzien> {
   const pagina = await openMelding(ingelogd, melding);
@@ -30,10 +30,56 @@ export async function statusVan(ingelogd: IngelogdePagina, melding: string): Pro
   return (await status.innerText()).trim();
 }
 
+/** De soort van een taak zoals de zaak hem noemt, terug naar de waarde van de API (ADR-0029). */
+const SOORT: Readonly<Record<string, string>> = { Overdracht: 'overdracht', Correctieverzoek: 'correctieverzoek' };
+
+/**
+ * De taken bij de melding, van de kaart Taken op de zaak (V4): per rij de soort, de status en van wie. "Van jou" is
+ * `vanMij`; de zaak vergelijkt daarvoor de eigenaar met het ID uit `/api/ik` en toont het ID zelf niet. Het ID van een
+ * correctieverzoek staat in de link van de taak naar het verzoek op het verslag. Een melding uit de specificatie
+ * ("M-1") of een melding uit het portaal (bij haar ID van de API), zoals in de API-driver.
+ */
+export async function takenBij(ingelogd: IngelogdePagina, melding: string): Promise<readonly Taak[]> {
+  const pagina = await openMelding(ingelogd, melding, apiId(melding));
+  if (await pagina.getByRole('alert').first().isVisible()) {
+    throw new Error(`De zaak is niet te openen: ${await pagina.getByRole('alert').first().innerText()}`);
+  }
+  const kaart = pagina.getByRole('region', { name: 'Taken' });
+  const tabel = kaart.getByRole('table');
+  const geen = kaart.getByText('Er zijn geen taken bij deze melding.');
+  await tabel.or(geen).first().waitFor();
+  if (await geen.isVisible()) return [];
+
+  const taken: Taak[] = [];
+  for (const rij of await tabel.getByRole('row').all()) {
+    const cellen = rij.getByRole('cell');
+    if ((await cellen.count()) === 0) continue; // de rij met de kolomkoppen
+    const [taak, status, van] = (await cellen.allInnerTexts()).map((t) => t.trim());
+    const soort = SOORT[taak ?? ''];
+    if (!soort) throw new Error(`Een onbekende soort taak op de zaak: ${taak}`);
+    if (status !== 'open' && status !== 'afgehandeld') throw new Error(`Een onbekende status van een taak: ${status}`);
+    if (van === 'onbekend') throw new Error('De zaak weet niet van wie de taak is: /api/ik lukte niet');
+    const link = cellen.first().getByRole('link');
+    const href = (await link.count()) === 1 ? await link.getAttribute('href') : null;
+    const anker = /#correctieverzoek-([^#]+)$/.exec(href ?? '')?.[1];
+    taken.push({
+      soort,
+      correctieverzoek: anker === undefined ? null : decodeURIComponent(anker),
+      status,
+      vanMij: van === 'van jou',
+    });
+  }
+  return taken;
+}
+
 /** Opent /meldingen/:id en wacht tot de melding of de weigering er staat. */
-export async function openMelding(ingelogd: IngelogdePagina, melding: string): Promise<Page> {
+export async function openMelding(
+  ingelogd: IngelogdePagina,
+  melding: string,
+  id: string = uniekId(melding),
+): Promise<Page> {
   const pagina = await ingelogd();
-  await pagina.goto(werkplek(`/meldingen/${encodeURIComponent(uniekId(melding))}`));
+  await pagina.goto(werkplek(`/meldingen/${encodeURIComponent(id)}`));
   await pagina
     .getByRole('term')
     .filter({ hasText: /^Status$/ })

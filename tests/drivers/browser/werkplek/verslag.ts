@@ -1,15 +1,11 @@
-import type { Page } from 'playwright';
-import type { UitkomstVerstrekken } from '../../../dsl/poorten.ts';
+import type { Locator, Page } from 'playwright';
+import type { UitkomstAfhandelen, UitkomstVerstrekken } from '../../../dsl/poorten.ts';
 import { legIdVast } from '../../context.ts';
 import { type Handeling, type IngelogdePagina, werkplek } from './browser.ts';
 
-// Het verslag (R-012, R-014, R-017), op `/meldingen/:id/verslag`. Het concept invullen en opslaan (stap 2) en delen
-// met de inwoner (stap 3, plan-werkplek-zaak-en-verslag.md) kunnen via het scherm; de scenario's over een correctie
-// staan nog in ALLEEN_VIA_DE_API (tests/scenarios.ts) tot stap 4. Komt de browserrun bij een handeling die nog geen
-// scherm heeft, dan faalt hij hardop. De handelingen hebben al de signatuur van de DSL; het scherm vult ze hier in,
-// zonder de klasse te wijzigen.
-
-const NOG_NIET_OP_HET_SCHERM = 'Het verslagscherm van de werkplek kan dit nog niet (ALLEEN_VIA_DE_API; stap 4)';
+// Het verslag (R-012, R-014, R-017), op `/meldingen/:id/verslag`: het concept invullen en opslaan (stap 2), delen met
+// de inwoner (stap 3) en een correctieverzoek afhandelen (stap 4, plan-werkplek-zaak-en-verslag.md). De taken bij de
+// melding leest de driver van de zaak (`melding.ts`).
 
 const LETTERS = ['a', 'b', 'c', 'd', 'e', 'f', 'g'] as const;
 
@@ -112,14 +108,78 @@ async function weigering(pagina: Page, melding: ReturnType<Page['getByRole']>): 
   throw new Error(`Delen is niet gelukt: ${tekst}`);
 }
 
-export const verwerkCorrectie: Handeling<'verwerkCorrectie'> = () => {
-  throw new Error(NOG_NIET_OP_HET_SCHERM);
+// Een correctieverzoek afhandelen (R-017; stap 4). Het scherm zet elk verzoek in een eigen blok met als ID het anker
+// waar de taak op de zaak naar linkt (`/meldingen/:id/verslag#correctieverzoek-<id>`). Dat anker is het adres van het
+// verzoek, geen test-id: het ID van een verzoek staat nergens als tekst op het scherm, en de driver heeft het uit
+// `vraagCorrectie`. Binnen het blok zoekt de driver op rol en naam. Hij laadt het verslag zonder anker: met alleen een
+// ander anker laadt de browser de pagina niet opnieuw.
+
+/** Dezelfde aanpassing als de API-driver: onderwerp a, aangepast na de correctie. */
+const AANGEPAST = 'Synthetisch: de uitkomst van het onderzoek voor onderwerp a, aangepast na de correctie.';
+
+/** Het blok van het verzoek op het verslagscherm; undefined als het er niet staat. */
+async function verzoekOp(pagina: Page, correctie: string) {
+  const blok = pagina.locator(`section[id="correctieverzoek-${correctie.replaceAll('"', '\\"')}"]`);
+  return (await blok.count()) === 1 ? blok : undefined;
+}
+
+/**
+ * Verwerkt het verzoek: onderwerp a aangepast, dan "Verwerken in een nieuwe versie" en de bevestiging. Staat het verzoek
+ * er niet, of is het al afgehandeld (geen knop meer), dan `geweigerd` ([P] in het plan, scenario 8); de 409 van de API
+ * toetst de API-run.
+ */
+export const verwerkCorrectie: Handeling<'verwerkCorrectie'> = async (ingelogd, melding, correctie) => {
+  const pagina = await openVerslag(ingelogd, melding);
+  if (pagina === 'geweigerd') return 'geweigerd';
+  const verzoek = await verzoekOp(pagina, correctie);
+  const knop = verzoek?.getByRole('button', { name: 'Verwerken in een nieuwe versie' });
+  if (!verzoek || !knop || !(await knop.isVisible())) return 'geweigerd';
+
+  await pagina
+    .getByRole('region', { name: 'Onderwerp a' })
+    .getByRole('textbox', { name: 'Inhoud onderwerp a' })
+    .fill(AANGEPAST);
+  await knop.click();
+  await verzoek.getByRole('button', { name: 'Ja, verwerken' }).click();
+  return afgehandeld(pagina, verzoek);
 };
 
-export const neemCorrectieNietOver: Handeling<'neemCorrectieNietOver'> = () => {
-  throw new Error(NOG_NIET_OP_HET_SCHERM);
+/** Neemt het verzoek niet over, met de uitleg; geen knop meer is `geweigerd`, zoals bij verwerken. */
+export const neemCorrectieNietOver: Handeling<'neemCorrectieNietOver'> = async (
+  ingelogd,
+  melding,
+  correctie,
+  uitleg,
+) => {
+  const pagina = await openVerslag(ingelogd, melding);
+  if (pagina === 'geweigerd') return 'geweigerd';
+  const verzoek = await verzoekOp(pagina, correctie);
+  const knop = verzoek?.getByRole('button', { name: 'Niet overnemen', exact: true });
+  if (!verzoek || !knop || !(await knop.isVisible())) return 'geweigerd';
+
+  await knop.click();
+  await verzoek.getByRole('textbox', { name: 'Uitleg aan de inwoner' }).fill(uitleg);
+  await verzoek.getByRole('button', { name: 'Niet overnemen, met deze uitleg' }).click();
+  return afgehandeld(pagina, verzoek);
 };
 
-export const takenBij: Handeling<'takenBij'> = () => {
-  throw new Error(NOG_NIET_OP_HET_SCHERM);
-};
+/**
+ * Wat het scherm na het afhandelen zegt. Gelukt staat in het live-gebied; al afgehandeld (409) ook, en dat is een
+ * weigering, zoals bij de API-driver. Niet gevonden, een invoerfout en een te groot verzoek (404, 422, 400, 413) zijn
+ * een weigering in een alert, of bij de uitleg een fout aan het veld. Al het andere (even bezet, een verlopen sessie,
+ * geen duidelijk antwoord, een serverfout) laat de driver hardop falen.
+ */
+async function afgehandeld(pagina: Page, verzoek: Locator): Promise<UitkomstAfhandelen> {
+  const status = pagina.getByRole('status');
+  const gelukt = status.getByText(/^Het correctieverzoek is (verwerkt|niet overgenomen);?/);
+  const alAfgehandeld = status.getByText(/^Dit correctieverzoek was al afgehandeld/);
+  const alert = pagina.getByRole('alert');
+  const uitlegFout = verzoek.getByText(/^Schrijf een uitleg voor de inwoner/);
+  await gelukt.or(alAfgehandeld).or(alert).or(uitlegFout).first().waitFor();
+  if (await gelukt.isVisible()) return 'afgehandeld';
+  if ((await alAfgehandeld.isVisible()) || (await uitlegFout.isVisible())) return 'geweigerd';
+  // De tekst is van het scherm en noemt geen inhoud van het verslag of het verzoek.
+  const tekst = await alert.first().innerText();
+  if (/^Het correctieverzoek is niet (verwerkt|afgehandeld):/.test(tekst)) return 'geweigerd';
+  throw new Error(`Een correctie afhandelen is niet gelukt: ${tekst}`);
+}

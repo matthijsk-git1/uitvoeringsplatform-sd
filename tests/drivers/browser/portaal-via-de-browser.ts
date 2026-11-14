@@ -19,8 +19,11 @@ import { nieuweContext, stuurInlogInHetPortaal } from './werk-via-de-browser.ts'
 /** Een synthetische hulpvraag (testen.md); wat erin staat, doet er voor de scenario's niet toe. */
 const HULPVRAAG = 'Synthetisch: hulp bij het huishouden na een operatie.';
 
-const CORRECTIE_ALLEEN_VIA_DE_API =
-  'Een correctie vragen en de afhandeling lezen draaien nog alleen via de API (ALLEEN_VIA_DE_API; stap 4)';
+/**
+ * De status van een correctieverzoek, zoals het portaal hem begint ("niet overgenomen, met uitleg"); de langste eerst,
+ * zodat "niet overgenomen" niet als iets anders telt.
+ */
+const STATUSSEN: readonly Correctie['status'][] = ['niet overgenomen', 'verwerkt', 'open'];
 
 /** De letters van de zeven onderwerpen (R-012), in de volgorde van de wet. */
 const LETTERS = ['a', 'b', 'c', 'd', 'e', 'f', 'g'] as const;
@@ -165,14 +168,57 @@ export class GebruikHetPortaalViaDeBrowser extends GebruikHetPortaal {
     };
   }
 
-  // Een correctie vragen en de afhandeling lezen (R-017): de scenario's erover hebben de werkplek nodig voor het
-  // afhandelen, en dat kan pas met stap 4. Ze staan nog in ALLEEN_VIA_DE_API.
-  vraagCorrectie(): Promise<string> {
-    throw new Error(CORRECTIE_ALLEEN_VIA_DE_API);
+  /**
+   * Vraagt een correctie op het verslag (R-017), in het blok "Klopt er iets niet?". Het ID van het nieuwe verzoek staat
+   * niet als tekst op het scherm: de driver leest het uit de link die erbij komt, naast de links die er al stonden. Zo
+   * rekent hij niet op "het enige" verzoek (LES-0011).
+   */
+  async vraagCorrectie(melding: string, tekst: string): Promise<string> {
+    const pagina = await this.#inwonerPagina();
+    await pagina.goto(this.#url(`/meldingen/${encodeURIComponent(melding)}/verslag`));
+    await pagina.getByRole('heading', { level: 1, name: 'Verslag van het onderzoek' }).waitFor();
+    const blok = pagina.getByRole('region', { name: 'Klopt er iets niet?' });
+    const links = blok.getByRole('link', { name: /^Uw correctieverzoek van / });
+    const eerder = new Set(await Promise.all((await links.all()).map((l) => l.getAttribute('href'))));
+
+    await blok.getByRole('textbox', { name: 'Wat moet er anders in het verslag?' }).fill(tekst);
+    await blok.getByRole('button', { name: 'Correctie vragen' }).click();
+    const verstuurd = blok.getByRole('status').filter({ hasText: 'Uw correctieverzoek is verstuurd.' });
+    const fout = blok.getByRole('alert');
+    await verstuurd.or(fout).first().waitFor();
+    if (await fout.first().isVisible())
+      throw new Error(`Correctie vragen lukte niet: ${await fout.first().innerText()}`);
+
+    const nieuw = (await Promise.all((await links.all()).map((l) => l.getAttribute('href')))).filter(
+      (href) => !eerder.has(href),
+    );
+    const correctie = /\/correcties\/([^/?#]+)$/.exec(nieuw[0] ?? '')?.[1];
+    if (nieuw.length !== 1 || !correctie) throw new Error('Na het vragen staat er geen nieuwe link naar het verzoek');
+    return decodeURIComponent(correctie);
   }
 
-  correctie(): Promise<Correctie> {
-    throw new Error(CORRECTIE_ALLEEN_VIA_DE_API);
+  /**
+   * Hoe het verzoek is afgehandeld (R-017; GC-061), van het scherm van het verzoek: de status, en bij niet overgenomen
+   * de uitleg van de consulent.
+   */
+  async correctie(melding: string, correctie: string): Promise<Correctie> {
+    const pagina = await this.#inwonerPagina();
+    await pagina.goto(
+      this.#url(`/meldingen/${encodeURIComponent(melding)}/correcties/${encodeURIComponent(correctie)}`),
+    );
+    const getoond = pagina.getByRole('heading', { level: 1, name: 'Uw correctieverzoek' });
+    const nietGevonden = pagina.getByRole('heading', { level: 1, name: 'Correctieverzoek niet gevonden' });
+    const fout = pagina.getByRole('alert').filter({ hasText: 'Het correctieverzoek kon niet worden opgehaald' });
+    await getoond.or(nietGevonden).or(fout).first().waitFor();
+    if (!(await getoond.isVisible())) throw new Error(`${this.#inwoner} kan het correctieverzoek niet bekijken`);
+
+    const statustekst = (await waardeBij(pagina, 'Status').innerText()).trim();
+    const status = STATUSSEN.find((s) => statustekst.startsWith(s));
+    if (!status) throw new Error(`Een onbekende status van het correctieverzoek: ${statustekst}`);
+    const uitleg = pagina
+      .getByRole('heading', { level: 2, name: 'Uitleg van de consulent' })
+      .locator('xpath=following-sibling::p[1]');
+    return { status, uitleg: (await uitleg.count()) === 1 ? (await uitleg.innerText()).trim() : null };
   }
 
   /**

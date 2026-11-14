@@ -1,4 +1,4 @@
-import type { Melding } from './bff/melding';
+import type { Werkvoorraadregel } from './bff/werkvoorraad';
 
 // Kalenderdatums (JJJJ-MM-DD) zonder tijdzone tonen: in UTC opmaken, anders verschuift een
 // datum in een andere tijdzone een dag.
@@ -14,7 +14,7 @@ export function datum(kalenderdatum: string): string {
 }
 
 /** De termijnstatus in woorden (R-002), met de resterende dagen erbij. */
-export function termijn(melding: Melding): string {
+export function termijn(melding: Werkvoorraadregel): string {
   const { termijnstatus, resterendeDagen } = melding;
   if (termijnstatus === null || resterendeDagen === null) return 'onbekend';
   if (termijnstatus === 'vandaag') return 'vandaag';

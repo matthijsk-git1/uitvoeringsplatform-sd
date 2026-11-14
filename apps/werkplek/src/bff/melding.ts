@@ -1,19 +1,15 @@
-import { z } from 'zod';
+import type { z } from 'zod';
 import { metPeildatum } from '../adres';
 import { CSRF, json } from './basis';
+import { werkvoorraadregelSchema } from './werkvoorraad';
 
-// Eén melding: ophalen en oppakken. Een regel van de werkvoorraad heeft dezelfde vorm.
+// Eén melding: ophalen en oppakken.
 
-const termijnstatusSchema = z.enum(['ruim', 'let op', 'vandaag', 'verstreken']);
-export const meldingSchema = z.object({
-  id: z.string(),
-  meldingsdatum: z.string(),
-  status: z.enum(['nieuw', 'in behandeling', 'afgerond']),
-  einddatum: z.string().nullable(),
-  termijnstatus: termijnstatusSchema.nullable(),
-  resterendeDagen: z.number().int().nullable(),
-  uitleg: z.string(),
-});
+/**
+ * Eén melding (`GET /api/meldingen/:id`). Nu nog dezelfde velden als een regel van de werkvoorraad; wat de
+ * melding meer heeft, komt hier bij, zonder dat de werkvoorraad verandert.
+ */
+export const meldingSchema = werkvoorraadregelSchema.extend({});
 
 export type Melding = z.infer<typeof meldingSchema>;
 

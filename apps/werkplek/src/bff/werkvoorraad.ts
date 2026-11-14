@@ -1,12 +1,25 @@
 import { z } from 'zod';
 import { metPeildatum } from '../adres';
 import { json } from './basis';
-import { meldingSchema } from './melding';
 
-// De werkvoorraad van de consulent: de meldingen die aan jou zijn toegewezen.
+// De werkvoorraad van de consulent: de meldingen die aan jou zijn toegewezen, elk als regel met de termijn.
 
-export const werkvoorraadSchema = z.object({ peildatum: z.string(), meldingen: z.array(meldingSchema) });
+const termijnstatusSchema = z.enum(['ruim', 'let op', 'vandaag', 'verstreken']);
 
+/** Eén regel van de werkvoorraad. Het schema van één melding (`./melding.ts`) breidt dit uit. */
+export const werkvoorraadregelSchema = z.object({
+  id: z.string(),
+  meldingsdatum: z.string(),
+  status: z.enum(['nieuw', 'in behandeling', 'afgerond']),
+  einddatum: z.string().nullable(),
+  termijnstatus: termijnstatusSchema.nullable(),
+  resterendeDagen: z.number().int().nullable(),
+  uitleg: z.string(),
+});
+
+export const werkvoorraadSchema = z.object({ peildatum: z.string(), meldingen: z.array(werkvoorraadregelSchema) });
+
+export type Werkvoorraadregel = z.infer<typeof werkvoorraadregelSchema>;
 export type Werkvoorraad = z.infer<typeof werkvoorraadSchema>;
 
 export async function haalWerkvoorraad(peildatum?: string): Promise<Werkvoorraad> {

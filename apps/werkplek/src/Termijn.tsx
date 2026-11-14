@@ -1,9 +1,9 @@
 import { DataBadge } from '@nl-design-system-candidate/data-badge-react/css';
-import type { Melding } from './bff/melding';
+import type { Werkvoorraadregel } from './bff/werkvoorraad';
 import { termijn } from './opmaak';
 
 /** Termijnstatus (R-002) als badge, met de uitleg van R-001 eronder. */
-export function Termijn({ melding: m }: { melding: Melding }) {
+export function Termijn({ melding: m }: { melding: Werkvoorraadregel }) {
   return (
     <>
       {/* Geen badge als de termijn onbekend is; de kleur is extra, de tekst zegt het ook (WCAG 1.4.1). */}

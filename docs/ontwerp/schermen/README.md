@@ -7,7 +7,8 @@ is een nieuw bestand in `tests/schermenboek/<app>/`; een nieuwe toestand een reg
 
 Een pull request legt alleen de eigen schermen vast, met `pnpm schermenboek <app>/<scherm>`: het lettertype
 verschilt per machine, en een volledige run maakt dan elke afbeelding opnieuw. Alle schermen alleen als de kop
-of een gedeelde bouwsteen verandert.
+of een gedeelde bouwsteen verandert. De afbeeldingen hier komen van Linux met de Chromium van Playwright, zoals
+in de cloudomgeving; een volledige run hoort daar ook, anders wisselt een scherm bij elke PR van lettertype.
 
 ## Werkplek
 

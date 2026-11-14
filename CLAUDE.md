@@ -163,7 +163,9 @@ TypeScript strict; geen `any` zonder reden in een commentaar.
   database, Keycloak of Docker; niet in de pipeline en geen vergelijking op pixels. `SCHERMENBOEK_CHROMIUM=<pad>`
   voor een andere Chromium dan die van Playwright. Met `pnpm schermenboek <app>/<scherm> ...` (of `<app>`) alleen
   die schermen; de rest blijft staan. Het lettertype verschilt per machine: een PR legt alleen de eigen schermen
-  vast, alle schermen alleen als de kop of een gedeelde bouwsteen verandert. Vraagt Node 22.15 of nieuwer
+  vast, alle schermen alleen als de kop of een gedeelde bouwsteen verandert, en dan op Linux met de Chromium van
+  Playwright (zoals in de cloudomgeving), waar de afbeeldingen in de repo vandaan komen. Vraagt Node 22.15 of nieuwer
+  (de ingang `tests/schermenboek/start.mjs` toetst dat en laadt de TypeScript zelf)
 - `tests/scenarios.ts`: elk scenario uit `tests/specificaties/` staat erin, uitgevoerd of
   uitgesteld met reden; `pnpm controle` bewaakt dat. `ALLEEN_VIA_DE_API` noemt uitgevoerde
   scenario's die de browserrun overslaat, elk met reden (ADR-0006)

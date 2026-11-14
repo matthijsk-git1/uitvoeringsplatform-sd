@@ -3,7 +3,7 @@
 - Context: wmo-melding (verslag, documenten, contactmoment)
 - Categorie: audit
 - Herhaling van: nee
-- Status: voorstel
+- Status: goedgekeurd
 
 ## Wat ging er mis
 

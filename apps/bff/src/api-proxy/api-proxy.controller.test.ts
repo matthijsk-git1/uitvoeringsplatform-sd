@@ -224,6 +224,25 @@ describe('/api/* naar de API (ADR-0018)', () => {
     expect(await conflict.json()).toEqual({ message: 'afgerond' });
   });
 
+  it('een 422 komt met de body ongewijzigd terug, ook met reden en leeg (ADR-0028, aanvulling 2026-11-14)', async () => {
+    const weigering = {
+      message: 'Ongeldige invoer: onderwerp d, g leeg',
+      error: 'Unprocessable Entity',
+      statusCode: 422,
+      reden: 'leeg onderwerp',
+      leeg: ['d', 'g'],
+    };
+    const { vraag, sessie } = await opzet(() => ({ status: 422, lichaam: weigering }));
+
+    const antwoord = await vraag('/api/meldingen/M-1/verslag/verstrekken', {
+      method: 'POST',
+      headers: { cookie: sessie, 'x-werkplek': '1' },
+    });
+
+    expect(antwoord.status).toBe(422);
+    expect(await antwoord.json()).toEqual(weigering);
+  });
+
   it('geeft geen Set-Cookie of andere headers van de API door, alleen het content-type', async () => {
     const { vraag, sessie } = await opzet(() => ({
       status: 200,

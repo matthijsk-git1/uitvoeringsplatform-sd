@@ -9,6 +9,7 @@ import { EigenVerslagInzien } from './eigen-verslag-inzien.js';
 import { GeheugenVerslagopslag } from './geheugen-verslagopslag.testhulp.js';
 import { OngeldigeInvoer } from './melding-herverdelen.js';
 import { MeldingInzien, MeldingNietGevonden } from './melding-inzien.js';
+import { NietVerstrekt } from './niet-verstrekt.js';
 import { ConceptInzien } from './verslag-opstellen.js';
 import { VerslagVerstrekken } from './verslag-verstrekken.js';
 
@@ -134,6 +135,9 @@ describe('verstrekken, de termijn en het verslag in het portaal (golden cases D1
     expect(weigering).toBeInstanceOf(OngeldigeInvoer);
     expect(String(statusVoorWeigering(weigering))).toBe('422');
     expect((weigering as OngeldigeInvoer).fout).toBe('onderwerp d leeg');
+    // Besluit 1 (2026-11-14): de reden en de lege letters als veld, naast de zin (ADR-0028, aanvulling).
+    expect(weigering).toBeInstanceOf(NietVerstrekt);
+    expect((weigering as NietVerstrekt).weigering).toEqual({ reden: 'leeg onderwerp', leeg: ['d'] });
     for (const iets of ['V-1', 'P-1', 'M-1', 'Synthetisch']) expect(String(weigering)).not.toContain(iets);
     expect(opslag.versies.get('V-1')).toBeUndefined();
     expect(regels(opslag)).toEqual([
@@ -271,6 +275,7 @@ describe('verstrekken: randgevallen (R-014, ADR-0028)', () => {
 
     expect(statusVoorWeigering(weigering)).toBe(422);
     expect((weigering as OngeldigeInvoer).fout).toBe('verstrekken per post is nog niet mogelijk');
+    expect((weigering as NietVerstrekt).weigering).toEqual({ reden: 'geen instemming' });
     expect(opslag.versies.size).toBe(0);
     expect(regels(opslag).map((r) => r.handeling)).toEqual(['verstrekken geweigerd']);
   });
@@ -279,16 +284,24 @@ describe('verstrekken: randgevallen (R-014, ADR-0028)', () => {
     const { opslag, verstrekken } = opzet();
     await verstrekken.verstrekken(C15, 'M-1');
 
-    expect(statusVoorWeigering(await fout(verstrekken.verstrekken(C15, 'M-1')))).toBe(409);
+    const nogEens = await fout(verstrekken.verstrekken(C15, 'M-1'));
+    expect(statusVoorWeigering(nogEens)).toBe(409);
+    expect(nogEens).not.toBeInstanceOf(NietVerstrekt);
     expect(opslag.versies.get('V-1')).toHaveLength(1);
   });
 
   it('zonder toewijzing 404; zonder verslag 422; eerst de toegang', async () => {
     const { opslag, verstrekken } = opzet();
     const C20 = { id: 'C-20', gemeente: vlietdorp, rollen: ['consulent'] };
-    expect(statusVoorWeigering(await fout(verstrekken.verstrekken(C20, 'M-1')))).toBe(404);
+    const zonderToegang = await fout(verstrekken.verstrekken(C20, 'M-1'));
+    expect(statusVoorWeigering(zonderToegang)).toBe(404);
+    // Een weigering van toegang krijgt geen reden: die zou verraden wat er achter de 404 zit.
+    expect(zonderToegang).not.toBeInstanceOf(NietVerstrekt);
     opslag.verslagen.clear();
-    expect(statusVoorWeigering(await fout(verstrekken.verstrekken(C15, 'M-1')))).toBe(422);
+    const zonderVerslag = await fout(verstrekken.verstrekken(C15, 'M-1'));
+    expect(statusVoorWeigering(zonderVerslag)).toBe(422);
+    expect((zonderVerslag as NietVerstrekt).weigering).toEqual({ reden: 'geen verslag' });
+    expect(String(zonderVerslag)).toContain('er is nog geen verslag');
     expect(regels(opslag).map((r) => [r.handeling, r.objecttype])).toEqual([
       ['verstrekken geweigerd', 'melding'],
       ['verstrekken geweigerd', 'melding'],

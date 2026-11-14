@@ -71,7 +71,8 @@ export class VerslagController {
 
   /**
    * Verstrekken aan de cliënt in het portaal (R-014): 404 zonder toegang; 422 zonder verslag, met een
-   * leeg onderwerp of zonder instemming met het portaal; 409 als het al verstrekt is.
+   * leeg onderwerp of zonder instemming met het portaal; 409 als het al verstrekt is. De 422 noemt naast
+   * `message` de `reden` en bij een leeg onderwerp de lege letters in `leeg` (ADR-0028, aanvulling 2026-11-14).
    */
   @Post('meldingen/:id/verslag/verstrekken')
   @HttpCode(200)
@@ -88,7 +89,8 @@ export class VerslagController {
   /**
    * Een correctieverzoek verwerken (R-017, GC-059): de onderwerpen worden een nieuwe versie, verstrekt aan
    * de cliënt. 404 zonder toegang of bij een onbekend verzoek; 409 als het al is afgehandeld; 422 bij een
-   * onvolledig verslag, zonder wijziging of zonder instemming met het portaal.
+   * onvolledig verslag, zonder wijziging of zonder instemming met het portaal, met `reden` en zo nodig `leeg`
+   * zoals bij verstrekken.
    */
   @Post('meldingen/:id/verslag/correcties/:correctie/verwerken')
   @HttpCode(200)

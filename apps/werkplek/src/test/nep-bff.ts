@@ -8,7 +8,8 @@ import { consulent } from '../voorbeelden/ik';
 // de werkplek ziet nooit een token. De antwoorden komen uit `src/voorbeelden/`, dezelfde gegevens die het
 // schermenboek gebruikt.
 
-export type Route = (init?: RequestInit) => { status: number; lichaam?: unknown };
+/** Een antwoord, met zo nodig headers erbij (zoals `Retry-After` bij 503). */
+export type Route = (init?: RequestInit) => { status: number; lichaam?: unknown; headers?: Record<string, string> };
 
 export interface Verzoek {
   methode: string;
@@ -58,10 +59,10 @@ export function gebruikNepBff(): NepBff {
       bff.verzoeken.push({ methode, pad, headers: new Headers(init?.headers) });
       const route = bff.routes[`${methode} ${pad.split('?')[0]}`];
       if (!route) return new Response(null, { status: 404 });
-      const { status, lichaam } = route(init);
+      const { status, lichaam, headers } = route(init);
       return new Response(lichaam === undefined ? null : JSON.stringify(lichaam), {
         status,
-        headers: { 'content-type': 'application/json' },
+        headers: { 'content-type': 'application/json', ...headers },
       });
     });
     window.history.replaceState({}, '', '/');

@@ -1,0 +1,50 @@
+/* De documenten (DocumentenScherm.tsx): een keuze uit een paar rondjes en een kort tekstveld, naast het veld uit
+   het design system (veld.css), dat alleen een tekstvak opmaakt. Kandidaat voor een bouwsteen in
+   packages/design-system/ zodra een tweede scherm het nodig heeft. */
+.uitvoeringsplatform-keuzes {
+  border: 0;
+  padding: 0;
+  margin: 0 0 1.5rem;
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+}
+
+.uitvoeringsplatform-keuzes legend {
+  font-weight: 700;
+  padding: 0;
+  margin-block-end: 0.5rem;
+}
+
+.uitvoeringsplatform-keuzes label {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  min-block-size: 1.5rem;
+}
+
+.uitvoeringsplatform-keuzes input[type='radio'] {
+  inline-size: 1.25rem;
+  block-size: 1.25rem;
+  margin: 0;
+}
+
+.uitvoeringsplatform-documenten__tekst {
+  font: inherit;
+  color: inherit;
+  padding: 0.5rem;
+  border: 2px solid var(--uitvoeringsplatform-color-rand-sterk);
+  border-radius: 4px;
+  inline-size: 100%;
+  box-sizing: border-box;
+}
+
+.uitvoeringsplatform-documenten__tekst[aria-invalid='true'] {
+  border-color: var(--uitvoeringsplatform-color-fout);
+}
+
+.uitvoeringsplatform-documenten__knoppen {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.75rem;
+}

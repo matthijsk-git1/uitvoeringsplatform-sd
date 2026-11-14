@@ -1,0 +1,95 @@
+# Plan: de documenten (W5) in de werkplek
+
+- Datum: 2026-11-14
+- **Status: voorstel.** Hoort bij `plan-van-aanpak-werkplek-acht-schermen.md` (spoor D).
+- Onderzochte commit: `c4eb32d` (`main`)
+
+## Wat er al ligt
+
+Alles [F], nagelezen in `documenten.controller.ts`, `documenten-consulent.ts`, `domain/document.ts` en
+`docs/dreigingsmodel/documenten.md`.
+
+| Route | Geeft | Weigert | Audit |
+| --- | --- | --- | --- |
+| `POST /meldingen/:id/documenten` | het document zonder inhoud. Body: `soort`, `herkomst`, `onderwerp` en `inhoud` als base64 | 404, 413, 422 | één regel per toevoeging, ook bij 404 en 422 |
+| `GET /meldingen/:id/documenten` | per document `id`, `soort`, `herkomst`, `onderwerp`, `mediatype`, `grootte`, `toegevoegdOp`, `zichtbaarVoorDeInwoner` (`ja` of `nee`) | 404 | één regel per document in de lijst |
+| `GET /meldingen/:id/documenten/:doc` | de inhoud, altijd als bijlage, met `nosniff`, `CSP: sandbox` en `no-store` (DOC5) | 404 | één regel |
+| `POST /meldingen/:id/documenten/:doc/vrijgeven` | het document, nu zichtbaar voor de inwoner | 404, 409 (al vrijgegeven) | één regel |
+
+- **De grenzen:** PDF, JPEG of PNG, herkend aan de eerste bytes, hoogstens 5 MB; het onderwerp hoogstens 200
+  tekens. Soorten: medisch advies, offerte, persoonlijk plan, overig. Herkomst: inwoner, consulent, externe
+  partij.
+- **De grote body:** de BFF van de werkplek laat op precies deze route 7 MB toe, na sessie en CSRF (DOC4).
+- **Vrijgeven kan niet terug:** er is geen route om een vrijgave in te trekken, en geen om een document te
+  verwijderen (Object Lock, DOC2).
+- **Het portaal** toont de inwoner de vrijgegeven documenten op de eigen melding en haalt ze op als bijlage.
+  Het persoonlijk plan van de inwoner (R-020) komt bij de consulent in dezelfde lijst.
+- **De tests:** er is geen specificatie voor stap 6 en de DSL (`tests/dsl/poorten.ts`) kent geen handeling
+  met documenten. De routes zijn getoetst in de integratietests van de API.
+
+## Wat we bouwen
+
+**Het scherm, op `/meldingen/:id/documenten`,** met een link vanaf de zaak (W2) en terug. Een eigen scherm: de
+lijst schrijft een auditregel per document, dus de zaak vraagt haar niet op.
+
+- **De lijst:** per document het onderwerp, de soort, de herkomst, de dag van toevoegen, het type en de grootte,
+  en of de inwoner het ziet. Leeg: "Er zijn nog geen documenten bij deze melding."
+- **Openen:** het onderwerp is een link naar de inhoud. De browser slaat het bestand op; het scherm toont het
+  nooit zelf (DOC5).
+- **Toevoegen:** een formulier met het bestand, de soort, de herkomst en het onderwerp. De werkplek leest het
+  bestand en stuurt het als base64. Te groot of een ander type: het scherm zegt het vooraf, maar de API beslist
+  (413, 422) en het scherm toont dan welke eis niet gehaald is.
+- **Vrijgeven aan de inwoner:** een knop per document dat de inwoner nog niet ziet, met een bevestiging in het
+  scherm, omdat het niet terug kan [P]. Bevestigen is één aanroep. Na 409 zegt het scherm dat het al is
+  vrijgegeven en laadt het de lijst opnieuw.
+- **Doelbalk:** "Doel: onderzoek", met de zin dat elk getoond document in de audittrail komt.
+- **Geen toegang:** hetzelfde "niet gevonden" als bij de zaak.
+- **Naam op het scherm [P]:** het veld `onderwerp` heet op het scherm "Omschrijving van het document". Het
+  verslagscherm noemt de zeven wettelijke onderwerpen al "Onderwerp a" tot en met "g"; hetzelfde woord voor iets
+  anders verwart.
+
+De lijsten met soorten en herkomsten staan als keuzes in het formulier [A]; de API toetst ze. Er is geen route
+die ze geeft.
+
+## Wat erbuiten blijft
+
+| Op de lo-fi (W5) | Waarom nu niet |
+| --- | --- |
+| Werkaantekeningen | GC-069 wacht op een toets (opdracht van 2026-11-14) |
+| De kolom "Bewaren" | Geen veld in de API; de [Q] over de selectielijst staat open |
+| "Bij onderwerp" (koppeling aan een onderwerp van het verslag) | Het document heeft geen koppeling met de zeven onderwerpen |
+| Het verslag als document in de lijst | Het verslag is geen document in de API; het heeft een eigen scherm |
+| Een document in de pagina bekijken | Altijd als bijlage (DOC5) |
+| Intrekken of verwijderen | Geen route |
+| "Taken" in de kop | Geen route (W7) |
+
+## De specificatie voor stap 6
+
+Het concept komt in `docs/ontwerp/concept-specificaties/documenten.feature`, in dezelfde PR als het scherm
+(D1). Elk scenario noemt de regel (R-018, R-020) en de golden case waarop het rust; ontbreekt die, dan staat
+het erbij als [Q]. Voorstel voor de scenario's:
+
+1. De consulent voegt een document toe; de inwoner ziet het pas na het vrijgeven
+2. Na het vrijgeven haalt de inwoner het document op
+3. Alleen de cliënt ziet een vrijgegeven document
+4. Een document wordt maar één keer vrijgegeven
+5. Een bestand dat geen PDF, JPEG of PNG is, wordt geweigerd
+6. Een andere consulent ziet de documenten bij een melding van een collega niet
+7. Elk document dat de consulent in de lijst ziet, staat in de audittrail
+8. Het persoonlijk plan van de inwoner staat bij de documenten van de consulent
+
+Matthijs keurt het goed en verplaatst het naar `tests/specificaties/`. Daarna D2: de handelingen in de DSL, de
+API-driver, de browserdrivers van werkplek en portaal, de stappen en `tests/scenarios.ts`.
+
+## Stappen
+
+| Stap | Wat | Afgerond als |
+| --- | --- | --- |
+| D1 | Het scherm met lijst, openen, toevoegen en vrijgeven; de concept-specificatie; `documenten.md` nagelopen op het scherm (de [A]'s, LES-0008) | Componenttests met de nep-BFF in elke toestand, axe onder de CSP, de afbeeldingen in het schermenboek |
+| D2 | Na de goedkeuring: DSL, drivers en stappen | De scenario's groen via de API en via de browser; wat niet via de browser kan, in `ALLEEN_VIA_DE_API` met een reden |
+
+## Open punten
+
+- [P] De bevestiging bij vrijgeven, en "Omschrijving" als naam voor `onderwerp` (hierboven).
+- [Q] Scenario 8 raakt het portaal (R-020): als de portaal-driver het persoonlijk plan niet kan indienen zonder
+  veel nieuw werk, blijft het via de API, met een reden.

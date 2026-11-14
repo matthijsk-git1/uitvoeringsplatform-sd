@@ -1,10 +1,29 @@
 # Plan van aanpak: de werkplek van twee naar acht schermen
 
-- Datum: 2026-11-14
+- Datum: 2026-11-14; tweede versie op dezelfde dag (zie "Wat er veranderd is")
 - **Status: voorstel.** Wacht op het akkoord van Matthijs. Daarna bouwt Claude Code door zonder per spoor
   opnieuw te vragen, behalve bij het plan voor T2 en T3 en bij alles wat volgens `CLAUDE.md` een ADR raakt.
 - Uitgangspunt: `main` op `c4eb32d`
-- Hoort bij: `plan-werkplek-zaak-en-verslag.md` (besloten), de opdracht van Matthijs van 2026-11-14
+- De plannen per spoor:
+
+| Spoor | Plan | Status |
+| --- | --- | --- |
+| Fundament (W2), Verslag (W4), stap 0 | `plan-werkplek-zaak-en-verslag.md` | besloten |
+| Teamwerkvoorraad (T1) | `plan-werkplek-teamwerkvoorraad.md` | voorstel |
+| Documenten (W5) | `plan-werkplek-documenten.md` | voorstel |
+| Contactmoment (W8) | `plan-werkplek-contactmoment.md` | voorstel |
+| Schermenboek | `plan-schermenboek.md` | voorstel |
+| Herverdelen en overdragen (T2, T3) | volgt, terwijl de andere sporen lopen | – |
+
+## Wat er veranderd is sinds de eerste versie
+
+- De vier korte plannen per spoor zijn geschreven; de eerste versie had per spoor alleen een tabelrij.
+- De omgeving is getest (zie "Wat hier kan en wat niet").
+- **Een spoor wacht niet op een merge** (Matthijs, 2026-11-14): het start vanaf de branch van zijn voorganger
+  zodra die groen is.
+- **Twee PR's minder** (Matthijs, 2026-11-14): de versie in het portaal en de portaal-driver gaan mee in V3, en
+  de concept-specificatie voor documenten gaat mee in D1.
+- Het schermenboek en de componenttests delen hun voorbeeldgegevens; F1 zet dat op.
 
 ## Doel
 
@@ -17,38 +36,64 @@ straks herverdelen en overdragen (T2, T3). Na elke PR een afbeelding van elk sch
 - **Ik ben de regisseur.** Ik verdeel het werk, start de agents, merge `main` in hun branches als jij iets hebt
   gemerged, houd de stand bij en schrijf het plan voor T2 en T3. Ik bouw zelf geen scherm.
 - **Een bouwagent per spoor,** elk in een eigen werkmap (git worktree) en op een eigen branch. Hij bouwt de PR's
-  van zijn spoor na elkaar, tests eerst, en opent de PR zelf.
+  van zijn spoor na elkaar, tests eerst.
 - **Een reviewagent per PR,** vers gestart, zonder de bouw te hebben gezien. Hij krijgt alleen het PR-nummer,
-  dit plan, het plan voor W2 en W4, `CLAUDE.md` en `.claude/rules/`, en zet zijn bevindingen als commentaar in
+  dit plan, het plan van het spoor, `CLAUDE.md` en `.claude/rules/`, en zet zijn bevindingen als commentaar in
   de PR. Hij keurt niet goed. De bouwagent verwerkt wat klopt en zegt bij de rest waarom niet.
-- **Jij merget.** Ik merge niets. Een PR is klaar voor jou als `pnpm controle`, `omgeving` en (waar het
-  draait) `cluster` groen zijn en de review verwerkt is.
+- **Jij merget.** Ik merge niets. Een PR is klaar voor jou als `controles`, `omgeving` en (waar het draait)
+  `cluster` groen zijn en de review verwerkt is.
 - **Eén PR per scherm,** met een schermafdruk uit het schermenboek in de beschrijving. Uitzondering: het
   opsplitsen (F1) en stap 0 (A1) laten geen scherm zien.
 - **Buiten het scherm** (tests, pipeline, infra die het scherm niet nodig heeft): een issue, niet bouwen.
 
-[F] In deze omgeving draait geen Docker. De agents draaien hier de unittests, lint, typecheck, build, de
-componenttests en het schermenboek (Chromium is er). De specificaties via de browser, axe tegen de echte stack en
-de job `omgeving` draaien alleen in CI. Dat maakt een rode browserrun trager om te herstellen; ik reken op
-een of twee extra rondes per PR met scenario's.
+### Bouwen op een voorganger
+
+Een spoor wacht niet op jouw merge. Zodra de branch van de voorganger groen is in CI, start de volgende agent
+vanaf die branch. Dat geldt voor F1 → F2, F2 → de schermen, en V2 → V3 → V4.
+
+- De PR van de opvolger gaat open zodra de voorganger is gemerged; dan toont hij alleen het eigen werk. Tot dan
+  staat de branch klaar en noem ik hem in de stand.
+- Verandert jouw review iets aan de voorganger, dan merget de opvolger die wijziging in. Dat is het risico van
+  deze keuze: werk op een fundament dat nog kan schuiven. Bij F2 is dat het grootst, dus de reviewagent kijkt F2
+  na voordat de schermen erop starten.
+- Een agent merget in; hij rebaset geen branch waar een PR op openstaat.
+
+## Wat hier kan en wat niet
+
+[F] Getest op 2026-11-14 in deze omgeving:
+
+| Wat | Hier | Opmerking |
+| --- | --- | --- |
+| `pnpm install`, unittests, componenttests, build, lint, typecheck | ja | de componenttests van de werkplek in drie seconden |
+| Het schermenboek (Chromium met een nagebootste BFF) | ja | met een expliciet pad naar de browser; de build van Chromium hier past niet bij Playwright 1.65 |
+| `pnpm controle` in zijn geheel | nee | `kubectl` ontbreekt; de stappen die het nodig hebben, draaien alleen in CI. De agents draaien de overige stappen los |
+| De specificaties via de browser, axe tegen de echte stack, `pnpm controle:omgeving` | nee | geen Docker; alleen in de job `omgeving` |
+| Het cluster | nee | alleen in de job `cluster` |
+
+Gevolg: of een scenario in de browser groen is, weet een agent pas na een run in CI. Ik reken op een of twee
+extra rondes per PR met scenario's (V3, V4, T1, D2). De "rode run op een tijdelijke mutatie" uit het plan voor
+het verslag is dan een aparte commit die CI rood maakt en weer wordt teruggedraaid; die staat in de PR.
+
+Er staan geen open PR's die deze bestanden raken (#229 is een aanvulling op ADR-0033; #187 hoogt jsdom op en
+kan de componenttests raken: liefst eerst mergen of sluiten).
 
 ## De sporen
 
-| Spoor | Agent | Branch(es) | PR's, in volgorde | Wacht op |
+| Spoor | Agent | Branch(es) | PR's, in volgorde | Start |
 | --- | --- | --- | --- | --- |
-| Plannen | ik | `claude/werkplek-acht-schermen-dkyd4k` | P0: beide plannen (dit bestand en het plan voor W2 en W4) | jouw akkoord |
-| Fundament | F | `claude/werkplek-opsplitsen`, `claude/werkplek-kop-en-zaak` | F1: opsplitsen per scherm, zonder gedragswijziging. F2: bouwstenen in `packages/design-system/`, de kop met navigatie en doelbalk, W2 (stap 1) | F2 wacht op F1 |
-| Schermenboek | S | `claude/schermenboek` | S1: het commando, met W1, W2 (zodra F2 er is), de startschermen en de schermen van het portaal | start met F1; rebase op F2 |
-| API en portaal | A | `claude/verslag-reden-weigering`, `claude/portaal-versie-verslag` | A1: stap 0 (reden als veld, R-014, R-017, aanvulling ADR-0028). A2: de versie in het portaal, en `leesVerslag`, `vraagCorrectie`, `correctie` in de portaal-driver | A1 start meteen; A2 na F1 |
-| Verslag (W4) | V | `claude/werkplek-verslag-concept`, `-delen`, `-correcties` | V2: concept lezen en opslaan (stap 2). V3: delen en weigeringen (stap 3, scenario 1–4). V4: versies en correcties (stap 4, scenario 5–8) | V2 na F2; V3 na A1 en A2; V4 na V3 |
-| Teamwerkvoorraad (T1) | T | `claude/werkplek-teamwerkvoorraad` | T1: de lijst van de eigen teams, negen vaste velden (T4), wisselen tussen de twee lijsten bij beide rollen; tot 13 scenario's | na F2 |
-| Documenten (W5) | D | `claude/concept-specificatie-documenten`, `claude/werkplek-documenten` | D0: concept-specificatie voor stap 6 in `docs/ontwerp/concept-specificaties/`. D1: het scherm (toevoegen, lijst, openen, vrijgeven), met componenttests en axe. D2: de scenario's naar de browser | D0 meteen; D1 na F2; D2 na jouw goedkeuring van D0 |
-| Contactmoment (W8) | C | `claude/werkplek-contactmoment` | C1: vastleggen en omzetten in een melding (ADR-0032, `dreigingsmodel/contactmoment.md`); de link in de kop | na F2 |
-| Herverdelen (T2, T3) | ik, daarna T | `claude/plan-teamleden`, later per scherm | Plan voor de route met de leden van een team; na akkoord de route, T2 en T3, de zes scenario's van `herverdelen.feature` | jouw akkoord op het plan |
-| Afronden | ik | `claude/werkplek-afronden` | Stap 5: `CLAUDE.md`, de stand in `docs/voortgang/`, het demoscript met alle schermen | alles erin |
+| Plannen | ik | `claude/werkplek-acht-schermen-dkyd4k` | P0: de plannen | – |
+| Fundament | F | `claude/werkplek-opsplitsen`, `claude/werkplek-kop-en-zaak` | F1: opsplitsen per scherm en gedeelde voorbeeldgegevens, zonder gedragswijziging. F2: bouwstenen in `packages/design-system/`, de kop met navigatie en doelbalk, W2 (stap 1) | meteen |
+| Schermenboek | S | `claude/schermenboek` | S1: het commando, met de schermen die er zijn | op F1 |
+| API | A | `claude/verslag-reden-weigering` | A1: stap 0 (de reden als veld, R-014, R-017, aanvulling ADR-0028) | meteen |
+| Verslag (W4) | V | `claude/werkplek-verslag-concept`, `-delen`, `-correcties` | V2: concept lezen en opslaan (stap 2). V3: delen en weigeringen, de versie in het portaal en de portaal-driver voor het lezen (stap 3, scenario 1–4). V4: versies en correcties, en de rest van de portaal-driver (stap 4, scenario 5–8) | op F2; V3 ook op A1 |
+| Teamwerkvoorraad (T1) | T | `claude/werkplek-teamwerkvoorraad` | T1: de lijst, de wissel in de kop, twaalf scenario's | op F2 |
+| Documenten (W5) | D | `claude/werkplek-documenten`, `claude/documenten-scenarios` | D1: het scherm en de concept-specificatie. D2: de scenario's | op F2; D2 na jouw goedkeuring |
+| Contactmoment (W8) | C | `claude/werkplek-contactmoment` | C1: het scherm en de link in de kop; met een ja op keuze 4 ook een concept-specificatie, en later C2 | op F2 |
+| Herverdelen (T2, T3) | ik, daarna T | `claude/plan-teamleden`, later per scherm | Het plan voor de route met de leden van een team; na akkoord de route, T2 en T3, en de zes scenario's van `herverdelen.feature` | het plan meteen |
+| Afronden | ik | `claude/werkplek-afronden` | Stap 5: `CLAUDE.md`, de stand in `docs/voortgang/`, het demoscript met alle schermen | als alles erin zit |
 
-De reviewagents (één per PR) staan niet in de tabel. Tegelijk actief: hoogstens zes bouwagents (S, A, V, T, D,
-C), en meestal minder.
+De reviewagents (één per PR) staan niet in de tabel. Tegelijk actief: eerst F, A en ik (plan T2/T3); na F1 ook S;
+na F2 hoogstens vijf bouwagents (S, V, T, D, C).
 
 ## Fundament: wat F1 opsplitst
 
@@ -57,91 +102,90 @@ Na F1 voegt een spoor vooral bestanden toe. Zonder gedragswijziging; de bestaand
 | Nu | Na F1 |
 | --- | --- |
 | `apps/werkplek/src/bff.ts` | `apps/werkplek/src/bff/`: `basis.ts` (fetch, Zod, `BffFout`, CSRF), en per scherm een bestand (`ik.ts`, `werkvoorraad.ts`, `melding.ts`) |
-| `apps/werkplek/src/App.test.tsx` | een test per scherm (`WerkvoorraadScherm.test.tsx`, `MeldingScherm.test.tsx`, `Startscherm.test.tsx`, `App.test.tsx` alleen voor de wissel) en een gedeelde nep-BFF in `src/test/nep-bff.ts` |
+| `apps/werkplek/src/App.test.tsx` | een test per scherm, `App.test.tsx` alleen voor de wissel tussen schermen, en een gedeelde nep-BFF in `src/test/nep-bff.ts` |
+| de voorbeeldgegevens in de tests | `apps/werkplek/src/voorbeelden/`, per scherm; de nep-BFF en straks het schermenboek lezen dezelfde bestanden, en een test haalt elk voorbeeld door het Zod-schema van het scherm |
 | `tests/drivers/browser/werk-via-de-browser.ts` | `tests/drivers/browser/werkplek/`: `browser.ts` (browser, context, CSP, sporen, `logIn`), en per scherm een module (`werkvoorraad.ts`, `melding.ts`, `verslag.ts`, `teamwerkvoorraad.ts`, `herverdelen.ts`). De klasse delegeert elke methode naar zijn module; de modules van nog niet gebouwde schermen gooien de fout van nu. `werk-via-de-browser.ts` blijft als ingang, zodat de stappen en `terug-na-uitloggen` niet veranderen |
 | `tests/toegankelijkheid/werkplek.ts` | per scherm een lijst toestanden in `tests/toegankelijkheid/werkplek/`; het script loopt ze allemaal af |
 
-F2 zet de schermen in een kleine tabel in `App.tsx` (pad naar scherm en rol), zonder router. Een nieuw scherm is
-daar één regel.
+F2 zet de schermen in een kleine tabel in `App.tsx` (pad naar scherm), zonder router. Een nieuw scherm is daar
+één regel.
 
 **Bouwstenen** (F2, `packages/design-system/`): kop, kaart, veld, tabel en melding als React-componenten met
 semantische HTML en tokens, elk met een eigen CSS-bestand; `thema.css` houdt alleen de tokens. [P] React wordt
-een peerDependency van `@uitvoeringsplatform/design-system`, in dezelfde versie als de apps: geen nieuwe
-dependency in de monorepo, en ADR-0007 zet componenten in dit pakket. Zie je dat als een nieuwe dependency, dan
-alleen CSS-klassen en per app een dunne component. Het portaal neemt in F2 alleen `veld` over (dat is nu al
+een peerDependency van `@uitvoeringsplatform/design-system`, in dezelfde versie als de apps: geen nieuw pakket
+in de monorepo, en ADR-0007 zet componenten in dit pakket. Zie je dat als een nieuwe dependency, dan alleen
+CSS-klassen en per app een dunne component. Het portaal neemt in F2 alleen `veld` over (dat is nu al
 `uitvoeringsplatform-veld`); de rest wordt een issue.
 
 ## Bestanden die meer dan één spoor raakt
 
 | Bestand | Sporen | Hoe |
 | --- | --- | --- |
-| `apps/werkplek/src/App.tsx` (tabel met schermen) | V, T, D, C, T2/T3 | één regel per scherm; ik los botsingen op bij het mergen van `main` |
-| `apps/werkplek/src/Kop.tsx` | T (wissel tussen de lijsten), C (link Contactmoment) | T en C raken elk een eigen regel |
+| `apps/werkplek/src/App.tsx` (tabel met schermen) | V, T, D, C, T2/T3 | één regel per scherm; ik los botsingen op bij het inmergen van `main` |
+| `apps/werkplek/src/Kop.tsx` | T (wissel tussen de lijsten), C (link Contactmoment) | elk een eigen regel |
 | `apps/werkplek/src/ZaakScherm.tsx` (W2) | V2 (link naar het verslag), V4 (taak linkt naar het verzoek), D1 (link naar de documenten) | elk een eigen blok |
-| `tests/drivers/browser/werkplek/werk-via-de-browser.ts` (de klasse) | alleen F1 | de sporen schrijven in hun eigen module |
-| `tests/scenarios.ts` (`ALLEEN_VIA_DE_API`) | V3, V4, T1, D2, T2/T3 | elk spoor haalt alleen de eigen regels weg |
-| `tests/dsl/poorten.ts`, de API-driver en `tests/stappen/` | D2 (nieuwe handelingen voor documenten), A1 (de API-driver leest het veld) | verschillende methoden |
-| `packages/design-system/` | F2; daarna wie een bouwsteen nodig heeft | een nieuw bestand per bouwsteen; `thema.css` alleen tokens erbij, aan het eind |
-| `apps/portaal/src/VerslagScherm.tsx`, `portaal-via-de-browser.ts` | A2; F2 alleen voor `veld` | F2 raakt het verslagscherm niet |
+| `tests/drivers/browser/werkplek/werk-via-de-browser.ts` (de klasse) | F1; D2 en C2 voor nieuwe handelingen | de bestaande sporen schrijven in hun eigen module |
+| `tests/scenarios.ts` | V3, V4, T1, D2, C2, T2/T3 | elk spoor raakt alleen de eigen regels |
+| `tests/dsl/poorten.ts`, de API-driver en `tests/stappen/` | A1 (de API-driver leest het veld), D2, C2 (nieuwe handelingen) | verschillende methoden |
+| `tests/drivers/browser/portaal-via-de-browser.ts` | V3, V4; D2 voor documenten | V en D raken andere methoden |
+| `apps/portaal/src/VerslagScherm.tsx` | alleen V3 | F2 raakt in het portaal alleen `veld` |
+| `packages/design-system/` | F2; daarna wie een bouwsteen nodig heeft | een nieuw bestand per bouwsteen; `thema.css` alleen tokens erbij, onderaan |
 | `docs/ontwerp/lofi-walking-skeleton.md` | elk scherm een eigen rij (W2, W4, W5, W8, T1) | rijen niet uitlijnen (ADR-0019) |
-| `docs/ontwerp/schermen/` | elk spoor | elk spoor zet alleen de afbeeldingen van zijn eigen schermen erin |
-| `CLAUDE.md`, `docs/voortgang/` | alleen de afronding | geen spoor schrijft erin, behalve een nieuw commando (S) |
+| `docs/ontwerp/schermen/` | elk spoor | alleen de afbeeldingen van de eigen schermen |
+| `docs/dreigingsmodel/` | C1 (`contactmoment.md`), D1 (`documenten.md`), V (`verslag.md` als het scherm een [A] raakt) | elk een eigen bestand |
+| `CLAUDE.md`, `docs/voortgang/` | alleen de afronding, en S1 voor het nieuwe commando | – |
 
 ## Volgorde van mergen
 
 1. **P0** (de plannen).
-2. **F1**, **A1** en **S1** in willekeurige volgorde; ze raken elkaar niet. S1 toont tot F2 alleen de schermen
-   die er al zijn.
-3. **F2** (kop, bouwstenen, W2).
+2. **F1** en **A1**, in willekeurige volgorde; ze raken elkaar niet.
+3. **S1** en **F2**. S1 kan voor of na F2; komt het ervoor, dan voegt F2 de afbeeldingen van de kop en de zaak toe.
 4. Daarna los van elkaar, in de volgorde waarin ze klaar zijn: **V2**, **T1**, **C1**, **D1**.
-5. **A2** en direct daarna **V3**: A2 is pas bewezen als V3 de scenario's 1–4 in de browser draait. Wil je ze
-   liever samen zien, dan zet ik V3 bovenop A2 en review je ze na elkaar.
-6. **V4**. Daarna pas jij de kopregel van `verslag-en-correctie.feature` aan.
-7. **D2** zodra jij de concept-specificatie hebt verplaatst.
-8. **T2/T3** na jouw akkoord op het plan.
-9. **Afronden**: documentatie en demoscript.
-
-Een agent merget `main` in zijn branch na elke merge van jou, niet rebasen op een PR in review.
+5. **V3**, dan **V4**. Daarna pas jij de kopregel van `verslag-en-correctie.feature` aan.
+6. **D2** (en **C2**) zodra jij de concept-specificatie hebt verplaatst.
+7. **T2/T3** na jouw akkoord op het plan.
+8. **Afronden**: documentatie en demoscript.
 
 ## Beslissingen die ik zelf neem (met de reden in de PR)
 
 - De open punten van het plan voor W2 en W4: "van jou" via `/api/ik`, het formulier na het delen, de schema's
   in de werkplek.
-- Teamwerkvoorraad: wat de lijst toont, volgt T4 (negen velden). Een scenario dat een auditregel eist van een
-  poging die het scherm niet aanbiedt, blijft in `ALLEEN_VIA_DE_API`, met een reden voor jou.
-- Documenten: het scherm staat op `/meldingen/:id/documenten`, met een link vanaf de zaak. Geen werkaantekeningen
-  (GC-069).
-- Contactmoment: een BSN gaat alleen in de body, nooit in een URL, log of schermafdruk; na het opslaan staat het
-  niet meer op het scherm. Het schermenboek gebruikt alleen officiële test-BSN's.
+- De [P]'s in de plannen per spoor die het scherm zelf betreffen, zoals de bevestiging bij vrijgeven en de naam
+  "Omschrijving" bij een document, en "toegewezen of niet" in de teamwerkvoorraad.
 
 ## Wat op Matthijs wacht
 
-**Nu:** akkoord op dit plan, en op deze vier keuzes:
+**Nu:** akkoord op dit plan en de vier plannen per spoor, en op deze keuzes:
 
-1. **Branches per agent,** met de namen uit de tabel. De harnas staat mij alleen
-   `claude/werkplek-acht-schermen-dkyd4k` toe zonder jouw toestemming; je akkoord op dit plan geldt als die
-   toestemming voor de genoemde branches.
+1. **Branches per agent,** met de namen uit de tabel. Zonder jouw toestemming mag ik alleen naar
+   `claude/werkplek-acht-schermen-dkyd4k` pushen; je akkoord op dit plan geldt als die toestemming.
 2. **React als peerDependency** van `packages/design-system/` [P], of alleen CSS (zie Bouwstenen).
-3. **Het schermenboek in de repo:** de PNG's in `docs/ontwerp/schermen/`, één bestand per scherm per toestand,
-   bijgewerkt in de PR van dat scherm. Dat laat de repo groeien met binaire bestanden, bij elke wijziging van een
-   scherm opnieuw [A]. Alternatief: alleen als artefact van CI en in de PR. Voorstel: in de repo, zoals je
-   voorstelde.
-4. **W8 heeft geen specificatie.** Voorstel: net als bij W5 een concept-specificatie (C0), zodat het
-   contactmoment ook door de browser gaat. Zonder specificatie alleen componenttests en axe.
+3. **Het schermenboek in de repo,** in `docs/ontwerp/schermen/`, één bestand per scherm per toestand. Dat laat
+   de repo groeien met binaire bestanden [A]. Zonder dat kan er geen schermafdruk in de beschrijving van een PR:
+   ik kan daar alleen naar een bestand in de repo verwijzen.
+4. **Een concept-specificatie voor het contactmoment** (W8 heeft er geen), zoals bij de documenten. Zonder
+   specificatie alleen componenttests en axe.
+5. **Het startscherm bij beide rollen** (teamleider en consulent). Voorstel [A]: de eigen werkvoorraad, met de
+   teamwerkvoorraad in de kop.
+6. **Een teamleider die het adres van een zaak opent** (plan T1): telt dat als een handeling van de werkplek,
+   zodat de twee scenario's "kan een melding niet bekijken" naar de browser gaan? Voorstel: ja. Het scenario
+   "kan een melding niet oppakken" blijft hoe dan ook alleen via de API.
 
 **Onderweg:**
 
-- Elke PR beoordelen en mergen (ongeveer 14 PR's: P0, F1, F2, S1, A1, A2, V2, V3, V4, T1, D1, D2, C1 en de
-  afronding, plus T2/T3).
-- De concept-specificatie voor documenten (D0), en voor het contactmoment als je ja zegt op punt 4: goedkeuren en
+- Elke PR beoordelen en mergen: P0, F1, F2, S1, A1, V2, V3, V4, T1, D1, D2, C1 en de afronding, plus T2/T3 (en
+  C2 met een ja op keuze 4).
+- De concept-specificatie voor documenten (in D1), en voor het contactmoment met een ja op keuze 4: goedkeuren en
   verplaatsen naar `tests/specificaties/`.
-- De nieuwe redenen in `ALLEEN_VIA_DE_API` (scenario 9 van het verslag, en wat bij T1 achterblijft).
+- De nieuwe redenen in `ALLEEN_VIA_DE_API`: scenario 9 van het verslag en het oppakken door een teamleider.
 - De kopregel van `verslag-en-correctie.feature`, na V4.
 - De aanvulling op ADR-0028 (A1): je besluit 1 is het akkoord op de inhoud; de tekst lees je in de PR.
 - Het plan voor de route met de leden van een team (T2, T3).
 
 ## Nieuwe [Q]'s
 
-- [Q] W8 zonder specificatie: concept-specificatie of niet (punt 4 hierboven)?
-- [Q] Bij beide rollen (teamleider en consulent): welke lijst is het startscherm? Voorstel [A]: de eigen
-  werkvoorraad, met de teamwerkvoorraad in de kop.
+- [Q] Keuze 4, 5 en 6 hierboven.
+- [Q] Een contactmoment kan alleen worden geregistreerd in het scherm waarin het is vastgelegd: er is geen route
+  die het teruggeeft. Later registreren vraagt een eigen plan (plan W8).
+- [Q] "Toegewezen aan" in de teamwerkvoorraad: nu alleen toegewezen of niet. Een naam komt terug bij het plan
+  voor de leden van een team (T2).

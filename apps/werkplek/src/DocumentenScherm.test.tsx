@@ -2,7 +2,7 @@ import { fireEvent, render, screen, waitFor, within } from '@testing-library/rea
 import { beforeEach, describe, expect, it } from 'vitest';
 import { App } from './App';
 import type { Document } from './bff/documenten';
-import { gebruikNepBff, ok } from './test/nep-bff';
+import { gebruikNepBff, ok, type Route } from './test/nep-bff';
 import { fotoVanDeConsulent, medischAdvies, offerte, persoonlijkPlan } from './voorbeelden/documenten';
 
 // De documenten bij een melding (W5; R-018, R-020) in elke toestand, op `/meldingen/:id/documenten`.
@@ -192,6 +192,12 @@ describe('toevoegen', () => {
       'PNG, 1\u00a0kB',
       'nee',
     ]);
+    // De focus naar de link van het nieuwe document: de knop was uit tijdens het versturen.
+    await waitFor(() =>
+      expect(document.activeElement).toBe(
+        within(tabel()).getByRole('link', { name: 'Synthetisch: foto van de drempel bij de achterdeur' }),
+      ),
+    );
     // De lijst niet opnieuw opgehaald: dat zou elk document nog eens in de audit zetten.
     expect(bff.verzoeken.filter((v) => v.pad === '/api/meldingen/M-1/documenten' && v.methode === 'GET')).toHaveLength(
       1,
@@ -313,7 +319,7 @@ describe('toevoegen', () => {
     voegToe();
 
     expect((await screen.findByRole('alert')).textContent).toContain(
-      'Het document is niet toegevoegd: het voldoet niet aan de eisen van de werkplek.',
+      'Het document is niet toegevoegd: het voldoet niet aan de eisen.',
     );
   });
 
@@ -356,7 +362,7 @@ describe('toevoegen', () => {
     expect(screen.queryByRole('region', { name: 'Document toevoegen' })).toBeNull();
   });
 
-  it('een andere fout: een foutmelding, de invoer blijft staan', async () => {
+  it('een andere fout van de API (500): niet toegevoegd, de invoer blijft staan, de focus op de knop', async () => {
     bff.routes[TOEVOEGEN] = () => ({ status: 500 });
     await open();
 
@@ -367,6 +373,46 @@ describe('toevoegen', () => {
       'Het document is niet toegevoegd. Probeer het opnieuw.',
     );
     expect((screen.getByLabelText('Omschrijving van het document') as HTMLInputElement).value).toBe('offerte');
+    await waitFor(() =>
+      expect(document.activeElement).toBe(screen.getByRole('button', { name: 'Document toevoegen' })),
+    );
+  });
+
+  // Review PR #241, M1: na een timeout van de BFF kan de API het document wel hebben toegevoegd.
+  it.each<[string, Route]>([
+    ['een timeout van de BFF (504)', () => ({ status: 504 })],
+    ['de BFF bereikt de API niet goed (502)', () => ({ status: 502 })],
+    [
+      'de verbinding valt weg',
+      () => {
+        throw new TypeError('Failed to fetch');
+      },
+    ],
+    ['een geslaagd antwoord dat niet te lezen is', () => ({ status: 201, lichaam: { id: 'DOC-9' } })],
+  ])('%s: niet zeker of het is toegevoegd, en de lijst opnieuw', async (_, route) => {
+    let gevraagd = 0;
+    bff.routes[LIJST] = () => {
+      gevraagd++;
+      return { status: 200, lichaam: gevraagd === 1 ? [offerte] : [offerte, fotoVanDeConsulent] };
+    };
+    bff.routes[TOEVOEGEN] = route;
+    await open();
+
+    vulIn({ bestand: pdf(), soort: 'Overig', herkomst: 'Consulent', omschrijving: 'foto' });
+    voegToe();
+
+    const melding = (await screen.findByRole('alert')).textContent;
+    expect(melding).toContain('Het is niet zeker of het document is toegevoegd');
+    expect(melding).toContain('kijk daar eerst voordat je het opnieuw probeert');
+    expect(melding).not.toContain('niet toegevoegd');
+    await waitFor(() => expect(rijen()).toHaveLength(2));
+    expect(gevraagd).toBe(2);
+    expect(screen.queryByRole('status')?.textContent).toBe('');
+    // De invoer blijft staan: als het er niet bij staat, kan de consulent het zo opnieuw proberen.
+    expect((screen.getByLabelText('Omschrijving van het document') as HTMLInputElement).value).toBe('foto');
+    await waitFor(() =>
+      expect(document.activeElement).toBe(screen.getByRole('button', { name: 'Document toevoegen' })),
+    );
   });
 });
 
@@ -406,6 +452,10 @@ describe('vrijgeven', () => {
     expect(cellen(rijen()[0] as HTMLElement)[5]).toBe('ja');
     expect(screen.queryByRole('button', { name: 'Vrijgeven: Synthetisch: offerte traplift' })).toBeNull();
     expect(screen.queryByRole('region', { name: 'Vrijgeven aan de inwoner' })).toBeNull();
+    // De knop is weg: de focus naar de link van het document, niet naar het begin van de pagina (M2).
+    await waitFor(() =>
+      expect(document.activeElement).toBe(within(tabel()).getByRole('link', { name: 'Synthetisch: offerte traplift' })),
+    );
   });
 
   it('al vrijgegeven (409): dat zegt het scherm, en het laadt de lijst opnieuw', async () => {
@@ -424,6 +474,9 @@ describe('vrijgeven', () => {
     await waitFor(() => expect(cellen(rijen()[0] as HTMLElement)[5]).toBe('ja'));
     expect(gevraagd).toBe(2);
     expect(screen.queryByRole('alert')).toBeNull();
+    await waitFor(() =>
+      expect(document.activeElement).toBe(within(tabel()).getByRole('link', { name: 'Synthetisch: offerte traplift' })),
+    );
   });
 
   it('even bezet (503): opnieuw proberen, de inwoner ziet het nog niet', async () => {
@@ -437,6 +490,12 @@ describe('vrijgeven', () => {
       'De melding is even bezet. Het document is niet vrijgegeven; probeer het over 2 seconden opnieuw.',
     );
     expect(cellen(rijen()[0] as HTMLElement)[5]).toBe('nee');
+    // Opnieuw proberen kan meteen: de focus terug op de knop van het document (M2).
+    await waitFor(() =>
+      expect(document.activeElement).toBe(
+        screen.getByRole('button', { name: 'Vrijgeven: Synthetisch: offerte traplift' }),
+      ),
+    );
   });
 
   it('bezet zonder Retry-After: zo opnieuw', async () => {
@@ -475,6 +534,43 @@ describe('vrijgeven', () => {
       'Het document is niet vrijgegeven. Probeer het opnieuw.',
     );
     expect(rijen()).toHaveLength(3);
+    await waitFor(() =>
+      expect(document.activeElement).toBe(
+        screen.getByRole('button', { name: 'Vrijgeven: Synthetisch: offerte traplift' }),
+      ),
+    );
+  });
+
+  // Review PR #241, M1: na een timeout kan de inwoner het document al zien. Juist dan geen "niet vrijgegeven".
+  it.each<[string, Route]>([
+    ['een timeout van de BFF (504)', () => ({ status: 504 })],
+    ['de BFF bereikt de API niet goed (502)', () => ({ status: 502 })],
+    [
+      'de verbinding valt weg',
+      () => {
+        throw new TypeError('Failed to fetch');
+      },
+    ],
+  ])('%s: niet zeker of het is vrijgegeven, en de lijst opnieuw', async (_, route) => {
+    let gevraagd = 0;
+    bff.routes[LIJST] = () => {
+      gevraagd++;
+      return { status: 200, lichaam: gevraagd === 1 ? [offerte] : [vrijgegeven] };
+    };
+    bff.routes[vrijgeven('DOC-1')] = route;
+    await open();
+
+    fireEvent.click(screen.getByRole('button', { name: 'Vrijgeven: Synthetisch: offerte traplift' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Ja, vrijgeven' }));
+
+    const melding = (await screen.findByRole('alert')).textContent;
+    expect(melding).toContain('Het is niet zeker of het document "Synthetisch: offerte traplift" is vrijgegeven');
+    expect(melding).not.toContain('niet vrijgegeven');
+    await waitFor(() => expect(cellen(rijen()[0] as HTMLElement)[5]).toBe('ja'));
+    expect(gevraagd).toBe(2);
+    await waitFor(() =>
+      expect(document.activeElement).toBe(within(tabel()).getByRole('link', { name: 'Synthetisch: offerte traplift' })),
+    );
   });
 });
 

@@ -59,6 +59,32 @@ function opnieuwNa(antwoord: Response): number | null {
   return Number.isFinite(waarde) && waarde >= 0 ? waarde : null;
 }
 
+/**
+ * Het antwoord zegt niet of de API het deed: de BFF brak het verzoek af na zijn timeout (504) of bereikte de API
+ * niet goed (502), de verbinding viel weg, of een geslaagd antwoord was niet te lezen. De API kan dan wel klaar zijn:
+ * object, document en auditregel. Het scherm zegt dat het niet zeker is en haalt de lijst opnieuw (review PR #241,
+ * M1). Elke andere weigering is zeker: de API schrijft het document en de vrijgave in één transactie.
+ */
+const ONZEKER = [502, 504];
+
+/** Een POST waarvan de uitkomst niet zeker is als de verbinding wegvalt: `undefined` in plaats van een fout. */
+async function verstuur(adres: string, init: RequestInit): Promise<Response | undefined> {
+  try {
+    return await fetch(adres, init);
+  } catch {
+    return undefined;
+  }
+}
+
+/** Een geslaagd antwoord door het schema; niet te lezen is niet zeker, want de API deed het wel. */
+async function geslaagd(antwoord: Response): Promise<Document | undefined> {
+  try {
+    return await json(antwoord, documentSchema);
+  } catch {
+    return undefined;
+  }
+}
+
 export type Toevoeging =
   | { soort: 'toegevoegd'; document: Document }
   | { soort: 'niet gevonden' }
@@ -66,7 +92,8 @@ export type Toevoeging =
   | { soort: 'te groot' }
   /** De API toetst soort, herkomst, omschrijving en inhoud (422); `fout` is wat zij noemt, zonder voorvoegsel. */
   | { soort: 'ongeldig'; fout: string }
-  | { soort: 'bezet'; opnieuwNa: number | null };
+  | { soort: 'bezet'; opnieuwNa: number | null }
+  | { soort: 'onzeker' };
 
 export interface Documentinvoer {
   soort: string;
@@ -83,9 +110,12 @@ export function alsBase64(bytes: Uint8Array): string {
   return btoa(tekens);
 }
 
-/** Voegt een document toe (`POST`, met de grote body van DOC4). Een onverwacht antwoord gooit `BffFout`. */
+/**
+ * Voegt een document toe (`POST`, met de grote body van DOC4). Een weigering die zeker is en die het scherm niet
+ * apart noemt, gooit `BffFout`.
+ */
 export async function voegDocumentToe(melding: string, invoer: Documentinvoer): Promise<Toevoeging> {
-  const antwoord = await fetch(pad(melding), {
+  const antwoord = await verstuur(pad(melding), {
     method: 'POST',
     headers: { ...CSRF, 'content-type': 'application/json' },
     body: JSON.stringify({
@@ -95,6 +125,7 @@ export async function voegDocumentToe(melding: string, invoer: Documentinvoer): 
       inhoud: alsBase64(invoer.inhoud),
     }),
   });
+  if (antwoord === undefined || ONZEKER.includes(antwoord.status)) return { soort: 'onzeker' };
   if (antwoord.status === 404) return { soort: 'niet gevonden' };
   if (antwoord.status === 413) return { soort: 'te groot' };
   if (antwoord.status === 503) return { soort: 'bezet', opnieuwNa: opnieuwNa(antwoord) };
@@ -103,20 +134,28 @@ export async function voegDocumentToe(melding: string, invoer: Documentinvoer): 
     return { soort: 'ongeldig', fout: lichaam.success ? lichaam.data.message.replace(/^Ongeldige invoer: /, '') : '' };
   }
   if (antwoord.status !== 201) throw new BffFout(antwoord.status);
-  return { soort: 'toegevoegd', document: await json(antwoord, documentSchema) };
+  const document = await geslaagd(antwoord);
+  return document ? { soort: 'toegevoegd', document } : { soort: 'onzeker' };
 }
 
 export type Vrijgave =
   | { soort: 'vrijgegeven'; document: Document }
   | { soort: 'al vrijgegeven' }
   | { soort: 'niet gevonden' }
-  | { soort: 'bezet'; opnieuwNa: number | null };
+  | { soort: 'bezet'; opnieuwNa: number | null }
+  | { soort: 'onzeker' };
 
-/** Geeft een document vrij aan de inwoner (R-018); kan niet terug. Een onverwacht antwoord gooit `BffFout`. */
+/**
+ * Geeft een document vrij aan de inwoner (R-018); kan niet terug. Een weigering die zeker is en die het scherm niet
+ * apart noemt, gooit `BffFout`.
+ */
 export async function geefDocumentVrij(melding: string, document: string): Promise<Vrijgave> {
-  const antwoord = await fetch(`${documentAdres(melding, document)}/vrijgeven`, { method: 'POST', headers: CSRF });
+  const antwoord = await verstuur(`${documentAdres(melding, document)}/vrijgeven`, { method: 'POST', headers: CSRF });
+  if (antwoord === undefined || ONZEKER.includes(antwoord.status)) return { soort: 'onzeker' };
   if (antwoord.status === 409) return { soort: 'al vrijgegeven' };
   if (antwoord.status === 404) return { soort: 'niet gevonden' };
   if (antwoord.status === 503) return { soort: 'bezet', opnieuwNa: opnieuwNa(antwoord) };
-  return { soort: 'vrijgegeven', document: await json(antwoord, documentSchema) };
+  if (!antwoord.ok) throw new BffFout(antwoord.status);
+  const vrijgegeven = await geslaagd(antwoord);
+  return vrijgegeven ? { soort: 'vrijgegeven', document: vrijgegeven } : { soort: 'onzeker' };
 }

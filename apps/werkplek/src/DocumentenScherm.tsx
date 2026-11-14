@@ -24,6 +24,7 @@ import {
   MEDIATYPES,
   voegDocumentToe,
 } from './bff/documenten';
+import { EIS_VAN_DE_API, type Fouten, type Veldnaam } from './documenteisen';
 import './documenten.css';
 
 // De documenten bij een melding (W5; R-018, R-020; plan-werkplek-documenten.md): de lijst, ophalen, toevoegen en
@@ -82,6 +83,30 @@ const bezet = (wat: string, opnieuwNa: number | null) =>
   `De melding is even bezet. Het document is niet ${wat}; probeer het ${
     opnieuwNa === null ? 'zo' : `over ${opnieuwNa} ${opnieuwNa === 1 ? 'seconde' : 'seconden'}`
   } opnieuw.`;
+
+/**
+ * Er kwam geen duidelijk antwoord (504, 502, een verbinding die wegviel): de API kan het wel gedaan hebben. Geen
+ * "niet", maar "niet zeker", en de lijst opnieuw ophalen, zoals na een 409. Dat schrijft opnieuw een auditregel per
+ * document; liever dat dan een tweede document dat niet weg kan, of een vrijgave die de consulent niet kent (review
+ * PR #241, M1; DOC12).
+ */
+const onzeker = (wat: string) =>
+  `Het is niet zeker of ${wat}: er kwam geen duidelijk antwoord. De lijst is opnieuw opgehaald; kijk daar eerst voordat je het opnieuw probeert.`;
+
+/** Het ID van de link naar een document, voor de focus na een handeling. */
+const linkId = (document: Document) => `document-${document.id}`;
+
+/**
+ * Zet na de volgende render de focus op het element met dit ID: een knop die dan weer aan staat, of een link die er
+ * dan is. Een knop die uit gaat terwijl hij de focus heeft, laat de focus anders op de pagina vallen (WCAG 2.4.3).
+ */
+function useFocusNa(): (elementId: string) => void {
+  const [doel, zetDoel] = useState<{ elementId: string } | null>(null);
+  useEffect(() => {
+    if (doel) window.document.getElementById(doel.elementId)?.focus();
+  }, [doel]);
+  return useCallback((elementId: string) => zetDoel({ elementId }), []);
+}
 
 /** De API beslist of je de melding mag zien; niet toegewezen is hetzelfde als niet gevonden (zoals de zaak). */
 export function DocumentenScherm({ id, peildatum }: { id: string; peildatum: string | undefined }) {
@@ -158,6 +183,10 @@ export function DocumentenScherm({ id, peildatum }: { id: string; peildatum: str
               meld({ bevestiging: `Het document "${document.onderwerp}" was al vrijgegeven aan de inwoner.` });
               void laad();
             }}
+            onOnzeker={(document) => {
+              meld({ fout: onzeker(`het document "${document.onderwerp}" is vrijgegeven`) });
+              void laad();
+            }}
             onNietGevonden={() => {
               meld({});
               zetStand({ soort: 'niet gevonden' });
@@ -171,6 +200,10 @@ export function DocumentenScherm({ id, peildatum }: { id: string; peildatum: str
               meld({
                 bevestiging: `Het document "${document.onderwerp}" is toegevoegd. De inwoner ziet het pas als je het vrijgeeft.`,
               });
+            }}
+            onOnzeker={() => {
+              meld({ fout: onzeker('het document is toegevoegd') });
+              void laad();
             }}
             onNietGevonden={() => {
               meld({});
@@ -191,16 +224,18 @@ interface LijstProps {
   documenten: readonly Document[];
   onVrijgegeven: (document: Document) => void;
   onAlVrijgegeven: (document: Document) => void;
+  onOnzeker: (document: Document) => void;
   onNietGevonden: () => void;
   onFout: (tekst: string) => void;
 }
 
 const knopId = (document: Document) => `vrijgeven-${document.id}`;
 
-function Lijst({ id, documenten, onVrijgegeven, onAlVrijgegeven, onNietGevonden, onFout }: LijstProps) {
+function Lijst({ id, documenten, onVrijgegeven, onAlVrijgegeven, onOnzeker, onNietGevonden, onFout }: LijstProps) {
   // Het document waarvoor de bevestiging open staat; vrijgeven kan niet terug, dus eerst bevestigen [P].
   const [bevestigen, zetBevestigen] = useState<Document | null>(null);
   const [bezig, zetBezig] = useState(false);
+  const focusNa = useFocusNa();
 
   /** Sluit de bevestiging, met de focus terug op de knop van het document. */
   function sluit(document: Document) {
@@ -208,17 +243,27 @@ function Lijst({ id, documenten, onVrijgegeven, onAlVrijgegeven, onNietGevonden,
     zetBevestigen(null);
   }
 
+  /**
+   * Na bevestigen gaat de bevestiging weg. De focus: naar de link van het document als de knop weg is of kan zijn
+   * (vrijgegeven, al vrijgegeven, niet zeker), en terug naar de knop als opnieuw proberen kan (bezet, fout).
+   */
   async function geefVrij(document: Document) {
     zetBezig(true);
     try {
       const uitkomst = await geefDocumentVrij(id, document.id);
       zetBevestigen(null);
+      if (uitkomst.soort === 'niet gevonden') {
+        onNietGevonden();
+        return;
+      }
+      focusNa(uitkomst.soort === 'bezet' ? knopId(document) : linkId(document));
       if (uitkomst.soort === 'vrijgegeven') onVrijgegeven(uitkomst.document);
       else if (uitkomst.soort === 'al vrijgegeven') onAlVrijgegeven(document);
-      else if (uitkomst.soort === 'niet gevonden') onNietGevonden();
+      else if (uitkomst.soort === 'onzeker') onOnzeker(document);
       else onFout(bezet('vrijgegeven', uitkomst.opnieuwNa));
     } catch {
       zetBevestigen(null);
+      focusNa(knopId(document));
       onFout('Het document is niet vrijgegeven. Probeer het opnieuw.');
     } finally {
       zetBezig(false);
@@ -250,7 +295,7 @@ function Lijst({ id, documenten, onVrijgegeven, onAlVrijgegeven, onNietGevonden,
             rijen={documenten.map((d) => ({
               sleutel: d.id,
               cellen: [
-                <Link key="link" href={documentAdres(id, d.id)} download>
+                <Link key="link" id={linkId(d)} href={documentAdres(id, d.id)} download>
                   {d.onderwerp}
                 </Link>,
                 SOORT[d.soort],
@@ -328,25 +373,10 @@ function Bevestiging({
 
 // --- Toevoegen ---------------------------------------------------------------------------------------------
 
-type Veldnaam = 'bestand' | 'soort' | 'herkomst' | 'omschrijving';
-type Fouten = Partial<Record<Veldnaam, string>>;
-
 const VOLGORDE: readonly Veldnaam[] = ['bestand', 'soort', 'herkomst', 'omschrijving'];
 
-/**
- * Wat de API bij een 422 noemt (`toetsDocument` en `toetsInhoud` in apps/api/src/wmo-melding/domain/document.ts),
- * als tekst bij het veld. [A] De API geeft de eis alleen als zin; een eis die hier niet staat, wordt een algemene
- * melding.
- */
-const EIS_VAN_DE_API: Readonly<Record<string, Fouten>> = {
-  'onbekende soort': { soort: 'Kies een soort uit de lijst.' },
-  'onbekende herkomst': { herkomst: 'Kies een herkomst uit de lijst.' },
-  'onderwerp ontbreekt': { omschrijving: 'Vul een omschrijving in.' },
-  'onderwerp te lang': { omschrijving: `De omschrijving is langer dan ${MAX_OMSCHRIJVING} tekens.` },
-  'het document is leeg': { bestand: 'Het bestand is leeg.' },
-  'het document is groter dan 5 MB': { bestand: 'Het bestand is groter dan 5 MB.' },
-  'alleen PDF, JPEG of PNG': { bestand: 'De inhoud van dit bestand is geen PDF, JPEG of PNG.' },
-};
+/** De knop van het formulier, voor de focus na een fout die niet bij een veld hoort. */
+const TOEVOEGKNOP = 'document-toevoegen';
 
 const NIET_TOEGEVOEGD = 'Het document is niet toegevoegd. Bekijk wat er bij de velden staat.';
 
@@ -370,11 +400,12 @@ function toets(bestand: File | undefined, soort: string, herkomst: string, omsch
 interface ToevoegenProps {
   id: string;
   onToegevoegd: (document: Document) => void;
+  onOnzeker: () => void;
   onNietGevonden: () => void;
   onFout: (tekst: string) => void;
 }
 
-function Toevoegen({ id, onToegevoegd, onNietGevonden, onFout }: ToevoegenProps) {
+function Toevoegen({ id, onToegevoegd, onOnzeker, onNietGevonden, onFout }: ToevoegenProps) {
   const [soort, zetSoort] = useState('');
   const [herkomst, zetHerkomst] = useState('');
   const [omschrijving, zetOmschrijving] = useState('');
@@ -382,6 +413,8 @@ function Toevoegen({ id, onToegevoegd, onNietGevonden, onFout }: ToevoegenProps)
   const [bezig, zetBezig] = useState(false);
   const bestandsveld = useRef<HTMLInputElement>(null);
   const formulier = useRef<HTMLFormElement>(null);
+  // De knop gaat uit tijdens het versturen; daarna de focus naar de link van het nieuwe document, een veld of de knop.
+  const focusNa = useFocusNa();
 
   /** Toont de fouten en zet de focus op het eerste veld met een fout. */
   function toon(nieuw: Fouten) {
@@ -414,6 +447,7 @@ function Toevoegen({ id, onToegevoegd, onNietGevonden, onFout }: ToevoegenProps)
         zetHerkomst('');
         zetOmschrijving('');
         if (bestandsveld.current) bestandsveld.current.value = '';
+        focusNa(linkId(uitkomst.document));
         onToegevoegd(uitkomst.document);
       } else if (uitkomst.soort === 'niet gevonden') onNietGevonden();
       else if (uitkomst.soort === 'te groot') {
@@ -421,12 +455,18 @@ function Toevoegen({ id, onToegevoegd, onNietGevonden, onFout }: ToevoegenProps)
         onFout(NIET_TOEGEVOEGD);
       } else if (uitkomst.soort === 'ongeldig') {
         const eis = EIS_VAN_DE_API[uitkomst.fout];
-        toon(eis ?? {});
-        onFout(
-          eis ? NIET_TOEGEVOEGD : 'Het document is niet toegevoegd: het voldoet niet aan de eisen van de werkplek.',
-        );
-      } else onFout(bezet('toegevoegd', uitkomst.opnieuwNa));
+        if (eis) toon(eis);
+        else focusNa(TOEVOEGKNOP);
+        onFout(eis ? NIET_TOEGEVOEGD : 'Het document is niet toegevoegd: het voldoet niet aan de eisen.');
+      } else if (uitkomst.soort === 'onzeker') {
+        focusNa(TOEVOEGKNOP);
+        onOnzeker();
+      } else {
+        focusNa(TOEVOEGKNOP);
+        onFout(bezet('toegevoegd', uitkomst.opnieuwNa));
+      }
     } catch {
+      focusNa(TOEVOEGKNOP);
       onFout('Het document is niet toegevoegd. Probeer het opnieuw.');
     } finally {
       zetBezig(false);
@@ -483,7 +523,7 @@ function Toevoegen({ id, onToegevoegd, onNietGevonden, onFout }: ToevoegenProps)
             )}
           </Veld>
         </div>
-        <Button type="submit" purpose="primary" disabled={bezig}>
+        <Button id={TOEVOEGKNOP} type="submit" purpose="primary" disabled={bezig}>
           {bezig ? 'Bezig met toevoegen…' : 'Document toevoegen'}
         </Button>
       </form>

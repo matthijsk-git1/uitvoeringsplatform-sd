@@ -47,3 +47,14 @@ export const taaksoort: Record<Taak['soort'], string> = {
   overdracht: 'Overdracht',
   correctieverzoek: 'Correctieverzoek',
 };
+
+const tijdstipOpmaak = new Intl.DateTimeFormat('nl-NL', {
+  dateStyle: 'long',
+  timeStyle: 'short',
+  timeZone: 'Europe/Amsterdam',
+});
+
+/** Een tijdstip uit de API (ISO met tijdzone) in Nederlandse tijd: "12 november 2026 om 16:40". */
+export function tijdstip(iso: string): string {
+  return tijdstipOpmaak.format(new Date(iso));
+}

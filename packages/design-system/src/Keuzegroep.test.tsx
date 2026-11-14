@@ -14,7 +14,14 @@ const opties = [
 describe('Keuzegroep', () => {
   it('een groep met een naam, een keuzerondje per optie (fieldset en legend), en de uitleg als beschrijving', () => {
     render(
-      <Keuzegroep id="kanaal" legenda="Kanaal" uitleg="Hoe kwam de vraag binnen?" opties={opties} gekozen="balie" onKies={() => {}} />,
+      <Keuzegroep
+        id="kanaal"
+        legenda="Kanaal"
+        uitleg="Hoe kwam de vraag binnen?"
+        opties={opties}
+        gekozen="balie"
+        onKies={() => {}}
+      />,
     );
 
     const groep = screen.getByRole('group', { name: 'Kanaal' });
@@ -26,7 +33,15 @@ describe('Keuzegroep', () => {
 
   it('met een fout: de fout in de beschrijving, na de uitleg', () => {
     render(
-      <Keuzegroep id="kanaal" legenda="Kanaal" uitleg="Uitleg." fout="Kies het kanaal." opties={opties} gekozen={undefined} onKies={() => {}} />,
+      <Keuzegroep
+        id="kanaal"
+        legenda="Kanaal"
+        uitleg="Uitleg."
+        fout="Kies het kanaal."
+        opties={opties}
+        gekozen={undefined}
+        onKies={() => {}}
+      />,
     );
 
     expect(screen.getByRole('group', { name: 'Kanaal' }).getAttribute('aria-describedby')).toBe(

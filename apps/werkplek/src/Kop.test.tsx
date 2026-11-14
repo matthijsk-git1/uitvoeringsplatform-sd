@@ -26,7 +26,10 @@ describe('de kop van de consulent', () => {
     expect(k.getByText('Vlietdorp · Werkplek Wmo')).toBeDefined();
     expect(k.getByText('Proof of concept: alleen verzonnen gegevens.')).toBeDefined();
     const navigatie = within(k.getByRole('navigation', { name: 'Werkplek' }));
-    expect(navigatie.getAllByRole('link').map((l) => l.textContent)).toEqual(['Werkvoorraad']);
+    expect(navigatie.getAllByRole('link').map((l) => l.textContent)).toEqual([
+      'Werkvoorraad',
+      'Contactmoment vastleggen',
+    ]);
     expect(navigatie.getByRole('link', { name: 'Werkvoorraad' }).getAttribute('aria-current')).toBe('page');
     expect(k.getByRole('button', { name: 'Uitloggen' })).toBeDefined();
   });

@@ -27,7 +27,15 @@ export interface KeuzegroepProps<W extends string> {
 const heeft = (inhoud: ReactNode): boolean =>
   inhoud !== undefined && inhoud !== null && inhoud !== false && inhoud !== '';
 
-export function Keuzegroep<W extends string>({ id, legenda, uitleg, fout, opties, gekozen, onKies }: KeuzegroepProps<W>) {
+export function Keuzegroep<W extends string>({
+  id,
+  legenda,
+  uitleg,
+  fout,
+  opties,
+  gekozen,
+  onKies,
+}: KeuzegroepProps<W>) {
   const uitlegId = heeft(uitleg) ? `${id}-uitleg` : undefined;
   const foutId = heeft(fout) ? `${id}-fout` : undefined;
   const beschrijving = [uitlegId, foutId].filter(Boolean).join(' ');

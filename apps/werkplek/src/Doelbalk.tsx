@@ -17,6 +17,8 @@ export interface Doel {
   code: string;
   /** Wat de medewerker met dit doel ziet, met de grondslag. */
   uitleg: string;
+  /** Wanneer er een regel in de audittrail komt, als dat niet bij elke raadpleging is. */
+  audit?: string;
 }
 
 export const DOELEN = {
@@ -29,13 +31,25 @@ export const DOELEN = {
     code: 'onderzoek',
     uitleg: 'Je ziet wat je nodig hebt voor het onderzoek na deze melding (Wmo 2015, art. 5.1.1 lid 1).',
   },
+  // [A] Het contactmoment (W8): `POST /contactmomenten` schrijft `contact vastleggen`, maar alleen met een BSN, ook
+  // bij een weigering; anoniem geen regel (R-019, GC-033). Registreren (`POST /contactmomenten/:id/melding`) schrijft
+  // `melding ontvangen` (application/contactmoment.ts). De grondslag van `contact vastleggen` is een open vraag
+  // (domain/doel.ts, B1.2); de balk noemt daarom geen grondslag.
+  contactmoment: {
+    code: 'contact vastleggen',
+    uitleg: 'Je legt een vraag vast die geen melding is (R-019).',
+    audit:
+      'Met een BSN komt het vastleggen met dit doel in de audittrail, ook als het wordt geweigerd; een anoniem ' +
+      'contactmoment niet. Registreren als melding komt erin met het doel melding ontvangen.',
+  },
 } as const satisfies Record<string, Doel>;
 
 export function Doelbalk({ doel }: { doel: Doel }) {
   return (
     <Mededeling soort="neutraal">
       <p>
-        <strong>Doel: {doel.code}.</strong> {doel.uitleg} Deze raadpleging komt met dit doel in de audittrail.
+        <strong>Doel: {doel.code}.</strong> {doel.uitleg}{' '}
+        {doel.audit ?? 'Deze raadpleging komt met dit doel in de audittrail.'}
       </p>
     </Mededeling>
   );

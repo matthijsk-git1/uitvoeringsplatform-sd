@@ -3,6 +3,7 @@ import { Paragraph } from '@nl-design-system-candidate/paragraph-react/css';
 import { type ReactNode, useEffect, useState } from 'react';
 import { leesPad, leesPeildatum, type Padparameters } from './adres';
 import { haalIk, type Ik, logUit } from './bff/ik';
+import { ContactmomentScherm } from './ContactmomentScherm';
 import { type Doel, Doelbalk, DOELEN } from './Doelbalk';
 import { Kop } from './Kop';
 import { type Inlogmelding, Startscherm } from './Startscherm';
@@ -51,6 +52,7 @@ const SCHERMEN: readonly Scherm[] = [
   scherm('/meldingen/:id', null, DOELEN.zaak, ({ parameters, peildatum }) => (
     <ZaakScherm id={parameters.id} peildatum={peildatum} />
   )),
+  scherm('/contactmoment', 'consulent', DOELEN.contactmoment, () => <ContactmomentScherm />),
 ];
 
 type Stand = { soort: 'laden' } | { soort: 'uitgelogd' } | { soort: 'ingelogd'; ik: Ik } | { soort: 'fout' };

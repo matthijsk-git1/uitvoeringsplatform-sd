@@ -11,6 +11,7 @@ import { weergavenaam } from './opmaak';
 
 const LINKS: readonly { tekst: string; pad: string; rol: string }[] = [
   { tekst: 'Werkvoorraad', pad: '/', rol: 'consulent' },
+  { tekst: 'Contactmoment vastleggen', pad: '/contactmoment', rol: 'consulent' },
 ];
 
 export function Kop({

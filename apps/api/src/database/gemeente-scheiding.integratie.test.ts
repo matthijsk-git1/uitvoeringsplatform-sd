@@ -91,7 +91,7 @@ describe('teams (ADR-0020, afgedwongen door de database)', () => {
     ).rejects.toThrow(/melding_team_fk/);
   });
 
-  it('de app-rol kan teams en lidmaatschappen lezen', async () => {
+  it('de app-rol kan teams, lidmaatschappen en medewerkers lezen', async () => {
     const team = await databases
       .voor(vlietdorp)
       .selectFrom('team')
@@ -100,6 +100,7 @@ describe('teams (ADR-0020, afgedwongen door de database)', () => {
       .execute();
     expect(team).toEqual([{ id: STANDAARDTEAM, naam: 'Standaardteam' }]);
     await expect(databases.voor(vlietdorp).selectFrom('teamlid').selectAll().execute()).resolves.toBeDefined();
+    await expect(databases.voor(vlietdorp).selectFrom('medewerker').selectAll().execute()).resolves.toBeDefined();
   });
 });
 
@@ -265,6 +266,14 @@ describe('audittrail is append-only (afgedwongen door de database)', () => {
       sql`insert into teamlid (team, medewerker, rol) values ('standaard', 'x', 'teamleider')`,
     ],
     ['een lidmaatschap verwijderen', sql`delete from teamlid`],
+    // ADR-0034: de naam van een medewerker zet de beheerrol, de app-rol leest hem alleen.
+    [
+      'een medewerker met een naam aanmaken',
+      sql`insert into medewerker (id, weergavenaam) values ('indringer', 'Indringer Synthetisch')`,
+    ],
+    ['de naam van een medewerker wijzigen', sql`update medewerker set weergavenaam = 'gewijzigd'`],
+    ['een medewerker verwijderen', sql`delete from medewerker`],
+    ['alle medewerkers leegmaken', sql`truncate medewerker`],
     [
       'een verdeelregel aanmaken (ADR-0027)',
       sql`insert into verdeelregel (id, versie, team, soort) values ('indringer', 1, 'standaard', 'caseload')`,

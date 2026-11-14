@@ -40,6 +40,7 @@ interface Schema {
   verdeelregel_wijk: { regel: string; versie: number; wijkcode: string; consulent: string };
   team: { id: string; naam: string };
   teamlid: { team: string; medewerker: string; rol: string };
+  medewerker: { id: string; weergavenaam: string };
   betrokkenheid: { melding: string; persoon: string; rol: string };
   verslag: { id: string; melding: string };
   verslagversie: {
@@ -224,6 +225,21 @@ export async function legHulpvraagVastAlsTestgegeven(
 
 const medewerkerId = (medewerker: string): Promise<string> =>
   gebruikerId(gemeenteVan(medewerker), gebruikersnaam(medewerker));
+
+/**
+ * Een medewerker met een weergavenaam (ADR-0034), zoals een teamleider die in de keuzelijst ziet. Alleen synthetische
+ * namen, zoals in de realms ("Fatima Synthetisch"). Als beheerrol: de app-rol mag de tabel alleen lezen (migratie
+ * 0020). Bestaat de medewerker al, dan krijgt hij deze naam; zo hangt de uitkomst niet af van een eerdere run of de
+ * demo (LES-0011). Zonder auditregel, net als de andere testgegevens.
+ */
+export async function geefMedewerkerEenNaamAlsTestgegeven(medewerker: string, weergavenaam: string): Promise<void> {
+  if (!/Synthetisch/.test(weergavenaam)) throw new Error(`Alleen synthetische namen als testgegeven: ${weergavenaam}`);
+  await alsBeheerder(gemeenteVan(medewerker))
+    .insertInto('medewerker')
+    .values({ id: await medewerkerId(medewerker), weergavenaam })
+    .onConflict((oc) => oc.column('id').doUpdateSet({ weergavenaam }))
+    .execute();
+}
 
 /**
  * Wat een scenario aan het portaalteam (het standaardteam) verandert; ruimOp haalt precies dit weer weg, ook na een

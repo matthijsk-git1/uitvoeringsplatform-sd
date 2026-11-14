@@ -4,7 +4,7 @@ import type { Doel } from '../domain/doel.js';
 import { toetsDoel } from '../domain/rol-doel.js';
 import type { Status } from '../domain/status.js';
 import type { OpgeslagenTaak } from '../domain/taak.js';
-import type { Lidmaatschap } from '../domain/team.js';
+import type { LidMetNaam, Lidmaatschap } from '../domain/team.js';
 
 // Poorten van de applicatielaag (ADR-0001). De adapters in ../adapters implementeren ze.
 
@@ -43,6 +43,21 @@ export interface MeldingInhoudLezer {
 export interface TeamsLezer {
   /** De lidmaatschappen van een medewerker (intern ID uit het token) in de eigen gemeente. */
   lidmaatschappenVan(gemeente: GemeenteId, medewerker: string): Promise<Lidmaatschap[]>;
+}
+
+/** De eigen teams met hun leden (ADR-0034): alles in één transactie in de database van één gemeente. */
+export interface MijnTeamsopslag {
+  /** De lidmaatschappen van een medewerker (intern ID uit het token). */
+  lidmaatschappenVan(medewerker: string): Promise<Lidmaatschap[]>;
+  /** ID en naam van deze teams. */
+  teams(ids: readonly string[]): Promise<{ readonly id: string; readonly naam: string }[]>;
+  /** Alle lidmaatschappen in deze teams, met de weergavenaam van het lid (of null als die er niet is). */
+  ledenVan(teams: readonly string[]): Promise<LidMetNaam[]>;
+  schrijfAudit(regel: AuditRegel): Promise<void>;
+}
+
+export interface MijnTeamstransacties {
+  binnen<T>(gemeente: GemeenteId, werk: (opslag: MijnTeamsopslag) => Promise<T>): Promise<T>;
 }
 
 /** Een statusovergang, alleen geldig als de melding nog deze status en toewijzing heeft. */

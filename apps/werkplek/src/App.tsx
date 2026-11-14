@@ -28,14 +28,14 @@ interface Scherm {
   /** Het pad van de link in de kop die bij dit scherm hoort (`./Kop.tsx`); meestal het eigen pad. */
   kop: string;
   /** Het scherm voor dit adres, of undefined als het pad niet past. */
-  bij(pad: string, peildatum: string | undefined): ReactNode | undefined;
+  bij(pad: string, peildatum: string | undefined, ik: Ik): ReactNode | undefined;
 }
 
 function scherm<P extends string>(
   pad: P,
   rol: string | null,
   doel: Doel,
-  toon: (adres: { parameters: Padparameters<P>; peildatum: string | undefined }) => ReactNode,
+  toon: (adres: { parameters: Padparameters<P>; peildatum: string | undefined; ik: Ik }) => ReactNode,
   kop: string = pad,
 ): Scherm {
   return {
@@ -43,12 +43,16 @@ function scherm<P extends string>(
     rol,
     doel,
     kop,
-    bij(huidig, peildatum) {
+    bij(huidig, peildatum, ik) {
       const parameters = leesPad(pad, huidig);
-      return parameters && toon({ parameters, peildatum });
+      return parameters && toon({ parameters, peildatum, ik });
     },
   };
 }
+
+/** Wat op het startscherm (`/`) staat, in woorden: met alleen de rol teamleider de teamwerkvoorraad (keuze 5). */
+const startschermVan = (ik: Ik): string =>
+  ik.rollen.includes('teamleider') && !ik.rollen.includes('consulent') ? 'de teamwerkvoorraad' : 'de werkvoorraad';
 
 const teamwerkvoorraad = ({ peildatum }: { peildatum: string | undefined }) => (
   <TeamwerkvoorraadScherm peildatum={peildatum} />
@@ -61,8 +65,8 @@ const SCHERMEN: readonly Scherm[] = [
   // Met alleen de rol teamleider is de teamwerkvoorraad het startscherm (plan van aanpak, keuze 5).
   scherm('/', 'teamleider', DOELEN.teamwerkvoorraad, teamwerkvoorraad, '/team'),
   scherm('/team', 'teamleider', DOELEN.teamwerkvoorraad, teamwerkvoorraad),
-  scherm('/meldingen/:id', null, DOELEN.zaak, ({ parameters, peildatum }) => (
-    <ZaakScherm id={parameters.id} peildatum={peildatum} />
+  scherm('/meldingen/:id', null, DOELEN.zaak, ({ parameters, peildatum, ik }) => (
+    <ZaakScherm id={parameters.id} peildatum={peildatum} terugNaar={startschermVan(ik)} />
   )),
 ];
 
@@ -115,7 +119,7 @@ type Keuze = { soort: 'scherm'; scherm: Scherm; inhoud: ReactNode } | { soort: '
 function kies(ik: Ik, pad: string, peildatum: string | undefined): Keuze {
   let bestaat = false;
   for (const s of SCHERMEN) {
-    const inhoud = s.bij(pad, peildatum);
+    const inhoud = s.bij(pad, peildatum, ik);
     if (inhoud === undefined) continue;
     bestaat = true;
     if (s.rol === null || ik.rollen.includes(s.rol)) return { soort: 'scherm', scherm: s, inhoud };

@@ -24,7 +24,16 @@ type Stand =
   { soort: 'laden' } | { soort: 'gevonden'; melding: Melding } | { soort: 'niet gevonden' } | { soort: 'fout' };
 
 /** De API beslist of je de melding mag zien; niet toegewezen is hetzelfde als niet gevonden. */
-export function ZaakScherm({ id, peildatum }: { id: string; peildatum: string | undefined }) {
+export function ZaakScherm({
+  id,
+  peildatum,
+  terugNaar = 'de werkvoorraad',
+}: {
+  id: string;
+  peildatum: string | undefined;
+  /** Wat op het startscherm staat, waar de link terug heen gaat (`App.tsx`). */
+  terugNaar?: string;
+}) {
   const [stand, zetStand] = useState<Stand>({ soort: 'laden' });
   const [bericht, zetBericht] = useState('');
   const [bezig, zetBezig] = useState(false);
@@ -52,7 +61,7 @@ export function ZaakScherm({ id, peildatum }: { id: string; peildatum: string | 
   return (
     <>
       <Paragraph>
-        <Link href={metPeildatum('/', peildatum)}>Terug naar de werkvoorraad</Link>
+        <Link href={metPeildatum('/', peildatum)}>{`Terug naar ${terugNaar}`}</Link>
       </Paragraph>
       <Heading level={1}>Melding {id}</Heading>
       <div role="status">{bericht && <Mededeling soort="info">{bericht}</Mededeling>}</div>

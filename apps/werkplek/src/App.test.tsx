@@ -96,3 +96,19 @@ describe('een melding openen', () => {
     expect((await screen.findByRole('link', { name: 'M-3' })).getAttribute('href')).toBe('/meldingen/M-3');
   });
 });
+
+// De link terug op de zaak gaat naar het startscherm (`/`); de tekst zegt wat daar staat (keuze 5).
+describe.each([
+  ['een consulent', consulent, 'Terug naar de werkvoorraad'],
+  ['een consulent die ook teamleider is', consulentEnTeamleider, 'Terug naar de werkvoorraad'],
+  ['een teamleider zonder rol consulent', teamleider, 'Terug naar de teamwerkvoorraad'],
+])('%s op de zaak', (_, ik, tekst) => {
+  it(`de link terug heet "${tekst}" en gaat naar het startscherm, met de peildatum`, async () => {
+    bff.ingelogd(ik);
+    window.history.replaceState({}, '', '/meldingen/M-1?peildatum=2026-11-16');
+    render(<App />);
+
+    await screen.findByRole('alert');
+    expect(screen.getByRole('link', { name: tekst }).getAttribute('href')).toBe('/?peildatum=2026-11-16');
+  });
+});

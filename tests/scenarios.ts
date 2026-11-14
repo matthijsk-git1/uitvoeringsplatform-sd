@@ -64,7 +64,8 @@ export const UITGESTELD: Readonly<Record<string, string>> = {};
  * draaien wel via de API-driver. Aanvulling op ADR-0006: een kernhandeling zonder scherm in de
  * werkplek kan nog niet via de browser.
  */
-const TEAMLEIDER_ZONDER_SCHERM = 'in week 3 geen scherm voor de teamleider in de werkplek (besluiten-teamleider T7)';
+// Sinds T1 heeft de teamleider de teamwerkvoorraad; alleen herverdelen heeft nog geen scherm.
+const TEAMLEIDER_ZONDER_SCHERM = 'de werkplek heeft nog geen scherm voor herverdelen (T2)';
 const TEAMLEIDER_ZONDER_OPPAKKEN =
   'de teamwerkvoorraad biedt de teamleider geen oppakken; de weigering van de API toetst alleen de API-run (T1)';
 const VERSLAG_ZONDER_SCHERM = 'de werkplek heeft nog geen scherm voor het verslag (R-012, R-014, R-017)';

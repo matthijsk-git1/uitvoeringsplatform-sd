@@ -120,6 +120,15 @@ export async function logInInHetPortaal(context: BrowserContext, inwoner: string
   return logInOp(context, new URL('/', omgeving('PORTAAL_URL')).href, inwoner);
 }
 
+/**
+ * Stuurt het Keycloak-formulier voor het portaal, met dezelfde omgang met de inloglimiet als `logInInHetPortaal`, maar
+ * wacht niet op het ingelogde scherm: de BFF van het portaal kan de inlog nog weigeren (geen inwoner, ADR-0026). Wat
+ * er daarna staat, toetst de aanroeper.
+ */
+export async function stuurInlogInHetPortaal(context: BrowserContext, gebruiker: string): Promise<Page> {
+  return stuurInlog(context, new URL('/', omgeving('PORTAAL_URL')).href, gebruiker);
+}
+
 // De BFF laat per adres 20 inlogpogingen per minuut toe, in een vast venster van een minuut (M4). Een eerdere stap
 // kan die al hebben opgebruikt: dan wachten zoals Retry-After zegt, in plaats van te rekenen op een vers venster
 // (LES-0011). Na één keer wachten is het venster vers; een tweede keer wachten vangt een venster op dat een ander
@@ -135,6 +144,13 @@ const LANGSTE_WACHT_MS = 61_000;
 export const LANGSTE_WACHT_OP_INLOGLIMIET_MS = (INLOGPOGINGEN - 1) * LANGSTE_WACHT_MS;
 
 async function logInOp(context: BrowserContext, startscherm: string, gebruiker: string): Promise<Page> {
+  const pagina = await stuurInlog(context, startscherm, gebruiker);
+  await pagina.getByRole('button', { name: 'Uitloggen' }).waitFor();
+  return pagina;
+}
+
+/** Inloggen tot en met het versturen van het Keycloak-formulier; wacht zo nodig op de inloglimiet. */
+async function stuurInlog(context: BrowserContext, startscherm: string, gebruiker: string): Promise<Page> {
   const pagina = await context.newPage();
   const gemeente = gemeenteVan(gebruiker);
   for (let poging = 1; ; poging++) {
@@ -154,6 +170,5 @@ async function logInOp(context: BrowserContext, startscherm: string, gebruiker: 
   await pagina.locator('#username').fill(gebruikersnaam(gebruiker));
   await pagina.locator('#password').fill(await wachtwoord(gemeente, gebruikersnaam(gebruiker)));
   await pagina.locator('#kc-login').click();
-  await pagina.getByRole('button', { name: 'Uitloggen' }).waitFor();
   return pagina;
 }

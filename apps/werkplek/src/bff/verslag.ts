@@ -1,8 +1,9 @@
 import { z } from 'zod';
-import { CSRF, json } from './basis';
+import { CSRF, json, opnieuwNa } from './basis';
 
-// Het verslag van het onderzoek (W4; R-012, ADR-0028): het concept lezen en opslaan. Delen met de inwoner en de
-// correcties komen later (plan-werkplek-zaak-en-verslag.md, stap 3 en 4); het schema kent het hele antwoord al.
+// Het verslag van het onderzoek (W4; R-012, R-014, ADR-0028): het concept lezen en opslaan, en delen met de inwoner
+// (plan-werkplek-zaak-en-verslag.md, stap 2 en 3). De correcties komen later (stap 4); het schema kent het hele
+// antwoord al.
 // [A] De schema's blijven in de werkplek; gedeelde schema's in packages/ zijn stap 5.3 van het herstelplan.
 
 const letterSchema = z.enum(['a', 'b', 'c', 'd', 'e', 'f', 'g']);
@@ -125,5 +126,92 @@ export async function slaConceptOp(id: string, onderwerpen: readonly OnderwerpIn
     return { uitkomst: 'opgeslagen', verslag: await json(antwoord, verslagSchema) };
   } catch {
     return { uitkomst: 'fout' };
+  }
+}
+
+/** Het antwoord van `POST /api/meldingen/:id/verslag/verstrekken` (R-014): de nieuwe versie, `Verstrekt` in de API. */
+export const verstrektSchema = z.object({
+  verslag: z.string(),
+  versie: z.number().int(),
+  /** ISO-tijdstip waarop de versie in het portaal toegankelijk werd (B-007 art. 2:19 onder b). */
+  verstrektOp: z.string(),
+  /** Het interne ID van de cliënt. Het scherm toont het niet. */
+  verstrektAan: z.string(),
+});
+
+export type Verstrekt = z.infer<typeof verstrektSchema>;
+
+/**
+ * Een 422 van verstrekken (ADR-0028, aanvulling 2026-11-14): naast de zin in `message` de reden als vaste waarde, en
+ * bij een leeg onderwerp de lege letters in `leeg`. Het scherm leest de reden, nooit de zin (besluit 1 in het plan).
+ */
+export const nietGedeeldSchema = z.object({
+  statusCode: z.literal(422),
+  error: z.string(),
+  message: z.string(),
+  reden: z.string(),
+  leeg: z.array(letterSchema).optional(),
+});
+
+export type Delen =
+  | { uitkomst: 'gedeeld'; verstrekt: Verstrekt }
+  /** 422: een of meer onderwerpen zijn leeg (R-014, punt 5). */
+  | { uitkomst: 'leeg onderwerp'; leeg: readonly Letter[] }
+  /** 422: de cliënt stemde niet in met berichten via het portaal (B-007 art. 2:8); per post kan nog niet. */
+  | { uitkomst: 'geen instemming' }
+  /** 422: er is nog niets opgeslagen. */
+  | { uitkomst: 'geen verslag' }
+  /** 422 met een reden die het scherm niet kent, of zonder leesbare reden. */
+  | { uitkomst: 'niet gedeeld' }
+  /** 409: het verslag is al gedeeld; een nieuwe versie komt alleen met een correctieverzoek (R-017). */
+  | { uitkomst: 'al gedeeld' }
+  | { uitkomst: 'niet gevonden' }
+  /** 503 met Retry-After: de melding is even bezet (ADR-0033, aanvulling 2026-11-14); niets is gedeeld. */
+  | { uitkomst: 'bezet'; opnieuwNa: number | null }
+  | { uitkomst: 'sessie verlopen' }
+  /**
+   * Geen duidelijk antwoord (502, 504, een verbinding die wegviel, een geslaagd antwoord dat niet te lezen is): de API
+   * kan het verslag wel hebben gedeeld. Zoals bij de documenten (review PR #241, M1).
+   */
+  | { uitkomst: 'onzeker' }
+  | { uitkomst: 'fout' };
+
+const ONZEKER = [502, 504];
+
+/**
+ * Deelt het opgeslagen concept met de inwoner: de API verstrekt wat is opgeslagen, niet wat op het scherm staat
+ * (R-014). Eén aanroep, één auditregel `verstrekken` of `verstrekken geweigerd`. Geeft de uitkomst, nooit een
+ * uitzondering.
+ */
+export async function deelVerslag(id: string): Promise<Delen> {
+  let antwoord: Response;
+  try {
+    antwoord = await fetch(`/api/meldingen/${encodeURIComponent(id)}/verslag/verstrekken`, {
+      method: 'POST',
+      headers: CSRF,
+    });
+  } catch {
+    return { uitkomst: 'onzeker' };
+  }
+  if (ONZEKER.includes(antwoord.status)) return { uitkomst: 'onzeker' };
+  if (antwoord.status === 404) return { uitkomst: 'niet gevonden' };
+  if (antwoord.status === 409) return { uitkomst: 'al gedeeld' };
+  if (antwoord.status === 401) return { uitkomst: 'sessie verlopen' };
+  if (antwoord.status === 503) return { uitkomst: 'bezet', opnieuwNa: opnieuwNa(antwoord) };
+  if (antwoord.status === 422) {
+    const lichaam = nietGedeeldSchema.partial().safeParse(await antwoord.json().catch(() => undefined));
+    const reden = lichaam.success ? lichaam.data.reden : undefined;
+    const leeg = lichaam.success ? lichaam.data.leeg : undefined;
+    if (reden === 'leeg onderwerp' && leeg !== undefined && leeg.length > 0)
+      return { uitkomst: 'leeg onderwerp', leeg };
+    if (reden === 'geen instemming') return { uitkomst: 'geen instemming' };
+    if (reden === 'geen verslag') return { uitkomst: 'geen verslag' };
+    return { uitkomst: 'niet gedeeld' };
+  }
+  if (!antwoord.ok) return { uitkomst: 'fout' };
+  try {
+    return { uitkomst: 'gedeeld', verstrekt: await json(antwoord, verstrektSchema) };
+  } catch {
+    return { uitkomst: 'onzeker' };
   }
 }

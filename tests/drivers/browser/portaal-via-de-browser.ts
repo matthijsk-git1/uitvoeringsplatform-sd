@@ -7,10 +7,9 @@ import {
   type UitkomstMelden,
   type VerslagVoorDeInwoner,
 } from '../../dsl/poorten.ts';
-import { wachtwoord } from '../api/aanmelden.ts';
-import { gebruikersnaam, gemeenteVan, legIdVast, omgeving } from '../context.ts';
+import { legIdVast, omgeving } from '../context.ts';
 import { kalenderdatum } from './datum.ts';
-import { nieuweContext, weergavenaam } from './werk-via-de-browser.ts';
+import { nieuweContext, stuurInlogInHetPortaal } from './werk-via-de-browser.ts';
 
 // Browserdriver voor het portaal van de inwoner (ADR-0006, ADR-0026): dezelfde handelingen als de API-driver, via
 // het portaal in Chromium, door de BFF van het portaal heen. Zoeken op rol en toegankelijke naam (testen.md); alleen
@@ -20,7 +19,11 @@ import { nieuweContext, weergavenaam } from './werk-via-de-browser.ts';
 /** Een synthetische hulpvraag (testen.md); wat erin staat, doet er voor de scenario's niet toe. */
 const HULPVRAAG = 'Synthetisch: hulp bij het huishouden na een operatie.';
 
-const VERSLAG_ALLEEN_VIA_DE_API = 'Het verslag draait nog alleen via de API (ALLEEN_VIA_DE_API)';
+const CORRECTIE_ALLEEN_VIA_DE_API =
+  'Een correctie vragen en de afhandeling lezen draaien nog alleen via de API (ALLEEN_VIA_DE_API; stap 4)';
+
+/** De letters van de zeven onderwerpen (R-012), in de volgorde van de wet. */
+const LETTERS = ['a', 'b', 'c', 'd', 'e', 'f', 'g'] as const;
 
 /** Het laatste deel van een link naar /meldingen/:id. */
 const meldingUitLink = (href: string | null): string => {
@@ -51,19 +54,14 @@ export class GebruikHetPortaalViaDeBrowser extends GebruikHetPortaal {
   }
 
   /**
-   * Een eigen browsercontext per actor, ingelogd via het startscherm en Keycloak. Weigert de BFF de inlog (geen
+   * Een eigen browsercontext per actor, ingelogd via het startscherm en Keycloak; één keer per scenario. Bij de
+   * inloglimiet van de BFF wacht het inloggen zoals in de werkplek (LES-0011, LES-0016). Weigert de BFF de inlog (geen
    * inwoner, ADR-0026), dan staat dat op het startscherm.
    */
   #ingelogd(): Promise<Page | 'geweigerd'> {
     this.#pagina ??= (async () => {
       this.#context = await nieuweContext();
-      const pagina = await this.#context.newPage();
-      const gemeente = gemeenteVan(this.#inwoner);
-      await pagina.goto(this.#url('/'));
-      await pagina.getByRole('link', { name: `Inloggen bij ${weergavenaam(gemeente)}` }).click();
-      await pagina.locator('#username').fill(gebruikersnaam(this.#inwoner));
-      await pagina.locator('#password').fill(await wachtwoord(gemeente, gebruikersnaam(this.#inwoner)));
-      await pagina.locator('#kc-login').click();
+      const pagina = await stuurInlogInHetPortaal(this.#context, this.#inwoner);
       const uitloggen = pagina.getByRole('button', { name: 'Uitloggen' });
       const geweigerd = pagina.getByRole('status').filter({ hasText: 'Het portaal is voor inwoners' });
       await uitloggen.or(geweigerd).waitFor();
@@ -137,18 +135,44 @@ export class GebruikHetPortaalViaDeBrowser extends GebruikHetPortaal {
     return (await geweigerd.isVisible()) ? 'geweigerd' : 'getoond';
   }
 
-  // Het verslag in het portaal (R-014, R-017). Het scherm bestaat, maar de scenario's erover hebben ook de consulent
-  // nodig, en de werkplek heeft nog geen scherm voor het verslag: ze staan in ALLEEN_VIA_DE_API.
-  leesVerslag(): Promise<VerslagVoorDeInwoner | 'geweigerd'> {
-    throw new Error(VERSLAG_ALLEEN_VIA_DE_API);
+  /**
+   * Het verslag zoals de inwoner het leest (R-014): de versie en de dag van verstrekken uit de gegevens bovenaan, en per
+   * onderwerp of er iets staat naast de wettekst (de inhoud, of "niet van toepassing" met de reden). Niet de cliënt, of
+   * nog niets verstrekt: het portaal zegt "niet gevonden" (de API gaf 404 en schreef een auditregel).
+   * `verstrektOp` is alleen de dag (JJJJ-MM-DD): het scherm toont geen uur, en de DSL vergelijkt alleen de dag.
+   */
+  async leesVerslag(melding: string): Promise<VerslagVoorDeInwoner | 'geweigerd'> {
+    const pagina = await this.#inwonerPagina();
+    await pagina.goto(this.#url(`/meldingen/${encodeURIComponent(melding)}/verslag`));
+    const getoond = pagina.getByRole('heading', { level: 1, name: 'Verslag van het onderzoek' });
+    const geweigerd = pagina.getByRole('heading', { level: 1, name: 'Verslag niet gevonden' });
+    const fout = pagina.getByRole('alert').filter({ hasText: 'Het verslag kon niet worden opgehaald' });
+    await getoond.or(geweigerd).or(fout).first().waitFor();
+    if (await geweigerd.isVisible()) return 'geweigerd';
+    if (await fout.isVisible()) throw new Error('Het portaal kon het verslag niet ophalen');
+
+    const ingevuld: string[] = [];
+    for (const letter of LETTERS) {
+      const onderwerp = pagina.getByRole('region', { name: `Onderwerp ${letter}`, exact: true });
+      // Elk onderwerp heeft de wettekst als uitleg; ingevuld is er nog een alinea naast.
+      const tekst = onderwerp.getByRole('paragraph').filter({ hasNotText: /^Het college onderzoekt / });
+      if ((await tekst.count()) > 0) ingevuld.push(letter);
+    }
+    return {
+      versie: Number.parseInt((await waardeBij(pagina, 'Versie').innerText()).trim(), 10),
+      verstrektOp: kalenderdatum(await waardeBij(pagina, 'Met u gedeeld op').innerText()),
+      ingevuld,
+    };
   }
 
+  // Een correctie vragen en de afhandeling lezen (R-017): de scenario's erover hebben de werkplek nodig voor het
+  // afhandelen, en dat kan pas met stap 4. Ze staan nog in ALLEEN_VIA_DE_API.
   vraagCorrectie(): Promise<string> {
-    throw new Error(VERSLAG_ALLEEN_VIA_DE_API);
+    throw new Error(CORRECTIE_ALLEEN_VIA_DE_API);
   }
 
   correctie(): Promise<Correctie> {
-    throw new Error(VERSLAG_ALLEEN_VIA_DE_API);
+    throw new Error(CORRECTIE_ALLEEN_VIA_DE_API);
   }
 
   /**

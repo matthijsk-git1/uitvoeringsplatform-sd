@@ -7,25 +7,32 @@ import { Kaart } from '@uitvoeringsplatform/design-system/kaart';
 // Een mededeling, zoals een fout of een bevestiging; niet te verwarren met een Wmo-melding.
 import { Melding as Mededeling } from '@uitvoeringsplatform/design-system/melding';
 import { Veld } from '@uitvoeringsplatform/design-system/veld';
-import { type FormEvent, type ReactNode, useCallback, useEffect, useState } from 'react';
+import { type FormEvent, type ReactNode, useCallback, useEffect, useId, useRef, useState } from 'react';
 import { metPeildatum } from './adres';
 import { BffFout } from './bff/basis';
 import {
+  type Delen,
+  deelVerslag,
   haalVerslag,
   type Letter,
   type Onderwerp,
   type OnderwerpInvoer,
   slaConceptOp,
   type Verslag,
+  type Verstrekt,
 } from './bff/verslag';
 import { tijdstip } from './opmaak';
+import './verslag.css';
 
-// Het verslag van het onderzoek (W4; R-012, ADR-0028): het concept lezen en opslaan
-// (plan-werkplek-zaak-en-verslag.md, stap 2). De zeven onderwerpen heten "Onderwerp a" tot en met "g", met de
+// Het verslag van het onderzoek (W4; R-012, R-014, ADR-0028): het concept lezen en opslaan, en delen met de inwoner
+// (plan-werkplek-zaak-en-verslag.md, stap 2 en 3). De zeven onderwerpen heten "Onderwerp a" tot en met "g", met de
 // wettekst uit de API als uitleg (besluit 2). Opslaan is een knop, geen automatisch opslaan: elke keer opslaan is
 // één auditregel. Het scherm stuurt wat er staat en toetst zelf niets: of een onderwerp klopt (inhoud, of niet van
-// toepassing met een reden, nooit beide; de grenzen), zegt de API met een 422. Delen met de inwoner en de
-// correcties komen met stap 3 en 4.
+// toepassing met een reden, nooit beide; de grenzen), zegt de API met een 422.
+// Delen verstrekt wat is opgeslagen (R-014), na een bevestiging, want het kan niet terug [P]. Staat er iets op het
+// scherm dat nog niet is opgeslagen, dan zegt het scherm dat eerst opslaan nodig is en stuurt het niets: zo is één
+// klik één aanroep. Een weigering toont het scherm aan de hand van het veld `reden`, nooit van de zin (besluit 1).
+// De correcties komen met stap 4.
 
 /** Een onderwerp zoals het in het formulier staat. */
 interface Invoer {
@@ -43,6 +50,16 @@ type Stand =
 
 type Bericht = { soort: 'opgeslagen' } | { soort: 'fout'; tekst: ReactNode } | null;
 
+/** Wat het scherm na delen zegt: een bevestiging in het live-gebied, of een fout. */
+type Deelbericht = { soort: 'gelukt'; tekst: string } | { soort: 'fout'; tekst: ReactNode } | null;
+
+/** Waar delen staat: de knop, of de vraag of je het zeker weet. */
+type Delenstap = 'knop' | 'bevestigen';
+
+const DELEN_KNOP = 'verslag-delen';
+const GELUKT = 'verslag-gedeeld';
+
+const lijst = new Intl.ListFormat('nl-NL', { type: 'conjunction' });
 function invoerVan(onderwerpen: readonly Onderwerp[]): Record<Letter, Invoer> {
   return Object.fromEntries(
     onderwerpen.map((o) => [
@@ -62,11 +79,60 @@ function verzoekVan(letter: Letter, { inhoud, nietVanToepassing, reden, herkomst
   return nietVanToepassing ? { letter, inhoud, nietVanToepassing: { reden }, herkomst } : { letter, inhoud, herkomst };
 }
 
+/**
+ * Of er iets op het scherm staat dat nog niet is opgeslagen: wat opslaan zou sturen, tegen wat de API het laatst gaf.
+ * Niet van toepassing aan en weer uit met dezelfde reden is dus geen wijziging.
+ */
+function nietOpgeslagen(verslag: Verslag, invoer: Record<Letter, Invoer>): boolean {
+  const opgeslagen = invoerVan(verslag.onderwerpen);
+  return verslag.onderwerpen.some(
+    ({ letter }) =>
+      JSON.stringify(verzoekVan(letter, invoer[letter])) !== JSON.stringify(verzoekVan(letter, opgeslagen[letter])),
+  );
+}
+
+/** Het verslag na delen, zonder het opnieuw op te halen: dat zou een tweede auditregel zijn. */
+function naDelen(verslag: Verslag, verstrekt: Verstrekt): Verslag {
+  return {
+    ...verslag,
+    verslag: verstrekt.verslag,
+    status: 'verstrekt',
+    versies: [
+      ...verslag.versies.map((v) => ({ ...v, status: 'vervangen' as const })),
+      {
+        versie: verstrekt.versie,
+        verstrektOp: verstrekt.verstrektOp,
+        verstrektAan: verstrekt.verstrektAan,
+        reactie: null,
+        correctieverzoeken: [],
+        status: 'verstrekt',
+      },
+    ],
+  };
+}
+
+/**
+ * Zet na de volgende render de focus op het element met dit ID: een knop die dan weer aan staat, of een veld met een
+ * fout. Een knop die weggaat terwijl hij de focus heeft, laat de focus anders op de pagina vallen (WCAG 2.4.3).
+ */
+function useFocusNa(): (elementId: string) => void {
+  const [doel, zetDoel] = useState<{ elementId: string } | null>(null);
+  useEffect(() => {
+    if (doel) document.getElementById(doel.elementId)?.focus();
+  }, [doel]);
+  return useCallback((elementId: string) => zetDoel({ elementId }), []);
+}
+
 /** De API beslist of je het verslag mag zien; niet toegewezen is hetzelfde als niet gevonden (ADR-0020). */
 export function VerslagScherm({ id, peildatum }: { id: string; peildatum: string | undefined }) {
   const [stand, zetStand] = useState<Stand>({ soort: 'laden' });
   const [bericht, zetBericht] = useState<Bericht>(null);
   const [bezig, zetBezig] = useState(false);
+  const [delenstap, zetDelenstap] = useState<Delenstap>('knop');
+  const [deelbericht, zetDeelbericht] = useState<Deelbericht>(null);
+  /** De onderwerpen die bij de laatste keer delen leeg waren; elk krijgt een fout aan het veld. */
+  const [leeg, zetLeeg] = useState<readonly Letter[]>([]);
+  const focusNa = useFocusNa();
 
   const laad = useCallback(async () => {
     try {
@@ -102,6 +168,7 @@ export function VerslagScherm({ id, peildatum }: { id: string; peildatum: string
     if (stand.soort !== 'gevonden' || alleenLezen) return;
     zetBezig(true);
     zetBericht(null);
+    zetDeelbericht(null);
     const uitkomst = await slaConceptOp(
       id,
       stand.verslag.onderwerpen.map(({ letter }) => verzoekVan(letter, stand.invoer[letter])),
@@ -111,8 +178,69 @@ export function VerslagScherm({ id, peildatum }: { id: string; peildatum: string
       const verslag = uitkomst.verslag;
       zetStand({ soort: 'gevonden', verslag, invoer: invoerVan(verslag.onderwerpen) });
       zetBericht({ soort: 'opgeslagen' });
+      // Wat bij delen leeg was, zegt het volgende delen opnieuw; na opslaan klopt het misschien niet meer.
+      zetLeeg([]);
     } else {
       zetBericht({ soort: 'fout', tekst: foutbij(uitkomst) });
+    }
+    zetBezig(false);
+  }
+
+  /** De knop Delen: eerst de vraag, of eerst opslaan als er iets op het scherm staat dat nog niet is opgeslagen. */
+  function vraagOmTeDelen() {
+    if (stand.soort !== 'gevonden' || bezig) return;
+    zetBericht(null);
+    if (nietOpgeslagen(stand.verslag, stand.invoer)) {
+      zetDeelbericht({ soort: 'fout', tekst: EERST_OPSLAAN });
+      return;
+    }
+    zetDeelbericht(null);
+    zetDelenstap('bevestigen');
+  }
+
+  function annuleer() {
+    zetDelenstap('knop');
+    focusNa(DELEN_KNOP);
+  }
+
+  /** Ja, delen: één aanroep. Wat de API deelt, is wat is opgeslagen; daarom eerst nog eens kijken of dat zo is. */
+  async function deel() {
+    if (stand.soort !== 'gevonden' || bezig) return;
+    zetBericht(null);
+    if (nietOpgeslagen(stand.verslag, stand.invoer)) {
+      zetDelenstap('knop');
+      zetDeelbericht({ soort: 'fout', tekst: EERST_OPSLAAN });
+      focusNa(DELEN_KNOP);
+      return;
+    }
+    zetBezig(true);
+    zetDeelbericht(null);
+    const uitkomst = await deelVerslag(id);
+    zetDelenstap('knop');
+    zetLeeg(uitkomst.uitkomst === 'leeg onderwerp' ? uitkomst.leeg : []);
+    if (uitkomst.uitkomst === 'gedeeld') {
+      const { versie, verstrektOp } = uitkomst.verstrekt;
+      zetStand((huidig) =>
+        huidig.soort === 'gevonden' ? { ...huidig, verslag: naDelen(huidig.verslag, uitkomst.verstrekt) } : huidig,
+      );
+      zetDeelbericht({
+        soort: 'gelukt',
+        tekst: `Het verslag is gedeeld met de inwoner: versie ${versie}, op ${tijdstip(verstrektOp)}.`,
+      });
+      focusNa(GELUKT);
+    } else if (uitkomst.uitkomst === 'al gedeeld') {
+      // Wat er gedeeld is, weet alleen de API: opnieuw ophalen, zoals de documenten na een 409.
+      zetDeelbericht({
+        soort: 'gelukt',
+        tekst: 'Het verslag was al gedeeld met de inwoner; het is opnieuw opgehaald.',
+      });
+      await laad();
+      focusNa(GELUKT);
+    } else {
+      zetDeelbericht({ soort: 'fout', tekst: nietGedeeld(uitkomst) });
+      if (uitkomst.uitkomst === 'onzeker') await laad();
+      // Bij lege onderwerpen naar het eerste lege veld; anders terug naar de knop, als die er nog is.
+      focusNa(uitkomst.uitkomst === 'leeg onderwerp' ? `inhoud-${uitkomst.leeg[0] ?? 'a'}` : DELEN_KNOP);
     }
     zetBezig(false);
   }
@@ -144,6 +272,7 @@ export function VerslagScherm({ id, peildatum }: { id: string; peildatum: string
               invoer={stand.invoer[o.letter]}
               alleenLezen={alleenLezen}
               opSlot={opSlot}
+              leeg={leeg.includes(o.letter)}
               onWijzig={(wijziging) => wijzig(o.letter, wijziging)}
             />
           ))}
@@ -164,8 +293,111 @@ export function VerslagScherm({ id, peildatum }: { id: string; peildatum: string
           )}
         </form>
       )}
+      {stand.soort === 'gevonden' && !opSlot && (
+        <Kaart titel="Delen met de inwoner">
+          <Paragraph>
+            Delen verstrekt het opgeslagen verslag aan de inwoner: die leest het daarna in het portaal. Delen kan niet
+            worden teruggedraaid; een nieuwe versie komt er alleen met een correctieverzoek van de inwoner.
+          </Paragraph>
+          {delenstap === 'bevestigen' ? (
+            <Bevestiging bezig={bezig} onJa={() => void deel()} onAnnuleren={annuleer} />
+          ) : (
+            <Paragraph>
+              <Button id={DELEN_KNOP} purpose="secondary" disabled={bezig} onClick={vraagOmTeDelen}>
+                Delen met de inwoner
+              </Button>
+            </Paragraph>
+          )}
+        </Kaart>
+      )}
+      {deelbericht?.soort === 'fout' && (
+        <Mededeling soort="fout" rol="alert">
+          {deelbericht.tekst}
+        </Mededeling>
+      )}
+      <div role="status">
+        {deelbericht?.soort === 'gelukt' && (
+          <Mededeling soort="info">
+            <p id={GELUKT} tabIndex={-1}>
+              {deelbericht.tekst}
+            </p>
+          </Mededeling>
+        )}
+      </div>
     </>
   );
+}
+
+const EERST_OPSLAAN =
+  'Sla het verslag eerst op. Delen deelt wat is opgeslagen, en op het scherm staan wijzigingen die nog niet zijn opgeslagen.';
+
+/** De vraag of je het opgeslagen verslag wilt delen; de focus gaat naar de vraag. */
+function Bevestiging({ bezig, onJa, onAnnuleren }: { bezig: boolean; onJa: () => void; onAnnuleren: () => void }) {
+  const kopId = useId();
+  const kop = useRef<HTMLHeadingElement>(null);
+  useEffect(() => kop.current?.focus(), []);
+
+  return (
+    <section aria-labelledby={kopId}>
+      <Mededeling soort="info">
+        <h3 id={kopId} ref={kop} tabIndex={-1}>
+          Het opgeslagen verslag delen?
+        </h3>
+        <p>
+          De inwoner leest het daarna in het portaal. Delen kan niet worden teruggedraaid; wat nog niet is opgeslagen,
+          gaat niet mee.
+        </p>
+        <div className="uitvoeringsplatform-verslag__knoppen">
+          <Button purpose="primary" disabled={bezig} onClick={onJa}>
+            Ja, delen
+          </Button>
+          <Button purpose="secondary" disabled={bezig} onClick={onAnnuleren}>
+            Annuleren
+          </Button>
+        </div>
+      </Mededeling>
+    </section>
+  );
+}
+
+/** Waarom delen niet lukte, in woorden. Bij een weigering uit het veld `reden`, nooit uit de zin (besluit 1). */
+function nietGedeeld(uitkomst: Exclude<Delen, { uitkomst: 'gedeeld' | 'al gedeeld' }>): ReactNode {
+  switch (uitkomst.uitkomst) {
+    case 'leeg onderwerp':
+      return `Het verslag is niet gedeeld: onderwerp ${lijst.format(uitkomst.leeg)} ${
+        uitkomst.leeg.length === 1 ? 'is' : 'zijn'
+      } leeg. Vul bij elk onderwerp de inhoud in, of kies niet van toepassing met een reden, en sla het verslag op.`;
+    case 'geen instemming':
+      // B-007 art. 2:8: elektronisch alleen met uitdrukkelijke instemming; per post bestaat nog niet (R-014).
+      return 'Het verslag is niet gedeeld: de inwoner heeft niet ingestemd met berichten via het portaal. Delen per post kan nog niet.';
+    case 'geen verslag':
+      return 'Het verslag is niet gedeeld: er is nog niets opgeslagen. Vul het verslag in en sla het op.';
+    case 'niet gedeeld':
+      return 'Het verslag is niet gedeeld. Controleer of elk onderwerp klopt, sla het verslag op en probeer het opnieuw.';
+    case 'niet gevonden':
+      return 'Het verslag is niet gedeeld: deze melding is niet gevonden of niet (meer) aan jou toegewezen.';
+    case 'bezet':
+      // ADR-0033, aanvulling 2026-11-14: een lock_timeout is 503 met Retry-After; niets is gedeeld.
+      return `De melding is even bezet. Het verslag is niet gedeeld; probeer het ${
+        uitkomst.opnieuwNa === null
+          ? 'zo'
+          : `over ${uitkomst.opnieuwNa} ${uitkomst.opnieuwNa === 1 ? 'seconde' : 'seconden'}`
+      } opnieuw.`;
+    case 'sessie verlopen':
+      return (
+        <>
+          Je sessie is verlopen; het verslag is niet gedeeld. Laat deze pagina open,{' '}
+          <Link href="/" target="_blank" rel="noopener">
+            log opnieuw in in een nieuw tabblad
+          </Link>{' '}
+          en klik daarna hier opnieuw op Delen met de inwoner.
+        </>
+      );
+    case 'onzeker':
+      return 'Het is niet zeker of het verslag is gedeeld: er kwam geen duidelijk antwoord. Het verslag is opnieuw opgehaald; staat er niet dat het gedeeld is, probeer het dan opnieuw.';
+    case 'fout':
+      return 'Het verslag kon niet worden gedeeld. Probeer het opnieuw.';
+  }
 }
 
 /**
@@ -209,11 +441,21 @@ function foutbij(uitkomst: Exclude<Awaited<ReturnType<typeof slaConceptOp>>, { u
 }
 
 function Kopgegevens({ verslag }: { verslag: Verslag }) {
+  // De laatste versie die de inwoner kreeg; het blok "Met de inwoner" met alle versies komt met stap 4.
+  const laatste = verslag.versies.find((v) => v.status === 'verstrekt');
   return (
     <>
       <dl className="uitvoeringsplatform-gegevens">
         <dt>Status</dt>
         <dd>{verslag.status === 'concept' ? 'concept, nog niet gedeeld met de inwoner' : 'gedeeld met de inwoner'}</dd>
+        {laatste && (
+          <>
+            <dt>Versie</dt>
+            <dd>{laatste.versie}</dd>
+            <dt>Gedeeld op</dt>
+            <dd>{tijdstip(laatste.verstrektOp)}</dd>
+          </>
+        )}
         <dt>Laatst opgeslagen</dt>
         <dd>{verslag.bijgewerkt === null ? 'nog niet' : tijdstip(verslag.bijgewerkt)}</dd>
       </dl>
@@ -237,14 +479,17 @@ function OnderwerpVelden({
   invoer,
   alleenLezen,
   opSlot,
+  leeg,
   onWijzig,
 }: {
   onderwerp: Onderwerp;
   invoer: Invoer;
-  /** Tijdens het opslaan, of op slot: de tekstvelden op alleen-lezen. */
+  /** Tijdens het opslaan of delen, of op slot: de tekstvelden op alleen-lezen. */
   alleenLezen: boolean;
   /** Op slot na het delen: ook het keuzevakje uit. Tijdens het opslaan negeert `onWijzig` een klik. */
   opSlot: boolean;
+  /** Delen werd geweigerd omdat dit onderwerp leeg is (`leeg` in de 422): de fout aan het veld van de inhoud. */
+  leeg: boolean;
   onWijzig: (wijziging: Partial<Invoer>) => void;
 }) {
   // De naam van elk veld noemt het onderwerp, voor wie met een schermlezer van veld naar veld gaat.
@@ -256,7 +501,12 @@ function OnderwerpVelden({
   );
   return (
     <Kaart titel={`Onderwerp ${letter}`}>
-      <Veld id={`inhoud-${letter}`} label={<>Inhoud{bij}</>} uitleg={`Het college onderzoekt ${wettekst}`}>
+      <Veld
+        id={`inhoud-${letter}`}
+        label={<>Inhoud{bij}</>}
+        uitleg={`Het college onderzoekt ${wettekst}`}
+        fout={leeg && 'Dit onderwerp is leeg. Vul de inhoud in, of kies niet van toepassing met een reden.'}
+      >
         {(koppeling) => (
           <textarea
             {...koppeling}

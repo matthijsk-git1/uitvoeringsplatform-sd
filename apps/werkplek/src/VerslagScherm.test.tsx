@@ -2,11 +2,13 @@ import { fireEvent, render, screen, waitFor, within } from '@testing-library/rea
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { App } from './App';
 import type { OnderwerpInvoer } from './bff/verslag';
-import { gebruikNepBff, ok } from './test/nep-bff';
-import { concept, geenVerslag, verstrekt } from './voorbeelden/verslag';
+import { gebruikNepBff, ok, type Route } from './test/nep-bff';
+import { gedeeld } from './voorbeelden/delen';
+import { geenInstemming, legeOnderwerpen, zonderVerslag } from './voorbeelden/niet-gedeeld';
+import { concept, geenVerslag, verstrekt, volledig } from './voorbeelden/verslag';
 
 // Het verslag van het onderzoek (W4) in elke toestand, op `/meldingen/:id/verslag`: het concept lezen en opslaan
-// (plan-werkplek-zaak-en-verslag.md, stap 2). Delen en correcties komen met stap 3 en 4.
+// (plan-werkplek-zaak-en-verslag.md, stap 2) en delen met de inwoner (stap 3). De correcties komen met stap 4.
 
 const bff = gebruikNepBff();
 const LETTERS = ['a', 'b', 'c', 'd', 'e', 'f', 'g'] as const;
@@ -77,6 +79,7 @@ describe('nog geen verslag', () => {
     }
     expect(waarde('Status')).toBe('concept, nog niet gedeeld met de inwoner');
     expect(waarde('Laatst opgeslagen')).toBe('nog niet');
+    expect(waarde('Versie')).toBeUndefined();
   });
 
   it('één verzoek naar de API; de doelbalk; terug naar de zaak met de peildatum', async () => {
@@ -89,7 +92,7 @@ describe('nog geen verslag', () => {
     expect(screen.getByText(/verslag van het onderzoek na deze melding/)).toBeDefined();
     // Zonder verslag schrijft openen geen auditregel (R-012): de doelbalk zegt niet dat deze raadpleging erin komt.
     expect(
-      screen.getByText(/als er al een verslag is of als het wordt geweigerd; elke keer opslaan ook\./),
+      screen.getByText(/als er al een verslag is of als het wordt geweigerd; elke keer opslaan en delen ook\./),
     ).toBeDefined();
     expect(screen.queryByText(/Deze raadpleging komt met dit doel in de audittrail/)).toBeNull();
     expect(screen.getByRole('link', { name: 'Terug naar de zaak' }).getAttribute('href')).toBe(
@@ -373,8 +376,18 @@ describe('gedeeld met de inwoner: op slot ([P] in het plan; R-014, R-017)', () =
     await open();
 
     expect(waarde('Status')).toBe('gedeeld met de inwoner');
+    expect(waarde('Versie')).toBe('1');
+    expect(waarde('Gedeeld op')).toBe('12 november 2026 om 11:15');
     expect(screen.getByText(/Een nieuwe versie komt er alleen met een correctieverzoek/)).toBeDefined();
     expect(screen.queryByText('P-1')).toBeNull();
+  });
+
+  it('geen knop om te delen', async () => {
+    bff.routes[`GET ${PAD}`] = ok(verstrekt);
+    await open();
+
+    expect(screen.queryByRole('region', { name: 'Delen met de inwoner' })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Delen met de inwoner' })).toBeNull();
   });
 
   it('te lezen, niet te wijzigen: alleen-lezen, het keuzevakje uit en geen knop Opslaan', async () => {
@@ -392,6 +405,377 @@ describe('gedeeld met de inwoner: op slot ([P] in het plan; R-014, R-017)', () =
     expect(inhoud('a').value).toBe('Synthetisch: de inwoner wil weer zelf boodschappen doen.');
     expect(screen.queryByRole('button', { name: 'Opslaan' })).toBeNull();
     expect(bff.verzoeken.filter((v) => v.methode === 'PUT')).toEqual([]);
+  });
+});
+
+describe('delen met de inwoner (R-014; plan stap 3)', () => {
+  const DELEN = `POST ${PAD}/verstrekken`;
+  const delen = () => fireEvent.click(screen.getByRole('button', { name: 'Delen met de inwoner' }));
+  const jaDelen = () => fireEvent.click(screen.getByRole('button', { name: 'Ja, delen' }));
+  const posts = () => bff.verzoeken.filter((v) => v.methode === 'POST');
+  const gets = () => bff.verzoeken.filter((v) => v.methode === 'GET' && v.pad === PAD);
+
+  /** Een route voor delen met dit antwoord. */
+  const deelt = (route: Route) => {
+    bff.routes[DELEN] = route;
+  };
+
+  beforeEach(() => {
+    bff.routes[`GET ${PAD}`] = ok(volledig);
+  });
+
+  it('een eigen blok met uitleg en een knop; nog geen versie', async () => {
+    await open();
+
+    const blok = within(screen.getByRole('region', { name: 'Delen met de inwoner' }));
+    expect(blok.getByText(/Delen verstrekt het opgeslagen verslag aan de inwoner/)).toBeDefined();
+    expect(blok.getByText(/kan niet worden teruggedraaid/)).toBeDefined();
+    expect(blok.getByRole('button', { name: 'Delen met de inwoner' })).toBeDefined();
+    expect(waarde('Versie')).toBeUndefined();
+  });
+
+  it('eerst bevestigen: de knop alleen stuurt niets; de vraag krijgt de focus', async () => {
+    deelt(ok(gedeeld));
+    await open();
+
+    delen();
+
+    const vraag = screen.getByRole('heading', { level: 3, name: 'Het opgeslagen verslag delen?' });
+    expect(document.activeElement).toBe(vraag);
+    expect(screen.getByText(/De inwoner leest het daarna in het portaal/)).toBeDefined();
+    expect(screen.getByRole('button', { name: 'Annuleren' })).toBeDefined();
+    expect(posts()).toEqual([]);
+  });
+
+  it('annuleren: niets gestuurd, de focus terug op de knop', async () => {
+    deelt(ok(gedeeld));
+    await open();
+
+    delen();
+    fireEvent.click(screen.getByRole('button', { name: 'Annuleren' }));
+
+    expect(screen.queryByRole('button', { name: 'Ja, delen' })).toBeNull();
+    await waitFor(() =>
+      expect(document.activeElement).toBe(screen.getByRole('button', { name: 'Delen met de inwoner' })),
+    );
+    expect(posts()).toEqual([]);
+  });
+
+  it('bevestigd: één POST zonder lichaam met de CSRF-header; daarna de versie en de dag, en op slot', async () => {
+    deelt(ok(gedeeld));
+    await open();
+
+    delen();
+    jaDelen();
+
+    const bevestiging = await screen.findByText(
+      'Het verslag is gedeeld met de inwoner: versie 1, op 16 november 2026 om 14:05.',
+    );
+    expect(bevestiging.closest('[role="status"]')).not.toBeNull();
+    expect(posts().map((v) => v.pad)).toEqual([`${PAD}/verstrekken`]);
+    expect(posts()[0]?.headers.get('x-werkplek')).toBe('1');
+    expect(waarde('Status')).toBe('gedeeld met de inwoner');
+    expect(waarde('Versie')).toBe('1');
+    expect(waarde('Gedeeld op')).toBe('16 november 2026 om 14:05');
+    // Op slot zoals na het laden van een gedeeld verslag, zonder het verslag opnieuw op te halen (één auditregel).
+    expect(inhoud('a').readOnly).toBe(true);
+    expect(screen.queryByRole('button', { name: 'Opslaan' })).toBeNull();
+    expect(screen.queryByRole('region', { name: 'Delen met de inwoner' })).toBeNull();
+    expect(screen.getByText(/Een nieuwe versie komt er alleen met een correctieverzoek/)).toBeDefined();
+    expect(gets()).toHaveLength(1);
+    expect(screen.queryByRole('alert')).toBeNull();
+    expect(screen.queryByText('P-1')).toBeNull();
+  });
+
+  it('met wijzigingen die nog niet zijn opgeslagen: eerst opslaan, geen vraag en niets gestuurd', async () => {
+    deelt(ok(gedeeld));
+    bewaar(() => ({ status: 200, lichaam: volledig }));
+    await open();
+
+    fireEvent.change(inhoud('b'), { target: { value: 'Synthetisch: nog niet opgeslagen.' } });
+    delen();
+
+    expect((await screen.findByRole('alert')).textContent).toBe(
+      'Sla het verslag eerst op. Delen deelt wat is opgeslagen, en op het scherm staan wijzigingen die nog niet zijn opgeslagen.',
+    );
+    expect(screen.queryByRole('button', { name: 'Ja, delen' })).toBeNull();
+    expect(posts()).toEqual([]);
+
+    // Na het opslaan staat er wat de API teruggaf: niets meer dat nog niet is opgeslagen, dus delen kan weer.
+    opslaan();
+    await screen.findByText('Het concept is opgeslagen.');
+    delen();
+    expect(screen.getByRole('button', { name: 'Ja, delen' })).toBeDefined();
+  });
+
+  it('niet van toepassing aan en weer uit met dezelfde reden is geen wijziging', async () => {
+    await open();
+
+    fireEvent.click(nietVanToepassing('d'));
+    fireEvent.click(nietVanToepassing('d'));
+    delen();
+
+    expect(screen.getByRole('button', { name: 'Ja, delen' })).toBeDefined();
+  });
+
+  it('gewijzigd terwijl de vraag openstaat: bij ja eerst opslaan, niets gestuurd', async () => {
+    deelt(ok(gedeeld));
+    await open();
+
+    delen();
+    fireEvent.change(inhoud('b'), { target: { value: 'Synthetisch: na de vraag gewijzigd.' } });
+    jaDelen();
+
+    expect((await screen.findByRole('alert')).textContent).toMatch(/^Sla het verslag eerst op\./);
+    expect(posts()).toEqual([]);
+  });
+
+  it('tijdens het delen: alleen-lezen, en een tweede klik stuurt niets', async () => {
+    const wachtend: (() => void)[] = [];
+    deelt(ok(gedeeld));
+    const nep = globalThis.fetch;
+    vi.stubGlobal('fetch', async (...args: Parameters<typeof fetch>) => {
+      if (args[1]?.method === 'POST') await new Promise<void>((r) => wachtend.push(r));
+      return nep(...args);
+    });
+    await open();
+
+    delen();
+    jaDelen();
+    jaDelen();
+    await waitFor(() => expect(wachtend).toHaveLength(1));
+    expect(screen.getByRole('button', { name: 'Ja, delen' }).getAttribute('aria-disabled')).toBe('true');
+    expect(inhoud('b').readOnly).toBe(true);
+    fireEvent.change(inhoud('b'), { target: { value: 'Synthetisch: getypt tijdens het delen.' } });
+    expect(inhoud('b').value).toBe(volledig.onderwerpen[1]?.inhoud);
+
+    for (const los of wachtend) los();
+    await screen.findByText(/^Het verslag is gedeeld met de inwoner/);
+    expect(wachtend).toHaveLength(1);
+    expect(posts()).toHaveLength(1);
+  });
+
+  describe('geweigerd: het scherm leest de reden, niet de zin (besluit 1)', () => {
+    it('lege onderwerpen: een samenvatting, en per leeg onderwerp de fout aan het veld; de focus op het eerste', async () => {
+      bff.routes[`GET ${PAD}`] = ok(concept);
+      deelt(() => ({ status: 422, lichaam: legeOnderwerpen }));
+      await open();
+
+      delen();
+      jaDelen();
+
+      expect((await screen.findByRole('alert')).textContent).toBe(
+        'Het verslag is niet gedeeld: onderwerp f en g zijn leeg. Vul bij elk onderwerp de inhoud in, of kies niet van toepassing met een reden, en sla het verslag op.',
+      );
+      for (const letter of ['f', 'g']) {
+        expect(inhoud(letter).getAttribute('aria-invalid')).toBe('true');
+        expect(inhoud(letter).getAttribute('aria-describedby')).toBe(`inhoud-${letter}-uitleg inhoud-${letter}-fout`);
+        expect(document.getElementById(`inhoud-${letter}-fout`)?.textContent).toBe(
+          'Dit onderwerp is leeg. Vul de inhoud in, of kies niet van toepassing met een reden.',
+        );
+      }
+      for (const letter of ['a', 'b', 'c', 'd', 'e']) expect(inhoud(letter).getAttribute('aria-invalid')).toBeNull();
+      await waitFor(() => expect(document.activeElement).toBe(inhoud('f')));
+      expect(screen.queryByText(/Ongeldige invoer/)).toBeNull();
+      // Niet gedeeld: het formulier blijft open.
+      expect(inhoud('f').readOnly).toBe(false);
+      expect(screen.getByRole('button', { name: 'Delen met de inwoner' })).toBeDefined();
+    });
+
+    it('één leeg onderwerp: enkelvoud', async () => {
+      deelt(() => ({ status: 422, lichaam: { ...legeOnderwerpen, leeg: ['g'] } }));
+      await open();
+
+      delen();
+      jaDelen();
+
+      expect((await screen.findByRole('alert')).textContent).toMatch(
+        /^Het verslag is niet gedeeld: onderwerp g is leeg\./,
+      );
+    });
+
+    it('na opslaan gaan de fouten aan de velden weg', async () => {
+      bff.routes[`GET ${PAD}`] = ok(concept);
+      deelt(() => ({ status: 422, lichaam: legeOnderwerpen }));
+      bewaar(() => ({ status: 200, lichaam: volledig }));
+      await open();
+      delen();
+      jaDelen();
+      await screen.findByRole('alert');
+
+      opslaan();
+
+      await screen.findByText('Het concept is opgeslagen.');
+      expect(inhoud('f').getAttribute('aria-invalid')).toBeNull();
+      expect(screen.queryByRole('alert')).toBeNull();
+    });
+
+    it('geen instemming met berichten via het portaal: een vaste zin', async () => {
+      deelt(() => ({ status: 422, lichaam: geenInstemming }));
+      await open();
+
+      delen();
+      jaDelen();
+
+      expect((await screen.findByRole('alert')).textContent).toBe(
+        'Het verslag is niet gedeeld: de inwoner heeft niet ingestemd met berichten via het portaal. Delen per post kan nog niet.',
+      );
+      await waitFor(() =>
+        expect(document.activeElement).toBe(screen.getByRole('button', { name: 'Delen met de inwoner' })),
+      );
+    });
+
+    it('nog geen verslag: een vaste zin', async () => {
+      bff.routes[`GET ${PAD}`] = ok(geenVerslag);
+      deelt(() => ({ status: 422, lichaam: zonderVerslag }));
+      await open();
+
+      delen();
+      jaDelen();
+
+      expect((await screen.findByRole('alert')).textContent).toBe(
+        'Het verslag is niet gedeeld: er is nog niets opgeslagen. Vul het verslag in en sla het op.',
+      );
+    });
+
+    it('een reden die het scherm niet kent: een algemene zin, niet de zin van de API', async () => {
+      deelt(() => ({ status: 422, lichaam: { ...geenInstemming, reden: 'iets nieuws' } }));
+      await open();
+
+      delen();
+      jaDelen();
+
+      expect((await screen.findByRole('alert')).textContent).toBe(
+        'Het verslag is niet gedeeld. Controleer of elk onderwerp klopt, sla het verslag op en probeer het opnieuw.',
+      );
+    });
+
+    it('leeg onderwerp zonder letters: de algemene zin', async () => {
+      deelt(() => ({ status: 422, lichaam: { ...legeOnderwerpen, leeg: [] } }));
+      await open();
+
+      delen();
+      jaDelen();
+
+      expect((await screen.findByRole('alert')).textContent).toMatch(/^Het verslag is niet gedeeld\. Controleer/);
+      expect(inhoud('f').getAttribute('aria-invalid')).toBeNull();
+    });
+  });
+
+  describe('andere uitkomsten', () => {
+    it('al gedeeld (409): het verslag opnieuw ophalen, en dan op slot met de versie', async () => {
+      let opgehaald = 0;
+      bff.routes[`GET ${PAD}`] = () => ({
+        status: 200,
+        lichaam: structuredClone(opgehaald++ === 0 ? volledig : verstrekt),
+      });
+      deelt(() => ({ status: 409, lichaam: { statusCode: 409, message: 'Het verslag is al verstrekt' } }));
+      await open();
+
+      delen();
+      jaDelen();
+
+      expect(
+        (await screen.findByText('Het verslag was al gedeeld met de inwoner; het is opnieuw opgehaald.')).closest(
+          '[role="status"]',
+        ),
+      ).not.toBeNull();
+      await waitFor(() => expect(waarde('Versie')).toBe('1'));
+      expect(gets()).toHaveLength(2);
+      expect(screen.queryByRole('button', { name: 'Opslaan' })).toBeNull();
+    });
+
+    it('even bezet (503 met Retry-After): niet gedeeld, opnieuw proberen over zoveel seconden', async () => {
+      deelt(() => ({ status: 503, lichaam: { statusCode: 503 }, headers: { 'Retry-After': '2' } }));
+      await open();
+
+      delen();
+      jaDelen();
+
+      expect((await screen.findByRole('alert')).textContent).toBe(
+        'De melding is even bezet. Het verslag is niet gedeeld; probeer het over 2 seconden opnieuw.',
+      );
+      expect(screen.getByRole('button', { name: 'Delen met de inwoner' })).toBeDefined();
+      expect(gets()).toHaveLength(1);
+    });
+
+    it('even bezet zonder Retry-After: zo opnieuw', async () => {
+      deelt(() => ({ status: 503 }));
+      await open();
+
+      delen();
+      jaDelen();
+
+      expect((await screen.findByRole('alert')).textContent).toBe(
+        'De melding is even bezet. Het verslag is niet gedeeld; probeer het zo opnieuw.',
+      );
+    });
+
+    it('niet gevonden of niet meer aan jou toegewezen (404)', async () => {
+      deelt(() => ({ status: 404 }));
+      await open();
+
+      delen();
+      jaDelen();
+
+      expect((await screen.findByRole('alert')).textContent).toBe(
+        'Het verslag is niet gedeeld: deze melding is niet gevonden of niet (meer) aan jou toegewezen.',
+      );
+    });
+
+    it('de sessie is verlopen (401): opnieuw inloggen in een nieuw tabblad', async () => {
+      deelt(() => ({ status: 401 }));
+      await open();
+
+      delen();
+      jaDelen();
+
+      const fout = await screen.findByRole('alert');
+      expect(fout.textContent).toContain('Je sessie is verlopen; het verslag is niet gedeeld.');
+      expect(
+        within(fout).getByRole('link', { name: 'log opnieuw in in een nieuw tabblad' }).getAttribute('target'),
+      ).toBe('_blank');
+    });
+
+    it('geen duidelijk antwoord (504): niet zeker, en het verslag opnieuw ophalen', async () => {
+      deelt(() => ({ status: 504 }));
+      await open();
+
+      delen();
+      jaDelen();
+
+      expect((await screen.findByRole('alert')).textContent).toBe(
+        'Het is niet zeker of het verslag is gedeeld: er kwam geen duidelijk antwoord. Het verslag is opnieuw opgehaald; staat er niet dat het gedeeld is, probeer het dan opnieuw.',
+      );
+      await waitFor(() => expect(gets()).toHaveLength(2));
+    });
+
+    it('een andere fout (500): opnieuw proberen', async () => {
+      deelt(() => ({ status: 500 }));
+      await open();
+
+      delen();
+      jaDelen();
+
+      expect((await screen.findByRole('alert')).textContent).toBe(
+        'Het verslag kon niet worden gedeeld. Probeer het opnieuw.',
+      );
+      expect(gets()).toHaveLength(1);
+    });
+
+    it('opslaan na een weigering haalt de melding over delen weg', async () => {
+      deelt(() => ({ status: 500 }));
+      bewaar(() => ({ status: 200, lichaam: volledig }));
+      await open();
+      delen();
+      jaDelen();
+      await screen.findByRole('alert');
+
+      opslaan();
+
+      await screen.findByText('Het concept is opgeslagen.');
+      expect(screen.queryByRole('alert')).toBeNull();
+    });
   });
 });
 

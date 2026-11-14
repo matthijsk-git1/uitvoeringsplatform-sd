@@ -56,6 +56,12 @@ export const scherm: Scherm = {
       async zet(pagina) {
         await pagina.goto(url('/'));
         await pagina.getByRole('banner').getByRole('button', { name: 'Uitloggen' }).waitFor();
+        // Op `/` staat bij een teamleider de teamwerkvoorraad (T1): wachten tot die geladen is, met of zonder meldingen,
+        // zodat axe niet draait terwijl het scherm nog laadt.
+        await pagina
+          .getByRole('table', { name: /^Teamwerkvoorraad/ })
+          .or(pagina.getByText('Er liggen geen meldingen bij jouw teams.'))
+          .waitFor();
       },
     },
   ],

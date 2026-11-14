@@ -352,6 +352,12 @@ describe('de rol kennisgever_<gemeente> (ADR-0031): alleen wat de kennisgever no
     await geweigerd(sql`select * from audit limit 1`);
   });
 
+  it('leest geen namen van medewerkers, teams of lidmaatschappen (ADR-0034)', async () => {
+    await geweigerd(sql`select weergavenaam from medewerker limit 1`);
+    await geweigerd(sql`select * from team limit 1`);
+    await geweigerd(sql`select * from teamlid limit 1`);
+  });
+
   it('wijzigt of verwijdert geen poging, voorkeur of bericht, en maakt geen bericht', async () => {
     await geweigerd(sql`update kennisgevingverzending set uitkomst = 'verstuurd'`);
     await geweigerd(sql`delete from kennisgevingverzending`);

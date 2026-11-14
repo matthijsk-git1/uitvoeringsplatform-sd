@@ -104,7 +104,8 @@
   outline-offset: 2px;
 }
 
-/* Patronen die NL Design System (nog) niet als kandidaat heeft, op dezelfde tokens. */
+/* Patronen die NL Design System (nog) niet als kandidaat heeft, op dezelfde tokens. Een bouwsteen (kop, kaart,
+   veld, tabel, melding) heeft een eigen CSS-bestand naast zijn component; hier komen er geen bij. */
 .uitvoeringsplatform-thema main {
   max-inline-size: 72rem;
   margin-inline: auto;
@@ -123,26 +124,6 @@
   margin: 0;
   padding-inline-start: 1.25rem;
   line-height: 2;
-}
-
-.uitvoeringsplatform-tabel {
-  inline-size: 100%;
-  border-collapse: collapse;
-  font-size: 1rem;
-}
-
-.uitvoeringsplatform-tabel caption {
-  text-align: start;
-  font-weight: 600;
-  padding-block-end: 0.5rem;
-}
-
-.uitvoeringsplatform-tabel th,
-.uitvoeringsplatform-tabel td {
-  text-align: start;
-  vertical-align: top;
-  padding: 0.75rem 0.5rem;
-  border-block-end: 1px solid var(--uitvoeringsplatform-color-rand);
 }
 
 .uitvoeringsplatform-uitleg {
@@ -191,7 +172,8 @@
 }
 
 /* Portaal van de inwoner (ADR-0026): telefoon eerst. NL Design System heeft nog geen kandidaat voor
-   formuliervelden (npm, 2026-10-21); daarom semantische HTML op dezelfde tokens (ADR-0007). */
+   formuliervelden (npm, 2026-10-21); daarom semantische HTML op dezelfde tokens (ADR-0007). Het veld zelf staat
+   in veld.css, bij de bouwsteen Veld. */
 .uitvoeringsplatform-koptekst {
   max-inline-size: 72rem;
   margin-inline: auto;
@@ -201,44 +183,6 @@
 .uitvoeringsplatform-voortgang {
   --nl-paragraph-margin-block-end: 0.25rem;
   font-weight: 600;
-}
-
-.uitvoeringsplatform-veld {
-  display: flex;
-  flex-direction: column;
-  gap: 0.5rem;
-  margin-block-end: 1.5rem;
-  max-inline-size: 40rem;
-}
-
-.uitvoeringsplatform-veld label {
-  font-weight: 700;
-}
-
-.uitvoeringsplatform-veld__uitleg,
-.uitvoeringsplatform-veld__fout {
-  margin: 0;
-  line-height: 1.5;
-}
-
-/* Donkerrood: ruim 4,5:1 tegen wit (WCAG 1.4.3). De tekst zegt wat er mis is, niet alleen de kleur. */
-.uitvoeringsplatform-veld__fout {
-  color: #a4161a;
-  font-weight: 600;
-}
-
-.uitvoeringsplatform-veld textarea {
-  font: inherit;
-  color: inherit;
-  padding: 0.5rem;
-  border: 2px solid #6f6f6f;
-  border-radius: 4px;
-  inline-size: 100%;
-  box-sizing: border-box;
-}
-
-.uitvoeringsplatform-veld textarea[aria-invalid='true'] {
-  border-color: #a4161a;
 }
 
 .uitvoeringsplatform-knoppen {
@@ -297,6 +241,19 @@ h1,
 h2,
 h3 {
   overflow-wrap: break-word;
+}
+
+/* Tokens van de bouwstenen (kop, kaart, veld, tabel, melding), elk in een eigen CSS-bestand. */
+.uitvoeringsplatform-thema {
+  /* Een licht vlak achter een kop of een neutrale melding; donkere tekst haalt ruim 4,5:1 (WCAG 1.4.3). */
+  --uitvoeringsplatform-color-vlak: #f2f2f2;
+  --uitvoeringsplatform-color-info-vlak: #e8eef5;
+  /* Donkerrood: ruim 4,5:1 tegen wit (WCAG 1.4.3). */
+  --uitvoeringsplatform-color-fout: #a4161a;
+  --uitvoeringsplatform-color-fout-vlak: #fbeaea;
+  /* De rand van een invoerveld: ruim 3:1 tegen wit (WCAG 1.4.11). */
+  --uitvoeringsplatform-color-rand-sterk: #6f6f6f;
+  --uitvoeringsplatform-kaart-kop-font-size: 1.25rem;
 }
 
 /* Een melding die aandacht vraagt, zoals "stel uw keuze voor e-mail opnieuw in" (KG9). Een rand links, geen

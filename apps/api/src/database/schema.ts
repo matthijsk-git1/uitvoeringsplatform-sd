@@ -6,6 +6,7 @@ export interface Schema {
   audit: AuditTabel;
   team: TeamTabel;
   teamlid: TeamlidTabel;
+  medewerker: MedewerkerTabel;
   herkomst: HerkomstTabel;
   persoon: PersoonTabel;
   betrokkenheid: BetrokkenheidTabel;
@@ -164,6 +165,17 @@ export interface TeamlidTabel {
   medewerker: string;
   /** consulent | teamleider, met een check in de database. */
   rol: string;
+}
+
+/**
+ * Een medewerker met een weergavenaam (ADR-0034, migratie 0020); alleen-lezen voor de app-rol. Geen foreign key
+ * naar of van `teamlid`: een lid zonder rij hier heeft geen naam.
+ */
+export interface MedewerkerTabel {
+  /** Intern ID van de medewerker (sub uit het token). */
+  id: string;
+  /** Een persoonsgegeven van de medewerker; alleen op het scherm, nooit in een log of auditregel. */
+  weergavenaam: string;
 }
 
 /** Append-only; de app-rol heeft alleen SELECT en INSERT (ADR-0012). */
@@ -341,7 +353,7 @@ export interface ContactmomentmeldingTabel {
 export interface BerichtTabel {
   id: string;
   persoon: string;
-  /** Null bij een bericht dat bij geen melding hoort (sinds migratie 0020). */
+  /** Null bij een bericht dat bij geen melding hoort (sinds migratie 0021). */
   melding: string | null;
   /** ontvangstbevestiging of voorkeur opnieuw instellen */
   soort: string;

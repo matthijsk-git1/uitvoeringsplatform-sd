@@ -1,0 +1,106 @@
+import type { Page } from 'playwright';
+import { anoniemContactmoment, contactmomentAanInwoner } from '../../../apps/werkplek/src/voorbeelden/contactmoment.ts';
+import { geregistreerdeMelding } from '../../../apps/werkplek/src/voorbeelden/contactmomentmelding.ts';
+import { consulent } from '../../../apps/werkplek/src/voorbeelden/ik.ts';
+import type { Antwoord, Scherm } from '../scherm.ts';
+
+// Het contactmoment (W8; R-019, R-VB2): vastleggen, anoniem of aan een inwoner die de gemeente kent, en registreren
+// als melding. De voorbeelden zijn die van de componenttests. Het BSN staat in geen enkele afbeelding: het veld is
+// leeg zodra het antwoord er is, en elke handeling met een BSN toetst dat voor de afbeelding (dreigingsmodel
+// contactmoment, CM10). Synthetische nummers die de elfproef niet halen ([Q] V11): het eerste kent de gemeente, het
+// tweede niet.
+const BSN_BEKEND = '111111111';
+const BSN_ONBEKEND = '999999999';
+
+const VASTLEGGEN = 'POST /api/contactmomenten';
+const REGISTREREN = `POST /api/contactmomenten/${contactmomentAanInwoner.id}/melding`;
+const adres = '/contactmoment';
+
+const aangemaakt = (lichaam: unknown): Antwoord => ({ status: 201, lichaam });
+
+/** Kiest het kanaal, vult zo nodig het BSN in en legt vast; wacht op het antwoord en toetst dat het veld leeg is. */
+async function legVast(pagina: Page, kanaal: string, bsn?: string): Promise<void> {
+  await pagina.getByRole('radio', { name: kanaal }).check();
+  const veld = pagina.getByRole('textbox', { name: /BSN/ });
+  if (bsn !== undefined) await veld.fill(bsn);
+  await pagina.getByRole('button', { name: 'Contactmoment vastleggen' }).click();
+  await pagina.getByRole('status').or(pagina.getByRole('alert')).filter({ hasText: /\S/ }).first().waitFor();
+  if ((await veld.inputValue()) !== '') throw new Error('het BSN staat na het antwoord nog in het veld');
+}
+
+export const scherm: Scherm = {
+  titel: 'Contactmoment',
+  wie: consulent,
+  toestanden: [
+    {
+      naam: 'leeg',
+      beschrijving: 'Het lege formulier, met de uitleg en de doelbalk',
+      adres,
+      klaar: (pagina) => pagina.getByRole('button', { name: 'Contactmoment vastleggen' }),
+    },
+    {
+      naam: 'zonder-kanaal',
+      beschrijving: 'Vastleggen zonder kanaal: een fout bij het kanaal, geen verzoek',
+      adres,
+      handeling: (pagina) => pagina.getByRole('button', { name: 'Contactmoment vastleggen' }).click(),
+      klaar: (pagina) => pagina.getByText('Kies het kanaal.'),
+    },
+    {
+      naam: 'anoniem-vastgelegd',
+      beschrijving: 'Anoniem vastgelegd: geen knop, met de uitleg dat de inwoner zelf meldt',
+      adres,
+      bff: { [VASTLEGGEN]: aangemaakt(anoniemContactmoment) },
+      handeling: (pagina) => legVast(pagina, 'Balie'),
+      klaar: (pagina) => pagina.getByText(/Een anoniem contactmoment kan geen melding worden/),
+    },
+    {
+      naam: 'aan-inwoner-vastgelegd',
+      beschrijving: 'Vastgelegd bij een inwoner die de gemeente kent: niet wie, met de knop registreren als melding',
+      adres,
+      bff: { [VASTLEGGEN]: aangemaakt(contactmomentAanInwoner) },
+      handeling: (pagina) => legVast(pagina, 'Telefoon', BSN_BEKEND),
+      klaar: (pagina) => pagina.getByRole('button', { name: 'Registreren als melding' }),
+    },
+    {
+      naam: 'bsn-geweigerd',
+      beschrijving: 'Een BSN dat de gemeente niet kent: de vaste zin, het veld leeg, het kanaal blijft',
+      adres,
+      bff: {
+        [VASTLEGGEN]: {
+          status: 422,
+          lichaam: {
+            statusCode: 422,
+            message: 'de gemeente kent deze persoon niet; leg het contactmoment anoniem vast',
+          },
+        },
+      },
+      handeling: (pagina) => legVast(pagina, 'E-mail', BSN_ONBEKEND),
+      klaar: (pagina) => pagina.getByRole('alert'),
+    },
+    {
+      naam: 'geregistreerd',
+      beschrijving: 'Geregistreerd als melding: nummer, meldingsdatum en dat de melding wordt verdeeld',
+      adres,
+      bff: { [VASTLEGGEN]: aangemaakt(contactmomentAanInwoner), [REGISTREREN]: aangemaakt(geregistreerdeMelding) },
+      async handeling(pagina) {
+        await legVast(pagina, 'Telefoon', BSN_BEKEND);
+        await pagina.getByRole('button', { name: 'Registreren als melding' }).click();
+      },
+      klaar: (pagina) => pagina.getByRole('region', { name: 'Geregistreerd als melding' }),
+    },
+    {
+      naam: 'al-een-melding',
+      beschrijving: 'Registreren als melding, maar het contactmoment is al een melding: geen knop meer',
+      adres,
+      bff: {
+        [VASTLEGGEN]: aangemaakt(contactmomentAanInwoner),
+        [REGISTREREN]: { status: 409, lichaam: { statusCode: 409, message: 'Het contactmoment is al een melding' } },
+      },
+      async handeling(pagina) {
+        await legVast(pagina, 'Telefoon', BSN_BEKEND);
+        await pagina.getByRole('button', { name: 'Registreren als melding' }).click();
+      },
+      klaar: (pagina) => pagina.getByRole('alert').getByText('Dit contactmoment is al een melding.'),
+    },
+  ],
+};

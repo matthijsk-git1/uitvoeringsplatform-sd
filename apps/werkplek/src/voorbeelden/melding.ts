@@ -1,15 +1,72 @@
 import { type Melding, meldingSchema } from '../bff/melding';
 import { nieuweRegel, regelInBehandeling, regelZonderEinddatum } from './werkvoorraadregel';
 
-// Voorbeelden van één melding, zoals de BFF ze geeft (`GET /api/meldingen/:id`): dezelfde meldingen als in de
-// werkvoorraad. Wat een melding meer heeft dan een regel, komt hier bij. De componenttests en het schermenboek
-// lezen dezelfde voorbeelden; `voorbeelden.test.ts` haalt elk door `schema`. Elke andere export hier is een
-// voorbeeld.
+// Voorbeelden van één melding, de zaak (W2), zoals de BFF ze geeft (`GET /api/meldingen/:id`): de regel uit de
+// werkvoorraad met de hulpvraag, het onderzoek (R-013) en de taken. Alleen synthetisch, met vaste datums. De
+// componenttests en het schermenboek lezen dezelfde voorbeelden; `voorbeelden.test.ts` haalt elk door `schema`.
+// Elke andere export hier is een voorbeeld.
 
 export const schema = meldingSchema;
 
-export const nieuweMelding: Melding = { ...nieuweRegel };
+const nogNietUitgevoerd = { uitgevoerdOp: null, dag: null, binnenTermijn: null };
 
-export const meldingInBehandeling: Melding = { ...regelInBehandeling };
+/** Nieuw, met een hulpvraag; het onderzoek is nog niet uitgevoerd en er zijn geen taken. */
+export const nieuweMelding: Melding = {
+  ...nieuweRegel,
+  hulpvraag: 'Synthetisch: ik kan mijn huis niet meer zelf schoonhouden sinds mijn heupoperatie.',
+  onderzoek: nogNietUitgevoerd,
+  taken: [],
+};
 
-export const meldingZonderEinddatum: Melding = { ...regelZonderEinddatum };
+/**
+ * In behandeling: de consulent kreeg de melding na een overdracht (open taak). Het verslag is op 12 november 2026
+ * verstrekt, binnen de termijn tot 14 december. Daarna vroeg de inwoner twee keer een correctie: de eerste is
+ * afgehandeld, de tweede staat open. De taken in de volgorde van de API.
+ */
+export const meldingInBehandeling: Melding = {
+  ...regelInBehandeling,
+  hulpvraag:
+    'Synthetisch: ik wil weer zelf boodschappen kunnen doen.\nDe trap naar de voordeur lukt niet meer zonder hulp.',
+  onderzoek: { uitgevoerdOp: '2026-11-12T10:15:00.000Z', dag: '2026-11-12', binnenTermijn: 'ja' },
+  taken: [
+    { id: 'taak-OV-1', soort: 'overdracht', correctieverzoek: null, status: 'open', eigenaar: 'C-15' },
+    { id: 'taak-CV-1', soort: 'correctieverzoek', correctieverzoek: 'CV-1', status: 'afgehandeld', eigenaar: 'C-15' },
+    { id: 'taak-CV-2', soort: 'correctieverzoek', correctieverzoek: 'CV-2', status: 'open', eigenaar: 'C-15' },
+  ],
+};
+
+/** In behandeling, zonder hulpvraag, zonder onderzoek en zonder taken. */
+export const meldingZonderHulpvraag: Melding = {
+  ...regelInBehandeling,
+  id: 'M-5',
+  hulpvraag: null,
+  onderzoek: nogNietUitgevoerd,
+  taken: [],
+};
+
+/**
+ * De termijn is verstreken: zes weken na de melding van 28 september 2026 is 9 november 2026 (R-001). Het verslag
+ * is op 12 november verstrekt, dus na het einde van de termijn; peildatum 16 november 2026.
+ */
+export const meldingNaDeTermijn: Melding = {
+  id: 'M-7',
+  meldingsdatum: '2026-09-28',
+  status: 'in behandeling',
+  einddatum: '2026-11-09',
+  termijnstatus: 'verstreken',
+  resterendeDagen: -7,
+  uitleg:
+    'Het onderzoek moet uiterlijk op 9 november 2026 klaar zijn: zes weken na de melding van 28 september 2026 (Wmo 2015, art. 2.3.2).',
+  hulpvraag: 'Synthetisch: ik heb hulp nodig bij het aankleden.',
+  onderzoek: { uitgevoerdOp: '2026-11-12T08:30:00.000Z', dag: '2026-11-12', binnenTermijn: 'nee' },
+  taken: [],
+};
+
+/** Zonder einddatum: het onderzoek is uitgevoerd, maar of dat binnen de termijn was, is niet te bepalen. */
+export const meldingZonderEinddatum: Melding = {
+  ...regelZonderEinddatum,
+  status: 'in behandeling',
+  hulpvraag: 'Synthetisch: ik zoek dagbesteding.',
+  onderzoek: { uitgevoerdOp: '2027-12-20T09:00:00.000Z', dag: '2027-12-20', binnenTermijn: null },
+  taken: [],
+};

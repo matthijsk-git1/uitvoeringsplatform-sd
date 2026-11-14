@@ -1,0 +1,426 @@
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { App } from './App';
+import type { OnderwerpInvoer } from './bff/verslag';
+import { gebruikNepBff, ok } from './test/nep-bff';
+import { concept, geenVerslag, verstrekt } from './voorbeelden/verslag';
+
+// Het verslag van het onderzoek (W4) in elke toestand, op `/meldingen/:id/verslag`: het concept lezen en opslaan
+// (plan-werkplek-zaak-en-verslag.md, stap 2). Delen en correcties komen met stap 3 en 4.
+
+const bff = gebruikNepBff();
+const LETTERS = ['a', 'b', 'c', 'd', 'e', 'f', 'g'] as const;
+const PAD = '/api/meldingen/M-1/verslag';
+
+/** Opent het verslag en wacht tot de onderwerpen er staan. */
+async function open(zoek = ''): Promise<void> {
+  window.history.replaceState({}, '', `/meldingen/M-1/verslag${zoek}`);
+  render(<App />);
+  await screen.findByRole('region', { name: 'Onderwerp a' });
+}
+
+const onderwerp = (letter: string) => within(screen.getByRole('region', { name: `Onderwerp ${letter}` }));
+const inhoud = (letter: string) =>
+  onderwerp(letter).getByRole('textbox', { name: `Inhoud onderwerp ${letter}` }) as HTMLTextAreaElement;
+const herkomst = (letter: string) =>
+  onderwerp(letter).getByRole('textbox', { name: `Herkomst onderwerp ${letter}` }) as HTMLInputElement;
+const nietVanToepassing = (letter: string) =>
+  onderwerp(letter).getByRole('checkbox', { name: `Niet van toepassing onderwerp ${letter}` }) as HTMLInputElement;
+const reden = (letter: string) =>
+  onderwerp(letter).getByRole('textbox', { name: `Reden onderwerp ${letter}` }) as HTMLTextAreaElement;
+const opslaan = () => fireEvent.click(screen.getByRole('button', { name: 'Opslaan' }));
+
+/** De waarde naast een begrip in een gegevenslijst. */
+const waarde = (begrip: string): string | null | undefined =>
+  screen.getAllByRole('term').find((t) => t.textContent === begrip)?.nextElementSibling?.textContent;
+
+/** Het lichaam van elk PUT-verzoek; de route bewaart het. */
+let opgeslagen: { onderwerpen: OnderwerpInvoer[] }[];
+
+/** Een PUT-route die elk lichaam bewaart en het antwoord van `antwoord` geeft. */
+function bewaar(antwoord: (lichaam: { onderwerpen: OnderwerpInvoer[] }) => { status: number; lichaam?: unknown }) {
+  bff.routes[`PUT ${PAD}`] = (init) => {
+    const lichaam = JSON.parse(String(init?.body)) as { onderwerpen: OnderwerpInvoer[] };
+    opgeslagen.push(lichaam);
+    return antwoord(lichaam);
+  };
+}
+
+beforeEach(() => {
+  opgeslagen = [];
+  bff.ingelogd();
+  bff.routes[`GET ${PAD}`] = ok(concept);
+});
+
+describe('nog geen verslag', () => {
+  beforeEach(() => {
+    bff.routes[`GET ${PAD}`] = ok(geenVerslag);
+  });
+
+  it('de zeven onderwerpen a tot en met g, elk met de wettekst uit de API als uitleg, leeg', async () => {
+    await open();
+
+    expect(screen.getByRole('heading', { level: 1, name: 'Verslag van melding M-1' })).toBeDefined();
+    expect(screen.getAllByRole('heading', { level: 2, name: /^Onderwerp / }).map((k) => k.textContent)).toEqual(
+      LETTERS.map((l) => `Onderwerp ${l}`),
+    );
+    for (const [i, letter] of LETTERS.entries()) {
+      const wettekst = geenVerslag.onderwerpen[i]?.wettekst ?? '';
+      expect(inhoud(letter).value).toBe('');
+      expect(inhoud(letter).getAttribute('aria-describedby')).toBe(`inhoud-${letter}-uitleg`);
+      expect(document.getElementById(`inhoud-${letter}-uitleg`)?.textContent).toBe(
+        `Het college onderzoekt ${wettekst}`,
+      );
+      expect(herkomst(letter).value).toBe('');
+      expect(nietVanToepassing(letter).checked).toBe(false);
+      expect(onderwerp(letter).queryByRole('textbox', { name: `Reden onderwerp ${letter}` })).toBeNull();
+    }
+    expect(waarde('Status')).toBe('concept, nog niet gedeeld met de inwoner');
+    expect(waarde('Laatst opgeslagen')).toBe('nog niet');
+  });
+
+  it('één verzoek naar de API; de doelbalk; terug naar de zaak met de peildatum', async () => {
+    await open('?peildatum=2026-11-16');
+
+    expect(bff.verzoeken.filter((v) => v.pad.startsWith('/api/')).map((v) => `${v.methode} ${v.pad}`)).toEqual([
+      `GET ${PAD}`,
+    ]);
+    expect(screen.getByText('Doel: onderzoek.')).toBeDefined();
+    expect(screen.getByText(/verslag van het onderzoek na deze melding/)).toBeDefined();
+    // Zonder verslag schrijft openen geen auditregel (R-012): de doelbalk zegt niet dat deze raadpleging erin komt.
+    expect(
+      screen.getByText(/als er al een verslag is of als het wordt geweigerd; elke keer opslaan ook\./),
+    ).toBeDefined();
+    expect(screen.queryByText(/Deze raadpleging komt met dit doel in de audittrail/)).toBeNull();
+    expect(screen.getByRole('link', { name: 'Terug naar de zaak' }).getAttribute('href')).toBe(
+      '/meldingen/M-1?peildatum=2026-11-16',
+    );
+  });
+});
+
+describe('een concept', () => {
+  it('de opgeslagen inhoud, met regeleinden, de herkomst en niet van toepassing met de reden', async () => {
+    await open();
+
+    expect(inhoud('a').value).toBe(concept.onderwerpen[0]?.inhoud);
+    expect(herkomst('a').value).toBe('gesprek op 12 november 2026');
+    expect(nietVanToepassing('d').checked).toBe(true);
+    expect(reden('d').value).toBe('Synthetisch: er is geen mantelzorger.');
+    expect(inhoud('d').value).toBe('');
+    expect(inhoud('f').value).toBe('');
+    expect(herkomst('e').value).toBe('');
+    expect(waarde('Laatst opgeslagen')).toBe('12 november 2026 om 10:15');
+  });
+
+  it('opslaan stuurt alle zeven onderwerpen zoals ze op het scherm staan, met de CSRF-header', async () => {
+    bewaar(() => ({ status: 200, lichaam: concept }));
+    await open();
+
+    fireEvent.change(inhoud('f'), { target: { value: 'Synthetisch: samen met de huisarts.' } });
+    fireEvent.change(herkomst('f'), { target: { value: 'gesprek' } });
+    fireEvent.click(nietVanToepassing('g'));
+    fireEvent.change(reden('g'), { target: { value: 'Synthetisch: geen kosten.' } });
+    opslaan();
+
+    expect((await screen.findByText('Het concept is opgeslagen.')).closest('[role="status"]')).not.toBeNull();
+    expect(opgeslagen).toHaveLength(1);
+    expect(opgeslagen[0]?.onderwerpen).toEqual([
+      { letter: 'a', inhoud: concept.onderwerpen[0]?.inhoud, herkomst: 'gesprek op 12 november 2026' },
+      {
+        letter: 'b',
+        inhoud: 'Synthetisch: met een tweede trapleuning lukt de trap misschien zelf.',
+        herkomst: 'gesprek',
+      },
+      { letter: 'c', inhoud: 'Synthetisch: een buurman helpt eens per week.', herkomst: 'hulpvraag' },
+      {
+        letter: 'd',
+        inhoud: '',
+        nietVanToepassing: { reden: 'Synthetisch: er is geen mantelzorger.' },
+        herkomst: 'gesprek',
+      },
+      { letter: 'e', inhoud: 'Synthetisch: de boodschappendienst van het wijkcentrum.', herkomst: '' },
+      { letter: 'f', inhoud: 'Synthetisch: samen met de huisarts.', herkomst: 'gesprek' },
+      { letter: 'g', inhoud: '', nietVanToepassing: { reden: 'Synthetisch: geen kosten.' }, herkomst: '' },
+    ]);
+    const put = bff.verzoeken.find((v) => v.methode === 'PUT');
+    expect(put?.headers.get('x-werkplek')).toBe('1');
+    expect(put?.headers.get('content-type')).toBe('application/json');
+  });
+
+  it('na het opslaan staat er wat de API teruggaf (de API haalt spaties weg), met het nieuwe tijdstip', async () => {
+    bewaar(() => ({
+      status: 200,
+      lichaam: { ...verstrekt, status: 'concept', bijgewerkt: '2026-11-16T13:05:00.000Z', versies: [] },
+    }));
+    await open();
+
+    fireEvent.change(inhoud('g'), { target: { value: '  Synthetisch: een eigen bijdrage volgens de verordening.  ' } });
+    opslaan();
+
+    await screen.findByText('Het concept is opgeslagen.');
+    expect(inhoud('g').value).toBe('Synthetisch: een eigen bijdrage volgens de verordening.');
+    expect(nietVanToepassing('f').checked).toBe(true);
+    expect(waarde('Laatst opgeslagen')).toBe('16 november 2026 om 14:05');
+  });
+
+  it('niet van toepassing uitzetten: de reden gaat niet mee', async () => {
+    bewaar(() => ({ status: 200, lichaam: concept }));
+    await open();
+
+    fireEvent.click(nietVanToepassing('d'));
+    expect(onderwerp('d').queryByRole('textbox', { name: 'Reden onderwerp d' })).toBeNull();
+    opslaan();
+
+    await screen.findByText('Het concept is opgeslagen.');
+    expect(opgeslagen[0]?.onderwerpen[3]).toEqual({ letter: 'd', inhoud: '', herkomst: 'gesprek' });
+  });
+
+  it('inhoud én niet van toepassing: beide gaan mee, de API beslist (R-012)', async () => {
+    bewaar(() => ({
+      status: 422,
+      lichaam: { statusCode: 422, message: 'onderwerp d heeft inhoud én niet van toepassing' },
+    }));
+    await open();
+
+    fireEvent.change(inhoud('d'), { target: { value: 'Synthetisch: toch een mantelzorger.' } });
+    opslaan();
+
+    expect((await screen.findByRole('alert')).textContent).toBe(
+      'Het concept is niet opgeslagen: onderwerp d heeft inhoud én niet van toepassing.',
+    );
+    expect(opgeslagen[0]?.onderwerpen[3]).toEqual({
+      letter: 'd',
+      inhoud: 'Synthetisch: toch een mantelzorger.',
+      nietVanToepassing: { reden: 'Synthetisch: er is geen mantelzorger.' },
+      herkomst: 'gesprek',
+    });
+    expect(inhoud('d').value).toBe('Synthetisch: toch een mantelzorger.');
+  });
+
+  it('tijdens het opslaan: de knop is uitgeschakeld en een tweede klik stuurt niets (één klik, één auditregel)', async () => {
+    // Elk PUT-verzoek wacht tot de test het loslaat; de teller telt ze bij het versturen.
+    const wachtend: (() => void)[] = [];
+    bewaar(() => ({ status: 200, lichaam: concept }));
+    const nep = globalThis.fetch;
+    vi.stubGlobal('fetch', async (...args: Parameters<typeof fetch>) => {
+      if (args[1]?.method === 'PUT') await new Promise<void>((r) => wachtend.push(r));
+      return nep(...args);
+    });
+    await open();
+    const knop = screen.getByRole('button', { name: 'Opslaan' });
+
+    opslaan();
+    opslaan();
+    // NL Design System schakelt de knop uit met aria-disabled; het scherm negeert de klik zelf.
+    expect(knop.getAttribute('aria-disabled')).toBe('true');
+    await waitFor(() => expect(wachtend).toHaveLength(1));
+    for (const los of wachtend) los();
+    await screen.findByText('Het concept is opgeslagen.');
+
+    expect(wachtend).toHaveLength(1);
+    expect(opgeslagen).toHaveLength(1);
+    expect(knop.getAttribute('aria-disabled')).not.toBe('true');
+  });
+});
+
+describe('tijdens het opslaan (dreigingsmodel verslag T2)', () => {
+  it('de velden staan op alleen-lezen: wat je dan typt, gaat niet stil verloren', async () => {
+    const wachtend: (() => void)[] = [];
+    bewaar(() => ({ status: 200, lichaam: concept }));
+    const nep = globalThis.fetch;
+    vi.stubGlobal('fetch', async (...args: Parameters<typeof fetch>) => {
+      if (args[1]?.method === 'PUT') await new Promise<void>((r) => wachtend.push(r));
+      return nep(...args);
+    });
+    await open();
+
+    opslaan();
+    await waitFor(() => expect(wachtend).toHaveLength(1));
+    expect(inhoud('g').readOnly).toBe(true);
+    expect(herkomst('g').readOnly).toBe(true);
+    expect(reden('d').readOnly).toBe(true);
+    fireEvent.change(inhoud('g'), { target: { value: 'Synthetisch: getypt tijdens het opslaan.' } });
+    fireEvent.click(nietVanToepassing('f'));
+    expect(inhoud('g').value).toBe('');
+    expect(nietVanToepassing('f').checked).toBe(false);
+
+    for (const los of wachtend) los();
+    await screen.findByText('Het concept is opgeslagen.');
+    expect(inhoud('g').readOnly).toBe(false);
+    fireEvent.change(inhoud('g'), { target: { value: 'Synthetisch: na het opslaan.' } });
+    expect(inhoud('g').value).toBe('Synthetisch: na het opslaan.');
+  });
+});
+
+describe('een vol verslag (plan stap 2)', () => {
+  it('zeven keer 10.000 tekens met accenten en regeleinden gaan ongewijzigd in het verzoek', async () => {
+    bewaar(() => ({ status: 200, lichaam: concept }));
+    bff.routes[`GET ${PAD}`] = ok(geenVerslag);
+    await open();
+    // Dezelfde tekst als de integratietest van de BFF (`apps/bff/src/inloggen.integratie.test.ts`): vooral tekens van
+    // 3 bytes, samen ruim 100 kB.
+    const regel = `Synthetisch: één café, ’s ochtends geëvalueerd — ${'€'.repeat(40)}\n`;
+    const vol = Object.fromEntries(
+      LETTERS.map((letter) => [letter, `${letter}: ${regel.repeat(200)}`.slice(0, 10_000)]),
+    ) as Record<(typeof LETTERS)[number], string>;
+
+    for (const letter of LETTERS) fireEvent.change(inhoud(letter), { target: { value: vol[letter] } });
+    opslaan();
+
+    await screen.findByText('Het concept is opgeslagen.');
+    expect(opgeslagen[0]?.onderwerpen.map((o) => [o.letter, o.inhoud])).toEqual(LETTERS.map((l) => [l, vol[l]]));
+    expect(opgeslagen[0]?.onderwerpen.every((o) => o.inhoud.length === 10_000)).toBe(true);
+    expect(new TextEncoder().encode(JSON.stringify(opgeslagen[0])).length).toBeGreaterThan(100 * 1024);
+  });
+});
+
+describe('opslaan lukt niet: de invoer blijft staan', () => {
+  beforeEach(async () => {
+    await open();
+    fireEvent.change(inhoud('f'), { target: { value: 'Synthetisch: nog niet opgeslagen.' } });
+  });
+
+  it('niet gevonden of niet meer aan jou toegewezen (404)', async () => {
+    bewaar(() => ({ status: 404 }));
+    opslaan();
+
+    expect((await screen.findByRole('alert')).textContent).toBe(
+      'Het concept is niet opgeslagen: deze melding is niet gevonden of niet (meer) aan jou toegewezen.',
+    );
+    expect(inhoud('f').value).toBe('Synthetisch: nog niet opgeslagen.');
+  });
+
+  it('een 422 zonder leesbare reden', async () => {
+    bewaar(() => ({ status: 422, lichaam: { iets: 'anders' } }));
+    opslaan();
+
+    expect((await screen.findByRole('alert')).textContent).toBe(
+      'Het concept is niet opgeslagen: de invoer klopt niet.',
+    );
+  });
+
+  it('even bezet (503 met Retry-After, ADR-0033)', async () => {
+    bewaar(() => ({ status: 503, lichaam: { statusCode: 503, message: 'Even bezet, probeer het zo opnieuw' } }));
+    opslaan();
+
+    expect((await screen.findByRole('alert')).textContent).toBe(
+      'Even bezet, probeer het zo opnieuw. Het concept is nog niet opgeslagen.',
+    );
+    expect(inhoud('f').value).toBe('Synthetisch: nog niet opgeslagen.');
+  });
+
+  it('een andere fout (500): opnieuw proberen', async () => {
+    bewaar(() => ({ status: 500 }));
+    opslaan();
+
+    expect((await screen.findByRole('alert')).textContent).toBe(
+      'Het concept kon niet worden opgeslagen. Probeer het opnieuw.',
+    );
+    expect(inhoud('f').value).toBe('Synthetisch: nog niet opgeslagen.');
+  });
+
+  it('te groot voor de BFF of de API (413): teksten korter maken, niet opnieuw proberen', async () => {
+    bewaar(() => ({ status: 413 }));
+    opslaan();
+
+    const fout = (await screen.findByRole('alert')).textContent;
+    expect(fout).toContain('Het concept is niet opgeslagen: het is te groot om op te slaan.');
+    expect(fout).toContain('maak lange teksten korter');
+    expect(fout).not.toContain('Probeer het opnieuw');
+    expect(inhoud('f').value).toBe('Synthetisch: nog niet opgeslagen.');
+  });
+
+  it('de API neemt de vorm niet aan (400, zoals een tekst boven de grens van het verzoek)', async () => {
+    bewaar(() => ({ status: 400, lichaam: { statusCode: 400, message: 'Ongeldig verzoek' } }));
+    opslaan();
+
+    const fout = (await screen.findByRole('alert')).textContent;
+    expect(fout).toContain('Het concept is niet opgeslagen: de invoer is niet aangenomen');
+    expect(fout).toContain('maak lange teksten korter');
+    expect(fout).not.toContain('Probeer het opnieuw');
+    expect(inhoud('f').value).toBe('Synthetisch: nog niet opgeslagen.');
+  });
+
+  it('de sessie is verlopen (401): de invoer blijft, en opnieuw inloggen in een nieuw tabblad', async () => {
+    bewaar(() => ({ status: 401 }));
+    opslaan();
+
+    const fout = await screen.findByRole('alert');
+    expect(fout.textContent).toContain('Je sessie is verlopen; het concept is niet opgeslagen.');
+    expect(fout.textContent).not.toContain('Probeer het opnieuw');
+    const inloggen = within(fout).getByRole('link', { name: 'log opnieuw in in een nieuw tabblad' });
+    expect(inloggen.getAttribute('href')).toBe('/');
+    expect(inloggen.getAttribute('target')).toBe('_blank');
+    expect(inhoud('f').value).toBe('Synthetisch: nog niet opgeslagen.');
+  });
+
+  it('daarna wel: de fout gaat weg', async () => {
+    bewaar(() => ({ status: 500 }));
+    opslaan();
+    await screen.findByRole('alert');
+
+    bewaar(() => ({ status: 200, lichaam: concept }));
+    opslaan();
+
+    await screen.findByText('Het concept is opgeslagen.');
+    expect(screen.queryByRole('alert')).toBeNull();
+  });
+});
+
+describe('gedeeld met de inwoner: op slot ([P] in het plan; R-014, R-017)', () => {
+  it('de status zegt het, en dat een nieuwe versie alleen met een correctieverzoek komt', async () => {
+    bff.routes[`GET ${PAD}`] = ok(verstrekt);
+    await open();
+
+    expect(waarde('Status')).toBe('gedeeld met de inwoner');
+    expect(screen.getByText(/Een nieuwe versie komt er alleen met een correctieverzoek/)).toBeDefined();
+    expect(screen.queryByText('P-1')).toBeNull();
+  });
+
+  it('te lezen, niet te wijzigen: alleen-lezen, het keuzevakje uit en geen knop Opslaan', async () => {
+    bff.routes[`GET ${PAD}`] = ok(verstrekt);
+    await open();
+
+    for (const letter of LETTERS) {
+      expect(inhoud(letter).readOnly).toBe(true);
+      expect(herkomst(letter).readOnly).toBe(true);
+      expect(nietVanToepassing(letter).disabled).toBe(true);
+    }
+    expect(reden('d').readOnly).toBe(true);
+    expect(inhoud('a').value).toBe('Synthetisch: de inwoner wil weer zelf boodschappen doen.');
+    fireEvent.change(inhoud('a'), { target: { value: 'Synthetisch: na het delen veranderd.' } });
+    expect(inhoud('a').value).toBe('Synthetisch: de inwoner wil weer zelf boodschappen doen.');
+    expect(screen.queryByRole('button', { name: 'Opslaan' })).toBeNull();
+    expect(bff.verzoeken.filter((v) => v.methode === 'PUT')).toEqual([]);
+  });
+});
+
+describe('geen verslag te zien', () => {
+  it('niet gevonden of niet aan jou toegewezen: een melding, geen onderwerpen en geen knop', async () => {
+    bff.routes[`GET ${PAD}`] = () => ({ status: 404 });
+    window.history.replaceState({}, '', '/meldingen/M-1/verslag');
+    render(<App />);
+
+    expect((await screen.findByRole('alert')).textContent).toContain('Deze melding is niet gevonden');
+    expect(screen.getByRole('heading', { level: 1, name: 'Verslag van melding M-1' })).toBeDefined();
+    expect(screen.queryByRole('region')).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Opslaan' })).toBeNull();
+  });
+
+  it('lukt het ophalen niet: een foutmelding', async () => {
+    bff.routes[`GET ${PAD}`] = () => ({ status: 500 });
+    window.history.replaceState({}, '', '/meldingen/M-1/verslag');
+    render(<App />);
+
+    expect((await screen.findByRole('alert')).textContent).toContain('Het verslag kon niet worden opgehaald');
+  });
+
+  it('een antwoord dat niet bij het schema past: een foutmelding, geen half formulier', async () => {
+    bff.routes[`GET ${PAD}`] = ok({ ...geenVerslag, onderwerpen: [{ letter: 'h' }] });
+    window.history.replaceState({}, '', '/meldingen/M-1/verslag');
+    render(<App />);
+
+    expect((await screen.findByRole('alert')).textContent).toContain('Het verslag kon niet worden opgehaald');
+    expect(screen.queryByRole('region')).toBeNull();
+  });
+});

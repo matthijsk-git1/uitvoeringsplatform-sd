@@ -217,12 +217,12 @@ is, en waar het afwijkt.
   Waarom niet één regel met de aantallen: een inwoner die vraagt wie wat met zijn gegevens deed (B-001 art.
   5.3.2), vindt zijn eigen regel; een aantal zegt niet wie. Het aantal staat in de uitvoer van het herstel. [P]
   Het doel volgt de beheerscripts (regels.md R-005, de [Q] over een doel voor beheer).
-- **Rechten (migratie 0020).** De migraties draaien als beheerrol (ADR-0012); het herstel ook, en die is eigenaar.
+- **Rechten (migratie 0021).** De migraties draaien als beheerrol (ADR-0012); het herstel ook, en die is eigenaar.
   De app-rol mag de markering alleen lezen (`SELECT`), voor `GET /portaal/kennisgeving`. De rol
   `kennisgever_<gemeente>` leest alleen `persoon` en `voorkeur` van de markering. Niemand anders dan de beheerrol
   voegt toe. [P]
-- **Migratie 0020** haalt de checks eerst weg en maakt ze opnieuw, zoals 0019. Zo slaagt ze ook op een database
-  die net uit een back-up van vóór 0020 is teruggezet (ADR-0012, aanvulling 2026-11-14). [F]
+- **Migratie 0021** haalt de checks eerst weg en maakt ze opnieuw, zoals 0019. Zo slaagt ze ook op een database
+  die net uit een back-up van vóór 0021 is teruggezet (ADR-0012, aanvulling 2026-11-14). [F]
 
 ### Aannames en open vragen
 

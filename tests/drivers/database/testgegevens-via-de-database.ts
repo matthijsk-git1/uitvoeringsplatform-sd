@@ -33,12 +33,14 @@ interface Schema {
     toegewezen_aan: string | null;
     team: string;
     status: ColumnType<string, string | undefined, string>;
+    hulpvraag: ColumnType<string | null, string | null | undefined, string | null>;
   };
   audit: { actor: string; actortype: string; handeling: string; object_id: string; doel: string; tijdstip: Date };
   verdeelregel: { id: string; versie: number; team: string; soort: string };
   verdeelregel_wijk: { regel: string; versie: number; wijkcode: string; consulent: string };
   team: { id: string; naam: string };
   teamlid: { team: string; medewerker: string; rol: string };
+  medewerker: { id: string; weergavenaam: string };
   betrokkenheid: { melding: string; persoon: string; rol: string };
   verslag: { id: string; melding: string };
   verslagversie: {
@@ -266,8 +268,41 @@ export async function vraagVoorkeurOpnieuwAlsTestgegeven(
   };
 }
 
+/**
+ * Een hulpvraag bij een melding uit `wijsMeldingToe`, als synthetisch testgegeven voor de toegankelijkheidscheck
+ * van de werkplek (de zaak, W2): zo'n melding heeft er geen. Als beheerrol: de app-rol mag van een melding alleen
+ * de status en de toewijzing wijzigen (migratie 0007). Zonder auditregel, net als de andere testgegevens.
+ */
+export async function legHulpvraagVastAlsTestgegeven(
+  gemeente: string,
+  melding: string,
+  hulpvraag: string,
+): Promise<void> {
+  const gewijzigd = await alsBeheerder(gemeentecode(gemeente))
+    .updateTable('melding')
+    .set({ hulpvraag })
+    .where('id', '=', uniekId(melding))
+    .executeTakeFirst();
+  if (gewijzigd.numUpdatedRows !== 1n) throw new Error(`${melding} bestaat niet in ${gemeente}`);
+}
+
 const medewerkerId = (medewerker: string): Promise<string> =>
   gebruikerId(gemeenteVan(medewerker), gebruikersnaam(medewerker));
+
+/**
+ * Een medewerker met een weergavenaam (ADR-0034), zoals een teamleider die in de keuzelijst ziet. Alleen synthetische
+ * namen, zoals in de realms ("Fatima Synthetisch"). Als beheerrol: de app-rol mag de tabel alleen lezen (migratie
+ * 0020). Bestaat de medewerker al, dan krijgt hij deze naam; zo hangt de uitkomst niet af van een eerdere run of de
+ * demo (LES-0011). Zonder auditregel, net als de andere testgegevens.
+ */
+export async function geefMedewerkerEenNaamAlsTestgegeven(medewerker: string, weergavenaam: string): Promise<void> {
+  if (!/Synthetisch/.test(weergavenaam)) throw new Error(`Alleen synthetische namen als testgegeven: ${weergavenaam}`);
+  await alsBeheerder(gemeenteVan(medewerker))
+    .insertInto('medewerker')
+    .values({ id: await medewerkerId(medewerker), weergavenaam })
+    .onConflict((oc) => oc.column('id').doUpdateSet({ weergavenaam }))
+    .execute();
+}
 
 /**
  * Wat een scenario aan het portaalteam (het standaardteam) verandert; ruimOp haalt precies dit weer weg, ook na een

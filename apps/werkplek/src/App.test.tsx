@@ -2,7 +2,8 @@ import { render, screen } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
 import { App } from './App';
 import { gebruikNepBff, ok } from './test/nep-bff';
-import { teamleider } from './voorbeelden/ik';
+import { consulent, consulentEnTeamleider, teamleider, zonderRol } from './voorbeelden/ik';
+import { teamwerkvoorraadMetEenMelding } from './voorbeelden/teamwerkvoorraad';
 import { werkvoorraadMetEenMelding } from './voorbeelden/werkvoorraad';
 
 // De wissel tussen de schermen: welk scherm bij welke rol en welk adres. Wat een scherm zelf toont en doet,
@@ -10,13 +11,83 @@ import { werkvoorraadMetEenMelding } from './voorbeelden/werkvoorraad';
 
 const bff = gebruikNepBff();
 
-describe('ingelogd als teamleider', () => {
-  it('nog geen werkvoorraad voor deze rol, en geen verzoek naar de werkvoorraad', async () => {
+// Het startscherm (`/`) bij beide rollen: met de rol consulent de eigen werkvoorraad, met alleen de rol teamleider
+// de teamwerkvoorraad (plan van aanpak, keuze 5; plan-werkplek-teamwerkvoorraad.md). De rollen kiezen alleen het
+// scherm; de API beslist per route.
+describe('het startscherm', () => {
+  it('alleen teamleider: de teamwerkvoorraad, en geen verzoek naar de werkvoorraad', async () => {
     bff.ingelogd(teamleider);
+    bff.routes['GET /api/teamwerkvoorraad'] = ok(teamwerkvoorraadMetEenMelding);
     render(<App />);
 
-    expect(await screen.findByText(/Voor teamleiders is er nog geen werkvoorraad/)).toBeDefined();
-    expect(bff.verzoeken.some((v) => v.pad.startsWith('/api/werkvoorraad'))).toBe(false);
+    expect(await screen.findByRole('heading', { level: 1, name: 'Teamwerkvoorraad' })).toBeDefined();
+    // De kop staat er al voordat het scherm zijn gegevens ophaalt: wacht op de melding, dan pas de verzoeken tellen.
+    await screen.findByText('M-3');
+    expect(bff.verzoeken.filter((v) => v.pad.startsWith('/api/')).map((v) => v.pad)).toEqual(['/api/teamwerkvoorraad']);
+  });
+
+  it('consulent en teamleider: de eigen werkvoorraad, en geen verzoek naar de teamwerkvoorraad', async () => {
+    bff.ingelogd(consulentEnTeamleider);
+    bff.routes['GET /api/werkvoorraad'] = ok(werkvoorraadMetEenMelding);
+    render(<App />);
+
+    expect(await screen.findByRole('heading', { level: 1, name: 'Werkvoorraad' })).toBeDefined();
+    // Idem: wacht op de melding voordat de verzoeken worden geteld.
+    await screen.findByRole('link', { name: 'M-3' });
+    expect(bff.verzoeken.filter((v) => v.pad.startsWith('/api/')).map((v) => v.pad)).toEqual(['/api/werkvoorraad']);
+  });
+
+  it('zonder rol: geen tekst over teamleiders en geen verzoek naar de API', async () => {
+    bff.ingelogd(zonderRol);
+    render(<App />);
+
+    expect(await screen.findByText('Voor jouw account is er nog geen werkvoorraad in deze werkplek.')).toBeDefined();
+    expect(bff.verzoeken.some((v) => v.pad.startsWith('/api/'))).toBe(false);
+  });
+});
+
+describe('de teamwerkvoorraad (`/team`)', () => {
+  it('consulent en teamleider: de teamwerkvoorraad', async () => {
+    bff.ingelogd(consulentEnTeamleider);
+    bff.routes['GET /api/teamwerkvoorraad'] = ok(teamwerkvoorraadMetEenMelding);
+    window.history.replaceState({}, '', '/team');
+    render(<App />);
+
+    expect(await screen.findByRole('heading', { level: 1, name: 'Teamwerkvoorraad' })).toBeDefined();
+  });
+
+  it.each([
+    ['een consulent', consulent],
+    ['een medewerker zonder rol', zonderRol],
+  ])('%s: een zin, geen doelbalk en geen verzoek naar de API', async (_, ik) => {
+    bff.ingelogd(ik);
+    window.history.replaceState({}, '', '/team');
+    render(<App />);
+
+    expect(await screen.findByText('Dit scherm is er niet voor jouw rol.')).toBeDefined();
+    expect(screen.queryByText(/Doel:/)).toBeNull();
+    expect(bff.verzoeken.some((v) => v.pad.startsWith('/api/'))).toBe(false);
+  });
+});
+
+// Zonder rol consulent het adres van een zaak openen: de werkplek vraagt het toch, en de API beslist (ADR-0020;
+// plan van aanpak, keuze 6). De nep-BFF kent `GET /api/meldingen/M-1` hier niet en geeft 404, zoals de API zonder
+// toegang doet (met een auditregel `raadplegen geweigerd`).
+describe.each([
+  ['een teamleider', teamleider],
+  ['een medewerker zonder rol', zonderRol],
+])('%s opent het adres van een zaak', (_, ik) => {
+  it('precies één verzoek, en na de 404 "niet gevonden", met de doelbalk en zonder gegevens', async () => {
+    bff.ingelogd(ik);
+    window.history.replaceState({}, '', '/meldingen/M-1');
+    render(<App />);
+
+    expect((await screen.findByRole('alert')).textContent).toBe(
+      'Deze melding is niet gevonden of niet aan jou toegewezen.',
+    );
+    expect(bff.verzoeken.filter((v) => v.pad.startsWith('/api/')).map((v) => v.pad)).toEqual(['/api/meldingen/M-1']);
+    expect(screen.getByText('Doel: onderzoek.')).toBeDefined();
+    expect(screen.queryByRole('region')).toBeNull();
   });
 });
 
@@ -27,5 +98,21 @@ describe('een melding openen', () => {
     render(<App />);
 
     expect((await screen.findByRole('link', { name: 'M-3' })).getAttribute('href')).toBe('/meldingen/M-3');
+  });
+});
+
+// De link terug op de zaak gaat naar het startscherm (`/`); de tekst zegt wat daar staat (keuze 5).
+describe.each([
+  ['een consulent', consulent, 'Terug naar de werkvoorraad'],
+  ['een consulent die ook teamleider is', consulentEnTeamleider, 'Terug naar de werkvoorraad'],
+  ['een teamleider zonder rol consulent', teamleider, 'Terug naar de teamwerkvoorraad'],
+])('%s op de zaak', (_, ik, tekst) => {
+  it(`de link terug heet "${tekst}" en gaat naar het startscherm, met de peildatum`, async () => {
+    bff.ingelogd(ik);
+    window.history.replaceState({}, '', '/meldingen/M-1?peildatum=2026-11-16');
+    render(<App />);
+
+    await screen.findByRole('alert');
+    expect(screen.getByRole('link', { name: tekst }).getAttribute('href')).toBe('/?peildatum=2026-11-16');
   });
 });

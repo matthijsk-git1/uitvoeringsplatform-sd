@@ -23,6 +23,7 @@
     "test": "pnpm -r --if-present run test",
     "controle": "bash scripts/ci/alles.sh",
     "controle:omgeving": "bash scripts/ci/test-omgeving.sh",
+    "schermenboek": "pnpm --filter @uitvoeringsplatform/acceptatietests schermenboek",
     "build": "pnpm -r --if-present run build"
   },
   "devDependencies": {

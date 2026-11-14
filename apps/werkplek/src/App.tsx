@@ -1,15 +1,84 @@
+import { Heading } from '@nl-design-system-candidate/heading-react/css';
 import { Paragraph } from '@nl-design-system-candidate/paragraph-react/css';
-import { useEffect, useState } from 'react';
-import { leesPeildatum, meldingUitPad } from './adres';
+import { type ReactNode, useEffect, useState } from 'react';
+import { leesPad, leesPeildatum, type Padparameters } from './adres';
 import { haalIk, type Ik, logUit } from './bff/ik';
-import { MeldingScherm } from './MeldingScherm';
+import { ContactmomentScherm } from './ContactmomentScherm';
+import { type Doel, Doelbalk, DOELEN } from './Doelbalk';
+import { DocumentenScherm } from './DocumentenScherm';
+import { Kop } from './Kop';
 import { type Inlogmelding, Startscherm } from './Startscherm';
+import { TeamwerkvoorraadScherm } from './TeamwerkvoorraadScherm';
+import { VerslagScherm } from './VerslagScherm';
 import { WerkvoorraadScherm } from './WerkvoorraadScherm';
+import { ZaakScherm } from './ZaakScherm';
 
 function leesInlogmelding(zoek: string): Inlogmelding {
   const waarde = new URLSearchParams(zoek).get('inloggen');
   return waarde === 'mislukt' || waarde === 'geweigerd' ? waarde : null;
 }
+
+/** Een scherm na het inloggen: welk pad, voor welke rol, met welk doel in de audit (`./Doelbalk.tsx`). */
+interface Scherm {
+  pad: string;
+  /**
+   * De rol die het scherm nodig heeft om iets te tonen, of `null`: dan beslist de API. Een scherm dat de API
+   * om één melding vraagt, heeft geen rol: wie het adres opent zonder toegang, krijgt van de API 404 met een
+   * auditregel, en het scherm zegt "niet gevonden" (ADR-0020; plan van aanpak, keuze 6).
+   */
+  rol: string | null;
+  doel: Doel;
+  /** Het pad van de link in de kop die bij dit scherm hoort (`./Kop.tsx`); meestal het eigen pad. */
+  kop: string;
+  /** Het scherm voor dit adres, of undefined als het pad niet past. */
+  bij(pad: string, peildatum: string | undefined, ik: Ik): ReactNode | undefined;
+}
+
+function scherm<P extends string>(
+  pad: P,
+  rol: string | null,
+  doel: Doel,
+  toon: (adres: { parameters: Padparameters<P>; peildatum: string | undefined; ik: Ik }) => ReactNode,
+  kop: string = pad,
+): Scherm {
+  return {
+    pad,
+    rol,
+    doel,
+    kop,
+    bij(huidig, peildatum, ik) {
+      const parameters = leesPad(pad, huidig);
+      return parameters && toon({ parameters, peildatum, ik });
+    },
+  };
+}
+
+/** Wat op het startscherm (`/`) staat, in woorden: met alleen de rol teamleider de teamwerkvoorraad (keuze 5). */
+const startschermVan = (ik: Ik): string =>
+  ik.rollen.includes('teamleider') && !ik.rollen.includes('consulent') ? 'de teamwerkvoorraad' : 'de werkvoorraad';
+
+const teamwerkvoorraad = ({ peildatum }: { peildatum: string | undefined }) => (
+  <TeamwerkvoorraadScherm peildatum={peildatum} />
+);
+
+// De schermen van de werkplek, zonder router: een nieuw scherm is één regel. Het eerste scherm dat past op het pad
+// en op je rollen, wint.
+const SCHERMEN: readonly Scherm[] = [
+  scherm('/', 'consulent', DOELEN.werkvoorraad, ({ peildatum }) => <WerkvoorraadScherm peildatum={peildatum} />),
+  // Met alleen de rol teamleider is de teamwerkvoorraad het startscherm (plan van aanpak, keuze 5).
+  scherm('/', 'teamleider', DOELEN.teamwerkvoorraad, teamwerkvoorraad, '/team'),
+  scherm('/team', 'teamleider', DOELEN.teamwerkvoorraad, teamwerkvoorraad),
+  scherm('/meldingen/:id', null, DOELEN.zaak, ({ parameters, peildatum, ik }) => (
+    <ZaakScherm id={parameters.id} peildatum={peildatum} terugNaar={startschermVan(ik)} />
+  )),
+  scherm('/meldingen/:id/verslag', null, DOELEN.verslag, ({ parameters, peildatum }) => (
+    <VerslagScherm id={parameters.id} peildatum={peildatum} />
+  )),
+  scherm('/meldingen/:id/documenten', null, DOELEN.documenten, ({ parameters, peildatum }) => (
+    <DocumentenScherm id={parameters.id} peildatum={peildatum} />
+  )),
+  scherm('/contactmoment', 'consulent', DOELEN.contactmoment, () => <ContactmomentScherm />),
+];
 
 type Stand = { soort: 'laden' } | { soort: 'uitgelogd' } | { soort: 'ingelogd'; ik: Ik } | { soort: 'fout' };
 
@@ -28,26 +97,72 @@ export function App({ navigeer = (url: string) => window.location.assign(url) }:
     navigeer(await logUit());
   }
 
+  const pad = window.location.pathname;
   const peildatum = leesPeildatum(window.location.search);
-  const meldingId = meldingUitPad(window.location.pathname);
+  const keuze = stand.soort === 'ingelogd' ? kies(stand.ik, pad, peildatum) : undefined;
 
   return (
-    <main>
-      {stand.soort === 'laden' && <Paragraph>Bezig met laden…</Paragraph>}
-      {stand.soort === 'fout' && (
-        <Paragraph role="alert">De werkplek is nu niet bereikbaar. Probeer het later opnieuw.</Paragraph>
+    <>
+      {stand.soort === 'ingelogd' && (
+        <Kop
+          ik={stand.ik}
+          pad={keuze?.soort === 'scherm' ? keuze.scherm.kop : pad}
+          peildatum={peildatum}
+          onUitloggen={() => void uitloggen()}
+        />
       )}
-      {stand.soort === 'uitgelogd' && <Startscherm inlogmelding={leesInlogmelding(window.location.search)} />}
-      {stand.soort === 'ingelogd' && stand.ik.rollen.includes('consulent') && meldingId !== undefined && (
-        <MeldingScherm id={meldingId} peildatum={peildatum} onUitloggen={() => void uitloggen()} />
-      )}
-      {stand.soort === 'ingelogd' && stand.ik.rollen.includes('consulent') && meldingId === undefined && (
-        <WerkvoorraadScherm ik={stand.ik} peildatum={peildatum} onUitloggen={() => void uitloggen()} />
-      )}
-      {stand.soort === 'ingelogd' && !stand.ik.rollen.includes('consulent') && (
-        // In week 3 geen scherm voor de teamleider; de teamwerkvoorraad is er via de API (ADR-0020, T7).
-        <Paragraph>Voor teamleiders is er nog geen werkvoorraad in deze werkplek.</Paragraph>
-      )}
-    </main>
+      <main>
+        {stand.soort === 'laden' && <Paragraph>Bezig met laden…</Paragraph>}
+        {stand.soort === 'fout' && (
+          <Paragraph role="alert">De werkplek is nu niet bereikbaar. Probeer het later opnieuw.</Paragraph>
+        )}
+        {stand.soort === 'uitgelogd' && <Startscherm inlogmelding={leesInlogmelding(window.location.search)} />}
+        {keuze && <Ingelogd keuze={keuze} pad={pad} />}
+      </main>
+    </>
+  );
+}
+
+/** Welk scherm bij dit pad en deze rollen hoort; of dat het pad wel bestaat, maar niet voor jouw rollen. */
+type Keuze = { soort: 'scherm'; scherm: Scherm; inhoud: ReactNode } | { soort: 'geen rol' } | { soort: 'onbekend' };
+
+function kies(ik: Ik, pad: string, peildatum: string | undefined): Keuze {
+  let bestaat = false;
+  for (const s of SCHERMEN) {
+    const inhoud = s.bij(pad, peildatum, ik);
+    if (inhoud === undefined) continue;
+    bestaat = true;
+    if (s.rol === null || ik.rollen.includes(s.rol)) return { soort: 'scherm', scherm: s, inhoud };
+  }
+  return bestaat ? { soort: 'geen rol' } : { soort: 'onbekend' };
+}
+
+/** Het gekozen scherm met de doelbalk erboven; of waarom er geen scherm is. */
+function Ingelogd({ keuze, pad }: { keuze: Keuze; pad: string }) {
+  if (keuze.soort === 'geen rol') {
+    // Zonder rol voor het scherm vraagt de werkplek de API niets; de API zou weigeren (403). Zonder rol consulent of
+    // teamleider is er geen startscherm.
+    return (
+      <Paragraph>
+        {leesPad('/', pad)
+          ? 'Voor jouw account is er nog geen werkvoorraad in deze werkplek.'
+          : 'Dit scherm is er niet voor jouw rol.'}
+      </Paragraph>
+    );
+  }
+  if (keuze.soort === 'onbekend') {
+    return (
+      <>
+        <Heading level={1}>Pagina niet gevonden</Heading>
+        <Paragraph>Dit adres bestaat niet in de werkplek.</Paragraph>
+      </>
+    );
+  }
+  // De doelbalk ook als de API weigert: de poging staat met hetzelfde doel in de audit (melding-inzien.ts).
+  return (
+    <>
+      <Doelbalk doel={keuze.scherm.doel} />
+      {keuze.inhoud}
+    </>
   );
 }

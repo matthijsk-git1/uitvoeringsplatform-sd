@@ -3,6 +3,7 @@ import { Link } from '@nl-design-system-candidate/link-react/css';
 import { Paragraph } from '@nl-design-system-candidate/paragraph-react/css';
 import { useEffect, useRef, useState } from 'react';
 import { Button } from '@nl-design-system-candidate/button-react';
+import { Veld } from '@uitvoeringsplatform/design-system/veld';
 import {
   BffFout,
   dienPlanIn,
@@ -188,25 +189,14 @@ function PersoonlijkPlan({ id, plan }: { id: string; plan: EigenZaak['persoonlij
           ))}
         </ul>
       )}
-      <div className="uitvoeringsplatform-veld">
-        <label htmlFor="plan">Kies uw plan</label>
-        <p id="plan-uitleg" className="uitvoeringsplatform-veld__uitleg">
-          PDF, JPEG of PNG, hoogstens 5 MB. Proof of concept: gebruik alleen verzonnen gegevens.
-        </p>
-        {veldfout && (
-          <p id="plan-fout" className="uitvoeringsplatform-veld__fout">
-            {veldfout}
-          </p>
-        )}
-        <input
-          ref={veld}
-          id="plan"
-          type="file"
-          accept="application/pdf,image/jpeg,image/png"
-          aria-describedby={veldfout ? 'plan-uitleg plan-fout' : 'plan-uitleg'}
-          aria-invalid={veldfout ? true : undefined}
-        />
-      </div>
+      <Veld
+        id="plan"
+        label="Kies uw plan"
+        uitleg="PDF, JPEG of PNG, hoogstens 5 MB. Proof of concept: gebruik alleen verzonnen gegevens."
+        fout={veldfout}
+      >
+        {(koppeling) => <input ref={veld} type="file" accept="application/pdf,image/jpeg,image/png" {...koppeling} />}
+      </Veld>
       {melding === 'fout' && (
         <Paragraph role="alert">Uw plan kon niet worden verstuurd. Probeer het opnieuw.</Paragraph>
       )}

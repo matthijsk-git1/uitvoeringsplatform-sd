@@ -216,10 +216,22 @@ wachtende verzoeken wacht de hele gemeente, ook wie alleen wil lezen.
   geldt "elke weigering op een melding met een auditregel" (ADR-0020) ook hier. De auditregel neemt geen lock
   op de melding, dus hij wacht niet op de transactie die de lock vasthoudt. Lukt ook die niet, dan 500 en een
   regel in de log, zoals bij elke databasefout. [P]
-- **Waar het nog meer geldt.** Het geldt voor elke lock, dus ook voor verdelen na een melding uit het portaal
-  (team-lock). Dan faalt de hele melding met 503 en is er niets opgeslagen; de inwoner meldt opnieuw. [A] Dat
-  komt alleen voor als een transactie op dat team blijft hangen. De kennisgever: een ronde die op een lock
-  stuit, faalt en de volgende ronde probeert het opnieuw (`kennisgever` logt "ronde mislukt").
+- **Waar het nog meer geldt.** Het geldt voor elke lock, ook voor de team-lock bij verdelen, herverdelen en
+  overdragen. Bijgesteld op 2026-11-14 (Matthijs), na de bouw:
+  - Verdelen na een melding uit het portaal: [F] dat loopt al ná de transactie van de melding, in een eigen
+    transactie (`verdelen-na-ontvangst.ts`; ADR-0027: "mislukt het, dan blijft de melding staan"). Stuit verdelen
+    op een lock, dan blijft de melding staan, krijgt de inwoner de ontvangstbevestiging en staat er een regel in de
+    log; de melding blijft onverdeeld in het team. Geen 503 en geen auditregel: een 503 na het opslaan zou bij een
+    nieuwe poging een tweede melding geven. [F]
+  - Migraties en het herstel: [F] `migreer` maakt zijn verbinding ook met `maakPool`, dus een migratie krijgt
+    dezelfde grens. Een migratie die langer dan 5 seconden op een lock wacht, faalt met `55P03`; die migratie is dan niet
+    uitgevoerd en `migreer` stopt met een fout. Daarna opnieuw draaien. Bewust zo: een migratie die op een lock wacht, laat anders
+    elk ander verzoek achter zich wachten. Het herstel (ADR-0021, #235) meldt bij `55P03` "database bezet,
+    probeer opnieuw". [P]
+  - De kennisgever: een ronde die op een lock stuit, faalt en de volgende ronde probeert het opnieuw
+    (`kennisgever` logt "ronde mislukt"). [F]
+  - Het contactmoment vertaalt `55P03` nog niet; daar blijft het een 500. [F] Werkplek en portaal tonen nog geen
+    eigen tekst bij een 503. [F]
 - **Bewust niet.** `statement_timeout`: dat breekt ook een trage, maar geldige query af; voor de PoC niet
   nodig. Een `lock_timeout` per transactie (`set local`): dat moet elke use case zelf doen en wordt vergeten.
 - **Toetsen (eerst rood).**

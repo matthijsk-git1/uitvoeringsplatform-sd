@@ -1,17 +1,39 @@
-import type { z } from 'zod';
+import { z } from 'zod';
 import { metPeildatum } from '../adres';
 import { CSRF, json } from './basis';
 import { werkvoorraadregelSchema } from './werkvoorraad';
 
-// Eén melding: ophalen en oppakken.
+// Eén melding, de zaak (W2): ophalen en oppakken.
+
+/** Of het onderzoek is uitgevoerd (R-013): de eerste verstrekking van het verslag, de dag en of dat binnen de termijn was. */
+const onderzoekSchema = z.object({
+  uitgevoerdOp: z.string().nullable(),
+  dag: z.string().nullable(),
+  binnenTermijn: z.enum(['ja', 'nee']).nullable(),
+});
+
+/** Een taak bij de melding (ADR-0029): de eigenaar is afgeleid in de API, het scherm toont hem (nog) niet. */
+const taakSchema = z.object({
+  id: z.string(),
+  soort: z.enum(['overdracht', 'correctieverzoek']),
+  correctieverzoek: z.string().nullable(),
+  status: z.enum(['open', 'afgehandeld']),
+  eigenaar: z.string().nullable(),
+});
 
 /**
- * Eén melding (`GET /api/meldingen/:id`). Nu nog dezelfde velden als een regel van de werkvoorraad; wat de
- * melding meer heeft, komt hier bij, zonder dat de werkvoorraad verandert.
+ * Eén melding (`GET /api/meldingen/:id`, `MeldingDetail` in de API): de regel van de werkvoorraad, met de
+ * hulpvraag, het onderzoek en de taken (R-011, R-013). Het schema van de regel zelf blijft in `./werkvoorraad.ts`.
  */
-export const meldingSchema = werkvoorraadregelSchema.extend({});
+export const meldingSchema = werkvoorraadregelSchema.extend({
+  hulpvraag: z.string().nullable(),
+  onderzoek: onderzoekSchema,
+  taken: z.array(taakSchema),
+});
 
 export type Melding = z.infer<typeof meldingSchema>;
+export type Onderzoek = Melding['onderzoek'];
+export type Taak = Melding['taken'][number];
 
 /** Eén melding; undefined als die niet bestaat of niet aan jou is toegewezen (404, ADR-0015). */
 export async function haalMelding(id: string, peildatum?: string): Promise<Melding | undefined> {

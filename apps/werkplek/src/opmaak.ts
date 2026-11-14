@@ -1,4 +1,8 @@
+import type { Onderzoek, Taak } from './bff/melding';
 import type { Werkvoorraadregel } from './bff/werkvoorraad';
+
+// Waarden uit de API in woorden. Hier wordt niets uitgerekend: termijn, termijnstatus, de stand van het onderzoek
+// en de status van een taak komen uit de API.
 
 // Kalenderdatums (JJJJ-MM-DD) zonder tijdzone tonen: in UTC opmaken, anders verschuift een
 // datum in een andere tijdzone een dag.
@@ -13,6 +17,21 @@ export function datum(kalenderdatum: string): string {
   return datumOpmaak.format(new Date(`${kalenderdatum}T00:00:00Z`));
 }
 
+// Een tijdstip (ISO, met tijdzone) in Nederlandse tijd, met de dag en het uur: "12 november 2026 om 10:15".
+const tijdstipOpmaak = new Intl.DateTimeFormat('nl-NL', {
+  dateStyle: 'long',
+  timeStyle: 'short',
+  timeZone: 'Europe/Amsterdam',
+});
+
+export function tijdstip(iso: string): string {
+  return tijdstipOpmaak.format(new Date(iso));
+}
+
+/** "vlietdorp" -> "Vlietdorp", zoals op het startscherm. */
+export const weergavenaam = (gemeente: string): string =>
+  gemeente.charAt(0).toUpperCase() + gemeente.slice(1).replace(/_/g, ' ');
+
 /** De termijnstatus in woorden (R-002), met de resterende dagen erbij. */
 export function termijn(melding: Werkvoorraadregel): string {
   const { termijnstatus, resterendeDagen } = melding;
@@ -22,3 +41,20 @@ export function termijn(melding: Werkvoorraadregel): string {
     return `verstreken, ${-resterendeDagen} ${-resterendeDagen === 1 ? 'dag' : 'dagen'} geleden`;
   return `${termijnstatus}, nog ${resterendeDagen} ${resterendeDagen === 1 ? 'dag' : 'dagen'}`;
 }
+
+/**
+ * Of het onderzoek is uitgevoerd (R-013): uitgevoerd is de dag waarop de eerste versie van het verslag is
+ * verstrekt; binnen de termijn of niet zegt de API, en onbekend als het einde van de termijn niet te bepalen is.
+ */
+export function onderzoek({ dag, binnenTermijn }: Onderzoek): string {
+  if (dag === null) return 'Nog niet: er is nog geen verslag verstrekt.';
+  if (binnenTermijn === 'ja') return `Uitgevoerd op ${datum(dag)}, binnen de termijn.`;
+  if (binnenTermijn === 'nee') return `Uitgevoerd op ${datum(dag)}, na het einde van de termijn.`;
+  return `Uitgevoerd op ${datum(dag)}. Of dat binnen de termijn was, is niet te bepalen.`;
+}
+
+/** De soort van een taak (ADR-0029) zoals de consulent hem leest. */
+export const taaksoort: Record<Taak['soort'], string> = {
+  overdracht: 'Overdracht',
+  correctieverzoek: 'Correctieverzoek',
+};

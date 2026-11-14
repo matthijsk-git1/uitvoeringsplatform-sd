@@ -12,7 +12,9 @@
 #     persoons-ID en zonder adres; het herstel zet de voorkeur uit de back-up terug, maar de persoon krijgt een
 #     bericht in het portaal en de kennisgever mailt niet: "niet verstuurd" met de reden "opnieuw instellen". Na het
 #     opnieuw instellen geldt dat niet meer (ADR-0031, aanvulling 2026-11-14; KG9);
-#   - de app-rol van de gemeente weer bij de tabellen kan en auditregels kan schrijven;
+#   - de app-rol van de gemeente weer bij de tabellen kan en auditregels kan schrijven, en een medewerker met een
+#     weergavenaam terug is en door de app-rol te lezen (ADR-0034; de tabel heeft geen foreign key naar melding,
+#     dus het merkteken zet er zelf een rij in, LES-0010);
 #   - een document bij het merkteken terug is en de inhoud ervan nog op te halen is, met dezelfde versie
 #     en hetzelfde SHA-256, en dat de objectopslag niets verloor (ADR-0030: herstel zet alleen de database
 #     terug; objecten worden nooit verwijderd);
@@ -104,7 +106,8 @@ sql "gemeente_$gemeente" "insert into herkomst (id, soort) values ('$merkteken-H
   insert into melding (id, meldingsdatum, toegewezen_aan, status, team)
     values ('$merkteken', current_date, null, 'nieuw', 'standaard');
   insert into betrokkenheid (melding, persoon, rol, koppelgrond, koppelherkomst)
-    values ('$merkteken', '$merkteken-P', 'cliënt', 'zonder BSN', '$merkteken-H')" >/dev/null
+    values ('$merkteken', '$merkteken-P', 'cliënt', 'zonder BSN', '$merkteken-H');
+  insert into medewerker (id, weergavenaam) values ('$merkteken-M', 'Oefenmedewerker Synthetisch')" >/dev/null
 # Een document met een echt object in de objectopslag, bewaard zoals de API het doet.
 set -- $(in_api "$opslag_js
   const b = await opslag.bewaar(gemeente, new TextEncoder().encode('%PDF-1.7 oefen-herstel ' + Date.now()), 'application/pdf');
@@ -154,6 +157,8 @@ voorkeur uit
 echo "== Gegevensverlies nabootsen: alle meldingen van $gemeente weg, met alles wat ernaar verwijst"
 # cascade volgt elke foreign key naar melding, ook van tabellen die er later bij komen (LES-0010).
 sql "gemeente_$gemeente" "truncate melding cascade" >/dev/null
+# De medewerker van het merkteken ook: die tabel hangt niet aan melding (ADR-0034).
+sql "gemeente_$gemeente" "delete from medewerker where id = '$merkteken-M'" >/dev/null
 [ "$(telling melding)" = 0 ] || fout "meldingen niet weg"
 [ "$(telling betrokkenheid)" = 0 ] || fout "betrokkenheden niet weg"
 voor_herstel=$(stand)
@@ -247,6 +252,12 @@ als_app "insert into audit (gemeente, actor, handeling, objecttype, object_id, d
   values ('$gemeente', 'oefen-herstel', 'raadplegen', 'melding', '$merkteken', 'oefening na het herstel')" >/dev/null ||
   fout "app_$gemeente kan na herstel geen auditregel schrijven"
 echo "   ok: app_$gemeente kan weer bij de meldingen en schrijft auditregels"
+[ "$(als_app "select weergavenaam from medewerker where id = '$merkteken-M'")" = "Oefenmedewerker Synthetisch" ] ||
+  fout "de medewerker van het merkteken is niet terug, of app_$gemeente kan de tabel medewerker niet lezen"
+if als_app "insert into medewerker (id, weergavenaam) values ('$merkteken-X', 'Indringer Synthetisch')" >/dev/null 2>&1; then
+  fout "app_$gemeente kan na herstel een medewerker toevoegen; de tabel is alleen-lezen voor de app (ADR-0034)"
+fi
+echo "   ok: de medewerker van het merkteken is terug, app_$gemeente leest de tabel medewerker en schrijft er niet in"
 rij=$(sql "gemeente_$gemeente" "select objectsleutel || ' ' || objectversie || ' ' || sha256 from document where id = '$merkteken-D'")
 [ "$rij" = "$object_sleutel $object_versie $object_sha" ] || fout "het document van het merkteken is niet terug, of anders"
 in_api "$opslag_js
@@ -274,6 +285,7 @@ sql "gemeente_$gemeente" "delete from document where melding = '$merkteken';
   delete from kennisgevingverzending where bericht in (select id from bericht where persoon = '$merkteken-P');
   delete from bericht where persoon = '$merkteken-P';
   delete from kennisgevingvoorkeur where persoon = '$merkteken-P';
+  delete from medewerker where id = '$merkteken-M';
   delete from persoon where id = '$merkteken-P';
   delete from herkomst where id = '$merkteken-H'" >/dev/null
 echo

@@ -51,7 +51,7 @@ export const scherm: Scherm = {
           .waitFor();
         await pagina
           .getByRole('navigation', { name: 'Werkplek' })
-          .getByRole('link', { name: 'Werkvoorraad', exact: true })
+          .getByRole('link', { name: 'Mijn werkvoorraad', exact: true })
           .waitFor();
       },
     },

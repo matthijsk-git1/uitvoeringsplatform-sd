@@ -10,7 +10,7 @@ import { weergavenaam } from './opmaak';
 // is één regel hieronder.
 
 const LINKS: readonly { tekst: string; pad: string; rol: string }[] = [
-  { tekst: 'Werkvoorraad', pad: '/', rol: 'consulent' },
+  { tekst: 'Mijn werkvoorraad', pad: '/', rol: 'consulent' },
   { tekst: 'Teamwerkvoorraad', pad: '/team', rol: 'teamleider' },
 ];
 

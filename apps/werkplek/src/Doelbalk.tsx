@@ -18,6 +18,8 @@ export interface Doel {
   code: string;
   /** Wat de medewerker met dit doel ziet, met de grondslag. */
   uitleg: string;
+  /** Wanneer er een regel in de audittrail komt, als dat niet bij elke raadpleging is. */
+  audit?: string;
 }
 
 export const DOELEN = {
@@ -30,9 +32,14 @@ export const DOELEN = {
     code: 'onderzoek',
     uitleg: 'Je ziet wat je nodig hebt voor het onderzoek na deze melding (Wmo 2015, art. 5.1.1 lid 1).',
   },
+  // Het verslag: zonder verslag schrijft openen geen auditregel, want er zijn geen persoonsgegevens; een weigering
+  // en elke keer opslaan wel (R-012, verslag-opstellen.ts).
   verslag: {
     code: 'onderzoek',
     uitleg: 'Je ziet en schrijft het verslag van het onderzoek na deze melding (Wmo 2015, art. 5.1.1 lid 1).',
+    audit:
+      'Openen komt met dit doel in de audittrail als er al een verslag is of als het wordt geweigerd; elke keer ' +
+      'opslaan ook.',
   },
 } as const satisfies Record<string, Doel>;
 
@@ -40,7 +47,8 @@ export function Doelbalk({ doel }: { doel: Doel }) {
   return (
     <Mededeling soort="neutraal">
       <p>
-        <strong>Doel: {doel.code}.</strong> {doel.uitleg} Deze raadpleging komt met dit doel in de audittrail.
+        <strong>Doel: {doel.code}.</strong> {doel.uitleg}{' '}
+        {doel.audit ?? 'Deze raadpleging komt met dit doel in de audittrail.'}
       </p>
     </Mededeling>
   );

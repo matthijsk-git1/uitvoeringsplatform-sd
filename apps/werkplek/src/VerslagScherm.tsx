@@ -7,7 +7,7 @@ import { Kaart } from '@uitvoeringsplatform/design-system/kaart';
 // Een mededeling, zoals een fout of een bevestiging; niet te verwarren met een Wmo-melding.
 import { Melding as Mededeling } from '@uitvoeringsplatform/design-system/melding';
 import { Veld } from '@uitvoeringsplatform/design-system/veld';
-import { type FormEvent, useCallback, useEffect, useState } from 'react';
+import { type FormEvent, type ReactNode, useCallback, useEffect, useState } from 'react';
 import { metPeildatum } from './adres';
 import { BffFout } from './bff/basis';
 import {
@@ -41,7 +41,7 @@ type Stand =
   | { soort: 'niet gevonden' }
   | { soort: 'fout' };
 
-type Bericht = { soort: 'opgeslagen' } | { soort: 'fout'; tekst: string } | null;
+type Bericht = { soort: 'opgeslagen' } | { soort: 'fout'; tekst: ReactNode } | null;
 
 function invoerVan(onderwerpen: readonly Onderwerp[]): Record<Letter, Invoer> {
   return Object.fromEntries(
@@ -83,7 +83,13 @@ export function VerslagScherm({ id, peildatum }: { id: string; peildatum: string
     void laad();
   }, [laad]);
 
+  // Tijdens het opslaan staan de velden op alleen-lezen: het antwoord van de API vervangt daarna het formulier, en
+  // wat je intussen typte, ging anders stil verloren (dreigingsmodel verslag T2).
+  const opSlot = stand.soort === 'gevonden' && naHetDelen(stand.verslag);
+  const alleenLezen = bezig || opSlot;
+
   function wijzig(letter: Letter, wijziging: Partial<Invoer>) {
+    if (alleenLezen) return;
     zetStand((huidig) =>
       huidig.soort === 'gevonden'
         ? { ...huidig, invoer: { ...huidig.invoer, [letter]: { ...huidig.invoer[letter], ...wijziging } } }
@@ -93,7 +99,7 @@ export function VerslagScherm({ id, peildatum }: { id: string; peildatum: string
 
   async function opslaan(gebeurtenis: FormEvent) {
     gebeurtenis.preventDefault();
-    if (stand.soort !== 'gevonden' || bezig) return;
+    if (stand.soort !== 'gevonden' || alleenLezen) return;
     zetBezig(true);
     zetBericht(null);
     const uitkomst = await slaConceptOp(
@@ -136,6 +142,8 @@ export function VerslagScherm({ id, peildatum }: { id: string; peildatum: string
               key={o.letter}
               onderwerp={o}
               invoer={stand.invoer[o.letter]}
+              alleenLezen={alleenLezen}
+              opSlot={opSlot}
               onWijzig={(wijziging) => wijzig(o.letter, wijziging)}
             />
           ))}
@@ -147,18 +155,30 @@ export function VerslagScherm({ id, peildatum }: { id: string; peildatum: string
           <div role="status">
             {bericht?.soort === 'opgeslagen' && <Mededeling soort="info">Het concept is opgeslagen.</Mededeling>}
           </div>
-          <Paragraph>
-            <Button purpose="primary" type="submit" disabled={bezig}>
-              Opslaan
-            </Button>
-          </Paragraph>
+          {!opSlot && (
+            <Paragraph>
+              <Button purpose="primary" type="submit" disabled={bezig}>
+                Opslaan
+              </Button>
+            </Paragraph>
+          )}
         </form>
       )}
     </>
   );
 }
 
-function foutbij(uitkomst: Exclude<Awaited<ReturnType<typeof slaConceptOp>>, { uitkomst: 'opgeslagen' }>): string {
+/**
+ * [P] Na het delen gaat het formulier op slot (plan-werkplek-zaak-en-verslag.md, open punt "Het formulier na het
+ * delen"): een nieuwe versie komt alleen met een correctieverzoek (R-014, R-017), en wat je na het delen in het concept
+ * zou veranderen, kwam anders ongemerkt mee in die versie (dreigingsmodel verslag T4). De API laat het bijwerken toe;
+ * dit is een keuze van het scherm. Met een open correctieverzoek gaat het formulier weer open (V4).
+ */
+function naHetDelen(verslag: Verslag): boolean {
+  return verslag.status === 'verstrekt';
+}
+
+function foutbij(uitkomst: Exclude<Awaited<ReturnType<typeof slaConceptOp>>, { uitkomst: 'opgeslagen' }>): ReactNode {
   switch (uitkomst.uitkomst) {
     case 'niet gevonden':
       return 'Het concept is niet opgeslagen: deze melding is niet gevonden of niet (meer) aan jou toegewezen.';
@@ -167,6 +187,22 @@ function foutbij(uitkomst: Exclude<Awaited<ReturnType<typeof slaConceptOp>>, { u
     case 'bezet':
       // ADR-0033, aanvulling 2026-11-14: een lock_timeout is 503 met Retry-After; niets is opgeslagen.
       return 'Even bezet, probeer het zo opnieuw. Het concept is nog niet opgeslagen.';
+    case 'sessie verlopen':
+      // Herladen of weggaan gooit de invoer weg; inloggen in een ander tabblad zet een nieuwe sessie voor beide.
+      return (
+        <>
+          Je sessie is verlopen; het concept is niet opgeslagen. Je invoer staat nog op dit scherm. Laat deze pagina
+          open,{' '}
+          <Link href="/" target="_blank" rel="noopener">
+            log opnieuw in in een nieuw tabblad
+          </Link>{' '}
+          en klik daarna hier opnieuw op Opslaan.
+        </>
+      );
+    case 'niet aangenomen':
+      return 'Het concept is niet opgeslagen: de invoer is niet aangenomen, bijvoorbeeld omdat een tekst veel te lang is. Je invoer staat nog op het scherm; maak lange teksten korter en sla opnieuw op.';
+    case 'te groot':
+      return 'Het concept is niet opgeslagen: het is te groot om op te slaan. Je invoer staat nog op het scherm; maak lange teksten korter en sla opnieuw op.';
     case 'fout':
       return 'Het concept kon niet worden opgeslagen. Probeer het opnieuw.';
   }
@@ -185,10 +221,10 @@ function Kopgegevens({ verslag }: { verslag: Verslag }) {
         Per onderwerp dat de wet noemt (Wmo 2015, art. 2.3.2 lid 4): wat het onderzoek opleverde, of dat het niet van
         toepassing is en waarom, en waar het vandaan komt. De inwoner ziet het concept niet.
       </Paragraph>
-      {verslag.status === 'verstrekt' && (
+      {naHetDelen(verslag) && (
         <Mededeling soort="info">
-          Het verslag is al met de inwoner gedeeld. Wat je hier opslaat, ziet de inwoner niet: een nieuwe versie komt er
-          alleen met een correctieverzoek van de inwoner.
+          Het verslag is met de inwoner gedeeld. Een nieuwe versie komt er alleen met een correctieverzoek van de
+          inwoner; tot dan kun je het verslag hier lezen, maar niet wijzigen.
         </Mededeling>
       )}
     </>
@@ -199,10 +235,16 @@ function Kopgegevens({ verslag }: { verslag: Verslag }) {
 function OnderwerpVelden({
   onderwerp: { letter, wettekst },
   invoer,
+  alleenLezen,
+  opSlot,
   onWijzig,
 }: {
   onderwerp: Onderwerp;
   invoer: Invoer;
+  /** Tijdens het opslaan, of op slot: de tekstvelden op alleen-lezen. */
+  alleenLezen: boolean;
+  /** Op slot na het delen: ook het keuzevakje uit. Tijdens het opslaan negeert `onWijzig` een klik. */
+  opSlot: boolean;
   onWijzig: (wijziging: Partial<Invoer>) => void;
 }) {
   // De naam van elk veld noemt het onderwerp, voor wie met een schermlezer van veld naar veld gaat.
@@ -219,6 +261,7 @@ function OnderwerpVelden({
           <textarea
             {...koppeling}
             rows={6}
+            readOnly={alleenLezen}
             value={invoer.inhoud}
             onChange={(e) => onWijzig({ inhoud: e.target.value })}
           />
@@ -232,6 +275,7 @@ function OnderwerpVelden({
               id={id}
               type="checkbox"
               checked={invoer.nietVanToepassing}
+              disabled={opSlot}
               onChange={(e) => onWijzig({ nietVanToepassing: e.target.checked })}
             />{' '}
             Niet van toepassing{bij}
@@ -244,6 +288,7 @@ function OnderwerpVelden({
             <textarea
               {...koppeling}
               rows={3}
+              readOnly={alleenLezen}
               value={invoer.reden}
               onChange={(e) => onWijzig({ reden: e.target.value })}
             />
@@ -259,6 +304,7 @@ function OnderwerpVelden({
           <input
             {...koppeling}
             type="text"
+            readOnly={alleenLezen}
             value={invoer.herkomst}
             onChange={(e) => onWijzig({ herkomst: e.target.value })}
           />

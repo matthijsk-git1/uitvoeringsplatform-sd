@@ -87,6 +87,12 @@ export type Opslaan =
   | { uitkomst: 'ongeldig'; reden: string | undefined }
   /** 503 met Retry-After: de melding is even bezet (ADR-0033, aanvulling 2026-11-14). */
   | { uitkomst: 'bezet' }
+  /** 401 van de BFF: de sessie is verlopen; opnieuw inloggen helpt, opnieuw proberen niet. */
+  | { uitkomst: 'sessie verlopen' }
+  /** 400: de API nam de vorm niet aan, zoals een tekst boven de grens van het verzoek (Zod in de controller). */
+  | { uitkomst: 'niet aangenomen' }
+  /** 413: het verzoek is groter dan de BFF of de API aanneemt. */
+  | { uitkomst: 'te groot' }
   | { uitkomst: 'fout' };
 
 const weigeringSchema = z.object({ message: z.string() });
@@ -108,6 +114,9 @@ export async function slaConceptOp(id: string, onderwerpen: readonly OnderwerpIn
   }
   if (antwoord.status === 404) return { uitkomst: 'niet gevonden' };
   if (antwoord.status === 503) return { uitkomst: 'bezet' };
+  if (antwoord.status === 401) return { uitkomst: 'sessie verlopen' };
+  if (antwoord.status === 400) return { uitkomst: 'niet aangenomen' };
+  if (antwoord.status === 413) return { uitkomst: 'te groot' };
   if (antwoord.status === 422) {
     const lichaam = weigeringSchema.safeParse(await antwoord.json().catch(() => undefined));
     return { uitkomst: 'ongeldig', reden: lichaam.success ? lichaam.data.message : undefined };

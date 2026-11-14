@@ -87,6 +87,11 @@ describe('nog geen verslag', () => {
     ]);
     expect(screen.getByText('Doel: onderzoek.')).toBeDefined();
     expect(screen.getByText(/verslag van het onderzoek na deze melding/)).toBeDefined();
+    // Zonder verslag schrijft openen geen auditregel (R-012): de doelbalk zegt niet dat deze raadpleging erin komt.
+    expect(
+      screen.getByText(/als er al een verslag is of als het wordt geweigerd; elke keer opslaan ook\./),
+    ).toBeDefined();
+    expect(screen.queryByText(/Deze raadpleging komt met dit doel in de audittrail/)).toBeNull();
     expect(screen.getByRole('link', { name: 'Terug naar de zaak' }).getAttribute('href')).toBe(
       '/meldingen/M-1?peildatum=2026-11-16',
     );
@@ -218,12 +223,43 @@ describe('een concept', () => {
   });
 });
 
+describe('tijdens het opslaan (dreigingsmodel verslag T2)', () => {
+  it('de velden staan op alleen-lezen: wat je dan typt, gaat niet stil verloren', async () => {
+    const wachtend: (() => void)[] = [];
+    bewaar(() => ({ status: 200, lichaam: concept }));
+    const nep = globalThis.fetch;
+    vi.stubGlobal('fetch', async (...args: Parameters<typeof fetch>) => {
+      if (args[1]?.method === 'PUT') await new Promise<void>((r) => wachtend.push(r));
+      return nep(...args);
+    });
+    await open();
+
+    opslaan();
+    await waitFor(() => expect(wachtend).toHaveLength(1));
+    expect(inhoud('g').readOnly).toBe(true);
+    expect(herkomst('g').readOnly).toBe(true);
+    expect(reden('d').readOnly).toBe(true);
+    fireEvent.change(inhoud('g'), { target: { value: 'Synthetisch: getypt tijdens het opslaan.' } });
+    fireEvent.click(nietVanToepassing('f'));
+    expect(inhoud('g').value).toBe('');
+    expect(nietVanToepassing('f').checked).toBe(false);
+
+    for (const los of wachtend) los();
+    await screen.findByText('Het concept is opgeslagen.');
+    expect(inhoud('g').readOnly).toBe(false);
+    fireEvent.change(inhoud('g'), { target: { value: 'Synthetisch: na het opslaan.' } });
+    expect(inhoud('g').value).toBe('Synthetisch: na het opslaan.');
+  });
+});
+
 describe('een vol verslag (plan stap 2)', () => {
   it('zeven keer 10.000 tekens met accenten en regeleinden gaan ongewijzigd in het verzoek', async () => {
     bewaar(() => ({ status: 200, lichaam: concept }));
     bff.routes[`GET ${PAD}`] = ok(geenVerslag);
     await open();
-    const regel = 'Synthetisch: één café, ’s ochtends naïef geëvalueerd — € 12,50.\n';
+    // Dezelfde tekst als de integratietest van de BFF (`apps/bff/src/inloggen.integratie.test.ts`): vooral tekens van
+    // 3 bytes, samen ruim 100 kB.
+    const regel = `Synthetisch: één café, ’s ochtends geëvalueerd — ${'€'.repeat(40)}\n`;
     const vol = Object.fromEntries(
       LETTERS.map((letter) => [letter, `${letter}: ${regel.repeat(200)}`.slice(0, 10_000)]),
     ) as Record<(typeof LETTERS)[number], string>;
@@ -234,6 +270,7 @@ describe('een vol verslag (plan stap 2)', () => {
     await screen.findByText('Het concept is opgeslagen.');
     expect(opgeslagen[0]?.onderwerpen.map((o) => [o.letter, o.inhoud])).toEqual(LETTERS.map((l) => [l, vol[l]]));
     expect(opgeslagen[0]?.onderwerpen.every((o) => o.inhoud.length === 10_000)).toBe(true);
+    expect(new TextEncoder().encode(JSON.stringify(opgeslagen[0])).length).toBeGreaterThan(100 * 1024);
   });
 });
 
@@ -272,13 +309,48 @@ describe('opslaan lukt niet: de invoer blijft staan', () => {
     expect(inhoud('f').value).toBe('Synthetisch: nog niet opgeslagen.');
   });
 
-  it('een andere fout (500, of te groot voor de BFF: 413)', async () => {
-    bewaar(() => ({ status: 413 }));
+  it('een andere fout (500): opnieuw proberen', async () => {
+    bewaar(() => ({ status: 500 }));
     opslaan();
 
     expect((await screen.findByRole('alert')).textContent).toBe(
       'Het concept kon niet worden opgeslagen. Probeer het opnieuw.',
     );
+    expect(inhoud('f').value).toBe('Synthetisch: nog niet opgeslagen.');
+  });
+
+  it('te groot voor de BFF of de API (413): teksten korter maken, niet opnieuw proberen', async () => {
+    bewaar(() => ({ status: 413 }));
+    opslaan();
+
+    const fout = (await screen.findByRole('alert')).textContent;
+    expect(fout).toContain('Het concept is niet opgeslagen: het is te groot om op te slaan.');
+    expect(fout).toContain('maak lange teksten korter');
+    expect(fout).not.toContain('Probeer het opnieuw');
+    expect(inhoud('f').value).toBe('Synthetisch: nog niet opgeslagen.');
+  });
+
+  it('de API neemt de vorm niet aan (400, zoals een tekst boven de grens van het verzoek)', async () => {
+    bewaar(() => ({ status: 400, lichaam: { statusCode: 400, message: 'Ongeldig verzoek' } }));
+    opslaan();
+
+    const fout = (await screen.findByRole('alert')).textContent;
+    expect(fout).toContain('Het concept is niet opgeslagen: de invoer is niet aangenomen');
+    expect(fout).toContain('maak lange teksten korter');
+    expect(fout).not.toContain('Probeer het opnieuw');
+    expect(inhoud('f').value).toBe('Synthetisch: nog niet opgeslagen.');
+  });
+
+  it('de sessie is verlopen (401): de invoer blijft, en opnieuw inloggen in een nieuw tabblad', async () => {
+    bewaar(() => ({ status: 401 }));
+    opslaan();
+
+    const fout = await screen.findByRole('alert');
+    expect(fout.textContent).toContain('Je sessie is verlopen; het concept is niet opgeslagen.');
+    expect(fout.textContent).not.toContain('Probeer het opnieuw');
+    const inloggen = within(fout).getByRole('link', { name: 'log opnieuw in in een nieuw tabblad' });
+    expect(inloggen.getAttribute('href')).toBe('/');
+    expect(inloggen.getAttribute('target')).toBe('_blank');
     expect(inhoud('f').value).toBe('Synthetisch: nog niet opgeslagen.');
   });
 
@@ -295,14 +367,31 @@ describe('opslaan lukt niet: de invoer blijft staan', () => {
   });
 });
 
-describe('gedeeld met de inwoner', () => {
+describe('gedeeld met de inwoner: op slot ([P] in het plan; R-014, R-017)', () => {
   it('de status zegt het, en dat een nieuwe versie alleen met een correctieverzoek komt', async () => {
     bff.routes[`GET ${PAD}`] = ok(verstrekt);
     await open();
 
     expect(waarde('Status')).toBe('gedeeld met de inwoner');
-    expect(screen.getByText(/een nieuwe versie komt er alleen met een correctieverzoek/)).toBeDefined();
+    expect(screen.getByText(/Een nieuwe versie komt er alleen met een correctieverzoek/)).toBeDefined();
     expect(screen.queryByText('P-1')).toBeNull();
+  });
+
+  it('te lezen, niet te wijzigen: alleen-lezen, het keuzevakje uit en geen knop Opslaan', async () => {
+    bff.routes[`GET ${PAD}`] = ok(verstrekt);
+    await open();
+
+    for (const letter of LETTERS) {
+      expect(inhoud(letter).readOnly).toBe(true);
+      expect(herkomst(letter).readOnly).toBe(true);
+      expect(nietVanToepassing(letter).disabled).toBe(true);
+    }
+    expect(reden('d').readOnly).toBe(true);
+    expect(inhoud('a').value).toBe('Synthetisch: de inwoner wil weer zelf boodschappen doen.');
+    fireEvent.change(inhoud('a'), { target: { value: 'Synthetisch: na het delen veranderd.' } });
+    expect(inhoud('a').value).toBe('Synthetisch: de inwoner wil weer zelf boodschappen doen.');
+    expect(screen.queryByRole('button', { name: 'Opslaan' })).toBeNull();
+    expect(bff.verzoeken.filter((v) => v.methode === 'PUT')).toEqual([]);
   });
 });
 

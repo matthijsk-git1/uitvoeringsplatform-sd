@@ -18,14 +18,19 @@ const LEEG = 'Dit onderwerp is leeg.';
 
 /**
  * Opent het verslag van de melding (bij haar ID van de API) en wacht tot de onderwerpen er staan; `geweigerd` als het
- * scherm zegt dat de melding niet gevonden of niet toegewezen is.
+ * scherm zegt dat de melding niet gevonden of niet toegewezen is (de API gaf 404). Een andere fout, zoals een 500, is
+ * geen weigering: dan faalt de driver hardop, zoals `leesVerslag` in het portaal (review #247, K2).
  */
 async function openVerslag(ingelogd: IngelogdePagina, melding: string): Promise<Page | 'geweigerd'> {
   const pagina = await ingelogd();
   await pagina.goto(werkplek(`/meldingen/${encodeURIComponent(melding)}/verslag`));
-  const geweigerd = pagina.getByRole('alert');
-  await pagina.getByRole('region', { name: 'Onderwerp g' }).or(geweigerd).first().waitFor();
-  return (await geweigerd.isVisible()) ? 'geweigerd' : pagina;
+  const alert = pagina.getByRole('alert');
+  const geweigerd = alert.filter({ hasText: 'niet gevonden of niet aan jou toegewezen' });
+  await pagina.getByRole('region', { name: 'Onderwerp g' }).or(alert).first().waitFor();
+  if (await geweigerd.isVisible()) return 'geweigerd';
+  if (await alert.first().isVisible())
+    throw new Error(`Het verslag is niet te openen: ${await alert.first().innerText()}`);
+  return pagina;
 }
 
 /**

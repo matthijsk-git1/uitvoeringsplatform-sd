@@ -71,7 +71,9 @@ TypeScript strict; geen `any` zonder reden in een commentaar.
   ondertekenen met een eigen Fulcio en TSA en de bouwidentiteit uit de realm `bouw` (niets naar
   buiten), dan de apps, en een rooktest die via de werkplek inlogt als `fatima` en via het portaal
   als `sam` (ADR-0026), en als `sam` met een eigen adres meldt tot de kennisgeving in Mailpit staat
-  (ADR-0031); meldt de tijd tegen de doeltijd van 15 minuten. Daarna
+  (ADR-0031); meldt de tijd tegen de doeltijd van 15 minuten. De handtekening van SeaweedFS (publieke
+  Sigstore) controleert de workflow `images-van-anderen`; `cluster:op` alleen met `CONTROLEER_SEAWEEDFS=ja`
+  (ADR-0023, aanvulling 2026-11-13). Daarna
   `https://localhost:5173` (werkplek) en `https://localhost:5174` (portaal); wachtwoorden van de
   testgebruikers alleen in de terminal. Vereist Docker, kind v0.33.0, flux v2.9.6, cosign v3.1.3,
   kubectl, jq, openssl, curl en de poorten 3004, 5001, 5173, 5174, 5555 en 8443 (dus niet
@@ -83,7 +85,8 @@ TypeScript strict; geen `any` zonder reden in een commentaar.
   een auditregel. Herstel in één transactie: de gegevens uit de back-up, maar de audittrail groeit
   alleen (regels van na de back-up blijven; afwijkende regels worden gemeld, en ook wie na de back-up de
   voorkeur voor de kennisgeving veranderde, met alleen het persoons-ID, KG9). Een kapotte back-up
-  verandert niets. `pnpm cluster:oefen-herstel [gemeente]` oefent dat met een merkteken en
+  verandert niets. De map voor de back-up moet van jou zijn en hoogstens 700; een ruimere map wordt
+  geweigerd (dreigingsmodel `verslag.md` I7, VS3). `pnpm cluster:oefen-herstel [gemeente]` oefent dat met een merkteken en
   controleert ook de audit en dat de andere gemeenten ongemoeid blijven, en dat een document met een echt
   object na het herstel terug en op te halen is (herstel zet alleen de database terug, ADR-0030)
 - `pnpm cluster:specificaties`: na `cluster:op` de specificaties via de browser tegen de werkplek en
@@ -126,7 +129,8 @@ TypeScript strict; geen `any` zonder reden in een commentaar.
   Op een PR draait de job alleen als `scripts/ci/cluster-nodig.sh` `ja` zegt of met het label
   `cluster`; op main, in de schedule en handmatig altijd (ADR-0021; getest in
   `scripts/ci/test-cluster-nodig.sh`, in `pnpm controle`)
-- `pnpm controle`: alle controles die de pipeline ook draait, behalve de omgevingstest
+- `pnpm controle`: alle controles die de pipeline ook draait, behalve de omgevingstest; vereist kubectl en de
+  binaries van postgres (`initdb`, `pg_ctl`, `psql`, `pg_dump`, `pg_restore`; voor `scripts/ci/test-herstel-audit.sh`)
 - `pnpm controle:omgeving`: start postgres en Keycloak met wegwerpwachtwoorden, controleert
   gezondheid en de scheiding tussen gemeenten, draait de migraties en de integratietests van de
   API, start de gebouwde API en voert de specificaties uit (Cucumber en Serenity/JS,
@@ -187,7 +191,8 @@ TypeScript strict; geen `any` zonder reden in een commentaar.
   verstrekt is); `POST /meldingen/:id/verslag/correcties/:correctie/verwerken` (met de onderwerpen: een
   nieuwe versie) en `.../niet-overnemen` (met uitleg) (R-017; 422 bij een invoerfout of zonder wijziging,
   409 als het verzoek al is afgehandeld); `POST /meldingen/:id/documenten` (soort, herkomst, onderwerp en
-  de inhoud als base64; PDF, JPEG of PNG tot 5 MB; met het persoonlijk plan de twee routes met een grote body, één per app, R-018, ADR-0030),
+  de inhoud als base64; PDF, JPEG of PNG tot 5 MB; met het persoonlijk plan de routes met een body tot 7 MB, één per app, R-018, ADR-0030; het concept
+  van het verslag en verwerken tot 1 MB, `VERSLAG_JSON_LIMIET` in API en BFF; elke andere route de standaard),
   `GET /meldingen/:id/documenten` (audit per document), `GET /meldingen/:id/documenten/:doc` (de inhoud als
   bijlage) en `POST /meldingen/:id/documenten/:doc/vrijgeven` (409 als het al vrijgegeven is);
   `POST /contactmomenten` (consulent; anoniem of aan een bekende persoon, R-019) en
@@ -196,7 +201,7 @@ TypeScript strict; geen `any` zonder reden in een commentaar.
   met een auditregel, ook zonder rol consulent (`@ToegangInUseCase`, ADR-0020), behalve voor een
   inwoner: 403; `GET /teamwerkvoorraad` (teamleider, alleen de teams waarvan je teamleider bent,
   audit per melding; optioneel `?peildatum=JJJJ-MM-DD`, ADR-0020); `POST /meldingen/:id/herverdelen`
-  (teamleider van het team, met `naar`, `reden`, `toelichting`; 404 of 422 met een auditregel, R-010)
+  (teamleider van het team, met `naar`, `reden`, `toelichting`; 404 of 422 met een auditregel, ook 422 als `naar` de huidige consulent is, R-010)
   en `POST /teams/:team/overdragen` (`van`, `naar`, `reden`; zonder rol teamleider 403, 422 als `van` gelijk is aan `naar`, ADR-0027). Na
   `POST /portaal/meldingen` verdeelt de systeemactor met de verdeelregel van het team (R-009). Portaal (rol `inwoner`, BSN uit
   de claim `bsn` van de gesimuleerde DigiD, ADR-0025): `GET /portaal/mijn-gegevens` (eigen gegevens uit

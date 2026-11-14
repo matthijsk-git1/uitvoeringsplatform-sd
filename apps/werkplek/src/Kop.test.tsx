@@ -125,12 +125,15 @@ describe('de kop van de teamleider', () => {
 
   const links = async () => within((await kop()).getByRole('navigation', { name: 'Werkplek' })).getAllByRole('link');
 
-  it('alleen teamleider, op het startscherm: alleen de teamwerkvoorraad, als huidig scherm', async () => {
+  it('alleen teamleider, op het startscherm: de teamwerkvoorraad als huidig scherm, en werk overdragen', async () => {
     bff.ingelogd(teamleider);
     render(<App />);
 
-    const [link, ...rest] = await links();
+    const [link, overdragen, ...rest] = await links();
     expect(rest).toHaveLength(0);
+    expect(overdragen?.textContent).toBe('Werk overdragen');
+    expect(overdragen?.getAttribute('href')).toBe('/team/overdragen');
+    expect(overdragen?.hasAttribute('aria-current')).toBe(false);
     expect(link?.textContent).toBe('Teamwerkvoorraad');
     expect(link?.getAttribute('href')).toBe('/team');
     expect(link?.getAttribute('aria-current')).toBe('page');
@@ -145,9 +148,10 @@ describe('de kop van de teamleider', () => {
     expect(gevonden.map((l) => l.textContent)).toEqual([
       'Mijn werkvoorraad',
       'Teamwerkvoorraad',
+      'Werk overdragen',
       'Contactmoment vastleggen',
     ]);
-    expect(gevonden.map((l) => l.getAttribute('aria-current'))).toEqual(['page', null, null]);
+    expect(gevonden.map((l) => l.getAttribute('aria-current'))).toEqual(['page', null, null, null]);
     expect((await kop()).getByText('Heuvelstad · Werkplek Wmo')).toBeDefined();
   });
 
@@ -161,9 +165,10 @@ describe('de kop van de teamleider', () => {
     expect(gevonden.map((l) => l.getAttribute('href'))).toEqual([
       '/?peildatum=2026-11-16',
       '/team?peildatum=2026-11-16',
+      '/team/overdragen?peildatum=2026-11-16',
       '/contactmoment?peildatum=2026-11-16',
     ]);
-    expect(gevonden.map((l) => l.getAttribute('aria-current'))).toEqual([null, 'page', null]);
+    expect(gevonden.map((l) => l.getAttribute('aria-current'))).toEqual([null, 'page', null, null]);
   });
 
   it('op het adres van een zaak: de teamwerkvoorraad is een link terug, niet het huidige scherm', async () => {

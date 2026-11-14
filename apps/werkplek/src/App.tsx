@@ -7,6 +7,7 @@ import { ContactmomentScherm } from './ContactmomentScherm';
 import { type Doel, Doelbalk, DOELEN } from './Doelbalk';
 import { DocumentenScherm } from './DocumentenScherm';
 import { Kop } from './Kop';
+import { OverdragenScherm } from './OverdragenScherm';
 import { type Inlogmelding, Startscherm } from './Startscherm';
 import { TeamwerkvoorraadScherm } from './TeamwerkvoorraadScherm';
 import { VerslagScherm } from './VerslagScherm';
@@ -68,6 +69,9 @@ const SCHERMEN: readonly Scherm[] = [
   // Met alleen de rol teamleider is de teamwerkvoorraad het startscherm (plan van aanpak, keuze 5).
   scherm('/', 'teamleider', DOELEN.teamwerkvoorraad, teamwerkvoorraad, '/team'),
   scherm('/team', 'teamleider', DOELEN.teamwerkvoorraad, teamwerkvoorraad),
+  scherm('/team/overdragen', 'teamleider', DOELEN.overdragen, ({ peildatum }) => (
+    <OverdragenScherm peildatum={peildatum} />
+  )),
   scherm('/meldingen/:id', null, DOELEN.zaak, ({ parameters, peildatum, ik }) => (
     <ZaakScherm id={parameters.id} peildatum={peildatum} terugNaar={startschermVan(ik)} />
   )),

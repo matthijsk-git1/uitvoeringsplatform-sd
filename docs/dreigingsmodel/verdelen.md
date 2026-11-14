@@ -81,8 +81,8 @@ Labels: [F] feit (staat in de code of is getest), [P] voorstel, [A] aanname, [Q]
 | W4 | Een signaal bij een mislukte verdeling en bij veel herverdelingen door één teamleider (D2, E2; M7 in `werkvoorraad.md`) | Na de PoC |
 | W5 | Overdragen met `van` gelijk aan `naar` en herverdelen naar de huidige consulent weigeren (T4): gedaan 2026-11-13 | Gedaan |
 | W6 | Een grens op de omvang van één overdracht (D1) | Na de PoC |
-| W8 | Namen, teams en lidmaatschappen zonder audit als testgegeven (T5): besloten 2026-11-14 (B1), voorlopig zo; een beheerfunctie audit later elke wijziging | Met een beheerfunctie, later |
 | W7 | Besluit of herverdelen weigert als de melding intussen bij een ander ligt, met `van` in het verzoek (T6) [Q] | Bij het plan voor T3, of na de PoC |
+| W8 | Namen, teams en lidmaatschappen zonder audit als testgegeven (T5): besloten 2026-11-14 (B1), voorlopig zo; een beheerfunctie audit later elke wijziging | Met een beheerfunctie, later |
 
 ## Buiten dit model
 

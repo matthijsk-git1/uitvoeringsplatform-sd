@@ -31,33 +31,47 @@ is een nieuw bestand in `tests/schermenboek/<app>/`; een nieuwe toestand een reg
 
 ![Werkvoorraad, Niets aan jou toegewezen](werkplek/werkvoorraad--leeg.png)
 
-### Melding
+### Zaak
+
+#### In behandeling, met hulpvraag, taken en een uitgevoerd onderzoek
+
+![Zaak, In behandeling, met hulpvraag, taken en een uitgevoerd onderzoek](werkplek/zaak--hulpvraag-taken-onderzoek-uitgevoerd.png)
 
 #### Een nieuwe melding, met de knop Oppakken
 
-![Melding, Een nieuwe melding, met de knop Oppakken](werkplek/melding--nieuw.png)
+![Zaak, Een nieuwe melding, met de knop Oppakken](werkplek/zaak--nieuw.png)
 
 #### Na het oppakken: in behandeling, met een bevestiging
 
-![Melding, Na het oppakken: in behandeling, met een bevestiging](werkplek/melding--opgepakt.png)
+![Zaak, Na het oppakken: in behandeling, met een bevestiging](werkplek/zaak--opgepakt.png)
 
-#### Een melding in behandeling
+#### Zonder hulpvraag, onderzoek of taken
 
-![Melding, Een melding in behandeling](werkplek/melding--in-behandeling.png)
+![Zaak, Zonder hulpvraag, onderzoek of taken](werkplek/zaak--zonder-hulpvraag.png)
 
-#### Een melding waarvan de einddatum nog niet te bepalen is
+#### Het onderzoek is uitgevoerd na het einde van de termijn
 
-![Melding, Een melding waarvan de einddatum nog niet te bepalen is](werkplek/melding--zonder-einddatum.png)
+![Zaak, Het onderzoek is uitgevoerd na het einde van de termijn](werkplek/zaak--na-de-termijn.png)
+
+#### De einddatum is nog niet te bepalen
+
+![Zaak, De einddatum is nog niet te bepalen](werkplek/zaak--zonder-einddatum.png)
 
 #### Niet gevonden of niet aan jou toegewezen
 
-![Melding, Niet gevonden of niet aan jou toegewezen](werkplek/melding--niet-gevonden.png)
+![Zaak, Niet gevonden of niet aan jou toegewezen](werkplek/zaak--niet-gevonden.png)
 
 ### Teamleider
 
 #### Ingelogd als teamleider, zonder rol consulent
 
 ![Teamleider, Ingelogd als teamleider, zonder rol consulent](werkplek/teamleider--nog-geen-scherm.png)
+
+### Onbekend adres
+
+#### Pagina niet gevonden, met de kop
+
+![Onbekend adres, Pagina niet gevonden, met de kop](werkplek/onbekend-adres--pagina-niet-gevonden.png)
 
 ## Portaal
 

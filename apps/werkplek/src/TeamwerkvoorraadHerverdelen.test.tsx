@@ -175,13 +175,13 @@ describe('het formulier onder de regel', () => {
 
     expect(screen.queryByRole('form')).toBeNull();
     expect(bff.verzoeken.filter((v) => v.methode === 'POST')).toHaveLength(0);
-    expect(document.activeElement).toBe(await knop('Herverdelen melding M-2'));
+    await waitFor(async () => expect(document.activeElement).toBe(await knop('Herverdelen melding M-2')));
   });
 
   it('openen zet de focus op de kop van het formulier', async () => {
     await openM2();
 
-    expect(document.activeElement?.textContent).toBe('Melding M-2 herverdelen');
+    await waitFor(() => expect(document.activeElement?.textContent).toBe('Melding M-2 herverdelen'));
   });
 });
 
@@ -207,7 +207,7 @@ describe('bevestigen', () => {
     expect(post[0]?.headers.get('X-Werkplek')).toBe('1');
     expect(aantalKeerOpgehaald()).toBe(2);
     expect(screen.queryByRole('form')).toBeNull();
-    expect(document.activeElement).toBe(await knop('Herverdelen melding M-2'));
+    await waitFor(async () => expect(document.activeElement).toBe(await knop('Herverdelen melding M-2')));
   });
 
   it('toewijzen van een melding zonder consulent: dezelfde aanroep, en de bevestiging noemt de naam', async () => {
@@ -252,7 +252,7 @@ describe('het scherm toetst de invoer niet zelf (beslispunt D): de API zegt wat 
     const reden = f.getByRole('combobox', { name: 'Reden' });
     expect(reden.getAttribute('aria-invalid')).toBe('true');
     expect(document.getElementById(reden.getAttribute('aria-describedby') ?? '')?.textContent).toBe('Kies een reden.');
-    expect(document.activeElement).toBe(reden);
+    await waitFor(() => expect(document.activeElement).toBe(reden));
     // Het formulier blijft open, met wat er al gekozen was; de lijst wordt niet opnieuw opgehaald.
     expect((f.getByRole('combobox', { name: 'Consulent' }) as HTMLSelectElement).value).toBe('C-20');
     expect(aantalKeerOpgehaald()).toBe(1);

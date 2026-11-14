@@ -11,6 +11,7 @@ import type {
 } from '../../application/poorten.js';
 import { parseStatus, type Status } from '../../domain/status.js';
 import { alsTaaksoort, TAAKSOORTEN } from '../../domain/taak.js';
+import { vertaalLockTimeout } from './lock-timeout.js';
 
 export interface MeldingRecord {
   id: string;
@@ -130,22 +131,27 @@ export class MeldingOpslag implements MeldingenSchrijver, MeldingInhoudLezer {
     return rijen.map(naarRecord);
   }
 
-  /** Status en auditregel in één transactie; alleen als status en toewijzing nog kloppen. */
+  /**
+   * Status en auditregel in één transactie; alleen als status en toewijzing nog kloppen. De update wacht op een
+   * rij-lock op de melding; een `55P03` (lock_timeout) wordt `MeldingBezet` (ADR-0033, aanvulling 2026-11-14).
+   */
   async wijzigStatus(gemeente: GemeenteId, wijziging: StatusWijziging, audit: AuditRegel): Promise<boolean> {
-    return this.#databases
-      .voor(gemeente)
-      .transaction()
-      .execute(async (trx) => {
-        const uitkomst = await trx
-          .updateTable('melding')
-          .set({ status: wijziging.naar })
-          .where('id', '=', wijziging.id)
-          .where('status', '=', wijziging.van)
-          .where('toegewezen_aan', '=', wijziging.toegewezenAan)
-          .executeTakeFirst();
-        if (uitkomst.numUpdatedRows !== 1n) return false;
-        await trx.insertInto('audit').values(auditrij(gemeente, audit)).execute();
-        return true;
-      });
+    return vertaalLockTimeout(() =>
+      this.#databases
+        .voor(gemeente)
+        .transaction()
+        .execute(async (trx) => {
+          const uitkomst = await trx
+            .updateTable('melding')
+            .set({ status: wijziging.naar })
+            .where('id', '=', wijziging.id)
+            .where('status', '=', wijziging.van)
+            .where('toegewezen_aan', '=', wijziging.toegewezenAan)
+            .executeTakeFirst();
+          if (uitkomst.numUpdatedRows !== 1n) return false;
+          await trx.insertInto('audit').values(auditrij(gemeente, audit)).execute();
+          return true;
+        }),
+    );
   }
 }

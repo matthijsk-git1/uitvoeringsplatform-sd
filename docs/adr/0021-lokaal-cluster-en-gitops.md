@@ -300,9 +300,11 @@ besloten.
   `pnpm controle`) toetst het slot nu met de CLI. `oefen-herstel.sh` loopt in de job `cluster` via de nieuwe weg.
 - [F] Postgres schrijft een check uit een migratie soms anders dan na een back-up en herstel: `((a AND b) AND c)`
   tegen `(a AND b AND c)` (gezien op `kennisgevingvoorkeur_adres_geldig`, in `test-herstel-schema.sh`). De
-  vergelijking van het schema in stap 7 laat daarom de haakjes weg. Een verschil alleen in de groepering ziet ze dus
-  niet; namen, typen, kolommen en operatoren wel. Wijkt het schema af, dan noemt de melding de eerste regels die
-  verschillen (alleen definities, geen gegevens).
+  vergelijking van het schema in stap 7 slaat daarom alleen geneste AND, of geneste OR, met dezelfde operator plat
+  (`platteGroepering` in `herstel.ts`). Al het andere blijft letterlijk, ook tekst tussen quotes. Een andere
+  groepering, zoals `((a OR b) AND c)` tegen `(a OR (b AND c))`, ziet ze dus wel, net als een andere `varchar(n)`.
+  Wijkt het schema af, dan noemt de melding de eerste regels die verschillen (alleen definities, geen gegevens).
+  `test-herstel-schema.sh` vergelijkt het schema met dezelfde functie.
 - [F] Wacht het herstel te lang op een lock (SQLSTATE `55P03`, als de pool een `lock_timeout` zet), dan verandert er
   niets en meldt herstel-cli "database bezet, probeer opnieuw".
 - [F] `controleer-afscherming.sh` start een pod zoals de herstelpod, met een sonde: postgres open; Keycloak, de

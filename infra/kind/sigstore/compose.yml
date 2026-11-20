@@ -9,7 +9,7 @@ name: uitvoeringsplatform-sigstore
 
 services:
   fulcio:
-    image: ghcr.io/sigstore/fulcio:v1.10.0@sha256:cf274d8fac5815d819470b14f822dfd51c2cd92cf5e5e7045a5b4638a0a5096f
+    image: ghcr.io/sigstore/fulcio:v1.10.1@sha256:c17cccf16ff4d1cd81b3ad62dc1c054d7439a5864845d3b19e32798602d3de1d
     container_name: uitvoeringsplatform-fulcio
     # Als de eigenaar van $STAAT: alleen die mag de sleutels lezen.
     user: '${GEBRUIKER:?}'

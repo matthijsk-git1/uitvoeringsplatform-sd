@@ -32,7 +32,7 @@ services:
 
   keycloak:
     # Versie vastgelegd in ADR-0004. Tag plus digest; Dependabot houdt beide bij.
-    image: quay.io/keycloak/keycloak:26.8.2-2@sha256:c68e286cacd87b942ac1939a0a1481461109d6acd3a57dc496969a319a76bbf0
+    image: quay.io/keycloak/keycloak:26.8.2-3@sha256:7e66a96e4739239070aeaf72e4c5decf0f7f682cfc725b9f7ea2b336eaba38b3
     # Realm per gemeente, als code (ADR-0014), gedeeld met infra/k8s (ADR-0021). Een bestaande
     # realm wordt niet overschreven.
     command: ['start-dev', '--import-realm']
@@ -62,7 +62,7 @@ services:
     # SeaweedFS (ADR-0030): de inhoud van documenten, per gemeente een bucket met Object Lock.
     # Tag plus digest; Dependabot houdt beide bij. Het image is keyless ondertekend door de
     # release-workflow van seaweedfs/seaweedfs (scripts/cluster/op.sh controleert dat).
-    image: chrislusf/seaweedfs:4.52@sha256:57877e32bb90073b37dc109b438ba66e84fd5ed9ced5f5c04f56444ef243ce59
+    image: chrislusf/seaweedfs:4.53@sha256:ccad23e18639c8b98cee17e7100b95830a06077b56d8e5b006d6dcf8ec5e94a0
     restart: unless-stopped
     # Niet als root: de gebruiker seaweed uit het image, eigenaar van /data (een nieuw volume neemt
     # dat over).

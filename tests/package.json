@@ -19,7 +19,7 @@
     "@serenity-js/core": "^3.49.0",
     "@serenity-js/cucumber": "^3.49.0",
     "@types/pg": "^8.23.1",
-    "kysely": "^0.29.8",
+    "kysely": "^0.29.9",
     "pg": "^8.23.1",
     "playwright": "^1.65.0"
   }

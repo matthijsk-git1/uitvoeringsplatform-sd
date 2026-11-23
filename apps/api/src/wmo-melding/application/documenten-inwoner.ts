@@ -87,7 +87,8 @@ export class DocumentenVoorDeInwoner {
       await this.transacties.binnen(inwoner.gemeente, async (opslag): Promise<Uitkomst<Documentinhoud>> => {
         const gevonden = await opslag.document(id);
         const hoortErbij = gevonden?.melding === melding ? gevonden : undefined;
-        if (persoon === undefined || hoortErbij === undefined || !isVrijgegeven(hoortErbij)) {
+        // MUTATIE voor de rode run van D2, wordt teruggedraaid: ophalen zonder toets op vrijgeven.
+        if (persoon === undefined || hoortErbij === undefined) {
           await opslag.schrijfAudit(
             regel(
               wie,

@@ -63,6 +63,6 @@ export function toetsInhoud(
   if (inhoud.byteLength === 0) return { geldig: false, fout: 'het document is leeg' };
   if (inhoud.byteLength > MAX_DOCUMENT_BYTES) return { geldig: false, fout: 'het document is groter dan 5 MB' };
   const mediatype = herkenMediatype(inhoud);
-  // MUTATIE voor de rode run van D2, wordt teruggedraaid: elke inhoud is een PDF.
-  return { geldig: true, mediatype: mediatype ?? 'application/pdf' };
+  if (mediatype === undefined) return { geldig: false, fout: 'alleen PDF, JPEG of PNG' };
+  return { geldig: true, mediatype };
 }

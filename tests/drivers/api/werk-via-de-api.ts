@@ -1,5 +1,11 @@
 import {
+  type DocumentBijDeMelding,
+  type Documentsoort,
+  type Herkomst,
+  type NieuwDocument,
   type Taak,
+  type UitkomstToevoegen,
+  type UitkomstVrijgeven,
   type UitkomstAfhandelen,
   type UitkomstHerverdelen,
   type UitkomstInzien,
@@ -179,6 +185,65 @@ export class WerkMetHetPlatformViaDeApi extends WerkMetHetPlatform {
     // 404: geen teamleider van het team, of de nieuwe consulent zit er niet in; 422: een invoerfout (R-010).
     if (antwoord.status === 404 || antwoord.status === 422) return 'geweigerd';
     throw new Error(`POST /meldingen/:id/herverdelen: onverwacht ${antwoord.status}`);
+  }
+
+  // Documenten bij een melding (R-018, ADR-0030). Deze meldingen deed een inwoner in het portaal; ze heten bij hun ID van
+  // de API. Elk document-ID legt de driver vast, zodat de auditvragen het vinden.
+
+  async voegDocumentToe(melding: string, document: NieuwDocument): Promise<UitkomstToevoegen> {
+    const antwoord = await this.#vraag(`/meldingen/${encodeURIComponent(melding)}/documenten`, 'POST', {
+      soort: document.soort,
+      herkomst: document.herkomst,
+      onderwerp: document.omschrijving,
+      inhoud: Buffer.from(document.bestand.inhoud).toString('base64'),
+    });
+    if (antwoord.status === 201) {
+      const { id } = (await antwoord.json()) as { id: string };
+      legIdVast(id);
+      return { document: id };
+    }
+    if (antwoord.status === 404) return { geweigerd: 'geen toegang' };
+    // [A] De API noemt de eis alleen als zin (`Ongeldige invoer: <fout>`), zoals de werkplek hem leest
+    // (apps/werkplek/src/documenteisen.ts). Een andere eis is een fout van de test, geen weigering die de DSL kent.
+    if (antwoord.status === 422) {
+      const { message } = (await antwoord.json()) as { message?: unknown };
+      if (message === 'Ongeldige invoer: alleen PDF, JPEG of PNG') return { geweigerd: 'geen PDF, JPEG of PNG' };
+      throw new Error(`POST /meldingen/:id/documenten: onverwacht 422, ${JSON.stringify(message)}`);
+    }
+    throw new Error(`POST /meldingen/:id/documenten: onverwacht ${antwoord.status}`);
+  }
+
+  async documentenBij(melding: string): Promise<readonly DocumentBijDeMelding[] | 'geweigerd'> {
+    const antwoord = await this.#vraag(`/meldingen/${encodeURIComponent(melding)}/documenten`);
+    // 404: niet toegewezen, onbekend of geen consulent (ADR-0020).
+    if (antwoord.status === 404) return 'geweigerd';
+    if (antwoord.status !== 200) throw new Error(`GET /meldingen/:id/documenten: onverwacht ${antwoord.status}`);
+    const documenten = (await antwoord.json()) as {
+      id: string;
+      soort: Documentsoort;
+      herkomst: Herkomst;
+      zichtbaarVoorDeInwoner: 'ja' | 'nee';
+    }[];
+    return documenten.map((d) => {
+      legIdVast(d.id);
+      return {
+        document: d.id,
+        soort: d.soort,
+        herkomst: d.herkomst,
+        zichtbaarVoorDeInwoner: d.zichtbaarVoorDeInwoner === 'ja',
+      };
+    });
+  }
+
+  async geefDocumentVrij(melding: string, document: string): Promise<UitkomstVrijgeven> {
+    const antwoord = await this.#vraag(
+      `/meldingen/${encodeURIComponent(melding)}/documenten/${encodeURIComponent(document)}/vrijgeven`,
+      'POST',
+    );
+    if (antwoord.status === 200) return 'vrijgegeven';
+    // 404: geen toegang; 409: al vrijgegeven (R-018).
+    if (antwoord.status === 404 || antwoord.status === 409) return 'geweigerd';
+    throw new Error(`POST /meldingen/:id/documenten/:doc/vrijgeven: onverwacht ${antwoord.status}`);
   }
 }
 

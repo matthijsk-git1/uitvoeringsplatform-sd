@@ -1,5 +1,7 @@
-import type { BrowserContext, Page } from 'playwright';
+import { readFile } from 'node:fs/promises';
+import type { BrowserContext, Download, Page } from 'playwright';
 import {
+  type Bestand,
   type Correctie,
   type EigenZaak,
   GebruikHetPortaal,
@@ -34,6 +36,17 @@ const meldingUitLink = (href: string | null): string => {
   if (!id) throw new Error(`Geen link naar een melding: ${href}`);
   return decodeURIComponent(id);
 };
+
+/** Het laatste deel van een link naar de inhoud van een document. */
+const documentUitLink = (href: string | null): string => {
+  const id = /\/documenten\/([^/?#]+)$/.exec(href ?? '')?.[1];
+  if (!id) throw new Error(`Geen link naar een document: ${href}`);
+  return decodeURIComponent(id);
+};
+
+/** De inhoud van een bestand dat de browser opsloeg. */
+const inhoudVan = async (download: Download): Promise<Uint8Array> =>
+  new Uint8Array(await readFile(await download.path()));
 
 /** De waarde naast een begrip in een gegevenslijst (dt/dd) op de pagina of in een deel ervan. */
 const waardeBij = (binnen: Page | ReturnType<Page['locator']>, begrip: string) =>
@@ -219,6 +232,96 @@ export class GebruikHetPortaalViaDeBrowser extends GebruikHetPortaal {
       .getByRole('heading', { level: 2, name: 'Uitleg van de consulent' })
       .locator('xpath=following-sibling::p[1]');
     return { status, uitleg: (await uitleg.count()) === 1 ? (await uitleg.innerText()).trim() : null };
+  }
+
+  // Documenten en het persoonlijk plan op de eigen melding (R-018, R-020). Het ID van een document staat niet als tekst
+  // op het scherm; de driver leest het uit de link naar de inhoud.
+
+  /** Opent de eigen melding; `undefined` als het portaal zegt dat ze niet gevonden is. */
+  async #openZaak(melding: string): Promise<Page | undefined> {
+    const pagina = await this.#inwonerPagina();
+    await pagina.goto(this.#url(`/meldingen/${encodeURIComponent(melding)}`));
+    const getoond = pagina.getByRole('heading', { level: 1, name: /^Melding van / });
+    const geweigerd = pagina.getByRole('alert').filter({ hasText: 'Deze melding is niet gevonden.' });
+    await getoond.or(geweigerd).first().waitFor();
+    return (await geweigerd.isVisible()) ? undefined : pagina;
+  }
+
+  /** De links naar de gedeelde documenten, nadat de lijst geladen is. */
+  async #documentlinks(pagina: Page): Promise<ReturnType<Page['locator']>> {
+    const blok = pagina.getByRole('region', { name: 'Documenten', exact: true });
+    const lijst = blok.getByRole('list');
+    const geen = blok.getByText('Er zijn nog geen documenten met u gedeeld.');
+    const fout = blok.getByRole('alert');
+    await lijst.or(geen).or(fout).first().waitFor();
+    if (await fout.isVisible()) throw new Error('Het portaal kon de documenten niet ophalen');
+    return lijst.getByRole('link');
+  }
+
+  async gedeeldeDocumenten(melding: string): Promise<readonly string[]> {
+    const pagina = await this.#openZaak(melding);
+    if (!pagina) throw new Error(`${this.#inwoner} kan de melding niet bekijken`);
+    const links = await this.#documentlinks(pagina);
+    return Promise.all((await links.all()).map(async (l) => documentUitLink(await l.getAttribute('href'))));
+  }
+
+  /**
+   * Haalt het document op zoals de inwoner dat doet: de link bij de melding, en de browser slaat het bestand op (de API
+   * geeft het altijd als bijlage). Staat er geen link (niet gedeeld, of niet de eigen melding), dan opent de driver het
+   * adres van het document rechtstreeks, zoals met een link die iemand doorstuurde [P]. Zo toetst ook de browserrun de
+   * weigering van de API en haar auditregel; "niet gevonden" (404) is geweigerd.
+   */
+  async haalDocumentOp(melding: string, document: string): Promise<Uint8Array | 'geweigerd'> {
+    const pagina = await this.#openZaak(melding);
+    if (pagina) {
+      const links = await this.#documentlinks(pagina);
+      for (const link of await links.all()) {
+        if (documentUitLink(await link.getAttribute('href')) !== document) continue;
+        const [download] = await Promise.all([pagina.waitForEvent('download'), link.click()]);
+        return inhoudVan(download);
+      }
+    }
+    const open = await this.#inwonerPagina();
+    const adres = this.#url(
+      `/api/portaal/meldingen/${encodeURIComponent(melding)}/documenten/${encodeURIComponent(document)}`,
+    );
+    const download = open.waitForEvent('download').catch(() => undefined);
+    let antwoord: Awaited<ReturnType<Page['goto']>> | undefined;
+    try {
+      antwoord = await open.goto(adres);
+    } catch {
+      // Een bijlage opent geen pagina: Chromium begint een download en `goto` breekt af.
+    }
+    if (antwoord?.status() === 404) return 'geweigerd';
+    const gekregen = await download;
+    if (gekregen) return inhoudVan(gekregen);
+    throw new Error(`Het document ophalen: onverwacht ${antwoord?.status() ?? 'geen antwoord'}`);
+  }
+
+  async dienPersoonlijkPlanIn(melding: string, bestand: Bestand): Promise<void> {
+    const pagina = await this.#openZaak(melding);
+    if (!pagina) throw new Error(`${this.#inwoner} kan de melding niet bekijken`);
+    const blok = pagina.getByRole('region', { name: 'Persoonlijk plan' });
+    await blok.getByLabel('Kies uw plan').setInputFiles({
+      name: bestand.naam,
+      mimeType: 'application/pdf',
+      buffer: Buffer.from(bestand.inhoud),
+    });
+    await blok.getByRole('button', { name: 'Plan versturen' }).click();
+    const verstuurd = blok.getByRole('status').filter({ hasText: 'Uw persoonlijk plan is verstuurd.' });
+    const fout = blok.getByRole('alert').or(blok.getByText('Alleen PDF, JPEG of PNG, hoogstens 5 MB.'));
+    await verstuurd.or(fout).first().waitFor();
+    if (!(await verstuurd.isVisible()))
+      throw new Error(`Het plan is niet verstuurd: ${await fout.first().innerText()}`);
+  }
+
+  async ontvangenPersoonlijkePlannen(melding: string): Promise<number> {
+    const pagina = await this.#openZaak(melding);
+    if (!pagina) throw new Error(`${this.#inwoner} kan de melding niet bekijken`);
+    return pagina
+      .getByRole('region', { name: 'Persoonlijk plan' })
+      .getByText(/^Uw persoonlijk plan is ontvangen op /)
+      .count();
   }
 
   /**

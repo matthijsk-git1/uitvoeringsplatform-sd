@@ -52,6 +52,38 @@ export interface Correctie {
 
 export type Teamrol = 'consulent' | 'teamleider';
 
+// Documenten bij een melding (R-018, R-020; ADR-0030).
+export type Documentsoort = 'medisch advies' | 'offerte' | 'persoonlijk plan' | 'overig';
+export type Herkomst = 'inwoner' | 'consulent' | 'externe partij';
+
+/** Een bestand zoals iemand het kiest: een naam en de inhoud. Wat het is, beslist de API aan de inhoud (R-018). */
+export interface Bestand {
+  readonly naam: string;
+  readonly inhoud: Uint8Array;
+}
+
+export interface NieuwDocument {
+  readonly soort: Documentsoort;
+  readonly herkomst: Herkomst;
+  /** Het veld `onderwerp` van de API; op het scherm "Omschrijving van het document". */
+  readonly omschrijving: string;
+  readonly bestand: Bestand;
+}
+
+/** Toevoegen (R-018): gelukt met het ID van het document, of geweigerd met de reden. */
+export type UitkomstToevoegen =
+  { readonly document: string } | { readonly geweigerd: 'geen PDF, JPEG of PNG' | 'geen toegang' };
+
+/** Een document zoals de consulent het in de lijst bij de melding ziet. */
+export interface DocumentBijDeMelding {
+  readonly document: string;
+  readonly soort: Documentsoort;
+  readonly herkomst: Herkomst;
+  readonly zichtbaarVoorDeInwoner: boolean;
+}
+
+export type UitkomstVrijgeven = 'vrijgegeven' | 'geweigerd';
+
 /** Wat een consulent of teamleider op het platform doet, via de API of via de werkplek. */
 export abstract class WerkMetHetPlatform extends Ability {
   abstract werkvoorraad(peildatum: string | undefined): Promise<readonly Werkvoorraadregel[]>;
@@ -75,6 +107,12 @@ export abstract class WerkMetHetPlatform extends Ability {
     reden: string | null,
     toelichting: string | null,
   ): Promise<UitkomstHerverdelen>;
+  /** Een document bij de melding; de inwoner ziet het pas na het vrijgeven (R-018). */
+  abstract voegDocumentToe(melding: string, document: NieuwDocument): Promise<UitkomstToevoegen>;
+  /** De documenten bij de melding, of geweigerd: geen toegang (R-018, ADR-0020). */
+  abstract documentenBij(melding: string): Promise<readonly DocumentBijDeMelding[] | 'geweigerd'>;
+  /** Eén keer, en niet terug te draaien (R-018). */
+  abstract geefDocumentVrij(melding: string, document: string): Promise<UitkomstVrijgeven>;
 }
 
 /** Wat de ontvangstbevestiging noemt (R-008); datums als JJJJ-MM-DD. */
@@ -107,6 +145,14 @@ export abstract class GebruikHetPortaal extends Ability {
   /** Vraagt om een correctie; geeft het ID van het verzoek (R-017). */
   abstract vraagCorrectie(melding: string, tekst: string): Promise<string>;
   abstract correctie(melding: string, correctie: string): Promise<Correctie>;
+  /** De ID's van de documenten die met de inwoner zijn gedeeld, bij de eigen melding (R-018). */
+  abstract gedeeldeDocumenten(melding: string): Promise<readonly string[]>;
+  /** De inhoud van een document, of geweigerd: niet gedeeld, of niet de cliënt (R-018). */
+  abstract haalDocumentOp(melding: string, document: string): Promise<Uint8Array | 'geweigerd'>;
+  /** Een persoonlijk plan bij de eigen melding (R-020); nooit geweigerd om de datum (R-VB3). */
+  abstract dienPersoonlijkPlanIn(melding: string, bestand: Bestand): Promise<void>;
+  /** Hoeveel persoonlijke plannen bij de eigen melding als ontvangen staan (R-020). */
+  abstract ontvangenPersoonlijkePlannen(melding: string): Promise<number>;
 }
 
 /** Wie een handeling in de audittrail deed, gezien vanuit de melding. */
@@ -152,6 +198,12 @@ export abstract class BeheerTestgegevens extends Ability {
   abstract statusVan(gemeente: string, melding: string): Promise<string>;
   /** Elke auditregel over een melding in de audittrail van een gemeente, ongeacht wie hem schreef. */
   abstract auditOverMelding(gemeente: string, melding: string): Promise<readonly AuditregelOverMelding[]>;
+  /** Elke auditregel over een document bij een melding; wie, gezien vanuit die melding (R-018). */
+  abstract auditOverDocument(
+    gemeente: string,
+    melding: string,
+    document: string,
+  ): Promise<readonly AuditregelOverMelding[]>;
   abstract isToegewezen(gemeente: string, melding: string): Promise<boolean>;
   /** Of de melding aan deze consulent is toegewezen, in de database van diens gemeente. */
   abstract isToegewezenAan(melding: string, consulent: string): Promise<boolean>;

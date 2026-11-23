@@ -1,15 +1,20 @@
 import type { BrowserContext, Page } from 'playwright';
 import {
+  type DocumentBijDeMelding,
+  type NieuwDocument,
   type Taak,
   type UitkomstAfhandelen,
   type UitkomstHerverdelen,
   type UitkomstInzien,
   type UitkomstOppakken,
+  type UitkomstToevoegen,
   type UitkomstVerstrekken,
+  type UitkomstVrijgeven,
   WerkMetHetPlatform,
   type Werkvoorraadregel,
 } from '../../../dsl/poorten.ts';
 import { logIn, nieuweContext } from './browser.ts';
+import * as documentenscherm from './documenten.ts';
 import * as herverdelenscherm from './herverdelen.ts';
 import * as meldingscherm from './melding.ts';
 import * as teamwerkvoorraadscherm from './teamwerkvoorraad.ts';
@@ -86,5 +91,17 @@ export class WerkMetHetPlatformViaDeBrowser extends WerkMetHetPlatform {
     toelichting: string | null,
   ): Promise<UitkomstHerverdelen> {
     return herverdelenscherm.herverdeel(this.#ingelogd, melding, naar, reden, toelichting);
+  }
+
+  voegDocumentToe(melding: string, document: NieuwDocument): Promise<UitkomstToevoegen> {
+    return documentenscherm.voegDocumentToe(this.#ingelogd, melding, document);
+  }
+
+  documentenBij(melding: string): Promise<readonly DocumentBijDeMelding[] | 'geweigerd'> {
+    return documentenscherm.documentenBij(this.#ingelogd, melding);
+  }
+
+  geefDocumentVrij(melding: string, document: string): Promise<UitkomstVrijgeven> {
+    return documentenscherm.geefDocumentVrij(this.#ingelogd, melding, document);
   }
 }

@@ -55,23 +55,22 @@ export const UITGEVOERD: readonly string[] = [
   'Herverdelen naar een consulent buiten het team kan niet',
   'Een teamleider kan een melding van een ander team niet herverdelen',
   'Een consulent kan een melding niet herverdelen',
+  // documenten.feature (D2, plan-werkplek-documenten.md)
+  'De consulent voegt een document toe; de inwoner ziet het pas na het vrijgeven',
+  'Na het vrijgeven haalt de inwoner het document op',
+  'Alleen de cliënt ziet een vrijgegeven document',
+  'Een document wordt maar één keer vrijgegeven',
+  'Een bestand dat geen PDF, JPEG of PNG is, wordt geweigerd',
+  'Een andere consulent ziet de documenten bij een melding van een collega niet',
+  'Elk document dat de consulent in de lijst ziet, staat in de audittrail',
+  'Het persoonlijk plan van de inwoner staat bij de documenten van de consulent',
 ];
 
-// Goedgekeurd op 2026-11-14 en door Matthijs verplaatst op 2026-11-23; de DSL, drivers en stappen volgen in D2
-// (plan-werkplek-documenten.md) en C2 (plan-werkplek-contactmoment.md).
-const PLAN_D2 = 'goedgekeurd, nog niet gebouwd: D2 (plan-werkplek-documenten.md)';
+// Goedgekeurd op 2026-11-14 en door Matthijs verplaatst op 2026-11-23; de DSL, drivers en stappen volgen in C2
+// (plan-werkplek-contactmoment.md).
 const PLAN_C2 = 'goedgekeurd, nog niet gebouwd: C2 (plan-werkplek-contactmoment.md)';
 
 export const UITGESTELD: Readonly<Record<string, string>> = {
-  // documenten.feature
-  'De consulent voegt een document toe; de inwoner ziet het pas na het vrijgeven': PLAN_D2,
-  'Na het vrijgeven haalt de inwoner het document op': PLAN_D2,
-  'Alleen de cliënt ziet een vrijgegeven document': PLAN_D2,
-  'Een document wordt maar één keer vrijgegeven': PLAN_D2,
-  'Een bestand dat geen PDF, JPEG of PNG is, wordt geweigerd': PLAN_D2,
-  'Een andere consulent ziet de documenten bij een melding van een collega niet': PLAN_D2,
-  'Elk document dat de consulent in de lijst ziet, staat in de audittrail': PLAN_D2,
-  'Het persoonlijk plan van de inwoner staat bij de documenten van de consulent': PLAN_D2,
   // contactmoment.feature
   'Een consulent legt een anonieme vraag vast, zonder regel in de audittrail': PLAN_C2,
   'Een consulent legt een vraag vast bij een inwoner die de gemeente kent': PLAN_C2,
@@ -100,6 +99,11 @@ const TEAMLEIDER_ZONDER_OPPAKKEN =
 const CORRECTIE_VAN_EEN_COLLEGA =
   'het scherm biedt een collega geen knop om af te handelen; de weigering van de API zelf toetst alleen de API-run (besluit 3)';
 
+// Na het vrijgeven staat er bij het document geen knop meer: de werkplek biedt geen tweede vrijgave aan (D2). De reden keurt
+// Matthijs goed.
+const TWEEDE_VRIJGAVE_NIET_AANGEBODEN =
+  'het scherm biedt bij een vrijgegeven document geen knop; de weigering van de API toetst alleen de API-run (D2)';
+
 export const ALLEEN_VIA_DE_API: Readonly<Record<string, string>> = {
   // teamwerkvoorraad.feature. De andere elf, en het scenario over Vlietdorp in melden-in-het-portaal.feature, lopen
   // ook via de browser: het scherm teamwerkvoorraad en het adres van de zaak (T1; plan van aanpak, keuze 6).
@@ -116,4 +120,7 @@ export const ALLEEN_VIA_DE_API: Readonly<Record<string, string>> = {
   'Een teamleider kan een melding van een ander team niet herverdelen': HERVERDELEN_NIET_AANGEBODEN,
   // De werkplek biedt een consulent geen herverdelen.
   'Een consulent kan een melding niet herverdelen': HERVERDELEN_NIET_AANGEBODEN,
+  // documenten.feature. De andere zeven lopen ook via de browser: toevoegen, de lijst en vrijgeven in de werkplek (W5),
+  // de gedeelde documenten en het persoonlijk plan in het portaal (D2).
+  'Een document wordt maar één keer vrijgegeven': TWEEDE_VRIJGAVE_NIET_AANGEBODEN,
 };

@@ -46,6 +46,7 @@ Given('{string} heeft zich gemeld zonder in te stemmen met berichten via het por
 
 Given('de melding van {string} is toegewezen aan {string}', (inwoner: string, consulent: string) => {
   laatste.inwoner = inwoner;
+  laatste.toegewezenAan = consulent;
   return actorCalled(TESTBEHEER).attemptsTo(WijsDeMeldingToe(inwoner, consulent));
 });
 

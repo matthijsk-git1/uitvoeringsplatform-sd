@@ -1,4 +1,5 @@
 import {
+  type Bestand,
   type Correctie,
   type EigenZaak,
   GebruikHetPortaal,
@@ -117,6 +118,38 @@ export class GebruikHetPortaalViaDeApi extends GebruikHetPortaal {
     if (antwoord.status !== 200) throw new Error(`GET ${pad}: ${antwoord.status}`);
     const { status, uitleg } = (await antwoord.json()) as Correctie;
     return { status, uitleg };
+  }
+
+  // Documenten en het persoonlijk plan (R-018, R-020).
+
+  async gedeeldeDocumenten(melding: string): Promise<readonly string[]> {
+    const pad = `/portaal/meldingen/${encodeURIComponent(melding)}/documenten`;
+    const antwoord = await this.#vraag(pad);
+    if (antwoord.status !== 200) throw new Error(`GET ${pad}: ${antwoord.status}`);
+    return ((await antwoord.json()) as { id: string }[]).map((d) => d.id);
+  }
+
+  async haalDocumentOp(melding: string, document: string): Promise<Uint8Array | 'geweigerd'> {
+    const antwoord = await this.#vraag(
+      `/portaal/meldingen/${encodeURIComponent(melding)}/documenten/${encodeURIComponent(document)}`,
+    );
+    // 404: niet vrijgegeven, of niet de cliënt (R-018, GC-068).
+    if (antwoord.status === 404) return 'geweigerd';
+    if (antwoord.status !== 200) throw new Error(`GET /portaal/meldingen/:id/documenten/:doc: ${antwoord.status}`);
+    return new Uint8Array(await antwoord.arrayBuffer());
+  }
+
+  async dienPersoonlijkPlanIn(melding: string, bestand: Bestand): Promise<void> {
+    const pad = `/portaal/meldingen/${encodeURIComponent(melding)}/persoonlijk-plan`;
+    const antwoord = await this.#vraag(pad, { inhoud: Buffer.from(bestand.inhoud).toString('base64') });
+    if (antwoord.status !== 201) throw new Error(`POST ${pad}: ${antwoord.status}`);
+  }
+
+  async ontvangenPersoonlijkePlannen(melding: string): Promise<number> {
+    const pad = `/portaal/meldingen/${encodeURIComponent(melding)}`;
+    const antwoord = await this.#vraag(pad);
+    if (antwoord.status !== 200) throw new Error(`GET ${pad}: ${antwoord.status}`);
+    return ((await antwoord.json()) as { persoonlijkPlan: { ontvangen: string[] } }).persoonlijkPlan.ontvangen.length;
   }
 
   async staatBevestigingBijDeBerichten(melding: string): Promise<boolean> {

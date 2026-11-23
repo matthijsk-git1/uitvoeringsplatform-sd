@@ -91,5 +91,26 @@ API-driver, de browserdrivers van werkplek en portaal, de stappen en `tests/scen
 ## Open punten
 
 - [P] De bevestiging bij vrijgeven, en "Omschrijving" als naam voor `onderwerp` (hierboven).
-- [Q] Scenario 8 raakt het portaal (R-020): als de portaal-driver het persoonlijk plan niet kan indienen zonder
-  veel nieuw werk, blijft het via de API, met een reden.
+- [F] Scenario 8 raakt het portaal (R-020): de portaal-driver dient het plan in via "Kies uw plan" op de eigen
+  melding. Het loopt ook via de browser (D2, 2026-11-23).
+
+## D2: de scenario's (2026-11-23)
+
+Op `claude/documenten-scenarios`. De acht scenario's staan bij de uitgevoerde in `tests/scenarios.ts`.
+
+- **De DSL** (`tests/dsl/documenten.ts`): toevoegen, de lijst, vrijgeven, ophalen in het portaal en het persoonlijk
+  plan. Een synthetisch bestand begint met `%PDF-`; het tekstbestand heet `notitie.pdf`, zodat de API het type aan de
+  inhoud herkent en niet aan de naam (R-018).
+- **De werkplek** (`tests/drivers/browser/werkplek/documenten.ts`): het formulier, de lijst en de knop met de
+  bevestiging. Het ID van een document leest de driver uit de link naar de inhoud. Het bestand krijgt in de browser
+  het type PDF mee: anders houdt het scherm een tekstbestand vooraf tegen en komt er geen auditregel.
+- **Het portaal**: de gedeelde documenten en het persoonlijk plan op de eigen melding; ophalen is een download.
+  [P] Staat er geen link (niet gedeeld, of niet de eigen melding), dan opent de driver het adres van het document
+  rechtstreeks, zoals met een link die iemand doorstuurde. Zo toetst ook de browserrun de weigering van de API en
+  haar auditregel (scenario 1 en 3).
+- **Alleen via de API** (`ALLEEN_VIA_DE_API`, met reden [P]): "Een document wordt maar één keer vrijgegeven". Na het
+  vrijgeven staat er geen knop meer.
+- **De audit van een weigering in het portaal** staat op het document, niet op de melding (GC-068); daarvoor is er
+  `auditOverDocument` in de databasedriver.
+- [A] De API noemt bij een 422 op een document de eis alleen als zin (`Ongeldige invoer: <fout>`); de API-driver leest
+  die zin, zoals de werkplek (`documenteisen.ts`). Een vaste reden als veld, zoals bij het verslag, maakt dat overbodig.

@@ -112,5 +112,10 @@ Op `claude/documenten-scenarios`. De acht scenario's staan bij de uitgevoerde in
   vrijgeven staat er geen knop meer.
 - **De audit van een weigering in het portaal** staat op het document, niet op de melding (GC-068); daarvoor is er
   `auditOverDocument` in de databasedriver.
+- [F] **De rode run** (run 45274104882, commit `427e3e8`, teruggedraaid in `3adb13b`): twee mutaties in de API tegelijk,
+  ophalen in het portaal zonder toets op vrijgeven en elke inhoud als PDF. Rood via de API en via de browser: precies
+  "De consulent voegt een document toe; de inwoner ziet het pas na het vrijgeven" (Sam kon de offerte ophalen) en "Een
+  bestand dat geen PDF, JPEG of PNG is, wordt geweigerd". De andere zes bleven groen. Niet gemuteerd: de toegang van
+  een andere consulent en van een andere inwoner.
 - [A] De API noemt bij een 422 op een document de eis alleen als zin (`Ongeldige invoer: <fout>`); de API-driver leest
   die zin, zoals de werkplek (`documenteisen.ts`). Een vaste reden als veld, zoals bij het verslag, maakt dat overbodig.

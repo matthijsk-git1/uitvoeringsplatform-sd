@@ -57,7 +57,31 @@ export const UITGEVOERD: readonly string[] = [
   'Een consulent kan een melding niet herverdelen',
 ];
 
-export const UITGESTELD: Readonly<Record<string, string>> = {};
+// Goedgekeurd op 2026-11-14 en door Matthijs verplaatst op 2026-11-23; de DSL, drivers en stappen volgen in D2
+// (plan-werkplek-documenten.md) en C2 (plan-werkplek-contactmoment.md).
+const PLAN_D2 = 'goedgekeurd, nog niet gebouwd: D2 (plan-werkplek-documenten.md)';
+const PLAN_C2 = 'goedgekeurd, nog niet gebouwd: C2 (plan-werkplek-contactmoment.md)';
+
+export const UITGESTELD: Readonly<Record<string, string>> = {
+  // documenten.feature
+  'De consulent voegt een document toe; de inwoner ziet het pas na het vrijgeven': PLAN_D2,
+  'Na het vrijgeven haalt de inwoner het document op': PLAN_D2,
+  'Alleen de cliënt ziet een vrijgegeven document': PLAN_D2,
+  'Een document wordt maar één keer vrijgegeven': PLAN_D2,
+  'Een bestand dat geen PDF, JPEG of PNG is, wordt geweigerd': PLAN_D2,
+  'Een andere consulent ziet de documenten bij een melding van een collega niet': PLAN_D2,
+  'Elk document dat de consulent in de lijst ziet, staat in de audittrail': PLAN_D2,
+  'Het persoonlijk plan van de inwoner staat bij de documenten van de consulent': PLAN_D2,
+  // contactmoment.feature
+  'Een consulent legt een anonieme vraag vast, zonder regel in de audittrail': PLAN_C2,
+  'Een consulent legt een vraag vast bij een inwoner die de gemeente kent': PLAN_C2,
+  'Een BSN dat de gemeente niet kent, wordt geweigerd, met een regel in de audittrail': PLAN_C2,
+  'Een contactmoment wordt een melding met de meldingsdatum van het contactmoment': PLAN_C2,
+  'Een consulent registreert het contactmoment van een collega als melding': PLAN_C2,
+  'Een contactmoment wordt maar één keer een melding': PLAN_C2,
+  'Een anoniem contactmoment kan geen melding worden': PLAN_C2,
+  'Een teamleider kan geen contactmoment vastleggen': PLAN_C2,
+};
 
 /**
  * Uitgevoerde scenario's die de browserrun (DRIVER=browser) overslaat, elk met een reden. Ze

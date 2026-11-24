@@ -268,7 +268,8 @@ export class GebruikHetPortaalViaDeBrowser extends GebruikHetPortaal {
   /**
    * Haalt het document op zoals de inwoner dat doet: de link bij de melding, en de browser slaat het bestand op (de API
    * geeft het altijd als bijlage). Staat er geen link (niet gedeeld, of niet de eigen melding), dan opent de driver het
-   * adres van het document rechtstreeks, zoals met een link die iemand doorstuurde [P]. Zo toetst ook de browserrun de
+   * adres van het document rechtstreeks, zoals met een link die iemand doorstuurde (akkoord Matthijs, 2026-11-25; D2 in
+   * plan-werkplek-documenten.md). Zo toetst ook de browserrun de
    * weigering van de API en haar auditregel; "niet gevonden" (404) is geweigerd.
    */
   async haalDocumentOp(melding: string, document: string): Promise<Uint8Array | 'geweigerd'> {

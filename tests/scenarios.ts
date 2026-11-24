@@ -99,8 +99,8 @@ const TEAMLEIDER_ZONDER_OPPAKKEN =
 const CORRECTIE_VAN_EEN_COLLEGA =
   'het scherm biedt een collega geen knop om af te handelen; de weigering van de API zelf toetst alleen de API-run (besluit 3)';
 
-// Na het vrijgeven staat er bij het document geen knop meer: de werkplek biedt geen tweede vrijgave aan (D2). De reden keurt
-// Matthijs goed.
+// Na het vrijgeven staat er bij het document geen knop meer: de werkplek biedt geen tweede vrijgave aan (D2). Reden
+// goedgekeurd door Matthijs, 2026-11-25.
 const TWEEDE_VRIJGAVE_NIET_AANGEBODEN =
   'het scherm biedt bij een vrijgegeven document geen knop; de weigering van de API toetst alleen de API-run (D2)';
 

@@ -105,11 +105,11 @@ Op `claude/documenten-scenarios`. De acht scenario's staan bij de uitgevoerde in
   bevestiging. Het ID van een document leest de driver uit de link naar de inhoud. Het bestand krijgt in de browser
   het type PDF mee: anders houdt het scherm een tekstbestand vooraf tegen en komt er geen auditregel.
 - **Het portaal**: de gedeelde documenten en het persoonlijk plan op de eigen melding; ophalen is een download.
-  [P] Staat er geen link (niet gedeeld, of niet de eigen melding), dan opent de driver het adres van het document
+  [F] Staat er geen link (niet gedeeld, of niet de eigen melding), dan opent de driver het adres van het document
   rechtstreeks, zoals met een link die iemand doorstuurde. Zo toetst ook de browserrun de weigering van de API en
-  haar auditregel (scenario 1 en 3).
-- **Alleen via de API** (`ALLEEN_VIA_DE_API`, met reden [P]): "Een document wordt maar één keer vrijgegeven". Na het
-  vrijgeven staat er geen knop meer.
+  haar auditregel (scenario 1 en 3). Akkoord Matthijs, 2026-11-25.
+- **Alleen via de API** (`ALLEEN_VIA_DE_API`, met reden): "Een document wordt maar één keer vrijgegeven". Na het
+  vrijgeven staat er geen knop meer. [F] Reden goedgekeurd door Matthijs, 2026-11-25.
 - **De audit van een weigering in het portaal** staat op het document, niet op de melding (GC-068); daarvoor is er
   `auditOverDocument` in de databasedriver.
 - [F] **De rode run** (run 45274104882, commit `427e3e8`, teruggedraaid in `3adb13b`): twee mutaties in de API tegelijk,

@@ -1,9 +1,5 @@
 # language: nl
-# CONCEPT van Claude Code, 2026-11-14 (C1, plan-werkplek-contactmoment.md). Nog niet goedgekeurd; Matthijs
-#   verplaatst het naar tests/specificaties/ (keuze 4 van het plan van aanpak). Cucumber leest deze map niet.
-# Bijgewerkt 2026-11-14 (avond): goedgekeurd door Matthijs ("Alles akkoord en doen"), ook het voorstel [P] hieronder
-#   om drie scenario's alleen via de API te draaien. "Nog niet goedgekeurd" hierboven is daarmee ingehaald. Wacht op
-#   het verplaatsen; dat doet Matthijs, en hij vervangt dan deze kopregels (README.md, "Overnemen"). Daarna C2.
+# Goedgekeurd door Matthijs, 2026-11-14. Alleen door een mens te wijzigen.
 # Bron: docs/context/wmo-melding/regels.md (R-005, R-019; R-VB2 en de besluiten voor de bouw B1 en B4 in
 #   besluiten-briefing-b.md); ADR-0032; docs/dreigingsmodel/contactmoment.md (CM1 tot en met CM7).
 # Voorstel voor de bouw (C2): via de API en via de werkplek in de browser, met een DSL voor het contactmoment.

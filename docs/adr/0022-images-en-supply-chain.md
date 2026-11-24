@@ -200,8 +200,7 @@ scant alleen de eigen images (API, BFF, werkplek, portaal). Besluit van de eigen
 
 ## Aanvulling (2026-11-23, de eigen images en een bevinding zonder fix)
 
-Stand van deze aanvulling: **voorgesteld**, nog niet uitgevoerd. Er verandert niets aan de scan tot de eigenaar
-een optie kiest.
+Stand van deze aanvulling: **besloten**, optie 2 (Matthijs, 2026-11-24; zie "Besluit" onderaan deze aanvulling).
 
 ### Aanleiding
 
@@ -272,6 +271,25 @@ uitgevoerd.
 - [P] Optie 1, zolang het blokkeren niet in de weg zit. Met optie 2 als terugval, op aanwijzing van de eigenaar:
   dan met een einddatum van hoogstens 14 dagen, en weghalen zodra de nieuwe digest van distroless binnen is.
 - [P] Hoe dan ook: bij de volgende ophoging van Node kijken of de ingebouwde OpenSSL 3.5.10 of nieuwer is.
+
+### Besluit (2026-11-24)
+
+Op 2026-11-24 had trixie nog geen fix (Debian security tracker, `source-package/openssl`), en hielden alle open pull
+requests op de job `images` stil. Besluit van de eigenaar (Matthijs, 2026-11-24): **optie 2**.
+
+- [F] `scripts/ci/images.sh` geeft Trivy bij de scan `--ignorefile scripts/ci/trivy/uitzonderingen-images.yaml`
+  mee, dezelfde lijst als de scan van de images van anderen. Reden en einddatum toetst `pnpm controle`
+  (`controleer-uitzonderingen-images.mjs`); na de einddatum telt Trivy de bevinding vanzelf weer mee, ook in
+  `cluster:op`. Geen extra aanroep van `node` in `images.sh`, zodat `cluster:op` er geen eis bij krijgt.
+- [F] Twee uitzonderingen, per CVE, alleen `pkg:deb/debian/libssl3t64`, met als reden wat hierboven is nagegaan
+  en als einddatum 2026-12-08 (14 dagen).
+- [F] **Regel voor de eigen images**: een bevinding blokkeert, ook zonder fix. Een uitzondering alleen als het
+  kwetsbare deel in het image aantoonbaar niet gebruikt wordt, per CVE, met een einddatum van hoogstens 14 dagen en
+  akkoord van de eigenaar. De kop van `uitzonderingen-images.yaml` noemt die regel.
+- [F] Gevolg: tot de einddatum staan deze twee CVE's in `libssl3t64` ook niet in het dagelijkse issue van de
+  images van anderen (postgres en Keycloak zijn ook trixie). Daar blokkeerden ze toch al niet: ze hebben geen fix.
+- [P] Weghalen zodra Dependabot een distroless-digest brengt met een `libssl3t64` met de fix; verlengen alleen met
+  akkoord.
 
 ## Gevolgen
 

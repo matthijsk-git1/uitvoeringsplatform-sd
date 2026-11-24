@@ -1,4 +1,4 @@
-// Bewaakt de uitzonderingen voor de scan van de images van anderen
+// Bewaakt de uitzonderingen voor de scan van de images van anderen en van de eigen images
 // (scripts/ci/trivy/uitzonderingen-images.yaml, ADR-0022). Trivy leest dat bestand met --ignorefile.
 // Trivy kent een reden (statement) en een einddatum (expired_at), maar eist ze niet. Deze controle
 // eist ze wel: elke uitzondering heeft een reden en een einddatum, en is niet verlopen. Na de
@@ -98,4 +98,4 @@ if (fouten.length > 0) {
   for (const fout of fouten) console.log(`FOUT: ${fout}`);
   process.exit(1);
 }
-console.log(`ok: ${uitzonderingen.length} uitzondering(en) voor de images van anderen, elk met reden en einddatum`);
+console.log(`ok: ${uitzonderingen.length} uitzondering(en) voor de images, elk met reden en einddatum`);

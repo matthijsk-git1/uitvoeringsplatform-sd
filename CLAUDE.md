@@ -362,3 +362,7 @@ zijn, gaan er elk kwartaal weer uit.)
   dat naar de browser gaat. Leid de time-out van een stap via de browser af van de langste wachttijd op de
   inloglimiet, niet van het aantal scenario's van nu (LES-0016; geborgd doordat `tests/stappen/serenity.ts`
   `LANGSTE_WACHT_OP_INLOGLIMIET_MS` uit de browserdriver optelt bij de time-out).
+- Een teken dat ontbreekt in de uitvoer van `ls`, bewijst niet dat het ding ontbreekt: macOS toont bij extended
+  attributes alleen de `@` en verbergt dan de `+` van een ACL, en een map krijgt daar vanzelf
+  `com.apple.provenance`. Lees een ACL apart (`ls -lde`), en toets een veiligheidscontrole op het platform waar hij
+  draait (LES-0017; geborgd in `scripts/ci/test-back-upmap.sh`).

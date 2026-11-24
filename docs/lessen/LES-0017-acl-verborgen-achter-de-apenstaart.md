@@ -3,7 +3,7 @@
 - Context: beheer (`scripts/cluster/gedeeld.sh`, de back-up van een gemeente; dreigingsmodel `verslag.md`, I7 en VS3)
 - Categorie: aanname-zonder-bron
 - Herhaling van: nee (verwant aan LES-0007: test een veiligheidscontrole vooral op wat hij moet weigeren)
-- Status: voorstel
+- Status: goedgekeurd
 
 ## Wat ging er mis
 

@@ -132,9 +132,11 @@ describe('objectopslag per gemeente (ADR-0030)', () => {
         ),
       ),
     ).toBe(403);
-    // Versiebeheer uitzetten mag de sleutel wel proberen (Write), maar S3 staat het niet toe bij een
-    // bucket met Object Lock: 409. De opslag houdt het tegen, niet de rechten.
-    expect(
+    // Versiebeheer uitzetten bij een bucket met Object Lock wordt geweigerd. Welke laag dat doet, verschilt per
+    // versie van SeaweedFS: tot en met 4.52 de opslag (409, Object Lock houdt het tegen), sinds 4.54 al de rechten
+    // van de sleutel (403). Wat telt: het wordt geweigerd en versiebeheer blijft aan (ADR-0030, aanvulling
+    // 2026-11-25).
+    expect([403, 409]).toContain(
       await geweigerd(
         appVlietdorp.send(
           new PutBucketVersioningCommand({
@@ -143,7 +145,7 @@ describe('objectopslag per gemeente (ADR-0030)', () => {
           }),
         ),
       ),
-    ).toBe(409);
+    );
     expect((await appVlietdorp.send(new GetBucketVersioningCommand({ Bucket: bucketVan(vlietdorp) }))).Status).toBe(
       'Enabled',
     );

@@ -2,6 +2,9 @@
 # Bouwt de images van API, BFF, werkplek en portaal, maakt per image een SBOM (CycloneDX) en scant die
 # met Trivy op kwetsbaarheden (hoog en kritiek) (ADR-0022). Trivy is hetzelfde gepinde image
 # als in scripts/ci/kwetsbaarheden.sh. Vereist Docker.
+# Uitzonderingen uit scripts/ci/trivy/uitzonderingen-images.yaml, dezelfde lijst als voor de images van anderen
+# (ADR-0022, aanvulling 2026-11-23): elk met reden en einddatum. Na de einddatum telt Trivy de bevinding weer mee;
+# reden en einddatum zelf toetst pnpm controle (controleer-uitzonderingen-images.mjs).
 #
 # Omgeving (allemaal optioneel):
 #   IMAGE_PREFIX  naam vóór /api, /bff, /werkplek en /portaal (standaard: uitvoeringsplatform)
@@ -40,7 +43,8 @@ for app in api bff werkplek portaal; do
   trivy_run -v "$werk/images:/images:ro" -v "$sboms:/sbom" trivy \
     image --cache-dir /cache --input "/images/$app.tar" --format cyclonedx --output "/sbom/$app.cdx.json"
   trivy_run -v "$sboms:/sbom:ro" trivy \
-    sbom --cache-dir /cache --severity HIGH,CRITICAL --exit-code 1 "/sbom/$app.cdx.json"
+    sbom --cache-dir /cache --severity HIGH,CRITICAL --exit-code 1 \
+    --ignorefile /src/scripts/ci/trivy/uitzonderingen-images.yaml "/sbom/$app.cdx.json"
 done
 
 echo; echo "Images gebouwd en gescand."

@@ -5,7 +5,7 @@ name: uitvoeringsplatform-sd
 services:
   postgres:
     # Tag plus digest; Dependabot houdt beide bij.
-    image: postgres:18.7@sha256:9f4fd4aa918f52ae3d6f3b687f1de90d8f867cd4d520021545a9a50c120eae3b
+    image: postgres:18.7@sha256:c699303802144847d238196173655dbbecf7a96aeca1565f2b02eb671a1f0b6b
     restart: unless-stopped
     environment:
       POSTGRES_USER: ${POSTGRES_ADMIN_USER:?zet POSTGRES_ADMIN_USER in .env}
@@ -32,7 +32,7 @@ services:
 
   keycloak:
     # Versie vastgelegd in ADR-0004. Tag plus digest; Dependabot houdt beide bij.
-    image: quay.io/keycloak/keycloak:26.8.2-2@sha256:c68e286cacd87b942ac1939a0a1481461109d6acd3a57dc496969a319a76bbf0
+    image: quay.io/keycloak/keycloak:26.8.2-3@sha256:7e66a96e4739239070aeaf72e4c5decf0f7f682cfc725b9f7ea2b336eaba38b3
     # Realm per gemeente, als code (ADR-0014), gedeeld met infra/k8s (ADR-0021). Een bestaande
     # realm wordt niet overschreven.
     command: ['start-dev', '--import-realm']

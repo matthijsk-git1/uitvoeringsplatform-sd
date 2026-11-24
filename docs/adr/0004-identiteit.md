@@ -32,6 +32,10 @@ Aanvulling (2026-11-12, besluit van Matthijs): Keycloak naar 26.8.2.
   staat nu `quay.io/keycloak/keycloak:26.8.2-2@sha256:c68e286cacd87b942ac1939a0a1481461109d6acd3a57dc496969a319a76bbf0`.
   Tag en digest komen uit Dependabot-PR #114. quay.io was vanuit de sessie niet bereikbaar; de digest
   is dus niet zelf opgezocht.
+- [F] _Bijgewerkt 2026-11-24 (ADR-0022, aanvulling 2026-11-23)_: nu `26.8.2-3`, digest
+  `sha256:7e66a96e4739239070aeaf72e4c5decf0f7f682cfc725b9f7ea2b336eaba38b3` (quay.io, 2026-11-19; de digest is
+  opgevraagd bij de registry van quay.io en gelijk aan wat de API van quay.io noemt). Aanleiding: vijf HIGH-CVE's in
+  `java-21-openjdk-headless` in `26.8.2-2`, met een fix.
 - [A] `26.8.2-2` is een herbouw van het image van Keycloak 26.8.2, met dezelfde Keycloak. Geen bron van
   Keycloak gevonden die het tagschema uitlegt; de releasepagina noemt geen image-tags.
 - [F] 26.8.2 bevat 33 securityfixes met een CVE, onder meer CVE-2026-109081, CVE-2026-97175 en

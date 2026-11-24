@@ -1,5 +1,11 @@
 # Uitzonderingen voor de scan van de images van anderen (scripts/ci/images-van-anderen.sh, ADR-0022,
-# aanvulling 2026-11-12). Los van .trivyignore.yaml: die geldt voor de scan van de repository.
+# aanvulling 2026-11-12) en van de eigen images (scripts/ci/images.sh, aanvulling 2026-11-23). Los van
+# .trivyignore.yaml: die geldt voor de scan van de repository. Een uitzondering geldt in elk image dat de purl
+# heeft, eigen of van anderen.
+#
+# De eigen images blokkeren op elke HIGH of CRITICAL, ook zonder fix. Een uitzondering daarvoor alleen als het
+# kwetsbare deel in het image aantoonbaar niet gebruikt wordt, per CVE, met een einddatum van hoogstens 14 dagen
+# (akkoord eigenaar 2026-11-24).
 #
 # Een uitzondering vraagt akkoord van de eigenaar. Elke uitzondering heeft een reden (statement) en
 # een einddatum (expired_at, jjjj-mm-dd, zonder aanhalingstekens); op die datum telt Trivy de
@@ -18,6 +24,26 @@
 #       Waarom het nu kan, en wie akkoord gaf op welke datum.
 #     expired_at: JJJJ-MM-DD
 vulnerabilities:
+  # Eigen images: api en bff, uit gcr.io/distroless/nodejs24-debian13 (ADR-0022, aanvulling 2026-11-23)
+  - id: CVE-2026-107494
+    purls:
+      - pkg:deb/debian/libssl3t64
+    statement: >-
+      libssl3t64 3.5.7-1~deb13u3 in distroless nodejs24-debian13 (api en bff); trixie heeft nog geen fix.
+      Alleen de QUIC-stack van OpenSSL. Node laadt libssl.so.3 niet (DT_NEEDED nagegaan op de gepinde digest),
+      geen ander programma in het image doet dat, en QUIC in Node staat achter --experimental-quic, die nergens
+      aan staat. Weghalen zodra Dependabot een distroless-digest met de fix brengt. Akkoord eigenaar 2026-11-24
+      (#293).
+    expired_at: 2026-12-08
+  - id: CVE-2026-124709
+    purls:
+      - pkg:deb/debian/libssl3t64
+    statement: >-
+      libssl3t64 3.5.7-1~deb13u3 in distroless nodejs24-debian13 (api en bff); trixie heeft nog geen fix.
+      Alleen een QUIC-server van OpenSSL (advies 2026-11-17, Low). Node laadt libssl.so.3 niet, en QUIC in
+      Node staat achter --experimental-quic, die nergens aan staat. De OpenSSL in de Node-binary (3.5.9) valt
+      er ook onder; die gaat mee met de volgende ophoging van Node (3.5.10). Akkoord eigenaar 2026-11-24 (#293).
+    expired_at: 2026-12-08
   # chrislusf/seaweedfs:4.52
   - id: CVE-2026-78661
     purls:

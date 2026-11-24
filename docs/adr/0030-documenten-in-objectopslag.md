@@ -223,6 +223,16 @@ Wat de configuratie daarom moet regelen [F]:
 - Getest in `apps/api/src/app-instellingen.test.ts`, `apps/bff/src/api-proxy/api-proxy.controller.test.ts` en
   `apps/api/src/wmo-melding/verslag.integratie.test.ts`. [F]
 
+## Aanvulling (2026-11-25): SeaweedFS 4.54 weigert versiebeheer uitzetten al op de rechten
+
+- [F] Met SeaweedFS 4.54 (Dependabot, #295) geeft `PutBucketVersioning` met status `Suspended` met de sleutel van de
+  app 403 in plaats van 409. Tot en met 4.52 liet de sleutel (`Write`) het toe en hield Object Lock het tegen (409);
+  sinds 4.54 weigeren de rechten van de sleutel het al. De release notes van 4.53 en 4.54 noemen veel wijzigingen in
+  de autorisatie van S3, maar deze niet met name [Q].
+- [F] Wat ADR-0030 eist, blijft gelden: de app zet versiebeheer niet uit. De integratietest
+  (`objectopslag.integratie.test.ts`) toetst nu dat het geweigerd wordt (403 of 409) en dat versiebeheer daarna nog
+  aan staat, niet meer welke laag weigert.
+
 ## Bronnen
 
 - MinIO: [MinIO Is Dead, Long Live MinIO](https://blog.vonng.com/en/db/minio-resurrect/),

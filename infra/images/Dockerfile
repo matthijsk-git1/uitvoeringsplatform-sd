@@ -61,10 +61,18 @@ FROM nginxinc/nginx-unprivileged:1.30.6-alpine3.24@sha256:f5116ed4606f3eb015dd4a
 # gefixt in 2.10.0-r0. Daarnaast (2026-11-12) CVE-2026-125350, CVE-2026-87636 en CVE-2026-9947 in
 # libxslt (HIGH), gefixt in 1.1.43-r4, CVE-2026-107891 in musl en musl-utils (HIGH), gefixt in
 # 1.2.6-r3, en CVE-2026-85091 in zlib (HIGH), gefixt in 1.3.2-r1. Het basisimage heeft nog
-# 1.2.0-r1, 8.22.0-r0, 2.9.0-r0, 1.1.43-r3, 1.2.6-r2 en 1.3.2-r0. Weg zodra Dependabot een digest
-# met de fixes brengt.
+# 1.2.0-r1, 8.22.0-r0, 2.9.0-r0, 1.1.43-r3, 1.2.6-r2 en 1.3.2-r0. Daarnaast (2026-11-24) CVE-2026-86144
+# in libxml2 (HIGH), gefixt in 2.13.9-r3 (Alpine), en zes CVE's in nginx 1.30.6 (CVE-2026-113425,
+# CVE-2026-121810, CVE-2026-123007 en CVE-2026-123633 CRITICAL; CVE-2026-118899 en CVE-2026-123634 HIGH),
+# gefixt in 1.30.7. nginx en zijn modules komen van nginx.org, zoals in het basisimage; apk toetst ze met de
+# sleutel die het basisimage al heeft (/etc/apk/keys/nginx_signing.rsa.pub). Vast op 1.30.8, de nieuwste
+# stabiele versie, en alle modules mee: ze horen bij precies één versie van nginx. Weg zodra Dependabot
+# een digest met de fixes brengt.
 USER root
-RUN apk upgrade --no-cache brotli-libs curl libcurl libexpat libxslt musl musl-utils zlib
+RUN apk upgrade --no-cache brotli-libs curl libcurl libexpat libxml2 libxslt musl musl-utils zlib \
+ && apk add --no-cache -X https://nginx.org/packages/alpine/v3.24/main \
+      nginx=1.30.8-r1 nginx-module-geoip=1.30.8-r1 nginx-module-image-filter=1.30.8-r1 \
+      nginx-module-njs=1.30.8.1.0.2-r1 nginx-module-xslt=1.30.8-r1
 USER 101
 COPY infra/images/werkplek/default.conf.template /etc/nginx/templates/default.conf.template
 COPY --from=bouw /bron/apps/werkplek/dist /usr/share/nginx/html
@@ -80,10 +88,18 @@ FROM nginxinc/nginx-unprivileged:1.30.6-alpine3.24@sha256:f5116ed4606f3eb015dd4a
 # gefixt in 2.10.0-r0. Daarnaast (2026-11-12) CVE-2026-125350, CVE-2026-87636 en CVE-2026-9947 in
 # libxslt (HIGH), gefixt in 1.1.43-r4, CVE-2026-107891 in musl en musl-utils (HIGH), gefixt in
 # 1.2.6-r3, en CVE-2026-85091 in zlib (HIGH), gefixt in 1.3.2-r1. Het basisimage heeft nog
-# 1.2.0-r1, 8.22.0-r0, 2.9.0-r0, 1.1.43-r3, 1.2.6-r2 en 1.3.2-r0. Weg zodra Dependabot een digest
-# met de fixes brengt.
+# 1.2.0-r1, 8.22.0-r0, 2.9.0-r0, 1.1.43-r3, 1.2.6-r2 en 1.3.2-r0. Daarnaast (2026-11-24) CVE-2026-86144
+# in libxml2 (HIGH), gefixt in 2.13.9-r3 (Alpine), en zes CVE's in nginx 1.30.6 (CVE-2026-113425,
+# CVE-2026-121810, CVE-2026-123007 en CVE-2026-123633 CRITICAL; CVE-2026-118899 en CVE-2026-123634 HIGH),
+# gefixt in 1.30.7. nginx en zijn modules komen van nginx.org, zoals in het basisimage; apk toetst ze met de
+# sleutel die het basisimage al heeft (/etc/apk/keys/nginx_signing.rsa.pub). Vast op 1.30.8, de nieuwste
+# stabiele versie, en alle modules mee: ze horen bij precies één versie van nginx. Weg zodra Dependabot
+# een digest met de fixes brengt.
 USER root
-RUN apk upgrade --no-cache brotli-libs curl libcurl libexpat libxslt musl musl-utils zlib
+RUN apk upgrade --no-cache brotli-libs curl libcurl libexpat libxml2 libxslt musl musl-utils zlib \
+ && apk add --no-cache -X https://nginx.org/packages/alpine/v3.24/main \
+      nginx=1.30.8-r1 nginx-module-geoip=1.30.8-r1 nginx-module-image-filter=1.30.8-r1 \
+      nginx-module-njs=1.30.8.1.0.2-r1 nginx-module-xslt=1.30.8-r1
 USER 101
 COPY infra/images/werkplek/default.conf.template /etc/nginx/templates/default.conf.template
 COPY --from=bouw /bron/apps/portaal/dist /usr/share/nginx/html

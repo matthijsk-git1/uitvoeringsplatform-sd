@@ -291,6 +291,23 @@ requests op de job `images` stil. Besluit van de eigenaar (Matthijs, 2026-11-24)
 - [P] Weghalen zodra Dependabot een distroless-digest brengt met een `libssl3t64` met de fix; verlengen alleen met
   akkoord.
 
+### Ook nodig voor een groene scan (2026-11-24)
+
+Op dezelfde dag kwamen er bevindingen met een fix bij. Die vallen onder de bestaande regels (ophogen als een
+nieuwer image de fix heeft; in een eigen image `apk upgrade`), dus zonder uitzondering:
+
+- [F] **werkplek en portaal** (`nginxinc/nginx-unprivileged:1.30.6-alpine3.24`): CVE-2026-86144 in `libxml2` en
+  zes CVE's in nginx 1.30.6, waarvan vier CRITICAL (o.a. use-after-free bij HTTP/2), gefixt in 1.30.7. Er is nog
+  geen image van nginx-unprivileged met 1.30.7 (het laatste is van 2026-10-19), wel de pakketten op nginx.org. In
+  `infra/images/Dockerfile`: `libxml2` in de bestaande `apk upgrade`, en nginx met de vier geïnstalleerde modules
+  vast op 1.30.8-r1 uit de repository van nginx.org, getoetst met de sleutel die het basisimage al heeft.
+- [F] **postgres 18.7**: veertien CVE's in krb5, gefixt in 1.21.3-5+deb13u2. postgres 18.7 is op 2026-11-24
+  opnieuw gebouwd: digest `sha256:c699303802144847d238196173655dbbecf7a96aeca1565f2b02eb671a1f0b6b` (opgevraagd
+  bij de registry van Docker Hub).
+- [F] **Keycloak 26.8.2-2**: vijf CVE's in `java-21-openjdk-headless`. Opgehoogd naar `26.8.2-3` (ADR-0004).
+  Daarmee is ook de [Q] hierboven over quay.io beantwoord: er is een `26.8.2-3`; of guava daarin 33.7.2 of nieuwer
+  is, zegt de volgende scan.
+
 ## Gevolgen
 
 - Positief: elk image is gescand, heeft een SBOM en is ondertekend voordat het draait; Trivy

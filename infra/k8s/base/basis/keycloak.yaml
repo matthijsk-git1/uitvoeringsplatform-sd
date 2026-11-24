@@ -44,7 +44,7 @@ spec:
       # root-bestandssysteem gebeurt dat in een kopie op een eigen volume.
       initContainers:
         - name: quarkus-kopie
-          image: quay.io/keycloak/keycloak:26.8.2-2@sha256:c68e286cacd87b942ac1939a0a1481461109d6acd3a57dc496969a319a76bbf0
+          image: quay.io/keycloak/keycloak:26.8.2-3@sha256:7e66a96e4739239070aeaf72e4c5decf0f7f682cfc725b9f7ea2b336eaba38b3
           command: ['bash', '-c', 'cp -r /opt/keycloak/lib/quarkus/. /kopie/']
           resources:
             requests:
@@ -64,7 +64,7 @@ spec:
         - name: keycloak
           # Gelijk aan infra/compose/docker-compose.yml (bewaakt door
           # scripts/ci/controleer-k8s-images.mjs); Dependabot werkt het daar bij.
-          image: quay.io/keycloak/keycloak:26.8.2-2@sha256:c68e286cacd87b942ac1939a0a1481461109d6acd3a57dc496969a319a76bbf0
+          image: quay.io/keycloak/keycloak:26.8.2-3@sha256:7e66a96e4739239070aeaf72e4c5decf0f7f682cfc725b9f7ea2b336eaba38b3
           args: ['start-dev', '--import-realm']
           env:
             - name: KC_BOOTSTRAP_ADMIN_USERNAME

@@ -541,27 +541,12 @@ export class BeheerTestgegevensViaDeDatabase extends BeheerTestgegevens {
     }
   }
 
-  async auditOverMelding(gemeente: string, melding: string): Promise<readonly AuditregelOverMelding[]> {
-    const db = database(gemeentecode(gemeente));
-    const cliënten = (
-      await db
-        .selectFrom('betrokkenheid')
-        .select('persoon')
-        .where('melding', '=', melding)
-        .where('rol', '=', 'cliënt')
-        .execute()
-    ).map((r) => r.persoon);
-    const rijen = await db
-      .selectFrom('audit')
-      .select(['actor', 'actortype', 'handeling', 'doel', 'tijdstip'])
-      .where('object_id', '=', melding)
-      .execute();
-    return rijen.map((r) => ({
-      handeling: r.handeling,
-      doel: r.doel,
-      door: r.actortype === 'systeem' ? 'het systeem' : cliënten.includes(r.actor) ? 'de cliënt' : 'een ander',
-      tijdstip: r.tijdstip,
-    }));
+  auditOverMelding(gemeente: string, melding: string): Promise<readonly AuditregelOverMelding[]> {
+    return auditOver(gemeente, melding, melding);
+  }
+
+  auditOverDocument(gemeente: string, melding: string, document: string): Promise<readonly AuditregelOverMelding[]> {
+    return auditOver(gemeente, melding, document);
   }
 
   async isToegewezen(gemeente: string, melding: string): Promise<boolean> {
@@ -657,4 +642,31 @@ export class BeheerTestgegevensViaDeDatabase extends BeheerTestgegevens {
         tijdstip: r.tijdstip,
       }));
   }
+}
+
+/**
+ * Elke auditregel over een object (de melding zelf, of een document erbij), met wie het deed gezien vanuit de melding:
+ * het systeem, de cliënt van de melding of een ander.
+ */
+async function auditOver(gemeente: string, melding: string, object: string): Promise<readonly AuditregelOverMelding[]> {
+  const db = database(gemeentecode(gemeente));
+  const cliënten = (
+    await db
+      .selectFrom('betrokkenheid')
+      .select('persoon')
+      .where('melding', '=', melding)
+      .where('rol', '=', 'cliënt')
+      .execute()
+  ).map((r) => r.persoon);
+  const rijen = await db
+    .selectFrom('audit')
+    .select(['actor', 'actortype', 'handeling', 'doel', 'tijdstip'])
+    .where('object_id', '=', object)
+    .execute();
+  return rijen.map((r) => ({
+    handeling: r.handeling,
+    doel: r.doel,
+    door: r.actortype === 'systeem' ? 'het systeem' : cliënten.includes(r.actor) ? 'de cliënt' : 'een ander',
+    tijdstip: r.tijdstip,
+  }));
 }

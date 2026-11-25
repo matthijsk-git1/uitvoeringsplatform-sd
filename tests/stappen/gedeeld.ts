@@ -6,12 +6,14 @@ export const laatste: {
   consulent?: string;
   melding?: string;
   /**
-   * Inzien, oppakken, een correctie verwerken of herverdelen in de werkplek, of in het portaal een melding van een inwoner
-   * bekijken.
+   * Inzien, oppakken, een correctie verwerken, herverdelen, een document toevoegen of vrijgeven in de werkplek, of in het
+   * portaal een melding van een inwoner bekijken of een document ophalen. Bij een document is `melding` het document.
    */
-  poging?: 'inzien' | 'oppakken' | 'corrigeren' | 'herverdelen' | 'portaal';
+  poging?: 'inzien' | 'oppakken' | 'corrigeren' | 'herverdelen' | 'toevoegen' | 'vrijgeven' | 'portaal' | 'document';
   /** De inwoner die zich het laatst meldde, of van wie iemand de melding probeerde te bekijken. */
   inwoner?: string;
+  /** De consulent aan wie de melding van de inwoner in dit scenario is toegewezen. */
+  toegewezenAan?: string;
 } = {};
 
 /** Het doel van de laatste raadpleging per medewerker, zoals de audittrail het vastlegt. */
@@ -22,6 +24,7 @@ export function nieuwScenario(): void {
   delete laatste.melding;
   delete laatste.poging;
   delete laatste.inwoner;
+  delete laatste.toegewezenAan;
   raadpleegdoel.clear();
 }
 

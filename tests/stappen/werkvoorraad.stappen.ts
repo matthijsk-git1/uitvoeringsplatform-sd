@@ -20,6 +20,7 @@ import {
   WijsMeldingToe,
   scenario,
 } from '../dsl/werkvoorraad.ts';
+import { documentGeweigerdInHetPortaal } from './documenten.stappen.ts';
 import { bekend, laatste, raadpleegdoel } from './gedeeld.ts';
 import { geweigerdInHetPortaal, nietsInHetPortaal } from './melden.stappen.ts';
 import { TESTBEHEER } from './serenity.ts';
@@ -35,6 +36,9 @@ const GEWEIGERD = {
   corrigeren: { handeling: 'corrigeren geweigerd', doel: 'onderzoek' },
   // R-010: herverdelen zonder geldige reden, buiten het team of zonder teamleiderschap.
   herverdelen: { handeling: 'herverdelen geweigerd', doel: 'werk verdelen' },
+  // R-018: een document dat de API niet aanneemt (op de melding), of een tweede vrijgave (op het document).
+  toevoegen: { handeling: 'toevoegen geweigerd', doel: 'onderzoek' },
+  vrijgeven: { handeling: 'vrijgeven geweigerd', doel: 'onderzoek' },
 } as const;
 
 Given('gemeente {string} en gemeente {string}', (eerste: string, tweede: string) =>
@@ -119,6 +123,7 @@ Then('wordt dat geweigerd', () =>
 
 Then('staat de geweigerde poging in de audittrail van gemeente {string}', (gemeente: string) => {
   if (laatste.poging === 'portaal') return geweigerdInHetPortaal(gemeente);
+  if (laatste.poging === 'document') return documentGeweigerdInHetPortaal(gemeente);
   const melding = bekend(laatste.melding, 'melding');
   const poging = GEWEIGERD[laatste.poging ?? 'inzien'];
   return actorCalled(TESTBEHEER).attemptsTo(

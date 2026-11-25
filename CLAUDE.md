@@ -245,7 +245,8 @@ TypeScript strict; geen `any` zonder reden in een commentaar.
   ERROR, HIGH of CRITICAL; eigen regels in `scripts/ci/semgrep/regels/`; vereist Docker en jq
 - `bash scripts/ci/images.sh`: bouwt de images van API, BFF, werkplek en portaal uit
   `infra/images/Dockerfile` (een target per image), maakt per image een SBOM (CycloneDX) en
-  scant die met Trivy; faalt op HIGH of CRITICAL (ADR-0022, CI-job `images`). Optioneel
+  scant die met Trivy; faalt op HIGH of CRITICAL (ADR-0022, CI-job `images`), behalve een uitzondering met reden
+  en einddatum in `scripts/ci/trivy/uitzonderingen-images.yaml` (aanvulling 2026-11-23). Optioneel
   `IMAGE_PREFIX`, `IMAGE_TAG` en `SBOM_MAP`; vereist Docker. De werkplek en het portaal draaien nginx met https op
   poort 8443 met de securityheaders (M3) en zetten `/auth` en `/api` door naar `BFF_URL` (in het
   portaal de BFF van het portaal)
@@ -361,3 +362,7 @@ zijn, gaan er elk kwartaal weer uit.)
   dat naar de browser gaat. Leid de time-out van een stap via de browser af van de langste wachttijd op de
   inloglimiet, niet van het aantal scenario's van nu (LES-0016; geborgd doordat `tests/stappen/serenity.ts`
   `LANGSTE_WACHT_OP_INLOGLIMIET_MS` uit de browserdriver optelt bij de time-out).
+- Een teken dat ontbreekt in de uitvoer van `ls`, bewijst niet dat het ding ontbreekt: macOS toont bij extended
+  attributes alleen de `@` en verbergt dan de `+` van een ACL, en een map krijgt daar vanzelf
+  `com.apple.provenance`. Lees een ACL apart (`ls -lde`), en toets een veiligheidscontrole op het platform waar hij
+  draait (LES-0017; geborgd in `scripts/ci/test-back-upmap.sh`).

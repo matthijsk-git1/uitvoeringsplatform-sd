@@ -198,6 +198,116 @@ scant alleen de eigen images (API, BFF, werkplek, portaal). Besluit van de eigen
 - [Q] Heeft quay.io een Keycloak-image met guava 33.7.2 of nieuwer (een `26.8.2-3` of een 26.8.3)?
   De versie staat in ADR-0004. Vanuit de sessie was quay.io dicht; daarom niet zelf opgehoogd.
 
+## Aanvulling (2026-11-23, de eigen images en een bevinding zonder fix)
+
+Stand van deze aanvulling: **besloten**, optie 2 (Matthijs, 2026-11-24; zie "Besluit" onderaan deze aanvulling).
+
+### Aanleiding
+
+- [F] Sinds 2026-11-23 faalt de job `images` op elke pull request en in de geplande run op `main` (run
+  45223525985), en daarmee ook `cluster:op` in de job `cluster`. Trivy vindt in de images van API en BFF twee
+  bevindingen met ernst HIGH in `libssl3t64` 3.5.7-1~deb13u3, uit het basisimage
+  `gcr.io/distroless/nodejs24-debian13`: CVE-2026-107494 en CVE-2026-124709, beide met de status `affected` en
+  zonder `FixedVersion` (run 45243200989).
+- [F] `scripts/ci/images.sh` faalt op elke HIGH of CRITICAL in de eigen images, met of zonder fix, en kent geen
+  uitzonderingen. Voor de images van anderen blokkeert een pull request alleen op een bevinding met een fix
+  (aanvulling 2026-11-12). Elke check op `main` is verplicht: zolang dit duurt, wordt er niets gemerged.
+- [F] Debian heeft voor trixie nog geen versie met een fix: de tracker noemt 3.5.7-1~deb13u3 (security) en
+  3.5.9-1~deb13u1 "vulnerable" (https://security-tracker.debian.org/tracker/CVE-2026-107494 en
+  .../CVE-2026-124709, gelezen 2026-11-23). Een pull request kan er dus niets aan doen.
+
+### Wat de bevindingen zijn
+
+- [F] **CVE-2026-124709**: "A QUIC server that rejects a stream opened by the peer may retain that stream's state
+  for the lifetime of the connection" (OpenSSL Security Advisory 2026-11-17,
+  https://openssl-library.org/news/secadv/20261117.txt). OpenSSL noemt de ernst Low; alleen 3.5 en nieuwer;
+  opgelost in 3.5.10.
+- [F] **CVE-2026-107494**: de QUIC-stack zet voor elk opnieuw verstuurd `NEW_CONNECTION_ID`-frame een
+  `RETIRE_CONNECTION_ID` in de rij, zonder grens; "The earlier fix for CVE-2026-84784 was not complete" (Debian
+  security tracker). Niet in het advies van 2026-11-17; de tracker noemt commits op de tak `openssl-3.5`, geen
+  uitgebrachte versie.
+- [F] Beide raken alleen de QUIC-implementatie van OpenSSL.
+
+### Wat de images ermee doen (nagegaan 2026-11-23)
+
+Op de digest waarop `infra/images/Dockerfile` pint (`sha256:9fc11f6e…`, platform `linux/amd64`), zonder Docker: de
+lagen uit de registry, gecontroleerd op hun digest, en per ELF-bestand de gedeelde bibliotheken (`DT_NEEDED`). Niets
+uitgevoerd.
+
+- [F] `/nodejs/bin/node` (v24.22.3) heeft alleen `libdl`, `libstdc++`, `libm`, `libgcc_s`, `libpthread`, `libc` en
+  de loader nodig, niet `libssl.so.3` of `libcrypto.so.3`. Geen ander programma in het image gebruikt ze; alleen
+  `libssl.so.3` zelf en de engines van OpenSSL. De kwetsbare bibliotheek wordt door API en BFF dus niet geladen.
+- [F] Node brengt een eigen, statisch gelinkte OpenSSL mee: de binary noemt `OpenSSL 3.5.9 29 Sep 2026`. Die ziet
+  Trivy niet, en volgens het advies valt 3.5.9 onder CVE-2026-124709 (opgelost in 3.5.10).
+- [F] QUIC in Node staat achter de vlag `--experimental-quic` (de vlag staat in de binary). Geen van onze apps
+  gebruikt `node:quic`, en geen start of `NODE_OPTIONS` in de repository zet die vlag.
+- [A] Daarmee is geen van beide bevindingen in onze images bereikbaar: de systeembibliotheek laadt niemand, en de
+  ingebouwde OpenSSL doet geen QUIC zolang de vlag uit staat.
+- [F] Een blinde vlek die de scan nu niet ziet: de OpenSSL in de Node-binary. Een Node-release met OpenSSL
+  3.5.10 hoort in de gewone ophoging van Node (Dependabot, `infra/images`).
+
+### Opties
+
+1. **Wachten op Debian.** Niets veranderen; zodra trixie een fix heeft en distroless opnieuw is gebouwd, maakt
+   Dependabot een pull request met de nieuwe digest. Voor: het beleid blijft zoals het is. Tegen: tot dan wordt
+   niets gemerged; hoe lang dat duurt, weet niemand [Q].
+2. **Een uitzondering per CVE voor de eigen images, met een einddatum** [P]. `images.sh` geeft Trivy
+   `--ignorefile scripts/ci/trivy/uitzonderingen-images.yaml` mee, dezelfde lijst als voor de images van anderen,
+   met dezelfde controle (`controleer-uitzonderingen-images.mjs`: reden en einddatum verplicht, faalt na de
+   einddatum). Twee regels, elk beperkt tot `pkg:deb/debian/libssl3t64`, met als reden wat hierboven is nagegaan
+   en een einddatum van hoogstens 14 dagen. Voor: merges kunnen door; de uitzondering verloopt vanzelf en komt dan
+   weer boven. Tegen: een purl zonder versie past bij elke versie van het pakket (aanvulling 2026-11-12), dus de
+   uitzondering geldt in elk image dat `libssl3t64` heeft, ook in de images van anderen. Het is ook de eerste
+   uitzondering voor een eigen image.
+3. **De eigen images behandelen als die van anderen**: een pull request blokkeert alleen op een bevinding met een
+   fix; zonder fix alleen melden. Voor: geen uitzonderingen met de hand voor iets waar een pull request niets aan
+   kan doen. Tegen: een structurele versoepeling. Zonder fix verdwijnt een bevinding in de eigen images uit beeld,
+   tenzij ook die images in het dagelijkse issue komen; dat is meer werk.
+4. **Een ander basisimage** (Node op Alpine). Gaat in tegen het besluit voor distroless hierboven, voor iets wat
+   waarschijnlijk tijdelijk is; of Alpine de fix al heeft, is niet nagegaan [Q].
+
+### Voorstel
+
+- [P] Optie 1, zolang het blokkeren niet in de weg zit. Met optie 2 als terugval, op aanwijzing van de eigenaar:
+  dan met een einddatum van hoogstens 14 dagen, en weghalen zodra de nieuwe digest van distroless binnen is.
+- [P] Hoe dan ook: bij de volgende ophoging van Node kijken of de ingebouwde OpenSSL 3.5.10 of nieuwer is.
+
+### Besluit (2026-11-24)
+
+Op 2026-11-24 had trixie nog geen fix (Debian security tracker, `source-package/openssl`), en hielden alle open pull
+requests op de job `images` stil. Besluit van de eigenaar (Matthijs, 2026-11-24): **optie 2**.
+
+- [F] `scripts/ci/images.sh` geeft Trivy bij de scan `--ignorefile scripts/ci/trivy/uitzonderingen-images.yaml`
+  mee, dezelfde lijst als de scan van de images van anderen. Reden en einddatum toetst `pnpm controle`
+  (`controleer-uitzonderingen-images.mjs`); na de einddatum telt Trivy de bevinding vanzelf weer mee, ook in
+  `cluster:op`. Geen extra aanroep van `node` in `images.sh`, zodat `cluster:op` er geen eis bij krijgt.
+- [F] Twee uitzonderingen, per CVE, alleen `pkg:deb/debian/libssl3t64`, met als reden wat hierboven is nagegaan
+  en als einddatum 2026-12-08 (14 dagen).
+- [F] **Regel voor de eigen images**: een bevinding blokkeert, ook zonder fix. Een uitzondering alleen als het
+  kwetsbare deel in het image aantoonbaar niet gebruikt wordt, per CVE, met een einddatum van hoogstens 14 dagen en
+  akkoord van de eigenaar. De kop van `uitzonderingen-images.yaml` noemt die regel.
+- [F] Gevolg: tot de einddatum staan deze twee CVE's in `libssl3t64` ook niet in het dagelijkse issue van de
+  images van anderen (postgres en Keycloak zijn ook trixie). Daar blokkeerden ze toch al niet: ze hebben geen fix.
+- [P] Weghalen zodra Dependabot een distroless-digest brengt met een `libssl3t64` met de fix; verlengen alleen met
+  akkoord.
+
+### Ook nodig voor een groene scan (2026-11-24)
+
+Op dezelfde dag kwamen er bevindingen met een fix bij. Die vallen onder de bestaande regels (ophogen als een
+nieuwer image de fix heeft; in een eigen image `apk upgrade`), dus zonder uitzondering:
+
+- [F] **werkplek en portaal** (`nginxinc/nginx-unprivileged:1.30.6-alpine3.24`): CVE-2026-86144 in `libxml2` en
+  zes CVE's in nginx 1.30.6, waarvan vier CRITICAL (o.a. use-after-free bij HTTP/2), gefixt in 1.30.7. Er is nog
+  geen image van nginx-unprivileged met 1.30.7 (het laatste is van 2026-10-19), wel de pakketten op nginx.org. In
+  `infra/images/Dockerfile`: `libxml2` in de bestaande `apk upgrade`, en nginx met de vier geïnstalleerde modules
+  vast op 1.30.8-r1 uit de repository van nginx.org, getoetst met de sleutel die het basisimage al heeft.
+- [F] **postgres 18.7**: veertien CVE's in krb5, gefixt in 1.21.3-5+deb13u2. postgres 18.7 is op 2026-11-24
+  opnieuw gebouwd: digest `sha256:c699303802144847d238196173655dbbecf7a96aeca1565f2b02eb671a1f0b6b` (opgevraagd
+  bij de registry van Docker Hub).
+- [F] **Keycloak 26.8.2-2**: vijf CVE's in `java-21-openjdk-headless`. Opgehoogd naar `26.8.2-3` (ADR-0004).
+  Daarmee is ook de [Q] hierboven over quay.io beantwoord: er is een `26.8.2-3`; of guava daarin 33.7.2 of nieuwer
+  is, zegt de volgende scan.
+
 ## Gevolgen
 
 - Positief: elk image is gescand, heeft een SBOM en is ondertekend voordat het draait; Trivy

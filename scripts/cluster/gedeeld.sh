@@ -113,6 +113,10 @@ rechten() { ls -ldn -- "$1" | awk '{ print $1, $3 }'; }
 # De map voor een back-up (dreigingsmodel verslag, I7 en VS3): maakt hem met 700 en weigert een map die
 # niet van de gebruiker is, of ruimer dan 700, of een symlink, of met een ACL (+ achter de modus). Een
 # punt achter de modus (SELinux) mag. Getest in scripts/ci/test-back-upmap.sh.
+# Een @ achter de modus (macOS: extended attributes, zoals com.apple.provenance, dat macOS zet op een map die een
+# script maakt) mag ook: een extended attribute geeft niemand rechten. Maar macOS toont bij extended attributes én een ACL alleen de @,
+# niet de + (man ls: "Otherwise, if the file or directory has extended security information"). Bij een @ leest
+# ls -lde daarom de ACL apart: elke regel na de eerste is een ACL-regel, en dan weigeren. GNU ls toont nooit een @.
 controleer_back_upmap() { # map
   local r modus eigenaar
   [ ! -L "$1" ] || fout "de map voor de back-up is een symlink: $1; kies een gewone map"
@@ -121,7 +125,12 @@ controleer_back_upmap() { # map
   modus=${r%% *}
   eigenaar=${r#* }
   [ "$eigenaar" = "$(id -u)" ] || fout "de map voor de back-up is niet van jou (uid $eigenaar): $1; kies een eigen map"
-  [[ "$modus" =~ ^d...------\.?$ ]] || fout "de map voor de back-up is ruimer dan 700 ($modus): $1; eerst chmod 700 op die map"
+  [[ "$modus" =~ ^d...------[.@]?$ ]] || fout "de map voor de back-up is ruimer dan 700 ($modus): $1; eerst chmod 700 op die map"
+  if [[ "$modus" == *@ ]]; then
+    local regels
+    regels=$(ls -lden -- "$1" | wc -l) || fout "de ACL van de map voor de back-up is niet te lezen: $1"
+    [ "$regels" -eq 1 ] || fout "de map voor de back-up heeft een ACL: $1; eerst chmod -N op die map"
+  fi
 }
 
 # De kortlevende herstelpod (ADR-0021, aanvulling 2026-11-14). Het image van deploy/api, op digest; de pod krijgt de

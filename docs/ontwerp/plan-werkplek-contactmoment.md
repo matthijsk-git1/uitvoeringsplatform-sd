@@ -130,8 +130,8 @@ meer uitgesteld.
 - **De audit van een geweigerd contactmoment.** De weigering geeft geen ID terug. Testbeheer merkt de audittrail vlak
   voor de poging en kijkt alleen naar de regels van de consulent die er daarna bij kwamen (LES-0011), en of een ervan
   het BSN noemt.
-- **Alleen via de API** (`ALLEEN_VIA_DE_API`, met reden): scenario 5, 6 en 7 (besluit 2026-11-14, hierboven). [P] De
-  tekst van de drie redenen volgt de kop van de specificatie; Matthijs keurt ze nog goed.
+- **Alleen via de API** (`ALLEEN_VIA_DE_API`, met reden): scenario 5, 6 en 7 (besluit 2026-11-14, hierboven). De
+  tekst van de drie redenen volgt de kop van de specificatie. [F] Redenen goedgekeurd door Matthijs, 2026-12-01.
 - [F] **De meldingsdatum.** Het scenario legt vast en registreert op dezelfde dag: de API leest de echte klok. Het
   toetst dus dat de meldingsdatum de dag van het contactmoment is, niet dat het een andere dag is dan die van het
   registreren. Dat onderscheid staat met vaste datums in GC-034 en de unittests (de kop van de specificatie).

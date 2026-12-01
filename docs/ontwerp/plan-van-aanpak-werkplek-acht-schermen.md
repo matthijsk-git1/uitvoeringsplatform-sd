@@ -202,9 +202,8 @@ demoscript in [`docs/demo/werkplek-en-portaal.md`](../demo/werkplek-en-portaal.m
 
 De besloten tekst hierboven blijft staan.
 
-- [F] D2 is gemerged (#292). C2 staat op `claude/peaceful-cannon-k9d4xq`: de acht scenario's van
-  `contactmoment.feature` zijn uitgevoerd, drie alleen via de API (`plan-werkplek-contactmoment.md`, "C2: de
-  scenario's").
+- [F] D2 is gemerged (#292), C2 ook (#303): de acht scenario's van `contactmoment.feature` zijn uitgevoerd, drie
+  alleen via de API (`plan-werkplek-contactmoment.md`, "C2: de scenario's").
 - [F] Van de 64 scenario's lopen er 55 ook via de browser; 9 alleen via de API, elk met een reden in
   `tests/scenarios.ts`. Er is geen scenario meer uitgesteld.
-- [P] De tekst van de drie redenen voor het contactmoment wacht op akkoord van Matthijs.
+- [F] De tekst van de drie redenen voor het contactmoment is goedgekeurd door Matthijs (2026-12-01).

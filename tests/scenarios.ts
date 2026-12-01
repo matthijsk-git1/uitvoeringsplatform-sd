@@ -101,8 +101,8 @@ const TWEEDE_VRIJGAVE_NIET_AANGEBODEN =
 
 // Het contactmoment leeft alleen in het scherm waarin het is vastgelegd: er is geen route die een contactmoment
 // teruggeeft (CM2, CM12). Besloten door Matthijs op 2026-11-14: scenario 5 tot en met 7 van contactmoment.feature
-// alleen via de API (plan-werkplek-contactmoment.md, aanvulling). [P] De redenen hieronder volgen de kop van de
-// specificatie; Matthijs keurt ze nog goed.
+// alleen via de API (plan-werkplek-contactmoment.md, aanvulling). De redenen hieronder volgen de kop van de
+// specificatie; goedgekeurd door Matthijs, 2026-12-01.
 const CONTACTMOMENT_VAN_EEN_COLLEGA =
   'het contactmoment van een collega is in de werkplek niet te vinden; dat een collega het mag registreren, toetst alleen de API-run (C2)';
 const TWEEDE_REGISTRATIE_NIET_AANGEBODEN =

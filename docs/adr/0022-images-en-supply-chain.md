@@ -337,6 +337,28 @@ nieuwer image de fix heeft; in een eigen image `apk upgrade`), dus zonder uitzon
 - [Q] De twee uitzonderingen verlopen op 2026-12-08. Heeft trixie dan nog geen fix, dan faalt `pnpm controle` op de
   verlopen uitzondering en de scan op de bevinding. Verlengen vraagt akkoord van de eigenaar.
 
+### Ook nodig voor een groene scan van de images van anderen (2026-12-01)
+
+De pull request met deze ophoging (#303) raakt `uitzonderingen-images.yaml`, dus de job `scan` van de workflow
+`images van anderen` draaide erop, en faalde op vier bevindingen met een fix (run 46641735612). De workflow `ci` was
+op dezelfde commit groen, ook `images` en `cluster`.
+
+- [F] **postgres 18.7**: CVE-2026-124851 in `libzstd1` en `zstd` 1.5.7+dfsg-1, dezelfde kwetsbaarheid als hierboven.
+  De tag `18.7` wijst inmiddels naar een nieuwere build (2026-11-26, digest `sha256:64c8b0d3…`, opgevraagd bij Docker
+  Hub), maar ook die heeft 1.5.7+dfsg-1: gescand met de gepinde Trivy. Er is geen `18.8`. Ophogen helpt dus niet.
+- [F] **Keycloak 26.8.2-3**: CVE-2026-119373, CVE-2026-119379 en CVE-2026-119586 in `sqlite-libs` 3.34.1-11.el9_8,
+  opgelost in 3.34.1-12.el9_9. 26.8.2-3 (2026-11-19) is het nieuwste image op quay.io; daarna is er alleen `nightly`.
+- [F] Dat is de situatie van de aanvulling van 2026-11-12: een fix die in geen uitgebracht image zit. Vier
+  uitzonderingen, elk per CVE, met reden en als einddatum 2026-12-31 (30 dagen). Akkoord van de eigenaar (Matthijs,
+  2026-12-01).
+- [F] Gevolg: de uitzondering voor CVE-2026-124851 noemt `pkg:deb/debian/libzstd1` zonder versie en past dus ook bij
+  de eigen images. Die hebben sinds de ophoging hierboven de versie met de fix. Tot de einddatum zou een terugval
+  naar de oude digest in de scan van de eigen images niet opvallen.
+- [F] Getoetst op 2026-12-01 met de gepinde Trivy op de vier images van anderen en de beoordeling van
+  `images-van-anderen.mjs` zoals op een pull request: geen bevinding met een fix meer; wat overblijft, heeft geen fix
+  en blokkeert niet.
+- [P] Weghalen zodra Dependabot een image van postgres of Keycloak met de fix brengt.
+
 ## Gevolgen
 
 - Positief: elk image is gescand, heeft een SBOM en is ondertekend voordat het draait; Trivy

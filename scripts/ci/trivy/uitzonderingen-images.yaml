@@ -66,6 +66,31 @@ vulnerabilities:
       na te gaan (quay.io dicht vanuit de sessie). HIGH. Akkoord eigenaar 2026-11-12 voor een fix
       die in geen uitgebracht image zit (#191).
     expired_at: 2026-12-12
+  # quay.io/keycloak/keycloak:26.8.2-3
+  - id: CVE-2026-119373
+    purls:
+      - pkg:rpm/redhat/sqlite-libs
+    statement: >-
+      sqlite-libs 3.34.1-11.el9_8 in Keycloak 26.8.2-3, de nieuwste release (quay.io, 2026-11-19). Opgelost in
+      3.34.1-12.el9_9, maar in geen uitgebracht Keycloak-image. HIGH. Akkoord eigenaar 2026-12-01 voor een fix
+      die in geen uitgebracht image zit (#303).
+    expired_at: 2026-12-31
+  - id: CVE-2026-119379
+    purls:
+      - pkg:rpm/redhat/sqlite-libs
+    statement: >-
+      sqlite-libs 3.34.1-11.el9_8 in Keycloak 26.8.2-3, de nieuwste release (quay.io, 2026-11-19). Opgelost in
+      3.34.1-12.el9_9, maar in geen uitgebracht Keycloak-image. HIGH. Akkoord eigenaar 2026-12-01 voor een fix
+      die in geen uitgebracht image zit (#303).
+    expired_at: 2026-12-31
+  - id: CVE-2026-119586
+    purls:
+      - pkg:rpm/redhat/sqlite-libs
+    statement: >-
+      sqlite-libs 3.34.1-11.el9_8 in Keycloak 26.8.2-3, de nieuwste release (quay.io, 2026-11-19). Opgelost in
+      3.34.1-12.el9_9, maar in geen uitgebracht Keycloak-image. HIGH. Akkoord eigenaar 2026-12-01 voor een fix
+      die in geen uitgebracht image zit (#303).
+    expired_at: 2026-12-31
   # postgres:18.7
   - id: CVE-2025-61726
     purls:
@@ -302,3 +327,13 @@ vulnerabilities:
       geen uitgebracht postgres-image. HIGH. Akkoord eigenaar 2026-11-12 voor een fix die in geen
       uitgebracht image zit (#191).
     expired_at: 2026-12-12
+  - id: CVE-2026-124851
+    purls:
+      - pkg:deb/debian/libzstd1
+      - pkg:deb/debian/zstd
+    statement: >-
+      libzstd1 en zstd 1.5.7+dfsg-1 in postgres:18.7. Debian heeft de fix (1.5.7+dfsg-1+deb13u1, DSA-6657-1), maar
+      ook de nieuwste build van postgres 18.7 (2026-11-26, digest 64c8b0d3...) heeft hem niet. HIGH. De purl past
+      ook bij de eigen images; die hebben sinds 2026-12-01 de versie met de fix (ADR-0022). Akkoord eigenaar
+      2026-12-01 voor een fix die in geen uitgebracht image zit (#303).
+    expired_at: 2026-12-31

@@ -359,6 +359,17 @@ op dezelfde commit groen, ook `images` en `cluster`.
   en blokkeert niet.
 - [P] Weghalen zodra Dependabot een image van postgres of Keycloak met de fix brengt.
 
+### OpenSSL in werkplek en portaal (2026-12-01, later op de dag)
+
+- [F] Vanaf de run op `main` van 14:05 UTC (run 46663498128) faalt de job `images` opnieuw, en daarmee `cluster`:
+  CVE-2026-124709 (HIGH) in `libcrypto3` en `libssl3` 3.5.9-r0 in de images van werkplek en portaal, met als fix
+  3.5.9-r2. De run van 13:12 UTC was nog groen. [A] Trivy kent een kwetsbaarheid in een Alpine-pakket pas als Alpine
+  een versie met de fix heeft; die is er sinds die middag.
+- [F] Bestaande regel voor een eigen image (`apk upgrade`), dus zonder uitzondering: `libcrypto3` en `libssl3` staan
+  nu in de `apk upgrade` van beide images in `infra/images/Dockerfile`.
+- [F] Dit is dezelfde kwetsbaarheid als een van de twee uitzonderingen voor `libssl3t64`. Die uitzondering blijft
+  nodig: ze geldt voor de images van API en BFF op Debian, en Debian heeft de fix nog niet.
+
 ## Gevolgen
 
 - Positief: elk image is gescand, heeft een SBOM en is ondertekend voordat het draait; Trivy

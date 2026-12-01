@@ -105,3 +105,49 @@ De besloten tekst hierboven blijft staan.
   2026-11-14): de twijfelregel blijft weg. De [Q] over de regel zelf staat in `regels.md` (R-019).
 - Besloten (Matthijs, 2026-11-14): de concept-specificatie `contactmoment.feature` is goedgekeurd, met scenario 5
   tot en met 7 alleen via de API. Matthijs verplaatst haar naar `tests/specificaties/`; daarna C2.
+
+## C2: de scenario's (2026-12-01)
+
+Op `claude/peaceful-cannon-k9d4xq`. De acht scenario's staan bij de uitgevoerde in `tests/scenarios.ts`; er is niets
+meer uitgesteld.
+
+- **De DSL** (`tests/dsl/contactmoment.ts`): vastleggen (anoniem, bij een inwoner uit de specificatie, of bij "een
+  onbekende") en registreren als melding. De DSL en de stappen kennen geen BSN (CM5). Alleen de drivers kennen het
+  (`tests/drivers/bsn.ts`): het BSN van een testinwoner uit de realm-export, en voor de onbekende een nummer dat geen
+  gemeente kan kennen. Dat staat niet in de gesimuleerde BRP en haalt de elfproef niet; het is het nummer van de
+  toegankelijkheidscheck.
+- **De werkplek** (`tests/drivers/browser/werkplek/contactmoment.ts`): het formulier, de kaart Vastgelegd en de knop
+  Registreren als melding, in hetzelfde scherm. Het ID van het contactmoment en het tijdstip staan niet op het scherm
+  (CM12); de driver leest ze uit het antwoord van de API, zoals bij het verstrekken van het verslag. Wat de consulent
+  ziet, leest hij van het scherm: het kanaal, het onderwerp, of het aan een inwoner hangt, het nummer van de melding
+  en de meldingsdatum. "Zonder te noemen wie" is in de browser: het BSN staat na het antwoord nergens op het scherm en
+  niet meer in het veld (CM10).
+- **De teamleider** (scenario 8) loopt ook via de browser: het scherm is er niet voor die rol, en dat is de weigering.
+  [F] De browserrun toetst daar alleen de werkplek; de weigering van de API toetst de API-run.
+- **Testbeheer** leest in de database van de gemeente na wat de consulent terugkrijgt: aan wie het contactmoment hangt
+  (aan niemand, of aan de inwoner uit het scenario), welke melding erbij hoort, wie haar cliënt is en haar
+  meldingsdatum.
+- **De audit van een geweigerd contactmoment.** De weigering geeft geen ID terug. Testbeheer merkt de audittrail vlak
+  voor de poging en kijkt alleen naar de regels van de consulent die er daarna bij kwamen (LES-0011), en of een ervan
+  het BSN noemt.
+- **Alleen via de API** (`ALLEEN_VIA_DE_API`, met reden): scenario 5, 6 en 7 (besluit 2026-11-14, hierboven). [P] De
+  tekst van de drie redenen volgt de kop van de specificatie; Matthijs keurt ze nog goed.
+- [F] **De meldingsdatum.** Het scenario legt vast en registreert op dezelfde dag: de API leest de echte klok. Het
+  toetst dus dat de meldingsdatum de dag van het contactmoment is, niet dat het een andere dag is dan die van het
+  registreren. Dat onderscheid staat met vaste datums in GC-034 en de unittests (de kop van de specificatie).
+- [F] **Groen** (2026-12-01, `pnpm controle:omgeving`, commit `f598ac0`): 64 scenario's via de API en 55 via de browser.
+- [F] **De rode runs** (2026-12-01; tijdelijke fouten, daarna teruggedraaid). Elk scenario is minstens één keer rood
+  geweest, om de bedoelde reden; de andere zes specificaties bleven steeds groen.
+  - Via de API, drie sets fouten in de API. Set 1: een auditregel bij een anoniem contactmoment, de persoon in het
+    antwoord, en het BSN in de auditregel van de weigering. Rood: scenario 1, 2 en 3. Set 2: een onbekend BSN wordt
+    anoniem vastgelegd, registreren schrijft een andere handeling, en een geweigerde registratie schrijft geen
+    auditregel. Rood: scenario 3 tot en met 7. Set 3: de teamleider mag vastleggen. Rood: scenario 8.
+  - Via de browser, in één run van `pnpm controle:omgeving`, met de fouten van set 1 en set 3, de andere handeling
+    bij registreren, en twee fouten in de werkplek: het BSN blijft na het antwoord in het veld, en het scherm is er
+    voor elke rol. Rood via de browser: alle vijf (scenario 1, 2, 3, 4 en 8). Rood via de API in die run: scenario 1
+    tot en met 5 en 8.
+- [A] De API noemt bij een 422 de reden alleen als zin. De API-driver telt alleen de zin over een persoon die de
+  gemeente niet kent als weigering en faalt op elke andere 422; een onbekend kanaal telt zo niet als weigering. Een
+  vaste reden als veld, zoals bij het verslag, maakt dat overbodig.
+- [Q] `contactmoment.integratie.test.ts` gebruikt als onbekend BSN een nummer dat de elfproef wel haalt (het eindigt
+  op 990). De aanname bij [Q] V11 is dat de synthetische nummers de elfproef niet halen. Niet aangepast in C2.

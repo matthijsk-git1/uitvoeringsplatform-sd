@@ -308,6 +308,57 @@ nieuwer image de fix heeft; in een eigen image `apk upgrade`), dus zonder uitzon
   Daarmee is ook de [Q] hierboven over quay.io beantwoord: er is een `26.8.2-3`; of guava daarin 33.7.2 of nieuwer
   is, zegt de volgende scan.
 
+## Aanvulling (2026-12-01, libzstd1 in het basisimage van API en BFF)
+
+- [F] Sinds de geplande run van 2026-11-30 (run 46479743347) faalt de job `images`, en daarmee `cluster:op` in de job
+  `cluster`, ook op de open pull requests van Dependabot: CVE-2026-124851 (HIGH) in `libzstd1` 1.5.7+dfsg-1, uit het
+  basisimage `gcr.io/distroless/nodejs24-debian13` op de digest `sha256:9fc11f6e…`. De scan stopt bij het eerste image
+  (API); de BFF heeft hetzelfde basisimage.
+- [F] Debian heeft de fix: trixie (security) 1.5.7+dfsg-1+deb13u1, DSA-6657-1
+  (https://security-tracker.debian.org/tracker/CVE-2026-124851, gelezen 2026-12-01).
+- [F] De tag `nonroot` wijst bij de registry naar een nieuwere digest:
+  `sha256:675c532423b908f9e56f9d60a4e62309b63cd2a3175acb90a46b96f7ee68e121` (opgevraagd 2026-12-01). Nagegaan zoals op
+  2026-11-23, zonder Docker: de lagen uit de registry, elk gecontroleerd op zijn digest, niets uitgevoerd. Vier
+  pakketten zijn nieuwer: `libzstd1` 1.5.7+dfsg-1+deb13u1, `libc6` 2.41-12+deb13u5, `base-files` 13.8+deb13u8 en
+  `libssl3t64` 3.5.9-1~deb13u1. De andere tien zijn gelijk. Node is nog v24.22.3, met OpenSSL 3.5.9 in de binary.
+- [F] Dit valt onder de bestaande regel (ophogen als een nieuwer image de fix heeft), dus zonder uitzondering:
+  `infra/images/Dockerfile` pint API en BFF op de nieuwe digest. Er was geen pull request van Dependabot met deze
+  digest. [A] Door het weekschema met een wachttijd van zeven dagen (ADR-0009).
+- [F] De twee uitzonderingen voor `libssl3t64` blijven nodig: ook 3.5.9-1~deb13u1 heeft CVE-2026-107494 en
+  CVE-2026-124709, zonder fix (Debian security tracker: "postponed", gelezen 2026-12-01). Wat op 2026-11-23 is
+  nagegaan, geldt op de nieuwe digest ook: `/nodejs/bin/node` heeft `libssl.so.3` en `libcrypto.so.3` niet nodig
+  (`DT_NEEDED`); alleen `libssl.so.3` zelf en de engines van OpenSSL gebruiken `libcrypto.so.3`. De reden in
+  `uitzonderingen-images.yaml` noemt nu ook de nieuwe versie; purl en einddatum zijn niet veranderd.
+- [F] Getoetst op 2026-12-01 met de gepinde Trivy (0.76.2), met de vlaggen en de uitzonderingenlijst van `images.sh`:
+  de vier images op de nieuwe digest zonder bevinding; het image van de API op de oude digest faalt op
+  CVE-2026-124851; de nieuwe digest zonder de lijst geeft alleen de twee bevindingen in `libssl3t64`. Dat was in de
+  cloudsessie, met een wegwerpkopie van de Dockerfile die alleen het certificaat van de sessieproxy toevoegt:
+  `images.sh` zelf kan daar niet bouwen. De job `images` in CI is de echte toets.
+- [Q] De twee uitzonderingen verlopen op 2026-12-08. Heeft trixie dan nog geen fix, dan faalt `pnpm controle` op de
+  verlopen uitzondering en de scan op de bevinding. Verlengen vraagt akkoord van de eigenaar.
+
+### Ook nodig voor een groene scan van de images van anderen (2026-12-01)
+
+De pull request met deze ophoging (#303) raakt `uitzonderingen-images.yaml`, dus de job `scan` van de workflow
+`images van anderen` draaide erop, en faalde op vier bevindingen met een fix (run 46641735612). De workflow `ci` was
+op dezelfde commit groen, ook `images` en `cluster`.
+
+- [F] **postgres 18.7**: CVE-2026-124851 in `libzstd1` en `zstd` 1.5.7+dfsg-1, dezelfde kwetsbaarheid als hierboven.
+  De tag `18.7` wijst inmiddels naar een nieuwere build (2026-11-26, digest `sha256:64c8b0d3…`, opgevraagd bij Docker
+  Hub), maar ook die heeft 1.5.7+dfsg-1: gescand met de gepinde Trivy. Er is geen `18.8`. Ophogen helpt dus niet.
+- [F] **Keycloak 26.8.2-3**: CVE-2026-119373, CVE-2026-119379 en CVE-2026-119586 in `sqlite-libs` 3.34.1-11.el9_8,
+  opgelost in 3.34.1-12.el9_9. 26.8.2-3 (2026-11-19) is het nieuwste image op quay.io; daarna is er alleen `nightly`.
+- [F] Dat is de situatie van de aanvulling van 2026-11-12: een fix die in geen uitgebracht image zit. Vier
+  uitzonderingen, elk per CVE, met reden en als einddatum 2026-12-31 (30 dagen). Akkoord van de eigenaar (Matthijs,
+  2026-12-01).
+- [F] Gevolg: de uitzondering voor CVE-2026-124851 noemt `pkg:deb/debian/libzstd1` zonder versie en past dus ook bij
+  de eigen images. Die hebben sinds de ophoging hierboven de versie met de fix. Tot de einddatum zou een terugval
+  naar de oude digest in de scan van de eigen images niet opvallen.
+- [F] Getoetst op 2026-12-01 met de gepinde Trivy op de vier images van anderen en de beoordeling van
+  `images-van-anderen.mjs` zoals op een pull request: geen bevinding met een fix meer; wat overblijft, heeft geen fix
+  en blokkeert niet.
+- [P] Weghalen zodra Dependabot een image van postgres of Keycloak met de fix brengt.
+
 ## Gevolgen
 
 - Positief: elk image is gescand, heeft een SBOM en is ondertekend voordat het draait; Trivy

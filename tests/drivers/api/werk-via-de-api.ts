@@ -2,6 +2,7 @@ import {
   type DocumentBijDeMelding,
   type Documentsoort,
   type Herkomst,
+  type NieuwContactmoment,
   type NieuwDocument,
   type Taak,
   type UitkomstToevoegen,
@@ -10,6 +11,8 @@ import {
   type UitkomstHerverdelen,
   type UitkomstInzien,
   type UitkomstOppakken,
+  type UitkomstRegistreren,
+  type UitkomstVastleggen,
   type UitkomstVerstrekken,
   WerkMetHetPlatform,
   type Werkvoorraadregel,
@@ -24,6 +27,7 @@ import {
   omgeving,
   uniekId,
 } from '../context.ts';
+import { bsnBij } from '../bsn.ts';
 import { gebruikerId, token } from './aanmelden.ts';
 
 // API-driver (ADR-0016): alle HTTP-details staan hier, niet in de DSL.
@@ -245,7 +249,76 @@ export class WerkMetHetPlatformViaDeApi extends WerkMetHetPlatform {
     if (antwoord.status === 404 || antwoord.status === 409) return 'geweigerd';
     throw new Error(`POST /meldingen/:id/documenten/:doc/vrijgeven: onverwacht ${antwoord.status}`);
   }
+
+  // Het contactmoment (R-019, ADR-0032). Het BSN gaat alleen in de body; geen fout hier noemt het (CM5). De ID's van
+  // het contactmoment en van de melding legt de driver vast, zodat de auditvragen ze vinden.
+
+  async legContactmomentVast(contactmoment: NieuwContactmoment): Promise<UitkomstVastleggen> {
+    const bsn = bsnBij(contactmoment.bij);
+    const antwoord = await this.#vraag('/contactmomenten', 'POST', {
+      kanaal: contactmoment.kanaal,
+      onderwerp: contactmoment.onderwerp,
+      ...(bsn === undefined ? {} : { bsn }),
+    });
+    if (antwoord.status === 201) {
+      const lichaam = (await antwoord.json()) as Record<string, unknown>;
+      const { id, kanaal, onderwerp, tijdstip, aanPersoon } = lichaam;
+      if (
+        typeof id !== 'string' ||
+        typeof kanaal !== 'string' ||
+        typeof onderwerp !== 'string' ||
+        typeof tijdstip !== 'string' ||
+        typeof aanPersoon !== 'boolean'
+      ) {
+        throw new Error('POST /contactmomenten: 201, maar het antwoord heeft niet de velden van een contactmoment');
+      }
+      legIdVast(id);
+      return {
+        contactmoment: id,
+        kanaal,
+        onderwerp,
+        tijdstip,
+        aanEenInwoner: aanPersoon,
+        // Wie de inwoner is, staat in geen veld: alleen de bekende velden, en nergens het BSN (CM1, CM5).
+        noemtWie:
+          Object.keys(lichaam).some((veld) => !VELDEN_VAN_EEN_CONTACTMOMENT.includes(veld)) ||
+          (bsn !== undefined && JSON.stringify(lichaam).includes(bsn)),
+      };
+    }
+    // 403: geen consulent (CM3).
+    if (antwoord.status === 403) return 'geweigerd';
+    // 422: de gemeente kent de persoon niet (R-019). [A] De API noemt de reden alleen als zin, zoals bij een document;
+    // een andere 422 (een onbekend kanaal of onderwerp) is een fout van de test, geen weigering die de DSL kent. De
+    // zin komt niet in de fout hieronder.
+    if (antwoord.status === 422) {
+      const { message } = (await antwoord.json()) as { message?: unknown };
+      if (message === PERSOON_NIET_BEKEND) return 'geweigerd';
+      throw new Error('POST /contactmomenten: onverwacht 422, niet om een persoon die de gemeente niet kent');
+    }
+    throw new Error(`POST /contactmomenten: onverwacht ${antwoord.status}`);
+  }
+
+  async registreerAlsMelding(contactmoment: string): Promise<UitkomstRegistreren> {
+    const antwoord = await this.#vraag(`/contactmomenten/${encodeURIComponent(contactmoment)}/melding`, 'POST');
+    if (antwoord.status === 201) {
+      const { melding, meldingsdatum } = (await antwoord.json()) as { melding?: unknown; meldingsdatum?: unknown };
+      if (typeof melding !== 'string' || typeof meldingsdatum !== 'string') {
+        throw new Error('POST /contactmomenten/:id/melding: 201, maar zonder melding en meldingsdatum');
+      }
+      legIdVast(melding);
+      return { melding, meldingsdatum };
+    }
+    // 404: onbekend in deze gemeente; 409: al een melding (GC-034, CM7); 422: anoniem (GC-033, GC-035).
+    if ([404, 409, 422].includes(antwoord.status)) return 'geweigerd';
+    throw new Error(`POST /contactmomenten/:id/melding: onverwacht ${antwoord.status}`);
+  }
 }
+
+/** Wat de API over een vastgelegd contactmoment teruggeeft (`Vastgelegd` in application/contactmoment.ts). */
+const VELDEN_VAN_EEN_CONTACTMOMENT = ['soort', 'id', 'kanaal', 'onderwerp', 'tijdstip', 'aanPersoon'];
+
+/** De zin van de API bij een BSN dat de gemeente niet kent (`ContactmomentVastleggen`). */
+const PERSOON_NIET_BEKEND = 'Ongeldige invoer: de gemeente kent deze persoon niet; leg het contactmoment anoniem vast';
 
 const LETTERS = ['a', 'b', 'c', 'd', 'e', 'f', 'g'];
 

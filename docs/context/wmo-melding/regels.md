@@ -188,7 +188,8 @@ Code verwijst naar het regel-ID.
   - [Q] De officiële test-BSN's als bron (V11); tot dan synthetische nummers die de elfproef niet
     halen [A]. [F] De bron staat sinds 2026-12-01 in het register (B-030): de testset van de proefomgeving
     BRP-V van RvIG, met gefingeerde personen. [P] Matthijs (2026-12-01): de test-BSN's en testgegevens daar
-    vandaan halen. Dat raakt ADR-0025, de realms, de gesimuleerde BRP en de tests, en vraagt eerst een plan.
+    vandaan halen. Dat raakt ADR-0025, de realms, de gesimuleerde BRP en de tests. Het plan staat als voorstel
+    in `docs/ontwerp/plan-testgegevens-brp-v.md`.
 - Golden cases: GC-019, GC-020, GC-021 en GC-022
 - Code: `apps/api/src/personen/domain/koppelen.ts`; de use case
   `apps/api/src/wmo-melding/application/persoon-koppelen.ts`; de personen zelf via de poort

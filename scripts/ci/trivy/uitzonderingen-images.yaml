@@ -33,7 +33,8 @@ vulnerabilities:
       Alleen de QUIC-stack van OpenSSL. Node laadt libssl.so.3 niet (DT_NEEDED nagegaan op de gepinde digest),
       geen ander programma in het image doet dat, en QUIC in Node staat achter --experimental-quic, die nergens
       aan staat. Weghalen zodra Dependabot een distroless-digest met de fix brengt. Akkoord eigenaar 2026-11-24
-      (#293).
+      (#293). Stand 2026-12-01: de digest 675c5324... heeft 3.5.9-1~deb13u1, ook zonder fix (Debian: postponed);
+      DT_NEEDED op die digest opnieuw nagegaan, zelfde uitkomst. Reden, purl en einddatum zijn niet veranderd.
     expired_at: 2026-12-08
   - id: CVE-2026-124709
     purls:
@@ -43,6 +44,8 @@ vulnerabilities:
       Alleen een QUIC-server van OpenSSL (advies 2026-11-17, Low). Node laadt libssl.so.3 niet, en QUIC in
       Node staat achter --experimental-quic, die nergens aan staat. De OpenSSL in de Node-binary (3.5.9) valt
       er ook onder; die gaat mee met de volgende ophoging van Node (3.5.10). Akkoord eigenaar 2026-11-24 (#293).
+      Stand 2026-12-01: de digest 675c5324... heeft 3.5.9-1~deb13u1, ook zonder fix (Debian: postponed), en nog
+      Node 24.22.3 met OpenSSL 3.5.9. Reden, purl en einddatum zijn niet veranderd.
     expired_at: 2026-12-08
   # chrislusf/seaweedfs:4.52
   - id: CVE-2026-78661

@@ -308,6 +308,35 @@ nieuwer image de fix heeft; in een eigen image `apk upgrade`), dus zonder uitzon
   Daarmee is ook de [Q] hierboven over quay.io beantwoord: er is een `26.8.2-3`; of guava daarin 33.7.2 of nieuwer
   is, zegt de volgende scan.
 
+## Aanvulling (2026-12-01, libzstd1 in het basisimage van API en BFF)
+
+- [F] Sinds de geplande run van 2026-11-30 (run 46479743347) faalt de job `images`, en daarmee `cluster:op` in de job
+  `cluster`, ook op de open pull requests van Dependabot: CVE-2026-124851 (HIGH) in `libzstd1` 1.5.7+dfsg-1, uit het
+  basisimage `gcr.io/distroless/nodejs24-debian13` op de digest `sha256:9fc11f6e…`. De scan stopt bij het eerste image
+  (API); de BFF heeft hetzelfde basisimage.
+- [F] Debian heeft de fix: trixie (security) 1.5.7+dfsg-1+deb13u1, DSA-6657-1
+  (https://security-tracker.debian.org/tracker/CVE-2026-124851, gelezen 2026-12-01).
+- [F] De tag `nonroot` wijst bij de registry naar een nieuwere digest:
+  `sha256:675c532423b908f9e56f9d60a4e62309b63cd2a3175acb90a46b96f7ee68e121` (opgevraagd 2026-12-01). Nagegaan zoals op
+  2026-11-23, zonder Docker: de lagen uit de registry, elk gecontroleerd op zijn digest, niets uitgevoerd. Vier
+  pakketten zijn nieuwer: `libzstd1` 1.5.7+dfsg-1+deb13u1, `libc6` 2.41-12+deb13u5, `base-files` 13.8+deb13u8 en
+  `libssl3t64` 3.5.9-1~deb13u1. De andere tien zijn gelijk. Node is nog v24.22.3, met OpenSSL 3.5.9 in de binary.
+- [F] Dit valt onder de bestaande regel (ophogen als een nieuwer image de fix heeft), dus zonder uitzondering:
+  `infra/images/Dockerfile` pint API en BFF op de nieuwe digest. Er was geen pull request van Dependabot met deze
+  digest. [A] Door het weekschema met een wachttijd van zeven dagen (ADR-0009).
+- [F] De twee uitzonderingen voor `libssl3t64` blijven nodig: ook 3.5.9-1~deb13u1 heeft CVE-2026-107494 en
+  CVE-2026-124709, zonder fix (Debian security tracker: "postponed", gelezen 2026-12-01). Wat op 2026-11-23 is
+  nagegaan, geldt op de nieuwe digest ook: `/nodejs/bin/node` heeft `libssl.so.3` en `libcrypto.so.3` niet nodig
+  (`DT_NEEDED`); alleen `libssl.so.3` zelf en de engines van OpenSSL gebruiken `libcrypto.so.3`. De reden in
+  `uitzonderingen-images.yaml` noemt nu ook de nieuwe versie; purl en einddatum zijn niet veranderd.
+- [F] Getoetst op 2026-12-01 met de gepinde Trivy (0.76.2), met de vlaggen en de uitzonderingenlijst van `images.sh`:
+  de vier images op de nieuwe digest zonder bevinding; het image van de API op de oude digest faalt op
+  CVE-2026-124851; de nieuwe digest zonder de lijst geeft alleen de twee bevindingen in `libssl3t64`. Dat was in de
+  cloudsessie, met een wegwerpkopie van de Dockerfile die alleen het certificaat van de sessieproxy toevoegt:
+  `images.sh` zelf kan daar niet bouwen. De job `images` in CI is de echte toets.
+- [Q] De twee uitzonderingen verlopen op 2026-12-08. Heeft trixie dan nog geen fix, dan faalt `pnpm controle` op de
+  verlopen uitzondering en de scan op de bevinding. Verlengen vraagt akkoord van de eigenaar.
+
 ## Gevolgen
 
 - Positief: elk image is gescand, heeft een SBOM en is ondertekend voordat het draait; Trivy

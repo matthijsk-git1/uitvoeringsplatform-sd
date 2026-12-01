@@ -39,6 +39,8 @@ const GEWEIGERD = {
   // R-018: een document dat de API niet aanneemt (op de melding), of een tweede vrijgave (op het document).
   toevoegen: { handeling: 'toevoegen geweigerd', doel: 'onderzoek' },
   vrijgeven: { handeling: 'vrijgeven geweigerd', doel: 'onderzoek' },
+  // R-019: een contactmoment dat al een melding is, of een anoniem contactmoment (op het contactmoment).
+  registreren: { handeling: 'registreren als melding geweigerd', doel: 'melding ontvangen' },
 } as const;
 
 Given('gemeente {string} en gemeente {string}', (eerste: string, tweede: string) =>

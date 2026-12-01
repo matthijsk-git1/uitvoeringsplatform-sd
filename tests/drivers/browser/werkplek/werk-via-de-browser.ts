@@ -1,19 +1,23 @@
 import type { BrowserContext, Page } from 'playwright';
 import {
   type DocumentBijDeMelding,
+  type NieuwContactmoment,
   type NieuwDocument,
   type Taak,
   type UitkomstAfhandelen,
   type UitkomstHerverdelen,
   type UitkomstInzien,
   type UitkomstOppakken,
+  type UitkomstRegistreren,
   type UitkomstToevoegen,
+  type UitkomstVastleggen,
   type UitkomstVerstrekken,
   type UitkomstVrijgeven,
   WerkMetHetPlatform,
   type Werkvoorraadregel,
 } from '../../../dsl/poorten.ts';
 import { logIn, nieuweContext } from './browser.ts';
+import * as contactmomentscherm from './contactmoment.ts';
 import * as documentenscherm from './documenten.ts';
 import * as herverdelenscherm from './herverdelen.ts';
 import * as meldingscherm from './melding.ts';
@@ -103,5 +107,13 @@ export class WerkMetHetPlatformViaDeBrowser extends WerkMetHetPlatform {
 
   geefDocumentVrij(melding: string, document: string): Promise<UitkomstVrijgeven> {
     return documentenscherm.geefDocumentVrij(this.#ingelogd, melding, document);
+  }
+
+  legContactmomentVast(contactmoment: NieuwContactmoment): Promise<UitkomstVastleggen> {
+    return contactmomentscherm.legContactmomentVast(this.#ingelogd, contactmoment);
+  }
+
+  registreerAlsMelding(contactmoment: string): Promise<UitkomstRegistreren> {
+    return contactmomentscherm.registreerAlsMelding(this.#ingelogd, contactmoment);
   }
 }

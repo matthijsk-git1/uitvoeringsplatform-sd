@@ -13,6 +13,7 @@ import {
 import { GebruikHetPortaalViaDeApi } from '../drivers/api/portaal-via-de-api.ts';
 import { GebruikHetPortaalViaDeBrowser } from '../drivers/browser/portaal-via-de-browser.ts';
 import { nieuwScenario as nieuwDriverScenario } from '../drivers/context.ts';
+import { nieuwScenario as nieuwContactmomentScenario } from '../dsl/contactmoment.ts';
 import { nieuwScenario as nieuwDocumentenScenario } from '../dsl/documenten.ts';
 import { nieuwScenario as nieuwPortaalScenario } from '../dsl/portaal.ts';
 import { nieuwScenario as nieuwVerslagScenario } from '../dsl/verslag.ts';
@@ -49,6 +50,7 @@ Before(() => {
   nieuwPortaalScenario();
   nieuwVerslagScenario();
   nieuwDocumentenScenario();
+  nieuwContactmomentScenario();
   nieuwStappenScenario();
 });
 

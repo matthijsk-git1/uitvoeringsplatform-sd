@@ -84,6 +84,39 @@ export interface DocumentBijDeMelding {
 
 export type UitkomstVrijgeven = 'vrijgegeven' | 'geweigerd';
 
+// Het contactmoment (R-019; ADR-0032).
+export type Contactkanaal = 'telefoon' | 'balie' | 'e-mail';
+
+/**
+ * Bij wie het contactmoment hoort: bij niemand (anoniem), bij een inwoner uit de specificatie, of bij iemand die de
+ * gemeente niet kent. Het BSN kent alleen de driver.
+ */
+export type ContactmomentBij = 'niemand' | 'een onbekende' | { readonly inwoner: string };
+
+export interface NieuwContactmoment {
+  readonly kanaal: Contactkanaal;
+  /** Het enige onderwerp dat een contactmoment kan hebben (R-VB2). */
+  readonly onderwerp: 'algemene voorziening';
+  readonly bij: ContactmomentBij;
+}
+
+/** Vastleggen (R-019): gelukt met wat de consulent terugkrijgt, of geweigerd. */
+export type UitkomstVastleggen =
+  | {
+      readonly contactmoment: string;
+      readonly kanaal: string;
+      readonly onderwerp: string;
+      /** ISO-tijdstip van het contactmoment. */
+      readonly tijdstip: string;
+      readonly aanEenInwoner: boolean;
+      /** Of wat de consulent terugkrijgt, zegt wie de inwoner is; dat hoort nooit (CM1, CM5). */
+      readonly noemtWie: boolean;
+    }
+  | 'geweigerd';
+
+/** Registreren als melding (GC-034): gelukt met de melding en haar meldingsdatum (JJJJ-MM-DD), of geweigerd. */
+export type UitkomstRegistreren = { readonly melding: string; readonly meldingsdatum: string } | 'geweigerd';
+
 /** Wat een consulent of teamleider op het platform doet, via de API of via de werkplek. */
 export abstract class WerkMetHetPlatform extends Ability {
   abstract werkvoorraad(peildatum: string | undefined): Promise<readonly Werkvoorraadregel[]>;
@@ -113,6 +146,10 @@ export abstract class WerkMetHetPlatform extends Ability {
   abstract documentenBij(melding: string): Promise<readonly DocumentBijDeMelding[] | 'geweigerd'>;
   /** Eén keer, en niet terug te draaien (R-018). */
   abstract geefDocumentVrij(melding: string, document: string): Promise<UitkomstVrijgeven>;
+  /** Een vraag die geen melding is, anoniem of bij een inwoner die de gemeente kent (R-019). */
+  abstract legContactmomentVast(contactmoment: NieuwContactmoment): Promise<UitkomstVastleggen>;
+  /** Het contactmoment was al een melding (GC-034); één keer, en niet bij een anoniem contactmoment. */
+  abstract registreerAlsMelding(contactmoment: string): Promise<UitkomstRegistreren>;
 }
 
 /** Wat de ontvangstbevestiging noemt (R-008); datums als JJJJ-MM-DD. */
@@ -163,6 +200,15 @@ export interface AuditregelOverMelding {
   readonly doel: string;
   readonly door: Door;
   readonly tijdstip: Date;
+}
+
+/** Een auditregel die er na een merkteken bij kwam (zie `merkAudittrail`). */
+export interface NieuweAuditregel {
+  readonly handeling: string;
+  readonly doel: string;
+  readonly tijdstip: Date;
+  /** Of de regel het BSN noemt dat de gemeente niet kent; dat hoort nooit (CM5). */
+  readonly noemtHetOnbekendeBsn: boolean;
 }
 
 export type Verdeling = 'wijk' | 'caseload';
@@ -221,6 +267,32 @@ export abstract class BeheerTestgegevens extends Ability {
    * synthetische collega krijgt er één meer, wat eerdere runs ook achterlieten.
    */
   abstract heeftDeMinsteInHetPortaalteam(consulent: string): Promise<void>;
+  /**
+   * Of het contactmoment in de database van de gemeente aan deze inwoner hangt; met `null`: of het aan niemand hangt
+   * (R-019).
+   */
+  abstract hangtContactmomentAan(gemeente: string, contactmoment: string, inwoner: string | null): Promise<boolean>;
+  /** De meldingen die bij het contactmoment zijn geregistreerd; hoogstens één (GC-034). */
+  abstract meldingenBijContactmoment(gemeente: string, contactmoment: string): Promise<readonly string[]>;
+  /** Of de inwoner de cliënt van de melding is (R-006). */
+  abstract isCliëntVan(gemeente: string, melding: string, inwoner: string): Promise<boolean>;
+  /** De meldingsdatum (JJJJ-MM-DD) zoals die in de database van de gemeente staat. */
+  abstract meldingsdatumVan(gemeente: string, melding: string): Promise<string>;
+  /** Of de gemeente een persoon kent met het BSN dat de drivers voor "een onbekende" gebruiken (R-019). */
+  abstract kentDeOnbekende(gemeente: string): Promise<boolean>;
+  /** Een merkteken in de audittrail van de gemeente: wat er daarna bij komt, vindt `auditregelsSinds`. */
+  abstract merkAudittrail(gemeente: string): Promise<string>;
+  /**
+   * De auditregels van een medewerker die er na het merkteken bij kwamen. Voor een poging zonder ID in het antwoord,
+   * zoals een geweigerd contactmoment: alleen wat deze poging toevoegde, niet wat er al stond (LES-0011).
+   */
+  abstract auditregelsSinds(
+    gemeente: string,
+    merkteken: string,
+    medewerker: string,
+  ): Promise<readonly NieuweAuditregel[]>;
+  /** Elke auditregel over een contactmoment, ongeacht wie hem schreef. */
+  abstract auditOverContactmoment(gemeente: string, contactmoment: string): Promise<readonly AuditregelOverMelding[]>;
   /** Herstelt wat een scenario heeft veranderd: een extra rol, en een verdeelregel of lidmaatschap van het portaalteam. */
   abstract ruimOp(): Promise<void>;
 }

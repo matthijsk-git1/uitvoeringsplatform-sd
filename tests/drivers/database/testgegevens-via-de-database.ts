@@ -1,14 +1,16 @@
 import { randomUUID } from 'node:crypto';
-import { type ColumnType, Kysely, PostgresDialect } from 'kysely';
+import { type ColumnType, Kysely, PostgresDialect, sql } from 'kysely';
 import pg from 'pg';
 import {
   type Auditregel,
   type AuditregelOverMelding,
   BeheerTestgegevens,
+  type NieuweAuditregel,
   type Teamrol,
   type Verdeling,
 } from '../../dsl/poorten.ts';
 import { gebruikerId, herstelRollen, voegRolToe } from '../api/aanmelden.ts';
+import { bsnVan, ONBEKEND_BSN } from '../bsn.ts';
 import {
   apiId,
   gebruikersnaam,
@@ -36,7 +38,19 @@ interface Schema {
     status: ColumnType<string, string | undefined, string>;
     hulpvraag: ColumnType<string | null, string | null | undefined, string | null>;
   };
-  audit: { actor: string; actortype: string; handeling: string; object_id: string; doel: string; tijdstip: Date };
+  audit: {
+    /** bigserial; pg levert bigint als string. */
+    id: string;
+    actor: string;
+    actortype: string;
+    handeling: string;
+    objecttype: string;
+    object_id: string;
+    doel: string;
+    tijdstip: Date;
+  };
+  contactmoment: { id: string; persoon: string | null; vastgelegd_door: string };
+  contactmomentmelding: { contactmoment: string; melding: string };
   verdeelregel: { id: string; versie: number; team: string; soort: string };
   verdeelregel_wijk: { regel: string; versie: number; wijkcode: string; consulent: string };
   team: { id: string; naam: string };
@@ -624,6 +638,95 @@ export class BeheerTestgegevensViaDeDatabase extends BeheerTestgegevens {
       .values(hulp.map((m) => ({ id: m, meldingsdatum: '2026-11-02', team: STANDAARDTEAM, toegewezen_aan: collega })))
       .execute();
     tijdelijk.hulpmeldingen.push(...hulp.map((m) => ({ gemeente, id: m })));
+  }
+
+  // Het contactmoment (R-019), als app-rol: wat er in de database van de gemeente staat, buiten de gebruiker om.
+
+  async hangtContactmomentAan(gemeente: string, contactmoment: string, inwoner: string | null): Promise<boolean> {
+    const db = database(gemeentecode(gemeente));
+    const rij = await db
+      .selectFrom('contactmoment')
+      .select('persoon')
+      .where('id', '=', contactmoment)
+      .executeTakeFirst();
+    if (!rij) throw new Error(`Het contactmoment bestaat niet in ${gemeente}`);
+    if (inwoner === null || rij.persoon === null) return inwoner === null && rij.persoon === null;
+    const persoon = await db.selectFrom('persoon').select('bsn').where('id', '=', rij.persoon).executeTakeFirst();
+    return persoon?.bsn === bsnVan(inwoner);
+  }
+
+  async meldingenBijContactmoment(gemeente: string, contactmoment: string): Promise<readonly string[]> {
+    const rijen = await database(gemeentecode(gemeente))
+      .selectFrom('contactmomentmelding')
+      .select('melding')
+      .where('contactmoment', '=', contactmoment)
+      .execute();
+    return rijen.map((r) => r.melding);
+  }
+
+  async isCliëntVan(gemeente: string, melding: string, inwoner: string): Promise<boolean> {
+    const cliënten = await database(gemeentecode(gemeente))
+      .selectFrom('betrokkenheid')
+      .innerJoin('persoon', 'persoon.id', 'betrokkenheid.persoon')
+      .select('persoon.bsn')
+      .where('betrokkenheid.melding', '=', melding)
+      .where('betrokkenheid.rol', '=', 'cliënt')
+      .execute();
+    return cliënten.length === 1 && cliënten[0]?.bsn === bsnVan(inwoner);
+  }
+
+  async meldingsdatumVan(gemeente: string, melding: string): Promise<string> {
+    // Als tekst: pg maakt van een date anders een Date in de tijdzone van de machine.
+    const rij = await database(gemeentecode(gemeente))
+      .selectFrom('melding')
+      .select(sql<string>`to_char(meldingsdatum, 'YYYY-MM-DD')`.as('dag'))
+      .where('id', '=', melding)
+      .executeTakeFirst();
+    if (!rij) throw new Error(`${melding} bestaat niet in ${gemeente}`);
+    return rij.dag;
+  }
+
+  async kentDeOnbekende(gemeente: string): Promise<boolean> {
+    const personen = await database(gemeentecode(gemeente))
+      .selectFrom('persoon')
+      .select('id')
+      .where('bsn', '=', ONBEKEND_BSN)
+      .execute();
+    return personen.length > 0;
+  }
+
+  async merkAudittrail(gemeente: string): Promise<string> {
+    const rij = await database(gemeentecode(gemeente))
+      .selectFrom('audit')
+      .select((eb) => eb.fn.max('id').as('hoogste'))
+      .executeTakeFirst();
+    return rij?.hoogste ?? '0';
+  }
+
+  async auditregelsSinds(
+    gemeente: string,
+    merkteken: string,
+    medewerker: string,
+  ): Promise<readonly NieuweAuditregel[]> {
+    const rijen = await database(gemeentecode(gemeente))
+      .selectFrom('audit')
+      .select(['actor', 'actortype', 'handeling', 'objecttype', 'object_id', 'doel', 'tijdstip'])
+      .where('actor', '=', await medewerkerId(medewerker))
+      .where('id', '>', merkteken)
+      .orderBy('id')
+      .execute();
+    return rijen.map((r) => ({
+      handeling: r.handeling,
+      doel: r.doel,
+      tijdstip: r.tijdstip,
+      noemtHetOnbekendeBsn: [r.actor, r.actortype, r.handeling, r.objecttype, r.object_id, r.doel].some((veld) =>
+        veld.includes(ONBEKEND_BSN),
+      ),
+    }));
+  }
+
+  auditOverContactmoment(gemeente: string, contactmoment: string): Promise<readonly AuditregelOverMelding[]> {
+    return auditOver(gemeente, contactmoment, contactmoment);
   }
 
   async auditregels(gemeente: string, consulent: string): Promise<readonly Auditregel[]> {

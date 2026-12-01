@@ -64,23 +64,18 @@ export const UITGEVOERD: readonly string[] = [
   'Een andere consulent ziet de documenten bij een melding van een collega niet',
   'Elk document dat de consulent in de lijst ziet, staat in de audittrail',
   'Het persoonlijk plan van de inwoner staat bij de documenten van de consulent',
+  // contactmoment.feature (C2, plan-werkplek-contactmoment.md)
+  'Een consulent legt een anonieme vraag vast, zonder regel in de audittrail',
+  'Een consulent legt een vraag vast bij een inwoner die de gemeente kent',
+  'Een BSN dat de gemeente niet kent, wordt geweigerd, met een regel in de audittrail',
+  'Een contactmoment wordt een melding met de meldingsdatum van het contactmoment',
+  'Een consulent registreert het contactmoment van een collega als melding',
+  'Een contactmoment wordt maar één keer een melding',
+  'Een anoniem contactmoment kan geen melding worden',
+  'Een teamleider kan geen contactmoment vastleggen',
 ];
 
-// Goedgekeurd op 2026-11-14 en door Matthijs verplaatst op 2026-11-23; de DSL, drivers en stappen volgen in C2
-// (plan-werkplek-contactmoment.md).
-const PLAN_C2 = 'goedgekeurd, nog niet gebouwd: C2 (plan-werkplek-contactmoment.md)';
-
-export const UITGESTELD: Readonly<Record<string, string>> = {
-  // contactmoment.feature
-  'Een consulent legt een anonieme vraag vast, zonder regel in de audittrail': PLAN_C2,
-  'Een consulent legt een vraag vast bij een inwoner die de gemeente kent': PLAN_C2,
-  'Een BSN dat de gemeente niet kent, wordt geweigerd, met een regel in de audittrail': PLAN_C2,
-  'Een contactmoment wordt een melding met de meldingsdatum van het contactmoment': PLAN_C2,
-  'Een consulent registreert het contactmoment van een collega als melding': PLAN_C2,
-  'Een contactmoment wordt maar één keer een melding': PLAN_C2,
-  'Een anoniem contactmoment kan geen melding worden': PLAN_C2,
-  'Een teamleider kan geen contactmoment vastleggen': PLAN_C2,
-};
+export const UITGESTELD: Readonly<Record<string, string>> = {};
 
 /**
  * Uitgevoerde scenario's die de browserrun (DRIVER=browser) overslaat, elk met een reden. Ze
@@ -104,6 +99,17 @@ const CORRECTIE_VAN_EEN_COLLEGA =
 const TWEEDE_VRIJGAVE_NIET_AANGEBODEN =
   'het scherm biedt bij een vrijgegeven document geen knop; de weigering van de API toetst alleen de API-run (D2)';
 
+// Het contactmoment leeft alleen in het scherm waarin het is vastgelegd: er is geen route die een contactmoment
+// teruggeeft (CM2, CM12). Besloten door Matthijs op 2026-11-14: scenario 5 tot en met 7 van contactmoment.feature
+// alleen via de API (plan-werkplek-contactmoment.md, aanvulling). [P] De redenen hieronder volgen de kop van de
+// specificatie; Matthijs keurt ze nog goed.
+const CONTACTMOMENT_VAN_EEN_COLLEGA =
+  'het contactmoment van een collega is in de werkplek niet te vinden; dat een collega het mag registreren, toetst alleen de API-run (C2)';
+const TWEEDE_REGISTRATIE_NIET_AANGEBODEN =
+  'na het registreren staat er geen knop meer, en het contactmoment van een collega is in de werkplek niet te vinden; de weigering van de API toetst alleen de API-run (C2)';
+const ANONIEM_ZONDER_KNOP =
+  'het scherm biedt bij een anoniem contactmoment geen knop; de weigering van de API toetst alleen de API-run (C2)';
+
 export const ALLEEN_VIA_DE_API: Readonly<Record<string, string>> = {
   // teamwerkvoorraad.feature. De andere elf, en het scenario over Vlietdorp in melden-in-het-portaal.feature, lopen
   // ook via de browser: het scherm teamwerkvoorraad en het adres van de zaak (T1; plan van aanpak, keuze 6).
@@ -123,4 +129,10 @@ export const ALLEEN_VIA_DE_API: Readonly<Record<string, string>> = {
   // documenten.feature. De andere zeven lopen ook via de browser: toevoegen, de lijst en vrijgeven in de werkplek (W5),
   // de gedeelde documenten en het persoonlijk plan in het portaal (D2).
   'Een document wordt maar één keer vrijgegeven': TWEEDE_VRIJGAVE_NIET_AANGEBODEN,
+  // contactmoment.feature. De andere vijf lopen ook via de browser: vastleggen (anoniem, bij een inwoner en met een BSN
+  // dat de gemeente niet kent) en registreren in het scherm `/contactmoment` (W8), en de teamleider, voor wie dat scherm
+  // er niet is.
+  'Een consulent registreert het contactmoment van een collega als melding': CONTACTMOMENT_VAN_EEN_COLLEGA,
+  'Een contactmoment wordt maar één keer een melding': TWEEDE_REGISTRATIE_NIET_AANGEBODEN,
+  'Een anoniem contactmoment kan geen melding worden': ANONIEM_ZONDER_KNOP,
 };

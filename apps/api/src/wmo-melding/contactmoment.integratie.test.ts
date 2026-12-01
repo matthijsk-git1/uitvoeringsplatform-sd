@@ -21,6 +21,10 @@ const toegestaan = configuratie.gemeenten.map((g) => g.gemeente);
 const vlietdorp: GemeenteId = parseGemeente('vlietdorp', toegestaan);
 const heuvelstad: GemeenteId = parseGemeente('heuvelstad', toegestaan);
 const BSN_SAM = '111111111';
+// Een BSN dat geen gemeente kan kennen: het staat niet in de gesimuleerde BRP en niet in de testset van de
+// proefomgeving BRP-V (B-030), en het haalt de elfproef niet ([Q] V11). Hetzelfde nummer als in de specificatie en de
+// toegankelijkheidscheck. Het vorige nummer (het eindigde op 990) staat wel in die testset, als gefingeerde persoon.
+const BSN_ONBEKEND = '999999999';
 
 let databases: GemeenteDatabases;
 let gebruikers: Record<string, TestGebruiker>;
@@ -76,14 +80,14 @@ describe('contactmomenten (R-019, GC-033 t/m GC-035)', () => {
     expect((await vraag('POST', '/contactmomenten', undefined, contact())).status).toBe(401);
     expect((await vraag('POST', '/contactmomenten', 'sam', contact())).status).toBe(403);
     expect((await vraag('POST', '/contactmomenten', 'fatima', contact({ kanaal: 'brief' }))).status).toBe(422);
-    expect((await vraag('POST', '/contactmomenten', 'fatima', contact({ bsn: '999999990' }))).status).toBe(422);
+    expect((await vraag('POST', '/contactmomenten', 'fatima', contact({ bsn: BSN_ONBEKEND }))).status).toBe(422);
   });
 
   it('eigen gemeente: fatima legt vast met een BSN dat Vlietdorp niet kent: 422 en één auditregel in Vlietdorp, zonder het BSN', async () => {
     // Het bewust geaccepteerde orakel (ADR-0032, dreigingsmodel CM1): de weigering blijft traceerbaar. De
     // test kijkt alleen naar de regels die deze run toevoegt, op hun eigen sleutels (LES-0011).
     const fatima = sub('fatima');
-    const ONBEKEND = '999999990';
+    const ONBEKEND = BSN_ONBEKEND;
     const vanFatima = async () => ({
       contactmomenten: await databases
         .voor(vlietdorp)

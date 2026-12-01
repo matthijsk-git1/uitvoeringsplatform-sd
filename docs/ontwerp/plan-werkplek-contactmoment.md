@@ -149,5 +149,7 @@ meer uitgesteld.
 - [A] De API noemt bij een 422 de reden alleen als zin. De API-driver telt alleen de zin over een persoon die de
   gemeente niet kent als weigering en faalt op elke andere 422; een onbekend kanaal telt zo niet als weigering. Een
   vaste reden als veld, zoals bij het verslag, maakt dat overbodig.
-- [Q] `contactmoment.integratie.test.ts` gebruikt als onbekend BSN een nummer dat de elfproef wel haalt (het eindigt
-  op 990). De aanname bij [Q] V11 is dat de synthetische nummers de elfproef niet halen. Niet aangepast in C2.
+- [F] `contactmoment.integratie.test.ts` gebruikte als onbekend BSN een nummer dat de elfproef wel haalt (het eindigde
+  op 990). Dat nummer staat in de testset van de proefomgeving BRP-V van RvIG (B-030), als gefingeerde persoon: geen
+  echt BSN dus, maar ook geen nummer dat niemand kan zijn. Niet aangepast in C2; op 2026-12-01 vervangen door het
+  nummer van de specificatie en de toegankelijkheidscheck, dat in die testset niet staat en de elfproef niet haalt.

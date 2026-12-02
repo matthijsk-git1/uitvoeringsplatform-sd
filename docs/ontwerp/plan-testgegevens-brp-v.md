@@ -1,7 +1,7 @@
 # Plan: test-BSN's en testgegevens uit de proefomgeving BRP-V
 
 - Datum: 2026-12-01
-- **Status: voorstel.** Wacht op besluit van Matthijs. Er is nog niets gebouwd.
+- **Status: besloten** (Matthijs, 2026-12-02; zie de aanvulling onderaan). Er is nog niets gebouwd.
 - Aanleiding: [Q] V11 (`docs/context/wmo-melding/regels.md`, R-006) en het voorstel van Matthijs van 2026-12-01: de
   test-BSN's en testgegevens uit de officiële proefomgeving BRP-V halen.
 - Onderzochte commit: `8283032` (`main`), met de bronnen B-030 tot en met B-032 uit #306.
@@ -123,3 +123,57 @@ Voor Matthijs:
 Voor RvIG (info@rvig.nl), als we meer dan de 799 nummers willen gebruiken:
 
 5. [Q] Zijn de 226 BSN's die wel in de testset maar niet in de lijst met testnummers staan, ook gereserveerd?
+
+## Aanvulling 2026-12-02: besluiten van Matthijs
+
+De tekst hierboven blijft staan. Matthijs heeft de zeven keuzes en de open vragen 1 tot en met 4 beantwoord.
+
+| # | Keuze | Besluit |
+| --- | --- | --- |
+| 1 | Welke nummers | Alleen de 799 BSN's die in de testset én in de lijst met testnummers staan |
+| 2 | Hele personen of alleen nummers | Hele personen |
+| 3 | De namen in de specificaties | **Anders dan het voorstel:** de testinwoners krijgen de voornaam van hun testpersoon, ook als account. Matthijs past de vier specificaties aan |
+| 4 | Gemeenten | Een vaste gemeentecode per gemeente; het adres blijft dat uit de testset |
+| 5 | Hoeveel in de repo | Alleen de gekozen personen, als bestand met herkomst. De .ods-bestanden niet |
+| 6 | De elfproef | `parseBsn` toetst de elfproef; `controleer-realms.mjs` laat alleen de gekozen testnummers toe |
+| 7 | Het onbekende BSN | Een gereserveerd testnummer dat in geen persoonslijst staat |
+
+### De koppeling van gemeenten
+
+| Gemeente | Gemeentecode in de testset | Plaats van de adressen |
+| --- | --- | --- |
+| Vlietdorp | 0518 | 's-Gravenhage |
+| Heuvelstad | 0363 | Amsterdam |
+
+- [F] Vlietdorp en Heuvelstad blijven fictieve gemeenten. De code zegt alleen uit welk deel van de testset hun inwoners
+  komen. Een inwoner van Vlietdorp heeft dus een adres in 's-Gravenhage; dat is een bekende afwijking.
+- [F] De gesimuleerde BRP van een gemeente kent alleen de gekozen personen met de eigen gemeentecode. Melden met een
+  BSN dat die BRP niet kent, wordt geweigerd, zoals nu (open vraag 4).
+- [P] Waar het vastligt: het besluit in ADR-0025 (aanvulling 2026-12-02). In de code komt in stap B2 één tabel bij de
+  gesimuleerde BRP: per gemeente de gemeentecode, per testinwoner de persoonslijst. `controleer-realms.mjs` toetst de
+  realms tegen die tabel.
+
+### De testinwoners
+
+| Nu | Wordt | Persoonslijst | Gemeente |
+| --- | --- | --- | --- |
+| Sam (`sam`) | Kees de Hoop (`kees`) | Lg01_538 | Vlietdorp (0518) |
+| Noor (`noor`) | Marieke Zaal (`marieke`) | Lg01_566 | Vlietdorp (0518) |
+| Lotte (`lotte`) | Anita van Buren (`anita`) | Lg01_288 | Heuvelstad (0363) |
+
+- [F] Alle drie zijn volwassen, niet opgeschort en zonder geheimhouding. Hun BSN staat in beide bestanden, in de lijst
+  met de aantekening dat het in de proefomgeving in gebruik is.
+- [F] De omvang van de hernoeming: 78 keer in de vier specificaties (Matthijs), en ongeveer 65 bestanden daarbuiten,
+  waarvan 36 in `apps/api`. Reviews, voortgang en lessen beschrijven wat er toen was en blijven zoals ze zijn.
+
+### Gevolgen voor de stappen
+
+- [F] Stap B0 is hiermee gedaan: de besluiten staan hier, in ADR-0025 en bij V11 in `regels.md`.
+- [P] De hernoeming hoort bij stap B2 en gaat in één pull request met de specificaties. De drivers leiden het account
+  af van de naam in de specificatie ("Kees" wordt `kees`); zonder de aangepaste specificaties is die pull request rood.
+  Ik zet in de beschrijving de precieze vervangingen (Sam wordt Kees, Noor wordt Marieke, Lotte wordt Anita); Matthijs
+  past de vier bestanden aan op dezelfde branch.
+- [P] Het onbekende BSN kiezen we in stap B3, uit de 123 testnummers zonder persoonslijst.
+- [F] Open vraag 5 (aan RvIG) is voor nu niet nodig: keuze 1 gebruikt alleen de 799 nummers.
+- [Q] Drie personen zijn genoeg voor wat er nu getest wordt. Vraagt een test er meer (bijvoorbeeld melden namens een
+  ander), dan kiezen we die erbij uit dezelfde gemeentecode.

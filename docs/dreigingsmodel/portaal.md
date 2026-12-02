@@ -53,7 +53,7 @@ Labels: [F] feit (staat in de code of is getest), [P] voorstel, [A] aanname, [Q]
 | P2 | Bij een echte DigiD: hoe het BSN de API bereikt, zonder in een token te staan | Na de PoC |
 | P3 | Gedaan (ADR-0026): client `portaal` in de realms, bewaakt door `controleer-realms.mjs` | Met de schermen van het portaal |
 | P4 | Snelheidslimiet op het portaal en op BRP-bevragingen | Na de PoC |
-| P5 | De officiële test-BSN's als bron (V11), en dan de elfproef in `parseBsn` en `controleer-realms.mjs` | Zodra de bron er is |
+| P5 | De officiële test-BSN's als bron (V11), en dan de elfproef in `parseBsn` en `controleer-realms.mjs` | De bron is er (B-030, B-031) en het besluit ook (ADR-0025, aanvulling 2026-12-02). De elfproef komt in stap B3 van `docs/ontwerp/plan-testgegevens-brp-v.md` |
 
 ## Buiten dit model
 

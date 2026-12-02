@@ -185,11 +185,11 @@ Code verwijst naar het regel-ID.
   - [Q] Wie de taak afhandelt, wat die van de kandidaat ziet, en of het aanmaken van een taak een
     auditregel krijgt (V7).
   - [Q] Hoe de auditregel van het koppelen naar de melding verwijst (V9).
-  - [Q] De officiële test-BSN's als bron (V11); tot dan synthetische nummers die de elfproef niet
-    halen [A]. [F] De bron staat sinds 2026-12-01 in het register (B-030): de testset van de proefomgeving
-    BRP-V van RvIG, met gefingeerde personen. [P] Matthijs (2026-12-01): de test-BSN's en testgegevens daar
-    vandaan halen. Dat raakt ADR-0025, de realms, de gesimuleerde BRP en de tests. Het plan staat als voorstel
-    in `docs/ontwerp/plan-testgegevens-brp-v.md`.
+  - [F] De officiële test-BSN's als bron (V11): besloten door Matthijs op 2026-12-02. De test-BSN's en
+    testgegevens komen uit de testset van de proefomgeving BRP-V van RvIG (B-030), alleen nummers die ook in de
+    lijst met gereserveerde testnummers staan (B-031). Zie ADR-0025 (aanvulling 2026-12-02) en
+    `docs/ontwerp/plan-testgegevens-brp-v.md`. Tot stap B2 van dat plan is gebouwd, staan in de code nog de
+    synthetische nummers die de elfproef niet halen.
 - Golden cases: GC-019, GC-020, GC-021 en GC-022
 - Code: `apps/api/src/personen/domain/koppelen.ts`; de use case
   `apps/api/src/wmo-melding/application/persoon-koppelen.ts`; de personen zelf via de poort

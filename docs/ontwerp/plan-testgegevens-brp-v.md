@@ -1,7 +1,7 @@
 # Plan: test-BSN's en testgegevens uit de proefomgeving BRP-V
 
 - Datum: 2026-12-01
-- **Status: besloten** (Matthijs, 2026-12-02; zie de aanvulling onderaan). Er is nog niets gebouwd.
+- **Status: besloten** (Matthijs, 2026-12-02; zie de aanvullingen onderaan). Stap B1 en B2 zijn gebouwd; B3 nog niet.
 - Aanleiding: [Q] V11 (`docs/context/wmo-melding/regels.md`, R-006) en het voorstel van Matthijs van 2026-12-01: de
   test-BSN's en testgegevens uit de officiële proefomgeving BRP-V halen.
 - Onderzochte commit: `8283032` (`main`), met de bronnen B-030 tot en met B-032 uit #306.
@@ -207,3 +207,55 @@ Nog dezelfde nummers; het gedrag is niet veranderd.
 - [Q] De fixture van `test-controles.sh` gebruikt het bekende voorbeeldnummer dat de elfproef haalt, om te toetsen dat
   de controle zo'n nummer weigert. Of dat een uitgegeven BSN is, is niet nagegaan. In stap B2 wordt het een
   gereserveerd testnummer dat niet in de tabel staat.
+
+## Aanvulling 2026-12-02: stap B2, de testinwoners uit de testset
+
+- [F] **De tabel** (`apps/api/src/personen/adapters/testinwoners.ts`) noemt nu de versie van de testset, per gemeente
+  de gemeentecode en per account de persoon met het nummer van zijn persoonslijst:
+
+| Account | Persoon | Persoonslijst | Gemeente (code) |
+| --- | --- | --- | --- |
+| `kees` | Kees de Hoop | Lg01_538 | Vlietdorp (0518) |
+| `marieke` | Marieke Zaal | Lg01_566 | Vlietdorp (0518) |
+| `anita` | Anita van Buren | Lg01_288 | Heuvelstad (0363) |
+
+- [F] **De gesimuleerde BRP** kent per gemeente de personen met de gemeentecode van die gemeente.
+- [F] **De realms** noemen de drie accounts met de naam en het BSN van de testpersoon.
+- [F] **`controleer-realms.mjs`** toetst elke inwoner in een realm tegen de tabel (account, gemeente, nummer).
+  `test-controles.sh` toetst vijf nieuwe weigeringen: een nummer dat niet in de tabel staat, het nummer van een
+  andere testinwoner, een account dat niet in de tabel staat, een testinwoner van een andere gemeente en een tabel die
+  ontbreekt. De fixture heeft een eigen kleine tabel met synthetische nummers; het voorbeeldnummer dat de elfproef
+  haalt (de [Q] uit stap B1) staat er niet meer in.
+- [F] **`testinwoners.test.ts`** toetst: de realms gelijk aan de tabel; elk BSN haalt de elfproef en ligt in de reeks
+  9999; de gemeentecode van elke testinwoner is die van zijn gemeente; het account is de voornaam in kleine letters.
+- [F] **De hernoeming** buiten de specificaties: de integratietests van API en BFF, de drivers, axe op het portaal,
+  Terug na uitloggen, het schermenboek en de componenttest van het portaal, de scripts (`lokaal.sh`, de rooktest in
+  `cluster/op.sh`), het demoscript, `CLAUDE.md` en `.claude/rules/testen.md`. Waar een test de naam of het adres
+  toont, komt die uit de tabel.
+- [F] **Anders dan de telling van 2026-12-02** ("ongeveer 65 bestanden, waarvan 36 in `apps/api`"): de unittests bij
+  de golden cases zijn niet hernoemd. De golden cases houden hun eigen, verzonnen personen (Sam Jansen, Noor Meijer),
+  en GC-021 en GC-022 kunnen niet met een hele persoon uit de testset. Die personen houden in de tests een synthetisch
+  nummer uit `testhulp/bsn.testhulp.ts`; in stap B1 hingen `TESTBSN_A` en `TESTBSN_B` nog aan de tabel. Zo staat een
+  nummer uit de testset alleen bij de persoon uit de testset (keuze 2).
+- [Q] Voor Matthijs: is dat goed, of moeten ook de golden cases en hun unittests de testpersonen noemen? Zie ADR-0025
+  (aanvulling over stap B2).
+- [A] De huisletter van Marieke Zaal staat achter het huisnummer, aaneen (`219B`): het contract heeft één veld.
+- [F] **Wat blijft staan:** ADR's, reviews, voortgang, lessen en eerdere plannen beschrijven wat er toen was.
+
+### De specificaties (Matthijs)
+
+De vier bestanden in `tests/specificaties/` noemen de testinwoners 83 keer, op 78 regels (de telling van 2026-12-02
+telde regels). Drie vervangingen, als heel woord en hoofdlettergevoelig, in `contactmoment.feature`,
+`documenten.feature`, `melden-in-het-portaal.feature` en `verslag-en-correctie.feature`:
+
+| Was | Wordt | Keer |
+| --- | --- | --- |
+| Sam | Kees | 63 |
+| Noor | Marieke | 17 |
+| Lotte | Anita | 3 |
+
+- [F] De namen staan alleen in stappen en in twee regels commentaar, niet in de titel van een scenario.
+  `tests/scenarios.ts` verandert dus niet.
+- [F] "zijn melding" bij Sam blijft kloppen: Kees is een man.
+- [F] Tot de specificaties zijn aangepast, falen de specificaties in `pnpm controle:omgeving` en in de job `cluster`:
+  de drivers leiden het account af van de naam ("Sam" wordt `sam`, en dat account bestaat niet meer).

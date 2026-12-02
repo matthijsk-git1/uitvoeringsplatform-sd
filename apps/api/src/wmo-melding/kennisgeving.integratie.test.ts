@@ -10,6 +10,7 @@ import { pasInstellingenToe } from '../app-instellingen.js';
 import { leesBeheerConfiguratie, leesConfiguratie, leesKennisgeverConfiguratie } from '../gemeente/configuratie.js';
 import { type GemeenteId, parseGemeente } from '../gemeente/gemeente.js';
 import { GemeenteDatabases, maakPostgresDatabase } from '../gemeente/gemeente-databases.js';
+import { TESTINWONERS } from '../personen/adapters/testinwoners.js';
 import { meldAan, type TestGebruiker } from '../testhulp/keycloak.testhulp.js';
 import { KennisgevingOpslag } from './adapters/database/kennisgeving-opslag.js';
 import { SmtpMailer } from './adapters/smtp/smtp-mailer.js';
@@ -121,7 +122,7 @@ async function dichtePoort(): Promise<number> {
 }
 
 beforeAll(async () => {
-  gebruikers = await meldAan([['vlietdorp', 'sam']]);
+  gebruikers = await meldAan([['vlietdorp', 'kees']]);
   databases = new GemeenteDatabases(configuratie);
   kennisgeverDatabases = new GemeenteDatabases(leesKennisgeverConfiguratie(process.env));
   opslag = new KennisgevingOpslag(kennisgeverDatabases);
@@ -142,48 +143,49 @@ afterAll(async () => {
 });
 
 describe('de kennisgeving per e-mail (GC-051 verwachting 2; R-021, ADR-0031)', () => {
-  // Sam kan nog openstaande berichten uit andere tests hebben; de kennisgever stuurt die terecht naar zijn
+  // Kees kan nog openstaande berichten uit andere tests hebben; de kennisgever stuurt die terecht naar zijn
   // laatste adres. Daarom toetsen de tests op de pogingen bij het eigen bericht, niet op "precies één mail"
   // (LES-0011).
-  it('Sam meldt met een adres: binnen 48 uur één verzending en de mail in Mailpit, zonder iets over de zaak', async () => {
-    const sam = await meldMetVoorkeur('sam', true);
-    const nu = later(sam.toegankelijkOp, 1);
+  it('Kees meldt met een adres: binnen 48 uur één verzending en de mail in Mailpit, zonder iets over de zaak', async () => {
+    const kees = await meldMetVoorkeur('kees', true);
+    const nu = later(kees.toegankelijkOp, 1);
 
     await kennisgever.ronde(vlietdorp, nu);
 
-    const [poging, ...meer] = await pogingen(sam.bericht);
+    const [poging, ...meer] = await pogingen(kees.bericht);
     expect(meer).toEqual([]);
     expect(poging).toMatchObject({ tijdstip: nu, uitkomst: 'verstuurd', reden: null });
     expect(poging?.voorkeur).toEqual(expect.any(String));
-    expect(Date.parse(nu)).toBeLessThanOrEqual(Date.parse(uiterlijk(sam.toegankelijkOp)));
+    expect(Date.parse(nu)).toBeLessThanOrEqual(Date.parse(uiterlijk(kees.toegankelijkOp)));
 
-    const mails = await mailsAan(sam.adres, 1);
+    const mails = await mailsAan(kees.adres, 1);
     expect(mails.length).toBeGreaterThanOrEqual(1);
     for (const mail of mails) {
       expect([mail.Subject, mail.To.map((t) => t.Address)]).toEqual([
         'Er staat een bericht voor u klaar bij gemeente Vlietdorp',
-        [sam.adres],
+        [kees.adres],
       ]);
     }
     const { Text } = (await (await fetch(`${MAILPIT}/api/v1/message/${mails[0]!.ID}`)).json()) as { Text: string };
     expect(Text).toContain(BERICHTEN_URL);
-    for (const geheim of [HULPVRAAG, sam.melding, 'Sam', 'Jansen']) expect(Text).not.toContain(geheim);
+    const { voornamen, achternaam } = TESTINWONERS.kees;
+    for (const geheim of [HULPVRAAG, kees.melding, voornamen, achternaam]) expect(Text).not.toContain(geheim);
 
     // Een tweede ronde stuurt niet nog eens.
-    await kennisgever.ronde(vlietdorp, later(sam.toegankelijkOp, 30));
-    expect(await pogingen(sam.bericht)).toHaveLength(1);
-    expect(await mailsAan(sam.adres)).toHaveLength(mails.length);
+    await kennisgever.ronde(vlietdorp, later(kees.toegankelijkOp, 30));
+    expect(await pogingen(kees.bericht)).toHaveLength(1);
+    expect(await mailsAan(kees.adres)).toHaveLength(mails.length);
   });
 
   it('elke poging een auditregel van de kennisgever op het bericht; het adres staat nergens in de audit', async () => {
-    const sam = await meldMetVoorkeur('sam', true);
-    await kennisgever.ronde(vlietdorp, later(sam.toegankelijkOp, 1));
+    const kees = await meldMetVoorkeur('kees', true);
+    await kennisgever.ronde(vlietdorp, later(kees.toegankelijkOp, 1));
 
     const regels = await databases
       .voor(vlietdorp)
       .selectFrom('audit')
       .select(['actor', 'actortype', 'handeling', 'objecttype', 'doel'])
-      .where('object_id', '=', sam.bericht)
+      .where('object_id', '=', kees.bericht)
       .where('actor', '=', 'kennisgever')
       .execute();
     expect(regels).toEqual([
@@ -197,41 +199,41 @@ describe('de kennisgeving per e-mail (GC-051 verwachting 2; R-021, ADR-0031)', (
     ]);
     const { rows } = await sql<{ aantal: string }>`
       select count(*) as aantal from audit
-      where concat_ws(' ', actor, handeling, objecttype, object_id, doel) like ${`%${sam.adres}%`}`.execute(
+      where concat_ws(' ', actor, handeling, objecttype, object_id, doel) like ${`%${kees.adres}%`}`.execute(
       databases.voor(vlietdorp),
     );
     expect(rows[0]?.aantal).toBe('0');
   });
 
-  // Alleen Sam: melden met instemming blijft staan, en andere tests rekenen erop dat Noor nooit instemde
+  // Alleen Kees: melden met instemming blijft staan, en andere tests rekenen erop dat Marieke nooit instemde
   // (LES-0011).
-  it('Sam is afgemeld: geen mail, een poging "niet verstuurd" met reden afgemeld', async () => {
-    const sam = await meldMetVoorkeur('sam', false);
+  it('Kees is afgemeld: geen mail, een poging "niet verstuurd" met reden afgemeld', async () => {
+    const kees = await meldMetVoorkeur('kees', false);
 
-    await kennisgever.ronde(vlietdorp, later(sam.toegankelijkOp, 1));
+    await kennisgever.ronde(vlietdorp, later(kees.toegankelijkOp, 1));
 
-    expect(await pogingen(sam.bericht)).toEqual([
+    expect(await pogingen(kees.bericht)).toEqual([
       expect.objectContaining({ uitkomst: 'niet verstuurd', reden: 'afgemeld' }),
     ]);
-    expect(await mailsAan(sam.adres)).toEqual([]);
+    expect(await mailsAan(kees.adres)).toEqual([]);
   });
 
   it('de mailserver is weg: "mislukt", niet opnieuw binnen 5 minuten, daarna wel en dan verstuurd', async () => {
-    const sam = await meldMetVoorkeur('sam', true);
+    const kees = await meldMetVoorkeur('kees', true);
     const weg = new SmtpMailer({ host: '127.0.0.1', poort: await dichtePoort(), tls: false, afzender: AFZENDER });
     const zonderMailserver = new Kennisgever(opslag, weg, () => 'Vlietdorp', BERICHTEN_URL);
-    const begin = later(sam.toegankelijkOp, 1);
+    const begin = later(kees.toegankelijkOp, 1);
 
     await zonderMailserver.ronde(vlietdorp, begin);
     weg.sluit();
     await kennisgever.ronde(vlietdorp, later(begin, 4));
     await kennisgever.ronde(vlietdorp, later(begin, 5));
 
-    expect((await pogingen(sam.bericht)).map((p) => [p.tijdstip, p.uitkomst, p.reden])).toEqual([
+    expect((await pogingen(kees.bericht)).map((p) => [p.tijdstip, p.uitkomst, p.reden])).toEqual([
       [begin, 'mislukt', 'mailserver'],
       [later(begin, 5), 'verstuurd', null],
     ]);
-    expect((await mailsAan(sam.adres, 1)).length).toBeGreaterThanOrEqual(1);
+    expect((await mailsAan(kees.adres, 1)).length).toBeGreaterThanOrEqual(1);
   });
 
   it('twee kennisgevers tegelijk: wie het slot niet krijgt, doet niets met dat bericht', async () => {
@@ -256,10 +258,10 @@ describe('de kennisgeving per e-mail (GC-051 verwachting 2; R-021, ADR-0031)', (
 
 // KG9 (ADR-0031, aanvulling 2026-11-14): na een herstel geen mail tot de voorkeur opnieuw is ingesteld. De
 // markering zet hier de beheerrol, zoals het herstel; de echte herstel-cli toetst scripts/ci/test-herstel-schema.sh.
-// Sam zet daarna zelf een nieuwe voorkeur, zodat de markering niet blijft staan (LES-0011).
+// Kees zet daarna zelf een nieuwe voorkeur, zodat de markering niet blijft staan (LES-0011).
 describe('na een herstel: geen mail tot de voorkeur opnieuw is ingesteld (KG9)', () => {
   it('gemarkeerd: "niet verstuurd" met reden opnieuw instellen; na PUT /portaal/kennisgeving weer mail', async () => {
-    const sam = await meldMetVoorkeur('sam', true);
+    const kees = await meldMetVoorkeur('kees', true);
     const verbinding = configuratie.gemeenten.find((g) => g.gemeente === vlietdorp);
     if (!verbinding) throw new Error('Geen verbinding voor vlietdorp');
     const beheer = leesBeheerConfiguratie(process.env);
@@ -277,7 +279,7 @@ describe('na een herstel: geen mail tot de voorkeur opnieuw is ingesteld (KG9)',
       const { persoon } = await db
         .selectFrom('bericht')
         .select('persoon')
-        .where('id', '=', sam.bericht)
+        .where('id', '=', kees.bericht)
         .executeTakeFirstOrThrow();
       const laatste = await db
         .selectFrom('kennisgevingvoorkeur')
@@ -295,37 +297,37 @@ describe('na een herstel: geen mail tot de voorkeur opnieuw is ingesteld (KG9)',
           melding: null,
           soort: 'voorkeur opnieuw instellen',
           inhoud: JSON.stringify({ tekst: 'Synthetisch' }),
-          toegankelijk_op: sam.toegankelijkOp,
+          toegankelijk_op: kees.toegankelijkOp,
         })
         .execute();
       await db
         .insertInto('kennisgeving_opnieuw_instellen')
-        .values({ persoon, voorkeur: laatste.id, bericht: herstelbericht, tijdstip: sam.toegankelijkOp })
+        .values({ persoon, voorkeur: laatste.id, bericht: herstelbericht, tijdstip: kees.toegankelijkOp })
         .execute();
     } finally {
       await db.destroy();
     }
 
-    const voorkeur = (await (await vraag('GET', '/portaal/kennisgeving', 'sam')).json()) as Record<string, unknown>;
-    expect(voorkeur).toEqual({ adres: sam.adres, wilKennisgeving: true, opnieuwInstellen: true });
+    const voorkeur = (await (await vraag('GET', '/portaal/kennisgeving', 'kees')).json()) as Record<string, unknown>;
+    expect(voorkeur).toEqual({ adres: kees.adres, wilKennisgeving: true, opnieuwInstellen: true });
 
-    await kennisgever.ronde(vlietdorp, later(sam.toegankelijkOp, 1));
-    expect(await pogingen(sam.bericht)).toEqual([
+    await kennisgever.ronde(vlietdorp, later(kees.toegankelijkOp, 1));
+    expect(await pogingen(kees.bericht)).toEqual([
       expect.objectContaining({ uitkomst: 'niet verstuurd', reden: 'opnieuw instellen' }),
     ]);
-    expect(await mailsAan(sam.adres)).toEqual([]);
+    expect(await mailsAan(kees.adres)).toEqual([]);
 
     // Opnieuw ingesteld, hier met hetzelfde adres: de markering geldt niet meer.
-    const opnieuw = await vraag('PUT', '/portaal/kennisgeving', 'sam', { adres: sam.adres, wilKennisgeving: true });
-    expect(await opnieuw.json()).toEqual({ adres: sam.adres, wilKennisgeving: true, opnieuwInstellen: false });
-    const nieuw = await meldMetVoorkeur('sam', true);
+    const opnieuw = await vraag('PUT', '/portaal/kennisgeving', 'kees', { adres: kees.adres, wilKennisgeving: true });
+    expect(await opnieuw.json()).toEqual({ adres: kees.adres, wilKennisgeving: true, opnieuwInstellen: false });
+    const nieuw = await meldMetVoorkeur('kees', true);
     await kennisgever.ronde(vlietdorp, later(nieuw.toegankelijkOp, 1));
     expect(await pogingen(nieuw.bericht)).toEqual([expect.objectContaining({ uitkomst: 'verstuurd' })]);
     expect(await mailsAan(nieuw.adres, 1)).toHaveLength(1);
   });
 
-  it('het bericht van het herstel staat in de berichten van Sam, zonder melding', async () => {
-    const lijst = (await (await vraag('GET', '/portaal/berichten', 'sam')).json()) as {
+  it('het bericht van het herstel staat in de berichten van Kees, zonder melding', async () => {
+    const lijst = (await (await vraag('GET', '/portaal/berichten', 'kees')).json()) as {
       soort: string;
       melding: string | null;
     }[];

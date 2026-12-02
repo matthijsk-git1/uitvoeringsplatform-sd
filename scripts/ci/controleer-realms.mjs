@@ -1,5 +1,8 @@
 // Bewaakt de realm-exports in infra/keycloak/realms (dreigingsmodel M1 en M2). Die gaan
 // straks mee naar elke omgeving; wat alleen voor tests is, hoort er niet in. Draait in pnpm controle.
+// Elke inwoner in een realm moet een testinwoner uit de tabel zijn, in de eigen gemeente en met het eigen
+// testnummer (apps/api/src/personen/adapters/testinwoners.ts; plan-testgegevens-brp-v.md, keuze 6). De tabel is
+// TypeScript zonder imports; node leest haar zonder te bouwen.
 // CONTROLE_ROOT: een andere map controleren (scripts/ci/test-controles.sh).
 import { readdirSync, readFileSync } from 'node:fs';
 import { pathToFileURL } from 'node:url';
@@ -10,11 +13,19 @@ const root = process.env.CONTROLE_ROOT
 const map = new URL('infra/keycloak/realms/', root);
 const fouten = [];
 
-function haaltElfproef(nummer) {
-  const cijfers = [...nummer].map(Number);
-  const som = cijfers.slice(0, 8).reduce((totaal, cijfer, i) => totaal + (9 - i) * cijfer, 0) - cijfers[8];
-  return som % 11 === 0;
+// De tabel met testinwoners: per account de gemeente en het BSN. Zonder tabel is geen inwoner toegestaan.
+const TABEL = 'apps/api/src/personen/adapters/testinwoners.ts';
+let testinwoners = {};
+try {
+  ({ TESTINWONERS: testinwoners } = await import(new URL(TABEL, root).href));
+  if (typeof testinwoners !== 'object' || testinwoners === null) throw new Error('geen TESTINWONERS');
+} catch (fout) {
+  // De reden erbij (bestand ontbreekt, geen TypeScript die node kan strippen): anders is ze niet te vinden.
+  const reden = String(fout instanceof Error ? fout.message : fout).split('\n')[0];
+  testinwoners = {};
+  fouten.push(`de tabel met testinwoners is niet te lezen (${TABEL}): ${reden}`);
 }
+const testinwoner = (account) => (Object.hasOwn(testinwoners, account) ? testinwoners[account] : undefined);
 // Een mapper die het attribuut bsn leest of een claim bsn maakt.
 const zetBsn = (mapper) =>
   [mapper.config?.['user.attribute'], mapper.config?.['claim.name']].some(
@@ -42,9 +53,9 @@ for (const naam of bestanden) {
     if ((scope.protocolMappers ?? []).some(zetBsn))
       fouten.push(`${naam}: clientscope ${scope.name} zet het BSN in een token`);
   }
-  // ADR-0025: een inwoner is nooit ook medewerker, en een BSN staat alleen bij een inwoner. [Q] V11:
-  // zolang de officiële test-BSN's niet in het bronregister staan, alleen synthetische nummers die de
-  // elfproef niet halen en dus geen uitgegeven BSN kunnen zijn [A].
+  // ADR-0025: een inwoner is nooit ook medewerker, en een BSN staat alleen bij een inwoner. Een inwoner is een
+  // testinwoner uit de tabel: een persoon uit de testset van RvIG, met een gereserveerd testnummer (B-030, B-031).
+  // Een ander account, een andere gemeente of een ander nummer faalt. De melding noemt het nummer niet.
   for (const gebruiker of realm.users ?? []) {
     const rollen = gebruiker.realmRoles ?? [];
     const inwoner = rollen.includes('inwoner');
@@ -54,10 +65,17 @@ for (const naam of bestanden) {
     const bsns = gebruiker.attributes?.bsn ?? [];
     if (bsns.length > 0 && !inwoner) fouten.push(`${naam}: ${gebruiker.username} heeft een BSN maar is geen inwoner`);
     if (inwoner && bsns.length !== 1) fouten.push(`${naam}: inwoner ${gebruiker.username} heeft niet precies één BSN`);
-    for (const bsn of bsns) {
-      if (!/^\d{9}$/.test(bsn) || haaltElfproef(bsn)) {
-        fouten.push(`${naam}: ${gebruiker.username} heeft een nummer dat een echt BSN kan zijn`);
-      }
+    if (!inwoner) continue;
+    const bekend = testinwoner(gebruiker.username);
+    if (!bekend) {
+      fouten.push(`${naam}: inwoner ${gebruiker.username} staat niet in de tabel met testinwoners`);
+      continue;
+    }
+    if (bekend.gemeente !== realm.realm) {
+      fouten.push(`${naam}: inwoner ${gebruiker.username} hoort volgens de tabel bij een andere gemeente`);
+    }
+    if (bsns.some((bsn) => bsn !== bekend.bsn)) {
+      fouten.push(`${naam}: inwoner ${gebruiker.username} heeft een ander nummer dan in de tabel met testinwoners`);
     }
   }
   // M1: brute-forcebescherming aan, nooit permanent blokkeren.
@@ -70,5 +88,5 @@ if (fouten.length > 0) {
   process.exit(1);
 }
 console.log(
-  `ok: ${bestanden.length} realm-exports zonder testclient of wachtwoordgrant, met brute-forcebescherming, inwoners met een synthetisch nummer, het BSN alleen in de client portaal`,
+  `ok: ${bestanden.length} realm-exports zonder testclient of wachtwoordgrant, met brute-forcebescherming, elke inwoner een testinwoner uit de tabel met het eigen testnummer, het BSN alleen in de client portaal`,
 );

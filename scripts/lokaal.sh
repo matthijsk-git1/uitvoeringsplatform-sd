@@ -282,8 +282,8 @@ echo "ok: kennisgever, de mail in Mailpit op http://127.0.0.1:8025"
 
 cat <<EOT
 
-Alles draait. Open http://localhost:5173 (werkplek) of http://localhost:5174 (portaal, als sam, noor
-of lotte) en kies een gemeente. De mail van de kennisgever staat in Mailpit: http://127.0.0.1:8025
+Alles draait. Open http://localhost:5173 (werkplek) of http://localhost:5174 (portaal, als kees, marieke
+of anita) en kies een gemeente. De mail van de kennisgever staat in Mailpit: http://127.0.0.1:8025
 
 Testgebruikers (wachtwoorden gelden tot de volgende start):
 $aanmeldgegevens

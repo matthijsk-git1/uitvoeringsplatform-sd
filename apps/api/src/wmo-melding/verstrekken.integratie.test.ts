@@ -8,7 +8,7 @@ import { leesBeheerConfiguratie, leesConfiguratie } from '../gemeente/configurat
 import { type GemeenteId, parseGemeente } from '../gemeente/gemeente.js';
 import { GemeenteDatabases, maakPostgresDatabase } from '../gemeente/gemeente-databases.js';
 import { meldAan, type TestGebruiker } from '../testhulp/keycloak.testhulp.js';
-import { TESTBSN_A } from '../testhulp/bsn.testhulp.js';
+import { TESTINWONERS } from '../personen/adapters/testinwoners.js';
 
 // Verstrekken en het verslag in het portaal tegen de echte Keycloak en database (job omgeving; R-014,
 // ADR-0028). Het hele pad: melden in het portaal met en zonder instemming (B-007 art. 2:8), het concept,
@@ -20,7 +20,7 @@ const beheer = leesBeheerConfiguratie(process.env);
 const toegestaan = configuratie.gemeenten.map((g) => g.gemeente);
 const vlietdorp: GemeenteId = parseGemeente('vlietdorp', toegestaan);
 const heuvelstad: GemeenteId = parseGemeente('heuvelstad', toegestaan);
-const BSN_SAM = TESTBSN_A;
+const BSN_KEES: string = TESTINWONERS.kees.bsn;
 
 let databases: GemeenteDatabases;
 let gebruikers: Record<string, TestGebruiker>;
@@ -28,8 +28,8 @@ let app: INestApplication;
 let basis: string;
 const sub = (gebruiker: string) => gebruikers[gebruiker]?.id ?? '';
 
-/** De meldingen van deze run: van Sam met instemming, van Noor namens Sam, en van Noor zonder instemming. */
-const melding = { sam: '', namens: '', noor: '' };
+/** De meldingen van deze run: van Kees met instemming, van Marieke namens Kees, en van Marieke zonder instemming. */
+const melding = { kees: '', namens: '', marieke: '' };
 
 async function vraag(methode: string, pad: string, gebruiker?: string, body?: unknown): Promise<Response> {
   return fetch(`${basis}${pad}`, {
@@ -62,12 +62,12 @@ const volledig = {
 
 beforeAll(async () => {
   gebruikers = await meldAan([
-    ['vlietdorp', 'sam'],
-    ['vlietdorp', 'noor'],
+    ['vlietdorp', 'kees'],
+    ['vlietdorp', 'marieke'],
     ['vlietdorp', 'fatima'],
     ['vlietdorp', 'daan'],
     ['heuvelstad', 'iris'],
-    ['heuvelstad', 'lotte'],
+    ['heuvelstad', 'anita'],
   ]);
   databases = new GemeenteDatabases(configuratie);
   const module = await Test.createTestingModule({ imports: [AppModule] }).compile();
@@ -76,9 +76,9 @@ beforeAll(async () => {
   await app.listen(0, '127.0.0.1');
   basis = await app.getUrl();
 
-  melding.sam = await meld('sam', { voor: 'zichzelf' }, true);
-  melding.namens = await meld('noor', { voor: 'ander', cliënt: { bsn: BSN_SAM } });
-  melding.noor = await meld('noor', { voor: 'zichzelf' });
+  melding.kees = await meld('kees', { voor: 'zichzelf' }, true);
+  melding.namens = await meld('marieke', { voor: 'ander', cliënt: { bsn: BSN_KEES } });
+  melding.marieke = await meld('marieke', { voor: 'zichzelf' });
 
   // De beheerrol wijst de meldingen aan fatima toe; de verdeelregels doen in het standaardteam niets.
   const verbinding = configuratie.gemeenten.find((g) => g.gemeente === vlietdorp);
@@ -97,7 +97,7 @@ beforeAll(async () => {
     await vd
       .updateTable('melding')
       .set({ toegewezen_aan: sub('fatima') })
-      .where('id', 'in', [melding.sam, melding.namens, melding.noor])
+      .where('id', 'in', [melding.kees, melding.namens, melding.marieke])
       .execute();
   } finally {
     await vd.destroy();
@@ -131,32 +131,32 @@ const verstrek = (id: string, gebruiker?: string) => vraag('POST', `${verslagVan
 
 describe('verstrekken (R-014, ADR-0028)', () => {
   it('zonder token 401; een inwoner 403; een consulent zonder toewijzing 404', async () => {
-    expect((await verstrek(melding.sam)).status).toBe(401);
-    expect((await verstrek(melding.sam, 'sam')).status).toBe(403);
-    const zonderToewijzing = await verstrek(melding.sam, 'daan');
+    expect((await verstrek(melding.kees)).status).toBe(401);
+    expect((await verstrek(melding.kees, 'kees')).status).toBe(403);
+    const zonderToewijzing = await verstrek(melding.kees, 'daan');
     expect(zonderToewijzing.status).toBe(404);
     // Een kale 404, zonder reden (ADR-0028, aanvulling 2026-11-14): de reden hoort alleen bij een 422.
     expect(await zonderToewijzing.json()).toEqual({ message: 'Not Found', statusCode: 404 });
   });
 
   it('een consulent van een andere gemeente (iris): 404, geweigerd in Heuvelstad, niets in Vlietdorp', async () => {
-    const inVlietdorp = (await auditOp(vlietdorp, melding.sam)).length;
+    const inVlietdorp = (await auditOp(vlietdorp, melding.kees)).length;
 
-    expect((await verstrek(melding.sam, 'iris')).status).toBe(404);
+    expect((await verstrek(melding.kees, 'iris')).status).toBe(404);
 
     expect(
-      (await auditOp(heuvelstad, melding.sam)).map((r) => [r.actor, r.handeling, r.objecttype, r.gemeente]),
+      (await auditOp(heuvelstad, melding.kees)).map((r) => [r.actor, r.handeling, r.objecttype, r.gemeente]),
     ).toContainEqual([sub('iris'), 'verstrekken geweigerd', 'melding', 'heuvelstad']);
-    expect(await auditOp(vlietdorp, melding.sam)).toHaveLength(inVlietdorp);
-    expect((await auditOp(vlietdorp, melding.sam)).map((r) => r.actor)).not.toContain(sub('iris'));
+    expect(await auditOp(vlietdorp, melding.kees)).toHaveLength(inVlietdorp);
+    expect((await auditOp(vlietdorp, melding.kees)).map((r) => r.actor)).not.toContain(sub('iris'));
   });
 
   it('zonder verslag of met een leeg onderwerp: 422 met de reden en de lege letters; niets verstrekt', async () => {
     const geweigerd = async () =>
-      (await auditOp(vlietdorp, melding.sam)).filter((r) => r.handeling === 'verstrekken geweigerd').length;
+      (await auditOp(vlietdorp, melding.kees)).filter((r) => r.handeling === 'verstrekken geweigerd').length;
     const voor = await geweigerd();
 
-    const zonderVerslag = await verstrek(melding.sam, 'fatima');
+    const zonderVerslag = await verstrek(melding.kees, 'fatima');
     expect(zonderVerslag.status).toBe(422);
     expect(await zonderVerslag.json()).toEqual({
       message: 'Ongeldige invoer: er is nog geen verslag',
@@ -164,8 +164,8 @@ describe('verstrekken (R-014, ADR-0028)', () => {
       statusCode: 422,
       reden: 'geen verslag',
     });
-    await vraag('PUT', verslagVan(melding.sam), 'fatima', { onderwerpen: [{ letter: 'a', inhoud: 'Synthetisch' }] });
-    const antwoord = await verstrek(melding.sam, 'fatima');
+    await vraag('PUT', verslagVan(melding.kees), 'fatima', { onderwerpen: [{ letter: 'a', inhoud: 'Synthetisch' }] });
+    const antwoord = await verstrek(melding.kees, 'fatima');
     expect(antwoord.status).toBe(422);
     // message blijft zoals voorheen; reden en leeg komen erbij (ADR-0028, aanvulling 2026-11-14).
     expect(await antwoord.json()).toEqual({
@@ -179,24 +179,24 @@ describe('verstrekken (R-014, ADR-0028)', () => {
     expect((await geweigerd()) - voor).toBe(2);
   });
 
-  it('een volledig verslag aan Sam, die instemde: 200, één keer; de tweede keer 409', async () => {
-    expect((await vraag('PUT', verslagVan(melding.sam), 'fatima', volledig)).status).toBe(200);
+  it('een volledig verslag aan Kees, die instemde: 200, één keer; de tweede keer 409', async () => {
+    expect((await vraag('PUT', verslagVan(melding.kees), 'fatima', volledig)).status).toBe(200);
 
-    const antwoord = await verstrek(melding.sam, 'fatima');
+    const antwoord = await verstrek(melding.kees, 'fatima');
     expect(antwoord.status).toBe(200);
     expect(await antwoord.json()).toMatchObject({ versie: 1 });
-    expect((await verstrek(melding.sam, 'fatima')).status).toBe(409);
+    expect((await verstrek(melding.kees, 'fatima')).status).toBe(409);
 
-    const detail = (await (await vraag('GET', `/meldingen/${melding.sam}`, 'fatima')).json()) as {
+    const detail = (await (await vraag('GET', `/meldingen/${melding.kees}`, 'fatima')).json()) as {
       onderzoek: { uitgevoerdOp: string | null; binnenTermijn: string | null };
     };
     expect(detail.onderzoek.uitgevoerdOp).not.toBeNull();
     expect(detail.onderzoek.binnenTermijn).toBe('ja');
   });
 
-  it('Noor stemde niet in: verstrekken aan Noor weigert met 422 (Awb 2:8)', async () => {
-    await vraag('PUT', verslagVan(melding.noor), 'fatima', volledig);
-    const antwoord = await verstrek(melding.noor, 'fatima');
+  it('Marieke stemde niet in: verstrekken aan Marieke weigert met 422 (Awb 2:8)', async () => {
+    await vraag('PUT', verslagVan(melding.marieke), 'fatima', volledig);
+    const antwoord = await verstrek(melding.marieke, 'fatima');
 
     expect(antwoord.status).toBe(422);
     expect(await antwoord.json()).toEqual({
@@ -209,25 +209,25 @@ describe('verstrekken (R-014, ADR-0028)', () => {
 });
 
 describe('het verslag in het portaal (R-014, GC-065, GC-066)', () => {
-  it('Sam ziet het verstrekte verslag, en in "mijn zaak" een verwijzing', async () => {
-    const zaak = (await (await vraag('GET', `/portaal/meldingen/${melding.sam}`, 'sam')).json()) as {
+  it('Kees ziet het verstrekte verslag, en in "mijn zaak" een verwijzing', async () => {
+    const zaak = (await (await vraag('GET', `/portaal/meldingen/${melding.kees}`, 'kees')).json()) as {
       verslagVerstrekt: boolean;
     };
     expect(zaak.verslagVerstrekt).toBe(true);
 
-    const antwoord = await vraag('GET', `/portaal/meldingen/${melding.sam}/verslag`, 'sam');
+    const antwoord = await vraag('GET', `/portaal/meldingen/${melding.kees}/verslag`, 'kees');
     expect(antwoord.status).toBe(200);
     const verslag = (await antwoord.json()) as { versie: number; onderwerpen: { letter: string; stand: string }[] };
     expect(verslag.versie).toBe(1);
     expect(verslag.onderwerpen.map((o) => [o.letter, o.stand])).toContainEqual(['d', 'niet van toepassing']);
   });
 
-  it('Noor deed de melding namens Sam en ziet het verslag niet: 404 met een auditregel op het verslag', async () => {
+  it('Marieke deed de melding namens Kees en ziet het verslag niet: 404 met een auditregel op het verslag', async () => {
     await vraag('PUT', verslagVan(melding.namens), 'fatima', volledig);
     expect((await verstrek(melding.namens, 'fatima')).status).toBe(200);
 
-    expect((await vraag('GET', `/portaal/meldingen/${melding.namens}/verslag`, 'noor')).status).toBe(404);
-    expect((await vraag('GET', `/portaal/meldingen/${melding.namens}/verslag`, 'sam')).status).toBe(200);
+    expect((await vraag('GET', `/portaal/meldingen/${melding.namens}/verslag`, 'marieke')).status).toBe(404);
+    expect((await vraag('GET', `/portaal/meldingen/${melding.namens}/verslag`, 'kees')).status).toBe(200);
     const regels = await databases
       .voor(vlietdorp)
       .selectFrom('audit')
@@ -239,66 +239,64 @@ describe('het verslag in het portaal (R-014, GC-065, GC-066)', () => {
     expect(regels).toEqual([{ handeling: 'raadplegen geweigerd', objecttype: 'verslag', doel: 'eigen zaak volgen' }]);
   });
 
-  it('een inwoner van een andere gemeente (lotte) ziet het verslag van Sam niet: 404, niets in Vlietdorp', async () => {
-    const inVlietdorp = (await auditOp(vlietdorp, melding.sam)).length;
+  it('een inwoner van een andere gemeente (anita) ziet het verslag van Kees niet: 404, niets in Vlietdorp', async () => {
+    const inVlietdorp = (await auditOp(vlietdorp, melding.kees)).length;
 
-    const antwoord = await vraag('GET', `/portaal/meldingen/${melding.sam}/verslag`, 'lotte');
+    const antwoord = await vraag('GET', `/portaal/meldingen/${melding.kees}/verslag`, 'anita');
 
     expect(antwoord.status).toBe(404);
     expect(await antwoord.text()).not.toContain('Synthetisch: onderwerp a');
-    expect((await auditOp(heuvelstad, melding.sam)).map((r) => [r.handeling, r.object_id, r.gemeente])).toContainEqual([
-      'raadplegen geweigerd',
-      melding.sam,
-      'heuvelstad',
-    ]);
-    expect(await auditOp(vlietdorp, melding.sam)).toHaveLength(inVlietdorp);
+    expect((await auditOp(heuvelstad, melding.kees)).map((r) => [r.handeling, r.object_id, r.gemeente])).toContainEqual(
+      ['raadplegen geweigerd', melding.kees, 'heuvelstad'],
+    );
+    expect(await auditOp(vlietdorp, melding.kees)).toHaveLength(inVlietdorp);
   });
 
   it('zonder token 401', async () => {
-    expect((await vraag('GET', `/portaal/meldingen/${melding.sam}/verslag`)).status).toBe(401);
+    expect((await vraag('GET', `/portaal/meldingen/${melding.kees}/verslag`)).status).toBe(401);
   });
 
-  it('een concept is nooit zichtbaar in het portaal: 404 voor Noor bij haar eigen melding', async () => {
-    expect((await vraag('GET', `/portaal/meldingen/${melding.noor}/verslag`, 'noor')).status).toBe(404);
+  it('een concept is nooit zichtbaar in het portaal: 404 voor Marieke bij haar eigen melding', async () => {
+    expect((await vraag('GET', `/portaal/meldingen/${melding.marieke}/verslag`, 'marieke')).status).toBe(404);
   });
 });
 
 describe('reageren op het verslag (R-015, R-016, GC-057, GC-062)', () => {
   const reactie = (id: string) => `/portaal/meldingen/${id}/verslag/reactie`;
 
-  it('Sam reageert: 201, de laatste reactie staat bij het verslag, en aanvragen is mogelijk', async () => {
-    const eerste = await vraag('POST', reactie(melding.sam), 'sam', { verslag: 'klopt' });
+  it('Kees reageert: 201, de laatste reactie staat bij het verslag, en aanvragen is mogelijk', async () => {
+    const eerste = await vraag('POST', reactie(melding.kees), 'kees', { verslag: 'klopt' });
     expect(eerste.status).toBe(201);
-    const tweede = await vraag('POST', reactie(melding.sam), 'sam', {
+    const tweede = await vraag('POST', reactie(melding.kees), 'kees', {
       verslag: 'klopt',
       oplossing: 'niet eens',
       aanvraag: 'wil aanvragen',
     });
     expect(tweede.status).toBe(201);
 
-    const verslag = (await (await vraag('GET', `/portaal/meldingen/${melding.sam}/verslag`, 'sam')).json()) as {
+    const verslag = (await (await vraag('GET', `/portaal/meldingen/${melding.kees}/verslag`, 'kees')).json()) as {
       reactie: { oplossing: string; aanvraag: string } | null;
     };
     expect(verslag.reactie).toMatchObject({ oplossing: 'niet eens', aanvraag: 'wil aanvragen' });
-    const zaak = (await (await vraag('GET', `/portaal/meldingen/${melding.sam}`, 'sam')).json()) as {
+    const zaak = (await (await vraag('GET', `/portaal/meldingen/${melding.kees}`, 'kees')).json()) as {
       aanvragenMogelijk: { mogelijk: boolean; reden: string | null };
     };
     expect(zaak.aanvragenMogelijk).toEqual({ mogelijk: true, reden: 'onderzoek uitgevoerd' });
   });
 
-  it('een onbekend antwoord 422; Noor bij de melding namens Sam 404; zonder token 401', async () => {
-    expect((await vraag('POST', reactie(melding.sam), 'sam', { verslag: 'misschien' })).status).toBe(422);
-    expect((await vraag('POST', reactie(melding.namens), 'noor', { verslag: 'klopt' })).status).toBe(404);
-    expect((await vraag('POST', reactie(melding.sam), undefined, { verslag: 'klopt' })).status).toBe(401);
+  it('een onbekend antwoord 422; Marieke bij de melding namens Kees 404; zonder token 401', async () => {
+    expect((await vraag('POST', reactie(melding.kees), 'kees', { verslag: 'misschien' })).status).toBe(422);
+    expect((await vraag('POST', reactie(melding.namens), 'marieke', { verslag: 'klopt' })).status).toBe(404);
+    expect((await vraag('POST', reactie(melding.kees), undefined, { verslag: 'klopt' })).status).toBe(401);
   });
 
-  it('een inwoner van een andere gemeente (lotte) reageert op het verslag van Sam: 404, niets in Vlietdorp', async () => {
-    const inVlietdorp = (await auditOp(vlietdorp, melding.sam)).length;
+  it('een inwoner van een andere gemeente (anita) reageert op het verslag van Kees: 404, niets in Vlietdorp', async () => {
+    const inVlietdorp = (await auditOp(vlietdorp, melding.kees)).length;
     const verslag = await databases
       .voor(vlietdorp)
       .selectFrom('verslag')
       .select('id')
-      .where('melding', '=', melding.sam)
+      .where('melding', '=', melding.kees)
       .executeTakeFirstOrThrow();
     const reactiesVoor = await databases
       .voor(vlietdorp)
@@ -307,15 +305,13 @@ describe('reageren op het verslag (R-015, R-016, GC-057, GC-062)', () => {
       .where('verslag', '=', verslag.id)
       .execute();
 
-    const antwoord = await vraag('POST', reactie(melding.sam), 'lotte', { verslag: 'klopt niet' });
+    const antwoord = await vraag('POST', reactie(melding.kees), 'anita', { verslag: 'klopt niet' });
 
     expect(antwoord.status).toBe(404);
-    expect((await auditOp(heuvelstad, melding.sam)).map((r) => [r.handeling, r.object_id, r.gemeente])).toContainEqual([
-      'reageren geweigerd',
-      melding.sam,
-      'heuvelstad',
-    ]);
-    expect(await auditOp(vlietdorp, melding.sam)).toHaveLength(inVlietdorp);
+    expect((await auditOp(heuvelstad, melding.kees)).map((r) => [r.handeling, r.object_id, r.gemeente])).toContainEqual(
+      ['reageren geweigerd', melding.kees, 'heuvelstad'],
+    );
+    expect(await auditOp(vlietdorp, melding.kees)).toHaveLength(inVlietdorp);
     const reactiesNa = await databases
       .voor(vlietdorp)
       .selectFrom('reactie')
@@ -326,6 +322,6 @@ describe('reageren op het verslag (R-015, R-016, GC-057, GC-062)', () => {
   });
 
   it('een consulent kan niet reageren: 403', async () => {
-    expect((await vraag('POST', reactie(melding.sam), 'fatima', { verslag: 'klopt' })).status).toBe(403);
+    expect((await vraag('POST', reactie(melding.kees), 'fatima', { verslag: 'klopt' })).status).toBe(403);
   });
 });

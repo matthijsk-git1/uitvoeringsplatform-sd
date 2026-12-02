@@ -10,7 +10,7 @@ import type { Antwoord, Scherm } from '../scherm.ts';
 // leeg zodra het antwoord er is, en elke handeling met een BSN toetst dat voor de afbeelding (dreigingsmodel
 // contactmoment, CM10). De nummers komen uit de tabel met testinwoners van de API: het eerste kent de gemeente, het
 // tweede niet.
-const BSN_BEKEND = TESTINWONERS.sam.bsn;
+const BSN_BEKEND = TESTINWONERS.kees.bsn;
 const BSN_ONBEKEND = ONBEKEND_BSN;
 
 const VASTLEGGEN = 'POST /api/contactmomenten';

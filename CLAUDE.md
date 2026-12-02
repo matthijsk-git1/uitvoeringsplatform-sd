@@ -72,7 +72,7 @@ TypeScript strict; geen `any` zonder reden in een commentaar.
   vanaf een OCI-artefact van `infra/` in twee delen (eerst het fundament met Keycloak), keyless
   ondertekenen met een eigen Fulcio en TSA en de bouwidentiteit uit de realm `bouw` (niets naar
   buiten), dan de apps, en een rooktest die via de werkplek inlogt als `fatima` en via het portaal
-  als `sam` (ADR-0026), en als `sam` met een eigen adres meldt tot de kennisgeving in Mailpit staat
+  als `kees` (ADR-0026), en als `kees` met een eigen adres meldt tot de kennisgeving in Mailpit staat
   (ADR-0031); meldt de tijd tegen de doeltijd van 15 minuten. De handtekening van SeaweedFS (publieke
   Sigstore) controleert de workflow `images-van-anderen`; `cluster:op` alleen met `CONTROLEER_SEAWEEDFS=ja`
   (ADR-0023, aanvulling 2026-11-13). Daarna
@@ -154,7 +154,7 @@ TypeScript strict; geen `any` zonder reden in een commentaar.
   laptopformaat, zonder horizontaal scrollen (ADR-0026), toetst Terug na uitloggen in werkplek en portaal
   (`terug-na-uitloggen`, VS8), en ruimt op (CI-job `omgeving`; vereist
   Docker, jq, `pnpm install` en de poorten 5173 en 5174 vrij)
-- `pnpm --filter @uitvoeringsplatform/acceptatietests terug-na-uitloggen`: Sam in het portaal en Fatima in de
+- `pnpm --filter @uitvoeringsplatform/acceptatietests terug-na-uitloggen`: Kees in het portaal en Fatima in de
   werkplek loggen uit en gaan Terug; de HTML moet `Cache-Control: no-store` hebben en daarna staan er geen
   gegevens en geen knop Uitloggen meer (dreigingsmodel `verslag.md` I5, VS8). In de volledige Chromium
   (`channel: 'chromium'`) met de bfcache aan. Vereist een draaiende werkplek en portaal (`WERKPLEK_URL`,
@@ -244,8 +244,9 @@ TypeScript strict; geen `any` zonder reden in een commentaar.
   `GET /portaal/berichten/:id` (de eigen berichten, zoals de ontvangstbevestiging; R-021) en `GET` en
   `PUT /portaal/kennisgeving` (e-mailadres en aan of uit voor de kennisgeving, Awb 2:10, ADR-0031). Bij
   `POST /portaal/meldingen` optioneel `instemmingPortaal` (Awb 2:8); "mijn zaak" geeft
-  `aanvragenMogelijk` (R-016). `GET /ik` ook voor een inwoner, zonder BSN (ADR-0026). Testinwoners `sam` en `noor` (Vlietdorp) en
-  `lotte` (Heuvelstad); na een realmwijziging eerst `pnpm infra:down`, want Keycloak importeert een
+  `aanvragenMogelijk` (R-016). `GET /ik` ook voor een inwoner, zonder BSN (ADR-0026). Testinwoners `kees` en `marieke` (Vlietdorp) en
+  `anita` (Heuvelstad): personen uit de testset van RvIG, op één plek in `apps/api/src/personen/adapters/testinwoners.ts`
+  (ADR-0025, aanvulling 2026-12-02); na een realmwijziging eerst `pnpm infra:down`, want Keycloak importeert een
   bestaande realm niet opnieuw
 - `bash scripts/ci/sast.sh`: SAST met Semgrep CE (ADR-0017, CI-job `sast`); faalt op ernst
   ERROR, HIGH of CRITICAL; eigen regels in `scripts/ci/semgrep/regels/`; vereist Docker en jq
@@ -336,7 +337,7 @@ zijn, gaan er elk kwartaal weer uit.)
 - Een harde regel over de audittrail geldt voor elk pad naar de gegevens, ook voor beheerscripts;
   toets een herstel op "de audit is alleen gegroeid" (LES-0009; geborgd in
   `scripts/cluster/oefen-herstel.sh`).
-- Testgebruikers (Sam, Noor, Fatima) zijn gedeeld tussen integratietests, specificaties en axe-runs: een
+- Testgebruikers (Kees, Marieke, Fatima) zijn gedeeld tussen integratietests, specificaties en axe-runs: een
   test zet zelf de toestand die hij toetst en rekent niet op "de enige" of "nog niets". Hetzelfde geldt voor
   een gedeelde teller of limiet, zoals de inloglimiet per adres: een controle rekent niet op een vers venster,
   maar slaagt vanuit elke beginstand die een eerdere stap kan achterlaten (LES-0011; als regel in

@@ -15,7 +15,7 @@ import { legPogingVast } from './werkvoorraad.ts';
 
 // Taken en vragen voor de documenten bij een melding en het persoonlijk plan (R-018, R-020; ADR-0030), in domeintaal
 // (screenplay). Een document hoort bij de melding van een inwoner; de taken noemen die inwoner en de soort ("de offerte
-// bij de melding van Sam"). Geen HTTP- of browserdetails (.claude/rules/testen.md).
+// bij de melding van Kees"). Geen HTTP- of browserdetails (.claude/rules/testen.md).
 
 /** Een synthetisch bestand dat met de eerste bytes een PDF is (R-018); de tekst maakt elk document anders. */
 const pdf = (tekst: string): Uint8Array => new TextEncoder().encode(`%PDF-1.4\n% Synthetisch: ${tekst}\n%%EOF\n`);

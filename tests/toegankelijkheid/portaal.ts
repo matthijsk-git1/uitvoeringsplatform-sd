@@ -1,5 +1,6 @@
 import { AxeBuilder } from '@axe-core/playwright';
 import type { Page } from 'playwright';
+import { TESTINWONERS } from '../../apps/api/src/personen/adapters/testinwoners.ts';
 import { legVast, omgeving } from '../drivers/context.ts';
 import {
   deelDocumentAlsTestgegeven,
@@ -20,11 +21,13 @@ import {
 // en van een laptop. Elke overtreding en elke schending van de CSP laat de check falen (LES-0006).
 // Een automatische check vindt maar een deel van de problemen; handmatig toetsen blijft nodig. Het
 // Keycloak-formulier valt erbuiten. Draait in de omgevingstest, met het portaal in vite preview.
-// Sam is een synthetische testinwoner van Vlietdorp (ADR-0025); elke run maakt een nieuwe melding. Het
+// Kees is een testinwoner van Vlietdorp (ADR-0025; een persoon uit de testset van RvIG); elke run maakt een nieuwe melding. Het
 // verslag en een gedeeld document bij die melding zet de databasedriver klaar als testgegeven
 // (verstrekken en toevoegen vragen een consulent, en een tweede inlog zou tegen de inloglimiet van de BFF
 // kunnen lopen). Het document heeft geen object in de objectopslag; de check volgt die link niet.
 
+/** De naam zoals het portaal hem toont, uit de gesimuleerde BRP. */
+const NAAM_VAN_KEES = `${TESTINWONERS.kees.voornamen} ${TESTINWONERS.kees.achternaam}`;
 const NORMEN = ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa'];
 const FORMATEN = [
   { naam: 'telefoon', breedte: 375, hoogte: 812 },
@@ -59,7 +62,7 @@ async function controleer(pagina: Page, naam: string): Promise<void> {
 let schendingen: string[];
 let mislukt = true;
 try {
-  legVast('Sam', 'Vlietdorp');
+  legVast('Kees', 'Vlietdorp');
 
   const anoniem = await (await nieuweContext()).newPage();
   await anoniem.goto(url('/'));
@@ -72,14 +75,14 @@ try {
   await anoniem.getByText('Het portaal is voor inwoners').waitFor();
   await controleer(anoniem, 'startscherm na een geweigerde inlog');
 
-  const pagina = await logInInHetPortaal(await nieuweContext(), 'Sam');
+  const pagina = await logInInHetPortaal(await nieuweContext(), 'Kees');
   await pagina.getByRole('heading', { name: 'Mijn zaken' }).waitFor();
   await pagina.getByText(/Bezig met laden/).waitFor({ state: 'detached' });
   await controleer(pagina, 'mijn zaken');
 
   await pagina.getByRole('link', { name: 'Een nieuwe melding doen' }).click();
   await pagina.getByText('Stap 1 van 3').waitFor();
-  await pagina.getByText('Sam Jansen').waitFor();
+  await pagina.getByText(NAAM_VAN_KEES).waitFor();
   await controleer(pagina, 'melden, stap 1: uw gegevens');
 
   await pagina.getByRole('button', { name: 'Volgende stap' }).click();
@@ -139,7 +142,7 @@ try {
   await controleer(pagina, 'correctieverzoek niet gevonden');
 
   // Na een herstel uit een back-up: het bericht en de melding bij de keuze voor e-mail (KG9). De markering gaat
-  // daarna weer weg, zodat Sam geen blijvende toestand houdt (LES-0011).
+  // daarna weer weg, zodat Kees geen blijvende toestand houdt (LES-0011).
   const ruimMarkeringOp = await vraagVoorkeurOpnieuwAlsTestgegeven('Vlietdorp', melding);
   try {
     await pagina.goto(url('/berichten'));
@@ -154,13 +157,13 @@ try {
 
   // Berichten en de kennisgeving per e-mail (R-021, ADR-0031).
   await pagina.goto(url('/berichten'));
-  // Sam heeft meer berichten (ook uit andere tests); het nieuwste staat bovenaan.
+  // Kees heeft meer berichten (ook uit andere tests); het nieuwste staat bovenaan.
   await pagina
     .getByRole('link', { name: /^Ontvangstbevestiging van / })
     .first()
     .waitFor();
   await controleer(pagina, 'berichten');
-  // Een e-mail willen zonder adres, ongeacht wat Sam eerder koos (ook in andere tests): de foutmelding.
+  // Een e-mail willen zonder adres, ongeacht wat Kees eerder koos (ook in andere tests): de foutmelding.
   await pagina.getByLabel('Ik wil een e-mail als er een bericht klaarstaat').check();
   await pagina.getByLabel('Uw e-mailadres').fill('');
   await pagina.getByRole('button', { name: 'Opslaan' }).click();

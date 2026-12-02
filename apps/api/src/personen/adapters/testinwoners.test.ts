@@ -1,12 +1,13 @@
 import { readdirSync, readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { parseGemeente } from '../../gemeente/gemeente.js';
+import { TESTBSN_A, TESTBSN_ANDERE_GEMEENTE, TESTBSN_B } from '../../testhulp/bsn.testhulp.js';
 import { parseBsn } from '../domain/koppelen.js';
-import { GesimuleerdeBrp, SYNTHETISCHE_BRP } from './gesimuleerde-brp.js';
-import { ONBEKEND_BSN, TESTINWONERS } from './testinwoners.js';
+import { alsBrpPersoon, GesimuleerdeBrp, SYNTHETISCHE_BRP } from './gesimuleerde-brp.js';
+import { GEMEENTECODES, ONBEKEND_BSN, TESTINWONERS, TESTSET } from './testinwoners.js';
 
-// De tabel met testinwoners is de ene plek voor hun gegevens (plan-testgegevens-brp-v.md, stap B1). De realms noemen
-// dezelfde accounts en nummers, maar zijn JSON en kunnen de tabel niet lezen; deze test houdt ze gelijk.
+// De tabel met testinwoners is de ene plek voor hun gegevens (plan-testgegevens-brp-v.md, stap B1 en B2). De realms
+// noemen dezelfde accounts en nummers, maar zijn JSON en kunnen de tabel niet lezen; deze test houdt ze gelijk.
 
 interface Realm {
   realm: string;
@@ -26,7 +27,8 @@ const haaltElfproef = (bsn: string): boolean =>
   [...bsn].reduce((som, cijfer, i) => som + Number(cijfer) * (i === 8 ? -1 : 9 - i), 0) % 11 === 0;
 
 const inwoners = Object.entries(TESTINWONERS);
-const gemeenten = [...new Set(inwoners.map(([, inwoner]) => inwoner.gemeente))];
+const gemeenten = Object.keys(GEMEENTECODES);
+const codes: Readonly<Record<string, string>> = GEMEENTECODES;
 
 describe('testinwoners', () => {
   it('de realms noemen precies de testinwoners uit de tabel, in dezelfde gemeente en met hetzelfde BSN', () => {
@@ -48,30 +50,73 @@ describe('testinwoners', () => {
     expect(opAccount(uitDeRealms)).toEqual(opAccount(uitDeTabel));
   });
 
-  it('geen twee testinwoners delen een BSN, en het onbekende BSN is van niemand', () => {
+  it('geen twee testinwoners delen een BSN of een persoonslijst, en het onbekende BSN is van niemand', () => {
     const nummers = inwoners.map(([, inwoner]) => inwoner.bsn);
+    const lijsten = inwoners.map(([, inwoner]) => inwoner.persoonslijst);
 
     expect(new Set(nummers).size).toBe(nummers.length);
+    expect(new Set(lijsten).size).toBe(lijsten.length);
     expect(nummers).not.toContain(ONBEKEND_BSN);
   });
 
-  // [A] bij V11, tot stap B2: synthetische nummers halen de elfproef niet en kunnen dus geen uitgegeven BSN zijn.
-  it('elk nummer heeft negen cijfers en haalt de elfproef niet', () => {
-    for (const bsn of [...inwoners.map(([, inwoner]) => inwoner.bsn), ONBEKEND_BSN]) {
+  // Keuze 1 en 2 van het plan: elke testinwoner is een hele persoon uit de testset van RvIG (B-030), met een BSN dat
+  // ook in de lijst met gereserveerde testnummers staat (B-031). Die lijst zelf staat niet in de repo; wat hier te
+  // toetsen is: de elfproef, de reeks waarin onze nummers liggen (9999), en de herkomst per persoon.
+  it('elke testinwoner heeft een herkomst in de testset en een BSN dat de elfproef haalt, uit de reeks 9999', () => {
+    expect(TESTSET).toEqual({ bron: 'B-030', versie: '2026-11-01' });
+    for (const [account, inwoner] of inwoners) {
+      expect(inwoner.persoonslijst, account).toMatch(/^Lg\d\d_\d+$/);
+      expect(inwoner.bsn, account).toMatch(/^9999\d{5}$/);
+      expect(haaltElfproef(inwoner.bsn), account).toBe(true);
+      expect(inwoner.geboortedatum, account).toMatch(/^\d{4}-\d{2}-\d{2}$/);
+    }
+  });
+
+  // Keuze 4: een vaste gemeentecode per gemeente; een testinwoner staat in de testset ingeschreven onder de code van
+  // de gemeente waar hij inlogt (ADR-0025, aanvulling 2026-12-02).
+  it('elke testinwoner staat in de testset ingeschreven onder de gemeentecode van zijn gemeente', () => {
+    expect(GEMEENTECODES).toEqual({ vlietdorp: '0518', heuvelstad: '0363' });
+    for (const [account, inwoner] of inwoners) {
+      expect(inwoner.gemeentecode, account).toBe(codes[inwoner.gemeente]);
+    }
+  });
+
+  // Het account is de voornaam van de testpersoon (keuze 3); de drivers leiden het account af van de naam in de
+  // specificatie ("Kees" wordt `kees`).
+  it('elk account is de voornaam van de testpersoon, in kleine letters', () => {
+    for (const [account, inwoner] of inwoners) {
+      expect(account).toBe(inwoner.voornamen.toLowerCase());
+    }
+  });
+
+  // [A] tot stap B3: het onbekende BSN en de plaatshouders van de golden cases (`BSN-A`, `BSN-B`) zijn synthetische
+  // nummers die de elfproef niet halen en dus geen uitgegeven BSN kunnen zijn. Ze horen bij geen testinwoner: een
+  // nummer uit de testset staat alleen bij de persoon uit de testset (keuze 2).
+  it('het onbekende BSN en de plaatshouders van de golden cases zijn van geen testinwoner en halen de elfproef niet', () => {
+    const nummers = inwoners.map(([, inwoner]) => inwoner.bsn);
+
+    for (const bsn of [ONBEKEND_BSN, TESTBSN_A, TESTBSN_B, TESTBSN_ANDERE_GEMEENTE]) {
       expect(bsn).toMatch(/^\d{9}$/);
       expect(haaltElfproef(bsn)).toBe(false);
+      expect(nummers).not.toContain(bsn);
     }
   });
 
   it('de gesimuleerde BRP kent elke testinwoner in de eigen gemeente, en in geen andere', async () => {
     const brp = new GesimuleerdeBrp(SYNTHETISCHE_BRP);
 
-    for (const [, { gemeente, bsn, ...persoon }] of inwoners) {
+    for (const [, inwoner] of inwoners) {
       for (const andere of gemeenten) {
-        const gevonden = await brp.bevraag(parseGemeente(andere, gemeenten), parseBsn(bsn));
-        expect(gevonden).toEqual(andere === gemeente ? persoon : undefined);
+        const gevonden = await brp.bevraag(parseGemeente(andere, gemeenten), parseBsn(inwoner.bsn));
+        expect(gevonden).toEqual(andere === inwoner.gemeente ? alsBrpPersoon(inwoner) : undefined);
       }
     }
+  });
+
+  it('de gesimuleerde BRP geeft naam, geboortedatum en adres, en niet de herkomst of het BSN', () => {
+    expect(Object.keys(alsBrpPersoon(TESTINWONERS.kees)).sort()).toEqual(
+      ['achternaam', 'geboortedatum', 'huisnummer', 'postcode', 'straat', 'voornamen', 'woonplaats'].sort(),
+    );
   });
 
   it('de gesimuleerde BRP kent het onbekende BSN in geen gemeente', async () => {

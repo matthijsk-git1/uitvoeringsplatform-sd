@@ -60,7 +60,7 @@ cosign_controleer() { # verify | verify-attestation, image@digest, [identiteit],
 
 # Een vers wachtwoord voor elke testgebruiker in elke gemeente. Vult $aanmeldgegevens (een regel
 # per gebruiker, voor op het scherm; niet in CI), $rook_wachtwoord (fatima in vlietdorp) en
-# $rook_wachtwoord_inwoner (sam in vlietdorp, voor het portaal).
+# $rook_wachtwoord_inwoner (kees in vlietdorp, voor het portaal).
 nieuwe_wachtwoorden() {
   local gemeente gebruikers gebruiker id wachtwoord
   aanmeldgegevens=""
@@ -77,7 +77,7 @@ nieuwe_wachtwoorden() {
         fout "wachtwoord zetten voor $gebruiker in $gemeente"
       aanmeldgegevens="$aanmeldgegevens$(printf '  %-12s %-10s %s' "$gemeente" "$gebruiker" "$wachtwoord")"$'\n'
       if [ "$gemeente/$gebruiker" = vlietdorp/fatima ]; then rook_wachtwoord=$wachtwoord; fi
-      if [ "$gemeente/$gebruiker" = vlietdorp/sam ]; then rook_wachtwoord_inwoner=$wachtwoord; fi
+      if [ "$gemeente/$gebruiker" = vlietdorp/kees ]; then rook_wachtwoord_inwoner=$wachtwoord; fi
     done <<<"$gebruikers"
   done
   # Niet in de log van CI (GitHub zet CI): ook wegwerpwachtwoorden horen daar niet.

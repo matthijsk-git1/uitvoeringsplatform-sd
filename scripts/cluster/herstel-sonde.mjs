@@ -3,17 +3,26 @@
 //   node -e "<deze code>" "open dicht dicht dicht" postgres:5432 keycloak:8443 objectopslag:8443 api:3000
 //
 // Het beleid voor uitgaand verkeer van een verse pod is niet meteen actief. De sonde herhaalt daarom de ronde tot de
-// uitkomst de verwachte is, hoogstens SONDE_MAX_MS (standaard tien seconden). Blijft een doel open dat dicht moet
-// zijn, dan meldt de sonde na die tijd de laatste uitkomst en faalt de controle. Ze schrijft twee regels:
+// uitkomst de verwachte is. Na SONDE_MAX_MS (standaard tien seconden) begint ze geen nieuwe ronde meer; de pauze en
+// de ronde die dan al lopen, maakt ze af. Met de standaarden is ze dus na hoogstens ongeveer veertien seconden klaar
+// (tien, een pauze van één en een ronde van hoogstens drie). De time-out per verbinding wordt nooit korter: een trage
+// verbinding die open is, telt nooit als dicht. Blijft een doel open dat dicht moet zijn, dan meldt de sonde de
+// laatste uitkomst en faalt de controle. Ze schrijft twee regels:
 //   sonde <open of dicht per doel>
 //   rondes <aantal>
 // Geen import bovenaan: `node -e` leest dit als CommonJS. Getest in scripts/ci/test-herstel-sonde.mjs.
 (async () => {
   const net = await import('node:net');
   const [verwacht, ...doelen] = process.argv.slice(1);
-  const maximum = Number(process.env.SONDE_MAX_MS ?? 10_000);
-  const perVerbinding = Number(process.env.SONDE_TIMEOUT_MS ?? 3_000);
-  const pauze = Number(process.env.SONDE_PAUZE_MS ?? 1_000);
+  // Een instelling telt alleen als ze een getal groter dan nul is; anders geldt de standaard. Een lege of ongeldige
+  // waarde zou het wachten of de time-out anders zonder melding uitzetten.
+  const instelling = (naam, standaard) => {
+    const waarde = Number(process.env[naam]);
+    return Number.isFinite(waarde) && waarde > 0 ? waarde : standaard;
+  };
+  const maximum = instelling('SONDE_MAX_MS', 10_000);
+  const perVerbinding = instelling('SONDE_TIMEOUT_MS', 3_000);
+  const pauze = instelling('SONDE_PAUZE_MS', 1_000);
 
   const probeer = (doel) =>
     new Promise((klaar) => {

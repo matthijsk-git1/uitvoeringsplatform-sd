@@ -1,7 +1,8 @@
 // Test de sonde van de herstelpod (scripts/cluster/herstel-sonde.mjs) zonder cluster, tegen poorten op 127.0.0.1:
 // ze wacht begrensd op een doel dat dicht moet worden, maar meldt "open" als het open blijft, zodat de controle in
 // controleer-afscherming.sh dan faalt (LES-0007: toets een veiligheidscontrole op wat hij moet weigeren). De sonde
-// loopt zoals in de pod, met `node -e`. In pnpm controle; vereist node.
+// loopt zoals in de pod, met `node -e`. Geen geval hangt af van hoe snel dat proces start: de poort die dicht gaat,
+// sluit zichzelf na de eerste verbinding. In pnpm controle; vereist node.
 import { execFile } from 'node:child_process';
 import { readFileSync } from 'node:fs';
 import net from 'node:net';
@@ -27,8 +28,24 @@ async function dichtePoort() {
   return poort.doel;
 }
 
-async function draai(verwacht, doelen) {
-  const { stdout } = await voerUit(process.execPath, ['-e', sonde, verwacht, ...doelen], { env: omgeving });
+/**
+ * Een poort die na de eerste verbinding dicht gaat, zoals het beleid van een verse pod dat even later actief wordt:
+ * de eerste ronde van de sonde ziet hem open, een latere dicht. Zonder klok, dus ook goed op een trage machine.
+ */
+async function poortDieDichtGaat() {
+  const server = net.createServer((socket) => {
+    socket.destroy();
+    server.close();
+  });
+  await new Promise((klaar) => server.listen(0, '127.0.0.1', klaar));
+  return `127.0.0.1:${server.address().port}`;
+}
+
+/** Draait de sonde; `extra` zet of overschrijft instellingen. Stopt de sonde met een fout, dan is er geen uitkomst. */
+async function draai(verwacht, doelen, extra = {}) {
+  const { stdout } = await voerUit(process.execPath, ['-e', sonde, verwacht, ...doelen], {
+    env: { ...omgeving, ...extra },
+  }).catch((fout) => ({ stdout: String(fout.stdout ?? '') }));
   return {
     uitkomst: /^sonde (.*)$/m.exec(stdout)?.[1],
     rondes: Number(/^rondes (\d+)$/m.exec(stdout)?.[1]),
@@ -47,7 +64,6 @@ function geval(naam, klopt, gekregen) {
 
 const open = await openPoort();
 const blijftOpen = await openPoort();
-const wordtDicht = await openPoort();
 const dicht = await dichtePoort();
 
 // 1. Alles is meteen zoals verwacht: één ronde.
@@ -63,8 +79,7 @@ geval(
 );
 
 // 3. Een doel is eerst open en gaat binnen de wachttijd dicht, zoals het beleid van een verse pod: de sonde wacht erop.
-setTimeout(() => void wordtDicht.sluit(), 400);
-gekregen = await draai('open dicht', [open.doel, wordtDicht.doel]);
+gekregen = await draai('open dicht', [open.doel, await poortDieDichtGaat()]);
 geval(
   'wordt dicht binnen de wachttijd: de sonde meldt dicht, na meer dan één ronde',
   gekregen.uitkomst === 'open dicht' && gekregen.rondes > 1,
@@ -74,6 +89,18 @@ geval(
 // 4. Een doel dat open moet zijn, is dicht: ook dat meldt de sonde zoals het is.
 gekregen = await draai('open dicht', [dicht, dicht]);
 geval('dicht waar open moet: de sonde meldt dicht', gekregen.uitkomst === 'dicht dicht', gekregen);
+
+// 5. Een lege of ongeldige instelling zet het wachten of de time-out niet stil uit: dan geldt de standaard. Zonder
+// wachten zou de sonde hier na één ronde "open open" melden; met een ongeldige time-out zou ze geen uitkomst geven.
+gekregen = await draai('open dicht', [open.doel, await poortDieDichtGaat()], {
+  SONDE_MAX_MS: '',
+  SONDE_TIMEOUT_MS: 'abc',
+});
+geval(
+  'lege en ongeldige instelling: de standaard geldt, de sonde wacht en meldt dicht',
+  gekregen.uitkomst === 'open dicht' && gekregen.rondes > 1,
+  gekregen,
+);
 
 await open.sluit();
 await blijftOpen.sluit();

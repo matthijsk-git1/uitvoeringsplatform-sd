@@ -323,16 +323,28 @@ besloten.
 - [A] Dat beleid is voor een nieuwe pod niet meteen actief: er is een kort venster na de start. Het patroon past
   daarbij (alleen het doel dat van het uitgaande beleid afhangt, was open), maar de race is niet nagebootst.
 - [F] Besluit van de eigenaar (Matthijs, 2026-12-02): de sonde wacht begrensd. Ze herhaalt de ronde tot de uitkomst de
-  verwachte is, hoogstens tien seconden, en meldt daarna wat er is. Blijft een doel open, dan faalt de controle. De
-  controle toetst daarmee "binnen tien seconden na de start", niet meer "direct". Had de sonde meer dan één ronde
+  verwachte is en meldt daarna wat er is. Blijft een doel open, dan faalt de controle. Had de sonde meer dan één ronde
   nodig, dan staat dat in de uitvoer.
+- [F] De grens: na tien seconden begint de sonde geen nieuwe ronde meer. De pauze (één seconde) en de ronde (hoogstens
+  drie seconden, de time-out per verbinding) die dan al lopen, maakt ze af. Ze is dus na hoogstens ongeveer veertien
+  seconden klaar, en de controle toetst "binnen ongeveer veertien seconden na de start", niet meer "direct". De
+  time-out per verbinding wordt nooit korter: een trage verbinding die open is, telt nooit als dicht.
 - [F] De sonde staat in `scripts/cluster/herstel-sonde.mjs` en is getest in `scripts/ci/test-herstel-sonde.mjs`
-  (in `pnpm controle`): meteen goed, een doel dat open blijft (de sonde meldt open), en een doel dat binnen de
-  wachttijd dicht gaat.
+  (in `pnpm controle`): meteen goed, een doel dat open blijft (de sonde meldt open), een doel dat binnen de
+  wachttijd dicht gaat, en een lege of ongeldige instelling (dan geldt de standaard).
+- [F] De controle leest de uitvoer van de pod met `herstelpod_uitkomst` (`scripts/cluster/netwerkcontroles.sh`,
+  getest in `scripts/ci/test-netwerkcontroles.sh`). Zonder uitkomst van de sonde toont ze de laatste regels van
+  kubectl en de pod. Na meer dan één ronde noemt ze de oorzaak alleen als vermoeden, en alleen als de uitkomst klopt.
 - [F] Wat dit betekent voor het echte herstel: het beleid voor uitgaand verkeer is een extra slot. herstel-cli praat
-  alleen met postgres, en de pod heeft geen sleutel van de objectopslag (ADR-0030). In het venster na de start kan
-  de pod technisch ook bij Keycloak komen.
+  alleen met postgres, en de pod heeft geen sleutel van de objectopslag (ADR-0030).
+- [A] In het venster geldt voor de pod nog geen enkel beleid voor uitgaand verkeer, ook `standaard-weigeren` niet.
+  Alleen het beleid voor binnenkomend verkeer van het doel houdt hem dan tegen. Bereikbaar is dan Keycloak, en ook
+  wat buiten de namespace ligt en zelf geen beleid heeft, zoals de API-server van het cluster en het netwerk buiten
+  het cluster. Dit volgt uit de aanname hierboven. Gemeten is alleen Keycloak, één keer.
+- [Q] Moet de sonde ook een doel buiten de namespace toetsen? De andere pods hebben in `netwerkcontroles.sh` een
+  controle op "internet (1.1.1.1:443)"; de herstelpod niet.
 - [Q] Geldt hetzelfde venster buiten kind, met een ander netwerk? Niet onderzocht.
+- [F] Besluit van de eigenaar (Matthijs, 2026-12-02): geen lesrecord voor deze fout.
 
 ## Gevolgen
 

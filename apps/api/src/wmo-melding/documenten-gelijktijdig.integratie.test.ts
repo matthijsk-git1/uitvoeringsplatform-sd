@@ -12,6 +12,7 @@ import type { PortaalLezer } from './application/eigen-zaak-inzien.js';
 import { MeldingNietGevonden } from './application/melding-inzien.js';
 import { PersoonlijkPlanIndienen } from './application/persoonlijk-plan.js';
 import { parseBsn } from '../personen/domain/koppelen.js';
+import { TESTBSN_A } from '../testhulp/bsn.testhulp.js';
 
 // Gelijktijdig bij documenten (ADR-0033; T3 en T5 in docs/dreigingsmodel/verslag.md), tegen de echte
 // database met de app-rol. Alleen postgres: de inhoud gaat naar een opslag in het geheugen.
@@ -186,7 +187,7 @@ const portaalVoor = (persoon: string): PortaalLezer => ({
   meldingenAlsCliënt: async () => [],
 });
 
-const SAM = { id: id('u-sam'), gemeente: vlietdorp, rollen: ['inwoner'], bsn: parseBsn('111111111') };
+const SAM = { id: id('u-sam'), gemeente: vlietdorp, rollen: ['inwoner'], bsn: parseBsn(TESTBSN_A) };
 
 const herverdeel = (melding: string) => async (trx: Transaction<Schema>) => {
   // Zoals herverdelen: een update op de toewijzing, nog niet gecommit.

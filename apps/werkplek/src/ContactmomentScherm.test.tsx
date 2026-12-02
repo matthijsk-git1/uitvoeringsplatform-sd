@@ -1,5 +1,6 @@
 import { fireEvent, render, screen, within } from '@testing-library/react';
 import { beforeEach, describe, expect, it } from 'vitest';
+import { ONBEKEND_BSN, TESTINWONERS } from '../../api/src/personen/adapters/testinwoners';
 import { App } from './App';
 import { gebruikNepBff, type Route } from './test/nep-bff';
 import { anoniemContactmoment, contactmomentAanInwoner } from './voorbeelden/contactmoment';
@@ -12,10 +13,10 @@ import { teamleider } from './voorbeelden/ik';
 
 const bff = gebruikNepBff();
 
-// Synthetische nummers die de elfproef niet halen, zoals elders in de repo; de officiële test-BSN's staan nog niet
-// in het bronregister ([Q] V11). Het eerste kent de gemeente (Sam), het tweede niet.
-const BSN_BEKEND = '111111111';
-const BSN_ONBEKEND = '999999999';
+// De nummers komen uit de tabel met testinwoners van de API, de ene plek voor test-BSN's (plan-testgegevens-brp-v.md,
+// stap B1). Het eerste kent de gemeente, het tweede niet.
+const BSN_BEKEND = TESTINWONERS.sam.bsn;
+const BSN_ONBEKEND = ONBEKEND_BSN;
 
 const VASTLEGGEN = 'POST /api/contactmomenten';
 const REGISTREREN = `POST /api/contactmomenten/${contactmomentAanInwoner.id}/melding`;

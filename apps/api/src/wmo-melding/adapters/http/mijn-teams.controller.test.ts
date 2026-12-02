@@ -19,6 +19,7 @@ import { MijnTeamsBekijken } from '../../application/mijn-teams-bekijken.js';
 import type { MijnTeamstransacties } from '../../application/poorten.js';
 import type { LidMetNaam } from '../../domain/team.js';
 import { MijnTeamsController } from './mijn-teams.controller.js';
+import { TESTBSN_A } from '../../../testhulp/bsn.testhulp.js';
 
 // GET /mijn-teams over HTTP (ADR-0034), met de echte guards en tokencontrole, en een opslag in het geheugen per
 // gemeente. De negatieve gevallen uit het plan: zonder, verlopen of vervalst token 401; een inwoner of consulent 403
@@ -199,7 +200,7 @@ describe('GET /mijn-teams (ADR-0034)', () => {
       realm: 'vlietdorp',
       rollen,
       sub,
-      ...(rollen.includes('inwoner') ? { bsn: '999993653' } : {}),
+      ...(rollen.includes('inwoner') ? { bsn: TESTBSN_A } : {}),
     });
 
     expect((await vraag(token)).status).toBe(403);

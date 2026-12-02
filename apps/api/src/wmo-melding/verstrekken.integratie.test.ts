@@ -8,6 +8,7 @@ import { leesBeheerConfiguratie, leesConfiguratie } from '../gemeente/configurat
 import { type GemeenteId, parseGemeente } from '../gemeente/gemeente.js';
 import { GemeenteDatabases, maakPostgresDatabase } from '../gemeente/gemeente-databases.js';
 import { meldAan, type TestGebruiker } from '../testhulp/keycloak.testhulp.js';
+import { TESTBSN_A } from '../testhulp/bsn.testhulp.js';
 
 // Verstrekken en het verslag in het portaal tegen de echte Keycloak en database (job omgeving; R-014,
 // ADR-0028). Het hele pad: melden in het portaal met en zonder instemming (B-007 art. 2:8), het concept,
@@ -19,7 +20,7 @@ const beheer = leesBeheerConfiguratie(process.env);
 const toegestaan = configuratie.gemeenten.map((g) => g.gemeente);
 const vlietdorp: GemeenteId = parseGemeente('vlietdorp', toegestaan);
 const heuvelstad: GemeenteId = parseGemeente('heuvelstad', toegestaan);
-const BSN_SAM = '111111111';
+const BSN_SAM = TESTBSN_A;
 
 let databases: GemeenteDatabases;
 let gebruikers: Record<string, TestGebruiker>;

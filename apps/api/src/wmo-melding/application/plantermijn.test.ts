@@ -10,6 +10,7 @@ import { MeldingIndienen } from './melding-indienen.js';
 import { MeldingInzien } from './melding-inzien.js';
 import { PersoonKoppelen } from './persoon-koppelen.js';
 import type { MeldingGegevens } from './poorten.js';
+import { TESTBSN_A } from '../../testhulp/bsn.testhulp.js';
 
 // Golden cases GC-027 t/m GC-032, GC-036 en GC-050: de plantermijn en het ontvangsttijdstip (R-001,
 // R-008; besluiten-briefing-b.md). Elke case loopt via de use case: van het tijdstip van ontvangst naar
@@ -17,7 +18,7 @@ import type { MeldingGegevens } from './poorten.js';
 // ze geeft; in november en maart (vóór 2027-03-28) is Nederlandse tijd UTC+1, eind april UTC+2.
 // [Q] V11: `BSN-A` is een synthetisch nummer dat de elfproef niet haalt [A].
 const vlietdorp = parseGemeente('vlietdorp', ['vlietdorp']);
-const BSN_A = parseBsn('111111111');
+const BSN_A = parseBsn(TESTBSN_A);
 const sam = { id: 'u-sam', gemeente: vlietdorp, rollen: ['inwoner'], bsn: BSN_A };
 
 /** Sam Jansen (P-1) meldt voor zichzelf; de melding bereikt Vlietdorp op `ontvangenOp`. */

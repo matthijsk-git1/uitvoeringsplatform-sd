@@ -7,12 +7,13 @@ import { GeheugenZaakopslag, volgnummers } from './geheugen-zaakopslag.testhulp.
 import { DoelNietToegestaan, type eisDoel } from '../domain/rol-doel.js';
 import { BsnNietBevestigd, PersoonKoppelen, SYSTEEMACTOR, type Ontvangen } from './persoon-koppelen.js';
 import type { NieuwePersoon } from '../../personen/application/personenopslag.js';
+import { TESTBSN_A, TESTBSN_B } from '../../testhulp/bsn.testhulp.js';
 
 // Golden cases GC-019 t/m GC-022: koppelen door de systeemactor (R-006). [Q] V11: `BSN-A` en
-// `BSN-B` zijn synthetische nummers die de elfproef niet halen [A], tot de officiële test-BSN's in het
-// bronregister staan.
+// `BSN-B` zijn synthetische nummers die de elfproef niet halen [A], tot stap B2 van
+// docs/ontwerp/plan-testgegevens-brp-v.md.
 const vlietdorp = parseGemeente('vlietdorp', ['vlietdorp']);
-const BSN = { 'BSN-A': parseBsn('111111111'), 'BSN-B': parseBsn('222222222') } as const;
+const BSN = { 'BSN-A': parseBsn(TESTBSN_A), 'BSN-B': parseBsn(TESTBSN_B) } as const;
 
 const samJansen = (bsn: (typeof BSN)[keyof typeof BSN] | null, adres: Partial<NieuwePersoon> = {}): NieuwePersoon => ({
   id: 'P-1',

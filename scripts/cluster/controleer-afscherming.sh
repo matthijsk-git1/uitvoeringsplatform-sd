@@ -41,23 +41,21 @@ netwerkcontroles
 
 echo "== De herstelpod: alleen naar postgres (ADR-0021, aanvulling 2026-11-14)"
 # Een pod zoals herstel.sh hem start (gedeeld.sh), met een sonde in plaats van herstel-cli. Hij leeft alleen zo
-# lang als de sonde. Per doel open of dicht, op één regel.
-herstel_sonde='
-  const net = require("net");
-  const doelen = process.argv.slice(1).map((d) => d.split(":"));
-  Promise.all(doelen.map(([h, p]) => new Promise((klaar) => {
-    const s = net.connect(Number(p), h);
-    s.setTimeout(3000);
-    s.on("connect", () => { s.destroy(); klaar("open"); });
-    for (const e of ["timeout", "error"]) s.on(e, () => { s.destroy(); klaar("dicht"); });
-  }))).then((u) => console.log("sonde " + u.join(" ")));'
+# lang als de sonde. Per doel open of dicht, op één regel. Het beleid voor uitgaand verkeer van een verse pod is niet
+# meteen actief [A]: de sonde (herstel-sonde.mjs) herhaalt de ronde tot de uitkomst klopt en meldt daarna wat er is.
+# Na tien seconden begint ze geen nieuwe ronde meer; ze is na hoogstens ongeveer veertien seconden klaar. Blijft een
+# doel open, dan faalt de controle (ADR-0021, aanvulling 2026-12-02; getest in scripts/ci/test-herstel-sonde.mjs).
+# herstelpod_uitkomst (netwerkcontroles.sh) leest de uitvoer; zonder uitkomst toont ze wat kubectl en de pod zeiden.
+herstel_sonde=$(cat scripts/cluster/herstel-sonde.mjs)
+herstel_verwacht="open dicht dicht dicht"
 herstel_pod="herstel-sonde-$(od -An -N4 -tx1 /dev/urandom | tr -d ' \n')"
-herstel_uit=$(k -n "$NS" run "$herstel_pod" -i --rm --quiet --restart=Never --image="$(api_image)" \
+herstel_log=$(k -n "$NS" run "$herstel_pod" -i --rm --quiet --restart=Never --image="$(api_image)" \
   --override-type=strategic --overrides="$(herstelpod_overrides "$herstel_pod" "$(api_image)" \
-  "$(jq -cn --arg c "$herstel_sonde" '["-e", $c, "postgres:5432", "keycloak:8443", "objectopslag:8443", "api:3000"]')")" \
-  </dev/null 2>&1 | sed -n 's/^sonde //p' || true)
-verwacht "herstelpod -> postgres:5432, keycloak:8443, objectopslag:8443, api:3000" "open dicht dicht dicht" \
-  "${herstel_uit:-geen uitkomst (pod niet gestart)}"
+  "$(jq -cn --arg c "$herstel_sonde" --arg v "$herstel_verwacht" \
+    '["-e", $c, $v, "postgres:5432", "keycloak:8443", "objectopslag:8443", "api:3000"]')")" \
+  </dev/null 2>&1 || true)
+herstelpod_uitkomst "herstelpod -> postgres:5432, keycloak:8443, objectopslag:8443, api:3000" "$herstel_verwacht" \
+  "$herstel_log"
 
 echo "== Mailpit: SMTP alleen met TLS (ADR-0031)"
 # Vanuit de kennisgever: met TLS en de CA van het cluster (NODE_EXTRA_CA_CERTS) groet Mailpit met 220;

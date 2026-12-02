@@ -6,14 +6,15 @@ import { EigenZaakInzien, type PortaalLezer } from './eigen-zaak-inzien.js';
 import { GeheugenDocumentopslag } from './geheugen-documentopslag.testhulp.js';
 import { PersoonlijkPlanIndienen } from './persoonlijk-plan.js';
 import { kalenderdatum } from '../domain/kalenderdatum.js';
+import { TESTBSN_A, TESTBSN_ANDERE_GEMEENTE, TESTBSN_B } from '../../testhulp/bsn.testhulp.js';
 
 // Golden case GC-037 en randgevallen bij het persoonlijk plan (R-020; R-VB3; besluiten-briefing-b.md,
 // besluiten voor de bouw punt 6 t/m 10). Gemeente Vlietdorp; ID's synthetisch [A]. Sam Jansen is P-1
 // (`BSN-A`, synthetisch); zijn melding M-1 bereikte Vlietdorp op 2026-11-20 (vrijdag) om 14:00 Nederlandse
 // tijd. Noor (P-2) is geen cliënt bij M-1.
 const vlietdorp = parseGemeente('vlietdorp', ['vlietdorp']);
-const SAM = { id: 'u-sam', gemeente: vlietdorp, rollen: ['inwoner'], bsn: parseBsn('111111111') };
-const NOOR = { id: 'u-noor', gemeente: vlietdorp, rollen: ['inwoner'], bsn: parseBsn('222222222') };
+const SAM = { id: 'u-sam', gemeente: vlietdorp, rollen: ['inwoner'], bsn: parseBsn(TESTBSN_A) };
+const NOOR = { id: 'u-noor', gemeente: vlietdorp, rollen: ['inwoner'], bsn: parseBsn(TESTBSN_B) };
 const plan = new TextEncoder().encode('%PDF-1.7 synthetisch persoonlijk plan');
 
 function opzet(nu = '2026-12-01T09:00:00.000Z') {
@@ -21,7 +22,7 @@ function opzet(nu = '2026-12-01T09:00:00.000Z') {
   // Schrijven zonder lock op de melding faalt (ADR-0033).
   opslag.eisLock = true;
   opslag.betrokkenheden = [{ melding: 'M-1', persoon: 'P-1', rol: 'cliënt' }];
-  const personen: Record<string, string> = { '111111111': 'P-1', '222222222': 'P-2' };
+  const personen: Record<string, string> = { [TESTBSN_A]: 'P-1', [TESTBSN_B]: 'P-2' };
   const portaal: PortaalLezer = {
     persoonMetBsn: async (_g, bsn) => personen[bsn],
     rollenBij: async (_g, melding, persoon) =>
@@ -105,7 +106,12 @@ describe('het persoonlijk plan: randgevallen (R-020)', () => {
 
   it('een inwoner zonder persoon in de gemeente: 404, de auditregel noemt de inlog met actortype inlog', async () => {
     const { opslag, indienen } = opzet();
-    const onbekend = { id: 'u-onbekend', gemeente: vlietdorp, rollen: ['inwoner'], bsn: parseBsn('333333333') };
+    const onbekend = {
+      id: 'u-onbekend',
+      gemeente: vlietdorp,
+      rollen: ['inwoner'],
+      bsn: parseBsn(TESTBSN_ANDERE_GEMEENTE),
+    };
 
     expect(statusVoorWeigering(await fout(indienen.indienen(onbekend, 'M-1', plan)))).toBe(404);
     expect(opslag.documenten).toEqual([]);

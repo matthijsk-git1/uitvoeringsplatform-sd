@@ -177,3 +177,33 @@ De tekst hierboven blijft staan. Matthijs heeft de zeven keuzes en de open vrage
 - [F] Open vraag 5 (aan RvIG) is voor nu niet nodig: keuze 1 gebruikt alleen de 799 nummers.
 - [Q] Drie personen zijn genoeg voor wat er nu getest wordt. Vraagt een test er meer (bijvoorbeeld melden namens een
   ander), dan kiezen we die erbij uit dezelfde gemeentecode.
+
+## Aanvulling 2026-12-02: stap B1, één plek voor testpersonen
+
+Nog dezelfde nummers; het gedrag is niet veranderd.
+
+- [F] **De tabel:** `apps/api/src/personen/adapters/testinwoners.ts`. Per account de testinwoner (gemeente, BSN, naam,
+  geboortedatum, adres) en het BSN dat geen gemeente kan kennen. Het bestand heeft geen imports, zodat ook `tests/`
+  het leest. Hier komen in stap B2 de personen uit de testset en de gemeentecodes.
+- [F] **De gesimuleerde BRP** leidt haar vaste set af van de tabel.
+- [F] **De tests van de API** (22 bestanden) gebruiken namen uit `testhulp/bsn.testhulp.ts`: `TESTBSN_A` en `TESTBSN_B`
+  (de plaatshouders `BSN-A` en `BSN-B` van de golden cases), `TESTBSN_ANDERE_GEMEENTE` en `TESTBSN_ONBEKEND`. De namen
+  hangen niet aan een account: in stap B2 hoeven deze tests niet te veranderen.
+- [F] **Buiten de API** lezen de drivers (`tests/drivers/bsn.ts`), de toegankelijkheidscheck, het schermenboek en de
+  componenttest van het contactmoment dezelfde tabel. De drivers lazen het BSN eerst uit de realm-export.
+- [F] **De bewaking:** `testinwoners.test.ts` toetst dat de realms precies de accounts uit de tabel noemen, in dezelfde
+  gemeente en met hetzelfde BSN; dat geen twee testinwoners een BSN delen; dat geen nummer de elfproef haalt (de
+  aanname tot stap B2); en dat de gesimuleerde BRP elke testinwoner alleen in de eigen gemeente kent.
+- [F] **Twee nummers die de eerste telling miste**, gevonden met een tweede, bredere zoekopdracht: een synthetisch
+  nummer in `portaal.controller.test.ts`, en in `mijn-teams.controller.test.ts` een nummer dat de elfproef haalt en in
+  de testset van RvIG staat (B-030), zoals het nummer van 2026-12-01. Beide zijn vervangen door een naam uit de
+  testhulp. De typecheck vindt zo'n los nummer niet: het is gewoon tekst. Tot de controle uit stap B3 er is, vindt
+  alleen zoeken ze.
+- [F] **Wat blijft staan:** de nummers in de realms (JSON, bewaakt door de test hierboven), in de fixture van
+  `scripts/ci/test-controles.sh` (die de controle op de realms toetst en in stap B2 met die controle verandert) en in
+  documentatie (het demoscript, reviews).
+- [P] **Voor stap B3:** `synthetischNummer()` in de testhulp maakt willekeurige nummers die de elfproef niet halen;
+  zeven testbestanden gebruiken het. Met de elfproef in `parseBsn` hebben die een andere bron nodig.
+- [Q] De fixture van `test-controles.sh` gebruikt het bekende voorbeeldnummer dat de elfproef haalt, om te toetsen dat
+  de controle zo'n nummer weigert. Of dat een uitgegeven BSN is, is niet nagegaan. In stap B2 wordt het een
+  gereserveerd testnummer dat niet in de tabel staat.

@@ -8,14 +8,14 @@ import { leesConfiguratie } from '../gemeente/configuratie.js';
 import { type GemeenteId, parseGemeente } from '../gemeente/gemeente.js';
 import { GemeenteDatabases } from '../gemeente/gemeente-databases.js';
 import { vandaagInNederland } from '../klok.js';
-import { synthetischNummer } from '../testhulp/bsn.testhulp.js';
+import { TESTBSN_A, TESTBSN_B, synthetischNummer } from '../testhulp/bsn.testhulp.js';
 import { meldAan, type TestGebruiker } from '../testhulp/keycloak.testhulp.js';
 
 // Het portaal tegen de echte Keycloak en database (job omgeving; ADR-0025). Sam en Noor zijn
 // testinwoners van Vlietdorp, Lotte van Heuvelstad, met de synthetische nummers uit de realms en de
 // gesimuleerde BRP (SYNTHETISCHE_BRP). Herhaalbaar: een persoon kan van een vorige run al bestaan.
-const BSN_SAM = '111111111';
-const BSN_NOOR = '222222222';
+const BSN_SAM = TESTBSN_A;
+const BSN_NOOR = TESTBSN_B;
 
 const configuratie = leesConfiguratie(process.env);
 const toegestaan = configuratie.gemeenten.map((g) => g.gemeente);

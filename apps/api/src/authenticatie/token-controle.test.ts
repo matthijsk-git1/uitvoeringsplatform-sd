@@ -11,6 +11,7 @@ import {
   type TestSleutels,
 } from './sleutels.testhulp.js';
 import { NietGeauthenticeerd, TokenControle } from './token-controle.js';
+import { TESTBSN_A } from '../testhulp/bsn.testhulp.js';
 
 const gemeenten = ['vlietdorp', 'heuvelstad'].map((g) => parseGemeente(g, ['vlietdorp', 'heuvelstad']));
 const configuratie = leesAuthenticatieConfiguratie({ KEYCLOAK_URL, API_AUDIENCE: AUDIENCE }, gemeenten);
@@ -32,21 +33,21 @@ describe('TokenControle', () => {
       realm: 'vlietdorp',
       rollen: ['inwoner'],
       sub: 'u-sam',
-      bsn: '111111111',
+      bsn: TESTBSN_A,
     });
 
     expect(await controle.controleer(bearer(token))).toEqual({
       id: 'u-sam',
       gemeente: 'vlietdorp',
       rollen: ['inwoner'],
-      bsn: '111111111',
+      bsn: TESTBSN_A,
     });
   });
 
   it.each([
     ['zonder claim bsn', undefined],
     ['met een BSN van acht cijfers', '11111111'],
-    ['met een BSN als getal', 111111111],
+    ['met een BSN als getal', Number(TESTBSN_A)],
   ])('weigert een inwoner %s', async (_omschrijving, bsn) => {
     const token = await maakToken(sleutels, { realm: 'vlietdorp', rollen: ['inwoner'], bsn });
 
@@ -54,7 +55,7 @@ describe('TokenControle', () => {
   });
 
   it.each([['consulent'], ['teamleider']])('weigert een token met inwoner en %s (ADR-0025)', async (rol) => {
-    const token = await maakToken(sleutels, { realm: 'vlietdorp', rollen: ['inwoner', rol], bsn: '111111111' });
+    const token = await maakToken(sleutels, { realm: 'vlietdorp', rollen: ['inwoner', rol], bsn: TESTBSN_A });
 
     await expect(controle.controleer(bearer(token))).rejects.toBeInstanceOf(NietGeauthenticeerd);
   });
@@ -64,14 +65,14 @@ describe('TokenControle', () => {
   it.each([[['systeem']], [['consulent', 'systeem']], [['inwoner', 'systeem']]])(
     'weigert een token met de rol systeem (%j)',
     async (rollen) => {
-      const token = await maakToken(sleutels, { realm: 'vlietdorp', rollen, bsn: '111111111' });
+      const token = await maakToken(sleutels, { realm: 'vlietdorp', rollen, bsn: TESTBSN_A });
 
       await expect(controle.controleer(bearer(token))).rejects.toBeInstanceOf(NietGeauthenticeerd);
     },
   );
 
   it('een medewerker krijgt nooit een BSN, ook niet als het token er een heeft', async () => {
-    const token = await maakToken(sleutels, { realm: 'vlietdorp', rollen: ['consulent'], bsn: '111111111' });
+    const token = await maakToken(sleutels, { realm: 'vlietdorp', rollen: ['consulent'], bsn: TESTBSN_A });
 
     expect(await controle.controleer(bearer(token))).not.toHaveProperty('bsn');
   });

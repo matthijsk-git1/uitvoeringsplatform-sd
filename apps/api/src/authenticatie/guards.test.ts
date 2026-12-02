@@ -11,6 +11,7 @@ import { leesAuthenticatieConfiguratie } from './configuratie.js';
 import { Rollen, ToegangInUseCase } from './decorators.js';
 import { AUDIENCE, KEYCLOAK_URL, maakTestSleutels, maakToken, type TestSleutels } from './sleutels.testhulp.js';
 import { TokenControle } from './token-controle.js';
+import { TESTBSN_A } from '../testhulp/bsn.testhulp.js';
 
 // Alleen voor deze test: een route die alleen consulenten mogen, een zonder @Rollen, en een waar de
 // use case de rol controleert (ADR-0020).
@@ -116,7 +117,7 @@ describe('guards', () => {
   });
 
   it('een inwoner op een route met @ToegangInUseCase: 403, die routes zijn voor de werkplek (ADR-0025)', async () => {
-    const token = await maakToken(sleutels, { realm: 'vlietdorp', rollen: ['inwoner'], bsn: '111111111' });
+    const token = await maakToken(sleutels, { realm: 'vlietdorp', rollen: ['inwoner'], bsn: TESTBSN_A });
 
     expect((await vraag('/test/toegang-in-use-case', token)).status).toBe(403);
   });
@@ -126,14 +127,14 @@ describe('guards', () => {
       realm: 'vlietdorp',
       rollen: ['inwoner'],
       sub: 'u-sam',
-      bsn: '111111111',
+      bsn: TESTBSN_A,
     });
     const antwoord = await vraag('/ik', token);
 
     expect(antwoord.status).toBe(200);
     const tekst = await antwoord.text();
     expect(JSON.parse(tekst)).toEqual({ id: 'u-sam', gemeente: 'vlietdorp', rollen: ['inwoner'] });
-    expect(tekst).not.toContain('111111111');
+    expect(tekst).not.toContain(TESTBSN_A);
   });
 
   it('een route met @ToegangInUseCase zonder token: 401', async () => {

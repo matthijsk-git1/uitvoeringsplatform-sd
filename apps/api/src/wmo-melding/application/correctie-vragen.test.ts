@@ -7,15 +7,16 @@ import { CorrectieInzien, CorrectieVragen } from './correctie-vragen.js';
 import { EigenVerslagInzien } from './eigen-verslag-inzien.js';
 import type { PortaalLezer } from './eigen-zaak-inzien.js';
 import { GeheugenVerslagopslag } from './geheugen-verslagopslag.testhulp.js';
+import { TESTBSN_A, TESTBSN_ANDERE_GEMEENTE, TESTBSN_B } from '../../testhulp/bsn.testhulp.js';
 
 // Randgevallen bij correctie vragen en inzien (R-017; ADR-0029). Gemeente Vlietdorp; ID's synthetisch [A].
 // M-1 is van P-1 (Sam), V-1 versie 1 is verstrekt. M-2 is van P-1 met verslag V-2. P-2 (Noor) is geen
 // cliënt bij M-1.
 const vlietdorp = parseGemeente('vlietdorp', ['vlietdorp']);
-const SAM = { id: 'u-sam', gemeente: vlietdorp, rollen: ['inwoner'], bsn: parseBsn('111111111') };
-const NOOR = { id: 'u-noor', gemeente: vlietdorp, rollen: ['inwoner'], bsn: parseBsn('222222222') };
+const SAM = { id: 'u-sam', gemeente: vlietdorp, rollen: ['inwoner'], bsn: parseBsn(TESTBSN_A) };
+const NOOR = { id: 'u-noor', gemeente: vlietdorp, rollen: ['inwoner'], bsn: parseBsn(TESTBSN_B) };
 /** Een inwoner die nog geen persoon is in de gemeente: de audit noemt de inlog (ADR-0025, aanvulling 2026-11-12). */
-const ONBEKEND = { id: 'u-onbekend', gemeente: vlietdorp, rollen: ['inwoner'], bsn: parseBsn('333333333') };
+const ONBEKEND = { id: 'u-onbekend', gemeente: vlietdorp, rollen: ['inwoner'], bsn: parseBsn(TESTBSN_ANDERE_GEMEENTE) };
 
 const onderwerp = (letter: Onderwerp['letter']): Onderwerp => ({
   letter,
@@ -30,7 +31,7 @@ function opzet() {
   opslag.versies.set('V-1', [
     { versie: 1, verstrektOp: '2026-10-26T09:00:00.000Z', verstrektAan: 'P-1', onderwerpen: LETTERS.map(onderwerp) },
   ]);
-  const personen: Record<string, string> = { '111111111': 'P-1', '222222222': 'P-2' };
+  const personen: Record<string, string> = { [TESTBSN_A]: 'P-1', [TESTBSN_B]: 'P-2' };
   const portaal: PortaalLezer = {
     persoonMetBsn: async (_g, bsn) => personen[bsn],
     rollenBij: async (_g, melding, persoon) =>

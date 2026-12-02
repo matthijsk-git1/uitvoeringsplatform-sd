@@ -16,11 +16,12 @@ import {
 import { MeldingIndienen } from './melding-indienen.js';
 import { DoelNietToegestaan, type eisDoel } from '../domain/rol-doel.js';
 import { PersoonKoppelen } from './persoon-koppelen.js';
+import { TESTBSN_A } from '../../testhulp/bsn.testhulp.js';
 
 // GC-051 verwachting 2 en randgevallen bij de kennisgeving per e-mail (R-021; B-007 art. 2:10 lid 1;
 // ADR-0031). Gemeente Vlietdorp; ID's synthetisch [A]. Sam Jansen is P-1 (`BSN-A`).
 const vlietdorp = parseGemeente('vlietdorp', ['vlietdorp']);
-const BSN_A = parseBsn('111111111');
+const BSN_A = parseBsn(TESTBSN_A);
 const SAM = { id: 'u-sam', gemeente: vlietdorp, rollen: ['inwoner'], bsn: BSN_A };
 // Vrijdag 2026-11-20 14:00 Nederlandse tijd.
 const ONTVANGEN = '2026-11-20T13:00:00.000Z';

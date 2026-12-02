@@ -10,13 +10,14 @@ import type { PortaalLezer } from './eigen-zaak-inzien.js';
 import { GeheugenZaakopslag, volgnummers } from './geheugen-zaakopslag.testhulp.js';
 import { MeldingIndienen } from './melding-indienen.js';
 import { PersoonKoppelen } from './persoon-koppelen.js';
+import { TESTBSN_A, TESTBSN_ANDERE_GEMEENTE, TESTBSN_B } from '../../testhulp/bsn.testhulp.js';
 
 // GC-051 verwachting 1 en randgevallen bij berichten in het portaal (R-021; ADR-0031). GC-051 blijft in
 // wacht-op-plan tot ook de kennisgeving per e-mail (verwachting 2) gebouwd is. Gemeente Vlietdorp; ID's
 // synthetisch [A]. Sam Jansen is P-1 (`BSN-A`), Noor P-2 (`BSN-B`); beide bekend bij de gemeente.
 const vlietdorp = parseGemeente('vlietdorp', ['vlietdorp']);
-const BSN_A = parseBsn('111111111');
-const BSN_B = parseBsn('222222222');
+const BSN_A = parseBsn(TESTBSN_A);
+const BSN_B = parseBsn(TESTBSN_B);
 const SAM = { id: 'u-sam', gemeente: vlietdorp, rollen: ['inwoner'], bsn: BSN_A };
 const NOOR = { id: 'u-noor', gemeente: vlietdorp, rollen: ['inwoner'], bsn: BSN_B };
 const ONTVANGEN = '2026-11-20T13:00:00.000Z';
@@ -66,7 +67,7 @@ function opzet() {
         schrijfAudit: async (regel) => void audit.push({ gemeente, regel }),
       }),
   };
-  const personen: Record<string, string> = { '111111111': 'P-1', '222222222': 'P-2' };
+  const personen: Record<string, string> = { [TESTBSN_A]: 'P-1', [TESTBSN_B]: 'P-2' };
   const portaal: PortaalLezer = {
     persoonMetBsn: async (_g, bsn) => personen[bsn],
     rollenBij: async () => [],
@@ -150,7 +151,12 @@ describe('berichten: randgevallen (R-021; B-007 art. 2:8)', () => {
   it('een inwoner zonder persoon in de gemeente: 404, de auditregel noemt de inlog met actortype inlog', async () => {
     const t = opzet();
     await t.melden.indienen(SAM, { hulpvraag: 'Synthetisch', melding: { voor: 'zichzelf' }, instemmingPortaal: true });
-    const onbekend = { id: 'u-onbekend', gemeente: vlietdorp, rollen: ['inwoner'], bsn: parseBsn('333333333') };
+    const onbekend = {
+      id: 'u-onbekend',
+      gemeente: vlietdorp,
+      rollen: ['inwoner'],
+      bsn: parseBsn(TESTBSN_ANDERE_GEMEENTE),
+    };
 
     expect(statusVoorWeigering(await fout(t.berichten.inzien(onbekend, 'B-M-1')))).toBe(404);
     expect(t.audit.map((a) => [a.regel.actor, a.regel.actortype, a.regel.handeling, a.regel.objectId])).toEqual([
@@ -185,7 +191,7 @@ describe('berichten: randgevallen (R-021; B-007 art. 2:8)', () => {
 
     expect(statusVoorWeigering(await fout(t.berichten.stelIn(SAM, { wilKennisgeving: true })))).toBe(422);
     expect(t.voorkeuren).toEqual([]);
-    const onbekend = { ...SAM, bsn: parseBsn('333333333') };
+    const onbekend = { ...SAM, bsn: parseBsn(TESTBSN_ANDERE_GEMEENTE) };
     expect(statusVoorWeigering(await fout(t.berichten.voorkeur(onbekend)))).toBe(404);
   });
 

@@ -20,11 +20,12 @@ import { MeldingNietGevonden } from './melding-inzien.js';
 import { PersoonKoppelen } from './persoon-koppelen.js';
 import type { NieuwePersoon } from '../../personen/application/personenopslag.js';
 import type { Betrokkenheidsrol } from './zaakopslag.js';
+import { TESTBSN_A, TESTBSN_B } from '../../testhulp/bsn.testhulp.js';
 
 // Golden cases GC-023, GC-024 en GC-026: melden in het portaal (R-007). [Q] V11: `BSN-A` en `BSN-B`
 // zijn synthetische nummers die de elfproef niet halen [A].
 const vlietdorp = parseGemeente('vlietdorp', ['vlietdorp']);
-const BSN = { 'BSN-A': parseBsn('111111111'), 'BSN-B': parseBsn('222222222') } as const;
+const BSN = { 'BSN-A': parseBsn(TESTBSN_A), 'BSN-B': parseBsn(TESTBSN_B) } as const;
 const testklok = kalenderdatum('2026-10-20');
 const testtijdstip = '2026-10-20T10:00:00.000Z';
 

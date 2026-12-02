@@ -322,3 +322,51 @@ er nu is.
   gemeente kent. [Q] De synthetische nummers van de verzonnen personen hebben dan ook een andere bron nodig.
 - [F] Na deze stap moet elke lokale omgeving één keer opnieuw worden opgebouwd (`pnpm infra:down`): Keycloak importeert
   een bestaande realm niet opnieuw, en de personen in de gemeentedatabases horen nog bij de oude nummers.
+
+## Aanvulling (2026-12-02): de elfproef in `parseBsn` en het onbekende BSN (stap B3)
+
+Stap B3 van `docs/ontwerp/plan-testgegevens-brp-v.md`: keuze 6 en 7 uit de aanvulling over de testgegevens.
+
+- [F] **De bron van de elfproef** ontbrak nog in het bronregister. Ze staat er nu in: elk BSN heeft negen cijfers en
+  voldoet aan de 11-proef, en een nummer dat er niet aan voldoet is geen BSN (B-033, RvIG, Beheervoorziening BSN); de
+  formule staat in B-034 (RvIG, Logisch ontwerp BRPk): met de cijfers s0 tot en met s8 is
+  9×s0 + 8×s1 + 7×s2 + 6×s3 + 5×s4 + 4×s5 + 3×s6 + 2×s7 − 1×s8 deelbaar door 11.
+- [F] **`parseBsn` toetst de elfproef** (`apps/api/src/personen/domain/koppelen.ts`, R-006): een BSN is negen cijfers
+  die de elfproef halen. De fout noemt het nummer niet.
+- [P] B-034 kent ook acht cijfers, met een voorloopnul in de proef. Ons contract blijft negen cijfers, met de
+  voorloopnul erbij: zo stond het al in de API en in de database.
+- [F] **Wat een nummer zonder elfproef geeft:**
+
+| Waar | Uitkomst |
+| --- | --- |
+| In de body: `POST /contactmomenten` en `POST /portaal/meldingen` (namens een ander) | 400 met de vaste melding van de route. De use case wordt niet bereikt: geen auditregel, niets opgeslagen |
+| In de claim `bsn` van een token | 401: geen inwoner |
+| In de werkplek, bij het contactmoment | De vaste zin "de invoer klopt niet. Controleer het BSN en typ het opnieuw."; het veld is leeg |
+
+- [F] De vorm zegt niets over de persoon. Een BSN dat de elfproef haalt maar dat de gemeente of de BRP niet kent, geeft
+  nog steeds 422. Het onderscheid lekt niets: iedereen kan de elfproef zelf uitrekenen.
+- [P] De werkplek toetst zelf alleen negen cijfers en laat de elfproef aan de API. Zo staat de regel op één plek. Het
+  alternatief is dezelfde proef in de werkplek, als fout bij het veld en zonder verzoek.
+- [F] **Het onbekende BSN** (`ONBEKEND_BSN`) is nu een gereserveerd testnummer uit de lijst van RvIG (B-031): daar
+  zonder aantekening van gebruik, en nergens in de testset (B-030). De specificatie met het onbekende BSN toetst zo de
+  weigering van de gemeente, niet de vorm.
+- [F] Anders dan het plan zei: van de testnummers die met 9999 beginnen, staan er 53 nergens in de testset, als je
+  elke kolom meetelt en niet alleen de kolom met het eigen BSN (het plan noemde er 123). Bij twee daarvan staat in de
+  lijst geen gebruik; een daarvan is gekozen.
+- [F] **Verzonnen personen in tests** (de personen van de golden cases) hebben nu ook een nummer dat de elfproef haalt:
+  een gereserveerd testnummer uit de reeks die met 0000 begint. Elk nummer van 000000012 tot en met 000004999 dat de
+  elfproef haalt, staat in de lijst van RvIG, zonder gebruik, en geen ervan staat in de testset (453 nummers, geteld op
+  2026-12-02; B-031). De vaste nummers staan in `apps/api/src/testhulp/bsn.testhulp.ts`. Een nummer uit de testset
+  staat zo nog steeds alleen bij de persoon uit de testset.
+- [F] Een test die door `parseBsn` gaat en een vers nummer nodig heeft, kiest een willekeurig nummer uit dezelfde reeks
+  (363 nummers vanaf 000001000) en vraagt na of de database het al kent.
+- [F] **Wat een synthetisch nummer blijft:** een test die een nummer alleen in een tekst zet (lekt het in een log?) of
+  rechtstreeks in de database schrijft, houdt een willekeurig nummer dat de elfproef niet haalt. Dat is geen BSN, en
+  de reeks testnummers is te klein voor een vers nummer per run.
+- [F] Voor een ongeldig nummer gebruiken de tests het nummer dat RvIG in de lijst aanwijst voor een foutsituatie.
+- [F] De database toetst de elfproef niet; de check op negen cijfers blijft. Elk BSN komt binnen via `parseBsn` (de
+  body of het token). [Q] Is een check in de database gewenst als tweede slot?
+- [Q] Negen nullen halen de elfproef (de som is 0). Geen bron sluit dat nummer uit; de gesimuleerde BRP kent het niet.
+- [Q] De vraag uit stap B2 staat nog open: houden de golden cases hun eigen, verzonnen personen?
+- Omkeerbaarheid: de elfproef staat op één plek (`haaltElfproef`). De testnummers staan op twee plekken: de tabel met
+  testinwoners en de testhulp.

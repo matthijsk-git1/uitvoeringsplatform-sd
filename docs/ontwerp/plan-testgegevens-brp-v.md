@@ -1,7 +1,7 @@
 # Plan: test-BSN's en testgegevens uit de proefomgeving BRP-V
 
 - Datum: 2026-12-01
-- **Status: besloten** (Matthijs, 2026-12-02; zie de aanvullingen onderaan). Stap B1 en B2 zijn gebouwd; B3 nog niet.
+- **Status: besloten** (Matthijs, 2026-12-02; zie de aanvullingen onderaan). Stap B1, B2 en B3 zijn gebouwd.
 - Aanleiding: [Q] V11 (`docs/context/wmo-melding/regels.md`, R-006) en het voorstel van Matthijs van 2026-12-01: de
   test-BSN's en testgegevens uit de officiële proefomgeving BRP-V halen.
 - Onderzochte commit: `8283032` (`main`), met de bronnen B-030 tot en met B-032 uit #306.
@@ -259,3 +259,27 @@ telde regels). Drie vervangingen, als heel woord en hoofdlettergevoelig, in `con
 - [F] "zijn melding" bij Sam blijft kloppen: Kees is een man.
 - [F] Tot de specificaties zijn aangepast, falen de specificaties in `pnpm controle:omgeving` en in de job `cluster`:
   de drivers leiden het account af van de naam ("Sam" wordt `sam`, en dat account bestaat niet meer).
+
+## Aanvulling 2026-12-02: stap B3, de elfproef en het onbekende BSN
+
+- [F] **De bron:** de elfproef had nog geen bron in het register. Nu wel: B-033 (elk BSN heeft negen cijfers en haalt
+  de 11-proef; anders is het geen BSN) en B-034 (de formule). Beide van RvIG, gelezen op 2026-12-02.
+- [F] **`parseBsn`** toetst negen cijfers en de elfproef (R-006). Een nummer dat de elfproef niet haalt, geeft in de
+  body een invoerfout (400) en in een token geen inwoner (401). De werkplek toont bij het contactmoment een vaste zin
+  over het BSN.
+- [F] **Het onbekende BSN** is een gereserveerd testnummer zonder gebruik, dat nergens in de testset staat (keuze 7).
+  Het scenario met het onbekende BSN toetst zo de weigering van de gemeente (422), niet de vorm.
+- [F] **Correctie op "Bij keuze 7":** de 123 nummers zijn die waar in de lijst "Gereserveerd voor RNI Proefomgeving"
+  bij staat. Nergens in de testset, over alle kolommen geteld, staan 53 nummers die met 9999 beginnen. Bij twee
+  daarvan staat geen gebruik.
+- [F] **Verzonnen personen** (de golden cases: `BSN-A`, `BSN-B`) krijgen een gereserveerd testnummer uit de reeks die
+  met 0000 begint: 453 nummers zonder gebruik en buiten de testset (B-031, geteld op 2026-12-02).
+- [F] **`synthetischNummer()`** (het voorstel uit stap B1): van de zeven testbestanden gaan er drie over op een
+  gereserveerd testnummer, omdat hun nummer door `parseBsn` gaat (`koppelen`, `actortype-inlog` en `portaal`, alle
+  drie integratietests). De andere vier houden een willekeurig nummer dat de elfproef niet haalt: het staat alleen in
+  een tekst of gaat rechtstreeks de database in.
+- [F] **De tests:** de domeintest rekent de elfproef na op het nummer van een testinwoner; de controllertest en de
+  integratietests toetsen 400 en 401; `testinwoners.test.ts` bewaakt de reeksen van de vaste nummers.
+- [F] **Dreigingsmodel portaal, P5:** gedaan.
+- [Q] Open: een check op de elfproef in de database; het nummer met negen nullen; en de vraag uit stap B2 over de
+  personen van de golden cases. Zie ADR-0025 (aanvulling over stap B3).

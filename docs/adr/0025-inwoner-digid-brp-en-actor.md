@@ -293,3 +293,32 @@ bronnen en de afwegingen staat in `docs/ontwerp/plan-testgegevens-brp-v.md`. Er 
   persoonslijst. De realms worden daartegen getoetst.
 - Omkeerbaarheid: de keuze voor optie 2A blijft. Een latere koppeling met de proefomgeving BRP-V geeft dezelfde
   personen als de gesimuleerde adapter.
+
+## Aanvulling (2026-12-02): de testinwoners uit de testset zijn gebouwd (stap B2)
+
+Stap B2 van `docs/ontwerp/plan-testgegevens-brp-v.md`. De besluiten staan in de aanvulling hierboven; hier staat wat
+er nu is.
+
+- [F] **De tabel:** `apps/api/src/personen/adapters/testinwoners.ts`. Ze noemt de versie van de testset (`TESTSET`,
+  B-030, 2026-11-01), per gemeente de gemeentecode (`GEMEENTECODES`) en per account de testinwoner met het nummer van
+  zijn persoonslijst (`TESTINWONERS`). De accounts zijn `kees` en `marieke` (Vlietdorp) en `anita` (Heuvelstad).
+- [F] **De gesimuleerde BRP** kent per gemeente de personen uit de tabel die in de testset onder de gemeentecode van
+  die gemeente staan ingeschreven. Ze geeft naam, geboortedatum en adres, niet de herkomst.
+- [F] **De realms** noemen dezelfde drie accounts, met de naam en het BSN van de testpersoon.
+  `scripts/ci/controleer-realms.mjs` toetst elke inwoner in een realm tegen de tabel: een account dat er niet in
+  staat, een andere gemeente of een ander nummer faalt. De melding noemt het nummer niet. De controle weigerde eerst
+  elk nummer dat de elfproef haalt; dat is omgekeerd.
+- [F] **Het adres blijft dat uit de testset.** De postcode staat er zonder spatie. [A] Een huisletter staat achter het
+  huisnummer, aaneen: ons contract (`BrpPersoon`) heeft één veld voor het huisnummer.
+- [F] **Verzonnen personen in tests houden een eigen nummer.** De golden cases hebben hun eigen personen (Sam Jansen
+  met `BSN-A`, Noor Meijer met `BSN-B`) en GC-021 en GC-022 vragen een persoon zonder BSN en twee personen met dezelfde
+  naam; dat kan niet met een hele persoon uit de testset. De unittests bij de golden cases houden daarom die personen,
+  met de synthetische nummers uit `apps/api/src/testhulp/bsn.testhulp.ts`. Een nummer uit de testset staat alleen bij
+  de persoon uit de testset.
+- [Q] Is dat de bedoeling van "de testinwoners krijgen de voornaam van hun testpersoon"? Het alternatief is dat ook
+  de golden cases en hun unittests de testpersonen noemen. Dan veranderen 21 golden cases (alleen Matthijs kan dat)
+  en houden GC-021 en GC-022 toch een verzonnen persoon.
+- [F] **Nog niet gebouwd (stap B3):** de elfproef in `parseBsn`, en een gereserveerd testnummer voor het BSN dat geen
+  gemeente kent. [Q] De synthetische nummers van de verzonnen personen hebben dan ook een andere bron nodig.
+- [F] Na deze stap moet elke lokale omgeving één keer opnieuw worden opgebouwd (`pnpm infra:down`): Keycloak importeert
+  een bestaande realm niet opnieuw, en de personen in de gemeentedatabases horen nog bij de oude nummers.

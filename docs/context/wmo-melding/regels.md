@@ -158,9 +158,15 @@ Code verwijst naar het regel-ID.
 - Bron: eigen productregel [P]. ADR-0024 P1, P2 en P4 (besloten 2026-10-20); besluiten Q5, Q6, K1,
   K4 en K5 in `besluiten-golden-cases-personen.md` (Matthijs, 2026-10-21). B-001, art. 5.2.9 lid 3
   en 5: het college stelt het BSN vast, een BSN uit de BRP volstaat [F]; lid 6: zonder BSN in ieder
-  geval achternaam, voornamen, geboortedatum, postcode en huisnummer [F]. B-028, art. 10 [F].
+  geval achternaam, voornamen, geboortedatum, postcode en huisnummer [F]. B-028, art. 10 [F]. De vorm van
+  het BSN: B-033 en B-034 [F].
 - Geldig: vanaf 2026-10-21; productregel, geen wettelijke ingangsdatum.
 - Regel:
+  - Een BSN heeft negen cijfers en haalt de elfproef: met de cijfers s0 tot en met s8 is
+    9×s0 + 8×s1 + 7×s2 + 6×s3 + 5×s4 + 4×s5 + 3×s6 + 2×s7 − 1×s8 deelbaar door 11 (B-033, B-034) [F]. Iets
+    anders is geen BSN: een fout in de invoer, of een token zonder inwoner. De vorm zegt niet dat het nummer
+    is uitgegeven of dat de gemeente de persoon kent. [F] B-034 kent ook acht cijfers, met een voorloopnul in
+    de proef; wij vragen negen cijfers, met de voorloopnul erbij [P].
   - Eén persoon per BSN per gemeente. Is er een persoon met het ontvangen BSN, dan koppelt het
     systeem de melding aan die persoon (grond: gelijk BSN). Is er geen, dan maakt het een nieuwe
     persoon (grond: geen bestaande persoon met dit BSN). Het BSN beslist: een gelijke naam en
@@ -189,8 +195,8 @@ Code verwijst naar het regel-ID.
     testgegevens komen uit de testset van de proefomgeving BRP-V van RvIG (B-030), alleen nummers die ook in de
     lijst met gereserveerde testnummers staan (B-031). Zie ADR-0025 (aanvulling 2026-12-02) en
     `docs/ontwerp/plan-testgegevens-brp-v.md`. Sinds stap B2 van dat plan zijn de testinwoners personen uit die
-    testset. De verzonnen personen van de golden cases (`BSN-A`, `BSN-B`) houden in de tests tot stap B3 een
-    synthetisch nummer dat de elfproef niet haalt.
+    testset. Sinds stap B3 toetst de code de elfproef, en hebben de verzonnen personen van de golden cases
+    (`BSN-A`, `BSN-B`) in de tests een gereserveerd testnummer zonder persoon (B-031).
 - Golden cases: GC-019, GC-020, GC-021 en GC-022
 - Code: `apps/api/src/personen/domain/koppelen.ts`; de use case
   `apps/api/src/wmo-melding/application/persoon-koppelen.ts`; de personen zelf via de poort

@@ -23,7 +23,7 @@ import type { Betrokkenheidsrol } from './zaakopslag.js';
 import { TESTBSN_A, TESTBSN_B } from '../../testhulp/bsn.testhulp.js';
 
 // Golden cases GC-023, GC-024 en GC-026: melden in het portaal (R-007). [Q] V11: `BSN-A` en `BSN-B`
-// zijn synthetische nummers die de elfproef niet halen [A].
+// zijn gereserveerde testnummers zonder persoon (B-031; `testhulp/bsn.testhulp.ts`).
 const vlietdorp = parseGemeente('vlietdorp', ['vlietdorp']);
 const BSN = { 'BSN-A': parseBsn(TESTBSN_A), 'BSN-B': parseBsn(TESTBSN_B) } as const;
 const testklok = kalenderdatum('2026-10-20');

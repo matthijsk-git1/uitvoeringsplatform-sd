@@ -9,7 +9,8 @@
 // bestanden van RvIG zelf staan niet in de repo; hier staat per persoon het nummer van de persoonslijst.
 //
 // [F] Een nummer uit de testset staat alleen bij de persoon uit de testset (keuze 2 van het plan). Een test die een
-// eigen, verzonnen persoon nodig heeft, zoals de golden cases, neemt een nummer uit `testhulp/bsn.testhulp.ts`.
+// eigen, verzonnen persoon nodig heeft, zoals de golden cases, neemt een gereserveerd testnummer zonder persoon uit
+// `testhulp/bsn.testhulp.ts`.
 //
 // Geen imports en alleen TypeScript die te strippen is: ook tests/ en scripts/ci lezen dit bestand, zonder te bouwen.
 
@@ -95,8 +96,15 @@ export const TESTINWONERS = {
 } as const satisfies Readonly<Record<string, Testinwoner>>;
 
 /**
- * Een BSN dat geen gemeente kan kennen: het hoort bij geen testinwoner, staat niet in de testset (B-030) en haalt de
- * elfproef niet. Een persoon ontstaat alleen bij een melding, en melden kan alleen met een BSN dat de gesimuleerde
- * BRP kent. [P] In stap B3 wordt dit een gereserveerd testnummer dat in geen persoonslijst staat (keuze 7).
+ * Een BSN dat geen gemeente kan kennen (keuze 7 van het plan): een gereserveerd testnummer uit de lijst van RvIG
+ * (B-031), daar zonder aantekening van gebruik, dat nergens in de testset staat (B-030; in geen enkele kolom, geteld
+ * op 2026-12-02). Het haalt de elfproef, dus de API toetst er de weigering van de gemeente mee, niet de vorm. Een
+ * persoon ontstaat alleen bij een melding, en melden kan alleen met een BSN dat de gesimuleerde BRP kent.
  */
-export const ONBEKEND_BSN = '999999999';
+export const ONBEKEND_BSN = '999998407';
+
+/**
+ * Negen cijfers die geen BSN zijn: ze halen de elfproef niet. Het nummer dat RvIG in de lijst met testnummers aanwijst
+ * voor een foutsituatie (B-031). Voor een test die een ongeldig nummer aanbiedt: de API weigert de invoer (400).
+ */
+export const NUMMER_ZONDER_ELFPROEF = '999998620';

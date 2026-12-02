@@ -219,7 +219,8 @@ TypeScript strict; geen `any` zonder reden in een commentaar.
   van het verslag en verwerken tot 1 MB, `VERSLAG_JSON_LIMIET` in API en BFF; elke andere route de standaard),
   `GET /meldingen/:id/documenten` (audit per document), `GET /meldingen/:id/documenten/:doc` (de inhoud als
   bijlage) en `POST /meldingen/:id/documenten/:doc/vrijgeven` (409 als het al vrijgegeven is);
-  `POST /contactmomenten` (consulent; anoniem of aan een bekende persoon, R-019) en
+  `POST /contactmomenten` (consulent; anoniem of aan een bekende persoon, R-019; 400 als een opgegeven BSN geen
+  negen cijfers heeft of de elfproef niet haalt, R-006) en
   `POST /contactmomenten/:id/melding` (registreren als melding met het tijdstip van het contactmoment; 404,
   409 of 422). Op de meldingroutes is elke weigering 404
   met een auditregel, ook zonder rol consulent (`@ToegangInUseCase`, ADR-0020), behalve voor een
@@ -232,7 +233,8 @@ TypeScript strict; geen `any` zonder reden in een commentaar.
   de claim `bsn` van de gesimuleerde DigiD, ADR-0025): `GET /portaal/mijn-gegevens` (eigen gegevens uit
   de gesimuleerde BRP, zonder BSN, met een auditregel; 404 als de BRP het BSN niet kent),
   `POST /portaal/meldingen` (voor zichzelf of namens een ander, met de ontvangstbevestiging, R-008;
-  422 als de BRP een opgegeven BSN niet kent), `GET /portaal/meldingen` (de eigen meldingen als
+  422 als de BRP een opgegeven BSN niet kent, 400 als het de elfproef niet haalt), `GET /portaal/meldingen` (de eigen
+  meldingen als
   cliënt, audit per melding), `GET /portaal/meldingen/:id` (alleen de cliënt; anders 404 met een
   auditregel) en `GET /portaal/meldingen/:id/verslag` (alleen de cliënt, alleen de laatste verstrekte
   versie, R-014), `POST /portaal/meldingen/:id/verslag/reactie` (de cliënt reageert, R-015),
@@ -246,8 +248,9 @@ TypeScript strict; geen `any` zonder reden in een commentaar.
   `POST /portaal/meldingen` optioneel `instemmingPortaal` (Awb 2:8); "mijn zaak" geeft
   `aanvragenMogelijk` (R-016). `GET /ik` ook voor een inwoner, zonder BSN (ADR-0026). Testinwoners `kees` en `marieke` (Vlietdorp) en
   `anita` (Heuvelstad): personen uit de testset van RvIG, op één plek in `apps/api/src/personen/adapters/testinwoners.ts`
-  (ADR-0025, aanvulling 2026-12-02); na een realmwijziging eerst `pnpm infra:down`, want Keycloak importeert een
-  bestaande realm niet opnieuw
+  (ADR-0025, aanvulling 2026-12-02), met het BSN dat geen gemeente kent; een verzonnen persoon in een test krijgt een
+  gereserveerd testnummer uit `apps/api/src/testhulp/bsn.testhulp.ts`, nooit een zelfbedacht nummer dat de elfproef
+  haalt; na een realmwijziging eerst `pnpm infra:down`, want Keycloak importeert een bestaande realm niet opnieuw
 - `bash scripts/ci/sast.sh`: SAST met Semgrep CE (ADR-0017, CI-job `sast`); faalt op ernst
   ERROR, HIGH of CRITICAL; eigen regels in `scripts/ci/semgrep/regels/`; vereist Docker en jq
 - `bash scripts/ci/images.sh`: bouwt de images van API, BFF, werkplek en portaal uit

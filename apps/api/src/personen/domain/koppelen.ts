@@ -5,12 +5,36 @@
 // achternaam, voornamen, geboortedatum, postcode en huisnummer [F]. Het BSN beslist; op naam koppelt
 // het systeem nooit zelf.
 
-/** Een BSN als waarde. Alleen negen cijfers; [Q] de elfproef heeft nog geen bron in het register. */
+/** Een BSN als waarde: negen cijfers die de elfproef halen (R-006; B-033, B-034). */
 export type Bsn = string & { readonly __bsn: unique symbol };
+
+// De gewichten van de elfproef, per cijfer van links naar rechts (B-034): 9 tot en met 2, en -1 voor het laatste.
+const GEWICHTEN = [9, 8, 7, 6, 5, 4, 3, 2, -1] as const;
+
+/**
+ * De elfproef van het BSN (R-006). [F] B-034 (RvIG, Logisch ontwerp BRPk, versie 2024.Q1): met de cijfers s0 tot en
+ * met s8 is 9*s0 + 8*s1 + 7*s2 + 6*s3 + 5*s4 + 4*s5 + 3*s6 + 2*s7 - 1*s8 deelbaar door 11. Verwacht negen cijfers;
+ * iets anders haalt de proef niet.
+ */
+export function haaltElfproef(negenCijfers: string): boolean {
+  if (!/^[0-9]{9}$/.test(negenCijfers)) return false;
+  const som = GEWICHTEN.reduce((totaal, gewicht, i) => totaal + gewicht * Number(negenCijfers[i]), 0);
+  return som % 11 === 0;
+}
+
+/**
+ * Is dit de vorm van een BSN (R-006)? [F] B-033 (RvIG, Beheervoorziening BSN): elk BSN heeft negen cijfers en haalt
+ * de elfproef; een nummer dat de elfproef niet haalt, is geen BSN. De vorm zegt niet dat het nummer is uitgegeven of
+ * dat de gemeente de persoon kent. [F] B-034 kent ook acht cijfers, met een voorloopnul in de proef; ons contract
+ * vraagt negen cijfers, met de voorloopnul erbij.
+ */
+export function isBsn(waarde: string): boolean {
+  return haaltElfproef(waarde);
+}
 
 export function parseBsn(waarde: string): Bsn {
   // Het BSN zelf komt nooit in een foutmelding (ADR-0024 P4).
-  if (!/^\d{9}$/.test(waarde)) throw new Error('Geen geldig BSN: verwacht negen cijfers');
+  if (!isBsn(waarde)) throw new Error('Geen geldig BSN: verwacht negen cijfers die de elfproef halen');
   return waarde as Bsn;
 }
 

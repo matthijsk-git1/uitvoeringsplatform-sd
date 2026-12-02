@@ -332,6 +332,10 @@ in de cloudomgeving; een volledige run hoort daar ook, anders wisselt een scherm
 
 ![Contactmoment, Een BSN dat de gemeente niet kent: de vaste zin, het veld leeg, het kanaal blijft](werkplek/contactmoment--bsn-geweigerd.png)
 
+#### Negen cijfers die geen BSN zijn (de elfproef): de API weigert de invoer, het veld is leeg
+
+![Contactmoment, Negen cijfers die geen BSN zijn (de elfproef): de API weigert de invoer, het veld is leeg](werkplek/contactmoment--bsn-ongeldig.png)
+
 #### Geregistreerd als melding: nummer, meldingsdatum en dat de melding wordt verdeeld
 
 ![Contactmoment, Geregistreerd als melding: nummer, meldingsdatum en dat de melding wordt verdeeld](werkplek/contactmoment--geregistreerd.png)

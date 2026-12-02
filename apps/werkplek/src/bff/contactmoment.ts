@@ -17,7 +17,10 @@ export const ONDERWERPEN = ['algemene voorziening'] as const;
 export type Kanaal = (typeof KANALEN)[number];
 export type Onderwerp = (typeof ONDERWERPEN)[number];
 
-/** Alleen de vorm: negen cijfers. De API beslist of het BSN bij een persoon hoort die de gemeente kent. */
+/**
+ * Alleen de vorm: negen cijfers. De API toetst ook de elfproef (400) en beslist of het BSN bij een persoon hoort die
+ * de gemeente kent (422).
+ */
 export const BSN_VORM = /^\d{9}$/;
 
 export const vastgelegdSchema = z.object({

@@ -1,8 +1,17 @@
 import { readdirSync, readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { parseGemeente } from '../../gemeente/gemeente.js';
-import { TESTBSN_A, TESTBSN_ANDERE_GEMEENTE, TESTBSN_B } from '../../testhulp/bsn.testhulp.js';
-import { parseBsn } from '../domain/koppelen.js';
+import {
+  synthetischNummer,
+  TESTBSN_A,
+  TESTBSN_ANDERE_GEMEENTE,
+  TESTBSN_B,
+  TESTBSN_ZONDER_PERSOON,
+  TESTNUMMER_ZONDER_ELFPROEF,
+  VRIJE_TESTNUMMERS,
+  willekeurigTestnummer,
+} from '../../testhulp/bsn.testhulp.js';
+import { haaltElfproef, parseBsn } from '../domain/koppelen.js';
 import { alsBrpPersoon, GesimuleerdeBrp, SYNTHETISCHE_BRP } from './gesimuleerde-brp.js';
 import { GEMEENTECODES, ONBEKEND_BSN, TESTINWONERS, TESTSET } from './testinwoners.js';
 
@@ -21,10 +30,6 @@ const realms = readdirSync(map)
 
 const opAccount = <T extends { account: string }>(lijst: T[]): T[] =>
   [...lijst].sort((a, b) => a.account.localeCompare(b.account));
-
-/** De elfproef van een BSN: negen cijfers, gewogen met 9 tot en met 2 en -1. */
-const haaltElfproef = (bsn: string): boolean =>
-  [...bsn].reduce((som, cijfer, i) => som + Number(cijfer) * (i === 8 ? -1 : 9 - i), 0) % 11 === 0;
 
 const inwoners = Object.entries(TESTINWONERS);
 const gemeenten = Object.keys(GEMEENTECODES);
@@ -89,16 +94,51 @@ describe('testinwoners', () => {
     }
   });
 
-  // [A] tot stap B3: het onbekende BSN en de plaatshouders van de golden cases (`BSN-A`, `BSN-B`) zijn synthetische
-  // nummers die de elfproef niet halen en dus geen uitgegeven BSN kunnen zijn. Ze horen bij geen testinwoner: een
-  // nummer uit de testset staat alleen bij de persoon uit de testset (keuze 2).
-  it('het onbekende BSN en de plaatshouders van de golden cases zijn van geen testinwoner en halen de elfproef niet', () => {
+  // Stap B3: `parseBsn` toetst de elfproef, dus ook een verzonnen persoon heeft een nummer dat haar haalt. Dat zijn
+  // gereserveerde testnummers van RvIG zonder persoon (B-031): de vaste nummers uit de reeks 0000 onder de vrije
+  // reeks, en het onbekende BSN uit de reeks 9999. Ze horen bij geen testinwoner: een nummer uit de testset staat
+  // alleen bij de persoon uit de testset (keuze 2). De lijst van RvIG staat niet in de repo; de telling staat in het
+  // bronregister.
+  const vast = [TESTBSN_A, TESTBSN_B, TESTBSN_ANDERE_GEMEENTE, TESTBSN_ZONDER_PERSOON];
+
+  it('de vaste nummers van verzonnen personen halen de elfproef, liggen onder de vrije reeks en zijn van geen testinwoner', () => {
     const nummers = inwoners.map(([, inwoner]) => inwoner.bsn);
 
-    for (const bsn of [ONBEKEND_BSN, TESTBSN_A, TESTBSN_B, TESTBSN_ANDERE_GEMEENTE]) {
-      expect(bsn).toMatch(/^\d{9}$/);
-      expect(haaltElfproef(bsn)).toBe(false);
+    expect(new Set(vast).size).toBe(vast.length);
+    for (const bsn of vast) {
+      expect(bsn).toMatch(/^00000\d{4}$/);
+      expect(Number(bsn)).toBeGreaterThanOrEqual(12);
+      expect(Number(bsn)).toBeLessThan(VRIJE_TESTNUMMERS.van);
+      expect(haaltElfproef(bsn)).toBe(true);
       expect(nummers).not.toContain(bsn);
+    }
+  });
+
+  it('het onbekende BSN haalt de elfproef, ligt in de reeks 9999 en is van geen testinwoner of verzonnen persoon', () => {
+    expect(ONBEKEND_BSN).toMatch(/^9999\d{5}$/);
+    expect(haaltElfproef(ONBEKEND_BSN)).toBe(true);
+    expect([...inwoners.map(([, inwoner]) => inwoner.bsn), ...vast]).not.toContain(ONBEKEND_BSN);
+  });
+
+  it('een willekeurig testnummer haalt de elfproef en ligt in de vrije reeks, naast de vaste nummers', () => {
+    for (let i = 0; i < 500; i += 1) {
+      const nummer = willekeurigTestnummer();
+      expect(nummer).toMatch(/^\d{9}$/);
+      expect(haaltElfproef(nummer)).toBe(true);
+      expect(Number(nummer)).toBeGreaterThanOrEqual(VRIJE_TESTNUMMERS.van);
+      expect(Number(nummer)).toBeLessThanOrEqual(VRIJE_TESTNUMMERS.tot);
+    }
+    // Onder de nummers uit de testset in deze reeks: het laagste daarvan is 000007390 (geteld op 2026-12-02).
+    expect(VRIJE_TESTNUMMERS.tot).toBeLessThan(7390);
+  });
+
+  it('een synthetisch nummer en het nummer voor een foutsituatie halen de elfproef niet', () => {
+    expect(TESTNUMMER_ZONDER_ELFPROEF).toMatch(/^\d{9}$/);
+    expect(haaltElfproef(TESTNUMMER_ZONDER_ELFPROEF)).toBe(false);
+    for (let i = 0; i < 500; i += 1) {
+      const nummer = synthetischNummer();
+      expect(nummer).toMatch(/^\d{9}$/);
+      expect(haaltElfproef(nummer)).toBe(false);
     }
   });
 

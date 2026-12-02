@@ -134,9 +134,11 @@ Daarmee is het verhaal rond: melding, toewijzen, oppakken, verslag, delen, corre
    termijn en komt niet in de werkvoorraad (R-019).
 2. Anoniem: kanaal **Telefoon**, onderwerp **Algemene voorziening**, BSN leeg, **Contactmoment vastleggen**. Vastgelegd,
    zonder knop om te registreren: de inwoner meldt dan zelf.
-3. Onbekend: BSN `999999999`, een nummer dat Vlietdorp niet kent (zo ook in de tests). [F] De API toetst de personen
-   van de gemeente, niet de BRP (`ContactmomentVastleggen`): ook een BSN dat de BRP wel kent, wordt geweigerd zolang
-   de gemeente de persoon niet kent. Niet vastgelegd, met een vaste zin zonder het BSN; het veld is leeg (CM5, CM10).
+3. Onbekend: BSN `999998407`, een gereserveerd testnummer dat Vlietdorp niet kent (zo ook in de tests). [F] De API
+   toetst de personen van de gemeente, niet de BRP (`ContactmomentVastleggen`): ook een BSN dat de BRP wel kent, wordt
+   geweigerd zolang de gemeente de persoon niet kent. Niet vastgelegd, met een vaste zin zonder het BSN; het veld is
+   leeg (CM5, CM10). [F] Negen cijfers die de elfproef niet halen, zoals `999998620`, zijn geen BSN: de API weigert de
+   invoer en het scherm vraagt het BSN te controleren (R-006).
 4. Bij Kees: BSN `999990329`. Dat kan nu, omdat Vlietdorp Kees kent sinds de melding van stap 1 (R-019: alleen een
    persoon die de gemeente al kent). Vastgelegd "aan een inwoner die de gemeente kent", zonder te zeggen wie.
 5. **Registreren als melding**: het nummer, de meldingsdatum (de dag van het contactmoment) en de zin dat de

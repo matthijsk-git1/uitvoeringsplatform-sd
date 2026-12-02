@@ -9,7 +9,7 @@ import { type GemeenteId, parseGemeente } from '../gemeente/gemeente.js';
 import { GemeenteDatabases } from '../gemeente/gemeente-databases.js';
 import { vandaagInNederland } from '../klok.js';
 import { TESTINWONERS } from '../personen/adapters/testinwoners.js';
-import { synthetischNummer } from '../testhulp/bsn.testhulp.js';
+import { TESTBSN_ONBEKEND, TESTNUMMER_ZONDER_ELFPROEF } from '../testhulp/bsn.testhulp.js';
 import { meldAan, type TestGebruiker } from '../testhulp/keycloak.testhulp.js';
 
 // Het portaal tegen de echte Keycloak en database (job omgeving; ADR-0025). Kees en Marieke zijn
@@ -221,7 +221,7 @@ describe('portaal (ADR-0025, R-007)', () => {
   });
 
   it('een opgegeven BSN dat de BRP niet kent: 422, geen melding en geen persoon', async () => {
-    const onbekend = synthetischNummer();
+    const onbekend = TESTBSN_ONBEKEND;
     const voor = await databases.voor(vlietdorp).selectFrom('melding').select('id').execute();
 
     const antwoord = await vraag('/portaal/meldingen', 'marieke', {
@@ -232,6 +232,20 @@ describe('portaal (ADR-0025, R-007)', () => {
     expect(antwoord.status).toBe(422);
     expect(await antwoord.text()).not.toContain(onbekend);
     expect(await persoonMet(onbekend)).toBeUndefined();
+    expect(await databases.voor(vlietdorp).selectFrom('melding').select('id').execute()).toHaveLength(voor.length);
+  });
+
+  it('een opgegeven nummer dat de elfproef niet haalt: 400, geen melding en geen persoon', async () => {
+    const voor = await databases.voor(vlietdorp).selectFrom('melding').select('id').execute();
+
+    const antwoord = await vraag('/portaal/meldingen', 'marieke', {
+      hulpvraag: 'x',
+      melding: { voor: 'ander', cliënt: { bsn: TESTNUMMER_ZONDER_ELFPROEF } },
+    });
+
+    expect(antwoord.status).toBe(400);
+    expect(await antwoord.text()).not.toContain(TESTNUMMER_ZONDER_ELFPROEF);
+    expect(await persoonMet(TESTNUMMER_ZONDER_ELFPROEF)).toBeUndefined();
     expect(await databases.voor(vlietdorp).selectFrom('melding').select('id').execute()).toHaveLength(voor.length);
   });
 

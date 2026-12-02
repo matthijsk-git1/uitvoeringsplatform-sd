@@ -27,10 +27,10 @@ import { OngeldigeInvoer } from '../../application/melding-herverdelen.js';
 import { MeldingNietGevonden } from '../../application/melding-inzien.js';
 import { BsnNietBevestigd } from '../../application/persoon-koppelen.js';
 import { PortaalController } from './portaal.controller.js';
-import { TESTBSN_A, TESTBSN_B, TESTBSN_ONBEKEND } from '../../../testhulp/bsn.testhulp.js';
+import { TESTBSN_A, TESTBSN_B, TESTBSN_ONBEKEND, TESTNUMMER_ZONDER_ELFPROEF } from '../../../testhulp/bsn.testhulp.js';
 
 // De routes van het portaal (ADR-0025) met nep-use-cases: rol, gemeente uit het token, invoer met
-// Zod, en geen BSN in een URL, foutantwoord of log. Synthetische nummers die de elfproef niet halen.
+// Zod, en geen BSN in een URL, foutantwoord of log. Gereserveerde testnummers zonder persoon (B-031).
 const EIGEN_BSN = TESTBSN_A;
 const BSN_CLIËNT = TESTBSN_B;
 const ONBEKEND_BSN = TESTBSN_ONBEKEND;
@@ -294,6 +294,31 @@ describe('routes van het portaal (ADR-0025)', () => {
 
     expect(antwoord.status).toBe(400);
     expect(await antwoord.text()).not.toContain('22222222');
+    expect(ingediend).toEqual([]);
+  });
+
+  it('een BSN dat de elfproef niet haalt: 400 met een vaste melding, niet naar de use case, niet in antwoord of log', async () => {
+    const antwoord = await post(
+      JSON.stringify({ hulpvraag: 'x', melding: { voor: 'ander', cliënt: { bsn: TESTNUMMER_ZONDER_ELFPROEF } } }),
+      await inwonerToken(),
+    );
+
+    expect(antwoord.status).toBe(400);
+    const tekst = await antwoord.text();
+    expect(JSON.parse(tekst)).toMatchObject({ message: 'Ongeldige melding' });
+    expect(tekst).not.toContain(TESTNUMMER_ZONDER_ELFPROEF);
+    expect(log.join('\n')).not.toContain(TESTNUMMER_ZONDER_ELFPROEF);
+    expect(ingediend).toEqual([]);
+  });
+
+  it('een token met een BSN dat de elfproef niet haalt: 401, geen inwoner', async () => {
+    const antwoord = await post(
+      JSON.stringify({ hulpvraag: 'x', melding: { voor: 'zichzelf' } }),
+      await inwonerToken('vlietdorp', TESTNUMMER_ZONDER_ELFPROEF),
+    );
+
+    expect(antwoord.status).toBe(401);
+    expect(await antwoord.text()).not.toContain(TESTNUMMER_ZONDER_ELFPROEF);
     expect(ingediend).toEqual([]);
   });
 

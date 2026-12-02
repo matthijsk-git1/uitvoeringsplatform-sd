@@ -55,6 +55,7 @@ import {
 import { MeldingNietGevonden } from '../../application/melding-inzien.js';
 import { type Gereageerd, VerslagReageren } from '../../application/verslag-reageren.js';
 import { alsBijlage, type DownloadAntwoord } from './documenten.controller.js';
+import { bsnInvoer } from './bsn-invoer.js';
 import { alsHttpFout } from './werkvoorraad.controller.js';
 import { BsnNietBevestigd } from '../../application/persoon-koppelen.js';
 
@@ -76,10 +77,7 @@ const meldingSchema = z.strictObject({
     z.strictObject({ voor: z.literal('zichzelf') }),
     z.strictObject({
       voor: z.literal('ander'),
-      cliënt: z.union([
-        z.strictObject({ bsn: z.string().regex(/^\d{9}$/) }),
-        z.strictObject({ gegevens: gegevensZonderBsn }),
-      ]),
+      cliënt: z.union([z.strictObject({ bsn: bsnInvoer }), z.strictObject({ gegevens: gegevensZonderBsn })]),
     }),
   ]),
 });

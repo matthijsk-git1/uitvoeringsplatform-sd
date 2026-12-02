@@ -5,15 +5,16 @@ import { leesConfiguratie } from '../gemeente/configuratie.js';
 import { type GemeenteId, parseGemeente } from '../gemeente/gemeente.js';
 import { GemeenteDatabases } from '../gemeente/gemeente-databases.js';
 import { GesimuleerdeBrp } from '../personen/adapters/gesimuleerde-brp.js';
-import { parseBsn } from '../personen/domain/koppelen.js';
-import { synthetischNummer } from '../testhulp/bsn.testhulp.js';
+import { type Bsn, parseBsn } from '../personen/domain/koppelen.js';
+import { willekeurigTestnummer } from '../testhulp/bsn.testhulp.js';
 import { MeldingOpslag } from './adapters/database/melding-opslag.js';
 import { ZaakOpslag } from './adapters/database/zaak-opslag.js';
 import { PersoonKoppelen } from './application/persoon-koppelen.js';
 import { metNieuwePoging } from './application/zaakopslag.js';
 
 // Koppelen tegen de echte database (R-006): één transactie, één persoon per BSN, ook bij gelijktijdige
-// meldingen (RG2), en geen BSN in een foutmelding. Synthetische nummers die de elfproef niet halen.
+// meldingen (RG2), en geen BSN in een foutmelding. Gereserveerde testnummers zonder persoon (B-031), want het BSN
+// gaat door `parseBsn` en haalt dus de elfproef.
 const configuratie = leesConfiguratie(process.env);
 const vlietdorp: GemeenteId = parseGemeente(
   'vlietdorp',
@@ -38,6 +39,24 @@ const brpPersoon = {
   woonplaats: 'Vlietdorp',
 };
 
+/**
+ * Een gereserveerd testnummer dat Vlietdorp nog niet als persoon kent. De reeks is klein (363 nummers), dus de test
+ * vraagt het na en kiest zo nodig opnieuw: zo blijft hij herhaalbaar op een database die blijft staan (LES-0011).
+ */
+async function nieuwBsn(): Promise<Bsn> {
+  for (let poging = 0; poging < 200; poging += 1) {
+    const bsn = willekeurigTestnummer();
+    const bekend = await databases
+      .voor(vlietdorp)
+      .selectFrom('persoon')
+      .select('id')
+      .where('bsn', '=', bsn)
+      .executeTakeFirst();
+    if (!bekend) return parseBsn(bsn);
+  }
+  throw new Error('Geen vrij testnummer meer in deze database; gooi het volume weg met pnpm infra:down');
+}
+
 async function nieuweMelding(): Promise<string> {
   const id = `M-test-${randomUUID()}`;
   await new MeldingOpslag(databases).opslaan(vlietdorp, {
@@ -51,7 +70,7 @@ async function nieuweMelding(): Promise<string> {
 
 describe('koppelen in de database (R-006)', () => {
   it('een nieuw BSN: persoon, betrokkenheid en drie auditregels in één transactie, zonder BSN in de audit', async () => {
-    const bsn = parseBsn(synthetischNummer());
+    const bsn = await nieuwBsn();
     const koppelen = new PersoonKoppelen(new GesimuleerdeBrp({ vlietdorp: { [bsn]: brpPersoon } }), randomUUID);
     const melding = await nieuweMelding();
 
@@ -77,7 +96,7 @@ describe('koppelen in de database (R-006)', () => {
   });
 
   it('twee meldingen tegelijk met hetzelfde nieuwe BSN: daarna precies één persoon (RG2)', async () => {
-    const bsn = parseBsn(synthetischNummer());
+    const bsn = await nieuwBsn();
     const koppelen = new PersoonKoppelen(new GesimuleerdeBrp({ vlietdorp: { [bsn]: brpPersoon } }), randomUUID);
     const opslag = new ZaakOpslag(databases);
     const meldingen = [await nieuweMelding(), await nieuweMelding()];
@@ -101,7 +120,7 @@ describe('koppelen in de database (R-006)', () => {
   });
 
   it('een databasefout noemt het BSN niet', async () => {
-    const bsn = synthetischNummer();
+    const bsn = willekeurigTestnummer();
     const fout = await new ZaakOpslag(databases)
       .binnen(vlietdorp, async (o) => {
         await o.personen.voegHerkomstToe('H-' + randomUUID(), 'brp');

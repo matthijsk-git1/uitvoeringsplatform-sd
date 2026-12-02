@@ -1,5 +1,6 @@
 import { cleanup, fireEvent, render, screen, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { TESTINWONERS } from '../../api/src/personen/adapters/testinwoners';
 import { App } from './App';
 
 // Een nep-BFF: per methode en pad een antwoord. Alles gaat via de BFF van het portaal (ADR-0026);
@@ -48,11 +49,14 @@ const ingelogd = () => {
   routes['GET /auth/ik'] = () => ({ status: 200, lichaam: { gemeente: 'vlietdorp', rollen: ['inwoner'] } });
 };
 
-const sam = {
-  voornamen: 'Sam',
-  achternaam: 'Jansen',
-  geboortedatum: '1985-02-14',
-  adres: { straat: 'Voorbeeldstraat', huisnummer: '7', postcode: '0000 ZZ', woonplaats: 'Vlietdorp' },
+// De eigen gegevens zoals de BFF ze geeft: de testinwoner Kees uit de tabel van de API (een persoon uit de testset
+// van RvIG, B-030), zonder BSN.
+const { voornamen, achternaam, geboortedatum, straat, huisnummer, postcode, woonplaats } = TESTINWONERS.kees;
+const kees = {
+  voornamen,
+  achternaam,
+  geboortedatum,
+  adres: { straat, huisnummer, postcode, woonplaats },
   herkomst: 'brp',
 };
 
@@ -110,7 +114,7 @@ describe('melden (P1) en de ontvangstbevestiging (P2)', () => {
   beforeEach(() => {
     ingelogd();
     window.history.replaceState({}, '', '/melden');
-    routes['GET /api/portaal/mijn-gegevens'] = () => ({ status: 200, lichaam: sam });
+    routes['GET /api/portaal/mijn-gegevens'] = () => ({ status: 200, lichaam: kees });
     routes['POST /api/portaal/meldingen'] = () => ({ status: 201, lichaam: ingediend });
   });
 
@@ -119,18 +123,18 @@ describe('melden (P1) en de ontvangstbevestiging (P2)', () => {
   it('stap 1: de eigen gegevens uit de BRP, met de herkomst en waarom, niet te wijzigen', async () => {
     render(<App />);
 
-    expect(await screen.findByText('Sam Jansen')).toBeTruthy();
+    expect(await screen.findByText('Kees de Hoop')).toBeTruthy();
     expect(screen.getByText('Stap 1 van 3')).toBeTruthy();
     expect(screen.getByRole('heading', { level: 1 }).textContent).toBe('Uw gegevens');
     expect(screen.getByText(/komen uit de Basisregistratie Personen/).textContent).toContain('niet wijzigen');
-    expect(screen.getByText('14 februari 1985')).toBeTruthy();
-    expect(screen.getByText('Voorbeeldstraat 7, 0000 ZZ Vlietdorp')).toBeTruthy();
+    expect(screen.getByText('19 april 1967')).toBeTruthy();
+    expect(screen.getByText("Groenewegje 135, 2515LR 's-Gravenhage")).toBeTruthy();
     expect(screen.queryByRole('textbox')).toBeNull();
   });
 
   it('een lege hulpvraag: een foutmelding bij het veld, en geen volgende stap', async () => {
     render(<App />);
-    await screen.findByText('Sam Jansen');
+    await screen.findByText('Kees de Hoop');
     volgende();
 
     volgende();
@@ -144,7 +148,7 @@ describe('melden (P1) en de ontvangstbevestiging (P2)', () => {
 
   it('nakijken, wijzigen en versturen: een melding voor zichzelf, met de CSRF-header en zonder BSN', async () => {
     render(<App />);
-    await screen.findByText('Sam Jansen');
+    await screen.findByText('Kees de Hoop');
     volgende();
     fireEvent.change(screen.getByRole('textbox'), { target: { value: 'Synthetisch: hulp bij het huishouden' } });
     volgende();
@@ -172,7 +176,7 @@ describe('melden (P1) en de ontvangstbevestiging (P2)', () => {
 
   it('instemming met berichten via het portaal: standaard uit; alleen als de inwoner het aanvinkt (Awb 2:8)', async () => {
     render(<App />);
-    await screen.findByText('Sam Jansen');
+    await screen.findByText('Kees de Hoop');
     volgende();
     fireEvent.change(screen.getByRole('textbox'), { target: { value: 'Synthetisch' } });
     volgende();
@@ -189,7 +193,7 @@ describe('melden (P1) en de ontvangstbevestiging (P2)', () => {
 
   it('de bevestiging: meldingsdatum, uiterste datum, persoonlijk plan en cliëntondersteuning (R-008)', async () => {
     render(<App />);
-    await screen.findByText('Sam Jansen');
+    await screen.findByText('Kees de Hoop');
     volgende();
     fireEvent.change(screen.getByRole('textbox'), { target: { value: 'Synthetisch' } });
     volgende();
@@ -207,7 +211,7 @@ describe('melden (P1) en de ontvangstbevestiging (P2)', () => {
   it('lukt versturen niet, dan een melding en blijft het antwoord staan', async () => {
     routes['POST /api/portaal/meldingen'] = () => ({ status: 422 });
     render(<App />);
-    await screen.findByText('Sam Jansen');
+    await screen.findByText('Kees de Hoop');
     volgende();
     fireEvent.change(screen.getByRole('textbox'), { target: { value: 'Synthetisch' } });
     volgende();
@@ -454,15 +458,15 @@ describe('mijn zaken (P3)', () => {
 
     antwoord = {
       status: 200,
-      lichaam: { adres: 'sam.jansen@example.org', wilKennisgeving: true, opnieuwInstellen: false },
+      lichaam: { adres: 'kees.dehoop@example.org', wilKennisgeving: true, opnieuwInstellen: false },
     };
-    fireEvent.change(screen.getByLabelText('Uw e-mailadres'), { target: { value: 'sam.jansen@example.org' } });
+    fireEvent.change(screen.getByLabelText('Uw e-mailadres'), { target: { value: 'kees.dehoop@example.org' } });
     fireEvent.click(screen.getByRole('button', { name: 'Opslaan' }));
 
     expect((await screen.findByRole('status')).textContent).toBe('Uw voorkeur is opgeslagen.');
     const put = verzoeken.filter((v) => v.methode === 'PUT').at(-1);
     expect(put?.headers.get('X-Werkplek')).toBe('1');
-    expect(JSON.parse(put?.lichaam ?? '')).toEqual({ adres: 'sam.jansen@example.org', wilKennisgeving: true });
+    expect(JSON.parse(put?.lichaam ?? '')).toEqual({ adres: 'kees.dehoop@example.org', wilKennisgeving: true });
   });
 
   // KG9 (ADR-0031, aanvulling 2026-11-14): na een herstel een bericht en een melding bij de voorkeur.
@@ -481,7 +485,7 @@ describe('mijn zaken (P3)', () => {
     });
     routes['GET /api/portaal/kennisgeving'] = () => ({
       status: 200,
-      lichaam: { adres: 'sam.jansen@example.org', wilKennisgeving: true, opnieuwInstellen: true },
+      lichaam: { adres: 'kees.dehoop@example.org', wilKennisgeving: true, opnieuwInstellen: true },
     });
     render(<App />);
 
@@ -519,11 +523,11 @@ describe('mijn zaken (P3)', () => {
     routes['GET /api/portaal/berichten'] = () => ({ status: 200, lichaam: [] });
     routes['GET /api/portaal/kennisgeving'] = () => ({
       status: 200,
-      lichaam: { adres: 'sam.jansen@example.org', wilKennisgeving: true, opnieuwInstellen: true },
+      lichaam: { adres: 'kees.dehoop@example.org', wilKennisgeving: true, opnieuwInstellen: true },
     });
     routes['PUT /api/portaal/kennisgeving'] = () => ({
       status: 200,
-      lichaam: { adres: 'sam.jansen@example.org', wilKennisgeving: true, opnieuwInstellen: false },
+      lichaam: { adres: 'kees.dehoop@example.org', wilKennisgeving: true, opnieuwInstellen: false },
     });
     render(<App />);
 
@@ -533,7 +537,7 @@ describe('mijn zaken (P3)', () => {
     expect((await screen.findByRole('status')).textContent).toBe('Uw voorkeur is opgeslagen.');
     expect(screen.queryByText(/Kijk uw keuze hieronder na en kies Opslaan/)).toBeNull();
     const put = verzoeken.filter((v) => v.methode === 'PUT').at(-1);
-    expect(JSON.parse(put?.lichaam ?? '')).toEqual({ adres: 'sam.jansen@example.org', wilKennisgeving: true });
+    expect(JSON.parse(put?.lichaam ?? '')).toEqual({ adres: 'kees.dehoop@example.org', wilKennisgeving: true });
   });
 
   it('nog geen gedeelde documenten: een zin, geen lijst', async () => {

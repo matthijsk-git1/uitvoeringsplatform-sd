@@ -49,12 +49,12 @@ const documenten = () => `/meldingen/${melding}/documenten`;
 
 beforeAll(async () => {
   gebruikers = await meldAan([
-    ['vlietdorp', 'sam'],
-    ['vlietdorp', 'noor'],
+    ['vlietdorp', 'kees'],
+    ['vlietdorp', 'marieke'],
     ['vlietdorp', 'fatima'],
     ['vlietdorp', 'daan'],
     ['heuvelstad', 'iris'],
-    ['heuvelstad', 'lotte'],
+    ['heuvelstad', 'anita'],
   ]);
   databases = new GemeenteDatabases(configuratie);
   const module = await Test.createTestingModule({ imports: [AppModule] }).compile();
@@ -63,7 +63,7 @@ beforeAll(async () => {
   await app.listen(0, '127.0.0.1');
   basis = await app.getUrl();
 
-  const gemeld = await vraag('POST', '/portaal/meldingen', 'sam', {
+  const gemeld = await vraag('POST', '/portaal/meldingen', 'kees', {
     hulpvraag: 'Synthetische hulpvraag voor documenten',
     melding: { voor: 'zichzelf' },
   });
@@ -102,7 +102,7 @@ let id = '';
 describe('documenten voor de consulent (R-018, GC-067)', () => {
   it('zonder token 401; een inwoner 403; zonder toewijzing 404; een andere gemeente 404', async () => {
     expect((await vraag('POST', documenten(), undefined, document())).status).toBe(401);
-    expect((await vraag('POST', documenten(), 'sam', document())).status).toBe(403);
+    expect((await vraag('POST', documenten(), 'kees', document())).status).toBe(403);
     expect((await vraag('POST', documenten(), 'daan', document())).status).toBe(404);
     expect((await vraag('POST', documenten(), 'iris', document())).status).toBe(404);
     expect((await vraag('GET', documenten(), 'daan')).status).toBe(404);
@@ -186,22 +186,22 @@ describe('documenten voor de consulent (R-018, GC-067)', () => {
 describe('documenten in het portaal (R-018, GC-068)', () => {
   const portaal = () => `/portaal/meldingen/${melding}/documenten`;
 
-  it('Sam ziet alleen het vrijgegeven document en haalt het op, als bijlage; elk met een auditregel', async () => {
+  it('Kees ziet alleen het vrijgegeven document en haalt het op, als bijlage; elk met een auditregel', async () => {
     const nietVrij = (await (await vraag('POST', documenten(), 'fatima', document(pdf, 'medisch advies'))).json()) as {
       id: string;
     };
 
-    const lijst = (await (await vraag('GET', portaal(), 'sam')).json()) as { id: string; soort: string }[];
+    const lijst = (await (await vraag('GET', portaal(), 'kees')).json()) as { id: string; soort: string }[];
     expect(lijst.map((d) => [d.id, d.soort])).toEqual([[id, 'offerte']]);
     expect(JSON.stringify(lijst)).not.toContain('externe partij');
 
-    const antwoord = await vraag('GET', `${portaal()}/${id}`, 'sam');
+    const antwoord = await vraag('GET', `${portaal()}/${id}`, 'kees');
     expect(antwoord.status).toBe(200);
     expect(antwoord.headers.get('content-disposition')).toBe(`attachment; filename="document-${id}.pdf"`);
     expect(Buffer.from(await antwoord.arrayBuffer())).toEqual(pdf);
 
     // GC-068: het niet vrijgegeven medisch advies: 404, met een auditregel op het document.
-    const geweigerd = await vraag('GET', `${portaal()}/${nietVrij.id}`, 'sam');
+    const geweigerd = await vraag('GET', `${portaal()}/${nietVrij.id}`, 'kees');
     expect(geweigerd.status).toBe(404);
     expect(await geweigerd.text()).not.toContain('medisch');
     const audit = await databases
@@ -217,9 +217,9 @@ describe('documenten in het portaal (R-018, GC-068)', () => {
     ]);
   });
 
-  it('Noor is niet de cliënt: 404, ook voor het vrijgegeven document; een consulent 403; zonder token 401', async () => {
-    expect((await vraag('GET', portaal(), 'noor')).status).toBe(404);
-    expect((await vraag('GET', `${portaal()}/${id}`, 'noor')).status).toBe(404);
+  it('Marieke is niet de cliënt: 404, ook voor het vrijgegeven document; een consulent 403; zonder token 401', async () => {
+    expect((await vraag('GET', portaal(), 'marieke')).status).toBe(404);
+    expect((await vraag('GET', `${portaal()}/${id}`, 'marieke')).status).toBe(404);
     expect((await vraag('GET', portaal(), 'fatima')).status).toBe(403);
     expect((await vraag('GET', portaal())).status).toBe(401);
   });
@@ -228,12 +228,12 @@ describe('documenten in het portaal (R-018, GC-068)', () => {
 describe('het persoonlijk plan in het portaal (R-020, GC-037)', () => {
   const planPad = () => `/portaal/meldingen/${melding}/persoonlijk-plan`;
 
-  it('Sam dient een plan in: 201; het staat bij de melding, en de consulent ziet het in de lijst', async () => {
-    const antwoord = await vraag('POST', planPad(), 'sam', { inhoud: pdf.toString('base64') });
+  it('Kees dient een plan in: 201; het staat bij de melding, en de consulent ziet het in de lijst', async () => {
+    const antwoord = await vraag('POST', planPad(), 'kees', { inhoud: pdf.toString('base64') });
     expect(antwoord.status).toBe(201);
     const ontvangen = (await antwoord.json()) as { document: string };
 
-    const zaak = (await (await vraag('GET', `/portaal/meldingen/${melding}`, 'sam')).json()) as {
+    const zaak = (await (await vraag('GET', `/portaal/meldingen/${melding}`, 'kees')).json()) as {
       persoonlijkPlan: { totEnMet: string; ontvangen: string[] };
     };
     expect(zaak.persoonlijkPlan.ontvangen).toHaveLength(1);
@@ -259,17 +259,17 @@ describe('het persoonlijk plan in het portaal (R-020, GC-037)', () => {
     expect(audit).toEqual([{ handeling: 'toevoegen', actortype: 'persoon', doel: 'persoonlijk plan indienen' }]);
   });
 
-  it('Noor is niet de cliënt 404; een consulent 403; geen PDF, JPEG of PNG 422; zonder token 401', async () => {
-    expect((await vraag('POST', planPad(), 'noor', { inhoud: pdf.toString('base64') })).status).toBe(404);
+  it('Marieke is niet de cliënt 404; een consulent 403; geen PDF, JPEG of PNG 422; zonder token 401', async () => {
+    expect((await vraag('POST', planPad(), 'marieke', { inhoud: pdf.toString('base64') })).status).toBe(404);
     expect((await vraag('POST', planPad(), 'fatima', { inhoud: pdf.toString('base64') })).status).toBe(403);
-    expect((await vraag('POST', planPad(), 'sam', { inhoud: Buffer.from('<html>').toString('base64') })).status).toBe(
+    expect((await vraag('POST', planPad(), 'kees', { inhoud: Buffer.from('<html>').toString('base64') })).status).toBe(
       422,
     );
     expect((await vraag('POST', planPad(), undefined, { inhoud: pdf.toString('base64') })).status).toBe(401);
   });
 });
 
-describe('een andere gemeente (iris en lotte, Heuvelstad)', () => {
+describe('een andere gemeente (iris en anita, Heuvelstad)', () => {
   const portaal = () => `/portaal/meldingen/${melding}/documenten`;
   /** De auditregels in een gemeente op de melding en de documenten van deze run. */
   async function auditOp(gemeente: GemeenteId) {
@@ -300,15 +300,15 @@ describe('een andere gemeente (iris en lotte, Heuvelstad)', () => {
 
   it('werkplek, de lijst en ophalen: zonder token 401; een inwoner 403; zonder toewijzing 404 bij ophalen', async () => {
     expect((await vraag('GET', documenten())).status).toBe(401);
-    expect((await vraag('GET', documenten(), 'sam')).status).toBe(403);
+    expect((await vraag('GET', documenten(), 'kees')).status).toBe(403);
     expect((await vraag('GET', `${documenten()}/${id}`)).status).toBe(401);
-    expect((await vraag('GET', `${documenten()}/${id}`, 'sam')).status).toBe(403);
+    expect((await vraag('GET', `${documenten()}/${id}`, 'kees')).status).toBe(403);
     expect((await vraag('GET', `${documenten()}/${id}`, 'daan')).status).toBe(404);
   });
 
   it('werkplek, vrijgeven: zonder token 401; een inwoner 403', async () => {
     expect((await vraag('POST', `${documenten()}/${id}/vrijgeven`)).status).toBe(401);
-    expect((await vraag('POST', `${documenten()}/${id}/vrijgeven`, 'sam')).status).toBe(403);
+    expect((await vraag('POST', `${documenten()}/${id}/vrijgeven`, 'kees')).status).toBe(403);
   });
 
   it('iris vraagt de lijst en het document op: 404, geweigerd in Heuvelstad, niets in Vlietdorp', async () => {
@@ -351,15 +351,15 @@ describe('een andere gemeente (iris en lotte, Heuvelstad)', () => {
         .where('document', '=', nieuw.id)
         .execute(),
     ).toEqual([]);
-    const bijSam = (await (await vraag('GET', portaal(), 'sam')).json()) as { id: string }[];
-    expect(bijSam.map((d) => d.id)).not.toContain(nieuw.id);
+    const bijKees = (await (await vraag('GET', portaal(), 'kees')).json()) as { id: string }[];
+    expect(bijKees.map((d) => d.id)).not.toContain(nieuw.id);
   });
 
-  it('lotte vraagt de documenten van Sam op, ook het vrijgegeven document: 404, geweigerd in Heuvelstad, niets in Vlietdorp', async () => {
+  it('anita vraagt de documenten van Kees op, ook het vrijgegeven document: 404, geweigerd in Heuvelstad, niets in Vlietdorp', async () => {
     const inVlietdorp = await auditOp(vlietdorp);
 
-    const lijst = await vraag('GET', portaal(), 'lotte');
-    const ophalen = await vraag('GET', `${portaal()}/${id}`, 'lotte');
+    const lijst = await vraag('GET', portaal(), 'anita');
+    const ophalen = await vraag('GET', `${portaal()}/${id}`, 'anita');
 
     expect([lijst.status, ophalen.status]).toEqual([404, 404]);
     expect(Buffer.from(await ophalen.arrayBuffer()).includes(pdf)).toBe(false);
@@ -368,11 +368,11 @@ describe('een andere gemeente (iris en lotte, Heuvelstad)', () => {
     expect(await auditOp(vlietdorp)).toEqual(inVlietdorp);
   });
 
-  it('lotte dient een persoonlijk plan in bij de melding van Sam: 404, geweigerd in Heuvelstad, geen document in Vlietdorp', async () => {
+  it('anita dient een persoonlijk plan in bij de melding van Kees: 404, geweigerd in Heuvelstad, geen document in Vlietdorp', async () => {
     const inVlietdorp = await auditOp(vlietdorp);
     const voor = await documentenBij(vlietdorp);
 
-    const antwoord = await vraag('POST', `/portaal/meldingen/${melding}/persoonlijk-plan`, 'lotte', {
+    const antwoord = await vraag('POST', `/portaal/meldingen/${melding}/persoonlijk-plan`, 'anita', {
       inhoud: pdf.toString('base64'),
     });
 

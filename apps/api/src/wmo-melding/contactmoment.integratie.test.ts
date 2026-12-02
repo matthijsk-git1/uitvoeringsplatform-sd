@@ -11,17 +11,18 @@ import { leesConfiguratie } from '../gemeente/configuratie.js';
 import { type GemeenteId, parseGemeente } from '../gemeente/gemeente.js';
 import { GemeenteDatabases } from '../gemeente/gemeente-databases.js';
 import { meldAan, type TestGebruiker } from '../testhulp/keycloak.testhulp.js';
-import { TESTBSN_A, TESTBSN_ONBEKEND } from '../testhulp/bsn.testhulp.js';
+import { TESTINWONERS } from '../personen/adapters/testinwoners.js';
+import { TESTBSN_ONBEKEND } from '../testhulp/bsn.testhulp.js';
 
-// Contactmomenten tegen de echte Keycloak en database (job omgeving; R-019, R-VB2). Anoniem en aan Sam
+// Contactmomenten tegen de echte Keycloak en database (job omgeving; R-019, R-VB2). Anoniem en aan Kees
 // gekoppeld vastleggen, registreren als melding met de meldingsdatum van het contactmoment, en de negatieve
-// tests uit security.md. Sam bestaat als persoon zodra hij één keer in het portaal meldde.
+// tests uit security.md. Kees bestaat als persoon zodra hij één keer in het portaal meldde.
 
 const configuratie = leesConfiguratie(process.env);
 const toegestaan = configuratie.gemeenten.map((g) => g.gemeente);
 const vlietdorp: GemeenteId = parseGemeente('vlietdorp', toegestaan);
 const heuvelstad: GemeenteId = parseGemeente('heuvelstad', toegestaan);
-const BSN_SAM = TESTBSN_A;
+const BSN_KEES: string = TESTINWONERS.kees.bsn;
 // Een BSN dat geen gemeente kan kennen (`personen/adapters/testinwoners.ts`); hetzelfde nummer als in de drivers van
 // de specificaties en in de toegankelijkheidscheck. De specificatie zelf noemt geen nummer.
 const BSN_ONBEKEND = TESTBSN_ONBEKEND;
@@ -51,7 +52,7 @@ const contact = (extra: Record<string, unknown> = {}) => ({
 
 beforeAll(async () => {
   gebruikers = await meldAan([
-    ['vlietdorp', 'sam'],
+    ['vlietdorp', 'kees'],
     ['vlietdorp', 'fatima'],
     ['vlietdorp', 'daan'],
     ['heuvelstad', 'iris'],
@@ -62,8 +63,8 @@ beforeAll(async () => {
   pasInstellingenToe(app);
   await app.listen(0, '127.0.0.1');
   basis = await app.getUrl();
-  // Sam wordt een bekende persoon van Vlietdorp.
-  const gemeld = await vraag('POST', '/portaal/meldingen', 'sam', {
+  // Kees wordt een bekende persoon van Vlietdorp.
+  const gemeld = await vraag('POST', '/portaal/meldingen', 'kees', {
     hulpvraag: 'Synthetische hulpvraag',
     melding: { voor: 'zichzelf' },
   });
@@ -78,7 +79,7 @@ afterAll(async () => {
 describe('contactmomenten (R-019, GC-033 t/m GC-035)', () => {
   it('zonder token 401; een inwoner 403; een onbekend kanaal 422; een onbekend BSN 422', async () => {
     expect((await vraag('POST', '/contactmomenten', undefined, contact())).status).toBe(401);
-    expect((await vraag('POST', '/contactmomenten', 'sam', contact())).status).toBe(403);
+    expect((await vraag('POST', '/contactmomenten', 'kees', contact())).status).toBe(403);
     expect((await vraag('POST', '/contactmomenten', 'fatima', contact({ kanaal: 'brief' }))).status).toBe(422);
     expect((await vraag('POST', '/contactmomenten', 'fatima', contact({ bsn: BSN_ONBEKEND }))).status).toBe(422);
   });
@@ -168,12 +169,12 @@ describe('contactmomenten (R-019, GC-033 t/m GC-035)', () => {
     expect((await vraag('POST', `/contactmomenten/${k.id}/melding`, 'daan')).status).toBe(422);
   });
 
-  it('aan Sam gekoppeld, dan registreren als melding: de meldingsdatum en het ontvangsttijdstip van het contactmoment', async () => {
-    const vastgelegd = await vraag('POST', '/contactmomenten', 'fatima', contact({ bsn: BSN_SAM }));
+  it('aan Kees gekoppeld, dan registreren als melding: de meldingsdatum en het ontvangsttijdstip van het contactmoment', async () => {
+    const vastgelegd = await vraag('POST', '/contactmomenten', 'fatima', contact({ bsn: BSN_KEES }));
     expect(vastgelegd.status).toBe(201);
     const k = (await vastgelegd.json()) as { id: string; tijdstip: string; aanPersoon: boolean };
     expect(k.aanPersoon).toBe(true);
-    expect(JSON.stringify(k)).not.toContain(BSN_SAM);
+    expect(JSON.stringify(k)).not.toContain(BSN_KEES);
 
     expect((await vraag('POST', `/contactmomenten/${k.id}/melding`, 'iris')).status).toBe(404);
     const antwoord = await vraag('POST', `/contactmomenten/${k.id}/melding`, 'daan');
@@ -208,7 +209,7 @@ describe('contactmomenten (R-019, GC-033 t/m GC-035)', () => {
   it('twee keer tegelijk registreren: de tweede wacht, botst en krijgt 409 met één auditregel; één melding (ADR-0033)', async () => {
     // Echt tegelijk, zonder pg_sleep: transactie A registreert het contactmoment en blijft open. Verzoek B
     // wacht dan op A; dat ziet de test aan pg_blocking_pids. Dan commit A, en B botst op de sleutel.
-    const vastgelegd = await vraag('POST', '/contactmomenten', 'fatima', contact({ bsn: BSN_SAM }));
+    const vastgelegd = await vraag('POST', '/contactmomenten', 'fatima', contact({ bsn: BSN_KEES }));
     expect(vastgelegd.status).toBe(201);
     const k = (await vastgelegd.json()) as { id: string; tijdstip: string };
     const db = databases.voor(vlietdorp);
@@ -285,7 +286,7 @@ describe('contactmomenten (R-019, GC-033 t/m GC-035)', () => {
     ]);
   });
 
-  it('andere gemeente: iris legt een contactmoment vast met het BSN van Sam; Heuvelstad kent Sam niet: 422, niets in Vlietdorp', async () => {
+  it('andere gemeente: iris legt een contactmoment vast met het BSN van Kees; Heuvelstad kent Kees niet: 422, niets in Vlietdorp', async () => {
     const iris = sub('iris');
     const vanIris = async (gemeente: GemeenteId) => ({
       contactmomenten: await databases
@@ -306,12 +307,12 @@ describe('contactmomenten (R-019, GC-033 t/m GC-035)', () => {
     const vlietdorpVoor = await vanIris(vlietdorp);
     const heuvelstadVoor = await vanIris(heuvelstad);
 
-    const antwoord = await vraag('POST', '/contactmomenten', 'iris', contact({ bsn: BSN_SAM }));
+    const antwoord = await vraag('POST', '/contactmomenten', 'iris', contact({ bsn: BSN_KEES }));
 
     expect(antwoord.status).toBe(422);
     const tekst = await antwoord.text();
     expect(tekst).toContain('de gemeente kent deze persoon niet');
-    expect(tekst).not.toContain(BSN_SAM);
+    expect(tekst).not.toContain(BSN_KEES);
     const heuvelstadNa = await vanIris(heuvelstad);
     expect(heuvelstadNa.contactmomenten).toEqual(heuvelstadVoor.contactmomenten);
     const nieuw = heuvelstadNa.audit.filter((r) => !heuvelstadVoor.audit.some((v) => v.id === r.id));

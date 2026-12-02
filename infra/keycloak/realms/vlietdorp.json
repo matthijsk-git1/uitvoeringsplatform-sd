@@ -146,27 +146,27 @@
       "requiredActions": []
     },
     {
-      "username": "sam",
+      "username": "kees",
       "enabled": true,
       "emailVerified": true,
-      "firstName": "Sam",
-      "lastName": "Jansen",
-      "email": "sam@vlietdorp.example",
+      "firstName": "Kees",
+      "lastName": "de Hoop",
+      "email": "kees@vlietdorp.example",
       "attributes": {
-        "bsn": ["111111111"]
+        "bsn": ["999990329"]
       },
       "realmRoles": ["inwoner"],
       "requiredActions": []
     },
     {
-      "username": "noor",
+      "username": "marieke",
       "enabled": true,
       "emailVerified": true,
-      "firstName": "Noor",
-      "lastName": "Meijer",
-      "email": "noor@vlietdorp.example",
+      "firstName": "Marieke",
+      "lastName": "Zaal",
+      "email": "marieke@vlietdorp.example",
       "attributes": {
-        "bsn": ["222222222"]
+        "bsn": ["999995236"]
       },
       "realmRoles": ["inwoner"],
       "requiredActions": []

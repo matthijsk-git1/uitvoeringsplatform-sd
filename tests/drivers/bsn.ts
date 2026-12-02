@@ -11,7 +11,7 @@ import { gebruikersnaam, gemeenteVan } from './context.ts';
 export { ONBEKEND_BSN };
 
 /**
- * Het BSN van een testinwoner ("Sam"): hetzelfde nummer als de claim `bsn` van de gesimuleerde DigiD waarmee hij meldt
+ * Het BSN van een testinwoner ("Kees"): hetzelfde nummer als de claim `bsn` van de gesimuleerde DigiD waarmee hij meldt
  * (ADR-0025). De inwoner moet wonen in de gemeente die het scenario noemt.
  */
 export function bsnVan(inwoner: string): string {

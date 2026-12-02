@@ -70,9 +70,9 @@ const tijdelijk = {
 
 beforeAll(async () => {
   gebruikers = await meldAan([
-    ['vlietdorp', 'sam'],
+    ['vlietdorp', 'kees'],
     ['vlietdorp', 'tara'],
-    ['heuvelstad', 'lotte'],
+    ['heuvelstad', 'anita'],
     ['heuvelstad', 'iris'],
   ]);
   databases = new GemeenteDatabases(configuratie);
@@ -212,7 +212,7 @@ const openMeldingenVan = async (gemeente: GemeenteId, consulent: string) =>
   ).length;
 
 describe('zonder verdeelregel (ADR-0027)', () => {
-  it('Lotte meldt bij een team zonder regel: geen toewijzing, geen geschiedenis, geen auditregel van verdelen', async () => {
+  it('Anita meldt bij een team zonder regel: geen toewijzing, geen geschiedenis, geen auditregel van verdelen', async () => {
     // Voorwaarde voor deze test, geen aanname: het standaardteam heeft geen regel. De demo van pnpm lokaal zet er wel
     // een (besluiten-briefing-c.md, punt 14); deze ene test vraagt een omgeving zonder demogegevens.
     expect(
@@ -220,7 +220,7 @@ describe('zonder verdeelregel (ADR-0027)', () => {
       'het standaardteam heeft al een verdeelregel (de demo van pnpm lokaal?); draai deze test met pnpm controle:omgeving',
     ).toEqual([]);
 
-    const melding = await meld('lotte');
+    const melding = await meld('anita');
 
     expect(await meldingIn(heuvelstad, melding)).toEqual({ team: STANDAARDTEAM, toegewezen_aan: null });
     expect(await toewijzingenVan(heuvelstad, melding)).toEqual([]);
@@ -267,8 +267,8 @@ describe('Heuvelstad verdeelt een portaalmelding op caseload (C-R02)', () => {
     expect(await openMeldingenVan(heuvelstad, ander)).toBeGreaterThan(await openMeldingenVan(heuvelstad, sub('iris')));
   });
 
-  it('Lotte meldt: toegewezen aan Iris, met geschiedenis, een auditregel van de systeemactor en in de werkvoorraad van Iris', async () => {
-    const melding = await meld('lotte');
+  it('Anita meldt: toegewezen aan Iris, met geschiedenis, een auditregel van de systeemactor en in de werkvoorraad van Iris', async () => {
+    const melding = await meld('anita');
 
     expect(await meldingIn(heuvelstad, melding)).toEqual({ team: STANDAARDTEAM, toegewezen_aan: sub('iris') });
     expect(await toewijzingenVan(heuvelstad, melding)).toEqual([
@@ -305,8 +305,8 @@ describe('Vlietdorp verdeelt op wijk; een portaalmelding heeft geen wijkcode (C-
     await maakLid(vlietdorp, sub('tara'), 'teamleider');
   });
 
-  it('Sam meldt: geen toewijzing, toewijzen zonder consulent en een signaal wijk onbekend voor het standaardteam', async () => {
-    const melding = await meld('sam');
+  it('Kees meldt: geen toewijzing, toewijzen zonder consulent en een signaal wijk onbekend voor het standaardteam', async () => {
+    const melding = await meld('kees');
 
     expect(await meldingIn(vlietdorp, melding)).toEqual({ team: STANDAARDTEAM, toegewezen_aan: null });
     expect(await toewijzingenVan(vlietdorp, melding)).toEqual([

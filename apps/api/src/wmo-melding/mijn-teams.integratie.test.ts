@@ -71,7 +71,7 @@ beforeAll(async () => {
     ['vlietdorp', 'tara'],
     ['vlietdorp', 'fatima'],
     ['vlietdorp', 'daan'],
-    ['vlietdorp', 'sam'],
+    ['vlietdorp', 'kees'],
     ['heuvelstad', 'hanna'],
     ['heuvelstad', 'iris'],
   ]);
@@ -302,10 +302,10 @@ describe('GET /mijn-teams (ADR-0034)', () => {
     expect(regels.filter((r) => r.objecttype === 'team')).toEqual([]);
   });
 
-  it('een inwoner (sam): 403, geen auditregel', async () => {
-    expect((await vraag(token('sam'))).status).toBe(403);
+  it('een inwoner (kees): 403, geen auditregel', async () => {
+    expect((await vraag(token('kees'))).status).toBe(403);
 
-    const regels = await auditVan(vlietdorp, sub('sam'));
+    const regels = await auditVan(vlietdorp, sub('kees'));
     expect(regels.filter((r) => r.objecttype === 'team')).toEqual([]);
   });
 });

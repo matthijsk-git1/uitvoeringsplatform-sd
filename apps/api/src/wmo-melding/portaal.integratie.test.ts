@@ -8,14 +8,15 @@ import { leesConfiguratie } from '../gemeente/configuratie.js';
 import { type GemeenteId, parseGemeente } from '../gemeente/gemeente.js';
 import { GemeenteDatabases } from '../gemeente/gemeente-databases.js';
 import { vandaagInNederland } from '../klok.js';
-import { TESTBSN_A, TESTBSN_B, synthetischNummer } from '../testhulp/bsn.testhulp.js';
+import { TESTINWONERS } from '../personen/adapters/testinwoners.js';
+import { synthetischNummer } from '../testhulp/bsn.testhulp.js';
 import { meldAan, type TestGebruiker } from '../testhulp/keycloak.testhulp.js';
 
-// Het portaal tegen de echte Keycloak en database (job omgeving; ADR-0025). Sam en Noor zijn
-// testinwoners van Vlietdorp, Lotte van Heuvelstad, met de synthetische nummers uit de realms en de
-// gesimuleerde BRP (SYNTHETISCHE_BRP). Herhaalbaar: een persoon kan van een vorige run al bestaan.
-const BSN_SAM = TESTBSN_A;
-const BSN_NOOR = TESTBSN_B;
+// Het portaal tegen de echte Keycloak en database (job omgeving; ADR-0025). Kees en Marieke zijn
+// testinwoners van Vlietdorp, Anita van Heuvelstad: personen uit de testset van RvIG, met de nummers uit de tabel
+// met testinwoners, de realms en de gesimuleerde BRP. Herhaalbaar: een persoon kan van een vorige run al bestaan.
+const BSN_KEES: string = TESTINWONERS.kees.bsn;
+const BSN_MARIEKE: string = TESTINWONERS.marieke.bsn;
 
 const configuratie = leesConfiguratie(process.env);
 const toegestaan = configuratie.gemeenten.map((g) => g.gemeente);
@@ -38,10 +39,10 @@ const urls: string[] = [];
 
 beforeAll(async () => {
   gebruikers = await meldAan([
-    ['vlietdorp', 'sam'],
-    ['vlietdorp', 'noor'],
+    ['vlietdorp', 'kees'],
+    ['vlietdorp', 'marieke'],
     ['vlietdorp', 'fatima'],
-    ['heuvelstad', 'lotte'],
+    ['heuvelstad', 'anita'],
   ]);
   databases = new GemeenteDatabases(configuratie);
   const module = await Test.createTestingModule({ imports: [AppModule] }).compile();
@@ -73,12 +74,12 @@ const persoonMet = async (bsn: string) =>
 const auditVan = (melding: string) =>
   databases.voor(vlietdorp).selectFrom('audit').selectAll().where('object_id', '=', melding).orderBy('id').execute();
 
-let meldingVanSam = '';
-let meldingNamensSam = '';
+let meldingVanKees = '';
+let meldingNamensKees = '';
 
 describe('portaal (ADR-0025, R-007)', () => {
-  it('Sam meldt voor zichzelf: 201, Sam is de cliënt en de actor van melding indienen', async () => {
-    const antwoord = await vraag('/portaal/meldingen', 'sam', {
+  it('Kees meldt voor zichzelf: 201, Kees is de cliënt en de actor van melding indienen', async () => {
+    const antwoord = await vraag('/portaal/meldingen', 'kees', {
       hulpvraag: 'Synthetische hulpvraag: hulp bij het huishouden',
       melding: { voor: 'zichzelf' },
     });
@@ -92,19 +93,19 @@ describe('portaal (ADR-0025, R-007)', () => {
     };
     expect(ingediend).toMatchObject({ domein: 'wmo', status: 'nieuw' });
     expect(ingediend.bevestiging.regel).toBe('R-008');
-    meldingVanSam = ingediend.id;
+    meldingVanKees = ingediend.id;
 
-    const sam = await persoonMet(BSN_SAM);
-    expect(sam).toBeDefined();
+    const kees = await persoonMet(BSN_KEES);
+    expect(kees).toBeDefined();
     const betrokken = await databases
       .voor(vlietdorp)
       .selectFrom('betrokkenheid')
       .select(['persoon', 'rol'])
-      .where('melding', '=', meldingVanSam)
+      .where('melding', '=', meldingVanKees)
       .execute();
-    expect(betrokken).toEqual([{ persoon: sam, rol: 'cliënt' }]);
-    const indienen = (await auditVan(meldingVanSam)).filter((r) => r.handeling === 'melding indienen');
-    expect(indienen).toMatchObject([{ actor: sam, actortype: 'persoon', objecttype: 'melding', doel: 'melden' }]);
+    expect(betrokken).toEqual([{ persoon: kees, rol: 'cliënt' }]);
+    const indienen = (await auditVan(meldingVanKees)).filter((r) => r.handeling === 'melding indienen');
+    expect(indienen).toMatchObject([{ actor: kees, actortype: 'persoon', objecttype: 'melding', doel: 'melden' }]);
   });
 
   it('de melding bewaart het exacte ontvangsttijdstip, met de meldingsdatum in Nederlandse tijd (R-001)', async () => {
@@ -112,89 +113,98 @@ describe('portaal (ADR-0025, R-007)', () => {
       .voor(vlietdorp)
       .selectFrom('melding')
       .select(['meldingsdatum', 'ontvangen_op'])
-      .where('id', '=', meldingVanSam)
+      .where('id', '=', meldingVanKees)
       .executeTakeFirstOrThrow();
 
     expect(melding.ontvangen_op).toBeInstanceOf(Date);
     expect(vandaagInNederland(melding.ontvangen_op ?? undefined)).toBe(melding.meldingsdatum);
   });
 
-  it('Noor meldt namens Sam: Noor is melder namens, Sam de cliënt, er komt niemand bij', async () => {
-    const sam = await persoonMet(BSN_SAM);
-    const antwoord = await vraag('/portaal/meldingen', 'noor', {
-      hulpvraag: 'Synthetische hulpvraag over Sam',
-      melding: { voor: 'ander', cliënt: { bsn: BSN_SAM } },
+  it('Marieke meldt namens Kees: Marieke is melder namens, Kees de cliënt, er komt niemand bij', async () => {
+    const kees = await persoonMet(BSN_KEES);
+    const antwoord = await vraag('/portaal/meldingen', 'marieke', {
+      hulpvraag: 'Synthetische hulpvraag over Kees',
+      melding: { voor: 'ander', cliënt: { bsn: BSN_KEES } },
     });
 
     expect(antwoord.status).toBe(201);
-    meldingNamensSam = ((await antwoord.json()) as { id: string }).id;
-    const noor = await persoonMet(BSN_NOOR);
+    meldingNamensKees = ((await antwoord.json()) as { id: string }).id;
+    const marieke = await persoonMet(BSN_MARIEKE);
     const betrokken = await databases
       .voor(vlietdorp)
       .selectFrom('betrokkenheid')
       .select(['persoon', 'rol'])
-      .where('melding', '=', meldingNamensSam)
+      .where('melding', '=', meldingNamensKees)
       .orderBy('rol')
       .execute();
     expect(betrokken).toEqual([
-      { persoon: sam, rol: 'cliënt' },
-      { persoon: noor, rol: 'melder namens' },
+      { persoon: kees, rol: 'cliënt' },
+      { persoon: marieke, rol: 'melder namens' },
     ]);
   });
 
-  it('Noor mag de inhoud niet zien: 404 en een auditregel; Sam wel', async () => {
-    const noor = await persoonMet(BSN_NOOR);
+  it('Marieke mag de inhoud niet zien: 404 en een auditregel; Kees wel', async () => {
+    const marieke = await persoonMet(BSN_MARIEKE);
 
-    expect((await vraag(`/portaal/meldingen/${meldingNamensSam}`, 'noor')).status).toBe(404);
-    const geweigerd = (await auditVan(meldingNamensSam)).filter((r) => r.handeling === 'raadplegen geweigerd');
-    expect(geweigerd).toMatchObject([{ actor: noor, actortype: 'persoon', doel: 'eigen zaak volgen' }]);
+    expect((await vraag(`/portaal/meldingen/${meldingNamensKees}`, 'marieke')).status).toBe(404);
+    const geweigerd = (await auditVan(meldingNamensKees)).filter((r) => r.handeling === 'raadplegen geweigerd');
+    expect(geweigerd).toMatchObject([{ actor: marieke, actortype: 'persoon', doel: 'eigen zaak volgen' }]);
 
-    const bijSam = await vraag(`/portaal/meldingen/${meldingNamensSam}`, 'sam');
-    expect(bijSam.status).toBe(200);
-    expect(await bijSam.json()).toMatchObject({ id: meldingNamensSam, hulpvraag: 'Synthetische hulpvraag over Sam' });
+    const bijKees = await vraag(`/portaal/meldingen/${meldingNamensKees}`, 'kees');
+    expect(bijKees.status).toBe(200);
+    expect(await bijKees.json()).toMatchObject({
+      id: meldingNamensKees,
+      hulpvraag: 'Synthetische hulpvraag over Kees',
+    });
   });
 
-  it('Sam ziet in de lijst beide meldingen waarin Sam cliënt is, Noor geen van beide', async () => {
-    const sam = await persoonMet(BSN_SAM);
+  it('Kees ziet in de lijst beide meldingen waarin Kees cliënt is, Marieke geen van beide', async () => {
+    const kees = await persoonMet(BSN_KEES);
 
-    const lijst = await vraag('/portaal/meldingen', 'sam');
+    const lijst = await vraag('/portaal/meldingen', 'kees');
     expect(lijst.status).toBe(200);
     const ids = ((await lijst.json()) as { id: string }[]).map((m) => m.id);
-    expect(ids).toEqual(expect.arrayContaining([meldingVanSam, meldingNamensSam]));
-    const geraadpleegd = (await auditVan(meldingNamensSam)).filter(
-      (r) => r.handeling === 'raadplegen' && r.actor === sam && r.doel === 'eigen zaak volgen',
+    expect(ids).toEqual(expect.arrayContaining([meldingVanKees, meldingNamensKees]));
+    const geraadpleegd = (await auditVan(meldingNamensKees)).filter(
+      (r) => r.handeling === 'raadplegen' && r.actor === kees && r.doel === 'eigen zaak volgen',
     );
     expect(geraadpleegd.length).toBeGreaterThan(0);
 
-    const bijNoor = ((await (await vraag('/portaal/meldingen', 'noor')).json()) as { id: string }[]).map((m) => m.id);
-    expect(bijNoor).not.toContain(meldingNamensSam);
-    expect(bijNoor).not.toContain(meldingVanSam);
+    const bijMarieke = ((await (await vraag('/portaal/meldingen', 'marieke')).json()) as { id: string }[]).map(
+      (m) => m.id,
+    );
+    expect(bijMarieke).not.toContain(meldingNamensKees);
+    expect(bijMarieke).not.toContain(meldingVanKees);
   });
 
-  it('Sam ziet de eigen gegevens uit de BRP, met een auditregel raadplegen met doel melden', async () => {
-    const sam = await persoonMet(BSN_SAM);
+  it('Kees ziet de eigen gegevens uit de BRP, met een auditregel raadplegen met doel melden', async () => {
+    const kees = await persoonMet(BSN_KEES);
     const voor = await databases
       .voor(vlietdorp)
       .selectFrom('audit')
       .select('id')
-      .where('object_id', '=', sam ?? '')
+      .where('object_id', '=', kees ?? '')
       .where('doel', '=', 'melden')
       .execute();
 
-    const antwoord = await vraag('/portaal/mijn-gegevens', 'sam');
+    const antwoord = await vraag('/portaal/mijn-gegevens', 'kees');
 
     expect(antwoord.status).toBe(200);
-    expect(await antwoord.json()).toMatchObject({ voornamen: 'Sam', achternaam: 'Jansen', herkomst: 'brp' });
+    expect(await antwoord.json()).toMatchObject({
+      voornamen: TESTINWONERS.kees.voornamen,
+      achternaam: TESTINWONERS.kees.achternaam,
+      herkomst: 'brp',
+    });
     const na = await databases
       .voor(vlietdorp)
       .selectFrom('audit')
       .selectAll()
-      .where('object_id', '=', sam ?? '')
+      .where('object_id', '=', kees ?? '')
       .where('doel', '=', 'melden')
       .execute();
     expect(na).toHaveLength(voor.length + 1);
     expect(na.at(-1)).toMatchObject({
-      actor: sam,
+      actor: kees,
       actortype: 'persoon',
       handeling: 'raadplegen',
       objecttype: 'persoon',
@@ -202,19 +212,19 @@ describe('portaal (ADR-0025, R-007)', () => {
   });
 
   it('GET /ik voor een inwoner: gemeente en rollen, zonder BSN', async () => {
-    const antwoord = await vraag('/ik', 'sam');
+    const antwoord = await vraag('/ik', 'kees');
 
     expect(antwoord.status).toBe(200);
     const tekst = await antwoord.text();
     expect(JSON.parse(tekst)).toMatchObject({ gemeente: 'vlietdorp', rollen: expect.arrayContaining(['inwoner']) });
-    expect(tekst).not.toContain(BSN_SAM);
+    expect(tekst).not.toContain(BSN_KEES);
   });
 
   it('een opgegeven BSN dat de BRP niet kent: 422, geen melding en geen persoon', async () => {
     const onbekend = synthetischNummer();
     const voor = await databases.voor(vlietdorp).selectFrom('melding').select('id').execute();
 
-    const antwoord = await vraag('/portaal/meldingen', 'noor', {
+    const antwoord = await vraag('/portaal/meldingen', 'marieke', {
       hulpvraag: 'x',
       melding: { voor: 'ander', cliënt: { bsn: onbekend } },
     });
@@ -226,28 +236,28 @@ describe('portaal (ADR-0025, R-007)', () => {
   });
 
   it('een inwoner van Heuvelstad ziet de melding van Vlietdorp niet, en Vlietdorp krijgt geen auditregel', async () => {
-    const voor = (await auditVan(meldingVanSam)).length;
+    const voor = (await auditVan(meldingVanKees)).length;
 
-    expect((await vraag(`/portaal/meldingen/${meldingVanSam}`, 'lotte')).status).toBe(404);
-    const bijLotte = ((await (await vraag('/portaal/meldingen', 'lotte')).json()) as { id: string }[]).map((m) => m.id);
-    expect(bijLotte).not.toContain(meldingVanSam);
-    expect(await auditVan(meldingVanSam)).toHaveLength(voor);
+    expect((await vraag(`/portaal/meldingen/${meldingVanKees}`, 'anita')).status).toBe(404);
+    const bijAnita = ((await (await vraag('/portaal/meldingen', 'anita')).json()) as { id: string }[]).map((m) => m.id);
+    expect(bijAnita).not.toContain(meldingVanKees);
+    expect(await auditVan(meldingVanKees)).toHaveLength(voor);
   });
 
   it('een consulent mag niet in het portaal, een inwoner niet op de routes van de werkplek', async () => {
     expect(
       (await vraag('/portaal/meldingen', 'fatima', { hulpvraag: 'x', melding: { voor: 'zichzelf' } })).status,
     ).toBe(403);
-    expect((await vraag(`/portaal/meldingen/${meldingVanSam}`, 'fatima')).status).toBe(403);
-    expect((await vraag(`/meldingen/${meldingVanSam}`, 'sam')).status).toBe(403);
-    expect((await vraag('/werkvoorraad', 'sam')).status).toBe(403);
+    expect((await vraag(`/portaal/meldingen/${meldingVanKees}`, 'fatima')).status).toBe(403);
+    expect((await vraag(`/meldingen/${meldingVanKees}`, 'kees')).status).toBe(403);
+    expect((await vraag('/werkvoorraad', 'kees')).status).toBe(403);
     expect((await vraag('/portaal/meldingen', 'fatima')).status).toBe(403);
     expect((await vraag('/portaal/mijn-gegevens', 'fatima')).status).toBe(403);
   });
 
   it('geen BSN in een URL, een applicatielog of een auditregel (V10)', async () => {
-    const audit = [...(await auditVan(meldingVanSam)), ...(await auditVan(meldingNamensSam))];
-    const personen = await Promise.all([persoonMet(BSN_SAM), persoonMet(BSN_NOOR)]);
+    const audit = [...(await auditVan(meldingVanKees)), ...(await auditVan(meldingNamensKees))];
+    const personen = await Promise.all([persoonMet(BSN_KEES), persoonMet(BSN_MARIEKE)]);
     const persoonsregels = await databases
       .voor(vlietdorp)
       .selectFrom('audit')
@@ -259,7 +269,7 @@ describe('portaal (ADR-0025, R-007)', () => {
       )
       .execute();
 
-    for (const bsn of [BSN_SAM, BSN_NOOR]) {
+    for (const bsn of [BSN_KEES, BSN_MARIEKE]) {
       expect(urls.join('\n')).not.toContain(bsn);
       expect(log.join('\n')).not.toContain(bsn);
       expect(JSON.stringify([...audit, ...persoonsregels])).not.toContain(bsn);

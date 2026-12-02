@@ -400,9 +400,9 @@ done
 k -n "$NS" wait job/migratie --for=condition=Complete --timeout=300s >/dev/null || fout "migratie mislukt"
 k -n "$NS" get pods
 
-stap "Rooktest: werkplek als fatima en portaal als sam (vlietdorp), via Keycloak, BFF en API, en de kennisgeving"
+stap "Rooktest: werkplek als fatima en portaal als kees (vlietdorp), via Keycloak, BFF en API, en de kennisgeving"
 [ -n "${rook_wachtwoord:-}" ] || fout "testgebruiker fatima ontbreekt in vlietdorp"
-[ -n "${rook_wachtwoord_inwoner:-}" ] || fout "testinwoner sam ontbreekt in vlietdorp"
+[ -n "${rook_wachtwoord_inwoner:-}" ] || fout "testinwoner kees ontbreekt in vlietdorp"
 # Per app een eigen cookiepot: ook bij Keycloak een eigen sessie, zoals twee browsers.
 rook() { curl -sSf --cacert "$STAAT/tls/ca.crt" --connect-timeout 5 --max-time 30 -b "$pot" -c "$pot" "$@"; }
 rook_inloggen() { # naam, URL van de app, gebruiker, wachtwoord
@@ -425,14 +425,14 @@ rook_inloggen werkplek "$WERKPLEK" fatima "$rook_wachtwoord"
 rook "$WERKPLEK/api/werkvoorraad" | jq -e 'type == "array" or type == "object"' >/dev/null ||
   fout "werkvoorraad niet op te halen via BFF en API"
 echo "ok: werkplek met CSP, inloggen via Keycloak, sessie in de BFF, werkvoorraad via de API"
-rook_inloggen portaal "$PORTAAL" sam "$rook_wachtwoord_inwoner"
+rook_inloggen portaal "$PORTAAL" kees "$rook_wachtwoord_inwoner"
 rook "$PORTAAL/api/portaal/meldingen" | jq -e 'type == "array"' >/dev/null ||
   fout "eigen meldingen niet op te halen via de BFF van het portaal en de API"
 echo "ok: portaal met CSP, inloggen als inwoner via de client portaal, eigen meldingen via de API"
 
-# De kennisgeving (ADR-0031): als sam een eigen adres opgeven (LES-0011) en melden met instemming; dan staat
+# De kennisgeving (ADR-0031): als kees een eigen adres opgeven (LES-0011) en melden met instemming; dan staat
 # de mail binnen twee minuten in Mailpit. Zo is ook de weg kennisgever -> postgres en -> Mailpit (TLS) getoetst.
-# Eerst een melding zonder instemming: in een vers cluster is sam nog geen persoon in de gemeente, en zonder
+# Eerst een melding zonder instemming: in een vers cluster is kees nog geen persoon in de gemeente, en zonder
 # persoon geen voorkeur (404). Zonder instemming ontstaat geen bericht, dus de kennisgever kan niet vóór de
 # voorkeur een bericht afhandelen.
 rook_adres="rooktest.$(date +%s)@example.org"

@@ -32,7 +32,7 @@ beforeAll(async () => {
   gebruikers = await meldAan([
     ['vlietdorp', 'fatima'],
     ['vlietdorp', 'daan'],
-    ['vlietdorp', 'sam'],
+    ['vlietdorp', 'kees'],
     ['heuvelstad', 'iris'],
   ]);
   databases = new GemeenteDatabases(configuratie);
@@ -110,7 +110,7 @@ interface Concept {
 describe('het concept van het verslag (R-012, ADR-0028)', () => {
   it('zonder token 401; een inwoner 403', async () => {
     expect((await vraag(pad())).status).toBe(401);
-    expect((await vraag(pad(), 'sam')).status).toBe(403);
+    expect((await vraag(pad(), 'kees')).status).toBe(403);
   });
 
   it('een consulent zonder toewijzing: 404, met een auditregel op de melding', async () => {

@@ -12,12 +12,13 @@ import type {
   Ingediend,
   VoorkeurVanDeApi,
 } from '../../../apps/portaal/src/bff.ts';
+import { TESTINWONERS } from '../../../apps/api/src/personen/adapters/testinwoners.ts';
 import { ONDERWERPEN } from '../../../apps/api/src/wmo-melding/domain/verslag.ts';
 
 // Voorbeelden voor het portaal, zoals de BFF van het portaal ze geeft. Het portaal heeft nog geen gedeelde
 // voorbeelden zoals de werkplek (`apps/werkplek/src/voorbeelden/`): de componenttests (`apps/portaal/src/
 // App.test.tsx`) hebben hun gegevens in de test zelf. Dit is het minimum voor één afbeelding per scherm, zo dicht
-// mogelijk bij die tests: Sam Jansen, synthetisch, met vaste datums, zonder BSN. De typen komen uit het portaal;
+// mogelijk bij die tests: de testinwoner Kees uit de tabel van de API, met vaste datums, zonder BSN. De typen komen uit het portaal;
 // de wettekst van de zeven onderwerpen uit de API (`ONDERWERPEN`, Wmo 2015 art. 2.3.2 lid 4, B-001).
 
 export const inwoner: Ik = { gemeente: 'vlietdorp', rollen: ['inwoner'] };
@@ -27,11 +28,12 @@ export const gemeenten: Gemeente[] = [
   { id: 'heuvelstad', naam: 'Heuvelstad' },
 ];
 
-export const sam: EigenGegevens = {
-  voornamen: 'Sam',
-  achternaam: 'Jansen',
-  geboortedatum: '1985-02-14',
-  adres: { straat: 'Voorbeeldstraat', huisnummer: '7', postcode: '0000 ZZ', woonplaats: 'Vlietdorp' },
+const { voornamen, achternaam, geboortedatum, straat, huisnummer, postcode, woonplaats } = TESTINWONERS.kees;
+export const kees: EigenGegevens = {
+  voornamen,
+  achternaam,
+  geboortedatum,
+  adres: { straat, huisnummer, postcode, woonplaats },
   herkomst: 'brp',
 };
 
@@ -157,7 +159,7 @@ export const bericht: Bericht = {
 
 /** Een e-mail als er een bericht klaarstaat (Awb 2:10, ADR-0031); een synthetisch adres. */
 export const kennisgeving: VoorkeurVanDeApi = {
-  adres: 'sam.jansen@example.org',
+  adres: 'kees.dehoop@example.org',
   wilKennisgeving: true,
   opnieuwInstellen: false,
 };

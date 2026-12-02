@@ -14,8 +14,8 @@ import { kalenderdatum } from './domain/kalenderdatum.js';
 
 // Een inwoner die nog geen persoon is in de gemeente, tegen de echte database als app-rol (ADR-0025, aanvulling
 // 2026-11-12; migratie 0019). De auditregel noemt de inlog, met actortype `inlog`, en de check in de database neemt
-// hem aan. Zonder Keycloak: geen gedeelde testinwoner is zeker nog geen persoon, want elke test die met Sam, Noor of
-// Lotte meldt, maakt er een (LES-0011). Daarom een eigen synthetisch BSN dat nooit meldde, en een eigen inlog-ID.
+// hem aan. Zonder Keycloak: geen gedeelde testinwoner is zeker nog geen persoon, want elke test die met Kees, Marieke of
+// Anita meldt, maakt er een (LES-0011). Daarom een eigen synthetisch BSN dat nooit meldde, en een eigen inlog-ID.
 const configuratie = leesConfiguratie(process.env);
 const vlietdorp: GemeenteId = parseGemeente(
   'vlietdorp',

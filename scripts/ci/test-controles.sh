@@ -47,11 +47,18 @@ lockfile 12.11.2 ""
 geval "geen packageManagerDependencies (via de versiewissel)" fout "legt pnpm 12.11.2 niet vast" bash scripts/ci/lockfile-pnpm-versie.sh
 
 echo "== Realm-exports (dreigingsmodel M1 en M2)"
+# De controle toetst de inwoners in een realm tegen de tabel met testinwoners (plan-testgegevens-brp-v.md, stap B2).
+# Hier een tabel met twee verzonnen inwoners en synthetische nummers die de elfproef niet halen.
+tabel="export const TESTINWONERS = {
+  proef: { gemeente: 'proef', bsn: '111111111' },
+  elders: { gemeente: 'elders', bsn: '333333333' },
+};"
 realm() { # extra velden in JSON, extra client in JSON (of leeg)
   nieuw
   echo "{\"realm\": \"proef\", \"bruteForceProtected\": true, \"permanentLockout\": false, $1
     \"clients\": [{\"clientId\": \"werkplek\", \"directAccessGrantsEnabled\": false}${2:+, $2}]}" |
     schrijf infra/keycloak/realms/proef.json
+  echo "$tabel" | schrijf apps/api/src/personen/adapters/testinwoners.ts
 }
 realm "" ""
 geval "goede realm" ok "" node scripts/ci/controleer-realms.mjs
@@ -63,17 +70,28 @@ realm '"bruteForceProtected": false,' ""
 geval "brute-forcebescherming uit" fout "bruteForceProtected staat niet aan" node scripts/ci/controleer-realms.mjs
 realm '"permanentLockout": true,' ""
 geval "permanent blokkeren" fout "permanentLockout hoort uit te staan" node scripts/ci/controleer-realms.mjs
-inwoner() { realm "\"users\": [{\"username\": \"proef\", \"realmRoles\": $1, \"attributes\": {\"bsn\": $2}}]," ""; }
+inwoner() { # rollen, BSN's, [gebruikersnaam]
+  realm "\"users\": [{\"username\": \"${3:-proef}\", \"realmRoles\": $1, \"attributes\": {\"bsn\": $2}}]," ""
+}
 inwoner '["inwoner"]' '["111111111"]'
-geval "inwoner met een synthetisch nummer" ok "" node scripts/ci/controleer-realms.mjs
+geval "inwoner uit de tabel, met het eigen nummer" ok "" node scripts/ci/controleer-realms.mjs
 inwoner '["inwoner", "consulent"]' '["111111111"]'
 geval "inwoner en medewerker" fout "is inwoner en medewerker" node scripts/ci/controleer-realms.mjs
 inwoner '["consulent"]' '["111111111"]'
 geval "BSN bij een medewerker" fout "heeft een BSN maar is geen inwoner" node scripts/ci/controleer-realms.mjs
 inwoner '["inwoner"]' '[]'
 geval "inwoner zonder BSN" fout "heeft niet precies één BSN" node scripts/ci/controleer-realms.mjs
-inwoner '["inwoner"]' '["123456782"]'
-geval "nummer dat de elfproef haalt" fout "een echt BSN kan zijn" node scripts/ci/controleer-realms.mjs
+inwoner '["inwoner"]' '["222222222"]'
+geval "een nummer dat niet in de tabel staat" fout "heeft een ander nummer dan in de tabel" node scripts/ci/controleer-realms.mjs
+inwoner '["inwoner"]' '["333333333"]'
+geval "het nummer van een andere testinwoner" fout "heeft een ander nummer dan in de tabel" node scripts/ci/controleer-realms.mjs
+inwoner '["inwoner"]' '["111111111"]' onbekend
+geval "inwoner die niet in de tabel staat" fout "staat niet in de tabel met testinwoners" node scripts/ci/controleer-realms.mjs
+inwoner '["inwoner"]' '["333333333"]' elders
+geval "testinwoner van een andere gemeente" fout "hoort volgens de tabel bij een andere gemeente" node scripts/ci/controleer-realms.mjs
+inwoner '["inwoner"]' '["111111111"]'
+rm "$map/apps/api/src/personen/adapters/testinwoners.ts"
+geval "geen tabel met testinwoners" fout "de tabel met testinwoners is niet te lezen" node scripts/ci/controleer-realms.mjs
 bsnmapper='"protocolMappers": [{"name": "x", "config": {"user.attribute": "bsn", "claim.name": "bsn"}}]'
 realm "" "{\"clientId\": \"portaal\", $bsnmapper}"
 geval "BSN-mapper in de client portaal" ok "" node scripts/ci/controleer-realms.mjs

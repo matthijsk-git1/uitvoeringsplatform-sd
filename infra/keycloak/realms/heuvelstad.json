@@ -136,14 +136,14 @@
       "requiredActions": []
     },
     {
-      "username": "lotte",
+      "username": "anita",
       "enabled": true,
       "emailVerified": true,
-      "firstName": "Lotte",
-      "lastName": "de Vries",
-      "email": "lotte@heuvelstad.example",
+      "firstName": "Anita",
+      "lastName": "van Buren",
+      "email": "anita@heuvelstad.example",
       "attributes": {
-        "bsn": ["333333333"]
+        "bsn": ["999992958"]
       },
       "realmRoles": ["inwoner"],
       "requiredActions": []

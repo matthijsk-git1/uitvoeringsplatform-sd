@@ -11,6 +11,7 @@ import type { PortaalLezer } from './eigen-zaak-inzien.js';
 import { GeheugenVerslagopslag } from './geheugen-verslagopslag.testhulp.js';
 import { MeldingInzien } from './melding-inzien.js';
 import { ConceptInzien } from './verslag-opstellen.js';
+import { TESTBSN_A } from '../../testhulp/bsn.testhulp.js';
 
 // Golden cases GC-058 t/m GC-061: correctie vragen, verwerken, niet overnemen en de afhandeling zien
 // (R-017; besluiten-briefing-d.md punt 8, 11, 12, 16 en 20; ADR-0029). Gemeente Vlietdorp; ID's synthetisch
@@ -18,7 +19,7 @@ import { ConceptInzien } from './verslag-opstellen.js';
 // verstrekt aan P-1; in onderwerp a staat dat P-1 alleen woont, in onderwerp e de conclusie over een
 // algemene voorziening.
 const vlietdorp = parseGemeente('vlietdorp', ['vlietdorp']);
-const SAM = { id: 'u-sam', gemeente: vlietdorp, rollen: ['inwoner'], bsn: parseBsn('111111111') };
+const SAM = { id: 'u-sam', gemeente: vlietdorp, rollen: ['inwoner'], bsn: parseBsn(TESTBSN_A) };
 const C15 = { id: 'C-15', gemeente: vlietdorp, rollen: ['consulent'] };
 const VERSTREKT = '2026-10-26T09:00:00.000Z';
 
@@ -49,7 +50,7 @@ function opzet(nu: string) {
     { versie: 1, verstrektOp: VERSTREKT, verstrektAan: 'P-1', onderwerpen: onderwerpen('P-1 woont alleen.') },
   ]);
   const portaal: PortaalLezer = {
-    persoonMetBsn: async (_g, bsn) => (bsn === '111111111' ? 'P-1' : undefined),
+    persoonMetBsn: async (_g, bsn) => (bsn === TESTBSN_A ? 'P-1' : undefined),
     rollenBij: async (_g, melding, persoon) => (melding === 'M-1' && persoon === 'P-1' ? ['cliënt'] : []),
     zaak: async () => undefined,
     meldingenAlsCliënt: async () => [],

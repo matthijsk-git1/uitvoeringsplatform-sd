@@ -22,6 +22,7 @@ import { ConceptBijwerken } from './verslag-opstellen.js';
 import { VerslagReageren } from './verslag-reageren.js';
 import { VerslagVerstrekken } from './verslag-verstrekken.js';
 import { WerkOverdragen } from './werk-overdragen.js';
+import { TESTBSN_A } from '../../testhulp/bsn.testhulp.js';
 
 // ADR-0033, aanvulling 2026-11-14: een lock_timeout. Houdt een andere transactie de lock op de melding of het
 // team te lang vast, dan geeft de opslag `MeldingBezet`. De use case schrijft dan in een nieuwe transactie één
@@ -30,7 +31,7 @@ import { WerkOverdragen } from './werk-overdragen.js';
 const vlietdorp = parseGemeente('vlietdorp', ['vlietdorp']);
 const C15 = { id: 'C-15', gemeente: vlietdorp, rollen: ['consulent'] };
 const TL1 = { id: 'TL-1', gemeente: vlietdorp, rollen: ['teamleider'] };
-const SAM = { id: 'u-sam', gemeente: vlietdorp, rollen: ['inwoner'], bsn: parseBsn('111111111') };
+const SAM = { id: 'u-sam', gemeente: vlietdorp, rollen: ['inwoner'], bsn: parseBsn(TESTBSN_A) };
 const NU = '2026-11-14T10:00:00.000Z';
 const pdf = new TextEncoder().encode('%PDF-1.7 synthetisch document');
 

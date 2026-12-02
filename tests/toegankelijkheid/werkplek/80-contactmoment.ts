@@ -1,4 +1,5 @@
 import type { Page } from 'playwright';
+import { ONBEKEND_BSN } from '../../drivers/bsn.ts';
 import { type Scherm, url } from './scherm.ts';
 
 // Het contactmoment (W8; R-019, R-VB2) in de toestanden die deze run kan klaarzetten zonder blijvende gevolgen voor
@@ -10,7 +11,7 @@ import { type Scherm, url } from './scherm.ts';
 // toestand die andere tests raakt. Die toestanden toetsen de componenttests (`ContactmomentScherm.test.tsx`) en het
 // schermenboek; ze gebruiken dezelfde bouwstenen (kaart, melding, knop) als de toestanden hier.
 
-const BSN_ONBEKEND = '999999999';
+const BSN_ONBEKEND = ONBEKEND_BSN;
 
 async function openLeeg(pagina: Page): Promise<void> {
   await pagina.goto(url('/contactmoment'));

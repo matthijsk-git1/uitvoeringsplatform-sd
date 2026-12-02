@@ -27,12 +27,13 @@ import { OngeldigeInvoer } from '../../application/melding-herverdelen.js';
 import { MeldingNietGevonden } from '../../application/melding-inzien.js';
 import { BsnNietBevestigd } from '../../application/persoon-koppelen.js';
 import { PortaalController } from './portaal.controller.js';
+import { TESTBSN_A, TESTBSN_B, TESTBSN_ONBEKEND } from '../../../testhulp/bsn.testhulp.js';
 
 // De routes van het portaal (ADR-0025) met nep-use-cases: rol, gemeente uit het token, invoer met
 // Zod, en geen BSN in een URL, foutantwoord of log. Synthetische nummers die de elfproef niet halen.
-const EIGEN_BSN = '111111111';
-const BSN_CLIËNT = '222222222';
-const ONBEKEND_BSN = '444444444';
+const EIGEN_BSN = TESTBSN_A;
+const BSN_CLIËNT = TESTBSN_B;
+const ONBEKEND_BSN = TESTBSN_ONBEKEND;
 
 const ingediend: { inwoner: Inwoner; invoer: Meldinginvoer }[] = [];
 const melden = {

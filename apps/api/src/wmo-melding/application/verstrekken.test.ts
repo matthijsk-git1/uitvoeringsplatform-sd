@@ -12,6 +12,7 @@ import { MeldingInzien, MeldingNietGevonden } from './melding-inzien.js';
 import { NietVerstrekt } from './niet-verstrekt.js';
 import { ConceptInzien } from './verslag-opstellen.js';
 import { VerslagVerstrekken } from './verslag-verstrekken.js';
+import { TESTBSN_A, TESTBSN_ANDERE_GEMEENTE, TESTBSN_B } from '../../testhulp/bsn.testhulp.js';
 
 // Golden cases GC-054 t/m GC-056 en GC-063 t/m GC-066: verstrekken, de termijn en het verslag in het
 // portaal (R-013, R-014; besluiten-briefing-d.md; ADR-0028). Gemeente Vlietdorp; ID's synthetisch [A].
@@ -19,8 +20,8 @@ import { VerslagVerstrekken } from './verslag-verstrekken.js';
 // met berichten via het portaal: zonder die instemming weigert verstrekken (punt 18, B-007 art. 2:8).
 const vlietdorp = parseGemeente('vlietdorp', ['vlietdorp']);
 const C15 = { id: 'C-15', gemeente: vlietdorp, rollen: ['consulent'] };
-const SAM = { id: 'u-sam', gemeente: vlietdorp, rollen: ['inwoner'], bsn: parseBsn('111111111') };
-const NOOR = { id: 'u-noor', gemeente: vlietdorp, rollen: ['inwoner'], bsn: parseBsn('222222222') };
+const SAM = { id: 'u-sam', gemeente: vlietdorp, rollen: ['inwoner'], bsn: parseBsn(TESTBSN_A) };
+const NOOR = { id: 'u-noor', gemeente: vlietdorp, rollen: ['inwoner'], bsn: parseBsn(TESTBSN_B) };
 
 const vol = (letter: string): Onderwerp => ({
   letter: letter as Onderwerp['letter'],
@@ -63,7 +64,7 @@ function inzien(opslag: GeheugenVerslagopslag) {
 /** Het verslag in het portaal; P-1 is cliënt, P-2 (Noor) deed de melding namens P-1. */
 function portaal(opslag: GeheugenVerslagopslag) {
   const audit: { gemeente: GemeenteId; regel: AuditRegel }[] = [];
-  const personen: Record<string, string> = { '111111111': 'P-1', '222222222': 'P-2' };
+  const personen: Record<string, string> = { [TESTBSN_A]: 'P-1', [TESTBSN_B]: 'P-2' };
   const rollen: Record<string, ('cliënt' | 'melder namens')[]> = { 'P-1': ['cliënt'], 'P-2': ['melder namens'] };
   const eigen = new EigenVerslagInzien(
     {
@@ -320,7 +321,12 @@ describe('verstrekken: randgevallen (R-014, ADR-0028)', () => {
     const { opslag, verstrekken } = opzet();
     await verstrekken.verstrekken(C15, 'M-1');
     const { audit, eigen } = portaal(opslag);
-    const onbekend = { id: 'u-onbekend', gemeente: vlietdorp, rollen: ['inwoner'], bsn: parseBsn('333333333') };
+    const onbekend = {
+      id: 'u-onbekend',
+      gemeente: vlietdorp,
+      rollen: ['inwoner'],
+      bsn: parseBsn(TESTBSN_ANDERE_GEMEENTE),
+    };
 
     expect(statusVoorWeigering(await fout(eigen.inzien(onbekend, 'M-1')))).toBe(404);
     expect(audit.map((a) => [a.regel.actor, a.regel.actortype, a.regel.handeling, a.regel.objectId])).toEqual([

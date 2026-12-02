@@ -11,6 +11,7 @@ import { leesConfiguratie } from '../gemeente/configuratie.js';
 import { type GemeenteId, parseGemeente } from '../gemeente/gemeente.js';
 import { GemeenteDatabases } from '../gemeente/gemeente-databases.js';
 import { meldAan, type TestGebruiker } from '../testhulp/keycloak.testhulp.js';
+import { TESTBSN_A, TESTBSN_ONBEKEND } from '../testhulp/bsn.testhulp.js';
 
 // Contactmomenten tegen de echte Keycloak en database (job omgeving; R-019, R-VB2). Anoniem en aan Sam
 // gekoppeld vastleggen, registreren als melding met de meldingsdatum van het contactmoment, en de negatieve
@@ -20,11 +21,10 @@ const configuratie = leesConfiguratie(process.env);
 const toegestaan = configuratie.gemeenten.map((g) => g.gemeente);
 const vlietdorp: GemeenteId = parseGemeente('vlietdorp', toegestaan);
 const heuvelstad: GemeenteId = parseGemeente('heuvelstad', toegestaan);
-const BSN_SAM = '111111111';
-// Een BSN dat geen gemeente kan kennen: het staat niet in de gesimuleerde BRP en niet in de testset van de
-// proefomgeving BRP-V (B-030), en het haalt de elfproef niet ([Q] V11). Hetzelfde nummer als in de specificatie en de
-// toegankelijkheidscheck. Het vorige nummer (het eindigde op 990) staat wel in die testset, als gefingeerde persoon.
-const BSN_ONBEKEND = '999999999';
+const BSN_SAM = TESTBSN_A;
+// Een BSN dat geen gemeente kan kennen (`personen/adapters/testinwoners.ts`); hetzelfde nummer als in de specificatie
+// en de toegankelijkheidscheck.
+const BSN_ONBEKEND = TESTBSN_ONBEKEND;
 
 let databases: GemeenteDatabases;
 let gebruikers: Record<string, TestGebruiker>;

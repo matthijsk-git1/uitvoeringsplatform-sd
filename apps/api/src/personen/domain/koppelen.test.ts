@@ -1,11 +1,12 @@
 import { describe, expect, it } from 'vitest';
 import { type BestaandePersoon, beslisKoppeling, MeerPersonenMetHetzelfdeBsn, parseBsn } from './koppelen.js';
+import { TESTBSN_A, TESTBSN_B } from '../../testhulp/bsn.testhulp.js';
 
 // Synthetische personen. [Q] V11: de officiële test-BSN's staan nog niet in het bronregister
 // (rvig.nl was op 2026-10-21 niet bereikbaar). Tot dan plaatshouders die de elfproef niet halen en
 // dus geen uitgegeven BSN kunnen zijn [A].
-const bsnA = parseBsn('111111111');
-const bsnB = parseBsn('222222222');
+const bsnA = parseBsn(TESTBSN_A);
+const bsnB = parseBsn(TESTBSN_B);
 const samMetBsnA: BestaandePersoon = { id: 'P-1', bsn: bsnA, achternaam: 'Jansen', geboortedatum: '1985-02-14' };
 
 const zonderBsn = (achternaam: string, geboortedatum: string) =>

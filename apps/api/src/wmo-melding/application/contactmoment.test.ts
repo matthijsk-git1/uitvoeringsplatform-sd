@@ -8,13 +8,14 @@ import { GeheugenZaakopslag, volgnummers } from './geheugen-zaakopslag.testhulp.
 import { MeldingIndienen } from './melding-indienen.js';
 import { PersoonKoppelen } from './persoon-koppelen.js';
 import { ContactmomentTegelijkGeregistreerd, metNieuwePoging, type Transacties } from './zaakopslag.js';
+import { TESTBSN_A, TESTBSN_ONBEKEND } from '../../testhulp/bsn.testhulp.js';
 
 // Golden cases GC-033, GC-034 en GC-035: het contactmoment (R-019; R-VB2 en de besluiten voor de bouw in
 // besluiten-briefing-b.md). Gemeente Vlietdorp; ID's synthetisch [A]. Fatima is C-15, de collega C-20. Sam
-// Jansen is P-1, met `BSN-A` (111111111, synthetisch), en is bij de gemeente bekend. Tijden in UTC:
+// Jansen is P-1, met `BSN-A` (het BSN van de eerste testinwoner), en is bij de gemeente bekend. Tijden in UTC:
 // 2026-11-20 14:00 Nederlandse tijd is 13:00 UTC (wintertijd).
 const vlietdorp = parseGemeente('vlietdorp', ['vlietdorp']);
-const BSN_A = parseBsn('111111111');
+const BSN_A = parseBsn(TESTBSN_A);
 const C15 = { id: 'C-15', gemeente: vlietdorp, rollen: ['consulent'] };
 const C20 = { id: 'C-20', gemeente: vlietdorp, rollen: ['consulent'] };
 const VRIJDAG = '2026-11-20T13:00:00.000Z';
@@ -147,11 +148,15 @@ describe('het contactmoment: randgevallen (R-019)', () => {
     const { opslag, vastleggen } = opzet();
 
     const weigering = await fout(
-      vastleggen.vastleggen(C15, { kanaal: 'telefoon', onderwerp: 'algemene voorziening', bsn: parseBsn('999999999') }),
+      vastleggen.vastleggen(C15, {
+        kanaal: 'telefoon',
+        onderwerp: 'algemene voorziening',
+        bsn: parseBsn(TESTBSN_ONBEKEND),
+      }),
     );
 
     expect(statusVoorWeigering(weigering)).toBe(422);
-    expect(String(weigering)).not.toContain('999999999');
+    expect(String(weigering)).not.toContain(TESTBSN_ONBEKEND);
     expect(opslag.contactmomenten).toEqual([]);
     expect(opslag.personen.map((p) => p.id)).toEqual(['P-1']);
     expect(opslag.audit.map((a) => a.regel.handeling)).toEqual(['contactmoment vastleggen geweigerd']);

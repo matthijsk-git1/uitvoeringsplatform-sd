@@ -5,8 +5,8 @@ import { type Scherm, url } from './scherm.ts';
 // Het contactmoment (W8; R-019, R-VB2) in de toestanden die deze run kan klaarzetten zonder blijvende gevolgen voor
 // andere tests (LES-0011): het lege formulier, een fout in het formulier (geen verzoek), anoniem vastgelegd (geen
 // persoonsgegevens, geen auditregel, geen melding) en een BSN dat de gemeente niet kent (422, met een auditregel van
-// de weigering). Dat BSN haalt de elfproef niet en staat niet in de gesimuleerde BRP, dus de gemeente kan het nooit
-// kennen ([Q] V11). Niet hier: vastleggen aan een inwoner die de gemeente kent en registreren als melding. Dat vraagt
+// de weigering). Dat BSN is een gereserveerd testnummer zonder persoon (B-031): het haalt de elfproef en staat niet in
+// de gesimuleerde BRP, dus de gemeente kan het nooit kennen. Niet hier: vastleggen aan een inwoner die de gemeente kent en registreren als melding. Dat vraagt
 // een persoon die eerder meldde, en registreren maakt een melding die de verdeelregel aan een consulent geeft, een
 // toestand die andere tests raakt. Die toestanden toetsen de componenttests (`ContactmomentScherm.test.tsx`) en het
 // schermenboek; ze gebruiken dezelfde bouwstenen (kaart, melding, knop) als de toestanden hier.

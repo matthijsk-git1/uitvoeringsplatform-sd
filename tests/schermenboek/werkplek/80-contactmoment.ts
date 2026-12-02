@@ -1,5 +1,9 @@
 import type { Page } from 'playwright';
-import { ONBEKEND_BSN, TESTINWONERS } from '../../../apps/api/src/personen/adapters/testinwoners.ts';
+import {
+  NUMMER_ZONDER_ELFPROEF,
+  ONBEKEND_BSN,
+  TESTINWONERS,
+} from '../../../apps/api/src/personen/adapters/testinwoners.ts';
 import { anoniemContactmoment, contactmomentAanInwoner } from '../../../apps/werkplek/src/voorbeelden/contactmoment.ts';
 import { geregistreerdeMelding } from '../../../apps/werkplek/src/voorbeelden/contactmomentmelding.ts';
 import { consulent } from '../../../apps/werkplek/src/voorbeelden/ik.ts';
@@ -9,9 +13,10 @@ import type { Antwoord, Scherm } from '../scherm.ts';
 // als melding. De voorbeelden zijn die van de componenttests. Het BSN staat in geen enkele afbeelding: het veld is
 // leeg zodra het antwoord er is, en elke handeling met een BSN toetst dat voor de afbeelding (dreigingsmodel
 // contactmoment, CM10). De nummers komen uit de tabel met testinwoners van de API: het eerste kent de gemeente, het
-// tweede niet.
+// tweede niet, en het derde is geen BSN (het haalt de elfproef niet).
 const BSN_BEKEND = TESTINWONERS.kees.bsn;
 const BSN_ONBEKEND = ONBEKEND_BSN;
+const GEEN_BSN = NUMMER_ZONDER_ELFPROEF;
 
 const VASTLEGGEN = 'POST /api/contactmomenten';
 const REGISTREREN = `POST /api/contactmomenten/${contactmomentAanInwoner.id}/melding`;
@@ -76,6 +81,14 @@ export const scherm: Scherm = {
         },
       },
       handeling: (pagina) => legVast(pagina, 'E-mail', BSN_ONBEKEND),
+      klaar: (pagina) => pagina.getByRole('alert'),
+    },
+    {
+      naam: 'bsn-ongeldig',
+      beschrijving: 'Negen cijfers die geen BSN zijn (de elfproef): de API weigert de invoer, het veld is leeg',
+      adres,
+      bff: { [VASTLEGGEN]: { status: 400, lichaam: { statusCode: 400, message: 'Ongeldig contactmoment' } } },
+      handeling: (pagina) => legVast(pagina, 'Telefoon', GEEN_BSN),
       klaar: (pagina) => pagina.getByRole('alert'),
     },
     {

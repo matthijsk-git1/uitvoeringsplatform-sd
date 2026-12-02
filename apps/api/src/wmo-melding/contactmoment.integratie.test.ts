@@ -12,7 +12,7 @@ import { type GemeenteId, parseGemeente } from '../gemeente/gemeente.js';
 import { GemeenteDatabases } from '../gemeente/gemeente-databases.js';
 import { meldAan, type TestGebruiker } from '../testhulp/keycloak.testhulp.js';
 import { TESTINWONERS } from '../personen/adapters/testinwoners.js';
-import { TESTBSN_ONBEKEND } from '../testhulp/bsn.testhulp.js';
+import { TESTBSN_ONBEKEND, TESTNUMMER_ZONDER_ELFPROEF } from '../testhulp/bsn.testhulp.js';
 
 // Contactmomenten tegen de echte Keycloak en database (job omgeving; R-019, R-VB2). Anoniem en aan Kees
 // gekoppeld vastleggen, registreren als melding met de meldingsdatum van het contactmoment, en de negatieve
@@ -82,6 +82,30 @@ describe('contactmomenten (R-019, GC-033 t/m GC-035)', () => {
     expect((await vraag('POST', '/contactmomenten', 'kees', contact())).status).toBe(403);
     expect((await vraag('POST', '/contactmomenten', 'fatima', contact({ kanaal: 'brief' }))).status).toBe(422);
     expect((await vraag('POST', '/contactmomenten', 'fatima', contact({ bsn: BSN_ONBEKEND }))).status).toBe(422);
+  });
+
+  it('negen cijfers die de elfproef niet halen: 400, niets vastgelegd en het nummer niet in het antwoord', async () => {
+    // De vorm, niet de persoon: de use case wordt niet bereikt, dus ook geen auditregel van een weigering.
+    const fatima = sub('fatima');
+    const telling = async () => ({
+      contactmomenten: (
+        await databases
+          .voor(vlietdorp)
+          .selectFrom('contactmoment')
+          .select('id')
+          .where('vastgelegd_door', '=', fatima)
+          .execute()
+      ).length,
+      audit: (await databases.voor(vlietdorp).selectFrom('audit').select('id').where('actor', '=', fatima).execute())
+        .length,
+    });
+    const voor = await telling();
+
+    const antwoord = await vraag('POST', '/contactmomenten', 'fatima', contact({ bsn: TESTNUMMER_ZONDER_ELFPROEF }));
+
+    expect(antwoord.status).toBe(400);
+    expect(await antwoord.text()).not.toContain(TESTNUMMER_ZONDER_ELFPROEF);
+    expect(await telling()).toEqual(voor);
   });
 
   it('eigen gemeente: fatima legt vast met een BSN dat Vlietdorp niet kent: 422 en één auditregel in Vlietdorp, zonder het BSN', async () => {

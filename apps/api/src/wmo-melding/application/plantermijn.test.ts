@@ -16,7 +16,7 @@ import { TESTBSN_A } from '../../testhulp/bsn.testhulp.js';
 // R-008; besluiten-briefing-b.md). Elke case loopt via de use case: van het tijdstip van ontvangst naar
 // de meldingsdatum, de termijnen en de ontvangstbevestiging. De tijdstippen zijn in UTC, zoals de klok
 // ze geeft; in november en maart (vóór 2027-03-28) is Nederlandse tijd UTC+1, eind april UTC+2.
-// [Q] V11: `BSN-A` is een synthetisch nummer dat de elfproef niet haalt [A].
+// `BSN-A` is een gereserveerd testnummer zonder persoon (B-031; `testhulp/bsn.testhulp.ts`).
 const vlietdorp = parseGemeente('vlietdorp', ['vlietdorp']);
 const BSN_A = parseBsn(TESTBSN_A);
 const sam = { id: 'u-sam', gemeente: vlietdorp, rollen: ['inwoner'], bsn: BSN_A };

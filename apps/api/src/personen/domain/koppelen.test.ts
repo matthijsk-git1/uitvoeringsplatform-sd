@@ -1,10 +1,17 @@
 import { describe, expect, it } from 'vitest';
-import { type BestaandePersoon, beslisKoppeling, MeerPersonenMetHetzelfdeBsn, parseBsn } from './koppelen.js';
-import { TESTBSN_A, TESTBSN_B } from '../../testhulp/bsn.testhulp.js';
+import {
+  type BestaandePersoon,
+  beslisKoppeling,
+  haaltElfproef,
+  isBsn,
+  MeerPersonenMetHetzelfdeBsn,
+  parseBsn,
+} from './koppelen.js';
+import { TESTINWONERS } from '../adapters/testinwoners.js';
+import { TESTBSN_A, TESTBSN_B, TESTBSN_ONBEKEND, TESTNUMMER_ZONDER_ELFPROEF } from '../../testhulp/bsn.testhulp.js';
 
-// Synthetische personen. [Q] V11 is beantwoord (B-030, B-031), maar nog niet gebouwd: tot stap B2 van
-// docs/ontwerp/plan-testgegevens-brp-v.md plaatshouders die de elfproef niet halen en dus geen uitgegeven BSN kunnen
-// zijn [A].
+// Verzonnen personen, met een gereserveerd testnummer van RvIG dat bij geen persoon in de testset hoort (B-031;
+// `testhulp/bsn.testhulp.ts`).
 const bsnA = parseBsn(TESTBSN_A);
 const bsnB = parseBsn(TESTBSN_B);
 const samMetBsnA: BestaandePersoon = { id: 'P-1', bsn: bsnA, achternaam: 'Jansen', geboortedatum: '1985-02-14' };
@@ -62,8 +69,58 @@ describe('R-006 koppelen van een persoon (ADR-0024 P4; besluiten Q5, Q6, K5)', (
   });
 
   it('een BSN is negen cijfers, en een fout noemt het nummer niet', () => {
-    expect(() => parseBsn('12345678')).toThrow('verwacht negen cijfers');
+    expect(() => parseBsn('12345678')).toThrow('Geen geldig BSN');
     expect(() => parseBsn('12345678')).not.toThrow('12345678');
     expect(() => parseBsn('12345678a')).toThrow();
+    expect(() => parseBsn(' 00000012')).toThrow();
+  });
+});
+
+// De elfproef (B-034): met de cijfers s0 tot en met s8 is 9*s0 + 8*s1 + ... + 2*s7 - 1*s8 deelbaar door 11. Elk BSN
+// heeft negen cijfers en haalt de elfproef (B-033).
+describe('de elfproef van het BSN (R-006; B-033, B-034)', () => {
+  it('de som met de gewichten 9 tot en met 2 en -1 is deelbaar door 11', () => {
+    // Een voorbeeld om na te rekenen, met het testnummer van de testinwoner Kees (999990329):
+    // 9*9 + 8*9 + 7*9 + 6*9 + 5*9 + 4*0 + 3*3 + 2*2 - 1*9 = 81 + 72 + 63 + 54 + 45 + 0 + 9 + 4 - 9 = 319 = 29 * 11.
+    expect(haaltElfproef(TESTINWONERS.kees.bsn)).toBe(true);
+    // Het laatste cijfer één lager: de som is 320, niet deelbaar door 11.
+    expect(haaltElfproef('999990328')).toBe(false);
+    // Twee cijfers verwisseld (de 3 en de 2): 81 + 72 + 63 + 54 + 45 + 0 + 6 + 6 - 9 = 318.
+    expect(haaltElfproef('999990239')).toBe(false);
+  });
+
+  it('een nummer met voorloopnullen telt met al zijn negen cijfers', () => {
+    // 2*1 - 1*2 = 0, deelbaar door 11.
+    expect(haaltElfproef('000000012')).toBe(true);
+    expect(haaltElfproef('000000013')).toBe(false);
+  });
+
+  it('de testinwoners en de gereserveerde testnummers zijn een BSN', () => {
+    for (const bsn of [
+      ...Object.values(TESTINWONERS).map((inwoner) => inwoner.bsn),
+      TESTBSN_A,
+      TESTBSN_B,
+      TESTBSN_ONBEKEND,
+    ]) {
+      expect(isBsn(bsn)).toBe(true);
+      expect(parseBsn(bsn)).toBe(bsn);
+    }
+  });
+
+  it('negen cijfers die de elfproef niet halen, zijn geen BSN; de fout noemt het nummer niet', () => {
+    // Het nummer dat RvIG in de lijst met testnummers aanwijst voor een foutsituatie (B-031), en de synthetische
+    // nummers van vóór stap B3.
+    for (const nummer of [TESTNUMMER_ZONDER_ELFPROEF, '111111111', '999999999']) {
+      expect(isBsn(nummer)).toBe(false);
+      expect(() => parseBsn(nummer)).toThrow('Geen geldig BSN');
+      expect(() => parseBsn(nummer)).not.toThrow(nummer);
+    }
+  });
+
+  it('iets anders dan negen cijfers is geen BSN, ook als de som klopt', () => {
+    // Acht cijfers met een som van 0 (2*1 - 1*2): ons contract vraagt negen cijfers, met de voorloopnul erbij.
+    for (const waarde of ['00000012', '0000000012', '00000001a', '', '９９９９９０３２９']) {
+      expect(isBsn(waarde)).toBe(false);
+    }
   });
 });

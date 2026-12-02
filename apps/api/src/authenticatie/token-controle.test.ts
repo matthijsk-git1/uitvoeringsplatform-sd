@@ -11,7 +11,7 @@ import {
   type TestSleutels,
 } from './sleutels.testhulp.js';
 import { NietGeauthenticeerd, TokenControle } from './token-controle.js';
-import { TESTBSN_A } from '../testhulp/bsn.testhulp.js';
+import { TESTBSN_A, TESTNUMMER_ZONDER_ELFPROEF } from '../testhulp/bsn.testhulp.js';
 
 const gemeenten = ['vlietdorp', 'heuvelstad'].map((g) => parseGemeente(g, ['vlietdorp', 'heuvelstad']));
 const configuratie = leesAuthenticatieConfiguratie({ KEYCLOAK_URL, API_AUDIENCE: AUDIENCE }, gemeenten);
@@ -46,7 +46,8 @@ describe('TokenControle', () => {
 
   it.each([
     ['zonder claim bsn', undefined],
-    ['met een BSN van acht cijfers', '11111111'],
+    ['met een BSN van acht cijfers', '00000012'],
+    ['met negen cijfers die de elfproef niet halen', TESTNUMMER_ZONDER_ELFPROEF],
     ['met een BSN als getal', Number(TESTBSN_A)],
   ])('weigert een inwoner %s', async (_omschrijving, bsn) => {
     const token = await maakToken(sleutels, { realm: 'vlietdorp', rollen: ['inwoner'], bsn });

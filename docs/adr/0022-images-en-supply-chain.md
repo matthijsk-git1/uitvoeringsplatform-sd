@@ -370,6 +370,32 @@ op dezelfde commit groen, ook `images` en `cluster`.
 - [F] Dit is dezelfde kwetsbaarheid als een van de twee uitzonderingen voor `libssl3t64`. Die uitzondering blijft
   nodig: ze geldt voor de images van API en BFF op Debian, en Debian heeft de fix nog niet.
 
+### BusyBox in werkplek en portaal (2026-12-02)
+
+- [F] De run op `main` van 08:06 UTC (run 46838275852, na de merge van #306) faalt in `images` en `cluster` op
+  CVE-2026-140044 (HIGH) in `busybox`, `busybox-binsh` en `ssl_client` 1.37.0-r31, met als fix 1.37.0-r32. De run op
+  de pull request van 07:44 UTC, op dezelfde inhoud, was groen.
+- [F] Eerst opgelost met dezelfde regel als hierboven: de drie pakketten erbij in de lijst van de `apk upgrade`
+  (commit `eec3bf0`). Lokaal getoetst: zonder de fix faalt de werkplek op precies deze bevinding, met de fix zijn
+  werkplek en portaal schoon. Het besluit hieronder vervangt de lijst.
+- [F] Dit is de derde keer in drie dagen dat `main` rood wordt zonder wijziging in de repo, door een fix die bij
+  Debian of Alpine verschijnt (libzstd op 2026-11-30, OpenSSL op 2026-12-01, BusyBox op 2026-12-02). Elke keer was
+  een commit met de hand nodig.
+- [F] De vraag was: blijft de `apk upgrade` een lijst met pakketten, of wordt het een upgrade van alles? **Besluit
+  van de eigenaar (Matthijs, 2026-12-02): alles bijwerken.** De images van werkplek en portaal draaien bij elke bouw
+  `apk upgrade` zonder lijst. Een fix die Alpine uitbrengt, zit zo in de volgende bouw.
+- [F] Wat blijft: nginx en zijn modules staan vast op 1.30.8 uit de repository van nginx.org (aanvulling 2026-11-24),
+  tot het basisimage die fix heeft. De regel voor de eigen images verandert niet: een bevinding blokkeert, ook zonder
+  fix.
+- [F] Gevolg: de inhoud van het image kan per bouw verschillen zonder wijziging in de repo. Welke versies erin zitten,
+  staat in de SBOM van die bouw; de job `cluster` toetst het gebouwde image met de rooktest en de specificaties. Dat
+  was voor de pakketten op de lijst al zo: die gingen bij elke bouw naar de nieuwste versie.
+- [F] Getoetst op 2026-12-02: beide images bouwen en de scan is schoon. De upgrade raakt 27 pakketten: de veertien van
+  de lijst, nginx met zijn vier modules (vast op 1.30.8) en acht andere, waaronder `apk-tools`, `c-ares`,
+  `ca-certificates`, `tzdata` en `zstd-libs`. nginx is 1.30.8 en draait als gebruiker 101.
+- [F] Waar dit niet helpt: een kwetsbaarheid waarvoor Alpine nog geen fix heeft, en de images van API en BFF.
+  Distroless heeft geen pakketbeheer; daar komt een fix alleen met een nieuwe digest (zoals op 2026-12-01).
+
 ## Gevolgen
 
 - Positief: elk image is gescand, heeft een SBOM en is ondertekend voordat het draait; Trivy

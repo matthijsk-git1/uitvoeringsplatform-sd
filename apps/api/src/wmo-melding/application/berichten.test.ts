@@ -10,35 +10,36 @@ import type { PortaalLezer } from './eigen-zaak-inzien.js';
 import { GeheugenZaakopslag, volgnummers } from './geheugen-zaakopslag.testhulp.js';
 import { MeldingIndienen } from './melding-indienen.js';
 import { PersoonKoppelen } from './persoon-koppelen.js';
-import { TESTBSN_A, TESTBSN_ANDERE_GEMEENTE, TESTBSN_B } from '../../testhulp/bsn.testhulp.js';
+import type { BrpPersoon } from '../../personen/application/brp.js';
+import {
+  KEES_GEGEVENS,
+  MARIEKE_GEGEVENS,
+  TESTBSN_A,
+  TESTBSN_ANDERE_GEMEENTE,
+  TESTBSN_B,
+} from '../../testhulp/bsn.testhulp.js';
 
 // GC-051 verwachting 1 en randgevallen bij berichten in het portaal (R-021; ADR-0031). GC-051 blijft in
 // wacht-op-plan tot ook de kennisgeving per e-mail (verwachting 2) gebouwd is. Gemeente Vlietdorp; ID's
-// synthetisch [A]. Sam Jansen is P-1 (`BSN-A`), Noor P-2 (`BSN-B`); beide bekend bij de gemeente.
+// synthetisch [A]. Kees de Hoop is P-1 (`BSN-A`), Marieke P-2 (`BSN-B`); beide bekend bij de gemeente.
 const vlietdorp = parseGemeente('vlietdorp', ['vlietdorp']);
 const BSN_A = parseBsn(TESTBSN_A);
 const BSN_B = parseBsn(TESTBSN_B);
-const SAM = { id: 'u-sam', gemeente: vlietdorp, rollen: ['inwoner'], bsn: BSN_A };
-const NOOR = { id: 'u-noor', gemeente: vlietdorp, rollen: ['inwoner'], bsn: BSN_B };
+const KEES = { id: 'u-kees', gemeente: vlietdorp, rollen: ['inwoner'], bsn: BSN_A };
+const MARIEKE = { id: 'u-marieke', gemeente: vlietdorp, rollen: ['inwoner'], bsn: BSN_B };
 const ONTVANGEN = '2026-11-20T13:00:00.000Z';
 
-const persoon = (id: string, bsn: typeof BSN_A, voornaam: string) => ({
+const persoon = (id: string, bsn: typeof BSN_A, gegevens: BrpPersoon) => ({
   id,
   bsn,
   bsnHerkomst: 'H-0',
-  voornamen: voornaam,
-  achternaam: 'Jansen',
-  geboortedatum: '1985-02-14',
-  straat: 'Voorbeeldstraat',
-  huisnummer: '7',
-  postcode: '0000 ZZ',
-  woonplaats: 'Vlietdorp',
+  ...gegevens,
   gegevensHerkomst: 'H-0',
 });
 
 function opzet() {
   const zaken = new GeheugenZaakopslag();
-  zaken.personen = [persoon('P-1', BSN_A, 'Sam'), persoon('P-2', BSN_B, 'Noor')];
+  zaken.personen = [persoon('P-1', BSN_A, KEES_GEGEVENS), persoon('P-2', BSN_B, MARIEKE_GEGEVENS)];
   const volgende = volgnummers('M-1', 'H-1', 'H-2', 'M-2', 'H-3', 'H-4', 'M-3', 'H-5', 'H-6');
   const melden = new MeldingIndienen(
     zaken,
@@ -98,13 +99,13 @@ describe('berichten in het portaal (GC-051 verwachting 1; R-021)', () => {
   it('GC-051 (1): P-1 meldt voor zichzelf met instemming: de ontvangstbevestiging van M-1 staat als bericht voor P-1', async () => {
     const t = opzet();
 
-    await t.melden.indienen(SAM, {
+    await t.melden.indienen(KEES, {
       hulpvraag: 'Synthetisch: ik krijg het huishouden niet meer rond.',
       melding: { voor: 'zichzelf' },
       instemmingPortaal: true,
     });
-    const lijst = await t.berichten.lijst(SAM);
-    const bericht = await t.berichten.inzien(SAM, 'B-M-1');
+    const lijst = await t.berichten.lijst(KEES);
+    const bericht = await t.berichten.inzien(KEES, 'B-M-1');
 
     expect(lijst).toEqual([{ id: 'B-M-1', melding: 'M-1', soort: 'ontvangstbevestiging', toegankelijkOp: ONTVANGEN }]);
     expect(bericht.inhoud).toMatchObject({
@@ -124,14 +125,14 @@ describe('berichten: randgevallen (R-021; B-007 art. 2:8)', () => {
   it('zonder instemming geen bericht; een eerdere instemming telt wel', async () => {
     const t = opzet();
 
-    const zonder = await t.melden.indienen(SAM, { hulpvraag: 'Synthetisch', melding: { voor: 'zichzelf' } });
+    const zonder = await t.melden.indienen(KEES, { hulpvraag: 'Synthetisch', melding: { voor: 'zichzelf' } });
     expect(t.zaken.berichten).toEqual([]);
-    const met = await t.melden.indienen(SAM, {
+    const met = await t.melden.indienen(KEES, {
       hulpvraag: 'Synthetisch',
       melding: { voor: 'zichzelf' },
       instemmingPortaal: true,
     });
-    const later = await t.melden.indienen(SAM, { hulpvraag: 'Synthetisch', melding: { voor: 'zichzelf' } });
+    const later = await t.melden.indienen(KEES, { hulpvraag: 'Synthetisch', melding: { voor: 'zichzelf' } });
 
     expect(t.zaken.berichten.map((b) => b.melding)).toEqual([met.id, later.id]);
     expect(t.zaken.berichten.map((b) => b.melding)).not.toContain(zonder.id);
@@ -139,10 +140,10 @@ describe('berichten: randgevallen (R-021; B-007 art. 2:8)', () => {
 
   it('een bericht van een ander: 404 met raadplegen geweigerd', async () => {
     const t = opzet();
-    await t.melden.indienen(SAM, { hulpvraag: 'Synthetisch', melding: { voor: 'zichzelf' }, instemmingPortaal: true });
+    await t.melden.indienen(KEES, { hulpvraag: 'Synthetisch', melding: { voor: 'zichzelf' }, instemmingPortaal: true });
 
-    expect(statusVoorWeigering(await fout(t.berichten.inzien(NOOR, 'B-M-1')))).toBe(404);
-    expect(await t.berichten.lijst(NOOR)).toEqual([]);
+    expect(statusVoorWeigering(await fout(t.berichten.inzien(MARIEKE, 'B-M-1')))).toBe(404);
+    expect(await t.berichten.lijst(MARIEKE)).toEqual([]);
     expect(t.audit.map((a) => [a.regel.actor, a.regel.actortype, a.regel.handeling, a.regel.objectId])).toEqual([
       ['P-2', 'persoon', 'raadplegen geweigerd', 'B-M-1'],
     ]);
@@ -150,7 +151,7 @@ describe('berichten: randgevallen (R-021; B-007 art. 2:8)', () => {
 
   it('een inwoner zonder persoon in de gemeente: 404, de auditregel noemt de inlog met actortype inlog', async () => {
     const t = opzet();
-    await t.melden.indienen(SAM, { hulpvraag: 'Synthetisch', melding: { voor: 'zichzelf' }, instemmingPortaal: true });
+    await t.melden.indienen(KEES, { hulpvraag: 'Synthetisch', melding: { voor: 'zichzelf' }, instemmingPortaal: true });
     const onbekend = {
       id: 'u-onbekend',
       gemeente: vlietdorp,
@@ -167,14 +168,14 @@ describe('berichten: randgevallen (R-021; B-007 art. 2:8)', () => {
   it('de voorkeur: zonder rij de wettelijke standaard; instellen met een auditregel, zonder het adres erin', async () => {
     const t = opzet();
 
-    expect(await t.berichten.voorkeur(SAM)).toEqual({ adres: null, wilKennisgeving: true, opnieuwInstellen: false });
-    await t.berichten.stelIn(SAM, { adres: 'sam.jansen@example.org', wilKennisgeving: true });
-    expect(await t.berichten.voorkeur(SAM)).toEqual({
-      adres: 'sam.jansen@example.org',
+    expect(await t.berichten.voorkeur(KEES)).toEqual({ adres: null, wilKennisgeving: true, opnieuwInstellen: false });
+    await t.berichten.stelIn(KEES, { adres: 'kees.dehoop@example.org', wilKennisgeving: true });
+    expect(await t.berichten.voorkeur(KEES)).toEqual({
+      adres: 'kees.dehoop@example.org',
       wilKennisgeving: true,
       opnieuwInstellen: false,
     });
-    await t.berichten.stelIn(SAM, { adres: 'sam.jansen@example.org', wilKennisgeving: false });
+    await t.berichten.stelIn(KEES, { adres: 'kees.dehoop@example.org', wilKennisgeving: false });
 
     expect(t.voorkeuren.map((v) => v.voorkeur.wilKennisgeving)).toEqual([true, false]);
     expect(JSON.stringify(t.audit)).not.toContain('example.org');
@@ -189,48 +190,48 @@ describe('berichten: randgevallen (R-021; B-007 art. 2:8)', () => {
   it('een kennisgeving willen zonder geldig adres: 422 met een auditregel; een onbekende inwoner: 404', async () => {
     const t = opzet();
 
-    expect(statusVoorWeigering(await fout(t.berichten.stelIn(SAM, { wilKennisgeving: true })))).toBe(422);
+    expect(statusVoorWeigering(await fout(t.berichten.stelIn(KEES, { wilKennisgeving: true })))).toBe(422);
     expect(t.voorkeuren).toEqual([]);
-    const onbekend = { ...SAM, bsn: parseBsn(TESTBSN_ANDERE_GEMEENTE) };
+    const onbekend = { ...KEES, bsn: parseBsn(TESTBSN_ANDERE_GEMEENTE) };
     expect(statusVoorWeigering(await fout(t.berichten.voorkeur(onbekend)))).toBe(404);
   });
 
   // KG9 (ADR-0031, aanvulling 2026-11-14): na een herstel moet de voorkeur opnieuw worden ingesteld.
   it('na een herstel: de voorkeur geeft opnieuwInstellen; na opnieuw instellen niet meer', async () => {
     const t = opzet();
-    await t.berichten.stelIn(SAM, { adres: 'oud@example.org', wilKennisgeving: true });
+    await t.berichten.stelIn(KEES, { adres: 'oud@example.org', wilKennisgeving: true });
     t.markeringen.push({ persoon: 'P-1', voorkeur: t.laatsteVoorkeur('P-1') });
 
-    expect(await t.berichten.voorkeur(SAM)).toEqual({
+    expect(await t.berichten.voorkeur(KEES)).toEqual({
       adres: 'oud@example.org',
       wilKennisgeving: true,
       opnieuwInstellen: true,
     });
-    expect(await t.berichten.voorkeur(NOOR)).toMatchObject({ opnieuwInstellen: false });
+    expect(await t.berichten.voorkeur(MARIEKE)).toMatchObject({ opnieuwInstellen: false });
 
     // Dezelfde keuze nog eens opslaan telt ook: de inwoner heeft hem nagekeken.
-    expect(await t.berichten.stelIn(SAM, { adres: 'oud@example.org', wilKennisgeving: true })).toEqual({
+    expect(await t.berichten.stelIn(KEES, { adres: 'oud@example.org', wilKennisgeving: true })).toEqual({
       adres: 'oud@example.org',
       wilKennisgeving: true,
       opnieuwInstellen: false,
     });
-    expect(await t.berichten.voorkeur(SAM)).toMatchObject({ opnieuwInstellen: false });
+    expect(await t.berichten.voorkeur(KEES)).toMatchObject({ opnieuwInstellen: false });
   });
 
   it('na een herstel zonder voorkeur: opnieuwInstellen, en afmelden telt als opnieuw ingesteld', async () => {
     const t = opzet();
     t.markeringen.push({ persoon: 'P-1', voorkeur: null });
 
-    expect(await t.berichten.voorkeur(SAM)).toEqual({ adres: null, wilKennisgeving: true, opnieuwInstellen: true });
-    await t.berichten.stelIn(SAM, { wilKennisgeving: false });
-    expect(await t.berichten.voorkeur(SAM)).toEqual({ adres: null, wilKennisgeving: false, opnieuwInstellen: false });
+    expect(await t.berichten.voorkeur(KEES)).toEqual({ adres: null, wilKennisgeving: true, opnieuwInstellen: true });
+    await t.berichten.stelIn(KEES, { wilKennisgeving: false });
+    expect(await t.berichten.voorkeur(KEES)).toEqual({ adres: null, wilKennisgeving: false, opnieuwInstellen: false });
   });
 
   it('een geweigerde voorkeur (422) laat de markering staan', async () => {
     const t = opzet();
     t.markeringen.push({ persoon: 'P-1', voorkeur: null });
 
-    expect(statusVoorWeigering(await fout(t.berichten.stelIn(SAM, { wilKennisgeving: true })))).toBe(422);
-    expect(await t.berichten.voorkeur(SAM)).toMatchObject({ opnieuwInstellen: true });
+    expect(statusVoorWeigering(await fout(t.berichten.stelIn(KEES, { wilKennisgeving: true })))).toBe(422);
+    expect(await t.berichten.voorkeur(KEES)).toMatchObject({ opnieuwInstellen: true });
   });
 });

@@ -1,7 +1,8 @@
 # Plan: test-BSN's en testgegevens uit de proefomgeving BRP-V
 
 - Datum: 2026-12-01
-- **Status: besloten** (Matthijs, 2026-12-02; zie de aanvullingen onderaan). Stap B1, B2 en B3 zijn gebouwd.
+- **Status: besloten** (Matthijs, 2026-12-02; zie de aanvullingen onderaan). Stap B1 tot en met B4 zijn gebouwd; stap
+  B5 (de elfproef in de database) nog niet.
 - Aanleiding: [Q] V11 (`docs/context/wmo-melding/regels.md`, R-006) en het voorstel van Matthijs van 2026-12-01: de
   test-BSN's en testgegevens uit de officiële proefomgeving BRP-V halen.
 - Onderzochte commit: `8283032` (`main`), met de bronnen B-030 tot en met B-032 uit #306.
@@ -283,3 +284,59 @@ telde regels). Drie vervangingen, als heel woord en hoofdlettergevoelig, in `con
 - [F] **Dreigingsmodel portaal, P5:** gedaan.
 - [Q] Open: een check op de elfproef in de database; het nummer met negen nullen; en de vraag uit stap B2 over de
   personen van de golden cases. Zie ADR-0025 (aanvulling over stap B3).
+
+## Aanvulling 2026-12-02: besluiten na stap B3, stap B4 en het voorstel voor stap B5
+
+Besluiten van Matthijs (2026-12-02):
+
+| Vraag | Besluit |
+| --- | --- |
+| Een check op de elfproef in de database, als tweede slot? | Ja; de migratie weigert op rijen die de elfproef niet halen (stap B5) |
+| Negen nullen halen de elfproef; uitsluiten? | Voor nu niet |
+| Houden de golden cases hun eigen, verzonnen personen? | Nee: ook de golden cases gebruiken personen uit de testset (stap B4) |
+| Wie is in GC-020 de persoon met `BSN-B`? | Marieke Zaal |
+| Mogen GC-021 en GC-022 het paar Paula Prins gebruiken? | Ja |
+
+### Stap B4: de golden cases met personen uit de testset
+
+- [F] 22 golden cases noemen Sam of Noor, op 28 regels. Sam Jansen wordt Kees de Hoop en Noor Meijer wordt Marieke
+  Zaal, zoals in de specificaties.
+- [F] GC-021 en GC-022 vragen iemand met dezelfde naam en geboortedatum als P-1 en een ander adres, in GC-022 ook met
+  een ander BSN. De testset heeft in gemeentecode 0518 zo'n paar: twee keer Paula Prins (Lg01_475 en Lg01_763). In
+  die twee cases is P-1 Paula Prins van Lg01_475; de invoer zonder BSN (GC-021) en de persoon met `BSN-B` (GC-022)
+  hebben het adres van Lg01_763.
+- [F] Het paar staat in de tabel met testinwoners als `NAAMGENOTEN`: in de gesimuleerde BRP, zonder account.
+
+De vervangingen in `docs/context/wmo-melding/golden-cases/` (alleen Matthijs kan ze doen), in deze volgorde:
+
+| Waar | Was | Wordt |
+| --- | --- | --- |
+| GC-021, P-1 | achternaam Jansen, voornamen Sam, geboortedatum 1985-02-14, postcode 0000 ZZ en huisnummer 7 | achternaam Prins, voornamen Paula, geboortedatum 1962-05-28, postcode 2512CK en huisnummer 13 |
+| GC-021, de invoer en P-2 | achternaam Jansen, voornamen Sam, geboortedatum 1985-02-14, postcode 0000 YY en huisnummer 19 | achternaam Prins, voornamen Paula, geboortedatum 1962-05-28, postcode 2516BA en huisnummer 7B |
+| GC-022, P-1 | Sam Jansen, geboortedatum 1985-02-14 en adres Voorbeeldstraat 7, 0000 ZZ Vlietdorp | Paula Prins, geboortedatum 1962-05-28 en adres Looijerstraat 13, 2512CK 's-Gravenhage |
+| GC-022, de BRP en P-2 | Sam Jansen, geboortedatum 1985-02-14 (, of en) adres Voorbeeldstraat 19, 0000 YY Vlietdorp | Paula Prins, geboortedatum 1962-05-28 (, of en) adres Binckhorstlaan 7B, 2516BA 's-Gravenhage |
+| GC-019 | geboortedatum 1985-02-14 en adres Voorbeeldstraat 7, 0000 ZZ Vlietdorp | geboortedatum 1967-04-19 en adres Groenewegje 135, 2515LR 's-Gravenhage |
+| GC-020, twee keer | geboortedatum 1988-04-12 (, of en) adres Voorbeeldstraat 12, 0000 ZZ Vlietdorp | geboortedatum 1962-05-20 (, of en) adres Javastraat 219B, 2585AK 's-Gravenhage |
+| Alle 22, als heel woord | Sam; Noor; Jansen; Meijer | Kees; Marieke; de Hoop; Zaal |
+
+- [F] De verwijswoorden blijven kloppen: Kees is een man, Marieke een vrouw; GC-021 en GC-022 gebruiken er geen.
+- [F] De unittests bij de golden cases gebruiken dezelfde personen. Tot de golden cases zijn aangepast, falen drie
+  tests in `voorbeeldcasussen-dekking.test.ts` (GC-020, GC-021 en GC-022): die test eist de datums uit de golden case
+  letterlijk in de test.
+- [F] Getoetst met een kopie van de golden cases buiten de repo, waarin deze vervangingen zaten: alle unittests groen.
+- [F] Het script met deze vervangingen staat in `scripts/eenmalig/gc-testset.pl`; het gaat weg als de stap is
+  gemerged.
+
+### Stap B5: de elfproef als check in de database [P]
+
+- [P] Een migratie zet een functie in de database die de elfproef uitrekent, en een check op `persoon.bsn` die haar
+  gebruikt, naast de check op negen cijfers. Dezelfde formule als `haaltElfproef` (B-034); een test houdt de twee
+  gelijk met dezelfde voorbeelden.
+- [F] Besluit: de migratie weigert op een database met rijen die de elfproef niet halen, met een melding die zegt
+  wat te doen (`pnpm infra:down`), zoals migratie 0017. Een herstel uit een back-up van vóór stap B2 verandert dan
+  niets en meldt waarom.
+- [F] `gemeente-scheiding.integratie.test.ts` schrijft nu nummers zonder elfproef rechtstreeks in de database. Die
+  gaan over op een gereserveerd testnummer dat de database nog niet kent. De reeks heeft 363 nummers; een database
+  die blijft staan, is na enkele tientallen runs op. Dan `pnpm infra:down`; de melding zegt dat.
+- [F] De migratie raakt `apps/api/src/database/migraties/`: de job `cluster` draait dan op de pull request, met de
+  hersteloefening.

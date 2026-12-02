@@ -56,14 +56,14 @@ describe('R-021 de kennisgeving per e-mail (B-007 art. 2:10 lid 1, ADR-0031)', (
 
   describe('besluit op de laatste voorkeur', () => {
     it('adres opgegeven en niet afgemeld (GC-051): versturen naar dat adres', () => {
-      expect(besluit({ adres: 'sam.jansen@example.org', wilKennisgeving: true })).toEqual({
+      expect(besluit({ adres: 'kees.dehoop@example.org', wilKennisgeving: true })).toEqual({
         versturen: true,
-        adres: 'sam.jansen@example.org',
+        adres: 'kees.dehoop@example.org',
       });
     });
 
     it('afgemeld: niet versturen, ook met een adres', () => {
-      expect(besluit({ adres: 'sam.jansen@example.org', wilKennisgeving: false })).toEqual({
+      expect(besluit({ adres: 'kees.dehoop@example.org', wilKennisgeving: false })).toEqual({
         versturen: false,
         reden: 'afgemeld',
       });
@@ -75,7 +75,7 @@ describe('R-021 de kennisgeving per e-mail (B-007 art. 2:10 lid 1, ADR-0031)', (
 
     // KG9, ADR-0031 aanvulling 2026-11-14: na een herstel is de voorkeur uit de back-up niet te vertrouwen.
     it('na een herstel nog niet opnieuw ingesteld: niet versturen, met reden opnieuw instellen', () => {
-      expect(besluit({ adres: 'sam.jansen@example.org', wilKennisgeving: true }, true)).toEqual({
+      expect(besluit({ adres: 'kees.dehoop@example.org', wilKennisgeving: true }, true)).toEqual({
         versturen: false,
         reden: 'opnieuw instellen',
       });
@@ -90,9 +90,9 @@ describe('R-021 de kennisgeving per e-mail (B-007 art. 2:10 lid 1, ADR-0031)', (
     });
 
     it('zonder markering verandert er niets', () => {
-      expect(besluit({ adres: 'sam.jansen@example.org', wilKennisgeving: true }, false)).toEqual({
+      expect(besluit({ adres: 'kees.dehoop@example.org', wilKennisgeving: true }, false)).toEqual({
         versturen: true,
-        adres: 'sam.jansen@example.org',
+        adres: 'kees.dehoop@example.org',
       });
     });
   });

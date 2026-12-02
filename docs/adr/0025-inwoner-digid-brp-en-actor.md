@@ -365,8 +365,28 @@ Stap B3 van `docs/ontwerp/plan-testgegevens-brp-v.md`: keuze 6 en 7 uit de aanvu
   de reeks testnummers is te klein voor een vers nummer per run.
 - [F] Voor een ongeldig nummer gebruiken de tests het nummer dat RvIG in de lijst aanwijst voor een foutsituatie.
 - [F] De database toetst de elfproef niet; de check op negen cijfers blijft. Elk BSN komt binnen via `parseBsn` (de
-  body of het token). [Q] Is een check in de database gewenst als tweede slot?
-- [Q] Negen nullen halen de elfproef (de som is 0). Geen bron sluit dat nummer uit; de gesimuleerde BRP kent het niet.
-- [Q] De vraag uit stap B2 staat nog open: houden de golden cases hun eigen, verzonnen personen?
+  body of het token). [F] Besluit van de eigenaar (Matthijs, 2026-12-02): er komt ook een check in de database, als
+  tweede slot; de migratie weigert op rijen die de elfproef niet halen. Dat is stap B5 van het plan, nog niet gebouwd.
+- [F] Negen nullen halen de elfproef (de som is 0). Geen bron sluit dat nummer uit; de gesimuleerde BRP kent het niet.
+  Besluit van de eigenaar (Matthijs, 2026-12-02): voor nu niet uitsluiten.
+- [F] De vraag uit stap B2 (houden de golden cases hun eigen, verzonnen personen?): besluit van de eigenaar (Matthijs,
+  2026-12-02): nee. Zie de aanvulling over stap B4 hieronder.
 - Omkeerbaarheid: de elfproef staat op één plek (`haaltElfproef`). De testnummers staan op twee plekken: de tabel met
   testinwoners en de testhulp.
+
+## Aanvulling (2026-12-02): de golden cases met personen uit de testset (stap B4)
+
+- [F] Besluit van de eigenaar (Matthijs, 2026-12-02): ook de golden cases sluiten aan op personen uit de testset. Sam
+  Jansen wordt Kees de Hoop, Noor Meijer wordt Marieke Zaal; in GC-020 is Marieke Zaal de persoon met `BSN-B`. GC-021
+  en GC-022 gebruiken een paar uit de testset met dezelfde naam en geboortedatum.
+- [F] **Het paar:** twee keer Paula Prins, geboren op 1962-05-28, elk met een eigen BSN en een eigen adres (Lg01_475 en
+  Lg01_763, gemeentecode 0518; B-030). Beide BSN's staan in de lijst met testnummers (B-031). Ze staan in de tabel als
+  `NAAMGENOTEN`: de gesimuleerde BRP kent ze, maar ze hebben geen account in een realm.
+- [F] **De tests bij de golden cases** noemen dezelfde personen, met de gegevens uit de tabel. `BSN-A` en `BSN-B`
+  blijven plaatshouders in de tekst van een golden case; in de tests is elk BSN dat van de hele persoon. Wie `BSN-A`
+  heeft, verschilt per case: in GC-023 Kees, in GC-024 en GC-026 Marieke (de melder), in GC-021 en GC-022 Paula Prins.
+- [F] De test die de golden cases met de tests vergelijkt (`voorbeeldcasussen-dekking.test.ts`), eist de datums uit de
+  regel "Verwacht" letterlijk in de test. De tests en de golden cases veranderen daarom in dezelfde pull request.
+- [F] **Wat een verzonnen persoon blijft:** een integratietest die per run een nieuwe persoon maakt of een persoon
+  nodig heeft die niemand kent (`koppelen`, `actortype-inlog`, `gemeente-scheiding`). Die houden een verzonnen naam
+  met een gereserveerd testnummer zonder persoon, of een nummer dat de elfproef niet haalt (zie stap B3).

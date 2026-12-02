@@ -1,26 +1,36 @@
 import { randomInt } from 'node:crypto';
-import { NUMMER_ZONDER_ELFPROEF, ONBEKEND_BSN } from '../personen/adapters/testinwoners.js';
+import { alsBrpPersoon } from '../personen/adapters/gesimuleerde-brp.js';
+import { NAAMGENOTEN, NUMMER_ZONDER_ELFPROEF, ONBEKEND_BSN, TESTINWONERS } from '../personen/adapters/testinwoners.js';
 import { haaltElfproef } from '../personen/domain/koppelen.js';
 
-// De nummers voor verzonnen personen in tests: de personen van de golden cases (Sam Jansen met `BSN-A`, Noor Meijer
-// met `BSN-B`) en eigen personen van een test. De testinwoners (de accounts in de realms) zijn personen uit de testset
-// van RvIG en staan in `personen/adapters/testinwoners.ts`.
+// De nummers en personen voor tests.
 //
-// [F] Sinds stap B3 (docs/ontwerp/plan-testgegevens-brp-v.md) toetst `parseBsn` de elfproef. Een verzonnen persoon
-// krijgt daarom een gereserveerd testnummer uit de lijst van RvIG (B-031): die nummers zijn in de Beheervoorziening
-// BSN gemarkeerd en komen nooit in productie. We nemen ze uit de reeks die met 0000 begint.
-// [F] Geteld op 2026-12-02: elk nummer van 000000012 tot en met 000004999 dat de elfproef haalt, staat in die lijst
-// (453 nummers), zonder aantekening van gebruik, en geen ervan staat in de testset (B-030; in geen enkele kolom). Een
-// nummer uit de testset staat zo alleen bij de persoon uit de testset (keuze 2 van het plan).
+// [F] De personen van de golden cases komen uit de testset van RvIG en staan in `personen/adapters/testinwoners.ts`
+// (stap B4 van docs/ontwerp/plan-testgegevens-brp-v.md): Kees de Hoop (`BSN-A`) en Marieke Zaal (`BSN-B`), en voor
+// GC-021 en GC-022 Paula Prins met haar naamgenoot. Een nummer uit de testset staat alleen bij de persoon uit de
+// testset (keuze 2 van het plan).
+// [F] Een test die een persoon nodig heeft die niemand kent, neemt een gereserveerd testnummer zonder persoon uit de
+// lijst van RvIG (B-031), uit de reeks die met 0000 begint. Geteld op 2026-12-02: elk nummer van 000000012 tot en met
+// 000004999 dat de elfproef haalt, staat in die lijst (453 nummers), zonder aantekening van gebruik, en geen ervan
+// staat in de testset (B-030; in geen enkele kolom).
 
-// Vaste nummers, als tekst: voor een token, een body of een verwachting; een use case krijgt `parseBsn(...)`. De namen
-// volgen de plaatshouders van de golden cases (`BSN-A`, `BSN-B`). `testinwoners.test.ts` bewaakt dat ze de elfproef
-// halen, in de reeks liggen en bij geen testinwoner horen.
+// Vaste nummers, als tekst: voor een token, een body of een verwachting; een use case krijgt `parseBsn(...)`.
+// `testinwoners.test.ts` bewaakt de nummers.
 
-/** `BSN-A` van de golden cases: het nummer van de eerste verzonnen persoon (Sam Jansen, P-1). */
-export const TESTBSN_A: string = '000000012';
-/** `BSN-B` van de golden cases: het nummer van de tweede verzonnen persoon. */
-export const TESTBSN_B: string = '000000024';
+/** `BSN-A` van de golden cases: het BSN van Kees de Hoop (P-1 in de meeste cases). */
+export const TESTBSN_A: string = TESTINWONERS.kees.bsn;
+/** `BSN-B` van de golden cases: het BSN van Marieke Zaal. */
+export const TESTBSN_B: string = TESTINWONERS.marieke.bsn;
+/** GC-021 en GC-022: Paula Prins, en haar naamgenoot met een eigen BSN en adres. */
+export const TESTBSN_PAULA: string = NAAMGENOTEN.paula.bsn;
+export const TESTBSN_NAAMGENOOT: string = NAAMGENOTEN.naamgenoot.bsn;
+
+/** Naam, geboortedatum en adres zoals de BRP ze geeft, voor een persoon in een test. */
+export const KEES_GEGEVENS = alsBrpPersoon(TESTINWONERS.kees);
+export const MARIEKE_GEGEVENS = alsBrpPersoon(TESTINWONERS.marieke);
+export const PAULA_GEGEVENS = alsBrpPersoon(NAAMGENOTEN.paula);
+export const NAAMGENOOT_GEGEVENS = alsBrpPersoon(NAAMGENOTEN.naamgenoot);
+
 /** Het nummer van een verzonnen inwoner die de gemeente van de test niet als persoon kent. */
 export const TESTBSN_ANDERE_GEMEENTE: string = '000000036';
 /** Het nummer van een verzonnen inwoner die nooit meldt: geen test maakt met dit nummer een persoon (LES-0011). */

@@ -15,11 +15,11 @@ import { TESTBSN_A } from '../../testhulp/bsn.testhulp.js';
 
 // Golden cases GC-058 t/m GC-061: correctie vragen, verwerken, niet overnemen en de afhandeling zien
 // (R-017; besluiten-briefing-d.md punt 8, 11, 12, 16 en 20; ADR-0029). Gemeente Vlietdorp; ID's synthetisch
-// [A]. M-1 is van P-1 (Sam), toegewezen aan C-15, status in behandeling. V-1 versie 1 is op 2026-10-26
+// [A]. M-1 is van P-1 (Kees), toegewezen aan C-15, status in behandeling. V-1 versie 1 is op 2026-10-26
 // verstrekt aan P-1; in onderwerp a staat dat P-1 alleen woont, in onderwerp e de conclusie over een
 // algemene voorziening.
 const vlietdorp = parseGemeente('vlietdorp', ['vlietdorp']);
-const SAM = { id: 'u-sam', gemeente: vlietdorp, rollen: ['inwoner'], bsn: parseBsn(TESTBSN_A) };
+const KEES = { id: 'u-kees', gemeente: vlietdorp, rollen: ['inwoner'], bsn: parseBsn(TESTBSN_A) };
 const C15 = { id: 'C-15', gemeente: vlietdorp, rollen: ['consulent'] };
 const VERSTREKT = '2026-10-26T09:00:00.000Z';
 
@@ -115,7 +115,7 @@ describe('correctie van het verslag (golden cases GC-058 t/m GC-061)', () => {
   it('GC-058: P-1 vraagt een correctie; CV-1 open bij V-1 versie 1, een taak open voor C-15, het verslag blijft', async () => {
     const t = opzet('2026-10-28T10:00:00.000Z');
 
-    const gevraagd = await t.vragen.vragen(SAM, 'M-1', { tekst: 'Ik woon niet alleen, ik woon samen.' });
+    const gevraagd = await t.vragen.vragen(KEES, 'M-1', { tekst: 'Ik woon niet alleen, ik woon samen.' });
     const naVragen = regels(t.opslag);
 
     expect(gevraagd).toMatchObject({
@@ -230,7 +230,7 @@ describe('correctie van het verslag (golden cases GC-058 t/m GC-061)', () => {
     await t.nietOvernemen.nietOvernemen(C15, 'M-1', 'CV-1', { uitleg });
     t.opslag.audit = [];
 
-    const gezien = await t.inzien.inzien(SAM, 'M-1', 'CV-1');
+    const gezien = await t.inzien.inzien(KEES, 'M-1', 'CV-1');
 
     expect(gezien).toEqual({
       id: 'CV-1',

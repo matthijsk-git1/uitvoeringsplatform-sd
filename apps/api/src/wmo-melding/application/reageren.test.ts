@@ -12,12 +12,12 @@ import { VerslagReageren } from './verslag-reageren.js';
 import { TESTBSN_A, TESTBSN_ANDERE_GEMEENTE, TESTBSN_B } from '../../testhulp/bsn.testhulp.js';
 
 // Golden cases GC-057 en GC-062: de inwoner reageert op het verslag (R-015, R-016; besluiten-briefing-d.md
-// punt 4, 8, 12 en 20; ADR-0029). Gemeente Vlietdorp; ID's synthetisch [A]. M-1 is van P-1 (Sam Jansen),
-// toegewezen aan C-15, status in behandeling. V-1 versie 1 is op 2026-10-26 verstrekt aan P-1. P-2 (Noor)
+// punt 4, 8, 12 en 20; ADR-0029). Gemeente Vlietdorp; ID's synthetisch [A]. M-1 is van P-1 (Kees de Hoop),
+// toegewezen aan C-15, status in behandeling. V-1 versie 1 is op 2026-10-26 verstrekt aan P-1. P-2 (Marieke)
 // deed geen melding bij M-1.
 const vlietdorp = parseGemeente('vlietdorp', ['vlietdorp']);
-const SAM = { id: 'u-sam', gemeente: vlietdorp, rollen: ['inwoner'], bsn: parseBsn(TESTBSN_A) };
-const NOOR = { id: 'u-noor', gemeente: vlietdorp, rollen: ['inwoner'], bsn: parseBsn(TESTBSN_B) };
+const KEES = { id: 'u-kees', gemeente: vlietdorp, rollen: ['inwoner'], bsn: parseBsn(TESTBSN_A) };
+const MARIEKE = { id: 'u-marieke', gemeente: vlietdorp, rollen: ['inwoner'], bsn: parseBsn(TESTBSN_B) };
 const C15 = { id: 'C-15', gemeente: vlietdorp, rollen: ['consulent'] };
 const VERSTREKT = '2026-10-26T09:00:00.000Z';
 
@@ -83,7 +83,7 @@ describe('reageren op het verslag (golden cases GC-057 en GC-062)', () => {
   it('GC-057: P-1 zegt alleen dat het verslag klopt: oplossing en aanvraag niet opgegeven, geen aanvraag', async () => {
     const { opslag, reageren: r, concept } = opzet();
 
-    const gereageerd = await r.reageren(SAM, 'M-1', { verslag: 'klopt' });
+    const gereageerd = await r.reageren(KEES, 'M-1', { verslag: 'klopt' });
     const naReageren = regels(opslag);
 
     expect(gereageerd).toMatchObject({ melding: 'M-1', verslag: 'V-1', versie: 1 });
@@ -119,7 +119,7 @@ describe('reageren op het verslag (golden cases GC-057 en GC-062)', () => {
   it('GC-062: klopt, niet eens met de oplossing en wil aanvragen; aanvragen is mogelijk, er is nog geen aanvraag', async () => {
     const { opslag, reageren: r, mijnZaak } = opzet();
 
-    await r.reageren(SAM, 'M-1', { verslag: 'klopt', oplossing: 'niet eens', aanvraag: 'wil aanvragen' });
+    await r.reageren(KEES, 'M-1', { verslag: 'klopt', oplossing: 'niet eens', aanvraag: 'wil aanvragen' });
 
     expect(opslag.reacties.map((x) => [x.versie, x.reactie.verslag, x.reactie.oplossing, x.reactie.aanvraag])).toEqual([
       [1, 'klopt', 'niet eens', 'wil aanvragen'],
@@ -135,7 +135,7 @@ describe('reageren op het verslag (golden cases GC-057 en GC-062)', () => {
       },
     ]);
     // Aanvragen is mogelijk omdat het onderzoek is uitgevoerd (lid 9); de aanvraag zelf hoort bij briefing E.
-    const zaak = await mijnZaak.inzien(SAM, 'M-1');
+    const zaak = await mijnZaak.inzien(KEES, 'M-1');
     expect(zaak.aanvragenMogelijk).toEqual({ mogelijk: true, reden: 'onderzoek uitgevoerd' });
     const beschikbareHandelingen = zaak.aanvragenMogelijk.mogelijk ? ['aanvragen'] : [];
     expect(beschikbareHandelingen).toEqual(['aanvragen']);
@@ -148,8 +148,8 @@ describe('reageren: randgevallen (R-015, ADR-0029)', () => {
   it('een tweede reactie is een nieuwe rij; de laatste telt', async () => {
     const { opslag, reageren: r, concept } = opzet();
 
-    await r.reageren(SAM, 'M-1', { verslag: 'klopt' });
-    await r.reageren(SAM, 'M-1', { verslag: 'klopt niet', oplossing: 'eens' });
+    await r.reageren(KEES, 'M-1', { verslag: 'klopt' });
+    await r.reageren(KEES, 'M-1', { verslag: 'klopt niet', oplossing: 'eens' });
 
     expect(opslag.reacties).toHaveLength(2);
     expect((await concept.inzien(C15, 'M-1')).versies[0]?.reactie).toMatchObject({
@@ -161,7 +161,7 @@ describe('reageren: randgevallen (R-015, ADR-0029)', () => {
   it('niet de cliënt: 404 met een auditregel reageren geweigerd, niets bewaard', async () => {
     const { opslag, reageren: r } = opzet();
 
-    const weigering = await fout(r.reageren(NOOR, 'M-1', { verslag: 'klopt' }));
+    const weigering = await fout(r.reageren(MARIEKE, 'M-1', { verslag: 'klopt' }));
 
     expect(statusVoorWeigering(weigering)).toBe(404);
     expect(opslag.reacties).toEqual([]);
@@ -189,9 +189,9 @@ describe('reageren: randgevallen (R-015, ADR-0029)', () => {
   it('een onbekend antwoord 422; zonder verstrekte versie 404', async () => {
     const { opslag, reageren: r } = opzet();
 
-    expect(statusVoorWeigering(await fout(r.reageren(SAM, 'M-1', { verslag: 'misschien' })))).toBe(422);
+    expect(statusVoorWeigering(await fout(r.reageren(KEES, 'M-1', { verslag: 'misschien' })))).toBe(422);
     opslag.versies.clear();
-    expect(statusVoorWeigering(await fout(r.reageren(SAM, 'M-1', { verslag: 'klopt' })))).toBe(404);
+    expect(statusVoorWeigering(await fout(r.reageren(KEES, 'M-1', { verslag: 'klopt' })))).toBe(404);
     expect(opslag.reacties).toEqual([]);
   });
 });

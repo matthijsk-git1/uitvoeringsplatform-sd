@@ -8,7 +8,7 @@ import type { MeldingGegevens } from './poorten.js';
 
 // Golden cases GC-052 en GC-053: de consulent bereidt het gesprek voor met alleen de eigen melding
 // (D-R01, R-011; besluiten-briefing-d.md punt 14; T3). Gemeente Vlietdorp; ID's synthetisch [A]. M-1
-// en M-2 zijn beide van P-1 (Sam Jansen); de persoon zit niet in deze opslag, en geen antwoord mag iets
+// en M-2 zijn beide van P-1 (Kees de Hoop); de persoon zit niet in deze opslag, en geen antwoord mag iets
 // van P-1 bevatten.
 const vlietdorp = parseGemeente('vlietdorp', ['vlietdorp']);
 const C15 = { id: 'C-15', gemeente: vlietdorp, rollen: ['consulent'] };

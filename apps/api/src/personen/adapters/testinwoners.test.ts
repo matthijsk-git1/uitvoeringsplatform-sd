@@ -13,7 +13,7 @@ import {
 } from '../../testhulp/bsn.testhulp.js';
 import { haaltElfproef, parseBsn } from '../domain/koppelen.js';
 import { alsBrpPersoon, GesimuleerdeBrp, SYNTHETISCHE_BRP } from './gesimuleerde-brp.js';
-import { GEMEENTECODES, ONBEKEND_BSN, TESTINWONERS, TESTSET } from './testinwoners.js';
+import { GEMEENTECODES, NAAMGENOTEN, ONBEKEND_BSN, TESTINWONERS, TESTSET } from './testinwoners.js';
 
 // De tabel met testinwoners is de ene plek voor hun gegevens (plan-testgegevens-brp-v.md, stap B1 en B2). De realms
 // noemen dezelfde accounts en nummers, maar zijn JSON en kunnen de tabel niet lezen; deze test houdt ze gelijk.
@@ -99,7 +99,7 @@ describe('testinwoners', () => {
   // reeks, en het onbekende BSN uit de reeks 9999. Ze horen bij geen testinwoner: een nummer uit de testset staat
   // alleen bij de persoon uit de testset (keuze 2). De lijst van RvIG staat niet in de repo; de telling staat in het
   // bronregister.
-  const vast = [TESTBSN_A, TESTBSN_B, TESTBSN_ANDERE_GEMEENTE, TESTBSN_ZONDER_PERSOON];
+  const vast = [TESTBSN_ANDERE_GEMEENTE, TESTBSN_ZONDER_PERSOON];
 
   it('de vaste nummers van verzonnen personen halen de elfproef, liggen onder de vrije reeks en zijn van geen testinwoner', () => {
     const nummers = inwoners.map(([, inwoner]) => inwoner.bsn);
@@ -157,6 +157,34 @@ describe('testinwoners', () => {
     expect(Object.keys(alsBrpPersoon(TESTINWONERS.kees)).sort()).toEqual(
       ['achternaam', 'geboortedatum', 'huisnummer', 'postcode', 'straat', 'voornamen', 'woonplaats'].sort(),
     );
+  });
+
+  // Stap B4: de golden cases gebruiken personen uit de testset. `BSN-A` en `BSN-B` zijn Kees en Marieke; GC-021 en
+  // GC-022 gebruiken een paar met dezelfde naam en geboortedatum.
+  it("BSN-A en BSN-B zijn de BSN's van Kees en Marieke", () => {
+    expect([TESTBSN_A, TESTBSN_B]).toEqual([TESTINWONERS.kees.bsn, TESTINWONERS.marieke.bsn]);
+  });
+
+  it('de naamgenoten: dezelfde voornaam, geslachtsnaam en geboortedatum, een eigen BSN en adres, zonder account', async () => {
+    const { paula, naamgenoot } = NAAMGENOTEN;
+    const brp = new GesimuleerdeBrp(SYNTHETISCHE_BRP);
+
+    expect([naamgenoot.voornamen, naamgenoot.achternaam, naamgenoot.geboortedatum]).toEqual([
+      paula.voornamen,
+      paula.achternaam,
+      paula.geboortedatum,
+    ]);
+    expect(naamgenoot.bsn).not.toBe(paula.bsn);
+    expect([naamgenoot.postcode, naamgenoot.huisnummer]).not.toEqual([paula.postcode, paula.huisnummer]);
+    for (const persoon of [paula, naamgenoot]) {
+      expect(persoon.bsn).toMatch(/^9999\d{5}$/);
+      expect(haaltElfproef(persoon.bsn)).toBe(true);
+      expect(persoon.gemeentecode).toBe(codes[persoon.gemeente]);
+      expect(inwoners.map(([, inwoner]) => inwoner.bsn)).not.toContain(persoon.bsn);
+      expect(await brp.bevraag(parseGemeente(persoon.gemeente, gemeenten), parseBsn(persoon.bsn))).toEqual(
+        alsBrpPersoon(persoon),
+      );
+    }
   });
 
   it('de gesimuleerde BRP kent het onbekende BSN in geen gemeente', async () => {

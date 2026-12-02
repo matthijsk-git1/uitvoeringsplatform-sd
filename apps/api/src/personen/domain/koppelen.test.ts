@@ -8,23 +8,39 @@ import {
   parseBsn,
 } from './koppelen.js';
 import { TESTINWONERS } from '../adapters/testinwoners.js';
-import { TESTBSN_A, TESTBSN_B, TESTBSN_ONBEKEND, TESTNUMMER_ZONDER_ELFPROEF } from '../../testhulp/bsn.testhulp.js';
+import {
+  NAAMGENOOT_GEGEVENS,
+  PAULA_GEGEVENS,
+  TESTBSN_A,
+  TESTBSN_B,
+  TESTBSN_NAAMGENOOT,
+  TESTBSN_ONBEKEND,
+  TESTBSN_PAULA,
+  TESTNUMMER_ZONDER_ELFPROEF,
+} from '../../testhulp/bsn.testhulp.js';
 
-// Verzonnen personen, met een gereserveerd testnummer van RvIG dat bij geen persoon in de testset hoort (B-031;
-// `testhulp/bsn.testhulp.ts`).
-const bsnA = parseBsn(TESTBSN_A);
-const bsnB = parseBsn(TESTBSN_B);
-const samMetBsnA: BestaandePersoon = { id: 'P-1', bsn: bsnA, achternaam: 'Jansen', geboortedatum: '1985-02-14' };
+// Personen uit de testset van RvIG (`adapters/testinwoners.ts`). P-1 is Paula Prins; haar naamgenoot heeft dezelfde
+// voornaam, geslachtsnaam en geboortedatum, een ander BSN en een ander adres (GC-021 en GC-022).
+const bsnA = parseBsn(TESTBSN_PAULA);
+const bsnB = parseBsn(TESTBSN_NAAMGENOOT);
+const { achternaam: ACHTERNAAM, geboortedatum: GEBOREN } = PAULA_GEGEVENS;
+const paula: BestaandePersoon = { id: 'P-1', bsn: bsnA, achternaam: ACHTERNAAM, geboortedatum: GEBOREN };
 
 const zonderBsn = (achternaam: string, geboortedatum: string) =>
   ({
     soort: 'zonder bsn',
-    gegevens: { achternaam, voornamen: 'Sam', geboortedatum, postcode: '0000 YY', huisnummer: '19' },
+    gegevens: {
+      achternaam,
+      voornamen: PAULA_GEGEVENS.voornamen,
+      geboortedatum,
+      postcode: NAAMGENOOT_GEGEVENS.postcode,
+      huisnummer: NAAMGENOOT_GEGEVENS.huisnummer,
+    },
   }) as const;
 
 describe('R-006 koppelen van een persoon (ADR-0024 P4; besluiten Q5, Q6, K5)', () => {
   it('gelijk BSN: de bestaande persoon', () => {
-    expect(beslisKoppeling({ soort: 'bsn', bsn: bsnA }, [samMetBsnA])).toEqual({
+    expect(beslisKoppeling({ soort: 'bsn', bsn: bsnA }, [paula])).toEqual({
       regel: 'R-006',
       uitkomst: 'bestaande persoon',
       persoon: 'P-1',
@@ -33,7 +49,7 @@ describe('R-006 koppelen van een persoon (ADR-0024 P4; besluiten Q5, Q6, K5)', (
   });
 
   it('onbekend BSN: een nieuwe persoon', () => {
-    expect(beslisKoppeling({ soort: 'bsn', bsn: bsnB }, [samMetBsnA])).toEqual({
+    expect(beslisKoppeling({ soort: 'bsn', bsn: bsnB }, [paula])).toEqual({
       regel: 'R-006',
       uitkomst: 'nieuwe persoon',
       grond: 'geen bestaande persoon met dit BSN',
@@ -41,11 +57,11 @@ describe('R-006 koppelen van een persoon (ADR-0024 P4; besluiten Q5, Q6, K5)', (
   });
 
   it('ander BSN met gelijke naam en geboortedatum: toch een nieuwe persoon, geen dubbel (Q6)', () => {
-    expect(beslisKoppeling({ soort: 'bsn', bsn: bsnB }, [samMetBsnA]).uitkomst).toBe('nieuwe persoon');
+    expect(beslisKoppeling({ soort: 'bsn', bsn: bsnB }, [paula]).uitkomst).toBe('nieuwe persoon');
   });
 
   it('zonder BSN, gelijke achternaam en geboortedatum: nieuwe persoon met een mogelijke dubbel, ook bij een ander adres (Q5)', () => {
-    expect(beslisKoppeling(zonderBsn('Jansen', '1985-02-14'), [samMetBsnA])).toEqual({
+    expect(beslisKoppeling(zonderBsn(ACHTERNAAM, GEBOREN), [paula])).toEqual({
       regel: 'R-006',
       uitkomst: 'nieuwe persoon zonder BSN',
       grond: 'zonder BSN',
@@ -54,16 +70,16 @@ describe('R-006 koppelen van een persoon (ADR-0024 P4; besluiten Q5, Q6, K5)', (
   });
 
   it('zonder BSN, andere geboortedatum of achternaam: geen mogelijke dubbel', () => {
-    expect(beslisKoppeling(zonderBsn('Jansen', '1985-02-15'), [samMetBsnA])).toMatchObject({ mogelijkeDubbels: [] });
-    expect(beslisKoppeling(zonderBsn('Janssen', '1985-02-14'), [samMetBsnA])).toMatchObject({ mogelijkeDubbels: [] });
+    expect(beslisKoppeling(zonderBsn(ACHTERNAAM, '1962-05-29'), [paula])).toMatchObject({ mogelijkeDubbels: [] });
+    expect(beslisKoppeling(zonderBsn('Prinsen', GEBOREN), [paula])).toMatchObject({ mogelijkeDubbels: [] });
   });
 
   it('zonder BSN koppelt nooit zelf aan een bestaande persoon', () => {
-    expect(beslisKoppeling(zonderBsn('Jansen', '1985-02-14'), [samMetBsnA]).uitkomst).not.toBe('bestaande persoon');
+    expect(beslisKoppeling(zonderBsn(ACHTERNAAM, GEBOREN), [paula]).uitkomst).not.toBe('bestaande persoon');
   });
 
   it('twee bestaande personen met hetzelfde BSN: niet kiezen (RG3)', () => {
-    expect(() => beslisKoppeling({ soort: 'bsn', bsn: bsnA }, [samMetBsnA, { ...samMetBsnA, id: 'P-9' }])).toThrow(
+    expect(() => beslisKoppeling({ soort: 'bsn', bsn: bsnA }, [paula, { ...paula, id: 'P-9' }])).toThrow(
       MeerPersonenMetHetzelfdeBsn,
     );
   });
@@ -100,6 +116,8 @@ describe('de elfproef van het BSN (R-006; B-033, B-034)', () => {
       ...Object.values(TESTINWONERS).map((inwoner) => inwoner.bsn),
       TESTBSN_A,
       TESTBSN_B,
+      TESTBSN_PAULA,
+      TESTBSN_NAAMGENOOT,
       TESTBSN_ONBEKEND,
     ]) {
       expect(isBsn(bsn)).toBe(true);

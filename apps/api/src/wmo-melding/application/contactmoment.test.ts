@@ -8,11 +8,11 @@ import { GeheugenZaakopslag, volgnummers } from './geheugen-zaakopslag.testhulp.
 import { MeldingIndienen } from './melding-indienen.js';
 import { PersoonKoppelen } from './persoon-koppelen.js';
 import { ContactmomentTegelijkGeregistreerd, metNieuwePoging, type Transacties } from './zaakopslag.js';
-import { TESTBSN_A, TESTBSN_ONBEKEND } from '../../testhulp/bsn.testhulp.js';
+import { KEES_GEGEVENS, TESTBSN_A, TESTBSN_ONBEKEND } from '../../testhulp/bsn.testhulp.js';
 
 // Golden cases GC-033, GC-034 en GC-035: het contactmoment (R-019; R-VB2 en de besluiten voor de bouw in
-// besluiten-briefing-b.md). Gemeente Vlietdorp; ID's synthetisch [A]. Fatima is C-15, de collega C-20. Sam
-// Jansen is P-1, met `BSN-A` (het BSN van de eerste testinwoner), en is bij de gemeente bekend. Tijden in UTC:
+// besluiten-briefing-b.md). Gemeente Vlietdorp; ID's synthetisch [A]. Fatima is C-15, de collega C-20. Kees
+// de Hoop is P-1, met `BSN-A` (het BSN van de eerste testinwoner), en is bij de gemeente bekend. Tijden in UTC:
 // 2026-11-20 14:00 Nederlandse tijd is 13:00 UTC (wintertijd).
 const vlietdorp = parseGemeente('vlietdorp', ['vlietdorp']);
 const BSN_A = parseBsn(TESTBSN_A);
@@ -28,13 +28,7 @@ function opzet() {
       id: 'P-1',
       bsn: BSN_A,
       bsnHerkomst: 'H-0',
-      voornamen: 'Sam',
-      achternaam: 'Jansen',
-      geboortedatum: '1985-02-14',
-      straat: 'Voorbeeldstraat',
-      huisnummer: '7',
-      postcode: '0000 ZZ',
-      woonplaats: 'Vlietdorp',
+      ...KEES_GEGEVENS,
       gegevensHerkomst: 'H-0',
     },
   ];
@@ -127,7 +121,7 @@ describe('het contactmoment (golden cases GC-033 t/m GC-035)', () => {
     t.zet(MAANDAG);
 
     const ingediend = await t.melden.indienen(
-      { id: 'u-sam', gemeente: vlietdorp, rollen: ['inwoner'], bsn: BSN_A },
+      { id: 'u-kees', gemeente: vlietdorp, rollen: ['inwoner'], bsn: BSN_A },
       { hulpvraag: 'Synthetisch: ik krijg het huishouden niet meer rond.', melding: { voor: 'zichzelf' } },
     );
 

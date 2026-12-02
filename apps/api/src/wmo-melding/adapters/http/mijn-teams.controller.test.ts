@@ -194,7 +194,7 @@ describe('GET /mijn-teams (ADR-0034)', () => {
   it.each([
     ['een consulent (ook met een lidmaatschap in een team)', 'u-fatima', ['consulent']],
     ['een consulent met het interne ID van een teamleider', 'u-tara', ['consulent']],
-    ['een inwoner', 'u-sam', ['inwoner']],
+    ['een inwoner', 'u-kees', ['inwoner']],
   ])('%s: 403, geen auditregel, niets gelezen', async (_omschrijving, sub, rollen) => {
     const token = await maakToken(sleutels, {
       realm: 'vlietdorp',

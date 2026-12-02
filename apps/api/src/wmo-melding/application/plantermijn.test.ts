@@ -10,7 +10,7 @@ import { MeldingIndienen } from './melding-indienen.js';
 import { MeldingInzien } from './melding-inzien.js';
 import { PersoonKoppelen } from './persoon-koppelen.js';
 import type { MeldingGegevens } from './poorten.js';
-import { TESTBSN_A } from '../../testhulp/bsn.testhulp.js';
+import { KEES_GEGEVENS, TESTBSN_A } from '../../testhulp/bsn.testhulp.js';
 
 // Golden cases GC-027 t/m GC-032, GC-036 en GC-050: de plantermijn en het ontvangsttijdstip (R-001,
 // R-008; besluiten-briefing-b.md). Elke case loopt via de use case: van het tijdstip van ontvangst naar
@@ -19,23 +19,17 @@ import { TESTBSN_A } from '../../testhulp/bsn.testhulp.js';
 // `BSN-A` is een gereserveerd testnummer zonder persoon (B-031; `testhulp/bsn.testhulp.ts`).
 const vlietdorp = parseGemeente('vlietdorp', ['vlietdorp']);
 const BSN_A = parseBsn(TESTBSN_A);
-const sam = { id: 'u-sam', gemeente: vlietdorp, rollen: ['inwoner'], bsn: BSN_A };
+const kees = { id: 'u-kees', gemeente: vlietdorp, rollen: ['inwoner'], bsn: BSN_A };
 
-/** Sam Jansen (P-1) meldt voor zichzelf; de melding bereikt Vlietdorp op `ontvangenOp`. */
-async function samMeldt(ontvangenOp: string) {
+/** Kees de Hoop (P-1) meldt voor zichzelf; de melding bereikt Vlietdorp op `ontvangenOp`. */
+async function keesMeldt(ontvangenOp: string) {
   const opslag = new GeheugenZaakopslag();
   opslag.personen = [
     {
       id: 'P-1',
       bsn: BSN_A,
       bsnHerkomst: 'DIGID-1',
-      voornamen: 'Sam',
-      achternaam: 'Jansen',
-      geboortedatum: '1985-02-14',
-      straat: 'Voorbeeldstraat',
-      huisnummer: '7',
-      postcode: '0000 ZZ',
-      woonplaats: 'Vlietdorp',
+      ...KEES_GEGEVENS,
       gegevensHerkomst: 'BRP-0',
     },
   ];
@@ -47,7 +41,7 @@ async function samMeldt(ontvangenOp: string) {
     () => ontvangenOp,
     'standaard',
   );
-  const ingediend = await melden.indienen(sam, {
+  const ingediend = await melden.indienen(kees, {
     melding: { voor: 'zichzelf' },
     hulpvraag: 'Synthetisch: door mijn beperking krijg ik het huishouden niet meer rond',
   });
@@ -56,7 +50,7 @@ async function samMeldt(ontvangenOp: string) {
 
 describe('de plantermijn en het ontvangsttijdstip (golden cases GC-027 t/m GC-032, GC-036 en GC-050)', () => {
   it('GC-027: ontvangstbevestiging bij een melding op vrijdag: onderzoek, plan, cliëntondersteuning en audit', async () => {
-    const { opslag, ingediend } = await samMeldt('2026-11-20T13:00:00.000Z'); // vrijdag 14:00
+    const { opslag, ingediend } = await keesMeldt('2026-11-20T13:00:00.000Z'); // vrijdag 14:00
     const { bevestiging } = ingediend;
 
     expect(ingediend.id).toBe('M-1');
@@ -81,7 +75,7 @@ describe('de plantermijn en het ontvangsttijdstip (golden cases GC-027 t/m GC-03
   });
 
   it('GC-028: de zevende dag valt op zaterdag en schuift naar maandag 2026-11-30', async () => {
-    const { ingediend } = await samMeldt('2026-11-21T11:00:00.000Z'); // zaterdag 12:00
+    const { ingediend } = await keesMeldt('2026-11-21T11:00:00.000Z'); // zaterdag 12:00
 
     expect(ingediend.id).toBe('M-1');
     expect(ingediend.meldingsdatum).toBe('2026-11-21');
@@ -90,7 +84,7 @@ describe('de plantermijn en het ontvangsttijdstip (golden cases GC-027 t/m GC-03
   });
 
   it('GC-029: de zevende dag valt op zondag en schuift naar maandag 2026-11-30', async () => {
-    const { ingediend } = await samMeldt('2026-11-22T11:00:00.000Z'); // zondag 12:00
+    const { ingediend } = await keesMeldt('2026-11-22T11:00:00.000Z'); // zondag 12:00
 
     expect(ingediend.id).toBe('M-1');
     expect(ingediend.meldingsdatum).toBe('2026-11-22');
@@ -99,7 +93,7 @@ describe('de plantermijn en het ontvangsttijdstip (golden cases GC-027 t/m GC-03
   });
 
   it('GC-030: de zevende dag valt op eerste kerstdag en schuift over tweede kerstdag en zondag', async () => {
-    const { ingediend } = await samMeldt('2026-12-18T11:00:00.000Z'); // vrijdag 12:00
+    const { ingediend } = await keesMeldt('2026-12-18T11:00:00.000Z'); // vrijdag 12:00
 
     expect(ingediend.id).toBe('M-1');
     expect(ingediend.meldingsdatum).toBe('2026-12-18');
@@ -108,7 +102,7 @@ describe('de plantermijn en het ontvangsttijdstip (golden cases GC-027 t/m GC-03
   });
 
   it('GC-031: de zevende dag valt op 5 mei, gevolgd door Hemelvaart en een gelijkgestelde dag', async () => {
-    const { ingediend } = await samMeldt('2027-04-28T10:00:00.000Z'); // woensdag 12:00 (zomertijd)
+    const { ingediend } = await keesMeldt('2027-04-28T10:00:00.000Z'); // woensdag 12:00 (zomertijd)
 
     expect(ingediend.id).toBe('M-1');
     expect(ingediend.meldingsdatum).toBe('2027-04-28');
@@ -117,7 +111,7 @@ describe('de plantermijn en het ontvangsttijdstip (golden cases GC-027 t/m GC-03
   });
 
   it('GC-032: de zevende dag valt op Goede Vrijdag, gevolgd door Pasen', async () => {
-    const { ingediend } = await samMeldt('2027-03-19T11:00:00.000Z'); // vrijdag 12:00
+    const { ingediend } = await keesMeldt('2027-03-19T11:00:00.000Z'); // vrijdag 12:00
 
     expect(ingediend.id).toBe('M-1');
     expect(ingediend.meldingsdatum).toBe('2027-03-19');
@@ -126,7 +120,7 @@ describe('de plantermijn en het ontvangsttijdstip (golden cases GC-027 t/m GC-03
   });
 
   it('GC-036: om 00:30 Nederlandse tijd is het al zaterdag, ook al is het in UTC nog vrijdag', async () => {
-    const { opslag, ingediend } = await samMeldt('2026-11-20T23:30:00.000Z'); // zaterdag 00:30
+    const { opslag, ingediend } = await keesMeldt('2026-11-20T23:30:00.000Z'); // zaterdag 00:30
 
     expect(ingediend.id).toBe('M-1');
     expect(ingediend.meldingsdatum).toBe('2026-11-21');
@@ -135,7 +129,7 @@ describe('de plantermijn en het ontvangsttijdstip (golden cases GC-027 t/m GC-03
   });
 
   it('GC-050: ontvangen op zondag 23:50; nadat de consulent M-1 opende, staan datum en tijdstip er nog', async () => {
-    const { opslag, ingediend } = await samMeldt('2026-11-22T22:50:00.000Z'); // zondag 23:50
+    const { opslag, ingediend } = await keesMeldt('2026-11-22T22:50:00.000Z'); // zondag 23:50
 
     // [A] M-1 is aan C-15 toegewezen; anders mag C-15 hem niet openen (ADR-0015).
     const gelezen = (): MeldingGegevens[] =>

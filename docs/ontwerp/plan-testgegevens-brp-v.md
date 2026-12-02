@@ -194,9 +194,11 @@ Nog dezelfde nummers; het gedrag is niet veranderd.
 - [F] **De bewaking:** `testinwoners.test.ts` toetst dat de realms precies de accounts uit de tabel noemen, in dezelfde
   gemeente en met hetzelfde BSN; dat geen twee testinwoners een BSN delen; dat geen nummer de elfproef haalt (de
   aanname tot stap B2); en dat de gesimuleerde BRP elke testinwoner alleen in de eigen gemeente kent.
-- [F] **Twee nummers die de eerste telling miste**, gevonden door de typecheck: een synthetisch nummer in
-  `portaal.controller.test.ts`, en in `mijn-teams.controller.test.ts` een nummer dat de elfproef haalt en in de testset
-  van RvIG staat (B-030), zoals het nummer van 2026-12-01. Beide zijn vervangen door een naam uit de testhulp.
+- [F] **Twee nummers die de eerste telling miste**, gevonden met een tweede, bredere zoekopdracht: een synthetisch
+  nummer in `portaal.controller.test.ts`, en in `mijn-teams.controller.test.ts` een nummer dat de elfproef haalt en in
+  de testset van RvIG staat (B-030), zoals het nummer van 2026-12-01. Beide zijn vervangen door een naam uit de
+  testhulp. De typecheck vindt zo'n los nummer niet: het is gewoon tekst. Tot de controle uit stap B3 er is, vindt
+  alleen zoeken ze.
 - [F] **Wat blijft staan:** de nummers in de realms (JSON, bewaakt door de test hierboven), in de fixture van
   `scripts/ci/test-controles.sh` (die de controle op de realms toetst en in stap B2 met die controle verandert) en in
   documentatie (het demoscript, reviews).

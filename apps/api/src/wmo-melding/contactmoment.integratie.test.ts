@@ -22,8 +22,8 @@ const toegestaan = configuratie.gemeenten.map((g) => g.gemeente);
 const vlietdorp: GemeenteId = parseGemeente('vlietdorp', toegestaan);
 const heuvelstad: GemeenteId = parseGemeente('heuvelstad', toegestaan);
 const BSN_SAM = TESTBSN_A;
-// Een BSN dat geen gemeente kan kennen (`personen/adapters/testinwoners.ts`); hetzelfde nummer als in de specificatie
-// en de toegankelijkheidscheck.
+// Een BSN dat geen gemeente kan kennen (`personen/adapters/testinwoners.ts`); hetzelfde nummer als in de drivers van
+// de specificaties en in de toegankelijkheidscheck. De specificatie zelf noemt geen nummer.
 const BSN_ONBEKEND = TESTBSN_ONBEKEND;
 
 let databases: GemeenteDatabases;

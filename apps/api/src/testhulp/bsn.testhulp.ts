@@ -1,9 +1,9 @@
 import { randomInt } from 'node:crypto';
 import { ONBEKEND_BSN, TESTINWONERS } from '../personen/adapters/testinwoners.js';
 
-// [Q] V11: de officiële test-BSN's staan nog niet in het bronregister. Tot dan maken tests
-// synthetische nummers van negen cijfers die de elfproef niet halen en dus geen uitgegeven BSN
-// kunnen zijn [A]. Een echt BSN komt zo nooit in een test.
+// [Q] V11 is beantwoord (B-030, B-031), maar nog niet gebouwd: zie docs/ontwerp/plan-testgegevens-brp-v.md, stap B2
+// en B3. Tot dan maken tests synthetische nummers van negen cijfers die de elfproef niet halen en dus geen uitgegeven
+// BSN kunnen zijn [A]. Een echt BSN komt zo nooit in een test.
 
 function elfproef(cijfers: readonly number[]): number {
   return cijfers.slice(0, 8).reduce((som, c, i) => som + (9 - i) * c, 0) - (cijfers[8] ?? 0);

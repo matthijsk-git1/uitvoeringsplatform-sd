@@ -19,9 +19,11 @@ let testinwoners = {};
 try {
   ({ TESTINWONERS: testinwoners } = await import(new URL(TABEL, root).href));
   if (typeof testinwoners !== 'object' || testinwoners === null) throw new Error('geen TESTINWONERS');
-} catch {
+} catch (fout) {
+  // De reden erbij (bestand ontbreekt, geen TypeScript die node kan strippen): anders is ze niet te vinden.
+  const reden = String(fout instanceof Error ? fout.message : fout).split('\n')[0];
   testinwoners = {};
-  fouten.push(`de tabel met testinwoners is niet te lezen (${TABEL})`);
+  fouten.push(`de tabel met testinwoners is niet te lezen (${TABEL}): ${reden}`);
 }
 const testinwoner = (account) => (Object.hasOwn(testinwoners, account) ? testinwoners[account] : undefined);
 // Een mapper die het attribuut bsn leest of een claim bsn maakt.

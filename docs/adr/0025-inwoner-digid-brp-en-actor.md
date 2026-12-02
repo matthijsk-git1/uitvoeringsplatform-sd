@@ -257,3 +257,39 @@ het ID een inlog was.
   het BSN niet.
 - Getest in `actor-van-inwoner.test.ts`, in de unittests van de eigen gegevens (`melden.test.ts`) en in
   `apps/api/src/wmo-melding/actortype-inlog.integratie.test.ts` (de echte adapters als app-rol).
+
+## Aanvulling (2026-12-02): test-BSN's en testgegevens uit de proefomgeving BRP-V
+
+Aanleiding: [Q] V11. Het besluit hierboven zegt "synthetische gegevens bij test-BSN's", maar de officiële test-BSN's
+stonden niet in het bronregister. Tot nu zijn het daarom nummers die de elfproef niet halen [A]. Het plan met de
+bronnen en de afwegingen staat in `docs/ontwerp/plan-testgegevens-brp-v.md`. Er is nog niets gebouwd.
+
+- [F] De bronnen: de testset met persoonslijsten van de proefomgeving BRP-V (B-030, versie van 2026-11-01), de lijst
+  met testnummers (B-031) en het hergebruik onder CC0 (B-032). RvIG heeft de test-BSN's in de Beheervoorziening BSN
+  gemarkeerd, zodat ze nooit in productie komen (B-031).
+- [F] Besluit van de eigenaar (Matthijs, 2026-12-02):
+  - De testinwoners zijn hele personen uit de testset: BSN, naam, geboortedatum en adres uit één persoonslijst. Alleen
+    personen van wie het BSN ook in de lijst met testnummers staat.
+  - De testinwoners krijgen de voornaam van hun testpersoon, ook als account. De specificaties past Matthijs aan.
+  - Elke gemeente heeft een vaste gemeentecode in de testset. De gesimuleerde BRP van een gemeente kent alleen de
+    gekozen personen met die code; het gedrag bij melden verandert niet.
+  - In de repository staan alleen de gekozen personen, met het nummer van hun persoonslijst en de versie van de
+    testset. De bestanden van RvIG zelf niet: hun documenteigenschappen noemen medewerkers van RvIG.
+  - `parseBsn` toetst de elfproef. `scripts/ci/controleer-realms.mjs` keert om: een BSN in een realm-export moet een
+    van de gekozen testnummers zijn. Nu weigert die controle juist elk nummer dat de elfproef haalt.
+  - Het "BSN dat de gemeente niet kent" in de tests wordt een gereserveerd testnummer dat in geen persoonslijst staat.
+
+| Gemeente | Gemeentecode in de testset | Testinwoner (was) | Wordt | Persoonslijst |
+| --- | --- | --- | --- | --- |
+| Vlietdorp | 0518 | `sam` | `kees`, Kees de Hoop | Lg01_538 |
+| Vlietdorp | 0518 | `noor` | `marieke`, Marieke Zaal | Lg01_566 |
+| Heuvelstad | 0363 | `lotte` | `anita`, Anita van Buren | Lg01_288 |
+
+- [F] Vlietdorp en Heuvelstad blijven fictieve gemeenten. De code zegt alleen uit welk deel van de testset hun
+  inwoners komen; hun adres ligt daardoor in een bestaande plaats. Dat is een bekende afwijking.
+- [F] De regels voor het BSN veranderen niet: nooit in een adres, log, foutmelding of auditregel (ADR-0024, P4). Een
+  testnummer behandelen we als een echt BSN.
+- [P] In de code komt één tabel bij de gesimuleerde BRP, met per gemeente de gemeentecode en per testinwoner de
+  persoonslijst. De realms worden daartegen getoetst.
+- Omkeerbaarheid: de keuze voor optie 2A blijft. Een latere koppeling met de proefomgeving BRP-V geeft dezelfde
+  personen als de gesimuleerde adapter.

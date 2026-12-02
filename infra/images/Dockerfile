@@ -66,10 +66,11 @@ FROM nginxinc/nginx-unprivileged:1.30.6-alpine3.24@sha256:f5116ed4606f3eb015dd4a
 # CVE-2026-121810, CVE-2026-123007 en CVE-2026-123633 CRITICAL; CVE-2026-118899 en CVE-2026-123634 HIGH),
 # gefixt in 1.30.7. nginx en zijn modules komen van nginx.org, zoals in het basisimage; apk toetst ze met de
 # sleutel die het basisimage al heeft (/etc/apk/keys/nginx_signing.rsa.pub). Vast op 1.30.8, de nieuwste
-# stabiele versie, en alle modules mee: ze horen bij precies één versie van nginx. Weg zodra Dependabot
-# een digest met de fixes brengt.
+# stabiele versie, en alle modules mee: ze horen bij precies één versie van nginx. Daarnaast (2026-12-01)
+# CVE-2026-124709 in libcrypto3 en libssl3 (HIGH), gefixt in 3.5.9-r2 (Alpine); het basisimage heeft 3.5.9-r0.
+# Weg zodra Dependabot een digest met de fixes brengt.
 USER root
-RUN apk upgrade --no-cache brotli-libs curl libcurl libexpat libxml2 libxslt musl musl-utils zlib \
+RUN apk upgrade --no-cache brotli-libs curl libcrypto3 libcurl libexpat libssl3 libxml2 libxslt musl musl-utils zlib \
  && apk add --no-cache -X https://nginx.org/packages/alpine/v3.24/main \
       nginx=1.30.8-r1 nginx-module-geoip=1.30.8-r1 nginx-module-image-filter=1.30.8-r1 \
       nginx-module-njs=1.30.8.1.0.2-r1 nginx-module-xslt=1.30.8-r1
@@ -93,10 +94,11 @@ FROM nginxinc/nginx-unprivileged:1.30.6-alpine3.24@sha256:f5116ed4606f3eb015dd4a
 # CVE-2026-121810, CVE-2026-123007 en CVE-2026-123633 CRITICAL; CVE-2026-118899 en CVE-2026-123634 HIGH),
 # gefixt in 1.30.7. nginx en zijn modules komen van nginx.org, zoals in het basisimage; apk toetst ze met de
 # sleutel die het basisimage al heeft (/etc/apk/keys/nginx_signing.rsa.pub). Vast op 1.30.8, de nieuwste
-# stabiele versie, en alle modules mee: ze horen bij precies één versie van nginx. Weg zodra Dependabot
-# een digest met de fixes brengt.
+# stabiele versie, en alle modules mee: ze horen bij precies één versie van nginx. Daarnaast (2026-12-01)
+# CVE-2026-124709 in libcrypto3 en libssl3 (HIGH), gefixt in 3.5.9-r2 (Alpine); het basisimage heeft 3.5.9-r0.
+# Weg zodra Dependabot een digest met de fixes brengt.
 USER root
-RUN apk upgrade --no-cache brotli-libs curl libcurl libexpat libxml2 libxslt musl musl-utils zlib \
+RUN apk upgrade --no-cache brotli-libs curl libcrypto3 libcurl libexpat libssl3 libxml2 libxslt musl musl-utils zlib \
  && apk add --no-cache -X https://nginx.org/packages/alpine/v3.24/main \
       nginx=1.30.8-r1 nginx-module-geoip=1.30.8-r1 nginx-module-image-filter=1.30.8-r1 \
       nginx-module-njs=1.30.8.1.0.2-r1 nginx-module-xslt=1.30.8-r1

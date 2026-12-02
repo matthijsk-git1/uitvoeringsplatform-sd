@@ -370,6 +370,22 @@ op dezelfde commit groen, ook `images` en `cluster`.
 - [F] Dit is dezelfde kwetsbaarheid als een van de twee uitzonderingen voor `libssl3t64`. Die uitzondering blijft
   nodig: ze geldt voor de images van API en BFF op Debian, en Debian heeft de fix nog niet.
 
+### BusyBox in werkplek en portaal (2026-12-02)
+
+- [F] De run op `main` van 08:06 UTC (run 46838275852, na de merge van #306) faalt in `images` en `cluster` op
+  CVE-2026-140044 (HIGH) in `busybox`, `busybox-binsh` en `ssl_client` 1.37.0-r31, met als fix 1.37.0-r32. De run op
+  de pull request van 07:44 UTC, op dezelfde inhoud, was groen.
+- [F] Dezelfde regel als hierboven: de drie pakketten staan nu in de `apk upgrade` van beide images. Lokaal getoetst:
+  zonder de fix faalt de werkplek op precies deze bevinding, met de fix zijn werkplek en portaal schoon.
+- [F] Dit is de derde keer in drie dagen dat `main` rood wordt zonder wijziging in de repo, door een fix die bij
+  Debian of Alpine verschijnt (libzstd op 2026-11-30, OpenSSL op 2026-12-01, BusyBox op 2026-12-02). Elke keer was
+  een commit met de hand nodig.
+- [Q] Blijft de `apk upgrade` een lijst met pakketten, of wordt het een upgrade van alles (`apk upgrade` zonder
+  lijst)? Zonder lijst neemt elke bouw de fixes van Alpine vanzelf mee en vervalt dit handwerk; de SBOM per bouw
+  legt de versies vast. Daartegenover staat dat de inhoud van het image dan per bouw kan verschillen zonder wijziging
+  in de repo. Dit is een keuze van de eigenaar. Voor API en BFF (distroless, zonder pakketbeheer) helpt het niet: daar
+  komt een fix alleen met een nieuwe digest.
+
 ## Gevolgen
 
 - Positief: elk image is gescand, heeft een SBOM en is ondertekend voordat het draait; Trivy

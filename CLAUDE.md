@@ -128,6 +128,10 @@ TypeScript strict; geen `any` zonder reden in een commentaar.
   (`scripts/cluster/netwerkcontroles.sh`) met een nep-`kubectl`: open waar dicht moet, dicht waar open moet
   en een exec die mislukt laten hem falen; de controles lopen tegelijk, hoogstens één exec per bron-pod, en
   de uitkomsten komen in de vaste volgorde (LES-0007; in `pnpm controle`, vereist node)
+- `node scripts/ci/test-herstel-sonde.mjs`: test de sonde van de herstelpod uit `controleer-afscherming.sh`
+  (`scripts/cluster/herstel-sonde.mjs`) tegen poorten op 127.0.0.1: ze wacht hoogstens tien seconden tot het
+  netwerkbeleid van de verse pod actief is, en meldt een doel dat open blijft, zodat de controle dan faalt (ADR-0021,
+  aanvulling 2026-12-02; in `pnpm controle`, vereist node)
 - `bash scripts/ci/cluster.sh`: de CI-job `cluster`: `cluster:op`, `controleer-afscherming.sh`,
   `cluster:specificaties`, `controleer-inloglimiet.sh`, `cluster:oefen-herstel` en `cluster:af`; in CI met
   `scripts/ci/cluster-tools.sh` (kind, flux, cosign, kubectl als release-binary met vaste checksum).

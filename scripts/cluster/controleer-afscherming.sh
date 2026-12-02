@@ -41,23 +41,25 @@ netwerkcontroles
 
 echo "== De herstelpod: alleen naar postgres (ADR-0021, aanvulling 2026-11-14)"
 # Een pod zoals herstel.sh hem start (gedeeld.sh), met een sonde in plaats van herstel-cli. Hij leeft alleen zo
-# lang als de sonde. Per doel open of dicht, op één regel.
-herstel_sonde='
-  const net = require("net");
-  const doelen = process.argv.slice(1).map((d) => d.split(":"));
-  Promise.all(doelen.map(([h, p]) => new Promise((klaar) => {
-    const s = net.connect(Number(p), h);
-    s.setTimeout(3000);
-    s.on("connect", () => { s.destroy(); klaar("open"); });
-    for (const e of ["timeout", "error"]) s.on(e, () => { s.destroy(); klaar("dicht"); });
-  }))).then((u) => console.log("sonde " + u.join(" ")));'
+# lang als de sonde. Per doel open of dicht, op één regel. Het beleid voor uitgaand verkeer van een verse pod is niet
+# meteen actief: de sonde (herstel-sonde.mjs) herhaalt de ronde tot de uitkomst klopt, hoogstens tien seconden, en
+# meldt daarna wat er is. Blijft een doel open, dan faalt de controle (ADR-0021, aanvulling 2026-12-02; getest in
+# scripts/ci/test-herstel-sonde.mjs).
+herstel_sonde=$(cat scripts/cluster/herstel-sonde.mjs)
+herstel_verwacht="open dicht dicht dicht"
 herstel_pod="herstel-sonde-$(od -An -N4 -tx1 /dev/urandom | tr -d ' \n')"
-herstel_uit=$(k -n "$NS" run "$herstel_pod" -i --rm --quiet --restart=Never --image="$(api_image)" \
+herstel_log=$(k -n "$NS" run "$herstel_pod" -i --rm --quiet --restart=Never --image="$(api_image)" \
   --override-type=strategic --overrides="$(herstelpod_overrides "$herstel_pod" "$(api_image)" \
-  "$(jq -cn --arg c "$herstel_sonde" '["-e", $c, "postgres:5432", "keycloak:8443", "objectopslag:8443", "api:3000"]')")" \
-  </dev/null 2>&1 | sed -n 's/^sonde //p' || true)
-verwacht "herstelpod -> postgres:5432, keycloak:8443, objectopslag:8443, api:3000" "open dicht dicht dicht" \
+  "$(jq -cn --arg c "$herstel_sonde" --arg v "$herstel_verwacht" \
+    '["-e", $c, $v, "postgres:5432", "keycloak:8443", "objectopslag:8443", "api:3000"]')")" \
+  </dev/null 2>&1 || true)
+herstel_uit=$(sed -n 's/^sonde //p' <<<"$herstel_log")
+herstel_rondes=$(sed -n 's/^rondes //p' <<<"$herstel_log")
+verwacht "herstelpod -> postgres:5432, keycloak:8443, objectopslag:8443, api:3000" "$herstel_verwacht" \
   "${herstel_uit:-geen uitkomst (pod niet gestart)}"
+if [ "${herstel_rondes:-1}" != 1 ]; then
+  echo "   de sonde had $herstel_rondes rondes nodig: het beleid van de verse pod was niet meteen actief"
+fi
 
 echo "== Mailpit: SMTP alleen met TLS (ADR-0031)"
 # Vanuit de kennisgever: met TLS en de CA van het cluster (NODE_EXTRA_CA_CERTS) groet Mailpit met 220;

@@ -311,6 +311,29 @@ besloten.
   objectopslag en de API dicht. `test-herstel-schema.sh` toetst ook dat een back-up met `COPY` geweigerd wordt.
 - [A] Een herstel duurt nu iets langer: de pod moet starten. Niet gemeten.
 
+## Aanvulling (2026-12-02, de sonde van de herstelpod wacht tot het netwerkbeleid actief is)
+
+- [F] Op 2026-12-02 faalde de job `cluster` één keer op de controle van de herstelpod (run 46843646661, eerste
+  poging): de uitkomst was "open open dicht dicht" in plaats van "open dicht dicht dicht". De herstelpod kon bij
+  Keycloak. De tweede poging, op dezelfde code, gaf de verwachte uitkomst.
+- [F] De controle startte een verse pod, en de sonde probeerde de vier verbindingen meteen bij de start, tegelijk.
+  De objectopslag en de API weigeren de herstelpod met hun eigen beleid voor binnenkomend verkeer. Keycloak laat
+  poort 8443 van iedereen toe (`infra/k8s/base/basis/netwerkbeleid.yaml`); wat de herstelpod daar tegenhoudt, is
+  alleen zijn eigen beleid voor uitgaand verkeer (`herstel`).
+- [A] Dat beleid is voor een nieuwe pod niet meteen actief: er is een kort venster na de start. Het patroon past
+  daarbij (alleen het doel dat van het uitgaande beleid afhangt, was open), maar de race is niet nagebootst.
+- [F] Besluit van de eigenaar (Matthijs, 2026-12-02): de sonde wacht begrensd. Ze herhaalt de ronde tot de uitkomst de
+  verwachte is, hoogstens tien seconden, en meldt daarna wat er is. Blijft een doel open, dan faalt de controle. De
+  controle toetst daarmee "binnen tien seconden na de start", niet meer "direct". Had de sonde meer dan één ronde
+  nodig, dan staat dat in de uitvoer.
+- [F] De sonde staat in `scripts/cluster/herstel-sonde.mjs` en is getest in `scripts/ci/test-herstel-sonde.mjs`
+  (in `pnpm controle`): meteen goed, een doel dat open blijft (de sonde meldt open), en een doel dat binnen de
+  wachttijd dicht gaat.
+- [F] Wat dit betekent voor het echte herstel: het beleid voor uitgaand verkeer is een extra slot. herstel-cli praat
+  alleen met postgres, en de pod heeft geen sleutel van de objectopslag (ADR-0030). In het venster na de start kan
+  de pod technisch ook bij Keycloak komen.
+- [Q] Geldt hetzelfde venster buiten kind, met een ander netwerk? Niet onderzocht.
+
 ## Gevolgen
 
 - Positief: de hele omgeving staat in de repository en is zonder externe accounts op te bouwen

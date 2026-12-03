@@ -324,8 +324,9 @@ De vervangingen in `docs/context/wmo-melding/golden-cases/` (alleen Matthijs kan
   tests in `voorbeeldcasussen-dekking.test.ts` (GC-020, GC-021 en GC-022): die test eist de datums uit de golden case
   letterlijk in de test.
 - [F] Getoetst met een kopie van de golden cases buiten de repo, waarin deze vervangingen zaten: alle unittests groen.
-- [F] Het script met deze vervangingen staat in `scripts/eenmalig/gc-testset.pl`; het gaat weg als de stap is
-  gemerged.
+- [F] Matthijs voerde de vervangingen uit met een eenmalig script; dat is daarna weer weggehaald. GC-051 noemde ook
+  het e-mailadres `sam.jansen@example.org`, dat het script niet ving (kleine letter); dat werd
+  `kees.dehoop@example.org`, zoals in de tests van GC-051.
 
 ### Stap B5: de elfproef als check in de database [P]
 

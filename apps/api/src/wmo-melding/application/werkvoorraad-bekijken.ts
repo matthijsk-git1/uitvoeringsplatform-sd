@@ -1,6 +1,8 @@
+import type { Doel } from '../domain/doel.js';
 import type { Kalenderdatum } from '../domain/kalenderdatum.js';
+import { toetsDoel } from '../domain/rol-doel.js';
 import { inWerkvoorraad } from '../domain/status.js';
-import type { AuditSchrijver, Consulent, MeldingenLezer } from './poorten.js';
+import type { AuditSchrijver, MeldingenLezer, Medewerker } from './poorten.js';
 import { regelVoor, sorteer, type WerkvoorraadRegel } from './werkvoorraad-regel.js';
 
 export interface Werkvoorraad {
@@ -8,9 +10,22 @@ export interface Werkvoorraad {
   readonly meldingen: readonly WerkvoorraadRegel[];
 }
 
+/** Geen rol consulent, of het doel `onderzoek` past niet bij de rollen (R-005): 403 zonder auditregel (B1, zoals T6). */
+export class GeenConsulent extends Error {
+  constructor() {
+    super('Geen consulent');
+    this.name = 'GeenConsulent';
+  }
+}
+
+const DOEL: Doel = 'onderzoek';
+
 /**
  * De werkvoorraad van een consulent: alleen de aan hem of haar toegewezen meldingen die niet
  * zijn afgerond (R-004), in de eigen gemeente, gesorteerd volgens R-003. Elke getoonde melding geeft een auditregel (ADR-0015).
+ * Vereist de rol consulent in het token met het doel `onderzoek` (R-005, ADR-0024), zoals `MijnTeamsBekijken`; de
+ * toewijzing volgt uit de query. Zonder rol of doel: GeenConsulent, vóór er iets gelezen is (besluit B1 in
+ * docs/ontwerp/plan-achterstand-in-sporen.md: 403 zonder auditregel, want er is nog geen melding om op te schrijven).
  */
 export class WerkvoorraadBekijken {
   constructor(
@@ -19,7 +34,10 @@ export class WerkvoorraadBekijken {
     private readonly vandaag: () => Kalenderdatum,
   ) {}
 
-  async voor(consulent: Consulent, peildatum: Kalenderdatum = this.vandaag()): Promise<Werkvoorraad> {
+  async voor(consulent: Medewerker, peildatum: Kalenderdatum = this.vandaag()): Promise<Werkvoorraad> {
+    if (!consulent.rollen.includes('consulent') || !toetsDoel(consulent.rollen, DOEL).toegestaan) {
+      throw new GeenConsulent();
+    }
     const meldingen = await this.lezer.toegewezenAan(consulent.gemeente, consulent.id);
     const regels = sorteer(
       meldingen.filter((melding) => inWerkvoorraad(melding.status)).map((melding) => regelVoor(melding, peildatum)),
@@ -31,7 +49,7 @@ export class WerkvoorraadBekijken {
         handeling: 'raadplegen',
         objecttype: 'melding',
         objectId: regel.id,
-        doel: 'onderzoek',
+        doel: DOEL,
       });
     }
     return { peildatum, meldingen: regels };

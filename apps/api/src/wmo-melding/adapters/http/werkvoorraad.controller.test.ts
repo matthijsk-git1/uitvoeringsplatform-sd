@@ -1,4 +1,4 @@
-import { BadRequestException, UnprocessableEntityException } from '@nestjs/common';
+import { BadRequestException, ForbiddenException, UnprocessableEntityException } from '@nestjs/common';
 import { describe, expect, it } from 'vitest';
 import { parseGemeente } from '../../../gemeente/gemeente.js';
 import { type Geheugenmelding, GeheugenVerdeelopslag } from '../../application/geheugen-verdeelopslag.testhulp.js';
@@ -7,7 +7,8 @@ import type { MeldingInzien } from '../../application/melding-inzien.js';
 import type { MeldingOppakken } from '../../application/melding-oppakken.js';
 import type { TeamwerkvoorraadBekijken } from '../../application/teamwerkvoorraad-bekijken.js';
 import { WerkOverdragen } from '../../application/werk-overdragen.js';
-import type { WerkvoorraadBekijken } from '../../application/werkvoorraad-bekijken.js';
+import { WerkvoorraadBekijken } from '../../application/werkvoorraad-bekijken.js';
+import { kalenderdatum } from '../../domain/kalenderdatum.js';
 import { WerkvoorraadController } from './werkvoorraad.controller.js';
 
 // ADR-0020, aanvulling 2026-11-13: een vormfout aan de grens (Zod) is 400 zonder auditregel; er wordt geen
@@ -24,7 +25,7 @@ const M1: Geheugenmelding = {
   status: 'in behandeling',
 };
 
-function opzet() {
+function opzet(werkvoorraad = {} as WerkvoorraadBekijken) {
   const opslag = new GeheugenVerdeelopslag();
   opslag.meldingen = [{ ...M1 }];
   opslag.teamleden = [
@@ -35,7 +36,7 @@ function opzet() {
   const nu = () => '2026-11-16T09:00:00.000Z';
   // Deze routes gebruiken de andere use cases niet.
   const controller = new WerkvoorraadController(
-    {} as WerkvoorraadBekijken,
+    werkvoorraad,
     {} as MeldingInzien,
     {} as MeldingOppakken,
     {} as TeamwerkvoorraadBekijken,
@@ -53,6 +54,30 @@ async function fout(belofte: Promise<unknown>): Promise<unknown> {
   }
   throw new Error('Verwachtte een weigering');
 }
+
+describe('werkvoorraad: zonder rol consulent 403 zonder auditregel (B1)', () => {
+  it('een teamleider met een toegewezen melding: 403, niets gelezen, geen auditregel', async () => {
+    const gelezen: string[] = [];
+    const audit: unknown[] = [];
+    const werkvoorraad = new WerkvoorraadBekijken(
+      {
+        toegewezenAan: async (_gemeente, consulent) => {
+          gelezen.push(consulent);
+          return [];
+        },
+        haal: async () => undefined,
+        bijTeams: async () => [],
+      },
+      { schrijf: async (_gemeente, regel) => void audit.push(regel) },
+      () => kalenderdatum('2026-11-16'),
+    );
+    const { controller } = opzet(werkvoorraad);
+
+    expect(await fout(controller.bekijk(tl1, undefined))).toBeInstanceOf(ForbiddenException);
+    expect(gelezen).toEqual([]);
+    expect(audit).toEqual([]);
+  });
+});
 
 describe('herverdelen: vormfout 400 zonder auditregel, inhoudsfout 422 met (ADR-0020, aanvulling 2026-11-13)', () => {
   it.each([

@@ -275,7 +275,7 @@ describe('de kennisgeving per e-mail (GC-051 verwachting 2; R-021)', () => {
       'kennisgeving sturen mislukt',
       'kennisgeving sturen mislukt',
     ]);
-    expect(JSON.stringify([t.pogingen, t.audit])).not.toContain('kees.jansen');
+    expect(JSON.stringify([t.pogingen, t.audit])).not.toContain('kees.dehoop');
   });
 
   it('na de 48 uur nog steeds mislukt: opnieuw proberen en het bericht melden als te laat', async () => {

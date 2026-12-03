@@ -12,6 +12,9 @@ import { type Kysely, sql } from 'kysely';
 // (Matthijs, 2026-12-02): niet alleen nieuwe rijen toetsen, maar weigeren. Een herstel uit zo'n back-up verandert dan
 // niets en meldt waarom.
 //
+// De check toetst alleen negen cijfers; iets anders weigert `persoon_bsn_negen_cijfers` al, en zo noemt de fout de
+// check die over de fout gaat.
+//
 // De check gaat eerst weg en komt dan opnieuw, zoals 0019: zo slaagt up ook op een database die net uit een back-up
 // van na deze migratie is teruggezet (LES-0014).
 
@@ -49,7 +52,7 @@ export async function up(db: Kysely<any>): Promise<void> {
   await sql`alter table persoon drop constraint if exists persoon_bsn_elfproef`.execute(db);
   await db.schema
     .alterTable('persoon')
-    .addCheckConstraint('persoon_bsn_elfproef', sql`bsn_haalt_elfproef(bsn)`)
+    .addCheckConstraint('persoon_bsn_elfproef', sql`bsn !~ '^[0-9]{9}$' or bsn_haalt_elfproef(bsn)`)
     .execute();
 }
 

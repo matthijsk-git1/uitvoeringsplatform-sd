@@ -122,6 +122,8 @@ describe('migratie 0022: de elfproef op persoon.bsn', () => {
       const fout = await probeer(trx, () => persoonMet(trx, TESTNUMMER_ZONDER_ELFPROEF));
       expect(String(fout)).toMatch(/persoon_bsn_elfproef/);
       expect(String(fout)).not.toContain(TESTNUMMER_ZONDER_ELFPROEF);
+      // Geen negen cijfers: dan noemt de fout de check op negen cijfers, niet die op de elfproef.
+      expect(String(await probeer(trx, () => persoonMet(trx, '12345678')))).toMatch(/persoon_bsn_negen_cijfers/);
 
       // Een nummer dat de elfproef haalt en nog bij niemand staat (binnen de transactie, die teruggaat).
       const vrij = [ONBEKEND_BSN, TESTBSN_ZONDER_PERSOON, TESTBSN_ANDERE_GEMEENTE];

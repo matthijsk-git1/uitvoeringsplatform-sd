@@ -396,6 +396,25 @@ op dezelfde commit groen, ook `images` en `cluster`.
 - [F] Waar dit niet helpt: een kwetsbaarheid waarvoor Alpine nog geen fix heeft, en de images van API en BFF.
   Distroless heeft geen pakketbeheer; daar komt een fix alleen met een nieuwe digest (zoals op 2026-12-01).
 
+## Aanvulling (2026-12-03, einddatum afgedwongen; #296)
+
+- [F] De grens van 30 dagen (images van anderen, aanvulling 2026-11-12) en van 14 dagen (eigen images, aanvulling
+  2026-11-23) was alleen afspraak: `controleer-uitzonderingen-images.mjs` toetste reden en einddatum, niet hoe ver
+  die einddatum weg lag (#296 punt 1).
+- [F] **Besluit van de eigenaar (Matthijs, 2026-12-03): de grens telt vanaf vandaag**, niet vanaf de datum van
+  akkoord. De controle weigert een einddatum die verder dan 30 dagen na vandaag ligt, en verder dan 14 dagen voor een
+  uitzondering onder de kop `# Eigen images`. Zo kan een regel niet stil worden verlengd: een latere einddatum faalt
+  meteen. Er komt geen veld bij; het bestand blijft in de vorm van Trivy.
+- [F] Een kop is een commentaarregel met twee spaties ervoor, tussen de uitzonderingen, en geldt tot de volgende kop.
+  `test-controles.sh` toetst 30 en 31 dagen, 14 en 15 dagen onder de kop, en 30 dagen na een volgende kop.
+- [F] Correctie op de aanvulling van 2026-11-23 ("postgres en Keycloak zijn ook trixie"): alleen postgres is Debian
+  trixie. Keycloak draait op Red Hat UBI 9 (pakketten als `rpm`, met `el9` in de versie, zoals `sqlite-libs` en
+  `java-21-openjdk-headless`). Voor de uitzonderingen op `libssl3t64` maakt dat niets uit: die purl past alleen bij
+  Debian-pakketten (#296 punt 3).
+- [F] De kopjes en redenen in `uitzonderingen-images.yaml` noemen het image dat draait: SeaweedFS 4.54 en Keycloak
+  26.8.2-3. De uitzondering voor `golang.org/x/net` in SeaweedFS is weg sinds #319 (4.54 heeft v0.62.0); die voor
+  `guava` in Keycloak is nog nodig (26.8.2-3 heeft 33.6.0-jre, nagegaan 2026-12-03).
+
 ## Gevolgen
 
 - Positief: elk image is gescand, heeft een SBOM en is ondertekend voordat het draait; Trivy

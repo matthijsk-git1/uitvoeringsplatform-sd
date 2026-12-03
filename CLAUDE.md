@@ -264,7 +264,7 @@ TypeScript strict; geen `any` zonder reden in een commentaar.
 - `bash scripts/ci/images-van-anderen.sh`: SBOM en Trivy-scan van de images van anderen uit
   `infra/k8s/base/basis/` (postgres, Keycloak, SeaweedFS, Mailpit; niet het gereedschap voor het lokale
   cluster), met de uitzonderingen uit `scripts/ci/trivy/uitzonderingen-images.yaml` (elk met reden en
-  einddatum; `pnpm controle` toetst dat). Faalt op HIGH of CRITICAL met een fix (zonder fix alleen
+  einddatum, hoogstens 30 dagen na vandaag, 14 onder de kop `# Eigen images`; `pnpm controle` toetst dat). Faalt op HIGH of CRITICAL met een fix (zonder fix alleen
   gemeld); met `RAPPORT=<bestand>` een rapport met alles en geen fout op een bevinding. Workflow `images van
   anderen`, zonder `paths:`: de job `nodig` (`scripts/ci/images-van-anderen-nodig.sh`, bij twijfel ja)
   laat `scan` overslaan op een PR die `infra/compose/docker-compose.yml`, `infra/k8s/base/basis/` en de scan

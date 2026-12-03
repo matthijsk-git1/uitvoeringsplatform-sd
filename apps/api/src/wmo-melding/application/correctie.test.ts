@@ -5,7 +5,12 @@ import { kalenderdatum } from '../domain/kalenderdatum.js';
 import { meldingsdatumUit } from '../domain/meldingsdatum.js';
 import { LETTERS, type Onderwerp } from '../domain/verslag.js';
 import type { AuditRegel } from '../../audit/audittrail.js';
-import { CorrectieNietOvernemen, CorrectieVerwerken } from './correctie-afhandelen.js';
+import {
+  CorrectieNietOvernemen,
+  CorrectieVerwerken,
+  NIET_OVERGENOMEN_VELDEN,
+  VERWERKT_VELDEN,
+} from './correctie-afhandelen.js';
 import { CorrectieInzien, CorrectieVragen } from './correctie-vragen.js';
 import type { PortaalLezer } from './eigen-zaak-inzien.js';
 import { GeheugenVerslagopslag } from './geheugen-verslagopslag.testhulp.js';
@@ -162,6 +167,8 @@ describe('correctie van het verslag (golden cases GC-058 t/m GC-061)', () => {
     const naCorrigeren = regels(t.opslag);
 
     expect(verwerkt).toMatchObject({ verslag: 'V-1', versie: 2, verstrektAan: 'P-1', status: 'verwerkt' });
+    // ADR-0024 P6: de vaste velden van het antwoord.
+    expect(Object.keys(verwerkt).sort()).toEqual([...VERWERKT_VELDEN].sort());
     expect(meldingsdatumUit(verwerkt.verstrektOp)).toBe('2026-10-30');
     const [v1, v2] = t.opslag.versies.get('V-1') ?? [];
     expect(v2?.onderwerpen.find((o) => o.letter === 'a')?.inhoud).toBe('P-1 woont samen.');
@@ -201,6 +208,7 @@ describe('correctie van het verslag (golden cases GC-058 t/m GC-061)', () => {
     const naAfhandelen = regels(t.opslag);
 
     expect(afgehandeld).toEqual({ correctieverzoek: 'CV-1', status: 'niet overgenomen', uitleg });
+    expect(Object.keys(afgehandeld).sort()).toEqual([...NIET_OVERGENOMEN_VELDEN].sort());
     expect(t.opslag.versies.get('V-1')).toHaveLength(1);
     expect(t.opslag.versies.get('V-1')?.[0]?.onderwerpen).toEqual(onderwerpen('P-1 woont alleen.'));
     const concept = await t.concept.inzien(C15, 'M-1');

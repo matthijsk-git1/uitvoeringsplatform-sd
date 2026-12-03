@@ -4,7 +4,7 @@ import { type GemeenteId, parseGemeente } from '../../gemeente/gemeente.js';
 import { kalenderdatum } from '../domain/kalenderdatum.js';
 import type { Status } from '../domain/status.js';
 import { MeldingNietGevonden } from './melding-inzien.js';
-import { MeldingOppakken, OppakkenNietMogelijk } from './melding-oppakken.js';
+import { MeldingOppakken, OPGEPAKT_VELDEN, OppakkenNietMogelijk } from './melding-oppakken.js';
 import type { MeldingGegevens, StatusWijziging } from './poorten.js';
 import { WerkvoorraadBekijken } from './werkvoorraad-bekijken.js';
 
@@ -119,7 +119,10 @@ describe('melding oppakken (R-004)', () => {
       termijnstatus: 'let op',
       resterendeDagen: 7,
     });
-    expect(await oppakken.pakOp(fatima, 'M-3')).toEqual({ id: 'M-3', status: 'in behandeling' });
+    const opgepakt = await oppakken.pakOp(fatima, 'M-3');
+    expect(opgepakt).toEqual({ id: 'M-3', status: 'in behandeling' });
+    // ADR-0024 P6: de vaste velden van het antwoord.
+    expect(Object.keys(opgepakt).sort()).toEqual([...OPGEPAKT_VELDEN].sort());
     expect(await m3()).toMatchObject({
       status: 'in behandeling',
       einddatum: '2026-11-23',

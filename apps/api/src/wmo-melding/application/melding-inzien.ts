@@ -9,7 +9,7 @@ import {
   type Medewerker,
   magBehandelen,
 } from './poorten.js';
-import { regelVoor, type WerkvoorraadRegel } from './werkvoorraad-regel.js';
+import { regelVoor, WERKVOORRAAD_VELDEN, type WerkvoorraadRegel } from './werkvoorraad-regel.js';
 
 /**
  * Bestaat niet in de eigen gemeente, is niet aan jou toegewezen, of je hebt de rol niet: hetzelfde
@@ -34,6 +34,20 @@ export interface MeldingDetail extends WerkvoorraadRegel {
   readonly onderzoek: OnderzoekUitgevoerd;
   readonly taken: readonly Taak[];
 }
+
+/**
+ * Vaste velden van het detail, ook genest (ADR-0024 P6, aanvulling 2026-12-03): de regel uit de werkvoorraad plus de
+ * hulpvraag, het onderzoek en de taken. Een test bewaakt dat er geen veld bij komt.
+ */
+export const MELDING_DETAIL_VELDEN = {
+  melding: [...WERKVOORRAAD_VELDEN, 'hulpvraag', 'onderzoek', 'taken'],
+  onderzoek: ['uitgevoerdOp', 'dag', 'binnenTermijn'],
+  taak: ['id', 'soort', 'correctieverzoek', 'status', 'eigenaar'],
+} as const satisfies {
+  readonly melding: readonly (keyof MeldingDetail)[];
+  readonly onderzoek: readonly (keyof OnderzoekUitgevoerd)[];
+  readonly taak: readonly (keyof Taak)[];
+};
 
 /** Eén melding inzien: alleen met de rol consulent en als die melding aan jou is toegewezen. Elke poging wordt geaudit. */
 export class MeldingInzien {
@@ -62,7 +76,13 @@ export class MeldingInzien {
     const regel = regelVoor(melding, peildatum);
     const { hulpvraag, eersteVerstrekking, taken } = await this.inhoud.inhoud(medewerker.gemeente, id);
     return {
-      ...regel,
+      id: regel.id,
+      meldingsdatum: regel.meldingsdatum,
+      status: regel.status,
+      einddatum: regel.einddatum,
+      termijnstatus: regel.termijnstatus,
+      resterendeDagen: regel.resterendeDagen,
+      uitleg: regel.uitleg,
       hulpvraag,
       onderzoek: onderzoekUitgevoerd(eersteVerstrekking, regel.einddatum),
       taken: taken.map((t) => taakVan(t, melding.toegewezenAan)),

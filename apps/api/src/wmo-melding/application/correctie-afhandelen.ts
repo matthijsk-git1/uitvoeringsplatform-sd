@@ -46,6 +46,21 @@ export interface NietOvergenomen {
   readonly uitleg: string;
 }
 
+/** Vaste velden van de antwoorden (ADR-0024 P6, aanvulling 2026-12-03); een test bewaakt ze. */
+export const VERWERKT_VELDEN = [
+  'verslag',
+  'versie',
+  'verstrektOp',
+  'verstrektAan',
+  'correctieverzoek',
+  'status',
+] as const satisfies readonly (keyof Verwerkt)[];
+export const NIET_OVERGENOMEN_VELDEN = [
+  'correctieverzoek',
+  'status',
+  'uitleg',
+] as const satisfies readonly (keyof NietOvergenomen)[];
+
 type Uitkomst<T> = { readonly gelukt: T } | { readonly weigering: Error };
 
 const regelVoor =
@@ -152,7 +167,16 @@ export class CorrectieVerwerken {
             tijdstip,
           });
           await opslag.schrijfAudit(regel('corrigeren', 'verslag', verslag));
-          return { gelukt: { verslag, ...versie, correctieverzoek: verzoek.id, status: 'verwerkt' } };
+          return {
+            gelukt: {
+              verslag,
+              versie: versie.versie,
+              verstrektOp: versie.verstrektOp,
+              verstrektAan: versie.verstrektAan,
+              correctieverzoek: verzoek.id,
+              status: 'verwerkt',
+            },
+          };
         }),
       bezet,
     );

@@ -1,0 +1,221 @@
+import { describe, expect, it } from 'vitest';
+import type { AuditRegel } from '../../audit/audittrail.js';
+import { type GemeenteId, parseGemeente } from '../../gemeente/gemeente.js';
+import { TESTBSN_A } from '../../testhulp/bsn.testhulp.js';
+import { kalenderdatum } from '../domain/kalenderdatum.js';
+import { LETTERS, type Onderwerp } from '../domain/verslag.js';
+import { DOCUMENT_VELDEN, DocumentenBekijken } from './documenten-consulent.js';
+import { GeheugenDocumentopslag } from './geheugen-documentopslag.testhulp.js';
+import { GeheugenVerslagopslag } from './geheugen-verslagopslag.testhulp.js';
+import { MELDING_DETAIL_VELDEN, MeldingInzien } from './melding-inzien.js';
+import type { MeldingGegevens } from './poorten.js';
+import { CONCEPT_VELDEN, ConceptInzien } from './verslag-opstellen.js';
+import type { Verslagopslag } from './verslagopslag.js';
+import { WerkvoorraadBekijken } from './werkvoorraad-bekijken.js';
+import { WERKVOORRAAD_VELDEN } from './werkvoorraad-regel.js';
+
+// ADR-0024 P6 voor het doel `onderzoek` (issue #311 punt 1; aanvulling 2026-12-03): per antwoord liggen de velden vast,
+// ook genest, en de use case kiest ze zelf. Een opslag die per ongeluk meer meegeeft (naam, BSN, adres van de cliënt),
+// geeft niets daarvan door. Synthetische gegevens [A]; de BSN is een gereserveerd testnummer.
+const vlietdorp = parseGemeente('vlietdorp', ['vlietdorp']);
+const C15 = { id: 'C-15', gemeente: vlietdorp, rollen: ['consulent'] };
+const peildatum = kalenderdatum('2026-10-21');
+
+const EXTRA = {
+  naam: 'Synthetisch: Kees de Hoop',
+  bsn: TESTBSN_A,
+  adres: 'Synthetisch: Voorbeeldstraat 1, Vlietdorp',
+};
+const WAARDEN = Object.values(EXTRA);
+
+const sleutels = (o: object | null | undefined): string[] => Object.keys(o ?? {}).sort();
+const gesorteerd = (lijst: readonly string[]): string[] => [...lijst].sort();
+
+function geenExtra(antwoord: unknown): void {
+  const tekst = JSON.stringify(antwoord);
+  for (const waarde of WAARDEN) expect(tekst).not.toContain(waarde);
+}
+
+describe('ADR-0024 P6: de velden per antwoord van het doel onderzoek', () => {
+  it('werkvoorraad en detail: alleen de vaste velden, ook in het onderzoek en de taken', async () => {
+    const melding = {
+      id: 'M-1',
+      meldingsdatum: '2026-10-19',
+      toegewezenAan: 'C-15',
+      status: 'in behandeling',
+      team: 'T-V1',
+      cliënt: EXTRA,
+      ...EXTRA,
+    } as MeldingGegevens;
+    const audit: { gemeente: GemeenteId; regel: AuditRegel }[] = [];
+    const lezer = {
+      toegewezenAan: async () => [melding],
+      haal: async (_g: GemeenteId, id: string) => (id === 'M-1' ? melding : undefined),
+      bijTeams: async () => [melding],
+    };
+    const schrijver = {
+      schrijf: async (gemeente: GemeenteId, regel: AuditRegel) => void audit.push({ gemeente, regel }),
+    };
+    const inhoud = {
+      inhoud: async () => ({
+        hulpvraag: 'Synthetische hulpvraag',
+        eersteVerstrekking: '2026-10-20T09:00:00.000Z',
+        taken: [
+          { id: 'T-1', soort: 'correctieverzoek' as const, correctieverzoek: 'CV-1', afgehandeld: null, ...EXTRA },
+        ],
+        ...EXTRA,
+      }),
+    };
+
+    const werkvoorraad = await new WerkvoorraadBekijken(lezer, schrijver, () => peildatum).voor(C15, peildatum);
+    const detail = await new MeldingInzien(lezer, schrijver, () => peildatum, inhoud).inzien(C15, 'M-1', peildatum);
+
+    expect(werkvoorraad.meldingen).toHaveLength(1);
+    for (const regel of werkvoorraad.meldingen) expect(sleutels(regel)).toEqual(gesorteerd(WERKVOORRAAD_VELDEN));
+    expect(sleutels(detail)).toEqual(gesorteerd(MELDING_DETAIL_VELDEN.melding));
+    expect(sleutels(detail.onderzoek)).toEqual(gesorteerd(MELDING_DETAIL_VELDEN.onderzoek));
+    expect(detail.taken).toHaveLength(1);
+    for (const taak of detail.taken) expect(sleutels(taak)).toEqual(gesorteerd(MELDING_DETAIL_VELDEN.taak));
+    geenExtra(werkvoorraad);
+    geenExtra(detail);
+
+    expect(gesorteerd(WERKVOORRAAD_VELDEN)).toEqual(
+      gesorteerd(['id', 'meldingsdatum', 'status', 'einddatum', 'termijnstatus', 'resterendeDagen', 'uitleg']),
+    );
+    expect(MELDING_DETAIL_VELDEN).toEqual({
+      melding: [...WERKVOORRAAD_VELDEN, 'hulpvraag', 'onderzoek', 'taken'],
+      onderzoek: ['uitgevoerdOp', 'dag', 'binnenTermijn'],
+      taak: ['id', 'soort', 'correctieverzoek', 'status', 'eigenaar'],
+    });
+  });
+
+  it('het concept: alleen de vaste velden in het concept, de onderwerpen, de versies, de reactie en de correcties', async () => {
+    const onderwerpen: Onderwerp[] = LETTERS.map((letter) => ({
+      letter,
+      inhoud: `Synthetisch: onderwerp ${letter}`,
+      nietVanToepassingReden: null,
+      herkomst: 'gesprek 2026-10-19',
+      ...EXTRA,
+    }));
+    const opslag = new LekkendeVerslagopslag();
+    opslag.meldingen = [
+      { id: 'M-1', meldingsdatum: '2026-09-28', toegewezenAan: 'C-15', status: 'in behandeling', team: 'T-V1' },
+    ];
+    opslag.zetConcept('M-1', 'V-1', onderwerpen);
+    opslag.versies.set('V-1', [
+      { versie: 1, verstrektOp: '2026-10-20T09:00:00.000Z', verstrektAan: 'P-1', onderwerpen },
+      { versie: 2, verstrektOp: '2026-10-22T09:00:00.000Z', verstrektAan: 'P-1', onderwerpen },
+    ]);
+    opslag.reacties.push({
+      verslag: 'V-1',
+      versie: 1,
+      persoon: 'P-1',
+      reactie: {
+        verslag: 'klopt niet',
+        oplossing: 'niet opgegeven',
+        aanvraag: 'niet opgegeven',
+        tijdstip: 'x',
+        ...EXTRA,
+      },
+    });
+    opslag.correctieverzoeken.push({
+      id: 'CV-1',
+      verslag: 'V-1',
+      versie: 1,
+      persoon: 'P-1',
+      tekst: 'Synthetisch: graag aanpassen',
+      ingediendOp: '2026-10-21T09:00:00.000Z',
+      afhandeling: null,
+      ...EXTRA,
+    });
+
+    const concept = await new ConceptInzien(opslag).inzien(C15, 'M-1');
+
+    expect(sleutels(concept)).toEqual(gesorteerd(CONCEPT_VELDEN.concept));
+    expect(concept.onderwerpen).toHaveLength(7);
+    for (const o of concept.onderwerpen) expect(sleutels(o)).toEqual(gesorteerd(CONCEPT_VELDEN.onderwerp));
+    expect(concept.versies).toHaveLength(2);
+    for (const v of concept.versies) expect(sleutels(v)).toEqual(gesorteerd(CONCEPT_VELDEN.versie));
+    const [eerste] = concept.versies;
+    expect(sleutels(eerste?.reactie)).toEqual(gesorteerd(CONCEPT_VELDEN.reactie));
+    expect(eerste?.correctieverzoeken).toHaveLength(1);
+    for (const c of eerste?.correctieverzoeken ?? []) expect(sleutels(c)).toEqual(gesorteerd(CONCEPT_VELDEN.correctie));
+    geenExtra(concept);
+
+    expect(CONCEPT_VELDEN).toEqual({
+      concept: ['melding', 'verslag', 'status', 'bijgewerkt', 'onderwerpen', 'versies'],
+      onderwerp: ['letter', 'wettekst', 'stand', 'inhoud', 'nietVanToepassingReden', 'herkomst'],
+      versie: ['versie', 'verstrektOp', 'verstrektAan', 'reactie', 'correctieverzoeken', 'status'],
+      reactie: ['verslag', 'oplossing', 'aanvraag', 'tijdstip'],
+      correctie: ['id', 'tekst', 'ingediendOp', 'status', 'uitleg', 'nieuweVersie'],
+    });
+  });
+
+  it('de documenten: alleen de vaste velden, niet de sleutel in de objectopslag, de hash of wie toevoegde of vrijgaf', async () => {
+    const opslag = new GeheugenDocumentopslag();
+    opslag.meldingen = [
+      { id: 'M-1', meldingsdatum: '2026-09-28', toegewezenAan: 'C-15', status: 'in behandeling', team: 'T-V1' },
+    ];
+    opslag.documenten.push({
+      id: 'DOC-1',
+      melding: 'M-1',
+      soort: 'offerte',
+      herkomst: 'externe partij',
+      onderwerp: 'traplift',
+      mediatype: 'application/pdf',
+      grootte: 10,
+      sha256: 'synthetische-hash',
+      objectsleutel: 'synthetische-objectsleutel',
+      objectversie: 'synthetische-objectversie',
+      toegevoegdOp: '2026-10-19T10:00:00.000Z',
+      toegevoegdDoor: 'C-15',
+      vrijgegeven: { door: 'C-15', tijdstip: '2026-10-19T11:00:00.000Z' },
+      ...EXTRA,
+    } as (typeof opslag.documenten)[number]);
+
+    const lijst = await new DocumentenBekijken(opslag, opslag).lijst(C15, 'M-1');
+
+    expect(lijst).toHaveLength(1);
+    for (const d of lijst) expect(sleutels(d)).toEqual(gesorteerd(DOCUMENT_VELDEN));
+    geenExtra(lijst);
+    expect(JSON.stringify(lijst)).not.toMatch(/synthetische-(hash|objectsleutel|objectversie)/);
+    expect(gesorteerd(DOCUMENT_VELDEN)).toEqual(
+      gesorteerd([
+        'id',
+        'melding',
+        'soort',
+        'herkomst',
+        'onderwerp',
+        'mediatype',
+        'grootte',
+        'toegevoegdOp',
+        'zichtbaarVoorDeInwoner',
+      ]),
+    );
+  });
+});
+
+/**
+ * Een verslagopslag die bij elke versie, reactie, elk correctieverzoek en elk concept extra persoonsgegevens meegeeft,
+ * zoals een adapter met een te brede select zou doen.
+ */
+class LekkendeVerslagopslag extends GeheugenVerslagopslag {
+  override async binnen<T>(gemeente: GemeenteId, werk: (opslag: Verslagopslag) => Promise<T>): Promise<T> {
+    return super.binnen(gemeente, (opslag) =>
+      werk({
+        ...opslag,
+        versies: async (verslag) => (await opslag.versies(verslag)).map((v) => ({ ...v, ...EXTRA })),
+        laatsteReactie: async (verslag, versie) => {
+          const reactie = await opslag.laatsteReactie(verslag, versie);
+          return reactie === undefined ? undefined : { ...reactie, ...EXTRA };
+        },
+        correctieverzoeken: async (verslag) =>
+          (await opslag.correctieverzoeken(verslag)).map((c) => ({ ...c, ...EXTRA })),
+        concept: async (verslag) => {
+          const concept = await opslag.concept(verslag);
+          return concept === undefined ? undefined : { ...concept, ...EXTRA };
+        },
+      }),
+    );
+  }
+}

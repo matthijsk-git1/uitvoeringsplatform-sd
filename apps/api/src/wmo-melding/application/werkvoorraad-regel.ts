@@ -18,6 +18,20 @@ export interface WerkvoorraadRegel {
   readonly uitleg: string;
 }
 
+/**
+ * Vaste velden van een regel in de werkvoorraad van de consulent (ADR-0024 P6, aanvulling 2026-12-03). `regelVoor`
+ * kiest ze zelf uit de melding; een test bewaakt dat er geen veld bij komt.
+ */
+export const WERKVOORRAAD_VELDEN = [
+  'id',
+  'meldingsdatum',
+  'status',
+  'einddatum',
+  'termijnstatus',
+  'resterendeDagen',
+  'uitleg',
+] as const satisfies readonly (keyof WerkvoorraadRegel)[];
+
 export function regelVoor(melding: MeldingGegevens, peildatum: Kalenderdatum): WerkvoorraadRegel {
   const meldingsdatum = kalenderdatum(melding.meldingsdatum);
   try {

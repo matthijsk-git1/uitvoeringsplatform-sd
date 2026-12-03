@@ -70,6 +70,24 @@ export interface ConceptVoorDeConsulent {
   readonly versies: readonly VersieVoorDeConsulent[];
 }
 
+/**
+ * Vaste velden per deel van het concept (ADR-0024 P6, aanvulling 2026-12-03). De use case kiest elk veld zelf, ook
+ * genest: wat de opslag nog meer meegeeft, komt niet in het antwoord. Een test bewaakt dat er geen veld bij komt.
+ */
+export const CONCEPT_VELDEN = {
+  concept: ['melding', 'verslag', 'status', 'bijgewerkt', 'onderwerpen', 'versies'],
+  onderwerp: ['letter', 'wettekst', 'stand', 'inhoud', 'nietVanToepassingReden', 'herkomst'],
+  versie: ['versie', 'verstrektOp', 'verstrektAan', 'reactie', 'correctieverzoeken', 'status'],
+  reactie: ['verslag', 'oplossing', 'aanvraag', 'tijdstip'],
+  correctie: ['id', 'tekst', 'ingediendOp', 'status', 'uitleg', 'nieuweVersie'],
+} as const satisfies {
+  readonly concept: readonly (keyof ConceptVoorDeConsulent)[];
+  readonly onderwerp: readonly (keyof ConceptOnderwerp)[];
+  readonly versie: readonly (keyof VersieVoorDeConsulent)[];
+  readonly reactie: readonly (keyof GegevenReactie)[];
+  readonly correctie: readonly (keyof CorrectieVoorDeConsulent)[];
+};
+
 function alleZeven(
   melding: string,
   opgeslagen: OpgeslagenConcept | undefined,
@@ -93,7 +111,14 @@ function alleZeven(
         herkomst: per.get(letter)?.herkomst ?? null,
       };
     }),
-    versies: versies.map((v, i) => ({ ...v, status: i === versies.length - 1 ? 'verstrekt' : 'vervangen' })),
+    versies: versies.map((v, i) => ({
+      versie: v.versie,
+      verstrektOp: v.verstrektOp,
+      verstrektAan: v.verstrektAan,
+      reactie: v.reactie,
+      correctieverzoeken: v.correctieverzoeken,
+      status: i === versies.length - 1 ? 'verstrekt' : 'vervangen',
+    })),
   };
 }
 
@@ -106,13 +131,19 @@ const regel = (medewerker: Medewerker, handeling: string, objecttype: string, ob
   doel: DOEL,
 });
 
+/** Alleen de antwoorden en het tijdstip van de reactie, niet wat de opslag er nog meer bij geeft. */
+const alleenDeReactie = (r: GegevenReactie | undefined): GegevenReactie | null =>
+  r === undefined ? null : { verslag: r.verslag, oplossing: r.oplossing, aanvraag: r.aanvraag, tijdstip: r.tijdstip };
+
 /** De versies met de laatste reactie en de correctieverzoeken bij elke versie. */
 async function versiesMetReactie(opslag: Verslagopslag, verslag: string): Promise<(Versie & BijDeVersie)[]> {
   const verzoeken = await opslag.correctieverzoeken(verslag);
   return Promise.all(
     (await opslag.versies(verslag)).map(async (v) => ({
-      ...v,
-      reactie: (await opslag.laatsteReactie(verslag, v.versie)) ?? null,
+      versie: v.versie,
+      verstrektOp: v.verstrektOp,
+      verstrektAan: v.verstrektAan,
+      reactie: alleenDeReactie(await opslag.laatsteReactie(verslag, v.versie)),
       correctieverzoeken: verzoeken
         .filter((c) => c.versie === v.versie)
         .map((c) => ({

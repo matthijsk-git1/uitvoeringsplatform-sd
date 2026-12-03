@@ -37,6 +37,14 @@ export interface Verstrekt extends Versie {
   readonly verslag: string;
 }
 
+/** Vaste velden van het antwoord (ADR-0024 P6, aanvulling 2026-12-03); een test bewaakt ze. */
+export const VERSTREKT_VELDEN = [
+  'verslag',
+  'versie',
+  'verstrektOp',
+  'verstrektAan',
+] as const satisfies readonly (keyof Verstrekt)[];
+
 type Uitkomst = { readonly verstrekt: Verstrekt } | { readonly weigering: Error };
 
 export class VerslagVerstrekken {
@@ -96,7 +104,14 @@ export class VerslagVerstrekken {
           const versie: Versie = { versie: 1, verstrektOp: tijdstip, verstrektAan: cliënt };
           await opslag.voegVersieToe(verslag, versie, medewerker.id, concept.onderwerpen);
           await opslag.schrijfAudit(regel('verstrekken', 'verslag', verslag));
-          return { verstrekt: { verslag, ...versie } };
+          return {
+            verstrekt: {
+              verslag,
+              versie: versie.versie,
+              verstrektOp: versie.verstrektOp,
+              verstrektAan: versie.verstrektAan,
+            },
+          };
         }),
       bezet,
     );

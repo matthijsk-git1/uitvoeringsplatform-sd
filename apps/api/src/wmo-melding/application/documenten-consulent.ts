@@ -62,6 +62,19 @@ export interface Documentinhoud {
 
 type Uitkomst<T> = { readonly gelukt: T } | { readonly weigering: Error };
 
+/** Vaste velden van een document voor de consulent (ADR-0024 P6, aanvulling 2026-12-03); een test bewaakt ze. */
+export const DOCUMENT_VELDEN = [
+  'id',
+  'melding',
+  'soort',
+  'herkomst',
+  'onderwerp',
+  'mediatype',
+  'grootte',
+  'toegevoegdOp',
+  'zichtbaarVoorDeInwoner',
+] as const satisfies readonly (keyof DocumentVoorDeConsulent)[];
+
 const voorDeConsulent = (d: OpgeslagenDocument): DocumentVoorDeConsulent => ({
   id: d.id,
   melding: d.melding,

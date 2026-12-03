@@ -1,8 +1,7 @@
 # Plan: test-BSN's en testgegevens uit de proefomgeving BRP-V
 
 - Datum: 2026-12-01
-- **Status: besloten** (Matthijs, 2026-12-02; zie de aanvullingen onderaan). Stap B1 tot en met B4 zijn gebouwd; stap
-  B5 (de elfproef in de database) nog niet.
+- **Status: besloten** (Matthijs, 2026-12-02; zie de aanvullingen onderaan). Stap B1 tot en met B5 zijn gebouwd.
 - Aanleiding: [Q] V11 (`docs/context/wmo-melding/regels.md`, R-006) en het voorstel van Matthijs van 2026-12-01: de
   test-BSN's en testgegevens uit de officiële proefomgeving BRP-V halen.
 - Onderzochte commit: `8283032` (`main`), met de bronnen B-030 tot en met B-032 uit #306.
@@ -328,9 +327,10 @@ De vervangingen in `docs/context/wmo-melding/golden-cases/` (alleen Matthijs kan
   het e-mailadres `sam.jansen@example.org`, dat het script niet ving (kleine letter); dat werd
   `kees.dehoop@example.org`, zoals in de tests van GC-051.
 
-### Stap B5: de elfproef als check in de database [P]
+### Stap B5: de elfproef als check in de database
 
-- [P] Een migratie zet een functie in de database die de elfproef uitrekent, en een check op `persoon.bsn` die haar
+- [F] Gebouwd (2026-12-03): migratie `0022-bsn-elfproef`, getoetst in `migratie-0022.integratie.test.ts`.
+- [F] Een migratie zet een functie in de database die de elfproef uitrekent, en een check op `persoon.bsn` die haar
   gebruikt, naast de check op negen cijfers. Dezelfde formule als `haaltElfproef` (B-034); een test houdt de twee
   gelijk met dezelfde voorbeelden.
 - [F] Besluit: de migratie weigert op een database met rijen die de elfproef niet halen, met een melding die zegt
@@ -341,3 +341,18 @@ De vervangingen in `docs/context/wmo-melding/golden-cases/` (alleen Matthijs kan
   die blijft staan, is na enkele tientallen runs op. Dan `pnpm infra:down`; de melding zegt dat.
 - [F] De migratie raakt `apps/api/src/database/migraties/`: de job `cluster` draait dan op de pull request, met de
   hersteloefening.
+
+### Stap B5, gebouwd (2026-12-03)
+
+- [F] De functie heet `bsn_haalt_elfproef`; de check `persoon_bsn_elfproef` staat naast `persoon_bsn_negen_cijfers`.
+  Een persoon zonder BSN blijft mogelijk. De functie gebruikt alleen wat in pg_catalog staat, omdat een herstel de
+  back-up met een lege search_path terugzet, en haar body staat als tekst, zodat ze na een back-up en herstel
+  letterlijk gelijk is.
+- [F] `migratie-0022.integratie.test.ts` vergelijkt de functie met `haaltElfproef` op de vaste nummers uit de tests,
+  de randen en ruim 2000 willekeurige nummers, en toetst de weigering: de melding noemt het aantal rijen en
+  `pnpm infra:down`, niet de nummers, en na de weigering is er niets veranderd. Up mag twee keer (LES-0014).
+- [F] `gemeente-scheiding.integratie.test.ts` kiest uit `vrijeTestnummers()` (`bsn.testhulp.ts`) een nummer dat in
+  geen van beide gemeenten bij een persoon staat; zijn er geen meer, dan zegt de fout `pnpm infra:down`. De test
+  toetst ook dat de database een nummer zonder elfproef weigert.
+- [F] Een lokale database met personen van vóór stap B3 moet weg: `pnpm infra:down`. Dat staat in CLAUDE.md, naast
+  migratie 0017.

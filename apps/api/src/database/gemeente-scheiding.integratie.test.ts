@@ -1,11 +1,11 @@
-import { randomUUID } from 'node:crypto';
+import { randomInt, randomUUID } from 'node:crypto';
 import { sql } from 'kysely';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { Audittrail } from '../audit/audittrail.js';
 import { leesBeheerConfiguratie, leesConfiguratie } from '../gemeente/configuratie.js';
 import { type GemeenteId, parseGemeente } from '../gemeente/gemeente.js';
 import { GemeenteDatabases } from '../gemeente/gemeente-databases.js';
-import { synthetischNummer } from '../testhulp/bsn.testhulp.js';
+import { TESTNUMMER_ZONDER_ELFPROEF, vrijeTestnummers } from '../testhulp/bsn.testhulp.js';
 import { MeldingOpslag } from '../wmo-melding/adapters/database/melding-opslag.js';
 import { STANDAARDTEAM } from './migraties/0004-team.js';
 import { migreerAlleGemeenten } from './migreer.js';
@@ -131,6 +131,31 @@ describe('personen en betrokkenheden (ADR-0024, afgedwongen door de database)', 
     return id;
   }
 
+  // Sinds migratie 0022 haalt elk BSN in `persoon` de elfproef. Deze tests schrijven rechtstreeks in een database die
+  // blijft staan, met een unieke sleutel op het BSN: ze nemen een gereserveerd testnummer dat nog in geen van beide
+  // gemeenten bij een persoon staat (bsn.testhulp.ts). Een test gebruikt hoogstens vijf nummers per run.
+  const genomen = new Set<string>();
+  async function vrijTestnummer(): Promise<string> {
+    const reeks = vrijeTestnummers();
+    const bezet = new Set(genomen);
+    for (const gemeente of [vlietdorp, heuvelstad]) {
+      const rijen = await databases
+        .voor(gemeente)
+        .selectFrom('persoon')
+        .select('bsn')
+        .where('bsn', 'in', reeks)
+        .execute();
+      for (const { bsn } of rijen) if (bsn !== null) bezet.add(bsn);
+    }
+    const vrij = reeks.filter((bsn) => !bezet.has(bsn));
+    const bsn = vrij[randomInt(vrij.length)];
+    if (bsn === undefined) {
+      throw new Error('De vrije testnummers zijn op in deze database. Gooi de lokale database weg: pnpm infra:down');
+    }
+    genomen.add(bsn);
+    return bsn;
+  }
+
   async function melding(gemeente: GemeenteId): Promise<string> {
     const id = `M-test-${randomUUID()}`;
     await new MeldingOpslag(databases).opslaan(gemeente, {
@@ -143,14 +168,14 @@ describe('personen en betrokkenheden (ADR-0024, afgedwongen door de database)', 
   }
 
   it('één persoon per BSN in een gemeente (P4)', async () => {
-    const bsn = synthetischNummer();
+    const bsn = await vrijTestnummer();
     await persoon(vlietdorp, bsn);
 
     await expect(persoon(vlietdorp, bsn)).rejects.toThrow(/persoon_bsn_key/);
   });
 
   it('hetzelfde BSN in een andere gemeente is een andere persoon, en daar niet te zien (RG1)', async () => {
-    const bsn = synthetischNummer();
+    const bsn = await vrijTestnummer();
     const inVlietdorp = await persoon(vlietdorp, bsn);
     const inHeuvelstad = await persoon(heuvelstad, bsn);
 
@@ -164,15 +189,17 @@ describe('personen en betrokkenheden (ADR-0024, afgedwongen door de database)', 
     expect(gezien).toEqual([]);
   });
 
-  it('een BSN zonder herkomst, of geen negen cijfers, wordt geweigerd (P2)', async () => {
+  it('een BSN zonder herkomst, geen negen cijfers of zonder elfproef wordt geweigerd (P2)', async () => {
     const gegevens = await herkomst(vlietdorp, 'brp');
     const zonderHerkomst = databases
       .voor(vlietdorp)
       .insertInto('persoon')
-      .values({ bsn: synthetischNummer(), bsn_herkomst: null, gegevens_herkomst: gegevens })
+      .values({ bsn: await vrijTestnummer(), bsn_herkomst: null, gegevens_herkomst: gegevens })
       .execute();
     await expect(zonderHerkomst).rejects.toThrow(/persoon_bsn_met_herkomst/);
     await expect(persoon(vlietdorp, '12345678')).rejects.toThrow(/persoon_bsn_negen_cijfers/);
+    // Migratie 0022: negen cijfers die de elfproef niet halen, zijn geen BSN (R-006, B-034).
+    await expect(persoon(vlietdorp, TESTNUMMER_ZONDER_ELFPROEF)).rejects.toThrow(/persoon_bsn_elfproef/);
   });
 
   it('precies één cliënt per melding; een melder namens ernaast kan (P3)', async () => {
@@ -185,10 +212,10 @@ describe('personen en betrokkenheden (ADR-0024, afgedwongen door de database)', 
         .values({ melding: id, persoon: persoonId, rol, koppelgrond: 'gelijk BSN', koppelherkomst })
         .execute();
 
-    await betrokkenheid(await persoon(vlietdorp, synthetischNummer()), 'cliënt');
-    await betrokkenheid(await persoon(vlietdorp, synthetischNummer()), 'melder namens');
+    await betrokkenheid(await persoon(vlietdorp, await vrijTestnummer()), 'cliënt');
+    await betrokkenheid(await persoon(vlietdorp, await vrijTestnummer()), 'melder namens');
 
-    await expect(betrokkenheid(await persoon(vlietdorp, synthetischNummer()), 'cliënt')).rejects.toThrow(
+    await expect(betrokkenheid(await persoon(vlietdorp, await vrijTestnummer()), 'cliënt')).rejects.toThrow(
       /betrokkenheid_een_client/,
     );
     await expect(betrokkenheid(await persoon(vlietdorp, null), 'mantelzorger')).rejects.toThrow(

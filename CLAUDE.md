@@ -348,17 +348,15 @@ zijn, gaan er elk kwartaal weer uit.)
   `.claude/rules/testen.md`).
 - Een langlopend proces luistert op `error` van elke pool, socket of transport: een verbinding die wegvalt is
   normaal, en zonder luisteraar stopt het hele proces (LES-0012; geborgd in de unittest van `maakPool`).
-- Een back-up bevat ook het schema; het herstel zet hem terug en migreert daarna (LES-0014; geborgd in
-  `scripts/ci/test-herstel-schema.sh`). Een migratie moet daarom ook slagen op een database die net uit een
-  back-up is teruggezet, en neemt geen eigen transactie.
+- Een back-up bevat ook het schema; het herstel zet hem terug en migreert daarna. Een migratie moet daarom ook slagen
+  op een database die net uit een back-up is teruggezet, neemt geen eigen transactie, en slaagt ook op een schema dat
+  al nieuw is. Een herstel dat auditregels van na de back-up bewaart, faalt als een latere migratie `audit` veranderde
+  (een check, een kolom); toets zo'n migratie met een herstel uit een back-up van daarvóór (LES-0014; geborgd in
+  `scripts/ci/test-herstel-schema.sh`, ook voor een back-up van vóór 0006).
 - Een image dat ook in `infra/k8s/` staat, hoog je in compose en k8s tegelijk op, met precies dezelfde
   tag plus digest. Dependabot werkt beide in één PR bij (groep `images-van-anderen`, ADR-0009); een PR die alleen
   compose raakt, blijft rood (LES-0013; geborgd in `scripts/ci/controleer-k8s-images.mjs` en
   `controleer-dependabot-images.mjs`).
-- Een back-up bevat ook het schema: een herstel dat auditregels van na de back-up bewaart, faalt als een latere
-  migratie `audit` veranderde (een check, een kolom). Toets elke migratie op `audit` met een herstel uit een
-  back-up van daarvóór, en laat up ook slagen op een schema dat al nieuw is (LES-0014; nog niet in een test: de
-  hersteloefening maakt haar back-up met het schema van nu).
 - Playwright zet de back/forward-cache (bfcache) van Chromium standaard uit, en de headless shell kent hem niet.
   Een toets van wat Terug na uitloggen laat zien, start de volledige Chromium zonder
   `--disable-back-forward-cache`. Een scherm met persoonsgegevens krijgt `no-store`, niet `no-cache` (#212,

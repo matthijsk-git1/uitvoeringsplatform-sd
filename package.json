@@ -4,7 +4,7 @@
   "packageManager": "pnpm@12.11.2",
   "description": "PoC uitvoeringsplatform sociaal domein. Alleen synthetische data en openbare bronnen.",
   "engines": {
-    "node": ">=22"
+    "node": ">=22.18"
   },
   "scripts": {
     "infra:up": "docker compose -f infra/compose/docker-compose.yml --env-file .env up -d --wait",

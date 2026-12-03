@@ -94,6 +94,21 @@ export class ContactmomentVastleggen {
     private readonly nieuwId: () => string,
   ) {}
 
+  /**
+   * De vorm van de invoer klopt niet (400 aan de grens), maar er stond een geldig BSN in (#261; ADR-0032, aanvulling
+   * 2026-12-03): één auditregel `contactmoment vastleggen geweigerd`, zoals bij elke weigering met een BSN. Het BSN
+   * komt niet in de regel; de regel noemt een ID dat geen contactmoment werd. Een nummer dat de elfproef niet haalt,
+   * is geen BSN (R-006) en komt hier niet (besluit van Matthijs, 2026-12-03).
+   */
+  async weigerVormMetBsn(medewerker: Medewerker): Promise<void> {
+    const doel: Doel = 'contact vastleggen';
+    if (!toetsDoel(medewerker.rollen, doel).toegestaan) throw new GeenConsulent();
+    const id = this.nieuwId();
+    await this.transacties.binnen(medewerker.gemeente, async (opslag) => {
+      await opslag.schrijfAudit(regelVoor(medewerker, doel)('contactmoment vastleggen geweigerd', 'contactmoment', id));
+    });
+  }
+
   async vastleggen(
     medewerker: Medewerker,
     invoer: Contactmomentinvoer & { readonly bsn?: Bsn | undefined },

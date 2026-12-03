@@ -123,3 +123,15 @@ vraagt een eigen besluit. Zoeken per persoon (een [Q] in B1.5) zou het orakel gr
 - [Q] Of `security.md` naar deze uitzondering moet verwijzen; dat beslist de eigenaar.
 - Omkeerbaarheid: hoog. Optie B of C later is een wijziging in de use case en de tests; de audit blijft
   zoals hij is (append-only). Optie B vraagt wel eerst een besluit over GC-034. [P]
+
+## Aanvulling (2026-12-03): de weigering met een BSN bij een vormfout (#261)
+
+- [F] Tot nu toe gold "elke weigering met een BSN schrijft een auditregel" alleen in de use case. Weigerde de
+  Zod-controle in de controller de body (400), bijvoorbeeld een geldig BSN met een te lang kanaal of een veld dat
+  niet bestaat, dan kwam er geen regel. Vanuit het scherm niet te bereiken, met een directe aanroep van de API wel.
+- [F] Nu schrijft de controller bij die 400 eerst één auditregel `contactmoment vastleggen geweigerd` via de use
+  case (`weigerVormMetBsn`), met doel `contact vastleggen` en een ID dat geen contactmoment werd; het BSN staat niet
+  in de regel en niet in het antwoord. Getest in `contactmoment.test.ts` en `contactmoment.integratie.test.ts`.
+- [F] Besluit van de eigenaar (Matthijs, 2026-12-03): dat geldt alleen voor een geldig BSN (negen cijfers die de
+  elfproef halen). Een nummer dat de elfproef niet haalt, is geen BSN (R-006); die 400 blijft zonder auditregel,
+  zodat een tikfout geen regel in de audit geeft.

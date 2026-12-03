@@ -85,7 +85,8 @@ describe('contactmomenten (R-019, GC-033 t/m GC-035)', () => {
   });
 
   it('negen cijfers die de elfproef niet halen: 400, niets vastgelegd en het nummer niet in het antwoord', async () => {
-    // De vorm, niet de persoon: de use case wordt niet bereikt, dus ook geen auditregel van een weigering.
+    // Negen cijfers zonder elfproef zijn geen BSN (R-006): geen auditregel van een weigering (besluit van Matthijs,
+    // 2026-12-03, bij #261).
     const fatima = sub('fatima');
     const telling = async () => ({
       contactmomenten: (
@@ -106,6 +107,62 @@ describe('contactmomenten (R-019, GC-033 t/m GC-035)', () => {
     expect(antwoord.status).toBe(400);
     expect(await antwoord.text()).not.toContain(TESTNUMMER_ZONDER_ELFPROEF);
     expect(await telling()).toEqual(voor);
+  });
+
+  it('een vormfout met een geldig BSN: 400, één auditregel van de weigering zonder het BSN, niets vastgelegd (#261)', async () => {
+    // ADR-0032: elke weigering met een BSN schrijft een auditregel, ook als de vorm van de rest niet klopt. Zonder
+    // BSN schrijft een vormfout geen regel. De test kijkt alleen naar wat deze run toevoegt (LES-0011).
+    const fatima = sub('fatima');
+    const vanFatima = async () => ({
+      contactmomenten: (
+        await databases
+          .voor(vlietdorp)
+          .selectFrom('contactmoment')
+          .select('id')
+          .where('vastgelegd_door', '=', fatima)
+          .execute()
+      ).map((k) => k.id),
+      audit: await databases
+        .voor(vlietdorp)
+        .selectFrom('audit')
+        .select(['id', 'actortype', 'handeling', 'objecttype', 'object_id', 'doel'])
+        .where('actor', '=', fatima)
+        .orderBy('id')
+        .execute(),
+    });
+    const nieuweRegels = (voor: Awaited<ReturnType<typeof vanFatima>>, na: Awaited<ReturnType<typeof vanFatima>>) =>
+      na.audit.filter((r) => !voor.audit.some((v) => v.id === r.id));
+
+    for (const body of [
+      contact({ bsn: BSN_KEES, kanaal: 'x'.repeat(41) }),
+      contact({ bsn: BSN_KEES, toelichting: 'een veld dat niet bestaat' }),
+    ]) {
+      const voor = await vanFatima();
+
+      const antwoord = await vraag('POST', '/contactmomenten', 'fatima', body);
+
+      expect(antwoord.status).toBe(400);
+      expect(await antwoord.text()).not.toContain(BSN_KEES);
+      const na = await vanFatima();
+      expect(na.contactmomenten).toEqual(voor.contactmomenten);
+      const nieuw = nieuweRegels(voor, na);
+      expect(
+        nieuw.map(({ actortype, handeling, objecttype, doel }) => ({ actortype, handeling, objecttype, doel })),
+      ).toEqual([
+        {
+          actortype: 'medewerker',
+          handeling: 'contactmoment vastleggen geweigerd',
+          objecttype: 'contactmoment',
+          doel: 'contact vastleggen',
+        },
+      ]);
+      expect(nieuw.map((r) => r.object_id)).not.toContain(BSN_KEES);
+      expect(na.contactmomenten).not.toContain(nieuw[0]?.object_id);
+    }
+
+    const voor = await vanFatima();
+    expect((await vraag('POST', '/contactmomenten', 'fatima', contact({ kanaal: 'x'.repeat(41) }))).status).toBe(400);
+    expect(nieuweRegels(voor, await vanFatima())).toEqual([]);
   });
 
   it('eigen gemeente: fatima legt vast met een BSN dat Vlietdorp niet kent: 422 en één auditregel in Vlietdorp, zonder het BSN', async () => {

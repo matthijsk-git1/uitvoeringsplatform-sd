@@ -234,6 +234,28 @@ describe('het contactmoment: randgevallen (R-019)', () => {
     expect(anders.pogingen()).toBe(1);
   });
 
+  it('een vormfout met een geldig BSN (#261): één auditregel van de weigering, zonder het BSN; niets vastgelegd', async () => {
+    const { opslag, vastleggen } = opzet();
+
+    await vastleggen.weigerVormMetBsn(C15);
+
+    expect(opslag.contactmomenten).toEqual([]);
+    expect(opslag.audit.map((a) => a.regel)).toEqual([
+      {
+        actor: 'C-15',
+        actortype: 'medewerker',
+        handeling: 'contactmoment vastleggen geweigerd',
+        objecttype: 'contactmoment',
+        objectId: 'K-1',
+        doel: 'contact vastleggen',
+      },
+    ]);
+    expect(opslag.audit.map((a) => a.gemeente)).toEqual([vlietdorp]);
+    const teamleider = { id: 'TL-1', gemeente: vlietdorp, rollen: ['teamleider'] };
+    await expect(vastleggen.weigerVormMetBsn(teamleider)).rejects.toThrow('Geen consulent');
+    expect(opslag.audit).toHaveLength(1);
+  });
+
   it('zonder de rol consulent geen contactmoment', async () => {
     const { vastleggen } = opzet();
     const teamleider = { id: 'TL-1', gemeente: vlietdorp, rollen: ['teamleider'] };

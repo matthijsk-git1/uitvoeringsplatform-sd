@@ -18,6 +18,8 @@ specificaties via de browser, maar de demo is niet doorgelopen (zie "Wat niet na
 lopen er 43 ook via de browser; aan het begin van de ronde liepen er 20 via de browser. Open zijn de specificaties voor documenten en
 contactmoment (D2 en C2), die wachten op de goedkeuring van Matthijs. Bijgewerkt 2026-11-14 (avond): goedgekeurd; ze
 wachten nu op het verplaatsen (zie "Besluiten Matthijs").
+Bijgewerkt 2026-12-03 (#296 punt 4, #297 punt 2): verplaatst op 2026-11-23 (#291); D2 gebouwd in #292 en C2
+in #303, alle scenario's van documenten en contactmoment staan in `UITGEVOERD`.
 
 ## Per spoor
 
@@ -103,6 +105,8 @@ de use cases op 2026-11-14 (`apps/werkplek/src/Doelbalk.tsx`). Niets toetst dat 
 - **D2 en C2:** de handelingen in de DSL, de drivers en de stappen voor documenten en contactmoment. Ze wachten op
   de goedkeuring van de concept-specificaties (hieronder). Bijgewerkt 2026-11-14 (avond): goedgekeurd; ze wachten op
   het verplaatsen naar `tests/specificaties/`.
+  Bijgewerkt 2026-12-03 (#296 punt 4, #297 punt 2): verplaatst op 2026-11-23 (#291); D2 gebouwd in #292 en C2
+  in #303, alle scenario's van documenten en contactmoment staan in `UITGEVOERD`.
 - **Een vol verslag door de browser achter het echte nginx** (stap 2): [F] niet getoetst; [A] het past (941.664 bytes
   is minder dan de 1 MB van nginx). Zo staat het ook bij D2 in het dreigingsmodel `verslag.md` (kandidaat-issue 5).
 - **De kopregels** van `verslag-en-correctie.feature` en `herverdelen.feature` zeggen nog "Eerst alleen via de API"
@@ -155,6 +159,8 @@ Bijgewerkt 2026-11-14 (avond). Wat hierboven besloten is, staat niet meer in dez
 
 1. **De twee goedgekeurde concept-specificaties verplaatsen** naar `tests/specificaties/`:
    `docs/ontwerp/concept-specificaties/documenten.feature` en `contactmoment.feature`. Daarna D2 en C2.
+   Bijgewerkt 2026-12-03 (#296 punt 4, #297 punt 2): verplaatst op 2026-11-23 (#291); D2 gebouwd in #292 en C2
+   in #303, alle scenario's van documenten en contactmoment staan in `UITGEVOERD`.
 2. **De kopregels** van `verslag-en-correctie.feature` en `herverdelen.feature` (regel 5 en 6). Een voorstel staat in
    de beschrijving van #251.
 3. **De open [Q]'s:** V11 (onder "Wat open is") en de [Q]'s onder "Nieuwe [Q]'s".

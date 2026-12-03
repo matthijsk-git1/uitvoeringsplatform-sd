@@ -231,7 +231,11 @@ wachtende verzoeken wacht de hele gemeente, ook wie alleen wil lezen.
   - De kennisgever: een ronde die op een lock stuit, faalt en de volgende ronde probeert het opnieuw
     (`kennisgever` logt "ronde mislukt"). [F]
   - Het contactmoment vertaalt `55P03` nog niet; daar blijft het een 500. [F] Werkplek en portaal tonen nog geen
-    eigen tekst bij een 503. [F]
+    eigen tekst bij een 503. [F] Bijgewerkt 2026-12-03 (#290 punt 2): de werkplek toont "even bezet" bij
+    herverdelen, overdragen, documenten, het concept van het verslag opslaan, verstrekken en een correctie
+    afhandelen (de uitkomst `bezet` in de bff-modules van de werkplek), en ook bij het contactmoment, al geeft de
+    API daar nog 500. Het portaal toont nog geen eigen tekst bij een 503, ook niet bij reageren, een correctie
+    vragen en het persoonlijk plan, waar de API wel 503 kan geven. [F]
 - **Bewust niet.** `statement_timeout`: dat breekt ook een trage, maar geldige query af; voor de PoC niet
   nodig. Een `lock_timeout` per transactie (`set local`): dat moet elke use case zelf doen en wordt vergeten.
 - **Toetsen (eerst rood).**

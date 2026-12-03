@@ -42,9 +42,6 @@ gegevens van echte mensen.
 De verdeelregel op het standaardteam in Vlietdorp is op wijk. Een melding uit het portaal heeft geen wijk, dus
 komt ze bij het team te liggen, aan niemand toegewezen (R-009, C-R01). Dat is het begin van het verhaal.
 
-[F] De samenvatting die `lokaal.sh` aan het eind toont, zegt bij `tara` nog "in de werkplek nog geen scherm
-(week 3)". Dat klopt niet meer: de teamwerkvoorraad bestaat. Een kandidaat-issue in de stand.
-
 ## Het verhaal in Vlietdorp (twintig minuten)
 
 ### 1. Kees meldt zich (portaal, browser B)

@@ -113,7 +113,12 @@ pnpm cluster:oefen-herstel vlietdorp      # merkteken, back-up, verlies, kapotte
   auditregels van na de back-up blijven staan, en het herstel krijgt zelf een regel. Wijkt een
   auditregel af van de back-up, dan staat de versie uit de back-up er weer en meldt het script
   hoeveel regels dat zijn (ADR-0021).
-- Een kapotte back-up, of een uit een ouder schema, faalt zonder iets te veranderen.
+- Een kapotte back-up, of een back-up met `COPY` (van vóór `--inserts`), faalt zonder iets te veranderen. Een
+  back-up uit een ouder schema zet het herstel terug, en daarna draait het de migraties die de back-up nog niet
+  had (ADR-0021, aanvulling 2026-11-14; LES-0014).
+- Het herstel zelf draait herstel-cli in een kortlevende pod (`kubectl run --rm`) met het image van de API op
+  digest, als beheerrol, met de securityContext en de secrets van de Job `migratie` (zonder de beheersleutel van de
+  objectopslag).
 - De rollen en de database zelf staan niet in de back-up (init-script), de grants wel.
 - Een back-up is alleen voor de eigenaar: het bestand 600, de map 700. Een map die niet van jou is of
   ruimer dan 700, weigert `back-up.sh` vóór er iets geschreven is. Nog niet versleuteld (dreigingsmodel
@@ -186,6 +191,7 @@ echo "127.0.0.1 keycloak.localhost" | sudo tee -a /etc/hosts
 - Keycloak draait in dev-modus met opslag in de pod: na een herstart zijn de realms opnieuw
   geïmporteerd en moeten de secrets van de clients `werkplek` en `portaal` en de wachtwoorden opnieuw gezet
   worden (`pnpm cluster:af` en `pnpm cluster:op`). [A]
-- De images van postgres, Keycloak, de objectopslag en Mailpit zijn gelijk aan die in compose; Dependabot werkt ze daar
-  bij en `scripts/ci/controleer-k8s-images.mjs` bewaakt dat ze gelijk blijven. Het node-image
+- De images van postgres, Keycloak, de objectopslag en Mailpit zijn gelijk aan die in compose; Dependabot werkt beide plekken
+  in één PR bij (groep `images-van-anderen`, LES-0013) en `scripts/ci/controleer-k8s-images.mjs` bewaakt dat ze gelijk
+  blijven. Het node-image
   in `infra/kind/cluster.yaml` kent Dependabot niet; ophogen samen met kind.

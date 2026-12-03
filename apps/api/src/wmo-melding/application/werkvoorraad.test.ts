@@ -4,7 +4,7 @@ import { type GemeenteId, parseGemeente } from '../../gemeente/gemeente.js';
 import { kalenderdatum } from '../domain/kalenderdatum.js';
 import { MeldingInzien, MeldingNietGevonden } from './melding-inzien.js';
 import type { MeldingGegevens } from './poorten.js';
-import { WerkvoorraadBekijken } from './werkvoorraad-bekijken.js';
+import { GeenConsulent, WerkvoorraadBekijken } from './werkvoorraad-bekijken.js';
 
 const vlietdorp = parseGemeente('vlietdorp', ['vlietdorp']);
 const fatima = { id: 'u-fatima', gemeente: vlietdorp, rollen: ['consulent'] };
@@ -116,6 +116,16 @@ describe('werkvoorraad bekijken', () => {
     expect([m3?.einddatum, m3?.termijnstatus]).toEqual(['2026-11-23', 'let op']);
     expect([m6?.einddatum, m6?.termijnstatus]).toEqual(['2026-11-23', 'let op']);
     expect(lijst.map((m) => m.id)).toEqual(['M-3', 'M-6', 'M-1']);
+  });
+
+  it('zonder rol consulent, ook met toegewezen meldingen: GeenConsulent, zonder auditregel (B1, zoals T6)', async () => {
+    const { werkvoorraad, audit } = opzet();
+
+    await expect(werkvoorraad.voor(tara, kalenderdatum('2026-11-16'))).rejects.toBeInstanceOf(GeenConsulent);
+    await expect(werkvoorraad.voor({ ...fatima, rollen: [] }, kalenderdatum('2026-11-16'))).rejects.toBeInstanceOf(
+      GeenConsulent,
+    );
+    expect(audit).toEqual([]);
   });
 
   it('gebruikt de klok als er geen peildatum is meegegeven', async () => {

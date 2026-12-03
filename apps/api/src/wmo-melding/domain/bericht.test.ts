@@ -3,9 +3,9 @@ import { toetsVoorkeur } from './bericht.js';
 
 describe('R-021 de voorkeur voor een kennisgeving (B-007 art. 2:10 lid 1)', () => {
   it('een kennisgeving willen kan alleen met een geldig adres', () => {
-    expect(toetsVoorkeur({ adres: ' sam.jansen@example.org ', wilKennisgeving: true })).toEqual({
+    expect(toetsVoorkeur({ adres: ' kees.dehoop@example.org ', wilKennisgeving: true })).toEqual({
       geldig: true,
-      voorkeur: { adres: 'sam.jansen@example.org', wilKennisgeving: true },
+      voorkeur: { adres: 'kees.dehoop@example.org', wilKennisgeving: true },
     });
     expect(toetsVoorkeur({ wilKennisgeving: true })).toEqual({
       geldig: false,

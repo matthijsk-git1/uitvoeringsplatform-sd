@@ -142,7 +142,7 @@ const gegevens = {
   inzien: async (inwoner: Inwoner) => {
     gevraagd.push(inwoner);
     if (inwoner.bsn === ONBEKEND_BSN) throw new GeenGegevensInDeBrp();
-    return { voornamen: 'Sam', achternaam: 'Jansen', herkomst: 'brp' };
+    return { voornamen: 'Kees', achternaam: 'de Hoop', herkomst: 'brp' };
   },
 };
 
@@ -205,7 +205,7 @@ beforeEach(() => {
 });
 
 const inwonerToken = (realm = 'vlietdorp', bsn = EIGEN_BSN) =>
-  maakToken(sleutels, { realm, rollen: ['inwoner'], sub: 'u-sam', bsn });
+  maakToken(sleutels, { realm, rollen: ['inwoner'], sub: 'u-kees', bsn });
 const post = async (body: string, token?: string) =>
   fetch(`${basis}/portaal/meldingen`, {
     method: 'POST',
@@ -249,7 +249,7 @@ describe('routes van het portaal (ADR-0025)', () => {
     expect(antwoord.status).toBe(201);
     expect(await antwoord.json()).toEqual({ id: 'M-1', domein: 'wmo', status: 'nieuw', meldingsdatum: '2026-10-20' });
     expect(ingediend.map((i) => [i.inwoner.gemeente, i.inwoner.bsn, i.inwoner.id])).toEqual([
-      ['vlietdorp', EIGEN_BSN, 'u-sam'],
+      ['vlietdorp', EIGEN_BSN, 'u-kees'],
     ]);
   });
 
@@ -354,7 +354,8 @@ describe('routes van het portaal (ADR-0025)', () => {
     expect((await get('/portaal/berichten', token)).status).toBe(403);
     expect((await get('/portaal/kennisgeving', token)).status).toBe(403);
     expect(
-      (await zetKennisgeving(JSON.stringify({ adres: 'sam.jansen@example.org', wilKennisgeving: true }), token)).status,
+      (await zetKennisgeving(JSON.stringify({ adres: 'kees.dehoop@example.org', wilKennisgeving: true }), token))
+        .status,
     ).toBe(403);
     expect((await get('/portaal/berichten/B-M-1', token)).status).toBe(403);
     expect((await get('/portaal/meldingen', token)).status).toBe(403);
@@ -441,14 +442,14 @@ describe('routes van het portaal (ADR-0025)', () => {
     expect((await get('/portaal/berichten/B-M-9', token)).status).toBe(404);
     expect((await get('/portaal/berichten/B_1%27', token)).status).toBe(400);
     expect((await get('/portaal/kennisgeving', token)).status).toBe(200);
-    expect((await zet(JSON.stringify({ adres: 'sam.jansen@example.org', wilKennisgeving: true }), token)).status).toBe(
+    expect((await zet(JSON.stringify({ adres: 'kees.dehoop@example.org', wilKennisgeving: true }), token)).status).toBe(
       200,
     );
     expect((await zet(JSON.stringify({ wilKennisgeving: true }), token)).status).toBe(422);
     expect((await zet(JSON.stringify({ wilKennisgeving: 'ja' }), token)).status).toBe(400);
     expect((await zet(JSON.stringify({ wilKennisgeving: false }))).status).toBe(401);
     expect((await get('/portaal/berichten')).status).toBe(401);
-    expect(voorkeuren).toEqual([{ adres: 'sam.jansen@example.org', wilKennisgeving: true }]);
+    expect(voorkeuren).toEqual([{ adres: 'kees.dehoop@example.org', wilKennisgeving: true }]);
   });
 
   it('GET /portaal/meldingen/:id/verslag: 200 voor de cliënt, 404 anders, 400 bij een ongeldig ID (ADR-0028)', async () => {
@@ -495,7 +496,7 @@ describe('routes van het portaal (ADR-0025)', () => {
 
     expect(antwoord.status).toBe(200);
     expect(((await antwoord.json()) as { id: string }[]).map((m) => m.id)).toEqual(['M-1']);
-    expect(gevraagd.map((i) => [i.gemeente, i.bsn, i.id])).toEqual([['heuvelstad', EIGEN_BSN, 'u-sam']]);
+    expect(gevraagd.map((i) => [i.gemeente, i.bsn, i.id])).toEqual([['heuvelstad', EIGEN_BSN, 'u-kees']]);
   });
 
   it('GET /portaal/mijn-gegevens: 200 met de gegevens, zonder het BSN in het antwoord of de log', async () => {
@@ -503,7 +504,7 @@ describe('routes van het portaal (ADR-0025)', () => {
 
     expect(antwoord.status).toBe(200);
     const tekst = await antwoord.text();
-    expect(JSON.parse(tekst)).toMatchObject({ voornamen: 'Sam', herkomst: 'brp' });
+    expect(JSON.parse(tekst)).toMatchObject({ voornamen: 'Kees', herkomst: 'brp' });
     expect(tekst + log.join('\n')).not.toContain(EIGEN_BSN);
     expect(gevraagd.map((i) => i.gemeente)).toEqual(['vlietdorp']);
   });

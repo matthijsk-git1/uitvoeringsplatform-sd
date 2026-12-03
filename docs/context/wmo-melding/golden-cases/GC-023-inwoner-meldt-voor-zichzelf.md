@@ -3,7 +3,7 @@
 - Regel: R-007 (voorlopig)
 - Bron: eigen productregel [P]; ADR-0024 P1, P2 en P3; GC-011 (meldingsdatum is ontvangstdatum); Q3 optie B. B-001 art. 2.3.2 lid 1 is de te toetsen grondslag voor het nieuwe doel `melden`.
 - Peildatum: 2026-10-20
-- Gegeven: [A] Lege testdatabase met alleen de genoemde objecten. In Vlietdorp bestaat precies één persoon: P-1, Sam Jansen, met `BSN-A` (herkomst gesimuleerde DigiD-respons DIGID-1). Er zijn nog geen meldingen. Inwoner Sam logt in; het token heeft rol `inwoner` en verwijst via DIGID-1 naar P-1. De testklok staat op 2026-10-20. Sam dient INVOER-1 in: een melding voor zichzelf met een synthetische hulpvraag. Dit is de use case melding indienen (handeling `melding indienen`, doel `melden`).
+- Gegeven: [A] Lege testdatabase met alleen de genoemde objecten. In Vlietdorp bestaat precies één persoon: P-1, Kees de Hoop, met `BSN-A` (herkomst gesimuleerde DigiD-respons DIGID-1). Er zijn nog geen meldingen. Inwoner Kees logt in; het token heeft rol `inwoner` en verwijst via DIGID-1 naar P-1. De testklok staat op 2026-10-20. Kees dient INVOER-1 in: een melding voor zichzelf met een synthetische hulpvraag. Dit is de use case melding indienen (handeling `melding indienen`, doel `melden`).
 - Verwacht:
   - In Vlietdorp ontstaat melding M-1 in domein `wmo`, status `nieuw`, meldingsdatum 2026-10-20.
   - M-1 heeft precies één betrokkenheid: P-1 met rol `cliënt`. Er is geen betrokkenheid met rol `melder namens`.

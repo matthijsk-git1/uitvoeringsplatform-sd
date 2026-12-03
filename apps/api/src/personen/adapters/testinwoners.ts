@@ -96,6 +96,41 @@ export const TESTINWONERS = {
 } as const satisfies Readonly<Record<string, Testinwoner>>;
 
 /**
+ * Personen uit de testset die geen account hebben: ze loggen niet in, maar de gesimuleerde BRP kent ze. Twee personen
+ * met dezelfde voornaam, geslachtsnaam en geboortedatum, elk met een eigen BSN en een eigen adres. De golden cases
+ * GC-021 en GC-022 gebruiken dit paar (plan-testgegevens-brp-v.md, stap B4): zonder BSN lijkt de een op de ander, met
+ * een BSN zijn het twee personen (R-006).
+ */
+export const NAAMGENOTEN = {
+  paula: {
+    gemeente: 'vlietdorp',
+    persoonslijst: 'Lg01_475',
+    gemeentecode: '0518',
+    bsn: '999990500',
+    voornamen: 'Paula',
+    achternaam: 'Prins',
+    geboortedatum: '1962-05-28',
+    straat: 'Looijerstraat',
+    huisnummer: '13',
+    postcode: '2512CK',
+    woonplaats: "'s-Gravenhage",
+  },
+  naamgenoot: {
+    gemeente: 'vlietdorp',
+    persoonslijst: 'Lg01_763',
+    gemeentecode: '0518',
+    bsn: '999995406',
+    voornamen: 'Paula',
+    achternaam: 'Prins',
+    geboortedatum: '1962-05-28',
+    straat: 'Binckhorstlaan',
+    huisnummer: '7B',
+    postcode: '2516BA',
+    woonplaats: "'s-Gravenhage",
+  },
+} as const satisfies Readonly<Record<string, Testinwoner>>;
+
+/**
  * Een BSN dat geen gemeente kan kennen (keuze 7 van het plan): een gereserveerd testnummer uit de lijst van RvIG
  * (B-031), daar zonder aantekening van gebruik, dat nergens in de testset staat (B-030; in geen enkele kolom, geteld
  * op 2026-12-02). Het haalt de elfproef, dus de API toetst er de weigering van de gemeente mee, niet de vorm. Een

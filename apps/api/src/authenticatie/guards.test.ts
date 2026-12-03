@@ -126,14 +126,14 @@ describe('guards', () => {
     const token = await maakToken(sleutels, {
       realm: 'vlietdorp',
       rollen: ['inwoner'],
-      sub: 'u-sam',
+      sub: 'u-kees',
       bsn: TESTBSN_A,
     });
     const antwoord = await vraag('/ik', token);
 
     expect(antwoord.status).toBe(200);
     const tekst = await antwoord.text();
-    expect(JSON.parse(tekst)).toEqual({ id: 'u-sam', gemeente: 'vlietdorp', rollen: ['inwoner'] });
+    expect(JSON.parse(tekst)).toEqual({ id: 'u-kees', gemeente: 'vlietdorp', rollen: ['inwoner'] });
     expect(tekst).not.toContain(TESTBSN_A);
   });
 

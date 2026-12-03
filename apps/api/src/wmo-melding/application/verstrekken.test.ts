@@ -16,12 +16,12 @@ import { TESTBSN_A, TESTBSN_ANDERE_GEMEENTE, TESTBSN_B } from '../../testhulp/bs
 
 // Golden cases GC-054 t/m GC-056 en GC-063 t/m GC-066: verstrekken, de termijn en het verslag in het
 // portaal (R-013, R-014; besluiten-briefing-d.md; ADR-0028). Gemeente Vlietdorp; ID's synthetisch [A].
-// M-1 is van P-1 (Sam Jansen), meldingsdatum 2026-09-28, toegewezen aan C-15. [A] P-1 heeft ingestemd
+// M-1 is van P-1 (Kees de Hoop), meldingsdatum 2026-09-28, toegewezen aan C-15. [A] P-1 heeft ingestemd
 // met berichten via het portaal: zonder die instemming weigert verstrekken (punt 18, B-007 art. 2:8).
 const vlietdorp = parseGemeente('vlietdorp', ['vlietdorp']);
 const C15 = { id: 'C-15', gemeente: vlietdorp, rollen: ['consulent'] };
-const SAM = { id: 'u-sam', gemeente: vlietdorp, rollen: ['inwoner'], bsn: parseBsn(TESTBSN_A) };
-const NOOR = { id: 'u-noor', gemeente: vlietdorp, rollen: ['inwoner'], bsn: parseBsn(TESTBSN_B) };
+const KEES = { id: 'u-kees', gemeente: vlietdorp, rollen: ['inwoner'], bsn: parseBsn(TESTBSN_A) };
+const MARIEKE = { id: 'u-marieke', gemeente: vlietdorp, rollen: ['inwoner'], bsn: parseBsn(TESTBSN_B) };
 
 const vol = (letter: string): Onderwerp => ({
   letter: letter as Onderwerp['letter'],
@@ -61,7 +61,7 @@ function inzien(opslag: GeheugenVerslagopslag) {
   );
 }
 
-/** Het verslag in het portaal; P-1 is cliënt, P-2 (Noor) deed de melding namens P-1. */
+/** Het verslag in het portaal; P-1 is cliënt, P-2 (Marieke) deed de melding namens P-1. */
 function portaal(opslag: GeheugenVerslagopslag) {
   const audit: { gemeente: GemeenteId; regel: AuditRegel }[] = [];
   const personen: Record<string, string> = { [TESTBSN_A]: 'P-1', [TESTBSN_B]: 'P-2' };
@@ -176,7 +176,7 @@ describe('verstrekken, de termijn en het verslag in het portaal (golden cases D1
     const versie = opslag.versies.get('V-1')?.[0];
     expect(versie?.onderwerpen.find((o) => o.letter === 'd')).toEqual(d);
     const { eigen } = portaal(opslag);
-    const gezien = await eigen.inzien(SAM, 'M-1');
+    const gezien = await eigen.inzien(KEES, 'M-1');
     expect(gezien.onderwerpen.find((o) => o.letter === 'd')).toMatchObject({
       stand: 'niet van toepassing',
       nietVanToepassingReden: 'P-1 heeft geen mantelzorger',
@@ -220,7 +220,7 @@ describe('verstrekken, de termijn en het verslag in het portaal (golden cases D1
     await verstrekken.verstrekken(C15, 'M-1');
     const { audit, eigen } = portaal(opslag);
 
-    const verslag = await eigen.inzien(SAM, 'M-1');
+    const verslag = await eigen.inzien(KEES, 'M-1');
 
     expect(verslag).toMatchObject({ melding: 'M-1', verslag: 'V-1', versie: 1 });
     expect(verslag.verstrektOp.slice(0, 10)).toBe('2026-10-26');
@@ -246,7 +246,7 @@ describe('verstrekken, de termijn en het verslag in het portaal (golden cases D1
     await verstrekken.verstrekken(C15, 'M-1');
     const { audit, eigen } = portaal(opslag);
 
-    const weigering = await fout(eigen.inzien(NOOR, 'M-1'));
+    const weigering = await fout(eigen.inzien(MARIEKE, 'M-1'));
 
     expect(weigering).toBeInstanceOf(MeldingNietGevonden);
     expect(String(statusVoorWeigering(weigering))).toBe('404');
@@ -313,7 +313,7 @@ describe('verstrekken: randgevallen (R-014, ADR-0028)', () => {
     const { opslag } = opzet();
     const { audit, eigen } = portaal(opslag);
 
-    expect(statusVoorWeigering(await fout(eigen.inzien(SAM, 'M-1')))).toBe(404);
+    expect(statusVoorWeigering(await fout(eigen.inzien(KEES, 'M-1')))).toBe(404);
     expect(audit.map((a) => [a.regel.handeling, a.regel.objecttype])).toEqual([['raadplegen geweigerd', 'verslag']]);
   });
 

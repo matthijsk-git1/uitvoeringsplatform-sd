@@ -262,7 +262,9 @@ describe('andere toestanden van de zaak', () => {
     window.history.replaceState({}, '', '/meldingen/M%2010');
     render(<App />);
 
-    expect(await screen.findByRole('heading', { level: 1, name: 'Melding M 10' })).toBeDefined();
+    // De kop komt uit het adres en staat er al vóór het verzoek; wacht op wat pas na het antwoord verschijnt.
+    await screen.findByRole('region', { name: 'Termijnen' });
+    expect(screen.getByRole('heading', { level: 1, name: 'Melding M 10' })).toBeDefined();
     expect(bff.verzoeken.find((v) => v.pad.startsWith('/api/'))?.pad).toBe('/api/meldingen/M%2010');
   });
 });

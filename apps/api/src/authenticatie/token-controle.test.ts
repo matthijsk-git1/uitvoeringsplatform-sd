@@ -32,12 +32,12 @@ describe('TokenControle', () => {
     const token = await maakToken(sleutels, {
       realm: 'vlietdorp',
       rollen: ['inwoner'],
-      sub: 'u-sam',
+      sub: 'u-kees',
       bsn: TESTBSN_A,
     });
 
     expect(await controle.controleer(bearer(token))).toEqual({
-      id: 'u-sam',
+      id: 'u-kees',
       gemeente: 'vlietdorp',
       rollen: ['inwoner'],
       bsn: TESTBSN_A,

@@ -31,7 +31,7 @@ import { TESTBSN_A } from '../../testhulp/bsn.testhulp.js';
 const vlietdorp = parseGemeente('vlietdorp', ['vlietdorp']);
 const C15 = { id: 'C-15', gemeente: vlietdorp, rollen: ['consulent'] };
 const TL1 = { id: 'TL-1', gemeente: vlietdorp, rollen: ['teamleider'] };
-const SAM = { id: 'u-sam', gemeente: vlietdorp, rollen: ['inwoner'], bsn: parseBsn(TESTBSN_A) };
+const KEES = { id: 'u-kees', gemeente: vlietdorp, rollen: ['inwoner'], bsn: parseBsn(TESTBSN_A) };
 const NU = '2026-11-14T10:00:00.000Z';
 const pdf = new TextEncoder().encode('%PDF-1.7 synthetisch document');
 
@@ -178,7 +178,7 @@ describe('lock bezet: MeldingBezet met één auditregel `... bezet` (ADR-0033, a
       ],
       [
         'reageren (inwoner)',
-        (o) => new VerslagReageren(portaal, o, () => NU).reageren(SAM, 'M-1', { verslag: 'eens' }),
+        (o) => new VerslagReageren(portaal, o, () => NU).reageren(KEES, 'M-1', { verslag: 'eens' }),
         inwoner('reageren bezet', 'reageren op eigen zaak'),
       ],
       [
@@ -189,7 +189,7 @@ describe('lock bezet: MeldingBezet met één auditregel `... bezet` (ADR-0033, a
             o,
             () => NU,
             () => 'CV-2',
-          ).vragen(SAM, 'M-1', { tekst: 'Synthetisch: klopt niet.' }),
+          ).vragen(KEES, 'M-1', { tekst: 'Synthetisch: klopt niet.' }),
         inwoner('correctie vragen bezet', 'eigen zaak volgen'),
       ],
     ];
@@ -258,7 +258,7 @@ describe('lock bezet: MeldingBezet met één auditregel `... bezet` (ADR-0033, a
         () => 'DOC-PP',
       );
 
-      expect(await fout(indienen.indienen(SAM, 'M-1', pdf))).toBeInstanceOf(MeldingBezet);
+      expect(await fout(indienen.indienen(KEES, 'M-1', pdf))).toBeInstanceOf(MeldingBezet);
       expect(regels(opslag.audit)).toEqual([inwoner('toevoegen bezet', 'persoonlijk plan indienen')]);
       expect(opslag.documenten.map((d) => d.id)).toEqual(['DOC-1']);
     });

@@ -17,10 +17,10 @@ const fatima = { id: 'MEDEWERKER-1', gemeente: vlietdorp, rollen: ['consulent'] 
 // P-1 met rol `cliënt` bij M-1. Een adapter die per ongeluk de persoon meelevert, mag niets
 // doorgeven: de use case kiest de velden zelf.
 const P1 = {
-  naam: 'Sam Jansen',
+  naam: 'Kees de Hoop',
   bsn: 'BSN-A',
-  geboortedatum: '1985-02-14',
-  adres: 'Voorbeeldstraat 7, 0000 ZZ Vlietdorp',
+  geboortedatum: '1967-04-19',
+  adres: "Groenewegje 135, 2515LR 's-Gravenhage",
   hulpvraag: 'Synthetische hulpvraag over hulp in het huishouden',
   verslag: 'VERSLAG-1: synthetisch verslag',
 };

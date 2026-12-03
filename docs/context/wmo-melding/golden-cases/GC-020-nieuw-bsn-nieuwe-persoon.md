@@ -3,9 +3,9 @@
 - Regel: R-006 (voorlopig)
 - Bron: eigen productregel [P]; ADR-0024 P1, P2 en P4; besluiten K1, K3 en K4. B-001 art. 5.2.9 lid 3 en B-028 art. 10 zijn de grondslag van het doel `persoon koppelen` volgens P5; ze schrijven deze koppelregel niet voor.
 - Peildatum: 2026-10-21
-- Gegeven: [A] Lege testdatabase met alleen de genoemde objecten. In Vlietdorp bestaat precies één persoon: P-1 met `BSN-A`. Niemand in Vlietdorp heeft `BSN-B`. Melding M-1 in domein `wmo` heeft nog geen betrokkenheid met rol `cliënt`. Voor de cliënt van M-1 is `BSN-B` ontvangen, met herkomst gesimuleerde DigiD-respons DIGID-1. De gesimuleerde BRP-bevraging BRP-1 levert voor `BSN-B`: naam Noor Meijer, geboortedatum 1988-04-12, adres Voorbeeldstraat 12, 0000 ZZ Vlietdorp. De systeemactor voert voor M-1 de stap koppelen uit (handeling `koppelen`, doel `persoon koppelen`).
+- Gegeven: [A] Lege testdatabase met alleen de genoemde objecten. In Vlietdorp bestaat precies één persoon: P-1 met `BSN-A`. Niemand in Vlietdorp heeft `BSN-B`. Melding M-1 in domein `wmo` heeft nog geen betrokkenheid met rol `cliënt`. Voor de cliënt van M-1 is `BSN-B` ontvangen, met herkomst gesimuleerde DigiD-respons DIGID-1. De gesimuleerde BRP-bevraging BRP-1 levert voor `BSN-B`: naam Marieke Zaal, geboortedatum 1962-05-20, adres Javastraat 219B, 2585AK 's-Gravenhage. De systeemactor voert voor M-1 de stap koppelen uit (handeling `koppelen`, doel `persoon koppelen`).
 - Verwacht:
-  - Er komt precies één persoon bij, P-2, met `BSN-B` (herkomst DIGID-1) en naam Noor Meijer, geboortedatum 1988-04-12 en adres Voorbeeldstraat 12, 0000 ZZ Vlietdorp (elk met herkomst BRP-1). Vlietdorp heeft daarna precies twee personen.
+  - Er komt precies één persoon bij, P-2, met `BSN-B` (herkomst DIGID-1) en naam Marieke Zaal, geboortedatum 1962-05-20 en adres Javastraat 219B, 2585AK 's-Gravenhage (elk met herkomst BRP-1). Vlietdorp heeft daarna precies twee personen.
   - M-1 krijgt precies één betrokkenheid met rol `cliënt`, en die verwijst naar P-2. P-1 blijft ongewijzigd.
   - Bij de koppeling van M-1 aan P-2 is vastgelegd waarop die rust: geen bestaande persoon met dit BSN in Vlietdorp, met DIGID-1 als herkomst. Die vastlegging bevat geen kopie van het BSN.
   - In de audittrail van Vlietdorp komen door deze stap bij, alle met objecttype `persoon`, object P-2, actor de systeemactor en doel `persoon koppelen`:

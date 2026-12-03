@@ -187,7 +187,7 @@ const portaalVoor = (persoon: string): PortaalLezer => ({
   meldingenAlsCliënt: async () => [],
 });
 
-const SAM = { id: id('u-sam'), gemeente: vlietdorp, rollen: ['inwoner'], bsn: parseBsn(TESTBSN_A) };
+const KEES = { id: id('u-kees'), gemeente: vlietdorp, rollen: ['inwoner'], bsn: parseBsn(TESTBSN_A) };
 
 const herverdeel = (melding: string) => async (trx: Transaction<Schema>) => {
   // Zoals herverdelen: een update op de toewijzing, nog niet gecommit.
@@ -283,7 +283,7 @@ describe('documenten: gelijktijdig tegen postgres (ADR-0033)', () => {
       async (trx) => {
         await trx.selectFrom('melding').select('id').where('id', '=', melding).forNoKeyUpdate().execute();
       },
-      () => plan.indienen(SAM, melding, pdf),
+      () => plan.indienen(KEES, melding, pdf),
     );
 
     expect(uitkomst.status).toBe('fulfilled');
@@ -306,7 +306,7 @@ describe('documenten: gelijktijdig tegen postgres (ADR-0033)', () => {
         await trx.selectFrom('melding').select('id').where('id', '=', melding).forNoKeyUpdate().execute();
         await trx.deleteFrom('betrokkenheid').where('melding', '=', melding).where('persoon', '=', persoon).execute();
       },
-      () => plan.indienen(SAM, melding, pdf),
+      () => plan.indienen(KEES, melding, pdf),
     );
 
     expect(weigering(uitkomst)).toBeInstanceOf(MeldingNietGevonden);

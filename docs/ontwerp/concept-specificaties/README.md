@@ -24,10 +24,14 @@ alleen-lezen voor Claude Code). Overdragen is een concept ter goedkeuring.
 **Stand 2026-11-23:** documenten en contactmoment door Matthijs verplaatst naar `tests/specificaties/`. In
 `tests/scenarios.ts` zijn ze uitgesteld tot D2 en C2 ze bouwen. Overdragen staat nog hier.
 
+**Stand 2026-12-03:** D2 en C2 zijn gebouwd. De scenario's van documenten staan sinds #292 (D2) in `UITGEVOERD`,
+die van het contactmoment sinds #303 (C2); `UITGESTELD` in `tests/scenarios.ts` is leeg. Wat niet via de browser
+kan, staat met een reden in `ALLEEN_VIA_DE_API`. Overdragen staat nog hier, als concept.
+
 | Bestand | Handeling | Regels | Stand |
 | --- | --- | --- | --- |
-| `documenten.feature` | Documenten bij een melding (D1, stap 6) | R-005, R-018, R-020 | Goedgekeurd 2026-11-14; in `tests/specificaties/` sinds 2026-11-23; daarna D2 |
-| `contactmoment.feature` | Contactmoment vastleggen en registreren als melding (C1) | R-005, R-019 | Goedgekeurd 2026-11-14; in `tests/specificaties/` sinds 2026-11-23; daarna C2 |
+| `documenten.feature` | Documenten bij een melding (D1, stap 6) | R-005, R-018, R-020 | Goedgekeurd 2026-11-14; in `tests/specificaties/` sinds 2026-11-23; uitgevoerd sinds #292 (D2) |
+| `contactmoment.feature` | Contactmoment vastleggen en registreren als melding (C1) | R-005, R-019 | Goedgekeurd 2026-11-14; in `tests/specificaties/` sinds 2026-11-23; uitgevoerd sinds #303 (C2) |
 | `overdragen.feature` (in deze map) | Werk overdragen (T3) | R-001, R-005, R-010, R-022, C-R06 | Concept, ter goedkeuring |
 
 ## Overnemen

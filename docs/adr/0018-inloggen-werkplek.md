@@ -125,6 +125,9 @@ browserdriver voor de acceptatietests (ADR-0006); die volgen op deze ADR.
     `x-content-type-options`, `content-security-policy` en `cache-control`. De vier na `content-type` zet de
     API bij een document: altijd als bijlage, niet als ander type geraden, niet in de pagina en niet in een
     cache (ADR-0030, dreigingsmodel documenten DOC5). Nooit `set-cookie` of andere headers van de API. [F]
+    Bijgewerkt 2026-12-03 (#302 punt 2): ook `retry-after`, bij de 503 als de melding of het team even bezet is
+    (ADR-0033, aanvulling 2026-11-14). De BFF probeert het niet zelf opnieuw (`MEE_NAAR_BROWSER` in
+    `api-proxy.controller.ts`). [F]
   - **De build:** bij de uitrol serveert nginx de gebouwde werkplek en het portaal, en zet `/auth` en `/api`
     door naar de BFF van die app (ADR-0021, ADR-0026). De BFF serveert geen bestanden. Dat vervangt "bij de
     uitrol serveert de BFF ook de gebouwde werkplek" onder Eén origin. [F]

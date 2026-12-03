@@ -204,7 +204,8 @@ for gemeente in $gemeenten; do
       echo "ok: vlietdorp (Team Noord: fatima 6, daan 2, niet toegewezen 1; tara teamleider, ook van het standaardteam, met een regel op wijk, en fatima en daan als consulent; namen van tara, fatima en daan)"
       verwachting="$verwachting  vlietdorp    fatima     6 meldingen, alleen DEMO-VD-FATIMA-*
   vlietdorp    daan       2 meldingen, alleen DEMO-VD-DAAN-*
-  vlietdorp    tara       teamleider van Team Noord en van het standaardteam: in de werkplek nog geen scherm (week 3);
+  vlietdorp    tara       teamleider van Team Noord en van het standaardteam: in de werkplek de teamwerkvoorraad,
+                          herverdelen en werk overdragen (de demo: docs/demo/werkplek-en-portaal.md);
                           GET /api/teamwerkvoorraad geeft alle 9 DEMO-VD-*, ook DEMO-VD-VRIJ-1, en elke nieuwe
                           portaalmelding van Vlietdorp, aan niemand toegewezen (wijk onbekend, met een signaal);
                           GET /api/mijn-teams geeft het Standaardteam en Team Noord, elk met Daan en Fatima op naam

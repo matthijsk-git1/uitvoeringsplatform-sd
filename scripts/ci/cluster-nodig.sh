@@ -38,6 +38,13 @@ relevant() { # pad
     .github/workflows/*) return 0 ;;
     # De browserdriver die pnpm cluster:specificaties gebruikt.
     tests/drivers/browser/*) return 0 ;;
+    # De databasedriver van pnpm cluster:specificaties: in het cluster via kubectl port-forward, met TLS en
+    # verify-full, en idleTimeoutMillis 0 om de port-forward niet te laten vallen (#297).
+    tests/drivers/database/*) return 0 ;;
+    # axe tegen werkplek en portaal, en Terug na uitloggen: pnpm cluster:specificaties draait ze achter het
+    # echte nginx (#259, VS8).
+    tests/toegankelijkheid/*) return 0 ;;
+    tests/veiligheid/*) return 0 ;;
   esac
   return 1
 }

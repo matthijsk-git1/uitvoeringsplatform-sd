@@ -9,6 +9,7 @@ import {
   TESTBSN_ZONDER_PERSOON,
   TESTNUMMER_ZONDER_ELFPROEF,
   VRIJE_TESTNUMMERS,
+  vrijeTestnummers,
   willekeurigTestnummer,
 } from '../../testhulp/bsn.testhulp.js';
 import { haaltElfproef, parseBsn } from '../domain/koppelen.js';
@@ -130,6 +131,19 @@ describe('testinwoners', () => {
     }
     // Onder de nummers uit de testset in deze reeks: het laagste daarvan is 000007390 (geteld op 2026-12-02).
     expect(VRIJE_TESTNUMMERS.tot).toBeLessThan(7390);
+  });
+
+  it('de vrije testnummers: elk nummer in de vrije reeks dat de elfproef haalt, oplopend, 363 stuks', () => {
+    const reeks = vrijeTestnummers();
+
+    expect(reeks).toHaveLength(363);
+    expect([...reeks].sort()).toEqual(reeks);
+    for (const nummer of reeks) {
+      expect(haaltElfproef(nummer)).toBe(true);
+      expect(Number(nummer)).toBeGreaterThanOrEqual(VRIJE_TESTNUMMERS.van);
+      expect(Number(nummer)).toBeLessThanOrEqual(VRIJE_TESTNUMMERS.tot);
+    }
+    for (let i = 0; i < 100; i += 1) expect(reeks).toContain(willekeurigTestnummer());
   });
 
   it('een synthetisch nummer en het nummer voor een foutsituatie halen de elfproef niet', () => {

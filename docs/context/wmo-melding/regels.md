@@ -166,7 +166,8 @@ Code verwijst naar het regel-ID.
     9×s0 + 8×s1 + 7×s2 + 6×s3 + 5×s4 + 4×s5 + 3×s6 + 2×s7 − 1×s8 deelbaar door 11 (B-033, B-034) [F]. Iets
     anders is geen BSN: een fout in de invoer, of een token zonder inwoner. De vorm zegt niet dat het nummer
     is uitgegeven of dat de gemeente de persoon kent. [F] B-034 kent ook acht cijfers, met een voorloopnul in
-    de proef; wij vragen negen cijfers, met de voorloopnul erbij [P].
+    de proef; wij vragen negen cijfers, met de voorloopnul erbij [P]. De database toetst de elfproef ook, als
+    tweede slot (migratie 0022) [P].
   - Eén persoon per BSN per gemeente. Is er een persoon met het ontvangen BSN, dan koppelt het
     systeem de melding aan die persoon (grond: gelijk BSN). Is er geen, dan maakt het een nieuwe
     persoon (grond: geen bestaande persoon met dit BSN). Het BSN beslist: een gelijke naam en

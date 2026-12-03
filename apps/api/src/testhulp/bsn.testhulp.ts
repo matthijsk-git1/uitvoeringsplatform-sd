@@ -47,7 +47,7 @@ export const VRIJE_TESTNUMMERS = { van: 1000, tot: 4999 } as const;
 /**
  * Een willekeurig gereserveerd testnummer zonder persoon: voor een test die door `parseBsn` gaat en een nummer nodig
  * heeft dat nog niet eerder is gebruikt. De reeks heeft 363 nummers; wie zeker wil zijn dat de database het nummer
- * nog niet kent, vraagt het na en kiest zo nodig opnieuw.
+ * nog niet kent, kiest uit `vrijeTestnummers()` een nummer dat er nog niet staat.
  */
 export function willekeurigTestnummer(): string {
   for (;;) {
@@ -57,9 +57,23 @@ export function willekeurigTestnummer(): string {
 }
 
 /**
+ * Alle gereserveerde testnummers in de vrije reeks (de nummers die de elfproef halen), oplopend. Voor een test die
+ * rechtstreeks in een database schrijft die blijft staan: die kiest hieruit een nummer dat de database nog niet kent.
+ */
+export function vrijeTestnummers(): string[] {
+  const nummers: string[] = [];
+  for (let n = VRIJE_TESTNUMMERS.van; n <= VRIJE_TESTNUMMERS.tot; n += 1) {
+    const nummer = String(n).padStart(9, '0');
+    if (haaltElfproef(nummer)) nummers.push(nummer);
+  }
+  return nummers;
+}
+
+/**
  * Een willekeurig nummer van negen cijfers dat de elfproef niet haalt en dus geen BSN is: voor een test die een
  * nummer in een tekst zet (lekt het in een log?) of rechtstreeks in de database schrijft, en per run een vers nummer
- * wil. Zo'n nummer gaat niet door `parseBsn`. De reeks gereserveerde testnummers is daar te klein voor.
+ * wil. Zo'n nummer gaat niet door `parseBsn`, en sinds migratie 0022 ook niet in `persoon.bsn`. De reeks
+ * gereserveerde testnummers is te klein voor een vers nummer per run.
  */
 export function synthetischNummer(): string {
   for (;;) {

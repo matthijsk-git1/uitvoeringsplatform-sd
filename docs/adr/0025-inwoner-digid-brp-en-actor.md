@@ -366,7 +366,8 @@ Stap B3 van `docs/ontwerp/plan-testgegevens-brp-v.md`: keuze 6 en 7 uit de aanvu
 - [F] Voor een ongeldig nummer gebruiken de tests het nummer dat RvIG in de lijst aanwijst voor een foutsituatie.
 - [F] De database toetst de elfproef niet; de check op negen cijfers blijft. Elk BSN komt binnen via `parseBsn` (de
   body of het token). [F] Besluit van de eigenaar (Matthijs, 2026-12-02): er komt ook een check in de database, als
-  tweede slot; de migratie weigert op rijen die de elfproef niet halen. Dat is stap B5 van het plan, nog niet gebouwd.
+  tweede slot; de migratie weigert op rijen die de elfproef niet halen. Dat is stap B5 van het plan; gebouwd op
+  2026-12-03, zie de aanvulling daarover hieronder.
 - [F] Negen nullen halen de elfproef (de som is 0). Geen bron sluit dat nummer uit; de gesimuleerde BRP kent het niet.
   Besluit van de eigenaar (Matthijs, 2026-12-02): voor nu niet uitsluiten.
 - [F] De vraag uit stap B2 (houden de golden cases hun eigen, verzonnen personen?): besluit van de eigenaar (Matthijs,
@@ -390,3 +391,16 @@ Stap B3 van `docs/ontwerp/plan-testgegevens-brp-v.md`: keuze 6 en 7 uit de aanvu
 - [F] **Wat een verzonnen persoon blijft:** een integratietest die per run een nieuwe persoon maakt of een persoon
   nodig heeft die niemand kent (`koppelen`, `actortype-inlog`, `gemeente-scheiding`). Die houden een verzonnen naam
   met een gereserveerd testnummer zonder persoon, of een nummer dat de elfproef niet haalt (zie stap B3).
+
+## Aanvulling (2026-12-03): de elfproef in de database (stap B5)
+
+- [F] Migratie `0022-bsn-elfproef` zet de functie `bsn_haalt_elfproef` in elke gemeentedatabase en de check
+  `persoon_bsn_elfproef` op `persoon.bsn`: hetzelfde slot als `parseBsn`, met dezelfde formule (B-034). Een test
+  vergelijkt de twee (`migratie-0022.integratie.test.ts`).
+- [F] Staan er al personen met een BSN dat de elfproef niet haalt, dan weigert de migratie, met het aantal rijen en
+  wat te doen (`pnpm infra:down`), zonder de nummers. Een herstel uit een back-up van vóór stap B3 verandert daardoor
+  niets en meldt waarom.
+- [F] Daarmee verandert wat hierboven bij stap B4 staat over `gemeente-scheiding`: die test schrijft rechtstreeks in
+  de database en neemt nu een gereserveerd testnummer dat de database nog niet kent (`vrijeTestnummers()`), niet
+  langer een nummer dat de elfproef niet haalt. Zo'n nummer blijft alleen voor een test die het in een tekst zet of
+  aan `parseBsn` aanbiedt.

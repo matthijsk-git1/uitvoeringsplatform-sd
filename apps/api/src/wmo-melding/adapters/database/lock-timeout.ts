@@ -16,7 +16,6 @@ export async function vertaalLockTimeout<T>(werk: () => Promise<T>): Promise<T> 
   try {
     return await werk();
   } catch (fout) {
-    // eslint-disable-next-line preserve-caught-error -- de oorzaak kan een waarde uit een query bevatten
     if (isLockTimeout(fout)) throw new MeldingBezet();
     throw fout;
   }

@@ -24,6 +24,9 @@ export interface Opgepakt {
   readonly status: Status;
 }
 
+/** Vaste velden van het antwoord (ADR-0024 P6, aanvulling 2026-12-03); een test bewaakt ze. */
+export const OPGEPAKT_VELDEN = ['id', 'status'] as const satisfies readonly (keyof Opgepakt)[];
+
 const DOEL: Doel = 'onderzoek';
 
 /**

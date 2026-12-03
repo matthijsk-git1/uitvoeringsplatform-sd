@@ -11,7 +11,7 @@ import { OngeldigeInvoer } from './melding-herverdelen.js';
 import { MeldingInzien, MeldingNietGevonden } from './melding-inzien.js';
 import { NietVerstrekt } from './niet-verstrekt.js';
 import { ConceptInzien } from './verslag-opstellen.js';
-import { VerslagVerstrekken } from './verslag-verstrekken.js';
+import { VERSTREKT_VELDEN, VerslagVerstrekken } from './verslag-verstrekken.js';
 import { TESTBSN_A, TESTBSN_ANDERE_GEMEENTE, TESTBSN_B } from '../../testhulp/bsn.testhulp.js';
 
 // Golden cases GC-054 t/m GC-056 en GC-063 t/m GC-066: verstrekken, de termijn en het verslag in het
@@ -102,6 +102,8 @@ describe('verstrekken, de termijn en het verslag in het portaal (golden cases D1
       verstrektOp: '2026-10-26T09:00:00.000Z',
       verstrektAan: 'P-1',
     });
+    // ADR-0024 P6: de vaste velden van het antwoord.
+    expect(Object.keys(verstrekt).sort()).toEqual([...VERSTREKT_VELDEN].sort());
     const gelezen = await concept.inzien(C15, 'M-1');
     expect(gelezen.status).toBe('verstrekt');
     expect(gelezen.versies).toEqual([

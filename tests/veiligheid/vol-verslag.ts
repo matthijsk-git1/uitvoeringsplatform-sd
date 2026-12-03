@@ -36,10 +36,13 @@ function toets(goed: boolean, naam: string, uitleg = ''): void {
   console.log(`FOUT: ${naam}${uitleg ? `: ${uitleg}` : ''}`);
 }
 
-/** 10.000 tekens voor onderwerp `letter`: vooral tekens van 3 bytes, met accenten en regeleinden. */
+/**
+ * 10.000 tekens voor onderwerp `letter`: vooral tekens van 3 bytes, met accenten en regeleinden. Eindigt op een punt:
+ * het domein haalt witruimte aan begin en eind weg (`leeg` in `verslag.ts`).
+ */
 function volleInhoud(letter: string): string {
   const regel = `Synthetisch onderwerp ${letter}: ${'€—…'.repeat(30)} één café\n`;
-  return regel.repeat(Math.ceil(MAX_INHOUD / regel.length)).slice(0, MAX_INHOUD);
+  return `${regel.repeat(Math.ceil(MAX_INHOUD / regel.length)).slice(0, MAX_INHOUD - 1)}.`;
 }
 
 const onderwerp = (pagina: Page, letter: string) => pagina.getByRole('region', { name: `Onderwerp ${letter}` });

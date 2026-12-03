@@ -98,7 +98,8 @@ TypeScript strict; geen `any` zonder reden in een commentaar.
 - `pnpm cluster:specificaties`: na `cluster:op` de specificaties via de browser tegen de werkplek en
   het portaal in het cluster (achter nginx, https; een inwoner via het portaal; zonder de scenario's in
   `ALLEEN_VIA_DE_API`), en axe tegen de werkplek en tegen het portaal (telefoon en laptop), en
-  `terug-na-uitloggen` achter het echte nginx (VS8).
+  `terug-na-uitloggen` achter het echte nginx (VS8), en `vol-verslag`: Fatima slaat zeven onderwerpen van 10.000
+  tekens op en de grootste body die Zod doorlaat komt door nginx tot de API (dreigingsmodel `verslag.md` D2, #258).
   Testgegevens via `kubectl port-forward` naar postgres; zet daarna verse wachtwoorden voor de
   testgebruikers (op het scherm). Vereist `pnpm install` en `127.0.0.1 keycloak.localhost` in
   `/etc/hosts`; een minuut tussen twee runs (inloglimiet van de BFF, M4)

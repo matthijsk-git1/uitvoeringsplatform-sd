@@ -220,9 +220,20 @@ describe('portaal (ADR-0025, R-007)', () => {
     expect(tekst).not.toContain(BSN_KEES);
   });
 
-  it('een opgegeven BSN dat de BRP niet kent: 422, geen melding en geen persoon', async () => {
+  it('een opgegeven BSN dat de BRP niet kent: 422, geen melding en geen persoon, wel één auditregel (#290)', async () => {
     const onbekend = TESTBSN_ONBEKEND;
     const voor = await databases.voor(vlietdorp).selectFrom('melding').select('id').execute();
+    const marieke = gebruikers['marieke']?.id ?? '';
+    const geweigerd = () =>
+      databases
+        .voor(vlietdorp)
+        .selectFrom('audit')
+        .selectAll()
+        .where('actor', '=', marieke)
+        .where('handeling', '=', 'melding indienen geweigerd')
+        .orderBy('id')
+        .execute();
+    const geweigerdVoor = await geweigerd();
 
     const antwoord = await vraag('/portaal/meldingen', 'marieke', {
       hulpvraag: 'x',
@@ -233,6 +244,15 @@ describe('portaal (ADR-0025, R-007)', () => {
     expect(await antwoord.text()).not.toContain(onbekend);
     expect(await persoonMet(onbekend)).toBeUndefined();
     expect(await databases.voor(vlietdorp).selectFrom('melding').select('id').execute()).toHaveLength(voor.length);
+    const geweigerdNa = await geweigerd();
+    expect(geweigerdNa).toHaveLength(geweigerdVoor.length + 1);
+    expect(geweigerdNa.at(-1)).toMatchObject({
+      actor: marieke,
+      actortype: 'inlog',
+      objecttype: 'melding',
+      doel: 'melden',
+    });
+    expect(JSON.stringify(geweigerdNa.at(-1))).not.toContain(onbekend);
   });
 
   it('een opgegeven nummer dat de elfproef niet haalt: 400, geen melding en geen persoon', async () => {

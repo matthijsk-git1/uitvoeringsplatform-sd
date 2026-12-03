@@ -3,9 +3,9 @@
 - Regel: R-006 (voorlopig)
 - Bron: eigen productregel [P]; ADR-0024 P1 en P4; Q6; besluiten K1, K3 en K4.
 - Peildatum: 2026-10-21
-- Gegeven: [A] Lege testdatabase met alleen de genoemde objecten. In Vlietdorp bestaat precies één persoon: P-1 met `BSN-A`, naam Sam Jansen, geboortedatum 1985-02-14 en adres Voorbeeldstraat 7, 0000 ZZ Vlietdorp. Niemand in Vlietdorp heeft `BSN-B`. Melding M-1 in domein `wmo` heeft nog geen betrokkenheid met rol `cliënt`. Voor de cliënt van M-1 is `BSN-B` ontvangen, met herkomst gesimuleerde DigiD-respons DIGID-1. De gesimuleerde BRP-bevraging BRP-1 levert voor `BSN-B`: naam Sam Jansen, geboortedatum 1985-02-14, adres Voorbeeldstraat 19, 0000 YY Vlietdorp. De systeemactor voert voor M-1 de stap koppelen uit (handeling `koppelen`, doel `persoon koppelen`).
+- Gegeven: [A] Lege testdatabase met alleen de genoemde objecten. In Vlietdorp bestaat precies één persoon: P-1 met `BSN-A`, naam Paula Prins, geboortedatum 1962-05-28 en adres Looijerstraat 13, 2512CK 's-Gravenhage. Niemand in Vlietdorp heeft `BSN-B`. Melding M-1 in domein `wmo` heeft nog geen betrokkenheid met rol `cliënt`. Voor de cliënt van M-1 is `BSN-B` ontvangen, met herkomst gesimuleerde DigiD-respons DIGID-1. De gesimuleerde BRP-bevraging BRP-1 levert voor `BSN-B`: naam Paula Prins, geboortedatum 1962-05-28, adres Binckhorstlaan 7B, 2516BA 's-Gravenhage. De systeemactor voert voor M-1 de stap koppelen uit (handeling `koppelen`, doel `persoon koppelen`).
 - Verwacht:
-  - Er komt precies één persoon bij, P-2, met `BSN-B` (herkomst DIGID-1) en naam Sam Jansen, geboortedatum 1985-02-14 en adres Voorbeeldstraat 19, 0000 YY Vlietdorp (elk met herkomst BRP-1).
+  - Er komt precies één persoon bij, P-2, met `BSN-B` (herkomst DIGID-1) en naam Paula Prins, geboortedatum 1962-05-28 en adres Binckhorstlaan 7B, 2516BA 's-Gravenhage (elk met herkomst BRP-1).
   - M-1 krijgt precies één betrokkenheid met rol `cliënt`, en die verwijst naar P-2. M-1 wordt niet aan P-1 gekoppeld.
   - P-1 en P-2 worden niet samengevoegd. P-1 blijft ongewijzigd.
   - Er komt geen medewerkerstaak bij.

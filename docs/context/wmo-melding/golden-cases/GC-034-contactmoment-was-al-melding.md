@@ -3,7 +3,7 @@
 - Regel: R-001, R-VB2 (contactmoment), R-VB3 (persoonlijk plan nooit weigeren)
 - Bron: B-001 art. 2.3.2 lid 1 en 2; B-008 paragraaf 3.4, eerste en tweede alinea; B-006 art. 1 lid 1 en art. 3 lid 1; besluiten B1, B2 en B4; vraag 1: optie A; vraag 5: optie A voor deze feiten; vraag 6 en 9
 - Peildatum: 2026-10-21 (woensdag)
-- Gegeven: op 2026-11-20 (vrijdag) om 14:00 belt Sam Jansen (P-1, `BSN-A`) met Vlietdorp en noemt zijn naam. Hij vertelt consulent Fatima (C-15) dat hij door zijn beperking het huishouden niet meer rondkrijgt, dat niemand in zijn omgeving dat kan overnemen en dat hij hulp van de gemeente wil. Fatima legt het gesprek vast als contactmoment K-1, gekoppeld aan P-1. Op 2026-11-23 (maandag) om 09:00 belt P-1 opnieuw. Consulent C-20 ziet bij P-1 dat K-1 al een melding was en registreert melding M-1 bij K-1. Handeling: `registreren als melding`.
+- Gegeven: op 2026-11-20 (vrijdag) om 14:00 belt Kees de Hoop (P-1, `BSN-A`) met Vlietdorp en noemt zijn naam. Hij vertelt consulent Fatima (C-15) dat hij door zijn beperking het huishouden niet meer rondkrijgt, dat niemand in zijn omgeving dat kan overnemen en dat hij hulp van de gemeente wil. Fatima legt het gesprek vast als contactmoment K-1, gekoppeld aan P-1. Op 2026-11-23 (maandag) om 09:00 belt P-1 opnieuw. Consulent C-20 ziet bij P-1 dat K-1 al een melding was en registreert melding M-1 bij K-1. Handeling: `registreren als melding`.
 - Verwacht:
   1. De meldingsdatum van M-1 is 2026-11-20 (vrijdag). [F] B-001 art. 2.3.2 lid 1; B-008 paragraaf 3.4; besluit B4
   2. De wettelijke plangelegenheid voor M-1 loopt tot en met 2026-11-27 (vrijdag). [F] rekenregel uit B-001 art. 2.3.2 lid 2 (vraag 1: optie A; optie B geeft hier dezelfde datum)

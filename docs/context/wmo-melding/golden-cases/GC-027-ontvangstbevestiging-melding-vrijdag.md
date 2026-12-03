@@ -3,7 +3,7 @@
 - Regel: R-001 (termijnen), R-005 (audit), R-VB1 (ontvangstbevestiging)
 - Bron: B-001 art. 2.3.2 lid 1, 2 en 3, art. 2.1.4 lid 5; B-006 art. 1 lid 1, art. 3 lid 1, art. 4 onder a; B-007 art. 2:20; besluiten B1, B2 en B4; ADR-0024 (R-005); eigen productregel [P] R-VB1 (vraag 8).
 - Peildatum: 2026-10-21 (woensdag)
-- Gegeven: inwoner Sam Jansen (P-1, `BSN-A`) is ingelogd in het portaal van gemeente Vlietdorp. Hij meldt voor zichzelf dat hij door zijn beperking het huishouden niet meer rondkrijgt en hulp van de gemeente nodig heeft. De melding (M-1) bereikt het systeem van Vlietdorp op 2026-11-20 (vrijdag) om 14:00 Nederlandse tijd. Er is geen mantelzorger bekend. Handeling: `melding indienen`.
+- Gegeven: inwoner Kees de Hoop (P-1, `BSN-A`) is ingelogd in het portaal van gemeente Vlietdorp. Hij meldt voor zichzelf dat hij door zijn beperking het huishouden niet meer rondkrijgt en hulp van de gemeente nodig heeft. De melding (M-1) bereikt het systeem van Vlietdorp op 2026-11-20 (vrijdag) om 14:00 Nederlandse tijd. Er is geen mantelzorger bekend. Handeling: `melding indienen`.
 - Verwacht:
   1. De meldingsdatum van M-1 is 2026-11-20 (vrijdag). [F] B-001 art. 2.3.2 lid 1; B-007 art. 2:20; besluit B4
   2. De uiterste onderzoeksdatum van M-1 is 2027-01-04 (maandag). [F] B-001 art. 2.3.2 lid 1; B-006 art. 1 lid 1 en art. 3 lid 1; besluiten B1 en B2

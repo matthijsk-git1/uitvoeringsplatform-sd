@@ -3,7 +3,7 @@
 - Regel: R-006 (voorlopig)
 - Bron: eigen productregel [P]; ADR-0024 P1, P2 en P4; besluiten K1 en K3. B-001 art. 5.2.9 lid 3 en B-028 art. 10 zijn de grondslag van het doel `persoon koppelen` volgens P5; ze schrijven deze koppelregel niet voor.
 - Peildatum: 2026-10-21
-- Gegeven: [A] Lege testdatabase met alleen de genoemde objecten. In Vlietdorp bestaat precies één persoon: P-1 met `BSN-A` (herkomst gesimuleerde BRP-bevraging BRP-0), naam Sam Jansen, geboortedatum 1985-02-14 en adres Voorbeeldstraat 7, 0000 ZZ Vlietdorp. Melding M-1 in domein `wmo` heeft nog geen betrokkenheid met rol `cliënt`. Voor de cliënt van M-1 is `BSN-A` ontvangen, met herkomst gesimuleerde DigiD-respons DIGID-1. De systeemactor voert voor M-1 de stap koppelen uit (handeling `koppelen`, doel `persoon koppelen`).
+- Gegeven: [A] Lege testdatabase met alleen de genoemde objecten. In Vlietdorp bestaat precies één persoon: P-1 met `BSN-A` (herkomst gesimuleerde BRP-bevraging BRP-0), naam Kees de Hoop, geboortedatum 1967-04-19 en adres Groenewegje 135, 2515LR 's-Gravenhage. Melding M-1 in domein `wmo` heeft nog geen betrokkenheid met rol `cliënt`. Voor de cliënt van M-1 is `BSN-A` ontvangen, met herkomst gesimuleerde DigiD-respons DIGID-1. De systeemactor voert voor M-1 de stap koppelen uit (handeling `koppelen`, doel `persoon koppelen`).
 - Verwacht:
   - M-1 krijgt precies één betrokkenheid met rol `cliënt`, en die verwijst naar P-1.
   - Er komt geen persoon bij; Vlietdorp heeft nog steeds precies één persoon met `BSN-A`.

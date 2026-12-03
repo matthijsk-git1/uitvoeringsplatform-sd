@@ -7,7 +7,7 @@
   (`besluiten-briefing-c.md`, punt 11) [P].
 - Peildatum: 2026-11-16 (maandag)
 - Gegeven: [A] gemeente Vlietdorp, team `T-V1`. Melding `M-1` van persoon `P-1`
-  (Sam Jansen) ligt bij `T-V1`, met status `nieuw`, meldingsdatum 2026-11-02
+  (Kees de Hoop) ligt bij `T-V1`, met status `nieuw`, meldingsdatum 2026-11-02
   (maandag), wijkcode `W-NOORD` en nog geen consulent. Verdeelregel `VR-V1`,
   versie 1, koppelt `W-NOORD` aan `C-15` en `W-ZUID` aan `C-20`. `C-15` en `C-20`
   zijn lid van `T-V1` en allebei beschikbaar op de peildatum. Op de peildatum voert

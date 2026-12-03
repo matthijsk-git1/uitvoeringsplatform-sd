@@ -161,6 +161,9 @@ Akkoord van Matthijs op het plan, 2026-11-12.
   `infra/`, `scripts/cluster/`, `scripts/ci/cluster*.sh`, `apps/bff/`, de migraties, de pools en
   TLS naar postgres (`apps/api/src/gemeente/`), de adapters van de objectopslag en van SMTP, de
   kennisgever, `apps/api/src/main.ts`, `pnpm-lock.yaml`, `.github/workflows/` en de browserdriver.
+  Sinds 2026-12-03 ook wat `pnpm cluster:specificaties` verder gebruikt: de databasedriver
+  (`tests/drivers/database/`, port-forward met TLS), axe (`tests/toegankelijkheid/`) en Terug na
+  uitloggen (`tests/veiligheid/`), alle drie achter het echte nginx of via het cluster (#259, #297).
   Bij twijfel zegt het `ja`: lege invoer, een regel die geen gewoon pad is, of een leesfout. Faalt
   de diff, dan ook `ja`. Getest in `scripts/ci/test-cluster-nodig.sh` (in `pnpm controle`).
 - [F] Op `main` (push), in de schedule en bij `workflow_dispatch` draait `cluster` altijd

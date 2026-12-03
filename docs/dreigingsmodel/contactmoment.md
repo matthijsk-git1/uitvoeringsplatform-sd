@@ -1,6 +1,6 @@
 # Dreigingsmodel: het contactmoment
 
-Stand 2026-11-12, bij ADR-0032 (voorgesteld); bijgewerkt op 2026-11-14 bij het scherm in de werkplek (W8, actie CA4). Kort dreigingsmodel voor het contactmoment (R-019; R-VB2 en de
+Stand 2026-11-12, bij ADR-0032 (besloten); bijgewerkt op 2026-11-14 bij het scherm in de werkplek (W8, actie CA4). Kort dreigingsmodel voor het contactmoment (R-019; R-VB2 en de
 besluiten voor de bouw B1 in `docs/context/wmo-melding/besluiten-briefing-b.md`). Een consulent legt een
 vraag over een algemene voorziening vast als contactmoment: anoniem, of aan een persoon die de gemeente al
 kent. Was het contactmoment al een melding, dan registreert een consulent het als melding (GC-034). Via de

@@ -101,7 +101,7 @@ flowchart LR
 
 | # | Dreiging | Maatregel | Status |
 | --- | --- | --- | --- |
-| E1 | Een nieuwe route zonder autorisatie | Rollenguard weigert een route zonder `@Rollen`, `@Publiek` of `@ToegangInUseCase`; de route-dekkingstest maakt het zichtbaar en staat `@ToegangInUseCase` alleen toe op de twee meldingroutes (ADR-0020) | [F] gedekt |
+| E1 | Een nieuwe route zonder autorisatie | Rollenguard weigert een route zonder `@Rollen`, `@Publiek` of `@ToegangInUseCase`; de route-dekkingstest maakt het zichtbaar en staat `@ToegangInUseCase` alleen toe op de routes voor één melding, het verslag en de documenten ervan (ADR-0020, 0028, 0029, 0030); de test "@ToegangInUseCase alleen op routes voor één melding of het verslag ervan (ADR-0020, ADR-0028, ADR-0029, ADR-0030)" in `route-dekking.test.ts` noemt ze bij naam (bijgewerkt 2026-12-03, #289 punt 2) | [F] gedekt |
 | E2 | Een verkeerde rol komt via `@ToegangInUseCase` toch binnen | De use case eist rol én toewijzing samen (`magBehandelen`); test met een melding die aan Tara is toegewezen terwijl zij geen consulent is | [F] gedekt |
 | E3 | CSRF: een andere site laat de browser iets wijzigen | `SameSite=Strict` plus de verplichte header `X-Werkplek: 1` op elk wijzigend verzoek, globaal in de BFF (`csrf.guard.ts`, ADR-0018) | [F] gedekt |
 | E4 | Een kwetsbare of kwaadaardige dependency | Trivy, gitleaks en Semgrep in CI; actions op commit-SHA; `minimumReleaseAge` en Dependabot-cooldown; geen nieuwe dependency zonder ADR | [F] gedekt voor zover een scan het ziet |

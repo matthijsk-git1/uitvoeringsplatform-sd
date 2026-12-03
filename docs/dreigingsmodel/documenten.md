@@ -3,7 +3,8 @@
 Bouwstap D4 (R-018; ADR-0030). Een consulent voegt een document toe (offerte, medisch advies), de inhoud
 staat in de objectopslag per gemeente, de gegevens in de gemeentedatabase. De consulent geeft het vrij; de
 cliënt haalt het op in het portaal. De cliënt dient ook zelf een persoonlijk plan in (R-020). Alleen
-synthetische data.
+synthetische data. Verwijzingen naar code en tests staan op naam (een functie, klasse of testnaam), niet op
+regelnummer, dat verloopt (2026-12-03, zoals #316 in `verslag.md`).
 
 ## Wat er beschermd wordt
 
@@ -36,7 +37,7 @@ wat de browser van de consulent ermee doet.
 **Route:** browser van de consulent → nginx van de werkplek (`/api/meldingen/:id/documenten`, 7 MB; elders 1 MB) →
 BFF van de werkplek (sessie, CSRF, dan de body) → API → objectopslag en database. Ophalen: een gewone link met
 `download` naar `GET /api/meldingen/:id/documenten/:doc`; het antwoord gaat ongewijzigd terug, met de headers uit
-DOC5. nginx zet daar zijn eigen securityheaders bij (`default.conf.template` r27-32); de browser past beide CSP's
+DOC5. nginx zet daar zijn eigen securityheaders bij (de regels `add_header` onder "Securityheaders (dreigingsmodel M3)" in `infra/images/werkplek/default.conf.template`); de browser past beide CSP's
 toe, dus de strengste.
 
 **De [A]'s nagelopen (LES-0008):** DOC2 (de beheersleutel) en DOC3 (lokaal zonder TLS) raakt het scherm niet. DOC4
@@ -53,7 +54,7 @@ De marge op `inhoud` is klein; een hogere grens voor documenten vraagt de vier g
 
 | ID | Dreiging | Maatregel | Stand |
 | --- | --- | --- | --- |
-| DOC10 | Een toevoeging of vrijgave die de consulent niet zelf deed (CSRF), of een ophaalactie die een andere site uitlokt en zo een raadpleging in de audit zet | Toevoegen en vrijgeven sturen `X-Werkplek: 1` (`CSRF` in `apps/werkplek/src/bff/basis.ts`); zonder die header weigert de BFF met 403 (`csrf.guard.ts`). De sessiecookie heeft `SameSite=Strict` (`auth.controller.ts` r167): een link of formulier vanaf een andere site komt zonder sessie bij de BFF (401), dus zonder raadpleging. De header getest in `DocumentenScherm.test.tsx` | [F] gedekt |
+| DOC10 | Een toevoeging of vrijgave die de consulent niet zelf deed (CSRF), of een ophaalactie die een andere site uitlokt en zo een raadpleging in de audit zet | Toevoegen en vrijgeven sturen `X-Werkplek: 1` (`CSRF` in `apps/werkplek/src/bff/basis.ts`); zonder die header weigert de BFF met 403 (`csrf.guard.ts`). De sessiecookie heeft `SameSite=Strict` (`#maakSessieCookie` in `auth.controller.ts`): een link of formulier vanaf een andere site komt zonder sessie bij de BFF (401), dus zonder raadpleging. De header getest in `DocumentenScherm.test.tsx` | [F] gedekt |
 | DOC11 | De inhoud blijft achter in de browser of op de computer van de consulent | Het scherm leest het bestand alleen in het geheugen om het te versturen (`arrayBuffer` en base64 in `bff/documenten.ts`), bewaart niets in browseropslag, logt niets en stuurt geen bestandsnaam mee. Na toevoegen of vrijgeven gaat het antwoord van de API in de lijst; alleen na een 409 of als de uitkomst niet zeker is (DOC12), haalt het scherm de lijst opnieuw, met opnieuw een auditregel per document. Ophalen is een bijlage met `no-store` en als naam `document-<id>.<ext>` (DOC5; I5 in `verslag.md`); het scherm toont de inhoud nooit zelf | [F] niets in de cache of opslag van de browser. [A] Het opgehaalde bestand staat in de downloadmap van de werkplekcomputer, buiten het platform: wie het daar leest en hoe lang het blijft, regelt het werkplekbeheer van de gemeente; met synthetische data acceptabel. [Q] Vóór echte data: mag een document naar de computer van de consulent, of alleen bekijken in de browser (wat DOC5 nu uitsluit)? |
 | DOC12 | Per ongeluk vrijgeven, zoals een medisch advies met gegevens van een ander | Vrijgeven vraagt in het scherm eerst een bevestiging met de omschrijving en dat het niet terug kan [P]; bevestigen is één aanroep. Na een 409 zegt het scherm dat het al was vrijgegeven en haalt het de lijst opnieuw. Komt er geen duidelijk antwoord (504 na de timeout van de BFF van 10 seconden, 502, een verbinding die wegvalt), dan zegt het scherm niet "niet vrijgegeven" maar dat het niet zeker is, en haalt het de lijst opnieuw: de API kan het al gedaan hebben. Hetzelfde bij toevoegen, zodat de consulent niet zonder te kijken een tweede document toevoegt dat niet weg kan (DOC2). Getest in `DocumentenScherm.test.tsx`. Elke vrijgave één auditregel (DOC7) | [P] alleen een bevestiging; geen tweede persoon en geen intrekken (al [Q] in R-018). [A] De consulent kijkt het document na vóór het vrijgeven; dat vraagt het ophalen, want het scherm toont de inhoud niet |
 | DOC13 | Een bestand dat niet past, of een omschrijving die te lang is, vanuit de browser | Het scherm toetst vooraf, alleen als hulp: grootte (5 MB), het type dat de browser opgeeft, en de omschrijving (200 tekens). Zonder type van de browser beslist de API. De API beslist altijd, aan de eerste bytes (422), en BFF of nginx weigert een te grote body (413); het scherm noemt dan de eis bij het veld. Getest in `DocumentenScherm.test.tsx` | [F] gedekt in de componenttests. [A] Het scherm herkent de eis aan de zin die de API in `message` geeft (`EIS_VAN_DE_API` in `documenteisen.ts`); een nieuwe zin wordt een algemene melding, geen verkeerde, en `documenteisen.test.ts` faalt als een zin in `domain/document.ts` niet bij een sleutel past. Een vaste reden als veld, zoals bij het verslag (ADR-0028, aanvulling 2026-11-14), is een kandidaat-issue |

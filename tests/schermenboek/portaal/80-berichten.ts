@@ -1,7 +1,18 @@
-import { ok, type Scherm } from '../scherm.ts';
-import { berichten, inwoner, kennisgeving } from './voorbeelden.ts';
+import type { Page } from 'playwright';
+import { berichten, berichtenNaHerstel, geenBerichten } from '../../../apps/portaal/src/voorbeelden/berichten.ts';
+import { inwoner } from '../../../apps/portaal/src/voorbeelden/ik.ts';
+import { kennisgeving, kennisgevingNaHerstel } from '../../../apps/portaal/src/voorbeelden/kennisgeving.ts';
+import { type Antwoord, ok, type Scherm } from '../scherm.ts';
 
-// De berichten van de gemeente (R-021) en de e-mail als er een bericht klaarstaat (Awb 2:10, ADR-0031).
+// De berichten van de gemeente (R-021) en de e-mail als er een bericht klaarstaat (Awb 2:10, ADR-0031). Na een herstel
+// uit een back-up vraagt het portaal de keuze voor e-mail opnieuw in te stellen (KG9).
+const BERICHTEN = 'GET /api/portaal/berichten';
+const VOORKEUR = 'GET /api/portaal/kennisgeving';
+const OPSLAAN = 'PUT /api/portaal/kennisgeving';
+
+const opslaan = (pagina: Page) => pagina.getByRole('button', { name: 'Opslaan' }).click();
+const met = (antwoord: Antwoord) => ({ [BERICHTEN]: ok(berichten), [VOORKEUR]: ok(kennisgeving), [OPSLAAN]: antwoord });
+
 export const scherm: Scherm = {
   titel: 'Berichten',
   wie: inwoner,
@@ -10,11 +21,60 @@ export const scherm: Scherm = {
       naam: 'een-bericht',
       beschrijving: 'Eén bericht, met een e-mailadres voor de kennisgeving',
       adres: '/berichten',
-      bff: {
-        'GET /api/portaal/berichten': ok(berichten),
-        'GET /api/portaal/kennisgeving': ok(kennisgeving),
-      },
+      bff: { [BERICHTEN]: ok(berichten), [VOORKEUR]: ok(kennisgeving) },
       klaar: (pagina) => pagina.getByLabel('Uw e-mailadres'),
+    },
+    {
+      naam: 'geen-berichten',
+      beschrijving: 'Nog geen berichten',
+      adres: '/berichten',
+      bff: { [BERICHTEN]: ok(geenBerichten), [VOORKEUR]: ok(kennisgeving) },
+      klaar: (pagina) => pagina.getByText('Er zijn nog geen berichten.'),
+    },
+    {
+      naam: 'na-herstel',
+      beschrijving: 'Na een herstel uit een back-up: stel uw keuze voor e-mail opnieuw in (KG9)',
+      adres: '/berichten',
+      bff: { [BERICHTEN]: ok(berichtenNaHerstel), [VOORKEUR]: ok(kennisgevingNaHerstel) },
+      klaar: (pagina) => pagina.getByText(/Uw keuze voor e-mail is misschien niet meer juist/),
+    },
+    {
+      naam: 'voorkeur-opgeslagen',
+      beschrijving: 'De keuze voor e-mail opgeslagen',
+      adres: '/berichten',
+      bff: met(ok(kennisgeving)),
+      handeling: opslaan,
+      klaar: (pagina) => pagina.getByRole('status').getByText('Uw voorkeur is opgeslagen.'),
+    },
+    {
+      naam: 'adres-geweigerd',
+      beschrijving: 'De API weigert het e-mailadres (422): een fout bij het veld',
+      adres: '/berichten',
+      bff: met({ status: 422 }),
+      handeling: opslaan,
+      klaar: (pagina) => pagina.getByText('Vul een geldig e-mailadres in, of vink de e-mail uit.'),
+    },
+    {
+      naam: 'opslaan-fout',
+      beschrijving: 'De keuze voor e-mail kon niet worden opgeslagen',
+      adres: '/berichten',
+      bff: met({ status: 500 }),
+      handeling: opslaan,
+      klaar: (pagina) => pagina.getByRole('alert').getByText(/Uw voorkeur kon niet worden opgeslagen/),
+    },
+    {
+      naam: 'voorkeur-fout',
+      beschrijving: 'De berichten wel, de keuze voor e-mail niet opgehaald',
+      adres: '/berichten',
+      bff: { [BERICHTEN]: ok(berichten), [VOORKEUR]: { status: 500 } },
+      klaar: (pagina) => pagina.getByRole('alert').getByText(/Uw voorkeur kon niet worden opgehaald/),
+    },
+    {
+      naam: 'berichten-fout',
+      beschrijving: 'De berichten konden niet worden opgehaald',
+      adres: '/berichten',
+      bff: { [BERICHTEN]: { status: 500 }, [VOORKEUR]: ok(kennisgeving) },
+      klaar: (pagina) => pagina.getByRole('alert').getByText(/De berichten konden niet worden opgehaald/),
     },
   ],
 };

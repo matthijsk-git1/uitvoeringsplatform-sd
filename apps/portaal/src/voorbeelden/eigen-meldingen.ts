@@ -1,0 +1,23 @@
+import { type EigenMelding, eigenMeldingenSchema } from '../bff';
+import { ingediend } from './ingediend';
+import { zaak } from './zaak';
+
+// Mijn zaken (`GET /api/portaal/meldingen`): de meldingen waarin de inwoner cliënt is, nieuwste eerst.
+// Alleen synthetisch, met vaste datums. De componenttests (`../App.test.tsx`) en het schermenboek
+// (`tests/schermenboek/portaal/`) lezen dezelfde voorbeelden; `voorbeelden.test.ts` haalt elk door `schema`. Elke
+// andere export hier is een voorbeeld.
+
+export const schema = eigenMeldingenSchema;
+
+/** De nieuwe melding en een in behandeling. */
+export const eigenMeldingen: EigenMelding[] = [
+  {
+    id: ingediend.id,
+    meldingsdatum: ingediend.meldingsdatum,
+    status: 'nieuw',
+    onderzoekstermijn: ingediend.bevestiging.onderzoek,
+  },
+  { id: zaak.id, meldingsdatum: zaak.meldingsdatum, status: zaak.status, onderzoekstermijn: zaak.onderzoekstermijn },
+];
+
+export const geenMeldingen: EigenMelding[] = [];

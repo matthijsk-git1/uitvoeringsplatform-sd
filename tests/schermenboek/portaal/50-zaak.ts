@@ -1,8 +1,28 @@
-import { ok, type Scherm } from '../scherm.ts';
-import { documenten, inwoner, zaak } from './voorbeelden.ts';
+import type { Page } from 'playwright';
+import { documenten, geenDocumenten } from '../../../apps/portaal/src/voorbeelden/documenten.ts';
+import { inwoner } from '../../../apps/portaal/src/voorbeelden/ik.ts';
+import { planOntvangen } from '../../../apps/portaal/src/voorbeelden/plan.ts';
+import { zaak, zaakMetPlan, zaakZonderVerslag } from '../../../apps/portaal/src/voorbeelden/zaak.ts';
+import { type Antwoord, nietGevonden, ok, type Scherm } from '../scherm.ts';
 
 // Eén eigen melding: termijn, hulpvraag, aanvraag (R-016), het verslag, het persoonlijk plan (R-020) en wat de
-// consulent deelde (R-018).
+// consulent deelde (R-018). Niet gevonden of niet van u is voor het portaal hetzelfde (R-007).
+const adres = `/meldingen/${zaak.id}`;
+const ZAAK = `GET /api/portaal/meldingen/${zaak.id}`;
+const DOCUMENTEN = `GET /api/portaal/meldingen/${zaak.id}/documenten`;
+const PLAN = `POST /api/portaal/meldingen/${zaak.id}/persoonlijk-plan`;
+
+/** Een verzonnen PDF; de nagebootste BFF kijkt niet naar de inhoud. */
+const PDF = Buffer.from('%PDF-1.7 synthetisch');
+
+async function stuurPlan(pagina: Page): Promise<void> {
+  await pagina.getByLabel('Kies uw plan').setInputFiles({ name: 'plan.pdf', mimeType: 'application/pdf', buffer: PDF });
+  await pagina.getByRole('button', { name: 'Plan versturen' }).click();
+}
+
+/** De zaak met een verstrekt verslag en een gedeeld document, plus wat het plan oplevert. */
+const metPlan = (plan: Antwoord) => ({ [ZAAK]: ok(zaak), [DOCUMENTEN]: ok(documenten), [PLAN]: plan });
+
 export const scherm: Scherm = {
   titel: 'Eén eigen melding',
   wie: inwoner,
@@ -10,12 +30,84 @@ export const scherm: Scherm = {
     {
       naam: 'met-verslag-en-document',
       beschrijving: 'Met een verstrekt verslag en een gedeeld document',
-      adres: `/meldingen/${zaak.id}`,
-      bff: {
-        [`GET /api/portaal/meldingen/${zaak.id}`]: ok(zaak),
-        [`GET /api/portaal/meldingen/${zaak.id}/documenten`]: ok(documenten),
-      },
+      adres,
+      bff: { [ZAAK]: ok(zaak), [DOCUMENTEN]: ok(documenten) },
       klaar: (pagina) => pagina.getByRole('link', { name: 'Offerte: traplift' }),
+    },
+    {
+      naam: 'zonder-verslag-en-documenten',
+      beschrijving: 'Nog geen verslag en nog geen gedeelde documenten; een aanvraag kan pas later',
+      adres,
+      bff: { [ZAAK]: ok(zaakZonderVerslag), [DOCUMENTEN]: ok(geenDocumenten) },
+      klaar: (pagina) => pagina.getByText('Er zijn nog geen documenten met u gedeeld.'),
+    },
+    {
+      naam: 'plan-al-ontvangen',
+      beschrijving: 'Een persoonlijk plan is al ontvangen, na de wettelijke plangelegenheid (R-VB3)',
+      adres,
+      bff: { [ZAAK]: ok(zaakMetPlan), [DOCUMENTEN]: ok(documenten) },
+      klaar: (pagina) => pagina.getByText(/Uw persoonlijk plan is ontvangen op/),
+    },
+    {
+      naam: 'plan-verstuurd',
+      beschrijving: 'Het persoonlijk plan is verstuurd',
+      adres,
+      bff: metPlan({ status: 201, lichaam: planOntvangen }),
+      handeling: stuurPlan,
+      klaar: (pagina) => pagina.getByRole('status').getByText('Uw persoonlijk plan is verstuurd.'),
+    },
+    {
+      naam: 'plan-zonder-bestand',
+      beschrijving: 'Plan versturen zonder bestand: een fout bij het veld',
+      adres,
+      bff: { [ZAAK]: ok(zaak), [DOCUMENTEN]: ok(documenten) },
+      handeling: (pagina) => pagina.getByRole('button', { name: 'Plan versturen' }).click(),
+      klaar: (pagina) => pagina.getByText('Kies eerst een bestand.'),
+    },
+    {
+      naam: 'plan-geweigerd',
+      beschrijving: 'De API weigert het bestand (422): alleen PDF, JPEG of PNG tot 5 MB',
+      adres,
+      bff: metPlan({ status: 422 }),
+      handeling: stuurPlan,
+      klaar: (pagina) => pagina.getByText('Alleen PDF, JPEG of PNG, hoogstens 5 MB.'),
+    },
+    {
+      naam: 'plan-bezet',
+      beschrijving: 'De melding is even bezet (503 met Retry-After): het plan is niet verstuurd',
+      adres,
+      bff: metPlan({ status: 503, headers: { 'Retry-After': '2' } }),
+      handeling: stuurPlan,
+      klaar: (pagina) => pagina.getByRole('alert').getByText(/Uw melding is even bezet\. Uw plan is niet verstuurd/),
+    },
+    {
+      naam: 'plan-fout',
+      beschrijving: 'Het plan kon niet worden verstuurd',
+      adres,
+      bff: metPlan({ status: 500 }),
+      handeling: stuurPlan,
+      klaar: (pagina) => pagina.getByRole('alert').getByText(/Uw plan kon niet worden verstuurd/),
+    },
+    {
+      naam: 'documenten-fout',
+      beschrijving: 'De melding wel, de documenten niet opgehaald',
+      adres,
+      bff: { [ZAAK]: ok(zaak), [DOCUMENTEN]: { status: 500 } },
+      klaar: (pagina) => pagina.getByRole('alert').getByText(/De documenten konden niet worden opgehaald/),
+    },
+    {
+      naam: 'niet-gevonden',
+      beschrijving: 'Niet gevonden, of niet van u (404)',
+      adres,
+      bff: { [ZAAK]: nietGevonden },
+      klaar: (pagina) => pagina.getByRole('heading', { level: 1, name: 'Melding niet gevonden' }),
+    },
+    {
+      naam: 'fout',
+      beschrijving: 'De melding kon niet worden opgehaald',
+      adres,
+      bff: { [ZAAK]: { status: 500 } },
+      klaar: (pagina) => pagina.getByRole('alert').getByText(/De melding kon niet worden opgehaald/),
     },
   ],
 };

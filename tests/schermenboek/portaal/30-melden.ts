@@ -1,7 +1,21 @@
-import { ok, type Scherm } from '../scherm.ts';
-import { inwoner, kees } from './voorbeelden.ts';
+import type { Page } from 'playwright';
+import { kees } from '../../../apps/portaal/src/voorbeelden/eigen-gegevens.ts';
+import { inwoner } from '../../../apps/portaal/src/voorbeelden/ik.ts';
+import { nietGevonden, ok, type Scherm } from '../scherm.ts';
 
-// Melden, stap 1 van 3: de eigen gegevens uit de (gesimuleerde) BRP, niet te wijzigen (R-008).
+// Melden in drie stappen (R-008): de eigen gegevens uit de (gesimuleerde) BRP, niet te wijzigen; de hulpvraag; nakijken
+// en versturen. De ontvangstbevestiging na het versturen is een eigen scherm.
+const GEGEVENS = 'GET /api/portaal/mijn-gegevens';
+const MELDEN = 'POST /api/portaal/meldingen';
+
+async function naarNakijken(pagina: Page): Promise<void> {
+  await pagina.getByRole('button', { name: 'Volgende stap' }).click();
+  await pagina
+    .getByRole('textbox', { name: 'Waar heeft u hulp bij nodig?' })
+    .fill('Synthetisch: hulp bij het huishouden');
+  await pagina.getByRole('button', { name: 'Volgende stap' }).click();
+}
+
 export const scherm: Scherm = {
   titel: 'Melden',
   wie: inwoner,
@@ -10,8 +24,52 @@ export const scherm: Scherm = {
       naam: 'stap-1',
       beschrijving: 'Stap 1: uw gegevens',
       adres: '/melden',
-      bff: { 'GET /api/portaal/mijn-gegevens': ok(kees) },
+      bff: { [GEGEVENS]: ok(kees) },
       klaar: (pagina) => pagina.getByText(`${kees.voornamen} ${kees.achternaam}`),
+    },
+    {
+      naam: 'niet-in-de-brp',
+      beschrijving: 'Stap 1: de BRP kent de inwoner niet; melden via het portaal kan dan niet',
+      adres: '/melden',
+      bff: { [GEGEVENS]: nietGevonden },
+      klaar: (pagina) => pagina.getByRole('alert').getByText(/niet gevonden in de Basisregistratie Personen/),
+    },
+    {
+      naam: 'gegevens-fout',
+      beschrijving: 'Stap 1: de gegevens konden niet worden opgehaald',
+      adres: '/melden',
+      bff: { [GEGEVENS]: { status: 500 } },
+      klaar: (pagina) => pagina.getByRole('alert').getByText(/Uw gegevens konden niet worden opgehaald/),
+    },
+    {
+      naam: 'hulpvraag-leeg',
+      beschrijving: 'Stap 2: verder zonder hulpvraag geeft een fout bij het veld',
+      adres: '/melden',
+      bff: { [GEGEVENS]: ok(kees) },
+      async handeling(pagina) {
+        await pagina.getByRole('button', { name: 'Volgende stap' }).click();
+        await pagina.getByRole('button', { name: 'Volgende stap' }).click();
+      },
+      klaar: (pagina) => pagina.getByText('Beschrijf waar u hulp bij nodig heeft.'),
+    },
+    {
+      naam: 'nakijken',
+      beschrijving: 'Stap 3: nakijken, met de keuze voor berichten via het portaal',
+      adres: '/melden',
+      bff: { [GEGEVENS]: ok(kees) },
+      handeling: naarNakijken,
+      klaar: (pagina) => pagina.getByRole('button', { name: 'Melding versturen' }),
+    },
+    {
+      naam: 'versturen-fout',
+      beschrijving: 'Stap 3: de melding kon niet worden verstuurd',
+      adres: '/melden',
+      bff: { [GEGEVENS]: ok(kees), [MELDEN]: { status: 500 } },
+      async handeling(pagina) {
+        await naarNakijken(pagina);
+        await pagina.getByRole('button', { name: 'Melding versturen' }).click();
+      },
+      klaar: (pagina) => pagina.getByRole('alert').getByText(/Uw melding kon niet worden verstuurd/),
     },
   ],
 };

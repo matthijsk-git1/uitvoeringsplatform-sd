@@ -7,7 +7,7 @@ import { setTimeout as wacht } from 'node:timers/promises';
 import { fileURLToPath } from 'node:url';
 import { type Browser, chromium, type Page } from 'playwright';
 import { gemeenten as werkplekGemeenten } from '../../apps/werkplek/src/voorbeelden/gemeenten.ts';
-import { gemeenten as portaalGemeenten } from './portaal/voorbeelden.ts';
+import { gemeenten as portaalGemeenten } from '../../apps/portaal/src/voorbeelden/gemeenten.ts';
 import { type Antwoord, type NagebootsteBff, PEILDATUM, type Scherm, type Toestand, type Wie } from './scherm.ts';
 
 // Het schermenboek (docs/ontwerp/plan-schermenboek.md): bouwt de werkplek en het portaal, start ze in vite preview
@@ -26,6 +26,12 @@ interface Formaat {
   naam?: string;
   breedte: number;
   hoogte: number;
+  /**
+   * Pixels per CSS-pixel in de afbeelding. Een laptop op 1: groot genoeg om op te lezen, en zo blijven de afbeeldingen
+   * en de git-geschiedenis klein (#268, besluit B6; voor het portaal besluit Matthijs 2026-12-04). Een telefoon op 2:
+   * daar is de tekst anders te klein om te lezen.
+   */
+  schaal: 1 | 2;
 }
 
 interface App {
@@ -35,12 +41,6 @@ interface App {
   /** Standaard voor `GET /auth/gemeenten`: de gemeenten op het startscherm. */
   gemeenten: unknown;
   formaten: readonly Formaat[];
-  /**
-   * Pixels per CSS-pixel in de afbeelding. De werkplek op 1: een laptopscherm is groot genoeg om op te lezen, en zo
-   * blijven de afbeeldingen en de git-geschiedenis klein (#268, besluit B6). Het portaal op 2: op telefoonformaat is
-   * de tekst anders te klein om te lezen.
-   */
-  schaal: 1 | 2;
 }
 
 const APPS: readonly App[] = [
@@ -49,8 +49,7 @@ const APPS: readonly App[] = [
     titel: 'Werkplek',
     pakket: '@uitvoeringsplatform/werkplek',
     gemeenten: werkplekGemeenten,
-    formaten: [{ breedte: 1280, hoogte: 800 }],
-    schaal: 1,
+    formaten: [{ breedte: 1280, hoogte: 800, schaal: 1 }],
   },
   {
     naam: 'portaal',
@@ -58,10 +57,9 @@ const APPS: readonly App[] = [
     pakket: '@uitvoeringsplatform/portaal',
     gemeenten: portaalGemeenten,
     formaten: [
-      { naam: 'telefoon', breedte: 390, hoogte: 844 },
-      { naam: 'laptop', breedte: 1280, hoogte: 800 },
+      { naam: 'telefoon', breedte: 390, hoogte: 844, schaal: 2 },
+      { naam: 'laptop', breedte: 1280, hoogte: 800, schaal: 1 },
     ],
-    schaal: 2,
   },
 ];
 
@@ -274,7 +272,7 @@ async function leg(
 ): Promise<Buffer> {
   const context = await browser.newContext({
     viewport: { width: formaat.breedte, height: formaat.hoogte },
-    deviceScaleFactor: app.schaal,
+    deviceScaleFactor: formaat.schaal,
     locale: 'nl-NL',
     timezoneId: 'Europe/Amsterdam',
     reducedMotion: 'reduce',
@@ -360,8 +358,8 @@ function readme(schermen: Map<App['naam'], SchermBestand[]>): string {
     '',
     'Gemaakt door `pnpm schermenboek` (`tests/schermenboek/`); niet met de hand aanpassen. Elk scherm in elke',
     'toestand, met een nagebootste BFF en alleen synthetische gegevens. De werkplek op laptopformaat (1280 breed,',
-    `peildatum ${PEILDATUM}), op schaal 1; het portaal op een telefoon (390 breed) en een laptop (1280 breed), op`,
-    'schaal 2, anders is de tekst op de telefoon te klein. Een nieuw scherm is een nieuw bestand in',
+    `peildatum ${PEILDATUM}) en het portaal op een telefoon (390 breed) en een laptop (1280 breed). Een laptop op`,
+    'schaal 1; een telefoon op schaal 2, want anders is de tekst te klein. Een nieuw scherm is een nieuw bestand in',
     '`tests/schermenboek/<app>/`; een nieuwe toestand een regel in dat bestand.',
     '',
     'Een pull request legt alleen de eigen schermen vast, met `pnpm schermenboek <app>/<scherm>`: het lettertype',
@@ -403,9 +401,14 @@ const begin = Date.now();
 const schermen = new Map<App['naam'], SchermBestand[]>();
 for (const app of APPS) schermen.set(app.naam, await schermenVan(app.naam));
 
-// Het filter: `pnpm schermenboek [<app> | <app>/<scherm>]...`. Zonder filter alle schermen.
+// Het filter: `pnpm schermenboek [--controle] [<app> | <app>/<scherm>]...`. Zonder filter alle schermen.
 // `pnpm schermenboek -- werkplek/zaak` geeft de `--` door; die telt niet mee.
-const filter = process.argv.slice(2).filter((argument) => argument !== '--');
+// Met `--controle` (CI, #266): elk scherm in elke toestand, met dezelfde toetsen (CSP, een verzoek zonder nagebootst
+// antwoord, een BSN, de tijdsgrens), maar het schrijft en ruimt niets op. Geen vergelijking op pixels: het lettertype
+// verschilt per machine. Zo bewaakt CI dat het commando blijft werken, niet hoe de schermen eruitzien.
+const argumenten = process.argv.slice(2).filter((argument) => argument !== '--');
+const controle = argumenten.includes('--controle');
+const filter = argumenten.filter((argument) => argument !== '--controle');
 const bekend = APPS.flatMap((app) => [app.naam, ...(schermen.get(app.naam) ?? []).map((s) => `${app.naam}/${s.naam}`)]);
 const onbekend = filter.filter((f) => !bekend.includes(f));
 if (onbekend.length > 0) {
@@ -429,7 +432,7 @@ if (bouw.status !== 0) {
 let browser: Browser | undefined;
 let bffValkuil: Server | undefined;
 const fouten: string[] = [];
-const telling = { nieuw: 0, veranderd: 0, gelijk: 0, weg: 0 };
+const telling = { nieuw: 0, veranderd: 0, gelijk: 0, weg: 0, gecontroleerd: 0 };
 try {
   console.log('== vite preview starten');
   bffValkuil = await valkuil();
@@ -462,7 +465,8 @@ try {
             const afbeelding = await leg(browser, app, origins[i] as string, wie, toestand, formaat);
             // Een fout die buiten `leg` om binnenkwam (zie `meldFout`): dan geen afbeelding.
             if (foutenVanDeToestand.length > 0) throw new Error(foutenVanDeToestand.join('\n  '));
-            telling[schrijf(join(UITVOER, app.naam, bestand), afbeelding)]++;
+            if (controle) telling.gecontroleerd++;
+            else telling[schrijf(join(UITVOER, app.naam, bestand), afbeelding)]++;
             console.log(`ok: ${lopend}`);
           } catch (fout) {
             const melding = fout instanceof Error ? fout.message : String(fout);
@@ -489,6 +493,14 @@ if (fouten.length > 0) {
   console.error(`\nSchermenboek: ${fouten.length} fout(en); niets opgeruimd en de README niet bijgewerkt.`);
   for (const fout of fouten) console.error(`FOUT: ${fout}`);
   process.exit(1);
+}
+
+if (controle) {
+  const seconden = Math.round((Date.now() - begin) / 1000);
+  console.log(
+    `\nSchermenboek gecontroleerd in ${seconden} s: ${telling.gecontroleerd} afbeeldingen gemaakt, niets geschreven.`,
+  );
+  process.exit(0);
 }
 
 // Opruimen. Een afbeelding van een scherm dat er niet meer is, gaat altijd weg: die hoort bij geen enkel scherm.

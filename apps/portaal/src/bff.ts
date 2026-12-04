@@ -6,17 +6,17 @@ import { z } from 'zod';
 /** Verplicht bij elk wijzigend verzoek; de BFF weigert anders (CSRF, ADR-0026: dezelfde header). */
 const CSRF = { 'X-Werkplek': '1' };
 
-const ikSchema = z.object({ gemeente: z.string(), rollen: z.array(z.string()) });
-const gemeentenSchema = z.array(z.object({ id: z.string(), naam: z.string() }));
+export const ikSchema = z.object({ gemeente: z.string(), rollen: z.array(z.string()) });
+export const gemeentenSchema = z.array(z.object({ id: z.string(), naam: z.string() }));
 const termijnSchema = z.object({ einddatum: z.string(), uitleg: z.string() });
-const eigenGegevensSchema = z.object({
+export const eigenGegevensSchema = z.object({
   voornamen: z.string(),
   achternaam: z.string(),
   geboortedatum: z.string(),
   adres: z.object({ straat: z.string(), huisnummer: z.string(), postcode: z.string(), woonplaats: z.string() }),
   herkomst: z.literal('brp'),
 });
-const ingediendSchema = z.object({
+export const ingediendSchema = z.object({
   id: z.string(),
   meldingsdatum: z.string(),
   bevestiging: z.object({
@@ -31,7 +31,7 @@ const eigenMeldingSchema = z.object({
   status: z.string(),
   onderzoekstermijn: termijnSchema,
 });
-const eigenZaakSchema = eigenMeldingSchema.extend({
+export const eigenZaakSchema = eigenMeldingSchema.extend({
   hulpvraag: z.string().nullable(),
   verslagVerstrekt: z.boolean(),
   aanvragenMogelijk: z.object({
@@ -54,7 +54,7 @@ const correctieInHetVerslagSchema = z.object({
   status: correctiestatusSchema,
   nieuweVersie: z.number().int().nullable(),
 });
-const correctieSchema = z.object({
+export const correctieSchema = z.object({
   id: z.string(),
   melding: z.string(),
   versie: z.number().int(),
@@ -85,7 +85,7 @@ const berichtInDeLijstSchema = z.discriminatedUnion('soort', [
     toegankelijkOp: z.string(),
   }),
 ]);
-const berichtSchema = z.discriminatedUnion('soort', [
+export const berichtSchema = z.discriminatedUnion('soort', [
   z.object({
     id: z.string(),
     melding: z.string(),
@@ -103,7 +103,7 @@ const berichtSchema = z.discriminatedUnion('soort', [
 ]);
 const voorkeurSchema = z.object({ adres: z.string().nullable(), wilKennisgeving: z.boolean() });
 /** Zoals de API hem geeft: met `opnieuwInstellen` na een herstel (KG9). */
-const voorkeurVanDeApiSchema = voorkeurSchema.extend({ opnieuwInstellen: z.boolean() });
+export const voorkeurVanDeApiSchema = voorkeurSchema.extend({ opnieuwInstellen: z.boolean() });
 const eigenDocumentSchema = z.object({
   id: z.string(),
   soort: z.enum(['medisch advies', 'offerte', 'persoonlijk plan', 'overig']),
@@ -112,7 +112,7 @@ const eigenDocumentSchema = z.object({
   grootte: z.number().int(),
   gedeeldOp: z.string(),
 });
-const eigenVerslagSchema = z.object({
+export const eigenVerslagSchema = z.object({
   melding: z.string(),
   verslag: z.string(),
   versie: z.number().int(),
@@ -130,6 +130,19 @@ const eigenVerslagSchema = z.object({
   reactie: reactieSchema.nullable(),
   correctieverzoeken: z.array(correctieInHetVerslagSchema),
 });
+
+// De schema's van de antwoorden van de BFF; de voorbeelden (`./voorbeelden/`) gaan er ook door.
+export const eigenMeldingenSchema = z.array(eigenMeldingSchema);
+export const eigenDocumentenSchema = z.array(eigenDocumentSchema);
+export const berichtenSchema = z.array(berichtInDeLijstSchema);
+export const reactieOpgeslagenSchema = z.object({ reactie: reactieSchema });
+export const correctieGevraagdSchema = z.object({
+  correctieverzoek: z.string(),
+  versie: z.number().int(),
+  ingediendOp: z.string(),
+  status: z.literal('open'),
+});
+export const planOntvangenSchema = z.object({ ontvangenOp: z.string() });
 
 export type Ik = z.infer<typeof ikSchema>;
 export type Gemeente = z.infer<typeof gemeentenSchema>[number];
@@ -216,7 +229,7 @@ export async function meld(hulpvraag: string, instemmingPortaal = false): Promis
 }
 
 export async function haalEigenMeldingen(): Promise<EigenMelding[]> {
-  return json(await fetch('/api/portaal/meldingen'), z.array(eigenMeldingSchema));
+  return json(await fetch('/api/portaal/meldingen'), eigenMeldingenSchema);
 }
 
 /** Eén eigen melding; undefined als die niet bestaat of niet van jou is (404). */
@@ -243,7 +256,7 @@ export async function reageer(
     headers: { ...CSRF, 'content-type': 'application/json' },
     body: JSON.stringify(antwoorden),
   });
-  return (await json(antwoord, z.object({ reactie: reactieSchema }))).reactie;
+  return (await json(antwoord, reactieOpgeslagenSchema)).reactie;
 }
 
 /** Correctie vragen op de laatste versie van het verslag (R-017); de tekst is verplicht. */
@@ -253,15 +266,7 @@ export async function vraagCorrectie(id: string, tekst: string): Promise<Correct
     headers: { ...CSRF, 'content-type': 'application/json' },
     body: JSON.stringify({ tekst }),
   });
-  const gevraagd = await json(
-    antwoord,
-    z.object({
-      correctieverzoek: z.string(),
-      versie: z.number().int(),
-      ingediendOp: z.string(),
-      status: z.literal('open'),
-    }),
-  );
+  const gevraagd = await json(antwoord, correctieGevraagdSchema);
   return {
     id: gevraagd.correctieverzoek,
     versie: gevraagd.versie,
@@ -284,7 +289,7 @@ export async function haalCorrectie(id: string, correctie: string): Promise<Corr
 export async function haalEigenDocumenten(id: string): Promise<EigenDocument[] | undefined> {
   const antwoord = await fetch(`/api/portaal/meldingen/${encodeURIComponent(id)}/documenten`);
   if (antwoord.status === 404) return undefined;
-  return json(antwoord, z.array(eigenDocumentSchema));
+  return json(antwoord, eigenDocumentenSchema);
 }
 
 /** Een bestand als base64, in stukken: een groot bestand in één keer laat de stack overlopen. */
@@ -301,12 +306,12 @@ export async function dienPlanIn(id: string, bestand: Blob): Promise<string> {
     headers: { ...CSRF, 'content-type': 'application/json' },
     body: JSON.stringify({ inhoud: alsBase64(new Uint8Array(await bestand.arrayBuffer())) }),
   });
-  return (await json(antwoord, z.object({ ontvangenOp: z.string() }))).ontvangenOp;
+  return (await json(antwoord, planOntvangenSchema)).ontvangenOp;
 }
 
 /** De eigen berichten, nieuwste eerst (R-021, ADR-0031). */
 export async function haalBerichten(): Promise<BerichtInDeLijst[]> {
-  return json(await fetch('/api/portaal/berichten'), z.array(berichtInDeLijstSchema));
+  return json(await fetch('/api/portaal/berichten'), berichtenSchema);
 }
 
 /** Eén eigen bericht; undefined als het niet bestaat of niet van jou is (404). */

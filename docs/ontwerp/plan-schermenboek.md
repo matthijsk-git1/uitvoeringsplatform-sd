@@ -48,7 +48,8 @@ schrijft de afbeeldingen. Geen database, geen Keycloak, geen Docker.
 - **Geen poort in de pipeline die op pixels vergelijkt** (opdracht). Lettertypen verschillen per machine; de
   afbeeldingen zijn om naar te kijken.
 - **Niet in CI.** Of CI moet bewaken dat het commando blijft werken, is een verbetering van de pipeline: een
-  issue.
+  issue. Aanvulling 2026-12-04 (#266): CI bewaakt het nu met `pnpm schermenboek --controle` in de job `omgeving`.
+  Dat opent elk scherm in elke toestand met dezelfde toetsen, maar schrijft niets en vergelijkt niet op pixels.
 - **Geen nieuwe dependency.**
 - **Een PR werkt alleen de afbeeldingen van de eigen schermen bij,** anders botsen de PR's op binaire bestanden.
 

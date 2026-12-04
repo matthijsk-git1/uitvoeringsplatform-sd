@@ -415,7 +415,7 @@ Stap B3 van `docs/ontwerp/plan-testgegevens-brp-v.md`: keuze 6 en 7 uit de aanvu
   database terug, ook de tabellen van `personen`; via de poort kan dat niet.
 - [F] De lintregel sluit `database/herstel.ts` nu expliciet uit, naast de adapter van `personen` en de migraties.
   Hij weigert nu ook een `sql`-template die `persoon` of `herkomst` als tabel noemt (na `from`, `join`, `into`,
-  `update` of `table`, ook met `public.` ervoor). Een kolom die `persoon` heet, in een andere tabel, mag. De
+  `update` of `table`, ook met `public.` ervoor, en ook direct gevolgd door `(` of `,`). Een kolom die `persoon` heet, in een andere tabel, mag. De
   gevallen staan in `scripts/ci/test-lintregel.mjs`, ook dat het herstel mag en dat een ander bestand in
   `database/` het niet mag.
 - [A] `sql.raw` met een tekst die de regel niet kan lezen, blijft buiten de lintregel. Semgrep weigert zo'n tekst

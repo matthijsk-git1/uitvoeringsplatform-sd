@@ -93,6 +93,14 @@ const gevallen = [
     true,
   ],
   ['herkomst toevoegen met sql wordt geweigerd', ADAPTER, RAUW('INSERT INTO herkomst (id) values (1)'), true],
+  ['herkomst( zonder spatie met sql wordt geweigerd', ADAPTER, RAUW('INSERT INTO herkomst(id) values (1)'), true],
+  [
+    'public.persoon( zonder spatie met sql wordt geweigerd',
+    ADAPTER,
+    RAUW('insert into public.persoon(id) values (1)'),
+    true,
+  ],
+  ['persoon met een komma erna met sql wordt geweigerd', ADAPTER, RAUW('select 1 from persoon, melding'), true],
   [
     'persoon joinen met sql wordt geweigerd',
     ADAPTER,

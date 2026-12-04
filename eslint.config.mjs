@@ -73,7 +73,7 @@ export default defineConfig(
         },
         {
           selector:
-            "TaggedTemplateExpression[tag.name='sql'] TemplateElement[value.raw=/\\b(from|join|into|update|table)\\s+(\\w+\\.)?\x22?(persoon|herkomst)\x22?(\\s|$|;|\\))/i]",
+            "TaggedTemplateExpression[tag.name='sql'] TemplateElement[value.raw=/\\b(from|join|into|update|table)\\s+(\\w+\\.)?\x22?(persoon|herkomst)\\b/i]",
           message: PERSONEN_VIA_POORT,
         },
       ],

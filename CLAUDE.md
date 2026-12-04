@@ -66,7 +66,9 @@ TypeScript strict; geen `any` zonder reden in een commentaar.
   `portaal` en een vers wachtwoord per testgebruiker in Keycloak (alleen in het geheugen en in de
   terminal), en start API, BFF en werkplek (5173), en de BFF van het portaal (3002) en het portaal
   (5174, ADR-0026), en de kennisgever (elke 10 seconden; de mail in Mailpit op `http://127.0.0.1:8025`,
-  ADR-0031). Vereist Docker, jq, openssl en de poorten 3000, 3001, 3002, 5173 en 5174. Een demo met alle
+  ADR-0031). Meldt aan het eind als de teamwerkvoorraad gegroeid is (meldingen uit het portaal aan niemand
+  toegewezen, teams uit oude testruns; gooit niets weg, #275). Vereist Docker, jq, openssl en de poorten 3000, 3001,
+  3002, 5173 en 5174. Een demo met alle
   schermen van werkplek en portaal: `docs/demo/werkplek-en-portaal.md`
 - `pnpm cluster:op`: lokaal kind-cluster van niets tot werkend platform (ADR-0021, ADR-0022,
   ADR-0023): registry, images bouwen, SBOM en scan, CA en certificaten, wegwerpsecrets, Flux

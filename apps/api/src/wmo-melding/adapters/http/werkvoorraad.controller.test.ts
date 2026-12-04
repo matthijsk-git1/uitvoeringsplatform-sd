@@ -1,15 +1,20 @@
-import { BadRequestException, ForbiddenException, UnprocessableEntityException } from '@nestjs/common';
+import {
+  BadRequestException,
+  ForbiddenException,
+  NotFoundException,
+  UnprocessableEntityException,
+} from '@nestjs/common';
 import { describe, expect, it } from 'vitest';
 import { parseGemeente } from '../../../gemeente/gemeente.js';
 import { type Geheugenmelding, GeheugenVerdeelopslag } from '../../application/geheugen-verdeelopslag.testhulp.js';
-import { MeldingHerverdelen } from '../../application/melding-herverdelen.js';
+import { InvoerMetReden, MeldingHerverdelen, OngeldigeInvoer } from '../../application/melding-herverdelen.js';
 import type { MeldingInzien } from '../../application/melding-inzien.js';
 import type { MeldingOppakken } from '../../application/melding-oppakken.js';
 import type { TeamwerkvoorraadBekijken } from '../../application/teamwerkvoorraad-bekijken.js';
 import { WerkOverdragen } from '../../application/werk-overdragen.js';
 import { WerkvoorraadBekijken } from '../../application/werkvoorraad-bekijken.js';
 import { kalenderdatum } from '../../domain/kalenderdatum.js';
-import { WerkvoorraadController } from './werkvoorraad.controller.js';
+import { alsHttpFout, WerkvoorraadController } from './werkvoorraad.controller.js';
 
 // ADR-0020, aanvulling 2026-11-13: een vormfout aan de grens (Zod) is 400 zonder auditregel; er wordt geen
 // melding of team opgezocht. Een fout in de inhoud is 422 met een auditregel. De controller met de echte use
@@ -131,5 +136,77 @@ describe('overdragen: vormfout 400 zonder auditregel, inhoudsfout 422 met (ADR-0
 
     expect(opslag.audit.map((a) => [a.regel.handeling, a.regel.objectId])).toEqual([['overdragen geweigerd', 'T-V1']]);
     expect(opslag.meldingen[0]?.toegewezenAan).toBe('C-15');
+  });
+});
+
+// ADR-0028, aanvulling 2026-12-04 (#255): een 422 van herverdelen, overdragen en een document toevoegen noemt naast
+// de zin in `message` de fout als vaste waarde in `reden`. `message` blijft zoals hij was.
+function antwoord(uitzondering: unknown): unknown {
+  if (!(uitzondering instanceof UnprocessableEntityException)) throw new Error('Geen 422');
+  return uitzondering.getResponse();
+}
+
+const vierTweeTwee = (reden: string) => ({
+  message: `Ongeldige invoer: ${reden}`,
+  error: 'Unprocessable Entity',
+  statusCode: 422,
+  reden,
+});
+
+describe('herverdelen en overdragen: een 422 met de fout als reden (ADR-0028, aanvulling 2026-12-04)', () => {
+  it.each([
+    ['zonder reden', { naar: 'C-20' }, 'reden ontbreekt'],
+    ['een onbekende reden', { naar: 'C-20', reden: 'vakantie' }, 'onbekende reden'],
+    ['anders zonder toelichting', { naar: 'C-20', reden: 'anders' }, 'toelichting ontbreekt'],
+    [
+      'een te lange toelichting',
+      { naar: 'C-20', reden: 'afwezig', toelichting: 'x'.repeat(501) },
+      'toelichting te lang',
+    ],
+    ['zonder consulent', { reden: 'afwezig' }, 'consulent ontbreekt'],
+    ['naar de huidige consulent', { naar: 'C-15', reden: 'afwezig' }, 'nieuwe consulent is dezelfde als de huidige'],
+  ])('herverdelen %s: reden %s', async (_omschrijving, body, reden) => {
+    const { controller } = opzet();
+
+    expect(antwoord(await fout(controller.herverdeel(tl1, 'M-1', body)))).toEqual(vierTweeTwee(reden));
+  });
+
+  it.each([
+    ['zonder reden', { van: 'C-15', naar: 'C-20' }, 'reden ontbreekt'],
+    ['zonder van', { naar: 'C-20', reden: 'afwezig' }, 'vorige consulent ontbreekt'],
+    ['zonder naar', { van: 'C-15', reden: 'afwezig' }, 'consulent ontbreekt'],
+    [
+      'van gelijk aan naar',
+      { van: 'C-15', naar: 'C-15', reden: 'afwezig' },
+      'nieuwe consulent is dezelfde als de vorige',
+    ],
+  ])('overdragen %s: reden %s', async (_omschrijving, body, reden) => {
+    const { controller } = opzet();
+
+    expect(antwoord(await fout(controller.draagOver(tl1, 'T-V1', body)))).toEqual(vierTweeTwee(reden));
+  });
+
+  it('een weigering van toegang blijft een kale 404, zonder reden', async () => {
+    const { controller } = opzet();
+
+    const weigering = await fout(controller.herverdeel({ ...tl1, id: 'TL-9' }, 'M-1', {}));
+    expect(weigering).toBeInstanceOf(NotFoundException);
+    expect((weigering as NotFoundException).getResponse()).not.toHaveProperty('reden');
+  });
+});
+
+describe('alsHttpFout: alleen een InvoerMetReden krijgt een reden', () => {
+  it('een document dat geen PDF, JPEG of PNG is: reden naast de zin', () => {
+    expect(antwoord(alsHttpFout(new InvoerMetReden('alleen PDF, JPEG of PNG')))).toEqual(
+      vierTweeTwee('alleen PDF, JPEG of PNG'),
+    );
+  });
+
+  it('een andere invoerfout (zoals bij een contactmoment) houdt alleen de zin', () => {
+    expect(antwoord(alsHttpFout(new OngeldigeInvoer('de persoon bij het contactmoment heeft geen BSN')))).toEqual(
+      new UnprocessableEntityException(
+        'Ongeldige invoer: de persoon bij het contactmoment heeft geen BSN',
+      ).getResponse(),
+    );
   });
 });

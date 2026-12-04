@@ -285,7 +285,7 @@ describe('toevoegen', () => {
     ['onderwerp te lang', 'Omschrijving van het document', 'De omschrijving is langer dan 200 tekens.'],
     ['onderwerp ontbreekt', 'Omschrijving van het document', 'Vul een omschrijving in.'],
   ])('de API weigert (422, "%s"): het scherm noemt de eis bij het veld', async (fout, veld, tekst) => {
-    bff.routes[TOEVOEGEN] = () => ({ status: 422, lichaam: { message: `Ongeldige invoer: ${fout}` } });
+    bff.routes[TOEVOEGEN] = () => ({ status: 422, lichaam: { message: `Ongeldige invoer: ${fout}`, reden: fout } });
     await open();
 
     vulIn({ bestand: pdf(), soort: 'Offerte', herkomst: 'Inwoner', omschrijving: 'offerte' });
@@ -301,7 +301,7 @@ describe('toevoegen', () => {
     ['onbekende soort', 'Soort', 'Kies een soort uit de lijst.'],
     ['onbekende herkomst', 'Herkomst', 'Kies een herkomst uit de lijst.'],
   ])('de API weigert (422, "%s"): bij de groep', async (fout, groep, tekst) => {
-    bff.routes[TOEVOEGEN] = () => ({ status: 422, lichaam: { message: `Ongeldige invoer: ${fout}` } });
+    bff.routes[TOEVOEGEN] = () => ({ status: 422, lichaam: { message: `Ongeldige invoer: ${fout}`, reden: fout } });
     await open();
 
     vulIn({ bestand: pdf(), soort: 'Offerte', herkomst: 'Inwoner', omschrijving: 'offerte' });

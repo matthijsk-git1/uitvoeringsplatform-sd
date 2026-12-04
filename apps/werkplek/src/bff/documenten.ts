@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { BffFout, CSRF, json, opnieuwNa } from './basis';
+import { BffFout, CSRF, json, opnieuwNa, redenVan422 } from './basis';
 
 // De documenten bij een melding (W5; R-018, ADR-0030): de lijst, toevoegen, ophalen als bijlage en vrijgeven aan
 // de inwoner. De schema's volgen precies wat de API geeft (`DocumentVoorDeConsulent` in
@@ -50,9 +50,6 @@ export async function haalDocumenten(melding: string): Promise<Document[] | unde
   return json(antwoord, documentenSchema);
 }
 
-/** Wat de API zegt bij een weigering met 422: welke eis niet gehaald is (`Ongeldige invoer: <fout>`). */
-const weigeringSchema = z.object({ message: z.string() });
-
 /**
  * Het antwoord zegt niet of de API het deed: de BFF brak het verzoek af na zijn timeout (504) of bereikte de API
  * niet goed (502), de verbinding viel weg, of een geslaagd antwoord was niet te lezen. De API kan dan wel klaar zijn:
@@ -84,8 +81,11 @@ export type Toevoeging =
   | { soort: 'niet gevonden' }
   /** De BFF of nginx weigert de body (413). */
   | { soort: 'te groot' }
-  /** De API toetst soort, herkomst, omschrijving en inhoud (422); `fout` is wat zij noemt, zonder voorvoegsel. */
-  | { soort: 'ongeldig'; fout: string }
+  /**
+   * De API toetst soort, herkomst, omschrijving en inhoud (422); `reden` is de eis die niet gehaald is, als vaste
+   * waarde (ADR-0028, aanvulling 2026-12-04), of leeg.
+   */
+  | { soort: 'ongeldig'; reden: string }
   | { soort: 'bezet'; opnieuwNa: number | null }
   | { soort: 'onzeker' };
 
@@ -123,10 +123,7 @@ export async function voegDocumentToe(melding: string, invoer: Documentinvoer): 
   if (antwoord.status === 404) return { soort: 'niet gevonden' };
   if (antwoord.status === 413) return { soort: 'te groot' };
   if (antwoord.status === 503) return { soort: 'bezet', opnieuwNa: opnieuwNa(antwoord) };
-  if (antwoord.status === 422) {
-    const lichaam = weigeringSchema.safeParse(await antwoord.json().catch(() => null));
-    return { soort: 'ongeldig', fout: lichaam.success ? lichaam.data.message.replace(/^Ongeldige invoer: /, '') : '' };
-  }
+  if (antwoord.status === 422) return { soort: 'ongeldig', reden: await redenVan422(antwoord) };
   if (antwoord.status !== 201) throw new BffFout(antwoord.status);
   const document = await geslaagd(antwoord);
   return document ? { soort: 'toegevoegd', document } : { soort: 'onzeker' };

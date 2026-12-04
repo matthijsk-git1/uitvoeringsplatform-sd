@@ -163,12 +163,17 @@ describe('documenten voor de consulent (R-018, GC-067)', () => {
   });
 
   it('invoerfouten: een ander type 422, ongeldige base64 400, net boven 5 MB 422', async () => {
-    expect((await vraag('POST', documenten(), 'fatima', document(Buffer.from('<html>')))).status).toBe(422);
+    const html = await vraag('POST', documenten(), 'fatima', document(Buffer.from('<html>')));
+    expect(html.status).toBe(422);
+    // ADR-0028, aanvulling 2026-12-04: de fout als vaste waarde naast de zin.
+    expect(await html.json()).toMatchObject({ reden: 'alleen PDF, JPEG of PNG' });
     expect((await vraag('POST', documenten(), 'fatima', { ...document(), inhoud: 'geen base64!' })).status).toBe(400);
     // Net boven 5 MB, maar als base64 onder de 7 MB van de body: het domein weigert het.
     const netTeGroot = Buffer.alloc(5 * 1024 * 1024 + 1024);
     pdf.copy(netTeGroot);
-    expect((await vraag('POST', documenten(), 'fatima', document(netTeGroot))).status).toBe(422);
+    const teGroot = await vraag('POST', documenten(), 'fatima', document(netTeGroot));
+    expect(teGroot.status).toBe(422);
+    expect(await teGroot.json()).toMatchObject({ reden: 'het document is groter dan 5 MB' });
   });
 
   it('de grote body alleen op deze route: 200 kB naar een andere route 413; meer dan 7 MB ook hier 413', async () => {

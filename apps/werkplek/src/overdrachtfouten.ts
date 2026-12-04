@@ -1,20 +1,17 @@
-// Welke fout van de API bij overdragen bij welk veld hoort, en in welke woorden (T3; R-010). De API geeft bij een
-// 422 geen veld, alleen de zin `Ongeldige invoer: <fout>` (`werk-overdragen.ts` en `toetsReden` in
-// `domain/herverdelen.ts`). Ze noemt één fout per keer, in deze volgorde: eerst de reden, dan van wie, dan naar wie.
-// `overdrachtfouten.test.ts` legt de sleutels naast de fouten in de code van de API.
+// Welke reden van een 422 bij overdragen bij welk veld hoort, en in welke woorden (T3; R-010). De API geeft de fout
+// als vaste waarde in `reden` (ADR-0028, aanvulling 2026-12-04). Ze noemt één fout per keer, in deze volgorde: eerst
+// de reden, dan van wie, dan naar wie.
 
-import { FOUT_BIJ_VELD } from './herverdeeleisen';
+import { FOUT_BIJ_REDEN, type Redenfout } from './herverdeeleisen';
 
 export type Overdrachtveld = 'van' | 'naar' | 'reden' | 'toelichting';
 
-/**
- * De fouten van `toetsReden` (reden en toelichting) zijn bij herverdelen en overdragen dezelfde, met dezelfde tekst:
- * die komen uit `herverdeeleisen.ts`. Wat daar bij `naar` staat, hoort bij herverdelen alleen.
- */
-const VAN_TOETS_REDEN = Object.fromEntries(Object.entries(FOUT_BIJ_VELD).filter(([, { veld }]) => veld !== 'naar'));
+/** De redenen van een 422 bij overdragen, zoals ADR-0028 (aanvulling 2026-12-04) ze noemt. */
+export type Overdrachtfout =
+  Redenfout | 'vorige consulent ontbreekt' | 'consulent ontbreekt' | 'nieuwe consulent is dezelfde als de vorige';
 
-export const FOUT_BIJ_OVERDRAGEN: Readonly<Record<string, { veld: Overdrachtveld; tekst: string }>> = {
-  ...VAN_TOETS_REDEN,
+const FOUT_BIJ_OVERDRAGEN: Readonly<Record<Overdrachtfout, { veld: Overdrachtveld; tekst: string }>> = {
+  ...FOUT_BIJ_REDEN,
   'vorige consulent ontbreekt': { veld: 'van', tekst: 'Kies van wie het werk overgaat.' },
   'consulent ontbreekt': { veld: 'naar', tekst: 'Kies naar wie het werk gaat.' },
   'nieuwe consulent is dezelfde als de vorige': {
@@ -22,3 +19,8 @@ export const FOUT_BIJ_OVERDRAGEN: Readonly<Record<string, { veld: Overdrachtveld
     tekst: 'Het werk kan niet naar dezelfde consulent. Kies een andere.',
   },
 };
+
+/** Het veld en de tekst voor de reden van een 422 bij overdragen, of `undefined` bij een onbekende reden. */
+export function foutBijOverdragen(reden: string): { veld: Overdrachtveld; tekst: string } | undefined {
+  return Object.hasOwn(FOUT_BIJ_OVERDRAGEN, reden) ? FOUT_BIJ_OVERDRAGEN[reden as Overdrachtfout] : undefined;
+}

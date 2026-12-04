@@ -2,8 +2,8 @@
 
 Gemaakt door `pnpm schermenboek` (`tests/schermenboek/`); niet met de hand aanpassen. Elk scherm in elke
 toestand, met een nagebootste BFF en alleen synthetische gegevens. De werkplek op laptopformaat (1280 breed,
-peildatum 2026-11-16), op schaal 1; het portaal op een telefoon (390 breed) en een laptop (1280 breed), op
-schaal 2, anders is de tekst op de telefoon te klein. Een nieuw scherm is een nieuw bestand in
+peildatum 2026-11-16) en het portaal op een telefoon (390 breed) en een laptop (1280 breed). Een laptop op
+schaal 1; een telefoon op schaal 2, want anders is de tekst te klein. Een nieuw scherm is een nieuw bestand in
 `tests/schermenboek/<app>/`; een nieuwe toestand een regel in dat bestand.
 
 Een pull request legt alleen de eigen schermen vast, met `pnpm schermenboek <app>/<scherm>`: het lettertype

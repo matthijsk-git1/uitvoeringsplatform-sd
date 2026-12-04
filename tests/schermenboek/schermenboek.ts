@@ -26,6 +26,12 @@ interface Formaat {
   naam?: string;
   breedte: number;
   hoogte: number;
+  /**
+   * Pixels per CSS-pixel in de afbeelding. Een laptop op 1: groot genoeg om op te lezen, en zo blijven de afbeeldingen
+   * en de git-geschiedenis klein (#268, besluit B6; voor het portaal besluit Matthijs 2026-12-04). Een telefoon op 2:
+   * daar is de tekst anders te klein om te lezen.
+   */
+  schaal: 1 | 2;
 }
 
 interface App {
@@ -35,12 +41,6 @@ interface App {
   /** Standaard voor `GET /auth/gemeenten`: de gemeenten op het startscherm. */
   gemeenten: unknown;
   formaten: readonly Formaat[];
-  /**
-   * Pixels per CSS-pixel in de afbeelding. De werkplek op 1: een laptopscherm is groot genoeg om op te lezen, en zo
-   * blijven de afbeeldingen en de git-geschiedenis klein (#268, besluit B6). Het portaal op 2: op telefoonformaat is
-   * de tekst anders te klein om te lezen.
-   */
-  schaal: 1 | 2;
 }
 
 const APPS: readonly App[] = [
@@ -49,8 +49,7 @@ const APPS: readonly App[] = [
     titel: 'Werkplek',
     pakket: '@uitvoeringsplatform/werkplek',
     gemeenten: werkplekGemeenten,
-    formaten: [{ breedte: 1280, hoogte: 800 }],
-    schaal: 1,
+    formaten: [{ breedte: 1280, hoogte: 800, schaal: 1 }],
   },
   {
     naam: 'portaal',
@@ -58,10 +57,9 @@ const APPS: readonly App[] = [
     pakket: '@uitvoeringsplatform/portaal',
     gemeenten: portaalGemeenten,
     formaten: [
-      { naam: 'telefoon', breedte: 390, hoogte: 844 },
-      { naam: 'laptop', breedte: 1280, hoogte: 800 },
+      { naam: 'telefoon', breedte: 390, hoogte: 844, schaal: 2 },
+      { naam: 'laptop', breedte: 1280, hoogte: 800, schaal: 1 },
     ],
-    schaal: 2,
   },
 ];
 
@@ -274,7 +272,7 @@ async function leg(
 ): Promise<Buffer> {
   const context = await browser.newContext({
     viewport: { width: formaat.breedte, height: formaat.hoogte },
-    deviceScaleFactor: app.schaal,
+    deviceScaleFactor: formaat.schaal,
     locale: 'nl-NL',
     timezoneId: 'Europe/Amsterdam',
     reducedMotion: 'reduce',
@@ -360,8 +358,8 @@ function readme(schermen: Map<App['naam'], SchermBestand[]>): string {
     '',
     'Gemaakt door `pnpm schermenboek` (`tests/schermenboek/`); niet met de hand aanpassen. Elk scherm in elke',
     'toestand, met een nagebootste BFF en alleen synthetische gegevens. De werkplek op laptopformaat (1280 breed,',
-    `peildatum ${PEILDATUM}), op schaal 1; het portaal op een telefoon (390 breed) en een laptop (1280 breed), op`,
-    'schaal 2, anders is de tekst op de telefoon te klein. Een nieuw scherm is een nieuw bestand in',
+    `peildatum ${PEILDATUM}) en het portaal op een telefoon (390 breed) en een laptop (1280 breed). Een laptop op`,
+    'schaal 1; een telefoon op schaal 2, want anders is de tekst te klein. Een nieuw scherm is een nieuw bestand in',
     '`tests/schermenboek/<app>/`; een nieuwe toestand een regel in dat bestand.',
     '',
     'Een pull request legt alleen de eigen schermen vast, met `pnpm schermenboek <app>/<scherm>`: het lettertype',

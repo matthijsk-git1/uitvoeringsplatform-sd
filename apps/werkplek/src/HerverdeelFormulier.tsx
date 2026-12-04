@@ -8,7 +8,7 @@ import { Veld } from '@uitvoeringsplatform/design-system/veld';
 import { type FormEvent, useEffect, useId, useRef, useState } from 'react';
 import { HERVERDEELREDENEN, herverdeel } from './bff/herverdelen';
 import type { Teamwerkvoorraadregel } from './bff/teamwerkvoorraad';
-import { FOUT_BIJ_VELD, MAX_TOELICHTING, type Veldnaam } from './herverdeeleisen';
+import { foutBijHerverdelen, MAX_TOELICHTING, type Veldnaam, WOORDEN_BIJ_REDEN } from './herverdeeleisen';
 import type { Teamnamen } from './teamnamen';
 
 // Toewijzen of herverdelen van één melding (T2; R-010, R-022; plan-werkplek-herverdelen-en-overdragen.md), onder de
@@ -16,13 +16,6 @@ import type { Teamnamen } from './teamnamen';
 // Bevestigen is één aanroep. Het scherm toetst niets zelf (beslispunt D): geen verplichte velden, geen grens op de
 // toelichting. De API zegt met 422 wat er mist, met een auditregel `herverdelen geweigerd`, en het scherm zet dat
 // bij het veld. De API noemt één fout per keer: eerst de reden, dan de consulent (`melding-herverdelen.ts`).
-
-const REDEN: Record<(typeof HERVERDEELREDENEN)[number], string> = {
-  afwezig: 'Afwezig',
-  'uit dienst': 'Uit dienst',
-  'te hoge belasting': 'Te hoge belasting',
-  anders: 'Anders',
-};
 
 /** Hoe het formulier eindigt, als het niet open blijft. */
 export type Afloop =
@@ -104,16 +97,16 @@ export function HerverdeelFormulier({
         `${handeling.naam} is niet gelukt: het verzoek had niet de goede vorm. Een toelichting is hoogstens ${MAX_TOELICHTING} tekens.`,
       );
     } else {
-      const bekend = FOUT_BIJ_VELD[uitkomst.fout];
+      const bekend = foutBijHerverdelen(uitkomst.reden);
       if (bekend) {
         zetFouten({ [bekend.veld]: bekend.tekst });
         zetMededeling(`${handeling.naam} is niet gelukt. Kijk bij het veld wat er mist.`);
         zetFocusOp({ veld: bekend.veld });
       } else {
         zetMededeling(
-          uitkomst.fout === ''
+          uitkomst.reden === ''
             ? `${handeling.naam} is niet gelukt. Probeer het opnieuw.`
-            : `${handeling.naam} is niet gelukt: ${uitkomst.fout}.`,
+            : `${handeling.naam} is niet gelukt: ${uitkomst.reden}.`,
         );
       }
     }
@@ -155,7 +148,7 @@ export function HerverdeelFormulier({
             <option value="">Kies een reden</option>
             {HERVERDEELREDENEN.map((r) => (
               <option key={r} value={r}>
-                {REDEN[r]}
+                {WOORDEN_BIJ_REDEN[r]}
               </option>
             ))}
           </select>

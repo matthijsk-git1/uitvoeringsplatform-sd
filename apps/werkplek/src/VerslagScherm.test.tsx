@@ -897,6 +897,65 @@ describe('delen met de inwoner (R-014; plan stap 3)', () => {
   });
 });
 
+describe('wegklikken met wijzigingen die nog niet zijn opgeslagen (#272)', () => {
+  /** Of de browser zou vragen of je de pagina wilt verlaten: een listener op `beforeunload` houdt hem tegen. */
+  const vraagtBijWeggaan = () => !window.dispatchEvent(new Event('beforeunload', { cancelable: true }));
+
+  it('niets gewijzigd: geen vraag', async () => {
+    await open();
+
+    expect(vraagtBijWeggaan()).toBe(false);
+  });
+
+  it('een wijziging: de vraag; weer terug naar wat is opgeslagen: geen vraag meer', async () => {
+    await open();
+    const was = inhoud('f').value;
+
+    fireEvent.change(inhoud('f'), { target: { value: 'Synthetisch: samen met de huisarts.' } });
+    expect(vraagtBijWeggaan()).toBe(true);
+
+    fireEvent.change(inhoud('f'), { target: { value: was } });
+    expect(vraagtBijWeggaan()).toBe(false);
+  });
+
+  it('niet van toepassing aan: ook een wijziging', async () => {
+    await open();
+
+    fireEvent.click(nietVanToepassing('g'));
+
+    expect(vraagtBijWeggaan()).toBe(true);
+  });
+
+  it('na opslaan geen vraag meer; lukt opslaan niet, dan blijft de vraag', async () => {
+    bewaar(() => ({ status: 500 }));
+    await open();
+    fireEvent.change(herkomst('e'), { target: { value: 'gesprek' } });
+
+    opslaan();
+    await screen.findByText('Het concept kon niet worden opgeslagen. Probeer het opnieuw.');
+    expect(vraagtBijWeggaan()).toBe(true);
+
+    bewaar(() => ({
+      status: 200,
+      lichaam: {
+        ...concept,
+        bijgewerkt: '2026-11-16T13:05:00.000Z',
+        onderwerpen: concept.onderwerpen.map((o) => (o.letter === 'e' ? { ...o, herkomst: 'gesprek' } : o)),
+      },
+    }));
+    opslaan();
+    await screen.findByText('Het concept is opgeslagen.');
+    expect(vraagtBijWeggaan()).toBe(false);
+  });
+
+  it('gedeeld en op slot: geen vraag', async () => {
+    bff.routes[`GET ${PAD}`] = ok(verstrekt);
+    await open();
+
+    expect(vraagtBijWeggaan()).toBe(false);
+  });
+});
+
 describe('geen verslag te zien', () => {
   it('niet gevonden of niet aan jou toegewezen: een melding, geen onderwerpen en geen knop', async () => {
     bff.routes[`GET ${PAD}`] = () => ({ status: 404 });

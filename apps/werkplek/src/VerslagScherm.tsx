@@ -56,6 +56,8 @@ import './verslag.css';
 // verzoek open, dan gaat het formulier weer open; verwerken stuurt de onderwerpen zoals ze op het scherm staan en maakt
 // er een nieuwe versie van, niet overnemen vraagt een uitleg (R-017). Eén klik is één aanroep; na een gelukte
 // afhandeling haalt het scherm het verslag niet opnieuw op, na 409 en geen duidelijk antwoord wel.
+// Wie wegklikt terwijl er wijzigingen op het scherm staan die nog niet zijn opgeslagen, krijgt eerst de vraag van de
+// browser of hij de pagina wil verlaten (#272).
 
 /** Een onderwerp zoals het in het formulier staat. */
 interface Invoer {
@@ -209,6 +211,21 @@ export function VerslagScherm({ id, peildatum }: { id: string; peildatum: string
   // wat je intussen typte, ging anders stil verloren (dreigingsmodel verslag T2).
   const opSlot = stand.soort === 'gevonden' && naHetDelen(stand.verslag) && !heeftOpenVerzoek(stand.verslag);
   const alleenLezen = bezig || opSlot;
+
+  // #272: wie wegklikt met wijzigingen die nog niet zijn opgeslagen, krijgt de vraag van de browser of hij de pagina
+  // wil verlaten. Elke link en Uitloggen laden een nieuwe pagina (App.tsx heeft geen router), dus dit vangt ze allemaal,
+  // ook herladen en het tabblad sluiten. De tekst van die vraag kiest de browser. Dezelfde toets als "eerst opslaan".
+  const wijzigingen = stand.soort === 'gevonden' && !opSlot && nietOpgeslagen(stand.verslag, stand.invoer);
+  useEffect(() => {
+    if (!wijzigingen) return;
+    const waarschuw = (gebeurtenis: BeforeUnloadEvent) => {
+      gebeurtenis.preventDefault();
+      // Oudere browsers vragen het pas met een `returnValue` die geen undefined is.
+      gebeurtenis.returnValue = true;
+    };
+    window.addEventListener('beforeunload', waarschuw);
+    return () => window.removeEventListener('beforeunload', waarschuw);
+  }, [wijzigingen]);
 
   function wijzig(letter: Letter, wijziging: Partial<Invoer>) {
     if (alleenLezen) return;

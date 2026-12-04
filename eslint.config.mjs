@@ -80,6 +80,14 @@ export default defineConfig(
     },
   },
   {
+    // Alle log van de API, de kennisgever en de migraties gaat via apps/api/src/log/log.ts, met de gemeente
+    // (ADR-0003, aanvulling 2026-11-12 en 2026-12-04). Alleen log.ts en de stopregel van de kennisgever schrijven
+    // naar console, elk met een eslint-disable en een reden. Tests mogen console bespioneren.
+    files: ['apps/api/src/**/*.ts'],
+    ignores: ['**/*.test.ts'],
+    rules: { 'no-console': 'error' },
+  },
+  {
     // Node voert tests/schermenboek/ uit met alleen het strippen van typen. De tsconfig daar kan geen
     // erasableSyntaxOnly aan: hij volgt de imports naar apps/*/src/, en die halen het niet (de haken van
     // start.mjs zetten ze om). Daarom bewaakt deze regel de eigen bestanden van het schermenboek.

@@ -2,13 +2,16 @@
 
 Gemaakt door `pnpm schermenboek` (`tests/schermenboek/`); niet met de hand aanpassen. Elk scherm in elke
 toestand, met een nagebootste BFF en alleen synthetische gegevens. De werkplek op laptopformaat (1280 breed,
-peildatum 2026-11-16), het portaal op een telefoon (390 breed) en een laptop (1280 breed). Een nieuw scherm
-is een nieuw bestand in `tests/schermenboek/<app>/`; een nieuwe toestand een regel in dat bestand.
+peildatum 2026-11-16), op schaal 1; het portaal op een telefoon (390 breed) en een laptop (1280 breed), op
+schaal 2, anders is de tekst op de telefoon te klein. Een nieuw scherm is een nieuw bestand in
+`tests/schermenboek/<app>/`; een nieuwe toestand een regel in dat bestand.
 
 Een pull request legt alleen de eigen schermen vast, met `pnpm schermenboek <app>/<scherm>`: het lettertype
 verschilt per machine, en een volledige run maakt dan elke afbeelding opnieuw. Alle schermen alleen als de kop
 of een gedeelde bouwsteen verandert. De afbeeldingen hier komen van Linux met de Chromium van Playwright, zoals
 in de cloudomgeving; een volledige run hoort daar ook, anders wisselt een scherm bij elke PR van lettertype.
+Is de Chromium van Playwright daar een andere versie dan het pakket vraagt, kies dan de volledige Chromium met
+`SCHERMENBOEK_CHROMIUM`, niet de headless shell: die negeert de taal, en dan staat er "Choose File".
 
 ## Werkplek
 

@@ -35,6 +35,12 @@ interface App {
   /** Standaard voor `GET /auth/gemeenten`: de gemeenten op het startscherm. */
   gemeenten: unknown;
   formaten: readonly Formaat[];
+  /**
+   * Pixels per CSS-pixel in de afbeelding. De werkplek op 1: een laptopscherm is groot genoeg om op te lezen, en zo
+   * blijven de afbeeldingen en de git-geschiedenis klein (#268, besluit B6). Het portaal op 2: op telefoonformaat is
+   * de tekst anders te klein om te lezen.
+   */
+  schaal: 1 | 2;
 }
 
 const APPS: readonly App[] = [
@@ -44,6 +50,7 @@ const APPS: readonly App[] = [
     pakket: '@uitvoeringsplatform/werkplek',
     gemeenten: werkplekGemeenten,
     formaten: [{ breedte: 1280, hoogte: 800 }],
+    schaal: 1,
   },
   {
     naam: 'portaal',
@@ -54,6 +61,7 @@ const APPS: readonly App[] = [
       { naam: 'telefoon', breedte: 390, hoogte: 844 },
       { naam: 'laptop', breedte: 1280, hoogte: 800 },
     ],
+    schaal: 2,
   },
 ];
 
@@ -266,7 +274,7 @@ async function leg(
 ): Promise<Buffer> {
   const context = await browser.newContext({
     viewport: { width: formaat.breedte, height: formaat.hoogte },
-    deviceScaleFactor: 2,
+    deviceScaleFactor: app.schaal,
     locale: 'nl-NL',
     timezoneId: 'Europe/Amsterdam',
     reducedMotion: 'reduce',
@@ -352,13 +360,16 @@ function readme(schermen: Map<App['naam'], SchermBestand[]>): string {
     '',
     'Gemaakt door `pnpm schermenboek` (`tests/schermenboek/`); niet met de hand aanpassen. Elk scherm in elke',
     'toestand, met een nagebootste BFF en alleen synthetische gegevens. De werkplek op laptopformaat (1280 breed,',
-    `peildatum ${PEILDATUM}), het portaal op een telefoon (390 breed) en een laptop (1280 breed). Een nieuw scherm`,
-    'is een nieuw bestand in `tests/schermenboek/<app>/`; een nieuwe toestand een regel in dat bestand.',
+    `peildatum ${PEILDATUM}), op schaal 1; het portaal op een telefoon (390 breed) en een laptop (1280 breed), op`,
+    'schaal 2, anders is de tekst op de telefoon te klein. Een nieuw scherm is een nieuw bestand in',
+    '`tests/schermenboek/<app>/`; een nieuwe toestand een regel in dat bestand.',
     '',
     'Een pull request legt alleen de eigen schermen vast, met `pnpm schermenboek <app>/<scherm>`: het lettertype',
     'verschilt per machine, en een volledige run maakt dan elke afbeelding opnieuw. Alle schermen alleen als de kop',
     'of een gedeelde bouwsteen verandert. De afbeeldingen hier komen van Linux met de Chromium van Playwright, zoals',
     'in de cloudomgeving; een volledige run hoort daar ook, anders wisselt een scherm bij elke PR van lettertype.',
+    'Is de Chromium van Playwright daar een andere versie dan het pakket vraagt, kies dan de volledige Chromium met',
+    '`SCHERMENBOEK_CHROMIUM`, niet de headless shell: die negeert de taal, en dan staat er "Choose File".',
   ];
   for (const app of APPS) {
     regels.push('', `## ${app.titel}`);

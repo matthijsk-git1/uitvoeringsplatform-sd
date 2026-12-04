@@ -81,9 +81,10 @@ export default defineConfig(
   },
   {
     // Alle log van de API, de kennisgever en de migraties gaat via apps/api/src/log/log.ts, met de gemeente
-    // (ADR-0003, aanvulling 2026-11-12 en 2026-12-04). Alleen log.ts en de stopregel van de kennisgever schrijven
-    // naar console, elk met een eslint-disable en een reden. Tests mogen console bespioneren.
-    files: ['apps/api/src/**/*.ts'],
+    // (ADR-0003, aanvulling 2026-11-12 en 2026-12-04), en die van de BFF via apps/bff/src/log/log.ts (besluit B9).
+    // Alleen die twee en de stopregel van de kennisgever schrijven naar console, elk met een eslint-disable en een
+    // reden. Tests mogen console bespioneren.
+    files: ['apps/api/src/**/*.ts', 'apps/bff/src/**/*.ts'],
     ignores: ['**/*.test.ts'],
     rules: { 'no-console': 'error' },
   },

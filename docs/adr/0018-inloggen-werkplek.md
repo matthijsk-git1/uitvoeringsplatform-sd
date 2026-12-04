@@ -149,6 +149,14 @@ browserdriver voor de acceptatietests (ADR-0006); die volgen op deze ADR.
   (LES-0006). Komt een scherm toch uit die cache, dan herlaadt de app en vraagt de sessie opnieuw op. Getest
   in `tests/veiligheid/terug-na-uitloggen.ts` en `terugcache.test.ts`. Geen nieuw besluit: dezelfde regel als
   hierboven, nu ook voor de HTML. [F]
+- Aanvulling (2026-12-04, besluit B9 van 2026-12-03; #196 punt 3): het foutfilter. Tot nu toe logde NestJS in de
+  BFF een onverwachte fout met de melding en de stack, en zonder gemeente; de melding kan een waarde uit een antwoord
+  van Keycloak of de API bevatten. Nu heeft de BFF hetzelfde filter als de API (`apps/bff/src/log/`, met een eigen
+  kopie van `logregel`: BFF en API delen geen code): een HttpException gaat ongewijzigd door en komt niet in de log;
+  een onverwachte fout krijgt hetzelfde antwoord als van NestJS, en één regel met de gemeente uit de sessie (zonder
+  sessie `-`, nooit uit de URL), de route als patroon en de naam en code van de fout. Het filter staat in
+  `pasInstellingenToe`, dus ook in de tests. Een lintregel `no-console` geldt nu ook in `apps/bff/src`. Getest in
+  `onverwachte-fout.filter.test.ts` en `log.test.ts` van de BFF. De BFF logt nog steeds geen verzoeken. [F]
 
 ## Gevolgen
 

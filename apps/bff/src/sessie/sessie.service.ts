@@ -26,6 +26,15 @@ export class SessieService {
     readonly cookie: string,
   ) {}
 
+  /**
+   * De gemeente van de sessie achter het cookie, voor de log (OnverwachteFoutFilter); undefined zonder sessie. Ververst
+   * geen token en gooit niet.
+   */
+  gemeenteVan(verzoek: Verzoek): string | undefined {
+    const id = leesCookies(cookieHeader(verzoek)).get(this.cookie);
+    return id ? this.opslag.haal(id)?.gemeente : undefined;
+  }
+
   /** De sessie met een access-token dat nog even geldig is; anders 401 en is de sessie weg. */
   async geldigeSessie(verzoek: Verzoek): Promise<{ id: string; sessie: Sessie }> {
     const id = leesCookies(cookieHeader(verzoek)).get(this.cookie);

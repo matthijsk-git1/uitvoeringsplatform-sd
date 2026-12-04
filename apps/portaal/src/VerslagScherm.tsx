@@ -4,6 +4,7 @@ import { Link } from '@nl-design-system-candidate/link-react/css';
 import { Paragraph } from '@nl-design-system-candidate/paragraph-react/css';
 import { useEffect, useRef, useState } from 'react';
 import {
+  bezetTekst,
   type CorrectieInHetVerslag,
   type EigenVerslag,
   haalEigenVerslag,
@@ -107,7 +108,7 @@ const TEKST: Record<string, string> = {
 function ReactieFormulier({ id, huidige }: { id: string; huidige: Reactie | null }) {
   const [laatste, zetLaatste] = useState<Reactie | null>(huidige);
   const [antwoorden, zetAntwoorden] = useState<Record<string, string>>({});
-  const [melding, zetMelding] = useState<'opgeslagen' | 'kies' | 'fout' | null>(null);
+  const [melding, zetMelding] = useState<'opgeslagen' | 'kies' | 'fout' | { bezet: string } | null>(null);
 
   async function versturen() {
     if (antwoorden['verslag'] === undefined) {
@@ -117,8 +118,9 @@ function ReactieFormulier({ id, huidige }: { id: string; huidige: Reactie | null
     try {
       zetLaatste(await reageer(id, { verslag: antwoorden['verslag'], ...antwoorden }));
       zetMelding('opgeslagen');
-    } catch {
-      zetMelding('fout');
+    } catch (fout) {
+      const bezet = bezetTekst(fout, 'Uw reactie is niet opgeslagen');
+      zetMelding(bezet === null ? 'fout' : { bezet });
     }
   }
 
@@ -154,6 +156,7 @@ function ReactieFormulier({ id, huidige }: { id: string; huidige: Reactie | null
       {melding === 'fout' && (
         <Paragraph role="alert">Uw reactie kon niet worden opgeslagen. Probeer het opnieuw.</Paragraph>
       )}
+      {typeof melding === 'object' && melding !== null && <Paragraph role="alert">{melding.bezet}</Paragraph>}
       {melding === 'opgeslagen' && <Paragraph role="status">Uw reactie is opgeslagen.</Paragraph>}
       <Button purpose="primary" onClick={() => void versturen()}>
         Reactie versturen
@@ -168,7 +171,7 @@ function ReactieFormulier({ id, huidige }: { id: string; huidige: Reactie | null
 function Correcties({ id, eerdere }: { id: string; eerdere: readonly CorrectieInHetVerslag[] }) {
   const [verzoeken, zetVerzoeken] = useState<readonly CorrectieInHetVerslag[]>(eerdere);
   const [tekst, zetTekst] = useState('');
-  const [melding, zetMelding] = useState<'verstuurd' | 'leeg' | 'fout' | null>(null);
+  const [melding, zetMelding] = useState<'verstuurd' | 'leeg' | 'fout' | { bezet: string } | null>(null);
   const veld = useRef<HTMLTextAreaElement>(null);
 
   async function versturen() {
@@ -182,8 +185,9 @@ function Correcties({ id, eerdere }: { id: string; eerdere: readonly CorrectieIn
       zetVerzoeken([...verzoeken, nieuw]);
       zetTekst('');
       zetMelding('verstuurd');
-    } catch {
-      zetMelding('fout');
+    } catch (fout) {
+      const bezet = bezetTekst(fout, 'Uw correctieverzoek is niet verstuurd');
+      zetMelding(bezet === null ? 'fout' : { bezet });
     }
   }
 
@@ -228,6 +232,7 @@ function Correcties({ id, eerdere }: { id: string; eerdere: readonly CorrectieIn
       {melding === 'fout' && (
         <Paragraph role="alert">Uw correctieverzoek kon niet worden verstuurd. Probeer het opnieuw.</Paragraph>
       )}
+      {typeof melding === 'object' && melding !== null && <Paragraph role="alert">{melding.bezet}</Paragraph>}
       {melding === 'verstuurd' && <Paragraph role="status">Uw correctieverzoek is verstuurd.</Paragraph>}
       <Button purpose="secondary" onClick={() => void versturen()}>
         Correctie vragen

@@ -5,7 +5,7 @@ import { App } from './App';
 
 // Een nep-BFF: per methode en pad een antwoord. Alles gaat via de BFF van het portaal (ADR-0026);
 // het portaal ziet nooit een token of een BSN.
-type Route = (init?: RequestInit) => { status: number; lichaam?: unknown };
+type Route = (init?: RequestInit) => { status: number; lichaam?: unknown; headers?: Record<string, string> };
 let routes: Record<string, Route>;
 let verzoeken: { methode: string; pad: string; headers: Headers; lichaam?: string }[];
 
@@ -31,10 +31,10 @@ beforeEach(() => {
     });
     const route = routes[`${methode} ${pad.split('?')[0]}`];
     if (!route) return new Response(null, { status: 404 });
-    const { status, lichaam } = route(init);
+    const { status, lichaam, headers } = route(init);
     return new Response(lichaam === undefined ? null : JSON.stringify(lichaam), {
       status,
-      headers: { 'content-type': 'application/json' },
+      headers: { 'content-type': 'application/json', ...headers },
     });
   });
   window.history.replaceState({}, '', '/');
@@ -766,5 +766,93 @@ describe('mijn zaken (P3)', () => {
 
     await vi.waitFor(() => expect(navigeer).toHaveBeenCalledWith('http://kc/logout'));
     expect(verzoeken.find((v) => v.pad === '/auth/uitloggen')?.headers.get('X-Werkplek')).toBe('1');
+  });
+});
+
+// ADR-0033, aanvulling 2026-11-14 (besluit Matthijs 2026-12-04): bij een 503 omdat de melding even bezet is, toont het
+// portaal een eigen tekst, zoals de werkplek. Er is niets opgeslagen; met Retry-After staat erbij wanneer het opnieuw kan.
+describe('even bezet (503)', () => {
+  beforeEach(() => ingelogd());
+
+  const verslag = () => {
+    window.history.replaceState({}, '', '/meldingen/M-1/verslag');
+    routes['GET /api/portaal/meldingen/M-1/verslag'] = () => ({
+      status: 200,
+      lichaam: {
+        melding: 'M-1',
+        verslag: 'V-1',
+        versie: 1,
+        verstrektOp: '2026-10-26T09:00:00.000Z',
+        onderwerpen: [],
+        reactie: null,
+        correctieverzoeken: [],
+      },
+    });
+  };
+  const bezet = (seconden?: string) => () => ({
+    status: 503,
+    ...(seconden === undefined ? {} : { headers: { 'retry-after': seconden } }),
+  });
+
+  it('reageren: niet opgeslagen, opnieuw over het aantal seconden uit Retry-After', async () => {
+    verslag();
+    routes['POST /api/portaal/meldingen/M-1/verslag/reactie'] = bezet('2');
+    render(<App />);
+    await screen.findByRole('heading', { level: 1, name: 'Verslag van het onderzoek' });
+
+    fireEvent.click(screen.getByRole('radio', { name: 'Ja, het verslag klopt' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Reactie versturen' }));
+
+    expect((await screen.findByRole('alert')).textContent).toBe(
+      'Uw melding is even bezet. Uw reactie is niet opgeslagen; probeer het over 2 seconden opnieuw.',
+    );
+    expect(screen.getByRole('radio', { name: 'Ja, het verslag klopt' })).toHaveProperty('checked', true);
+  });
+
+  it('correctie vragen: niet verstuurd, de tekst blijft staan', async () => {
+    verslag();
+    routes['POST /api/portaal/meldingen/M-1/verslag/correcties'] = bezet('1');
+    render(<App />);
+    await screen.findByRole('heading', { level: 1, name: 'Verslag van het onderzoek' });
+
+    const veld = screen.getByRole('textbox', { name: 'Wat moet er anders in het verslag?' });
+    fireEvent.change(veld, { target: { value: 'Ik woon samen.' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Correctie vragen' }));
+
+    expect((await screen.findByRole('alert')).textContent).toBe(
+      'Uw melding is even bezet. Uw correctieverzoek is niet verstuurd; probeer het over 1 seconde opnieuw.',
+    );
+    expect(veld).toHaveProperty('value', 'Ik woon samen.');
+  });
+
+  it('persoonlijk plan: niet verstuurd; zonder Retry-After "zo opnieuw"', async () => {
+    window.history.replaceState({}, '', '/meldingen/M-1');
+    routes['GET /api/portaal/meldingen/M-1'] = () => ({
+      status: 200,
+      lichaam: {
+        id: 'M-1',
+        meldingsdatum: '2026-11-20',
+        status: 'in behandeling',
+        onderzoekstermijn: { einddatum: '2027-01-04', uitleg: 'x' },
+        hulpvraag: null,
+        verslagVerstrekt: false,
+        aanvragenMogelijk: { mogelijk: false, reden: null },
+        persoonlijkPlan: { totEnMet: '2026-11-27', ontvangen: [] },
+      },
+    });
+    routes['GET /api/portaal/meldingen/M-1/documenten'] = () => ({ status: 200, lichaam: [] });
+    routes['POST /api/portaal/meldingen/M-1/persoonlijk-plan'] = bezet();
+    render(<App />);
+    await screen.findByRole('button', { name: 'Plan versturen' });
+
+    fireEvent.change(screen.getByLabelText('Kies uw plan'), {
+      target: { files: [new File(['%PDF-1.7 synthetisch'], 'plan.pdf', { type: 'application/pdf' })] },
+    });
+    fireEvent.click(screen.getByRole('button', { name: 'Plan versturen' }));
+
+    expect((await screen.findByRole('alert')).textContent).toBe(
+      'Uw melding is even bezet. Uw plan is niet verstuurd; probeer het zo opnieuw.',
+    );
+    expect(screen.queryByText(/Uw persoonlijk plan is ontvangen op/)).toBeNull();
   });
 });

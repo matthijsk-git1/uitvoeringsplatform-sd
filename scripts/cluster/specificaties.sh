@@ -3,7 +3,8 @@
 # lokale cluster (ADR-0006, ADR-0021): de werkplek en het portaal (ADR-0026) zoals ze uitgerold
 # worden, met nginx en de headers, https met de CA van het cluster, de NetworkPolicies en Keycloak via TLS. De scenario's
 # die alleen via de API kunnen, blijven in de omgevingstest: de API is van buiten het cluster
-# niet bereikbaar.
+# niet bereikbaar. Daarna Terug na uitloggen (VS8) en een vol verslag achter het echte nginx (#258,
+# dreigingsmodel verslag.md D2): alleen hier staat nginx met zijn grens van 1 MB op /api/ ervoor.
 #
 # De testgegevens gaan via kubectl port-forward naar postgres, met TLS en verify-full zoals de
 # API. Geen testclient: de browser logt in via het formulier van Keycloak (dreigingsmodel M2). De
@@ -102,11 +103,18 @@ if env GEMEENTEN="$gemeenten" pnpm --silent --filter @uitvoeringsplatform/accept
 else
   echo "FOUT: terug na uitloggen in het cluster: geen persoonsgegevens (werkplek en portaal, bfcache)"; fouten=$((fouten + 1))
 fi
+echo "== Een vol verslag achter nginx (dreigingsmodel verslag.md D2)"
+wacht_op_postgres
+if env GEMEENTEN="$gemeenten" pnpm --silent --filter @uitvoeringsplatform/acceptatietests vol-verslag; then
+  echo "ok: vol verslag in het cluster: opgeslagen door nginx, BFF en API"
+else
+  echo "FOUT: vol verslag in het cluster: opgeslagen door nginx, BFF en API"; fouten=$((fouten + 1))
+fi
 
 echo "== Verse wachtwoorden voor de testgebruikers"
 beheertoken=$(keycloak_beheertoken "$KEYCLOAK_ADMIN_USER" "$KEYCLOAK_ADMIN_PASSWORD")
 nieuwe_wachtwoorden
 printf 'Testgebruikers (de wachtwoorden uit cluster:op gelden niet meer):\n%s' "$aanmeldgegevens"
 
-[ "$fouten" -eq 0 ] || fout "$fouten van de 4 onderdelen mislukt"
-echo "Specificaties, toegankelijkheid en Terug na uitloggen tegen het cluster groen."
+[ "$fouten" -eq 0 ] || fout "$fouten van de 5 onderdelen mislukt"
+echo "Specificaties, toegankelijkheid, Terug na uitloggen en een vol verslag tegen het cluster groen."

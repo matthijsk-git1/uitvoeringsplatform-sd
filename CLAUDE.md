@@ -98,7 +98,8 @@ TypeScript strict; geen `any` zonder reden in een commentaar.
 - `pnpm cluster:specificaties`: na `cluster:op` de specificaties via de browser tegen de werkplek en
   het portaal in het cluster (achter nginx, https; een inwoner via het portaal; zonder de scenario's in
   `ALLEEN_VIA_DE_API`), en axe tegen de werkplek en tegen het portaal (telefoon en laptop), en
-  `terug-na-uitloggen` achter het echte nginx (VS8).
+  `terug-na-uitloggen` achter het echte nginx (VS8), en `vol-verslag`: Fatima slaat zeven onderwerpen van 10.000
+  tekens op en de grootste body die Zod doorlaat komt door nginx tot de API (dreigingsmodel `verslag.md` D2, #258).
   Testgegevens via `kubectl port-forward` naar postgres; zet daarna verse wachtwoorden voor de
   testgebruikers (op het scherm). Vereist `pnpm install` en `127.0.0.1 keycloak.localhost` in
   `/etc/hosts`; een minuut tussen twee runs (inloglimiet van de BFF, M4)
@@ -264,7 +265,7 @@ TypeScript strict; geen `any` zonder reden in een commentaar.
 - `bash scripts/ci/images-van-anderen.sh`: SBOM en Trivy-scan van de images van anderen uit
   `infra/k8s/base/basis/` (postgres, Keycloak, SeaweedFS, Mailpit; niet het gereedschap voor het lokale
   cluster), met de uitzonderingen uit `scripts/ci/trivy/uitzonderingen-images.yaml` (elk met reden en
-  einddatum; `pnpm controle` toetst dat). Faalt op HIGH of CRITICAL met een fix (zonder fix alleen
+  einddatum, hoogstens 30 dagen na vandaag, 14 onder de kop `# Eigen images`; `pnpm controle` toetst dat). Faalt op HIGH of CRITICAL met een fix (zonder fix alleen
   gemeld); met `RAPPORT=<bestand>` een rapport met alles en geen fout op een bevinding. Workflow `images van
   anderen`, zonder `paths:`: de job `nodig` (`scripts/ci/images-van-anderen-nodig.sh`, bij twijfel ja)
   laat `scan` overslaan op een PR die `infra/compose/docker-compose.yml`, `infra/k8s/base/basis/` en de scan

@@ -179,13 +179,27 @@ uitzondering() { nieuw; printf '%b' "$1" | schrijf scripts/ci/trivy/uitzondering
 controle_uitz=(node scripts/ci/controleer-uitzonderingen-images.mjs)
 kop='# proef\nvulnerabilities:\n  - id: CVE-2026-0001\n    purls:\n      - pkg:deb/debian/libproef\n'
 reden='    statement: >-\n      Nog geen fix; de functie wordt niet gebruikt. Akkoord 2026-11-12.\n'
+# Datums vanaf vandaag (UTC), zoals de controle rekent; node, want date -d kent macOS niet.
+over() { node -e 'console.log(new Date(Date.now() + Number(process.argv[1]) * 864e5).toISOString().slice(0, 10))' "$1"; }
+d14=$(over 14); d15=$(over 15); d30=$(over 30); d31=$(over 31)
+eigen='vulnerabilities:\n  # Eigen images: api en bff\n  - id: CVE-2026-0001\n    purls:\n      - pkg:deb/debian/libproef\n'
 uitzondering 'vulnerabilities: []\n'
 geval "lege lijst" ok "" "${controle_uitz[@]}"
+uitzondering "${kop}${reden}    expired_at: $d30\n"
+geval "met reden en einddatum, 30 dagen" ok "" "${controle_uitz[@]}"
+uitzondering "${kop}${reden}    expired_at: $d31\n"
+geval "31 dagen na vandaag" fout "CVE-2026-0001: einddatum $d31 ligt verder dan 30 dagen na vandaag" "${controle_uitz[@]}"
 uitzondering "${kop}${reden}    expired_at: 2099-12-31\n"
-geval "met reden en einddatum" ok "" "${controle_uitz[@]}"
-uitzondering "${kop}    expired_at: 2099-12-31\n"
+geval "einddatum ver weg" fout "einddatum 2099-12-31 ligt verder dan 30 dagen na vandaag" "${controle_uitz[@]}"
+uitzondering "${eigen}${reden}    expired_at: $d14\n"
+geval "eigen image, 14 dagen" ok "" "${controle_uitz[@]}"
+uitzondering "${eigen}${reden}    expired_at: $d15\n"
+geval "eigen image, 15 dagen" fout "CVE-2026-0001: einddatum $d15 ligt verder dan 14 dagen na vandaag (eigen image)" "${controle_uitz[@]}"
+uitzondering "${eigen}${reden}    expired_at: $d14\n  # postgres:18.7\n  - id: CVE-2026-0003\n    purls:\n      - pkg:deb/debian/libproef\n${reden}    expired_at: $d30\n"
+geval "na een nieuwe kop weer 30 dagen" ok "" "${controle_uitz[@]}"
+uitzondering "${kop}    expired_at: $d30\n"
 geval "zonder reden" fout "CVE-2026-0001: geen reden (statement)" "${controle_uitz[@]}"
-uitzondering "${kop}    statement: >-\n    expired_at: 2099-12-31\n"
+uitzondering "${kop}    statement: >-\n    expired_at: $d30\n"
 geval "lege reden" fout "CVE-2026-0001: geen reden (statement)" "${controle_uitz[@]}"
 uitzondering "${kop}${reden}"
 geval "zonder einddatum" fout "CVE-2026-0001: geen einddatum (expired_at)" "${controle_uitz[@]}"
@@ -197,7 +211,7 @@ uitzondering "${kop}${reden}    expired_at: 2099-02-30\n"
 geval "einddatum die niet bestaat" fout "CVE-2026-0001: einddatum 2099-02-30 is geen datum (jjjj-mm-dd)" "${controle_uitz[@]}"
 uitzondering "vulnerabilities: []\nmisconfigurations:\n  - id: KSV-0114\n"
 geval "andere soort dan vulnerabilities" fout "alleen vulnerabilities" "${controle_uitz[@]}"
-uitzondering "vulnerabilities:\n  - statement: reden\n    id: CVE-2026-0001\n    expired_at: 2099-12-31\n"
+uitzondering "vulnerabilities:\n  - statement: reden\n    id: CVE-2026-0001\n    expired_at: $d30\n"
 geval "uitzondering die niet met id begint" fout "begint niet met id" "${controle_uitz[@]}"
 nieuw
 geval "geen bestand" fout "scripts/ci/trivy/uitzonderingen-images.yaml ontbreekt" "${controle_uitz[@]}"

@@ -231,6 +231,27 @@ for gemeente in $gemeenten; do
   esac
 done
 
+# Wat in deze omgeving blijft staan (#275). Meldingen uit het portaal die aan niemand zijn toegewezen, blijven in de
+# teamwerkvoorraad van het standaardteam, en de audit groeit bij elke weergave met een regel per rij. lokaal.sh gooit
+# ze niet weg: het kunnen meldingen zijn die iemand in de demo met de hand maakte. Boven de grens zegt het hoe je
+# schoon begint. Lidmaatschappen van teams uit testruns van vóór #275 tellen mee; de tests ruimen die nu zelf op.
+GROEI_GRENS=25
+groei=""
+for gemeente in $gemeenten; do
+  aantallen=$(docker compose -f infra/compose/docker-compose.yml --env-file .env exec -T postgres \
+    psql -At -F ' ' -v ON_ERROR_STOP=1 -U "$POSTGRES_ADMIN_USER" -d "gemeente_$gemeente" -c "
+      select
+        (select count(*) from melding where team = 'standaard' and toegewezen_aan is null
+           and status <> 'afgerond' and id not like 'DEMO-%'),
+        (select count(*) from teamlid where team <> 'standaard' and team not like 'demo-%')") ||
+    fout "de omvang van de teamwerkvoorraad in $gemeente is niet te lezen"
+  read -r open_meldingen testteamleden <<<"$aantallen"
+  if [ "$open_meldingen" -gt "$GROEI_GRENS" ] || [ "$testteamleden" -gt 0 ]; then
+    groei="$groei  $gemeente: $open_meldingen meldingen in het standaardteam aan niemand toegewezen, $testteamleden lidmaatschappen van teams uit testruns
+"
+  fi
+done
+
 stap "API en BFF bouwen"
 pnpm --silent --filter @uitvoeringsplatform/api build
 pnpm --silent --filter @uitvoeringsplatform/bff build
@@ -289,7 +310,10 @@ of anita) en kies een gemeente. De mail van de kennisgever staat in Mailpit: htt
 Testgebruikers (wachtwoorden gelden tot de volgende start):
 $aanmeldgegevens
 Wat elke gebruiker in de werkvoorraad hoort te zien:
-$verwachting
+$verwachting${groei:+
+Let op, deze omgeving is gegroeid; de teamwerkvoorraad toont dan meer dan hierboven staat:
+$groei  Schoon beginnen: Ctrl-C, pnpm infra:down en opnieuw pnpm lokaal (dat gooit ook de audit weg).
+}
 Ctrl-C stopt API, BFF's, werkplek, portaal en kennisgever.
 EOT
 wait

@@ -203,12 +203,19 @@ jobs:
         run: pnpm install --frozen-lockfile
       # Chromium met de systeembibliotheken van Ubuntu, voor de browserdriver (ADR-0006).
       - name: Chromium voor de browserdriver
+        id: chromium
         run: pnpm --filter @uitvoeringsplatform/acceptatietests exec playwright install --with-deps chromium
       - name: Lokale omgeving starten en controleren
         run: bash scripts/ci/test-omgeving.sh
         env:
           # Bij een fout in de browser: trace en schermafdrukken (tests/drivers/browser).
           BROWSER_SPOREN: ${{ runner.temp }}/browser-sporen
+      # Het schermenboek blijft werken (#266): elk scherm van werkplek en portaal in elke toestand, met de CSP en een
+      # nagebootste BFF, zonder iets te schrijven en zonder vergelijking op pixels (het lettertype verschilt per
+      # machine). Hier omdat deze job Chromium al heeft; geen Docker nodig. Ook na een fout in de omgevingstest.
+      - name: Schermenboek controleren
+        if: ${{ !cancelled() && steps.chromium.outcome == 'success' }}
+        run: pnpm schermenboek --controle
       - name: Sporen van de browser bewaren
         if: ${{ failure() }}
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2

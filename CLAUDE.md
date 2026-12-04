@@ -169,9 +169,10 @@ TypeScript strict; geen `any` zonder reden in een commentaar.
 - `pnpm schermenboek`: bouwt werkplek en portaal, start ze in `vite preview` op een vrije poort (naast `pnpm lokaal`)
   met een nagebootste BFF (`page.route`) en legt elk scherm in elke toestand vast in `docs/ontwerp/schermen/`
   (`<app>/<scherm>--<toestand>[--<formaat>].png`, met een gegenereerde `README.md`; wat er niet meer is, gaat weg).
-  Per scherm een bestand in `tests/schermenboek/<app>/`; de werkplek leest de voorbeelden van de componenttests.
-  Faalt op een schending van de CSP, een verzoek zonder nagebootst antwoord of een BSN op het scherm. Geen
-  database, Keycloak of Docker; niet in de pipeline en geen vergelijking op pixels. `SCHERMENBOEK_CHROMIUM=<pad>`
+  Per scherm een bestand in `tests/schermenboek/<app>/`; werkplek en portaal lezen de voorbeelden van hun
+  componenttests (`apps/<app>/src/voorbeelden/`). Faalt op een schending van de CSP, een verzoek zonder nagebootst
+  antwoord of een BSN op het scherm. Geen database, Keycloak of Docker, en geen vergelijking op pixels. Met
+  `--controle` alles openen en niets schrijven; zo draait het in de CI-job `omgeving` (#266). `SCHERMENBOEK_CHROMIUM=<pad>`
   voor een andere Chromium dan die van Playwright. Met `pnpm schermenboek <app>/<scherm> ...` (of `<app>`) alleen
   die schermen; de rest blijft staan. Het lettertype verschilt per machine: een PR legt alleen de eigen schermen
   vast, alle schermen alleen als de kop of een gedeelde bouwsteen verandert, en dan op Linux met de Chromium van

@@ -233,6 +233,22 @@ Wat de configuratie daarom moet regelen [F]:
   (`objectopslag.integratie.test.ts`) toetst nu dat het geweigerd wordt (403 of 409) en dat versiebeheer daarna nog
   aan staat, niet meer welke laag weigert.
 
+## Aanvulling (2026-12-04): een ruimere time-out van de BFF op de grote routes
+
+- **Wat:** de BFF wacht op `POST /meldingen/:id/documenten` (werkplek) en `POST /portaal/meldingen/:id/persoonlijk-plan`
+  (portaal) 45 seconden op de API in plaats van 10; daarna 504. Elders blijft het 10 seconden (ADR-0018).
+  `timeoutVoor` in `api-proxy.controller.ts` van de BFF. [F]
+- **Waarom:** een document van 5 MB kan langer dan 10 seconden duren. Na een 504 werkt de API door; probeert de
+  consulent het opnieuw, dan staat er een tweede document dat door Object Lock niet weg kan (#265). Besluit B3 van
+  Matthijs (2026-12-03): nu een ruimere time-out op de twee grote routes. [F]
+- **De grens:** 45 seconden, onder de 60 seconden die nginx standaard op de BFF wacht; het template van werkplek en
+  portaal zet geen `proxy_read_timeout`. Zo geeft de BFF de 504 en niet nginx. [F] Of 45 seconden genoeg is bij een
+  trage verbinding naar de objectopslag, is niet gemeten. [A]
+- **Wat niet verandert:** een 504 blijft "niet zeker" in werkplek en portaal; het scherm haalt de lijst opnieuw.
+- [Q] **Een idempotentiesleutel bij toevoegen**, zodat een tweede poging na een 504 geen tweede document maakt
+  (besluit B3: blijft open).
+- Getest in `apps/bff/src/api-proxy/api-proxy.controller.test.ts`. [F]
+
 ## Bronnen
 
 - MinIO: [MinIO Is Dead, Long Live MinIO](https://blog.vonng.com/en/db/minio-resurrect/),

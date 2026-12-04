@@ -109,7 +109,8 @@ browserdriver voor de acceptatietests (ADR-0006); die volgen op deze ADR.
   gaan alleen `accept`, `accept-language` en `content-type`, plus het bearer-token uit de
   sessie; terug naar de browser alleen `content-type` en de status. Een lichaam alleen als
   JSON [P]: de API kent geen andere invoer. Antwoordt de API niet binnen 10 seconden, dan 504;
-  is ze onbereikbaar, dan 502.
+  is ze onbereikbaar, dan 502. Op de twee routes met de grote body 45 seconden (ADR-0030, aanvulling
+  2026-12-04).
 - Auth en proxy delen één set afhankelijkheden, dus één sessieopslag; de test van de proxy
   loopt via de `AppModule` om juist die bedrading te bewaken.
 - Aanvulling (2026-10-19): het adres van de afzender voor de inloglimiet (dreigingsmodel D1).

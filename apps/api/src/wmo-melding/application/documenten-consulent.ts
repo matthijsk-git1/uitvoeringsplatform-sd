@@ -10,7 +10,7 @@ import {
   toetsInhoud,
 } from '../domain/document.js';
 import type { Documentopslag, Documenttransacties, Inhoudsopslag, OpgeslagenDocument } from './documentopslag.js';
-import { OngeldigeInvoer } from './melding-herverdelen.js';
+import { InvoerMetReden } from './melding-herverdelen.js';
 import { auditInNieuweTransactie, metAuditBijBezet } from './melding-bezet.js';
 import { MeldingNietGevonden } from './melding-inzien.js';
 import { magBehandelen, type Medewerker } from './poorten.js';
@@ -151,9 +151,9 @@ export class DocumentToevoegen {
         async (opslag): Promise<Uitkomst<{ gegevens: Documentgegevens; mediatype: Mediatype }>> => {
           if (!(await magHet(opslag, medewerker, melding))) return weiger(opslag)(new MeldingNietGevonden());
           const gegevens = toetsDocument(invoer);
-          if (!gegevens.geldig) return weiger(opslag)(new OngeldigeInvoer(gegevens.fout));
+          if (!gegevens.geldig) return weiger(opslag)(new InvoerMetReden(gegevens.fout));
           const inhoud = toetsInhoud(invoer.inhoud);
-          if (!inhoud.geldig) return weiger(opslag)(new OngeldigeInvoer(inhoud.fout));
+          if (!inhoud.geldig) return weiger(opslag)(new InvoerMetReden(inhoud.fout));
           return { gelukt: { gegevens: gegevens.gegevens, mediatype: inhoud.mediatype } };
         },
       ),

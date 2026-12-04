@@ -94,7 +94,10 @@ export const scherm: Scherm = {
       adres: adres(),
       bff: {
         [lijst]: ok([offerte]),
-        [toevoegen]: { status: 422, lichaam: { message: 'Ongeldige invoer: alleen PDF, JPEG of PNG' } },
+        [toevoegen]: {
+          status: 422,
+          lichaam: { message: 'Ongeldige invoer: alleen PDF, JPEG of PNG', reden: 'alleen PDF, JPEG of PNG' },
+        },
       },
       handeling: async (pagina) => {
         await vulIn(pagina);

@@ -93,7 +93,7 @@ TypeScript strict; geen `any` zonder reden in een commentaar.
   groeit alleen (regels van na de back-up blijven; afwijkende regels worden gemeld, en ook wie na de back-up de
   voorkeur voor de kennisgeving veranderde, met alleen het persoons-ID, KG9). Een back-up met `COPY` (van
   vóór `--inserts`) wordt geweigerd; maak dan eerst een nieuwe. "database bezet" (`55P03`): niets veranderd,
-  later opnieuw. Een kapotte back-up verandert niets. De map voor de back-up moet van jou zijn en hoogstens 700; een ruimere map wordt
+  later opnieuw. Een kapotte back-up of een back-up van een andere gemeente (ook zonder grants) verandert niets. De map voor de back-up moet van jou zijn en hoogstens 700; een ruimere map wordt
   geweigerd (dreigingsmodel `verslag.md` I7, VS3). `pnpm cluster:oefen-herstel [gemeente]` oefent dat met een merkteken en
   controleert ook de audit en dat de andere gemeenten ongemoeid blijven, en dat een document met een echt
   object na het herstel terug en op te halen is (herstel zet alleen de database terug, ADR-0030)

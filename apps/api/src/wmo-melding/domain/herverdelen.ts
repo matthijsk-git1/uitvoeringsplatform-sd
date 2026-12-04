@@ -16,12 +16,22 @@ export type Herverdeelreden = (typeof HERVERDEELREDENEN)[number];
 
 const MAX_TOELICHTING = 500;
 
+/** De fouten van `toetsReden`; de API geeft ze bij een 422 als `reden` (ADR-0028, aanvulling 2026-12-04). */
+export type Redenfout = 'reden ontbreekt' | 'onbekende reden' | 'toelichting ontbreekt' | 'toelichting te lang';
+
+/**
+ * R-010 [P]: de invoerfouten over de consulent bij herverdelen en overdragen, als vaste waarden. De use case noemt
+ * ze; de API geeft ze bij een 422 als `reden` (ADR-0028, aanvulling 2026-12-04).
+ */
+export type Consulentfout =
+  | 'consulent ontbreekt'
+  | 'vorige consulent ontbreekt'
+  | 'nieuwe consulent is dezelfde als de huidige'
+  | 'nieuwe consulent is dezelfde als de vorige';
+
 export type Redentoets =
   | { readonly geldig: true; readonly reden: Herverdeelreden; readonly toelichting: string | null }
-  | {
-      readonly geldig: false;
-      readonly fout: 'reden ontbreekt' | 'onbekende reden' | 'toelichting ontbreekt' | 'toelichting te lang';
-    };
+  | { readonly geldig: false; readonly fout: Redenfout };
 
 export function toetsReden(reden: string | undefined, toelichting: string | undefined): Redentoets {
   if (reden === undefined || reden.trim() === '') return { geldig: false, fout: 'reden ontbreekt' };
@@ -40,8 +50,8 @@ export function teOverdragen(meldingen: readonly { readonly id: string; readonly
 
 /**
  * R-010 [P]: herverdelen naar de consulent die de melding al heeft, is een invoerfout (besluit 2026-11-13). Een
- * melding zonder toewijzing (`huidig` is null) valt hier niet onder. Spaties tellen niet mee. De foutzin staat in de
- * use case, waar de werkplek hem leest (`herverdeeleisen.test.ts`).
+ * melding zonder toewijzing (`huidig` is null) valt hier niet onder. Spaties tellen niet mee. De use case geeft dan
+ * de `Consulentfout` `nieuwe consulent is dezelfde als de huidige`.
  */
 export function naarHuidigeConsulent(huidig: string | null, naar: string): boolean {
   return huidig !== null && huidig.trim() === naar.trim();
@@ -49,7 +59,7 @@ export function naarHuidigeConsulent(huidig: string | null, naar: string): boole
 
 /**
  * R-010 [P]: overdragen met `van` gelijk aan `naar` is een invoerfout (besluit 2026-11-13). Spaties tellen niet mee.
- * De foutzin staat in de use case, waar de werkplek hem leest (`overdrachtfouten.test.ts`).
+ * De use case geeft dan de `Consulentfout` `nieuwe consulent is dezelfde als de vorige`.
  */
 export function overdrachtAanZelfde(van: string, naar: string): boolean {
   return van.trim() === naar.trim();

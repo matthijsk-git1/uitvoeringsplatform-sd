@@ -19,7 +19,12 @@ import type { Gebruiker } from '../../../authenticatie/token-controle.js';
 import { AlGeregistreerd } from '../../application/contactmoment.js';
 import { AlAfgehandeld } from '../../application/correctie-afhandelen.js';
 import { AlVrijgegeven } from '../../application/documenten-consulent.js';
-import { type Herverdeeld, MeldingHerverdelen, OngeldigeInvoer } from '../../application/melding-herverdelen.js';
+import {
+  type Herverdeeld,
+  InvoerMetReden,
+  MeldingHerverdelen,
+  OngeldigeInvoer,
+} from '../../application/melding-herverdelen.js';
 import { MeldingInzien, MeldingNietGevonden } from '../../application/melding-inzien.js';
 import { MeldingOppakken, type Opgepakt, OppakkenNietMogelijk } from '../../application/melding-oppakken.js';
 import { NietVerstrekt } from '../../application/niet-verstrekt.js';
@@ -55,7 +60,8 @@ function leesBody<T>(schema: z.ZodType<T>, waarde: unknown): T {
 /**
  * Weigeringen naar HTTP (ADR-0020; besluiten-briefing-c.md punt 9; ook bij inzien en het verslag):
  * mag niet of bestaat niet 404, een invoerfout 422. Beide zonder gegevens van melding of persoon. Een 422
- * van verstrekken of verwerken heeft ook `reden` en zo nodig `leeg` (NietVerstrekt; ADR-0028).
+ * van verstrekken of verwerken heeft ook `reden` en zo nodig `leeg` (NietVerstrekt; ADR-0028); een 422 van een
+ * document toevoegen, herverdelen of overdragen ook `reden` (InvoerMetReden; ADR-0028, aanvulling 2026-12-04).
  */
 export function statusVoorWeigering(fout: unknown): 404 | 409 | 422 | undefined {
   if (fout instanceof MeldingNietGevonden || fout instanceof TeamNietGevonden) return 404;
@@ -83,6 +89,14 @@ export function alsHttpFout(fout: unknown): unknown {
       return new UnprocessableEntityException({
         ...(new UnprocessableEntityException(message).getResponse() as object),
         ...fout.weigering,
+      });
+    }
+    // Document toevoegen, herverdelen en overdragen: de fout als vaste waarde naast de zin (ADR-0028, aanvulling
+    // 2026-12-04).
+    if (fout instanceof InvoerMetReden) {
+      return new UnprocessableEntityException({
+        ...(new UnprocessableEntityException(message).getResponse() as object),
+        reden: fout.reden,
       });
     }
     return new UnprocessableEntityException(message);

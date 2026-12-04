@@ -1,6 +1,7 @@
 import type { AuditRegel } from '../../audit/audittrail.js';
 import type { Doel } from '../domain/doel.js';
-import { naarHuidigeConsulent, toetsReden } from '../domain/herverdelen.js';
+import type { Documentfout, Inhoudfout } from '../domain/document.js';
+import { type Consulentfout, naarHuidigeConsulent, type Redenfout, toetsReden } from '../domain/herverdelen.js';
 import { toetsDoel } from '../domain/rol-doel.js';
 import { isTeamleiderVanTeam } from '../domain/team.js';
 import { auditInNieuweTransactie, metAuditBijBezet } from './melding-bezet.js';
@@ -26,6 +27,24 @@ export class OngeldigeInvoer extends Error {
   constructor(readonly fout: string) {
     super(`Ongeldige invoer: ${fout}`);
     this.name = 'OngeldigeInvoer';
+  }
+}
+
+/**
+ * De invoerfouten van een document toevoegen (R-018), herverdelen en overdragen (R-010) als vaste waarden (ADR-0028,
+ * aanvulling 2026-12-04; #255). Productkeuze, geen wettelijke eis: spoor 4, stap 1 van
+ * docs/ontwerp/plan-achterstand-in-sporen.md, met akkoord van Matthijs op 2026-12-03.
+ */
+export type Invoerreden = Documentfout | Inhoudfout | Redenfout | Consulentfout;
+
+/**
+ * Een invoerfout (422) waarvan de API de fout ook als veld `reden` geeft, naast de zin in `message`. Zo hoeft de
+ * werkplek de zin niet te ontleden. `message` blijft `Ongeldige invoer: <reden>`.
+ */
+export class InvoerMetReden extends OngeldigeInvoer {
+  constructor(readonly reden: Invoerreden) {
+    super(reden);
+    this.name = 'InvoerMetReden';
   }
 }
 
@@ -82,13 +101,13 @@ export class MeldingHerverdelen {
           }
 
           const reden = toetsReden(invoer.reden, invoer.toelichting);
-          if (!reden.geldig) return weiger(new OngeldigeInvoer(reden.fout));
+          if (!reden.geldig) return weiger(new InvoerMetReden(reden.fout));
           const naar = invoer.naar?.trim() ?? '';
-          if (naar === '') return weiger(new OngeldigeInvoer('consulent ontbreekt'));
+          if (naar === '') return weiger(new InvoerMetReden('consulent ontbreekt'));
           // R-010 (domein): naar wie de melding al heeft is een invoerfout. De toewijzing is hier betrouwbaar:
           // gelezen na de lock op het team.
           if (naarHuidigeConsulent(melding.toegewezenAan, naar)) {
-            return weiger(new OngeldigeInvoer('nieuwe consulent is dezelfde als de huidige'));
+            return weiger(new InvoerMetReden('nieuwe consulent is dezelfde als de huidige'));
           }
           // T3: alleen een consulent in het team waar de melding ligt. Een afwezige mag (ADR-0027).
           if (!(await opslag.teamrollenVan(melding.team, naar)).includes('consulent')) return weiger('niet gevonden');

@@ -219,12 +219,12 @@ export class WerkMetHetPlatformViaDeApi extends WerkMetHetPlatform {
       return { document: id };
     }
     if (antwoord.status === 404) return { geweigerd: 'geen toegang' };
-    // [A] De API noemt de eis alleen als zin (`Ongeldige invoer: <fout>`), zoals de werkplek hem leest
+    // De API noemt de eis als vaste waarde in `reden` (ADR-0028, aanvulling 2026-12-04), zoals de werkplek hem leest
     // (apps/werkplek/src/documenteisen.ts). Een andere eis is een fout van de test, geen weigering die de DSL kent.
     if (antwoord.status === 422) {
-      const { message } = (await antwoord.json()) as { message?: unknown };
-      if (message === 'Ongeldige invoer: alleen PDF, JPEG of PNG') return { geweigerd: 'geen PDF, JPEG of PNG' };
-      throw new Error(`POST /meldingen/:id/documenten: onverwacht 422, ${JSON.stringify(message)}`);
+      const { reden } = (await antwoord.json()) as { reden?: unknown };
+      if (reden === 'alleen PDF, JPEG of PNG') return { geweigerd: 'geen PDF, JPEG of PNG' };
+      throw new Error(`POST /meldingen/:id/documenten: onverwacht 422, reden ${JSON.stringify(reden)}`);
     }
     throw new Error(`POST /meldingen/:id/documenten: onverwacht ${antwoord.status}`);
   }

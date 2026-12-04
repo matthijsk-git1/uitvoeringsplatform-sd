@@ -534,7 +534,8 @@ zaak volgen`). Wie nog geen persoon is, krijgt een lege lijst zonder auditregel.
     `correctie afhandelen geweigerd`, `raadplegen geweigerd`). De tekst van de cliënt komt nooit in een
     log of foutmelding.
   - Een `422` van verwerken noemt naast de zin in `message` het veld `reden`: `ongeldig onderwerp` (de
-    onderwerpen kloppen niet, R-012), `leeg onderwerp` (met `leeg`, de lege letters), `geen wijziging` of
+    onderwerpen kloppen niet, R-012; met `onderwerp`, de letter die niet klopt, behalve bij een onbekende letter;
+    ADR-0028, aanvulling 2026-12-04), `leeg onderwerp` (met `leeg`, de lege letters), `geen wijziging` of
     `geen instemming`, zoals bij verstrekken (R-014). Niet overnemen en correctie vragen geven een `422` met
     alleen `message` (besluit 1 van Matthijs, 2026-11-14; ADR-0028, aanvulling).
 - Open vragen:

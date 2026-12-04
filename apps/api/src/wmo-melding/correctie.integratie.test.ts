@@ -189,8 +189,12 @@ describe('verwerken (R-017, GC-059)', () => {
     const ongeldig = await vraag('POST', afhandelen(cv, 'verwerken'), 'fatima', {
       onderwerpen: [{ letter: 'h', inhoud: 'Synthetisch' }],
     });
+    // ADR-0028, aanvulling 2026-12-04: het onderwerp dat niet klopt als veld.
+    const zonderReden = await vraag('POST', afhandelen(cv, 'verwerken'), 'fatima', {
+      onderwerpen: [{ letter: 'f', nietVanToepassing: { reden: ' ' } }],
+    });
 
-    expect([onvolledig.status, ongeldig.status]).toEqual([422, 422]);
+    expect([onvolledig.status, ongeldig.status, zonderReden.status]).toEqual([422, 422, 422]);
     expect(await onvolledig.json()).toEqual(
       vierTweeTwee('onderwerp b, c, d, e, f, g leeg', {
         reden: 'leeg onderwerp',
@@ -198,7 +202,10 @@ describe('verwerken (R-017, GC-059)', () => {
       }),
     );
     expect(await ongeldig.json()).toEqual(vierTweeTwee('onbekend onderwerp h', { reden: 'ongeldig onderwerp' }));
-    expect((await geweigerd()) - voor).toBe(2);
+    expect(await zonderReden.json()).toEqual(
+      vierTweeTwee('onderwerp f: reden ontbreekt', { reden: 'ongeldig onderwerp', onderwerp: 'f' }),
+    );
+    expect((await geweigerd()) - voor).toBe(3);
   });
 
   it('zonder wijziging 422; met de wijziging 200 en versie 2; een tweede keer 409', async () => {

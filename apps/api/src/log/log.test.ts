@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { parseGemeente } from '../gemeente/gemeente.js';
 import { synthetischNummer } from '../testhulp/bsn.testhulp.js';
-import { GEEN_GEMEENTE, Log, logregel, soortVan } from './log.js';
+import { GEEN_GEMEENTE, gemeenteVanDatabase, Log, logregel, soortVan } from './log.js';
 
 // Synthetisch adres en nummer; ze mogen nooit in de log komen (security.md, ADR-0003).
 const ADRES = 'test-inwoner@voorbeeld.example';
@@ -107,5 +107,20 @@ describe('van een fout alleen de naam en de code, nooit de melding (security.md)
     const fout = Object.assign(new Error('x'), { name: ADRES, code: `fout ${ADRES}` });
 
     expect(soortVan(fout)).toBe('Error');
+  });
+});
+
+describe('gemeenteVanDatabase: de gemeente voor de log van een migratie (#196 punt 2)', () => {
+  it('haalt de gemeente uit de naam van de gemeentedatabase', () => {
+    expect(logregel(gemeenteVanDatabase('gemeente_vlietdorp'), 'migratie 0018: 0 taken')).toBe(
+      'vlietdorp: migratie 0018: 0 taken',
+    );
+    expect(gemeenteVanDatabase('gemeente_herstelproef_a1')).toBe('herstelproef_a1');
+  });
+
+  it('geeft "-" bij elke andere naam', () => {
+    for (const naam of ['beheer', 'gemeente_', 'gemeente_Vliet', 'gemeente_1a', 'xgemeente_vlietdorp', '', undefined]) {
+      expect(gemeenteVanDatabase(naam)).toBe(GEEN_GEMEENTE);
+    }
   });
 });

@@ -2,10 +2,12 @@ import { leesBeheerConfiguratie, leesConfiguratie } from '../gemeente/configurat
 import { richtBucketsIn } from '../objectopslag/buckets.js';
 import { leesObjectopslagBeheer } from '../objectopslag/configuratie.js';
 import { GEEN_GEMEENTE, log } from '../log/log.js';
+import { tekstBijMigratiefout } from './migratie-geweigerd.js';
 import { migreerAlleGemeenten } from './migreer.js';
 import { migraties } from './migraties/index.js';
 
-// Elke regel begint met de gemeente; van een fout alleen de naam en de code, zoals de SQLSTATE (ADR-0003).
+// Elke regel begint met de gemeente; van een fout alleen de naam en de code, zoals de SQLSTATE (ADR-0003). Van een
+// migratie die bewust weigert (MigratieGeweigerd) ook de tekst: die noemt alleen interne ID's (aanvulling 2026-12-04).
 // Met `--tot <migratie>` alleen tot en met die migratie, en zonder buckets: voor de toets van het herstel uit een
 // oudere back-up (`scripts/ci/test-herstel-schema.sh`, LES-0014).
 
@@ -25,7 +27,7 @@ const uitkomsten = await migreerAlleGemeenten(configuratie, leesBeheerConfigurat
 
 for (const { gemeente, uitgevoerd, fout } of uitkomsten) {
   if (fout !== undefined) {
-    log.fout(gemeente, 'migratie mislukt', fout);
+    log.fout(gemeente, tekstBijMigratiefout(fout), fout);
   } else if (uitgevoerd.length === 0) {
     log.info(gemeente, 'al bijgewerkt');
   } else {

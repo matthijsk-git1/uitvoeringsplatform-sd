@@ -55,6 +55,7 @@ beforeAll(async () => {
     ['vlietdorp', 'kees'],
     ['vlietdorp', 'fatima'],
     ['vlietdorp', 'daan'],
+    ['vlietdorp', 'tara'],
     ['heuvelstad', 'iris'],
   ]);
   databases = new GemeenteDatabases(configuratie);
@@ -82,6 +83,30 @@ describe('contactmomenten (R-019, GC-033 t/m GC-035)', () => {
     expect((await vraag('POST', '/contactmomenten', 'kees', contact())).status).toBe(403);
     expect((await vraag('POST', '/contactmomenten', 'fatima', contact({ kanaal: 'brief' }))).status).toBe(422);
     expect((await vraag('POST', '/contactmomenten', 'fatima', contact({ bsn: BSN_ONBEKEND }))).status).toBe(422);
+  });
+
+  it('registreren als melding zonder token 401, als inwoner of teamleider 403: niets geregistreerd, geen auditregel (#302)', async () => {
+    const vastgelegd = await vraag('POST', '/contactmomenten', 'fatima', contact({ bsn: BSN_KEES }));
+    expect(vastgelegd.status).toBe(201);
+    const { id: k } = (await vastgelegd.json()) as { id: string };
+    const auditOp = () =>
+      databases.voor(vlietdorp).selectFrom('audit').select(['actor', 'handeling']).where('object_id', '=', k).execute();
+    const voor = await auditOp();
+
+    expect((await vraag('POST', `/contactmomenten/${k}/melding`)).status).toBe(401);
+    expect((await vraag('POST', `/contactmomenten/${k}/melding`, 'kees')).status).toBe(403);
+    expect((await vraag('POST', `/contactmomenten/${k}/melding`, 'tara')).status).toBe(403);
+
+    const geregistreerd = await databases
+      .voor(vlietdorp)
+      .selectFrom('contactmomentmelding')
+      .select('melding')
+      .where('contactmoment', '=', k)
+      .execute();
+    expect(geregistreerd).toEqual([]);
+    expect(await auditOp()).toEqual(voor);
+    // De weigeringen lieten niets achter: een consulent kan het contactmoment daarna nog registreren.
+    expect((await vraag('POST', `/contactmomenten/${k}/melding`, 'daan')).status).toBe(201);
   });
 
   it('negen cijfers die de elfproef niet halen: 400, niets vastgelegd en het nummer niet in het antwoord', async () => {

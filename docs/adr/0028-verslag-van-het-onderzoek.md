@@ -146,6 +146,35 @@ de dag van verstrekken bepaalt of het onderzoek op tijd was (punt 1). [P]
   `verstrekken.integratie.test.ts` en `correctie.integratie.test.ts`, en
   `apps/bff/src/api-proxy/api-proxy.controller.test.ts`. [F]
 
+## Aanvulling (2026-12-04): de reden als veld bij documenten, herverdelen en overdragen
+
+- **Wat:** een `422` van een document toevoegen (`POST /meldingen/:id/documenten`), van herverdelen
+  (`POST /meldingen/:id/herverdelen`) en van overdragen (`POST /teams/:team/overdragen`) heeft naast `message` het
+  veld `reden`, met de fout als vaste waarde. `message` blijft precies `Ongeldige invoer: <reden>`, dus wie alleen
+  `message` leest, merkt niets. [F]
+- **Waarom:** de werkplek zette de zin van deze 422's met een tabel bij een veld, en contracttests legden die tabel
+  naast de code van de API (`documenteisen.ts`, `herverdeeleisen.ts`, `overdrachtfouten.ts`). Een vaste waarde is een
+  contract; een zin niet. Hetzelfde patroon als de aanvulling van 2026-11-14 (#255). Productkeuze, geen wettelijke
+  eis: spoor 4, stap 1 van `docs/ontwerp/plan-achterstand-in-sporen.md`, met akkoord van Matthijs op 2026-12-03. [F]
+- **De waarden:**
+  - een document (R-018; `Documentfout` en `Inhoudfout` in de domeinlaag): `onbekende soort`, `onbekende herkomst`,
+    `onderwerp ontbreekt`, `onderwerp te lang`, `het document is leeg`, `het document is groter dan 5 MB` en
+    `alleen PDF, JPEG of PNG`;
+  - herverdelen en overdragen, over de reden en de toelichting (R-010; `Redenfout`): `reden ontbreekt`,
+    `onbekende reden`, `toelichting ontbreekt` en `toelichting te lang`;
+  - over de consulent (R-010; `Consulentfout`): bij herverdelen `consulent ontbreekt` en
+    `nieuwe consulent is dezelfde als de huidige`; bij overdragen `vorige consulent ontbreekt`, `consulent ontbreekt`
+    en `nieuwe consulent is dezelfde als de vorige`. [F]
+- **Wat niet verandert:** een `404` blijft kaal, een `400` (de vorm, vóór de use case) houdt alleen zijn zin, en de
+  auditregels blijven gelijk. Andere 422's, zoals bij een contactmoment en het persoonlijk plan in het portaal,
+  houden alleen `message`. De reden komt uit de use case (`InvoerMetReden`, naast `OngeldigeInvoer` in de use case van
+  herverdelen), niet uit de zin. De werkplek leest de reden, nooit de zin; een onbekende
+  reden wordt een algemene melding. De lijst met herverdeelredenen en de grenzen (5 MB, 200 en 500 tekens) staan nog
+  dubbel in de werkplek, met een test die ze naast de API legt. [F]
+- Getest in `werkvoorraad.controller.test.ts` en `documenten.test.ts` in de API, de integratietests
+  `herverdelen.integratie.test.ts` en `documenten.integratie.test.ts`, en in de werkplek in
+  `bff/overdragen.test.ts`, `documenteisen.test.ts`, `herverdeeleisen.test.ts` en `overdrachtfouten.test.ts`. [F]
+
 ## Aanvulling (2026-12-04): het onderwerp bij `ongeldig onderwerp`
 
 - **Wat:** een `422` van een correctie verwerken met de reden `ongeldig onderwerp` heeft ook het veld `onderwerp`:

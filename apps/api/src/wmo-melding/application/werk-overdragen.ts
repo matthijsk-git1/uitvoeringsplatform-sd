@@ -4,7 +4,7 @@ import { overdrachtAanZelfde, teOverdragen, toetsReden } from '../domain/herverd
 import { toetsDoel } from '../domain/rol-doel.js';
 import { isTeamleiderVanTeam } from '../domain/team.js';
 import { auditInNieuweTransactie, metAuditBijBezet } from './melding-bezet.js';
-import { OngeldigeInvoer } from './melding-herverdelen.js';
+import { InvoerMetReden, OngeldigeInvoer } from './melding-herverdelen.js';
 import type { Medewerker } from './poorten.js';
 import type { Verdeeltransacties } from './verdeelopslag.js';
 
@@ -82,15 +82,15 @@ export class WerkOverdragen {
           if (!isTeamleiderVanTeam(await opslag.teamrollenVan(team, teamleider.id))) return weiger('niet gevonden');
 
           const reden = toetsReden(invoer.reden, invoer.toelichting);
-          if (!reden.geldig) return weiger(new OngeldigeInvoer(reden.fout));
+          if (!reden.geldig) return weiger(new InvoerMetReden(reden.fout));
           const van = invoer.van?.trim() ?? '';
           const naar = invoer.naar?.trim() ?? '';
-          if (van === '') return weiger(new OngeldigeInvoer('vorige consulent ontbreekt'));
-          if (naar === '') return weiger(new OngeldigeInvoer('consulent ontbreekt'));
+          if (van === '') return weiger(new InvoerMetReden('vorige consulent ontbreekt'));
+          if (naar === '') return weiger(new InvoerMetReden('consulent ontbreekt'));
           // R-010 (domein): overdragen aan dezelfde consulent verandert niets; zonder deze toets kwam er toch per
           // melding een toewijzing, een taak en een auditregel bij.
           if (overdrachtAanZelfde(van, naar)) {
-            return weiger(new OngeldigeInvoer('nieuwe consulent is dezelfde als de vorige'));
+            return weiger(new InvoerMetReden('nieuwe consulent is dezelfde als de vorige'));
           }
           if (!(await opslag.teamrollenVan(team, naar)).includes('consulent')) return weiger('niet gevonden');
 

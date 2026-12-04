@@ -29,13 +29,22 @@ export interface Documentgegevens {
   readonly onderwerp: string;
 }
 
+/**
+ * De fouten van `toetsDocument` en `toetsInhoud`, als vaste waarden: de API geeft ze bij een 422 als `reden`
+ * (ADR-0028, aanvulling 2026-12-04). Een nieuwe fout is een wijziging van dit contract.
+ */
+export type Documentfout = 'onbekende soort' | 'onbekende herkomst' | 'onderwerp ontbreekt' | 'onderwerp te lang';
+export type Inhoudfout = 'het document is leeg' | 'het document is groter dan 5 MB' | 'alleen PDF, JPEG of PNG';
+
 const kies = <T extends string>(lijst: readonly T[], waarde: string | undefined): T | undefined =>
   lijst.find((w) => w === waarde);
 
 /** Toetst soort, herkomst en onderwerp. De fout noemt het veld, nooit de inhoud. */
 export function toetsDocument(
   invoer: DocumentInvoer,
-): { readonly geldig: true; readonly gegevens: Documentgegevens } | { readonly geldig: false; readonly fout: string } {
+):
+  | { readonly geldig: true; readonly gegevens: Documentgegevens }
+  | { readonly geldig: false; readonly fout: Documentfout } {
   const soort = kies(DOCUMENTSOORTEN, invoer.soort);
   if (soort === undefined) return { geldig: false, fout: 'onbekende soort' };
   const herkomst = kies(HERKOMSTEN, invoer.herkomst);
@@ -59,7 +68,7 @@ export function herkenMediatype(inhoud: Uint8Array): Mediatype | undefined {
 /** Toetst de inhoud: niet leeg, niet te groot, en een bekend type. */
 export function toetsInhoud(
   inhoud: Uint8Array,
-): { readonly geldig: true; readonly mediatype: Mediatype } | { readonly geldig: false; readonly fout: string } {
+): { readonly geldig: true; readonly mediatype: Mediatype } | { readonly geldig: false; readonly fout: Inhoudfout } {
   if (inhoud.byteLength === 0) return { geldig: false, fout: 'het document is leeg' };
   if (inhoud.byteLength > MAX_DOCUMENT_BYTES) return { geldig: false, fout: 'het document is groter dan 5 MB' };
   const mediatype = herkenMediatype(inhoud);

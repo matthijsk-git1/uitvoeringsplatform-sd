@@ -1,6 +1,5 @@
 import { AxeBuilder } from '@axe-core/playwright';
 import type { Page } from 'playwright';
-import { herstelRollen } from '../drivers/api/aanmelden.ts';
 import { legVast, nieuwScenario } from '../drivers/context.ts';
 import { BeheerTestgegevensViaDeDatabase, sluitDatabases } from '../drivers/database/testgegevens-via-de-database.ts';
 import {
@@ -58,12 +57,12 @@ async function paginaVan(wie: Gebruiker, beheer: BeheerTestgegevensViaDeDatabase
 // Ook de CSP: een pagina die alleen zonder de securityheaders werkt, is niet af (LES-0006).
 let schendingen: string[];
 let mislukt = true;
+const beheer = new BeheerTestgegevensViaDeDatabase();
 try {
   const schermen = await alleSchermen();
   // Synthetische testgegevens; elk scherm zet klaar wat het nodig heeft.
   nieuwScenario();
   for (const { naam, gemeente } of Object.values(TESTGEBRUIKERS)) legVast(naam, gemeente);
-  const beheer = new BeheerTestgegevensViaDeDatabase();
   for (const scherm of schermen) await scherm.testgegevens?.(beheer);
 
   for (const scherm of schermen) {
@@ -79,9 +78,13 @@ try {
   // Bij een fout de trace en schermafdrukken van de browser bewaren (BROWSER_SPOREN).
   await bewaarSporen('toegankelijkheid', mislukt || overtredingen > 0 || schendingen.length > 0);
   await sluitBrowser();
-  await sluitDatabases();
-  // Een rol die een testgebruiker voor deze check kreeg, gaat er weer af (LES-0011); zonder zo'n rol niets.
-  await herstelRollen();
+  // Wat de schermen klaarzetten, gaat er weer af (LES-0011): een rol die een testgebruiker voor deze check kreeg, en
+  // de lidmaatschappen van de testteams, zodat de teamwerkvoorraad van Tara niet groeit (#275).
+  try {
+    await beheer.ruimOp();
+  } finally {
+    await sluitDatabases();
+  }
 }
 
 for (const schending of schendingen) console.log(`FOUT: schending van de CSP: ${schending}`);

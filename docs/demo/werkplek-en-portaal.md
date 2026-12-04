@@ -42,6 +42,10 @@ gegevens van echte mensen.
 De verdeelregel op het standaardteam in Vlietdorp is op wijk. Een melding uit het portaal heeft geen wijk, dus
 komt ze bij het team te liggen, aan niemand toegewezen (R-009, C-R01). Dat is het begin van het verhaal.
 
+Zulke meldingen blijven staan tot iemand ze toewijst, ook na een nieuwe `pnpm lokaal`, en de audit groeit met elke
+weergave. `lokaal.sh` gooit ze niet weg, maar meldt het aan het eind als de teamwerkvoorraad gegroeid is (#275). Een
+schone start: `pnpm infra:down` en dan opnieuw `pnpm lokaal`.
+
 ## Het verhaal in Vlietdorp (twintig minuten)
 
 ### 1. Kees meldt zich (portaal, browser B)

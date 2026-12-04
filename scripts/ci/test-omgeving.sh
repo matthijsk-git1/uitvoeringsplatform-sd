@@ -69,6 +69,17 @@ trap 'status=$?; opruimen; overzicht $status' EXIT
 
 # psql in de postgres-container; $1 is de SQL, $2 optioneel "gebruiker database".
 psql_beheer() { dc exec -T postgres sh -c "psql -U \"\$POSTGRES_USER\" -d beheer -Atc \"$1\""; }
+# Lidmaatschappen van teams buiten het standaardteam, in alle gemeenten. De specificaties en axe maken teams met
+# Tara als teamleider en moeten hun lidmaatschappen weer weghalen, anders groeit haar teamwerkvoorraad in een
+# omgeving die blijft staan (#275, LES-0011).
+teamleden_buiten_standaard() {
+  local gemeente aantal totaal=0
+  for gemeente in vlietdorp heuvelstad; do
+    aantal=$(dc exec -T postgres sh -c "psql -U \"\$POSTGRES_USER\" -d gemeente_$gemeente -Atc \"select count(*) from teamlid where team <> 'standaard'\"")
+    totaal=$((totaal + aantal))
+  done
+  echo "$totaal"
+}
 psql_als() { # rol, wachtwoordvariabele, database
   dc exec -T postgres sh -c "PGPASSWORD=\"\$$2\" psql -h 127.0.0.1 -U $1 -d $3 -Atc 'select current_database()'" 2>&1
 }
@@ -210,6 +221,7 @@ if pnpm --silent --filter @uitvoeringsplatform/api build; then
   api_pid=$!
   if curl -s -o /dev/null --max-time 5 --retry 30 --retry-connrefused --retry-delay 1 "http://127.0.0.1:$api_poort/health"; then
     export API_URL="http://127.0.0.1:$api_poort"
+    teamleden_voor=$(teamleden_buiten_standaard)
     if pnpm --silent --filter @uitvoeringsplatform/acceptatietests acceptatie; then
       ok "acceptatietests (specificaties)"
     else
@@ -375,6 +387,14 @@ if pnpm --silent --filter @uitvoeringsplatform/bff build; then
     if portaal_starten; then
       specificaties_via_de_browser
       portaal_toegankelijkheid
+      # Na de specificaties (API en browser), axe en Terug na uitloggen: geen lidmaatschap van een testteam over.
+      deel="Opruimen"
+      teamleden_na=$(teamleden_buiten_standaard)
+      if [ -n "${teamleden_voor:-}" ] && [ "$teamleden_na" = "$teamleden_voor" ]; then
+        ok "de tests laten geen lidmaatschap van een team achter ($teamleden_na buiten het standaardteam, zoals ervoor)"
+      else
+        nok "de tests laten geen lidmaatschap van een team achter (ervoor ${teamleden_voor:-onbekend}, erna $teamleden_na)"
+      fi
     else
       nok "specificaties via de browser en axe op het portaal (het portaal draait niet)"
     fi

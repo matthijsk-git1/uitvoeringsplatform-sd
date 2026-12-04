@@ -18,7 +18,7 @@ import {
 import { GeheugenZaakopslag, volgnummers } from './geheugen-zaakopslag.testhulp.js';
 import { GeenInwoner, type Inwoner, MeldingIndienen, NamensZichzelf } from './melding-indienen.js';
 import { MeldingNietGevonden } from './melding-inzien.js';
-import { PersoonKoppelen } from './persoon-koppelen.js';
+import { BsnNietBevestigd, PersoonKoppelen } from './persoon-koppelen.js';
 import type { NieuwePersoon } from '../../personen/application/personenopslag.js';
 import type { Betrokkenheidsrol } from './zaakopslag.js';
 import { KEES_GEGEVENS, MARIEKE_GEGEVENS, TESTBSN_A, TESTBSN_B } from '../../testhulp/bsn.testhulp.js';
@@ -215,6 +215,38 @@ describe('melden in het portaal (golden cases GC-023, GC-024 en GC-026)', () => 
       melden.indienen(inwoner(NAMENS['BSN-A'], ['consulent']), { melding: { voor: 'zichzelf' }, hulpvraag: 'x' }),
     ).rejects.toBeInstanceOf(GeenInwoner);
     expect(opslag.meldingen).toEqual([]);
+  });
+
+  it('namens een ander met een BSN dat de BRP niet kent: geweigerd, en één auditregel in een nieuwe transactie (#290)', async () => {
+    const marieke = persoon('P-1', NAMENS['BSN-A'], 'DIGID-1', MARIEKE_GEGEVENS);
+    const { opslag, melden, naOntvangst } = opzet([marieke], ['M-1', 'DIGID-2', 'INVOER-1']);
+
+    await expect(
+      melden.indienen(inwoner(NAMENS['BSN-A']), {
+        melding: { voor: 'ander', cliënt: { bsn: NAMENS['BSN-B'] } },
+        hulpvraag: 'x',
+      }),
+    ).rejects.toBeInstanceOf(BsnNietBevestigd);
+
+    // De melding en de koppeling van de melder zijn teruggedraaid; de weigering blijft staan, met de inlog als actor
+    // (zonder persoon opzoeken) en het ID dat geen melding werd. Het BSN komt er niet in.
+    expect(opslag.meldingen).toEqual([]);
+    expect(opslag.betrokkenheden).toEqual([]);
+    expect(opslag.audit).toEqual([
+      {
+        gemeente: 'vlietdorp',
+        regel: {
+          actor: 'u-inwoner',
+          actortype: 'inlog',
+          handeling: 'melding indienen geweigerd',
+          objecttype: 'melding',
+          objectId: 'M-1',
+          doel: 'melden',
+        },
+      },
+    ]);
+    expect(JSON.stringify(opslag.audit)).not.toContain(NAMENS['BSN-B']);
+    expect(naOntvangst).toEqual([]);
   });
 
   it('mislukt het koppelen, dan blijft er geen melding zonder cliënt staan (één transactie)', async () => {

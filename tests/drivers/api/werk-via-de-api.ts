@@ -112,8 +112,20 @@ export class WerkMetHetPlatformViaDeApi extends WerkMetHetPlatform {
     if (antwoord.status !== 200) throw new Error(`PUT ${pad}: ${antwoord.status}`);
   }
 
+  /**
+   * Het `bijgewerkt` van het concept zoals de consulent het ziet als hij het verslag opent, zoals de werkplek dat doet
+   * voor delen of verwerken (besluit B5, #257); null als hij het niet mag zien of er nog niets is opgeslagen.
+   */
+  async #gezien(melding: string): Promise<string | null> {
+    const antwoord = await this.#vraag(`/meldingen/${encodeURIComponent(melding)}/verslag`);
+    if (antwoord.status !== 200) return null;
+    return ((await antwoord.json()) as { bijgewerkt: string | null }).bijgewerkt;
+  }
+
   async verstrekVerslag(melding: string): Promise<UitkomstVerstrekken> {
-    const antwoord = await this.#vraag(`/meldingen/${encodeURIComponent(melding)}/verslag/verstrekken`, 'POST');
+    const antwoord = await this.#vraag(`/meldingen/${encodeURIComponent(melding)}/verslag/verstrekken`, 'POST', {
+      bijgewerkt: await this.#gezien(melding),
+    });
     if (antwoord.status === 200) {
       const verstrekt = (await antwoord.json()) as { verslag: string; verstrektOp: string };
       legIdVast(verstrekt.verslag);
@@ -139,7 +151,7 @@ export class WerkMetHetPlatformViaDeApi extends WerkMetHetPlatform {
       await this.#vraag(
         `/meldingen/${encodeURIComponent(melding)}/verslag/correcties/${encodeURIComponent(correctie)}/verwerken`,
         'POST',
-        { onderwerpen: LETTERS.map((l) => onderwerp(l, l === 'a')) },
+        { onderwerpen: LETTERS.map((l) => onderwerp(l, l === 'a')), bijgewerkt: await this.#gezien(melding) },
       ),
     );
   }

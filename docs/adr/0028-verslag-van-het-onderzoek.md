@@ -161,3 +161,28 @@ de dag van verstrekken bepaalt of het onderzoek op tijd was (punt 1). [P]
 - Getest in `domain/verslag.test.ts`, `application/correctie-afhandelen.test.ts`,
   `adapters/http/verslag.controller.test.ts` en `correctie.integratie.test.ts` onder `apps/api/src/wmo-melding/`,
   en in de werkplek in `VerslagCorrecties.test.tsx`. [F]
+
+## Aanvulling (2026-12-04): `bijgewerkt` als voorwaarde bij verstrekken en verwerken
+
+- **Wat:** verstrekken (`POST /meldingen/:id/verslag/verstrekken`) en een correctie verwerken
+  (`.../correcties/:correctie/verwerken`) hebben in de body het veld `bijgewerkt`: het tijdstip van het concept zoals
+  de consulent het zag (`bijgewerkt` uit `GET /meldingen/:id/verslag`), of null als er toen niets was opgeslagen. Het
+  veld is verplicht; zonder is het `400`. Is het concept daarna opgeslagen, dan `409` met `message`
+  "Het concept is intussen opgeslagen" en het veld `reden` met de waarde `concept veranderd`; er verandert niets, en
+  er is één auditregel `verstrekken geweigerd` of `corrigeren geweigerd`. Al verstrekt en al afgehandeld gaan voor en
+  houden hun `409` zonder reden. Het tijdstip wordt als moment vergeleken, niet als tekst (`zelfdeBijgewerkt` in
+  `apps/api/src/wmo-melding/application/concept-veranderd.ts`). [F]
+- **Waarom:** het concept had geen versiecontrole. Wie het verslag in twee tabbladen open had, of een collega na
+  herverdelen, deelde of verwerkte wat de ander intussen opsloeg zonder het te hebben gezien (#257; dreigingsmodel
+  `verslag.md`, T2 en T4). Besluit B5 van Matthijs op 2026-12-03: `409` op `bijgewerkt`, niet de verstrekte onderwerpen
+  in het antwoord. Een productkeuze, geen wettelijke eis. [F]
+- **Gevolgen:** wie de API rechtstreeks aanroept, haalt eerst het verslag op, zoals de werkplek dat doet bij het
+  openen van het scherm; de API-driver van de specificaties doet hetzelfde. Verwerken bewaart het concept op het
+  tijdstip van de nieuwe versie, dus na verwerken is `bijgewerkt` gelijk aan `verstrektOp` en kent de werkplek het
+  zonder opnieuw op te halen. Twee verschillende verzoeken die tegelijk worden verwerkt met hetzelfde gezien concept:
+  de tweede krijgt nu `409` en moet het verslag opnieuw ophalen, waar die eerder versie 3 werd. Het concept bijwerken
+  (`PUT`) krijgt geen voorwaarde [P]: opslaan maakt niets zichtbaar voor de cliënt, en wat er verstrekt of verwerkt
+  wordt, toetst deze voorwaarde. [F] De inhoud van een versie staat vast (T1).
+- Getest in `application/concept-veranderd.test.ts`, `application/gelijktijdig.test.ts` en de integratietests
+  `verstrekken.integratie.test.ts`, `correctie.integratie.test.ts` en `verslag-gelijktijdig.integratie.test.ts` onder
+  `apps/api/src/wmo-melding/`, en in de werkplek in `VerslagScherm.test.tsx` en `VerslagCorrecties.test.tsx`. [F]

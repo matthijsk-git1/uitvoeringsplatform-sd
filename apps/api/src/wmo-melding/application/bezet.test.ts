@@ -11,7 +11,7 @@ import { DocumentToevoegen, DocumentVrijgeven } from './documenten-consulent.js'
 import type { PortaalLezer } from './eigen-zaak-inzien.js';
 import { GeheugenDocumentopslag } from './geheugen-documentopslag.testhulp.js';
 import { GeheugenVerdeelopslag } from './geheugen-verdeelopslag.testhulp.js';
-import { GeheugenVerslagopslag } from './geheugen-verslagopslag.testhulp.js';
+import { CONCEPT_BIJGEWERKT, GeheugenVerslagopslag } from './geheugen-verslagopslag.testhulp.js';
 import { MeldingBezet } from './melding-bezet.js';
 import { MeldingHerverdelen } from './melding-herverdelen.js';
 import { MeldingOppakken } from './melding-oppakken.js';
@@ -163,12 +163,12 @@ describe('lock bezet: MeldingBezet met één auditregel `... bezet` (ADR-0033, a
       ],
       [
         'verstrekken',
-        (o) => new VerslagVerstrekken(o, () => NU).verstrekken(C15, 'M-1'),
+        (o) => new VerslagVerstrekken(o, () => NU).verstrekken(C15, 'M-1', CONCEPT_BIJGEWERKT),
         consulent('verstrekken bezet'),
       ],
       [
         'een correctie verwerken',
-        (o) => new CorrectieVerwerken(o, () => NU).verwerken(C15, 'M-1', 'CV-1', invoer('nieuw')),
+        (o) => new CorrectieVerwerken(o, () => NU).verwerken(C15, 'M-1', 'CV-1', invoer('nieuw'), CONCEPT_BIJGEWERKT),
         consulent('corrigeren bezet'),
       ],
       [

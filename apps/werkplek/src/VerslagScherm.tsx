@@ -272,7 +272,7 @@ export function VerslagScherm({ id, peildatum }: { id: string; peildatum: string
     }
     zetBezig(true);
     zetDeelbericht(null);
-    const uitkomst = await deelVerslag(id);
+    const uitkomst = await deelVerslag(id, stand.verslag.bijgewerkt);
     zetDelenstap('knop');
     zetLeeg(uitkomst.uitkomst === 'leeg onderwerp' ? uitkomst.leeg : []);
     zetOngeldig(null);
@@ -294,6 +294,12 @@ export function VerslagScherm({ id, peildatum }: { id: string; peildatum: string
       });
       await laad();
       focusNa(GELUKT);
+    } else if (uitkomst.uitkomst === 'concept veranderd') {
+      // Besluit B5 (#257): een ander tabblad of een collega sloeg intussen op. Opnieuw ophalen, zodat op het scherm staat
+      // wat delen zou delen; de consulent beslist daarna opnieuw (dreigingsmodel verslag T2).
+      const opnieuw = await laad();
+      zetDeelbericht({ soort: 'fout', tekst: opnieuw ? CONCEPT_VERANDERD_DELEN : nietGedeeld(uitkomst) });
+      focusNa(DELEN_KNOP);
     } else if (uitkomst.uitkomst === 'onzeker') {
       // Geen duidelijk antwoord: opnieuw ophalen. Is het toch gedeeld, dan is dat hetzelfde als al gedeeld: de
       // bevestiging, en het scherm op slot. Anders zegt het scherm dat het niet gedeeld is (review #247, M2).
@@ -359,6 +365,7 @@ export function VerslagScherm({ id, peildatum }: { id: string; peildatum: string
       id,
       verzoek,
       stand.verslag.onderwerpen.map(({ letter }) => verzoekVan(letter, stand.invoer[letter])),
+      stand.verslag.bijgewerkt,
     );
     zetLeeg(uitkomst.uitkomst === 'leeg onderwerp' ? uitkomst.leeg : []);
     zetOngeldig(uitkomst.uitkomst === 'ongeldig onderwerp' ? uitkomst.onderwerp : null);
@@ -430,6 +437,17 @@ export function VerslagScherm({ id, peildatum }: { id: string; peildatum: string
     uitkomst: Exclude<Verwerken | NietOvernemen, { uitkomst: 'verwerkt' | 'niet overgenomen' }>,
     ...focus: string[]
   ) {
+    if (uitkomst.uitkomst === 'concept veranderd') {
+      // Besluit B5 (#257): het concept is intussen elders opgeslagen. Opnieuw ophalen; staat het verzoek nog open, dan
+      // blijft de invoer op het scherm (`herlaad`), en zegt het scherm wat opnieuw verwerken dan doet.
+      const opnieuw = await herlaad();
+      zetCorrectiebericht({
+        soort: 'fout',
+        tekst: opnieuw ? CONCEPT_VERANDERD_VERWERKEN : nietAfgehandeldTekst(uitkomst),
+      });
+      focusNa(...focus);
+      return;
+    }
     if (uitkomst.uitkomst === 'al afgehandeld' || uitkomst.uitkomst === 'onzeker') {
       // Wat er is afgehandeld, weet alleen de API: opnieuw ophalen, zoals na een 409 bij delen. Is het verzoek daarna
       // niet meer open, dan zegt het scherm dat in het live-gebied, met de focus erop; zo niet, dan blijft het een fout.
@@ -598,6 +616,14 @@ const NA_ONZEKER_NIET_GEDEELD =
 const ONDERWERP_KLOPT_NIET =
   'Vul de inhoud in, of kies niet van toepassing met een reden, niet allebei. Is een tekst erg lang, maak hem dan korter.';
 
+/** Delen geweigerd met 409 `concept veranderd`, en het verslag is opnieuw opgehaald (besluit B5). */
+const CONCEPT_VERANDERD_DELEN =
+  'Het verslag is niet gedeeld: het is intussen opgeslagen, in een ander tabblad of door een collega. Hierboven staat nu wat er is opgeslagen. Lees het na en deel het opnieuw als het klopt.';
+
+/** Verwerken geweigerd met 409 `concept veranderd`, en het verslag is opnieuw opgehaald (besluit B5). */
+const CONCEPT_VERANDERD_VERWERKEN =
+  'Het correctieverzoek is niet verwerkt: het verslag is intussen opgeslagen, in een ander tabblad of door een collega. Je invoer staat nog op het scherm. Verwerk je opnieuw, dan wordt wat nu op het scherm staat de nieuwe versie, en vervangt het wat er intussen is opgeslagen.';
+
 const EERST_OPSLAAN =
   'Sla het verslag eerst op. Delen deelt wat is opgeslagen, en op het scherm staan wijzigingen die nog niet zijn opgeslagen.';
 
@@ -631,6 +657,9 @@ function nietAfgehandeldTekst(
       return 'Het correctieverzoek is niet verwerkt: de inwoner heeft niet ingestemd met berichten via het portaal. Delen per post kan nog niet.';
     case 'niet verwerkt':
       return 'Het correctieverzoek is niet verwerkt. Controleer of elk onderwerp klopt en probeer het opnieuw.';
+    case 'concept veranderd':
+      // Alleen als ook opnieuw ophalen niet lukte; anders zegt `nietAfgehandeld` het (CONCEPT_VERANDERD_VERWERKEN).
+      return 'Het correctieverzoek is niet verwerkt: het verslag is intussen opgeslagen, in een ander tabblad of door een collega, en kon niet opnieuw worden opgehaald. Vernieuw de pagina om te zien wat er is opgeslagen.';
     case 'ongeldige uitleg':
       return 'Het correctieverzoek is niet afgehandeld: schrijf een uitleg voor de inwoner, van hoogstens 2.000 tekens.';
     case 'niet gevonden':
@@ -675,6 +704,9 @@ function nietGedeeld(uitkomst: Exclude<Delen, { uitkomst: 'gedeeld' | 'al gedeel
       return 'Het verslag is niet gedeeld: er is nog niets opgeslagen. Vul het verslag in en sla het op.';
     case 'niet gedeeld':
       return 'Het verslag is niet gedeeld. Controleer of elk onderwerp klopt, sla het verslag op en probeer het opnieuw.';
+    case 'concept veranderd':
+      // Alleen als ook opnieuw ophalen niet lukte; anders zegt `deel` het (CONCEPT_VERANDERD_DELEN).
+      return 'Het verslag is niet gedeeld: het is intussen opgeslagen, in een ander tabblad of door een collega, en kon niet opnieuw worden opgehaald. Vernieuw de pagina om te zien wat er is opgeslagen.';
     case 'niet gevonden':
       return 'Het verslag is niet gedeeld: deze melding is niet gevonden of niet (meer) aan jou toegewezen.';
     case 'bezet':

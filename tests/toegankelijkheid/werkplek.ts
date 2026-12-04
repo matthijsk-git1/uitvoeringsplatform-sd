@@ -1,5 +1,5 @@
 import { AxeBuilder } from '@axe-core/playwright';
-import type { Page } from 'playwright';
+import type { Page, Request } from 'playwright';
 import { legVast, nieuwScenario } from '../drivers/context.ts';
 import { BeheerTestgegevensViaDeDatabase, sluitDatabases } from '../drivers/database/testgegevens-via-de-database.ts';
 import {
@@ -31,21 +31,23 @@ let overtredingen = 0;
 // te vergelijken. Verandert de API het doel van een route, dan faalt deze check in plaats van dat de balk stil fout is.
 let doelbalkVergeleken = 0;
 
-// Per pagina het aantal verzoeken dat nog loopt (zie `paginaVan`).
-const openVerzoeken = new WeakMap<Page, number>();
+// Per pagina de verzoeken die nog lopen (zie `paginaVan`). Een verzameling en geen teller: de luisteraars komen
+// pas na het inloggen, en een verzoek dat toen al liep en daarna klaar is, mag de stand niet onder nul brengen.
+const openVerzoeken = new WeakMap<Page, Set<Request>>();
 
 function telVerzoeken(pagina: Page): void {
-  openVerzoeken.set(pagina, 0);
-  const bij = (stap: number) => () => openVerzoeken.set(pagina, (openVerzoeken.get(pagina) ?? 0) + stap);
-  pagina.on('request', bij(1));
-  pagina.on('requestfinished', bij(-1));
-  pagina.on('requestfailed', bij(-1));
+  const lopend = new Set<Request>();
+  openVerzoeken.set(pagina, lopend);
+  const klaar = (verzoek: Request) => lopend.delete(verzoek);
+  pagina.on('request', (verzoek) => lopend.add(verzoek));
+  pagina.on('requestfinished', klaar);
+  pagina.on('requestfailed', klaar);
 }
 
 /** Wacht tot er geen verzoek meer loopt, hoogstens vijf seconden; daarna gaat de vergelijking door met wat er staat. */
 async function geenOpenVerzoeken(pagina: Page): Promise<void> {
   const tot = Date.now() + 5000;
-  while ((openVerzoeken.get(pagina) ?? 0) > 0 && Date.now() < tot) await pagina.waitForTimeout(50);
+  while ((openVerzoeken.get(pagina)?.size ?? 0) > 0 && Date.now() < tot) await pagina.waitForTimeout(50);
 }
 
 async function vergelijkDoelbalk(

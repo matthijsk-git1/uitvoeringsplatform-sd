@@ -3,12 +3,13 @@ import '@nl-design-system-candidate/button-css/button.css';
 import { Heading } from '@nl-design-system-candidate/heading-react/css';
 import { Link } from '@nl-design-system-candidate/link-react/css';
 import { Paragraph } from '@nl-design-system-candidate/paragraph-react/css';
+import { Bevestiging } from '@uitvoeringsplatform/design-system/bevestiging';
 import { Kaart } from '@uitvoeringsplatform/design-system/kaart';
 // Een mededeling, zoals een fout of een bevestiging; niet te verwarren met een Wmo-melding.
 import { Mededeling } from '@uitvoeringsplatform/design-system/mededeling';
 import { Tabel } from '@uitvoeringsplatform/design-system/tabel';
 import { Veld } from '@uitvoeringsplatform/design-system/veld';
-import { type FormEvent, type ReactNode, useCallback, useEffect, useId, useRef, useState } from 'react';
+import { type FormEvent, type ReactNode, useCallback, useEffect, useRef, useState } from 'react';
 import { metPeildatum } from './adres';
 import {
   type Document,
@@ -321,53 +322,21 @@ function Lijst({ id, documenten, onVrijgegeven, onAlVrijgegeven, onOnzeker, onNi
         </>
       )}
       {bevestigen && (
+        // Een andere vraag na een ander document: opnieuw, met de focus op de vraag.
         <Bevestiging
-          document={bevestigen}
+          key={bevestigen.id}
+          kop="Vrijgeven aan de inwoner"
+          niveau={3}
+          ja="Ja, vrijgeven"
           bezig={bezig}
           onJa={() => void geefVrij(bevestigen)}
           onAnnuleren={() => sluit(bevestigen)}
-        />
+        >
+          Je geeft het document {`"${bevestigen.onderwerp}"`} vrij aan de inwoner. De inwoner ziet het daarna bij de
+          melding in het portaal en kan het ophalen. Vrijgeven kan niet worden teruggedraaid.
+        </Bevestiging>
       )}
     </Kaart>
-  );
-}
-
-function Bevestiging({
-  document,
-  bezig,
-  onJa,
-  onAnnuleren,
-}: {
-  document: Document;
-  bezig: boolean;
-  onJa: () => void;
-  onAnnuleren: () => void;
-}) {
-  const kopId = useId();
-  const kop = useRef<HTMLHeadingElement>(null);
-  // De focus naar de vraag, zodat wie met het toetsenbord of een schermlezer werkt, hem meteen hoort.
-  useEffect(() => kop.current?.focus(), [document.id]);
-
-  return (
-    <section aria-labelledby={kopId}>
-      <Mededeling soort="info">
-        <h3 id={kopId} ref={kop} tabIndex={-1}>
-          Vrijgeven aan de inwoner
-        </h3>
-        <p>
-          Je geeft het document {`"${document.onderwerp}"`} vrij aan de inwoner. De inwoner ziet het daarna bij de
-          melding in het portaal en kan het ophalen. Vrijgeven kan niet worden teruggedraaid.
-        </p>
-        <div className="uitvoeringsplatform-documenten__knoppen">
-          <Button purpose="primary" disabled={bezig} onClick={onJa}>
-            Ja, vrijgeven
-          </Button>
-          <Button purpose="secondary" disabled={bezig} onClick={onAnnuleren}>
-            Annuleren
-          </Button>
-        </div>
-      </Mededeling>
-    </section>
   );
 }
 

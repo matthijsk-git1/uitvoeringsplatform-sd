@@ -3,6 +3,7 @@ import '@nl-design-system-candidate/button-css/button.css';
 import { Heading } from '@nl-design-system-candidate/heading-react/css';
 import { Link } from '@nl-design-system-candidate/link-react/css';
 import { Paragraph } from '@nl-design-system-candidate/paragraph-react/css';
+import { Bevestiging } from '@uitvoeringsplatform/design-system/bevestiging';
 import { Kaart } from '@uitvoeringsplatform/design-system/kaart';
 // Een mededeling, zoals een fout of een bevestiging; niet te verwarren met een Wmo-melding.
 import { Mededeling } from '@uitvoeringsplatform/design-system/mededeling';
@@ -29,7 +30,6 @@ import {
 import { tijdstip } from './opmaak';
 import {
   type Afhandeling,
-  Bevestiging,
   Correcties,
   heeftOpenVerzoek,
   knopBevestigNietOvernemen,

@@ -48,7 +48,7 @@ const ongeldig =
   (fout: string): Route =>
   () => ({
     status: 422,
-    lichaam: { message: `Ongeldige invoer: ${fout}`, error: 'Unprocessable Entity', statusCode: 422 },
+    lichaam: { message: `Ongeldige invoer: ${fout}`, error: 'Unprocessable Entity', statusCode: 422, reden: fout },
   });
 
 /** De lijst zonder M-2: een collega-teamleider heeft hem intussen weggezet. */

@@ -51,13 +51,15 @@ export default defineConfig(
     },
   },
   {
-    // Alleen de adapter van personen en de migraties raken de tabellen persoon en herkomst. De domeinlaag
-    // valt erbuiten: die heeft een eigen no-restricted-syntax (hierboven), en een tweede blok zou die
-    // vervangen. Tests mogen de tabel lezen om de toestand te toetsen.
+    // Alleen de adapter van personen, de migraties en het herstel raken de tabellen persoon en herkomst. Het herstel
+    // zet de hele database terug, zoals de migraties (ADR-0025, aanvulling 2026-12-04). De domeinlaag valt erbuiten:
+    // die heeft een eigen no-restricted-syntax (hierboven), en een tweede blok zou die vervangen. Tests mogen de
+    // tabel lezen om de toestand te toetsen. Ook een rauwe query met sql`...` telt (#279).
     files: ['apps/api/src/**/*.ts'],
     ignores: [
       'apps/api/src/personen/adapters/**',
       'apps/api/src/database/migraties/**',
+      'apps/api/src/database/herstel.ts',
       '**/domain/**',
       '**/*.test.ts',
     ],
@@ -69,8 +71,22 @@ export default defineConfig(
             'CallExpression[callee.property.name=/^(selectFrom|insertInto|updateTable|deleteFrom|mergeInto|innerJoin|leftJoin|rightJoin|fullJoin)$/][arguments.0.value=/^(persoon|herkomst)(\\s|$)/]',
           message: PERSONEN_VIA_POORT,
         },
+        {
+          selector:
+            "TaggedTemplateExpression[tag.name='sql'] TemplateElement[value.raw=/\\b(from|join|into|update|table)\\s+(\\w+\\.)?\x22?(persoon|herkomst)\\b/i]",
+          message: PERSONEN_VIA_POORT,
+        },
       ],
     },
+  },
+  {
+    // Alle log van de API, de kennisgever en de migraties gaat via apps/api/src/log/log.ts, met de gemeente
+    // (ADR-0003, aanvulling 2026-11-12 en 2026-12-04), en die van de BFF via apps/bff/src/log/log.ts (besluit B9).
+    // Alleen die twee en de stopregel van de kennisgever schrijven naar console, elk met een eslint-disable en een
+    // reden. Tests mogen console bespioneren.
+    files: ['apps/api/src/**/*.ts', 'apps/bff/src/**/*.ts'],
+    ignores: ['**/*.test.ts'],
+    rules: { 'no-console': 'error' },
   },
   {
     // Node voert tests/schermenboek/ uit met alleen het strippen van typen. De tsconfig daar kan geen

@@ -145,3 +145,73 @@ de dag van verstrekken bepaalt of het onderzoek op tijd was (punt 1). [P]
   `application/correctie-afhandelen.test.ts` onder `apps/api/src/wmo-melding/`, de integratietests
   `verstrekken.integratie.test.ts` en `correctie.integratie.test.ts`, en
   `apps/bff/src/api-proxy/api-proxy.controller.test.ts`. [F]
+
+## Aanvulling (2026-12-04): de reden als veld bij documenten, herverdelen en overdragen
+
+- **Wat:** een `422` van een document toevoegen (`POST /meldingen/:id/documenten`), van herverdelen
+  (`POST /meldingen/:id/herverdelen`) en van overdragen (`POST /teams/:team/overdragen`) heeft naast `message` het
+  veld `reden`, met de fout als vaste waarde. `message` blijft precies `Ongeldige invoer: <reden>`, dus wie alleen
+  `message` leest, merkt niets. [F]
+- **Waarom:** de werkplek zette de zin van deze 422's met een tabel bij een veld, en contracttests legden die tabel
+  naast de code van de API (`documenteisen.ts`, `herverdeeleisen.ts`, `overdrachtfouten.ts`). Een vaste waarde is een
+  contract; een zin niet. Hetzelfde patroon als de aanvulling van 2026-11-14 (#255). Productkeuze, geen wettelijke
+  eis: spoor 4, stap 1 van `docs/ontwerp/plan-achterstand-in-sporen.md`, met akkoord van Matthijs op 2026-12-03. [F]
+- **De waarden:**
+  - een document (R-018; `Documentfout` en `Inhoudfout` in de domeinlaag): `onbekende soort`, `onbekende herkomst`,
+    `onderwerp ontbreekt`, `onderwerp te lang`, `het document is leeg`, `het document is groter dan 5 MB` en
+    `alleen PDF, JPEG of PNG`;
+  - herverdelen en overdragen, over de reden en de toelichting (R-010; `Redenfout`): `reden ontbreekt`,
+    `onbekende reden`, `toelichting ontbreekt` en `toelichting te lang`;
+  - over de consulent (R-010; `Consulentfout`): bij herverdelen `consulent ontbreekt` en
+    `nieuwe consulent is dezelfde als de huidige`; bij overdragen `vorige consulent ontbreekt`, `consulent ontbreekt`
+    en `nieuwe consulent is dezelfde als de vorige`. [F]
+- **Wat niet verandert:** een `404` blijft kaal, een `400` (de vorm, vóór de use case) houdt alleen zijn zin, en de
+  auditregels blijven gelijk. Andere 422's, zoals bij een contactmoment en het persoonlijk plan in het portaal,
+  houden alleen `message`. De reden komt uit de use case (`InvoerMetReden`, naast `OngeldigeInvoer` in de use case van
+  herverdelen), niet uit de zin. De werkplek leest de reden, nooit de zin; een onbekende
+  reden wordt een algemene melding. De lijst met herverdeelredenen en de grenzen (5 MB, 200 en 500 tekens) staan nog
+  dubbel in de werkplek, met een test die ze naast de API legt. [F]
+- Getest in `werkvoorraad.controller.test.ts` en `documenten.test.ts` in de API, de integratietests
+  `herverdelen.integratie.test.ts` en `documenten.integratie.test.ts`, en in de werkplek in
+  `bff/overdragen.test.ts`, `documenteisen.test.ts`, `herverdeeleisen.test.ts` en `overdrachtfouten.test.ts`. [F]
+
+## Aanvulling (2026-12-04): het onderwerp bij `ongeldig onderwerp`
+
+- **Wat:** een `422` van een correctie verwerken met de reden `ongeldig onderwerp` heeft ook het veld `onderwerp`:
+  de letter van het onderwerp dat niet klopt (een letter dubbel, inhoud én niet van toepassing, niet van
+  toepassing zonder reden, of te lang). Bij een onbekende letter ontbreekt het veld: die letter is geen onderwerp.
+  `message` en `reden` blijven zoals ze waren. [F]
+- **Waarom:** de werkplek zet de fout dan bij dat onderwerp, met de focus erop, in plaats van te verwijzen naar
+  Opslaan (review van #251, K2; #256). Het veld zegt niets wat de zin niet al zei. Spoor 5 van
+  `docs/ontwerp/plan-achterstand-in-sporen.md`, met akkoord van Matthijs op 2026-12-03. Een productkeuze, geen
+  wettelijke eis. [F]
+- **Wat niet verandert:** het concept bijwerken (`PUT`) geeft een `422` met alleen `message`; de auditregels
+  blijven gelijk; de letter komt uit de toets van het domein (`toetsConcept`), niet uit de zin. [F]
+- Getest in `domain/verslag.test.ts`, `application/correctie-afhandelen.test.ts`,
+  `adapters/http/verslag.controller.test.ts` en `correctie.integratie.test.ts` onder `apps/api/src/wmo-melding/`,
+  en in de werkplek in `VerslagCorrecties.test.tsx`. [F]
+
+## Aanvulling (2026-12-04): `bijgewerkt` als voorwaarde bij verstrekken en verwerken
+
+- **Wat:** verstrekken (`POST /meldingen/:id/verslag/verstrekken`) en een correctie verwerken
+  (`.../correcties/:correctie/verwerken`) hebben in de body het veld `bijgewerkt`: het tijdstip van het concept zoals
+  de consulent het zag (`bijgewerkt` uit `GET /meldingen/:id/verslag`), of null als er toen niets was opgeslagen. Het
+  veld is verplicht; zonder is het `400`. Is het concept daarna opgeslagen, dan `409` met `message`
+  "Het concept is intussen opgeslagen" en het veld `reden` met de waarde `concept veranderd`; er verandert niets, en
+  er is één auditregel `verstrekken geweigerd` of `corrigeren geweigerd`. Al verstrekt en al afgehandeld gaan voor en
+  houden hun `409` zonder reden. Het tijdstip wordt als moment vergeleken, niet als tekst (`zelfdeBijgewerkt` in
+  `apps/api/src/wmo-melding/application/concept-veranderd.ts`). [F]
+- **Waarom:** het concept had geen versiecontrole. Wie het verslag in twee tabbladen open had, of een collega na
+  herverdelen, deelde of verwerkte wat de ander intussen opsloeg zonder het te hebben gezien (#257; dreigingsmodel
+  `verslag.md`, T2 en T4). Besluit B5 van Matthijs op 2026-12-03: `409` op `bijgewerkt`, niet de verstrekte onderwerpen
+  in het antwoord. Een productkeuze, geen wettelijke eis. [F]
+- **Gevolgen:** wie de API rechtstreeks aanroept, haalt eerst het verslag op, zoals de werkplek dat doet bij het
+  openen van het scherm; de API-driver van de specificaties doet hetzelfde. Verwerken bewaart het concept op het
+  tijdstip van de nieuwe versie, dus na verwerken is `bijgewerkt` gelijk aan `verstrektOp` en kent de werkplek het
+  zonder opnieuw op te halen. Twee verschillende verzoeken die tegelijk worden verwerkt met hetzelfde gezien concept:
+  de tweede krijgt nu `409` en moet het verslag opnieuw ophalen, waar die eerder versie 3 werd. Het concept bijwerken
+  (`PUT`) krijgt geen voorwaarde [P]: opslaan maakt niets zichtbaar voor de cliënt, en wat er verstrekt of verwerkt
+  wordt, toetst deze voorwaarde. [F] De inhoud van een versie staat vast (T1).
+- Getest in `application/concept-veranderd.test.ts`, `application/gelijktijdig.test.ts` en de integratietests
+  `verstrekken.integratie.test.ts`, `correctie.integratie.test.ts` en `verslag-gelijktijdig.integratie.test.ts` onder
+  `apps/api/src/wmo-melding/`, en in de werkplek in `VerslagScherm.test.tsx` en `VerslagCorrecties.test.tsx`. [F]

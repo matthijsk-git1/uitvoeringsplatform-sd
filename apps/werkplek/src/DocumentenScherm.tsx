@@ -24,7 +24,7 @@ import {
   MEDIATYPES,
   voegDocumentToe,
 } from './bff/documenten';
-import { EIS_VAN_DE_API, type Fouten, type Veldnaam } from './documenteisen';
+import { eisBijReden, type Fouten, type Veldnaam } from './documenteisen';
 import './documenten.css';
 
 // De documenten bij een melding (W5; R-018, R-020; plan-werkplek-documenten.md): de lijst, ophalen, toevoegen en
@@ -454,7 +454,7 @@ function Toevoegen({ id, onToegevoegd, onOnzeker, onNietGevonden, onFout }: Toev
         toon({ bestand: 'Het bestand is te groot om te versturen: hoogstens 5 MB.' });
         onFout(NIET_TOEGEVOEGD);
       } else if (uitkomst.soort === 'ongeldig') {
-        const eis = EIS_VAN_DE_API[uitkomst.fout];
+        const eis = eisBijReden(uitkomst.reden);
         if (eis) toon(eis);
         else focusNa(TOEVOEGKNOP);
         onFout(eis ? NIET_TOEGEVOEGD : 'Het document is niet toegevoegd: het voldoet niet aan de eisen.');

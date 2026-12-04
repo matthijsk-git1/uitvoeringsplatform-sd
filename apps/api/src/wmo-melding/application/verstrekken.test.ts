@@ -94,7 +94,7 @@ describe('verstrekken, de termijn en het verslag in het portaal (golden cases D1
   it('GC-054: een volledig verslag verstrekken: V-1 versie 1 verstrekt aan P-1 op 2026-10-26', async () => {
     const { opslag, verstrekken, concept } = opzet();
 
-    const verstrekt = await verstrekken.verstrekken(C15, 'M-1');
+    const verstrekt = await verstrekken.verstrekken(C15, 'M-1', opslag.bijgewerktVan('M-1'));
 
     expect(verstrekt).toEqual({
       verslag: 'V-1',
@@ -133,7 +133,7 @@ describe('verstrekken, de termijn en het verslag in het portaal (golden cases D1
   it('GC-055: een leeg onderwerp d: 422 met alleen de letter, V-1 blijft concept, verstrekken geweigerd', async () => {
     const { opslag, verstrekken, concept } = opzet(LETTERS.filter((l) => l !== 'd').map(vol));
 
-    const weigering = await fout(verstrekken.verstrekken(C15, 'M-1'));
+    const weigering = await fout(verstrekken.verstrekken(C15, 'M-1', opslag.bijgewerktVan('M-1')));
 
     expect(weigering).toBeInstanceOf(OngeldigeInvoer);
     expect(String(statusVoorWeigering(weigering))).toBe('422');
@@ -168,7 +168,7 @@ describe('verstrekken, de termijn en het verslag in het portaal (golden cases D1
     };
     const { opslag, verstrekken, concept } = opzet(LETTERS.map((l) => (l === 'd' ? d : vol(l))));
 
-    const verstrekt = await verstrekken.verstrekken(C15, 'M-1');
+    const verstrekt = await verstrekken.verstrekken(C15, 'M-1', opslag.bijgewerktVan('M-1'));
     // De regels van deze handeling; lezen hieronder schrijft terecht eigen regels.
     const naVerstrekken = regels(opslag);
 
@@ -198,7 +198,7 @@ describe('verstrekken, de termijn en het verslag in het portaal (golden cases D1
   it('GC-063: verstrekt op de laatste dag 2026-11-09: onderzoek uitgevoerd, binnen de termijn ja', async () => {
     const { opslag, verstrekken } = opzet(LETTERS.map(vol), '2026-11-09T15:00:00.000Z');
 
-    await verstrekken.verstrekken(C15, 'M-1');
+    await verstrekken.verstrekken(C15, 'M-1', opslag.bijgewerktVan('M-1'));
     const m1 = await inzien(opslag).inzien(C15, 'M-1');
 
     expect(m1.id).toBe('M-1');
@@ -209,7 +209,7 @@ describe('verstrekken, de termijn en het verslag in het portaal (golden cases D1
   it('GC-064: verstrekt een dag na de termijn, op 2026-11-10: binnen de termijn nee; het einde blijft 2026-11-09', async () => {
     const { opslag, verstrekken } = opzet(LETTERS.map(vol), '2026-11-10T09:00:00.000Z');
 
-    await verstrekken.verstrekken(C15, 'M-1');
+    await verstrekken.verstrekken(C15, 'M-1', opslag.bijgewerktVan('M-1'));
     const m1 = await inzien(opslag).inzien(C15, 'M-1');
 
     expect(m1.id).toBe('M-1');
@@ -219,7 +219,7 @@ describe('verstrekken, de termijn en het verslag in het portaal (golden cases D1
 
   it('GC-065: P-1 bekijkt het eigen verslag: V-1 versie 1 met de zeven onderwerpen, verstrekt op 2026-10-26', async () => {
     const { opslag, verstrekken } = opzet();
-    await verstrekken.verstrekken(C15, 'M-1');
+    await verstrekken.verstrekken(C15, 'M-1', opslag.bijgewerktVan('M-1'));
     const { audit, eigen } = portaal(opslag);
 
     const verslag = await eigen.inzien(KEES, 'M-1');
@@ -245,7 +245,7 @@ describe('verstrekken, de termijn en het verslag in het portaal (golden cases D1
 
   it('GC-066: P-2 deed de melding namens P-1 en ziet het verslag niet: 404, raadplegen geweigerd', async () => {
     const { opslag, verstrekken } = opzet();
-    await verstrekken.verstrekken(C15, 'M-1');
+    await verstrekken.verstrekken(C15, 'M-1', opslag.bijgewerktVan('M-1'));
     const { audit, eigen } = portaal(opslag);
 
     const weigering = await fout(eigen.inzien(MARIEKE, 'M-1'));
@@ -274,7 +274,7 @@ describe('verstrekken: randgevallen (R-014, ADR-0028)', () => {
     const { opslag, verstrekken } = opzet();
     opslag.instemmingen.clear();
 
-    const weigering = await fout(verstrekken.verstrekken(C15, 'M-1'));
+    const weigering = await fout(verstrekken.verstrekken(C15, 'M-1', opslag.bijgewerktVan('M-1')));
 
     expect(statusVoorWeigering(weigering)).toBe(422);
     expect((weigering as OngeldigeInvoer).fout).toBe('verstrekken per post is nog niet mogelijk');
@@ -285,9 +285,9 @@ describe('verstrekken: randgevallen (R-014, ADR-0028)', () => {
 
   it('al verstrekt: 409; een nieuwe versie hoort bij een correctie (D2)', async () => {
     const { opslag, verstrekken } = opzet();
-    await verstrekken.verstrekken(C15, 'M-1');
+    await verstrekken.verstrekken(C15, 'M-1', opslag.bijgewerktVan('M-1'));
 
-    const nogEens = await fout(verstrekken.verstrekken(C15, 'M-1'));
+    const nogEens = await fout(verstrekken.verstrekken(C15, 'M-1', opslag.bijgewerktVan('M-1')));
     expect(statusVoorWeigering(nogEens)).toBe(409);
     expect(nogEens).not.toBeInstanceOf(NietVerstrekt);
     expect(opslag.versies.get('V-1')).toHaveLength(1);
@@ -296,12 +296,12 @@ describe('verstrekken: randgevallen (R-014, ADR-0028)', () => {
   it('zonder toewijzing 404; zonder verslag 422; eerst de toegang', async () => {
     const { opslag, verstrekken } = opzet();
     const C20 = { id: 'C-20', gemeente: vlietdorp, rollen: ['consulent'] };
-    const zonderToegang = await fout(verstrekken.verstrekken(C20, 'M-1'));
+    const zonderToegang = await fout(verstrekken.verstrekken(C20, 'M-1', opslag.bijgewerktVan('M-1')));
     expect(statusVoorWeigering(zonderToegang)).toBe(404);
     // Een weigering van toegang krijgt geen reden: die zou verraden wat er achter de 404 zit.
     expect(zonderToegang).not.toBeInstanceOf(NietVerstrekt);
     opslag.verslagen.clear();
-    const zonderVerslag = await fout(verstrekken.verstrekken(C15, 'M-1'));
+    const zonderVerslag = await fout(verstrekken.verstrekken(C15, 'M-1', opslag.bijgewerktVan('M-1')));
     expect(statusVoorWeigering(zonderVerslag)).toBe(422);
     expect((zonderVerslag as NietVerstrekt).weigering).toEqual({ reden: 'geen verslag' });
     expect(String(zonderVerslag)).toContain('er is nog geen verslag');
@@ -321,7 +321,7 @@ describe('verstrekken: randgevallen (R-014, ADR-0028)', () => {
 
   it('een inwoner zonder persoon in de gemeente: 404, de auditregel noemt de inlog met actortype inlog', async () => {
     const { opslag, verstrekken } = opzet();
-    await verstrekken.verstrekken(C15, 'M-1');
+    await verstrekken.verstrekken(C15, 'M-1', opslag.bijgewerktVan('M-1'));
     const { audit, eigen } = portaal(opslag);
     const onbekend = {
       id: 'u-onbekend',

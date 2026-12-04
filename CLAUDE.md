@@ -91,9 +91,9 @@ TypeScript strict; geen `any` zonder reden in een commentaar.
   Herstel via herstel-cli in een kortlevende pod met het image van de API, als beheerrol, in één transactie:
   eerst de gegevens uit de back-up terugzetten, dan de migraties die de back-up nog niet had, en de audittrail
   groeit alleen (regels van na de back-up blijven; afwijkende regels worden gemeld, en ook wie na de back-up de
-  voorkeur voor de kennisgeving veranderde, met alleen het persoons-ID, KG9). Een back-up met `COPY` (van
+  voorkeur voor de kennisgeving veranderde, met alleen het persoons-ID en een auditregel per getoonde persoon, KG9). Een back-up met `COPY` (van
   vóór `--inserts`) wordt geweigerd; maak dan eerst een nieuwe. "database bezet" (`55P03`): niets veranderd,
-  later opnieuw. Een kapotte back-up verandert niets. De map voor de back-up moet van jou zijn en hoogstens 700; een ruimere map wordt
+  later opnieuw. Een kapotte back-up of een back-up van een andere gemeente (ook zonder grants) verandert niets. De map voor de back-up moet van jou zijn en hoogstens 700; een ruimere map wordt
   geweigerd (dreigingsmodel `verslag.md` I7, VS3). `pnpm cluster:oefen-herstel [gemeente]` oefent dat met een merkteken en
   controleert ook de audit en dat de andere gemeenten ongemoeid blijven, en dat een document met een echt
   object na het herstel terug en op te halen is (herstel zet alleen de database terug, ADR-0030)
@@ -215,10 +215,11 @@ TypeScript strict; geen `any` zonder reden in een commentaar.
   `?peildatum=JJJJ-MM-DD`, ADR-0015); `POST /meldingen/:id/oppakken` (consulent, R-004; 409
   als de melding niet meer kan worden opgepakt); `GET` en `PUT /meldingen/:id/verslag` (het concept van
   het verslag, consulent met toewijzing, R-012, ADR-0028) en `POST /meldingen/:id/verslag/verstrekken`
-  (R-014; 422 zonder volledig verslag of zonder instemming van de cliënt met het portaal, 409 als het al
-  verstrekt is); `POST /meldingen/:id/verslag/correcties/:correctie/verwerken` (met de onderwerpen: een
-  nieuwe versie) en `.../niet-overnemen` (met uitleg) (R-017; 422 bij een invoerfout of zonder wijziging,
-  409 als het verzoek al is afgehandeld); `POST /meldingen/:id/documenten` (soort, herkomst, onderwerp en
+  (R-014; met `bijgewerkt` van het concept zoals opgehaald; 422 zonder volledig verslag of zonder instemming van
+  de cliënt met het portaal, 409 als het al verstrekt is, of met de reden `concept veranderd` als het concept
+  intussen is opgeslagen, B5); `POST /meldingen/:id/verslag/correcties/:correctie/verwerken` (met de onderwerpen en
+  `bijgewerkt`: een nieuwe versie) en `.../niet-overnemen` (met uitleg) (R-017; 422 bij een invoerfout of zonder
+  wijziging, 409 als het verzoek al is afgehandeld of met de reden `concept veranderd`); `POST /meldingen/:id/documenten` (soort, herkomst, onderwerp en
   de inhoud als base64; PDF, JPEG of PNG tot 5 MB; met het persoonlijk plan de routes met een body tot 7 MB, één per app, R-018, ADR-0030; het concept
   van het verslag en verwerken tot 1 MB, `VERSLAG_JSON_LIMIET` in API en BFF; elke andere route de standaard),
   `GET /meldingen/:id/documenten` (audit per document), `GET /meldingen/:id/documenten/:doc` (de inhoud als

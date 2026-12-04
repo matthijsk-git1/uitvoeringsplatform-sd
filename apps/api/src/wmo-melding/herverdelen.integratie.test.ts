@@ -179,7 +179,10 @@ describe('POST /meldingen/:id/herverdelen (R-010)', () => {
     const antwoord = await post(pad(), { naar: sub('daan') }, 'tara');
 
     expect(antwoord.status).toBe(422);
-    expect(await antwoord.text()).not.toContain(id('R-4'));
+    const tekst = await antwoord.text();
+    expect(tekst).not.toContain(id('R-4'));
+    // ADR-0028, aanvulling 2026-12-04: de fout als vaste waarde naast de zin.
+    expect(JSON.parse(tekst)).toMatchObject({ message: 'Ongeldige invoer: reden ontbreekt', reden: 'reden ontbreekt' });
     expect((await auditVan(vlietdorp, sub('tara'))).map((r) => r.handeling)).toEqual(['herverdelen geweigerd']);
   });
 
@@ -242,7 +245,9 @@ describe('POST /meldingen/:id/herverdelen (R-010)', () => {
     const antwoord = await post(pad(), geldig(), 'tara');
 
     expect(antwoord.status).toBe(422);
-    expect(await antwoord.text()).not.toContain(id('R-4'));
+    const tekst = await antwoord.text();
+    expect(tekst).not.toContain(id('R-4'));
+    expect(JSON.parse(tekst)).toMatchObject({ reden: 'nieuwe consulent is dezelfde als de huidige' });
     expect(await toegewezen('R-4')).toBe(sub('daan'));
     const na = await databases
       .voor(vlietdorp)
@@ -291,7 +296,9 @@ describe('POST /teams/:team/overdragen (R-010)', () => {
   });
 
   it('een onbekende reden: 422', async () => {
-    expect((await post(pad(), { ...geldig(), reden: 'vakantie' }, 'tara')).status).toBe(422);
+    const antwoord = await post(pad(), { ...geldig(), reden: 'vakantie' }, 'tara');
+    expect(antwoord.status).toBe(422);
+    expect(await antwoord.json()).toMatchObject({ reden: 'onbekende reden' });
     expect(await toegewezen('R-1')).toBe(sub('fatima'));
   });
 
@@ -315,6 +322,7 @@ describe('POST /teams/:team/overdragen (R-010)', () => {
     const antwoord = await post(pad(), { ...geldig(), naar: sub('fatima') }, 'tara');
 
     expect(antwoord.status).toBe(422);
+    expect(await antwoord.json()).toMatchObject({ reden: 'nieuwe consulent is dezelfde als de vorige' });
     expect([await toegewezen('R-1'), await toegewezen('R-2'), await toegewezen('R-3')]).toEqual([
       sub('fatima'),
       sub('fatima'),

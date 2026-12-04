@@ -349,6 +349,28 @@ besloten.
 - [Q] Geldt hetzelfde venster buiten kind, met een ander netwerk? Niet onderzocht.
 - [F] Besluit van de eigenaar (Matthijs, 2026-12-02): geen lesrecord voor deze fout.
 
+## Aanvulling (2026-12-04, herstel weigert een back-up van een andere gemeente)
+
+- [F] Drift-check #281: het herstel toetste niet of de back-up van dezelfde gemeente is. Wat een back-up van
+  Heuvelstad in de database van Vlietdorp tegenhield, was een bijeffect: de grants aan `app_heuvelstad` lieten de
+  controle op het schema (stap 7) falen, met de melding "het schema wijkt af". Een back-up zonder grants
+  (`pg_dump --no-acl`) of een andere controle op het schema had dat gat geopend. ADR-0003: de scheiding tussen
+  gemeenten geldt ook voor back-ups.
+- [F] `herstel.ts` weigert nu een back-up van een andere gemeente, met `HerstelGeweigerd` en de melding "de back-up
+  is van een andere gemeente", op twee plekken:
+  1. vóór de transactie, op de SQL: een regel `GRANT` of `REVOKE` aan `app_<naam>` of `kennisgever_<naam>` van een
+     andere gemeente (`eisGrantsVanGemeente`). De melding noemt de rol;
+  2. na stap 5, nog in de transactie: een auditregel uit de back-up met een andere gemeente. Dat vangt een back-up
+     zonder grants. Een back-up van `back-up.sh` heeft altijd een auditregel: die schrijft hem vóór `pg_dump`.
+- [F] Beide controles kijken alleen naar namen van rollen en gemeenten, niet naar gegevens. Een regel met gegevens
+  die toevallig met `GRANT` begint (tekst over meer regels), geeft hoogstens een weigering te veel, nooit een herstel
+  te veel.
+- [A] Een back-up zonder grants en zonder auditregels (geen uitvoer van `back-up.sh`) houdt nog steeds alleen de
+  controle op het schema tegen: de grants van de gemeente ontbreken dan.
+- [F] Getoetst in `test-herstel-schema.sh` (geval 5): een back-up van wegwerpgemeente A in wegwerpgemeente B, met en
+  zonder grants, geeft de melding, en audit, schema en gegevens van B zijn niet veranderd. Zonder de twee controles
+  faalt dat geval (de melding ontbreekt). De unittests van `eisGrantsVanGemeente` staan in `herstel.test.ts`.
+
 ## Gevolgen
 
 - Positief: de hele omgeving staat in de repository en is zonder externe accounts op te bouwen

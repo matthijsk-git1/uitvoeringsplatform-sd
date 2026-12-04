@@ -11,7 +11,8 @@
 #   - een voorkeur voor de kennisgeving per e-mail die na de back-up veranderde, gemeld wordt met het
 #     persoons-ID en zonder adres; het herstel zet de voorkeur uit de back-up terug, maar de persoon krijgt een
 #     bericht in het portaal en de kennisgever mailt niet: "niet verstuurd" met de reden "opnieuw instellen". Na het
-#     opnieuw instellen geldt dat niet meer (ADR-0031, aanvulling 2026-11-14; KG9);
+#     opnieuw instellen geldt dat niet meer (ADR-0031, aanvulling 2026-11-14; KG9). Het tonen van het persoons-ID
+#     schrijft een auditregel raadplegen (besluit B8, LES-0009);
 #   - de app-rol van de gemeente weer bij de tabellen kan en auditregels kan schrijven, en een medewerker met een
 #     weergavenaam terug is en door de app-rol te lezen (ADR-0034; de tabel heeft geen foreign key naar melding,
 #     dus het merkteken zet er zelf een rij in, LES-0010);
@@ -203,10 +204,17 @@ echo "   ok: merkteken, alle $meldingen_voor meldingen en alle $betrokkenheden_v
 gevraagd=$(sql "gemeente_$gemeente" "select count(*) from audit where id > $max_voor
   and handeling = 'voorkeur opnieuw instellen gevraagd' and actortype = 'beheer'")
 [ "$gevraagd" -ge 1 ] || fout "geen auditregel voor een bericht aan wie de voorkeur opnieuw moet instellen"
-audit_verwacht=$(($(echo "$voor_herstel" | cut -d' ' -f2) + 1 + gevraagd))
+# En een auditregel raadplegen per persoon die het herstel toont (besluit B8, LES-0009); ook die van het merkteken.
+getoond=$(sql "gemeente_$gemeente" "select count(*) from audit where id > $max_voor
+  and handeling = 'raadplegen' and objecttype = 'kennisgeving' and actortype = 'beheer'")
+[ "$(sql "gemeente_$gemeente" "select count(*) from audit where id > $max_voor and handeling = 'raadplegen'
+  and objecttype = 'kennisgeving' and object_id = '$merkteken-P' and actortype = 'beheer'
+  and doel = 'herstel uit $naam, stand $stand_db'")" = 1 ] ||
+  fout "geen auditregel voor het tonen van de persoon van het merkteken"
+audit_verwacht=$(($(echo "$voor_herstel" | cut -d' ' -f2) + 1 + gevraagd + getoond))
 audit_na=$(sql "gemeente_$gemeente" "select count(*) from audit where not (id > $max_voor and actor = 'kennisgever')")
 [ "$audit_na" = "$audit_verwacht" ] || fout "auditregels na herstel: $audit_na, verwacht $audit_verwacht"
-echo "   ok: audittrail alleen gegroeid ($audit_verwacht regels zonder de kennisgever): de regel van na de back-up staat er nog, plus het herstel en $gevraagd regel(s) per bericht"
+echo "   ok: audittrail alleen gegroeid ($audit_verwacht regels zonder de kennisgever): de regel van na de back-up staat er nog, plus het herstel, $gevraagd regel(s) per bericht en $getoond per getoonde persoon"
 [ "$(sql "gemeente_$gemeente" "select count(*) from audit where doel = '$doel_back_up'")" = 1 ] ||
   fout "de veranderde auditregel staat niet weer zoals in de back-up"
 echo "$uitvoer" | grep -q "1 auditregel(s) wijken af van de back-up" || fout "herstel meldt de veranderde auditregel niet"

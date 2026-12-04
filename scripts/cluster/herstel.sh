@@ -13,7 +13,7 @@
 # Een voorkeur voor de kennisgeving per e-mail (adres, aan of uit; ADR-0031) die na de back-up veranderde,
 # staat na het herstel weer zoals in de back-up. Het herstel zet die niet zelf terug. Het meldt wie het betreft:
 # de personen met een auditregel 'kennisgeving instellen' die niet in de back-up staat. Alleen het persoons-ID,
-# nooit een adres of BSN. Elk van hen krijgt in dezelfde transactie een bericht in het portaal en een markering:
+# nooit een adres of BSN; per getoonde persoon een auditregel 'raadplegen' (besluit B8, LES-0009). Elk van hen krijgt in dezelfde transactie een bericht in het portaal en een markering:
 # de kennisgever mailt niet tot de persoon de voorkeur opnieuw instelt (dreigingsmodel kennisgeving KG9; ADR-0031,
 # aanvulling 2026-11-14).
 #
@@ -25,7 +25,8 @@
 #      deploy/api op digest en de secrets en securityContext van de Job migratie (gedeeld.sh). herstel-cli doet
 #      alles in één transactie, als beheerrol (apps/api/src/database/herstel.ts).
 # Lukt het niet, ook bij een kapotte back-up of een migratie die faalt, dan blijft alles zoals het was. De andere
-# gemeenten blijven ongemoeid. Gebruik:
+# gemeenten blijven ongemoeid. Een back-up van een andere gemeente weigert herstel-cli: op de grants (een rol van een
+# andere gemeente) en op de audit (een auditregel van een andere gemeente); ADR-0021, aanvulling 2026-12-04. Gebruik:
 #   bash scripts/cluster/herstel.sh <gemeente> <bestand>
 set -euo pipefail
 cd "$(dirname "$0")/../.."

@@ -30,7 +30,28 @@ const MEE_NAAR_BROWSER = [
   'cache-control',
 ];
 
-const TIMEOUT_MS = 10_000;
+/** Hoe lang de BFF op de API wacht; daarna 504 (ADR-0018). */
+export const TIMEOUT_MS = 10_000;
+
+/**
+ * Op de twee routes met de grote body (7 MB; ADR-0030, aanvulling 2026-12-04; besluit B3, #265) wacht de BFF langer:
+ * een document van 5 MB kan er langer dan 10 seconden over doen, en na een 504 werkt de API gewoon door. Probeert de
+ * consulent het dan opnieuw, dan staat er een tweede document dat door Object Lock niet weg kan. Onder de 60
+ * seconden die nginx standaard op de BFF wacht (`proxy_read_timeout` staat niet in het template van werkplek en
+ * portaal), zodat de BFF eerst een 504 geeft en niet nginx. Dezelfde routes als `GROTE_ROUTES` met de grens van
+ * 7 MB in `app-instellingen.ts`.
+ */
+export const GROTE_TIMEOUT_MS = 45_000;
+
+const GROTE_ROUTES_TIMEOUT: Readonly<Record<App, RegExp>> = {
+  werkplek: /^\/meldingen\/[^/]+\/documenten\/?$/,
+  portaal: /^\/portaal\/meldingen\/[^/]+\/persoonlijk-plan\/?$/,
+};
+
+/** De time-out voor dit verzoek naar de API: ruimer alleen op de grote route van deze app, en alleen bij POST. */
+export function timeoutVoor(app: App, methode: string, pad: string): number {
+  return methode === 'POST' && GROTE_ROUTES_TIMEOUT[app].test(pad) ? GROTE_TIMEOUT_MS : TIMEOUT_MS;
+}
 
 interface ProxyVerzoek extends Verzoek {
   readonly method: string;
@@ -78,7 +99,8 @@ export class ApiProxyController {
     if (doel.origin !== this.#api.origin) throw new BadGatewayException();
     // Na het normaliseren door de URL-parser (ook %2e%2e): alleen de routes van deze app.
     const basis = this.#api.pathname.replace(/\/$/, '');
-    if (!doel.pathname.startsWith(basis) || !padPastBijApp(this.#app, doel.pathname.slice(basis.length))) {
+    const pad = doel.pathname.slice(basis.length);
+    if (!doel.pathname.startsWith(basis) || !padPastBijApp(this.#app, pad)) {
       throw new NotFoundException();
     }
 
@@ -99,7 +121,7 @@ export class ApiProxyController {
         headers,
         body: heeftLichaam ? JSON.stringify(verzoek.body) : null,
         redirect: 'manual',
-        signal: AbortSignal.timeout(TIMEOUT_MS),
+        signal: AbortSignal.timeout(timeoutVoor(this.#app, verzoek.method, pad)),
       });
     } catch (fout) {
       if (fout instanceof DOMException && fout.name === 'TimeoutError') throw new GatewayTimeoutException();

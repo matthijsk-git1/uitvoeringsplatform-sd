@@ -112,8 +112,20 @@ export class WerkMetHetPlatformViaDeApi extends WerkMetHetPlatform {
     if (antwoord.status !== 200) throw new Error(`PUT ${pad}: ${antwoord.status}`);
   }
 
+  /**
+   * Het `bijgewerkt` van het concept zoals de consulent het ziet als hij het verslag opent, zoals de werkplek dat doet
+   * voor delen of verwerken (besluit B5, #257); null als hij het niet mag zien of er nog niets is opgeslagen.
+   */
+  async #gezien(melding: string): Promise<string | null> {
+    const antwoord = await this.#vraag(`/meldingen/${encodeURIComponent(melding)}/verslag`);
+    if (antwoord.status !== 200) return null;
+    return ((await antwoord.json()) as { bijgewerkt: string | null }).bijgewerkt;
+  }
+
   async verstrekVerslag(melding: string): Promise<UitkomstVerstrekken> {
-    const antwoord = await this.#vraag(`/meldingen/${encodeURIComponent(melding)}/verslag/verstrekken`, 'POST');
+    const antwoord = await this.#vraag(`/meldingen/${encodeURIComponent(melding)}/verslag/verstrekken`, 'POST', {
+      bijgewerkt: await this.#gezien(melding),
+    });
     if (antwoord.status === 200) {
       const verstrekt = (await antwoord.json()) as { verslag: string; verstrektOp: string };
       legIdVast(verstrekt.verslag);
@@ -139,7 +151,7 @@ export class WerkMetHetPlatformViaDeApi extends WerkMetHetPlatform {
       await this.#vraag(
         `/meldingen/${encodeURIComponent(melding)}/verslag/correcties/${encodeURIComponent(correctie)}/verwerken`,
         'POST',
-        { onderwerpen: LETTERS.map((l) => onderwerp(l, l === 'a')) },
+        { onderwerpen: LETTERS.map((l) => onderwerp(l, l === 'a')), bijgewerkt: await this.#gezien(melding) },
       ),
     );
   }
@@ -207,12 +219,12 @@ export class WerkMetHetPlatformViaDeApi extends WerkMetHetPlatform {
       return { document: id };
     }
     if (antwoord.status === 404) return { geweigerd: 'geen toegang' };
-    // [A] De API noemt de eis alleen als zin (`Ongeldige invoer: <fout>`), zoals de werkplek hem leest
+    // De API noemt de eis als vaste waarde in `reden` (ADR-0028, aanvulling 2026-12-04), zoals de werkplek hem leest
     // (apps/werkplek/src/documenteisen.ts). Een andere eis is een fout van de test, geen weigering die de DSL kent.
     if (antwoord.status === 422) {
-      const { message } = (await antwoord.json()) as { message?: unknown };
-      if (message === 'Ongeldige invoer: alleen PDF, JPEG of PNG') return { geweigerd: 'geen PDF, JPEG of PNG' };
-      throw new Error(`POST /meldingen/:id/documenten: onverwacht 422, ${JSON.stringify(message)}`);
+      const { reden } = (await antwoord.json()) as { reden?: unknown };
+      if (reden === 'alleen PDF, JPEG of PNG') return { geweigerd: 'geen PDF, JPEG of PNG' };
+      throw new Error(`POST /meldingen/:id/documenten: onverwacht 422, reden ${JSON.stringify(reden)}`);
     }
     throw new Error(`POST /meldingen/:id/documenten: onverwacht ${antwoord.status}`);
   }

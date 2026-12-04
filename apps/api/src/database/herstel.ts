@@ -8,7 +8,10 @@ import { VOORKEUR_OPNIEUW_INSTELLEN } from '../wmo-melding/domain/bericht.js';
 // De audittrail groeit alleen (security.md, LES-0009): de auditregels van na de back-up komen terug, en het herstel
 // krijgt zelf een auditregel.
 // Wie na de back-up de voorkeur voor de kennisgeving veranderde, krijgt een bericht in het portaal en een markering:
-// geen e-mail tot die persoon de voorkeur opnieuw instelt (ADR-0031, aanvulling 2026-11-14; KG9).
+// geen e-mail tot die persoon de voorkeur opnieuw instelt (ADR-0031, aanvulling 2026-11-14; KG9). Het herstel toont hun
+// persoons-ID; dat is een raadpleging, met een auditregel per getoonde persoon (besluit B8, LES-0009).
+// Het herstel leest de tabel persoon, zoals de migraties: het zet de hele database terug, ook de tabellen van
+// personen (ADR-0025, aanvulling 2026-12-04; besluit B7).
 
 /** Een fout in de invoer of in de stand van de database; de tekst noemt geen gegevens, alleen wat er mis is. */
 export class HerstelGeweigerd extends Error {
@@ -46,7 +49,10 @@ export interface HerstelUitkomst {
   bewaard: number;
   /** Auditregels met hetzelfde ID maar een andere inhoud dan in de back-up; nu staat de versie uit de back-up. */
   afwijkend: number;
-  /** Personen die na de back-up hun voorkeur voor de kennisgeving veranderden (ADR-0031, KG9); alleen het ID. */
+  /**
+   * Personen die na de back-up hun voorkeur voor de kennisgeving veranderden (ADR-0031, KG9); alleen het ID. Per
+   * getoond ID een auditregel `raadplegen` (besluit B8).
+   */
   voorkeuren: string[];
   /** Van hen: met een bericht en een markering; geen e-mail tot ze de voorkeur opnieuw instellen. */
   opnieuwInstellen: number;
@@ -59,6 +65,14 @@ const SLOT = '-- PostgreSQL database dump complete';
 // Een ID dat op een intern ID lijkt; 9 cijfers (zoals een BSN) of iets anders tonen we niet.
 const INTERN_ID = /^[A-Za-z0-9._-]+$/;
 const NEGEN_CIJFERS = /^[0-9]{9}$/;
+/** Mag het herstel dit persoons-ID tonen? Alleen een intern ID, nooit iets dat op een BSN lijkt. */
+export function magGetoond(persoon: string): boolean {
+  return INTERN_ID.test(persoon) && !NEGEN_CIJFERS.test(persoon);
+}
+// Een grant (of revoke) aan een rol van een gemeente: app_<gemeente> of kennisgever_<gemeente> (ADR-0012). pg_dump
+// schrijft per rol een eigen regel.
+const ROL_VAN_GEMEENTE =
+  /^(?:GRANT|REVOKE)\b.*\b(?:TO|FROM)\s+"?((?:app|kennisgever)_[A-Za-z0-9_]+)"?\s*(?:WITH GRANT OPTION)?;$/;
 
 /**
  * Controleert de SQL van `pg_restore -f` en maakt hem klaar voor node-pg. Weigert lege of afgebroken invoer (de
@@ -81,6 +95,24 @@ export function maakSqlKlaar(invoer: string): string {
     throw new HerstelGeweigerd('de SQL van de back-up bevat een psql-commando');
   }
   return zonder.join('\n');
+}
+
+/**
+ * Weigert een back-up van een andere gemeente op de grants in de SQL, vóór er iets verandert (#281; ADR-0003: de
+ * scheiding geldt ook voor back-ups). Een back-up geeft rechten aan `app_<gemeente>` en `kennisgever_<gemeente>`;
+ * noemt een grant een rol van een andere gemeente, dan is de back-up niet van deze gemeente. Alleen regels die met
+ * GRANT of REVOKE beginnen; een gegeven dat toevallig zo begint (tekst over meer regels) geeft hoogstens een
+ * weigering te veel, nooit een herstel te veel. Een back-up zonder grants (`--no-acl`) toetst `herstel` na stap 4 op
+ * de audit.
+ */
+export function eisGrantsVanGemeente(sqlBackUp: string, gemeente: GemeenteId): void {
+  const eigen = new Set([`app_${gemeente}`, `kennisgever_${gemeente}`]);
+  for (const regel of sqlBackUp.split('\n')) {
+    const rol = ROL_VAN_GEMEENTE.exec(regel.trimEnd())?.[1];
+    if (rol !== undefined && !eigen.has(rol)) {
+      throw new HerstelGeweigerd(`de back-up is van een andere gemeente: een grant aan ${rol}`);
+    }
+  }
 }
 
 // Het schema public als regels: eigenaar, grants en commentaar van het schema, en van elke relatie,
@@ -327,6 +359,7 @@ export async function herstel(db: Kysely<any>, opties: HerstelOpties): Promise<H
   if (!INTERN_ID.test(opties.naam))
     throw new HerstelGeweigerd('bestandsnaam alleen met letters, cijfers, punt, - en _');
   const backUp = maakSqlKlaar(opties.sqlBackUp);
+  eisGrantsVanGemeente(backUp, opties.gemeente);
   const alle = Object.keys(await opties.provider.getMigrations()).sort();
 
   return db.transaction().execute(async (trx) => {
@@ -360,6 +393,13 @@ export async function herstel(db: Kysely<any>, opties: HerstelOpties): Promise<H
     await sql.raw(backUp).execute(trx);
     // 5. De SQL van pg_restore zet search_path leeg; zonder reset vinden de migraties hun tabellen niet.
     await sql`reset search_path`.execute(trx);
+    // 5b. Elke auditregel uit de back-up is van deze gemeente (#281). Vangt een back-up zonder grants, die
+    // eisGrantsVanGemeente niet ziet. Nog in de transactie: er verandert niets.
+    const { rows: andereGemeente } = await sql<{ aantal: string }>`
+      select count(*) as aantal from public.audit where gemeente <> ${opties.gemeente}`.execute(trx);
+    if (Number(andereGemeente[0]?.aantal ?? 0) > 0) {
+      throw new HerstelGeweigerd('de back-up is van een andere gemeente: de audit noemt een andere gemeente');
+    }
     const standBackUp = (await stand(trx)).at(-1) ?? null;
 
     // 6. De migraties die de back-up nog niet had. Met een Transaction neemt de Migrator geen eigen transactie.
@@ -449,15 +489,23 @@ export async function herstel(db: Kysely<any>, opties: HerstelOpties): Promise<H
       opnieuwInstellen += 1;
     }
 
+    // 11. Per getoonde persoon een auditregel: het herstel toont het persoons-ID met "veranderde de voorkeur", en dat
+    // is een raadpleging (besluit B8, LES-0009). Een ID dat niet getoond wordt (op een BSN lijkend), krijgt er geen.
+    const getoond = voorkeuren.map((v) => v.persoon).filter(magGetoond);
+    for (const persoon of getoond) {
+      await sql`insert into public.audit (gemeente, actor, actortype, handeling, objecttype, object_id, doel)
+        values (${opties.gemeente}, current_user, 'beheer', 'raadplegen', 'kennisgeving', ${persoon}, ${doel})`.execute(
+        trx,
+      );
+    }
+
     return {
       standBackUp,
       uitgevoerd,
       stand: laatste,
       bewaard: Number(bewaard[0]?.aantal ?? 0),
       afwijkend: Number(afwijkend[0]?.aantal ?? 0),
-      voorkeuren: voorkeuren.map((v) =>
-        INTERN_ID.test(v.persoon) && !NEGEN_CIJFERS.test(v.persoon) ? v.persoon : '(ID niet getoond)',
-      ),
+      voorkeuren: voorkeuren.map((v) => (magGetoond(v.persoon) ? v.persoon : '(ID niet getoond)')),
       opnieuwInstellen,
       zonderPersoon,
     };

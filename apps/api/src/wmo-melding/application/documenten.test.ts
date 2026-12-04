@@ -3,6 +3,7 @@ import { parseGemeente } from '../../gemeente/gemeente.js';
 import { statusVoorWeigering } from '../adapters/http/werkvoorraad.controller.js';
 import { AlVrijgegeven, DocumentenBekijken, DocumentToevoegen, DocumentVrijgeven } from './documenten-consulent.js';
 import { GeheugenDocumentopslag } from './geheugen-documentopslag.testhulp.js';
+import { InvoerMetReden } from './melding-herverdelen.js';
 
 // Golden case GC-067 en randgevallen bij documenten voor de consulent (R-018; besluiten-briefing-d.md punt
 // 7 en 11; ADR-0030). Gemeente Vlietdorp; ID's synthetisch [A]. M-1 is van P-1, toegewezen aan C-15,
@@ -112,6 +113,11 @@ describe('documenten: randgevallen (R-018)', () => {
 
     expect([soort, html].map(statusVoorWeigering)).toEqual([422, 422]);
     expect(String(html)).toContain('alleen PDF, JPEG of PNG');
+    // ADR-0028, aanvulling 2026-12-04: de fout ook als vaste waarde, voor het veld `reden` van de 422.
+    expect([soort, html].map((w) => (w instanceof InvoerMetReden ? w.reden : undefined))).toEqual([
+      'onbekende soort',
+      'alleen PDF, JPEG of PNG',
+    ]);
     expect(String(soort) + String(html) + JSON.stringify(opslag.audit)).not.toContain('Geheim');
     expect(opslag.objecten.size).toBe(0);
   });

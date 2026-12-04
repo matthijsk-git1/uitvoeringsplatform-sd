@@ -3,7 +3,7 @@ import '@nl-design-system-candidate/button-css/button.css';
 import { Heading } from '@nl-design-system-candidate/heading-react/css';
 import { Paragraph } from '@nl-design-system-candidate/paragraph-react/css';
 // Een mededeling, zoals een fout of een bevestiging; niet te verwarren met een Wmo-melding.
-import { Melding as Mededeling } from '@uitvoeringsplatform/design-system/melding';
+import { Mededeling } from '@uitvoeringsplatform/design-system/mededeling';
 import { Tabel } from '@uitvoeringsplatform/design-system/tabel';
 import { useCallback, useEffect, useState } from 'react';
 import { haalMijnTeams, type MijnTeams } from './bff/mijn-teams';

@@ -3,7 +3,7 @@ import '@nl-design-system-candidate/button-css/button.css';
 import { Heading } from '@nl-design-system-candidate/heading-react/css';
 import { Paragraph } from '@nl-design-system-candidate/paragraph-react/css';
 // Een mededeling, zoals een fout; niet te verwarren met een Wmo-melding.
-import { Melding as Mededeling } from '@uitvoeringsplatform/design-system/melding';
+import { Mededeling } from '@uitvoeringsplatform/design-system/mededeling';
 import { Veld } from '@uitvoeringsplatform/design-system/veld';
 import { type FormEvent, useEffect, useId, useRef, useState } from 'react';
 import { HERVERDEELREDENEN, herverdeel } from './bff/herverdelen';

@@ -2,7 +2,7 @@ import { Heading } from '@nl-design-system-candidate/heading-react/css';
 import { Link } from '@nl-design-system-candidate/link-react/css';
 import { Paragraph } from '@nl-design-system-candidate/paragraph-react/css';
 // Een mededeling, zoals een fout; niet te verwarren met een Wmo-melding.
-import { Melding as Mededeling } from '@uitvoeringsplatform/design-system/melding';
+import { Mededeling } from '@uitvoeringsplatform/design-system/mededeling';
 import { type SyntheticEvent, useRef, useState } from 'react';
 import { haalVerschillen, type Onderwerpinhoud, type Verschillen, type Verslag } from './bff/verslag';
 import { tijdstip } from './opmaak';

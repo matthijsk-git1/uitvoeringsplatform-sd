@@ -8,7 +8,7 @@
     "./kaart": "./src/Kaart.tsx",
     "./keuzegroep": "./src/Keuzegroep.tsx",
     "./kop": "./src/Kop.tsx",
-    "./melding": "./src/Melding.tsx",
+    "./mededeling": "./src/Mededeling.tsx",
     "./tabel": "./src/Tabel.tsx",
     "./veld": "./src/Veld.tsx"
   },

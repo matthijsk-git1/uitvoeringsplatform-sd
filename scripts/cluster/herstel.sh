@@ -25,7 +25,8 @@
 #      deploy/api op digest en de secrets en securityContext van de Job migratie (gedeeld.sh). herstel-cli doet
 #      alles in één transactie, als beheerrol (apps/api/src/database/herstel.ts).
 # Lukt het niet, ook bij een kapotte back-up of een migratie die faalt, dan blijft alles zoals het was. De andere
-# gemeenten blijven ongemoeid. Gebruik:
+# gemeenten blijven ongemoeid. Een back-up van een andere gemeente weigert herstel-cli: op de grants (een rol van een
+# andere gemeente) en op de audit (een auditregel van een andere gemeente); ADR-0021, aanvulling 2026-12-04. Gebruik:
 #   bash scripts/cluster/herstel.sh <gemeente> <bestand>
 set -euo pipefail
 cd "$(dirname "$0")/../.."

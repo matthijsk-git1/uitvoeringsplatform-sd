@@ -59,6 +59,7 @@ describe('dekking van de routes', () => {
       'DocumentenController.lijst',
       'DocumentenController.ophalen',
       'DocumentenController.voegToe',
+      'VersieVerschillenController.inzien',
       'VerslagController.bijwerken',
       'VerslagController.concept',
       'VerslagController.neemNietOver',

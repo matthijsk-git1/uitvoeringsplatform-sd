@@ -11,6 +11,7 @@ import { MELDING_DETAIL_VELDEN, MeldingInzien } from './melding-inzien.js';
 import type { MeldingGegevens } from './poorten.js';
 import { CONCEPT_VELDEN, ConceptInzien } from './verslag-opstellen.js';
 import type { Verslagopslag } from './verslagopslag.js';
+import { VERSCHILLEN_VELDEN, VersieVerschillenInzien } from './versie-verschillen.js';
 import { WerkvoorraadBekijken } from './werkvoorraad-bekijken.js';
 import { WERKVOORRAAD_VELDEN } from './werkvoorraad-regel.js';
 
@@ -148,6 +149,59 @@ describe('ADR-0024 P6: de velden per antwoord van het doel onderzoek', () => {
       versie: ['versie', 'verstrektOp', 'verstrektAan', 'reactie', 'correctieverzoeken', 'status'],
       reactie: ['verslag', 'oplossing', 'aanvraag', 'tijdstip'],
       correctie: ['id', 'tekst', 'ingediendOp', 'status', 'uitleg', 'nieuweVersie'],
+    });
+  });
+
+  it('de verschillen tussen versies: alleen de vaste velden, ook per onderwerp en in de inhoud (#273)', async () => {
+    const onderwerpen = (a: string): Onderwerp[] =>
+      LETTERS.map((letter) => ({
+        letter,
+        inhoud: letter === 'a' ? a : `Synthetisch: onderwerp ${letter}`,
+        nietVanToepassingReden: null,
+        herkomst: 'gesprek 2026-10-19',
+        ...EXTRA,
+      }));
+    const opslag = new LekkendeVerslagopslag();
+    opslag.meldingen = [
+      { id: 'M-1', meldingsdatum: '2026-09-28', toegewezenAan: 'C-15', status: 'in behandeling', team: 'T-V1' },
+    ];
+    opslag.zetConcept('M-1', 'V-1', onderwerpen('Synthetisch: woont samen'));
+    opslag.versies.set('V-1', [
+      {
+        versie: 1,
+        verstrektOp: '2026-10-20T09:00:00.000Z',
+        verstrektAan: 'P-1',
+        onderwerpen: onderwerpen('Synthetisch: woont alleen'),
+      },
+      {
+        versie: 2,
+        verstrektOp: '2026-10-22T09:00:00.000Z',
+        verstrektAan: 'P-1',
+        onderwerpen: onderwerpen('Synthetisch: woont samen'),
+      },
+    ]);
+
+    const verschillen = await new VersieVerschillenInzien(opslag).inzien(C15, 'M-1', 2);
+
+    expect(sleutels(verschillen)).toEqual(gesorteerd(VERSCHILLEN_VELDEN.verschillen));
+    expect(verschillen.onderwerpen).toHaveLength(7);
+    for (const o of verschillen.onderwerpen) {
+      if (o.stand === 'ongewijzigd') {
+        expect(sleutels(o)).toEqual(gesorteerd(VERSCHILLEN_VELDEN.ongewijzigd));
+      } else {
+        expect(sleutels(o)).toEqual(gesorteerd(VERSCHILLEN_VELDEN.gewijzigd));
+        expect(sleutels(o.vorige)).toEqual(gesorteerd(VERSCHILLEN_VELDEN.inhoud));
+        expect(sleutels(o.nieuwe)).toEqual(gesorteerd(VERSCHILLEN_VELDEN.inhoud));
+      }
+    }
+    expect(verschillen.onderwerpen.filter((o) => o.stand === 'gewijzigd')).toHaveLength(1);
+    geenExtra(verschillen);
+
+    expect(VERSCHILLEN_VELDEN).toEqual({
+      verschillen: ['verslag', 'versie', 'vorigeVersie', 'onderwerpen'],
+      ongewijzigd: ['letter', 'stand'],
+      gewijzigd: ['letter', 'stand', 'vorige', 'nieuwe'],
+      inhoud: ['inhoud', 'nietVanToepassingReden', 'herkomst'],
     });
   });
 

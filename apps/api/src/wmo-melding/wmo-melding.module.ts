@@ -18,6 +18,7 @@ import { DocumentenController } from './adapters/http/documenten.controller.js';
 import { MijnTeamsController } from './adapters/http/mijn-teams.controller.js';
 import { PortaalController } from './adapters/http/portaal.controller.js';
 import { VerslagController } from './adapters/http/verslag.controller.js';
+import { VersieVerschillenController } from './adapters/http/versie-verschillen.controller.js';
 import { WerkvoorraadController } from './adapters/http/werkvoorraad.controller.js';
 import { DocumentenBekijken, DocumentToevoegen, DocumentVrijgeven } from './application/documenten-consulent.js';
 import { DocumentenVoorDeInwoner } from './application/documenten-inwoner.js';
@@ -40,6 +41,7 @@ import { CorrectieNietOvernemen, CorrectieVerwerken } from './application/correc
 import { CorrectieInzien, CorrectieVragen } from './application/correctie-vragen.js';
 import { EigenVerslagInzien } from './application/eigen-verslag-inzien.js';
 import { ConceptBijwerken, ConceptInzien } from './application/verslag-opstellen.js';
+import { VersieVerschillenInzien } from './application/versie-verschillen.js';
 import { VerslagReageren } from './application/verslag-reageren.js';
 import { VerslagVerstrekken } from './application/verslag-verstrekken.js';
 import { WerkvoorraadBekijken } from './application/werkvoorraad-bekijken.js';
@@ -51,6 +53,7 @@ import { verdeelNaOntvangst } from './verdelen-na-ontvangst.js';
     WerkvoorraadController,
     PortaalController,
     VerslagController,
+    VersieVerschillenController,
     DocumentenController,
     ContactmomentController,
     MijnTeamsController,
@@ -170,6 +173,11 @@ import { verdeelNaOntvangst } from './verdelen-na-ontvangst.js';
     {
       provide: ConceptInzien,
       useFactory: (databases: GemeenteDatabases) => new ConceptInzien(new VerslagOpslag(databases)),
+      inject: [GemeenteDatabases],
+    },
+    {
+      provide: VersieVerschillenInzien,
+      useFactory: (databases: GemeenteDatabases) => new VersieVerschillenInzien(new VerslagOpslag(databases)),
       inject: [GemeenteDatabases],
     },
     {

@@ -13,3 +13,20 @@
   margin-block-start: 1rem;
   padding-block-start: 0.5rem;
 }
+
+/* Wat er veranderde in een versie (VerslagVerschillen.tsx, #273): een uitklapblok per versie, en per veranderd
+   onderwerp een lijn erboven. */
+.uitvoeringsplatform-verslag__verschillen {
+  margin-block-start: 1rem;
+}
+
+.uitvoeringsplatform-verslag__verschillen > summary {
+  cursor: pointer;
+  font-weight: bold;
+}
+
+.uitvoeringsplatform-verslag__verschil {
+  border-block-start: 1px solid var(--uitvoeringsplatform-color-rand);
+  margin-block-start: 1rem;
+  padding-block-start: 0.5rem;
+}

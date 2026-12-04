@@ -552,7 +552,9 @@ export function VerslagScherm({ id, peildatum }: { id: string; peildatum: string
           )}
         </form>
       )}
-      {stand.soort === 'gevonden' && stand.verslag.versies.length > 0 && <MetDeInwoner verslag={stand.verslag} />}
+      {stand.soort === 'gevonden' && stand.verslag.versies.length > 0 && (
+        <MetDeInwoner melding={id} verslag={stand.verslag} />
+      )}
       {stand.soort === 'gevonden' && verzoekenVan(stand.verslag).length > 0 && (
         <Correcties
           verslag={stand.verslag}

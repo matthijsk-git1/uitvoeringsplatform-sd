@@ -17,6 +17,7 @@ import {
   verstrekt,
   volledig,
 } from '../../../apps/werkplek/src/voorbeelden/verslag.ts';
+import { versie2 } from '../../../apps/werkplek/src/voorbeelden/verschillen.ts';
 import { verwerkt } from '../../../apps/werkplek/src/voorbeelden/verwerkt.ts';
 import { nietGevonden, ok, PEILDATUM, type Scherm } from '../scherm.ts';
 
@@ -298,6 +299,14 @@ export const scherm: Scherm = {
       adres,
       bff: { [`GET ${PAD}`]: ok(naCorrecties) },
       klaar: (pagina) => pagina.getByRole('table', { name: 'Versies van het verslag' }),
+    },
+    {
+      naam: 'na-correcties-verschillen',
+      beschrijving: 'Wat veranderde in versie 2: het blok open, onderwerp a was en werd, de rest ongewijzigd (#273)',
+      adres,
+      bff: { [`GET ${PAD}`]: ok(naCorrecties), [`GET ${PAD}/versies/2/verschillen`]: ok(versie2) },
+      handeling: (pagina) => pagina.getByText(/^Wat veranderde in versie 2/).click(),
+      klaar: (pagina) => pagina.getByRole('heading', { name: 'Onderwerp a: veranderd' }),
     },
     {
       naam: 'niet-gevonden',

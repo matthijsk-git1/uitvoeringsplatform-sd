@@ -545,6 +545,13 @@ zaak volgen`). Wie nog geen persoon is, krijgt een lege lijst zonder auditregel.
   - [P] Verwerken noemt `bijgewerkt` zoals verstrekken (R-014): is het concept opgeslagen na wat de consulent
     zag, dan `409` met de reden `concept veranderd` en een auditregel `corrigeren geweigerd`; er is niets
     verwerkt. Al afgehandeld gaat voor (besluit B5, #257; ADR-0028, aanvulling 2026-12-04).
+  - [P] De consulent ziet per versie vanaf 2 wat er veranderde ten opzichte van de vorige versie
+    (`GET /meldingen/:id/verslag/versies/:versie/verschillen`): per onderwerp a tot en met g of het veranderde, en bij
+    een verandering hele onderwerpen (inhoud, reden van niet van toepassing, herkomst) van beide versies; geen verschil
+    per woord. De API vergelijkt. Alleen de consulent aan wie de melding is toegewezen, doel `onderzoek`; elke opvraging
+    is een auditregel `raadplegen` op het verslag; geen toegang, versie 1 of een onbekende versie `404` met
+    `raadplegen geweigerd`. De inwoner ziet nog steeds alleen de laatste versie (R-014). Productkeuze, geen
+    wettelijke eis (#273, het lo-fi voorstel in het issue, akkoord van Matthijs op 2026-12-04).
 - Open vragen:
   - [Q] Een termijn voor het afhandelen van een verzoek; de wet die is gelezen noemt er geen
     (`twijfels-briefing-d.md`).

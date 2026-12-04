@@ -167,6 +167,8 @@ export function VerslagScherm({ id, peildatum }: { id: string; peildatum: string
   const [deelbericht, zetDeelbericht] = useState<Deelbericht>(null);
   /** De onderwerpen die bij de laatste keer delen leeg waren; elk krijgt een fout aan het veld. */
   const [leeg, zetLeeg] = useState<readonly Letter[]>([]);
+  /** Het onderwerp dat bij de laatste keer verwerken niet klopte (`onderwerp` in de 422): de fout aan dat veld. */
+  const [ongeldig, zetOngeldig] = useState<Letter | null>(null);
   const [afhandeling, zetAfhandeling] = useState<Afhandeling | null>(null);
   const [correctiebericht, zetCorrectiebericht] = useState<Correctiebericht>(null);
   const focusNa = useFocusNa();
@@ -234,6 +236,7 @@ export function VerslagScherm({ id, peildatum }: { id: string; peildatum: string
       zetBericht({ soort: 'opgeslagen' });
       // Wat bij delen leeg was, zegt het volgende delen opnieuw; na opslaan klopt het misschien niet meer.
       zetLeeg([]);
+      zetOngeldig(null);
     } else {
       zetBericht({ soort: 'fout', tekst: foutbij(uitkomst) });
     }
@@ -272,6 +275,7 @@ export function VerslagScherm({ id, peildatum }: { id: string; peildatum: string
     const uitkomst = await deelVerslag(id);
     zetDelenstap('knop');
     zetLeeg(uitkomst.uitkomst === 'leeg onderwerp' ? uitkomst.leeg : []);
+    zetOngeldig(null);
     if (uitkomst.uitkomst === 'gedeeld') {
       const { versie, verstrektOp } = uitkomst.verstrekt;
       zetStand((huidig) =>
@@ -357,6 +361,7 @@ export function VerslagScherm({ id, peildatum }: { id: string; peildatum: string
       stand.verslag.onderwerpen.map(({ letter }) => verzoekVan(letter, stand.invoer[letter])),
     );
     zetLeeg(uitkomst.uitkomst === 'leeg onderwerp' ? uitkomst.leeg : []);
+    zetOngeldig(uitkomst.uitkomst === 'ongeldig onderwerp' ? uitkomst.onderwerp : null);
     if (uitkomst.uitkomst === 'verwerkt') {
       const { versie, verstrektOp } = uitkomst.verwerkt;
       zetAfhandeling(null);
@@ -369,12 +374,17 @@ export function VerslagScherm({ id, peildatum }: { id: string; peildatum: string
       });
       focusNa(AFGEHANDELD);
     } else {
-      // Terug naar de knoppen; bij lege onderwerpen de focus naar het eerste lege veld.
+      // Terug naar de knoppen; bij lege onderwerpen de focus naar het eerste lege veld, bij een onderwerp dat niet
+      // klopt naar dat onderwerp.
       zetAfhandeling(null);
       await nietAfgehandeld(
         verzoek,
         uitkomst,
-        uitkomst.uitkomst === 'leeg onderwerp' ? `inhoud-${uitkomst.leeg[0] ?? 'a'}` : knopVerwerken(verzoek),
+        uitkomst.uitkomst === 'leeg onderwerp'
+          ? `inhoud-${uitkomst.leeg[0] ?? 'a'}`
+          : uitkomst.uitkomst === 'ongeldig onderwerp' && uitkomst.onderwerp !== null
+            ? `inhoud-${uitkomst.onderwerp}`
+            : knopVerwerken(verzoek),
       );
     }
     zetBezig(false);
@@ -486,6 +496,7 @@ export function VerslagScherm({ id, peildatum }: { id: string; peildatum: string
               alleenLezen={alleenLezen}
               opSlot={opSlot}
               leeg={leeg.includes(o.letter)}
+              ongeldig={ongeldig === o.letter}
               onWijzig={(wijziging) => wijzig(o.letter, wijziging)}
             />
           ))}
@@ -583,6 +594,10 @@ export function VerslagScherm({ id, peildatum }: { id: string; peildatum: string
 const NA_ONZEKER_NIET_GEDEELD =
   'Er kwam geen duidelijk antwoord. Het verslag is opnieuw opgehaald en is niet gedeeld; probeer het opnieuw.';
 
+/** Wat je doet aan een onderwerp dat niet klopt (R-012): de API zegt niet wat er precies mis is. */
+const ONDERWERP_KLOPT_NIET =
+  'Vul de inhoud in, of kies niet van toepassing met een reden, niet allebei. Is een tekst erg lang, maak hem dan korter.';
+
 const EERST_OPSLAAN =
   'Sla het verslag eerst op. Delen deelt wat is opgeslagen, en op het scherm staan wijzigingen die nog niet zijn opgeslagen.';
 
@@ -605,9 +620,12 @@ function nietAfgehandeldTekst(
       // R-017: een verzoek dat niets verandert, neem je niet over, met een uitleg.
       return 'Het correctieverzoek is niet verwerkt: het verslag is niet veranderd sinds de laatste versie. Pas het verslag aan, of neem de correctie niet over, met een uitleg.';
     case 'ongeldig onderwerp':
-      // De 422 noemt de letter alleen in de zin, en die leest het scherm niet (besluit 1). Opslaan toetst hetzelfde en
-      // toont de zin wel; met dezelfde fout bewaart het niets (review #251, K2). De letter als veld: kandidaat-issue.
-      return 'Het correctieverzoek is niet verwerkt: een onderwerp klopt niet. Vul per onderwerp de inhoud in, of kies niet van toepassing met een reden, niet allebei. Klik op Opslaan: dan zegt het scherm welk onderwerp het is.';
+      // De 422 noemt het onderwerp in het veld `onderwerp` (ADR-0028, aanvulling 2026-12-04, #256); de fout staat dan
+      // ook bij dat onderwerp. Noemt de API het niet, dan zegt Opslaan welk het is: dat toetst hetzelfde en toont de
+      // zin, en met dezelfde fout bewaart het niets (review #251, K2).
+      return uitkomst.onderwerp === null
+        ? 'Het correctieverzoek is niet verwerkt: een onderwerp klopt niet. Vul per onderwerp de inhoud in, of kies niet van toepassing met een reden, niet allebei. Klik op Opslaan: dan zegt het scherm welk onderwerp het is.'
+        : `Het correctieverzoek is niet verwerkt: onderwerp ${uitkomst.onderwerp} klopt niet. ${ONDERWERP_KLOPT_NIET}`;
     case 'geen instemming':
       // B-007 art. 2:8: elektronisch alleen met uitdrukkelijke instemming; per post bestaat nog niet (R-014).
       return 'Het correctieverzoek is niet verwerkt: de inwoner heeft niet ingestemd met berichten via het portaal. Delen per post kan nog niet.';
@@ -771,6 +789,7 @@ function OnderwerpVelden({
   alleenLezen,
   opSlot,
   leeg,
+  ongeldig,
   onWijzig,
 }: {
   onderwerp: Onderwerp;
@@ -781,6 +800,8 @@ function OnderwerpVelden({
   opSlot: boolean;
   /** Delen werd geweigerd omdat dit onderwerp leeg is (`leeg` in de 422): de fout aan het veld van de inhoud. */
   leeg: boolean;
+  /** Verwerken werd geweigerd omdat dit onderwerp niet klopt (`onderwerp` in de 422): de fout aan hetzelfde veld. */
+  ongeldig: boolean;
   onWijzig: (wijziging: Partial<Invoer>) => void;
 }) {
   // De naam van elk veld noemt het onderwerp, voor wie met een schermlezer van veld naar veld gaat.
@@ -796,7 +817,10 @@ function OnderwerpVelden({
         id={`inhoud-${letter}`}
         label={<>Inhoud{bij}</>}
         uitleg={`Het college onderzoekt ${wettekst}`}
-        fout={leeg && 'Dit onderwerp is leeg. Vul de inhoud in, of kies niet van toepassing met een reden.'}
+        fout={
+          (leeg && 'Dit onderwerp is leeg. Vul de inhoud in, of kies niet van toepassing met een reden.') ||
+          (ongeldig && `Dit onderwerp klopt niet. ${ONDERWERP_KLOPT_NIET}`)
+        }
       >
         {(koppeling) => (
           <textarea

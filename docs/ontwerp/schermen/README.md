@@ -174,6 +174,10 @@ in de cloudomgeving; een volledige run hoort daar ook, anders wisselt een scherm
 
 ![Verslag, Niet verwerkt: het verslag is niet veranderd sinds de laatste versie (reden uit de API)](werkplek/verslag--niet-verwerkt-geen-wijziging.png)
 
+#### Niet verwerkt: onderwerp d klopt niet, met de fout aan dat veld en de focus erop (#256)
+
+![Verslag, Niet verwerkt: onderwerp d klopt niet, met de fout aan dat veld en de focus erop (#256)](werkplek/verslag--niet-verwerkt-ongeldig-onderwerp.png)
+
 #### Niet overnemen zonder uitleg: de fout aan het veld
 
 ![Verslag, Niet overnemen zonder uitleg: de fout aan het veld](werkplek/verslag--niet-overnemen-uitleg-ontbreekt.png)

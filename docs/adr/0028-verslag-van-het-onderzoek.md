@@ -174,3 +174,19 @@ de dag van verstrekken bepaalt of het onderzoek op tijd was (punt 1). [P]
 - Getest in `werkvoorraad.controller.test.ts` en `documenten.test.ts` in de API, de integratietests
   `herverdelen.integratie.test.ts` en `documenten.integratie.test.ts`, en in de werkplek in
   `bff/overdragen.test.ts`, `documenteisen.test.ts`, `herverdeeleisen.test.ts` en `overdrachtfouten.test.ts`. [F]
+
+## Aanvulling (2026-12-04): het onderwerp bij `ongeldig onderwerp`
+
+- **Wat:** een `422` van een correctie verwerken met de reden `ongeldig onderwerp` heeft ook het veld `onderwerp`:
+  de letter van het onderwerp dat niet klopt (een letter dubbel, inhoud én niet van toepassing, niet van
+  toepassing zonder reden, of te lang). Bij een onbekende letter ontbreekt het veld: die letter is geen onderwerp.
+  `message` en `reden` blijven zoals ze waren. [F]
+- **Waarom:** de werkplek zet de fout dan bij dat onderwerp, met de focus erop, in plaats van te verwijzen naar
+  Opslaan (review van #251, K2; #256). Het veld zegt niets wat de zin niet al zei. Spoor 5 van
+  `docs/ontwerp/plan-achterstand-in-sporen.md`, met akkoord van Matthijs op 2026-12-03. Een productkeuze, geen
+  wettelijke eis. [F]
+- **Wat niet verandert:** het concept bijwerken (`PUT`) geeft een `422` met alleen `message`; de auditregels
+  blijven gelijk; de letter komt uit de toets van het domein (`toetsConcept`), niet uit de zin. [F]
+- Getest in `domain/verslag.test.ts`, `application/correctie-afhandelen.test.ts`,
+  `adapters/http/verslag.controller.test.ts` en `correctie.integratie.test.ts` onder `apps/api/src/wmo-melding/`,
+  en in de werkplek in `VerslagCorrecties.test.tsx`. [F]

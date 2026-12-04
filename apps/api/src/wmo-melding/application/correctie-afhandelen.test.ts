@@ -112,25 +112,41 @@ describe('verwerken: randgevallen (R-017)', () => {
     ]);
   });
 
+  // Het onderwerp als veld, behalve bij een onbekende letter (ADR-0028, aanvulling 2026-12-04, #256).
   it.each([
-    ['een onbekende letter', [{ letter: 'h', inhoud: 'x' }], 'onbekend onderwerp h'],
-    ['een letter dubbel', [...invoer('woont samen'), { letter: 'a', inhoud: 'x' }], 'onderwerp a dubbel'],
+    ['een onbekende letter', [{ letter: 'h', inhoud: 'x' }], 'onbekend onderwerp h', { reden: 'ongeldig onderwerp' }],
+    [
+      'een letter dubbel',
+      [...invoer('woont samen'), { letter: 'a', inhoud: 'x' }],
+      'onderwerp a dubbel',
+      { reden: 'ongeldig onderwerp', onderwerp: 'a' },
+    ],
     [
       'niet van toepassing zonder reden',
-      [{ letter: 'a', nietVanToepassing: { reden: ' ' } }],
-      'onderwerp a: reden ontbreekt',
+      [...invoer('woont samen').filter((o) => o.letter !== 'c'), { letter: 'c', nietVanToepassing: { reden: ' ' } }],
+      'onderwerp c: reden ontbreekt',
+      { reden: 'ongeldig onderwerp', onderwerp: 'c' },
     ],
-  ])('%s: 422 met de reden ongeldig onderwerp, zonder lege letters; één auditregel', async (_wat, onderwerpen, zin) => {
-    const { opslag, verwerken } = opzet();
+    [
+      'inhoud én niet van toepassing',
+      [{ letter: 'e', inhoud: 'x', nietVanToepassing: { reden: 'y' } }],
+      'onderwerp e heeft inhoud én niet van toepassing',
+      { reden: 'ongeldig onderwerp', onderwerp: 'e' },
+    ],
+  ])(
+    '%s: 422 met de reden ongeldig onderwerp, zonder lege letters; één auditregel',
+    async (_wat, onderwerpen, zin, veld) => {
+      const { opslag, verwerken } = opzet();
 
-    const weigering = await fout(verwerken.verwerken(C15, 'M-1', 'CV-1', onderwerpen));
+      const weigering = await fout(verwerken.verwerken(C15, 'M-1', 'CV-1', onderwerpen));
 
-    expect(statusVoorWeigering(weigering)).toBe(422);
-    expect((weigering as NietVerstrekt).weigering).toEqual({ reden: 'ongeldig onderwerp' });
-    expect((weigering as NietVerstrekt).message).toBe(`Ongeldige invoer: ${zin}`);
-    ongewijzigd(opslag);
-    expect(regels(opslag)).toEqual([['corrigeren geweigerd', 'verslag']]);
-  });
+      expect(statusVoorWeigering(weigering)).toBe(422);
+      expect((weigering as NietVerstrekt).weigering).toEqual(veld);
+      expect((weigering as NietVerstrekt).message).toBe(`Ongeldige invoer: ${zin}`);
+      ongewijzigd(opslag);
+      expect(regels(opslag)).toEqual([['corrigeren geweigerd', 'verslag']]);
+    },
+  );
 
   it('een weigering van toegang (404) of al afgehandeld (409) krijgt geen reden', async () => {
     const { verwerken } = opzet();

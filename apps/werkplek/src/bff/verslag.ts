@@ -151,6 +151,8 @@ export const nietGedeeldSchema = z.object({
   message: z.string(),
   reden: z.string(),
   leeg: z.array(letterSchema).optional(),
+  /** Bij `ongeldig onderwerp` van verwerken: het onderwerp dat niet klopt (ADR-0028, aanvulling 2026-12-04). */
+  onderwerp: letterSchema.optional(),
 });
 
 export type Delen =
@@ -260,8 +262,11 @@ export type Verwerken =
   | { uitkomst: 'leeg onderwerp'; leeg: readonly Letter[] }
   /** 422: de onderwerpen zijn gelijk aan de laatste versie; dan is niet overnemen met uitleg de weg (R-017). */
   | { uitkomst: 'geen wijziging' }
-  /** 422: een onderwerp klopt niet, zoals niet van toepassing zonder reden (R-012). */
-  | { uitkomst: 'ongeldig onderwerp' }
+  /**
+   * 422: een onderwerp klopt niet, zoals niet van toepassing zonder reden (R-012). `onderwerp` is null als de API het
+   * niet noemt, zoals bij een onbekende letter.
+   */
+  | { uitkomst: 'ongeldig onderwerp'; onderwerp: Letter | null }
   /** 422: de cliënt stemde niet in met berichten via het portaal (B-007 art. 2:8). */
   | { uitkomst: 'geen instemming' }
   /** 422 met een reden die het scherm niet kent, of zonder leesbare reden. */
@@ -323,7 +328,8 @@ export async function verwerkCorrectie(
     if (reden === 'leeg onderwerp' && leeg !== undefined && leeg.length > 0)
       return { uitkomst: 'leeg onderwerp', leeg };
     if (reden === 'geen wijziging') return { uitkomst: 'geen wijziging' };
-    if (reden === 'ongeldig onderwerp') return { uitkomst: 'ongeldig onderwerp' };
+    if (reden === 'ongeldig onderwerp')
+      return { uitkomst: 'ongeldig onderwerp', onderwerp: (lichaam.success && lichaam.data.onderwerp) || null };
     if (reden === 'geen instemming') return { uitkomst: 'geen instemming' };
     return { uitkomst: 'niet verwerkt' };
   }

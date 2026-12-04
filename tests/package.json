@@ -9,6 +9,7 @@
     "toegankelijkheid": "node toegankelijkheid/werkplek.ts",
     "toegankelijkheid:portaal": "node toegankelijkheid/portaal.ts",
     "terug-na-uitloggen": "node veiligheid/terug-na-uitloggen.ts",
+    "vol-verslag": "node veiligheid/vol-verslag.ts",
     "schermenboek": "node --disable-warning=ExperimentalWarning schermenboek/start.mjs"
   },
   "devDependencies": {

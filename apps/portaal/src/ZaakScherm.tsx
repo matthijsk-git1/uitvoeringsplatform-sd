@@ -6,6 +6,7 @@ import { Button } from '@nl-design-system-candidate/button-react';
 import { Veld } from '@uitvoeringsplatform/design-system/veld';
 import {
   BffFout,
+  bezetTekst,
   dienPlanIn,
   documentUrl,
   type EigenDocument,
@@ -141,7 +142,7 @@ const MAX_PLAN_BYTES = 5 * 1024 * 1024;
 
 function PersoonlijkPlan({ id, plan }: { id: string; plan: EigenZaak['persoonlijkPlan'] }) {
   const [ontvangen, zetOntvangen] = useState<readonly string[]>(plan.ontvangen);
-  const [melding, zetMelding] = useState<'verstuurd' | 'kies' | 'bestand' | 'fout' | null>(null);
+  const [melding, zetMelding] = useState<'verstuurd' | 'kies' | 'bestand' | 'fout' | { bezet: string } | null>(null);
   const veld = useRef<HTMLInputElement>(null);
 
   async function versturen() {
@@ -162,7 +163,9 @@ function PersoonlijkPlan({ id, plan }: { id: string; plan: EigenZaak['persoonlij
       zetMelding('verstuurd');
       if (veld.current) veld.current.value = '';
     } catch (fout) {
-      zetMelding(fout instanceof BffFout && (fout.status === 422 || fout.status === 413) ? 'bestand' : 'fout');
+      const bezet = bezetTekst(fout, 'Uw plan is niet verstuurd');
+      if (bezet !== null) zetMelding({ bezet });
+      else zetMelding(fout instanceof BffFout && (fout.status === 422 || fout.status === 413) ? 'bestand' : 'fout');
     }
   }
 
@@ -200,6 +203,7 @@ function PersoonlijkPlan({ id, plan }: { id: string; plan: EigenZaak['persoonlij
       {melding === 'fout' && (
         <Paragraph role="alert">Uw plan kon niet worden verstuurd. Probeer het opnieuw.</Paragraph>
       )}
+      {typeof melding === 'object' && melding !== null && <Paragraph role="alert">{melding.bezet}</Paragraph>}
       {melding === 'verstuurd' && <Paragraph role="status">Uw persoonlijk plan is verstuurd.</Paragraph>}
       <Button purpose="secondary" onClick={() => void versturen()}>
         Plan versturen

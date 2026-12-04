@@ -5,11 +5,11 @@ import { type Kysely, sql } from 'kysely';
 // letters, cijfers en streepjes, hoogstens 64 (`leesMeldingId` in `werkvoorraad.controller.ts`). Een team met een
 // ander ID was daardoor niet over te dragen (400). Nu dwingt de database die vorm af, met een check op `team.id`.
 //
-// Staan er al teams met een ander ID, dan weigert up, zonder de ID's te noemen, zoals 0022. Hernoemen kan niet: het
-// ID staat ook in de audit (`overdragen geweigerd` op het team), en die is append-only. Zulke teams komen alleen uit
-// de testgegevens van de specificaties van vóór deze migratie ("Team Noord-..."), in een lokale database. Lokaal: gooi
-// de database weg met pnpm infra:down. [P] Een herstel uit een back-up met zo'n team verandert dan niets en meldt
-// waarom.
+// Staan er al teams met een ander ID, dan weigert up, zonder de ID's te noemen, zoals 0022 ([F] akkoord van Matthijs
+// op 2026-12-04, PR #339). Hernoemen kan niet: het ID staat ook in de audit (`overdragen geweigerd` op het team), en
+// die is append-only. Zulke teams komen alleen uit de testgegevens van de specificaties van vóór deze migratie
+// ("Team Noord-..."), in een lokale database. Lokaal: gooi de database weg met pnpm infra:down. Een herstel uit een
+// back-up met zo'n team verandert dan niets en meldt waarom.
 //
 // De check gaat eerst weg en komt dan opnieuw, zoals 0019 en 0022: zo slaagt up ook op een database die net uit een
 // back-up van na deze migratie is teruggezet (LES-0014). Geen eigen transactie.

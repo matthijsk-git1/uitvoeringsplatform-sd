@@ -1,7 +1,12 @@
 import { cleanup, fireEvent, render, screen, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { TESTINWONERS } from '../../api/src/personen/adapters/testinwoners';
 import { App } from './App';
+import { documenten } from './voorbeelden/documenten';
+import { kees } from './voorbeelden/eigen-gegevens';
+import { eigenMeldingen, geenMeldingen } from './voorbeelden/eigen-meldingen';
+import { gemeenten } from './voorbeelden/gemeenten';
+import { inwoner } from './voorbeelden/ik';
+import { ingediend } from './voorbeelden/ingediend';
 
 // Een nep-BFF: per methode en pad een antwoord. Alles gaat via de BFF van het portaal (ADR-0026);
 // het portaal ziet nooit een token of een BSN.
@@ -13,13 +18,7 @@ beforeEach(() => {
   verzoeken = [];
   routes = {
     'GET /auth/ik': () => ({ status: 401 }),
-    'GET /auth/gemeenten': () => ({
-      status: 200,
-      lichaam: [
-        { id: 'vlietdorp', naam: 'Vlietdorp' },
-        { id: 'heuvelstad', naam: 'Heuvelstad' },
-      ],
-    }),
+    'GET /auth/gemeenten': () => ({ status: 200, lichaam: gemeenten }),
   };
   vi.stubGlobal('fetch', async (pad: string, init?: RequestInit) => {
     const methode = init?.method ?? 'GET';
@@ -46,45 +45,11 @@ afterEach(() => {
 });
 
 const ingelogd = () => {
-  routes['GET /auth/ik'] = () => ({ status: 200, lichaam: { gemeente: 'vlietdorp', rollen: ['inwoner'] } });
+  routes['GET /auth/ik'] = () => ({ status: 200, lichaam: inwoner });
 };
 
-// De eigen gegevens zoals de BFF ze geeft: de testinwoner Kees uit de tabel van de API (een persoon uit de testset
-// van RvIG, B-030), zonder BSN.
-const { voornamen, achternaam, geboortedatum, straat, huisnummer, postcode, woonplaats } = TESTINWONERS.kees;
-const kees = {
-  voornamen,
-  achternaam,
-  geboortedatum,
-  adres: { straat, huisnummer, postcode, woonplaats },
-  herkomst: 'brp',
-};
-
-const ingediend = {
-  id: 'M-1',
-  domein: 'wmo',
-  status: 'nieuw',
-  meldingsdatum: '2026-11-07',
-  bevestiging: {
-    regel: 'R-008',
-    meldingsdatum: '2026-11-07',
-    onderzoek: {
-      einddatum: '2026-12-21',
-      uitleg:
-        'Het onderzoek moet uiterlijk op 21 december 2026 klaar zijn: zes weken na de melding van 7 november 2026 valt op een zaterdag, daarom schuift het einde naar de eerstvolgende werkdag (Wmo 2015, art. 2.3.2; Algemene termijnenwet, art. 1).',
-    },
-    persoonlijkPlan: {
-      totEnMet: '2026-11-16',
-      uitleg:
-        'U kunt een persoonlijk plan indienen, in elk geval tot en met 16 november 2026. Dat plan wordt bij het onderzoek betrokken (Wmo 2015, art. 2.3.2 lid 2).',
-    },
-    cliëntondersteuning: {
-      uitleg:
-        'U en uw mantelzorger kunnen gratis hulp krijgen van een cliëntondersteuner (Wmo 2015, art. 2.3.2 lid 3).',
-    },
-    bronnen: ['B-001', 'B-006'],
-  },
-};
+// De gegevens zoals de BFF ze geeft komen uit `./voorbeelden/`, dezelfde als in het schermenboek: de testinwoner
+// Kees uit de tabel van de API (een persoon uit de testset van RvIG, B-030), zonder BSN.
 
 describe('startscherm (niet ingelogd)', () => {
   it('toont de gemeenten als links naar het inloggen bij die gemeente', async () => {
@@ -205,7 +170,9 @@ describe('melden (P1) en de ontvangstbevestiging (P2)', () => {
     expect(screen.getByText('16 november 2026')).toBeTruthy();
     expect(screen.getByText(/een persoonlijk plan indienen, in elk geval tot en met 16 november 2026/)).toBeTruthy();
     expect(screen.getByText(/U en uw mantelzorger kunnen gratis hulp/)).toBeTruthy();
-    expect(screen.getByRole('link', { name: 'Bekijk uw melding' }).getAttribute('href')).toBe('/meldingen/M-1');
+    expect(screen.getByRole('link', { name: 'Bekijk uw melding' }).getAttribute('href')).toBe(
+      `/meldingen/${ingediend.id}`,
+    );
   });
 
   it('lukt versturen niet, dan een melding en blijft het antwoord staan', async () => {
@@ -234,23 +201,7 @@ describe('mijn zaken (P3)', () => {
   beforeEach(() => ingelogd());
 
   it('de eigen meldingen met status en uiterste datum, en een link naar melden', async () => {
-    routes['GET /api/portaal/meldingen'] = () => ({
-      status: 200,
-      lichaam: [
-        {
-          id: 'M-2',
-          meldingsdatum: '2026-11-07',
-          status: 'nieuw',
-          onderzoekstermijn: { einddatum: '2026-12-21', uitleg: 'x' },
-        },
-        {
-          id: 'M-1',
-          meldingsdatum: '2026-10-20',
-          status: 'in behandeling',
-          onderzoekstermijn: { einddatum: '2026-12-01', uitleg: 'y' },
-        },
-      ],
-    });
+    routes['GET /api/portaal/meldingen'] = () => ({ status: 200, lichaam: eigenMeldingen });
     render(<App />);
 
     const lijst = await screen.findByRole('list', { name: 'Uw meldingen' });
@@ -265,7 +216,7 @@ describe('mijn zaken (P3)', () => {
   });
 
   it('nog geen meldingen', async () => {
-    routes['GET /api/portaal/meldingen'] = () => ({ status: 200, lichaam: [] });
+    routes['GET /api/portaal/meldingen'] = () => ({ status: 200, lichaam: geenMeldingen });
     render(<App />);
 
     expect(await screen.findByText('U heeft nog geen meldingen.')).toBeTruthy();
@@ -313,19 +264,7 @@ describe('mijn zaken (P3)', () => {
         persoonlijkPlan: { totEnMet: '2026-10-27', ontvangen: [] },
       },
     });
-    routes['GET /api/portaal/meldingen/M-1/documenten'] = () => ({
-      status: 200,
-      lichaam: [
-        {
-          id: 'DOC-3',
-          soort: 'offerte',
-          onderwerp: 'traplift',
-          mediatype: 'application/pdf',
-          grootte: 122_880,
-          gedeeldOp: '2026-10-30T10:00:00.000Z',
-        },
-      ],
-    });
+    routes['GET /api/portaal/meldingen/M-1/documenten'] = () => ({ status: 200, lichaam: documenten });
     render(<App />);
 
     const link = await screen.findByRole('link', { name: 'Offerte: traplift' });
@@ -757,7 +696,7 @@ describe('mijn zaken (P3)', () => {
   });
 
   it('uitloggen: met de CSRF-header, daarna naar de uitlog-URL van de realm', async () => {
-    routes['GET /api/portaal/meldingen'] = () => ({ status: 200, lichaam: [] });
+    routes['GET /api/portaal/meldingen'] = () => ({ status: 200, lichaam: geenMeldingen });
     routes['POST /auth/uitloggen'] = () => ({ status: 200, lichaam: { uitlogUrl: 'http://kc/logout' } });
     const navigeer = vi.fn();
     render(<App navigeer={navigeer} />);

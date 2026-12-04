@@ -377,6 +377,46 @@ Laptop:
 
 ![Startscherm, Uitgelogd: kies uw gemeente (laptop)](portaal/startscherm--uitgelogd--laptop.png)
 
+#### Terug na een inlog die niet lukte
+
+Telefoon:
+
+![Startscherm, Terug na een inlog die niet lukte (telefoon)](portaal/startscherm--inloggen-mislukt--telefoon.png)
+
+Laptop:
+
+![Startscherm, Terug na een inlog die niet lukte (laptop)](portaal/startscherm--inloggen-mislukt--laptop.png)
+
+#### Terug na een inlog met een account dat geen inwoner is
+
+Telefoon:
+
+![Startscherm, Terug na een inlog met een account dat geen inwoner is (telefoon)](portaal/startscherm--inloggen-geweigerd--telefoon.png)
+
+Laptop:
+
+![Startscherm, Terug na een inlog met een account dat geen inwoner is (laptop)](portaal/startscherm--inloggen-geweigerd--laptop.png)
+
+#### De gemeenten konden niet worden opgehaald
+
+Telefoon:
+
+![Startscherm, De gemeenten konden niet worden opgehaald (telefoon)](portaal/startscherm--gemeenten-fout--telefoon.png)
+
+Laptop:
+
+![Startscherm, De gemeenten konden niet worden opgehaald (laptop)](portaal/startscherm--gemeenten-fout--laptop.png)
+
+#### Het portaal is niet bereikbaar: de BFF weet niet of er een sessie is
+
+Telefoon:
+
+![Startscherm, Het portaal is niet bereikbaar: de BFF weet niet of er een sessie is (telefoon)](portaal/startscherm--niet-bereikbaar--telefoon.png)
+
+Laptop:
+
+![Startscherm, Het portaal is niet bereikbaar: de BFF weet niet of er een sessie is (laptop)](portaal/startscherm--niet-bereikbaar--laptop.png)
+
 ### Mijn zaken
 
 #### Twee eigen meldingen
@@ -389,6 +429,26 @@ Laptop:
 
 ![Mijn zaken, Twee eigen meldingen (laptop)](portaal/mijn-zaken--twee-meldingen--laptop.png)
 
+#### Nog geen meldingen
+
+Telefoon:
+
+![Mijn zaken, Nog geen meldingen (telefoon)](portaal/mijn-zaken--geen-meldingen--telefoon.png)
+
+Laptop:
+
+![Mijn zaken, Nog geen meldingen (laptop)](portaal/mijn-zaken--geen-meldingen--laptop.png)
+
+#### De zaken konden niet worden opgehaald
+
+Telefoon:
+
+![Mijn zaken, De zaken konden niet worden opgehaald (telefoon)](portaal/mijn-zaken--fout--telefoon.png)
+
+Laptop:
+
+![Mijn zaken, De zaken konden niet worden opgehaald (laptop)](portaal/mijn-zaken--fout--laptop.png)
+
 ### Melden
 
 #### Stap 1: uw gegevens
@@ -400,6 +460,56 @@ Telefoon:
 Laptop:
 
 ![Melden, Stap 1: uw gegevens (laptop)](portaal/melden--stap-1--laptop.png)
+
+#### Stap 1: de BRP kent de inwoner niet; melden via het portaal kan dan niet
+
+Telefoon:
+
+![Melden, Stap 1: de BRP kent de inwoner niet; melden via het portaal kan dan niet (telefoon)](portaal/melden--niet-in-de-brp--telefoon.png)
+
+Laptop:
+
+![Melden, Stap 1: de BRP kent de inwoner niet; melden via het portaal kan dan niet (laptop)](portaal/melden--niet-in-de-brp--laptop.png)
+
+#### Stap 1: de gegevens konden niet worden opgehaald
+
+Telefoon:
+
+![Melden, Stap 1: de gegevens konden niet worden opgehaald (telefoon)](portaal/melden--gegevens-fout--telefoon.png)
+
+Laptop:
+
+![Melden, Stap 1: de gegevens konden niet worden opgehaald (laptop)](portaal/melden--gegevens-fout--laptop.png)
+
+#### Stap 2: verder zonder hulpvraag geeft een fout bij het veld
+
+Telefoon:
+
+![Melden, Stap 2: verder zonder hulpvraag geeft een fout bij het veld (telefoon)](portaal/melden--hulpvraag-leeg--telefoon.png)
+
+Laptop:
+
+![Melden, Stap 2: verder zonder hulpvraag geeft een fout bij het veld (laptop)](portaal/melden--hulpvraag-leeg--laptop.png)
+
+#### Stap 3: nakijken, met de keuze voor berichten via het portaal
+
+Telefoon:
+
+![Melden, Stap 3: nakijken, met de keuze voor berichten via het portaal (telefoon)](portaal/melden--nakijken--telefoon.png)
+
+Laptop:
+
+![Melden, Stap 3: nakijken, met de keuze voor berichten via het portaal (laptop)](portaal/melden--nakijken--laptop.png)
+
+#### Stap 3: de melding kon niet worden verstuurd
+
+Telefoon:
+
+![Melden, Stap 3: de melding kon niet worden verstuurd (telefoon)](portaal/melden--versturen-fout--telefoon.png)
+
+Laptop:
+
+![Melden, Stap 3: de melding kon niet worden verstuurd (laptop)](portaal/melden--versturen-fout--laptop.png)
 
 ### Ontvangstbevestiging
 
@@ -425,6 +535,106 @@ Laptop:
 
 ![Eén eigen melding, Met een verstrekt verslag en een gedeeld document (laptop)](portaal/zaak--met-verslag-en-document--laptop.png)
 
+#### Nog geen verslag en nog geen gedeelde documenten; een aanvraag kan pas later
+
+Telefoon:
+
+![Eén eigen melding, Nog geen verslag en nog geen gedeelde documenten; een aanvraag kan pas later (telefoon)](portaal/zaak--zonder-verslag-en-documenten--telefoon.png)
+
+Laptop:
+
+![Eén eigen melding, Nog geen verslag en nog geen gedeelde documenten; een aanvraag kan pas later (laptop)](portaal/zaak--zonder-verslag-en-documenten--laptop.png)
+
+#### Een persoonlijk plan is al ontvangen, na de wettelijke plangelegenheid (R-VB3)
+
+Telefoon:
+
+![Eén eigen melding, Een persoonlijk plan is al ontvangen, na de wettelijke plangelegenheid (R-VB3) (telefoon)](portaal/zaak--plan-al-ontvangen--telefoon.png)
+
+Laptop:
+
+![Eén eigen melding, Een persoonlijk plan is al ontvangen, na de wettelijke plangelegenheid (R-VB3) (laptop)](portaal/zaak--plan-al-ontvangen--laptop.png)
+
+#### Het persoonlijk plan is verstuurd
+
+Telefoon:
+
+![Eén eigen melding, Het persoonlijk plan is verstuurd (telefoon)](portaal/zaak--plan-verstuurd--telefoon.png)
+
+Laptop:
+
+![Eén eigen melding, Het persoonlijk plan is verstuurd (laptop)](portaal/zaak--plan-verstuurd--laptop.png)
+
+#### Plan versturen zonder bestand: een fout bij het veld
+
+Telefoon:
+
+![Eén eigen melding, Plan versturen zonder bestand: een fout bij het veld (telefoon)](portaal/zaak--plan-zonder-bestand--telefoon.png)
+
+Laptop:
+
+![Eén eigen melding, Plan versturen zonder bestand: een fout bij het veld (laptop)](portaal/zaak--plan-zonder-bestand--laptop.png)
+
+#### De API weigert het bestand (422): alleen PDF, JPEG of PNG tot 5 MB
+
+Telefoon:
+
+![Eén eigen melding, De API weigert het bestand (422): alleen PDF, JPEG of PNG tot 5 MB (telefoon)](portaal/zaak--plan-geweigerd--telefoon.png)
+
+Laptop:
+
+![Eén eigen melding, De API weigert het bestand (422): alleen PDF, JPEG of PNG tot 5 MB (laptop)](portaal/zaak--plan-geweigerd--laptop.png)
+
+#### De melding is even bezet (503 met Retry-After): het plan is niet verstuurd
+
+Telefoon:
+
+![Eén eigen melding, De melding is even bezet (503 met Retry-After): het plan is niet verstuurd (telefoon)](portaal/zaak--plan-bezet--telefoon.png)
+
+Laptop:
+
+![Eén eigen melding, De melding is even bezet (503 met Retry-After): het plan is niet verstuurd (laptop)](portaal/zaak--plan-bezet--laptop.png)
+
+#### Het plan kon niet worden verstuurd
+
+Telefoon:
+
+![Eén eigen melding, Het plan kon niet worden verstuurd (telefoon)](portaal/zaak--plan-fout--telefoon.png)
+
+Laptop:
+
+![Eén eigen melding, Het plan kon niet worden verstuurd (laptop)](portaal/zaak--plan-fout--laptop.png)
+
+#### De melding wel, de documenten niet opgehaald
+
+Telefoon:
+
+![Eén eigen melding, De melding wel, de documenten niet opgehaald (telefoon)](portaal/zaak--documenten-fout--telefoon.png)
+
+Laptop:
+
+![Eén eigen melding, De melding wel, de documenten niet opgehaald (laptop)](portaal/zaak--documenten-fout--laptop.png)
+
+#### Niet gevonden, of niet van u (404)
+
+Telefoon:
+
+![Eén eigen melding, Niet gevonden, of niet van u (404) (telefoon)](portaal/zaak--niet-gevonden--telefoon.png)
+
+Laptop:
+
+![Eén eigen melding, Niet gevonden, of niet van u (404) (laptop)](portaal/zaak--niet-gevonden--laptop.png)
+
+#### De melding kon niet worden opgehaald
+
+Telefoon:
+
+![Eén eigen melding, De melding kon niet worden opgehaald (telefoon)](portaal/zaak--fout--telefoon.png)
+
+Laptop:
+
+![Eén eigen melding, De melding kon niet worden opgehaald (laptop)](portaal/zaak--fout--laptop.png)
+
 ### Verslag
 
 #### Het verstrekte verslag, met een correctieverzoek
@@ -437,6 +647,56 @@ Laptop:
 
 ![Verslag, Het verstrekte verslag, met een correctieverzoek (laptop)](portaal/verslag--verstrekt--laptop.png)
 
+#### De inwoner reageerde al: de laatste reactie staat erboven
+
+Telefoon:
+
+![Verslag, De inwoner reageerde al: de laatste reactie staat erboven (telefoon)](portaal/verslag--met-reactie--telefoon.png)
+
+Laptop:
+
+![Verslag, De inwoner reageerde al: de laatste reactie staat erboven (laptop)](portaal/verslag--met-reactie--laptop.png)
+
+#### Gereageerd op de drie vragen
+
+Telefoon:
+
+![Verslag, Gereageerd op de drie vragen (telefoon)](portaal/verslag--reactie-opgeslagen--telefoon.png)
+
+Laptop:
+
+![Verslag, Gereageerd op de drie vragen (laptop)](portaal/verslag--reactie-opgeslagen--laptop.png)
+
+#### Reageren zonder te zeggen of het verslag klopt
+
+Telefoon:
+
+![Verslag, Reageren zonder te zeggen of het verslag klopt (telefoon)](portaal/verslag--reactie-zonder-keuze--telefoon.png)
+
+Laptop:
+
+![Verslag, Reageren zonder te zeggen of het verslag klopt (laptop)](portaal/verslag--reactie-zonder-keuze--laptop.png)
+
+#### Reageren terwijl de melding even bezet is (503 met Retry-After): niet opgeslagen
+
+Telefoon:
+
+![Verslag, Reageren terwijl de melding even bezet is (503 met Retry-After): niet opgeslagen (telefoon)](portaal/verslag--reactie-bezet--telefoon.png)
+
+Laptop:
+
+![Verslag, Reageren terwijl de melding even bezet is (503 met Retry-After): niet opgeslagen (laptop)](portaal/verslag--reactie-bezet--laptop.png)
+
+#### De reactie kon niet worden opgeslagen
+
+Telefoon:
+
+![Verslag, De reactie kon niet worden opgeslagen (telefoon)](portaal/verslag--reactie-fout--telefoon.png)
+
+Laptop:
+
+![Verslag, De reactie kon niet worden opgeslagen (laptop)](portaal/verslag--reactie-fout--laptop.png)
+
 #### Een correctie gevraagd: het nieuwe verzoek staat open in de lijst
 
 Telefoon:
@@ -446,6 +706,56 @@ Telefoon:
 Laptop:
 
 ![Verslag, Een correctie gevraagd: het nieuwe verzoek staat open in de lijst (laptop)](portaal/verslag--correctie-gevraagd--laptop.png)
+
+#### Een correctie vragen zonder tekst: een fout bij het veld
+
+Telefoon:
+
+![Verslag, Een correctie vragen zonder tekst: een fout bij het veld (telefoon)](portaal/verslag--correctie-leeg--telefoon.png)
+
+Laptop:
+
+![Verslag, Een correctie vragen zonder tekst: een fout bij het veld (laptop)](portaal/verslag--correctie-leeg--laptop.png)
+
+#### Een correctie vragen terwijl de melding even bezet is (503 met Retry-After): niet verstuurd
+
+Telefoon:
+
+![Verslag, Een correctie vragen terwijl de melding even bezet is (503 met Retry-After): niet verstuurd (telefoon)](portaal/verslag--correctie-bezet--telefoon.png)
+
+Laptop:
+
+![Verslag, Een correctie vragen terwijl de melding even bezet is (503 met Retry-After): niet verstuurd (laptop)](portaal/verslag--correctie-bezet--laptop.png)
+
+#### Het correctieverzoek kon niet worden verstuurd
+
+Telefoon:
+
+![Verslag, Het correctieverzoek kon niet worden verstuurd (telefoon)](portaal/verslag--correctie-fout--telefoon.png)
+
+Laptop:
+
+![Verslag, Het correctieverzoek kon niet worden verstuurd (laptop)](portaal/verslag--correctie-fout--laptop.png)
+
+#### Nog geen verstrekt verslag, of niet van u (404)
+
+Telefoon:
+
+![Verslag, Nog geen verstrekt verslag, of niet van u (404) (telefoon)](portaal/verslag--niet-gevonden--telefoon.png)
+
+Laptop:
+
+![Verslag, Nog geen verstrekt verslag, of niet van u (404) (laptop)](portaal/verslag--niet-gevonden--laptop.png)
+
+#### Het verslag kon niet worden opgehaald
+
+Telefoon:
+
+![Verslag, Het verslag kon niet worden opgehaald (telefoon)](portaal/verslag--fout--telefoon.png)
+
+Laptop:
+
+![Verslag, Het verslag kon niet worden opgehaald (laptop)](portaal/verslag--fout--laptop.png)
 
 ### Correctieverzoek
 
@@ -479,6 +789,26 @@ Laptop:
 
 ![Correctieverzoek, Niet overgenomen, met de uitleg van de consulent (laptop)](portaal/correctie--niet-overgenomen--laptop.png)
 
+#### Niet gevonden, of niet van u (404)
+
+Telefoon:
+
+![Correctieverzoek, Niet gevonden, of niet van u (404) (telefoon)](portaal/correctie--niet-gevonden--telefoon.png)
+
+Laptop:
+
+![Correctieverzoek, Niet gevonden, of niet van u (404) (laptop)](portaal/correctie--niet-gevonden--laptop.png)
+
+#### Het correctieverzoek kon niet worden opgehaald
+
+Telefoon:
+
+![Correctieverzoek, Het correctieverzoek kon niet worden opgehaald (telefoon)](portaal/correctie--fout--telefoon.png)
+
+Laptop:
+
+![Correctieverzoek, Het correctieverzoek kon niet worden opgehaald (laptop)](portaal/correctie--fout--laptop.png)
+
 ### Berichten
 
 #### Eén bericht, met een e-mailadres voor de kennisgeving
@@ -491,6 +821,76 @@ Laptop:
 
 ![Berichten, Eén bericht, met een e-mailadres voor de kennisgeving (laptop)](portaal/berichten--een-bericht--laptop.png)
 
+#### Nog geen berichten
+
+Telefoon:
+
+![Berichten, Nog geen berichten (telefoon)](portaal/berichten--geen-berichten--telefoon.png)
+
+Laptop:
+
+![Berichten, Nog geen berichten (laptop)](portaal/berichten--geen-berichten--laptop.png)
+
+#### Na een herstel uit een back-up: stel uw keuze voor e-mail opnieuw in (KG9)
+
+Telefoon:
+
+![Berichten, Na een herstel uit een back-up: stel uw keuze voor e-mail opnieuw in (KG9) (telefoon)](portaal/berichten--na-herstel--telefoon.png)
+
+Laptop:
+
+![Berichten, Na een herstel uit een back-up: stel uw keuze voor e-mail opnieuw in (KG9) (laptop)](portaal/berichten--na-herstel--laptop.png)
+
+#### De keuze voor e-mail opgeslagen
+
+Telefoon:
+
+![Berichten, De keuze voor e-mail opgeslagen (telefoon)](portaal/berichten--voorkeur-opgeslagen--telefoon.png)
+
+Laptop:
+
+![Berichten, De keuze voor e-mail opgeslagen (laptop)](portaal/berichten--voorkeur-opgeslagen--laptop.png)
+
+#### De API weigert het e-mailadres (422): een fout bij het veld
+
+Telefoon:
+
+![Berichten, De API weigert het e-mailadres (422): een fout bij het veld (telefoon)](portaal/berichten--adres-geweigerd--telefoon.png)
+
+Laptop:
+
+![Berichten, De API weigert het e-mailadres (422): een fout bij het veld (laptop)](portaal/berichten--adres-geweigerd--laptop.png)
+
+#### De keuze voor e-mail kon niet worden opgeslagen
+
+Telefoon:
+
+![Berichten, De keuze voor e-mail kon niet worden opgeslagen (telefoon)](portaal/berichten--opslaan-fout--telefoon.png)
+
+Laptop:
+
+![Berichten, De keuze voor e-mail kon niet worden opgeslagen (laptop)](portaal/berichten--opslaan-fout--laptop.png)
+
+#### De berichten wel, de keuze voor e-mail niet opgehaald
+
+Telefoon:
+
+![Berichten, De berichten wel, de keuze voor e-mail niet opgehaald (telefoon)](portaal/berichten--voorkeur-fout--telefoon.png)
+
+Laptop:
+
+![Berichten, De berichten wel, de keuze voor e-mail niet opgehaald (laptop)](portaal/berichten--voorkeur-fout--laptop.png)
+
+#### De berichten konden niet worden opgehaald
+
+Telefoon:
+
+![Berichten, De berichten konden niet worden opgehaald (telefoon)](portaal/berichten--berichten-fout--telefoon.png)
+
+Laptop:
+
+![Berichten, De berichten konden niet worden opgehaald (laptop)](portaal/berichten--berichten-fout--laptop.png)
+
 ### Bericht
 
 #### De ontvangstbevestiging als bericht
@@ -502,3 +902,33 @@ Telefoon:
 Laptop:
 
 ![Bericht, De ontvangstbevestiging als bericht (laptop)](portaal/bericht--ontvangstbevestiging--laptop.png)
+
+#### Na een herstel uit een back-up: stel uw keuze voor e-mail opnieuw in
+
+Telefoon:
+
+![Bericht, Na een herstel uit een back-up: stel uw keuze voor e-mail opnieuw in (telefoon)](portaal/bericht--voorkeur-opnieuw-instellen--telefoon.png)
+
+Laptop:
+
+![Bericht, Na een herstel uit een back-up: stel uw keuze voor e-mail opnieuw in (laptop)](portaal/bericht--voorkeur-opnieuw-instellen--laptop.png)
+
+#### Niet gevonden, of niet van u (404)
+
+Telefoon:
+
+![Bericht, Niet gevonden, of niet van u (404) (telefoon)](portaal/bericht--niet-gevonden--telefoon.png)
+
+Laptop:
+
+![Bericht, Niet gevonden, of niet van u (404) (laptop)](portaal/bericht--niet-gevonden--laptop.png)
+
+#### Het bericht kon niet worden opgehaald
+
+Telefoon:
+
+![Bericht, Het bericht kon niet worden opgehaald (telefoon)](portaal/bericht--fout--telefoon.png)
+
+Laptop:
+
+![Bericht, Het bericht kon niet worden opgehaald (laptop)](portaal/bericht--fout--laptop.png)

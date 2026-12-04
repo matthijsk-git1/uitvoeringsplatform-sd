@@ -7,7 +7,7 @@ import { setTimeout as wacht } from 'node:timers/promises';
 import { fileURLToPath } from 'node:url';
 import { type Browser, chromium, type Page } from 'playwright';
 import { gemeenten as werkplekGemeenten } from '../../apps/werkplek/src/voorbeelden/gemeenten.ts';
-import { gemeenten as portaalGemeenten } from './portaal/voorbeelden.ts';
+import { gemeenten as portaalGemeenten } from '../../apps/portaal/src/voorbeelden/gemeenten.ts';
 import { type Antwoord, type NagebootsteBff, PEILDATUM, type Scherm, type Toestand, type Wie } from './scherm.ts';
 
 // Het schermenboek (docs/ontwerp/plan-schermenboek.md): bouwt de werkplek en het portaal, start ze in vite preview

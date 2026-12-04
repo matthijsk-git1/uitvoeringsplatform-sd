@@ -2,6 +2,7 @@ import { Button } from '@nl-design-system-candidate/button-react';
 import { Heading } from '@nl-design-system-candidate/heading-react/css';
 import { Link } from '@nl-design-system-candidate/link-react/css';
 import { Paragraph } from '@nl-design-system-candidate/paragraph-react/css';
+import { Keuzegroep } from '@uitvoeringsplatform/design-system/keuzegroep';
 import { useEffect, useRef, useState } from 'react';
 import {
   bezetTekst,
@@ -136,21 +137,14 @@ function ReactieFormulier({ id, huidige }: { id: string; huidige: Reactie | null
         </Paragraph>
       )}
       {VRAGEN.map((v) => (
-        <fieldset key={v.naam} className="uitvoeringsplatform-veld">
-          <legend>{v.vraag}</legend>
-          {v.antwoorden.map((a) => (
-            <label key={a}>
-              <input
-                type="radio"
-                name={v.naam}
-                value={a}
-                checked={antwoorden[v.naam] === a}
-                onChange={() => zetAntwoorden({ ...antwoorden, [v.naam]: a })}
-              />{' '}
-              {TEKST[a]}
-            </label>
-          ))}
-        </fieldset>
+        <Keuzegroep
+          key={v.naam}
+          id={`reactie-${v.naam}`}
+          legenda={v.vraag}
+          opties={v.antwoorden.map((a) => ({ waarde: a, label: TEKST[a] }))}
+          gekozen={antwoorden[v.naam]}
+          onKies={(a) => zetAntwoorden({ ...antwoorden, [v.naam]: a })}
+        />
       ))}
       {melding === 'kies' && <Paragraph role="alert">Geef aan of het verslag klopt.</Paragraph>}
       {melding === 'fout' && (

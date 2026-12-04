@@ -5,11 +5,12 @@ import { Link } from '@nl-design-system-candidate/link-react/css';
 import { Paragraph } from '@nl-design-system-candidate/paragraph-react/css';
 import { Bevestiging } from '@uitvoeringsplatform/design-system/bevestiging';
 import { Kaart } from '@uitvoeringsplatform/design-system/kaart';
+import { Keuzegroep } from '@uitvoeringsplatform/design-system/keuzegroep';
 // Een mededeling, zoals een fout of een bevestiging; niet te verwarren met een Wmo-melding.
 import { Mededeling } from '@uitvoeringsplatform/design-system/mededeling';
 import { Tabel } from '@uitvoeringsplatform/design-system/tabel';
 import { Veld } from '@uitvoeringsplatform/design-system/veld';
-import { type FormEvent, type ReactNode, useCallback, useEffect, useRef, useState } from 'react';
+import { type FormEvent, useCallback, useEffect, useRef, useState } from 'react';
 import { metPeildatum } from './adres';
 import {
   type Document,
@@ -457,23 +458,27 @@ function Toevoegen({ id, onToegevoegd, onOnzeker, onNietGevonden, onFout }: Toev
             )}
           </Veld>
         </div>
-        <Keuzes
-          naam="soort"
-          legenda="Soort"
-          keuzes={DOCUMENTSOORTEN.map((s) => [s, SOORT[s]])}
-          gekozen={soort}
-          fout={fouten.soort}
-          onKies={zetSoort}
-        />
-        <Keuzes
-          naam="herkomst"
-          legenda="Herkomst"
-          uitleg="Van wie het document komt."
-          keuzes={HERKOMSTEN.map((h) => [h, HERKOMST[h]])}
-          gekozen={herkomst}
-          fout={fouten.herkomst}
-          onKies={zetHerkomst}
-        />
+        <div data-veld="soort">
+          <Keuzegroep<string>
+            id="document-soort"
+            legenda="Soort"
+            opties={DOCUMENTSOORTEN.map((s) => ({ waarde: s, label: SOORT[s] }))}
+            gekozen={soort || undefined}
+            fout={fouten.soort}
+            onKies={zetSoort}
+          />
+        </div>
+        <div data-veld="herkomst">
+          <Keuzegroep<string>
+            id="document-herkomst"
+            legenda="Herkomst"
+            uitleg="Van wie het document komt."
+            opties={HERKOMSTEN.map((h) => ({ waarde: h, label: HERKOMST[h] }))}
+            gekozen={herkomst || undefined}
+            fout={fouten.herkomst}
+            onKies={zetHerkomst}
+          />
+        </div>
         <div data-veld="omschrijving">
           <Veld
             id="document-omschrijving"
@@ -497,48 +502,5 @@ function Toevoegen({ id, onToegevoegd, onOnzeker, onNietGevonden, onFout }: Toev
         </Button>
       </form>
     </Kaart>
-  );
-}
-
-/** Een keuze uit een paar rondjes, met een legenda, uitleg en fout, zoals het veld (`Veld`) dat doet. */
-function Keuzes({
-  naam,
-  legenda,
-  uitleg,
-  keuzes,
-  gekozen,
-  fout,
-  onKies,
-}: {
-  naam: Veldnaam;
-  legenda: string;
-  uitleg?: ReactNode;
-  keuzes: readonly (readonly [string, string])[];
-  gekozen: string;
-  fout: string | undefined;
-  onKies: (waarde: string) => void;
-}) {
-  const id = `document-${naam}`;
-  const beschrijving = [uitleg ? `${id}-uitleg` : '', fout ? `${id}-fout` : ''].filter(Boolean).join(' ');
-  return (
-    <fieldset className="uitvoeringsplatform-keuzes" data-veld={naam} aria-describedby={beschrijving || undefined}>
-      <legend>{legenda}</legend>
-      {uitleg && (
-        <p id={`${id}-uitleg`} className="uitvoeringsplatform-veld__uitleg">
-          {uitleg}
-        </p>
-      )}
-      {fout && (
-        <p id={`${id}-fout`} className="uitvoeringsplatform-veld__fout">
-          {fout}
-        </p>
-      )}
-      {keuzes.map(([waarde, tekst]) => (
-        <label key={waarde}>
-          <input type="radio" name={id} value={waarde} checked={gekozen === waarde} onChange={() => onKies(waarde)} />
-          {tekst}
-        </label>
-      ))}
-    </fieldset>
   );
 }

@@ -13,7 +13,7 @@
 # Een voorkeur voor de kennisgeving per e-mail (adres, aan of uit; ADR-0031) die na de back-up veranderde,
 # staat na het herstel weer zoals in de back-up. Het herstel zet die niet zelf terug. Het meldt wie het betreft:
 # de personen met een auditregel 'kennisgeving instellen' die niet in de back-up staat. Alleen het persoons-ID,
-# nooit een adres of BSN. Elk van hen krijgt in dezelfde transactie een bericht in het portaal en een markering:
+# nooit een adres of BSN; per getoonde persoon een auditregel 'raadplegen' (besluit B8, LES-0009). Elk van hen krijgt in dezelfde transactie een bericht in het portaal en een markering:
 # de kennisgever mailt niet tot de persoon de voorkeur opnieuw instelt (dreigingsmodel kennisgeving KG9; ADR-0031,
 # aanvulling 2026-11-14).
 #

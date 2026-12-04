@@ -130,7 +130,12 @@ export class CorrectieVerwerken {
 
           const toets = toetsConcept(invoer);
           if (!toets.geldig) {
-            return weiger(new NietVerstrekt(toets.fout, { reden: 'ongeldig onderwerp' }), 'verslag', verslag);
+            // Het onderwerp als veld, zodat het scherm de fout bij dat onderwerp zet (aanvulling 2026-12-04, #256).
+            const weigering =
+              toets.letter === undefined
+                ? { reden: 'ongeldig onderwerp' as const }
+                : { reden: 'ongeldig onderwerp' as const, onderwerp: toets.letter };
+            return weiger(new NietVerstrekt(toets.fout, weigering), 'verslag', verslag);
           }
           const vol = toetsVerstrekken(toets.onderwerpen);
           if (!vol.geldig) {

@@ -15,6 +15,20 @@ export const GEEN_GEMEENTE = '-';
 /** Een gemeente uit het token of de configuratie, of expliciet geen. Een gewone string kan het niet zijn. */
 export type LogGemeente = GemeenteId | typeof GEEN_GEMEENTE;
 
+// De naam van een gemeentedatabase: gemeente_<naam>, met de naam zoals `gemeentenaam` in `configuratie.ts`.
+const GEMEENTEDATABASE = /^gemeente_([a-z][a-z0-9_]*)$/;
+
+/**
+ * De gemeente voor de log van een migratie, uit `current_database()`. Een migratie krijgt van Kysely alleen een
+ * verbinding, geen gemeente; de migraties leiden de app-rol er ook uit af. Alleen voor de log: hier mag de naam zonder
+ * `parseGemeente` een gemeente heten, omdat hij alleen in een logregel komt en nergens een database kiest. Een andere
+ * naam geeft `-` (#196 punt 2).
+ */
+export function gemeenteVanDatabase(database: string | undefined): LogGemeente {
+  const naam = GEMEENTEDATABASE.exec(database ?? '')?.[1];
+  return naam === undefined ? GEEN_GEMEENTE : (naam as GemeenteId);
+}
+
 // Een naam of code ziet eruit als een woord (`SmtpFout`, `EENVELOPE`, `57P01`). Anders laten we hem weg.
 const WOORD = /^[\w.-]{1,64}$/;
 
@@ -40,11 +54,14 @@ export interface Logschrijver {
   fout(regel: string): void;
 }
 
+// De enige plek in de API waar console mag (eslint no-console, #196 punt 2).
+/* eslint-disable no-console */
 const naarConsole: Logschrijver = {
   info: (regel) => console.log(regel),
   waarschuwing: (regel) => console.warn(regel),
   fout: (regel) => console.error(regel),
 };
+/* eslint-enable no-console */
 
 export class Log {
   constructor(private readonly schrijver: Logschrijver = naarConsole) {}

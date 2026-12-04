@@ -4,6 +4,7 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { leesBeheerConfiguratie, leesConfiguratie } from '../gemeente/configuratie.js';
 import { maakPostgresDatabase } from '../gemeente/gemeente-databases.js';
 import { STANDAARDTEAM } from './migraties/0004-team.js';
+import { MigratieGeweigerd } from './migratie-geweigerd.js';
 import * as m0018 from './migraties/0018-taak-zonder-eigenaar.js';
 import type { Schema } from './schema.js';
 
@@ -89,7 +90,7 @@ describe('migratie 0018: taak zonder opgeslagen eigenaar en status', () => {
       );
       await sql`rollback to savepoint voor_0018`.execute(trx);
 
-      expect(fout).toBeInstanceOf(Error);
+      expect(fout).toBeInstanceOf(MigratieGeweigerd);
       expect((fout as Error).message).toContain(id('T-zonder'));
       expect((fout as Error).message).toContain(id('M-zonder'));
       expect((fout as Error).message).toMatch(/geen toewijzing/);

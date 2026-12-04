@@ -407,12 +407,26 @@ export async function geefMedewerkerEenNaamAlsTestgegeven(medewerker: string, we
 /**
  * Wat een scenario aan het portaalteam (het standaardteam) verandert; ruimOp haalt precies dit weer weg, ook na een
  * fout (LES-0011). Een lidmaatschap dat er al was, zoals in de demo van pnpm lokaal, blijft staan.
+ * `teamleden`: elk lidmaatschap van een testteam uit `wordtLid`. ruimOp haalt alleen het lidmaatschap weg; team en
+ * meldingen blijven, want daar kunnen auditregels, een verslag of een document met Object Lock aan hangen. Zo groeit
+ * de teamwerkvoorraad van Tara niet in een omgeving die blijft staan (#275).
  */
 const tijdelijk = {
   regels: [] as { gemeente: string; id: string; versie: number }[],
   leden: [] as { gemeente: string; medewerker: string }[],
   hulpmeldingen: [] as { gemeente: string; id: string }[],
+  teamleden: [] as { gemeente: string; team: string; medewerker: string }[],
 };
+
+async function ruimDeTeamledenOp(): Promise<void> {
+  for (const { gemeente, team, medewerker } of tijdelijk.teamleden.splice(0)) {
+    await alsBeheerder(gemeente)
+      .deleteFrom('teamlid')
+      .where('team', '=', team)
+      .where('medewerker', '=', medewerker)
+      .execute();
+  }
+}
 
 async function ruimHetPortaalteamOp(): Promise<void> {
   for (const { gemeente, id, versie } of tijdelijk.regels.splice(0)) {
@@ -502,10 +516,12 @@ export class BeheerTestgegevensViaDeDatabase extends BeheerTestgegevens {
   async wordtLid(medewerker: string, team: string, rol: Teamrol): Promise<void> {
     const gemeente = gemeenteVanTeam(team);
     if (gemeenteVan(medewerker) !== gemeente) throw new Error(`${medewerker} werkt niet voor de gemeente van ${team}`);
+    const lid = { gemeente, team: uniekId(team), medewerker: await medewerkerId(medewerker) };
     await alsBeheerder(gemeente)
       .insertInto('teamlid')
-      .values({ team: uniekId(team), medewerker: await medewerkerId(medewerker), rol })
+      .values({ team: lid.team, medewerker: lid.medewerker, rol })
       .execute();
+    tijdelijk.teamleden.push(lid);
     // Een teamlid heeft een naam, zoals in de demo (ADR-0034): de teamleider kiest een consulent op naam in de
     // werkplek (T2). Dezelfde synthetische naam als in de realm ("Fatima Synthetisch"); de browserdriver zoekt alleen
     // op de voornaam uit de specificatie.
@@ -550,6 +566,7 @@ export class BeheerTestgegevensViaDeDatabase extends BeheerTestgegevens {
   async ruimOp(): Promise<void> {
     try {
       await ruimHetPortaalteamOp();
+      await ruimDeTeamledenOp();
     } finally {
       await herstelRollen();
     }

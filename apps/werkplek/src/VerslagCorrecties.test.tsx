@@ -247,6 +247,21 @@ describe('verwerken in een nieuwe versie', () => {
     expect(screen.queryByRole('alert')).toBeNull();
   });
 
+  it('wegklikken met een aanpassing voor het verzoek: de vraag van de browser; na verwerken niet meer (#272)', async () => {
+    const vraagtBijWeggaan = () => !window.dispatchEvent(new Event('beforeunload', { cancelable: true }));
+    verwerkt_(ok(verwerkt));
+    await open();
+    expect(vraagtBijWeggaan()).toBe(false);
+
+    fireEvent.change(inhoud('a'), { target: { value: 'Synthetisch: woont samen.' } });
+    expect(vraagtBijWeggaan()).toBe(true);
+
+    verwerken();
+    ja();
+    await screen.findByText(/^Het correctieverzoek is verwerkt/);
+    expect(vraagtBijWeggaan()).toBe(false);
+  });
+
   it('tijdens het verwerken: alleen-lezen, en een tweede klik stuurt niets', async () => {
     const wachtend: (() => void)[] = [];
     verwerkt_(ok(verwerkt));

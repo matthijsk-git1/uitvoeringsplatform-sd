@@ -2,7 +2,12 @@ import type { Page } from 'playwright';
 import { gedeeld } from '../../../apps/werkplek/src/voorbeelden/delen.ts';
 import { consulent } from '../../../apps/werkplek/src/voorbeelden/ik.ts';
 import { nietOvergenomen } from '../../../apps/werkplek/src/voorbeelden/niet-overgenomen.ts';
-import { geenInstemming, geenWijziging, legeOnderwerpen } from '../../../apps/werkplek/src/voorbeelden/niet-gedeeld.ts';
+import {
+  geenInstemming,
+  geenWijziging,
+  legeOnderwerpen,
+  ongeldigOnderwerp,
+} from '../../../apps/werkplek/src/voorbeelden/niet-gedeeld.ts';
 import {
   concept,
   geenVerslag,
@@ -219,6 +224,17 @@ export const scherm: Scherm = {
         await pagina.getByRole('button', { name: 'Ja, verwerken' }).click();
       },
       klaar: (pagina) => pagina.getByRole('alert').getByText(/niet veranderd sinds de laatste versie/),
+    },
+    {
+      naam: 'niet-verwerkt-ongeldig-onderwerp',
+      beschrijving: 'Niet verwerkt: onderwerp d klopt niet, met de fout aan dat veld en de focus erop (#256)',
+      adres,
+      bff: { [`GET ${PAD}`]: ok(metOpenCorrectie), [verwerken]: { status: 422, lichaam: ongeldigOnderwerp } },
+      async handeling(pagina) {
+        await pagina.getByRole('button', { name: 'Verwerken in een nieuwe versie' }).click();
+        await pagina.getByRole('button', { name: 'Ja, verwerken' }).click();
+      },
+      klaar: (pagina) => pagina.getByRole('alert').getByText(/onderwerp d klopt niet/),
     },
     {
       naam: 'niet-overnemen-uitleg-ontbreekt',

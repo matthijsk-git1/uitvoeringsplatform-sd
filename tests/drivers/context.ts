@@ -40,7 +40,11 @@ export function gemeenteVan(consulent: string): string {
 }
 
 // Teams uit de specificatie ("Team Noord") krijgen per scenario een eigen ID via uniekId, zodat
-// lidmaatschappen uit eerdere scenario's niet meetellen (bouwplan teamleider, beslispunt 4).
+// lidmaatschappen uit eerdere scenario's niet meetellen (bouwplan teamleider, beslispunt 4). De naam blijft zoals in
+// de specificatie; in het ID wordt elk ander teken dan een letter, cijfer of streepje een streepje ("Team-Noord-..."),
+// want de database neemt alleen die vorm aan (migratie 0023, #264).
+export const teamId = (team: string): string => uniekId(team).replace(/[^A-Za-z0-9-]/g, '-');
+
 const teamVan = new Map<string, string>();
 export function legTeamVast(team: string, gemeente: string): void {
   teamVan.set(team, gemeentecode(gemeente));

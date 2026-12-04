@@ -4,7 +4,13 @@ import { App } from './App';
 import type { OnderwerpInvoer } from './bff/verslag';
 import { gebruikNepBff, ok, type Route } from './test/nep-bff';
 import { nietOvergenomen } from './voorbeelden/niet-overgenomen';
-import { geenInstemming, geenWijziging, legeOnderwerpen, ongeldigOnderwerp } from './voorbeelden/niet-gedeeld';
+import {
+  geenInstemming,
+  geenWijziging,
+  legeOnderwerpen,
+  onbekendOnderwerp,
+  ongeldigOnderwerp,
+} from './voorbeelden/niet-gedeeld';
 import { metOpenCorrectie, naCorrecties, verstrekt } from './voorbeelden/verslag';
 import { verwerkt } from './voorbeelden/verwerkt';
 
@@ -294,8 +300,29 @@ describe('verwerken in een nieuwe versie', () => {
       );
     });
 
-    it('een onderwerp klopt niet: Opslaan noemt welk (review #251, K2)', async () => {
+    it('een onderwerp klopt niet: de fout aan dat veld, de focus erop (#256)', async () => {
       verwerkt_(() => ({ status: 422, lichaam: ongeldigOnderwerp }));
+      await open();
+
+      verwerken();
+      ja();
+
+      const fout = (await screen.findByRole('alert')).textContent;
+      expect(fout).toBe(
+        'Het correctieverzoek is niet verwerkt: onderwerp d klopt niet. Vul de inhoud in, of kies niet van toepassing met een reden, niet allebei. Is een tekst erg lang, maak hem dan korter.',
+      );
+      expect(fout).not.toContain('reden ontbreekt');
+      expect(inhoud('d').getAttribute('aria-invalid')).toBe('true');
+      expect(inhoud('d').getAttribute('aria-describedby')).toContain('inhoud-d-fout');
+      expect(document.getElementById('inhoud-d-fout')?.textContent).toBe(
+        'Dit onderwerp klopt niet. Vul de inhoud in, of kies niet van toepassing met een reden, niet allebei. Is een tekst erg lang, maak hem dan korter.',
+      );
+      expect(LETTERS.filter((l) => inhoud(l).getAttribute('aria-invalid') === 'true')).toEqual(['d']);
+      await waitFor(() => expect(document.activeElement).toBe(inhoud('d')));
+    });
+
+    it('een onderwerp klopt niet en de API noemt het niet: Opslaan noemt welk (review #251, K2)', async () => {
+      verwerkt_(() => ({ status: 422, lichaam: onbekendOnderwerp }));
       await open();
 
       verwerken();
@@ -305,7 +332,8 @@ describe('verwerken in een nieuwe versie', () => {
       expect(fout).toBe(
         'Het correctieverzoek is niet verwerkt: een onderwerp klopt niet. Vul per onderwerp de inhoud in, of kies niet van toepassing met een reden, niet allebei. Klik op Opslaan: dan zegt het scherm welk onderwerp het is.',
       );
-      expect(fout).not.toContain('reden ontbreekt');
+      expect(fout).not.toContain('onbekend onderwerp');
+      expect(LETTERS.filter((l) => inhoud(l).getAttribute('aria-invalid') === 'true')).toEqual([]);
     });
 
     it('geen instemming met berichten via het portaal: een vaste zin', async () => {

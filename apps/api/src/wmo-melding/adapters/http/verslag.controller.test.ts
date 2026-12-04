@@ -199,6 +199,19 @@ describe('verwerken: 422 met reden (R-017; ADR-0028, aanvulling 2026-11-14)', ()
     expect(regels(opslag)).toEqual([['C-15', 'corrigeren geweigerd', 'verslag', 'V-1']]);
   });
 
+  it('een onderwerp dat niet klopt: de letter in het veld onderwerp (ADR-0028, aanvulling 2026-12-04)', async () => {
+    const { opslag, controller } = await metCorrectie();
+
+    const weigering = await fout(
+      controller.verwerk(C15, 'M-1', 'CV-1', { onderwerpen: [{ letter: 'd', nietVanToepassing: { reden: '' } }] }),
+    );
+
+    expect(antwoord(weigering)).toEqual(
+      vierTweeTwee('Ongeldige invoer: onderwerp d: reden ontbreekt', { reden: 'ongeldig onderwerp', onderwerp: 'd' }),
+    );
+    expect(regels(opslag)).toEqual([['C-15', 'corrigeren geweigerd', 'verslag', 'V-1']]);
+  });
+
   it('zonder instemming met het portaal: reden geen instemming', async () => {
     const { opslag, controller } = await metCorrectie();
     opslag.instemmingen.clear();

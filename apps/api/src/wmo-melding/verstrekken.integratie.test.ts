@@ -127,7 +127,22 @@ async function auditOp(gemeente: GemeenteId, id: string) {
     .orderBy('id')
     .execute();
 }
-const verstrek = (id: string, gebruiker?: string) => vraag('POST', `${verslagVan(id)}/verstrekken`, gebruiker);
+/** Het `bijgewerkt` van het concept zoals de consulent het nu ziet (besluit B5, #257); null zonder concept. */
+async function gezien(id: string): Promise<string | null> {
+  const rij = await databases
+    .voor(vlietdorp)
+    .selectFrom('verslagconcept')
+    .innerJoin('verslag', 'verslag.id', 'verslagconcept.verslag')
+    .select('verslagconcept.bijgewerkt')
+    .where('verslag.melding', '=', id)
+    .executeTakeFirst();
+  return rij === undefined ? null : new Date(rij.bijgewerkt).toISOString();
+}
+/** Verstrekken met het concept zoals de consulent het nu ziet, of met `bijgewerkt` zoals opgegeven. */
+const verstrek = async (id: string, gebruiker?: string, bijgewerkt?: string | null) =>
+  vraag('POST', `${verslagVan(id)}/verstrekken`, gebruiker, {
+    bijgewerkt: bijgewerkt === undefined ? await gezien(id) : bijgewerkt,
+  });
 
 describe('verstrekken (R-014, ADR-0028)', () => {
   it('zonder token 401; een inwoner 403; een consulent zonder toewijzing 404', async () => {
@@ -177,6 +192,37 @@ describe('verstrekken (R-014, ADR-0028)', () => {
     });
     // De audit verandert niet: één regel `verstrekken geweigerd` per weigering.
     expect((await geweigerd()) - voor).toBe(2);
+  });
+
+  it('het concept is intussen opgeslagen (ander tabblad): 409 concept veranderd, een auditregel, niets verstrekt (B5)', async () => {
+    expect((await vraag('PUT', verslagVan(melding.kees), 'fatima', volledig)).status).toBe(200);
+    const zag = await gezien(melding.kees);
+    expect((await vraag('PUT', verslagVan(melding.kees), 'fatima', volledig)).status).toBe(200);
+    const geweigerd = async () =>
+      (await auditOp(vlietdorp, melding.kees)).filter((r) => r.handeling === 'verstrekken geweigerd').length;
+    const voor = await geweigerd();
+
+    const antwoord = await verstrek(melding.kees, 'fatima', zag);
+    const nogNiets = await verstrek(melding.kees, 'fatima', null);
+
+    expect([antwoord.status, nogNiets.status]).toEqual([409, 409]);
+    expect(await antwoord.json()).toEqual({
+      message: 'Het concept is intussen opgeslagen',
+      error: 'Conflict',
+      statusCode: 409,
+      reden: 'concept veranderd',
+    });
+    expect((await geweigerd()) - voor).toBe(2);
+    const versies = await databases
+      .voor(vlietdorp)
+      .selectFrom('verslagversie')
+      .innerJoin('verslag', 'verslag.id', 'verslagversie.verslag')
+      .select('versie')
+      .where('verslag.melding', '=', melding.kees)
+      .execute();
+    expect(versies).toEqual([]);
+    // Zonder `bijgewerkt` neemt de API het verzoek niet aan.
+    expect((await vraag('POST', `${verslagVan(melding.kees)}/verstrekken`, 'fatima')).status).toBe(400);
   });
 
   it('een volledig verslag aan Kees, die instemde: 200, één keer; de tweede keer 409', async () => {

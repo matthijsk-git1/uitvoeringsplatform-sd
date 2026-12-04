@@ -192,7 +192,7 @@ describe('lock_timeout tegen postgres (ADR-0033, aanvulling 2026-11-14)', () => 
       trx.selectFrom('melding').select('id').where('id', '=', melding).forNoKeyUpdate().execute(),
     );
     const { fout, duur } = await terwijlVast(a, () =>
-      new VerslagVerstrekken(opslag, () => NU).verstrekken(C1, melding),
+      new VerslagVerstrekken(opslag, () => NU).verstrekken(C1, melding, NU),
     );
 
     expect(fout).toBeInstanceOf(MeldingBezet);

@@ -47,6 +47,21 @@ const verslag = (a: string) => ({
   })),
 });
 
+/** Het `bijgewerkt` van het concept zoals de consulent het nu ziet (besluit B5, #257); null zonder concept. */
+async function gezien(id: string = melding): Promise<string | null> {
+  const rij = await databases
+    .voor(vlietdorp)
+    .selectFrom('verslagconcept')
+    .innerJoin('verslag', 'verslag.id', 'verslagconcept.verslag')
+    .select('verslagconcept.bijgewerkt')
+    .where('verslag.melding', '=', id)
+    .executeTakeFirst();
+  return rij === undefined ? null : new Date(rij.bijgewerkt).toISOString();
+}
+
+/** De onderwerpen voor verwerken, met het concept zoals de consulent het zag. */
+const teVerwerken = async (a: string, id: string = melding) => ({ ...verslag(a), bijgewerkt: await gezien(id) });
+
 /** Wijst de melding als beheerrol toe, zoals herverdelen of overdragen het doet (ADR-0027). */
 async function wijsToe(consulent: string, id: string = melding): Promise<void> {
   const verbinding = configuratie.gemeenten.find((g) => g.gemeente === vlietdorp);
@@ -111,7 +126,9 @@ beforeAll(async () => {
   melding = ((await gemeld.json()) as { id: string }).id;
   await wijsToe('fatima');
   expect((await vraag('PUT', `/meldingen/${melding}/verslag`, 'fatima', verslag('woont alleen'))).status).toBe(200);
-  const verstrekt = await vraag('POST', `/meldingen/${melding}/verslag/verstrekken`, 'fatima');
+  const verstrekt = await vraag('POST', `/meldingen/${melding}/verslag/verstrekken`, 'fatima', {
+    bijgewerkt: await gezien(),
+  });
   expect(verstrekt.status).toBe(200);
   eersteVerstrekking = ((await verstrekt.json()) as { verstrektOp: string }).verstrektOp;
 });
@@ -151,12 +168,15 @@ describe('correctie vragen (R-017, GC-058)', () => {
 describe('verwerken (R-017, GC-059)', () => {
   it('zonder token 401; een inwoner 403; zonder toewijzing 404; een consulent van een andere gemeente 404', async () => {
     const cv = correctieIds[0] ?? '';
-    const body = verslag('woont samen');
+    const body = await teVerwerken('woont samen');
     expect((await vraag('POST', afhandelen(cv, 'verwerken'), undefined, body)).status).toBe(401);
     expect((await vraag('POST', afhandelen(cv, 'verwerken'), 'kees', body)).status).toBe(403);
     // Een kale 404, zonder reden (ADR-0028, aanvulling 2026-11-14), ook met een verslag dat zelf 422 zou geven.
     for (const consulent of ['daan', 'iris']) {
-      const antwoord = await vraag('POST', afhandelen(cv, 'verwerken'), consulent, { onderwerpen: [] });
+      const antwoord = await vraag('POST', afhandelen(cv, 'verwerken'), consulent, {
+        onderwerpen: [],
+        bijgewerkt: body.bijgewerkt,
+      });
       expect(antwoord.status).toBe(404);
       expect(await antwoord.json()).toEqual({ message: 'Not Found', statusCode: 404 });
     }
@@ -185,13 +205,16 @@ describe('verwerken (R-017, GC-059)', () => {
 
     const onvolledig = await vraag('POST', afhandelen(cv, 'verwerken'), 'fatima', {
       onderwerpen: [{ letter: 'a', inhoud: 'woont samen' }],
+      bijgewerkt: await gezien(),
     });
     const ongeldig = await vraag('POST', afhandelen(cv, 'verwerken'), 'fatima', {
       onderwerpen: [{ letter: 'h', inhoud: 'Synthetisch' }],
+      bijgewerkt: await gezien(),
     });
     // ADR-0028, aanvulling 2026-12-04: het onderwerp dat niet klopt als veld.
     const zonderReden = await vraag('POST', afhandelen(cv, 'verwerken'), 'fatima', {
       onderwerpen: [{ letter: 'f', nietVanToepassing: { reden: ' ' } }],
+      bijgewerkt: await gezien(),
     });
 
     expect([onvolledig.status, ongeldig.status, zonderReden.status]).toEqual([422, 422, 422]);
@@ -208,9 +231,37 @@ describe('verwerken (R-017, GC-059)', () => {
     expect((await geweigerd()) - voor).toBe(3);
   });
 
+  it('het concept is intussen opgeslagen (ander tabblad): 409 concept veranderd, een auditregel, niets verwerkt (B5)', async () => {
+    const cv = correctieIds[0] ?? '';
+    const zag = await teVerwerken('woont samen');
+    // Een ander tabblad slaat het concept op; de inhoud blijft die van versie 1.
+    expect((await vraag('PUT', `/meldingen/${melding}/verslag`, 'fatima', verslag('woont alleen'))).status).toBe(200);
+    const versies = async () =>
+      (await databases.voor(vlietdorp).selectFrom('verslagversie').select('versie').execute()).length;
+    const voor = await versies();
+
+    const antwoord = await vraag('POST', afhandelen(cv, 'verwerken'), 'fatima', zag);
+
+    expect(antwoord.status).toBe(409);
+    expect(await antwoord.json()).toEqual({
+      message: 'Het concept is intussen opgeslagen',
+      error: 'Conflict',
+      statusCode: 409,
+      reden: 'concept veranderd',
+    });
+    expect(await versies()).toBe(voor);
+    // Zonder `bijgewerkt` neemt de API het verzoek niet aan.
+    expect((await vraag('POST', afhandelen(cv, 'verwerken'), 'fatima', verslag('woont samen'))).status).toBe(400);
+  });
+
   it('zonder wijziging 422; met de wijziging 200 en versie 2; een tweede keer 409', async () => {
     const cv = correctieIds[0] ?? '';
-    const zonderWijziging = await vraag('POST', afhandelen(cv, 'verwerken'), 'fatima', verslag('woont alleen'));
+    const zonderWijziging = await vraag(
+      'POST',
+      afhandelen(cv, 'verwerken'),
+      'fatima',
+      await teVerwerken('woont alleen'),
+    );
     expect(zonderWijziging.status).toBe(422);
     expect(await zonderWijziging.json()).toEqual({
       message: 'Ongeldige invoer: het verslag verandert niet; neem de correctie dan niet over, met uitleg',
@@ -219,10 +270,12 @@ describe('verwerken (R-017, GC-059)', () => {
       reden: 'geen wijziging',
     });
 
-    const antwoord = await vraag('POST', afhandelen(cv, 'verwerken'), 'fatima', verslag('woont samen'));
+    const antwoord = await vraag('POST', afhandelen(cv, 'verwerken'), 'fatima', await teVerwerken('woont samen'));
     expect(antwoord.status).toBe(200);
     expect(await antwoord.json()).toMatchObject({ versie: 2, status: 'verwerkt', correctieverzoek: cv });
-    expect((await vraag('POST', afhandelen(cv, 'verwerken'), 'fatima', verslag('woont samen'))).status).toBe(409);
+    expect((await vraag('POST', afhandelen(cv, 'verwerken'), 'fatima', await teVerwerken('woont samen'))).status).toBe(
+      409,
+    );
 
     const concept = (await (await vraag('GET', `/meldingen/${melding}/verslag`, 'fatima')).json()) as Concept;
     expect(concept.versies.map((v) => [v.versie, v.status])).toEqual([
@@ -421,7 +474,10 @@ describe('een verzoek via een andere melding (S3 in het dreigingsmodel, ADR-0020
     andere = ((await gemeld.json()) as { id: string }).id;
     await wijsToe('fatima', andere);
     expect((await vraag('PUT', `/meldingen/${andere}/verslag`, 'fatima', verslag('woont alleen'))).status).toBe(200);
-    expect((await vraag('POST', `/meldingen/${andere}/verslag/verstrekken`, 'fatima')).status).toBe(200);
+    expect(
+      (await vraag('POST', `/meldingen/${andere}/verslag/verstrekken`, 'fatima', { bijgewerkt: await gezien(andere) }))
+        .status,
+    ).toBe(200);
 
     const gevraagd = await vraag('POST', correcties(), 'kees', { tekst });
     expect(gevraagd.status).toBe(201);
@@ -442,7 +498,12 @@ describe('een verzoek via een andere melding (S3 in het dreigingsmodel, ADR-0020
   });
 
   it('fatima verwerkt het verzoek niet via de andere melding: 404, corrigeren geweigerd; geen nieuwe versie', async () => {
-    const antwoord = await vraag('POST', viaAndere('verwerken'), 'fatima', verslag('woont samen via de andere'));
+    const antwoord = await vraag(
+      'POST',
+      viaAndere('verwerken'),
+      'fatima',
+      await teVerwerken('woont samen via de andere', andere),
+    );
 
     expect(antwoord.status).toBe(404);
     expect(await antwoord.text()).not.toContain('eerste melding');

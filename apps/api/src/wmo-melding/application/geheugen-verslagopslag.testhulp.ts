@@ -22,6 +22,9 @@ import type {
  * vasthoudt, en houdt hem dan vast tot het einde van de eigen transactie. Wie schrijft zonder die lock,
  * krijgt een fout. Zo valt een vergeten lock op in een unittest.
  */
+/** Het `bijgewerkt` van een concept dat `zetConcept` klaarzet. */
+export const CONCEPT_BIJGEWERKT = '2026-10-19T12:00:00.000Z';
+
 export class GeheugenVerslagopslag implements Verslagtransacties, PortaalVerslagLezer {
   meldingen: MeldingGegevens[] = [];
   /** Melding naar persoon met de rol cliënt. */
@@ -164,9 +167,15 @@ export class GeheugenVerslagopslag implements Verslagtransacties, PortaalVerslag
     return this.correctieverzoeken.filter((v) => v.verslag === verslag);
   }
 
+  /** Het `bijgewerkt` van het concept zoals de consulent het nu ziet (besluit B5, #257); null zonder concept. */
+  bijgewerktVan(melding: string): string | null {
+    const verslag = this.verslagen.get(melding);
+    return (verslag === undefined ? undefined : this.concepten.get(verslag)?.bijgewerkt) ?? null;
+  }
+
   /** Een concept met deze onderwerpen klaarzetten, zoals de consulent het opsloeg. */
   zetConcept(melding: string, verslag: string, onderwerpen: readonly Onderwerp[], door = 'C-15'): void {
     this.verslagen.set(melding, verslag);
-    this.concepten.set(verslag, { verslag, bijgewerkt: '2026-10-19T12:00:00.000Z', bijgewerktDoor: door, onderwerpen });
+    this.concepten.set(verslag, { verslag, bijgewerkt: CONCEPT_BIJGEWERKT, bijgewerktDoor: door, onderwerpen });
   }
 }

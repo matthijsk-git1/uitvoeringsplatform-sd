@@ -72,7 +72,10 @@ describe('gelijktijdig op één melding (ADR-0033)', () => {
     const opslag = opzet();
     const verstrekken = new VerslagVerstrekken(opslag, () => NU);
 
-    const uitkomst = await uitkomsten([verstrekken.verstrekken(C15, 'M-1'), verstrekken.verstrekken(C15, 'M-1')]);
+    const uitkomst = await uitkomsten([
+      verstrekken.verstrekken(C15, 'M-1', opslag.bijgewerktVan('M-1')),
+      verstrekken.verstrekken(C15, 'M-1', opslag.bijgewerktVan('M-1')),
+    ]);
 
     expect(uitkomst.sort()).toEqual(['AlVerstrekt', 'gelukt']);
     expect(opslag.versies.get('V-1')?.map((v) => v.versie)).toEqual([1]);
@@ -87,8 +90,8 @@ describe('gelijktijdig op één melding (ADR-0033)', () => {
     const nieuw = invoer('Synthetisch: P-1 woont samen.');
 
     const uitkomst = await uitkomsten([
-      verwerken.verwerken(C15, 'M-1', 'CV-1', nieuw),
-      verwerken.verwerken(C15, 'M-1', 'CV-1', nieuw),
+      verwerken.verwerken(C15, 'M-1', 'CV-1', nieuw, opslag.bijgewerktVan('M-1')),
+      verwerken.verwerken(C15, 'M-1', 'CV-1', nieuw, opslag.bijgewerktVan('M-1')),
     ]);
 
     expect(uitkomst.sort()).toEqual(['AlAfgehandeld', 'gelukt']);
@@ -103,7 +106,7 @@ describe('gelijktijdig op één melding (ADR-0033)', () => {
     const nietOvernemen = new CorrectieNietOvernemen(opslag, () => NU);
 
     const uitkomst = await uitkomsten([
-      verwerken.verwerken(C15, 'M-1', 'CV-1', invoer('Synthetisch: P-1 woont samen.')),
+      verwerken.verwerken(C15, 'M-1', 'CV-1', invoer('Synthetisch: P-1 woont samen.'), opslag.bijgewerktVan('M-1')),
       nietOvernemen.nietOvernemen(C15, 'M-1', 'CV-1', { uitleg: 'Synthetisch: klopt al.' }),
     ]);
 
@@ -114,19 +117,31 @@ describe('gelijktijdig op één melding (ADR-0033)', () => {
     expect(new AlAfgehandeld().name).toBe('AlAfgehandeld');
   });
 
-  it('twee verschillende correctieverzoeken tegelijk verwerken: versie 2 en versie 3', async () => {
+  it('twee verschillende correctieverzoeken tegelijk, met hetzelfde concept gezien: de tweede 409 (B5); daarna versie 3', async () => {
     const opslag = opzet();
     metVerzoeken(opslag, 'CV-1', 'CV-2');
     const verwerken = new CorrectieVerwerken(opslag, () => NU);
+    const gezien = opslag.bijgewerktVan('M-1');
 
-    const uitkomst = await Promise.all([
-      verwerken.verwerken(C15, 'M-1', 'CV-1', invoer('Synthetisch: P-1 woont samen.')),
-      verwerken.verwerken(C15, 'M-1', 'CV-2', invoer('Synthetisch: P-1 woont samen met een kat.')),
+    const uitkomst = await uitkomsten([
+      verwerken.verwerken(C15, 'M-1', 'CV-1', invoer('Synthetisch: P-1 woont samen.'), gezien),
+      verwerken.verwerken(C15, 'M-1', 'CV-2', invoer('Synthetisch: P-1 woont samen met een kat.'), gezien),
     ]);
 
-    expect(uitkomst.map((u) => u.versie)).toEqual([2, 3]);
-    expect(opslag.versies.get('V-1')?.map((v) => v.versie)).toEqual([1, 2, 3]);
-    expect(handelingen(opslag)).toEqual(['corrigeren', 'corrigeren']);
+    expect(uitkomst).toEqual(['gelukt', 'ConceptVeranderd']);
+    expect(opslag.versies.get('V-1')?.map((v) => v.versie)).toEqual([1, 2]);
+    expect(opslag.correctieverzoeken[1]?.afhandeling).toBeNull();
+    expect(handelingen(opslag)).toEqual(['corrigeren', 'corrigeren geweigerd']);
+
+    // Met het concept zoals het nu is (opnieuw opgehaald), wordt het tweede verzoek versie 3.
+    const derde = await verwerken.verwerken(
+      C15,
+      'M-1',
+      'CV-2',
+      invoer('Synthetisch: P-1 woont samen met een kat.'),
+      opslag.bijgewerktVan('M-1'),
+    );
+    expect(derde.versie).toBe(3);
   });
 });
 

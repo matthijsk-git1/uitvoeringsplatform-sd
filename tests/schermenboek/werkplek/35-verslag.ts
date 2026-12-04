@@ -1,4 +1,5 @@
 import type { Page } from 'playwright';
+import { conceptVeranderd } from '../../../apps/werkplek/src/voorbeelden/concept-veranderd.ts';
 import { gedeeld } from '../../../apps/werkplek/src/voorbeelden/delen.ts';
 import { consulent } from '../../../apps/werkplek/src/voorbeelden/ik.ts';
 import { nietOvergenomen } from '../../../apps/werkplek/src/voorbeelden/niet-overgenomen.ts';
@@ -181,6 +182,28 @@ export const scherm: Scherm = {
       klaar: (pagina) => pagina.getByRole('status').getByText(/^Het verslag was al gedeeld/),
     },
     {
+      naam: 'delen-concept-veranderd',
+      beschrijving: 'Niet gedeeld: intussen opgeslagen in een ander tabblad (409, B5); opnieuw opgehaald',
+      adres,
+      bff: {
+        [`GET ${PAD}`]: (eerder) =>
+          ok(
+            eerder.includes(delen)
+              ? {
+                  ...volledig,
+                  bijgewerkt: '2026-11-16T13:10:00.000Z',
+                  onderwerpen: volledig.onderwerpen.map((o) =>
+                    o.letter === 'a' ? { ...o, inhoud: 'Synthetisch: in een ander tabblad aangepast.' } : o,
+                  ),
+                }
+              : volledig,
+          ),
+        [delen]: { status: 409, lichaam: conceptVeranderd },
+      },
+      handeling: deel,
+      klaar: (pagina) => pagina.getByRole('alert').getByText(/het is intussen opgeslagen/),
+    },
+    {
       naam: 'gedeeld',
       beschrijving: 'Al gedeeld met de inwoner: te lezen, op slot',
       adres,
@@ -224,6 +247,20 @@ export const scherm: Scherm = {
         await pagina.getByRole('button', { name: 'Ja, verwerken' }).click();
       },
       klaar: (pagina) => pagina.getByRole('alert').getByText(/niet veranderd sinds de laatste versie/),
+    },
+    {
+      naam: 'niet-verwerkt-concept-veranderd',
+      beschrijving: 'Niet verwerkt: intussen opgeslagen in een ander tabblad (409, B5); de invoer blijft staan',
+      adres,
+      bff: {
+        [`GET ${PAD}`]: ok(metOpenCorrectie),
+        [verwerken]: { status: 409, lichaam: conceptVeranderd },
+      },
+      async handeling(pagina) {
+        await pasAanEnVerwerk(pagina);
+        await pagina.getByRole('button', { name: 'Ja, verwerken' }).click();
+      },
+      klaar: (pagina) => pagina.getByRole('alert').getByText(/het verslag is intussen opgeslagen/),
     },
     {
       naam: 'niet-verwerkt-ongeldig-onderwerp',

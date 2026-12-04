@@ -215,10 +215,11 @@ TypeScript strict; geen `any` zonder reden in een commentaar.
   `?peildatum=JJJJ-MM-DD`, ADR-0015); `POST /meldingen/:id/oppakken` (consulent, R-004; 409
   als de melding niet meer kan worden opgepakt); `GET` en `PUT /meldingen/:id/verslag` (het concept van
   het verslag, consulent met toewijzing, R-012, ADR-0028) en `POST /meldingen/:id/verslag/verstrekken`
-  (R-014; 422 zonder volledig verslag of zonder instemming van de cliënt met het portaal, 409 als het al
-  verstrekt is); `POST /meldingen/:id/verslag/correcties/:correctie/verwerken` (met de onderwerpen: een
-  nieuwe versie) en `.../niet-overnemen` (met uitleg) (R-017; 422 bij een invoerfout of zonder wijziging,
-  409 als het verzoek al is afgehandeld); `POST /meldingen/:id/documenten` (soort, herkomst, onderwerp en
+  (R-014; met `bijgewerkt` van het concept zoals opgehaald; 422 zonder volledig verslag of zonder instemming van
+  de cliënt met het portaal, 409 als het al verstrekt is, of met de reden `concept veranderd` als het concept
+  intussen is opgeslagen, B5); `POST /meldingen/:id/verslag/correcties/:correctie/verwerken` (met de onderwerpen en
+  `bijgewerkt`: een nieuwe versie) en `.../niet-overnemen` (met uitleg) (R-017; 422 bij een invoerfout of zonder
+  wijziging, 409 als het verzoek al is afgehandeld of met de reden `concept veranderd`); `POST /meldingen/:id/documenten` (soort, herkomst, onderwerp en
   de inhoud als base64; PDF, JPEG of PNG tot 5 MB; met het persoonlijk plan de routes met een body tot 7 MB, één per app, R-018, ADR-0030; het concept
   van het verslag en verwerken tot 1 MB, `VERSLAG_JSON_LIMIET` in API en BFF; elke andere route de standaard),
   `GET /meldingen/:id/documenten` (audit per document), `GET /meldingen/:id/documenten/:doc` (de inhoud als

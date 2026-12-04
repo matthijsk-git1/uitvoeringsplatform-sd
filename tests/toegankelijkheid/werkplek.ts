@@ -32,6 +32,23 @@ let overtredingen = 0;
 // te vergelijken. Verandert de API het doel van een route, dan faalt deze check in plaats van dat de balk stil fout is.
 let doelbalkVergeleken = 0;
 
+// Per pagina het aantal verzoeken dat nog loopt (zie `paginaVan`).
+const openVerzoeken = new WeakMap<Page, number>();
+
+function telVerzoeken(pagina: Page): void {
+  openVerzoeken.set(pagina, 0);
+  const bij = (stap: number) => () => openVerzoeken.set(pagina, (openVerzoeken.get(pagina) ?? 0) + stap);
+  pagina.on('request', bij(1));
+  pagina.on('requestfinished', bij(-1));
+  pagina.on('requestfailed', bij(-1));
+}
+
+/** Wacht tot er geen verzoek meer loopt, hoogstens vijf seconden; daarna gaat de vergelijking door met wat er staat. */
+async function geenOpenVerzoeken(pagina: Page): Promise<void> {
+  const tot = Date.now() + 5000;
+  while ((openVerzoeken.get(pagina) ?? 0) > 0 && Date.now() < tot) await pagina.waitForTimeout(50);
+}
+
 async function vergelijkDoelbalk(
   pagina: Page,
   naam: string,
@@ -46,8 +63,8 @@ async function vergelijkDoelbalk(
   const code = /Doel: ([^.]+)\./.exec(tekst)?.[1];
   const { naam: medewerker, gemeente } = TESTGEBRUIKERS[wie];
   // Wacht tot de verzoeken van het scherm klaar zijn, zodat hun auditregels er staan en niet in de volgende toestand
-  // vallen.
-  await pagina.waitForLoadState('networkidle');
+  // vallen. Niet `networkidle`: een scherm dat blijft vragen haalt dat nooit.
+  await geenOpenVerzoeken(pagina);
   const regels = await beheer.auditregelsSinds(gemeente, merkteken, medewerker);
   if (regels.length === 0) return;
   doelbalkVergeleken += 1;
@@ -90,6 +107,7 @@ async function paginaVan(wie: Gebruiker, beheer: BeheerTestgegevensViaDeDatabase
       if (testgebruiker.ookConsulent) await beheer.werktOokAlsConsulent(testgebruiker.naam);
       pagina = await logIn(await nieuweContext(), testgebruiker.naam);
     }
+    telVerzoeken(pagina);
     paginas.set(wie, pagina);
   }
   return pagina;

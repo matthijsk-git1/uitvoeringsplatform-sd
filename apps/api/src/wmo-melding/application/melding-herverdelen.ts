@@ -1,6 +1,6 @@
 import type { AuditRegel } from '../../audit/audittrail.js';
 import type { Doel } from '../domain/doel.js';
-import { toetsReden } from '../domain/herverdelen.js';
+import { naarHuidigeConsulent, toetsReden } from '../domain/herverdelen.js';
 import { toetsDoel } from '../domain/rol-doel.js';
 import { isTeamleiderVanTeam } from '../domain/team.js';
 import { auditInNieuweTransactie, metAuditBijBezet } from './melding-bezet.js';
@@ -85,10 +85,9 @@ export class MeldingHerverdelen {
           if (!reden.geldig) return weiger(new OngeldigeInvoer(reden.fout));
           const naar = invoer.naar?.trim() ?? '';
           if (naar === '') return weiger(new OngeldigeInvoer('consulent ontbreekt'));
-          // [P] Herverdelen naar wie de melding al heeft verandert niets; dat is een invoerfout, zoals overdragen
-          // met `van` gelijk aan `naar` (R-010, besluit eigenaar 2026-11-13; T4, W5). De toewijzing is hier
-          // betrouwbaar: gelezen na de lock op het team. Een melding zonder toewijzing valt hier niet onder.
-          if (melding.toegewezenAan === naar) {
+          // R-010 (domein): naar wie de melding al heeft is een invoerfout. De toewijzing is hier betrouwbaar:
+          // gelezen na de lock op het team.
+          if (naarHuidigeConsulent(melding.toegewezenAan, naar)) {
             return weiger(new OngeldigeInvoer('nieuwe consulent is dezelfde als de huidige'));
           }
           // T3: alleen een consulent in het team waar de melding ligt. Een afwezige mag (ADR-0027).

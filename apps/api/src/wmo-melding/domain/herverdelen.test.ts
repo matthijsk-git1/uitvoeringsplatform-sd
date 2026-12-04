@@ -1,5 +1,11 @@
 import { describe, expect, it } from 'vitest';
-import { HERVERDEELREDENEN, teOverdragen, toetsReden } from './herverdelen.js';
+import {
+  HERVERDEELREDENEN,
+  teOverdragen,
+  naarHuidigeConsulent,
+  overdrachtAanZelfde,
+  toetsReden,
+} from './herverdelen.js';
 
 describe('R-010 reden bij herverdelen en overdragen (C-R05)', () => {
   it('kent een vaste lijst', () => {
@@ -41,5 +47,26 @@ describe('R-010 overdragen bij afwezigheid (C-R06)', () => {
         { id: 'M-3', status: 'afgerond' },
       ]),
     ).toEqual(['M-1', 'M-2']);
+  });
+});
+
+describe('R-010 invoerfout: naar wie het werk al heeft (besluit eigenaar 2026-11-13)', () => {
+  it('herverdelen naar de huidige consulent is een invoerfout', () => {
+    expect(naarHuidigeConsulent('C-15', 'C-15')).toBe(true);
+  });
+
+  it('herverdelen naar een andere consulent, of van een melding zonder toewijzing, is geen invoerfout', () => {
+    expect(naarHuidigeConsulent('C-15', 'C-20')).toBe(false);
+    expect(naarHuidigeConsulent(null, 'C-20')).toBe(false);
+  });
+
+  it('spaties tellen niet mee', () => {
+    expect(naarHuidigeConsulent('C-15', ' C-15 ')).toBe(true);
+    expect(overdrachtAanZelfde(' C-15', 'C-15 ')).toBe(true);
+  });
+
+  it('overdragen met van gelijk aan naar is een invoerfout; aan een ander niet', () => {
+    expect(overdrachtAanZelfde('C-15', 'C-15')).toBe(true);
+    expect(overdrachtAanZelfde('C-15', 'C-20')).toBe(false);
   });
 });

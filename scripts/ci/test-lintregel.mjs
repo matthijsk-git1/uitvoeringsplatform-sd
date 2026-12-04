@@ -126,6 +126,7 @@ const gevallen = [
   ['console in een migratie wordt geweigerd', MIGRATIE, "console.log('gemeente_x: migratie');\n", true],
   ['console.error in een adapter wordt geweigerd', ADAPTER, "console.error('fout');\n", true],
   ['console in een test mag', 'apps/api/src/log/lintcheck.test.ts', "console.log('test');\n", false],
+  ['console in de BFF wordt geweigerd', 'apps/bff/src/auth/lintcheck.ts', "console.error('fout');\n", true],
   // Het blok voor personen mag de regels van de domeinlaag niet vervangen.
   [
     'Date.now() in domain van personen wordt nog steeds geweigerd',

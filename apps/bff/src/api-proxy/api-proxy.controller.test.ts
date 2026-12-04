@@ -3,13 +3,14 @@ import { createServer, type IncomingHttpHeaders, request, type Server } from 'no
 import type { AddressInfo } from 'node:net';
 import type { INestApplication } from '@nestjs/common';
 import { Test } from '@nestjs/testing';
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { pasInstellingenToe } from '../app-instellingen.js';
 import { leesConfiguratie } from '../configuratie.js';
 import { GROTE_JSON_LIMIET } from '../grote-json.js';
 import { AppModule } from '../app.module.js';
 import type { App } from '../app-soort.js';
 import type { Api, Identiteitsaanbieder, Inlog, Tokens } from '../auth/poorten.js';
+import { GROTE_TIMEOUT_MS, TIMEOUT_MS, timeoutVoor } from './api-proxy.controller.js';
 
 const MINUUT = 60_000;
 
@@ -619,5 +620,48 @@ describe('per app alleen de eigen routes (ADR-0026)', () => {
     expect(werkplekSessie).toMatch(/^werkplek_sessie=/);
     expect((await vraag('/api/portaal/meldingen', { headers: { cookie: werkplekSessie } })).status).toBe(401);
     expect(ontvangen).toEqual([]);
+  });
+});
+
+// Besluit B3 (#265; ADR-0030, aanvulling 2026-12-04): op de twee routes met de grote body wacht de BFF 45 seconden op
+// de API, elders 10. Onder de 60 seconden van nginx.
+describe('de time-out naar de API (B3)', () => {
+  it.each([
+    ['werkplek', 'POST', '/meldingen/M-1/documenten', GROTE_TIMEOUT_MS],
+    ['werkplek', 'POST', '/meldingen/M-1/documenten/', GROTE_TIMEOUT_MS],
+    ['portaal', 'POST', '/portaal/meldingen/M-1/persoonlijk-plan', GROTE_TIMEOUT_MS],
+    ['werkplek', 'GET', '/meldingen/M-1/documenten', TIMEOUT_MS],
+    ['werkplek', 'POST', '/meldingen/M-1/documenten/DOC-1/vrijgeven', TIMEOUT_MS],
+    ['werkplek', 'POST', '/meldingen/M-1/oppakken', TIMEOUT_MS],
+    ['werkplek', 'PUT', '/meldingen/M-1/verslag', TIMEOUT_MS],
+    ['portaal', 'POST', '/meldingen/M-1/documenten', TIMEOUT_MS],
+    ['werkplek', 'POST', '/portaal/meldingen/M-1/persoonlijk-plan', TIMEOUT_MS],
+  ] as const)('%s %s %s: %i ms', (soort, methode, pad, verwacht) => {
+    expect(timeoutVoor(soort, methode, pad)).toBe(verwacht);
+  });
+
+  it('45 seconden, onder de 60 van nginx; elders 10', () => {
+    expect([TIMEOUT_MS, GROTE_TIMEOUT_MS]).toEqual([10_000, 45_000]);
+  });
+
+  it.each([
+    ['werkplek', '/api/meldingen/M-1/documenten', GROTE_TIMEOUT_MS],
+    ['werkplek', '/api/meldingen/M-1/oppakken', TIMEOUT_MS],
+    ['portaal', '/api/portaal/meldingen/M-1/persoonlijk-plan', GROTE_TIMEOUT_MS],
+  ] as const)('%s: POST %s wacht %i ms op de API', async (soort, pad, verwacht) => {
+    const { vraag, sessie } = await opzet(() => ({ status: 201, lichaam: {} }), soort);
+    const timeout = vi.spyOn(AbortSignal, 'timeout');
+    try {
+      const antwoord = await vraag(`${pad}?x=1`, {
+        method: 'POST',
+        headers: { cookie: sessie, 'x-werkplek': '1', 'content-type': 'application/json' },
+        body: JSON.stringify({ inhoud: 'A' }),
+      });
+
+      expect(antwoord.status).toBe(201);
+      expect(timeout.mock.calls).toEqual([[verwacht]]);
+    } finally {
+      timeout.mockRestore();
+    }
   });
 });

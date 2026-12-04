@@ -56,21 +56,32 @@ describe('de aanroep', () => {
     expect(JSON.parse(String(verzoeken[0]?.init?.body))).toEqual({});
   });
 
-  it('422: de fout zonder voorvoegsel', async () => {
+  it('422: de reden als vaste waarde (ADR-0028, aanvulling 2026-12-04)', async () => {
     antwoord(() =>
       Response.json(
-        { message: 'Ongeldige invoer: vorige consulent ontbreekt', error: 'Unprocessable Entity', statusCode: 422 },
+        {
+          message: 'Ongeldige invoer: vorige consulent ontbreekt',
+          error: 'Unprocessable Entity',
+          statusCode: 422,
+          reden: 'vorige consulent ontbreekt',
+        },
         { status: 422 },
       ),
     );
 
-    expect(await draagOver('noord', invoer)).toEqual({ soort: 'ongeldig', fout: 'vorige consulent ontbreekt' });
+    expect(await draagOver('noord', invoer)).toEqual({ soort: 'ongeldig', reden: 'vorige consulent ontbreekt' });
   });
 
-  it('422 zonder leesbaar lichaam: een lege fout', async () => {
+  it('422 met alleen een zin: de werkplek leest de zin niet, de reden is leeg', async () => {
+    antwoord(() => Response.json({ message: 'Ongeldige invoer: vorige consulent ontbreekt' }, { status: 422 }));
+
+    expect(await draagOver('noord', invoer)).toEqual({ soort: 'ongeldig', reden: '' });
+  });
+
+  it('422 zonder leesbaar lichaam: een lege reden', async () => {
     antwoord(() => new Response('kapot', { status: 422 }));
 
-    expect(await draagOver('noord', invoer)).toEqual({ soort: 'ongeldig', fout: '' });
+    expect(await draagOver('noord', invoer)).toEqual({ soort: 'ongeldig', reden: '' });
   });
 
   it.each([

@@ -13,10 +13,10 @@ const TEAMS = 'GET /api/mijn-teams';
 const OVERDRAGEN = `POST /api/teams/${drieOvergedragen.team}/overdragen`;
 const ADRES = '/team/overdragen';
 
-/** Een 422 zoals de API hem geeft (`Ongeldige invoer: <fout>`). */
+/** Een 422 zoals de API hem geeft: de zin en de fout als reden (ADR-0028, aanvulling 2026-12-04). */
 const ongeldig = (fout: string): Antwoord => ({
   status: 422,
-  lichaam: { message: `Ongeldige invoer: ${fout}`, error: 'Unprocessable Entity', statusCode: 422 },
+  lichaam: { message: `Ongeldige invoer: ${fout}`, error: 'Unprocessable Entity', statusCode: 422, reden: fout },
 });
 
 const formulier = (pagina: Page) => pagina.getByRole('form', { name: 'Werk overdragen' });

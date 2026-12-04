@@ -198,6 +198,10 @@ in de cloudomgeving; een volledige run hoort daar ook, anders wisselt een scherm
 
 ![Verslag, Twee versies met de reactie, een verzoek verwerkt in versie 2 en een niet overgenomen](werkplek/verslag--na-correcties.png)
 
+#### Wat veranderde in versie 2: het blok open, onderwerp a was en werd, de rest ongewijzigd (#273)
+
+![Verslag, Wat veranderde in versie 2: het blok open, onderwerp a was en werd, de rest ongewijzigd (#273)](werkplek/verslag--na-correcties-verschillen.png)
+
 #### Niet gevonden of niet aan jou toegewezen
 
 ![Verslag, Niet gevonden of niet aan jou toegewezen](werkplek/verslag--niet-gevonden.png)

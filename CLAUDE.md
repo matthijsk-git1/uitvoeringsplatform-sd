@@ -219,7 +219,9 @@ TypeScript strict; geen `any` zonder reden in een commentaar.
   de cliënt met het portaal, 409 als het al verstrekt is, of met de reden `concept veranderd` als het concept
   intussen is opgeslagen, B5); `POST /meldingen/:id/verslag/correcties/:correctie/verwerken` (met de onderwerpen en
   `bijgewerkt`: een nieuwe versie) en `.../niet-overnemen` (met uitleg) (R-017; 422 bij een invoerfout of zonder
-  wijziging, 409 als het verzoek al is afgehandeld of met de reden `concept veranderd`); `POST /meldingen/:id/documenten` (soort, herkomst, onderwerp en
+  wijziging, 409 als het verzoek al is afgehandeld of met de reden `concept veranderd`); `GET /meldingen/:id/verslag/versies/:versie/verschillen`
+  (wat er veranderde ten opzichte van de vorige versie, per onderwerp, met een auditregel per opvraging; versie 1 of
+  een onbekende versie 404, R-017, #273); `POST /meldingen/:id/documenten` (soort, herkomst, onderwerp en
   de inhoud als base64; PDF, JPEG of PNG tot 5 MB; met het persoonlijk plan de routes met een body tot 7 MB, één per app, R-018, ADR-0030; het concept
   van het verslag en verwerken tot 1 MB, `VERSLAG_JSON_LIMIET` in API en BFF; elke andere route de standaard),
   `GET /meldingen/:id/documenten` (audit per document), `GET /meldingen/:id/documenten/:doc` (de inhoud als

@@ -81,6 +81,57 @@ export async function haalVerslag(id: string): Promise<Verslag | undefined> {
   return json(antwoord, verslagSchema);
 }
 
+// Wat er veranderde tussen een versie en de versie ervoor (R-017; #273, B10). De API vergelijkt; het scherm toont.
+
+const onderwerpinhoudSchema = z.object({
+  inhoud: z.string().nullable(),
+  nietVanToepassingReden: z.string().nullable(),
+  herkomst: z.string().nullable(),
+});
+
+/** Het antwoord van `GET /api/meldingen/:id/verslag/versies/:versie/verschillen` (`VerschillenTussenVersies`). */
+export const verschillenSchema = z.object({
+  verslag: z.string(),
+  versie: z.number().int(),
+  vorigeVersie: z.number().int(),
+  onderwerpen: z.array(
+    z.discriminatedUnion('stand', [
+      z.object({ letter: letterSchema, stand: z.literal('ongewijzigd') }),
+      z.object({
+        letter: letterSchema,
+        stand: z.literal('gewijzigd'),
+        vorige: onderwerpinhoudSchema,
+        nieuwe: onderwerpinhoudSchema,
+      }),
+    ]),
+  ),
+});
+
+export type Verschillen = z.infer<typeof verschillenSchema>;
+export type Onderwerpinhoud = z.infer<typeof onderwerpinhoudSchema>;
+
+export type VerschillenOphalen =
+  | { uitkomst: 'gevonden'; verschillen: Verschillen }
+  /** 404: niet (meer) aan jou toegewezen, of de versie is er niet. */
+  | { uitkomst: 'niet gevonden' }
+  | { uitkomst: 'sessie verlopen' }
+  | { uitkomst: 'fout' };
+
+/**
+ * Haalt op wat er veranderde in deze versie ten opzichte van de vorige. Elke aanroep is één auditregel `raadplegen`
+ * op het verslag (de inhoud van een vervangen versie lezen). Geeft de uitkomst, nooit een uitzondering.
+ */
+export async function haalVerschillen(id: string, versie: number): Promise<VerschillenOphalen> {
+  try {
+    const antwoord = await fetch(`/api/meldingen/${encodeURIComponent(id)}/verslag/versies/${versie}/verschillen`);
+    if (antwoord.status === 404) return { uitkomst: 'niet gevonden' };
+    if (antwoord.status === 401) return { uitkomst: 'sessie verlopen' };
+    return { uitkomst: 'gevonden', verschillen: await json(antwoord, verschillenSchema) };
+  } catch {
+    return { uitkomst: 'fout' };
+  }
+}
+
 export type Opslaan =
   | { uitkomst: 'opgeslagen'; verslag: Verslag }
   | { uitkomst: 'niet gevonden' }

@@ -1,4 +1,4 @@
-import { LETTERS, type Onderwerp } from './verslag.js';
+import { type Letter, LETTERS, type Onderwerp } from './verslag.js';
 
 // R-017 Correctie van het verslag (docs/context/wmo-melding/regels.md; besluiten-briefing-d.md punt 11, 12,
 // 16 en 20; ADR-0029). De cliënt mag om correctie vragen (B-001 art. 5.3.2 [F]); een verslag dat niet
@@ -38,20 +38,47 @@ export function toetsCorrectietekst(
   return { geldig: true, tekst: t };
 }
 
-/** Verandert er iets aan de zeven onderwerpen: inhoud, reden of herkomst? */
-export function verschiltVan(
-  nieuw: readonly Onderwerp[],
-  vorige: readonly Pick<Onderwerp, 'letter' | 'inhoud' | 'nietVanToepassingReden' | 'herkomst'>[],
-): boolean {
-  const per = new Map(vorige.map((o) => [o.letter, o]));
-  const nieuwPer = new Map(nieuw.map((o) => [o.letter, o]));
-  return LETTERS.some((letter) => {
-    const a = nieuwPer.get(letter);
-    const b = per.get(letter);
-    return (
-      (a?.inhoud ?? null) !== (b?.inhoud ?? null) ||
-      (a?.nietVanToepassingReden ?? null) !== (b?.nietVanToepassingReden ?? null) ||
-      (a?.herkomst ?? null) !== (b?.herkomst ?? null)
-    );
+/** Wat er in een onderwerp staat: inhoud, reden van niet van toepassing en herkomst. */
+export type Onderwerpinhoud = Pick<Onderwerp, 'inhoud' | 'nietVanToepassingReden' | 'herkomst'>;
+
+/** Per onderwerp of het veranderde; bij een verandering wat er stond en wat er kwam. */
+export type Onderwerpverschil =
+  | { readonly letter: Letter; readonly stand: 'ongewijzigd' }
+  | {
+      readonly letter: Letter;
+      readonly stand: 'gewijzigd';
+      readonly vorige: Onderwerpinhoud;
+      readonly nieuwe: Onderwerpinhoud;
+    };
+
+type MetLetter = Onderwerpinhoud & Pick<Onderwerp, 'letter'>;
+
+const inhoudVan = (o: MetLetter | undefined): Onderwerpinhoud => ({
+  inhoud: o?.inhoud ?? null,
+  nietVanToepassingReden: o?.nietVanToepassingReden ?? null,
+  herkomst: o?.herkomst ?? null,
+});
+
+/**
+ * R-017 [P] (#273, B10): per onderwerp a tot en met g of het tussen twee versies veranderde, in inhoud, reden of
+ * herkomst. Een onderwerp dat ontbreekt, is leeg. Hele onderwerpen, geen verschil per woord.
+ */
+export function verschillenPerOnderwerp(
+  vorige: readonly MetLetter[],
+  nieuwe: readonly MetLetter[],
+): readonly Onderwerpverschil[] {
+  const vorigePer = new Map(vorige.map((o) => [o.letter, o]));
+  const nieuwePer = new Map(nieuwe.map((o) => [o.letter, o]));
+  return LETTERS.map((letter): Onderwerpverschil => {
+    const a = inhoudVan(vorigePer.get(letter));
+    const b = inhoudVan(nieuwePer.get(letter));
+    const gelijk =
+      a.inhoud === b.inhoud && a.nietVanToepassingReden === b.nietVanToepassingReden && a.herkomst === b.herkomst;
+    return gelijk ? { letter, stand: 'ongewijzigd' } : { letter, stand: 'gewijzigd', vorige: a, nieuwe: b };
   });
+}
+
+/** Verandert er iets aan de zeven onderwerpen: inhoud, reden of herkomst? */
+export function verschiltVan(nieuw: readonly Onderwerp[], vorige: readonly MetLetter[]): boolean {
+  return verschillenPerOnderwerp(vorige, nieuw).some((v) => v.stand === 'gewijzigd');
 }

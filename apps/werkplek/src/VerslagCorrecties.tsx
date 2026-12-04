@@ -11,6 +11,7 @@ import { type ReactNode, useEffect, useId, useRef } from 'react';
 import { correctieverzoekAnker } from './anker';
 import type { NietOvergenomen, Verslag, Verwerkt } from './bff/verslag';
 import { tijdstip } from './opmaak';
+import { Verschilblokken } from './VerslagVerschillen';
 import './verslag.css';
 
 // Het verslag na het delen (W4; plan-werkplek-zaak-en-verslag.md, stap 4): de versies met de laatste reactie van de
@@ -108,7 +109,7 @@ function reactie(r: Reactie | null): string {
 }
 
 /** Het blok "Met de inwoner" (lo-fi W4): de versies, nieuwste eerst, met de laatste reactie op elke versie. */
-export function MetDeInwoner({ verslag }: { verslag: Verslag }) {
+export function MetDeInwoner({ melding, verslag }: { melding: string; verslag: Verslag }) {
   return (
     <Kaart titel="Met de inwoner">
       <Tabel
@@ -125,6 +126,8 @@ export function MetDeInwoner({ verslag }: { verslag: Verslag }) {
           ],
         }))}
       />
+      {/* #273: per versie vanaf 2 wat er veranderde, op te vragen bij de API. */}
+      <Verschilblokken melding={melding} verslag={verslag} />
     </Kaart>
   );
 }

@@ -296,6 +296,70 @@ describe('verwerken (R-017, GC-059)', () => {
   });
 });
 
+describe('de verschillen tussen versies (R-017, #273)', () => {
+  const verschillen = (versie: string) => `/meldingen/${melding}/verslag/versies/${versie}/verschillen`;
+  /** De auditregels van deze actor op de melding en het verslag ervan, met handeling en doel. */
+  const auditVan = async (gemeente: GemeenteId, actor: string) =>
+    databases
+      .voor(gemeente)
+      .selectFrom('audit')
+      .select(['handeling', 'objecttype', 'doel'])
+      .where('actor', '=', actor)
+      .where('object_id', 'in', [
+        melding,
+        ...(
+          await databases.voor(vlietdorp).selectFrom('verslag').select('id').where('melding', '=', melding).execute()
+        ).map((v) => v.id),
+      ])
+      .orderBy('id')
+      .execute();
+
+  it('fatima: versie 2 tegen versie 1, alleen onderwerp a veranderd; één auditregel raadplegen met doel onderzoek', async () => {
+    const voor = (await auditVan(vlietdorp, sub('fatima'))).length;
+
+    const antwoord = await vraag('GET', verschillen('2'), 'fatima');
+
+    expect(antwoord.status).toBe(200);
+    const lichaam = (await antwoord.json()) as {
+      versie: number;
+      vorigeVersie: number;
+      onderwerpen: { letter: string; stand: string; vorige?: { inhoud: string }; nieuwe?: { inhoud: string } }[];
+    };
+    expect([lichaam.versie, lichaam.vorigeVersie]).toEqual([2, 1]);
+    expect(lichaam.onderwerpen.filter((o) => o.stand === 'gewijzigd').map((o) => o.letter)).toEqual(['a']);
+    expect(lichaam.onderwerpen[0]).toMatchObject({
+      vorige: { inhoud: 'woont alleen' },
+      nieuwe: { inhoud: 'woont samen' },
+    });
+    expect((await auditVan(vlietdorp, sub('fatima'))).slice(voor)).toEqual([
+      { handeling: 'raadplegen', objecttype: 'verslag', doel: 'onderzoek' },
+    ]);
+  });
+
+  it('zonder token 401; een inwoner 403; zonder toewijzing 404; een andere gemeente 404; versie 1 404; geen getal 400', async () => {
+    const daanVoor = (await auditVan(vlietdorp, sub('daan'))).length;
+    const irisVoor = (await auditVan(heuvelstad, sub('iris'))).length;
+
+    expect((await vraag('GET', verschillen('2'))).status).toBe(401);
+    expect((await vraag('GET', verschillen('2'), 'kees')).status).toBe(403);
+    const zonderToewijzing = await vraag('GET', verschillen('2'), 'daan');
+    expect(zonderToewijzing.status).toBe(404);
+    expect(await zonderToewijzing.json()).toEqual({ message: 'Not Found', statusCode: 404 });
+    expect((await vraag('GET', verschillen('2'), 'iris')).status).toBe(404);
+    expect((await vraag('GET', verschillen('1'), 'fatima')).status).toBe(404);
+    expect((await vraag('GET', verschillen('twee'), 'fatima')).status).toBe(400);
+
+    expect((await auditVan(vlietdorp, sub('daan'))).slice(daanVoor)).toEqual([
+      { handeling: 'raadplegen geweigerd', objecttype: 'melding', doel: 'onderzoek' },
+    ]);
+    // Iris is van Heuvelstad: de weigering staat in Heuvelstad, niets van haar in Vlietdorp.
+    expect((await auditVan(heuvelstad, sub('iris'))).slice(irisVoor)).toEqual([
+      { handeling: 'raadplegen geweigerd', objecttype: 'melding', doel: 'onderzoek' },
+    ]);
+    expect(await auditVan(vlietdorp, sub('iris'))).toEqual([]);
+  });
+});
+
 describe('niet overnemen en inzien (R-017, GC-060, GC-061)', () => {
   it('Kees vraagt opnieuw; zonder uitleg 422; met uitleg 200; Kees ziet de uitleg, met een auditregel', async () => {
     const gevraagd = await vraag('POST', correcties(), 'kees', {

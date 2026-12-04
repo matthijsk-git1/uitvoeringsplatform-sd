@@ -5,6 +5,7 @@ import type { OnderwerpInvoer } from './bff/verslag';
 import { gebruikNepBff, ok, type Route } from './test/nep-bff';
 import { conceptVeranderd } from './voorbeelden/concept-veranderd';
 import { nietOvergenomen } from './voorbeelden/niet-overgenomen';
+import { versie2 } from './voorbeelden/verschillen';
 import {
   geenInstemming,
   geenWijziging,
@@ -56,6 +57,112 @@ function eerstDanDaarna(eerst: unknown, daarna: unknown) {
 beforeEach(() => {
   bff.ingelogd();
   bff.routes[`GET ${PAD}`] = ok(metOpenCorrectie);
+});
+
+describe('wat veranderde in een versie (R-017, #273)', () => {
+  const VERSCHILLEN = `GET ${PAD}/versies/2/verschillen`;
+  const blok = () => screen.getByText(/^Wat veranderde in versie 2/).closest('details') as HTMLDetailsElement;
+  /** Opent of sluit het uitklapblok, zoals een klik op de samenvatting; de browser stuurt dan zelf `toggle`. */
+  const wissel = (open: boolean) => {
+    blok().open = open;
+  };
+  const verschilGets = () => bff.verzoeken.filter((v) => v.methode === 'GET' && v.pad.endsWith('/verschillen'));
+
+  beforeEach(() => {
+    bff.routes[`GET ${PAD}`] = ok(naCorrecties);
+  });
+
+  it('een blok per versie vanaf 2, dicht, met het correctieverzoek; nog niets opgehaald', async () => {
+    await open();
+
+    expect(screen.getAllByText(/^Wat veranderde in versie/).map((s) => s.textContent)).toEqual([
+      'Wat veranderde in versie 2 (correctieverzoek van 13 november 2026 om 09:40)',
+    ]);
+    expect(blok().open).toBe(false);
+    expect(verschilGets()).toEqual([]);
+  });
+
+  it('openen: één verzoek; het veranderde onderwerp met was en werd, de rest op één regel', async () => {
+    bff.routes[VERSCHILLEN] = ok(versie2);
+    await open();
+
+    wissel(true);
+
+    const kop = await screen.findByRole('heading', { name: 'Onderwerp a: veranderd' });
+    const onderwerp = kop.parentElement as HTMLElement;
+    expect(
+      within(onderwerp)
+        .getAllByRole('term')
+        .map((t) => t.textContent),
+    ).toEqual(['Was (versie 1)', 'Werd (versie 2)']);
+    expect(
+      within(onderwerp)
+        .getAllByRole('definition')
+        .map((d) => d.textContent),
+    ).toEqual([
+      'Synthetisch: de inwoner wil weer zelf boodschappen doen.Herkomst: gesprek',
+      'Synthetisch: de inwoner wil weer zelf boodschappen doen, ook op de markt.Herkomst: gesprek',
+    ]);
+    expect(screen.getByText('Onderwerp b, c, d, e, f en g: ongewijzigd.')).toBeDefined();
+    expect(verschilGets()).toHaveLength(1);
+  });
+
+  it('elke keer openen haalt opnieuw op (één auditregel per keer); sluiten haalt niets op', async () => {
+    bff.routes[VERSCHILLEN] = ok(versie2);
+    await open();
+
+    wissel(true);
+    await screen.findByRole('heading', { name: 'Onderwerp a: veranderd' });
+    wissel(false);
+    await waitFor(() => expect(screen.queryByRole('heading', { name: 'Onderwerp a: veranderd' })).toBeNull());
+    wissel(true);
+    await screen.findByRole('heading', { name: 'Onderwerp a: veranderd' });
+
+    expect(verschilGets()).toHaveLength(2);
+  });
+
+  it('niet van toepassing en leeg: in woorden', async () => {
+    bff.routes[VERSCHILLEN] = ok({
+      ...versie2,
+      onderwerpen: [
+        {
+          letter: 'a',
+          stand: 'gewijzigd',
+          vorige: { inhoud: null, nietVanToepassingReden: null, herkomst: null },
+          nieuwe: { inhoud: null, nietVanToepassingReden: 'Synthetisch: geen mantelzorger.', herkomst: null },
+        },
+      ],
+    });
+    await open();
+
+    wissel(true);
+
+    const kop = await screen.findByRole('heading', { name: 'Onderwerp a: veranderd' });
+    expect(
+      within(kop.parentElement as HTMLElement)
+        .getAllByRole('definition')
+        .map((d) => d.textContent),
+    ).toEqual(['(leeg)', 'Niet van toepassing: Synthetisch: geen mantelzorger.']);
+  });
+
+  it.each([
+    [404, 'De verschillen zijn niet gevonden: deze melding is niet (meer) aan jou toegewezen.'],
+    [500, 'De verschillen konden niet worden opgehaald. Sluit dit blok en open het opnieuw.'],
+  ])('%s: een fout in het blok', async (status, tekst) => {
+    bff.routes[VERSCHILLEN] = () => ({ status });
+    await open();
+
+    wissel(true);
+
+    expect((await screen.findByRole('alert')).textContent).toBe(tekst);
+  });
+
+  it('een verslag met één versie: geen blok', async () => {
+    bff.routes[`GET ${PAD}`] = ok(metOpenCorrectie);
+    await open();
+
+    expect(screen.queryByText(/^Wat veranderde in versie/)).toBeNull();
+  });
 });
 
 describe('met de inwoner: de versies en de reactie (R-014, R-015)', () => {

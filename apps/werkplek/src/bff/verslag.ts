@@ -167,6 +167,11 @@ export type Delen =
   | { uitkomst: 'niet gedeeld' }
   /** 409: het verslag is al gedeeld; een nieuwe versie komt alleen met een correctieverzoek (R-017). */
   | { uitkomst: 'al gedeeld' }
+  /**
+   * 409 met de reden `concept veranderd`: het concept is opgeslagen nadat het scherm het ophaalde, in een ander tabblad
+   * of door een collega (besluit B5, #257; ADR-0028, aanvulling 2026-12-04). Er is niets gedeeld.
+   */
+  | { uitkomst: 'concept veranderd' }
   | { uitkomst: 'niet gevonden' }
   /** 503 met Retry-After: de melding is even bezet (ADR-0033, aanvulling 2026-11-14); niets is gedeeld. */
   | { uitkomst: 'bezet'; opnieuwNa: number | null }
@@ -181,23 +186,42 @@ export type Delen =
 const ONZEKER = [502, 504];
 
 /**
- * Deelt het opgeslagen concept met de inwoner: de API verstrekt wat is opgeslagen, niet wat op het scherm staat
- * (R-014). Eén aanroep, één auditregel `verstrekken` of `verstrekken geweigerd`. Geeft de uitkomst, nooit een
- * uitzondering.
+ * Een 409 van delen of verwerken met de reden `concept veranderd` (besluit B5; ADR-0028, aanvulling 2026-12-04): het
+ * concept is opgeslagen nadat het scherm het ophaalde. Andere 409's hebben geen reden. Het scherm leest alleen `reden`.
  */
-export async function deelVerslag(id: string): Promise<Delen> {
+export const conceptVeranderdSchema = z.object({
+  statusCode: z.literal(409),
+  error: z.string(),
+  message: z.string(),
+  reden: z.literal('concept veranderd'),
+});
+
+async function isConceptVeranderd(antwoord: Response): Promise<boolean> {
+  const lichaam: unknown = await antwoord.json().catch(() => undefined);
+  return conceptVeranderdSchema.pick({ reden: true }).safeParse(lichaam).success;
+}
+
+/**
+ * Deelt het opgeslagen concept met de inwoner: de API verstrekt wat is opgeslagen, niet wat op het scherm staat
+ * (R-014), en alleen als dat nog het concept is dat het scherm ophaalde: `bijgewerkt` zoals de API het gaf (besluit
+ * B5). Eén aanroep, één auditregel `verstrekken` of `verstrekken geweigerd`. Geeft de uitkomst, nooit een uitzondering.
+ */
+export async function deelVerslag(id: string, bijgewerkt: string | null): Promise<Delen> {
   let antwoord: Response;
   try {
     antwoord = await fetch(`/api/meldingen/${encodeURIComponent(id)}/verslag/verstrekken`, {
       method: 'POST',
-      headers: CSRF,
+      headers: { ...CSRF, 'content-type': 'application/json' },
+      body: JSON.stringify({ bijgewerkt }),
     });
   } catch {
     return { uitkomst: 'onzeker' };
   }
   if (ONZEKER.includes(antwoord.status)) return { uitkomst: 'onzeker' };
   if (antwoord.status === 404) return { uitkomst: 'niet gevonden' };
-  if (antwoord.status === 409) return { uitkomst: 'al gedeeld' };
+  if (antwoord.status === 409) {
+    return (await isConceptVeranderd(antwoord)) ? { uitkomst: 'concept veranderd' } : { uitkomst: 'al gedeeld' };
+  }
   if (antwoord.status === 401) return { uitkomst: 'sessie verlopen' };
   if (antwoord.status === 503) return { uitkomst: 'bezet', opnieuwNa: opnieuwNa(antwoord) };
   if (antwoord.status === 422) {
@@ -271,6 +295,8 @@ export type Verwerken =
   | { uitkomst: 'geen instemming' }
   /** 422 met een reden die het scherm niet kent, of zonder leesbare reden. */
   | { uitkomst: 'niet verwerkt' }
+  /** 409 met de reden `concept veranderd`: het concept is intussen elders opgeslagen; er is niets verwerkt (B5). */
+  | { uitkomst: 'concept veranderd' }
   | NietAfgehandeld;
 
 export type NietOvernemen =
@@ -310,14 +336,17 @@ function nietAfgehandeld(antwoord: Response | undefined): NietAfgehandeld | unde
 
 /**
  * Verwerkt het verzoek: de onderwerpen zoals ze op het scherm staan, worden een nieuwe versie, verstrekt aan de cliënt,
- * en ook het concept (R-017). Een weigering leest het scherm uit het veld `reden`, nooit uit de zin (besluit 1).
+ * en ook het concept (R-017), met `bijgewerkt` van het concept zoals het scherm het kende (besluit B5). Een weigering
+ * leest het scherm uit het veld `reden`, nooit uit de zin (besluit 1).
  */
 export async function verwerkCorrectie(
   id: string,
   correctie: string,
   onderwerpen: readonly OnderwerpInvoer[],
+  bijgewerkt: string | null,
 ): Promise<Verwerken> {
-  const antwoord = await stuur(correctiePad(id, correctie, 'verwerken'), { onderwerpen });
+  const antwoord = await stuur(correctiePad(id, correctie, 'verwerken'), { onderwerpen, bijgewerkt });
+  if (antwoord?.status === 409 && (await isConceptVeranderd(antwoord))) return { uitkomst: 'concept veranderd' };
   const anders = nietAfgehandeld(antwoord);
   if (anders !== undefined) return anders;
   if (antwoord === undefined) return { uitkomst: 'onzeker' };

@@ -2,7 +2,7 @@ import { ConflictException, NotFoundException, UnprocessableEntityException } fr
 import { describe, expect, it } from 'vitest';
 import { parseGemeente } from '../../../gemeente/gemeente.js';
 import { CorrectieNietOvernemen, CorrectieVerwerken } from '../../application/correctie-afhandelen.js';
-import { GeheugenVerslagopslag } from '../../application/geheugen-verslagopslag.testhulp.js';
+import { CONCEPT_BIJGEWERKT, GeheugenVerslagopslag } from '../../application/geheugen-verslagopslag.testhulp.js';
 import { ConceptBijwerken, ConceptInzien } from '../../application/verslag-opstellen.js';
 import { VerslagVerstrekken } from '../../application/verslag-verstrekken.js';
 import { LETTERS, type Onderwerp } from '../../domain/verslag.js';
@@ -22,7 +22,12 @@ const onderwerp = (letter: string, a = 'woont alleen'): Onderwerp => ({
   nietVanToepassingReden: null,
   herkomst: null,
 });
-const body = (a: string) => ({ onderwerpen: LETTERS.map((l) => ({ letter: l, inhoud: onderwerp(l, a).inhoud })) });
+/** Het concept zoals de consulent het zag (besluit B5): dat van `zetConcept`. */
+const GEZIEN = { bijgewerkt: CONCEPT_BIJGEWERKT };
+const body = (a: string) => ({
+  onderwerpen: LETTERS.map((l) => ({ letter: l, inhoud: onderwerp(l, a).inhoud })),
+  ...GEZIEN,
+});
 
 function opzet(letters: readonly string[] = LETTERS) {
   const opslag = new GeheugenVerslagopslag();
@@ -50,7 +55,7 @@ function opzet(letters: readonly string[] = LETTERS) {
 /** M-1 met versie 1 verstrekt en een open correctieverzoek CV-1. */
 async function metCorrectie() {
   const t = opzet();
-  await t.controller.verstrek(C15, 'M-1');
+  await t.controller.verstrek(C15, 'M-1', GEZIEN);
   t.opslag.correctieverzoeken = [
     {
       id: 'CV-1',
@@ -96,7 +101,7 @@ describe('verstrekken: 422 met reden (R-014; ADR-0028, aanvulling 2026-11-14)', 
   it('een leeg onderwerp: reden leeg onderwerp en de lege letters; message zoals voorheen', async () => {
     const { opslag, controller } = opzet(LETTERS.filter((l) => l !== 'd' && l !== 'g'));
 
-    const weigering = await fout(controller.verstrek(C15, 'M-1'));
+    const weigering = await fout(controller.verstrek(C15, 'M-1', GEZIEN));
 
     expect(weigering).toBeInstanceOf(UnprocessableEntityException);
     expect(antwoord(weigering)).toEqual(
@@ -114,7 +119,7 @@ describe('verstrekken: 422 met reden (R-014; ADR-0028, aanvulling 2026-11-14)', 
     const { opslag, controller } = opzet();
     opslag.instemmingen.clear();
 
-    const weigering = await fout(controller.verstrek(C15, 'M-1'));
+    const weigering = await fout(controller.verstrek(C15, 'M-1', GEZIEN));
 
     expect(antwoord(weigering)).toEqual(
       vierTweeTwee('Ongeldige invoer: verstrekken per post is nog niet mogelijk', { reden: 'geen instemming' }),
@@ -126,7 +131,7 @@ describe('verstrekken: 422 met reden (R-014; ADR-0028, aanvulling 2026-11-14)', 
     const { opslag, controller } = opzet();
     opslag.verslagen.clear();
 
-    const weigering = await fout(controller.verstrek(C15, 'M-1'));
+    const weigering = await fout(controller.verstrek(C15, 'M-1', GEZIEN));
 
     expect(antwoord(weigering)).toEqual(
       vierTweeTwee('Ongeldige invoer: er is nog geen verslag', { reden: 'geen verslag' }),
@@ -137,7 +142,7 @@ describe('verstrekken: 422 met reden (R-014; ADR-0028, aanvulling 2026-11-14)', 
   it('zonder toewijzing: een kale 404, ook met een leeg onderwerp; geen reden die iets verraadt', async () => {
     const { opslag, controller } = opzet(['a']);
 
-    const weigering = await fout(controller.verstrek(C20, 'M-1'));
+    const weigering = await fout(controller.verstrek(C20, 'M-1', GEZIEN));
 
     expect(weigering).toBeInstanceOf(NotFoundException);
     expect(antwoord(weigering)).toEqual({ message: 'Not Found', statusCode: 404 });
@@ -146,9 +151,9 @@ describe('verstrekken: 422 met reden (R-014; ADR-0028, aanvulling 2026-11-14)', 
 
   it('al verstrekt: 409 zoals voorheen, zonder reden', async () => {
     const { opslag, controller } = opzet();
-    await controller.verstrek(C15, 'M-1');
+    await controller.verstrek(C15, 'M-1', GEZIEN);
 
-    const weigering = await fout(controller.verstrek(C15, 'M-1'));
+    const weigering = await fout(controller.verstrek(C15, 'M-1', GEZIEN));
 
     expect(weigering).toBeInstanceOf(ConflictException);
     expect(antwoord(weigering)).toEqual({ message: 'Het verslag is al verstrekt', error: 'Conflict', statusCode: 409 });
@@ -174,7 +179,7 @@ describe('verwerken: 422 met reden (R-017; ADR-0028, aanvulling 2026-11-14)', ()
     const { opslag, controller } = await metCorrectie();
 
     const weigering = await fout(
-      controller.verwerk(C15, 'M-1', 'CV-1', { onderwerpen: [{ letter: 'a', inhoud: 'woont samen' }] }),
+      controller.verwerk(C15, 'M-1', 'CV-1', { onderwerpen: [{ letter: 'a', inhoud: 'woont samen' }], ...GEZIEN }),
     );
 
     expect(antwoord(weigering)).toEqual(
@@ -190,7 +195,7 @@ describe('verwerken: 422 met reden (R-017; ADR-0028, aanvulling 2026-11-14)', ()
     const { opslag, controller } = await metCorrectie();
 
     const weigering = await fout(
-      controller.verwerk(C15, 'M-1', 'CV-1', { onderwerpen: [{ letter: 'h', inhoud: 'Synthetisch' }] }),
+      controller.verwerk(C15, 'M-1', 'CV-1', { onderwerpen: [{ letter: 'h', inhoud: 'Synthetisch' }], ...GEZIEN }),
     );
 
     expect(antwoord(weigering)).toEqual(
@@ -203,7 +208,10 @@ describe('verwerken: 422 met reden (R-017; ADR-0028, aanvulling 2026-11-14)', ()
     const { opslag, controller } = await metCorrectie();
 
     const weigering = await fout(
-      controller.verwerk(C15, 'M-1', 'CV-1', { onderwerpen: [{ letter: 'd', nietVanToepassing: { reden: '' } }] }),
+      controller.verwerk(C15, 'M-1', 'CV-1', {
+        onderwerpen: [{ letter: 'd', nietVanToepassing: { reden: '' } }],
+        ...GEZIEN,
+      }),
     );
 
     expect(antwoord(weigering)).toEqual(

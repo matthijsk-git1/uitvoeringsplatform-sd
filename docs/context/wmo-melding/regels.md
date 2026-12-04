@@ -446,6 +446,10 @@ zaak volgen`). Wie nog geen persoon is, krijgt een lege lijst zonder auditregel.
   - Een `422` noemt naast de zin in `message` het veld `reden`: `geen verslag`, `leeg onderwerp` of
     `geen instemming`; bij `leeg onderwerp` ook `leeg`, de lege letters. `message` blijft zoals hij was. Een
     `404` en een `409` krijgen geen reden (besluit 1 van Matthijs, 2026-11-14; ADR-0028, aanvulling).
+  - [P] Verstrekken noemt `bijgewerkt`: het tijdstip van het concept zoals de consulent het zag, of null. Is het
+    concept daarna opgeslagen (een ander tabblad, een collega na herverdelen), dan `409` met de reden
+    `concept veranderd` en een auditregel `verstrekken geweigerd`; er is niets verstrekt. Al verstrekt gaat voor.
+    Productkeuze, geen wettelijke eis (besluit B5 van Matthijs, 2026-12-03, #257; ADR-0028, aanvulling 2026-12-04).
   - De melding blijft `in behandeling`; er wordt niets ondertekend en er ontstaat geen aanvraag (punt
     2 en 4).
   - In het portaal ziet alleen de cliënt het verslag, alleen de laatste verstrekte versie, met de
@@ -538,6 +542,9 @@ zaak volgen`). Wie nog geen persoon is, krijgt een lege lijst zonder auditregel.
     ADR-0028, aanvulling 2026-12-04), `leeg onderwerp` (met `leeg`, de lege letters), `geen wijziging` of
     `geen instemming`, zoals bij verstrekken (R-014). Niet overnemen en correctie vragen geven een `422` met
     alleen `message` (besluit 1 van Matthijs, 2026-11-14; ADR-0028, aanvulling).
+  - [P] Verwerken noemt `bijgewerkt` zoals verstrekken (R-014): is het concept opgeslagen na wat de consulent
+    zag, dan `409` met de reden `concept veranderd` en een auditregel `corrigeren geweigerd`; er is niets
+    verwerkt. Al afgehandeld gaat voor (besluit B5, #257; ADR-0028, aanvulling 2026-12-04).
 - Open vragen:
   - [Q] Een termijn voor het afhandelen van een verzoek; de wet die is gelezen noemt er geen
     (`twijfels-briefing-d.md`).

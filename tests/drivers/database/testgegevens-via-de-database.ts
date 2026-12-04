@@ -20,6 +20,7 @@ import {
   idUitSpecificatie,
   isVanDitScenario,
   legTeamVast,
+  teamId,
   legVast,
   omgeving,
   uniekId,
@@ -509,14 +510,14 @@ export class BeheerTestgegevensViaDeDatabase extends BeheerTestgegevens {
     legTeamVast(team, gemeente);
     await alsBeheerder(gemeentecode(gemeente))
       .insertInto('team')
-      .values({ id: uniekId(team), naam: team })
+      .values({ id: teamId(team), naam: team })
       .execute();
   }
 
   async wordtLid(medewerker: string, team: string, rol: Teamrol): Promise<void> {
     const gemeente = gemeenteVanTeam(team);
     if (gemeenteVan(medewerker) !== gemeente) throw new Error(`${medewerker} werkt niet voor de gemeente van ${team}`);
-    const lid = { gemeente, team: uniekId(team), medewerker: await medewerkerId(medewerker) };
+    const lid = { gemeente, team: teamId(team), medewerker: await medewerkerId(medewerker) };
     await alsBeheerder(gemeente)
       .insertInto('teamlid')
       .values({ team: lid.team, medewerker: lid.medewerker, rol })
@@ -531,7 +532,7 @@ export class BeheerTestgegevensViaDeDatabase extends BeheerTestgegevens {
   async verlaatTeam(medewerker: string, team: string): Promise<void> {
     await alsBeheerder(gemeenteVanTeam(team))
       .deleteFrom('teamlid')
-      .where('team', '=', uniekId(team))
+      .where('team', '=', teamId(team))
       .where('medewerker', '=', await medewerkerId(medewerker))
       .execute();
   }
@@ -548,7 +549,7 @@ export class BeheerTestgegevensViaDeDatabase extends BeheerTestgegevens {
         id: uniekId(melding),
         meldingsdatum,
         toegewezen_aan: consulent === null ? null : await medewerkerId(consulent),
-        team: uniekId(team),
+        team: teamId(team),
       })
       .execute();
   }

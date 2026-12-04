@@ -29,7 +29,7 @@ import {
   TeamwerkvoorraadBekijken,
 } from '../../application/teamwerkvoorraad-bekijken.js';
 import { AlVerstrekt } from '../../application/verslag-verstrekken.js';
-import { type Werkvoorraad, WerkvoorraadBekijken } from '../../application/werkvoorraad-bekijken.js';
+import { GeenConsulent, type Werkvoorraad, WerkvoorraadBekijken } from '../../application/werkvoorraad-bekijken.js';
 import { type Overgedragen, TeamNietGevonden, WerkOverdragen } from '../../application/werk-overdragen.js';
 import type { WerkvoorraadRegel } from '../../application/werkvoorraad-regel.js';
 import { type Kalenderdatum, kalenderdatum } from '../../domain/kalenderdatum.js';
@@ -129,7 +129,13 @@ export class WerkvoorraadController {
     @HuidigeGebruiker() gebruiker: Gebruiker,
     @Query('peildatum') peildatum: unknown,
   ): Promise<Werkvoorraad> {
-    return this.werkvoorraad.voor(gebruiker, leesPeildatum(peildatum));
+    try {
+      return await this.werkvoorraad.voor(gebruiker, leesPeildatum(peildatum));
+    } catch (fout) {
+      // De guard laat alleen een consulent door; de use case toetst rol en doel nog eens (R-005, B1).
+      if (fout instanceof GeenConsulent) throw new ForbiddenException();
+      throw fout;
+    }
   }
 
   /**

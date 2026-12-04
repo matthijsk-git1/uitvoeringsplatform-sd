@@ -5,6 +5,11 @@
 // einddatum telt Trivy de bevinding zelf weer mee; deze controle vraagt dan om opruimen of om
 // verlengen met akkoord. Draait in pnpm controle en vóór de scan.
 //
+// De einddatum ligt hoogstens 30 dagen na vandaag, en hoogstens 14 dagen voor een uitzondering onder
+// een kop "# Eigen images" (ADR-0022, aanvulling 2026-12-03). De grens telt vanaf vandaag, niet vanaf
+// het akkoord: zo kan een regel niet stil worden verlengd. Een kop is een commentaarregel met twee
+// spaties ervoor, tussen de uitzonderingen; hij geldt tot de volgende kop.
+//
 // Het bestand heeft een vaste vorm, zodat deze controle het zonder YAML-bibliotheek kan lezen:
 // alleen de sleutel vulnerabilities, elke uitzondering begint met "- id:", velden met vier spaties
 // ervoor, vervolgregels (een lange reden, een lijst purls) met zes. De einddatum als jjjj-mm-dd
@@ -19,6 +24,10 @@ const root = process.env.CONTROLE_ROOT
   : new URL('../../', import.meta.url);
 const BESTAND = 'scripts/ci/trivy/uitzonderingen-images.yaml';
 
+const MAX_DAGEN = 30;
+const MAX_DAGEN_EIGEN = 14;
+const KOP_EIGEN = /^ {2}# Eigen images\b/;
+
 const fouten = [];
 const uitzonderingen = [];
 if (!existsSync(new URL(BESTAND, root))) {
@@ -26,9 +35,11 @@ if (!existsSync(new URL(BESTAND, root))) {
 } else {
   let huidige = null;
   let laatsteVeld = null;
+  let eigen = false;
   const regels = readFileSync(new URL(BESTAND, root), 'utf8').split('\n');
   for (const [i, regel] of regels.entries()) {
     const waar = `${BESTAND} r${i + 1}`;
+    if (/^ {2}#/.test(regel)) eigen = KOP_EIGEN.test(regel);
     if (/^\s*(#.*)?$/.test(regel)) continue;
     const sleutel = regel.match(/^([A-Za-z_]+):\s*(.*)$/);
     if (sleutel) {
@@ -47,7 +58,7 @@ if (!existsSync(new URL(BESTAND, root))) {
         huidige = null;
         continue;
       }
-      huidige = { id: item[2].trim(), velden: {} };
+      huidige = { id: item[2].trim(), velden: {}, eigen };
       uitzonderingen.push(huidige);
       laatsteVeld = 'id';
       continue;
@@ -75,7 +86,9 @@ const bestaandeDatum = (tekst) => {
   const datum = new Date(`${tekst}T00:00:00Z`);
   return !Number.isNaN(datum.getTime()) && datum.toISOString().slice(0, 10) === tekst;
 };
-for (const { id, velden } of uitzonderingen) {
+const dagenNaVandaag = (tekst) =>
+  Math.round((Date.parse(`${tekst}T00:00:00Z`) - Date.parse(`${vandaag}T00:00:00Z`)) / 864e5);
+for (const { id, velden, eigen } of uitzonderingen) {
   const naam = id || '(zonder id)';
   if (!id) fouten.push(`${naam}: geen id`);
   // ">-" of "|" alleen is een lege reden.
@@ -91,6 +104,14 @@ for (const { id, velden } of uitzonderingen) {
     fouten.push(`${naam}: einddatum ${einde} is geen datum (jjjj-mm-dd)`);
   } else if (einde <= vandaag) {
     fouten.push(`${naam}: verlopen op ${einde}; weghalen, of verlengen met akkoord van de eigenaar`);
+  } else {
+    const max = eigen ? MAX_DAGEN_EIGEN : MAX_DAGEN;
+    if (dagenNaVandaag(einde) > max) {
+      fouten.push(
+        `${naam}: einddatum ${einde} ligt verder dan ${max} dagen na vandaag${eigen ? ' (eigen image)' : ''}; ` +
+          'hoogstens zo ver, met akkoord van de eigenaar (ADR-0022)',
+      );
+    }
   }
 }
 

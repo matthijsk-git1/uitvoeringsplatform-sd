@@ -24,6 +24,46 @@ const NORMEN = ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa'];
 
 let overtredingen = 0;
 
+// #254, besluit B2 in docs/ontwerp/plan-achterstand-in-sporen.md: de doelbalk is een vaste tekst per scherm
+// (`Doelbalk.tsx`), maar het doel in de audit zet de API. Per toestand merken we de audittrail van de gemeente vóór
+// `zet`, en lezen daarna de nieuwe auditregels van deze gebruiker. Staat er een doelbalk op het scherm, dan moet de
+// laatste auditregel, en elke andere die erbij kwam, een doel hebben dat de balk noemt: de code ("Doel: …") of de
+// zin over de audit (zoals "werk verdelen" op de teamwerkvoorraad). Zonder balk of zonder nieuwe regel valt er niets
+// te vergelijken. Verandert de API het doel van een route, dan faalt deze check in plaats van dat de balk stil fout is.
+let doelbalkVergeleken = 0;
+
+async function vergelijkDoelbalk(
+  pagina: Page,
+  naam: string,
+  beheer: BeheerTestgegevensViaDeDatabase,
+  wie: Gebruiker,
+  merkteken: string | undefined,
+): Promise<void> {
+  if (wie === 'anoniem' || merkteken === undefined) return;
+  const balk = pagina.locator('p', { has: pagina.locator('strong', { hasText: /^Doel: / }) });
+  if ((await balk.count()) === 0) return;
+  const tekst = (await balk.first().innerText()).replace(/\s+/g, ' ');
+  const code = /Doel: ([^.]+)\./.exec(tekst)?.[1];
+  const { naam: medewerker, gemeente } = TESTGEBRUIKERS[wie];
+  // Wacht tot de verzoeken van het scherm klaar zijn, zodat hun auditregels er staan en niet in de volgende toestand
+  // vallen.
+  await pagina.waitForLoadState('networkidle');
+  const regels = await beheer.auditregelsSinds(gemeente, merkteken, medewerker);
+  if (regels.length === 0) return;
+  doelbalkVergeleken += 1;
+  const laatste = regels.at(-1)?.doel;
+  const vreemd = [...new Set(regels.map((r) => r.doel))].filter((doel) => !tekst.includes(doel));
+  if (code !== undefined && laatste !== undefined && vreemd.length === 0) {
+    console.log(`ok: ${naam}: doelbalk "${code}", laatste auditregel "${laatste}"`);
+    return;
+  }
+  overtredingen += 1;
+  console.log(
+    `FOUT: ${naam}: de doelbalk noemt "${code ?? '(geen code)'}", maar de audit schrijft ook ${vreemd.map((d) => `"${d}"`).join(', ')} ` +
+      `(laatste auditregel: "${laatste ?? '-'}"; #254)`,
+  );
+}
+
 async function controleer(pagina: Page, naam: string): Promise<void> {
   const { violations } = await new AxeBuilder({ page: pagina }).withTags(NORMEN).analyze();
   if (violations.length === 0) {
@@ -68,11 +108,19 @@ try {
 
   for (const scherm of schermen) {
     for (const toestand of scherm.toestanden) {
-      const pagina = await paginaVan(toestand.wie ?? scherm.wie, beheer);
+      const wie = toestand.wie ?? scherm.wie;
+      const pagina = await paginaVan(wie, beheer);
+      const merkteken = wie === 'anoniem' ? undefined : await beheer.merkAudittrail(TESTGEBRUIKERS[wie].gemeente);
       await toestand.zet(pagina);
       await controleer(pagina, toestand.naam);
+      await vergelijkDoelbalk(pagina, toestand.naam, beheer, wie, merkteken);
     }
   }
+  // Zonder één vergelijking toetst de check niets meer (bijvoorbeeld als de doelbalk een andere vorm krijgt).
+  if (doelbalkVergeleken === 0) {
+    overtredingen += 1;
+    console.log('FOUT: geen enkele doelbalk vergeleken met de audittrail (#254)');
+  } else console.log(`ok: ${doelbalkVergeleken} doelbalk(en) vergeleken met de audittrail`);
   mislukt = false;
 } finally {
   schendingen = cspSchendingen();

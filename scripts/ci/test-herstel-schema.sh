@@ -9,7 +9,8 @@
 #      voorkeur na de back-up veranderde, is gemarkeerd en heeft een bericht met de vaste tekst, met één auditregel
 #      per bericht, en de audit is alleen gegroeid; een persoon die pas na de back-up ontstond, wordt overgeslagen. De
 #      kennisgever (als kennisgever_<gemeente>) mailt niet en legt "niet verstuurd" vast met de reden; na het opnieuw
-#      instellen (de use case van PUT /portaal/kennisgeving, als app-rol) geldt de markering niet meer;
+#      instellen (de use case van PUT /portaal/kennisgeving, als app-rol) geldt de markering niet meer. Per getoonde
+#      persoon een auditregel raadplegen (besluit B8);
 #   2. hetzelfde met een back-up van vóór migratie 0006 (audit had toen nog geen actortype);
 #   3. een migratie die binnen het herstel faalt (een testprovider): het herstel faalt en niets is veranderd;
 #   4. een back-up met COPY (van vóór --inserts): herstel-cli weigert hem met een melding, en niets is veranderd;
@@ -197,8 +198,16 @@ herstel_vanaf() { # stand van de back-up, omschrijving
     where id > $max_na and handeling = 'voorkeur opnieuw instellen gevraagd' and objecttype = 'bericht'
     and object_id = '$bericht' and actortype = 'beheer' and actor = current_user
     and doel = 'herstel uit $(basename "$bestand"), stand $1, daarna gemigreerd tot $laatste'")" 1
-  geval "de audit is alleen gegroeid: het herstel en één regel per bericht erbij" \
-    "$(sql_proef "select count(*) from audit")" "$((aantal_voor + 2))"
+  # B8: het herstel toont P en Q; per getoonde persoon een auditregel raadplegen, ook voor wie niet meer bestaat.
+  local p_of_q
+  for p_of_q in P Q; do
+    geval "één auditregel raadplegen voor de getoonde persoon $p_of_q" "$(sql_proef "select count(*) from audit
+      where id > $max_na and handeling = 'raadplegen' and objecttype = 'kennisgeving' and object_id = '$merkteken-$p_of_q'
+      and actortype = 'beheer' and actor = current_user
+      and doel = 'herstel uit $(basename "$bestand"), stand $1, daarna gemigreerd tot $laatste'")" 1
+  done
+  geval "de audit is alleen gegroeid: het herstel, één regel per bericht en één per getoonde persoon erbij" \
+    "$(sql_proef "select count(*) from audit")" "$((aantal_voor + 4))"
   geval "geen adres in de uitvoer van het herstel" "$(echo "$uitvoer" | grep -c '@' || true)" 0
   geval "de voorkeur moet opnieuw worden ingesteld (GET /portaal/kennisgeving)" \
     "$(voorkeur_via_api "$merkteken-P" lees)" true

@@ -3,6 +3,7 @@ import { parseGemeente } from '../gemeente/gemeente.js';
 import {
   databaseBezet,
   eisGrantsVanGemeente,
+  magGetoond,
   HerstelGeweigerd,
   maakSqlKlaar,
   MigratieMislukt,
@@ -69,6 +70,16 @@ describe('eisGrantsVanGemeente (#281)', () => {
   it('kijkt niet naar gegevens: een insert die een rol noemt is geen grant', () => {
     const data = `${kop}INSERT INTO public.audit VALUES (1, 'GRANT ALL TO app_heuvelstad;');${slot}`;
     expect(() => eisGrantsVanGemeente(data, vlietdorp)).not.toThrow();
+  });
+});
+
+describe('magGetoond (KG9, besluit B8)', () => {
+  it('toont een intern persoons-ID, maar niets dat op een BSN lijkt of tekens buiten een ID heeft', () => {
+    expect(magGetoond('P-1')).toBe(true);
+    expect(magGetoond('herstel.proef_P')).toBe(true);
+    expect(magGetoond('999990019')).toBe(false);
+    expect(magGetoond('P 1')).toBe(false);
+    expect(magGetoond('')).toBe(false);
   });
 });
 

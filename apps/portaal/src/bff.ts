@@ -148,14 +148,41 @@ export type Kennisgevingvoorkeur = z.infer<typeof voorkeurSchema>;
 export type VoorkeurVanDeApi = z.infer<typeof voorkeurVanDeApiSchema>;
 
 export class BffFout extends Error {
-  constructor(readonly status: number) {
+  /**
+   * Bij een 503 omdat de melding even bezet is (ADR-0033, aanvulling 2026-11-14): na hoeveel seconden het opnieuw kan,
+   * uit `Retry-After`; null als die ontbreekt.
+   */
+  readonly opnieuwNa: number | null;
+
+  constructor(
+    readonly status: number,
+    opnieuwNa: number | null = null,
+  ) {
     super(`BFF antwoordde ${status}`);
     this.name = 'BffFout';
+    this.opnieuwNa = opnieuwNa;
   }
 }
 
+function opnieuwNa(antwoord: Response): number | null {
+  const waarde = Number.parseInt(antwoord.headers.get('retry-after') ?? '', 10);
+  return Number.isFinite(waarde) && waarde >= 0 ? waarde : null;
+}
+
+/**
+ * De tekst bij een 503: de melding is even bezet en er is niets opgeslagen (ADR-0033, aanvulling 2026-11-14; besluit
+ * Matthijs 2026-12-04: zoals de werkplek). `wat` is wat niet gelukt is, bijvoorbeeld "Uw reactie is niet opgeslagen".
+ * Geeft null als de fout geen 503 is.
+ */
+export function bezetTekst(fout: unknown, wat: string): string | null {
+  if (!(fout instanceof BffFout) || fout.status !== 503) return null;
+  const over = fout.opnieuwNa;
+  const wanneer = over === null ? 'zo' : `over ${over} ${over === 1 ? 'seconde' : 'seconden'}`;
+  return `Uw melding is even bezet. ${wat}; probeer het ${wanneer} opnieuw.`;
+}
+
 async function json<T>(antwoord: Response, schema: z.ZodType<T>): Promise<T> {
-  if (!antwoord.ok) throw new BffFout(antwoord.status);
+  if (!antwoord.ok) throw new BffFout(antwoord.status, antwoord.status === 503 ? opnieuwNa(antwoord) : null);
   return schema.parse(await antwoord.json());
 }
 

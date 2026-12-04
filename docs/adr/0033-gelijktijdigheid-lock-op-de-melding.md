@@ -236,6 +236,11 @@ wachtende verzoeken wacht de hele gemeente, ook wie alleen wil lezen.
     afhandelen (de uitkomst `bezet` in de bff-modules van de werkplek), en ook bij het contactmoment, al geeft de
     API daar nog 500. Het portaal toont nog geen eigen tekst bij een 503, ook niet bij reageren, een correctie
     vragen en het persoonlijk plan, waar de API wel 503 kan geven. [F]
+    Besluit Matthijs 2026-12-04 (#290 punt 2): het portaal krijgt een tekst bij een 503, zoals de werkplek. [F]
+    Gebouwd bij reageren, een correctie vragen en het persoonlijk plan, de drie routes van het portaal die een lock
+    nemen: "Uw melding is even bezet", wat niet gelukt is, en wanneer het opnieuw kan uit `Retry-After`
+    (`bezetTekst` in `apps/portaal/src/bff.ts`; de tests onder "even bezet (503)" in `App.test.tsx`). De invoer
+    blijft staan. [F]
 - **Bewust niet.** `statement_timeout`: dat breekt ook een trage, maar geldige query af; voor de PoC niet
   nodig. Een `lock_timeout` per transactie (`set local`): dat moet elke use case zelf doen en wordt vergeten.
 - **Toetsen (eerst rood).**

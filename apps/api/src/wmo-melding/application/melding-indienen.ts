@@ -5,7 +5,8 @@ import type { Kalenderdatum } from '../domain/kalenderdatum.js';
 import { meldingsdatumUit } from '../domain/meldingsdatum.js';
 import { bevestigOntvangst, type Ontvangstbevestiging } from '../domain/ontvangstbevestiging.js';
 import { toetsDoel } from '../domain/rol-doel.js';
-import type { PersoonKoppelen } from './persoon-koppelen.js';
+import { actorVanInwoner } from './actor-van-inwoner.js';
+import { BsnNietBevestigd, type PersoonKoppelen } from './persoon-koppelen.js';
 import { metNieuwePoging, type Transacties } from './zaakopslag.js';
 
 // R-007 Melden door een inwoner (docs/context/wmo-melding/regels.md); ADR-0024 P3, ADR-0025.
@@ -65,6 +66,11 @@ const DOEL: Doel = 'melden';
  * Een inwoner doet een melding, voor zichzelf of namens een ander (R-007). In één transactie: de
  * melding, de koppeling van melder en cliënt door de systeemactor (R-006) en de auditregel met de
  * melder als actor. De meldingsdatum is de dag van ontvangst in Nederlandse tijd (R-001, B4).
+ *
+ * Kent de BRP een opgegeven BSN niet (`BsnNietBevestigd`, 422), dan gaat die transactie terug en schrijft een nieuwe
+ * transactie één auditregel `melding indienen geweigerd` (#290 punt 1; ADR-0020: elke weigering met een auditregel,
+ * zoals `auditInNieuweTransactie` bij `... bezet`). Actor is de inlog, zonder de persoon op te zoeken
+ * (`actorVanInwoner`); het object is het ID dat geen melding werd, zoals bij het contactmoment. Het BSN komt er niet in.
  */
 export class MeldingIndienen {
   constructor(
@@ -92,53 +98,74 @@ export class MeldingIndienen {
     const meldingsdatum = meldingsdatumUit(ontvangenOp);
     const { gemeente } = inwoner;
 
-    const ingediend = await metNieuwePoging(this.transacties, gemeente, async (opslag): Promise<Ingediend> => {
-      const id = this.nieuwId();
-      await opslag.voegMeldingToe({ id, meldingsdatum, ontvangenOp, team: this.team, hulpvraag: invoer.hulpvraag });
-      const melder = await this.koppelen.koppel(
-        gemeente,
-        opslag,
-        id,
-        melding.voor === 'zichzelf' ? 'cliënt' : 'melder namens',
-        { soort: 'bsn', bsn: inwoner.bsn, herkomst: 'digid' },
-      );
-      // Hoort bij de handeling melding indienen; geen eigen auditregel (ADR-0028).
-      if (invoer.instemmingPortaal === true) await opslag.voegInstemmingToe(melder.persoon, ontvangenOp);
-      const bevestiging = bevestigOntvangst(meldingsdatum);
-      // De bevestiging als bericht in het portaal (R-021, ADR-0031): alleen voor zichzelf en met instemming
-      // (B-007 art. 2:8), toegankelijk op het moment van ontvangst. [Q] Namens een ander: aan wie, en per post.
-      if (melding.voor === 'zichzelf' && (await opslag.heeftInstemming(melder.persoon))) {
-        await opslag.voegBerichtToe({
-          id: `B-${id}`,
-          persoon: melder.persoon,
-          melding: id,
-          soort: 'ontvangstbevestiging',
-          inhoud: bevestiging,
-          toegankelijkOp: ontvangenOp,
-        });
-      }
-      if (melding.voor === 'ander') {
-        const { cliënt } = melding;
-        await this.koppelen.koppel(
+    let poging: string | undefined;
+    const indienen = (): Promise<Ingediend> =>
+      metNieuwePoging(this.transacties, gemeente, async (opslag): Promise<Ingediend> => {
+        const id = this.nieuwId();
+        poging = id;
+        await opslag.voegMeldingToe({ id, meldingsdatum, ontvangenOp, team: this.team, hulpvraag: invoer.hulpvraag });
+        const melder = await this.koppelen.koppel(
           gemeente,
           opslag,
           id,
-          'cliënt',
-          'bsn' in cliënt
-            ? { soort: 'bsn', bsn: cliënt.bsn, herkomst: 'invoer' }
-            : { soort: 'zonder bsn', gegevens: cliënt.gegevens },
+          melding.voor === 'zichzelf' ? 'cliënt' : 'melder namens',
+          { soort: 'bsn', bsn: inwoner.bsn, herkomst: 'digid' },
+        );
+        // Hoort bij de handeling melding indienen; geen eigen auditregel (ADR-0028).
+        if (invoer.instemmingPortaal === true) await opslag.voegInstemmingToe(melder.persoon, ontvangenOp);
+        const bevestiging = bevestigOntvangst(meldingsdatum);
+        // De bevestiging als bericht in het portaal (R-021, ADR-0031): alleen voor zichzelf en met instemming
+        // (B-007 art. 2:8), toegankelijk op het moment van ontvangst. [Q] Namens een ander: aan wie, en per post.
+        if (melding.voor === 'zichzelf' && (await opslag.heeftInstemming(melder.persoon))) {
+          await opslag.voegBerichtToe({
+            id: `B-${id}`,
+            persoon: melder.persoon,
+            melding: id,
+            soort: 'ontvangstbevestiging',
+            inhoud: bevestiging,
+            toegankelijkOp: ontvangenOp,
+          });
+        }
+        if (melding.voor === 'ander') {
+          const { cliënt } = melding;
+          await this.koppelen.koppel(
+            gemeente,
+            opslag,
+            id,
+            'cliënt',
+            'bsn' in cliënt
+              ? { soort: 'bsn', bsn: cliënt.bsn, herkomst: 'invoer' }
+              : { soort: 'zonder bsn', gegevens: cliënt.gegevens },
+          );
+        }
+        await opslag.schrijfAudit({
+          actor: melder.persoon,
+          actortype: 'persoon',
+          handeling: 'melding indienen',
+          objecttype: 'melding',
+          objectId: id,
+          doel: DOEL,
+        });
+        return { id, domein: 'wmo', status: 'nieuw', meldingsdatum, bevestiging };
+      });
+    let ingediend: Ingediend;
+    try {
+      ingediend = await indienen();
+    } catch (fout) {
+      if (fout instanceof BsnNietBevestigd && poging !== undefined) {
+        const objectId = poging;
+        await this.transacties.binnen(gemeente, (opslag) =>
+          opslag.schrijfAudit({
+            ...actorVanInwoner(inwoner, undefined),
+            handeling: 'melding indienen geweigerd',
+            objecttype: 'melding',
+            objectId,
+            doel: DOEL,
+          }),
         );
       }
-      await opslag.schrijfAudit({
-        actor: melder.persoon,
-        actortype: 'persoon',
-        handeling: 'melding indienen',
-        objecttype: 'melding',
-        objectId: id,
-        doel: DOEL,
-      });
-      return { id, domein: 'wmo', status: 'nieuw', meldingsdatum, bevestiging };
-    });
+      throw fout;
+    }
     await this.naOntvangst(gemeente, ingediend.id);
     return ingediend;
   }

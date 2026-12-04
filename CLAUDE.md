@@ -91,7 +91,7 @@ TypeScript strict; geen `any` zonder reden in een commentaar.
   Herstel via herstel-cli in een kortlevende pod met het image van de API, als beheerrol, in één transactie:
   eerst de gegevens uit de back-up terugzetten, dan de migraties die de back-up nog niet had, en de audittrail
   groeit alleen (regels van na de back-up blijven; afwijkende regels worden gemeld, en ook wie na de back-up de
-  voorkeur voor de kennisgeving veranderde, met alleen het persoons-ID, KG9). Een back-up met `COPY` (van
+  voorkeur voor de kennisgeving veranderde, met alleen het persoons-ID en een auditregel per getoonde persoon, KG9). Een back-up met `COPY` (van
   vóór `--inserts`) wordt geweigerd; maak dan eerst een nieuwe. "database bezet" (`55P03`): niets veranderd,
   later opnieuw. Een kapotte back-up of een back-up van een andere gemeente (ook zonder grants) verandert niets. De map voor de back-up moet van jou zijn en hoogstens 700; een ruimere map wordt
   geweigerd (dreigingsmodel `verslag.md` I7, VS3). `pnpm cluster:oefen-herstel [gemeente]` oefent dat met een merkteken en

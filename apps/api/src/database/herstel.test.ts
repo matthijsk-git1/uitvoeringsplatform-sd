@@ -1,6 +1,8 @@
 import { describe, expect, it } from 'vitest';
+import { parseGemeente } from '../gemeente/gemeente.js';
 import {
   databaseBezet,
+  eisGrantsVanGemeente,
   HerstelGeweigerd,
   maakSqlKlaar,
   MigratieMislukt,
@@ -33,6 +35,40 @@ describe('maakSqlKlaar', () => {
   it('weigert elk ander psql-commando', () => {
     expect(() => maakSqlKlaar(`${kop}\\! echo hallo\n${slot}`)).toThrow(/psql-commando/);
     expect(() => maakSqlKlaar(`${kop}\\connect beheer\n${slot}`)).toThrow(/psql-commando/);
+  });
+});
+
+describe('eisGrantsVanGemeente (#281)', () => {
+  const vlietdorp = parseGemeente('vlietdorp', ['vlietdorp', 'vliet', 'heuvelstad']);
+  const grants = (rol: string): string =>
+    `${kop}GRANT SELECT,INSERT ON TABLE public.audit TO ${rol};\nGRANT USAGE ON SEQUENCE public.audit_id_seq TO ${rol};${slot}`;
+
+  it('laat een back-up met grants aan de eigen rollen door', () => {
+    expect(() => eisGrantsVanGemeente(grants('app_vlietdorp'), vlietdorp)).not.toThrow();
+    expect(() => eisGrantsVanGemeente(grants('kennisgever_vlietdorp'), vlietdorp)).not.toThrow();
+    expect(() => eisGrantsVanGemeente(`${kop}${insert}${slot}`, vlietdorp)).not.toThrow();
+  });
+
+  it('weigert een grant aan de rol van een andere gemeente, met die rol in de melding', () => {
+    expect(() => eisGrantsVanGemeente(grants('app_heuvelstad'), vlietdorp)).toThrow(HerstelGeweigerd);
+    expect(() => eisGrantsVanGemeente(grants('kennisgever_heuvelstad'), vlietdorp)).toThrow(
+      /andere gemeente: een grant aan kennisgever_heuvelstad$/,
+    );
+    expect(() =>
+      eisGrantsVanGemeente(`${kop}REVOKE ALL ON TABLE public.audit FROM app_heuvelstad;${slot}`, vlietdorp),
+    ).toThrow(/andere gemeente/);
+  });
+
+  it('ziet een gemeente met een langere of kortere naam als een andere', () => {
+    const vliet = parseGemeente('vliet', ['vlietdorp', 'vliet']);
+    expect(() => eisGrantsVanGemeente(grants('app_vlietdorp'), vliet)).toThrow(/app_vlietdorp/);
+    expect(() => eisGrantsVanGemeente(grants('app_vliet'), vlietdorp)).toThrow(/app_vliet$/);
+    expect(() => eisGrantsVanGemeente(grants('"app_heuvelstad"'), vlietdorp)).toThrow(/app_heuvelstad/);
+  });
+
+  it('kijkt niet naar gegevens: een insert die een rol noemt is geen grant', () => {
+    const data = `${kop}INSERT INTO public.audit VALUES (1, 'GRANT ALL TO app_heuvelstad;');${slot}`;
+    expect(() => eisGrantsVanGemeente(data, vlietdorp)).not.toThrow();
   });
 });
 

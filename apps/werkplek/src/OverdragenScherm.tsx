@@ -12,8 +12,8 @@ import { BffFout } from './bff/basis';
 import { HERVERDEELREDENEN } from './bff/herverdelen';
 import { haalMijnTeams, type MijnTeam, type MijnTeams } from './bff/mijn-teams';
 import { draagOver, type Overdracht } from './bff/overdragen';
-import { MAX_TOELICHTING } from './herverdeeleisen';
-import { FOUT_BIJ_OVERDRAGEN, type Overdrachtveld } from './overdrachtfouten';
+import { MAX_TOELICHTING, WOORDEN_BIJ_REDEN } from './herverdeeleisen';
+import { foutBijOverdragen, type Overdrachtveld } from './overdrachtfouten';
 import { type Keuze, teamnamen } from './teamnamen';
 
 // Werk overdragen (T3; R-010, R-022; ADR-0027; plan-werkplek-herverdelen-en-overdragen.md): de teamleider draagt in
@@ -28,14 +28,6 @@ import { type Keuze, teamnamen } from './teamnamen';
 // scherm "Kies een team" bij dat veld, zonder aanroep. Zo'n poging komt niet in de audit, want de API ziet hem niet.
 // Hoeveel meldingen er overgaan, staat er pas na het bevestigen: geen route geeft dat vooraf, en de teamwerkvoorraad
 // tellen is rekenwerk in de frontend (plan, T3).
-
-/** De woorden bij de redenen van de API (C-R05). */
-const REDEN: Record<(typeof HERVERDEELREDENEN)[number], string> = {
-  afwezig: 'Afwezig',
-  'uit dienst': 'Uit dienst',
-  'te hoge belasting': 'Te hoge belasting',
-  anders: 'Anders',
-};
 
 /** De vaste zin bij een 403: zonder de rol teamleider, zowel bij de teams als bij overdragen. */
 const GEEN_TEAMLEIDER = 'Alleen een teamleider kan werk overdragen.';
@@ -240,16 +232,16 @@ function Overdrachtformulier({ mijnTeams, peildatum }: { mijnTeams: MijnTeams; p
         );
         return;
       case 'ongeldig': {
-        const bekend = FOUT_BIJ_OVERDRAGEN[overdracht.fout];
+        const bekend = foutBijOverdragen(overdracht.reden);
         if (bekend) {
           zetFouten({ [bekend.veld]: bekend.tekst });
           zetUitkomst({ soort: 'fout', inhoud: 'Er is niets overgedragen. Kijk bij het veld wat er mist.' });
           zetFocusOp({ veld: bekend.veld });
         } else {
           fout(
-            overdracht.fout === ''
+            overdracht.reden === ''
               ? 'Overdragen is niet gelukt. Probeer het opnieuw.'
-              : `Er is niets overgedragen: ${overdracht.fout}.`,
+              : `Er is niets overgedragen: ${overdracht.reden}.`,
           );
         }
         return;
@@ -337,7 +329,7 @@ function Overdrachtformulier({ mijnTeams, peildatum }: { mijnTeams: MijnTeams; p
               <option value="">Kies een reden</option>
               {HERVERDEELREDENEN.map((r) => (
                 <option key={r} value={r}>
-                  {REDEN[r]}
+                  {WOORDEN_BIJ_REDEN[r]}
                 </option>
               ))}
             </select>

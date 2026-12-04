@@ -120,6 +120,9 @@ pnpm cluster:oefen-herstel vlietdorp      # merkteken, back-up, verlies, kapotte
   digest, als beheerrol, met de securityContext en de secrets van de Job `migratie` (zonder de beheersleutel van de
   objectopslag).
 - De rollen en de database zelf staan niet in de back-up (init-script), de grants wel.
+- Een back-up van een andere gemeente weigert het herstel, vóór er iets verandert: op een grant aan een rol van een
+  andere gemeente, en zonder grants (`--no-acl`) op een auditregel van een andere gemeente (ADR-0021, aanvulling
+  2026-12-04).
 - Een back-up is alleen voor de eigenaar: het bestand 600, de map 700. Een map die niet van jou is of
   ruimer dan 700, weigert `back-up.sh` vóór er iets geschreven is. Nog niet versleuteld (dreigingsmodel
   `verslag.md`, VS3).

@@ -12,7 +12,9 @@
 #      instellen (de use case van PUT /portaal/kennisgeving, als app-rol) geldt de markering niet meer;
 #   2. hetzelfde met een back-up van vóór migratie 0006 (audit had toen nog geen actortype);
 #   3. een migratie die binnen het herstel faalt (een testprovider): het herstel faalt en niets is veranderd;
-#   4. een back-up met COPY (van vóór --inserts): herstel-cli weigert hem met een melding, en niets is veranderd.
+#   4. een back-up met COPY (van vóór --inserts): herstel-cli weigert hem met een melding, en niets is veranderd;
+#   5. een back-up van een andere gemeente (#281), met en zonder grants (--no-acl): herstel-cli weigert hem met de
+#      melding "de back-up is van een andere gemeente", en niets is veranderd.
 # Ruimt de wegwerpgemeente op. In de job omgeving tegen postgres in compose (PG_COMMANDO, DB_HOST, DB_PORT,
 # POSTGRES_ADMIN_USER en _PASSWORD; scripts/ci/test-omgeving.sh). Zonder DB_HOST start het een wegwerp-postgres.
 # Vereist de gebouwde API (pnpm build).
@@ -22,8 +24,18 @@ cd "$(dirname "$0")/../.."
 
 [ -f apps/api/dist/database/herstel-cli.js ] || proef_fout "geen apps/api/dist/database/herstel-cli.js; eerst pnpm build"
 map=$(mktemp -d "${TMPDIR:-/tmp}/herstel-schema.XXXXXX")
+andere_gemeente=""
+ruim_andere_op() { # de wegwerpgemeente van wie de back-up in geval 5 is
+  [ -n "$andere_gemeente" ] || return 0
+  local huidige="${proef_gemeente:-}"
+  proef_gemeente="$andere_gemeente"
+  proef_ruim_gemeente_op
+  proef_gemeente="$huidige"
+  andere_gemeente=""
+}
 opruimen() {
   proef_ruim_gemeente_op
+  ruim_andere_op
   proef_wegwerp_stop
   rm -rf "$map"
 }
@@ -270,5 +282,35 @@ geval "de audit is niet veranderd" "$(alles)" "$audit_voor"
 geval "het schema is niet veranderd" "$(proef_schema)" "$schema_voor"
 proef_ruim_gemeente_op
 
+echo "== Geval 5: een back-up van een andere gemeente (#281)"
+proef_maak_gemeente
+proef_migreer_tot "$laatste"
+andere_gemeente="$proef_gemeente"
+sql_proef "insert into team (id, naam) values ('PROEF-ANDERE', 'Team van een andere gemeente');
+  insert into audit (gemeente, actor, handeling, objecttype, object_id, doel)
+  values ('$proef_gemeente', 'proef', 'raadplegen', 'melding', 'PROEF-ANDERE', 'voor de back-up')"
+met_grants="$map/andere-gemeente.dump"
+zonder_grants="$map/andere-gemeente-zonder-grants.dump"
+proef_back_up "$met_grants"
+pg pg_dump -Fc --inserts --rows-per-insert=1000 --no-acl -d "gemeente_$proef_gemeente" >"$zonder_grants" ||
+  proef_fout "pg_dump zonder grants"
+proef_gemeente="" # de andere gemeente blijft staan tot ruim_andere_op
+proef_maak_gemeente
+proef_migreer_tot "$laatste"
+audit_voor=$(alles)
+schema_voor=$(proef_schema)
+uitvoer=$(proef_herstel "$met_grants") && geval "herstel weigert een back-up van een andere gemeente" gelukt geweigerd
+geval "herstel meldt de andere gemeente, op de grants" "$(echo "$uitvoer" |
+  grep -c ": herstel geweigerd, niets veranderd: de back-up is van een andere gemeente: een grant aan [a-z]*_$andere_gemeente$")" 1
+uitvoer=$(proef_herstel "$zonder_grants") &&
+  geval "herstel weigert een back-up van een andere gemeente zonder grants" gelukt geweigerd
+geval "herstel meldt de andere gemeente, op de audit" "$(echo "$uitvoer" |
+  grep -c ": herstel geweigerd, niets veranderd: de back-up is van een andere gemeente: de audit noemt een andere gemeente$")" 1
+geval "de audit is niet veranderd" "$(alles)" "$audit_voor"
+geval "het schema is niet veranderd" "$(proef_schema)" "$schema_voor"
+geval "geen gegevens van de andere gemeente" "$(sql_proef "select count(*) from team where id = 'PROEF-ANDERE'")" 0
+proef_ruim_gemeente_op
+ruim_andere_op
+
 [ "$fouten" = 0 ] || { echo "$fouten fout(en)"; exit 1; }
-echo "Herstel uit een back-up van vóór een migratie lukt, en een migratie die faalt verandert niets."
+echo "Herstel uit een back-up van vóór een migratie lukt; een migratie die faalt en een back-up van een andere gemeente veranderen niets."

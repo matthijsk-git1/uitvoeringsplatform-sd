@@ -5,6 +5,7 @@ import { LETTERS, type Onderwerp, type OnderwerpInvoer, toetsConcept, toetsVerst
 import { OngeldigeInvoer } from './melding-herverdelen.js';
 import { auditInNieuweTransactie, metAuditBijBezet } from './melding-bezet.js';
 import { MeldingNietGevonden } from './melding-inzien.js';
+import { ConceptVeranderd, zelfdeBijgewerkt } from './concept-veranderd.js';
 import { geenInstemming, NietVerstrekt } from './niet-verstrekt.js';
 import { magBehandelen, type Medewerker } from './poorten.js';
 import type { OpgeslagenCorrectieverzoek, Versie, Verslagopslag, Verslagtransacties } from './verslagopslag.js';
@@ -18,7 +19,8 @@ import type { OpgeslagenCorrectieverzoek, Versie, Verslagopslag, Verslagtransact
 // - Niet overnemen (GC-060): alleen met uitleg; het verslag blijft zoals het is, het verzoek hoort erbij.
 //   Eén auditregel `correctie afhandelen` op het correctieverzoek.
 // Weigeren, eerst de toegang: geen toegang of een onbekend verzoek `404` (op de melding); al afgehandeld
-// `409`; een onvolledig verslag, geen wijziging, geen instemming met het portaal of geen uitleg `422`. Bij
+// `409`; bij verwerken een concept dat is opgeslagen na het `bijgewerkt` dat de consulent zag `409` met de reden
+// `concept veranderd` (ConceptVeranderd; besluit B5, #257); een onvolledig verslag, geen wijziging, geen instemming met het portaal of geen uitleg `422`. Bij
 // verwerken met de reden als veld (NietVerstrekt; ADR-0028, aanvulling 2026-11-14), bij niet overnemen zonder.
 // Elke weigering schrijft `corrigeren geweigerd` of `correctie afhandelen geweigerd`.
 // Tegelijk (ADR-0033): na de lock ziet een tweede afhandeling de eerste (409), en een tweede verzoek dat
@@ -102,6 +104,8 @@ export class CorrectieVerwerken {
     melding: string,
     correctie: string,
     invoer: readonly OnderwerpInvoer[],
+    /** Het tijdstip van het concept zoals de consulent het zag (besluit B5). */
+    bijgewerkt: string | null,
   ): Promise<Verwerkt> {
     const tijdstip = this.nu();
     const regel = regelVoor(medewerker);
@@ -127,6 +131,9 @@ export class CorrectieVerwerken {
           if (gevonden === undefined) return weiger(new MeldingNietGevonden(), 'melding', melding);
           const { verslag, verzoek } = gevonden;
           if (verzoek.afhandeling !== null) return weiger(new AlAfgehandeld(), 'verslag', verslag);
+          if (!zelfdeBijgewerkt(bijgewerkt, (await opslag.concept(verslag))?.bijgewerkt)) {
+            return weiger(new ConceptVeranderd(), 'verslag', verslag);
+          }
 
           const toets = toetsConcept(invoer);
           if (!toets.geldig) {

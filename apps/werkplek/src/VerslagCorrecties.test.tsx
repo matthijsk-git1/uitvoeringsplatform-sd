@@ -3,6 +3,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { App } from './App';
 import type { OnderwerpInvoer } from './bff/verslag';
 import { gebruikNepBff, ok, type Route } from './test/nep-bff';
+import { conceptVeranderd } from './voorbeelden/concept-veranderd';
 import { nietOvergenomen } from './voorbeelden/niet-overgenomen';
 import {
   geenInstemming,
@@ -334,6 +335,36 @@ describe('verwerken in een nieuwe versie', () => {
       );
       expect(fout).not.toContain('onbekend onderwerp');
       expect(LETTERS.filter((l) => inhoud(l).getAttribute('aria-invalid') === 'true')).toEqual([]);
+    });
+
+    it('het concept is intussen elders opgeslagen (409, B5): de invoer blijft, en wat opnieuw verwerken doet', async () => {
+      const elders = { ...metOpenCorrectie, bijgewerkt: '2026-11-14T08:30:00.000Z' };
+      eerstDanDaarna(metOpenCorrectie, elders);
+      verwerkt_(() => ({ status: 409, lichaam: conceptVeranderd }));
+      await open();
+      fireEvent.change(inhoud('a'), { target: { value: 'Synthetisch: woont samen.' } });
+
+      verwerken();
+      ja();
+
+      expect((await screen.findByRole('alert')).textContent).toBe(
+        'Het correctieverzoek is niet verwerkt: het verslag is intussen opgeslagen, in een ander tabblad of door een collega. Je invoer staat nog op het scherm. Verwerk je opnieuw, dan wordt wat nu op het scherm staat de nieuwe versie, en vervangt het wat er intussen is opgeslagen.',
+      );
+      expect(inhoud('a').value).toBe('Synthetisch: woont samen.');
+      expect(gets()).toHaveLength(2);
+      await waitFor(() =>
+        expect(document.activeElement).toBe(verzoek().getByRole('button', { name: 'Verwerken in een nieuwe versie' })),
+      );
+
+      // Opnieuw verwerken stuurt het concept zoals het nu is opgehaald.
+      verwerkt_(ok(verwerkt));
+      verwerken();
+      ja();
+      await screen.findByText(/^Het correctieverzoek is verwerkt/);
+      expect(posts().map((v) => (v.body as { bijgewerkt: unknown }).bijgewerkt)).toEqual([
+        metOpenCorrectie.bijgewerkt,
+        '2026-11-14T08:30:00.000Z',
+      ]);
     });
 
     it('geen instemming met berichten via het portaal: een vaste zin', async () => {

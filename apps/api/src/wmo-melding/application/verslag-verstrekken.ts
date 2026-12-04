@@ -3,6 +3,7 @@ import type { Doel } from '../domain/doel.js';
 import { toetsVerstrekken } from '../domain/verslag.js';
 import { auditInNieuweTransactie, metAuditBijBezet } from './melding-bezet.js';
 import { MeldingNietGevonden } from './melding-inzien.js';
+import { ConceptVeranderd, zelfdeBijgewerkt } from './concept-veranderd.js';
 import { geenInstemming, NietVerstrekt } from './niet-verstrekt.js';
 import { magBehandelen, type Medewerker } from './poorten.js';
 import type { Versie, Verslagtransacties } from './verslagopslag.js';
@@ -18,7 +19,10 @@ import type { Versie, Verslagtransacties } from './verslagopslag.js';
 // - geen verslag, een leeg onderwerp, of geen instemming van de cliënt met het portaal (B-007 art. 2:8):
 //   422, een invoerfout (besluiten-briefing-c.md punt 9), met de reden als veld (NietVerstrekt; ADR-0028,
 //   aanvulling 2026-11-14);
-// - al verstrekt: 409; een nieuwe versie hoort bij een correctie (bouwstap D2).
+// - al verstrekt: 409; een nieuwe versie hoort bij een correctie (bouwstap D2);
+// - het concept is opgeslagen na het `bijgewerkt` dat de consulent zag: 409 met de reden `concept veranderd`
+//   (ConceptVeranderd; besluit B5, #257; ADR-0028, aanvulling 2026-12-04). Zo verstrekt niemand wat een ander
+//   tabblad of een collega intussen opsloeg zonder het te hebben gezien (dreigingsmodel verslag T2).
 // Elke weigering schrijft `verstrekken geweigerd`; op het verslag als dat er is, anders op de melding.
 // Tegelijk (ADR-0033): de lock op de melding is de eerste stap. Een tweede poging wacht en krijgt dan 409,
 // of 404 als de melding intussen is herverdeeld; altijd met een auditregel.
@@ -54,7 +58,8 @@ export class VerslagVerstrekken {
     private readonly nu: () => string,
   ) {}
 
-  async verstrekken(medewerker: Medewerker, melding: string): Promise<Verstrekt> {
+  /** `bijgewerkt` is het tijdstip van het concept zoals de consulent het zag, of null als er toen niets was. */
+  async verstrekken(medewerker: Medewerker, melding: string, bijgewerkt: string | null): Promise<Verstrekt> {
     const tijdstip = this.nu();
     const regel = (handeling: string, objecttype: string, objectId: string): AuditRegel => ({
       actor: medewerker.id,
@@ -88,6 +93,9 @@ export class VerslagVerstrekken {
             return weiger(new NietVerstrekt('er is nog geen verslag', { reden: 'geen verslag' }), 'melding', melding);
           }
           if ((await opslag.versies(verslag)).length > 0) return weiger(new AlVerstrekt(), 'verslag', verslag);
+          if (!zelfdeBijgewerkt(bijgewerkt, concept.bijgewerkt)) {
+            return weiger(new ConceptVeranderd(), 'verslag', verslag);
+          }
           const toets = toetsVerstrekken(concept.onderwerpen);
           if (!toets.geldig) {
             return weiger(

@@ -15,7 +15,7 @@ const ANDER_IN_DATABASE = 'apps/api/src/database/lintcheck.ts';
 const RAUW = (tekst) => `declare const sql: any;\nexport const x = sql<{ id: string }>\`${tekst}\`;\n`;
 /** Een query op de opgegeven tabel, als code voor een virtueel bestand. */
 const PERSOON = (query) => `declare const db: any;\nexport const x = ${query};\n`;
-const REGELS = new Set(['no-restricted-imports', 'no-restricted-syntax']);
+const REGELS = new Set(['no-restricted-imports', 'no-restricted-syntax', 'no-console']);
 
 const gevallen = [
   [
@@ -122,6 +122,11 @@ const gevallen = [
     false,
   ],
   ['persoonlijk_plan met sql mag', ADAPTER, RAUW('select id from persoonlijk_plan'), false],
+  // Alle log van de API via log.ts (ADR-0003, aanvulling 2026-12-04; #196 punt 2).
+  ['console in een migratie wordt geweigerd', MIGRATIE, "console.log('gemeente_x: migratie');\n", true],
+  ['console.error in een adapter wordt geweigerd', ADAPTER, "console.error('fout');\n", true],
+  ['console in een test mag', 'apps/api/src/log/lintcheck.test.ts', "console.log('test');\n", false],
+  ['console in de BFF wordt geweigerd', 'apps/bff/src/auth/lintcheck.ts', "console.error('fout');\n", true],
   // Het blok voor personen mag de regels van de domeinlaag niet vervangen.
   [
     'Date.now() in domain van personen wordt nog steeds geweigerd',

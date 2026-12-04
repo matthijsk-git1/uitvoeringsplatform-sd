@@ -1,8 +1,9 @@
 import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { App } from './App';
-import type { OnderwerpInvoer } from './bff/verslag';
+import type { OnderwerpInvoer, Verslag } from './bff/verslag';
 import { gebruikNepBff, ok, type Route } from './test/nep-bff';
+import { conceptVeranderd } from './voorbeelden/concept-veranderd';
 import { gedeeld } from './voorbeelden/delen';
 import { geenInstemming, legeOnderwerpen, zonderVerslag } from './voorbeelden/niet-gedeeld';
 import { concept, geenVerslag, verstrekt, volledig } from './voorbeelden/verslag';
@@ -464,7 +465,7 @@ describe('delen met de inwoner (R-014; plan stap 3)', () => {
     expect(posts()).toEqual([]);
   });
 
-  it('bevestigd: één POST zonder lichaam met de CSRF-header; daarna de versie en de dag, en op slot', async () => {
+  it('bevestigd: één POST met het concept zoals opgehaald en de CSRF-header; daarna de versie en de dag, en op slot', async () => {
     deelt(ok(gedeeld));
     await open();
 
@@ -477,6 +478,8 @@ describe('delen met de inwoner (R-014; plan stap 3)', () => {
     expect(bevestiging.closest('[role="status"]')).not.toBeNull();
     expect(posts().map((v) => v.pad)).toEqual([`${PAD}/verstrekken`]);
     expect(posts()[0]?.headers.get('x-werkplek')).toBe('1');
+    // Besluit B5 (#257): `bijgewerkt` van het concept zoals het scherm het ophaalde.
+    expect(posts()[0]?.body).toEqual({ bijgewerkt: volledig.bijgewerkt });
     expect(waarde('Status')).toBe('gedeeld met de inwoner');
     expect(waarde('Versie')).toBe('1');
     expect(waarde('Gedeeld op')).toBe('16 november 2026 om 14:05');
@@ -666,6 +669,46 @@ describe('delen met de inwoner (R-014; plan stap 3)', () => {
   });
 
   describe('andere uitkomsten', () => {
+    it('het concept is intussen elders opgeslagen (409, B5): opnieuw opgehaald, dat staat er nu; niets gedeeld', async () => {
+      const elders: Verslag = {
+        ...volledig,
+        bijgewerkt: '2026-11-16T13:10:00.000Z',
+        onderwerpen: volledig.onderwerpen.map((o) =>
+          o.letter === 'a' ? { ...o, inhoud: 'Synthetisch: in een ander tabblad aangepast.' } : o,
+        ),
+      };
+      let opgehaald = 0;
+      bff.routes[`GET ${PAD}`] = () => ({
+        status: 200,
+        lichaam: structuredClone(opgehaald++ === 0 ? volledig : elders),
+      });
+      deelt(() => ({ status: 409, lichaam: conceptVeranderd }));
+      await open();
+
+      delen();
+      jaDelen();
+
+      expect((await screen.findByRole('alert')).textContent).toBe(
+        'Het verslag is niet gedeeld: het is intussen opgeslagen, in een ander tabblad of door een collega. Hierboven staat nu wat er is opgeslagen. Lees het na en deel het opnieuw als het klopt.',
+      );
+      expect(inhoud('a').value).toBe('Synthetisch: in een ander tabblad aangepast.');
+      expect(waarde('Status')).toBe('concept, nog niet gedeeld met de inwoner');
+      expect(gets()).toHaveLength(2);
+      await waitFor(() =>
+        expect(document.activeElement).toBe(screen.getByRole('button', { name: 'Delen met de inwoner' })),
+      );
+
+      // Opnieuw delen stuurt het concept zoals het nu is opgehaald.
+      deelt(ok(gedeeld));
+      delen();
+      jaDelen();
+      await screen.findByText(/^Het verslag is gedeeld met de inwoner/);
+      expect(posts().map((v) => v.body)).toEqual([
+        { bijgewerkt: volledig.bijgewerkt },
+        { bijgewerkt: '2026-11-16T13:10:00.000Z' },
+      ]);
+    });
+
     it('al gedeeld (409): het verslag opnieuw ophalen, en dan op slot met de versie', async () => {
       let opgehaald = 0;
       bff.routes[`GET ${PAD}`] = () => ({

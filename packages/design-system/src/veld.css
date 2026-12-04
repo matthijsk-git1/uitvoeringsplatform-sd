@@ -25,8 +25,7 @@
 }
 
 .uitvoeringsplatform-veld textarea,
-.uitvoeringsplatform-veld input[type='text'],
-.uitvoeringsplatform-veld select {
+.uitvoeringsplatform-veld input[type='text'] {
   font: inherit;
   color: inherit;
   padding: 0.5rem;
@@ -37,8 +36,7 @@
 }
 
 .uitvoeringsplatform-veld textarea[aria-invalid='true'],
-.uitvoeringsplatform-veld input[type='text'][aria-invalid='true'],
-.uitvoeringsplatform-veld select[aria-invalid='true'] {
+.uitvoeringsplatform-veld input[type='text'][aria-invalid='true'] {
   border-color: var(--uitvoeringsplatform-color-fout);
 }
 

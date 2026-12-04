@@ -8,6 +8,7 @@
     "./bevestiging": "./src/Bevestiging.tsx",
     "./kaart": "./src/Kaart.tsx",
     "./keuzegroep": "./src/Keuzegroep.tsx",
+    "./keuzelijst": "./src/Keuzelijst.tsx",
     "./kop": "./src/Kop.tsx",
     "./mededeling": "./src/Mededeling.tsx",
     "./tabel": "./src/Tabel.tsx",

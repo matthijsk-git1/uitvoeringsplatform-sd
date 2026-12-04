@@ -415,6 +415,28 @@ op dezelfde commit groen, ook `images` en `cluster`.
   26.8.2-3. De uitzondering voor `golang.org/x/net` in SeaweedFS is weg sinds #319 (4.54 heeft v0.62.0); die voor
   `guava` in Keycloak is nog nodig (26.8.2-3 heeft 33.6.0-jre, nagegaan 2026-12-03).
 
+## Aanvulling (2026-12-04, nginx alleen ophogen en Trivy 0.76.2; #296, #280)
+
+- [F] **nginx alleen ophogen** (#296 punt 2). werkplek en portaal installeren nginx met zijn modules vast op 1.30.8-r1
+  van nginx.org (aanvulling 2026-11-24). Brengt Dependabot een basisimage met nginx 1.30.8 of nieuwer, dan zou
+  `apk add` nginx stil terugzetten, of gelijk laten terwijl de vaste versie overbodig is. De `RUN` in
+  `infra/images/Dockerfile` toetst nu eerst de nginx van het basisimage (`apk version -t` tegen 1.30.8-r1) en laat de
+  bouw falen als die niet ouder is: "haal de vaste versie van nginx weg". Zo komt de PR van Dependabot rood binnen in
+  de job `images`, in plaats van stil een oudere nginx te draaien.
+- [F] Getoetst op 2026-12-04 met hetzelfde basisimage (`nginx-unprivileged:1.30.6-alpine3.24`, digest
+  `f5116ed4…`): de bouw slaagt en het image draait nginx 1.30.8. Dezelfde `RUN` op een image dat al 1.30.8-r1 heeft,
+  faalt met die melding; ook 1.30.9-r1 en een onbekende versie worden geweigerd.
+- [F] **Trivy 0.76.2** (#280 punt 2). De [A] uit de aanvulling van 2026-11-12 vraagt bij een nieuwe versie het gedrag
+  van de uitzonderingen na te kijken. Nagegaan op 2026-12-04 in de modules `github.com/aquasecurity/trivy@v0.76.1` en
+  `@v0.76.2` van de Go-proxy: `pkg/result` (waar `ignore.go` het bestand leest) en
+  `docs/guide/configuration/filtering.md` zijn gelijk. Verschillen zitten alleen in `go.mod`/`go.sum` (bijgewerkte
+  dependencies), het `Dockerfile` (Alpine 3.24.3) en de changelog. `statement`, `expired_at` en de purl zonder versie
+  werken dus zoals in de bron van 0.76.1.
+- [F] In de praktijk ook gezien op 2026-12-03 (#319): met 0.76.2 en `--ignorefile` vallen de bevindingen weg die een
+  uitzondering met een purl zonder versie hebben (`pkg:apk/alpine/libssl3`, `pkg:apk/alpine/busybox`).
+- [P] `scripts/ci/trivy/compose.yml` wijst bij het image naar deze controle, zodat een PR van Dependabot er zelf aan
+  herinnert.
+
 ## Gevolgen
 
 - Positief: elk image is gescand, heeft een SBOM en is ondertekend voordat het draait; Trivy

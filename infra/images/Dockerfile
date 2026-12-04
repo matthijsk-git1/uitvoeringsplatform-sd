@@ -63,8 +63,16 @@ FROM nginxinc/nginx-unprivileged:1.30.6-alpine3.24@sha256:f5116ed4606f3eb015dd4a
 # van nginx.org, zoals in het basisimage; apk toetst ze met de sleutel die het basisimage al heeft
 # (/etc/apk/keys/nginx_signing.rsa.pub). Vast op 1.30.8, de nieuwste stabiele versie, en alle modules mee: ze horen
 # bij precies één versie van nginx. De vaste versie kan weg zodra Dependabot een digest met die fix brengt.
+# Alleen ophogen, nooit terug (#296): heeft het basisimage al nginx 1.30.8-r1 of nieuwer, dan zou apk add nginx en
+# de modules stil terugzetten. Dan faalt de bouw, met de vraag de vaste versie weg te halen (ADR-0022, aanvulling
+# 2026-12-04). Getoetst vóór apk upgrade, op de nginx van het basisimage zelf.
 USER root
-RUN apk upgrade --no-cache \
+RUN huidig="$(apk list -I nginx | awk 'NR==1 { sub(/^nginx-/, "", $1); print $1 }')" \
+ && if [ -z "$huidig" ] || [ "$(apk version -t "$huidig" 1.30.8-r1)" != "<" ]; then \
+      echo "FOUT: nginx in het basisimage is ${huidig:-onbekend}, niet ouder dan 1.30.8-r1:" \
+        "haal de vaste versie van nginx weg (ADR-0022)" >&2; exit 1; \
+    fi \
+ && apk upgrade --no-cache \
  && apk add --no-cache -X https://nginx.org/packages/alpine/v3.24/main \
       nginx=1.30.8-r1 nginx-module-geoip=1.30.8-r1 nginx-module-image-filter=1.30.8-r1 \
       nginx-module-njs=1.30.8.1.0.2-r1 nginx-module-xslt=1.30.8-r1
@@ -85,8 +93,16 @@ FROM nginxinc/nginx-unprivileged:1.30.6-alpine3.24@sha256:f5116ed4606f3eb015dd4a
 # van nginx.org, zoals in het basisimage; apk toetst ze met de sleutel die het basisimage al heeft
 # (/etc/apk/keys/nginx_signing.rsa.pub). Vast op 1.30.8, de nieuwste stabiele versie, en alle modules mee: ze horen
 # bij precies één versie van nginx. De vaste versie kan weg zodra Dependabot een digest met die fix brengt.
+# Alleen ophogen, nooit terug (#296): heeft het basisimage al nginx 1.30.8-r1 of nieuwer, dan zou apk add nginx en
+# de modules stil terugzetten. Dan faalt de bouw, met de vraag de vaste versie weg te halen (ADR-0022, aanvulling
+# 2026-12-04). Getoetst vóór apk upgrade, op de nginx van het basisimage zelf.
 USER root
-RUN apk upgrade --no-cache \
+RUN huidig="$(apk list -I nginx | awk 'NR==1 { sub(/^nginx-/, "", $1); print $1 }')" \
+ && if [ -z "$huidig" ] || [ "$(apk version -t "$huidig" 1.30.8-r1)" != "<" ]; then \
+      echo "FOUT: nginx in het basisimage is ${huidig:-onbekend}, niet ouder dan 1.30.8-r1:" \
+        "haal de vaste versie van nginx weg (ADR-0022)" >&2; exit 1; \
+    fi \
+ && apk upgrade --no-cache \
  && apk add --no-cache -X https://nginx.org/packages/alpine/v3.24/main \
       nginx=1.30.8-r1 nginx-module-geoip=1.30.8-r1 nginx-module-image-filter=1.30.8-r1 \
       nginx-module-njs=1.30.8.1.0.2-r1 nginx-module-xslt=1.30.8-r1

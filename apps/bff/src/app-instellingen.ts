@@ -4,6 +4,7 @@ import { CsrfGuard, csrfInOrde } from './auth/csrf.guard.js';
 import { SESSIES } from './auth/poorten.js';
 import type { Configuratie } from './configuratie.js';
 import { GROTE_JSON_LIMIET, groteJsonOp, type ToegangVoorDeBody, VERSLAG_JSON_LIMIET } from './grote-json.js';
+import { OnverwachteFoutFilter } from './log/onverwachte-fout.filter.js';
 import type { SessieService } from './sessie/sessie.service.js';
 
 interface GroteRoute {
@@ -65,4 +66,10 @@ export function pasInstellingenToe(
   for (const { pad, methode, limiet } of GROTE_ROUTES[soort]) app.use(groteJsonOp(pad, toegang, limiet, methode));
   // Op elke route, ook toekomstige: een wijzigend verzoek zonder de eigen header is geweigerd.
   app.useGlobalGuards(new CsrfGuard());
+  // Een onverwachte fout in de log met de gemeente uit de sessie en de soort van de fout, zonder melding of stack,
+  // zoals in de API (besluit B9; ADR-0003; dreigingsmodel I7). Het antwoord aan de browser blijft dat van NestJS.
+  // De sessieopslag pas bij een fout ophalen: niet elke testopstelling heeft hem, en dan is de gemeente "-".
+  app.useGlobalFilters(
+    new OnverwachteFoutFilter(app.getHttpAdapter(), (verzoek) => app.get<SessieService>(SESSIES).gemeenteVan(verzoek)),
+  );
 }

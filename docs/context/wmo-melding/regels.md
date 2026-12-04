@@ -357,7 +357,8 @@ zaak volgen`). Wie nog geen persoon is, krijgt een lege lijst zonder auditregel.
     opgeslagen (ADR-0029). `GET /meldingen/:id` toont de taken met die eigenaar.
   - [Q] Wie handelt de taak `overdracht` af, en wanneer?
 - Golden cases: GC-044 t/m GC-049
-- Code: `apps/api/src/wmo-melding/domain/herverdelen.ts`; de use cases `melding-herverdelen.ts` en
+- Code: `apps/api/src/wmo-melding/domain/herverdelen.ts` (`toetsReden`, `teOverdragen`, en de invoerfouten van
+  2026-11-13 in `naarHuidigeConsulent` en `overdrachtAanZelfde`); de use cases `melding-herverdelen.ts` en
   `werk-overdragen.ts`; de routes `POST /meldingen/:id/herverdelen` en `POST /teams/:team/overdragen`
   in `werkvoorraad.controller.ts`; migratie `0009-taak-overdracht.ts`, en `0018-taak-zonder-eigenaar.ts`
   (eigenaar en status van de taak weg, ADR-0029)

@@ -1,6 +1,6 @@
 import type { AuditRegel } from '../../audit/audittrail.js';
 import type { Doel } from '../domain/doel.js';
-import { teOverdragen, toetsReden } from '../domain/herverdelen.js';
+import { overdrachtAanZelfde, teOverdragen, toetsReden } from '../domain/herverdelen.js';
 import { toetsDoel } from '../domain/rol-doel.js';
 import { isTeamleiderVanTeam } from '../domain/team.js';
 import { auditInNieuweTransactie, metAuditBijBezet } from './melding-bezet.js';
@@ -87,10 +87,11 @@ export class WerkOverdragen {
           const naar = invoer.naar?.trim() ?? '';
           if (van === '') return weiger(new OngeldigeInvoer('vorige consulent ontbreekt'));
           if (naar === '') return weiger(new OngeldigeInvoer('consulent ontbreekt'));
-          // [P] Overdragen aan dezelfde consulent verandert niets; zonder deze toets kwam er toch per melding een
-          // toewijzing, een taak en een auditregel bij. Besluit eigenaar 2026-11-13 (T4, W5 in
-          // docs/dreigingsmodel/verdelen.md).
-          if (van === naar) return weiger(new OngeldigeInvoer('nieuwe consulent is dezelfde als de vorige'));
+          // R-010 (domein): overdragen aan dezelfde consulent verandert niets; zonder deze toets kwam er toch per
+          // melding een toewijzing, een taak en een auditregel bij.
+          if (overdrachtAanZelfde(van, naar)) {
+            return weiger(new OngeldigeInvoer('nieuwe consulent is dezelfde als de vorige'));
+          }
           if (!(await opslag.teamrollenVan(team, naar)).includes('consulent')) return weiger('niet gevonden');
 
           const meldingen = teOverdragen(await opslag.meldingenVan(team, van)).sort();

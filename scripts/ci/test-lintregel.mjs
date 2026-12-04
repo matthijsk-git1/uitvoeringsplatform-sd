@@ -9,6 +9,10 @@ const APPLICATION = 'apps/api/src/wmo-melding/application/lintcheck.ts';
 const PERSONEN_ADAPTER = 'apps/api/src/personen/adapters/database/lintcheck.ts';
 const MIGRATIE = 'apps/api/src/database/migraties/9999-lintcheck.ts';
 const DOMEIN_PERSONEN = 'apps/api/src/personen/domain/lintcheck.ts';
+const HERSTEL = 'apps/api/src/database/herstel.ts';
+const ANDER_IN_DATABASE = 'apps/api/src/database/lintcheck.ts';
+/** Een rauwe query met de sql-tag van Kysely, als code voor een virtueel bestand (#279). */
+const RAUW = (tekst) => `declare const sql: any;\nexport const x = sql<{ id: string }>\`${tekst}\`;\n`;
 /** Een query op de opgegeven tabel, als code voor een virtueel bestand. */
 const PERSOON = (query) => `declare const db: any;\nexport const x = ${query};\n`;
 const REGELS = new Set(['no-restricted-imports', 'no-restricted-syntax']);
@@ -79,6 +83,37 @@ const gevallen = [
   ['persoon lezen in de adapter van personen mag', PERSONEN_ADAPTER, PERSOON("db.selectFrom('persoon')"), false],
   ['persoon in een migratie mag', MIGRATIE, PERSOON("db.selectFrom('persoon')"), false],
   ['een andere tabel buiten personen mag', ADAPTER, PERSOON("db.selectFrom('persoonlijk_plan')"), false],
+  // Ook een rauwe query met sql`...` (#279); het herstel is een uitzondering, zoals de migraties (ADR-0025,
+  // aanvulling 2026-12-04).
+  ['persoon lezen met sql buiten personen wordt geweigerd', ADAPTER, RAUW('select id from persoon'), true],
+  [
+    'public.persoon met sql buiten personen wordt geweigerd',
+    APPLICATION,
+    RAUW('select id from public.persoon where id = 1'),
+    true,
+  ],
+  ['herkomst toevoegen met sql wordt geweigerd', ADAPTER, RAUW('INSERT INTO herkomst (id) values (1)'), true],
+  [
+    'persoon joinen met sql wordt geweigerd',
+    ADAPTER,
+    RAUW('select 1 from melding m join persoon p on p.id = m.c'),
+    true,
+  ],
+  [
+    'persoon met sql in een ander bestand van database wordt geweigerd',
+    ANDER_IN_DATABASE,
+    RAUW('select id from public.persoon'),
+    true,
+  ],
+  ['persoon met sql in het herstel mag', HERSTEL, RAUW('select id from public.persoon'), false],
+  ['persoon met sql in de adapter van personen mag', PERSONEN_ADAPTER, RAUW('select id from persoon'), false],
+  [
+    'een kolom persoon in een andere tabel met sql mag',
+    ADAPTER,
+    RAUW('select persoon from bericht where persoon = 1'),
+    false,
+  ],
+  ['persoonlijk_plan met sql mag', ADAPTER, RAUW('select id from persoonlijk_plan'), false],
   // Het blok voor personen mag de regels van de domeinlaag niet vervangen.
   [
     'Date.now() in domain van personen wordt nog steeds geweigerd',

@@ -404,3 +404,19 @@ Stap B3 van `docs/ontwerp/plan-testgegevens-brp-v.md`: keuze 6 en 7 uit de aanvu
   de database en neemt nu een gereserveerd testnummer dat de database nog niet kent (`vrijeTestnummers()`), niet
   langer een nummer dat de elfproef niet haalt. Zo'n nummer blijft alleen voor een test die het in een tekst zet of
   aan `parseBsn` aanbiedt.
+
+## Aanvulling (2026-12-04): het herstel leest de tabel `persoon` (besluit B7)
+
+- [F] Sinds #245 leest `apps/api/src/database/herstel.ts` de tabel `persoon` met een rauwe query (`sql`): het
+  bericht aan wie de voorkeur voor de kennisgeving opnieuw moet instellen, krijgt alleen een persoon die er na het
+  terugzetten nog is (KG9). De lintregel uit de aanvulling van 2026-10-27 zag dat niet: die keek alleen naar de
+  querybouwer van Kysely (`selectFrom`, `innerJoin`, ...), niet naar `sql`-templates (drift-check #279, punt 1).
+- [F] Besluit van Matthijs (B7, 2026-12-03): het herstel is een uitzondering, zoals de migraties. Het zet de hele
+  database terug, ook de tabellen van `personen`; via de poort kan dat niet.
+- [F] De lintregel sluit `database/herstel.ts` nu expliciet uit, naast de adapter van `personen` en de migraties.
+  Hij weigert nu ook een `sql`-template die `persoon` of `herkomst` als tabel noemt (na `from`, `join`, `into`,
+  `update` of `table`, ook met `public.` ervoor). Een kolom die `persoon` heet, in een andere tabel, mag. De
+  gevallen staan in `scripts/ci/test-lintregel.mjs`, ook dat het herstel mag en dat een ander bestand in
+  `database/` het niet mag.
+- [A] `sql.raw` met een tekst die de regel niet kan lezen, blijft buiten de lintregel. Semgrep weigert zo'n tekst
+  al buiten een uitzondering met reden (`kysely-sql-zonder-parameters`).

@@ -51,13 +51,15 @@ export default defineConfig(
     },
   },
   {
-    // Alleen de adapter van personen en de migraties raken de tabellen persoon en herkomst. De domeinlaag
-    // valt erbuiten: die heeft een eigen no-restricted-syntax (hierboven), en een tweede blok zou die
-    // vervangen. Tests mogen de tabel lezen om de toestand te toetsen.
+    // Alleen de adapter van personen, de migraties en het herstel raken de tabellen persoon en herkomst. Het herstel
+    // zet de hele database terug, zoals de migraties (ADR-0025, aanvulling 2026-12-04). De domeinlaag valt erbuiten:
+    // die heeft een eigen no-restricted-syntax (hierboven), en een tweede blok zou die vervangen. Tests mogen de
+    // tabel lezen om de toestand te toetsen. Ook een rauwe query met sql`...` telt (#279).
     files: ['apps/api/src/**/*.ts'],
     ignores: [
       'apps/api/src/personen/adapters/**',
       'apps/api/src/database/migraties/**',
+      'apps/api/src/database/herstel.ts',
       '**/domain/**',
       '**/*.test.ts',
     ],
@@ -67,6 +69,11 @@ export default defineConfig(
         {
           selector:
             'CallExpression[callee.property.name=/^(selectFrom|insertInto|updateTable|deleteFrom|mergeInto|innerJoin|leftJoin|rightJoin|fullJoin)$/][arguments.0.value=/^(persoon|herkomst)(\\s|$)/]',
+          message: PERSONEN_VIA_POORT,
+        },
+        {
+          selector:
+            "TaggedTemplateExpression[tag.name='sql'] TemplateElement[value.raw=/\\b(from|join|into|update|table)\\s+(\\w+\\.)?\x22?(persoon|herkomst)\x22?(\\s|$|;|\\))/i]",
           message: PERSONEN_VIA_POORT,
         },
       ],

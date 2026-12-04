@@ -41,6 +41,8 @@ vulnerabilities:
       Stand 2026-12-03: ook de nieuwste digest 8beef589... heeft 3.5.9-1~deb13u1 zonder fix (Debian: fix uitgesteld);
       DT_NEEDED op 675c5324... opnieuw nagegaan, zelfde uitkomst; Node 24.22.3 met OpenSSL 3.5.9. Verlengd tot
       2026-12-17, akkoord eigenaar 2026-12-03 (#246).
+      Stand 2026-12-04: Debian heeft de fix (3.5.10-1~deb13u1), maar distroless nog geen digest ermee (nieuwste
+      8beef589..., 2026-12-01). Weghalen zodra Dependabot die brengt; einddatum niet veranderd.
     expired_at: 2026-12-17
   - id: CVE-2026-124709
     purls:
@@ -55,6 +57,8 @@ vulnerabilities:
       Stand 2026-12-03: ook de nieuwste digest 8beef589... heeft 3.5.9-1~deb13u1 zonder fix (Debian: fix uitgesteld);
       DT_NEEDED op 675c5324... opnieuw nagegaan, zelfde uitkomst; Node 24.22.3 met OpenSSL 3.5.9. Verlengd tot
       2026-12-17, akkoord eigenaar 2026-12-03 (#246).
+      Stand 2026-12-04: Debian heeft de fix (3.5.10-1~deb13u1), maar distroless nog geen digest ermee (nieuwste
+      8beef589..., 2026-12-01). Weghalen zodra Dependabot die brengt; einddatum niet veranderd.
     expired_at: 2026-12-17
   # axllent/mailpit:v1.34.0 en chrislusf/seaweedfs:4.54 (beide Alpine)
   - id: CVE-2026-107494
@@ -120,6 +124,24 @@ vulnerabilities:
       die in geen uitgebracht image zit (#303).
     expired_at: 2026-12-31
   # postgres:18.7
+  - id: CVE-2026-107494
+    purls:
+      - pkg:deb/debian/openssl
+      - pkg:deb/debian/openssl-provider-legacy
+    statement: >-
+      openssl en openssl-provider-legacy 3.5.9-1~deb13u1 in postgres:18.7. Debian heeft de fix (3.5.10-1~deb13u1)
+      sinds 2026-12-04, maar die zit in geen uitgebracht postgres-image (nieuwste build 2026-11-26, digest
+      64c8b0d3...). HIGH. Akkoord eigenaar 2026-12-04 voor een fix die in geen uitgebracht image zit (#325).
+    expired_at: 2027-01-03
+  - id: CVE-2026-124709
+    purls:
+      - pkg:deb/debian/openssl
+      - pkg:deb/debian/openssl-provider-legacy
+    statement: >-
+      openssl en openssl-provider-legacy 3.5.9-1~deb13u1 in postgres:18.7. Debian heeft de fix (3.5.10-1~deb13u1)
+      sinds 2026-12-04, maar die zit in geen uitgebracht postgres-image (nieuwste build 2026-11-26, digest
+      64c8b0d3...). HIGH. Akkoord eigenaar 2026-12-04 voor een fix die in geen uitgebracht image zit (#325).
+    expired_at: 2027-01-03
   - id: CVE-2025-61726
     purls:
       - pkg:golang/stdlib

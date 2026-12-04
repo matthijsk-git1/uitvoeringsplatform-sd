@@ -75,9 +75,21 @@ describe('verwerken: randgevallen (R-017)', () => {
   it('zonder toewijzing, een onbekend verzoek of een verzoek bij een andere melding: 404 op de melding', async () => {
     const { opslag, verwerken } = opzet();
 
-    expect(statusVoorWeigering(await fout(verwerken.verwerken(C99, 'M-1', 'CV-1', invoer('woont samen'))))).toBe(404);
-    expect(statusVoorWeigering(await fout(verwerken.verwerken(C15, 'M-1', 'CV-9', invoer('woont samen'))))).toBe(404);
-    expect(statusVoorWeigering(await fout(verwerken.verwerken(C15, 'M-2', 'CV-1', invoer('woont samen'))))).toBe(404);
+    expect(
+      statusVoorWeigering(
+        await fout(verwerken.verwerken(C99, 'M-1', 'CV-1', invoer('woont samen'), opslag.bijgewerktVan('M-1'))),
+      ),
+    ).toBe(404);
+    expect(
+      statusVoorWeigering(
+        await fout(verwerken.verwerken(C15, 'M-1', 'CV-9', invoer('woont samen'), opslag.bijgewerktVan('M-1'))),
+      ),
+    ).toBe(404);
+    expect(
+      statusVoorWeigering(
+        await fout(verwerken.verwerken(C15, 'M-2', 'CV-1', invoer('woont samen'), opslag.bijgewerktVan('M-2'))),
+      ),
+    ).toBe(404);
 
     ongewijzigd(opslag);
     expect(opslag.audit.map((a) => [a.regel.actor, a.regel.handeling, a.regel.objecttype, a.regel.objectId])).toEqual([
@@ -90,10 +102,16 @@ describe('verwerken: randgevallen (R-017)', () => {
   it('zonder wijziging, met een leeg onderwerp of zonder instemming: 422; niets verandert', async () => {
     const { opslag, verwerken } = opzet();
 
-    const zelfde = await fout(verwerken.verwerken(C15, 'M-1', 'CV-1', invoer('woont alleen')));
-    const onvolledig = await fout(verwerken.verwerken(C15, 'M-1', 'CV-1', [{ letter: 'a', inhoud: 'woont samen' }]));
+    const zelfde = await fout(
+      verwerken.verwerken(C15, 'M-1', 'CV-1', invoer('woont alleen'), opslag.bijgewerktVan('M-1')),
+    );
+    const onvolledig = await fout(
+      verwerken.verwerken(C15, 'M-1', 'CV-1', [{ letter: 'a', inhoud: 'woont samen' }], opslag.bijgewerktVan('M-1')),
+    );
     opslag.instemmingen.clear();
-    const zonderInstemming = await fout(verwerken.verwerken(C15, 'M-1', 'CV-1', invoer('woont samen')));
+    const zonderInstemming = await fout(
+      verwerken.verwerken(C15, 'M-1', 'CV-1', invoer('woont samen'), opslag.bijgewerktVan('M-1')),
+    );
 
     expect([zelfde, onvolledig, zonderInstemming].map(statusVoorWeigering)).toEqual([422, 422, 422]);
     expect(String(zelfde)).toContain('het verslag verandert niet');
@@ -112,31 +130,51 @@ describe('verwerken: randgevallen (R-017)', () => {
     ]);
   });
 
+  // Het onderwerp als veld, behalve bij een onbekende letter (ADR-0028, aanvulling 2026-12-04, #256).
   it.each([
-    ['een onbekende letter', [{ letter: 'h', inhoud: 'x' }], 'onbekend onderwerp h'],
-    ['een letter dubbel', [...invoer('woont samen'), { letter: 'a', inhoud: 'x' }], 'onderwerp a dubbel'],
+    ['een onbekende letter', [{ letter: 'h', inhoud: 'x' }], 'onbekend onderwerp h', { reden: 'ongeldig onderwerp' }],
+    [
+      'een letter dubbel',
+      [...invoer('woont samen'), { letter: 'a', inhoud: 'x' }],
+      'onderwerp a dubbel',
+      { reden: 'ongeldig onderwerp', onderwerp: 'a' },
+    ],
     [
       'niet van toepassing zonder reden',
-      [{ letter: 'a', nietVanToepassing: { reden: ' ' } }],
-      'onderwerp a: reden ontbreekt',
+      [...invoer('woont samen').filter((o) => o.letter !== 'c'), { letter: 'c', nietVanToepassing: { reden: ' ' } }],
+      'onderwerp c: reden ontbreekt',
+      { reden: 'ongeldig onderwerp', onderwerp: 'c' },
     ],
-  ])('%s: 422 met de reden ongeldig onderwerp, zonder lege letters; één auditregel', async (_wat, onderwerpen, zin) => {
-    const { opslag, verwerken } = opzet();
+    [
+      'inhoud én niet van toepassing',
+      [{ letter: 'e', inhoud: 'x', nietVanToepassing: { reden: 'y' } }],
+      'onderwerp e heeft inhoud én niet van toepassing',
+      { reden: 'ongeldig onderwerp', onderwerp: 'e' },
+    ],
+  ])(
+    '%s: 422 met de reden ongeldig onderwerp, zonder lege letters; één auditregel',
+    async (_wat, onderwerpen, zin, veld) => {
+      const { opslag, verwerken } = opzet();
 
-    const weigering = await fout(verwerken.verwerken(C15, 'M-1', 'CV-1', onderwerpen));
+      const weigering = await fout(verwerken.verwerken(C15, 'M-1', 'CV-1', onderwerpen, opslag.bijgewerktVan('M-1')));
 
-    expect(statusVoorWeigering(weigering)).toBe(422);
-    expect((weigering as NietVerstrekt).weigering).toEqual({ reden: 'ongeldig onderwerp' });
-    expect((weigering as NietVerstrekt).message).toBe(`Ongeldige invoer: ${zin}`);
-    ongewijzigd(opslag);
-    expect(regels(opslag)).toEqual([['corrigeren geweigerd', 'verslag']]);
-  });
+      expect(statusVoorWeigering(weigering)).toBe(422);
+      expect((weigering as NietVerstrekt).weigering).toEqual(veld);
+      expect((weigering as NietVerstrekt).message).toBe(`Ongeldige invoer: ${zin}`);
+      ongewijzigd(opslag);
+      expect(regels(opslag)).toEqual([['corrigeren geweigerd', 'verslag']]);
+    },
+  );
 
   it('een weigering van toegang (404) of al afgehandeld (409) krijgt geen reden', async () => {
-    const { verwerken } = opzet();
-    const zonderToegang = await fout(verwerken.verwerken(C99, 'M-1', 'CV-1', invoer('woont samen')));
-    await verwerken.verwerken(C15, 'M-1', 'CV-1', invoer('woont samen'));
-    const nogEens = await fout(verwerken.verwerken(C15, 'M-1', 'CV-1', invoer('woont samen met kind')));
+    const { opslag, verwerken } = opzet();
+    const zonderToegang = await fout(
+      verwerken.verwerken(C99, 'M-1', 'CV-1', invoer('woont samen'), opslag.bijgewerktVan('M-1')),
+    );
+    await verwerken.verwerken(C15, 'M-1', 'CV-1', invoer('woont samen'), opslag.bijgewerktVan('M-1'));
+    const nogEens = await fout(
+      verwerken.verwerken(C15, 'M-1', 'CV-1', invoer('woont samen met kind'), opslag.bijgewerktVan('M-1')),
+    );
 
     expect([zonderToegang, nogEens].map(statusVoorWeigering)).toEqual([404, 409]);
     expect(zonderToegang).not.toBeInstanceOf(NietVerstrekt);
@@ -145,9 +183,11 @@ describe('verwerken: randgevallen (R-017)', () => {
 
   it('al afgehandeld: 409, ook voor niet overnemen; er komt geen derde versie', async () => {
     const { opslag, verwerken, nietOvernemen } = opzet();
-    await verwerken.verwerken(C15, 'M-1', 'CV-1', invoer('woont samen'));
+    await verwerken.verwerken(C15, 'M-1', 'CV-1', invoer('woont samen'), opslag.bijgewerktVan('M-1'));
 
-    const nogEens = await fout(verwerken.verwerken(C15, 'M-1', 'CV-1', invoer('woont samen met kind')));
+    const nogEens = await fout(
+      verwerken.verwerken(C15, 'M-1', 'CV-1', invoer('woont samen met kind'), opslag.bijgewerktVan('M-1')),
+    );
     const toch = await fout(nietOvernemen.nietOvernemen(C15, 'M-1', 'CV-1', { uitleg: 'x' }));
 
     expect([nogEens, toch].map(statusVoorWeigering)).toEqual([409, 409]);
@@ -162,7 +202,7 @@ describe('verwerken: randgevallen (R-017)', () => {
   it('de nieuwe versie gaat ook in het concept, zodat de consulent verder werkt vanaf wat verstrekt is', async () => {
     const { opslag, verwerken } = opzet();
 
-    await verwerken.verwerken(C15, 'M-1', 'CV-1', invoer('woont samen'));
+    await verwerken.verwerken(C15, 'M-1', 'CV-1', invoer('woont samen'), opslag.bijgewerktVan('M-1'));
 
     expect(opslag.concepten.get('V-1')?.onderwerpen.find((o) => o.letter === 'a')?.inhoud).toBe('woont samen');
   });

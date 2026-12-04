@@ -23,6 +23,7 @@ const kennisgever = new Kennisgever(new KennisgevingOpslag(databases), mailer, w
 // was: de soort en de plek, niet de melding zelf, want die kan een adres bevatten.
 for (const soort of ['uncaughtException', 'unhandledRejection'] as const) {
   process.on(soort, (fout: unknown) => {
+    // eslint-disable-next-line no-console -- de stopregel komt uit logregel (via stopregel), met de gemeente '-'; hier staat het proces op omvallen (ADR-0003)
     console.error(stopregel(soort, fout));
     process.exit(1);
   });

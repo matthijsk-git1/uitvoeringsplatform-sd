@@ -3,8 +3,15 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { App } from './App';
 import type { OnderwerpInvoer } from './bff/verslag';
 import { gebruikNepBff, ok, type Route } from './test/nep-bff';
+import { conceptVeranderd } from './voorbeelden/concept-veranderd';
 import { nietOvergenomen } from './voorbeelden/niet-overgenomen';
-import { geenInstemming, geenWijziging, legeOnderwerpen, ongeldigOnderwerp } from './voorbeelden/niet-gedeeld';
+import {
+  geenInstemming,
+  geenWijziging,
+  legeOnderwerpen,
+  onbekendOnderwerp,
+  ongeldigOnderwerp,
+} from './voorbeelden/niet-gedeeld';
 import { metOpenCorrectie, naCorrecties, verstrekt } from './voorbeelden/verslag';
 import { verwerkt } from './voorbeelden/verwerkt';
 
@@ -240,6 +247,21 @@ describe('verwerken in een nieuwe versie', () => {
     expect(screen.queryByRole('alert')).toBeNull();
   });
 
+  it('wegklikken met een aanpassing voor het verzoek: de vraag van de browser; na verwerken niet meer (#272)', async () => {
+    const vraagtBijWeggaan = () => !window.dispatchEvent(new Event('beforeunload', { cancelable: true }));
+    verwerkt_(ok(verwerkt));
+    await open();
+    expect(vraagtBijWeggaan()).toBe(false);
+
+    fireEvent.change(inhoud('a'), { target: { value: 'Synthetisch: woont samen.' } });
+    expect(vraagtBijWeggaan()).toBe(true);
+
+    verwerken();
+    ja();
+    await screen.findByText(/^Het correctieverzoek is verwerkt/);
+    expect(vraagtBijWeggaan()).toBe(false);
+  });
+
   it('tijdens het verwerken: alleen-lezen, en een tweede klik stuurt niets', async () => {
     const wachtend: (() => void)[] = [];
     verwerkt_(ok(verwerkt));
@@ -294,8 +316,29 @@ describe('verwerken in een nieuwe versie', () => {
       );
     });
 
-    it('een onderwerp klopt niet: Opslaan noemt welk (review #251, K2)', async () => {
+    it('een onderwerp klopt niet: de fout aan dat veld, de focus erop (#256)', async () => {
       verwerkt_(() => ({ status: 422, lichaam: ongeldigOnderwerp }));
+      await open();
+
+      verwerken();
+      ja();
+
+      const fout = (await screen.findByRole('alert')).textContent;
+      expect(fout).toBe(
+        'Het correctieverzoek is niet verwerkt: onderwerp d klopt niet. Vul de inhoud in, of kies niet van toepassing met een reden, niet allebei. Is een tekst erg lang, maak hem dan korter.',
+      );
+      expect(fout).not.toContain('reden ontbreekt');
+      expect(inhoud('d').getAttribute('aria-invalid')).toBe('true');
+      expect(inhoud('d').getAttribute('aria-describedby')).toContain('inhoud-d-fout');
+      expect(document.getElementById('inhoud-d-fout')?.textContent).toBe(
+        'Dit onderwerp klopt niet. Vul de inhoud in, of kies niet van toepassing met een reden, niet allebei. Is een tekst erg lang, maak hem dan korter.',
+      );
+      expect(LETTERS.filter((l) => inhoud(l).getAttribute('aria-invalid') === 'true')).toEqual(['d']);
+      await waitFor(() => expect(document.activeElement).toBe(inhoud('d')));
+    });
+
+    it('een onderwerp klopt niet en de API noemt het niet: Opslaan noemt welk (review #251, K2)', async () => {
+      verwerkt_(() => ({ status: 422, lichaam: onbekendOnderwerp }));
       await open();
 
       verwerken();
@@ -305,7 +348,38 @@ describe('verwerken in een nieuwe versie', () => {
       expect(fout).toBe(
         'Het correctieverzoek is niet verwerkt: een onderwerp klopt niet. Vul per onderwerp de inhoud in, of kies niet van toepassing met een reden, niet allebei. Klik op Opslaan: dan zegt het scherm welk onderwerp het is.',
       );
-      expect(fout).not.toContain('reden ontbreekt');
+      expect(fout).not.toContain('onbekend onderwerp');
+      expect(LETTERS.filter((l) => inhoud(l).getAttribute('aria-invalid') === 'true')).toEqual([]);
+    });
+
+    it('het concept is intussen elders opgeslagen (409, B5): de invoer blijft, en wat opnieuw verwerken doet', async () => {
+      const elders = { ...metOpenCorrectie, bijgewerkt: '2026-11-14T08:30:00.000Z' };
+      eerstDanDaarna(metOpenCorrectie, elders);
+      verwerkt_(() => ({ status: 409, lichaam: conceptVeranderd }));
+      await open();
+      fireEvent.change(inhoud('a'), { target: { value: 'Synthetisch: woont samen.' } });
+
+      verwerken();
+      ja();
+
+      expect((await screen.findByRole('alert')).textContent).toBe(
+        'Het correctieverzoek is niet verwerkt: het verslag is intussen opgeslagen, in een ander tabblad of door een collega. Je invoer staat nog op het scherm. Verwerk je opnieuw, dan wordt wat nu op het scherm staat de nieuwe versie, en vervangt het wat er intussen is opgeslagen.',
+      );
+      expect(inhoud('a').value).toBe('Synthetisch: woont samen.');
+      expect(gets()).toHaveLength(2);
+      await waitFor(() =>
+        expect(document.activeElement).toBe(verzoek().getByRole('button', { name: 'Verwerken in een nieuwe versie' })),
+      );
+
+      // Opnieuw verwerken stuurt het concept zoals het nu is opgehaald.
+      verwerkt_(ok(verwerkt));
+      verwerken();
+      ja();
+      await screen.findByText(/^Het correctieverzoek is verwerkt/);
+      expect(posts().map((v) => (v.body as { bijgewerkt: unknown }).bijgewerkt)).toEqual([
+        metOpenCorrectie.bijgewerkt,
+        '2026-11-14T08:30:00.000Z',
+      ]);
     });
 
     it('geen instemming met berichten via het portaal: een vaste zin', async () => {

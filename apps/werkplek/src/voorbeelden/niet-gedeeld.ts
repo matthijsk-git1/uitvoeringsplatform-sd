@@ -43,10 +43,22 @@ export const geenWijziging: NietGedeeld = {
   reden: 'geen wijziging',
 };
 
-/** Verwerken met een onderwerp dat niet klopt, zoals niet van toepassing zonder reden (R-012). */
+/**
+ * Verwerken met een onderwerp dat niet klopt, zoals niet van toepassing zonder reden (R-012), met het onderwerp als
+ * veld (ADR-0028, aanvulling 2026-12-04).
+ */
 export const ongeldigOnderwerp: NietGedeeld = {
   statusCode: 422,
   error: 'Unprocessable Entity',
   message: 'Ongeldige invoer: onderwerp d: reden ontbreekt',
+  reden: 'ongeldig onderwerp',
+  onderwerp: 'd',
+};
+
+/** Verwerken met een letter die de API niet kent: dan noemt hij geen onderwerp. */
+export const onbekendOnderwerp: NietGedeeld = {
+  statusCode: 422,
+  error: 'Unprocessable Entity',
+  message: 'Ongeldige invoer: onbekend onderwerp h',
   reden: 'ongeldig onderwerp',
 };

@@ -163,7 +163,13 @@ describe('correctie van het verslag (golden cases GC-058 t/m GC-061)', () => {
     const t = opzet('2026-10-30T10:00:00.000Z');
     metOpenVerzoek(t.opslag, 'Ik woon niet alleen, ik woon samen.');
 
-    const verwerkt = await t.verwerken.verwerken(C15, 'M-1', 'CV-1', invoer('P-1 woont samen.'));
+    const verwerkt = await t.verwerken.verwerken(
+      C15,
+      'M-1',
+      'CV-1',
+      invoer('P-1 woont samen.'),
+      t.opslag.bijgewerktVan('M-1'),
+    );
     const naCorrigeren = regels(t.opslag);
 
     expect(verwerkt).toMatchObject({ verslag: 'V-1', versie: 2, verstrektAan: 'P-1', status: 'verwerkt' });

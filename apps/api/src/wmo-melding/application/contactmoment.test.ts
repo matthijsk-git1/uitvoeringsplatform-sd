@@ -264,4 +264,17 @@ describe('het contactmoment: randgevallen (R-019)', () => {
       vastleggen.vastleggen(teamleider, { kanaal: 'telefoon', onderwerp: 'algemene voorziening' }),
     ).rejects.toThrow('Geen consulent');
   });
+
+  it('zonder de rol consulent ook niet registreren als melding: geweigerd, niets geschreven (#302)', async () => {
+    const t = opzet();
+    await t.vastleggen.vastleggen(C15, { kanaal: 'telefoon', onderwerp: 'algemene voorziening', bsn: BSN_A });
+    const auditVoor = [...t.opslag.audit];
+    const teamleider = { id: 'TL-1', gemeente: vlietdorp, rollen: ['teamleider'] };
+    const inwoner = { id: 'u-kees', gemeente: vlietdorp, rollen: ['inwoner'] };
+
+    await expect(t.registreren.registreer(teamleider, 'K-1')).rejects.toThrow('Geen consulent');
+    await expect(t.registreren.registreer(inwoner, 'K-1')).rejects.toThrow('Geen consulent');
+    expect(t.opslag.meldingen).toEqual([]);
+    expect(t.opslag.audit).toEqual(auditVoor);
+  });
 });

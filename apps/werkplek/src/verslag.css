@@ -1,6 +1,5 @@
-/* Het verslag (VerslagScherm.tsx): de knoppen van de vraag of je wilt delen naast elkaar, zoals bij vrijgeven op de
-   documenten (documenten.css). Kandidaat voor een bouwsteen "bevestiging" in packages/design-system/, nu twee
-   schermen hem gebruiken. */
+/* Het verslag (VerslagCorrecties.tsx): de knoppen bij een correctieverzoek naast elkaar, zoals in de bevestiging
+   uit het design system (bevestiging.css). */
 .uitvoeringsplatform-verslag__knoppen {
   display: flex;
   flex-wrap: wrap;

@@ -3,7 +3,8 @@ import '@nl-design-system-candidate/button-css/button.css';
 import { Heading } from '@nl-design-system-candidate/heading-react/css';
 import { Paragraph } from '@nl-design-system-candidate/paragraph-react/css';
 // Een mededeling, zoals een fout; niet te verwarren met een Wmo-melding.
-import { Melding as Mededeling } from '@uitvoeringsplatform/design-system/melding';
+import { Keuzelijst } from '@uitvoeringsplatform/design-system/keuzelijst';
+import { Mededeling } from '@uitvoeringsplatform/design-system/mededeling';
 import { Veld } from '@uitvoeringsplatform/design-system/veld';
 import { type FormEvent, useEffect, useId, useRef, useState } from 'react';
 import { HERVERDEELREDENEN, herverdeel } from './bff/herverdelen';
@@ -132,26 +133,24 @@ export function HerverdeelFormulier({
         fout={fouten.naar}
       >
         {(koppeling) => (
-          <select {...koppeling} value={naar} onChange={(e) => zetNaar(e.target.value)}>
-            <option value="">Kies een consulent</option>
-            {keuzes.map((k) => (
-              <option key={k.id} value={k.id}>
-                {k.label}
-              </option>
-            ))}
-          </select>
+          <Keuzelijst
+            koppeling={koppeling}
+            leeg="Kies een consulent"
+            opties={keuzes.map((k) => ({ waarde: k.id, label: k.label }))}
+            gekozen={naar}
+            onKies={zetNaar}
+          />
         )}
       </Veld>
       <Veld id={`${id}-reden`} label="Reden" fout={fouten.reden}>
         {(koppeling) => (
-          <select {...koppeling} value={reden} onChange={(e) => zetReden(e.target.value)}>
-            <option value="">Kies een reden</option>
-            {HERVERDEELREDENEN.map((r) => (
-              <option key={r} value={r}>
-                {WOORDEN_BIJ_REDEN[r]}
-              </option>
-            ))}
-          </select>
+          <Keuzelijst
+            koppeling={koppeling}
+            leeg="Kies een reden"
+            opties={HERVERDEELREDENEN.map((r) => ({ waarde: r, label: WOORDEN_BIJ_REDEN[r] }))}
+            gekozen={reden}
+            onKies={zetReden}
+          />
         )}
       </Veld>
       <Veld

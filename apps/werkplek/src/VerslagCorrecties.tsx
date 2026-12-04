@@ -2,12 +2,12 @@ import { Button } from '@nl-design-system-candidate/button-react';
 import '@nl-design-system-candidate/button-css/button.css';
 import { Heading } from '@nl-design-system-candidate/heading-react/css';
 import { Paragraph } from '@nl-design-system-candidate/paragraph-react/css';
+import { Bevestiging } from '@uitvoeringsplatform/design-system/bevestiging';
 import { Kaart } from '@uitvoeringsplatform/design-system/kaart';
 // Een mededeling, zoals een fout of een bevestiging; niet te verwarren met een Wmo-melding.
-import { Melding as Mededeling } from '@uitvoeringsplatform/design-system/melding';
 import { Tabel } from '@uitvoeringsplatform/design-system/tabel';
 import { Veld } from '@uitvoeringsplatform/design-system/veld';
-import { type ReactNode, useEffect, useId, useRef } from 'react';
+import { useEffect, useRef } from 'react';
 import { correctieverzoekAnker } from './anker';
 import type { NietOvergenomen, Verslag, Verwerkt } from './bff/verslag';
 import { tijdstip } from './opmaak';
@@ -313,48 +313,5 @@ function NietOvernemen({
         </Button>
       </div>
     </>
-  );
-}
-
-/** De vraag of je het zeker weet, want het kan niet terug; de focus gaat naar de vraag. */
-export function Bevestiging({
-  kop: vraag,
-  niveau,
-  ja,
-  bezig,
-  onJa,
-  onAnnuleren,
-  children,
-}: {
-  kop: string;
-  niveau: 3 | 4;
-  ja: string;
-  bezig: boolean;
-  onJa: () => void;
-  onAnnuleren: () => void;
-  children: ReactNode;
-}) {
-  const kopId = useId();
-  const kop = useRef<HTMLHeadingElement>(null);
-  useEffect(() => kop.current?.focus(), []);
-  const Kop = `h${niveau}` as const;
-
-  return (
-    <section aria-labelledby={kopId}>
-      <Mededeling soort="info">
-        <Kop id={kopId} ref={kop} tabIndex={-1}>
-          {vraag}
-        </Kop>
-        <p>{children}</p>
-        <div className="uitvoeringsplatform-verslag__knoppen">
-          <Button purpose="primary" disabled={bezig} onClick={onJa}>
-            {ja}
-          </Button>
-          <Button purpose="secondary" disabled={bezig} onClick={onAnnuleren}>
-            Annuleren
-          </Button>
-        </div>
-      </Mededeling>
-    </section>
   );
 }

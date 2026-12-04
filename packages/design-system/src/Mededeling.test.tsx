@@ -1,24 +1,24 @@
 import { cleanup, render, screen } from '@testing-library/react';
 import { afterEach, describe, expect, it } from 'vitest';
-import { Melding } from './Melding';
+import { Mededeling } from './Mededeling';
 
 // Op wat een gebruiker van een schermlezer ervan merkt: rol, naam en beschrijving.
 
 afterEach(cleanup);
 
-describe('Melding', () => {
+describe('Mededeling', () => {
   it('zonder rol geen live-gebied', () => {
-    render(<Melding soort="neutraal">Doel: onderzoek.</Melding>);
+    render(<Mededeling soort="neutraal">Doel: onderzoek.</Mededeling>);
 
     expect(screen.getByText('Doel: onderzoek.').getAttribute('role')).toBeNull();
-    expect(screen.getByText('Doel: onderzoek.').className).toContain('uitvoeringsplatform-melding--neutraal');
+    expect(screen.getByText('Doel: onderzoek.').className).toContain('uitvoeringsplatform-mededeling--neutraal');
   });
 
   it('een fout als alert', () => {
     render(
-      <Melding soort="fout" rol="alert">
+      <Mededeling soort="fout" rol="alert">
         Niet gevonden.
-      </Melding>,
+      </Mededeling>,
     );
 
     expect(screen.getByRole('alert').textContent).toBe('Niet gevonden.');

@@ -1,4 +1,4 @@
-import { Melding as Mededeling } from '@uitvoeringsplatform/design-system/melding';
+import { Mededeling } from '@uitvoeringsplatform/design-system/mededeling';
 
 // De doelbalk (lo-fi W2; lofi-walking-skeleton.md, "Wat we leerden"): bovenaan elk scherm dat persoonsgegevens
 // raadpleegt staat met welk doel (R-005, ADR-0024), en dat de raadpleging in de audittrail komt.

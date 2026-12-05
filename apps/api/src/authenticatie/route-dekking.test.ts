@@ -49,7 +49,7 @@ describe('dekking van de routes', () => {
     expect(open).toEqual([]);
   });
 
-  it('@ToegangInUseCase alleen op routes voor één melding of het verslag ervan (ADR-0020, ADR-0028, ADR-0029, ADR-0030)', () => {
+  it('@ToegangInUseCase alleen op routes voor één melding, het verslag of een taak ervan (ADR-0020, ADR-0028, ADR-0029, ADR-0030)', () => {
     const metToegangInUseCase = alle
       .filter((r) => heeft(TOEGANG_IN_USE_CASE, r.handler, r.controller))
       .map((r) => r.naam);
@@ -59,6 +59,7 @@ describe('dekking van de routes', () => {
       'DocumentenController.lijst',
       'DocumentenController.ophalen',
       'DocumentenController.voegToe',
+      'TakenController.handelAf',
       'VersieVerschillenController.inzien',
       'VerslagController.bijwerken',
       'VerslagController.concept',

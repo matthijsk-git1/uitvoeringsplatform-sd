@@ -182,3 +182,80 @@ describe('GET /taken (W7)', () => {
     expect((await taken('tara')).status).toBe(403);
   });
 });
+
+describe('POST /meldingen/:id/taken/:taak/afhandelen (besluit 6)', () => {
+  const handelAf = async (melding: string, taak: string, gebruiker?: string) =>
+    fetch(`${basis}/meldingen/${melding}/taken/${taak}/afhandelen`, {
+      method: 'POST',
+      ...(gebruiker ? { headers: { authorization: `Bearer ${gebruikers[gebruiker]?.token ?? ''}` } } : {}),
+    });
+
+  /** Een eigen melding van fatima met een open overdracht, alleen voor deze test. */
+  async function eigenOverdracht(naam: string): Promise<{ melding: string; taak: string }> {
+    const melding = id(naam);
+    await new MeldingOpslag(databases).opslaan(vlietdorp, {
+      id: melding,
+      meldingsdatum: '2026-11-02',
+      toegewezenAan: gebruikers['fatima']?.id ?? '',
+      team: STANDAARDTEAM,
+    });
+    return { melding, taak: await voegOverdrachtToe(vlietdorp, melding) };
+  }
+
+  const auditOp = (objectId: string) =>
+    databases
+      .voor(vlietdorp)
+      .selectFrom('audit')
+      .select(['actor', 'handeling', 'objecttype', 'doel'])
+      .where('object_id', '=', objectId)
+      .execute();
+
+  it('fatima: 200, daarna niet meer in Mijn taken; een auditregel op de taak; een tweede keer 409', async () => {
+    const { melding, taak } = await eigenOverdracht('T-A1');
+
+    const antwoord = await handelAf(melding, taak, 'fatima');
+
+    expect(antwoord.status).toBe(200);
+    expect(await antwoord.json()).toEqual({ taak, status: 'afgehandeld' });
+    expect(vanDezeRun((await taken('fatima')).taken).map((t) => t.id)).not.toContain(taak);
+    const detail = (await (
+      await fetch(`${basis}/meldingen/${melding}`, {
+        headers: { authorization: `Bearer ${gebruikers['fatima']?.token ?? ''}` },
+      })
+    ).json()) as { taken: { id: string; status: string; eigenaar: string | null }[] };
+    expect(detail.taken).toEqual([
+      expect.objectContaining({ id: taak, status: 'afgehandeld', eigenaar: gebruikers['fatima']?.id }),
+    ]);
+    expect(await auditOp(taak)).toEqual([
+      { actor: gebruikers['fatima']?.id, handeling: 'taak afhandelen', objecttype: 'taak', doel: 'onderzoek' },
+    ]);
+
+    expect((await handelAf(melding, taak, 'fatima')).status).toBe(409);
+  });
+
+  it('zonder toewijzing (daan) en als teamleider (tara): 404 met een auditregel op de melding, niets afgehandeld', async () => {
+    const { melding, taak } = await eigenOverdracht('T-A2');
+
+    expect((await handelAf(melding, taak, 'daan')).status).toBe(404);
+    expect((await handelAf(melding, taak, 'tara')).status).toBe(404);
+
+    expect(
+      (await auditOp(melding)).filter((r) => r.handeling === 'taak afhandelen geweigerd').map((r) => r.actor),
+    ).toEqual([gebruikers['daan']?.id, gebruikers['tara']?.id]);
+    expect(vanDezeRun((await taken('fatima')).taken).map((t) => t.id)).toContain(taak);
+  });
+
+  it('andere gemeente: iris met de melding en taak van Vlietdorp krijgt 404, en Vlietdorp blijft ongemoeid', async () => {
+    const { melding, taak } = await eigenOverdracht('T-A3');
+
+    expect((await handelAf(melding, taak, 'iris')).status).toBe(404);
+    expect(vanDezeRun((await taken('fatima')).taken).map((t) => t.id)).toContain(taak);
+    expect(await auditOp(taak)).toEqual([]);
+  });
+
+  it('zonder token: 401', async () => {
+    const { melding, taak } = await eigenOverdracht('T-A4');
+
+    expect((await handelAf(melding, taak)).status).toBe(401);
+  });
+});

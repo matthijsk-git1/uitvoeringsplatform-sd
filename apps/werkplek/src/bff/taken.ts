@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { json } from './basis';
+import { CSRF, json, opnieuwNa } from './basis';
 
 // Mijn taken (W7): de open taken van de meldingen die aan jou zijn toegewezen (`GET /api/taken`, ADR-0029, aanvulling
 // 2026-12-05). De API schrijft per getoonde melding een auditregel `raadplegen` met het doel `onderzoek`.
@@ -20,4 +20,19 @@ export type MijnTaak = MijnTaken['taken'][number];
 
 export async function haalTaken(): Promise<MijnTaken> {
   return json(await fetch('/api/taken'), mijnTakenSchema);
+}
+
+/**
+ * Een taak `overdracht` afhandelen (besluit 6; `POST /api/meldingen/:id/taken/:taak/afhandelen`). Geeft de HTTP-status
+ * terug en bij een 503 na hoeveel seconden opnieuw; de aanroeper beslist wat 404, 409 of 503 betekent.
+ */
+export async function handelOverdrachtAf(
+  melding: string,
+  taak: string,
+): Promise<{ status: number; opnieuwNa: number | null }> {
+  const antwoord = await fetch(
+    `/api/meldingen/${encodeURIComponent(melding)}/taken/${encodeURIComponent(taak)}/afhandelen`,
+    { method: 'POST', headers: CSRF },
+  );
+  return { status: antwoord.status, opnieuwNa: antwoord.status === 503 ? opnieuwNa(antwoord) : null };
 }

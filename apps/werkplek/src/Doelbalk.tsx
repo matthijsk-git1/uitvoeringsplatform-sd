@@ -32,12 +32,15 @@ export const DOELEN = {
       'Je ziet de meldingen die aan jou zijn toegewezen, voor het onderzoek na de melding (Wmo 2015, art. 5.1.1 lid 1).',
   },
   // Mijn taken (W7), `GET /taken`: `raadplegen` met `onderzoek` per getoonde melding (taken-bekijken.ts; besluit 5 in
-  // plan-vervolg-in-sporen.md, nagekeken op 2026-12-05).
+  // plan-vervolg-in-sporen.md, nagekeken op 2026-12-05). Een overdracht afhandelen,
+  // `POST /meldingen/:id/taken/:taak/afhandelen`, schrijft `taak afhandelen` met hetzelfde doel, ook bij een weigering
+  // (overdracht-afhandelen.ts, besluit 6).
   taken: {
     code: 'onderzoek',
     uitleg:
       'Je ziet de open taken bij de meldingen die aan jou zijn toegewezen, voor het onderzoek na de melding ' +
       '(Wmo 2015, art. 5.1.1 lid 1). Elke melding in de lijst telt als een raadpleging.',
+    audit: 'Deze raadpleging komt met dit doel in de audittrail; een overdracht afhandelen ook.',
   },
   zaak: {
     code: 'onderzoek',

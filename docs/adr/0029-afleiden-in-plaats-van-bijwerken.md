@@ -90,3 +90,22 @@ Spoor 3 van `docs/ontwerp/plan-vervolg-in-sporen.md`, met akkoord van Matthijs o
 - [F] Getest in `taken.controller.test.ts` (over HTTP met de echte guards: 401, 403, andere gemeente, de vaste
   velden, de audit) en `taken.integratie.test.ts` (echte database en Keycloak: zonder toewijzing, afgehandeld, andere
   gemeente, een mogelijke dubbele persoon zonder naam).
+- [F] Een taak `overdracht` afhandelen (besluit 6, akkoord van Matthijs op 2026-12-05; R-010):
+  `POST /meldingen/:id/taken/:taak/afhandelen`. Alleen de consulent aan wie de melding nu is toegewezen, met het
+  doel `onderzoek`. Het is een meldingroute, dus elke weigering geeft 404 met een auditregel, ook zonder rol consulent
+  (`@ToegangInUseCase`, ADR-0020). Afhandelen is een rij in `taakafhandeling`, zoals bij de correctie; er wordt niets
+  bijgewerkt. Een taak van een andere soort geeft ook 404: een correctieverzoek handel je af op het verslag (R-017),
+  een mogelijke dubbele persoon nog niet (V7 in R-006). Al afgehandeld geeft 409. Eerst de lock op de melding, dan
+  toetsen (ADR-0033, LES-0015): na de lock ziet een tweede afhandeling de eerste (409), en na herverdelen naar een
+  ander ziet de vorige consulent dat de melding niet meer van haar is (404). Even bezet geeft 503 met een auditregel
+  `taak afhandelen bezet`.
+- [P] Namen, ter beoordeling: in de audit `taak afhandelen` op objecttype `taak` (het ID van de taak), en bij een
+  weigering `taak afhandelen geweigerd` op de melding, of op de taak bij 409. In de werkplek een knop "Afhandelen"
+  bij elke open overdracht op Mijn taken, zonder vraag vooraf, met de toegankelijke naam "Overdracht van melding
+  M-1 van <sinds> afhandelen". Daarna komt de lijst opnieuw en verschijnt er een zin in de statusregio. Waarom
+  `taak afhandelen` en niet `overdracht afhandelen`: de route en de tabel zijn algemeen voor taken, en de audit noemt
+  de taak, waarvan de soort vastligt. Een tweede soort die je zo afhandelt, krijgt dan dezelfde regel.
+- [F] Getest in `overdracht-afhandelen.test.ts` (met een geheugenopslag die schrijven zonder lock weigert),
+  `taken.controller.test.ts` (over HTTP), `taken.integratie.test.ts` (echte database en Keycloak: zonder toewijzing,
+  een teamleider, een andere gemeente, zonder token) en `taken-gelijktijdig.integratie.test.ts` (twee echte
+  transacties met `pg_blocking_pids`).

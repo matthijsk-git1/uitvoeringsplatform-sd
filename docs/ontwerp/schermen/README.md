@@ -45,6 +45,10 @@ Is de Chromium van Playwright daar een andere versie dan het pakket vraagt, kies
 
 ![Mijn taken, Een taak van elke soort, de oudste eerst](werkplek/taken--vol.png)
 
+#### Na het afhandelen van de overdracht: de bevestiging en de lijst zonder die taak
+
+![Mijn taken, Na het afhandelen van de overdracht: de bevestiging en de lijst zonder die taak](werkplek/taken--overdracht-afgehandeld.png)
+
 #### Geen open taken
 
 ![Mijn taken, Geen open taken](werkplek/taken--leeg.png)

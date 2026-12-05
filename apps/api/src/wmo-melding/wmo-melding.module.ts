@@ -12,6 +12,7 @@ import { PortaalOpslag } from './adapters/database/portaal-opslag.js';
 import { MijnTeamsOpslag, TeamOpslag } from './adapters/database/team-opslag.js';
 import { VerdeelOpslag } from './adapters/database/verdeel-opslag.js';
 import { VerslagOpslag } from './adapters/database/verslag-opslag.js';
+import { TaakOpslag } from './adapters/database/taak-opslag.js';
 import { ZaakOpslag } from './adapters/database/zaak-opslag.js';
 import { ContactmomentController } from './adapters/http/contactmoment.controller.js';
 import { DocumentenController } from './adapters/http/documenten.controller.js';
@@ -45,6 +46,7 @@ import { ConceptBijwerken, ConceptInzien } from './application/verslag-opstellen
 import { VersieVerschillenInzien } from './application/versie-verschillen.js';
 import { VerslagReageren } from './application/verslag-reageren.js';
 import { VerslagVerstrekken } from './application/verslag-verstrekken.js';
+import { OverdrachtAfhandelen } from './application/overdracht-afhandelen.js';
 import { TakenBekijken } from './application/taken-bekijken.js';
 import { WerkvoorraadBekijken } from './application/werkvoorraad-bekijken.js';
 import { verdeelNaOntvangst } from './verdelen-na-ontvangst.js';
@@ -124,6 +126,12 @@ import { verdeelNaOntvangst } from './verdelen-na-ontvangst.js';
       useFactory: (opslag: MeldingOpslag, audit: Audittrail) =>
         new WerkvoorraadBekijken(opslag, audit, () => vandaagInNederland()),
       inject: [MeldingOpslag, Audittrail],
+    },
+    {
+      provide: OverdrachtAfhandelen,
+      useFactory: (databases: GemeenteDatabases) =>
+        new OverdrachtAfhandelen(new TaakOpslag(databases), () => nuAlsTijdstip()),
+      inject: [GemeenteDatabases],
     },
     {
       provide: TakenBekijken,

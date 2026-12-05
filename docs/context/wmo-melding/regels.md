@@ -357,13 +357,20 @@ zaak volgen`). Wie nog geen persoon is, krijgt een lege lijst zonder auditregel.
   - Open taken gaan mee bij herverdelen en overdragen (`besluiten-briefing-d.md`, punt 16): de
     eigenaar van een open taak is de consulent aan wie de melding nu is toegewezen; afgeleid, niet
     opgeslagen (ADR-0029). `GET /meldingen/:id` toont de taken met die eigenaar.
-  - [Q] Wie handelt de taak `overdracht` af, en wanneer?
+  - [F] Wie handelt de taak `overdracht` af: besloten door Matthijs op 2026-12-05 (besluit 6 in
+    `docs/ontwerp/plan-vervolg-in-sporen.md`). De consulent aan wie de melding nu is toegewezen, met één handeling
+    (`POST /meldingen/:id/taken/:taak/afhandelen`, in de werkplek "Afhandelen" op Mijn taken), met doel `onderzoek` en
+    één auditregel `taak afhandelen` op de taak. Weigeren: geen toegang of een andere soort taak 404, al afgehandeld
+    409, elk met een auditregel `taak afhandelen geweigerd` (ADR-0029, aanvulling 2026-12-05). [P] De namen van de
+    handeling in het scherm en de audit liggen ter beoordeling voor. [Q] Wanneer de consulent haar afhandelt, zegt de
+    regel niet: er is geen termijn.
 - Golden cases: GC-044 t/m GC-049
 - Code: `apps/api/src/wmo-melding/domain/herverdelen.ts` (`toetsReden`, `teOverdragen`, en de invoerfouten van
   2026-11-13 in `naarHuidigeConsulent` en `overdrachtAanZelfde`); de use cases `melding-herverdelen.ts` en
   `werk-overdragen.ts`; de routes `POST /meldingen/:id/herverdelen` en `POST /teams/:team/overdragen`
   in `werkvoorraad.controller.ts`; migratie `0009-taak-overdracht.ts`, en `0018-taak-zonder-eigenaar.ts`
-  (eigenaar en status van de taak weg, ADR-0029)
+  (eigenaar en status van de taak weg, ADR-0029); de taak afhandelen in `overdracht-afhandelen.ts` en
+  `taken.controller.ts`
 
 ## R-011 Voorbereiden: alleen de eigen melding (voorlopig)
 

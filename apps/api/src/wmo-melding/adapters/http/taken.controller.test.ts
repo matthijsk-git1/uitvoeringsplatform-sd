@@ -17,6 +17,8 @@ import { TokenControle } from '../../../authenticatie/token-controle.js';
 import { type GemeenteId, parseGemeente } from '../../../gemeente/gemeente.js';
 import { TESTBSN_A } from '../../../testhulp/bsn.testhulp.js';
 import type { OpenTaak, OpenTakenLezer } from '../../application/poorten.js';
+import { GeheugenTaakopslag } from '../../application/geheugen-taakopslag.testhulp.js';
+import { OverdrachtAfhandelen } from '../../application/overdracht-afhandelen.js';
 import { MIJN_TAAK_VELDEN, TakenBekijken } from '../../application/taken-bekijken.js';
 import { TakenController } from './taken.controller.js';
 
@@ -58,9 +60,13 @@ const lezer: OpenTakenLezer = {
   },
 };
 
+// Voor het afhandelen (besluit 6): een melding van u-fatima met een open overdracht, in het geheugen.
+const taakopslag = new GeheugenTaakopslag();
+
 @Module({
   controllers: [TakenController],
   providers: [
+    { provide: OverdrachtAfhandelen, useValue: new OverdrachtAfhandelen(taakopslag, () => '2026-11-20T10:00:00.000Z') },
     {
       provide: TakenBekijken,
       useValue: new TakenBekijken(lezer, {
@@ -98,6 +104,11 @@ afterAll(async () => {
 beforeEach(() => {
   audit.length = 0;
   gelezen.length = 0;
+  taakopslag.audit = [];
+  taakopslag.meldingen = [
+    { id: 'M-1', meldingsdatum: '2026-11-02', toegewezenAan: 'u-fatima', status: 'in behandeling', team: 'T-V1' },
+  ];
+  taakopslag.taken = [{ id: 'T-1', melding: 'M-1', soort: 'overdracht', correctieverzoek: null, afgehandeld: null }];
 });
 
 const vraag = async (token?: string) =>
@@ -220,5 +231,63 @@ describe('GET /taken (W7)', () => {
     expect((await vraag(token)).status).toBe(403);
     expect(audit).toEqual([]);
     expect(gelezen).toEqual([]);
+  });
+});
+
+describe('POST /meldingen/:id/taken/:taak/afhandelen (besluit 6)', () => {
+  const handelAf = async (token?: string, pad = '/meldingen/M-1/taken/T-1/afhandelen') =>
+    fetch(`${basis}${pad}`, {
+      method: 'POST',
+      ...(token ? { headers: { authorization: `Bearer ${token}` } } : {}),
+    });
+
+  it('fatima, met de melding: 200, afgehandeld, een auditregel op de taak', async () => {
+    const token = await maakToken(sleutels, { realm: 'vlietdorp', rollen: ['consulent'], sub: 'u-fatima' });
+
+    const antwoord = await handelAf(token);
+
+    expect(antwoord.status).toBe(200);
+    expect(await antwoord.json()).toEqual({ taak: 'T-1', status: 'afgehandeld' });
+    expect(taakopslag.audit.map((a) => [a.gemeente, a.regel.handeling, a.regel.objecttype])).toEqual([
+      ['vlietdorp', 'taak afhandelen', 'taak'],
+    ]);
+  });
+
+  it('een tweede keer: 409', async () => {
+    const token = await maakToken(sleutels, { realm: 'vlietdorp', rollen: ['consulent'], sub: 'u-fatima' });
+    await handelAf(token);
+
+    expect((await handelAf(token)).status).toBe(409);
+  });
+
+  it.each([
+    ['zonder toewijzing (daan)', 'vlietdorp', ['consulent'], 'u-daan'],
+    ['een teamleider', 'vlietdorp', ['teamleider'], 'u-tara'],
+    // Een andere gemeente toetst taken.integratie.test.ts tegen de database; de geheugenopslag kent er één.
+  ])('%s: 404 met een auditregel geweigerd, niets afgehandeld', async (_naam, realm, rollen, sub) => {
+    const token = await maakToken(sleutels, { realm, rollen, sub });
+
+    expect((await handelAf(token)).status).toBe(404);
+    expect(taakopslag.audit.map((a) => a.regel.handeling)).toEqual(['taak afhandelen geweigerd']);
+    expect(taakopslag.taken[0]?.afgehandeld).toBeNull();
+  });
+
+  it('een inwoner: 403, geen auditregel', async () => {
+    const token = await maakToken(sleutels, { realm: 'vlietdorp', rollen: ['inwoner'], sub: 'u-kees', bsn: TESTBSN_A });
+
+    expect((await handelAf(token)).status).toBe(403);
+    expect(taakopslag.audit).toEqual([]);
+  });
+
+  it('zonder token: 401, geen auditregel', async () => {
+    expect((await handelAf()).status).toBe(401);
+    expect(taakopslag.audit).toEqual([]);
+  });
+
+  it('een ongeldig taak-ID in het pad: 400 zonder auditregel', async () => {
+    const token = await maakToken(sleutels, { realm: 'vlietdorp', rollen: ['consulent'], sub: 'u-fatima' });
+
+    expect((await handelAf(token, '/meldingen/M-1/taken/T%201/afhandelen')).status).toBe(400);
+    expect(taakopslag.audit).toEqual([]);
   });
 });

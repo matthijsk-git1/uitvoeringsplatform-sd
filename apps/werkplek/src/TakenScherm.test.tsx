@@ -1,4 +1,4 @@
-import { render, screen, within } from '@testing-library/react';
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { beforeEach, describe, expect, it } from 'vitest';
 import { App } from './App';
 import { gebruikNepBff, ok } from './test/nep-bff';
@@ -44,14 +44,16 @@ describe('mijn taken (ingelogd als consulent)', () => {
         'M-1',
         'De teamleider heeft deze melding aan jou toegewezen, herverdeeld of overgedragen.',
         '12 november 2026 om 10:15',
+        'Afhandelen',
       ],
       [
         'Mogelijke dubbele persoon',
         'M-3',
         'Een persoon zonder BSN bij deze melding lijkt op een persoon die de gemeente al kent. Beoordelen kan nog niet.',
         '13 november 2026 om 15:30',
+        '',
       ],
-      ['Correctieverzoek', 'M-1', 'De inwoner vraagt een correctie op het verslag.', '16 november 2026 om 09:05'],
+      ['Correctieverzoek', 'M-1', 'De inwoner vraagt een correctie op het verslag.', '16 november 2026 om 09:05', ''],
     ]);
   });
 
@@ -77,6 +79,7 @@ describe('mijn taken (ingelogd als consulent)', () => {
     expect(kop.getByRole('link', { name: 'Mijn taken' }).getAttribute('aria-current')).toBe('page');
     expect(screen.getByText('Doel: onderzoek.')).toBeDefined();
     expect(screen.getByText(/Elke melding in de lijst telt als een raadpleging/)).toBeDefined();
+    expect(screen.getByText(/een overdracht afhandelen ook/)).toBeDefined();
   });
 
   it('geen open taken: een zin, geen tabel', async () => {
@@ -95,6 +98,56 @@ describe('mijn taken (ingelogd als consulent)', () => {
 
     expect((await screen.findByRole('alert')).textContent).toContain('De taken konden niet worden opgehaald.');
     expect(screen.queryByRole('table')).toBeNull();
+  });
+});
+
+describe('een overdracht afhandelen (besluit 6)', () => {
+  const KNOP = 'Overdracht van melding M-1 van 12 november 2026 om 10:15 afhandelen';
+
+  it('alleen een overdracht heeft de knop', async () => {
+    open();
+
+    await rijen();
+    expect(screen.getAllByRole('button', { name: /afhandelen$/ }).map((b) => b.getAttribute('aria-label'))).toEqual([
+      KNOP,
+    ]);
+  });
+
+  it('afhandelen: POST met de CSRF-header, daarna de lijst opnieuw en een bevestiging in de statusregio', async () => {
+    let afgehandeld = false;
+    bff.routes['POST /api/meldingen/M-1/taken/T-1/afhandelen'] = () => {
+      afgehandeld = true;
+      return { status: 200, lichaam: { taak: 'T-1', status: 'afgehandeld' } };
+    };
+    bff.routes['GET /api/taken'] = () =>
+      ok(afgehandeld ? { taken: takenVanElkeSoort.taken.slice(1) } : takenVanElkeSoort)();
+    open();
+
+    fireEvent.click(await screen.findByRole('button', { name: KNOP }));
+
+    expect(
+      (await screen.findByText('De overdracht van melding M-1 is afgehandeld.')).closest('[role="status"]'),
+    ).not.toBeNull();
+    await waitFor(() => expect(screen.queryByRole('button', { name: KNOP })).toBeNull());
+    const post = bff.verzoeken.find((v) => v.methode === 'POST');
+    expect(post?.pad).toBe('/api/meldingen/M-1/taken/T-1/afhandelen');
+    expect(post?.headers.get('x-werkplek')).toBe('1');
+    expect(bff.verzoeken.filter((v) => v.pad === '/api/taken')).toHaveLength(2);
+  });
+
+  it.each([
+    [404, {}, 'Melding M-1 is niet (meer) aan jou toegewezen. De overdracht is niet afgehandeld.'],
+    [409, {}, 'De overdracht van melding M-1 was al afgehandeld.'],
+    [503, { 'retry-after': '2' }, 'Melding M-1 is even bezet. Probeer het over 2 seconden opnieuw.'],
+    [500, {}, 'Afhandelen van de overdracht van melding M-1 is niet gelukt. Probeer het opnieuw.'],
+  ])('de API antwoordt %i: een zin in de statusregio, de lijst opnieuw', async (status, headers, zin) => {
+    bff.routes['POST /api/meldingen/M-1/taken/T-1/afhandelen'] = () => ({ status, headers });
+    open();
+
+    fireEvent.click(await screen.findByRole('button', { name: KNOP }));
+
+    expect(await screen.findByText(zin)).toBeDefined();
+    await waitFor(() => expect(bff.verzoeken.filter((v) => v.pad === '/api/taken')).toHaveLength(2));
   });
 });
 

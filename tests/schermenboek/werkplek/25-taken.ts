@@ -3,7 +3,7 @@ import { geenTaken, takenVanElkeSoort } from '../../../apps/werkplek/src/voorbee
 import { ok, PEILDATUM, type Scherm } from '../scherm.ts';
 
 // Mijn taken (W7): de open taken van de meldingen die aan jou zijn toegewezen, met soort, melding, aanleiding en sinds
-// wanneer. De voorbeelden zijn die van de componenttests.
+// wanneer, en een overdracht afhandelen (besluit 6). De voorbeelden zijn die van de componenttests.
 export const scherm: Scherm = {
   titel: 'Mijn taken',
   wie: consulent,
@@ -14,6 +14,24 @@ export const scherm: Scherm = {
       adres: `/taken?peildatum=${PEILDATUM}`,
       bff: { 'GET /api/taken': ok(takenVanElkeSoort) },
       klaar: (pagina) => pagina.getByRole('table', { name: /^Mijn taken/ }),
+    },
+    {
+      naam: 'overdracht-afgehandeld',
+      beschrijving: 'Na het afhandelen van de overdracht: de bevestiging en de lijst zonder die taak',
+      adres: `/taken?peildatum=${PEILDATUM}`,
+      bff: {
+        'GET /api/taken': (eerder) =>
+          ok(
+            eerder.includes('POST /api/meldingen/M-1/taken/T-1/afhandelen')
+              ? { taken: takenVanElkeSoort.taken.slice(1) }
+              : takenVanElkeSoort,
+          ),
+        'POST /api/meldingen/M-1/taken/T-1/afhandelen': ok({ taak: 'T-1', status: 'afgehandeld' }),
+      },
+      handeling: async (pagina) => {
+        await pagina.getByRole('button', { name: /^Overdracht van melding M-1 .* afhandelen$/ }).click();
+      },
+      klaar: (pagina) => pagina.getByRole('status').getByText('De overdracht van melding M-1 is afgehandeld.'),
     },
     {
       naam: 'leeg',

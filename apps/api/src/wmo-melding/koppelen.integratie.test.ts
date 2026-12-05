@@ -119,6 +119,42 @@ describe('koppelen in de database (R-006)', () => {
     expect(koppelingen.map((k) => k.persoon)).toEqual([personen[0]?.id, personen[0]?.id]);
   });
 
+  it('een mogelijke dubbele persoon is een taak bij de zaak, zonder iets van persoon of kandidaat (besluit 4)', async () => {
+    const koppelen = new PersoonKoppelen(new GesimuleerdeBrp({ vlietdorp: {} }), randomUUID);
+    const opslag = new ZaakOpslag(databases);
+    // Een eigen achternaam, zodat personen uit andere tests niet meetellen (LES-0011).
+    const gegevens = {
+      achternaam: `Dubbel-${randomUUID()}`,
+      voornamen: 'Sam',
+      geboortedatum: '1985-02-14',
+      postcode: '0000 ZZ',
+      huisnummer: '7',
+    };
+    const eerste = await nieuweMelding();
+    const tweede = await nieuweMelding();
+    const { persoon: kandidaat } = await opslag.binnen(vlietdorp, (o) =>
+      koppelen.koppel(vlietdorp, o, eerste, 'cliënt', { soort: 'zonder bsn', gegevens }),
+    );
+    const { persoon } = await opslag.binnen(vlietdorp, (o) =>
+      koppelen.koppel(vlietdorp, o, tweede, 'cliënt', { soort: 'zonder bsn', gegevens }),
+    );
+
+    const { taken } = await new MeldingOpslag(databases).inhoud(vlietdorp, tweede);
+    expect(taken).toEqual([
+      {
+        id: expect.any(String) as string,
+        soort: 'mogelijke dubbele persoon',
+        correctieverzoek: null,
+        afgehandeld: null,
+      },
+    ]);
+    const tekst = JSON.stringify(taken);
+    expect(tekst).not.toContain(persoon);
+    expect(tekst).not.toContain(kandidaat);
+    expect(tekst).not.toContain(gegevens.achternaam);
+    expect((await new MeldingOpslag(databases).inhoud(vlietdorp, eerste)).taken).toEqual([]);
+  });
+
   it('een databasefout noemt het BSN niet', async () => {
     const bsn = willekeurigTestnummer();
     const fout = await new ZaakOpslag(databases)

@@ -9,5 +9,5 @@
     "noEmit": true,
     "declaration": false
   },
-  "include": ["src", "vitest.config.ts"]
+  "include": ["src", "overzicht", "vitest.config.ts"]
 }

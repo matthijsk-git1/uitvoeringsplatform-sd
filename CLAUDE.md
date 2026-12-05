@@ -195,7 +195,7 @@ TypeScript strict; geen `any` zonder reden in een commentaar.
 - `pnpm --filter @uitvoeringsplatform/api kennisgever`: de kennisgever na `pnpm build` (ADR-0031): elke
   `KENNISGEVER_INTERVAL_SECONDEN` (standaard 60) per gemeente de berichten die aan de beurt zijn, als de rol
   `kennisgever_<gemeente>` (`KENNISGEVER_<NAAM>_PASSWORD`); mail via `SMTP_HOST` en `SMTP_PORT`, met TLS tenzij
-  `SMTP_TLS=nee`; de link uit `PORTAAL_URL`; optioneel `MAIL_AFZENDER`. Stopt netjes bij SIGTERM. In het
+  `SMTP_TLS=nee`; de link naar het bericht zelf uit `PORTAAL_URL` (Awb 2:10 lid 2); optioneel `MAIL_AFZENDER`. Stopt netjes bij SIGTERM. In het
   cluster een eigen Deployment met het image van de API
 - `bash scripts/ci/testclient.sh`: zet de testclient (wachtwoordgrant, alleen voor tests) in elke
   realm van een draaiende Keycloak; staat bewust niet in de realm-export (dreigingsmodel M2).
@@ -236,7 +236,9 @@ TypeScript strict; geen `any` zonder reden in een commentaar.
   audit per melding; optioneel `?peildatum=JJJJ-MM-DD`, ADR-0020); `POST /meldingen/:id/herverdelen`
   (teamleider van het team, met `naar`, `reden`, `toelichting`; 404 of 422 met een auditregel, ook 422 als `naar` de huidige consulent is, R-010)
   en `POST /teams/:team/overdragen` (`van`, `naar`, `reden`; zonder rol teamleider 403, 422 als `van` gelijk is aan `naar`, ADR-0027).
-  `GET /mijn-teams` (teamleider): de eigen teams met hun consulenten op naam, een auditregel per team (ADR-0034). Na
+  `GET /mijn-teams` (teamleider): de eigen teams met hun consulenten op naam, een auditregel per team (ADR-0034).
+  `GET /taken` (consulent): de open taken van de meldingen die nu aan jou zijn toegewezen, de oudste eerst, met een
+  auditregel `raadplegen` per getoonde melding (W7, ADR-0029, aanvulling 2026-12-05). Na
   `POST /portaal/meldingen` verdeelt de systeemactor met de verdeelregel van het team (R-009). Portaal (rol `inwoner`, BSN uit
   de claim `bsn` van de gesimuleerde DigiD, ADR-0025): `GET /portaal/mijn-gegevens` (eigen gegevens uit
   de gesimuleerde BRP, zonder BSN, met een auditregel; 404 als de BRP het BSN niet kent),
@@ -286,7 +288,8 @@ TypeScript strict; geen `any` zonder reden in een commentaar.
   alleen `/api/ik` en `/api/portaal/*` door, in de werkplek alles behalve `/api/portaal/*`; optioneel `VERTROUWDE_PROXY_HOPS`
   (standaard 0; achter nginx 1: dan telt het adres dat nginx in `X-Forwarded-For` zet). Routes: `GET /health`,
   `GET /auth/gemeenten`, `GET /auth/inloggen/:gemeente` (hoogstens 20 per minuut per IP-adres, anders 429;
-  hoogstens 1000 open pogingen, anders 503; dreigingsmodel M4), `GET /auth/terug`, `GET /auth/ik`,
+  hoogstens 1000 open pogingen, anders 503; dreigingsmodel M4; in het portaal optioneel `?bericht=<ID>`: na het
+  inloggen naar dat bericht, alleen een getoetst ID, nooit een adres, KG12), `GET /auth/terug`, `GET /auth/ik`,
   `POST /auth/uitloggen`, en `/api/*` door naar de API met het token uit de sessie; elk
   wijzigend verzoek vereist de header `X-Werkplek: 1` (CSRF)
 - `pnpm --filter @uitvoeringsplatform/bff test:integratie`: inloggen en `/api/*` via de BFF van de

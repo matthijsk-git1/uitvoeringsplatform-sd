@@ -3,7 +3,7 @@ import type { GemeenteId } from '../../gemeente/gemeente.js';
 import type { Doel } from '../domain/doel.js';
 import { toetsDoel } from '../domain/rol-doel.js';
 import type { Status } from '../domain/status.js';
-import type { OpgeslagenTaak } from '../domain/taak.js';
+import type { OpgeslagenTaak, Taaksoort } from '../domain/taak.js';
 import type { LidMetNaam, Lidmaatschap } from '../domain/team.js';
 
 // Poorten van de applicatielaag (ADR-0001). De adapters in ../adapters implementeren ze.
@@ -32,12 +32,27 @@ export interface MeldingInhoud {
   readonly hulpvraag: string | null;
   /** ISO-tijdstip van de eerste verstrekte versie van het verslag, of null. */
   readonly eersteVerstrekking: string | null;
-  /** De taken bij de melding (overdracht, correctieverzoek), zonder eigenaar: die wordt afgeleid (ADR-0029). */
+  /** De taken bij de melding (TAAKSOORTEN), zonder eigenaar: die wordt afgeleid (ADR-0029). */
   readonly taken: readonly OpgeslagenTaak[];
 }
 
 export interface MeldingInhoudLezer {
   inhoud(gemeente: GemeenteId, id: string): Promise<MeldingInhoud>;
+}
+
+/** Een open taak bij een melding die aan de consulent is toegewezen (W7, ADR-0029). */
+export interface OpenTaak {
+  readonly id: string;
+  readonly soort: Taaksoort;
+  readonly melding: string;
+  readonly correctieverzoek: string | null;
+  /** Wanneer de taak ontstond (ISO). */
+  readonly sinds: string;
+}
+
+export interface OpenTakenLezer {
+  /** De open taken (zonder afhandeling) van de meldingen die nu aan deze consulent zijn toegewezen. */
+  openTakenVan(gemeente: GemeenteId, consulentId: string): Promise<OpenTaak[]>;
 }
 
 export interface TeamsLezer {

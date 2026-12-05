@@ -15,7 +15,7 @@ const onderzoekSchema = z.object({
 /** Een taak bij de melding (ADR-0029): de eigenaar is afgeleid in de API, het scherm toont hem (nog) niet. */
 const taakSchema = z.object({
   id: z.string(),
-  soort: z.enum(['overdracht', 'correctieverzoek']),
+  soort: z.enum(['mogelijke dubbele persoon', 'overdracht', 'correctieverzoek']),
   correctieverzoek: z.string().nullable(),
   status: z.enum(['open', 'afgehandeld']),
   eigenaar: z.string().nullable(),

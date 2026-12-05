@@ -7,10 +7,14 @@ import { isDubbelBsn, personenopslagIn } from '../../../personen/adapters/databa
 import { BsnBestaatAl } from '../../../personen/application/personenopslag.js';
 import { ContactmomentTegelijkGeregistreerd, type Transacties, type Zaakopslag } from '../../application/zaakopslag.js';
 import { toetsContactmoment } from '../../domain/contactmoment.js';
+import { vertaalLockTimeout } from './lock-timeout.js';
 
 // Koppelen en melden in één transactie per gemeente (R-006, R-007). Alleen toevoegen; de app-rol
 // mag personen en betrokkenheden ook niet wijzigen (migratie 0005). De personen via de adapter van de
 // module personen, in dezelfde transactie (ADR-0025, aanvulling 2026-10-27).
+// Een unieke sleutel (een persoon met hetzelfde BSN, `contactmomentmelding`) of een vreemde sleutel kan op een lock
+// van een andere transactie wachten. Duurt dat langer dan `lock_timeout`, dan wordt `55P03` `MeldingBezet`
+// (ADR-0033, aanvulling 2026-11-14; aanvulling 2026-12-05).
 
 function opslagIn(trx: Transaction<Schema> | Kysely<Schema>, gemeente: GemeenteId): Zaakopslag {
   return {
@@ -136,10 +140,12 @@ export class ZaakOpslag implements Transacties {
 
   async binnen<T>(gemeente: GemeenteId, werk: (opslag: Zaakopslag) => Promise<T>): Promise<T> {
     try {
-      return await this.#databases
-        .voor(gemeente)
-        .transaction()
-        .execute((trx) => werk(opslagIn(trx, gemeente)));
+      return await vertaalLockTimeout(() =>
+        this.#databases
+          .voor(gemeente)
+          .transaction()
+          .execute((trx) => werk(opslagIn(trx, gemeente))),
+      );
     } catch (fout) {
       // Geen databasefout doorgeven: het detail ervan kan de rij noemen, met het BSN (ADR-0024 P4).
       // Daarom bewust geen `cause`: die zou de oorspronkelijke fout, met detail, meenemen.

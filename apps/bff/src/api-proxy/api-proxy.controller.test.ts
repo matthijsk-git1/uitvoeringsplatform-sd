@@ -590,6 +590,7 @@ describe('per app alleen de eigen routes (ADR-0026)', () => {
     '/api/meldingen/M-1',
     '/api/teamwerkvoorraad',
     '/api/mijn-teams',
+    '/api/taken',
     '/api/portaal/../werkvoorraad',
     '/api/portaal/../mijn-teams',
   ])('het portaal zet %s niet door: 404', async (pad) => {
@@ -607,6 +608,17 @@ describe('per app alleen de eigen routes (ADR-0026)', () => {
     expect(antwoord.status).toBe(200);
     expect(await antwoord.json()).toEqual({ teams: [] });
     expect(ontvangen.map((o) => [o.methode, o.pad])).toEqual([['GET', '/mijn-teams']]);
+    expect(ontvangen[0]?.headers['authorization']).toBe('Bearer toegang-1');
+  });
+
+  it('de werkplek zet /api/taken door, met het token uit de sessie (W7)', async () => {
+    const { vraag, sessie, ontvangen } = await opzet(() => ({ status: 200, lichaam: { taken: [] } }));
+
+    const antwoord = await vraag('/api/taken', { headers: { cookie: sessie } });
+
+    expect(antwoord.status).toBe(200);
+    expect(await antwoord.json()).toEqual({ taken: [] });
+    expect(ontvangen.map((o) => [o.methode, o.pad])).toEqual([['GET', '/taken']]);
     expect(ontvangen[0]?.headers['authorization']).toBe('Bearer toegang-1');
   });
 

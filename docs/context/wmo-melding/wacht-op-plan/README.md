@@ -66,3 +66,11 @@ staat het gedrag wel in de code; de test komt bij het overnemen.
   concept zag. Niemand heeft dat gedrag uitgewerkt; geen case. De volgorde van de weigeringen ("al
   verstrekt" en "al afgehandeld" gaan voor) staat in R-014 en R-017 en in de unittests, en wordt
   in V-18 en V-20 genoemd, niet apart getoetst.
+
+## Concept-case van spoor 8 (de kennisgeving per 2027)
+
+Zelfde afspraken als hierboven; een eigen voorlopig nummer `V-KG1`, zodat het niet botst met de `V-n` van spoor 5.
+
+| Concept | Onderwerp | Regel | Wacht op | Getoetst nu |
+| --- | --- | --- | --- | --- |
+| V-KG1 | Een kennisgeving in 2027 ontsluit het bericht (Awb art. 2:10 lid 2) | R-021 | Beoordeling door Matthijs en de juridische toets (besluit 15) | Ja: de link naar het eigen bericht in de mail (unit en tegen Mailpit), en na het inloggen bij het bericht (BFF, unit en tegen Keycloak) |

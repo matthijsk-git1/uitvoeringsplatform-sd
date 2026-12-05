@@ -4,6 +4,7 @@ import {
   afgerond,
   besluit,
   kennisgevingsmail,
+  linkNaarBericht,
   opnieuwAlsMisluktVoor,
   teLaat,
   uiterlijk,
@@ -97,10 +98,26 @@ describe('R-021 de kennisgeving per e-mail (B-007 art. 2:10 lid 1, ADR-0031)', (
     });
   });
 
-  it('de mail noemt alleen de gemeente en de plek van het bericht, niets over de zaak', () => {
-    const mail = kennisgevingsmail('Vlietdorp', 'https://portaal.example/berichten');
+  it('de mail noemt alleen de gemeente en de link naar het bericht, niets over de zaak', () => {
+    const mail = kennisgevingsmail('Vlietdorp', 'https://portaal.example/berichten/B-1');
     expect(mail.onderwerp).toBe('Er staat een bericht voor u klaar bij gemeente Vlietdorp');
     expect(mail.tekst).toContain('Er staat een bericht voor u klaar in Mijn Wmo van gemeente Vlietdorp.');
-    expect(mail.tekst).toContain('https://portaal.example/berichten');
+    expect(mail.tekst.split('\n')).toContain('https://portaal.example/berichten/B-1');
+  });
+
+  describe('de link naar het bericht zelf (B-007 art. 2:10 lid 2; ADR-0031, aanvulling 2026-12-05)', () => {
+    it('het portaal met /berichten/ en het ID van het bericht', () => {
+      expect(linkNaarBericht('https://portaal.example', 'B-1')).toBe('https://portaal.example/berichten/B-1');
+    });
+
+    it('een / aan het eind van het portaal geeft geen dubbele /', () => {
+      expect(linkNaarBericht('https://portaal.example//', 'B-1')).toBe('https://portaal.example/berichten/B-1');
+    });
+
+    it('het ID is gecodeerd: een vreemd teken verandert het pad niet', () => {
+      expect(linkNaarBericht('https://portaal.example', '../x?y#z')).toBe(
+        'https://portaal.example/berichten/..%2Fx%3Fy%23z',
+      );
+    });
   });
 });

@@ -1,4 +1,4 @@
-# GC-070: Een kennisgeving in 2027 ontsluit het bericht (concept)
+# V-KG1: Een kennisgeving in 2027 ontsluit het bericht (concept)
 
 - Regel: R-021 (berichten en de kennisgeving); R-VB1 (ontvangstbevestiging)
 - Bron: B-007 art. 2:10 lid 1, en lid 2 vanaf 2027-01-01 (Stb. 2023, 183; inwerkingtreding Stb. 2024, 321, punt 4;
@@ -34,4 +34,4 @@
     lid 1.
   - De peildatum valt na 2027-01-01 en art. 2.3.2 Wmo en art. 2:10 lid 1 veranderen per die datum niet
     (`wetswijzigingen-2027-01-01.md`).
-- Opgesteld door / datum: agent (spoor 8, concept) / 2026-12-05; nog te beoordelen door Matthijs
+- Opgesteld door / datum: voorstel, nog niet beoordeeld (Claude Code, spoor 8, 2026-12-05)

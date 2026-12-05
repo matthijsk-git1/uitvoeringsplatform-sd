@@ -365,7 +365,7 @@ bericht blijft.
   (`instellingen.test.ts`).
 - Integratie: de mail in Mailpit bevat de link naar het eigen bericht en niet het ID van de melding
   (`kennisgeving.integratie.test.ts`); het bericht is op te halen met het eigen ID (`berichten.integratie.test.ts`).
-- Concept-case GC-070 (een kennisgeving in 2027) in `docs/context/wmo-melding/wacht-op-plan/`; de golden case schrijft
+- Concept-case V-KG1 (een kennisgeving in 2027) in `docs/context/wmo-melding/wacht-op-plan/`; de golden case schrijft
   Matthijs.
 
 ### Gevolgen

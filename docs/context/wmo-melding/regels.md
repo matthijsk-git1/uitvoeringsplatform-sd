@@ -712,7 +712,7 @@ zaak volgen`). Wie nog geen persoon is, krijgt een lege lijst zonder auditregel.
   - [Q] Wie in de werkplek ziet dat een kennisgeving na 48 uur nog niet verstuurd is; nu alleen de log.
   - [Q] Het adres laten bevestigen voordat de eerste kennisgeving gaat (dreigingsmodel KG6).
   - [Q] Na een herstel niet mailen tot de inwoner kiest: past dat bij art. 2:10 lid 1? Juridisch niet getoetst.
-- Golden cases: GC-051; concept GC-070 (een kennisgeving in 2027) in `wacht-op-plan/`
+- Golden cases: GC-051; concept V-KG1 (een kennisgeving in 2027) in `wacht-op-plan/`
 - Code: `apps/api/src/wmo-melding/domain/bericht.ts` en `kennisgeving.ts` (`linkNaarBericht`, `kennisgevingsmail`); de use cases `berichten.ts` en
   `kennisgever.ts`; het bericht ontstaat in `melding-indienen.ts`; de routes in `portaal.controller.ts`; de
   kennisgever in `apps/api/src/kennisgever/main.ts`; migraties `0016-bericht.ts`,

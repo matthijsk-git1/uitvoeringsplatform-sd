@@ -1,0 +1,26 @@
+# Context: Wmo-aanvraag, besluit en beschikking (voorbereiding)
+
+Stand 2026-12-05. Status: voorbereiding voor briefing E. Hier staat nog geen domeinregel, geen golden case en geen
+code. [P] Deze map is een voorstel voor de plek (besluit 7 in `docs/ontwerp/plan-vervolg-in-sporen.md`); de context
+`wmo-melding` sluit aanvraag, besluit, beschikking en ketenberichten uit.
+
+Het gaat om stap 8 en 9 van de walking skeleton (`docs/ontwerp/flows-walking-skeleton.md`): de aanvraag, de
+beslistermijn, het besluit met de conceptbeschikking, en het toewijzingsbericht naar de aanbieder.
+
+| Bestand | Wat erin staat |
+| --- | --- |
+| `bronnen-briefing-e.md` | De openbare bronnen voor stap 8, gelezen op 2026-12-05, in eigen woorden |
+| `twijfels-briefing-e.md` | Elf vragen voor Matthijs over stap 8, per vraag wat de bron zegt, de opties en een voorstel |
+| `bronnen-briefing-e-ketenbericht.md` | De openbare bronnen voor stap 9 (iWmo 3.2, WMO301 en WMO302) |
+| `twijfels-briefing-e-ketenbericht.md` | Negen vragen voor Matthijs over stap 9, in dezelfde vorm |
+
+## Hoe verder
+
+1. Matthijs leest de vragen en besluit per vraag. De besluiten komen in `besluiten-briefing-e.md`, in de vorm van
+   `docs/context/wmo-melding/besluiten-briefing-d.md`.
+2. Nieuwe bronnen heten hier nog `B-nieuw-n` en `B-nieuw-kn`. Ze krijgen een nummer in
+   `docs/bronnen/bronregister.md` na review.
+3. Daarna de regels en de golden cases, en een plan voor de bouw. Stap 8 en 9 vragen nieuwe ADR's.
+
+Wat alleen een interne bron, de privacy officer of het klantpanel kan beantwoorden, staat in beide
+twijfelbestanden apart onder "Interne bronnen en praktijk".

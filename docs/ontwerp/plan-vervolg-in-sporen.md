@@ -1,7 +1,8 @@
 # Plan: verder bouwen in tien sporen
 
-Stand 2026-12-05, op `main` na #348. Status: voorstel van Claude Code. Wacht op akkoord van Matthijs op het plan en
-op de besluiten onderaan.
+Stand 2026-12-05, op `main` na #348. Status: [F] akkoord van Matthijs op 2026-12-05, op het plan en op de
+voorstellen bij de besluiten 1 tot en met 15. Twee vragen daarin staan nog open: besluit 14 (bestaat GC-025 nog) en
+bij besluit 15 wie de juridische toets doet.
 
 Het vorige plan (`plan-achterstand-in-sporen.md`) is uitgevoerd. Dit plan gaat over wat daarna komt: het platform
 verder bouwen. Het verdeelt dat werk over tien sporen. Elk spoor is werk voor één agent in een eigen sessie, met een
@@ -12,7 +13,7 @@ Labels: [F] feit, [P] voorstel, [A] aanname, [Q] open vraag.
 ## Stand 2026-12-05: wat al klaarstaat
 
 Wat geen besluit vraagt en geen ADR raakt, is in de sessie van dit plan al voorbereid, met vijf subagents. Het staat
-op de branch van dit plan, nog niet op `main`.
+in dezelfde pull request als dit plan.
 
 - Spoor 4, stap 1: `docs/context/wmo-melding/wetswijzigingen-2027-01-01.md`. [F] Eén wijziging raakt gebouwde code:
   per 2027-01-01 geldt Awb art. 2:10 lid 2 (Stb. 2023, 183; Stb. 2024, 321, punt 4). De kennisgeving moet dan het
@@ -282,10 +283,13 @@ naar de persoon.
 
 ## Besluiten vooraf
 
-`CLAUDE.md` zegt: bij alles wat een ADR raakt eerst een plan, en wachten op akkoord. Akkoord op een voorstel
-hieronder geldt als het akkoord voor die stap; de aanvulling op de ADR staat in dezelfde PR.
+`CLAUDE.md` zegt: bij alles wat een ADR raakt eerst een plan, en wachten op akkoord. [F] Matthijs gaf op 2026-12-05
+akkoord op de voorstellen hieronder. Dat geldt als het akkoord voor die stap; de aanvulling op de ADR staat in
+dezelfde PR. Bij besluit 6 geldt het eerste voorstel (de consulent handelt de taak af). Besluit 13 is geen besluit:
+daar komt eerst een voorstel. Besluit 14 is een vraag aan Matthijs en nog niet beantwoord. Bij besluit 15 geldt het
+voorstel; wie de toets doet, is nog open.
 
-| # | Spoor | Vraag | Voorstel [P] |
+| # | Spoor | Vraag | Besluit (akkoord 2026-12-05) |
 | --- | --- | --- | --- |
 | 1 | alle | Halen we iets naar voren van wat de documenten uitstellen (virusscan, back-up van de objectopslag, TLS tussen BFF en API, Keycloak in productiemodus, GitOps, Haven)? | Nee. Alleen het dreigingsmodel van het cluster, in spoor 1 |
 | 2 | 2 | Waar komt de 503 bij een lock, en met welke auditregel? | Bij registreren als melding, contactmoment vastleggen en melden in het portaal. Een regel `<handeling> bezet` in de vorm van de bestaande `... geweigerd` bij die handeling |
@@ -314,7 +318,7 @@ hieronder geldt als het akkoord voor die stap; de aanvulling op de ADR staat in 
 
 ## Startopdracht per agent
 
-[P] Elke sessie krijgt dezelfde opdracht, met alleen het spoor en de besluiten anders:
+[F] Elke sessie krijgt dezelfde opdracht (akkoord 2026-12-05), met alleen het spoor en de besluiten anders:
 
 > Lees `docs/ontwerp/plan-vervolg-in-sporen.md` en voer spoor N uit, stap voor stap, volgens de spelregels in dat
 > plan. Begin met nakijken wat op `main` nog open is; meld af wat al opgelost is, met bewijs. Open per stap een pull

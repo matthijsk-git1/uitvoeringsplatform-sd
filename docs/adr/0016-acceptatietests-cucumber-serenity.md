@@ -61,5 +61,7 @@ werkvoorraad bestaat; de scenario's van `werkvoorraad.feature` draaien nog nerge
   Besluit (Matthijs): een gerichte uitzondering in `pnpm-workspace.yaml` (`audit.ignore`),
   alleen voor deze GHSA. Het pakket zit alleen in `tests/`, en de patronen komen niet van
   buiten [A]. Herzien zodra er een patch is, uiterlijk 2027-01-16.
-- [Q] De browserdriver komt pas met een inlog- en werkvoorraadscherm in de werkplek.
+- [F] De browserdriver komt pas met een inlog- en werkvoorraadscherm in de werkplek. _Correctie (2026-12-05,
+  drift): was een [Q]. Gebouwd op 2026-10-17 (`tests/drivers/browser/`, ADR-0006, aanvulling 2026-10-17); sinds
+  ADR-0026 ook voor het portaal._
 - Omkeerbaarheid: hoog; de specificaties en de DSL hangen niet van de driver af.

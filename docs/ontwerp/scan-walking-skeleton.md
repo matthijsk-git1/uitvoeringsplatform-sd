@@ -98,7 +98,7 @@ De stappen zijn de tien van de walking skeleton uit het basisdocument.
 ### 2. Het systeem koppelt de inwoner aan een bestaande cliënt of maakt een nieuwe aan
 
 - **Wet**: geen eis gevonden over het koppelen zelf. Minimale gegevensverwerking en privacy by
-  default (B-020, niet zelf nagelezen).
+  default (B-020, art. 5 lid 1 onder c en art. 25; gelezen 2026-12-05).
 - **Nu**: eerst wordt een bestaande cliënt gezocht, pas daarna een nieuwe gemaakt; registreren zonder
   BRP kan, met vastlegging van de verificatie; automatisch koppelen bij een digitale melding is niet
   beschreven (I-008).
@@ -131,7 +131,7 @@ De stappen zijn de tien van de walking skeleton uit het basisdocument.
 ### 4. De consulent opent een taakgerichte werkplek met het doelgebonden cliëntbeeld
 
 - **Wet**: [F] het college mag persoonsgegevens verwerken voor zover dat nodig is, onder meer voor
-  het onderzoek (B-001, art. 5.1.1 lid 1, niet zelf nagelezen).
+  het onderzoek (B-001, art. 5.1.1 lid 1; gelezen 2026-10-20, bronregister).
 - **Nu**: de consulent leest vooraf de hulpvraag en oude of lopende dossiers (I-009); bij een
   herindicatie ook het eerdere plan, de evaluatie en het besluit (I-004). Een gemeente wil dat de
   consulent ziet welke voorzieningen en medewerkers al bij het huishouden betrokken zijn (I-010,
@@ -201,8 +201,10 @@ De stappen zijn de tien van de walking skeleton uit het basisdocument.
 ### 9. Eén ketenbericht gaat naar een gesimuleerde aanbieder (iWmo)
 
 - **Elders (standaard)**: [F] in iWmo 3.2 wijst de gemeente toe met een WMO301 en antwoordt de
-  aanbieder met een WMO302. Op elk ontvangen bericht volgt binnen drie werkdagen een retourbericht,
-  en de verzender bewaakt dat het komt (B-002, regel OP090).
+  aanbieder met een WMO302. Op een ontvangen bericht volgt binnen drie werkdagen een retourbericht,
+  en de verzender bewaakt dat het komt (B-002, regel OP090). Niet op elk bericht: faalt de XSD-controle,
+  dan komt er een foutmelding en geen retourbericht (IV028, IV032), en een declaratie heeft tien werkdagen
+  (OP090x4). Nagelezen 2026-12-05 (`docs/context/wmo-aanvraag/bronnen-briefing-e-ketenbericht.md`).
 - **Nu**: WMO301 en WMO302 (I-006); een afwijzing kan als signaal in een werkvoorraad komen (I-014);
   bij één gemeente wordt niet bewaakt of de WMO302 binnenkomt (I-004); berichten kunnen opnieuw
   worden verzonden (I-020).
@@ -214,12 +216,12 @@ De stappen zijn de tien van de walking skeleton uit het basisdocument.
 ### 10. Elke raadpleging en handeling staat in de audittrail, met doel; bewaarmetadata zijn gezet
 
 - **Wet**
-  - [F] Archiefwet 1995, art. 3 en 5 (B-021). Een nieuwe Archiefwet is aangenomen; inwerkingtreding
-    beoogd per 2027-01-01 (B-022, niet nagelezen).
-  - [F] Metagegevens volgens een vastgesteld schema (B-023, art. 19; alleen de versie van 2014
-    gezien).
+  - [F] Archiefwet 1995, art. 3 en 5 (B-021). Een nieuwe Archiefwet is aangenomen en treedt
+    in werking per 2027-01-01 (B-022; gelezen 2026-12-05).
+  - [F] Metagegevens volgens een vastgesteld schema (B-023, art. 19; de versie van 2014, de laatste,
+    nagelezen 2026-12-05; per 2027-01-01 vervangen door de Archiefregeling 2026, B-038).
   - [F] Een betrokkene heeft recht op de data en doelen van raadplegingen van zijn gegevens (B-019,
-    niet zelf nagelezen).
+    dictum 1 en 2; gelezen 2026-12-05).
 - **Nu**: logging van gebeurtenis, gebruiker, apparaat, resultaat en tijdstip (I-015); vernietigen in
   drie stappen, met controle door de vakafdeling (I-017).
 - **Bestaand**: een auditregel per raadpleging, met doel (ADR-0015; tabel `audit`).

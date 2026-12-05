@@ -31,6 +31,9 @@ Besluiten over wat een team is en wat een teamleider ziet, nodig voor week 3 van
     maakt dat antwoord mogelijk.
   - Mandaat, de bevoegdheid om namens het college te besluiten, is iets anders dan
     toewijzing (B-007, Awb art. 10:1) [Q: nalezen].
+  - Stand 2026-12-05: alle vier nagelezen (bronregister). Art. 5.1.1 lid 1 op 2026-10-20; per 2027 verandert alleen
+    lid 5 onder b (`wetswijzigingen-2027-01-01.md`). B-020 art. 5 lid 1 onder c en 25 lid 2, B-019 dictum 1 en 2 en
+    Awb art. 10:1 op 2026-12-05. De omschrijvingen hierboven kloppen.
 - Wat al vastligt: toegang tot een melding vereist de rol `consulent` én de toewijzing,
   weigeren geeft 404 met een auditregel in de eigen gemeente (ADR-0015); autorisatie op rol,
   relatie en doel, nooit op rol alleen (`security.md`).
@@ -188,7 +191,8 @@ Genomen op 2026-10-17 door Matthijs: v1 met de aanscherpingen uit de beoordeling
 - [Q] Doelbinding als een teamleider toch één melding wil inzien, zodra een melding
   persoonsgegevens bevat. Het basisdocument noemt fiattering bij afwijken; of dat genoeg is,
   is open. De rol teamleider hoort dan in een DPIA (B-020, art. 35 lid 3 onder b; nalezen).
-- [Q] De tekst van art. 5.1.1 Wmo 2015 na 2026 nalezen voordat er een regel op rust.
+- [F] De tekst van art. 5.1.1 Wmo 2015 na 2026 nalezen voordat er een regel op rust. Gedaan 2026-12-05: alleen lid 5
+  onder b verandert (`wetswijzigingen-2027-01-01.md`). Was een [Q].
 - [Q] Wordt de toegewezen consulent in de teamlijst later een naam? Dat is een persoonsgegeven
   van de medewerker.
 - [Q] Een doel per route nu; later doelen uit één lijst die aansluit op het

@@ -38,7 +38,7 @@ Bronnen: `docs/ontwerp/scan-walking-skeleton.md` (stap 2 en 4), `docs/ontwerp/fl
   vanaf de laatste wijziging, of langer als dat nodig is (art. 5.3.4 lid 1); vernietigen op verzoek
   binnen drie maanden, met uitzonderingen (art. 5.3.5).
 - [F] Doelbinding, minimale gegevensverwerking en privacy by default; het verwerkingsregister noemt
-  de doelen (B-020, art. 5, 25 en 30; niet zelf nagelezen).
+  de doelen (B-020, art. 5, 25 en 30; gelezen 2026-12-05).
 - [F] GEMMA: gegevens over een klant niet zomaar samenvoegen; inzage vereist een doel; een
   medewerker in het sociaal domein ziet alleen wat de taak vraagt (B-003).
 - [F] Bij één gemeente wordt eerst een bestaande cliënt gezocht en pas daarna een nieuwe gemaakt;
@@ -153,7 +153,7 @@ Bronnen: `docs/ontwerp/scan-walking-skeleton.md` (stap 2 en 4), `docs/ontwerp/fl
 ### P8 Wat de inwoner ziet van de raadplegingen [P]
 
 - De inwoner ziet per raadpleging de datum, de rol en het doel (flows, scherm P5). Grond: inzage
-  (art. 5.3.2) en B-019 (niet zelf nagelezen).
+  (art. 5.3.2) en B-019 (dictum 1 en 2; gelezen 2026-12-05).
 - [Q] De naam van de medewerker: B-019 zegt volgens de beoordeling van 2026-10-17 dat die er niet
   automatisch bij hoort. Voorstel: rol en team, geen naam.
 - Onder de twaalf geen inzage; onder de zestien via de wettelijk vertegenwoordiger (art. 5.3.2 lid
@@ -231,5 +231,8 @@ Genomen op 2026-10-20 door Matthijs: ADR-0024 besloten, met P1 t/m P10 als voors
   toetsen.
 - [Q] De grondslag voor `werk verdelen` (P5).
 - [Q] Wmo art. 5.3.4 tegenover de selectielijst (P9).
-- [Q] Wijzigt art. 5.1.1 per 2027-01-01? Er is een wijziging aangekondigd; niet gelezen.
-- [Q] De AVG zelf nalezen: EUR-Lex weigerde op 2026-10-20 het geautomatiseerd ophalen (B-020).
+- [F] Wijzigt art. 5.1.1 per 2027-01-01? Ja, alleen lid 5 onder b, niet lid 1–4 (gelezen 2026-12-05,
+  `wetswijzigingen-2027-01-01.md`, par. 3). Was een [Q].
+- [F] De AVG zelf nalezen: EUR-Lex weigerde op 2026-10-20 het geautomatiseerd ophalen (B-020). Op 2026-12-05
+  gelezen: art. 5 lid 1, 12, 15, 17 lid 3, 23 lid 1, 25, 29, 30 lid 1, 35 lid 3 en 89 lid 1 (bronregister). Was een
+  [Q]. Art. 6 (de grondslag voor `werk verdelen`, P5) is nog niet gelezen.

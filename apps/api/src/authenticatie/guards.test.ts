@@ -1,9 +1,10 @@
 import 'reflect-metadata';
-import { Controller, Get, type INestApplication, Module } from '@nestjs/common';
+import { Controller, Get, Global, type INestApplication, Module } from '@nestjs/common';
 import { Test } from '@nestjs/testing';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { pasInstellingenToe } from '../app-instellingen.js';
 import { parseGemeente } from '../gemeente/gemeente.js';
+import { GemeenteDatabases } from '../gemeente/gemeente-databases.js';
 import { GezondheidModule } from '../gezondheid/gezondheid.module.js';
 import { IkModule } from '../ik/ik.module.js';
 import { AuthenticatieModule } from './authenticatie.module.js';
@@ -44,6 +45,14 @@ class TestController {
 @Module({ controllers: [TestController] })
 class TestModule {}
 
+/** Zoals `GemeenteModule` (globaal) voor `/gereed`: elke database antwoordt. */
+@Global()
+@Module({
+  providers: [{ provide: GemeenteDatabases, useValue: { nietBereikbaar: async () => [] } }],
+  exports: [GemeenteDatabases],
+})
+class NepGemeenteModule {}
+
 const gemeenten = ['vlietdorp', 'heuvelstad'].map((g) => parseGemeente(g, ['vlietdorp', 'heuvelstad']));
 
 let sleutels: TestSleutels;
@@ -57,7 +66,7 @@ beforeAll(async () => {
     sleutels.bron,
   );
   const module = await Test.createTestingModule({
-    imports: [AuthenticatieModule, GezondheidModule, IkModule, TestModule],
+    imports: [AuthenticatieModule, NepGemeenteModule, GezondheidModule, IkModule, TestModule],
   })
     .overrideProvider(TokenControle)
     .useValue(controle)
@@ -78,6 +87,11 @@ const vraag = async (pad: string, token?: string) =>
 describe('guards', () => {
   it('/health blijft publiek: 200 zonder token', async () => {
     expect((await vraag('/health')).status).toBe(200);
+  });
+
+  it('/gereed is publiek: 200 zonder token, ook met een ongeldig token (besluit 3)', async () => {
+    expect((await vraag('/gereed')).status).toBe(200);
+    expect((await vraag('/gereed', 'ongeldig')).status).toBe(200);
   });
 
   it('GET /ik zonder token: 401', async () => {

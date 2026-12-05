@@ -1,4 +1,4 @@
-import { Kysely, PostgresDialect } from 'kysely';
+import { Kysely, PostgresDialect, sql } from 'kysely';
 import pg from 'pg';
 import type { Schema } from '../database/schema.js';
 import { log, type Log, type LogGemeente } from '../log/log.js';
@@ -87,6 +87,35 @@ export class GemeenteDatabases {
       throw new Error(`Geen database voor gemeente ${gemeente}`);
     }
     return database;
+  }
+
+  /**
+   * Gereedheid (besluit 3 van plan-vervolg-in-sporen.md; ADR-0014, aanvulling 2026-12-05): de gemeenten waarvan de
+   * database niet binnen `wachttijdMs` op `select 1` antwoordt. Leest geen gegevens; elke vraag gaat naar de eigen
+   * database van die gemeente, met de eigen rol. Geeft de gemeenten terug, nooit een verbinding.
+   */
+  async nietBereikbaar(
+    wachttijdMs = 2000,
+    antwoordt: (database: Kysely<Schema>) => Promise<unknown> = (database) => sql`select 1`.execute(database),
+  ): Promise<GemeenteId[]> {
+    const uitkomsten = await Promise.all(
+      [...this.#databases].map(async ([gemeente, database]) => {
+        let wekker: ReturnType<typeof setTimeout> | undefined;
+        const telaat = new Promise<false>((klaar) => {
+          wekker = setTimeout(() => klaar(false), wachttijdMs);
+        });
+        const op = antwoordt(database).then(
+          () => true,
+          () => false,
+        );
+        try {
+          return { gemeente, bereikbaar: await Promise.race([op, telaat]) };
+        } finally {
+          clearTimeout(wekker);
+        }
+      }),
+    );
+    return uitkomsten.filter((u) => !u.bereikbaar).map((u) => u.gemeente);
   }
 
   /** Wordt door NestJS aangeroepen bij het afsluiten; sluit alle pools. */

@@ -39,6 +39,20 @@ Is de Chromium van Playwright daar een andere versie dan het pakket vraagt, kies
 
 ![Werkvoorraad, Niets aan jou toegewezen](werkplek/werkvoorraad--leeg.png)
 
+### Mijn taken
+
+#### Een taak van elke soort, de oudste eerst
+
+![Mijn taken, Een taak van elke soort, de oudste eerst](werkplek/taken--vol.png)
+
+#### Geen open taken
+
+![Mijn taken, Geen open taken](werkplek/taken--leeg.png)
+
+#### De taken konden niet worden opgehaald
+
+![Mijn taken, De taken konden niet worden opgehaald](werkplek/taken--fout.png)
+
 ### Zaak
 
 #### In behandeling, met hulpvraag, een uitgevoerd onderzoek en taken: van jou of van een collega, een correctieverzoek als link

@@ -77,6 +77,9 @@ elif [[ "$alles" == *" scripts/ci/trivy/compose.yml "* ]]; then
     if [ "$app" = "${NEP_TRAAG:-}" ]; then slaap "${NEP_SCANTIJD:-0}"; fi
     gebeurtenis "scan $app klaar"
   fi
+elif [ "$1" = run ] && [ "${@: -1}" = --version ]; then
+  # De Node-versie in een distroless-image (images.sh, controleer-node-versie.mjs).
+  echo "v24.0.0"
 elif [ "$1" = push ]; then
   gebeurtenis "push ${@: -1}"
 elif [ "$1" = buildx ]; then
@@ -169,7 +172,10 @@ draai() { # omgeving voor de nep (NAAM=waarde ...); de uitvoer in $map/uit, de e
   mkdir -p "$map/tmp"
   touch "$map/gebeurtenissen" "$map/pids"
   local begin=$SECONDS code=0
+  # Geen netwerk voor de releases van Node: een lege lijst, dus geen beveiligingsrelease die mist.
+  echo '[]' >"$map/node-releases.json"
   env "$@" PATH="$map/bin:$PATH" NEP_MAP="$map" STAAT="$map/staat" TMPDIR="$map/tmp" CI=ja \
+    NODE_RELEASES="$map/node-releases.json" \
     bash scripts/cluster/op.sh </dev/null >"$map/uit" 2>&1 || code=$?
   echo "$code" >"$map/code"
   duur=$((SECONDS - begin))

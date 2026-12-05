@@ -47,6 +47,14 @@ bron, de code en de tests waarin het gedrag is nagegaan.
 | V-19 | Na opnieuw openen verstrekt de consulent het verslag zoals het nu is | R-014, R-013 | `verslag-versies.feature` | Ja (unit, andere aanleiding) |
 | V-20 | Een correctie verwerken terwijl het concept intussen elders is opgeslagen, wordt geweigerd | R-017 | `verslag-versies.feature` | Ja (unit en integratie) |
 | V-21 | Aanvragen is mogelijk als de onderzoekstermijn voorbij is zonder verstrekt verslag | R-016 | Geen (zie "Niet opgenomen" in `reageren-op-het-verslag.feature`) | Ja (domein) |
+| V-22 | Een teamleider ziet de eigen teams met de consulenten van dát team, op naam | R-022, R-010 | `mijn-teams.feature` (drie scenario's) | Ja (unit en integratie) |
+| V-23 | Elk team dat de teamleider te zien krijgt, staat in de audittrail | R-022, R-005 | `mijn-teams.feature` | Ja (unit en integratie) |
+| V-24 | Een teamleider ziet alleen teams van de eigen gemeente | R-022 | `mijn-teams.feature` | Ja (unit en integratie) |
+| V-25 | Een consulent kan de teams niet bekijken | R-022, R-005 | `mijn-teams.feature` | Ja (integratie) |
+| V-26 | Herverdelen naar de consulent die de melding al heeft, wordt geweigerd | R-010 | `herverdelen-aanvulling.feature` | Ja (unit en integratie) |
+| V-27 | Na herverdelen staat de melding niet meer in de werkvoorraad van de vorige consulent | R-010, R-003 | `herverdelen-aanvulling.feature` | Nee |
+| V-28 | Een afwezige consulent krijgt geen melding, ook niet met de laagste caseload | R-009 | `toewijzen-en-verdelen.feature` | Ja (domein, andere gegevens) |
+| V-29 | Zolang het verslag niet is verstrekt, is het onderzoek niet uitgevoerd | R-013 | `zaak-voorbereiden.feature` | Deels (zonder concept) |
 
 "Getoetst nu" zegt of een unit- of integratietest het gedrag van de case al toetst. Bij "nee"
 staat het gedrag wel in de code; de test komt bij het overnemen.
@@ -66,3 +74,20 @@ staat het gedrag wel in de code; de test komt bij het overnemen.
   concept zag. Niemand heeft dat gedrag uitgewerkt; geen case. De volgorde van de weigeringen ("al
   verstrekt" en "al afgehandeld" gaan voor) staat in R-014 en R-017 en in de unittests, en wordt
   in V-18 en V-20 genoemd, niet apart getoetst.
+- `toewijzen-en-verdelen.feature`, "Een teamleider wijst een melding zonder consulent toe": geen
+  case. Welke reden past bij een eerste toewijzing, is een open vraag aan Matthijs (README van
+  `docs/ontwerp/concept-specificaties/`): de vaste lijst is gemaakt voor herverdelen. Een case met
+  "anders" zou dat antwoord voorwegnemen. Het concept noemt het als [Q]; na het antwoord kan de
+  case er komen. Gelijke stand en niemand beschikbaar rusten al op GC-040 en GC-042. Hoe de wijkcode
+  op de melding komt, wie het signaal opent en wie afwezigheid vastlegt: [Q]'s in R-009.
+- `herverdelen-aanvulling.feature`: dat de vorige consulent de melding niet meer kan inzien, staat
+  in GC-049. Herverdelen van een afgeronde melding en of een afwezige toegang houdt tot een
+  afgeronde melding: [Q]'s in R-010. Wie de taak `overdracht` afhandelt: besluit 6 in het plan, te
+  bouwen in spoor 3; geen case in dit spoor.
+- `zaak-voorbereiden.feature`: de andere scenario's rusten op GC-052, GC-053, GC-059, GC-063 en
+  GC-064. De termijnstatus in de werkvoorraad na een uitgevoerd onderzoek: een [Q] in R-013 en
+  R-002, besluit 9, spoor 8. "Binnen de termijn onbekend" als de einddatum niet te bepalen is: in
+  de unittests, zonder scenario; geen case opgesteld.
+- `mijn-teams.feature`: een teamleider zonder team (lege lijst, geen auditregel, ADR-0034) en een
+  consulent zonder naam: zonder scenario, getoetst in `mijn-teams.integratie.test.ts`; geen case
+  opgesteld.

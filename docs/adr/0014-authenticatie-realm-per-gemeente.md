@@ -100,7 +100,9 @@ Optie B, met `jose`.
   (ADR-0010). Een API zonder werkende database kreeg zo toch verkeer.
 - Besluit [F]: `GET /gereed`, met `@Publiek()`, zonder token en zonder gemeente. Ze vraagt de database van elke
   gemeente `select 1`, met de eigen verbinding en de eigen rol, en wacht per database hoogstens 2 seconden
-  (`GemeenteDatabases.nietBereikbaar`). Antwoordt elke database: 200 met `{"status":"gereed"}`; anders 503 met
+  (`GemeenteDatabases.nietBereikbaar`). Per gemeente loopt hoogstens één vraag tegelijk: hangt een database, dan
+  wacht de volgende probe op dezelfde vraag en start hij geen nieuwe. Zo houden probes hoogstens één van de vijf
+  verbindingen uit de pool vast (bevinding van de review op #361). Antwoordt elke database: 200 met `{"status":"gereed"}`; anders 503 met
   `{"status":"niet gereed"}`. Het antwoord noemt geen gemeente en geen fout; de log noemt de gemeente, alleen als het
   verandert (`gereedheid: de database antwoordt niet` en `... weer`). Geen persoonsgegevens, dus geen auditregel.
   `GET /health` blijft zoals hij is: de livenessProbe, zonder databasecontact.

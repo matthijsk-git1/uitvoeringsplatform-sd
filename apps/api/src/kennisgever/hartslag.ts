@@ -3,7 +3,7 @@ import { z } from 'zod';
 
 // De hartslag van de kennisgever (plan-vervolg-in-sporen.md, spoor 2 stap 2; ADR-0031, aanvulling 2026-12-05). De
 // kennisgever heeft geen poort en niemand verbindt met hem (netwerkbeleid). Daarom geen HTTP-probe, maar een bestand:
-// na de start en na elke ronde per gemeente schrijft hij het tijdstip, ook als de ronde mislukte. De probe in het
+// na de start, na elk bericht en na elke ronde per gemeente schrijft hij het tijdstip, ook als het mislukte. De probe in het
 // cluster (`probe.ts`, een exec-probe) kijkt of dat tijdstip recent is. Zo ziet Kubernetes een kennisgever die
 // hangt, niet een database of mailserver die weg is: daar helpt opnieuw starten niet, en de volgende ronde probeert
 // het toch opnieuw. Het bestand bevat alleen een getal.

@@ -83,6 +83,32 @@ describe('GemeenteDatabases', () => {
     expect(await databases.nietBereikbaar(50, hangt)).toEqual(['vlietdorp']);
   });
 
+  it('nietBereikbaar: zolang een vraag hangt, start een volgende controle geen nieuwe; daarna wel', async () => {
+    const { databases } = nepDatabases();
+    let gesteld = 0;
+    let antwoord: () => void = () => undefined;
+    const traag = (database: Kysely<Schema>) => {
+      if ((database as unknown as { verbinding: Verbinding }).verbinding.database !== 'gemeente_vlietdorp') {
+        return Promise.resolve();
+      }
+      gesteld += 1;
+      return new Promise<void>((klaar) => {
+        antwoord = klaar;
+      });
+    };
+
+    expect(await databases.nietBereikbaar(20, traag)).toEqual(['vlietdorp']);
+    expect(await databases.nietBereikbaar(20, traag)).toEqual(['vlietdorp']);
+    expect(gesteld).toBe(1);
+
+    antwoord();
+    expect(await databases.nietBereikbaar(20, traag)).toEqual([]);
+    expect(gesteld).toBe(1);
+    // De vorige vraag is klaar: een nieuwe controle stelt een nieuwe vraag.
+    const snel = await databases.nietBereikbaar(20, async () => undefined);
+    expect(snel).toEqual([]);
+  });
+
   it('sluit alle verbindingen bij afsluiten', async () => {
     const { databases, gesloten } = nepDatabases();
 

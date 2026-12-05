@@ -89,10 +89,17 @@ export class GemeenteDatabases {
     return database;
   }
 
+  /** Per gemeente de controle die nog loopt (`nietBereikbaar`). */
+  readonly #lopend = new Map<GemeenteId, Promise<boolean>>();
+
   /**
    * Gereedheid (besluit 3 van plan-vervolg-in-sporen.md; ADR-0014, aanvulling 2026-12-05): de gemeenten waarvan de
    * database niet binnen `wachttijdMs` op `select 1` antwoordt. Leest geen gegevens; elke vraag gaat naar de eigen
    * database van die gemeente, met de eigen rol. Geeft de gemeenten terug, nooit een verbinding.
+   *
+   * Per gemeente loopt hoogstens één controle tegelijk: hangt de database, dan wacht een volgende probe op dezelfde
+   * vraag en start hij geen nieuwe. Zo houden probes hoogstens één verbinding uit de pool van vijf vast, en blijft
+   * de rest voor de verzoeken.
    */
   async nietBereikbaar(
     wachttijdMs = 2000,
@@ -100,14 +107,22 @@ export class GemeenteDatabases {
   ): Promise<GemeenteId[]> {
     const uitkomsten = await Promise.all(
       [...this.#databases].map(async ([gemeente, database]) => {
+        let op = this.#lopend.get(gemeente);
+        if (op === undefined) {
+          op = antwoordt(database).then(
+            () => true,
+            () => false,
+          );
+          const deze = op;
+          this.#lopend.set(gemeente, deze);
+          void deze.finally(() => {
+            if (this.#lopend.get(gemeente) === deze) this.#lopend.delete(gemeente);
+          });
+        }
         let wekker: ReturnType<typeof setTimeout> | undefined;
         const telaat = new Promise<false>((klaar) => {
           wekker = setTimeout(() => klaar(false), wachttijdMs);
         });
-        const op = antwoordt(database).then(
-          () => true,
-          () => false,
-        );
         try {
           return { gemeente, bereikbaar: await Promise.race([op, telaat]) };
         } finally {

@@ -49,8 +49,8 @@ const wacht = (seconden: number) =>
   });
 
 /**
- * Na de start en na elke ronde per gemeente, ook een mislukte: de probe in het cluster ziet zo of de lus nog loopt
- * (ADR-0031, aanvulling 2026-12-05). Lukt schrijven niet, dan een regel in de log; de probe ziet het vanzelf.
+ * Na de start, na elk bericht en na elke ronde per gemeente, ook een mislukte: de probe in het cluster ziet zo of de
+ * lus nog loopt, ook in een lange ronde met een trage mailserver (ADR-0031, aanvulling 2026-12-05). Lukt schrijven niet, dan een regel in de log; de probe ziet het vanzelf.
  */
 async function klop(): Promise<void> {
   if (hartslag === undefined) return;
@@ -70,7 +70,7 @@ let eerste = true;
 while (!stoppen) {
   for (const { gemeente } of configuratie.gemeenten) {
     try {
-      const verslag = await kennisgever.ronde(gemeente, nuAlsTijdstip());
+      const verslag = await kennisgever.ronde(gemeente, nuAlsTijdstip(), klop);
       const iets = verslag.verstuurd + verslag.mislukt + verslag.nietVerstuurd > 0;
       if (eerste || iets) {
         log.info(

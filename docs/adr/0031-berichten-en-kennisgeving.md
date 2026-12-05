@@ -388,8 +388,11 @@ bericht blijft.
   loopt.
 - Waarom geen HTTP-probe [F]: de kennisgever heeft geen poort en geen Service, en het netwerkbeleid laat niemand bij
   hem (`infra/k8s/base/basis/netwerkbeleid.yaml`). Een poort alleen voor een probe zou dat openbreken.
-- Besluit [F]: een hartslag in een bestand. Met `KENNISGEVER_HARTSLAG` schrijft de kennisgever na de start en na
-  elke ronde per gemeente het tijdstip in dat bestand, ook na een mislukte ronde (`apps/api/src/kennisgever/hartslag.ts`).
+- Besluit [F]: een hartslag in een bestand. Met `KENNISGEVER_HARTSLAG` schrijft de kennisgever na de start, na elk
+  bericht en na elke ronde per gemeente het tijdstip in dat bestand, ook als het mislukte
+  (`apps/api/src/kennisgever/hartslag.ts`; `naElkBericht` in `Kennisgever.ronde`). Na elk bericht, omdat een ronde
+  tot 100 berichten neemt en een mailserver die niet antwoordt per bericht een time-out kan kosten: dan zou een
+  werkende kennisgever anders als hangend tellen (bevinding van de review op #361).
   Een exec-probe (`dist/kennisgever/probe.js`, met de node van het image) slaagt als de hartslag niet ouder is dan
   drie keer het interval plus twee minuten. Het bestand bevat alleen een getal; de probe leest geen database en geen
   netwerk. Zonder `KENNISGEVER_HARTSLAG` (`pnpm lokaal`) geen bestand.
@@ -400,6 +403,7 @@ bericht blijft.
   ronde geeft een hartslag; een herstart helpt daar niet en de volgende ronde probeert het opnieuw. Dat staat al in
   de log ("ronde mislukt") en in de waarschuwing na 48 uur.
 - [A] De ruimte van drie keer het interval plus twee minuten is een schatting, zonder meting.
-- Borging [F]: `hartslag.test.ts` (grens, geen getal, geen bestand); de omgevingstest start de gebouwde kennisgever
+- Borging [F]: `hartslag.test.ts` (grens, geen getal, geen bestand); `kennisgever.test.ts` (een hartslag na elk
+  bericht); de omgevingstest start de gebouwde kennisgever
   met een hartslag en laat de probe slagen, en daarna falen met een hartslag van tien minuten oud.
 - Omkeerbaarheid: hoog. De probe en de variabele weghalen. [F]

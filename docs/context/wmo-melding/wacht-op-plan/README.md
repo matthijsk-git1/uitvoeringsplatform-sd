@@ -13,8 +13,9 @@ verwachte uitkomst toetst. Formaat en regels zijn die van `golden-cases/README.m
 
 Concepten van Claude Code voor gedrag dat al gebouwd is, maar nog geen golden case heeft
 (`docs/ontwerp/plan-vervolg-in-sporen.md`, spoor 5). Elke concept-case hoort bij een scenario in
-`docs/ontwerp/concept-specificaties/` dat "[Q] geen golden case" noemt, en noemt de regel, de
-bron, de code en de tests waarin het gedrag is nagegaan.
+`docs/ontwerp/concept-specificaties/` dat "[Q] geen golden case" noemt, of bij zo'n [Q] in de
+goedgekeurde `documenten.feature`, en noemt de regel, de bron, de code en de tests waarin het
+gedrag is nagegaan.
 
 - Ze hebben een voorlopig nummer `V-n`, geen GC-nummer. Dat geeft Matthijs als hij een case
   overneemt en naar `golden-cases/` verplaatst.
@@ -55,6 +56,22 @@ bron, de code en de tests waarin het gedrag is nagegaan.
 | V-27 | Na herverdelen staat de melding niet meer in de werkvoorraad van de vorige consulent | R-010, R-003 | `herverdelen-aanvulling.feature` | Nee |
 | V-28 | Een afwezige consulent krijgt geen melding, ook niet met de laagste caseload | R-009 | `toewijzen-en-verdelen.feature` | Ja (domein, andere gegevens) |
 | V-29 | Zolang het verslag niet is verstrekt, is het onderzoek niet uitgevoerd | R-013 | `zaak-voorbereiden.feature` | Deels (zonder concept) |
+| V-30 | De inwoner opent de ontvangstbevestiging bij de berichten | R-021, R-008 | `berichten-en-kennisgeving.feature` | Ja (unit en integratie) |
+| V-31 | Een inwoner kan het bericht van een ander niet openen | R-021 | `berichten-en-kennisgeving.feature` | Ja (unit en integratie) |
+| V-32 | De inwoner geeft een e-mailadres op voor de kennisgeving | R-021 | `berichten-en-kennisgeving.feature` | Ja (unit en integratie) |
+| V-33 | Een kennisgeving willen zonder adres wordt geweigerd | R-021 | `berichten-en-kennisgeving.feature` | Ja (unit en integratie) |
+| V-34 | Wie zich afmeldt voor de kennisgeving, krijgt geen e-mail | R-021 | `berichten-en-kennisgeving.feature` | Ja (domein en integratie) |
+| V-35 | Een melding namens een ander staat bij de zaken van de cliënt, niet bij die van de melder | R-007 | `melden-namens-een-ander.feature` | Deels (de melder) |
+| V-36 | De cliënt leest het verslag bij een melding die een ander namens hem deed | R-014, R-007 | `melden-namens-een-ander.feature` | Ja (integratie) |
+| V-37 | Instemmen bij een melding namens een ander geldt niet voor de cliënt | R-007, R-014 | `melden-namens-een-ander.feature` | Deels (elk apart) |
+| V-38 | Een document dat niet is vrijgegeven, staat niet in de lijst van het portaal | R-018 | `documenten.feature` (goedgekeurd) | Ja (unit en integratie) |
+| V-39 | Na het vrijgeven haalt de inwoner het document op | R-018 | `documenten.feature` (goedgekeurd) | Ja (unit en integratie) |
+| V-40 | Alleen de cliënt ziet een vrijgegeven document | R-018 | `documenten.feature` (goedgekeurd) | Ja (unit en integratie) |
+| V-41 | Een document wordt maar één keer vrijgegeven | R-018 | `documenten.feature` (goedgekeurd) | Ja (unit en integratie) |
+| V-42 | Een bestand dat geen PDF, JPEG of PNG is, wordt geweigerd | R-018 | `documenten.feature` (goedgekeurd) | Ja (unit en integratie) |
+| V-43 | Een andere consulent ziet de documenten bij een melding van een collega niet | R-018 | `documenten.feature` (goedgekeurd) | Ja (unit en integratie) |
+| V-44 | Elk document dat de consulent in de lijst ziet, staat in de audittrail | R-018 | `documenten.feature` (goedgekeurd) | Ja (unit en integratie) |
+| V-45 | Het persoonlijk plan van de inwoner staat bij de documenten van de consulent | R-020, R-018 | `documenten.feature` (goedgekeurd) | Deels (niet de audit bij de lijst) |
 
 "Getoetst nu" zegt of een unit- of integratietest het gedrag van de case al toetst. Bij "nee"
 staat het gedrag wel in de code; de test komt bij het overnemen.
@@ -91,6 +108,19 @@ staat het gedrag wel in de code; de test komt bij het overnemen.
 - `mijn-teams.feature`: een teamleider zonder team (lege lijst, geen auditregel, ADR-0034) en een
   consulent zonder naam: zonder scenario, getoetst in `mijn-teams.integratie.test.ts`; geen case
   opgesteld.
+- `berichten-en-kennisgeving.feature`: de e-mail bij een nieuw bericht rust op GC-051. Een bericht
+  bij melden namens een ander of bij registreren als melding, post, de berichtenbox van
+  MijnOverheid, het adres laten bevestigen (KG6), wie een te late kennisgeving ziet, en na een
+  herstel niet mailen (KG9): [Q]'s in R-021; geen case. Wat de mail per 2027-01-01 moet bevatten
+  (art. 2:10 lid 2): besluit 15, spoor 8; zie V-KG1 hieronder.
+- `melden-namens-een-ander.feature`: de weigeringen van de melder namens rusten op GC-026 en
+  GC-066. Of de melder namens de status mag zien (V1), hoe hij aantoont namens een ander te mogen
+  melden (P3) en een BSN dat de BRP niet bevestigt (RG10): [Q]'s in R-007; geen case. Melden namens
+  een ander met het eigen BSN (RG12): de code weigert het, maar `melding-indienen.ts` noemt het
+  een [Q] en `regels.md` noemt het niet; geen case.
+- De goedgekeurde `documenten.feature`: de tweede [Q] bij het persoonlijk plan (of de portaal-driver
+  het plan kan indienen) gaat over de bouw, niet over het gedrag; geen case. Vrijgeven intrekken en
+  het formele inzageverzoek: [Q]'s in R-018.
 
 ## Concept-case van spoor 8 (de kennisgeving per 2027)
 

@@ -664,7 +664,7 @@ zaak volgen`). Wie nog geen persoon is, krijgt een lege lijst zonder auditregel.
   de gemeente moet kunnen bewijzen wanneer (art. 2:25) [F]. Binnen 48 uur een elektronische kennisgeving,
   tenzij de inwoner liet weten die niet te willen (art. 2:10 lid 1) [F]. Vanaf 2027-01-01 ontsluit de
   kennisgeving het bericht, of noemt ze de aard en de rechtsgevolgen en, waar dat zo is, de termijn voor een
-  handeling van de inwoner (art. 2:10 lid 2; in werking per 2027-01-01 volgens Stb. 2024, 321, punt 4) [F]. De link
+  handeling van de inwoner (art. 2:10 lid 2; in werking per 2027-01-01 volgens Stb. 2024, 321, punt 4; B-035) [F]. De link
   naar het bericht zelf als manier van ontsluiten: besluit 15, optie a (Matthijs, 2026-12-05) [P], onder voorbehoud
   van een juridische toets. Het portaal als officieel kanaal, de e-mail als kennisgeving: eigen productregel [P]
   R-VB1. Opslag en versturen: ADR-0031, met de aanvulling van 2026-12-05.

@@ -336,6 +336,10 @@ nieuwer image de fix heeft; in een eigen image `apk upgrade`), dus zonder uitzon
   `images.sh` zelf kan daar niet bouwen. De job `images` in CI is de echte toets.
 - [Q] De twee uitzonderingen verlopen op 2026-12-08. Heeft trixie dan nog geen fix, dan faalt `pnpm controle` op de
   verlopen uitzondering en de scan op de bevinding. Verlengen vraagt akkoord van de eigenaar.
+  _Beantwoord (2026-12-05, drift): op 2026-12-03 verlengd tot 2026-12-17, met akkoord van de eigenaar (#246, commit
+  `6f0158c`). Op dezelfde dag zijn de uitzonderingen met einddatum 2026-12-12 uit de aanvulling van 2026-11-12, voor
+  zover nog nodig, verlengd tot 2027-01-02. De geldende einddatums staan in `uitzonderingen-images.yaml`; de datums in
+  deze ADR zijn die van het moment van schrijven._
 
 ### Ook nodig voor een groene scan van de images van anderen (2026-12-01)
 

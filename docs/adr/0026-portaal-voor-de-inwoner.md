@@ -2,7 +2,9 @@
 
 - Status: besloten
 - Datum: 2026-10-21
-- Beslisser: Matthijs (richting gekozen 2026-10-21: optie A; nog niet besloten)
+- Beslisser: Matthijs (richting gekozen 2026-10-21: optie A)
+- Correctie (2026-12-05, drift): hier stond ook "nog niet besloten", naast de status besloten. De status is
+  besloten, zoals in `README.md` van de ADR's; de datum van het akkoord op optie A staat niet in de repository.
 
 ## Context
 

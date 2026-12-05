@@ -3,7 +3,7 @@ import { type EigenGegevens, eigenGegevensSchema } from '../bff';
 
 // De eigen gegevens uit de gesimuleerde BRP (`GET /api/portaal/mijn-gegevens`): de testinwoner Kees uit de tabel van
 // de API (een persoon uit de testset van RvIG, B-030), zonder BSN.
-// Alleen synthetisch, met vaste datums. De componenttests (`../App.test.tsx`) en het schermenboek
+// Alleen synthetisch, met vaste datums. De componenttests (`../*.test.tsx`) en het schermenboek
 // (`tests/schermenboek/portaal/`) lezen dezelfde voorbeelden; `voorbeelden.test.ts` haalt elk door `schema`. Elke
 // andere export hier is een voorbeeld.
 

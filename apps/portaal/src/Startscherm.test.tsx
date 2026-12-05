@@ -1,28 +1,40 @@
 import { cleanup, render, screen } from '@testing-library/react';
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { describe, expect, it } from 'vitest';
 import { App } from './App';
 import { inloggenBij } from './Startscherm';
-import { gemeenten } from './voorbeelden/gemeenten';
+import { gebruikNepBff } from './test/nep-bff';
+
+// Het startscherm, zonder sessie.
+
+gebruikNepBff();
+
+describe('startscherm (niet ingelogd)', () => {
+  it('toont de gemeenten als links naar het inloggen bij die gemeente', async () => {
+    render(<App />);
+
+    const links = await screen.findAllByRole('link', { name: /^Inloggen bij / });
+    expect(links.map((l) => l.getAttribute('href'))).toEqual(['/auth/inloggen/vlietdorp', '/auth/inloggen/heuvelstad']);
+    expect(screen.queryByRole('button', { name: 'Uitloggen' })).toBeNull();
+  });
+
+  it('na een geweigerde inlog (geen inwoner): een eigen melding', async () => {
+    window.history.replaceState({}, '', '/?inloggen=geweigerd');
+    render(<App />);
+
+    expect((await screen.findByRole('status')).textContent).toContain('Het portaal is voor inwoners');
+  });
+
+  it('na een mislukte inlog: een melding', async () => {
+    window.history.replaceState({}, '', '/?inloggen=mislukt');
+    render(<App />);
+
+    expect((await screen.findByRole('status')).textContent).toContain('Inloggen is niet gelukt');
+  });
+});
 
 // De link uit de kennisgeving (`/berichten/:id`) zonder sessie: het startscherm geeft het bericht mee bij het
 // inloggen, zodat de inwoner daarna bij dat bericht uitkomt (Awb art. 2:10 lid 2; ADR-0031, aanvulling 2026-12-05,
 // V1). De BFF toetst het ID en bouwt het adres zelf (KG12).
-beforeEach(() => {
-  vi.stubGlobal('fetch', async (pad: string) => {
-    if (pad === '/auth/ik') return new Response(null, { status: 401 });
-    if (pad === '/auth/gemeenten') {
-      return new Response(JSON.stringify(gemeenten), { status: 200, headers: { 'content-type': 'application/json' } });
-    }
-    return new Response(null, { status: 404 });
-  });
-});
-
-afterEach(() => {
-  cleanup();
-  vi.unstubAllGlobals();
-  window.history.replaceState({}, '', '/');
-});
-
 const inloglinks = async () =>
   (await screen.findAllByRole('link', { name: /^Inloggen bij / })).map((l) => l.getAttribute('href'));
 

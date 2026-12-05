@@ -3,7 +3,7 @@ import { type EigenVerslag, eigenVerslagSchema } from '../bff';
 
 // Het verstrekte verslag (`GET /api/portaal/meldingen/:id/verslag`, R-014), met de wettekst van de zeven onderwerpen
 // uit de API (`ONDERWERPEN`, Wmo 2015 art. 2.3.2 lid 4, B-001).
-// Alleen synthetisch, met vaste datums. De componenttests (`../App.test.tsx`) en het schermenboek
+// Alleen synthetisch, met vaste datums. De componenttests (`../*.test.tsx`) en het schermenboek
 // (`tests/schermenboek/portaal/`) lezen dezelfde voorbeelden; `voorbeelden.test.ts` haalt elk door `schema`. Elke
 // andere export hier is een voorbeeld.
 

@@ -1,7 +1,7 @@
 import { type Ingediend, ingediendSchema } from '../bff';
 
 // De ontvangstbevestiging na het melden (`POST /api/portaal/meldingen`, R-008).
-// Alleen synthetisch, met vaste datums. De componenttests (`../App.test.tsx`) en het schermenboek
+// Alleen synthetisch, met vaste datums. De componenttests (`../*.test.tsx`) en het schermenboek
 // (`tests/schermenboek/portaal/`) lezen dezelfde voorbeelden; `voorbeelden.test.ts` haalt elk door `schema`. Elke
 // andere export hier is een voorbeeld.
 

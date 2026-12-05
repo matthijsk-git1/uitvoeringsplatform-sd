@@ -71,7 +71,11 @@ export async function down(db: Kysely<any>): Promise<void> {
     DECLARE
       kennisgever text := 'kennisgever_' || substring(current_database() from '^gemeente_(.+)$');
     BEGIN
-      EXECUTE format('REVOKE SELECT (soort, onderzoek_tot, plan_tot) ON bericht FROM %I', kennisgever);
+      -- Alleen als de kolommen er nog zijn: zo mag down twee keer.
+      IF EXISTS (SELECT FROM information_schema.columns
+                 WHERE table_schema = current_schema() AND table_name = 'bericht' AND column_name = 'onderzoek_tot') THEN
+        EXECUTE format('REVOKE SELECT (soort, onderzoek_tot, plan_tot) ON bericht FROM %I', kennisgever);
+      END IF;
     END
     $$`.execute(db);
   await sql`alter table bericht drop constraint if exists bericht_datums_bij_soort`.execute(db);

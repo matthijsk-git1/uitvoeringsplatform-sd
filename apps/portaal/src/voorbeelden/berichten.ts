@@ -2,7 +2,7 @@ import { type BerichtInDeLijst, berichtenSchema } from '../bff';
 import { ontvangstbevestiging, voorkeurOpnieuwInstellen } from './bericht';
 
 // De berichten van de gemeente (`GET /api/portaal/berichten`, R-021).
-// Alleen synthetisch, met vaste datums. De componenttests (`../App.test.tsx`) en het schermenboek
+// Alleen synthetisch, met vaste datums. De componenttests (`../*.test.tsx`) en het schermenboek
 // (`tests/schermenboek/portaal/`) lezen dezelfde voorbeelden; `voorbeelden.test.ts` haalt elk door `schema`. Elke
 // andere export hier is een voorbeeld.
 

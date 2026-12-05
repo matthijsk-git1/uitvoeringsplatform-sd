@@ -40,7 +40,7 @@ const persoon = (id: string, bsn: typeof BSN_A, gegevens: BrpPersoon) => ({
 function opzet() {
   const zaken = new GeheugenZaakopslag();
   zaken.personen = [persoon('P-1', BSN_A, KEES_GEGEVENS), persoon('P-2', BSN_B, MARIEKE_GEGEVENS)];
-  const volgende = volgnummers('M-1', 'H-1', 'H-2', 'M-2', 'H-3', 'H-4', 'M-3', 'H-5', 'H-6');
+  const volgende = volgnummers('M-1', 'H-1', '1', 'M-2', 'H-2', '2', 'M-3', 'H-3', '3');
   const melden = new MeldingIndienen(
     zaken,
     new PersoonKoppelen(new GesimuleerdeBrp({}), volgende),
@@ -105,15 +105,17 @@ describe('berichten in het portaal (GC-051 verwachting 1; R-021)', () => {
       instemmingPortaal: true,
     });
     const lijst = await t.berichten.lijst(KEES);
-    const bericht = await t.berichten.inzien(KEES, 'B-M-1');
+    const bericht = await t.berichten.inzien(KEES, 'B-1');
 
-    expect(lijst).toEqual([{ id: 'B-M-1', melding: 'M-1', soort: 'ontvangstbevestiging', toegankelijkOp: ONTVANGEN }]);
+    expect(lijst).toEqual([{ id: 'B-1', melding: 'M-1', soort: 'ontvangstbevestiging', toegankelijkOp: ONTVANGEN }]);
     expect(bericht.inhoud).toMatchObject({
       meldingsdatum: '2026-11-20',
       onderzoek: { einddatum: '2027-01-04' },
       persoonlijkPlan: { totEnMet: '2026-11-27' },
     });
     expect(JSON.stringify(bericht)).not.toContain('huishouden');
+    // Een eigen ID, niet afgeleid van de melding: de link in de kennisgeving noemt het (KG11).
+    expect(lijst[0]?.id).not.toContain('M-1');
     expect(t.audit.map((a) => [a.regel.actor, a.regel.handeling, a.regel.objecttype, a.regel.doel])).toEqual([
       ['P-1', 'raadplegen', 'bericht', 'eigen zaak volgen'],
       ['P-1', 'raadplegen', 'bericht', 'eigen zaak volgen'],
@@ -142,10 +144,10 @@ describe('berichten: randgevallen (R-021; B-007 art. 2:8)', () => {
     const t = opzet();
     await t.melden.indienen(KEES, { hulpvraag: 'Synthetisch', melding: { voor: 'zichzelf' }, instemmingPortaal: true });
 
-    expect(statusVoorWeigering(await fout(t.berichten.inzien(MARIEKE, 'B-M-1')))).toBe(404);
+    expect(statusVoorWeigering(await fout(t.berichten.inzien(MARIEKE, 'B-1')))).toBe(404);
     expect(await t.berichten.lijst(MARIEKE)).toEqual([]);
     expect(t.audit.map((a) => [a.regel.actor, a.regel.actortype, a.regel.handeling, a.regel.objectId])).toEqual([
-      ['P-2', 'persoon', 'raadplegen geweigerd', 'B-M-1'],
+      ['P-2', 'persoon', 'raadplegen geweigerd', 'B-1'],
     ]);
   });
 
@@ -159,9 +161,9 @@ describe('berichten: randgevallen (R-021; B-007 art. 2:8)', () => {
       bsn: parseBsn(TESTBSN_ANDERE_GEMEENTE),
     };
 
-    expect(statusVoorWeigering(await fout(t.berichten.inzien(onbekend, 'B-M-1')))).toBe(404);
+    expect(statusVoorWeigering(await fout(t.berichten.inzien(onbekend, 'B-1')))).toBe(404);
     expect(t.audit.map((a) => [a.regel.actor, a.regel.actortype, a.regel.handeling, a.regel.objectId])).toEqual([
-      ['u-onbekend', 'inlog', 'raadplegen geweigerd', 'B-M-1'],
+      ['u-onbekend', 'inlog', 'raadplegen geweigerd', 'B-1'],
     ]);
   });
 

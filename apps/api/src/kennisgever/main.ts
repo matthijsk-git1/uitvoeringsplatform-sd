@@ -17,7 +17,7 @@ const configuratie = leesKennisgeverConfiguratie(process.env);
 const instellingen = leesKennisgeverInstellingen(process.env);
 const databases = new GemeenteDatabases(configuratie);
 const mailer = new SmtpMailer(instellingen.smtp);
-const kennisgever = new Kennisgever(new KennisgevingOpslag(databases), mailer, weergavenaam, instellingen.berichtenUrl);
+const kennisgever = new Kennisgever(new KennisgevingOpslag(databases), mailer, weergavenaam, instellingen.portaalUrl);
 
 // Een fout buiten een ronde (zoals een event zonder luisteraar) stopt het proces. Dan eerst in de log wat het
 // was: de soort en de plek, niet de melding zelf, want die kan een adres bevatten.

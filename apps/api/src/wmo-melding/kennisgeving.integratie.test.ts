@@ -33,7 +33,7 @@ const vlietdorp: GemeenteId = parseGemeente(
 const MAILPIT = process.env['MAILPIT_URL'] ?? '';
 const SMTP = { host: process.env['SMTP_HOST'] ?? '', poort: Number(process.env['SMTP_PORT']), tls: false };
 const AFZENDER = 'geen-antwoord@uitvoeringsplatform.example';
-const BERICHTEN_URL = 'http://localhost:5174/berichten';
+const PORTAAL_URL = 'http://localhost:5174';
 const HULPVRAAG = 'Synthetische hulpvraag voor de kennisgeving';
 
 let databases: GemeenteDatabases;
@@ -127,7 +127,7 @@ beforeAll(async () => {
   kennisgeverDatabases = new GemeenteDatabases(leesKennisgeverConfiguratie(process.env));
   opslag = new KennisgevingOpslag(kennisgeverDatabases);
   mailer = new SmtpMailer({ ...SMTP, afzender: AFZENDER });
-  kennisgever = new Kennisgever(opslag, mailer, () => 'Vlietdorp', BERICHTEN_URL);
+  kennisgever = new Kennisgever(opslag, mailer, () => 'Vlietdorp', PORTAAL_URL);
   const module = await Test.createTestingModule({ imports: [AppModule] }).compile();
   app = module.createNestApplication({ logger: false });
   pasInstellingenToe(app);
@@ -167,7 +167,8 @@ describe('de kennisgeving per e-mail (GC-051 verwachting 2; R-021, ADR-0031)', (
       ]);
     }
     const { Text } = (await (await fetch(`${MAILPIT}/api/v1/message/${mails[0]!.ID}`)).json()) as { Text: string };
-    expect(Text).toContain(BERICHTEN_URL);
+    // De link gaat naar het bericht zelf (B-007 art. 2:10 lid 2; ADR-0031, aanvulling 2026-12-05).
+    expect(Text).toContain(`${PORTAAL_URL}/berichten/${kees.bericht}`);
     const { voornamen, achternaam } = TESTINWONERS.kees;
     for (const geheim of [HULPVRAAG, kees.melding, voornamen, achternaam]) expect(Text).not.toContain(geheim);
 
@@ -221,7 +222,7 @@ describe('de kennisgeving per e-mail (GC-051 verwachting 2; R-021, ADR-0031)', (
   it('de mailserver is weg: "mislukt", niet opnieuw binnen 5 minuten, daarna wel en dan verstuurd', async () => {
     const kees = await meldMetVoorkeur('kees', true);
     const weg = new SmtpMailer({ host: '127.0.0.1', poort: await dichtePoort(), tls: false, afzender: AFZENDER });
-    const zonderMailserver = new Kennisgever(opslag, weg, () => 'Vlietdorp', BERICHTEN_URL);
+    const zonderMailserver = new Kennisgever(opslag, weg, () => 'Vlietdorp', PORTAAL_URL);
     const begin = later(kees.toegankelijkOp, 1);
 
     await zonderMailserver.ronde(vlietdorp, begin);

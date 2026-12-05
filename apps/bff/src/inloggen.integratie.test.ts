@@ -92,9 +92,11 @@ async function inloggenVia(
   redirectUri: string,
   gemeente: string,
   gebruiker: string,
+  /** Bijvoorbeeld `?bericht=...`: het bericht als doel na het inloggen (portaal). */
+  zoek = '',
 ): Promise<{ pot: Pot; naar: string }> {
   const pot = new Pot();
-  const start = await fetch(`${basis}/auth/inloggen/${gemeente}`, { redirect: 'manual' });
+  const start = await fetch(`${basis}/auth/inloggen/${gemeente}${zoek}`, { redirect: 'manual' });
   pot.neem(start);
   const terug = await inloggenBijKeycloak(start.headers.get('location') ?? '', gebruiker);
   expect(`${terug.origin}${terug.pathname}`).toBe(redirectUri);
@@ -106,8 +108,8 @@ async function inloggenVia(
 
 const logIn = async (gemeente: string, gebruiker: string): Promise<Pot> =>
   (await inloggenVia(bff, configuratie.redirectUri, gemeente, gebruiker)).pot;
-const logInPortaal = (gemeente: string, gebruiker: string) =>
-  inloggenVia(portaal, portaalConfiguratie.redirectUri, gemeente, gebruiker);
+const logInPortaal = (gemeente: string, gebruiker: string, zoek = '') =>
+  inloggenVia(portaal, portaalConfiguratie.redirectUri, gemeente, gebruiker, zoek);
 
 beforeAll(async () => {
   await zetWachtwoord('vlietdorp', 'fatima');
@@ -263,6 +265,21 @@ describe('inloggen in het portaal via Keycloak, met de client portaal (ADR-0026)
     expect(pot.heeft('werkplek_sessie')).toBe(false);
     const ik = await fetch(`${portaal}/auth/ik`, { headers: { cookie: pot.kop } });
     expect(await ik.json()).toEqual({ gemeente: 'vlietdorp', rollen: expect.arrayContaining(['inwoner']) });
+  });
+
+  it('kees logt in via de link uit de kennisgeving: na het inloggen bij het bericht (ADR-0031, aanvulling 2026-12-05)', async () => {
+    const { naar, pot } = await logInPortaal('vlietdorp', 'kees', '?bericht=B-uit-de-kennisgeving');
+    expect(naar).toBe(`${portaalConfiguratie.appUrl}/berichten/B-uit-de-kennisgeving`);
+    expect(pot.heeft('portaal_sessie')).toBe(true);
+  });
+
+  it('een adres als bericht: gewoon inloggen, naar het portaal zelf (KG12)', async () => {
+    const { naar } = await logInPortaal(
+      'vlietdorp',
+      'kees',
+      `?bericht=${encodeURIComponent('https://elders.example')}`,
+    );
+    expect(naar).toBe(`${portaalConfiguratie.appUrl}/`);
   });
 
   it('kees haalt de eigen gegevens op via het portaal: het token van de client portaal draagt het BSN', async () => {

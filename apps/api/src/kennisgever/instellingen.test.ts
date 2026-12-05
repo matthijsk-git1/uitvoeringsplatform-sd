@@ -4,10 +4,10 @@ import { leesKennisgeverInstellingen, weergavenaam } from './instellingen.js';
 const geldig = { SMTP_HOST: 'mailpit', SMTP_PORT: '1025', PORTAAL_URL: 'https://localhost:5174/' };
 
 describe('instellingen van de kennisgever (ADR-0031)', () => {
-  it('standaard met TLS, elke minuut, en de berichten in het portaal', () => {
+  it('standaard met TLS, elke minuut, en het portaal zonder / aan het eind', () => {
     expect(leesKennisgeverInstellingen(geldig)).toEqual({
       smtp: { host: 'mailpit', poort: 1025, tls: true, afzender: 'geen-antwoord@uitvoeringsplatform.example' },
-      berichtenUrl: 'https://localhost:5174/berichten',
+      portaalUrl: 'https://localhost:5174',
       intervalSeconden: 60,
     });
   });

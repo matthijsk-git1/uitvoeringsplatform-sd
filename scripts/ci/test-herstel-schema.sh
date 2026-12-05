@@ -87,7 +87,7 @@ kennisgever_ronde() {
     try {
       const mailer = { verstuur: async (mail) => void mails.push(mail) };
       const kennisgever = new Kennisgever(new KennisgevingOpslag(databases), mailer, () => 'Proef',
-        'https://portaal.example/berichten');
+        'https://portaal.example');
       const verslag = await kennisgever.ronde(configuratie.gemeenten[0].gemeente, new Date().toISOString());
       console.log('mails ' + mails.length + ' niet-verstuurd ' + verslag.nietVerstuurd);
     } finally { await databases.onModuleDestroy(); }" "$PWD/apps/api/dist"

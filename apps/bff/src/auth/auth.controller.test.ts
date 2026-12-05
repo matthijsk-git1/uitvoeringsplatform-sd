@@ -410,3 +410,55 @@ describe('de rol past bij de app (ADR-0026)', () => {
     expect(sessie).toBe('');
   });
 });
+
+describe('na het inloggen bij het bericht uit de kennisgeving (ADR-0031, aanvulling 2026-12-05, V1; KG12)', () => {
+  /** Inloggen met een `?bericht=...` (al gecodeerd) en terug van de realm; geeft de doorverwijzing na `/auth/terug`. */
+  async function naarNaInloggen(
+    vraag: (pad: string, init?: RequestInit) => Promise<Response>,
+    app: 'werkplek' | 'portaal',
+    zoek: string,
+  ): Promise<string | null> {
+    const start = await vraag(`/auth/inloggen/vlietdorp${zoek}`);
+    expect(start.status).toBe(302);
+    const inlog = waarde(cookie(start, `${app}_inlog`));
+    const terug = await vraag('/auth/terug?code=c&state=s-vlietdorp&iss=x', { headers: { cookie: inlog } });
+    return terug.headers.get('location');
+  }
+
+  it('het portaal: na het inloggen naar het bericht, op de origin van het portaal', async () => {
+    const { vraag } = await opzet(undefined, { app: 'portaal', rollen: ['inwoner'] });
+    expect(await naarNaInloggen(vraag, 'portaal', '?bericht=B-2f9c0d3e-1a2b')).toBe(
+      'http://localhost:5174/berichten/B-2f9c0d3e-1a2b',
+    );
+  });
+
+  it.each([
+    ['een adres', `?bericht=${encodeURIComponent('https://elders.example')}`],
+    ['een adres zonder schema', `?bericht=${encodeURIComponent('//elders.example')}`],
+    ['een backslash', `?bericht=${encodeURIComponent('/\\elders.example')}`],
+    ['een pad omhoog', `?bericht=${encodeURIComponent('../auth/uitloggen')}`],
+    ['een regeleinde', `?bericht=${encodeURIComponent('B-1\r\nX: y')}`],
+    ['twee waarden', '?bericht=B-1&bericht=B-2'],
+    ['een object', '?bericht[x]=B-1'],
+  ])('het portaal met %s: gewoon inloggen, naar de app zelf', async (_soort, zoek) => {
+    const { vraag } = await opzet(undefined, { app: 'portaal', rollen: ['inwoner'] });
+    expect(await naarNaInloggen(vraag, 'portaal', zoek)).toBe('http://localhost:5174/');
+  });
+
+  it('de werkplek negeert het bericht', async () => {
+    const { vraag } = await opzet();
+    expect(await naarNaInloggen(vraag, 'werkplek', '?bericht=B-1')).toBe('http://localhost:5173/');
+  });
+
+  it('een geweigerde inlog gaat niet naar het bericht, maar terug met de melding', async () => {
+    const { vraag } = await opzet(undefined, { app: 'portaal', rollen: ['consulent'] });
+    expect(await naarNaInloggen(vraag, 'portaal', '?bericht=B-1')).toBe('http://localhost:5174/?inloggen=geweigerd');
+  });
+
+  it('het bericht staat niet in de inlogcookie of in de doorverwijzing naar de realm', async () => {
+    const { vraag } = await opzet(undefined, { app: 'portaal', rollen: ['inwoner'] });
+    const start = await vraag('/auth/inloggen/vlietdorp?bericht=B-geheim-1');
+    expect(start.headers.get('location')).not.toContain('B-geheim-1');
+    expect(start.headers.getSetCookie().join('\n')).not.toContain('B-geheim-1');
+  });
+});

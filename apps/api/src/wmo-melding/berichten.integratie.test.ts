@@ -24,6 +24,8 @@ let gebruikers: Record<string, TestGebruiker>;
 let app: INestApplication;
 let basis: string;
 let melding = '';
+/** Het ID van de ontvangstbevestiging: een eigen ID, niet afgeleid van de melding (KG11). */
+let bericht = '';
 
 async function vraag(methode: string, pad: string, gebruiker?: string, body?: unknown): Promise<Response> {
   return fetch(`${basis}${pad}`, {
@@ -56,6 +58,10 @@ beforeAll(async () => {
   });
   expect(gemeld.status).toBe(201);
   melding = ((await gemeld.json()) as { id: string }).id;
+  const lijst = (await (await vraag('GET', '/portaal/berichten', 'kees')).json()) as { id: string; melding: string }[];
+  bericht = lijst.find((b) => b.melding === melding)?.id ?? '';
+  expect(bericht).not.toBe('');
+  expect(bericht).not.toContain(melding);
 });
 
 afterAll(async () => {
@@ -71,16 +77,16 @@ describe('berichten in het portaal (R-021, GC-051 verwachting 1)', () => {
     }[];
     expect(lijst.map((b) => b.melding)).toContain(melding);
 
-    const antwoord = await vraag('GET', `/portaal/berichten/B-${melding}`, 'kees');
+    const antwoord = await vraag('GET', `/portaal/berichten/${bericht}`, 'kees');
     expect(antwoord.status).toBe(200);
-    const bericht = (await antwoord.json()) as { soort: string; inhoud: { meldingsdatum: string } };
-    expect(bericht.soort).toBe('ontvangstbevestiging');
-    expect(JSON.stringify(bericht)).not.toContain('Synthetische hulpvraag');
-    expect(bericht).not.toHaveProperty('persoon');
+    const inhoud = (await antwoord.json()) as { soort: string; inhoud: { meldingsdatum: string } };
+    expect(inhoud.soort).toBe('ontvangstbevestiging');
+    expect(JSON.stringify(inhoud)).not.toContain('Synthetische hulpvraag');
+    expect(inhoud).not.toHaveProperty('persoon');
   });
 
   it('Marieke ziet het bericht van Kees niet: 404; een consulent 403; zonder token 401', async () => {
-    expect((await vraag('GET', `/portaal/berichten/B-${melding}`, 'marieke')).status).toBe(404);
+    expect((await vraag('GET', `/portaal/berichten/${bericht}`, 'marieke')).status).toBe(404);
     expect((await vraag('GET', '/portaal/berichten', 'fatima')).status).toBe(403);
     expect((await vraag('GET', '/portaal/berichten')).status).toBe(401);
   });
@@ -133,7 +139,6 @@ describe('een inwoner van een andere gemeente (anita, Heuvelstad)', () => {
       .execute();
 
   it('ziet het bericht van Kees niet in de lijst en kan het niet openen: 404, geweigerd in Heuvelstad, niets in Vlietdorp', async () => {
-    const bericht = `B-${melding}`;
     const inVlietdorp = (await auditOp(vlietdorp, bericht)).length;
 
     const lijst = (await (await vraag('GET', '/portaal/berichten', 'anita')).json()) as {
@@ -153,8 +158,8 @@ describe('een inwoner van een andere gemeente (anita, Heuvelstad)', () => {
   });
 
   it('een bericht openen zonder token 401; een consulent 403', async () => {
-    expect((await vraag('GET', `/portaal/berichten/B-${melding}`)).status).toBe(401);
-    expect((await vraag('GET', `/portaal/berichten/B-${melding}`, 'fatima')).status).toBe(403);
+    expect((await vraag('GET', `/portaal/berichten/${bericht}`)).status).toBe(401);
+    expect((await vraag('GET', `/portaal/berichten/${bericht}`, 'fatima')).status).toBe(403);
   });
 
   it('ziet en wijzigt alleen de eigen kennisgeving in Heuvelstad; de voorkeur van Kees in Vlietdorp blijft', async () => {

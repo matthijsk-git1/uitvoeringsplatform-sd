@@ -70,6 +70,15 @@ geval "een release zonder security mist, dat geeft niets" ok "" node_versie 2026
 geval "beveiligingsrelease mist, binnen 7 dagen: waarschuwing" ok "let op: api: Node v24.2.0 mist beveiligingsrelease v24.2.1" node_versie 2026-12-08 api=v24.2.0
 geval "beveiligingsrelease mist, na 7 dagen" fout "api: Node v24.2.0 mist beveiligingsrelease v24.2.1 van 2026-12-01 (8 dagen geleden)" node_versie 2026-12-09 api=v24.2.0 bff=v24.2.1
 geval "een nieuwere hoofdversie telt niet: Node 22 met de laatste fix van 22" ok "" node_versie 2026-12-20 api=v22.9.9
+schrijf releases.json <<'JSON'
+[
+  {"version": "v24.3.1", "date": "2026-12-04", "security": true},
+  {"version": "v24.2.1", "date": "2026-11-01", "security": true}
+]
+JSON
+geval "twee missen: de oudste telt, een nieuwe release start de termijn niet opnieuw" fout "api: Node v24.2.0 mist beveiligingsrelease v24.2.1 van 2026-11-01 (en nog 1 nieuwere) (34 dagen geleden)" node_versie 2026-12-05 api=v24.2.0
+geval "de oudste zit erin, de nieuwste mist nog binnen de termijn" ok "let op: api: Node v24.2.1 mist beveiligingsrelease v24.3.1" node_versie 2026-12-05 api=v24.2.1
+releases
 geval "geen versie" fout "bff: \"onbekend\" is geen versie van Node" node_versie 2026-12-20 bff=onbekend
 schrijf releases.json <<<'niet te lezen'
 geval "releases niet te lezen" fout "de releases van Node zijn niet te lezen" node_versie 2026-12-20 api=v24.2.1

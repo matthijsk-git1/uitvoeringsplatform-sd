@@ -64,14 +64,16 @@ for (const { naam, versie, delen } of images) {
     .filter((r) => r.security === true)
     .map((r) => ({ versie: r.version, datum: r.date, delen: leesVersie(r.version) }))
     .filter((r) => r.delen !== null && r.delen[0] === delen[0] && nieuwer(r.delen, delen) > 0)
-    .sort((a, b) => nieuwer(b.delen, a.delen));
-  const nieuwste = missend[0];
-  if (nieuwste === undefined) {
+    .sort((a, b) => Date.parse(a.datum) - Date.parse(b.datum));
+  // De oudste die mist telt: een nieuwere beveiligingsrelease start de termijn niet opnieuw voor een oudere fix.
+  const oudste = missend[0];
+  if (oudste === undefined) {
     console.log(`ok: ${naam}: Node ${versie}, geen nieuwere beveiligingsrelease in Node ${delen[0]}`);
     continue;
   }
-  const dagen = Math.floor((vandaag - Date.parse(nieuwste.datum)) / 864e5);
-  const tekst = `${naam}: Node ${versie} mist beveiligingsrelease ${nieuwste.versie} van ${nieuwste.datum}`;
+  const dagen = Math.floor((vandaag - Date.parse(oudste.datum)) / 864e5);
+  const meer = missend.length > 1 ? ` (en nog ${missend.length - 1} nieuwere)` : '';
+  const tekst = `${naam}: Node ${versie} mist beveiligingsrelease ${oudste.versie} van ${oudste.datum}${meer}`;
   if (dagen > RUIMTE_DAGEN) {
     fout(
       `${tekst} (${dagen} dagen geleden); werk de digest van distroless bij (Dependabot) of wacht er niet langer op`,

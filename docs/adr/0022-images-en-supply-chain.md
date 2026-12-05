@@ -466,8 +466,10 @@ op dezelfde commit groen, ook `images` en `cluster`.
   (`/nodejs/bin/node --version`) en legt die naast de releases van Node (`https://nodejs.org/dist/index.json`,
   `scripts/ci/controleer-node-versie.mjs`). Is er in dezelfde hoofdversie een nieuwere release met `security: true`,
   dan mist het image die fix. Een nieuwere release zonder `security` en een nieuwere hoofdversie tellen niet.
-- [P] Zeven dagen ruimte: de eerste zeven dagen na zo'n release een waarschuwing (`let op:`), daarna faalt de job
-  `images`, zoals Trivy op een HIGH met een fix. Zo lang hebben distroless om opnieuw te bouwen en Dependabot om de
+- Zeven dagen ruimte (akkoord Matthijs, 2026-12-05): de eerste zeven dagen na zo'n release een waarschuwing
+  (`let op:`), daarna faalt de job `images`, zoals Trivy op een HIGH met een fix. Missen er meer, dan telt de oudste:
+  een nieuwere beveiligingsrelease start de termijn niet opnieuw voor een fix die al te laat is (bevinding van de
+  review op #364). Zo lang hebben distroless om opnieuw te bouwen en Dependabot om de
   digest bij te werken. [A] Geen meting van hoe lang distroless er gewoonlijk over doet.
 - Bij twijfel falen [F]: zijn de releases niet te lezen, of geeft een image geen versie, dan faalt de controle.
 - Wanneer [F]: de job `images` draait op elke pull request, op main en elke maandag in de schedule van `ci.yml`.
@@ -475,6 +477,6 @@ op dezelfde commit groen, ook `images` en `cluster`.
 - Stand 2026-12-05 [F]: de digest `675c5324…` heeft Node v24.22.3, de nieuwste beveiligingsrelease van Node 24
   (2026-11-10); v24.23.0 (2026-11-30) is geen beveiligingsrelease.
 - Borging [F]: `scripts/ci/test-controles.sh` met synthetische releases: de fix zit erin, alleen een release zonder
-  `security` mist, binnen de zeven dagen een waarschuwing, daarna een fout, een andere hoofdversie, geen versie, en
-  releases die niet te lezen zijn.
+  `security` mist, binnen de zeven dagen een waarschuwing, daarna een fout, een andere hoofdversie, twee die missen
+  (de oudste telt), geen versie, en releases die niet te lezen zijn.
 - Omkeerbaarheid: hoog. De stap uit `images.sh` halen. [F]

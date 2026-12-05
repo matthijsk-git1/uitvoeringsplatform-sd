@@ -8,6 +8,11 @@ import { GEEN_VOORKEUR, type Kennisgevingvoorkeur } from './bericht.js';
 // - Opnieuw proberen na een mislukte poging: na 5 minuten, zonder maximum, ook na de 48 uur [P] (ADR-0031,
 //   aanvulling B3b).
 // - De mail bevat geen persoonsgegevens en niets over de zaak (ADR-0031).
+// - Vanaf 2027-01-01 ontsluit de kennisgeving het bericht, of noemt ze de aard, de rechtsgevolgen en zo nodig de
+//   termijn (B-007 art. 2:10 lid 2, in werking per 2027-01-01 volgens Stb. 2024, 321, punt 4) [F]. Gekozen: de link
+//   gaat naar het bericht zelf, niet naar de lijst [P] (besluit 15, optie a, 2026-12-05; ADR-0031, aanvulling
+//   2026-12-05). [Q] Of dat "ontsluiten" is, toetst een jurist; anders optie b (ADR-0031). Het product doet dat al
+//   vóór 2027: één vorm van de mail, geen wissel op de datum [P].
 // - Na een herstel uit een back-up is de voorkeur niet te vertrouwen: geen mail tot de inwoner de voorkeur
 //   opnieuw instelt [P] (ADR-0031, aanvulling 2026-11-14; dreigingsmodel kennisgeving KG9; besluit van de
 //   eigenaar 2026-11-13).
@@ -84,15 +89,24 @@ export interface Kennisgevingsmail {
   readonly tekst: string;
 }
 
-/** De mail: alleen dat er een bericht klaarstaat, bij welke gemeente, en waar. */
-export function kennisgevingsmail(gemeente: string, berichtenUrl: string): Kennisgevingsmail {
+/**
+ * R-021, B-007 art. 2:10 lid 2: de link naar het bericht zelf in het portaal (`/berichten/:id`). Het ID van het
+ * bericht is willekeurig en zegt niets over de zaak (dreigingsmodel KG11); lezen kan alleen na inloggen, en alleen
+ * de inwoner van het bericht (anders 404).
+ */
+export function linkNaarBericht(portaalUrl: string, bericht: string): string {
+  return `${portaalUrl.replace(/\/+$/, '')}/berichten/${encodeURIComponent(bericht)}`;
+}
+
+/** De mail: alleen dat er een bericht klaarstaat, bij welke gemeente, en de link naar dat bericht. */
+export function kennisgevingsmail(gemeente: string, berichtlink: string): Kennisgevingsmail {
   return {
     onderwerp: `Er staat een bericht voor u klaar bij gemeente ${gemeente}`,
     tekst: [
       'Beste inwoner,',
       '',
       `Er staat een bericht voor u klaar in Mijn Wmo van gemeente ${gemeente}. U leest het na inloggen op:`,
-      berichtenUrl,
+      berichtlink,
       '',
       'Dit is een automatische e-mail; u kunt er niet op antwoorden. Wilt u deze e-mails niet meer krijgen?',
       'Dat past u aan bij Berichten in Mijn Wmo.',

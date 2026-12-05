@@ -53,8 +53,12 @@ export function onderzoek({ dag, binnenTermijn }: Onderzoek): string {
   return `Uitgevoerd op ${datum(dag)}. Of dat binnen de termijn was, is niet te bepalen.`;
 }
 
-/** De soort van een taak (ADR-0029) zoals de consulent hem leest. */
+/**
+ * De soort van een taak (ADR-0029) zoals de consulent hem leest. Van een mogelijke dubbele persoon alleen dat de taak er
+ * is, niets van de kandidaat (R-006, besluit 4 in plan-vervolg-in-sporen.md).
+ */
 export const taaksoort: Record<Taak['soort'], string> = {
+  'mogelijke dubbele persoon': 'Mogelijke dubbele persoon',
   overdracht: 'Overdracht',
   correctieverzoek: 'Correctieverzoek',
 };

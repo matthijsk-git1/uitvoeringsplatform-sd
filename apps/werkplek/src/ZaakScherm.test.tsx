@@ -185,6 +185,19 @@ describe('een melding in behandeling', () => {
     expect(await takenrijen()).toEqual([['Overdracht', 'open', 'van niemand']]);
   });
 
+  it('een mogelijke dubbele persoon staat bij de taken, zonder link en zonder iets van de kandidaat (besluit 4)', async () => {
+    bff.routes['GET /api/meldingen/M-1'] = ok({
+      ...meldingInBehandeling,
+      taken: [
+        { id: 't', soort: 'mogelijke dubbele persoon', correctieverzoek: null, status: 'open', eigenaar: 'C-15' },
+      ],
+    });
+    await open('M-1');
+
+    expect(await takenrijen()).toEqual([['Mogelijke dubbele persoon', 'open', 'van jou']]);
+    expect(within(screen.getByRole('table', { name: 'Taken bij melding M-1' })).queryByRole('link')).toBeNull();
+  });
+
   it('lukt /api/ik niet: van wie is onbekend, de rest van de zaak staat er', async () => {
     bff.routes['GET /api/ik'] = () => ({ status: 500 });
     await open('M-1');

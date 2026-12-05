@@ -32,7 +32,7 @@ export interface MeldingInhoud {
   readonly hulpvraag: string | null;
   /** ISO-tijdstip van de eerste verstrekte versie van het verslag, of null. */
   readonly eersteVerstrekking: string | null;
-  /** De taken bij de melding (overdracht, correctieverzoek), zonder eigenaar: die wordt afgeleid (ADR-0029). */
+  /** De taken bij de melding (TAAKSOORTEN), zonder eigenaar: die wordt afgeleid (ADR-0029). */
   readonly taken: readonly OpgeslagenTaak[];
 }
 

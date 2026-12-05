@@ -16,6 +16,7 @@ import { ZaakOpslag } from './adapters/database/zaak-opslag.js';
 import { ContactmomentController } from './adapters/http/contactmoment.controller.js';
 import { DocumentenController } from './adapters/http/documenten.controller.js';
 import { MijnTeamsController } from './adapters/http/mijn-teams.controller.js';
+import { TakenController } from './adapters/http/taken.controller.js';
 import { PortaalController } from './adapters/http/portaal.controller.js';
 import { VerslagController } from './adapters/http/verslag.controller.js';
 import { VersieVerschillenController } from './adapters/http/versie-verschillen.controller.js';
@@ -44,6 +45,7 @@ import { ConceptBijwerken, ConceptInzien } from './application/verslag-opstellen
 import { VersieVerschillenInzien } from './application/versie-verschillen.js';
 import { VerslagReageren } from './application/verslag-reageren.js';
 import { VerslagVerstrekken } from './application/verslag-verstrekken.js';
+import { TakenBekijken } from './application/taken-bekijken.js';
 import { WerkvoorraadBekijken } from './application/werkvoorraad-bekijken.js';
 import { verdeelNaOntvangst } from './verdelen-na-ontvangst.js';
 
@@ -57,6 +59,7 @@ import { verdeelNaOntvangst } from './verdelen-na-ontvangst.js';
     DocumentenController,
     ContactmomentController,
     MijnTeamsController,
+    TakenController,
   ],
   providers: [
     {
@@ -120,6 +123,11 @@ import { verdeelNaOntvangst } from './verdelen-na-ontvangst.js';
       provide: WerkvoorraadBekijken,
       useFactory: (opslag: MeldingOpslag, audit: Audittrail) =>
         new WerkvoorraadBekijken(opslag, audit, () => vandaagInNederland()),
+      inject: [MeldingOpslag, Audittrail],
+    },
+    {
+      provide: TakenBekijken,
+      useFactory: (opslag: MeldingOpslag, audit: Audittrail) => new TakenBekijken(opslag, audit),
       inject: [MeldingOpslag, Audittrail],
     },
     {

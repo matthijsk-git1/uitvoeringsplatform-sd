@@ -9,6 +9,24 @@ eigen branch en eigen pull requests.
 
 Labels: [F] feit, [P] voorstel, [A] aanname, [Q] open vraag.
 
+## Stand 2026-12-05: wat al klaarstaat
+
+Wat geen besluit vraagt en geen ADR raakt, is in de sessie van dit plan al voorbereid, met vijf subagents. Het staat
+op de branch van dit plan, nog niet op `main`.
+
+- Spoor 4, stap 1: `docs/context/wmo-melding/wetswijzigingen-2027-01-01.md`. [F] Eén wijziging raakt gebouwde code:
+  per 2027-01-01 geldt Awb art. 2:10 lid 2 (Stb. 2023, 183; Stb. 2024, 321, punt 4). De kennisgeving moet dan het
+  bericht ontsluiten, of zeggen wat voor bericht het is en wat de rechtsgevolgen zijn, en zo nodig de termijn voor
+  een handeling noemen. De mail zegt nu alleen dat er een bericht klaarstaat, met een link naar de lijst. Zie
+  besluit 15; dat moet vóór 1 januari beslist zijn.
+- Spoor 4, stap 2 en 3: `docs/context/wmo-aanvraag/` met de bronnen en de vragen voor stap 8 (elf vragen) en voor
+  stap 9 (negen vragen). De wetteksten zijn gelezen in de officiële repository.
+- Spoor 5, stap 1 en 2: acht nieuwe concept-specificaties in `docs/ontwerp/concept-specificaties/`, samen 44
+  scenario's, en `overdragen.feature` is bijgewerkt. Zie de README daar voor de vragen.
+
+Nog niet gedaan van spoor 4 en 5: de bronnen voor stap 10 (spoor 4, stap 4), de concept-cases (spoor 5, stap 3) en
+alles wat op goedkeuring wacht.
+
 ## Waar het op rust
 
 Drie inventarissen van 2026-12-05, alleen gelezen en niets gewijzigd: wat functioneel ontbreekt, wat er open staat
@@ -94,7 +112,7 @@ De zeven spelregels uit `plan-achterstand-in-sporen.md` gelden ook hier. Erbij:
 | 5 | Concept-specificaties, daarna de acceptatielaag | Voorbereiding, dan bouwen | 1 en 3 | 3, dan 1 per goedgekeurd bestand |
 | 6 | Toegankelijkheid en schermenboek aanvullen | Tests | 2 | 4 |
 | 7 | Design system en het portaal op de bouwstenen | Bouwen | 2 | 4 |
-| 8 | Drie kleine productregels | Bouwen, na besluit | 2 | 3 |
+| 8 | Kleine productregels en de kennisgeving per 2027 | Bouwen, na besluit | 1 en 2 | 4 |
 | 9 | Beheer van teams en medewerkers | Plan, dan bouwen | 2 en 3 | 1, dan 4 tot 6 |
 | 10 | Wie zag mijn gegevens (P5) | Voorstel, dan bouwen | 3 | 1, dan 3 |
 
@@ -107,7 +125,13 @@ Alleen documentatie.
    - `documenten.md` heeft twee rijen DOC10; `verslag.md` noemt T4 nog als open (gebouwd in #345);
    - `regels.md`: R-008 zegt dat GC-051 in `wacht-op-plan/` staat (staat in `golden-cases/`); R-007 verwijst naar
      GC-025, dat nergens staat (besluit 14);
-   - ADR-0016 noemt de browserdriver nog als [Q]; ADR-0006 noemt bij axe alleen de werkplek.
+   - ADR-0016 noemt de browserdriver nog als [Q]; ADR-0006 noemt bij axe alleen de werkplek;
+   - wat de voorbereiding van 2026-12-05 vond: in `bronnen-` en `twijfels-briefing-d.md` is de uitspraak over melding
+     en aanvraag ECLI:NL:CRVB:2023:247 (B-013), niet 2023:259; het bronregister noemt bij B-007 een oudere versie
+     van de Awb, bij B-029 "alleen de samenvatting" en bij art. 10:1 "niet zelf nagelezen" (alle drie nu gelezen);
+     "op elk bericht volgt binnen drie werkdagen een retourbericht" is te ruim (bronregister, scan en flows); de
+     flows noemen een doel "toewijzing aan aanbieder" dat niet in de lijst staat; R-014 noemt de kennisgeving nog als
+     open vraag; R-016 zegt "met de reden", maar het portaal toont die niet.
 2. `docs/dreigingsmodel/cluster.md`: het cluster met STRIDE (K uit week 4). Registry, CA's en certificaten, Fulcio en
    TSA, Flux, de policy-controller, de NetworkPolicies, Keycloak in dev-modus, de objectopslag, Mailpit en de
    kennisgever. Loop de [A]'s uit de andere modellen na (LES-0008). Elke actie krijgt een moment: nu, vóór echte
@@ -208,7 +232,7 @@ Bestanden: `packages/design-system/`, `apps/portaal/src/`, `tests/schermenboek/p
 4. `Kaart` en `Tabel` in het portaal waar ze passen; daarna alle schermen van het portaal opnieuw vastleggen.
 - `pnpm controle:omgeving` bij stap 3 en 4.
 
-### Spoor 8: drie kleine productregels
+### Spoor 8: kleine productregels en de kennisgeving per 2027
 
 Elke stap wacht op zijn besluit. Per stap: eerst een concept-case in `wacht-op-plan/`, dan de regel in `regels.md`,
 dan de code.
@@ -217,6 +241,8 @@ dan de code.
 2. #274: een bericht met de ontvangstbevestiging na registreren als melding (besluit 10; R-019, R-021).
 3. Herverdelen als de melding intussen bij een ander ligt (besluit 11; W7 in `verdelen.md`; R-010). Aanvulling op
    ADR-0027.
+4. De kennisgeving vanaf 2027-01-01 (besluit 15; Awb art. 2:10 lid 2; R-021, ADR-0031). Deze stap gaat als eerste,
+   vóór 1 januari.
 - Faalt een bestaande specificatie: stop en leg het voor.
 - `pnpm controle:omgeving` bij elke stap. Alleen de eigen schermen opnieuw vastleggen.
 
@@ -245,8 +271,8 @@ naar de persoon.
 
 | Golf | Sporen | Waarom |
 | --- | --- | --- |
-| 1 | 2, 3, 4 en 5 (concepten) | 4 en 5 vragen de meeste leestijd van Matthijs en gaan daarom eerst. 2 en 3 raken elkaar niet |
-| 2 | 1, 6, 7, 8 en 9 (plan) | 8 komt na stap 1 van spoor 2 (`contactmoment.ts`). 6 komt na het nieuwe scherm van spoor 3. 7 raakt alleen het portaal |
+| 1 | 2, 3, 4, 5 (concepten) en stap 4 van spoor 8 | 4 en 5 vragen de meeste leestijd van Matthijs en gaan daarom eerst; hun eerste stappen staan al klaar. 2 en 3 raken elkaar niet. De kennisgeving moet vóór 1 januari klaar zijn |
+| 2 | 1, 6, 7, 8 (stap 1 tot en met 3) en 9 (plan) | 8 komt na stap 1 van spoor 2 (`contactmoment.ts`). 6 komt na het nieuwe scherm van spoor 3. 7 raakt alleen het portaal |
 | 3 | 5 (bouwen), 9 (bouwen), 10, en stap 3 van spoor 1 | Elk wacht op een goedkeuring of besluit uit golf 1 of 2 |
 
 - [A] De rem zit bij het nakijken en mergen: samen 35 tot 50 pull requests, waarvan ruim tien met alleen
@@ -275,6 +301,7 @@ hieronder geldt als het akkoord voor die stap; de aanvulling op de ADR staat in 
 | 12 | 9 | Komt er een beheerfunctie? | Ja, eerst als plan en ADR-0035. Bouwen pas na akkoord daarop |
 | 13 | 10 | Wat ziet de inwoner bij "wie zag mijn gegevens"? | Geen besluit vooraf: eerst de bron en een voorstel |
 | 14 | 1 | GC-025 staat nergens in de repo. Bestaat het bestand nog? | [Q] aan Matthijs. Zo niet, dan noemt R-007 het als nog te schrijven |
+| 15 | 8 | Wat staat er vanaf 2027-01-01 in de mail van de kennisgever (Awb art. 2:10 lid 2)? | Twee opties. (a) De link gaat naar het bericht zelf; er komt geen inhoud in de mail en het dreigingsmodel blijft gelijk. (b) De mail noemt per soort bericht wat het is, wat het betekent en de datum als er een termijn is; dat vraagt een aanvulling op ADR-0031 en `kennisgeving.md`. Voorstel: (a) als een jurist bevestigt dat dat "ontsluiten" is, anders (b). [Q] Wie toetst dat, vóór 1 januari? |
 
 ## Wat Matthijs zelf doet
 

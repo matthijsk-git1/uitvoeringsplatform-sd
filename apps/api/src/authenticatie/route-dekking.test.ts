@@ -49,6 +49,12 @@ describe('dekking van de routes', () => {
     expect(open).toEqual([]);
   });
 
+  it('@Publiek alleen op /health en /gereed: zonder token, zonder gemeente en zonder gegevens (ADR-0014)', () => {
+    const publiek = alle.filter((r) => heeft(PUBLIEK, r.handler, r.controller)).map((r) => r.naam);
+
+    expect(publiek.sort()).toEqual(['GereedheidController.gereed', 'GezondheidController.status']);
+  });
+
   it('@ToegangInUseCase alleen op routes voor één melding of het verslag ervan (ADR-0020, ADR-0028, ADR-0029, ADR-0030)', () => {
     const metToegangInUseCase = alle
       .filter((r) => heeft(TOEGANG_IN_USE_CASE, r.handler, r.controller))

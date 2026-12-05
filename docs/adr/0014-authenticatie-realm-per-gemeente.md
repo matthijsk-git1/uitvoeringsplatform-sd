@@ -50,7 +50,8 @@ Optie B, met `jose`.
   hier de standaardclaim `iss`, geen eigen claim.
 - Alleen de vorm van de issuer-URL en de plek van de rollen (`realm_access.roles`) zijn
   Keycloak-specifiek; die staan in één adapter (`apps/api/src/authenticatie/`).
-- Elke route vereist een token, behalve routes met `@Publiek()` (nu alleen `/health`).
+- Elke route vereist een token, behalve routes met `@Publiek()` (nu alleen `/health`; sinds de aanvulling van
+  2026-12-05 ook `/gereed`).
 - Geen wachtwoorden in de repo: gebruikers in de realm-bestanden hebben geen credentials. Tests
   zetten per run een willekeurig wachtwoord via de Admin REST API en halen tokens op met de grant
   `password` op een aparte `testclient`, alleen in de lokale realms.
@@ -91,3 +92,28 @@ Optie B, met `jose`.
 - [Q] Werkt een latere IdP van Centric met een issuer per gemeente of met één issuer? Dan is de
   adapter het enige deel dat verandert.
 - Omkeerbaarheid: hoog; de bepaling van de gemeente zit in één adapter.
+
+## Aanvulling (2026-12-05): een tweede publieke route voor gereedheid
+
+- Status: besloten (Matthijs, 2026-12-05: besluit 3 in `docs/ontwerp/plan-vervolg-in-sporen.md`).
+- Aanleiding [F]: de readinessProbe van de API in het cluster vroeg `GET /health`, en die raakt geen database
+  (ADR-0010). Een API zonder werkende database kreeg zo toch verkeer.
+- Besluit [F]: `GET /gereed`, met `@Publiek()`, zonder token en zonder gemeente. Ze vraagt de database van elke
+  gemeente `select 1`, met de eigen verbinding en de eigen rol, en wacht per database hoogstens 2 seconden
+  (`GemeenteDatabases.nietBereikbaar`). Per gemeente loopt hoogstens één vraag tegelijk: hangt een database, dan
+  wacht de volgende probe op dezelfde vraag en start hij geen nieuwe. Zo houden probes hoogstens één van de vijf
+  verbindingen uit de pool vast (bevinding van de review op #361). Antwoordt elke database: 200 met `{"status":"gereed"}`; anders 503 met
+  `{"status":"niet gereed"}`. Het antwoord noemt geen gemeente en geen fout; de log noemt de gemeente, alleen als het
+  verandert (`gereedheid: de database antwoordt niet` en `... weer`). Geen persoonsgegevens, dus geen auditregel.
+  `GET /health` blijft zoals hij is: de livenessProbe, zonder databasecontact.
+- In het cluster: readinessProbe op `/gereed` (time-out 3 seconden), livenessProbe op `/health`
+  (`infra/k8s/base/platform/api.yaml`). Een database die weg is, haalt de API uit de Service, maar start hem niet
+  opnieuw. [F]
+- Borging [F]: `route-dekking.test.ts` toetst dat alleen `/health` en `/gereed` `@Publiek()` zijn;
+  `guards.test.ts` dat `/gereed` zonder en met een ongeldig token 200 geeft; `gezondheid.controller.test.ts` de 503
+  zonder gemeente in het antwoord en de log bij een verandering; de omgevingstest vraagt `/gereed` aan de gebouwde
+  API tegen de echte databases.
+- Wat iemand van buiten leert [A]: of de API op dit moment met al haar databases praat. Dat zag je al aan een 500 of
+  503 op elke andere route; de route geeft geen tijden, aantallen of namen. In het cluster komt `/gereed` niet door
+  nginx (alleen `/auth` en `/api` gaan naar de BFF, en de BFF zet `/api/*` door met een token).
+- Omkeerbaarheid: hoog. De probe terug op `/health` en de route weghalen. [F]

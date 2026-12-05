@@ -42,6 +42,19 @@ spec:
               value: '1025'
             - name: SMTP_TLS
               value: 'ja'
+            # De hartslag voor de probe (ADR-0031, aanvulling 2026-12-05).
+            - name: KENNISGEVER_HARTSLAG
+              value: /var/run/kennisgever/hartslag
+          # Geen poort en geen Service: een exec-probe kijkt of de hartslag recent is. Zo niet, dan hangt de lus en
+          # start Kubernetes de kennisgever opnieuw. Een database of mailserver die weg is, laat hem niet herstarten:
+          # ook een mislukte ronde geeft een hartslag.
+          livenessProbe:
+            exec:
+              command: ['/nodejs/bin/node', '/app/dist/kennisgever/probe.js']
+            initialDelaySeconds: 10
+            periodSeconds: 30
+            timeoutSeconds: 10
+            failureThreshold: 3
           resources:
             requests:
               cpu: 20m
@@ -57,7 +70,14 @@ spec:
             - name: ca
               mountPath: /etc/platform-ca
               readOnly: true
+            # Het root-filesystem is alleen-lezen; de hartslag krijgt een eigen map in het geheugen.
+            - name: hartslag
+              mountPath: /var/run/kennisgever
       volumes:
         - name: ca
           configMap:
             name: platform-ca
+        - name: hartslag
+          emptyDir:
+            medium: Memory
+            sizeLimit: 1Mi

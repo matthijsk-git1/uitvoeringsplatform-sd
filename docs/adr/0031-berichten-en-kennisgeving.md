@@ -379,3 +379,31 @@ bericht blijft.
 - Raakt R-021, ADR-0018 en ADR-0026 (aanvulling 2026-12-05) en het dreigingsmodel `kennisgeving.md` (KG1, KG11, KG12).
   Geen migratie, geen nieuwe dependency.
 - Omkeerbaarheid: hoog. Terug naar de link naar de lijst is één regel; de nieuwe ID's werken met beide links. [F]
+
+## Aanvulling (2026-12-05): een probe voor de kennisgever
+
+- Status: besloten (Matthijs, 2026-12-05: spoor 2, stap 2 van `docs/ontwerp/plan-vervolg-in-sporen.md`).
+- Aanleiding [F]: de Deployment `kennisgever` had geen probe. Een lus die blijft hangen, bijvoorbeeld op een
+  verbinding die niet antwoordt, bleef onopgemerkt: er gaat dan geen kennisgeving meer uit, en de termijn van 48 uur
+  loopt.
+- Waarom geen HTTP-probe [F]: de kennisgever heeft geen poort en geen Service, en het netwerkbeleid laat niemand bij
+  hem (`infra/k8s/base/basis/netwerkbeleid.yaml`). Een poort alleen voor een probe zou dat openbreken.
+- Besluit [F]: een hartslag in een bestand. Met `KENNISGEVER_HARTSLAG` schrijft de kennisgever na de start, na elk
+  bericht en na elke ronde per gemeente het tijdstip in dat bestand, ook als het mislukte
+  (`apps/api/src/kennisgever/hartslag.ts`; `naElkBericht` in `Kennisgever.ronde`). Na elk bericht, omdat een ronde
+  tot 100 berichten neemt en een mailserver die niet antwoordt per bericht een time-out kan kosten: dan zou een
+  werkende kennisgever anders als hangend tellen (bevinding van de review op #361).
+  Een exec-probe (`dist/kennisgever/probe.js`, met de node van het image) slaagt als de hartslag niet ouder is dan
+  drie keer het interval plus twee minuten. Het bestand bevat alleen een getal; de probe leest geen database en geen
+  netwerk. Zonder `KENNISGEVER_HARTSLAG` (`pnpm lokaal`) geen bestand.
+- In het cluster: een `emptyDir` in het geheugen op `/var/run/kennisgever` (het root-filesystem is alleen-lezen) en een
+  livenessProbe elke 30 seconden, na drie keer mislukken een herstart. Geen readinessProbe: zonder Service betekent
+  die niets. [F]
+- Bewust zo [P]: een database of mailserver die weg is, laat de kennisgever niet herstarten, want ook een mislukte
+  ronde geeft een hartslag; een herstart helpt daar niet en de volgende ronde probeert het opnieuw. Dat staat al in
+  de log ("ronde mislukt") en in de waarschuwing na 48 uur.
+- [A] De ruimte van drie keer het interval plus twee minuten is een schatting, zonder meting.
+- Borging [F]: `hartslag.test.ts` (grens, geen getal, geen bestand); `kennisgever.test.ts` (een hartslag na elk
+  bericht); de omgevingstest start de gebouwde kennisgever
+  met een hartslag en laat de probe slagen, en daarna falen met een hartslag van tien minuten oud.
+- Omkeerbaarheid: hoog. De probe en de variabele weghalen. [F]

@@ -7,8 +7,18 @@ import { type Gemeente, haalGemeenten } from './bff';
 /** Wat de BFF na het inloggen in `?inloggen=` meegeeft (ADR-0018, ADR-0026). */
 export type Inlogmelding = 'mislukt' | 'geweigerd' | null;
 
-/** Kies uw gemeente en log in met de gesimuleerde DigiD (ADR-0025); de keuze bepaalt alleen de realm. */
-export function Startscherm({ inlogmelding }: { inlogmelding: Inlogmelding }) {
+/** Het adres om in te loggen bij een gemeente; met een bericht komt de inwoner daarna bij dat bericht. */
+export function inloggenBij(gemeente: string, bericht?: string): string {
+  // De BFF neemt alleen een geldig ID aan en bouwt het adres zelf (ADR-0031, aanvulling 2026-12-05, V1; KG12).
+  const zoek = bericht === undefined ? '' : `?bericht=${encodeURIComponent(bericht)}`;
+  return `/auth/inloggen/${encodeURIComponent(gemeente)}${zoek}`;
+}
+
+/**
+ * Kies uw gemeente en log in met de gesimuleerde DigiD (ADR-0025); de keuze bepaalt alleen de realm. Opent de
+ * inwoner de link uit de kennisgeving (`/berichten/:id`), dan gaat dat bericht mee als doel na het inloggen.
+ */
+export function Startscherm({ inlogmelding, bericht }: { inlogmelding: Inlogmelding; bericht?: string | undefined }) {
   const [gemeenten, zetGemeenten] = useState<Gemeente[] | undefined>();
   const [fout, zetFout] = useState(false);
 
@@ -36,7 +46,7 @@ export function Startscherm({ inlogmelding }: { inlogmelding: Inlogmelding }) {
           <ul className="uitvoeringsplatform-lijst">
             {gemeenten.map((g) => (
               <li key={g.id}>
-                <Link href={`/auth/inloggen/${encodeURIComponent(g.id)}`}>Inloggen bij {g.naam}</Link>
+                <Link href={inloggenBij(g.id, bericht)}>Inloggen bij {g.naam}</Link>
               </li>
             ))}
           </ul>

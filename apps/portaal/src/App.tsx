@@ -52,7 +52,12 @@ export function App({ navigeer = (url: string) => window.location.assign(url) }:
         {stand.soort === 'fout' && (
           <Paragraph role="alert">Het portaal is nu niet bereikbaar. Probeer het later opnieuw.</Paragraph>
         )}
-        {stand.soort === 'uitgelogd' && <Startscherm inlogmelding={leesInlogmelding(window.location.search)} />}
+        {stand.soort === 'uitgelogd' && (
+          <Startscherm
+            inlogmelding={leesInlogmelding(window.location.search)}
+            bericht={pagina.soort === 'bericht' ? pagina.id : undefined}
+          />
+        )}
         {stand.soort === 'ingelogd' && pagina.soort === 'mijn zaken' && <MijnZakenScherm />}
         {stand.soort === 'ingelogd' && pagina.soort === 'melden' && <MeldenScherm />}
         {stand.soort === 'ingelogd' && pagina.soort === 'zaak' && <ZaakScherm id={pagina.id} />}

@@ -1,7 +1,7 @@
 import { type Gemeente, gemeentenSchema } from '../bff';
 
 // De gemeenten op het startscherm (`GET /auth/gemeenten`).
-// Alleen synthetisch, met vaste datums. De componenttests (`../App.test.tsx`) en het schermenboek
+// Alleen synthetisch, met vaste datums. De componenttests (`../*.test.tsx`) en het schermenboek
 // (`tests/schermenboek/portaal/`) lezen dezelfde voorbeelden; `voorbeelden.test.ts` haalt elk door `schema`. Elke
 // andere export hier is een voorbeeld.
 

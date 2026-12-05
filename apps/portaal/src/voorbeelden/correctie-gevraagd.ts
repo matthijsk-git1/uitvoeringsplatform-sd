@@ -1,7 +1,7 @@
 import { correctieGevraagdSchema } from '../bff';
 
 // Een correctie gevraagd (`POST .../verslag/correcties`, R-017): het nieuwe verzoek staat open.
-// Alleen synthetisch, met vaste datums. De componenttests (`../App.test.tsx`) en het schermenboek
+// Alleen synthetisch, met vaste datums. De componenttests (`../*.test.tsx`) en het schermenboek
 // (`tests/schermenboek/portaal/`) lezen dezelfde voorbeelden; `voorbeelden.test.ts` haalt elk door `schema`. Elke
 // andere export hier is een voorbeeld.
 

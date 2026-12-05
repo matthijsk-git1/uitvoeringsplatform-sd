@@ -2,7 +2,7 @@ import { type Correctie, correctieSchema } from '../bff';
 
 // Eén correctieverzoek met de afhandeling (`GET .../verslag/correcties/:correctie`, R-017): nog open, verwerkt in een
 // nieuwe versie, of niet overgenomen met de uitleg van de consulent.
-// Alleen synthetisch, met vaste datums. De componenttests (`../App.test.tsx`) en het schermenboek
+// Alleen synthetisch, met vaste datums. De componenttests (`../*.test.tsx`) en het schermenboek
 // (`tests/schermenboek/portaal/`) lezen dezelfde voorbeelden; `voorbeelden.test.ts` haalt elk door `schema`. Elke
 // andere export hier is een voorbeeld.
 

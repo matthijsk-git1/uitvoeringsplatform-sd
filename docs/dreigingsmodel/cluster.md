@@ -1,6 +1,6 @@
 # Dreigingsmodel: het lokale cluster
 
-Stand 2026-12-05, op `main` na #366 (spoor 1, stap 2 van `docs/ontwerp/plan-vervolg-in-sporen.md`; punt K uit
+Stand 2026-12-05, op `main` na #368 (spoor 1, stap 2 van `docs/ontwerp/plan-vervolg-in-sporen.md`; punt K uit
 `docs/voortgang/review-week-4.md`). Het lokale kind-cluster van `pnpm cluster:op` (ADR-0021, ADR-0022, ADR-0023), met
 wat er sindsdien bij kwam: de objectopslag (ADR-0030), Mailpit en de kennisgever (ADR-0031), en de route `GET /gereed`
 en de probe van de kennisgever (#361). Methode: STRIDE per onderdeel, op wat er nu in de manifests en scripts staat.

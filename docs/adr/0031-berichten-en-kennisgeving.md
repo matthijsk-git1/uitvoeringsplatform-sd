@@ -254,3 +254,124 @@ is, en waar het afwijkt.
 - Negatief: een inwoner die wel mail wilde, mist die tot hij de voorkeur opnieuw instelt. [P]
 - Raakt R-021 (een nieuwe soort bericht, een nieuwe reden) en KG9. Een migratie, geen nieuwe dependency.
 - Omkeerbaarheid: hoog. De tabel en de reden weghalen; de berichten blijven staan (alleen toevoegen). [F]
+
+## Aanvulling (2026-12-05): de kennisgeving vanaf 2027-01-01 (Awb art. 2:10 lid 2)
+
+- Status: optie a besloten (Matthijs, 2026-12-05, besluit 15 in `docs/ontwerp/plan-vervolg-in-sporen.md`), onder
+  voorbehoud van een juridische toets; wie toetst, is open. Het landen op het bericht na het inloggen: voorstel,
+  wacht op akkoord (zie onder). Optie b: uitgewerkt als voorstel, niet gebouwd.
+
+### Aanleiding
+
+- [F] Per 2027-01-01 treedt art. 2:10 lid 2 Awb (B-007) in werking: "De kennisgeving ontsluit het bericht of bevat
+  informatie over de aard en de rechtsgevolgen van het bericht en vermeldt, voor zover van toepassing, de termijn
+  voor het verrichten van een handeling door de geadresseerde." Gelezen op 2026-12-05 in de wet zelf (Stb. 2023, 183,
+  art. I onderdeel D, https://zoek.officielebekendmakingen.nl/stb-2023-183.xml) en in het inwerkingtredingsbesluit
+  (Stb. 2024, 321, punt 4: art. 2:10 lid 2 per 2027-01-01, https://zoek.officielebekendmakingen.nl/stb-2024-321.xml).
+  Zie ook `docs/context/wmo-melding/wetswijzigingen-2027-01-01.md`, onderdeel 1.
+- [F] Tot nu toe noemde de mail alleen dat er een bericht klaarstaat, met een link naar de lijst met berichten
+  (`PORTAAL_URL` met `/berichten`).
+- [F] Het ID van een ontvangstbevestiging was `B-<ID van de melding>` (`melding-indienen.ts`). Een link naar het
+  bericht zou dus het ID van de melding in de mailbox zetten.
+
+### Besluit en vorm (optie a)
+
+- **De link gaat naar het bericht zelf**: `PORTAAL_URL` + `/berichten/<ID>`, met het ID gecodeerd
+  (`linkNaarBericht` in `domain/kennisgeving.ts`). Verder blijft de mail gelijk: de gemeente, dat er een bericht
+  klaarstaat, en de link. Geen inhoud, geen naam, geen datum. [P]
+- **Een eigen ID voor elk nieuw bericht**: `B-<willekeurig ID>`, niet meer afgeleid van de melding. Zo staat er
+  niets over de zaak in de link (KG11). Berichten die al bestonden, houden hun ID; een bericht van een herstel had al
+  een eigen ID (`B-HERSTEL-<uuid>`). [P]
+- **Geen nieuwe rechten en geen migratie**: de rol `kennisgever_<gemeente>` leest van een bericht al ID, persoon en
+  tijdstip (kolomrechten, migratie 0017). Meer heeft de link niet nodig; de inhoud en de soort blijven buiten
+  zijn bereik. [F]
+- **Eén vorm van de mail, ook vóór 2027-01-01**: de link naar het bericht kan onder lid 1 ook, en zo is er geen
+  wissel op de datum en geen peildatum in `kennisgevingsmail`. Een kennisgeving op of na 2027-01-01 bij een bericht
+  van eind 2026 krijgt dezelfde mail. [P] Komt optie b, dan krijgt de mail wel een peildatum (zie onder).
+- **Instellingen**: de kennisgever leest `PORTAAL_URL` zoals voorheen; `leesKennisgeverInstellingen` geeft nu
+  `portaalUrl` (zonder `/` aan het eind) in plaats van `berichtenUrl`. Geen nieuwe variabele.
+
+### Voorstel: na het inloggen bij het bericht uitkomen (wacht op akkoord)
+
+[F] Wie de link opent zonder sessie, ziet het startscherm, kiest de gemeente en logt in. De BFF stuurt na
+`/auth/terug` altijd naar `PORTAAL_URL` + `/` (`auth.controller.ts`); de inwoner komt dan op "mijn zaken", niet op het
+bericht. Met een sessie opent de link het bericht meteen. Een doel na het inloggen raakt ADR-0018 en ADR-0026, en een
+open redirect is dan een dreiging. Daarom eerst dit voorstel.
+
+- **V1 (voorstel): het doel in de BFF, als ID en niet als adres.** Het portaal geeft op `/berichten/:id` het ID mee bij
+  het inloggen: `GET /auth/inloggen/:gemeente?bericht=<ID>`. De BFF van het portaal (alleen met `BFF_APP=portaal`)
+  neemt het alleen aan als het past bij `^[A-Za-z0-9-]{1,100}$`, anders laat hij het weg en logt hij gewoon in. Het
+  ID gaat mee in de inlogpoging in de opslag van de BFF (`InlogPoging`, naast de PKCE-verifier), niet in een cookie of in de state
+  naar Keycloak. Na een geslaagde `/auth/terug` stuurt de BFF naar `PORTAAL_URL` + `/berichten/` + het gecodeerde ID;
+  na een fout of een weigering naar `/?inloggen=...` zoals nu. Het adres bouwt de BFF dus altijd zelf uit de vaste
+  basis, een vast pad en een getoetst ID: er is geen invoer die naar een andere site kan leiden. Of het bericht van
+  de inwoner is, beslist de API (404, met een auditregel). De werkplek negeert de parameter.
+  - Toetsen (eerst rood): unittests op de BFF met een geldig ID, `https://elders.example`, `//elders.example`,
+    `/\elders`, `../x`, een te lang ID, een ID met `%2F`, en de werkplek; een integratietest in
+    `inloggen.integratie.test.ts` die na het inloggen op `/berichten/<ID>` uitkomt; een portaaltest voor de link op
+    het startscherm. Dreigingsmodel `portaal.md`: een rij voor het doel na het inloggen.
+  - Raakt `apps/bff/src/auth/`, `apps/bff/src/sessie/sessie-opslag.ts`, `apps/portaal/src/Startscherm.tsx` en `App.tsx` (voor het ID uit het pad). Aanvulling
+    op ADR-0018 en ADR-0026.
+- **V2: het doel in de browser.** Het portaal bewaart het pad in `sessionStorage` vóór het inloggen en gaat er na het
+  inloggen heen, alleen als `paginaUitPad` er een bericht in leest. Geen wijziging in de BFF, maar wel opslag in de
+  browser, een stap die alleen in een echte browser te toetsen is, en een pad dat blijft staan als het inloggen
+  mislukt. [P] Niet gekozen: V1 houdt het doel op de server en is met een unittest te toetsen.
+- Zonder V1 of V2 ontsluit de link het bericht alleen voor wie al is ingelogd. [A] Dat is voor de toets van lid 2
+  zwakker; daarom moet een van beide vóór 2027-01-01 op `main` staan.
+
+### Optie b, als de toets dat vraagt (voorstel, niet gebouwd)
+
+De mail noemt per soort bericht wat het is, wat het betekent en, als er een termijn is, de datum. De link naar het
+bericht blijft.
+
+| Soort | Wat het is | Wat het betekent | Termijn |
+| --- | --- | --- | --- |
+| `ontvangstbevestiging` | "Bevestiging dat wij uw melding voor ondersteuning hebben ontvangen" | "De gemeente onderzoekt uw situatie. Dat onderzoek is uiterlijk op [datum] klaar (Wmo 2015, art. 2.3.2 lid 1)." | "U kunt een persoonlijk plan indienen, in elk geval tot en met [datum] (Wmo 2015, art. 2.3.2 lid 2)." |
+| `voorkeur opnieuw instellen` | "Uw keuze voor e-mail moet opnieuw worden ingesteld" | "Tot u dat doet, krijgt u geen e-mail als er een nieuw bericht klaarstaat." | Geen |
+
+- De zinnen bij de ontvangstbevestiging volgen R-008 en de uitleg die het portaal al toont (R-VB1, R-VB3: "in elk
+  geval tot en met"). Matthijs stelt de tekst vast; een nieuwe soort bericht krijgt pas een kennisgeving als die een
+  rij in deze tabel heeft (een unittest over `BERICHTSOORTEN`).
+- **Domein**: `kennisgevingsmail(gemeente, link, bericht, peildatum)` met `bericht = { soort, onderzoekTot, planTot }`;
+  vóór 2027-01-01 de mail van nu, vanaf die datum de tekst uit de tabel. De datums komen uit de momentopname van het
+  bericht (art. 2:25), niet opnieuw berekend.
+- **Rechten**: de rol `kennisgever_<gemeente>` moet dan de soort en de twee datums lezen, niet de rest van de inhoud.
+  Voorstel: een migratie met twee kolommen `onderzoek_tot` en `plan_tot` op `bericht`, gevuld bij het ontstaan en voor
+  bestaande berichten uit `inhoud`, en `GRANT SELECT (id, persoon, toegankelijk_op, soort, onderzoek_tot, plan_tot)`.
+  [Q] Het nummer van de migratie: spoor 8 heeft er geen in het plan (spoor 9 heeft 0024 en 0025, spoor 10 0026).
+- **Dreigingsmodel**: KG1 en KG6 veranderen. In de mailbox staat dan dat de inwoner een melding voor ondersteuning
+  deed, met twee datums. Dat zegt iets over iemands hulpvraag aan de gemeente, ook voor wie de mail onderschept of
+  bij een tikfout in het adres. Daarom wordt KG6 (het adres laten bevestigen) dan dringender. [P]
+- Werk: één PR met de migratie, de opslag van de kennisgever, het domein met de tabel, de tests (unit, integratie
+  tegen Mailpit), R-021, de concept-case en het dreigingsmodel. [A] Twee dagen.
+
+### Vragen voor de juridische toets
+
+1. Ontsluit een link naar het bericht in het portaal, dat de inwoner pas na inloggen met DigiD leest, het bericht in
+   de zin van lid 2?
+2. Geldt "vermeldt, voor zover van toepassing, de termijn" ook bij ontsluiten, of alleen bij de tweede mogelijkheid
+   (aard en rechtsgevolgen)? De zin laat beide lezingen toe. In de eerste lezing moet de mail bij een
+   ontvangstbevestiging ook bij optie a de datum van de plangelegenheid noemen.
+3. Is het einde van de plangelegenheid (art. 2.3.2 lid 2 Wmo, R-008) een "termijn voor het verrichten van een
+   handeling door de geadresseerde", als het product een later plan nooit weigert (R-VB3)?
+4. Welk recht geldt voor een kennisgeving die op of na 2027-01-01 gaat over een bericht dat in 2026 toegankelijk werd?
+   [A] Het recht op het moment van de kennisgeving; met optie a maakt het voor de mail niet uit.
+
+### Toetsen
+
+- Unit: `linkNaarBericht` (een `/` aan het eind, een ID met vreemde tekens) en de mail met de link
+  (`kennisgeving.test.ts`); de kennisgever zet de link naar het eigen bericht in de mail (`kennisgever.test.ts`); het
+  ID van een nieuwe ontvangstbevestiging bevat het ID van de melding niet (`berichten.test.ts`); de instellingen
+  (`instellingen.test.ts`).
+- Integratie: de mail in Mailpit bevat de link naar het eigen bericht en niet het ID van de melding
+  (`kennisgeving.integratie.test.ts`); het bericht is op te halen met het eigen ID (`berichten.integratie.test.ts`).
+- Concept-case GC-070 (een kennisgeving in 2027) in `docs/context/wmo-melding/wacht-op-plan/`; de golden case schrijft
+  Matthijs.
+
+### Gevolgen
+
+- Positief: de inwoner komt met één klik bij het bericht; in de mail staat nog steeds niets over de zaak. [P]
+- Negatief: het ID van een bericht staat in de mailbox (KG11). Tot V1 of V2 er is, komt wie nog niet is ingelogd na
+  het inloggen op "mijn zaken". [F]
+- Raakt R-021 en het dreigingsmodel `kennisgeving.md` (KG1, KG11). Geen migratie, geen nieuwe dependency.
+- Omkeerbaarheid: hoog. Terug naar de link naar de lijst is één regel; de nieuwe ID's werken met beide links. [F]

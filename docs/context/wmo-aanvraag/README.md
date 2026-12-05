@@ -18,8 +18,8 @@ beslistermijn, het besluit met de conceptbeschikking, en het toewijzingsbericht 
 
 1. Matthijs leest de vragen en besluit per vraag. De besluiten komen in `besluiten-briefing-e.md`, in de vorm van
    `docs/context/wmo-melding/besluiten-briefing-d.md`.
-2. Nieuwe bronnen heten hier nog `B-nieuw-n` en `B-nieuw-kn`. Ze krijgen een nummer in
-   `docs/bronnen/bronregister.md` na review.
+2. De nieuwe bronnen van het ketenbericht staan sinds 2026-12-05 in `docs/bronnen/bronregister.md`
+   als B-040 tot en met B-047, opnieuw gelezen. De bronnen voor stap 8 hadden al een nummer.
 3. Daarna de regels en de golden cases, en een plan voor de bouw. Stap 8 en 9 vragen nieuwe ADR's.
 
 Wat alleen een interne bron, de privacy officer of het klantpanel kan beantwoorden, staat in beide

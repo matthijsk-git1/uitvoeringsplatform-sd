@@ -63,6 +63,14 @@ describe('ADR-0024 P6: de velden per antwoord van het doel onderzoek', () => {
         eersteVerstrekking: '2026-10-20T09:00:00.000Z',
         taken: [
           { id: 'T-1', soort: 'correctieverzoek' as const, correctieverzoek: 'CV-1', afgehandeld: null, ...EXTRA },
+          // Van een mogelijke dubbele persoon alleen dat de taak er is (besluit 4): dezelfde velden, niets erbij.
+          {
+            id: 'T-2',
+            soort: 'mogelijke dubbele persoon' as const,
+            correctieverzoek: null,
+            afgehandeld: null,
+            ...EXTRA,
+          },
         ],
         ...EXTRA,
       }),
@@ -75,7 +83,7 @@ describe('ADR-0024 P6: de velden per antwoord van het doel onderzoek', () => {
     for (const regel of werkvoorraad.meldingen) expect(sleutels(regel)).toEqual(gesorteerd(WERKVOORRAAD_VELDEN));
     expect(sleutels(detail)).toEqual(gesorteerd(MELDING_DETAIL_VELDEN.melding));
     expect(sleutels(detail.onderzoek)).toEqual(gesorteerd(MELDING_DETAIL_VELDEN.onderzoek));
-    expect(detail.taken).toHaveLength(1);
+    expect(detail.taken.map((t) => t.soort)).toEqual(['correctieverzoek', 'mogelijke dubbele persoon']);
     for (const taak of detail.taken) expect(sleutels(taak)).toEqual(gesorteerd(MELDING_DETAIL_VELDEN.taak));
     geenExtra(werkvoorraad);
     geenExtra(detail);

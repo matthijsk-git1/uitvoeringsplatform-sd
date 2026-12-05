@@ -25,7 +25,7 @@ const BSN_A = parseBsn(TESTBSN_A);
 const KEES = { id: 'u-kees', gemeente: vlietdorp, rollen: ['inwoner'], bsn: BSN_A };
 // Vrijdag 2026-11-20 14:00 Nederlandse tijd.
 const ONTVANGEN = '2026-11-20T13:00:00.000Z';
-const BERICHTEN_URL = 'https://portaal.example/berichten';
+const PORTAAL_URL = 'https://portaal.example';
 
 function opzet(mailserver: 'werkt' | 'weg' = 'werkt') {
   const zaken = new GeheugenZaakopslag();
@@ -38,7 +38,7 @@ function opzet(mailserver: 'werkt' | 'weg' = 'werkt') {
       gegevensHerkomst: 'H-0',
     },
   ];
-  const volgende = volgnummers('M-1', 'H-1', 'H-2', 'M-2', 'H-3', 'H-4');
+  const volgende = volgnummers('M-1', 'H-1', '1', 'M-2', 'H-2', '2');
   const melden = new MeldingIndienen(
     zaken,
     new PersoonKoppelen(new GesimuleerdeBrp({}), volgende),
@@ -78,7 +78,7 @@ function opzet(mailserver: 'werkt' | 'weg' = 'werkt') {
       mails.push(mail);
     },
   };
-  const kennisgever = new Kennisgever(transacties, mailer, () => 'Vlietdorp', BERICHTEN_URL);
+  const kennisgever = new Kennisgever(transacties, mailer, () => 'Vlietdorp', PORTAAL_URL);
   const meldMetInstemming = () =>
     melden.indienen(KEES, {
       hulpvraag: 'Synthetisch: ik krijg het huishouden niet meer rond.',
@@ -93,7 +93,7 @@ describe('de kennisgeving per e-mail (GC-051 verwachting 2; R-021)', () => {
     const t = opzet();
     t.voorkeuren.push({ id: 'V-1', persoon: 'P-1', adres: 'kees.dehoop@example.org', wilKennisgeving: true });
     await t.meldMetInstemming();
-    expect(t.zaken.berichten.map((b) => [b.id, b.melding, b.toegankelijkOp])).toEqual([['B-M-1', 'M-1', ONTVANGEN]]);
+    expect(t.zaken.berichten.map((b) => [b.id, b.melding, b.toegankelijkOp])).toEqual([['B-1', 'M-1', ONTVANGEN]]);
 
     const verslag = await t.kennisgever.ronde(vlietdorp, '2026-11-20T13:01:00.000Z');
 
@@ -102,13 +102,14 @@ describe('de kennisgeving per e-mail (GC-051 verwachting 2; R-021)', () => {
       {
         aan: 'kees.dehoop@example.org',
         onderwerp: 'Er staat een bericht voor u klaar bij gemeente Vlietdorp',
-        tekst: expect.stringContaining(BERICHTEN_URL),
+        // De link gaat naar het bericht zelf (B-007 art. 2:10 lid 2; ADR-0031, aanvulling 2026-12-05).
+        tekst: expect.stringContaining('https://portaal.example/berichten/B-1\n'),
       },
     ]);
     // Uiterlijk zondag 2026-11-22 14:00, niet maandag: de 48 uur lopen door het weekend.
     expect(uiterlijk(ONTVANGEN)).toBe('2026-11-22T13:00:00.000Z');
     expect(t.pogingen).toEqual([
-      { bericht: 'B-M-1', tijdstip: '2026-11-20T13:01:00.000Z', uitkomst: 'verstuurd', reden: null, voorkeur: 'V-1' },
+      { bericht: 'B-1', tijdstip: '2026-11-20T13:01:00.000Z', uitkomst: 'verstuurd', reden: null, voorkeur: 'V-1' },
     ]);
     expect(t.pogingen[0]!.tijdstip <= uiterlijk(ONTVANGEN)).toBe(true);
     expect(t.audit).toEqual([
@@ -119,7 +120,7 @@ describe('de kennisgeving per e-mail (GC-051 verwachting 2; R-021)', () => {
           actortype: 'systeem',
           handeling: 'kennisgeving sturen',
           objecttype: 'bericht',
-          objectId: 'B-M-1',
+          objectId: 'B-1',
           doel: 'kennisgeving sturen',
         },
       },
@@ -172,7 +173,7 @@ describe('de kennisgeving per e-mail (GC-051 verwachting 2; R-021)', () => {
     expect(t.mails).toEqual([]);
     expect(t.pogingen).toEqual([
       {
-        bericht: 'B-M-1',
+        bericht: 'B-1',
         tijdstip: '2026-11-20T13:01:00.000Z',
         uitkomst: 'niet verstuurd',
         reden: 'afgemeld',
@@ -193,7 +194,7 @@ describe('de kennisgeving per e-mail (GC-051 verwachting 2; R-021)', () => {
     expect(t.mails).toEqual([]);
     expect(t.pogingen).toEqual([
       {
-        bericht: 'B-M-1',
+        bericht: 'B-1',
         tijdstip: '2026-11-20T13:01:00.000Z',
         uitkomst: 'niet verstuurd',
         reden: 'opnieuw instellen',
@@ -249,7 +250,7 @@ describe('de kennisgeving per e-mail (GC-051 verwachting 2; R-021)', () => {
     expect(t.mails).toEqual([]);
     expect(t.pogingen).toEqual([
       {
-        bericht: 'B-M-1',
+        bericht: 'B-1',
         tijdstip: '2026-11-20T13:01:00.000Z',
         uitkomst: 'niet verstuurd',
         reden: 'geen adres',
@@ -286,7 +287,7 @@ describe('de kennisgeving per e-mail (GC-051 verwachting 2; R-021)', () => {
     expect(await t.kennisgever.ronde(vlietdorp, '2026-11-22T13:00:00.000Z')).toMatchObject({ mislukt: 1, teLaat: [] });
     expect(await t.kennisgever.ronde(vlietdorp, '2026-11-22T13:05:00.000Z')).toMatchObject({
       mislukt: 1,
-      teLaat: ['B-M-1'],
+      teLaat: ['B-1'],
     });
   });
 
@@ -294,7 +295,7 @@ describe('de kennisgeving per e-mail (GC-051 verwachting 2; R-021)', () => {
     const t = opzet();
     t.voorkeuren.push({ id: 'V-1', persoon: 'P-1', adres: 'kees.dehoop@example.org', wilKennisgeving: true });
     await t.meldMetInstemming();
-    t.bezet.add('B-M-1');
+    t.bezet.add('B-1');
 
     expect(await t.kennisgever.ronde(vlietdorp, '2026-11-20T13:01:00.000Z')).toEqual({
       verstuurd: 0,
@@ -320,7 +321,7 @@ describe('de systeemactor kennisgever eist zijn doel (R-005)', () => {
       geenTransacties,
       geenMail,
       () => 'Vlietdorp',
-      BERICHTEN_URL,
+      PORTAAL_URL,
       (actor, doel) => {
         gevraagd.push([actor, doel]);
         return 'systeem';
@@ -331,7 +332,7 @@ describe('de systeemactor kennisgever eist zijn doel (R-005)', () => {
     const weiger = () => {
       throw new DoelNietToegestaan(KENNISGEVER, 'kennisgeving sturen');
     };
-    expect(() => new Kennisgever(geenTransacties, geenMail, () => 'Vlietdorp', BERICHTEN_URL, weiger)).toThrow(
+    expect(() => new Kennisgever(geenTransacties, geenMail, () => 'Vlietdorp', PORTAAL_URL, weiger)).toThrow(
       DoelNietToegestaan,
     );
   });

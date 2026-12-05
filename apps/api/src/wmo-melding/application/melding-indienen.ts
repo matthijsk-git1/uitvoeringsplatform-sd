@@ -116,9 +116,11 @@ export class MeldingIndienen {
         const bevestiging = bevestigOntvangst(meldingsdatum);
         // De bevestiging als bericht in het portaal (R-021, ADR-0031): alleen voor zichzelf en met instemming
         // (B-007 art. 2:8), toegankelijk op het moment van ontvangst. [Q] Namens een ander: aan wie, en per post.
+        // Een eigen ID, niet afgeleid van de melding: de link in de kennisgeving noemt het (ADR-0031, aanvulling
+        // 2026-12-05; dreigingsmodel KG11).
         if (melding.voor === 'zichzelf' && (await opslag.heeftInstemming(melder.persoon))) {
           await opslag.voegBerichtToe({
-            id: `B-${id}`,
+            id: `B-${this.nieuwId()}`,
             persoon: melder.persoon,
             melding: id,
             soort: 'ontvangstbevestiging',

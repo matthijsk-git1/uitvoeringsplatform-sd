@@ -195,7 +195,7 @@ TypeScript strict; geen `any` zonder reden in een commentaar.
 - `pnpm --filter @uitvoeringsplatform/api kennisgever`: de kennisgever na `pnpm build` (ADR-0031): elke
   `KENNISGEVER_INTERVAL_SECONDEN` (standaard 60) per gemeente de berichten die aan de beurt zijn, als de rol
   `kennisgever_<gemeente>` (`KENNISGEVER_<NAAM>_PASSWORD`); mail via `SMTP_HOST` en `SMTP_PORT`, met TLS tenzij
-  `SMTP_TLS=nee`; de link uit `PORTAAL_URL`; optioneel `MAIL_AFZENDER`. Stopt netjes bij SIGTERM. In het
+  `SMTP_TLS=nee`; de link naar het bericht zelf uit `PORTAAL_URL` (Awb 2:10 lid 2); optioneel `MAIL_AFZENDER`. Stopt netjes bij SIGTERM. In het
   cluster een eigen Deployment met het image van de API
 - `bash scripts/ci/testclient.sh`: zet de testclient (wachtwoordgrant, alleen voor tests) in elke
   realm van een draaiende Keycloak; staat bewust niet in de realm-export (dreigingsmodel M2).

@@ -196,7 +196,8 @@ TypeScript strict; geen `any` zonder reden in een commentaar.
   `KENNISGEVER_INTERVAL_SECONDEN` (standaard 60) per gemeente de berichten die aan de beurt zijn, als de rol
   `kennisgever_<gemeente>` (`KENNISGEVER_<NAAM>_PASSWORD`); mail via `SMTP_HOST` en `SMTP_PORT`, met TLS tenzij
   `SMTP_TLS=nee`; de link naar het bericht zelf uit `PORTAAL_URL` (Awb 2:10 lid 2); optioneel `MAIL_AFZENDER`. Stopt netjes bij SIGTERM. In het
-  cluster een eigen Deployment met het image van de API
+  cluster een eigen Deployment met het image van de API, met `KENNISGEVER_HARTSLAG` en een exec-probe
+  (`dist/kennisgever/probe.js`) op die hartslag (ADR-0031, aanvulling 2026-12-05)
 - `bash scripts/ci/testclient.sh`: zet de testclient (wachtwoordgrant, alleen voor tests) in elke
   realm van een draaiende Keycloak; staat bewust niet in de realm-export (dreigingsmodel M2).
   Leest `KEYCLOAK_URL`, `KEYCLOAK_ADMIN_USER`, `KEYCLOAK_ADMIN_PASSWORD` en `GEMEENTEN`
@@ -205,7 +206,9 @@ TypeScript strict; geen `any` zonder reden in een commentaar.
 - `pnpm --filter @uitvoeringsplatform/api start`: API na `pnpm build`, op
   `127.0.0.1:3000` (`HOST`, `PORT`); elke databaseverbinding krijgt `lock_timeout` (`DB_LOCK_TIMEOUT_MS`,
   standaard 5000, ook voor `migreer`); wacht een verzoek te lang op een lock, dan 503 met `Retry-After: 2` en een
-  auditregel `<handeling> bezet` (ADR-0033, aanvulling 2026-11-14); `GET /health` geeft 200 zonder token, elke andere route
+  auditregel `<handeling> bezet` (ADR-0033, aanvulling 2026-11-14); `GET /health` geeft 200 zonder token (liveness, zonder
+  database), `GET /gereed` zonder token 200 als de database van elke gemeente antwoordt en anders 503, met alleen de status
+  (readiness, ADR-0014, aanvulling 2026-12-05); elke andere route
   vereist een token uit de realm van een gemeente (ADR-0014); vereist de databasevariabelen,
   `KEYCLOAK_URL` en `API_AUDIENCE` in `.env`. Elk antwoord van API en BFF heeft `Cache-Control: no-store`,
   op één plek in `pasInstellingenToe` (VS1). nginx zet ook `no-store` op de HTML van werkplek en portaal (niet op
@@ -269,8 +272,10 @@ TypeScript strict; geen `any` zonder reden in een commentaar.
 - `bash scripts/ci/images.sh`: bouwt de images van API, BFF, werkplek en portaal uit
   `infra/images/Dockerfile` (een target per image), maakt per image een SBOM (CycloneDX) en
   scant die met Trivy; faalt op HIGH of CRITICAL (ADR-0022, CI-job `images`), behalve een uitzondering met reden
-  en einddatum in `scripts/ci/trivy/uitzonderingen-images.yaml` (aanvulling 2026-11-23). Optioneel
-  `IMAGE_PREFIX`, `IMAGE_TAG` en `SBOM_MAP`; vereist Docker. De werkplek en het portaal draaien nginx met https op
+  en einddatum in `scripts/ci/trivy/uitzonderingen-images.yaml` (aanvulling 2026-11-23). Daarna de Node-versie in
+  `api` en `bff` tegen de beveiligingsreleases van Node, die Trivy in distroless niet ziet: na zeven dagen een fout
+  (`scripts/ci/controleer-node-versie.mjs`, aanvulling 2026-12-05). Optioneel
+  `IMAGE_PREFIX`, `IMAGE_TAG` en `SBOM_MAP`; vereist Docker en node. De werkplek en het portaal draaien nginx met https op
   poort 8443 met de securityheaders (M3) en zetten `/auth` en `/api` door naar `BFF_URL` (in het
   portaal de BFF van het portaal)
 - `bash scripts/ci/images-van-anderen.sh`: SBOM en Trivy-scan van de images van anderen uit

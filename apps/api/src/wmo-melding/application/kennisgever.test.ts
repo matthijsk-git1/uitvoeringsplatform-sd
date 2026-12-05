@@ -127,6 +127,20 @@ describe('de kennisgeving per e-mail (GC-051 verwachting 2; R-021)', () => {
     ]);
   });
 
+  it('na elk bericht een hartslag, ook als de mail niet lukt (ADR-0031, aanvulling 2026-12-05)', async () => {
+    const t = opzet();
+    t.voorkeuren.push({ id: 'V-1', persoon: 'P-1', adres: 'kees.dehoop@example.org', wilKennisgeving: true });
+    await t.meldMetInstemming();
+    await t.meldMetInstemming();
+    const mailsBijHartslag: number[] = [];
+
+    await t.kennisgever.ronde(vlietdorp, '2026-11-20T13:01:00.000Z', async () => {
+      mailsBijHartslag.push(t.mails.length);
+    });
+
+    expect(mailsBijHartslag).toEqual([1, 2]);
+  });
+
   it('de mail zegt niets over de zaak: geen hulpvraag, melding, naam of datum', async () => {
     const t = opzet();
     t.voorkeuren.push({ id: 'V-1', persoon: 'P-1', adres: 'kees.dehoop@example.org', wilKennisgeving: true });

@@ -221,6 +221,14 @@ if pnpm --silent --filter @uitvoeringsplatform/api build; then
   api_pid=$!
   if curl -s -o /dev/null --max-time 5 --retry 30 --retry-connrefused --retry-delay 1 "http://127.0.0.1:$api_poort/health"; then
     export API_URL="http://127.0.0.1:$api_poort"
+    # Gereedheid (ADR-0014, aanvulling 2026-12-05): zonder token 200 als elke gemeentedatabase antwoordt, en alleen
+    # de status in het antwoord.
+    gereed=$(curl -s --max-time 10 -w ' %{http_code}' "http://127.0.0.1:$api_poort/gereed")
+    if [ "$gereed" = '{"status":"gereed"} 200' ]; then
+      ok "API gereed: de database van elke gemeente antwoordt"
+    else
+      nok "API gereed: de database van elke gemeente antwoordt (kreeg: $gereed)"
+    fi
     teamleden_voor=$(teamleden_buiten_standaard)
     if pnpm --silent --filter @uitvoeringsplatform/acceptatietests acceptatie; then
       ok "acceptatietests (specificaties)"
@@ -344,7 +352,8 @@ portaal_toegankelijkheid() {
 kennisgever_controleren() {
   deel="Kennisgever"
   local log="$envbestand.kennisgever.log" pid gemeente status
-  KENNISGEVER_INTERVAL_SECONDEN=1 PORTAAL_URL=http://localhost:5174 \
+  local hartslag="$envbestand.hartslag"
+  KENNISGEVER_INTERVAL_SECONDEN=1 PORTAAL_URL=http://localhost:5174 KENNISGEVER_HARTSLAG="$hartslag" \
     node apps/api/dist/kennisgever/main.js >"$log" 2>&1 &
   pid=$!
   for gemeente in vlietdorp heuvelstad; do
@@ -359,9 +368,22 @@ kennisgever_controleren() {
       tail -20 "$log"
     fi
   done
+  # De probe uit het cluster (ADR-0031, aanvulling 2026-12-05): levend met een verse hartslag, niet met een oude.
+  if KENNISGEVER_INTERVAL_SECONDEN=1 KENNISGEVER_HARTSLAG="$hartslag" node apps/api/dist/kennisgever/probe.js; then
+    ok "probe van de kennisgever: levend zolang de lus loopt"
+  else
+    nok "probe van de kennisgever: levend zolang de lus loopt"
+  fi
   kill -TERM "$pid" >/dev/null 2>&1
   wait "$pid"
   status=$?
+  echo $(($(date +%s) * 1000 - 10 * 60 * 1000)) >"$hartslag"
+  if KENNISGEVER_INTERVAL_SECONDEN=1 KENNISGEVER_HARTSLAG="$hartslag" node apps/api/dist/kennisgever/probe.js 2>/dev/null; then
+    nok "probe van de kennisgever: niet levend met een hartslag van tien minuten oud"
+  else
+    ok "probe van de kennisgever: niet levend met een hartslag van tien minuten oud"
+  fi
+  rm -f "$hartslag"
   if [ "$status" -eq 0 ] && grep -q "^-: kennisgever: gestopt" "$log"; then
     ok "kennisgever stopt netjes bij SIGTERM"
   else

@@ -1,4 +1,4 @@
-import { Kysely, PostgresDialect } from 'kysely';
+import { Kysely, PostgresDialect, sql } from 'kysely';
 import pg from 'pg';
 import type { Schema } from '../database/schema.js';
 import { log, type Log, type LogGemeente } from '../log/log.js';
@@ -87,6 +87,50 @@ export class GemeenteDatabases {
       throw new Error(`Geen database voor gemeente ${gemeente}`);
     }
     return database;
+  }
+
+  /** Per gemeente de controle die nog loopt (`nietBereikbaar`). */
+  readonly #lopend = new Map<GemeenteId, Promise<boolean>>();
+
+  /**
+   * Gereedheid (besluit 3 van plan-vervolg-in-sporen.md; ADR-0014, aanvulling 2026-12-05): de gemeenten waarvan de
+   * database niet binnen `wachttijdMs` op `select 1` antwoordt. Leest geen gegevens; elke vraag gaat naar de eigen
+   * database van die gemeente, met de eigen rol. Geeft de gemeenten terug, nooit een verbinding.
+   *
+   * Per gemeente loopt hoogstens één controle tegelijk: hangt de database, dan wacht een volgende probe op dezelfde
+   * vraag en start hij geen nieuwe. Zo houden probes hoogstens één verbinding uit de pool van vijf vast, en blijft
+   * de rest voor de verzoeken.
+   */
+  async nietBereikbaar(
+    wachttijdMs = 2000,
+    antwoordt: (database: Kysely<Schema>) => Promise<unknown> = (database) => sql`select 1`.execute(database),
+  ): Promise<GemeenteId[]> {
+    const uitkomsten = await Promise.all(
+      [...this.#databases].map(async ([gemeente, database]) => {
+        let op = this.#lopend.get(gemeente);
+        if (op === undefined) {
+          op = antwoordt(database).then(
+            () => true,
+            () => false,
+          );
+          const deze = op;
+          this.#lopend.set(gemeente, deze);
+          void deze.finally(() => {
+            if (this.#lopend.get(gemeente) === deze) this.#lopend.delete(gemeente);
+          });
+        }
+        let wekker: ReturnType<typeof setTimeout> | undefined;
+        const telaat = new Promise<false>((klaar) => {
+          wekker = setTimeout(() => klaar(false), wachttijdMs);
+        });
+        try {
+          return { gemeente, bereikbaar: await Promise.race([op, telaat]) };
+        } finally {
+          clearTimeout(wekker);
+        }
+      }),
+    );
+    return uitkomsten.filter((u) => !u.bereikbaar).map((u) => u.gemeente);
   }
 
   /** Wordt door NestJS aangeroepen bij het afsluiten; sluit alle pools. */

@@ -13,6 +13,7 @@ beslistermijn, het besluit met de conceptbeschikking, en het toewijzingsbericht 
 | `twijfels-briefing-e.md` | Elf vragen voor Matthijs over stap 8, per vraag wat de bron zegt, de opties en een voorstel |
 | `bronnen-briefing-e-ketenbericht.md` | De openbare bronnen voor stap 9 (iWmo 3.2, WMO301 en WMO302) |
 | `twijfels-briefing-e-ketenbericht.md` | Negen vragen voor Matthijs over stap 9, in dezelfde vorm |
+| `bronnen-briefing-e-stap-10.md` | De openbare bronnen voor stap 10 (audit, wie zag mijn gegevens, bewaren en vernietigen) en de feestdagen van 2028, met per bron wat het betekent en wat Matthijs moet beslissen |
 
 ## Hoe verder
 

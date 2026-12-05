@@ -190,7 +190,9 @@ Code verwijst naar het regel-ID.
 - Open vragen:
   - [Q] Normalisatie van namen bij het vergelijken (V8); nu exact gelijk.
   - [Q] Wie de taak afhandelt, wat die van de kandidaat ziet, en of het aanmaken van een taak een
-    auditregel krijgt (V7).
+    auditregel krijgt (V7). [F] Tot dat besloten is, staat de taak bij de taken van de zaak, met alleen de
+    soort, de status en van wie ze is: niets van de persoon of de kandidaat (besluit 4 in
+    `docs/ontwerp/plan-vervolg-in-sporen.md`, akkoord van Matthijs op 2026-12-05). Afhandelen kan nog niet.
   - [Q] Hoe de auditregel van het koppelen naar de melding verwijst (V9).
   - [F] De officiële test-BSN's als bron (V11): besloten door Matthijs op 2026-12-02. De test-BSN's en
     testgegevens komen uit de testset van de proefomgeving BRP-V van RvIG (B-030), alleen nummers die ook in de

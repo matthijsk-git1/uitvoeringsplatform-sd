@@ -25,7 +25,7 @@ regelnummer, dat verloopt (2026-12-03, zoals #316 in `verslag.md`).
 | DOC7 | Ontkennen dat een document is toegevoegd, ingezien of vrijgegeven | Elke handeling één auditregel, ook de lijst (per document) en elke weigering | [F] gedekt |
 | DOC8 | Het volume van de objectopslag gaat verloren | Geen. Herstel zet alleen de database terug; objecten worden nooit verwijderd, dus verwijzingen uit een oude back-up blijven kloppen, maar zonder volume is de inhoud weg | [Q] een back-up van de opslag zelf (de gereedschappen van SeaweedFS, op volumeniveau), een eigen stap (ADR-0030) |
 | DOC9 | Een kwaadaardig bestand van de inwoner bij de consulent (persoonlijk plan, R-020) | Alleen PDF, JPEG of PNG, aan de eerste bytes, hoogstens 5 MB; ophalen als bijlage; alleen de cliënt kan indienen, met een auditregel. **Geen virusscan** | **Bewust geaccepteerd risico** voor de PoC met synthetische data (besluiten-briefing-b.md, besluiten voor de bouw punt 10); de omgekeerde richting van DOC5. [Q] een scan vóór echte data |
-| DOC10 | De lijst van de consulent geeft meer dan nodig, zoals de objectsleutel, de hash of wie toevoegde | Vaste velden (`DOCUMENT_VELDEN`); de use case kiest ze zelf. `velden-onderzoek.test.ts` toetst met een opslag die naam, BSN en adres meegeeft (ADR-0024, aanvulling 2026-12-03) | [F] gedekt |
+| DOC15 | De lijst van de consulent geeft meer dan nodig, zoals de objectsleutel, de hash of wie toevoegde | Vaste velden (`DOCUMENT_VELDEN`); de use case kiest ze zelf. `velden-onderzoek.test.ts` toetst met een opslag die naam, BSN en adres meegeeft (ADR-0024, aanvulling 2026-12-03). _Was ook DOC10, naast de rij over CSRF; hernummerd 2026-12-05_ | [F] gedekt |
 
 ## De weg via de werkplek (W5, 2026-11-14)
 

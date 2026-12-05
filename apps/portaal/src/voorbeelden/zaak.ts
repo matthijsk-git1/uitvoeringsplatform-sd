@@ -2,7 +2,7 @@ import { type EigenZaak, eigenZaakSchema } from '../bff';
 
 // Eén eigen melding (`GET /api/portaal/meldingen/:id`): termijn, hulpvraag, aanvraag (R-016), verslag (R-014) en het
 // persoonlijk plan (R-020).
-// Alleen synthetisch, met vaste datums. De componenttests (`../App.test.tsx`) en het schermenboek
+// Alleen synthetisch, met vaste datums. De componenttests (`../*.test.tsx`) en het schermenboek
 // (`tests/schermenboek/portaal/`) lezen dezelfde voorbeelden; `voorbeelden.test.ts` haalt elk door `schema`. Elke
 // andere export hier is een voorbeeld.
 

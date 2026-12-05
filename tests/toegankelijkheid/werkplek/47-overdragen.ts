@@ -8,6 +8,7 @@ import { type Scherm, TESTGEBRUIKERS, url } from './scherm.ts';
 // (LES-0011). Het team-ID komt van `teamId`, zoals in de testgegevens: alleen letters, cijfers en streepjes (migratie
 // 0023), want het staat in het pad van de API. Fatima en Daan zijn er consulent; de meldingen van Fatima in dit team gaan naar Daan. Dat blijft,
 // maar de meldingen en het team zijn van deze run. De weigeringen schrijven `overdragen geweigerd` op dit team.
+// Daarna nog eens van Fatima naar Daan: Fatima heeft in dit team dan niets meer, dus "niets overgedragen".
 
 const TEAM = uniekId('Axe-Overdragen');
 const MELDINGEN = ['T-over-1', 'T-over-2'];
@@ -75,6 +76,21 @@ export const scherm: Scherm = {
         await kiesConsulent(pagina, 'Naar consulent', naar.naam);
         await bevestig(pagina);
         await pagina.getByRole('status').getByText(`2 meldingen van ${van.naam}`, { exact: false }).waitFor();
+      },
+    },
+    {
+      naam: 'werk overdragen: niets overgedragen, de consulent heeft in het team niets meer',
+      async zet(pagina) {
+        await pagina.goto(url('/team/overdragen'));
+        await keuzelijst(pagina, 'Team').selectOption(teamId(TEAM));
+        await kiesConsulent(pagina, 'Van consulent', van.naam);
+        await kiesConsulent(pagina, 'Naar consulent', naar.naam);
+        await keuzelijst(pagina, 'Reden').selectOption({ label: 'Afwezig' });
+        await bevestig(pagina);
+        await pagina
+          .getByRole('status')
+          .getByText(/^Er is niets overgedragen: /)
+          .waitFor();
       },
     },
   ],

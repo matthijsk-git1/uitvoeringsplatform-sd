@@ -234,8 +234,11 @@ zaak volgen`). Wie nog geen persoon is, krijgt een lege lijst zonder auditregel.
     de inlog, als actor en als object, met actortype en objecttype `inlog` (ADR-0025, aanvullingen
     2026-11-12 en 2026-11-13). Oudere regels kunnen bij objecttype `persoon` het ID van een inlog hebben.
 - Open vragen:
-  - [Q] Mag de melder namens de status zien (V1)? Getoetst door de privacy officer; tot dan wacht
-    GC-025.
+  - [Q] Mag de melder namens de status zien (V1)? Getoetst door de privacy officer.
+  - [Q] Aan Matthijs (besluit 14 in `plan-vervolg-in-sporen.md`): GC-025, de case over de melder namens en de
+    status, staat niet in de repository. `besluiten-golden-cases-personen.md` zegt dat ze naar `wacht-op-toets/`
+    ging, maar die map bestaat niet, en in de geschiedenis van de repository komt geen bestand GC-025 voor
+    (nagegaan 2026-12-05). Bestaat het bestand nog ergens?
   - [Q] Hoe een melder aantoont namens een ander te mogen melden (P3).
   - [Q] Een opgegeven BSN dat de BRP niet bevestigt (RG10).
 - Golden cases: GC-023, GC-024 en GC-026
@@ -265,12 +268,11 @@ zaak volgen`). Wie nog geen persoon is, krijgt een lege lijst zonder auditregel.
   - "U en uw mantelzorger kunnen gratis hulp krijgen van een cliëntondersteuner (Wmo 2015, art.
     2.3.2 lid 3)."
 - Open vragen:
-  - [Q] Het kanaal: besloten is het portaal als officiële bevestiging, met een kennisgeving per
-    e-mail binnen 48 klokuren (R-VB1, vraag 3), maar nog niet gebouwd. Dat wacht op een plan en een
-    ADR voor berichten en het mailkanaal (GC-051 in `wacht-op-plan/`).
   - [Q] Wat het persoonlijk plan inhoudt (lid 2 verwijst naar de onderwerpen van lid 4); de uitleg
     noemt het nu alleen.
-- Golden cases: GC-027
+- Het kanaal: [F] het portaal als officiële bevestiging, met een kennisgeving per e-mail binnen 48 klokuren
+  (R-VB1, vraag 3), is gebouwd: de ontvangstbevestiging als bericht en de kennisgever staan in R-021 (ADR-0031).
+- Golden cases: GC-027; voor het kanaal GC-051 (goedgekeurd, zie R-021)
 - Code: `apps/api/src/wmo-melding/domain/ontvangstbevestiging.ts`; in het antwoord van
   `POST /portaal/meldingen` (`melding-indienen.ts`)
 
@@ -468,7 +470,10 @@ zaak volgen`). Wie nog geen persoon is, krijgt een lege lijst zonder auditregel.
     een verstrekte versie is.
 - Open vragen:
   - [Q] Verstrekken per post, met de verzenddatum; instemming intrekken of later geven.
-  - [Q] De kennisgeving per e-mail dat er een bericht klaarstaat (GC-051).
+  - [Q] De kennisgeving per e-mail dat er een bericht klaarstaat (GC-051). [F] Het mechanisme is er sinds R-021
+    (ADR-0031), maar alleen voor de ontvangstbevestiging: verstrekken maakt geen bericht (`BERICHTSOORTEN` in
+    `domain/bericht.ts`), dus bij een verstrekt verslag gaat er geen kennisgeving uit. Open blijft of het verslag
+    een bericht wordt (stand 2026-12-05).
   - [Q] Wat de consulent over derden (mantelzorger, netwerk, hun gezondheid) in het verslag mag schrijven
     nu de cliënt de hele verstrekte versie ziet, en of verstrekken dan een tweede persoon vraagt (VS2 in
     `docs/dreigingsmodel/verslag.md`). De vraag aan de privacy officer: `vraag-privacy-officer-vs2.md`.
@@ -510,7 +515,9 @@ zaak volgen`). Wie nog geen persoon is, krijgt een lege lijst zonder auditregel.
   - Aanvragen is mogelijk zodra het onderzoek is uitgevoerd, of als de onderzoekstermijn op de
     peildatum voorbij is zonder dat het onderzoek is uitgevoerd. Instemming met de oplossing is geen
     voorwaarde (GC-062).
-  - "Mijn zaak" toont of aanvragen mogelijk is, met de reden. De aanvraag zelf hoort bij briefing E.
+  - "Mijn zaak" toont of aanvragen mogelijk is. De API geeft de reden mee (`onderzoek uitgevoerd` of
+    `onderzoekstermijn voorbij`); het portaal toont alleen of het kan, met het artikel, niet de reden
+    (`ZaakScherm.tsx`). De aanvraag zelf hoort bij briefing E.
 - Golden cases: GC-062
 - Code: `aanvragenMogelijk` in `apps/api/src/wmo-melding/domain/reactie.ts`; `eigen-zaak-inzien.ts`
 

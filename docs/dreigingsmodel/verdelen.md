@@ -83,7 +83,7 @@ Labels: [F] feit (staat in de code of is getest), [P] voorstel, [A] aanname, [Q]
 | W5 | Overdragen met `van` gelijk aan `naar` en herverdelen naar de huidige consulent weigeren (T4): gedaan 2026-11-13 | Gedaan |
 | W6 | Een grens op de omvang van één overdracht (D1) | Na de PoC |
 | W7 | Besluit of herverdelen weigert als de melding intussen bij een ander ligt, met `van` in het verzoek (T6) [Q] | Bij het plan voor T3, of na de PoC |
-| W8 | Namen, teams en lidmaatschappen zonder audit als testgegeven (T5): besloten 2026-11-14 (B1), voorlopig zo; een beheerfunctie audit later elke wijziging | Met een beheerfunctie, later |
+| W8 | Namen, teams en lidmaatschappen zonder audit als testgegeven (T5): besloten 2026-11-14 (B1), voorlopig zo; een beheerfunctie audit later elke wijziging. Op 2026-12-05 (besluit 12) voorgesteld in `docs/ontwerp/plan-beheer-teams-en-medewerkers.md`, ADR-0035 en `beheer.md` | Met een beheerfunctie, golf 3 (spoor 9, na akkoord) |
 
 ## Buiten dit model
 

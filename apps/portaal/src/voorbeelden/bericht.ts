@@ -6,7 +6,7 @@ import { zaak } from './zaak';
 // Eén bericht (`GET /api/portaal/berichten/:id`, R-021): de ontvangstbevestiging van een melding, of na een herstel
 // het bericht om de keuze voor e-mail opnieuw in te stellen, met de tekst uit de API (KG9; ADR-0031, aanvulling
 // 2026-11-14).
-// Alleen synthetisch, met vaste datums. De componenttests (`../App.test.tsx`) en het schermenboek
+// Alleen synthetisch, met vaste datums. De componenttests (`../*.test.tsx`) en het schermenboek
 // (`tests/schermenboek/portaal/`) lezen dezelfde voorbeelden; `voorbeelden.test.ts` haalt elk door `schema`. Elke
 // andere export hier is een voorbeeld.
 

@@ -39,3 +39,4 @@ op basis van `0000-sjabloon.md`. Status: voorgesteld, besloten of vervangen.
 | [0032](0032-contactmoment-op-rol-en-doel.md)            | Contactmoment: autorisatie op rol en doel, zonder toewijzing                                | besloten |
 | [0033](0033-gelijktijdigheid-lock-op-de-melding.md)     | Gelijktijdigheid: lock op de melding                                                        | besloten |
 | [0034](0034-medewerkers-en-mijn-teams.md) | Medewerkers met een weergavenaam, en de eigen teams met hun consulenten | besloten |
+| [0035](0035-beheer-van-teams-en-medewerkers.md) | Beheer van teams en medewerkers: een rol beheerder, een geschiedenis en een trigger die elke wijziging audit | voorgesteld |

@@ -36,11 +36,13 @@ relevant() { # pad
     pnpm-lock.yaml) return 0 ;;
     # De workflow zelf: ook wanneer en hoe de job cluster draait.
     .github/workflows/*) return 0 ;;
-    # De browserdriver die pnpm cluster:specificaties gebruikt.
-    tests/drivers/browser/*) return 0 ;;
-    # De databasedriver van pnpm cluster:specificaties: in het cluster via kubectl port-forward, met TLS en
-    # verify-full, en idleTimeoutMillis 0 om de port-forward niet te laten vallen (#297).
-    tests/drivers/database/*) return 0 ;;
+    # De drivers, stappen en de DSL van pnpm cluster:specificaties: dezelfde specificaties via de browser
+    # achter het echte nginx (spoor 2, stap 4 van plan-vervolg-in-sporen.md). Ook de databasedriver: in het
+    # cluster via kubectl port-forward, met TLS en verify-full, en idleTimeoutMillis 0 om de port-forward niet
+    # te laten vallen (#297).
+    tests/drivers/*) return 0 ;;
+    tests/stappen/*) return 0 ;;
+    tests/dsl/*) return 0 ;;
     # axe tegen werkplek en portaal, en Terug na uitloggen: pnpm cluster:specificaties draait ze achter het
     # echte nginx (#259, VS8).
     tests/toegankelijkheid/*) return 0 ;;

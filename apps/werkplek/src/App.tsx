@@ -9,6 +9,7 @@ import { DocumentenScherm } from './DocumentenScherm';
 import { Kop } from './Kop';
 import { OverdragenScherm } from './OverdragenScherm';
 import { type Inlogmelding, Startscherm } from './Startscherm';
+import { TakenScherm } from './TakenScherm';
 import { TeamwerkvoorraadScherm } from './TeamwerkvoorraadScherm';
 import { VerslagScherm } from './VerslagScherm';
 import { WerkvoorraadScherm } from './WerkvoorraadScherm';
@@ -66,6 +67,7 @@ const teamwerkvoorraad = ({ peildatum }: { peildatum: string | undefined }) => (
 // en op je rollen, wint.
 const SCHERMEN: readonly Scherm[] = [
   scherm('/', 'consulent', DOELEN.werkvoorraad, ({ peildatum }) => <WerkvoorraadScherm peildatum={peildatum} />),
+  scherm('/taken', 'consulent', DOELEN.taken, ({ peildatum }) => <TakenScherm peildatum={peildatum} />),
   // Met alleen de rol teamleider is de teamwerkvoorraad het startscherm (plan van aanpak, keuze 5).
   scherm('/', 'teamleider', DOELEN.teamwerkvoorraad, teamwerkvoorraad, '/team'),
   scherm('/team', 'teamleider', DOELEN.teamwerkvoorraad, teamwerkvoorraad),

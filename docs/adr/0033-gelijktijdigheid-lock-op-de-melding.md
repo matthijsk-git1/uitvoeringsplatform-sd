@@ -230,11 +230,12 @@ wachtende verzoeken wacht de hele gemeente, ook wie alleen wil lezen.
     probeer opnieuw". [P]
   - De kennisgever: een ronde die op een lock stuit, faalt en de volgende ronde probeert het opnieuw
     (`kennisgever` logt "ronde mislukt"). [F]
-  - Het contactmoment vertaalt `55P03` nog niet; daar blijft het een 500. [F] Werkplek en portaal tonen nog geen
+  - Het contactmoment vertaalt `55P03` nog niet; daar blijft het een 500. [F] Bijgewerkt 2026-12-05: zie de aanvulling
+    van 2026-12-05 hieronder. Werkplek en portaal tonen nog geen
     eigen tekst bij een 503. [F] Bijgewerkt 2026-12-03 (#290 punt 2): de werkplek toont "even bezet" bij
     herverdelen, overdragen, documenten, het concept van het verslag opslaan, verstrekken en een correctie
     afhandelen (de uitkomst `bezet` in de bff-modules van de werkplek), en ook bij het contactmoment, al geeft de
-    API daar nog 500. Het portaal toont nog geen eigen tekst bij een 503, ook niet bij reageren, een correctie
+    API daar nog 500 (tot de aanvulling van 2026-12-05). Het portaal toont nog geen eigen tekst bij een 503, ook niet bij reageren, een correctie
     vragen en het persoonlijk plan, waar de API wel 503 kan geven. [F]
     Besluit Matthijs 2026-12-04 (#290 punt 2): het portaal krijgt een tekst bij een 503, zoals de werkplek. [F]
     Gebouwd bij reageren, een correctie vragen en het persoonlijk plan, de drie routes van het portaal die een lock
@@ -260,3 +261,50 @@ wachtende verzoeken wacht de hele gemeente, ook wie alleen wil lezen.
 - Raakt ADR-0020 (een 503 met een auditregel naast 404, 409 en 422) en ADR-0027 (de team-lock krijgt
   dezelfde grens). Geen migratie, geen nieuw recht, geen nieuwe dependency.
 - Omkeerbaarheid: hoog. De optie uit `maakPool` halen. [F]
+
+## Aanvulling (2026-12-05): de zaakopslag bij een lock
+
+- Status: besloten (Matthijs, 2026-12-05: besluit 2 in `docs/ontwerp/plan-vervolg-in-sporen.md`).
+
+### Aanleiding
+
+- [F] De zaakopslag (`apps/api/src/wmo-melding/adapters/database/zaak-opslag.ts`) vertaalde `55P03` niet. Registreren
+  als melding, een contactmoment vastleggen en melden in het portaal gaven bij een lock een 500 zonder auditregel.
+- [F] Ook daar kan een statement op een lock wachten, al vergrendelt geen van de drie een melding: een unieke sleutel
+  wacht op een andere transactie die dezelfde waarde invoegt (een persoon met hetzelfde BSN, `contactmomentmelding`),
+  en een vreemde sleutel wacht op een lock op de rij waarnaar hij wijst (de persoon bij een contactmoment). Getoetst op
+  postgres in `zaak-bezet.integratie.test.ts`.
+
+### Besluit
+
+- **Waar.** `ZaakOpslag.binnen` gebruikt `vertaalLockTimeout` uit `lock-timeout.ts`, de ene plek die `55P03`
+  vertaalt. De API geeft dan 503 met `Retry-After`, zoals bij elke `MeldingBezet`. [F]
+- **De auditregel**, via `metAuditBijBezet`, in een nieuwe transactie, in de vorm van de bestaande weigering bij die
+  handeling (besluit 2). Er is bij vastleggen en melden nog geen object: de regel noemt het ID dat het niet werd. [F]
+  - registreren als melding: `registreren als melding bezet` op het contactmoment, doel `melding ontvangen`;
+  - een contactmoment vastleggen: `contactmoment vastleggen bezet` op het nieuwe ID, doel `contact vastleggen`. Alleen
+    met een BSN, net als `contactmoment vastleggen geweigerd`: een anoniem contactmoment heeft geen persoonsgegevens
+    (R-019, GC-033) en krijgt ook bij een 503 geen auditregel;
+  - melden in het portaal: `melding indienen bezet` op het ID dat geen melding werd, met de inlog als actor
+    (`actorVanInwoner`), zoals `melding indienen geweigerd`, doel `melden`.
+- **Geen nieuwe poging.** `metNieuwePoging` probeert alleen opnieuw bij een botsing op een unieke sleutel
+  (`BsnBestaatAl`, `ContactmomentTegelijkGeregistreerd`), niet bij `MeldingBezet`, zoals hierboven. [F]
+- **Geen verdelen.** Na een 503 is er geen melding, dus ook geen verdelen na ontvangst. [F]
+- **Bewust niet.** Een specificatie voor de 503: techniek, geborgd in de tests (besluit 8). [F]
+
+### Toetsen
+
+- Unit (`bezet.test.ts`): de geheugenopslag kan "bezet" nabootsen (`bezet = true`); per handeling `MeldingBezet`,
+  precies de auditregel hierboven en niets geschreven; anoniem geen auditregel. [F]
+- Integratie (`zaak-bezet.integratie.test.ts`): transactie A van de beheerrol houdt de lock vast, B is de use case met
+  de echte adapter en een `lock_timeout` van 1 seconde. De test ziet aan `pg_blocking_pids` dat B op A wacht
+  (LES-0015). Drie gevallen: registreren (A registreert hetzelfde contactmoment), vastleggen met een BSN (A houdt de
+  persoon vast met `for update`) en melden (A voegt een persoon met hetzelfde BSN toe). [F]
+
+### Gevolgen
+
+- [F] De werkplek toonde bij het contactmoment al "even bezet" bij een 503; nu geeft de API die ook.
+- [F] Het portaal toont bij melden nog geen eigen tekst bij een 503 (`bezetTekst` staat alleen bij reageren, een
+  correctie vragen en het persoonlijk plan); de inwoner ziet de algemene foutmelding en de invoer blijft staan. Een
+  eigen tekst daar is werk voor het portaal, niet voor dit spoor.
+- Omkeerbaarheid: hoog. `vertaalLockTimeout` uit `ZaakOpslag.binnen` halen geeft weer een 500. [F]

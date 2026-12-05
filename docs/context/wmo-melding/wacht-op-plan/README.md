@@ -91,3 +91,11 @@ staat het gedrag wel in de code; de test komt bij het overnemen.
 - `mijn-teams.feature`: een teamleider zonder team (lege lijst, geen auditregel, ADR-0034) en een
   consulent zonder naam: zonder scenario, getoetst in `mijn-teams.integratie.test.ts`; geen case
   opgesteld.
+
+## Concept-case van spoor 8 (de kennisgeving per 2027)
+
+Zelfde afspraken als hierboven; een eigen voorlopig nummer `V-KG1`, zodat het niet botst met de `V-n` van spoor 5.
+
+| Concept | Onderwerp | Regel | Wacht op | Getoetst nu |
+| --- | --- | --- | --- | --- |
+| V-KG1 | Een kennisgeving in 2027 ontsluit het bericht (Awb art. 2:10 lid 2) | R-021 | Beoordeling door Matthijs en de juridische toets (besluit 15) | Ja: de link naar het eigen bericht in de mail (unit en tegen Mailpit), en na het inloggen bij het bericht (BFF, unit en tegen Keycloak) |

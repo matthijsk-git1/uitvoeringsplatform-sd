@@ -8,6 +8,7 @@ import {
   besluit,
   type Kennisgevingsmail,
   kennisgevingsmail,
+  linkNaarBericht,
   type Poging,
   type Reden,
   teLaat,
@@ -18,7 +19,8 @@ import {
 // kennisgever loopt per gemeente de berichten af die aan de beurt zijn. Per bericht eerst een slot, zodat
 // twee kennisgevers nooit hetzelfde bericht doen; binnen het slot opnieuw kijken of het nog aan de beurt is.
 // Elke poging is een rij en een auditregel van de systeemactor `kennisgever`, doel `kennisgeving sturen`
-// (B-007 art. 2:10 lid 1). Het adres komt nooit in de audit, de log of een foutmelding.
+// (B-007 art. 2:10 lid 1). Het adres komt nooit in de audit, de log of een foutmelding. De link in de mail gaat
+// naar het bericht zelf (art. 2:10 lid 2; ADR-0031, aanvulling 2026-12-05).
 // [A] Mislukt de transactie nadat de mail weg is, dan gaat hij bij de volgende ronde nog eens: liever twee
 // keer dan geen keer; de mail zegt niets over de zaak.
 
@@ -93,14 +95,14 @@ export class Kennisgever {
   readonly #transacties: Kennisgevingtransacties;
   readonly #mailer: Mailer;
   readonly #gemeentenaam: (gemeente: GemeenteId) => string;
-  readonly #berichtenUrl: string;
+  readonly #portaalUrl: string;
 
-  /** `berichtenUrl`: waar de inwoner de berichten leest, in het portaal. */
+  /** `portaalUrl`: het adres van het portaal; de link in de mail gaat naar `/berichten/:id` daarin. */
   constructor(
     transacties: Kennisgevingtransacties,
     mailer: Mailer,
     gemeentenaam: (gemeente: GemeenteId) => string,
-    berichtenUrl: string,
+    portaalUrl: string,
     /** De eis van R-005; alleen een test geeft een andere mee, om te zien dat hij bij het opstarten loopt. */
     eis: typeof eisDoel = eisDoel,
   ) {
@@ -108,7 +110,7 @@ export class Kennisgever {
     this.#transacties = transacties;
     this.#mailer = mailer;
     this.#gemeentenaam = gemeentenaam;
-    this.#berichtenUrl = berichtenUrl;
+    this.#portaalUrl = portaalUrl;
   }
 
   async ronde(gemeente: GemeenteId, nu: string): Promise<Rondeverslag> {
@@ -149,7 +151,7 @@ export class Kennisgever {
       try {
         await this.#mailer.verstuur({
           aan: keuze.adres,
-          ...kennisgevingsmail(this.#gemeentenaam(gemeente), this.#berichtenUrl),
+          ...kennisgevingsmail(this.#gemeentenaam(gemeente), linkNaarBericht(this.#portaalUrl, bericht.id)),
         });
         uitkomst = 'verstuurd';
         reden = null;

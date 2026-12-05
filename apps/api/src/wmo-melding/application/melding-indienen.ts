@@ -6,6 +6,7 @@ import { meldingsdatumUit } from '../domain/meldingsdatum.js';
 import { bevestigOntvangst, type Ontvangstbevestiging } from '../domain/ontvangstbevestiging.js';
 import { toetsDoel } from '../domain/rol-doel.js';
 import { actorVanInwoner } from './actor-van-inwoner.js';
+import { metAuditBijBezet } from './melding-bezet.js';
 import { BsnNietBevestigd, type PersoonKoppelen } from './persoon-koppelen.js';
 import { metNieuwePoging, type Transacties } from './zaakopslag.js';
 
@@ -71,6 +72,8 @@ const DOEL: Doel = 'melden';
  * transactie één auditregel `melding indienen geweigerd` (#290 punt 1; ADR-0020: elke weigering met een auditregel,
  * zoals `auditInNieuweTransactie` bij `... bezet`). Actor is de inlog, zonder de persoon op te zoeken
  * (`actorVanInwoner`); het object is het ID dat geen melding werd, zoals bij het contactmoment. Het BSN komt er niet in.
+ * Blijft een lock te lang bezet (`MeldingBezet`, 503), dan in dezelfde vorm één auditregel `melding indienen bezet`
+ * (ADR-0033, aanvulling 2026-12-05).
  */
 export class MeldingIndienen {
   constructor(
@@ -116,9 +119,11 @@ export class MeldingIndienen {
         const bevestiging = bevestigOntvangst(meldingsdatum);
         // De bevestiging als bericht in het portaal (R-021, ADR-0031): alleen voor zichzelf en met instemming
         // (B-007 art. 2:8), toegankelijk op het moment van ontvangst. [Q] Namens een ander: aan wie, en per post.
+        // Een eigen ID, niet afgeleid van de melding: de link in de kennisgeving noemt het (ADR-0031, aanvulling
+        // 2026-12-05; dreigingsmodel KG11).
         if (melding.voor === 'zichzelf' && (await opslag.heeftInstemming(melder.persoon))) {
           await opslag.voegBerichtToe({
-            id: `B-${id}`,
+            id: `B-${this.nieuwId()}`,
             persoon: melder.persoon,
             melding: id,
             soort: 'ontvangstbevestiging',
@@ -148,22 +153,25 @@ export class MeldingIndienen {
         });
         return { id, domein: 'wmo', status: 'nieuw', meldingsdatum, bevestiging };
       });
+    // Een weigering of `bezet`: één auditregel in een nieuwe transactie, op het ID dat geen melding werd.
+    const weigering = (handeling: string) => async (): Promise<void> => {
+      if (poging === undefined) return;
+      const objectId = poging;
+      await this.transacties.binnen(gemeente, (opslag) =>
+        opslag.schrijfAudit({
+          ...actorVanInwoner(inwoner, undefined),
+          handeling,
+          objecttype: 'melding',
+          objectId,
+          doel: DOEL,
+        }),
+      );
+    };
     let ingediend: Ingediend;
     try {
-      ingediend = await indienen();
+      ingediend = await metAuditBijBezet(indienen, weigering('melding indienen bezet'));
     } catch (fout) {
-      if (fout instanceof BsnNietBevestigd && poging !== undefined) {
-        const objectId = poging;
-        await this.transacties.binnen(gemeente, (opslag) =>
-          opslag.schrijfAudit({
-            ...actorVanInwoner(inwoner, undefined),
-            handeling: 'melding indienen geweigerd',
-            objecttype: 'melding',
-            objectId,
-            doel: DOEL,
-          }),
-        );
-      }
+      if (fout instanceof BsnNietBevestigd) await weigering('melding indienen geweigerd')();
       throw fout;
     }
     await this.naOntvangst(gemeente, ingediend.id);

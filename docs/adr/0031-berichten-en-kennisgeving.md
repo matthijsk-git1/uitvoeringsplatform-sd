@@ -258,8 +258,9 @@ is, en waar het afwijkt.
 ## Aanvulling (2026-12-05): de kennisgeving vanaf 2027-01-01 (Awb art. 2:10 lid 2)
 
 - Status: optie a besloten (Matthijs, 2026-12-05, besluit 15 in `docs/ontwerp/plan-vervolg-in-sporen.md`), onder
-  voorbehoud van een juridische toets; wie toetst, is open. Het landen op het bericht na het inloggen: voorstel,
-  wacht op akkoord (zie onder). Optie b: uitgewerkt als voorstel, niet gebouwd.
+  voorbehoud van een juridische toets; wie toetst, is open. Het landen op het bericht na het inloggen: V1 besloten
+  (Matthijs, 2026-12-05) en gebouwd (zie onder; ADR-0018 en ADR-0026, aanvulling 2026-12-05). Optie b: uitgewerkt als
+  voorstel, niet gebouwd.
 
 ### Aanleiding
 
@@ -291,12 +292,13 @@ is, en waar het afwijkt.
 - **Instellingen**: de kennisgever leest `PORTAAL_URL` zoals voorheen; `leesKennisgeverInstellingen` geeft nu
   `portaalUrl` (zonder `/` aan het eind) in plaats van `berichtenUrl`. Geen nieuwe variabele.
 
-### Voorstel: na het inloggen bij het bericht uitkomen (wacht op akkoord)
+### Na het inloggen bij het bericht uitkomen (V1 besloten en gebouwd)
 
 [F] Wie de link opent zonder sessie, ziet het startscherm, kiest de gemeente en logt in. De BFF stuurt na
 `/auth/terug` altijd naar `PORTAAL_URL` + `/` (`auth.controller.ts`); de inwoner komt dan op "mijn zaken", niet op het
 bericht. Met een sessie opent de link het bericht meteen. Een doel na het inloggen raakt ADR-0018 en ADR-0026, en een
-open redirect is dan een dreiging. Daarom eerst dit voorstel.
+open redirect is dan een dreiging. Daarom eerst dit voorstel. [F] Matthijs gaf op 2026-12-05 akkoord op V1; gebouwd
+zoals hieronder, met de vorm in ADR-0018 en ADR-0026 (aanvulling 2026-12-05).
 
 - **V1 (voorstel): het doel in de BFF, als ID en niet als adres.** Het portaal geeft op `/berichten/:id` het ID mee bij
   het inloggen: `GET /auth/inloggen/:gemeente?bericht=<ID>`. De BFF van het portaal (alleen met `BFF_APP=portaal`)
@@ -309,7 +311,7 @@ open redirect is dan een dreiging. Daarom eerst dit voorstel.
   - Toetsen (eerst rood): unittests op de BFF met een geldig ID, `https://elders.example`, `//elders.example`,
     `/\elders`, `../x`, een te lang ID, een ID met `%2F`, en de werkplek; een integratietest in
     `inloggen.integratie.test.ts` die na het inloggen op `/berichten/<ID>` uitkomt; een portaaltest voor de link op
-    het startscherm. Dreigingsmodel `portaal.md`: een rij voor het doel na het inloggen.
+    het startscherm. Dreigingsmodel: KG12 in `kennisgeving.md`.
   - Raakt `apps/bff/src/auth/`, `apps/bff/src/sessie/sessie-opslag.ts`, `apps/portaal/src/Startscherm.tsx` en `App.tsx` (voor het ID uit het pad). Aanvulling
     op ADR-0018 en ADR-0026.
 - **V2: het doel in de browser.** Het portaal bewaart het pad in `sessionStorage` vóór het inloggen en gaat er na het
@@ -317,7 +319,7 @@ open redirect is dan een dreiging. Daarom eerst dit voorstel.
   browser, een stap die alleen in een echte browser te toetsen is, en een pad dat blijft staan als het inloggen
   mislukt. [P] Niet gekozen: V1 houdt het doel op de server en is met een unittest te toetsen.
 - Zonder V1 of V2 ontsluit de link het bericht alleen voor wie al is ingelogd. [A] Dat is voor de toets van lid 2
-  zwakker; daarom moet een van beide vóór 2027-01-01 op `main` staan.
+  zwakker; daarom moest een van beide vóór 2027-01-01 op `main` staan. Gekozen: V1.
 
 ### Optie b, als de toets dat vraagt (voorstel, niet gebouwd)
 
@@ -365,13 +367,15 @@ bericht blijft.
   (`instellingen.test.ts`).
 - Integratie: de mail in Mailpit bevat de link naar het eigen bericht en niet het ID van de melding
   (`kennisgeving.integratie.test.ts`); het bericht is op te halen met het eigen ID (`berichten.integratie.test.ts`).
+- Het landen op het bericht (V1): zie ADR-0018, aanvulling 2026-12-05.
 - Concept-case V-KG1 (een kennisgeving in 2027) in `docs/context/wmo-melding/wacht-op-plan/`; de golden case schrijft
   Matthijs.
 
 ### Gevolgen
 
 - Positief: de inwoner komt met één klik bij het bericht; in de mail staat nog steeds niets over de zaak. [P]
-- Negatief: het ID van een bericht staat in de mailbox (KG11). Tot V1 of V2 er is, komt wie nog niet is ingelogd na
-  het inloggen op "mijn zaken". [F]
-- Raakt R-021 en het dreigingsmodel `kennisgeving.md` (KG1, KG11). Geen migratie, geen nieuwe dependency.
+- Negatief: het ID van een bericht staat in de mailbox (KG11), en de BFF van het portaal neemt bij het inloggen een
+  parameter aan (KG12). [F]
+- Raakt R-021, ADR-0018 en ADR-0026 (aanvulling 2026-12-05) en het dreigingsmodel `kennisgeving.md` (KG1, KG11, KG12).
+  Geen migratie, geen nieuwe dependency.
 - Omkeerbaarheid: hoog. Terug naar de link naar de lijst is één regel; de nieuwe ID's werken met beide links. [F]

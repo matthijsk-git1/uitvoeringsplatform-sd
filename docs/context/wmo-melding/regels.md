@@ -684,7 +684,9 @@ zaak volgen`). Wie nog geen persoon is, krijgt een lege lijst zonder auditregel.
   - De kennisgeving: binnen 48 uur nadat een bericht toegankelijk werd een e-mail op het opgegeven adres, dat
     er een bericht klaarstaat (art. 2:10 lid 1). De 48 uur lopen door het weekend (B-006 art. 4 onder a) [F];
     [A] als verstreken tijd, ook bij de overgang naar wintertijd. De mail noemt alleen de gemeente en de link
-    naar het bericht zelf (`/berichten/:id` in het portaal, art. 2:10 lid 2); niets over de zaak (ADR-0031).
+    naar het bericht zelf (`/berichten/:id` in het portaal, art. 2:10 lid 2); niets over de zaak (ADR-0031). Wie
+    de link zonder sessie opent, komt na het inloggen bij dat bericht [P] (ADR-0018 en ADR-0026, aanvulling
+    2026-12-05).
   - Het ID van een bericht is een eigen, willekeurig ID, niet afgeleid van de melding: de link zet het in de
     mailbox (dreigingsmodel KG11) [P]. Berichten die al bestonden, houden het ID `B-<melding>`.
   - De kennisgever (systeemactor `kennisgever`, doel `kennisgeving sturen`) beslist op de laatste voorkeur, op
@@ -706,9 +708,6 @@ zaak volgen`). Wie nog geen persoon is, krijgt een lege lijst zonder auditregel.
     art. 2:10 lid 2? En geldt "vermeldt, voor zover van toepassing, de termijn" ook bij ontsluiten, of alleen bij
     de tweede mogelijkheid (aard en rechtsgevolgen)? Juridisch nog niet getoetst; wie toetst, is open (besluit 15).
     Zegt de toets nee, dan optie b uit ADR-0031, aanvulling 2026-12-05.
-  - [Q] Na het inloggen komt de inwoner nu op "mijn zaken", niet op het bericht: daarvoor is een doel na het
-    inloggen nodig, en dat raakt ADR-0018 en ADR-0026. Voorstel in ADR-0031, aanvulling 2026-12-05; wacht op
-    akkoord. Moet vóór 2027-01-01 klaar zijn.
   - [Q] Wie in de werkplek ziet dat een kennisgeving na 48 uur nog niet verstuurd is; nu alleen de log.
   - [Q] Het adres laten bevestigen voordat de eerste kennisgeving gaat (dreigingsmodel KG6).
   - [Q] Na een herstel niet mailen tot de inwoner kiest: past dat bij art. 2:10 lid 1? Juridisch niet getoetst.

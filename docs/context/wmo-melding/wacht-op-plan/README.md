@@ -50,4 +50,4 @@ Zelfde afspraken als hierboven; een eigen voorlopig nummer `V-KG1`, zodat het ni
 
 | Concept | Onderwerp | Regel | Wacht op | Getoetst nu |
 | --- | --- | --- | --- | --- |
-| V-KG1 | Een kennisgeving in 2027 ontsluit het bericht (Awb art. 2:10 lid 2) | R-021 | Beoordeling door Matthijs, de juridische toets (besluit 15) en het landen op het bericht na het inloggen (ADR-0031, aanvulling 2026-12-05) | Deels: de link naar het eigen bericht in de mail (unit en tegen Mailpit), niet het landen na het inloggen |
+| V-KG1 | Een kennisgeving in 2027 ontsluit het bericht (Awb art. 2:10 lid 2) | R-021 | Beoordeling door Matthijs en de juridische toets (besluit 15) | Ja: de link naar het eigen bericht in de mail (unit en tegen Mailpit), en na het inloggen bij het bericht (BFF, unit en tegen Keycloak) |

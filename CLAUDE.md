@@ -286,7 +286,8 @@ TypeScript strict; geen `any` zonder reden in een commentaar.
   alleen `/api/ik` en `/api/portaal/*` door, in de werkplek alles behalve `/api/portaal/*`; optioneel `VERTROUWDE_PROXY_HOPS`
   (standaard 0; achter nginx 1: dan telt het adres dat nginx in `X-Forwarded-For` zet). Routes: `GET /health`,
   `GET /auth/gemeenten`, `GET /auth/inloggen/:gemeente` (hoogstens 20 per minuut per IP-adres, anders 429;
-  hoogstens 1000 open pogingen, anders 503; dreigingsmodel M4), `GET /auth/terug`, `GET /auth/ik`,
+  hoogstens 1000 open pogingen, anders 503; dreigingsmodel M4; in het portaal optioneel `?bericht=<ID>`: na het
+  inloggen naar dat bericht, alleen een getoetst ID, nooit een adres, KG12), `GET /auth/terug`, `GET /auth/ik`,
   `POST /auth/uitloggen`, en `/api/*` door naar de API met het token uit de sessie; elk
   wijzigend verzoek vereist de header `X-Werkplek: 1` (CSRF)
 - `pnpm --filter @uitvoeringsplatform/bff test:integratie`: inloggen en `/api/*` via de BFF van de

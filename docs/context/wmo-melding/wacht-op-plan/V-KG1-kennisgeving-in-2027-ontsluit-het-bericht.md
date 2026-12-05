@@ -28,8 +28,8 @@
   - [Q] Lid 2 laat twee lezingen toe: geldt "vermeldt, voor zover van toepassing, de termijn" ook als de
     kennisgeving het bericht ontsluit? Zo ja, dan noemt de e-mail ook bij optie a het einde van de plangelegenheid.
     Vraag 2 voor de juridische toets in ADR-0031.
-  - Verwachting 3 is nu alleen gebouwd voor wie al is ingelogd: wie de link zonder sessie opent, komt na het inloggen
-    op "mijn zaken". Het landen op het bericht wacht op akkoord op het voorstel in ADR-0031 (V1 of V2).
+  - Verwachting 3: wie de link zonder sessie opent, kiest de gemeente, logt in en komt dan bij het bericht (ADR-0031,
+    aanvulling 2026-12-05, V1).
   - Ook in 2026 gaat de link al naar het bericht zelf [P]; GC-051 (in 2026) blijft kloppen, want die toetst alleen
     lid 1.
   - De peildatum valt na 2027-01-01 en art. 2.3.2 Wmo en art. 2:10 lid 1 veranderen per die datum niet

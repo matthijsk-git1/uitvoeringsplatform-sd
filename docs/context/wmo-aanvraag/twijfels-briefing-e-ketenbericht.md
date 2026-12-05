@@ -6,16 +6,16 @@ golden cases. De bronnen staan in `bronnen-briefing-e-ketenbericht.md`.
 
 ## Bronnen
 
-- [F] **Geldende release: iWmo 3.2** (B-nieuw-k1, B-nieuw-k4). Een iWmo 3.3 per 2027-01-01 hing
+- [F] **Geldende release: iWmo 3.2** (B-040, B-043). Een iWmo 3.3 per 2027-01-01 hing
   aan het wetsvoorstel ivb; dat is controversieel verklaard en de planning is onbekend
-  (B-nieuw-k3). De geplande inhoud raakt de tijdelijke stop, niet WMO301 of WMO302 (B-nieuw-k2).
+  (B-042). De geplande inhoud raakt de tijdelijke stop, niet WMO301 of WMO302 (B-041).
   [P] Bouw op 3.2 en zet de versie in de header als gegeven, niet verspreid door de code.
 - [F] **OP090 zegt meer dan "drie werkdagen"**: de verzender van het heenbericht moet zelf
   signaleren dat het retourbericht ontbreekt en actie ondernemen (B-002, OP090, toelichting). Het
   bronregister zegt dat al ("de verzender bewaakt dat het komt"); nu zelf nagelezen.
 - [F] **Niet elk bericht krijgt een retourbericht.** Faalt de XSD-controle, dan komt er een
   foutmelding en geen retourbericht (B-002, IV028, IV032); in de echte keten keurt VECOZO dat al af
-  (B-nieuw-k7). Een declaratie heeft tien werkdagen (OP090x4). De formulering in het
+  (B-046). Een declaratie heeft tien werkdagen (OP090x4). De formulering in het
   bronregister ("op elk ontvangen bericht") is dus te ruim; zie het terugmelden.
 - [Q] **Wat een werkdag is**, staat in geen van de gelezen bronnen. Vraag het de servicedesk van
   iStandaarden (een openbare partij, geen interne bron); tot dan een productkeuze (vraag 2).
@@ -23,16 +23,16 @@ golden cases. De bronnen staan in `bronnen-briefing-e-ketenbericht.md`.
   versie van de Wmo. Het register noemt een aangekondigde wijziging per 2027-01-01 (bij art.
   5.1.1); die heb ik niet gevonden of gelezen. Art. 5.2.1 is gelezen in de versie van 2026-07-01.
 - [Q] **Het GGK** wordt in de begrippenlijst toegeschreven aan het Inlichtingenbureau
-  (B-nieuw-k8); VECOZO noemt het schakelpunt nu BIDN, "voorheen Inlichtingenbureau"
-  (B-nieuw-k7). De site zelf was niet bereikbaar. Voor de PoC maakt de naam niet uit.
+  (B-047); VECOZO noemt het schakelpunt nu BIDN, "voorheen Inlichtingenbureau"
+  (B-046). De site zelf was niet bereikbaar. Voor de PoC maakt de naam niet uit.
 
 ## Vragen voor Matthijs
 
 ### 1. Wanneer gaat de toewijzing uit, en wie of wat stuurt haar?
 
 - [F] De gemeente legt het recht vast in een beschikking en wijst op basis daarvan toe (B-002,
-  UP007, UP004; B-nieuw-k5, §2.2.1). De toewijzing is de opdracht aan de aanbieder; de
-  beschikking is voor de cliënt en gaat buiten het berichtenverkeer (B-nieuw-k6). Alleen bij
+  UP007, UP004; B-044, §2.2.1). De toewijzing is de opdracht aan de aanbieder; de
+  beschikking is voor de cliënt en gaat buiten het berichtenverkeer (B-045). Alleen bij
   inspannings- of outputgericht werken; taakgericht kent geen toewijzing (B-002, proces
   Toeleiden; OP086).
 - [F] Geen gelezen bron zegt of de toewijzing pas na bekendmaking van de beschikking mag, of al
@@ -57,7 +57,7 @@ golden cases. De bronnen staan in `bronnen-briefing-e-ketenbericht.md`.
 ### 2. Wat telt als werkdag voor de termijn van het retourbericht?
 
 - [F] OP090: binnen drie werkdagen na ontvangst (B-002). Een definitie van werkdag staat er
-  niet, ook niet in de begrippenlijst, de handreiking of het webinar (B-nieuw-k5, -k6, -k8).
+  niet, ook niet in de begrippenlijst, de handreiking of het webinar (B-044, B-045, B-047).
 - [F] De Atw-feestdagen staan al als tabel in `docs/context/wmo-melding/feestdagen.md` (B-006,
   B-009, B-017, B-018). [A] De Atw gaat over wettelijke termijnen; OP090 is een ketenafspraak,
   dus de Atw geldt niet vanzelf.
@@ -80,7 +80,7 @@ golden cases. De bronnen staan in `bronnen-briefing-e-ketenbericht.md`.
   afgekeurd en geldt het als niet verzonden (B-002, IV028, OP286). De toewijzing is dan niet
   afgegeven.
 - [F] Kan de aanbieder niet leveren, dan meldt hij dat buiten het berichtenverkeer en trekt de
-  gemeente de toewijzing in (B-nieuw-k6). Dat is iets anders dan afkeur.
+  gemeente de toewijzing in (B-045). Dat is iets anders dan afkeur.
 - [F] Wie een uitgebleven WMO302 opvolgt, staat in geen enkele bron; bij één gemeente wordt het
   niet bewaakt (I-004), en een afwijzing kan als signaal in een werkvoorraad komen, ingericht door
   applicatiebeheer (I-014). Het bronregister noemt het "niet gevonden".
@@ -102,7 +102,7 @@ golden cases. De bronnen staan in `bronnen-briefing-e-ketenbericht.md`.
   nieuw nummer (IV066). Elk toewijzingsbericht bevat alle actuele toewijzingen voor die cliënt
   en aanbieder (OP087), dus een tweede bericht maakt geen tweede toewijzing.
 - [F] Per heenbericht één retourbericht (IV028); een tweede retourbericht keurt VECOZO af
-  (B-nieuw-k7). Volgorde heeft geen betekenis; wacht op het retourbericht voor een vervolgbericht
+  (B-046). Volgorde heeft geen betekenis; wacht op het retourbericht voor een vervolgbericht
   (OP080).
 - Opties:
   - A. Hetzelfde bericht met dezelfde identificatie nog eens sturen.
@@ -120,7 +120,7 @@ golden cases. De bronnen staan in `bronnen-briefing-e-ketenbericht.md`.
 
 - [F] Berichten zijn XML, UTF-8 zonder BOM, met CRLF (B-002, OP192); de controle loopt in vier
   niveaus, met XSD's en XSLT's van het Zorginstituut (IV032). In de keten controleert VECOZO
-  technisch en routeert via het schakelpunt voor gemeenten (B-nieuw-k7, B-nieuw-k8).
+  technisch en routeert via het schakelpunt voor gemeenten (B-046, B-047).
 - [F] De Wmo-berichten routeren op Wmo-specifieke AGB-codes van de aanbieder (B-002, OP254); de
   gemeente heeft een gemeentecode (IV046, niet gelezen).
 - Opties:
@@ -169,7 +169,7 @@ golden cases. De bronnen staan in `bronnen-briefing-e-ketenbericht.md`.
 ### 8. Welke uitvoeringsvariant en welke producten hebben de fictieve gemeenten?
 
 - [F] Taakgericht kent geen toewijzing; inspannings- en outputgericht wel, met afspraken uit het
-  contract (B-002, OP086, OP261; B-nieuw-k5).
+  contract (B-002, OP086, OP261; B-044).
 - [P] Vlietdorp en Heuvelstad werken inspanningsgericht, met één of twee synthetische producten
   en één nagebootste aanbieder per gemeente. [Q] Gebruiken we codes uit de landelijke
   productcodelijst Wmo (op istandaarden.nl, niet gelezen) of eigen codes?

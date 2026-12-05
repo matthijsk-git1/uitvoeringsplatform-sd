@@ -54,6 +54,19 @@ export function onderzoek({ dag, binnenTermijn }: Onderzoek): string {
 }
 
 /**
+ * Waarom een taak er is, per soort, in woorden [P] (W7; ADR-0029, aanvulling 2026-12-05). De API geeft de soort; de
+ * aanleiding volgt uit de regel die de taak maakt. Een overdracht ontstaat bij toewijzen, herverdelen en overdragen
+ * door de teamleider (R-010); een correctieverzoek als de inwoner een correctie vraagt (R-017); een mogelijke dubbele
+ * persoon bij het koppelen zonder BSN (R-006). Van die laatste niets van de persoon of de kandidaat (besluit 4).
+ */
+export const aanleiding: Record<Taak['soort'], string> = {
+  'mogelijke dubbele persoon':
+    'Een persoon zonder BSN bij deze melding lijkt op een persoon die de gemeente al kent. Beoordelen kan nog niet.',
+  overdracht: 'De teamleider heeft deze melding aan jou toegewezen, herverdeeld of overgedragen.',
+  correctieverzoek: 'De inwoner vraagt een correctie op het verslag.',
+};
+
+/**
  * De soort van een taak (ADR-0029) zoals de consulent hem leest. Van een mogelijke dubbele persoon alleen dat de taak er
  * is, niets van de kandidaat (R-006, besluit 4 in plan-vervolg-in-sporen.md).
  */

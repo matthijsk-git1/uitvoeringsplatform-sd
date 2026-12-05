@@ -11,6 +11,7 @@ import { weergavenaam } from './opmaak';
 
 const LINKS: readonly { tekst: string; pad: string; rol: string }[] = [
   { tekst: 'Mijn werkvoorraad', pad: '/', rol: 'consulent' },
+  { tekst: 'Mijn taken', pad: '/taken', rol: 'consulent' },
   { tekst: 'Teamwerkvoorraad', pad: '/team', rol: 'teamleider' },
   { tekst: 'Werk overdragen', pad: '/team/overdragen', rol: 'teamleider' },
   { tekst: 'Contactmoment vastleggen', pad: '/contactmoment', rol: 'consulent' },

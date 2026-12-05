@@ -113,13 +113,22 @@ export class Kennisgever {
     this.#portaalUrl = portaalUrl;
   }
 
-  async ronde(gemeente: GemeenteId, nu: string): Promise<Rondeverslag> {
+  /**
+   * Eén ronde voor één gemeente. `naElkBericht` loopt na elk bericht, ook als het niet lukte: de hartslag van het
+   * proces (ADR-0031, aanvulling 2026-12-05), zodat een lange ronde met een trage mailserver niet als hangend telt.
+   */
+  async ronde(
+    gemeente: GemeenteId,
+    nu: string,
+    naElkBericht: () => Promise<void> = async () => {},
+  ): Promise<Rondeverslag> {
     const telling: Record<Uitkomst, number> = { verstuurd: 0, mislukt: 0, 'niet verstuurd': 0 };
     const laat: string[] = [];
     for (const bericht of await this.#transacties.openBerichten(gemeente, nu)) {
       const uitkomst = await this.#transacties.metSlot(gemeente, bericht.id, (opslag) =>
         this.#kennisgeving(gemeente, bericht, nu, opslag),
       );
+      await naElkBericht();
       if (uitkomst === undefined) continue;
       telling[uitkomst] += 1;
       if (uitkomst === 'mislukt' && teLaat(bericht.toegankelijkOp, nu)) laat.push(bericht.id);

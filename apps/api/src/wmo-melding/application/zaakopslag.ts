@@ -2,8 +2,8 @@ import type { AuditRegel } from '../../audit/audittrail.js';
 import type { GemeenteId } from '../../gemeente/gemeente.js';
 import { BsnBestaatAl, type Personenopslag } from '../../personen/application/personenopslag.js';
 import type { Koppelgrond } from '../../personen/domain/koppelen.js';
-import type { Berichtsoort } from '../domain/bericht.js';
 import type { Contactonderwerp, Kanaal } from '../domain/contactmoment.js';
+import type { Ontvangstbevestiging } from '../domain/ontvangstbevestiging.js';
 
 // Poort voor koppelen en melden (R-006, R-007): alles in één transactie in de database van één
 // gemeente, zodat een melding nooit zonder cliënt of zonder auditregel blijft staan. Alleen
@@ -39,13 +39,17 @@ export interface NieuweMelding {
   readonly hulpvraag: string | null;
 }
 
-/** Een bericht in het portaal (R-021): een momentopname, toegankelijk vanaf `toegankelijkOp` (ISO). */
+/**
+ * Een bericht in het portaal (R-021): een momentopname, toegankelijk vanaf `toegankelijkOp` (ISO). Hier ontstaat
+ * alleen de ontvangstbevestiging; `voorkeur opnieuw instellen` maakt alleen het herstel (KG9). De datums voor de
+ * kennisgeving komen uit deze momentopname (ADR-0031, aanvulling 2026-12-05, optie b).
+ */
 export interface NieuwBericht {
   readonly id: string;
   readonly persoon: string;
   readonly melding: string;
-  readonly soort: Berichtsoort;
-  readonly inhoud: unknown;
+  readonly soort: 'ontvangstbevestiging';
+  readonly inhoud: Ontvangstbevestiging;
   readonly toegankelijkOp: string;
 }
 

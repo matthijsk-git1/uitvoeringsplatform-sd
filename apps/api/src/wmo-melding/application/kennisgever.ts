@@ -6,6 +6,7 @@ import { eisDoel } from '../domain/rol-doel.js';
 import {
   aanDeBeurt,
   besluit,
+  type BerichtVoorDeMail,
   type Kennisgevingsmail,
   kennisgevingsmail,
   linkNaarBericht,
@@ -14,13 +15,16 @@ import {
   teLaat,
   type Uitkomst,
 } from '../domain/kennisgeving.js';
+import { meldingsdatumUit } from '../domain/meldingsdatum.js';
 
 // R-021 De kennisgeving per e-mail (docs/context/wmo-melding/regels.md; ADR-0031, aanvulling B3b). De
 // kennisgever loopt per gemeente de berichten af die aan de beurt zijn. Per bericht eerst een slot, zodat
 // twee kennisgevers nooit hetzelfde bericht doen; binnen het slot opnieuw kijken of het nog aan de beurt is.
 // Elke poging is een rij en een auditregel van de systeemactor `kennisgever`, doel `kennisgeving sturen`
 // (B-007 art. 2:10 lid 1). Het adres komt nooit in de audit, de log of een foutmelding. De link in de mail gaat
-// naar het bericht zelf (art. 2:10 lid 2; ADR-0031, aanvulling 2026-12-05).
+// naar het bericht zelf; vanaf 2027-01-01 noemt de mail ook wat het bericht is, wat het betekent en de termijn
+// (art. 2:10 lid 2; besluit 15, optie a en b; ADR-0031, aanvulling 2026-12-05). De peildatum is de dag van de
+// kennisgeving in Nederlandse tijd.
 // [A] Mislukt de transactie nadat de mail weg is, dan gaat hij bij de volgende ronde nog eens: liever twee
 // keer dan geen keer; de mail zegt niets over de zaak.
 
@@ -32,6 +36,8 @@ export interface OpenBericht {
   readonly persoon: string;
   /** ISO-tijdstip. */
   readonly toegankelijkOp: string;
+  /** De soort en de datums uit de momentopname; niet de rest van de inhoud (KG2). */
+  readonly voorDeMail: BerichtVoorDeMail;
 }
 
 /** De laatste voorkeur, met het ID van de rij: daarmee is te bewijzen welk adres gebruikt is. */
@@ -160,7 +166,13 @@ export class Kennisgever {
       try {
         await this.#mailer.verstuur({
           aan: keuze.adres,
-          ...kennisgevingsmail(this.#gemeentenaam(gemeente), linkNaarBericht(this.#portaalUrl, bericht.id)),
+          ...kennisgevingsmail(
+            this.#gemeentenaam(gemeente),
+            linkNaarBericht(this.#portaalUrl, bericht.id),
+            bericht.voorDeMail,
+            // De dag van de kennisgeving in Nederlandse tijd, zoals de meldingsdatum (R-001).
+            meldingsdatumUit(nu),
+          ),
         });
         uitkomst = 'verstuurd';
         reden = null;

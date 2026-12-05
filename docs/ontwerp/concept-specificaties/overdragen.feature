@@ -14,10 +14,10 @@
 #   scherm biedt die pogingen niet aan: Naar consulent biedt alleen de consulenten van het gekozen team, de keuze van
 #   het team alleen de eigen teams, en zonder de rol teamleider staat Werk overdragen niet in de kop. Dezelfde reden
 #   als bij herverdelen (HERVERDELEN_NIET_AANGEBODEN in tests/scenarios.ts, T2).
-# [F] De teams van de testgegevens hebben een spatie in het ID ("Team Noord" met een achtervoegsel, uniekId in
-#   tests/drivers/context.ts), en de API leest het team-ID in het pad met alleen letters, cijfers en streepjes
-#   (leesMeldingId): zo'n team geeft nu een vormfout vóór de use case. [Q] Voor de bouw: een team-ID zonder spatie in
-#   de database-driver, of de vorm van het team-ID vastleggen (#264).
+# [F] Opgelost in #339 (2026-12-04, besluit B4): de database dwingt de vorm van het team-ID af (migratie 0023:
+#   letters, cijfers en streepjes), en de testgegevens maken het ID met teamId in tests/drivers/context.ts, zonder
+#   spatie. "Team Noord" in een scenario is de naam; het ID in het pad van de route is daarvan afgeleid. De vraag
+#   van 2026-11-14 over een vormfout vóór de use case (#264) is daarmee vervallen.
 # Nieuwe stappen bij de bouw (nog niet in tests/stappen/): een melding "toegewezen aan … en afgerond", het werk
 #   overdragen en het proberen, "nul meldingen overgedragen", "geen open taak voor de overdracht", "niets over melding
 #   … in de audittrail" en "niets over het overdragen in … in de audittrail". Na te gaan of "staat er niets over in

@@ -34,6 +34,36 @@ kan, staat met een reden in `ALLEEN_VIA_DE_API`. Overdragen staat nog hier, als 
 | `contactmoment.feature` | Contactmoment vastleggen en registreren als melding (C1) | R-005, R-019 | Goedgekeurd 2026-11-14; in `tests/specificaties/` sinds 2026-11-23; uitgevoerd sinds #303 (C2) |
 | `overdragen.feature` (in deze map) | Werk overdragen (T3) | R-001, R-005, R-010, R-022, C-R06 | Concept, ter goedkeuring |
 
+**Stand 2026-12-05:** acht nieuwe concepten in deze map, voor gedrag dat gebouwd is zonder specificatie (spoor 5 in
+`../plan-vervolg-in-sporen.md`). Samen 44 scenario's; alle bestanden zijn gelezen met de Gherkin-parser van het
+project. Elk bestand noemt per scenario de regels en de golden cases, zet [Q] waar een golden case ontbreekt, en
+eindigt met "Niet opgenomen": wat bewust geen scenario kreeg, met de reden. In `overdragen.feature` is de vraag over
+het team-ID vervallen (#339).
+
+| Bestand (in deze map) | Handeling | Regels | Scenario's | Stand |
+| --- | --- | --- | --- | --- |
+| `overdragen.feature` | Werk overdragen (T3) | R-001, R-005, R-010, R-022, C-R06 | 9 | Concept, ter goedkeuring |
+| `reageren-op-het-verslag.feature` | Reageren op het verslag, en of aanvragen mogelijk is | R-014, R-015, R-016 | 9 | Concept, ter goedkeuring |
+| `verslag-versies.feature` | Wat veranderde in een versie, en "concept veranderd" | R-014, R-017 | 6 | Concept, ter goedkeuring |
+| `zaak-voorbereiden.feature` | Voorbereiden met alleen de eigen melding, en "onderzoek uitgevoerd" | R-011, R-013 | 6 | Concept, ter goedkeuring |
+| `mijn-teams.feature` | De teamleider ziet de eigen teams met hun consulenten | R-022, ADR-0034 | 6 | Concept, ter goedkeuring |
+| `toewijzen-en-verdelen.feature` | Verdelen na de melding, en toewijzen door de teamleider | R-009, R-010 | 4 | Concept, ter goedkeuring |
+| `herverdelen-aanvulling.feature` | Wat `herverdelen.feature` nog niet dekt | R-010 | 3 | Concept, ter goedkeuring |
+| `berichten-en-kennisgeving.feature` | Berichten in het portaal en de kennisgeving per e-mail | R-008, R-021 | 6 | Concept, ter goedkeuring |
+| `melden-namens-een-ander.feature` | Melden namens een ander, en wat de melder ziet | R-005, R-007, R-014 | 4 | Concept, ter goedkeuring |
+
+Vragen voor Matthijs die bij meer dan één bestand spelen:
+
+- [Q] Testgegevens in een specificatie. `zaak-voorbereiden` heeft een verstrekking op een vaste dag nodig (GC-063,
+  GC-064) en een afgeronde melding (GC-052); de API leest de echte klok (ADR-0015) en kent geen afronden. Dat kan
+  alleen als testgegeven via de database-driver, zoals bij `overdragen`. Akkoord, of alleen in de unittests houden?
+- [Q] De mail in een specificatie. De twee scenario's over de mail in `berichten-en-kennisgeving` vragen een ronde
+  van de kennisgever tijdens de specificaties en Mailpit in de driver; nu draait de kennisgever daar niet.
+- [Q] De reden bij een eerste toewijzing door de teamleider (`toewijzen-en-verdelen`): de vaste lijst met redenen is
+  gemaakt voor herverdelen. Het concept gebruikt "anders" met een toelichting.
+- [Q] Golden cases. Ruim de helft van de 44 scenario's heeft geen golden case; het staat per scenario in het
+  bestand. In `verslag-versies` en `mijn-teams` geldt het voor elk scenario.
+
 ## Overnemen
 
 1. Matthijs leest elk scenario na: klopt het gedrag, ontbreekt er iets, staat er iets dat niet hoort?
@@ -45,9 +75,13 @@ kan, staat met een reden in `ALLEEN_VIA_DE_API`. Overdragen staat nog hier, als 
 
 ## Gebruikte testgebruikers
 
-Alleen gebruikers die al in de realms staan (`infra/keycloak/realms/`): Sam, Noor en Lotte (inwoners),
-Fatima, Daan en Iris (consulenten), Tara (teamleider). Noor stemt nooit in met berichten via het portaal;
-andere tests rekenen daarop (LES-0011). Het scenario zonder instemming gebruikt daarom Noor.
+Alleen gebruikers die al in de realms staan (`infra/keycloak/realms/`): Kees, Marieke en Anita (inwoners; Anita in
+Heuvelstad), Fatima, Daan en Iris (consulenten; Iris in Heuvelstad), Tara en Hanna (teamleiders; Hanna in
+Heuvelstad). Marieke stemt nooit in met berichten via het portaal; andere tests rekenen daarop (LES-0011). Een
+scenario zonder instemming gebruikt daarom Marieke.
+
+Tot 2026-12-02 heetten de inwoners Sam, Noor en Lotte; sinds de testset van RvIG (ADR-0025, aanvulling 2026-12-02)
+zijn het Kees, Marieke en Anita. De tekst onder "Open voor de bouw" is van 2026-10-27 en noemt nog Sam.
 
 ## Open voor de bouw
 

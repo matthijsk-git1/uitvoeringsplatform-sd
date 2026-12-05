@@ -7,6 +7,8 @@ import type {
   MeldingenSchrijver,
   MeldingInhoud,
   MeldingInhoudLezer,
+  OpenTaak,
+  OpenTakenLezer,
   StatusWijziging,
 } from '../../application/poorten.js';
 import { parseStatus, type Status } from '../../domain/status.js';
@@ -33,7 +35,7 @@ const naarRecord = (rij: Selectable<MeldingTabel>): MeldingRecord => ({
 });
 
 /** Opslag van meldingen; elke aanroep is gebonden aan één gemeente (ADR-0012). */
-export class MeldingOpslag implements MeldingenSchrijver, MeldingInhoudLezer {
+export class MeldingOpslag implements MeldingenSchrijver, MeldingInhoudLezer, OpenTakenLezer {
   readonly #databases: GemeenteDatabases;
 
   constructor(databases: GemeenteDatabases) {
@@ -106,6 +108,32 @@ export class MeldingOpslag implements MeldingenSchrijver, MeldingInhoudLezer {
             : { door: t.afgehandeld_door, tijdstip: new Date(t.tijdstip).toISOString() },
       })),
     };
+  }
+
+  /**
+   * De open taken van de meldingen die nu aan deze consulent zijn toegewezen (W7): geen rij in `taakafhandeling`. Alleen
+   * de bekende soorten; niets van persoon of kandidaat (besluit 4).
+   */
+  async openTakenVan(gemeente: GemeenteId, consulentId: string): Promise<OpenTaak[]> {
+    const rijen = await this.#databases
+      .voor(gemeente)
+      .selectFrom('taak')
+      .innerJoin('melding', 'melding.id', 'taak.melding')
+      .leftJoin('taakafhandeling', 'taakafhandeling.taak', 'taak.id')
+      .select(['taak.id', 'taak.soort', 'taak.melding', 'taak.correctieverzoek', 'taak.aangemaakt'])
+      .where('melding.toegewezen_aan', '=', consulentId)
+      .where('taakafhandeling.taak', 'is', null)
+      .where('taak.soort', 'in', TAAKSOORTEN)
+      .orderBy('taak.aangemaakt')
+      .orderBy('taak.id')
+      .execute();
+    return rijen.map((t) => ({
+      id: t.id,
+      soort: alsTaaksoort(t.soort),
+      melding: t.melding,
+      correctieverzoek: t.correctieverzoek,
+      sinds: new Date(t.aangemaakt).toISOString(),
+    }));
   }
 
   /** De meldingen die aan deze consulent zijn toegewezen, in de database van de eigen gemeente. */

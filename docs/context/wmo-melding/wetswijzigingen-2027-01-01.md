@@ -189,7 +189,9 @@ termijnenwet veranderen per die datum niet.
 
 ## Voorstel voor het bronregister
 
-Als tekst; het register zelf is niet gewijzigd. Nummers B-035 t/m B-039 zijn de eerstvolgende vrije [A].
+[F] Verwerkt in `docs/bronnen/bronregister.md` op 2026-12-05, na het opnieuw lezen van elke bron (B-035 t/m B-039,
+en de rijen van B-001, B-007, B-021, B-022 en B-023). B-039 (Archiefbesluit 2026) staat er als "niet gelezen". Het
+voorstel hieronder blijft staan als verslag; het register is leidend.
 
 Openbare bronnen (kolommen ID, Bron, Vindplaats, Versie, Geverifieerd op, Status):
 

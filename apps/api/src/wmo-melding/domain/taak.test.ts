@@ -23,6 +23,7 @@ describe('taken bij een melding (ADR-0029; besluiten-briefing-d.md punt 16)', ()
 
   it('een onbekende soort uit de database is een fout', () => {
     expect(alsTaaksoort('overdracht')).toBe('overdracht');
-    expect(() => alsTaaksoort('mogelijke dubbele persoon')).toThrow('Onbekende taaksoort');
+    expect(alsTaaksoort('mogelijke dubbele persoon')).toBe('mogelijke dubbele persoon');
+    expect(() => alsTaaksoort('afstemverzoek')).toThrow('Onbekende taaksoort');
   });
 });

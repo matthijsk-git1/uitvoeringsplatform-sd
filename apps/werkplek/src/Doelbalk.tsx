@@ -31,6 +31,14 @@ export const DOELEN = {
     uitleg:
       'Je ziet de meldingen die aan jou zijn toegewezen, voor het onderzoek na de melding (Wmo 2015, art. 5.1.1 lid 1).',
   },
+  // Mijn taken (W7), `GET /taken`: `raadplegen` met `onderzoek` per getoonde melding (taken-bekijken.ts; besluit 5 in
+  // plan-vervolg-in-sporen.md, nagekeken op 2026-12-05).
+  taken: {
+    code: 'onderzoek',
+    uitleg:
+      'Je ziet de open taken bij de meldingen die aan jou zijn toegewezen, voor het onderzoek na de melding ' +
+      '(Wmo 2015, art. 5.1.1 lid 1). Elke melding in de lijst telt als een raadpleging.',
+  },
   zaak: {
     code: 'onderzoek',
     uitleg: 'Je ziet wat je nodig hebt voor het onderzoek na deze melding (Wmo 2015, art. 5.1.1 lid 1).',

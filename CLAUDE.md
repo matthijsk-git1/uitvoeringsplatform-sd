@@ -304,12 +304,12 @@ TypeScript strict; geen `any` zonder reden in een commentaar.
   `127.0.0.1:3001` (`BFF_PORT`). Lokaal draaien: `pnpm infra:up`, migreren, API en BFF starten
   (secrets van de client `werkplek` in `.env`), dan de devserver.
   Schermen (een tabel in `App.tsx`, zonder router; de plannen in `docs/ontwerp/plan-van-aanpak-werkplek-acht-schermen.md`):
-  start met de keuze van de gemeente; de eigen werkvoorraad (`/`, rol `consulent`); de zaak met de taken en van wie
+  start met de keuze van de gemeente; de eigen werkvoorraad (`/`, rol `consulent`); mijn taken (`/taken`, rol `consulent`, W7); de zaak met de taken en van wie
   ze zijn (`/meldingen/:id`), het verslag met delen, versies en correcties (`/meldingen/:id/verslag`) en de documenten
   (`/meldingen/:id/documenten`), waar de API beslist wie ze ziet (404 is "niet gevonden"); de teamwerkvoorraad met
   toewijzen en herverdelen (`/team`, rol `teamleider`; met alleen die rol ook op `/`), werk overdragen
   (`/team/overdragen`) en het contactmoment (`/contactmoment`, rol `consulent`). De kop toont per rol de links (Mijn
-  werkvoorraad en Contactmoment vastleggen; Teamwerkvoorraad en Werk overdragen); de API beslist per route. Onder de
+  werkvoorraad, Mijn taken en Contactmoment vastleggen; Teamwerkvoorraad en Werk overdragen); de API beslist per route. Onder de
   kop de doelbalk: het doel dat de route in de audit schrijft, als vaste tekst per scherm (`Doelbalk.tsx`). Elk
   scherm in elke toestand: `docs/ontwerp/schermen/` (`pnpm schermenboek`)
 - `pnpm --filter @uitvoeringsplatform/portaal dev`: portaal van de inwoner (ADR-0026) in de

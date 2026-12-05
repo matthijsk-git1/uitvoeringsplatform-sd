@@ -1,6 +1,7 @@
 #!/bin/bash
 # Bouwt de images van API, BFF, werkplek en portaal, maakt per image een SBOM (CycloneDX) en scant die
-# met Trivy op kwetsbaarheden (hoog en kritiek) (ADR-0022). Trivy is hetzelfde gepinde image
+# met Trivy op kwetsbaarheden (hoog en kritiek) (ADR-0022). Daarna de Node-versie in API en BFF tegen de
+# beveiligingsreleases van Node (controleer-node-versie.mjs), want die ziet Trivy niet. Trivy is hetzelfde gepinde image
 # als in scripts/ci/kwetsbaarheden.sh. Vereist Docker.
 # Uitzonderingen uit scripts/ci/trivy/uitzonderingen-images.yaml, dezelfde lijst als voor de images van anderen
 # (ADR-0022, aanvulling 2026-11-23): elk met reden en einddatum. Na de einddatum telt Trivy de bevinding weer mee;
@@ -46,6 +47,15 @@ for app in api bff werkplek portaal; do
     sbom --cache-dir /cache --severity HIGH,CRITICAL --exit-code 1 \
     --ignorefile /src/scripts/ci/trivy/uitzonderingen-images.yaml "/sbom/$app.cdx.json"
 done
+
+# Trivy ziet de Node-runtime in distroless niet (ADR-0022, aanvulling 2026-12-05): de versie in het image naast
+# de beveiligingsreleases van Node.
+echo "== Node in de distroless-images"
+versies=()
+for app in api bff; do
+  versies+=("$app=$(docker run --rm --entrypoint /nodejs/bin/node "$prefix/$app:$tag" --version)")
+done
+node scripts/ci/controleer-node-versie.mjs "${versies[@]}"
 
 echo; echo "Images gebouwd en gescand."
 if [ -n "${SBOM_MAP:-}" ]; then echo "SBOM's in $SBOM_MAP."; fi

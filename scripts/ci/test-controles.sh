@@ -46,6 +46,34 @@ geval "andere versie in de lockfile" fout "legt pnpm 12.11.2 niet vast" bash scr
 lockfile 12.11.2 ""
 geval "geen packageManagerDependencies (via de versiewissel)" fout "legt pnpm 12.11.2 niet vast" bash scripts/ci/lockfile-pnpm-versie.sh
 
+echo "== Node in de distroless-images (ADR-0022, aanvulling 2026-12-05)"
+# Synthetische releases: Node 24 met een beveiligingsrelease 24.2.1 op 2026-12-01, en Node 22 met een nieuwere.
+releases() {
+  nieuw
+  schrijf releases.json <<'JSON'
+[
+  {"version": "v24.3.0", "date": "2026-12-03", "security": false},
+  {"version": "v24.2.1", "date": "2026-12-01", "security": true},
+  {"version": "v24.2.0", "date": "2026-11-20", "security": false},
+  {"version": "v22.9.9", "date": "2026-12-01", "security": true}
+]
+JSON
+}
+node_versie() { # vandaag, image=versie ...
+  local vandaag="$1"
+  shift
+  env NODE_RELEASES="$map/releases.json" CONTROLE_VANDAAG="$vandaag" node scripts/ci/controleer-node-versie.mjs "$@"
+}
+releases
+geval "de beveiligingsrelease zit erin" ok "" node_versie 2026-12-20 api=v24.2.1 bff=v24.3.0
+geval "een release zonder security mist, dat geeft niets" ok "" node_versie 2026-12-20 api=v24.2.1
+geval "beveiligingsrelease mist, binnen 7 dagen: waarschuwing" ok "let op: api: Node v24.2.0 mist beveiligingsrelease v24.2.1" node_versie 2026-12-08 api=v24.2.0
+geval "beveiligingsrelease mist, na 7 dagen" fout "api: Node v24.2.0 mist beveiligingsrelease v24.2.1 van 2026-12-01 (8 dagen geleden)" node_versie 2026-12-09 api=v24.2.0 bff=v24.2.1
+geval "een nieuwere hoofdversie telt niet: Node 22 met de laatste fix van 22" ok "" node_versie 2026-12-20 api=v22.9.9
+geval "geen versie" fout "bff: \"onbekend\" is geen versie van Node" node_versie 2026-12-20 bff=onbekend
+schrijf releases.json <<<'niet te lezen'
+geval "releases niet te lezen" fout "de releases van Node zijn niet te lezen" node_versie 2026-12-20 api=v24.2.1
+
 echo "== Realm-exports (dreigingsmodel M1 en M2)"
 # De controle toetst de inwoners in een realm tegen de tabel met testinwoners (plan-testgegevens-brp-v.md, stap B2).
 # Hier een tabel met twee verzonnen inwoners en synthetische nummers die de elfproef niet halen.

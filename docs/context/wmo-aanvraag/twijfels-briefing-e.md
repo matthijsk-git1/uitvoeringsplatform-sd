@@ -36,8 +36,7 @@ Geen domeinregel, geen golden case, geen code. Elke [P] hieronder is een product
   pgb en de eigen bijdrage staan in de verordening van elke gemeente (Wmo art. 2.1.3 lid 2, 2.1.4a).
   Vlietdorp en Heuvelstad hebben er geen. Zonder verordening kan het systeem de inhoud van een besluit
   niet toetsen; ik verzin er geen.
-- Niet gelezen: CRvB 2017:283 (alleen als verwijzing in B-012) en CRvB 2018:819 (stappenplan, alleen in
-  een zoekresultaat).
+- CRvB 2017:283 (B-050) en CRvB 2018:819 (B-051): eerst niet gelezen, op 2026-12-05 wel. Zie vraag 1 en 7.
 
 ## Vragen voor Matthijs
 
@@ -58,6 +57,10 @@ Geen domeinregel, geen golden case, geen code. Elke [P] hieronder is een product
   (lid 1).
 - [F] Wie namens een ander handelt, mag dat; de gemeente mag een schriftelijke machtiging vragen (art.
   2:1 lid 2 en 3).
+- [F] Zonder aanvraag is er geen niet-tijdig-besluit, en dus geen beroep. Wie stelt dat hij een aanvraag
+  stuurde die niet aangetekend verzonden is, moet dat aannemelijk maken; dat de gemeente haar
+  telefoongesprekken slecht registreerde, verandert dat niet (B-050, r.o. 4.4–4.6; een zaak onder de Wmo
+  van vóór 2015). [A] Een ontvangstbevestiging van de aanvraag, met het tijdstip, helpt de inwoner dus.
 - Opties:
   - A. "Wil aanvragen" in de reactie op het verslag (R-015) is de aanvraag.
   - B. Een eigen handeling `aanvragen` in het portaal, los van de reactie: de inwoner kiest de
@@ -209,6 +212,13 @@ Geen domeinregel, geen golden case, geen code. Elke [P] hieronder is een product
   lid 2), die de fictieve gemeenten niet hebben.
 - [F] Vóór een (gedeeltelijke) afwijzing die steunt op gegevens die afwijken van wat de aanvrager zelf
   gaf: eerst een zienswijze vragen (art. 4:7).
+- [F] Het onderzoek en daarmee de motivering volgen een vaste volgorde: eerst de hulpvraag, dan de
+  problemen bij zelfredzaamheid of participatie, dan welke ondersteuning naar aard en omvang nodig is,
+  dan wat eigen kracht, gebruikelijke hulp, mantelzorg, het netwerk en algemene voorzieningen kunnen
+  bieden; alleen voor wat dan overblijft een maatwerkvoorziening. Vraagt dat specifieke deskundigheid,
+  dan een deskundig advies. Een indicatie van elders overnemen zonder eigen onderzoek mag niet (B-051,
+  r.o. 4.4.2–4.4.4). [A] Dit sluit aan bij de onderwerpen van het verslag (art. 2.3.2 lid 4); of de
+  motivering in de conceptbeschikking deze volgorde zichtbaar moet volgen, is een vraag bij A hieronder.
 - Productkeuze, met [F] uit een `I-`bron als praktijk: sjablonen met tekstonderdelen voor toekenning en
   afwijzing, met hergebruik van dossiergegevens (I-013).
 - Opties:

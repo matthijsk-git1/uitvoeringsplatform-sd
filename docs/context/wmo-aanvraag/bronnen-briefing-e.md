@@ -16,8 +16,8 @@ geldt, volgens het manifest (gegenereerd 2026-12-04):
 In geen van de drie manifesten staat al een versie met ingang van 2027-01-01. Uitspraken via
 `data.rechtspraak.nl`; de memorie van toelichting via `zoek.officielebekendmakingen.nl` (XML).
 
-Bestaande bronnen houden hun B-nummer. Er is geen nieuwe bron die een nummer nodig heeft; de
-B-nieuw-2 uit briefing D vervalt (laatste rij).
+Bestaande bronnen houden hun B-nummer. De B-nieuw-2 uit briefing D vervalt (de rij van 2023:259).
+Nieuw sinds 2026-12-05: B-050 en B-051, twee uitspraken die eerst niet gelezen waren (laatste rijen).
 
 | ID | Titel en URL | Artikel en wat erin staat, in eigen woorden | Versie of datum | Gelezen? |
 | --- | --- | --- | --- | --- |
@@ -46,13 +46,11 @@ B-nieuw-2 uit briefing D vervalt (laatste rij).
 | B-014 | CRvB 30 augustus 2011, ECLI:NL:CRVB:2011:BR7002, https://uitspraken.rechtspraak.nl/details?id=ECLI:NL:CRVB:2011:BR7002 | Een beslistermijn (hier op een bezwaar, WWB) die op zondag eindigt, schuift op grond van art. 1 Atw naar maandag; een beroep op de zondag was dus te vroeg. Gaat niet over de Wmo en niet over een primair besluit | Uitspraak 2011-08-30 | ja, 2026-12-05 (de inhoudsindicatie en r.o. 4) |
 | B-029 | CRvB 11 april 2018, ECLI:NL:CRVB:2018:1113, https://uitspraken.rechtspraak.nl/details?id=ECLI:NL:CRVB:2018:1113 | Het college verstrekte geen schriftelijke weergave (art. 2.3.2 lid 8); daarom heeft een onderzoek dat aan art. 2.3.2 voldoet al niet plaatsgevonden. Ook de gebruikelijke hulp was niet concreet onderzocht. Het register noemt alleen een samenvatting; nu zelf gelezen | Uitspraak 2018-04-11 | ja, 2026-12-05 (de inhoudsindicatie en de overweging over lid 8) |
 | – (was B-nieuw-2 in briefing D) | CRvB 9 februari 2023, ECLI:NL:CRVB:2023:259, https://uitspraken.rechtspraak.nl/details?id=ECLI:NL:CRVB:2023:259 | Gaat niet over melding of aanvraag: het herzien van een pgb op grond van onderzoek door een toezichthouder; art. 2.3.9 lid 1 is grondslag voor onderzoeksbevoegdheden, maar heimelijke waarnemingen waren niet proportioneel. Niet als bron gebruiken voor "brief is melding"; dat is 2023:247 (B-013) | Uitspraak 2023-02-09 | ja, 2026-12-05 (inhoudsindicatie en samenvatting) |
+| B-050 | CRvB 25 januari 2017, ECLI:NL:CRVB:2017:283, https://uitspraken.rechtspraak.nl/details?id=ECLI:NL:CRVB:2017:283 | Beroep tegen het niet tijdig beslissen op een aanvraag om verlenging van huishoudelijke hulp als pgb. De bewijslast dat een niet aangetekend verzonden aanvraag is ingediend, ligt bij de aanvrager; dat het college telefoongesprekken slecht registreerde, verandert dat niet (r.o. 4.4). Zonder aanvraag geen niet-tijdig-besluit (art. 6:2 onder b Awb) en dus geen beroep; de rechtbank was onbevoegd (r.o. 4.6, 4.7). Een zaak onder de Wmo van vóór 2015 | Uitspraak 2017-01-25 | ja, 2026-12-05 (hele uitspraak) |
+| B-051 | CRvB 21 maart 2018, ECLI:NL:CRVB:2018:819, https://uitspraken.rechtspraak.nl/details?id=ECLI:NL:CRVB:2018:819 | Tussenuitspraak, Wmo 2015, pgb beschermd wonen. Uit art. 3:2 Awb met art. 2.3.2 en 2.3.5 Wmo volgt een volgorde: eerst de hulpvraag; dan de problemen bij zelfredzaamheid en participatie of het zich handhaven; dan welke ondersteuning naar aard en omvang nodig is; dan in hoeverre eigen kracht, gebruikelijke hulp, mantelzorg, netwerk en algemene voorzieningen helpen; alleen voor wat ontoereikend blijft een maatwerkvoorziening; bij specifieke deskundigheid een deskundig advies (r.o. 4.4.2). Een AWBZ-indicatie overnemen zonder eigen onderzoek mag niet (r.o. 4.4.3, 4.4.4) | Uitspraak 2018-03-21 | ja, 2026-12-05 (r.o. 1 tot en met 4.5) |
 
 Niet gelezen, wel tegengekomen:
 
-- CRvB 25 januari 2017, ECLI:NL:CRVB:2017:283 (zonder aanvraag geen fictieve weigering): alleen als
-  verwijzing in B-012.
-- CRvB 2018:819 (het "stappenplan" voor de beoordeling van een maatwerkvoorziening): alleen genoemd in een
-  zoekresultaat. Mogelijk relevant voor de motivering van het besluit (vraag 7).
 - Een openbare bron die zegt of een ondertekend verslag, of een knop in een portaal, een aanvraag kan
   zijn, heb ik niet gevonden (zoekactie op rechtspraak-onderwerpen, 2026-12-05).
 - Een verordening of beleidsregel van een echte gemeente over de vorm van de aanvraag of over mandaat:

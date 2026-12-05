@@ -52,10 +52,35 @@ termijnenwet veranderen per die datum niet.
   - Dreigingsmodel `docs/dreigingsmodel/kennisgeving.md`: elke inhoud in de mail is inhoud buiten het portaal.
   - Bronregister B-007, rij art. 2:10 ("Lid 2 is nog niet in werking"): klopt niet meer vanaf 2027-01-01.
 - [Q] Ontsluit een link naar de berichtenlijst (achter DigiD-inloggen) het bericht? Of is een link naar het bericht
-  zelf nodig (`/berichten/:id`)? Of moet de mail de aard, de rechtsgevolgen en de termijn noemen? Gezocht naar een
-  toelichting op "ontsluit": in de memorie van toelichting (Kamerstukken 35 261, nr. 3) en de nota naar aanleiding van
-  het verslag (nr. 7) staat geen uitleg van lid 2. Lid 2 kwam er waarschijnlijk later in, bij amendement of nota van
-  wijziging [A]. Die stukken zijn niet gevonden en niet gelezen.
+  zelf nodig (`/berichten/:id`)? Of moet de mail de aard, de rechtsgevolgen en de termijn noemen?
+- Hoe lid 2 in de wet kwam en wat de toelichting zegt (nagelezen 2026-12-05; dit vervangt de eerdere [A] dat lid 2
+  later bij amendement of nota van wijziging kwam, en de eerdere zin dat de memorie van toelichting lid 2 niet uitlegt):
+  - [F] Lid 2 stond al woordelijk in het wetsvoorstel zoals het in 2019 werd ingediend (Kamerstukken II 2018/19,
+    35 261, nr. 2). De nota van wijziging (nr. 8) voegde alleen lid 3 toe (de kennisgeving in MijnOverheid is genoeg).
+    In het gewijzigde voorstel na de Tweede Kamer (nr. A) staat lid 2 ongewijzigd. Geen van de amendementen (nr. 11,
+    13, 15, 16, 18 en 21) gaat over art. 2:10 lid 1 of 2 (B-048).
+  - [F] De memorie van toelichting (nr. 3, par. 3.4.1 en de toelichting bij art. 2:10, B-048):
+    - de notificatie moet een indicatie geven van de aard van het bericht. Een neutrale notificatie van DUO over een
+      terugvordering leidde ertoe dat duizenden studenten het bericht niet lazen;
+    - daarom noemt de notificatie het bestuursorgaan dat het bericht plaatste, de aard en de rechtsgevolgen, met als
+      voorbeelden "een ontvangstbevestiging, een beschikking, een betalingsverplichting, een uitnodiging voor een
+      zienswijze of een hoorzitting", en waar van toepassing de termijn om te reageren;
+    - geen vertrouwelijke gegevens in de notificatie, maar ook niet zo summier dat ze haar doel mist. Een zekere
+      abstractie is onvermijdelijk, bijvoorbeeld "betaling nodig" en niet "betaling boete nodig". Hoe informatiever, hoe
+      privacygevoeliger: het bestuursorgaan zoekt een balans;
+    - "ontsluiten" wordt alleen genoemd bij een notificatie via een app, waar te weinig ruimte is voor afzender, aard
+      en termijn. Dan voldoet de notificatie aan art. 2:10 "als via de app het bericht in de berichtenbox kan worden
+      ontsloten". De inhoud van het bericht is dan zo toegankelijk dat gegevens over de inhoud in de notificatie minder
+      nodig zijn.
+  - [F] De memorie van antwoord aan de Eerste Kamer (nr. D, B-049): art. 2:10 werd na het advies van de Raad van State
+    "dwingender en specifieker" geformuleerd, zodat de notificatie informatiever en effectiever is.
+  - [F] Waarom lid 2 pas per 2027-01-01 ingaat en de rest per 2026-01-01, staat niet in het inwerkingtredingsbesluit
+    (Stb. 2024, 321, zonder toelichting). Elders niet gevonden.
+  - [A] Eigen lezing, geen juridisch oordeel: in de toelichting staat "ontsluiten" voor een kanaal waarin de
+    geadresseerde vanuit de notificatie het bericht zelf opent. Een link naar de lijst met berichten na het inloggen
+    lijkt daar minder op dan een link naar het bericht zelf. Of een link die eerst om DigiD vraagt "ontsluit", zegt de
+    toelichting niet. Optie (b) hieronder sluit aan bij het voorbeeld "ontvangstbevestiging" en de abstractie die de
+    toelichting noemt. Dit verandert de [Q] niet, maar de jurist kan nu de toelichting lezen.
 - [P] Vóór 2027-01-01 een besluit van de eigenaar, juridisch getoetst. Er zijn twee opties:
   - (a) Een link naar het bericht zelf, als een jurist bevestigt dat dat "ontsluiten" is. Er komt dan geen inhoud in
     de mail, dus het dreigingsmodel blijft gelijk.
@@ -136,6 +161,10 @@ termijnenwet veranderen per die datum niet.
   - Archiefregeling 2026, Stcrt. 2026, 40895, https://zoek.officielebekendmakingen.nl/stcrt-2026-40895.html: trekt de
     Archiefregeling (BWBR0027041, B-023) in, in werking samen met het Archiefbesluit 2026 (dus 2027-01-01), behalve art.
     3.2 en 3.3 (per 2029-01-01). Gelezen: ja, 2026-12-05 (art. 2.1–2.8, 4.1, 4.2 en slotbepalingen).
+  - Archiefbesluit 2026, Stb. 2026, 321 (besluit van 2026-09-23), https://zoek.officielebekendmakingen.nl/stb-2026-321.html:
+    trekt het Archiefbesluit 1995 in, in werking per 2027-01-01 (Stb. 2026, 375). Gelezen: ja, 2026-12-05 (art. 1.1,
+    2.1–2.5, 3.1–3.13, 4.1–4.3, 5.1 en 7.1–7.5, en uit de nota van toelichting de passages over modelselectiebesluiten en
+    het begin van een bewaartermijn). Dit was eerst een [Q] (niet gelezen, vindplaats niet opgezocht).
 - Wat verandert [F]:
   - Het begrip wordt "document" in plaats van "archiefbescheiden". Voor de documenten van een gemeente is het college
     verantwoordelijk, volgens een verordening van de raad (art. 2.2 lid 2).
@@ -153,6 +182,20 @@ termijnenwet veranderen per die datum niet.
       selectiebesluit en de bewaartermijn (art. 2.5);
     - extra metadata voor digitale documenten die langer dan tien jaar bewaard worden (art. 2.7, 2.8);
     - een procesbeschrijving van vernietiging en een verklaring van vernietiging (art. 4.1, 4.2).
+  - Archiefbesluit 2026 (B-039):
+    - het college beheert documenten zo dat ze, zolang het selectiebesluit zegt, te vinden, beschikbaar en leesbaar zijn,
+      dat vast te stellen is wanneer, door wie en voor welke taak ze zijn opgemaakt of ontvangen, dat de oorspronkelijke
+      inhoud vast te stellen en beschermd is tegen ongecontroleerde verandering, en met passende beveiliging (art. 2.1);
+    - migratie met een migratieplan en een verklaring (art. 2.2);
+    - bij het waarderen in een selectiebesluit telt ook de bescherming van persoonsgegevens volgens de AVG mee
+      (art. 3.4 lid 2); een selectiebesluit geldt hoogstens tien jaar (art. 3.1 lid 4), een oude selectielijst hoogstens
+      twintig jaar na haar inwerkingtreding (art. 7.2 lid 1);
+    - het college kan van een selectiebesluit afwijken, onder meer om documenten eerder te vernietigen voor een wettelijk
+      voorschrift of langer te bewaren, met motivering aan de rijksarchivaris (art. 3.9, 3.10);
+    - vernietigen volgens een vastgestelde procesbeschrijving, met een verklaring van vernietiging, behalve voor
+      categorieën die op elk moment vernietigd mogen worden (art. 4.1);
+    - volgens de nota van toelichting hoeft een bewaartermijn niet te beginnen bij het sluiten van het dossier; het
+      selectiebesluit moet wel duidelijk zeggen vanaf welk moment geteld wordt.
 - Wat het raakt:
   - Bronregister B-021, B-022 en B-023, en I-016: de koppeling aan art. 3 Archiefwet 1995 en art. 19 Archiefregeling
     vervalt per 2027-01-01.
@@ -178,10 +221,8 @@ termijnenwet veranderen per die datum niet.
 - [Q] Andere Awb-wijzigingen per 2027-01-01 buiten afdeling 2.3: art. 4:113, 8:41 en 8:109 (Stcrt. 2026, 41128) en de
   bijlagen 1 en 2 (onder meer door de Archiefwet 2026). Niet gelezen. [A] Ze raken geen regel, want de repo gebruikt
   ze niet (subsidies, griffierecht, bevoegde rechter).
-- [Q] Archiefbesluit 2026 (in werking per 2027-01-01 volgens Stb. 2026, 375): niet gelezen; vindplaats niet opgezocht.
-  De Archiefregeling 2026 verwijst ernaar voor de procesbeschrijving van vernietiging en de beschikbaarheid van documenten.
-- [Q] De toelichting op Awb art. 2:10 lid 2 ("ontsluit het bericht"): niet gevonden in Kamerstukken 35 261 nr. 3 en 7;
-  andere stukken van dat dossier niet gelezen.
+- Archiefbesluit 2026: gevonden en gelezen op 2026-12-05 (B-039), zie paragraaf 5.
+- De toelichting op Awb art. 2:10 lid 2: gevonden en gelezen op 2026-12-05 (B-048, B-049), zie paragraaf 1.
 - [Q] Jeugdwet (B-024): Stb. 2026, 282 noemt ook wijzigingen van de Jeugdwet per 2027-01-01 (door de Verzamelwet VWS
   II.b). Buiten deze vraag; niet gelezen.
 - [Q] De pagina van de Eerste Kamer (35 968) niet geraadpleegd: het Staatsblad en het inwerkingtredingsbesluit zijn

@@ -3,7 +3,7 @@ import { ingediend } from './ingediend';
 import { zaak } from './zaak';
 
 // Mijn zaken (`GET /api/portaal/meldingen`): de meldingen waarin de inwoner cliënt is, nieuwste eerst.
-// Alleen synthetisch, met vaste datums. De componenttests (`../App.test.tsx`) en het schermenboek
+// Alleen synthetisch, met vaste datums. De componenttests (`../*.test.tsx`) en het schermenboek
 // (`tests/schermenboek/portaal/`) lezen dezelfde voorbeelden; `voorbeelden.test.ts` haalt elk door `schema`. Elke
 // andere export hier is een voorbeeld.
 

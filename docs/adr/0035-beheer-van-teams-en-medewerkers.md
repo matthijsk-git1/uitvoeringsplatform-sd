@@ -1,0 +1,163 @@
+# ADR-0035: Beheer van teams en medewerkers: een rol beheerder, een geschiedenis en een trigger die elke wijziging audit
+
+- Status: voorgesteld
+- Datum: 2026-12-05
+- Beslisser: Matthijs (besluit 12 in `docs/ontwerp/plan-vervolg-in-sporen.md`, 2026-12-05: er komt een
+  beheerfunctie, eerst als plan en ADR; de vragen BH1 tot en met BH10 in
+  `docs/ontwerp/plan-beheer-teams-en-medewerkers.md` staan nog open)
+
+## Context
+
+Teams, lidmaatschappen en de namen van medewerkers staan in de database van de gemeente (ADR-0020, ADR-0034). De
+app-rol mag ze alleen lezen. Vullen doen `scripts/lokaal.sh`, de database-driver van de acceptatietests en de
+integratietests, als beheerrol, buiten de API om en zonder audit. [F]
+
+Besluit B1 van 2026-11-14 (`docs/dreigingsmodel/verdelen.md`, T5 en W8): zo blijft het voorlopig, omdat het alleen
+synthetische testgebruikers zijn; een beheerfunctie moet later elke wijziging auditen. Besluit 12 van 2026-12-05:
+die beheerfunctie komt er. [F]
+
+Een lidmaatschap is een toegangsgegeven. Het bepaalt wat een teamleider ziet (R-022), naar wie hij herverdeelt
+(R-010) en aan wie de verdeelregel een melding geeft (R-009). Wie lidmaatschappen wijzigt, verschuift dus wie
+meldingen te zien krijgt. [F]
+
+Geen van de tabellen heeft een geschiedenis: wie op een datum lid was, of hoe een medewerker toen heette, is
+niet terug te vinden (I7 in `verdelen.md`). De audit noemt alleen interne ID's. [F]
+
+De Wmo regelt niet hoe een gemeente haar werk in teams organiseert (R-022, ADR-0027); art. 5.1.1 Wmo gaat over
+gegevens van de cliënt en zijn omgeving, niet over medewerkers (B-001, gelezen 2026-12-05). De AVG eist dat de
+verwerkingsverantwoordelijke kan aantonen dat hij de beginselen naleeft (B-020 art. 5 lid 2, art. 24 lid 1), en
+dat wie onder zijn gezag toegang heeft, alleen in zijn opdracht verwerkt (art. 32 lid 4). Hoe dat in een systeem
+moet, zegt de AVG niet. Dat elke wijziging in de audit komt, is een harde regel van dit project (`CLAUDE.md`,
+LES-0009). [F]
+
+## Opties
+
+### Wie beheert
+
+#### Optie A: een rol `beheerder` in de realm van elke gemeente
+
+- Voor: één taak, één rol in het token, per gemeente gescheiden (ADR-0004, ADR-0014). [P]
+- Tegen: een realmwijziging en een testgebruiker per gemeente erbij. [F]
+
+#### Optie B: de teamleider beheert zijn eigen team
+
+- Voor: geen nieuwe rol. [P]
+- Tegen: de teamleider geeft zichzelf of een ander toegang (E1 in `verdelen.md` wordt groter); een nieuw team kan
+  niemand maken. [P]
+
+### Wie de geschiedenis en de auditregel schrijft
+
+#### Optie A: de use case, in dezelfde transactie als de wijziging
+
+- Voor: het patroon van de rest van de API; alles in TypeScript. [F]
+- Tegen: alleen het pad via de API laat een spoor na. `lokaal.sh`, de testdrivers en de beheerrol schrijven nog
+  steeds zonder audit; LES-0009 zegt dat de regel voor elk pad geldt. [F]
+
+#### Optie B: een trigger in de database op `team`, `teamlid` en `medewerker`
+
+- Voor: elk pad laat een rij in de geschiedenis en een auditregel na, ook de scripts en de testdrivers; vergeten
+  kan niet. [P]
+- Tegen: logica in SQL, met een eigen integratietest. Een herstel zet rijen terug en moet de trigger overslaan,
+  anders schrijft het terugzetten zelf geschiedenis en audit (LES-0014). De audit groeit bij elke start van
+  `lokaal.sh` en bij elk scenario dat een team maakt. [P]
+
+### Hoe de geschiedenis blijft
+
+#### Optie A: alleen de audit
+
+- Voor: geen nieuwe tabel. [F]
+- Tegen: de audit noemt geen namen en geen oude waarden; de stand op een datum is niet terug te vinden. [F]
+
+#### Optie B: de stand blijft, met per tabel een geschiedenis waaraan alleen wordt toegevoegd
+
+- Voor: zoals `toewijzing` naast `melding.toegewezen_aan` (ADR-0027); de bestaande code leest de stand zoals nu. [P]
+- Tegen: stand en geschiedenis moeten samen wijzigen; dat dwingt de trigger af (hierboven, optie B). [P]
+
+#### Optie C: alleen de geschiedenis, de stand afgeleid (zoals ADR-0029)
+
+- Voor: niets verandert ongemerkt. [P]
+- Tegen: elke query op teams en leden verandert (verdelen, de teamwerkvoorraad, herverdelen, `GET /mijn-teams`), en
+  het herstel moet ermee om. [P]
+
+### Met welke databaserol de beheerroutes schrijven
+
+#### Optie A: de app-rol krijgt schrijfrechten op `team`, `teamlid` en `medewerker`
+
+- Voor: geen nieuwe rol, geen wijziging aan compose, cluster of `.env`. [P]
+- Tegen: elke use case met de app-rol kan dan teams wijzigen; de maatregel van T1 en T5 in `verdelen.md` ("de
+  app-rol mag alleen lezen") vervalt. De trigger maakt het zichtbaar, niet onmogelijk. [P]
+
+#### Optie B: een eigen rol `teambeheer_<gemeente>`, alleen voor de beheerroutes
+
+- Voor: de app-rol blijft alleen lezen; minste rechten, zoals `kennisgever_<gemeente>` (ADR-0012, aanvulling
+  2026-11-12). [P]
+- Tegen: een wachtwoord per gemeente erbij (compose, cluster, `.env`), een tweede verbinding per gemeente in de
+  API, en een lokaal volume van daarvoor moet weg (`pnpm infra:down`), zoals bij migratie 0017. [F]
+
+#### Optie C: functies met `SECURITY DEFINER` van de beheerrol; de app-rol mag ze alleen aanroepen
+
+- Voor: geen nieuwe rol; wijzigen kan alleen via de functie. [P]
+- Tegen: de regels van R-023 komen in SQL in plaats van in `domain/`; zo'n functie draait met de rechten van de
+  eigenaar, en een fout erin raakt alles. [P]
+
+## Besluit
+
+Voorstel, nog niet besloten. Het hangt aan de vragen BH1 tot en met BH10 in het plan; bij elk antwoord dat
+afwijkt, verandert dit besluit mee.
+
+- **De rol** `beheerder` in de realm van elke gemeente (optie A; BH1). Een token met `beheerder` en `consulent`,
+  `teamleider` of `inwoner` is ongeldig (401), zoals een token met `inwoner` en een rol van een medewerker
+  (ADR-0025; BH2). `controleer-realms.mjs` bewaakt dat geen testgebruiker zo'n combinatie heeft.
+- **Wat te wijzigen is** (BH3): teams aanmaken en hernoemen; medewerkers toevoegen met ID en weergavenaam, en hun
+  naam wijzigen (BH4: het ID van het account, getoetst op de vorm); lidmaatschappen toevoegen en beëindigen. Niet:
+  een team opheffen, afwezigheid, verdeelregels, accounts en rollen in Keycloak.
+- **De stand en de geschiedenis** (optie B; BH5): `team`, `teamlid` en `medewerker` blijven de stand van nu.
+  Migratie 0025 maakt per tabel een geschiedenis waaraan alleen wordt toegevoegd, met tijdstip, actor, actortype,
+  soort wijziging en de waarden erna, en één rij `beginstand` per bestaande rij. Toegang volgt altijd uit de stand
+  van nu; een peildatum (ADR-0015) geeft nooit toegang via een lidmaatschap van vroeger.
+- **De trigger** (optie B): bij elke insert, update of delete op die drie tabellen schrijft de database een rij in
+  de geschiedenis en een auditregel. Actor en doel komen uit een instelling van de transactie, die de beheerroutes
+  zetten. Zonder die instelling: voor de beheerrol `current_user` met actortype `beheer`; voor elke andere rol een
+  fout, zodat niets ongemerkt verandert. De triggerfunctie is van de beheerrol en draait met haar rechten
+  (`SECURITY DEFINER`); geen andere rol mag de geschiedenis zelf schrijven of wijzigen. Een herstel slaat de
+  trigger over, en alleen de beheerrol kan dat. De weigeringen en het raadplegen schrijft de use case, zoals
+  elders.
+- **De databaserol** `teambeheer_<gemeente>` (optie B), met migratie 0026: lezen, schrijven op `team`, `teamlid` en
+  `medewerker`, en toevoegen aan `audit`. Alleen de beheerroutes gebruiken die verbinding. De app-rol blijft deze
+  tabellen alleen lezen.
+- **Routes** (BH9): `GET /beheer/teams`, `GET /beheer/medewerkers`, `POST /beheer/teams`,
+  `PUT /beheer/teams/:team/naam`, `POST /beheer/teams/:team/leden`, `POST /beheer/teams/:team/leden/beeindigen`,
+  `POST /beheer/medewerkers` en `PUT /beheer/medewerkers/:medewerker/naam`.
+  - Zonder de rol `beheerder`: 403 zonder auditregel, zoals de teamwerkvoorraad (T6). Een vormfout: 400 zonder
+    auditregel (ADR-0020, aanvulling 2026-11-13). Een onbekend team of een onbekende medewerker: 404, een fout in
+    de inhoud: 422, beide met een auditregel `<handeling> geweigerd`.
+  - Een lidmaatschap eindigt niet als de consulent in dat team meldingen heeft die niet zijn afgerond, en niet als
+    het team dan geen teamleider meer heeft: 422 met een vaste `reden` (BH8; ADR-0028, aanvulling 2026-12-04).
+  - Eerst de lock op het team (ADR-0033), dan de toetsen, dan de wijziging.
+  - Lezen: een auditregel `raadplegen` per team en per medewerker in het antwoord.
+  - De BFF van de werkplek zet de routes door, die van het portaal niet.
+- **Het doel** (BH7, R-005): `toegang inrichten` voor de beheerfunctie, en `gegevens veiligstellen` voor back-up en
+  herstel; de grondslag van beide is een voorstel (B-020 art. 32) met een [Q] voor de privacy officer, zoals bij
+  `werk verdelen`.
+- **De regel** R-023 (BH10), in `regels.md` na het akkoord.
+- **Testgegevens:** `lokaal.sh` en de testdrivers blijven als beheerrol schrijven; door de trigger laat elke
+  wijziging nu een spoor na. Hun code verandert niet.
+
+## Gevolgen
+
+- Positief: een gemeente richt haar teams zelf in; elke wijziging, langs welk pad ook, staat in de geschiedenis en
+  in de audit (T5 en W8 in `verdelen.md`). Wie op een datum lid was, is terug te vinden (I7).
+- Positief: de app-rol blijft deze tabellen alleen lezen; een fout in een andere use case kan teams niet
+  wijzigen.
+- Positief: geen nieuwe dependency.
+- Negatief: een tweede databaserol per gemeente, met een wachtwoord in compose, cluster en `.env`. Een lokaal volume
+  van vóór migratie 0026 moet weg (`pnpm infra:down`). [F]
+- Negatief: logica in een trigger, buiten TypeScript. Het herstel moet de trigger overslaan, en `oefen-herstel.sh`
+  en `test-herstel-schema.sh` moeten dat toetsen, ook met een back-up van vóór 0025 (LES-0014). [P]
+- Negatief: de audit groeit bij elke start van `lokaal.sh` en bij elk scenario dat een team maakt. [A] Tests die
+  auditregels over een team tellen, filteren op handeling; na te lopen bij de bouw.
+- Negatief: een beheerder die ook consulent of teamleider wil zijn, heeft twee accounts nodig (BH2). [P]
+- Negatief: accounts en rollen in Keycloak blijven buiten de audit van de gemeente (`beheer.md`, BE-E2). [A]
+- Omkeerbaarheid: gemiddeld. De rol, de routes en het scherm zijn nieuw en weg te halen. De geschiedenis groeit
+  alleen; weggooien kan niet zonder verlies. De trigger weghalen kost een migratie, en dan schrijven de scripts weer
+  zonder spoor.

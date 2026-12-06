@@ -23,6 +23,8 @@ const REGISTREREN = `POST /api/contactmomenten/${contactmomentAanInwoner.id}/mel
 const adres = '/contactmoment';
 
 const aangemaakt = (lichaam: unknown): Antwoord => ({ status: 201, lichaam });
+/** Te lang gewacht op een lock (ADR-0033, aanvulling 2026-12-05): 503 met na hoeveel seconden opnieuw. */
+const bezet: Antwoord = { status: 503, headers: { 'Retry-After': '2' } };
 
 /** Kiest het kanaal, vult zo nodig het BSN in en legt vast; wacht op het antwoord en toetst dat het veld leeg is. */
 async function legVast(pagina: Page, kanaal: string, bsn?: string): Promise<void> {
@@ -101,6 +103,25 @@ export const scherm: Scherm = {
         await pagina.getByRole('button', { name: 'Registreren als melding' }).click();
       },
       klaar: (pagina) => pagina.getByRole('region', { name: 'Geregistreerd als melding' }),
+    },
+    {
+      naam: 'vastleggen-even-bezet',
+      beschrijving: 'Vastleggen terwijl het even bezet is (503): niet vastgelegd, met wanneer opnieuw; het veld leeg',
+      adres,
+      bff: { [VASTLEGGEN]: bezet },
+      handeling: (pagina) => legVast(pagina, 'Telefoon', BSN_BEKEND),
+      klaar: (pagina) => pagina.getByRole('alert').getByText('Het is even bezet. Probeer het over 2 seconden opnieuw.'),
+    },
+    {
+      naam: 'registreren-even-bezet',
+      beschrijving: 'Registreren als melding terwijl het even bezet is (503): de knop blijft, met wanneer opnieuw',
+      adres,
+      bff: { [VASTLEGGEN]: aangemaakt(contactmomentAanInwoner), [REGISTREREN]: bezet },
+      async handeling(pagina) {
+        await legVast(pagina, 'Telefoon', BSN_BEKEND);
+        await pagina.getByRole('button', { name: 'Registreren als melding' }).click();
+      },
+      klaar: (pagina) => pagina.getByRole('alert').getByText('Het is even bezet. Probeer het over 2 seconden opnieuw.'),
     },
     {
       naam: 'al-een-melding',

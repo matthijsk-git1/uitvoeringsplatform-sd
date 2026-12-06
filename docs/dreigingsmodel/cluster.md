@@ -43,7 +43,7 @@ back-up van de objectopslag, de back-up versleutelen, Haven).
 
 | ID | Dreiging | Maatregel | Stand | Moment |
 | --- | --- | --- | --- | --- |
-| CL1 | Een image laten ondertekenen als de bouwidentiteit | Fulcio geeft alleen certificaten op een token van `…/realms/bouw` met audience `sigstore`; de ClusterImagePolicy `eigen-images` eist daarnaast het subject `bouw@uitvoeringsplatform.test`. `controleer-afscherming.sh` toetst dat een andere identiteit in dezelfde realm (`ander@…`), een gewone sleutel en een image zonder attestatie geweigerd worden | [F] gedekt in het cluster. [F] De controle maakt de client `ander` in de realm `bouw` en ruimt hem niet op: na de controle kan die client, met een nieuw secret van de beheerder van Keycloak, een Fulcio-certificaat krijgen. Het cluster laat zo'n image niet toe (subject). [A] Wie beheer heeft over Keycloak, heeft ook de bouwidentiteit: het secret opnieuw zetten kan via de beheer-API | Nu (CLA1); de rest vóór echte gegevens (CLA4) |
+| CL1 | Een image laten ondertekenen als de bouwidentiteit | Fulcio geeft alleen certificaten op een token van `…/realms/bouw` met audience `sigstore`; de ClusterImagePolicy `eigen-images` eist daarnaast het subject `bouw@uitvoeringsplatform.test`. `controleer-afscherming.sh` toetst dat een andere identiteit in dezelfde realm (`ander@…`), een gewone sleutel en een image zonder attestatie geweigerd worden | [F] gedekt in het cluster. [F] De controle maakt de client `ander` in de realm `bouw` en haalt hem sinds #374 weer weg, ook als ze eerder stopt; een eigen controle toetst dat hij weg is (CLA1). [A] Wie beheer heeft over Keycloak, heeft ook de bouwidentiteit: het secret opnieuw zetten kan via de beheer-API | Vóór echte gegevens (CLA4) |
 | CL2 | De rand nadoen (werkplek, portaal of Keycloak) | https met een eigen CA per cluster, 30 dagen geldig; Chromium in de tests vertrouwt precies die certificaten (`infra/k8s/README.md`, "Specificaties tegen het cluster") | [F] gedekt voor de PoC. [A] De browser van een mens vertrouwt de eigen CA niet vanzelf; zo hoort het | – |
 | CL3 | Een pod doet zich voor als een andere bij de database, de objectopslag of Mailpit | Per app een eigen rol en wachtwoord (`database-gemeenten`, `database-kennisgever`, `objectopslag-gemeenten`); TLS met `verify-full` naar postgres, https naar de objectopslag, SMTP met TLS naar Mailpit; NetworkPolicies laten alleen de bedoelde pods erbij | [F] gedekt (I8 in `werkvoorraad.md`, DOC3, KG2 en KG4). [A] Binnen het cluster tussen nginx, BFF en API nog http (M5) | Bij een gedeeld cluster (M5) |
 
@@ -122,7 +122,7 @@ Bij elke [A] die over de uitrol gaat: klopt ze in het cluster?
 
 | ID | Actie | Moment |
 | --- | --- | --- |
-| CLA1 | `controleer-afscherming.sh` haalt de client `ander` aan het eind weer uit de realm `bouw` (CL1). Een script, dus een eigen PR buiten dit spoor | Nu |
+| CLA1 | ~~`controleer-afscherming.sh` haalt de client `ander` aan het eind weer uit de realm `bouw` (CL1)~~ Gedaan in #374 (2026-12-06); getest in de job `cluster` | – |
 | CLA2 | Flux controleert het artefact van `infra/`: ondertekend door de bouwidentiteit, `verify` op de `OCIRepository` (CL4) | Vóór echte gegevens |
 | CLA3 | Een registry met https en authenticatie (CL4; ADR-0023, "Bij productie") | Vóór echte gegevens |
 | CLA4 | Fulcio en de TSA met https, de CA's en de TSA-sleutel in een HSM of KMS, en twee replica's van de policy-controller (CL1, CL7, CL8, CL18; ADR-0023, "Bij productie") | Vóór echte gegevens |

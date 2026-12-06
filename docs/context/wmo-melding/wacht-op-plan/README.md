@@ -148,3 +148,17 @@ gebouwd in stap 1 (migratie 0025). De cases wachten op de beoordeling door Matth
 | V-KG5 | Verstrekken maakt een bericht, met een kennisgeving | R-014, R-021 | Beoordeling door Matthijs; vraag 5 voor de juridische toets (ADR-0031) | Ja: `verstrekken.test.ts`, `kennisgeving.test.ts`, `kennisgever.test.ts`, `verstrekken.integratie.test.ts` en `kennisgeving.integratie.test.ts` (tegen Mailpit) |
 | V-KG6 | Een nieuwe versie na een correctie maakt een tweede bericht; het eerste noemt de nieuwere versie | R-017, R-014, R-021 | Beoordeling door Matthijs | Ja: `correctie-afhandelen.test.ts`, `berichten.test.ts`, `kennisgeving.test.ts`, `correctie.integratie.test.ts` en `BerichtenScherm.test.tsx` |
 | V-KG7 | Wie de kennisgeving uitzette, krijgt het bericht bij het verslag wel en de mail niet | R-021, R-014 | Beoordeling door Matthijs | Ja: `kennisgever.test.ts` (unit); de afmelding zelf ook tegen de database (V-34) |
+
+## Concept-cases van spoor 10 (wie zag mijn gegevens, P5)
+
+Zelfde afspraken als hierboven; een eigen voorlopig nummer `V-WZ<n>`. Ze horen bij het voorstel
+`docs/ontwerp/plan-wie-zag-mijn-gegevens.md` en gaan uit van de voorstellen daar (WZ1 tot en met WZ12). Niets is
+gebouwd.
+
+| Concept | Onderwerp | Regel | Wacht op | Getoetst nu |
+| --- | --- | --- | --- | --- |
+| V-WZ1 | De cliënt ziet per dag wie zijn gegevens zag, in welke rol en waarvoor | R-024 (voorstel), R-005 | Antwoorden op WZ1, WZ2, WZ3, WZ5, WZ6 en WZ9 | Nee: niet gebouwd |
+| V-WZ2 | Bij een melding namens ziet de cliënt de raadplegingen van de zaak, de melder niet | R-024 (voorstel), R-007 | Antwoord op WZ10 | Nee: niet gebouwd |
+| V-WZ3 | Een geweigerde poging staat niet in de lijst | R-024 (voorstel), R-005 | Antwoord op WZ4 en de privacy officer | Nee: niet gebouwd |
+| V-WZ4 | Het verslag en een document staan in de lijst, ook van vóór het scherm | R-024 (voorstel), R-014, R-018 | Antwoord op WZ3 en WZ8, en ADR-0036 | Nee: niet gebouwd |
+| V-WZ5 | Een back-up van de hele database staat niet als regel in de lijst | R-024 (voorstel), R-005 | Antwoord op WZ7 | Nee: niet gebouwd |

@@ -1,0 +1,83 @@
+# ADR-0036: Wie zag mijn gegevens: de raadplegingen afleiden uit de audit, zonder nieuwe kolom
+
+- Status: voorgesteld
+- Datum: 2026-12-06
+- Beslisser: Matthijs (besluit 13 in `docs/ontwerp/plan-vervolg-in-sporen.md`: geen besluit vooraf, eerst de bron en
+  een voorstel; de vragen WZ1 tot en met WZ12 in `docs/ontwerp/plan-wie-zag-mijn-gegevens.md` staan nog open)
+
+## Context
+
+De inwoner moet kunnen zien wanneer en waarvoor zijn gegevens zijn geraadpleegd: stap 10 van de walking skeleton,
+scherm P5 (`flows-walking-skeleton.md`, voorstel). [F] De bron: B-019 (HvJ EU C-579/21), dictum 2: recht op de datums
+en doeleinden van de raadplegingen, niet op de identiteit van de medewerkers, tenzij onontbeerlijk; dictum 1: ook voor
+verwerkingen van vóór het verzoek. B-020 art. 15 lid 1 en overweging 63: zo mogelijk op afstand, in een beveiligd
+systeem. Gelezen op 2026-12-06.
+
+[F] De audit heeft per regel `tijdstip`, `actor`, `actortype`, `handeling`, `objecttype`, `object_id` en `doel`
+(ADR-0012, ADR-0015, ADR-0024, ADR-0025). Datum en doel zijn er dus voor elke regel, ook de oude. Er is geen kolom
+voor de persoon, de rol of het team, en geen index op de tabel. Of een regel over een inwoner gaat, volgt uit een
+andere tabel: `betrokkenheid` bij een melding, `verslag.melding` en `document.melding` daarachter, `persoon` bij een
+correctieverzoek, bericht en contactmoment (de inventaris per objecttype staat in het voorstel).
+
+[F] Bij een toegestane handeling van een medewerker volgt de rol uit het doel: `toetsDoel` eist dat het doel bij een
+rol in het token past, en elk doel van een medewerker staat bij precies één rol in `DOELEN_PER_ROL`. Bij een weigering
+niet: die krijgt het doel van de gevraagde use case (R-005, Q2).
+
+[A] Eigen lezing van B-020 overweging 64 ("niet uitsluitend bewaren om op eventuele verzoeken te kunnen reageren"):
+gegevens die alleen voor dit scherm in de audit komen, moeten een reden hebben.
+
+## Opties
+
+### Optie A: afleiden bij het lezen, geen kolom
+- Voor: oude en nieuwe regels gaan op dezelfde manier; het recht geldt ook voor de oude (dictum 1). [F]
+- Voor: de audit verandert niet. Geen migratie op de kolommen van `audit`, dus geen risico voor het herstel met
+  bewaarde auditregels (LES-0014). Alleen een index op `(objecttype, object_id)`. [F]
+- Voor: geen use case verandert; geen gegeven over de medewerker (rol, team) erbij in de audit. [F]
+- Tegen: een query met een tak per objecttype; een nieuw objecttype moet erbij, anders verschijnt het niet. Een test
+  per objecttype vangt dat. [P]
+- Tegen: na een herstel wijzen auditregels over een verslag, document of bericht dat na de back-up ontstond naar
+  niets; die verschijnen dan niet. [F] Zeldzaam [A].
+- Tegen: de afleiding van de rol rust op de regel "één doel, één rol" voor medewerkers. Een nieuw doel bij twee rollen
+  breekt die; een unittest bewaakt het. [P]
+
+### Optie B: kolommen `persoon` en `rol` in de audit voor nieuwe regels
+- Voor: een nieuwe regel hangt niet aan andere tabellen; een herstel laat hem niet los. [P]
+- Tegen: elke use case die een regel schrijft (ruim dertig plekken) moet de persoon erbij zoeken, ook als hij die nu
+  niet kent (de werkvoorraad, een document). [F]
+- Tegen: een migratie op `audit` met een herstel uit een back-up van daarvóór (LES-0014). [F]
+- Tegen: de oude regels hebben de kolommen niet; die blijven afgeleid. Twee manieren naast elkaar. [F]
+- Tegen: de rol in de audit is een gegeven over de medewerker dat er alleen voor dit scherm in komt (overweging 64). [A]
+
+### Optie C: een eigen tabel `audit_persoon (audit, persoon)`, gevuld in dezelfde transactie of door een trigger
+- Voor: de audit zelf verandert niet; zoeken per persoon gaat snel. [P]
+- Tegen: dezelfde kosten als B voor elke use case, of een trigger met de afleiding van A in SQL; de oude regels toch
+  afgeleid; het herstel moet ook deze tabel bewaren zoals de audit (LES-0009). [P]
+
+## Besluit
+
+Voorstel: **optie A** [P]. De API leidt bij elke opvraging af welke auditregels over de inwoner gaan, welke rol de
+medewerker had en wat er getoond wordt (R-024 in het voorstel). Geen kolom en geen tabel erbij; wel een index op
+`audit (objecttype, object_id)`. Het nummer van die migratie wordt bij de bouw gekozen.
+
+- De afleiding staat in de domeinlaag (`domain/raadpleging.ts`) en in één adapter; een unittest eist dat elk doel uit
+  `DOELEN` een tekst heeft, en dat elk doel van een medewerker bij precies één rol hoort.
+- De API geeft nooit `actor`, een naam, een team of een tijdstip terug; een vaste veldenlijst met test (ADR-0024,
+  aanvulling 2026-12-03).
+- Elke opvraging schrijft één auditregel `raadplegen` op objecttype `raadplegingen`, met de persoon als object en
+  doel `eigen zaak volgen`.
+
+## Gevolgen
+
+- Positief:
+  - De inwoner ziet ook de raadplegingen van vóór het scherm. [P]
+  - Geen use case en geen bestaande auditregel verandert. [P]
+- Negatief:
+  - Een nieuw objecttype in de audit verschijnt niet vanzelf: wie er een toevoegt, breidt de adapter uit, of zegt
+    waarom het niet over een inwoner gaat. [P]
+  - Na een herstel ziet de inwoner regels over objecten van na de back-up niet (Z9 in `docs/dreigingsmodel/portaal.md`).
+    [F]/[A]
+  - De werkvoorraad, "Mijn taken" en de zaak schrijven dezelfde regel (`raadplegen` op `melding`, doel `onderzoek`); de
+    inwoner ziet het verschil tussen "in een lijst gezien" en "de zaak geopend" niet. Dat kan alleen voor nieuwe regels
+    worden opgelost, met een andere handeling; niet in dit ADR. [F]
+- Omkeerbaarheid: hoog. Van A naar B of C kan later, voor nieuwe regels; de afleiding blijft dan voor de oude nodig.
+  De index kan weg zonder gevolgen voor de gegevens. [P]

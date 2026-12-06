@@ -634,13 +634,17 @@ zaak volgen`). Wie nog geen persoon is, krijgt een lege lijst zonder auditregel.
     melding krijgt het tijdstip van het contactmoment als ontvangsttijdstip, dus de meldingsdatum van toen
     (besluit B4); de systeemactor koppelt de cliënt; één auditregel `registreren als melding` met doel
     `melding ontvangen`; daarna verdelen (R-009). Eén keer (`409`); anoniem kan niet (`422`), onbekend `404`.
+  - Stemde de cliënt al in met berichten via het portaal (B-007 art. 2:8), dan ontstaat bij het registreren de
+    ontvangstbevestiging ook als bericht, toegankelijk op het moment van registreren; anders niets en geen vraag om
+    instemming [P] (besluit 10, Matthijs 2026-12-05; #274; R-021). Hoort bij `registreren als melding`; geen eigen
+    auditregel.
   - Een latere eigen melding van dezelfde persoon laat het contactmoment staan (GC-035).
 - Open vragen:
   - [Q] De grondslag van het doel `contact vastleggen`; de privacy officer toetst.
   - [Q] De bewaartermijn van een contactmoment; er wordt nu niets verwijderd.
   - [Q] Contactmomenten zoeken per persoon; vrije tekst; meer onderwerpen; de twijfelregel ("twijfel is
     melding", `twijfels-briefing-b.md` punt 2).
-- Golden cases: GC-033, GC-034, GC-035
+- Golden cases: GC-033, GC-034, GC-035; concepten V-KG3 en V-KG4 (het bericht na registreren) in `wacht-op-plan/`
 - Code: `apps/api/src/wmo-melding/domain/contactmoment.ts`; de use cases in `contactmoment.ts`; de routes
   `POST /contactmomenten` en `POST /contactmomenten/:id/melding` in `contactmoment.controller.ts`; migratie
   `0015-contactmoment.ts`
@@ -694,6 +698,10 @@ zaak volgen`). Wie nog geen persoon is, krijgt een lege lijst zonder auditregel.
   - Meldt een inwoner voor zichzelf en stemde hij (nu of eerder) in met berichten via het portaal, dan
     ontstaat de ontvangstbevestiging als bericht: een momentopname, toegankelijk op het moment van ontvangst,
     zonder de hulpvraag. Hoort bij de handeling `melding indienen`; geen eigen auditregel.
+  - Registreert een consulent een contactmoment als melding (R-019) en stemde de cliënt al eerder in met berichten
+    via het portaal, dan ontstaat de ontvangstbevestiging ook als bericht, toegankelijk op het moment van registreren
+    [P] (besluit 10, Matthijs 2026-12-05; #274). Zonder instemming niets; registreren vraagt er niet om. Hoort bij de
+    handeling `registreren als melding`; geen eigen auditregel.
   - De inwoner ziet alleen de eigen berichten, met doel `eigen zaak volgen` en een auditregel `raadplegen`
     per bericht; een bericht van een ander: `404` met `raadplegen geweigerd`.
   - De inwoner geeft een e-mailadres op voor de kennisgeving en kan zich afmelden; elke keuze is een rij,
@@ -728,8 +736,10 @@ zaak volgen`). Wie nog geen persoon is, krijgt een lege lijst zonder auditregel.
     geldt, geeft de kennisgever `niet verstuurd` met reden `opnieuw instellen`, ook als de voorkeur aan staat. Een
     nieuwe voorkeur heft de markering op. Het herstel schrijft een auditregel per bericht, als beheer.
 - Open vragen:
-  - [Q] Een bericht bij melden namens een ander of bij registreren als melding (R-019); post als de inwoner
-    niet instemde (art. 2:8).
+  - [Q] Een bericht bij melden namens een ander; post als de inwoner niet instemde (art. 2:8), ook na registreren als
+    melding (besluit 10).
+  - [Q] Na registreren later dan zeven dagen na het contactmoment noemt het bericht een datum voor het persoonlijk plan
+    die al voorbij is (concept V-KG3).
   - [Q] De berichtenbox van MijnOverheid (art. 2:19 onder c, art. 2:10 lid 3).
   - [Q] De vragen voor de juridische toets in ADR-0031 (aanvulling 2026-12-05): of de link "ontsluiten" is (met
     optie b erbij niet meer beslissend), of "de termijn" ook bij ontsluiten geldt, of het einde van de
@@ -739,10 +749,10 @@ zaak volgen`). Wie nog geen persoon is, krijgt een lege lijst zonder auditregel.
   - [Q] Het adres laten bevestigen voordat de eerste kennisgeving gaat (dreigingsmodel KG6). Met optie b staat de soort
     bericht met twee datums in de mailbox; daarom dringender. Niet gebouwd.
   - [Q] Na een herstel niet mailen tot de inwoner kiest: past dat bij art. 2:10 lid 1? Juridisch niet getoetst.
-- Golden cases: GC-051; concepten V-KG1 (een kennisgeving in 2027) en V-KG2 (een bericht van 31 december, de
-  kennisgeving op 1 januari) in `wacht-op-plan/`
+- Golden cases: GC-051; concepten V-KG1 (een kennisgeving in 2027), V-KG2 (een bericht van 31 december, de
+  kennisgeving op 1 januari), V-KG3 en V-KG4 (het bericht na registreren als melding) in `wacht-op-plan/`
 - Code: `apps/api/src/wmo-melding/domain/bericht.ts` en `kennisgeving.ts` (`linkNaarBericht`, `KENNISGEVINGSTEKST`, `kennisgevingsmail`); de use cases `berichten.ts` en
-  `kennisgever.ts`; het bericht ontstaat in `melding-indienen.ts`; de routes in `portaal.controller.ts`; de
+  `kennisgever.ts`; het bericht ontstaat in `melding-indienen.ts` en `contactmoment.ts`; de routes in `portaal.controller.ts`; de
   kennisgever in `apps/api/src/kennisgever/main.ts`; migraties `0016-bericht.ts`,
   `0017-kennisgevingverzending.ts`, `0021-voorkeur-opnieuw-instellen.ts` en `0024-kennisgeving-soort-en-datums.ts`; het herstel in
   `apps/api/src/database/herstel.ts`; dreigingsmodel `docs/dreigingsmodel/kennisgeving.md`

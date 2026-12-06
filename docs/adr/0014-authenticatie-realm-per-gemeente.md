@@ -116,4 +116,7 @@ Optie B, met `jose`.
 - Wat iemand van buiten leert [A]: of de API op dit moment met al haar databases praat. Dat zag je al aan een 500 of
   503 op elke andere route; de route geeft geen tijden, aantallen of namen. In het cluster komt `/gereed` niet door
   nginx (alleen `/auth` en `/api` gaan naar de BFF, en de BFF zet `/api/*` door met een token).
+  _Correctie (2026-12-05, `docs/dreigingsmodel/cluster.md` CL15): zonder sessie niet; met een sessie van de werkplek
+  wel, want de BFF van de werkplek zet elk pad behalve `/api/portaal/*` door, ook `/api/gereed`. Een ingelogde
+  medewerker leert daar niets meer dan hierboven staat._
 - Omkeerbaarheid: hoog. De probe terug op `/health` en de route weghalen. [F]

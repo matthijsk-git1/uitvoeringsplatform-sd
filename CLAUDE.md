@@ -166,7 +166,8 @@ TypeScript strict; geen `any` zonder reden in een commentaar.
 - `BROWSER_SPOREN=<map>` bij de specificaties via de browser, bij axe en bij `terug-na-uitloggen`: bij een fout een
   Playwright-trace (zip) en een schermafdruk per pagina in die map; in CI een artefact als de job
   `omgeving` of `cluster` faalt
-- `pnpm schermenboek`: bouwt werkplek en portaal, start ze in `vite preview` op een vrije poort (naast `pnpm lokaal`)
+- `pnpm schermenboek`: bouwt werkplek en portaal en het overzicht van de bouwstenen (`packages/design-system/overzicht/`,
+  met de vite van de werkplek; app `bouwstenen`), start ze in `vite preview` op een vrije poort (naast `pnpm lokaal`)
   met een nagebootste BFF (`page.route`) en legt elk scherm in elke toestand vast in `docs/ontwerp/schermen/`
   (`<app>/<scherm>--<toestand>[--<formaat>].png`, met een gegenereerde `README.md`; wat er niet meer is, gaat weg).
   Per scherm een bestand in `tests/schermenboek/<app>/`; werkplek en portaal lezen de voorbeelden van hun

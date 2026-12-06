@@ -1,5 +1,6 @@
 import {
   BadRequestException,
+  ConflictException,
   ForbiddenException,
   NotFoundException,
   UnprocessableEntityException,
@@ -86,10 +87,13 @@ describe('werkvoorraad: zonder rol consulent 403 zonder auditregel (B1)', () => 
 
 describe('herverdelen: vormfout 400 zonder auditregel, inhoudsfout 422 met (ADR-0020, aanvulling 2026-11-13)', () => {
   it.each([
-    ['een onbekend veld', 'M-1', { naar: 'C-20', reden: 'te hoge belasting', team: 'x' }],
-    ['een te lang veld', 'M-1', { naar: 'C-20', reden: 'x'.repeat(65) }],
+    ['een onbekend veld', 'M-1', { van: 'C-15', naar: 'C-20', reden: 'te hoge belasting', team: 'x' }],
+    ['een te lang veld', 'M-1', { van: 'C-15', naar: 'C-20', reden: 'x'.repeat(65) }],
+    // Besluit 11: `van` is verplicht, zoals `bijgewerkt` bij het verslag (B5).
+    ['zonder van', 'M-1', { naar: 'C-20', reden: 'te hoge belasting' }],
+    ['van is geen tekst of null', 'M-1', { van: 15, naar: 'C-20', reden: 'te hoge belasting' }],
     ['geen object', 'M-1', 'tekst'],
-    ['een ID van de verkeerde vorm', 'M-1;drop', { naar: 'C-20', reden: 'te hoge belasting' }],
+    ['een ID van de verkeerde vorm', 'M-1;drop', { van: 'C-15', naar: 'C-20', reden: 'te hoge belasting' }],
   ])('%s: 400, geen auditregel, niets gewijzigd', async (_omschrijving, id, body) => {
     const { opslag, controller } = opzet();
 
@@ -102,10 +106,26 @@ describe('herverdelen: vormfout 400 zonder auditregel, inhoudsfout 422 met (ADR-
   it('zonder reden (inhoud): 422 met één auditregel herverdelen geweigerd', async () => {
     const { opslag, controller } = opzet();
 
-    expect(await fout(controller.herverdeel(tl1, 'M-1', { naar: 'C-20' }))).toBeInstanceOf(
+    expect(await fout(controller.herverdeel(tl1, 'M-1', { van: 'C-15', naar: 'C-20' }))).toBeInstanceOf(
       UnprocessableEntityException,
     );
 
+    expect(opslag.audit.map((a) => [a.regel.handeling, a.regel.objectId])).toEqual([['herverdelen geweigerd', 'M-1']]);
+    expect(opslag.meldingen[0]?.toegewezenAan).toBe('C-15');
+  });
+  it('besluit 11: de melding ligt niet meer bij van: 409 met de reden toewijzing veranderd en één auditregel', async () => {
+    const { opslag, controller } = opzet();
+
+    const weigering = await fout(
+      controller.herverdeel(tl1, 'M-1', { van: 'C-21', naar: 'C-20', reden: 'te hoge belasting' }),
+    );
+
+    expect(weigering).toBeInstanceOf(ConflictException);
+    expect((weigering as ConflictException).getResponse()).toMatchObject({
+      statusCode: 409,
+      message: 'De melding is intussen aan een ander toegewezen',
+      reden: 'toewijzing veranderd',
+    });
     expect(opslag.audit.map((a) => [a.regel.handeling, a.regel.objectId])).toEqual([['herverdelen geweigerd', 'M-1']]);
     expect(opslag.meldingen[0]?.toegewezenAan).toBe('C-15');
   });
@@ -155,16 +175,20 @@ const vierTweeTwee = (reden: string) => ({
 
 describe('herverdelen en overdragen: een 422 met de fout als reden (ADR-0028, aanvulling 2026-12-04)', () => {
   it.each([
-    ['zonder reden', { naar: 'C-20' }, 'reden ontbreekt'],
-    ['een onbekende reden', { naar: 'C-20', reden: 'vakantie' }, 'onbekende reden'],
-    ['anders zonder toelichting', { naar: 'C-20', reden: 'anders' }, 'toelichting ontbreekt'],
+    ['zonder reden', { van: 'C-15', naar: 'C-20' }, 'reden ontbreekt'],
+    ['een onbekende reden', { van: 'C-15', naar: 'C-20', reden: 'vakantie' }, 'onbekende reden'],
+    ['anders zonder toelichting', { van: 'C-15', naar: 'C-20', reden: 'anders' }, 'toelichting ontbreekt'],
     [
       'een te lange toelichting',
-      { naar: 'C-20', reden: 'afwezig', toelichting: 'x'.repeat(501) },
+      { van: 'C-15', naar: 'C-20', reden: 'afwezig', toelichting: 'x'.repeat(501) },
       'toelichting te lang',
     ],
-    ['zonder consulent', { reden: 'afwezig' }, 'consulent ontbreekt'],
-    ['naar de huidige consulent', { naar: 'C-15', reden: 'afwezig' }, 'nieuwe consulent is dezelfde als de huidige'],
+    ['zonder consulent', { van: 'C-15', reden: 'afwezig' }, 'consulent ontbreekt'],
+    [
+      'naar de huidige consulent',
+      { van: 'C-15', naar: 'C-15', reden: 'afwezig' },
+      'nieuwe consulent is dezelfde als de huidige',
+    ],
   ])('herverdelen %s: reden %s', async (_omschrijving, body, reden) => {
     const { controller } = opzet();
 
@@ -189,7 +213,7 @@ describe('herverdelen en overdragen: een 422 met de fout als reden (ADR-0028, aa
   it('een weigering van toegang blijft een kale 404, zonder reden', async () => {
     const { controller } = opzet();
 
-    const weigering = await fout(controller.herverdeel({ ...tl1, id: 'TL-9' }, 'M-1', {}));
+    const weigering = await fout(controller.herverdeel({ ...tl1, id: 'TL-9' }, 'M-1', { van: 'C-15' }));
     expect(weigering).toBeInstanceOf(NotFoundException);
     expect((weigering as NotFoundException).getResponse()).not.toHaveProperty('reden');
   });

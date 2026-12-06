@@ -123,6 +123,17 @@ export function TeamwerkvoorraadScherm({ peildatum }: { peildatum: string | unde
             ? 'dat team. De lijst is opnieuw opgehaald.'
             : 'dat team. De lijst kon niet opnieuw worden opgehaald; wat er staat, kan verouderd zijn.'),
       });
+    } else if (uitkomst.soort === 'veranderd') {
+      // Besluit 11: de lijst was verouderd. Er is niets gewijzigd; de nieuwe lijst laat zien bij wie ze nu ligt.
+      zetBericht({
+        soort: 'fout',
+        tekst:
+          `${gedaan === 'toegewezen' ? 'Toewijzen' : 'Herverdelen'} van melding ${melding} is niet gedaan: de melding ` +
+          'ligt intussen bij een andere consulent. ' +
+          (opgehaald
+            ? 'De lijst is opnieuw opgehaald; kijk daar bij wie ze nu ligt.'
+            : 'De lijst kon niet opnieuw worden opgehaald; vernieuw de pagina voordat je het opnieuw probeert.'),
+      });
     } else {
       zetBericht({
         soort: 'fout',

@@ -1,4 +1,5 @@
-import { GEEN_VOORKEUR, type Kennisgevingvoorkeur } from './bericht.js';
+import { type Berichtsoort, GEEN_VOORKEUR, type Kennisgevingvoorkeur } from './bericht.js';
+import { formatteerLang, type Kalenderdatum } from './kalenderdatum.js';
 
 // R-021 De kennisgeving per e-mail (docs/context/wmo-melding/regels.md; ADR-0031, bouw B3b).
 // - Binnen 48 uur nadat een bericht toegankelijk werd een elektronische kennisgeving, tenzij de inwoner liet
@@ -9,10 +10,12 @@ import { GEEN_VOORKEUR, type Kennisgevingvoorkeur } from './bericht.js';
 //   aanvulling B3b).
 // - De mail bevat geen persoonsgegevens en niets over de zaak (ADR-0031).
 // - Vanaf 2027-01-01 ontsluit de kennisgeving het bericht, of noemt ze de aard, de rechtsgevolgen en zo nodig de
-//   termijn (B-007 art. 2:10 lid 2, in werking per 2027-01-01 volgens Stb. 2024, 321, punt 4) [F]. Gekozen: de link
-//   gaat naar het bericht zelf, niet naar de lijst [P] (besluit 15, optie a, 2026-12-05; ADR-0031, aanvulling
-//   2026-12-05). [Q] Of dat "ontsluiten" is, toetst een jurist; anders optie b (ADR-0031). Het product doet dat al
-//   vóór 2027: één vorm van de mail, geen wissel op de datum [P].
+//   termijn (B-007 art. 2:10 lid 2, in werking per 2027-01-01 volgens Stb. 2024, 321, punt 4) [F]. Gekozen: beide
+//   (besluit 15, Matthijs 2026-12-05; ADR-0031, aanvulling 2026-12-05) [P]. De link gaat naar het bericht zelf
+//   (optie a, al vóór 2027), en vanaf 2027-01-01 noemt de mail per soort bericht wat het is, wat het betekent en de
+//   datum als er een termijn is (optie b). Zo voldoet de mail in beide lezingen van "ontsluiten". [Q] De vragen voor
+//   de juridische toets in ADR-0031 blijven open. De datums komen uit de momentopname van het bericht (art. 2:25),
+//   niet opnieuw berekend.
 // - Na een herstel uit een back-up is de voorkeur niet te vertrouwen: geen mail tot de inwoner de voorkeur
 //   opnieuw instelt [P] (ADR-0031, aanvulling 2026-11-14; dreigingsmodel kennisgeving KG9; besluit van de
 //   eigenaar 2026-11-13).
@@ -98,20 +101,115 @@ export function linkNaarBericht(portaalUrl: string, bericht: string): string {
   return `${portaalUrl.replace(/\/+$/, '')}/berichten/${encodeURIComponent(bericht)}`;
 }
 
-/** De mail: alleen dat er een bericht klaarstaat, bij welke gemeente, en de link naar dat bericht. */
-export function kennisgevingsmail(gemeente: string, berichtlink: string): Kennisgevingsmail {
+/** Art. 2:10 lid 2 Awb geldt vanaf deze datum (Stb. 2024, 321, punt 4; B-007, B-035). */
+export const LID_2_VANAF = '2027-01-01';
+
+/**
+ * Wat de kennisgever van een bericht weet: de soort en, bij een ontvangstbevestiging, de twee datums uit de
+ * momentopname. Niet de rest van de inhoud (dreigingsmodel KG2).
+ */
+export type BerichtVoorDeMail =
+  | {
+      readonly soort: 'ontvangstbevestiging';
+      readonly onderzoekTot: Kalenderdatum;
+      readonly planTot: Kalenderdatum;
+    }
+  | { readonly soort: 'voorkeur opnieuw instellen' };
+
+interface Kennisgevingstekst {
+  readonly watHetIs: string;
+  readonly watHetBetekent: string;
+  /** Null als er geen termijn is voor een handeling van de inwoner. */
+  readonly termijn: string | null;
+}
+
+type TekstPerSoort = {
+  readonly [S in Berichtsoort]: (bericht: Extract<BerichtVoorDeMail, { soort: S }>) => Kennisgevingstekst;
+};
+
+/**
+ * R-021, B-007 art. 2:10 lid 2 (vanaf 2027-01-01): per soort bericht wat het is, wat het betekent en de termijn
+ * (besluit 15, optie b; ADR-0031, aanvulling 2026-12-05). [P] De teksten stelt Matthijs vast. Een nieuwe soort bericht
+ * krijgt pas een kennisgeving als hij hier een rij heeft (de typecheck en `kennisgeving.test.ts`).
+ * - Ontvangstbevestiging: volgt R-008 en wat het portaal al toont (B-001 art. 2.3.2 lid 1 en 2; R-VB1, R-VB3: "in
+ *   elk geval tot en met").
+ * - Voorkeur opnieuw instellen (KG9): eigen productregel, zonder wettelijke claim, zoals het bericht zelf.
+ */
+export const KENNISGEVINGSTEKST: TekstPerSoort = {
+  ontvangstbevestiging: ({ onderzoekTot, planTot }) => ({
+    watHetIs: 'Bevestiging dat wij uw melding voor ondersteuning hebben ontvangen.',
+    watHetBetekent:
+      `De gemeente onderzoekt uw situatie. Dat onderzoek is uiterlijk op ${formatteerLang(onderzoekTot)} klaar ` +
+      '(Wmo 2015, art. 2.3.2 lid 1).',
+    termijn:
+      `U kunt een persoonlijk plan indienen, in elk geval tot en met ${formatteerLang(planTot)} ` +
+      '(Wmo 2015, art. 2.3.2 lid 2).',
+  }),
+  'voorkeur opnieuw instellen': () => ({
+    watHetIs: 'Uw keuze voor e-mail moet opnieuw worden ingesteld.',
+    watHetBetekent: 'Tot u dat doet, krijgt u geen e-mail als er een nieuw bericht klaarstaat.',
+    termijn: null,
+  }),
+};
+
+function tekstVoor(bericht: BerichtVoorDeMail): Kennisgevingstekst {
+  switch (bericht.soort) {
+    case 'ontvangstbevestiging':
+      return KENNISGEVINGSTEKST.ontvangstbevestiging(bericht);
+    case 'voorkeur opnieuw instellen':
+      return KENNISGEVINGSTEKST['voorkeur opnieuw instellen'](bericht);
+  }
+}
+
+const SLOT = (gemeente: string): string[] => [
+  'Dit is een automatische e-mail; u kunt er niet op antwoorden. Wilt u deze e-mails niet meer krijgen?',
+  'Dat past u aan bij Berichten in Mijn Wmo.',
+  '',
+  `Gemeente ${gemeente}`,
+];
+
+/**
+ * De mail. `peildatum`: de dag van de kennisgeving, in Nederlandse tijd. Vóór 2027-01-01 alleen dat er een bericht
+ * klaarstaat, bij welke gemeente, en de link naar dat bericht. Vanaf 2027-01-01 ook wat het bericht is, wat het
+ * betekent en de termijn (art. 2:10 lid 2). Het onderwerp blijft gelijk: daar staat niets over het bericht in. Nooit
+ * een naam, een kenmerk van de melding of de hulpvraag.
+ */
+export function kennisgevingsmail(
+  gemeente: string,
+  berichtlink: string,
+  bericht: BerichtVoorDeMail,
+  peildatum: Kalenderdatum,
+): Kennisgevingsmail {
+  const onderwerp = `Er staat een bericht voor u klaar bij gemeente ${gemeente}`;
+  if (peildatum < LID_2_VANAF) {
+    return {
+      onderwerp,
+      tekst: [
+        'Beste inwoner,',
+        '',
+        `Er staat een bericht voor u klaar in Mijn Wmo van gemeente ${gemeente}. U leest het na inloggen op:`,
+        berichtlink,
+        '',
+        ...SLOT(gemeente),
+      ].join('\n'),
+    };
+  }
+  const { watHetIs, watHetBetekent, termijn } = tekstVoor(bericht);
   return {
-    onderwerp: `Er staat een bericht voor u klaar bij gemeente ${gemeente}`,
+    onderwerp,
     tekst: [
       'Beste inwoner,',
       '',
-      `Er staat een bericht voor u klaar in Mijn Wmo van gemeente ${gemeente}. U leest het na inloggen op:`,
+      `Er staat een bericht voor u klaar in Mijn Wmo van gemeente ${gemeente}.`,
+      '',
+      `Wat het is: ${watHetIs}`,
+      `Wat het betekent: ${watHetBetekent}`,
+      ...(termijn === null ? [] : [`Termijn: ${termijn}`]),
+      '',
+      'U leest het bericht na inloggen op:',
       berichtlink,
       '',
-      'Dit is een automatische e-mail; u kunt er niet op antwoorden. Wilt u deze e-mails niet meer krijgen?',
-      'Dat past u aan bij Berichten in Mijn Wmo.',
-      '',
-      `Gemeente ${gemeente}`,
+      ...SLOT(gemeente),
     ].join('\n'),
   };
 }

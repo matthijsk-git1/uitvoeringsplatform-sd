@@ -360,6 +360,12 @@ export interface BerichtTabel {
   /** De momentopname, als JSON; geen vrije tekst van de inwoner. */
   inhoud: ColumnType<unknown, string, never>;
   toegankelijk_op: ColumnType<Date, string, never>;
+  /**
+   * Kalenderdatum JJJJ-MM-DD uit de momentopname: het einde van het onderzoek en van de plangelegenheid, alleen bij
+   * een ontvangstbevestiging (sinds migratie 0024). De kennisgever leest deze en de soort, niet de inhoud.
+   */
+  onderzoek_tot: ColumnType<string | null, string | null | undefined, never>;
+  plan_tot: ColumnType<string | null, string | null | undefined, never>;
 }
 
 /** De voorkeur voor een kennisgeving per e-mail (B-007 art. 2:10 lid 1); de laatste rij telt. */

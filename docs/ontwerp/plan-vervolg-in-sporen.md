@@ -2,7 +2,7 @@
 
 Stand 2026-12-05, op `main` na #348. Status: [F] akkoord van Matthijs op 2026-12-05, op het plan en op de
 voorstellen bij de besluiten 1 tot en met 15. Twee vragen daarin staan nog open: besluit 14 (bestaat GC-025 nog) en
-bij besluit 15 wie de juridische toets doet.
+bij besluit 15 wie de juridische toets doet. Op 2026-12-05 besloot Matthijs bij besluit 15 ook optie b te bouwen.
 
 Het vorige plan (`plan-achterstand-in-sporen.md`) is uitgevoerd. Dit plan gaat over wat daarna komt: het platform
 verder bouwen. Het verdeelt dat werk over tien sporen. Elk spoor is werk voor één agent in een eigen sessie, met een
@@ -87,7 +87,7 @@ De zeven spelregels uit `plan-achterstand-in-sporen.md` gelden ook hier. Erbij:
 
 | Bestand of nummer | Afspraak |
 | --- | --- |
-| Migraties | Spoor 9 krijgt `0024` en `0025`, spoor 10 krijgt `0026`. Geen ander spoor maakt er een |
+| Migraties | Spoor 8 krijgt `0024` (optie b van de kennisgeving, besluit 15), spoor 9 krijgt `0025` en `0026`, spoor 10 krijgt `0027`. Geen ander spoor maakt er een. De Migrator van Kysely weigert een migratie met een lagere naam dan de laatst uitgevoerde: wat het eerst op `main` komt, krijgt het eerstvolgende nummer |
 | ADR-nummers | `0035` beheer (spoor 9), `0036` wie zag mijn gegevens (spoor 10). De rest zijn aanvullingen |
 | Regelnummers | Geen nieuwe R-nummers verwacht; wijzigingen in bestaande regels. Toch nodig: R-023 voor spoor 9 |
 | Lesnummers | Het volgende vrije nummer op het moment van de PR (nu LES-0018), en melden |
@@ -286,8 +286,8 @@ naar de persoon.
 `CLAUDE.md` zegt: bij alles wat een ADR raakt eerst een plan, en wachten op akkoord. [F] Matthijs gaf op 2026-12-05
 akkoord op de voorstellen hieronder. Dat geldt als het akkoord voor die stap; de aanvulling op de ADR staat in
 dezelfde PR. Bij besluit 6 geldt het eerste voorstel (de consulent handelt de taak af). Besluit 13 is geen besluit:
-daar komt eerst een voorstel. Besluit 14 is een vraag aan Matthijs en nog niet beantwoord. Bij besluit 15 geldt het
-voorstel; wie de toets doet, is nog open.
+daar komt eerst een voorstel. Besluit 14 is een vraag aan Matthijs en nog niet beantwoord. Bij besluit 15 gelden
+optie a en, sinds 2026-12-05, ook optie b; wie de toets doet, is nog open.
 
 | # | Spoor | Vraag | Besluit (akkoord 2026-12-05) |
 | --- | --- | --- | --- |
@@ -305,7 +305,7 @@ voorstel; wie de toets doet, is nog open.
 | 12 | 9 | Komt er een beheerfunctie? | Ja, eerst als plan en ADR-0035. Bouwen pas na akkoord daarop |
 | 13 | 10 | Wat ziet de inwoner bij "wie zag mijn gegevens"? | Geen besluit vooraf: eerst de bron en een voorstel |
 | 14 | 1 | GC-025 staat nergens in de repo. Bestaat het bestand nog? | [Q] aan Matthijs. Zo niet, dan noemt R-007 het als nog te schrijven |
-| 15 | 8 | Wat staat er vanaf 2027-01-01 in de mail van de kennisgever (Awb art. 2:10 lid 2)? | Twee opties. (a) De link gaat naar het bericht zelf; er komt geen inhoud in de mail en het dreigingsmodel blijft gelijk. (b) De mail noemt per soort bericht wat het is, wat het betekent en de datum als er een termijn is; dat vraagt een aanvulling op ADR-0031 en `kennisgeving.md`. Voorstel: (a) als een jurist bevestigt dat dat "ontsluiten" is, anders (b). [Q] Wie toetst dat, vóór 1 januari? |
+| 15 | 8 | Wat staat er vanaf 2027-01-01 in de mail van de kennisgever (Awb art. 2:10 lid 2)? | Twee opties. (a) De link gaat naar het bericht zelf; er komt geen inhoud in de mail en het dreigingsmodel blijft gelijk. (b) De mail noemt per soort bericht wat het is, wat het betekent en de datum als er een termijn is; dat vraagt een aanvulling op ADR-0031 en `kennisgeving.md`. Voorstel: (a) als een jurist bevestigt dat dat "ontsluiten" is, anders (b). [F] Optie a staat sinds #353 op `main`. [F] Matthijs besloot op 2026-12-05 optie b erbij te bouwen, zonder op de toets te wachten: de link blijft, en de mail noemt vanaf 2027-01-01 per soort wat het is, wat het betekent en de datum (spoor 8, stap A, migratie `0024`; ADR-0031, aanvulling 2026-12-05). De teksten stelt Matthijs vast. [Q] Wie toetst de vragen 2, 3 en 4 uit ADR-0031? |
 
 ## Wat Matthijs zelf doet
 

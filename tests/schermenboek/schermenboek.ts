@@ -35,9 +35,16 @@ interface Formaat {
 }
 
 interface App {
-  naam: 'werkplek' | 'portaal';
+  naam: 'werkplek' | 'portaal' | 'bouwstenen';
   titel: string;
-  pakket: string;
+  /** De map met de vite-config, vanaf de root. */
+  map: string;
+  /**
+   * Een app bouwt met `pnpm --filter <pakket> build`. Zonder pakket bouwt het schermenboek zelf, met de vite van de
+   * werkplek en de config uit `config` (het overzicht van de bouwstenen: geen app, geen eigen vite).
+   */
+  pakket?: string;
+  config?: string;
   /** Standaard voor `GET /auth/gemeenten`: de gemeenten op het startscherm. */
   gemeenten: unknown;
   formaten: readonly Formaat[];
@@ -47,6 +54,7 @@ const APPS: readonly App[] = [
   {
     naam: 'werkplek',
     titel: 'Werkplek',
+    map: 'apps/werkplek',
     pakket: '@uitvoeringsplatform/werkplek',
     gemeenten: werkplekGemeenten,
     formaten: [{ breedte: 1280, hoogte: 800, schaal: 1 }],
@@ -54,6 +62,7 @@ const APPS: readonly App[] = [
   {
     naam: 'portaal',
     titel: 'Portaal',
+    map: 'apps/portaal',
     pakket: '@uitvoeringsplatform/portaal',
     gemeenten: portaalGemeenten,
     formaten: [
@@ -61,7 +70,25 @@ const APPS: readonly App[] = [
       { naam: 'laptop', breedte: 1280, hoogte: 800, schaal: 1 },
     ],
   },
+  {
+    // De bouwstenen van packages/design-system/ op één pagina (ADR-0007). Geen BFF: de pagina doet geen verzoeken.
+    naam: 'bouwstenen',
+    titel: 'Bouwstenen',
+    map: 'packages/design-system/overzicht',
+    config: 'vite.config.mjs',
+    gemeenten: [],
+    formaten: [
+      { naam: 'telefoon', breedte: 390, hoogte: 844, schaal: 2 },
+      { naam: 'laptop', breedte: 1280, hoogte: 800, schaal: 1 },
+    ],
+  },
 ];
+
+/** De vite van de werkplek, ook voor het overzicht van de bouwstenen. */
+const VITE = join(
+  dirname(createRequire(join(ROOT, 'apps/werkplek/package.json')).resolve('vite/package.json')),
+  'bin/vite.js',
+);
 
 /** Hoe lang een toestand mag duren voordat hij er staat. */
 const TOESTAND_MS = 15_000;
@@ -194,11 +221,19 @@ async function vrijePoorten(aantal: number): Promise<number[]> {
 
 /** Start vite preview voor een gebouwde app en wacht tot hij antwoordt (met een tijdsgrens, LES-0005). */
 async function startPreview(app: App, poort: number, bffPoort: number): Promise<string> {
-  const map = join(ROOT, 'apps', app.naam);
-  const vite = join(dirname(createRequire(join(map, 'package.json')).resolve('vite/package.json')), 'bin/vite.js');
+  const map = join(ROOT, app.map);
   const proces = spawn(
     process.execPath,
-    [vite, 'preview', '--host', '127.0.0.1', '--port', String(poort), '--strictPort'],
+    [
+      VITE,
+      'preview',
+      ...(app.config ? ['--config', app.config] : []),
+      '--host',
+      '127.0.0.1',
+      '--port',
+      String(poort),
+      '--strictPort',
+    ],
     {
       cwd: map,
       detached: true,
@@ -358,9 +393,10 @@ function readme(schermen: Map<App['naam'], SchermBestand[]>): string {
     '',
     'Gemaakt door `pnpm schermenboek` (`tests/schermenboek/`); niet met de hand aanpassen. Elk scherm in elke',
     'toestand, met een nagebootste BFF en alleen synthetische gegevens. De werkplek op laptopformaat (1280 breed,',
-    `peildatum ${PEILDATUM}) en het portaal op een telefoon (390 breed) en een laptop (1280 breed). Een laptop op`,
-    'schaal 1; een telefoon op schaal 2, want anders is de tekst te klein. Een nieuw scherm is een nieuw bestand in',
-    '`tests/schermenboek/<app>/`; een nieuwe toestand een regel in dat bestand.',
+    `peildatum ${PEILDATUM}), het portaal en de bouwstenen uit \`packages/design-system/\` op een telefoon (390 breed)`,
+    'en een laptop (1280 breed). Een laptop op schaal 1; een telefoon op schaal 2, want anders is de tekst te klein.',
+    'Een nieuw scherm is een nieuw bestand in `tests/schermenboek/<app>/`; een nieuwe toestand een regel in dat',
+    'bestand.',
     '',
     'Een pull request legt alleen de eigen schermen vast, met `pnpm schermenboek <app>/<scherm>`: het lettertype',
     'verschilt per machine, en een volledige run maakt dan elke afbeelding opnieuw. Alle schermen alleen als de kop',
@@ -420,11 +456,19 @@ const gekozen = (app: App, scherm: string): boolean =>
 const apps = APPS.filter((app) => (schermen.get(app.naam) ?? []).some((s) => gekozen(app, s.naam)));
 
 console.log(`== ${apps.map((app) => app.titel).join(' en ')} bouwen`);
-const bouw = spawnSync('pnpm', apps.flatMap((app) => ['--filter', app.pakket]).concat('build'), {
-  cwd: ROOT,
-  stdio: 'inherit',
-});
-if (bouw.status !== 0) {
+const pakketten = apps.flatMap((app) => (app.pakket ? ['--filter', app.pakket] : []));
+const bouw = [
+  ...(pakketten.length > 0 ? [spawnSync('pnpm', [...pakketten, 'build'], { cwd: ROOT, stdio: 'inherit' })] : []),
+  ...apps
+    .filter((app) => !app.pakket)
+    .map((app) =>
+      spawnSync(process.execPath, [VITE, 'build', ...(app.config ? ['--config', app.config] : [])], {
+        cwd: join(ROOT, app.map),
+        stdio: 'inherit',
+      }),
+    ),
+];
+if (bouw.some((b) => b.status !== 0)) {
   console.error('FOUT: het bouwen is mislukt.');
   process.exit(1);
 }

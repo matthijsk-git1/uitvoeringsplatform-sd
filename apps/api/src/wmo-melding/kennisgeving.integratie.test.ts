@@ -178,6 +178,32 @@ describe('de kennisgeving per e-mail (GC-051 verwachting 2; R-021, ADR-0031)', (
     expect(await mailsAan(kees.adres)).toHaveLength(mails.length);
   });
 
+  it('vanaf 2027-01-01 noemt de mail de soort en de datums uit de momentopname, gelezen als kennisgever (optie b)', async () => {
+    const kees = await meldMetVoorkeur('kees', true);
+    const bericht = (await (await vraag('GET', `/portaal/berichten/${kees.bericht}`, 'kees')).json()) as {
+      inhoud: { onderzoek: { einddatum: string }; persoonlijkPlan: { totEnMet: string } };
+    };
+    // Een vaste kennisgeving in 2027 (B-007 art. 2:10 lid 2); het bericht zelf is van nu.
+    const nu = '2027-01-08T09:01:00.000Z';
+    expect(Date.parse(nu)).toBeGreaterThan(Date.parse(kees.toegankelijkOp));
+
+    await kennisgever.ronde(vlietdorp, nu);
+
+    expect(await pogingen(kees.bericht)).toEqual([expect.objectContaining({ tijdstip: nu, uitkomst: 'verstuurd' })]);
+    const [mail] = await mailsAan(kees.adres, 1);
+    const { Text } = (await (await fetch(`${MAILPIT}/api/v1/message/${mail!.ID}`)).json()) as { Text: string };
+    const lang = (datum: string) =>
+      new Intl.DateTimeFormat('nl-NL', { day: 'numeric', month: 'long', year: 'numeric', timeZone: 'UTC' }).format(
+        new Date(`${datum}T00:00:00Z`),
+      );
+    expect(Text).toContain('Wat het is: Bevestiging dat wij uw melding voor ondersteuning hebben ontvangen.');
+    expect(Text).toContain(`uiterlijk op ${lang(bericht.inhoud.onderzoek.einddatum)} klaar`);
+    expect(Text).toContain(`in elk geval tot en met ${lang(bericht.inhoud.persoonlijkPlan.totEnMet)}`);
+    expect(Text).toContain(`${PORTAAL_URL}/berichten/${kees.bericht}`);
+    const { voornamen, achternaam } = TESTINWONERS.kees;
+    for (const geheim of [HULPVRAAG, kees.melding, voornamen, achternaam]) expect(Text).not.toContain(geheim);
+  });
+
   it('elke poging een auditregel van de kennisgever op het bericht; het adres staat nergens in de audit', async () => {
     const kees = await meldMetVoorkeur('kees', true);
     await kennisgever.ronde(vlietdorp, later(kees.toegankelijkOp, 1));
@@ -340,10 +366,13 @@ describe('de rol kennisgever_<gemeente> (ADR-0031): alleen wat de kennisgever no
   const geweigerd = async (query: ReturnType<typeof sql>) =>
     expect(query.execute(kennisgeverDatabases.voor(vlietdorp))).rejects.toThrow(/permission denied/);
 
-  it('leest van een bericht alleen wie en wanneer, niet de inhoud', async () => {
+  it('leest van een bericht alleen wie, wanneer, de soort en de twee datums, niet de inhoud (migratie 0024)', async () => {
     await expect(
-      sql`select id, persoon, toegankelijk_op from bericht limit 1`.execute(kennisgeverDatabases.voor(vlietdorp)),
+      sql`select id, persoon, toegankelijk_op, soort, onderzoek_tot, plan_tot from bericht limit 1`.execute(
+        kennisgeverDatabases.voor(vlietdorp),
+      ),
     ).resolves.toBeDefined();
+    await geweigerd(sql`select melding from bericht limit 1`);
     await geweigerd(sql`select inhoud from bericht limit 1`);
     await geweigerd(sql`select * from bericht limit 1`);
   });

@@ -1,6 +1,7 @@
 import { Heading } from '@nl-design-system-candidate/heading-react/css';
 import { Link } from '@nl-design-system-candidate/link-react/css';
 import { Paragraph } from '@nl-design-system-candidate/paragraph-react/css';
+import { Mededeling } from '@uitvoeringsplatform/design-system/mededeling';
 import { useEffect, useRef, useState } from 'react';
 import { type Correctie, haalCorrectie } from './bff';
 import { dagVan } from './opmaak';
@@ -41,11 +42,15 @@ export function CorrectieScherm({ id, correctie }: { id: string; correctie: stri
       {stand.soort === 'niet gevonden' && (
         <div ref={kop} tabIndex={-1}>
           <Heading level={1}>Correctieverzoek niet gevonden</Heading>
-          <Paragraph role="alert">Dit correctieverzoek kunt u niet bekijken.</Paragraph>
+          <Mededeling soort="fout" rol="alert">
+            Dit correctieverzoek kunt u niet bekijken.
+          </Mededeling>
         </div>
       )}
       {stand.soort === 'fout' && (
-        <Paragraph role="alert">Het correctieverzoek kon niet worden opgehaald. Probeer het later opnieuw.</Paragraph>
+        <Mededeling soort="fout" rol="alert">
+          Het correctieverzoek kon niet worden opgehaald. Probeer het later opnieuw.
+        </Mededeling>
       )}
       {stand.soort === 'gevonden' && (
         <>

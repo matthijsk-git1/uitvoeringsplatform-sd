@@ -1,9 +1,10 @@
 import { Button } from '@nl-design-system-candidate/button-react';
 import '@nl-design-system-candidate/button-css/button.css';
-import { Veld } from '@uitvoeringsplatform/design-system/veld';
 import { Heading } from '@nl-design-system-candidate/heading-react/css';
 import { Link } from '@nl-design-system-candidate/link-react/css';
 import { Paragraph } from '@nl-design-system-candidate/paragraph-react/css';
+import { Mededeling } from '@uitvoeringsplatform/design-system/mededeling';
+import { Veld } from '@uitvoeringsplatform/design-system/veld';
 import { useEffect, useRef, useState } from 'react';
 import { BevestigingScherm } from './BevestigingScherm';
 import { type EigenGegevens, haalEigenGegevens, type Ingediend, meld } from './bff';
@@ -99,13 +100,15 @@ export function MeldenScherm() {
         <>
           {gegevens.soort === 'laden' && <Paragraph>Bezig met laden…</Paragraph>}
           {gegevens.soort === 'fout' && (
-            <Paragraph role="alert">Uw gegevens konden niet worden opgehaald. Probeer het later opnieuw.</Paragraph>
+            <Mededeling soort="fout" rol="alert">
+              Uw gegevens konden niet worden opgehaald. Probeer het later opnieuw.
+            </Mededeling>
           )}
           {gegevens.soort === 'onbekend' && (
-            <Paragraph role="alert">
+            <Mededeling soort="fout" rol="alert">
               Uw gegevens zijn niet gevonden in de Basisregistratie Personen. U kunt nu geen melding doen via het
               portaal.
-            </Paragraph>
+            </Mededeling>
           )}
           {gegevens.soort === 'gevonden' && (
             <>
@@ -177,7 +180,9 @@ export function MeldenScherm() {
             )}
           </Veld>
           {verzendfout && (
-            <Paragraph role="alert">Uw melding kon niet worden verstuurd. Probeer het opnieuw.</Paragraph>
+            <Mededeling soort="fout" rol="alert">
+              Uw melding kon niet worden verstuurd. Probeer het opnieuw.
+            </Mededeling>
           )}
           <Button purpose="primary" disabled={bezig} onClick={() => void versturen()}>
             Melding versturen

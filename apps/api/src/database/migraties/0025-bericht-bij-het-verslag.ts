@@ -47,10 +47,12 @@ const grants = sql`
 export async function up(db: Kysely<any>): Promise<void> {
   await sql`alter table bericht add column if not exists verslag text`.execute(db);
   await sql`alter table bericht add column if not exists versie integer`.execute(db);
-  await VUL.execute(db);
 
   await sql`alter table bericht drop constraint if exists bericht_soort_geldig`.execute(db);
   await db.schema.alterTable('bericht').addCheckConstraint('bericht_soort_geldig', SOORTEN).execute();
+  // Pas na de nieuwe check op de soort: na down staat er een check zonder `verslag` (not valid), en een bijgewerkte rij
+  // valt daar wel onder.
+  await VUL.execute(db);
 
   await sql`alter table bericht drop constraint if exists bericht_verslag_bij_soort`.execute(db);
   await db.schema.alterTable('bericht').addCheckConstraint('bericht_verslag_bij_soort', VERSLAG_BIJ_SOORT).execute();

@@ -268,7 +268,7 @@ describe('het bericht bij het verslag (R-014, R-021; V-KG5)', () => {
     expect(antwoord.status).toBe(200);
     const bericht = (await antwoord.json()) as { inhoud: Record<string, unknown>; nieuwereVersie: boolean };
     expect(bericht.inhoud).toMatchObject({ versie: 1 });
-    expect(Object.keys(bericht.inhoud).sort()).toEqual(['verslag', 'versie', 'verstrektOp']);
+    expect(Object.keys(bericht.inhoud).sort()).toEqual(['versie', 'verslag', 'verstrektOp']);
     expect(bericht.nieuwereVersie).toBe(false);
     // Een eigen, willekeurig ID: niet afgeleid van de melding (KG11).
     expect(berichten[0]?.id).not.toContain(melding.kees);

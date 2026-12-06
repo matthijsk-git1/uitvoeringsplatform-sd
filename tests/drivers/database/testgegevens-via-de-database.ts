@@ -118,7 +118,18 @@ interface Schema {
     tekst: string;
     ingediend_op: string;
   };
-  taak: { id: string; soort: string; melding: string; correctieverzoek: string | null };
+  correctieafhandeling: {
+    correctieverzoek: string;
+    verslag: string;
+    uitkomst: string;
+    nieuwe_versie: number | null;
+    uitleg: string | null;
+    afgehandeld_door: string;
+    tijdstip: string;
+  };
+  /** `aangemaakt` heeft een standaardwaarde (now()); een testgegeven zet een vast tijdstip. */
+  taak: { id: string; soort: string; melding: string; correctieverzoek: string | null; aangemaakt?: string };
+  taakafhandeling: { taak: string; afgehandeld_door: string; tijdstip: string };
 }
 
 // Een stap die geen team noemt, legt de melding bij het standaardteam uit migratie 0004
@@ -251,20 +262,31 @@ export async function deelDocumentAlsTestgegeven(gemeente: string, melding: stri
     .execute();
 }
 
+/** Wat `zetGedeeldVerslagKlaar` erbij zet: alleen het verslag, een open correctieverzoek, of een verwerkt verzoek. */
+type Correctie = { tekst: string; verwerkt: boolean } | undefined;
+
+/** De inhoud van onderwerp a in versie 2, na een verwerkt correctieverzoek; de rest blijft gelijk. */
+const ONDERWERP_A_IN_VERSIE_2 = 'Synthetisch: de inwoner woont samen; de partner doet nu de boodschappen.';
+
 /**
- * Een gedeeld verslag met een open correctieverzoek bij een melding uit `wijsMeldingToe`, als synthetisch testgegeven
- * voor de toegankelijkheidscheck van de werkplek (W4 en de zaak, V4; R-017). Zo'n melding heeft geen cliënt; die komt
- * erbij als persoon zonder BSN en zonder naam. Dan versie 1 en het concept met dezelfde zeven onderwerpen, het verzoek
- * en de taak, zoals de API ze bij correctie vragen schrijft. Geen instemming met het portaal: de check verwerkt niets
- * (het verslag verandert niet, 422) en neemt het verzoek niet over. Als beheerrol in één transactie, met vaste
- * tijdstippen (testen.md: geen systeemklok) en zonder auditregel, net als de andere testgegevens. Geeft het ID van het
- * verzoek.
+ * Een gedeeld verslag bij een melding uit `wijsMeldingToe`, als synthetisch testgegeven voor de toegankelijkheidscheck
+ * van de werkplek (W4 en de zaak, V4; R-014, R-017). Zo'n melding heeft geen cliënt; die komt erbij als persoon zonder
+ * BSN en zonder naam. Dan versie 1 en het concept met dezelfde zeven onderwerpen, zoals de API ze bij delen schrijft.
+ * Met een correctie ook het verzoek en de taak, zoals de API ze bij correctie vragen schrijft; is het verzoek verwerkt,
+ * dan ook versie 2 met een ander onderwerp a, de afhandeling en de afgehandelde taak, en het concept gelijk aan versie 2,
+ * zoals de API ze bij verwerken schrijft. Geen instemming met het portaal: de check deelt en verwerkt zelf niets (het
+ * verslag verandert niet, 422). Als beheerrol in één transactie, met vaste tijdstippen (testen.md: geen systeemklok)
+ * en zonder auditregel, net als de andere testgegevens. Geeft het ID van het verzoek, als er een is.
  */
-export async function vraagCorrectieAlsTestgegeven(gemeente: string, melding: string, tekst: string): Promise<string> {
+async function zetGedeeldVerslagKlaar(
+  gemeente: string,
+  melding: string,
+  correctie: Correctie,
+): Promise<string | undefined> {
   const herkomst = randomUUID();
   const persoon = randomUUID();
   const verslag = `V-${melding}`;
-  const correctieverzoek = `CV-${melding}`;
+  const correctieverzoek = correctie && `CV-${melding}`;
   const onderwerpen = ['a', 'b', 'c', 'd', 'e', 'f', 'g'].map((letter) => ({
     verslag,
     letter,
@@ -272,6 +294,8 @@ export async function vraagCorrectieAlsTestgegeven(gemeente: string, melding: st
     niet_van_toepassing_reden: null,
     herkomst: 'gesprek',
   }));
+  const naVerwerken = onderwerpen.map((o) => (o.letter === 'a' ? { ...o, inhoud: ONDERWERP_A_IN_VERSIE_2 } : o));
+  const verwerkt = correctie?.verwerkt === true;
   await alsBeheerder(gemeentecode(gemeente))
     .transaction()
     .execute(async (trx) => {
@@ -301,19 +325,137 @@ export async function vraagCorrectieAlsTestgegeven(gemeente: string, melding: st
         .execute();
       await trx
         .insertInto('verslagconcept')
-        .values({ verslag, bijgewerkt: '2026-11-12T10:15:00.000Z', bijgewerkt_door: 'testgegevens' })
+        .values({
+          verslag,
+          bijgewerkt: verwerkt ? '2026-11-14T09:30:00.000Z' : '2026-11-12T10:15:00.000Z',
+          bijgewerkt_door: 'testgegevens',
+        })
         .execute();
-      await trx.insertInto('conceptonderwerp').values(onderwerpen).execute();
+      await trx
+        .insertInto('conceptonderwerp')
+        .values(verwerkt ? naVerwerken : onderwerpen)
+        .execute();
+      if (!correctie || !correctieverzoek) return;
       await trx
         .insertInto('correctieverzoek')
-        .values({ id: correctieverzoek, verslag, versie: 1, persoon, tekst, ingediend_op: '2026-11-13T08:40:00.000Z' })
+        .values({
+          id: correctieverzoek,
+          verslag,
+          versie: 1,
+          persoon,
+          tekst: correctie.tekst,
+          ingediend_op: '2026-11-13T08:40:00.000Z',
+        })
+        .execute();
+      const taak = randomUUID();
+      await trx.insertInto('taak').values({ id: taak, soort: 'correctieverzoek', melding, correctieverzoek }).execute();
+      if (!verwerkt) return;
+      await trx
+        .insertInto('verslagversie')
+        .values({
+          verslag,
+          versie: 2,
+          verstrekt_op: '2026-11-14T09:30:00.000Z',
+          verstrekt_aan: persoon,
+          verstrekt_door: 'testgegevens',
+        })
         .execute();
       await trx
-        .insertInto('taak')
-        .values({ id: randomUUID(), soort: 'correctieverzoek', melding, correctieverzoek })
+        .insertInto('versieonderwerp')
+        .values(naVerwerken.map((o) => ({ ...o, versie: 2 })))
+        .execute();
+      await trx
+        .insertInto('correctieafhandeling')
+        .values({
+          correctieverzoek,
+          verslag,
+          uitkomst: 'verwerkt',
+          nieuwe_versie: 2,
+          uitleg: null,
+          afgehandeld_door: 'testgegevens',
+          tijdstip: '2026-11-14T09:30:00.000Z',
+        })
+        .execute();
+      await trx
+        .insertInto('taakafhandeling')
+        .values({ taak, afgehandeld_door: 'testgegevens', tijdstip: '2026-11-14T09:30:00.000Z' })
         .execute();
     });
   return correctieverzoek;
+}
+
+/** Een gedeeld verslag, versie 1, zonder correctieverzoek (zie `zetGedeeldVerslagKlaar`). */
+export async function deelVerslagAlsTestgegeven(gemeente: string, melding: string): Promise<void> {
+  await zetGedeeldVerslagKlaar(gemeente, melding, undefined);
+}
+
+/** Een gedeeld verslag met een open correctieverzoek (zie `zetGedeeldVerslagKlaar`). Geeft het ID van het verzoek. */
+export async function vraagCorrectieAlsTestgegeven(gemeente: string, melding: string, tekst: string): Promise<string> {
+  const id = await zetGedeeldVerslagKlaar(gemeente, melding, { tekst, verwerkt: false });
+  if (id === undefined) throw new Error('Geen correctieverzoek klaargezet');
+  return id;
+}
+
+/**
+ * Een gedeeld verslag met een correctieverzoek dat is verwerkt in versie 2, met een ander onderwerp a (zie
+ * `zetGedeeldVerslagKlaar`): het blok met de verschillen (#273) heeft dan iets te vergelijken.
+ */
+export async function verwerkCorrectieAlsTestgegeven(gemeente: string, melding: string, tekst: string): Promise<void> {
+  await zetGedeeldVerslagKlaar(gemeente, melding, { tekst, verwerkt: true });
+}
+
+/**
+ * Een taak `overdracht` bij een melding uit `wijsMeldingToe`, als synthetisch testgegeven voor de
+ * toegankelijkheidscheck van de werkplek (Mijn taken, W7): zoals de API haar bij herverdelen schrijft (R-010), open,
+ * van wie de melding nu heeft (ADR-0029). Een vast tijdstip (testen.md: geen systeemklok), zonder auditregel, net als
+ * de andere testgegevens. De check handelt haar zelf af, zodat ze niet openblijft (LES-0011).
+ */
+export async function legOverdrachtVastAlsTestgegeven(gemeente: string, melding: string): Promise<void> {
+  await alsBeheerder(gemeentecode(gemeente))
+    .insertInto('taak')
+    .values({
+      id: randomUUID(),
+      soort: 'overdracht',
+      melding,
+      correctieverzoek: null,
+      aangemaakt: '2026-11-13T14:05:00.000Z',
+    })
+    .execute();
+}
+
+/**
+ * Een inwoner die de gemeente kent, als synthetisch testgegeven voor de toegankelijkheidscheck van de werkplek (het
+ * contactmoment, R-019): een persoon met dit BSN, zoals de API hem schrijft als hij meldt. Alleen het BSN van een
+ * testinwoner uit de gesimuleerde BRP (ADR-0025): registreren als melding koppelt de cliënt via die BRP (R-006). Kent de
+ * gemeente hem al, bijvoorbeeld uit een eerdere run of een specificatie, dan blijft het zo (LES-0011). Als beheerrol,
+ * zonder auditregel, net als de andere testgegevens.
+ */
+export async function kenInwonerAlsTestgegeven(gemeente: string, bsn: string): Promise<void> {
+  const herkomst = randomUUID();
+  await alsBeheerder(gemeentecode(gemeente))
+    .transaction()
+    .execute(async (trx) => {
+      const bekend = await trx.selectFrom('persoon').select('id').where('bsn', '=', bsn).executeTakeFirst();
+      if (bekend) return;
+      await trx.insertInto('herkomst').values({ id: herkomst, soort: 'brp' }).execute();
+      await trx
+        .insertInto('persoon')
+        .values({ id: randomUUID(), bsn, bsn_herkomst: herkomst, gegevens_herkomst: herkomst })
+        .execute();
+    });
+}
+
+/**
+ * De meldingen die aan deze medewerker zijn toegewezen, in elke status. Voor een check die een lege werkvoorraad wil
+ * tonen: die toetst eerst dat er niets is, in plaats van erop te rekenen (LES-0011).
+ */
+export async function meldingenToegewezenAan(medewerker: string): Promise<readonly string[]> {
+  const rijen = await alsBeheerder(gemeenteVan(medewerker))
+    .selectFrom('melding')
+    .select('id')
+    .where('toegewezen_aan', '=', await medewerkerId(medewerker))
+    .execute();
+  return rijen.map((r) => r.id);
 }
 
 /**

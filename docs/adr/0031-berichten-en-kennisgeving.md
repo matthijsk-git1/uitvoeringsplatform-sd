@@ -257,10 +257,11 @@ is, en waar het afwijkt.
 
 ## Aanvulling (2026-12-05): de kennisgeving vanaf 2027-01-01 (Awb art. 2:10 lid 2)
 
-- Status: optie a besloten (Matthijs, 2026-12-05, besluit 15 in `docs/ontwerp/plan-vervolg-in-sporen.md`), onder
-  voorbehoud van een juridische toets; wie toetst, is open. Het landen op het bericht na het inloggen: V1 besloten
-  (Matthijs, 2026-12-05) en gebouwd (zie onder; ADR-0018 en ADR-0026, aanvulling 2026-12-05). Optie b: uitgewerkt als
-  voorstel, niet gebouwd.
+- Status: optie a besloten (Matthijs, 2026-12-05, besluit 15 in `docs/ontwerp/plan-vervolg-in-sporen.md`) en gebouwd.
+  Het landen op het bericht na het inloggen: V1 besloten (Matthijs, 2026-12-05) en gebouwd (zie onder; ADR-0018 en
+  ADR-0026, aanvulling 2026-12-05). Optie b: besloten (Matthijs, 2026-12-05: erbij bouwen, zonder op de juridische
+  toets te wachten; de link blijft) en gebouwd, met migratie 0024 (spoor 8, stap A). De teksten stelt Matthijs vast in
+  de pull request. De vragen 2, 3 en 4 voor de juridische toets blijven open; wie toetst, is open.
 
 ### Aanleiding
 
@@ -321,10 +322,12 @@ zoals hieronder, met de vorm in ADR-0018 en ADR-0026 (aanvulling 2026-12-05).
 - Zonder V1 of V2 ontsluit de link het bericht alleen voor wie al is ingelogd. [A] Dat is voor de toets van lid 2
   zwakker; daarom moest een van beide vóór 2027-01-01 op `main` staan. Gekozen: V1.
 
-### Optie b, als de toets dat vraagt (voorstel, niet gebouwd)
+### Optie b (besloten en gebouwd)
 
 De mail noemt per soort bericht wat het is, wat het betekent en, als er een termijn is, de datum. De link naar het
-bericht blijft.
+bericht blijft. [F] Matthijs besloot op 2026-12-05 dit erbij te bouwen, zonder op de juridische toets te wachten: met
+de link én de tekst voldoet de mail in beide lezingen van "ontsluiten". Gebouwd zoals hieronder voorgesteld; wat bij
+de bouw bijkwam, staat onder "Bij de bouw".
 
 | Soort | Wat het is | Wat het betekent | Termijn |
 | --- | --- | --- | --- |
@@ -340,12 +343,50 @@ bericht blijft.
 - **Rechten**: de rol `kennisgever_<gemeente>` moet dan de soort en de twee datums lezen, niet de rest van de inhoud.
   Voorstel: een migratie met twee kolommen `onderzoek_tot` en `plan_tot` op `bericht`, gevuld bij het ontstaan en voor
   bestaande berichten uit `inhoud`, en `GRANT SELECT (id, persoon, toegankelijk_op, soort, onderzoek_tot, plan_tot)`.
-  [Q] Het nummer van de migratie: spoor 8 heeft er geen in het plan (spoor 9 heeft 0024 en 0025, spoor 10 0026).
+  [F] Opgelost: migratie `0024` (wat het eerst op `main` komt, krijgt het eerstvolgende nummer; spoor 9 krijgt `0025`
+  en `0026`, spoor 10 `0027`, zie het plan).
 - **Dreigingsmodel**: KG1 en KG6 veranderen. In de mailbox staat dan dat de inwoner een melding voor ondersteuning
   deed, met twee datums. Dat zegt iets over iemands hulpvraag aan de gemeente, ook voor wie de mail onderschept of
   bij een tikfout in het adres. Daarom wordt KG6 (het adres laten bevestigen) dan dringender. [P]
 - Werk: één PR met de migratie, de opslag van de kennisgever, het domein met de tabel, de tests (unit, integratie
   tegen Mailpit), R-021, de concept-case en het dreigingsmodel. [A] Twee dagen.
+
+#### Bij de bouw (2026-12-05)
+
+- **Vorm van de mail vanaf 2027-01-01** [P]: na "Er staat een bericht voor u klaar in Mijn Wmo van gemeente X." drie
+  regels `Wat het is:`, `Wat het betekent:` en `Termijn:` (alleen als er een termijn is), dan de link. Het onderwerp
+  blijft gelijk ("Er staat een bericht voor u klaar bij gemeente X"): daar staat niets over het bericht in, ook niet
+  in een voorbeeld van de mailbox. De zinnen uit de tabel krijgen een punt aan het eind.
+- **Peildatum** [P]: de dag van de kennisgeving in Nederlandse tijd (zoals de meldingsdatum, R-001), niet de dag van
+  het bericht. Een kennisgeving op of na 2027-01-01 bij een bericht uit 2026 krijgt dus de tekst ([A] bij vraag 4;
+  concept V-KG2).
+- **Domein**: `KENNISGEVINGSTEKST` in `domain/kennisgeving.ts` is per soort een functie; het type eist een rij voor elke
+  soort uit `BERICHTSOORTEN`, en `kennisgeving.test.ts` toetst dat. `BerichtVoorDeMail` is de soort met, alleen bij
+  een ontvangstbevestiging, de twee datums.
+- **Migratie 0024** [F]: de kolommen `onderzoek_tot` en `plan_tot` (`date`), gevuld uit `inhoud` (`onderzoek.einddatum`
+  en `persoonlijkPlan.totEnMet`); een check `bericht_datums_bij_soort`: een ontvangstbevestiging heeft beide datums,
+  een andere soort geen. Heeft een bestaande ontvangstbevestiging geen datums in de inhoud, dan weigert de migratie,
+  zonder ID's, zoals 0022 en 0023. Herhaalbaar (`if not exists`, de check eerst weg), zodat ze ook slaagt op een
+  database die net uit een back-up is teruggezet, van vóór of na 0024 (LES-0014). Het bericht `voorkeur opnieuw
+  instellen` dat het herstel daarna maakt (KG9), heeft geen datums en past in de check; het herstel hoefde niet te
+  veranderen. `test-herstel-schema.sh` neemt de back-up op de één-na-laatste migratie en laat de kennisgever na het
+  herstel een ronde draaien: zo toetst het 0024 en de nieuwe kolomrechten bij een herstel.
+- **Opslag**: een nieuwe ontvangstbevestiging krijgt de datums bij het ontstaan, uit de momentopname
+  (`zaak-opslag.ts`); `NieuwBericht` is daarvoor alleen nog een ontvangstbevestiging met haar inhoud. De kennisgever
+  leest soort en datums (`kennisgeving-opslag.ts`) en weigert een rij waarin ze niet kloppen.
+- **Bevinding bij `voorkeur opnieuw instellen`** [A]: een mail bij dit bericht gaat alleen als de inwoner de voorkeur
+  al opnieuw instelde voordat de kennisgever het bericht zag (anders `niet verstuurd`, reden `opnieuw instellen`). De
+  tekst "moet opnieuw worden ingesteld" komt dan aan bij iemand die dat net deed. Voorgelegd in de pull request, bij
+  de teksten; niets anders gebouwd.
+
+#### Toetsen van optie b
+
+- Unit: de mail vóór en vanaf 2027-01-01, per soort, zonder naam, kenmerk of hulpvraag, en een rij per soort
+  (`kennisgeving.test.ts`); de kennisgever met de datums uit de momentopname (V-KG1) en de peildatum rond middernacht
+  (V-KG2) (`kennisgever.test.ts`).
+- Integratie: de mail in Mailpit bij een kennisgeving in 2027, gelezen als `kennisgever_<gemeente>`, met de datums van
+  het bericht; de rol leest soort en datums, niet de inhoud of de melding (`kennisgeving.integratie.test.ts`); de
+  migratie vult, weigert en is herhaalbaar (`migratie-0024.integratie.test.ts`).
 
 ### Vragen voor de juridische toets
 
@@ -357,7 +398,7 @@ bericht blijft.
 3. Is het einde van de plangelegenheid (art. 2.3.2 lid 2 Wmo, R-008) een "termijn voor het verrichten van een
    handeling door de geadresseerde", als het product een later plan nooit weigert (R-VB3)?
 4. Welk recht geldt voor een kennisgeving die op of na 2027-01-01 gaat over een bericht dat in 2026 toegankelijk werd?
-   [A] Het recht op het moment van de kennisgeving; met optie a maakt het voor de mail niet uit.
+   [A] Het recht op het moment van de kennisgeving; met optie a maakt het voor de mail niet uit. Met optie b wel: het product kiest de vorm op de dag van de kennisgeving (concept V-KG2).
 
 ### Toetsen
 
@@ -377,8 +418,12 @@ bericht blijft.
 - Negatief: het ID van een bericht staat in de mailbox (KG11), en de BFF van het portaal neemt bij het inloggen een
   parameter aan (KG12). [F]
 - Raakt R-021, ADR-0018 en ADR-0026 (aanvulling 2026-12-05) en het dreigingsmodel `kennisgeving.md` (KG1, KG11, KG12).
-  Geen migratie, geen nieuwe dependency.
-- Omkeerbaarheid: hoog. Terug naar de link naar de lijst is één regel; de nieuwe ID's werken met beide links. [F]
+  Optie a: geen migratie. Optie b: migratie 0024, en KG1, KG2 en KG6 veranderen. Geen nieuwe dependency.
+- Negatief, optie b: vanaf 2027-01-01 staat in de mailbox dat de inwoner een melding voor ondersteuning deed, met twee
+  datums; ook bij een tikfout in het adres (KG6, niet gebouwd). [F]
+- Omkeerbaarheid: hoog. Terug naar de link naar de lijst is één regel; de nieuwe ID's werken met beide links. Optie b
+  terug: de mail zonder de drie regels is de vorm van vóór 2027; de kolommen kunnen blijven of weg (down van 0024),
+  de datums staan ook in `inhoud`. [F]
 
 ## Aanvulling (2026-12-05): een probe voor de kennisgever
 

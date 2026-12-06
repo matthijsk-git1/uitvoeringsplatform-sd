@@ -24,6 +24,7 @@ import {
   InvoerMetReden,
   MeldingHerverdelen,
   OngeldigeInvoer,
+  ToewijzingVeranderd,
 } from '../../application/melding-herverdelen.js';
 import { MeldingInzien, MeldingNietGevonden } from '../../application/melding-inzien.js';
 import { MeldingOppakken, type Opgepakt, OppakkenNietMogelijk } from '../../application/melding-oppakken.js';
@@ -48,7 +49,11 @@ const meldingIdSchema = z.string().regex(/^[A-Za-z0-9-]{1,64}$/);
 // Alleen de vorm; of de reden klopt, toetst de use case, zodat een invoerfout 422 met een auditregel
 // geeft en geen 400 zonder (besluiten-briefing-c.md punt 9).
 const veld = (max: number) => z.string().max(max).optional();
-const herverdeelSchema = z.object({ naar: veld(64), reden: veld(64), toelichting: veld(2000) }).strict();
+// Besluit 11 (ADR-0027, aanvulling 2026-12-06): `van` is bij wie de melding lag toen de teamleider de lijst zag, of
+// null. Verplicht, zoals `bijgewerkt` bij het verslag (B5); of het klopt, toetst de use case (409 met een auditregel).
+const herverdeelSchema = z
+  .object({ van: z.string().max(64).nullable(), naar: veld(64), reden: veld(64), toelichting: veld(2000) })
+  .strict();
 const overdrachtSchema = z.object({ van: veld(64), naar: veld(64), reden: veld(64), toelichting: veld(2000) }).strict();
 
 function leesBody<T>(schema: z.ZodType<T>, waarde: unknown): T {
@@ -69,7 +74,8 @@ export function statusVoorWeigering(fout: unknown): 404 | 409 | 422 | undefined 
     fout instanceof AlVerstrekt ||
     fout instanceof AlAfgehandeld ||
     fout instanceof AlVrijgegeven ||
-    fout instanceof AlGeregistreerd
+    fout instanceof AlGeregistreerd ||
+    fout instanceof ToewijzingVeranderd
   ) {
     return 409;
   }
@@ -80,6 +86,13 @@ export function statusVoorWeigering(fout: unknown): 404 | 409 | 422 | undefined 
 export function alsHttpFout(fout: unknown): unknown {
   const status = statusVoorWeigering(fout);
   if (status === 404) return new NotFoundException();
+  // Herverdelen op een verouderde lijst: de reden als veld naast de zin (besluit 11; ADR-0027, aanvulling 2026-12-06).
+  if (fout instanceof ToewijzingVeranderd) {
+    return new ConflictException({
+      ...(new ConflictException(fout.message).getResponse() as object),
+      reden: fout.reden,
+    });
+  }
   if (status === 409) return new ConflictException((fout as Error).message);
   if (status === 422) {
     const message = (fout as Error).message;
@@ -207,7 +220,8 @@ export class WerkvoorraadController {
 
   /**
    * Herverdelen door de teamleider van het team (R-010): 404 als je dat niet bent, de melding niet
-   * bestaat of de nieuwe consulent niet in het team zit; 422 bij een invoerfout. Elke weigering schrijft
+   * bestaat of de nieuwe consulent niet in het team zit; 409 met de reden `toewijzing veranderd` als de melding niet
+   * meer bij `van` ligt (besluit 11); 422 bij een invoerfout. Zonder `van` 400. Elke weigering, behalve de 400, schrijft
    * een auditregel (ADR-0020).
    */
   @Post('meldingen/:id/herverdelen')

@@ -114,6 +114,37 @@ Toegang tot één melding blijft alleen via de toewijzing lopen (T3, ADR-0015, A
   `apps/api/src/wmo-melding/application/werk-overdragen.ts`; de integratietest
   `herverdelen.integratie.test.ts` toetst dat de `403` geen auditregel schrijft. [F]
 
+## Aanvulling (2026-12-06): herverdelen als de melding intussen bij een ander ligt
+
+- Status: besloten (Matthijs, 2026-12-05, besluit 11 in `docs/ontwerp/plan-vervolg-in-sporen.md`; het verplichte veld
+  op 2026-12-06). Gebouwd in spoor 8, stap D.
+- **Aanleiding** [F]: herverdelen las de toewijzing pas onder de lock op het team en herverdeelde van wie de melding
+  dan had. Wie op een verouderde lijst werkte, in een tweede tabblad of na een collega, overschreef zonder het te
+  weten een toewijzing van een ander (dreigingsmodel `verdelen.md`, T6; actie W7).
+- **Besluit**: `POST /meldingen/:id/herverdelen` heeft in de body het veld `van`: het interne ID van de consulent bij
+  wie de melding lag toen de teamleider de lijst zag, of null als ze aan niemand was toegewezen. Het veld is verplicht;
+  zonder is het `400`, zoals `bijgewerkt` bij het verslag (ADR-0028, aanvulling 2026-12-04, B5). Ligt de melding na
+  de lock op het team bij een ander (spaties tellen niet mee), dan `409` met `message` "De melding is intussen aan een
+  ander toegewezen" en het veld `reden` met de waarde `toewijzing veranderd`; er verandert niets, en er is één
+  auditregel `herverdelen geweigerd`. [P]
+- **Volgorde** [P]: eerst geen teamleider van het team of een onbekende melding (`404`, zonder iets over de
+  toewijzing te zeggen), dan deze toets, dan de invoer (`422`: reden, toelichting, consulent, dezelfde consulent).
+  Een verzoek op een verouderde lijst krijgt zo altijd de `409`, ook als het naar de consulent gaat die de melding
+  intussen heeft.
+- **Werkplek**: het formulier stuurt `van` uit de regel van de teamwerkvoorraad waarop het openging. Bij de `409` gaat
+  het formulier dicht, haalt het scherm de lijst opnieuw op en zegt het dat de melding intussen bij een andere
+  consulent ligt.
+- **Specificaties**: de API-driver (`tests/drivers/api/werk-via-de-api.ts`) haalt vóór het herverdelen de
+  teamwerkvoorraad op en stuurt de toewijzing van dat moment mee, zoals het scherm doet. Staat de melding niet in
+  die lijst (de teamleider is er geen teamleider van), dan null; de API geeft dan de `404` van vóór deze toets. Een
+  wijziging in een bestand van spoor 5, met akkoord van Matthijs (2026-12-06).
+- **Overdragen** verandert niet: het verzoek noemt daar al `van`, en per melding faalt de overdracht als de toewijzing
+  intussen veranderde (T2).
+- **Toetsen**: `herverdelen.test.ts` (de 409 met en zonder consulent, de volgorde, geen wijziging), de controller
+  (400 zonder `van`, 409 met de reden), `herverdelen.integratie.test.ts` (tegen de database, met de auditregel), en
+  in de werkplek `TeamwerkvoorraadHerverdelen.test.tsx`. Concept V-HV1.
+- **Omkeerbaarheid**: hoog. Het veld optioneel maken of de toets weghalen raakt één functie; er is geen migratie. [F]
+
 ## Gevolgen
 
 - Positief: elke toewijzing is uit te leggen (welke regel, welke versie, of welke reden en wie); de

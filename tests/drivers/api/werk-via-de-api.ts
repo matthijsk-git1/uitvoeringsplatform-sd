@@ -192,7 +192,10 @@ export class WerkMetHetPlatformViaDeApi extends WerkMetHetPlatform {
     reden: string | null,
     toelichting: string | null,
   ): Promise<UitkomstHerverdelen> {
-    const antwoord = await this.#vraag(`/meldingen/${encodeURIComponent(apiId(melding))}/herverdelen`, 'POST', {
+    const id = apiId(melding);
+    const antwoord = await this.#vraag(`/meldingen/${encodeURIComponent(id)}/herverdelen`, 'POST', {
+      // Besluit 11 (ADR-0027, aanvulling 2026-12-06): bij wie de melding lag in de lijst, zoals het scherm dat stuurt.
+      van: await this.#toegewezenInDeTeamwerkvoorraad(id),
       naar: await gebruikerId(gemeenteVan(naar), gebruikersnaam(naar)),
       ...(reden === null ? {} : { reden }),
       ...(toelichting === null ? {} : { toelichting }),
@@ -201,6 +204,18 @@ export class WerkMetHetPlatformViaDeApi extends WerkMetHetPlatform {
     // 404: geen teamleider van het team, of de nieuwe consulent zit er niet in; 422: een invoerfout (R-010).
     if (antwoord.status === 404 || antwoord.status === 422) return 'geweigerd';
     throw new Error(`POST /meldingen/:id/herverdelen: onverwacht ${antwoord.status}`);
+  }
+
+  /**
+   * Bij wie de melding nu ligt volgens de teamwerkvoorraad van de actor, zoals de werkplek die toont (besluit 11).
+   * Staat ze er niet in, of mag de actor de teamwerkvoorraad niet zien (403), dan null: de API weigert dan al met 404
+   * vóór de toets op `van`.
+   */
+  async #toegewezenInDeTeamwerkvoorraad(id: string): Promise<string | null> {
+    const antwoord = await this.#vraag('/teamwerkvoorraad');
+    if (antwoord.status !== 200) return null;
+    const { meldingen } = (await antwoord.json()) as { meldingen: { id: string; toegewezenAan: string | null }[] };
+    return meldingen.find((m) => m.id === id)?.toegewezenAan ?? null;
   }
 
   // Documenten bij een melding (R-018, ADR-0030). Deze meldingen deed een inwoner in het portaal; ze heten bij hun ID van

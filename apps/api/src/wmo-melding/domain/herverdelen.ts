@@ -58,6 +58,15 @@ export function naarHuidigeConsulent(huidig: string | null, naar: string): boole
 }
 
 /**
+ * R-010 [P], besluit 11 (Matthijs, 2026-12-05): ligt de melding nog bij wie de teamleider zag (`gezien`, null als ze
+ * aan niemand was toegewezen)? Spaties tellen niet mee. Zo niet, dan weigert de use case met 409 `toewijzing veranderd`
+ * (ADR-0027, aanvulling 2026-12-06; dreigingsmodel verdelen T6).
+ */
+export function zelfdeToewijzing(gezien: string | null, huidig: string | null): boolean {
+  return (gezien?.trim() ?? null) === (huidig?.trim() ?? null);
+}
+
+/**
  * R-010 [P]: overdragen met `van` gelijk aan `naar` is een invoerfout (besluit 2026-11-13). Spaties tellen niet mee.
  * De use case geeft dan de `Consulentfout` `nieuwe consulent is dezelfde als de vorige`.
  */

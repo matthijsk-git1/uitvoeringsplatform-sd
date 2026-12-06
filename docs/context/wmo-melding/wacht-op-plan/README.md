@@ -122,9 +122,9 @@ staat het gedrag wel in de code; de test komt bij het overnemen.
   het plan kan indienen) gaat over de bouw, niet over het gedrag; geen case. Vrijgeven intrekken en
   het formele inzageverzoek: [Q]'s in R-018.
 
-## Concept-cases van spoor 8 (de kennisgeving per 2027, berichten en de termijnstatus)
+## Concept-cases van spoor 8 (de kennisgeving per 2027, berichten, de termijnstatus en herverdelen)
 
-Zelfde afspraken als hierboven; een eigen voorlopig nummer `V-KG<n>` of `V-TS<n>`, zodat het niet botst met de `V-n` van spoor 5.
+Zelfde afspraken als hierboven; een eigen voorlopig nummer `V-KG<n>`, `V-TS<n>` of `V-HV<n>`, zodat het niet botst met de `V-n` van spoor 5.
 
 | Concept | Onderwerp | Regel | Wacht op | Getoetst nu |
 | --- | --- | --- | --- | --- |
@@ -134,3 +134,4 @@ Zelfde afspraken als hierboven; een eigen voorlopig nummer `V-KG<n>` of `V-TS<n>
 | V-KG4 | Na registreren als melding geen bericht zonder instemming | R-019, R-021 | Beoordeling door Matthijs (besluit 10, #274) | Ja: `contactmoment.test.ts` |
 | V-TS1 | Na het verstrekken staat de melding als "onderzoek uitgevoerd" in de werkvoorraad | R-002, R-013 | Beoordeling door Matthijs (besluit 9) | Ja: `termijnstatus.test.ts`, `werkvoorraad.test.ts`, `teamwerkvoorraad.test.ts` en de integratietest van de werkvoorraad |
 | V-TS2 | Meldingen met een uitgevoerd onderzoek onderaan de werkvoorraad (voorstel voor de sortering) | R-003 | Keuze van Matthijs (besluit 9) | Ja: `werkvoorraad.test.ts` en `teamwerkvoorraad.test.ts` |
+| V-HV1 | Herverdelen terwijl de melding intussen bij een ander ligt | R-010 | Beoordeling door Matthijs (besluit 11) | Ja: `herverdelen.test.ts`, `herverdelen.integratie.test.ts` en `TeamwerkvoorraadHerverdelen.test.tsx` |

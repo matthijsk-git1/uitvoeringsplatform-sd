@@ -154,7 +154,8 @@ const aantalAuditVan = async (gemeente: GemeenteId, actor: string) =>
 
 describe('POST /meldingen/:id/herverdelen (R-010)', () => {
   const pad = () => `/meldingen/${id('R-4')}/herverdelen`;
-  const geldig = () => ({ naar: sub('daan'), reden: 'te hoge belasting' });
+  // Besluit 11: `van` is bij wie R-4 lag toen tara de lijst zag (fatima, tot de geslaagde herverdeling hieronder).
+  const geldig = () => ({ van: sub('fatima'), naar: sub('daan'), reden: 'te hoge belasting' });
 
   it('zonder token: 401', async () => {
     expect((await post(pad(), geldig())).status).toBe(401);
@@ -176,7 +177,7 @@ describe('POST /meldingen/:id/herverdelen (R-010)', () => {
   });
 
   it('zonder reden: 422 zonder gegevens van de melding, met een auditregel', async () => {
-    const antwoord = await post(pad(), { naar: sub('daan') }, 'tara');
+    const antwoord = await post(pad(), { van: sub('fatima'), naar: sub('daan') }, 'tara');
 
     expect(antwoord.status).toBe(422);
     const tekst = await antwoord.text();
@@ -191,6 +192,8 @@ describe('POST /meldingen/:id/herverdelen (R-010)', () => {
 
     expect((await post(pad(), { ...geldig(), team: 'x' }, 'tara')).status).toBe(400);
     expect((await post(pad(), { ...geldig(), reden: 'x'.repeat(65) }, 'tara')).status).toBe(400);
+    // Besluit 11: zonder `van` is het verzoek niet volledig (ADR-0027, aanvulling 2026-12-06).
+    expect((await post(pad(), { naar: sub('daan'), reden: 'te hoge belasting' }, 'tara')).status).toBe(400);
     expect((await post('/meldingen/R-4;drop/herverdelen', geldig(), 'tara')).status).toBe(400);
 
     expect(await toegewezen('R-4')).toBe(sub('fatima'));
@@ -234,7 +237,7 @@ describe('POST /meldingen/:id/herverdelen (R-010)', () => {
   });
 
   it('naar de huidige consulent: 422 met een auditregel, de melding ongewijzigd (T4, W5)', async () => {
-    // Na de vorige test ligt R-4 bij daan.
+    // Na de vorige test ligt R-4 bij daan; tara ziet dat ook.
     const voor = await databases
       .voor(vlietdorp)
       .selectFrom('toewijzing')
@@ -242,7 +245,7 @@ describe('POST /meldingen/:id/herverdelen (R-010)', () => {
       .where('melding', '=', id('R-4'))
       .execute();
 
-    const antwoord = await post(pad(), geldig(), 'tara');
+    const antwoord = await post(pad(), { ...geldig(), van: sub('daan') }, 'tara');
 
     expect(antwoord.status).toBe(422);
     const tekst = await antwoord.text();
@@ -266,6 +269,34 @@ describe('POST /meldingen/:id/herverdelen (R-010)', () => {
     expect((await auditVan(vlietdorp, sub('tara'))).map((r) => r.handeling)).toEqual([
       'herverdelen geweigerd',
       'herverdelen',
+      'herverdelen geweigerd',
+    ]);
+  });
+
+  it('besluit 11 (V-HV1): op een verouderde lijst (R-4 nog bij fatima gezien): 409 toewijzing veranderd, niets gewijzigd', async () => {
+    // R-4 ligt bij daan; tara stuurt wat ze eerder zag: fatima.
+    const antwoord = await post(pad(), { ...geldig(), naar: sub('daan') }, 'tara');
+
+    expect(antwoord.status).toBe(409);
+    const tekst = await antwoord.text();
+    expect(tekst).not.toContain(id('R-4'));
+    expect(tekst).not.toContain(sub('daan'));
+    expect(JSON.parse(tekst)).toMatchObject({
+      message: 'De melding is intussen aan een ander toegewezen',
+      reden: 'toewijzing veranderd',
+    });
+    expect(await toegewezen('R-4')).toBe(sub('daan'));
+    const taken = await databases
+      .voor(vlietdorp)
+      .selectFrom('taak')
+      .select('soort')
+      .where('melding', '=', id('R-4'))
+      .execute();
+    expect(taken).toEqual([{ soort: 'overdracht' }]);
+    expect((await auditVan(vlietdorp, sub('tara'))).map((r) => r.handeling)).toEqual([
+      'herverdelen geweigerd',
+      'herverdelen',
+      'herverdelen geweigerd',
       'herverdelen geweigerd',
     ]);
   });

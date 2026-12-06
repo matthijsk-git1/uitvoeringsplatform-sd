@@ -200,7 +200,8 @@ describe('bevestigen', () => {
       (await screen.findByText('Melding M-2 is toegewezen aan Daan Synthetisch.')).closest('[role="status"]'),
     ).not.toBeNull();
     expect(vast.lichamen).toEqual([
-      { naar: 'C-20', reden: 'anders', toelichting: 'Synthetisch: andere verdeling van de wijk.' },
+      // `van`: bij wie M-2 lag in de lijst die het scherm toonde (besluit 11).
+      { van: 'C-15', naar: 'C-20', reden: 'anders', toelichting: 'Synthetisch: andere verdeling van de wijk.' },
     ]);
     const post = bff.verzoeken.filter((v) => v.methode === 'POST');
     expect(post).toHaveLength(1);
@@ -224,7 +225,7 @@ describe('bevestigen', () => {
     fireEvent.click(f.getByRole('button', { name: 'Bevestigen' }));
 
     expect(await screen.findByText('Melding M-3 is toegewezen aan Fatima Synthetisch.')).toBeDefined();
-    expect(lichaam).toEqual({ naar: 'C-15', reden: 'afwezig' });
+    expect(lichaam).toEqual({ van: null, naar: 'C-15', reden: 'afwezig' });
   });
 
   it('naar een consulent zonder naam: de bevestiging zegt dat, zonder ID', async () => {
@@ -248,7 +249,7 @@ describe('het scherm toetst de invoer niet zelf (beslispunt D): de API zegt wat 
     expect((await f.findByRole('alert')).textContent).toBe(
       'Herverdelen is niet gelukt. Kijk bij het veld wat er mist.',
     );
-    expect(vast.lichamen).toEqual([{ naar: 'C-20' }]);
+    expect(vast.lichamen).toEqual([{ van: 'C-15', naar: 'C-20' }]);
     const reden = f.getByRole('combobox', { name: 'Reden' });
     expect(reden.getAttribute('aria-invalid')).toBe('true');
     expect(document.getElementById(reden.getAttribute('aria-describedby') ?? '')?.textContent).toBe('Kies een reden.');
@@ -258,13 +259,13 @@ describe('het scherm toetst de invoer niet zelf (beslispunt D): de API zegt wat 
     expect(aantalKeerOpgehaald()).toBe(1);
   });
 
-  it('niets ingevuld: de aanroep gaat toch, met een leeg lichaam', async () => {
+  it('niets ingevuld: de aanroep gaat toch, alleen met van', async () => {
     const vast = legVast(ongeldig('reden ontbreekt'));
     const f = await openM2();
     fireEvent.click(f.getByRole('button', { name: 'Bevestigen' }));
 
     await f.findByRole('alert');
-    expect(vast.lichamen).toEqual([{}]);
+    expect(vast.lichamen).toEqual([{ van: 'C-15' }]);
   });
 
   it.each([
@@ -331,6 +332,30 @@ describe('andere antwoorden', () => {
     );
     expect(screen.queryByRole('form')).toBeNull();
     expect(aantalKeerOpgehaald()).toBe(2);
+  });
+
+  it('409 toewijzing veranderd (besluit 11, V-HV1): niet gedaan, het formulier dicht, de lijst opnieuw', async () => {
+    legVast(() => ({
+      status: 409,
+      lichaam: {
+        message: 'De melding is intussen aan een ander toegewezen',
+        error: 'Conflict',
+        statusCode: 409,
+        reden: 'toewijzing veranderd',
+      },
+    }));
+    const f = await openM2();
+    kies(f.getByRole('combobox', { name: 'Consulent' }), 'C-20');
+    kies(f.getByRole('combobox', { name: 'Reden' }), 'afwezig');
+    fireEvent.click(f.getByRole('button', { name: 'Bevestigen' }));
+
+    expect((await screen.findByRole('alert')).textContent).toBe(
+      'Herverdelen van melding M-2 is niet gedaan: de melding ligt intussen bij een andere consulent. ' +
+        'De lijst is opnieuw opgehaald; kijk daar bij wie ze nu ligt.',
+    );
+    expect(screen.queryByRole('form')).toBeNull();
+    expect(aantalKeerOpgehaald()).toBe(2);
+    await waitFor(async () => expect(document.activeElement).toBe(await knop('Herverdelen melding M-2')));
   });
 
   // Review PR #248, punt 1: het formulier gaat dicht, en daarmee de knop Bevestigen die de focus had (WCAG 2.4.3).

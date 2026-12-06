@@ -216,6 +216,7 @@ describe('lock_timeout tegen postgres (ADR-0033, aanvulling 2026-11-14)', () => 
     );
     const { fout, duur } = await terwijlVast(a, () =>
       new MeldingHerverdelen(new VerdeelOpslag(databases), () => NU).herverdeel(TL, melding, {
+        van: C1.id,
         naar: C2,
         reden: 'te hoge belasting',
       }),
@@ -236,6 +237,7 @@ describe('lock_timeout tegen postgres (ADR-0033, aanvulling 2026-11-14)', () => 
     const melding = await nieuweMelding();
 
     await new MeldingHerverdelen(new VerdeelOpslag(databases), () => NU).herverdeel(TL, melding, {
+      van: C1.id,
       naar: C2,
       reden: 'te hoge belasting',
     });

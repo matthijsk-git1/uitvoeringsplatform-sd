@@ -353,6 +353,12 @@ zaak volgen`). Wie nog geen persoon is, krijgt een lege lijst zonder auditregel.
     invoerfout: 422 met een auditregel `herverdelen geweigerd`, en er verandert niets. Een melding zonder
     toewijzing valt hier niet onder. Eigen productregel [P], besluit van de eigenaar (Matthijs,
     2026-11-13); T4 en W5 in `docs/dreigingsmodel/verdelen.md`.
+  - Het verzoek om te herverdelen noemt bij wie de melding lag toen de teamleider de lijst zag (`van`, of geen
+    consulent); het veld is verplicht (zonder: `400`). Ligt de melding na de lock op het team bij een ander, dan `409`
+    met de reden `toewijzing veranderd` en een auditregel `herverdelen geweigerd`, en er verandert niets. Eigen
+    productregel [P], besluit 11 (Matthijs, 2026-12-05) en het verplichte veld (Matthijs, 2026-12-06), zoals `bijgewerkt`
+    bij het verslag (B5); ADR-0027, aanvulling 2026-12-06; T6 en W7 in `docs/dreigingsmodel/verdelen.md`. Eerst de
+    toets op teamleider en melding (`404`), dan deze, dan de invoer (`422`). Concept V-HV1.
   - Een teamleider die in hetzelfde team ook consulent is, mag een melding naar zichzelf herverdelen,
     en het werk van een andere consulent aan zichzelf overdragen.
     Het blijft zichtbaar in de audit en in de geschiedenis, met een reden. Eigen productregel [P], geen
@@ -373,9 +379,9 @@ zaak volgen`). Wie nog geen persoon is, krijgt een lege lijst zonder auditregel.
     409, elk met een auditregel `taak afhandelen geweigerd` (ADR-0029, aanvulling 2026-12-05). [P] De namen van de
     handeling in het scherm en de audit liggen ter beoordeling voor. [Q] Wanneer de consulent haar afhandelt, zegt de
     regel niet: er is geen termijn.
-- Golden cases: GC-044 t/m GC-049
-- Code: `apps/api/src/wmo-melding/domain/herverdelen.ts` (`toetsReden`, `teOverdragen`, en de invoerfouten van
-  2026-11-13 in `naarHuidigeConsulent` en `overdrachtAanZelfde`); de use cases `melding-herverdelen.ts` en
+- Golden cases: GC-044 t/m GC-049; concept V-HV1 in `wacht-op-plan/`
+- Code: `apps/api/src/wmo-melding/domain/herverdelen.ts` (`toetsReden`, `teOverdragen`, de invoerfouten van
+  2026-11-13 in `naarHuidigeConsulent` en `overdrachtAanZelfde`, en `zelfdeToewijzing` van besluit 11); de use cases `melding-herverdelen.ts` en
   `werk-overdragen.ts`; de routes `POST /meldingen/:id/herverdelen` en `POST /teams/:team/overdragen`
   in `werkvoorraad.controller.ts`; migratie `0009-taak-overdracht.ts`, en `0018-taak-zonder-eigenaar.ts`
   (eigenaar en status van de taak weg, ADR-0029); de taak afhandelen in `overdracht-afhandelen.ts` en

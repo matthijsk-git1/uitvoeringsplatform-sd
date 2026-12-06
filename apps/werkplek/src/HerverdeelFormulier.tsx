@@ -23,6 +23,8 @@ export type Afloop =
   | { soort: 'herverdeeld'; consulent: string }
   | { soort: 'niet gevonden' }
   | { soort: 'onzeker' }
+  /** De melding lag intussen bij een ander (409, besluit 11); er is niets gewijzigd. */
+  | { soort: 'veranderd' }
   | { soort: 'geannuleerd' };
 
 /** De woorden van de handeling: toewijzen bij een melding zonder consulent, anders herverdelen. */
@@ -74,7 +76,8 @@ export function HerverdeelFormulier({
     zetMededeling('');
     let uitkomst: Awaited<ReturnType<typeof herverdeel>> | undefined;
     try {
-      uitkomst = await herverdeel(melding.id, { naar, reden, toelichting });
+      // `van`: bij wie de melding lag in de lijst waarop dit formulier openging (besluit 11).
+      uitkomst = await herverdeel(melding.id, { van: melding.toegewezenAan, naar, reden, toelichting });
     } catch {
       uitkomst = undefined;
     }
@@ -84,7 +87,7 @@ export function HerverdeelFormulier({
       zetMededeling(`${handeling.naam} is niet gelukt. Probeer het opnieuw.`);
     } else if (uitkomst.soort === 'herverdeeld') {
       onAfloop({ soort: 'herverdeeld', consulent: uitkomst.herverdeeld.consulent });
-    } else if (uitkomst.soort === 'niet gevonden' || uitkomst.soort === 'onzeker') {
+    } else if (uitkomst.soort === 'niet gevonden' || uitkomst.soort === 'onzeker' || uitkomst.soort === 'veranderd') {
       onAfloop({ soort: uitkomst.soort });
     } else if (uitkomst.soort === 'bezet') {
       const over = uitkomst.opnieuwNa;

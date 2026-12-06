@@ -284,7 +284,7 @@ describe('lock bezet: MeldingBezet met één auditregel `... bezet` (ADR-0033, a
       const herverdelen = new MeldingHerverdelen(opslag, () => NU);
 
       expect(
-        await fout(herverdelen.herverdeel(TL1, 'M-1', { naar: 'C-20', reden: 'te hoge belasting' })),
+        await fout(herverdelen.herverdeel(TL1, 'M-1', { van: 'C-15', naar: 'C-20', reden: 'te hoge belasting' })),
       ).toBeInstanceOf(MeldingBezet);
       expect(regels(opslag.audit)).toEqual([teamleider('herverdelen bezet', 'melding', 'M-1')]);
       expect(opslag.meldingen[0]?.toegewezenAan).toBe('C-15');

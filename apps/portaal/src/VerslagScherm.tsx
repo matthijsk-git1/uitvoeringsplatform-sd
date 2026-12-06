@@ -3,6 +3,7 @@ import { Heading } from '@nl-design-system-candidate/heading-react/css';
 import { Link } from '@nl-design-system-candidate/link-react/css';
 import { Paragraph } from '@nl-design-system-candidate/paragraph-react/css';
 import { Keuzegroep } from '@uitvoeringsplatform/design-system/keuzegroep';
+import { Mededeling } from '@uitvoeringsplatform/design-system/mededeling';
 import { useEffect, useRef, useState } from 'react';
 import {
   bezetTekst,
@@ -46,11 +47,15 @@ export function VerslagScherm({ id }: { id: string }) {
       {stand.soort === 'niet gevonden' && (
         <div ref={kop} tabIndex={-1}>
           <Heading level={1}>Verslag niet gevonden</Heading>
-          <Paragraph role="alert">Er is nog geen verslag dat u kunt bekijken.</Paragraph>
+          <Mededeling soort="fout" rol="alert">
+            Er is nog geen verslag dat u kunt bekijken.
+          </Mededeling>
         </div>
       )}
       {stand.soort === 'fout' && (
-        <Paragraph role="alert">Het verslag kon niet worden opgehaald. Probeer het later opnieuw.</Paragraph>
+        <Mededeling soort="fout" rol="alert">
+          Het verslag kon niet worden opgehaald. Probeer het later opnieuw.
+        </Mededeling>
       )}
       {stand.soort === 'gevonden' && (
         <>
@@ -146,12 +151,26 @@ function ReactieFormulier({ id, huidige }: { id: string; huidige: Reactie | null
           onKies={(a) => zetAntwoorden({ ...antwoorden, [v.naam]: a })}
         />
       ))}
-      {melding === 'kies' && <Paragraph role="alert">Geef aan of het verslag klopt.</Paragraph>}
-      {melding === 'fout' && (
-        <Paragraph role="alert">Uw reactie kon niet worden opgeslagen. Probeer het opnieuw.</Paragraph>
+      {melding === 'kies' && (
+        <Mededeling soort="fout" rol="alert">
+          Geef aan of het verslag klopt.
+        </Mededeling>
       )}
-      {typeof melding === 'object' && melding !== null && <Paragraph role="alert">{melding.bezet}</Paragraph>}
-      {melding === 'opgeslagen' && <Paragraph role="status">Uw reactie is opgeslagen.</Paragraph>}
+      {melding === 'fout' && (
+        <Mededeling soort="fout" rol="alert">
+          Uw reactie kon niet worden opgeslagen. Probeer het opnieuw.
+        </Mededeling>
+      )}
+      {typeof melding === 'object' && melding !== null && (
+        <Mededeling soort="fout" rol="alert">
+          {melding.bezet}
+        </Mededeling>
+      )}
+      {melding === 'opgeslagen' && (
+        <Mededeling soort="info" rol="status">
+          Uw reactie is opgeslagen.
+        </Mededeling>
+      )}
       <Button purpose="primary" onClick={() => void versturen()}>
         Reactie versturen
       </Button>
@@ -224,10 +243,20 @@ function Correcties({ id, eerdere }: { id: string; eerdere: readonly CorrectieIn
         />
       </div>
       {melding === 'fout' && (
-        <Paragraph role="alert">Uw correctieverzoek kon niet worden verstuurd. Probeer het opnieuw.</Paragraph>
+        <Mededeling soort="fout" rol="alert">
+          Uw correctieverzoek kon niet worden verstuurd. Probeer het opnieuw.
+        </Mededeling>
       )}
-      {typeof melding === 'object' && melding !== null && <Paragraph role="alert">{melding.bezet}</Paragraph>}
-      {melding === 'verstuurd' && <Paragraph role="status">Uw correctieverzoek is verstuurd.</Paragraph>}
+      {typeof melding === 'object' && melding !== null && (
+        <Mededeling soort="fout" rol="alert">
+          {melding.bezet}
+        </Mededeling>
+      )}
+      {melding === 'verstuurd' && (
+        <Mededeling soort="info" rol="status">
+          Uw correctieverzoek is verstuurd.
+        </Mededeling>
+      )}
       <Button purpose="secondary" onClick={() => void versturen()}>
         Correctie vragen
       </Button>

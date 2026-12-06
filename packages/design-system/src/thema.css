@@ -112,14 +112,6 @@
   padding: 1.5rem;
 }
 
-.uitvoeringsplatform-kopregel {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: baseline;
-  justify-content: space-between;
-  gap: 1rem;
-}
-
 .uitvoeringsplatform-lijst {
   margin: 0;
   padding-inline-start: 1.25rem;
@@ -174,12 +166,6 @@
 /* Portaal van de inwoner (ADR-0026): telefoon eerst. NL Design System heeft nog geen kandidaat voor
    formuliervelden (npm, 2026-10-21); daarom semantische HTML op dezelfde tokens (ADR-0007). Het veld zelf staat
    in veld.css, bij de bouwsteen Veld. */
-.uitvoeringsplatform-koptekst {
-  max-inline-size: 72rem;
-  margin-inline: auto;
-  padding: 0.75rem 1.5rem 0;
-}
-
 .uitvoeringsplatform-voortgang {
   --nl-paragraph-margin-block-end: 0.25rem;
   font-weight: 600;
@@ -217,8 +203,7 @@
     margin-block-end: 0.5rem;
   }
 
-  .uitvoeringsplatform-thema main,
-  .uitvoeringsplatform-koptekst {
+  .uitvoeringsplatform-thema main {
     padding-inline: 1rem;
   }
 }
@@ -254,12 +239,4 @@ h3 {
   /* De rand van een invoerveld: ruim 3:1 tegen wit (WCAG 1.4.11). */
   --uitvoeringsplatform-color-rand-sterk: #6f6f6f;
   --uitvoeringsplatform-kaart-kop-font-size: 1.25rem;
-}
-
-/* Een melding die aandacht vraagt, zoals "stel uw keuze voor e-mail opnieuw in" (KG9). Een rand links, geen
-   kleur alleen: de tekst zegt zelf wat er aan de hand is (WCAG 1.4.1). */
-.uitvoeringsplatform-aandacht {
-  border-inline-start: 4px solid var(--uitvoeringsplatform-color-primair);
-  margin: 0 0 1rem;
-  padding: 0.75rem 1rem 0.01rem;
 }

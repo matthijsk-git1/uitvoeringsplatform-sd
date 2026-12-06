@@ -1,6 +1,7 @@
 import { Heading } from '@nl-design-system-candidate/heading-react/css';
 import { Link } from '@nl-design-system-candidate/link-react/css';
 import { Paragraph } from '@nl-design-system-candidate/paragraph-react/css';
+import { Mededeling } from '@uitvoeringsplatform/design-system/mededeling';
 import { useEffect, useState } from 'react';
 import { type EigenMelding, haalEigenMeldingen } from './bff';
 import { datum } from './opmaak';
@@ -31,7 +32,9 @@ export function MijnZakenScherm() {
       </Paragraph>
       {stand.soort === 'laden' && <Paragraph>Bezig met laden…</Paragraph>}
       {stand.soort === 'fout' && (
-        <Paragraph role="alert">Uw zaken konden niet worden opgehaald. Probeer het later opnieuw.</Paragraph>
+        <Mededeling soort="fout" rol="alert">
+          Uw zaken konden niet worden opgehaald. Probeer het later opnieuw.
+        </Mededeling>
       )}
       {stand.soort === 'geladen' && stand.meldingen.length === 0 && <Paragraph>U heeft nog geen meldingen.</Paragraph>}
       {stand.soort === 'geladen' && stand.meldingen.length > 0 && (

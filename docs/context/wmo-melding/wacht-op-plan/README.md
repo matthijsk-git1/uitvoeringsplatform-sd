@@ -122,7 +122,7 @@ staat het gedrag wel in de code; de test komt bij het overnemen.
   het plan kan indienen) gaat over de bouw, niet over het gedrag; geen case. Vrijgeven intrekken en
   het formele inzageverzoek: [Q]'s in R-018.
 
-## Concept-cases van spoor 8 (de kennisgeving per 2027)
+## Concept-cases van spoor 8 (de kennisgeving per 2027 en berichten)
 
 Zelfde afspraken als hierboven; een eigen voorlopig nummer `V-KG<n>`, zodat het niet botst met de `V-n` van spoor 5.
 
@@ -130,3 +130,5 @@ Zelfde afspraken als hierboven; een eigen voorlopig nummer `V-KG<n>`, zodat het 
 | --- | --- | --- | --- | --- |
 | V-KG1 | Een kennisgeving in 2027 ontsluit het bericht en noemt soort, betekenis en termijn (Awb art. 2:10 lid 2) | R-021 | Beoordeling door Matthijs en de juridische toets (besluit 15) | Ja: de link naar het eigen bericht in de mail (unit en tegen Mailpit), na het inloggen bij het bericht (BFF, unit en tegen Keycloak), en de soort met de datums uit de momentopname (unit en tegen Mailpit) |
 | V-KG2 | Een bericht van 31 december, de kennisgeving op 1 januari | R-021 | Beoordeling door Matthijs; vraag 4 voor de juridische toets (ADR-0031) | Ja: de peildatum is de dag van de kennisgeving (unit, `kennisgever.test.ts`) |
+| V-KG3 | Na registreren als melding een bericht, als de cliënt al instemde | R-019, R-021 | Beoordeling door Matthijs (besluit 10, #274) | Ja: `contactmoment.test.ts` en de integratietest van het contactmoment |
+| V-KG4 | Na registreren als melding geen bericht zonder instemming | R-019, R-021 | Beoordeling door Matthijs (besluit 10, #274) | Ja: `contactmoment.test.ts` |

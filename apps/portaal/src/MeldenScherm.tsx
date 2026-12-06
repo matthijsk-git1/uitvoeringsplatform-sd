@@ -3,6 +3,7 @@ import '@nl-design-system-candidate/button-css/button.css';
 import { Heading } from '@nl-design-system-candidate/heading-react/css';
 import { Link } from '@nl-design-system-candidate/link-react/css';
 import { Paragraph } from '@nl-design-system-candidate/paragraph-react/css';
+import { Kaart } from '@uitvoeringsplatform/design-system/kaart';
 import { Mededeling } from '@uitvoeringsplatform/design-system/mededeling';
 import { Veld } from '@uitvoeringsplatform/design-system/veld';
 import { useEffect, useRef, useState } from 'react';
@@ -152,33 +153,36 @@ export function MeldenScherm() {
 
       {stap === 'nakijken' && gegevens.soort === 'gevonden' && (
         <>
-          <Heading level={2}>Uw gegevens</Heading>
-          <Gegevens gegevens={gegevens.gegevens} />
-          <Heading level={2}>Uw hulpvraag</Heading>
-          <Paragraph className="uitvoeringsplatform-vrije-tekst">{hulpvraag.trim()}</Paragraph>
-          <Paragraph>
-            <Button purpose="secondary" aria-label="Wijzigen uw hulpvraag" onClick={() => zetStap('hulpvraag')}>
-              Wijzigen
-            </Button>
-          </Paragraph>
-          <Heading level={2}>Berichten van de gemeente</Heading>
-          <Veld
-            id="instemming"
-            uitleg="De gemeente mag u alleen via dit portaal berichten sturen als u dat zelf aangeeft, zoals het verslag van het onderzoek. Kruist u niets aan, dan kan de gemeente het verslag nog niet via het portaal met u delen."
-          >
-            {/* Het keuzevakje binnen zijn eigen label; geen ID nodig. */}
-            {({ 'aria-describedby': beschrijving }) => (
-              <label>
-                <input
-                  type="checkbox"
-                  checked={instemming}
-                  aria-describedby={beschrijving}
-                  onChange={(e) => zetInstemming(e.target.checked)}
-                />{' '}
-                Ik ontvang berichten van de gemeente via dit portaal
-              </label>
-            )}
-          </Veld>
+          <Kaart titel="Uw gegevens">
+            <Gegevens gegevens={gegevens.gegevens} />
+          </Kaart>
+          <Kaart titel="Uw hulpvraag">
+            <Paragraph className="uitvoeringsplatform-vrije-tekst">{hulpvraag.trim()}</Paragraph>
+            <Paragraph>
+              <Button purpose="secondary" aria-label="Wijzigen uw hulpvraag" onClick={() => zetStap('hulpvraag')}>
+                Wijzigen
+              </Button>
+            </Paragraph>
+          </Kaart>
+          <Kaart titel="Berichten van de gemeente">
+            <Veld
+              id="instemming"
+              uitleg="De gemeente mag u alleen via dit portaal berichten sturen als u dat zelf aangeeft, zoals het verslag van het onderzoek. Kruist u niets aan, dan kan de gemeente het verslag nog niet via het portaal met u delen."
+            >
+              {/* Het keuzevakje binnen zijn eigen label; geen ID nodig. */}
+              {({ 'aria-describedby': beschrijving }) => (
+                <label>
+                  <input
+                    type="checkbox"
+                    checked={instemming}
+                    aria-describedby={beschrijving}
+                    onChange={(e) => zetInstemming(e.target.checked)}
+                  />{' '}
+                  Ik ontvang berichten van de gemeente via dit portaal
+                </label>
+              )}
+            </Veld>
+          </Kaart>
           {verzendfout && (
             <Mededeling soort="fout" rol="alert">
               Uw melding kon niet worden verstuurd. Probeer het opnieuw.

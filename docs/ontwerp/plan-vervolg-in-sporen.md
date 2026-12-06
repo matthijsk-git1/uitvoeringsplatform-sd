@@ -231,6 +231,8 @@ Bestanden: `packages/design-system/`, `apps/portaal/src/`, `tests/schermenboek/p
    een overzichtsscherm in het schermenboek. Geen nieuwe dependency.
 3. Het portaal gebruikt `Mededeling` en `Kop` uit het design system in plaats van eigen opmaak.
 4. `Kaart` en `Tabel` in het portaal waar ze passen; daarna alle schermen van het portaal opnieuw vastleggen.
+   [F] Besluit Matthijs 2026-12-06 (#380): geen `Tabel` in het portaal. "Mijn zaken" en de gedeelde documenten
+   blijven een lijst; de browserdriver en de axe-run zoeken daar een lijst. `Kaart` is gebouwd in #380.
 - `pnpm controle:omgeving` bij stap 3 en 4.
 
 ### Spoor 8: kleine productregels en de kennisgeving per 2027

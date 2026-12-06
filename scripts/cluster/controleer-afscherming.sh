@@ -174,11 +174,15 @@ cosign_lokaal attest --yes --identity-token "$ander_token" --signing-config "$SI
   fout "attestatie met de identiteit ander@uitvoeringsplatform.test"
 verwacht "attestatie van een andere identiteit (ander@uitvoeringsplatform.test)" geweigerd "$(toegang proef-ander "$ref")"
 trap - EXIT
-ruim_ander_op || true
-if [ -z "$(kc "$KEYCLOAK/admin/realms/bouw/clients?clientId=ander" | jq -r '.[0].id // empty')" ]; then
-  ok "de client ander is weer weg uit de realm bouw"
-else
+# Een mislukt verzoek is geen bewijs dat de client weg is: weghalen en nakijken moeten allebei slagen.
+if ! ruim_ander_op; then
+  nok "de client ander kon niet worden weggehaald uit de realm bouw"
+elif ! over=$(kc "$KEYCLOAK/admin/realms/bouw/clients?clientId=ander" | jq -er '[.[] | .id] | length'); then
+  nok "niet na te gaan of de client ander weg is uit de realm bouw"
+elif [ "$over" -ne 0 ]; then
   nok "de client ander staat nog in de realm bouw"
+else
+  ok "de client ander is weer weg uit de realm bouw"
 fi
 
 # Een gewone sleutel, zonder Fulcio en zonder tijdstempel.

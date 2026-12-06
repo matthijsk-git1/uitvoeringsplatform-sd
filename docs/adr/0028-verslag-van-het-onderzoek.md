@@ -215,3 +215,22 @@ de dag van verstrekken bepaalt of het onderzoek op tijd was (punt 1). [P]
 - Getest in `application/concept-veranderd.test.ts`, `application/gelijktijdig.test.ts` en de integratietests
   `verstrekken.integratie.test.ts`, `correctie.integratie.test.ts` en `verslag-gelijktijdig.integratie.test.ts` onder
   `apps/api/src/wmo-melding/`, en in de werkplek in `VerslagScherm.test.tsx` en `VerslagCorrecties.test.tsx`. [F]
+
+## Aanvulling (2026-12-06, voorgesteld): verstrekken en verwerken maken een bericht
+
+- **Status:** voorgesteld. Wacht op akkoord van Matthijs (`docs/ontwerp/voorstel-bericht-bij-het-verslag.md`); niets
+  gebouwd. De soort, de kennisgeving en de rechten: ADR-0031, aanvulling 2026-12-06.
+- **Wat:** `VerslagVerstrekken` en `CorrectieVerwerken` maken na `voegVersieToe` een bericht van soort `verslag` voor de
+  cliënt (`verstrektAan`), toegankelijk op `verstrektOp`, dat naar de nieuwe versie verwijst. In dezelfde transactie,
+  achter de lock op de melding (ADR-0033): geen versie zonder bericht en geen bericht zonder versie. De poort
+  `Verslagopslag` krijgt `voegVerslagberichtToe`. Geen eigen auditregel; het hoort bij `verstrekken` of `corrigeren`.
+  [P]
+- **Waarom:** verstrekken is elektronisch verzenden (art. 2:8 en 2:19 onder b, R-014); art. 2:10 lid 1 vraagt dan
+  binnen 48 uur een kennisgeving, en die hangt aan een bericht (ADR-0031). Eigen lezing, vraag 5 voor de juridische
+  toets in ADR-0031. [P]
+- **Wat niet verandert:** de versie blijft de enige plek van de inhoud; het bericht kopieert geen onderwerpen. De
+  weigeringen en hun volgorde blijven gelijk; een weigering maakt geen bericht. `niet overnemen` maakt geen versie en
+  dus geen bericht (vraag 2 in het voorstel). De velden van de antwoorden (`VERSTREKT_VELDEN`, `VERWERKT_VELDEN`)
+  blijven gelijk. [P]
+- **Gevolgen:** verstrekken en verwerken schrijven ook in `bericht`; de app-rol had daar al `INSERT`. Een unieke index
+  op (`verslag`, `versie`) houdt het op één bericht per versie. Omkeerbaar: het bericht niet meer maken. [P]

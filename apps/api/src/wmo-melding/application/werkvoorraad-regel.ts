@@ -74,7 +74,15 @@ export function regelVoor(melding: MeldingGegevens, peildatum: Kalenderdatum): W
 }
 
 const opMeldingsdatumEnId = <T extends WerkvoorraadRegel>(a: T, b: T): number =>
-  a.meldingsdatum < b.meldingsdatum ? -1 : a.meldingsdatum > b.meldingsdatum ? 1 : a.id < b.id ? -1 : a.id > b.id ? 1 : 0;
+  a.meldingsdatum < b.meldingsdatum
+    ? -1
+    : a.meldingsdatum > b.meldingsdatum
+      ? 1
+      : a.id < b.id
+        ? -1
+        : a.id > b.id
+          ? 1
+          : 0;
 
 /** R-003: met een einddatum op volgorde van de termijn, dan zonder einddatum (ADR-0015). */
 function opTermijn<T extends WerkvoorraadRegel>(regels: readonly T[]): T[] {

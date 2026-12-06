@@ -137,3 +137,14 @@ Zelfde afspraken als hierboven; een eigen voorlopig nummer `V-KG<n>`, `V-TS<n>`,
 | V-HV1 | Herverdelen terwijl de melding intussen bij een ander ligt | R-010 | Beoordeling door Matthijs (besluit 11) | Ja: `herverdelen.test.ts`, `herverdelen.integratie.test.ts` en `TeamwerkvoorraadHerverdelen.test.tsx` |
 | V-FD1 | De onderzoekstermijn eindigt op Goede Vrijdag 2028 | R-001, R-002 | Beoordeling door Matthijs (optie B, 2026-12-06) | Ja: `onderzoekstermijn.test.ts` |
 | V-FD2 | De onderzoekstermijn eindigt op Hemelvaartsdag 2028 | R-001 | Beoordeling door Matthijs (optie B, 2026-12-06) | Ja: `onderzoekstermijn.test.ts` |
+
+## Concept-cases bij het voorstel "een bericht bij het verslag" (2026-12-06)
+
+Zelfde afspraken als hierboven; de reeks `V-KG<n>` loopt door. Gedrag dat nog niet gebouwd is: de cases wachten op het
+akkoord op `docs/ontwerp/voorstel-bericht-bij-het-verslag.md`.
+
+| Concept | Onderwerp | Regel | Wacht op | Getoetst nu |
+| --- | --- | --- | --- | --- |
+| V-KG5 | Verstrekken maakt een bericht, met een kennisgeving | R-014, R-021 | Akkoord op het voorstel; de tekst (vraag 3 en 5); vraag 5 voor de juridische toets (ADR-0031) | Nee: niet gebouwd |
+| V-KG6 | Een nieuwe versie na een correctie maakt een tweede bericht; het eerste noemt de nieuwere versie | R-017, R-014, R-021 | Akkoord op het voorstel; vraag 4 en 6 | Nee: niet gebouwd |
+| V-KG7 | Wie de kennisgeving uitzette, krijgt het bericht bij het verslag wel en de mail niet | R-021, R-014 | Akkoord op het voorstel | Nee: niet gebouwd (de afmelding zelf wel, V-34) |

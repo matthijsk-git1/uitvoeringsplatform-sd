@@ -452,3 +452,72 @@ de bouw bijkwam, staat onder "Bij de bouw".
   bericht); de omgevingstest start de gebouwde kennisgever
   met een hartslag en laat de probe slagen, en daarna falen met een hartslag van tien minuten oud.
 - Omkeerbaarheid: hoog. De probe en de variabele weghalen. [F]
+
+## Aanvulling (2026-12-06, voorgesteld): een bericht bij elke verstrekte versie van het verslag
+
+- Status: voorgesteld. Wacht op akkoord van Matthijs; de vragen en de stappen voor de bouw staan in
+  `docs/ontwerp/voorstel-bericht-bij-het-verslag.md`. Niets gebouwd.
+
+### Aanleiding
+
+- [F] Bij het verstrekken van een verslag (R-014) en bij een nieuwe versie na een correctie (R-017) ontstaat geen
+  bericht, dus gaat er geen kennisgeving uit. `BERICHTSOORTEN` kent alleen `ontvangstbevestiging` en `voorkeur opnieuw
+  instellen`. Open vraag in R-014 (stand 2026-12-05).
+- [F] R-014 behandelt verstrekken al als elektronisch verzenden: instemming op grond van art. 2:8, verzonden zodra
+  toegankelijk (art. 2:19 onder b). Art. 2:10 lid 1 (gelezen op 2026-12-06, versie `2026-11-10_0`): plaatst het
+  bestuursorgaan een bericht in een systeem waarin de geadresseerde er toegang toe heeft, dan krijgt die binnen 48 uur
+  een elektronische mededeling, tenzij hij die niet wil.
+- [F] Matthijs koos op 2026-12-06 de richting ("Graag"): het verslag wordt geen bericht; bij elke verstrekte versie een
+  bericht dat ernaar verwijst; de kennisgever doet de rest.
+
+### Opties
+
+- **A. Een bericht dat naar de versie verwijst** (soort `verslag`, met verslag en versienummer, geen inhoud). [P]
+  - Voor: de inhoud staat één keer, in de onveranderlijke versie (ADR-0028); het bericht is klein; de kennisgever,
+    het herstel en de 48 uur werken zoals bij elk bericht.
+  - Tegen: een bericht over versie 1 blijft staan als er versie 2 is; het portaal moet dat zeggen (afgeleid).
+- **B. Het verslag zelf als bericht** (de zeven onderwerpen in `bericht.inhoud`).
+  - Voor: één plek voor alles wat de inwoner kreeg.
+  - Tegen: de inhoud (mogelijk gezondheidsgegevens) twee keer opgeslagen; twee bronnen voor dezelfde versie die
+    uiteen kunnen lopen; niet gekozen in de richting van 2026-12-06.
+- **C. Geen bericht, alleen een kennisgeving bij verstrekken.**
+  - Tegen: de kennisgever, de wachtrij, de pogingen en het bewijs (KG10) hangen aan een bericht; dit zou een tweede
+    wachtrij vragen. En de inwoner ziet in de berichten niet dat het verslag kwam.
+
+### Besluit (voorstel)
+
+- **Soort** `verslag` in `BERICHTSOORTEN`. Een bericht per verstrekte versie, voor `verstrektAan`, toegankelijk op
+  `verstrektOp`, met een eigen willekeurig ID (KG11). `inhoud`: `{ verslag, versie, verstrektOp }`. Hoort bij
+  `verstrekken` of `corrigeren`; geen eigen auditregel. Het ontstaan: ADR-0028, aanvulling 2026-12-06.
+- **Opslag (migratie, nummer bij de bouw)**: kolommen `verslag` en `versie` op `bericht` met een foreign key naar
+  `verslagversie`; een check die ze bij soort `verslag` eist en bij een andere soort leeg houdt; een unieke index op
+  (`verslag`, `versie`) voor deze soort; `bericht_soort_geldig` met de nieuwe soort. Herhaalbaar (LES-0014). Geen
+  vulling van bestaande verslagen (vraag 1 in het voorstel).
+- **Rechten**: de rol `kennisgever_<gemeente>` leest daarnaast alleen `versie`, als de mail per versie verschilt
+  (vraag 4 in het voorstel); niet `verslag`, `inhoud` of `melding` (KG2).
+- **Kennisgeving**: zoals bij elk bericht (48 uur, voorkeur, pogingen, KG9). Vanaf 2027-01-01 een rij `verslag` in
+  `KENNISGEVINGSTEKST` met `termijn: null`; `BerichtVoorDeMail` krijgt `{ soort: 'verslag', versie }`. De teksten
+  stelt Matthijs vast.
+- **Portaal**: titel en kop per versie; een link naar het verslag. Bij het openen staat in het antwoord het veld `nieuwereVersie` (afgeleid,
+  ADR-0029); het bericht zelf verandert niet (art. 2:25).
+
+### Vraag voor de juridische toets
+
+5. Is het verstrekken van de schriftelijke weergave van het onderzoek (art. 2.3.2 lid 8 Wmo) in het portaal een bericht
+   dat elektronisch wordt verzonden door het te plaatsen in een systeem waarin de geadresseerde er toegang toe heeft
+   (art. 2:10 lid 1 Awb), zodat binnen 48 uur een kennisgeving moet volgen? En geldt dat ook voor een nieuwe versie na
+   een correctieverzoek? Eigen lezing [P]: ja, omdat R-014 het al als elektronisch verzenden behandelt (art. 2:8 en
+   2:19 onder b).
+
+### Gevolgen
+
+- Positief: de cliënt hoort binnen 48 uur dat het verslag er is, waarop reageren (R-015) en aanvragen (R-016) volgen.
+  [P]
+- Negatief: per zaak twee of meer mails naar hetzelfde adres; vanaf 2027-01-01 staat in de mailbox dat het onderzoek
+  is uitgevoerd (en bij een nieuwe versie dat er een correctie was). Geen inhoud. KG6 (het adres laten bevestigen) wordt
+  dringender. [F]
+- Raakt R-014, R-017, R-021, ADR-0028 en de dreigingsmodellen `kennisgeving.md` (KG1, KG2, KG6) en `verslag.md` (R1,
+  I2, T3). Geen nieuwe dependency.
+- Omkeerbaarheid: hoog. Geen bericht meer maken is één regel in twee use cases; de kolommen kunnen blijven of weg (down
+  van de migratie), zolang er geen berichten van de soort zijn. Berichten die er al zijn, blijven (alleen toevoegen).
+  [F]

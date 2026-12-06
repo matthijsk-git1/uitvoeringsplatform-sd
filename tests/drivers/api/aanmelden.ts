@@ -107,3 +107,48 @@ export async function voegRolToe(realm: string, gebruiker: string, rolnaam: stri
 export async function herstelRollen(): Promise<void> {
   for (const { realm, id, rol } of toegevoegd.splice(0).reverse()) await rolmapping(realm, id, rol, 'DELETE');
 }
+
+// Een tijdelijke inwoner voor de duur van een check (spoor 6, stap 2 van plan-vervolg-in-sporen.md; akkoord van
+// Matthijs op 2026-12-06): een gebruiker met de rol inwoner en een BSN als claim, zoals de gesimuleerde DigiD
+// (ADR-0025), maar met een nummer dat de BRP niet kent en dat nog niets heeft. Zo zijn "de BRP kent u niet" en lege
+// lijsten te toetsen zonder een vaste testinwoner te veranderen (LES-0011). Een unieke gebruikersnaam per run;
+// verwijderTijdelijkeGebruikers haalt elke tijdelijke gebruiker weer weg, ook na een fout.
+const tijdelijkeGebruikers: { realm: string; id: string; gebruiker: string }[] = [];
+
+export async function maakTijdelijkeInwoner(realm: string, gebruiker: string, bsn: string): Promise<void> {
+  const kop = await beheerkop();
+  const gemaakt = await fetch(`${keycloak()}/admin/realms/${realm}/users`, {
+    method: 'POST',
+    headers: kop,
+    body: JSON.stringify({
+      username: gebruiker,
+      enabled: true,
+      emailVerified: true,
+      // Het profiel van de realm vraagt naam en e-mail; anders vraagt Keycloak ze bij het inloggen.
+      firstName: 'Tijdelijk',
+      lastName: 'Synthetisch',
+      email: `${gebruiker}@${realm}.example`,
+      attributes: { bsn: [bsn] },
+      requiredActions: [],
+    }),
+  });
+  if (gemaakt.status !== 201) throw new Error(`Tijdelijke inwoner ${gebruiker} in ${realm}: ${gemaakt.status}`);
+  const { id } = await aanmelding(realm, gebruiker);
+  tijdelijkeGebruikers.push({ realm, id, gebruiker });
+  const rol = await fetch(`${keycloak()}/admin/realms/${realm}/roles/inwoner`, { headers: kop });
+  if (!rol.ok) throw new Error(`Rol inwoner in ${realm}: ${rol.status}`);
+  const { id: rolId, name } = (await rol.json()) as { id: string; name: string };
+  await rolmapping(realm, id, { id: rolId, name }, 'POST');
+}
+
+export async function verwijderTijdelijkeGebruikers(): Promise<void> {
+  for (const { realm, id, gebruiker } of tijdelijkeGebruikers.splice(0)) {
+    const weg = await fetch(`${keycloak()}/admin/realms/${realm}/users/${id}`, {
+      method: 'DELETE',
+      headers: await beheerkop(),
+    });
+    if (weg.status !== 204)
+      throw new Error(`Tijdelijke gebruiker ${gebruiker} verwijderen uit ${realm}: ${weg.status}`);
+    aanmeldingen.delete(gebruiker);
+  }
+}

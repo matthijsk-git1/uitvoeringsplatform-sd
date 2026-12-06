@@ -404,6 +404,92 @@ export async function verwerkCorrectieAlsTestgegeven(gemeente: string, melding: 
   await zetGedeeldVerslagKlaar(gemeente, melding, { tekst, verwerkt: true });
 }
 
+/** Hoe de consulent een correctieverzoek afhandelde (R-017). */
+export type Correctieafhandeling = { uitkomst: 'verwerkt' } | { uitkomst: 'niet overgenomen'; uitleg: string };
+
+/**
+ * Een correctieverzoek dat een inwoner in de check vroeg, afgehandeld als synthetisch testgegeven voor de
+ * toegankelijkheidscheck van het portaal (R-017): verwerken en niet overnemen vragen een consulent en een tweede inlog,
+ * die tegen de inloglimiet van de BFF kan lopen. Zoals de API het schrijft: de afhandeling en de afgehandelde taak, en
+ * bij verwerken een nieuwe versie, met een ander onderwerp a en verder gelijk aan de laatste. Het tijdstip is een uur na
+ * het verzoek, uit de database en niet van de klok (testen.md). Als beheerrol in één transactie, zonder auditregel, net
+ * als de andere testgegevens.
+ */
+export async function handelCorrectieAfAlsTestgegeven(
+  gemeente: string,
+  correctieverzoek: string,
+  afhandeling: Correctieafhandeling,
+): Promise<void> {
+  await alsBeheerder(gemeentecode(gemeente))
+    .transaction()
+    .execute(async (trx) => {
+      const verzoek = await trx
+        .selectFrom('correctieverzoek')
+        .select(['verslag', 'persoon', 'ingediend_op'])
+        .where('id', '=', correctieverzoek)
+        .executeTakeFirstOrThrow();
+      const tijdstip = new Date(new Date(verzoek.ingediend_op).getTime() + 60 * 60 * 1000).toISOString();
+      let nieuweVersie: number | null = null;
+      if (afhandeling.uitkomst === 'verwerkt') {
+        const laatste = await trx
+          .selectFrom('verslagversie')
+          .select('versie')
+          .where('verslag', '=', verzoek.verslag)
+          .orderBy('versie', 'desc')
+          .executeTakeFirstOrThrow();
+        nieuweVersie = laatste.versie + 1;
+        const onderwerpen = await trx
+          .selectFrom('versieonderwerp')
+          .select(['letter', 'inhoud', 'niet_van_toepassing_reden', 'herkomst'])
+          .where('verslag', '=', verzoek.verslag)
+          .where('versie', '=', laatste.versie)
+          .execute();
+        await trx
+          .insertInto('verslagversie')
+          .values({
+            verslag: verzoek.verslag,
+            versie: nieuweVersie,
+            verstrekt_op: tijdstip,
+            verstrekt_aan: verzoek.persoon,
+            verstrekt_door: 'testgegevens',
+          })
+          .execute();
+        await trx
+          .insertInto('versieonderwerp')
+          .values(
+            onderwerpen.map((o) => ({
+              ...o,
+              verslag: verzoek.verslag,
+              versie: nieuweVersie ?? 0,
+              inhoud: o.letter === 'a' ? `Synthetisch: aangepast na de correctie, versie ${nieuweVersie}.` : o.inhoud,
+            })),
+          )
+          .execute();
+      }
+      await trx
+        .insertInto('correctieafhandeling')
+        .values({
+          correctieverzoek,
+          verslag: verzoek.verslag,
+          uitkomst: afhandeling.uitkomst,
+          nieuwe_versie: nieuweVersie,
+          uitleg: afhandeling.uitkomst === 'niet overgenomen' ? afhandeling.uitleg : null,
+          afgehandeld_door: 'testgegevens',
+          tijdstip,
+        })
+        .execute();
+      const taak = await trx
+        .selectFrom('taak')
+        .select('id')
+        .where('correctieverzoek', '=', correctieverzoek)
+        .executeTakeFirstOrThrow();
+      await trx
+        .insertInto('taakafhandeling')
+        .values({ taak: taak.id, afgehandeld_door: 'testgegevens', tijdstip })
+        .execute();
+    });
+}
+
 /**
  * Een taak `overdracht` bij een melding uit `wijsMeldingToe`, als synthetisch testgegeven voor de
  * toegankelijkheidscheck van de werkplek (Mijn taken, W7): zoals de API haar bij herverdelen schrijft (R-010), open,

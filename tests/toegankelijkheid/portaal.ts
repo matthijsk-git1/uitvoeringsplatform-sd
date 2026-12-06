@@ -1,9 +1,12 @@
 import { AxeBuilder } from '@axe-core/playwright';
 import type { Page } from 'playwright';
 import { TESTINWONERS } from '../../apps/api/src/personen/adapters/testinwoners.ts';
-import { legVast, omgeving } from '../drivers/context.ts';
+import { maakTijdelijkeInwoner, verwijderTijdelijkeGebruikers } from '../drivers/api/aanmelden.ts';
+import { ONBEKEND_BSN } from '../drivers/bsn.ts';
+import { legVast, omgeving, uniekId } from '../drivers/context.ts';
 import {
   deelDocumentAlsTestgegeven,
+  handelCorrectieAfAlsTestgegeven,
   sluitDatabases,
   vraagVoorkeurOpnieuwAlsTestgegeven,
   verstrekVerslagAlsTestgegeven,
@@ -25,6 +28,19 @@ import {
 // verslag en een gedeeld document bij die melding zet de databasedriver klaar als testgegeven
 // (verstrekken en toevoegen vragen een consulent, en een tweede inlog zou tegen de inloglimiet van de BFF
 // kunnen lopen). Het document heeft geen object in de objectopslag; de check volgt die link niet.
+// De afhandeling van de correctieverzoeken van Kees (verwerkt, en niet overgenomen) zet de databasedriver ook klaar,
+// om dezelfde reden. De bevestigingen laten niets achter dat een andere test uitsluit (LES-0011): een reactie en een
+// plan bij de melding van deze run, en de voorkeur voor e-mail opgeslagen zoals die al stond.
+// Lege lijsten en een inwoner die de BRP niet kent: een tijdelijke inwoner per run, met een gereserveerd testnummer
+// zonder persoon (B-031) dat geen gemeente en niet de gesimuleerde BRP kent. Hij heeft dus nog geen meldingen en
+// berichten, en melden stopt bij stap 1 (`GET /portaal/mijn-gegevens` geeft 404). Na de check gaat hij weer weg.
+
+/** Een synthetisch plan: de eerste bytes van een PDF en verzonnen tekst, geen persoonsgegevens. */
+const PLAN = Buffer.from('%PDF-1.4\n% Synthetisch persoonlijk plan voor de toegankelijkheidscheck\n%%EOF\n');
+/** De tijdelijke inwoner: een unieke gebruikersnaam per run, alleen kleine letters en cijfers. */
+const NIEMAND = uniekId('axe-inwoner')
+  .toLowerCase()
+  .replace(/[^a-z0-9-]/g, '');
 
 /** De naam zoals het portaal hem toont, uit de gesimuleerde BRP. */
 const NAAM_VAN_KEES = `${TESTINWONERS.kees.voornamen} ${TESTINWONERS.kees.achternaam}`;
@@ -63,6 +79,8 @@ let schendingen: string[];
 let mislukt = true;
 try {
   legVast('Kees', 'Vlietdorp');
+  legVast(NIEMAND, 'Vlietdorp');
+  await maakTijdelijkeInwoner('vlietdorp', NIEMAND, ONBEKEND_BSN);
 
   const anoniem = await (await nieuweContext()).newPage();
   await anoniem.goto(url('/'));
@@ -119,12 +137,24 @@ try {
   await pagina.getByRole('button', { name: 'Plan versturen' }).click();
   await pagina.getByText('Kies eerst een bestand.').waitFor();
   await controleer(pagina, 'een eigen melding, persoonlijk plan zonder bestand');
+  await pagina
+    .getByLabel('Kies uw plan')
+    .setInputFiles({ name: 'plan.pdf', mimeType: 'application/pdf', buffer: PLAN });
+  await pagina.getByRole('button', { name: 'Plan versturen' }).click();
+  await pagina.getByRole('status').getByText('Uw persoonlijk plan is verstuurd.').waitFor();
+  await controleer(pagina, 'een eigen melding, persoonlijk plan verstuurd');
   await pagina.getByRole('link', { name: 'Bekijk het verslag van het onderzoek' }).click();
   await pagina.getByRole('heading', { name: 'Verslag van het onderzoek' }).waitFor();
   await controleer(pagina, 'het verslag');
   await pagina.getByRole('button', { name: 'Reactie versturen' }).click();
   await pagina.getByText('Geef aan of het verslag klopt.').waitFor();
   await controleer(pagina, 'het verslag, reageren zonder antwoord');
+  for (const antwoord of ['Nee, het verslag klopt niet', 'Nee, ik ben het niet eens', 'Nee, ik doe geen aanvraag']) {
+    await pagina.getByRole('radio', { name: antwoord }).check();
+  }
+  await pagina.getByRole('button', { name: 'Reactie versturen' }).click();
+  await pagina.getByRole('status').getByText('Uw reactie is opgeslagen.').waitFor();
+  await controleer(pagina, 'het verslag na een reactie');
   await pagina.getByRole('button', { name: 'Correctie vragen' }).click();
   await pagina.getByText('Schrijf op wat er anders moet.').waitFor();
   await controleer(pagina, 'het verslag, correctie vragen zonder tekst');
@@ -137,6 +167,34 @@ try {
   await pagina.getByRole('link', { name: /^Uw correctieverzoek van / }).click();
   await pagina.getByRole('heading', { name: 'Uw correctieverzoek' }).waitFor();
   await controleer(pagina, 'een correctieverzoek');
+
+  // Verwerkt in een nieuwe versie, en een tweede verzoek dat niet is overgenomen (R-017).
+  const correctieVan = (adres: string) => decodeURIComponent(new URL(adres).pathname.split('/')[4] ?? '');
+  await handelCorrectieAfAlsTestgegeven('Vlietdorp', correctieVan(pagina.url()), { uitkomst: 'verwerkt' });
+  await pagina.reload();
+  await pagina.getByText(/^De consulent heeft het verslag aangepast/).waitFor();
+  await controleer(pagina, 'een correctieverzoek, verwerkt in een nieuwe versie');
+  await pagina.getByRole('link', { name: 'verslag', exact: true }).click();
+  await pagina.getByRole('heading', { name: 'Verslag van het onderzoek' }).waitFor();
+  await pagina
+    .getByRole('textbox', { name: 'Wat moet er anders in het verslag?' })
+    .fill('Synthetisch: de winkel is niet om de hoek.');
+  await pagina.getByRole('button', { name: 'Correctie vragen' }).click();
+  await pagina.getByText('Uw correctieverzoek is verstuurd.').waitFor();
+  await pagina
+    .getByRole('listitem')
+    .filter({ hasText: /^Uw correctieverzoek van / })
+    .filter({ hasNotText: 'verwerkt' })
+    .getByRole('link')
+    .click();
+  await pagina.getByRole('heading', { name: 'Uw correctieverzoek' }).waitFor();
+  await handelCorrectieAfAlsTestgegeven('Vlietdorp', correctieVan(pagina.url()), {
+    uitkomst: 'niet overgenomen',
+    uitleg: 'Synthetisch: in het gesprek ging het over de winkel in het dorp.',
+  });
+  await pagina.reload();
+  await pagina.getByRole('heading', { name: 'Uitleg van de consulent' }).waitFor();
+  await controleer(pagina, 'een correctieverzoek, niet overgenomen met de uitleg');
   await pagina.goto(url(`/meldingen/${encodeURIComponent(melding)}/correcties/bestaat-niet`));
   await pagina.getByRole('alert').waitFor();
   await controleer(pagina, 'correctieverzoek niet gevonden');
@@ -169,6 +227,12 @@ try {
   await pagina.getByRole('button', { name: 'Opslaan' }).click();
   await pagina.getByText('Vul een geldig e-mailadres in, of vink de e-mail uit.').waitFor();
   await controleer(pagina, 'berichten, e-mail zonder adres');
+  // Opslaan zoals het stond: na herladen staat de voorkeur van Kees er weer, uit welke test ook (LES-0011).
+  await pagina.reload();
+  await pagina.getByRole('button', { name: 'Opslaan' }).waitFor();
+  await pagina.getByRole('button', { name: 'Opslaan' }).click();
+  await pagina.getByRole('status').getByText('Uw voorkeur is opgeslagen.').waitFor();
+  await controleer(pagina, 'berichten, voorkeur opgeslagen');
   await pagina
     .getByRole('link', { name: /^Ontvangstbevestiging van / })
     .first()
@@ -179,12 +243,27 @@ try {
   await pagina.goto(url('/meldingen/bestaat-niet'));
   await pagina.getByRole('alert').waitFor();
   await controleer(pagina, 'melding niet gevonden');
+
+  // Een inwoner die de BRP niet kent en nog niets heeft.
+  const niemand = await logInInHetPortaal(await nieuweContext(), NIEMAND);
+  await niemand.getByText('U heeft nog geen meldingen.').waitFor();
+  await controleer(niemand, 'mijn zaken, nog geen meldingen');
+  await niemand.goto(url('/berichten'));
+  await niemand.getByText('Er zijn nog geen berichten.').waitFor();
+  await controleer(niemand, 'berichten, nog geen');
+  await niemand.goto(url('/melden'));
+  await niemand.getByText(/^Uw gegevens zijn niet gevonden in de Basisregistratie Personen/).waitFor();
+  await controleer(niemand, 'melden, stap 1: de BRP kent u niet');
   mislukt = false;
 } finally {
   schendingen = cspSchendingen();
   await bewaarSporen('toegankelijkheid-portaal', mislukt || overtredingen > 0 || schendingen.length > 0);
   await sluitBrowser();
-  await sluitDatabases();
+  try {
+    await verwijderTijdelijkeGebruikers();
+  } finally {
+    await sluitDatabases();
+  }
 }
 
 for (const schending of schendingen) console.log(`FOUT: schending van de CSP: ${schending}`);

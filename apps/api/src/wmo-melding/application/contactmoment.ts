@@ -32,6 +32,10 @@ import { metNieuwePoging, type Transacties } from './zaakopslag.js';
 //   van de cliënt doet de systeemactor (R-006); één auditregel `registreren als melding` op de melding, met
 //   doel `melding ontvangen`. Daarna verdelen, zoals elke nieuwe melding (R-009). Een onbekend contactmoment
 //   404; al geregistreerd 409; anoniem 422 (zonder cliënt geen melding; de inwoner meldt zelf, GC-035).
+// - Stemde de cliënt al in met berichten via het portaal (B-007 art. 2:8), dan ontstaat de ontvangstbevestiging ook
+//   als bericht, toegankelijk op het moment van registreren (art. 2:19 onder b), met een eigen willekeurig ID (KG11);
+//   anders niets, en registreren vraagt niet om instemming [P] (besluit 10, Matthijs 2026-12-05; #274; R-021).
+//   Hoort bij de handeling `registreren als melding`; geen eigen auditregel, zoals bij melding indienen.
 // - Twee keer tegelijk (ADR-0033): de tweede botst op de sleutel van `contactmomentmelding`. `metNieuwePoging`
 //   probeert dan één keer opnieuw; die poging ziet de registratie en geeft 409 met een auditregel.
 // - Een lock die te lang bezet blijft (ADR-0033, aanvulling 2026-12-05): `MeldingBezet` (503) met een auditregel
@@ -230,17 +234,25 @@ export class ContactmomentRegistreren {
               team: this.team,
               hulpvraag: null,
             });
-            await this.koppelen.koppel(gemeente, opslag, id, 'cliënt', { soort: 'bsn', bsn, herkomst: 'invoer' });
+            const cliënt = await this.koppelen.koppel(gemeente, opslag, id, 'cliënt', {
+              soort: 'bsn',
+              bsn,
+              herkomst: 'invoer',
+            });
             await opslag.registreerAlsMelding(k.id, id, medewerker.id, tijdstip);
-            await opslag.schrijfAudit(regel('registreren als melding', 'melding', id));
-            return {
-              gelukt: {
-                contactmoment: k.id,
+            const bevestiging = bevestigOntvangst(meldingsdatum);
+            if (await opslag.heeftInstemming(cliënt.persoon)) {
+              await opslag.voegBerichtToe({
+                id: `B-${this.nieuwId()}`,
+                persoon: cliënt.persoon,
                 melding: id,
-                meldingsdatum,
-                bevestiging: bevestigOntvangst(meldingsdatum),
-              },
-            };
+                soort: 'ontvangstbevestiging',
+                inhoud: bevestiging,
+                toegankelijkOp: tijdstip,
+              });
+            }
+            await opslag.schrijfAudit(regel('registreren als melding', 'melding', id));
+            return { gelukt: { contactmoment: k.id, melding: id, meldingsdatum, bevestiging } };
           }),
         bezet,
       ),

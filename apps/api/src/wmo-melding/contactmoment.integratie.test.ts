@@ -312,6 +312,49 @@ describe('contactmomenten (R-019, GC-033 t/m GC-035)', () => {
     ]);
   });
 
+  it('Kees stemde in met het portaal: na registreren staat de ontvangstbevestiging als bericht klaar (besluit 10, #274)', async () => {
+    // Instemming kan niet terug; Kees krijgt haar ook in andere tests (LES-0011). Zo staat ze er zeker.
+    const gemeld = await vraag('POST', '/portaal/meldingen', 'kees', {
+      hulpvraag: 'Synthetische hulpvraag',
+      melding: { voor: 'zichzelf' },
+      instemmingPortaal: true,
+    });
+    expect(gemeld.status).toBe(201);
+    const vastgelegd = await vraag('POST', '/contactmomenten', 'fatima', contact({ bsn: BSN_KEES }));
+    const k = (await vastgelegd.json()) as { id: string };
+
+    const antwoord = await vraag('POST', `/contactmomenten/${k.id}/melding`, 'daan');
+    expect(antwoord.status).toBe(201);
+    const geregistreerd = (await antwoord.json()) as {
+      melding: string;
+      bevestiging: { onderzoek: { einddatum: string }; persoonlijkPlan: { totEnMet: string } };
+    };
+
+    const lijst = (await (await vraag('GET', '/portaal/berichten', 'kees')).json()) as {
+      id: string;
+      melding: string | null;
+      soort: string;
+    }[];
+    const berichten = lijst.filter((b) => b.melding === geregistreerd.melding);
+    expect(berichten).toEqual([expect.objectContaining({ soort: 'ontvangstbevestiging' })]);
+    expect(berichten[0]!.id).not.toContain(geregistreerd.melding);
+    const bericht = (await (await vraag('GET', `/portaal/berichten/${berichten[0]!.id}`, 'kees')).json()) as {
+      inhoud: unknown;
+    };
+    expect(bericht.inhoud).toEqual(geregistreerd.bevestiging);
+    // De datums voor de kennisgeving staan erbij, uit de momentopname (migratie 0024).
+    const rij = await databases
+      .voor(vlietdorp)
+      .selectFrom('bericht')
+      .select(['onderzoek_tot', 'plan_tot'])
+      .where('id', '=', berichten[0]!.id)
+      .executeTakeFirstOrThrow();
+    expect(rij).toEqual({
+      onderzoek_tot: geregistreerd.bevestiging.onderzoek.einddatum,
+      plan_tot: geregistreerd.bevestiging.persoonlijkPlan.totEnMet,
+    });
+  });
+
   it('twee keer tegelijk registreren: de tweede wacht, botst en krijgt 409 met één auditregel; één melding (ADR-0033)', async () => {
     // Echt tegelijk, zonder pg_sleep: transactie A registreert het contactmoment en blijft open. Verzoek B
     // wacht dan op A; dat ziet de test aan pg_blocking_pids. Dan commit A, en B botst op de sleutel.

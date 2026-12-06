@@ -67,3 +67,18 @@ export const regelVerstreken: Werkvoorraadregel = {
   uitleg:
     'Het onderzoek moet uiterlijk op 9 november 2026 klaar zijn: zes weken na de melding van 28 september 2026 (Wmo 2015, art. 2.3.2).',
 };
+
+/**
+ * Het verslag is op 9 november 2026 verstrekt, op de laatste dag van de termijn (zoals GC-063): de termijnstatus is
+ * `onderzoek uitgevoerd`, zonder resterende dagen (R-002, R-013; besluit 9).
+ */
+export const regelOnderzoekUitgevoerd: Werkvoorraadregel = {
+  id: 'M-8',
+  meldingsdatum: '2026-09-28',
+  status: 'in behandeling',
+  einddatum: '2026-11-09',
+  termijnstatus: 'onderzoek uitgevoerd',
+  resterendeDagen: null,
+  uitleg:
+    'Het onderzoek moet uiterlijk op 9 november 2026 klaar zijn: zes weken na de melding van 28 september 2026 (Wmo 2015, art. 2.3.2).',
+};

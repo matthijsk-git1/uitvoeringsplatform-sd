@@ -54,6 +54,8 @@ describe('scheiding tussen gemeenten', () => {
       toegewezenAan: 'consulent-fatima',
       status: 'nieuw',
       team: STANDAARDTEAM,
+      // Nog geen verslag verstrekt (R-013; voor de termijnstatus, besluit 9).
+      eersteVerstrekking: null,
     });
     expect(await opslag.haal(heuvelstad, id)).toBeUndefined();
   });

@@ -122,9 +122,9 @@ staat het gedrag wel in de code; de test komt bij het overnemen.
   het plan kan indienen) gaat over de bouw, niet over het gedrag; geen case. Vrijgeven intrekken en
   het formele inzageverzoek: [Q]'s in R-018.
 
-## Concept-cases van spoor 8 (de kennisgeving per 2027 en berichten)
+## Concept-cases van spoor 8 (de kennisgeving per 2027, berichten en de termijnstatus)
 
-Zelfde afspraken als hierboven; een eigen voorlopig nummer `V-KG<n>`, zodat het niet botst met de `V-n` van spoor 5.
+Zelfde afspraken als hierboven; een eigen voorlopig nummer `V-KG<n>` of `V-TS<n>`, zodat het niet botst met de `V-n` van spoor 5.
 
 | Concept | Onderwerp | Regel | Wacht op | Getoetst nu |
 | --- | --- | --- | --- | --- |
@@ -132,3 +132,5 @@ Zelfde afspraken als hierboven; een eigen voorlopig nummer `V-KG<n>`, zodat het 
 | V-KG2 | Een bericht van 31 december, de kennisgeving op 1 januari | R-021 | Beoordeling door Matthijs; vraag 4 voor de juridische toets (ADR-0031) | Ja: de peildatum is de dag van de kennisgeving (unit, `kennisgever.test.ts`) |
 | V-KG3 | Na registreren als melding een bericht, als de cliënt al instemde | R-019, R-021 | Beoordeling door Matthijs (besluit 10, #274) | Ja: `contactmoment.test.ts` en de integratietest van het contactmoment |
 | V-KG4 | Na registreren als melding geen bericht zonder instemming | R-019, R-021 | Beoordeling door Matthijs (besluit 10, #274) | Ja: `contactmoment.test.ts` |
+| V-TS1 | Na het verstrekken staat de melding als "onderzoek uitgevoerd" in de werkvoorraad | R-002, R-013 | Beoordeling door Matthijs (besluit 9) | Ja: `termijnstatus.test.ts`, `werkvoorraad.test.ts`, `teamwerkvoorraad.test.ts` en de integratietest van de werkvoorraad |
+| V-TS2 | Meldingen met een uitgevoerd onderzoek onderaan de werkvoorraad (voorstel voor de sortering) | R-003 | Keuze van Matthijs (besluit 9) | Ja: `werkvoorraad.test.ts` en `teamwerkvoorraad.test.ts` |

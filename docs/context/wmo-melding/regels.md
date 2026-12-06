@@ -77,11 +77,14 @@ Code verwijst naar het regel-ID.
   - `let op`: 1 tot en met 14 dagen
   - `vandaag`: 0 dagen
   - `verstreken`: minder dan 0 dagen
+  - `onderzoek uitgevoerd`: het onderzoek is op of vóór de peildatum uitgevoerd (R-013), ongeacht de resterende
+    dagen; dan zonder resterende dagen, en ook als het einde van de termijn niet te bepalen is. De melding blijft in
+    de werkvoorraad zolang de status `afgerond` niet bestaat [P] (besluit 9, Matthijs 2026-12-05; concept V-TS1)
 - Dat de resterende dagen kalenderdagen zijn, staat er niet letterlijk; het volgt uit R-001
   [A].
 - De grenzen zijn een voorstel en worden later per gemeente configureerbaar binnen kaders.
-- Golden cases: GC-004 tot en met GC-008, en GC-010
-- Code: `apps/api/src/wmo-melding/domain/termijnstatus.ts`
+- Golden cases: GC-004 tot en met GC-008, en GC-010; concept V-TS1 in `wacht-op-plan/`
+- Code: `apps/api/src/wmo-melding/domain/termijnstatus.ts`; de regel per melding in `werkvoorraad-regel.ts`
 
 ## R-003 Sortering werkvoorraad
 
@@ -90,7 +93,11 @@ Code verwijst naar het regel-ID.
 - Regel: de werkvoorraad sorteert op einddatum onderzoekstermijn (R-001), oudste eerst; bij
   gelijke einddatum op meldingsdatum, oudste eerst; bij gelijke einddatum en meldingsdatum op
   melding-ID, oplopend (besluit Matthijs, 2026-10-16), zodat de volgorde altijd vastligt.
-- Golden cases: GC-009
+- Meldingen zonder te bepalen einde (een jaar buiten de feestdagentabel) staan daarna, op meldingsdatum en ID
+  (ADR-0015). Meldingen met de termijnstatus `onderzoek uitgevoerd` (R-002) staan helemaal onderaan, onderling ook
+  volgens deze regel [P] (voorstel bij besluit 9, concept V-TS2; Matthijs kiest). Zo staat bovenaan wat nog binnen
+  de termijn moet.
+- Golden cases: GC-009; concept V-TS2 in `wacht-op-plan/`
 - Code: `apps/api/src/wmo-melding/domain/werkvoorraad-volgorde.ts`
 
 ## R-004 Status van een melding
@@ -427,10 +434,9 @@ zaak volgen`). Wie nog geen persoon is, krijgt een lege lijst zonder auditregel.
   - Binnen de termijn als die dag niet na het einde van de onderzoekstermijn ligt (R-001); onbekend
     als die einddatum niet te bepalen is.
   - Afgeleid, niet opgeslagen; de consulent ziet het bij `GET /meldingen/:id`.
-- Open vragen:
-  - [Q] De termijnstatus in de werkvoorraad (R-002) houdt nog geen rekening met een uitgevoerd
-    onderzoek (`besluiten-briefing-d.md` punt 19).
-- Golden cases: GC-063, GC-064
+  - In de werkvoorraad van consulent en teamleider: de termijnstatus `onderzoek uitgevoerd` vanaf die dag (R-002,
+    besluit 9 van 2026-12-05; `besluiten-briefing-d.md` punt 19), onderaan (R-003).
+- Golden cases: GC-063, GC-064; concepten V-TS1 en V-TS2 in `wacht-op-plan/`
 - Code: `onderzoekUitgevoerd` in `apps/api/src/wmo-melding/domain/verslag.ts`
 
 ## R-014 Verstrekken en het verslag in het portaal (voorlopig)

@@ -4,7 +4,8 @@ import { json } from './basis';
 
 // De werkvoorraad van de consulent: de meldingen die aan jou zijn toegewezen, elk als regel met de termijn.
 
-const termijnstatusSchema = z.enum(['ruim', 'let op', 'vandaag', 'verstreken']);
+// `onderzoek uitgevoerd`: na de eerste verstrekking van het verslag (R-002, R-013; besluit 9).
+const termijnstatusSchema = z.enum(['ruim', 'let op', 'vandaag', 'verstreken', 'onderzoek uitgevoerd']);
 
 /** Eén regel van de werkvoorraad. Het schema van één melding (`./melding.ts`) breidt dit uit. */
 export const werkvoorraadregelSchema = z.object({

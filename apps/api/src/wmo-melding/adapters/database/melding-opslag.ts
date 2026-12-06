@@ -1,6 +1,6 @@
-import type { Selectable } from 'kysely';
+import type { Kysely, Selectable } from 'kysely';
 import { type AuditRegel, auditrij } from '../../../audit/audittrail.js';
-import type { MeldingTabel } from '../../../database/schema.js';
+import type { MeldingTabel, Schema } from '../../../database/schema.js';
 import type { GemeenteId } from '../../../gemeente/gemeente.js';
 import type { GemeenteDatabases } from '../../../gemeente/gemeente-databases.js';
 import type {
@@ -24,15 +24,34 @@ export interface MeldingRecord {
   status: Status;
   /** Het team waar de melding ligt (ADR-0020). */
   team: string;
+  /** ISO-tijdstip van de eerste verstrekking van het verslag, of null (R-013; voor de termijnstatus, besluit 9). */
+  eersteVerstrekking: string | null;
 }
 
-const naarRecord = (rij: Selectable<MeldingTabel>): MeldingRecord => ({
+type MeldingRij = Selectable<MeldingTabel> & { eerste_verstrekking: Date | string | null };
+
+const naarRecord = (rij: MeldingRij): MeldingRecord => ({
   id: rij.id,
   meldingsdatum: rij.meldingsdatum,
   toegewezenAan: rij.toegewezen_aan,
   status: parseStatus(rij.status),
   team: rij.team,
+  eersteVerstrekking: rij.eerste_verstrekking === null ? null : new Date(rij.eerste_verstrekking).toISOString(),
 });
+
+/** De melding met het tijdstip van de eerste verstrekking van het verslag (R-013), in één query. */
+const meldingen = (db: Kysely<Schema>) =>
+  db
+    .selectFrom('melding')
+    .selectAll('melding')
+    .select((eb) =>
+      eb
+        .selectFrom('verslagversie')
+        .innerJoin('verslag', 'verslag.id', 'verslagversie.verslag')
+        .whereRef('verslag.melding', '=', 'melding.id')
+        .select((e) => e.fn.min('verslagversie.verstrekt_op').as('eerste'))
+        .as('eerste_verstrekking'),
+    );
 
 /** Opslag van meldingen; elke aanroep is gebonden aan één gemeente (ADR-0012). */
 export class MeldingOpslag implements MeldingenSchrijver, MeldingInhoudLezer, OpenTakenLezer {
@@ -43,7 +62,10 @@ export class MeldingOpslag implements MeldingenSchrijver, MeldingInhoudLezer, Op
   }
 
   /** Zonder status wordt een melding nieuw (R-004). */
-  async opslaan(gemeente: GemeenteId, melding: Omit<MeldingRecord, 'status'> & { status?: Status }): Promise<void> {
+  async opslaan(
+    gemeente: GemeenteId,
+    melding: Omit<MeldingRecord, 'status' | 'eersteVerstrekking'> & { status?: Status },
+  ): Promise<void> {
     await this.#databases
       .voor(gemeente)
       .insertInto('melding')
@@ -58,12 +80,7 @@ export class MeldingOpslag implements MeldingenSchrijver, MeldingInhoudLezer, Op
   }
 
   async haal(gemeente: GemeenteId, id: string): Promise<MeldingRecord | undefined> {
-    const rij = await this.#databases
-      .voor(gemeente)
-      .selectFrom('melding')
-      .selectAll()
-      .where('id', '=', id)
-      .executeTakeFirst();
+    const rij = await meldingen(this.#databases.voor(gemeente)).where('melding.id', '=', id).executeTakeFirst();
     return rij && naarRecord(rij);
   }
 
@@ -138,11 +155,8 @@ export class MeldingOpslag implements MeldingenSchrijver, MeldingInhoudLezer, Op
 
   /** De meldingen die aan deze consulent zijn toegewezen, in de database van de eigen gemeente. */
   async toegewezenAan(gemeente: GemeenteId, consulentId: string): Promise<MeldingRecord[]> {
-    const rijen = await this.#databases
-      .voor(gemeente)
-      .selectFrom('melding')
-      .selectAll()
-      .where('toegewezen_aan', '=', consulentId)
+    const rijen = await meldingen(this.#databases.voor(gemeente))
+      .where('melding.toegewezen_aan', '=', consulentId)
       .execute();
     return rijen.map(naarRecord);
   }
@@ -150,12 +164,7 @@ export class MeldingOpslag implements MeldingenSchrijver, MeldingInhoudLezer, Op
   /** De meldingen die bij een van deze teams liggen, in de database van de eigen gemeente (ADR-0020). */
   async bijTeams(gemeente: GemeenteId, teams: readonly string[]): Promise<MeldingRecord[]> {
     if (teams.length === 0) return [];
-    const rijen = await this.#databases
-      .voor(gemeente)
-      .selectFrom('melding')
-      .selectAll()
-      .where('team', 'in', teams)
-      .execute();
+    const rijen = await meldingen(this.#databases.voor(gemeente)).where('melding.team', 'in', teams).execute();
     return rijen.map(naarRecord);
   }
 

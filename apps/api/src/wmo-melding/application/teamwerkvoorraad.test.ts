@@ -16,6 +16,15 @@ const meldingen: MeldingGegevens[] = [
   { id: 'M-3', meldingsdatum: '2026-10-12', toegewezenAan: null, status: 'nieuw', team: 'noord' },
   { id: 'M-4', meldingsdatum: '2026-10-05', toegewezenAan: 'u-daan', status: 'afgerond', team: 'noord' },
   { id: 'M-5', meldingsdatum: '2026-10-12', toegewezenAan: null, status: 'nieuw', team: 'zuid' },
+  // Zoals GC-063: verslag verstrekt op 2026-11-09 (besluit 9, concepten V-TS1 en V-TS2).
+  {
+    id: 'M-7',
+    meldingsdatum: '2026-09-28',
+    toegewezenAan: 'u-daan',
+    status: 'in behandeling',
+    team: 'noord',
+    eersteVerstrekking: '2026-11-09T09:00:00.000Z',
+  },
 ];
 
 function opzet(lidmaatschappen: Record<string, Lidmaatschap[]>) {
@@ -53,7 +62,17 @@ describe('teamwerkvoorraad bekijken (ADR-0020, besluiten-teamleider T4 t/m T6)',
     expect(regels.map((r) => [r.id, r.team, r.toegewezenAan])).toEqual([
       ['M-3', 'noord', null],
       ['M-1', 'noord', 'u-fatima'],
+      // V-TS2: een uitgevoerd onderzoek onderaan.
+      ['M-7', 'noord', 'u-daan'],
     ]);
+  });
+
+  it('V-TS1: een melding met een uitgevoerd onderzoek heeft de status onderzoek uitgevoerd, net als bij de consulent', async () => {
+    const { teamwerkvoorraad } = opzet(taraLeidtNoord);
+
+    const m7 = (await teamwerkvoorraad.voor(tara, peildatum)).meldingen.find((r) => r.id === 'M-7');
+
+    expect(m7).toMatchObject({ einddatum: '2026-11-09', termijnstatus: 'onderzoek uitgevoerd', resterendeDagen: null });
   });
 
   it('per melding termijnstatus en uitleg, net als bij de consulent (R-001, R-002)', async () => {
@@ -80,7 +99,7 @@ describe('teamwerkvoorraad bekijken (ADR-0020, besluiten-teamleider T4 t/m T6)',
     await teamwerkvoorraad.voor(tara, peildatum);
 
     expect(audit).toEqual(
-      ['M-3', 'M-1'].map((objectId) => ({
+      ['M-3', 'M-1', 'M-7'].map((objectId) => ({
         gemeente: 'vlietdorp',
         regel: {
           actor: 'u-tara',
@@ -122,6 +141,7 @@ describe('teamwerkvoorraad bekijken (ADR-0020, besluiten-teamleider T4 t/m T6)',
       ['M-3', 'noord'],
       ['M-5', 'zuid'],
       ['M-1', 'noord'],
+      ['M-7', 'noord'],
     ]);
   });
 

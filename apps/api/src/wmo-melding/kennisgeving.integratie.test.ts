@@ -204,6 +204,55 @@ describe('de kennisgeving per e-mail (GC-051 verwachting 2; R-021, ADR-0031)', (
     for (const geheim of [HULPVRAAG, kees.melding, voornamen, achternaam]) expect(Text).not.toContain(geheim);
   });
 
+  it('V-KG5: een bericht bij het verslag; vanaf 2027-01-01 noemt de mail het verslag, gelezen als kennisgever', async () => {
+    const kees = await meldMetVoorkeur('kees', true);
+    // Een verstrekte versie met haar bericht, zoals VerslagVerstrekken ze in één transactie schrijft (migratie 0025).
+    const db = databases.voor(vlietdorp);
+    const { persoon } = await db
+      .selectFrom('bericht')
+      .select('persoon')
+      .where('id', '=', kees.bericht)
+      .executeTakeFirstOrThrow();
+    const verslag = `V-${randomUUID()}`;
+    const bericht = `B-${randomUUID()}`;
+    const verstrektOp = later(kees.toegankelijkOp, 1);
+    await db.transaction().execute(async (trx) => {
+      await trx.insertInto('verslag').values({ id: verslag, melding: kees.melding }).execute();
+      await trx
+        .insertInto('verslagversie')
+        .values({ verslag, versie: 1, verstrekt_op: verstrektOp, verstrekt_aan: persoon, verstrekt_door: 'C-15' })
+        .execute();
+      await trx
+        .insertInto('bericht')
+        .values({
+          id: bericht,
+          persoon,
+          melding: kees.melding,
+          soort: 'verslag',
+          inhoud: JSON.stringify({ verslag, versie: 1, verstrektOp }),
+          toegankelijk_op: verstrektOp,
+          verslag,
+          versie: 1,
+        })
+        .execute();
+    });
+
+    await kennisgever.ronde(vlietdorp, '2027-01-12T10:01:00.000Z');
+
+    expect(await pogingen(bericht)).toEqual([expect.objectContaining({ uitkomst: 'verstuurd' })]);
+    const mails = await mailsAan(kees.adres, 2);
+    const teksten = await Promise.all(
+      mails.map(
+        async (m) => ((await (await fetch(`${MAILPIT}/api/v1/message/${m.ID}`)).json()) as { Text: string }).Text,
+      ),
+    );
+    const Text = teksten.find((t) => t.includes(`/berichten/${bericht}`)) ?? '';
+    expect(Text).toContain('Wat het is: Het verslag van het onderzoek naar uw situatie (Wmo 2015, art. 2.3.2 lid 8).');
+    expect(Text).toContain('U kunt nu een aanvraag doen (Wmo 2015, art. 2.3.2 lid 9).');
+    expect(Text).not.toContain('Termijn:');
+    for (const geheim of [HULPVRAAG, kees.melding, verslag]) expect(Text).not.toContain(geheim);
+  });
+
   it('elke poging een auditregel van de kennisgever op het bericht; het adres staat nergens in de audit', async () => {
     const kees = await meldMetVoorkeur('kees', true);
     await kennisgever.ronde(vlietdorp, later(kees.toegankelijkOp, 1));
@@ -366,14 +415,15 @@ describe('de rol kennisgever_<gemeente> (ADR-0031): alleen wat de kennisgever no
   const geweigerd = async (query: ReturnType<typeof sql>) =>
     expect(query.execute(kennisgeverDatabases.voor(vlietdorp))).rejects.toThrow(/permission denied/);
 
-  it('leest van een bericht alleen wie, wanneer, de soort en de twee datums, niet de inhoud (migratie 0024)', async () => {
+  it('leest van een bericht alleen wie, wanneer, de soort, de twee datums en de versie, niet de inhoud (0024, 0025)', async () => {
     await expect(
-      sql`select id, persoon, toegankelijk_op, soort, onderzoek_tot, plan_tot from bericht limit 1`.execute(
+      sql`select id, persoon, toegankelijk_op, soort, onderzoek_tot, plan_tot, versie from bericht limit 1`.execute(
         kennisgeverDatabases.voor(vlietdorp),
       ),
     ).resolves.toBeDefined();
     await geweigerd(sql`select melding from bericht limit 1`);
     await geweigerd(sql`select inhoud from bericht limit 1`);
+    await geweigerd(sql`select verslag from bericht limit 1`);
     await geweigerd(sql`select * from bericht limit 1`);
   });
 

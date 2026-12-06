@@ -4,6 +4,7 @@ import type { Onderwerp } from '../domain/verslag.js';
 import { MeldingBezet } from './melding-bezet.js';
 import type { MeldingGegevens } from './poorten.js';
 import type {
+  NieuwVerslagbericht,
   GegevenReactie,
   OpgeslagenConcept,
   OpgeslagenCorrectieverzoek,
@@ -36,6 +37,8 @@ export class GeheugenVerslagopslag implements Verslagtransacties, PortaalVerslag
   /** Per verslag en versie de reacties, in volgorde; de laatste telt. */
   reacties: { verslag: string; versie: number; persoon: string; reactie: GegevenReactie }[] = [];
   correctieverzoeken: OpgeslagenCorrectieverzoek[] = [];
+  /** De berichten bij verstrekte versies (R-021). */
+  berichten: NieuwVerslagbericht[] = [];
   /** De taken `correctieverzoek`; de eigenaar wordt afgeleid, dus die staat hier niet. */
   taken: { melding: string; correctieverzoek: string; afgehandeld: { door: string; tijdstip: string } | null }[] = [];
   audit: { gemeente: GemeenteId; regel: AuditRegel }[] = [];
@@ -51,6 +54,7 @@ export class GeheugenVerslagopslag implements Verslagtransacties, PortaalVerslag
       versies: new Map([...this.versies].map(([k, v]) => [k, [...v]])),
       reacties: [...this.reacties],
       correctieverzoeken: [...this.correctieverzoeken],
+      berichten: [...this.berichten],
       taken: [...this.taken],
       audit: [...this.audit],
     };
@@ -112,6 +116,17 @@ export class GeheugenVerslagopslag implements Verslagtransacties, PortaalVerslag
       voegVersieToe: async (verslag: string, versie: Versie, _door: string, onderwerpen: readonly Onderwerp[]) => {
         eisLock(meldingVan(verslag));
         this.versies.set(verslag, [...(this.versies.get(verslag) ?? []), { ...versie, onderwerpen }]);
+      },
+      voegVerslagberichtToe: async (bericht) => {
+        eisLock(bericht.melding);
+        // Zoals de unieke index in de database: één bericht per versie, en de versie moet bestaan (foreign key).
+        if (this.berichten.some((b) => b.verslag === bericht.verslag && b.versie === bericht.versie)) {
+          throw new Error('al een bericht bij deze versie (unique in de database)');
+        }
+        if (!(this.versies.get(bericht.verslag) ?? []).some((v) => v.versie === bericht.versie)) {
+          throw new Error('geen versie bij dit bericht (foreign key in de database)');
+        }
+        this.berichten.push(bericht);
       },
       onderwerpenVan: async (verslag, versie) => [
         ...((this.versies.get(verslag) ?? []).find((v) => v.versie === versie)?.onderwerpen ?? []),

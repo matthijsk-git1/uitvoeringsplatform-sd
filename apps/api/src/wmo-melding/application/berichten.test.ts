@@ -5,7 +5,7 @@ import { GesimuleerdeBrp } from '../../personen/adapters/gesimuleerde-brp.js';
 import { parseBsn } from '../../personen/domain/koppelen.js';
 import { statusVoorWeigering } from '../adapters/http/werkvoorraad.controller.js';
 import type { Kennisgevingvoorkeur } from '../domain/bericht.js';
-import { Berichten, type Berichttransacties } from './berichten.js';
+import { type Bericht, Berichten, type Berichttransacties } from './berichten.js';
 import type { PortaalLezer } from './eigen-zaak-inzien.js';
 import { GeheugenZaakopslag, volgnummers } from './geheugen-zaakopslag.testhulp.js';
 import { MeldingIndienen } from './melding-indienen.js';
@@ -56,11 +56,19 @@ function opzet() {
     const i = voorkeuren.findLastIndex((v) => v.persoon === p);
     return i === -1 ? null : i;
   };
+  // Berichten bij een verstrekte versie (R-014, R-021) en de laatste versie per verslag.
+  const verslagberichten: Bericht[] = [];
+  const laatsteVersies = new Map<string, number>();
+  const alle = (): Bericht[] => [...zaken.berichten, ...verslagberichten];
   const transacties: Berichttransacties = {
     binnen: async (gemeente, werk) =>
       werk({
-        berichtenVan: async (p) => zaken.berichten.filter((b) => b.persoon === p).reverse(),
-        bericht: async (id) => zaken.berichten.find((b) => b.id === id),
+        berichtenVan: async (p) =>
+          alle()
+            .filter((b) => b.persoon === p)
+            .reverse(),
+        bericht: async (id) => alle().find((b) => b.id === id),
+        laatsteVersie: async (verslag) => laatsteVersies.get(verslag),
         voorkeur: async (p) => voorkeuren.filter((v) => v.persoon === p).at(-1)?.voorkeur,
         voegVoorkeurToe: async (p, voorkeur, tijdstip) => void voorkeuren.push({ persoon: p, voorkeur, tijdstip }),
         moetOpnieuwInstellen: async (p) =>
@@ -77,6 +85,8 @@ function opzet() {
   };
   return {
     zaken,
+    verslagberichten,
+    laatsteVersies,
     melden,
     voorkeuren,
     markeringen,
@@ -235,5 +245,69 @@ describe('berichten: randgevallen (R-021; B-007 art. 2:8)', () => {
 
     expect(statusVoorWeigering(await fout(t.berichten.stelIn(KEES, { wilKennisgeving: true })))).toBe(422);
     expect(await t.berichten.voorkeur(KEES)).toMatchObject({ opnieuwInstellen: true });
+  });
+});
+
+describe('een bericht bij het verslag openen (R-014, R-021; V-KG5, V-KG6)', () => {
+  const verslagbericht = (id: string, versie: number, verstrektOp: string): Bericht => ({
+    id,
+    persoon: 'P-1',
+    melding: 'M-1',
+    soort: 'verslag',
+    inhoud: { verslag: 'V-1', versie, verstrektOp },
+    toegankelijkOp: verstrektOp,
+  });
+
+  it('versie 1 zonder latere versie: het bericht noemt versie en dag, nieuwereVersie is false', async () => {
+    const t = opzet();
+    t.verslagberichten.push(verslagbericht('B-a', 1, '2027-01-12T10:00:00.000Z'));
+    t.laatsteVersies.set('V-1', 1);
+
+    const bericht = await t.berichten.inzien(KEES, 'B-a');
+
+    expect(bericht).toEqual({
+      id: 'B-a',
+      melding: 'M-1',
+      soort: 'verslag',
+      inhoud: { verslag: 'V-1', versie: 1, verstrektOp: '2027-01-12T10:00:00.000Z' },
+      toegankelijkOp: '2027-01-12T10:00:00.000Z',
+      nieuwereVersie: false,
+    });
+    expect(t.audit.map((a) => [a.regel.handeling, a.regel.objecttype, a.regel.objectId])).toEqual([
+      ['raadplegen', 'bericht', 'B-a'],
+    ]);
+  });
+
+  it('V-KG6: het bericht over versie 1 blijft zoals het was en zegt dat er een nieuwere versie is', async () => {
+    const t = opzet();
+    t.verslagberichten.push(verslagbericht('B-a', 1, '2027-01-12T10:00:00.000Z'));
+    t.verslagberichten.push(verslagbericht('B-b', 2, '2027-01-19T14:00:00.000Z'));
+    t.laatsteVersies.set('V-1', 2);
+
+    const eerste = await t.berichten.inzien(KEES, 'B-a');
+    const tweede = await t.berichten.inzien(KEES, 'B-b');
+
+    expect(eerste.inhoud).toEqual({ verslag: 'V-1', versie: 1, verstrektOp: '2027-01-12T10:00:00.000Z' });
+    expect(eerste.nieuwereVersie).toBe(true);
+    expect(tweede.nieuwereVersie).toBe(false);
+  });
+
+  it('een ander kan het bericht bij het verslag niet openen: 404 met raadplegen geweigerd', async () => {
+    const t = opzet();
+    t.verslagberichten.push(verslagbericht('B-a', 1, '2027-01-12T10:00:00.000Z'));
+
+    expect(statusVoorWeigering(await fout(t.berichten.inzien(MARIEKE, 'B-a')))).toBe(404);
+    expect(t.audit.map((a) => a.regel.handeling)).toEqual(['raadplegen geweigerd']);
+  });
+
+  it('een ontvangstbevestiging krijgt geen nieuwereVersie', async () => {
+    const t = opzet();
+    await t.melden.indienen(KEES, {
+      hulpvraag: 'Synthetisch: hulp bij het huishouden.',
+      melding: { voor: 'zichzelf' },
+      instemmingPortaal: true,
+    });
+
+    expect(await t.berichten.inzien(KEES, 'B-1')).not.toHaveProperty('nieuwereVersie');
   });
 });

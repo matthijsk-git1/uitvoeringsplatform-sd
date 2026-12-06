@@ -243,6 +243,22 @@ function opslagIn(trx: Transaction<Schema>, gemeente: GemeenteId): Verslagopslag
         })
         .execute();
     },
+    voegVerslagberichtToe: async (b) => {
+      // R-021, ADR-0031 en ADR-0028 (aanvullingen 2026-12-06): een verwijzing naar de versie, nooit de onderwerpen.
+      await trx
+        .insertInto('bericht')
+        .values({
+          id: b.id,
+          persoon: b.persoon,
+          melding: b.melding,
+          soort: 'verslag',
+          inhoud: JSON.stringify({ verslag: b.verslag, versie: b.versie, verstrektOp: b.toegankelijkOp }),
+          toegankelijk_op: b.toegankelijkOp,
+          verslag: b.verslag,
+          versie: b.versie,
+        })
+        .execute();
+    },
     voegVersieToe: async (verslag, versie, door, onderwerpen) => {
       await trx
         .insertInto('verslagversie')

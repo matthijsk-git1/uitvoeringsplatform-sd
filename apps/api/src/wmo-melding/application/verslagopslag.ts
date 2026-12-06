@@ -47,6 +47,35 @@ export interface NieuwCorrectieverzoek {
   readonly ingediendOp: string;
 }
 
+/**
+ * Het bericht bij een verstrekte versie (R-014, R-017, R-021; ADR-0031 en ADR-0028, aanvullingen 2026-12-06): voor de
+ * cliënt, toegankelijk op het tijdstip van verstrekken, met een eigen willekeurig ID (KG11). Geen onderwerpen.
+ */
+export interface NieuwVerslagbericht {
+  readonly id: string;
+  readonly persoon: string;
+  readonly melding: string;
+  readonly verslag: string;
+  readonly versie: number;
+  /** ISO-tijdstip; gelijk aan `verstrektOp` van de versie. */
+  readonly toegankelijkOp: string;
+}
+
+/**
+ * Het bericht bij deze versie: aan wie verstrekt is (de cliënt), toegankelijk op het tijdstip van verstrekken
+ * (B-007 art. 2:19 onder b), met het ID `B-<willekeurig>` zoals elk nieuw bericht (KG11).
+ */
+export function verslagbericht(id: string, melding: string, verslag: string, versie: Versie): NieuwVerslagbericht {
+  return {
+    id: `B-${id}`,
+    persoon: versie.verstrektAan,
+    melding,
+    verslag,
+    versie: versie.versie,
+    toegankelijkOp: versie.verstrektOp,
+  };
+}
+
 /** De uitkomst, met wie de consulent was en wanneer (ISO). */
 export type GegevenAfhandeling = Afhandeling & { readonly door: string; readonly tijdstip: string };
 
@@ -82,6 +111,8 @@ export interface Verslagopslag {
   voegReactieToe(verslag: string, versie: number, persoon: string, reactie: GegevenReactie): Promise<void>;
   /** Een momentopname: de versie en haar zeven onderwerpen; daarna verandert ze nooit meer. */
   voegVersieToe(verslag: string, versie: Versie, door: string, onderwerpen: readonly Onderwerp[]): Promise<void>;
+  /** Het bericht bij een verstrekte versie, in dezelfde transactie als de versie (ADR-0028, aanvulling 2026-12-06). */
+  voegVerslagberichtToe(bericht: NieuwVerslagbericht): Promise<void>;
   /** De onderwerpen van een verstrekte versie. */
   onderwerpenVan(verslag: string, versie: number): Promise<Onderwerp[]>;
   /** De correctieverzoeken bij het verslag, oplopend op het tijdstip van indienen. */

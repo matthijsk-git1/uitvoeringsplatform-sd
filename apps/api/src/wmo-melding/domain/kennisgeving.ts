@@ -106,7 +106,7 @@ export const LID_2_VANAF = '2027-01-01';
 
 /**
  * Wat de kennisgever van een bericht weet: de soort en, bij een ontvangstbevestiging, de twee datums uit de
- * momentopname. Niet de rest van de inhoud (dreigingsmodel KG2).
+ * momentopname, en bij een verslag het versienummer. Niet de rest van de inhoud (dreigingsmodel KG2).
  */
 export type BerichtVoorDeMail =
   | {
@@ -114,7 +114,8 @@ export type BerichtVoorDeMail =
       readonly onderzoekTot: Kalenderdatum;
       readonly planTot: Kalenderdatum;
     }
-  | { readonly soort: 'voorkeur opnieuw instellen' };
+  | { readonly soort: 'voorkeur opnieuw instellen' }
+  | { readonly soort: 'verslag'; readonly versie: number };
 
 interface Kennisgevingstekst {
   readonly watHetIs: string;
@@ -134,6 +135,10 @@ type TekstPerSoort = {
  * - Ontvangstbevestiging: volgt R-008 en wat het portaal al toont (B-001 art. 2.3.2 lid 1 en 2; R-VB1, R-VB3: "in
  *   elk geval tot en met").
  * - Voorkeur opnieuw instellen (KG9): eigen productregel, zonder wettelijke claim, zoals het bericht zelf.
+ * - Verslag (R-014, R-017): de tekst van het voorstel van 2026-12-06, vastgesteld door Matthijs op 2026-12-06. Versie 1
+ *   is de schriftelijke weergave van B-001 art. 2.3.2 lid 8; daarmee is het onderzoek uitgevoerd (R-013) en kan een
+ *   aanvraag (lid 9, R-016). Een latere versie ontstaat nu alleen na een verwerkt correctieverzoek (R-017). Geen termijn:
+ *   art. 2.3.2 en R-015 t/m R-017 noemen geen termijn voor een handeling van de inwoner.
  */
 export const KENNISGEVINGSTEKST: TekstPerSoort = {
   ontvangstbevestiging: ({ onderzoekTot, planTot }) => ({
@@ -150,6 +155,21 @@ export const KENNISGEVINGSTEKST: TekstPerSoort = {
     watHetBetekent: 'Tot u dat doet, krijgt u geen e-mail als er een nieuw bericht klaarstaat.',
     termijn: null,
   }),
+  verslag: ({ versie }) =>
+    versie === 1
+      ? {
+          watHetIs: 'Het verslag van het onderzoek naar uw situatie (Wmo 2015, art. 2.3.2 lid 8).',
+          watHetBetekent:
+            'Het onderzoek is daarmee uitgevoerd. U kunt nu een aanvraag doen (Wmo 2015, art. 2.3.2 lid 9). ' +
+            'In het verslag kunt u laten weten of het klopt, en om een correctie vragen.',
+          termijn: null,
+        }
+      : {
+          watHetIs: 'Een nieuwe versie van het verslag van het onderzoek, na uw verzoek om correctie.',
+          watHetBetekent:
+            'Deze versie vervangt de vorige. U kunt laten weten of deze versie klopt, en opnieuw om een correctie vragen.',
+          termijn: null,
+        },
 };
 
 function tekstVoor(bericht: BerichtVoorDeMail): Kennisgevingstekst {
@@ -158,6 +178,8 @@ function tekstVoor(bericht: BerichtVoorDeMail): Kennisgevingstekst {
       return KENNISGEVINGSTEKST.ontvangstbevestiging(bericht);
     case 'voorkeur opnieuw instellen':
       return KENNISGEVINGSTEKST['voorkeur opnieuw instellen'](bericht);
+    case 'verslag':
+      return KENNISGEVINGSTEKST.verslag(bericht);
   }
 }
 

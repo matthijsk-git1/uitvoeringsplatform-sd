@@ -355,7 +355,7 @@ export interface BerichtTabel {
   persoon: string;
   /** Null bij een bericht dat bij geen melding hoort (sinds migratie 0021). */
   melding: string | null;
-  /** ontvangstbevestiging of voorkeur opnieuw instellen */
+  /** ontvangstbevestiging, voorkeur opnieuw instellen of verslag (sinds migratie 0025) */
   soort: string;
   /** De momentopname, als JSON; geen vrije tekst van de inwoner. */
   inhoud: ColumnType<unknown, string, never>;
@@ -366,6 +366,12 @@ export interface BerichtTabel {
    */
   onderzoek_tot: ColumnType<string | null, string | null | undefined, never>;
   plan_tot: ColumnType<string | null, string | null | undefined, never>;
+  /**
+   * Alleen bij soort `verslag` (sinds migratie 0025): de verstrekte versie waarnaar het bericht verwijst, met een
+   * foreign key naar `verslagversie`. De kennisgever leest alleen `versie`, niet `verslag` (KG2).
+   */
+  verslag: ColumnType<string | null, string | null | undefined, never>;
+  versie: ColumnType<number | null, number | null | undefined, never>;
 }
 
 /** De voorkeur voor een kennisgeving per e-mail (B-007 art. 2:10 lid 1); de laatste rij telt. */

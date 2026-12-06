@@ -1,3 +1,4 @@
+import { randomUUID } from 'node:crypto';
 import type { AuditRegel } from '../../audit/audittrail.js';
 import { toetsCorrectietekst, verschiltVan } from '../domain/correctie.js';
 import type { Doel } from '../domain/doel.js';
@@ -8,14 +9,22 @@ import { MeldingNietGevonden } from './melding-inzien.js';
 import { ConceptVeranderd, zelfdeBijgewerkt } from './concept-veranderd.js';
 import { geenInstemming, NietVerstrekt } from './niet-verstrekt.js';
 import { magBehandelen, type Medewerker } from './poorten.js';
-import type { OpgeslagenCorrectieverzoek, Versie, Verslagopslag, Verslagtransacties } from './verslagopslag.js';
+import {
+  type OpgeslagenCorrectieverzoek,
+  type Versie,
+  type Verslagopslag,
+  type Verslagtransacties,
+  verslagbericht,
+} from './verslagopslag.js';
 
 // R-017 Een correctieverzoek afhandelen (docs/context/wmo-melding/regels.md; besluiten-briefing-d.md punt 11,
 // 12 en 20; ADR-0029). Alleen de consulent aan wie de melding is toegewezen (T3), met doel `onderzoek`.
 // - Verwerken (GC-059): de onderwerpen in het concept, een nieuwe versie verstrekt aan de cliënt, het
 //   verzoek `verwerkt` met die versie en de taak afgehandeld; samen één handeling, één auditregel
 //   `corrigeren` op het verslag. Een nieuwe versie ontstaat alleen zo (punt 20). De vorige versie blijft
-//   ongewijzigd en heet `vervangen`; het onderzoek blijft uitgevoerd op de eerste verstrekking (R-013).
+//   ongewijzigd en heet `vervangen`; het onderzoek blijft uitgevoerd op de eerste verstrekking (R-013). Bij de
+//   nieuwe versie ontstaat een bericht `verslag` voor de cliënt, met een kennisgeving (R-021; ADR-0028, aanvulling
+//   2026-12-06); geen eigen auditregel. Niet overnemen maakt geen versie en geen bericht.
 // - Niet overnemen (GC-060): alleen met uitleg; het verslag blijft zoals het is, het verzoek hoort erbij.
 //   Eén auditregel `correctie afhandelen` op het correctieverzoek.
 // Weigeren, eerst de toegang: geen toegang of een onbekend verzoek `404` (op de melding); al afgehandeld
@@ -97,6 +106,8 @@ export class CorrectieVerwerken {
     private readonly transacties: Verslagtransacties,
     /** Het tijdstip van nu, ISO met tijdzone. */
     private readonly nu: () => string,
+    /** Een willekeurig ID voor het bericht bij de versie (KG11). */
+    private readonly nieuwId: () => string = randomUUID,
   ) {}
 
   async verwerken(
@@ -171,6 +182,7 @@ export class CorrectieVerwerken {
           const versie: Versie = { versie: laatste.versie + 1, verstrektOp: tijdstip, verstrektAan: cliënt };
           await opslag.bewaarConcept(verslag, tijdstip, medewerker.id, zeven);
           await opslag.voegVersieToe(verslag, versie, medewerker.id, zeven);
+          await opslag.voegVerslagberichtToe(verslagbericht(this.nieuwId(), melding, verslag, versie));
           await opslag.handelCorrectieverzoekAf(verzoek.id, verslag, {
             uitkomst: 'verwerkt',
             nieuweVersie: versie.versie,

@@ -23,6 +23,7 @@ import * as m0021 from './0021-voorkeur-opnieuw-instellen.js';
 import * as m0022 from './0022-bsn-elfproef.js';
 import * as m0023 from './0023-team-id-vorm.js';
 import * as m0024 from './0024-kennisgeving-soort-en-datums.js';
+import * as m0025 from './0025-bericht-bij-het-verslag.js';
 
 // Statisch geïmporteerd, zodat de migraties ook na tsc werken (geen bestanden lezen van schijf).
 const alle: Record<string, Migration> = {
@@ -50,6 +51,7 @@ const alle: Record<string, Migration> = {
   '0022-bsn-elfproef': m0022,
   '0023-team-id-vorm': m0023,
   '0024-kennisgeving-soort-en-datums': m0024,
+  '0025-bericht-bij-het-verslag': m0025,
 };
 
 export const migraties: MigrationProvider = {

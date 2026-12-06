@@ -4,9 +4,39 @@
 //   kunnen bewijzen wanneer (art. 2:25) [F]: daarom een momentopname met het tijdstip.
 // - Binnen 48 uur een elektronische kennisgeving, tenzij de inwoner liet weten die niet te willen
 //   (art. 2:10 lid 1) [F]. Per e-mail, op het adres dat de inwoner opgaf: eigen productregel [P] R-VB1.
+// - R-014, R-017: verstrekken van het verslag is elektronisch verzenden (art. 2:8, 2:19 onder b). Bij elke verstrekte
+//   versie ontstaat daarom een bericht `verslag` dat naar die versie verwijst, zonder de inhoud [P] (voorstel van
+//   2026-12-06, akkoord Matthijs 2026-12-06; ADR-0031 en ADR-0028, aanvullingen 2026-12-06).
 
-export const BERICHTSOORTEN = ['ontvangstbevestiging', 'voorkeur opnieuw instellen'] as const;
+export const BERICHTSOORTEN = ['ontvangstbevestiging', 'voorkeur opnieuw instellen', 'verslag'] as const;
 export type Berichtsoort = (typeof BERICHTSOORTEN)[number];
+
+/**
+ * R-014, R-017: de momentopname van een bericht `verslag`: welke versie van welk verslag toegankelijk werd, en
+ * wanneer. Nooit de onderwerpen; die staan alleen in de versie zelf (ADR-0028).
+ */
+export interface Verslagbericht {
+  readonly verslag: string;
+  readonly versie: number;
+  /** ISO-tijdstip van verstrekken; gelijk aan het tijdstip waarop het bericht toegankelijk werd. */
+  readonly verstrektOp: string;
+}
+
+/** Leest de momentopname van een bericht `verslag` terug; undefined als ze die vorm niet heeft. */
+export function alsVerslagbericht(inhoud: unknown): Verslagbericht | undefined {
+  if (typeof inhoud !== 'object' || inhoud === null) return undefined;
+  const { verslag, versie, verstrektOp } = inhoud as Record<string, unknown>;
+  if (typeof verslag !== 'string' || typeof versie !== 'number' || typeof verstrektOp !== 'string') return undefined;
+  return { verslag, versie, verstrektOp };
+}
+
+/**
+ * R-014, R-021: is er een nieuwere versie dan die van het bericht? Afgeleid bij het openen (ADR-0029); het bericht zelf
+ * verandert niet (B-007 art. 2:25). De inwoner ziet in het portaal alleen de laatste versie.
+ */
+export function nieuwereVersie(bericht: Verslagbericht, laatsteVersie: number | undefined): boolean {
+  return laatsteVersie !== undefined && laatsteVersie > bericht.versie;
+}
 
 /**
  * R-021, KG9: na een herstel uit een back-up krijgt elke inwoner van wie de voorkeur na de back-up veranderde dit

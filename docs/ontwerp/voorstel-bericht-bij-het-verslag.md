@@ -1,7 +1,8 @@
 # Voorstel: een bericht bij elke verstrekte versie van het verslag
 
-Stand 2026-12-06, op `main` na #387. Status: voorstel, wacht op akkoord van Matthijs. Nog niets gebouwd; `regels.md`,
-de code en de dreigingsmodellen zijn in deze stap niet gewijzigd.
+Stand 2026-12-06, op `main` na #387. Status: [F] akkoord van Matthijs op 2026-12-06 ("Akkoord en akkoord op de
+voorgestelde tekst"): de vragen 1 tot en met 6 volgens de [P] (1a, 2a, 3a, 4A, 5a, 6a) en de tekst van de mail zoals
+hieronder. Stap 1 gebouwd met migratie `0025`; stap 2 (schermenboek en axe) volgt.
 
 Aanleiding: de open vraag bij R-014 (stand 2026-12-05). Bij het verstrekken van een verslag ontstaat geen bericht, dus
 er gaat geen kennisgeving uit. Matthijs vroeg het op 2026-12-06 bij het plan (`plan-vervolg-in-sporen.md`), met de

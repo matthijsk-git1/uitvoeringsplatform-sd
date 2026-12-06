@@ -478,6 +478,12 @@ zaak volgen`). Wie nog geen persoon is, krijgt een lege lijst zonder auditregel.
     Productkeuze, geen wettelijke eis (besluit B5 van Matthijs, 2026-12-03, #257; ADR-0028, aanvulling 2026-12-04).
   - De melding blijft `in behandeling`; er wordt niets ondertekend en er ontstaat geen aanvraag (punt
     2 en 4).
+  - [P] Verstrekken maakt ook een bericht voor de cliënt (R-021): soort `verslag`, met een verwijzing naar de verstrekte
+    versie en zonder de inhoud, toegankelijk op het tijdstip van verstrekken. Daarop volgt de kennisgeving van art. 2:10
+    lid 1 (B-007). Hoort bij `verstrekken`; geen eigen auditregel. Een nieuwe versie na een correctie (R-017) maakt een
+    nieuw bericht. Verslagen die vóór 2026-12-06 al verstrekt waren, krijgen geen bericht achteraf. Voorstel van
+    2026-12-06 (`docs/ontwerp/voorstel-bericht-bij-het-verslag.md`), akkoord Matthijs 2026-12-06; ADR-0028 en ADR-0031,
+    aanvullingen 2026-12-06.
   - In het portaal ziet alleen de cliënt het verslag, alleen de laatste verstrekte versie, met de
     zeven onderwerpen en de dag van verstrekken. Een concept is nooit zichtbaar. Wie de melding namens
     een ander deed, krijgt `404`. Elke opvraging schrijft een auditregel met doel `eigen zaak volgen`,
@@ -485,18 +491,16 @@ zaak volgen`). Wie nog geen persoon is, krijgt een lege lijst zonder auditregel.
     een verstrekte versie is.
 - Open vragen:
   - [Q] Verstrekken per post, met de verzenddatum; instemming intrekken of later geven.
-  - [Q] De kennisgeving per e-mail dat er een bericht klaarstaat (GC-051). [F] Het mechanisme is er sinds R-021
-    (ADR-0031), maar alleen voor de ontvangstbevestiging: verstrekken maakt geen bericht (`BERICHTSOORTEN` in
-    `domain/bericht.ts`), dus bij een verstrekt verslag gaat er geen kennisgeving uit. Open blijft of het verslag
-    een bericht wordt (stand 2026-12-05).
   - [Q] Wat de consulent over derden (mantelzorger, netwerk, hun gezondheid) in het verslag mag schrijven
     nu de cliënt de hele verstrekte versie ziet, en of verstrekken dan een tweede persoon vraagt (VS2 in
     `docs/dreigingsmodel/verslag.md`). De vraag aan de privacy officer: `vraag-privacy-officer-vs2.md`.
-- Golden cases: GC-054, GC-055, GC-056, GC-065, GC-066
+- Golden cases: GC-054, GC-055, GC-056, GC-065, GC-066; concepten V-KG5 en V-KG7 (het bericht bij het verslag) in
+  `wacht-op-plan/`
 - Code: `toetsVerstrekken` in `apps/api/src/wmo-melding/domain/verslag.ts`; de use cases
-  `verslag-verstrekken.ts` en `eigen-verslag-inzien.ts`, de reden in `niet-verstrekt.ts`; de routes
-  `POST /meldingen/:id/verslag/verstrekken` en `GET /portaal/meldingen/:id/verslag`; migratie
-  `0011-instemming-portaal.ts`
+  `verslag-verstrekken.ts` en `eigen-verslag-inzien.ts`, de reden in `niet-verstrekt.ts`, het bericht met
+  `verslagbericht` en `voegVerslagberichtToe` (`verslagopslag.ts`); de routes
+  `POST /meldingen/:id/verslag/verstrekken` en `GET /portaal/meldingen/:id/verslag`; migraties
+  `0011-instemming-portaal.ts` en `0025-bericht-bij-het-verslag.ts`
 
 ## R-015 Reageren op het verslag (voorlopig)
 
@@ -553,7 +557,7 @@ zaak volgen`). Wie nog geen persoon is, krijgt een lege lijst zonder auditregel.
     overdragen (R-010).
   - Die consulent handelt het verzoek af, één keer:
     - verwerken: de aangepaste onderwerpen worden een nieuwe versie, verstrekt aan de cliënt (met de
-      instemming van R-014); het verzoek is `verwerkt` met die versie, de taak `afgehandeld`; één
+      instemming van R-014), met een bericht `verslag` en de kennisgeving (R-021) [P]; het verzoek is `verwerkt` met die versie, de taak `afgehandeld`; één
       auditregel `corrigeren` op het verslag. De vorige versie blijft ongewijzigd en heet `vervangen`.
       Verwerken zonder wijziging ten opzichte van de laatste versie kan niet (`422`);
     - niet overnemen: alleen met uitleg (hoogstens 2.000 tekens); het verzoek is `niet overgenomen` en
@@ -589,7 +593,7 @@ zaak volgen`). Wie nog geen persoon is, krijgt een lege lijst zonder auditregel.
   - [Q] Wanneer een correctie juridisch geweigerd mag worden (`twijfels-briefing-d.md`).
   - [Q] Een correctie op initiatief van de consulent, zonder verzoek (`besluiten-briefing-d.md`, punt 20).
   - [Q] Hoe lang vervangen versies bewaard blijven: de bewaartermijn van het dossier (GC-069).
-- Golden cases: GC-058 t/m GC-061
+- Golden cases: GC-058 t/m GC-061; concept V-KG6 (het bericht bij een nieuwe versie) in `wacht-op-plan/`
 - Code: `apps/api/src/wmo-melding/domain/correctie.ts` en `taak.ts`; de use cases `correctie-vragen.ts`
   en `correctie-afhandelen.ts`, de reden in `niet-verstrekt.ts`; de routes
   `POST /portaal/meldingen/:id/verslag/correcties`,
@@ -697,7 +701,10 @@ zaak volgen`). Wie nog geen persoon is, krijgt een lege lijst zonder auditregel.
 - Bron: alleen elektronisch als de inwoner uitdrukkelijk liet weten zo bereikbaar te zijn: B-007 art. 2:8
   [F]. Een bericht in het portaal geldt als verzonden zodra het toegankelijk wordt (art. 2:19 onder b), en
   de gemeente moet kunnen bewijzen wanneer (art. 2:25) [F]. Binnen 48 uur een elektronische kennisgeving,
-  tenzij de inwoner liet weten die niet te willen (art. 2:10 lid 1) [F]. Vanaf 2027-01-01 ontsluit de
+  tenzij de inwoner liet weten die niet te willen (art. 2:10 lid 1) [F]. Verstrekken van het verslag is elektronisch
+  verzenden (R-014: instemming op grond van art. 2:8, verzonden zodra toegankelijk, art. 2:19 onder b); daarom ook daar
+  een bericht en een kennisgeving [P] (voorstel van 2026-12-06, akkoord Matthijs 2026-12-06; eigen lezing, vraag 5 voor
+  de juridische toets in ADR-0031). Vanaf 2027-01-01 ontsluit de
   kennisgeving het bericht, of noemt ze de aard en de rechtsgevolgen en, waar dat zo is, de termijn voor een
   handeling van de inwoner (art. 2:10 lid 2; in werking per 2027-01-01 volgens Stb. 2024, 321, punt 4; B-035) [F]. De
   mail doet beide: de link naar het bericht zelf (optie a) en, vanaf 2027-01-01, per soort bericht wat het is, wat het
@@ -717,6 +724,12 @@ zaak volgen`). Wie nog geen persoon is, krijgt een lege lijst zonder auditregel.
     via het portaal, dan ontstaat de ontvangstbevestiging ook als bericht, toegankelijk op het moment van registreren
     [P] (besluit 10, Matthijs 2026-12-05; #274). Zonder instemming niets; registreren vraagt er niet om. Hoort bij de
     handeling `registreren als melding`; geen eigen auditregel.
+  - Bij elke verstrekte versie van het verslag (R-014, R-017) ontstaat een bericht van soort `verslag` voor de cliënt:
+    een verwijzing naar die versie (verslag, versienummer en tijdstip), niet de inhoud; toegankelijk op het tijdstip
+    van verstrekken. Hoort bij `verstrekken` of `corrigeren`; geen eigen auditregel. Opent de inwoner een bericht over
+    een versie die intussen is vervangen, dan zegt het portaal dat er een nieuwere versie is; het bericht zelf
+    verandert niet (art. 2:25). De link gaat naar het verslag, dat alleen de laatste versie toont (R-014) [P] (ADR-0031
+    en ADR-0028, aanvullingen 2026-12-06).
   - De inwoner ziet alleen de eigen berichten, met doel `eigen zaak volgen` en een auditregel `raadplegen`
     per bericht; een bericht van een ander: `404` met `raadplegen geweigerd`.
   - De inwoner geeft een e-mailadres op voor de kennisgeving en kan zich afmelden; elke keuze is een rij,
@@ -732,11 +745,17 @@ zaak volgen`). Wie nog geen persoon is, krijgt een lege lijst zonder auditregel.
     lid 2) [P] (besluit 15, optie b; ADR-0031, aanvulling 2026-12-05). Bij een ontvangstbevestiging: dat de gemeente
     de melding voor ondersteuning ontving, de datum waarop het onderzoek uiterlijk klaar is en de datum tot en met
     wanneer de inwoner in elk geval een persoonlijk plan kan indienen (R-008, R-VB3). Bij `voorkeur opnieuw
-    instellen`: dat de keuze voor e-mail opnieuw moet, en dat er tot dan geen e-mail komt; geen termijn. De datums
+    instellen`: dat de keuze voor e-mail opnieuw moet, en dat er tot dan geen e-mail komt; geen termijn. Bij `verslag`,
+    versie 1: dat het het verslag van het onderzoek is (B-001 art. 2.3.2 lid 8), dat het onderzoek daarmee is
+    uitgevoerd, dat de inwoner nu een aanvraag kan doen (lid 9), en dat hij kan laten weten of het klopt en om een
+    correctie kan vragen; bij een latere versie: dat het een nieuwe versie is na zijn verzoek om correctie, die de
+    vorige vervangt. Geen termijn: de wet noemt geen termijn voor een handeling van de inwoner na het verslag (tekst
+    vastgesteld door Matthijs, 2026-12-06). De datums
     komen uit de momentopname van het bericht (art. 2:25), niet opnieuw berekend. De teksten stelt Matthijs vast; een
     nieuwe soort bericht krijgt pas een kennisgeving met een eigen tekst. Het onderwerp noemt alleen dat er een
     bericht klaarstaat; nooit een naam, een kenmerk van de melding of de hulpvraag (ADR-0031). De kennisgever leest
-    van een bericht alleen ID, persoon, tijdstip, soort en de twee datums, niet de inhoud (dreigingsmodel KG2).
+    van een bericht alleen ID, persoon, tijdstip, soort, de twee datums en het versienummer van een verslag, niet de
+    inhoud (dreigingsmodel KG2).
   - Het ID van een bericht is een eigen, willekeurig ID, niet afgeleid van de melding: de link zet het in de
     mailbox (dreigingsmodel KG11) [P]. Berichten die al bestonden, houden het ID `B-<melding>`.
   - De kennisgever (systeemactor `kennisgever`, doel `kennisgeving sturen`) beslist op de laatste voorkeur, op
@@ -751,6 +770,9 @@ zaak volgen`). Wie nog geen persoon is, krijgt een lege lijst zonder auditregel.
     geldt, geeft de kennisgever `niet verstuurd` met reden `opnieuw instellen`, ook als de voorkeur aan staat. Een
     nieuwe voorkeur heft de markering op. Het herstel schrijft een auditregel per bericht, als beheer.
 - Open vragen:
+  - [P] Een bericht bij een correctieverzoek dat niet wordt overgenomen (R-017) en bij een vrijgegeven document
+    (R-018): ja, bij allebei, met een eigen voorstel later (vraag 2 van het voorstel van 2026-12-06, akkoord Matthijs
+    2026-12-06). Nog niet gebouwd; tot dan komen ze in het portaal zonder kennisgeving.
   - [Q] Een bericht bij melden namens een ander; post als de inwoner niet instemde (art. 2:8), ook na registreren als
     melding (besluit 10).
   - [Q] Na registreren later dan zeven dagen na het contactmoment noemt het bericht een datum voor het persoonlijk plan
@@ -758,18 +780,21 @@ zaak volgen`). Wie nog geen persoon is, krijgt een lege lijst zonder auditregel.
   - [Q] De berichtenbox van MijnOverheid (art. 2:19 onder c, art. 2:10 lid 3).
   - [Q] De vragen voor de juridische toets in ADR-0031 (aanvulling 2026-12-05): of de link "ontsluiten" is (met
     optie b erbij niet meer beslissend), of "de termijn" ook bij ontsluiten geldt, of het einde van de
-    plangelegenheid een termijn voor een handeling is als een later plan nooit wordt geweigerd (R-VB3), en welk recht
-    geldt voor een kennisgeving in 2027 over een bericht uit 2026 (V-KG2). Wie toetst, is open (besluit 15).
+    plangelegenheid een termijn voor een handeling is als een later plan nooit wordt geweigerd (R-VB3), welk recht
+    geldt voor een kennisgeving in 2027 over een bericht uit 2026 (V-KG2), en of een verstrekt verslag een bericht is in
+    de zin van art. 2:10 lid 1 (vraag 5, aanvulling 2026-12-06). Wie toetst, is open (besluit 15).
   - [Q] Wie in de werkplek ziet dat een kennisgeving na 48 uur nog niet verstuurd is; nu alleen de log.
   - [Q] Het adres laten bevestigen voordat de eerste kennisgeving gaat (dreigingsmodel KG6). Met optie b staat de soort
     bericht met twee datums in de mailbox; daarom dringender. Niet gebouwd.
   - [Q] Na een herstel niet mailen tot de inwoner kiest: past dat bij art. 2:10 lid 1? Juridisch niet getoetst.
 - Golden cases: GC-051; concepten V-KG1 (een kennisgeving in 2027), V-KG2 (een bericht van 31 december, de
-  kennisgeving op 1 januari), V-KG3 en V-KG4 (het bericht na registreren als melding) in `wacht-op-plan/`
+  kennisgeving op 1 januari), V-KG3 en V-KG4 (het bericht na registreren als melding), V-KG5 tot en met V-KG7 (het
+  bericht bij het verslag) in `wacht-op-plan/`
 - Code: `apps/api/src/wmo-melding/domain/bericht.ts` en `kennisgeving.ts` (`linkNaarBericht`, `KENNISGEVINGSTEKST`, `kennisgevingsmail`); de use cases `berichten.ts` en
-  `kennisgever.ts`; het bericht ontstaat in `melding-indienen.ts` en `contactmoment.ts`; de routes in `portaal.controller.ts`; de
+  `kennisgever.ts`; het bericht ontstaat in `melding-indienen.ts`, `contactmoment.ts`, `verslag-verstrekken.ts` en
+  `correctie-afhandelen.ts`; de routes in `portaal.controller.ts`; de
   kennisgever in `apps/api/src/kennisgever/main.ts`; migraties `0016-bericht.ts`,
-  `0017-kennisgevingverzending.ts`, `0021-voorkeur-opnieuw-instellen.ts` en `0024-kennisgeving-soort-en-datums.ts`; het herstel in
+  `0017-kennisgevingverzending.ts`, `0021-voorkeur-opnieuw-instellen.ts`, `0024-kennisgeving-soort-en-datums.ts` en `0025-bericht-bij-het-verslag.ts`; het herstel in
   `apps/api/src/database/herstel.ts`; dreigingsmodel `docs/dreigingsmodel/kennisgeving.md`
 
 ## R-022 Teamleiderschap per team

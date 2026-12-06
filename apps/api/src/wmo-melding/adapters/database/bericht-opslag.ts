@@ -46,6 +46,14 @@ function opslagIn(trx: Transaction<Schema>, gemeente: GemeenteId): Berichtenopsl
       const rij = await trx.selectFrom('bericht').selectAll().where('id', '=', id).executeTakeFirst();
       return rij && berichtUit(rij);
     },
+    laatsteVersie: async (verslag) =>
+      (
+        await trx
+          .selectFrom('verslagversie')
+          .select((eb) => eb.fn.max('versie').as('versie'))
+          .where('verslag', '=', verslag)
+          .executeTakeFirst()
+      )?.versie ?? undefined,
     voorkeur: async (persoon) => {
       const rij = await trx
         .selectFrom('kennisgevingvoorkeur')

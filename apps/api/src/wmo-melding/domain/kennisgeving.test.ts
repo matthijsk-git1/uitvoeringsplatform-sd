@@ -154,6 +154,41 @@ describe('R-021 de kennisgeving per e-mail (B-007 art. 2:10 lid 1, ADR-0031)', (
       expect(regels).toContain(LINK);
     });
 
+    it('een verslag, versie 1 (V-KG5): wat het is, dat het onderzoek is uitgevoerd en een aanvraag kan, geen termijn', () => {
+      const mail = kennisgevingsmail('Vlietdorp', LINK, { soort: 'verslag', versie: 1 }, kalenderdatum('2027-01-12'));
+      const regels = mail.tekst.split('\n');
+      expect(mail.onderwerp).toBe('Er staat een bericht voor u klaar bij gemeente Vlietdorp');
+      expect(regels).toContain(
+        'Wat het is: Het verslag van het onderzoek naar uw situatie (Wmo 2015, art. 2.3.2 lid 8).',
+      );
+      expect(regels).toContain(
+        'Wat het betekent: Het onderzoek is daarmee uitgevoerd. U kunt nu een aanvraag doen (Wmo 2015, art. 2.3.2 ' +
+          'lid 9). In het verslag kunt u laten weten of het klopt, en om een correctie vragen.',
+      );
+      expect(regels.some((r) => r.startsWith('Termijn:'))).toBe(false);
+      expect(regels).toContain(LINK);
+    });
+
+    it('een verslag, een latere versie (V-KG6): een nieuwe versie na een correctieverzoek, geen termijn', () => {
+      const mail = kennisgevingsmail('Vlietdorp', LINK, { soort: 'verslag', versie: 2 }, kalenderdatum('2027-01-19'));
+      const regels = mail.tekst.split('\n');
+      expect(regels).toContain(
+        'Wat het is: Een nieuwe versie van het verslag van het onderzoek, na uw verzoek om correctie.',
+      );
+      expect(regels).toContain(
+        'Wat het betekent: Deze versie vervangt de vorige. U kunt laten weten of deze versie klopt, en opnieuw om ' +
+          'een correctie vragen.',
+      );
+      expect(regels.some((r) => r.startsWith('Termijn:'))).toBe(false);
+      expect(mail.tekst).not.toContain('2.3.2 lid 9');
+    });
+
+    it('een verslag vóór 2027-01-01: alleen dat er een bericht klaarstaat, zoals elke soort', () => {
+      const mail = kennisgevingsmail('Vlietdorp', LINK, { soort: 'verslag', versie: 1 }, kalenderdatum('2026-12-31'));
+      expect(mail.tekst).not.toContain('verslag');
+      expect(mail.tekst.split('\n')).toContain(LINK);
+    });
+
     it('elke soort bericht heeft een rij in de tabel; een nieuwe soort krijgt pas een kennisgeving met een rij', () => {
       expect(Object.keys(KENNISGEVINGSTEKST).sort()).toEqual([...BERICHTSOORTEN].sort());
     });

@@ -17,6 +17,11 @@ export interface MeldingGegevens {
   readonly status: Status;
   /** Het team waar de melding ligt (ADR-0020). */
   readonly team: string;
+  /**
+   * ISO-tijdstip van de eerste verstrekking van het verslag (R-013), voor de termijnstatus (R-002, besluit 9). Null
+   * of weggelaten: nog niet verstrekt. De opslag vult het altijd.
+   */
+  readonly eersteVerstrekking?: string | null;
 }
 
 export interface MeldingenLezer {

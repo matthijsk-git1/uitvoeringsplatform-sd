@@ -2,6 +2,7 @@ import { type Werkvoorraad, werkvoorraadSchema } from '../bff/werkvoorraad';
 import {
   nieuweRegel,
   regelInBehandeling,
+  regelOnderzoekUitgevoerd,
   regelVandaag,
   regelVerstreken,
   regelZonderEinddatum,
@@ -18,10 +19,13 @@ const peildatum = '2026-11-16';
 /** Twee meldingen in de volgorde van de API: eerst de nieuwe, dan een in behandeling. */
 export const werkvoorraad: Werkvoorraad = { peildatum, meldingen: [nieuweRegel, regelInBehandeling] };
 
-/** Vier meldingen, elk met een andere termijnstatus (R-002), in de volgorde van de API: op einddatum (R-003). */
+/**
+ * Vijf meldingen, elk met een andere termijnstatus (R-002), in de volgorde van de API: op einddatum (R-003), en een
+ * uitgevoerd onderzoek onderaan (besluit 9, concept V-TS2).
+ */
 export const werkvoorraadMetAlleTermijnstatussen: Werkvoorraad = {
   peildatum,
-  meldingen: [regelVerstreken, regelVandaag, nieuweRegel, regelInBehandeling],
+  meldingen: [regelVerstreken, regelVandaag, nieuweRegel, regelInBehandeling, regelOnderzoekUitgevoerd],
 };
 
 /** Eén nieuwe melding. */

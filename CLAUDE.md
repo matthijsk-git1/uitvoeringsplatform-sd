@@ -214,7 +214,8 @@ TypeScript strict; geen `any` zonder reden in een commentaar.
   `KEYCLOAK_URL` en `API_AUDIENCE` in `.env`. Elk antwoord van API en BFF heeft `Cache-Control: no-store`,
   op één plek in `pasInstellingenToe` (VS1). nginx zet ook `no-store` op de HTML van werkplek en portaal (niet op
   `/assets/`), zodat geen scherm in de back/forward-cache komt (VS8). Routes: `GET /ik`; `GET /werkvoorraad` en
-  `GET /meldingen/:id` (consulent, alleen toegewezen meldingen, audit per melding; de detailroute
+  `GET /meldingen/:id` (consulent, alleen toegewezen meldingen, audit per melding; na de eerste verstrekking van het
+  verslag de termijnstatus `onderzoek uitgevoerd`, in de werkvoorraad onderaan, besluit 9; de detailroute
   geeft ook de hulpvraag, of het onderzoek is uitgevoerd en de taken met hun afgeleide eigenaar, R-011,
   R-013, ADR-0029; optioneel
   `?peildatum=JJJJ-MM-DD`, ADR-0015); `POST /meldingen/:id/oppakken` (consulent, R-004; 409

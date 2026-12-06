@@ -2,7 +2,13 @@ import { BuitenFeestdagentabel } from '../domain/feestdagen.js';
 import { type Kalenderdatum, jaar, kalenderdatum } from '../domain/kalenderdatum.js';
 import { bepaalOnderzoekstermijn } from '../domain/onderzoekstermijn.js';
 import type { Status } from '../domain/status.js';
-import { bepaalTermijnstatus, type Termijnstatus } from '../domain/termijnstatus.js';
+import { meldingsdatumUit } from '../domain/meldingsdatum.js';
+import {
+  bepaalTermijnstatus,
+  ONDERZOEK_UITGEVOERD,
+  type Termijnstatus,
+  uitgevoerdOpPeildatum,
+} from '../domain/termijnstatus.js';
 import { sorteerWerkvoorraad } from '../domain/werkvoorraad-volgorde.js';
 import type { MeldingGegevens } from './poorten.js';
 
@@ -34,9 +40,14 @@ export const WERKVOORRAAD_VELDEN = [
 
 export function regelVoor(melding: MeldingGegevens, peildatum: Kalenderdatum): WerkvoorraadRegel {
   const meldingsdatum = kalenderdatum(melding.meldingsdatum);
+  // R-013: de dag van de eerste verstrekking in Nederlandse tijd, zoals de meldingsdatum (besluit B4).
+  const uitgevoerdOp =
+    melding.eersteVerstrekking === undefined || melding.eersteVerstrekking === null
+      ? null
+      : meldingsdatumUit(melding.eersteVerstrekking);
   try {
     const termijn = bepaalOnderzoekstermijn(meldingsdatum);
-    const status = bepaalTermijnstatus(termijn.einddatum, peildatum);
+    const status = bepaalTermijnstatus(termijn.einddatum, peildatum, uitgevoerdOp);
     return {
       id: melding.id,
       meldingsdatum,
@@ -48,26 +59,43 @@ export function regelVoor(melding: MeldingGegevens, peildatum: Kalenderdatum): W
     };
   } catch (fout) {
     if (!(fout instanceof BuitenFeestdagentabel)) throw fout;
+    // Een uitgevoerd onderzoek heeft het einde van de termijn niet nodig (besluit 9, concept V-TS1).
+    const uitgevoerd = uitgevoerdOpPeildatum(uitgevoerdOp, peildatum);
     return {
       id: melding.id,
       meldingsdatum,
       status: melding.status,
       einddatum: null,
-      termijnstatus: null,
+      termijnstatus: uitgevoerd ? ONDERZOEK_UITGEVOERD.status : null,
       resterendeDagen: null,
       uitleg: `De einddatum is nog niet te bepalen: de feestdagentabel dekt ${jaar(fout.datum)} niet volledig.`,
     };
   }
 }
 
-/** R-003 voor meldingen met een einddatum; meldingen zonder einddatum onderaan (ADR-0015). */
-export function sorteer<T extends WerkvoorraadRegel>(regels: readonly T[]): T[] {
+const opMeldingsdatumEnId = <T extends WerkvoorraadRegel>(a: T, b: T): number =>
+  a.meldingsdatum < b.meldingsdatum
+    ? -1
+    : a.meldingsdatum > b.meldingsdatum
+      ? 1
+      : a.id < b.id
+        ? -1
+        : a.id > b.id
+          ? 1
+          : 0;
+
+/** R-003: met een einddatum op volgorde van de termijn, dan zonder einddatum (ADR-0015). */
+function opTermijn<T extends WerkvoorraadRegel>(regels: readonly T[]): T[] {
   const metEinde = regels.filter((r): r is T & { einddatum: Kalenderdatum } => r.einddatum !== null);
   const zonderEinde = regels.filter((r) => r.einddatum === null);
-  return [
-    ...sorteerWerkvoorraad(metEinde),
-    ...[...zonderEinde].sort((a, b) =>
-      a.meldingsdatum < b.meldingsdatum ? -1 : a.meldingsdatum > b.meldingsdatum ? 1 : a.id < b.id ? -1 : 1,
-    ),
-  ];
+  return [...sorteerWerkvoorraad(metEinde), ...[...zonderEinde].sort(opMeldingsdatumEnId)];
+}
+
+/**
+ * R-003. Eerst de meldingen waarvan het onderzoek nog loopt, dan die met een uitgevoerd onderzoek, elk op volgorde van
+ * de termijn [P] (voorstel bij besluit 9, concept V-TS2): bovenaan wat nog binnen de termijn moet.
+ */
+export function sorteer<T extends WerkvoorraadRegel>(regels: readonly T[]): T[] {
+  const uitgevoerd = (r: T) => r.termijnstatus === ONDERZOEK_UITGEVOERD.status;
+  return [...opTermijn(regels.filter((r) => !uitgevoerd(r))), ...opTermijn(regels.filter(uitgevoerd))];
 }

@@ -27,4 +27,14 @@ describe('Kaart', () => {
 
     expect(screen.getByRole('heading', { level: 3, name: 'Taken' })).toBeDefined();
   });
+
+  it('met een anker: het ID staat op het gebied, de naam blijft de kop', () => {
+    render(
+      <Kaart titel="E-mail" id="kennisgeving">
+        <p>Synthetisch.</p>
+      </Kaart>,
+    );
+
+    expect(screen.getByRole('region', { name: 'E-mail' }).id).toBe('kennisgeving');
+  });
 });

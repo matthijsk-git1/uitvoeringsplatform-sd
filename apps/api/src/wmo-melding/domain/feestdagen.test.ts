@@ -31,7 +31,21 @@ describe('feestdagentabel', () => {
   });
 
   it('weigert een datum buiten de gedekte jaren', () => {
-    expect(() => geenWerkdagVolgensAtw(kalenderdatum('2028-01-03'))).toThrow(BuitenFeestdagentabel);
+    expect(() => geenWerkdagVolgensAtw(kalenderdatum('2029-01-02'))).toThrow(BuitenFeestdagentabel);
     expect(() => geenWerkdagVolgensAtw(kalenderdatum('2025-12-31'))).toThrow(BuitenFeestdagentabel);
+  });
+
+  it('dekt 2026 tot en met 2028 (optie B, Matthijs 2026-12-06)', () => {
+    expect(GEDEKTE_JAREN).toEqual([2026, 2027, 2028]);
+    expect(geenWerkdagVolgensAtw(kalenderdatum('2028-01-03'))).toBeNull();
+  });
+
+  it('2028: de dagen die van Pasen afhangen rusten op B-053, Hemelvaartsdag ook op B-054', () => {
+    const bronnen = (datum: string) => FEESTDAGEN.get(kalenderdatum(datum))?.bronnen;
+    expect(bronnen('2028-04-14')).toEqual(['B-006', 'B-053']);
+    expect(bronnen('2028-04-17')).toEqual(['B-006', 'B-053']);
+    expect(bronnen('2028-05-25')).toEqual(['B-006', 'B-053', 'B-054']);
+    expect(bronnen('2028-06-05')).toEqual(['B-006', 'B-053']);
+    expect(geenWerkdagVolgensAtw(kalenderdatum('2028-04-14'))).toEqual({ soort: 'feestdag', naam: 'Goede Vrijdag' });
   });
 });

@@ -180,14 +180,14 @@ describe('werkvoorraad bekijken', () => {
 
   it('een einde buiten de feestdagentabel: zonder einddatum en status, met uitleg, onderaan', async () => {
     const { werkvoorraad } = opzet([
-      { id: 'M-9', meldingsdatum: '2027-11-25', toegewezenAan: 'u-fatima', status: 'nieuw', team: 'standaard' },
+      { id: 'M-9', meldingsdatum: '2028-11-25', toegewezenAan: 'u-fatima', status: 'nieuw', team: 'standaard' },
     ]);
 
     const lijst = (await werkvoorraad.voor(fatima, kalenderdatum('2026-11-16'))).meldingen;
 
     expect(lijst.map((m) => m.id)).toEqual(['M-3', 'M-1', 'M-9']);
     expect(lijst[2]).toMatchObject({ einddatum: null, termijnstatus: null, resterendeDagen: null });
-    expect(lijst[2]?.uitleg).toContain('2028');
+    expect(lijst[2]?.uitleg).toContain('2029');
   });
 });
 

@@ -3,7 +3,9 @@ import { type Kalenderdatum, jaar, kalenderdatum, plusDagen, weekdag } from './k
 // Feestdagen voor de Algemene termijnenwet (R-001, besluit B2). Gelijk aan de tabel in
 // docs/context/wmo-melding/feestdagen.md; een test bewaakt dat. Wijzig tabel en code samen.
 // Bronnen: B-006 (Atw art. 3), B-009 (gelijkgestelde dagen), B-017 (Rijksoverheid, datums
-// 2026 en 2027), B-018 (Koningsdag).
+// 2026 en 2027), B-018 (Koningsdag). 2028: de dagen die van Pasen afhangen uit B-053 (de algemeen verbindend
+// verklaarde cao in Stcrt. 2026, 27574) en Hemelvaartsdag ook uit B-054 (examenrooster 2028), zolang B-017 2028 niet
+// noemt (optie B, Matthijs 2026-12-06; R-001). De code rekent Pasen niet uit.
 
 export interface Feestdag {
   readonly naam: string;
@@ -11,11 +13,15 @@ export interface Feestdag {
 }
 
 /** Alleen deze jaren zijn volledig gedekt; daarbuiten wordt niet gegokt. */
-export const GEDEKTE_JAREN: readonly number[] = [2026, 2027];
+export const GEDEKTE_JAREN: readonly number[] = [2026, 2027, 2028];
 
 const ATW_RIJKSOVERHEID = ['B-006', 'B-017'] as const;
 const KONINGSDAG = ['B-006', 'B-017', 'B-018'] as const;
 const GELIJKGESTELD = ['B-009'] as const;
+const ATW = ['B-006'] as const;
+const KONINGSDAG_2028 = ['B-006', 'B-018'] as const;
+const ATW_CAO = ['B-006', 'B-053'] as const;
+const ATW_CAO_EXAMENROOSTER = ['B-006', 'B-053', 'B-054'] as const;
 
 const tabel: readonly [string, string, readonly string[]][] = [
   ['2026-01-01', 'Nieuwjaarsdag', ATW_RIJKSOVERHEID],
@@ -39,6 +45,17 @@ const tabel: readonly [string, string, readonly string[]][] = [
   ['2027-05-17', 'Tweede Pinksterdag', ATW_RIJKSOVERHEID],
   ['2027-12-25', 'Eerste Kerstdag', ATW_RIJKSOVERHEID],
   ['2027-12-26', 'Tweede Kerstdag', ATW_RIJKSOVERHEID],
+  ['2028-01-01', 'Nieuwjaarsdag', ATW],
+  ['2028-04-14', 'Goede Vrijdag', ATW_CAO],
+  ['2028-04-17', 'Tweede Paasdag', ATW_CAO],
+  ['2028-04-27', 'Koningsdag', KONINGSDAG_2028],
+  ['2028-04-28', 'Gelijkgesteld', GELIJKGESTELD],
+  ['2028-05-05', '5 mei', ATW],
+  ['2028-05-25', 'Hemelvaartsdag', ATW_CAO_EXAMENROOSTER],
+  ['2028-05-26', 'Gelijkgesteld', GELIJKGESTELD],
+  ['2028-06-05', 'Tweede Pinksterdag', ATW_CAO],
+  ['2028-12-25', 'Eerste Kerstdag', ATW],
+  ['2028-12-26', 'Tweede Kerstdag', ATW],
 ];
 
 export const FEESTDAGEN: ReadonlyMap<Kalenderdatum, Feestdag> = new Map(

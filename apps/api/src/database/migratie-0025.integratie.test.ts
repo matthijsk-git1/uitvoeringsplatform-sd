@@ -175,4 +175,27 @@ describe('migratie 0025: een bericht bij een verstrekte versie van het verslag',
       expect(rij).toEqual({ verslag, versie: 1 });
     });
   });
+
+  it('down en weer up met een bestaand bericht verslag: up vult de verwijzing uit de inhoud', async () => {
+    await inTerugdraaiendeTransactie(async (trx) => {
+      const melding = `M-0025-${run}`;
+      const persoon = await persoonEnMelding(trx, melding);
+      const verslag = await verslagMetVersie(trx, melding, persoon);
+      await sql`insert into bericht (id, persoon, melding, soort, inhoud, toegankelijk_op, verslag, versie)
+          values (${`B-0025-${run}`}, ${persoon}, ${melding}, 'verslag',
+            ${JSON.stringify({ verslag, versie: 1, verstrektOp: '2027-01-12T10:00:00Z' })}::jsonb, now(), ${verslag}, 1)`.execute(
+        trx,
+      );
+
+      await m0025.down(trx);
+      await m0025.up(trx);
+
+      const rij = await trx
+        .selectFrom('bericht')
+        .select(['verslag', 'versie'])
+        .where('id', '=', `B-0025-${run}`)
+        .executeTakeFirst();
+      expect(rij).toEqual({ verslag, versie: 1 });
+    });
+  });
 });

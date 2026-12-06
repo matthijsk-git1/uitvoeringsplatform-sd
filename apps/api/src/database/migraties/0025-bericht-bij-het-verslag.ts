@@ -13,12 +13,21 @@ import { type Kysely, sql } from 'kysely';
 //   niet `verslag`, `inhoud` of `melding` (dreigingsmodel KG2). De app-rol heeft al SELECT en INSERT op de hele tabel
 //   (0016), dus ook op de nieuwe kolommen.
 //
-// Geen vulling: verslagen die al verstrekt zijn, krijgen geen bericht achteraf (vraag 1 van het voorstel, optie a).
+// Geen nieuwe berichten: verslagen die al verstrekt zijn, krijgen geen bericht achteraf (vraag 1 van het voorstel,
+// optie a). Wel vult up de verwijzing van een bericht `verslag` dat er al is maar zijn kolommen kwijt is (na down en
+// weer up): uit de momentopname in `inhoud`, zoals 0024 de datums vult. Ontbreekt de verwijzing ook daar, dan weigert
+// de check.
 //
 // Herhaalbaar, zoals 0019, 0022, 0023 en 0024: `if not exists`, elke check, de foreign key en de index eerst weg en dan
 // opnieuw. Zo slaagt up ook op een database die net uit een back-up is teruggezet, van vóór of van na deze migratie
 // (LES-0014). Een bericht `voorkeur opnieuw instellen` dat het herstel daarna maakt (KG9), heeft geen verslag en past
 // in de check. Geen eigen transactie.
+
+const VUL = sql`
+  update bericht
+  set verslag = coalesce(verslag, inhoud ->> 'verslag'),
+      versie = coalesce(versie, (inhoud ->> 'versie')::integer)
+  where soort = 'verslag' and (verslag is null or versie is null)`;
 
 const SOORTEN = sql`soort in ('ontvangstbevestiging', 'voorkeur opnieuw instellen', 'verslag')`;
 
@@ -38,6 +47,7 @@ const grants = sql`
 export async function up(db: Kysely<any>): Promise<void> {
   await sql`alter table bericht add column if not exists verslag text`.execute(db);
   await sql`alter table bericht add column if not exists versie integer`.execute(db);
+  await VUL.execute(db);
 
   await sql`alter table bericht drop constraint if exists bericht_soort_geldig`.execute(db);
   await db.schema.alterTable('bericht').addCheckConstraint('bericht_soort_geldig', SOORTEN).execute();

@@ -137,6 +137,63 @@ describe('het contactmoment (golden cases GC-033 t/m GC-035)', () => {
   });
 });
 
+describe('na registreren als melding een bericht, als de cliënt al instemde (besluit 10; #274; V-KG3, V-KG4)', () => {
+  it('V-KG3: Kees stemde eerder in; de ontvangstbevestiging komt als bericht, toegankelijk op het moment van registreren', async () => {
+    const t = opzet();
+    t.opslag.instemmingen.push({ persoon: 'P-1', tijdstip: '2026-11-01T09:00:00.000Z' });
+    await t.vastleggen.vastleggen(C15, { kanaal: 'telefoon', onderwerp: 'algemene voorziening', bsn: BSN_A });
+    t.zet(MAANDAG);
+
+    const geregistreerd = await t.registreren.registreer(C20, 'K-1');
+
+    expect(t.opslag.berichten).toEqual([
+      {
+        id: expect.stringMatching(/^B-/),
+        persoon: 'P-1',
+        melding: 'M-1',
+        soort: 'ontvangstbevestiging',
+        inhoud: geregistreerd.bevestiging,
+        toegankelijkOp: MAANDAG,
+      },
+    ]);
+    // De datums volgen de meldingsdatum van het contactmoment (besluit B4), zoals GC-034.
+    expect(t.opslag.berichten[0]!.inhoud.persoonlijkPlan.totEnMet).toBe('2026-11-27');
+    expect(t.opslag.berichten[0]!.inhoud.onderzoek.einddatum).toBe('2027-01-04');
+    // Een eigen ID, niet afgeleid van de melding (KG11).
+    expect(t.opslag.berichten[0]!.id).not.toContain('M-1');
+    // Geen eigen auditregel en geen nieuwe instemming.
+    expect(t.opslag.audit.map((a) => a.regel.handeling)).toEqual([
+      'contactmoment vastleggen',
+      'koppelen',
+      'registreren als melding',
+    ]);
+    expect(t.opslag.instemmingen).toHaveLength(1);
+  });
+
+  it('V-KG4: zonder instemming geen bericht, en registreren vraagt er niet om', async () => {
+    const t = opzet();
+    await t.vastleggen.vastleggen(C15, { kanaal: 'telefoon', onderwerp: 'algemene voorziening', bsn: BSN_A });
+    t.zet(MAANDAG);
+
+    await t.registreren.registreer(C20, 'K-1');
+
+    expect(t.opslag.meldingen.map((m) => m.id)).toEqual(['M-1']);
+    expect(t.opslag.berichten).toEqual([]);
+    expect(t.opslag.instemmingen).toEqual([]);
+  });
+
+  it('een geweigerde registratie maakt geen bericht, ook met instemming', async () => {
+    const t = opzet();
+    t.opslag.instemmingen.push({ persoon: 'P-1', tijdstip: '2026-11-01T09:00:00.000Z' });
+    await t.vastleggen.vastleggen(C15, { kanaal: 'telefoon', onderwerp: 'algemene voorziening', bsn: BSN_A });
+    await t.registreren.registreer(C20, 'K-1');
+
+    await fout(t.registreren.registreer(C20, 'K-1'));
+
+    expect(t.opslag.berichten).toHaveLength(1);
+  });
+});
+
 describe('het contactmoment: randgevallen (R-019)', () => {
   it('een BSN dat de gemeente niet kent: 422 met een auditregel; niets vastgelegd en geen nieuwe persoon', async () => {
     const { opslag, vastleggen } = opzet();

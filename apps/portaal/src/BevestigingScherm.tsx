@@ -1,6 +1,7 @@
 import { Heading } from '@nl-design-system-candidate/heading-react/css';
 import { Link } from '@nl-design-system-candidate/link-react/css';
 import { Paragraph } from '@nl-design-system-candidate/paragraph-react/css';
+import { Kaart } from '@uitvoeringsplatform/design-system/kaart';
 import { useEffect, useRef } from 'react';
 import type { Bericht, Ingediend } from './bff';
 import { datum } from './opmaak';
@@ -46,13 +47,16 @@ export function Bevestiging({
         <dt>Persoonlijk plan in elk geval tot en met</dt>
         <dd>{datum(bevestiging.persoonlijkPlan.totEnMet)}</dd>
       </dl>
-      <Heading level={2}>Wat gebeurt er nu?</Heading>
-      <Paragraph>De gemeente onderzoekt samen met u welke ondersteuning nodig is.</Paragraph>
-      <Paragraph>{bevestiging.onderzoek.uitleg}</Paragraph>
-      <Heading level={2}>Persoonlijk plan</Heading>
-      <Paragraph>{bevestiging.persoonlijkPlan.uitleg}</Paragraph>
-      <Heading level={2}>Gratis cliëntondersteuning</Heading>
-      <Paragraph>{bevestiging.cliëntondersteuning.uitleg}</Paragraph>
+      <Kaart titel="Wat gebeurt er nu?">
+        <Paragraph>De gemeente onderzoekt samen met u welke ondersteuning nodig is.</Paragraph>
+        <Paragraph>{bevestiging.onderzoek.uitleg}</Paragraph>
+      </Kaart>
+      <Kaart titel="Persoonlijk plan">
+        <Paragraph>{bevestiging.persoonlijkPlan.uitleg}</Paragraph>
+      </Kaart>
+      <Kaart titel="Gratis cliëntondersteuning">
+        <Paragraph>{bevestiging.cliëntondersteuning.uitleg}</Paragraph>
+      </Kaart>
     </>
   );
 }

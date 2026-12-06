@@ -3,6 +3,7 @@ import { Link } from '@nl-design-system-candidate/link-react/css';
 import { Paragraph } from '@nl-design-system-candidate/paragraph-react/css';
 import { useEffect, useRef, useState } from 'react';
 import { Button } from '@nl-design-system-candidate/button-react';
+import { Kaart } from '@uitvoeringsplatform/design-system/kaart';
 import { Mededeling } from '@uitvoeringsplatform/design-system/mededeling';
 import { Veld } from '@uitvoeringsplatform/design-system/veld';
 import {
@@ -62,24 +63,29 @@ export function ZaakScherm({ id }: { id: string }) {
             <dd>{datum(stand.zaak.onderzoekstermijn.einddatum)}</dd>
           </dl>
           <Paragraph>{stand.zaak.onderzoekstermijn.uitleg}</Paragraph>
-          <Heading level={2}>Uw hulpvraag</Heading>
-          <Paragraph className="uitvoeringsplatform-vrije-tekst">{stand.zaak.hulpvraag ?? 'Geen hulpvraag.'}</Paragraph>
-          <Heading level={2}>Aanvraag</Heading>
-          <Paragraph>
-            {stand.zaak.aanvragenMogelijk.mogelijk
-              ? 'U kunt nu een aanvraag doen (Wmo 2015, art. 2.3.2 lid 9).'
-              : 'U kunt een aanvraag doen zodra het onderzoek klaar is.'}
-          </Paragraph>
-          <Heading level={2}>Verslag</Heading>
-          {stand.zaak.verslagVerstrekt ? (
-            <Paragraph>
-              <Link href={`/meldingen/${encodeURIComponent(stand.zaak.id)}/verslag`}>
-                Bekijk het verslag van het onderzoek
-              </Link>
+          <Kaart titel="Uw hulpvraag">
+            <Paragraph className="uitvoeringsplatform-vrije-tekst">
+              {stand.zaak.hulpvraag ?? 'Geen hulpvraag.'}
             </Paragraph>
-          ) : (
-            <Paragraph>Er is nog geen verslag.</Paragraph>
-          )}
+          </Kaart>
+          <Kaart titel="Aanvraag">
+            <Paragraph>
+              {stand.zaak.aanvragenMogelijk.mogelijk
+                ? 'U kunt nu een aanvraag doen (Wmo 2015, art. 2.3.2 lid 9).'
+                : 'U kunt een aanvraag doen zodra het onderzoek klaar is.'}
+            </Paragraph>
+          </Kaart>
+          <Kaart titel="Verslag">
+            {stand.zaak.verslagVerstrekt ? (
+              <Paragraph>
+                <Link href={`/meldingen/${encodeURIComponent(stand.zaak.id)}/verslag`}>
+                  Bekijk het verslag van het onderzoek
+                </Link>
+              </Paragraph>
+            ) : (
+              <Paragraph>Er is nog geen verslag.</Paragraph>
+            )}
+          </Kaart>
           <PersoonlijkPlan id={stand.zaak.id} plan={stand.zaak.persoonlijkPlan} />
           <Documenten id={stand.zaak.id} />
         </>
@@ -114,10 +120,7 @@ function Documenten({ id }: { id: string }) {
   }, [id]);
 
   return (
-    <section aria-labelledby="documenten">
-      <Heading level={2} id="documenten">
-        Documenten
-      </Heading>
+    <Kaart titel="Documenten">
       {documenten === 'laden' && <Paragraph>Bezig met laden…</Paragraph>}
       {documenten === 'fout' && (
         <Mededeling soort="fout" rol="alert">
@@ -139,7 +142,7 @@ function Documenten({ id }: { id: string }) {
           ))}
         </ul>
       )}
-    </section>
+    </Kaart>
   );
 }
 
@@ -184,10 +187,7 @@ function PersoonlijkPlan({ id, plan }: { id: string; plan: EigenZaak['persoonlij
         : null;
 
   return (
-    <section aria-labelledby="persoonlijk-plan">
-      <Heading level={2} id="persoonlijk-plan">
-        Persoonlijk plan
-      </Heading>
+    <Kaart titel="Persoonlijk plan">
       <Paragraph>
         U kunt een persoonlijk plan indienen: wat u zelf nodig vindt. Wettelijk kan dat in elk geval tot en met{' '}
         {datum(plan.totEnMet)}; ook daarna nemen we uw plan aan en betrekken we het bij het onderzoek.
@@ -225,6 +225,6 @@ function PersoonlijkPlan({ id, plan }: { id: string; plan: EigenZaak['persoonlij
       <Button purpose="secondary" onClick={() => void versturen()}>
         Plan versturen
       </Button>
-    </section>
+    </Kaart>
   );
 }

@@ -8,14 +8,16 @@ export interface KaartProps {
   titel: string;
   /** Het niveau van de kop; standaard 2, onder de kop van de pagina. */
   kopniveau?: 2 | 3 | 4;
+  /** Een anker op de kaart, voor een link als `#kennisgeving`. */
+  id?: string;
   children: ReactNode;
 }
 
-export function Kaart({ titel, kopniveau = 2, children }: KaartProps) {
+export function Kaart({ titel, kopniveau = 2, id, children }: KaartProps) {
   const kopId = useId();
   const Kop = `h${kopniveau}` as const;
   return (
-    <section className="uitvoeringsplatform-kaart" aria-labelledby={kopId}>
+    <section id={id} className="uitvoeringsplatform-kaart" aria-labelledby={kopId}>
       <Kop id={kopId} className="uitvoeringsplatform-kaart__kop">
         {titel}
       </Kop>

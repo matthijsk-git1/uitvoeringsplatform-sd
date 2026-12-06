@@ -35,6 +35,8 @@ export const weergavenaam = (gemeente: string): string =>
 /** De termijnstatus in woorden (R-002), met de resterende dagen erbij. */
 export function termijn(melding: Werkvoorraadregel): string {
   const { termijnstatus, resterendeDagen } = melding;
+  // Na de eerste verstrekking loopt de termijn niet meer; de API geeft dan geen resterende dagen (besluit 9).
+  if (termijnstatus === 'onderzoek uitgevoerd') return 'onderzoek uitgevoerd';
   if (termijnstatus === null || resterendeDagen === null) return 'onbekend';
   if (termijnstatus === 'vandaag') return 'vandaag';
   if (termijnstatus === 'verstreken')

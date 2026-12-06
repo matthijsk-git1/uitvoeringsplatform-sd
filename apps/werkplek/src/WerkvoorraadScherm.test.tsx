@@ -95,7 +95,13 @@ describe('werkvoorraad (ingelogd als consulent)', () => {
 
     const tabel = await screen.findByRole('table', { name: /Werkvoorraad/ });
     const rijen = within(tabel).getAllByRole('row').slice(1);
-    const termijnen = ['verstreken, 7 dagen geleden', 'vandaag', 'let op, nog 7 dagen', 'ruim, nog 28 dagen'];
+    const termijnen = [
+      'verstreken, 7 dagen geleden',
+      'vandaag',
+      'let op, nog 7 dagen',
+      'ruim, nog 28 dagen',
+      'onderzoek uitgevoerd',
+    ];
     expect(rijen).toHaveLength(termijnen.length);
     rijen.forEach((rij, i) => expect(within(rij).getByText(termijnen[i] ?? '')).toBeDefined());
   });

@@ -133,8 +133,12 @@ export async function maakTijdelijkeInwoner(realm: string, gebruiker: string, bs
     }),
   });
   if (gemaakt.status !== 201) throw new Error(`Tijdelijke inwoner ${gebruiker} in ${realm}: ${gemaakt.status}`);
-  const { id } = await aanmelding(realm, gebruiker);
+  // Het ID uit de Location van het antwoord, en meteen op de lijst om op te ruimen: mislukt wat hierna komt (het
+  // wachtwoord, de rol), dan gaat de gebruiker toch weer weg.
+  const id = gemaakt.headers.get('location')?.split('/').pop();
+  if (!id) throw new Error(`Tijdelijke inwoner ${gebruiker} in ${realm}: geen Location in het antwoord`);
   tijdelijkeGebruikers.push({ realm, id, gebruiker });
+  await aanmelding(realm, gebruiker);
   const rol = await fetch(`${keycloak()}/admin/realms/${realm}/roles/inwoner`, { headers: kop });
   if (!rol.ok) throw new Error(`Rol inwoner in ${realm}: ${rol.status}`);
   const { id: rolId, name } = (await rol.json()) as { id: string; name: string };

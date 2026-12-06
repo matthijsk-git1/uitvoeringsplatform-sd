@@ -227,9 +227,16 @@ try {
   await pagina.getByRole('button', { name: 'Opslaan' }).click();
   await pagina.getByText('Vul een geldig e-mailadres in, of vink de e-mail uit.').waitFor();
   await controleer(pagina, 'berichten, e-mail zonder adres');
-  // Opslaan zoals het stond: na herladen staat de voorkeur van Kees er weer, uit welke test ook (LES-0011).
+  // Opslaan zoals het stond: na herladen staat de voorkeur van Kees er weer, uit welke test ook (LES-0011). Gaf Kees
+  // nog nooit een voorkeur op, dan staat er e-mail aan zonder adres (`GEEN_VOORKEUR`), en dat weigert de API. Dan slaat
+  // de check e-mail uit op: zonder adres stuurt de kennisgever ook nu niets, dus voor Kees verandert er niets aan wat hij
+  // krijgt; alleen het vinkje staat daarna uit. Een voorkeur weghalen kan niet (alleen toevoegen).
   await pagina.reload();
   await pagina.getByRole('button', { name: 'Opslaan' }).waitFor();
+  const email = pagina.getByLabel('Ik wil een e-mail als er een bericht klaarstaat');
+  if ((await email.isChecked()) && (await pagina.getByLabel('Uw e-mailadres').inputValue()).trim() === '') {
+    await email.uncheck();
+  }
   await pagina.getByRole('button', { name: 'Opslaan' }).click();
   await pagina.getByRole('status').getByText('Uw voorkeur is opgeslagen.').waitFor();
   await controleer(pagina, 'berichten, voorkeur opgeslagen');

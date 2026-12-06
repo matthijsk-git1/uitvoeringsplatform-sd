@@ -309,6 +309,14 @@ export const scherm: Scherm = {
       klaar: (pagina) => pagina.getByRole('heading', { name: 'Onderwerp a: veranderd' }),
     },
     {
+      naam: 'na-correcties-verschillen-fout',
+      beschrijving: 'Wat veranderde in versie 2, maar de verschillen konden niet worden opgehaald: sluiten en opnieuw',
+      adres,
+      bff: { [`GET ${PAD}`]: ok(naCorrecties), [`GET ${PAD}/versies/2/verschillen`]: { status: 500 } },
+      handeling: (pagina) => pagina.getByText(/^Wat veranderde in versie 2/).click(),
+      klaar: (pagina) => pagina.getByRole('alert').getByText(/konden niet worden opgehaald/),
+    },
+    {
       naam: 'niet-gevonden',
       beschrijving: 'Niet gevonden of niet aan jou toegewezen',
       adres,

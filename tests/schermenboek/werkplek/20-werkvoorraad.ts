@@ -6,7 +6,10 @@ import {
 import { ok, PEILDATUM, type Scherm } from '../scherm.ts';
 
 // De werkvoorraad van de consulent: de meldingen die aan jou zijn toegewezen, met de termijn (R-001 t/m R-004).
-// De voorbeelden zijn die van de componenttests.
+// De voorbeelden zijn die van de componenttests. Ook als het misgaat: de lijst is niet op te halen, of oppakken
+// wacht te lang op de melding (503, ADR-0033); het scherm zegt dan dat het niet gelukt is.
+const LIJST = 'GET /api/werkvoorraad';
+const OPPAKKEN = 'POST /api/meldingen/M-3/oppakken';
 export const scherm: Scherm = {
   titel: 'Werkvoorraad',
   wie: consulent,
@@ -24,6 +27,24 @@ export const scherm: Scherm = {
       adres: `/?peildatum=${PEILDATUM}`,
       bff: { 'GET /api/werkvoorraad': ok(legeWerkvoorraad) },
       klaar: (pagina) => pagina.getByText('Er zijn geen meldingen aan jou toegewezen.'),
+    },
+    {
+      naam: 'fout',
+      beschrijving: 'De werkvoorraad kon niet worden opgehaald',
+      adres: `/?peildatum=${PEILDATUM}`,
+      bff: { [LIJST]: { status: 500 } },
+      klaar: (pagina) => pagina.getByRole('alert').getByText(/kon niet worden opgehaald/),
+    },
+    {
+      naam: 'oppakken-even-bezet',
+      beschrijving: 'Oppakken terwijl de melding even bezet is (503): niet gelukt, opnieuw proberen',
+      adres: `/?peildatum=${PEILDATUM}`,
+      bff: {
+        [LIJST]: ok(werkvoorraadMetAlleTermijnstatussen),
+        [OPPAKKEN]: { status: 503, headers: { 'Retry-After': '2' } },
+      },
+      handeling: (pagina) => pagina.getByRole('button', { name: 'Oppakken melding M-3' }).click(),
+      klaar: (pagina) => pagina.getByRole('status').getByText(/^Oppakken van melding M-3 is niet gelukt/),
     },
   ],
 };

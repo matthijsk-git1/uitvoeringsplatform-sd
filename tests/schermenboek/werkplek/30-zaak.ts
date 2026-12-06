@@ -10,7 +10,8 @@ import {
 import { nietGevonden, ok, PEILDATUM, type Scherm } from '../scherm.ts';
 
 // De zaak (W2): één melding met de kop en de doelbalk, de hulpvraag, de termijnen met of het onderzoek is
-// uitgevoerd (R-013) en de taken. De voorbeelden zijn die van de componenttests.
+// uitgevoerd (R-013) en de taken. De voorbeelden zijn die van de componenttests. Ook als het misgaat: de melding is
+// niet op te halen, of oppakken wacht te lang op de melding (503, ADR-0033).
 const opgepakt = `POST /api/meldingen/${nieuweMelding.id}/oppakken`;
 const adres = (id: string, peildatum = PEILDATUM) => `/meldingen/${id}?peildatum=${peildatum}`;
 
@@ -47,6 +48,24 @@ export const scherm: Scherm = {
       },
       handeling: (pagina) => pagina.getByRole('button', { name: `Oppakken melding ${nieuweMelding.id}` }).click(),
       klaar: (pagina) => pagina.getByRole('status').getByText('is opgepakt'),
+    },
+    {
+      naam: 'oppakken-even-bezet',
+      beschrijving: 'Oppakken terwijl de melding even bezet is (503): niet gelukt, opnieuw proberen',
+      adres: adres(nieuweMelding.id),
+      bff: {
+        [`GET /api/meldingen/${nieuweMelding.id}`]: ok(nieuweMelding),
+        [opgepakt]: { status: 503, headers: { 'Retry-After': '2' } },
+      },
+      handeling: (pagina) => pagina.getByRole('button', { name: `Oppakken melding ${nieuweMelding.id}` }).click(),
+      klaar: (pagina) => pagina.getByRole('status').getByText(/is niet gelukt/),
+    },
+    {
+      naam: 'fout',
+      beschrijving: 'De melding kon niet worden opgehaald',
+      adres: adres(nieuweMelding.id),
+      bff: { [`GET /api/meldingen/${nieuweMelding.id}`]: { status: 500 } },
+      klaar: (pagina) => pagina.getByRole('alert').getByText(/kon niet worden opgehaald/),
     },
     {
       naam: 'zonder-hulpvraag',

@@ -240,8 +240,12 @@ wachtende verzoeken wacht de hele gemeente, ook wie alleen wil lezen.
     Besluit Matthijs 2026-12-04 (#290 punt 2): het portaal krijgt een tekst bij een 503, zoals de werkplek. [F]
     Gebouwd bij reageren, een correctie vragen en het persoonlijk plan, de drie routes van het portaal die een lock
     nemen: "Uw melding is even bezet", wat niet gelukt is, en wanneer het opnieuw kan uit `Retry-After`
-    (`bezetTekst` in `apps/portaal/src/bff.ts`; de tests onder "even bezet (503)" in `App.test.tsx`). De invoer
-    blijft staan. [F]
+    (`bezetTekst` in `apps/portaal/src/bff.ts`; de tests onder "even bezet (503)" in `VerslagScherm.test.tsx` en
+    `ZaakScherm.test.tsx`, sinds spoor 7 een testbestand per scherm). De invoer blijft staan. [F] Bijgewerkt
+    2026-12-06 (spoor 7, stap 5): ook bij melden, waar de API sinds de aanvulling van 2026-12-05 een 503 met
+    `Retry-After` geeft. Daar is nog geen melding, dus is niet de melding bezet maar het portaal: "Het portaal is even
+    bezet. Uw melding is niet verstuurd; probeer het over 2 seconden opnieuw." De hulpvraag en de keuze voor berichten
+    blijven staan (`MeldenScherm.test.tsx`; in het schermenboek `melden--versturen-bezet`). [F]
 - **Bewust niet.** `statement_timeout`: dat breekt ook een trage, maar geldige query af; voor de PoC niet
   nodig. Een `lock_timeout` per transactie (`set local`): dat moet elke use case zelf doen en wordt vergeten.
 - **Toetsen (eerst rood).**
@@ -306,5 +310,6 @@ wachtende verzoeken wacht de hele gemeente, ook wie alleen wil lezen.
 - [F] De werkplek toonde bij het contactmoment al "even bezet" bij een 503; nu geeft de API die ook.
 - [F] Het portaal toont bij melden nog geen eigen tekst bij een 503 (`bezetTekst` staat alleen bij reageren, een
   correctie vragen en het persoonlijk plan); de inwoner ziet de algemene foutmelding en de invoer blijft staan. Een
-  eigen tekst daar is werk voor het portaal, niet voor dit spoor.
+  eigen tekst daar is werk voor het portaal, niet voor dit spoor. Bijgewerkt 2026-12-06: gebouwd in spoor 7, stap 5; zie de
+  bijgewerkte regel bij werkplek en portaal hierboven. [F]
 - Omkeerbaarheid: hoog. `vertaalLockTimeout` uit `ZaakOpslag.binnen` halen geeft weer een 500. [F]

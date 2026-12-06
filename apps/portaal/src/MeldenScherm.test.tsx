@@ -122,6 +122,28 @@ describe('melden (P1) en de ontvangstbevestiging (P2)', () => {
     expect(screen.getByText('Synthetisch')).toBeTruthy();
   });
 
+  // ADR-0033, aanvulling 2026-12-05: melden geeft bij een lock 503 met Retry-After. Er is nog geen melding, dus niet
+  // "Uw melding is even bezet" maar het portaal. Niets verstuurd; de hulpvraag en de keuze blijven staan.
+  it('even bezet (503): niet verstuurd, opnieuw over het aantal seconden uit Retry-After; de invoer blijft', async () => {
+    bff.routes['POST /api/portaal/meldingen'] = () => ({ status: 503, headers: { 'retry-after': '2' } });
+    render(<App />);
+    await screen.findByText('Kees de Hoop');
+    volgende();
+    fireEvent.change(screen.getByRole('textbox'), { target: { value: 'Synthetisch' } });
+    volgende();
+    fireEvent.click(screen.getByRole('checkbox', { name: 'Ik ontvang berichten van de gemeente via dit portaal' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Melding versturen' }));
+
+    expect((await screen.findByRole('alert')).textContent).toBe(
+      'Het portaal is even bezet. Uw melding is niet verstuurd; probeer het over 2 seconden opnieuw.',
+    );
+    expect(screen.getByText('Synthetisch')).toBeTruthy();
+    expect(
+      screen.getByRole('checkbox', { name: 'Ik ontvang berichten van de gemeente via dit portaal' }),
+    ).toHaveProperty('checked', true);
+    expect(screen.queryByRole('heading', { name: 'Uw melding is ontvangen' })).toBeNull();
+  });
+
   it('kent de BRP de inwoner niet, dan geen melding via het portaal', async () => {
     bff.routes['GET /api/portaal/mijn-gegevens'] = () => ({ status: 404 });
     render(<App />);

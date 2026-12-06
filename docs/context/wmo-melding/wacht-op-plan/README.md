@@ -137,3 +137,17 @@ Zelfde afspraken als hierboven; een eigen voorlopig nummer `V-KG<n>`, `V-TS<n>`,
 | V-HV1 | Herverdelen terwijl de melding intussen bij een ander ligt | R-010 | Beoordeling door Matthijs (besluit 11) | Ja: `herverdelen.test.ts`, `herverdelen.integratie.test.ts` en `TeamwerkvoorraadHerverdelen.test.tsx` |
 | V-FD1 | De onderzoekstermijn eindigt op Goede Vrijdag 2028 | R-001, R-002 | Beoordeling door Matthijs (optie B, 2026-12-06) | Ja: `onderzoekstermijn.test.ts` |
 | V-FD2 | De onderzoekstermijn eindigt op Hemelvaartsdag 2028 | R-001 | Beoordeling door Matthijs (optie B, 2026-12-06) | Ja: `onderzoekstermijn.test.ts` |
+
+## Concept-cases van spoor 10 (wie zag mijn gegevens, P5)
+
+Zelfde afspraken als hierboven; een eigen voorlopig nummer `V-WZ<n>`. Ze horen bij het voorstel
+`docs/ontwerp/plan-wie-zag-mijn-gegevens.md` en gaan uit van de voorstellen daar (WZ1 tot en met WZ12). Niets is
+gebouwd.
+
+| Concept | Onderwerp | Regel | Wacht op | Getoetst nu |
+| --- | --- | --- | --- | --- |
+| V-WZ1 | De cliënt ziet per dag wie zijn gegevens zag, in welke rol en waarvoor | R-024 (voorstel), R-005 | Antwoorden op WZ1, WZ2, WZ3, WZ5, WZ6 en WZ9 | Nee: niet gebouwd |
+| V-WZ2 | Bij een melding namens ziet de cliënt de raadplegingen van de zaak, de melder niet | R-024 (voorstel), R-007 | Antwoord op WZ10 | Nee: niet gebouwd |
+| V-WZ3 | Een geweigerde poging staat niet in de lijst | R-024 (voorstel), R-005 | Antwoord op WZ4 en de privacy officer | Nee: niet gebouwd |
+| V-WZ4 | Het verslag en een document staan in de lijst, ook van vóór het scherm | R-024 (voorstel), R-014, R-018 | Antwoord op WZ3 en WZ8, en ADR-0036 | Nee: niet gebouwd |
+| V-WZ5 | Een back-up van de hele database staat niet als regel in de lijst | R-024 (voorstel), R-005 | Antwoord op WZ7 | Nee: niet gebouwd |

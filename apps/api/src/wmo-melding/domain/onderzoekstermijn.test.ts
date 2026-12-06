@@ -56,6 +56,30 @@ describe('R-001 onderzoekstermijn', () => {
   });
 
   it('weigert een einde in een jaar dat de feestdagentabel niet volledig dekt', () => {
-    expect(() => termijn('2027-11-25')).toThrow(BuitenFeestdagentabel);
+    expect(() => termijn('2028-11-25')).toThrow(BuitenFeestdagentabel);
+  });
+
+  describe('2028 (optie B, Matthijs 2026-12-06)', () => {
+    it('een melding op 2027-11-20: dag 42 is Nieuwjaarsdag 2028 (zaterdag), het einde maandag 2028-01-03', () => {
+      expect(termijn('2027-11-20').einddatum).toBe('2028-01-03');
+    });
+
+    it('V-FD1: melding op 2028-03-03, dag 42 is Goede Vrijdag; na tweede Paasdag: dinsdag 2028-04-18', () => {
+      const uitkomst = termijn('2028-03-03');
+      expect(uitkomst.einddatum).toBe('2028-04-18');
+      expect(uitkomst.uitleg).toContain('zes weken na de melding van 3 maart 2028 valt op een feestdag');
+      expect(uitkomst.verschuiving).toEqual({
+        van: '2028-04-14',
+        reden: { soort: 'feestdag', naam: 'Goede Vrijdag' },
+      });
+    });
+
+    it('V-FD2: melding op 2028-04-13, dag 42 is Hemelvaartsdag; na de gelijkgestelde vrijdag: maandag 2028-05-29', () => {
+      expect(termijn('2028-04-13').einddatum).toBe('2028-05-29');
+    });
+
+    it('melding op 2028-04-24, dag 42 is tweede Pinksterdag: dinsdag 2028-06-06', () => {
+      expect(termijn('2028-04-24').einddatum).toBe('2028-06-06');
+    });
   });
 });

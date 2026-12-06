@@ -122,9 +122,9 @@ staat het gedrag wel in de code; de test komt bij het overnemen.
   het plan kan indienen) gaat over de bouw, niet over het gedrag; geen case. Vrijgeven intrekken en
   het formele inzageverzoek: [Q]'s in R-018.
 
-## Concept-cases van spoor 8 (de kennisgeving per 2027, berichten, de termijnstatus en herverdelen)
+## Concept-cases van spoor 8 (de kennisgeving per 2027, berichten, de termijnstatus, herverdelen en de feestdagen van 2028)
 
-Zelfde afspraken als hierboven; een eigen voorlopig nummer `V-KG<n>`, `V-TS<n>` of `V-HV<n>`, zodat het niet botst met de `V-n` van spoor 5.
+Zelfde afspraken als hierboven; een eigen voorlopig nummer `V-KG<n>`, `V-TS<n>`, `V-HV<n>` of `V-FD<n>`, zodat het niet botst met de `V-n` van spoor 5.
 
 | Concept | Onderwerp | Regel | Wacht op | Getoetst nu |
 | --- | --- | --- | --- | --- |
@@ -135,3 +135,5 @@ Zelfde afspraken als hierboven; een eigen voorlopig nummer `V-KG<n>`, `V-TS<n>` 
 | V-TS1 | Na het verstrekken staat de melding als "onderzoek uitgevoerd" in de werkvoorraad | R-002, R-013 | Beoordeling door Matthijs (besluit 9) | Ja: `termijnstatus.test.ts`, `werkvoorraad.test.ts`, `teamwerkvoorraad.test.ts` en de integratietest van de werkvoorraad |
 | V-TS2 | Meldingen met een uitgevoerd onderzoek onderaan de werkvoorraad (voorstel voor de sortering) | R-003 | Keuze van Matthijs (besluit 9) | Ja: `werkvoorraad.test.ts` en `teamwerkvoorraad.test.ts` |
 | V-HV1 | Herverdelen terwijl de melding intussen bij een ander ligt | R-010 | Beoordeling door Matthijs (besluit 11) | Ja: `herverdelen.test.ts`, `herverdelen.integratie.test.ts` en `TeamwerkvoorraadHerverdelen.test.tsx` |
+| V-FD1 | De onderzoekstermijn eindigt op Goede Vrijdag 2028 | R-001, R-002 | Beoordeling door Matthijs (optie B, 2026-12-06) | Ja: `onderzoekstermijn.test.ts` |
+| V-FD2 | De onderzoekstermijn eindigt op Hemelvaartsdag 2028 | R-001 | Beoordeling door Matthijs (optie B, 2026-12-06) | Ja: `onderzoekstermijn.test.ts` |

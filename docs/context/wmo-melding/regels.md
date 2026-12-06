@@ -23,7 +23,9 @@ Code verwijst naar het regel-ID.
   - Valt die dag op een zaterdag, zondag of algemeen erkende feestdag, dan eindigt de termijn
     op de eerstvolgende dag die dat niet is (Atw art. 1 lid 1; besluit B2). Feestdagen: Atw
     art. 3 lid 1 en 2, plus de dagen die op grond van art. 3 lid 3 zijn gelijkgesteld (B-009).
-    De concrete datums staan in `feestdagen.md` (2026 en 2027 volledig). Valt een datum die de
+    De concrete datums staan in `feestdagen.md` (2026 tot en met 2028 volledig; voor de dagen van 2028 die van
+    Pasen afhangen is de bron de algemeen verbindend verklaarde cao in de Staatscourant, B-053, met B-054 voor
+    Hemelvaartsdag: optie B, Matthijs 2026-12-06). Valt een datum die de
     regel moet beoordelen in een jaar dat de tabel niet volledig dekt, dan geeft de code een
     fout in plaats van een einddatum.
   - De meldingsdatum is de kalenderdatum in Nederlandse tijd (Europe/Amsterdam) waarop de
@@ -40,7 +42,7 @@ Code verwijst naar het regel-ID.
     plangelegenheid", niet "uiterste datum": een later plan wordt nooit geweigerd (R-VB3, gebouwd in
     R-020).
   - Atw art. 2 (minstens twee werkdagen in de termijn) is niet gebouwd [A]: met de feestdagentabel
-    van 2026 en 2027 bevat de plangelegenheid altijd minstens twee werkdagen. Een test loopt elke
+    van 2026 tot en met 2028 bevat de plangelegenheid altijd minstens twee werkdagen. Een test loopt elke
     meldingsdatum in die jaren na; een nieuw jaar in de tabel valt er vanzelf onder.
 - Uitleg aan de gebruiker:
   - Gewoon: "Het onderzoek moet uiterlijk op [datum] klaar zijn: zes weken na de melding van
@@ -56,12 +58,13 @@ Code verwijst naar het regel-ID.
   - [Q] B3, opschorting: de Wmo regelt geen opschorting; de memorie van toelichting (B-008)
     noemt overleg en instemming met een langere duur. Voorlopig [P]: geen opschorting in het
     systeem; de wettelijke einddatum blijft altijd staan. Besluit nog open.
-  - [Q] Feestdagentabel 2028: de van Pasen afhankelijke dagen staan nog in geen officiële bron
-    (`feestdagen.md`). Voor 2026 en 2027 is de tabel volledig, met bron.
+  - [F] Feestdagentabel 2028: opgelost op 2026-12-06 (optie B). De dagen die van Pasen afhangen staan in B-053, een
+    tekst van cao-partijen die de minister algemeen verbindend verklaarde, met een bekende fout voor 2027
+    (`feestdagen.md`). Zodra de Rijksoverheid (B-017) 2028 noemt, de bron vervangen.
   - [Q] Startmoment bij een mondelinge of telefonische melding, en bij een melding die bij een
     partner van de gemeente binnenkomt, zoals een gebiedsteam (B-015).
 - Golden cases: GC-001, GC-002, GC-003 en GC-011; plangelegenheid GC-027 t/m GC-032 en GC-036;
-  ontvangsttijdstip GC-050
+  ontvangsttijdstip GC-050; concepten V-FD1 en V-FD2 (2028) in `wacht-op-plan/`
 - Code: `apps/api/src/wmo-melding/domain/onderzoekstermijn.ts`, `plangelegenheid.ts`,
   `meldingsdatum.ts` (B4) en `feestdagen.ts`; het ontvangsttijdstip in `melding-indienen.ts` en
   migratie `0007-ontvangsttijdstip.ts`

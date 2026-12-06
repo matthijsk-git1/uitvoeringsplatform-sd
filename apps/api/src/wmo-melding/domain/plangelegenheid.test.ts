@@ -36,7 +36,7 @@ describe('R-001 wettelijke plangelegenheid', () => {
   });
 
   it('weigert een einde in een jaar dat de feestdagentabel niet volledig dekt', () => {
-    expect(() => plangelegenheid('2027-12-30')).toThrow(BuitenFeestdagentabel);
+    expect(() => plangelegenheid('2028-12-30')).toThrow(BuitenFeestdagentabel);
   });
 
   // Atw art. 2: een termijn van ten minste drie dagen wordt zo nodig verlengd, zodat er minstens twee

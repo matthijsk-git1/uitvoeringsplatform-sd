@@ -69,6 +69,9 @@ function opslagIn(trx: Transaction<Schema> | Kysely<Schema>, gemeente: GemeenteI
           soort: b.soort,
           inhoud: JSON.stringify(b.inhoud),
           toegankelijk_op: b.toegankelijkOp,
+          // Uit de momentopname, voor de kennisgeving vanaf 2027-01-01 (migratie 0024; ADR-0031, optie b).
+          onderzoek_tot: b.inhoud.onderzoek.einddatum,
+          plan_tot: b.inhoud.persoonlijkPlan.totEnMet,
         })
         .execute();
     },

@@ -27,7 +27,7 @@ const KEES = { id: 'u-kees', gemeente: vlietdorp, rollen: ['inwoner'], bsn: BSN_
 const ONTVANGEN = '2026-11-20T13:00:00.000Z';
 const PORTAAL_URL = 'https://portaal.example';
 
-function opzet(mailserver: 'werkt' | 'weg' = 'werkt') {
+function opzet(mailserver: 'werkt' | 'weg' = 'werkt', ontvangen = ONTVANGEN) {
   const zaken = new GeheugenZaakopslag();
   zaken.personen = [
     {
@@ -43,7 +43,7 @@ function opzet(mailserver: 'werkt' | 'weg' = 'werkt') {
     zaken,
     new PersoonKoppelen(new GesimuleerdeBrp({}), volgende),
     volgende,
-    () => ONTVANGEN,
+    () => ontvangen,
     'standaard',
   );
   const voorkeuren: (Voorkeursrij & { persoon: string })[] = [];
@@ -57,7 +57,17 @@ function opzet(mailserver: 'werkt' | 'weg' = 'werkt') {
     openBerichten: async (_g, nu) =>
       zaken.berichten
         .filter((b) => b.toegankelijkOp <= nu)
-        .map((b) => ({ id: b.id, persoon: b.persoon, toegankelijkOp: b.toegankelijkOp })),
+        .map((b) => ({
+          id: b.id,
+          persoon: b.persoon,
+          toegankelijkOp: b.toegankelijkOp,
+          // Zoals de opslag: de datums uit de momentopname (migratie 0024).
+          voorDeMail: {
+            soort: b.soort,
+            onderzoekTot: b.inhoud.onderzoek.einddatum,
+            planTot: b.inhoud.persoonlijkPlan.totEnMet,
+          },
+        })),
     metSlot: async (gemeente, bericht, werk) =>
       bezet.has(bericht)
         ? undefined
@@ -151,6 +161,61 @@ describe('de kennisgeving per e-mail (GC-051 verwachting 2; R-021)', () => {
     for (const geheim of ['huishouden', 'M-1', 'Kees', 'de Hoop', '2026', 'Wmo-melding']) {
       expect(`${onderwerp}\n${tekst}`).not.toContain(geheim);
     }
+  });
+
+  describe('vanaf 2027-01-01 (B-007 art. 2:10 lid 2; besluit 15, optie b; concept V-KG1)', () => {
+    // V-KG1: de melding bereikt Vlietdorp op vrijdag 2027-01-08 om 10:00 Nederlandse tijd (09:00 UTC).
+    const IN_2027 = '2027-01-08T09:00:00.000Z';
+
+    it('V-KG1: de mail noemt wat het bericht is, het einde van het onderzoek en de plangelegenheid, met de link', async () => {
+      const t = opzet('werkt', IN_2027);
+      t.voorkeuren.push({ id: 'V-1', persoon: 'P-1', adres: 'kees.dehoop@example.org', wilKennisgeving: true });
+      await t.meldMetInstemming();
+      const bevestiging = t.zaken.berichten[0]!.inhoud;
+
+      await t.kennisgever.ronde(vlietdorp, '2027-01-08T09:01:00.000Z');
+
+      const { onderwerp, tekst } = t.mails[0]!;
+      const regels = tekst.split('\n');
+      expect(onderwerp).toBe('Er staat een bericht voor u klaar bij gemeente Vlietdorp');
+      expect(regels).toContain('Wat het is: Bevestiging dat wij uw melding voor ondersteuning hebben ontvangen.');
+      // De datums uit de momentopname (R-008), niet opnieuw berekend.
+      expect([bevestiging.onderzoek.einddatum, bevestiging.persoonlijkPlan.totEnMet]).toEqual([
+        '2027-02-19',
+        '2027-01-15',
+      ]);
+      expect(regels).toContain(
+        'Wat het betekent: De gemeente onderzoekt uw situatie. Dat onderzoek is uiterlijk op 19 februari 2027 klaar ' +
+          '(Wmo 2015, art. 2.3.2 lid 1).',
+      );
+      expect(regels).toContain(
+        'Termijn: U kunt een persoonlijk plan indienen, in elk geval tot en met 15 januari 2027 ' +
+          '(Wmo 2015, art. 2.3.2 lid 2).',
+      );
+      expect(regels).toContain('https://portaal.example/berichten/B-1');
+      for (const geheim of ['huishouden', 'M-1', 'Kees', 'de Hoop'])
+        expect(`${onderwerp}\n${tekst}`).not.toContain(geheim);
+    });
+
+    it('de peildatum is de dag van de kennisgeving in Nederlandse tijd: 00:30 op 1 januari is al 2027', async () => {
+      const t = opzet('werkt', '2026-12-31T22:00:00.000Z');
+      t.voorkeuren.push({ id: 'V-1', persoon: 'P-1', adres: 'kees.dehoop@example.org', wilKennisgeving: true });
+      await t.meldMetInstemming();
+
+      await t.kennisgever.ronde(vlietdorp, '2026-12-31T22:30:00.000Z');
+      await t.kennisgever.ronde(vlietdorp, '2026-12-31T23:30:00.000Z');
+
+      // Eén mail: in de eerste ronde, nog in 2026 (23:30 Nederlandse tijd); dus zonder de soort.
+      expect(t.mails).toHaveLength(1);
+      expect(t.mails[0]!.tekst).not.toContain('Wat het is:');
+
+      const later = opzet('werkt', '2026-12-31T22:00:00.000Z');
+      later.voorkeuren.push({ id: 'V-1', persoon: 'P-1', adres: 'kees.dehoop@example.org', wilKennisgeving: true });
+      await later.meldMetInstemming();
+      await later.kennisgever.ronde(vlietdorp, '2026-12-31T23:30:00.000Z');
+      // 00:30 Nederlandse tijd op 2027-01-01: wel de soort, ook bij een bericht van 2026.
+      expect(later.mails[0]!.tekst).toContain('Wat het is: Bevestiging dat wij uw melding voor ondersteuning');
+    });
   });
 
   it('een tweede ronde stuurt niet nog eens', async () => {

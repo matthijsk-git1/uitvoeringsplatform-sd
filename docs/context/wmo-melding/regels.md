@@ -680,13 +680,16 @@ zaak volgen`). Wie nog geen persoon is, krijgt een lege lijst zonder auditregel.
   de gemeente moet kunnen bewijzen wanneer (art. 2:25) [F]. Binnen 48 uur een elektronische kennisgeving,
   tenzij de inwoner liet weten die niet te willen (art. 2:10 lid 1) [F]. Vanaf 2027-01-01 ontsluit de
   kennisgeving het bericht, of noemt ze de aard en de rechtsgevolgen en, waar dat zo is, de termijn voor een
-  handeling van de inwoner (art. 2:10 lid 2; in werking per 2027-01-01 volgens Stb. 2024, 321, punt 4; B-035) [F]. De link
-  naar het bericht zelf als manier van ontsluiten: besluit 15, optie a (Matthijs, 2026-12-05) [P], onder voorbehoud
-  van een juridische toets. Het portaal als officieel kanaal, de e-mail als kennisgeving: eigen productregel [P]
+  handeling van de inwoner (art. 2:10 lid 2; in werking per 2027-01-01 volgens Stb. 2024, 321, punt 4; B-035) [F]. De
+  mail doet beide: de link naar het bericht zelf (optie a) en, vanaf 2027-01-01, per soort bericht wat het is, wat het
+  betekent en de datum als er een termijn is (optie b): besluit 15 (Matthijs, 2026-12-05) [P], zonder op de juridische
+  toets te wachten. Zo voldoet de mail in beide lezingen van "ontsluiten". De datums bij een ontvangstbevestiging:
+  B-001 art. 2.3.2 lid 1 en 2 (R-008) [F]. Het portaal als officieel kanaal, de e-mail als kennisgeving: eigen productregel [P]
   R-VB1. Opslag en versturen: ADR-0031, met de aanvulling van 2026-12-05.
 - Geldig: vanaf 2026-10-23; productregel op wettelijke grondslag. Art. 2:10 lid 2 geldt vanaf 2027-01-01; de link
-  naar het bericht zelf geldt in het product al vanaf de bouw (2026-12), zodat er geen wissel op de datum nodig is
-  [P].
+  naar het bericht zelf geldt in het product al vanaf de bouw (2026-12) [P]. De soort, de betekenis en de termijn in
+  de mail gelden vanaf 2027-01-01, op de dag van de kennisgeving in Nederlandse tijd, ook bij een bericht uit 2026
+  [P] (concept V-KG2).
 - Regel:
   - Meldt een inwoner voor zichzelf en stemde hij (nu of eerder) in met berichten via het portaal, dan
     ontstaat de ontvangstbevestiging als bericht: een momentopname, toegankelijk op het moment van ontvangst,
@@ -699,10 +702,18 @@ zaak volgen`). Wie nog geen persoon is, krijgt een lege lijst zonder auditregel.
     audit, een log of een foutmelding.
   - De kennisgeving: binnen 48 uur nadat een bericht toegankelijk werd een e-mail op het opgegeven adres, dat
     er een bericht klaarstaat (art. 2:10 lid 1). De 48 uur lopen door het weekend (B-006 art. 4 onder a) [F];
-    [A] als verstreken tijd, ook bij de overgang naar wintertijd. De mail noemt alleen de gemeente en de link
-    naar het bericht zelf (`/berichten/:id` in het portaal, art. 2:10 lid 2); niets over de zaak (ADR-0031). Wie
-    de link zonder sessie opent, komt na het inloggen bij dat bericht [P] (ADR-0018 en ADR-0026, aanvulling
-    2026-12-05).
+    [A] als verstreken tijd, ook bij de overgang naar wintertijd. De mail noemt de gemeente en de link naar het
+    bericht zelf (`/berichten/:id` in het portaal, art. 2:10 lid 2). Wie de link zonder sessie opent, komt na het
+    inloggen bij dat bericht [P] (ADR-0018 en ADR-0026, aanvulling 2026-12-05).
+  - Vanaf 2027-01-01 noemt de mail ook, per soort bericht, wat het is, wat het betekent en de termijn (art. 2:10
+    lid 2) [P] (besluit 15, optie b; ADR-0031, aanvulling 2026-12-05). Bij een ontvangstbevestiging: dat de gemeente
+    de melding voor ondersteuning ontving, de datum waarop het onderzoek uiterlijk klaar is en de datum tot en met
+    wanneer de inwoner in elk geval een persoonlijk plan kan indienen (R-008, R-VB3). Bij `voorkeur opnieuw
+    instellen`: dat de keuze voor e-mail opnieuw moet, en dat er tot dan geen e-mail komt; geen termijn. De datums
+    komen uit de momentopname van het bericht (art. 2:25), niet opnieuw berekend. De teksten stelt Matthijs vast; een
+    nieuwe soort bericht krijgt pas een kennisgeving met een eigen tekst. Het onderwerp noemt alleen dat er een
+    bericht klaarstaat; nooit een naam, een kenmerk van de melding of de hulpvraag (ADR-0031). De kennisgever leest
+    van een bericht alleen ID, persoon, tijdstip, soort en de twee datums, niet de inhoud (dreigingsmodel KG2).
   - Het ID van een bericht is een eigen, willekeurig ID, niet afgeleid van de melding: de link zet het in de
     mailbox (dreigingsmodel KG11) [P]. Berichten die al bestonden, houden het ID `B-<melding>`.
   - De kennisgever (systeemactor `kennisgever`, doel `kennisgeving sturen`) beslist op de laatste voorkeur, op
@@ -720,18 +731,20 @@ zaak volgen`). Wie nog geen persoon is, krijgt een lege lijst zonder auditregel.
   - [Q] Een bericht bij melden namens een ander of bij registreren als melding (R-019); post als de inwoner
     niet instemde (art. 2:8).
   - [Q] De berichtenbox van MijnOverheid (art. 2:19 onder c, art. 2:10 lid 3).
-  - [Q] Is een link naar het bericht, dat de inwoner pas na inloggen met DigiD leest, "ontsluiten" in de zin van
-    art. 2:10 lid 2? En geldt "vermeldt, voor zover van toepassing, de termijn" ook bij ontsluiten, of alleen bij
-    de tweede mogelijkheid (aard en rechtsgevolgen)? Juridisch nog niet getoetst; wie toetst, is open (besluit 15).
-    Zegt de toets nee, dan optie b uit ADR-0031, aanvulling 2026-12-05.
+  - [Q] De vragen voor de juridische toets in ADR-0031 (aanvulling 2026-12-05): of de link "ontsluiten" is (met
+    optie b erbij niet meer beslissend), of "de termijn" ook bij ontsluiten geldt, of het einde van de
+    plangelegenheid een termijn voor een handeling is als een later plan nooit wordt geweigerd (R-VB3), en welk recht
+    geldt voor een kennisgeving in 2027 over een bericht uit 2026 (V-KG2). Wie toetst, is open (besluit 15).
   - [Q] Wie in de werkplek ziet dat een kennisgeving na 48 uur nog niet verstuurd is; nu alleen de log.
-  - [Q] Het adres laten bevestigen voordat de eerste kennisgeving gaat (dreigingsmodel KG6).
+  - [Q] Het adres laten bevestigen voordat de eerste kennisgeving gaat (dreigingsmodel KG6). Met optie b staat de soort
+    bericht met twee datums in de mailbox; daarom dringender. Niet gebouwd.
   - [Q] Na een herstel niet mailen tot de inwoner kiest: past dat bij art. 2:10 lid 1? Juridisch niet getoetst.
-- Golden cases: GC-051; concept V-KG1 (een kennisgeving in 2027) in `wacht-op-plan/`
-- Code: `apps/api/src/wmo-melding/domain/bericht.ts` en `kennisgeving.ts` (`linkNaarBericht`, `kennisgevingsmail`); de use cases `berichten.ts` en
+- Golden cases: GC-051; concepten V-KG1 (een kennisgeving in 2027) en V-KG2 (een bericht van 31 december, de
+  kennisgeving op 1 januari) in `wacht-op-plan/`
+- Code: `apps/api/src/wmo-melding/domain/bericht.ts` en `kennisgeving.ts` (`linkNaarBericht`, `KENNISGEVINGSTEKST`, `kennisgevingsmail`); de use cases `berichten.ts` en
   `kennisgever.ts`; het bericht ontstaat in `melding-indienen.ts`; de routes in `portaal.controller.ts`; de
   kennisgever in `apps/api/src/kennisgever/main.ts`; migraties `0016-bericht.ts`,
-  `0017-kennisgevingverzending.ts` en `0021-voorkeur-opnieuw-instellen.ts`; het herstel in
+  `0017-kennisgevingverzending.ts`, `0021-voorkeur-opnieuw-instellen.ts` en `0024-kennisgeving-soort-en-datums.ts`; het herstel in
   `apps/api/src/database/herstel.ts`; dreigingsmodel `docs/dreigingsmodel/kennisgeving.md`
 
 ## R-022 Teamleiderschap per team

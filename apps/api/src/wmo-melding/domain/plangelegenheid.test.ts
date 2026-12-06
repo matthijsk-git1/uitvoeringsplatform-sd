@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { BuitenFeestdagentabel, geenWerkdagVolgensAtw } from './feestdagen.js';
+import { BuitenFeestdagentabel, GEDEKTE_JAREN, geenWerkdagVolgensAtw } from './feestdagen.js';
 import { dagenTussen, kalenderdatum, plusDagen } from './kalenderdatum.js';
 import { bepaalPlangelegenheid } from './plangelegenheid.js';
 
@@ -44,7 +44,14 @@ describe('R-001 wettelijke plangelegenheid', () => {
   // gedekte jaren komt dat bij zeven dagen nooit voor. Deze test bewijst dat voor elke meldingsdatum.
   it('Atw art. 2 speelt nooit: elke plangelegenheid in de gedekte jaren bevat minstens twee werkdagen', () => {
     const tekort: string[] = [];
-    for (let melding = kalenderdatum('2026-01-01'); melding <= '2027-12-20'; melding = plusDagen(melding, 1)) {
+    // Tot en met 20 december van het laatste gedekte jaar: een later einde kan in het jaar erna vallen. Zo valt een
+    // nieuw jaar in de tabel er vanzelf onder (R-001).
+    const laatste = kalenderdatum(`${Math.max(...GEDEKTE_JAREN)}-12-20`);
+    for (
+      let melding = kalenderdatum(`${Math.min(...GEDEKTE_JAREN)}-01-01`);
+      melding <= laatste;
+      melding = plusDagen(melding, 1)
+    ) {
       const { totEnMet } = bepaalPlangelegenheid(melding);
       const werkdagen = Array.from({ length: dagenTussen(melding, totEnMet) }, (_, i) =>
         plusDagen(melding, i + 1),

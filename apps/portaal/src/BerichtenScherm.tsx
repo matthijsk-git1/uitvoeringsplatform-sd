@@ -2,6 +2,7 @@ import { Button } from '@nl-design-system-candidate/button-react';
 import { Heading } from '@nl-design-system-candidate/heading-react/css';
 import { Link } from '@nl-design-system-candidate/link-react/css';
 import { Paragraph } from '@nl-design-system-candidate/paragraph-react/css';
+import { Kaart } from '@uitvoeringsplatform/design-system/kaart';
 import { Mededeling } from '@uitvoeringsplatform/design-system/mededeling';
 import { useEffect, useRef, useState } from 'react';
 import { Bevestiging } from './BevestigingScherm';
@@ -104,10 +105,7 @@ function Kennisgeving() {
 
   if (voorkeur === 'laden') return null;
   return (
-    <section aria-labelledby="kennisgeving">
-      <Heading level={2} id="kennisgeving">
-        E-mail als er een bericht klaarstaat
-      </Heading>
+    <Kaart titel="E-mail als er een bericht klaarstaat" id="kennisgeving">
       {voorkeur === 'fout' ? (
         <Mededeling soort="fout" rol="alert">
           Uw voorkeur kon niet worden opgehaald. Probeer het later opnieuw.
@@ -169,7 +167,7 @@ function Kennisgeving() {
           </Button>
         </>
       )}
-    </section>
+    </Kaart>
   );
 }
 

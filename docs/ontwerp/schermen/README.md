@@ -40,6 +40,14 @@ Is de Chromium van Playwright daar een andere versie dan het pakket vraagt, kies
 
 ![Werkvoorraad, Niets aan jou toegewezen](werkplek/werkvoorraad--leeg.png)
 
+#### De werkvoorraad kon niet worden opgehaald
+
+![Werkvoorraad, De werkvoorraad kon niet worden opgehaald](werkplek/werkvoorraad--fout.png)
+
+#### Oppakken terwijl de melding even bezet is (503): niet gelukt, opnieuw proberen
+
+![Werkvoorraad, Oppakken terwijl de melding even bezet is (503): niet gelukt, opnieuw proberen](werkplek/werkvoorraad--oppakken-even-bezet.png)
+
 ### Mijn taken
 
 #### Een taak van elke soort, de oudste eerst
@@ -71,6 +79,14 @@ Is de Chromium van Playwright daar een andere versie dan het pakket vraagt, kies
 #### Na het oppakken: in behandeling, met een bevestiging
 
 ![Zaak, Na het oppakken: in behandeling, met een bevestiging](werkplek/zaak--opgepakt.png)
+
+#### Oppakken terwijl de melding even bezet is (503): niet gelukt, opnieuw proberen
+
+![Zaak, Oppakken terwijl de melding even bezet is (503): niet gelukt, opnieuw proberen](werkplek/zaak--oppakken-even-bezet.png)
+
+#### De melding kon niet worden opgehaald
+
+![Zaak, De melding kon niet worden opgehaald](werkplek/zaak--fout.png)
 
 #### Zonder hulpvraag, onderzoek of taken
 
@@ -117,6 +133,18 @@ Is de Chromium van Playwright daar een andere versie dan het pakket vraagt, kies
 #### De API herkent het bestand niet als PDF, JPEG of PNG
 
 ![Documenten, De API herkent het bestand niet als PDF, JPEG of PNG](werkplek/documenten--geweigerd-type.png)
+
+#### Toevoegen terwijl de melding even bezet is (503): niet toegevoegd, met wanneer opnieuw
+
+![Documenten, Toevoegen terwijl de melding even bezet is (503): niet toegevoegd, met wanneer opnieuw](werkplek/documenten--toevoegen-even-bezet.png)
+
+#### Vrijgeven terwijl de melding even bezet is (503): niet vrijgegeven, met wanneer opnieuw
+
+![Documenten, Vrijgeven terwijl de melding even bezet is (503): niet vrijgegeven, met wanneer opnieuw](werkplek/documenten--vrijgeven-even-bezet.png)
+
+#### De documenten konden niet worden opgehaald
+
+![Documenten, De documenten konden niet worden opgehaald](werkplek/documenten--fout.png)
 
 #### Niet gevonden of niet aan jou toegewezen
 
@@ -224,6 +252,10 @@ Is de Chromium van Playwright daar een andere versie dan het pakket vraagt, kies
 
 ![Verslag, Wat veranderde in versie 2: het blok open, onderwerp a was en werd, de rest ongewijzigd (#273)](werkplek/verslag--na-correcties-verschillen.png)
 
+#### Wat veranderde in versie 2, maar de verschillen konden niet worden opgehaald: sluiten en opnieuw
+
+![Verslag, Wat veranderde in versie 2, maar de verschillen konden niet worden opgehaald: sluiten en opnieuw](werkplek/verslag--na-correcties-verschillen-fout.png)
+
 #### Niet gevonden of niet aan jou toegewezen
 
 ![Verslag, Niet gevonden of niet aan jou toegewezen](werkplek/verslag--niet-gevonden.png)
@@ -267,6 +299,10 @@ Is de Chromium van Playwright daar een andere versie dan het pakket vraagt, kies
 #### Geweigerd op toegang (404): de melding ligt niet meer bij jouw team, of de consulent niet
 
 ![Teamwerkvoorraad, Geweigerd op toegang (404): de melding ligt niet meer bij jouw team, of de consulent niet](werkplek/teamwerkvoorraad--herverdelen-geweigerd.png)
+
+#### Herverdelen terwijl de melding even bezet is (503): niet herverdeeld, met wanneer opnieuw
+
+![Teamwerkvoorraad, Herverdelen terwijl de melding even bezet is (503): niet herverdeeld, met wanneer opnieuw](werkplek/teamwerkvoorraad--herverdelen-even-bezet.png)
 
 #### De eigen teams zijn niet op te halen: de lijst zonder namen, en zonder toewijzen of herverdelen
 
@@ -377,6 +413,14 @@ Is de Chromium van Playwright daar een andere versie dan het pakket vraagt, kies
 #### Geregistreerd als melding: nummer, meldingsdatum en dat de melding wordt verdeeld
 
 ![Contactmoment, Geregistreerd als melding: nummer, meldingsdatum en dat de melding wordt verdeeld](werkplek/contactmoment--geregistreerd.png)
+
+#### Vastleggen terwijl het even bezet is (503): niet vastgelegd, met wanneer opnieuw; het veld leeg
+
+![Contactmoment, Vastleggen terwijl het even bezet is (503): niet vastgelegd, met wanneer opnieuw; het veld leeg](werkplek/contactmoment--vastleggen-even-bezet.png)
+
+#### Registreren als melding terwijl het even bezet is (503): de knop blijft, met wanneer opnieuw
+
+![Contactmoment, Registreren als melding terwijl het even bezet is (503): de knop blijft, met wanneer opnieuw](werkplek/contactmoment--registreren-even-bezet.png)
 
 #### Registreren als melding, maar het contactmoment is al een melding: geen knop meer
 

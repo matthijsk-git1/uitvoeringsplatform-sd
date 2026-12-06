@@ -1,6 +1,7 @@
 import { Heading } from '@nl-design-system-candidate/heading-react/css';
 import { Link } from '@nl-design-system-candidate/link-react/css';
 import { Paragraph } from '@nl-design-system-candidate/paragraph-react/css';
+import { Mededeling } from '@uitvoeringsplatform/design-system/mededeling';
 import { useEffect, useState } from 'react';
 import { type Gemeente, haalGemeenten } from './bff';
 
@@ -34,12 +35,20 @@ export function Startscherm({ inlogmelding, bericht }: { inlogmelding: Inlogmeld
         DigiD, met alleen synthetische gegevens.
       </Paragraph>
       <div role="status">
-        {inlogmelding === 'mislukt' && <Paragraph>Inloggen is niet gelukt. Probeer het opnieuw.</Paragraph>}
+        {inlogmelding === 'mislukt' && (
+          <Mededeling soort="fout">Inloggen is niet gelukt. Probeer het opnieuw.</Mededeling>
+        )}
         {inlogmelding === 'geweigerd' && (
-          <Paragraph>Met dit account kunt u niet inloggen in het portaal. Het portaal is voor inwoners.</Paragraph>
+          <Mededeling soort="fout">
+            Met dit account kunt u niet inloggen in het portaal. Het portaal is voor inwoners.
+          </Mededeling>
         )}
       </div>
-      {fout && <Paragraph role="alert">De gemeenten konden niet worden opgehaald.</Paragraph>}
+      {fout && (
+        <Mededeling soort="fout" rol="alert">
+          De gemeenten konden niet worden opgehaald.
+        </Mededeling>
+      )}
       {gemeenten && (
         <nav aria-label="Gemeente kiezen">
           <Heading level={2}>Kies uw gemeente</Heading>

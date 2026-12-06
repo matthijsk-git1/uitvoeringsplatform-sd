@@ -3,6 +3,8 @@ import { Link } from '@nl-design-system-candidate/link-react/css';
 import { Paragraph } from '@nl-design-system-candidate/paragraph-react/css';
 import { useEffect, useRef, useState } from 'react';
 import { Button } from '@nl-design-system-candidate/button-react';
+import { Kaart } from '@uitvoeringsplatform/design-system/kaart';
+import { Mededeling } from '@uitvoeringsplatform/design-system/mededeling';
 import { Veld } from '@uitvoeringsplatform/design-system/veld';
 import {
   BffFout,
@@ -41,11 +43,15 @@ export function ZaakScherm({ id }: { id: string }) {
       {stand.soort === 'niet gevonden' && (
         <>
           <Heading level={1}>Melding niet gevonden</Heading>
-          <Paragraph role="alert">Deze melding is niet gevonden.</Paragraph>
+          <Mededeling soort="fout" rol="alert">
+            Deze melding is niet gevonden.
+          </Mededeling>
         </>
       )}
       {stand.soort === 'fout' && (
-        <Paragraph role="alert">De melding kon niet worden opgehaald. Probeer het later opnieuw.</Paragraph>
+        <Mededeling soort="fout" rol="alert">
+          De melding kon niet worden opgehaald. Probeer het later opnieuw.
+        </Mededeling>
       )}
       {stand.soort === 'gevonden' && (
         <>
@@ -57,24 +63,29 @@ export function ZaakScherm({ id }: { id: string }) {
             <dd>{datum(stand.zaak.onderzoekstermijn.einddatum)}</dd>
           </dl>
           <Paragraph>{stand.zaak.onderzoekstermijn.uitleg}</Paragraph>
-          <Heading level={2}>Uw hulpvraag</Heading>
-          <Paragraph className="uitvoeringsplatform-vrije-tekst">{stand.zaak.hulpvraag ?? 'Geen hulpvraag.'}</Paragraph>
-          <Heading level={2}>Aanvraag</Heading>
-          <Paragraph>
-            {stand.zaak.aanvragenMogelijk.mogelijk
-              ? 'U kunt nu een aanvraag doen (Wmo 2015, art. 2.3.2 lid 9).'
-              : 'U kunt een aanvraag doen zodra het onderzoek klaar is.'}
-          </Paragraph>
-          <Heading level={2}>Verslag</Heading>
-          {stand.zaak.verslagVerstrekt ? (
-            <Paragraph>
-              <Link href={`/meldingen/${encodeURIComponent(stand.zaak.id)}/verslag`}>
-                Bekijk het verslag van het onderzoek
-              </Link>
+          <Kaart titel="Uw hulpvraag">
+            <Paragraph className="uitvoeringsplatform-vrije-tekst">
+              {stand.zaak.hulpvraag ?? 'Geen hulpvraag.'}
             </Paragraph>
-          ) : (
-            <Paragraph>Er is nog geen verslag.</Paragraph>
-          )}
+          </Kaart>
+          <Kaart titel="Aanvraag">
+            <Paragraph>
+              {stand.zaak.aanvragenMogelijk.mogelijk
+                ? 'U kunt nu een aanvraag doen (Wmo 2015, art. 2.3.2 lid 9).'
+                : 'U kunt een aanvraag doen zodra het onderzoek klaar is.'}
+            </Paragraph>
+          </Kaart>
+          <Kaart titel="Verslag">
+            {stand.zaak.verslagVerstrekt ? (
+              <Paragraph>
+                <Link href={`/meldingen/${encodeURIComponent(stand.zaak.id)}/verslag`}>
+                  Bekijk het verslag van het onderzoek
+                </Link>
+              </Paragraph>
+            ) : (
+              <Paragraph>Er is nog geen verslag.</Paragraph>
+            )}
+          </Kaart>
           <PersoonlijkPlan id={stand.zaak.id} plan={stand.zaak.persoonlijkPlan} />
           <Documenten id={stand.zaak.id} />
         </>
@@ -109,13 +120,12 @@ function Documenten({ id }: { id: string }) {
   }, [id]);
 
   return (
-    <section aria-labelledby="documenten">
-      <Heading level={2} id="documenten">
-        Documenten
-      </Heading>
+    <Kaart titel="Documenten">
       {documenten === 'laden' && <Paragraph>Bezig met laden…</Paragraph>}
       {documenten === 'fout' && (
-        <Paragraph role="alert">De documenten konden niet worden opgehaald. Probeer het later opnieuw.</Paragraph>
+        <Mededeling soort="fout" rol="alert">
+          De documenten konden niet worden opgehaald. Probeer het later opnieuw.
+        </Mededeling>
       )}
       {Array.isArray(documenten) && documenten.length === 0 && (
         <Paragraph>Er zijn nog geen documenten met u gedeeld.</Paragraph>
@@ -132,7 +142,7 @@ function Documenten({ id }: { id: string }) {
           ))}
         </ul>
       )}
-    </section>
+    </Kaart>
   );
 }
 
@@ -177,10 +187,7 @@ function PersoonlijkPlan({ id, plan }: { id: string; plan: EigenZaak['persoonlij
         : null;
 
   return (
-    <section aria-labelledby="persoonlijk-plan">
-      <Heading level={2} id="persoonlijk-plan">
-        Persoonlijk plan
-      </Heading>
+    <Kaart titel="Persoonlijk plan">
       <Paragraph>
         U kunt een persoonlijk plan indienen: wat u zelf nodig vindt. Wettelijk kan dat in elk geval tot en met{' '}
         {datum(plan.totEnMet)}; ook daarna nemen we uw plan aan en betrekken we het bij het onderzoek.
@@ -201,13 +208,23 @@ function PersoonlijkPlan({ id, plan }: { id: string; plan: EigenZaak['persoonlij
         {(koppeling) => <input ref={veld} type="file" accept="application/pdf,image/jpeg,image/png" {...koppeling} />}
       </Veld>
       {melding === 'fout' && (
-        <Paragraph role="alert">Uw plan kon niet worden verstuurd. Probeer het opnieuw.</Paragraph>
+        <Mededeling soort="fout" rol="alert">
+          Uw plan kon niet worden verstuurd. Probeer het opnieuw.
+        </Mededeling>
       )}
-      {typeof melding === 'object' && melding !== null && <Paragraph role="alert">{melding.bezet}</Paragraph>}
-      {melding === 'verstuurd' && <Paragraph role="status">Uw persoonlijk plan is verstuurd.</Paragraph>}
+      {typeof melding === 'object' && melding !== null && (
+        <Mededeling soort="fout" rol="alert">
+          {melding.bezet}
+        </Mededeling>
+      )}
+      {melding === 'verstuurd' && (
+        <Mededeling soort="info" rol="status">
+          Uw persoonlijk plan is verstuurd.
+        </Mededeling>
+      )}
       <Button purpose="secondary" onClick={() => void versturen()}>
         Plan versturen
       </Button>
-    </section>
+    </Kaart>
   );
 }

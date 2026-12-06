@@ -2,7 +2,9 @@ import { Button } from '@nl-design-system-candidate/button-react';
 import { Heading } from '@nl-design-system-candidate/heading-react/css';
 import { Link } from '@nl-design-system-candidate/link-react/css';
 import { Paragraph } from '@nl-design-system-candidate/paragraph-react/css';
+import { Kaart } from '@uitvoeringsplatform/design-system/kaart';
 import { Keuzegroep } from '@uitvoeringsplatform/design-system/keuzegroep';
+import { Mededeling } from '@uitvoeringsplatform/design-system/mededeling';
 import { useEffect, useRef, useState } from 'react';
 import {
   bezetTekst,
@@ -46,11 +48,15 @@ export function VerslagScherm({ id }: { id: string }) {
       {stand.soort === 'niet gevonden' && (
         <div ref={kop} tabIndex={-1}>
           <Heading level={1}>Verslag niet gevonden</Heading>
-          <Paragraph role="alert">Er is nog geen verslag dat u kunt bekijken.</Paragraph>
+          <Mededeling soort="fout" rol="alert">
+            Er is nog geen verslag dat u kunt bekijken.
+          </Mededeling>
         </div>
       )}
       {stand.soort === 'fout' && (
-        <Paragraph role="alert">Het verslag kon niet worden opgehaald. Probeer het later opnieuw.</Paragraph>
+        <Mededeling soort="fout" rol="alert">
+          Het verslag kon niet worden opgehaald. Probeer het later opnieuw.
+        </Mededeling>
       )}
       {stand.soort === 'gevonden' && (
         <>
@@ -69,16 +75,13 @@ export function VerslagScherm({ id }: { id: string }) {
             onderwerp dat de wet noemt (Wmo 2015, art. 2.3.2 lid 4).
           </Paragraph>
           {stand.verslag.onderwerpen.map((o) => (
-            <section key={o.letter} aria-labelledby={`onderwerp-${o.letter}`}>
-              <Heading level={2} id={`onderwerp-${o.letter}`}>
-                Onderwerp {o.letter}
-              </Heading>
+            <Kaart key={o.letter} titel={`Onderwerp ${o.letter}`}>
               <Paragraph className="uitvoeringsplatform-veld__uitleg">Het college onderzoekt {o.wettekst}</Paragraph>
               {o.stand === 'ingevuld' && <Paragraph className="uitvoeringsplatform-vrije-tekst">{o.inhoud}</Paragraph>}
               {o.stand === 'niet van toepassing' && (
                 <Paragraph>Niet van toepassing: {o.nietVanToepassingReden}</Paragraph>
               )}
-            </section>
+            </Kaart>
           ))}
           <ReactieFormulier id={id} huidige={stand.verslag.reactie} />
           <Correcties id={id} eerdere={stand.verslag.correctieverzoeken} />
@@ -126,10 +129,7 @@ function ReactieFormulier({ id, huidige }: { id: string; huidige: Reactie | null
   }
 
   return (
-    <section aria-labelledby="reactie">
-      <Heading level={2} id="reactie">
-        Uw reactie
-      </Heading>
+    <Kaart titel="Uw reactie">
       {laatste && (
         <Paragraph>
           Uw laatste reactie: {TEKST[laatste.verslag]}; {TEKST[laatste.oplossing]?.toLowerCase()};{' '}
@@ -146,16 +146,30 @@ function ReactieFormulier({ id, huidige }: { id: string; huidige: Reactie | null
           onKies={(a) => zetAntwoorden({ ...antwoorden, [v.naam]: a })}
         />
       ))}
-      {melding === 'kies' && <Paragraph role="alert">Geef aan of het verslag klopt.</Paragraph>}
-      {melding === 'fout' && (
-        <Paragraph role="alert">Uw reactie kon niet worden opgeslagen. Probeer het opnieuw.</Paragraph>
+      {melding === 'kies' && (
+        <Mededeling soort="fout" rol="alert">
+          Geef aan of het verslag klopt.
+        </Mededeling>
       )}
-      {typeof melding === 'object' && melding !== null && <Paragraph role="alert">{melding.bezet}</Paragraph>}
-      {melding === 'opgeslagen' && <Paragraph role="status">Uw reactie is opgeslagen.</Paragraph>}
+      {melding === 'fout' && (
+        <Mededeling soort="fout" rol="alert">
+          Uw reactie kon niet worden opgeslagen. Probeer het opnieuw.
+        </Mededeling>
+      )}
+      {typeof melding === 'object' && melding !== null && (
+        <Mededeling soort="fout" rol="alert">
+          {melding.bezet}
+        </Mededeling>
+      )}
+      {melding === 'opgeslagen' && (
+        <Mededeling soort="info" rol="status">
+          Uw reactie is opgeslagen.
+        </Mededeling>
+      )}
       <Button purpose="primary" onClick={() => void versturen()}>
         Reactie versturen
       </Button>
-    </section>
+    </Kaart>
   );
 }
 
@@ -186,10 +200,7 @@ function Correcties({ id, eerdere }: { id: string; eerdere: readonly CorrectieIn
   }
 
   return (
-    <section aria-labelledby="correcties">
-      <Heading level={2} id="correcties">
-        Klopt er iets niet?
-      </Heading>
+    <Kaart titel="Klopt er iets niet?">
       {verzoeken.length > 0 && (
         <ul className="uitvoeringsplatform-linklijst">
           {verzoeken.map((v) => (
@@ -224,13 +235,23 @@ function Correcties({ id, eerdere }: { id: string; eerdere: readonly CorrectieIn
         />
       </div>
       {melding === 'fout' && (
-        <Paragraph role="alert">Uw correctieverzoek kon niet worden verstuurd. Probeer het opnieuw.</Paragraph>
+        <Mededeling soort="fout" rol="alert">
+          Uw correctieverzoek kon niet worden verstuurd. Probeer het opnieuw.
+        </Mededeling>
       )}
-      {typeof melding === 'object' && melding !== null && <Paragraph role="alert">{melding.bezet}</Paragraph>}
-      {melding === 'verstuurd' && <Paragraph role="status">Uw correctieverzoek is verstuurd.</Paragraph>}
+      {typeof melding === 'object' && melding !== null && (
+        <Mededeling soort="fout" rol="alert">
+          {melding.bezet}
+        </Mededeling>
+      )}
+      {melding === 'verstuurd' && (
+        <Mededeling soort="info" rol="status">
+          Uw correctieverzoek is verstuurd.
+        </Mededeling>
+      )}
       <Button purpose="secondary" onClick={() => void versturen()}>
         Correctie vragen
       </Button>
-    </section>
+    </Kaart>
   );
 }

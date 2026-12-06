@@ -1,9 +1,11 @@
 import { Button } from '@nl-design-system-candidate/button-react';
 import '@nl-design-system-candidate/button-css/button.css';
-import { Veld } from '@uitvoeringsplatform/design-system/veld';
 import { Heading } from '@nl-design-system-candidate/heading-react/css';
 import { Link } from '@nl-design-system-candidate/link-react/css';
 import { Paragraph } from '@nl-design-system-candidate/paragraph-react/css';
+import { Kaart } from '@uitvoeringsplatform/design-system/kaart';
+import { Mededeling } from '@uitvoeringsplatform/design-system/mededeling';
+import { Veld } from '@uitvoeringsplatform/design-system/veld';
 import { useEffect, useRef, useState } from 'react';
 import { BevestigingScherm } from './BevestigingScherm';
 import { type EigenGegevens, haalEigenGegevens, type Ingediend, meld } from './bff';
@@ -99,13 +101,15 @@ export function MeldenScherm() {
         <>
           {gegevens.soort === 'laden' && <Paragraph>Bezig met laden…</Paragraph>}
           {gegevens.soort === 'fout' && (
-            <Paragraph role="alert">Uw gegevens konden niet worden opgehaald. Probeer het later opnieuw.</Paragraph>
+            <Mededeling soort="fout" rol="alert">
+              Uw gegevens konden niet worden opgehaald. Probeer het later opnieuw.
+            </Mededeling>
           )}
           {gegevens.soort === 'onbekend' && (
-            <Paragraph role="alert">
+            <Mededeling soort="fout" rol="alert">
               Uw gegevens zijn niet gevonden in de Basisregistratie Personen. U kunt nu geen melding doen via het
               portaal.
-            </Paragraph>
+            </Mededeling>
           )}
           {gegevens.soort === 'gevonden' && (
             <>
@@ -149,35 +153,40 @@ export function MeldenScherm() {
 
       {stap === 'nakijken' && gegevens.soort === 'gevonden' && (
         <>
-          <Heading level={2}>Uw gegevens</Heading>
-          <Gegevens gegevens={gegevens.gegevens} />
-          <Heading level={2}>Uw hulpvraag</Heading>
-          <Paragraph className="uitvoeringsplatform-vrije-tekst">{hulpvraag.trim()}</Paragraph>
-          <Paragraph>
-            <Button purpose="secondary" aria-label="Wijzigen uw hulpvraag" onClick={() => zetStap('hulpvraag')}>
-              Wijzigen
-            </Button>
-          </Paragraph>
-          <Heading level={2}>Berichten van de gemeente</Heading>
-          <Veld
-            id="instemming"
-            uitleg="De gemeente mag u alleen via dit portaal berichten sturen als u dat zelf aangeeft, zoals het verslag van het onderzoek. Kruist u niets aan, dan kan de gemeente het verslag nog niet via het portaal met u delen."
-          >
-            {/* Het keuzevakje binnen zijn eigen label; geen ID nodig. */}
-            {({ 'aria-describedby': beschrijving }) => (
-              <label>
-                <input
-                  type="checkbox"
-                  checked={instemming}
-                  aria-describedby={beschrijving}
-                  onChange={(e) => zetInstemming(e.target.checked)}
-                />{' '}
-                Ik ontvang berichten van de gemeente via dit portaal
-              </label>
-            )}
-          </Veld>
+          <Kaart titel="Uw gegevens">
+            <Gegevens gegevens={gegevens.gegevens} />
+          </Kaart>
+          <Kaart titel="Uw hulpvraag">
+            <Paragraph className="uitvoeringsplatform-vrije-tekst">{hulpvraag.trim()}</Paragraph>
+            <Paragraph>
+              <Button purpose="secondary" aria-label="Wijzigen uw hulpvraag" onClick={() => zetStap('hulpvraag')}>
+                Wijzigen
+              </Button>
+            </Paragraph>
+          </Kaart>
+          <Kaart titel="Berichten van de gemeente">
+            <Veld
+              id="instemming"
+              uitleg="De gemeente mag u alleen via dit portaal berichten sturen als u dat zelf aangeeft, zoals het verslag van het onderzoek. Kruist u niets aan, dan kan de gemeente het verslag nog niet via het portaal met u delen."
+            >
+              {/* Het keuzevakje binnen zijn eigen label; geen ID nodig. */}
+              {({ 'aria-describedby': beschrijving }) => (
+                <label>
+                  <input
+                    type="checkbox"
+                    checked={instemming}
+                    aria-describedby={beschrijving}
+                    onChange={(e) => zetInstemming(e.target.checked)}
+                  />{' '}
+                  Ik ontvang berichten van de gemeente via dit portaal
+                </label>
+              )}
+            </Veld>
+          </Kaart>
           {verzendfout && (
-            <Paragraph role="alert">Uw melding kon niet worden verstuurd. Probeer het opnieuw.</Paragraph>
+            <Mededeling soort="fout" rol="alert">
+              Uw melding kon niet worden verstuurd. Probeer het opnieuw.
+            </Mededeling>
           )}
           <Button purpose="primary" disabled={bezig} onClick={() => void versturen()}>
             Melding versturen

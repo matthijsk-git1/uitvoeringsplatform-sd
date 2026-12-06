@@ -344,6 +344,13 @@ portaal_toegankelijkheid() {
   else
     nok "terug na uitloggen: geen persoonsgegevens (werkplek en portaal, bfcache)"
   fi
+  # Wegklikken uit het verslag met wijzigingen die nog niet zijn opgeslagen: de vraag van de browser (#272).
+  if WERKPLEK_URL=http://localhost:5173 \
+    pnpm --silent --filter @uitvoeringsplatform/acceptatietests wegklikken-verslag; then
+    ok "wegklikken uit het verslag: de vraag van de browser alleen bij wijzigingen (#272)"
+  else
+    nok "wegklikken uit het verslag: de vraag van de browser alleen bij wijzigingen (#272)"
+  fi
   rm -f "$envbestand.portaal.log" "$envbestand.portaal-bff.log"
 }
 

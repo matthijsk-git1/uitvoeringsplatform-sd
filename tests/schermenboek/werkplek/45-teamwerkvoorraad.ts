@@ -114,6 +114,21 @@ export const scherm: Scherm = {
       klaar: (pagina) => pagina.getByRole('alert').getByText(/is geweigerd/),
     },
     {
+      naam: 'herverdelen-even-bezet',
+      beschrijving: 'Herverdelen terwijl de melding even bezet is (503): niet herverdeeld, met wanneer opnieuw',
+      adres: `/team?peildatum=${PEILDATUM}`,
+      bff: {
+        [LIJST]: ok(teamwerkvoorraad),
+        [TEAMS]: ok(mijnTeams),
+        [HERVERDELEN]: { status: 503, headers: { 'Retry-After': '2' } },
+      },
+      handeling: async (pagina) => {
+        await herverdeelNaarDaan(pagina, 'afwezig');
+        await bevestig(pagina);
+      },
+      klaar: (pagina) => formulier(pagina).getByText(/^De melding is even bezet/),
+    },
+    {
       naam: 'teams-niet-opgehaald',
       beschrijving: 'De eigen teams zijn niet op te halen: de lijst zonder namen, en zonder toewijzen of herverdelen',
       adres: `/team?peildatum=${PEILDATUM}`,

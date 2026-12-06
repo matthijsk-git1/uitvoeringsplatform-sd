@@ -574,6 +574,16 @@ Laptop:
 
 ![Melden, Stap 3: de melding kon niet worden verstuurd (laptop)](portaal/melden--versturen-fout--laptop.png)
 
+#### Stap 3: even bezet (503); niets verstuurd, de invoer blijft staan (ADR-0033)
+
+Telefoon:
+
+![Melden, Stap 3: even bezet (503); niets verstuurd, de invoer blijft staan (ADR-0033) (telefoon)](portaal/melden--versturen-bezet--telefoon.png)
+
+Laptop:
+
+![Melden, Stap 3: even bezet (503); niets verstuurd, de invoer blijft staan (ADR-0033) (laptop)](portaal/melden--versturen-bezet--laptop.png)
+
 ### Ontvangstbevestiging
 
 #### Na het versturen van een melding

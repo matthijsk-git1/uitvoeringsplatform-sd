@@ -167,6 +167,72 @@ describe('GET /werkvoorraad', () => {
     ).toEqual(expect.arrayContaining([id('M-1'), id('M-3')]));
   });
 
+  it('besluit 9 (V-TS1, V-TS2): na het verstrekken staat de melding onderaan, als onderzoek uitgevoerd', async () => {
+    // Een eigen melding met een verstrekt verslag, zoals GC-063: einde 2026-11-09, verstrekt op 2026-11-09. Het ID
+    // eindigt niet op de run, zodat de andere tests hem niet zien.
+    const fatima = gebruikers['fatima']?.id ?? '';
+    const melding = `M-7-${run}-uitgevoerd`;
+    const db = databases.voor(vlietdorp);
+    await new MeldingOpslag(databases).opslaan(vlietdorp, {
+      id: melding,
+      meldingsdatum: '2026-09-28',
+      toegewezenAan: fatima,
+      team: STANDAARDTEAM,
+    });
+    const herkomst = await db
+      .insertInto('herkomst')
+      .values({ soort: 'invoer' })
+      .returning('id')
+      .executeTakeFirstOrThrow();
+    const persoon = await db
+      .insertInto('persoon')
+      .values({
+        bsn: null,
+        bsn_herkomst: null,
+        voornamen: null,
+        achternaam: null,
+        geboortedatum: null,
+        straat: null,
+        huisnummer: null,
+        postcode: null,
+        woonplaats: null,
+        gegevens_herkomst: herkomst.id,
+      })
+      .returning('id')
+      .executeTakeFirstOrThrow();
+    await db
+      .insertInto('verslag')
+      .values({ id: `V-${melding}`, melding })
+      .execute();
+    await db
+      .insertInto('verslagversie')
+      .values({
+        verslag: `V-${melding}`,
+        versie: 1,
+        verstrekt_op: '2026-11-09T09:00:00.000Z',
+        verstrekt_aan: persoon.id,
+        verstrekt_door: fatima,
+      })
+      .execute();
+
+    const na = (await (await vraag('/werkvoorraad?peildatum=2026-11-16', 'fatima')).json()) as { meldingen: Regel[] };
+    expect(na.meldingen.find((m) => m.id === melding)).toMatchObject({
+      einddatum: '2026-11-09',
+      termijnstatus: 'onderzoek uitgevoerd',
+    });
+    // Onderaan: na elke melding van fatima waarvan het onderzoek nog loopt.
+    const volgorde = na.meldingen.map((m) => m.termijnstatus);
+    expect(volgorde.indexOf('onderzoek uitgevoerd')).toBeGreaterThanOrEqual(
+      volgorde.filter((t) => t !== 'onderzoek uitgevoerd').length,
+    );
+
+    // Vóór het verstrekken: de gewone status.
+    const ervoor = (await (await vraag('/werkvoorraad?peildatum=2026-11-06', 'fatima')).json()) as {
+      meldingen: Regel[];
+    };
+    expect(ervoor.meldingen.find((m) => m.id === melding)).toMatchObject({ termijnstatus: 'let op' });
+  });
+
   it('zonder token: 401', async () => {
     expect((await vraag('/werkvoorraad')).status).toBe(401);
   });

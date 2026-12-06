@@ -183,15 +183,15 @@ function opnieuwNa(antwoord: Response): number | null {
 }
 
 /**
- * De tekst bij een 503: de melding is even bezet en er is niets opgeslagen (ADR-0033, aanvulling 2026-11-14; besluit
- * Matthijs 2026-12-04: zoals de werkplek). `wat` is wat niet gelukt is, bijvoorbeeld "Uw reactie is niet opgeslagen".
- * Geeft null als de fout geen 503 is.
+ * De tekst bij een 503: even bezet, en er is niets opgeslagen (ADR-0033, aanvulling 2026-11-14; besluit Matthijs
+ * 2026-12-04: zoals de werkplek). `wat` is wat niet gelukt is, bijvoorbeeld "Uw reactie is niet opgeslagen". `wie` is
+ * wat bezet is: de melding, of bij melden, waar er nog geen melding is, het portaal. Geeft null als de fout geen 503 is.
  */
-export function bezetTekst(fout: unknown, wat: string): string | null {
+export function bezetTekst(fout: unknown, wat: string, wie = 'Uw melding'): string | null {
   if (!(fout instanceof BffFout) || fout.status !== 503) return null;
   const over = fout.opnieuwNa;
   const wanneer = over === null ? 'zo' : `over ${over} ${over === 1 ? 'seconde' : 'seconden'}`;
-  return `Uw melding is even bezet. ${wat}; probeer het ${wanneer} opnieuw.`;
+  return `${wie} is even bezet. ${wat}; probeer het ${wanneer} opnieuw.`;
 }
 
 async function json<T>(antwoord: Response, schema: z.ZodType<T>): Promise<T> {

@@ -68,6 +68,50 @@ describe('werkvoorraad bekijken', () => {
     expect(m3?.uitleg).toContain('zes weken na de melding van 12 oktober 2026');
   });
 
+  describe('besluit 9: onderzoek uitgevoerd (R-002, R-003, R-013; concepten V-TS1 en V-TS2)', () => {
+    // Zoals GC-063: M-7 van 2026-09-28 (einde 2026-11-09), verslag verstrekt op 2026-11-09 om 10:00 Nederlandse tijd.
+    const uitgevoerd: MeldingGegevens = {
+      id: 'M-7',
+      meldingsdatum: '2026-09-28',
+      toegewezenAan: 'u-fatima',
+      status: 'in behandeling',
+      team: 'standaard',
+      eersteVerstrekking: '2026-11-09T09:00:00.000Z',
+    };
+
+    it('V-TS1: de melding blijft staan, met de status onderzoek uitgevoerd en het einde van de termijn', async () => {
+      const { werkvoorraad } = opzet([uitgevoerd]);
+
+      const regels = (await werkvoorraad.voor(fatima, kalenderdatum('2026-11-16'))).meldingen;
+
+      expect(regels.find((m) => m.id === 'M-7')).toMatchObject({
+        einddatum: '2026-11-09',
+        termijnstatus: 'onderzoek uitgevoerd',
+        resterendeDagen: null,
+      });
+    });
+
+    it('V-TS2: onderaan, ook al eindigt de termijn het eerst', async () => {
+      const { werkvoorraad } = opzet([uitgevoerd]);
+
+      const regels = (await werkvoorraad.voor(fatima, kalenderdatum('2026-11-16'))).meldingen;
+
+      expect(regels.map((m) => m.id)).toEqual(['M-3', 'M-1', 'M-7']);
+    });
+
+    it('met een peildatum vóór het verstrekken: de gewone status en volgorde', async () => {
+      const { werkvoorraad } = opzet([uitgevoerd]);
+
+      const regels = (await werkvoorraad.voor(fatima, kalenderdatum('2026-11-06'))).meldingen;
+
+      expect(regels.map((m) => [m.id, m.termijnstatus])).toEqual([
+        ['M-7', 'let op'],
+        ['M-3', 'ruim'],
+        ['M-1', 'ruim'],
+      ]);
+    });
+  });
+
   it('schrijft een auditregel per getoonde melding, in de eigen gemeente, met doel', async () => {
     const { werkvoorraad, audit } = opzet();
 

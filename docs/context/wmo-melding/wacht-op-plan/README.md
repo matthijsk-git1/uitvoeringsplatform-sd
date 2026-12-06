@@ -140,14 +140,14 @@ Zelfde afspraken als hierboven; een eigen voorlopig nummer `V-KG<n>`, `V-TS<n>`,
 
 ## Concept-cases bij het voorstel "een bericht bij het verslag" (2026-12-06)
 
-Zelfde afspraken als hierboven; de reeks `V-KG<n>` loopt door. Gedrag dat nog niet gebouwd is: de cases wachten op het
-akkoord op `docs/ontwerp/voorstel-bericht-bij-het-verslag.md`.
+Zelfde afspraken als hierboven; de reeks `V-KG<n>` loopt door. Akkoord van Matthijs op het voorstel op 2026-12-06;
+gebouwd in stap 1 (migratie 0025). De cases wachten op de beoordeling door Matthijs.
 
 | Concept | Onderwerp | Regel | Wacht op | Getoetst nu |
 | --- | --- | --- | --- | --- |
-| V-KG5 | Verstrekken maakt een bericht, met een kennisgeving | R-014, R-021 | Akkoord op het voorstel; de tekst (vraag 3 en 5); vraag 5 voor de juridische toets (ADR-0031) | Nee: niet gebouwd |
-| V-KG6 | Een nieuwe versie na een correctie maakt een tweede bericht; het eerste noemt de nieuwere versie | R-017, R-014, R-021 | Akkoord op het voorstel; vraag 4 en 6 | Nee: niet gebouwd |
-| V-KG7 | Wie de kennisgeving uitzette, krijgt het bericht bij het verslag wel en de mail niet | R-021, R-014 | Akkoord op het voorstel | Nee: niet gebouwd (de afmelding zelf wel, V-34) |
+| V-KG5 | Verstrekken maakt een bericht, met een kennisgeving | R-014, R-021 | Beoordeling door Matthijs; vraag 5 voor de juridische toets (ADR-0031) | Ja: `verstrekken.test.ts`, `kennisgeving.test.ts`, `kennisgever.test.ts`, `verstrekken.integratie.test.ts` en `kennisgeving.integratie.test.ts` (tegen Mailpit) |
+| V-KG6 | Een nieuwe versie na een correctie maakt een tweede bericht; het eerste noemt de nieuwere versie | R-017, R-014, R-021 | Beoordeling door Matthijs | Ja: `correctie-afhandelen.test.ts`, `berichten.test.ts`, `kennisgeving.test.ts`, `correctie.integratie.test.ts` en `BerichtenScherm.test.tsx` |
+| V-KG7 | Wie de kennisgeving uitzette, krijgt het bericht bij het verslag wel en de mail niet | R-021, R-014 | Beoordeling door Matthijs | Ja: `kennisgever.test.ts` (unit); de afmelding zelf ook tegen de database (V-34) |
 
 ## Concept-cases van spoor 10 (wie zag mijn gegevens, P5)
 

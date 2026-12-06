@@ -22,18 +22,29 @@ import { dagVan } from './opmaak';
 // (Awb art. 2:8). Een bericht geldt als verzonden zodra het hier staat (art. 2:19 onder b). Binnen 48 uur
 // komt een e-mail dat er een bericht klaarstaat, op het adres dat de inwoner hier opgeeft, tenzij hij zich
 // afmeldt (art. 2:10 lid 1). Na een herstel uit een back-up vraagt een bericht de inwoner de keuze voor e-mail
-// opnieuw in te stellen; tot dan komt er geen e-mail (KG9; ADR-0031, aanvulling 2026-11-14).
+// opnieuw in te stellen; tot dan komt er geen e-mail (KG9; ADR-0031, aanvulling 2026-11-14). Bij elke verstrekte versie
+// van het verslag een bericht dat ernaar verwijst; het verslag zelf staat bij de melding, alleen de laatste versie
+// (R-014, R-021; ADR-0031, aanvulling 2026-12-06).
 
 /** In de lijst. */
 const TITEL: Record<BerichtInDeLijst['soort'], string> = {
   ontvangstbevestiging: 'Ontvangstbevestiging',
   'voorkeur opnieuw instellen': 'Uw keuze voor e-mail',
+  verslag: 'Verslag van het onderzoek',
 };
 /** Als kop van het bericht: met spaties, zodat het op een smal scherm kan afbreken. */
-const KOP: Record<BerichtInDeLijst['soort'], string> = {
-  ontvangstbevestiging: 'Uw melding is ontvangen',
-  'voorkeur opnieuw instellen': 'Stel uw keuze voor e-mail opnieuw in',
-};
+function kopVan(bericht: Bericht): string {
+  switch (bericht.soort) {
+    case 'ontvangstbevestiging':
+      return 'Uw melding is ontvangen';
+    case 'voorkeur opnieuw instellen':
+      return 'Stel uw keuze voor e-mail opnieuw in';
+    case 'verslag':
+      return bericht.inhoud.versie === 1
+        ? 'Het verslag van het onderzoek staat klaar'
+        : 'Er is een nieuwe versie van het verslag';
+  }
+}
 
 export function BerichtenScherm() {
   const [berichten, zetBerichten] = useState<BerichtInDeLijst[] | 'laden' | 'fout'>('laden');
@@ -210,26 +221,53 @@ export function BerichtScherm({ id }: { id: string }) {
       {stand.soort === 'gevonden' && (
         <>
           <div ref={kop} tabIndex={-1}>
-            <Heading level={1}>{KOP[stand.bericht.soort]}</Heading>
+            <Heading level={1}>{kopVan(stand.bericht)}</Heading>
           </div>
           <Paragraph>Ontvangen op {dagVan(stand.bericht.toegankelijkOp)}.</Paragraph>
-          {stand.bericht.soort === 'ontvangstbevestiging' ? (
-            <>
-              <Bevestiging bevestiging={stand.bericht.inhoud} />
-              <Paragraph>
-                <Link href={`/meldingen/${encodeURIComponent(stand.bericht.melding)}`}>Bekijk uw melding</Link>
-              </Paragraph>
-            </>
-          ) : (
-            <>
-              <Paragraph>{stand.bericht.inhoud.tekst}</Paragraph>
-              <Paragraph>
-                <Link href="/berichten#kennisgeving">Naar uw keuze voor e-mail</Link>
-              </Paragraph>
-            </>
-          )}
+          <Inhoud bericht={stand.bericht} />
         </>
       )}
     </>
   );
+}
+
+function Inhoud({ bericht }: { bericht: Bericht }) {
+  switch (bericht.soort) {
+    case 'ontvangstbevestiging':
+      return (
+        <>
+          <Bevestiging bevestiging={bericht.inhoud} />
+          <Paragraph>
+            <Link href={`/meldingen/${encodeURIComponent(bericht.melding)}`}>Bekijk uw melding</Link>
+          </Paragraph>
+        </>
+      );
+    case 'voorkeur opnieuw instellen':
+      return (
+        <>
+          <Paragraph>{bericht.inhoud.tekst}</Paragraph>
+          <Paragraph>
+            <Link href="/berichten#kennisgeving">Naar uw keuze voor e-mail</Link>
+          </Paragraph>
+        </>
+      );
+    case 'verslag':
+      // Het bericht blijft zoals het toegankelijk werd (Awb 2:25); een nieuwere versie wordt afgeleid (R-014).
+      return (
+        <>
+          <Paragraph>
+            Versie {bericht.inhoud.versie}, gedeeld op {dagVan(bericht.inhoud.verstrektOp)}.
+            {bericht.inhoud.versie > 1 && ' Deze versie vervangt de vorige.'}
+          </Paragraph>
+          {bericht.nieuwereVersie && (
+            <Mededeling soort="info">
+              Er is intussen een nieuwere versie van het verslag. U ziet altijd de laatste versie.
+            </Mededeling>
+          )}
+          <Paragraph>
+            <Link href={`/meldingen/${encodeURIComponent(bericht.melding)}/verslag`}>Bekijk het verslag</Link>
+          </Paragraph>
+        </>
+      );
+  }
 }

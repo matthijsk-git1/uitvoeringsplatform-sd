@@ -294,6 +294,30 @@ describe('verwerken (R-017, GC-059)', () => {
     expect(portaal.versie).toBe(2);
     expect(portaal.onderwerpen.find((o) => o.letter === 'a')?.inhoud).toBe('woont samen');
   });
+
+  it('V-KG6: na verwerken een tweede bericht bij versie 2; het bericht over versie 1 noemt de nieuwere versie', async () => {
+    const lijst = (await (await vraag('GET', '/portaal/berichten', 'kees')).json()) as {
+      id: string;
+      melding: string | null;
+      soort: string;
+    }[];
+    const berichten = lijst.filter((b) => b.melding === melding && b.soort === 'verslag');
+    expect(berichten).toHaveLength(2);
+
+    const geopend = await Promise.all(
+      berichten.map(
+        async (b) =>
+          (await (await vraag('GET', `/portaal/berichten/${b.id}`, 'kees')).json()) as {
+            inhoud: { versie: number };
+            nieuwereVersie: boolean;
+          },
+      ),
+    );
+    expect(geopend.map((b) => [b.inhoud.versie, b.nieuwereVersie]).sort()).toEqual([
+      [1, true],
+      [2, false],
+    ]);
+  });
 });
 
 describe('de verschillen tussen versies (R-017, #273)', () => {

@@ -9,8 +9,8 @@ import { type BerichtVoorDeMail, opnieuwAlsMisluktVoor, UITKOMSTEN } from '../..
 import { moetOpnieuwInstellen } from './opnieuw-instellen.js';
 
 // De wachtrij en de pogingen van de kennisgever (R-021; ADR-0031, aanvulling B3b). Draait als de rol
-// kennisgever_<gemeente>: van het bericht alleen ID, persoon, tijdstip, soort en de twee datums (migratie 0024;
-// ADR-0031, aanvulling 2026-12-05, optie b), de voorkeur lezen, een poging en een auditregel toevoegen.
+// kennisgever_<gemeente>: van het bericht alleen ID, persoon, tijdstip, soort, de twee datums (migratie 0024;
+// ADR-0031, aanvulling 2026-12-05, optie b) en het versienummer van een verslag (migratie 0025; aanvulling 2026-12-06), de voorkeur lezen, een poging en een auditregel toevoegen.
 // Twee kennisgevers tegelijk: elk bericht pas na pg_try_advisory_xact_lock; wie het slot niet krijgt, slaat
 // het bericht over.
 
@@ -19,8 +19,16 @@ export const PER_RONDE = 100;
 
 const tijd = (waarde: Date | string): string => new Date(waarde).toISOString();
 
-/** De soort en de datums; de check `bericht_datums_bij_soort` (migratie 0024) houdt ze bij elkaar. */
-function voorDeMail(rij: { soort: string; onderzoek_tot: string | null; plan_tot: string | null }): BerichtVoorDeMail {
+/**
+ * De soort met de datums of de versie; de checks `bericht_datums_bij_soort` (migratie 0024) en
+ * `bericht_verslag_bij_soort` (migratie 0025) houden ze bij elkaar.
+ */
+function voorDeMail(rij: {
+  soort: string;
+  onderzoek_tot: string | null;
+  plan_tot: string | null;
+  versie: number | null;
+}): BerichtVoorDeMail {
   if (rij.soort === 'ontvangstbevestiging' && rij.onderzoek_tot !== null && rij.plan_tot !== null) {
     return {
       soort: 'ontvangstbevestiging',
@@ -29,7 +37,8 @@ function voorDeMail(rij: { soort: string; onderzoek_tot: string | null; plan_tot
     };
   }
   if (rij.soort === 'voorkeur opnieuw instellen') return { soort: 'voorkeur opnieuw instellen' };
-  throw new Error('Onbekende soort of ontbrekende datums van een bericht in de database');
+  if (rij.soort === 'verslag' && rij.versie !== null) return { soort: 'verslag', versie: rij.versie };
+  throw new Error('Onbekende soort of ontbrekende datums of versie van een bericht in de database');
 }
 
 function opslagIn(trx: Transaction<Schema>, gemeente: GemeenteId): Kennisgevingopslag {
@@ -78,7 +87,7 @@ export class KennisgevingOpslag implements Kennisgevingtransacties {
     const rijen = await this.#databases
       .voor(gemeente)
       .selectFrom('bericht as b')
-      .select(['b.id', 'b.persoon', 'b.toegankelijk_op', 'b.soort', 'b.onderzoek_tot', 'b.plan_tot'])
+      .select(['b.id', 'b.persoon', 'b.toegankelijk_op', 'b.soort', 'b.onderzoek_tot', 'b.plan_tot', 'b.versie'])
       .where('b.toegankelijk_op', '<=', new Date(nu))
       .where(({ exists, not, selectFrom }) =>
         not(

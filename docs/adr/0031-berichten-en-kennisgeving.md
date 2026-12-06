@@ -455,8 +455,10 @@ de bouw bijkwam, staat onder "Bij de bouw".
 
 ## Aanvulling (2026-12-06, voorgesteld): een bericht bij elke verstrekte versie van het verslag
 
-- Status: voorgesteld. Wacht op akkoord van Matthijs; de vragen en de stappen voor de bouw staan in
-  `docs/ontwerp/voorstel-bericht-bij-het-verslag.md`. Niets gebouwd.
+- Status: besloten (Matthijs, 2026-12-06: akkoord op het voorstel en op de voorgestelde tekst; de vragen 1 tot en met
+  6 volgens de [P] van `docs/ontwerp/voorstel-bericht-bij-het-verslag.md`). Gebouwd in stap 1: migratie 0025, de
+  rij `verslag` in `KENNISGEVINGSTEKST`, het bericht in `verslag-verstrekken.ts` en `correctie-afhandelen.ts`, en het
+  bericht in het portaal.
 
 ### Aanleiding
 
@@ -489,7 +491,7 @@ de bouw bijkwam, staat onder "Bij de bouw".
 - **Soort** `verslag` in `BERICHTSOORTEN`. Een bericht per verstrekte versie, voor `verstrektAan`, toegankelijk op
   `verstrektOp`, met een eigen willekeurig ID (KG11). `inhoud`: `{ verslag, versie, verstrektOp }`. Hoort bij
   `verstrekken` of `corrigeren`; geen eigen auditregel. Het ontstaan: ADR-0028, aanvulling 2026-12-06.
-- **Opslag (migratie, nummer bij de bouw)**: kolommen `verslag` en `versie` op `bericht` met een foreign key naar
+- **Opslag (migratie 0025)**: kolommen `verslag` en `versie` op `bericht` met een foreign key naar
   `verslagversie`; een check die ze bij soort `verslag` eist en bij een andere soort leeg houdt; een unieke index op
   (`verslag`, `versie`) voor deze soort; `bericht_soort_geldig` met de nieuwe soort. Herhaalbaar (LES-0014). Geen
   vulling van bestaande verslagen (vraag 1 in het voorstel).

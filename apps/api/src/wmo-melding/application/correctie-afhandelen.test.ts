@@ -208,6 +208,39 @@ describe('verwerken: randgevallen (R-017)', () => {
   });
 });
 
+describe('het bericht bij een nieuwe versie (R-017, R-021; V-KG6)', () => {
+  it('verwerken maakt een bericht verslag bij versie 2, voor de cliënt, toegankelijk bij verwerken', async () => {
+    const { opslag } = opzet();
+    const verwerken = new CorrectieVerwerken(
+      opslag,
+      () => '2026-10-30T10:00:00.000Z',
+      () => 'eigen-id',
+    );
+
+    await verwerken.verwerken(C15, 'M-1', 'CV-1', invoer('woont samen'), opslag.bijgewerktVan('M-1'));
+
+    expect(opslag.berichten).toEqual([
+      {
+        id: 'B-eigen-id',
+        persoon: 'P-1',
+        melding: 'M-1',
+        verslag: 'V-1',
+        versie: 2,
+        toegankelijkOp: '2026-10-30T10:00:00.000Z',
+      },
+    ]);
+    expect(regels(opslag)).toEqual([['corrigeren', 'verslag']]);
+  });
+
+  it('niet overnemen en een geweigerd verwerken maken geen bericht (vraag 2 van het voorstel)', async () => {
+    const { opslag, verwerken, nietOvernemen } = opzet();
+    await fout(verwerken.verwerken(C15, 'M-1', 'CV-1', invoer('woont alleen'), opslag.bijgewerktVan('M-1')));
+    await nietOvernemen.nietOvernemen(C15, 'M-1', 'CV-1', { uitleg: 'Synthetisch: het klopt zoals het er staat.' });
+
+    expect(opslag.berichten).toEqual([]);
+  });
+});
+
 describe('niet overnemen: randgevallen (R-017)', () => {
   it('zonder uitleg: een gewone invoerfout, zonder reden; besluit 1 gaat over verstrekken en verwerken', async () => {
     const { nietOvernemen } = opzet();

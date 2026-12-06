@@ -36,3 +36,26 @@ export const voorkeurOpnieuwInstellen = {
   toegankelijkOp: '2026-11-02T08:00:00.000Z',
   inhoud: { tekst: VOORKEUR_OPNIEUW_INSTELLEN.tekst },
 } as const;
+
+/** Het bericht bij versie 1 van het verslag (R-014, R-021; V-KG5): een verwijzing, zonder de onderwerpen. */
+export const verslagVersie1 = {
+  id: 'B-VERSLAG-1',
+  melding: zaak.id,
+  soort: 'verslag',
+  toegankelijkOp: '2026-11-03T09:00:00.000Z',
+  inhoud: { verslag: 'V-1', versie: 1, verstrektOp: '2026-11-03T09:00:00.000Z' },
+  nieuwereVersie: false,
+} as const;
+
+/** Hetzelfde bericht als er intussen versie 2 is (V-KG6): het bericht blijft, het portaal zegt dat er een nieuwere is. */
+export const verslagVersie1Vervangen = { ...verslagVersie1, nieuwereVersie: true } as const;
+
+/** Het bericht bij versie 2, na een verwerkt correctieverzoek (R-017; V-KG6). */
+export const verslagVersie2 = {
+  id: 'B-VERSLAG-2',
+  melding: zaak.id,
+  soort: 'verslag',
+  toegankelijkOp: '2026-11-10T14:00:00.000Z',
+  inhoud: { verslag: 'V-1', versie: 2, verstrektOp: '2026-11-10T14:00:00.000Z' },
+  nieuwereVersie: false,
+} as const;

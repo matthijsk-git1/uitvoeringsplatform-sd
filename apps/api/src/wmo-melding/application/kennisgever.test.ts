@@ -10,6 +10,7 @@ import {
   Kennisgever,
   type Kennisgevingtransacties,
   type Mail,
+  type OpenBericht,
   type NieuwePoging,
   type Voorkeursrij,
 } from './kennisgever.js';
@@ -53,9 +54,11 @@ function opzet(mailserver: 'werkt' | 'weg' = 'werkt', ontvangen = ONTVANGEN) {
   const audit: { gemeente: GemeenteId; regel: AuditRegel }[] = [];
   const mails: Mail[] = [];
   const bezet = new Set<string>();
+  // Berichten bij een verstrekte versie van het verslag (R-014, R-021), zoals de opslag ze geeft (migratie 0025).
+  const verslagberichten: OpenBericht[] = [];
   const transacties: Kennisgevingtransacties = {
-    openBerichten: async (_g, nu) =>
-      zaken.berichten
+    openBerichten: async (_g, nu) => [
+      ...zaken.berichten
         .filter((b) => b.toegankelijkOp <= nu)
         .map((b) => ({
           id: b.id,
@@ -68,6 +71,8 @@ function opzet(mailserver: 'werkt' | 'weg' = 'werkt', ontvangen = ONTVANGEN) {
             planTot: b.inhoud.persoonlijkPlan.totEnMet,
           },
         })),
+      ...verslagberichten.filter((b) => b.toegankelijkOp <= nu),
+    ],
     metSlot: async (gemeente, bericht, werk) =>
       bezet.has(bericht)
         ? undefined
@@ -95,7 +100,18 @@ function opzet(mailserver: 'werkt' | 'weg' = 'werkt', ontvangen = ONTVANGEN) {
       melding: { voor: 'zichzelf' },
       instemmingPortaal: true,
     });
-  return { zaken, voorkeuren, pogingen, markeringen, audit, mails, bezet, kennisgever, meldMetInstemming };
+  return {
+    zaken,
+    verslagberichten,
+    voorkeuren,
+    pogingen,
+    markeringen,
+    audit,
+    mails,
+    bezet,
+    kennisgever,
+    meldMetInstemming,
+  };
 }
 
 describe('de kennisgeving per e-mail (GC-051 verwachting 2; R-021)', () => {
@@ -215,6 +231,55 @@ describe('de kennisgeving per e-mail (GC-051 verwachting 2; R-021)', () => {
       await later.kennisgever.ronde(vlietdorp, '2026-12-31T23:30:00.000Z');
       // 00:30 Nederlandse tijd op 2027-01-01: wel de soort, ook bij een bericht van 2026.
       expect(later.mails[0]!.tekst).toContain('Wat het is: Bevestiging dat wij uw melding voor ondersteuning');
+    });
+  });
+
+  describe('het bericht bij het verslag (R-014, R-021; V-KG5, V-KG7)', () => {
+    // V-KG5: C-15 verstrekt V-1 op dinsdag 2027-01-12 om 11:00 Nederlandse tijd (10:00 UTC).
+    const VERSTREKT = '2027-01-12T10:00:00.000Z';
+    const verslagbericht = (versie: number): OpenBericht => ({
+      id: `B-v${versie}`,
+      persoon: 'P-1',
+      toegankelijkOp: VERSTREKT,
+      voorDeMail: { soort: 'verslag', versie },
+    });
+
+    it('V-KG5: een mail met wat het is en wat het betekent, zonder termijn, met de link naar het bericht', async () => {
+      const t = opzet();
+      t.voorkeuren.push({ id: 'V-1', persoon: 'P-1', adres: 'kees.dehoop@example.org', wilKennisgeving: true });
+      t.verslagberichten.push(verslagbericht(1));
+
+      await t.kennisgever.ronde(vlietdorp, '2027-01-12T10:01:00.000Z');
+
+      expect(t.mails).toHaveLength(1);
+      const { aan, tekst } = t.mails[0]!;
+      const regels = tekst.split('\n');
+      expect(aan).toBe('kees.dehoop@example.org');
+      expect(regels).toContain(
+        'Wat het is: Het verslag van het onderzoek naar uw situatie (Wmo 2015, art. 2.3.2 lid 8).',
+      );
+      expect(regels.some((r) => r.startsWith('Termijn:'))).toBe(false);
+      expect(regels).toContain('https://portaal.example/berichten/B-v1');
+      expect(t.audit.map((a) => a.regel.handeling)).toEqual(['kennisgeving sturen']);
+    });
+
+    it('V-KG7: afgemeld: het bericht staat er, maar geen mail; "niet verstuurd" met de reden afgemeld', async () => {
+      const t = opzet();
+      t.voorkeuren.push({ id: 'V-2', persoon: 'P-1', adres: 'kees.dehoop@example.org', wilKennisgeving: false });
+      t.verslagberichten.push(verslagbericht(1));
+
+      expect(await t.kennisgever.ronde(vlietdorp, '2027-01-12T10:01:00.000Z')).toMatchObject({ nietVerstuurd: 1 });
+      expect(t.mails).toEqual([]);
+      expect(t.pogingen).toEqual([
+        {
+          bericht: 'B-v1',
+          tijdstip: '2027-01-12T10:01:00.000Z',
+          uitkomst: 'niet verstuurd',
+          reden: 'afgemeld',
+          voorkeur: 'V-2',
+        },
+      ]);
+      expect(t.audit.map((a) => a.regel.handeling)).toEqual(['kennisgeving niet sturen']);
     });
   });
 

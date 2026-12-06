@@ -218,8 +218,8 @@ de dag van verstrekken bepaalt of het onderzoek op tijd was (punt 1). [P]
 
 ## Aanvulling (2026-12-06, voorgesteld): verstrekken en verwerken maken een bericht
 
-- **Status:** voorgesteld. Wacht op akkoord van Matthijs (`docs/ontwerp/voorstel-bericht-bij-het-verslag.md`); niets
-  gebouwd. De soort, de kennisgeving en de rechten: ADR-0031, aanvulling 2026-12-06.
+- **Status:** besloten (Matthijs, 2026-12-06; `docs/ontwerp/voorstel-bericht-bij-het-verslag.md`) en gebouwd in stap 1
+  van dat voorstel. De soort, de kennisgeving en de rechten: ADR-0031, aanvulling 2026-12-06.
 - **Wat:** `VerslagVerstrekken` en `CorrectieVerwerken` maken na `voegVersieToe` een bericht van soort `verslag` voor de
   cliënt (`verstrektAan`), toegankelijk op `verstrektOp`, dat naar de nieuwe versie verwijst. In dezelfde transactie,
   achter de lock op de melding (ADR-0033): geen versie zonder bericht en geen bericht zonder versie. De poort

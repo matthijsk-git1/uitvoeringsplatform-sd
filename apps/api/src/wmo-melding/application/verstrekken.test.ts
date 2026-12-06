@@ -270,6 +270,48 @@ describe('verstrekken, de termijn en het verslag in het portaal (golden cases D1
 });
 
 describe('verstrekken: randgevallen (R-014, ADR-0028)', () => {
+  it('V-KG5: verstrekken maakt een bericht verslag voor de cliënt, toegankelijk bij verstrekken; geen eigen auditregel', async () => {
+    const { opslag } = opzet(LETTERS.map(vol), '2027-01-12T10:00:00.000Z');
+    const verstrekken = new VerslagVerstrekken(
+      opslag,
+      () => '2027-01-12T10:00:00.000Z',
+      () => 'eigen-id',
+    );
+
+    await verstrekken.verstrekken(C15, 'M-1', opslag.bijgewerktVan('M-1'));
+
+    expect(opslag.berichten).toEqual([
+      {
+        id: 'B-eigen-id',
+        persoon: 'P-1',
+        melding: 'M-1',
+        verslag: 'V-1',
+        versie: 1,
+        toegankelijkOp: '2027-01-12T10:00:00.000Z',
+      },
+    ]);
+    expect(regels(opslag).map((r) => r.handeling)).toEqual(['verstrekken']);
+  });
+
+  it('een weigering maakt geen bericht: zonder instemming, al verstrekt of zonder toegang', async () => {
+    const { opslag, verstrekken } = opzet();
+    await verstrekken.verstrekken(C15, 'M-1', opslag.bijgewerktVan('M-1'));
+    await fout(verstrekken.verstrekken(C15, 'M-1', opslag.bijgewerktVan('M-1')));
+    await fout(
+      verstrekken.verstrekken(
+        { id: 'C-20', gemeente: vlietdorp, rollen: ['consulent'] },
+        'M-1',
+        opslag.bijgewerktVan('M-1'),
+      ),
+    );
+    expect(opslag.berichten).toHaveLength(1);
+
+    const zonder = opzet();
+    zonder.opslag.instemmingen.clear();
+    await fout(zonder.verstrekken.verstrekken(C15, 'M-1', zonder.opslag.bijgewerktVan('M-1')));
+    expect(zonder.opslag.berichten).toHaveLength(0);
+  });
+
   it('zonder instemming van de cliënt met het portaal: 422, niets verstrekt (Awb 2:8)', async () => {
     const { opslag, verstrekken } = opzet();
     opslag.instemmingen.clear();

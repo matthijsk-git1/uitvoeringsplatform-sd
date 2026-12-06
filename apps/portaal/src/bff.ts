@@ -70,7 +70,9 @@ const bevestigingSchema = z.object({
   persoonlijkPlan: z.object({ totEnMet: z.string(), uitleg: z.string() }),
   cliëntondersteuning: z.object({ uitleg: z.string() }),
 });
-// Een bericht hoort bij een melding, behalve het bericht na een herstel (KG9; ADR-0031, aanvulling 2026-11-14).
+// Een bericht hoort bij een melding, behalve het bericht na een herstel (KG9; ADR-0031, aanvulling 2026-11-14). Een
+// bericht `verslag` verwijst naar een verstrekte versie, zonder de inhoud (R-014, R-021; ADR-0031, aanvulling
+// 2026-12-06); bij het openen zegt `nieuwereVersie` of het verslag intussen een latere versie heeft.
 const berichtInDeLijstSchema = z.discriminatedUnion('soort', [
   z.object({
     id: z.string(),
@@ -82,6 +84,12 @@ const berichtInDeLijstSchema = z.discriminatedUnion('soort', [
     id: z.string(),
     melding: z.null(),
     soort: z.literal('voorkeur opnieuw instellen'),
+    toegankelijkOp: z.string(),
+  }),
+  z.object({
+    id: z.string(),
+    melding: z.string(),
+    soort: z.literal('verslag'),
     toegankelijkOp: z.string(),
   }),
 ]);
@@ -99,6 +107,14 @@ export const berichtSchema = z.discriminatedUnion('soort', [
     soort: z.literal('voorkeur opnieuw instellen'),
     toegankelijkOp: z.string(),
     inhoud: z.object({ tekst: z.string() }),
+  }),
+  z.object({
+    id: z.string(),
+    melding: z.string(),
+    soort: z.literal('verslag'),
+    toegankelijkOp: z.string(),
+    inhoud: z.object({ verslag: z.string(), versie: z.number().int().positive(), verstrektOp: z.string() }),
+    nieuwereVersie: z.boolean(),
   }),
 ]);
 const voorkeurSchema = z.object({ adres: z.string().nullable(), wilKennisgeving: z.boolean() });

@@ -254,6 +254,42 @@ describe('verstrekken (R-014, ADR-0028)', () => {
   });
 });
 
+describe('het bericht bij het verslag (R-014, R-021; V-KG5)', () => {
+  it('na verstrekken staat voor Kees een bericht verslag bij zijn melding, met versie 1 en zonder de onderwerpen', async () => {
+    const lijst = (await (await vraag('GET', '/portaal/berichten', 'kees')).json()) as {
+      id: string;
+      melding: string | null;
+      soort: string;
+    }[];
+    const berichten = lijst.filter((b) => b.melding === melding.kees && b.soort === 'verslag');
+    expect(berichten).toHaveLength(1);
+
+    const antwoord = await vraag('GET', `/portaal/berichten/${berichten[0]?.id ?? ''}`, 'kees');
+    expect(antwoord.status).toBe(200);
+    const bericht = (await antwoord.json()) as { inhoud: Record<string, unknown>; nieuwereVersie: boolean };
+    expect(bericht.inhoud).toMatchObject({ versie: 1 });
+    expect(Object.keys(bericht.inhoud).sort()).toEqual(['versie', 'verslag', 'verstrektOp']);
+    expect(bericht.nieuwereVersie).toBe(false);
+    // Een eigen, willekeurig ID: niet afgeleid van de melding (KG11).
+    expect(berichten[0]?.id).not.toContain(melding.kees);
+  });
+
+  it('het bericht krijgt geen eigen auditregel: bij verstrekken alleen verstrekken op het verslag', async () => {
+    const regels = await auditOp(vlietdorp, melding.kees);
+    expect(regels.filter((r) => r.objecttype === 'bericht')).toEqual([]);
+    expect(regels.filter((r) => r.handeling === 'verstrekken')).toHaveLength(1);
+  });
+
+  it('Marieke deed de melding namens Kees en ziet het bericht niet; zonder verstrekken geen bericht', async () => {
+    const vanMarieke = (await (await vraag('GET', '/portaal/berichten', 'marieke')).json()) as {
+      melding: string | null;
+      soort: string;
+    }[];
+    expect(vanMarieke.filter((b) => b.soort === 'verslag' && b.melding === melding.kees)).toEqual([]);
+    expect(vanMarieke.filter((b) => b.soort === 'verslag' && b.melding === melding.marieke)).toEqual([]);
+  });
+});
+
 describe('het verslag in het portaal (R-014, GC-065, GC-066)', () => {
   it('Kees ziet het verstrekte verslag, en in "mijn zaak" een verwijzing', async () => {
     const zaak = (await (await vraag('GET', `/portaal/meldingen/${melding.kees}`, 'kees')).json()) as {

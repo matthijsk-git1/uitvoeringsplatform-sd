@@ -2,6 +2,7 @@ import { cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { beforeEach, describe, expect, it } from 'vitest';
 import { App } from './App';
 import { gebruikNepBff } from './test/nep-bff';
+import { verslagVersie1, verslagVersie1Vervangen, verslagVersie2 } from './voorbeelden/bericht';
 
 // De berichten (`/berichten`, `/berichten/:id`) en de keuze voor de kennisgeving per e-mail.
 
@@ -148,5 +149,73 @@ describe('mijn zaken (P3)', () => {
     expect(screen.queryByText(/Kijk uw keuze hieronder na en kies Opslaan/)).toBeNull();
     const put = bff.verzoeken.filter((v) => v.methode === 'PUT').at(-1);
     expect(JSON.parse(put?.lichaam ?? '')).toEqual({ adres: 'kees.dehoop@example.org', wilKennisgeving: true });
+  });
+});
+
+describe('het bericht bij het verslag (R-014, R-021; V-KG5, V-KG6)', () => {
+  beforeEach(() => bff.ingelogd());
+
+  it('in de lijst als verslag van het onderzoek, met de dag', async () => {
+    window.history.replaceState({}, '', '/berichten');
+    bff.routes['GET /api/portaal/berichten'] = () => ({
+      status: 200,
+      lichaam: [
+        {
+          id: verslagVersie1.id,
+          melding: verslagVersie1.melding,
+          soort: 'verslag',
+          toegankelijkOp: verslagVersie1.toegankelijkOp,
+        },
+      ],
+    });
+    bff.routes['GET /api/portaal/kennisgeving'] = () => ({
+      status: 200,
+      lichaam: { adres: null, wilKennisgeving: true, opnieuwInstellen: false },
+    });
+    render(<App />);
+
+    const link = await screen.findByRole('link', { name: 'Verslag van het onderzoek van 3 november 2026' });
+    expect(link.getAttribute('href')).toBe(`/berichten/${verslagVersie1.id}`);
+  });
+
+  it('versie 1: de kop, versie en dag, en de link naar het verslag; geen onderwerpen', async () => {
+    window.history.replaceState({}, '', `/berichten/${verslagVersie1.id}`);
+    bff.routes[`GET /api/portaal/berichten/${verslagVersie1.id}`] = () => ({ status: 200, lichaam: verslagVersie1 });
+    render(<App />);
+
+    expect(
+      await screen.findByRole('heading', { level: 1, name: 'Het verslag van het onderzoek staat klaar' }),
+    ).toBeTruthy();
+    expect(screen.getByText('Versie 1, gedeeld op 3 november 2026.')).toBeTruthy();
+    expect(screen.queryByText(/nieuwere versie/)).toBeNull();
+    expect(screen.getByRole('link', { name: 'Bekijk het verslag' }).getAttribute('href')).toBe(
+      `/meldingen/${verslagVersie1.melding}/verslag`,
+    );
+  });
+
+  it('V-KG6: het bericht over versie 1 zegt dat er een nieuwere versie is; de link gaat naar het verslag', async () => {
+    window.history.replaceState({}, '', `/berichten/${verslagVersie1Vervangen.id}`);
+    bff.routes[`GET /api/portaal/berichten/${verslagVersie1Vervangen.id}`] = () => ({
+      status: 200,
+      lichaam: verslagVersie1Vervangen,
+    });
+    render(<App />);
+
+    expect(
+      await screen.findByText('Er is intussen een nieuwere versie van het verslag. U ziet altijd de laatste versie.'),
+    ).toBeTruthy();
+    expect(screen.getByText('Versie 1, gedeeld op 3 november 2026.')).toBeTruthy();
+    expect(screen.getByRole('link', { name: 'Bekijk het verslag' })).toBeTruthy();
+  });
+
+  it('V-KG6: het bericht bij versie 2 noemt een nieuwe versie die de vorige vervangt', async () => {
+    window.history.replaceState({}, '', `/berichten/${verslagVersie2.id}`);
+    bff.routes[`GET /api/portaal/berichten/${verslagVersie2.id}`] = () => ({ status: 200, lichaam: verslagVersie2 });
+    render(<App />);
+
+    expect(
+      await screen.findByRole('heading', { level: 1, name: 'Er is een nieuwe versie van het verslag' }),
+    ).toBeTruthy();
+    expect(screen.getByText('Versie 2, gedeeld op 10 november 2026. Deze versie vervangt de vorige.')).toBeTruthy();
   });
 });

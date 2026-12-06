@@ -1,6 +1,13 @@
 import type { AuditRegel } from '../../audit/audittrail.js';
 import type { GemeenteId } from '../../gemeente/gemeente.js';
-import { type Berichtsoort, GEEN_VOORKEUR, type Kennisgevingvoorkeur, toetsVoorkeur } from '../domain/bericht.js';
+import {
+  alsVerslagbericht,
+  type Berichtsoort,
+  GEEN_VOORKEUR,
+  type Kennisgevingvoorkeur,
+  nieuwereVersie,
+  toetsVoorkeur,
+} from '../domain/bericht.js';
 import type { Doel } from '../domain/doel.js';
 import { toetsDoel } from '../domain/rol-doel.js';
 import { type ActorVanInwoner, actorVanInwoner } from './actor-van-inwoner.js';
@@ -16,6 +23,8 @@ import { MeldingNietGevonden } from './melding-inzien.js';
 // - De voorkeur lezen: `raadplegen` op de kennisgeving; instellen: `kennisgeving instellen`, met de nieuwe
 //   voorkeur als rij. Het adres staat nooit in de audit, een log of een foutmelding. Is de inwoner nog geen
 //   persoon in de gemeente, dan is er niets te lezen of in te stellen: 404.
+// - Een bericht `verslag` openen geeft ook `nieuwereVersie`: of het verslag intussen een latere versie heeft (afgeleid,
+//   ADR-0029; R-014, R-021). Dat leest alleen versienummers, geen inhoud, en hoort bij `raadplegen` op het bericht.
 // - Na een herstel uit een back-up geeft de voorkeur `opnieuwInstellen` tot de inwoner hem opnieuw instelt
 //   (KG9; ADR-0031, aanvulling 2026-11-14).
 
@@ -36,6 +45,8 @@ export interface Berichtenopslag {
   /** De berichten van de persoon, nieuwste eerst. */
   berichtenVan(persoon: string): Promise<Bericht[]>;
   bericht(id: string): Promise<Bericht | undefined>;
+  /** Het nummer van de laatste verstrekte versie van het verslag, of undefined. */
+  laatsteVersie(verslag: string): Promise<number | undefined>;
   /** De laatste voorkeur, of undefined als de persoon er nooit een opgaf. */
   voorkeur(persoon: string): Promise<Kennisgevingvoorkeur | undefined>;
   voegVoorkeurToe(persoon: string, voorkeur: Kennisgevingvoorkeur, tijdstip: string): Promise<void>;
@@ -58,8 +69,11 @@ export interface VoorkeurVoorDeInwoner extends Kennisgevingvoorkeur {
 
 /** Een bericht in de lijst, zonder inhoud. */
 export type BerichtInDeLijst = Omit<Bericht, 'persoon' | 'inhoud'>;
-/** Een bericht zoals de inwoner het opent: zonder het interne persoons-ID. */
-export type BerichtVoorDeInwoner = Omit<Bericht, 'persoon'>;
+/**
+ * Een bericht zoals de inwoner het opent: zonder het interne persoons-ID. Bij een bericht `verslag` ook of er intussen
+ * een nieuwere versie is.
+ */
+export type BerichtVoorDeInwoner = Omit<Bericht, 'persoon'> & { readonly nieuwereVersie?: boolean };
 
 const regel = (wie: ActorVanInwoner, handeling: string, objecttype: string, objectId: string): AuditRegel => ({
   ...wie,
@@ -113,7 +127,10 @@ export class Berichten {
         }
         await opslag.schrijfAudit(regel(wie, 'raadplegen', 'bericht', id));
         const { id: berichtId, melding, soort, inhoud, toegankelijkOp } = bericht;
-        return { gelukt: { id: berichtId, melding, soort, inhoud, toegankelijkOp } };
+        const verslag = soort === 'verslag' ? alsVerslagbericht(inhoud) : undefined;
+        if (verslag === undefined) return { gelukt: { id: berichtId, melding, soort, inhoud, toegankelijkOp } };
+        const nieuwer = nieuwereVersie(verslag, await opslag.laatsteVersie(verslag.verslag));
+        return { gelukt: { id: berichtId, melding, soort, inhoud, toegankelijkOp, nieuwereVersie: nieuwer } };
       }),
     );
   }

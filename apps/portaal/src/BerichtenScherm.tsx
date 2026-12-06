@@ -2,6 +2,7 @@ import { Button } from '@nl-design-system-candidate/button-react';
 import { Heading } from '@nl-design-system-candidate/heading-react/css';
 import { Link } from '@nl-design-system-candidate/link-react/css';
 import { Paragraph } from '@nl-design-system-candidate/paragraph-react/css';
+import { Mededeling } from '@uitvoeringsplatform/design-system/mededeling';
 import { useEffect, useRef, useState } from 'react';
 import { Bevestiging } from './BevestigingScherm';
 import {
@@ -48,7 +49,9 @@ export function BerichtenScherm() {
       <Heading level={1}>Berichten van de gemeente</Heading>
       {berichten === 'laden' && <Paragraph>Bezig met laden…</Paragraph>}
       {berichten === 'fout' && (
-        <Paragraph role="alert">De berichten konden niet worden opgehaald. Probeer het later opnieuw.</Paragraph>
+        <Mededeling soort="fout" rol="alert">
+          De berichten konden niet worden opgehaald. Probeer het later opnieuw.
+        </Mededeling>
       )}
       {Array.isArray(berichten) && berichten.length === 0 && <Paragraph>Er zijn nog geen berichten.</Paragraph>}
       {Array.isArray(berichten) && berichten.length > 0 && (
@@ -106,17 +109,19 @@ function Kennisgeving() {
         E-mail als er een bericht klaarstaat
       </Heading>
       {voorkeur === 'fout' ? (
-        <Paragraph role="alert">Uw voorkeur kon niet worden opgehaald. Probeer het later opnieuw.</Paragraph>
+        <Mededeling soort="fout" rol="alert">
+          Uw voorkeur kon niet worden opgehaald. Probeer het later opnieuw.
+        </Mededeling>
       ) : (
         <>
           {voorkeur.opnieuwInstellen && (
-            <div className="uitvoeringsplatform-aandacht">
-              <Paragraph>
+            <Mededeling soort="info">
+              <p>
                 <strong>Uw keuze voor e-mail is misschien niet meer juist.</strong> We hebben een back-up teruggezet.
                 Kijk uw keuze hieronder na en kies Opslaan. Tot u dat doet, sturen we u geen e-mail als er een nieuw
                 bericht voor u klaarstaat.
-              </Paragraph>
-            </div>
+              </p>
+            </Mededeling>
           )}
           <Paragraph>
             Staat er een nieuw bericht voor u klaar, dan krijgt u binnen 48 uur een e-mail. In die e-mail staat niets
@@ -150,9 +155,15 @@ function Kennisgeving() {
             </label>
           </div>
           {melding === 'fout' && (
-            <Paragraph role="alert">Uw voorkeur kon niet worden opgeslagen. Probeer het opnieuw.</Paragraph>
+            <Mededeling soort="fout" rol="alert">
+              Uw voorkeur kon niet worden opgeslagen. Probeer het opnieuw.
+            </Mededeling>
           )}
-          {melding === 'opgeslagen' && <Paragraph role="status">Uw voorkeur is opgeslagen.</Paragraph>}
+          {melding === 'opgeslagen' && (
+            <Mededeling soort="info" rol="status">
+              Uw voorkeur is opgeslagen.
+            </Mededeling>
+          )}
           <Button purpose="secondary" onClick={() => void opslaan()}>
             Opslaan
           </Button>
@@ -188,11 +199,15 @@ export function BerichtScherm({ id }: { id: string }) {
       {stand.soort === 'niet gevonden' && (
         <div ref={kop} tabIndex={-1}>
           <Heading level={1}>Bericht niet gevonden</Heading>
-          <Paragraph role="alert">Dit bericht kunt u niet bekijken.</Paragraph>
+          <Mededeling soort="fout" rol="alert">
+            Dit bericht kunt u niet bekijken.
+          </Mededeling>
         </div>
       )}
       {stand.soort === 'fout' && (
-        <Paragraph role="alert">Het bericht kon niet worden opgehaald. Probeer het later opnieuw.</Paragraph>
+        <Mededeling soort="fout" rol="alert">
+          Het bericht kon niet worden opgehaald. Probeer het later opnieuw.
+        </Mededeling>
       )}
       {stand.soort === 'gevonden' && (
         <>

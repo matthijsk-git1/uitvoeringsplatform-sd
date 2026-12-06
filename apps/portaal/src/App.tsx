@@ -1,6 +1,8 @@
 import { Button } from '@nl-design-system-candidate/button-react';
 import '@nl-design-system-candidate/button-css/button.css';
 import { Paragraph } from '@nl-design-system-candidate/paragraph-react/css';
+import { Kop } from '@uitvoeringsplatform/design-system/kop';
+import { Mededeling } from '@uitvoeringsplatform/design-system/mededeling';
 import { useEffect, useState } from 'react';
 import { haalIk, logUit } from './bff';
 import { BerichtenScherm, BerichtScherm } from './BerichtenScherm';
@@ -40,17 +42,18 @@ export function App({ navigeer = (url: string) => window.location.assign(url) }:
   return (
     <>
       {stand.soort === 'ingelogd' && (
-        <header className="uitvoeringsplatform-kopregel uitvoeringsplatform-koptekst">
-          <Paragraph>Mijn Wmo</Paragraph>
+        <Kop titel="Mijn Wmo">
           <Button purpose="secondary" onClick={() => void uitloggen()}>
             Uitloggen
           </Button>
-        </header>
+        </Kop>
       )}
       <main>
         {stand.soort === 'laden' && <Paragraph>Bezig met laden…</Paragraph>}
         {stand.soort === 'fout' && (
-          <Paragraph role="alert">Het portaal is nu niet bereikbaar. Probeer het later opnieuw.</Paragraph>
+          <Mededeling soort="fout" rol="alert">
+            Het portaal is nu niet bereikbaar. Probeer het later opnieuw.
+          </Mededeling>
         )}
         {stand.soort === 'uitgelogd' && (
           <Startscherm

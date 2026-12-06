@@ -233,8 +233,8 @@ TypeScript strict; geen `any` zonder reden in een commentaar.
   bijlage) en `POST /meldingen/:id/documenten/:doc/vrijgeven` (409 als het al vrijgegeven is);
   `POST /contactmomenten` (consulent; anoniem of aan een bekende persoon, R-019; 400 als een opgegeven BSN geen
   negen cijfers heeft of de elfproef niet haalt, R-006) en
-  `POST /contactmomenten/:id/melding` (registreren als melding met het tijdstip van het contactmoment; 404,
-  409 of 422). Op de meldingroutes is elke weigering 404
+  `POST /contactmomenten/:id/melding` (registreren als melding met het tijdstip van het contactmoment, en de
+  ontvangstbevestiging als bericht als de cliënt al instemde met het portaal, besluit 10; 404, 409 of 422). Op de meldingroutes is elke weigering 404
   met een auditregel, ook zonder rol consulent (`@ToegangInUseCase`, ADR-0020), behalve voor een
   inwoner: 403; `GET /teamwerkvoorraad` (teamleider, alleen de teams waarvan je teamleider bent,
   audit per melding; optioneel `?peildatum=JJJJ-MM-DD`, ADR-0020); `POST /meldingen/:id/herverdelen`

@@ -71,5 +71,16 @@ export const scherm: Scherm = {
       },
       klaar: (pagina) => pagina.getByRole('alert').getByText(/Uw melding kon niet worden verstuurd/),
     },
+    {
+      naam: 'versturen-bezet',
+      beschrijving: 'Stap 3: even bezet (503); niets verstuurd, de invoer blijft staan (ADR-0033)',
+      adres: '/melden',
+      bff: { [GEGEVENS]: ok(kees), [MELDEN]: { status: 503, headers: { 'retry-after': '2' } } },
+      async handeling(pagina) {
+        await naarNakijken(pagina);
+        await pagina.getByRole('button', { name: 'Melding versturen' }).click();
+      },
+      klaar: (pagina) => pagina.getByRole('alert').getByText(/^Het portaal is even bezet/),
+    },
   ],
 };

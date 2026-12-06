@@ -8,7 +8,7 @@ import { Mededeling } from '@uitvoeringsplatform/design-system/mededeling';
 import { Veld } from '@uitvoeringsplatform/design-system/veld';
 import { useEffect, useRef, useState } from 'react';
 import { BevestigingScherm } from './BevestigingScherm';
-import { type EigenGegevens, haalEigenGegevens, type Ingediend, meld } from './bff';
+import { bezetTekst, type EigenGegevens, haalEigenGegevens, type Ingediend, meld } from './bff';
 import { datum } from './opmaak';
 
 // P1 Melden (flows stap 1; lo-fi P1): drie stappen met voortgang. De eigen gegevens komen uit de
@@ -33,7 +33,8 @@ export function MeldenScherm() {
   const [hulpvraag, zetHulpvraag] = useState('');
   const [instemming, zetInstemming] = useState(false);
   const [invoerfout, zetInvoerfout] = useState<string | undefined>();
-  const [verzendfout, zetVerzendfout] = useState(false);
+  // Bij een 503 de tekst "even bezet" (ADR-0033), anders de algemene fout.
+  const [verzendfout, zetVerzendfout] = useState<'fout' | { bezet: string } | null>(null);
   const [bezig, zetBezig] = useState(false);
   const [ingediend, zetIngediend] = useState<Ingediend | undefined>();
   const kop = useRef<HTMLDivElement>(null);
@@ -74,11 +75,12 @@ export function MeldenScherm() {
 
   async function versturen() {
     zetBezig(true);
-    zetVerzendfout(false);
+    zetVerzendfout(null);
     try {
       zetIngediend(await meld(hulpvraag.trim(), instemming));
-    } catch {
-      zetVerzendfout(true);
+    } catch (fout) {
+      const bezet = bezetTekst(fout, 'Uw melding is niet verstuurd', 'Het portaal');
+      zetVerzendfout(bezet === null ? 'fout' : { bezet });
     } finally {
       zetBezig(false);
     }
@@ -183,9 +185,14 @@ export function MeldenScherm() {
               )}
             </Veld>
           </Kaart>
-          {verzendfout && (
+          {verzendfout === 'fout' && (
             <Mededeling soort="fout" rol="alert">
               Uw melding kon niet worden verstuurd. Probeer het opnieuw.
+            </Mededeling>
+          )}
+          {typeof verzendfout === 'object' && verzendfout !== null && (
+            <Mededeling soort="fout" rol="alert">
+              {verzendfout.bezet}
             </Mededeling>
           )}
           <Button purpose="primary" disabled={bezig} onClick={() => void versturen()}>

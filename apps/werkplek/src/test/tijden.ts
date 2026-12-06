@@ -1,5 +1,4 @@
-// De tijden van de componenttests (LES-0018), zonder imports: ook `vite.config.ts` leest dit bestand, en die mag
-// Testing Library niet laden bij `vite build`. Uitleg in `wachttijd.ts`.
+// De tijden van de componenttests (LES-0018); `wachttijd.ts` zet ze in elk testbestand en legt ze uit.
 
 /** De time-out van één test in Vitest. */
 export const TIJD_PER_TEST_MS = 5000;

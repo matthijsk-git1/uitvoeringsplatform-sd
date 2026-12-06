@@ -1,7 +1,6 @@
 import { readFileSync } from 'node:fs';
 import react from '@vitejs/plugin-react';
 import { defineConfig } from 'vitest/config';
-import { TIJD_PER_TEST_MS } from './src/test/tijden';
 
 // De securityheaders van nginx (dreigingsmodel M3), één bron: het template van het werkplek-image.
 // vite preview zet ze ook, zodat de browsertests en axe onder dezelfde CSP draaien als het
@@ -31,8 +30,7 @@ export default defineConfig({
     environment: 'jsdom',
     // De NL DS-componenten importeren hun eigen CSS; Vite moet die verwerken, niet Node.
     server: { deps: { inline: [/@nl-design-system-candidate\//] } },
-    // De wachttijd van `findBy*` en `waitFor` in elk testbestand, onder de tijd per test (LES-0018).
+    // De tijd per test en de wachttijd van `findBy*` en `waitFor`, in elk testbestand (LES-0018).
     setupFiles: ['./src/test/wachttijd.ts'],
-    testTimeout: TIJD_PER_TEST_MS,
   },
 });

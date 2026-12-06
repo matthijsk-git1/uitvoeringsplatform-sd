@@ -43,9 +43,9 @@ toetsen.
 In de PR van spoor 6, stap 5:
 
 - `apps/werkplek/src/test/wachttijd.ts` zet `asyncUtilTimeout` op 4000 ms, via `setupFiles` in elk testbestand.
-- `apps/werkplek/src/test/tijden.ts` legt de tijd per test (5000 ms) en de wachttijd vast; `vite.config.ts` leest
-  de tijd per test daaruit. De wachttijd blijft een seconde onder de tijd per test: verschijnt iets nooit, dan faalt
-  de test nog steeds met de melding van Testing Library, die zegt waar hij op wachtte.
+- `apps/werkplek/src/test/tijden.ts` legt de tijd per test (5000 ms) en de wachttijd vast; `wachttijd.ts` zet beide
+  (`vi.setConfig` en `configure`). De wachttijd blijft een seconde onder de tijd per test: verschijnt iets nooit, dan
+  faalt de test nog steeds met de melding van Testing Library, die zegt waar hij op wachtte.
 - Een groene test wacht niet langer dan eerst: `findBy*` is klaar zodra het element er staat.
 - Na de wijziging: 8 keer met 20 processen erbij, alles groen.
 

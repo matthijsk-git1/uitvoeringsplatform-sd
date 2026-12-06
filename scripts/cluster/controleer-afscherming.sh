@@ -155,6 +155,14 @@ if [ -z "$(kc "$KEYCLOAK/admin/realms/bouw/clients?clientId=ander" | jq -r '.[0]
     "config":{"included.client.audience":"sigstore","access.token.claim":"true"}}]}'
 fi
 ander=$(kc "$KEYCLOAK/admin/realms/bouw/clients?clientId=ander" | jq -r '.[0].id')
+# De client ander blijft niet staan: Fulcio zou hem anders na de controle nog een certificaat geven (dreigingsmodel
+# cluster.md, CL1 en actie CLA1). Ook als de controle hierna stopt. Met een vers beheertoken: dat van hierboven
+# kan na het ondertekenen verlopen zijn.
+ruim_ander_op() {
+  beheertoken=$(keycloak_beheertoken "$(geheim_uit keycloak-beheer KEYCLOAK_ADMIN_USER)" "$(geheim_uit keycloak-beheer KEYCLOAK_ADMIN_PASSWORD)")
+  kc -X DELETE "$KEYCLOAK/admin/realms/bouw/clients/$ander" >/dev/null
+}
+trap 'ruim_ander_op || echo "FOUT: de client ander staat nog in de realm bouw" >&2' EXIT
 ander_geheim=$(kc -X POST "$KEYCLOAK/admin/realms/bouw/clients/$ander/client-secret" | jq -r .value)
 ander_account=$(kc "$KEYCLOAK/admin/realms/bouw/clients/$ander/service-account-user" | jq -r .id)
 kc -X PUT "$KEYCLOAK/admin/realms/bouw/users/$ander_account" -d '{"email":"ander@uitvoeringsplatform.test","emailVerified":true}'
@@ -165,6 +173,17 @@ cosign_lokaal attest --yes --identity-token "$ander_token" --signing-config "$SI
   --trusted-root "$SIGSTORE/trusted_root.json" --type cyclonedx --predicate "$STAAT/sbom/api.cdx.json" "$ref" >/dev/null 2>&1 ||
   fout "attestatie met de identiteit ander@uitvoeringsplatform.test"
 verwacht "attestatie van een andere identiteit (ander@uitvoeringsplatform.test)" geweigerd "$(toegang proef-ander "$ref")"
+trap - EXIT
+# Een mislukt verzoek is geen bewijs dat de client weg is: weghalen en nakijken moeten allebei slagen.
+if ! ruim_ander_op; then
+  nok "de client ander kon niet worden weggehaald uit de realm bouw"
+elif ! over=$(kc "$KEYCLOAK/admin/realms/bouw/clients?clientId=ander" | jq -er '[.[] | .id] | length'); then
+  nok "niet na te gaan of de client ander weg is uit de realm bouw"
+elif [ "$over" -ne 0 ]; then
+  nok "de client ander staat nog in de realm bouw"
+else
+  ok "de client ander is weer weg uit de realm bouw"
+fi
 
 # Een gewone sleutel, zonder Fulcio en zonder tijdstempel.
 sleutels=$(mktemp -d "${tmp%/}/sleutels.XXXXXX")

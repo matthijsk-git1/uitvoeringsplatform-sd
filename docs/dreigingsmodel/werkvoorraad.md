@@ -130,7 +130,7 @@ flowchart LR
 - Keycloak zelf, de hosting en het cluster. Het lokale cluster is in week 4 gebouwd (ADR-0021,
   ADR-0022, ADR-0023), maar nog niet met STRIDE doorgelopen: onder meer de registry zonder TLS,
   de CA's (cluster, Fulcio, TSA) per cluster in een tijdelijke map, Fulcio en de TSA over http op
-  127.0.0.1, en Keycloak in dev-modus. [Q]
+  127.0.0.1, en Keycloak in dev-modus. ~~[Q]~~ Sinds 2026-12-05 in `cluster.md`, met een moment per actie.
 - Een beheerder van Keycloak of van de database kan alles; dat is een organisatorische
   maatregel, geen maatregel in deze code [A].
 - Doelbinding en een DPIA zodra er echte persoonsgegevens komen (besluiten-teamleider, open

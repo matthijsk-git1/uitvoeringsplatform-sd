@@ -15,6 +15,7 @@ const LINKS: readonly { tekst: string; pad: string; rol: string }[] = [
   { tekst: 'Teamwerkvoorraad', pad: '/team', rol: 'teamleider' },
   { tekst: 'Werk overdragen', pad: '/team/overdragen', rol: 'teamleider' },
   { tekst: 'Contactmoment vastleggen', pad: '/contactmoment', rol: 'consulent' },
+  { tekst: 'Teams en medewerkers', pad: '/beheer', rol: 'beheerder' },
 ];
 
 export function Kop({

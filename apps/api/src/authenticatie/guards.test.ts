@@ -1,4 +1,5 @@
 import 'reflect-metadata';
+import { readdirSync, readFileSync } from 'node:fs';
 import { Controller, Get, Global, type INestApplication, Module } from '@nestjs/common';
 import { Test } from '@nestjs/testing';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
@@ -13,6 +14,16 @@ import { Rollen, ToegangInUseCase } from './decorators.js';
 import { AUDIENCE, KEYCLOAK_URL, maakTestSleutels, maakToken, type TestSleutels } from './sleutels.testhulp.js';
 import { TokenControle } from './token-controle.js';
 import { TESTBSN_A } from '../testhulp/bsn.testhulp.js';
+
+/** De realmrollen die de testgebruikers in de realm-exports hebben (infra/keycloak/realms/). */
+function rollenVanTestgebruikers(): string[] {
+  const map = new URL('../../../../infra/keycloak/realms/', import.meta.url);
+  const rollen = readdirSync(map)
+    .filter((naam) => naam.endsWith('.json'))
+    .map((naam) => JSON.parse(readFileSync(new URL(naam, map), 'utf8')) as { users?: { realmRoles?: string[] }[] })
+    .flatMap((realm) => (realm.users ?? []).flatMap((gebruiker) => gebruiker.realmRoles ?? []));
+  return [...new Set(rollen)].sort();
+}
 
 // Alleen voor deze test: een route die alleen consulenten mogen, een zonder @Rollen, en een waar de
 // use case de rol controleert (ADR-0020).
@@ -106,7 +117,27 @@ describe('guards', () => {
     expect(await antwoord.json()).toEqual({ id: 'u-fatima', gemeente: 'vlietdorp', rollen: ['consulent'] });
   });
 
-  it('GET /ik met een token zonder consulent-, teamleider- of inwonerrol: 403', async () => {
+  it('een beheerder op GET /ik: 200, anders weigert de BFF van de werkplek het inloggen (R-023, ADR-0035)', async () => {
+    const token = await maakToken(sleutels, { realm: 'vlietdorp', rollen: ['beheerder'], sub: 'u-bram' });
+    const antwoord = await vraag('/ik', token);
+
+    expect(antwoord.status).toBe(200);
+    expect(await antwoord.json()).toEqual({ id: 'u-bram', gemeente: 'vlietdorp', rollen: ['beheerder'] });
+  });
+
+  // De BFF toetst na het inloggen de rol via GET /ik en weigert bij een 403 (ADR-0026): een rol die een testgebruiker in
+  // de realm heeft maar die /ik niet toelaat, kan niet inloggen. Dat zag geen test met een nagebootste BFF (LES-0019).
+  it.each(rollenVanTestgebruikers())('elke rol van een testgebruiker in de realms op GET /ik: %s, 200', async (rol) => {
+    const token = await maakToken(sleutels, {
+      realm: 'vlietdorp',
+      rollen: [rol],
+      ...(rol === 'inwoner' ? { bsn: TESTBSN_A } : {}),
+    });
+
+    expect((await vraag('/ik', token)).status).toBe(200);
+  });
+
+  it('GET /ik met een token zonder consulent-, teamleider-, inwoner- of beheerdersrol: 403', async () => {
     const token = await maakToken(sleutels, { realm: 'vlietdorp', rollen: ['offline_access'] });
 
     expect((await vraag('/ik', token)).status).toBe(403);

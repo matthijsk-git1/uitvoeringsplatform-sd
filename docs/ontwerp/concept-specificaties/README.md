@@ -64,6 +64,13 @@ Vragen voor Matthijs die bij meer dan één bestand spelen:
 - [Q] Golden cases. Ruim de helft van de 44 scenario's heeft geen golden case; het staat per scenario in het
   bestand. In `verslag-versies` en `mijn-teams` geldt het voor elk scenario.
 
+**Stand 2026-12-07:** een nieuw concept van spoor 10 (`../plan-wie-zag-mijn-gegevens.md`, WZ1 tot en met WZ12
+akkoord op 2026-12-07). Gelezen met de Gherkin-parser van het project.
+
+| Bestand (in deze map) | Handeling | Regels | Scenario's | Stand |
+| --- | --- | --- | --- | --- |
+| `wie-zag-mijn-gegevens.feature` | De inwoner ziet wie zijn gegevens zag, wanneer en waarvoor (P5) | R-005, R-024 | 6 | Concept, ter goedkeuring |
+
 ## Overnemen
 
 1. Matthijs leest elk scenario na: klopt het gedrag, ontbreekt er iets, staat er iets dat niet hoort?

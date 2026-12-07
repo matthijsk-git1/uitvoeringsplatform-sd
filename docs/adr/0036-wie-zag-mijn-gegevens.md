@@ -1,9 +1,9 @@
 # ADR-0036: Wie zag mijn gegevens: de raadplegingen afleiden uit de audit, zonder nieuwe kolom
 
-- Status: voorgesteld
+- Status: besloten
 - Datum: 2026-12-06
-- Beslisser: Matthijs (besluit 13 in `docs/ontwerp/plan-vervolg-in-sporen.md`: geen besluit vooraf, eerst de bron en
-  een voorstel; de vragen WZ1 tot en met WZ12 in `docs/ontwerp/plan-wie-zag-mijn-gegevens.md` staan nog open)
+- Beslisser: Matthijs, 2026-12-07 ("WZ1 t/m WZ12 alle voorstellen akkoord"; WZ8 is optie A van dit ADR). Het
+  voorstel staat in `docs/ontwerp/plan-wie-zag-mijn-gegevens.md`.
 
 ## Context
 
@@ -55,7 +55,7 @@ gegevens die alleen voor dit scherm in de audit komen, moeten een reden hebben.
 
 ## Besluit
 
-Voorstel: **optie A** [P]. De API leidt bij elke opvraging af welke auditregels over de inwoner gaan, welke rol de
+**Optie A** (besloten 2026-12-07). De API leidt bij elke opvraging af welke auditregels over de inwoner gaan, welke rol de
 medewerker had en wat er getoond wordt (R-024 in het voorstel). Geen kolom en geen tabel erbij; wel een index op
 `audit (objecttype, object_id)`. Het nummer van die migratie wordt bij de bouw gekozen.
 

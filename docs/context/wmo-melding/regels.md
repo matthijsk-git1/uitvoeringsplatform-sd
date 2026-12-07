@@ -143,6 +143,7 @@ Code verwijst naar het regel-ID.
   - Werkvoorraad bekijken, een melding inzien en oppakken: `onderzoek`. De teamwerkvoorraad:
     `termijnen bewaken`.
   - Bestaande auditregels houden hun oude doel; de audit is append-only (ADR-0012).
+  - `eigen zaak volgen` dekt ook de raadplegingen van de eigen gegevens (scherm P5, R-024).
   - Een doel moet passen bij een rol (P6; besluiten Q1 en K1 in
     `besluiten-golden-cases-personen.md`). `rol-doel.test.ts` legt deze lijst naast de code:
     - consulent: `onderzoek`, `besluit voorbereiden`, `persoon koppelen`, `contact vastleggen` en
@@ -817,3 +818,35 @@ zaak volgen`). Wie nog geen persoon is, krijgt een lege lijst zonder auditregel.
   de rol in het token toetsen de use cases `teamwerkvoorraad-bekijken.ts`, `melding-herverdelen.ts`,
   `werk-overdragen.ts` en `mijn-teams-bekijken.ts`; migraties `0004-team.ts` en `0020-medewerker.ts`
 
+## R-024 Wie zag mijn gegevens (voorlopig)
+
+- Bron: B-019 (HvJ EU C-579/21) dictum 1 en 2 en B-020 (AVG) art. 15 lid 1, gelezen 2026-12-06 [F]: de inwoner heeft
+  recht op de datums en de doeleinden van de raadplegingen van zijn gegevens, ook van vóór zijn verzoek; niet op de
+  identiteit van de medewerkers, tenzij dat onontbeerlijk is. De rol, de samenvatting per dag en wat niet getoond
+  wordt: eigen productregel [P], besluiten WZ1 tot en met WZ12 (Matthijs, 2026-12-07) in
+  `docs/ontwerp/plan-wie-zag-mijn-gegevens.md`. Doel: `eigen zaak volgen` (R-005). ADR-0036.
+- Geldig: vanaf 2026-12-07; productregel, geen wettelijke ingangsdatum.
+- Regel:
+  - Een inwoner (rol `inwoner`) ziet de auditregels over de eigen persoon, de eigen meldingen als cliënt en wat
+    daarbij hoort (verslag, document, correctieverzoek, taak, bericht, contactmoment), per dag samengevat met de
+    datum in Nederlandse tijd, de rol, "bekeken" of "vastgelegd", het doel in gewone taal en het aantal keer (WZ1 B,
+    WZ2 C, WZ3 B). De nieuwste dag eerst; bij een regel met een melding de meldingsdatum.
+  - De rol volgt uit het doel: `consulent` of `teamleider` voor een medewerker (elk doel hoort bij precies één rol,
+    R-005), "automatisch" voor de systeemactor (WZ6 A), "beheer" voor de beheerrol, en "de persoon die namens u
+    meldde" voor het melden door een melder namens (WZ10 A).
+  - Niet getoond: weigeringen en "bezet" (WZ4 A); de eigen handelingen van de inwoner, als persoon of als inlog
+    (WZ5 A); de raadplegingen van een melding waarin de inwoner alleen melder namens is (WZ10 A); de back-up en het
+    herstel van de hele database (WZ7 B: daarvoor een vaste zin op het scherm).
+  - Nooit: een naam, een ID of het team van een medewerker, een tijdstip (WZ1 B, WZ2 C).
+  - Ook de auditregels van vóór het scherm, op dezelfde manier afgeleid (WZ8 A, B-019 dictum 1).
+  - Elke opvraging schrijft één auditregel `raadplegen` op objecttype `raadplegingen`, met de persoon als object en
+    doel `eigen zaak volgen`. Zonder persoon in de gemeente: een lege lijst en geen auditregel (WZ5 A).
+  - De teksten per doel: `DOEL_TEKST` in de code (WZ9). Een doel buiten de lijst heet "overig"; het herstel per
+    persoon "gegevens terugzetten uit een reservekopie".
+- Open vragen:
+  - [Q] Leeftijd: kan een inwoner onder de zestien of de twaalf dit scherm zien, en de wettelijk vertegenwoordiger
+    (B-001 art. 5.3.2 lid 2 en 3)? Privacy officer; vóór echte gegevens (actie P6 in `docs/dreigingsmodel/portaal.md`).
+  - [Q] Is een geweigerde poging een verwerking die de inwoner moet zien (WZ4)? Privacy officer.
+  - [Q] Hoe lang auditregels bewaard blijven (archiefcollega). Tot dan toont het scherm wat in de audit staat.
+- Golden cases: nog geen; de concepten V-WZ1 tot en met V-WZ5 in `wacht-op-plan/`.
+- Code: `apps/api/src/wmo-melding/domain/raadpleging.ts`; de route en het scherm volgen (stap 2 en 3 van het plan)

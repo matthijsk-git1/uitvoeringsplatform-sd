@@ -167,10 +167,10 @@ Code verwijst naar het regel-ID.
     bij geen rol.
   - Het doel hoort vast bij de use case; de aanvrager stuurt het niet mee (K2). Een geweigerde
     poging krijgt het doel van de gevraagde use case (Q2).
-  - De beheerscripts (`back-up.sh`, `herstel.sh`) schrijven nog een eigen doel, buiten de
-    lijst (`back-up naar …`, `herstel uit …`). Besloten (ADR-0035, BH7): voortaan `gegevens veiligstellen`, met de
-    naam van de back-up en de stand in de handeling of het object; dat bouwt stap 6 van
-    `docs/ontwerp/plan-beheer-teams-en-medewerkers.md`.
+  - De beheerscripts (`back-up.sh`, `herstel.sh`) schrijven het doel `gegevens veiligstellen` (ADR-0035, BH7), met
+    de naam van de back-up en de stand in de handeling (`back-up naar …, stand …`, `herstel uit …, stand …`). Een
+    auditregel van vóór 2026-12-07 heeft die tekst nog in het doel, buiten de lijst; de audit groeit alleen, dus die
+    regels blijven zo.
 - Golden cases: GC-016, GC-017 en GC-018 (doel bij de rol); GC-012 en GC-014 toetsen het doel bij
   oppakken.
 - Code: `apps/api/src/wmo-melding/domain/doel.ts` en `rol-doel.ts`; het type in
@@ -843,7 +843,7 @@ zaak volgen`). Wie nog geen persoon is, krijgt een lege lijst zonder auditregel.
   - Een lidmaatschap eindigt niet als de consulent in dat team meldingen heeft die niet zijn afgerond, en niet als
     het team dan geen teamleider meer heeft (BH8).
   - Elke wijziging komt in de geschiedenis en in de audit; de stand van nu bepaalt de toegang (BH5, BH6).
-- Golden cases: nog geen. Een concept-specificatie volgt in stap 6 van het plan. Dat een beheerder geen andere rol
+- Golden cases: nog geen. Een concept-specificatie: `docs/ontwerp/concept-specificaties/beheer.feature`, goedgekeurd 2026-12-07. Dat een beheerder geen andere rol
   heeft, regelt ADR-0035 (BH2), niet deze regel.
 - Code: het doel in `apps/api/src/wmo-melding/domain/doel.ts` en `rol-doel.ts`; de rol in
   `apps/api/src/authenticatie/token-controle.ts`; de regels in `apps/api/src/beheer/domain/beheer.ts` en de routes in

@@ -132,10 +132,10 @@ echo "== Back-up"
 stand_db=$(sql "gemeente_$gemeente" "select max(name) from kysely_migration")
 bestand=$(bash scripts/cluster/back-up.sh "$gemeente")
 naam=$(basename "$bestand")
-# back-up.sh zet de stand in het doel (ADR-0021, aanvulling 2026-11-14).
-doel_back_up="back-up naar $naam, stand $stand_db"
+# back-up.sh zet de naam en de stand in de handeling, met het doel gegevens veiligstellen (ADR-0035, BH7).
+handeling_back_up="back-up naar $naam, stand $stand_db"
 echo "   $bestand ($(wc -c <"$bestand" | tr -d ' ') bytes, stand $stand_db)"
-[ "$(sql "gemeente_$gemeente" "select count(*) from audit where handeling = 'raadplegen' and objecttype = 'database' and doel = '$doel_back_up'")" = 1 ] ||
+[ "$(sql "gemeente_$gemeente" "select count(*) from audit where handeling = '$handeling_back_up' and objecttype = 'database' and doel = 'gegevens veiligstellen'")" = 1 ] ||
   fout "geen auditregel voor de back-up"
 # Alleen voor de eigenaar (dreigingsmodel verslag, VS3 stap 1): het bestand 600, de map 700, van jou.
 [[ "$(rechten "$bestand")" =~ ^-rw-------\.?\ $(id -u)$ ]] || fout "de back-up is niet 600 van jou: $(rechten "$bestand")"
@@ -150,7 +150,7 @@ als_app "insert into audit (gemeente, actor, handeling, objecttype, object_id, d
 als_app "insert into audit (gemeente, actor, actortype, handeling, objecttype, object_id, doel)
   values ('$gemeente', 'oefen-herstel-inlog', 'inlog', 'raadplegen geweigerd', 'melding', '$merkteken',
     'oefening na de back-up, inlog')" >/dev/null
-sql "gemeente_$gemeente" "update audit set doel = 'veranderd na de back-up' where doel = '$doel_back_up'" >/dev/null
+sql "gemeente_$gemeente" "update audit set doel = 'veranderd na de back-up' where handeling = '$handeling_back_up'" >/dev/null
 # De persoon van het merkteken zet de kennisgeving per e-mail uit (KG9). Na het herstel staat ze weer aan, maar is
 # de persoon gemarkeerd: geen mail tot de voorkeur opnieuw is ingesteld.
 voorkeur uit
@@ -198,7 +198,8 @@ echo "   ok: merkteken, alle $meldingen_voor meldingen en alle $betrokkenheden_v
   fout "de auditregel van na de back-up is weg"
 [ "$(sql "gemeente_$gemeente" "select count(*) from audit where object_id = '$merkteken' and actortype = 'inlog'
   and doel = 'oefening na de back-up, inlog'")" = 1 ] || fout "de auditregel met actortype inlog van na de back-up is weg"
-[ "$(sql "gemeente_$gemeente" "select count(*) from audit where handeling = 'wijzigen' and objecttype = 'database' and doel = 'herstel uit $naam, stand $stand_db'")" = 1 ] ||
+[ "$(sql "gemeente_$gemeente" "select count(*) from audit where handeling = 'herstel uit $naam, stand $stand_db' and objecttype = 'database'
+  and doel = 'gegevens veiligstellen'")" = 1 ] ||
   fout "geen auditregel voor het herstel"
 # Het herstel schrijft ook een auditregel per bericht aan wie de voorkeur opnieuw moet instellen (KG9). De kennisgever
 # draait intussen door en schrijft zijn eigen regels; die tellen hier niet mee.
@@ -210,13 +211,13 @@ getoond=$(sql "gemeente_$gemeente" "select count(*) from audit where id > $max_v
   and handeling = 'raadplegen' and objecttype = 'kennisgeving' and actortype = 'beheer'")
 [ "$(sql "gemeente_$gemeente" "select count(*) from audit where id > $max_voor and handeling = 'raadplegen'
   and objecttype = 'kennisgeving' and object_id = '$merkteken-P' and actortype = 'beheer'
-  and doel = 'herstel uit $naam, stand $stand_db'")" = 1 ] ||
+  and doel = 'gegevens veiligstellen'")" = 1 ] ||
   fout "geen auditregel voor het tonen van de persoon van het merkteken"
 audit_verwacht=$(($(echo "$voor_herstel" | cut -d' ' -f2) + 1 + gevraagd + getoond))
 audit_na=$(sql "gemeente_$gemeente" "select count(*) from audit where not (id > $max_voor and actor = 'kennisgever')")
 [ "$audit_na" = "$audit_verwacht" ] || fout "auditregels na herstel: $audit_na, verwacht $audit_verwacht"
 echo "   ok: audittrail alleen gegroeid ($audit_verwacht regels zonder de kennisgever): de regel van na de back-up staat er nog, plus het herstel, $gevraagd regel(s) per bericht en $getoond per getoonde persoon"
-[ "$(sql "gemeente_$gemeente" "select count(*) from audit where doel = '$doel_back_up'")" = 1 ] ||
+[ "$(sql "gemeente_$gemeente" "select count(*) from audit where handeling = '$handeling_back_up' and doel = 'gegevens veiligstellen'")" = 1 ] ||
   fout "de veranderde auditregel staat niet weer zoals in de back-up"
 echo "$uitvoer" | grep -q "1 auditregel(s) wijken af van de back-up" || fout "herstel meldt de veranderde auditregel niet"
 echo "   ok: de veranderde auditregel staat weer zoals in de back-up, en het herstel meldt het"

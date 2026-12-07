@@ -67,7 +67,10 @@ export const DOEL_TEKST: Readonly<Record<Doel, string>> = {
 
 const BEKENDE_DOELEN: ReadonlySet<string> = new Set(DOELEN.map((d) => d.code));
 
-/** De tekst bij een doel; de beheerscripts schrijven een doel buiten de lijst (R-005, [Q]). */
+/**
+ * De tekst bij een doel. Tot 2026-12-07 schreven de beheerscripts een doel buiten de lijst (`herstel uit …`,
+ * `back-up naar …`); die auditregels blijven zo (R-005). Sindsdien `gegevens veiligstellen` (ADR-0035, BH7).
+ */
 export function tekstVoorDoel(doel: string): string {
   if (BEKENDE_DOELEN.has(doel)) return DOEL_TEKST[doel as Doel];
   if (doel.startsWith('herstel uit ')) return 'gegevens terugzetten uit een reservekopie';

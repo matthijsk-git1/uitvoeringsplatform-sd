@@ -289,7 +289,8 @@ besloten.
 - [F] node-pg kan geen `COPY ... FROM stdin`. `back-up.sh` maakt de back-up daarom met
   `pg_dump -Fc --inserts --rows-per-insert=1000`. Een back-up van vóór deze aanvulling (met `COPY`) weigert
   `herstel.sh` met een melding; maak dan eerst een nieuwe back-up. De stand van de back-up (de laatste migratie)
-  staat in de uitvoer van `back-up.sh` en in het doel van de auditregel.
+  staat in de uitvoer van `back-up.sh` en in de auditregel (tot 2026-12-07 in het doel, daarna in de handeling met het
+  doel `gegevens veiligstellen`, ADR-0035).
 - [F] `herstel.sh` maakt de SQL nog steeds eerst met `pg_restore -f` in de postgres-pod, zodat een kapotte back-up
   faalt voordat er iets verandert. Daarna gaat de SQL via een pipe naar een kortlevende pod (`kubectl run -i --rm`)
   met het image van `deploy/api` op digest, de secrets en de securityContext van de Job `migratie`,

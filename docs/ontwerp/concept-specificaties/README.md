@@ -71,6 +71,14 @@ akkoord op 2026-12-07). Gelezen met de Gherkin-parser van het project.
 | --- | --- | --- | --- | --- |
 | `wie-zag-mijn-gegevens.feature` | De inwoner ziet wie zijn gegevens zag, wanneer en waarvoor (P5) | R-005, R-024 | 6 | Goedgekeurd 2026-12-07; wacht op het verplaatsen naar `tests/specificaties/` |
 
+Ook op 2026-12-07: een concept van spoor 9 (`../plan-beheer-teams-en-medewerkers.md`, stap 6; BH1 tot en met BH10
+akkoord op 2026-12-07). Gelezen met de Gherkin-parser van het project. Bram en Lotte zijn de testbeheerders in de
+realms, met alleen de rol `beheerder` (ADR-0035).
+
+| Bestand (in deze map) | Handeling | Regels | Scenario's | Stand |
+| --- | --- | --- | --- | --- |
+| `beheer.feature` | De beheerder richt teams en lidmaatschappen in en legt medewerkers vast (BH1 tot en met BH10) | R-005, R-022, R-023 | 11 | Goedgekeurd door Matthijs 2026-12-07; wacht op het verplaatsen, dat doet Matthijs |
+
 ## Overnemen
 
 1. Matthijs leest elk scenario na: klopt het gedrag, ontbreekt er iets, staat er iets dat niet hoort?
@@ -84,7 +92,7 @@ akkoord op 2026-12-07). Gelezen met de Gherkin-parser van het project.
 
 Alleen gebruikers die al in de realms staan (`infra/keycloak/realms/`): Kees, Marieke en Anita (inwoners; Anita in
 Heuvelstad), Fatima, Daan en Iris (consulenten; Iris in Heuvelstad), Tara en Hanna (teamleiders; Hanna in
-Heuvelstad). Marieke stemt nooit in met berichten via het portaal; andere tests rekenen daarop (LES-0011). Een
+Heuvelstad), Bram en Lotte (beheerders, sinds 2026-12-07; Lotte in Heuvelstad, niet de inwoner van vóór 2026-12-02). Marieke stemt nooit in met berichten via het portaal; andere tests rekenen daarop (LES-0011). Een
 scenario zonder instemming gebruikt daarom Marieke.
 
 Tot 2026-12-02 heetten de inwoners Sam, Noor en Lotte; sinds de testset van RvIG (ADR-0025, aanvulling 2026-12-02)

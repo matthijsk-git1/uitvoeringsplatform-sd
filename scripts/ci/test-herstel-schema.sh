@@ -197,17 +197,17 @@ herstel_vanaf() { # stand van de back-up, omschrijving
       where persoon = '$merkteken-P' and bericht = '$bericht'")" "$voorkeur_back_up"
   geval "geen markering voor wie niet meer bestaat" \
     "$(sql_proef "select count(*) from kennisgeving_opnieuw_instellen where persoon = '$merkteken-Q'")" 0
-  geval "één auditregel per bericht, als beheer, met het doel van het herstel" "$(sql_proef "select count(*) from audit
+  geval "één auditregel per bericht, als beheer, met het doel gegevens veiligstellen" "$(sql_proef "select count(*) from audit
     where id > $max_na and handeling = 'voorkeur opnieuw instellen gevraagd' and objecttype = 'bericht'
     and object_id = '$bericht' and actortype = 'beheer' and actor = current_user
-    and doel = 'herstel uit $(basename "$bestand"), stand $1, daarna gemigreerd tot $laatste'")" 1
+    and doel = 'gegevens veiligstellen'")" 1
   # B8: het herstel toont P en Q; per getoonde persoon een auditregel raadplegen, ook voor wie niet meer bestaat.
   local p_of_q
   for p_of_q in P Q; do
     geval "één auditregel raadplegen voor de getoonde persoon $p_of_q" "$(sql_proef "select count(*) from audit
       where id > $max_na and handeling = 'raadplegen' and objecttype = 'kennisgeving' and object_id = '$merkteken-$p_of_q'
       and actortype = 'beheer' and actor = current_user
-      and doel = 'herstel uit $(basename "$bestand"), stand $1, daarna gemigreerd tot $laatste'")" 1
+      and doel = 'gegevens veiligstellen'")" 1
   done
   geval "de audit is alleen gegroeid: het herstel, één regel per bericht en één per getoonde persoon erbij" \
     "$(sql_proef "select count(*) from audit")" "$((aantal_voor + 4))"
@@ -232,8 +232,8 @@ herstel_vanaf() { # stand van de back-up, omschrijving
   geval "het schema is gelijk aan ervoor" "$(proef_schema)" "$schema_voor"
   geval "de stand is de laatste migratie" "$(proef_stand)" "$laatste"
   geval "het herstel staat in de audit" "$(sql_proef "select count(*) from audit where id > $max_na
-    and handeling = 'wijzigen' and objecttype = 'database' and actortype = 'beheer'
-    and doel = 'herstel uit $(basename "$bestand"), stand $1, daarna gemigreerd tot $laatste'")" 1
+    and handeling = 'herstel uit $(basename "$bestand"), stand $1, daarna gemigreerd tot $laatste'
+    and objecttype = 'database' and actortype = 'beheer' and doel = 'gegevens veiligstellen'")" 1
   geval "de teller telt verder" "$(sql_proef "select nextval('audit_id_seq') > (select max(id) from audit)")" t
   geval "de app-rol kan lezen" "$(pg psql -X -q -t -A -U "app_$proef_gemeente" -d "gemeente_$proef_gemeente" \
     -c "select count(*) from team where id = '$merkteken'" 2>&1)" 1

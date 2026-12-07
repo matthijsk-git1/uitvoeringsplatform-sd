@@ -207,3 +207,19 @@ verbinding per gemeente als `teambeheer_<gemeente>` (`TEAMBEHEER_DATABASES` in `
   (422 met een auditregel). [P]
 - **Statuscodes** [P]: `POST /beheer/teams` en `POST /beheer/medewerkers` 201 met het nieuwe team of de nieuwe
   medewerker; de andere wijzigingen 200 met het team of de medewerker erna.
+
+## Uitwerking bij de bouw (2026-12-07, stap 6: back-up en herstel)
+
+Binnen het besluit (BH7 B). [F] `scripts/cluster/back-up.sh` en `apps/api/src/database/herstel.ts` schrijven het doel
+`gegevens veiligstellen`. De naam van de back-up en de stand gaan naar de handeling [P]: `back-up naar <naam>, stand
+<migratie>` en `herstel uit <naam>, stand <migratie>[, daarna gemigreerd tot <migratie>]`, met objecttype `database` en
+als object de database van de gemeente, zoals ervoor. Niet naar het object: dat blijft de database, zodat elke regel
+over dezelfde database hetzelfde object heeft. De regels per bericht en per getoonde persoon (KG9) houden hun handeling
+en krijgen hetzelfde doel.
+
+- De back-up had de handeling `raadplegen` en het herstel `wijzigen`; die woorden staan nu niet meer los in de
+  handeling. [A] Niemand zoekt op `raadplegen` bij objecttype `database`: wie zag mijn gegevens (R-024) toont een regel
+  op de database niet (`isGetoond`), en de scripts zoeken op de handeling met de naam.
+- Auditregels van vóór deze stap houden het oude doel; de audit groeit alleen. `tekstVoorDoel` (R-024) kent de oude
+  teksten nog.
+- Getest in `scripts/ci/test-herstel-schema.sh`, `scripts/ci/test-herstel-audit.sh` en `scripts/cluster/oefen-herstel.sh`.

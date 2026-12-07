@@ -2,6 +2,7 @@ import { type Kysely, sql, type Transaction } from 'kysely';
 import { Migrator, type MigrationProvider } from 'kysely/migration';
 import type { GemeenteId } from '../gemeente/gemeente.js';
 import { VOORKEUR_OPNIEUW_INSTELLEN } from '../wmo-melding/domain/bericht.js';
+import type { Doel } from '../wmo-melding/domain/doel.js';
 
 // Herstel uit een back-up, ook van vóór de laatste migratie (ADR-0021, aanvulling 2026-11-14; LES-0014, variant B).
 // Alles in één transactie, als beheerrol (ADR-0012): faalt een stap, ook een migratie, dan verandert er niets.
@@ -59,6 +60,9 @@ export interface HerstelUitkomst {
   /** Van hen: overgeslagen, omdat de persoon pas na de back-up ontstond en nu niet meer bestaat. */
   zonderPersoon: number;
 }
+
+/** Het doel van elke auditregel van het herstel (R-005: beheerrol, ADR-0035 BH7). */
+const DOEL_HERSTEL: Doel = 'gegevens veiligstellen';
 
 const KOP = '-- PostgreSQL database dump';
 const SLOT = '-- PostgreSQL database dump complete';
@@ -447,15 +451,18 @@ export async function herstel(db: Kysely<any>, opties: HerstelOpties): Promise<H
         returning 1)
       select count(*) as aantal from terug`.execute(trx);
 
-    // 9. De teller verder laten tellen, en het herstel zelf in de audit, met de databaserol als actor.
+    // 9. De teller verder laten tellen, en het herstel zelf in de audit, met de databaserol als actor. Het doel komt
+    // uit de gesloten lijst (R-005, ADR-0035 BH7); de naam van de back-up en de stand staan in de handeling. Een
+    // auditregel van vóór 2026-12-07 heeft ze nog in het doel (`herstel uit ...`); die blijft zoals hij is.
     await sql`select setval(pg_get_serial_sequence('public.audit', 'id'),
       (select coalesce(max(id), 1) from public.audit))`.execute(trx);
     const laatste = standNa.at(-1) ?? null;
-    const doel =
+    const handeling =
       `herstel uit ${opties.naam}, stand ${standBackUp ?? 'geen'}` +
       (uitgevoerd.length > 0 ? `, daarna gemigreerd tot ${laatste}` : '');
+    const doel = DOEL_HERSTEL;
     await sql`insert into public.audit (gemeente, actor, handeling, objecttype, object_id, doel)
-      values (${opties.gemeente}, current_user, 'wijzigen', 'database', ${`gemeente_${opties.gemeente}`}, ${doel})`.execute(
+      values (${opties.gemeente}, current_user, ${handeling}, 'database', ${`gemeente_${opties.gemeente}`}, ${doel})`.execute(
       trx,
     );
 

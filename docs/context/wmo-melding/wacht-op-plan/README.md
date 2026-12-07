@@ -152,13 +152,14 @@ gebouwd in stap 1 (migratie 0025). De cases wachten op de beoordeling door Matth
 ## Concept-cases van spoor 10 (wie zag mijn gegevens, P5)
 
 Zelfde afspraken als hierboven; een eigen voorlopig nummer `V-WZ<n>`. Ze horen bij het voorstel
-`docs/ontwerp/plan-wie-zag-mijn-gegevens.md` en gaan uit van de voorstellen daar (WZ1 tot en met WZ12). Niets is
-gebouwd.
+`docs/ontwerp/plan-wie-zag-mijn-gegevens.md` en gaan uit van de voorstellen daar (WZ1 tot en met WZ12; akkoord
+Matthijs 2026-12-07). Sinds 2026-12-07 is de domeinlaag gebouwd (`domain/raadpleging.ts`, R-024); de route en het
+scherm volgen.
 
 | Concept | Onderwerp | Regel | Wacht op | Getoetst nu |
 | --- | --- | --- | --- | --- |
-| V-WZ1 | De cliënt ziet per dag wie zijn gegevens zag, in welke rol en waarvoor | R-024 (voorstel), R-005 | Antwoorden op WZ1, WZ2, WZ3, WZ5, WZ6 en WZ9 | Nee: niet gebouwd |
-| V-WZ2 | Bij een melding namens ziet de cliënt de raadplegingen van de zaak, de melder niet | R-024 (voorstel), R-007 | Antwoord op WZ10 | Nee: niet gebouwd |
-| V-WZ3 | Een geweigerde poging staat niet in de lijst | R-024 (voorstel), R-005 | Antwoord op WZ4 en de privacy officer | Nee: niet gebouwd |
-| V-WZ4 | Het verslag en een document staan in de lijst, ook van vóór het scherm | R-024 (voorstel), R-014, R-018 | Antwoord op WZ3 en WZ8, en ADR-0036 | Nee: niet gebouwd |
-| V-WZ5 | Een back-up van de hele database staat niet als regel in de lijst | R-024 (voorstel), R-005 | Antwoord op WZ7 | Nee: niet gebouwd |
+| V-WZ1 | De cliënt ziet per dag wie zijn gegevens zag, in welke rol en waarvoor | R-024 (voorstel), R-005 | Beoordeling door Matthijs | Deels: de samenvatting met vaste datums (`raadpleging.test.ts`); de route nog niet |
+| V-WZ2 | Bij een melding namens ziet de cliënt de raadplegingen van de zaak, de melder niet | R-024 (voorstel), R-007 | Beoordeling door Matthijs | Deels: de regel bij een melding namens (`raadpleging.test.ts`); de route nog niet |
+| V-WZ3 | Een geweigerde poging staat niet in de lijst | R-024 (voorstel), R-005 | Beoordeling door Matthijs; de vraag aan de privacy officer (R-024) | Deels: weigeringen worden niet getoond (`raadpleging.test.ts`); de route nog niet |
+| V-WZ4 | Het verslag en een document staan in de lijst, ook van vóór het scherm | R-024 (voorstel), R-014, R-018 | Beoordeling door Matthijs | Nee: de joins komen met de route |
+| V-WZ5 | Een back-up van de hele database staat niet als regel in de lijst | R-024 (voorstel), R-005 | Beoordeling door Matthijs | Deels: de back-up wordt niet getoond (`raadpleging.test.ts`); de vaste zin komt met het scherm |

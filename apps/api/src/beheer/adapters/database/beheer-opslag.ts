@@ -1,0 +1,118 @@
+import { sql, type Transaction } from 'kysely';
+import { auditrij } from '../../../audit/audittrail.js';
+import type { Schema } from '../../../database/schema.js';
+import type { GemeenteId } from '../../../gemeente/gemeente.js';
+import type { GemeenteDatabases } from '../../../gemeente/gemeente-databases.js';
+import { vertaalLockTimeout } from '../../../wmo-melding/adapters/database/lock-timeout.js';
+import { parseTeamrol } from '../../../wmo-melding/domain/team.js';
+import type { Beheeropslag, Beheertransacties } from '../../application/poorten.js';
+
+// De opslag van het beheer (R-023, ADR-0035). `databases` verbindt als teambeheer_<gemeente> (migratie 0027,
+// `leesTeambeheerConfiguratie`), niet als de app-rol: die mag teams alleen lezen. Elke transactie zet eerst de
+// beheerder als actor voor de trigger van migratie 0026 (`set_config(..., true)` geldt alleen voor deze transactie);
+// zonder die instelling weigert de trigger elke wijziging van deze rol.
+
+function opslagIn(trx: Transaction<Schema>, gemeente: GemeenteId): Beheeropslag {
+  return {
+    // Dezelfde sleutel als verdelen, herverdelen en overdragen (`verdeel-opslag.ts`): ze wachten op elkaar (BE-T3).
+    vergrendelTeam: async (team) => {
+      await sql`select pg_advisory_xact_lock(hashtextextended(${`verdelen:${team}`}, 0))`.execute(trx);
+    },
+    vergrendelMedewerker: async (medewerker) => {
+      await sql`select pg_advisory_xact_lock(hashtextextended(${`medewerker:${medewerker}`}, 0))`.execute(trx);
+    },
+    teams: async () => trx.selectFrom('team').select(['id', 'naam']).execute(),
+    team: async (id) => trx.selectFrom('team').select(['id', 'naam']).where('id', '=', id).executeTakeFirst(),
+    leden: async (teams) => {
+      if (teams.length === 0) return [];
+      const rijen = await trx
+        .selectFrom('teamlid')
+        .leftJoin('medewerker', 'medewerker.id', 'teamlid.medewerker')
+        .select(['teamlid.team', 'teamlid.medewerker', 'teamlid.rol', 'medewerker.weergavenaam'])
+        .where('teamlid.team', 'in', teams)
+        .execute();
+      return rijen.map((r) => ({
+        team: r.team,
+        medewerker: r.medewerker,
+        rol: parseTeamrol(r.rol),
+        naam: r.weergavenaam,
+      }));
+    },
+    medewerkers: async () =>
+      (await trx.selectFrom('medewerker').select(['id', 'weergavenaam']).execute()).map((r) => ({
+        id: r.id,
+        naam: r.weergavenaam,
+      })),
+    medewerker: async (id) => {
+      const rij = await trx
+        .selectFrom('medewerker')
+        .select(['id', 'weergavenaam'])
+        .where('id', '=', id)
+        .executeTakeFirst();
+      return rij && { id: rij.id, naam: rij.weergavenaam };
+    },
+    openMeldingen: async (team, medewerker) => {
+      const rij = await trx
+        .selectFrom('melding')
+        .select((eb) => eb.fn.countAll<string>().as('aantal'))
+        .where('team', '=', team)
+        .where('toegewezen_aan', '=', medewerker)
+        .where('status', '<>', 'afgerond')
+        .executeTakeFirst();
+      return Number(rij?.aantal ?? 0);
+    },
+    maakTeam: async (team) => {
+      await trx.insertInto('team').values(team).execute();
+    },
+    hernoemTeam: async (team) => {
+      await trx.updateTable('team').set({ naam: team.naam }).where('id', '=', team.id).execute();
+    },
+    voegLidToe: async (team, medewerker, rol) => {
+      await trx.insertInto('teamlid').values({ team, medewerker, rol }).execute();
+    },
+    beeindigLid: async (team, medewerker, rol) => {
+      await trx
+        .deleteFrom('teamlid')
+        .where('team', '=', team)
+        .where('medewerker', '=', medewerker)
+        .where('rol', '=', rol)
+        .execute();
+    },
+    voegMedewerkerToe: async (medewerker) => {
+      await trx.insertInto('medewerker').values({ id: medewerker.id, weergavenaam: medewerker.naam }).execute();
+    },
+    wijzigNaam: async (medewerker) => {
+      await trx
+        .updateTable('medewerker')
+        .set({ weergavenaam: medewerker.naam })
+        .where('id', '=', medewerker.id)
+        .execute();
+    },
+    schrijfAudit: async (regel) => {
+      await trx.insertInto('audit').values(auditrij(gemeente, regel)).execute();
+    },
+  };
+}
+
+export class BeheerOpslag implements Beheertransacties {
+  readonly #databases: GemeenteDatabases;
+
+  /** `databases` met de verbindingen van teambeheer_<gemeente> (`leesTeambeheerConfiguratie`). */
+  constructor(databases: GemeenteDatabases) {
+    this.#databases = databases;
+  }
+
+  /** Een `55P03` (lock_timeout) wordt `MeldingBezet` (ADR-0033, aanvulling 2026-11-14). */
+  async binnen<T>(gemeente: GemeenteId, actor: string, werk: (opslag: Beheeropslag) => Promise<T>): Promise<T> {
+    return vertaalLockTimeout(() =>
+      this.#databases
+        .voor(gemeente)
+        .transaction()
+        .execute(async (trx) => {
+          await sql`select set_config('uitvoeringsplatform.actor', ${actor}, true),
+            set_config('uitvoeringsplatform.doel', 'toegang inrichten', true)`.execute(trx);
+          return werk(opslagIn(trx, gemeente));
+        }),
+    );
+  }
+}

@@ -1,0 +1,68 @@
+import type { Teamrol } from '../../wmo-melding/domain/team.js';
+
+// R-023 Beheer van teams en medewerkers (docs/context/wmo-melding/regels.md). Eigen productregel [P], geen wettelijke
+// regel (R-022); ADR-0035, BH1 tot en met BH10 (akkoord Matthijs 2026-12-07). Deterministisch, zonder framework,
+// zonder klok of willekeur: het team-ID maakt de use case.
+
+/** Een teamnaam en een weergavenaam zijn 1 tot 200 tekens (R-023; de naam van een medewerker: ADR-0034). */
+export const NAAM_MAX = 200;
+
+/**
+ * BH4: de beheerder typt het ID van het account in Keycloak over; de API toetst de vorm. [A] Keycloak maakt van elk
+ * account-ID een UUID in kleine letters; een andere OIDC-provider (ADR-0004) kan een andere vorm geven, en dan
+ * verandert alleen deze toets.
+ */
+export const MEDEWERKER_ID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
+
+/**
+ * De vaste redenen van een weigering met 422 (R-023; ADR-0028, aanvulling 2026-12-04: de reden als vaste waarde naast
+ * de zin). Geen meldingen, aantallen of namen: alleen de reden (BE-I1).
+ */
+export const BEHEERFOUTEN = [
+  'naam ongeldig',
+  'al lid',
+  'geen lid',
+  'medewerker bestaat al',
+  'nog werk in dit team',
+  'laatste teamleider',
+] as const;
+
+export type Beheerfout = (typeof BEHEERFOUTEN)[number];
+
+export type Naamtoets =
+  { readonly geldig: true; readonly naam: string } | { readonly geldig: false; readonly fout: Beheerfout };
+
+/** R-023: een naam van 1 tot 200 tekens, zonder spaties aan het begin of eind. */
+export function toetsNaam(waarde: string): Naamtoets {
+  const naam = waarde.trim();
+  if (naam.length === 0 || naam.length > NAAM_MAX) return { geldig: false, fout: 'naam ongeldig' };
+  return { geldig: true, naam };
+}
+
+/** Een lidmaatschap: een medewerker met een rol in een team (R-022). */
+export interface Lid {
+  readonly medewerker: string;
+  readonly rol: Teamrol;
+}
+
+/** R-023: een lidmaatschap toevoegen kan niet als het er al is. */
+export function magLidWorden(nieuw: Lid, leden: readonly Lid[]): Beheerfout | null {
+  return leden.some((l) => l.medewerker === nieuw.medewerker && l.rol === nieuw.rol) ? 'al lid' : null;
+}
+
+/**
+ * R-023, BH8: een lidmaatschap eindigt niet als de consulent in dat team meldingen heeft die niet zijn afgerond, en
+ * niet als het team dan geen teamleider meer heeft. Een lidmaatschap dat er niet is, eindigt ook niet.
+ * `openMeldingen` telt de meldingen in dit team, toegewezen aan deze medewerker, met een status anders dan `afgerond`.
+ */
+export function magLidmaatschapEindigen(lid: Lid, leden: readonly Lid[], openMeldingen: number): Beheerfout | null {
+  if (!leden.some((l) => l.medewerker === lid.medewerker && l.rol === lid.rol)) return 'geen lid';
+  if (lid.rol === 'consulent' && openMeldingen > 0) return 'nog werk in dit team';
+  if (lid.rol === 'teamleider') {
+    const overige = new Set(
+      leden.filter((l) => l.rol === 'teamleider' && l.medewerker !== lid.medewerker).map((l) => l.medewerker),
+    );
+    if (overige.size === 0) return 'laatste teamleider';
+  }
+  return null;
+}

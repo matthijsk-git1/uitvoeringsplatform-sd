@@ -1,0 +1,93 @@
+import type { AuditRegel } from '../../audit/audittrail.js';
+import type { GemeenteId } from '../../gemeente/gemeente.js';
+import { MeldingBezet } from '../../wmo-melding/application/melding-bezet.js';
+import type { Teamrol } from '../../wmo-melding/domain/team.js';
+import type { Beheeropslag, Beheertransacties, MedewerkerRij, TeamRij } from './poorten.js';
+
+/** De stand van één gemeente in het geheugen. Synthetisch. */
+export interface Stand {
+  teams: TeamRij[];
+  leden: { team: string; medewerker: string; rol: Teamrol }[];
+  medewerkers: MedewerkerRij[];
+  /** Per `team|medewerker` het aantal meldingen dat niet is afgerond. */
+  open: Record<string, number>;
+}
+
+export const legeStand = (): Stand => ({ teams: [], leden: [], medewerkers: [], open: {} });
+
+/**
+ * Beheertransacties in het geheugen, per gemeente. Een transactie werkt op een kopie en schrijft die pas terug als het
+ * werk slaagt, zoals een echte transactie. Schrijven zonder lock op het team of de medewerker gooit een fout (zoals de
+ * geheugenopslag van verdelen, LES-0015). `bezet` laat elke lock `MeldingBezet` geven.
+ */
+export class GeheugenBeheeropslag implements Beheertransacties {
+  readonly standen = new Map<GemeenteId, Stand>();
+  readonly audit: { gemeente: GemeenteId; regel: AuditRegel }[] = [];
+  readonly actoren: string[] = [];
+  bezet = false;
+
+  stand(gemeente: GemeenteId): Stand {
+    let s = this.standen.get(gemeente);
+    if (s === undefined) {
+      s = legeStand();
+      this.standen.set(gemeente, s);
+    }
+    return s;
+  }
+
+  async binnen<T>(gemeente: GemeenteId, actor: string, werk: (opslag: Beheeropslag) => Promise<T>): Promise<T> {
+    this.actoren.push(actor);
+    const s: Stand = structuredClone(this.stand(gemeente));
+    const audit: AuditRegel[] = [];
+    const sloten = new Set<string>();
+    const eis = (slot: string) => {
+      if (!sloten.has(slot)) throw new Error(`schrijven zonder lock op ${slot}`);
+    };
+    const vergrendel = async (slot: string) => {
+      if (this.bezet) throw new MeldingBezet();
+      sloten.add(slot);
+    };
+    const opslag: Beheeropslag = {
+      vergrendelTeam: (team) => vergrendel(`team:${team}`),
+      vergrendelMedewerker: (m) => vergrendel(`medewerker:${m}`),
+      teams: async () => s.teams.map((t) => ({ ...t })),
+      team: async (id) => s.teams.find((t) => t.id === id),
+      leden: async (teams) =>
+        s.leden
+          .filter((l) => teams.includes(l.team))
+          .map((l) => ({ ...l, naam: s.medewerkers.find((m) => m.id === l.medewerker)?.naam ?? null })),
+      medewerkers: async () => s.medewerkers.map((m) => ({ ...m })),
+      medewerker: async (id) => s.medewerkers.find((m) => m.id === id),
+      openMeldingen: async (team, medewerker) => s.open[`${team}|${medewerker}`] ?? 0,
+      maakTeam: async (team) => {
+        eis(`team:${team.id}`);
+        s.teams.push({ ...team });
+      },
+      hernoemTeam: async (team) => {
+        eis(`team:${team.id}`);
+        s.teams = s.teams.map((t) => (t.id === team.id ? { ...team } : t));
+      },
+      voegLidToe: async (team, medewerker, rol) => {
+        eis(`team:${team}`);
+        s.leden.push({ team, medewerker, rol });
+      },
+      beeindigLid: async (team, medewerker, rol) => {
+        eis(`team:${team}`);
+        s.leden = s.leden.filter((l) => !(l.team === team && l.medewerker === medewerker && l.rol === rol));
+      },
+      voegMedewerkerToe: async (m) => {
+        eis(`medewerker:${m.id}`);
+        s.medewerkers.push({ ...m });
+      },
+      wijzigNaam: async (m) => {
+        eis(`medewerker:${m.id}`);
+        s.medewerkers = s.medewerkers.map((x) => (x.id === m.id ? { ...m } : x));
+      },
+      schrijfAudit: async (regel) => void audit.push(regel),
+    };
+    const uitkomst = await werk(opslag);
+    this.standen.set(gemeente, s);
+    for (const regel of audit) this.audit.push({ gemeente, regel });
+    return uitkomst;
+  }
+}

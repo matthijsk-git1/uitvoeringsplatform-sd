@@ -1,0 +1,213 @@
+import 'reflect-metadata';
+import { type INestApplication, Module } from '@nestjs/common';
+import { Test } from '@nestjs/testing';
+import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
+import { pasInstellingenToe } from '../../../app-instellingen.js';
+import { AuthenticatieModule } from '../../../authenticatie/authenticatie.module.js';
+import { leesAuthenticatieConfiguratie } from '../../../authenticatie/configuratie.js';
+import {
+  AUDIENCE,
+  KEYCLOAK_URL,
+  maakTestSleutels,
+  maakToken,
+  type TestSleutels,
+} from '../../../authenticatie/sleutels.testhulp.js';
+import { TokenControle } from '../../../authenticatie/token-controle.js';
+import { parseGemeente } from '../../../gemeente/gemeente.js';
+import { TESTBSN_A } from '../../../testhulp/bsn.testhulp.js';
+import { GeheugenBeheeropslag } from '../../application/geheugen-beheeropslag.testhulp.js';
+import { TeamsBeheren } from '../../application/teams-beheren.js';
+import { BeheerController } from './beheer.controller.js';
+
+// De routes van het beheer over HTTP (R-023, ADR-0035), met de echte guards en tokencontrole en een opslag in het
+// geheugen. De negatieve gevallen (BE-S1, BE-R2, security.md): zonder of met een verlopen token 401; een consulent,
+// teamleider of inwoner 403 zonder auditregel; een beheerder met nog een andere rol 401 (BH2); een vormfout 400 zonder
+// auditregel; de andere gemeente ziet niets. Tegen de echte database: beheer.integratie.test.ts. Synthetisch.
+const namen = ['vlietdorp', 'heuvelstad'];
+const gemeenten = namen.map((g) => parseGemeente(g, namen));
+const [vlietdorp, heuvelstad] = gemeenten as [(typeof gemeenten)[number], (typeof gemeenten)[number]];
+const FATIMA = '0f8fad5b-d9cb-469f-a165-70867728950e';
+const DAAN = '7c9e6679-7425-40de-944b-e07fc1f90ae7';
+
+let opslag: GeheugenBeheeropslag;
+const beheer = new TeamsBeheren(
+  {
+    binnen: (gemeente, actor, werk) => opslag.binnen(gemeente, actor, werk),
+  },
+  () => 'nieuw-team',
+);
+
+@Module({ controllers: [BeheerController], providers: [{ provide: TeamsBeheren, useValue: beheer }] })
+class TestModule {}
+
+let sleutels: TestSleutels;
+let app: INestApplication;
+let basis: string;
+
+beforeAll(async () => {
+  sleutels = await maakTestSleutels(namen);
+  const controle = new TokenControle(
+    leesAuthenticatieConfiguratie({ KEYCLOAK_URL, API_AUDIENCE: AUDIENCE }, gemeenten),
+    sleutels.bron,
+  );
+  const module = await Test.createTestingModule({ imports: [AuthenticatieModule, TestModule] })
+    .overrideProvider(TokenControle)
+    .useValue(controle)
+    .compile();
+  app = module.createNestApplication({ logger: false });
+  pasInstellingenToe(app);
+  await app.listen(0, '127.0.0.1');
+  basis = await app.getUrl();
+});
+
+afterAll(async () => {
+  await app?.close();
+});
+
+beforeEach(() => {
+  opslag = new GeheugenBeheeropslag();
+  const s = opslag.stand(vlietdorp);
+  s.teams.push({ id: 'noord', naam: 'Team Noord' });
+  s.medewerkers.push({ id: FATIMA, naam: 'Fatima Synthetisch' });
+  s.leden.push({ team: 'noord', medewerker: FATIMA, rol: 'consulent' });
+  opslag.stand(heuvelstad).teams.push({ id: 'west', naam: 'Team West' });
+});
+
+const tokenVan = (rollen: string[], realm = 'vlietdorp', extra: { verlooptOver?: string } = {}) =>
+  maakToken(sleutels, {
+    realm,
+    rollen,
+    sub: 'u-bram',
+    bsn: rollen.includes('inwoner') ? TESTBSN_A : undefined,
+    ...extra,
+  });
+
+const vraag = async (methode: string, pad: string, token?: string, body?: unknown) =>
+  fetch(`${basis}${pad}`, {
+    method: methode,
+    headers: {
+      ...(token ? { authorization: `Bearer ${token}` } : {}),
+      ...(body === undefined ? {} : { 'content-type': 'application/json' }),
+    },
+    ...(body === undefined ? {} : { body: JSON.stringify(body) }),
+  });
+
+const ROUTES: [string, string, unknown?][] = [
+  ['GET', '/beheer/teams'],
+  ['GET', '/beheer/medewerkers'],
+  ['POST', '/beheer/teams', { naam: 'Team Oost' }],
+  ['PUT', '/beheer/teams/noord/naam', { naam: 'Team N' }],
+  ['POST', '/beheer/teams/noord/leden', { medewerker: FATIMA, rol: 'teamleider' }],
+  ['POST', '/beheer/teams/noord/leden/beeindigen', { medewerker: FATIMA, rol: 'consulent' }],
+  ['POST', '/beheer/medewerkers', { id: DAAN, naam: 'Daan Synthetisch' }],
+  ['PUT', `/beheer/medewerkers/${FATIMA}/naam`, { naam: 'Fatma Synthetisch' }],
+];
+
+describe('wie mag (BE-S1, BE-S3)', () => {
+  it.each(ROUTES)('%s %s zonder token: 401, niets gelezen', async (methode, pad, body) => {
+    expect((await vraag(methode, pad, undefined, body)).status).toBe(401);
+    expect(opslag.actoren).toEqual([]);
+  });
+
+  it.each(ROUTES)('%s %s met een verlopen token: 401', async (methode, pad, body) => {
+    expect(
+      (await vraag(methode, pad, await tokenVan(['beheerder'], 'vlietdorp', { verlooptOver: '-1m' }), body)).status,
+    ).toBe(401);
+  });
+
+  it.each([
+    ['een consulent', ['consulent']],
+    ['een teamleider', ['teamleider']],
+    ['een inwoner', ['inwoner']],
+  ])('%s: 403 op elke route, geen auditregel, niets gelezen', async (_omschrijving, rollen) => {
+    const token = await tokenVan(rollen);
+    for (const [methode, pad, body] of ROUTES) {
+      expect((await vraag(methode, pad, token, body)).status, `${methode} ${pad}`).toBe(403);
+    }
+    expect(opslag.actoren).toEqual([]);
+    expect(opslag.audit).toEqual([]);
+  });
+
+  it.each([['consulent'], ['teamleider']])('een beheerder die ook %s is: 401 (BH2)', async (rol) => {
+    expect((await vraag('GET', '/beheer/teams', await tokenVan(['beheerder', rol]))).status).toBe(401);
+    expect(opslag.actoren).toEqual([]);
+  });
+});
+
+describe('de beheerder', () => {
+  it('GET /beheer/teams: de teams van de eigen gemeente, no-store, een auditregel per team', async () => {
+    const antwoord = await vraag('GET', '/beheer/teams', await tokenVan(['beheerder']));
+
+    expect(antwoord.status).toBe(200);
+    expect(antwoord.headers.get('cache-control')).toBe('no-store');
+    expect(await antwoord.json()).toEqual({
+      teams: [
+        {
+          id: 'noord',
+          naam: 'Team Noord',
+          leden: [{ medewerker: FATIMA, naam: 'Fatima Synthetisch', rol: 'consulent' }],
+        },
+      ],
+    });
+    expect(opslag.audit.map((a) => [a.gemeente, a.regel.handeling, a.regel.objectId])).toEqual([
+      ['vlietdorp', 'raadplegen', 'noord'],
+    ]);
+  });
+
+  it('de beheerder van Heuvelstad ziet alleen Heuvelstad (BE-S2)', async () => {
+    const antwoord = await vraag('GET', '/beheer/teams', await tokenVan(['beheerder'], 'heuvelstad'));
+    expect(await antwoord.json()).toEqual({ teams: [{ id: 'west', naam: 'Team West', leden: [] }] });
+    const wijzig = await vraag('PUT', '/beheer/teams/noord/naam', await tokenVan(['beheerder'], 'heuvelstad'), {
+      naam: 'Overgenomen',
+    });
+    expect(wijzig.status).toBe(404);
+    expect(opslag.stand(vlietdorp).teams).toEqual([{ id: 'noord', naam: 'Team Noord' }]);
+  });
+
+  it('POST /beheer/teams: 201 met het nieuwe team', async () => {
+    const antwoord = await vraag('POST', '/beheer/teams', await tokenVan(['beheerder']), { naam: 'Team Oost' });
+    expect(antwoord.status).toBe(201);
+    expect(await antwoord.json()).toEqual({ id: 'nieuw-team', naam: 'Team Oost', leden: [] });
+  });
+
+  it('een fout in de inhoud: 422 met de reden als vaste waarde, en een auditregel', async () => {
+    const antwoord = await vraag('PUT', '/beheer/teams/noord/naam', await tokenVan(['beheerder']), { naam: ' ' });
+    expect(antwoord.status).toBe(422);
+    expect(await antwoord.json()).toMatchObject({ statusCode: 422, reden: 'naam ongeldig' });
+    expect(opslag.audit.map((a) => a.regel.handeling)).toEqual(['team hernoemen geweigerd']);
+  });
+
+  it('nog werk in dit team: 422 met alleen de reden, geen meldingen (BE-I1)', async () => {
+    opslag.stand(vlietdorp).open[`noord|${FATIMA}`] = 3;
+    const antwoord = await vraag('POST', '/beheer/teams/noord/leden/beeindigen', await tokenVan(['beheerder']), {
+      medewerker: FATIMA,
+      rol: 'consulent',
+    });
+    expect(antwoord.status).toBe(422);
+    const json = (await antwoord.json()) as Record<string, unknown>;
+    expect(json['reden']).toBe('nog werk in dit team');
+    expect(JSON.stringify(json)).not.toMatch(/3/);
+  });
+
+  it('een onbekend team: 404 met een auditregel', async () => {
+    const antwoord = await vraag('POST', '/beheer/teams/zuid/leden', await tokenVan(['beheerder']), {
+      medewerker: FATIMA,
+      rol: 'consulent',
+    });
+    expect(antwoord.status).toBe(404);
+    expect(opslag.audit.map((a) => a.regel.handeling)).toEqual(['lid toevoegen geweigerd']);
+  });
+
+  it.each([
+    ['een team-ID met een ongeldig teken', 'PUT', '/beheer/teams/no%20ord/naam', { naam: 'X' }],
+    ['een medewerker-ID dat geen UUID is (BH4)', 'POST', '/beheer/medewerkers', { id: 'fatima', naam: 'X' }],
+    ['een medewerker-ID in hoofdletters', 'PUT', `/beheer/medewerkers/${FATIMA.toUpperCase()}/naam`, { naam: 'X' }],
+    ['een onbekende rol', 'POST', '/beheer/teams/noord/leden', { medewerker: FATIMA, rol: 'beheerder' }],
+    ['een extra veld', 'POST', '/beheer/teams', { naam: 'X', id: 'eigen-id' }],
+    ['geen naam', 'POST', '/beheer/teams', {}],
+  ])('%s: 400 zonder auditregel', async (_omschrijving, methode, pad, body) => {
+    expect((await vraag(methode, pad, await tokenVan(['beheerder']), body)).status).toBe(400);
+    expect(opslag.actoren).toEqual([]);
+    expect(opslag.audit).toEqual([]);
+  });
+});

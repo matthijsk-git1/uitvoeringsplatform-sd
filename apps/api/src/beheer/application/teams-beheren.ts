@@ -1,0 +1,264 @@
+import type { AuditRegel } from '../../audit/audittrail.js';
+import { metAuditBijBezet } from '../../wmo-melding/application/melding-bezet.js';
+import type { Doel } from '../../wmo-melding/domain/doel.js';
+import { toetsDoel } from '../../wmo-melding/domain/rol-doel.js';
+import { opNaamDanId, type Teamrol } from '../../wmo-melding/domain/team.js';
+import { type Beheerfout, magLidmaatschapEindigen, magLidWorden, toetsNaam } from '../domain/beheer.js';
+import type { Beheerder, Beheeropslag, Beheertransacties, LidRij } from './poorten.js';
+
+// R-023 Beheer van teams en medewerkers (ADR-0035). Alleen de rol `beheerder` in het token met het doel
+// `toegang inrichten` (R-005); zonder die rol 403 zonder auditregel, zoals de teamwerkvoorraad (T6, BE-S1).
+// Een onbekend team of een onbekende medewerker: 404; een fout in de inhoud: 422 met een vaste reden; beide met een
+// auditregel `<handeling> geweigerd` (BE-R2). Elke wijziging: eerst de lock (team of medewerker, ADR-0033), dan de
+// toetsen, dan de wijziging; de trigger van migratie 0026 schrijft de geschiedenis en de auditregel met de beheerder
+// als actor. Wacht de lock te lang: 503 en een auditregel `<handeling> bezet` (ADR-0033, aanvulling 2026-11-14).
+// Lezen: per team en per medewerker in het antwoord een auditregel `raadplegen` (BE-I1).
+
+const DOEL: Doel = 'toegang inrichten';
+
+/** Zonder de rol beheerder of het doel: 403, zonder auditregel (T6). */
+export class GeenBeheerder extends Error {
+  constructor() {
+    super('Geen beheerder');
+    this.name = 'GeenBeheerder';
+  }
+}
+
+/** Een onbekend team of een onbekende medewerker: 404, met een auditregel. */
+export class NietGevonden extends Error {
+  constructor() {
+    super('Niet gevonden');
+    this.name = 'NietGevonden';
+  }
+}
+
+/** Een fout in de inhoud: 422 met de reden als vaste waarde, met een auditregel (ADR-0028, aanvulling 2026-12-04). */
+export class BeheerGeweigerd extends Error {
+  constructor(readonly reden: Beheerfout) {
+    super(`Ongeldige invoer: ${reden}`);
+    this.name = 'BeheerGeweigerd';
+  }
+}
+
+export interface BeheerLid {
+  readonly medewerker: string;
+  readonly naam: string | null;
+  readonly rol: Teamrol;
+}
+
+export interface BeheerTeam {
+  readonly id: string;
+  readonly naam: string;
+  readonly leden: readonly BeheerLid[];
+}
+
+export interface BeheerTeams {
+  readonly teams: readonly BeheerTeam[];
+}
+
+export interface BeheerMedewerker {
+  readonly id: string;
+  readonly naam: string;
+}
+
+export interface BeheerMedewerkers {
+  readonly medewerkers: readonly BeheerMedewerker[];
+}
+
+/**
+ * Vaste velden van de antwoorden (BE-I1, zoals `MIJN_TEAMS_VELDEN`): teams, leden met ID, naam en rol, en
+ * medewerkers met ID en naam. Geen meldingen, aantallen of afwezigheid; een test faalt als er een veld bij komt.
+ */
+export const BEHEER_VELDEN = {
+  teams: ['teams'],
+  team: ['id', 'naam', 'leden'],
+  lid: ['medewerker', 'naam', 'rol'],
+  medewerkers: ['medewerkers'],
+  medewerker: ['id', 'naam'],
+} as const satisfies {
+  readonly teams: readonly (keyof BeheerTeams)[];
+  readonly team: readonly (keyof BeheerTeam)[];
+  readonly lid: readonly (keyof BeheerLid)[];
+  readonly medewerkers: readonly (keyof BeheerMedewerkers)[];
+  readonly medewerker: readonly (keyof BeheerMedewerker)[];
+};
+
+type Weigering = 'niet gevonden' | Beheerfout;
+type Uitkomst<T> = { readonly klaar: T } | { readonly weigering: Weigering };
+
+/** Op naam (zonder naam achteraan), dan op ID, dan op rol. */
+function opLid(a: BeheerLid, b: BeheerLid): number {
+  return (
+    opNaamDanId({ id: a.medewerker, naam: a.naam }, { id: b.medewerker, naam: b.naam }) || a.rol.localeCompare(b.rol)
+  );
+}
+
+const alsLid = ({ medewerker, naam, rol }: LidRij): BeheerLid => ({ medewerker, naam, rol });
+
+export class TeamsBeheren {
+  constructor(
+    private readonly transacties: Beheertransacties,
+    /** Het ID van een nieuw team; het systeem maakt het (R-023). Past bij `^[A-Za-z0-9-]{1,64}$` (migratie 0023). */
+    private readonly maakTeamId: () => string,
+  ) {}
+
+  /** BH9 A: alle teams van de gemeente met hun leden (ID, naam en rol). */
+  async teams(beheerder: Beheerder): Promise<BeheerTeams> {
+    this.eisBeheerder(beheerder);
+    return this.transacties.binnen(beheerder.gemeente, beheerder.id, async (opslag) => {
+      const teams = (await opslag.teams()).sort(opNaamDanId);
+      const leden = await opslag.leden(teams.map((t) => t.id));
+      for (const team of teams) await opslag.schrijfAudit(this.regel(beheerder, 'raadplegen', 'team', team.id));
+      return {
+        teams: teams.map((team): BeheerTeam => ({
+          id: team.id,
+          naam: team.naam,
+          leden: leden
+            .filter((l) => l.team === team.id)
+            .map(alsLid)
+            .sort(opLid),
+        })),
+      };
+    });
+  }
+
+  /** BH9 A: de medewerkers van de gemeente met hun naam, voor de keuzelijst. */
+  async medewerkers(beheerder: Beheerder): Promise<BeheerMedewerkers> {
+    this.eisBeheerder(beheerder);
+    return this.transacties.binnen(beheerder.gemeente, beheerder.id, async (opslag) => {
+      const medewerkers = (await opslag.medewerkers()).sort(opNaamDanId);
+      for (const m of medewerkers) await opslag.schrijfAudit(this.regel(beheerder, 'raadplegen', 'medewerker', m.id));
+      return { medewerkers: medewerkers.map(({ id, naam }): BeheerMedewerker => ({ id, naam })) };
+    });
+  }
+
+  /** Een team aanmaken; het ID maakt het systeem. */
+  async maakTeam(beheerder: Beheerder, invoer: { readonly naam: string }): Promise<BeheerTeam> {
+    const id = this.maakTeamId();
+    return this.wijzig(beheerder, 'team aanmaken', 'team', id, async (opslag) => {
+      const naam = toetsNaam(invoer.naam);
+      if (!naam.geldig) return { weigering: naam.fout };
+      await opslag.vergrendelTeam(id);
+      await opslag.maakTeam({ id, naam: naam.naam });
+      return { klaar: { id, naam: naam.naam, leden: [] } };
+    });
+  }
+
+  async hernoemTeam(beheerder: Beheerder, team: string, invoer: { readonly naam: string }): Promise<BeheerTeam> {
+    return this.wijzig(beheerder, 'team hernoemen', 'team', team, async (opslag) => {
+      await opslag.vergrendelTeam(team);
+      if ((await opslag.team(team)) === undefined) return { weigering: 'niet gevonden' };
+      const naam = toetsNaam(invoer.naam);
+      if (!naam.geldig) return { weigering: naam.fout };
+      await opslag.hernoemTeam({ id: team, naam: naam.naam });
+      return { klaar: { id: team, naam: naam.naam, leden: (await opslag.leden([team])).map(alsLid).sort(opLid) } };
+    });
+  }
+
+  async voegLidToe(
+    beheerder: Beheerder,
+    team: string,
+    invoer: { readonly medewerker: string; readonly rol: Teamrol },
+  ): Promise<BeheerTeam> {
+    return this.wijzig(beheerder, 'lid toevoegen', 'team', team, async (opslag) => {
+      await opslag.vergrendelTeam(team);
+      const gevonden = await opslag.team(team);
+      if (gevonden === undefined || (await opslag.medewerker(invoer.medewerker)) === undefined) {
+        return { weigering: 'niet gevonden' };
+      }
+      const fout = magLidWorden(invoer, await opslag.leden([team]));
+      if (fout !== null) return { weigering: fout };
+      await opslag.voegLidToe(team, invoer.medewerker, invoer.rol);
+      return { klaar: { ...gevonden, leden: (await opslag.leden([team])).map(alsLid).sort(opLid) } };
+    });
+  }
+
+  /** BH8 A: niet met open meldingen in dit team, en niet de laatste teamleider. */
+  async beeindigLid(
+    beheerder: Beheerder,
+    team: string,
+    invoer: { readonly medewerker: string; readonly rol: Teamrol },
+  ): Promise<BeheerTeam> {
+    return this.wijzig(beheerder, 'lidmaatschap beeindigen', 'team', team, async (opslag) => {
+      await opslag.vergrendelTeam(team);
+      const gevonden = await opslag.team(team);
+      if (gevonden === undefined) return { weigering: 'niet gevonden' };
+      const open = invoer.rol === 'consulent' ? await opslag.openMeldingen(team, invoer.medewerker) : 0;
+      const fout = magLidmaatschapEindigen(invoer, await opslag.leden([team]), open);
+      if (fout !== null) return { weigering: fout };
+      await opslag.beeindigLid(team, invoer.medewerker, invoer.rol);
+      return { klaar: { ...gevonden, leden: (await opslag.leden([team])).map(alsLid).sort(opLid) } };
+    });
+  }
+
+  /** BH4 A: het ID van het account (de vorm toetst de grens) met een weergavenaam. */
+  async voegMedewerkerToe(
+    beheerder: Beheerder,
+    invoer: { readonly id: string; readonly naam: string },
+  ): Promise<BeheerMedewerker> {
+    return this.wijzig(beheerder, 'medewerker toevoegen', 'medewerker', invoer.id, async (opslag) => {
+      const naam = toetsNaam(invoer.naam);
+      if (!naam.geldig) return { weigering: naam.fout };
+      await opslag.vergrendelMedewerker(invoer.id);
+      if ((await opslag.medewerker(invoer.id)) !== undefined) return { weigering: 'medewerker bestaat al' };
+      await opslag.voegMedewerkerToe({ id: invoer.id, naam: naam.naam });
+      return { klaar: { id: invoer.id, naam: naam.naam } };
+    });
+  }
+
+  async wijzigNaam(
+    beheerder: Beheerder,
+    medewerker: string,
+    invoer: { readonly naam: string },
+  ): Promise<BeheerMedewerker> {
+    return this.wijzig(beheerder, 'naam wijzigen', 'medewerker', medewerker, async (opslag) => {
+      await opslag.vergrendelMedewerker(medewerker);
+      if ((await opslag.medewerker(medewerker)) === undefined) return { weigering: 'niet gevonden' };
+      const naam = toetsNaam(invoer.naam);
+      if (!naam.geldig) return { weigering: naam.fout };
+      await opslag.wijzigNaam({ id: medewerker, naam: naam.naam });
+      return { klaar: { id: medewerker, naam: naam.naam } };
+    });
+  }
+
+  private eisBeheerder(beheerder: Beheerder): void {
+    if (!beheerder.rollen.includes('beheerder') || !toetsDoel(beheerder.rollen, DOEL).toegestaan) {
+      throw new GeenBeheerder();
+    }
+  }
+
+  private regel(beheerder: Beheerder, handeling: string, objecttype: string, objectId: string): AuditRegel {
+    return { actor: beheerder.id, actortype: 'medewerker', handeling, objecttype, objectId, doel: DOEL };
+  }
+
+  /**
+   * Eén wijziging: de rol toetsen, dan in één transactie het werk. Een weigering schrijft `<handeling> geweigerd` in
+   * dezelfde transactie; een lock die te lang wacht `<handeling> bezet` in een nieuwe (ADR-0033).
+   */
+  private async wijzig<T>(
+    beheerder: Beheerder,
+    handeling: string,
+    objecttype: string,
+    objectId: string,
+    werk: (opslag: Beheeropslag) => Promise<Uitkomst<T>>,
+  ): Promise<T> {
+    this.eisBeheerder(beheerder);
+    const uitkomst = await metAuditBijBezet(
+      () =>
+        this.transacties.binnen(beheerder.gemeente, beheerder.id, async (opslag) => {
+          const u = await werk(opslag);
+          if ('weigering' in u) {
+            await opslag.schrijfAudit(this.regel(beheerder, `${handeling} geweigerd`, objecttype, objectId));
+          }
+          return u;
+        }),
+      () =>
+        this.transacties.binnen(beheerder.gemeente, beheerder.id, (opslag) =>
+          opslag.schrijfAudit(this.regel(beheerder, `${handeling} bezet`, objecttype, objectId)),
+        ),
+    );
+    if ('klaar' in uitkomst) return uitkomst.klaar;
+    if (uitkomst.weigering === 'niet gevonden') throw new NietGevonden();
+    throw new BeheerGeweigerd(uitkomst.weigering);
+  }
+}

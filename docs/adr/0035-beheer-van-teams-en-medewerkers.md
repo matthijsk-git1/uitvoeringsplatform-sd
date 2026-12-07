@@ -187,3 +187,23 @@ Binnen het besluit; geen nieuwe keuze die het akkoord raakt, wel preciezer dan h
   migratie een ID kunnen nemen dat een bewaarde regel van na de back-up nodig heeft. [P]
 - **Het herstel slaat de trigger over** zonder eigen code: `pg_dump` zet triggers na de gegevens, dus het terugzetten
   vuurt hem niet af. Getoetst in `test-herstel-schema.sh` (geval 6) en `oefen-herstel.sh`. [F]
+
+## Uitwerking bij de bouw (2026-12-07, stap 4: de routes)
+
+Binnen het besluit. [F] gebouwd in `apps/api/src/beheer/` (`domain/`, `application/`, `adapters/`), met een eigen
+verbinding per gemeente als `teambeheer_<gemeente>` (`TEAMBEHEER_DATABASES` in `beheer.module.ts`).
+
+- **Redenen van een 422** [P]: `naam ongeldig`, `al lid`, `geen lid`, `medewerker bestaat al`, `nog werk in dit team`
+  en `laatste teamleider` (`BEHEERFOUTEN` in `domain/beheer.ts`), als vaste waarde `reden` naast de zin (ADR-0028,
+  aanvulling 2026-12-04).
+- **Handelingen in de audit** [P]: `raadplegen` (per team en per medewerker in een antwoord) en bij een weigering of
+  "bezet" `<handeling> geweigerd` en `<handeling> bezet`, met als handeling `team aanmaken`, `team hernoemen`,
+  `lid toevoegen`, `lidmaatschap beeindigen`, `medewerker toevoegen` en `naam wijzigen`. De wijziging zelf schrijft de
+  trigger (`toevoegen`, `wijzigen`, `verwijderen`).
+- **Locks**: op het team dezelfde advisory lock als verdelen, herverdelen en overdragen; bij een medewerker een lock op
+  het ID, zodat twee keer tegelijk toevoegen 422 geeft en geen 500 (LES-0015). [F]
+- **Vorm aan de grens** (400 zonder auditregel): een team-ID als in migratie 0023, een medewerker-ID als UUID in
+  kleine letters (BH4), een rol `consulent` of `teamleider`, geen extra velden. Een lege naam is een fout in de inhoud
+  (422 met een auditregel). [P]
+- **Statuscodes** [P]: `POST /beheer/teams` en `POST /beheer/medewerkers` 201 met het nieuwe team of de nieuwe
+  medewerker; de andere wijzigingen 200 met het team of de medewerker erna.

@@ -277,7 +277,7 @@ TypeScript strict; geen `any` zonder reden in een commentaar.
   naam, ID, team of tijd; afgeleid uit de audit met de index van migratie 0028; één auditregel per opvraging; R-024,
   ADR-0036). Bij
   `POST /portaal/meldingen` optioneel `instemmingPortaal` (Awb 2:8); "mijn zaak" geeft
-  `aanvragenMogelijk` (R-016). `GET /ik` ook voor een inwoner, zonder BSN (ADR-0026). Testinwoners `kees` en `marieke` (Vlietdorp) en
+  `aanvragenMogelijk` (R-016). `GET /ik` ook voor een inwoner, zonder BSN (ADR-0026), en voor de beheerder (ADR-0035). Testinwoners `kees` en `marieke` (Vlietdorp) en
   `anita` (Heuvelstad): personen uit de testset van RvIG, op één plek in `apps/api/src/personen/adapters/testinwoners.ts`
   (ADR-0025, aanvulling 2026-12-02), met het BSN dat geen gemeente kent; een verzonnen persoon in een test krijgt een
   gereserveerd testnummer uit `apps/api/src/testhulp/bsn.testhulp.ts`, nooit een zelfbedacht nummer dat de elfproef

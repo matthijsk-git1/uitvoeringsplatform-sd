@@ -148,6 +148,17 @@ export const eigenVerslagSchema = z.object({
 });
 
 // De schema's van de antwoorden van de BFF; de voorbeelden (`./voorbeelden/`) gaan er ook door.
+// Wie zag mijn gegevens (R-024, ADR-0036): per dag samengevat, zonder naam, ID, team of tijdstip. De rol en "wat" zijn
+// gesloten lijsten; een onbekende waarde is een fout, geen lege regel.
+const raadplegingSchema = z.object({
+  datum: z.string(),
+  rol: z.enum(['consulent', 'teamleider', 'automatisch', 'beheer', 'melder namens', 'overig']),
+  wat: z.enum(['bekeken', 'vastgelegd']),
+  doel: z.string(),
+  aantal: z.number().int().positive(),
+  meldingsdatum: z.string().nullable(),
+});
+export const raadplegingenSchema = z.array(raadplegingSchema);
 export const eigenMeldingenSchema = z.array(eigenMeldingSchema);
 export const eigenDocumentenSchema = z.array(eigenDocumentSchema);
 export const berichtenSchema = z.array(berichtInDeLijstSchema);
@@ -175,6 +186,7 @@ export type BerichtInDeLijst = z.infer<typeof berichtInDeLijstSchema>;
 export type Bericht = z.infer<typeof berichtSchema>;
 export type Kennisgevingvoorkeur = z.infer<typeof voorkeurSchema>;
 export type VoorkeurVanDeApi = z.infer<typeof voorkeurVanDeApiSchema>;
+export type Raadpleging = z.infer<typeof raadplegingSchema>;
 
 export class BffFout extends Error {
   /**
@@ -335,6 +347,11 @@ export async function haalBericht(id: string): Promise<Bericht | undefined> {
   const antwoord = await fetch(`/api/portaal/berichten/${encodeURIComponent(id)}`);
   if (antwoord.status === 404) return undefined;
   return json(antwoord, berichtSchema);
+}
+
+/** Wie zag mijn gegevens: de nieuwste dag eerst (R-024). */
+export async function haalRaadplegingen(): Promise<Raadpleging[]> {
+  return json(await fetch('/api/portaal/raadplegingen'), raadplegingenSchema);
 }
 
 export async function haalVoorkeur(): Promise<VoorkeurVanDeApi> {

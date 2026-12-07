@@ -10,6 +10,7 @@ import { CorrectieScherm } from './CorrectieScherm';
 import { MeldenScherm } from './MeldenScherm';
 import { MijnZakenScherm } from './MijnZakenScherm';
 import { paginaUitPad } from './opmaak';
+import { RaadplegingenScherm } from './RaadplegingenScherm';
 import { type Inlogmelding, Startscherm } from './Startscherm';
 import { VerslagScherm } from './VerslagScherm';
 import { ZaakScherm } from './ZaakScherm';
@@ -67,6 +68,7 @@ export function App({ navigeer = (url: string) => window.location.assign(url) }:
         {stand.soort === 'ingelogd' && pagina.soort === 'verslag' && <VerslagScherm id={pagina.id} />}
         {stand.soort === 'ingelogd' && pagina.soort === 'berichten' && <BerichtenScherm />}
         {stand.soort === 'ingelogd' && pagina.soort === 'bericht' && <BerichtScherm id={pagina.id} />}
+        {stand.soort === 'ingelogd' && pagina.soort === 'raadplegingen' && <RaadplegingenScherm />}
         {stand.soort === 'ingelogd' && pagina.soort === 'correctie' && (
           <CorrectieScherm id={pagina.id} correctie={pagina.correctie} />
         )}

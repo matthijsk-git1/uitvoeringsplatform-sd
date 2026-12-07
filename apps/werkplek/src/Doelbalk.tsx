@@ -105,6 +105,20 @@ export const DOELEN = {
       'Met een BSN komt het vastleggen met dit doel in de audittrail, ook als het wordt geweigerd; een anoniem ' +
       'contactmoment niet. Registreren als melding komt erin met het doel melding ontvangen.',
   },
+  // Beheer van teams en medewerkers (R-023, ADR-0035), `/beheer`: elke route onder `/beheer/` schrijft
+  // `toegang inrichten` (teams-beheren.ts): `raadplegen` per team en per medewerker in de lijsten, `<handeling>
+  // geweigerd` of `bezet` bij een weigering, en de trigger van migratie 0026 bij elke wijziging (`toevoegen`,
+  // `wijzigen`, `verwijderen`). De grondslag van `toegang inrichten` is een open vraag (domain/doel.ts, BH7); de balk
+  // noemt daarom geen grondslag, zoals bij `werk verdelen`.
+  beheer: {
+    code: 'toegang inrichten',
+    uitleg:
+      'Je richt de teams in: wie er in welk team zit, met welke rol (R-023). Je ziet de namen van de medewerkers, ' +
+      'niet de meldingen.',
+    audit:
+      'Elk team en elke medewerker in de lijsten komt met dit doel in de audittrail, elke wijziging ook, en een poging ' +
+      'die de API weigert.',
+  },
 } as const satisfies Record<string, Doel>;
 
 export function Doelbalk({ doel }: { doel: Doel }) {

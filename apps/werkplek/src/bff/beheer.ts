@@ -1,0 +1,94 @@
+import { z } from 'zod';
+import { CSRF, json, opnieuwNa, redenVan422 } from './basis';
+
+// Beheer van teams en medewerkers (R-023, ADR-0035; de routes onder `/api/beheer/`). Alleen met de rol `beheerder`;
+// de API toetst alles. De schema's volgen precies de vaste velden van de API (`BEHEER_VELDEN` in
+// apps/api/src/beheer/application/teams-beheren.ts): teams, leden met ID, naam en rol, medewerkers met ID en naam.
+// `strict`: komt er in de API een veld bij, dan faalt het scherm hardop, en niet stil.
+
+export const beheerLidSchema = z
+  .object({ medewerker: z.string(), naam: z.string().nullable(), rol: z.enum(['consulent', 'teamleider']) })
+  .strict();
+export const beheerTeamSchema = z
+  .object({ id: z.string(), naam: z.string(), leden: z.array(beheerLidSchema) })
+  .strict();
+export const beheerTeamsSchema = z.object({ teams: z.array(beheerTeamSchema) }).strict();
+export const beheerMedewerkerSchema = z.object({ id: z.string(), naam: z.string() }).strict();
+export const beheerMedewerkersSchema = z.object({ medewerkers: z.array(beheerMedewerkerSchema) }).strict();
+
+export type BeheerLid = z.infer<typeof beheerLidSchema>;
+export type BeheerTeam = z.infer<typeof beheerTeamSchema>;
+export type BeheerTeams = z.infer<typeof beheerTeamsSchema>;
+export type BeheerMedewerker = z.infer<typeof beheerMedewerkerSchema>;
+export type BeheerMedewerkers = z.infer<typeof beheerMedewerkersSchema>;
+export type Teamrol = BeheerLid['rol'];
+
+/** Alle teams van de gemeente met de leden; een auditregel per team met het doel `toegang inrichten`. */
+export async function haalBeheerTeams(): Promise<BeheerTeams> {
+  return json(await fetch('/api/beheer/teams'), beheerTeamsSchema);
+}
+
+/** De medewerkers van de gemeente met hun naam; een auditregel per medewerker. */
+export async function haalBeheerMedewerkers(): Promise<BeheerMedewerkers> {
+  return json(await fetch('/api/beheer/medewerkers'), beheerMedewerkersSchema);
+}
+
+/** De uitkomst van een wijziging. */
+export type Wijziging =
+  | { soort: 'gelukt' }
+  /** Zonder de rol beheerder (403, zonder auditregel). */
+  | { soort: 'geen beheerder' }
+  /** Een onbekend team of een onbekende medewerker (404, met een auditregel). */
+  | { soort: 'niet gevonden' }
+  /** Een fout in de inhoud (422, met een auditregel); `reden` als vaste waarde, of leeg. */
+  | { soort: 'ongeldig'; reden: string }
+  /** Een verzoek zonder de goede vorm (400, zonder auditregel), zoals een ID dat geen account-ID is. */
+  | { soort: 'vormfout' }
+  /** De sessie bij de BFF is verlopen (401): er ging niets naar de API. */
+  | { soort: 'sessie verlopen' }
+  /** Het team of de medewerker is even bezet (503, ADR-0033): niets veranderd. */
+  | { soort: 'bezet'; opnieuwNa: number | null }
+  /** Geen duidelijk antwoord (502, 504, de verbinding viel weg): de wijziging kan wel gelukt zijn. */
+  | { soort: 'onzeker' };
+
+async function wijzig(methode: 'POST' | 'PUT', pad: string, lichaam: unknown): Promise<Wijziging> {
+  let antwoord: Response;
+  try {
+    antwoord = await fetch(pad, {
+      method: methode,
+      headers: { ...CSRF, 'Content-Type': 'application/json' },
+      body: JSON.stringify(lichaam),
+    });
+  } catch {
+    return { soort: 'onzeker' };
+  }
+  if (antwoord.ok) return { soort: 'gelukt' };
+  switch (antwoord.status) {
+    case 400:
+      return { soort: 'vormfout' };
+    case 401:
+      return { soort: 'sessie verlopen' };
+    case 403:
+      return { soort: 'geen beheerder' };
+    case 404:
+      return { soort: 'niet gevonden' };
+    case 422:
+      return { soort: 'ongeldig', reden: await redenVan422(antwoord) };
+    case 503:
+      return { soort: 'bezet', opnieuwNa: opnieuwNa(antwoord) };
+    default:
+      return { soort: 'onzeker' };
+  }
+}
+
+const team = (id: string) => `/api/beheer/teams/${encodeURIComponent(id)}`;
+
+export const maakTeam = (naam: string) => wijzig('POST', '/api/beheer/teams', { naam });
+export const hernoemTeam = (id: string, naam: string) => wijzig('PUT', `${team(id)}/naam`, { naam });
+export const voegLidToe = (id: string, medewerker: string, rol: Teamrol) =>
+  wijzig('POST', `${team(id)}/leden`, { medewerker, rol });
+export const beeindigLid = (id: string, medewerker: string, rol: Teamrol) =>
+  wijzig('POST', `${team(id)}/leden/beeindigen`, { medewerker, rol });
+export const voegMedewerkerToe = (id: string, naam: string) => wijzig('POST', '/api/beheer/medewerkers', { id, naam });
+export const wijzigNaam = (id: string, naam: string) =>
+  wijzig('PUT', `/api/beheer/medewerkers/${encodeURIComponent(id)}/naam`, { naam });

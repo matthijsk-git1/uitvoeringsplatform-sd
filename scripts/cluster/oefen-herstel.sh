@@ -15,7 +15,8 @@
 #     schrijft een auditregel raadplegen (besluit B8, LES-0009);
 #   - de app-rol van de gemeente weer bij de tabellen kan en auditregels kan schrijven, en een medewerker met een
 #     weergavenaam terug is en door de app-rol te lezen (ADR-0034; de tabel heeft geen foreign key naar melding,
-#     dus het merkteken zet er zelf een rij in, LES-0010);
+#     dus het merkteken zet er zelf een rij in, LES-0010), en de geschiedenis van die medewerker staat zoals in de
+#     back-up terwijl de audit ook het verwijderen van na de back-up houdt (ADR-0035, migratie 0026);
 #   - een document bij het merkteken terug is en de inhoud ervan nog op te halen is, met dezelfde versie
 #     en hetzelfde SHA-256, en dat de objectopslag niets verloor (ADR-0030: herstel zet alleen de database
 #     terug; objecten worden nooit verwijderd);
@@ -266,6 +267,19 @@ if als_app "insert into medewerker (id, weergavenaam) values ('$merkteken-X', 'I
   fout "app_$gemeente kan na herstel een medewerker toevoegen; de tabel is alleen-lezen voor de app (ADR-0034)"
 fi
 echo "   ok: de medewerker van het merkteken is terug, app_$gemeente leest de tabel medewerker en schrijft er niet in"
+# De geschiedenis staat weer zoals in de back-up: het toevoegen van de medewerker, niet het verwijderen van na de
+# back-up. De audit houdt beide (alleen gegroeid). Het terugzetten zelf schreef geen geschiedenis: pg_dump zet de
+# triggers na de gegevens (ADR-0035, migratie 0026; LES-0009, LES-0014).
+[ "$(sql "gemeente_$gemeente" "select string_agg(soort, ',' order by id) from medewerker_geschiedenis
+  where medewerker = '$merkteken-M'")" = toevoegen ] ||
+  fout "de geschiedenis van de medewerker van het merkteken staat niet zoals in de back-up"
+[ "$(sql "gemeente_$gemeente" "select string_agg(handeling, ',' order by id) from audit
+  where objecttype = 'medewerker' and object_id = '$merkteken-M'")" = toevoegen,verwijderen ] ||
+  fout "de auditregels over de medewerker van het merkteken staan er niet allebei"
+[ "$(sql "gemeente_$gemeente" "select count(*) from pg_trigger
+  where tgname in ('team_vastleggen', 'teamlid_vastleggen', 'medewerker_vastleggen')")" = 3 ] ||
+  fout "de triggers op team, teamlid en medewerker zijn na het herstel niet terug"
+echo "   ok: de geschiedenis van de medewerker staat zoals in de back-up, de audit houdt ook het verwijderen, de triggers zijn terug"
 rij=$(sql "gemeente_$gemeente" "select objectsleutel || ' ' || objectversie || ' ' || sha256 from document where id = '$merkteken-D'")
 [ "$rij" = "$object_sleutel $object_versie $object_sha" ] || fout "het document van het merkteken is niet terug, of anders"
 in_api "$opslag_js

@@ -389,6 +389,9 @@ export async function herstel(db: Kysely<any>, opties: HerstelOpties): Promise<H
     for (const statement of opnieuw) await sql.raw(statement).execute(trx);
 
     // 4. De SQL van de back-up, zonder --clean. Alleen hier SQL als tekst: het is de back-up zelf.
+    // pg_dump zet de triggers na de gegevens. Het terugzetten vuurt de trigger op team, teamlid en medewerker dus
+    // niet af: geen geschiedenis en geen auditregel van het herstel zelf, en de geschiedenis staat zoals in de
+    // back-up (ADR-0035, migratie 0026; getoetst in test-herstel-schema.sh, geval 6, en oefen-herstel.sh).
     // nosemgrep: scripts.ci.semgrep.regels.kysely-sql-zonder-parameters -- de SQL is de back-up zelf, van de beheerder via herstel.sh (ADR-0021); niet uit een verzoek
     await sql.raw(backUp).execute(trx);
     // 5. De SQL van pg_restore zet search_path leeg; zonder reset vinden de migraties hun tabellen niet.

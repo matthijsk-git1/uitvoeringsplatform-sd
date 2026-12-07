@@ -12,6 +12,9 @@
 #      instellen (de use case van PUT /portaal/kennisgeving, als app-rol) geldt de markering niet meer. Per getoonde
 #      persoon een auditregel raadplegen (besluit B8);
 #   2. hetzelfde met een back-up van vóór migratie 0006 (audit had toen nog geen actortype);
+#   6. een back-up op de laatste migratie, met de trigger op teams (ADR-0035, migratie 0026): het terugzetten schrijft
+#      geen geschiedenis en geen audit, de geschiedenis staat zoals in de back-up, de auditregels van na de back-up
+#      blijven, en de trigger werkt daarna weer (de gevallen 1 en 2 toetsen de beginstand bij een oudere back-up);
 #   3. een migratie die binnen het herstel faalt (een testprovider): het herstel faalt en niets is veranderd;
 #   4. een back-up met COPY (van vóór --inserts): herstel-cli weigert hem met een melding, en niets is veranderd;
 #   5. een back-up van een andere gemeente (#281), met en zonder grants (--no-acl): herstel-cli weigert hem met de
@@ -219,6 +222,9 @@ herstel_vanaf() { # stand van de back-up, omschrijving
   geval "en blijft dat zo" "$(voorkeur_via_api "$merkteken-P" lees)" false
 
   geval "het merkteken is terug" "$(sql_proef "select count(*) from team where id = '$merkteken'")" 1
+  # Een back-up van vóór migratie 0026 had geen geschiedenis: het team krijgt een beginstand, zonder auditregel.
+  geval "het team van het merkteken heeft een beginstand in de geschiedenis" \
+    "$(sql_proef "select string_agg(soort, ',' order by id) from team_geschiedenis where team = '$merkteken'")" beginstand
   geval "het schema is gelijk aan ervoor" "$(proef_schema)" "$schema_voor"
   geval "de stand is de laatste migratie" "$(proef_stand)" "$laatste"
   geval "het herstel staat in de audit" "$(sql_proef "select count(*) from audit where id > $max_na
@@ -235,6 +241,34 @@ herstel_vanaf() { # stand van de back-up, omschrijving
 
 herstel_vanaf "$een_na_laatste" "Geval 1: één migratie terug"
 herstel_vanaf 0005-persoon-en-betrokkenheid "Geval 2: vóór migratie 0006 (audit zonder actortype)"
+
+echo "== Geval 6: back-up op de laatste migratie, met de trigger op teams (ADR-0035, migratie 0026)"
+# Het terugzetten schrijft geen geschiedenis en geen audit: pg_dump zet de triggers na de gegevens. De geschiedenis
+# staat weer zoals in de back-up; de auditregels van na de back-up blijven (LES-0009, LES-0014).
+proef_maak_gemeente
+proef_migreer_tot "$laatste"
+merkteken="PROEF-$(proef_willekeurig)"
+sql_proef "insert into team (id, naam) values ('$merkteken', 'Proefteam')"
+bestand="$map/$proef_gemeente.dump"
+proef_back_up "$bestand"
+sql_proef "update team set naam = 'Proefteam na de back-up' where id = '$merkteken';
+  insert into team (id, naam) values ('$merkteken-NA', 'Proefteam van na de back-up')"
+aantal_voor=$(sql_proef "select count(*) from audit")
+uitvoer=$(proef_herstel "$bestand") || { echo "$uitvoer"; geval "herstel lukt" mislukt gelukt; }
+geval "de geschiedenis staat zoals in de back-up" \
+  "$(sql_proef "select string_agg(soort || ' ' || naam, ',' order by id) from team_geschiedenis where team = '$merkteken'")" \
+  "toevoegen Proefteam"
+geval "geen geschiedenis van het team van na de back-up" \
+  "$(sql_proef "select count(*) from team_geschiedenis where team = '$merkteken-NA'")" 0
+geval "de auditregels over het team, ook die van na de back-up, staan er" \
+  "$(sql_proef "select string_agg(handeling, ',' order by id) from audit where objecttype = 'team' and object_id = '$merkteken'")" \
+  "toevoegen,wijzigen"
+geval "de audit is alleen gegroeid: alleen het herstel erbij, geen regel van het terugzetten" \
+  "$(sql_proef "select count(*) from audit")" "$((aantal_voor + 1))"
+sql_proef "update team set naam = 'Proefteam na het herstel' where id = '$merkteken'"
+geval "de trigger werkt na het herstel" \
+  "$(sql_proef "select count(*) from team_geschiedenis where team = '$merkteken' and naam = 'Proefteam na het herstel'")" 1
+proef_ruim_gemeente_op
 
 echo "== Geval 3: een migratie die binnen het herstel faalt"
 proef_maak_gemeente

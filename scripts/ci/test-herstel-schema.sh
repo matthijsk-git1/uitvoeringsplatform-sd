@@ -14,7 +14,8 @@
 #   2. hetzelfde met een back-up van vóór migratie 0006 (audit had toen nog geen actortype);
 #   6. een back-up op de laatste migratie, met de trigger op teams (ADR-0035, migratie 0026): het terugzetten schrijft
 #      geen geschiedenis en geen audit, de geschiedenis staat zoals in de back-up, de auditregels van na de back-up
-#      blijven, en de trigger werkt daarna weer (de gevallen 1 en 2 toetsen de beginstand bij een oudere back-up);
+#      blijven, en de trigger werkt daarna weer (geval 2 toetst de beginstand bij een back-up van vóór 0026, geval 1 de
+#      geschiedenis van de één-na-laatste migratie: een beginstand vóór 0026, anders toevoegen);
 #   3. een migratie die binnen het herstel faalt (een testprovider): het herstel faalt en niets is veranderd;
 #   4. een back-up met COPY (van vóór --inserts): herstel-cli weigert hem met een melding, en niets is veranderd;
 #   5. een back-up van een andere gemeente (#281), met en zonder grants (--no-acl): herstel-cli weigert hem met de
@@ -222,9 +223,13 @@ herstel_vanaf() { # stand van de back-up, omschrijving
   geval "en blijft dat zo" "$(voorkeur_via_api "$merkteken-P" lees)" false
 
   geval "het merkteken is terug" "$(sql_proef "select count(*) from team where id = '$merkteken'")" 1
-  # Een back-up van vóór migratie 0026 had geen geschiedenis: het team krijgt een beginstand, zonder auditregel.
-  geval "het team van het merkteken heeft een beginstand in de geschiedenis" \
-    "$(sql_proef "select string_agg(soort, ',' order by id) from team_geschiedenis where team = '$merkteken'")" beginstand
+  # Een back-up van vóór migratie 0026 had geen geschiedenis: het team krijgt een beginstand, zonder auditregel. Een
+  # back-up vanaf 0026 had de trigger al: daar staat het team als toevoegen, en het herstel voegt niets toe.
+  local geschiedenis=beginstand
+  [[ "$1" < 0026 ]] || geschiedenis=toevoegen
+  geval "het team van het merkteken heeft de geschiedenis van de back-up ($geschiedenis)" \
+    "$(sql_proef "select string_agg(soort, ',' order by id) from team_geschiedenis where team = '$merkteken'")" \
+    "$geschiedenis"
   geval "het schema is gelijk aan ervoor" "$(proef_schema)" "$schema_voor"
   geval "de stand is de laatste migratie" "$(proef_stand)" "$laatste"
   geval "het herstel staat in de audit" "$(sql_proef "select count(*) from audit where id > $max_na

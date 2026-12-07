@@ -3,10 +3,14 @@ import type { Doel } from './doel.js';
 // R-005 Doel van een raadpleging of handeling: welk doel bij welke rol past (ADR-0024 P6).
 // Eigen productregel [P]: besluiten Q1 en K1 in
 // docs/context/wmo-melding/besluiten-golden-cases-personen.md. De rol komt uit het token, of is de
-// vaste rol van de systeemactor. Een doel dat bij geen rol staat (`levering door aanbieder`,
-// `afstemmen met ander domein`), past nu bij niemand.
+// vaste rol van de systeemactor of van de beheerrol. Een doel dat bij geen rol staat (`levering door aanbieder`,
+// `afstemmen met ander domein`), past nu bij niemand. De rollen `beheerder` en `beheer` komen uit ADR-0035 (BH1, BH7).
 
-export const ROLLEN = ['consulent', 'teamleider', 'inwoner', 'systeem'] as const;
+/**
+ * `beheer` is de vaste rol van de beheerrol van de database (actortype `beheer` in de audit): de beheerscripts,
+ * `scripts/lokaal.sh` en de testdrivers. Die hebben geen token; een token met deze rol is ongeldig.
+ */
+export const ROLLEN = ['consulent', 'teamleider', 'inwoner', 'beheerder', 'systeem', 'beheer'] as const;
 
 export type Rol = (typeof ROLLEN)[number];
 
@@ -24,6 +28,10 @@ export const DOELEN_PER_ROL = {
   // Het automatische koppelen (K1) en verdelen (besluiten-briefing-c.md punt 11; ADR-0027), en de
   // kennisgeving per e-mail (ADR-0031).
   systeem: ['persoon koppelen', 'werk verdelen', 'kennisgeving sturen'],
+  // Teams, medewerkers en lidmaatschappen inrichten (R-023, ADR-0035).
+  beheerder: ['toegang inrichten'],
+  // De beheerrol: teams als testgegevens (lokaal.sh, de testdrivers), en back-up en herstel (ADR-0035, BH7).
+  beheer: ['toegang inrichten', 'gegevens veiligstellen'],
 } as const satisfies Readonly<Record<Rol, readonly Doel[]>>;
 
 export interface DoeltoetsUitkomst {

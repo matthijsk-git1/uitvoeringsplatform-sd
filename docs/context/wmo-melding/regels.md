@@ -133,7 +133,7 @@ Code verwijst naar het regel-ID.
 
 - Bron: eigen productregel [P] op wettelijke grondslagen. ADR-0024 (besloten 2026-10-20), besluit
   P5 in `besluiten-personen-en-doelen.md`. De grondslag staat per doel in de lijst, bijvoorbeeld
-  B-001, art. 5.1.1 lid 1 voor `onderzoek` [F].
+  B-001, art. 5.1.1 lid 1 voor `onderzoek` [F]. De doelen voor beheer: ADR-0035, BH7 (besloten 2026-12-07).
 - Geldig: vanaf 2026-10-20; productregel, geen wettelijke ingangsdatum.
 - Regel:
   - Elke auditregel heeft een doel uit een gesloten lijst. Een doel zegt waarvoor iemand gegevens
@@ -141,7 +141,13 @@ Code verwijst naar het regel-ID.
   - Elk doel heeft een code, een domein (of geen) en een grondslag: een bron uit het register, of
     uitdrukkelijk een eigen productregel.
   - Werkvoorraad bekijken, een melding inzien en oppakken: `onderzoek`. De teamwerkvoorraad:
-    `termijnen bewaken`.
+    `termijnen bewaken`. Teams, medewerkers en lidmaatschappen inrichten: `toegang inrichten` (R-023). Een back-up
+    maken of terugzetten: `gegevens veiligstellen` (ADR-0035, BH7).
+  - [Q] De grondslag van `toegang inrichten` en `gegevens veiligstellen` is een voorstel, geen feit: B-020 (AVG)
+    art. 32 lid 1 onder b en lid 4, en art. 32 lid 1 onder c. Tot de toetsing door de privacy officer staan ze als
+    eigen productregel, zoals `werk verdelen` (actie BE-A2 in `docs/dreigingsmodel/beheer.md`). Ook voor de privacy
+    officer: de namen van medewerkers zijn gegevens over medewerkers, niet over cliënten; valt het verwerken ervan
+    onder dezelfde grondslag, of onder een andere grond uit B-020 art. 6 lid 1?
   - Bestaande auditregels houden hun oude doel; de audit is append-only (ADR-0012).
   - `eigen zaak volgen` dekt ook de raadplegingen van de eigen gegevens (scherm P5, R-024).
   - Een doel moet passen bij een rol (P6; besluiten Q1 en K1 in
@@ -151,14 +157,20 @@ Code verwijst naar het regel-ID.
     - teamleider: `termijnen bewaken` en `werk verdelen`
     - inwoner: `eigen zaak volgen`, `melden`, `eigen melding volgen`, `reageren op eigen zaak`
       (R-015) en `persoonlijk plan indienen` (R-020)
+    - beheerder: `toegang inrichten` (R-023)
     - systeemactor: `persoon koppelen`, `werk verdelen` (R-009) en `kennisgeving sturen` (R-021)
+    - beheerrol: `toegang inrichten` en `gegevens veiligstellen`
 
-    De teamleider koppelt niet. `levering door aanbieder` en `afstemmen met ander domein` passen nu
+    De teamleider koppelt niet. De beheerrol is de rol van de database die de beheerscripts, `scripts/lokaal.sh` en de
+    testdrivers gebruiken (actortype `beheer` in de audit); ze heeft geen token, en een token met de rol `beheer` is
+    ongeldig, zoals met `systeem`. `levering door aanbieder` en `afstemmen met ander domein` passen nu
     bij geen rol.
   - Het doel hoort vast bij de use case; de aanvrager stuurt het niet mee (K2). Een geweigerde
     poging krijgt het doel van de gevraagde use case (Q2).
-  - [Q] De beheerscripts (`back-up.sh`, `herstel.sh`) schrijven nog een eigen doel, buiten de
-    lijst (`back-up naar …`, `herstel uit …`). Voorstel: een doel voor beheer, in een eigen stap.
+  - De beheerscripts (`back-up.sh`, `herstel.sh`) schrijven nog een eigen doel, buiten de
+    lijst (`back-up naar …`, `herstel uit …`). Besloten (ADR-0035, BH7): voortaan `gegevens veiligstellen`, met de
+    naam van de back-up en de stand in de handeling of het object; dat bouwt stap 6 van
+    `docs/ontwerp/plan-beheer-teams-en-medewerkers.md`.
 - Golden cases: GC-016, GC-017 en GC-018 (doel bij de rol); GC-012 en GC-014 toetsen het doel bij
   oppakken.
 - Code: `apps/api/src/wmo-melding/domain/doel.ts` en `rol-doel.ts`; het type in
@@ -817,6 +829,25 @@ zaak volgen`). Wie nog geen persoon is, krijgt een lege lijst zonder auditregel.
 - Code: `apps/api/src/wmo-melding/domain/team.ts` (`isTeamleiderVanTeam`, `teamsAlsTeamleider`, `consulentenVan`);
   de rol in het token toetsen de use cases `teamwerkvoorraad-bekijken.ts`, `melding-herverdelen.ts`,
   `werk-overdragen.ts` en `mijn-teams-bekijken.ts`; migraties `0004-team.ts` en `0020-medewerker.ts`
+
+## R-023 Beheer van teams en medewerkers (voorlopig)
+
+- Bron: eigen productregel [P], geen wettelijke regel (R-022): hoe een gemeente het werk in teams organiseert, regelt
+  de Wmo niet. Doel: `toegang inrichten` (R-005, BH7). ADR-0035; plan `docs/ontwerp/plan-beheer-teams-en-medewerkers.md`
+  (BH1 tot en met BH10, akkoord Matthijs 2026-12-07); dreigingsmodel `docs/dreigingsmodel/beheer.md`.
+- Geldig: vanaf 2026-12-07; productregel, geen wettelijke ingangsdatum.
+- Regel:
+  - Een beheerder (rol `beheerder` in het token) maakt teams, hernoemt ze, voegt medewerkers toe met een
+    weergavenaam, wijzigt die naam, en voegt lidmaatschappen toe of beëindigt ze, alleen in de eigen gemeente.
+  - Een team-ID maakt het systeem; een teamnaam is 1 tot 200 tekens.
+  - Een lidmaatschap eindigt niet als de consulent in dat team meldingen heeft die niet zijn afgerond, en niet als
+    het team dan geen teamleider meer heeft (BH8).
+  - Elke wijziging komt in de geschiedenis en in de audit; de stand van nu bepaalt de toegang (BH5, BH6).
+- Golden cases: nog geen. Een concept-specificatie volgt in stap 6 van het plan. Dat een beheerder geen andere rol
+  heeft, regelt ADR-0035 (BH2), niet deze regel.
+- Code: het doel in `apps/api/src/wmo-melding/domain/doel.ts` en `rol-doel.ts`; de rol in
+  `apps/api/src/authenticatie/token-controle.ts`. De geschiedenis, de routes en het scherm volgen in stap 2 tot en met 5
+  van het plan.
 
 ## R-024 Wie zag mijn gegevens (voorlopig)
 

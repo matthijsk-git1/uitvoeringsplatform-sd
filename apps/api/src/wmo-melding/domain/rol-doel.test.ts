@@ -3,17 +3,19 @@ import { describe, expect, it } from 'vitest';
 import { DOELEN, type Doel } from './doel.js';
 import { DOELEN_PER_ROL, DoelNietToegestaan, eisDoel, ROLLEN, toetsDoel } from './rol-doel.js';
 
-/** De doelen per rol uit de lijst in R-005 (`- consulent: ...`), gesorteerd; de systeemactor heet in de code `systeem`. */
+/**
+ * De doelen per rol uit de lijst in R-005 (`- consulent: ...`), gesorteerd; de systeemactor heet in de code `systeem`,
+ * de beheerrol `beheer`.
+ */
 function doelenPerRolUitRegels(): Record<string, string[]> {
   const tekst = readFileSync(new URL('../../../../../docs/context/wmo-melding/regels.md', import.meta.url), 'utf8');
   const r005 = /^## R-005 [\s\S]*?(?=^## )/m.exec(tekst)?.[0] ?? '';
   const lijst: Record<string, string[]> = {};
   for (const [, rol, rest] of r005.matchAll(
-    /^ {4}- (consulent|teamleider|inwoner|systeemactor): ([\s\S]*?)(?=\n {4}- |\n\n)/gm,
+    /^ {4}- (consulent|teamleider|inwoner|beheerder|systeemactor|beheerrol): ([\s\S]*?)(?=\n {4}- |\n\n)/gm,
   )) {
-    lijst[rol === 'systeemactor' ? 'systeem' : (rol ?? '')] = [...(rest ?? '').matchAll(/`([^`]+)`/g)]
-      .map((m) => m[1] ?? '')
-      .sort();
+    const code = { systeemactor: 'systeem', beheerrol: 'beheer' }[rol ?? ''] ?? rol ?? '';
+    lijst[code] = [...(rest ?? '').matchAll(/`([^`]+)`/g)].map((m) => m[1] ?? '').sort();
   }
   return lijst;
 }
@@ -35,6 +37,9 @@ describe('R-005 welk doel bij welke rol past (ADR-0024 P6, besluit Q1 en K1)', (
     ['systeem', 'persoon koppelen'],
     ['systeem', 'werk verdelen'],
     ['systeem', 'kennisgeving sturen'],
+    ['beheerder', 'toegang inrichten'],
+    ['beheer', 'toegang inrichten'],
+    ['beheer', 'gegevens veiligstellen'],
   ] as const)('%s mag %s', (rol, doel) => {
     expect(toetsDoel([rol], doel)).toEqual({ regel: 'R-005', toegestaan: true, rol });
   });
@@ -52,6 +57,18 @@ describe('R-005 welk doel bij welke rol past (ADR-0024 P6, besluit Q1 en K1)', (
     ['systeem', 'termijnen bewaken'],
     ['inwoner', 'kennisgeving sturen'],
     ['consulent', 'kennisgeving sturen'],
+    // Beheer geeft geen toegang tot meldingen, en een medewerker richt geen toegang in (ADR-0035, BH2).
+    ['beheerder', 'onderzoek'],
+    ['beheerder', 'werk verdelen'],
+    ['beheerder', 'termijnen bewaken'],
+    ['beheerder', 'gegevens veiligstellen'],
+    ['beheer', 'onderzoek'],
+    ['beheer', 'werk verdelen'],
+    ['teamleider', 'toegang inrichten'],
+    ['consulent', 'toegang inrichten'],
+    ['inwoner', 'toegang inrichten'],
+    ['systeem', 'toegang inrichten'],
+    ['systeem', 'gegevens veiligstellen'],
   ] as const)('%s mag %s niet', (rol, doel) => {
     expect(toetsDoel([rol], doel)).toEqual({ regel: 'R-005', toegestaan: false, rol: null });
   });
@@ -59,7 +76,7 @@ describe('R-005 welk doel bij welke rol past (ADR-0024 P6, besluit Q1 en K1)', (
   it('zonder rol, of met een onbekende rol: niets', () => {
     for (const { code } of DOELEN) {
       expect(toetsDoel([], code).toegestaan).toBe(false);
-      expect(toetsDoel(['beheerder'], code).toegestaan).toBe(false);
+      expect(toetsDoel(['onbekend'], code).toegestaan).toBe(false);
     }
   });
 

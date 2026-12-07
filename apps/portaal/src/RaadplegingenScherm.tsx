@@ -1,0 +1,88 @@
+import { Heading } from '@nl-design-system-candidate/heading-react/css';
+import { Link } from '@nl-design-system-candidate/link-react/css';
+import { Paragraph } from '@nl-design-system-candidate/paragraph-react/css';
+import { Mededeling } from '@uitvoeringsplatform/design-system/mededeling';
+import { useEffect, useState } from 'react';
+import { haalRaadplegingen, type Raadpleging } from './bff';
+import { datum } from './opmaak';
+
+// P5 Wie zag mijn gegevens (R-024, ADR-0036; docs/ontwerp/plan-wie-zag-mijn-gegevens.md, WZ1 tot en met WZ12). Per dag:
+// datum, de rol (geen naam, geen team), bekeken of vastgelegd, het aantal keer en het doel in gewone taal (WZ9), en de
+// melding als de regel daarbij hoort. De API beslist wat er staat; het scherm toont het. Een lijst, geen tabel (besluit
+// Matthijs, 2026-12-06). Onderaan wat er niet staat (WZ1, WZ5, WZ7 B).
+
+const ROL: Record<Raadpleging['rol'], string> = {
+  consulent: 'Consulent Wmo',
+  teamleider: 'Teamleider',
+  automatisch: 'Automatisch',
+  beheer: 'Beheer',
+  'melder namens': 'De persoon die namens u meldde',
+  overig: 'Overig',
+};
+
+const WAT: Record<Raadpleging['wat'], string> = { bekeken: 'Bekeken', vastgelegd: 'Vastgelegd' };
+
+type Stand = { soort: 'laden' } | { soort: 'geladen'; regels: Raadpleging[] } | { soort: 'fout' };
+
+export function RaadplegingenScherm() {
+  const [stand, zetStand] = useState<Stand>({ soort: 'laden' });
+
+  useEffect(() => {
+    haalRaadplegingen().then(
+      (regels) => zetStand({ soort: 'geladen', regels }),
+      () => zetStand({ soort: 'fout' }),
+    );
+  }, []);
+
+  return (
+    <>
+      <Paragraph>
+        <Link href="/">Terug naar mijn zaken</Link>
+      </Paragraph>
+      <Heading level={1}>Wie zag mijn gegevens?</Heading>
+      <Paragraph>
+        Elke keer dat de gemeente uw gegevens bekijkt of vastlegt, leggen we vast wanneer, in welke rol en waarvoor.
+        Hieronder ziet u dat per dag.
+      </Paragraph>
+      {stand.soort === 'laden' && <Paragraph>Bezig met laden…</Paragraph>}
+      {stand.soort === 'fout' && (
+        <Mededeling soort="fout" rol="alert">
+          De lijst kon niet worden opgehaald. Probeer het later opnieuw.
+        </Mededeling>
+      )}
+      {stand.soort === 'geladen' && stand.regels.length === 0 && <Paragraph>Er staat nog niets in de lijst.</Paragraph>}
+      {stand.soort === 'geladen' && stand.regels.length > 0 && (
+        <ul className="uitvoeringsplatform-kaarten" aria-label="Wie uw gegevens zag">
+          {stand.regels.map((r, plek) => (
+            // Geen ID (R-024). Twee meldingen van dezelfde dag geven dezelfde velden; de volgorde komt van de API en
+            // de lijst verandert niet terwijl hij openstaat, dus de plek maakt de sleutel uniek.
+            <li key={`${plek}|${r.datum}|${r.rol}|${r.wat}|${r.doel}`}>
+              <Heading level={2}>{datum(r.datum)}</Heading>
+              <dl className="uitvoeringsplatform-gegevens">
+                <dt>Wie</dt>
+                <dd>{ROL[r.rol]}</dd>
+                <dt>Wat</dt>
+                <dd>
+                  {WAT[r.wat]}, {r.aantal} keer
+                </dd>
+                <dt>Waarvoor</dt>
+                <dd>{r.doel}</dd>
+                {r.meldingsdatum !== null && (
+                  <>
+                    <dt>Bij</dt>
+                    <dd>Uw melding van {datum(r.meldingsdatum)}</dd>
+                  </>
+                )}
+              </dl>
+            </li>
+          ))}
+        </ul>
+      )}
+      <Mededeling soort="info">
+        <p>Namen van medewerkers staan hier niet. Wat u zelf in het portaal deed, staat hier ook niet.</p>
+        <p>De gemeente maakt reservekopieën van alle gegevens; die staan ook niet in deze lijst.</p>
+        <p>Klopt er iets niet? Neem contact op met de gemeente.</p>
+      </Mededeling>
+    </>
+  );
+}

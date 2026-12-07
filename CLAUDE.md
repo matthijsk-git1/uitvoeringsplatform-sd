@@ -265,7 +265,7 @@ TypeScript strict; geen `any` zonder reden in een commentaar.
   `GET /portaal/berichten/:id` (de eigen berichten, zoals de ontvangstbevestiging en het bericht bij elke verstrekte versie van het verslag, met `nieuwereVersie`; R-014, R-021) en `GET` en
   `PUT /portaal/kennisgeving` (e-mailadres en aan of uit voor de kennisgeving, Awb 2:10, ADR-0031);
   `GET /portaal/raadplegingen` (wie zag mijn gegevens: per dag datum, rol, bekeken of vastgelegd, doel en aantal, zonder
-  naam, ID, team of tijd; afgeleid uit de audit met de index van migratie 0026; één auditregel per opvraging; R-024,
+  naam, ID, team of tijd; afgeleid uit de audit met de index van migratie 0027; één auditregel per opvraging; R-024,
   ADR-0036). Bij
   `POST /portaal/meldingen` optioneel `instemmingPortaal` (Awb 2:8); "mijn zaak" geeft
   `aanvragenMogelijk` (R-016). `GET /ik` ook voor een inwoner, zonder BSN (ADR-0026). Testinwoners `kees` en `marieke` (Vlietdorp) en

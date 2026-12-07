@@ -882,5 +882,5 @@ zaak volgen`). Wie nog geen persoon is, krijgt een lege lijst zonder auditregel.
 - Golden cases: nog geen; de concepten V-WZ1 tot en met V-WZ5 in `wacht-op-plan/`.
 - Code: `apps/api/src/wmo-melding/domain/raadpleging.ts`; de use case `application/raadplegingen-bekijken.ts`
   (`RAADPLEGINGEN_VELDEN`); de afleiding per objecttype in `adapters/database/raadplegingen-opslag.ts`; de route
-  `GET /portaal/raadplegingen` in `portaal.controller.ts`; migratie `0026-index-audit-object.ts`. Het scherm volgt
+  `GET /portaal/raadplegingen` in `portaal.controller.ts`; migratie `0027-index-audit-object.ts`. Het scherm volgt
   (stap 3 van het plan)

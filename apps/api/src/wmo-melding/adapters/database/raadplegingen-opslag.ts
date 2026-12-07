@@ -12,7 +12,8 @@ import type { Auditspoor } from '../../domain/raadpleging.js';
 // - `melding`: de betrokkenheid van de persoon bij de melding (cliënt of melder namens);
 // - `verslag`, `document` en `taak`: hun melding, en dan de betrokkenheid;
 // - `correctieverzoek`: het verzoek van de persoon, en via het verslag de melding;
-// - `bericht` en `contactmoment`: de persoon staat erbij; de melding van het bericht als die er is.
+// - `bericht` en `contactmoment`: de persoon staat erbij; bij een bericht ook de melding en de rol van de persoon daarin
+//   (berichten gaan nu alleen naar de cliënt; de rol komt toch uit de betrokkenheid, zoals bij de andere soorten).
 // Regels op `team`, `inlog` en `database` gaan niet over één persoon en komen hier niet. Alleen de database van de eigen
 // gemeente; de persoon is een parameter, nooit samengevoegde tekst. Wat getoond wordt, beslist de domeinlaag.
 
@@ -77,7 +78,9 @@ function opslagIn(trx: Transaction<Schema>, gemeente: GemeenteId): Raadplegingen
           left join betrokkenheid b on b.melding = v.melding and b.persoon = ${persoon} and b.rol = 'cliënt'
           where a.objecttype = 'correctieverzoek'
           union all
-          select a.id, br.melding, null
+          select a.id, br.melding,
+            (select b.rol from betrokkenheid b where b.melding = br.melding and b.persoon = ${persoon}
+              order by b.rol = 'cliënt' desc limit 1)
           from audit a
           join bericht br on br.id = a.object_id and br.persoon = ${persoon}
           where a.objecttype = 'bericht'

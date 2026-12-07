@@ -28,9 +28,13 @@ describe('pad en app (ADR-0026)', () => {
     ['portaal', '//portaal/meldingen', false],
     ['portaal', '/portaal%2f..%2fwerkvoorraad', false],
     ['portaal', '/portaal/%5c..', false],
+    // De beheerroutes (ADR-0035, BE-I3): alleen via de werkplek.
+    ['portaal', '/beheer/teams', false],
+    ['portaal', '/Beheer/medewerkers', false],
     ['werkplek', '/werkvoorraad', true],
     ['werkplek', '/meldingen/M-1/oppakken', true],
     ['werkplek', '/portaal-x', true],
+    ['werkplek', '/beheer/teams', true],
     ['werkplek', '/portaal/meldingen', false],
     ['werkplek', '/PORTAAL/meldingen', false],
     ['werkplek', '/portaal', false],

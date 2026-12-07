@@ -147,7 +147,9 @@ beforeAll(async () => {
   const verstrekt = await vraag('POST', `/meldingen/${melding.kees}/verslag/verstrekken`, 'fatima', {
     bijgewerkt: new Date(concept.bijgewerkt).toISOString(),
   });
-  expect(verstrekt.status).toBe(201);
+  expect(verstrekt.status).toBe(200);
+  // Kees opent zijn berichten: een regel op elk bericht, met hemzelf als actor (eigen, dus niet getoond).
+  expect((await vraag('GET', '/portaal/berichten', 'kees')).status).toBe(200);
 });
 
 afterAll(async () => {

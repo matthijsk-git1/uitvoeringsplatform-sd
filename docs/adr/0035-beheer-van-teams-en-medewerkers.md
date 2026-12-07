@@ -1,10 +1,11 @@
 # ADR-0035: Beheer van teams en medewerkers: een rol beheerder, een geschiedenis en een trigger die elke wijziging audit
 
-- Status: voorgesteld
-- Datum: 2026-12-05
+- Status: besloten
+- Datum: 2026-12-05 (voorstel); besloten 2026-12-07
 - Beslisser: Matthijs (besluit 12 in `docs/ontwerp/plan-vervolg-in-sporen.md`, 2026-12-05: er komt een
-  beheerfunctie, eerst als plan en ADR; de vragen BH1 tot en met BH10 in
-  `docs/ontwerp/plan-beheer-teams-en-medewerkers.md` staan nog open)
+  beheerfunctie, eerst als plan en ADR). Op 2026-12-07 "alle voorstellen akkoord": het voorstel bij elke vraag BH1 tot
+  en met BH10 in `docs/ontwerp/plan-beheer-teams-en-medewerkers.md` (BH1 A, BH2 A, BH3 A, BH4 A, BH5 B, BH6 B, BH7 B,
+  BH8 A, BH9 A, BH10 de tekst van R-023 uit het plan), en dit besluit
 
 ## Context
 
@@ -102,8 +103,8 @@ LES-0009). [F]
 
 ## Besluit
 
-Voorstel, nog niet besloten. Het hangt aan de vragen BH1 tot en met BH10 in het plan; bij elk antwoord dat
-afwijkt, verandert dit besluit mee.
+Besloten op 2026-12-07, met het voorstel bij elke vraag BH1 tot en met BH10 in het plan. De migratienummers zijn
+bijgewerkt: `0025` ging naar het bericht bij het verslag (#391), dus dit besluit gebruikt `0026` en `0027`.
 
 - **De rol** `beheerder` in de realm van elke gemeente (optie A; BH1). Een token met `beheerder` en `consulent`,
   `teamleider` of `inwoner` is ongeldig (401), zoals een token met `inwoner` en een rol van een medewerker
@@ -112,7 +113,7 @@ afwijkt, verandert dit besluit mee.
   naam wijzigen (BH4: het ID van het account, getoetst op de vorm); lidmaatschappen toevoegen en beëindigen. Niet:
   een team opheffen, afwezigheid, verdeelregels, accounts en rollen in Keycloak.
 - **De stand en de geschiedenis** (optie B; BH5): `team`, `teamlid` en `medewerker` blijven de stand van nu.
-  Migratie 0025 maakt per tabel een geschiedenis waaraan alleen wordt toegevoegd, met tijdstip, actor, actortype,
+  Migratie 0026 maakt per tabel een geschiedenis waaraan alleen wordt toegevoegd, met tijdstip, actor, actortype,
   soort wijziging en de waarden erna, en één rij `beginstand` per bestaande rij. Toegang volgt altijd uit de stand
   van nu; een peildatum (ADR-0015) geeft nooit toegang via een lidmaatschap van vroeger.
 - **De trigger** (optie B): bij elke insert, update of delete op die drie tabellen schrijft de database een rij in
@@ -122,7 +123,7 @@ afwijkt, verandert dit besluit mee.
   (`SECURITY DEFINER`); geen andere rol mag de geschiedenis zelf schrijven of wijzigen. Een herstel slaat de
   trigger over, en alleen de beheerrol kan dat. De weigeringen en het raadplegen schrijft de use case, zoals
   elders.
-- **De databaserol** `teambeheer_<gemeente>` (optie B), met migratie 0026: lezen, schrijven op `team`, `teamlid` en
+- **De databaserol** `teambeheer_<gemeente>` (optie B), met migratie 0027: lezen, schrijven op `team`, `teamlid` en
   `medewerker`, en toevoegen aan `audit`. Alleen de beheerroutes gebruiken die verbinding. De app-rol blijft deze
   tabellen alleen lezen.
 - **Routes** (BH9): `GET /beheer/teams`, `GET /beheer/medewerkers`, `POST /beheer/teams`,
@@ -151,9 +152,9 @@ afwijkt, verandert dit besluit mee.
   wijzigen.
 - Positief: geen nieuwe dependency.
 - Negatief: een tweede databaserol per gemeente, met een wachtwoord in compose, cluster en `.env`. Een lokaal volume
-  van vóór migratie 0026 moet weg (`pnpm infra:down`). [F]
+  van vóór migratie 0027 moet weg (`pnpm infra:down`). [F]
 - Negatief: logica in een trigger, buiten TypeScript. Het herstel moet de trigger overslaan, en `oefen-herstel.sh`
-  en `test-herstel-schema.sh` moeten dat toetsen, ook met een back-up van vóór 0025 (LES-0014). [P]
+  en `test-herstel-schema.sh` moeten dat toetsen, ook met een back-up van vóór 0026 (LES-0014). [P]
 - Negatief: de audit groeit bij elke start van `lokaal.sh` en bij elk scenario dat een team maakt. [A] Tests die
   auditregels over een team tellen, filteren op handeling; na te lopen bij de bouw.
 - Negatief: een beheerder die ook consulent of teamleider wil zijn, heeft twee accounts nodig (BH2). [P]

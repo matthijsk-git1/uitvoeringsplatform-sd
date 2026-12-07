@@ -1,8 +1,7 @@
 # Dreigingsmodel: beheer van teams en medewerkers
 
-Stand 2026-12-05, bij het plan `docs/ontwerp/plan-beheer-teams-en-medewerkers.md` en ADR-0035 (beide een voorstel).
-Niets hiervan is gebouwd; elke maatregel is dus een voorstel [P] voor de bouw in golf 3, met de stap uit het plan
-erbij. Wat al gebouwd is en hier meespeelt, staat als [F] met de plek in de code.
+Stand 2026-12-07, bij het plan `docs/ontwerp/plan-beheer-teams-en-medewerkers.md` en ADR-0035 (beide besloten op
+2026-12-07). Wat nog niet gebouwd is, staat als voorstel [P] voor de bouw in golf 3, met de stap uit het plan erbij. Wat al gebouwd is en hier meespeelt, staat als [F] met de plek in de code.
 
 Kort dreigingsmodel voor de beheerfunctie: een beheerder maakt teams, voegt medewerkers toe met een naam en geeft
 ze een lidmaatschap. Een lidmaatschap bepaalt wat een teamleider ziet (R-022), naar wie herverdeeld kan worden
@@ -16,7 +15,7 @@ Labels: [F] feit (staat in de code of is getest), [P] voorstel, [A] aanname, [Q]
 
 - Wie in welk team zit, en met welke rol: daarmee de toegang tot de teamwerkvoorraad en tot nieuwe meldingen.
 - De namen van medewerkers (`medewerker.weergavenaam`): een persoonsgegeven van de medewerker (ADR-0034).
-- De geschiedenis van teams, lidmaatschappen en namen (nieuw, migratie 0025): het bewijs van wie wanneer lid was.
+- De geschiedenis van teams, lidmaatschappen en namen (nieuw, migratie 0026): het bewijs van wie wanneer lid was.
 - De audit: elke wijziging, langs welk pad ook (`CLAUDE.md`, LES-0009).
 - De scheiding tussen gemeenten.
 
@@ -25,8 +24,8 @@ Labels: [F] feit (staat in de code of is getest), [P] voorstel, [A] aanname, [Q]
 | Grens | Wat erover gaat | Wie aan de andere kant staat |
 | --- | --- | --- |
 | G1 beheerder → API | Bearer-token met de rol `beheerder`, via de werkplek en de BFF (ADR-0018); de routes onder `/beheer/` | Iedere medewerker met een account in de realm van de gemeente |
-| G2 API → database | Wijzigingen op `team`, `teamlid` en `medewerker` als `teambeheer_<gemeente>` (migratie 0026); weigeringen en raadplegingen in de audit | De eigen rol voor beheer, alleen gebruikt door de beheerroutes |
-| G3 database → geschiedenis en audit | De trigger schrijft bij elke wijziging een rij in de geschiedenis en een auditregel (migratie 0025) | De triggerfunctie, van de beheerrol (`SECURITY DEFINER`) |
+| G2 API → database | Wijzigingen op `team`, `teamlid` en `medewerker` als `teambeheer_<gemeente>` (migratie 0027); weigeringen en raadplegingen in de audit | De eigen rol voor beheer, alleen gebruikt door de beheerroutes |
+| G3 database → geschiedenis en audit | De trigger schrijft bij elke wijziging een rij in de geschiedenis en een auditregel (migratie 0026) | De triggerfunctie, van de beheerrol (`SECURITY DEFINER`) |
 | G4 beheerrol → database | `scripts/lokaal.sh`, de database-driver van de acceptatietests, de integratietests, back-up en herstel | Wie de wachtwoorden van de beheerrol heeft (M6 in `werkvoorraad.md`) |
 | G5 Keycloak-beheer → realm | Accounts en de rollen in het token, ook de rol `beheerder` | Wie Keycloak beheert; buiten de audit van de gemeente |
 
@@ -36,7 +35,7 @@ Labels: [F] feit (staat in de code of is getest), [P] voorstel, [A] aanname, [Q]
 | --- | --- | --- | --- |
 | BE-S1 | Iemand zonder de rol `beheerder` wijzigt een team of lidmaatschap | De rol in het token (`@Rollen('beheerder')`); zonder de rol 403 zonder auditregel, zoals de teamwerkvoorraad (T6 in `verdelen.md`). Negatieve tests: zonder token, met een verlopen of vervalst token 401; een consulent, teamleider of inwoner 403 | [P] stap 4 |
 | BE-S2 | Een beheerder van de ene gemeente wijzigt teams van een andere | De gemeente komt uit de issuer van het token (ADR-0014); `teambeheer_<gemeente>` krijgt geen verbinding met de database van een andere gemeente, getoetst in `test-omgeving.sh`, zoals `kennisgever_<naam>` (ADR-0012) | [P] stap 3 en 4 |
-| BE-S3 | Een beheerder die ook consulent of teamleider is, gebruikt het ene om het andere te krijgen | Een token met `beheerder` en `consulent`, `teamleider` of `inwoner` is ongeldig (401), zoals `inwoner` met een rol van een medewerker (`MEDEWERKERSROLLEN` in `token-controle.ts`, ADR-0025); `controleer-realms.mjs` weigert zo'n testgebruiker | [P] stap 1 (BH2 A) |
+| BE-S3 | Een beheerder die ook consulent of teamleider is, gebruikt het ene om het andere te krijgen | Een token met `beheerder` en `consulent`, `teamleider` of `inwoner` is ongeldig (401), zoals `inwoner` met een rol van een medewerker (`BEHEERDERSROL` en `MEDEWERKERSROLLEN` in `token-controle.ts`, getest in `token-controle.test.ts`); ook een token met de rol `beheer` van de beheerrol. `controleer-realms.mjs` weigert zo'n testgebruiker (gevallen in `test-controles.sh`) | [F] stap 1 (BH2 A) |
 | BE-T1 | Een lidmaatschap of naam verandert zonder spoor: via de app-rol, een script of de testdrivers | De app-rol blijft deze tabellen alleen lezen ([F] migratie 0004 en 0020, `gemeente-scheiding.integratie.test.ts`). De trigger schrijft bij elke insert, update en delete een rij in de geschiedenis en een auditregel; zonder actor in de transactie faalt elke rol behalve de beheerrol, en die krijgt actortype `beheer` | [P] stap 2 (BH6 B); [A] de beheerrol is eigenaar en kan de trigger uitzetten; dat valt onder M6 in `werkvoorraad.md` (na de PoC) |
 | BE-T2 | De geschiedenis achteraf aanpassen | Geen rol krijgt `UPDATE`, `DELETE` of `TRUNCATE` op de geschiedenis, en alleen de triggerfunctie voegt toe. Integratietest per rol, zoals bij `audit` | [P] stap 2 |
 | BE-T3 | Een lidmaatschap verandert terwijl de verdeelregel telt, of twee beheerders wijzigen tegelijk | Eerst de lock op het team, dezelfde als bij verdelen, herverdelen en overdragen (ADR-0033, T2 in `verdelen.md`); daarna de toetsen. Een lock die te lang wacht: 503 met `Retry-After` en een auditregel `<handeling> bezet` (ADR-0033, aanvulling 2026-11-14). Getest met twee echte transacties en `pg_blocking_pids` (LES-0015) | [P] stap 4 |
@@ -44,13 +43,13 @@ Labels: [F] feit (staat in de code of is getest), [P] voorstel, [A] aanname, [Q]
 | BE-T5 | Een naam veranderen zodat een teamleider op naam de verkeerde collega kiest (T5 in `verdelen.md`) | Alleen een beheerder wijzigt een naam, met een rij in de geschiedenis en een auditregel; herverdelen en overdragen gaan op het ID, niet op de naam ([F] `verdelen.md` T5) | [P] stap 2 en 4; [A] twee medewerkers met dezelfde naam blijven alleen aan het ID te onderscheiden (T5 in `verdelen.md`) |
 | BE-R1 | Een beheerder ontkent een wijziging | Per wijziging een auditregel met de beheerder als actor en het doel van beheer (BH7), en een rij in de geschiedenis met actor, tijdstip en de waarden erna | [P] stap 2 en 4 |
 | BE-R2 | Een geweigerde poging blijft onzichtbaar | Een onbekend team of een onbekende medewerker: 404, een fout in de inhoud: 422, beide met `<handeling> geweigerd`. Zonder de rol 403 en een vormfout 400, beide zonder auditregel (ADR-0020, aanvulling 2026-11-13; R3 in `verdelen.md`) | [P] stap 4; [A] proberen zonder de rol of met kapotte verzoeken staat niet in de audit, zoals elders |
-| BE-R3 | Een herstel herschrijft de geschiedenis, of schrijft bij het terugzetten zelf auditregels | Het herstel slaat de trigger over (alleen de beheerrol kan dat), zet de geschiedenis terug zoals in de back-up, en de audit groeit alleen; `oefen-herstel.sh` en `test-herstel-schema.sh` toetsen dat, ook met een back-up van vóór 0025 (LES-0009, LES-0014) | [P] stap 2 |
+| BE-R3 | Een herstel herschrijft de geschiedenis, of schrijft bij het terugzetten zelf auditregels | Het herstel slaat de trigger over (alleen de beheerrol kan dat), zet de geschiedenis terug zoals in de back-up, en de audit groeit alleen; `oefen-herstel.sh` en `test-herstel-schema.sh` toetsen dat, ook met een back-up van vóór 0026 (LES-0009, LES-0014) | [P] stap 2 |
 | BE-I1 | Een beheerder ziet meer dan nodig om teams in te richten | Teams, leden met ID, naam en rol, en de medewerkers met ID en naam; geen meldingen, aantallen of afwezigheid. Een 422 "nog werk in dit team" noemt alleen de vaste reden, geen meldingen. Per team en per medewerker in een antwoord een auditregel `raadplegen` met het doel van beheer. De velden liggen vast en een test faalt als er een bij komt (zoals `MIJN_TEAMS_VELDEN`) | [P] stap 4 |
 | BE-I2 | Namen van medewerkers in een log, de audit of een foutmelding | De audit en de log noemen alleen ID's ([F] `audittrail.ts`, `.claude/rules/security.md`); de naam staat alleen in `medewerker` en in de geschiedenis | [P] stap 2 en 4; [Q] hoe lang de geschiedenis van namen bewaard blijft (B-020 art. 5 lid 1 onder e), met W3 in `verdelen.md` |
 | BE-I3 | Een inwoner of het portaal komt bij de beheerroutes | De BFF van het portaal zet alleen `/api/ik` en `/api/portaal/*` door ([F] `app-soort.ts`); een inwoner krijgt 403. Een test in `app-soort.test.ts` voor `/api/beheer/` | [P] stap 4 |
 | BE-D1 | De audit en de geschiedenis groeien door testgegevens | Elke start van `lokaal.sh` en elk scenario dat een team maakt, schrijft rijen (trigger) | [A] acceptabel lokaal en in CI; `lokaal.sh` meldt al wanneer de omgeving gegroeid is (#275) |
 | BE-D2 | Een beheerder houdt een team vast, en verdelen wacht | Eén korte transactie per wijziging; `lock_timeout` op elke verbinding (ADR-0033) | [P] stap 4 |
-| BE-E1 | Een beheerder geeft zichzelf toegang tot meldingen | Niet met hetzelfde account: een beheerder heeft geen rol `consulent` of `teamleider` in het token (BE-S3), en zonder die rol geeft een lidmaatschap niets (R-022, `magBehandelen` in `poorten.ts`) | [P] stap 1 (BH2 A); [A] met een tweede account wel; dat vraagt een tweede account in Keycloak (BE-E2) |
+| BE-E1 | Een beheerder geeft zichzelf toegang tot meldingen | Niet met hetzelfde account: een beheerder heeft geen rol `consulent` of `teamleider` in het token (BE-S3), en zonder die rol geeft een lidmaatschap niets (R-022, `magBehandelen` in `poorten.ts`) | [F] stap 1 (BH2 A); [A] met een tweede account wel; dat vraagt een tweede account in Keycloak (BE-E2) |
 | BE-E2 | Wie Keycloak beheert, geeft rollen (ook `beheerder`) of maakt accounts, buiten de audit van de gemeente | Buiten de beheerfunctie: rollen en accounts blijven in Keycloak (BH3). Keycloak kan beheergebeurtenissen vastleggen; in de PoC draait het in dev-modus | [Q] waar de beheergebeurtenissen van Keycloak heen gaan en wie ze leest, vóór echte gegevens (BE-A3) |
 | BE-E3 | Een beheerder maakt een ander consulent of teamleider, zodat die meldingen krijgt die hij niet zou moeten zien | Elke wijziging in de geschiedenis en de audit (BE-R1); een lidmaatschap alleen in de eigen gemeente; teamleiderschap geeft geen toegang tot de inhoud van een melding (R-022) | [A] de beheerder is vertrouwd voor zijn taak (B-020 art. 32 lid 4); een signaal bij ongewone wijzigingen hoort bij W4 in `verdelen.md`, na de PoC |
 
@@ -58,7 +57,7 @@ Labels: [F] feit (staat in de code of is getest), [P] voorstel, [A] aanname, [Q]
 
 | # | Actie | Wanneer |
 | --- | --- | --- |
-| BE-A1 | Akkoord op de vragen BH1 tot en met BH10 en op ADR-0035 | Voor de bouw, golf 3 |
+| BE-A1 | Akkoord op de vragen BH1 tot en met BH10 en op ADR-0035 | [F] Gedaan: akkoord Matthijs 2026-12-07 |
 | BE-A2 | De grondslag van de doelen voor beheer (BH7) en van de namen van medewerkers laten toetsen door de privacy officer | Vóór echte gegevens |
 | BE-A3 | De beheergebeurtenissen van Keycloak bewaren en laten lezen (BE-E2) | Vóór echte gegevens, met Keycloak in productiemodus (besluit 1 in `plan-vervolg-in-sporen.md`) |
 | BE-A4 | De gebruikers uit de realm halen in plaats van het ID overtypen (BH4 B, BE-T4) | Na de PoC |

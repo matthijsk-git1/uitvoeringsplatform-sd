@@ -1,9 +1,11 @@
 # Plan: beheer van teams en medewerkers (spoor 9)
 
 - Datum: 2026-12-05
-- **Status: voorstel.** Wacht op het akkoord van Matthijs, per vraag hieronder (BH1 tot en met BH10). Bouwen pas na
-  akkoord op dit plan en op ADR-0035, en dan in golf 3 (`plan-vervolg-in-sporen.md`, spoor 9, stap 2).
-- Onderzochte commit: `68dacf7` (`main`)
+- **Status: besloten** (2026-12-07). Matthijs gaf akkoord op alle voorstellen ("alle voorstellen akkoord", in de
+  hoofdsessie), gelezen als het voorstel [P] bij elke vraag en als akkoord op ADR-0035. Het antwoord per vraag staat
+  hieronder onder "Besluit van 2026-12-07". Gebouwd in golf 3 (`plan-vervolg-in-sporen.md`, spoor 9, stap 2), één
+  pull request per stap uit "Stappen voor de bouw in golf 3".
+- Onderzochte commit: `68dacf7` (`main`); nagelopen op `922a3ba` op 2026-12-07 (zie "Wat er al ligt")
 - Hoort bij `plan-vervolg-in-sporen.md`, spoor 9, stap 1 (besluit 12: er komt een beheerfunctie, eerst als plan en
   ADR-0035). Met ADR-0035 (voorgesteld) en `docs/dreigingsmodel/beheer.md`.
 
@@ -21,10 +23,39 @@ en overdragen (R-010), en aan wie de verdeelregel een nieuwe melding geeft (R-00
 toegangsgegeven: het verschuift wie een melding te zien krijgt. Zolang er geen beheerfunctie is, kan een gemeente
 haar teams niet zelf inrichten, en staat een wijziging nergens in de audit.
 
+## Besluit van 2026-12-07
+
+[F] Akkoord van Matthijs op 2026-12-07: "alle voorstellen akkoord". Per vraag:
+
+| Vraag | Antwoord |
+| --- | --- |
+| BH1 | A: een rol `beheerder` in de realm van elke gemeente, met de testgebruikers `bram` (Vlietdorp) en `lotte` (Heuvelstad) |
+| BH2 | A: een token met `beheerder` en `consulent`, `teamleider` of `inwoner` is ongeldig |
+| BH3 | A: teams, medewerkers en lidmaatschappen. Niet: een team opheffen, afwezigheid, verdeelregels, accounts en rollen in Keycloak |
+| BH4 | A: de beheerder voert het ID van het account in met een weergavenaam; de API toetst de vorm |
+| BH5 | B: de stand blijft in de tabellen, met per tabel een geschiedenis waaraan alleen wordt toegevoegd; toegang volgt altijd de stand van nu |
+| BH6 | B: een trigger schrijft de geschiedenis en de auditregel, voor elk pad |
+| BH7 | B: twee doelen, `toegang inrichten` en `gegevens veiligstellen`. De grondslag van beide blijft een voorstel met een [Q] voor de privacy officer |
+| BH8 | A: weigeren met 422 en een auditregel |
+| BH9 | A: `GET /beheer/teams` en `GET /beheer/medewerkers` |
+| BH10 | De tekst van R-023 zoals hieronder; staat sinds stap 1 in `regels.md` |
+
 ## Wat er al ligt
 
 Alles [F], nagelezen op `main` in de genoemde bestanden. Niets van dit plan is al gebouwd: geen route, rol of scherm
 voor beheer (gezocht op `beheerder` en `beheerfunctie` in `apps/` en `docs/`).
+
+[F] Nagelopen op `922a3ba` (2026-12-07): wat hieronder staat over de tabellen, de rechten, wie schrijft, de realms,
+de audit, het doel en de peildatum klopt nog. Wat er sinds `68dacf7` bij kwam en dit plan raakt:
+
+- Migraties `0024` (de kennisgeving per soort, #371) en `0025` (het bericht bij het verslag, #391). Dit plan krijgt
+  daarom `0026` en `0027` (rij "Migraties" in `plan-vervolg-in-sporen.md`); de nummers hieronder zijn bijgewerkt.
+  `migratie-0025.integratie.test.ts` bestaat al, voor het bericht bij het verslag.
+- De berichtsoort `verslag` (#391), de 409 bij herverdelen als de melding intussen bij een ander ligt (#385), de
+  termijnstatus "onderzoek uitgevoerd" (#382) en `GET /gereed` (#361). Geen daarvan raakt `team`, `teamlid` of
+  `medewerker`. De 409 bij herverdelen leest de toewijzing, niet het lidmaatschap.
+- `tests/drivers/database/testgegevens-via-de-database.ts` kreeg `meldingenToegewezenAan`; aan teams en leden
+  veranderde er niets.
 
 - **Tabellen** in de database van elke gemeente:
   - `team` (`id`, `naam`), migratie 0004; het ID past sinds migratie 0023 bij `^[A-Za-z0-9-]{1,64}$`.
@@ -108,7 +139,7 @@ Per vraag de opties en een voorstel [P]. Antwoorden kan per nummer, bijvoorbeeld
 | B | De teamleider beheert zijn eigen team (leden toevoegen en weghalen) | Geen nieuwe rol | De teamleider geeft zichzelf of een ander toegang tot meldingen (E1 in `verdelen.md` wordt groter); een nieuw team kan niemand maken |
 | C | Geen beheer in de werkplek: teams blijven in scripts van de beheerrol, die wel elke wijziging auditen | Klein | De gemeente kan haar teams niet zelf inrichten; de beheerrol kan alles (M6 in `werkvoorraad.md`) |
 
-**Voorstel: A** [P].
+**Voorstel: A** [P]. **Besloten 2026-12-07: A.**.
 
 ### BH2: mag een beheerder ook consulent of teamleider zijn?
 
@@ -121,7 +152,7 @@ bijvoorbeeld door zichzelf consulent te maken in een team met een verdeelregel.
 | B | Ja, maar de API weigert een wijziging aan het eigen ID (eigen lidmaatschap, eigen naam) | Eén account kan beide | Een tweede beheerder kan het alsnog voor je doen; de toets moet bij elke route |
 | C | Ja, zonder beperking; de audit laat het zien | Geen extra regel | Alleen achteraf te zien |
 
-**Voorstel: A** [P].
+**Voorstel: A** [P]. **Besloten 2026-12-07: A.**.
 
 ### BH3: wat is te wijzigen in golf 3?
 
@@ -131,7 +162,7 @@ bijvoorbeeld door zichzelf consulent te maken in een team met een verdeelregel.
 | B | A, plus afwezigheid invoeren | Overdragen bij afwezigheid krijgt een bron in de werkplek | Afwezigheid is een gegeven over een medewerker dat ook de teamleider raakt: eigen vragen (wie voert in, wat ziet de teamleider) |
 | C | A, plus verdeelregels | De gemeente kan ook de verdeling inrichten | Een regel met een versie en wijken is een eigen scherm en een eigen dreigingsmodel; GC-038 tot en met GC-042 lopen erop |
 
-**Voorstel: A** [P]. Niet in golf 3, met elk een eigen stap later: een team opheffen, afwezigheid, verdeelregels,
+**Voorstel: A** [P]. **Besloten 2026-12-07: A.**. Niet in golf 3, met elk een eigen stap later: een team opheffen, afwezigheid, verdeelregels,
 en accounts en rollen in Keycloak (die blijven bij wie Keycloak beheert).
 
 ### BH4: waar komt een nieuwe medewerker vandaan?
@@ -145,7 +176,7 @@ Een lidmaatschap noemt het interne ID uit het token (`sub`). De beheerder moet d
 | C | De API vraagt de gebruikers op bij Keycloak | Altijd actueel | Een sleutel met beheerrechten in de API; verworpen in ADR-0034 (optie C) |
 | D | De API zet de naam bij het inloggen | Geen beheer | Een schrijfactie bij elk verzoek; wie nooit inlogde, is niet te kiezen; verworpen in ADR-0034 (optie B) |
 
-**Voorstel: A** [P], met de vorm van het ID getoetst. [A] Keycloak maakt van elk account-ID een UUID; een andere
+**Voorstel: A** [P]. **Besloten 2026-12-07: A.**, met de vorm van het ID getoetst. [A] Keycloak maakt van elk account-ID een UUID; een andere
 OIDC-provider (ADR-0004) kan een andere vorm geven, en dan verandert alleen die toets. B is een goede tweede stap
 na de PoC.
 
@@ -157,9 +188,9 @@ na de PoC.
 | B | De stand blijft in `team`, `teamlid` en `medewerker`; daarnaast per tabel een geschiedenis waaraan alleen wordt toegevoegd, met tijdstip, actor, soort wijziging en de waarde erna | Zoals `toewijzing` naast `melding.toegewezen_aan` (ADR-0027); de bestaande code leest de stand zoals nu | Twee plekken die samen moeten wijzigen (zie BH6) |
 | C | Alleen de geschiedenis; de stand wordt afgeleid, zoals de status van een taak (ADR-0029) | De database dwingt af dat niets ongemerkt verandert | Elke bestaande query op teams en leden verandert (verdelen, de teamwerkvoorraad, herverdelen, `GET /mijn-teams`), en het herstel moet ermee om (LES-0014) |
 
-**Voorstel: B** [P]. Wie op een datum lid was, volgt dan uit de laatste rij van de geschiedenis op of vóór die
+**Voorstel: B** [P]. **Besloten 2026-12-07: B.**. Wie op een datum lid was, volgt dan uit de laatste rij van de geschiedenis op of vóór die
 datum. Toegang blijft altijd uit de stand van nu volgen: een peildatum in een verzoek geeft nooit toegang via een
-lidmaatschap van vroeger (ADR-0015). De rijen van vóór migratie 0025 krijgen één rij `beginstand`, zonder
+lidmaatschap van vroeger (ADR-0015). De rijen van vóór migratie 0026 krijgen één rij `beginstand`, zonder
 tijdstip van ontstaan [A]: wanneer die rijen ontstonden, weet niemand meer.
 
 ### BH6: wie schrijft de geschiedenis en de auditregel?
@@ -169,7 +200,7 @@ tijdstip van ontstaan [A]: wanneer die rijen ontstonden, weet niemand meer.
 | A | De use case, in dezelfde transactie als de wijziging, zoals overal in de API | Bekend patroon; alles in TypeScript, met unittests | Alleen de API audit; `lokaal.sh`, de testdrivers en de beheerrol schrijven nog steeds zonder audit (T5 blijft voor die paden open) |
 | B | Een trigger op `team`, `teamlid` en `medewerker` schrijft bij elke wijziging een rij in de geschiedenis en een auditregel. De actor en het doel komen uit een instelling van de transactie (`set_config(..., true)`), die de beheerroutes zetten. Zonder die instelling: voor de beheerrol `current_user` met actortype `beheer`, voor elke andere rol een fout | Elk pad laat een spoor na, ook `lokaal.sh` en de testdrivers (LES-0009); vergeten kan niet | Logica in SQL, met een eigen integratietest; een herstel moet de trigger overslaan, anders schrijft het terugzetten zelf geschiedenis en audit (zie stap 2); de audit groeit bij elke start van `lokaal.sh` en elk scenario |
 
-**Voorstel: B** [P]. De weigeringen (`... geweigerd`) en het raadplegen schrijft de use case, zoals elders.
+**Voorstel: B** [P]. **Besloten 2026-12-07: B.**. De weigeringen (`... geweigerd`) en het raadplegen schrijft de use case, zoals elders.
 
 ### BH7: welk doel krijgt beheer in R-005?
 
@@ -184,7 +215,7 @@ optie hieronder zet de grondslag als voorstel met een [Q] voor de privacy office
 | B | Twee doelen: `toegang inrichten` (teams, lidmaatschappen en namen; voorgesteld B-020 art. 32 lid 1 onder b en lid 4) en `gegevens veiligstellen` (back-up en herstel; voorgesteld B-020 art. 32 lid 1 onder c) | Elk doel zegt waarvoor; de [Q] van de scripts is weg | De scripts veranderen: de naam van de back-up en de stand staan nu in het doel en moeten naar `handeling` of `object_id`; `oefen-herstel.sh` en `herstel.ts` toetsen op de tekst van nu |
 | C | Eén doel `toegang inrichten` voor de beheerfunctie; de scripts houden hun [Q] | Klein; raakt de scripts niet | De [Q] in R-005 blijft open |
 
-**Voorstel: B** [P], met de grondslag van beide doelen als [Q] tot de toetsing door de privacy officer. Bij B en C
+**Voorstel: B** [P]. **Besloten 2026-12-07: B.**, met de grondslag van beide doelen als [Q] tot de toetsing door de privacy officer. Bij B en C
 past `toegang inrichten` alleen bij de rol `beheerder` en bij de actor `beheer` (de beheerrol); `gegevens
 veiligstellen` alleen bij `beheer`. [Q] Ook voor de privacy officer: de namen van medewerkers zijn gegevens over
 medewerkers, niet over cliënten. Valt dat onder dezelfde grondslag, of onder een andere (B-020 art. 6 lid 1)?
@@ -200,7 +231,7 @@ het team verlaat, houdt dus zijn meldingen, en de teamleider ziet ze nog in de t
 | B | Toestaan; de teamleider ziet de meldingen als "niet aan een consulent van jouw teams" (I9 in `verdelen.md`) | Geen volgorde nodig | Werk kan blijven liggen; een team zonder teamleider ziet niemand |
 | C | Toestaan en het werk vanzelf terug naar het team (toewijzing leeg) | Niets blijft hangen | Een tweede manier van herverdelen, zonder teamleider en zonder reden (R-010) |
 
-**Voorstel: A** [P]. Hetzelfde voor een medewerker: alleen een lidmaatschap eindigt; de rij in `medewerker` blijft,
+**Voorstel: A** [P]. **Besloten 2026-12-07: A.**. Hetzelfde voor een medewerker: alleen een lidmaatschap eindigt; de rij in `medewerker` blijft,
 want zijn ID staat in de geschiedenis van toewijzingen en in de audit.
 
 ### BH9: hoe ziet de beheerder de teams?
@@ -210,12 +241,12 @@ want zijn ID staat in de geschiedenis van toewijzingen en in de audit.
 | A | `GET /beheer/teams`: alle teams van de gemeente, met per team de leden (ID, naam, rol); `GET /beheer/medewerkers` voor de keuzelijst | Eén scherm, één aanroep; een gemeente heeft weinig teams [A] | Elke aanroep een auditregel per team en per medewerker |
 | B | Per team een route `GET /beheer/teams/:team` | Kleinere antwoorden | Meer aanroepen; een 404 per onbekend team |
 
-**Voorstel: A** [P]. Het team-ID mag hier wel in de URL van de wijzigingen (`/beheer/teams/:team/...`): de
+**Voorstel: A** [P]. **Besloten 2026-12-07: A.**. Het team-ID mag hier wel in de URL van de wijzigingen (`/beheer/teams/:team/...`): de
 beheerder ziet alle teams van de gemeente, dus een 404 verraadt niets wat hij niet al mag zien.
 
 ### BH10: R-023, de nieuwe regel
 
-[P] De tekst hieronder komt na het akkoord in `regels.md`. Nu niet (opdracht van spoor 9).
+[F] Akkoord 2026-12-07. De tekst hieronder staat sinds stap 1 in `regels.md`.
 
 > **R-023 Beheer van teams en medewerkers (voorlopig)**
 > - Bron: eigen productregel [P], geen wettelijke regel (R-022). Doel: R-005 na BH7. ADR-0035.
@@ -226,7 +257,7 @@ beheerder ziet alle teams van de gemeente, dus een 404 verraadt niets wat hij ni
 >   het team dan geen teamleider meer heeft (BH8).
 > - Elke wijziging komt in de geschiedenis en in de audit; de stand van nu bepaalt de toegang (BH5, BH6).
 
-Akkoord op de tekst, of wijzigingen?
+**Besloten 2026-12-07:** de tekst zoals hierboven.
 
 ## Wat `scripts/lokaal.sh` en de testdrivers blijven doen
 
@@ -244,9 +275,10 @@ Akkoord op de tekst, of wijzigingen?
 
 ## Stappen voor de bouw in golf 3
 
-Na akkoord op dit plan en ADR-0035 (`besloten`). Eén pull request per stap, in deze volgorde; `pnpm controle`
+Na akkoord op dit plan en ADR-0035 (besloten 2026-12-07). Eén pull request per stap, in deze volgorde; `pnpm controle`
 groen bij elke stap, en `pnpm controle:omgeving` bij stap 1 tot en met 5. Nummers: ADR-0035, R-023, migraties
-`0025` en `0026` (de opdracht van spoor 9; `0024` gaat naar spoor 8).
+`0026` en `0027` (rij "Migraties" in `plan-vervolg-in-sporen.md`: `0024` ging naar spoor 8, `0025` naar het bericht bij
+het verslag).
 
 1. **Regels, doelen, rol en realms.**
    - `docs/context/wmo-melding/regels.md`: R-005 (BH7) en R-023 (BH10).
@@ -257,19 +289,19 @@ groen bij elke stap, en `pnpm controle:omgeving` bij stap 1 tot en met 5. Nummer
    - `infra/keycloak/realms/vlietdorp.json` en `heuvelstad.json`: de rol en `bram` en `lotte`.
    - `scripts/ci/controleer-realms.mjs` en een geval in `scripts/ci/test-controles.sh`.
    - `scripts/lokaal.sh` (de testbeheerders) en de regel over de testgebruikers in `CLAUDE.md`.
-2. **Migratie 0025: geschiedenis en trigger.**
-   - `apps/api/src/database/migraties/0025-geschiedenis-teams.ts`, `migraties/index.ts`, `schema.ts`: per tabel een
+2. **Migratie 0026: geschiedenis en trigger.**
+   - `apps/api/src/database/migraties/0026-geschiedenis-teams.ts`, `migraties/index.ts`, `schema.ts`: per tabel een
      geschiedenis (BH5 B), de trigger (BH6 B; een functie van de beheerrol met `SECURITY DEFINER`, zodat geen andere
      rol de geschiedenis zelf schrijft), en een rij `beginstand` per bestaande rij. Up slaagt ook op een
      database die net uit een back-up is teruggezet, en neemt geen eigen transactie (LES-0014).
-   - `apps/api/src/database/migratie-0025.integratie.test.ts`: elk pad schrijft geschiedenis en audit; de app-rol
+   - `apps/api/src/database/migratie-0026.integratie.test.ts`: elk pad schrijft geschiedenis en audit; de app-rol
      kan de geschiedenis niet wijzigen; een andere rol zonder actor faalt.
    - `apps/api/src/database/herstel.ts`, `scripts/ci/test-herstel-schema.sh`, `scripts/cluster/oefen-herstel.sh`:
      het terugzetten slaat de trigger over, en de audit groeit alleen (LES-0009, LES-0014); ook een back-up van vóór
-     0025.
+     0026.
    - `docs/dreigingsmodel/verdelen.md`: T5, I7 en W8 bijgewerkt.
-3. **Migratie 0026 en de rol `teambeheer_<gemeente>`.**
-   - `apps/api/src/database/migraties/0026-rol-teambeheer.ts`: de grants (lezen, en schrijven op `team`, `teamlid`,
+3. **Migratie 0027 en de rol `teambeheer_<gemeente>`.**
+   - `apps/api/src/database/migraties/0027-rol-teambeheer.ts`: de grants (lezen, en schrijven op `team`, `teamlid`,
      `medewerker`; toevoegen aan `audit`); weigert als de rol ontbreekt, zoals 0017.
    - `infra/compose/init/01-gemeenten.sh`, `infra/k8s/base/basis/postgres.yaml`, `infra/k8s/base/platform/api.yaml`,
      `scripts/cluster/op.sh`: de rol en het wachtwoord (`TEAMBEHEER_<NAAM>_PASSWORD`).

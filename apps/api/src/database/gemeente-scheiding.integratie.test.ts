@@ -73,6 +73,22 @@ describe('scheiding tussen gemeenten', () => {
   });
 });
 
+describe('de rol teambeheer_<gemeente> (ADR-0035, migratie 0027)', () => {
+  it('verbindt alleen met de eigen gemeente (BE-S2)', async () => {
+    const { rows } = await sql<{ rol: string; db: string; mag: boolean }>`
+      select r as rol, d as db, has_database_privilege(r, d, 'CONNECT') as mag
+      from unnest(array['teambeheer_vlietdorp', 'teambeheer_heuvelstad']) r,
+        unnest(array['gemeente_vlietdorp', 'gemeente_heuvelstad']) d
+      order by r, d`.execute(databases.voor(vlietdorp));
+    expect(rows).toEqual([
+      { rol: 'teambeheer_heuvelstad', db: 'gemeente_heuvelstad', mag: true },
+      { rol: 'teambeheer_heuvelstad', db: 'gemeente_vlietdorp', mag: false },
+      { rol: 'teambeheer_vlietdorp', db: 'gemeente_heuvelstad', mag: false },
+      { rol: 'teambeheer_vlietdorp', db: 'gemeente_vlietdorp', mag: true },
+    ]);
+  });
+});
+
 describe('teams (ADR-0020, afgedwongen door de database)', () => {
   it('een melding zonder team wordt geweigerd', async () => {
     const id = `M-test-${randomUUID()}`;
@@ -303,6 +319,14 @@ describe('audittrail is append-only (afgedwongen door de database)', () => {
     ['de naam van een medewerker wijzigen', sql`update medewerker set weergavenaam = 'gewijzigd'`],
     ['een medewerker verwijderen', sql`delete from medewerker`],
     ['alle medewerkers leegmaken', sql`truncate medewerker`],
+    // ADR-0035, migratie 0026: de geschiedenis schrijft alleen de trigger; de app-rol leest haar ook niet.
+    ['de geschiedenis van teams lezen', sql`select * from team_geschiedenis`],
+    ['de geschiedenis van lidmaatschappen lezen', sql`select * from teamlid_geschiedenis`],
+    ['de geschiedenis van medewerkers lezen', sql`select * from medewerker_geschiedenis`],
+    [
+      'de geschiedenis zelf schrijven',
+      sql`select teambeheer_schrijven('team', 'toevoegen', 'x', 'beheer', 'toegang inrichten', '{}'::jsonb)`,
+    ],
     [
       'een verdeelregel aanmaken (ADR-0027)',
       sql`insert into verdeelregel (id, versie, team, soort) values ('indringer', 1, 'standaard', 'caseload')`,

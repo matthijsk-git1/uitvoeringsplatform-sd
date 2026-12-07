@@ -222,9 +222,13 @@ herstel_vanaf() { # stand van de back-up, omschrijving
   geval "en blijft dat zo" "$(voorkeur_via_api "$merkteken-P" lees)" false
 
   geval "het merkteken is terug" "$(sql_proef "select count(*) from team where id = '$merkteken'")" 1
-  # Een back-up van vóór migratie 0026 had geen geschiedenis: het team krijgt een beginstand, zonder auditregel.
-  geval "het team van het merkteken heeft een beginstand in de geschiedenis" \
-    "$(sql_proef "select string_agg(soort, ',' order by id) from team_geschiedenis where team = '$merkteken'")" beginstand
+  # Een back-up van vóór migratie 0026 had geen geschiedenis: het team krijgt een beginstand, zonder auditregel. Vanaf
+  # 0026 schreef de trigger bij het aanmaken al een rij; die staat er zoals in de back-up.
+  local soort_verwacht=toevoegen
+  if [[ "$1" < 0026 ]]; then soort_verwacht=beginstand; fi
+  geval "het team van het merkteken heeft één rij in de geschiedenis ($soort_verwacht)" \
+    "$(sql_proef "select string_agg(soort, ',' order by id) from team_geschiedenis where team = '$merkteken'")" \
+    "$soort_verwacht"
   geval "het schema is gelijk aan ervoor" "$(proef_schema)" "$schema_voor"
   geval "de stand is de laatste migratie" "$(proef_stand)" "$laatste"
   geval "het herstel staat in de audit" "$(sql_proef "select count(*) from audit where id > $max_na

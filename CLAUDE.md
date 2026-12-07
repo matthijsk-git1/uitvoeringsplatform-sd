@@ -55,8 +55,9 @@ TypeScript strict; geen `any` zonder reden in een commentaar.
   Lock; vereist `OBJECTOPSLAG_BEHEER_PASSWORD` en `OBJECTOPSLAG_APP_<NAAM>_PASSWORD` in `.env`) en
   Mailpit (ADR-0031; vangt alle mail op en stuurt niets door: SMTP op `127.0.0.1:1025`, de mail in de
   browser op `http://127.0.0.1:8025`). Postgres maakt bij een leeg volume per gemeente ook de rol
-  `kennisgever_<gemeente>` (`KENNISGEVER_<NAAM>_PASSWORD` in `.env`); een volume van daarvoor eerst
-  weggooien met `pnpm infra:down`, anders weigert migratie 0017. Hetzelfde voor een volume met personen van vóór de
+  `kennisgever_<gemeente>` (`KENNISGEVER_<NAAM>_PASSWORD` in `.env`) en `teambeheer_<gemeente>` voor de beheerroutes
+  (`TEAMBEHEER_<NAAM>_PASSWORD`, ADR-0035); een volume van daarvoor eerst
+  weggooien met `pnpm infra:down`, anders weigert migratie 0017 of 0027. Hetzelfde voor een volume met personen van vóór de
   elfproef (een BSN dat haar niet haalt): anders weigert migratie 0022
 - `pnpm lokaal`: alles lokaal met één commando (`scripts/lokaal.sh`). Maakt zo nodig `.env`
   met willekeurige wachtwoorden (en vult een bestaande `.env` aan met wat ontbreekt), start de infra, migreert, laadt synthetische demomeldingen

@@ -40,6 +40,8 @@ APP_VLIETDORP_PASSWORD=$(wachtwoord)
 APP_HEUVELSTAD_PASSWORD=$(wachtwoord)
 KENNISGEVER_VLIETDORP_PASSWORD=$(wachtwoord)
 KENNISGEVER_HEUVELSTAD_PASSWORD=$(wachtwoord)
+TEAMBEHEER_VLIETDORP_PASSWORD=$(wachtwoord)
+TEAMBEHEER_HEUVELSTAD_PASSWORD=$(wachtwoord)
 KEYCLOAK_ADMIN_USER=admin
 KEYCLOAK_ADMIN_PASSWORD=$(wachtwoord)
 OBJECTOPSLAG_BEHEER_PASSWORD=$(wachtwoord)
@@ -133,6 +135,13 @@ for paar in "vlietdorp heuvelstad" "heuvelstad vlietdorp"; do
     ok "kennisgever_$1 wordt geweigerd bij gemeente_$2"
   else
     nok "kennisgever_$1 wordt geweigerd bij gemeente_$2 ($uitkomst)"
+  fi
+  # De beheerroutes (ADR-0035) hebben een eigen rol, ook alleen voor de eigen gemeente (BE-S2).
+  uitkomst=$(psql_als "teambeheer_$1" "TEAMBEHEER_$(echo "$1" | tr '[:lower:]' '[:upper:]')_PASSWORD" "gemeente_$2")
+  if echo "$uitkomst" | grep -q "does not have CONNECT privilege"; then
+    ok "teambeheer_$1 wordt geweigerd bij gemeente_$2"
+  else
+    nok "teambeheer_$1 wordt geweigerd bij gemeente_$2 ($uitkomst)"
   fi
 done
 

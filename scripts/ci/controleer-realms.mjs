@@ -62,6 +62,10 @@ for (const naam of bestanden) {
     if (inwoner && rollen.some((rol) => rol === 'consulent' || rol === 'teamleider')) {
       fouten.push(`${naam}: ${gebruiker.username} is inwoner en medewerker`);
     }
+    // ADR-0035 (BH2, BE-S3): wie beheert, is geen consulent, teamleider of inwoner; de API weigert zo'n token.
+    if (rollen.includes('beheerder') && rollen.some((rol) => ['consulent', 'teamleider', 'inwoner'].includes(rol))) {
+      fouten.push(`${naam}: ${gebruiker.username} is beheerder en heeft een andere rol`);
+    }
     const bsns = gebruiker.attributes?.bsn ?? [];
     if (bsns.length > 0 && !inwoner) fouten.push(`${naam}: ${gebruiker.username} heeft een BSN maar is geen inwoner`);
     if (inwoner && bsns.length !== 1) fouten.push(`${naam}: inwoner ${gebruiker.username} heeft niet precies één BSN`);
@@ -88,5 +92,5 @@ if (fouten.length > 0) {
   process.exit(1);
 }
 console.log(
-  `ok: ${bestanden.length} realm-exports zonder testclient of wachtwoordgrant, met brute-forcebescherming, elke inwoner een testinwoner uit de tabel met het eigen testnummer, het BSN alleen in de client portaal`,
+  `ok: ${bestanden.length} realm-exports zonder testclient of wachtwoordgrant, met brute-forcebescherming, elke inwoner een testinwoner uit de tabel met het eigen testnummer, het BSN alleen in de client portaal, geen beheerder met een andere rol`,
 );

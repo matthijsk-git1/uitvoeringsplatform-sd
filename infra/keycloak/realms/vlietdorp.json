@@ -24,6 +24,10 @@
         "description": "Medewerker met zicht op de werkvoorraad van een team (woordenlijst)"
       },
       {
+        "name": "beheerder",
+        "description": "Medewerker die teams, medewerkers en lidmaatschappen inricht; geen andere rol (ADR-0035)"
+      },
+      {
         "name": "inwoner",
         "description": "Inwoner in het portaal, ingelogd met de gesimuleerde DigiD (ADR-0025)"
       }
@@ -143,6 +147,16 @@
       "lastName": "Synthetisch",
       "email": "tara@vlietdorp.example",
       "realmRoles": ["teamleider"],
+      "requiredActions": []
+    },
+    {
+      "username": "bram",
+      "enabled": true,
+      "emailVerified": true,
+      "firstName": "Bram",
+      "lastName": "Synthetisch",
+      "email": "bram@vlietdorp.example",
+      "realmRoles": ["beheerder"],
       "requiredActions": []
     },
     {

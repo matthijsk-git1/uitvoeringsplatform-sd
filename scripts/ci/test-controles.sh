@@ -114,6 +114,12 @@ inwoner '["inwoner"]' '["111111111"]'
 geval "inwoner uit de tabel, met het eigen nummer" ok "" node scripts/ci/controleer-realms.mjs
 inwoner '["inwoner", "consulent"]' '["111111111"]'
 geval "inwoner en medewerker" fout "is inwoner en medewerker" node scripts/ci/controleer-realms.mjs
+realm '"users": [{"username": "proef", "realmRoles": ["beheerder"]}],' ""
+geval "beheerder zonder andere rol" ok "" node scripts/ci/controleer-realms.mjs
+realm '"users": [{"username": "proef", "realmRoles": ["beheerder", "teamleider"]}],' ""
+geval "beheerder en teamleider" fout "proef is beheerder en heeft een andere rol" node scripts/ci/controleer-realms.mjs
+inwoner '["inwoner", "beheerder"]' '["111111111"]'
+geval "beheerder en inwoner" fout "proef is beheerder en heeft een andere rol" node scripts/ci/controleer-realms.mjs
 inwoner '["consulent"]' '["111111111"]'
 geval "BSN bij een medewerker" fout "heeft een BSN maar is geen inwoner" node scripts/ci/controleer-realms.mjs
 inwoner '["inwoner"]' '[]'

@@ -210,6 +210,7 @@ for gemeente in $gemeenten; do
                           portaalmelding van Vlietdorp, aan niemand toegewezen (wijk onbekend, met een signaal);
                           GET /api/mijn-teams geeft het Standaardteam en Team Noord, elk met Daan en Fatima op naam
   (DEMO-VD-VRIJ-1 is aan niemand toegewezen en hoort bij geen consulent te staan)
+  vlietdorp    bram       beheerder (ADR-0035), geen werkvoorraad; het scherm Beheer komt in stap 5 van het beheerplan
 " ;;
     heuvelstad)
       [ -n "${ID_HANNA:-}" ] && [ -n "${ID_IRIS:-}" ] || fout "testgebruiker hanna of iris ontbreekt in heuvelstad"
@@ -226,6 +227,7 @@ for gemeente in $gemeenten; do
   heuvelstad   iris       krijgt ook elke nieuwe portaalmelding van Heuvelstad (regel op caseload, de enige consulent)
   heuvelstad   hanna      teamleider van het standaardteam: GET /api/teamwerkvoorraad geeft de 4 DEMO-HS-IRIS-*
                           en de portaalmeldingen van Heuvelstad; GET /api/mijn-teams het Standaardteam met Iris op naam
+  heuvelstad   lotte      beheerder (ADR-0035), geen werkvoorraad; het scherm Beheer komt in stap 5 van het beheerplan
 " ;;
     *) echo "geen demomeldingen voor $gemeente" ;;
   esac

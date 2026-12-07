@@ -191,8 +191,11 @@ describe('migratie 0026: geschiedenis van teams, lidmaatschappen en medewerkers'
   it('een andere rol zonder actor: een fout; en met actor mag ze de schrijffunctie niet aanroepen', async () => {
     await inTerugdraaiendeTransactie(async (trx) => {
       const rol = `proefrol_${run}`;
+      // nosemgrep: scripts.ci.semgrep.regels.kysely-sql-zonder-parameters -- een rolnaam die deze test zelf maakt, geen invoer
       await sql`create role ${sql.id(rol)} nologin`.execute(trx);
+      // nosemgrep: scripts.ci.semgrep.regels.kysely-sql-zonder-parameters -- een rolnaam die deze test zelf maakt, geen invoer
       await sql`grant select, insert on team to ${sql.id(rol)}`.execute(trx);
+      // nosemgrep: scripts.ci.semgrep.regels.kysely-sql-zonder-parameters -- een rolnaam die deze test zelf maakt, geen invoer
       await sql`set local role ${sql.id(rol)}`.execute(trx);
 
       const zonderActor = await probeer(trx, () =>

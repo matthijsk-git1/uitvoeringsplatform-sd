@@ -69,7 +69,7 @@ akkoord op 2026-12-07). Gelezen met de Gherkin-parser van het project.
 
 | Bestand (in deze map) | Handeling | Regels | Scenario's | Stand |
 | --- | --- | --- | --- | --- |
-| `wie-zag-mijn-gegevens.feature` | De inwoner ziet wie zijn gegevens zag, wanneer en waarvoor (P5) | R-005, R-024 | 6 | Concept, ter goedkeuring |
+| `wie-zag-mijn-gegevens.feature` | De inwoner ziet wie zijn gegevens zag, wanneer en waarvoor (P5) | R-005, R-024 | 6 | Goedgekeurd 2026-12-07; wacht op het verplaatsen naar `tests/specificaties/` |
 
 Ook op 2026-12-07: een concept van spoor 9 (`../plan-beheer-teams-en-medewerkers.md`, stap 6; BH1 tot en met BH10
 akkoord op 2026-12-07). Gelezen met de Gherkin-parser van het project. Bram en Lotte zijn de testbeheerders in de

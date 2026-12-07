@@ -55,8 +55,9 @@ TypeScript strict; geen `any` zonder reden in een commentaar.
   Lock; vereist `OBJECTOPSLAG_BEHEER_PASSWORD` en `OBJECTOPSLAG_APP_<NAAM>_PASSWORD` in `.env`) en
   Mailpit (ADR-0031; vangt alle mail op en stuurt niets door: SMTP op `127.0.0.1:1025`, de mail in de
   browser op `http://127.0.0.1:8025`). Postgres maakt bij een leeg volume per gemeente ook de rol
-  `kennisgever_<gemeente>` (`KENNISGEVER_<NAAM>_PASSWORD` in `.env`); een volume van daarvoor eerst
-  weggooien met `pnpm infra:down`, anders weigert migratie 0017. Hetzelfde voor een volume met personen van vóór de
+  `kennisgever_<gemeente>` (`KENNISGEVER_<NAAM>_PASSWORD` in `.env`) en `teambeheer_<gemeente>` voor de beheerroutes
+  (`TEAMBEHEER_<NAAM>_PASSWORD`, ADR-0035); een volume van daarvoor eerst
+  weggooien met `pnpm infra:down`, anders weigert migratie 0017 of 0027. Hetzelfde voor een volume met personen van vóór de
   elfproef (een BSN dat haar niet haalt): anders weigert migratie 0022
 - `pnpm lokaal`: alles lokaal met één commando (`scripts/lokaal.sh`). Maakt zo nodig `.env`
   met willekeurige wachtwoorden (en vult een bestaande `.env` aan met wat ontbreekt), start de infra, migreert, laadt synthetische demomeldingen
@@ -265,7 +266,7 @@ TypeScript strict; geen `any` zonder reden in een commentaar.
   `GET /portaal/berichten/:id` (de eigen berichten, zoals de ontvangstbevestiging en het bericht bij elke verstrekte versie van het verslag, met `nieuwereVersie`; R-014, R-021) en `GET` en
   `PUT /portaal/kennisgeving` (e-mailadres en aan of uit voor de kennisgeving, Awb 2:10, ADR-0031);
   `GET /portaal/raadplegingen` (wie zag mijn gegevens: per dag datum, rol, bekeken of vastgelegd, doel en aantal, zonder
-  naam, ID, team of tijd; afgeleid uit de audit met de index van migratie 0027; één auditregel per opvraging; R-024,
+  naam, ID, team of tijd; afgeleid uit de audit met de index van migratie 0028; één auditregel per opvraging; R-024,
   ADR-0036). Bij
   `POST /portaal/meldingen` optioneel `instemmingPortaal` (Awb 2:8); "mijn zaak" geeft
   `aanvragenMogelijk` (R-016). `GET /ik` ook voor een inwoner, zonder BSN (ADR-0026). Testinwoners `kees` en `marieke` (Vlietdorp) en

@@ -90,7 +90,15 @@ export function leesKennisgeverConfiguratie(omgeving: Omgeving): Configuratie {
   return leesVerbindingen(omgeving, 'kennisgever');
 }
 
-function leesVerbindingen(omgeving: Omgeving, rol: 'app' | 'kennisgever'): Configuratie {
+/**
+ * De rol teambeheer_<gemeente> (ADR-0035, migratie 0027): alleen voor de beheerroutes, die teams, lidmaatschappen en
+ * medewerkers wijzigen; de app-rol mag die alleen lezen. Leest TEAMBEHEER_<NAAM>_PASSWORD.
+ */
+export function leesTeambeheerConfiguratie(omgeving: Omgeving): Configuratie {
+  return leesVerbindingen(omgeving, 'teambeheer');
+}
+
+function leesVerbindingen(omgeving: Omgeving, rol: 'app' | 'kennisgever' | 'teambeheer'): Configuratie {
   const basis = basisSchema.safeParse(omgeving);
   if (!basis.success) throw fout(basis.error);
 

@@ -1,5 +1,10 @@
 import { describe, expect, it } from 'vitest';
-import { leesBeheerConfiguratie, leesConfiguratie, leesKennisgeverConfiguratie } from './configuratie.js';
+import {
+  leesBeheerConfiguratie,
+  leesConfiguratie,
+  leesKennisgeverConfiguratie,
+  leesTeambeheerConfiguratie,
+} from './configuratie.js';
 
 const geldig = {
   DB_HOST: '127.0.0.1',
@@ -79,6 +84,32 @@ describe('leesKennisgeverConfiguratie (ADR-0031)', () => {
   it('weigert zonder het eigen wachtwoord, ook als het wachtwoord van de app-rol er is', () => {
     expect(() => leesKennisgeverConfiguratie({ ...metKennisgever, KENNISGEVER_HEUVELSTAD_PASSWORD: '' })).toThrow(
       /KENNISGEVER_HEUVELSTAD_PASSWORD/,
+    );
+  });
+});
+
+describe('leesTeambeheerConfiguratie (ADR-0035, migratie 0027)', () => {
+  const metTeambeheer = {
+    ...geldig,
+    TEAMBEHEER_VLIETDORP_PASSWORD: 'tb-v',
+    TEAMBEHEER_HEUVELSTAD_PASSWORD: 'tb-h',
+  };
+
+  it('per gemeente de eigen rol van de beheerroutes, niet de app-rol', () => {
+    expect(leesTeambeheerConfiguratie(metTeambeheer).gemeenten).toEqual([
+      { gemeente: 'vlietdorp', database: 'gemeente_vlietdorp', gebruiker: 'teambeheer_vlietdorp', wachtwoord: 'tb-v' },
+      {
+        gemeente: 'heuvelstad',
+        database: 'gemeente_heuvelstad',
+        gebruiker: 'teambeheer_heuvelstad',
+        wachtwoord: 'tb-h',
+      },
+    ]);
+  });
+
+  it('weigert zonder het eigen wachtwoord, ook als het wachtwoord van de app-rol er is', () => {
+    expect(() => leesTeambeheerConfiguratie({ ...metTeambeheer, TEAMBEHEER_VLIETDORP_PASSWORD: '' })).toThrow(
+      /TEAMBEHEER_VLIETDORP_PASSWORD/,
     );
   });
 });

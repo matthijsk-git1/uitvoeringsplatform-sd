@@ -56,7 +56,8 @@ sql_proef() { sql_beheer "gemeente_$proef_gemeente" "$1"; }
 
 proef_willekeurig() { od -An -N8 -tx1 /dev/urandom | tr -d ' \n'; }
 
-# Een wegwerpgemeente herstelproef_<willekeurig>: database gemeente_<naam>, rollen app_<naam> en kennisgever_<naam>
+# Een wegwerpgemeente herstelproef_<willekeurig>: database gemeente_<naam>, rollen app_<naam>, kennisgever_<naam> en
+# teambeheer_<naam> (migratie 0027)
 # met een wegwerpwachtwoord. De migraties leiden de rollen af uit current_database(); een andere databasenaam kan
 # dus niet. Zet $proef_gemeente en de omgeving voor node (GEMEENTEN, APP_<NAAM>_PASSWORD en
 # KENNISGEVER_<NAAM>_PASSWORD).
@@ -68,16 +69,18 @@ proef_maak_gemeente() {
   pg psql -X -q -v ON_ERROR_STOP=1 -d postgres \
     -c "create role app_$proef_gemeente login password '$wachtwoord'" \
     -c "create role kennisgever_$proef_gemeente login password '$wachtwoord'" \
+    -c "create role teambeheer_$proef_gemeente login password '$wachtwoord'" \
     -c "create database gemeente_$proef_gemeente" \
     -c "revoke all on database gemeente_$proef_gemeente from public" \
-    -c "grant connect on database gemeente_$proef_gemeente to app_$proef_gemeente, kennisgever_$proef_gemeente" ||
+    -c "grant connect on database gemeente_$proef_gemeente to app_$proef_gemeente, kennisgever_$proef_gemeente, teambeheer_$proef_gemeente" ||
     proef_fout "wegwerpgemeente maken"
   export GEMEENTEN="$proef_gemeente" "APP_${groot}_PASSWORD=$wachtwoord" "KENNISGEVER_${groot}_PASSWORD=$wachtwoord"
 }
 proef_ruim_gemeente_op() {
   [ -n "${proef_gemeente:-}" ] || return 0
   pg psql -X -q -d postgres -c "drop database if exists gemeente_$proef_gemeente with (force)" \
-    -c "drop role if exists app_$proef_gemeente" -c "drop role if exists kennisgever_$proef_gemeente" >/dev/null 2>&1 || true
+    -c "drop role if exists app_$proef_gemeente" -c "drop role if exists kennisgever_$proef_gemeente" \
+    -c "drop role if exists teambeheer_$proef_gemeente" >/dev/null 2>&1 || true
   proef_gemeente=""
 }
 

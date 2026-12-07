@@ -44,6 +44,9 @@ spec:
                 name: platform
             - secretRef:
                 name: database-gemeenten
+            # De rol teambeheer_<gemeente>, alleen voor de beheerroutes (ADR-0035, migratie 0027).
+            - secretRef:
+                name: database-teambeheer
             # Per gemeente de sleutel app_<gemeente>; niet de sleutel beheer (ADR-0030).
             - secretRef:
                 name: objectopslag-gemeenten

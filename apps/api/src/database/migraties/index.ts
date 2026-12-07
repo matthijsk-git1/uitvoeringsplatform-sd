@@ -25,7 +25,8 @@ import * as m0023 from './0023-team-id-vorm.js';
 import * as m0024 from './0024-kennisgeving-soort-en-datums.js';
 import * as m0025 from './0025-bericht-bij-het-verslag.js';
 import * as m0026 from './0026-geschiedenis-teams.js';
-import * as m0027 from './0027-index-audit-object.js';
+import * as m0027 from './0027-rol-teambeheer.js';
+import * as m0028 from './0028-index-audit-object.js';
 
 // Statisch geïmporteerd, zodat de migraties ook na tsc werken (geen bestanden lezen van schijf).
 const alle: Record<string, Migration> = {
@@ -55,7 +56,8 @@ const alle: Record<string, Migration> = {
   '0024-kennisgeving-soort-en-datums': m0024,
   '0025-bericht-bij-het-verslag': m0025,
   '0026-geschiedenis-teams': m0026,
-  '0027-index-audit-object': m0027,
+  '0027-rol-teambeheer': m0027,
+  '0028-index-audit-object': m0028,
 };
 
 export const migraties: MigrationProvider = {

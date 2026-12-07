@@ -87,7 +87,7 @@ De zeven spelregels uit `plan-achterstand-in-sporen.md` gelden ook hier. Erbij:
 
 | Bestand of nummer | Afspraak |
 | --- | --- |
-| Migraties | Spoor 8 krijgt `0024` (optie b van de kennisgeving, besluit 15). `0025` is het bericht bij het verslag (voorstel van 2026-12-06, eerst op `main`); spoor 9 heeft `0026` (de geschiedenis van teams, ADR-0035); spoor 10 kwam daarna eerder op `main` dan de tweede migratie van spoor 9 en heeft `0027` (de index op de audit, ADR-0036); de tweede migratie van spoor 9 wordt daarom `0028`. Geen ander spoor maakt er een. De Migrator van Kysely weigert een migratie met een lagere naam dan de laatst uitgevoerde: wat het eerst op `main` komt, krijgt het eerstvolgende nummer |
+| Migraties | Spoor 8 krijgt `0024` (optie b van de kennisgeving, besluit 15). `0025` is het bericht bij het verslag (voorstel van 2026-12-06, eerst op `main`); spoor 9 krijgt daarom `0026` en `0027`, spoor 10 krijgt `0028`. Geen ander spoor maakt er een. De Migrator van Kysely weigert een migratie met een lagere naam dan de laatst uitgevoerde: wat het eerst op `main` komt, krijgt het eerstvolgende nummer |
 | ADR-nummers | `0035` beheer (spoor 9), `0036` wie zag mijn gegevens (spoor 10). De rest zijn aanvullingen |
 | Regelnummers | Geen nieuwe R-nummers verwacht; wijzigingen in bestaande regels. Toch nodig: R-023 voor spoor 9 |
 | Lesnummers | Het volgende vrije nummer op het moment van de PR (nu LES-0018), en melden |

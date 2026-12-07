@@ -1019,3 +1019,29 @@ async function auditOver(gemeente: string, melding: string, object: string): Pro
     tijdstip: r.tijdstip,
   }));
 }
+
+/**
+ * Het bericht bij een verstrekte versie van het verslag (R-014, R-021; ADR-0031 en ADR-0028, aanvullingen 2026-12-06),
+ * als synthetisch testgegeven voor de toegankelijkheidscheck van het portaal. De API maakt het bij verstrekken en
+ * verwerken; de testgegevens hierboven zetten de versie zelf klaar, dus ook het bericht. Zoals de API het schrijft: een
+ * verwijzing naar de versie, geen onderwerpen, toegankelijk op het tijdstip van verstrekken van die versie. Een eigen
+ * willekeurig ID (KG11). Als beheerrol, zonder auditregel, net als de andere testgegevens. Met SQL, zodat het schema
+ * van deze driver niet verandert. Geeft het ID van het bericht.
+ */
+export async function berichtBijVerslagAlsTestgegeven(
+  gemeente: string,
+  melding: string,
+  versie: number,
+): Promise<string> {
+  const db = alsBeheerder(gemeentecode(gemeente));
+  const id = `B-${randomUUID()}`;
+  await sql`
+    insert into bericht (id, persoon, melding, soort, inhoud, toegankelijk_op, verslag, versie)
+    select ${id}, v.verstrekt_aan, ${melding}, 'verslag',
+      jsonb_build_object('verslag', v.verslag, 'versie', v.versie,
+        'verstrektOp', to_char(v.verstrekt_op at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.MS"Z"')),
+      v.verstrekt_op, v.verslag, v.versie
+    from verslagversie v join verslag s on s.id = v.verslag
+    where s.melding = ${melding} and v.versie = ${versie}`.execute(db);
+  return id;
+}

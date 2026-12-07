@@ -1,9 +1,15 @@
-import { ontvangstbevestiging, voorkeurOpnieuwInstellen } from '../../../apps/portaal/src/voorbeelden/bericht.ts';
+import {
+  ontvangstbevestiging,
+  verslagVersie1,
+  verslagVersie1Vervangen,
+  verslagVersie2,
+  voorkeurOpnieuwInstellen,
+} from '../../../apps/portaal/src/voorbeelden/bericht.ts';
 import { inwoner } from '../../../apps/portaal/src/voorbeelden/ik.ts';
 import { nietGevonden, ok, type Scherm } from '../scherm.ts';
 
-// Eén bericht (R-021): de ontvangstbevestiging van een melding, of na een herstel het bericht om de keuze voor e-mail
-// opnieuw in te stellen (KG9).
+// Eén bericht (R-021): de ontvangstbevestiging van een melding, het bericht bij een verstrekte versie van het verslag
+// (R-014, R-017), of na een herstel het bericht om de keuze voor e-mail opnieuw in te stellen (KG9).
 const api = (id: string) => `GET /api/portaal/berichten/${id}`;
 
 export const scherm: Scherm = {
@@ -16,6 +22,27 @@ export const scherm: Scherm = {
       adres: `/berichten/${ontvangstbevestiging.id}`,
       bff: { [api(ontvangstbevestiging.id)]: ok(ontvangstbevestiging) },
       klaar: (pagina) => pagina.getByRole('heading', { level: 1, name: 'Uw melding is ontvangen' }),
+    },
+    {
+      naam: 'verslag',
+      beschrijving: 'Het verslag van het onderzoek staat klaar (versie 1)',
+      adres: `/berichten/${verslagVersie1.id}`,
+      bff: { [api(verslagVersie1.id)]: ok(verslagVersie1) },
+      klaar: (pagina) => pagina.getByRole('heading', { level: 1, name: 'Het verslag van het onderzoek staat klaar' }),
+    },
+    {
+      naam: 'verslag-nieuwere-versie',
+      beschrijving: 'Het bericht bij versie 1, terwijl er intussen een nieuwere versie is',
+      adres: `/berichten/${verslagVersie1Vervangen.id}`,
+      bff: { [api(verslagVersie1Vervangen.id)]: ok(verslagVersie1Vervangen) },
+      klaar: (pagina) => pagina.getByText('Er is intussen een nieuwere versie van het verslag', { exact: false }),
+    },
+    {
+      naam: 'verslag-nieuwe-versie',
+      beschrijving: 'Er is een nieuwe versie van het verslag, na een verzoek om correctie (versie 2)',
+      adres: `/berichten/${verslagVersie2.id}`,
+      bff: { [api(verslagVersie2.id)]: ok(verslagVersie2) },
+      klaar: (pagina) => pagina.getByRole('heading', { level: 1, name: 'Er is een nieuwe versie van het verslag' }),
     },
     {
       naam: 'voorkeur-opnieuw-instellen',

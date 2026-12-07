@@ -1,5 +1,5 @@
 import { type BerichtInDeLijst, berichtenSchema } from '../bff';
-import { ontvangstbevestiging, voorkeurOpnieuwInstellen } from './bericht';
+import { ontvangstbevestiging, verslagVersie1, verslagVersie2, voorkeurOpnieuwInstellen } from './bericht';
 
 // De berichten van de gemeente (`GET /api/portaal/berichten`, R-021).
 // Alleen synthetisch, met vaste datums. De componenttests (`../*.test.tsx`) en het schermenboek
@@ -8,11 +8,16 @@ import { ontvangstbevestiging, voorkeurOpnieuwInstellen } from './bericht';
 
 export const schema = berichtenSchema;
 
-const inDeLijst = ({ id, melding, soort, toegankelijkOp }: typeof ontvangstbevestiging): BerichtInDeLijst => ({
-  id,
-  melding,
-  soort,
-  toegankelijkOp,
+const inDeLijst = (b: {
+  id: string;
+  melding: string;
+  soort: 'ontvangstbevestiging' | 'verslag';
+  toegankelijkOp: string;
+}): BerichtInDeLijst => ({
+  id: b.id,
+  melding: b.melding,
+  soort: b.soort,
+  toegankelijkOp: b.toegankelijkOp,
 });
 
 export const berichten: BerichtInDeLijst[] = [inDeLijst(ontvangstbevestiging)];
@@ -25,6 +30,13 @@ export const berichtenNaHerstel: BerichtInDeLijst[] = [
     soort: 'voorkeur opnieuw instellen',
     toegankelijkOp: voorkeurOpnieuwInstellen.toegankelijkOp,
   },
+  inDeLijst(ontvangstbevestiging),
+];
+
+/** Met een bericht bij elke verstrekte versie van het verslag (R-014, R-017), de nieuwste eerst. */
+export const berichtenMetVerslag: BerichtInDeLijst[] = [
+  inDeLijst(verslagVersie2),
+  inDeLijst(verslagVersie1),
   inDeLijst(ontvangstbevestiging),
 ];
 

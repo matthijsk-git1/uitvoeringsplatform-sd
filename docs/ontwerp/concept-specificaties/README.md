@@ -77,7 +77,7 @@ realms, met alleen de rol `beheerder` (ADR-0035).
 
 | Bestand (in deze map) | Handeling | Regels | Scenario's | Stand |
 | --- | --- | --- | --- | --- |
-| `beheer.feature` | De beheerder richt teams en lidmaatschappen in en legt medewerkers vast (BH1 tot en met BH10) | R-005, R-022, R-023 | 11 | Concept, ter goedkeuring |
+| `beheer.feature` | De beheerder richt teams en lidmaatschappen in en legt medewerkers vast (BH1 tot en met BH10) | R-005, R-022, R-023 | 11 | Goedgekeurd door Matthijs 2026-12-07; wacht op het verplaatsen, dat doet Matthijs |
 
 ## Overnemen
 

@@ -5,6 +5,7 @@ import { maakTijdelijkeInwoner, verwijderTijdelijkeGebruikers } from '../drivers
 import { ONBEKEND_BSN } from '../drivers/bsn.ts';
 import { legVast, omgeving, uniekId } from '../drivers/context.ts';
 import {
+  berichtBijVerslagAlsTestgegeven,
   deelDocumentAlsTestgegeven,
   handelCorrectieAfAlsTestgegeven,
   sluitDatabases,
@@ -198,6 +199,18 @@ try {
   await pagina.goto(url(`/meldingen/${encodeURIComponent(melding)}/correcties/bestaat-niet`));
   await pagina.getByRole('alert').waitFor();
   await controleer(pagina, 'correctieverzoek niet gevonden');
+
+  // Het bericht bij elke verstrekte versie van het verslag (R-014, R-021): versie 1, intussen vervangen, en versie 2.
+  const bijVersie1 = await berichtBijVerslagAlsTestgegeven('Vlietdorp', melding, 1);
+  const bijVersie2 = await berichtBijVerslagAlsTestgegeven('Vlietdorp', melding, 2);
+  await pagina.goto(url(`/berichten/${encodeURIComponent(bijVersie1)}`));
+  await pagina
+    .getByText('Er is intussen een nieuwere versie van het verslag. U ziet altijd de laatste versie.')
+    .waitFor();
+  await controleer(pagina, 'een bericht bij het verslag, intussen vervangen');
+  await pagina.goto(url(`/berichten/${encodeURIComponent(bijVersie2)}`));
+  await pagina.getByRole('heading', { level: 1, name: 'Er is een nieuwe versie van het verslag' }).waitFor();
+  await controleer(pagina, 'een bericht bij het verslag, nieuwe versie');
 
   // Na een herstel uit een back-up: het bericht en de melding bij de keuze voor e-mail (KG9). De markering gaat
   // daarna weer weg, zodat Kees geen blijvende toestand houdt (LES-0011).

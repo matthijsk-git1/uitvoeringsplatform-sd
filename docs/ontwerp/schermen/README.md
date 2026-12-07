@@ -894,6 +894,16 @@ Laptop:
 
 ![Berichten, Eén bericht, met een e-mailadres voor de kennisgeving (laptop)](portaal/berichten--een-bericht--laptop.png)
 
+#### Met een bericht bij elke verstrekte versie van het verslag (R-014)
+
+Telefoon:
+
+![Berichten, Met een bericht bij elke verstrekte versie van het verslag (R-014) (telefoon)](portaal/berichten--met-verslag--telefoon.png)
+
+Laptop:
+
+![Berichten, Met een bericht bij elke verstrekte versie van het verslag (R-014) (laptop)](portaal/berichten--met-verslag--laptop.png)
+
 #### Nog geen berichten
 
 Telefoon:
@@ -975,6 +985,36 @@ Telefoon:
 Laptop:
 
 ![Bericht, De ontvangstbevestiging als bericht (laptop)](portaal/bericht--ontvangstbevestiging--laptop.png)
+
+#### Het verslag van het onderzoek staat klaar (versie 1)
+
+Telefoon:
+
+![Bericht, Het verslag van het onderzoek staat klaar (versie 1) (telefoon)](portaal/bericht--verslag--telefoon.png)
+
+Laptop:
+
+![Bericht, Het verslag van het onderzoek staat klaar (versie 1) (laptop)](portaal/bericht--verslag--laptop.png)
+
+#### Het bericht bij versie 1, terwijl er intussen een nieuwere versie is
+
+Telefoon:
+
+![Bericht, Het bericht bij versie 1, terwijl er intussen een nieuwere versie is (telefoon)](portaal/bericht--verslag-nieuwere-versie--telefoon.png)
+
+Laptop:
+
+![Bericht, Het bericht bij versie 1, terwijl er intussen een nieuwere versie is (laptop)](portaal/bericht--verslag-nieuwere-versie--laptop.png)
+
+#### Er is een nieuwe versie van het verslag, na een verzoek om correctie (versie 2)
+
+Telefoon:
+
+![Bericht, Er is een nieuwe versie van het verslag, na een verzoek om correctie (versie 2) (telefoon)](portaal/bericht--verslag-nieuwe-versie--telefoon.png)
+
+Laptop:
+
+![Bericht, Er is een nieuwe versie van het verslag, na een verzoek om correctie (versie 2) (laptop)](portaal/bericht--verslag-nieuwe-versie--laptop.png)
 
 #### Na een herstel uit een back-up: stel uw keuze voor e-mail opnieuw in
 

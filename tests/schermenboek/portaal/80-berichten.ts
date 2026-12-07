@@ -1,5 +1,10 @@
 import type { Page } from 'playwright';
-import { berichten, berichtenNaHerstel, geenBerichten } from '../../../apps/portaal/src/voorbeelden/berichten.ts';
+import {
+  berichten,
+  berichtenMetVerslag,
+  berichtenNaHerstel,
+  geenBerichten,
+} from '../../../apps/portaal/src/voorbeelden/berichten.ts';
 import { inwoner } from '../../../apps/portaal/src/voorbeelden/ik.ts';
 import { kennisgeving, kennisgevingNaHerstel } from '../../../apps/portaal/src/voorbeelden/kennisgeving.ts';
 import { type Antwoord, ok, type Scherm } from '../scherm.ts';
@@ -23,6 +28,13 @@ export const scherm: Scherm = {
       adres: '/berichten',
       bff: { [BERICHTEN]: ok(berichten), [VOORKEUR]: ok(kennisgeving) },
       klaar: (pagina) => pagina.getByLabel('Uw e-mailadres'),
+    },
+    {
+      naam: 'met-verslag',
+      beschrijving: 'Met een bericht bij elke verstrekte versie van het verslag (R-014)',
+      adres: '/berichten',
+      bff: { [BERICHTEN]: ok(berichtenMetVerslag), [VOORKEUR]: ok(kennisgeving) },
+      klaar: (pagina) => pagina.getByRole('link', { name: /^Verslag van het onderzoek van / }).first(),
     },
     {
       naam: 'geen-berichten',

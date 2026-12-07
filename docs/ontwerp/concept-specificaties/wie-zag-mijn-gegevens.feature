@@ -1,11 +1,11 @@
 # language: nl
-# CONCEPT van Claude Code, 2026-12-07 (spoor 10, stap 2, eerste PR; plan-wie-zag-mijn-gegevens.md). Ter goedkeuring
-#   door Matthijs; daarna verplaatst naar tests/specificaties/ (zie README.md in deze map). Cucumber leest deze map niet.
+# Goedgekeurd door Matthijs, 2026-12-07. Concept van Claude Code (spoor 10, plan-wie-zag-mijn-gegevens.md). Wacht op
+#   het verplaatsen naar tests/specificaties/ door Matthijs (zie README.md in deze map). Cucumber leest deze map niet.
 # Bron: B-019 (HvJ EU C-579/21) dictum 1 en 2 en B-020 (AVG) art. 15 lid 1 [F] voor datum en doel; de rol, de
 #   samenvatting per dag en wat niet getoond wordt: eigen productregel [P], WZ1 tot en met WZ12 (akkoord Matthijs,
 #   2026-12-07). Regel R-024 in docs/context/wmo-melding/regels.md; ADR-0036.
-# De code: de domeinlaag apps/api/src/wmo-melding/domain/raadpleging.ts (gebouwd); de route GET /portaal/raadplegingen
-#   en het scherm in het portaal volgen in de volgende stappen van het plan.
+# De code: de domeinlaag apps/api/src/wmo-melding/domain/raadpleging.ts, de route GET /portaal/raadplegingen (#397) en
+#   het scherm /raadplegingen in het portaal (#402). De DSL, de drivers en de stappen bouwt spoor 5.
 # Golden cases: nog geen. De concepten V-WZ1 tot en met V-WZ5 in docs/context/wmo-melding/wacht-op-plan/ horen bij
 #   deze scenario's; elk scenario noemt de zijne. De golden case schrijft Matthijs.
 # Voorstel voor de bouw: via de API en via het portaal in de browser. De datums zijn "vandaag": de API leest de echte

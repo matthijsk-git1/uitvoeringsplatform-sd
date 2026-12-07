@@ -211,7 +211,8 @@ verbinding per gemeente als `teambeheer_<gemeente>` (`TEAMBEHEER_DATABASES` in `
 ## Uitwerking bij de bouw (2026-12-07, stap 6: back-up en herstel)
 
 Binnen het besluit (BH7 B). [F] `scripts/cluster/back-up.sh` en `apps/api/src/database/herstel.ts` schrijven het doel
-`gegevens veiligstellen`. De naam van de back-up en de stand gaan naar de handeling [P]: `back-up naar <naam>, stand
+`gegevens veiligstellen`. De naam van de back-up en de stand gaan naar de handeling (besloten door Matthijs,
+2026-12-07): `back-up naar <naam>, stand
 <migratie>` en `herstel uit <naam>, stand <migratie>[, daarna gemigreerd tot <migratie>]`, met objecttype `database` en
 als object de database van de gemeente, zoals ervoor. Niet naar het object: dat blijft de database, zodat elke regel
 over dezelfde database hetzelfde object heeft. De regels per bericht en per getoonde persoon (KG9) houden hun handeling

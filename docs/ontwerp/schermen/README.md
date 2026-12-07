@@ -426,6 +426,44 @@ Is de Chromium van Playwright daar een andere versie dan het pakket vraagt, kies
 
 ![Contactmoment, Registreren als melding, maar het contactmoment is al een melding: geen knop meer](werkplek/contactmoment--al-een-melding.png)
 
+### Teams en medewerkers
+
+#### De teams met hun leden op naam en rol (Anker nog zonder leden), en de medewerkers met het ID
+
+![Teams en medewerkers, De teams met hun leden op naam en rol (Anker nog zonder leden), en de medewerkers met het ID](werkplek/beheer--lijsten.png)
+
+#### Nog geen teams: alleen team aanmaken
+
+![Teams en medewerkers, Nog geen teams: alleen team aanmaken](werkplek/beheer--geen-teams.png)
+
+#### Een team aangemaakt: de bevestiging bovenaan, de lijsten opnieuw opgehaald
+
+![Teams en medewerkers, Een team aangemaakt: de bevestiging bovenaan, de lijsten opnieuw opgehaald](werkplek/beheer--team-aangemaakt.png)
+
+#### Een team zonder naam: de API weigert (422), de reden in woorden bovenaan
+
+![Teams en medewerkers, Een team zonder naam: de API weigert (422), de reden in woorden bovenaan](werkplek/beheer--naam-ongeldig.png)
+
+#### Een consulent met open meldingen in het team: beëindigen geweigerd (422, BH8)
+
+![Teams en medewerkers, Een consulent met open meldingen in het team: beëindigen geweigerd (422, BH8)](werkplek/beheer--nog-werk.png)
+
+#### Een lidmaatschap beëindigd: de bevestiging bovenaan
+
+![Teams en medewerkers, Een lidmaatschap beëindigd: de bevestiging bovenaan](werkplek/beheer--lid-beeindigd.png)
+
+#### Een medewerker met een ID dat geen account-ID is: de API weigert (400), de vorm in woorden
+
+![Teams en medewerkers, Een medewerker met een ID dat geen account-ID is: de API weigert (400), de vorm in woorden](werkplek/beheer--id-geen-account.png)
+
+#### Het team is even bezet (503): niets veranderd, met wanneer opnieuw
+
+![Teams en medewerkers, Het team is even bezet (503): niets veranderd, met wanneer opnieuw](werkplek/beheer--even-bezet.png)
+
+#### De lijsten zijn niet op te halen: geen formulieren
+
+![Teams en medewerkers, De lijsten zijn niet op te halen: geen formulieren](werkplek/beheer--niet-opgehaald.png)
+
 ## Portaal
 
 ### Startscherm

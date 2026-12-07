@@ -3,7 +3,7 @@
 - Context: beheer (R-023, ADR-0035), werkplek en BFF
 - Categorie: ontbrekende-test
 - Herhaling van: nee
-- Status: voorstel
+- Status: goedgekeurd (Matthijs, 2026-12-07)
 
 ## Wat ging er mis
 

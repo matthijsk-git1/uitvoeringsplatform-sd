@@ -162,3 +162,28 @@ bijgewerkt: `0025` ging naar het bericht bij het verslag (#391), dus dit besluit
 - Omkeerbaarheid: gemiddeld. De rol, de routes en het scherm zijn nieuw en weg te halen. De geschiedenis groeit
   alleen; weggooien kan niet zonder verlies. De trigger weghalen kost een migratie, en dan schrijven de scripts weer
   zonder spoor.
+
+## Uitwerking bij de bouw (2026-12-07, stap 2: migratie 0026)
+
+Binnen het besluit; geen nieuwe keuze die het akkoord raakt, wel preciezer dan hierboven. [F] gebouwd in
+`apps/api/src/database/migraties/0026-geschiedenis-teams.ts`, getest in `migratie-0026.integratie.test.ts`.
+
+- **Twee functies in plaats van één.** In een functie met `SECURITY DEFINER` is `current_user` de eigenaar, niet de
+  rol die wijzigt; dan kan de trigger "de beheerrol" en "een andere rol" niet uit elkaar houden. Daarom draait de
+  trigger zelf (`teambeheer_vastleggen`) met de rechten van wie wijzigt en bepaalt hij actor, actortype en doel. Hij
+  roept `teambeheer_schrijven` aan: van de beheerrol, met `SECURITY DEFINER`, de enige die de geschiedenis en de
+  auditregel schrijft. Die werkt alleen binnen een trigger (`pg_trigger_depth`), toetst dat de stand klopt met wat ze
+  vastlegt, en geen rol heeft `EXECUTE` (ook `PUBLIC` niet). De rol `teambeheer_<gemeente>` krijgt dat in migratie
+  0027. [P]
+- **De beheerrol** is de eigenaar van de tabel: `current_user` gelijk aan de eigenaar, zonder actor in de transactie.
+- **De auditregel**: handeling `toevoegen`, `wijzigen` of `verwijderen`; objecttype `team`, `teamlid` of
+  `medewerker`; object het ID van het team of de medewerker (bij `teamlid` het team; wie en met welke rol staat in de
+  geschiedenis). Doel altijd `toegang inrichten`; een ander doel in de transactie is een fout. [P]
+- **Een sleutel verandert niet** (`team.id`, `medewerker.id`, de drie kolommen van `teamlid`): verwijderen en
+  toevoegen, zodat de geschiedenis per sleutel klopt. Een update zonder verschil legt niets vast. [P]
+- **Legen** (`TRUNCATE`) van de drie tabellen weigert een trigger: dat zou geen rij-trigger afvuren. Op de
+  geschiedenis weigert een trigger wijzigen, verwijderen en legen, ook voor de beheerrol. [P]
+- **De beginstand** krijgt geen auditregel: het is geen wijziging, en binnen een herstel zou een auditregel van de
+  migratie een ID kunnen nemen dat een bewaarde regel van na de back-up nodig heeft. [P]
+- **Het herstel slaat de trigger over** zonder eigen code: `pg_dump` zet triggers na de gegevens, dus het terugzetten
+  vuurt hem niet af. Getoetst in `test-herstel-schema.sh` (geval 6) en `oefen-herstel.sh`. [F]

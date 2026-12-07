@@ -31,11 +31,13 @@ export type Pagina =
   | { soort: 'verslag'; id: string }
   | { soort: 'correctie'; id: string; correctie: string }
   | { soort: 'berichten' }
+  | { soort: 'raadplegingen' }
   | { soort: 'bericht'; id: string };
 
 export function paginaUitPad(pad: string): Pagina {
   if (/^\/melden\/?$/.test(pad)) return { soort: 'melden' };
   if (/^\/berichten\/?$/.test(pad)) return { soort: 'berichten' };
+  if (/^\/raadplegingen\/?$/.test(pad)) return { soort: 'raadplegingen' };
   const bericht = /^\/berichten\/([^/]+)\/?$/.exec(pad)?.[1];
   if (bericht) return { soort: 'bericht', id: decodeURIComponent(bericht) };
   const correctie = /^\/meldingen\/([^/]+)\/correcties\/([^/]+)\/?$/.exec(pad);

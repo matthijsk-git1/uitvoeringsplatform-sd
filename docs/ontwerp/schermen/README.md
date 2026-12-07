@@ -1084,6 +1084,38 @@ Laptop:
 
 ![Bericht, Het bericht kon niet worden opgehaald (laptop)](portaal/bericht--fout--laptop.png)
 
+### Wie zag mijn gegevens
+
+#### Per dag: consulent, teamleider en automatisch, bij een melding en zonder
+
+Telefoon:
+
+![Wie zag mijn gegevens, Per dag: consulent, teamleider en automatisch, bij een melding en zonder (telefoon)](portaal/raadplegingen--gevuld--telefoon.png)
+
+Laptop:
+
+![Wie zag mijn gegevens, Per dag: consulent, teamleider en automatisch, bij een melding en zonder (laptop)](portaal/raadplegingen--gevuld--laptop.png)
+
+#### Nog niets in de lijst
+
+Telefoon:
+
+![Wie zag mijn gegevens, Nog niets in de lijst (telefoon)](portaal/raadplegingen--leeg--telefoon.png)
+
+Laptop:
+
+![Wie zag mijn gegevens, Nog niets in de lijst (laptop)](portaal/raadplegingen--leeg--laptop.png)
+
+#### De lijst kon niet worden opgehaald
+
+Telefoon:
+
+![Wie zag mijn gegevens, De lijst kon niet worden opgehaald (telefoon)](portaal/raadplegingen--fout--telefoon.png)
+
+Laptop:
+
+![Wie zag mijn gegevens, De lijst kon niet worden opgehaald (laptop)](portaal/raadplegingen--fout--laptop.png)
+
 ## Bouwstenen
 
 ### Overzicht

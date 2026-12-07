@@ -30,6 +30,9 @@ export function MijnZakenScherm() {
       <Paragraph>
         <Link href="/berichten">Berichten van de gemeente</Link>
       </Paragraph>
+      <Paragraph>
+        <Link href="/raadplegingen">Wie zag mijn gegevens</Link>
+      </Paragraph>
       {stand.soort === 'laden' && <Paragraph>Bezig met laden…</Paragraph>}
       {stand.soort === 'fout' && (
         <Mededeling soort="fout" rol="alert">

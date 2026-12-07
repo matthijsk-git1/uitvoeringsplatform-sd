@@ -1,0 +1,35 @@
+import { inwoner } from '../../../apps/portaal/src/voorbeelden/ik.ts';
+import { geenRaadplegingen, raadplegingen } from '../../../apps/portaal/src/voorbeelden/raadplegingen.ts';
+import { ok, type Scherm } from '../scherm.ts';
+
+// Wie zag mijn gegevens (P5, R-024, ADR-0036): per dag de rol, bekeken of vastgelegd, het aantal en het doel, zonder naam
+// of tijdstip; onderaan wat er niet staat.
+const LIJST = 'GET /api/portaal/raadplegingen';
+
+export const scherm: Scherm = {
+  titel: 'Wie zag mijn gegevens',
+  wie: inwoner,
+  toestanden: [
+    {
+      naam: 'gevuld',
+      beschrijving: 'Per dag: consulent, teamleider en automatisch, bij een melding en zonder',
+      adres: '/raadplegingen',
+      bff: { [LIJST]: ok(raadplegingen) },
+      klaar: (pagina) => pagina.getByRole('list', { name: 'Wie uw gegevens zag' }),
+    },
+    {
+      naam: 'leeg',
+      beschrijving: 'Nog niets in de lijst',
+      adres: '/raadplegingen',
+      bff: { [LIJST]: ok(geenRaadplegingen) },
+      klaar: (pagina) => pagina.getByText('Er staat nog niets in de lijst.'),
+    },
+    {
+      naam: 'fout',
+      beschrijving: 'De lijst kon niet worden opgehaald',
+      adres: '/raadplegingen',
+      bff: { [LIJST]: { status: 500 } },
+      klaar: (pagina) => pagina.getByRole('alert').getByText(/De lijst kon niet worden opgehaald/),
+    },
+  ],
+};

@@ -1,0 +1,28 @@
+import { randomUUID } from 'node:crypto';
+import { Module } from '@nestjs/common';
+import { leesTeambeheerConfiguratie } from '../gemeente/configuratie.js';
+import { GemeenteDatabases } from '../gemeente/gemeente-databases.js';
+import { BeheerOpslag } from './adapters/database/beheer-opslag.js';
+import { BeheerController } from './adapters/http/beheer.controller.js';
+import { TeamsBeheren } from './application/teams-beheren.js';
+
+/** De verbindingen als teambeheer_<gemeente> (migratie 0027); alleen voor de beheerroutes (ADR-0035). */
+export const TEAMBEHEER_DATABASES = Symbol('TEAMBEHEER_DATABASES');
+
+// Beheer van teams en medewerkers (R-023, ADR-0035). Een eigen verbinding per gemeente met een eigen rol: de app-rol
+// blijft teams alleen lezen (T1 en T5 in verdelen.md).
+@Module({
+  controllers: [BeheerController],
+  providers: [
+    {
+      provide: TEAMBEHEER_DATABASES,
+      useFactory: () => new GemeenteDatabases(leesTeambeheerConfiguratie(process.env)),
+    },
+    {
+      provide: TeamsBeheren,
+      inject: [TEAMBEHEER_DATABASES],
+      useFactory: (databases: GemeenteDatabases) => new TeamsBeheren(new BeheerOpslag(databases), () => randomUUID()),
+    },
+  ],
+})
+export class BeheerModule {}

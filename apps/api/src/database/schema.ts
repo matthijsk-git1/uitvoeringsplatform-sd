@@ -7,6 +7,9 @@ export interface Schema {
   team: TeamTabel;
   teamlid: TeamlidTabel;
   medewerker: MedewerkerTabel;
+  team_geschiedenis: TeamGeschiedenisTabel;
+  teamlid_geschiedenis: TeamlidGeschiedenisTabel;
+  medewerker_geschiedenis: MedewerkerGeschiedenisTabel;
   herkomst: HerkomstTabel;
   persoon: PersoonTabel;
   betrokkenheid: BetrokkenheidTabel;
@@ -176,6 +179,38 @@ export interface MedewerkerTabel {
   id: string;
   /** Een persoonsgegeven van de medewerker; alleen op het scherm, nooit in een log of auditregel. */
   weergavenaam: string;
+}
+
+/**
+ * Wat er in de geschiedenis van teams, lidmaatschappen en medewerkers staat (migratie 0026, ADR-0035). Alleen de
+ * trigger schrijft hier; geen rol heeft er rechten op. `beginstand` voor de rijen van vóór de migratie, zonder tijdstip
+ * of actor.
+ */
+interface GeschiedenisKolommen {
+  id: Generated<string>;
+  tijdstip: Date | null;
+  soort: 'beginstand' | 'toevoegen' | 'wijzigen' | 'verwijderen';
+  actor: string | null;
+  /** `medewerker` (de beheerder, via de beheerroutes) of `beheer` (de beheerrol). */
+  actortype: 'medewerker' | 'beheer' | null;
+}
+
+export interface TeamGeschiedenisTabel extends GeschiedenisKolommen {
+  team: string;
+  /** De naam erna; null bij verwijderen. */
+  naam: string | null;
+}
+
+export interface TeamlidGeschiedenisTabel extends GeschiedenisKolommen {
+  team: string;
+  medewerker: string;
+  rol: string;
+}
+
+export interface MedewerkerGeschiedenisTabel extends GeschiedenisKolommen {
+  medewerker: string;
+  /** De naam erna; null bij verwijderen. Een persoonsgegeven van de medewerker (BE-I2). */
+  weergavenaam: string | null;
 }
 
 /** Append-only; de app-rol heeft alleen SELECT en INSERT (ADR-0012). */

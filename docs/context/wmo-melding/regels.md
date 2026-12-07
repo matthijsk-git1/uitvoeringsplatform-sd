@@ -846,8 +846,9 @@ zaak volgen`). Wie nog geen persoon is, krijgt een lege lijst zonder auditregel.
 - Golden cases: nog geen. Een concept-specificatie volgt in stap 6 van het plan. Dat een beheerder geen andere rol
   heeft, regelt ADR-0035 (BH2), niet deze regel.
 - Code: het doel in `apps/api/src/wmo-melding/domain/doel.ts` en `rol-doel.ts`; de rol in
-  `apps/api/src/authenticatie/token-controle.ts`. De geschiedenis, de routes en het scherm volgen in stap 2 tot en met 5
-  van het plan.
+  `apps/api/src/authenticatie/token-controle.ts`; de regels in `apps/api/src/beheer/domain/beheer.ts` en de routes in
+  `apps/api/src/beheer/`; de geschiedenis en de trigger in migratie `0026-geschiedenis-teams.ts`, de rol
+  `teambeheer_<gemeente>` in `0027-rol-teambeheer.ts`. Het scherm volgt in stap 5 van het plan.
 
 ## R-024 Wie zag mijn gegevens (voorlopig)
 

@@ -244,6 +244,14 @@ TypeScript strict; geen `any` zonder reden in een commentaar.
   (teamleider van het team, met `van` (verplicht: bij wie de melding lag in de lijst, of null), `naar`, `reden`, `toelichting`; 404 of 422 met een auditregel, ook 422 als `naar` de huidige consulent is, R-010; 409 met de reden `toewijzing veranderd` en een auditregel als de melding niet meer bij `van` ligt, besluit 11)
   en `POST /teams/:team/overdragen` (`van`, `naar`, `reden`; zonder rol teamleider 403, 422 als `van` gelijk is aan `naar`, ADR-0027).
   `GET /mijn-teams` (teamleider): de eigen teams met hun consulenten op naam, een auditregel per team (ADR-0034).
+  Beheer (rol `beheerder`, R-023, ADR-0035; als `teambeheer_<gemeente>`, `TEAMBEHEER_<NAAM>_PASSWORD`): `GET /beheer/teams`
+  (alle teams met de leden op naam en rol, een auditregel per team) en `GET /beheer/medewerkers` (een auditregel per
+  medewerker), `POST /beheer/teams` (`naam`; het ID maakt het systeem), `PUT /beheer/teams/:team/naam`,
+  `POST /beheer/teams/:team/leden` en `.../leden/beeindigen` (`medewerker`, `rol`; 422 `nog werk in dit team` of
+  `laatste teamleider`, BH8), `POST /beheer/medewerkers` (`id` in de vorm van een UUID, `naam`) en
+  `PUT /beheer/medewerkers/:medewerker/naam`; zonder de rol 403 zonder auditregel, een vormfout 400, onbekend 404 en
+  een fout in de inhoud 422 met `reden`, beide met een auditregel `<handeling> geweigerd`; elke wijziging schrijft via
+  de trigger van migratie 0026 de geschiedenis en de auditregel met de beheerder als actor.
   `GET /taken` (consulent): de open taken van de meldingen die nu aan jou zijn toegewezen, de oudste eerst, met een
   auditregel `raadplegen` per getoonde melding (W7, ADR-0029, aanvulling 2026-12-05);
   `POST /meldingen/:id/taken/:taak/afhandelen` (de consulent van de melding handelt een taak `overdracht` af, met een

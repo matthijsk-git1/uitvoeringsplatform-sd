@@ -19,6 +19,7 @@ import {
   nieuweContext,
   sluitBrowser,
 } from '../drivers/browser/werk-via-de-browser.ts';
+import { controleerRaadplegingen } from './portaal/raadplegingen.ts';
 
 // Toegankelijkheid van het portaal (ADR-0026): axe op elk scherm en elke toestand, met de regels
 // voor WCAG 2.0, 2.1 en 2.2 op niveau A en AA, op het formaat van een telefoon (lo-fi: telefoon eerst)
@@ -274,6 +275,8 @@ try {
   await niemand.goto(url('/melden'));
   await niemand.getByText(/^Uw gegevens zijn niet gevonden in de Basisregistratie Personen/).waitFor();
   await controleer(niemand, 'melden, stap 1: de BRP kent u niet');
+  // Wie zag mijn gegevens (R-024), in een eigen bestand.
+  await controleerRaadplegingen(pagina, niemand, url, controleer);
   mislukt = false;
 } finally {
   schendingen = cspSchendingen();

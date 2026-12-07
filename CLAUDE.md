@@ -277,7 +277,7 @@ TypeScript strict; geen `any` zonder reden in een commentaar.
   naam, ID, team of tijd; afgeleid uit de audit met de index van migratie 0028; één auditregel per opvraging; R-024,
   ADR-0036). Bij
   `POST /portaal/meldingen` optioneel `instemmingPortaal` (Awb 2:8); "mijn zaak" geeft
-  `aanvragenMogelijk` (R-016). `GET /ik` ook voor een inwoner, zonder BSN (ADR-0026). Testinwoners `kees` en `marieke` (Vlietdorp) en
+  `aanvragenMogelijk` (R-016). `GET /ik` ook voor een inwoner, zonder BSN (ADR-0026), en voor de beheerder (ADR-0035). Testinwoners `kees` en `marieke` (Vlietdorp) en
   `anita` (Heuvelstad): personen uit de testset van RvIG, op één plek in `apps/api/src/personen/adapters/testinwoners.ts`
   (ADR-0025, aanvulling 2026-12-02), met het BSN dat geen gemeente kent; een verzonnen persoon in een test krijgt een
   gereserveerd testnummer uit `apps/api/src/testhulp/bsn.testhulp.ts`, nooit een zelfbedacht nummer dat de elfproef
@@ -328,8 +328,10 @@ TypeScript strict; geen `any` zonder reden in een commentaar.
   ze zijn (`/meldingen/:id`), het verslag met delen, versies en correcties (`/meldingen/:id/verslag`) en de documenten
   (`/meldingen/:id/documenten`), waar de API beslist wie ze ziet (404 is "niet gevonden"); de teamwerkvoorraad met
   toewijzen en herverdelen (`/team`, rol `teamleider`; met alleen die rol ook op `/`), werk overdragen
-  (`/team/overdragen`) en het contactmoment (`/contactmoment`, rol `consulent`). De kop toont per rol de links (Mijn
-  werkvoorraad, Mijn taken en Contactmoment vastleggen; Teamwerkvoorraad en Werk overdragen); de API beslist per route. Onder de
+  (`/team/overdragen`), het contactmoment (`/contactmoment`, rol `consulent`) en teams en medewerkers beheren (`/beheer`,
+  rol `beheerder`; met die rol ook op `/`; R-023, ADR-0035). De kop toont per rol de links (Mijn
+  werkvoorraad, Mijn taken en Contactmoment vastleggen; Teamwerkvoorraad en Werk overdragen; Teams en medewerkers); de
+  API beslist per route. Onder de
   kop de doelbalk: het doel dat de route in de audit schrijft, als vaste tekst per scherm (`Doelbalk.tsx`). Elk
   scherm in elke toestand: `docs/ontwerp/schermen/` (`pnpm schermenboek`)
 - `pnpm --filter @uitvoeringsplatform/portaal dev`: portaal van de inwoner (ADR-0026) in de

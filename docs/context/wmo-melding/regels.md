@@ -848,7 +848,7 @@ zaak volgen`). Wie nog geen persoon is, krijgt een lege lijst zonder auditregel.
 - Code: het doel in `apps/api/src/wmo-melding/domain/doel.ts` en `rol-doel.ts`; de rol in
   `apps/api/src/authenticatie/token-controle.ts`; de regels in `apps/api/src/beheer/domain/beheer.ts` en de routes in
   `apps/api/src/beheer/`; de geschiedenis en de trigger in migratie `0026-geschiedenis-teams.ts`, de rol
-  `teambeheer_<gemeente>` in `0027-rol-teambeheer.ts`. Het scherm volgt in stap 5 van het plan.
+  `teambeheer_<gemeente>` in `0027-rol-teambeheer.ts`; het scherm in `apps/werkplek/src/BeheerScherm.tsx` (`/beheer`).
 
 ## R-024 Wie zag mijn gegevens (voorlopig)
 

@@ -149,17 +149,17 @@ gebouwd in stap 1 (migratie 0025). De cases wachten op de beoordeling door Matth
 | V-KG6 | Een nieuwe versie na een correctie maakt een tweede bericht; het eerste noemt de nieuwere versie | R-017, R-014, R-021 | Beoordeling door Matthijs | Ja: `correctie-afhandelen.test.ts`, `berichten.test.ts`, `kennisgeving.test.ts`, `correctie.integratie.test.ts` en `BerichtenScherm.test.tsx` |
 | V-KG7 | Wie de kennisgeving uitzette, krijgt het bericht bij het verslag wel en de mail niet | R-021, R-014 | Beoordeling door Matthijs | Ja: `kennisgever.test.ts` (unit); de afmelding zelf ook tegen de database (V-34) |
 
-## Concept-cases van spoor 10 (wie zag mijn gegevens, P5)
+## Golden cases van spoor 10 (wie zag mijn gegevens, P5)
 
-Zelfde afspraken als hierboven; een eigen voorlopig nummer `V-WZ<n>`. Ze horen bij het voorstel
-`docs/ontwerp/plan-wie-zag-mijn-gegevens.md` en gaan uit van de voorstellen daar (WZ1 tot en met WZ12; akkoord
-Matthijs 2026-12-07). Sinds 2026-12-07 is de domeinlaag gebouwd (`domain/raadpleging.ts`, R-024); de route en het
-scherm volgen.
+De concepten V-WZ1 tot en met V-WZ5 zijn op 2026-12-07 golden cases geworden: GC-070 tot en met GC-074, opgesteld door
+Matthijs uit de voorstellen in `docs/ontwerp/plan-wie-zag-mijn-gegevens.md` (WZ1 tot en met WZ12). Ze staan hier tot
+Matthijs ze verplaatst naar de map met golden cases (alleen-lezen voor de agent). De tests met het GC-nummer vooraan
+staan al in `raadplegingen-bekijken.test.ts`; na het verplaatsen bewaakt `voorbeeldcasussen-dekking.test.ts` ze.
 
-| Concept | Onderwerp | Regel | Wacht op | Getoetst nu |
+| Golden case | Was | Onderwerp | Regel | Getoetst |
 | --- | --- | --- | --- | --- |
-| V-WZ1 | De cliënt ziet per dag wie zijn gegevens zag, in welke rol en waarvoor | R-024 (voorstel), R-005 | Beoordeling door Matthijs | Deels: de samenvatting met vaste datums (`raadpleging.test.ts`); de route nog niet |
-| V-WZ2 | Bij een melding namens ziet de cliënt de raadplegingen van de zaak, de melder niet | R-024 (voorstel), R-007 | Beoordeling door Matthijs | Deels: de regel bij een melding namens (`raadpleging.test.ts`); de route nog niet |
-| V-WZ3 | Een geweigerde poging staat niet in de lijst | R-024 (voorstel), R-005 | Beoordeling door Matthijs; de vraag aan de privacy officer (R-024) | Deels: weigeringen worden niet getoond (`raadpleging.test.ts`); de route nog niet |
-| V-WZ4 | Het verslag en een document staan in de lijst, ook van vóór het scherm | R-024 (voorstel), R-014, R-018 | Beoordeling door Matthijs | Nee: de joins komen met de route |
-| V-WZ5 | Een back-up van de hele database staat niet als regel in de lijst | R-024 (voorstel), R-005 | Beoordeling door Matthijs | Deels: de back-up wordt niet getoond (`raadpleging.test.ts`); de vaste zin komt met het scherm |
+| GC-070 | V-WZ1 | De cliënt ziet per dag wie zijn gegevens zag, in welke rol en waarvoor | R-024, R-005 | `raadplegingen-bekijken.test.ts`; de route in `raadplegingen.integratie.test.ts` |
+| GC-071 | V-WZ2 | Bij een melding namens ziet de cliënt de raadplegingen van de zaak, de melder niet | R-024, R-007 | idem |
+| GC-072 | V-WZ3 | Een geweigerde poging staat niet in de lijst | R-024, R-005 | idem |
+| GC-073 | V-WZ4 | Het verslag en een document staan in de lijst, ook van vóór het scherm | R-024, R-014, R-018 | idem |
+| GC-074 | V-WZ5 | Een back-up van de hele database staat niet als regel in de lijst | R-024, R-005 | `raadplegingen-bekijken.test.ts`; de vaste zin in `RaadplegingenScherm.test.tsx` |

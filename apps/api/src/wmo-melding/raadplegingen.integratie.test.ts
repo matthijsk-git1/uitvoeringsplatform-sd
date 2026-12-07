@@ -188,7 +188,7 @@ describe('de afleiding per objecttype (ADR-0036)', () => {
     expect(sporen.some((s) => s.objecttype === 'bericht')).toBe(true);
   });
 
-  it('wat Kees ziet bij zijn melding van deze run, per dag samengevat (V-WZ1, V-WZ3, V-WZ4)', async () => {
+  it('wat Kees ziet bij zijn melding van deze run, per dag samengevat (GC-070, GC-072, GC-073)', async () => {
     const sporen = (await sporenVan(vlietdorp, persoon.kees)).filter((s) => s.melding?.id === melding.kees);
     const regels = samenvatten(sporen, { persoon: persoon.kees, inlog: sub('kees') });
     // Wat de medewerkers deden, zonder weigeringen: bekeken (de zaak twee keer, het verslag) en vastgelegd (document,
@@ -220,7 +220,7 @@ describe('de afleiding per objecttype (ADR-0036)', () => {
     expect(JSON.stringify(regels)).not.toContain('Synthetisch');
   });
 
-  it('bij de melding namens ziet Kees het melden door de melder; Marieke ziet de zaak niet (V-WZ2)', async () => {
+  it('bij de melding namens ziet Kees het melden door de melder; Marieke ziet de zaak niet (GC-071)', async () => {
     const vanKees = (await sporenVan(vlietdorp, persoon.kees)).filter((s) => s.melding?.id === melding.namens);
     expect(samenvatten(vanKees, { persoon: persoon.kees, inlog: sub('kees') })).toEqual(
       expect.arrayContaining([

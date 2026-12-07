@@ -6,8 +6,8 @@
 #   2026-12-07). Regel R-024 in docs/context/wmo-melding/regels.md; ADR-0036.
 # De code: de domeinlaag apps/api/src/wmo-melding/domain/raadpleging.ts, de route GET /portaal/raadplegingen (#397) en
 #   het scherm /raadplegingen in het portaal (#402). De DSL, de drivers en de stappen bouwt spoor 5.
-# Golden cases: nog geen. De concepten V-WZ1 tot en met V-WZ5 in docs/context/wmo-melding/wacht-op-plan/ horen bij
-#   deze scenario's; elk scenario noemt de zijne. De golden case schrijft Matthijs.
+# Golden cases: GC-070 tot en met GC-074 (opgesteld door Matthijs, 2026-12-07); elk scenario noemt de zijne. Tot
+#   Matthijs ze verplaatst, staan ze in docs/context/wmo-melding/wacht-op-plan/.
 # Voorstel voor de bouw: via de API en via het portaal in de browser. De datums zijn "vandaag": de API leest de echte
 #   klok (ADR-0015); de vaste datums uit de concept-cases blijven in de unittests.
 # De testgebruikers zijn gedeeld (LES-0011): elk scenario toetst alleen de regels bij zijn eigen melding en van
@@ -28,7 +28,7 @@ Functionaliteit: Wie zag mijn gegevens
     En consulent "Fatima" werkt voor gemeente "Vlietdorp"
     En consulent "Daan" werkt voor gemeente "Vlietdorp"
 
-  # R-024; WZ1 B, WZ2 C, WZ3 B, WZ6 A, WZ9. V-WZ1. Voorstel: API en browser (portaal).
+  # R-024; WZ1 B, WZ2 C, WZ3 B, WZ6 A, WZ9. GC-070. Voorstel: API en browser (portaal).
   Scenario: De inwoner ziet per dag wie zijn gegevens zag, in welke rol en waarvoor
     Gegeven "Kees" heeft zich gemeld en ingestemd met berichten via het portaal
     En de melding van "Kees" is toegewezen aan "Fatima"
@@ -39,14 +39,14 @@ Functionaliteit: Wie zag mijn gegevens
     En staat bij geen regel een naam of een tijdstip
     En staat in de audittrail van gemeente "Vlietdorp" dat "Kees" de raadplegingen van zijn gegevens heeft geraadpleegd, met doel "eigen zaak volgen"
 
-  # R-024; WZ5 A. V-WZ1, verwachting 3. Voorstel: API en browser.
+  # R-024; WZ5 A. GC-070, verwachting 3. Voorstel: API en browser.
   Scenario: Wat de inwoner zelf in het portaal deed, staat er niet bij
     Gegeven "Kees" heeft zich gemeld en ingestemd met berichten via het portaal
     En "Kees" heeft zijn zaken bekeken
     Als "Kees" bekijkt wie zijn gegevens zag
     Dan ziet hij geen regel bij zijn melding van vandaag voor "een melding namens u doen" of "uw eigen zaak volgen"
 
-  # R-024; WZ4 A. V-WZ3. Voorstel: API en browser.
+  # R-024; WZ4 A. GC-072. Voorstel: API en browser.
   Scenario: Een geweigerde poging staat er niet bij
     Gegeven "Kees" heeft zich gemeld en ingestemd met berichten via het portaal
     En de melding van "Kees" is toegewezen aan "Fatima"
@@ -55,7 +55,7 @@ Functionaliteit: Wie zag mijn gegevens
     Dan ziet hij bij zijn melding van vandaag geen regel van "Daan"
     En staat de geweigerde poging van "Daan" in de audittrail van gemeente "Vlietdorp"
 
-  # R-024; WZ10 A; B-001 art. 5.3.3. V-WZ2. Voorstel: API en browser.
+  # R-024; WZ10 A; B-001 art. 5.3.3. GC-071. Voorstel: API en browser.
   Scenario: Bij een melding namens ziet de cliënt de raadplegingen, de melder niet
     Gegeven "Marieke" heeft zich gemeld namens "Kees" zonder in te stemmen met berichten via het portaal
     En de melding van "Marieke" is toegewezen aan "Fatima"
@@ -65,7 +65,7 @@ Functionaliteit: Wie zag mijn gegevens
     En ziet hij bij die melding dat de persoon die namens hem meldde vandaag iets vastlegde voor "een melding namens u doen"
     Maar ziet "Marieke" geen regel bij de melding die zij namens "Kees" deed
 
-  # R-024; WZ3 B, WZ8 A. V-WZ4. Voorstel: API en browser.
+  # R-024; WZ3 B, WZ8 A. GC-073. Voorstel: API en browser.
   Scenario: Een document en het verstrekte verslag staan er ook bij
     Gegeven "Kees" heeft zich gemeld en ingestemd met berichten via het portaal
     En de melding van "Kees" is toegewezen aan "Fatima"
@@ -85,10 +85,10 @@ Functionaliteit: Wie zag mijn gegevens
     Dan ziet zij geen regel bij de melding van "Kees"
 
   # Niet opgenomen:
-  # - De back-up van de hele database (WZ7 B, V-WZ5): een back-up draait alleen in het cluster als beheerrol
+  # - De back-up van de hele database (WZ7 B, GC-074): een back-up draait alleen in het cluster als beheerrol
   #   (cluster:back-up); geen stap in de specificaties kan hem starten. De vaste zin op het scherm toetst de
   #   componenttest; dat er geen regel komt, de unittest van raadpleging.ts en de integratietest.
-  # - De teamleider die de teamwerkvoorraad bekijkt (V-WZ1, 16 november): zelfde gedrag als de consulent met een
+  # - De teamleider die de teamwerkvoorraad bekijkt (GC-070, 16 november): zelfde gedrag als de consulent met een
   #   andere rol; in de unittest. Een scenario kan erbij als Matthijs dat wil.
   # - De taak, het bericht en de kennisgeving als bron van een regel: de joins per objecttype toetst de integratietest
   #   van de adapter (stap 2 van het plan).

@@ -47,6 +47,7 @@ Staan nooit in git. Het script maakt ze per cluster aan, met wegwerpwaarden:
 | `postgres-beheer`                                             | Secret       | `POSTGRES_ADMIN_USER`, `POSTGRES_ADMIN_PASSWORD` | postgres, migratie                    |
 | `database-gemeenten`                                          | Secret       | `APP_<GEMEENTE>_PASSWORD`                        | postgres (init), migratie, API        |
 | `database-kennisgever`                                        | Secret       | `KENNISGEVER_<GEMEENTE>_PASSWORD`                | postgres (init), kennisgever          |
+| `database-teambeheer` | Secret | `TEAMBEHEER_<GEMEENTE>_PASSWORD` | postgres (init), API (alleen de beheerroutes, ADR-0035) |
 | `keycloak-beheer`                                             | Secret       | `KEYCLOAK_ADMIN_USER`, `KEYCLOAK_ADMIN_PASSWORD` | Keycloak                              |
 | `werkplek-client`                                             | Secret       | `WERKPLEK_CLIENT_SECRET_<GEMEENTE>`              | BFF                                   |
 | `portaal-client`                                              | Secret       | `PORTAAL_CLIENT_SECRET_<GEMEENTE>`               | BFF van het portaal                   |

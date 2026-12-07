@@ -15,6 +15,8 @@ const bff = gebruikNepBff();
 const NOORD = beheerTeams.teams[1];
 const FATIMA = '1a2b3c4d-0000-4000-8000-000000000002';
 const DAAN = '1a2b3c4d-0000-4000-8000-000000000003';
+const TARA = '1a2b3c4d-0000-4000-8000-000000000001';
+const ZONDER_NAAM = '1a2b3c4d-0000-4000-8000-000000000004';
 
 const ongeldig =
   (reden: string): Route =>
@@ -82,7 +84,7 @@ describe('wie het ziet', () => {
 });
 
 describe('de teams', () => {
-  it('per team de leden op naam en rol; een lid zonder naam zegt dat; een team zonder leden ook', async () => {
+  it('per team de leden op naam, ID en rol; een lid zonder naam zegt dat; een team zonder leden ook', async () => {
     render(<App />);
 
     const noord = await screen.findByRole('region', { name: 'Team Noord' });
@@ -91,13 +93,13 @@ describe('de teams', () => {
       rijen.slice(1).map((r) =>
         within(r)
           .getAllByRole('cell')
-          .slice(0, 2)
+          .slice(0, 3)
           .map((c) => c.textContent),
       ),
     ).toEqual([
-      ['Fatima Synthetisch', 'consulent'],
-      ['Tara Synthetisch', 'teamleider'],
-      ['(geen naam)', 'consulent'],
+      ['Fatima Synthetisch', FATIMA, 'consulent'],
+      ['Tara Synthetisch', TARA, 'teamleider'],
+      ['(geen naam)', ZONDER_NAAM, 'consulent'],
     ]);
     const anker = screen.getByRole('region', { name: 'Anker' });
     expect(within(anker).getByText('Dit team heeft nog geen leden.')).toBeTruthy();
@@ -166,10 +168,47 @@ describe('de teams', () => {
     expect(lichaamVan('POST', '/api/beheer/teams/noord/leden')).toEqual({ medewerker: DAAN, rol: 'consulent' });
   });
 
+  it('twee leden met dezelfde naam: elk met het ID in de rij en in de naam van de knop', async () => {
+    const tweede = '1a2b3c4d-0000-4000-8000-0000000000f2';
+    bff.routes['GET /api/beheer/teams'] = ok({
+      teams: [
+        {
+          ...NOORD,
+          leden: [
+            { medewerker: FATIMA, naam: 'Fatima Synthetisch', rol: 'consulent' },
+            { medewerker: tweede, naam: 'Fatima Synthetisch', rol: 'consulent' },
+          ],
+        },
+      ],
+    });
+    bff.routes['POST /api/beheer/teams/noord/leden/beeindigen'] = ok(NOORD);
+    render(<App />);
+    const leden = await screen.findByRole('table', { name: 'Leden van Team Noord' });
+    expect(within(leden).getByText(FATIMA)).toBeTruthy();
+    expect(within(leden).getByText(tweede)).toBeTruthy();
+
+    fireEvent.click(
+      within(leden).getByRole('button', {
+        name: `Lidmaatschap beëindigen van Fatima Synthetisch (${tweede}) als consulent in Team Noord`,
+      }),
+    );
+
+    await waitFor(() =>
+      expect(lichaamVan('POST', '/api/beheer/teams/noord/leden/beeindigen')).toEqual({
+        medewerker: tweede,
+        rol: 'consulent',
+      }),
+    );
+  });
+
   it('een lidmaatschap beëindigen', async () => {
     bff.routes['POST /api/beheer/teams/noord/leden/beeindigen'] = ok(NOORD);
     render(<App />);
-    fireEvent.click(await screen.findByRole('button', { name: 'Fatima Synthetisch als consulent uit Team Noord' }));
+    fireEvent.click(
+      await screen.findByRole('button', {
+        name: `Lidmaatschap beëindigen van Fatima Synthetisch (${FATIMA}) als consulent in Team Noord`,
+      }),
+    );
 
     expect(await screen.findByText('Fatima Synthetisch is geen consulent meer in Team Noord.')).toBeTruthy();
     expect(lichaamVan('POST', '/api/beheer/teams/noord/leden/beeindigen')).toEqual({
@@ -184,7 +223,11 @@ describe('de teams', () => {
   ])('beëindigen geweigerd (%s): de reden in woorden', async (reden, tekst) => {
     bff.routes['POST /api/beheer/teams/noord/leden/beeindigen'] = ongeldig(reden);
     render(<App />);
-    fireEvent.click(await screen.findByRole('button', { name: 'Fatima Synthetisch als consulent uit Team Noord' }));
+    fireEvent.click(
+      await screen.findByRole('button', {
+        name: `Lidmaatschap beëindigen van Fatima Synthetisch (${FATIMA}) als consulent in Team Noord`,
+      }),
+    );
 
     expect((await screen.findByRole('alert')).textContent).toMatch(tekst);
   });

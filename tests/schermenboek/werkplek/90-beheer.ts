@@ -23,7 +23,11 @@ const ongeldig = (reden: string): Antwoord => ({
 });
 
 const beeindigFatima = (pagina: Page) =>
-  pagina.getByRole('button', { name: 'Fatima Synthetisch als consulent uit Team Noord' }).click();
+  pagina
+    .getByRole('button', {
+      name: `Lidmaatschap beëindigen van Fatima Synthetisch (${FATIMA}) als consulent in Team Noord`,
+    })
+    .click();
 
 export const scherm: Scherm = {
   titel: 'Teams en medewerkers',

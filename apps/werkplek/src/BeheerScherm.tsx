@@ -233,17 +233,23 @@ function Teamkaart({
         <Tabel
           bijschrift={`Leden van ${team.naam}`}
           bijschriftVerborgen
-          kolommen={[{ kop: 'Naam' }, { kop: 'Rol' }, { kop: 'Wijzigen', verborgen: true }]}
+          kolommen={[
+            { kop: 'Naam' },
+            { kop: 'ID van het account' },
+            { kop: 'Rol' },
+            { kop: 'Wijzigen', verborgen: true },
+          ]}
           rijen={team.leden.map((lid) => ({
             sleutel: `${lid.medewerker}-${lid.rol}`,
             cellen: [
               naamVan(lid.naam),
+              <code key="id">{lid.medewerker}</code>,
               ROLWOORD[lid.rol],
               <Button
                 key="beeindigen"
                 purpose="secondary"
                 disabled={bezig}
-                aria-label={`${naamVan(lid.naam)} als ${ROLWOORD[lid.rol]} uit ${team.naam}`}
+                aria-label={`Lidmaatschap beëindigen van ${naamVan(lid.naam)} (${lid.medewerker}) als ${ROLWOORD[lid.rol]} in ${team.naam}`}
                 onClick={() =>
                   void voerUit(
                     () => beeindigLid(team.id, lid.medewerker, lid.rol),

@@ -1,0 +1,162 @@
+import { DOELEN, type Doel } from './doel.js';
+import { DOELEN_PER_ROL } from './rol-doel.js';
+
+// R-024 Wie zag mijn gegevens (docs/context/wmo-melding/regels.md). Datum en doel van elke raadpleging:
+// B-019 dictum 1 en 2, B-020 art. 15 lid 1. De rol zonder naam, de samenvatting per dag en wat niet getoond
+// wordt: eigen productregel [P], besluiten WZ1 tot en met WZ12 (Matthijs, 2026-12-07) in
+// docs/ontwerp/plan-wie-zag-mijn-gegevens.md. ADR-0036: alles wordt afgeleid uit de audit, zonder kolom.
+
+/** Eén auditregel die over de inwoner gaat, zoals de adapter hem vindt (alleen interne ID's). */
+export interface Auditspoor {
+  /** ISO-tijdstip met tijdzone. */
+  readonly tijdstip: string;
+  readonly actor: string;
+  /** medewerker | persoon | systeem | inlog | beheer (ADR-0025). */
+  readonly actortype: string;
+  readonly handeling: string;
+  /** Een doel uit de gesloten lijst, of een ouder doel of dat van een beheerscript (R-005). */
+  readonly doel: string;
+  readonly objecttype: string;
+  /** De melding waar de regel bij hoort, als die er is. */
+  readonly melding: { readonly id: string; readonly meldingsdatum: string } | null;
+  /** De rol van de inwoner in die melding; null zonder melding. */
+  readonly rolInZaak: 'cliënt' | 'melder namens' | null;
+}
+
+/** Wie de inwoner zelf is: zijn persoon (als de gemeente hem kent) en de inlog van nu. */
+export interface Zelf {
+  readonly persoon: string | null;
+  readonly inlog: string;
+}
+
+export type RolInLijst = 'consulent' | 'teamleider' | 'automatisch' | 'beheer' | 'melder namens' | 'overig';
+export type Wat = 'bekeken' | 'vastgelegd';
+
+/** Eén regel op het scherm: per dag, rol, wat, doel en melding samengevat (WZ2 C). Geen ID, naam, team of tijd. */
+export interface Raadpleging {
+  readonly datum: string;
+  readonly rol: RolInLijst;
+  readonly wat: Wat;
+  readonly doel: string;
+  readonly aantal: number;
+  readonly meldingsdatum: string | null;
+}
+
+/** De teksten per doel na "Waarvoor:" (WZ9, vastgesteld door Matthijs op 2026-12-07). */
+export const DOEL_TEKST: Readonly<Record<Doel, string>> = {
+  onderzoek: 'het onderzoek naar uw situatie',
+  'besluit voorbereiden': 'een besluit op uw aanvraag voorbereiden',
+  'termijnen bewaken': 'bewaken dat uw melding op tijd wordt behandeld, zonder de inhoud',
+  'werk verdelen': 'uw melding aan een consulent toewijzen',
+  'persoon koppelen': 'vaststellen wie u bent, met uw BSN',
+  'levering door aanbieder': 'uw gegevens aan de zorgaanbieder geven die de voorziening levert',
+  'eigen zaak volgen': 'uw eigen zaak volgen',
+  melden: 'een melding namens u doen',
+  'eigen melding volgen': 'een melding volgen die namens u is gedaan',
+  'reageren op eigen zaak': 'reageren op het verslag',
+  'persoonlijk plan indienen': 'een persoonlijk plan indienen',
+  'contact vastleggen': 'uw contact met de gemeente vastleggen',
+  'melding ontvangen': 'uw melding vastleggen',
+  'kennisgeving sturen': 'u per e-mail laten weten dat er een bericht voor u klaarstaat',
+  'afstemmen met ander domein': 'afstemmen met een andere afdeling, met uw toestemming',
+  // De doelen van beheer (R-023, ADR-0035, BH7). Voorstel van spoor 9; Matthijs stelt de teksten vast (WZ9). De
+  // regels van `toegang inrichten` gaan over teams en medewerkers en zijn niet naar een inwoner te herleiden.
+  'toegang inrichten': 'vastleggen welke medewerkers in welk team werken',
+  'gegevens veiligstellen': 'een reservekopie maken van de gegevens, of ze daaruit terugzetten',
+};
+
+const BEKENDE_DOELEN: ReadonlySet<string> = new Set(DOELEN.map((d) => d.code));
+
+/** De tekst bij een doel; de beheerscripts schrijven een doel buiten de lijst (R-005, [Q]). */
+export function tekstVoorDoel(doel: string): string {
+  if (BEKENDE_DOELEN.has(doel)) return DOEL_TEKST[doel as Doel];
+  if (doel.startsWith('herstel uit ')) return 'gegevens terugzetten uit een reservekopie';
+  if (doel.startsWith('back-up naar ')) return 'een reservekopie maken van alle gegevens';
+  return 'overig';
+}
+
+/**
+ * De rol volgt uit het doel: bij een toegestane handeling van een medewerker hoort elk doel bij precies één rol
+ * (DOELEN_PER_ROL, R-005). Bij een weigering geldt dat niet; die wordt niet getoond (WZ4 A).
+ */
+export function rolInLijst(spoor: Auditspoor): RolInLijst {
+  switch (spoor.actortype) {
+    case 'medewerker':
+      if ((DOELEN_PER_ROL.consulent as readonly string[]).includes(spoor.doel)) return 'consulent';
+      if ((DOELEN_PER_ROL.teamleider as readonly string[]).includes(spoor.doel)) return 'teamleider';
+      return 'overig';
+    case 'systeem':
+      return 'automatisch';
+    case 'beheer':
+      return 'beheer';
+    case 'persoon':
+      // Een andere persoon die een melding deed voor deze inwoner: de melder namens (WZ10 A), zonder naam.
+      return spoor.doel === 'melden' ? 'melder namens' : 'overig';
+    default:
+      return 'overig';
+  }
+}
+
+/** "bekeken" bij raadplegen, anders "vastgelegd" (WZ3 B). */
+export function watGebeurde(handeling: string): Wat {
+  return handeling === 'raadplegen' ? 'bekeken' : 'vastgelegd';
+}
+
+function isEigen(spoor: Auditspoor, zelf: Zelf): boolean {
+  if (spoor.actortype === 'inlog') return spoor.actor === zelf.inlog;
+  if (spoor.actortype === 'persoon') return zelf.persoon !== null && spoor.actor === zelf.persoon;
+  return false;
+}
+
+/** Wat de inwoner te zien krijgt (WZ4 A, WZ5 A, WZ7 B, WZ10 A). */
+export function isGetoond(spoor: Auditspoor, zelf: Zelf): boolean {
+  if (spoor.handeling.endsWith(' geweigerd') || spoor.handeling.endsWith(' bezet')) return false;
+  if (isEigen(spoor, zelf)) return false;
+  if (spoor.objecttype === 'database') return false;
+  if (spoor.rolInZaak === 'melder namens') return false;
+  return true;
+}
+
+const NEDERLANDSE_DATUM = new Intl.DateTimeFormat('en-CA', {
+  timeZone: 'Europe/Amsterdam',
+  year: 'numeric',
+  month: '2-digit',
+  day: '2-digit',
+});
+
+/** De kalenderdatum in Nederlandse tijd van een ISO-tijdstip. */
+export function datumInNederland(tijdstip: string): string {
+  const moment = new Date(tijdstip);
+  if (Number.isNaN(moment.getTime())) throw new Error(`Ongeldig tijdstip: ${JSON.stringify(tijdstip)}`);
+  return NEDERLANDSE_DATUM.format(moment);
+}
+
+/**
+ * Per dag samengevat, de nieuwste dag eerst; binnen een dag de groep met de laatste regel eerst (WZ2 C).
+ * Een groep is datum, rol, wat, doel en melding.
+ */
+export function samenvatten(sporen: readonly Auditspoor[], zelf: Zelf): Raadpleging[] {
+  const groepen = new Map<string, { regel: Raadpleging; laatste: number }>();
+  for (const spoor of sporen) {
+    if (!isGetoond(spoor, zelf)) continue;
+    const datum = datumInNederland(spoor.tijdstip);
+    const rol = rolInLijst(spoor);
+    const wat = watGebeurde(spoor.handeling);
+    const doel = tekstVoorDoel(spoor.doel);
+    const moment = new Date(spoor.tijdstip).getTime();
+    const sleutel = JSON.stringify([datum, rol, wat, doel, spoor.melding?.id ?? null]);
+    const groep = groepen.get(sleutel);
+    if (groep === undefined) {
+      groepen.set(sleutel, {
+        regel: { datum, rol, wat, doel, aantal: 1, meldingsdatum: spoor.melding?.meldingsdatum ?? null },
+        laatste: moment,
+      });
+    } else {
+      groep.regel = { ...groep.regel, aantal: groep.regel.aantal + 1 };
+      groep.laatste = Math.max(groep.laatste, moment);
+    }
+  }
+  return [...groepen.values()]
+    .sort((a, b) => (a.regel.datum === b.regel.datum ? b.laatste - a.laatste : a.regel.datum < b.regel.datum ? 1 : -1))
+    .map((g) => g.regel);
+}

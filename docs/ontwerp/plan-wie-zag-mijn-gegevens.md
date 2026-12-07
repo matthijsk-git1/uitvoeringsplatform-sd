@@ -1,9 +1,9 @@
 # Voorstel: wie zag mijn gegevens (P5, spoor 10)
 
 - Datum: 2026-12-06
-- **Status: voorstel.** Wacht op de antwoorden en het akkoord van Matthijs, per vraag hieronder (WZ1 tot en met
-  WZ12). Bouwen pas na akkoord op dit voorstel en op ADR-0036, in de stappen onderaan
-  (`plan-vervolg-in-sporen.md`, spoor 10, stap 2).
+- **Status: akkoord.** [F] Matthijs, 2026-12-07: "WZ1 t/m WZ12 alle voorstellen akkoord" (in de sessie van spoor
+  10). Daarmee ook ADR-0036, optie A (WZ8). Het voorstel is gemerged in #389; de bouw volgt de stappen onderaan,
+  één pull request per stap.
 - Onderzochte commit: `12f6bd4` (`main`)
 - Hoort bij `plan-vervolg-in-sporen.md`, spoor 10, stap 1 (besluit 13: geen besluit vooraf, eerst de bron en een
   voorstel). Met ADR-0036 (voorgesteld), de rijen Z1 tot en met Z10 in `docs/dreigingsmodel/portaal.md` en de
@@ -161,7 +161,7 @@ regels per dag samengevat (WZ2).
 
 ## Vragen aan Matthijs
 
-Per vraag de opties, wat elk kost en een voorstel [P]. Antwoorden kan per nummer, bijvoorbeeld "WZ1: B".
+Per vraag de opties, wat elk kost en een voorstel [P]. [F] Besluit Matthijs, 2026-12-07: bij elke vraag het voorstel.
 
 ### WZ1: wat ziet de inwoner naast datum en doel?
 

@@ -1,0 +1,217 @@
+import { beforeEach, describe, expect, it } from 'vitest';
+import { type GemeenteId, parseGemeente } from '../../gemeente/gemeente.js';
+import { MeldingBezet } from '../../wmo-melding/application/melding-bezet.js';
+import { GeheugenBeheeropslag } from './geheugen-beheeropslag.testhulp.js';
+import type { Beheerder } from './poorten.js';
+import { BEHEER_VELDEN, BeheerGeweigerd, GeenBeheerder, NietGevonden, TeamsBeheren } from './teams-beheren.js';
+
+// R-023 (ADR-0035): de use cases van het beheer met een opslag in het geheugen. Synthetische ID's en namen; een
+// medewerker-ID heeft de vorm van een UUID (BH4), maar dat toetst de grens.
+const namen = ['vlietdorp', 'heuvelstad'];
+const vlietdorp = parseGemeente('vlietdorp', namen);
+const heuvelstad = parseGemeente('heuvelstad', namen);
+const BRAM: Beheerder = { id: 'u-bram', gemeente: vlietdorp, rollen: ['beheerder'] };
+const TARA = 'u-tara';
+const FATIMA = 'u-fatima';
+
+let opslag: GeheugenBeheeropslag;
+let beheer: TeamsBeheren;
+let volgnummer: number;
+
+beforeEach(() => {
+  opslag = new GeheugenBeheeropslag();
+  volgnummer = 0;
+  beheer = new TeamsBeheren(opslag, () => `team-${++volgnummer}`);
+  const s = opslag.stand(vlietdorp);
+  s.teams.push({ id: 'noord', naam: 'Team Noord' }, { id: 'anker', naam: 'Anker' });
+  s.medewerkers.push({ id: TARA, naam: 'Tara Synthetisch' }, { id: FATIMA, naam: 'Fatima Synthetisch' });
+  s.leden.push(
+    { team: 'noord', medewerker: TARA, rol: 'teamleider' },
+    { team: 'noord', medewerker: FATIMA, rol: 'consulent' },
+    { team: 'noord', medewerker: 'u-zonder-naam', rol: 'consulent' },
+  );
+  opslag.stand(heuvelstad).teams.push({ id: 'west', naam: 'Team West' });
+});
+
+const auditVan = (gemeente: GemeenteId = vlietdorp) =>
+  opslag.audit.filter((a) => a.gemeente === gemeente).map((a) => a.regel);
+const regel = (handeling: string, objecttype: string, objectId: string) => ({
+  actor: 'u-bram',
+  actortype: 'medewerker',
+  handeling,
+  objecttype,
+  objectId,
+  doel: 'toegang inrichten',
+});
+
+describe('R-023: alleen de beheerder (BH1, BH2)', () => {
+  it.each([
+    ['een consulent', ['consulent']],
+    ['een teamleider', ['teamleider']],
+    ['een inwoner', ['inwoner']],
+    ['zonder rol', []],
+  ])('%s: GeenBeheerder, niets gelezen en geen auditregel', async (_omschrijving, rollen) => {
+    const ander: Beheerder = { ...BRAM, rollen };
+    await expect(beheer.teams(ander)).rejects.toBeInstanceOf(GeenBeheerder);
+    await expect(beheer.maakTeam(ander, { naam: 'Team X' })).rejects.toBeInstanceOf(GeenBeheerder);
+    await expect(beheer.voegMedewerkerToe(ander, { id: 'u-x', naam: 'X' })).rejects.toBeInstanceOf(GeenBeheerder);
+    expect(opslag.actoren).toEqual([]);
+    expect(opslag.audit).toEqual([]);
+  });
+});
+
+describe('lezen (BH9 A)', () => {
+  it('alle teams van de eigen gemeente op naam, met de leden op naam; een auditregel raadplegen per team', async () => {
+    expect(await beheer.teams(BRAM)).toEqual({
+      teams: [
+        { id: 'anker', naam: 'Anker', leden: [] },
+        {
+          id: 'noord',
+          naam: 'Team Noord',
+          leden: [
+            { medewerker: FATIMA, naam: 'Fatima Synthetisch', rol: 'consulent' },
+            { medewerker: TARA, naam: 'Tara Synthetisch', rol: 'teamleider' },
+            { medewerker: 'u-zonder-naam', naam: null, rol: 'consulent' },
+          ],
+        },
+      ],
+    });
+    expect(auditVan()).toEqual([regel('raadplegen', 'team', 'anker'), regel('raadplegen', 'team', 'noord')]);
+    expect(auditVan(heuvelstad)).toEqual([]);
+  });
+
+  it('de medewerkers op naam, met een auditregel per medewerker', async () => {
+    expect(await beheer.medewerkers(BRAM)).toEqual({
+      medewerkers: [
+        { id: FATIMA, naam: 'Fatima Synthetisch' },
+        { id: TARA, naam: 'Tara Synthetisch' },
+      ],
+    });
+    expect(auditVan()).toEqual([regel('raadplegen', 'medewerker', FATIMA), regel('raadplegen', 'medewerker', TARA)]);
+  });
+
+  it('de velden liggen vast (BE-I1)', async () => {
+    const { teams } = await beheer.teams(BRAM);
+    expect(Object.keys({ teams })).toEqual(BEHEER_VELDEN.teams);
+    for (const team of teams) {
+      expect(Object.keys(team)).toEqual(BEHEER_VELDEN.team);
+      for (const lid of team.leden) expect(Object.keys(lid)).toEqual(BEHEER_VELDEN.lid);
+    }
+    const { medewerkers } = await beheer.medewerkers(BRAM);
+    for (const m of medewerkers) expect(Object.keys(m)).toEqual(BEHEER_VELDEN.medewerker);
+  });
+});
+
+describe('teams aanmaken en hernoemen', () => {
+  it('een team aanmaken: het systeem maakt het ID, de naam zonder spaties eromheen', async () => {
+    expect(await beheer.maakTeam(BRAM, { naam: '  Team Oost ' })).toEqual({
+      id: 'team-1',
+      naam: 'Team Oost',
+      leden: [],
+    });
+    expect(opslag.stand(vlietdorp).teams).toContainEqual({ id: 'team-1', naam: 'Team Oost' });
+    expect(opslag.actoren).toEqual(['u-bram']);
+    // De wijziging zelf schrijft de trigger in de database; de use case schrijft geen auditregel.
+    expect(auditVan()).toEqual([]);
+  });
+
+  it('een lege naam: 422 naam ongeldig, met een auditregel, niets aangemaakt', async () => {
+    await expect(beheer.maakTeam(BRAM, { naam: '  ' })).rejects.toEqual(new BeheerGeweigerd('naam ongeldig'));
+    expect(auditVan()).toEqual([regel('team aanmaken geweigerd', 'team', 'team-1')]);
+    expect(opslag.stand(vlietdorp).teams).toHaveLength(2);
+  });
+
+  it('hernoemen', async () => {
+    const team = await beheer.hernoemTeam(BRAM, 'anker', { naam: 'Team Anker' });
+    expect(team).toEqual({ id: 'anker', naam: 'Team Anker', leden: [] });
+  });
+
+  it('een team van een andere gemeente of een onbekend team: niet gevonden, met een auditregel', async () => {
+    await expect(beheer.hernoemTeam(BRAM, 'west', { naam: 'Team W' })).rejects.toBeInstanceOf(NietGevonden);
+    expect(auditVan()).toEqual([regel('team hernoemen geweigerd', 'team', 'west')]);
+    expect(opslag.stand(heuvelstad).teams).toEqual([{ id: 'west', naam: 'Team West' }]);
+  });
+});
+
+describe('lidmaatschappen (R-022, R-023, BH8)', () => {
+  it('een lid toevoegen; het antwoord geeft het team met de leden', async () => {
+    const team = await beheer.voegLidToe(BRAM, 'anker', { medewerker: FATIMA, rol: 'consulent' });
+    expect(team.leden).toEqual([{ medewerker: FATIMA, naam: 'Fatima Synthetisch', rol: 'consulent' }]);
+  });
+
+  it('nog eens hetzelfde lidmaatschap: 422 al lid', async () => {
+    await expect(beheer.voegLidToe(BRAM, 'noord', { medewerker: FATIMA, rol: 'consulent' })).rejects.toEqual(
+      new BeheerGeweigerd('al lid'),
+    );
+    expect(auditVan()).toEqual([regel('lid toevoegen geweigerd', 'team', 'noord')]);
+  });
+
+  it('een onbekende medewerker of een onbekend team: niet gevonden', async () => {
+    await expect(
+      beheer.voegLidToe(BRAM, 'noord', { medewerker: 'u-onbekend', rol: 'consulent' }),
+    ).rejects.toBeInstanceOf(NietGevonden);
+    await expect(beheer.voegLidToe(BRAM, 'zuid', { medewerker: FATIMA, rol: 'consulent' })).rejects.toBeInstanceOf(
+      NietGevonden,
+    );
+  });
+
+  it('een consulent zonder open meldingen beëindigen', async () => {
+    const team = await beheer.beeindigLid(BRAM, 'noord', { medewerker: FATIMA, rol: 'consulent' });
+    expect(team.leden.map((l) => l.medewerker)).not.toContain(FATIMA);
+  });
+
+  it('een consulent met open meldingen in het team: 422 nog werk in dit team, met een auditregel, het lid blijft', async () => {
+    opslag.stand(vlietdorp).open[`noord|${FATIMA}`] = 2;
+    await expect(beheer.beeindigLid(BRAM, 'noord', { medewerker: FATIMA, rol: 'consulent' })).rejects.toEqual(
+      new BeheerGeweigerd('nog werk in dit team'),
+    );
+    expect(auditVan()).toEqual([regel('lidmaatschap beeindigen geweigerd', 'team', 'noord')]);
+    expect(opslag.stand(vlietdorp).leden).toContainEqual({ team: 'noord', medewerker: FATIMA, rol: 'consulent' });
+  });
+
+  it('de laatste teamleider: 422 laatste teamleider', async () => {
+    await expect(beheer.beeindigLid(BRAM, 'noord', { medewerker: TARA, rol: 'teamleider' })).rejects.toEqual(
+      new BeheerGeweigerd('laatste teamleider'),
+    );
+  });
+
+  it('een lidmaatschap dat er niet is: 422 geen lid', async () => {
+    await expect(beheer.beeindigLid(BRAM, 'anker', { medewerker: FATIMA, rol: 'consulent' })).rejects.toEqual(
+      new BeheerGeweigerd('geen lid'),
+    );
+  });
+});
+
+describe('medewerkers', () => {
+  it('toevoegen met een naam', async () => {
+    expect(await beheer.voegMedewerkerToe(BRAM, { id: 'u-daan', naam: 'Daan Synthetisch' })).toEqual({
+      id: 'u-daan',
+      naam: 'Daan Synthetisch',
+    });
+  });
+
+  it('een ID dat er al is: 422 medewerker bestaat al; de naam blijft', async () => {
+    await expect(beheer.voegMedewerkerToe(BRAM, { id: TARA, naam: 'Iemand Anders' })).rejects.toEqual(
+      new BeheerGeweigerd('medewerker bestaat al'),
+    );
+    expect(opslag.stand(vlietdorp).medewerkers).toContainEqual({ id: TARA, naam: 'Tara Synthetisch' });
+    expect(auditVan()).toEqual([regel('medewerker toevoegen geweigerd', 'medewerker', TARA)]);
+  });
+
+  it('de naam wijzigen; een onbekende medewerker: niet gevonden', async () => {
+    expect(await beheer.wijzigNaam(BRAM, FATIMA, { naam: 'Fatma Synthetisch' })).toEqual({
+      id: FATIMA,
+      naam: 'Fatma Synthetisch',
+    });
+    await expect(beheer.wijzigNaam(BRAM, 'u-onbekend', { naam: 'X' })).rejects.toBeInstanceOf(NietGevonden);
+  });
+});
+
+describe('bezet (ADR-0033)', () => {
+  it('wacht de lock te lang: MeldingBezet, een auditregel bezet, niets veranderd', async () => {
+    opslag.bezet = true;
+    await expect(beheer.hernoemTeam(BRAM, 'noord', { naam: 'Ander' })).rejects.toBeInstanceOf(MeldingBezet);
+    expect(auditVan()).toEqual([regel('team hernoemen bezet', 'team', 'noord')]);
+    expect(opslag.stand(vlietdorp).teams).toContainEqual({ id: 'noord', naam: 'Team Noord' });
+  });
+});

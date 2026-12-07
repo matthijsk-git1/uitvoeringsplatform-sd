@@ -1,0 +1,62 @@
+import type { AuditRegel } from '../../audit/audittrail.js';
+import type { GemeenteId } from '../../gemeente/gemeente.js';
+import type { Teamrol } from '../../wmo-melding/domain/team.js';
+
+/** Wie beheert: het interne ID uit het token, de gemeente uit de issuer en de rollen (ADR-0014). */
+export interface Beheerder {
+  readonly id: string;
+  readonly gemeente: GemeenteId;
+  readonly rollen: readonly string[];
+}
+
+export interface TeamRij {
+  readonly id: string;
+  readonly naam: string;
+}
+
+export interface LidRij {
+  readonly team: string;
+  readonly medewerker: string;
+  readonly rol: Teamrol;
+  /** De weergavenaam, of null als de medewerker geen rij in `medewerker` heeft (ADR-0034). */
+  readonly naam: string | null;
+}
+
+export interface MedewerkerRij {
+  readonly id: string;
+  readonly naam: string;
+}
+
+/**
+ * De opslag van het beheer binnen één transactie in de database van één gemeente, als `teambeheer_<gemeente>`
+ * (migratie 0027). Elke wijziging laat via de trigger van migratie 0026 een rij in de geschiedenis en een auditregel
+ * na, met de beheerder als actor; de weigeringen en het raadplegen schrijft de use case met `schrijfAudit`.
+ */
+export interface Beheeropslag {
+  /** Dezelfde lock op het team als bij verdelen, herverdelen en overdragen (ADR-0033, BE-T3). */
+  vergrendelTeam(team: string): Promise<void>;
+  /** Een lock op het ID van een medewerker: twee keer tegelijk toevoegen geeft zo geen 500 (LES-0015). */
+  vergrendelMedewerker(medewerker: string): Promise<void>;
+  teams(): Promise<TeamRij[]>;
+  team(id: string): Promise<TeamRij | undefined>;
+  leden(teams: readonly string[]): Promise<LidRij[]>;
+  medewerkers(): Promise<MedewerkerRij[]>;
+  medewerker(id: string): Promise<MedewerkerRij | undefined>;
+  /** Het aantal meldingen in het team, toegewezen aan de medewerker, met een status anders dan `afgerond` (BH8). */
+  openMeldingen(team: string, medewerker: string): Promise<number>;
+  maakTeam(team: TeamRij): Promise<void>;
+  hernoemTeam(team: TeamRij): Promise<void>;
+  voegLidToe(team: string, medewerker: string, rol: Teamrol): Promise<void>;
+  beeindigLid(team: string, medewerker: string, rol: Teamrol): Promise<void>;
+  voegMedewerkerToe(medewerker: MedewerkerRij): Promise<void>;
+  wijzigNaam(medewerker: MedewerkerRij): Promise<void>;
+  schrijfAudit(regel: AuditRegel): Promise<void>;
+}
+
+export interface Beheertransacties {
+  /**
+   * Eén transactie met de beheerder als actor van de trigger (`uitvoeringsplatform.actor` en `uitvoeringsplatform.doel`
+   * met `set_config(..., true)`). Een lock die te lang wacht, wordt `MeldingBezet` (ADR-0033).
+   */
+  binnen<T>(gemeente: GemeenteId, actor: string, werk: (opslag: Beheeropslag) => Promise<T>): Promise<T>;
+}

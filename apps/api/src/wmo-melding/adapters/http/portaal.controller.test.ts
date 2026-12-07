@@ -19,6 +19,7 @@ import { CorrectieInzien, CorrectieVragen } from '../../application/correctie-vr
 import { DocumentenVoorDeInwoner } from '../../application/documenten-inwoner.js';
 import { PersoonlijkPlanIndienen } from '../../application/persoonlijk-plan.js';
 import { Berichten } from '../../application/berichten.js';
+import { RaadplegingenBekijken } from '../../application/raadplegingen-bekijken.js';
 import { EigenVerslagInzien } from '../../application/eigen-verslag-inzien.js';
 import { VerslagReageren } from '../../application/verslag-reageren.js';
 import { EigenMeldingenBekijken, EigenZaakInzien } from '../../application/eigen-zaak-inzien.js';
@@ -131,6 +132,22 @@ const berichten = {
   },
 };
 
+const raadplegingen = {
+  bekijk: async (inwoner: Inwoner) => {
+    gevraagd.push(inwoner);
+    return [
+      {
+        datum: '2026-11-18',
+        rol: 'consulent',
+        wat: 'bekeken',
+        doel: 'het onderzoek naar uw situatie',
+        aantal: 2,
+        meldingsdatum: '2026-11-02',
+      },
+    ];
+  },
+};
+
 const gevraagd: Inwoner[] = [];
 const meldingen = {
   bekijk: async (inwoner: Inwoner) => {
@@ -160,6 +177,7 @@ const gegevens = {
     { provide: DocumentenVoorDeInwoner, useValue: documenten },
     { provide: PersoonlijkPlanIndienen, useValue: plan },
     { provide: Berichten, useValue: berichten },
+    { provide: RaadplegingenBekijken, useValue: raadplegingen },
   ],
 })
 class PortaalTestModule {}
@@ -337,6 +355,7 @@ describe('routes van het portaal (ADR-0025)', () => {
     expect((await get('/portaal/mijn-gegevens')).status).toBe(401);
     expect((await get('/portaal/kennisgeving')).status).toBe(401);
     expect((await get('/portaal/berichten/B-M-1')).status).toBe(401);
+    expect((await get('/portaal/raadplegingen')).status).toBe(401);
     expect(gevraagd).toEqual([]);
   });
 
@@ -360,6 +379,7 @@ describe('routes van het portaal (ADR-0025)', () => {
     expect((await get('/portaal/berichten/B-M-1', token)).status).toBe(403);
     expect((await get('/portaal/meldingen', token)).status).toBe(403);
     expect((await get('/portaal/mijn-gegevens', token)).status).toBe(403);
+    expect((await get('/portaal/raadplegingen', token)).status).toBe(403);
     expect(ingediend).toEqual([]);
     expect(gevraagd).toEqual([]);
     expect(voorkeuren).toEqual([]);
@@ -489,6 +509,26 @@ describe('routes van het portaal (ADR-0025)', () => {
     for (const [naam, a] of Object.entries(antwoorden)) {
       expect([naam, a.headers.get('cache-control')]).toEqual([naam, 'no-store']);
     }
+  });
+
+  it('GET /portaal/raadplegingen: 200 met de samenvatting; de inwoner uit het token (R-024)', async () => {
+    const token = await inwonerToken();
+    gevraagd.length = 0;
+    const antwoord = await get('/portaal/raadplegingen', token);
+    expect(antwoord.status).toBe(200);
+    expect(antwoord.headers.get('cache-control')).toBe('no-store');
+    expect(await antwoord.json()).toEqual([
+      {
+        datum: '2026-11-18',
+        rol: 'consulent',
+        wat: 'bekeken',
+        doel: 'het onderzoek naar uw situatie',
+        aantal: 2,
+        meldingsdatum: '2026-11-02',
+      },
+    ]);
+    expect(gevraagd).toHaveLength(1);
+    expect(gevraagd[0]?.rollen).toContain('inwoner');
   });
 
   it('GET /portaal/meldingen: 200 met de eigen meldingen; gemeente en BSN uit het token', async () => {

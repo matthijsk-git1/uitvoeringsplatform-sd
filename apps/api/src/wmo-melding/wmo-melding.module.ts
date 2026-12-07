@@ -27,6 +27,8 @@ import { DocumentenVoorDeInwoner } from './application/documenten-inwoner.js';
 import { PersoonlijkPlanIndienen } from './application/persoonlijk-plan.js';
 import { Berichten } from './application/berichten.js';
 import { BerichtOpslag } from './adapters/database/bericht-opslag.js';
+import { RaadplegingenBekijken } from './application/raadplegingen-bekijken.js';
+import { RaadplegingenOpslag } from './adapters/database/raadplegingen-opslag.js';
 import { EigenGegevensInzien } from './application/eigen-gegevens-inzien.js';
 import { EigenMeldingenBekijken, EigenZaakInzien } from './application/eigen-zaak-inzien.js';
 import { ContactmomentRegistreren, ContactmomentVastleggen } from './application/contactmoment.js';
@@ -80,6 +82,12 @@ import { verdeelNaOntvangst } from './verdelen-na-ontvangst.js';
       provide: Berichten,
       useFactory: (portaal: PortaalOpslag, databases: GemeenteDatabases) =>
         new Berichten(portaal, new BerichtOpslag(databases), () => nuAlsTijdstip()),
+      inject: [PortaalOpslag, GemeenteDatabases],
+    },
+    {
+      provide: RaadplegingenBekijken,
+      useFactory: (portaal: PortaalOpslag, databases: GemeenteDatabases) =>
+        new RaadplegingenBekijken(portaal, new RaadplegingenOpslag(databases)),
       inject: [PortaalOpslag, GemeenteDatabases],
     },
     {

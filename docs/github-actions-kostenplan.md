@@ -17,8 +17,11 @@ Labels: [F] feit met bron of meting, [P] voorstel, [A] aanname, [Q] open vraag.
   afbreken, actions op een commit-SHA, minimale permissions. De verspilling zit niet in slordigheid maar in drie
   patronen: `main` toetst na elke merge opnieuw wat de pull request net groen toetste (25%), een PR met alleen
   documentatie draait de zware jobs (4%), en elke job wordt naar boven afgerond op een hele minuut (19%).
+- [F] Daarbovenop draait een PR de zware jobs gemiddeld 2,7 keer voordat hij gemerged is: op tussentijdse
+  commits, op de laatste eigen commit, en nog eens nadat de branch is bijgewerkt met main. Dat laatste is bij
+  meerdere agents (of mensen) naast elkaar de regel: 140 van de 186 PR's zijn minstens één keer bijgewerkt.
 - [P] Vijf snelle maatregelen halen ongeveer een derde van de minuten weg zonder één controle te schrappen. Met
-  de structurele maatregelen erbij is dat ongeveer de helft.
+  de zware jobs één keer per PR, aan de poort (S2), is dat ongeveer de helft.
 - [P] Self-hosted runners en grotere runners lonen niet: het omslagpunt ligt rond 80.000 minuten per maand,
   vijf keer het huidige volume. Grotere runners bestaan op een persoonlijk account niet.
 - Eerlijk over de orde van grootte: het gaat nu om tientallen dollars per maand. Een dag werk aan de pipeline
@@ -103,7 +106,8 @@ De punten uit de opdracht, elk met wat de meting zegt. De bedragen overlappen; t
 | Punt | Bevinding | Minuten per 30 dagen |
 | --- | --- | --- |
 | Dubbele runs op dezelfde inhoud | [F] Geen `push` en `pull_request` op dezelfde commit. Wel: alle 183 merges op main hebben precies dezelfde inhoud (dezelfde git-tree) als de PR-head die net groen was; `strict` dwingt dat af. De run op main toetst dus opnieuw wat al getoetst is. | 5.209, waarvan 4.042 aantoonbaar dubbel |
-| Branch bijwerken met main | [F] 197 PR-runs draaiden op een merge van main in de branch. Dat is het gevolg van `strict` met veel PR's naast elkaar. | 4.337 |
+| Branch bijwerken met main | [F] 197 PR-runs draaiden op een merge van main in de branch: het gevolg van `strict` met veel PR's naast elkaar. 140 van de 186 PR's zijn minstens één keer bijgewerkt, 43 twee keer of vaker. 34 keer was de bijgewerkte branch alweer ingehaald door een volgende merge voordat de PR erin kon (624 minuten). | 4.337 |
+| Zware jobs meer dan één keer per PR | [F] `omgeving` draaide 495 keer op een PR, voor 183 merges: 2,7 keer per PR. De run die de merge mogelijk maakte (de laatste) kostte aan zware jobs 2.367 minuten; alle runs daarvoor 4.027. Een zware job faalt zelden: in 29 van de 390 afgeronde PR-runs faalde alleen een zware job (7%). | 4.027 |
 | Ontbrekende padfilters | [F] 32 PR's raakten alleen `docs/` of `*.md`; ze draaiden 70 keer de volle pipeline, en na de merge nog 35 keer op main. | 1.194 op de PR, 990 op main |
 | Concurrency | [F] Aanwezig en goed. 129 runs zijn afgebroken door een nieuwe push; ze hadden gemiddeld al 12 minuten verbruikt. | 1.566 |
 | Mislukte runs | [F] 57 runs faalden (50 van `ci`). Faseren (zware jobs pas na `controles`) had hoogstens 327 minuten bespaard. | 1.182 |
@@ -112,7 +116,7 @@ De punten uit de opdracht, elk met wat de meting zegt. De bedragen overlappen; t
 | Dure runners | [F] Geen. Alles Linux, 2 cores. | 0 |
 | Time-outs | [F] Op elke job. `omgeving` komt er dichtbij: 676 s gemiddeld bij een grens van 900 s. | 0 |
 | Zware tests op elke push | [F] `omgeving` (specificaties via API en browser, axe, schermenboek) draait op elke PR-push en elke merge. `cluster` heeft al change detection (`scripts/ci/cluster-nodig.sh`) en sloeg 201 van de 478 keer over. | zie S1 |
-| Draft PR's | [F] Geen filter. [A] Drafts worden weinig gebruikt: nu 1 van de 199. De geschiedenis is niet te meten. | onbekend |
+| Draft PR's | [F] Geen filter. [A] Drafts worden weinig gebruikt: nu 1 van de 199. De geschiedenis is niet te meten. Zie S2: de draft is juist de plek om licht te draaien. | onbekend |
 | Cron | [F] Wekelijks de volle `ci`, dagelijks de scan van de images van anderen. Niet te vaak. | 206 |
 | Artifacts en cache | [F] 159 MB in 30 dagen bij 90 dagen bewaren, dus ongeveer 480 MB in evenwicht; binnen de 1 GB van Pro. Bij twee keer zoveel bouwen komt het op de grens. | $0 nu |
 | Dependabot | [F] 27 PR's, 91 runs. 15 van de 27 zijn niet gemerged. Bij ongeveer 40 runs brak het label van Dependabot de eerste run binnen een seconde af; elke job daarvan kostte toch een minuut. | 1.273, waarvan 562 op PR's die niet gemerged zijn en 178 door de labels |
@@ -182,13 +186,13 @@ Gesorteerd op verhouding besparing en moeite. De besparingen zijn schattingen, t
 
 | # | Maatregel | Besparing per 30 dagen | Moeite | Risico |
 | --- | --- | --- | --- | --- |
+| S2 | De zware jobs één keer per PR, aan de poort: een draft draait licht, "klaar voor review" draait alles | [A] ongeveer 3.000 min (18%) | 1 dag en een spelregel voor agents | Midden, zie hieronder |
 | S1 | Change detection per job, ook voor `omgeving` en `controles` | [A] 15 tot 25% van wat na de quick wins overblijft; groeit met elke app | 2 tot 3 dagen, daarna een regel per nieuw onderdeel | Midden: een gat in de tabel mist een fout (LES-0003) |
-| S2 | Branch bijwerken in dezelfde push als de laatste wijziging | [A] ongeveer 1.000 min (een kwart van de 4.337) | Een regel in de spelregels voor agents | Geen |
 | S3 | Dependabot: de vier kleine compose-ecosystems in één groep, versie-updates maandelijks | [A] ongeveer 500 min | 1 uur, aanvulling op ADR-0009 | Laag: versie-updates komen later; security-updates blijven direct |
 | S4 | Eén keer bouwen: `images` slaat over als `cluster` dezelfde build en scan doet | 602 min, $3,61 (3,7%) [F] | Een halve dag; `cluster` moet dan de SBOM bewaren | Laag |
 | S5 | De drie scans in één job (`geheimen`, `kwetsbaarheden`, `sast`) | 580 min, $3,48 (3,5%) [F] | 2 uur en de ruleset | Laag: één check in plaats van drie, dus minder direct zichtbaar welke scan faalt |
 | S6 | Layer-cache voor de images en een cache voor Chromium | [A] 300 tot 600 min; door de afronding levert een halve minuut per job niet altijd iets op | 1 dag | Laag tot midden: een cache is een extra ingang voor de supply chain |
-| S7 | Draft-fase: op een draft alleen `controles` en de scans, de zware jobs bij "klaar voor review" | [A] hoogstens 1.100 min (de zware jobs in afgebroken runs) | Een halve dag en een andere werkwijze | Midden: een stap erbij voor elke PR |
+| S7 | De trein: meerdere klare PR's in één run toetsen en samen mergen | [A] ongeveer 1.500 min bovenop S2, bij drie PR's per trein | Een coördinator (mens of agent) en een werkwijze | Midden: bij een fout is niet direct duidelijk welke PR het was |
 
 ### S1: de pipeline groeit niet mee met elk onderdeel
 
@@ -208,18 +212,76 @@ Gesorteerd op verhouding besparing en moeite. De besparingen zijn schattingen, t
   images: ruim een minuut) en de afronding. Het koopt alleen wachttijd. [P] Pas inzetten als een PR langer dan
   15 minuten op zijn uitslag wacht; nu is dat ongeveer 13.
 
-### S2 en de vraag of `strict` moet blijven
+### S2: meerdere agents naast elkaar, en de zware jobs één keer per PR
 
-- [F] Het bijwerken van branches kost 4.337 minuten, het grootste blok dat na de quick wins overblijft.
-- [P] `strict` houden. Zonder `strict` is de inhoud van main niet meer gelijk aan de PR-head en vervalt Q3: de
-  volle run op main (5.209 minuten) komt dan terug. Dat is duurder dan de 4.337 van nu, en main kan dan rood
-  worden door twee PR's die elk groen waren. Met acht sporen naast elkaar is dat geen theoretisch geval (twee
-  migraties met hetzelfde nummer, twee regels in `tests/scenarios.ts`).
-- [A] Een merge queue lost het handwerk van het bijwerken op, maar bespaart tegenover `strict` met Q3 geen
-  minuten: per PR blijft er één run op de combinatie met main. [Q] Of een merge queue op een privé-repo van een
-  persoonlijk account bestaat, staat niet in de documentatie die is opgehaald; naar mijn weten niet.
-- [P] Wel een spelregel: een agent haalt main binnen voor zijn laatste push, niet erna. Dan valt de run op de
-  bijgewerkte branch samen met de run op de laatste wijziging.
+Dit is het patroon dat Matthijs benoemt: meerdere agents (het kunnen ook mensen zijn) maken PR's, en na elke
+merge moet de volgende PR eerst worden bijgewerkt met main.
+
+Wat de meting zegt, voor de PR's met code:
+
+| Soort PR-run | Runs | Minuten aan zware jobs |
+| --- | --- | --- |
+| De poort: de laatste run voor de merge, op een branch die net is bijgewerkt met main | 107 | 1.830 |
+| De poort: de laatste run voor de merge, op een eigen commit (main was niet verschoven) | 29 | 537 |
+| Tussentijds: een eigen commit, niet de laatste | 192 | 2.605 |
+| Een commit die later is weggeschreven (force-push of rebase) | 38 | 556 |
+| Bijgewerkt met main, en daarna ingehaald door een volgende merge | 29 | 404 |
+| Bijgewerkt met main, en daarna nog eigen werk | 14 | 164 |
+| Een PR die niet gemerged is | 38 | 261 |
+
+- [F] Het bijwerken zelf is niet de verspilling. Die ene run op de combinatie met main is wat `strict` belooft:
+  niets komt op main dat niet in die samenstelling getoetst is. De verspilling is dat de zware jobs daarvoor
+  al een of twee keer gedraaid hebben op een stand die nooit gemerged wordt. Het gangbare verloop is nu: laatste
+  eigen commit (volle run), wachten op de merge (mediaan 46 minuten), main is intussen verschoven, bijwerken
+  (weer een volle run).
+- [P] De poort. Een PR is een draft zolang eraan gewerkt wordt; op een draft draaien `controles` en de scans
+  (ongeveer 8 minuten in plaats van 26). Is het werk klaar, dan haalt de agent main binnen en zet de PR op
+  "klaar voor review"; dan draait alles, één keer, op de combinatie met main. `ci.yml` krijgt daarvoor het type
+  `ready_for_review` en de zware jobs een voorwaarde op de draft-status, via de job `wijzigingen`.
+- [A] Besparing ongeveer 3.000 minuten: de 3.600 aan zware jobs buiten de poort (zonder de ingehaalde runs),
+  min de keren dat een fout pas aan de poort boven komt en een extra volle run kost (7% van de runs).
+- Risico's:
+  - Een fout in een zware job komt later boven: aan de poort in plaats van bij de eerste push. Dat gebeurt in
+    ongeveer 1 op de 14 runs. De scans en de unittests draaien wel op elke push.
+  - Een job die op een draft overslaat, telt als geslaagd. Een draft kan niet gemerged worden, maar in de
+    seconden tussen "klaar" en de start van de volle run staan die oude uitslagen er nog. Q3 vangt dat op: main
+    slaat alleen over wat op dezelfde inhoud echt geslaagd is, niet wat overgeslagen is. Een te vroege merge
+    wordt dus op main alsnog volledig getoetst. [P] Met Q3 als voorwaarde; niet zonder.
+  - Het vraagt discipline: wie na "klaar" nog pusht, draait weer vol. Dat is de bedoeling, maar het hoort in de
+    spelregels voor agents.
+- [P] Twee spelregels erbij, die niets kosten:
+  - Main binnenhalen in dezelfde push als de laatste wijziging, niet erna.
+  - Na "klaar" werkt de agent de branch niet meer zelf bij. Wie merget, werkt één PR tegelijk bij en wacht op
+    groen. Dat voorkomt de 34 runs die door een volgende merge zijn ingehaald (624 minuten).
+
+`strict` houden:
+
+- [P] Zonder `strict` is de inhoud van main niet meer gelijk aan de PR-head en vervalt Q3: de volle run op main
+  (5.209 minuten) komt dan terug. Dat is duurder dan het bijwerken, en main kan dan rood worden door twee PR's
+  die elk groen waren. Met acht sporen naast elkaar is dat geen theoretisch geval (twee migraties met hetzelfde
+  nummer, twee regels in `tests/scenarios.ts`).
+
+Merge queue:
+
+- [F] Een merge queue geeft volgens GitHub hetzelfde als `strict`, zonder dat iemand de branch hoeft bij te
+  werken: de queue toetst elke PR op main plus de PR's die voor hem staan, en merget bij groen. Elke PR krijgt
+  een eigen run (`merge_group`); de instelling voor groepen voegt geen runs samen. Bron:
+  `docs.github.com/en/repositories/` ... `/managing-a-merge-queue`.
+- Een queue is dus de poort, maar dan door GitHub geregeld: geen handwerk, geen ingehaalde runs, en precies één
+  volle run per PR. Niet goedkoper dan S2, wel minder werk en een hogere doorvoer.
+- [Q] Of een merge queue bestaat op een privé-repo van een persoonlijk account, staat niet in de documentatie.
+  [A] Naar mijn weten alleen voor organisaties. Te toetsen in een halve minuut: biedt het scherm van de ruleset
+  `main` de regel "Require merge queue" aan? Zo ja, dan is dat de voorkeursvorm van S2: `pull_request` licht,
+  `merge_group` vol.
+
+De trein (S7):
+
+- [P] Onder de ene volle run per PR kom je alleen door PR's samen te toetsen: een coördinator voegt drie of vier
+  klare PR's samen in één branch, die draait één keer vol en gaat in één keer naar main. De PR's zelf sluiten
+  dan vanzelf als gemerged.
+- Nadeel: faalt de trein, dan moet je uitzoeken welke PR het was, en dat kost weer runs. En iemand moet de trein
+  rijden.
+- [P] Niet nu. Eerst S2 een maand meten. Opnieuw bekijken als het volume verdubbelt en er geen merge queue is.
 
 ### Self-hosted runners en grotere runners
 
@@ -235,7 +297,7 @@ Gesorteerd op verhouding besparing en moeite. De besparingen zijn schattingen, t
     vangen, en vier uur beheer per maand tegen $100. Dat is $600 tot $700 vast.
   - Omslagpunt: vaste kosten gedeeld door $0,006. Met alleen het beheer en één machine ($450) ligt het op 75.000
     minuten per maand; met de machines voor de pieken op ruim 100.000. [P] Reken met 80.000 minuten, ongeveer
-    $480 aan GitHub-runners. Dat is vijf keer het huidige volume, en na de maatregelen uit dit plan tien keer
+    $480 aan GitHub-runners. Dat is vijf keer het huidige volume, en na de quick wins en S2 tien keer
     zoveel bouwen als nu.
   - [F] Komt de uitgestelde heffing van $0,002 per minuut er alsnog, dan schuift het omslagpunt naar 120.000
     minuten.
@@ -303,7 +365,7 @@ in de monorepo.
 
 Wat de kosten doen bij meer bouwen. Bruto, tegen $0,006 per minuut; het tegoed van Pro ($18) gaat er nog af.
 
-| Scenario | Nu | Na de quick wins (-32%) | Na alles (ongeveer -50%) [A] |
+| Scenario | Nu | Na de quick wins (-32%) | Na de quick wins en S2 (ongeveer -50%) [A] |
 | --- | --- | --- | --- |
 | Afgelopen 30 dagen | 16.400 min, $99 | 11.100 min, $67 | 8.200 min, $49 |
 | 2 keer zoveel | 32.900 min, $197 | 22.200 min, $133 | 16.400 min, $99 |
@@ -317,7 +379,7 @@ Wat de kosten doen bij meer bouwen. Bruto, tegen $0,006 per minuut; het tegoed v
   december 26,0). En meer PR's naast elkaar betekent meer bijwerken met main. Zonder S1 is "5 keer zoveel
   bouwen" eerder 7 tot 8 keer de kosten. [A]
 - Omslagpunt self-hosted: 80.000 minuten per maand (zie hoofdstuk 4). Zonder maatregelen is dat bij 5 keer
-  zoveel bouwen bereikt; met de maatregelen pas bij 10 keer. Grotere runners: geen omslagpunt, ze zijn hier nooit
+  zoveel bouwen bereikt; met de quick wins en S2 pas bij 10 keer. Grotere runners: geen omslagpunt, ze zijn hier nooit
   goedkoper.
 - Opslag: [F] bij 2 keer zoveel bouwen raakt de artifact-opslag de 1 GB van Pro. Met punt 9 van de checklist
   blijft het daaronder.
@@ -395,6 +457,7 @@ Wat wel slimmer draait, met het risico erbij:
 | Aandeel van de runs op main | 31,7% | onder de 12% |
 | Minuten per run van een PR met alleen documentatie | 17 | 9 of lager |
 | Duur van `omgeving`, gemiddeld | 676 s (7 en 8 december) | niet verder gestegen; onder de 600 s na S1 |
+| Runs van `omgeving` op een PR, per gemergde PR | 2,7 | 1,3 of lager na S2 |
 | PR-runs per gemergde PR | 2,8 | volgen, geen doel |
 | Afgebroken runs, aandeel in de minuten | 9,5% | volgen, geen doel |
 | Kosten per maand | $99 bruto bij dit volume | binnen het budget |
@@ -407,9 +470,10 @@ Wat wel slimmer draait, met het risico erbij:
   verplicht).
 - B2. Dagelijkse scan van eigen dependencies en images op main erbij (hoofdstuk 6, punt 1)?
 - B3. S1 (change detection per job) uitwerken in een eigen plan?
-- B4. S2 als spelregel voor agents, en S3 voor Dependabot (aanvulling op ADR-0009)?
+- B4. S2 (de poort): draft licht, "klaar voor review" vol, met de twee spelregels voor agents? En eerst nakijken
+  of de ruleset "Require merge queue" aanbiedt. S3 voor Dependabot (aanvulling op ADR-0009)?
 - B5. S4 tot en met S7: nu, later of niet? Mijn voorstel: S4 mee met Q5, S5 alleen als de ruleset toch open gaat,
-  S6 en S7 niet voordat S1 gemeten is.
+  S6 niet voordat S1 gemeten is, S7 (de trein) niet voordat S2 een maand gemeten is.
 - B6. De checklist afdwingen met een eigen controle, en actionlint erbij met een ADR?
 - B7. Budget instellen: welk bedrag, met of zonder stop? En het bedrag van de factuur van november, om de
   rekenwijze te ijken.

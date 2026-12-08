@@ -19,5 +19,5 @@
     `mijn-teams.integratie.test.ts` ("een consulent (fatima, lid van Noord en Zuid): 403, geen
     auditregel").
   - Scenario: "Een consulent kan de teams niet bekijken" in
-    `docs/ontwerp/concept-specificaties/mijn-teams.feature`.
+    `tests/specificaties/mijn-teams.feature`.
 - Opgesteld door / datum: voorstel, nog niet beoordeeld

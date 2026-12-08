@@ -13,6 +13,7 @@ import {
 import { GebruikHetPortaalViaDeApi } from '../drivers/api/portaal-via-de-api.ts';
 import { GebruikHetPortaalViaDeBrowser } from '../drivers/browser/portaal-via-de-browser.ts';
 import { nieuwScenario as nieuwDriverScenario } from '../drivers/context.ts';
+import { nieuwScenario as nieuwBeheerScenario } from '../dsl/beheer.ts';
 import { nieuwScenario as nieuwContactmomentScenario } from '../dsl/contactmoment.ts';
 import { nieuwScenario as nieuwDocumentenScenario } from '../dsl/documenten.ts';
 import { nieuwScenario as nieuwPortaalScenario } from '../dsl/portaal.ts';
@@ -51,11 +52,13 @@ Before(() => {
   nieuwVerslagScenario();
   nieuwDocumentenScenario();
   nieuwContactmomentScenario();
+  nieuwBeheerScenario();
   nieuwStappenScenario();
 });
 
 // Wat een scenario verandert (een extra rol in Keycloak, een verdeelregel of lidmaatschap van het
-// portaalteam), gaat er na elk scenario weer af, ook als het scenario faalt.
+// portaalteam, de lidmaatschappen van de teams van het scenario), gaat er na elk scenario weer af, ook als het
+// scenario faalt.
 After(() => new BeheerTestgegevensViaDeDatabase().ruimOp());
 
 // Werkt de werkplek alleen door de CSP te schenden, dan faalt het scenario (LES-0006). Bij een

@@ -82,9 +82,11 @@ export const ProbeerHetContactmomentAlsMeldingTeRegistreren = () =>
   });
 
 /** Met Testbeheer als actor, vlak voor een poging: wat de poging in de audittrail zet, komt na dit merkteken. */
-export const MerkDeAudittrail = (gemeente: string) =>
-  Interaction.where(`#actor merkt de stand van de audittrail van ${gemeente}`, async (actor) => {
-    merkteken = { gemeente, waarde: await BeheerTestgegevens.as(actor).merkAudittrail(gemeente) };
+export const MerkDeAudittrail = (gemeente: string | ((beheer: BeheerTestgegevens) => string)) =>
+  Interaction.where(`#actor merkt de stand van de audittrail`, async (actor) => {
+    const beheer = BeheerTestgegevens.as(actor);
+    const welke = typeof gemeente === 'string' ? gemeente : gemeente(beheer);
+    merkteken = { gemeente: welke, waarde: await beheer.merkAudittrail(welke) };
   });
 
 // Vragen
@@ -160,7 +162,8 @@ const sindsHetMerkteken = (
   gemeente: string,
   medewerker: string,
 ): Promise<readonly NieuweAuditregel[]> => {
-  if (!merkteken || merkteken.gemeente !== gemeente) {
+  // De gemeente zoals de specificatie haar noemt ("Vlietdorp") of zoals de driver haar kent ("vlietdorp").
+  if (!merkteken || merkteken.gemeente.toLowerCase() !== gemeente.toLowerCase()) {
     throw new Error(`De audittrail van ${gemeente} is in dit scenario niet gemerkt vóór de poging`);
   }
   return beheer.auditregelsSinds(gemeente, merkteken.waarde, medewerker);

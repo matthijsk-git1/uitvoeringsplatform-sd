@@ -73,27 +73,21 @@ export const UITGEVOERD: readonly string[] = [
   'Een contactmoment wordt maar één keer een melding',
   'Een anoniem contactmoment kan geen melding worden',
   'Een teamleider kan geen contactmoment vastleggen',
+  // beheer.feature (R-023, ADR-0035; goedgekeurd door Matthijs op 2026-12-07)
+  'Een beheerder ziet de teams van de eigen gemeente met de leden op naam en rol',
+  'Een beheerder maakt een team',
+  'Een team zonder naam wordt niet aangemaakt',
+  'Een beheerder maakt een consulent lid van een team',
+  'Een beheerder beëindigt een lidmaatschap zonder open werk',
+  'Een consulent met open werk in het team blijft lid',
+  'De laatste teamleider van een team blijft lid',
+  'Een beheerder voegt een medewerker toe en wijzigt de naam',
+  'Een beheerder kan een team van een andere gemeente niet wijzigen',
+  'Een teamleider kan geen lid aan een team toevoegen',
+  'Een beheerder ziet geen meldingen',
 ];
 
-// beheer.feature: goedgekeurd door Matthijs op 2026-12-07 en door hem verplaatst (spoor 9, stap 6 van
-// docs/ontwerp/plan-beheer-teams-en-medewerkers.md). Uitgesteld tot de DSL, de drivers en de stappen voor de
-// beheerder (Bram, Lotte) er zijn.
-const BEHEER_NOG_NIET_GEBOUWD =
-  'de stappen voor de beheerder zijn nog niet gebouwd: DSL, drivers en stappen voor Bram en Lotte (spoor 9)';
-
-export const UITGESTELD: Readonly<Record<string, string>> = {
-  'Een beheerder ziet de teams van de eigen gemeente met de leden op naam en rol': BEHEER_NOG_NIET_GEBOUWD,
-  'Een beheerder maakt een team': BEHEER_NOG_NIET_GEBOUWD,
-  'Een team zonder naam wordt niet aangemaakt': BEHEER_NOG_NIET_GEBOUWD,
-  'Een beheerder maakt een consulent lid van een team': BEHEER_NOG_NIET_GEBOUWD,
-  'Een beheerder beëindigt een lidmaatschap zonder open werk': BEHEER_NOG_NIET_GEBOUWD,
-  'Een consulent met open werk in het team blijft lid': BEHEER_NOG_NIET_GEBOUWD,
-  'De laatste teamleider van een team blijft lid': BEHEER_NOG_NIET_GEBOUWD,
-  'Een beheerder voegt een medewerker toe en wijzigt de naam': BEHEER_NOG_NIET_GEBOUWD,
-  'Een beheerder kan een team van een andere gemeente niet wijzigen': BEHEER_NOG_NIET_GEBOUWD,
-  'Een teamleider kan geen lid aan een team toevoegen': BEHEER_NOG_NIET_GEBOUWD,
-  'Een beheerder ziet geen meldingen': BEHEER_NOG_NIET_GEBOUWD,
-};
+export const UITGESTELD: Readonly<Record<string, string>> = {};
 
 /**
  * Uitgevoerde scenario's die de browserrun (DRIVER=browser) overslaat, elk met een reden. Ze
@@ -128,6 +122,14 @@ const TWEEDE_REGISTRATIE_NIET_AANGEBODEN =
 const ANONIEM_ZONDER_KNOP =
   'het scherm biedt bij een anoniem contactmoment geen knop; de weigering van de API toetst alleen de API-run (C2)';
 
+// beheer.feature: de redenen uit de kop van de specificatie, goedgekeurd met het bestand door Matthijs, 2026-12-07.
+const TEAM_VAN_EEN_ANDERE_GEMEENTE_NIET_AANGEBODEN =
+  'het scherm biedt een team van een andere gemeente niet aan; de weigering van de API toetst alleen de API-run (R-023)';
+const BEHEER_ZONDER_DE_ROL_NIET_AANGEBODEN =
+  'zonder de rol beheerder staat Teams en medewerkers niet in de kop; de weigering van de API toetst alleen de API-run (R-023)';
+const MELDING_NIET_AANGEBODEN_AAN_DE_BEHEERDER =
+  'de werkplek biedt een beheerder geen melding aan; de weigering van de API toetst alleen de API-run (BH2)';
+
 export const ALLEEN_VIA_DE_API: Readonly<Record<string, string>> = {
   // teamwerkvoorraad.feature. De andere elf, en het scenario over Vlietdorp in melden-in-het-portaal.feature, lopen
   // ook via de browser: het scherm teamwerkvoorraad en het adres van de zaak (T1; plan van aanpak, keuze 6).
@@ -153,4 +155,9 @@ export const ALLEEN_VIA_DE_API: Readonly<Record<string, string>> = {
   'Een consulent registreert het contactmoment van een collega als melding': CONTACTMOMENT_VAN_EEN_COLLEGA,
   'Een contactmoment wordt maar één keer een melding': TWEEDE_REGISTRATIE_NIET_AANGEBODEN,
   'Een anoniem contactmoment kan geen melding worden': ANONIEM_ZONDER_KNOP,
+  // beheer.feature. De andere acht lopen ook via de browser: het scherm Teams en medewerkers (`/beheer`), en voor de
+  // teamleider de eigen teams op Werk overdragen.
+  'Een beheerder kan een team van een andere gemeente niet wijzigen': TEAM_VAN_EEN_ANDERE_GEMEENTE_NIET_AANGEBODEN,
+  'Een teamleider kan geen lid aan een team toevoegen': BEHEER_ZONDER_DE_ROL_NIET_AANGEBODEN,
+  'Een beheerder ziet geen meldingen': MELDING_NIET_AANGEBODEN_AAN_DE_BEHEERDER,
 };

@@ -5,6 +5,7 @@ import {
   type Auditregel,
   type AuditregelOverMelding,
   BeheerTestgegevens,
+  type Geschiedenisregel,
   type NieuweAuditregel,
   type Teamrol,
   type Verdeling,
@@ -13,14 +14,18 @@ import { gebruikerId, herstelRollen, voegRolToe } from '../api/aanmelden.ts';
 import { bsnVan, ONBEKEND_BSN } from '../bsn.ts';
 import {
   apiId,
+  bekendeGebruikers,
   gebruikersnaam,
   gemeentecode,
   gemeenteVan,
   gemeenteVanTeam,
   idUitSpecificatie,
+  idVanTeam,
   isVanDitScenario,
   legTeamVast,
-  teamId,
+  teamnaam,
+  teamsVanHetScenario,
+  teamUitNaam,
   legVast,
   omgeving,
   uniekId,
@@ -57,6 +62,10 @@ interface Schema {
   team: { id: string; naam: string };
   teamlid: { team: string; medewerker: string; rol: string };
   medewerker: { id: string; weergavenaam: string };
+  /** De geschiedenis van migratie 0026; alleen de beheerrol leest ze (ADR-0035, BE-T2). */
+  team_geschiedenis: Geschiedenisrij & { team: string; naam: string | null };
+  teamlid_geschiedenis: Geschiedenisrij & { team: string; medewerker: string; rol: string };
+  medewerker_geschiedenis: Geschiedenisrij & { medewerker: string; weergavenaam: string | null };
   /** De grond van de koppeling (R-006) alleen bij het toevoegen, in `vraagCorrectieAlsTestgegeven`. */
   betrokkenheid: { melding: string; persoon: string; rol: string; koppelgrond?: string; koppelherkomst?: string };
   verslag: { id: string; melding: string };
@@ -130,6 +139,15 @@ interface Schema {
   /** `aangemaakt` heeft een standaardwaarde (now()); een testgegeven zet een vast tijdstip. */
   taak: { id: string; soort: string; melding: string; correctieverzoek: string | null; aangemaakt?: string };
   taakafhandeling: { taak: string; afgehandeld_door: string; tijdstip: string };
+}
+
+/** Wat elke geschiedenis van migratie 0026 heeft; `id` is een bigserial, dus een string. */
+interface Geschiedenisrij {
+  id: string;
+  tijdstip: Date | null;
+  soort: Geschiedenisregel['soort'];
+  actor: string | null;
+  actortype: string | null;
 }
 
 // Een stap die geen team noemt, legt de melding bij het standaardteam uit migratie 0004
@@ -657,6 +675,48 @@ async function ruimDeTeamledenOp(): Promise<void> {
   }
 }
 
+/**
+ * Elk lidmaatschap van een team van dit scenario, ook wat een beheerder via de API toevoegde (beheer.feature): zo
+ * blijft er geen lidmaatschap achter (de omgevingstest telt ze). Het team zelf blijft, met zijn geschiedenis; een team
+ * opheffen kan niet (BH3).
+ */
+async function ruimDeTeamsVanHetScenarioOp(): Promise<void> {
+  for (const { gemeente, id } of teamsVanHetScenario()) {
+    await alsBeheerder(gemeente).deleteFrom('teamlid').where('team', '=', id).execute();
+  }
+}
+
+/**
+ * Wie een regel in de geschiedenis schreef, of wie er lid werd: een naam uit de specificatie, "het beheer" (de
+ * beheerrol, zoals de testgegevens) of "een ander". Alleen de medewerkers en inwoners die het scenario noemt.
+ */
+async function naamBijId(id: string | null, actortype: string | null): Promise<string> {
+  if (actortype === 'beheer') return 'het beheer';
+  if (id === null) return 'niemand';
+  for (const naam of bekendeGebruikers()) if ((await medewerkerId(naam)) === id) return naam;
+  return 'een ander';
+}
+
+/** De gemeenten van de omgeving, in kleine letters (GEMEENTEN). */
+const gemeenten = (): string[] =>
+  omgeving('GEMEENTEN')
+    .split(',')
+    .map((g) => g.trim())
+    .filter((g) => g.length > 0);
+
+/** De gemeente waarin een medewerker staat; een nieuwe medewerker kent de driver alleen bij zijn ID. */
+async function gemeenteVanMedewerkerId(id: string): Promise<string> {
+  for (const gemeente of gemeenten()) {
+    const rij = await alsBeheerder(gemeente)
+      .selectFrom('medewerker')
+      .select('id')
+      .where('id', '=', id)
+      .executeTakeFirst();
+    if (rij) return gemeente;
+  }
+  throw new Error('De medewerker bestaat in geen gemeente');
+}
+
 async function ruimHetPortaalteamOp(): Promise<void> {
   for (const { gemeente, id, versie } of tijdelijk.regels.splice(0)) {
     const db = alsBeheerder(gemeente);
@@ -738,14 +798,14 @@ export class BeheerTestgegevensViaDeDatabase extends BeheerTestgegevens {
     legTeamVast(team, gemeente);
     await alsBeheerder(gemeentecode(gemeente))
       .insertInto('team')
-      .values({ id: teamId(team), naam: team })
+      .values({ id: idVanTeam(team), naam: teamnaam(team) })
       .execute();
   }
 
   async wordtLid(medewerker: string, team: string, rol: Teamrol): Promise<void> {
     const gemeente = gemeenteVanTeam(team);
     if (gemeenteVan(medewerker) !== gemeente) throw new Error(`${medewerker} werkt niet voor de gemeente van ${team}`);
-    const lid = { gemeente, team: teamId(team), medewerker: await medewerkerId(medewerker) };
+    const lid = { gemeente, team: idVanTeam(team), medewerker: await medewerkerId(medewerker) };
     await alsBeheerder(gemeente)
       .insertInto('teamlid')
       .values({ team: lid.team, medewerker: lid.medewerker, rol })
@@ -760,7 +820,7 @@ export class BeheerTestgegevensViaDeDatabase extends BeheerTestgegevens {
   async verlaatTeam(medewerker: string, team: string): Promise<void> {
     await alsBeheerder(gemeenteVanTeam(team))
       .deleteFrom('teamlid')
-      .where('team', '=', teamId(team))
+      .where('team', '=', idVanTeam(team))
       .where('medewerker', '=', await medewerkerId(medewerker))
       .execute();
   }
@@ -777,7 +837,7 @@ export class BeheerTestgegevensViaDeDatabase extends BeheerTestgegevens {
         id: uniekId(melding),
         meldingsdatum,
         toegewezen_aan: consulent === null ? null : await medewerkerId(consulent),
-        team: teamId(team),
+        team: idVanTeam(team),
       })
       .execute();
   }
@@ -796,9 +856,129 @@ export class BeheerTestgegevensViaDeDatabase extends BeheerTestgegevens {
     try {
       await ruimHetPortaalteamOp();
       await ruimDeTeamledenOp();
+      await ruimDeTeamsVanHetScenarioOp();
     } finally {
       await herstelRollen();
     }
+  }
+
+  // Beheer van teams en medewerkers (R-023, ADR-0035). Als beheerrol: de app-rol leest de geschiedenis niet (BE-T2).
+
+  async isBekendAlsMedewerker(medewerker: string): Promise<void> {
+    await geefMedewerkerEenNaamAlsTestgegeven(medewerker, `${medewerker} Synthetisch`);
+  }
+
+  gemeenteVanTeam(team: string): string {
+    return gemeenteVanTeam(team);
+  }
+
+  async isLid(medewerker: string, team: string, rol: Teamrol): Promise<boolean> {
+    const rij = await alsBeheerder(gemeenteVanTeam(team))
+      .selectFrom('teamlid')
+      .select('rol')
+      .where('team', '=', idVanTeam(team))
+      .where('medewerker', '=', await medewerkerId(medewerker))
+      .where('rol', '=', rol)
+      .executeTakeFirst();
+    return rij !== undefined;
+  }
+
+  async teamIn(gemeente: string | null, team: string): Promise<{ naam: string; leden: number } | null> {
+    const db = alsBeheerder(gemeente === null ? gemeenteVanTeam(team) : gemeentecode(gemeente));
+    const rij = await db.selectFrom('team').select('naam').where('id', '=', idVanTeam(team)).executeTakeFirst();
+    if (!rij) return null;
+    const leden = await db.selectFrom('teamlid').select('medewerker').where('team', '=', idVanTeam(team)).execute();
+    return { naam: teamUitNaam(rij.naam), leden: leden.length };
+  }
+
+  async geschiedenisVanTeam(team: string): Promise<readonly Geschiedenisregel[]> {
+    const db = alsBeheerder(gemeenteVanTeam(team));
+    const id = idVanTeam(team);
+    const teamrijen = await db
+      .selectFrom('team_geschiedenis')
+      .selectAll()
+      .where('team', '=', id)
+      .orderBy('id')
+      .execute();
+    const lidrijen = await db
+      .selectFrom('teamlid_geschiedenis')
+      .selectAll()
+      .where('team', '=', id)
+      .orderBy('id')
+      .execute();
+    const regels: Geschiedenisregel[] = [];
+    for (const r of teamrijen) {
+      regels.push({
+        wat: 'team',
+        soort: r.soort,
+        door: await naamBijId(r.actor, r.actortype),
+        wie: null,
+        rol: null,
+        naam: r.naam === null ? null : teamUitNaam(r.naam),
+      });
+    }
+    for (const r of lidrijen) {
+      regels.push({
+        wat: 'lidmaatschap',
+        soort: r.soort,
+        door: await naamBijId(r.actor, r.actortype),
+        wie: await naamBijId(r.medewerker, null),
+        rol: r.rol,
+        naam: null,
+      });
+    }
+    return regels;
+  }
+
+  async geschiedenisVanMedewerker(medewerker: string): Promise<readonly Geschiedenisregel[]> {
+    const rijen = await alsBeheerder(await gemeenteVanMedewerkerId(medewerker))
+      .selectFrom('medewerker_geschiedenis')
+      .selectAll()
+      .where('medewerker', '=', medewerker)
+      .orderBy('id')
+      .execute();
+    const regels: Geschiedenisregel[] = [];
+    for (const r of rijen) {
+      regels.push({
+        wat: 'medewerker',
+        soort: r.soort,
+        door: await naamBijId(r.actor, r.actortype),
+        wie: null,
+        rol: null,
+        naam: r.weergavenaam,
+      });
+    }
+    return regels;
+  }
+
+  async naamVanMedewerker(medewerker: string): Promise<string | null> {
+    const rij = await alsBeheerder(await gemeenteVanMedewerkerId(medewerker))
+      .selectFrom('medewerker')
+      .select('weergavenaam')
+      .where('id', '=', medewerker)
+      .executeTakeFirst();
+    return rij?.weergavenaam ?? null;
+  }
+
+  async auditOverBeheer(
+    gemeente: string,
+    medewerker: string,
+    over: { readonly team: string } | { readonly lid: string } | { readonly medewerker: string },
+  ): Promise<readonly { handeling: string; doel: string; tijdstip: Date }[]> {
+    const [objecttype, objectId] =
+      'team' in over
+        ? ['team', idVanTeam(over.team)]
+        : 'lid' in over
+          ? ['teamlid', idVanTeam(over.lid)]
+          : ['medewerker', over.medewerker];
+    return database(gemeentecode(gemeente))
+      .selectFrom('audit')
+      .select(['handeling', 'doel', 'tijdstip'])
+      .where('actor', '=', await medewerkerId(medewerker))
+      .where('objecttype', '=', objecttype)
+      .where('object_id', '=', objectId)
+      .orderBy('id')
+      .execute();
   }
 
   auditOverMelding(gemeente: string, melding: string): Promise<readonly AuditregelOverMelding[]> {

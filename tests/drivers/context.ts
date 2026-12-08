@@ -12,6 +12,8 @@ const gemeld = new Set<string>();
 export function nieuwScenario(): void {
   achtervoegsel = randomUUID().slice(0, 8);
   gemeld.clear();
+  teamsVanDitScenario.clear();
+  systeemId.clear();
 }
 
 export function legIdVast(id: string): void {
@@ -48,7 +50,43 @@ export const teamId = (team: string): string => uniekId(team).replace(/[^A-Za-z0
 const teamVan = new Map<string, string>();
 export function legTeamVast(team: string, gemeente: string): void {
   teamVan.set(team, gemeentecode(gemeente));
+  teamsVanDitScenario.set(team, gemeentecode(gemeente));
 }
+
+// De teams van dit scenario, met hun gemeente: zo kijken de drivers alleen naar deze teams, nooit naar "alle teams"
+// (LES-0011), en haalt het opruimen alleen hun lidmaatschappen weg. Een team dat een beheerder aanmaakt, krijgt zijn ID
+// van het systeem (R-023, BH1); de driver legt dat hier vast, zoals legIdVast bij een melding uit het portaal.
+const teamsVanDitScenario = new Map<string, string>();
+const systeemId = new Map<string, string>();
+
+export function legTeamIdVast(team: string, id: string, gemeente: string): void {
+  systeemId.set(team, id);
+  legTeamVast(team, gemeente);
+}
+
+/** Het ID van een team uit de specificatie: van het systeem als een beheerder het aanmaakte, anders uit `teamId`. */
+export const idVanTeam = (team: string): string => systeemId.get(team) ?? teamId(team);
+
+/**
+ * De naam van een team uit de specificatie zoals hij in de gemeente staat: met het achtervoegsel van het scenario
+ * ("Team Noord-1a2b3c4d"), zodat de beheerder het team van dit scenario op naam vindt tussen de teams uit eerdere runs
+ * en de demo (beheer.feature). Een naam die het achtervoegsel al heeft (de toegankelijkheidscheck), blijft zoals hij is.
+ */
+export const teamnaam = (team: string): string => (team.endsWith(`-${achtervoegsel}`) ? team : uniekId(team));
+
+/** De teams van dit scenario: naam uit de specificatie, ID en gemeente. */
+export const teamsVanHetScenario = (): readonly { team: string; id: string; gemeente: string }[] =>
+  [...teamsVanDitScenario].map(([team, gemeente]) => ({ team, id: idVanTeam(team), gemeente }));
+
+/** Het team van dit scenario met dit ID, of undefined als het niet van dit scenario is. */
+export const teamBijId = (id: string): string | undefined => teamsVanHetScenario().find((t) => t.id === id)?.team;
+
+/** De naam uit de specificatie bij een naam zoals hij in de gemeente staat; een andere naam blijft zoals hij is. */
+export const teamUitNaam = (naam: string): string =>
+  teamsVanHetScenario().find((t) => teamnaam(t.team) === naam)?.team ?? naam;
+
+/** De medewerkers en inwoners uit de specificatie, met hun gemeente (zie legVast). */
+export const bekendeGebruikers = (): readonly string[] => [...werktVoor.keys()];
 export function gemeenteVanTeam(team: string): string {
   const gemeente = teamVan.get(team);
   if (!gemeente) throw new Error(`Onbekend bij welke gemeente ${team} hoort`);

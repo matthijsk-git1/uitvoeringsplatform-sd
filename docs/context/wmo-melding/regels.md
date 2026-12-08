@@ -843,7 +843,7 @@ zaak volgen`). Wie nog geen persoon is, krijgt een lege lijst zonder auditregel.
   - Een lidmaatschap eindigt niet als de consulent in dat team meldingen heeft die niet zijn afgerond, en niet als
     het team dan geen teamleider meer heeft (BH8).
   - Elke wijziging komt in de geschiedenis en in de audit; de stand van nu bepaalt de toegang (BH5, BH6).
-- Golden cases: nog geen. De specificatie: `tests/specificaties/beheer.feature`, goedgekeurd door Matthijs op 2026-12-07. Dat een beheerder geen andere rol
+- Golden cases: nog geen. De specificatie: `tests/specificaties/beheer.feature`, goedgekeurd door Matthijs op 2026-12-07, uitgevoerd sinds 2026-12-08 (via de API, en op drie scenario's na ook via de werkplek). Dat een beheerder geen andere rol
   heeft, regelt ADR-0035 (BH2), niet deze regel.
 - Code: het doel in `apps/api/src/wmo-melding/domain/doel.ts` en `rol-doel.ts`; de rol in
   `apps/api/src/authenticatie/token-controle.ts`; de regels in `apps/api/src/beheer/domain/beheer.ts` en de routes in

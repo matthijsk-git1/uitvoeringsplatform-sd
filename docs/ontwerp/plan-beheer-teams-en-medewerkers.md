@@ -272,6 +272,8 @@ beheerder ziet alle teams van de gemeente, dus een 404 verraadt niets wat hij ni
 - [F] De testdrivers zijn van spoor 5 (`plan-vervolg-in-sporen.md`, "Gedeelde bestanden"). Dit spoor verandert ze
   niet; een nieuw scenario over beheer komt als concept in `docs/ontwerp/concept-specificaties/beheer.feature`
   (stap 6), en spoor 5 bouwt de laag eronder na goedkeuring.
+  [F] Goedgekeurd op 2026-12-07 en verplaatst op 2026-12-08; spoor 5 bouwde de DSL, de drivers en de stappen op
+  2026-12-08 (`tests/dsl/beheer.ts`, `tests/stappen/beheer.stappen.ts`).
 
 ## Stappen voor de bouw in golf 3
 

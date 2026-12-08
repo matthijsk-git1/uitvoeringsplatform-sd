@@ -1,5 +1,10 @@
 import {
+  type Beheerweigering,
   type DocumentBijDeMelding,
+  type EigenTeam,
+  type Teamrol,
+  type TeamVoorDeBeheerder,
+  type UitkomstBeheer,
   type Documentsoort,
   type Herkomst,
   type NieuwContactmoment,
@@ -23,10 +28,15 @@ import {
   gemeenteVan,
   idUitSpecificatie,
   isVanDitScenario,
+  idVanTeam,
   legIdVast,
+  legTeamIdVast,
   omgeving,
+  teamBijId,
+  teamnaam,
   uniekId,
 } from '../context.ts';
+import { randomUUID } from 'node:crypto';
 import { bsnBij } from '../bsn.ts';
 import { gebruikerId, token } from './aanmelden.ts';
 
@@ -339,6 +349,76 @@ export class WerkMetHetPlatformViaDeApi extends WerkMetHetPlatform {
     if ([404, 409, 422].includes(antwoord.status)) return 'geweigerd';
     throw new Error(`POST /contactmomenten/:id/melding: onverwacht ${antwoord.status}`);
   }
+
+  // De eigen teams van de teamleider (ADR-0034) en het beheer van teams en medewerkers (R-023, ADR-0035). Alleen de
+  // teams van dit scenario; een team dat de beheerder aanmaakt, heet met het achtervoegsel van het scenario, en zijn ID
+  // van het systeem legt de driver vast.
+
+  async mijnTeams(): Promise<readonly EigenTeam[]> {
+    const antwoord = await this.#vraag('/mijn-teams');
+    if (antwoord.status !== 200) throw new Error(`GET /mijn-teams: ${antwoord.status}`);
+    const { teams } = (await antwoord.json()) as { teams: { id: string; consulenten: { naam: string | null }[] }[] };
+    return teams.flatMap((t) => {
+      const team = teamBijId(t.id);
+      return team === undefined ? [] : [{ team, consulenten: t.consulenten.map((c) => c.naam) }];
+    });
+  }
+
+  async teamsVanDeGemeente(): Promise<readonly TeamVoorDeBeheerder[]> {
+    const antwoord = await this.#vraag('/beheer/teams');
+    if (antwoord.status !== 200) throw new Error(`GET /beheer/teams: ${antwoord.status}`);
+    const { teams } = (await antwoord.json()) as {
+      teams: { id: string; leden: { naam: string | null; rol: Teamrol }[] }[];
+    };
+    return teams.flatMap((t) => {
+      const team = teamBijId(t.id);
+      return team === undefined ? [] : [{ team, leden: t.leden.map(({ naam, rol }) => ({ naam, rol })) }];
+    });
+  }
+
+  async maakTeam(team: string): Promise<UitkomstBeheer> {
+    const antwoord = await this.#vraag('/beheer/teams', 'POST', { naam: team === '' ? '' : teamnaam(team) });
+    if (antwoord.status === 201) {
+      const { id } = (await antwoord.json()) as { id: string };
+      legTeamIdVast(team, id, gemeenteVan(this.#consulent));
+      return 'gelukt';
+    }
+    return beheerweigering(antwoord, 'POST /beheer/teams');
+  }
+
+  async hernoemTeam(team: string, nieuweNaam: string): Promise<UitkomstBeheer> {
+    const pad = `/beheer/teams/${encodeURIComponent(idVanTeam(team))}/naam`;
+    return beheeruitkomst(await this.#vraag(pad, 'PUT', { naam: teamnaam(nieuweNaam) }), `PUT ${pad}`);
+  }
+
+  async voegLidToe(team: string, medewerker: string, rol: Teamrol): Promise<UitkomstBeheer> {
+    const pad = `/beheer/teams/${encodeURIComponent(idVanTeam(team))}/leden`;
+    const id = await gebruikerId(gemeenteVan(medewerker), gebruikersnaam(medewerker));
+    return beheeruitkomst(await this.#vraag(pad, 'POST', { medewerker: id, rol }), `POST ${pad}`);
+  }
+
+  async beeindigLidmaatschap(team: string, medewerker: string, rol: Teamrol): Promise<UitkomstBeheer> {
+    const pad = `/beheer/teams/${encodeURIComponent(idVanTeam(team))}/leden/beeindigen`;
+    const id = await gebruikerId(gemeenteVan(medewerker), gebruikersnaam(medewerker));
+    return beheeruitkomst(await this.#vraag(pad, 'POST', { medewerker: id, rol }), `POST ${pad}`);
+  }
+
+  async voegMedewerkerToe(
+    naam: string,
+  ): Promise<{ readonly medewerker: string } | { readonly geweigerd: Beheerweigering }> {
+    // Een vers ID in de vorm van een account-ID, dat bij geen account in de realm hoort (beheer.feature).
+    const id = randomUUID();
+    const uitkomst = await beheeruitkomst(
+      await this.#vraag('/beheer/medewerkers', 'POST', { id, naam }),
+      'POST /beheer/medewerkers',
+    );
+    return uitkomst === 'gelukt' ? { medewerker: id } : uitkomst;
+  }
+
+  async wijzigNaamVanMedewerker(medewerker: string, naam: string): Promise<UitkomstBeheer> {
+    const pad = `/beheer/medewerkers/${encodeURIComponent(medewerker)}/naam`;
+    return beheeruitkomst(await this.#vraag(pad, 'PUT', { naam }), `PUT ${pad}`);
+  }
 }
 
 /** Wat de API over een vastgelegd contactmoment teruggeeft (`Vastgelegd` in application/contactmoment.ts). */
@@ -361,4 +441,33 @@ async function afhandeling(antwoord: Response): Promise<UitkomstAfhandelen> {
   if (antwoord.status === 200) return 'afgehandeld';
   if ([404, 409, 422].includes(antwoord.status)) return 'geweigerd';
   throw new Error(`Een correctie afhandelen: onverwacht ${antwoord.status}`);
+}
+
+/** De vaste redenen van een 422 bij het beheer (`BEHEERFOUTEN` in apps/api/src/beheer/domain/beheer.ts). */
+const BEHEERFOUTEN: readonly Beheerweigering[] = [
+  'naam ongeldig',
+  'al lid',
+  'geen lid',
+  'medewerker bestaat al',
+  'nog werk in dit team',
+  'laatste teamleider',
+];
+
+/** 200 of 201 is gelukt; anders de weigering (R-023, BE-R2). */
+async function beheeruitkomst(antwoord: Response, wat: string): Promise<UitkomstBeheer> {
+  if (antwoord.status === 200 || antwoord.status === 201) return 'gelukt';
+  return beheerweigering(antwoord, wat);
+}
+
+/** 403 zonder de rol beheerder, 404 onbekend in de eigen gemeente, 422 met een vaste reden; anders een fout. */
+async function beheerweigering(antwoord: Response, wat: string): Promise<{ readonly geweigerd: Beheerweigering }> {
+  if (antwoord.status === 403) return { geweigerd: 'geen beheerder' };
+  if (antwoord.status === 404) return { geweigerd: 'niet gevonden' };
+  if (antwoord.status === 422) {
+    const { reden } = (await antwoord.json()) as { reden?: unknown };
+    const bekend = BEHEERFOUTEN.find((f) => f === reden);
+    if (bekend) return { geweigerd: bekend };
+    throw new Error(`${wat}: onverwacht 422, reden ${JSON.stringify(reden)}`);
+  }
+  throw new Error(`${wat}: onverwacht ${antwoord.status}`);
 }

@@ -1,6 +1,7 @@
 # Dunne schil om scripts/ci/ (ADR-0008). Actions staan op een commit-SHA met de versie als
 # commentaar; Dependabot houdt die pins bij. De runner staat vast op ubuntu-24.04; overstappen
-# naar een nieuwe Ubuntu gebeurt bewust, in een eigen pull request.
+# naar een nieuwe Ubuntu gebeurt bewust, in een eigen pull request. Alleen de job wijzigingen
+# draait op ubuntu-slim (zie daar).
 name: ci
 
 on:
@@ -87,8 +88,12 @@ jobs:
       - name: Eigen code scannen op onveilige patronen
         run: bash scripts/ci/sast.sh
 
-  # Images bouwen, SBOM per image en scan op kwetsbaarheden (ADR-0022). Vraagt Docker.
+  # Images bouwen, SBOM per image en scan op kwetsbaarheden (ADR-0022). Vraagt Docker. Slaat over op
+  # een pull request met alleen documentatie (wijzigingen, output zwaar); de build ziet docs/ niet
+  # (.dockerignore). Zelfde vorm van `if` als cluster: faalt wijzigingen, dan draait de job juist.
   images:
+    needs: wijzigingen
+    if: ${{ !cancelled() && (needs.wijzigingen.result != 'success' || needs.wijzigingen.outputs.zwaar != 'nee') }}
     runs-on: ubuntu-24.04
     timeout-minutes: 15
     steps:
@@ -107,43 +112,36 @@ jobs:
           path: ${{ runner.temp }}/sbom/
           if-no-files-found: error
 
-  # Raakt deze wijziging het cluster (ADR-0021, aanvulling 2026-11-12)? Op een pull request: de
-  # gewijzigde paden door scripts/ci/cluster-nodig.sh. Faalt de diff, dan ja. Op main, de schedule
-  # en handmatig: altijd ja. De SHA's gaan via env, niet als expressie in run (tegen injectie).
+  # Welke jobs moeten voor deze wijziging draaien (ADR-0021, aanvullingen 2026-11-12 en 2026-12-08;
+  # ADR-0022, aanvulling 2026-12-08)? Op een pull request: de gewijzigde paden door de scripts
+  # cluster-nodig.sh, zware-jobs-nodig.sh en images-van-anderen-nodig.sh. Faalt de diff, dan ja. Op
+  # main, de schedule en handmatig: altijd ja. De logica staat in scripts/ci/wijzigingen.sh; de SHA's
+  # gaan via env, niet als expressie in run (tegen injectie).
+  #
+  # ubuntu-slim: één core in een container, een derde van de prijs. De job doet alleen git diff en
+  # bash, en duurt tien seconden. De runner is niet op een Ubuntu-versie vast te zetten; faalt hij,
+  # dan draait elke job die erop wacht (bij twijfel draaien).
   wijzigingen:
-    runs-on: ubuntu-24.04
+    runs-on: ubuntu-slim
     timeout-minutes: 5
     permissions:
       contents: read
     outputs:
       cluster: ${{ steps.besluit.outputs.cluster }}
+      zwaar: ${{ steps.besluit.outputs.zwaar }}
+      images_van_anderen: ${{ steps.besluit.outputs.images_van_anderen }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           fetch-depth: 0
           persist-credentials: false
-      - name: Moet de job cluster draaien?
+      - name: Welke jobs moeten draaien?
         id: besluit
         env:
           GEBEURTENIS: ${{ github.event_name }}
           BASE: ${{ github.event.pull_request.base.sha }}
           HEAD: ${{ github.event.pull_request.head.sha }}
-        run: |
-          reden="$RUNNER_TEMP/cluster-nodig.txt"
-          if [ "$GEBEURTENIS" != pull_request ]; then
-            cluster=ja
-            echo "$GEBEURTENIS: altijd volledig" >"$reden"
-          elif paden=$(git diff --name-only --no-renames "$BASE...$HEAD"); then
-            cluster=$(printf '%s\n' "$paden" | bash scripts/ci/cluster-nodig.sh 2>"$reden")
-          else
-            cluster=ja
-            echo "git diff faalde: bij twijfel ja" >"$reden"
-          fi
-          # Alles wat geen ja of nee is, wordt ja. Een if en geen case op één regel: de bash-parser
-          # van Semgrep leest die case niet (sast faalt op PartialParsing).
-          if [ "$cluster" != ja ] && [ "$cluster" != nee ]; then cluster=ja; fi
-          echo "cluster=$cluster" >>"$GITHUB_OUTPUT"
-          echo "Job cluster: **$cluster** ($(tail -1 "$reden"))" >>"$GITHUB_STEP_SUMMARY"
+        run: bash scripts/ci/wijzigingen.sh
 
   # Het lokale cluster van niets: kind, images, cosign, Flux, rooktest, de specificaties via de
   # browser en een hersteloefening (ADR-0021, ADR-0022, ADR-0006). Vraagt Docker en netwerk naar
@@ -187,9 +185,50 @@ jobs:
           path: ${{ runner.temp }}/browser-sporen/
           if-no-files-found: ignore
 
-  omgeving:
+  # Scan van de images van anderen (postgres, Keycloak, SeaweedFS, Mailpit) op een pull request die
+  # zo'n image of de scan zelf raakt: blokkerend op HIGH en CRITICAL met een fix, en de handtekening
+  # van SeaweedFS tegen de publieke Sigstore (ADR-0022, aanvulling 2026-11-12; ADR-0023, aanvulling
+  # 2026-11-13). Tot 2026-12-08 een eigen workflow met een eigen job die de paden bekeek; nu beslist
+  # wijzigingen. De dagelijkse scan op main met het issue staat in images-van-anderen.yml.
+  images-van-anderen:
+    needs: wijzigingen
+    if: ${{ !cancelled() && github.event_name == 'pull_request' && (needs.wijzigingen.result != 'success' || needs.wijzigingen.outputs.images_van_anderen != 'nee') }}
     runs-on: ubuntu-24.04
     timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      # Voor de lijst en de uitslag (scripts/ci/images-van-anderen.mjs).
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version-file: .nvmrc
+      - name: cosign (vaste checksum, scripts/ci/cluster-tools.sh)
+        run: bash scripts/ci/cluster-tools.sh "$RUNNER_TEMP/bin" cosign
+      - name: Handtekening van SeaweedFS controleren
+        run: bash scripts/ci/images-van-anderen-handtekening.sh
+      # Zonder RAPPORT: blokkerend.
+      - name: Images van anderen scannen
+        run: bash scripts/ci/images-van-anderen.sh
+        env:
+          SBOM_MAP: ${{ runner.temp }}/sbom
+      - name: SBOM's bewaren
+        if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: sbom-images-van-anderen
+          path: ${{ runner.temp }}/sbom/
+          if-no-files-found: ignore
+
+  # Slaat over op een pull request met alleen documentatie (wijzigingen, output zwaar): niets in deze
+  # job leest docs/. Zelfde vorm van `if` als cluster: faalt wijzigingen, dan draait de job juist.
+  # timeout-minutes: de job duurt gemiddeld ruim elf minuten en groeit met elke specificatie (15 was
+  # de grens tot 2026-12-08).
+  omgeving:
+    needs: wijzigingen
+    if: ${{ !cancelled() && (needs.wijzigingen.result != 'success' || needs.wijzigingen.outputs.zwaar != 'nee') }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:

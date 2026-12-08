@@ -1,6 +1,6 @@
 # language: nl
-# CONCEPT van Claude Code, 2026-12-05 (opdracht van Matthijs: concept-specificaties voor gebouwd gedrag zonder
-#   specificatie). Ter goedkeuring door Matthijs; daarna verplaatst naar tests/specificaties/ (zie README.md in deze
+# Goedgekeurd door Matthijs, 2026-12-08. Concept van Claude Code, 2026-12-05 (opdracht van Matthijs: concept-specificaties voor gebouwd gedrag zonder
+#   specificatie). Wacht op het verplaatsen door Matthijs naar tests/specificaties/ (zie README.md in deze
 #   map). Cucumber leest deze map niet.
 # Bron: docs/context/wmo-melding/regels.md (R-014, R-015, R-016); ADR-0028, ADR-0029. De code: de use cases
 #   apps/api/src/wmo-melding/application/verslag-reageren.ts, eigen-verslag-inzien.ts en eigen-zaak-inzien.ts,

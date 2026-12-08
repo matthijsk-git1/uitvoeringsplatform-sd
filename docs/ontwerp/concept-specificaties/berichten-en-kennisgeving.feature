@@ -1,5 +1,5 @@
 # language: nl
-# CONCEPT van Claude Code, 2026-12-05. Ter goedkeuring door Matthijs; daarna verplaatst naar tests/specificaties/ (zie
+# Goedgekeurd door Matthijs, 2026-12-08. Concept van Claude Code, 2026-12-05. Wacht op het verplaatsen door Matthijs naar tests/specificaties/ (zie
 #   README.md in deze map). Cucumber leest deze map niet.
 # Bron: docs/context/wmo-melding/regels.md (R-005, R-008, R-021; R-VB1 in besluiten-briefing-b.md); B-007 art. 2:8,
 #   2:10 lid 1, 2:19 onder b en 2:25; ADR-0031; docs/dreigingsmodel/kennisgeving.md. De code: de use cases

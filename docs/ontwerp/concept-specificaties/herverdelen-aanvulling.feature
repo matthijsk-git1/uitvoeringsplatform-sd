@@ -1,5 +1,5 @@
 # language: nl
-# CONCEPT van Claude Code, 2026-12-05. Ter goedkeuring door Matthijs; daarna verplaatst naar tests/specificaties/ (zie
+# Goedgekeurd door Matthijs, 2026-12-08. Concept van Claude Code, 2026-12-05. Wacht op het verplaatsen door Matthijs naar tests/specificaties/ (zie
 #   README.md in deze map), als eigen bestand of als aanvulling op herverdelen.feature. Cucumber leest deze map niet.
 # Bron: docs/context/wmo-melding/regels.md (R-005, R-010, R-022); besluit van de eigenaar 2026-11-13 (T4 en W5 in
 #   docs/dreigingsmodel/verdelen.md); T3, ADR-0015, ADR-0020. De code: de use case

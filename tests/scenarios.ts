@@ -141,6 +141,11 @@ const MELDING_NIET_AANGEBODEN_AAN_DE_BEHEERDER =
 const MELDING_VAN_EEN_ANDERE_GEMEENTE_NIET_TE_KIEZEN =
   'in de browser logt Anita in bij haar eigen gemeente en kan zij de melding van Kees niet kiezen; alleen de API-run (R-024)';
 
+// Het portaal biedt melden namens een ander niet aan. Via de API in de browserrun kan niet overal: in het cluster is de
+// API van buiten niet bereikbaar en is er geen testclient (dreigingsmodel M2). Besloten door Matthijs, 2026-12-08.
+const MELDEN_NAMENS_NIET_AANGEBODEN =
+  'het portaal biedt melden namens een ander niet aan; alleen de API-run (R-007, R-024)';
+
 export const ALLEEN_VIA_DE_API: Readonly<Record<string, string>> = {
   // teamwerkvoorraad.feature. De andere elf, en het scenario over Vlietdorp in melden-in-het-portaal.feature, lopen
   // ook via de browser: het scherm teamwerkvoorraad en het adres van de zaak (T1; plan van aanpak, keuze 6).
@@ -171,8 +176,8 @@ export const ALLEEN_VIA_DE_API: Readonly<Record<string, string>> = {
   'Een beheerder kan een team van een andere gemeente niet wijzigen': TEAM_VAN_EEN_ANDERE_GEMEENTE_NIET_AANGEBODEN,
   'Een teamleider kan geen lid aan een team toevoegen': BEHEER_ZONDER_DE_ROL_NIET_AANGEBODEN,
   'Een beheerder ziet geen meldingen': MELDING_NIET_AANGEBODEN_AAN_DE_BEHEERDER,
-  // wie-zag-mijn-gegevens.feature. De andere vijf lopen ook via de browser: "Wie zag mijn gegevens" in het portaal. Bij
-  // de melding namens gaat alleen het melden zelf via de API; dat biedt het portaal niet aan (Matthijs, 2026-12-08).
+  // wie-zag-mijn-gegevens.feature. De andere vier lopen ook via de browser: "Wie zag mijn gegevens" in het portaal.
+  'Bij een melding namens ziet de cliënt de raadplegingen, de melder niet': MELDEN_NAMENS_NIET_AANGEBODEN,
   'Een inwoner van een andere gemeente ziet de raadplegingen van Kees niet':
     MELDING_VAN_EEN_ANDERE_GEMEENTE_NIET_TE_KIEZEN,
 };

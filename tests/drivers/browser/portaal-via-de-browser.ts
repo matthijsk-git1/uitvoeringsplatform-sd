@@ -11,7 +11,6 @@ import {
   type UitkomstMelden,
   type VerslagVoorDeInwoner,
 } from '../../dsl/poorten.ts';
-import { GebruikHetPortaalViaDeApi } from '../api/portaal-via-de-api.ts';
 import { legIdVast, omgeving } from '../context.ts';
 import { kalenderdatum } from './datum.ts';
 import { nieuweContext, stuurInlogInHetPortaal } from './werk-via-de-browser.ts';
@@ -139,11 +138,13 @@ export class GebruikHetPortaalViaDeBrowser extends GebruikHetPortaal {
   }
 
   /**
-   * Het portaal biedt melden namens een ander niet aan (alleen voor zichzelf). Deze voorbereiding gaat daarom via de API
-   * (besluit van Matthijs, 2026-12-08, voor wie-zag-mijn-gegevens.feature); wat de inwoners daarna zien, via het portaal.
+   * Het portaal biedt melden namens een ander niet aan (alleen voor zichzelf). Het scenario dat het nodig heeft, staat in
+   * ALLEEN_VIA_DE_API (tests/scenarios.ts; besluit van Matthijs, 2026-12-08).
    */
-  meldNamens(cliënt: string, instemmingPortaal: boolean): Promise<UitkomstMelden> {
-    return new GebruikHetPortaalViaDeApi(this.#inwoner).meldNamens(cliënt, instemmingPortaal);
+  meldNamens(cliënt: string): Promise<UitkomstMelden> {
+    return Promise.reject(
+      new Error(`Het portaal biedt melden namens ${cliënt} niet aan; dit scenario loopt alleen via de API`),
+    );
   }
 
   /** Wie zag mijn gegevens (`/raadplegingen`): per kaart de dag, Wie, Wat, Waarvoor en zo nodig Bij (R-024). */

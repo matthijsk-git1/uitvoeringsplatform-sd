@@ -882,7 +882,7 @@ zaak volgen`). Wie nog geen persoon is, krijgt een lege lijst zonder auditregel.
   - [Q] Hoe lang auditregels bewaard blijven (archiefcollega). Tot dan toont het scherm wat in de audit staat.
 - Golden cases: GC-070 tot en met GC-074 (Matthijs, 2026-12-07), getoetst in
   `raadplegingen-bekijken.test.ts`. De specificatie: `tests/specificaties/wie-zag-mijn-gegevens.feature`,
-  goedgekeurd door Matthijs op 2026-12-07, uitgevoerd sinds 2026-12-08 (via de API, en op één scenario na ook via
+  goedgekeurd door Matthijs op 2026-12-07, uitgevoerd sinds 2026-12-08 (via de API, en op twee scenario's na ook via
   het portaal).
 - Code: `apps/api/src/wmo-melding/domain/raadpleging.ts`; de use case `application/raadplegingen-bekijken.ts`
   (`RAADPLEGINGEN_VELDEN`); de afleiding per objecttype in `adapters/database/raadplegingen-opslag.ts`; de route

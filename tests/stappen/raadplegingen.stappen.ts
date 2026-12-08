@@ -80,8 +80,8 @@ BeforeStep({ timeout: 5 * TIMEOUT_PER_INLOG_MS }, async ({ gherkinDocument, pick
   }
 });
 
-// Het portaal biedt melden namens een ander niet aan; in de browserrun doet de driver dit via de API (besluit van
-// Matthijs, 2026-12-08). Wat de inwoners daarna zien, gaat wel via het portaal.
+// Het portaal biedt melden namens een ander niet aan; het scenario staat daarom in ALLEEN_VIA_DE_API (besluit van
+// Matthijs, 2026-12-08).
 Given(
   '{string} heeft zich gemeld namens {string} zonder in te stemmen met berichten via het portaal',
   (melder: string, cliënt: string) => {

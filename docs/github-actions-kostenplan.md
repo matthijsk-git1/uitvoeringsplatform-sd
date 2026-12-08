@@ -1,7 +1,7 @@
 # Plan: zuiniger met GitHub Actions, ook als we meer gaan bouwen
 
-Stand 2026-12-08, gemeten op `main` en via de API van GitHub. Status: [P] voorstel, wacht op besluit van
-Matthijs. Er is nog geen workflow aangepast.
+Stand 2026-12-08, gemeten op `main` en via de API van GitHub. Status: [F] akkoord van Matthijs op 2026-12-08
+op de volgorde in drie pull requests (zie "Uitvoering" onderaan). De rest is [P] voorstel.
 
 Labels: [F] feit met bron of meting, [P] voorstel, [A] aanname, [Q] open vraag.
 
@@ -478,6 +478,24 @@ Wat wel slimmer draait, met het risico erbij:
 - B7. Budget instellen: welk bedrag, met of zonder stop? En het bedrag van de factuur van november, om de
   rekenwijze te ijken.
 - B8. `timeout-minutes` van `omgeving` nu al verhogen, of eerst S1? De job zit op driekwart van zijn grens.
+
+## Uitvoering
+
+Akkoord van Matthijs, 2026-12-08: drie pull requests, in deze volgorde.
+
+1. Q1, Q2, Q4, Q5 en de time-out van `omgeving` (B8). In dezelfde pull request als dit plan.
+   - Q1: alleen `wijzigingen` draait op `ubuntu-slim`. `issue` blijft op ubuntu-24.04: die job draait alleen
+     dagelijks en met de hand, gebruikt `gh`, en is op een pull request niet te toetsen. De winst was $0,10 per
+     maand.
+   - Q4: de regel is `docs/` en een `.md` in de root. Een `.md` in een andere map telt als code. Op de gemeten
+     30 dagen: 31 pull requests, 650 minuten aan `omgeving` en `images`.
+   - Q5: de job heet `images-van-anderen`. Na de merge zet Matthijs die naam in de ruleset `main` als verplichte
+     check.
+   - B8: de time-out van `omgeving` is 20 minuten.
+   - Vastgelegd in ADR-0021, ADR-0022 en ADR-0009, elk met een aanvulling van 2026-12-08.
+2. Q3 (main slaat over wat op dezelfde inhoud al groen was), met het meetscript. Eerst de aanvulling op
+   ADR-0021 ter goedkeuring.
+3. S2 (de poort). Kan niet zonder Q3. Eerst nakijken of de ruleset "Require merge queue" aanbiedt.
 
 ## Bijlage: zo is gemeten
 

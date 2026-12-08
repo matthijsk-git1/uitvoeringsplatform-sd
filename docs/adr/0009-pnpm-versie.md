@@ -197,3 +197,24 @@ Gevolgen:
 - [Q] De cooldown van 7 dagen geldt in de praktijk niet voor Keycloak (quay.io), ook niet in compose.
   Accepteren, of Keycloak op een andere manier laten wachten?
 - Omkeerbaarheid: hoog. Terug is de twee items weer los zetten, met een eigen schema.
+
+## Aanvulling (2026-12-08, Dependabot zet geen labels meer)
+
+Akkoord van Matthijs op het plan (`docs/github-actions-kostenplan.md`, Q2), 2026-12-08.
+
+- [F] `ci.yml` start opnieuw op het type `labeled`, voor het label `cluster` (ADR-0021, aanvulling
+  2026-11-12). Dependabot zet bij het openen van een pull request labels (`dependencies` en een label
+  per ecosystem). De run van `labeled` brak daardoor de run van `opened` binnen een seconde af. In de
+  30 dagen tot 2026-12-08 gebeurde dat bij ongeveer 40 runs; elke job van de afgebroken run kostte
+  toch een minuut, samen 178 minuten (meting in het plan).
+- [F] Elk item in `.github/dependabot.yml` en de groep `images-van-anderen` heeft nu `labels: []`.
+  Volgens de optiereferentie van GitHub haalt een lege lijst alle labels weg, ook de standaardlabels
+  (https://docs.github.com/en/code-security/dependabot/working-with-dependabot/dependabot-options-reference,
+  sectie `labels`; gelezen 2026-12-08 als samenvatting van de pagina, niet woordelijk).
+- [F] Niets in de repository gebruikt die labels: de scripts kennen alleen `kwetsbaarheid-image`
+  (het issue van de dagelijkse scan) en `cluster`.
+- [A] Niet getoetst: dat een lege lijst op de groep is toegestaan en dat de labels van groep en item
+  samen leeg blijven (de aanvulling van 2026-11-13 noemt ze "opgeteld"). Dat blijkt bij de eerstvolgende
+  pull request van Dependabot: geen labels, en één run van `ci` die niet meteen is afgebroken. Neemt
+  GitHub het bestand niet aan, dan staat dat onder Insights, Dependency graph, Dependabot.
+- Omkeerbaarheid: hoog. Terug is de regels `labels: []` weghalen.

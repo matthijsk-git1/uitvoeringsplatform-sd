@@ -104,7 +104,19 @@ const MIJN_TEAMS_NOG_NIET_GEBOUWD =
 const REAGEREN_OP_HET_VERSLAG_NOG_NIET_GEBOUWD =
   'de stappen voor reageren-op-het-verslag zijn nog niet gebouwd: DSL, drivers en stappen (spoor 5)';
 
+// verslag-versies.feature: goedgekeurd door Matthijs op 2026-12-08 en door hem verplaatst. Uitgesteld tot de DSL,
+// de drivers en de stappen er zijn (spoor 5, stap 4).
+const VERSLAG_VERSIES_NOG_NIET_GEBOUWD =
+  'de stappen voor verslag-versies zijn nog niet gebouwd: DSL, drivers en stappen (spoor 5)';
+
 export const UITGESTELD: Readonly<Record<string, string>> = {
+  'De consulent ziet wat er veranderde in de nieuwe versie': VERSLAG_VERSIES_NOG_NIET_GEBOUWD,
+  'Bij de eerste versie is er niets te vergelijken': VERSLAG_VERSIES_NOG_NIET_GEBOUWD,
+  'Een andere consulent ziet niet wat er veranderde': VERSLAG_VERSIES_NOG_NIET_GEBOUWD,
+  'Verstrekken wat intussen elders is opgeslagen, kan niet': VERSLAG_VERSIES_NOG_NIET_GEBOUWD,
+  'Na opnieuw openen verstrekt de consulent het verslag zoals het nu is': VERSLAG_VERSIES_NOG_NIET_GEBOUWD,
+  'Een correctie verwerken terwijl het concept intussen elders is opgeslagen, kan niet':
+    VERSLAG_VERSIES_NOG_NIET_GEBOUWD,
   'De inwoner zegt alleen dat het verslag klopt': REAGEREN_OP_HET_VERSLAG_NOG_NIET_GEBOUWD,
   'Niet eens met de oplossing, en toch een aanvraag kunnen doen': REAGEREN_OP_HET_VERSLAG_NOG_NIET_GEBOUWD,
   'De laatste reactie telt, voor de inwoner en voor de consulent': REAGEREN_OP_HET_VERSLAG_NOG_NIET_GEBOUWD,

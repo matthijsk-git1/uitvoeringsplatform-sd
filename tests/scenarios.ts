@@ -129,7 +129,17 @@ const HERVERDELEN_AANVULLING_NOG_NIET_GEBOUWD =
 const BERICHTEN_EN_KENNISGEVING_NOG_NIET_GEBOUWD =
   'de stappen voor berichten-en-kennisgeving zijn nog niet gebouwd: DSL, drivers en stappen (spoor 5)';
 
+// melden-namens-een-ander.feature: goedgekeurd door Matthijs op 2026-12-08 en door hem verplaatst. Uitgesteld tot de DSL,
+// de drivers en de stappen er zijn (spoor 5, stap 4).
+const MELDEN_NAMENS_EEN_ANDER_NOG_NIET_GEBOUWD =
+  'de stappen voor melden-namens-een-ander zijn nog niet gebouwd: DSL, drivers en stappen (spoor 5)';
+
 export const UITGESTELD: Readonly<Record<string, string>> = {
+  'Een inwoner meldt namens een ander; de melding staat bij de zaken van de cliënt':
+    MELDEN_NAMENS_EEN_ANDER_NOG_NIET_GEBOUWD,
+  'Wie namens een ander meldde, ziet de inhoud van de melding niet': MELDEN_NAMENS_EEN_ANDER_NOG_NIET_GEBOUWD,
+  'Wie namens een ander meldde, leest het verslag niet; de cliënt wel': MELDEN_NAMENS_EEN_ANDER_NOG_NIET_GEBOUWD,
+  'Instemmen bij een melding namens een ander geldt niet voor de cliënt': MELDEN_NAMENS_EEN_ANDER_NOG_NIET_GEBOUWD,
   'De inwoner opent de ontvangstbevestiging bij de berichten': BERICHTEN_EN_KENNISGEVING_NOG_NIET_GEBOUWD,
   'Een inwoner kan het bericht van een ander niet openen': BERICHTEN_EN_KENNISGEVING_NOG_NIET_GEBOUWD,
   'De inwoner geeft een e-mailadres op voor de kennisgeving': BERICHTEN_EN_KENNISGEVING_NOG_NIET_GEBOUWD,

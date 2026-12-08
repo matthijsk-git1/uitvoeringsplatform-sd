@@ -89,6 +89,12 @@ bash scripts/ci/test-images-van-anderen-handtekening.sh
 stap "Wanneer de job cluster draait (ADR-0021)" "Elk pad dat het cluster raakt, en elke twijfel, zet de job cluster aan"
 bash scripts/ci/test-cluster-nodig.sh
 
+stap "Wanneer omgeving en images overslaan (ADR-0021)" "Alleen een pull request met niets dan documentatie slaat de zware jobs over; elke twijfel draait ze"
+bash scripts/ci/test-zware-jobs-nodig.sh
+
+stap "De job wijzigingen (ADR-0021)" "Een andere gebeurtenis dan een pull request, of een diff die niet lukt, laat elke job draaien"
+bash scripts/ci/test-wijzigingen.sh
+
 stap "Status van de ADR's (#99)" "De tabel in \`docs/adr/README.md\` noemt dezelfde status als elk ADR-bestand"
 node scripts/ci/controleer-adr-status.mjs
 

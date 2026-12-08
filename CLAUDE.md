@@ -79,7 +79,7 @@ TypeScript strict; geen `any` zonder reden in een commentaar.
   buiten), dan de apps, en een rooktest die via de werkplek inlogt als `fatima` en via het portaal
   als `kees` (ADR-0026), en als `kees` met een eigen adres meldt tot de kennisgeving in Mailpit staat
   (ADR-0031); meldt de tijd tegen de doeltijd van 15 minuten. De handtekening van SeaweedFS (publieke
-  Sigstore) controleert de workflow `images-van-anderen`; `cluster:op` alleen met `CONTROLEER_SEAWEEDFS=ja`
+  Sigstore) controleert de job `images-van-anderen` van `ci.yml`; `cluster:op` alleen met `CONTROLEER_SEAWEEDFS=ja`
   (ADR-0023, aanvulling 2026-11-13). Daarna
   `https://localhost:5173` (werkplek) en `https://localhost:5174` (portaal); wachtwoorden van de
   testgebruikers alleen in de terminal. Vereist Docker, kind v0.33.0, flux v2.9.6, cosign v3.1.3,
@@ -146,6 +146,12 @@ TypeScript strict; geen `any` zonder reden in een commentaar.
   Op een PR draait de job alleen als `scripts/ci/cluster-nodig.sh` `ja` zegt of met het label
   `cluster`; op main, in de schedule en handmatig altijd (ADR-0021; getest in
   `scripts/ci/test-cluster-nodig.sh`, in `pnpm controle`)
+- `bash scripts/ci/wijzigingen.sh`: de job `wijzigingen` van `ci.yml`: zegt op een PR per groep jobs of ze
+  draaien (`cluster`: `cluster-nodig.sh`; `omgeving` en `images`: `zware-jobs-nodig.sh`, alleen `nee` als elk
+  pad onder `docs/` valt of een `.md` in de root is; `images-van-anderen`: `images-van-anderen-nodig.sh`). Bij
+  twijfel, op main, in de schedule en handmatig draait alles; `controles` en de scans draaien altijd. Leest
+  `GEBEURTENIS`, `BASE` en `HEAD` (ADR-0021, aanvulling 2026-12-08; getest in `scripts/ci/test-wijzigingen.sh`
+  en `test-zware-jobs-nodig.sh`, in `pnpm controle`; vereist git)
 - `pnpm controle`: alle controles die de pipeline ook draait, behalve de omgevingstest; vereist kubectl en de
   binaries van postgres (`initdb`, `pg_ctl`, `psql`, `pg_dump`, `pg_restore`; voor `scripts/ci/test-herstel-audit.sh`)
 - `pnpm controle:omgeving`: start postgres en Keycloak met wegwerpwachtwoorden, controleert
@@ -297,10 +303,11 @@ TypeScript strict; geen `any` zonder reden in een commentaar.
   `infra/k8s/base/basis/` (postgres, Keycloak, SeaweedFS, Mailpit; niet het gereedschap voor het lokale
   cluster), met de uitzonderingen uit `scripts/ci/trivy/uitzonderingen-images.yaml` (elk met reden en
   einddatum, hoogstens 30 dagen na vandaag, 14 onder de kop `# Eigen images`; `pnpm controle` toetst dat). Faalt op HIGH of CRITICAL met een fix (zonder fix alleen
-  gemeld); met `RAPPORT=<bestand>` een rapport met alles en geen fout op een bevinding. Workflow `images van
-  anderen`, zonder `paths:`: de job `nodig` (`scripts/ci/images-van-anderen-nodig.sh`, bij twijfel ja)
-  laat `scan` overslaan op een PR die `infra/compose/docker-compose.yml`, `infra/k8s/base/basis/` en de scan
-  niet raakt; dagelijks op main met één issue (label `kwetsbaarheid-image`, ADR-0022). Optioneel
+  gemeld); met `RAPPORT=<bestand>` een rapport met alles en geen fout op een bevinding. Op een PR de job
+  `images-van-anderen` in `ci.yml`: de job `wijzigingen` (`scripts/ci/images-van-anderen-nodig.sh`, bij twijfel ja)
+  laat hem overslaan op een PR die `infra/compose/docker-compose.yml`, `infra/k8s/base/basis/` en de scan
+  niet raakt (ADR-0022, aanvulling 2026-12-08). Workflow `images van anderen`: dagelijks op main met één issue
+  (label `kwetsbaarheid-image`, ADR-0022). Optioneel
   `SBOM_MAP`; vereist Docker en node
 - `pnpm --filter @uitvoeringsplatform/bff start`: BFF van de werkplek na `pnpm build` (ADR-0018),
   op `127.0.0.1:3001` (`HOST`, `BFF_PORT`); vereist `GEMEENTEN`, `KEYCLOAK_URL`, `API_URL`,

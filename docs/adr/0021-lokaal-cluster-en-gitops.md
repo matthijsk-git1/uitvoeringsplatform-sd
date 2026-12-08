@@ -182,7 +182,8 @@ Akkoord van Matthijs op het plan, 2026-11-12.
   `cluster`. [P]
 - `labeled` staat in de typen van `pull_request`. Daardoor start elk label de hele workflow
   opnieuw, ook de labels die Dependabot zet. Dat kost een run per label en is bewust geaccepteerd;
-  door de concurrency-regel breekt de nieuwe run de vorige af. [A] Het weghalen van het label
+  door de concurrency-regel breekt de nieuwe run de vorige af. Sinds 2026-12-08 zet Dependabot geen
+  labels meer (aanvulling 2026-12-08 hieronder). [A] Het weghalen van het label
   (`unlabeled`) start geen run; de volgende push draait dan weer zonder het label.
 
 ## Aanvulling (2026-11-13, de volgorde van `cluster:op`: bouwen tegelijk met het cluster)
@@ -371,6 +372,50 @@ besloten.
 - [F] Getoetst in `test-herstel-schema.sh` (geval 5): een back-up van wegwerpgemeente A in wegwerpgemeente B, met en
   zonder grants, geeft de melding, en audit, schema en gegevens van B zijn niet veranderd. Zonder de twee controles
   faalt dat geval (de melding ontbreekt). De unittests van `eisGrantsVanGemeente` staan in `herstel.test.ts`.
+
+## Aanvulling (2026-12-08, een pull request met alleen documentatie slaat `omgeving` en `images` over)
+
+Akkoord van Matthijs op het plan (`docs/github-actions-kostenplan.md`, Q1 en Q4), 2026-12-08.
+
+- [F] In de 30 dagen tot 2026-12-08 raakten 31 pull requests alleen `docs/` of een `.md` in de root.
+  Ze draaiden 68 keer de volle pipeline; `omgeving` en `images` kostten daar 650 minuten (meting in
+  het plan, via de API van GitHub).
+- [F] Op een pull request slaan `omgeving` en `images` nu over als `scripts/ci/zware-jobs-nodig.sh`
+  `nee` zegt. Dat script is andersom opgezet dan `cluster-nodig.sh`: het noemt wat mag overslaan, niet
+  wat moet draaien. `nee` alleen als elk gewijzigd pad onder `docs/` valt of een `.md` in de root is.
+  Eén pad daarbuiten, ook een `.md` in `apps/` of `infra/`: `ja`. Bij twijfel `ja`, op dezelfde manier
+  als `cluster-nodig.sh`. Getest in `scripts/ci/test-zware-jobs-nodig.sh` (in `pnpm controle`).
+- [F] Wat altijd blijft draaien, ook op een pull request met alleen documentatie: `controles`,
+  `geheimen`, `kwetsbaarheden` en `sast`. Een geheim in een document wordt dus nog gevonden, en de
+  unittests die `docs/context/` lezen (regel-ID's, feestdagen, de zeven onderwerpen, de
+  voorbeeldcasussen) draaien in `controles`.
+- [F] `cluster` verandert niet: daar beslist `cluster-nodig.sh`, en die zegt voor documentatie al
+  `nee`.
+- [A] Niets in `omgeving` of `images` leest `docs/`. Nagegaan op 2026-12-08: de build van de images
+  ziet `docs/` niet (`.dockerignore`; de test bewaakt die regel), de integratietests noemen `docs/`
+  alleen in commentaar, en `pnpm schermenboek --controle` leest en schrijft niets in
+  `docs/ontwerp/schermen/`. Leest een zware job later wel iets uit `docs/`, dan hoort dat pad uit de
+  regel.
+- De ruil is dezelfde als bij `cluster`: een fout die de regel mist, komt hooguit één merge later
+  boven, in de run op `main`. Daar draait alles. [P]
+- [F] De job `wijzigingen` beslist nu voor drie groepen tegelijk: `cluster`, de zware jobs, en de
+  scan van de images van anderen (ADR-0022, aanvulling 2026-12-08). De logica staat niet meer in de
+  workflow maar in `scripts/ci/wijzigingen.sh` (ADR-0008), getest in `scripts/ci/test-wijzigingen.sh`
+  op een wegwerprepository: een andere gebeurtenis dan `pull_request`, een diff die niet lukt, of een
+  BASE of HEAD die geen volledige commit-SHA is, laat alles draaien. Alleen een volledige SHA gaat
+  naar git, dus geen taknaam en geen optie.
+- [F] `omgeving` en `images` hebben dezelfde vorm van `if` als `cluster`: `needs: wijzigingen` met
+  `!cancelled()`, en ze draaien ook als `wijzigingen` niet slaagt.
+- [F] `wijzigingen` draait op `ubuntu-slim`: één core in een container, $0,002 per minuut in plaats
+  van $0,006 (prijspagina van GitHub, gelezen 2026-12-08). De job doet alleen `git diff` en bash en
+  duurt tien seconden. Die runner is niet op een Ubuntu-versie vast te zetten; dat is de enige
+  uitzondering op "de runner staat vast op ubuntu-24.04". Faalt de job, dan draait elke job die erop
+  wacht.
+- [F] De time-out van `omgeving` gaat van 15 naar 20 minuten. De job duurde half november gemiddeld
+  284 seconden en op 7 en 8 december 676; hij groeit met elke specificatie en elk scherm. De
+  structurele oplossing (per app toetsen wat geraakt is) staat in het plan als S1.
+- [F] De labels van Dependabot starten de workflow niet meer opnieuw: Dependabot zet geen labels meer
+  (ADR-0009, aanvulling 2026-12-08). Het type `labeled` blijft, voor het label `cluster`.
 
 ## Gevolgen
 

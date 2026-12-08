@@ -22,7 +22,7 @@ import {
 } from '../dsl/werkvoorraad.ts';
 import { beheerGeweigerdInDeAudit, nietsOverHetBeheer } from './beheer.stappen.ts';
 import { documentGeweigerdInHetPortaal } from './documenten.stappen.ts';
-import { bekend, laatste, raadpleegdoel } from './gedeeld.ts';
+import { achtergrond, bekend, laatste, raadpleegdoel } from './gedeeld.ts';
 import { geweigerdInHetPortaal, nietsInHetPortaal } from './melden.stappen.ts';
 import { TESTBEHEER } from './serenity.ts';
 
@@ -48,9 +48,10 @@ Given('gemeente {string} en gemeente {string}', (eerste: string, tweede: string)
   actorCalled(TESTBEHEER).attemptsTo(ControleerGemeenten([eerste, tweede])),
 );
 
-Given('consulent {string} werkt voor gemeente {string}', (consulent: string, gemeente: string) =>
-  actorCalled(TESTBEHEER).attemptsTo(LegVast(consulent, gemeente)),
-);
+Given('consulent {string} werkt voor gemeente {string}', (consulent: string, gemeente: string) => {
+  achtergrond.consulenten.push(consulent);
+  return actorCalled(TESTBEHEER).attemptsTo(LegVast(consulent, gemeente));
+});
 
 Given(
   'melding {string} bij gemeente {string} is toegewezen aan {string}',

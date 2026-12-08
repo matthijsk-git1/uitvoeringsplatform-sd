@@ -85,21 +85,16 @@ export const UITGEVOERD: readonly string[] = [
   'Een beheerder kan een team van een andere gemeente niet wijzigen',
   'Een teamleider kan geen lid aan een team toevoegen',
   'Een beheerder ziet geen meldingen',
+  // wie-zag-mijn-gegevens.feature (R-024, ADR-0036; goedgekeurd door Matthijs op 2026-12-07)
+  'De inwoner ziet per dag wie zijn gegevens zag, in welke rol en waarvoor',
+  'Wat de inwoner zelf in het portaal deed, staat er niet bij',
+  'Een geweigerde poging staat er niet bij',
+  'Bij een melding namens ziet de cliënt de raadplegingen, de melder niet',
+  'Een document en het verstrekte verslag staan er ook bij',
+  'Een inwoner van een andere gemeente ziet de raadplegingen van Kees niet',
 ];
 
-// wie-zag-mijn-gegevens.feature: goedgekeurd door Matthijs op 2026-12-07 en door hem verplaatst (spoor 10).
-// Uitgesteld tot de DSL, de drivers en de stappen er zijn (spoor 5, stap 4).
-const WIE_ZAG_NOG_NIET_GEBOUWD =
-  'de stappen voor wie zag mijn gegevens zijn nog niet gebouwd: DSL, drivers en stappen (spoor 5)';
-
-export const UITGESTELD: Readonly<Record<string, string>> = {
-  'De inwoner ziet per dag wie zijn gegevens zag, in welke rol en waarvoor': WIE_ZAG_NOG_NIET_GEBOUWD,
-  'Wat de inwoner zelf in het portaal deed, staat er niet bij': WIE_ZAG_NOG_NIET_GEBOUWD,
-  'Een geweigerde poging staat er niet bij': WIE_ZAG_NOG_NIET_GEBOUWD,
-  'Bij een melding namens ziet de cliënt de raadplegingen, de melder niet': WIE_ZAG_NOG_NIET_GEBOUWD,
-  'Een document en het verstrekte verslag staan er ook bij': WIE_ZAG_NOG_NIET_GEBOUWD,
-  'Een inwoner van een andere gemeente ziet de raadplegingen van Kees niet': WIE_ZAG_NOG_NIET_GEBOUWD,
-};
+export const UITGESTELD: Readonly<Record<string, string>> = {};
 
 /**
  * Uitgevoerde scenario's die de browserrun (DRIVER=browser) overslaat, elk met een reden. Ze
@@ -142,6 +137,10 @@ const BEHEER_ZONDER_DE_ROL_NIET_AANGEBODEN =
 const MELDING_NIET_AANGEBODEN_AAN_DE_BEHEERDER =
   'de werkplek biedt een beheerder geen melding aan; de weigering van de API toetst alleen de API-run (BH2)';
 
+// wie-zag-mijn-gegevens.feature: de reden uit de kop bij het scenario, goedgekeurd met het bestand door Matthijs, 2026-12-07.
+const MELDING_VAN_EEN_ANDERE_GEMEENTE_NIET_TE_KIEZEN =
+  'in de browser logt Anita in bij haar eigen gemeente en kan zij de melding van Kees niet kiezen; alleen de API-run (R-024)';
+
 export const ALLEEN_VIA_DE_API: Readonly<Record<string, string>> = {
   // teamwerkvoorraad.feature. De andere elf, en het scenario over Vlietdorp in melden-in-het-portaal.feature, lopen
   // ook via de browser: het scherm teamwerkvoorraad en het adres van de zaak (T1; plan van aanpak, keuze 6).
@@ -172,4 +171,8 @@ export const ALLEEN_VIA_DE_API: Readonly<Record<string, string>> = {
   'Een beheerder kan een team van een andere gemeente niet wijzigen': TEAM_VAN_EEN_ANDERE_GEMEENTE_NIET_AANGEBODEN,
   'Een teamleider kan geen lid aan een team toevoegen': BEHEER_ZONDER_DE_ROL_NIET_AANGEBODEN,
   'Een beheerder ziet geen meldingen': MELDING_NIET_AANGEBODEN_AAN_DE_BEHEERDER,
+  // wie-zag-mijn-gegevens.feature. De andere vijf lopen ook via de browser: "Wie zag mijn gegevens" in het portaal. Bij
+  // de melding namens gaat alleen het melden zelf via de API; dat biedt het portaal niet aan (Matthijs, 2026-12-08).
+  'Een inwoner van een andere gemeente ziet de raadplegingen van Kees niet':
+    MELDING_VAN_EEN_ANDERE_GEMEENTE_NIET_TE_KIEZEN,
 };

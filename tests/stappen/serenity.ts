@@ -17,9 +17,10 @@ import { nieuwScenario as nieuwBeheerScenario } from '../dsl/beheer.ts';
 import { nieuwScenario as nieuwContactmomentScenario } from '../dsl/contactmoment.ts';
 import { nieuwScenario as nieuwDocumentenScenario } from '../dsl/documenten.ts';
 import { nieuwScenario as nieuwPortaalScenario } from '../dsl/portaal.ts';
+import { nieuwScenario as nieuwRaadplegingenScenario } from '../dsl/raadplegingen.ts';
 import { nieuwScenario as nieuwVerslagScenario } from '../dsl/verslag.ts';
 import { nieuwScenario as nieuwDslScenario } from '../dsl/werkvoorraad.ts';
-import { nieuwScenario as nieuwStappenScenario } from './gedeeld.ts';
+import { nieuwScenario as nieuwStappenScenario, scenario } from './gedeeld.ts';
 
 // De cast: "Testbeheer" zet testgegevens klaar en leest de audit; iedereen anders werkt via de API of
 // via de browser: als consulent of teamleider in de werkplek, of als inwoner in het portaal (ADR-0006,
@@ -43,9 +44,12 @@ configure({
 // wachten (M4); die wachttijd komt erbij, anders breekt Cucumber de stap af terwijl de driver nog netjes wacht. De
 // limiet is gedeeld: elk scenario dat naar de browser gaat, logt in en telt mee (LES-0011, LES-0016).
 const STAP_MS = 30_000;
-setDefaultTimeout(viaDeBrowser ? STAP_MS + LANGSTE_WACHT_OP_INLOGLIMIET_MS : STAP_MS);
+/** De time-out van een stap die hoogstens één keer inlogt. */
+export const TIMEOUT_PER_INLOG_MS = viaDeBrowser ? STAP_MS + LANGSTE_WACHT_OP_INLOGLIMIET_MS : STAP_MS;
+setDefaultTimeout(TIMEOUT_PER_INLOG_MS);
 
-Before(() => {
+Before(({ pickle }) => {
+  scenario.bestand = pickle.uri.split('/').pop() ?? '';
   nieuwDriverScenario();
   nieuwDslScenario();
   nieuwPortaalScenario();
@@ -53,6 +57,7 @@ Before(() => {
   nieuwDocumentenScenario();
   nieuwContactmomentScenario();
   nieuwBeheerScenario();
+  nieuwRaadplegingenScenario();
   nieuwStappenScenario();
 });
 

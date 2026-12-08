@@ -167,7 +167,7 @@ describe('R-024 de datum in Nederlandse tijd', () => {
   });
 });
 
-describe('R-024 per dag samengevat (WZ2 C), zoals V-WZ1', () => {
+describe('R-024 per dag samengevat (WZ2 C), zoals GC-070', () => {
   const sporen: Auditspoor[] = [
     // 2 november: melden (eigen), koppelen (systeem) en verdelen (systeem)
     spoor({
@@ -226,7 +226,7 @@ describe('R-024 per dag samengevat (WZ2 C), zoals V-WZ1', () => {
     spoor({ tijdstip: '2026-11-18T09:01:00Z' }),
   ];
 
-  it('geeft de regels van V-WZ1, de nieuwste dag eerst', () => {
+  it('geeft de regels van GC-070, de nieuwste dag eerst', () => {
     expect(samenvatten(sporen, ZELF)).toEqual([
       {
         datum: '2026-11-18',

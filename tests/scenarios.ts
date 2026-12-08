@@ -109,7 +109,18 @@ const REAGEREN_OP_HET_VERSLAG_NOG_NIET_GEBOUWD =
 const VERSLAG_VERSIES_NOG_NIET_GEBOUWD =
   'de stappen voor verslag-versies zijn nog niet gebouwd: DSL, drivers en stappen (spoor 5)';
 
+// zaak-voorbereiden.feature: goedgekeurd door Matthijs op 2026-12-08 en door hem verplaatst. Uitgesteld tot de DSL,
+// de drivers en de stappen er zijn (spoor 5, stap 4).
+const ZAAK_VOORBEREIDEN_NOG_NIET_GEBOUWD =
+  'de stappen voor zaak-voorbereiden zijn nog niet gebouwd: DSL, drivers en stappen (spoor 5)';
+
 export const UITGESTELD: Readonly<Record<string, string>> = {
+  'De consulent bereidt het gesprek voor met alleen de eigen melding': ZAAK_VOORBEREIDEN_NOG_NIET_GEBOUWD,
+  'Een eerdere melding van dezelfde inwoner is niet zichtbaar': ZAAK_VOORBEREIDEN_NOG_NIET_GEBOUWD,
+  'Verstrekt op de laatste dag van de termijn is binnen de termijn': ZAAK_VOORBEREIDEN_NOG_NIET_GEBOUWD,
+  'Verstrekt een dag na de termijn is na de termijn': ZAAK_VOORBEREIDEN_NOG_NIET_GEBOUWD,
+  'Zolang het verslag niet is verstrekt, is het onderzoek niet uitgevoerd': ZAAK_VOORBEREIDEN_NOG_NIET_GEBOUWD,
+  'Een correctie verandert niet wanneer het onderzoek is uitgevoerd': ZAAK_VOORBEREIDEN_NOG_NIET_GEBOUWD,
   'De consulent ziet wat er veranderde in de nieuwe versie': VERSLAG_VERSIES_NOG_NIET_GEBOUWD,
   'Bij de eerste versie is er niets te vergelijken': VERSLAG_VERSIES_NOG_NIET_GEBOUWD,
   'Een andere consulent ziet niet wat er veranderde': VERSLAG_VERSIES_NOG_NIET_GEBOUWD,

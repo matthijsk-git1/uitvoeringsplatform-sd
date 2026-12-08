@@ -29,7 +29,7 @@ const TEKSTBESTAND: Bestand = {
   inhoud: new TextEncoder().encode('Synthetisch: een notitie, geen PDF.\n'),
 };
 
-const OMSCHRIJVING: Readonly<Record<Documentsoort, string>> = {
+export const OMSCHRIJVING: Readonly<Record<Documentsoort, string>> = {
   offerte: 'Synthetisch: offerte traplift',
   'medisch advies': 'Synthetisch: medisch advies',
   'persoonlijk plan': 'Synthetisch: persoonlijk plan',

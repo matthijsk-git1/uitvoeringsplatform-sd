@@ -32,7 +32,7 @@ import {
   MeldingenInDeWerkvoorraad,
 } from '../dsl/werkvoorraad.ts';
 import type { Verdeling } from '../dsl/poorten.ts';
-import { bekend, laatste } from './gedeeld.ts';
+import { achtergrond, bekend, laatste } from './gedeeld.ts';
 import { TESTBEHEER } from './serenity.ts';
 
 // Stappen voor melden-in-het-portaal.feature (R-007, R-008, R-009, R-021; ADR-0026, ADR-0027). Alleen de DSL; geen
@@ -40,9 +40,10 @@ import { TESTBEHEER } from './serenity.ts';
 
 const inwoner = (): string => bekend(laatste.inwoner, 'inwoner');
 
-Given('inwoner {string} woont in gemeente {string}', (naam: string, gemeente: string) =>
-  actorCalled(TESTBEHEER).attemptsTo(LegVast(naam, gemeente)),
-);
+Given('inwoner {string} woont in gemeente {string}', (naam: string, gemeente: string) => {
+  achtergrond.inwoners.push({ naam, gemeente });
+  return actorCalled(TESTBEHEER).attemptsTo(LegVast(naam, gemeente));
+});
 
 // --- Melden ---
 

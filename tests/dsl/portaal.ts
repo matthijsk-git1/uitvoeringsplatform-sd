@@ -37,6 +37,9 @@ const laatsteMeldingVan = (inwoner: string): Gemeld => {
 /** Het ID van de melding die de inwoner in dit scenario deed. */
 export const meldingVan = (inwoner: string): string => laatsteMeldingVan(inwoner).bevestiging.melding;
 
+/** De meldingsdatum (JJJJ-MM-DD) van de melding die de inwoner in dit scenario deed, zoals de bevestiging die noemde. */
+export const meldingsdatumVan = (inwoner: string): string => laatsteMeldingVan(inwoner).bevestiging.meldingsdatum;
+
 /**
  * De dag in Nederland (R-001, B4). Alleen als grens rond het melden: de API kiest de meldingsdatum zelf, en die moet
  * een van deze twee dagen zijn. Een bewuste uitzondering op "nooit de systeemklok" (testen.md), besloten door
@@ -53,6 +56,16 @@ export const MeldZichVoorZichzelf = (instemmingPortaal: boolean) =>
     const uitkomst = await GebruikHetPortaal.as(actor).meld(instemmingPortaal);
     const dagNa = dagInNederland();
     if (uitkomst === 'geweigerd') throw new Error(`${actor.name} kon zich niet melden`);
+    gemeld.set(actor.name, { bevestiging: uitkomst, dagVoor, dagNa });
+  });
+
+/** Melden namens een ander (R-007); de melding heet daarna "de melding van" de melder. */
+export const MeldtNamens = (cliënt: string, instemmingPortaal: boolean) =>
+  Interaction.where(`#actor meldt zich namens ${cliënt}`, async (actor) => {
+    const dagVoor = dagInNederland();
+    const uitkomst = await GebruikHetPortaal.as(actor).meldNamens(cliënt, instemmingPortaal);
+    const dagNa = dagInNederland();
+    if (uitkomst === 'geweigerd') throw new Error(`${actor.name} kon zich niet melden namens ${cliënt}`);
     gemeld.set(actor.name, { bevestiging: uitkomst, dagVoor, dagNa });
   });
 

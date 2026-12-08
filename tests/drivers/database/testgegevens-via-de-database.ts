@@ -1151,6 +1151,26 @@ export class BeheerTestgegevensViaDeDatabase extends BeheerTestgegevens {
     }));
   }
 
+  async raadplegingenAuditSinds(
+    gemeente: string,
+    merkteken: string,
+    inwoner: string,
+  ): Promise<readonly { handeling: string; doel: string }[]> {
+    const db = database(gemeentecode(gemeente));
+    const personen = (await db.selectFrom('persoon').select('id').where('bsn', '=', bsnVan(inwoner)).execute()).map(
+      (p) => p.id,
+    );
+    if (personen.length === 0) return [];
+    return db
+      .selectFrom('audit')
+      .select(['handeling', 'doel'])
+      .where('actor', 'in', personen)
+      .where('objecttype', '=', 'raadplegingen')
+      .where('id', '>', merkteken)
+      .orderBy('id')
+      .execute();
+  }
+
   auditOverContactmoment(gemeente: string, contactmoment: string): Promise<readonly AuditregelOverMelding[]> {
     return auditOver(gemeente, contactmoment, contactmoment);
   }

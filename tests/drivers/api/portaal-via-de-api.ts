@@ -3,10 +3,13 @@ import {
   type Correctie,
   type EigenZaak,
   GebruikHetPortaal,
+  type Raadplegingen,
+  type RaadplegingVoorDeInwoner,
   type UitkomstInzien,
   type UitkomstMelden,
   type VerslagVoorDeInwoner,
 } from '../../dsl/poorten.ts';
+import { bsnVan } from '../bsn.ts';
 import { gebruikersnaam, gemeenteVan, legIdVast, omgeving } from '../context.ts';
 import { token } from './aanmelden.ts';
 
@@ -45,12 +48,17 @@ export class GebruikHetPortaalViaDeApi extends GebruikHetPortaal {
     });
   }
 
-  async meld(instemmingPortaal: boolean): Promise<UitkomstMelden> {
-    const antwoord = await this.#vraag('/portaal/meldingen', {
-      hulpvraag: HULPVRAAG,
-      instemmingPortaal,
-      melding: { voor: 'zichzelf' },
-    });
+  meld(instemmingPortaal: boolean): Promise<UitkomstMelden> {
+    return this.#meld(instemmingPortaal, { voor: 'zichzelf' });
+  }
+
+  /** De cliënt bij zijn BSN; het BSN gaat alleen in de body (R-007). */
+  meldNamens(cliënt: string, instemmingPortaal: boolean): Promise<UitkomstMelden> {
+    return this.#meld(instemmingPortaal, { voor: 'ander', cliënt: { bsn: bsnVan(cliënt) } });
+  }
+
+  async #meld(instemmingPortaal: boolean, melding: unknown): Promise<UitkomstMelden> {
+    const antwoord = await this.#vraag('/portaal/meldingen', { hulpvraag: HULPVRAAG, instemmingPortaal, melding });
     // 403: geen inwoner (ADR-0026).
     if (antwoord.status === 403) return 'geweigerd';
     if (antwoord.status !== 201) throw new Error(`POST /portaal/meldingen: onverwacht ${antwoord.status}`);
@@ -63,6 +71,13 @@ export class GebruikHetPortaalViaDeApi extends GebruikHetPortaal {
       planInElkGevalTotEnMet: ingediend.bevestiging.persoonlijkPlan.totEnMet,
       cliëntondersteuning: ingediend.bevestiging.cliëntondersteuning.uitleg,
     };
+  }
+
+  async raadplegingen(): Promise<Raadplegingen> {
+    const antwoord = await this.#vraag('/portaal/raadplegingen');
+    if (antwoord.status !== 200) throw new Error(`GET /portaal/raadplegingen: ${antwoord.status}`);
+    const tekst = await antwoord.text();
+    return { regels: JSON.parse(tekst) as RaadplegingVoorDeInwoner[], tekst };
   }
 
   async eigenZaken(): Promise<readonly EigenZaak[]> {

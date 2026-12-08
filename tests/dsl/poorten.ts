@@ -153,6 +153,8 @@ export interface EigenTeam {
 
 /** Wat een consulent of teamleider op het platform doet, via de API of via de werkplek. */
 export abstract class WerkMetHetPlatform extends Ability {
+  /** Aanmelden, zoals de medewerker de werkplek opent (in de browser: inloggen; de werkvoorraad is het startscherm). */
+  abstract meldAan(): Promise<void>;
   abstract werkvoorraad(peildatum: string | undefined): Promise<readonly Werkvoorraadregel[]>;
   /** De teamwerkvoorraad van een teamleider (ADR-0020). */
   abstract teamwerkvoorraad(peildatum: string | undefined): Promise<readonly Werkvoorraadregel[]>;
@@ -218,10 +220,34 @@ export interface EigenZaak {
 
 export type UitkomstMelden = Ontvangstbevestiging | 'geweigerd';
 
+/**
+ * Eén regel van "Wie zag mijn gegevens" (R-024, ADR-0036): per dag, rol, wat, doel en melding samengevat, zonder naam,
+ * ID of tijd. De rol en wat in de woorden van de API (`RolInLijst`, `Wat` in domain/raadpleging.ts); het doel als de
+ * tekst die de inwoner leest. Datums als JJJJ-MM-DD; `meldingsdatum` null als de regel bij geen melding hoort.
+ */
+export interface RaadplegingVoorDeInwoner {
+  readonly datum: string;
+  readonly rol: 'consulent' | 'teamleider' | 'automatisch' | 'beheer' | 'melder namens' | 'overig';
+  readonly wat: 'bekeken' | 'vastgelegd';
+  readonly doel: string;
+  readonly aantal: number;
+  readonly meldingsdatum: string | null;
+}
+
+/** Wat de inwoner bij "Wie zag mijn gegevens" krijgt: de regels, en alle tekst zoals hij die krijgt (het antwoord of het scherm). */
+export interface Raadplegingen {
+  readonly regels: readonly RaadplegingVoorDeInwoner[];
+  readonly tekst: string;
+}
+
 /** Wat een inwoner in het portaal doet (ADR-0026), via de API of via het portaal in de browser. */
 export abstract class GebruikHetPortaal extends Ability {
   /** Melden voor zichzelf, met of zonder instemming met berichten via het portaal (Awb art. 2:8). */
   abstract meld(instemmingPortaal: boolean): Promise<UitkomstMelden>;
+  /** Melden namens een ander, die de gemeente kent bij zijn BSN (R-007); de melder is niet de cliënt. */
+  abstract meldNamens(cliënt: string, instemmingPortaal: boolean): Promise<UitkomstMelden>;
+  /** Wie zag mijn gegevens (R-024): de raadplegingen van de eigen gegevens. */
+  abstract raadplegingen(): Promise<Raadplegingen>;
   abstract eigenZaken(): Promise<readonly EigenZaak[]>;
   abstract bekijkEigenMelding(melding: string): Promise<UitkomstInzien>;
   /** Of de ontvangstbevestiging van deze melding bij de berichten staat (R-021). */
@@ -386,6 +412,15 @@ export abstract class BeheerTestgegevens extends Ability {
     medewerker: string,
     over: { readonly team: string } | { readonly lid: string } | { readonly medewerker: string },
   ): Promise<readonly { readonly handeling: string; readonly doel: string; readonly tijdstip: Date }[]>;
+  /**
+   * De auditregels die de inwoner na het merkteken schreef over zijn eigen raadplegingen (R-024, WZ5 A): handeling en
+   * doel. Op de persoon die de gemeente bij zijn BSN kent.
+   */
+  abstract raadplegingenAuditSinds(
+    gemeente: string,
+    merkteken: string,
+    inwoner: string,
+  ): Promise<readonly { readonly handeling: string; readonly doel: string }[]>;
   /** Herstelt wat een scenario heeft veranderd: een extra rol, en een verdeelregel of lidmaatschap van het portaalteam. */
   abstract ruimOp(): Promise<void>;
 }

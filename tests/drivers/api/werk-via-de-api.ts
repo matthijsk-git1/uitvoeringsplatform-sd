@@ -69,6 +69,11 @@ export class WerkMetHetPlatformViaDeApi extends WerkMetHetPlatform {
     });
   }
 
+  /** Via de API is er geen werkplek om te openen; alleen het token, zoals bij elke aanroep. */
+  async meldAan(): Promise<void> {
+    await token(gemeenteVan(this.#consulent), gebruikersnaam(this.#consulent));
+  }
+
   async werkvoorraad(peildatum: string | undefined): Promise<readonly Werkvoorraadregel[]> {
     return this.#lijst('/werkvoorraad', peildatum);
   }
@@ -93,7 +98,8 @@ export class WerkMetHetPlatformViaDeApi extends WerkMetHetPlatform {
   }
 
   async bekijkMelding(melding: string): Promise<UitkomstInzien> {
-    const antwoord = await this.#vraag(`/meldingen/${encodeURIComponent(uniekId(melding))}`);
+    // Een melding uit de specificatie ("M-1") of uit het portaal (bij haar ID van de API).
+    const antwoord = await this.#vraag(`/meldingen/${encodeURIComponent(apiId(melding))}`);
     if (antwoord.status === 200) return 'getoond';
     // 404 is weigeren (ADR-0015, ADR-0020): onbekend in de eigen gemeente, niet toegewezen of geen consulent.
     if (antwoord.status === 404) return 'geweigerd';

@@ -27,9 +27,20 @@ export const laatste: {
   beheerobject?: string;
   /** De inwoner die zich het laatst meldde, of van wie iemand de melding probeerde te bekijken. */
   inwoner?: string;
+  /** De inwoner die het laatst bekeek wie zijn gegevens zag (R-024). */
+  kijker?: string;
   /** De consulent aan wie de melding van de inwoner in dit scenario is toegewezen. */
   toegewezenAan?: string;
 } = {};
+
+/** Het bestand van de specificatie waaruit het scenario komt, zonder map (zie serenity.ts). */
+export const scenario: { bestand: string } = { bestand: '' };
+
+/** Wie de achtergrond van het scenario noemt: de inwoners met hun gemeente, en de consulenten. */
+export const achtergrond: { inwoners: { naam: string; gemeente: string }[]; consulenten: string[] } = {
+  inwoners: [],
+  consulenten: [],
+};
 
 /** Het doel van de laatste raadpleging per medewerker, zoals de audittrail het vastlegt. */
 export const raadpleegdoel = new Map<string, string>();
@@ -40,9 +51,12 @@ export function nieuwScenario(): void {
   delete laatste.poging;
   delete laatste.inwoner;
   delete laatste.toegewezenAan;
+  delete laatste.kijker;
   delete laatste.beheerhandeling;
   delete laatste.beheerobject;
   raadpleegdoel.clear();
+  achtergrond.inwoners.length = 0;
+  achtergrond.consulenten.length = 0;
 }
 
 export const bekend = (waarde: string | undefined, wat: string): string => {

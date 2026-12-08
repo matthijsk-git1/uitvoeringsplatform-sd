@@ -385,6 +385,8 @@ het eerstvolgende vrije op `main`. De rij "Migraties" in `plan-vervolg-in-sporen
    - `docs/ontwerp/concept-specificaties/wie-zag-mijn-gegevens.feature` en een regel in de README daar; alleen
      Matthijs keurt goed (spelregel 8). Spoor 5 bouwt daarna de DSL, de drivers, de stappen en `tests/scenarios.ts`;
      dit spoor raakt die niet.
+     [F] Goedgekeurd op 2026-12-07 en verplaatst op 2026-12-08 (#409); spoor 5 bouwde de DSL, de drivers en de
+     stappen op 2026-12-08 (`tests/dsl/raadplegingen.ts`, `tests/stappen/raadplegingen.stappen.ts`).
 2. **De route in de API, met de index.**
    - `apps/api/src/database/migraties/<nummer>-index-audit-object.ts` en `migraties/index.ts`: een index op
      `audit (objecttype, object_id)`. Geen kolom; slaagt ook op een database die net uit een back-up is teruggezet

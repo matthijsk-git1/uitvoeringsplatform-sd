@@ -302,6 +302,8 @@ geval "een manifest in base/basis" ok "images-van-anderen-nodig: ja: infra/k8s/b
 geval "de uitzonderingen" ok "ja: scripts/ci/trivy/uitzonderingen-images.yaml" nodig 'scripts/ci/trivy/uitzonderingen-images.yaml\n'
 geval "de scan zelf" ok "ja: scripts/ci/images-van-anderen.sh" nodig 'scripts/ci/images-van-anderen.sh\n'
 geval "de workflow" ok "ja: .github/workflows/images-van-anderen.yml" nodig '.github/workflows/images-van-anderen.yml\n'
+geval "ci.yml, waar de scan op een pull request draait" ok "ja: .github/workflows/ci.yml" nodig '.github/workflows/ci.yml\n'
+geval "een andere workflow" ok "images-van-anderen-nodig: nee" nodig '.github/workflows/ander.yml\n'
 geval "de handtekening" ok "ja: scripts/ci/images-van-anderen-handtekening.sh" nodig 'scripts/ci/images-van-anderen-handtekening.sh\n'
 geval "cosign uit cluster-tools.sh" ok "ja: scripts/ci/cluster-tools.sh" nodig 'scripts/ci/cluster-tools.sh\n'
 geval "andere paden" ok "images-van-anderen-nodig: nee" nodig 'apps/api/x.ts\ninfra/k8s/base/platform/api.yaml\ninfra/compose/ander.yml\n'

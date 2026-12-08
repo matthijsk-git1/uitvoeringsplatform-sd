@@ -123,7 +123,8 @@ scant alleen de eigen images (API, BFF, werkplek, portaal). Besluit van de eigen
   zo de pull request en het rapport met alles, en de keuze is zonder Docker te testen. Trivy zelf
   houdt met `--ignore-unfixed` alleen de status `fixed` over (`pkg/flag/vulnerability_flags.go` van
   v0.76.1); de versie erbij is "bij twijfel blokkeren".
-- [F] **Geen `paths:`, overslaan via `if`**: elke check op main is verplicht, en een verplichte check
+- [F] **Geen `paths:`, overslaan via `if`** (sinds 2026-12-08 anders ingericht, zie de aanvulling van
+  die datum): elke check op main is verplicht, en een verplichte check
   die door `paths:` niet start, blijft wachten. De workflow draait op elke pull request. De job `nodig`
   zet `git diff --name-only --no-renames` van base en head door
   `scripts/ci/images-van-anderen-nodig.sh` (ja of nee; bij twijfel, lege invoer of een fout: ja). De
@@ -440,6 +441,30 @@ op dezelfde commit groen, ook `images` en `cluster`.
   uitzondering met een purl zonder versie hebben (`pkg:apk/alpine/libssl3`, `pkg:apk/alpine/busybox`).
 - [P] `scripts/ci/trivy/compose.yml` wijst bij het image naar deze controle, zodat een PR van Dependabot er zelf aan
   herinnert.
+
+## Aanvulling (2026-12-08, de scan van de images van anderen op een pull request als job in `ci.yml`)
+
+Akkoord van Matthijs op het plan (`docs/github-actions-kostenplan.md`, Q5), 2026-12-08.
+
+- [F] De workflow `images van anderen` draaide op elke pull request, met de job `nodig` die alleen de
+  gewijzigde paden bekeek. Die job duurde 9 seconden en kostte per run een minuut: 418 minuten in de
+  30 dagen tot 2026-12-08, voor 422 runs waarvan er 66 echt scanden.
+- [F] De scan op een pull request is nu de job `images-van-anderen` in `ci.yml`. De job
+  `wijzigingen` beslist of hij draait, met hetzelfde script (`scripts/ci/images-van-anderen-nodig.sh`).
+  De job `nodig` is weg. Wat de scan doet is niet veranderd: blokkerend op HIGH en CRITICAL met een
+  fix, en eerst de handtekening van SeaweedFS (ADR-0023, aanvulling 2026-11-13).
+- [F] `images-van-anderen-nodig.sh` zegt nu ook `ja` voor `.github/workflows/ci.yml`: daar staat de
+  job.
+- [F] `.github/workflows/images-van-anderen.yml` houdt de dagelijkse run op main en de handmatige run,
+  met de job `issue`. Die workflow start niet meer op een pull request.
+- [F] De job `scan` van de oude workflow stond niet in de verplichte checks van de ruleset `main`
+  (gelezen via de API op 2026-12-08: `cluster`, `controles`, `geheimen`, `images`, `omgeving`, `sast`,
+  `kwetsbaarheden`). De zin "elke check op main is verplicht" in de aanvulling van 2026-11-12 klopte
+  voor deze job dus niet: een bump met een nieuwe kwetsbaarheid werd wel rood, maar niet
+  tegengehouden. [P] Na de merge zet de eigenaar `images-van-anderen` in de ruleset als verplichte
+  check. Dat kan pas daarna: een verplichte check die een branch nog niet heeft, blijft wachten.
+- [A] Een overgeslagen job telt als geslaagd, ook voor een verplichte check (ADR-0021, aanvulling
+  2026-11-12).
 
 ## Gevolgen
 

@@ -5,8 +5,8 @@
 # met de uitgever van GitHub Actions. Een andere identiteit, een andere tag of een andere uitgever:
 # geweigerd.
 #
-# Draait in de workflow images-van-anderen, op een pull request die een image van anderen wijzigt (en
-# met de hand). Dus op het moment dat het image verandert; cluster:op vertrouwt daarna de digest.
+# Draait in de job images-van-anderen van ci.yml, op een pull request die een image van anderen wijzigt
+# (en met de hand, in de workflow images-van-anderen). Dus op het moment dat het image verandert; cluster:op vertrouwt daarna de digest.
 # Lokaal: bash scripts/ci/images-van-anderen-handtekening.sh, of CONTROLEER_SEAWEEDFS=ja pnpm cluster:op.
 #
 # Dit is een verbinding naar buiten: cosign haalt de trusted root via TUF en zoekt in de openbare

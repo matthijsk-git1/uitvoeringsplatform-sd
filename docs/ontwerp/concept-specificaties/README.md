@@ -79,6 +79,12 @@ realms, met alleen de rol `beheerder` (ADR-0035).
 | --- | --- | --- | --- | --- |
 | `beheer.feature` (nu in `tests/specificaties/`) | De beheerder richt teams en lidmaatschappen in en legt medewerkers vast (BH1 tot en met BH10) | R-005, R-022, R-023 | 11 | Goedgekeurd door Matthijs 2026-12-07; door hem verplaatst op 2026-12-08; in `tests/scenarios.ts` uitgesteld tot de stappen er zijn |
 
+**Stand 2026-12-08:** `beheer.feature` wordt uitgevoerd (spoor 5, stap 4): alle elf scenario's via de API, en acht
+ook via de werkplek in de browser (het scherm Teams en medewerkers, en voor de teamleider de eigen teams op Werk
+overdragen). Drie alleen via de API, met de reden uit de kop van het bestand: een team van een andere gemeente, een
+teamleider die een lid toevoegt, en een beheerder die een melding probeert in te zien (`ALLEEN_VIA_DE_API` in
+`tests/scenarios.ts`).
+
 ## Overnemen
 
 1. Matthijs leest elk scenario na: klopt het gedrag, ontbreekt er iets, staat er iets dat niet hoort?

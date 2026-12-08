@@ -94,7 +94,19 @@ export const UITGEVOERD: readonly string[] = [
   'Een inwoner van een andere gemeente ziet de raadplegingen van Kees niet',
 ];
 
-export const UITGESTELD: Readonly<Record<string, string>> = {};
+// mijn-teams.feature: goedgekeurd door Matthijs op 2026-12-08 en door hem verplaatst. Uitgesteld tot de DSL,
+// de drivers en de stappen er zijn (spoor 5, stap 4).
+const MIJN_TEAMS_NOG_NIET_GEBOUWD =
+  'de stappen voor mijn-teams zijn nog niet gebouwd: DSL, drivers en stappen (spoor 5)';
+
+export const UITGESTELD: Readonly<Record<string, string>> = {
+  'Een teamleider ziet het eigen team met de consulenten op naam': MIJN_TEAMS_NOG_NIET_GEBOUWD,
+  'Een team waarin de teamleider alleen consulent is, hoort niet bij haar teams': MIJN_TEAMS_NOG_NIET_GEBOUWD,
+  'Een consulent van een ander team staat niet bij de consulenten': MIJN_TEAMS_NOG_NIET_GEBOUWD,
+  'Elk team dat de teamleider te zien krijgt, staat in de audittrail met doel en tijdstip': MIJN_TEAMS_NOG_NIET_GEBOUWD,
+  'Een teamleider ziet alleen teams van de eigen gemeente': MIJN_TEAMS_NOG_NIET_GEBOUWD,
+  'Een consulent kan de teams niet bekijken': MIJN_TEAMS_NOG_NIET_GEBOUWD,
+};
 
 /**
  * Uitgevoerde scenario's die de browserrun (DRIVER=browser) overslaat, elk met een reden. Ze

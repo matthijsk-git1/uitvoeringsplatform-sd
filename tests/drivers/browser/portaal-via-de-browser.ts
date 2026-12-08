@@ -5,6 +5,8 @@ import {
   type Correctie,
   type EigenZaak,
   GebruikHetPortaal,
+  type Raadplegingen,
+  type RaadplegingVoorDeInwoner,
   type UitkomstInzien,
   type UitkomstMelden,
   type VerslagVoorDeInwoner,
@@ -25,6 +27,17 @@ const HULPVRAAG = 'Synthetisch: hulp bij het huishouden na een operatie.';
  * De status van een correctieverzoek, zoals het portaal hem begint ("niet overgenomen, met uitleg"); de langste eerst,
  * zodat "niet overgenomen" niet als iets anders telt.
  */
+/** De rol en wat zoals "Wie zag mijn gegevens" ze toont (RaadplegingenScherm.tsx), terug naar de woorden van de API. */
+const ROL: Readonly<Record<string, RaadplegingVoorDeInwoner['rol']>> = {
+  'Consulent Wmo': 'consulent',
+  Teamleider: 'teamleider',
+  Automatisch: 'automatisch',
+  Beheer: 'beheer',
+  'De persoon die namens u meldde': 'melder namens',
+  Overig: 'overig',
+};
+const WAT: Readonly<Record<string, RaadplegingVoorDeInwoner['wat']>> = { Bekeken: 'bekeken', Vastgelegd: 'vastgelegd' };
+
 const STATUSSEN: readonly Correctie['status'][] = ['niet overgenomen', 'verwerkt', 'open'];
 
 /** De letters van de zeven onderwerpen (R-012), in de volgorde van de wet. */
@@ -122,6 +135,47 @@ export class GebruikHetPortaalViaDeBrowser extends GebruikHetPortaal {
       ),
       cliëntondersteuning: (await ondersteuning.innerText()).trim(),
     };
+  }
+
+  /**
+   * Het portaal biedt melden namens een ander niet aan (alleen voor zichzelf). Het scenario dat het nodig heeft, staat in
+   * ALLEEN_VIA_DE_API (tests/scenarios.ts; besluit van Matthijs, 2026-12-08).
+   */
+  meldNamens(cliënt: string): Promise<UitkomstMelden> {
+    return Promise.reject(
+      new Error(`Het portaal biedt melden namens ${cliënt} niet aan; dit scenario loopt alleen via de API`),
+    );
+  }
+
+  /** Wie zag mijn gegevens (`/raadplegingen`): per kaart de dag, Wie, Wat, Waarvoor en zo nodig Bij (R-024). */
+  async raadplegingen(): Promise<Raadplegingen> {
+    const pagina = await this.#inwonerPagina();
+    await pagina.goto(this.#url('/raadplegingen'));
+    const lijst = pagina.getByRole('list', { name: 'Wie uw gegevens zag' });
+    const leeg = pagina.getByText('Er staat nog niets in de lijst.');
+    const fout = pagina.getByRole('alert');
+    await lijst.or(leeg).or(fout).first().waitFor();
+    if (await fout.isVisible()) throw new Error(`Wie zag mijn gegevens: ${await fout.innerText()}`);
+    if (await leeg.isVisible()) return { regels: [], tekst: '' };
+    const regels: RaadplegingVoorDeInwoner[] = [];
+    for (const kaart of await lijst.getByRole('listitem').all()) {
+      const rolTekst = (await waardeBij(kaart, 'Wie').innerText()).trim();
+      const watTekst = /^(\p{L}+), (\d+) keer$/u.exec((await waardeBij(kaart, 'Wat').innerText()).trim());
+      const rol = ROL[rolTekst];
+      const wat = WAT[watTekst?.[1] ?? ''];
+      if (!rol || !wat || !watTekst) throw new Error(`Een onbekende regel in Wie zag mijn gegevens: ${rolTekst}`);
+      const bij = waardeBij(kaart, 'Bij');
+      const meldingsdatum = (await bij.count()) === 0 ? null : (await bij.innerText()).trim();
+      regels.push({
+        datum: kalenderdatum(await kaart.getByRole('heading', { level: 2 }).innerText()),
+        rol,
+        wat,
+        doel: (await waardeBij(kaart, 'Waarvoor').innerText()).trim(),
+        aantal: Number(watTekst[2]),
+        meldingsdatum: meldingsdatum === null ? null : kalenderdatum(meldingsdatum.replace(/^Uw melding van /, '')),
+      });
+    }
+    return { regels, tekst: await lijst.innerText() };
   }
 
   async eigenZaken(): Promise<readonly EigenZaak[]> {

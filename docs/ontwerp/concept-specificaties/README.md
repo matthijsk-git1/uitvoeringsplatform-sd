@@ -71,6 +71,11 @@ akkoord op 2026-12-07). Gelezen met de Gherkin-parser van het project.
 | --- | --- | --- | --- | --- |
 | `wie-zag-mijn-gegevens.feature` (nu in `tests/specificaties/`) | De inwoner ziet wie zijn gegevens zag, wanneer en waarvoor (P5) | R-005, R-024 | 6 | Goedgekeurd door Matthijs 2026-12-07; door hem verplaatst op 2026-12-08; in `tests/scenarios.ts` uitgesteld tot de stappen er zijn |
 
+**Stand 2026-12-08:** `wie-zag-mijn-gegevens.feature` wordt uitgevoerd (spoor 5, stap 4): alle zes scenario's via de
+API, en vier ook via het portaal in de browser. Alleen via de API: een inwoner van een andere gemeente, met de reden uit
+de kop van het bestand, en de melding namens, omdat het portaal melden namens een ander niet aanbiedt (besluit van
+Matthijs, 2026-12-08).
+
 Ook op 2026-12-07: een concept van spoor 9 (`../plan-beheer-teams-en-medewerkers.md`, stap 6; BH1 tot en met BH10
 akkoord op 2026-12-07). Gelezen met de Gherkin-parser van het project. Bram en Lotte zijn de testbeheerders in de
 realms, met alleen de rol `beheerder` (ADR-0035).

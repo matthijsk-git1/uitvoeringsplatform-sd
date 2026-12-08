@@ -7,7 +7,8 @@ import { type IngelogdePagina, werkplek } from './browser.ts';
 // Het scherm van één melding (`/meldingen/:id`): bekijken, oppakken, de status en de taken.
 
 export async function bekijkMelding(ingelogd: IngelogdePagina, melding: string): Promise<UitkomstInzien> {
-  const pagina = await openMelding(ingelogd, melding);
+  // Een melding uit de specificatie ("M-1") of uit het portaal (bij haar ID van de API), zoals in de API-driver.
+  const pagina = await openMelding(ingelogd, melding, apiId(melding));
   return (await pagina.getByRole('alert').isVisible()) ? 'geweigerd' : 'getoond';
 }
 

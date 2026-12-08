@@ -16,6 +16,7 @@ import { nieuwScenario as nieuwDriverScenario } from '../drivers/context.ts';
 import { nieuwScenario as nieuwBeheerScenario } from '../dsl/beheer.ts';
 import { nieuwScenario as nieuwContactmomentScenario } from '../dsl/contactmoment.ts';
 import { nieuwScenario as nieuwDocumentenScenario } from '../dsl/documenten.ts';
+import { nieuwScenario as nieuwMijnTeamsScenario } from '../dsl/mijn-teams.ts';
 import { nieuwScenario as nieuwPortaalScenario } from '../dsl/portaal.ts';
 import { nieuwScenario as nieuwRaadplegingenScenario } from '../dsl/raadplegingen.ts';
 import { nieuwScenario as nieuwVerslagScenario } from '../dsl/verslag.ts';
@@ -57,6 +58,7 @@ Before(({ pickle }) => {
   nieuwDocumentenScenario();
   nieuwContactmomentScenario();
   nieuwBeheerScenario();
+  nieuwMijnTeamsScenario();
   nieuwRaadplegingenScenario();
   nieuwStappenScenario();
 });

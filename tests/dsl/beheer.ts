@@ -33,7 +33,7 @@ const dieMedewerker = (): string => {
 };
 
 /** De voornaam bij een weergavenaam ("Fatima Synthetisch" -> "Fatima"): zo heten de medewerkers in de specificatie. */
-const voornaam = (naam: string | null): string | null => naam?.split(' ')[0] ?? null;
+export const voornaam = (naam: string | null): string | null => naam?.split(' ')[0] ?? null;
 
 const legVast = (actor: Wie, uitkomst: UitkomstBeheer): void => {
   uitkomsten.set(actor.name, uitkomst);
@@ -157,7 +157,9 @@ export const LedenZoalsDeBeheerderZeZag = (team: string) =>
 /** De consulenten op naam (voornaam, op volgorde) van een eigen team van de teamleider (ADR-0034). */
 export const ConsulentenVanEenEigenTeam = (team: string) =>
   Question.about(`de consulenten van ${team} bij de eigen teams`, async (actor) => {
-    const gevonden = (await WerkMetHetPlatform.as(actor).mijnTeams()).find((t) => t.team === team);
+    const teams = await WerkMetHetPlatform.as(actor).mijnTeams();
+    if (teams === 'geweigerd') throw new Error(`${actor.name} mocht de eigen teams niet bekijken`);
+    const gevonden = teams.find((t) => t.team === team);
     if (!gevonden) throw new Error(`${team} staat niet bij de teams van ${actor.name}`);
     return gevonden.consulenten.map(voornaam).sort((a, b) => (a ?? '').localeCompare(b ?? ''));
   });

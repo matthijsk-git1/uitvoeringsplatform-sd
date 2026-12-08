@@ -825,7 +825,9 @@ zaak volgen`). Wie nog geen persoon is, krijgt een lege lijst zonder auditregel.
 - Gebruikt door: de teamwerkvoorraad (T4), herverdelen en overdragen (R-010), en de eigen teams met hun consulenten
   (`GET /mijn-teams`, ADR-0034).
 - Golden cases: GC-016 en GC-017; GC-044 t/m GC-046 via R-010; de scenario's in
-  `tests/specificaties/teamwerkvoorraad.feature`
+  `tests/specificaties/teamwerkvoorraad.feature`, en voor de eigen teams `tests/specificaties/mijn-teams.feature`
+  (goedgekeurd door Matthijs op 2026-12-08, zonder golden case; uitgevoerd sinds 2026-12-08, via de API, en op één
+  scenario na ook via de werkplek)
 - Code: `apps/api/src/wmo-melding/domain/team.ts` (`isTeamleiderVanTeam`, `teamsAlsTeamleider`, `consulentenVan`);
   de rol in het token toetsen de use cases `teamwerkvoorraad-bekijken.ts`, `melding-herverdelen.ts`,
   `werk-overdragen.ts` en `mijn-teams-bekijken.ts`; migraties `0004-team.ts` en `0020-medewerker.ts`

@@ -32,5 +32,5 @@
     portaal (`verslagVerstrekt` onwaar); geen test toetst de hele zaak vóór het verstrekken
     met een ingevuld concept.
   - Scenario: "Voor het verstrekken verwijst mijn zaak niet naar een verslag en is aanvragen
-    nog niet mogelijk" in `docs/ontwerp/concept-specificaties/reageren-op-het-verslag.feature`.
+    nog niet mogelijk" in `tests/specificaties/reageren-op-het-verslag.feature`.
 - Opgesteld door / datum: voorstel, nog niet beoordeeld

@@ -1,7 +1,5 @@
 # language: nl
-# CONCEPT van Claude Code, 2026-12-05 (opdracht van Matthijs: concept-specificaties voor gebouwd gedrag zonder
-#   specificatie). Ter goedkeuring door Matthijs; daarna verplaatst naar tests/specificaties/ (zie README.md in deze
-#   map). Cucumber leest deze map niet.
+# Goedgekeurd door Matthijs, 2026-12-08. Alleen door een mens te wijzigen.
 # Bron: docs/context/wmo-melding/regels.md (R-014, R-017); besluit B5 in docs/ontwerp/plan-achterstand-in-sporen.md
 #   (#257) en #273 (het lo-fi voorstel, akkoord van Matthijs op 2026-12-04); ADR-0028 (aanvulling 2026-12-04). Beide
 #   zijn productkeuzes [P], geen wettelijke eis. De code: de use cases

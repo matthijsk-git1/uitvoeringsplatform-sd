@@ -26,5 +26,5 @@
     `application/reageren.test.ts` en `verstrekken.integratie.test.ts`. De auditregel bij een
     ontbrekend antwoord toetst geen test.
   - Scenario: "Reageren zonder te zeggen of het verslag klopt, kan niet" in
-    `docs/ontwerp/concept-specificaties/reageren-op-het-verslag.feature`.
+    `tests/specificaties/reageren-op-het-verslag.feature`.
 - Opgesteld door / datum: voorstel, nog niet beoordeeld

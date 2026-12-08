@@ -25,5 +25,5 @@
     `application/mijn-teams.test.ts` ("één auditregel raadplegen per team in het antwoord,
     objecttype team, doel werk verdelen, in Vlietdorp") en `mijn-teams.integratie.test.ts`.
   - Scenario: "Elk team dat de teamleider te zien krijgt, staat in de audittrail met doel en
-    tijdstip" in `docs/ontwerp/concept-specificaties/mijn-teams.feature`.
+    tijdstip" in `tests/specificaties/mijn-teams.feature`.
 - Opgesteld door / datum: voorstel, nog niet beoordeeld

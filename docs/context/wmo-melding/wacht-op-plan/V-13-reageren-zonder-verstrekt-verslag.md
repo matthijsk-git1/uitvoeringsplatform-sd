@@ -26,5 +26,5 @@
     ("een concept is nooit zichtbaar in het portaal"). De auditregel bij het reageren zonder
     verstrekte versie toetst geen test.
   - Scenario: "Zonder verstrekt verslag kan de inwoner niet reageren" in
-    `docs/ontwerp/concept-specificaties/reageren-op-het-verslag.feature`.
+    `tests/specificaties/reageren-op-het-verslag.feature`.
 - Opgesteld door / datum: voorstel, nog niet beoordeeld

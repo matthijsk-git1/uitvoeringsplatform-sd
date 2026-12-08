@@ -27,5 +27,5 @@
     standaard; instellen met een auditregel, zonder het adres erin") en
     `berichten.integratie.test.ts`.
   - Scenario: "De inwoner geeft een e-mailadres op voor de kennisgeving" in
-    `docs/ontwerp/concept-specificaties/berichten-en-kennisgeving.feature`.
+    `tests/specificaties/berichten-en-kennisgeving.feature`.
 - Opgesteld door / datum: voorstel, nog niet beoordeeld

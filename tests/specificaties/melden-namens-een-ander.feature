@@ -1,6 +1,5 @@
 # language: nl
-# CONCEPT van Claude Code, 2026-12-05. Ter goedkeuring door Matthijs; daarna verplaatst naar tests/specificaties/ (zie
-#   README.md in deze map). Cucumber leest deze map niet.
+# Goedgekeurd door Matthijs, 2026-12-08. Alleen door een mens te wijzigen.
 # Bron: docs/context/wmo-melding/regels.md (R-005, R-006, R-007, R-014); ADR-0024 (P3, P6), ADR-0026, ADR-0028;
 #   B-001 art. 1.1.1 (de cliënt is degene door of namens wie de melding is gedaan) en art. 2.3.2 lid 8; B-007 art. 2:8.
 #   De code: de use cases apps/api/src/wmo-melding/application/melding-indienen.ts, eigen-zaak-inzien.ts,

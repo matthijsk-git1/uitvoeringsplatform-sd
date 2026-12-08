@@ -22,5 +22,5 @@
     `application/berichten.test.ts` ("een bericht van een ander: 404 met raadplegen geweigerd")
     en `berichten.integratie.test.ts` ("Marieke ziet het bericht van Kees niet: 404").
   - Scenario: "Een inwoner kan het bericht van een ander niet openen" in
-    `docs/ontwerp/concept-specificaties/berichten-en-kennisgeving.feature`.
+    `tests/specificaties/berichten-en-kennisgeving.feature`.
 - Opgesteld door / datum: voorstel, nog niet beoordeeld

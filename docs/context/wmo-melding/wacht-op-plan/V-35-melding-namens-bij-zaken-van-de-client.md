@@ -27,5 +27,5 @@
     `application/melden.test.ts` ("de melder namens ziet de melding niet in de lijst, en er komt
     geen auditregel"); dat de melding bij de cliënt staat, toetst die test niet apart.
   - Scenario: "Een inwoner meldt namens een ander; de melding staat bij de zaken van de cliënt" in
-    `docs/ontwerp/concept-specificaties/melden-namens-een-ander.feature`.
+    `tests/specificaties/melden-namens-een-ander.feature`.
 - Opgesteld door / datum: voorstel, nog niet beoordeeld

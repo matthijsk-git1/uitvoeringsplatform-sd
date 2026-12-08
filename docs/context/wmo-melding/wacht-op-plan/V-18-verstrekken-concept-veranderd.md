@@ -32,5 +32,5 @@
     (`concept-veranderd.ts`). Getoetst in `application/concept-veranderd.test.ts` ("na opslaan
     in een ander tabblad: 409 concept veranderd, verstrekken geweigerd, geen versie").
   - Scenario: "Verstrekken wat intussen elders is opgeslagen, kan niet" in
-    `docs/ontwerp/concept-specificaties/verslag-versies.feature`.
+    `tests/specificaties/verslag-versies.feature`.
 - Opgesteld door / datum: voorstel, nog niet beoordeeld

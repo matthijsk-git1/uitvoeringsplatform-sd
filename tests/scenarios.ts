@@ -94,7 +94,102 @@ export const UITGEVOERD: readonly string[] = [
   'Een inwoner van een andere gemeente ziet de raadplegingen van Kees niet',
 ];
 
-export const UITGESTELD: Readonly<Record<string, string>> = {};
+// mijn-teams.feature: goedgekeurd door Matthijs op 2026-12-08 en door hem verplaatst. Uitgesteld tot de DSL,
+// de drivers en de stappen er zijn (spoor 5, stap 4).
+const MIJN_TEAMS_NOG_NIET_GEBOUWD =
+  'de stappen voor mijn-teams zijn nog niet gebouwd: DSL, drivers en stappen (spoor 5)';
+
+// reageren-op-het-verslag.feature: goedgekeurd door Matthijs op 2026-12-08 en door hem verplaatst. Uitgesteld tot de DSL,
+// de drivers en de stappen er zijn (spoor 5, stap 4).
+const REAGEREN_OP_HET_VERSLAG_NOG_NIET_GEBOUWD =
+  'de stappen voor reageren-op-het-verslag zijn nog niet gebouwd: DSL, drivers en stappen (spoor 5)';
+
+// verslag-versies.feature: goedgekeurd door Matthijs op 2026-12-08 en door hem verplaatst. Uitgesteld tot de DSL,
+// de drivers en de stappen er zijn (spoor 5, stap 4).
+const VERSLAG_VERSIES_NOG_NIET_GEBOUWD =
+  'de stappen voor verslag-versies zijn nog niet gebouwd: DSL, drivers en stappen (spoor 5)';
+
+// zaak-voorbereiden.feature: goedgekeurd door Matthijs op 2026-12-08 en door hem verplaatst. Uitgesteld tot de DSL,
+// de drivers en de stappen er zijn (spoor 5, stap 4).
+const ZAAK_VOORBEREIDEN_NOG_NIET_GEBOUWD =
+  'de stappen voor zaak-voorbereiden zijn nog niet gebouwd: DSL, drivers en stappen (spoor 5)';
+
+// toewijzen-en-verdelen.feature: goedgekeurd door Matthijs op 2026-12-08 en door hem verplaatst. Uitgesteld tot de DSL,
+// de drivers en de stappen er zijn (spoor 5, stap 4).
+const TOEWIJZEN_EN_VERDELEN_NOG_NIET_GEBOUWD =
+  'de stappen voor toewijzen-en-verdelen zijn nog niet gebouwd: DSL, drivers en stappen (spoor 5)';
+
+// herverdelen-aanvulling.feature: goedgekeurd door Matthijs op 2026-12-08 en door hem verplaatst. Uitgesteld tot de DSL,
+// de drivers en de stappen er zijn (spoor 5, stap 4).
+const HERVERDELEN_AANVULLING_NOG_NIET_GEBOUWD =
+  'de stappen voor herverdelen-aanvulling zijn nog niet gebouwd: DSL, drivers en stappen (spoor 5)';
+
+// berichten-en-kennisgeving.feature: goedgekeurd door Matthijs op 2026-12-08 en door hem verplaatst. Uitgesteld tot de DSL,
+// de drivers en de stappen er zijn (spoor 5, stap 4).
+const BERICHTEN_EN_KENNISGEVING_NOG_NIET_GEBOUWD =
+  'de stappen voor berichten-en-kennisgeving zijn nog niet gebouwd: DSL, drivers en stappen (spoor 5)';
+
+// melden-namens-een-ander.feature: goedgekeurd door Matthijs op 2026-12-08 en door hem verplaatst. Uitgesteld tot de DSL,
+// de drivers en de stappen er zijn (spoor 5, stap 4).
+const MELDEN_NAMENS_EEN_ANDER_NOG_NIET_GEBOUWD =
+  'de stappen voor melden-namens-een-ander zijn nog niet gebouwd: DSL, drivers en stappen (spoor 5)';
+
+export const UITGESTELD: Readonly<Record<string, string>> = {
+  'Een inwoner meldt namens een ander; de melding staat bij de zaken van de cliënt':
+    MELDEN_NAMENS_EEN_ANDER_NOG_NIET_GEBOUWD,
+  'Wie namens een ander meldde, ziet de inhoud van de melding niet': MELDEN_NAMENS_EEN_ANDER_NOG_NIET_GEBOUWD,
+  'Wie namens een ander meldde, leest het verslag niet; de cliënt wel': MELDEN_NAMENS_EEN_ANDER_NOG_NIET_GEBOUWD,
+  'Instemmen bij een melding namens een ander geldt niet voor de cliënt': MELDEN_NAMENS_EEN_ANDER_NOG_NIET_GEBOUWD,
+  'De inwoner opent de ontvangstbevestiging bij de berichten': BERICHTEN_EN_KENNISGEVING_NOG_NIET_GEBOUWD,
+  'Een inwoner kan het bericht van een ander niet openen': BERICHTEN_EN_KENNISGEVING_NOG_NIET_GEBOUWD,
+  'De inwoner geeft een e-mailadres op voor de kennisgeving': BERICHTEN_EN_KENNISGEVING_NOG_NIET_GEBOUWD,
+  'Een e-mail willen zonder adres kan niet': BERICHTEN_EN_KENNISGEVING_NOG_NIET_GEBOUWD,
+  'Staat er een nieuw bericht klaar, dan krijgt de inwoner een e-mail op het opgegeven adres':
+    BERICHTEN_EN_KENNISGEVING_NOG_NIET_GEBOUWD,
+  'Wie zich afmeldt voor de kennisgeving, krijgt geen e-mail': BERICHTEN_EN_KENNISGEVING_NOG_NIET_GEBOUWD,
+  'Herverdelen naar de consulent die de melding al heeft, kan niet': HERVERDELEN_AANVULLING_NOG_NIET_GEBOUWD,
+  'Na herverdelen kan de vorige consulent de melding niet meer inzien': HERVERDELEN_AANVULLING_NOG_NIET_GEBOUWD,
+  'Na herverdelen staat de melding niet meer in de werkvoorraad van de vorige consulent':
+    HERVERDELEN_AANVULLING_NOG_NIET_GEBOUWD,
+  'Bij een gelijke stand krijgt de consulent die het langst geen melding kreeg de nieuwe melding':
+    TOEWIJZEN_EN_VERDELEN_NOG_NIET_GEBOUWD,
+  'Een afwezige consulent krijgt geen melding, ook niet met de minste openstaande meldingen':
+    TOEWIJZEN_EN_VERDELEN_NOG_NIET_GEBOUWD,
+  'Is niemand in het team beschikbaar, dan blijft de melding bij het team, zonder consulent':
+    TOEWIJZEN_EN_VERDELEN_NOG_NIET_GEBOUWD,
+  'Een teamleider wijst een melding zonder consulent toe, en de termijn verandert niet':
+    TOEWIJZEN_EN_VERDELEN_NOG_NIET_GEBOUWD,
+  'De consulent bereidt het gesprek voor met alleen de eigen melding': ZAAK_VOORBEREIDEN_NOG_NIET_GEBOUWD,
+  'Een eerdere melding van dezelfde inwoner is niet zichtbaar': ZAAK_VOORBEREIDEN_NOG_NIET_GEBOUWD,
+  'Verstrekt op de laatste dag van de termijn is binnen de termijn': ZAAK_VOORBEREIDEN_NOG_NIET_GEBOUWD,
+  'Verstrekt een dag na de termijn is na de termijn': ZAAK_VOORBEREIDEN_NOG_NIET_GEBOUWD,
+  'Zolang het verslag niet is verstrekt, is het onderzoek niet uitgevoerd': ZAAK_VOORBEREIDEN_NOG_NIET_GEBOUWD,
+  'Een correctie verandert niet wanneer het onderzoek is uitgevoerd': ZAAK_VOORBEREIDEN_NOG_NIET_GEBOUWD,
+  'De consulent ziet wat er veranderde in de nieuwe versie': VERSLAG_VERSIES_NOG_NIET_GEBOUWD,
+  'Bij de eerste versie is er niets te vergelijken': VERSLAG_VERSIES_NOG_NIET_GEBOUWD,
+  'Een andere consulent ziet niet wat er veranderde': VERSLAG_VERSIES_NOG_NIET_GEBOUWD,
+  'Verstrekken wat intussen elders is opgeslagen, kan niet': VERSLAG_VERSIES_NOG_NIET_GEBOUWD,
+  'Na opnieuw openen verstrekt de consulent het verslag zoals het nu is': VERSLAG_VERSIES_NOG_NIET_GEBOUWD,
+  'Een correctie verwerken terwijl het concept intussen elders is opgeslagen, kan niet':
+    VERSLAG_VERSIES_NOG_NIET_GEBOUWD,
+  'De inwoner zegt alleen dat het verslag klopt': REAGEREN_OP_HET_VERSLAG_NOG_NIET_GEBOUWD,
+  'Niet eens met de oplossing, en toch een aanvraag kunnen doen': REAGEREN_OP_HET_VERSLAG_NOG_NIET_GEBOUWD,
+  'De laatste reactie telt, voor de inwoner en voor de consulent': REAGEREN_OP_HET_VERSLAG_NOG_NIET_GEBOUWD,
+  'Een reactie op de vorige versie geldt niet voor de nieuwe versie': REAGEREN_OP_HET_VERSLAG_NOG_NIET_GEBOUWD,
+  'Voor het verstrekken verwijst mijn zaak niet naar een verslag en is aanvragen nog niet mogelijk':
+    REAGEREN_OP_HET_VERSLAG_NOG_NIET_GEBOUWD,
+  'Na het verstrekken verwijst mijn zaak naar het verslag en is aanvragen mogelijk':
+    REAGEREN_OP_HET_VERSLAG_NOG_NIET_GEBOUWD,
+  'Een andere inwoner kan niet reageren op het verslag': REAGEREN_OP_HET_VERSLAG_NOG_NIET_GEBOUWD,
+  'Zonder verstrekt verslag kan de inwoner niet reageren': REAGEREN_OP_HET_VERSLAG_NOG_NIET_GEBOUWD,
+  'Reageren zonder te zeggen of het verslag klopt, kan niet': REAGEREN_OP_HET_VERSLAG_NOG_NIET_GEBOUWD,
+  'Een teamleider ziet het eigen team met de consulenten op naam': MIJN_TEAMS_NOG_NIET_GEBOUWD,
+  'Een team waarin de teamleider alleen consulent is, hoort niet bij haar teams': MIJN_TEAMS_NOG_NIET_GEBOUWD,
+  'Een consulent van een ander team staat niet bij de consulenten': MIJN_TEAMS_NOG_NIET_GEBOUWD,
+  'Elk team dat de teamleider te zien krijgt, staat in de audittrail met doel en tijdstip': MIJN_TEAMS_NOG_NIET_GEBOUWD,
+  'Een teamleider ziet alleen teams van de eigen gemeente': MIJN_TEAMS_NOG_NIET_GEBOUWD,
+  'Een consulent kan de teams niet bekijken': MIJN_TEAMS_NOG_NIET_GEBOUWD,
+};
 
 /**
  * Uitgevoerde scenario's die de browserrun (DRIVER=browser) overslaat, elk met een reden. Ze

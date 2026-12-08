@@ -124,7 +124,19 @@ const TOEWIJZEN_EN_VERDELEN_NOG_NIET_GEBOUWD =
 const HERVERDELEN_AANVULLING_NOG_NIET_GEBOUWD =
   'de stappen voor herverdelen-aanvulling zijn nog niet gebouwd: DSL, drivers en stappen (spoor 5)';
 
+// berichten-en-kennisgeving.feature: goedgekeurd door Matthijs op 2026-12-08 en door hem verplaatst. Uitgesteld tot de DSL,
+// de drivers en de stappen er zijn (spoor 5, stap 4).
+const BERICHTEN_EN_KENNISGEVING_NOG_NIET_GEBOUWD =
+  'de stappen voor berichten-en-kennisgeving zijn nog niet gebouwd: DSL, drivers en stappen (spoor 5)';
+
 export const UITGESTELD: Readonly<Record<string, string>> = {
+  'De inwoner opent de ontvangstbevestiging bij de berichten': BERICHTEN_EN_KENNISGEVING_NOG_NIET_GEBOUWD,
+  'Een inwoner kan het bericht van een ander niet openen': BERICHTEN_EN_KENNISGEVING_NOG_NIET_GEBOUWD,
+  'De inwoner geeft een e-mailadres op voor de kennisgeving': BERICHTEN_EN_KENNISGEVING_NOG_NIET_GEBOUWD,
+  'Een e-mail willen zonder adres kan niet': BERICHTEN_EN_KENNISGEVING_NOG_NIET_GEBOUWD,
+  'Staat er een nieuw bericht klaar, dan krijgt de inwoner een e-mail op het opgegeven adres':
+    BERICHTEN_EN_KENNISGEVING_NOG_NIET_GEBOUWD,
+  'Wie zich afmeldt voor de kennisgeving, krijgt geen e-mail': BERICHTEN_EN_KENNISGEVING_NOG_NIET_GEBOUWD,
   'Herverdelen naar de consulent die de melding al heeft, kan niet': HERVERDELEN_AANVULLING_NOG_NIET_GEBOUWD,
   'Na herverdelen kan de vorige consulent de melding niet meer inzien': HERVERDELEN_AANVULLING_NOG_NIET_GEBOUWD,
   'Na herverdelen staat de melding niet meer in de werkvoorraad van de vorige consulent':

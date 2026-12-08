@@ -99,7 +99,23 @@ export const UITGEVOERD: readonly string[] = [
 const MIJN_TEAMS_NOG_NIET_GEBOUWD =
   'de stappen voor mijn-teams zijn nog niet gebouwd: DSL, drivers en stappen (spoor 5)';
 
+// reageren-op-het-verslag.feature: goedgekeurd door Matthijs op 2026-12-08 en door hem verplaatst. Uitgesteld tot de DSL,
+// de drivers en de stappen er zijn (spoor 5, stap 4).
+const REAGEREN_OP_HET_VERSLAG_NOG_NIET_GEBOUWD =
+  'de stappen voor reageren-op-het-verslag zijn nog niet gebouwd: DSL, drivers en stappen (spoor 5)';
+
 export const UITGESTELD: Readonly<Record<string, string>> = {
+  'De inwoner zegt alleen dat het verslag klopt': REAGEREN_OP_HET_VERSLAG_NOG_NIET_GEBOUWD,
+  'Niet eens met de oplossing, en toch een aanvraag kunnen doen': REAGEREN_OP_HET_VERSLAG_NOG_NIET_GEBOUWD,
+  'De laatste reactie telt, voor de inwoner en voor de consulent': REAGEREN_OP_HET_VERSLAG_NOG_NIET_GEBOUWD,
+  'Een reactie op de vorige versie geldt niet voor de nieuwe versie': REAGEREN_OP_HET_VERSLAG_NOG_NIET_GEBOUWD,
+  'Voor het verstrekken verwijst mijn zaak niet naar een verslag en is aanvragen nog niet mogelijk':
+    REAGEREN_OP_HET_VERSLAG_NOG_NIET_GEBOUWD,
+  'Na het verstrekken verwijst mijn zaak naar het verslag en is aanvragen mogelijk':
+    REAGEREN_OP_HET_VERSLAG_NOG_NIET_GEBOUWD,
+  'Een andere inwoner kan niet reageren op het verslag': REAGEREN_OP_HET_VERSLAG_NOG_NIET_GEBOUWD,
+  'Zonder verstrekt verslag kan de inwoner niet reageren': REAGEREN_OP_HET_VERSLAG_NOG_NIET_GEBOUWD,
+  'Reageren zonder te zeggen of het verslag klopt, kan niet': REAGEREN_OP_HET_VERSLAG_NOG_NIET_GEBOUWD,
   'Een teamleider ziet het eigen team met de consulenten op naam': MIJN_TEAMS_NOG_NIET_GEBOUWD,
   'Een team waarin de teamleider alleen consulent is, hoort niet bij haar teams': MIJN_TEAMS_NOG_NIET_GEBOUWD,
   'Een consulent van een ander team staat niet bij de consulenten': MIJN_TEAMS_NOG_NIET_GEBOUWD,

@@ -87,7 +87,19 @@ export const UITGEVOERD: readonly string[] = [
   'Een beheerder ziet geen meldingen',
 ];
 
-export const UITGESTELD: Readonly<Record<string, string>> = {};
+// wie-zag-mijn-gegevens.feature: goedgekeurd door Matthijs op 2026-12-07 en door hem verplaatst (spoor 10).
+// Uitgesteld tot de DSL, de drivers en de stappen er zijn (spoor 5, stap 4).
+const WIE_ZAG_NOG_NIET_GEBOUWD =
+  'de stappen voor wie zag mijn gegevens zijn nog niet gebouwd: DSL, drivers en stappen (spoor 5)';
+
+export const UITGESTELD: Readonly<Record<string, string>> = {
+  'De inwoner ziet per dag wie zijn gegevens zag, in welke rol en waarvoor': WIE_ZAG_NOG_NIET_GEBOUWD,
+  'Wat de inwoner zelf in het portaal deed, staat er niet bij': WIE_ZAG_NOG_NIET_GEBOUWD,
+  'Een geweigerde poging staat er niet bij': WIE_ZAG_NOG_NIET_GEBOUWD,
+  'Bij een melding namens ziet de cliënt de raadplegingen, de melder niet': WIE_ZAG_NOG_NIET_GEBOUWD,
+  'Een document en het verstrekte verslag staan er ook bij': WIE_ZAG_NOG_NIET_GEBOUWD,
+  'Een inwoner van een andere gemeente ziet de raadplegingen van Kees niet': WIE_ZAG_NOG_NIET_GEBOUWD,
+};
 
 /**
  * Uitgevoerde scenario's die de browserrun (DRIVER=browser) overslaat, elk met een reden. Ze

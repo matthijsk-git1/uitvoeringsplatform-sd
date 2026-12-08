@@ -152,9 +152,9 @@ gebouwd in stap 1 (migratie 0025). De cases wachten op de beoordeling door Matth
 ## Golden cases van spoor 10 (wie zag mijn gegevens, P5)
 
 De concepten V-WZ1 tot en met V-WZ5 zijn op 2026-12-07 golden cases geworden: GC-070 tot en met GC-074, opgesteld door
-Matthijs uit de voorstellen in `docs/ontwerp/plan-wie-zag-mijn-gegevens.md` (WZ1 tot en met WZ12). Ze staan hier tot
-Matthijs ze verplaatst naar de map met golden cases (alleen-lezen voor de agent). De tests met het GC-nummer vooraan
-staan al in `raadplegingen-bekijken.test.ts`; na het verplaatsen bewaakt `voorbeeldcasussen-dekking.test.ts` ze.
+Matthijs uit de voorstellen in `docs/ontwerp/plan-wie-zag-mijn-gegevens.md` (WZ1 tot en met WZ12). Matthijs heeft ze
+op 2026-12-08 naar de map met golden cases verplaatst; ze staan hier niet meer. De tests met het GC-nummer vooraan staan
+in `raadplegingen-bekijken.test.ts`; `voorbeeldcasussen-dekking.test.ts` bewaakt ze.
 
 | Golden case | Was | Onderwerp | Regel | Getoetst |
 | --- | --- | --- | --- | --- |

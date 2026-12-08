@@ -6,8 +6,7 @@
 #   2026-12-07). Regel R-024 in docs/context/wmo-melding/regels.md; ADR-0036.
 # De code: de domeinlaag apps/api/src/wmo-melding/domain/raadpleging.ts, de route GET /portaal/raadplegingen (#397) en
 #   het scherm /raadplegingen in het portaal (#402). De DSL, de drivers en de stappen bouwt spoor 5.
-# Golden cases: GC-070 tot en met GC-074 (opgesteld door Matthijs, 2026-12-07); elk scenario noemt de zijne. Tot
-#   Matthijs ze verplaatst, staan ze in docs/context/wmo-melding/wacht-op-plan/.
+# Golden cases: GC-070 tot en met GC-074 (opgesteld door Matthijs, 2026-12-07); elk scenario noemt de zijne.
 # Voorstel voor de bouw: via de API en via het portaal in de browser. De datums zijn "vandaag": de API leest de echte
 #   klok (ADR-0015); de vaste datums uit de concept-cases blijven in de unittests.
 # De testgebruikers zijn gedeeld (LES-0011): elk scenario toetst alleen de regels bij zijn eigen melding en van

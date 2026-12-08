@@ -22,6 +22,8 @@ relevant() { # pad
     scripts/ci/controleer-uitzonderingen-images.mjs) return 0 ;;
     scripts/ci/trivy/*) return 0 ;;
     .github/workflows/images-van-anderen.yml) return 0 ;;
+    # Sinds 2026-12-08 draait de scan op een pull request als job images-van-anderen in ci.yml.
+    .github/workflows/ci.yml) return 0 ;;
   esac
   return 1
 }

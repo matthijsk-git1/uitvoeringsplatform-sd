@@ -117,6 +117,40 @@ export type UitkomstVastleggen =
 /** Registreren als melding (GC-034): gelukt met de melding en haar meldingsdatum (JJJJ-MM-DD), of geweigerd. */
 export type UitkomstRegistreren = { readonly melding: string; readonly meldingsdatum: string } | 'geweigerd';
 
+// Beheer van teams en medewerkers (R-023; ADR-0035). Een team heet bij zijn naam uit de specificatie ("Team Noord");
+// een nieuwe medewerker heeft geen naam in de specificatie en heet bij het ID dat de driver hem gaf.
+
+/** Waarom een beheerhandeling niet doorging: een vaste reden van de API (BEHEERFOUTEN), niet gevonden, of geen beheerder. */
+export type Beheerweigering =
+  | 'naam ongeldig'
+  | 'al lid'
+  | 'geen lid'
+  | 'medewerker bestaat al'
+  | 'nog werk in dit team'
+  | 'laatste teamleider'
+  | 'niet gevonden'
+  | 'geen beheerder';
+
+export type UitkomstBeheer = 'gelukt' | { readonly geweigerd: Beheerweigering };
+
+/** Een lid van een team zoals de beheerder of de teamleider het ziet: de weergavenaam (of null zonder naam) en de rol. */
+export interface LidOpNaam {
+  readonly naam: string | null;
+  readonly rol: Teamrol;
+}
+
+/** Een team van dit scenario zoals de beheerder het ziet (BH9). */
+export interface TeamVoorDeBeheerder {
+  readonly team: string;
+  readonly leden: readonly LidOpNaam[];
+}
+
+/** Een eigen team van de teamleider met de consulenten op naam (ADR-0034); null is een consulent zonder naam. */
+export interface EigenTeam {
+  readonly team: string;
+  readonly consulenten: readonly (string | null)[];
+}
+
 /** Wat een consulent of teamleider op het platform doet, via de API of via de werkplek. */
 export abstract class WerkMetHetPlatform extends Ability {
   abstract werkvoorraad(peildatum: string | undefined): Promise<readonly Werkvoorraadregel[]>;
@@ -150,6 +184,21 @@ export abstract class WerkMetHetPlatform extends Ability {
   abstract legContactmomentVast(contactmoment: NieuwContactmoment): Promise<UitkomstVastleggen>;
   /** Het contactmoment was al een melding (GC-034); één keer, en niet bij een anoniem contactmoment. */
   abstract registreerAlsMelding(contactmoment: string): Promise<UitkomstRegistreren>;
+  /** De eigen teams van een teamleider met de consulenten op naam; alleen de teams van dit scenario (ADR-0034). */
+  abstract mijnTeams(): Promise<readonly EigenTeam[]>;
+  /** Als beheerder: de teams van de gemeente met de leden op naam en rol; alleen de teams van dit scenario (BH9). */
+  abstract teamsVanDeGemeente(): Promise<readonly TeamVoorDeBeheerder[]>;
+  /** Een team aanmaken; het ID maakt het systeem (BH1). Een lege naam is "zonder naam". */
+  abstract maakTeam(team: string): Promise<UitkomstBeheer>;
+  abstract hernoemTeam(team: string, nieuweNaam: string): Promise<UitkomstBeheer>;
+  abstract voegLidToe(team: string, medewerker: string, rol: Teamrol): Promise<UitkomstBeheer>;
+  /** Alleen een lidmaatschap eindigt; de medewerker blijft bestaan (BH8). */
+  abstract beeindigLidmaatschap(team: string, medewerker: string, rol: Teamrol): Promise<UitkomstBeheer>;
+  /** Een nieuwe medewerker met een vers ID in de vorm van een account-ID (BH4); geeft dat ID, of de weigering. */
+  abstract voegMedewerkerToe(
+    naam: string,
+  ): Promise<{ readonly medewerker: string } | { readonly geweigerd: Beheerweigering }>;
+  abstract wijzigNaamVanMedewerker(medewerker: string, naam: string): Promise<UitkomstBeheer>;
 }
 
 /** Wat de ontvangstbevestiging noemt (R-008); datums als JJJJ-MM-DD. */
@@ -212,6 +261,20 @@ export interface NieuweAuditregel {
 }
 
 export type Verdeling = 'wijk' | 'caseload';
+
+/**
+ * Een regel uit de geschiedenis van een team, een lidmaatschap of een medewerker (migratie 0026). `door` is een naam uit
+ * de specificatie, "het beheer" (de beheerrol, zoals de testgegevens) of "een ander". Bij een lidmaatschap `wie` en
+ * `rol`; bij een team of een medewerker de naam erna.
+ */
+export interface Geschiedenisregel {
+  readonly wat: 'team' | 'lidmaatschap' | 'medewerker';
+  readonly soort: 'beginstand' | 'toevoegen' | 'wijzigen' | 'verwijderen';
+  readonly door: string;
+  readonly wie: string | null;
+  readonly rol: string | null;
+  readonly naam: string | null;
+}
 
 export interface Auditregel {
   readonly melding: string;
@@ -293,6 +356,36 @@ export abstract class BeheerTestgegevens extends Ability {
   ): Promise<readonly NieuweAuditregel[]>;
   /** Elke auditregel over een contactmoment, ongeacht wie hem schreef. */
   abstract auditOverContactmoment(gemeente: string, contactmoment: string): Promise<readonly AuditregelOverMelding[]>;
+  // Beheer van teams en medewerkers (R-023, ADR-0035), buiten de gebruiker om.
+  /** De medewerker staat in de gemeente met zijn synthetische naam, zoals in de demo (ADR-0034). */
+  abstract isBekendAlsMedewerker(medewerker: string): Promise<void>;
+  /** Heeft de medewerker deze rol in het team, volgens de database van de gemeente van het team? */
+  abstract isLid(medewerker: string, team: string, rol: Teamrol): Promise<boolean>;
+  /** De gemeente waar een team van dit scenario bij hoort. */
+  abstract gemeenteVanTeam(team: string): string;
+  /**
+   * Het team in de gemeente (null: zijn eigen gemeente): zijn naam (uit de specificatie als het die van het scenario is)
+   * en het aantal leden; null als het team daar niet bestaat.
+   */
+  abstract teamIn(
+    gemeente: string | null,
+    team: string,
+  ): Promise<{ readonly naam: string; readonly leden: number } | null>;
+  /** De geschiedenis van een team en zijn lidmaatschappen, op volgorde (BH5, BH6). */
+  abstract geschiedenisVanTeam(team: string): Promise<readonly Geschiedenisregel[]>;
+  /** De geschiedenis van een medewerker bij het ID dat de driver hem gaf, op volgorde. */
+  abstract geschiedenisVanMedewerker(medewerker: string): Promise<readonly Geschiedenisregel[]>;
+  /** De weergavenaam van een medewerker bij het ID dat de driver hem gaf. */
+  abstract naamVanMedewerker(medewerker: string): Promise<string | null>;
+  /**
+   * De auditregels van een medewerker in een gemeente over een team (zijn lidmaatschappen met `lid`) of over een
+   * medewerker bij zijn ID (R-005, BE-I2).
+   */
+  abstract auditOverBeheer(
+    gemeente: string,
+    medewerker: string,
+    over: { readonly team: string } | { readonly lid: string } | { readonly medewerker: string },
+  ): Promise<readonly { readonly handeling: string; readonly doel: string; readonly tijdstip: Date }[]>;
   /** Herstelt wat een scenario heeft veranderd: een extra rol, en een verdeelregel of lidmaatschap van het portaalteam. */
   abstract ruimOp(): Promise<void>;
 }

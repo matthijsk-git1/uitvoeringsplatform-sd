@@ -1,6 +1,11 @@
 import type { BrowserContext, Page } from 'playwright';
 import {
+  type Beheerweigering,
   type DocumentBijDeMelding,
+  type EigenTeam,
+  type Teamrol,
+  type TeamVoorDeBeheerder,
+  type UitkomstBeheer,
   type NieuwContactmoment,
   type NieuwDocument,
   type Taak,
@@ -16,6 +21,8 @@ import {
   WerkMetHetPlatform,
   type Werkvoorraadregel,
 } from '../../../dsl/poorten.ts';
+import { gemeenteVan } from '../../context.ts';
+import * as beheerscherm from './beheer.ts';
 import { logIn, nieuweContext } from './browser.ts';
 import * as contactmomentscherm from './contactmoment.ts';
 import * as documentenscherm from './documenten.ts';
@@ -115,5 +122,37 @@ export class WerkMetHetPlatformViaDeBrowser extends WerkMetHetPlatform {
 
   registreerAlsMelding(contactmoment: string): Promise<UitkomstRegistreren> {
     return contactmomentscherm.registreerAlsMelding(this.#ingelogd, contactmoment);
+  }
+
+  mijnTeams(): Promise<readonly EigenTeam[]> {
+    return beheerscherm.mijnTeams(this.#ingelogd, this.#consulent);
+  }
+
+  teamsVanDeGemeente(): Promise<readonly TeamVoorDeBeheerder[]> {
+    return beheerscherm.teamsVanDeGemeente(this.#ingelogd);
+  }
+
+  maakTeam(team: string): Promise<UitkomstBeheer> {
+    return beheerscherm.maakTeam(this.#ingelogd, team, gemeenteVan(this.#consulent));
+  }
+
+  hernoemTeam(team: string, nieuweNaam: string): Promise<UitkomstBeheer> {
+    return beheerscherm.hernoemTeam(this.#ingelogd, team, nieuweNaam);
+  }
+
+  voegLidToe(team: string, medewerker: string, rol: Teamrol): Promise<UitkomstBeheer> {
+    return beheerscherm.voegLidToe(this.#ingelogd, team, medewerker, rol);
+  }
+
+  beeindigLidmaatschap(team: string, medewerker: string, rol: Teamrol): Promise<UitkomstBeheer> {
+    return beheerscherm.beeindigLidmaatschap(this.#ingelogd, team, medewerker, rol);
+  }
+
+  voegMedewerkerToe(naam: string): Promise<{ readonly medewerker: string } | { readonly geweigerd: Beheerweigering }> {
+    return beheerscherm.voegMedewerkerToe(this.#ingelogd, naam);
+  }
+
+  wijzigNaamVanMedewerker(medewerker: string, naam: string): Promise<UitkomstBeheer> {
+    return beheerscherm.wijzigNaamVanMedewerker(this.#ingelogd, medewerker, naam);
   }
 }

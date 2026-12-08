@@ -19,7 +19,12 @@ export const laatste: {
     | 'vrijgeven'
     | 'registreren'
     | 'portaal'
-    | 'document';
+    | 'document'
+    | 'beheer';
+  /** Bij een poging `beheer`: de handeling zoals de audit haar noemt, zonder `geweigerd` (R-023). */
+  beheerhandeling?: string;
+  /** Bij een poging `beheer`: over wie of welk team de weigering gaat. */
+  beheerobject?: string;
   /** De inwoner die zich het laatst meldde, of van wie iemand de melding probeerde te bekijken. */
   inwoner?: string;
   /** De consulent aan wie de melding van de inwoner in dit scenario is toegewezen. */
@@ -35,6 +40,8 @@ export function nieuwScenario(): void {
   delete laatste.poging;
   delete laatste.inwoner;
   delete laatste.toegewezenAan;
+  delete laatste.beheerhandeling;
+  delete laatste.beheerobject;
   raadpleegdoel.clear();
 }
 

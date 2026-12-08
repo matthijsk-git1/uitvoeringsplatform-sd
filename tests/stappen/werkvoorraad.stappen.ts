@@ -20,6 +20,7 @@ import {
   WijsMeldingToe,
   scenario,
 } from '../dsl/werkvoorraad.ts';
+import { beheerGeweigerdInDeAudit, nietsOverHetBeheer } from './beheer.stappen.ts';
 import { documentGeweigerdInHetPortaal } from './documenten.stappen.ts';
 import { bekend, laatste, raadpleegdoel } from './gedeeld.ts';
 import { geweigerdInHetPortaal, nietsInHetPortaal } from './melden.stappen.ts';
@@ -126,6 +127,7 @@ Then('wordt dat geweigerd', () =>
 Then('staat de geweigerde poging in de audittrail van gemeente {string}', (gemeente: string) => {
   if (laatste.poging === 'portaal') return geweigerdInHetPortaal(gemeente);
   if (laatste.poging === 'document') return documentGeweigerdInHetPortaal(gemeente);
+  if (laatste.poging === 'beheer') return beheerGeweigerdInDeAudit(gemeente);
   const melding = bekend(laatste.melding, 'melding');
   const poging = GEWEIGERD[laatste.poging ?? 'inzien'];
   return actorCalled(TESTBEHEER).attemptsTo(
@@ -139,12 +141,14 @@ Then('staat de geweigerde poging in de audittrail van gemeente {string}', (gemee
 Then('staat er niets over in de audittrail van gemeente {string}', (gemeente: string) =>
   laatste.poging === 'portaal'
     ? nietsInHetPortaal(gemeente)
-    : actorCalled(TESTBEHEER).attemptsTo(
-        Ensure.that(
-          AuditregelsOver(gemeente, bekend(laatste.consulent, 'consulent'), bekend(laatste.melding, 'melding')),
-          equals([]),
+    : laatste.poging === 'beheer'
+      ? nietsOverHetBeheer(gemeente)
+      : actorCalled(TESTBEHEER).attemptsTo(
+          Ensure.that(
+            AuditregelsOver(gemeente, bekend(laatste.consulent, 'consulent'), bekend(laatste.melding, 'melding')),
+            equals([]),
+          ),
         ),
-      ),
 );
 
 Then('staat melding {string} op {string}', (melding: string, status: string) =>

@@ -26,6 +26,6 @@
     termijn voorbij: wel"), met andere datums.
   - Niet in een scenario: "mijn zaak" rekent met de echte klok, en een melding uit het portaal
     heeft de meldingsdatum van vandaag (ADR-0015). Zie de [Q] onder "Niet opgenomen" in
-    `docs/ontwerp/concept-specificaties/reageren-op-het-verslag.feature`; deze case kan
+    `tests/specificaties/reageren-op-het-verslag.feature`; deze case kan
     zonder dat besluit bij de unittests.
 - Opgesteld door / datum: voorstel, nog niet beoordeeld

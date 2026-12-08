@@ -23,5 +23,5 @@
     met een auditregel") en `berichten.integratie.test.ts` ("zonder adres aanmelden 422"). Dat de
     vorige keuze de laatste blijft, toetst geen test apart.
   - Scenario: "Een e-mail willen zonder adres kan niet" in
-    `docs/ontwerp/concept-specificaties/berichten-en-kennisgeving.feature`.
+    `tests/specificaties/berichten-en-kennisgeving.feature`.
 - Opgesteld door / datum: voorstel, nog niet beoordeeld

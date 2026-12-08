@@ -24,5 +24,5 @@
     (`melding-inzien.ts`). Getoetst in `application/voorbereiden.test.ts` (GC-052: zonder
     verslag geen uitvoering); met een ingevuld concept toetst geen test het.
   - Scenario: "Zolang het verslag niet is verstrekt, is het onderzoek niet uitgevoerd" in
-    `docs/ontwerp/concept-specificaties/zaak-voorbereiden.feature`.
+    `tests/specificaties/zaak-voorbereiden.feature`.
 - Opgesteld door / datum: voorstel, nog niet beoordeeld

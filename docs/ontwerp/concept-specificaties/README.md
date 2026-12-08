@@ -43,14 +43,14 @@ het team-ID vervallen (#339).
 | Bestand (in deze map) | Handeling | Regels | Scenario's | Stand |
 | --- | --- | --- | --- | --- |
 | `overdragen.feature` | Werk overdragen (T3) | R-001, R-005, R-010, R-022, C-R06 | 9 | Goedgekeurd door Matthijs 2026-12-08; wacht op het verplaatsen naar `tests/specificaties/` |
-| `reageren-op-het-verslag.feature` | Reageren op het verslag, en of aanvragen mogelijk is | R-014, R-015, R-016 | 9 | Goedgekeurd door Matthijs 2026-12-08; wacht op het verplaatsen naar `tests/specificaties/` |
-| `verslag-versies.feature` | Wat veranderde in een versie, en "concept veranderd" | R-014, R-017 | 6 | Goedgekeurd door Matthijs 2026-12-08; wacht op het verplaatsen naar `tests/specificaties/` |
-| `zaak-voorbereiden.feature` | Voorbereiden met alleen de eigen melding, en "onderzoek uitgevoerd" | R-011, R-013 | 6 | Goedgekeurd door Matthijs 2026-12-08; wacht op het verplaatsen naar `tests/specificaties/` |
+| `reageren-op-het-verslag.feature` (nu in `tests/specificaties/`) | Reageren op het verslag, en of aanvragen mogelijk is | R-014, R-015, R-016 | 9 | Goedgekeurd door Matthijs 2026-12-08; door hem verplaatst op 2026-12-08; in `tests/scenarios.ts` uitgesteld tot de stappen er zijn |
+| `verslag-versies.feature` (nu in `tests/specificaties/`) | Wat veranderde in een versie, en "concept veranderd" | R-014, R-017 | 6 | Goedgekeurd door Matthijs 2026-12-08; door hem verplaatst op 2026-12-08; in `tests/scenarios.ts` uitgesteld tot de stappen er zijn |
+| `zaak-voorbereiden.feature` (nu in `tests/specificaties/`) | Voorbereiden met alleen de eigen melding, en "onderzoek uitgevoerd" | R-011, R-013 | 6 | Goedgekeurd door Matthijs 2026-12-08; door hem verplaatst op 2026-12-08; in `tests/scenarios.ts` uitgesteld tot de stappen er zijn |
 | `mijn-teams.feature` (nu in `tests/specificaties/`) | De teamleider ziet de eigen teams met hun consulenten | R-022, ADR-0034 | 6 | Goedgekeurd door Matthijs 2026-12-08; door hem verplaatst op 2026-12-08; in `tests/scenarios.ts` uitgesteld tot de stappen er zijn |
-| `toewijzen-en-verdelen.feature` | Verdelen na de melding, en toewijzen door de teamleider | R-009, R-010 | 4 | Goedgekeurd door Matthijs 2026-12-08; wacht op het verplaatsen naar `tests/specificaties/` |
-| `herverdelen-aanvulling.feature` | Wat `herverdelen.feature` nog niet dekt | R-010 | 3 | Goedgekeurd door Matthijs 2026-12-08; wacht op het verplaatsen naar `tests/specificaties/` |
-| `berichten-en-kennisgeving.feature` | Berichten in het portaal en de kennisgeving per e-mail | R-008, R-021 | 6 | Goedgekeurd door Matthijs 2026-12-08; wacht op het verplaatsen naar `tests/specificaties/` |
-| `melden-namens-een-ander.feature` | Melden namens een ander, en wat de melder ziet | R-005, R-007, R-014 | 4 | Goedgekeurd door Matthijs 2026-12-08; wacht op het verplaatsen naar `tests/specificaties/` |
+| `toewijzen-en-verdelen.feature` (nu in `tests/specificaties/`) | Verdelen na de melding, en toewijzen door de teamleider | R-009, R-010 | 4 | Goedgekeurd door Matthijs 2026-12-08; door hem verplaatst op 2026-12-08; in `tests/scenarios.ts` uitgesteld tot de stappen er zijn |
+| `herverdelen-aanvulling.feature` (nu in `tests/specificaties/`) | Wat `herverdelen.feature` nog niet dekt | R-010 | 3 | Goedgekeurd door Matthijs 2026-12-08; door hem verplaatst op 2026-12-08; in `tests/scenarios.ts` uitgesteld tot de stappen er zijn |
+| `berichten-en-kennisgeving.feature` (nu in `tests/specificaties/`) | Berichten in het portaal en de kennisgeving per e-mail | R-008, R-021 | 6 | Goedgekeurd door Matthijs 2026-12-08; door hem verplaatst op 2026-12-08; in `tests/scenarios.ts` uitgesteld tot de stappen er zijn |
+| `melden-namens-een-ander.feature` (nu in `tests/specificaties/`) | Melden namens een ander, en wat de melder ziet | R-005, R-007, R-014 | 4 | Goedgekeurd door Matthijs 2026-12-08; door hem verplaatst op 2026-12-08; in `tests/scenarios.ts` uitgesteld tot de stappen er zijn |
 
 Vragen voor Matthijs die bij meer dan één bestand spelen. [F] Besloten door Matthijs op 2026-12-08, bij het goedkeuren
 van alle negen bestanden: de keuzes in de concepten gelden. Testgegevens via de database-driver waar de API dat niet kan,

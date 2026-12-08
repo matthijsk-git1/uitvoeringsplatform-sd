@@ -27,5 +27,5 @@
     ("Marieke deed de melding namens Kees en ziet het verslag niet: 404 met een auditregel op het
     verslag", waarin ook Kees het verslag leest).
   - Scenario: "Wie namens een ander meldde, leest het verslag niet; de cliënt wel" in
-    `docs/ontwerp/concept-specificaties/melden-namens-een-ander.feature`.
+    `tests/specificaties/melden-namens-een-ander.feature`.
 - Opgesteld door / datum: voorstel, nog niet beoordeeld

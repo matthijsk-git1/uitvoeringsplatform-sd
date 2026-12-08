@@ -36,5 +36,5 @@
     `correctie.integratie.test.ts` ("het concept is intussen opgeslagen (ander tabblad): 409
     concept veranderd, een auditregel, niets verwerkt (B5)").
   - Scenario: "Een correctie verwerken terwijl het concept intussen elders is opgeslagen, kan
-    niet" in `docs/ontwerp/concept-specificaties/verslag-versies.feature`.
+    niet" in `tests/specificaties/verslag-versies.feature`.
 - Opgesteld door / datum: voorstel, nog niet beoordeeld

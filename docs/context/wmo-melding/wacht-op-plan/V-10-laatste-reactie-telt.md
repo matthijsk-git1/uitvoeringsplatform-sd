@@ -32,5 +32,5 @@
     `verstrekken.integratie.test.ts` ("Kees reageert: 201, de laatste reactie staat bij het
     verslag", voor de inwoner).
   - Scenario: "De laatste reactie telt, voor de inwoner en voor de consulent" in
-    `docs/ontwerp/concept-specificaties/reageren-op-het-verslag.feature`.
+    `tests/specificaties/reageren-op-het-verslag.feature`.
 - Opgesteld door / datum: voorstel, nog niet beoordeeld

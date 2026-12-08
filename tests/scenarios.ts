@@ -119,7 +119,16 @@ const ZAAK_VOORBEREIDEN_NOG_NIET_GEBOUWD =
 const TOEWIJZEN_EN_VERDELEN_NOG_NIET_GEBOUWD =
   'de stappen voor toewijzen-en-verdelen zijn nog niet gebouwd: DSL, drivers en stappen (spoor 5)';
 
+// herverdelen-aanvulling.feature: goedgekeurd door Matthijs op 2026-12-08 en door hem verplaatst. Uitgesteld tot de DSL,
+// de drivers en de stappen er zijn (spoor 5, stap 4).
+const HERVERDELEN_AANVULLING_NOG_NIET_GEBOUWD =
+  'de stappen voor herverdelen-aanvulling zijn nog niet gebouwd: DSL, drivers en stappen (spoor 5)';
+
 export const UITGESTELD: Readonly<Record<string, string>> = {
+  'Herverdelen naar de consulent die de melding al heeft, kan niet': HERVERDELEN_AANVULLING_NOG_NIET_GEBOUWD,
+  'Na herverdelen kan de vorige consulent de melding niet meer inzien': HERVERDELEN_AANVULLING_NOG_NIET_GEBOUWD,
+  'Na herverdelen staat de melding niet meer in de werkvoorraad van de vorige consulent':
+    HERVERDELEN_AANVULLING_NOG_NIET_GEBOUWD,
   'Bij een gelijke stand krijgt de consulent die het langst geen melding kreeg de nieuwe melding':
     TOEWIJZEN_EN_VERDELEN_NOG_NIET_GEBOUWD,
   'Een afwezige consulent krijgt geen melding, ook niet met de minste openstaande meldingen':

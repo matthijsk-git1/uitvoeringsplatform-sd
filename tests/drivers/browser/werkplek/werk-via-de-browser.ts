@@ -55,6 +55,10 @@ export class WerkMetHetPlatformViaDeBrowser extends WerkMetHetPlatform {
     return this.#pagina;
   };
 
+  async meldAan(): Promise<void> {
+    await this.#ingelogd();
+  }
+
   werkvoorraad(peildatum: string | undefined): Promise<readonly Werkvoorraadregel[]> {
     return werkvoorraadscherm.werkvoorraad(this.#ingelogd, peildatum);
   }

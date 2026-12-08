@@ -75,7 +75,25 @@ export const UITGEVOERD: readonly string[] = [
   'Een teamleider kan geen contactmoment vastleggen',
 ];
 
-export const UITGESTELD: Readonly<Record<string, string>> = {};
+// beheer.feature: goedgekeurd door Matthijs op 2026-12-07 en door hem verplaatst (spoor 9, stap 6 van
+// docs/ontwerp/plan-beheer-teams-en-medewerkers.md). Uitgesteld tot de DSL, de drivers en de stappen voor de
+// beheerder (Bram, Lotte) er zijn.
+const BEHEER_NOG_NIET_GEBOUWD =
+  'de stappen voor de beheerder zijn nog niet gebouwd: DSL, drivers en stappen voor Bram en Lotte (spoor 9)';
+
+export const UITGESTELD: Readonly<Record<string, string>> = {
+  'Een beheerder ziet de teams van de eigen gemeente met de leden op naam en rol': BEHEER_NOG_NIET_GEBOUWD,
+  'Een beheerder maakt een team': BEHEER_NOG_NIET_GEBOUWD,
+  'Een team zonder naam wordt niet aangemaakt': BEHEER_NOG_NIET_GEBOUWD,
+  'Een beheerder maakt een consulent lid van een team': BEHEER_NOG_NIET_GEBOUWD,
+  'Een beheerder beëindigt een lidmaatschap zonder open werk': BEHEER_NOG_NIET_GEBOUWD,
+  'Een consulent met open werk in het team blijft lid': BEHEER_NOG_NIET_GEBOUWD,
+  'De laatste teamleider van een team blijft lid': BEHEER_NOG_NIET_GEBOUWD,
+  'Een beheerder voegt een medewerker toe en wijzigt de naam': BEHEER_NOG_NIET_GEBOUWD,
+  'Een beheerder kan een team van een andere gemeente niet wijzigen': BEHEER_NOG_NIET_GEBOUWD,
+  'Een teamleider kan geen lid aan een team toevoegen': BEHEER_NOG_NIET_GEBOUWD,
+  'Een beheerder ziet geen meldingen': BEHEER_NOG_NIET_GEBOUWD,
+};
 
 /**
  * Uitgevoerde scenario's die de browserrun (DRIVER=browser) overslaat, elk met een reden. Ze

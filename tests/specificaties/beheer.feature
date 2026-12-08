@@ -1,7 +1,5 @@
 # language: nl
-# CONCEPT van Claude Code, 2026-12-07 (spoor 9, stap 6 van docs/ontwerp/plan-beheer-teams-en-medewerkers.md). Ter
-#   goedkeuring door Matthijs; daarna verplaatst naar tests/specificaties/ (zie README.md in deze map). Cucumber leest
-#   deze map niet.
+# Goedgekeurd door Matthijs, 2026-12-07. Alleen door een mens te wijzigen.
 # Bron: docs/context/wmo-melding/regels.md (R-005, R-023); ADR-0035 (BH1 tot en met BH10, akkoord 2026-12-07);
 #   dreigingsmodel docs/dreigingsmodel/beheer.md. Eigen productregel [P], geen wettelijke regel: hoe een gemeente het
 #   werk in teams organiseert, regelt de Wmo niet (R-022).

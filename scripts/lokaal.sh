@@ -110,8 +110,9 @@ done
 # Synthetische demomeldingen, zodat de werkvoorraad niet leeg is. Een melding heeft hier alleen
 # een ID, een meldingsdatum, een toewijzing, een status en een team (ADR-0020): geen
 # persoonsgegevens. In Vlietdorp liggen ze bij het demoteam Team Noord, met Tara als teamleider en
-# Fatima en Daan als consulent; in Heuvelstad bij het standaardteam. Het ID noemt de testgebruiker aan wie de melding is toegewezen (of VRIJ),
-# zodat je in de werkplek meteen ziet of er een melding van een ander tussen staat. De meldingsdata liggen relatief aan
+# Fatima en Daan als consulent; in Heuvelstad bij het standaardteam. Het ID is DEMO-, de gemeente en een volgnummer;
+# het zegt niet bij wie de melding ligt, want dat verandert (overdragen, herverdelen). Bij wie ze bij de start ligt, staat
+# hieronder in de terminal; in de werkplek staat het in de kolom Toegewezen van de teamwerkvoorraad. De meldingsdata liggen relatief aan
 # vandaag, verspreid over de termijnstatussen van R-002; de precieze status hangt af van de
 # verschuiving uit R-001. Elke start verwijdert alle DEMO-meldingen en zet ze opnieuw neer, in
 # hun begintoestand, net als het demoteam. Geschreven als beheerrol, buiten de API om, net als de database-driver van
@@ -192,24 +193,24 @@ for gemeente in $gemeenten; do
          $(lidmaatschap demo-noord "$ID_DAAN" consulent);
          $(standaardteam wijk "$ID_TARA" teamleider "$ID_FATIMA" consulent "$ID_DAAN" consulent)
          $namen" \
-        "$(demomelding DEMO-VD-FATIMA-1 2 "${ID_FATIMA:-}" nieuw demo-noord)" \
-        "$(demomelding DEMO-VD-FATIMA-2 12 "${ID_FATIMA:-}" 'in behandeling' demo-noord)" \
-        "$(demomelding DEMO-VD-FATIMA-3 25 "${ID_FATIMA:-}" nieuw demo-noord)" \
-        "$(demomelding DEMO-VD-FATIMA-4 33 "${ID_FATIMA:-}" nieuw demo-noord)" \
-        "$(demomelding DEMO-VD-FATIMA-5 41 "${ID_FATIMA:-}" nieuw demo-noord)" \
-        "$(demomelding DEMO-VD-FATIMA-6 50 "${ID_FATIMA:-}" 'in behandeling' demo-noord)" \
-        "$(demomelding DEMO-VD-DAAN-1 10 "${ID_DAAN:-}" nieuw demo-noord)" \
-        "$(demomelding DEMO-VD-DAAN-2 38 "${ID_DAAN:-}" nieuw demo-noord)" \
-        "$(demomelding DEMO-VD-VRIJ-1 5 '' nieuw demo-noord)"
+        "$(demomelding DEMO-VD-001 2 "${ID_FATIMA:-}" nieuw demo-noord)" \
+        "$(demomelding DEMO-VD-002 12 "${ID_FATIMA:-}" 'in behandeling' demo-noord)" \
+        "$(demomelding DEMO-VD-003 25 "${ID_FATIMA:-}" nieuw demo-noord)" \
+        "$(demomelding DEMO-VD-004 33 "${ID_FATIMA:-}" nieuw demo-noord)" \
+        "$(demomelding DEMO-VD-005 41 "${ID_FATIMA:-}" nieuw demo-noord)" \
+        "$(demomelding DEMO-VD-006 50 "${ID_FATIMA:-}" 'in behandeling' demo-noord)" \
+        "$(demomelding DEMO-VD-007 10 "${ID_DAAN:-}" nieuw demo-noord)" \
+        "$(demomelding DEMO-VD-008 38 "${ID_DAAN:-}" nieuw demo-noord)" \
+        "$(demomelding DEMO-VD-009 5 '' nieuw demo-noord)"
       echo "ok: vlietdorp (Team Noord: fatima 6, daan 2, niet toegewezen 1; tara teamleider, ook van het standaardteam, met een regel op wijk, en fatima en daan als consulent; namen van tara, fatima en daan)"
-      verwachting="$verwachting  vlietdorp    fatima     6 meldingen, alleen DEMO-VD-FATIMA-*
-  vlietdorp    daan       2 meldingen, alleen DEMO-VD-DAAN-*
+      verwachting="$verwachting  vlietdorp    fatima     6 meldingen: DEMO-VD-001 tot en met 006
+  vlietdorp    daan       2 meldingen: DEMO-VD-007 en 008
   vlietdorp    tara       teamleider van Team Noord en van het standaardteam: in de werkplek de teamwerkvoorraad,
                           herverdelen en werk overdragen (de demo: docs/demo/werkplek-en-portaal.md);
-                          GET /api/teamwerkvoorraad geeft alle 9 DEMO-VD-*, ook DEMO-VD-VRIJ-1, en elke nieuwe
+                          GET /api/teamwerkvoorraad geeft alle 9 DEMO-VD-*, ook DEMO-VD-009, en elke nieuwe
                           portaalmelding van Vlietdorp, aan niemand toegewezen (wijk onbekend, met een signaal);
                           GET /api/mijn-teams geeft het Standaardteam en Team Noord, elk met Daan en Fatima op naam
-  (DEMO-VD-VRIJ-1 is aan niemand toegewezen en hoort bij geen consulent te staan)
+  (DEMO-VD-009 is aan niemand toegewezen en hoort bij geen consulent te staan)
   vlietdorp    bram       beheerder (ADR-0035): in de werkplek Teams en medewerkers (/beheer), geen werkvoorraad
 " ;;
     heuvelstad)
@@ -218,14 +219,14 @@ for gemeente in $gemeenten; do
       laad_demogegevens heuvelstad \
         "$(standaardteam caseload "$ID_HANNA" teamleider "$ID_IRIS" consulent)
          $namen" \
-        "$(demomelding DEMO-HS-IRIS-1 7 "${ID_IRIS:-}" nieuw standaard)" \
-        "$(demomelding DEMO-HS-IRIS-2 30 "${ID_IRIS:-}" nieuw standaard)" \
-        "$(demomelding DEMO-HS-IRIS-3 40 "${ID_IRIS:-}" 'in behandeling' standaard)" \
-        "$(demomelding DEMO-HS-IRIS-4 46 "${ID_IRIS:-}" nieuw standaard)"
+        "$(demomelding DEMO-HS-001 7 "${ID_IRIS:-}" nieuw standaard)" \
+        "$(demomelding DEMO-HS-002 30 "${ID_IRIS:-}" nieuw standaard)" \
+        "$(demomelding DEMO-HS-003 40 "${ID_IRIS:-}" 'in behandeling' standaard)" \
+        "$(demomelding DEMO-HS-004 46 "${ID_IRIS:-}" nieuw standaard)"
       echo "ok: heuvelstad (iris 4; hanna teamleider van het standaardteam, met een regel op caseload; namen van hanna en iris)"
-      verwachting="$verwachting  heuvelstad   iris       4 meldingen, alleen DEMO-HS-IRIS-*, niets uit vlietdorp
+      verwachting="$verwachting  heuvelstad   iris       4 meldingen: DEMO-HS-001 tot en met 004, niets uit vlietdorp
   heuvelstad   iris       krijgt ook elke nieuwe portaalmelding van Heuvelstad (regel op caseload, de enige consulent)
-  heuvelstad   hanna      teamleider van het standaardteam: GET /api/teamwerkvoorraad geeft de 4 DEMO-HS-IRIS-*
+  heuvelstad   hanna      teamleider van het standaardteam: GET /api/teamwerkvoorraad geeft de 4 DEMO-HS-*
                           en de portaalmeldingen van Heuvelstad; GET /api/mijn-teams het Standaardteam met Iris op naam
   heuvelstad   lotte      beheerder (ADR-0035): in de werkplek Teams en medewerkers (/beheer), geen werkvoorraad
 " ;;

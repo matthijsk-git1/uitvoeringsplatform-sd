@@ -21,7 +21,8 @@ Labels: [F] feit met bron of meting, [P] voorstel, [A] aanname, [Q] open vraag.
   commits, op de laatste eigen commit, en nog eens nadat de branch is bijgewerkt met main. Dat laatste is bij
   meerdere agents (of mensen) naast elkaar de regel: 140 van de 186 PR's zijn minstens één keer bijgewerkt.
 - [P] Vijf snelle maatregelen halen ongeveer een derde van de minuten weg zonder één controle te schrappen. Met
-  de zware jobs één keer per PR, aan de poort (S2), is dat ongeveer de helft.
+  de zware jobs één keer per PR, aan de poort (S2), is dat ongeveer de helft. Bijgesteld op 2026-12-09, bij de
+  uitvoering: S2 levert 11 tot 15 procent op, niet 18; samen 43 tot 47 procent (zie S2, "Bijgesteld").
 - [P] Self-hosted runners en grotere runners lonen niet: het omslagpunt ligt rond 80.000 minuten per maand,
   vijf keer het huidige volume. Grotere runners bestaan op een persoonlijk account niet.
 - Eerlijk over de orde van grootte: het gaat nu om tientallen dollars per maand. Een dag werk aan de pipeline
@@ -254,6 +255,32 @@ Wat de meting zegt, voor de PR's met code:
   - Na "klaar" werkt de agent de branch niet meer zelf bij. Wie merget, werkt één PR tegelijk bij en wacht op
     groen. Dat voorkomt de 34 runs die door een volgende merge zijn ingehaald (624 minuten).
 
+Bijgesteld bij de uitvoering (2026-12-09):
+
+- [F] De schatting van 3.000 minuten ging ervan uit dat de volle run bij "klaar" de laatste is. Dat is hij
+  meestal niet: bij 107 van de 136 gemergde PR's met code is de branch na de laatste eigen commit nog bijgewerkt
+  met main. De runs van de tabel hierboven, opnieuw verdeeld:
+
+  | Soort PR-run | Runs | Minuten aan zware jobs |
+  | --- | --- | --- |
+  | Een eigen commit vóór de laatste | 92 | 1.158 |
+  | Een weggeschreven commit, of een PR die niet gemerged is | 79 | 868 |
+  | De laatste eigen commit, de branch liep toen achter op main | 41 | 644 |
+  | De laatste eigen commit, de branch was bij, later toch bijgewerkt | 73 | 967 |
+  | Bijgewerkt met main, daarna ingehaald door een volgende merge | 26 | 353 |
+  | De poort: de laatste run voor de merge | 136 | 2.367 |
+
+- [P] De regel is daarom breder dan de draft: de zware jobs draaien alleen als de PR gemerged kan worden. Dat is
+  geen draft, en bij met main. Een PR die achterloopt kan door `strict` toch niet gemerged worden; de volle run
+  daarop wordt bij het bijwerken overgedaan. Akkoord van Matthijs op 2026-12-09.
+- [A] Opbrengst: 1.900 tot 2.600 minuten per 30 dagen (11 tot 15 procent). Alleen de draft-regel: 1.400 tot
+  2.000. Alleen "achter op main", zonder één draft: ongeveer 1.100. De 967 minuten van "bij, later toch
+  bijgewerkt" haalt alleen een merge queue weg.
+- [P] De eerste spelregel hieronder draait daarmee om: na "klaar" haalt de agent main niet meer zelf binnen.
+  Bijwerken start de volle run, en die hoort bij wie merget.
+- [P] Het label `volle-run` laat de zware jobs toch draaien, op een draft of een branch die achterloopt. Een
+  agent in de cloud heeft geen Docker en kan `omgeving` alleen in CI draaien.
+
 `strict` houden:
 
 - [P] Zonder `strict` is de inhoud van main niet meer gelijk aan de PR-head en vervalt Q3: de volle run op main
@@ -444,10 +471,13 @@ Wat wel slimmer draait, met het risico erbij:
 - [P] Een budget van $100 per maand zonder stop: de meldingen komen dan bij $75, $90 en $100. Staat er een stop
   op, dan stopt bij het bereiken van het budget ook elke scan en kan er niets meer gemerged worden. [Q] Wil
   Matthijs daarnaast een harde grens tegen een ontspoorde maand, bijvoorbeeld $250?
-- [P] Een meetscript in de repo (`scripts/ci/actions-verbruik.mjs`, werknaam) dat doet wat deze analyse met de
-  hand deed: de runs en jobs van een periode ophalen en per workflow, job en trigger de minuten, de kosten, de
-  afgebroken en mislukte runs geven. Geen nieuwe dependency. Maandelijks draaien, de uitkomst in
-  `docs/voortgang/`.
+- [F] Het meetscript `scripts/ci/actions-verbruik.mjs` (sinds 2026-12-09) doet wat deze analyse met de hand
+  deed: de runs en jobs van een periode ophalen en per workflow, job en gebeurtenis de minuten, de kosten, de
+  afgebroken en mislukte runs geven, met de maten uit de tabel hieronder. Geen nieuwe dependency. Maandelijks
+  draaien, de uitkomst in `docs/reviews/` met de datum in de naam (`docs/voortgang/` is sinds 2026-10-28
+  gesloten). De nulmeting: `docs/reviews/2026-12-09-actions-verbruik-nulmeting.md`, over 9 november tot en met 8
+  december. Ze telt heel 8 december mee en komt daardoor iets hoger uit dan de cijfers in dit plan (17.056
+  tegen 16.437 minuten).
 - Meten of het werkte, een maand na de quick wins. Per gemergde PR, zodat meer of minder bouwen het beeld niet
   vertekent:
 
@@ -457,7 +487,7 @@ Wat wel slimmer draait, met het risico erbij:
 | Aandeel van de runs op main | 31,7% | onder de 12% |
 | Minuten per run van een PR met alleen documentatie | 17 | 9 of lager |
 | Duur van `omgeving`, gemiddeld | 676 s (7 en 8 december) | niet verder gestegen; onder de 600 s na S1 |
-| Runs van `omgeving` op een PR, per gemergde PR | 2,7 | 1,3 of lager na S2 |
+| Runs van `omgeving` op een PR, per gemergde PR | 2,7 | 1,5 of lager na S2 (bijgesteld 2026-12-09; was 1,3) |
 | PR-runs per gemergde PR | 2,8 | volgen, geen doel |
 | Afgebroken runs, aandeel in de minuten | 9,5% | volgen, geen doel |
 | Kosten per maand | $99 bruto bij dit volume | binnen het budget |
@@ -493,9 +523,41 @@ Akkoord van Matthijs, 2026-12-08: drie pull requests, in deze volgorde.
      check.
    - B8: de time-out van `omgeving` is 20 minuten.
    - Vastgelegd in ADR-0021, ADR-0022 en ADR-0009, elk met een aanvulling van 2026-12-08.
-2. Q3 (main slaat over wat op dezelfde inhoud al groen was), met het meetscript. Eerst de aanvulling op
-   ADR-0021 ter goedkeuring.
-3. S2 (de poort). Kan niet zonder Q3. Eerst nakijken of de ruleset "Require merge queue" aanbiedt.
+   - Gemerged op 2026-12-08 (#411). [F] Wat daarna bleek: Q2 werkt nog niet. De pull requests #412, #413 en
+     #414 van Dependabot kregen ondanks `labels: []` toch `dependencies` en het label van het ecosystem, en elk
+     label twee keer: vijf runs van `ci` per pull request in plaats van drie. De extra kosten zijn klein (de
+     twaalf afgebroken runs kostten samen 10 minuten), maar de maatregel levert niets op. De update-jobs
+     startten zeven seconden na de merge; [Q] of het een overgangseffect is, blijkt bij de wekelijkse run van
+     vrijdag 2026-12-11. Blijven de labels komen, dan `labels: []` terugdraaien en het aan de workflowkant
+     oplossen (het label `cluster` live lezen, zodat `ci.yml` niet op elk label hoeft te starten); dat raakt
+     ADR-0021 en vraagt dus eerst een plan.
+2. Q3 (main slaat over wat op dezelfde inhoud al groen was), met het meetscript. Akkoord van Matthijs op
+   2026-12-09 op de regel, de grens van 24 uur en de dagelijkse scan.
+   - De regel staat in `scripts/ci/al-groen.mjs`, de aanvulling in ADR-0021 (2026-12-09). Elke job van `ci.yml`
+     wacht nu op `wijzigingen`, die per job `ja` of `nee` zegt.
+   - De grens van 24 uur is nieuw ten opzichte van Q3 hierboven. Gemeten op de 182 merges: de groene run van de
+     pull request was bij de merge in de helft van de gevallen hoogstens vier minuten oud, en nooit ouder dan 9
+     uur. De grens kost dus niets.
+   - De dagelijkse scan uit hoofdstuk 6, punt 1 zit erbij: `kwetsbaarheden` en `images`, dinsdag tot en met
+     zondag om 05:37 UTC. [Q] Wie ziet een dagelijkse scan die faalt? GitHub mailt alleen wie de cron het
+     laatst wijzigde.
+   - Het meetscript: `scripts/ci/actions-verbruik.mjs`, met de nulmeting in `docs/reviews/`.
+   - Pas na de merge te zien: de eerste run op main die overslaat. Te toetsen aan de samenvatting van
+     `wijzigingen` bij die run.
+   - Gemerged op 2026-12-09 (#418). [F] De eerste run op main daarna (merge `73142b5`) sloeg alle jobs over;
+     alleen `wijzigingen` draaide, 15 seconden op `ubuntu-slim`, tegen 41 en 47 minuten voor de twee runs op main
+     daarvoor. `ubuntu-slim` heeft node (v24.22.3) en gh (2.106.0).
+3. S2 (de poort). Kan niet zonder Q3. Akkoord van Matthijs op 2026-12-09 op de regel "zwaar alleen als de pull
+   request gemerged kan worden: geen draft en bij met main", met het label `volle-run` als uitweg.
+   - De regel staat in `scripts/ci/poort.mjs`, de aanvulling in ADR-0021 (2026-12-09, de poort). `ci.yml` start
+     ook op `ready_for_review`.
+   - Zwaar: `omgeving`, `cluster`, `images` en `images-van-anderen`. `controles` en de scans van de broncode
+     draaien op elke push.
+   - De schatting is bijgesteld van 3.000 naar 1.900 tot 2.600 minuten; zie S2, "Bijgesteld".
+   - De werkwijze voor agents staat in `CLAUDE.md`: openen als draft, "klaar voor review" als het werk af is,
+     daarna main niet zelf binnenhalen.
+   - [Q] Nog niet nagekeken: biedt de ruleset "Require merge queue" aan? Zo ja, dan is dat de betere vorm.
+   - Meten: na een maand het meetscript; de maat is "runs van `omgeving` op een PR, per gemergde PR".
 
 ## Bijlage: zo is gemeten
 

@@ -3,15 +3,22 @@ import type { BrowserContext, Download, Page } from 'playwright';
 import {
   type Bestand,
   type Correctie,
+  type GeopendBericht,
+  type KeuzeVoorDeKennisgeving,
   type EigenZaak,
   GebruikHetPortaal,
   type Raadplegingen,
+  type Reactieantwoorden,
+  type ReactieOpHetVerslag,
   type RaadplegingVoorDeInwoner,
   type UitkomstInzien,
+  type UitkomstKennisgeving,
   type UitkomstMelden,
+  type UitkomstReageren,
   type VerslagVoorDeInwoner,
+  type ZaakVoorDeInwoner,
 } from '../../dsl/poorten.ts';
-import { legIdVast, omgeving } from '../context.ts';
+import { eigenAdres, legIdVast, omgeving } from '../context.ts';
 import { kalenderdatum } from './datum.ts';
 import { nieuweContext, stuurInlogInHetPortaal } from './werk-via-de-browser.ts';
 
@@ -42,6 +49,44 @@ const STATUSSEN: readonly Correctie['status'][] = ['niet overgenomen', 'verwerkt
 
 /** De letters van de zeven onderwerpen (R-012), in de volgorde van de wet. */
 const LETTERS = ['a', 'b', 'c', 'd', 'e', 'f', 'g'] as const;
+
+/** De antwoorden zoals het portaal ze bij de keuzes toont (VerslagScherm.tsx, R-015). */
+const REACTIETEKST: Readonly<Record<string, string>> = {
+  klopt: 'Ja, het verslag klopt',
+  'klopt niet': 'Nee, het verslag klopt niet',
+  eens: 'Ja, ik ben het eens',
+  'niet eens': 'Nee, ik ben het niet eens',
+  'wil aanvragen': 'Ja, ik wil een aanvraag doen',
+  'ziet af': 'Nee, ik doe geen aanvraag',
+  'niet opgegeven': 'Niet opgegeven',
+};
+const antwoordBij = <A extends string>(mogelijk: readonly A[], tekst: string | undefined): A => {
+  const antwoord = mogelijk.find((a) => REACTIETEKST[a]?.toLowerCase() === tekst?.trim().toLowerCase());
+  if (antwoord === undefined) throw new Error(`Een onbekend antwoord in de reactie: ${tekst}`);
+  return antwoord;
+};
+
+/**
+ * De laatste reactie op deze versie, uit "Uw laatste reactie: …; …; …." in het blok "Uw reactie"; null als die zin er
+ * niet staat (nog geen reactie op deze versie).
+ */
+async function laatsteReactie(pagina: Page): Promise<ReactieOpHetVerslag | null> {
+  const zin = pagina
+    .getByRole('region', { name: 'Uw reactie' })
+    .getByRole('paragraph')
+    .filter({ hasText: /^Uw laatste reactie: / });
+  if ((await zin.count()) === 0) return null;
+  const delen = (await zin.innerText())
+    .trim()
+    .replace(/^Uw laatste reactie: /, '')
+    .replace(/\.$/, '')
+    .split('; ');
+  return {
+    verslag: antwoordBij(['klopt', 'klopt niet'], delen[0]),
+    oplossing: antwoordBij(['eens', 'niet eens', 'niet opgegeven'], delen[1]),
+    aanvraag: antwoordBij(['wil aanvragen', 'ziet af', 'niet opgegeven'], delen[2]),
+  };
+}
 
 /** Het laatste deel van een link naar /meldingen/:id. */
 const meldingUitLink = (href: string | null): string => {
@@ -157,24 +202,35 @@ export class GebruikHetPortaalViaDeBrowser extends GebruikHetPortaal {
     await lijst.or(leeg).or(fout).first().waitFor();
     if (await fout.isVisible()) throw new Error(`Wie zag mijn gegevens: ${await fout.innerText()}`);
     if (await leeg.isVisible()) return { regels: [], tekst: '' };
-    const regels: RaadplegingVoorDeInwoner[] = [];
-    for (const kaart of await lijst.getByRole('listitem').all()) {
-      const rolTekst = (await waardeBij(kaart, 'Wie').innerText()).trim();
-      const watTekst = /^(\p{L}+), (\d+) keer$/u.exec((await waardeBij(kaart, 'Wat').innerText()).trim());
+    // Alle regels in één keer als tekst, en daarna hier ontleed: per regel een ronde naar de browser per veld liep bij
+    // een inwoner met veel raadplegingen op tot minuten (de job omgeving, 2026-12-09). Per regel: de datum als kop, dan
+    // de begrippen Wie, Wat, Waarvoor en zo nodig Bij, elk gevolgd door de waarde (RaadplegingenScherm.tsx).
+    const regels = (await lijst.getByRole('listitem').allInnerTexts()).map((tekst): RaadplegingVoorDeInwoner => {
+      const [kop, ...rest] = tekst
+        .split('\n')
+        .map((r) => r.trim())
+        .filter((r) => r !== '');
+      const waarde = (begrip: string): string | undefined => {
+        const plek = rest.indexOf(begrip);
+        return plek === -1 ? undefined : rest[plek + 1];
+      };
+      const rolTekst = waarde('Wie') ?? '';
+      const watTekst = /^(\p{L}+), (\d+) keer$/u.exec(waarde('Wat') ?? '');
       const rol = ROL[rolTekst];
       const wat = WAT[watTekst?.[1] ?? ''];
-      if (!rol || !wat || !watTekst) throw new Error(`Een onbekende regel in Wie zag mijn gegevens: ${rolTekst}`);
-      const bij = waardeBij(kaart, 'Bij');
-      const meldingsdatum = (await bij.count()) === 0 ? null : (await bij.innerText()).trim();
-      regels.push({
-        datum: kalenderdatum(await kaart.getByRole('heading', { level: 2 }).innerText()),
+      const doel = waarde('Waarvoor');
+      if (!kop || !rol || !wat || !watTekst || doel === undefined)
+        throw new Error(`Een onbekende regel in Wie zag mijn gegevens: ${rolTekst}`);
+      const bij = waarde('Bij');
+      return {
+        datum: kalenderdatum(kop),
         rol,
         wat,
-        doel: (await waardeBij(kaart, 'Waarvoor').innerText()).trim(),
+        doel,
         aantal: Number(watTekst[2]),
-        meldingsdatum: meldingsdatum === null ? null : kalenderdatum(meldingsdatum.replace(/^Uw melding van /, '')),
-      });
-    }
+        meldingsdatum: bij === undefined ? null : kalenderdatum(bij.replace(/^Uw melding van /, '')),
+      };
+    });
     return { regels, tekst: await lijst.innerText() };
   }
 
@@ -232,6 +288,59 @@ export class GebruikHetPortaalViaDeBrowser extends GebruikHetPortaal {
       versie: Number.parseInt((await waardeBij(pagina, 'Versie').innerText()).trim(), 10),
       verstrektOp: kalenderdatum(await waardeBij(pagina, 'Met u gedeeld op').innerText()),
       ingevuld,
+      reactie: await laatsteReactie(pagina),
+    };
+  }
+
+  /**
+   * Reageert in het blok "Uw reactie" (R-015): per vraag het gekozen antwoord, een open vraag blijft leeg. Niet de
+   * cliënt of nog niets verstrekt: het portaal toont geen verslag en dus geen formulier, en dat is een weigering. Zonder
+   * antwoord over het verslag stuurt het formulier niets en zegt het "Geef aan of het verslag klopt.".
+   */
+  async reageer(melding: string, antwoorden: Reactieantwoorden): Promise<UitkomstReageren> {
+    const pagina = await this.#inwonerPagina();
+    await pagina.goto(this.#url(`/meldingen/${encodeURIComponent(melding)}/verslag`));
+    const getoond = pagina.getByRole('heading', { level: 1, name: 'Verslag van het onderzoek' });
+    const geweigerd = pagina.getByRole('heading', { level: 1, name: 'Verslag niet gevonden' });
+    await getoond.or(geweigerd).first().waitFor();
+    if (await geweigerd.isVisible()) return 'geweigerd';
+
+    const blok = pagina.getByRole('region', { name: 'Uw reactie' });
+    for (const [vraag, antwoord] of [
+      ['Klopt het verslag?', antwoorden.verslag],
+      ['Bent u het eens met de oplossing?', antwoorden.oplossing],
+      ['Wilt u een aanvraag doen?', antwoorden.aanvraag],
+    ] as const) {
+      if (antwoord === null) continue;
+      await blok
+        .getByRole('group', { name: vraag })
+        .getByRole('radio', { name: REACTIETEKST[antwoord] ?? antwoord, exact: true })
+        .check();
+    }
+    await blok.getByRole('button', { name: 'Reactie versturen' }).click();
+    const opgeslagen = blok.getByRole('status').filter({ hasText: 'Uw reactie is opgeslagen.' });
+    const fout = blok.getByRole('alert');
+    await opgeslagen.or(fout).first().waitFor();
+    if (await opgeslagen.isVisible()) return 'gereageerd';
+    const tekst = (await fout.first().innerText()).trim();
+    if (tekst === 'Geef aan of het verslag klopt.') return 'geweigerd';
+    throw new Error(`Reageren lukte niet: ${tekst}`);
+  }
+
+  /** Mijn zaak (R-014, R-016): de blokken "Verslag" en "Aanvraag" op de eigen melding. */
+  async eigenZaak(melding: string): Promise<ZaakVoorDeInwoner> {
+    const pagina = await this.#openZaak(melding);
+    if (!pagina) throw new Error(`${this.#inwoner} kan de eigen melding niet openen`);
+    const verslag = pagina.getByRole('region', { name: 'Verslag', exact: true });
+    const naarHetVerslag = verslag.getByRole('link', { name: 'Bekijk het verslag van het onderzoek' });
+    const geenVerslag = verslag.getByText('Er is nog geen verslag.', { exact: true });
+    await naarHetVerslag.or(geenVerslag).first().waitFor();
+    const aanvraag = (await pagina.getByRole('region', { name: 'Aanvraag', exact: true }).innerText()).trim();
+    if (!aanvraag.includes('U kunt nu een aanvraag doen') && !aanvraag.includes('zodra het onderzoek klaar is'))
+      throw new Error(`Het blok Aanvraag zegt iets onbekends: ${aanvraag}`);
+    return {
+      verwijstNaarHetVerslag: await naarHetVerslag.isVisible(),
+      aanvragenMogelijk: aanvraag.includes('U kunt nu een aanvraag doen'),
     };
   }
 
@@ -399,5 +508,81 @@ export class GebruikHetPortaalViaDeBrowser extends GebruikHetPortaal {
       if (meldingUitLink(await link.getAttribute('href')) === melding) return true;
     }
     return false;
+  }
+
+  // Berichten en de kennisgeving (R-021, ADR-0031), op /berichten en /berichten/:id.
+
+  /**
+   * Opent de ontvangstbevestiging van de melding: per link "Ontvangstbevestiging van …" het bericht, tot de link "Bekijk
+   * uw melding" naar deze melding wijst. Het ID van het bericht staat in het adres van de pagina.
+   */
+  async openOntvangstbevestiging(melding: string): Promise<GeopendBericht> {
+    const pagina = await this.#inwonerPagina();
+    await pagina.goto(this.#url('/berichten'));
+    await pagina.getByRole('heading', { level: 1, name: 'Berichten van de gemeente' }).waitFor();
+    const links = pagina.getByRole('link', { name: /^Ontvangstbevestiging van / });
+    await links.first().or(pagina.getByText('Er zijn nog geen berichten.')).waitFor();
+    const adressen = await Promise.all((await links.all()).map((link) => link.getAttribute('href')));
+    for (const adres of adressen) {
+      if (!adres) continue;
+      await pagina.goto(this.#url(adres));
+      const link = pagina.getByRole('link', { name: 'Bekijk uw melding' });
+      await link.waitFor();
+      if (meldingUitLink(await link.getAttribute('href')) !== melding) continue;
+      const bericht = decodeURIComponent(/\/berichten\/([^/?#]+)/.exec(adres)?.[1] ?? '');
+      return {
+        bericht,
+        onderzoekUiterlijk: kalenderdatum(await waardeBij(pagina, 'Onderzoek uiterlijk klaar op').innerText()),
+        tekst: await pagina.getByRole('main').innerText(),
+      };
+    }
+    throw new Error(`Geen ontvangstbevestiging bij ${melding} in de berichten`);
+  }
+
+  async probeerBerichtTeOpenen(bericht: string): Promise<UitkomstInzien> {
+    const pagina = await this.#inwonerPagina();
+    await pagina.goto(this.#url(`/berichten/${encodeURIComponent(bericht)}`));
+    // Niet het eigen bericht: de API gaf 404 en het scherm zegt "Bericht niet gevonden". Een andere fout is geen weigering.
+    const geweigerd = pagina.getByRole('heading', { level: 1, name: 'Bericht niet gevonden' });
+    const fout = pagina.getByRole('alert').filter({ hasText: 'kon niet worden opgehaald' });
+    await pagina.getByRole('heading', { level: 1 }).or(fout).first().waitFor();
+    if (await geweigerd.isVisible()) return 'geweigerd';
+    if (await fout.first().isVisible()) throw new Error(`Het bericht: ${await fout.first().innerText()}`);
+    return 'getoond';
+  }
+
+  /** De kaart "E-mail als er een bericht klaarstaat": het adres, het vinkje en Opslaan. */
+  async #kennisgevingskaart() {
+    const pagina = await this.#inwonerPagina();
+    await pagina.goto(this.#url('/berichten'));
+    const kaart = pagina.getByRole('region', { name: 'E-mail als er een bericht klaarstaat' });
+    await kaart.getByRole('button', { name: 'Opslaan' }).waitFor();
+    return {
+      kaart,
+      adres: kaart.getByRole('textbox', { name: 'Uw e-mailadres' }),
+      vinkje: kaart.getByRole('checkbox', { name: 'Ik wil een e-mail als er een bericht klaarstaat' }),
+    };
+  }
+
+  async stelKennisgevingIn(keuze: KeuzeVoorDeKennisgeving): Promise<UitkomstKennisgeving> {
+    const { kaart, adres, vinkje } = await this.#kennisgevingskaart();
+    await adres.fill(keuze.opEigenAdres ? eigenAdres(this.#inwoner) : '');
+    await vinkje.setChecked(keuze.wilKennisgeving);
+    await kaart.getByRole('button', { name: 'Opslaan' }).click();
+    const opgeslagen = kaart.getByRole('status').filter({ hasText: 'Uw voorkeur is opgeslagen.' });
+    const geweigerd = kaart.getByText('Vul een geldig e-mailadres in, of vink de e-mail uit.');
+    const fout = kaart.getByRole('alert');
+    await opgeslagen.or(geweigerd).or(fout).first().waitFor();
+    if (await opgeslagen.isVisible()) return 'ingesteld';
+    if (await geweigerd.isVisible()) return 'geweigerd';
+    throw new Error(`De keuze voor de e-mail: ${await fout.first().innerText()}`);
+  }
+
+  async kennisgeving(): Promise<KeuzeVoorDeKennisgeving> {
+    const { adres, vinkje } = await this.#kennisgevingskaart();
+    return {
+      opEigenAdres: (await adres.inputValue()) === eigenAdres(this.#inwoner),
+      wilKennisgeving: await vinkje.isChecked(),
+    };
   }
 }

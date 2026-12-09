@@ -22,5 +22,5 @@
     die nu aan de consulent zijn toegewezen. Geen test toetst de werkvoorraad na een
     herverdeling; die komt bij het overnemen van deze case.
   - Scenario: "Na herverdelen staat de melding niet meer in de werkvoorraad van de vorige
-    consulent" in `docs/ontwerp/concept-specificaties/herverdelen-aanvulling.feature`.
+    consulent" in `tests/specificaties/herverdelen-aanvulling.feature`.
 - Opgesteld door / datum: voorstel, nog niet beoordeeld

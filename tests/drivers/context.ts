@@ -21,6 +21,12 @@ export function legIdVast(id: string): void {
 }
 
 export const uniekId = (melding: string): string => `${melding}-${achtervoegsel}`;
+
+/**
+ * Het eigen e-mailadres van een inwoner in dit scenario, voor de kennisgeving (R-021): verzonnen, op example.nl en uniek
+ * per scenario, zodat de mail in Mailpit van dit scenario is (LES-0011; berichten-en-kennisgeving.feature).
+ */
+export const eigenAdres = (inwoner: string): string => `${uniekId(inwoner).toLowerCase()}@example.nl`;
 /** Het ID bij de API: zoals de API het gaf (een melding uit het portaal), of uit de specificatie met het achtervoegsel. */
 export const apiId = (melding: string): string => (gemeld.has(melding) ? melding : uniekId(melding));
 export const isVanDitScenario = (id: string): boolean => gemeld.has(id) || id.endsWith(`-${achtervoegsel}`);

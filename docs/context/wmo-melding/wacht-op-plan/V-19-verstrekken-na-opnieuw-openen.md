@@ -29,5 +29,5 @@
     409; met het concept zoals het nu is: verstrekt"), met een andere aanleiding voor de eerste
     weigering.
   - Scenario: "Na opnieuw openen verstrekt de consulent het verslag zoals het nu is" in
-    `docs/ontwerp/concept-specificaties/verslag-versies.feature`.
+    `tests/specificaties/verslag-versies.feature`.
 - Opgesteld door / datum: voorstel, nog niet beoordeeld

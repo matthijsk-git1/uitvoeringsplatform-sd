@@ -34,5 +34,5 @@
     `domain/verdelen.test.ts` ("wie afwezig is op de peildatum, doet niet mee; is niemand er, dan
     niemand beschikbaar"), met andere gegevens.
   - Scenario: "Een afwezige consulent krijgt geen melding, ook niet met de minste openstaande
-    meldingen" in `docs/ontwerp/concept-specificaties/toewijzen-en-verdelen.feature`.
+    meldingen" in `tests/specificaties/toewijzen-en-verdelen.feature`.
 - Opgesteld door / datum: voorstel, nog niet beoordeeld

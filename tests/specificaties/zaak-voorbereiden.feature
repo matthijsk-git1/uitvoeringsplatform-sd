@@ -1,7 +1,5 @@
 # language: nl
-# CONCEPT van Claude Code, 2026-12-05 (opdracht van Matthijs: concept-specificaties voor gebouwd gedrag zonder
-#   specificatie). Ter goedkeuring door Matthijs; daarna verplaatst naar tests/specificaties/ (zie README.md in deze
-#   map). Cucumber leest deze map niet.
+# Goedgekeurd door Matthijs, 2026-12-08. Alleen door een mens te wijzigen.
 # Bron: docs/context/wmo-melding/regels.md (R-001, R-011, R-013; R-017 voor de correctie); ADR-0015, ADR-0020,
 #   ADR-0028. De code: de use case apps/api/src/wmo-melding/application/melding-inzien.ts (GET /meldingen/:id) en
 #   onderzoekUitgevoerd in domain/verslag.ts. Getoetst in voorbereiden.test.ts (GC-052, GC-053), de unittests van

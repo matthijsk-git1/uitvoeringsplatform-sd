@@ -32,5 +32,5 @@
     datums) en `berichten.integratie.test.ts` ("Kees ziet de ontvangstbevestiging als bericht,
     zonder de hulpvraag").
   - Scenario: "De inwoner opent de ontvangstbevestiging bij de berichten" in
-    `docs/ontwerp/concept-specificaties/berichten-en-kennisgeving.feature`.
+    `tests/specificaties/berichten-en-kennisgeving.feature`.
 - Opgesteld door / datum: voorstel, nog niet beoordeeld

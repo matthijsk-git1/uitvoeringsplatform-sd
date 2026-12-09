@@ -8,6 +8,10 @@ import {
   type UitkomstBeheer,
   type NieuwContactmoment,
   type NieuwDocument,
+  type ReactieOpHetVerslag,
+  type ZaakVoorDeConsulent,
+  type UitkomstVerwerkenZoalsGeopend,
+  type VerschilInEenOnderwerp,
   type Taak,
   type UitkomstAfhandelen,
   type UitkomstHerverdelen,
@@ -35,6 +39,8 @@ import * as werkvoorraadscherm from './werkvoorraad.ts';
 // Browserdriver (ADR-0006): dezelfde handelingen als de API-driver, maar via de werkplek in
 // Chromium, door de BFF heen (ADR-0018). Elke handeling staat in de module van haar scherm; de
 // klasse houdt alleen de ingelogde pagina per actor bij en geeft die door, één regel per handeling.
+
+const NIET_IN_DE_BROWSER = 'Het verslag "zoals geopend" naast een tweede scherm: alleen via de API';
 
 export class WerkMetHetPlatformViaDeBrowser extends WerkMetHetPlatform {
   readonly #consulent: string;
@@ -71,6 +77,10 @@ export class WerkMetHetPlatformViaDeBrowser extends WerkMetHetPlatform {
     return meldingscherm.bekijkMelding(this.#ingelogd, melding);
   }
 
+  zaak(melding: string, peildatum: string | undefined): Promise<ZaakVoorDeConsulent | 'geweigerd'> {
+    return meldingscherm.zaak(this.#ingelogd, melding, peildatum);
+  }
+
   pakOp(melding: string): Promise<UitkomstOppakken> {
     return meldingscherm.pakOp(this.#ingelogd, melding);
   }
@@ -97,6 +107,28 @@ export class WerkMetHetPlatformViaDeBrowser extends WerkMetHetPlatform {
 
   takenBij(melding: string): Promise<readonly Taak[]> {
     return meldingscherm.takenBij(this.#ingelogd, melding);
+  }
+
+  verschillenIn(melding: string, versie: number): Promise<readonly VerschilInEenOnderwerp[] | 'geweigerd'> {
+    return verslagscherm.verschillenIn(this.#ingelogd, melding, versie);
+  }
+
+  // Het concept elders opgeslagen vraagt een tweede scherm naast het eerste; dat heeft deze driver niet. Die scenario's
+  // draaien alleen via de API (ALLEEN_VIA_DE_API in tests/scenarios.ts, de kop van verslag-versies.feature).
+  openVerslag(): Promise<void> {
+    return Promise.reject(new Error(NIET_IN_DE_BROWSER));
+  }
+
+  verstrekZoalsGeopend(): Promise<UitkomstVerstrekken> {
+    return Promise.reject(new Error(NIET_IN_DE_BROWSER));
+  }
+
+  verwerkCorrectieZoalsGeopend(): Promise<UitkomstVerwerkenZoalsGeopend> {
+    return Promise.reject(new Error(NIET_IN_DE_BROWSER));
+  }
+
+  reactieOpDeNieuwsteVersie(melding: string): Promise<ReactieOpHetVerslag | null> {
+    return verslagscherm.reactieOpDeNieuwsteVersie(this.#ingelogd, melding);
   }
 
   herverdeel(
@@ -128,7 +160,7 @@ export class WerkMetHetPlatformViaDeBrowser extends WerkMetHetPlatform {
     return contactmomentscherm.registreerAlsMelding(this.#ingelogd, contactmoment);
   }
 
-  mijnTeams(): Promise<readonly EigenTeam[]> {
+  mijnTeams(): Promise<readonly EigenTeam[] | 'geweigerd'> {
     return beheerscherm.mijnTeams(this.#ingelogd, this.#consulent);
   }
 

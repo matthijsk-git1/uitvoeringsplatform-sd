@@ -13,6 +13,7 @@ import {
 import { gebruikerId, herstelRollen, voegRolToe } from '../api/aanmelden.ts';
 import { bsnVan, ONBEKEND_BSN } from '../bsn.ts';
 import {
+  eigenAdres,
   apiId,
   bekendeGebruikers,
   gebruikersnaam,
@@ -110,6 +111,16 @@ interface Schema {
     herkomst: string | null;
   };
   herkomst: { id: string; soort: string };
+  afwezigheid: { id: string; medewerker: string; van: string; tot_en_met: string };
+  toewijzing: {
+    melding: string;
+    consulent: string | null;
+    tijdstip: ColumnType<Date, string, never>;
+    soort: string;
+    reden: string | null;
+    toelichting: string | null;
+    actor: string;
+  };
   persoon: { id: string; bsn: string | null; bsn_herkomst: string | null; gegevens_herkomst: string };
   verslagconcept: { verslag: string; bijgewerkt: string; bijgewerkt_door: string };
   conceptonderwerp: {
@@ -662,6 +673,7 @@ const tijdelijk = {
   regels: [] as { gemeente: string; id: string; versie: number }[],
   leden: [] as { gemeente: string; medewerker: string }[],
   hulpmeldingen: [] as { gemeente: string; id: string }[],
+  afwezigheden: [] as { gemeente: string; id: string }[],
   teamleden: [] as { gemeente: string; team: string; medewerker: string }[],
 };
 
@@ -733,6 +745,35 @@ async function ruimHetPortaalteamOp(): Promise<void> {
   for (const { gemeente, id } of tijdelijk.hulpmeldingen.splice(0)) {
     await alsBeheerder(gemeente).deleteFrom('melding').where('id', '=', id).execute();
   }
+  for (const { gemeente, id } of tijdelijk.afwezigheden.splice(0)) {
+    await alsBeheerder(gemeente).deleteFrom('afwezigheid').where('id', '=', id).execute();
+  }
+}
+
+/** De consulenten in het portaalteam van de gemeente, bij hun ID. */
+const consulentenInHetPortaalteam = async (gemeente: string): Promise<readonly string[]> =>
+  (
+    await alsBeheerder(gemeente)
+      .selectFrom('teamlid')
+      .select('medewerker')
+      .where('team', '=', STANDAARDTEAM)
+      .where('rol', '=', 'consulent')
+      .execute()
+  ).map((r) => r.medewerker);
+
+/** Vandaag in Nederland (JJJJ-MM-DD): de dag waarop de API bij het verdelen rekent (ADR-0015). */
+const vandaagInNederland = (): string =>
+  new Intl.DateTimeFormat('en-CA', { timeZone: 'Europe/Amsterdam' }).format(new Date());
+
+/** Afwezig vandaag, voor de duur van het scenario. */
+async function afwezigVandaag(gemeente: string, medewerker: string): Promise<void> {
+  const id = randomUUID();
+  const vandaag = vandaagInNederland();
+  await alsBeheerder(gemeente)
+    .insertInto('afwezigheid')
+    .values({ id, medewerker, van: vandaag, tot_en_met: vandaag })
+    .execute();
+  tijdelijk.afwezigheden.push({ gemeente, id });
 }
 
 /** Lid van het portaalteam, alleen als dat nog niet zo was; alleen dan ruimt ruimOp het op. */
@@ -788,6 +829,132 @@ export class BeheerTestgegevensViaDeDatabase extends BeheerTestgegevens {
       .insertInto('melding')
       .values({ id: uniekId(melding), meldingsdatum, toegewezen_aan: consulentId, team: STANDAARDTEAM })
       .execute();
+  }
+
+  // Het voorbereiden van een zaak (R-011, R-013; zaak-voorbereiden.feature), als testgegevens: de API kent geen
+  // afgeronde melding en zet het tijdstip van verstrekken met de echte klok (ADR-0015). Als beheerrol, zonder
+  // auditregel, net als de andere testgegevens. Een besluit van Matthijs (2026-12-08): testgegevens via de database waar
+  // de API dat niet kan.
+
+  async meldingVanInwoner(
+    melding: string,
+    inwoner: string,
+    consulent: string,
+    opties: { readonly hulpvraag: boolean; readonly afgerond: boolean },
+  ): Promise<void> {
+    const gemeente = gemeenteVan(consulent);
+    if (gemeenteVan(inwoner) !== gemeente) throw new Error(`${inwoner} woont niet in de gemeente van ${consulent}`);
+    const consulentId = await gebruikerId(gemeente, gebruikersnaam(consulent));
+    const bsn = bsnVan(inwoner);
+    await alsBeheerder(gemeente)
+      .transaction()
+      .execute(async (trx) => {
+        // De inwoner zoals de gemeente hem kent, bij zijn BSN; kent ze hem nog niet, dan zoals na een melding (R-006).
+        let persoon = (await trx.selectFrom('persoon').select('id').where('bsn', '=', bsn).executeTakeFirst())?.id;
+        const herkomst = randomUUID();
+        await trx.insertInto('herkomst').values({ id: herkomst, soort: 'brp' }).execute();
+        if (persoon === undefined) {
+          persoon = randomUUID();
+          await trx
+            .insertInto('persoon')
+            .values({ id: persoon, bsn, bsn_herkomst: herkomst, gegevens_herkomst: herkomst })
+            .execute();
+        }
+        await trx
+          .insertInto('melding')
+          .values({
+            id: uniekId(melding),
+            meldingsdatum: STANDAARD_MELDINGSDATUM_VOOR_EEN_ZAAK,
+            toegewezen_aan: consulentId,
+            team: STANDAARDTEAM,
+            status: opties.afgerond ? 'afgerond' : 'nieuw',
+            hulpvraag: opties.hulpvraag ? hulpvraagBij(melding) : null,
+          })
+          .execute();
+        await trx
+          .insertInto('betrokkenheid')
+          .values({
+            melding: uniekId(melding),
+            persoon,
+            rol: 'cliënt',
+            koppelgrond: 'gelijk BSN',
+            koppelherkomst: herkomst,
+          })
+          .execute();
+      });
+  }
+
+  async verslagVerstrektOp(melding: string, dag: string): Promise<void> {
+    const id = uniekId(melding);
+    const gemeente = await gemeenteVanMelding(id);
+    const verslag = `V-${id}`;
+    await alsBeheerder(gemeente)
+      .transaction()
+      .execute(async (trx) => {
+        let cliënt = (
+          await trx
+            .selectFrom('betrokkenheid')
+            .select('persoon')
+            .where('melding', '=', id)
+            .where('rol', '=', 'cliënt')
+            .executeTakeFirst()
+        )?.persoon;
+        if (cliënt === undefined) {
+          // Een melding uit de specificatie heeft nog geen cliënt: een persoon zonder BSN, zoals de andere testgegevens.
+          const herkomst = randomUUID();
+          cliënt = randomUUID();
+          await trx.insertInto('herkomst').values({ id: herkomst, soort: 'invoer' }).execute();
+          await trx
+            .insertInto('persoon')
+            .values({ id: cliënt, bsn: null, bsn_herkomst: null, gegevens_herkomst: herkomst })
+            .execute();
+          await trx
+            .insertInto('betrokkenheid')
+            .values({
+              melding: id,
+              persoon: cliënt,
+              rol: 'cliënt',
+              koppelgrond: 'zonder BSN',
+              koppelherkomst: herkomst,
+            })
+            .execute();
+        }
+        await trx.insertInto('verslag').values({ id: verslag, melding: id }).execute();
+        await trx
+          .insertInto('verslagversie')
+          .values({
+            verslag,
+            versie: 1,
+            // 10:00 Nederlandse tijd (in november UTC+1): de dag in Nederland is de dag uit de specificatie (R-013).
+            verstrekt_op: `${dag}T09:00:00.000Z`,
+            verstrekt_aan: cliënt,
+            verstrekt_door: 'testgegevens',
+          })
+          .execute();
+        await trx
+          .insertInto('versieonderwerp')
+          .values(
+            ['a', 'b', 'c', 'd', 'e', 'f', 'g'].map((letter) => ({
+              verslag,
+              versie: 1,
+              letter,
+              inhoud: `Synthetisch: de uitkomst van het onderzoek voor onderwerp ${letter}.`,
+              niet_van_toepassing_reden: null,
+              herkomst: 'gesprek',
+            })),
+          )
+          .execute();
+      });
+  }
+
+  async kenmerkenVan(melding: string): Promise<readonly string[]> {
+    const id = uniekId(melding);
+    const rij = await alsBeheerder(await gemeenteVanMelding(id))
+      .selectFrom('melding')
+      .select('hulpvraag')
+      .where('id', '=', id)
+      .executeTakeFirstOrThrow();
+    return rij.hulpvraag === null ? [id] : [id, rij.hulpvraag];
   }
 
   async werktOokAlsConsulent(medewerker: string): Promise<void> {
@@ -989,6 +1156,16 @@ export class BeheerTestgegevensViaDeDatabase extends BeheerTestgegevens {
     return auditOver(gemeente, melding, document);
   }
 
+  async auditOverHetVerslag(gemeente: string, melding: string): Promise<readonly AuditregelOverMelding[]> {
+    const verslag = await database(gemeentecode(gemeente))
+      .selectFrom('verslag')
+      .select('id')
+      .where('melding', '=', melding)
+      .executeTakeFirst();
+    if (!verslag) throw new Error(`Er is geen verslag bij ${melding} in ${gemeente}`);
+    return auditOver(gemeente, melding, verslag.id);
+  }
+
   async isToegewezen(gemeente: string, melding: string): Promise<boolean> {
     const rij = await database(gemeentecode(gemeente))
       .selectFrom('melding')
@@ -1064,6 +1241,78 @@ export class BeheerTestgegevensViaDeDatabase extends BeheerTestgegevens {
       .values(hulp.map((m) => ({ id: m, meldingsdatum: '2026-11-02', team: STANDAARDTEAM, toegewezen_aan: collega })))
       .execute();
     tijdelijk.hulpmeldingen.push(...hulp.map((m) => ({ gemeente, id: m })));
+  }
+
+  // Toewijzen en verdelen (R-009, C-R02; toewijzen-en-verdelen.feature): de stand in het portaalteam, als beheerrol.
+
+  async openstaandInHetPortaalteam(eerste: string, tweede: string, stand: 'evenveel' | 'minder'): Promise<void> {
+    const gemeente = gemeenteVan(eerste);
+    if (gemeenteVan(tweede) !== gemeente) throw new Error(`${eerste} en ${tweede} werken niet voor dezelfde gemeente`);
+    const [a, b] = [await medewerkerId(eerste), await medewerkerId(tweede)];
+    const anderen = (await consulentenInHetPortaalteam(gemeente)).filter((c) => c !== a && c !== b);
+    if (anderen.length > 0) throw new Error(`Het portaalteam in ${gemeente} heeft nog een andere consulent`);
+    const [openA, openB] = [await openInHetPortaalteam(gemeente, a), await openInHetPortaalteam(gemeente, b)];
+    // Hulpmeldingen bij wie er te weinig heeft; wat eerdere runs achterlieten, telt mee (LES-0011).
+    const doelB = stand === 'evenveel' ? Math.max(openA, openB) : Math.max(openA + 1, openB);
+    const doelA = stand === 'evenveel' ? doelB : doelB - 1;
+    const hulp = [
+      ...Array.from({ length: doelA - openA }, (_, i) => ({ id: uniekId(`HULP-A-${i}`), aan: a })),
+      ...Array.from({ length: doelB - openB }, (_, i) => ({ id: uniekId(`HULP-B-${i}`), aan: b })),
+    ];
+    if (hulp.length === 0) return;
+    await alsBeheerder(gemeente)
+      .insertInto('melding')
+      .values(hulp.map((h) => ({ id: h.id, meldingsdatum: '2026-11-02', team: STANDAARDTEAM, toegewezen_aan: h.aan })))
+      .execute();
+    tijdelijk.hulpmeldingen.push(...hulp.map((h) => ({ gemeente, id: h.id })));
+  }
+
+  async laatsteToewijzingLaterDan(eerste: string, tweede: string): Promise<void> {
+    const gemeente = gemeenteVan(eerste);
+    const [a, b] = [await medewerkerId(eerste), await medewerkerId(tweede)];
+    const db = alsBeheerder(gemeente);
+    // Een afgeronde melding: ze telt niet mee bij de openstaande meldingen. De toewijzing kan niet weg (de
+    // geschiedenis groeit alleen, ADR-0027), dus de melding ook niet; ze heet naar dit scenario.
+    const melding = uniekId('LAATSTE-TOEWIJZING');
+    await db
+      .insertInto('melding')
+      .values({ id: melding, meldingsdatum: '2026-11-02', team: STANDAARDTEAM, toegewezen_aan: a, status: 'afgerond' })
+      .execute();
+    await db
+      .insertInto('toewijzing')
+      .values({
+        melding,
+        consulent: a,
+        tijdstip: new Date().toISOString(),
+        soort: 'herverdelen',
+        reden: 'anders',
+        toelichting: 'Synthetisch testgegeven: de laatste toewijzing.',
+        actor: 'testgegevens',
+      })
+      .execute();
+    const laatste = async (consulent: string) =>
+      (
+        await db
+          .selectFrom('toewijzing')
+          .select((eb) => eb.fn.max('tijdstip').as('laatste'))
+          .where('consulent', '=', consulent)
+          .executeTakeFirst()
+      )?.laatste;
+    const [tijdA, tijdB] = [await laatste(a), await laatste(b)];
+    if (tijdA === undefined || (tijdB !== undefined && tijdB !== null && new Date(tijdB) >= new Date(tijdA)))
+      throw new Error(`De laatste toewijzing van ${eerste} is niet later dan die van ${tweede}`);
+  }
+
+  async isVandaagAfwezig(medewerker: string): Promise<void> {
+    await afwezigVandaag(gemeenteVan(medewerker), await medewerkerId(medewerker));
+  }
+
+  async alleConsulentenVanHetPortaalteamAfwezig(): Promise<void> {
+    const code = tijdelijk.regels.at(-1)?.gemeente;
+    if (code === undefined) throw new Error('Het scenario zette geen verdeelregel voor het portaalteam');
+    const consulenten = await consulentenInHetPortaalteam(code);
+    if (consulenten.length === 0) throw new Error(`Het portaalteam in ${code} heeft geen consulent`);
+    for (const consulent of consulenten) await afwezigVandaag(code, consulent);
   }
 
   // Het contactmoment (R-019), als app-rol: wat er in de database van de gemeente staat, buiten de gebruiker om.
@@ -1171,6 +1420,102 @@ export class BeheerTestgegevensViaDeDatabase extends BeheerTestgegevens {
       .execute();
   }
 
+  // Berichten en de kennisgeving (R-021, ADR-0031): de audit en de mail in Mailpit, buiten de gebruiker om.
+
+  async hulpvraagBij(gemeente: string, melding: string): Promise<string | null> {
+    const rij = await database(gemeentecode(gemeente))
+      .selectFrom('melding')
+      .select('hulpvraag')
+      .where('id', '=', melding)
+      .executeTakeFirstOrThrow();
+    return rij.hulpvraag;
+  }
+
+  async ontvangstbevestigingBij(gemeente: string, melding: string): Promise<string> {
+    const rij = await database(gemeentecode(gemeente))
+      .selectFrom('bericht')
+      .select('id')
+      .where('melding', '=', melding)
+      .where('soort', '=', 'ontvangstbevestiging')
+      .executeTakeFirst();
+    if (!rij) throw new Error(`Geen ontvangstbevestiging bij ${melding} in ${gemeente}`);
+    return rij.id;
+  }
+
+  async kennisgeverOverHetBericht(
+    gemeente: string,
+    bericht: string,
+    wachtMs: number,
+  ): Promise<readonly { handeling: string; doel: string }[]> {
+    const tot = Date.now() + wachtMs;
+    for (;;) {
+      const rijen = await database(gemeentecode(gemeente))
+        .selectFrom('audit')
+        .select(['handeling', 'doel'])
+        .where('actortype', '=', 'systeem')
+        .where('object_id', '=', bericht)
+        .where('handeling', 'like', 'kennisgeving %')
+        .orderBy('id')
+        .execute();
+      if (rijen.length > 0 || Date.now() >= tot) return rijen;
+      await new Promise((klaar) => setTimeout(klaar, 250));
+    }
+  }
+
+  async auditOverDeKennisgevingSinds(
+    gemeente: string,
+    merkteken: string,
+    inwoner: string,
+  ): Promise<readonly { handeling: string; doel: string; tijdstip: Date }[]> {
+    const db = database(gemeentecode(gemeente));
+    const persoon = await db.selectFrom('persoon').select('id').where('bsn', '=', bsnVan(inwoner)).executeTakeFirst();
+    if (!persoon) return [];
+    return db
+      .selectFrom('audit')
+      .select(['handeling', 'doel', 'tijdstip'])
+      .where('objecttype', '=', 'kennisgeving')
+      .where('object_id', '=', persoon.id)
+      .where('id', '>', merkteken)
+      .orderBy('id')
+      .execute();
+  }
+
+  async auditNoemtHetAdresSinds(gemeente: string, merkteken: string, inwoner: string): Promise<boolean> {
+    const adres = `%${eigenAdres(inwoner)}%`;
+    const rij = await database(gemeentecode(gemeente))
+      .selectFrom('audit')
+      .select('id')
+      .where('id', '>', merkteken)
+      .where((eb) =>
+        eb.or([
+          eb('actor', 'ilike', adres),
+          eb('handeling', 'ilike', adres),
+          eb('object_id', 'ilike', adres),
+          eb('doel', 'ilike', adres),
+        ]),
+      )
+      .executeTakeFirst();
+    return rij !== undefined;
+  }
+
+  async mailsAanHetEigenAdres(inwoner: string): Promise<readonly { onderwerp: string; tekst: string }[]> {
+    // De HTTP-API van Mailpit (ADR-0031): zoeken op de ontvanger, dan per bericht het onderwerp en de tekst.
+    const basis = omgeving('MAILPIT_URL');
+    const zoek = await fetch(
+      new URL(`/api/v1/search?query=${encodeURIComponent(`to:"${eigenAdres(inwoner)}"`)}`, basis),
+    );
+    if (!zoek.ok) throw new Error(`Mailpit zoeken: ${zoek.status}`);
+    const { messages } = (await zoek.json()) as { messages: { ID: string }[] };
+    return Promise.all(
+      messages.map(async ({ ID }) => {
+        const antwoord = await fetch(new URL(`/api/v1/message/${encodeURIComponent(ID)}`, basis));
+        if (!antwoord.ok) throw new Error(`Mailpit bericht: ${antwoord.status}`);
+        const { Subject, Text } = (await antwoord.json()) as { Subject: string; Text: string };
+        return { onderwerp: Subject, tekst: Text };
+      }),
+    );
+  }
+
   auditOverContactmoment(gemeente: string, contactmoment: string): Promise<readonly AuditregelOverMelding[]> {
     return auditOver(gemeente, contactmoment, contactmoment);
   }
@@ -1191,6 +1536,22 @@ export class BeheerTestgegevensViaDeDatabase extends BeheerTestgegevens {
         tijdstip: r.tijdstip,
       }));
   }
+}
+
+/** Een vaste meldingsdatum voor een melding van een inwoner zonder datum in de specificatie (testen.md: geen klok). */
+const STANDAARD_MELDINGSDATUM_VOOR_EEN_ZAAK = '2026-11-02';
+
+/** Een synthetische hulpvraag, herkenbaar per melding (testen.md). */
+const hulpvraagBij = (melding: string): string =>
+  `Synthetisch: hulp bij het huishouden, gevraagd bij ${uniekId(melding)}.`;
+
+/** De gemeente waar een melding van dit scenario staat. */
+async function gemeenteVanMelding(id: string): Promise<string> {
+  for (const gemeente of omgeving('GEMEENTEN').split(',')) {
+    const rij = await alsBeheerder(gemeente).selectFrom('melding').select('id').where('id', '=', id).executeTakeFirst();
+    if (rij) return gemeente;
+  }
+  throw new Error(`Geen gemeente kent ${id}`);
 }
 
 /**

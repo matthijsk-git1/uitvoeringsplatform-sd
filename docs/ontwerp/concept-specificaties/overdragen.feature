@@ -1,6 +1,6 @@
 # language: nl
-# CONCEPT van Claude Code, 2026-11-14 (besluit van Matthijs, 2026-11-14: "een concept-specificatie voor overdragen:
-#   doen"). Ter goedkeuring door Matthijs; daarna verplaatst naar tests/specificaties/ (zie README.md in deze map).
+# Goedgekeurd door Matthijs, 2026-12-08. Concept van Claude Code, 2026-11-14 (besluit van Matthijs, 2026-11-14: "een concept-specificatie voor overdragen:
+#   doen"). Wacht op het verplaatsen door Matthijs naar tests/specificaties/ (zie README.md in deze map).
 #   Cucumber leest deze map niet.
 # Bron: docs/context/wmo-melding/regels.md (R-001, R-005, R-010, R-022); besluiten-briefing-c.md (C-R05, C-R06 met
 #   4a en 4b); ADR-0020, ADR-0027; docs/dreigingsmodel/verdelen.md (R3, T3, T4, E3). De code: de use case

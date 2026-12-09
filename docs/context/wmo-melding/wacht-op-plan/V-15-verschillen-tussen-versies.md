@@ -36,5 +36,5 @@
     verslag") en in `correctie.integratie.test.ts` ("fatima: versie 2 tegen versie 1, alleen
     onderwerp a veranderd").
   - Scenario: "De consulent ziet wat er veranderde in de nieuwe versie" in
-    `docs/ontwerp/concept-specificaties/verslag-versies.feature`.
+    `tests/specificaties/verslag-versies.feature`.
 - Opgesteld door / datum: voorstel, nog niet beoordeeld

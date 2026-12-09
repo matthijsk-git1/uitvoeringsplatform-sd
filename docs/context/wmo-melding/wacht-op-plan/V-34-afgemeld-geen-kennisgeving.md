@@ -35,5 +35,5 @@
     `kennisgeving.integratie.test.ts` ("Kees is afgemeld: geen mail, een poging "niet
     verstuurd" met reden afgemeld").
   - Scenario: "Wie zich afmeldt voor de kennisgeving, krijgt geen e-mail" in
-    `docs/ontwerp/concept-specificaties/berichten-en-kennisgeving.feature`.
+    `tests/specificaties/berichten-en-kennisgeving.feature`.
 - Opgesteld door / datum: voorstel, nog niet beoordeeld

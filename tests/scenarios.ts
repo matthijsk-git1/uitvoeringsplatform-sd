@@ -92,9 +92,66 @@ export const UITGEVOERD: readonly string[] = [
   'Bij een melding namens ziet de cliënt de raadplegingen, de melder niet',
   'Een document en het verstrekte verslag staan er ook bij',
   'Een inwoner van een andere gemeente ziet de raadplegingen van Kees niet',
+  // mijn-teams.feature (R-022, ADR-0034; goedgekeurd door Matthijs op 2026-12-08)
+  'Een teamleider ziet het eigen team met de consulenten op naam',
+  'Een team waarin de teamleider alleen consulent is, hoort niet bij haar teams',
+  'Een consulent van een ander team staat niet bij de consulenten',
+  'Elk team dat de teamleider te zien krijgt, staat in de audittrail met doel en tijdstip',
+  'Een teamleider ziet alleen teams van de eigen gemeente',
+  'Een consulent kan de teams niet bekijken',
+  // reageren-op-het-verslag.feature (R-014, R-015, R-016; goedgekeurd door Matthijs op 2026-12-08)
+  'De inwoner zegt alleen dat het verslag klopt',
+  'Niet eens met de oplossing, en toch een aanvraag kunnen doen',
+  'De laatste reactie telt, voor de inwoner en voor de consulent',
+  'Een reactie op de vorige versie geldt niet voor de nieuwe versie',
+  'Voor het verstrekken verwijst mijn zaak niet naar een verslag en is aanvragen nog niet mogelijk',
+  'Na het verstrekken verwijst mijn zaak naar het verslag en is aanvragen mogelijk',
+  'Een andere inwoner kan niet reageren op het verslag',
+  'Zonder verstrekt verslag kan de inwoner niet reageren',
+  'Reageren zonder te zeggen of het verslag klopt, kan niet',
+  // verslag-versies.feature (R-014, R-017; besluit B5, #273; goedgekeurd door Matthijs op 2026-12-08)
+  'De consulent ziet wat er veranderde in de nieuwe versie',
+  'Bij de eerste versie is er niets te vergelijken',
+  'Een andere consulent ziet niet wat er veranderde',
+  'Verstrekken wat intussen elders is opgeslagen, kan niet',
+  'Na opnieuw openen verstrekt de consulent het verslag zoals het nu is',
+  'Een correctie verwerken terwijl het concept intussen elders is opgeslagen, kan niet', // zaak-voorbereiden.feature (R-011, R-013; goedgekeurd door Matthijs op 2026-12-08)
+  'De consulent bereidt het gesprek voor met alleen de eigen melding',
+  'Een eerdere melding van dezelfde inwoner is niet zichtbaar',
+  'Verstrekt op de laatste dag van de termijn is binnen de termijn',
+  'Verstrekt een dag na de termijn is na de termijn',
+  'Zolang het verslag niet is verstrekt, is het onderzoek niet uitgevoerd',
+  'Een correctie verandert niet wanneer het onderzoek is uitgevoerd',
+  // toewijzen-en-verdelen.feature (R-009, R-010; goedgekeurd door Matthijs op 2026-12-08)
+  'Bij een gelijke stand krijgt de consulent die het langst geen melding kreeg de nieuwe melding',
+  'Een afwezige consulent krijgt geen melding, ook niet met de minste openstaande meldingen',
+  'Is niemand in het team beschikbaar, dan blijft de melding bij het team, zonder consulent',
+  'Een teamleider wijst een melding zonder consulent toe, en de termijn verandert niet',
+  // herverdelen-aanvulling.feature (R-010, T3; goedgekeurd door Matthijs op 2026-12-08)
+  'Herverdelen naar de consulent die de melding al heeft, kan niet',
+  'Na herverdelen kan de vorige consulent de melding niet meer inzien',
+  'Na herverdelen staat de melding niet meer in de werkvoorraad van de vorige consulent',
+  // berichten-en-kennisgeving.feature (R-008, R-021; ADR-0031; goedgekeurd door Matthijs op 2026-12-08)
+  'De inwoner opent de ontvangstbevestiging bij de berichten',
+  'Een inwoner kan het bericht van een ander niet openen',
+  'De inwoner geeft een e-mailadres op voor de kennisgeving',
+  'Een e-mail willen zonder adres kan niet',
+  'Staat er een nieuw bericht klaar, dan krijgt de inwoner een e-mail op het opgegeven adres',
+  'Wie zich afmeldt voor de kennisgeving, krijgt geen e-mail',
 ];
 
-export const UITGESTELD: Readonly<Record<string, string>> = {};
+// melden-namens-een-ander.feature: goedgekeurd door Matthijs op 2026-12-08 en door hem verplaatst. Uitgesteld tot de DSL,
+// de drivers en de stappen er zijn (spoor 5, stap 4).
+const MELDEN_NAMENS_EEN_ANDER_NOG_NIET_GEBOUWD =
+  'de stappen voor melden-namens-een-ander zijn nog niet gebouwd: DSL, drivers en stappen (spoor 5)';
+
+export const UITGESTELD: Readonly<Record<string, string>> = {
+  'Een inwoner meldt namens een ander; de melding staat bij de zaken van de cliënt':
+    MELDEN_NAMENS_EEN_ANDER_NOG_NIET_GEBOUWD,
+  'Wie namens een ander meldde, ziet de inhoud van de melding niet': MELDEN_NAMENS_EEN_ANDER_NOG_NIET_GEBOUWD,
+  'Wie namens een ander meldde, leest het verslag niet; de cliënt wel': MELDEN_NAMENS_EEN_ANDER_NOG_NIET_GEBOUWD,
+  'Instemmen bij een melding namens een ander geldt niet voor de cliënt': MELDEN_NAMENS_EEN_ANDER_NOG_NIET_GEBOUWD,
+};
 
 /**
  * Uitgevoerde scenario's die de browserrun (DRIVER=browser) overslaat, elk met een reden. Ze
@@ -143,6 +200,27 @@ const MELDING_VAN_EEN_ANDERE_GEMEENTE_NIET_TE_KIEZEN =
 
 // Het portaal biedt melden namens een ander niet aan. Via de API in de browserrun kan niet overal: in het cluster is de
 // API van buiten niet bereikbaar en is er geen testclient (dreigingsmodel M2). Besloten door Matthijs, 2026-12-08.
+// reageren-op-het-verslag.feature: het portaal biedt deze pogingen niet aan (de kop van de specificatie).
+const REAGEREN_OP_EEN_VERSLAG_VAN_EEN_ANDER_NIET_AANGEBODEN =
+  'het portaal toont een ander het verslag niet, dus ook geen formulier; alleen de API-run (R-015)';
+const REAGEREN_ZONDER_VERSTREKT_VERSLAG_NIET_AANGEBODEN =
+  'zonder verstrekte versie toont het portaal geen verslag om op te reageren; alleen de API-run (R-014, R-015)';
+const REAGEREN_ZONDER_ANTWOORD_NIET_AANGEBODEN =
+  'het formulier stuurt niets zonder antwoord over het verslag; de weigering van de API toetst alleen de API-run (R-015)';
+// verslag-versies.feature: de redenen uit de kop van de specificatie.
+const GEEN_VERSCHILLEN_BIJ_VERSIE_1 =
+  'het verslagscherm heeft bij versie 1 geen uitklapblok; de weigering van de API toetst alleen de API-run (R-017, #273)';
+const VERSCHILLEN_VAN_EEN_COLLEGA =
+  'een andere consulent krijgt het verslagscherm niet te zien; alleen de API-run (R-017, ADR-0020)';
+const CONCEPT_ELDERS_OPGESLAGEN =
+  'het concept elders opgeslagen vraagt een tweede scherm naast het eerste, dat de browserdriver niet heeft (B5)';
+// berichten-en-kennisgeving.feature: de kennisgever draait alleen naast de API-run van de omgevingstest
+// (scripts/ci/test-omgeving.sh), en alleen die leest Mailpit. Besluit van Matthijs, 2026-12-09.
+const KENNISGEVER_ALLEEN_NAAST_DE_API_RUN =
+  'de kennisgever draait en de driver leest Mailpit alleen in de API-run van de omgevingstest (R-021, ADR-0031)';
+// mijn-teams.feature: zonder de rol teamleider staat Werk overdragen niet in de kop (de kop van mijn-teams.feature).
+const TEAMS_NIET_AANGEBODEN_AAN_DE_CONSULENT =
+  'zonder de rol teamleider biedt de werkplek Werk overdragen niet aan; de weigering van de API toetst alleen de API-run (T6)';
 const MELDEN_NAMENS_NIET_AANGEBODEN =
   'het portaal biedt melden namens een ander niet aan; alleen de API-run (R-007, R-024)';
 
@@ -180,4 +258,23 @@ export const ALLEEN_VIA_DE_API: Readonly<Record<string, string>> = {
   'Bij een melding namens ziet de cliënt de raadplegingen, de melder niet': MELDEN_NAMENS_NIET_AANGEBODEN,
   'Een inwoner van een andere gemeente ziet de raadplegingen van Kees niet':
     MELDING_VAN_EEN_ANDERE_GEMEENTE_NIET_TE_KIEZEN,
+  // mijn-teams.feature. De andere vijf lopen ook via de browser: de eigen teams op Werk overdragen (ADR-0034).
+  'Een consulent kan de teams niet bekijken': TEAMS_NIET_AANGEBODEN_AAN_DE_CONSULENT,
+  // reageren-op-het-verslag.feature. De andere zes lopen ook via de browser: het blok "Uw reactie" op het verslag en
+  // "Verslag" en "Aanvraag" in mijn zaak in het portaal, en de reactie bij de versie in de werkplek.
+  'Een andere inwoner kan niet reageren op het verslag': REAGEREN_OP_EEN_VERSLAG_VAN_EEN_ANDER_NIET_AANGEBODEN,
+  'Zonder verstrekt verslag kan de inwoner niet reageren': REAGEREN_ZONDER_VERSTREKT_VERSLAG_NIET_AANGEBODEN,
+  'Reageren zonder te zeggen of het verslag klopt, kan niet': REAGEREN_ZONDER_ANTWOORD_NIET_AANGEBODEN,
+  // verslag-versies.feature. "De consulent ziet wat er veranderde in de nieuwe versie" loopt ook via de browser: het
+  // uitklapblok bij versie 2 in de werkplek.
+  'Bij de eerste versie is er niets te vergelijken': GEEN_VERSCHILLEN_BIJ_VERSIE_1,
+  'Een andere consulent ziet niet wat er veranderde': VERSCHILLEN_VAN_EEN_COLLEGA,
+  'Verstrekken wat intussen elders is opgeslagen, kan niet': CONCEPT_ELDERS_OPGESLAGEN,
+  'Na opnieuw openen verstrekt de consulent het verslag zoals het nu is': CONCEPT_ELDERS_OPGESLAGEN,
+  'Een correctie verwerken terwijl het concept intussen elders is opgeslagen, kan niet': CONCEPT_ELDERS_OPGESLAGEN,
+  // berichten-en-kennisgeving.feature. De andere vier lopen ook via de browser: de berichten en de keuze voor de e-mail
+  // op /berichten in het portaal.
+  'Staat er een nieuw bericht klaar, dan krijgt de inwoner een e-mail op het opgegeven adres':
+    KENNISGEVER_ALLEEN_NAAST_DE_API_RUN,
+  'Wie zich afmeldt voor de kennisgeving, krijgt geen e-mail': KENNISGEVER_ALLEEN_NAAST_DE_API_RUN,
 };

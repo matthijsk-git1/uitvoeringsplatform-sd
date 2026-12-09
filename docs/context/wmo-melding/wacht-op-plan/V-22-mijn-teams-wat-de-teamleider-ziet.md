@@ -37,5 +37,5 @@
     velden).
   - Scenario's: "Een teamleider ziet het eigen team met de consulenten op naam", "Een team waarin
     de teamleider alleen consulent is, hoort niet bij haar teams" en "Een consulent van een ander
-    team staat niet bij de consulenten" in `docs/ontwerp/concept-specificaties/mijn-teams.feature`.
+    team staat niet bij de consulenten" in `tests/specificaties/mijn-teams.feature`.
 - Opgesteld door / datum: voorstel, nog niet beoordeeld

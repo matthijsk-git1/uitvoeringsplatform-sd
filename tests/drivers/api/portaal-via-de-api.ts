@@ -1,16 +1,23 @@
 import {
   type Bestand,
   type Correctie,
+  type GeopendBericht,
+  type KeuzeVoorDeKennisgeving,
   type EigenZaak,
   GebruikHetPortaal,
   type Raadplegingen,
+  type Reactieantwoorden,
+  type ReactieOpHetVerslag,
   type RaadplegingVoorDeInwoner,
   type UitkomstInzien,
+  type UitkomstKennisgeving,
   type UitkomstMelden,
+  type UitkomstReageren,
   type VerslagVoorDeInwoner,
+  type ZaakVoorDeInwoner,
 } from '../../dsl/poorten.ts';
 import { bsnVan } from '../bsn.ts';
-import { gebruikersnaam, gemeenteVan, legIdVast, omgeving } from '../context.ts';
+import { eigenAdres, gebruikersnaam, gemeenteVan, legIdVast, omgeving } from '../context.ts';
 import { token } from './aanmelden.ts';
 
 // API-driver voor het portaal van de inwoner (ADR-0016, ADR-0026): alle HTTP-details staan hier, niet in de DSL.
@@ -36,10 +43,10 @@ export class GebruikHetPortaalViaDeApi extends GebruikHetPortaal {
     this.#inwoner = inwoner;
   }
 
-  async #vraag(pad: string, body?: unknown): Promise<Response> {
+  async #vraag(pad: string, body?: unknown, method: 'POST' | 'PUT' = 'POST'): Promise<Response> {
     const bearer = await token(gemeenteVan(this.#inwoner), gebruikersnaam(this.#inwoner));
     return fetch(new URL(pad, omgeving('API_URL')), {
-      method: body === undefined ? 'GET' : 'POST',
+      method: body === undefined ? 'GET' : method,
       headers: {
         authorization: `Bearer ${bearer}`,
         ...(body === undefined ? {} : { 'content-type': 'application/json' }),
@@ -112,12 +119,40 @@ export class GebruikHetPortaalViaDeApi extends GebruikHetPortaal {
       versie: number;
       verstrektOp: string;
       onderwerpen: { letter: string; inhoud: string | null; nietVanToepassingReden: string | null }[];
+      reactie: ReactieOpHetVerslag | null;
     };
     return {
       versie: verslag.versie,
       verstrektOp: verslag.verstrektOp,
       ingevuld: verslag.onderwerpen.filter((o) => o.inhoud || o.nietVanToepassingReden).map((o) => o.letter),
+      reactie:
+        verslag.reactie === null
+          ? null
+          : {
+              verslag: verslag.reactie.verslag,
+              oplossing: verslag.reactie.oplossing,
+              aanvraag: verslag.reactie.aanvraag,
+            },
     };
+  }
+
+  async reageer(melding: string, antwoorden: Reactieantwoorden): Promise<UitkomstReageren> {
+    const pad = `/portaal/meldingen/${encodeURIComponent(melding)}/verslag/reactie`;
+    // Een vraag die de inwoner openliet, gaat niet mee; de API maakt er "niet opgegeven" van (R-015).
+    const body = Object.fromEntries(Object.entries(antwoorden).filter(([, antwoord]) => antwoord !== null));
+    const antwoord = await this.#vraag(pad, body);
+    if (antwoord.status === 201) return 'gereageerd';
+    // 404: niet de cliënt, of niets verstrekt; 422: geen antwoord over het verslag. Beide met een auditregel.
+    if (antwoord.status === 404 || antwoord.status === 422) return 'geweigerd';
+    throw new Error(`POST ${pad}: onverwacht ${antwoord.status}`);
+  }
+
+  async eigenZaak(melding: string): Promise<ZaakVoorDeInwoner> {
+    const pad = `/portaal/meldingen/${encodeURIComponent(melding)}`;
+    const antwoord = await this.#vraag(pad);
+    if (antwoord.status !== 200) throw new Error(`GET ${pad}: ${antwoord.status}`);
+    const zaak = (await antwoord.json()) as { verslagVerstrekt: boolean; aanvragenMogelijk: { mogelijk: boolean } };
+    return { verwijstNaarHetVerslag: zaak.verslagVerstrekt, aanvragenMogelijk: zaak.aanvragenMogelijk.mogelijk };
   }
 
   async vraagCorrectie(melding: string, tekst: string): Promise<string> {
@@ -133,6 +168,48 @@ export class GebruikHetPortaalViaDeApi extends GebruikHetPortaal {
     if (antwoord.status !== 200) throw new Error(`GET ${pad}: ${antwoord.status}`);
     const { status, uitleg } = (await antwoord.json()) as Correctie;
     return { status, uitleg };
+  }
+
+  // Berichten en de kennisgeving (R-021, ADR-0031).
+
+  async openOntvangstbevestiging(melding: string): Promise<GeopendBericht> {
+    const lijst = await this.#vraag('/portaal/berichten');
+    if (lijst.status !== 200) throw new Error(`GET /portaal/berichten: ${lijst.status}`);
+    const berichten = (await lijst.json()) as { id: string; melding: string | null; soort: string }[];
+    const gevonden = berichten.find((b) => b.melding === melding && b.soort === 'ontvangstbevestiging');
+    if (!gevonden) throw new Error(`Geen ontvangstbevestiging bij ${melding} in de berichten`);
+    const antwoord = await this.#vraag(`/portaal/berichten/${encodeURIComponent(gevonden.id)}`);
+    if (antwoord.status !== 200) throw new Error(`GET /portaal/berichten/:id: ${antwoord.status}`);
+    const tekst = await antwoord.text();
+    const { inhoud } = JSON.parse(tekst) as { inhoud: { onderzoek: { einddatum: string } } };
+    return { bericht: gevonden.id, onderzoekUiterlijk: inhoud.onderzoek.einddatum, tekst };
+  }
+
+  async probeerBerichtTeOpenen(bericht: string): Promise<UitkomstInzien> {
+    const antwoord = await this.#vraag(`/portaal/berichten/${encodeURIComponent(bericht)}`);
+    if (antwoord.status === 200) return 'getoond';
+    // 404: niet het eigen bericht, met een auditregel (R-021).
+    if (antwoord.status === 404) return 'geweigerd';
+    throw new Error(`GET /portaal/berichten/:id: onverwacht ${antwoord.status}`);
+  }
+
+  async stelKennisgevingIn(keuze: KeuzeVoorDeKennisgeving): Promise<UitkomstKennisgeving> {
+    const antwoord = await this.#vraag(
+      '/portaal/kennisgeving',
+      { adres: keuze.opEigenAdres ? eigenAdres(this.#inwoner) : null, wilKennisgeving: keuze.wilKennisgeving },
+      'PUT',
+    );
+    if (antwoord.status === 200) return 'ingesteld';
+    // 422: een e-mail willen zonder geldig adres, met een auditregel (R-021).
+    if (antwoord.status === 422) return 'geweigerd';
+    throw new Error(`PUT /portaal/kennisgeving: onverwacht ${antwoord.status}`);
+  }
+
+  async kennisgeving(): Promise<KeuzeVoorDeKennisgeving> {
+    const antwoord = await this.#vraag('/portaal/kennisgeving');
+    if (antwoord.status !== 200) throw new Error(`GET /portaal/kennisgeving: ${antwoord.status}`);
+    const { adres, wilKennisgeving } = (await antwoord.json()) as { adres: string | null; wilKennisgeving: boolean };
+    return { opEigenAdres: adres === eigenAdres(this.#inwoner), wilKennisgeving };
   }
 
   // Documenten en het persoonlijk plan (R-018, R-020).

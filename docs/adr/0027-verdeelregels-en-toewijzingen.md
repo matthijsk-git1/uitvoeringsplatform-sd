@@ -142,7 +142,7 @@ Toegang tot één melding blijft alleen via de toewijzing lopen (T3, ADR-0015, A
   intussen veranderde (T2).
 - **Toetsen**: `herverdelen.test.ts` (de 409 met en zonder consulent, de volgorde, geen wijziging), de controller
   (400 zonder `van`, 409 met de reden), `herverdelen.integratie.test.ts` (tegen de database, met de auditregel), en
-  in de werkplek `TeamwerkvoorraadHerverdelen.test.tsx`. Concept V-HV1.
+  in de werkplek `TeamwerkvoorraadHerverdelen.test.tsx`. GC-126 (was concept V-HV1).
 - **Omkeerbaarheid**: hoog. Het veld optioneel maken of de toets weghalen raakt één functie; er is geen migratie. [F]
 
 ## Gevolgen

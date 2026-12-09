@@ -92,8 +92,11 @@ bash scripts/ci/test-cluster-nodig.sh
 stap "Wanneer omgeving en images overslaan (ADR-0021)" "Alleen een pull request met niets dan documentatie slaat de zware jobs over; elke twijfel draait ze"
 bash scripts/ci/test-zware-jobs-nodig.sh
 
-stap "De job wijzigingen (ADR-0021)" "Een andere gebeurtenis dan een pull request, of een diff die niet lukt, laat elke job draaien"
+stap "De job wijzigingen (ADR-0021)" "Bij twijfel draait elke job; ci.yml en wijzigingen.sh noemen dezelfde jobs, dezelfde if en dezelfde cron"
 bash scripts/ci/test-wijzigingen.sh
+
+stap "Wat main mag overslaan (ADR-0021)" "Alleen een job die op de pull request al groen was op precies dezelfde inhoud, hoogstens 24 uur geleden"
+bash scripts/ci/test-al-groen.sh
 
 stap "Meetscript voor het verbruik van Actions" "De afronding per job, de prijs per runner, en geen half rapport bij gegevens die niet compleet zijn"
 node scripts/ci/test-actions-verbruik.mjs

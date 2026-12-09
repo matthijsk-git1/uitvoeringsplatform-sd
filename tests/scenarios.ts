@@ -138,20 +138,14 @@ export const UITGEVOERD: readonly string[] = [
   'Een e-mail willen zonder adres kan niet',
   'Staat er een nieuw bericht klaar, dan krijgt de inwoner een e-mail op het opgegeven adres',
   'Wie zich afmeldt voor de kennisgeving, krijgt geen e-mail',
+  // melden-namens-een-ander.feature (R-007, R-014; goedgekeurd door Matthijs op 2026-12-08)
+  'Een inwoner meldt namens een ander; de melding staat bij de zaken van de cliënt',
+  'Wie namens een ander meldde, ziet de inhoud van de melding niet',
+  'Wie namens een ander meldde, leest het verslag niet; de cliënt wel',
+  'Instemmen bij een melding namens een ander geldt niet voor de cliënt',
 ];
 
-// melden-namens-een-ander.feature: goedgekeurd door Matthijs op 2026-12-08 en door hem verplaatst. Uitgesteld tot de DSL,
-// de drivers en de stappen er zijn (spoor 5, stap 4).
-const MELDEN_NAMENS_EEN_ANDER_NOG_NIET_GEBOUWD =
-  'de stappen voor melden-namens-een-ander zijn nog niet gebouwd: DSL, drivers en stappen (spoor 5)';
-
-export const UITGESTELD: Readonly<Record<string, string>> = {
-  'Een inwoner meldt namens een ander; de melding staat bij de zaken van de cliënt':
-    MELDEN_NAMENS_EEN_ANDER_NOG_NIET_GEBOUWD,
-  'Wie namens een ander meldde, ziet de inhoud van de melding niet': MELDEN_NAMENS_EEN_ANDER_NOG_NIET_GEBOUWD,
-  'Wie namens een ander meldde, leest het verslag niet; de cliënt wel': MELDEN_NAMENS_EEN_ANDER_NOG_NIET_GEBOUWD,
-  'Instemmen bij een melding namens een ander geldt niet voor de cliënt': MELDEN_NAMENS_EEN_ANDER_NOG_NIET_GEBOUWD,
-};
+export const UITGESTELD: Readonly<Record<string, string>> = {};
 
 /**
  * Uitgevoerde scenario's die de browserrun (DRIVER=browser) overslaat, elk met een reden. Ze
@@ -277,4 +271,10 @@ export const ALLEEN_VIA_DE_API: Readonly<Record<string, string>> = {
   'Staat er een nieuw bericht klaar, dan krijgt de inwoner een e-mail op het opgegeven adres':
     KENNISGEVER_ALLEEN_NAAST_DE_API_RUN,
   'Wie zich afmeldt voor de kennisgeving, krijgt geen e-mail': KENNISGEVER_ALLEEN_NAAST_DE_API_RUN,
+  // melden-namens-een-ander.feature: alle vier, met de reden uit de kop van het bestand. Elk scenario begint met een
+  // melding namens een ander, en die biedt het portaal niet aan (ADR-0026).
+  'Een inwoner meldt namens een ander; de melding staat bij de zaken van de cliënt': MELDEN_NAMENS_NIET_AANGEBODEN,
+  'Wie namens een ander meldde, ziet de inhoud van de melding niet': MELDEN_NAMENS_NIET_AANGEBODEN,
+  'Wie namens een ander meldde, leest het verslag niet; de cliënt wel': MELDEN_NAMENS_NIET_AANGEBODEN,
+  'Instemmen bij een melding namens een ander geldt niet voor de cliënt': MELDEN_NAMENS_NIET_AANGEBODEN,
 };

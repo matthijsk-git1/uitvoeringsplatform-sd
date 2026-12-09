@@ -264,7 +264,7 @@ zaak volgen`). Wie nog geen persoon is, krijgt een lege lijst zonder auditregel.
     (nagegaan 2026-12-05). Bestaat het bestand nog ergens?
   - [Q] Hoe een melder aantoont namens een ander te mogen melden (P3).
   - [Q] Een opgegeven BSN dat de BRP niet bevestigt (RG10).
-- Golden cases: GC-023, GC-024 en GC-026. Melden namens een ander, wat de melder daarna niet ziet en dat de
+- Golden cases: GC-023, GC-024 en GC-026; GC-109 tot en met GC-111 (voorbereid; in `wacht-op-plan/` tot Matthijs ze verplaatst). Melden namens een ander, wat de melder daarna niet ziet en dat de
   instemming van de melder niet voor de cliënt geldt, in `tests/specificaties/melden-namens-een-ander.feature` (goedgekeurd door
   Matthijs op 2026-12-08, uitgevoerd sinds 2026-12-09, alleen via de API: het portaal biedt melden namens niet aan)
 - Code: `apps/api/src/wmo-melding/application/melding-indienen.ts`, `eigen-zaak-inzien.ts` en
@@ -336,7 +336,7 @@ zaak volgen`). Wie nog geen persoon is, krijgt een lege lijst zonder auditregel.
   - [Q] Wie het signaal opent en met welke audit; teams met meer of geen teamleiders; een tweede
     signaal als de regel opnieuw draait (`twijfels-briefing-c.md`).
   - [Q] Wie afwezigheid vastlegt en hoe (`twijfels-briefing-c.md`); nu alleen testgegevens.
-- Golden cases: GC-038 t/m GC-043; GC-040 en GC-042 en een afwezige consulent ook in
+- Golden cases: GC-038 t/m GC-043; GC-102 (voorbereid; in `wacht-op-plan/` tot Matthijs hem verplaatst); GC-040 en GC-042 en een afwezige consulent ook in
   `tests/specificaties/toewijzen-en-verdelen.feature` (goedgekeurd door Matthijs op 2026-12-08, uitgevoerd sinds
   2026-12-09, via de API en de browser; caseload, afwezigheid en de laatste toewijzing als testgegevens)
 - Code: `apps/api/src/wmo-melding/domain/verdelen.ts`; de use case
@@ -520,7 +520,7 @@ zaak volgen`). Wie nog geen persoon is, krijgt een lege lijst zonder auditregel.
   - [Q] Wat de consulent over derden (mantelzorger, netwerk, hun gezondheid) in het verslag mag schrijven
     nu de cliënt de hele verstrekte versie ziet, en of verstrekken dan een tweede persoon vraagt (VS2 in
     `docs/dreigingsmodel/verslag.md`). De vraag aan de privacy officer: `vraag-privacy-officer-vs2.md`.
-- Golden cases: GC-054, GC-055, GC-056, GC-065, GC-066; GC-092, GC-093 en GC-123 (voorbereid; in `wacht-op-plan/` tot Matthijs ze verplaatst); het concept
+- Golden cases: GC-054, GC-055, GC-056, GC-065, GC-066; GC-092, GC-093, GC-110, GC-111 en GC-123 (voorbereid; in `wacht-op-plan/` tot Matthijs ze verplaatst); het concept
   V-KG5 (het bericht bij het verslag) in `wacht-op-plan/`, tot de juridische toets
 - Code: `toetsVerstrekken` in `apps/api/src/wmo-melding/domain/verslag.ts`; de use cases
   `verslag-verstrekken.ts` en `eigen-verslag-inzien.ts`, de reden in `niet-verstrekt.ts`, het bericht met
@@ -546,7 +546,7 @@ zaak volgen`). Wie nog geen persoon is, krijgt een lege lijst zonder auditregel.
   - Eén auditregel `reageren` met objecttype `verslag` en doel `reageren op eigen zaak`. Weigeren: niet
     de cliënt of geen verstrekte versie `404`, een onbekend antwoord `422`; beide met een auditregel
     `reageren geweigerd`.
-- Golden cases: GC-057, GC-062. De specificatie: `tests/specificaties/reageren-op-het-verslag.feature`, goedgekeurd
+- Golden cases: GC-057, GC-062; GC-084 tot en met GC-088 (voorbereid; in `wacht-op-plan/` tot Matthijs ze verplaatst). De specificatie: `tests/specificaties/reageren-op-het-verslag.feature`, goedgekeurd
   door Matthijs op 2026-12-08, uitgevoerd sinds 2026-12-09 (via de API, en op drie weigeringen na ook via het portaal
   en de werkplek)
 - Code: `apps/api/src/wmo-melding/domain/reactie.ts`; de use case `verslag-reageren.ts`; de route
@@ -565,7 +565,7 @@ zaak volgen`). Wie nog geen persoon is, krijgt een lege lijst zonder auditregel.
   - "Mijn zaak" toont of aanvragen mogelijk is. De API geeft de reden mee (`onderzoek uitgevoerd` of
     `onderzoekstermijn voorbij`); het portaal toont alleen of het kan, met het artikel, niet de reden
     (`ZaakScherm.tsx`). De aanvraag zelf hoort bij briefing E.
-- Golden cases: GC-062; "mijn zaak" voor en na het verstrekken in `tests/specificaties/reageren-op-het-verslag.feature`
+- Golden cases: GC-062; GC-085 en GC-095 (voorbereid; in `wacht-op-plan/` tot Matthijs ze verplaatst); "mijn zaak" voor en na het verstrekken in `tests/specificaties/reageren-op-het-verslag.feature`
 - Code: `aanvragenMogelijk` in `apps/api/src/wmo-melding/domain/reactie.ts`; `eigen-zaak-inzien.ts`
 
 ## R-017 Correctie van het verslag (voorlopig)
@@ -660,7 +660,7 @@ zaak volgen`). Wie nog geen persoon is, krijgt een lege lijst zonder auditregel.
     auditregel `raadplegen` per document; zonder herkomst of wie het toevoegde. Niet vrijgegeven of niet
     de cliënt: `404` met `raadplegen geweigerd` op het document (GC-068). Dat is een keuze voor het portaal,
     geen weigering van het wettelijke inzagerecht.
-- Golden cases: GC-067, GC-068
+- Golden cases: GC-067, GC-068; GC-112 tot en met GC-119 (voorbereid; in `wacht-op-plan/` tot Matthijs ze verplaatst)
 - Code: `apps/api/src/wmo-melding/domain/document.ts`; de use cases in `documenten-consulent.ts`; de routes
   in `documenten.controller.ts`; voor de inwoner `documenten-inwoner.ts` en de routes in
   `portaal.controller.ts`; migratie `0014-document.ts`; de inhoud in `apps/api/src/objectopslag/`
@@ -722,7 +722,7 @@ zaak volgen`). Wie nog geen persoon is, krijgt een lege lijst zonder auditregel.
   - [Q] Wanneer start het onderzoek (`twijfels-briefing-b.md` punt 4); met R-VB3 is dat voor het product
     minder dringend.
   - [Q] De herkomst bij een onderwerp in het verslag laten verwijzen naar het plan (punt 9 van briefing D).
-- Golden cases: GC-037
+- Golden cases: GC-037; GC-119 (voorbereid; in `wacht-op-plan/` tot Matthijs hem verplaatst)
 - Code: `apps/api/src/wmo-melding/application/persoonlijk-plan.ts`; de route
   `POST /portaal/meldingen/:id/persoonlijk-plan` in `portaal.controller.ts`; het scherm in
   `apps/portaal/src/ZaakScherm.tsx`
@@ -844,7 +844,7 @@ zaak volgen`). Wie nog geen persoon is, krijgt een lege lijst zonder auditregel.
   - Teamleiderschap geeft geen toegang tot de inhoud van een melding (T4, R-005).
 - Gebruikt door: de teamwerkvoorraad (T4), herverdelen en overdragen (R-010), en de eigen teams met hun consulenten
   (`GET /mijn-teams`, ADR-0034).
-- Golden cases: GC-016 en GC-017; GC-044 t/m GC-046 via R-010; de scenario's in
+- Golden cases: GC-016 en GC-017; GC-096 tot en met GC-099 (mijn teams) (voorbereid; in `wacht-op-plan/` tot Matthijs ze verplaatst); GC-044 t/m GC-046 via R-010; de scenario's in
   `tests/specificaties/teamwerkvoorraad.feature`, en voor de eigen teams `tests/specificaties/mijn-teams.feature`
   (goedgekeurd door Matthijs op 2026-12-08, zonder golden case; uitgevoerd sinds 2026-12-08, via de API, en op één
   scenario na ook via de werkplek)

@@ -3,6 +3,8 @@ import type { BrowserContext, Download, Page } from 'playwright';
 import {
   type Bestand,
   type Correctie,
+  type GeopendBericht,
+  type KeuzeVoorDeKennisgeving,
   type EigenZaak,
   GebruikHetPortaal,
   type Raadplegingen,
@@ -10,12 +12,13 @@ import {
   type ReactieOpHetVerslag,
   type RaadplegingVoorDeInwoner,
   type UitkomstInzien,
+  type UitkomstKennisgeving,
   type UitkomstMelden,
   type UitkomstReageren,
   type VerslagVoorDeInwoner,
   type ZaakVoorDeInwoner,
 } from '../../dsl/poorten.ts';
-import { legIdVast, omgeving } from '../context.ts';
+import { eigenAdres, legIdVast, omgeving } from '../context.ts';
 import { kalenderdatum } from './datum.ts';
 import { nieuweContext, stuurInlogInHetPortaal } from './werk-via-de-browser.ts';
 
@@ -505,5 +508,81 @@ export class GebruikHetPortaalViaDeBrowser extends GebruikHetPortaal {
       if (meldingUitLink(await link.getAttribute('href')) === melding) return true;
     }
     return false;
+  }
+
+  // Berichten en de kennisgeving (R-021, ADR-0031), op /berichten en /berichten/:id.
+
+  /**
+   * Opent de ontvangstbevestiging van de melding: per link "Ontvangstbevestiging van …" het bericht, tot de link "Bekijk
+   * uw melding" naar deze melding wijst. Het ID van het bericht staat in het adres van de pagina.
+   */
+  async openOntvangstbevestiging(melding: string): Promise<GeopendBericht> {
+    const pagina = await this.#inwonerPagina();
+    await pagina.goto(this.#url('/berichten'));
+    await pagina.getByRole('heading', { level: 1, name: 'Berichten van de gemeente' }).waitFor();
+    const links = pagina.getByRole('link', { name: /^Ontvangstbevestiging van / });
+    await links.first().or(pagina.getByText('Er zijn nog geen berichten.')).waitFor();
+    const adressen = await Promise.all((await links.all()).map((link) => link.getAttribute('href')));
+    for (const adres of adressen) {
+      if (!adres) continue;
+      await pagina.goto(this.#url(adres));
+      const link = pagina.getByRole('link', { name: 'Bekijk uw melding' });
+      await link.waitFor();
+      if (meldingUitLink(await link.getAttribute('href')) !== melding) continue;
+      const bericht = decodeURIComponent(/\/berichten\/([^/?#]+)/.exec(adres)?.[1] ?? '');
+      return {
+        bericht,
+        onderzoekUiterlijk: kalenderdatum(await waardeBij(pagina, 'Onderzoek uiterlijk klaar op').innerText()),
+        tekst: await pagina.getByRole('main').innerText(),
+      };
+    }
+    throw new Error(`Geen ontvangstbevestiging bij ${melding} in de berichten`);
+  }
+
+  async probeerBerichtTeOpenen(bericht: string): Promise<UitkomstInzien> {
+    const pagina = await this.#inwonerPagina();
+    await pagina.goto(this.#url(`/berichten/${encodeURIComponent(bericht)}`));
+    // Niet het eigen bericht: de API gaf 404 en het scherm zegt "Bericht niet gevonden". Een andere fout is geen weigering.
+    const geweigerd = pagina.getByRole('heading', { level: 1, name: 'Bericht niet gevonden' });
+    const fout = pagina.getByRole('alert').filter({ hasText: 'kon niet worden opgehaald' });
+    await pagina.getByRole('heading', { level: 1 }).or(fout).first().waitFor();
+    if (await geweigerd.isVisible()) return 'geweigerd';
+    if (await fout.first().isVisible()) throw new Error(`Het bericht: ${await fout.first().innerText()}`);
+    return 'getoond';
+  }
+
+  /** De kaart "E-mail als er een bericht klaarstaat": het adres, het vinkje en Opslaan. */
+  async #kennisgevingskaart() {
+    const pagina = await this.#inwonerPagina();
+    await pagina.goto(this.#url('/berichten'));
+    const kaart = pagina.getByRole('region', { name: 'E-mail als er een bericht klaarstaat' });
+    await kaart.getByRole('button', { name: 'Opslaan' }).waitFor();
+    return {
+      kaart,
+      adres: kaart.getByRole('textbox', { name: 'Uw e-mailadres' }),
+      vinkje: kaart.getByRole('checkbox', { name: 'Ik wil een e-mail als er een bericht klaarstaat' }),
+    };
+  }
+
+  async stelKennisgevingIn(keuze: KeuzeVoorDeKennisgeving): Promise<UitkomstKennisgeving> {
+    const { kaart, adres, vinkje } = await this.#kennisgevingskaart();
+    await adres.fill(keuze.opEigenAdres ? eigenAdres(this.#inwoner) : '');
+    await vinkje.setChecked(keuze.wilKennisgeving);
+    await kaart.getByRole('button', { name: 'Opslaan' }).click();
+    const opgeslagen = kaart.getByRole('status').filter({ hasText: 'Uw voorkeur is opgeslagen.' });
+    const geweigerd = kaart.getByText('Vul een geldig e-mailadres in, of vink de e-mail uit.');
+    const fout = kaart.getByRole('alert');
+    await opgeslagen.or(geweigerd).or(fout).first().waitFor();
+    if (await opgeslagen.isVisible()) return 'ingesteld';
+    if (await geweigerd.isVisible()) return 'geweigerd';
+    throw new Error(`De keuze voor de e-mail: ${await fout.first().innerText()}`);
+  }
+
+  async kennisgeving(): Promise<KeuzeVoorDeKennisgeving> {
+    const { adres, vinkje } = await this.#kennisgevingskaart();
+    return {
+      opEigenAdres: (await adres.inputValue()) === eigenAdres(this.#inwoner),
+      wilKennisgeving: await vinkje.isChecked(),
+    };
   }
 }

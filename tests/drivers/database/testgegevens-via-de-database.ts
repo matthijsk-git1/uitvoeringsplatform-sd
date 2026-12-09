@@ -13,6 +13,7 @@ import {
 import { gebruikerId, herstelRollen, voegRolToe } from '../api/aanmelden.ts';
 import { bsnVan, ONBEKEND_BSN } from '../bsn.ts';
 import {
+  eigenAdres,
   apiId,
   bekendeGebruikers,
   gebruikersnaam,
@@ -1417,6 +1418,102 @@ export class BeheerTestgegevensViaDeDatabase extends BeheerTestgegevens {
       .where('id', '>', merkteken)
       .orderBy('id')
       .execute();
+  }
+
+  // Berichten en de kennisgeving (R-021, ADR-0031): de audit en de mail in Mailpit, buiten de gebruiker om.
+
+  async hulpvraagBij(gemeente: string, melding: string): Promise<string | null> {
+    const rij = await database(gemeentecode(gemeente))
+      .selectFrom('melding')
+      .select('hulpvraag')
+      .where('id', '=', melding)
+      .executeTakeFirstOrThrow();
+    return rij.hulpvraag;
+  }
+
+  async ontvangstbevestigingBij(gemeente: string, melding: string): Promise<string> {
+    const rij = await database(gemeentecode(gemeente))
+      .selectFrom('bericht')
+      .select('id')
+      .where('melding', '=', melding)
+      .where('soort', '=', 'ontvangstbevestiging')
+      .executeTakeFirst();
+    if (!rij) throw new Error(`Geen ontvangstbevestiging bij ${melding} in ${gemeente}`);
+    return rij.id;
+  }
+
+  async kennisgeverOverHetBericht(
+    gemeente: string,
+    bericht: string,
+    wachtMs: number,
+  ): Promise<readonly { handeling: string; doel: string }[]> {
+    const tot = Date.now() + wachtMs;
+    for (;;) {
+      const rijen = await database(gemeentecode(gemeente))
+        .selectFrom('audit')
+        .select(['handeling', 'doel'])
+        .where('actortype', '=', 'systeem')
+        .where('object_id', '=', bericht)
+        .where('handeling', 'like', 'kennisgeving %')
+        .orderBy('id')
+        .execute();
+      if (rijen.length > 0 || Date.now() >= tot) return rijen;
+      await new Promise((klaar) => setTimeout(klaar, 250));
+    }
+  }
+
+  async auditOverDeKennisgevingSinds(
+    gemeente: string,
+    merkteken: string,
+    inwoner: string,
+  ): Promise<readonly { handeling: string; doel: string; tijdstip: Date }[]> {
+    const db = database(gemeentecode(gemeente));
+    const persoon = await db.selectFrom('persoon').select('id').where('bsn', '=', bsnVan(inwoner)).executeTakeFirst();
+    if (!persoon) return [];
+    return db
+      .selectFrom('audit')
+      .select(['handeling', 'doel', 'tijdstip'])
+      .where('objecttype', '=', 'kennisgeving')
+      .where('object_id', '=', persoon.id)
+      .where('id', '>', merkteken)
+      .orderBy('id')
+      .execute();
+  }
+
+  async auditNoemtHetAdresSinds(gemeente: string, merkteken: string, inwoner: string): Promise<boolean> {
+    const adres = `%${eigenAdres(inwoner)}%`;
+    const rij = await database(gemeentecode(gemeente))
+      .selectFrom('audit')
+      .select('id')
+      .where('id', '>', merkteken)
+      .where((eb) =>
+        eb.or([
+          eb('actor', 'ilike', adres),
+          eb('handeling', 'ilike', adres),
+          eb('object_id', 'ilike', adres),
+          eb('doel', 'ilike', adres),
+        ]),
+      )
+      .executeTakeFirst();
+    return rij !== undefined;
+  }
+
+  async mailsAanHetEigenAdres(inwoner: string): Promise<readonly { onderwerp: string; tekst: string }[]> {
+    // De HTTP-API van Mailpit (ADR-0031): zoeken op de ontvanger, dan per bericht het onderwerp en de tekst.
+    const basis = omgeving('MAILPIT_URL');
+    const zoek = await fetch(
+      new URL(`/api/v1/search?query=${encodeURIComponent(`to:"${eigenAdres(inwoner)}"`)}`, basis),
+    );
+    if (!zoek.ok) throw new Error(`Mailpit zoeken: ${zoek.status}`);
+    const { messages } = (await zoek.json()) as { messages: { ID: string }[] };
+    return Promise.all(
+      messages.map(async ({ ID }) => {
+        const antwoord = await fetch(new URL(`/api/v1/message/${encodeURIComponent(ID)}`, basis));
+        if (!antwoord.ok) throw new Error(`Mailpit bericht: ${antwoord.status}`);
+        const { Subject, Text } = (await antwoord.json()) as { Subject: string; Text: string };
+        return { onderwerp: Subject, tekst: Text };
+      }),
+    );
   }
 
   auditOverContactmoment(gemeente: string, contactmoment: string): Promise<readonly AuditregelOverMelding[]> {

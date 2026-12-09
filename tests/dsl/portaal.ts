@@ -42,6 +42,9 @@ export const meldingVan = (inwoner: string): string => laatsteMeldingVan(inwoner
 
 /** De meldingsdatum (JJJJ-MM-DD) van de melding die de inwoner in dit scenario deed, zoals de bevestiging die noemde. */
 export const meldingsdatumVan = (inwoner: string): string => laatsteMeldingVan(inwoner).bevestiging.meldingsdatum;
+/** De uiterste datum van het onderzoek uit de ontvangstbevestiging na het melden (R-008). */
+export const onderzoekUiterlijkVan = (inwoner: string): string =>
+  laatsteMeldingVan(inwoner).bevestiging.onderzoekUiterlijk;
 
 /**
  * De dag in Nederland (R-001, B4). Alleen als grens rond het melden: de API kiest de meldingsdatum zelf, en die moet

@@ -816,7 +816,9 @@ zaak volgen`). Wie nog geen persoon is, krijgt een lege lijst zonder auditregel.
   - [Q] Na een herstel niet mailen tot de inwoner kiest: past dat bij art. 2:10 lid 1? Juridisch niet getoetst.
 - Golden cases: GC-051; concepten V-KG1 (een kennisgeving in 2027), V-KG2 (een bericht van 31 december, de
   kennisgeving op 1 januari), V-KG3 en V-KG4 (het bericht na registreren als melding), V-KG5 tot en met V-KG7 (het
-  bericht bij het verslag) in `wacht-op-plan/`
+  bericht bij het verslag) in `wacht-op-plan/`. De specificatie: `tests/specificaties/berichten-en-kennisgeving.feature`,
+  goedgekeurd door Matthijs op 2026-12-08, uitgevoerd sinds 2026-12-09: alle zes via de API, met de kennisgever naast
+  de API-run van de omgevingstest en de mail in Mailpit; vier ook via het portaal (besluit van Matthijs, 2026-12-09)
 - Code: `apps/api/src/wmo-melding/domain/bericht.ts` en `kennisgeving.ts` (`linkNaarBericht`, `KENNISGEVINGSTEKST`, `kennisgevingsmail`); de use cases `berichten.ts` en
   `kennisgever.ts`; het bericht ontstaat in `melding-indienen.ts`, `contactmoment.ts`, `verslag-verstrekken.ts` en
   `correctie-afhandelen.ts`; de routes in `portaal.controller.ts`; de

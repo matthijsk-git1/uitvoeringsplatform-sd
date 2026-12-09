@@ -304,6 +304,21 @@ export interface Raadplegingen {
   readonly tekst: string;
 }
 
+/** Een geopend bericht zoals de inwoner het leest (R-021): de uiterste datum uit de bevestiging, en alle tekst. */
+export interface GeopendBericht {
+  readonly bericht: string;
+  readonly onderzoekUiterlijk: string;
+  readonly tekst: string;
+}
+
+/** De keuze voor de kennisgeving per e-mail (R-021), met het eigen adres van de inwoner in dit scenario of geen adres. */
+export interface KeuzeVoorDeKennisgeving {
+  readonly opEigenAdres: boolean;
+  readonly wilKennisgeving: boolean;
+}
+
+export type UitkomstKennisgeving = 'ingesteld' | 'geweigerd';
+
 /** Wat een inwoner in het portaal doet (ADR-0026), via de API of via het portaal in de browser. */
 export abstract class GebruikHetPortaal extends Ability {
   /** Melden voor zichzelf, met of zonder instemming met berichten via het portaal (Awb art. 2:8). */
@@ -325,6 +340,14 @@ export abstract class GebruikHetPortaal extends Ability {
   abstract reageer(melding: string, antwoorden: Reactieantwoorden): Promise<UitkomstReageren>;
   /** De eigen zaak: verwijst ze naar het verslag, en kan de inwoner een aanvraag doen (R-014, R-016)? */
   abstract eigenZaak(melding: string): Promise<ZaakVoorDeInwoner>;
+  /** Opent de ontvangstbevestiging van de eigen melding bij de berichten (R-021). */
+  abstract openOntvangstbevestiging(melding: string): Promise<GeopendBericht>;
+  /** Een bericht openen bij zijn ID; geweigerd als het niet van de inwoner is (R-021). */
+  abstract probeerBerichtTeOpenen(bericht: string): Promise<UitkomstInzien>;
+  /** De keuze voor de e-mail opslaan (R-021, Awb 2:10 lid 1); geweigerd: een e-mail willen zonder adres. */
+  abstract stelKennisgevingIn(keuze: KeuzeVoorDeKennisgeving): Promise<UitkomstKennisgeving>;
+  /** De keuze zoals het portaal hem laat zien. */
+  abstract kennisgeving(): Promise<KeuzeVoorDeKennisgeving>;
   /** De ID's van de documenten die met de inwoner zijn gedeeld, bij de eigen melding (R-018). */
   abstract gedeeldeDocumenten(melding: string): Promise<readonly string[]>;
   /** De inhoud van een document, of geweigerd: niet gedeeld, of niet de cliënt (R-018). */
@@ -413,6 +436,32 @@ export abstract class BeheerTestgegevens extends Ability {
   abstract kenmerkenVan(melding: string): Promise<readonly string[]>;
   /** De status zoals die in de database van de gemeente staat, buiten de gebruiker om. */
   abstract statusVan(gemeente: string, melding: string): Promise<string>;
+  // Berichten en de kennisgeving (R-021, ADR-0031; berichten-en-kennisgeving.feature).
+  /** De hulpvraag van een melding zoals de gemeente hem kent, of null. */
+  abstract hulpvraagBij(gemeente: string, melding: string): Promise<string | null>;
+  /** Het ID van de ontvangstbevestiging bij een melding, in de database van de gemeente. */
+  abstract ontvangstbevestigingBij(gemeente: string, melding: string): Promise<string>;
+  /**
+   * Wat de kennisgever op het bericht schreef (`kennisgeving sturen` of `kennisgeving niet sturen`, doel), zodra er iets
+   * staat; wacht daar hoogstens `wachtMs` op (LES-0016).
+   */
+  abstract kennisgeverOverHetBericht(
+    gemeente: string,
+    bericht: string,
+    wachtMs: number,
+  ): Promise<readonly { readonly handeling: string; readonly doel: string }[]>;
+  /** De auditregels over de keuze van de inwoner voor de kennisgeving, na het merkteken. */
+  abstract auditOverDeKennisgevingSinds(
+    gemeente: string,
+    merkteken: string,
+    inwoner: string,
+  ): Promise<readonly { readonly handeling: string; readonly doel: string; readonly tijdstip: Date }[]>;
+  /** Of een auditregel na het merkteken het eigen adres van de inwoner noemt; dat hoort nooit (R-021). */
+  abstract auditNoemtHetAdresSinds(gemeente: string, merkteken: string, inwoner: string): Promise<boolean>;
+  /** De mails in Mailpit aan het eigen adres van de inwoner in dit scenario: onderwerp en tekst (ADR-0031). */
+  abstract mailsAanHetEigenAdres(
+    inwoner: string,
+  ): Promise<readonly { readonly onderwerp: string; readonly tekst: string }[]>;
   /** Elke auditregel over een melding in de audittrail van een gemeente, ongeacht wie hem schreef. */
   abstract auditOverMelding(gemeente: string, melding: string): Promise<readonly AuditregelOverMelding[]>;
   /** Elke auditregel over een document bij een melding; wie, gezien vanuit die melding (R-018). */

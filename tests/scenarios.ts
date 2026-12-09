@@ -131,6 +131,13 @@ export const UITGEVOERD: readonly string[] = [
   'Herverdelen naar de consulent die de melding al heeft, kan niet',
   'Na herverdelen kan de vorige consulent de melding niet meer inzien',
   'Na herverdelen staat de melding niet meer in de werkvoorraad van de vorige consulent',
+  // berichten-en-kennisgeving.feature (R-008, R-021; ADR-0031; goedgekeurd door Matthijs op 2026-12-08)
+  'De inwoner opent de ontvangstbevestiging bij de berichten',
+  'Een inwoner kan het bericht van een ander niet openen',
+  'De inwoner geeft een e-mailadres op voor de kennisgeving',
+  'Een e-mail willen zonder adres kan niet',
+  'Staat er een nieuw bericht klaar, dan krijgt de inwoner een e-mail op het opgegeven adres',
+  'Wie zich afmeldt voor de kennisgeving, krijgt geen e-mail',
   // melden-namens-een-ander.feature (R-007, R-014; goedgekeurd door Matthijs op 2026-12-08)
   'Een inwoner meldt namens een ander; de melding staat bij de zaken van de cliënt',
   'Wie namens een ander meldde, ziet de inhoud van de melding niet',
@@ -138,20 +145,7 @@ export const UITGEVOERD: readonly string[] = [
   'Instemmen bij een melding namens een ander geldt niet voor de cliënt',
 ];
 
-// berichten-en-kennisgeving.feature: goedgekeurd door Matthijs op 2026-12-08 en door hem verplaatst. Uitgesteld tot de DSL,
-// de drivers en de stappen er zijn (spoor 5, stap 4).
-const BERICHTEN_EN_KENNISGEVING_NOG_NIET_GEBOUWD =
-  'de stappen voor berichten-en-kennisgeving zijn nog niet gebouwd: DSL, drivers en stappen (spoor 5)';
-
-export const UITGESTELD: Readonly<Record<string, string>> = {
-  'De inwoner opent de ontvangstbevestiging bij de berichten': BERICHTEN_EN_KENNISGEVING_NOG_NIET_GEBOUWD,
-  'Een inwoner kan het bericht van een ander niet openen': BERICHTEN_EN_KENNISGEVING_NOG_NIET_GEBOUWD,
-  'De inwoner geeft een e-mailadres op voor de kennisgeving': BERICHTEN_EN_KENNISGEVING_NOG_NIET_GEBOUWD,
-  'Een e-mail willen zonder adres kan niet': BERICHTEN_EN_KENNISGEVING_NOG_NIET_GEBOUWD,
-  'Staat er een nieuw bericht klaar, dan krijgt de inwoner een e-mail op het opgegeven adres':
-    BERICHTEN_EN_KENNISGEVING_NOG_NIET_GEBOUWD,
-  'Wie zich afmeldt voor de kennisgeving, krijgt geen e-mail': BERICHTEN_EN_KENNISGEVING_NOG_NIET_GEBOUWD,
-};
+export const UITGESTELD: Readonly<Record<string, string>> = {};
 
 /**
  * Uitgevoerde scenario's die de browserrun (DRIVER=browser) overslaat, elk met een reden. Ze
@@ -214,6 +208,10 @@ const VERSCHILLEN_VAN_EEN_COLLEGA =
   'een andere consulent krijgt het verslagscherm niet te zien; alleen de API-run (R-017, ADR-0020)';
 const CONCEPT_ELDERS_OPGESLAGEN =
   'het concept elders opgeslagen vraagt een tweede scherm naast het eerste, dat de browserdriver niet heeft (B5)';
+// berichten-en-kennisgeving.feature: de kennisgever draait alleen naast de API-run van de omgevingstest
+// (scripts/ci/test-omgeving.sh), en alleen die leest Mailpit. Besluit van Matthijs, 2026-12-09.
+const KENNISGEVER_ALLEEN_NAAST_DE_API_RUN =
+  'de kennisgever draait en de driver leest Mailpit alleen in de API-run van de omgevingstest (R-021, ADR-0031)';
 // mijn-teams.feature: zonder de rol teamleider staat Werk overdragen niet in de kop (de kop van mijn-teams.feature).
 const TEAMS_NIET_AANGEBODEN_AAN_DE_CONSULENT =
   'zonder de rol teamleider biedt de werkplek Werk overdragen niet aan; de weigering van de API toetst alleen de API-run (T6)';
@@ -268,6 +266,11 @@ export const ALLEEN_VIA_DE_API: Readonly<Record<string, string>> = {
   'Verstrekken wat intussen elders is opgeslagen, kan niet': CONCEPT_ELDERS_OPGESLAGEN,
   'Na opnieuw openen verstrekt de consulent het verslag zoals het nu is': CONCEPT_ELDERS_OPGESLAGEN,
   'Een correctie verwerken terwijl het concept intussen elders is opgeslagen, kan niet': CONCEPT_ELDERS_OPGESLAGEN,
+  // berichten-en-kennisgeving.feature. De andere vier lopen ook via de browser: de berichten en de keuze voor de e-mail
+  // op /berichten in het portaal.
+  'Staat er een nieuw bericht klaar, dan krijgt de inwoner een e-mail op het opgegeven adres':
+    KENNISGEVER_ALLEEN_NAAST_DE_API_RUN,
+  'Wie zich afmeldt voor de kennisgeving, krijgt geen e-mail': KENNISGEVER_ALLEEN_NAAST_DE_API_RUN,
   // melden-namens-een-ander.feature: alle vier, met de reden uit de kop van het bestand. Elk scenario begint met een
   // melding namens een ander, en die biedt het portaal niet aan (ADR-0026).
   'Een inwoner meldt namens een ander; de melding staat bij de zaken van de cliënt': MELDEN_NAMENS_NIET_AANGEBODEN,

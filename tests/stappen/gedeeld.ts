@@ -8,7 +8,7 @@ export const laatste: {
   /**
    * Inzien, oppakken, een correctie verwerken, herverdelen, een document toevoegen of vrijgeven of een contactmoment als
    * melding registreren in de werkplek, of in het portaal een melding van een inwoner bekijken, een document ophalen of op
-   * het verslag reageren. `verschillen`, `verstrekken` en `corrigeren op het verslag` staan in de audit op het
+   * het verslag reageren, of werk overdragen. `verschillen`, `verstrekken` en `corrigeren op het verslag` staan in de audit op het
    * verslag, niet op de melding (verslag-versies.feature).
    * Bij een document is `melding` het document, bij een bericht het bericht, bij registreren het contactmoment.
    */
@@ -28,7 +28,10 @@ export const laatste: {
     | 'verstrekken'
     | 'corrigeren op het verslag'
     | 'bericht'
-    | 'kennisgeving';
+    | 'kennisgeving'
+    | 'overdragen';
+  /** Het team bij werk overdragen: een weigering staat op het team (R-010; ADR-0027). */
+  team?: string;
   /** Bij een poging `beheer`: de handeling zoals de audit haar noemt, zonder `geweigerd` (R-023). */
   beheerhandeling?: string;
   /** Bij een poging `beheer`: over wie of welk team de weigering gaat. */
@@ -57,6 +60,7 @@ export function nieuwScenario(): void {
   delete laatste.consulent;
   delete laatste.melding;
   delete laatste.poging;
+  delete laatste.team;
   delete laatste.inwoner;
   delete laatste.toegewezenAan;
   delete laatste.kijker;

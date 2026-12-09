@@ -99,9 +99,16 @@ export const LegMeldingBijTeam = (
   team: string,
   consulent: string | null,
   meldingsdatum?: string | null,
+  afgerond = false,
 ) =>
-  Interaction.where(`#actor legt ${melding} bij ${team}`, (actor) =>
-    BeheerTestgegevens.as(actor).legMeldingBijTeam(melding, meldingsdatum ?? STANDAARD_MELDINGSDATUM, team, consulent),
+  Interaction.where(`#actor legt ${melding} bij ${team}${afgerond ? ', afgerond' : ''}`, (actor) =>
+    BeheerTestgegevens.as(actor).legMeldingBijTeam(
+      melding,
+      meldingsdatum ?? STANDAARD_MELDINGSDATUM,
+      team,
+      consulent,
+      afgerond,
+    ),
   );
 
 export const BekijkDeTeamwerkvoorraad = () =>

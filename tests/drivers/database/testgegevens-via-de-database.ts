@@ -997,6 +997,7 @@ export class BeheerTestgegevensViaDeDatabase extends BeheerTestgegevens {
     meldingsdatum: string,
     team: string,
     consulent: string | null,
+    afgerond = false,
   ): Promise<void> {
     await database(gemeenteVanTeam(team))
       .insertInto('melding')
@@ -1005,6 +1006,8 @@ export class BeheerTestgegevensViaDeDatabase extends BeheerTestgegevens {
         meldingsdatum,
         toegewezen_aan: consulent === null ? null : await medewerkerId(consulent),
         team: idVanTeam(team),
+        // Een afgeronde melding gaat bij overdragen niet over (C-R06, GC-047).
+        ...(afgerond ? { status: 'afgerond' as const } : {}),
       })
       .execute();
   }
@@ -1150,6 +1153,10 @@ export class BeheerTestgegevensViaDeDatabase extends BeheerTestgegevens {
 
   auditOverMelding(gemeente: string, melding: string): Promise<readonly AuditregelOverMelding[]> {
     return auditOver(gemeente, melding, melding);
+  }
+
+  auditOverDeMelding(gemeente: string, melding: string): Promise<readonly AuditregelOverMelding[]> {
+    return auditOver(gemeente, apiId(melding), apiId(melding));
   }
 
   auditOverDocument(gemeente: string, melding: string, document: string): Promise<readonly AuditregelOverMelding[]> {

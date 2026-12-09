@@ -142,25 +142,19 @@ export const UITGEVOERD: readonly string[] = [
   'Een inwoner meldt namens een ander; de melding staat bij de zaken van de cliënt',
   'Wie namens een ander meldde, ziet de inhoud van de melding niet',
   'Wie namens een ander meldde, leest het verslag niet; de cliënt wel',
-  'Instemmen bij een melding namens een ander geldt niet voor de cliënt',
+  'Instemmen bij een melding namens een ander geldt niet voor de cliënt', // overdragen.feature (R-010, R-022, C-R06; goedgekeurd door Matthijs op 2026-12-08)
+  'Een teamleider draagt het werk van een consulent over aan een collega in het team',
+  'Een teamleider die ook consulent is in het team, draagt het werk aan zichzelf over',
+  'Zonder werk dat niet is afgerond, gaat er niets over',
+  'Overdragen zonder reden kan niet',
+  'Met de reden "anders" is bij overdragen een toelichting nodig',
+  'Overdragen aan dezelfde consulent kan niet',
+  'Overdragen aan een consulent buiten het team kan niet',
+  'Een teamleider kan het werk in een ander team niet overdragen',
+  'Een consulent kan geen werk overdragen',
 ];
 
-// overdragen.feature: goedgekeurd door Matthijs op 2026-12-08 en door hem verplaatst. Uitgesteld tot de DSL,
-// de drivers en de stappen er zijn (spoor 5).
-const OVERDRAGEN_NOG_NIET_GEBOUWD =
-  'de stappen voor overdragen zijn nog niet gebouwd: DSL, drivers en stappen (spoor 5)';
-
-export const UITGESTELD: Readonly<Record<string, string>> = {
-  'Een teamleider draagt het werk van een consulent over aan een collega in het team': OVERDRAGEN_NOG_NIET_GEBOUWD,
-  'Een teamleider die ook consulent is in het team, draagt het werk aan zichzelf over': OVERDRAGEN_NOG_NIET_GEBOUWD,
-  'Zonder werk dat niet is afgerond, gaat er niets over': OVERDRAGEN_NOG_NIET_GEBOUWD,
-  'Overdragen zonder reden kan niet': OVERDRAGEN_NOG_NIET_GEBOUWD,
-  'Met de reden "anders" is bij overdragen een toelichting nodig': OVERDRAGEN_NOG_NIET_GEBOUWD,
-  'Overdragen aan dezelfde consulent kan niet': OVERDRAGEN_NOG_NIET_GEBOUWD,
-  'Overdragen aan een consulent buiten het team kan niet': OVERDRAGEN_NOG_NIET_GEBOUWD,
-  'Een teamleider kan het werk in een ander team niet overdragen': OVERDRAGEN_NOG_NIET_GEBOUWD,
-  'Een consulent kan geen werk overdragen': OVERDRAGEN_NOG_NIET_GEBOUWD,
-};
+export const UITGESTELD: Readonly<Record<string, string>> = {};
 
 /**
  * Uitgevoerde scenario's die de browserrun (DRIVER=browser) overslaat, elk met een reden. Ze
@@ -171,6 +165,8 @@ export const UITGESTELD: Readonly<Record<string, string>> = {
 // (plan-werkplek-herverdelen-en-overdragen.md, "De scenario's naar de browser"); die reden keurt Matthijs goed.
 const HERVERDELEN_NIET_AANGEBODEN =
   'het scherm biedt deze poging niet aan; de weigering van de API toetst alleen de API-run (T2)';
+const OVERDRAGEN_NIET_AANGEBODEN =
+  'Werk overdragen biedt deze poging niet aan; de weigering van de API toetst alleen de API-run (T3, T6)';
 const TEAMLEIDER_ZONDER_OPPAKKEN =
   'de teamwerkvoorraad biedt de teamleider geen oppakken; de weigering van de API toetst alleen de API-run (T1)';
 // Daan komt in de werkplek niet bij een knop om af te handelen: het verslagscherm geeft hem "niet gevonden", en dat
@@ -292,4 +288,9 @@ export const ALLEEN_VIA_DE_API: Readonly<Record<string, string>> = {
   'Wie namens een ander meldde, ziet de inhoud van de melding niet': MELDEN_NAMENS_NIET_AANGEBODEN,
   'Wie namens een ander meldde, leest het verslag niet; de cliënt wel': MELDEN_NAMENS_NIET_AANGEBODEN,
   'Instemmen bij een melding namens een ander geldt niet voor de cliënt': MELDEN_NAMENS_NIET_AANGEBODEN,
+  // overdragen.feature: de drie uit de kop van het bestand. Naar consulent biedt alleen de consulenten van het gekozen
+  // team, de keuze van het team alleen de eigen teams, en zonder de rol teamleider staat Werk overdragen niet in de kop.
+  'Overdragen aan een consulent buiten het team kan niet': OVERDRAGEN_NIET_AANGEBODEN,
+  'Een teamleider kan het werk in een ander team niet overdragen': OVERDRAGEN_NIET_AANGEBODEN,
+  'Een consulent kan geen werk overdragen': OVERDRAGEN_NIET_AANGEBODEN,
 };

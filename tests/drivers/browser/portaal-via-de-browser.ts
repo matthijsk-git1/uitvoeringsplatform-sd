@@ -6,10 +6,14 @@ import {
   type EigenZaak,
   GebruikHetPortaal,
   type Raadplegingen,
+  type Reactieantwoorden,
+  type ReactieOpHetVerslag,
   type RaadplegingVoorDeInwoner,
   type UitkomstInzien,
   type UitkomstMelden,
+  type UitkomstReageren,
   type VerslagVoorDeInwoner,
+  type ZaakVoorDeInwoner,
 } from '../../dsl/poorten.ts';
 import { legIdVast, omgeving } from '../context.ts';
 import { kalenderdatum } from './datum.ts';
@@ -42,6 +46,44 @@ const STATUSSEN: readonly Correctie['status'][] = ['niet overgenomen', 'verwerkt
 
 /** De letters van de zeven onderwerpen (R-012), in de volgorde van de wet. */
 const LETTERS = ['a', 'b', 'c', 'd', 'e', 'f', 'g'] as const;
+
+/** De antwoorden zoals het portaal ze bij de keuzes toont (VerslagScherm.tsx, R-015). */
+const REACTIETEKST: Readonly<Record<string, string>> = {
+  klopt: 'Ja, het verslag klopt',
+  'klopt niet': 'Nee, het verslag klopt niet',
+  eens: 'Ja, ik ben het eens',
+  'niet eens': 'Nee, ik ben het niet eens',
+  'wil aanvragen': 'Ja, ik wil een aanvraag doen',
+  'ziet af': 'Nee, ik doe geen aanvraag',
+  'niet opgegeven': 'Niet opgegeven',
+};
+const antwoordBij = <A extends string>(mogelijk: readonly A[], tekst: string | undefined): A => {
+  const antwoord = mogelijk.find((a) => REACTIETEKST[a]?.toLowerCase() === tekst?.trim().toLowerCase());
+  if (antwoord === undefined) throw new Error(`Een onbekend antwoord in de reactie: ${tekst}`);
+  return antwoord;
+};
+
+/**
+ * De laatste reactie op deze versie, uit "Uw laatste reactie: …; …; …." in het blok "Uw reactie"; null als die zin er
+ * niet staat (nog geen reactie op deze versie).
+ */
+async function laatsteReactie(pagina: Page): Promise<ReactieOpHetVerslag | null> {
+  const zin = pagina
+    .getByRole('region', { name: 'Uw reactie' })
+    .getByRole('paragraph')
+    .filter({ hasText: /^Uw laatste reactie: / });
+  if ((await zin.count()) === 0) return null;
+  const delen = (await zin.innerText())
+    .trim()
+    .replace(/^Uw laatste reactie: /, '')
+    .replace(/\.$/, '')
+    .split('; ');
+  return {
+    verslag: antwoordBij(['klopt', 'klopt niet'], delen[0]),
+    oplossing: antwoordBij(['eens', 'niet eens', 'niet opgegeven'], delen[1]),
+    aanvraag: antwoordBij(['wil aanvragen', 'ziet af', 'niet opgegeven'], delen[2]),
+  };
+}
 
 /** Het laatste deel van een link naar /meldingen/:id. */
 const meldingUitLink = (href: string | null): string => {
@@ -243,6 +285,59 @@ export class GebruikHetPortaalViaDeBrowser extends GebruikHetPortaal {
       versie: Number.parseInt((await waardeBij(pagina, 'Versie').innerText()).trim(), 10),
       verstrektOp: kalenderdatum(await waardeBij(pagina, 'Met u gedeeld op').innerText()),
       ingevuld,
+      reactie: await laatsteReactie(pagina),
+    };
+  }
+
+  /**
+   * Reageert in het blok "Uw reactie" (R-015): per vraag het gekozen antwoord, een open vraag blijft leeg. Niet de
+   * cliënt of nog niets verstrekt: het portaal toont geen verslag en dus geen formulier, en dat is een weigering. Zonder
+   * antwoord over het verslag stuurt het formulier niets en zegt het "Geef aan of het verslag klopt.".
+   */
+  async reageer(melding: string, antwoorden: Reactieantwoorden): Promise<UitkomstReageren> {
+    const pagina = await this.#inwonerPagina();
+    await pagina.goto(this.#url(`/meldingen/${encodeURIComponent(melding)}/verslag`));
+    const getoond = pagina.getByRole('heading', { level: 1, name: 'Verslag van het onderzoek' });
+    const geweigerd = pagina.getByRole('heading', { level: 1, name: 'Verslag niet gevonden' });
+    await getoond.or(geweigerd).first().waitFor();
+    if (await geweigerd.isVisible()) return 'geweigerd';
+
+    const blok = pagina.getByRole('region', { name: 'Uw reactie' });
+    for (const [vraag, antwoord] of [
+      ['Klopt het verslag?', antwoorden.verslag],
+      ['Bent u het eens met de oplossing?', antwoorden.oplossing],
+      ['Wilt u een aanvraag doen?', antwoorden.aanvraag],
+    ] as const) {
+      if (antwoord === null) continue;
+      await blok
+        .getByRole('group', { name: vraag })
+        .getByRole('radio', { name: REACTIETEKST[antwoord] ?? antwoord, exact: true })
+        .check();
+    }
+    await blok.getByRole('button', { name: 'Reactie versturen' }).click();
+    const opgeslagen = blok.getByRole('status').filter({ hasText: 'Uw reactie is opgeslagen.' });
+    const fout = blok.getByRole('alert');
+    await opgeslagen.or(fout).first().waitFor();
+    if (await opgeslagen.isVisible()) return 'gereageerd';
+    const tekst = (await fout.first().innerText()).trim();
+    if (tekst === 'Geef aan of het verslag klopt.') return 'geweigerd';
+    throw new Error(`Reageren lukte niet: ${tekst}`);
+  }
+
+  /** Mijn zaak (R-014, R-016): de blokken "Verslag" en "Aanvraag" op de eigen melding. */
+  async eigenZaak(melding: string): Promise<ZaakVoorDeInwoner> {
+    const pagina = await this.#openZaak(melding);
+    if (!pagina) throw new Error(`${this.#inwoner} kan de eigen melding niet openen`);
+    const verslag = pagina.getByRole('region', { name: 'Verslag', exact: true });
+    const naarHetVerslag = verslag.getByRole('link', { name: 'Bekijk het verslag van het onderzoek' });
+    const geenVerslag = verslag.getByText('Er is nog geen verslag.', { exact: true });
+    await naarHetVerslag.or(geenVerslag).first().waitFor();
+    const aanvraag = (await pagina.getByRole('region', { name: 'Aanvraag', exact: true }).innerText()).trim();
+    if (!aanvraag.includes('U kunt nu een aanvraag doen') && !aanvraag.includes('zodra het onderzoek klaar is'))
+      throw new Error(`Het blok Aanvraag zegt iets onbekends: ${aanvraag}`);
+    return {
+      verwijstNaarHetVerslag: await naarHetVerslag.isVisible(),
+      aanvragenMogelijk: aanvraag.includes('U kunt nu een aanvraag doen'),
     };
   }
 

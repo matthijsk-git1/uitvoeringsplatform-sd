@@ -103,6 +103,20 @@ overdragen). Drie alleen via de API, met de reden uit de kop van het bestand: ee
 teamleider die een lid toevoegt, en een beheerder die een melding probeert in te zien (`ALLEEN_VIA_DE_API` in
 `tests/scenarios.ts`).
 
+**Stand 2026-12-09:** `reageren-op-het-verslag.feature` wordt uitgevoerd (spoor 5, stap 4): alle negen scenario's via
+de API, en zes ook in de browser (het blok "Uw reactie" en mijn zaak in het portaal, de reactie bij de versie in de
+werkplek). Drie weigeringen alleen via de API, met de reden uit de kop van het bestand: een andere inwoner, geen
+verstrekt verslag, en geen antwoord over het verslag.
+
+**Stand 2026-12-09:** `verslag-versies.feature` wordt uitgevoerd (spoor 5, stap 4): alle zes scenario's via de API, en
+"De consulent ziet wat er veranderde in de nieuwe versie" ook via de werkplek in de browser (het uitklapblok bij versie
+2). De andere vijf alleen via de API, met de redenen uit de kop van het bestand: geen uitklapblok bij versie 1, een
+andere consulent krijgt het verslagscherm niet te zien, en "het concept elders opgeslagen" vraagt een tweede scherm.
+
+**Stand 2026-12-09:** `zaak-voorbereiden.feature` wordt uitgevoerd (spoor 5, stap 4): alle zes scenario's via de API en
+via de werkplek in de browser (de zaak). De meldingen van Kees, een afgeronde melding en een verstrekking op een vaste
+dag zijn testgegevens via de database-driver, zoals besloten bij het goedkeuren.
+
 ## Overnemen
 
 1. Matthijs leest elk scenario na: klopt het gedrag, ontbreekt er iets, staat er iets dat niet hoort?

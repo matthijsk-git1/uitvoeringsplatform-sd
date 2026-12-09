@@ -830,6 +830,132 @@ export class BeheerTestgegevensViaDeDatabase extends BeheerTestgegevens {
       .execute();
   }
 
+  // Het voorbereiden van een zaak (R-011, R-013; zaak-voorbereiden.feature), als testgegevens: de API kent geen
+  // afgeronde melding en zet het tijdstip van verstrekken met de echte klok (ADR-0015). Als beheerrol, zonder
+  // auditregel, net als de andere testgegevens. Een besluit van Matthijs (2026-12-08): testgegevens via de database waar
+  // de API dat niet kan.
+
+  async meldingVanInwoner(
+    melding: string,
+    inwoner: string,
+    consulent: string,
+    opties: { readonly hulpvraag: boolean; readonly afgerond: boolean },
+  ): Promise<void> {
+    const gemeente = gemeenteVan(consulent);
+    if (gemeenteVan(inwoner) !== gemeente) throw new Error(`${inwoner} woont niet in de gemeente van ${consulent}`);
+    const consulentId = await gebruikerId(gemeente, gebruikersnaam(consulent));
+    const bsn = bsnVan(inwoner);
+    await alsBeheerder(gemeente)
+      .transaction()
+      .execute(async (trx) => {
+        // De inwoner zoals de gemeente hem kent, bij zijn BSN; kent ze hem nog niet, dan zoals na een melding (R-006).
+        let persoon = (await trx.selectFrom('persoon').select('id').where('bsn', '=', bsn).executeTakeFirst())?.id;
+        const herkomst = randomUUID();
+        await trx.insertInto('herkomst').values({ id: herkomst, soort: 'brp' }).execute();
+        if (persoon === undefined) {
+          persoon = randomUUID();
+          await trx
+            .insertInto('persoon')
+            .values({ id: persoon, bsn, bsn_herkomst: herkomst, gegevens_herkomst: herkomst })
+            .execute();
+        }
+        await trx
+          .insertInto('melding')
+          .values({
+            id: uniekId(melding),
+            meldingsdatum: STANDAARD_MELDINGSDATUM_VOOR_EEN_ZAAK,
+            toegewezen_aan: consulentId,
+            team: STANDAARDTEAM,
+            status: opties.afgerond ? 'afgerond' : 'nieuw',
+            hulpvraag: opties.hulpvraag ? hulpvraagBij(melding) : null,
+          })
+          .execute();
+        await trx
+          .insertInto('betrokkenheid')
+          .values({
+            melding: uniekId(melding),
+            persoon,
+            rol: 'cliënt',
+            koppelgrond: 'gelijk BSN',
+            koppelherkomst: herkomst,
+          })
+          .execute();
+      });
+  }
+
+  async verslagVerstrektOp(melding: string, dag: string): Promise<void> {
+    const id = uniekId(melding);
+    const gemeente = await gemeenteVanMelding(id);
+    const verslag = `V-${id}`;
+    await alsBeheerder(gemeente)
+      .transaction()
+      .execute(async (trx) => {
+        let cliënt = (
+          await trx
+            .selectFrom('betrokkenheid')
+            .select('persoon')
+            .where('melding', '=', id)
+            .where('rol', '=', 'cliënt')
+            .executeTakeFirst()
+        )?.persoon;
+        if (cliënt === undefined) {
+          // Een melding uit de specificatie heeft nog geen cliënt: een persoon zonder BSN, zoals de andere testgegevens.
+          const herkomst = randomUUID();
+          cliënt = randomUUID();
+          await trx.insertInto('herkomst').values({ id: herkomst, soort: 'invoer' }).execute();
+          await trx
+            .insertInto('persoon')
+            .values({ id: cliënt, bsn: null, bsn_herkomst: null, gegevens_herkomst: herkomst })
+            .execute();
+          await trx
+            .insertInto('betrokkenheid')
+            .values({
+              melding: id,
+              persoon: cliënt,
+              rol: 'cliënt',
+              koppelgrond: 'zonder BSN',
+              koppelherkomst: herkomst,
+            })
+            .execute();
+        }
+        await trx.insertInto('verslag').values({ id: verslag, melding: id }).execute();
+        await trx
+          .insertInto('verslagversie')
+          .values({
+            verslag,
+            versie: 1,
+            // 10:00 Nederlandse tijd (in november UTC+1): de dag in Nederland is de dag uit de specificatie (R-013).
+            verstrekt_op: `${dag}T09:00:00.000Z`,
+            verstrekt_aan: cliënt,
+            verstrekt_door: 'testgegevens',
+          })
+          .execute();
+        await trx
+          .insertInto('versieonderwerp')
+          .values(
+            ['a', 'b', 'c', 'd', 'e', 'f', 'g'].map((letter) => ({
+              verslag,
+              versie: 1,
+              letter,
+              inhoud: `Synthetisch: de uitkomst van het onderzoek voor onderwerp ${letter}.`,
+              niet_van_toepassing_reden: null,
+              herkomst: 'gesprek',
+            })),
+          )
+          .execute();
+      });
+  }
+
+  async kenmerkenVan(melding: string): Promise<readonly string[]> {
+    const id = uniekId(melding);
+    const rij = await alsBeheerder(await gemeenteVanMelding(id))
+      .selectFrom('melding')
+      .select('hulpvraag')
+      .where('id', '=', id)
+      .executeTakeFirstOrThrow();
+    return rij.hulpvraag === null ? [id] : [id, rij.hulpvraag];
+  }
+
   async werktOokAlsConsulent(medewerker: string): Promise<void> {
     await voegRolToe(gemeenteVan(medewerker), gebruikersnaam(medewerker), 'consulent');
   }
@@ -1027,6 +1153,16 @@ export class BeheerTestgegevensViaDeDatabase extends BeheerTestgegevens {
 
   auditOverDocument(gemeente: string, melding: string, document: string): Promise<readonly AuditregelOverMelding[]> {
     return auditOver(gemeente, melding, document);
+  }
+
+  async auditOverHetVerslag(gemeente: string, melding: string): Promise<readonly AuditregelOverMelding[]> {
+    const verslag = await database(gemeentecode(gemeente))
+      .selectFrom('verslag')
+      .select('id')
+      .where('melding', '=', melding)
+      .executeTakeFirst();
+    if (!verslag) throw new Error(`Er is geen verslag bij ${melding} in ${gemeente}`);
+    return auditOver(gemeente, melding, verslag.id);
   }
 
   async isToegewezen(gemeente: string, melding: string): Promise<boolean> {
@@ -1303,6 +1439,22 @@ export class BeheerTestgegevensViaDeDatabase extends BeheerTestgegevens {
         tijdstip: r.tijdstip,
       }));
   }
+}
+
+/** Een vaste meldingsdatum voor een melding van een inwoner zonder datum in de specificatie (testen.md: geen klok). */
+const STANDAARD_MELDINGSDATUM_VOOR_EEN_ZAAK = '2026-11-02';
+
+/** Een synthetische hulpvraag, herkenbaar per melding (testen.md). */
+const hulpvraagBij = (melding: string): string =>
+  `Synthetisch: hulp bij het huishouden, gevraagd bij ${uniekId(melding)}.`;
+
+/** De gemeente waar een melding van dit scenario staat. */
+async function gemeenteVanMelding(id: string): Promise<string> {
+  for (const gemeente of omgeving('GEMEENTEN').split(',')) {
+    const rij = await alsBeheerder(gemeente).selectFrom('melding').select('id').where('id', '=', id).executeTakeFirst();
+    if (rij) return gemeente;
+  }
+  throw new Error(`Geen gemeente kent ${id}`);
 }
 
 /**

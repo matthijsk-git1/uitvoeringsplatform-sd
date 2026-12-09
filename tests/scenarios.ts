@@ -99,22 +99,30 @@ export const UITGEVOERD: readonly string[] = [
   'Elk team dat de teamleider te zien krijgt, staat in de audittrail met doel en tijdstip',
   'Een teamleider ziet alleen teams van de eigen gemeente',
   'Een consulent kan de teams niet bekijken',
+  // reageren-op-het-verslag.feature (R-014, R-015, R-016; goedgekeurd door Matthijs op 2026-12-08)
+  'De inwoner zegt alleen dat het verslag klopt',
+  'Niet eens met de oplossing, en toch een aanvraag kunnen doen',
+  'De laatste reactie telt, voor de inwoner en voor de consulent',
+  'Een reactie op de vorige versie geldt niet voor de nieuwe versie',
+  'Voor het verstrekken verwijst mijn zaak niet naar een verslag en is aanvragen nog niet mogelijk',
+  'Na het verstrekken verwijst mijn zaak naar het verslag en is aanvragen mogelijk',
+  'Een andere inwoner kan niet reageren op het verslag',
+  'Zonder verstrekt verslag kan de inwoner niet reageren',
+  'Reageren zonder te zeggen of het verslag klopt, kan niet',
+  // verslag-versies.feature (R-014, R-017; besluit B5, #273; goedgekeurd door Matthijs op 2026-12-08)
+  'De consulent ziet wat er veranderde in de nieuwe versie',
+  'Bij de eerste versie is er niets te vergelijken',
+  'Een andere consulent ziet niet wat er veranderde',
+  'Verstrekken wat intussen elders is opgeslagen, kan niet',
+  'Na opnieuw openen verstrekt de consulent het verslag zoals het nu is',
+  'Een correctie verwerken terwijl het concept intussen elders is opgeslagen, kan niet', // zaak-voorbereiden.feature (R-011, R-013; goedgekeurd door Matthijs op 2026-12-08)
+  'De consulent bereidt het gesprek voor met alleen de eigen melding',
+  'Een eerdere melding van dezelfde inwoner is niet zichtbaar',
+  'Verstrekt op de laatste dag van de termijn is binnen de termijn',
+  'Verstrekt een dag na de termijn is na de termijn',
+  'Zolang het verslag niet is verstrekt, is het onderzoek niet uitgevoerd',
+  'Een correctie verandert niet wanneer het onderzoek is uitgevoerd',
 ];
-
-// reageren-op-het-verslag.feature: goedgekeurd door Matthijs op 2026-12-08 en door hem verplaatst. Uitgesteld tot de DSL,
-// de drivers en de stappen er zijn (spoor 5, stap 4).
-const REAGEREN_OP_HET_VERSLAG_NOG_NIET_GEBOUWD =
-  'de stappen voor reageren-op-het-verslag zijn nog niet gebouwd: DSL, drivers en stappen (spoor 5)';
-
-// verslag-versies.feature: goedgekeurd door Matthijs op 2026-12-08 en door hem verplaatst. Uitgesteld tot de DSL,
-// de drivers en de stappen er zijn (spoor 5, stap 4).
-const VERSLAG_VERSIES_NOG_NIET_GEBOUWD =
-  'de stappen voor verslag-versies zijn nog niet gebouwd: DSL, drivers en stappen (spoor 5)';
-
-// zaak-voorbereiden.feature: goedgekeurd door Matthijs op 2026-12-08 en door hem verplaatst. Uitgesteld tot de DSL,
-// de drivers en de stappen er zijn (spoor 5, stap 4).
-const ZAAK_VOORBEREIDEN_NOG_NIET_GEBOUWD =
-  'de stappen voor zaak-voorbereiden zijn nog niet gebouwd: DSL, drivers en stappen (spoor 5)';
 
 // toewijzen-en-verdelen.feature: goedgekeurd door Matthijs op 2026-12-08 en door hem verplaatst. Uitgesteld tot de DSL,
 // de drivers en de stappen er zijn (spoor 5, stap 4).
@@ -161,30 +169,6 @@ export const UITGESTELD: Readonly<Record<string, string>> = {
     TOEWIJZEN_EN_VERDELEN_NOG_NIET_GEBOUWD,
   'Een teamleider wijst een melding zonder consulent toe, en de termijn verandert niet':
     TOEWIJZEN_EN_VERDELEN_NOG_NIET_GEBOUWD,
-  'De consulent bereidt het gesprek voor met alleen de eigen melding': ZAAK_VOORBEREIDEN_NOG_NIET_GEBOUWD,
-  'Een eerdere melding van dezelfde inwoner is niet zichtbaar': ZAAK_VOORBEREIDEN_NOG_NIET_GEBOUWD,
-  'Verstrekt op de laatste dag van de termijn is binnen de termijn': ZAAK_VOORBEREIDEN_NOG_NIET_GEBOUWD,
-  'Verstrekt een dag na de termijn is na de termijn': ZAAK_VOORBEREIDEN_NOG_NIET_GEBOUWD,
-  'Zolang het verslag niet is verstrekt, is het onderzoek niet uitgevoerd': ZAAK_VOORBEREIDEN_NOG_NIET_GEBOUWD,
-  'Een correctie verandert niet wanneer het onderzoek is uitgevoerd': ZAAK_VOORBEREIDEN_NOG_NIET_GEBOUWD,
-  'De consulent ziet wat er veranderde in de nieuwe versie': VERSLAG_VERSIES_NOG_NIET_GEBOUWD,
-  'Bij de eerste versie is er niets te vergelijken': VERSLAG_VERSIES_NOG_NIET_GEBOUWD,
-  'Een andere consulent ziet niet wat er veranderde': VERSLAG_VERSIES_NOG_NIET_GEBOUWD,
-  'Verstrekken wat intussen elders is opgeslagen, kan niet': VERSLAG_VERSIES_NOG_NIET_GEBOUWD,
-  'Na opnieuw openen verstrekt de consulent het verslag zoals het nu is': VERSLAG_VERSIES_NOG_NIET_GEBOUWD,
-  'Een correctie verwerken terwijl het concept intussen elders is opgeslagen, kan niet':
-    VERSLAG_VERSIES_NOG_NIET_GEBOUWD,
-  'De inwoner zegt alleen dat het verslag klopt': REAGEREN_OP_HET_VERSLAG_NOG_NIET_GEBOUWD,
-  'Niet eens met de oplossing, en toch een aanvraag kunnen doen': REAGEREN_OP_HET_VERSLAG_NOG_NIET_GEBOUWD,
-  'De laatste reactie telt, voor de inwoner en voor de consulent': REAGEREN_OP_HET_VERSLAG_NOG_NIET_GEBOUWD,
-  'Een reactie op de vorige versie geldt niet voor de nieuwe versie': REAGEREN_OP_HET_VERSLAG_NOG_NIET_GEBOUWD,
-  'Voor het verstrekken verwijst mijn zaak niet naar een verslag en is aanvragen nog niet mogelijk':
-    REAGEREN_OP_HET_VERSLAG_NOG_NIET_GEBOUWD,
-  'Na het verstrekken verwijst mijn zaak naar het verslag en is aanvragen mogelijk':
-    REAGEREN_OP_HET_VERSLAG_NOG_NIET_GEBOUWD,
-  'Een andere inwoner kan niet reageren op het verslag': REAGEREN_OP_HET_VERSLAG_NOG_NIET_GEBOUWD,
-  'Zonder verstrekt verslag kan de inwoner niet reageren': REAGEREN_OP_HET_VERSLAG_NOG_NIET_GEBOUWD,
-  'Reageren zonder te zeggen of het verslag klopt, kan niet': REAGEREN_OP_HET_VERSLAG_NOG_NIET_GEBOUWD,
 };
 
 /**
@@ -234,6 +218,20 @@ const MELDING_VAN_EEN_ANDERE_GEMEENTE_NIET_TE_KIEZEN =
 
 // Het portaal biedt melden namens een ander niet aan. Via de API in de browserrun kan niet overal: in het cluster is de
 // API van buiten niet bereikbaar en is er geen testclient (dreigingsmodel M2). Besloten door Matthijs, 2026-12-08.
+// reageren-op-het-verslag.feature: het portaal biedt deze pogingen niet aan (de kop van de specificatie).
+const REAGEREN_OP_EEN_VERSLAG_VAN_EEN_ANDER_NIET_AANGEBODEN =
+  'het portaal toont een ander het verslag niet, dus ook geen formulier; alleen de API-run (R-015)';
+const REAGEREN_ZONDER_VERSTREKT_VERSLAG_NIET_AANGEBODEN =
+  'zonder verstrekte versie toont het portaal geen verslag om op te reageren; alleen de API-run (R-014, R-015)';
+const REAGEREN_ZONDER_ANTWOORD_NIET_AANGEBODEN =
+  'het formulier stuurt niets zonder antwoord over het verslag; de weigering van de API toetst alleen de API-run (R-015)';
+// verslag-versies.feature: de redenen uit de kop van de specificatie.
+const GEEN_VERSCHILLEN_BIJ_VERSIE_1 =
+  'het verslagscherm heeft bij versie 1 geen uitklapblok; de weigering van de API toetst alleen de API-run (R-017, #273)';
+const VERSCHILLEN_VAN_EEN_COLLEGA =
+  'een andere consulent krijgt het verslagscherm niet te zien; alleen de API-run (R-017, ADR-0020)';
+const CONCEPT_ELDERS_OPGESLAGEN =
+  'het concept elders opgeslagen vraagt een tweede scherm naast het eerste, dat de browserdriver niet heeft (B5)';
 // mijn-teams.feature: zonder de rol teamleider staat Werk overdragen niet in de kop (de kop van mijn-teams.feature).
 const TEAMS_NIET_AANGEBODEN_AAN_DE_CONSULENT =
   'zonder de rol teamleider biedt de werkplek Werk overdragen niet aan; de weigering van de API toetst alleen de API-run (T6)';
@@ -276,4 +274,16 @@ export const ALLEEN_VIA_DE_API: Readonly<Record<string, string>> = {
     MELDING_VAN_EEN_ANDERE_GEMEENTE_NIET_TE_KIEZEN,
   // mijn-teams.feature. De andere vijf lopen ook via de browser: de eigen teams op Werk overdragen (ADR-0034).
   'Een consulent kan de teams niet bekijken': TEAMS_NIET_AANGEBODEN_AAN_DE_CONSULENT,
+  // reageren-op-het-verslag.feature. De andere zes lopen ook via de browser: het blok "Uw reactie" op het verslag en
+  // "Verslag" en "Aanvraag" in mijn zaak in het portaal, en de reactie bij de versie in de werkplek.
+  'Een andere inwoner kan niet reageren op het verslag': REAGEREN_OP_EEN_VERSLAG_VAN_EEN_ANDER_NIET_AANGEBODEN,
+  'Zonder verstrekt verslag kan de inwoner niet reageren': REAGEREN_ZONDER_VERSTREKT_VERSLAG_NIET_AANGEBODEN,
+  'Reageren zonder te zeggen of het verslag klopt, kan niet': REAGEREN_ZONDER_ANTWOORD_NIET_AANGEBODEN,
+  // verslag-versies.feature. "De consulent ziet wat er veranderde in de nieuwe versie" loopt ook via de browser: het
+  // uitklapblok bij versie 2 in de werkplek.
+  'Bij de eerste versie is er niets te vergelijken': GEEN_VERSCHILLEN_BIJ_VERSIE_1,
+  'Een andere consulent ziet niet wat er veranderde': VERSCHILLEN_VAN_EEN_COLLEGA,
+  'Verstrekken wat intussen elders is opgeslagen, kan niet': CONCEPT_ELDERS_OPGESLAGEN,
+  'Na opnieuw openen verstrekt de consulent het verslag zoals het nu is': CONCEPT_ELDERS_OPGESLAGEN,
+  'Een correctie verwerken terwijl het concept intussen elders is opgeslagen, kan niet': CONCEPT_ELDERS_OPGESLAGEN,
 };

@@ -157,24 +157,35 @@ export class GebruikHetPortaalViaDeBrowser extends GebruikHetPortaal {
     await lijst.or(leeg).or(fout).first().waitFor();
     if (await fout.isVisible()) throw new Error(`Wie zag mijn gegevens: ${await fout.innerText()}`);
     if (await leeg.isVisible()) return { regels: [], tekst: '' };
-    const regels: RaadplegingVoorDeInwoner[] = [];
-    for (const kaart of await lijst.getByRole('listitem').all()) {
-      const rolTekst = (await waardeBij(kaart, 'Wie').innerText()).trim();
-      const watTekst = /^(\p{L}+), (\d+) keer$/u.exec((await waardeBij(kaart, 'Wat').innerText()).trim());
+    // Alle regels in één keer als tekst, en daarna hier ontleed: per regel een ronde naar de browser per veld liep bij
+    // een inwoner met veel raadplegingen op tot minuten (de job omgeving, 2026-12-09). Per regel: de datum als kop, dan
+    // de begrippen Wie, Wat, Waarvoor en zo nodig Bij, elk gevolgd door de waarde (RaadplegingenScherm.tsx).
+    const regels = (await lijst.getByRole('listitem').allInnerTexts()).map((tekst): RaadplegingVoorDeInwoner => {
+      const [kop, ...rest] = tekst
+        .split('\n')
+        .map((r) => r.trim())
+        .filter((r) => r !== '');
+      const waarde = (begrip: string): string | undefined => {
+        const plek = rest.indexOf(begrip);
+        return plek === -1 ? undefined : rest[plek + 1];
+      };
+      const rolTekst = waarde('Wie') ?? '';
+      const watTekst = /^(\p{L}+), (\d+) keer$/u.exec(waarde('Wat') ?? '');
       const rol = ROL[rolTekst];
       const wat = WAT[watTekst?.[1] ?? ''];
-      if (!rol || !wat || !watTekst) throw new Error(`Een onbekende regel in Wie zag mijn gegevens: ${rolTekst}`);
-      const bij = waardeBij(kaart, 'Bij');
-      const meldingsdatum = (await bij.count()) === 0 ? null : (await bij.innerText()).trim();
-      regels.push({
-        datum: kalenderdatum(await kaart.getByRole('heading', { level: 2 }).innerText()),
+      const doel = waarde('Waarvoor');
+      if (!kop || !rol || !wat || !watTekst || doel === undefined)
+        throw new Error(`Een onbekende regel in Wie zag mijn gegevens: ${rolTekst}`);
+      const bij = waarde('Bij');
+      return {
+        datum: kalenderdatum(kop),
         rol,
         wat,
-        doel: (await waardeBij(kaart, 'Waarvoor').innerText()).trim(),
+        doel,
         aantal: Number(watTekst[2]),
-        meldingsdatum: meldingsdatum === null ? null : kalenderdatum(meldingsdatum.replace(/^Uw melding van /, '')),
-      });
-    }
+        meldingsdatum: bij === undefined ? null : kalenderdatum(bij.replace(/^Uw melding van /, '')),
+      };
+    });
     return { regels, tekst: await lijst.innerText() };
   }
 

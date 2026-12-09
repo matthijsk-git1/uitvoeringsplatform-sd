@@ -20,7 +20,21 @@ export type UitkomstOppakken = 'opgepakt' | 'geweigerd';
 export type UitkomstVerstrekken =
   | { readonly verslag: string; readonly verstrektOp: string }
   | { readonly geweigerd: 'leeg onderwerp'; readonly leeg: readonly string[] }
-  | { readonly geweigerd: 'geen instemming' | 'geen toegang' };
+  | { readonly geweigerd: 'geen instemming' | 'geen toegang' | 'concept veranderd' };
+
+/** Een correctie verwerken met het concept zoals de consulent het opende (R-017, besluit B5). */
+export type UitkomstVerwerkenZoalsGeopend = 'afgehandeld' | 'concept veranderd' | 'geweigerd';
+
+/**
+ * Wat er in een onderwerp veranderde ten opzichte van de vorige versie (R-017, #273): de inhoud van beide versies bij
+ * een verandering, anders null.
+ */
+export interface VerschilInEenOnderwerp {
+  readonly letter: string;
+  readonly veranderd: boolean;
+  readonly vorige: string | null;
+  readonly nieuwe: string | null;
+}
 
 export type UitkomstAfhandelen = 'afgehandeld' | 'geweigerd';
 
@@ -193,6 +207,14 @@ export abstract class WerkMetHetPlatform extends Ability {
   abstract verwerkCorrectie(melding: string, correctie: string): Promise<UitkomstAfhandelen>;
   abstract neemCorrectieNietOver(melding: string, correctie: string, uitleg: string): Promise<UitkomstAfhandelen>;
   abstract takenBij(melding: string): Promise<readonly Taak[]>;
+  /** Wat er veranderde in een versie ten opzichte van de vorige, per onderwerp; geweigerd: versie 1 of geen toegang. */
+  abstract verschillenIn(melding: string, versie: number): Promise<readonly VerschilInEenOnderwerp[] | 'geweigerd'>;
+  /** Het verslag openen, zoals in de werkplek: de driver onthoudt het concept zoals de consulent het toen zag (B5). */
+  abstract openVerslag(melding: string): Promise<void>;
+  /** Verstrekken met het concept zoals de consulent het bij `openVerslag` zag (R-014, besluit B5). */
+  abstract verstrekZoalsGeopend(melding: string): Promise<UitkomstVerstrekken>;
+  /** Een correctie verwerken met het concept zoals de consulent het bij `openVerslag` zag (R-017, besluit B5). */
+  abstract verwerkCorrectieZoalsGeopend(melding: string, correctie: string): Promise<UitkomstVerwerkenZoalsGeopend>;
   /** De laatste reactie van de cliënt op de nieuwste verstrekte versie van het verslag, of null (R-015, ADR-0029). */
   abstract reactieOpDeNieuwsteVersie(melding: string): Promise<ReactieOpHetVerslag | null>;
   /** Een melding bij een andere consulent leggen, met een reden en zo nodig een toelichting (R-010). */

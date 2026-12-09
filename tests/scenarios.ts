@@ -102,17 +102,19 @@ export const UITGEVOERD: readonly string[] = [
   'Een andere inwoner kan niet reageren op het verslag',
   'Zonder verstrekt verslag kan de inwoner niet reageren',
   'Reageren zonder te zeggen of het verslag klopt, kan niet',
+  // verslag-versies.feature (R-014, R-017; besluit B5, #273; goedgekeurd door Matthijs op 2026-12-08)
+  'De consulent ziet wat er veranderde in de nieuwe versie',
+  'Bij de eerste versie is er niets te vergelijken',
+  'Een andere consulent ziet niet wat er veranderde',
+  'Verstrekken wat intussen elders is opgeslagen, kan niet',
+  'Na opnieuw openen verstrekt de consulent het verslag zoals het nu is',
+  'Een correctie verwerken terwijl het concept intussen elders is opgeslagen, kan niet',
 ];
 
 // mijn-teams.feature: goedgekeurd door Matthijs op 2026-12-08 en door hem verplaatst. Uitgesteld tot de DSL,
 // de drivers en de stappen er zijn (spoor 5, stap 4).
 const MIJN_TEAMS_NOG_NIET_GEBOUWD =
   'de stappen voor mijn-teams zijn nog niet gebouwd: DSL, drivers en stappen (spoor 5)';
-
-// verslag-versies.feature: goedgekeurd door Matthijs op 2026-12-08 en door hem verplaatst. Uitgesteld tot de DSL,
-// de drivers en de stappen er zijn (spoor 5, stap 4).
-const VERSLAG_VERSIES_NOG_NIET_GEBOUWD =
-  'de stappen voor verslag-versies zijn nog niet gebouwd: DSL, drivers en stappen (spoor 5)';
 
 // zaak-voorbereiden.feature: goedgekeurd door Matthijs op 2026-12-08 en door hem verplaatst. Uitgesteld tot de DSL,
 // de drivers en de stappen er zijn (spoor 5, stap 4).
@@ -170,13 +172,6 @@ export const UITGESTELD: Readonly<Record<string, string>> = {
   'Verstrekt een dag na de termijn is na de termijn': ZAAK_VOORBEREIDEN_NOG_NIET_GEBOUWD,
   'Zolang het verslag niet is verstrekt, is het onderzoek niet uitgevoerd': ZAAK_VOORBEREIDEN_NOG_NIET_GEBOUWD,
   'Een correctie verandert niet wanneer het onderzoek is uitgevoerd': ZAAK_VOORBEREIDEN_NOG_NIET_GEBOUWD,
-  'De consulent ziet wat er veranderde in de nieuwe versie': VERSLAG_VERSIES_NOG_NIET_GEBOUWD,
-  'Bij de eerste versie is er niets te vergelijken': VERSLAG_VERSIES_NOG_NIET_GEBOUWD,
-  'Een andere consulent ziet niet wat er veranderde': VERSLAG_VERSIES_NOG_NIET_GEBOUWD,
-  'Verstrekken wat intussen elders is opgeslagen, kan niet': VERSLAG_VERSIES_NOG_NIET_GEBOUWD,
-  'Na opnieuw openen verstrekt de consulent het verslag zoals het nu is': VERSLAG_VERSIES_NOG_NIET_GEBOUWD,
-  'Een correctie verwerken terwijl het concept intussen elders is opgeslagen, kan niet':
-    VERSLAG_VERSIES_NOG_NIET_GEBOUWD,
   'Een teamleider ziet het eigen team met de consulenten op naam': MIJN_TEAMS_NOG_NIET_GEBOUWD,
   'Een team waarin de teamleider alleen consulent is, hoort niet bij haar teams': MIJN_TEAMS_NOG_NIET_GEBOUWD,
   'Een consulent van een ander team staat niet bij de consulenten': MIJN_TEAMS_NOG_NIET_GEBOUWD,
@@ -239,6 +234,13 @@ const REAGEREN_ZONDER_VERSTREKT_VERSLAG_NIET_AANGEBODEN =
   'zonder verstrekte versie toont het portaal geen verslag om op te reageren; alleen de API-run (R-014, R-015)';
 const REAGEREN_ZONDER_ANTWOORD_NIET_AANGEBODEN =
   'het formulier stuurt niets zonder antwoord over het verslag; de weigering van de API toetst alleen de API-run (R-015)';
+// verslag-versies.feature: de redenen uit de kop van de specificatie.
+const GEEN_VERSCHILLEN_BIJ_VERSIE_1 =
+  'het verslagscherm heeft bij versie 1 geen uitklapblok; de weigering van de API toetst alleen de API-run (R-017, #273)';
+const VERSCHILLEN_VAN_EEN_COLLEGA =
+  'een andere consulent krijgt het verslagscherm niet te zien; alleen de API-run (R-017, ADR-0020)';
+const CONCEPT_ELDERS_OPGESLAGEN =
+  'het concept elders opgeslagen vraagt een tweede scherm naast het eerste, dat de browserdriver niet heeft (B5)';
 const MELDEN_NAMENS_NIET_AANGEBODEN =
   'het portaal biedt melden namens een ander niet aan; alleen de API-run (R-007, R-024)';
 
@@ -281,4 +283,11 @@ export const ALLEEN_VIA_DE_API: Readonly<Record<string, string>> = {
   'Een andere inwoner kan niet reageren op het verslag': REAGEREN_OP_EEN_VERSLAG_VAN_EEN_ANDER_NIET_AANGEBODEN,
   'Zonder verstrekt verslag kan de inwoner niet reageren': REAGEREN_ZONDER_VERSTREKT_VERSLAG_NIET_AANGEBODEN,
   'Reageren zonder te zeggen of het verslag klopt, kan niet': REAGEREN_ZONDER_ANTWOORD_NIET_AANGEBODEN,
+  // verslag-versies.feature. "De consulent ziet wat er veranderde in de nieuwe versie" loopt ook via de browser: het
+  // uitklapblok bij versie 2 in de werkplek.
+  'Bij de eerste versie is er niets te vergelijken': GEEN_VERSCHILLEN_BIJ_VERSIE_1,
+  'Een andere consulent ziet niet wat er veranderde': VERSCHILLEN_VAN_EEN_COLLEGA,
+  'Verstrekken wat intussen elders is opgeslagen, kan niet': CONCEPT_ELDERS_OPGESLAGEN,
+  'Na opnieuw openen verstrekt de consulent het verslag zoals het nu is': CONCEPT_ELDERS_OPGESLAGEN,
+  'Een correctie verwerken terwijl het concept intussen elders is opgeslagen, kan niet': CONCEPT_ELDERS_OPGESLAGEN,
 };

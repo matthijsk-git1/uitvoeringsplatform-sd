@@ -91,7 +91,15 @@ export const UITGEVOERD: readonly string[] = [
   'Een geweigerde poging staat er niet bij',
   'Bij een melding namens ziet de cliënt de raadplegingen, de melder niet',
   'Een document en het verstrekte verslag staan er ook bij',
-  'Een inwoner van een andere gemeente ziet de raadplegingen van Kees niet', // berichten-en-kennisgeving.feature (R-008, R-021; ADR-0031; goedgekeurd door Matthijs op 2026-12-08)
+  'Een inwoner van een andere gemeente ziet de raadplegingen van Kees niet',
+  // mijn-teams.feature (R-022, ADR-0034; goedgekeurd door Matthijs op 2026-12-08)
+  'Een teamleider ziet het eigen team met de consulenten op naam',
+  'Een team waarin de teamleider alleen consulent is, hoort niet bij haar teams',
+  'Een consulent van een ander team staat niet bij de consulenten',
+  'Elk team dat de teamleider te zien krijgt, staat in de audittrail met doel en tijdstip',
+  'Een teamleider ziet alleen teams van de eigen gemeente',
+  'Een consulent kan de teams niet bekijken',
+  // berichten-en-kennisgeving.feature (R-008, R-021; ADR-0031; goedgekeurd door Matthijs op 2026-12-08)
   'De inwoner opent de ontvangstbevestiging bij de berichten',
   'Een inwoner kan het bericht van een ander niet openen',
   'De inwoner geeft een e-mailadres op voor de kennisgeving',
@@ -99,11 +107,6 @@ export const UITGEVOERD: readonly string[] = [
   'Staat er een nieuw bericht klaar, dan krijgt de inwoner een e-mail op het opgegeven adres',
   'Wie zich afmeldt voor de kennisgeving, krijgt geen e-mail',
 ];
-
-// mijn-teams.feature: goedgekeurd door Matthijs op 2026-12-08 en door hem verplaatst. Uitgesteld tot de DSL,
-// de drivers en de stappen er zijn (spoor 5, stap 4).
-const MIJN_TEAMS_NOG_NIET_GEBOUWD =
-  'de stappen voor mijn-teams zijn nog niet gebouwd: DSL, drivers en stappen (spoor 5)';
 
 // reageren-op-het-verslag.feature: goedgekeurd door Matthijs op 2026-12-08 en door hem verplaatst. Uitgesteld tot de DSL,
 // de drivers en de stappen er zijn (spoor 5, stap 4).
@@ -177,12 +180,6 @@ export const UITGESTELD: Readonly<Record<string, string>> = {
   'Een andere inwoner kan niet reageren op het verslag': REAGEREN_OP_HET_VERSLAG_NOG_NIET_GEBOUWD,
   'Zonder verstrekt verslag kan de inwoner niet reageren': REAGEREN_OP_HET_VERSLAG_NOG_NIET_GEBOUWD,
   'Reageren zonder te zeggen of het verslag klopt, kan niet': REAGEREN_OP_HET_VERSLAG_NOG_NIET_GEBOUWD,
-  'Een teamleider ziet het eigen team met de consulenten op naam': MIJN_TEAMS_NOG_NIET_GEBOUWD,
-  'Een team waarin de teamleider alleen consulent is, hoort niet bij haar teams': MIJN_TEAMS_NOG_NIET_GEBOUWD,
-  'Een consulent van een ander team staat niet bij de consulenten': MIJN_TEAMS_NOG_NIET_GEBOUWD,
-  'Elk team dat de teamleider te zien krijgt, staat in de audittrail met doel en tijdstip': MIJN_TEAMS_NOG_NIET_GEBOUWD,
-  'Een teamleider ziet alleen teams van de eigen gemeente': MIJN_TEAMS_NOG_NIET_GEBOUWD,
-  'Een consulent kan de teams niet bekijken': MIJN_TEAMS_NOG_NIET_GEBOUWD,
 };
 
 /**
@@ -236,6 +233,9 @@ const MELDING_VAN_EEN_ANDERE_GEMEENTE_NIET_TE_KIEZEN =
 // (scripts/ci/test-omgeving.sh), en alleen die leest Mailpit. Besluit van Matthijs, 2026-12-09.
 const KENNISGEVER_ALLEEN_NAAST_DE_API_RUN =
   'de kennisgever draait en de driver leest Mailpit alleen in de API-run van de omgevingstest (R-021, ADR-0031)';
+// mijn-teams.feature: zonder de rol teamleider staat Werk overdragen niet in de kop (de kop van mijn-teams.feature).
+const TEAMS_NIET_AANGEBODEN_AAN_DE_CONSULENT =
+  'zonder de rol teamleider biedt de werkplek Werk overdragen niet aan; de weigering van de API toetst alleen de API-run (T6)';
 const MELDEN_NAMENS_NIET_AANGEBODEN =
   'het portaal biedt melden namens een ander niet aan; alleen de API-run (R-007, R-024)';
 
@@ -273,6 +273,8 @@ export const ALLEEN_VIA_DE_API: Readonly<Record<string, string>> = {
   'Bij een melding namens ziet de cliënt de raadplegingen, de melder niet': MELDEN_NAMENS_NIET_AANGEBODEN,
   'Een inwoner van een andere gemeente ziet de raadplegingen van Kees niet':
     MELDING_VAN_EEN_ANDERE_GEMEENTE_NIET_TE_KIEZEN,
+  // mijn-teams.feature. De andere vijf lopen ook via de browser: de eigen teams op Werk overdragen (ADR-0034).
+  'Een consulent kan de teams niet bekijken': TEAMS_NIET_AANGEBODEN_AAN_DE_CONSULENT,
   // berichten-en-kennisgeving.feature. De andere vier lopen ook via de browser: de berichten en de keuze voor de e-mail
   // op /berichten in het portaal.
   'Staat er een nieuw bericht klaar, dan krijgt de inwoner een e-mail op het opgegeven adres':

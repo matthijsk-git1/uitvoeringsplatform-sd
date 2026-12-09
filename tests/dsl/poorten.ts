@@ -349,6 +349,21 @@ export abstract class BeheerTestgegevens extends Ability {
    * met een versie boven de hoogste die er al is (ADR-0027).
    */
   abstract verdeelPortaalmeldingen(gemeente: string, soort: Verdeling): Promise<void>;
+  /**
+   * De openstaande meldingen van twee consulenten in het portaalteam gelijk (`evenveel`) of de eerste één minder
+   * (`minder`), met hulpmeldingen voor de duur van het scenario (C-R02). Het team heeft dan precies deze twee
+   * consulenten; is er een andere, dan faalt het: die zou de uitkomst onbepaald maken.
+   */
+  abstract openstaandInHetPortaalteam(eerste: string, tweede: string, stand: 'evenveel' | 'minder'): Promise<void>;
+  /** Een toewijzing aan de eerste met het tijdstip van nu, later dan elke toewijzing aan de tweede (C-R02). */
+  abstract laatsteToewijzingLaterDan(eerste: string, tweede: string): Promise<void>;
+  /** Afwezig op de dag van vandaag in Nederland (R-009), voor de duur van het scenario. */
+  abstract isVandaagAfwezig(medewerker: string): Promise<void>;
+  /**
+   * Elke consulent in het portaalteam is vandaag afwezig, voor de duur van het scenario: in de gemeente van de
+   * verdeelregel die het scenario het laatst zette (`verdeelPortaalmeldingen`).
+   */
+  abstract alleConsulentenVanHetPortaalteamAfwezig(): Promise<void>;
   /** Voor de duur van het scenario lid van het team dat de meldingen uit het portaal krijgt. */
   abstract wordtLidVanHetPortaalteam(medewerker: string, rol: Teamrol): Promise<void>;
   /**

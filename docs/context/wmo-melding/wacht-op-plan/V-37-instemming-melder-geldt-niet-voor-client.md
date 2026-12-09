@@ -29,5 +29,5 @@
     niets verstrekt (Awb 2:8)"), elk apart; samen bij een melding namens een ander toetst geen
     test het. De weigering staat op het verslag, want het concept bestaat al.
   - Scenario: "Instemmen bij een melding namens een ander geldt niet voor de cliënt" in
-    `docs/ontwerp/concept-specificaties/melden-namens-een-ander.feature`.
+    `tests/specificaties/melden-namens-een-ander.feature`.
 - Opgesteld door / datum: voorstel, nog niet beoordeeld

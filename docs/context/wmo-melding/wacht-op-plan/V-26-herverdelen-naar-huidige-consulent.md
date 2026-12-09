@@ -31,5 +31,5 @@
     `herverdelen.integratie.test.ts`. Die unittest kan bij het overnemen het nummer van deze
     case krijgen.
   - Scenario: "Herverdelen naar de consulent die de melding al heeft, kan niet" in
-    `docs/ontwerp/concept-specificaties/herverdelen-aanvulling.feature`.
+    `tests/specificaties/herverdelen-aanvulling.feature`.
 - Opgesteld door / datum: voorstel, nog niet beoordeeld

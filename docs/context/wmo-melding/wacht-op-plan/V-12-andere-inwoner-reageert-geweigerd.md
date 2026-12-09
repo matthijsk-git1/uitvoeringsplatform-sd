@@ -25,5 +25,5 @@
     auditregel reageren geweigerd, niets bewaard") en in `verstrekken.integratie.test.ts`
     (een inwoner van een andere gemeente, en de melder namens een ander).
   - Scenario: "Een andere inwoner kan niet reageren op het verslag" in
-    `docs/ontwerp/concept-specificaties/reageren-op-het-verslag.feature`.
+    `tests/specificaties/reageren-op-het-verslag.feature`.
 - Opgesteld door / datum: voorstel, nog niet beoordeeld

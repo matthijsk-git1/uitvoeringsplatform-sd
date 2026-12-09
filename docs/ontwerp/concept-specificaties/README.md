@@ -32,7 +32,7 @@ kan, staat met een reden in `ALLEEN_VIA_DE_API`. Overdragen staat nog hier, als 
 | --- | --- | --- | --- |
 | `documenten.feature` | Documenten bij een melding (D1, stap 6) | R-005, R-018, R-020 | Goedgekeurd 2026-11-14; in `tests/specificaties/` sinds 2026-11-23; uitgevoerd sinds #292 (D2) |
 | `contactmoment.feature` | Contactmoment vastleggen en registreren als melding (C1) | R-005, R-019 | Goedgekeurd 2026-11-14; in `tests/specificaties/` sinds 2026-11-23; uitgevoerd sinds #303 (C2) |
-| `overdragen.feature` (in deze map) | Werk overdragen (T3) | R-001, R-005, R-010, R-022, C-R06 | Concept, ter goedkeuring |
+| `overdragen.feature` (in deze map) | Werk overdragen (T3) | R-001, R-005, R-010, R-022, C-R06 | Goedgekeurd door Matthijs 2026-12-08; wacht op het verplaatsen naar `tests/specificaties/` |
 
 **Stand 2026-12-05:** acht nieuwe concepten in deze map, voor gedrag dat gebouwd is zonder specificatie (spoor 5 in
 `../plan-vervolg-in-sporen.md`). Samen 44 scenario's; alle bestanden zijn gelezen met de Gherkin-parser van het
@@ -42,27 +42,35 @@ het team-ID vervallen (#339).
 
 | Bestand (in deze map) | Handeling | Regels | Scenario's | Stand |
 | --- | --- | --- | --- | --- |
-| `overdragen.feature` | Werk overdragen (T3) | R-001, R-005, R-010, R-022, C-R06 | 9 | Concept, ter goedkeuring |
-| `reageren-op-het-verslag.feature` | Reageren op het verslag, en of aanvragen mogelijk is | R-014, R-015, R-016 | 9 | Concept, ter goedkeuring |
-| `verslag-versies.feature` | Wat veranderde in een versie, en "concept veranderd" | R-014, R-017 | 6 | Concept, ter goedkeuring |
-| `zaak-voorbereiden.feature` | Voorbereiden met alleen de eigen melding, en "onderzoek uitgevoerd" | R-011, R-013 | 6 | Concept, ter goedkeuring |
-| `mijn-teams.feature` | De teamleider ziet de eigen teams met hun consulenten | R-022, ADR-0034 | 6 | Concept, ter goedkeuring |
-| `toewijzen-en-verdelen.feature` | Verdelen na de melding, en toewijzen door de teamleider | R-009, R-010 | 4 | Concept, ter goedkeuring |
-| `herverdelen-aanvulling.feature` | Wat `herverdelen.feature` nog niet dekt | R-010 | 3 | Concept, ter goedkeuring |
-| `berichten-en-kennisgeving.feature` | Berichten in het portaal en de kennisgeving per e-mail | R-008, R-021 | 6 | Concept, ter goedkeuring |
-| `melden-namens-een-ander.feature` | Melden namens een ander, en wat de melder ziet | R-005, R-007, R-014 | 4 | Concept, ter goedkeuring |
+| `overdragen.feature` | Werk overdragen (T3) | R-001, R-005, R-010, R-022, C-R06 | 9 | Goedgekeurd door Matthijs 2026-12-08; wacht op het verplaatsen naar `tests/specificaties/` |
+| `reageren-op-het-verslag.feature` (nu in `tests/specificaties/`) | Reageren op het verslag, en of aanvragen mogelijk is | R-014, R-015, R-016 | 9 | Goedgekeurd door Matthijs 2026-12-08; door hem verplaatst op 2026-12-08; in `tests/scenarios.ts` uitgesteld tot de stappen er zijn |
+| `verslag-versies.feature` (nu in `tests/specificaties/`) | Wat veranderde in een versie, en "concept veranderd" | R-014, R-017 | 6 | Goedgekeurd door Matthijs 2026-12-08; door hem verplaatst op 2026-12-08; in `tests/scenarios.ts` uitgesteld tot de stappen er zijn |
+| `zaak-voorbereiden.feature` (nu in `tests/specificaties/`) | Voorbereiden met alleen de eigen melding, en "onderzoek uitgevoerd" | R-011, R-013 | 6 | Goedgekeurd door Matthijs 2026-12-08; door hem verplaatst op 2026-12-08; in `tests/scenarios.ts` uitgesteld tot de stappen er zijn |
+| `mijn-teams.feature` (nu in `tests/specificaties/`) | De teamleider ziet de eigen teams met hun consulenten | R-022, ADR-0034 | 6 | Goedgekeurd door Matthijs 2026-12-08; door hem verplaatst op 2026-12-08; in `tests/scenarios.ts` uitgesteld tot de stappen er zijn |
+| `toewijzen-en-verdelen.feature` (nu in `tests/specificaties/`) | Verdelen na de melding, en toewijzen door de teamleider | R-009, R-010 | 4 | Goedgekeurd door Matthijs 2026-12-08; door hem verplaatst op 2026-12-08; in `tests/scenarios.ts` uitgesteld tot de stappen er zijn |
+| `herverdelen-aanvulling.feature` (nu in `tests/specificaties/`) | Wat `herverdelen.feature` nog niet dekt | R-010 | 3 | Goedgekeurd door Matthijs 2026-12-08; door hem verplaatst op 2026-12-08; in `tests/scenarios.ts` uitgesteld tot de stappen er zijn |
+| `berichten-en-kennisgeving.feature` (nu in `tests/specificaties/`) | Berichten in het portaal en de kennisgeving per e-mail | R-008, R-021 | 6 | Goedgekeurd door Matthijs 2026-12-08; door hem verplaatst op 2026-12-08; in `tests/scenarios.ts` uitgesteld tot de stappen er zijn |
+| `melden-namens-een-ander.feature` (nu in `tests/specificaties/`) | Melden namens een ander, en wat de melder ziet | R-005, R-007, R-014 | 4 | Goedgekeurd door Matthijs 2026-12-08; door hem verplaatst op 2026-12-08; in `tests/scenarios.ts` uitgesteld tot de stappen er zijn |
 
-Vragen voor Matthijs die bij meer dan één bestand spelen:
+Vragen voor Matthijs die bij meer dan één bestand spelen. [F] Besloten door Matthijs op 2026-12-08, bij het goedkeuren
+van alle negen bestanden: de keuzes in de concepten gelden. Testgegevens via de database-driver waar de API dat niet kan,
+de mail in de specificatie (de kennisgever en Mailpit in de driver), "anders" met een toelichting bij een eerste
+toewijzing, en scenario's zonder golden case met hun [Q] in het bestand.
 
-- [Q] Testgegevens in een specificatie. `zaak-voorbereiden` heeft een verstrekking op een vaste dag nodig (GC-063,
+- [F] (was [Q]) Testgegevens in een specificatie. `zaak-voorbereiden` heeft een verstrekking op een vaste dag nodig (GC-063,
   GC-064) en een afgeronde melding (GC-052); de API leest de echte klok (ADR-0015) en kent geen afronden. Dat kan
   alleen als testgegeven via de database-driver, zoals bij `overdragen`. Akkoord, of alleen in de unittests houden?
-- [Q] De mail in een specificatie. De twee scenario's over de mail in `berichten-en-kennisgeving` vragen een ronde
+- [F] (was [Q]) De mail in een specificatie. De twee scenario's over de mail in `berichten-en-kennisgeving` vragen een ronde
   van de kennisgever tijdens de specificaties en Mailpit in de driver; nu draait de kennisgever daar niet.
-- [Q] De reden bij een eerste toewijzing door de teamleider (`toewijzen-en-verdelen`): de vaste lijst met redenen is
+- [F] (was [Q]) De reden bij een eerste toewijzing door de teamleider (`toewijzen-en-verdelen`): de vaste lijst met redenen is
   gemaakt voor herverdelen. Het concept gebruikt "anders" met een toelichting.
-- [Q] Golden cases. Ruim de helft van de 44 scenario's heeft geen golden case; het staat per scenario in het
+- [F] (was [Q]) Golden cases. Ruim de helft van de 44 scenario's heeft geen golden case; het staat per scenario in het
   bestand. In `verslag-versies` en `mijn-teams` geldt het voor elk scenario.
+
+**Stand 2026-12-08:** `mijn-teams.feature` wordt uitgevoerd (spoor 5, stap 4): alle zes scenario's via de API, en vijf
+ook via de werkplek in de browser (de eigen teams op Werk overdragen, met één team of met de keuze van het team). Alleen
+via de API: een consulent die de teams probeert te bekijken, met de reden uit de kop van het bestand (zonder de rol
+teamleider staat Werk overdragen niet in de kop).
 
 **Stand 2026-12-07:** een nieuw concept van spoor 10 (`../plan-wie-zag-mijn-gegevens.md`, WZ1 tot en met WZ12
 akkoord op 2026-12-07). Gelezen met de Gherkin-parser van het project.
@@ -75,6 +83,25 @@ akkoord op 2026-12-07). Gelezen met de Gherkin-parser van het project.
 API, en vier ook via het portaal in de browser. Alleen via de API: een inwoner van een andere gemeente, met de reden uit
 de kop van het bestand, en de melding namens, omdat het portaal melden namens een ander niet aanbiedt (besluit van
 Matthijs, 2026-12-08).
+
+**Stand 2026-12-09:** `toewijzen-en-verdelen.feature` wordt uitgevoerd (spoor 5, stap 4): alle vier scenario's via de
+API en in de browser (melden in het portaal, de werkvoorraad en de teamwerkvoorraad met "Toewijzen" in de werkplek). De
+openstaande meldingen, de laatste toewijzing en de afwezigheid zijn testgegevens via de database-driver, voor de duur
+van het scenario; alleen de toewijzing zelf blijft, met een afgeronde melding, want die geschiedenis groeit alleen.
+
+**Stand 2026-12-09:** `herverdelen-aanvulling.feature` wordt uitgevoerd (spoor 5, stap 4): alle drie scenario's via de
+API en via de werkplek in de browser (de teamwerkvoorraad, de zaak en de eigen werkvoorraad).
+
+**Stand 2026-12-09:** `berichten-en-kennisgeving.feature` wordt uitgevoerd (spoor 5, stap 4): alle zes scenario's via de
+API, en vier ook via het portaal in de browser (de berichten en de keuze voor de e-mail op `/berichten`). De twee over de
+mail zelf alleen via de API: `scripts/ci/test-omgeving.sh` start de kennisgever naast de API-run, de stap wacht hoogstens
+20 seconden op zijn auditregel en de driver leest de mail via de HTTP-API van Mailpit (besluit van Matthijs,
+2026-12-09). Elk scenario over de mail gebruikt een eigen adres op example.nl, uniek per scenario.
+
+**Stand 2026-12-09:** `melden-namens-een-ander.feature` wordt uitgevoerd (spoor 5, stap 4): alle vier scenario's
+alleen via de API, met de reden uit de kop van het bestand: elk scenario begint met een melding namens een ander, en het
+portaal biedt dat niet aan (besluit van Matthijs, 2026-12-08). De weigering bij "Instemmen bij een melding namens een
+ander" toetst ook in de database van de gemeente dat de ander de cliënt is.
 
 Ook op 2026-12-07: een concept van spoor 9 (`../plan-beheer-teams-en-medewerkers.md`, stap 6; BH1 tot en met BH10
 akkoord op 2026-12-07). Gelezen met de Gherkin-parser van het project. Bram en Lotte zijn de testbeheerders in de
@@ -89,6 +116,20 @@ ook via de werkplek in de browser (het scherm Teams en medewerkers, en voor de t
 overdragen). Drie alleen via de API, met de reden uit de kop van het bestand: een team van een andere gemeente, een
 teamleider die een lid toevoegt, en een beheerder die een melding probeert in te zien (`ALLEEN_VIA_DE_API` in
 `tests/scenarios.ts`).
+
+**Stand 2026-12-09:** `reageren-op-het-verslag.feature` wordt uitgevoerd (spoor 5, stap 4): alle negen scenario's via
+de API, en zes ook in de browser (het blok "Uw reactie" en mijn zaak in het portaal, de reactie bij de versie in de
+werkplek). Drie weigeringen alleen via de API, met de reden uit de kop van het bestand: een andere inwoner, geen
+verstrekt verslag, en geen antwoord over het verslag.
+
+**Stand 2026-12-09:** `verslag-versies.feature` wordt uitgevoerd (spoor 5, stap 4): alle zes scenario's via de API, en
+"De consulent ziet wat er veranderde in de nieuwe versie" ook via de werkplek in de browser (het uitklapblok bij versie
+2). De andere vijf alleen via de API, met de redenen uit de kop van het bestand: geen uitklapblok bij versie 1, een
+andere consulent krijgt het verslagscherm niet te zien, en "het concept elders opgeslagen" vraagt een tweede scherm.
+
+**Stand 2026-12-09:** `zaak-voorbereiden.feature` wordt uitgevoerd (spoor 5, stap 4): alle zes scenario's via de API en
+via de werkplek in de browser (de zaak). De meldingen van Kees, een afgeronde melding en een verstrekking op een vaste
+dag zijn testgegevens via de database-driver, zoals besloten bij het goedkeuren.
 
 ## Overnemen
 

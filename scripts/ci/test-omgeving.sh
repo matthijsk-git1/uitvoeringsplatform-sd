@@ -58,8 +58,10 @@ bff_pid=""
 werkplek_pid=""
 portaal_bff_pid=""
 portaal_pid=""
+kennisgever_pid=""
 opruimen() {
   [ -n "$api_pid" ] && kill "$api_pid" >/dev/null 2>&1
+  [ -n "$kennisgever_pid" ] && kill "$kennisgever_pid" >/dev/null 2>&1
   [ -n "$bff_pid" ] && kill "$bff_pid" >/dev/null 2>&1
   [ -n "$werkplek_pid" ] && kill "$werkplek_pid" >/dev/null 2>&1
   [ -n "$portaal_bff_pid" ] && kill "$portaal_bff_pid" >/dev/null 2>&1
@@ -239,11 +241,26 @@ if pnpm --silent --filter @uitvoeringsplatform/api build; then
       nok "API gereed: de database van elke gemeente antwoordt (kreeg: $gereed)"
     fi
     teamleden_voor=$(teamleden_buiten_standaard)
+    # De kennisgever naast de specificaties via de API (ADR-0031; besluit van Matthijs, 2026-12-09): de scenario's over
+    # de mail in berichten-en-kennisgeving.feature wachten op zijn auditregel en lezen de mail in Mailpit. Elke seconde
+    # een ronde, zodat een stap binnen zijn time-out klaar is (LES-0016). De browserrun heeft hem niet nodig.
+    KENNISGEVER_INTERVAL_SECONDEN=1 PORTAAL_URL=http://localhost:5174 \
+      node apps/api/dist/kennisgever/main.js >"$envbestand.kennisgever-specificaties.log" 2>&1 &
+    kennisgever_pid=$!
     if pnpm --silent --filter @uitvoeringsplatform/acceptatietests acceptatie; then
       ok "acceptatietests (specificaties)"
     else
       nok "acceptatietests (specificaties)"
     fi
+    kill "$kennisgever_pid" >/dev/null 2>&1
+    wait "$kennisgever_pid" 2>/dev/null
+    kennisgever_pid=
+    if grep -q "@" "$envbestand.kennisgever-specificaties.log"; then
+      nok "geen e-mailadres in de log van de kennisgever naast de specificaties"
+    else
+      ok "geen e-mailadres in de log van de kennisgever naast de specificaties"
+    fi
+    rm -f "$envbestand.kennisgever-specificaties.log"
     # Inloggen en /api/* via de BFF van de werkplek en die van het portaal, tegen de echte
     # Keycloak en deze API (ADR-0018, ADR-0026).
     deel="BFF"

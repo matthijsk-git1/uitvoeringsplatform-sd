@@ -9,6 +9,10 @@ import {
   type Herkomst,
   type NieuwContactmoment,
   type NieuwDocument,
+  type ReactieOpHetVerslag,
+  type ZaakVoorDeConsulent,
+  type UitkomstVerwerkenZoalsGeopend,
+  type VerschilInEenOnderwerp,
   type Taak,
   type UitkomstToevoegen,
   type UitkomstVrijgeven,
@@ -106,6 +110,25 @@ export class WerkMetHetPlatformViaDeApi extends WerkMetHetPlatform {
     throw new Error(`GET /meldingen: onverwacht ${antwoord.status}`);
   }
 
+  async zaak(melding: string, peildatum: string | undefined): Promise<ZaakVoorDeConsulent | 'geweigerd'> {
+    const pad = `/meldingen/${encodeURIComponent(apiId(melding))}`;
+    const antwoord = await this.#vraag(peildatum ? `${pad}?peildatum=${peildatum}` : pad);
+    if (antwoord.status === 404) return 'geweigerd';
+    if (antwoord.status !== 200) throw new Error(`GET /meldingen/:id: onverwacht ${antwoord.status}`);
+    const tekst = await antwoord.text();
+    const zaak = JSON.parse(tekst) as {
+      hulpvraag: string | null;
+      einddatum: string | null;
+      onderzoek: { dag: string | null; binnenTermijn: 'ja' | 'nee' | null };
+    };
+    return {
+      hulpvraag: zaak.hulpvraag,
+      einddatum: zaak.einddatum,
+      onderzoek: { dag: zaak.onderzoek.dag, binnenTermijn: zaak.onderzoek.binnenTermijn },
+      tekst,
+    };
+  }
+
   async pakOp(melding: string): Promise<UitkomstOppakken> {
     const antwoord = await this.#vraag(`/meldingen/${encodeURIComponent(uniekId(melding))}/oppakken`, 'POST');
     if (antwoord.status === 200) return 'opgepakt';
@@ -128,6 +151,20 @@ export class WerkMetHetPlatformViaDeApi extends WerkMetHetPlatform {
     if (antwoord.status !== 200) throw new Error(`PUT ${pad}: ${antwoord.status}`);
   }
 
+  async reactieOpDeNieuwsteVersie(melding: string): Promise<ReactieOpHetVerslag | null> {
+    const pad = `/meldingen/${encodeURIComponent(melding)}/verslag`;
+    const antwoord = await this.#vraag(pad);
+    if (antwoord.status !== 200) throw new Error(`GET ${pad}: ${antwoord.status}`);
+    const { versies } = (await antwoord.json()) as {
+      versies: { versie: number; reactie: ReactieOpHetVerslag | null }[];
+    };
+    const nieuwste = [...versies].sort((a, b) => b.versie - a.versie)[0];
+    if (!nieuwste) throw new Error(`Het verslag bij ${melding} heeft geen verstrekte versie`);
+    if (nieuwste.reactie === null) return null;
+    const { verslag, oplossing, aanvraag } = nieuwste.reactie;
+    return { verslag, oplossing, aanvraag };
+  }
+
   /**
    * Het `bijgewerkt` van het concept zoals de consulent het ziet als hij het verslag opent, zoals de werkplek dat doet
    * voor delen of verwerken (besluit B5, #257); null als hij het niet mag zien of er nog niets is opgeslagen.
@@ -139,8 +176,60 @@ export class WerkMetHetPlatformViaDeApi extends WerkMetHetPlatform {
   }
 
   async verstrekVerslag(melding: string): Promise<UitkomstVerstrekken> {
+    return this.#verstrek(melding, await this.#gezien(melding));
+  }
+
+  // Versies van het verslag (R-014, R-017; besluit B5, #273). `openVerslag` onthoudt het `bijgewerkt` zoals de
+  // consulent het zag; verstrekken en verwerken "zoals geopend" sturen dat mee, ook als het concept daarna elders
+  // opnieuw is opgeslagen.
+  readonly #geopend = new Map<string, string | null>();
+
+  async openVerslag(melding: string): Promise<void> {
+    const antwoord = await this.#vraag(`/meldingen/${encodeURIComponent(melding)}/verslag`);
+    if (antwoord.status !== 200) throw new Error(`GET /meldingen/:id/verslag: ${antwoord.status}`);
+    this.#geopend.set(melding, ((await antwoord.json()) as { bijgewerkt: string | null }).bijgewerkt);
+  }
+
+  #zoalsGeopend(melding: string): string | null {
+    if (!this.#geopend.has(melding)) throw new Error(`Het verslag bij ${melding} is niet geopend`);
+    return this.#geopend.get(melding) ?? null;
+  }
+
+  verstrekZoalsGeopend(melding: string): Promise<UitkomstVerstrekken> {
+    return this.#verstrek(melding, this.#zoalsGeopend(melding));
+  }
+
+  async verwerkCorrectieZoalsGeopend(melding: string, correctie: string): Promise<UitkomstVerwerkenZoalsGeopend> {
+    const antwoord = await this.#vraag(
+      `/meldingen/${encodeURIComponent(melding)}/verslag/correcties/${encodeURIComponent(correctie)}/verwerken`,
+      'POST',
+      { onderwerpen: LETTERS.map((l) => onderwerp(l, l === 'a')), bijgewerkt: this.#zoalsGeopend(melding) },
+    );
+    if (antwoord.status === 409 && (await conceptVeranderd(antwoord))) return 'concept veranderd';
+    return afhandeling(antwoord);
+  }
+
+  async verschillenIn(melding: string, versie: number): Promise<readonly VerschilInEenOnderwerp[] | 'geweigerd'> {
+    const pad = `/meldingen/${encodeURIComponent(melding)}/verslag/versies/${versie}/verschillen`;
+    const antwoord = await this.#vraag(pad);
+    if (antwoord.status === 404) return 'geweigerd';
+    if (antwoord.status !== 200) throw new Error(`GET ${pad}: ${antwoord.status}`);
+    const { onderwerpen } = (await antwoord.json()) as {
+      onderwerpen: (
+        | { letter: string; stand: 'ongewijzigd' }
+        | { letter: string; stand: 'gewijzigd'; vorige: { inhoud: string | null }; nieuwe: { inhoud: string | null } }
+      )[];
+    };
+    return onderwerpen.map((o) =>
+      o.stand === 'gewijzigd'
+        ? { letter: o.letter, veranderd: true, vorige: o.vorige.inhoud, nieuwe: o.nieuwe.inhoud }
+        : { letter: o.letter, veranderd: false, vorige: null, nieuwe: null },
+    );
+  }
+
+  async #verstrek(melding: string, bijgewerkt: string | null): Promise<UitkomstVerstrekken> {
     const antwoord = await this.#vraag(`/meldingen/${encodeURIComponent(melding)}/verslag/verstrekken`, 'POST', {
-      bijgewerkt: await this.#gezien(melding),
+      bijgewerkt,
     });
     if (antwoord.status === 200) {
       const verstrekt = (await antwoord.json()) as { verslag: string; verstrektOp: string };
@@ -150,6 +239,8 @@ export class WerkMetHetPlatformViaDeApi extends WerkMetHetPlatform {
     // 404: geen toegang (ADR-0020). 422 noemt de reden als veld, en bij een leeg onderwerp de lege letters
     // (ADR-0028, aanvulling 2026-11-14); de zin in `message` leest de driver niet.
     if (antwoord.status === 404) return { geweigerd: 'geen toegang' };
+    // B5: het concept is opgeslagen na wat de consulent zag (409 met de reden als veld).
+    if (antwoord.status === 409 && (await conceptVeranderd(antwoord))) return { geweigerd: 'concept veranderd' };
     if (antwoord.status === 422) {
       const { reden, leeg } = (await antwoord.json()) as { reden?: unknown; leeg?: unknown };
       if (reden === 'leeg onderwerp' && Array.isArray(leeg) && leeg.every((l) => typeof l === 'string')) {
@@ -360,8 +451,9 @@ export class WerkMetHetPlatformViaDeApi extends WerkMetHetPlatform {
   // teams van dit scenario; een team dat de beheerder aanmaakt, heet met het achtervoegsel van het scenario, en zijn ID
   // van het systeem legt de driver vast.
 
-  async mijnTeams(): Promise<readonly EigenTeam[]> {
+  async mijnTeams(): Promise<readonly EigenTeam[] | 'geweigerd'> {
     const antwoord = await this.#vraag('/mijn-teams');
+    if (antwoord.status === 403) return 'geweigerd';
     if (antwoord.status !== 200) throw new Error(`GET /mijn-teams: ${antwoord.status}`);
     const { teams } = (await antwoord.json()) as { teams: { id: string; consulenten: { naam: string | null }[] }[] };
     return teams.flatMap((t) => {
@@ -441,6 +533,12 @@ const onderwerp = (letter: string, aangepast = false) => ({
   inhoud: `Synthetisch: de uitkomst van het onderzoek voor onderwerp ${letter}${aangepast ? ', aangepast na de correctie' : ''}.`,
   herkomst: 'gesprek',
 });
+
+/** Of een 409 de reden `concept veranderd` noemt (besluit B5); leest de body, dus daarna niet opnieuw. */
+async function conceptVeranderd(antwoord: Response): Promise<boolean> {
+  const { reden } = (await antwoord.json()) as { reden?: unknown };
+  return reden === 'concept veranderd';
+}
 
 /** 200 is afgehandeld; 404 (geen toegang), 409 (al afgehandeld) en 422 (invoer) zijn geweigerd (R-017). */
 async function afhandeling(antwoord: Response): Promise<UitkomstAfhandelen> {

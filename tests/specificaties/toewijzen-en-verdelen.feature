@@ -1,6 +1,5 @@
 # language: nl
-# CONCEPT van Claude Code, 2026-12-05. Ter goedkeuring door Matthijs; daarna verplaatst naar tests/specificaties/ (zie
-#   README.md in deze map). Cucumber leest deze map niet.
+# Goedgekeurd door Matthijs, 2026-12-08. Alleen door een mens te wijzigen.
 # Bron: docs/context/wmo-melding/regels.md (R-001, R-005, R-009, R-010, R-022); besluiten-briefing-c.md (C-R01 tot en
 #   met C-R04); ADR-0020, ADR-0027. De code: de use cases apps/api/src/wmo-melding/application/melding-verdelen.ts (na
 #   POST /portaal/meldingen) en melding-herverdelen.ts (POST /meldingen/:id/herverdelen, ook voor een melding zonder

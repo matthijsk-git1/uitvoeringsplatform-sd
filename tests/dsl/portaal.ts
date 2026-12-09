@@ -34,11 +34,17 @@ const laatsteMeldingVan = (inwoner: string): Gemeld => {
   return melding;
 };
 
+/** Of de inwoner in dit scenario een melding deed, voor zichzelf of namens een ander. */
+export const heeftGemeld = (inwoner: string): boolean => gemeld.has(inwoner);
+
 /** Het ID van de melding die de inwoner in dit scenario deed. */
 export const meldingVan = (inwoner: string): string => laatsteMeldingVan(inwoner).bevestiging.melding;
 
 /** De meldingsdatum (JJJJ-MM-DD) van de melding die de inwoner in dit scenario deed, zoals de bevestiging die noemde. */
 export const meldingsdatumVan = (inwoner: string): string => laatsteMeldingVan(inwoner).bevestiging.meldingsdatum;
+/** De uiterste datum van het onderzoek uit de ontvangstbevestiging na het melden (R-008). */
+export const onderzoekUiterlijkVan = (inwoner: string): string =>
+  laatsteMeldingVan(inwoner).bevestiging.onderzoekUiterlijk;
 
 /**
  * De dag in Nederland (R-001, B4). Alleen als grens rond het melden: de API kiest de meldingsdatum zelf, en die moet
@@ -201,6 +207,12 @@ export const OnderzoekUiterlijkBijDeEigenZaak = (inwoner: string) =>
 type ZonderTijdstip = Omit<AuditregelOverMelding, 'tijdstip'>;
 
 /** Wie, wat en waarom over de melding van de inwoner; het tijdstip heeft een eigen vraag. */
+/** Of de inwoner de cliënt is van de melding, volgens de database van de gemeente (R-006, R-007). */
+export const IsCliëntVan = (gemeente: string, melding: string, inwoner: string) =>
+  Question.about(`of ${inwoner} de cliënt is van ${melding}`, (actor) =>
+    BeheerTestgegevens.as(actor).isCliëntVan(gemeente, melding, inwoner),
+  );
+
 export const AuditOverDeMeldingVan = (gemeente: string, inwoner: string) =>
   Question.about(
     `de auditregels in ${gemeente} over de melding van ${inwoner}`,

@@ -24,5 +24,5 @@
     van de verschillen ("versie 1 heeft geen vorige", "een versie die er niet is", "een
     verslag met één versie") en in `correctie.integratie.test.ts` (versie 1 `404`).
   - Scenario: "Bij de eerste versie is er niets te vergelijken" in
-    `docs/ontwerp/concept-specificaties/verslag-versies.feature`.
+    `tests/specificaties/verslag-versies.feature`.
 - Opgesteld door / datum: voorstel, nog niet beoordeeld

@@ -24,5 +24,5 @@
     Heuvelstad, in één transactie in Heuvelstad") en `mijn-teams.integratie.test.ts` ("hanna in
     Heuvelstad krijgt niets van Vlietdorp, ook niet waar haar interne ID daar teamleider is").
   - Scenario: "Een teamleider ziet alleen teams van de eigen gemeente" in
-    `docs/ontwerp/concept-specificaties/mijn-teams.feature`.
+    `tests/specificaties/mijn-teams.feature`.
 - Opgesteld door / datum: voorstel, nog niet beoordeeld

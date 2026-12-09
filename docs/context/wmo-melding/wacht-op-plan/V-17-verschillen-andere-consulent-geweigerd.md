@@ -25,5 +25,5 @@
     teamleider") en in `correctie.integratie.test.ts` (Daan zonder toewijzing `404`, met
     `raadplegen geweigerd` op de melding).
   - Scenario: "Een andere consulent ziet niet wat er veranderde" in
-    `docs/ontwerp/concept-specificaties/verslag-versies.feature`.
+    `tests/specificaties/verslag-versies.feature`.
 - Opgesteld door / datum: voorstel, nog niet beoordeeld

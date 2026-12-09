@@ -3,8 +3,8 @@
 - Regel: R-014 (verstrekken), R-021 (berichten en de kennisgeving)
 - Bron: B-001 art. 2.3.2 lid 8 en 9 [F]; B-007 art. 2:8, 2:10 lid 1, 2:19 onder b en 2:25 [F]; art. 2:10 lid 2 vanaf
   2027-01-01 (Stb. 2023, 183; Stb. 2024, 321, punt 4) [F]; B-006 art. 4 onder a [F]; voorstel
-  `docs/ontwerp/voorstel-bericht-bij-het-verslag.md` [P], nog niet besloten; ADR-0031 en ADR-0028, aanvullingen
-  2026-12-06 (voorgesteld).
+  `docs/ontwerp/voorstel-bericht-bij-het-verslag.md` [P], akkoord van Matthijs op 2026-12-06 en gebouwd (migratie
+  0025); ADR-0031 en ADR-0028, aanvullingen 2026-12-06.
 - Peildatum: 2027-01-12 (dinsdag)
 - Gegeven: inwoner Kees de Hoop (P-1, `BSN-A`) bij gemeente Vlietdorp. Hij stemde in met berichten via het portaal en
   gaf kees.dehoop@example.org op voor de kennisgeving; hij meldde zich niet af. Melding M-1 (meldingsdatum 2026-12-28,

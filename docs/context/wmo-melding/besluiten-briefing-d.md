@@ -214,7 +214,7 @@ portaal, dus zonder de portaalroute zou een verslag verstrekt heten dat de inwon
   onderzoek; hoe dat moet tonen, is een eigen besluit.
   [F] Besloten op 2026-12-05 (besluit 9 in `docs/ontwerp/plan-vervolg-in-sporen.md`): een eigen status "onderzoek
   uitgevoerd"; de melding blijft staan zolang `afgerond` niet bestaat. Gebouwd in spoor 8 (R-002, R-003, R-013;
-  concepten V-TS1 en V-TS2).
+  GC-124 en GC-125, was concepten V-TS1 en V-TS2).
 
 ## 20. Keuzes voor D2 (besloten 2026-10-22)
 

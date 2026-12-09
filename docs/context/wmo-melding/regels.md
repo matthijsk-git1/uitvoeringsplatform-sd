@@ -64,7 +64,7 @@ Code verwijst naar het regel-ID.
   - [Q] Startmoment bij een mondelinge of telefonische melding, en bij een melding die bij een
     partner van de gemeente binnenkomt, zoals een gebiedsteam (B-015).
 - Golden cases: GC-001, GC-002, GC-003 en GC-011; plangelegenheid GC-027 t/m GC-032 en GC-036;
-  ontvangsttijdstip GC-050; concepten V-FD1 en V-FD2 (2028) in `wacht-op-plan/`
+  ontvangsttijdstip GC-050; GC-127 en GC-128 (2028) (voorbereid; in `wacht-op-plan/` tot Matthijs ze verplaatst)
 - Code: `apps/api/src/wmo-melding/domain/onderzoekstermijn.ts`, `plangelegenheid.ts`,
   `meldingsdatum.ts` (B4) en `feestdagen.ts`; het ontvangsttijdstip in `melding-indienen.ts` en
   migratie `0007-ontvangsttijdstip.ts`
@@ -82,11 +82,11 @@ Code verwijst naar het regel-ID.
   - `verstreken`: minder dan 0 dagen
   - `onderzoek uitgevoerd`: het onderzoek is op of vóór de peildatum uitgevoerd (R-013), ongeacht de resterende
     dagen; dan zonder resterende dagen, en ook als het einde van de termijn niet te bepalen is. De melding blijft in
-    de werkvoorraad zolang de status `afgerond` niet bestaat [P] (besluit 9, Matthijs 2026-12-05; concept V-TS1)
+    de werkvoorraad zolang de status `afgerond` niet bestaat [P] (besluit 9, Matthijs 2026-12-05; GC-124)
 - Dat de resterende dagen kalenderdagen zijn, staat er niet letterlijk; het volgt uit R-001
   [A].
 - De grenzen zijn een voorstel en worden later per gemeente configureerbaar binnen kaders.
-- Golden cases: GC-004 tot en met GC-008, en GC-010; concept V-TS1 in `wacht-op-plan/`
+- Golden cases: GC-004 tot en met GC-008, en GC-010; GC-124 (voorbereid; in `wacht-op-plan/` tot Matthijs hem verplaatst)
 - Code: `apps/api/src/wmo-melding/domain/termijnstatus.ts`; de regel per melding in `werkvoorraad-regel.ts`
 
 ## R-003 Sortering werkvoorraad
@@ -98,9 +98,9 @@ Code verwijst naar het regel-ID.
   melding-ID, oplopend (besluit Matthijs, 2026-10-16), zodat de volgorde altijd vastligt.
 - Meldingen zonder te bepalen einde (een jaar buiten de feestdagentabel) staan daarna, op meldingsdatum en ID
   (ADR-0015). Meldingen met de termijnstatus `onderzoek uitgevoerd` (R-002) staan helemaal onderaan, onderling ook
-  volgens deze regel [P] (voorstel bij besluit 9, concept V-TS2; Matthijs kiest). Zo staat bovenaan wat nog binnen
+  volgens deze regel [P] (besluit 9; bevestigd door Matthijs op 2026-12-09 met GC-125). Zo staat bovenaan wat nog binnen
   de termijn moet.
-- Golden cases: GC-009; concept V-TS2 in `wacht-op-plan/`
+- Golden cases: GC-009; GC-125 (voorbereid; in `wacht-op-plan/` tot Matthijs hem verplaatst)
 - Code: `apps/api/src/wmo-melding/domain/werkvoorraad-volgorde.ts`
 
 ## R-004 Status van een melding
@@ -264,7 +264,7 @@ zaak volgen`). Wie nog geen persoon is, krijgt een lege lijst zonder auditregel.
     (nagegaan 2026-12-05). Bestaat het bestand nog ergens?
   - [Q] Hoe een melder aantoont namens een ander te mogen melden (P3).
   - [Q] Een opgegeven BSN dat de BRP niet bevestigt (RG10).
-- Golden cases: GC-023, GC-024 en GC-026. Melden namens een ander, wat de melder daarna niet ziet en dat de
+- Golden cases: GC-023, GC-024 en GC-026; GC-109 tot en met GC-111 (voorbereid; in `wacht-op-plan/` tot Matthijs ze verplaatst). Melden namens een ander, wat de melder daarna niet ziet en dat de
   instemming van de melder niet voor de cliënt geldt, in `tests/specificaties/melden-namens-een-ander.feature` (goedgekeurd door
   Matthijs op 2026-12-08, uitgevoerd sinds 2026-12-09, alleen via de API: het portaal biedt melden namens niet aan)
 - Code: `apps/api/src/wmo-melding/application/melding-indienen.ts`, `eigen-zaak-inzien.ts` en
@@ -336,7 +336,7 @@ zaak volgen`). Wie nog geen persoon is, krijgt een lege lijst zonder auditregel.
   - [Q] Wie het signaal opent en met welke audit; teams met meer of geen teamleiders; een tweede
     signaal als de regel opnieuw draait (`twijfels-briefing-c.md`).
   - [Q] Wie afwezigheid vastlegt en hoe (`twijfels-briefing-c.md`); nu alleen testgegevens.
-- Golden cases: GC-038 t/m GC-043; GC-040 en GC-042 en een afwezige consulent ook in
+- Golden cases: GC-038 t/m GC-043; GC-102 (voorbereid; in `wacht-op-plan/` tot Matthijs hem verplaatst); GC-040 en GC-042 en een afwezige consulent ook in
   `tests/specificaties/toewijzen-en-verdelen.feature` (goedgekeurd door Matthijs op 2026-12-08, uitgevoerd sinds
   2026-12-09, via de API en de browser; caseload, afwezigheid en de laatste toewijzing als testgegevens)
 - Code: `apps/api/src/wmo-melding/domain/verdelen.ts`; de use case
@@ -378,7 +378,7 @@ zaak volgen`). Wie nog geen persoon is, krijgt een lege lijst zonder auditregel.
     met de reden `toewijzing veranderd` en een auditregel `herverdelen geweigerd`, en er verandert niets. Eigen
     productregel [P], besluit 11 (Matthijs, 2026-12-05) en het verplichte veld (Matthijs, 2026-12-06), zoals `bijgewerkt`
     bij het verslag (B5); ADR-0027, aanvulling 2026-12-06; T6 en W7 in `docs/dreigingsmodel/verdelen.md`. Eerst de
-    toets op teamleider en melding (`404`), dan deze, dan de invoer (`422`). Concept V-HV1.
+    toets op teamleider en melding (`404`), dan deze, dan de invoer (`422`). GC-126.
   - Een teamleider die in hetzelfde team ook consulent is, mag een melding naar zichzelf herverdelen,
     en het werk van een andere consulent aan zichzelf overdragen.
     Het blijft zichtbaar in de audit en in de geschiedenis, met een reden. Eigen productregel [P], geen
@@ -399,13 +399,13 @@ zaak volgen`). Wie nog geen persoon is, krijgt een lege lijst zonder auditregel.
     409, elk met een auditregel `taak afhandelen geweigerd` (ADR-0029, aanvulling 2026-12-05). [P] De namen van de
     handeling in het scherm en de audit liggen ter beoordeling voor. [Q] Wanneer de consulent haar afhandelt, zegt de
     regel niet: er is geen termijn.
-- Golden cases: GC-044 t/m GC-049; concept V-HV1 in `wacht-op-plan/`. Toewijzen door de teamleider (een melding
+- Golden cases: GC-044 t/m GC-049; GC-075 tot en met GC-083 (overdragen), GC-100, GC-101 en GC-126 (herverdelen) (voorbereid; in `wacht-op-plan/` tot Matthijs ze verplaatst). Toewijzen door de teamleider (een melding
   zonder consulent herverdelen, met reden "anders") in `tests/specificaties/toewijzen-en-verdelen.feature`, uitgevoerd
   sinds 2026-12-09. Herverdelen naar de huidige consulent en wat
   de vorige consulent daarna ziet in `tests/specificaties/herverdelen-aanvulling.feature` (goedgekeurd door Matthijs op
   2026-12-08, uitgevoerd sinds 2026-12-09, via de API en de werkplek). Werk overdragen in
   `tests/specificaties/overdragen.feature` (goedgekeurd door Matthijs op 2026-12-08, uitgevoerd sinds 2026-12-09: alle
-  negen via de API, zes ook via de werkplek); de concepten V-1 tot en met V-9 in `wacht-op-plan/`
+  negen via de API, zes ook via de werkplek); met GC-075 tot en met GC-083
 - Code: `apps/api/src/wmo-melding/domain/herverdelen.ts` (`toetsReden`, `teOverdragen`, de invoerfouten van
   2026-11-13 in `naarHuidigeConsulent` en `overdrachtAanZelfde`, en `zelfdeToewijzing` van besluit 11); de use cases `melding-herverdelen.ts` en
   `werk-overdragen.ts`; de routes `POST /meldingen/:id/herverdelen` en `POST /teams/:team/overdragen`
@@ -469,7 +469,7 @@ zaak volgen`). Wie nog geen persoon is, krijgt een lege lijst zonder auditregel.
   - Afgeleid, niet opgeslagen; de consulent ziet het bij `GET /meldingen/:id`.
   - In de werkvoorraad van consulent en teamleider: de termijnstatus `onderzoek uitgevoerd` vanaf die dag (R-002,
     besluit 9 van 2026-12-05; `besluiten-briefing-d.md` punt 19), onderaan (R-003).
-- Golden cases: GC-063, GC-064; concepten V-TS1 en V-TS2 in `wacht-op-plan/`. In
+- Golden cases: GC-063, GC-064; GC-103, GC-124 en GC-125 (voorbereid; in `wacht-op-plan/` tot Matthijs ze verplaatst). In
   `tests/specificaties/zaak-voorbereiden.feature` met een verstrekking op een vaste dag als testgegeven (besluit van
   Matthijs, 2026-12-08), uitgevoerd sinds 2026-12-09, via de API en de werkplek
 - Code: `onderzoekUitgevoerd` in `apps/api/src/wmo-melding/domain/verslag.ts`
@@ -520,8 +520,8 @@ zaak volgen`). Wie nog geen persoon is, krijgt een lege lijst zonder auditregel.
   - [Q] Wat de consulent over derden (mantelzorger, netwerk, hun gezondheid) in het verslag mag schrijven
     nu de cliënt de hele verstrekte versie ziet, en of verstrekken dan een tweede persoon vraagt (VS2 in
     `docs/dreigingsmodel/verslag.md`). De vraag aan de privacy officer: `vraag-privacy-officer-vs2.md`.
-- Golden cases: GC-054, GC-055, GC-056, GC-065, GC-066; concepten V-KG5 en V-KG7 (het bericht bij het verslag) in
-  `wacht-op-plan/`
+- Golden cases: GC-054, GC-055, GC-056, GC-065, GC-066; GC-092, GC-093, GC-110, GC-111 en GC-123 (voorbereid; in `wacht-op-plan/` tot Matthijs ze verplaatst); het concept
+  V-KG5 (het bericht bij het verslag) in `wacht-op-plan/`, tot de juridische toets
 - Code: `toetsVerstrekken` in `apps/api/src/wmo-melding/domain/verslag.ts`; de use cases
   `verslag-verstrekken.ts` en `eigen-verslag-inzien.ts`, de reden in `niet-verstrekt.ts`, het bericht met
   `verslagbericht` en `voegVerslagberichtToe` (`verslagopslag.ts`); de routes
@@ -546,7 +546,7 @@ zaak volgen`). Wie nog geen persoon is, krijgt een lege lijst zonder auditregel.
   - Eén auditregel `reageren` met objecttype `verslag` en doel `reageren op eigen zaak`. Weigeren: niet
     de cliënt of geen verstrekte versie `404`, een onbekend antwoord `422`; beide met een auditregel
     `reageren geweigerd`.
-- Golden cases: GC-057, GC-062. De specificatie: `tests/specificaties/reageren-op-het-verslag.feature`, goedgekeurd
+- Golden cases: GC-057, GC-062; GC-084 tot en met GC-088 (voorbereid; in `wacht-op-plan/` tot Matthijs ze verplaatst). De specificatie: `tests/specificaties/reageren-op-het-verslag.feature`, goedgekeurd
   door Matthijs op 2026-12-08, uitgevoerd sinds 2026-12-09 (via de API, en op drie weigeringen na ook via het portaal
   en de werkplek)
 - Code: `apps/api/src/wmo-melding/domain/reactie.ts`; de use case `verslag-reageren.ts`; de route
@@ -565,7 +565,7 @@ zaak volgen`). Wie nog geen persoon is, krijgt een lege lijst zonder auditregel.
   - "Mijn zaak" toont of aanvragen mogelijk is. De API geeft de reden mee (`onderzoek uitgevoerd` of
     `onderzoekstermijn voorbij`); het portaal toont alleen of het kan, met het artikel, niet de reden
     (`ZaakScherm.tsx`). De aanvraag zelf hoort bij briefing E.
-- Golden cases: GC-062; "mijn zaak" voor en na het verstrekken in `tests/specificaties/reageren-op-het-verslag.feature`
+- Golden cases: GC-062; GC-085 en GC-095 (voorbereid; in `wacht-op-plan/` tot Matthijs ze verplaatst); "mijn zaak" voor en na het verstrekken in `tests/specificaties/reageren-op-het-verslag.feature`
 - Code: `aanvragenMogelijk` in `apps/api/src/wmo-melding/domain/reactie.ts`; `eigen-zaak-inzien.ts`
 
 ## R-017 Correctie van het verslag (voorlopig)
@@ -621,7 +621,7 @@ zaak volgen`). Wie nog geen persoon is, krijgt een lege lijst zonder auditregel.
   - [Q] Wanneer een correctie juridisch geweigerd mag worden (`twijfels-briefing-d.md`).
   - [Q] Een correctie op initiatief van de consulent, zonder verzoek (`besluiten-briefing-d.md`, punt 20).
   - [Q] Hoe lang vervangen versies bewaard blijven: de bewaartermijn van het dossier (GC-069).
-- Golden cases: GC-058 t/m GC-061; concept V-KG6 (het bericht bij een nieuwe versie) in `wacht-op-plan/`. De
+- Golden cases: GC-058 t/m GC-061; GC-089 tot en met GC-091, GC-094 en GC-122 (het bericht bij een nieuwe versie) (voorbereid; in `wacht-op-plan/` tot Matthijs ze verplaatst). De
   verschillen tussen versies en "concept veranderd" bij verstrekken en verwerken (besluit B5, #273), zonder golden
   case: `tests/specificaties/verslag-versies.feature`, goedgekeurd door Matthijs op 2026-12-08, uitgevoerd sinds
   2026-12-09 (via de API, en de verschillen bij versie 2 ook via de werkplek)
@@ -660,7 +660,7 @@ zaak volgen`). Wie nog geen persoon is, krijgt een lege lijst zonder auditregel.
     auditregel `raadplegen` per document; zonder herkomst of wie het toevoegde. Niet vrijgegeven of niet
     de cliënt: `404` met `raadplegen geweigerd` op het document (GC-068). Dat is een keuze voor het portaal,
     geen weigering van het wettelijke inzagerecht.
-- Golden cases: GC-067, GC-068
+- Golden cases: GC-067, GC-068; GC-112 tot en met GC-119 (voorbereid; in `wacht-op-plan/` tot Matthijs ze verplaatst)
 - Code: `apps/api/src/wmo-melding/domain/document.ts`; de use cases in `documenten-consulent.ts`; de routes
   in `documenten.controller.ts`; voor de inwoner `documenten-inwoner.ts` en de routes in
   `portaal.controller.ts`; migratie `0014-document.ts`; de inhoud in `apps/api/src/objectopslag/`
@@ -694,7 +694,7 @@ zaak volgen`). Wie nog geen persoon is, krijgt een lege lijst zonder auditregel.
   - [Q] De bewaartermijn van een contactmoment; er wordt nu niets verwijderd.
   - [Q] Contactmomenten zoeken per persoon; vrije tekst; meer onderwerpen; de twijfelregel ("twijfel is
     melding", `twijfels-briefing-b.md` punt 2).
-- Golden cases: GC-033, GC-034, GC-035; concepten V-KG3 en V-KG4 (het bericht na registreren) in `wacht-op-plan/`
+- Golden cases: GC-033, GC-034, GC-035; GC-120 en GC-121 (het bericht na registreren) (voorbereid; in `wacht-op-plan/` tot Matthijs ze verplaatst)
 - Code: `apps/api/src/wmo-melding/domain/contactmoment.ts`; de use cases in `contactmoment.ts`; de routes
   `POST /contactmomenten` en `POST /contactmomenten/:id/melding` in `contactmoment.controller.ts`; migratie
   `0015-contactmoment.ts`
@@ -722,7 +722,7 @@ zaak volgen`). Wie nog geen persoon is, krijgt een lege lijst zonder auditregel.
   - [Q] Wanneer start het onderzoek (`twijfels-briefing-b.md` punt 4); met R-VB3 is dat voor het product
     minder dringend.
   - [Q] De herkomst bij een onderwerp in het verslag laten verwijzen naar het plan (punt 9 van briefing D).
-- Golden cases: GC-037
+- Golden cases: GC-037; GC-119 (voorbereid; in `wacht-op-plan/` tot Matthijs hem verplaatst)
 - Code: `apps/api/src/wmo-melding/application/persoonlijk-plan.ts`; de route
   `POST /portaal/meldingen/:id/persoonlijk-plan` in `portaal.controller.ts`; het scherm in
   `apps/portaal/src/ZaakScherm.tsx`
@@ -807,7 +807,7 @@ zaak volgen`). Wie nog geen persoon is, krijgt een lege lijst zonder auditregel.
   - [Q] Een bericht bij melden namens een ander; post als de inwoner niet instemde (art. 2:8), ook na registreren als
     melding (besluit 10).
   - [Q] Na registreren later dan zeven dagen na het contactmoment noemt het bericht een datum voor het persoonlijk plan
-    die al voorbij is (concept V-KG3).
+    die al voorbij is (GC-120).
   - [Q] De berichtenbox van MijnOverheid (art. 2:19 onder c, art. 2:10 lid 3).
   - [Q] De vragen voor de juridische toets in ADR-0031 (aanvulling 2026-12-05): of de link "ontsluiten" is (met
     optie b erbij niet meer beslissend), of "de termijn" ook bij ontsluiten geldt, of het einde van de
@@ -819,8 +819,8 @@ zaak volgen`). Wie nog geen persoon is, krijgt een lege lijst zonder auditregel.
     bericht met twee datums in de mailbox; daarom dringender. Niet gebouwd.
   - [Q] Na een herstel niet mailen tot de inwoner kiest: past dat bij art. 2:10 lid 1? Juridisch niet getoetst.
 - Golden cases: GC-051; concepten V-KG1 (een kennisgeving in 2027), V-KG2 (een bericht van 31 december, de
-  kennisgeving op 1 januari), V-KG3 en V-KG4 (het bericht na registreren als melding), V-KG5 tot en met V-KG7 (het
-  bericht bij het verslag) in `wacht-op-plan/`. De specificatie: `tests/specificaties/berichten-en-kennisgeving.feature`,
+  kennisgeving op 1 januari), V-KG5 (het bericht bij het verslag) in `wacht-op-plan/`, tot de juridische toets; GC-104
+  tot en met GC-108, GC-120 tot en met GC-123 (voorbereid; in `wacht-op-plan/` tot Matthijs ze verplaatst). De specificatie: `tests/specificaties/berichten-en-kennisgeving.feature`,
   goedgekeurd door Matthijs op 2026-12-08, uitgevoerd sinds 2026-12-09: alle zes via de API, met de kennisgever naast
   de API-run van de omgevingstest en de mail in Mailpit; vier ook via het portaal (besluit van Matthijs, 2026-12-09)
 - Code: `apps/api/src/wmo-melding/domain/bericht.ts` en `kennisgeving.ts` (`linkNaarBericht`, `KENNISGEVINGSTEKST`, `kennisgevingsmail`); de use cases `berichten.ts` en
@@ -844,7 +844,7 @@ zaak volgen`). Wie nog geen persoon is, krijgt een lege lijst zonder auditregel.
   - Teamleiderschap geeft geen toegang tot de inhoud van een melding (T4, R-005).
 - Gebruikt door: de teamwerkvoorraad (T4), herverdelen en overdragen (R-010), en de eigen teams met hun consulenten
   (`GET /mijn-teams`, ADR-0034).
-- Golden cases: GC-016 en GC-017; GC-044 t/m GC-046 via R-010; de scenario's in
+- Golden cases: GC-016 en GC-017; GC-096 tot en met GC-099 (mijn teams) (voorbereid; in `wacht-op-plan/` tot Matthijs ze verplaatst); GC-044 t/m GC-046 via R-010; de scenario's in
   `tests/specificaties/teamwerkvoorraad.feature`, en voor de eigen teams `tests/specificaties/mijn-teams.feature`
   (goedgekeurd door Matthijs op 2026-12-08, zonder golden case; uitgevoerd sinds 2026-12-08, via de API, en op één
   scenario na ook via de werkplek)

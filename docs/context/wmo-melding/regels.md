@@ -334,7 +334,9 @@ zaak volgen`). Wie nog geen persoon is, krijgt een lege lijst zonder auditregel.
   - [Q] Wie het signaal opent en met welke audit; teams met meer of geen teamleiders; een tweede
     signaal als de regel opnieuw draait (`twijfels-briefing-c.md`).
   - [Q] Wie afwezigheid vastlegt en hoe (`twijfels-briefing-c.md`); nu alleen testgegevens.
-- Golden cases: GC-038 t/m GC-043
+- Golden cases: GC-038 t/m GC-043; GC-040 en GC-042 en een afwezige consulent ook in
+  `tests/specificaties/toewijzen-en-verdelen.feature` (goedgekeurd door Matthijs op 2026-12-08, uitgevoerd sinds
+  2026-12-09, via de API en de browser; caseload, afwezigheid en de laatste toewijzing als testgegevens)
 - Code: `apps/api/src/wmo-melding/domain/verdelen.ts`; de use case
   `apps/api/src/wmo-melding/application/melding-verdelen.ts`; migratie `0008-verdelen.ts`
 
@@ -395,7 +397,9 @@ zaak volgen`). Wie nog geen persoon is, krijgt een lege lijst zonder auditregel.
     409, elk met een auditregel `taak afhandelen geweigerd` (ADR-0029, aanvulling 2026-12-05). [P] De namen van de
     handeling in het scherm en de audit liggen ter beoordeling voor. [Q] Wanneer de consulent haar afhandelt, zegt de
     regel niet: er is geen termijn.
-- Golden cases: GC-044 t/m GC-049; concept V-HV1 in `wacht-op-plan/`. Herverdelen naar de huidige consulent en wat
+- Golden cases: GC-044 t/m GC-049; concept V-HV1 in `wacht-op-plan/`. Toewijzen door de teamleider (een melding
+  zonder consulent herverdelen, met reden "anders") in `tests/specificaties/toewijzen-en-verdelen.feature`, uitgevoerd
+  sinds 2026-12-09. Herverdelen naar de huidige consulent en wat
   de vorige consulent daarna ziet in `tests/specificaties/herverdelen-aanvulling.feature` (goedgekeurd door Matthijs op
   2026-12-08, uitgevoerd sinds 2026-12-09, via de API en de werkplek)
 - Code: `apps/api/src/wmo-melding/domain/herverdelen.ts` (`toetsReden`, `teOverdragen`, de invoerfouten van

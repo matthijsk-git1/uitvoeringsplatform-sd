@@ -91,17 +91,20 @@ export const UITGEVOERD: readonly string[] = [
   'Een geweigerde poging staat er niet bij',
   'Bij een melding namens ziet de cliënt de raadplegingen, de melder niet',
   'Een document en het verstrekte verslag staan er ook bij',
-  'Een inwoner van een andere gemeente ziet de raadplegingen van Kees niet', // toewijzen-en-verdelen.feature (R-009, R-010; goedgekeurd door Matthijs op 2026-12-08)
+  'Een inwoner van een andere gemeente ziet de raadplegingen van Kees niet',
+  // mijn-teams.feature (R-022, ADR-0034; goedgekeurd door Matthijs op 2026-12-08)
+  'Een teamleider ziet het eigen team met de consulenten op naam',
+  'Een team waarin de teamleider alleen consulent is, hoort niet bij haar teams',
+  'Een consulent van een ander team staat niet bij de consulenten',
+  'Elk team dat de teamleider te zien krijgt, staat in de audittrail met doel en tijdstip',
+  'Een teamleider ziet alleen teams van de eigen gemeente',
+  'Een consulent kan de teams niet bekijken',
+  // toewijzen-en-verdelen.feature (R-009, R-010; goedgekeurd door Matthijs op 2026-12-08)
   'Bij een gelijke stand krijgt de consulent die het langst geen melding kreeg de nieuwe melding',
   'Een afwezige consulent krijgt geen melding, ook niet met de minste openstaande meldingen',
   'Is niemand in het team beschikbaar, dan blijft de melding bij het team, zonder consulent',
   'Een teamleider wijst een melding zonder consulent toe, en de termijn verandert niet',
 ];
-
-// mijn-teams.feature: goedgekeurd door Matthijs op 2026-12-08 en door hem verplaatst. Uitgesteld tot de DSL,
-// de drivers en de stappen er zijn (spoor 5, stap 4).
-const MIJN_TEAMS_NOG_NIET_GEBOUWD =
-  'de stappen voor mijn-teams zijn nog niet gebouwd: DSL, drivers en stappen (spoor 5)';
 
 // reageren-op-het-verslag.feature: goedgekeurd door Matthijs op 2026-12-08 en door hem verplaatst. Uitgesteld tot de DSL,
 // de drivers en de stappen er zijn (spoor 5, stap 4).
@@ -174,12 +177,6 @@ export const UITGESTELD: Readonly<Record<string, string>> = {
   'Een andere inwoner kan niet reageren op het verslag': REAGEREN_OP_HET_VERSLAG_NOG_NIET_GEBOUWD,
   'Zonder verstrekt verslag kan de inwoner niet reageren': REAGEREN_OP_HET_VERSLAG_NOG_NIET_GEBOUWD,
   'Reageren zonder te zeggen of het verslag klopt, kan niet': REAGEREN_OP_HET_VERSLAG_NOG_NIET_GEBOUWD,
-  'Een teamleider ziet het eigen team met de consulenten op naam': MIJN_TEAMS_NOG_NIET_GEBOUWD,
-  'Een team waarin de teamleider alleen consulent is, hoort niet bij haar teams': MIJN_TEAMS_NOG_NIET_GEBOUWD,
-  'Een consulent van een ander team staat niet bij de consulenten': MIJN_TEAMS_NOG_NIET_GEBOUWD,
-  'Elk team dat de teamleider te zien krijgt, staat in de audittrail met doel en tijdstip': MIJN_TEAMS_NOG_NIET_GEBOUWD,
-  'Een teamleider ziet alleen teams van de eigen gemeente': MIJN_TEAMS_NOG_NIET_GEBOUWD,
-  'Een consulent kan de teams niet bekijken': MIJN_TEAMS_NOG_NIET_GEBOUWD,
 };
 
 /**
@@ -229,6 +226,9 @@ const MELDING_VAN_EEN_ANDERE_GEMEENTE_NIET_TE_KIEZEN =
 
 // Het portaal biedt melden namens een ander niet aan. Via de API in de browserrun kan niet overal: in het cluster is de
 // API van buiten niet bereikbaar en is er geen testclient (dreigingsmodel M2). Besloten door Matthijs, 2026-12-08.
+// mijn-teams.feature: zonder de rol teamleider staat Werk overdragen niet in de kop (de kop van mijn-teams.feature).
+const TEAMS_NIET_AANGEBODEN_AAN_DE_CONSULENT =
+  'zonder de rol teamleider biedt de werkplek Werk overdragen niet aan; de weigering van de API toetst alleen de API-run (T6)';
 const MELDEN_NAMENS_NIET_AANGEBODEN =
   'het portaal biedt melden namens een ander niet aan; alleen de API-run (R-007, R-024)';
 
@@ -266,4 +266,6 @@ export const ALLEEN_VIA_DE_API: Readonly<Record<string, string>> = {
   'Bij een melding namens ziet de cliënt de raadplegingen, de melder niet': MELDEN_NAMENS_NIET_AANGEBODEN,
   'Een inwoner van een andere gemeente ziet de raadplegingen van Kees niet':
     MELDING_VAN_EEN_ANDERE_GEMEENTE_NIET_TE_KIEZEN,
+  // mijn-teams.feature. De andere vijf lopen ook via de browser: de eigen teams op Werk overdragen (ADR-0034).
+  'Een consulent kan de teams niet bekijken': TEAMS_NIET_AANGEBODEN_AAN_DE_CONSULENT,
 };

@@ -1,21 +1,27 @@
 #!/bin/bash
-# De job wijzigingen van ci.yml: zegt per groep jobs of ze voor deze gebeurtenis moeten draaien
-# (ADR-0021, aanvullingen 2026-11-12 en 2026-12-08; ADR-0022, aanvulling 2026-12-08). Schrijft naar
-# GITHUB_OUTPUT, elk precies `ja` of `nee`:
-#   cluster             de job cluster                  (scripts/ci/cluster-nodig.sh)
-#   zwaar               de jobs omgeving en images      (scripts/ci/zware-jobs-nodig.sh)
-#   images_van_anderen  de job images-van-anderen       (scripts/ci/images-van-anderen-nodig.sh)
-# en per antwoord een regel met de reden naar GITHUB_STEP_SUMMARY. Exitcode altijd 0.
+# De job wijzigingen van ci.yml: zegt per job of hij voor deze gebeurtenis moet draaien (ADR-0021, aanvullingen
+# 2026-11-12, 2026-12-08 en 2026-12-09; ADR-0022, aanvulling 2026-12-08). Schrijft naar GITHUB_OUTPUT per job
+# precies `ja` (draaien) of `nee` (overslaan): controles, geheimen, kwetsbaarheden, sast, images, cluster,
+# images_van_anderen (de job images-van-anderen) en omgeving. Per job een regel met de reden naar
+# GITHUB_STEP_SUMMARY. Exitcode altijd 0.
 #
-# Op een pull request: de gewijzigde paden tussen BASE en HEAD (`git diff --name-only --no-renames`,
-# zodat van een hernoemd bestand ook het oude pad telt) door elk van de drie scripts. Bij twijfel
-# `ja`: een andere gebeurtenis (main, de schedule, handmatig: altijd volledig), een BASE of HEAD die
-# geen volledige commit-SHA is, een diff die faalt, of een script dat iets anders zegt dan ja of nee.
-# Een job die ten onrechte overslaat, telt als geslaagd (LES-0003).
+# Een pull request: de gewijzigde paden tussen BASE en HEAD (`git diff --name-only --no-renames`, zodat van een
+#   hernoemd bestand ook het oude pad telt) door cluster-nodig.sh (cluster), zware-jobs-nodig.sh (omgeving en
+#   images) en images-van-anderen-nodig.sh (images-van-anderen). controles en de scans draaien altijd.
+# Een push naar main: een job slaat over als hij op de pull request al groen was op precies dezelfde inhoud
+#   (al-groen.mjs, daar staan de voorwaarden). cluster draait dus als de pull request hem oversloeg.
+# De dagelijkse schedule (DAGELIJKS hieronder, dezelfde regel als in ci.yml): alleen kwetsbaarheden en images, zodat
+#   een nieuwe kwetsbaarheid in wat al op main staat binnen een dag boven komt. Elke andere schedule (de wekelijkse)
+#   en een handmatige run: alles.
+# images-van-anderen draait alleen op een pull request; main heeft de dagelijkse workflow `images van anderen`.
 #
-# Leest GEBEURTENIS, BASE en HEAD uit de omgeving; de workflow geeft ze via env, niet als expressie in
-# run (tegen injectie). CONTROLE_ROOT is de repository voor git (standaard deze). Getest in
-# scripts/ci/test-wijzigingen.sh.
+# Bij twijfel `ja`: een BASE of HEAD die geen volledige commit-SHA is, een diff die faalt, een script dat iets anders
+# zegt dan verwacht, een onbekende gebeurtenis. Een job die ten onrechte overslaat, telt als geslaagd (LES-0003).
+#
+# Leest GEBEURTENIS, BASE, HEAD en SCHEMA (github.event.schedule) uit de omgeving, en geeft REF, SHA, VOOR,
+# GITHUB_REPOSITORY en GH_TOKEN door aan al-groen.mjs; de workflow geeft ze via env, niet als expressie in run
+# (tegen injectie). CONTROLE_ROOT is de repository voor git (standaard deze). Getest in
+# scripts/ci/test-wijzigingen.sh. Vereist bash en git, en voor main node en gh.
 set -uo pipefail
 hier="$(cd "$(dirname "$0")" && pwd)"
 repo="${CONTROLE_ROOT:-$hier/../..}"
@@ -25,44 +31,103 @@ gebeurtenis="${GEBEURTENIS:-}"
 basis="${BASE:-}"
 kop="${HEAD:-}"
 
+# De cron van de dagelijkse scan, letterlijk zoals in ci.yml (test-wijzigingen.sh bewaakt dat ze gelijk zijn).
+DAGELIJKS='37 5 * * 0,2-6'
+# De jobs van ci.yml, behalve wijzigingen zelf, met de naam van hun output (test-wijzigingen.sh bewaakt de lijst).
+JOBS="controles geheimen kwetsbaarheden sast images cluster images_van_anderen omgeving"
+
+# Per job een variabele antwoord_<job> en reden_<job>; geen associatieve array, die kent de bash van macOS niet.
+zet() { # job, ja of nee, reden
+  printf -v "antwoord_$1" '%s' "$2"
+  printf -v "reden_$1" '%s' "$3"
+}
+antwoord() { # job
+  local naam="antwoord_$1"
+  printf '%s' "${!naam}"
+}
+reden() { # job
+  local naam="reden_$1"
+  printf '%s' "${!naam}"
+}
+
 # Alleen een volledige SHA (SHA-1 of SHA-256) gaat naar git: geen taknaam, geen optie.
 sha() { # tekst
   [[ "$1" =~ ^([0-9a-f]{40}|[0-9a-f]{64})$ ]]
 }
 
-paden=""
-twijfel=""
-if [ "$gebeurtenis" != pull_request ]; then
-  twijfel="${gebeurtenis:-geen gebeurtenis}: altijd volledig"
-elif ! sha "$basis" || ! sha "$kop"; then
-  twijfel="BASE of HEAD is geen commit-SHA: bij twijfel ja"
-elif ! paden=$(git -C "$repo" diff --name-only --no-renames "$basis...$kop" 2>/dev/null); then
-  twijfel="git diff faalde: bij twijfel ja"
-fi
+tijdelijk=$(mktemp -d "${TMPDIR:-/tmp}/wijzigingen.XXXXXX") || tijdelijk=""
+trap '[ -z "$tijdelijk" ] || rm -rf "$tijdelijk"' EXIT
 
-reden_bestand=$(mktemp "${TMPDIR:-/tmp}/wijzigingen.XXXXXX") || reden_bestand=/dev/null
-trap '[ "$reden_bestand" = /dev/null ] || rm -f "$reden_bestand"' EXIT
+# Het begin: alles draait. Daarna zegt elke tak hieronder alleen waar hij zeker van is.
+for job in $JOBS; do zet "$job" ja "${gebeurtenis:-geen gebeurtenis}: altijd volledig"; done
+[ "$gebeurtenis" = pull_request ] || zet images_van_anderen nee "alleen op een pull request; main heeft de dagelijkse scan"
 
-besluit() { # naam van de output, script
-  local naam="$1" script="$2" antwoord reden
-  if [ -n "$twijfel" ]; then
-    antwoord=ja
-    reden="$twijfel"
-  else
-    antwoord=$(printf '%s\n' "$paden" | bash "$hier/$script" 2>"$reden_bestand")
-    reden=$(tail -1 "$reden_bestand")
-  fi
+# Vraagt een van de -nodig-scripts of de paden van deze pull request de job raken.
+vraag() { # script, job...
+  local script="$1" uitkomst waarom job
+  shift
+  uitkomst=$(printf '%s\n' "$paden" | bash "$hier/$script" 2>"$tijdelijk/reden")
+  waarom=$(tail -1 "$tijdelijk/reden")
   # Alles wat geen ja of nee is, wordt ja.
-  if [ "$antwoord" != ja ] && [ "$antwoord" != nee ]; then
-    antwoord=ja
-    reden="$script gaf geen ja of nee: bij twijfel ja"
+  if [ "$uitkomst" != ja ] && [ "$uitkomst" != nee ]; then
+    uitkomst=ja
+    waarom="$script gaf geen ja of nee: bij twijfel ja"
   fi
-  echo "$naam=$antwoord" >>"$uit"
-  echo "- \`$naam\`: **$antwoord** ($reden)" >>"$samenvatting"
-  echo "$naam: $antwoord ($reden)"
+  for job in "$@"; do zet "$job" "$uitkomst" "$waarom"; done
 }
 
-besluit cluster cluster-nodig.sh
-besluit zwaar zware-jobs-nodig.sh
-besluit images_van_anderen images-van-anderen-nodig.sh
+case "$gebeurtenis" in
+  pull_request)
+    paden=""
+    twijfel=""
+    if ! sha "$basis" || ! sha "$kop"; then
+      twijfel="BASE of HEAD is geen commit-SHA: bij twijfel ja"
+    elif ! paden=$(git -C "$repo" diff --name-only --no-renames "$basis...$kop" 2>/dev/null); then
+      twijfel="git diff faalde: bij twijfel ja"
+    fi
+    if [ -n "$twijfel" ] || [ -z "$tijdelijk" ]; then
+      for job in $JOBS; do zet "$job" ja "${twijfel:-geen tijdelijke map: bij twijfel ja}"; done
+    else
+      for job in controles geheimen kwetsbaarheden sast; do zet "$job" ja "altijd op een pull request"; done
+      vraag cluster-nodig.sh cluster
+      vraag zware-jobs-nodig.sh images omgeving
+      vraag images-van-anderen-nodig.sh images_van_anderen
+    fi
+    ;;
+  push)
+    # al-groen.mjs schrijft per job die mag overslaan `<job><tab><run-ID>`. Faalt het, of is er geen tijdelijke map,
+    # dan telt geen enkele regel. Een naam buiten JOBS of een regel in een andere vorm wordt genegeerd.
+    waarom="al-groen.mjs gaf geen antwoord: bij twijfel ja"
+    if [ -n "$tijdelijk" ] && node "$hier/al-groen.mjs" >"$tijdelijk/groen" 2>"$tijdelijk/reden"; then
+      waarom=$(tail -1 "$tijdelijk/reden")
+      while IFS=$'\t' read -r naam run rest; do
+        [ -z "$rest" ] && [[ "$run" =~ ^[0-9]+$ ]] || continue
+        for job in $JOBS; do
+          # images-van-anderen draait niet op main; daar valt niets over te slaan.
+          [ "$job" != images_van_anderen ] && [ "$job" = "$naam" ] || continue
+          zet "$job" nee "al groen op de pull request, op dezelfde inhoud (run $run)"
+        done
+      done <"$tijdelijk/groen"
+    fi
+    for job in $JOBS; do
+      [ "$(antwoord "$job")" = nee ] || zet "$job" ja "main: $waarom"
+    done
+    ;;
+  schedule)
+    if [ "${SCHEMA:-}" = "$DAGELIJKS" ]; then
+      for job in $JOBS; do zet "$job" nee "dagelijkse scan: alleen kwetsbaarheden en images"; done
+      zet kwetsbaarheden ja "dagelijkse scan"
+      zet images ja "dagelijkse scan"
+    fi
+    ;;
+esac
+
+for job in $JOBS; do
+  echo "$job=$(antwoord "$job")" >>"$uit"
+  echo "- \`$job\`: **$(antwoord "$job")** ($(reden "$job"))" >>"$samenvatting"
+  echo "$job: $(antwoord "$job") ($(reden "$job"))"
+done
+# Voor wie de log leest: main heeft node en gh nodig (al-groen.mjs). Ontbreekt er een, dan draait op main alles.
+gh_versie=$(gh --version 2>/dev/null | head -1)
+echo "gereedschap: node $(node --version 2>/dev/null || echo ontbreekt), ${gh_versie:-gh ontbreekt}"
 exit 0

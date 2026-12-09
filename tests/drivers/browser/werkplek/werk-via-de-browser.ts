@@ -9,6 +9,7 @@ import {
   type NieuwContactmoment,
   type NieuwDocument,
   type ReactieOpHetVerslag,
+  type ZaakVoorDeConsulent,
   type UitkomstVerwerkenZoalsGeopend,
   type VerschilInEenOnderwerp,
   type Taak,
@@ -74,6 +75,10 @@ export class WerkMetHetPlatformViaDeBrowser extends WerkMetHetPlatform {
 
   bekijkMelding(melding: string): Promise<UitkomstInzien> {
     return meldingscherm.bekijkMelding(this.#ingelogd, melding);
+  }
+
+  zaak(melding: string, peildatum: string | undefined): Promise<ZaakVoorDeConsulent | 'geweigerd'> {
+    return meldingscherm.zaak(this.#ingelogd, melding, peildatum);
   }
 
   pakOp(melding: string): Promise<UitkomstOppakken> {

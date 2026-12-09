@@ -1,5 +1,6 @@
 import type { Page } from 'playwright';
-import type { Taak, UitkomstInzien, UitkomstOppakken } from '../../../dsl/poorten.ts';
+import type { Taak, UitkomstInzien, UitkomstOppakken, ZaakVoorDeConsulent } from '../../../dsl/poorten.ts';
+import { kalenderdatum } from '../datum.ts';
 import { correctieverzoekAnker } from '../../../../apps/werkplek/src/anker.ts';
 import { apiId, uniekId } from '../../context.ts';
 import { type IngelogdePagina, werkplek } from './browser.ts';
@@ -10,6 +11,47 @@ export async function bekijkMelding(ingelogd: IngelogdePagina, melding: string):
   // Een melding uit de specificatie ("M-1") of uit het portaal (bij haar ID van de API), zoals in de API-driver.
   const pagina = await openMelding(ingelogd, melding, apiId(melding));
   return (await pagina.getByRole('alert').isVisible()) ? 'geweigerd' : 'getoond';
+}
+
+/**
+ * De zaak (W2) zoals de consulent haar voorbereidt (R-011, R-013): de kaart Hulpvraag, en onder Termijnen "Einde
+ * onderzoek" en "Onderzoek uitgevoerd" (`onderzoek` in apps/werkplek/src/opmaak.ts). `tekst` is de hele hoofdinhoud.
+ */
+export async function zaak(
+  ingelogd: IngelogdePagina,
+  melding: string,
+  peildatum: string | undefined,
+): Promise<ZaakVoorDeConsulent | 'geweigerd'> {
+  const id = apiId(melding);
+  const pagina = await openMelding(ingelogd, melding, id, peildatum);
+  if (await pagina.getByRole('alert').first().isVisible()) return 'geweigerd';
+  const hulpvraag = pagina.getByRole('region', { name: 'Hulpvraag' }).getByRole('paragraph');
+  const hulpvraagtekst = (await hulpvraag.innerText()).trim();
+  const termijnen = pagina.getByRole('region', { name: 'Termijnen' });
+  const waarde = async (begrip: string) =>
+    (
+      await termijnen
+        .getByRole('term')
+        .filter({ hasText: new RegExp(`^${begrip}$`) })
+        .locator('xpath=following-sibling::dd[1]')
+        .innerText()
+    ).trim();
+  const einde = await waarde('Einde onderzoek');
+  const uitgevoerd = await waarde('Onderzoek uitgevoerd');
+  const op = /^Uitgevoerd op (\d{1,2} \p{L}+ \d{4})/u.exec(uitgevoerd);
+  return {
+    hulpvraag: hulpvraagtekst === 'Geen hulpvraag vastgelegd.' ? null : hulpvraagtekst,
+    einddatum: einde === 'onbekend' ? null : kalenderdatum(einde),
+    onderzoek: {
+      dag: op?.[1] ? kalenderdatum(op[1]) : null,
+      binnenTermijn: uitgevoerd.includes('binnen de termijn')
+        ? 'ja'
+        : uitgevoerd.includes('na het einde van de termijn')
+          ? 'nee'
+          : null,
+    },
+    tekst: await pagina.getByRole('main').innerText(),
+  };
 }
 
 export async function pakOp(ingelogd: IngelogdePagina, melding: string): Promise<UitkomstOppakken> {
@@ -82,9 +124,11 @@ export async function openMelding(
   ingelogd: IngelogdePagina,
   melding: string,
   id: string = uniekId(melding),
+  peildatum?: string,
 ): Promise<Page> {
   const pagina = await ingelogd();
-  await pagina.goto(werkplek(`/meldingen/${encodeURIComponent(id)}`));
+  const pad = `/meldingen/${encodeURIComponent(id)}`;
+  await pagina.goto(werkplek(peildatum ? `${pad}?peildatum=${peildatum}` : pad));
   await pagina
     .getByRole('term')
     .filter({ hasText: /^Status$/ })

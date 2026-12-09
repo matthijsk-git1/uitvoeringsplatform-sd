@@ -189,6 +189,17 @@ export interface EigenTeam {
   readonly consulenten: readonly (string | null)[];
 }
 
+/** Eén melding zoals de consulent haar bij het voorbereiden ziet (R-011, R-013): de zaak in de werkplek. */
+export interface ZaakVoorDeConsulent {
+  readonly hulpvraag: string | null;
+  /** De uiterste datum van het onderzoek (JJJJ-MM-DD), of null als die niet te bepalen is (R-001). */
+  readonly einddatum: string | null;
+  /** De dag (JJJJ-MM-DD) waarop het onderzoek is uitgevoerd, en of dat binnen de termijn was (R-013). */
+  readonly onderzoek: { readonly dag: string | null; readonly binnenTermijn: 'ja' | 'nee' | null };
+  /** Alles wat de zaak laat zien, als tekst: om te toetsen dat er niets van een andere melding in staat (GC-052). */
+  readonly tekst: string;
+}
+
 /** Wat een consulent of teamleider op het platform doet, via de API of via de werkplek. */
 export abstract class WerkMetHetPlatform extends Ability {
   /** Aanmelden, zoals de medewerker de werkplek opent (in de browser: inloggen; de werkvoorraad is het startscherm). */
@@ -197,6 +208,8 @@ export abstract class WerkMetHetPlatform extends Ability {
   /** De teamwerkvoorraad van een teamleider (ADR-0020). */
   abstract teamwerkvoorraad(peildatum: string | undefined): Promise<readonly Werkvoorraadregel[]>;
   abstract bekijkMelding(melding: string): Promise<UitkomstInzien>;
+  /** De zaak van één melding (R-011, R-013), of geweigerd (ADR-0020); optioneel met een peildatum (ADR-0015). */
+  abstract zaak(melding: string, peildatum: string | undefined): Promise<ZaakVoorDeConsulent | 'geweigerd'>;
   abstract pakOp(melding: string): Promise<UitkomstOppakken>;
   /** De status zoals de consulent die ziet bij het inzien van de melding. */
   abstract statusVan(melding: string): Promise<string>;
@@ -381,6 +394,20 @@ export abstract class BeheerTestgegevens extends Ability {
     team: string,
     consulent: string | null,
   ): Promise<void>;
+  /**
+   * Een melding van een inwoner, met de inwoner als cliënt (bij zijn BSN), toegewezen aan een consulent; met een
+   * synthetische hulpvraag en zo nodig afgerond (zaak-voorbereiden.feature). Als testgegeven, zonder auditregel.
+   */
+  abstract meldingVanInwoner(
+    melding: string,
+    inwoner: string,
+    consulent: string,
+    opties: { readonly hulpvraag: boolean; readonly afgerond: boolean },
+  ): Promise<void>;
+  /** Versie 1 van het verslag, verstrekt op die dag om 10:00 Nederlandse tijd (R-013), als testgegeven (ADR-0015). */
+  abstract verslagVerstrektOp(melding: string, dag: string): Promise<void>;
+  /** Wat een melding herkenbaar maakt in een andere zaak: haar ID van de API en haar hulpvraag. */
+  abstract kenmerkenVan(melding: string): Promise<readonly string[]>;
   /** De status zoals die in de database van de gemeente staat, buiten de gebruiker om. */
   abstract statusVan(gemeente: string, melding: string): Promise<string>;
   /** Elke auditregel over een melding in de audittrail van een gemeente, ongeacht wie hem schreef. */

@@ -98,6 +98,9 @@ bash scripts/ci/test-wijzigingen.sh
 stap "Wat main mag overslaan (ADR-0021)" "Alleen een job die op de pull request al groen was op precies dezelfde inhoud, hoogstens 24 uur geleden"
 bash scripts/ci/test-al-groen.sh
 
+stap "De poort van een pull request (ADR-0021)" "De zware jobs slaan alleen over als de pull request een draft is of achterloopt op main; bij twijfel draaien ze"
+bash scripts/ci/test-poort.sh
+
 stap "Meetscript voor het verbruik van Actions" "De afronding per job, de prijs per runner, en geen half rapport bij gegevens die niet compleet zijn"
 node scripts/ci/test-actions-verbruik.mjs
 

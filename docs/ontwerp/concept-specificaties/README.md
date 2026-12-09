@@ -79,6 +79,9 @@ API, en vier ook via het portaal in de browser. Alleen via de API: een inwoner v
 de kop van het bestand, en de melding namens, omdat het portaal melden namens een ander niet aanbiedt (besluit van
 Matthijs, 2026-12-08).
 
+**Stand 2026-12-09:** `herverdelen-aanvulling.feature` wordt uitgevoerd (spoor 5, stap 4): alle drie scenario's via de
+API en via de werkplek in de browser (de teamwerkvoorraad, de zaak en de eigen werkvoorraad).
+
 Ook op 2026-12-07: een concept van spoor 9 (`../plan-beheer-teams-en-medewerkers.md`, stap 6; BH1 tot en met BH10
 akkoord op 2026-12-07). Gelezen met de Gherkin-parser van het project. Bram en Lotte zijn de testbeheerders in de
 realms, met alleen de rol `beheerder` (ADR-0035).

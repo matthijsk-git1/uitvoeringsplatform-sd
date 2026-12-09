@@ -91,7 +91,10 @@ export const UITGEVOERD: readonly string[] = [
   'Een geweigerde poging staat er niet bij',
   'Bij een melding namens ziet de cliënt de raadplegingen, de melder niet',
   'Een document en het verstrekte verslag staan er ook bij',
-  'Een inwoner van een andere gemeente ziet de raadplegingen van Kees niet',
+  'Een inwoner van een andere gemeente ziet de raadplegingen van Kees niet', // herverdelen-aanvulling.feature (R-010, T3; goedgekeurd door Matthijs op 2026-12-08)
+  'Herverdelen naar de consulent die de melding al heeft, kan niet',
+  'Na herverdelen kan de vorige consulent de melding niet meer inzien',
+  'Na herverdelen staat de melding niet meer in de werkvoorraad van de vorige consulent',
 ];
 
 // mijn-teams.feature: goedgekeurd door Matthijs op 2026-12-08 en door hem verplaatst. Uitgesteld tot de DSL,
@@ -119,11 +122,6 @@ const ZAAK_VOORBEREIDEN_NOG_NIET_GEBOUWD =
 const TOEWIJZEN_EN_VERDELEN_NOG_NIET_GEBOUWD =
   'de stappen voor toewijzen-en-verdelen zijn nog niet gebouwd: DSL, drivers en stappen (spoor 5)';
 
-// herverdelen-aanvulling.feature: goedgekeurd door Matthijs op 2026-12-08 en door hem verplaatst. Uitgesteld tot de DSL,
-// de drivers en de stappen er zijn (spoor 5, stap 4).
-const HERVERDELEN_AANVULLING_NOG_NIET_GEBOUWD =
-  'de stappen voor herverdelen-aanvulling zijn nog niet gebouwd: DSL, drivers en stappen (spoor 5)';
-
 // berichten-en-kennisgeving.feature: goedgekeurd door Matthijs op 2026-12-08 en door hem verplaatst. Uitgesteld tot de DSL,
 // de drivers en de stappen er zijn (spoor 5, stap 4).
 const BERICHTEN_EN_KENNISGEVING_NOG_NIET_GEBOUWD =
@@ -147,10 +145,6 @@ export const UITGESTELD: Readonly<Record<string, string>> = {
   'Staat er een nieuw bericht klaar, dan krijgt de inwoner een e-mail op het opgegeven adres':
     BERICHTEN_EN_KENNISGEVING_NOG_NIET_GEBOUWD,
   'Wie zich afmeldt voor de kennisgeving, krijgt geen e-mail': BERICHTEN_EN_KENNISGEVING_NOG_NIET_GEBOUWD,
-  'Herverdelen naar de consulent die de melding al heeft, kan niet': HERVERDELEN_AANVULLING_NOG_NIET_GEBOUWD,
-  'Na herverdelen kan de vorige consulent de melding niet meer inzien': HERVERDELEN_AANVULLING_NOG_NIET_GEBOUWD,
-  'Na herverdelen staat de melding niet meer in de werkvoorraad van de vorige consulent':
-    HERVERDELEN_AANVULLING_NOG_NIET_GEBOUWD,
   'Bij een gelijke stand krijgt de consulent die het langst geen melding kreeg de nieuwe melding':
     TOEWIJZEN_EN_VERDELEN_NOG_NIET_GEBOUWD,
   'Een afwezige consulent krijgt geen melding, ook niet met de minste openstaande meldingen':

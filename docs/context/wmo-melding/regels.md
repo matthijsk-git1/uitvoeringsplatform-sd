@@ -395,7 +395,9 @@ zaak volgen`). Wie nog geen persoon is, krijgt een lege lijst zonder auditregel.
     409, elk met een auditregel `taak afhandelen geweigerd` (ADR-0029, aanvulling 2026-12-05). [P] De namen van de
     handeling in het scherm en de audit liggen ter beoordeling voor. [Q] Wanneer de consulent haar afhandelt, zegt de
     regel niet: er is geen termijn.
-- Golden cases: GC-044 t/m GC-049; concept V-HV1 in `wacht-op-plan/`
+- Golden cases: GC-044 t/m GC-049; concept V-HV1 in `wacht-op-plan/`. Herverdelen naar de huidige consulent en wat
+  de vorige consulent daarna ziet in `tests/specificaties/herverdelen-aanvulling.feature` (goedgekeurd door Matthijs op
+  2026-12-08, uitgevoerd sinds 2026-12-09, via de API en de werkplek)
 - Code: `apps/api/src/wmo-melding/domain/herverdelen.ts` (`toetsReden`, `teOverdragen`, de invoerfouten van
   2026-11-13 in `naarHuidigeConsulent` en `overdrachtAanZelfde`, en `zelfdeToewijzing` van besluit 11); de use cases `melding-herverdelen.ts` en
   `werk-overdragen.ts`; de routes `POST /meldingen/:id/herverdelen` en `POST /teams/:team/overdragen`

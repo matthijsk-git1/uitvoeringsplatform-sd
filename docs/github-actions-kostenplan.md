@@ -444,10 +444,13 @@ Wat wel slimmer draait, met het risico erbij:
 - [P] Een budget van $100 per maand zonder stop: de meldingen komen dan bij $75, $90 en $100. Staat er een stop
   op, dan stopt bij het bereiken van het budget ook elke scan en kan er niets meer gemerged worden. [Q] Wil
   Matthijs daarnaast een harde grens tegen een ontspoorde maand, bijvoorbeeld $250?
-- [P] Een meetscript in de repo (`scripts/ci/actions-verbruik.mjs`, werknaam) dat doet wat deze analyse met de
-  hand deed: de runs en jobs van een periode ophalen en per workflow, job en trigger de minuten, de kosten, de
-  afgebroken en mislukte runs geven. Geen nieuwe dependency. Maandelijks draaien, de uitkomst in
-  `docs/voortgang/`.
+- [F] Het meetscript `scripts/ci/actions-verbruik.mjs` (sinds 2026-12-09) doet wat deze analyse met de hand
+  deed: de runs en jobs van een periode ophalen en per workflow, job en gebeurtenis de minuten, de kosten, de
+  afgebroken en mislukte runs geven, met de maten uit de tabel hieronder. Geen nieuwe dependency. Maandelijks
+  draaien, de uitkomst in `docs/reviews/` met de datum in de naam (`docs/voortgang/` is sinds 2026-10-28
+  gesloten). De nulmeting: `docs/reviews/2026-12-09-actions-verbruik-nulmeting.md`, over 9 november tot en met 8
+  december. Ze telt heel 8 december mee en komt daardoor iets hoger uit dan de cijfers in dit plan (17.056
+  tegen 16.437 minuten).
 - Meten of het werkte, een maand na de quick wins. Per gemergde PR, zodat meer of minder bouwen het beeld niet
   vertekent:
 

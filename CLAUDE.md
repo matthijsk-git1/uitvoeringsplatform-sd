@@ -152,6 +152,12 @@ TypeScript strict; geen `any` zonder reden in een commentaar.
   twijfel, op main, in de schedule en handmatig draait alles; `controles` en de scans draaien altijd. Leest
   `GEBEURTENIS`, `BASE` en `HEAD` (ADR-0021, aanvulling 2026-12-08; getest in `scripts/ci/test-wijzigingen.sh`
   en `test-zware-jobs-nodig.sh`, in `pnpm controle`; vereist git)
+- `node scripts/ci/actions-verbruik.mjs [--van JJJJ-MM-DD] [--tot JJJJ-MM-DD]`: het verbruik van GitHub Actions over
+  een periode (standaard de laatste 30 dagen) als Markdown: per workflow, gebeurtenis en job de runs, minuten en
+  kosten, de afgebroken en mislukte runs, en de maten uit `docs/github-actions-kostenplan.md` (hoofdstuk 7). Rekent
+  de minuten na uit de jobs (per job naar boven afgerond); de factuur is leidend. Maandelijks, de uitkomst in
+  `docs/reviews/` met de datum in de naam. Met `--bewaar <map>` en `--gegevens <map>` opnieuw rekenen zonder op te halen. Vereist een
+  ingelogde `gh`; duurt enkele minuten (getest in `scripts/ci/test-actions-verbruik.mjs`, in `pnpm controle`)
 - `pnpm controle`: alle controles die de pipeline ook draait, behalve de omgevingstest; vereist kubectl en de
   binaries van postgres (`initdb`, `pg_ctl`, `psql`, `pg_dump`, `pg_restore`; voor `scripts/ci/test-herstel-audit.sh`)
 - `pnpm controle:omgeving`: start postgres en Keycloak met wegwerpwachtwoorden, controleert

@@ -34,6 +34,9 @@ const laatsteMeldingVan = (inwoner: string): Gemeld => {
   return melding;
 };
 
+/** Of de inwoner in dit scenario een melding deed, voor zichzelf of namens een ander. */
+export const heeftGemeld = (inwoner: string): boolean => gemeld.has(inwoner);
+
 /** Het ID van de melding die de inwoner in dit scenario deed. */
 export const meldingVan = (inwoner: string): string => laatsteMeldingVan(inwoner).bevestiging.melding;
 
@@ -201,6 +204,12 @@ export const OnderzoekUiterlijkBijDeEigenZaak = (inwoner: string) =>
 type ZonderTijdstip = Omit<AuditregelOverMelding, 'tijdstip'>;
 
 /** Wie, wat en waarom over de melding van de inwoner; het tijdstip heeft een eigen vraag. */
+/** Of de inwoner de cliënt is van de melding, volgens de database van de gemeente (R-006, R-007). */
+export const IsCliëntVan = (gemeente: string, melding: string, inwoner: string) =>
+  Question.about(`of ${inwoner} de cliënt is van ${melding}`, (actor) =>
+    BeheerTestgegevens.as(actor).isCliëntVan(gemeente, melding, inwoner),
+  );
+
 export const AuditOverDeMeldingVan = (gemeente: string, inwoner: string) =>
   Question.about(
     `de auditregels in ${gemeente} over de melding van ${inwoner}`,

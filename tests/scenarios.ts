@@ -98,7 +98,11 @@ export const UITGEVOERD: readonly string[] = [
   'Een consulent van een ander team staat niet bij de consulenten',
   'Elk team dat de teamleider te zien krijgt, staat in de audittrail met doel en tijdstip',
   'Een teamleider ziet alleen teams van de eigen gemeente',
-  'Een consulent kan de teams niet bekijken',
+  'Een consulent kan de teams niet bekijken', // melden-namens-een-ander.feature (R-007, R-014; goedgekeurd door Matthijs op 2026-12-08)
+  'Een inwoner meldt namens een ander; de melding staat bij de zaken van de cliënt',
+  'Wie namens een ander meldde, ziet de inhoud van de melding niet',
+  'Wie namens een ander meldde, leest het verslag niet; de cliënt wel',
+  'Instemmen bij een melding namens een ander geldt niet voor de cliënt',
 ];
 
 // reageren-op-het-verslag.feature: goedgekeurd door Matthijs op 2026-12-08 en door hem verplaatst. Uitgesteld tot de DSL,
@@ -131,17 +135,7 @@ const HERVERDELEN_AANVULLING_NOG_NIET_GEBOUWD =
 const BERICHTEN_EN_KENNISGEVING_NOG_NIET_GEBOUWD =
   'de stappen voor berichten-en-kennisgeving zijn nog niet gebouwd: DSL, drivers en stappen (spoor 5)';
 
-// melden-namens-een-ander.feature: goedgekeurd door Matthijs op 2026-12-08 en door hem verplaatst. Uitgesteld tot de DSL,
-// de drivers en de stappen er zijn (spoor 5, stap 4).
-const MELDEN_NAMENS_EEN_ANDER_NOG_NIET_GEBOUWD =
-  'de stappen voor melden-namens-een-ander zijn nog niet gebouwd: DSL, drivers en stappen (spoor 5)';
-
 export const UITGESTELD: Readonly<Record<string, string>> = {
-  'Een inwoner meldt namens een ander; de melding staat bij de zaken van de cliënt':
-    MELDEN_NAMENS_EEN_ANDER_NOG_NIET_GEBOUWD,
-  'Wie namens een ander meldde, ziet de inhoud van de melding niet': MELDEN_NAMENS_EEN_ANDER_NOG_NIET_GEBOUWD,
-  'Wie namens een ander meldde, leest het verslag niet; de cliënt wel': MELDEN_NAMENS_EEN_ANDER_NOG_NIET_GEBOUWD,
-  'Instemmen bij een melding namens een ander geldt niet voor de cliënt': MELDEN_NAMENS_EEN_ANDER_NOG_NIET_GEBOUWD,
   'De inwoner opent de ontvangstbevestiging bij de berichten': BERICHTEN_EN_KENNISGEVING_NOG_NIET_GEBOUWD,
   'Een inwoner kan het bericht van een ander niet openen': BERICHTEN_EN_KENNISGEVING_NOG_NIET_GEBOUWD,
   'De inwoner geeft een e-mailadres op voor de kennisgeving': BERICHTEN_EN_KENNISGEVING_NOG_NIET_GEBOUWD,
@@ -276,4 +270,10 @@ export const ALLEEN_VIA_DE_API: Readonly<Record<string, string>> = {
     MELDING_VAN_EEN_ANDERE_GEMEENTE_NIET_TE_KIEZEN,
   // mijn-teams.feature. De andere vijf lopen ook via de browser: de eigen teams op Werk overdragen (ADR-0034).
   'Een consulent kan de teams niet bekijken': TEAMS_NIET_AANGEBODEN_AAN_DE_CONSULENT,
+  // melden-namens-een-ander.feature: alle vier, met de reden uit de kop van het bestand. Elk scenario begint met een
+  // melding namens een ander, en die biedt het portaal niet aan (ADR-0026).
+  'Een inwoner meldt namens een ander; de melding staat bij de zaken van de cliënt': MELDEN_NAMENS_NIET_AANGEBODEN,
+  'Wie namens een ander meldde, ziet de inhoud van de melding niet': MELDEN_NAMENS_NIET_AANGEBODEN,
+  'Wie namens een ander meldde, leest het verslag niet; de cliënt wel': MELDEN_NAMENS_NIET_AANGEBODEN,
+  'Instemmen bij een melding namens een ander geldt niet voor de cliënt': MELDEN_NAMENS_NIET_AANGEBODEN,
 };

@@ -1,7 +1,7 @@
 import { Given, Then, When } from '@cucumber/cucumber';
 import { Ensure, contain, equals, isTrue } from '@serenity-js/assertions';
 import { actorCalled } from '@serenity-js/core';
-import { MeldZichVoorZichzelf, meldingVan } from '../dsl/portaal.ts';
+import { IsCliëntVan, MeldZichVoorZichzelf, heeftGemeld, meldingVan } from '../dsl/portaal.ts';
 import {
   AfhandelingVanDeCorrectie,
   DagVanVerstrekkenKlopt,
@@ -25,13 +25,18 @@ import {
   verslagVan,
 } from '../dsl/verslag.ts';
 import { AuditregelsOver, HeeftEenTijdstip } from '../dsl/werkvoorraad.ts';
-import { bekend, laatste } from './gedeeld.ts';
+import { achtergrond, bekend, laatste } from './gedeeld.ts';
 import { TESTBEHEER } from './serenity.ts';
 
 // Stappen voor verslag-en-correctie.feature (R-012, R-014, R-017; ADR-0028, ADR-0029). Alleen de DSL; geen HTTP of
 // database. "Het verslag" zonder naam is dat bij de melding die in dit scenario aan de consulent is toegewezen.
 
 const cliënt = (): string => bekend(laatste.inwoner, 'cliënt van het verslag');
+const gemeenteVan = (inwoner: string): string => {
+  const gevonden = achtergrond.inwoners.find((i) => i.naam === inwoner);
+  if (!gevonden) throw new Error(`De achtergrond noemt de gemeente van ${inwoner} niet`);
+  return gevonden.gemeente;
+};
 
 // --- Achtergrond en voorbereiding ---
 
@@ -112,12 +117,21 @@ Then('wordt dat geweigerd, met de letter van het lege onderwerp', () =>
   actorCalled(TESTBEHEER).attemptsTo(Ensure.that(RedenVanDeWeigering(cliënt()), equals('leeg onderwerp g'))),
 );
 
+// R-014: de instemming van de cliënt telt. De genoemde inwoner is de cliënt van de melding; bij een melding namens een
+// ander is dat niet de melder (melden-namens-een-ander.feature).
 Then('wordt dat geweigerd, omdat {string} niet heeft ingestemd met berichten via het portaal', (inwoner: string) =>
-  actorCalled(TESTBEHEER).attemptsTo(Ensure.that(RedenVanDeWeigering(inwoner), equals('geen instemming'))),
+  actorCalled(TESTBEHEER).attemptsTo(
+    Ensure.that(RedenVanDeWeigering(cliënt()), equals('geen instemming')),
+    Ensure.that(IsCliëntVan(gemeenteVan(inwoner), meldingVan(cliënt()), inwoner), isTrue()),
+  ),
 );
 
+// De melding van de inwoner zelf; meldde hij in dit scenario niet, dan die van het scenario, die een ander namens hem
+// deed (melden-namens-een-ander.feature).
 Then('kan {string} geen verslag lezen in het portaal', (naam: string) =>
-  actorCalled(naam).attemptsTo(Ensure.that(HetVerslagInHetPortaal(naam), equals('geweigerd'))),
+  actorCalled(naam).attemptsTo(
+    Ensure.that(HetVerslagInHetPortaal(heeftGemeld(naam) ? naam : cliënt()), equals('geweigerd')),
+  ),
 );
 
 When('{string} probeert het verslag bij de melding van {string} te lezen', (naam: string, inwoner: string) => {

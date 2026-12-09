@@ -1,4 +1,4 @@
-# V-29: Zolang het verslag niet is verstrekt, is het onderzoek niet uitgevoerd
+# GC-103: Zolang het verslag niet is verstrekt, is het onderzoek niet uitgevoerd
 
 - Regel: R-013 (onderzoek uitgevoerd), voorlopig; R-011, R-005
 - Bron: het college voert het onderzoek uit overeenkomstig lid 2 tot en met 8, en lid 8 is het

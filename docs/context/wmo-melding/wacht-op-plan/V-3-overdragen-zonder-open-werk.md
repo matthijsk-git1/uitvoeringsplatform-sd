@@ -1,4 +1,4 @@
-# V-3: Zonder werk dat niet is afgerond, gaat er niets over
+# GC-077: Zonder werk dat niet is afgerond, gaat er niets over
 
 - Regel: R-010 (herverdelen en overdragen), voorlopig
 - Bron: alles van de consulent in het team wat niet `afgerond` is, gaat over; per melding een
@@ -24,7 +24,7 @@
     `WerkOverdragen` (`werk-overdragen.ts`) schrijft per overgedragen melding een auditregel,
     dus bij nul meldingen geen. De route geeft dan een lege lijst `meldingen`; het scherm zegt
     dat er niets is overgedragen.
-  - Geen unit- of integratietest toetst dit pad nu; die komt bij het overnemen van deze case.
+  - Getoetst in `werk-overdragen.voorbeeldcasussen.test.ts`, met het GC-nummer vooraan.
   - Dat `C-15` toegang houdt tot de afgeronde `M-3`, is een [Q] in R-010 (GC-047); deze case
     toetst dat niet.
   - Scenario: "Zonder werk dat niet is afgerond, gaat er niets over" in

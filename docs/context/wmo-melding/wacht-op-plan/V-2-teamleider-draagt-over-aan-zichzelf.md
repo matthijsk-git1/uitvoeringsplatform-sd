@@ -1,4 +1,4 @@
-# V-2: Een teamleider die ook consulent is in het team, draagt het werk aan zichzelf over
+# GC-076: Een teamleider die ook consulent is in het team, draagt het werk aan zichzelf over
 
 - Regel: R-010 (herverdelen en overdragen), voorlopig; R-022
 - Bron: overdragen aan jezelf mag, met een reden, zichtbaar in audit en geschiedenis: R-010,
@@ -27,7 +27,7 @@
     consulent is in het team, niet dat het een ander is dan de teamleider. De eigenaar van de
     taak is afgeleid: de consulent aan wie de melding nu is toegewezen (ADR-0029).
   - Geen unit- of integratietest toetst dit pad nu, en geen testgebruiker heeft beide rollen in
-    de realm (E1). De test komt bij het overnemen van deze case.
+    de realm (E1). De unittest staat in `werk-overdragen.voorbeeldcasussen.test.ts`, met het GC-nummer vooraan.
   - Scenario: "Een teamleider die ook consulent is in het team, draagt het werk aan zichzelf
     over" in `tests/specificaties/overdragen.feature`.
 - Opgesteld door / datum: voorstel, nog niet beoordeeld

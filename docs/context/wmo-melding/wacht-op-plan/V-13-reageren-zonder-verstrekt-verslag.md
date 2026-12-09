@@ -1,4 +1,4 @@
-# V-13: Zonder verstrekt verslag kan de inwoner niet reageren
+# GC-087: Zonder verstrekt verslag kan de inwoner niet reageren
 
 - Regel: R-015 (reageren op het verslag), R-014, voorlopig; R-005
 - Bron: reageren kan alleen op de laatste verstrekte versie; zonder verstrekte versie `404`

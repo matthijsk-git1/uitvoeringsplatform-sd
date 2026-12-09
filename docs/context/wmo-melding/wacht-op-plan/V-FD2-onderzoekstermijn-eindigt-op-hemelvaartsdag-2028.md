@@ -1,4 +1,4 @@
-# V-FD2: De onderzoekstermijn eindigt op Hemelvaartsdag 2028 (concept)
+# GC-128: De onderzoekstermijn eindigt op Hemelvaartsdag 2028
 
 - Regel: R-001 (onderzoekstermijn, besluiten B1 en B2)
 - Bron: B-001 art. 2.3.2 lid 1 [F]; B-006 art. 1 lid 1 en art. 3 lid 1 [F]; Hemelvaartsdag 2028: B-053 en B-054
@@ -15,4 +15,4 @@
   - Concept, opgesteld door de agent van spoor 8 voor de eigenaar. De golden case schrijft Matthijs.
   - Dat Hemelvaartsdag op donderdag 25 mei valt, past bij de gelijkstelling van vrijdag 26 mei 2028 (B-009) en staat
     in twee publicaties in de Staatscourant (B-053, B-054).
-- Opgesteld door / datum: voorstel, nog niet beoordeeld (Claude Code, spoor 8, 2026-12-06)
+- Opgesteld door / datum: voorstel, nog niet beoordeeld

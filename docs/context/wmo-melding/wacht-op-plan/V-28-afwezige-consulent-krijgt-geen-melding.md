@@ -1,4 +1,4 @@
-# V-28: Een afwezige consulent krijgt geen melding, ook niet met de laagste caseload
+# GC-102: Een afwezige consulent krijgt geen melding, ook niet met de laagste caseload
 
 - Regel: C-R02 (verdelen op caseload), R-009, voorlopig
 - Bron: alleen consulenten in het team die op de peildatum niet afwezig zijn, doen mee: R-009, T3

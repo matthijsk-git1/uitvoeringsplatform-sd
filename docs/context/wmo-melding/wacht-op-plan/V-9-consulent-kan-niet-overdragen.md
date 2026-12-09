@@ -1,4 +1,4 @@
-# V-9: Een consulent kan geen werk overdragen
+# GC-083: Een consulent kan geen werk overdragen
 
 - Regel: R-010 (herverdelen en overdragen), voorlopig; R-005
 - Bron: alleen de teamleider van het team draagt over: R-010 [P]. Zonder de rol `teamleider` is

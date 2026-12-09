@@ -1,4 +1,4 @@
-# V-36: De cliënt leest het verslag bij een melding die een ander namens hem deed
+# GC-110: De cliënt leest het verslag bij een melding die een ander namens hem deed
 
 - Regel: R-014 (verstrekken en het verslag in het portaal), R-007, voorlopig; R-005
 - Bron: het college verstrekt de cliënt de schriftelijke weergave: B-001 art. 2.3.2 lid 8 [F]; de
@@ -22,7 +22,7 @@
   - GC-066 toetst de weigering van de melder namens; GC-065 het lezen door de cliënt bij een
     melding voor zichzelf. Deze case zet beide naast elkaar bij één melding namens een ander.
   - Verstrekken kan hier omdat de cliënt zelf instemde (R-014). Bij een cliënt die niet instemde,
-    kan het nog niet: zie V-37.
+    kan het nog niet: zie GC-111.
   - Gebouwd [F]: `eigen-verslag-inzien.ts`. Getoetst in `verstrekken.integratie.test.ts`
     ("Marieke deed de melding namens Kees en ziet het verslag niet: 404 met een auditregel op het
     verslag", waarin ook Kees het verslag leest).

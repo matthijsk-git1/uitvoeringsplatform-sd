@@ -1,4 +1,4 @@
-# V-41: Een document wordt maar één keer vrijgegeven
+# GC-115: Een document wordt maar één keer vrijgegeven
 
 - Regel: R-018 (documenten bij een melding), voorlopig; R-005
 - Bron: de consulent geeft een document één keer vrij; daarna `409`; intrekken bestaat nog niet:

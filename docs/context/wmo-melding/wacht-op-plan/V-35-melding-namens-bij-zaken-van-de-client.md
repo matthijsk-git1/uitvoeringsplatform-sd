@@ -1,4 +1,4 @@
-# V-35: Een melding namens een ander staat bij de zaken van de cliënt, niet bij die van de melder
+# GC-109: Een melding namens een ander staat bij de zaken van de cliënt, niet bij die van de melder
 
 - Regel: R-007 (melden door een inwoner), voorlopig; R-005
 - Bron: de cliënt is ook degene door of namens wie een melding is gedaan: B-001 art. 1.1.1 [F].

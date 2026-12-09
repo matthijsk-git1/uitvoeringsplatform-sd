@@ -1,4 +1,4 @@
-# V-32: De inwoner geeft een e-mailadres op voor de kennisgeving
+# GC-106: De inwoner geeft een e-mailadres op voor de kennisgeving
 
 - Regel: R-021 (berichten en de kennisgeving); R-005
 - Bron: binnen 48 uur een elektronische kennisgeving, tenzij de inwoner liet weten die niet te

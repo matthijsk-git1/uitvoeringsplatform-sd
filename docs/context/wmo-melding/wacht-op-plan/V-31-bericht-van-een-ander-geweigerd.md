@@ -1,4 +1,4 @@
-# V-31: Een inwoner kan het bericht van een ander niet openen
+# GC-105: Een inwoner kan het bericht van een ander niet openen
 
 - Regel: R-021 (berichten en de kennisgeving); R-005
 - Bron: de inwoner ziet alleen de eigen berichten; een bericht van een ander is `404` met

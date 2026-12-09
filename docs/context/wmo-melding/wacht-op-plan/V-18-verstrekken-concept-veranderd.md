@@ -1,4 +1,4 @@
-# V-18: Verstrekken wat intussen elders is opgeslagen, wordt geweigerd
+# GC-092: Verstrekken wat intussen elders is opgeslagen, wordt geweigerd
 
 - Regel: R-014 (verstrekken en het verslag in het portaal), voorlopig; R-005
 - Bron: verstrekken noemt het tijdstip van het concept zoals de consulent het zag; is het concept

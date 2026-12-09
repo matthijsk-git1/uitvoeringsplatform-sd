@@ -1,4 +1,4 @@
-# V-38: Een document dat niet is vrijgegeven, staat niet in de lijst van het portaal
+# GC-112: Een document dat niet is vrijgegeven, staat niet in de lijst van het portaal
 
 - Regel: R-018 (documenten bij een melding), voorlopig; R-005
 - Bron: een nieuw document is niet zichtbaar voor de inwoner; in het portaal ziet alleen de cliënt

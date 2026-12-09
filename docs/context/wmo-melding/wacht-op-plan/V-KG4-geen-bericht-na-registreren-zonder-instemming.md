@@ -1,4 +1,4 @@
-# V-KG4: Na registreren als melding geen bericht zonder instemming (concept)
+# GC-121: Na registreren als melding geen bericht zonder instemming
 
 - Regel: R-019 (contactmoment), R-021 (berichten en de kennisgeving)
 - Bron: B-007 art. 2:8 [F]; besluit 10 (Matthijs, 2026-12-05) [P]; #274.
@@ -13,4 +13,4 @@
 - Toelichting:
   - Concept, opgesteld door de agent van spoor 8 voor de eigenaar. De golden case schrijft Matthijs.
   - [Q] Hoe de bevestiging Marieke dan bereikt (per post), blijft open (R-021, besluit 10).
-- Opgesteld door / datum: voorstel, nog niet beoordeeld (Claude Code, spoor 8, 2026-12-06)
+- Opgesteld door / datum: voorstel, nog niet beoordeeld

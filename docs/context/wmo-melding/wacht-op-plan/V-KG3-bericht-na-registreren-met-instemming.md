@@ -1,4 +1,4 @@
-# V-KG3: Na registreren als melding een bericht, als de cliënt al instemde (concept)
+# GC-120: Na registreren als melding een bericht, als de cliënt al instemde
 
 - Regel: R-019 (contactmoment), R-021 (berichten en de kennisgeving), R-008 (ontvangstbevestiging)
 - Bron: B-007 art. 2:8 (alleen elektronisch als de inwoner uitdrukkelijk liet weten zo bereikbaar te zijn), art. 2:19
@@ -27,4 +27,4 @@
   - [Q] Registreert de consulent later dan zeven dagen na het contactmoment, dan noemt het bericht een datum voor het
     persoonlijk plan die al voorbij is ("in elk geval tot en met"). Een later plan wordt nooit geweigerd (R-VB3), maar
     de zin leest vreemd. De API geeft die bevestiging nu al terug; het bericht volgt haar. Niet opgelost in dit spoor.
-- Opgesteld door / datum: voorstel, nog niet beoordeeld (Claude Code, spoor 8, 2026-12-06)
+- Opgesteld door / datum: voorstel, nog niet beoordeeld

@@ -1,4 +1,4 @@
-# V-40: Alleen de cliënt ziet een vrijgegeven document
+# GC-114: Alleen de cliënt ziet een vrijgegeven document
 
 - Regel: R-018 (documenten bij een melding), voorlopig; R-007, R-005
 - Bron: in het portaal ziet alleen de cliënt de vrijgegeven documenten; niet de cliënt is `404`

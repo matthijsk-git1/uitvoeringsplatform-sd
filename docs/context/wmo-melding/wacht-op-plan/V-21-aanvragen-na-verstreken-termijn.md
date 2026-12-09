@@ -1,4 +1,4 @@
-# V-21: Aanvragen is mogelijk als de onderzoekstermijn voorbij is zonder verstrekt verslag
+# GC-095: Aanvragen is mogelijk als de onderzoekstermijn voorbij is zonder verstrekt verslag
 
 - Regel: R-016 (aanvragen mogelijk), voorlopig; R-001, R-013
 - Bron: een aanvraag kan pas na het onderzoek, tenzij het onderzoek niet binnen de termijn van

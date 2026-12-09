@@ -1,4 +1,4 @@
-# V-11: Voor het verstrekken verwijst mijn zaak niet naar een verslag en is aanvragen nog niet mogelijk
+# GC-085: Voor het verstrekken verwijst mijn zaak niet naar een verslag en is aanvragen nog niet mogelijk
 
 - Regel: R-014 (verstrekken en het verslag in het portaal), R-016 (aanvragen mogelijk),
   voorlopig; R-001, R-013

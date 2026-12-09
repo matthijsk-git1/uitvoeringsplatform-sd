@@ -1,4 +1,4 @@
-# V-42: Een bestand dat geen PDF, JPEG of PNG is, wordt geweigerd
+# GC-116: Een bestand dat geen PDF, JPEG of PNG is, wordt geweigerd
 
 - Regel: R-018 (documenten bij een melding), voorlopig; R-005
 - Bron: alleen PDF, JPEG of PNG, herkend aan de eerste bytes en niet aan een naam; hoogstens 5 MB;

@@ -1,4 +1,4 @@
-# V-TS2: Meldingen met een uitgevoerd onderzoek onderaan de werkvoorraad (concept, voorstel voor de sortering)
+# GC-125: Meldingen met een uitgevoerd onderzoek onderaan de werkvoorraad (concept, voorstel voor de sortering)
 
 - Regel: R-003 (sortering werkvoorraad), R-002, R-013
 - Bron: eigen productregel [P] (R-003); besluit 9 (Matthijs, 2026-12-05): de sortering legt het spoor voor met een
@@ -22,4 +22,4 @@
     past niet bij besluit 9 ("de melding blijft staan").
   - Getoetst in `werkvoorraad.test.ts` en `teamwerkvoorraad.test.ts`. Wijkt Matthijs af, dan is het één functie
     (`sorteer` in `werkvoorraad-regel.ts`).
-- Opgesteld door / datum: voorstel, nog niet beoordeeld (Claude Code, spoor 8, 2026-12-06)
+- Opgesteld door / datum: voorstel, nog niet beoordeeld

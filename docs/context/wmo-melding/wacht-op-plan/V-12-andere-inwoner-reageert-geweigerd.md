@@ -1,4 +1,4 @@
-# V-12: Een andere inwoner kan niet reageren op het verslag
+# GC-086: Een andere inwoner kan niet reageren op het verslag
 
 - Regel: R-015 (reageren op het verslag), voorlopig; R-005
 - Bron: alleen de cliënt reageert; niet de cliënt is `404` met een auditregel

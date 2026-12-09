@@ -1,4 +1,4 @@
-# V-19: Na opnieuw openen verstrekt de consulent het verslag zoals het nu is
+# GC-093: Na opnieuw openen verstrekt de consulent het verslag zoals het nu is
 
 - Regel: R-014 (verstrekken en het verslag in het portaal), voorlopig; R-013, R-005
 - Bron: verstrekken noemt het tijdstip van het concept zoals de consulent het zag: R-014,
@@ -6,7 +6,7 @@
   Verstrekken legt versie 1 vast met de zeven onderwerpen: R-014; B-001 art. 2.3.2 lid 4 en 8
   [F]. Uitgevoerd is de dag van de eerste verstrekking: R-013 [P]. Doel `onderzoek`: R-005 [P].
 - Peildatum: 2026-10-26 (maandag)
-- Gegeven: [A] de eindtoestand van V-18. Gemeente Vlietdorp, melding `M-1` van persoon `P-1`,
+- Gegeven: [A] de eindtoestand van GC-092. Gemeente Vlietdorp, melding `M-1` van persoon `P-1`,
   toegewezen aan `C-15`, status `in behandeling`; `P-1` heeft ingestemd met berichten via het
   portaal. Het concept van verslag `V-1` is laatst opgeslagen om 2026-10-26T09:10:00Z, met alle
   zeven onderwerpen ingevuld; er is geen verstrekte versie. Om 2026-10-26T09:20:00Z opent `C-15`
@@ -18,7 +18,7 @@
   - `P-1` leest in het portaal versie 1 met de zeven onderwerpen en de dag van verstrekken;
   - in de audittrail van Vlietdorp komt bij dit verstrekken precies één regel bij: handeling
     `verstrekken`, objecttype `verslag`, object `V-1`, actor `C-15`, doel `onderzoek`; de
-    regel `verstrekken geweigerd` van V-18 blijft staan.
+    regel `verstrekken geweigerd` van GC-092 blijft staan.
 - Toelichting:
   - Zo werkt de werkplek na de weigering: het scherm haalt het verslag opnieuw op en de
     consulent ziet het concept zoals het nu is (`VerslagScherm.tsx`).

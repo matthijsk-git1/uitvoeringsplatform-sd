@@ -1,4 +1,4 @@
-# V-39: Na het vrijgeven haalt de inwoner het document op
+# GC-113: Na het vrijgeven haalt de inwoner het document op
 
 - Regel: R-018 (documenten bij een melding), voorlopig; R-005
 - Bron: de consulent geeft een document één keer vrij, met een auditregel `vrijgeven`; in het

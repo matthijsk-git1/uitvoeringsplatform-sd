@@ -1,4 +1,4 @@
-# V-6: Overdragen aan dezelfde consulent wordt geweigerd
+# GC-080: Overdragen aan dezelfde consulent wordt geweigerd
 
 - Regel: R-010 (herverdelen en overdragen), voorlopig
 - Bron: `van` gelijk aan `naar` (na het weghalen van spaties) is een invoerfout, en er verandert

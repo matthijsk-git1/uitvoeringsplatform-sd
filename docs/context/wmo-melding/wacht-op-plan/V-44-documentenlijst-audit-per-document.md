@@ -1,4 +1,4 @@
-# V-44: Elk document dat de consulent in de lijst ziet, staat in de audittrail
+# GC-118: Elk document dat de consulent in de lijst ziet, staat in de audittrail
 
 - Regel: R-018 (documenten bij een melding), voorlopig; R-005
 - Bron: de lijst schrijft een regel `raadplegen` per document: R-018 [P]. Elke raadpleging van

@@ -1,4 +1,4 @@
-# V-34: Wie zich afmeldt voor de kennisgeving, krijgt geen e-mail
+# GC-108: Wie zich afmeldt voor de kennisgeving, krijgt geen e-mail
 
 - Regel: R-021 (berichten en de kennisgeving); R-005
 - Bron: binnen 48 uur een elektronische kennisgeving, tenzij de inwoner liet weten die niet te

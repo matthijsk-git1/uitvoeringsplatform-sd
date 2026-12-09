@@ -1,4 +1,4 @@
-# V-23: Elk team dat de teamleider te zien krijgt, staat in de audittrail
+# GC-097: Elk team dat de teamleider te zien krijgt, staat in de audittrail
 
 - Regel: R-022 (teamleiderschap per team); R-005
 - Bron: elke raadpleging van persoonsgegevens schrijft een auditregel met doel: R-005, ADR-0024

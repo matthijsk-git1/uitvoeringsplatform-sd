@@ -1,4 +1,4 @@
-# V-5: Overdragen met reden "anders" zonder toelichting wordt geweigerd
+# GC-079: Overdragen met reden "anders" zonder toelichting wordt geweigerd
 
 - Regel: R-010 (herverdelen en overdragen), voorlopig
 - Bron: bij reden `anders` is een toelichting verplicht: C-R05 (`besluiten-briefing-c.md`,
@@ -24,8 +24,8 @@
     Een toelichting van alleen spaties telt als geen toelichting.
   - Gebouwd [F]: `toetsReden` (`domain/herverdelen.ts`), gedeeld door herverdelen en
     overdragen. Getoetst in `domain/herverdelen.test.ts` ("anders vraagt een toelichting") en
-    voor herverdelen in `werkvoorraad.controller.test.ts`; voor overdragen toetst geen test
-    deze fout. Die komt bij het overnemen van deze case.
+    voor herverdelen in `werkvoorraad.controller.test.ts`; voor overdragen in
+    `werk-overdragen.voorbeeldcasussen.test.ts`, met het GC-nummer vooraan.
   - Scenario: "Met de reden "anders" is bij overdragen een toelichting nodig" in
     `tests/specificaties/overdragen.feature`.
 - Opgesteld door / datum: voorstel, nog niet beoordeeld

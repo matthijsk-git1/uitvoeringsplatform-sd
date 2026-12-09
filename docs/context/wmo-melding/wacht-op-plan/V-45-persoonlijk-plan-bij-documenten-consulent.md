@@ -1,4 +1,4 @@
-# V-45: Het persoonlijk plan van de inwoner staat bij de documenten van de consulent
+# GC-119: Het persoonlijk plan van de inwoner staat bij de documenten van de consulent
 
 - Regel: R-020 (persoonlijk plan), R-018, voorlopig; R-005
 - Bron: de cliënt mag een persoonlijk plan indienen en het college betrekt het bij het onderzoek:

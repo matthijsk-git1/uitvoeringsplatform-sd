@@ -1,4 +1,4 @@
-# V-25: Een consulent kan de teams niet bekijken
+# GC-099: Een consulent kan de teams niet bekijken
 
 - Regel: R-022 (teamleiderschap per team); R-005
 - Bron: de route vereist de rol `teamleider` in het token met het doel `werk verdelen`: R-005,

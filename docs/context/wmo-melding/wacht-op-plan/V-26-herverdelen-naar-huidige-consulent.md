@@ -1,4 +1,4 @@
-# V-26: Herverdelen naar de consulent die de melding al heeft, wordt geweigerd
+# GC-100: Herverdelen naar de consulent die de melding al heeft, wordt geweigerd
 
 - Regel: R-010 (herverdelen en overdragen), voorlopig
 - Bron: herverdelen naar de consulent die de melding al heeft (na het weghalen van spaties) is een

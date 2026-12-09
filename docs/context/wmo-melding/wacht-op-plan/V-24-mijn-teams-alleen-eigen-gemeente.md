@@ -1,4 +1,4 @@
-# V-24: Een teamleider ziet alleen teams van de eigen gemeente
+# GC-098: Een teamleider ziet alleen teams van de eigen gemeente
 
 - Regel: R-022 (teamleiderschap per team); R-005
 - Bron: een team hoort bij één gemeente; er is nooit een team over gemeenten heen: R-022, T1 in

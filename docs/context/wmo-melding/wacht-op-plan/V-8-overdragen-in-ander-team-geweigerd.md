@@ -1,4 +1,4 @@
-# V-8: Een teamleider kan het werk in een ander team niet overdragen
+# GC-082: Een teamleider kan het werk in een ander team niet overdragen
 
 - Regel: R-010 (herverdelen en overdragen), voorlopig; R-022
 - Bron: alleen de teamleider van het team waar het werk ligt, draagt over: R-010 [P]. Teamleider

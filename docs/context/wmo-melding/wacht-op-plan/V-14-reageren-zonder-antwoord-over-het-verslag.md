@@ -1,4 +1,4 @@
-# V-14: Reageren zonder te zeggen of het verslag klopt, wordt geweigerd
+# GC-088: Reageren zonder te zeggen of het verslag klopt, wordt geweigerd
 
 - Regel: R-015 (reageren op het verslag), voorlopig; R-005
 - Bron: het antwoord over het verslag (`klopt` of `klopt niet`) is verplicht, met een auditregel

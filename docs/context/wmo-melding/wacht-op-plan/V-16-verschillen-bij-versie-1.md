@@ -1,4 +1,4 @@
-# V-16: Bij de eerste versie is er niets te vergelijken
+# GC-090: Bij de eerste versie is er niets te vergelijken
 
 - Regel: R-017 (correctie van het verslag), voorlopig; R-005
 - Bron: de verschillen bestaan per versie vanaf 2; versie 1 of een onbekende versie is `404`
@@ -18,7 +18,7 @@
     `onderzoek`.
 - Toelichting:
   - `C-15` heeft toegang tot de melding; daarom staat de weigering op het verslag en niet op
-    de melding. Zonder toegang staat ze op de melding (V-17).
+    de melding. Zonder toegang staat ze op de melding (GC-091).
   - Hetzelfde geldt voor een versie die er niet is (versie 3 bij twee versies).
   - Gebouwd [F]: `VersieVerschillenInzien` (`versie-verschillen.ts`). Getoetst in de unittests
     van de verschillen ("versie 1 heeft geen vorige", "een versie die er niet is", "een

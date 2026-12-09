@@ -1,4 +1,4 @@
-# V-30: De inwoner opent de ontvangstbevestiging bij de berichten
+# GC-104: De inwoner opent de ontvangstbevestiging bij de berichten
 
 - Regel: R-021 (berichten en de kennisgeving), R-008; R-005
 - Bron: een bericht in het portaal geldt als verzonden zodra het toegankelijk wordt: B-007

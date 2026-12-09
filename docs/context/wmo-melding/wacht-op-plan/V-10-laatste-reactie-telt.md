@@ -1,4 +1,4 @@
-# V-10: De laatste reactie op een versie telt, voor de inwoner en voor de consulent
+# GC-084: De laatste reactie op een versie telt, voor de inwoner en voor de consulent
 
 - Regel: R-015 (reageren op het verslag), voorlopig; R-005
 - Bron: doel `reageren op eigen zaak`, grondslag B-001 art. 2.3.2 lid 1 (onderzoek in

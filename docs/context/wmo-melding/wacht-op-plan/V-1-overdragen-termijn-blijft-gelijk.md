@@ -1,4 +1,4 @@
-# V-1: Na overdragen blijven status, meldingsdatum en onderzoekstermijn gelijk
+# GC-075: Na overdragen blijven status, meldingsdatum en onderzoekstermijn gelijk
 
 - Regel: R-010 (herverdelen en overdragen), voorlopig; R-001
 - Bron: de onderzoekstermijn loopt vanaf de melding: R-001, B-001 Wmo 2015 art. 2.3.2 lid 1 [F].
@@ -22,7 +22,7 @@
     toewijzing; de app-rol mag in `melding` alleen `status` en `toegewezen_aan` bijwerken
     (migratie 0007, T1 in `docs/dreigingsmodel/verdelen.md`). De termijn is afgeleid van de
     meldingsdatum (R-001).
-  - Geen test toetst nu de datums na overdragen; die komt bij het overnemen van deze case.
+  - Getoetst in `werk-overdragen.voorbeeldcasussen.test.ts`, met het GC-nummer vooraan.
   - Scenario: "Een teamleider draagt het werk van een consulent over aan een collega in het
     team" in `tests/specificaties/overdragen.feature`.
 - Opgesteld door / datum: voorstel, nog niet beoordeeld

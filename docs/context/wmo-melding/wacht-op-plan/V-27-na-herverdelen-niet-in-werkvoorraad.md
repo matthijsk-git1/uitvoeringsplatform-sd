@@ -1,4 +1,4 @@
-# V-27: Na herverdelen staat de melding niet meer in de werkvoorraad van de vorige consulent
+# GC-101: Na herverdelen staat de melding niet meer in de werkvoorraad van de vorige consulent
 
 - Regel: R-010 (herverdelen en overdragen), voorlopig; R-003, R-005
 - Bron: toegang loopt alleen via de toewijzing; lid zijn van het team geeft geen toegang: T3,
@@ -19,8 +19,8 @@
 - Toelichting:
   - GC-049 toetst dat `C-15` `M-1` niet meer kan inzien; deze case de werkvoorraad.
   - Gebouwd [F]: `WerkvoorraadBekijken` (`werkvoorraad-bekijken.ts`) leest alleen de meldingen
-    die nu aan de consulent zijn toegewezen. Geen test toetst de werkvoorraad na een
-    herverdeling; die komt bij het overnemen van deze case.
+    die nu aan de consulent zijn toegewezen. De werkvoorraad na een herverdeling is
+    getoetst in `herverdelen.voorbeeldcasussen.test.ts`, met het GC-nummer vooraan.
   - Scenario: "Na herverdelen staat de melding niet meer in de werkvoorraad van de vorige
     consulent" in `tests/specificaties/herverdelen-aanvulling.feature`.
 - Opgesteld door / datum: voorstel, nog niet beoordeeld

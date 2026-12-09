@@ -1,4 +1,4 @@
-# V-33: Een kennisgeving willen zonder adres wordt geweigerd
+# GC-107: Een kennisgeving willen zonder adres wordt geweigerd
 
 - Regel: R-021 (berichten en de kennisgeving); R-005
 - Bron: een kennisgeving willen zonder geldig adres is `422`; elke keuze is een rij en de laatste

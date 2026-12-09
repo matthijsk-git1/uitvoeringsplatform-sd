@@ -1,4 +1,4 @@
-# V-37: Instemmen bij een melding namens een ander geldt niet voor de cliënt
+# GC-111: Instemmen bij een melding namens een ander geldt niet voor de cliënt
 
 - Regel: R-007 (melden door een inwoner), R-014, voorlopig; R-005
 - Bron: elektronisch verzenden alleen als de geadresseerde uitdrukkelijk liet weten zo bereikbaar

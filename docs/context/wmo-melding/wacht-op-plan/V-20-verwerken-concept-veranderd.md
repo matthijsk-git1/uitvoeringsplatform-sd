@@ -1,4 +1,4 @@
-# V-20: Een correctie verwerken terwijl het concept intussen elders is opgeslagen, wordt geweigerd
+# GC-094: Een correctie verwerken terwijl het concept intussen elders is opgeslagen, wordt geweigerd
 
 - Regel: R-017 (correctie van het verslag), voorlopig; R-005
 - Bron: verwerken noemt het tijdstip van het concept zoals de consulent het zag, zoals verstrekken;

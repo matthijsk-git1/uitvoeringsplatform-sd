@@ -1,4 +1,4 @@
-# V-TS1: Na het verstrekken staat de melding als "onderzoek uitgevoerd" in de werkvoorraad (concept)
+# GC-124: Na het verstrekken staat de melding als "onderzoek uitgevoerd" in de werkvoorraad
 
 - Regel: R-002 (termijnstatus), R-013 (onderzoek uitgevoerd), R-001 (onderzoekstermijn)
 - Bron: B-001 art. 2.3.2 lid 1 en 8 [F]; "uitgevoerd = verstrekt": eigen productregel [P] (R-013, ADR-0028); de status
@@ -23,5 +23,5 @@
   - Kan het einde van de termijn niet worden bepaald (een jaar buiten de feestdagentabel), dan is de status toch
     `onderzoek uitgevoerd`: daarvoor is het einde niet nodig. [P]
   - Een later correctieverzoek verandert de status niet: uitgevoerd is de eerste verstrekking (R-013).
-  - De sortering: V-TS2.
-- Opgesteld door / datum: voorstel, nog niet beoordeeld (Claude Code, spoor 8, 2026-12-06)
+  - De sortering: GC-125.
+- Opgesteld door / datum: voorstel, nog niet beoordeeld

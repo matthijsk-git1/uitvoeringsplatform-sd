@@ -1,4 +1,4 @@
-# V-4: Overdragen zonder reden wordt geweigerd
+# GC-078: Overdragen zonder reden wordt geweigerd
 
 - Regel: R-010 (herverdelen en overdragen), voorlopig
 - Bron: reden verplicht: C-R05 (`besluiten-briefing-c.md`, punt 4), eigen productregel [P].
@@ -25,7 +25,7 @@
     (`werk-overdragen.ts`); de reden staat als vaste waarde naast de zin (ADR-0028, aanvulling
     2026-12-04). In `werkvoorraad.controller.test.ts` toetst "overdragen zonder reden" de `422`
     met de reden, en "een onbekende reden (inhoud)" de auditregel op het team bij een andere
-    fout in de reden. Geen test toetst beide bij een ontbrekende reden.
+    fout in de reden. Beide bij een ontbrekende reden: `werk-overdragen.voorbeeldcasussen.test.ts`, met het GC-nummer vooraan.
   - Scenario: "Overdragen zonder reden kan niet" in
     `tests/specificaties/overdragen.feature`.
 - Opgesteld door / datum: voorstel, nog niet beoordeeld

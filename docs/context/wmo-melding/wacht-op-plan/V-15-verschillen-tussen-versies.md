@@ -1,4 +1,4 @@
-# V-15: De consulent ziet wat er veranderde in versie 2 van het verslag
+# GC-089: De consulent ziet wat er veranderde in versie 2 van het verslag
 
 - Regel: R-017 (correctie van het verslag), voorlopig; R-005
 - Bron: per versie vanaf 2 per onderwerp a tot en met g of het veranderde, bij een verandering de

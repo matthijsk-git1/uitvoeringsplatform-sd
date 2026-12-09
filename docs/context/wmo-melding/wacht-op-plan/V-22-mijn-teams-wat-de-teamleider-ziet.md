@@ -1,4 +1,4 @@
-# V-22: Een teamleider ziet de eigen teams met de consulenten van dát team, op naam
+# GC-096: Een teamleider ziet de eigen teams met de consulenten van dát team, op naam
 
 - Regel: R-022 (teamleiderschap per team); R-010
 - Bron: teamleider van een team ben je met de rol in het token én een lidmaatschap als teamleider in

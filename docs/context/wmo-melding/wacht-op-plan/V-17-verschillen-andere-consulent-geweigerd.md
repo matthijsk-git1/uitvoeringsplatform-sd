@@ -1,4 +1,4 @@
-# V-17: Een andere consulent ziet niet wat er veranderde
+# GC-091: Een andere consulent ziet niet wat er veranderde
 
 - Regel: R-017 (correctie van het verslag), voorlopig; R-005
 - Bron: alleen de consulent aan wie de melding is toegewezen ziet de verschillen; geen toegang is

@@ -1,4 +1,4 @@
-# V-HV1: Herverdelen terwijl de melding intussen bij een ander ligt (concept)
+# GC-126: Herverdelen terwijl de melding intussen bij een ander ligt
 
 - Regel: R-010 (herverdelen), R-022 (teamleiderschap)
 - Bron: eigen productregel [P]: besluit 11 (Matthijs, 2026-12-05: het verzoek noemt de consulent zoals het scherm hem
@@ -27,4 +27,4 @@
     noemt `C-15`. [P]
   - Twee teamleiders van één team komen in de PoC nog niet voor ([A] in T6); de toets werkt ook als dezelfde
     teamleider twee tabbladen open heeft.
-- Opgesteld door / datum: voorstel, nog niet beoordeeld (Claude Code, spoor 8, 2026-12-06)
+- Opgesteld door / datum: voorstel, nog niet beoordeeld

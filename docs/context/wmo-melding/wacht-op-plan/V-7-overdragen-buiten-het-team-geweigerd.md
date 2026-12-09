@@ -1,4 +1,4 @@
-# V-7: Overdragen aan een consulent buiten het team wordt geweigerd
+# GC-081: Overdragen aan een consulent buiten het team wordt geweigerd
 
 - Regel: R-010 (herverdelen en overdragen), voorlopig
 - Bron: alleen naar een consulent in het team: R-010; T3 in `docs/dreigingsmodel/verdelen.md`
@@ -22,8 +22,8 @@
   - GC-046 is dezelfde weigering bij herverdelen.
   - Gebouwd [F]: `WerkOverdragen` (`werk-overdragen.ts`) toetst of `naar` een lidmaatschap met
     de rol `consulent` heeft in het team, na de reden en na `van` gelijk aan `naar`; anders
-    `TeamNietGevonden`, en de route geeft `404`. Geen unit- of integratietest toetst dit pad
-    voor overdragen nu; die komt bij het overnemen van deze case.
+    `TeamNietGevonden`, en de route geeft `404`. Getoetst in
+    `werk-overdragen.voorbeeldcasussen.test.ts`, met het GC-nummer vooraan.
   - Scenario: "Overdragen aan een consulent buiten het team kan niet" in
     `tests/specificaties/overdragen.feature`.
 - Opgesteld door / datum: voorstel, nog niet beoordeeld

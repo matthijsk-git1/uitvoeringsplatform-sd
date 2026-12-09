@@ -1,4 +1,4 @@
-# V-FD1: De onderzoekstermijn eindigt op Goede Vrijdag 2028 (concept)
+# GC-127: De onderzoekstermijn eindigt op Goede Vrijdag 2028
 
 - Regel: R-001 (onderzoekstermijn, besluiten B1 en B2), R-002 (termijnstatus)
 - Bron: B-001 art. 2.3.2 lid 1 [F]; B-006 art. 1 lid 1 en art. 3 lid 1 en 2 [F]; de datums van Goede Vrijdag en
@@ -21,4 +21,4 @@
     De bron is de cao die de minister algemeen verbindend verklaarde (B-053). Dezelfde tabel in die cao noemt Goede
     Vrijdag 2027 als 27 maart, waar de Rijksoverheid en de bijlage van de cao 26 maart noemen; voor 2028 zeggen de
     tabel en de bijlage hetzelfde. Zie `feestdagen.md`.
-- Opgesteld door / datum: voorstel, nog niet beoordeeld (Claude Code, spoor 8, 2026-12-06)
+- Opgesteld door / datum: voorstel, nog niet beoordeeld

@@ -1,4 +1,4 @@
-# V-43: Een andere consulent ziet de documenten bij een melding van een collega niet
+# GC-117: Een andere consulent ziet de documenten bij een melding van een collega niet
 
 - Regel: R-018 (documenten bij een melding), voorlopig; R-005
 - Bron: alleen de consulent aan wie de melding is toegewezen werkt met de documenten; geen toegang

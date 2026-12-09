@@ -1,12 +1,18 @@
-import { Then, When } from '@cucumber/cucumber';
+import { Given, Then, When } from '@cucumber/cucumber';
 import { Ensure, contain, equals, isTrue } from '@serenity-js/assertions';
 import { actorCalled } from '@serenity-js/core';
-import { HerverdeelMelding, IsToegewezenAan, ProbeerTeHerverdelen, TaakVoorDeOverdracht } from '../dsl/herverdelen.ts';
+import {
+  HerverdeelMelding,
+  IsToegewezenAan,
+  OpenTakenVoorDeOverdracht,
+  ProbeerTeHerverdelen,
+  TaakVoorDeOverdracht,
+} from '../dsl/herverdelen.ts';
 import { AuditregelsOver, BekijkDeTeamwerkvoorraad, EinddatumVan, HeeftEenTijdstip } from '../dsl/werkvoorraad.ts';
 import { bekend, laatste } from './gedeeld.ts';
 import { TESTBEHEER } from './serenity.ts';
 
-// Stappen voor herverdelen.feature (R-010, R-022; ADR-0027). De teams, lidmaatschappen en meldingen bij een team
+// Stappen voor herverdelen.feature en herverdelen-aanvulling.feature (R-010, R-022; ADR-0027). De teams, lidmaatschappen en meldingen bij een team
 // staan in teamwerkvoorraad.stappen.ts. Alleen de DSL; geen HTTP of database.
 
 When(
@@ -16,6 +22,13 @@ When(
     laatste.melding = melding;
     return actorCalled(teamleider).attemptsTo(HerverdeelMelding(melding, naar, reden));
   },
+);
+
+// Als voorbereiding (herverdelen-aanvulling.feature): de teamleider herverdeelde al.
+Given(
+  '{string} heeft melding {string} herverdeeld naar {string} met reden {string}',
+  (teamleider: string, melding: string, naar: string, reden: string) =>
+    actorCalled(teamleider).attemptsTo(HerverdeelMelding(melding, naar, reden)),
 );
 
 const probeer = (wie: string, melding: string, naar: string, reden: string | null, toelichting: string | null) => {
@@ -46,6 +59,11 @@ Then('is melding {string} nog steeds toegewezen aan {string}', (melding: string,
 );
 
 // De taak gaat naar de nieuwe consulent (R-010, ADR-0029).
+// R-010: een geweigerde herverdeling verandert niets, ook geen taak.
+Then('heeft {string} geen open taak voor de overdracht van melding {string}', (consulent: string, melding: string) =>
+  actorCalled(consulent).attemptsTo(Ensure.that(OpenTakenVoorDeOverdracht(melding), equals(0))),
+);
+
 Then('heeft {string} een open taak voor de overdracht van melding {string}', (consulent: string, melding: string) =>
   actorCalled(consulent).attemptsTo(
     Ensure.that(TaakVoorDeOverdracht(melding), equals({ soort: 'overdracht', status: 'open', vanMij: true })),

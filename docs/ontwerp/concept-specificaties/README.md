@@ -89,6 +89,9 @@ API en in de browser (melden in het portaal, de werkvoorraad en de teamwerkvoorr
 openstaande meldingen, de laatste toewijzing en de afwezigheid zijn testgegevens via de database-driver, voor de duur
 van het scenario; alleen de toewijzing zelf blijft, met een afgeronde melding, want die geschiedenis groeit alleen.
 
+**Stand 2026-12-09:** `herverdelen-aanvulling.feature` wordt uitgevoerd (spoor 5, stap 4): alle drie scenario's via de
+API en via de werkplek in de browser (de teamwerkvoorraad, de zaak en de eigen werkvoorraad).
+
 Ook op 2026-12-07: een concept van spoor 9 (`../plan-beheer-teams-en-medewerkers.md`, stap 6; BH1 tot en met BH10
 akkoord op 2026-12-07). Gelezen met de Gherkin-parser van het project. Bram en Lotte zijn de testbeheerders in de
 realms, met alleen de rol `beheerder` (ADR-0035).

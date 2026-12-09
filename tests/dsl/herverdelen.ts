@@ -39,3 +39,13 @@ export const TaakVoorDeOverdracht = (melding: string) =>
       return { soort: taak.soort, status: taak.status, vanMij: taak.vanMij };
     },
   );
+
+/** Hoeveel open taken voor de overdracht van de melding er zijn, zoals de consulent ze ziet (ADR-0029). */
+export const OpenTakenVoorDeOverdracht = (melding: string) =>
+  Question.about(
+    `de open taken voor de overdracht van ${melding}`,
+    async (actor) =>
+      (await WerkMetHetPlatform.as(actor).takenBij(melding)).filter(
+        (t) => t.soort === 'overdracht' && t.status === 'open',
+      ).length,
+  );

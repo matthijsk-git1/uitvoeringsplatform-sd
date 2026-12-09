@@ -89,6 +89,9 @@ API en in de browser (melden in het portaal, de werkvoorraad en de teamwerkvoorr
 openstaande meldingen, de laatste toewijzing en de afwezigheid zijn testgegevens via de database-driver, voor de duur
 van het scenario; alleen de toewijzing zelf blijft, met een afgeronde melding, want die geschiedenis groeit alleen.
 
+**Stand 2026-12-09:** `herverdelen-aanvulling.feature` wordt uitgevoerd (spoor 5, stap 4): alle drie scenario's via de
+API en via de werkplek in de browser (de teamwerkvoorraad, de zaak en de eigen werkvoorraad).
+
 **Stand 2026-12-09:** `berichten-en-kennisgeving.feature` wordt uitgevoerd (spoor 5, stap 4): alle zes scenario's via de
 API, en vier ook via het portaal in de browser (de berichten en de keuze voor de e-mail op `/berichten`). De twee over de
 mail zelf alleen via de API: `scripts/ci/test-omgeving.sh` start de kennisgever naast de API-run, de stap wacht hoogstens

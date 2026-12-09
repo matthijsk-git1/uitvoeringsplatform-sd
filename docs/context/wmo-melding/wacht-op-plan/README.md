@@ -20,20 +20,24 @@ nog zonder GC-nummer. "Opgesteld door / datum" is "voorstel, nog niet beoordeeld
 | V-KG2 | Een bericht van 31 december, de kennisgeving op 1 januari | R-021 | Beoordeling door Matthijs; vraag 4 voor de juridische toets (ADR-0031) | Ja: de peildatum is de dag van de kennisgeving (unit, `kennisgever.test.ts`) |
 | V-KG5 | Verstrekken maakt een bericht, met een kennisgeving | R-014, R-021 | Beoordeling door Matthijs; vraag 5 voor de juridische toets (ADR-0031) | Ja: `verstrekken.test.ts`, `kennisgeving.test.ts`, `kennisgever.test.ts`, `verstrekken.integratie.test.ts` en `kennisgeving.integratie.test.ts` (tegen Mailpit) |
 
-## Voorbereid als golden case (2026-12-09)
+## Golden cases van spoor 5 en spoor 8 (GC-075 tot en met GC-128)
 
 Matthijs gaf op 2026-12-09 akkoord om 54 concept-cases voor te bereiden als golden case ("Ja, doe maar"): de concepten
 V-1 tot en met V-45 van spoor 5 en V-KG3, V-KG4, V-KG6, V-KG7, V-TS1, V-TS2, V-HV1, V-FD1 en V-FD2 van spoor 8. Met
-GC-125 bevestigt hij de sortering "onderzoek uitgevoerd onderaan" (besluit 9), zoals ze gebouwd is. V-KG1, V-KG2 en
-V-KG5 blijven liggen tot de juridische toets (vragen 2 tot en met 5 in ADR-0031; V-KG2 rust op een [A]).
+GC-125 bevestigt hij de sortering "onderzoek uitgevoerd onderaan" (besluit 9), zoals ze gebouwd is. Ze zijn voorbereid
+in PR #431; Matthijs heeft ze daarna op zijn naam gezet ("Opgesteld door / datum: Matthijs / 2026-12-10") en naar de
+map met golden cases verplaatst (PR #432). Ze staan hier niet meer. V-KG1, V-KG2 en V-KG5 blijven liggen tot de
+juridische toets (vragen 2 tot en met 5 in ADR-0031; V-KG2 rust op een [A]).
 
-- Elke case heeft haar GC-nummer al in de bestandsnaam en de titel, en een unittest met dat nummer vooraan in de naam
-  die de waarden uit "Verwacht" toetst, in `apps/api/src/wmo-melding/application/` (de laatste kolom).
-- "Gegeven" en "Verwacht" zijn inhoudelijk niet veranderd. Opgeschoond: "(concept)" in de titel, de onderlinge
-  verwijzingen (nu op GC-nummer), de zinnen over een test die nog moest komen en het voorstel dat nog niet besloten was.
-- "Opgesteld door / datum" staat op "voorstel, nog niet beoordeeld". Matthijs zet daar zijn naam en de datum en
-  verplaatst de bestanden naar `golden-cases/`; de dekkingstest (`voorbeeldcasussen-dekking.test.ts`) leest ze daarna
-  mee. Met een kopie van die test op deze map is dat nagegaan: groen voor alle 54.
+- De tests met het GC-nummer vooraan toetsen de waarden uit "Verwacht", in `apps/api/src/wmo-melding/application/`
+  (de laatste kolom); `voorbeeldcasussen-dekking.test.ts` bewaakt ze.
+- "Gegeven" en "Verwacht" zijn bij het voorbereiden inhoudelijk niet veranderd. Opgeschoond: "(concept)" in de titel,
+  de onderlinge verwijzingen (nu op GC-nummer), de zinnen over een test die nog moest komen en het voorstel dat nog
+  niet besloten was.
+- [Q] In tien goedgekeurde specificaties staat bij scenario's die nu een golden case hebben nog "[Q] geen golden case"
+  (`overdragen`, `reageren-op-het-verslag`, `verslag-versies`, `mijn-teams`, `herverdelen-aanvulling`,
+  `toewijzen-en-verdelen`, `zaak-voorbereiden`, `berichten-en-kennisgeving`, `melden-namens-een-ander` en
+  `documenten`). Die past Matthijs aan; elke case noemt haar scenario onder "Toelichting".
 
 | Golden case | Was | Onderwerp | Regel | Bestand | Test |
 | --- | --- | --- | --- | --- | --- |
@@ -94,7 +98,7 @@ V-KG5 blijven liggen tot de juridische toets (vragen 2 tot en met 5 in ADR-0031;
 
 ### Niet opgesteld, met de reden
 
-- `overdragen.feature`: alle scenario's met "[Q] geen golden case" hebben een concept-case. Dat
+- `overdragen.feature`: alle scenario's met "[Q] geen golden case" hebben nu een golden case. Dat
   het werk na terugkomst niet vanzelf teruggaat, staat al in GC-048.
 - `reageren-op-het-verslag.feature`: de scenario's over een reactie op de vorige versie en over
   mijn zaak na het verstrekken rusten al op GC-057, GC-059, GC-062 en GC-065. Instemming intrekken

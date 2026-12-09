@@ -21,7 +21,9 @@ import { nieuwScenario as nieuwMijnTeamsScenario } from '../dsl/mijn-teams.ts';
 import { nieuwScenario as nieuwPortaalScenario } from '../dsl/portaal.ts';
 import { nieuwScenario as nieuwRaadplegingenScenario } from '../dsl/raadplegingen.ts';
 import { nieuwScenario as nieuwVerslagScenario } from '../dsl/verslag.ts';
+import { nieuwScenario as nieuwVersiesScenario } from '../dsl/versies.ts';
 import { nieuwScenario as nieuwDslScenario } from '../dsl/werkvoorraad.ts';
+import { nieuwScenario as nieuwZaakScenario } from '../dsl/zaak.ts';
 import { nieuwScenario as nieuwStappenScenario, scenario } from './gedeeld.ts';
 
 // De cast: "Testbeheer" zet testgegevens klaar en leest de audit; iedereen anders werkt via de API of
@@ -56,6 +58,8 @@ Before(({ pickle }) => {
   nieuwDslScenario();
   nieuwPortaalScenario();
   nieuwVerslagScenario();
+  nieuwVersiesScenario();
+  nieuwZaakScenario();
   nieuwDocumentenScenario();
   nieuwContactmomentScenario();
   nieuwBeheerScenario();

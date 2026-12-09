@@ -6,11 +6,15 @@ import {
   type EigenZaak,
   GebruikHetPortaal,
   type Raadplegingen,
+  type Reactieantwoorden,
+  type ReactieOpHetVerslag,
   type RaadplegingVoorDeInwoner,
   type UitkomstInzien,
   type UitkomstKennisgeving,
   type UitkomstMelden,
+  type UitkomstReageren,
   type VerslagVoorDeInwoner,
+  type ZaakVoorDeInwoner,
 } from '../../dsl/poorten.ts';
 import { bsnVan } from '../bsn.ts';
 import { eigenAdres, gebruikersnaam, gemeenteVan, legIdVast, omgeving } from '../context.ts';
@@ -115,12 +119,40 @@ export class GebruikHetPortaalViaDeApi extends GebruikHetPortaal {
       versie: number;
       verstrektOp: string;
       onderwerpen: { letter: string; inhoud: string | null; nietVanToepassingReden: string | null }[];
+      reactie: ReactieOpHetVerslag | null;
     };
     return {
       versie: verslag.versie,
       verstrektOp: verslag.verstrektOp,
       ingevuld: verslag.onderwerpen.filter((o) => o.inhoud || o.nietVanToepassingReden).map((o) => o.letter),
+      reactie:
+        verslag.reactie === null
+          ? null
+          : {
+              verslag: verslag.reactie.verslag,
+              oplossing: verslag.reactie.oplossing,
+              aanvraag: verslag.reactie.aanvraag,
+            },
     };
+  }
+
+  async reageer(melding: string, antwoorden: Reactieantwoorden): Promise<UitkomstReageren> {
+    const pad = `/portaal/meldingen/${encodeURIComponent(melding)}/verslag/reactie`;
+    // Een vraag die de inwoner openliet, gaat niet mee; de API maakt er "niet opgegeven" van (R-015).
+    const body = Object.fromEntries(Object.entries(antwoorden).filter(([, antwoord]) => antwoord !== null));
+    const antwoord = await this.#vraag(pad, body);
+    if (antwoord.status === 201) return 'gereageerd';
+    // 404: niet de cliënt, of niets verstrekt; 422: geen antwoord over het verslag. Beide met een auditregel.
+    if (antwoord.status === 404 || antwoord.status === 422) return 'geweigerd';
+    throw new Error(`POST ${pad}: onverwacht ${antwoord.status}`);
+  }
+
+  async eigenZaak(melding: string): Promise<ZaakVoorDeInwoner> {
+    const pad = `/portaal/meldingen/${encodeURIComponent(melding)}`;
+    const antwoord = await this.#vraag(pad);
+    if (antwoord.status !== 200) throw new Error(`GET ${pad}: ${antwoord.status}`);
+    const zaak = (await antwoord.json()) as { verslagVerstrekt: boolean; aanvragenMogelijk: { mogelijk: boolean } };
+    return { verwijstNaarHetVerslag: zaak.verslagVerstrekt, aanvragenMogelijk: zaak.aanvragenMogelijk.mogelijk };
   }
 
   async vraagCorrectie(melding: string, tekst: string): Promise<string> {

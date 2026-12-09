@@ -20,7 +20,21 @@ export type UitkomstOppakken = 'opgepakt' | 'geweigerd';
 export type UitkomstVerstrekken =
   | { readonly verslag: string; readonly verstrektOp: string }
   | { readonly geweigerd: 'leeg onderwerp'; readonly leeg: readonly string[] }
-  | { readonly geweigerd: 'geen instemming' | 'geen toegang' };
+  | { readonly geweigerd: 'geen instemming' | 'geen toegang' | 'concept veranderd' };
+
+/** Een correctie verwerken met het concept zoals de consulent het opende (R-017, besluit B5). */
+export type UitkomstVerwerkenZoalsGeopend = 'afgehandeld' | 'concept veranderd' | 'geweigerd';
+
+/**
+ * Wat er in een onderwerp veranderde ten opzichte van de vorige versie (R-017, #273): de inhoud van beide versies bij
+ * een verandering, anders null.
+ */
+export interface VerschilInEenOnderwerp {
+  readonly letter: string;
+  readonly veranderd: boolean;
+  readonly vorige: string | null;
+  readonly nieuwe: string | null;
+}
 
 export type UitkomstAfhandelen = 'afgehandeld' | 'geweigerd';
 
@@ -42,6 +56,30 @@ export interface VerslagVoorDeInwoner {
   readonly verstrektOp: string;
   /** De letters van de onderwerpen die ingevuld zijn, of niet van toepassing met een reden. */
   readonly ingevuld: readonly string[];
+  /** De laatste reactie van de cliënt op deze versie, of null (R-015). */
+  readonly reactie: ReactieOpHetVerslag | null;
+}
+
+/** Een reactie op een versie van het verslag (R-015): drie losse antwoorden; wie niets zei, gaf het "niet opgegeven". */
+export interface ReactieOpHetVerslag {
+  readonly verslag: 'klopt' | 'klopt niet';
+  readonly oplossing: 'eens' | 'niet eens' | 'niet opgegeven';
+  readonly aanvraag: 'wil aanvragen' | 'ziet af' | 'niet opgegeven';
+}
+
+/** Wat de inwoner antwoordt; null is een vraag die hij openliet. Zonder antwoord over het verslag weigert de API. */
+export interface Reactieantwoorden {
+  readonly verslag: ReactieOpHetVerslag['verslag'] | null;
+  readonly oplossing: Exclude<ReactieOpHetVerslag['oplossing'], 'niet opgegeven'> | null;
+  readonly aanvraag: Exclude<ReactieOpHetVerslag['aanvraag'], 'niet opgegeven'> | null;
+}
+
+export type UitkomstReageren = 'gereageerd' | 'geweigerd';
+
+/** Wat "mijn zaak" in het portaal zegt over het verslag en de aanvraag (R-014, R-016). */
+export interface ZaakVoorDeInwoner {
+  readonly verwijstNaarHetVerslag: boolean;
+  readonly aanvragenMogelijk: boolean;
 }
 
 /** Hoe een correctieverzoek is afgehandeld (R-017). */
@@ -151,6 +189,17 @@ export interface EigenTeam {
   readonly consulenten: readonly (string | null)[];
 }
 
+/** Eén melding zoals de consulent haar bij het voorbereiden ziet (R-011, R-013): de zaak in de werkplek. */
+export interface ZaakVoorDeConsulent {
+  readonly hulpvraag: string | null;
+  /** De uiterste datum van het onderzoek (JJJJ-MM-DD), of null als die niet te bepalen is (R-001). */
+  readonly einddatum: string | null;
+  /** De dag (JJJJ-MM-DD) waarop het onderzoek is uitgevoerd, en of dat binnen de termijn was (R-013). */
+  readonly onderzoek: { readonly dag: string | null; readonly binnenTermijn: 'ja' | 'nee' | null };
+  /** Alles wat de zaak laat zien, als tekst: om te toetsen dat er niets van een andere melding in staat (GC-052). */
+  readonly tekst: string;
+}
+
 /** Wat een consulent of teamleider op het platform doet, via de API of via de werkplek. */
 export abstract class WerkMetHetPlatform extends Ability {
   /** Aanmelden, zoals de medewerker de werkplek opent (in de browser: inloggen; de werkvoorraad is het startscherm). */
@@ -159,6 +208,8 @@ export abstract class WerkMetHetPlatform extends Ability {
   /** De teamwerkvoorraad van een teamleider (ADR-0020). */
   abstract teamwerkvoorraad(peildatum: string | undefined): Promise<readonly Werkvoorraadregel[]>;
   abstract bekijkMelding(melding: string): Promise<UitkomstInzien>;
+  /** De zaak van één melding (R-011, R-013), of geweigerd (ADR-0020); optioneel met een peildatum (ADR-0015). */
+  abstract zaak(melding: string, peildatum: string | undefined): Promise<ZaakVoorDeConsulent | 'geweigerd'>;
   abstract pakOp(melding: string): Promise<UitkomstOppakken>;
   /** De status zoals de consulent die ziet bij het inzien van de melding. */
   abstract statusVan(melding: string): Promise<string>;
@@ -169,6 +220,16 @@ export abstract class WerkMetHetPlatform extends Ability {
   abstract verwerkCorrectie(melding: string, correctie: string): Promise<UitkomstAfhandelen>;
   abstract neemCorrectieNietOver(melding: string, correctie: string, uitleg: string): Promise<UitkomstAfhandelen>;
   abstract takenBij(melding: string): Promise<readonly Taak[]>;
+  /** Wat er veranderde in een versie ten opzichte van de vorige, per onderwerp; geweigerd: versie 1 of geen toegang. */
+  abstract verschillenIn(melding: string, versie: number): Promise<readonly VerschilInEenOnderwerp[] | 'geweigerd'>;
+  /** Het verslag openen, zoals in de werkplek: de driver onthoudt het concept zoals de consulent het toen zag (B5). */
+  abstract openVerslag(melding: string): Promise<void>;
+  /** Verstrekken met het concept zoals de consulent het bij `openVerslag` zag (R-014, besluit B5). */
+  abstract verstrekZoalsGeopend(melding: string): Promise<UitkomstVerstrekken>;
+  /** Een correctie verwerken met het concept zoals de consulent het bij `openVerslag` zag (R-017, besluit B5). */
+  abstract verwerkCorrectieZoalsGeopend(melding: string, correctie: string): Promise<UitkomstVerwerkenZoalsGeopend>;
+  /** De laatste reactie van de cliënt op de nieuwste verstrekte versie van het verslag, of null (R-015, ADR-0029). */
+  abstract reactieOpDeNieuwsteVersie(melding: string): Promise<ReactieOpHetVerslag | null>;
   /** Een melding bij een andere consulent leggen, met een reden en zo nodig een toelichting (R-010). */
   abstract herverdeel(
     melding: string,
@@ -275,6 +336,10 @@ export abstract class GebruikHetPortaal extends Ability {
   /** Vraagt om een correctie; geeft het ID van het verzoek (R-017). */
   abstract vraagCorrectie(melding: string, tekst: string): Promise<string>;
   abstract correctie(melding: string, correctie: string): Promise<Correctie>;
+  /** Reageert op de laatste verstrekte versie van het verslag (R-015); geweigerd: niet de cliënt, niets verstrekt of geen antwoord over het verslag. */
+  abstract reageer(melding: string, antwoorden: Reactieantwoorden): Promise<UitkomstReageren>;
+  /** De eigen zaak: verwijst ze naar het verslag, en kan de inwoner een aanvraag doen (R-014, R-016)? */
+  abstract eigenZaak(melding: string): Promise<ZaakVoorDeInwoner>;
   /** Opent de ontvangstbevestiging van de eigen melding bij de berichten (R-021). */
   abstract openOntvangstbevestiging(melding: string): Promise<GeopendBericht>;
   /** Een bericht openen bij zijn ID; geweigerd als het niet van de inwoner is (R-021). */
@@ -355,6 +420,20 @@ export abstract class BeheerTestgegevens extends Ability {
     team: string,
     consulent: string | null,
   ): Promise<void>;
+  /**
+   * Een melding van een inwoner, met de inwoner als cliënt (bij zijn BSN), toegewezen aan een consulent; met een
+   * synthetische hulpvraag en zo nodig afgerond (zaak-voorbereiden.feature). Als testgegeven, zonder auditregel.
+   */
+  abstract meldingVanInwoner(
+    melding: string,
+    inwoner: string,
+    consulent: string,
+    opties: { readonly hulpvraag: boolean; readonly afgerond: boolean },
+  ): Promise<void>;
+  /** Versie 1 van het verslag, verstrekt op die dag om 10:00 Nederlandse tijd (R-013), als testgegeven (ADR-0015). */
+  abstract verslagVerstrektOp(melding: string, dag: string): Promise<void>;
+  /** Wat een melding herkenbaar maakt in een andere zaak: haar ID van de API en haar hulpvraag. */
+  abstract kenmerkenVan(melding: string): Promise<readonly string[]>;
   /** De status zoals die in de database van de gemeente staat, buiten de gebruiker om. */
   abstract statusVan(gemeente: string, melding: string): Promise<string>;
   // Berichten en de kennisgeving (R-021, ADR-0031; berichten-en-kennisgeving.feature).
@@ -391,6 +470,8 @@ export abstract class BeheerTestgegevens extends Ability {
     melding: string,
     document: string,
   ): Promise<readonly AuditregelOverMelding[]>;
+  /** Elke auditregel over het verslag bij een melding, ook als er alleen een concept is (R-015). */
+  abstract auditOverHetVerslag(gemeente: string, melding: string): Promise<readonly AuditregelOverMelding[]>;
   abstract isToegewezen(gemeente: string, melding: string): Promise<boolean>;
   /** Of de melding aan deze consulent is toegewezen, in de database van diens gemeente. */
   abstract isToegewezenAan(melding: string, consulent: string): Promise<boolean>;

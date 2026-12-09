@@ -1,5 +1,10 @@
 import type { Locator, Page } from 'playwright';
-import type { UitkomstAfhandelen, UitkomstVerstrekken } from '../../../dsl/poorten.ts';
+import type {
+  ReactieOpHetVerslag,
+  UitkomstAfhandelen,
+  UitkomstVerstrekken,
+  VerschilInEenOnderwerp,
+} from '../../../dsl/poorten.ts';
 import { correctieverzoekAnker } from '../../../../apps/werkplek/src/anker.ts';
 import { legIdVast } from '../../context.ts';
 import { type Handeling, type IngelogdePagina, werkplek } from './browser.ts';
@@ -194,3 +199,93 @@ async function afgehandeld(pagina: Page, verzoek: Locator): Promise<UitkomstAfha
   if (/^Het correctieverzoek is niet (verwerkt|afgehandeld):/.test(tekst)) return 'geweigerd';
   throw new Error(`Een correctie afhandelen is niet gelukt: ${tekst}`);
 }
+
+// De reactie van de inwoner in de werkplek (R-015, ADR-0029): de tabel "Versies van het verslag" in het blok "Met de
+// inwoner", nieuwste versie bovenaan, met in de laatste kolom de laatste reactie op die versie in woorden
+// (VerslagCorrecties.tsx).
+const OVER_HET_VERSLAG = { 'Het verslag klopt': 'klopt', 'Het verslag klopt niet': 'klopt niet' } as const;
+const OVER_DE_OPLOSSING = {
+  'eens met de oplossing': 'eens',
+  'niet eens met de oplossing': 'niet eens',
+  'oplossing niet opgegeven': 'niet opgegeven',
+} as const;
+const OVER_DE_AANVRAAG = {
+  'wil een aanvraag doen': 'wil aanvragen',
+  'ziet af van een aanvraag': 'ziet af',
+  'aanvraag niet opgegeven': 'niet opgegeven',
+} as const;
+const lees = <T extends Record<string, string>>(woorden: T, tekst: string | undefined): T[keyof T] => {
+  const antwoord = tekst === undefined ? undefined : woorden[tekst];
+  if (antwoord === undefined) throw new Error(`Een onbekend deel van de reactie: ${tekst}`);
+  return antwoord as T[keyof T];
+};
+
+export const reactieOpDeNieuwsteVersie: Handeling<'reactieOpDeNieuwsteVersie'> = async (ingelogd, melding) => {
+  const pagina = await openVerslag(ingelogd, melding);
+  if (pagina === 'geweigerd') throw new Error(`Het verslag bij ${melding} is niet te openen`);
+  const tabel = pagina
+    .getByRole('region', { name: 'Met de inwoner' })
+    .getByRole('table', { name: 'Versies van het verslag' });
+  // Een rij met vier cellen is een versie; de bovenste is de nieuwste.
+  const nieuwste = tabel
+    .getByRole('row')
+    .filter({ has: pagina.getByRole('cell').nth(3) })
+    .first();
+  const tekst = (await nieuwste.getByRole('cell').nth(3).innerText()).trim();
+  if (tekst === 'Nog geen reactie.') return null;
+  // "Het verslag klopt; eens met de oplossing; wil een aanvraag doen. Op <tijdstip>."
+  const [verslag, oplossing, aanvraag] = tekst.replace(/\. Op .*$/, '').split('; ');
+  return {
+    verslag: lees(OVER_HET_VERSLAG, verslag),
+    oplossing: lees(OVER_DE_OPLOSSING, oplossing),
+    aanvraag: lees(OVER_DE_AANVRAAG, aanvraag),
+  } satisfies ReactieOpHetVerslag;
+};
+
+/**
+ * Wat er veranderde in een versie (R-017, #273): het uitklapblok "Wat veranderde in versie N" onder "Met de inwoner"
+ * (VerslagVerschillen.tsx). Per veranderd onderwerp een kop "Onderwerp x: veranderd" met "Was" en "Werd"; de andere in
+ * één zin "Onderwerp b, c en d: ongewijzigd.". Geen blok voor deze versie (versie 1): het scherm biedt het niet aan.
+ */
+export const verschillenIn: Handeling<'verschillenIn'> = async (ingelogd, melding, versie) => {
+  const pagina = await openVerslag(ingelogd, melding);
+  if (pagina === 'geweigerd') return 'geweigerd';
+  const blok = pagina
+    .getByRole('region', { name: 'Met de inwoner' })
+    .locator('details')
+    .filter({ has: pagina.getByText(new RegExp(`^Wat veranderde in versie ${versie}\\b`)) });
+  if ((await blok.count()) === 0) throw new Error(`De werkplek biedt geen verschillen voor versie ${versie} aan`);
+  await blok.locator('summary').click();
+  const kop = blok.getByRole('heading', { level: 3, name: /^Onderwerp [a-g]: veranderd$/ });
+  const ongewijzigd = blok.getByRole('paragraph').filter({ hasText: /^Onderwerp .*: ongewijzigd\.$/ });
+  const fout = blok.getByRole('alert');
+  await kop.or(ongewijzigd).or(fout).first().waitFor();
+  if (await fout.first().isVisible()) {
+    const tekst = await fout.first().innerText();
+    if (tekst.includes('niet gevonden')) return 'geweigerd';
+    throw new Error(`De verschillen konden niet worden opgehaald: ${tekst}`);
+  }
+
+  const verschillen = new Map<string, VerschilInEenOnderwerp>();
+  for (const k of await kop.all()) {
+    const letter = /^Onderwerp ([a-g]):/.exec((await k.innerText()).trim())?.[1];
+    if (!letter) throw new Error('Een kop zonder onderwerp');
+    // De lijst met "Was" en "Werd" volgt direct op de kop; zonder herkomst is alleen de inhoud.
+    const lijst = k.locator('xpath=following-sibling::dl[1]');
+    const inhoud = async (term: string) =>
+      (await lijst.locator(`xpath=dt[starts-with(normalize-space(.), "${term}")]/following-sibling::dd[1]`).innerText())
+        .split('\nHerkomst:')[0]
+        ?.trim() ?? null;
+    verschillen.set(letter, { letter, veranderd: true, vorige: await inhoud('Was'), nieuwe: await inhoud('Werd') });
+  }
+  if ((await ongewijzigd.count()) > 0) {
+    const zin = (await ongewijzigd.innerText()).replace(/: ongewijzigd\.$/, '');
+    for (const letter of zin.match(/\b[a-g]\b/g) ?? []) {
+      verschillen.set(letter, { letter, veranderd: false, vorige: null, nieuwe: null });
+    }
+  }
+  return LETTERS.flatMap((l) => {
+    const v = verschillen.get(l);
+    return v ? [v] : [];
+  });
+};

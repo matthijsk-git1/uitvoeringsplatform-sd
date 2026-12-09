@@ -127,12 +127,11 @@ export const UITGEVOERD: readonly string[] = [
   'Een afwezige consulent krijgt geen melding, ook niet met de minste openstaande meldingen',
   'Is niemand in het team beschikbaar, dan blijft de melding bij het team, zonder consulent',
   'Een teamleider wijst een melding zonder consulent toe, en de termijn verandert niet',
+  // herverdelen-aanvulling.feature (R-010, T3; goedgekeurd door Matthijs op 2026-12-08)
+  'Herverdelen naar de consulent die de melding al heeft, kan niet',
+  'Na herverdelen kan de vorige consulent de melding niet meer inzien',
+  'Na herverdelen staat de melding niet meer in de werkvoorraad van de vorige consulent',
 ];
-
-// herverdelen-aanvulling.feature: goedgekeurd door Matthijs op 2026-12-08 en door hem verplaatst. Uitgesteld tot de DSL,
-// de drivers en de stappen er zijn (spoor 5, stap 4).
-const HERVERDELEN_AANVULLING_NOG_NIET_GEBOUWD =
-  'de stappen voor herverdelen-aanvulling zijn nog niet gebouwd: DSL, drivers en stappen (spoor 5)';
 
 // berichten-en-kennisgeving.feature: goedgekeurd door Matthijs op 2026-12-08 en door hem verplaatst. Uitgesteld tot de DSL,
 // de drivers en de stappen er zijn (spoor 5, stap 4).
@@ -157,10 +156,6 @@ export const UITGESTELD: Readonly<Record<string, string>> = {
   'Staat er een nieuw bericht klaar, dan krijgt de inwoner een e-mail op het opgegeven adres':
     BERICHTEN_EN_KENNISGEVING_NOG_NIET_GEBOUWD,
   'Wie zich afmeldt voor de kennisgeving, krijgt geen e-mail': BERICHTEN_EN_KENNISGEVING_NOG_NIET_GEBOUWD,
-  'Herverdelen naar de consulent die de melding al heeft, kan niet': HERVERDELEN_AANVULLING_NOG_NIET_GEBOUWD,
-  'Na herverdelen kan de vorige consulent de melding niet meer inzien': HERVERDELEN_AANVULLING_NOG_NIET_GEBOUWD,
-  'Na herverdelen staat de melding niet meer in de werkvoorraad van de vorige consulent':
-    HERVERDELEN_AANVULLING_NOG_NIET_GEBOUWD,
 };
 
 /**

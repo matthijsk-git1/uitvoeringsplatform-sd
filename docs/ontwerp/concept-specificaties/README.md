@@ -84,6 +84,11 @@ API, en vier ook via het portaal in de browser. Alleen via de API: een inwoner v
 de kop van het bestand, en de melding namens, omdat het portaal melden namens een ander niet aanbiedt (besluit van
 Matthijs, 2026-12-08).
 
+**Stand 2026-12-09:** `toewijzen-en-verdelen.feature` wordt uitgevoerd (spoor 5, stap 4): alle vier scenario's via de
+API en in de browser (melden in het portaal, de werkvoorraad en de teamwerkvoorraad met "Toewijzen" in de werkplek). De
+openstaande meldingen, de laatste toewijzing en de afwezigheid zijn testgegevens via de database-driver, voor de duur
+van het scenario; alleen de toewijzing zelf blijft, met een afgeronde melding, want die geschiedenis groeit alleen.
+
 Ook op 2026-12-07: een concept van spoor 9 (`../plan-beheer-teams-en-medewerkers.md`, stap 6; BH1 tot en met BH10
 akkoord op 2026-12-07). Gelezen met de Gherkin-parser van het project. Bram en Lotte zijn de testbeheerders in de
 realms, met alleen de rol `beheerder` (ADR-0035).

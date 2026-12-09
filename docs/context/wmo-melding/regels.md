@@ -608,7 +608,10 @@ zaak volgen`). Wie nog geen persoon is, krijgt een lege lijst zonder auditregel.
   - [Q] Wanneer een correctie juridisch geweigerd mag worden (`twijfels-briefing-d.md`).
   - [Q] Een correctie op initiatief van de consulent, zonder verzoek (`besluiten-briefing-d.md`, punt 20).
   - [Q] Hoe lang vervangen versies bewaard blijven: de bewaartermijn van het dossier (GC-069).
-- Golden cases: GC-058 t/m GC-061; concept V-KG6 (het bericht bij een nieuwe versie) in `wacht-op-plan/`
+- Golden cases: GC-058 t/m GC-061; concept V-KG6 (het bericht bij een nieuwe versie) in `wacht-op-plan/`. De
+  verschillen tussen versies en "concept veranderd" bij verstrekken en verwerken (besluit B5, #273), zonder golden
+  case: `tests/specificaties/verslag-versies.feature`, goedgekeurd door Matthijs op 2026-12-08, uitgevoerd sinds
+  2026-12-09 (via de API, en de verschillen bij versie 2 ook via de werkplek)
 - Code: `apps/api/src/wmo-melding/domain/correctie.ts` en `taak.ts`; de use cases `correctie-vragen.ts`
   en `correctie-afhandelen.ts`, de reden in `niet-verstrekt.ts`; de routes
   `POST /portaal/meldingen/:id/verslag/correcties`,

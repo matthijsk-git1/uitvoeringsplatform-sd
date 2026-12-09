@@ -38,10 +38,18 @@ const verstrektBij = (inwoner: string) => {
   if (!gevonden) throw new Error(`Het verslag bij de melding van ${inwoner} is in dit scenario niet verstrekt`);
   return gevonden;
 };
-const correctieVan = (inwoner: string): string => {
+export const correctieVan = (inwoner: string): string => {
   const gevonden = correcties.get(inwoner);
   if (!gevonden) throw new Error(`${inwoner} heeft in dit scenario niet om een correctie gevraagd`);
   return gevonden;
+};
+
+/** Een verstrekking die een andere taak deed (zoals verstrekken "zoals geopend", versies.ts). */
+export const onthoudVerstrekt = (
+  inwoner: string,
+  uitkomst: { readonly verslag: string; readonly verstrektOp: string },
+) => {
+  verstrekt.set(inwoner, uitkomst);
 };
 
 /** De dag in Nederland van een tijdstip (ISO). */

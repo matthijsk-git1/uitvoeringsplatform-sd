@@ -63,6 +63,9 @@ vulnerabilities:
   - id: CVE-2026-136270
     purls:
       - pkg:deb/debian/libc6
+      - pkg:deb/debian/libc-bin
+      - pkg:deb/debian/libc-l10n
+      - pkg:deb/debian/locales
     statement: >-
       libc6 2.41-12+deb13u5 in distroless nodejs24-debian13 (api, bff, bff-portaal en kennisgever). OUTPUT_CHARSET
       gaat ongeschoond naar AT_SECURE-programma's; misbruik vraagt invloed op de omgeving en een setuid-programma
@@ -70,7 +73,13 @@ vulnerabilities:
       setgid-bestand (1299 bestanden nagegaan), het Dockerfile voegt alleen package.json, node_modules en dist toe,
       de pods draaien met allowPrivilegeEscalation: false onder Pod Security restricted, en de omgeving zet alleen
       de Deployment. Debian heeft de fix (2.41-12+deb13u6, DSA-6693-1), distroless nog geen digest ermee (ook de
-      nieuwste, 205ca5a5..., heeft deb13u5). Weghalen zodra Dependabot die brengt. Akkoord eigenaar 2026-12-09.
+      nieuwste, 205ca5a5..., heeft deb13u5). Ook in postgres:19.0 (libc6, libc-bin, libc-l10n en locales; het
+      nieuwste postgres:19.0-digest heeft ook deb13u5). Postgres heeft wel setuid-programma's (passwd, mount, chsh en
+      andere), maar de pod draait met allowPrivilegeEscalation: false, runAsNonRoot (uid 999) en alle capabilities weg,
+      zonder initContainers, onder Pod Security restricted: een setuid-bit verhoogt daar niets, en de omgeving komt
+      alleen uit de StatefulSet. Lokaal in compose geldt die beperking niet; dat is alleen de lokale omgeving.
+      Weghalen zodra Dependabot een distroless-digest en een postgres-digest met de fix brengt. Akkoord eigenaar
+      2026-12-09, ook voor postgres.
     expired_at: 2026-12-23
   # axllent/mailpit:v1.34.0 en chrislusf/seaweedfs:4.54 (beide Alpine)
   - id: CVE-2026-107494

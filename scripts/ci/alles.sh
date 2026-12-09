@@ -95,6 +95,9 @@ bash scripts/ci/test-zware-jobs-nodig.sh
 stap "De job wijzigingen (ADR-0021)" "Een andere gebeurtenis dan een pull request, of een diff die niet lukt, laat elke job draaien"
 bash scripts/ci/test-wijzigingen.sh
 
+stap "Meetscript voor het verbruik van Actions" "De afronding per job, de prijs per runner, en geen half rapport bij gegevens die niet compleet zijn"
+node scripts/ci/test-actions-verbruik.mjs
+
 stap "Status van de ADR's (#99)" "De tabel in \`docs/adr/README.md\` noemt dezelfde status als elk ADR-bestand"
 node scripts/ci/controleer-adr-status.mjs
 

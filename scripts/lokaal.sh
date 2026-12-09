@@ -193,24 +193,24 @@ for gemeente in $gemeenten; do
          $(lidmaatschap demo-noord "$ID_DAAN" consulent);
          $(standaardteam wijk "$ID_TARA" teamleider "$ID_FATIMA" consulent "$ID_DAAN" consulent)
          $namen" \
-        "$(demomelding DEMO-VD-01 2 "${ID_FATIMA:-}" nieuw demo-noord)" \
-        "$(demomelding DEMO-VD-02 12 "${ID_FATIMA:-}" 'in behandeling' demo-noord)" \
-        "$(demomelding DEMO-VD-03 25 "${ID_FATIMA:-}" nieuw demo-noord)" \
-        "$(demomelding DEMO-VD-04 33 "${ID_FATIMA:-}" nieuw demo-noord)" \
-        "$(demomelding DEMO-VD-05 41 "${ID_FATIMA:-}" nieuw demo-noord)" \
-        "$(demomelding DEMO-VD-06 50 "${ID_FATIMA:-}" 'in behandeling' demo-noord)" \
-        "$(demomelding DEMO-VD-07 10 "${ID_DAAN:-}" nieuw demo-noord)" \
-        "$(demomelding DEMO-VD-08 38 "${ID_DAAN:-}" nieuw demo-noord)" \
-        "$(demomelding DEMO-VD-09 5 '' nieuw demo-noord)"
+        "$(demomelding DEMO-VD-001 2 "${ID_FATIMA:-}" nieuw demo-noord)" \
+        "$(demomelding DEMO-VD-002 12 "${ID_FATIMA:-}" 'in behandeling' demo-noord)" \
+        "$(demomelding DEMO-VD-003 25 "${ID_FATIMA:-}" nieuw demo-noord)" \
+        "$(demomelding DEMO-VD-004 33 "${ID_FATIMA:-}" nieuw demo-noord)" \
+        "$(demomelding DEMO-VD-005 41 "${ID_FATIMA:-}" nieuw demo-noord)" \
+        "$(demomelding DEMO-VD-006 50 "${ID_FATIMA:-}" 'in behandeling' demo-noord)" \
+        "$(demomelding DEMO-VD-007 10 "${ID_DAAN:-}" nieuw demo-noord)" \
+        "$(demomelding DEMO-VD-008 38 "${ID_DAAN:-}" nieuw demo-noord)" \
+        "$(demomelding DEMO-VD-009 5 '' nieuw demo-noord)"
       echo "ok: vlietdorp (Team Noord: fatima 6, daan 2, niet toegewezen 1; tara teamleider, ook van het standaardteam, met een regel op wijk, en fatima en daan als consulent; namen van tara, fatima en daan)"
-      verwachting="$verwachting  vlietdorp    fatima     6 meldingen: DEMO-VD-01 tot en met 06
-  vlietdorp    daan       2 meldingen: DEMO-VD-07 en 08
+      verwachting="$verwachting  vlietdorp    fatima     6 meldingen: DEMO-VD-001 tot en met 006
+  vlietdorp    daan       2 meldingen: DEMO-VD-007 en 008
   vlietdorp    tara       teamleider van Team Noord en van het standaardteam: in de werkplek de teamwerkvoorraad,
                           herverdelen en werk overdragen (de demo: docs/demo/werkplek-en-portaal.md);
-                          GET /api/teamwerkvoorraad geeft alle 9 DEMO-VD-*, ook DEMO-VD-09, en elke nieuwe
+                          GET /api/teamwerkvoorraad geeft alle 9 DEMO-VD-*, ook DEMO-VD-009, en elke nieuwe
                           portaalmelding van Vlietdorp, aan niemand toegewezen (wijk onbekend, met een signaal);
                           GET /api/mijn-teams geeft het Standaardteam en Team Noord, elk met Daan en Fatima op naam
-  (DEMO-VD-09 is aan niemand toegewezen en hoort bij geen consulent te staan)
+  (DEMO-VD-009 is aan niemand toegewezen en hoort bij geen consulent te staan)
   vlietdorp    bram       beheerder (ADR-0035): in de werkplek Teams en medewerkers (/beheer), geen werkvoorraad
 " ;;
     heuvelstad)
@@ -219,12 +219,12 @@ for gemeente in $gemeenten; do
       laad_demogegevens heuvelstad \
         "$(standaardteam caseload "$ID_HANNA" teamleider "$ID_IRIS" consulent)
          $namen" \
-        "$(demomelding DEMO-HS-01 7 "${ID_IRIS:-}" nieuw standaard)" \
-        "$(demomelding DEMO-HS-02 30 "${ID_IRIS:-}" nieuw standaard)" \
-        "$(demomelding DEMO-HS-03 40 "${ID_IRIS:-}" 'in behandeling' standaard)" \
-        "$(demomelding DEMO-HS-04 46 "${ID_IRIS:-}" nieuw standaard)"
+        "$(demomelding DEMO-HS-001 7 "${ID_IRIS:-}" nieuw standaard)" \
+        "$(demomelding DEMO-HS-002 30 "${ID_IRIS:-}" nieuw standaard)" \
+        "$(demomelding DEMO-HS-003 40 "${ID_IRIS:-}" 'in behandeling' standaard)" \
+        "$(demomelding DEMO-HS-004 46 "${ID_IRIS:-}" nieuw standaard)"
       echo "ok: heuvelstad (iris 4; hanna teamleider van het standaardteam, met een regel op caseload; namen van hanna en iris)"
-      verwachting="$verwachting  heuvelstad   iris       4 meldingen: DEMO-HS-01 tot en met 04, niets uit vlietdorp
+      verwachting="$verwachting  heuvelstad   iris       4 meldingen: DEMO-HS-001 tot en met 004, niets uit vlietdorp
   heuvelstad   iris       krijgt ook elke nieuwe portaalmelding van Heuvelstad (regel op caseload, de enige consulent)
   heuvelstad   hanna      teamleider van het standaardteam: GET /api/teamwerkvoorraad geeft de 4 DEMO-HS-*
                           en de portaalmeldingen van Heuvelstad; GET /api/mijn-teams het Standaardteam met Iris op naam

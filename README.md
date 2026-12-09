@@ -34,7 +34,7 @@ Dit ene commando doet het volgende:
 
 Daarna open je <http://localhost:5173> en kies je een gemeente. De testgebruikers en hun
 wachtwoorden staan in de terminal; die wachtwoorden zijn bij elke start nieuw. De demomeldingen
-heten `DEMO-VD-01` (Vlietdorp) en `DEMO-HS-01` (Heuvelstad) enzovoort, en de terminal toont per
+heten `DEMO-VD-001` (Vlietdorp) en `DEMO-HS-001` (Heuvelstad) enzovoort, en de terminal toont per
 gebruiker welke daarvan bij de start in de werkvoorraad horen. Ctrl-C stopt
 API, BFF en werkplek. Alles weggooien: `pnpm infra:down`.
 

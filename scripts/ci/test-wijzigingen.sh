@@ -2,9 +2,9 @@
 # Test scripts/ci/wijzigingen.sh, de job wijzigingen van ci.yml, op een wegwerprepository met git: per soort pull
 # request welke jobs draaien, en vooral wanneer alles moet draaien (LES-0007): een onbekende gebeurtenis, een diff
 # die niet lukt, een BASE of HEAD die geen commit-SHA is, en op main een al-groen.mjs dat faalt of onzin zegt. Een
-# job die ten onrechte overslaat, telt als geslaagd (LES-0003). al-groen.mjs zelf is getest in test-al-groen.sh;
-# hier staat er een nep-`node` voor. Aan het eind: ci.yml en wijzigingen.sh noemen dezelfde jobs, dezelfde `if` en
-# dezelfde cron. Vereist bash en git.
+# job die ten onrechte overslaat, telt als geslaagd (LES-0003). al-groen.mjs en poort.mjs zelf zijn getest in
+# test-al-groen.sh en test-poort.sh; hier staat er een nep-`node` voor. Aan het eind: ci.yml en wijzigingen.sh noemen
+# dezelfde jobs, dezelfde `if` en dezelfde cron, en ci.yml geeft de poort wat hij nodig heeft. Vereist bash en git.
 set -euo pipefail
 cd "$(dirname "$0")/../.."
 script="$PWD/scripts/ci/wijzigingen.sh"
@@ -45,13 +45,21 @@ tak leeg; leeg=$(g commit -q --allow-empty -m leeg >/dev/null; g rev-parse HEAD)
 # Een commit die niet in de repository staat, in de vorm van een SHA.
 onbekend=0123456789abcdef0123456789abcdef01234567
 
-# De nep-node: doet wat al-groen.mjs op main zou doen, met wat de test klaarzet. NEP_GROEN: de regels op stdout;
-# NEP_STATUS: de exitcode. Elke aanroep komt in het logboek.
+# De nep-node: doet wat al-groen.mjs op main en poort.mjs op een pull request zouden doen, met wat de test klaarzet.
+# NEP_GROEN: de regels van al-groen.mjs op stdout; NEP_STATUS: de exitcode. NEP_POORT en NEP_POORT_STATUS: hetzelfde
+# voor poort.mjs. Elke aanroep komt in het logboek.
 mkdir -p "$werk/bin"
 cat >"$werk/bin/node" <<'NEP'
 #!/bin/bash
 echo "$*" >>"$NEP_LOG"
 case "$1" in --version) echo v0.0.0; exit 0 ;; esac
+case "$1" in
+  */poort.mjs)
+    printf '%b' "$NEP_POORT"
+    echo "de reden van de nep-poort" >&2
+    exit "${NEP_POORT_STATUS:-0}"
+    ;;
+esac
 printf '%b' "${NEP_GROEN:-}"
 echo "de reden van de nep-node" >&2
 exit "${NEP_STATUS:-0}"
@@ -68,6 +76,7 @@ geval_jobs() { # omschrijving, verwacht, GEBEURTENIS, BASE, HEAD
   for job in $JOBS; do verwacht+="$job=${woorden[$i]:-ONTBREEKT} "; i=$((i + 1)); done
   : >"$uit"; : >"$samenvatting"; : >"$werk/node.log"
   PATH="$werk/bin:$PATH" NEP_LOG="$werk/node.log" NEP_GROEN="${GROEN:-}" NEP_STATUS="${STATUS:-0}" SCHEMA="${SCHEMA:-}" \
+    NEP_POORT="${POORT-open\n}" NEP_POORT_STATUS="${POORT_STATUS:-0}" \
     CONTROLE_ROOT="$repo" GEBEURTENIS="$3" BASE="$4" HEAD="$5" GITHUB_OUTPUT="$uit" GITHUB_STEP_SUMMARY="$samenvatting" \
     bash "$script" >"$werk/log" 2>&1 || status=$?
   gekregen=$(tr '\n' ' ' <"$uit")
@@ -82,7 +91,7 @@ geval_jobs() { # omschrijving, verwacht, GEBEURTENIS, BASE, HEAD
   fi
 }
 # Een pull request: controles en de scans draaien altijd; `verwacht` zegt de rest ("cluster zwaar images_van_anderen",
-# waar zwaar voor images en omgeving staat).
+# waar zwaar voor images en omgeving staat). De poort is open, tenzij POORT iets anders zegt.
 geval() { # omschrijving, verwacht, GEBEURTENIS, BASE, HEAD
   local c z a
   read -r c z a <<<"$2"
@@ -125,6 +134,59 @@ if grep -q 'al-groen' "$werk/node.log"; then
 else
   echo "ok: al-groen.mjs is niet aangeroepen op een pull request"
 fi
+
+echo "== De poort: dicht slaat de zware jobs over, en alleen die"
+samenvatting_zegt() { # omschrijving, tekst, ja of nee
+  local staat=nee
+  ! grep -qF -- "$2" "$werk/samenvatting" || staat=ja
+  if [ "$staat" = "$3" ]; then
+    echo "ok: $1"
+  else
+    echo "FOUT: $1 (staat er: $staat, verwacht: $3)"; sed 's/^/    /' "$werk/samenvatting"; fouten=$((fouten + 1))
+  fi
+}
+geval "de poort is open: de paden beslissen" "ja ja ja" pull_request "$basis" "$compose"
+if grep -q 'poort.mjs' "$werk/node.log"; then
+  echo "ok: poort.mjs is aangeroepen op een pull request"
+else
+  echo "FOUT: poort.mjs is niet aangeroepen op een pull request"; fouten=$((fouten + 1))
+fi
+samenvatting_zegt "de samenvatting zegt dat de poort open is" "De poort is open (de reden van de nep-poort)." ja
+samenvatting_zegt "bij een open poort geen aanwijzing voor de volle run" "Voor de volle run" nee
+POORT='dicht\n' geval "de poort is dicht: geen zware job, wel controles en de scans" "nee nee nee" pull_request "$basis" "$compose"
+samenvatting_zegt "de samenvatting zegt dat de poort dicht is" "De poort is dicht (de reden van de nep-poort)." ja
+samenvatting_zegt "bij een dichte poort staat hoe je de volle run krijgt" 'het label `volle-run`' ja
+samenvatting_zegt "een job die de poort overslaat, noemt de poort als reden" '`omgeving`: **nee** (de poort is dicht: de reden van de nep-poort)' ja
+POORT='dicht\n' geval "de poort is dicht, code buiten het cluster" "nee nee nee" pull_request "$basis" "$code"
+POORT='dicht\n' geval "de poort is dicht, alleen documenten" "nee nee nee" pull_request "$basis" "$documenten"
+samenvatting_zegt "een job die de paden al oversloegen, houdt die reden" '`omgeving`: **nee** (de poort is dicht' nee
+
+echo "== De poort: bij twijfel open"
+POORT='dicht\n' POORT_STATUS=1 geval "poort.mjs faalt, ook al zei het dicht" "ja ja ja" pull_request "$basis" "$compose"
+POORT='dicht\n' POORT_STATUS=127 geval "node ontbreekt" "ja ja ja" pull_request "$basis" "$compose"
+POORT='' geval "poort.mjs zegt niets" "ja ja ja" pull_request "$basis" "$compose"
+POORT='DICHT\n' geval "poort.mjs zegt DICHT" "ja ja ja" pull_request "$basis" "$compose"
+POORT='dicht maar\n' geval "poort.mjs zegt meer dan één woord" "ja ja ja" pull_request "$basis" "$compose"
+POORT='dicht\ndicht\n' geval "poort.mjs zegt twee regels" "ja ja ja" pull_request "$basis" "$compose"
+POORT='open\ndicht\n' geval "poort.mjs zegt open en dicht" "ja ja ja" pull_request "$basis" "$compose"
+POORT='nee\n' geval "poort.mjs zegt nee" "ja ja ja" pull_request "$basis" "$compose"
+POORT='dicht\n' geval "BASE leeg: alles draait, wat de poort ook zegt" "ja ja ja" pull_request "" "$compose"
+if grep -q 'poort.mjs' "$werk/node.log"; then
+  echo "FOUT: poort.mjs is aangeroepen terwijl de paden al twijfel gaven"; fouten=$((fouten + 1))
+else
+  echo "ok: bij twijfel over de paden is poort.mjs niet aangeroepen"
+fi
+
+echo "== De poort geldt alleen op een pull request"
+for gebeurtenis in push schedule workflow_dispatch merge_group; do
+  POORT='dicht\n' geval_jobs "$gebeurtenis, ook als de poort dicht zou zeggen" "$ALLES" "$gebeurtenis" "$basis" "$compose"
+  if grep -q 'poort.mjs' "$werk/node.log"; then
+    echo "FOUT: poort.mjs is aangeroepen bij $gebeurtenis"; fouten=$((fouten + 1))
+  else
+    echo "ok: poort.mjs is niet aangeroepen bij $gebeurtenis"
+  fi
+  samenvatting_zegt "$gebeurtenis: de samenvatting noemt de poort niet" "De poort" nee
+done
 
 echo "== Een andere gebeurtenis: altijd alles (images-van-anderen alleen op een pull request)"
 geval_jobs "workflow_dispatch" "$ALLES" workflow_dispatch "" ""
@@ -204,6 +266,27 @@ if blok wijzigingen | grep -q '^    \(needs\|if\):'; then
 else
   echo "ok: de job wijzigingen draait altijd"
 fi
+# De poort: welke jobs zwaar zijn, en wat ci.yml ervoor moet meegeven.
+zwaar=$(sed -n 's/^ZWAAR="\(.*\)"$/\1/p' "$script")
+if [ "$zwaar" = "images cluster images_van_anderen omgeving" ]; then
+  echo "ok: zwaar zijn images, cluster, images-van-anderen en omgeving; controles en de scans van de broncode niet"
+else
+  echo "FOUT: ZWAAR in wijzigingen.sh is \"$zwaar\": controles, geheimen, kwetsbaarheden en sast draaien op elke push (ADR-0021)"
+  fouten=$((fouten + 1))
+fi
+if grep -qxF '    types: [opened, synchronize, reopened, labeled, ready_for_review]' "$workflow"; then
+  echo "ok: ci.yml start ook op ready_for_review (anders draait de volle run niet als de draft klaar is)"
+else
+  echo "FOUT: ci.yml start niet op precies opened, synchronize, reopened, labeled en ready_for_review"; fouten=$((fouten + 1))
+fi
+for regel in '      pull-requests: read' '          PR: ${{ github.event.pull_request.number }}' \
+  '          HEAD: ${{ github.event.pull_request.head.sha }}' '          GH_TOKEN: ${{ github.token }}'; do
+  if blok wijzigingen | grep -qxF -- "$regel"; then
+    echo "ok: de job wijzigingen heeft \"${regel#"${regel%%[! ]*}"}\""
+  else
+    echo "FOUT: de job wijzigingen in ci.yml mist de regel \"$regel\" (poort.mjs heeft hem nodig)"; fouten=$((fouten + 1))
+  fi
+done
 dagelijks=$(sed -n "s/^DAGELIJKS='\(.*\)'\$/\1/p" "$script")
 if [ -n "$dagelijks" ] && grep -qxF "    - cron: '$dagelijks'" "$workflow"; then
   echo "ok: de cron van de dagelijkse scan staat zo in ci.yml ($dagelijks)"

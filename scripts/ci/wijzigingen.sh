@@ -1,6 +1,6 @@
 #!/bin/bash
 # De job wijzigingen van ci.yml: zegt per job of hij voor deze gebeurtenis moet draaien (ADR-0021, aanvullingen
-# 2026-11-12, 2026-12-08 en 2026-12-09; ADR-0022, aanvulling 2026-12-08). Schrijft naar GITHUB_OUTPUT per job
+# 2026-11-12, 2026-12-08 en twee van 2026-12-09; ADR-0022, aanvulling 2026-12-08). Schrijft naar GITHUB_OUTPUT per job
 # precies `ja` (draaien) of `nee` (overslaan): controles, geheimen, kwetsbaarheden, sast, images, cluster,
 # images_van_anderen (de job images-van-anderen) en omgeving. Per job een regel met de reden naar
 # GITHUB_STEP_SUMMARY. Exitcode altijd 0.
@@ -8,6 +8,8 @@
 # Een pull request: de gewijzigde paden tussen BASE en HEAD (`git diff --name-only --no-renames`, zodat van een
 #   hernoemd bestand ook het oude pad telt) door cluster-nodig.sh (cluster), zware-jobs-nodig.sh (omgeving en
 #   images) en images-van-anderen-nodig.sh (images-van-anderen). controles en de scans draaien altijd.
+#   Daarna de poort (poort.mjs, daar staan de voorwaarden): de zware jobs (ZWAAR hieronder) slaan over zolang de
+#   pull request toch niet gemerged kan worden: een draft, of achter op main. Met het label volle-run draaien ze wel.
 # Een push naar main: een job slaat over als hij op de pull request al groen was op precies dezelfde inhoud
 #   (al-groen.mjs, daar staan de voorwaarden). cluster draait dus als de pull request hem oversloeg.
 # De dagelijkse schedule (DAGELIJKS hieronder, dezelfde regel als in ci.yml): alleen kwetsbaarheden en images, zodat
@@ -16,12 +18,14 @@
 # images-van-anderen draait alleen op een pull request; main heeft de dagelijkse workflow `images van anderen`.
 #
 # Bij twijfel `ja`: een BASE of HEAD die geen volledige commit-SHA is, een diff die faalt, een script dat iets anders
-# zegt dan verwacht, een onbekende gebeurtenis. Een job die ten onrechte overslaat, telt als geslaagd (LES-0003).
+# zegt dan verwacht, een onbekende gebeurtenis, een poort.mjs dat faalt. Een job die ten onrechte overslaat, telt als
+# geslaagd (LES-0003).
 #
 # Leest GEBEURTENIS, BASE, HEAD en SCHEMA (github.event.schedule) uit de omgeving, en geeft REF, SHA, VOOR,
-# GITHUB_REPOSITORY en GH_TOKEN door aan al-groen.mjs; de workflow geeft ze via env, niet als expressie in run
-# (tegen injectie). CONTROLE_ROOT is de repository voor git (standaard deze). Getest in
-# scripts/ci/test-wijzigingen.sh. Vereist bash en git, en voor main node en gh.
+# GITHUB_REPOSITORY en GH_TOKEN door aan al-groen.mjs, en PR, HEAD, GITHUB_REPOSITORY en GH_TOKEN aan poort.mjs; de
+# workflow geeft ze via env, niet als expressie in run (tegen injectie). CONTROLE_ROOT is de repository voor git
+# (standaard deze). Getest in scripts/ci/test-wijzigingen.sh. Vereist bash en git, en node en gh (zonder die twee
+# draait alles).
 set -uo pipefail
 hier="$(cd "$(dirname "$0")" && pwd)"
 repo="${CONTROLE_ROOT:-$hier/../..}"
@@ -35,6 +39,10 @@ kop="${HEAD:-}"
 DAGELIJKS='37 5 * * 0,2-6'
 # De jobs van ci.yml, behalve wijzigingen zelf, met de naam van hun output (test-wijzigingen.sh bewaakt de lijst).
 JOBS="controles geheimen kwetsbaarheden sast images cluster images_van_anderen omgeving"
+# De zware jobs: die slaan over zolang de poort dicht is. controles en de scans van de broncode draaien op elke push.
+ZWAAR="images cluster images_van_anderen omgeving"
+# De poort van deze pull request, voor de samenvatting; leeg buiten een pull request.
+poort=""
 
 # Per job een variabele antwoord_<job> en reden_<job>; geen associatieve array, die kent de bash van macOS niet.
 zet() { # job, ja of nee, reden
@@ -92,6 +100,21 @@ case "$gebeurtenis" in
       vraag cluster-nodig.sh cluster
       vraag zware-jobs-nodig.sh images omgeving
       vraag images-van-anderen-nodig.sh images_van_anderen
+      # De poort. Alleen precies `dicht` van een poort.mjs dat slaagt, sluit hem; al het andere is open.
+      poort="open (poort.mjs gaf geen antwoord: bij twijfel open)"
+      if stand=$(node "$hier/poort.mjs" 2>"$tijdelijk/reden"); then
+        waarom=$(tail -1 "$tijdelijk/reden")
+        case "$stand" in
+          dicht)
+            poort="dicht ($waarom)"
+            for job in $ZWAAR; do
+              [ "$(antwoord "$job")" != ja ] || zet "$job" nee "de poort is dicht: $waarom"
+            done
+            ;;
+          open) poort="open ($waarom)" ;;
+          *) poort="open (poort.mjs gaf geen open of dicht: bij twijfel open)" ;;
+        esac
+      fi
     fi
     ;;
   push)
@@ -127,7 +150,18 @@ for job in $JOBS; do
   echo "- \`$job\`: **$(antwoord "$job")** ($(reden "$job"))" >>"$samenvatting"
   echo "$job: $(antwoord "$job") ($(reden "$job"))"
 done
-# Voor wie de log leest: main heeft node en gh nodig (al-groen.mjs). Ontbreekt er een, dan draait op main alles.
+if [ -n "$poort" ]; then
+  echo "poort: $poort"
+  {
+    echo
+    echo "De poort is $poort."
+    case "$poort" in
+      dicht*) echo "Voor de volle run: zet de pull request op \"klaar voor review\" en werk hem bij met main, of geef hem het label \`volle-run\`." ;;
+    esac
+  } >>"$samenvatting"
+fi
+# Voor wie de log leest: node en gh zijn nodig voor al-groen.mjs (main) en poort.mjs (een pull request). Ontbreekt er
+# een, dan draait alles.
 gh_versie=$(gh --version 2>/dev/null | head -1)
 echo "gereedschap: node $(node --version 2>/dev/null || echo ontbreekt), ${gh_versie:-gh ontbreekt}"
 exit 0

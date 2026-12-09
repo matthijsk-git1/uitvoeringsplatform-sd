@@ -36,6 +36,11 @@ Verkennen -> plan -> tests eerst -> bouwen -> verifieren -> documenteren.
 
 - Bij alles wat een ADR raakt: eerst een plan, wachten op akkoord.
 - Kleine stappen, kleine commits, conventionele commitberichten.
+- Een pull request open je als draft. Zet hem op "klaar voor review" als het werk af is en de lichte jobs
+  groen zijn; haal `main` daarna niet meer zelf binnen. Op een draft, en op een branch die achterloopt op
+  `main`, slaan de zware jobs over (`omgeving`, `cluster`, `images`, `images-van-anderen`); bijwerken met
+  `main` start de volle run en hoort bij wie merget. Heb je de zware jobs eerder nodig: het label `volle-run`
+  (ADR-0021, aanvulling 2026-12-09, de poort).
 - Consequente ontwerpkeuze: ADR in `docs/adr/` (skill `adr`).
 - Opgeloste fout die een patroon, aanname of domeinmisverstand blootlegt: lesrecord in
   `docs/lessen/` (skill `lesrecord`). Niet voor tikfouten.
@@ -149,15 +154,18 @@ TypeScript strict; geen `any` zonder reden in een commentaar.
 - `bash scripts/ci/wijzigingen.sh`: de job `wijzigingen` van `ci.yml`: zegt per job `ja` of `nee`; elke job draait
   tenzij hij `nee` krijgt, en ook als `wijzigingen` faalt. Op een PR naar de paden (`cluster`: `cluster-nodig.sh`;
   `omgeving` en `images`: `zware-jobs-nodig.sh`, alleen `nee` als elk pad onder `docs/` valt of een `.md` in de root
-  is; `images-van-anderen`: `images-van-anderen-nodig.sh`); `controles` en de scans draaien daar altijd. Op main slaat
+  is; `images-van-anderen`: `images-van-anderen-nodig.sh`); `controles` en de scans draaien daar altijd. Daarna de poort
+  (`scripts/ci/poort.mjs`): de zware jobs (`images`, `cluster`, `images-van-anderen`, `omgeving`) slaan over zolang de
+  PR niet gemerged kan worden: een draft, of achter op main (live uit de API; bij twijfel open). Met het label
+  `volle-run` draaien ze wel; `ci.yml` start ook op `ready_for_review`. Op main slaat
   een job over als hij op de PR al groen was op precies dezelfde inhoud (`scripts/ci/al-groen.mjs`: een merge van een
   bijgewerkte PR, dezelfde tree als de PR-head, de laatste uitslag van die job geslaagd en jonger dan 24 uur; een
   squash, een directe push of een API die niet antwoordt: alles draait). In de dagelijkse schedule (dinsdag tot en
   met zondag) alleen `kwetsbaarheden` en `images`; maandag en handmatig alles. Een nieuwe job in `ci.yml` krijgt
   dezelfde `needs` en `if`, een output en een regel in `JOBS`; de test bewaakt dat, en de cron. Leest `GEBEURTENIS`,
-  `BASE`, `HEAD`, `REF`, `SHA`, `VOOR`, `SCHEMA` en `GH_TOKEN` (ADR-0021, aanvullingen 2026-12-08 en 2026-12-09; getest
-  in `scripts/ci/test-wijzigingen.sh`, `test-al-groen.sh` en `test-zware-jobs-nodig.sh`, in `pnpm controle`; vereist
-  git, en voor main node en `gh`)
+  `BASE`, `HEAD`, `PR`, `REF`, `SHA`, `VOOR`, `SCHEMA` en `GH_TOKEN` (ADR-0021, aanvullingen 2026-12-08 en 2026-12-09;
+  getest in `scripts/ci/test-wijzigingen.sh`, `test-al-groen.sh`, `test-poort.sh` en `test-zware-jobs-nodig.sh`, in
+  `pnpm controle`; vereist git, node en `gh`)
 - `node scripts/ci/actions-verbruik.mjs [--van JJJJ-MM-DD] [--tot JJJJ-MM-DD]`: het verbruik van GitHub Actions over
   een periode (standaard de laatste 30 dagen) als Markdown: per workflow, gebeurtenis en job de runs, minuten en
   kosten, de afgebroken en mislukte runs, en de maten uit `docs/github-actions-kostenplan.md` (hoofdstuk 7). Rekent

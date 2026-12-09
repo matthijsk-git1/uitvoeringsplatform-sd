@@ -122,6 +122,11 @@ export const UITGEVOERD: readonly string[] = [
   'Verstrekt een dag na de termijn is na de termijn',
   'Zolang het verslag niet is verstrekt, is het onderzoek niet uitgevoerd',
   'Een correctie verandert niet wanneer het onderzoek is uitgevoerd',
+  // toewijzen-en-verdelen.feature (R-009, R-010; goedgekeurd door Matthijs op 2026-12-08)
+  'Bij een gelijke stand krijgt de consulent die het langst geen melding kreeg de nieuwe melding',
+  'Een afwezige consulent krijgt geen melding, ook niet met de minste openstaande meldingen',
+  'Is niemand in het team beschikbaar, dan blijft de melding bij het team, zonder consulent',
+  'Een teamleider wijst een melding zonder consulent toe, en de termijn verandert niet',
   // berichten-en-kennisgeving.feature (R-008, R-021; ADR-0031; goedgekeurd door Matthijs op 2026-12-08)
   'De inwoner opent de ontvangstbevestiging bij de berichten',
   'Een inwoner kan het bericht van een ander niet openen',
@@ -130,11 +135,6 @@ export const UITGEVOERD: readonly string[] = [
   'Staat er een nieuw bericht klaar, dan krijgt de inwoner een e-mail op het opgegeven adres',
   'Wie zich afmeldt voor de kennisgeving, krijgt geen e-mail',
 ];
-
-// toewijzen-en-verdelen.feature: goedgekeurd door Matthijs op 2026-12-08 en door hem verplaatst. Uitgesteld tot de DSL,
-// de drivers en de stappen er zijn (spoor 5, stap 4).
-const TOEWIJZEN_EN_VERDELEN_NOG_NIET_GEBOUWD =
-  'de stappen voor toewijzen-en-verdelen zijn nog niet gebouwd: DSL, drivers en stappen (spoor 5)';
 
 // herverdelen-aanvulling.feature: goedgekeurd door Matthijs op 2026-12-08 en door hem verplaatst. Uitgesteld tot de DSL,
 // de drivers en de stappen er zijn (spoor 5, stap 4).
@@ -156,14 +156,6 @@ export const UITGESTELD: Readonly<Record<string, string>> = {
   'Na herverdelen kan de vorige consulent de melding niet meer inzien': HERVERDELEN_AANVULLING_NOG_NIET_GEBOUWD,
   'Na herverdelen staat de melding niet meer in de werkvoorraad van de vorige consulent':
     HERVERDELEN_AANVULLING_NOG_NIET_GEBOUWD,
-  'Bij een gelijke stand krijgt de consulent die het langst geen melding kreeg de nieuwe melding':
-    TOEWIJZEN_EN_VERDELEN_NOG_NIET_GEBOUWD,
-  'Een afwezige consulent krijgt geen melding, ook niet met de minste openstaande meldingen':
-    TOEWIJZEN_EN_VERDELEN_NOG_NIET_GEBOUWD,
-  'Is niemand in het team beschikbaar, dan blijft de melding bij het team, zonder consulent':
-    TOEWIJZEN_EN_VERDELEN_NOG_NIET_GEBOUWD,
-  'Een teamleider wijst een melding zonder consulent toe, en de termijn verandert niet':
-    TOEWIJZEN_EN_VERDELEN_NOG_NIET_GEBOUWD,
 };
 
 /**

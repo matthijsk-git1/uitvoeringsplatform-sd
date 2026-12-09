@@ -84,6 +84,11 @@ API, en vier ook via het portaal in de browser. Alleen via de API: een inwoner v
 de kop van het bestand, en de melding namens, omdat het portaal melden namens een ander niet aanbiedt (besluit van
 Matthijs, 2026-12-08).
 
+**Stand 2026-12-09:** `toewijzen-en-verdelen.feature` wordt uitgevoerd (spoor 5, stap 4): alle vier scenario's via de
+API en in de browser (melden in het portaal, de werkvoorraad en de teamwerkvoorraad met "Toewijzen" in de werkplek). De
+openstaande meldingen, de laatste toewijzing en de afwezigheid zijn testgegevens via de database-driver, voor de duur
+van het scenario; alleen de toewijzing zelf blijft, met een afgeronde melding, want die geschiedenis groeit alleen.
+
 **Stand 2026-12-09:** `berichten-en-kennisgeving.feature` wordt uitgevoerd (spoor 5, stap 4): alle zes scenario's via de
 API, en vier ook via het portaal in de browser (de berichten en de keuze voor de e-mail op `/berichten`). De twee over de
 mail zelf alleen via de API: `scripts/ci/test-omgeving.sh` start de kennisgever naast de API-run, de stap wacht hoogstens

@@ -111,6 +111,16 @@ interface Schema {
     herkomst: string | null;
   };
   herkomst: { id: string; soort: string };
+  afwezigheid: { id: string; medewerker: string; van: string; tot_en_met: string };
+  toewijzing: {
+    melding: string;
+    consulent: string | null;
+    tijdstip: ColumnType<Date, string, never>;
+    soort: string;
+    reden: string | null;
+    toelichting: string | null;
+    actor: string;
+  };
   persoon: { id: string; bsn: string | null; bsn_herkomst: string | null; gegevens_herkomst: string };
   verslagconcept: { verslag: string; bijgewerkt: string; bijgewerkt_door: string };
   conceptonderwerp: {
@@ -663,6 +673,7 @@ const tijdelijk = {
   regels: [] as { gemeente: string; id: string; versie: number }[],
   leden: [] as { gemeente: string; medewerker: string }[],
   hulpmeldingen: [] as { gemeente: string; id: string }[],
+  afwezigheden: [] as { gemeente: string; id: string }[],
   teamleden: [] as { gemeente: string; team: string; medewerker: string }[],
 };
 
@@ -734,6 +745,35 @@ async function ruimHetPortaalteamOp(): Promise<void> {
   for (const { gemeente, id } of tijdelijk.hulpmeldingen.splice(0)) {
     await alsBeheerder(gemeente).deleteFrom('melding').where('id', '=', id).execute();
   }
+  for (const { gemeente, id } of tijdelijk.afwezigheden.splice(0)) {
+    await alsBeheerder(gemeente).deleteFrom('afwezigheid').where('id', '=', id).execute();
+  }
+}
+
+/** De consulenten in het portaalteam van de gemeente, bij hun ID. */
+const consulentenInHetPortaalteam = async (gemeente: string): Promise<readonly string[]> =>
+  (
+    await alsBeheerder(gemeente)
+      .selectFrom('teamlid')
+      .select('medewerker')
+      .where('team', '=', STANDAARDTEAM)
+      .where('rol', '=', 'consulent')
+      .execute()
+  ).map((r) => r.medewerker);
+
+/** Vandaag in Nederland (JJJJ-MM-DD): de dag waarop de API bij het verdelen rekent (ADR-0015). */
+const vandaagInNederland = (): string =>
+  new Intl.DateTimeFormat('en-CA', { timeZone: 'Europe/Amsterdam' }).format(new Date());
+
+/** Afwezig vandaag, voor de duur van het scenario. */
+async function afwezigVandaag(gemeente: string, medewerker: string): Promise<void> {
+  const id = randomUUID();
+  const vandaag = vandaagInNederland();
+  await alsBeheerder(gemeente)
+    .insertInto('afwezigheid')
+    .values({ id, medewerker, van: vandaag, tot_en_met: vandaag })
+    .execute();
+  tijdelijk.afwezigheden.push({ gemeente, id });
 }
 
 /** Lid van het portaalteam, alleen als dat nog niet zo was; alleen dan ruimt ruimOp het op. */
@@ -1201,6 +1241,78 @@ export class BeheerTestgegevensViaDeDatabase extends BeheerTestgegevens {
       .values(hulp.map((m) => ({ id: m, meldingsdatum: '2026-11-02', team: STANDAARDTEAM, toegewezen_aan: collega })))
       .execute();
     tijdelijk.hulpmeldingen.push(...hulp.map((m) => ({ gemeente, id: m })));
+  }
+
+  // Toewijzen en verdelen (R-009, C-R02; toewijzen-en-verdelen.feature): de stand in het portaalteam, als beheerrol.
+
+  async openstaandInHetPortaalteam(eerste: string, tweede: string, stand: 'evenveel' | 'minder'): Promise<void> {
+    const gemeente = gemeenteVan(eerste);
+    if (gemeenteVan(tweede) !== gemeente) throw new Error(`${eerste} en ${tweede} werken niet voor dezelfde gemeente`);
+    const [a, b] = [await medewerkerId(eerste), await medewerkerId(tweede)];
+    const anderen = (await consulentenInHetPortaalteam(gemeente)).filter((c) => c !== a && c !== b);
+    if (anderen.length > 0) throw new Error(`Het portaalteam in ${gemeente} heeft nog een andere consulent`);
+    const [openA, openB] = [await openInHetPortaalteam(gemeente, a), await openInHetPortaalteam(gemeente, b)];
+    // Hulpmeldingen bij wie er te weinig heeft; wat eerdere runs achterlieten, telt mee (LES-0011).
+    const doelB = stand === 'evenveel' ? Math.max(openA, openB) : Math.max(openA + 1, openB);
+    const doelA = stand === 'evenveel' ? doelB : doelB - 1;
+    const hulp = [
+      ...Array.from({ length: doelA - openA }, (_, i) => ({ id: uniekId(`HULP-A-${i}`), aan: a })),
+      ...Array.from({ length: doelB - openB }, (_, i) => ({ id: uniekId(`HULP-B-${i}`), aan: b })),
+    ];
+    if (hulp.length === 0) return;
+    await alsBeheerder(gemeente)
+      .insertInto('melding')
+      .values(hulp.map((h) => ({ id: h.id, meldingsdatum: '2026-11-02', team: STANDAARDTEAM, toegewezen_aan: h.aan })))
+      .execute();
+    tijdelijk.hulpmeldingen.push(...hulp.map((h) => ({ gemeente, id: h.id })));
+  }
+
+  async laatsteToewijzingLaterDan(eerste: string, tweede: string): Promise<void> {
+    const gemeente = gemeenteVan(eerste);
+    const [a, b] = [await medewerkerId(eerste), await medewerkerId(tweede)];
+    const db = alsBeheerder(gemeente);
+    // Een afgeronde melding: ze telt niet mee bij de openstaande meldingen. De toewijzing kan niet weg (de
+    // geschiedenis groeit alleen, ADR-0027), dus de melding ook niet; ze heet naar dit scenario.
+    const melding = uniekId('LAATSTE-TOEWIJZING');
+    await db
+      .insertInto('melding')
+      .values({ id: melding, meldingsdatum: '2026-11-02', team: STANDAARDTEAM, toegewezen_aan: a, status: 'afgerond' })
+      .execute();
+    await db
+      .insertInto('toewijzing')
+      .values({
+        melding,
+        consulent: a,
+        tijdstip: new Date().toISOString(),
+        soort: 'herverdelen',
+        reden: 'anders',
+        toelichting: 'Synthetisch testgegeven: de laatste toewijzing.',
+        actor: 'testgegevens',
+      })
+      .execute();
+    const laatste = async (consulent: string) =>
+      (
+        await db
+          .selectFrom('toewijzing')
+          .select((eb) => eb.fn.max('tijdstip').as('laatste'))
+          .where('consulent', '=', consulent)
+          .executeTakeFirst()
+      )?.laatste;
+    const [tijdA, tijdB] = [await laatste(a), await laatste(b)];
+    if (tijdA === undefined || (tijdB !== undefined && tijdB !== null && new Date(tijdB) >= new Date(tijdA)))
+      throw new Error(`De laatste toewijzing van ${eerste} is niet later dan die van ${tweede}`);
+  }
+
+  async isVandaagAfwezig(medewerker: string): Promise<void> {
+    await afwezigVandaag(gemeenteVan(medewerker), await medewerkerId(medewerker));
+  }
+
+  async alleConsulentenVanHetPortaalteamAfwezig(): Promise<void> {
+    const code = tijdelijk.regels.at(-1)?.gemeente;
+    if (code === undefined) throw new Error('Het scenario zette geen verdeelregel voor het portaalteam');
+    const consulenten = await consulentenInHetPortaalteam(code);
+    if (consulenten.length === 0) throw new Error(`Het portaalteam in ${code} heeft geen consulent`);
+    for (const consulent of consulenten) await afwezigVandaag(code, consulent);
   }
 
   // Het contactmoment (R-019), als app-rol: wat er in de database van de gemeente staat, buiten de gebruiker om.

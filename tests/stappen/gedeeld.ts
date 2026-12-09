@@ -8,7 +8,7 @@ export const laatste: {
   /**
    * Inzien, oppakken, een correctie verwerken, herverdelen, een document toevoegen of vrijgeven of een contactmoment als
    * melding registreren in de werkplek, of in het portaal een melding van een inwoner bekijken of een document ophalen.
-   * Bij een document is `melding` het document, bij registreren het contactmoment.
+   * Bij een document is `melding` het document, bij een bericht het bericht, bij registreren het contactmoment.
    */
   poging?:
     | 'inzien'
@@ -20,7 +20,9 @@ export const laatste: {
     | 'registreren'
     | 'portaal'
     | 'document'
-    | 'beheer';
+    | 'beheer'
+    | 'bericht'
+    | 'kennisgeving';
   /** Bij een poging `beheer`: de handeling zoals de audit haar noemt, zonder `geweigerd` (R-023). */
   beheerhandeling?: string;
   /** Bij een poging `beheer`: over wie of welk team de weigering gaat. */

@@ -79,6 +79,12 @@ API, en vier ook via het portaal in de browser. Alleen via de API: een inwoner v
 de kop van het bestand, en de melding namens, omdat het portaal melden namens een ander niet aanbiedt (besluit van
 Matthijs, 2026-12-08).
 
+**Stand 2026-12-09:** `berichten-en-kennisgeving.feature` wordt uitgevoerd (spoor 5, stap 4): alle zes scenario's via de
+API, en vier ook via het portaal in de browser (de berichten en de keuze voor de e-mail op `/berichten`). De twee over de
+mail zelf alleen via de API: `scripts/ci/test-omgeving.sh` start de kennisgever naast de API-run, de stap wacht hoogstens
+20 seconden op zijn auditregel en de driver leest de mail via de HTTP-API van Mailpit (besluit van Matthijs,
+2026-12-09). Elk scenario over de mail gebruikt een eigen adres op example.nl, uniek per scenario.
+
 Ook op 2026-12-07: een concept van spoor 9 (`../plan-beheer-teams-en-medewerkers.md`, stap 6; BH1 tot en met BH10
 akkoord op 2026-12-07). Gelezen met de Gherkin-parser van het project. Bram en Lotte zijn de testbeheerders in de
 realms, met alleen de rol `beheerder` (ADR-0035).

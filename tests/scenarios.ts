@@ -91,7 +91,13 @@ export const UITGEVOERD: readonly string[] = [
   'Een geweigerde poging staat er niet bij',
   'Bij een melding namens ziet de cliënt de raadplegingen, de melder niet',
   'Een document en het verstrekte verslag staan er ook bij',
-  'Een inwoner van een andere gemeente ziet de raadplegingen van Kees niet',
+  'Een inwoner van een andere gemeente ziet de raadplegingen van Kees niet', // berichten-en-kennisgeving.feature (R-008, R-021; ADR-0031; goedgekeurd door Matthijs op 2026-12-08)
+  'De inwoner opent de ontvangstbevestiging bij de berichten',
+  'Een inwoner kan het bericht van een ander niet openen',
+  'De inwoner geeft een e-mailadres op voor de kennisgeving',
+  'Een e-mail willen zonder adres kan niet',
+  'Staat er een nieuw bericht klaar, dan krijgt de inwoner een e-mail op het opgegeven adres',
+  'Wie zich afmeldt voor de kennisgeving, krijgt geen e-mail',
 ];
 
 // mijn-teams.feature: goedgekeurd door Matthijs op 2026-12-08 en door hem verplaatst. Uitgesteld tot de DSL,
@@ -124,11 +130,6 @@ const TOEWIJZEN_EN_VERDELEN_NOG_NIET_GEBOUWD =
 const HERVERDELEN_AANVULLING_NOG_NIET_GEBOUWD =
   'de stappen voor herverdelen-aanvulling zijn nog niet gebouwd: DSL, drivers en stappen (spoor 5)';
 
-// berichten-en-kennisgeving.feature: goedgekeurd door Matthijs op 2026-12-08 en door hem verplaatst. Uitgesteld tot de DSL,
-// de drivers en de stappen er zijn (spoor 5, stap 4).
-const BERICHTEN_EN_KENNISGEVING_NOG_NIET_GEBOUWD =
-  'de stappen voor berichten-en-kennisgeving zijn nog niet gebouwd: DSL, drivers en stappen (spoor 5)';
-
 // melden-namens-een-ander.feature: goedgekeurd door Matthijs op 2026-12-08 en door hem verplaatst. Uitgesteld tot de DSL,
 // de drivers en de stappen er zijn (spoor 5, stap 4).
 const MELDEN_NAMENS_EEN_ANDER_NOG_NIET_GEBOUWD =
@@ -140,13 +141,6 @@ export const UITGESTELD: Readonly<Record<string, string>> = {
   'Wie namens een ander meldde, ziet de inhoud van de melding niet': MELDEN_NAMENS_EEN_ANDER_NOG_NIET_GEBOUWD,
   'Wie namens een ander meldde, leest het verslag niet; de cliënt wel': MELDEN_NAMENS_EEN_ANDER_NOG_NIET_GEBOUWD,
   'Instemmen bij een melding namens een ander geldt niet voor de cliënt': MELDEN_NAMENS_EEN_ANDER_NOG_NIET_GEBOUWD,
-  'De inwoner opent de ontvangstbevestiging bij de berichten': BERICHTEN_EN_KENNISGEVING_NOG_NIET_GEBOUWD,
-  'Een inwoner kan het bericht van een ander niet openen': BERICHTEN_EN_KENNISGEVING_NOG_NIET_GEBOUWD,
-  'De inwoner geeft een e-mailadres op voor de kennisgeving': BERICHTEN_EN_KENNISGEVING_NOG_NIET_GEBOUWD,
-  'Een e-mail willen zonder adres kan niet': BERICHTEN_EN_KENNISGEVING_NOG_NIET_GEBOUWD,
-  'Staat er een nieuw bericht klaar, dan krijgt de inwoner een e-mail op het opgegeven adres':
-    BERICHTEN_EN_KENNISGEVING_NOG_NIET_GEBOUWD,
-  'Wie zich afmeldt voor de kennisgeving, krijgt geen e-mail': BERICHTEN_EN_KENNISGEVING_NOG_NIET_GEBOUWD,
   'Herverdelen naar de consulent die de melding al heeft, kan niet': HERVERDELEN_AANVULLING_NOG_NIET_GEBOUWD,
   'Na herverdelen kan de vorige consulent de melding niet meer inzien': HERVERDELEN_AANVULLING_NOG_NIET_GEBOUWD,
   'Na herverdelen staat de melding niet meer in de werkvoorraad van de vorige consulent':
@@ -238,6 +232,10 @@ const MELDING_VAN_EEN_ANDERE_GEMEENTE_NIET_TE_KIEZEN =
 
 // Het portaal biedt melden namens een ander niet aan. Via de API in de browserrun kan niet overal: in het cluster is de
 // API van buiten niet bereikbaar en is er geen testclient (dreigingsmodel M2). Besloten door Matthijs, 2026-12-08.
+// berichten-en-kennisgeving.feature: de kennisgever draait alleen naast de API-run van de omgevingstest
+// (scripts/ci/test-omgeving.sh), en alleen die leest Mailpit. Besluit van Matthijs, 2026-12-09.
+const KENNISGEVER_ALLEEN_NAAST_DE_API_RUN =
+  'de kennisgever draait en de driver leest Mailpit alleen in de API-run van de omgevingstest (R-021, ADR-0031)';
 const MELDEN_NAMENS_NIET_AANGEBODEN =
   'het portaal biedt melden namens een ander niet aan; alleen de API-run (R-007, R-024)';
 
@@ -275,4 +273,9 @@ export const ALLEEN_VIA_DE_API: Readonly<Record<string, string>> = {
   'Bij een melding namens ziet de cliënt de raadplegingen, de melder niet': MELDEN_NAMENS_NIET_AANGEBODEN,
   'Een inwoner van een andere gemeente ziet de raadplegingen van Kees niet':
     MELDING_VAN_EEN_ANDERE_GEMEENTE_NIET_TE_KIEZEN,
+  // berichten-en-kennisgeving.feature. De andere vier lopen ook via de browser: de berichten en de keuze voor de e-mail
+  // op /berichten in het portaal.
+  'Staat er een nieuw bericht klaar, dan krijgt de inwoner een e-mail op het opgegeven adres':
+    KENNISGEVER_ALLEEN_NAAST_DE_API_RUN,
+  'Wie zich afmeldt voor de kennisgeving, krijgt geen e-mail': KENNISGEVER_ALLEEN_NAAST_DE_API_RUN,
 };

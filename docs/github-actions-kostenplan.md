@@ -496,8 +496,27 @@ Akkoord van Matthijs, 2026-12-08: drie pull requests, in deze volgorde.
      check.
    - B8: de time-out van `omgeving` is 20 minuten.
    - Vastgelegd in ADR-0021, ADR-0022 en ADR-0009, elk met een aanvulling van 2026-12-08.
-2. Q3 (main slaat over wat op dezelfde inhoud al groen was), met het meetscript. Eerst de aanvulling op
-   ADR-0021 ter goedkeuring.
+   - Gemerged op 2026-12-08 (#411). [F] Wat daarna bleek: Q2 werkt nog niet. De pull requests #412, #413 en
+     #414 van Dependabot kregen ondanks `labels: []` toch `dependencies` en het label van het ecosystem, en elk
+     label twee keer: vijf runs van `ci` per pull request in plaats van drie. De extra kosten zijn klein (de
+     twaalf afgebroken runs kostten samen 10 minuten), maar de maatregel levert niets op. De update-jobs
+     startten zeven seconden na de merge; [Q] of het een overgangseffect is, blijkt bij de wekelijkse run van
+     vrijdag 2026-12-11. Blijven de labels komen, dan `labels: []` terugdraaien en het aan de workflowkant
+     oplossen (het label `cluster` live lezen, zodat `ci.yml` niet op elk label hoeft te starten); dat raakt
+     ADR-0021 en vraagt dus eerst een plan.
+2. Q3 (main slaat over wat op dezelfde inhoud al groen was), met het meetscript. Akkoord van Matthijs op
+   2026-12-09 op de regel, de grens van 24 uur en de dagelijkse scan.
+   - De regel staat in `scripts/ci/al-groen.mjs`, de aanvulling in ADR-0021 (2026-12-09). Elke job van `ci.yml`
+     wacht nu op `wijzigingen`, die per job `ja` of `nee` zegt.
+   - De grens van 24 uur is nieuw ten opzichte van Q3 hierboven. Gemeten op de 182 merges: de groene run van de
+     pull request was bij de merge in de helft van de gevallen hoogstens vier minuten oud, en nooit ouder dan 9
+     uur. De grens kost dus niets.
+   - De dagelijkse scan uit hoofdstuk 6, punt 1 zit erbij: `kwetsbaarheden` en `images`, dinsdag tot en met
+     zondag om 05:37 UTC. [Q] Wie ziet een dagelijkse scan die faalt? GitHub mailt alleen wie de cron het
+     laatst wijzigde.
+   - Het meetscript: `scripts/ci/actions-verbruik.mjs`, met de nulmeting in `docs/reviews/`.
+   - Pas na de merge te zien: de eerste run op main die overslaat. Te toetsen aan de samenvatting van
+     `wijzigingen` bij die run.
 3. S2 (de poort). Kan niet zonder Q3. Eerst nakijken of de ruleset "Require merge queue" aanbiedt.
 
 ## Bijlage: zo is gemeten

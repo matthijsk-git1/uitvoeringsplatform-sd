@@ -144,14 +144,20 @@ TypeScript strict; geen `any` zonder reden in een commentaar.
   `cluster:specificaties`, `controleer-inloglimiet.sh`, `cluster:oefen-herstel` en `cluster:af`; in CI met
   `scripts/ci/cluster-tools.sh` (kind, flux, cosign, kubectl als release-binary met vaste checksum).
   Op een PR draait de job alleen als `scripts/ci/cluster-nodig.sh` `ja` zegt of met het label
-  `cluster`; op main, in de schedule en handmatig altijd (ADR-0021; getest in
+  `cluster`; op main als de PR hem oversloeg, en in de wekelijkse schedule en handmatig altijd (ADR-0021; getest in
   `scripts/ci/test-cluster-nodig.sh`, in `pnpm controle`)
-- `bash scripts/ci/wijzigingen.sh`: de job `wijzigingen` van `ci.yml`: zegt op een PR per groep jobs of ze
-  draaien (`cluster`: `cluster-nodig.sh`; `omgeving` en `images`: `zware-jobs-nodig.sh`, alleen `nee` als elk
-  pad onder `docs/` valt of een `.md` in de root is; `images-van-anderen`: `images-van-anderen-nodig.sh`). Bij
-  twijfel, op main, in de schedule en handmatig draait alles; `controles` en de scans draaien altijd. Leest
-  `GEBEURTENIS`, `BASE` en `HEAD` (ADR-0021, aanvulling 2026-12-08; getest in `scripts/ci/test-wijzigingen.sh`
-  en `test-zware-jobs-nodig.sh`, in `pnpm controle`; vereist git)
+- `bash scripts/ci/wijzigingen.sh`: de job `wijzigingen` van `ci.yml`: zegt per job `ja` of `nee`; elke job draait
+  tenzij hij `nee` krijgt, en ook als `wijzigingen` faalt. Op een PR naar de paden (`cluster`: `cluster-nodig.sh`;
+  `omgeving` en `images`: `zware-jobs-nodig.sh`, alleen `nee` als elk pad onder `docs/` valt of een `.md` in de root
+  is; `images-van-anderen`: `images-van-anderen-nodig.sh`); `controles` en de scans draaien daar altijd. Op main slaat
+  een job over als hij op de PR al groen was op precies dezelfde inhoud (`scripts/ci/al-groen.mjs`: een merge van een
+  bijgewerkte PR, dezelfde tree als de PR-head, de laatste uitslag van die job geslaagd en jonger dan 24 uur; een
+  squash, een directe push of een API die niet antwoordt: alles draait). In de dagelijkse schedule (dinsdag tot en
+  met zondag) alleen `kwetsbaarheden` en `images`; maandag en handmatig alles. Een nieuwe job in `ci.yml` krijgt
+  dezelfde `needs` en `if`, een output en een regel in `JOBS`; de test bewaakt dat, en de cron. Leest `GEBEURTENIS`,
+  `BASE`, `HEAD`, `REF`, `SHA`, `VOOR`, `SCHEMA` en `GH_TOKEN` (ADR-0021, aanvullingen 2026-12-08 en 2026-12-09; getest
+  in `scripts/ci/test-wijzigingen.sh`, `test-al-groen.sh` en `test-zware-jobs-nodig.sh`, in `pnpm controle`; vereist
+  git, en voor main node en `gh`)
 - `node scripts/ci/actions-verbruik.mjs [--van JJJJ-MM-DD] [--tot JJJJ-MM-DD]`: het verbruik van GitHub Actions over
   een periode (standaard de laatste 30 dagen) als Markdown: per workflow, gebeurtenis en job de runs, minuten en
   kosten, de afgebroken en mislukte runs, en de maten uit `docs/github-actions-kostenplan.md` (hoofdstuk 7). Rekent

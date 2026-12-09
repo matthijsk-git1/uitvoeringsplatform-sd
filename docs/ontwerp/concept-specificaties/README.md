@@ -98,6 +98,11 @@ mail zelf alleen via de API: `scripts/ci/test-omgeving.sh` start de kennisgever 
 20 seconden op zijn auditregel en de driver leest de mail via de HTTP-API van Mailpit (besluit van Matthijs,
 2026-12-09). Elk scenario over de mail gebruikt een eigen adres op example.nl, uniek per scenario.
 
+**Stand 2026-12-09:** `melden-namens-een-ander.feature` wordt uitgevoerd (spoor 5, stap 4): alle vier scenario's
+alleen via de API, met de reden uit de kop van het bestand: elk scenario begint met een melding namens een ander, en het
+portaal biedt dat niet aan (besluit van Matthijs, 2026-12-08). De weigering bij "Instemmen bij een melding namens een
+ander" toetst ook in de database van de gemeente dat de ander de cliënt is.
+
 Ook op 2026-12-07: een concept van spoor 9 (`../plan-beheer-teams-en-medewerkers.md`, stap 6; BH1 tot en met BH10
 akkoord op 2026-12-07). Gelezen met de Gherkin-parser van het project. Bram en Lotte zijn de testbeheerders in de
 realms, met alleen de rol `beheerder` (ADR-0035).

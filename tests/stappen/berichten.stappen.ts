@@ -121,10 +121,11 @@ Then(
     ),
 );
 
-// Het adres komt nooit in de audit (R-021): niet in een regel van na het merkteken, van wie dan ook. De gemeente is die
-// van het merkteken (de gemeente van de inwoner).
-Then('staat dat adres niet in de audittrail van gemeente {string}', (_gemeente: string) =>
-  actorCalled(TESTBEHEER).attemptsTo(Ensure.that(AuditNoemtHetAdres(bekend(laatste.inwoner, 'inwoner')), isFalse())),
+// Het adres komt nooit in de audit (R-021): niet in een regel van na het merkteken, van wie dan ook.
+Then('staat dat adres niet in de audittrail van gemeente {string}', (gemeente: string) =>
+  actorCalled(TESTBEHEER).attemptsTo(
+    Ensure.that(AuditNoemtHetAdres(gemeente, bekend(laatste.inwoner, 'inwoner')), isFalse()),
+  ),
 );
 
 /** De geweigerde keuze staat als `kennisgeving instellen geweigerd` op de keuze van de inwoner (R-021). */

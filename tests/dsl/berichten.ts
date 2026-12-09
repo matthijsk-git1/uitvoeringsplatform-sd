@@ -101,9 +101,11 @@ export const AuditOverDeKeuze = (inwoner: string) =>
     }));
   });
 
-export const AuditNoemtHetAdres = (inwoner: string) =>
-  Question.about(`of de audittrail het adres van ${inwoner} noemt`, (actor) => {
-    const { gemeente, waarde } = sindsHetMerkteken();
+/** Of een auditregel van de gemeente na het merkteken het adres noemt; het merkteken moet van die gemeente zijn. */
+export const AuditNoemtHetAdres = (gemeente: string, inwoner: string) =>
+  Question.about(`of de audittrail van ${gemeente} het adres van ${inwoner} noemt`, (actor) => {
+    const { gemeente: gemerkt, waarde } = sindsHetMerkteken();
+    if (gemerkt !== gemeente) throw new Error(`De audittrail van ${gemeente} is niet gemerkt, wel die van ${gemerkt}`);
     return BeheerTestgegevens.as(actor).auditNoemtHetAdresSinds(gemeente, waarde, inwoner);
   });
 

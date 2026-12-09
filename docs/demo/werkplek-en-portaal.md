@@ -38,8 +38,8 @@ gegevens van echte mensen.
 | Gebruiker | Rol | Wat `lokaal.sh` zet |
 | --- | --- | --- |
 | `tara` | teamleider | Teamleider van Team Noord en van het standaardteam (waar portaalmeldingen komen). Geen rol consulent, dus haar startscherm is de teamwerkvoorraad |
-| `fatima` | consulent | Consulent in Team Noord en het standaardteam; zes meldingen `DEMO-VD-FATIMA-*` |
-| `daan` | consulent | Consulent in Team Noord en het standaardteam; twee meldingen `DEMO-VD-DAAN-*` |
+| `fatima` | consulent | Consulent in Team Noord en het standaardteam; zes meldingen, `DEMO-VD-01` tot en met `06` |
+| `daan` | consulent | Consulent in Team Noord en het standaardteam; twee meldingen, `DEMO-VD-07` en `08` |
 | `kees` | inwoner | Kees de Hoop, een gefingeerde persoon uit de testset van RvIG (B-030). Test-BSN `999990329`, in de gesimuleerde BRP en de realm |
 | `marieke` | inwoner | Marieke Zaal, uit dezelfde testset. Test-BSN `999995236` |
 
@@ -75,7 +75,7 @@ schone start: `pnpm infra:down` en dan opnieuw `pnpm lokaal`.
 ### 2. Tara wijst de melding toe (werkplek, browser A)
 
 1. Kies Vlietdorp en log in als `tara`. Het startscherm is de **teamwerkvoorraad**: de negen `DEMO-VD-*` van Team
-   Noord en de melding van Kees in het standaardteam, "niet toegewezen". Het nummer van een melding uit het portaal is
+   Noord (`DEMO-VD-09` aan niemand toegewezen) en de melding van Kees in het standaardteam, "niet toegewezen". Het nummer van een melding uit het portaal is
    een lange willekeurige code. De doelbalk zegt "Doel: termijnen bewaken". In de kop: Teamwerkvoorraad en Werk
    overdragen.
 2. Bij de melding van Kees: **Toewijzen**. Onder de lijst komt het formulier: de consulenten van het standaardteam
@@ -89,7 +89,7 @@ schone start: `pnpm infra:down` en dan opnieuw `pnpm lokaal`.
 
 ### 3. Fatima pakt op en schrijft het verslag (werkplek, browser A)
 
-1. Log in als `fatima`. **Mijn werkvoorraad**: de zes `DEMO-VD-FATIMA-*` en de melding van Kees. In de kop ook
+1. Log in als `fatima`. **Mijn werkvoorraad**: de zes meldingen `DEMO-VD-01` tot en met `06` en de melding van Kees. In de kop ook
    **Mijn taken** en **Contactmoment vastleggen**.
 2. Open de melding van Kees: de **zaak**, met de hulpvraag, de termijnen, "Onderzoek uitgevoerd: Nog niet: er is nog
    geen verslag verstrekt." en de taak **Overdracht**, open, "van jou" (R-013, ADR-0029). Kies **Oppakken**: de status
@@ -189,7 +189,7 @@ Doe dit na het verhaal hierboven: het verplaatst meldingen.
 1. Fatima **Uitloggen**, log in als `tara`. **Werk overdragen** in de kop.
 2. Tara is teamleider van twee teams, dus eerst het **Team**: Team Noord. Dan **Van consulent** Daan Synthetisch,
    **Naar consulent** Fatima Synthetisch, reden **Afwezig**. Boven de knop staat met de gekozen namen wat er overgaat.
-3. **Overdragen**: twee meldingen (`DEMO-VD-DAAN-1` en `-2`), van Daan naar Fatima, met hun nummers. Elke melding
+3. **Overdragen**: twee meldingen (`DEMO-VD-07` en `08`), van Daan naar Fatima, met hun nummers. Elke melding
    krijgt een taak voor de overdracht; het werk gaat niet vanzelf terug (R-010, GC-048).
 4. Van en naar dezelfde consulent: de API weigert (422) en bij Naar consulent staat "Het werk kan niet naar dezelfde
    consulent. Kies een andere."
@@ -202,9 +202,9 @@ Doe dit na het verhaal hierboven: het verplaatst meldingen.
 niets en geeft 409, met een auditregel (besluit 11, #385). Zo zie je het, als Tara:
 
 1. Open de **Teamwerkvoorraad** in twee tabbladen.
-2. In het eerste tabblad: bij `DEMO-VD-VRIJ-1` **Toewijzen** aan Fatima Synthetisch, met een reden, en **Bevestigen**.
+2. In het eerste tabblad: bij `DEMO-VD-09` (niet toegewezen) **Toewijzen** aan Fatima Synthetisch, met een reden, en **Bevestigen**.
 3. In het tweede tabblad (dat nog "niet toegewezen" toont): dezelfde melding **Toewijzen** aan Daan Synthetisch. Het
-   scherm zegt "Toewijzen van melding DEMO-VD-VRIJ-1 is niet gedaan: de melding ligt intussen bij een andere
+   scherm zegt "Toewijzen van melding DEMO-VD-09 is niet gedaan: de melding ligt intussen bij een andere
    consulent. De lijst is opnieuw opgehaald; kijk daar bij wie ze nu ligt." In de lijst staat ze bij Fatima.
 
 Bij **Herverdelen** gaat het net zo. Doe dit vóór het overdragen hierboven, of reken erop dat Fatima dan drie

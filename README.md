@@ -33,9 +33,9 @@ Dit ene commando doet het volgende:
 - Het laadt synthetische demomeldingen en start de API, de BFF en de werkplek.
 
 Daarna open je <http://localhost:5173> en kies je een gemeente. De testgebruikers en hun
-wachtwoorden staan in de terminal; die wachtwoorden zijn bij elke start nieuw. Het ID van een
-demomelding noemt aan wie hij is toegewezen (`DEMO-VD-FATIMA-1`, `DEMO-VD-VRIJ-1`), en de
-terminal toont per gebruiker wat die in de werkvoorraad hoort te zien. Ctrl-C stopt
+wachtwoorden staan in de terminal; die wachtwoorden zijn bij elke start nieuw. De demomeldingen
+heten `DEMO-VD-01` (Vlietdorp) en `DEMO-HS-01` (Heuvelstad) enzovoort, en de terminal toont per
+gebruiker welke daarvan bij de start in de werkvoorraad horen. Ctrl-C stopt
 API, BFF en werkplek. Alles weggooien: `pnpm infra:down`.
 
 Dezelfde controles als de pipeline: `pnpm controle`. Met Docker ook `pnpm controle:omgeving`.

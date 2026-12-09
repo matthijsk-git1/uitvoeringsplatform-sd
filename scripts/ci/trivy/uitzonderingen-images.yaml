@@ -60,6 +60,18 @@ vulnerabilities:
       Stand 2026-12-04: Debian heeft de fix (3.5.10-1~deb13u1), maar distroless nog geen digest ermee (nieuwste
       8beef589..., 2026-12-01). Weghalen zodra Dependabot die brengt; einddatum niet veranderd.
     expired_at: 2026-12-17
+  - id: CVE-2026-136270
+    purls:
+      - pkg:deb/debian/libc6
+    statement: >-
+      libc6 2.41-12+deb13u5 in distroless nodejs24-debian13 (api, bff, bff-portaal en kennisgever). OUTPUT_CHARSET
+      gaat ongeschoond naar AT_SECURE-programma's; misbruik vraagt invloed op de omgeving en een setuid-programma
+      om te starten (Debian-tracker en Aqua, 2026-12-09). De gepinde digest 675c5324... heeft geen setuid- of
+      setgid-bestand (1299 bestanden nagegaan), het Dockerfile voegt alleen package.json, node_modules en dist toe,
+      de pods draaien met allowPrivilegeEscalation: false onder Pod Security restricted, en de omgeving zet alleen
+      de Deployment. Debian heeft de fix (2.41-12+deb13u6, DSA-6693-1), distroless nog geen digest ermee (ook de
+      nieuwste, 205ca5a5..., heeft deb13u5). Weghalen zodra Dependabot die brengt. Akkoord eigenaar 2026-12-09.
+    expired_at: 2026-12-23
   # axllent/mailpit:v1.34.0 en chrislusf/seaweedfs:4.54 (beide Alpine)
   - id: CVE-2026-107494
     purls:

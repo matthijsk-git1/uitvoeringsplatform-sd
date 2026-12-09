@@ -9,6 +9,7 @@ import {
   type Herkomst,
   type NieuwContactmoment,
   type NieuwDocument,
+  type ReactieOpHetVerslag,
   type Taak,
   type UitkomstToevoegen,
   type UitkomstVrijgeven,
@@ -126,6 +127,20 @@ export class WerkMetHetPlatformViaDeApi extends WerkMetHetPlatform {
     const pad = `/meldingen/${encodeURIComponent(melding)}/verslag`;
     const antwoord = await this.#vraag(pad, 'PUT', { onderwerpen: letters.map((l) => onderwerp(l)) });
     if (antwoord.status !== 200) throw new Error(`PUT ${pad}: ${antwoord.status}`);
+  }
+
+  async reactieOpDeNieuwsteVersie(melding: string): Promise<ReactieOpHetVerslag | null> {
+    const pad = `/meldingen/${encodeURIComponent(melding)}/verslag`;
+    const antwoord = await this.#vraag(pad);
+    if (antwoord.status !== 200) throw new Error(`GET ${pad}: ${antwoord.status}`);
+    const { versies } = (await antwoord.json()) as {
+      versies: { versie: number; reactie: ReactieOpHetVerslag | null }[];
+    };
+    const nieuwste = [...versies].sort((a, b) => b.versie - a.versie)[0];
+    if (!nieuwste) throw new Error(`Het verslag bij ${melding} heeft geen verstrekte versie`);
+    if (nieuwste.reactie === null) return null;
+    const { verslag, oplossing, aanvraag } = nieuwste.reactie;
+    return { verslag, oplossing, aanvraag };
   }
 
   /**

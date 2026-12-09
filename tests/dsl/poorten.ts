@@ -42,6 +42,30 @@ export interface VerslagVoorDeInwoner {
   readonly verstrektOp: string;
   /** De letters van de onderwerpen die ingevuld zijn, of niet van toepassing met een reden. */
   readonly ingevuld: readonly string[];
+  /** De laatste reactie van de cliënt op deze versie, of null (R-015). */
+  readonly reactie: ReactieOpHetVerslag | null;
+}
+
+/** Een reactie op een versie van het verslag (R-015): drie losse antwoorden; wie niets zei, gaf het "niet opgegeven". */
+export interface ReactieOpHetVerslag {
+  readonly verslag: 'klopt' | 'klopt niet';
+  readonly oplossing: 'eens' | 'niet eens' | 'niet opgegeven';
+  readonly aanvraag: 'wil aanvragen' | 'ziet af' | 'niet opgegeven';
+}
+
+/** Wat de inwoner antwoordt; null is een vraag die hij openliet. Zonder antwoord over het verslag weigert de API. */
+export interface Reactieantwoorden {
+  readonly verslag: ReactieOpHetVerslag['verslag'] | null;
+  readonly oplossing: Exclude<ReactieOpHetVerslag['oplossing'], 'niet opgegeven'> | null;
+  readonly aanvraag: Exclude<ReactieOpHetVerslag['aanvraag'], 'niet opgegeven'> | null;
+}
+
+export type UitkomstReageren = 'gereageerd' | 'geweigerd';
+
+/** Wat "mijn zaak" in het portaal zegt over het verslag en de aanvraag (R-014, R-016). */
+export interface ZaakVoorDeInwoner {
+  readonly verwijstNaarHetVerslag: boolean;
+  readonly aanvragenMogelijk: boolean;
 }
 
 /** Hoe een correctieverzoek is afgehandeld (R-017). */
@@ -169,6 +193,8 @@ export abstract class WerkMetHetPlatform extends Ability {
   abstract verwerkCorrectie(melding: string, correctie: string): Promise<UitkomstAfhandelen>;
   abstract neemCorrectieNietOver(melding: string, correctie: string, uitleg: string): Promise<UitkomstAfhandelen>;
   abstract takenBij(melding: string): Promise<readonly Taak[]>;
+  /** De laatste reactie van de cliënt op de nieuwste verstrekte versie van het verslag, of null (R-015, ADR-0029). */
+  abstract reactieOpDeNieuwsteVersie(melding: string): Promise<ReactieOpHetVerslag | null>;
   /** Een melding bij een andere consulent leggen, met een reden en zo nodig een toelichting (R-010). */
   abstract herverdeel(
     melding: string,
@@ -257,6 +283,10 @@ export abstract class GebruikHetPortaal extends Ability {
   /** Vraagt om een correctie; geeft het ID van het verzoek (R-017). */
   abstract vraagCorrectie(melding: string, tekst: string): Promise<string>;
   abstract correctie(melding: string, correctie: string): Promise<Correctie>;
+  /** Reageert op de laatste verstrekte versie van het verslag (R-015); geweigerd: niet de cliënt, niets verstrekt of geen antwoord over het verslag. */
+  abstract reageer(melding: string, antwoorden: Reactieantwoorden): Promise<UitkomstReageren>;
+  /** De eigen zaak: verwijst ze naar het verslag, en kan de inwoner een aanvraag doen (R-014, R-016)? */
+  abstract eigenZaak(melding: string): Promise<ZaakVoorDeInwoner>;
   /** De ID's van de documenten die met de inwoner zijn gedeeld, bij de eigen melding (R-018). */
   abstract gedeeldeDocumenten(melding: string): Promise<readonly string[]>;
   /** De inhoud van een document, of geweigerd: niet gedeeld, of niet de cliënt (R-018). */
@@ -339,6 +369,8 @@ export abstract class BeheerTestgegevens extends Ability {
     melding: string,
     document: string,
   ): Promise<readonly AuditregelOverMelding[]>;
+  /** Elke auditregel over het verslag bij een melding, ook als er alleen een concept is (R-015). */
+  abstract auditOverHetVerslag(gemeente: string, melding: string): Promise<readonly AuditregelOverMelding[]>;
   abstract isToegewezen(gemeente: string, melding: string): Promise<boolean>;
   /** Of de melding aan deze consulent is toegewezen, in de database van diens gemeente. */
   abstract isToegewezenAan(melding: string, consulent: string): Promise<boolean>;

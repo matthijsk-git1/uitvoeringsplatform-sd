@@ -8,6 +8,7 @@ import {
   type UitkomstBeheer,
   type NieuwContactmoment,
   type NieuwDocument,
+  type ReactieOpHetVerslag,
   type Taak,
   type UitkomstAfhandelen,
   type UitkomstHerverdelen,
@@ -97,6 +98,10 @@ export class WerkMetHetPlatformViaDeBrowser extends WerkMetHetPlatform {
 
   takenBij(melding: string): Promise<readonly Taak[]> {
     return meldingscherm.takenBij(this.#ingelogd, melding);
+  }
+
+  reactieOpDeNieuwsteVersie(melding: string): Promise<ReactieOpHetVerslag | null> {
+    return verslagscherm.reactieOpDeNieuwsteVersie(this.#ingelogd, melding);
   }
 
   herverdeel(

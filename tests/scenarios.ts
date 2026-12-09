@@ -92,17 +92,22 @@ export const UITGEVOERD: readonly string[] = [
   'Bij een melding namens ziet de cliënt de raadplegingen, de melder niet',
   'Een document en het verstrekte verslag staan er ook bij',
   'Een inwoner van een andere gemeente ziet de raadplegingen van Kees niet',
+  // reageren-op-het-verslag.feature (R-014, R-015, R-016; goedgekeurd door Matthijs op 2026-12-08)
+  'De inwoner zegt alleen dat het verslag klopt',
+  'Niet eens met de oplossing, en toch een aanvraag kunnen doen',
+  'De laatste reactie telt, voor de inwoner en voor de consulent',
+  'Een reactie op de vorige versie geldt niet voor de nieuwe versie',
+  'Voor het verstrekken verwijst mijn zaak niet naar een verslag en is aanvragen nog niet mogelijk',
+  'Na het verstrekken verwijst mijn zaak naar het verslag en is aanvragen mogelijk',
+  'Een andere inwoner kan niet reageren op het verslag',
+  'Zonder verstrekt verslag kan de inwoner niet reageren',
+  'Reageren zonder te zeggen of het verslag klopt, kan niet',
 ];
 
 // mijn-teams.feature: goedgekeurd door Matthijs op 2026-12-08 en door hem verplaatst. Uitgesteld tot de DSL,
 // de drivers en de stappen er zijn (spoor 5, stap 4).
 const MIJN_TEAMS_NOG_NIET_GEBOUWD =
   'de stappen voor mijn-teams zijn nog niet gebouwd: DSL, drivers en stappen (spoor 5)';
-
-// reageren-op-het-verslag.feature: goedgekeurd door Matthijs op 2026-12-08 en door hem verplaatst. Uitgesteld tot de DSL,
-// de drivers en de stappen er zijn (spoor 5, stap 4).
-const REAGEREN_OP_HET_VERSLAG_NOG_NIET_GEBOUWD =
-  'de stappen voor reageren-op-het-verslag zijn nog niet gebouwd: DSL, drivers en stappen (spoor 5)';
 
 // verslag-versies.feature: goedgekeurd door Matthijs op 2026-12-08 en door hem verplaatst. Uitgesteld tot de DSL,
 // de drivers en de stappen er zijn (spoor 5, stap 4).
@@ -172,17 +177,6 @@ export const UITGESTELD: Readonly<Record<string, string>> = {
   'Na opnieuw openen verstrekt de consulent het verslag zoals het nu is': VERSLAG_VERSIES_NOG_NIET_GEBOUWD,
   'Een correctie verwerken terwijl het concept intussen elders is opgeslagen, kan niet':
     VERSLAG_VERSIES_NOG_NIET_GEBOUWD,
-  'De inwoner zegt alleen dat het verslag klopt': REAGEREN_OP_HET_VERSLAG_NOG_NIET_GEBOUWD,
-  'Niet eens met de oplossing, en toch een aanvraag kunnen doen': REAGEREN_OP_HET_VERSLAG_NOG_NIET_GEBOUWD,
-  'De laatste reactie telt, voor de inwoner en voor de consulent': REAGEREN_OP_HET_VERSLAG_NOG_NIET_GEBOUWD,
-  'Een reactie op de vorige versie geldt niet voor de nieuwe versie': REAGEREN_OP_HET_VERSLAG_NOG_NIET_GEBOUWD,
-  'Voor het verstrekken verwijst mijn zaak niet naar een verslag en is aanvragen nog niet mogelijk':
-    REAGEREN_OP_HET_VERSLAG_NOG_NIET_GEBOUWD,
-  'Na het verstrekken verwijst mijn zaak naar het verslag en is aanvragen mogelijk':
-    REAGEREN_OP_HET_VERSLAG_NOG_NIET_GEBOUWD,
-  'Een andere inwoner kan niet reageren op het verslag': REAGEREN_OP_HET_VERSLAG_NOG_NIET_GEBOUWD,
-  'Zonder verstrekt verslag kan de inwoner niet reageren': REAGEREN_OP_HET_VERSLAG_NOG_NIET_GEBOUWD,
-  'Reageren zonder te zeggen of het verslag klopt, kan niet': REAGEREN_OP_HET_VERSLAG_NOG_NIET_GEBOUWD,
   'Een teamleider ziet het eigen team met de consulenten op naam': MIJN_TEAMS_NOG_NIET_GEBOUWD,
   'Een team waarin de teamleider alleen consulent is, hoort niet bij haar teams': MIJN_TEAMS_NOG_NIET_GEBOUWD,
   'Een consulent van een ander team staat niet bij de consulenten': MIJN_TEAMS_NOG_NIET_GEBOUWD,
@@ -238,6 +232,13 @@ const MELDING_VAN_EEN_ANDERE_GEMEENTE_NIET_TE_KIEZEN =
 
 // Het portaal biedt melden namens een ander niet aan. Via de API in de browserrun kan niet overal: in het cluster is de
 // API van buiten niet bereikbaar en is er geen testclient (dreigingsmodel M2). Besloten door Matthijs, 2026-12-08.
+// reageren-op-het-verslag.feature: het portaal biedt deze pogingen niet aan (de kop van de specificatie).
+const REAGEREN_OP_EEN_VERSLAG_VAN_EEN_ANDER_NIET_AANGEBODEN =
+  'het portaal toont een ander het verslag niet, dus ook geen formulier; alleen de API-run (R-015)';
+const REAGEREN_ZONDER_VERSTREKT_VERSLAG_NIET_AANGEBODEN =
+  'zonder verstrekte versie toont het portaal geen verslag om op te reageren; alleen de API-run (R-014, R-015)';
+const REAGEREN_ZONDER_ANTWOORD_NIET_AANGEBODEN =
+  'het formulier stuurt niets zonder antwoord over het verslag; de weigering van de API toetst alleen de API-run (R-015)';
 const MELDEN_NAMENS_NIET_AANGEBODEN =
   'het portaal biedt melden namens een ander niet aan; alleen de API-run (R-007, R-024)';
 
@@ -275,4 +276,9 @@ export const ALLEEN_VIA_DE_API: Readonly<Record<string, string>> = {
   'Bij een melding namens ziet de cliënt de raadplegingen, de melder niet': MELDEN_NAMENS_NIET_AANGEBODEN,
   'Een inwoner van een andere gemeente ziet de raadplegingen van Kees niet':
     MELDING_VAN_EEN_ANDERE_GEMEENTE_NIET_TE_KIEZEN,
+  // reageren-op-het-verslag.feature. De andere zes lopen ook via de browser: het blok "Uw reactie" op het verslag en
+  // "Verslag" en "Aanvraag" in mijn zaak in het portaal, en de reactie bij de versie in de werkplek.
+  'Een andere inwoner kan niet reageren op het verslag': REAGEREN_OP_EEN_VERSLAG_VAN_EEN_ANDER_NIET_AANGEBODEN,
+  'Zonder verstrekt verslag kan de inwoner niet reageren': REAGEREN_ZONDER_VERSTREKT_VERSLAG_NIET_AANGEBODEN,
+  'Reageren zonder te zeggen of het verslag klopt, kan niet': REAGEREN_ZONDER_ANTWOORD_NIET_AANGEBODEN,
 };

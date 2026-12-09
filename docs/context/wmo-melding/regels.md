@@ -533,7 +533,9 @@ zaak volgen`). Wie nog geen persoon is, krijgt een lege lijst zonder auditregel.
   - Eén auditregel `reageren` met objecttype `verslag` en doel `reageren op eigen zaak`. Weigeren: niet
     de cliënt of geen verstrekte versie `404`, een onbekend antwoord `422`; beide met een auditregel
     `reageren geweigerd`.
-- Golden cases: GC-057, GC-062
+- Golden cases: GC-057, GC-062. De specificatie: `tests/specificaties/reageren-op-het-verslag.feature`, goedgekeurd
+  door Matthijs op 2026-12-08, uitgevoerd sinds 2026-12-09 (via de API, en op drie weigeringen na ook via het portaal
+  en de werkplek)
 - Code: `apps/api/src/wmo-melding/domain/reactie.ts`; de use case `verslag-reageren.ts`; de route
   `POST /portaal/meldingen/:id/verslag/reactie`; migratie `0012-reactie.ts`
 
@@ -550,7 +552,7 @@ zaak volgen`). Wie nog geen persoon is, krijgt een lege lijst zonder auditregel.
   - "Mijn zaak" toont of aanvragen mogelijk is. De API geeft de reden mee (`onderzoek uitgevoerd` of
     `onderzoekstermijn voorbij`); het portaal toont alleen of het kan, met het artikel, niet de reden
     (`ZaakScherm.tsx`). De aanvraag zelf hoort bij briefing E.
-- Golden cases: GC-062
+- Golden cases: GC-062; "mijn zaak" voor en na het verstrekken in `tests/specificaties/reageren-op-het-verslag.feature`
 - Code: `aanvragenMogelijk` in `apps/api/src/wmo-melding/domain/reactie.ts`; `eigen-zaak-inzien.ts`
 
 ## R-017 Correctie van het verslag (voorlopig)

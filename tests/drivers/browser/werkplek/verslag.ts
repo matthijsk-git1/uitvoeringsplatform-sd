@@ -1,5 +1,5 @@
 import type { Locator, Page } from 'playwright';
-import type { UitkomstAfhandelen, UitkomstVerstrekken } from '../../../dsl/poorten.ts';
+import type { ReactieOpHetVerslag, UitkomstAfhandelen, UitkomstVerstrekken } from '../../../dsl/poorten.ts';
 import { correctieverzoekAnker } from '../../../../apps/werkplek/src/anker.ts';
 import { legIdVast } from '../../context.ts';
 import { type Handeling, type IngelogdePagina, werkplek } from './browser.ts';
@@ -194,3 +194,45 @@ async function afgehandeld(pagina: Page, verzoek: Locator): Promise<UitkomstAfha
   if (/^Het correctieverzoek is niet (verwerkt|afgehandeld):/.test(tekst)) return 'geweigerd';
   throw new Error(`Een correctie afhandelen is niet gelukt: ${tekst}`);
 }
+
+// De reactie van de inwoner in de werkplek (R-015, ADR-0029): de tabel "Versies van het verslag" in het blok "Met de
+// inwoner", nieuwste versie bovenaan, met in de laatste kolom de laatste reactie op die versie in woorden
+// (VerslagCorrecties.tsx).
+const OVER_HET_VERSLAG = { 'Het verslag klopt': 'klopt', 'Het verslag klopt niet': 'klopt niet' } as const;
+const OVER_DE_OPLOSSING = {
+  'eens met de oplossing': 'eens',
+  'niet eens met de oplossing': 'niet eens',
+  'oplossing niet opgegeven': 'niet opgegeven',
+} as const;
+const OVER_DE_AANVRAAG = {
+  'wil een aanvraag doen': 'wil aanvragen',
+  'ziet af van een aanvraag': 'ziet af',
+  'aanvraag niet opgegeven': 'niet opgegeven',
+} as const;
+const lees = <T extends Record<string, string>>(woorden: T, tekst: string | undefined): T[keyof T] => {
+  const antwoord = tekst === undefined ? undefined : woorden[tekst];
+  if (antwoord === undefined) throw new Error(`Een onbekend deel van de reactie: ${tekst}`);
+  return antwoord as T[keyof T];
+};
+
+export const reactieOpDeNieuwsteVersie: Handeling<'reactieOpDeNieuwsteVersie'> = async (ingelogd, melding) => {
+  const pagina = await openVerslag(ingelogd, melding);
+  if (pagina === 'geweigerd') throw new Error(`Het verslag bij ${melding} is niet te openen`);
+  const tabel = pagina
+    .getByRole('region', { name: 'Met de inwoner' })
+    .getByRole('table', { name: 'Versies van het verslag' });
+  // Een rij met vier cellen is een versie; de bovenste is de nieuwste.
+  const nieuwste = tabel
+    .getByRole('row')
+    .filter({ has: pagina.getByRole('cell').nth(3) })
+    .first();
+  const tekst = (await nieuwste.getByRole('cell').nth(3).innerText()).trim();
+  if (tekst === 'Nog geen reactie.') return null;
+  // "Het verslag klopt; eens met de oplossing; wil een aanvraag doen. Op <tijdstip>."
+  const [verslag, oplossing, aanvraag] = tekst.replace(/\. Op .*$/, '').split('; ');
+  return {
+    verslag: lees(OVER_HET_VERSLAG, verslag),
+    oplossing: lees(OVER_DE_OPLOSSING, oplossing),
+    aanvraag: lees(OVER_DE_AANVRAAG, aanvraag),
+  } satisfies ReactieOpHetVerslag;
+};

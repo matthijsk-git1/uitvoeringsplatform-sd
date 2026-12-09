@@ -989,6 +989,16 @@ export class BeheerTestgegevensViaDeDatabase extends BeheerTestgegevens {
     return auditOver(gemeente, melding, document);
   }
 
+  async auditOverHetVerslag(gemeente: string, melding: string): Promise<readonly AuditregelOverMelding[]> {
+    const verslag = await database(gemeentecode(gemeente))
+      .selectFrom('verslag')
+      .select('id')
+      .where('melding', '=', melding)
+      .executeTakeFirst();
+    if (!verslag) throw new Error(`Er is geen verslag bij ${melding} in ${gemeente}`);
+    return auditOver(gemeente, melding, verslag.id);
+  }
+
   async isToegewezen(gemeente: string, melding: string): Promise<boolean> {
     const rij = await database(gemeentecode(gemeente))
       .selectFrom('melding')

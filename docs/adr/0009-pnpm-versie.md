@@ -218,3 +218,15 @@ Akkoord van Matthijs op het plan (`docs/github-actions-kostenplan.md`, Q2), 2026
   pull request van Dependabot: geen labels, en één run van `ci` die niet meteen is afgebroken. Neemt
   GitHub het bestand niet aan, dan staat dat onder Insights, Dependency graph, Dependabot.
 - Omkeerbaarheid: hoog. Terug is de regels `labels: []` weghalen.
+
+## Aanvulling (2026-12-09, de labels van Dependabot komen nog)
+
+- [F] Waargenomen na de merge van de aanvulling van 2026-12-08: de pull requests #412, #413 en #414 van
+  Dependabot, geopend één tot drie minuten na de merge, kregen toch `dependencies` en het label van het
+  ecosystem, en elk label twee keer. Dat gaf vijf runs van `ci` per pull request in plaats van drie; de
+  twaalf afgebroken runs kostten samen 10 minuten.
+- [F] De optiereferentie zegt woordelijk: "You can disable all labels, including the default labels, using
+  `labels: [ ]`" (gelezen 2026-12-08). Over labels bij een groep over meer ecosystems zegt ze niets.
+- [Q] Een overgangseffect (de update-jobs startten zeven seconden na de merge), of werkt `labels: []` zo
+  niet? Dat blijkt bij de wekelijkse run van vrijdag 2026-12-11. Blijven de labels komen, dan gaat
+  `labels: []` eruit en volgt een voorstel om het aan de kant van `ci.yml` op te lossen (ADR-0021).

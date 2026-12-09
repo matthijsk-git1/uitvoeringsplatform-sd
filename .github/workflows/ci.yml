@@ -5,7 +5,10 @@
 #
 # Elke job wacht op wijzigingen en draait tenzij die uitdrukkelijk `nee` zegt (ADR-0021, aanvulling
 # 2026-12-09): op een pull request als geen pad de job raakt, op main als de job op de pull request al
-# groen was op precies dezelfde inhoud, en in de dagelijkse schedule alles behalve de twee scans.
+# groen was op precies dezelfde inhoud, en in de dagelijkse schedule alles behalve de twee scans. De poort
+# (tweede aanvulling van 2026-12-09): op een pull request slaan de zware jobs (images, cluster,
+# images-van-anderen en omgeving) ook over zolang hij niet gemerged kan worden: een draft, of achter op
+# main. Met het label volle-run draaien ze wel.
 # Faalt wijzigingen, dan draait elke job (bij twijfel draaien). !cancelled(): een overgeslagen of
 # gefaalde needs slaat een job anders over, en een overgeslagen job telt als geslaagd. Niet always():
 # dat start de job ook in een afgebroken run. Een nieuwe job krijgt dezelfde `needs` en `if`, een output
@@ -15,8 +18,9 @@ name: ci
 on:
   # labeled: met het label cluster draait de job cluster ook als geen pad het cluster raakt
   # (ADR-0021, aanvulling 2026-11-12). Elk ander label start de workflow ook opnieuw; dat is bewust.
+  # ready_for_review: een draft draait zonder de zware jobs; is hij klaar, dan start hier de volle run.
   pull_request:
-    types: [opened, synchronize, reopened, labeled]
+    types: [opened, synchronize, reopened, labeled, ready_for_review]
   push:
     branches: [main]
   # Elke maandag alles, ook zonder wijziging. De andere dagen alleen kwetsbaarheden en images: een
@@ -132,22 +136,26 @@ jobs:
 
   # Welke jobs moeten voor deze gebeurtenis draaien (ADR-0021, aanvullingen 2026-11-12, 2026-12-08 en
   # 2026-12-09; ADR-0022, aanvulling 2026-12-08)? Op een pull request: de gewijzigde paden door de
-  # scripts cluster-nodig.sh, zware-jobs-nodig.sh en images-van-anderen-nodig.sh. Op main: wat op de
-  # pull request al groen was op dezelfde inhoud, slaat over (scripts/ci/al-groen.mjs). In de
-  # dagelijkse schedule: alleen kwetsbaarheden en images. Bij twijfel ja. De logica staat in
+  # scripts cluster-nodig.sh, zware-jobs-nodig.sh en images-van-anderen-nodig.sh, en daarna de poort
+  # (scripts/ci/poort.mjs): geen zware job zolang de pull request een draft is of achterloopt op
+  # main. Op main: wat op de pull request al groen was op dezelfde inhoud, slaat over
+  # (scripts/ci/al-groen.mjs). In de dagelijkse schedule: alleen kwetsbaarheden en images. Bij
+  # twijfel ja. De logica staat in
   # scripts/ci/wijzigingen.sh; alles uit de gebeurtenis gaat via env, niet als expressie in run (tegen
   # injectie).
   #
-  # ubuntu-slim: één core in een container, een derde van de prijs. De job doet git, bash en op main
+  # ubuntu-slim: één core in een container, een derde van de prijs. De job doet git, bash en
   # twee of drie vragen aan de API, en duurt een halve minuut. De runner is niet op een Ubuntu-versie
   # vast te zetten; faalt hij, dan draait elke job die erop wacht (bij twijfel draaien).
   # actions: read: de runs en jobs van de pull request opzoeken (alleen lezen).
+  # pull-requests: read: de poort leest of de pull request een draft is, en zijn labels (alleen lezen).
   wijzigingen:
     runs-on: ubuntu-slim
     timeout-minutes: 5
     permissions:
       contents: read
       actions: read
+      pull-requests: read
     outputs:
       controles: ${{ steps.besluit.outputs.controles }}
       geheimen: ${{ steps.besluit.outputs.geheimen }}
@@ -168,6 +176,8 @@ jobs:
           GEBEURTENIS: ${{ github.event_name }}
           BASE: ${{ github.event.pull_request.base.sha }}
           HEAD: ${{ github.event.pull_request.head.sha }}
+          # Voor de poort (poort.mjs): het nummer van de pull request, en gh.
+          PR: ${{ github.event.pull_request.number }}
           # Voor main (al-groen.mjs): de tak, de commit, de vorige commit van de tak, en gh.
           REF: ${{ github.ref }}
           SHA: ${{ github.sha }}

@@ -485,6 +485,84 @@ Akkoord van Matthijs op het plan (`docs/github-actions-kostenplan.md`, Q3, en ho
 - Omkeerbaarheid: hoog. In `scripts/ci/wijzigingen.sh` de tak `push)` weghalen: dan draait op `main` weer
   alles.
 
+## Aanvulling (2026-12-09, de poort: de zware jobs alleen als de pull request gemerged kan worden)
+
+Akkoord van Matthijs op het plan (`docs/github-actions-kostenplan.md`, S2), 2026-12-09.
+
+- [F] Gemeten op de 30 dagen tot 2026-12-08, de pull requests met code (136 gemerged, 447 runs, 6.357 minuten
+  aan `omgeving`, `cluster` en `images`): bij 107 van de 136 is de branch na de laatste eigen commit nog
+  bijgewerkt met `main`. De volle run op die laatste eigen commit is dus meestal niet de run die telt.
+  Per soort run:
+
+  | Soort run | Runs | Minuten |
+  | --- | --- | --- |
+  | Een eigen commit vóór de laatste | 92 | 1.158 |
+  | Een commit die is weggeschreven, of een pull request die niet gemerged is | 79 | 868 |
+  | De laatste eigen commit, de branch liep toen achter op `main` | 41 | 644 |
+  | De laatste eigen commit, de branch was bij, later toch bijgewerkt | 73 | 967 |
+  | Bijgewerkt met `main`, daarna ingehaald door een volgende merge | 26 | 353 |
+  | De laatste run voor de merge | 136 | 2.367 |
+
+- [F] Op een pull request slaan de zware jobs nu over zolang GitHub de merge toch weigert. De job
+  `wijzigingen` beslist dat met `scripts/ci/poort.mjs`, na de paden. De poort is dicht als:
+  1. de pull request een draft is: een draft kan niet gemerged worden; of
+  2. de pull request naar `main` gaat en achterloopt op `main`: de ruleset eist dat de branch bij is
+     (`strict`).
+- [F] Zwaar zijn `omgeving`, `cluster`, `images` en `images-van-anderen`. `controles`, `geheimen`,
+  `kwetsbaarheden` en `sast` draaien op elke push, ook op een draft.
+- [F] Met het label `volle-run` is de poort open, ook op een draft of een branch die achterloopt. Dat is er
+  voor wie de zware jobs eerder wil zien; een agent in de cloud heeft geen Docker en kan `omgeving` alleen
+  in CI draaien. Het label `cluster` werkt als voorheen en gaat boven de poort.
+- [F] `ci.yml` start ook op `ready_for_review`: zet iemand de draft op "klaar voor review", dan draait de
+  volle run op dezelfde commit, als de branch bij is. Werkt iemand een branch bij met `main`, dan is dat een
+  nieuwe commit en draait de volle run daarop. Voor wie merget verandert er niets: bijwerken, wachten op
+  groen, mergen.
+- [F] De poort leest de pull request live uit de API, niet uit de gebeurtenis. Een run die opnieuw gestart
+  wordt, krijgt de gebeurtenis van toen; en `base.sha` in de gebeurtenis is niet de stand van `main` van nu
+  (nagegaan op #414: `base.sha` was 55 commits oud). Achterlopen komt uit `compare/main...<head>`
+  (`behind_by`), en telt alleen als de status daarbij past.
+- [F] Bij twijfel is de poort open: een API die niet antwoordt of iets anders zegt dan verwacht, een pull
+  request die intussen op een andere commit staat, een antwoord zonder labels (dan is `volle-run` niet uit te
+  sluiten), een `poort.mjs` dat faalt of iets anders zegt dan `open` of `dicht`. Twijfel over de paden laat
+  alles draaien zonder de poort te vragen. Buiten een pull request bestaat de poort niet.
+- [F] Een overgeslagen job telt als geslaagd. Dat is hier veilig om twee redenen. GitHub weigert de merge
+  zelf, om precies de reden waarom de poort dicht is. En `main` slaat alleen over wat op dezelfde inhoud echt
+  geslaagd is (aanvulling hierboven): overgeslagen is geen uitslag. Na "klaar voor review" staan de oude
+  vinkjes er nog tot de nieuwe run begint, enkele seconden. Wie in die seconden merget, krijgt op `main` de
+  volle run alsnog. Na het bijwerken met `main` is er geen gat: de nieuwe commit heeft nog geen uitslagen.
+- [A] `strict` blijft aan in de ruleset van `main`. Wie dat uitzet, haalt eerst voorwaarde 2 weg uit
+  `poort.mjs`: anders is een pull request die achterloopt te mergen met overgeslagen jobs. `main` toetst het
+  dan alsnog, maar pas na de merge. Voor een pull request naar een andere tak telt alleen de draft.
+- [A] Opbrengst: 1.900 tot 2.600 minuten per 30 dagen (11 tot 15 procent van de nulmeting van 17.056).
+  De bovengrens: elke run vóór de laatste eigen commit op een draft (1.158 en 868), plus de runs op een
+  branch die achterliep (644, en 53 van de ingehaalde). De ondergrens rekent met één herstelcommit na
+  "klaar" per pull request. Eraf: de keren dat een fout pas aan de poort boven komt en een extra volle run
+  kost. Zonder één draft levert voorwaarde 2 alleen ongeveer 1.100 minuten op. Het plan noemde 3.000; dat
+  ging ervan uit dat de run bij "klaar" de laatste was. De 967 minuten van "bij, later toch bijgewerkt" haalt
+  alleen een merge queue weg.
+- [Q] Biedt de ruleset van `main` de regel "Require merge queue" aan? De documentatie zegt niet of dat kan
+  op een privé-repository van een persoonlijk account. Zo ja, dan is dat de betere vorm van de poort.
+- Werkwijze voor wie een pull request maakt (ook in `CLAUDE.md`): openen als draft; "klaar voor review" als
+  het werk af is en de lichte jobs groen zijn; daarna `main` niet zelf binnenhalen. Dat laatste is het
+  omgekeerde van de spelregel in het plan: bijwerken start de volle run, en die hoort bij wie merget, één
+  pull request tegelijk.
+- [F] `wijzigingen` heeft het recht `pull-requests: read` erbij, alleen om de pull request te lezen.
+- [F] Getest in `scripts/ci/test-poort.sh` en `scripts/ci/test-wijzigingen.sh` (in `pnpm controle`) met een
+  nep-`gh` en een nep-`node`, vooral op wat de poort open moet laten (LES-0007). Nagegaan door elke
+  bewaking één voor één uit te zetten: elke keer faalt een geval, behalve bij drie die alleen een andere
+  reden voor `open` geven. Tegen de echte API geprobeerd op #414 en #162 (achter op `main`: dicht) en op een
+  gemergde pull request (twijfel: open).
+- [F] Wat na de merge van #418 bleek, bij de aanvulling hierboven: `ubuntu-slim` heeft `node` (v24.22.3) en
+  `gh` (2.106.0), en de eerste run op `main` (merge `73142b5`) sloeg alle jobs over; alleen `wijzigingen`
+  draaide, 15 seconden.
+- Risico: een fout in een zware job komt later boven, aan de poort in plaats van bij de eerste push. In de
+  meting faalde in ongeveer 1 op de 14 runs alleen een zware job. De scan van de images (Trivy) draait niet
+  meer op elke push, wel voor elke merge op precies de inhoud die op `main` komt, en dagelijks op `main`. [P]
+- Gevolg: een groene pull request die een draft is of achterloopt, heeft de zware jobs niet gedraaid. De
+  samenvatting van `wijzigingen` zegt of de poort open of dicht is, waarom, en hoe je de volle run krijgt.
+- Omkeerbaarheid: hoog. In `scripts/ci/wijzigingen.sh` het blok van de poort weghalen: dan beslissen op een
+  pull request weer alleen de paden.
+
 ## Gevolgen
 
 - Positief: de hele omgeving staat in de repository en is zonder externe accounts op te bouwen

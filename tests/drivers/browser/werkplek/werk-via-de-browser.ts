@@ -34,6 +34,7 @@ import * as documentenscherm from './documenten.ts';
 import * as herverdelenscherm from './herverdelen.ts';
 import * as meldingscherm from './melding.ts';
 import * as overdragenscherm from './overdragen.ts';
+import * as takenscherm from './taken.ts';
 import * as teamwerkvoorraadscherm from './teamwerkvoorraad.ts';
 import * as verslagscherm from './verslag.ts';
 import * as werkvoorraadscherm from './werkvoorraad.ts';
@@ -131,6 +132,10 @@ export class WerkMetHetPlatformViaDeBrowser extends WerkMetHetPlatform {
 
   reactieOpDeNieuwsteVersie(melding: string): Promise<ReactieOpHetVerslag | null> {
     return verslagscherm.reactieOpDeNieuwsteVersie(this.#ingelogd, melding);
+  }
+
+  openOverdrachtenInMijnTaken(melding: string): Promise<number> {
+    return takenscherm.openOverdrachtenInMijnTaken(this.#ingelogd, melding);
   }
 
   herverdeel(

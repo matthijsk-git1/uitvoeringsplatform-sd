@@ -28,5 +28,5 @@
   - Dat `C-15` toegang houdt tot de afgeronde `M-3`, is een [Q] in R-010 (GC-047); deze case
     toetst dat niet.
   - Scenario: "Zonder werk dat niet is afgerond, gaat er niets over" in
-    `docs/ontwerp/concept-specificaties/overdragen.feature`.
+    `tests/specificaties/overdragen.feature`.
 - Opgesteld door / datum: voorstel, nog niet beoordeeld

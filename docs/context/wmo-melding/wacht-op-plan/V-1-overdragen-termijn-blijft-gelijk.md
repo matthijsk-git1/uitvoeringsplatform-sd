@@ -24,5 +24,5 @@
     meldingsdatum (R-001).
   - Geen test toetst nu de datums na overdragen; die komt bij het overnemen van deze case.
   - Scenario: "Een teamleider draagt het werk van een consulent over aan een collega in het
-    team" in `docs/ontwerp/concept-specificaties/overdragen.feature`.
+    team" in `tests/specificaties/overdragen.feature`.
 - Opgesteld door / datum: voorstel, nog niet beoordeeld

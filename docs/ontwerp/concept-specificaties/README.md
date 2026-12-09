@@ -32,7 +32,7 @@ kan, staat met een reden in `ALLEEN_VIA_DE_API`. Overdragen staat nog hier, als 
 | --- | --- | --- | --- |
 | `documenten.feature` | Documenten bij een melding (D1, stap 6) | R-005, R-018, R-020 | Goedgekeurd 2026-11-14; in `tests/specificaties/` sinds 2026-11-23; uitgevoerd sinds #292 (D2) |
 | `contactmoment.feature` | Contactmoment vastleggen en registreren als melding (C1) | R-005, R-019 | Goedgekeurd 2026-11-14; in `tests/specificaties/` sinds 2026-11-23; uitgevoerd sinds #303 (C2) |
-| `overdragen.feature` (in deze map) | Werk overdragen (T3) | R-001, R-005, R-010, R-022, C-R06 | Goedgekeurd door Matthijs 2026-12-08; wacht op het verplaatsen naar `tests/specificaties/` |
+| `overdragen.feature` (nu in `tests/specificaties/`) | Werk overdragen (T3) | R-001, R-005, R-010, R-022, C-R06 | Goedgekeurd door Matthijs 2026-12-08; door hem verplaatst op 2026-12-09; uitgevoerd sinds 2026-12-09 |
 
 **Stand 2026-12-05:** acht nieuwe concepten in deze map, voor gedrag dat gebouwd is zonder specificatie (spoor 5 in
 `../plan-vervolg-in-sporen.md`). Samen 44 scenario's; alle bestanden zijn gelezen met de Gherkin-parser van het
@@ -42,7 +42,7 @@ het team-ID vervallen (#339).
 
 | Bestand (in deze map) | Handeling | Regels | Scenario's | Stand |
 | --- | --- | --- | --- | --- |
-| `overdragen.feature` | Werk overdragen (T3) | R-001, R-005, R-010, R-022, C-R06 | 9 | Goedgekeurd door Matthijs 2026-12-08; wacht op het verplaatsen naar `tests/specificaties/` |
+| `overdragen.feature` (nu in `tests/specificaties/`) | Werk overdragen (T3) | R-001, R-005, R-010, R-022, C-R06 | 9 | Goedgekeurd door Matthijs 2026-12-08; door hem verplaatst op 2026-12-09; uitgevoerd sinds 2026-12-09 |
 | `reageren-op-het-verslag.feature` (nu in `tests/specificaties/`) | Reageren op het verslag, en of aanvragen mogelijk is | R-014, R-015, R-016 | 9 | Goedgekeurd door Matthijs 2026-12-08; door hem verplaatst op 2026-12-08; in `tests/scenarios.ts` uitgesteld tot de stappen er zijn |
 | `verslag-versies.feature` (nu in `tests/specificaties/`) | Wat veranderde in een versie, en "concept veranderd" | R-014, R-017 | 6 | Goedgekeurd door Matthijs 2026-12-08; door hem verplaatst op 2026-12-08; in `tests/scenarios.ts` uitgesteld tot de stappen er zijn |
 | `zaak-voorbereiden.feature` (nu in `tests/specificaties/`) | Voorbereiden met alleen de eigen melding, en "onderzoek uitgevoerd" | R-011, R-013 | 6 | Goedgekeurd door Matthijs 2026-12-08; door hem verplaatst op 2026-12-08; in `tests/scenarios.ts` uitgesteld tot de stappen er zijn |
@@ -102,6 +102,12 @@ mail zelf alleen via de API: `scripts/ci/test-omgeving.sh` start de kennisgever 
 alleen via de API, met de reden uit de kop van het bestand: elk scenario begint met een melding namens een ander, en het
 portaal biedt dat niet aan (besluit van Matthijs, 2026-12-08). De weigering bij "Instemmen bij een melding namens een
 ander" toetst ook in de database van de gemeente dat de ander de cliënt is.
+
+**Stand 2026-12-09:** `overdragen.feature` is goedgekeurd en door Matthijs verplaatst naar `tests/specificaties/`, met de
+nieuwe naam 'Met de reden "anders" is bij overdragen een toelichting nodig' (die van herverdelen blijft). Het wordt
+uitgevoerd (spoor 5, stap 4): alle negen scenario's via de API, en zes ook via de werkplek op Werk overdragen. De drie
+die het scherm niet aanbiedt, staan in `ALLEEN_VIA_DE_API`, zoals de kop van het bestand voorstelt. Een afgeronde
+melding is een testgegeven via de database-driver; een weigering staat in de audit op het team.
 
 Ook op 2026-12-07: een concept van spoor 9 (`../plan-beheer-teams-en-medewerkers.md`, stap 6; BH1 tot en met BH10
 akkoord op 2026-12-07). Gelezen met de Gherkin-parser van het project. Bram en Lotte zijn de testbeheerders in de

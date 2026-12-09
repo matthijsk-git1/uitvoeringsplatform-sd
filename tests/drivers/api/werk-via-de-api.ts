@@ -294,6 +294,13 @@ export class WerkMetHetPlatformViaDeApi extends WerkMetHetPlatform {
     }));
   }
 
+  async openOverdrachtenInMijnTaken(melding: string): Promise<number> {
+    const antwoord = await this.#vraag('/taken');
+    if (antwoord.status !== 200) throw new Error(`GET /taken: onverwacht ${antwoord.status}`);
+    const { taken } = (await antwoord.json()) as { taken: { soort: string; melding: string }[] };
+    return taken.filter((t) => t.soort === 'overdracht' && t.melding === apiId(melding)).length;
+  }
+
   async herverdeel(
     melding: string,
     naar: string,

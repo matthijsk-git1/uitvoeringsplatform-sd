@@ -25,5 +25,5 @@
     `TeamNietGevonden`, en de route geeft `404`. Geen unit- of integratietest toetst dit pad
     voor overdragen nu; die komt bij het overnemen van deze case.
   - Scenario: "Overdragen aan een consulent buiten het team kan niet" in
-    `docs/ontwerp/concept-specificaties/overdragen.feature`.
+    `tests/specificaties/overdragen.feature`.
 - Opgesteld door / datum: voorstel, nog niet beoordeeld

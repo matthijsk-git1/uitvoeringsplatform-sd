@@ -222,6 +222,11 @@ export abstract class WerkMetHetPlatform extends Ability {
   abstract verwerkCorrectie(melding: string, correctie: string): Promise<UitkomstAfhandelen>;
   abstract neemCorrectieNietOver(melding: string, correctie: string, uitleg: string): Promise<UitkomstAfhandelen>;
   abstract takenBij(melding: string): Promise<readonly Taak[]>;
+  /**
+   * Hoeveel open taken `overdracht` bij de melding er in Mijn taken staan (W7; ADR-0029, aanvulling 2026-12-05). Mijn
+   * taken raadpleegt alleen de meldingen die ze toont; een melding zonder open taak raadpleegt ze dus niet.
+   */
+  abstract openOverdrachtenInMijnTaken(melding: string): Promise<number>;
   /** Wat er veranderde in een versie ten opzichte van de vorige, per onderwerp; geweigerd: versie 1 of geen toegang. */
   abstract verschillenIn(melding: string, versie: number): Promise<readonly VerschilInEenOnderwerp[] | 'geweigerd'>;
   /** Het verslag openen, zoals in de werkplek: de driver onthoudt het concept zoals de consulent het toen zag (B5). */

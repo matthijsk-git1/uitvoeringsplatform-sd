@@ -26,6 +26,6 @@
     overdragen. Getoetst in `domain/herverdelen.test.ts` ("anders vraagt een toelichting") en
     voor herverdelen in `werkvoorraad.controller.test.ts`; voor overdragen toetst geen test
     deze fout. Die komt bij het overnemen van deze case.
-  - Scenario: "Met de reden "anders" is een toelichting nodig" in
-    `docs/ontwerp/concept-specificaties/overdragen.feature`.
+  - Scenario: "Met de reden "anders" is bij overdragen een toelichting nodig" in
+    `tests/specificaties/overdragen.feature`.
 - Opgesteld door / datum: voorstel, nog niet beoordeeld

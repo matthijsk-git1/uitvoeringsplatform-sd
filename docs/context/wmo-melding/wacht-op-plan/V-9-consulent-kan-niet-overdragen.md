@@ -28,5 +28,5 @@
     zonder auditregel, zoals de teamwerkvoorraad (T6, ADR-0027)"), met de testgebruiker die
     consulent is.
   - Scenario: "Een consulent kan geen werk overdragen" in
-    `docs/ontwerp/concept-specificaties/overdragen.feature`.
+    `tests/specificaties/overdragen.feature`.
 - Opgesteld door / datum: voorstel, nog niet beoordeeld

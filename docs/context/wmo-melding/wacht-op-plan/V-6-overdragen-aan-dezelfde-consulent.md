@@ -32,5 +32,5 @@
     gegevens als hierboven) en in `herverdelen.integratie.test.ts`. Die unittest kan bij het
     overnemen het nummer van deze case krijgen.
   - Scenario: "Overdragen aan dezelfde consulent kan niet" in
-    `docs/ontwerp/concept-specificaties/overdragen.feature`.
+    `tests/specificaties/overdragen.feature`.
 - Opgesteld door / datum: voorstel, nog niet beoordeeld

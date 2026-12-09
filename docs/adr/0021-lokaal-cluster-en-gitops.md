@@ -167,7 +167,8 @@ Akkoord van Matthijs op het plan, 2026-11-12.
   Bij twijfel zegt het `ja`: lege invoer, een regel die geen gewoon pad is, of een leesfout. Faalt
   de diff, dan ook `ja`. Getest in `scripts/ci/test-cluster-nodig.sh` (in `pnpm controle`).
 - [F] Op `main` (push), in de schedule en bij `workflow_dispatch` draait `cluster` altijd
-  volledig.
+  volledig. (Sinds 2026-12-09 op `main` alleen als de pull request hem oversloeg, en niet in de
+  dagelijkse schedule; zie de aanvulling van die datum.)
 - [F] `cluster` heeft `needs: wijzigingen` en een `if` met `!cancelled()`. Zonder die functie slaat
   een gefaalde of overgeslagen `wijzigingen` de job `cluster` over, en een overgeslagen job telt als
   geslaagd. Met de regel draait `cluster` juist als `wijzigingen` niet slaagt: bij twijfel draaien.
@@ -416,6 +417,73 @@ Akkoord van Matthijs op het plan (`docs/github-actions-kostenplan.md`, Q1 en Q4)
   structurele oplossing (per app toetsen wat geraakt is) staat in het plan als S1.
 - [F] De labels van Dependabot starten de workflow niet meer opnieuw: Dependabot zet geen labels meer
   (ADR-0009, aanvulling 2026-12-08). Het type `labeled` blijft, voor het label `cluster`.
+
+## Aanvulling (2026-12-09, `main` toetst niet opnieuw wat op de pull request al groen was)
+
+Akkoord van Matthijs op het plan (`docs/github-actions-kostenplan.md`, Q3, en hoofdstuk 6 punt 1), 2026-12-09.
+
+- [F] De ruleset van `main` eist dat een branch bij is met `main` voor hij erin mag (`strict`). De inhoud van
+  `main` na de merge is daardoor gelijk aan die van de PR-head: bij alle 183 merges in de 30 dagen tot
+  2026-12-08 was de tree van de merge die van de tweede ouder. De run op `main` toetste dus opnieuw wat
+  minuten eerder al getoetst was: 4.042 van de 16.437 minuten (meting in het plan).
+- [F] Op een push naar `main` slaat een job nu over als hij op de pull request al groen was op precies
+  dezelfde inhoud. De job `wijzigingen` beslist dat per job, met `scripts/ci/al-groen.mjs`. Een job slaat
+  alleen over als alles klopt:
+  1. de push is precies één commit, een merge met twee ouders (de knop "Merge pull request");
+  2. de branch was bij: de eerste ouder is een voorouder van de tweede (de PR-head);
+  3. de tree van de merge is die van de PR-head;
+  4. voor de PR-head is er een run van `ci.yml` op een pull request waarin deze job als laatste uitslag
+     `success` heeft. Overgeslagen en afgebroken zijn geen uitslag; loopt er nog een job met die naam, dan
+     draait hij;
+  5. die uitslag is jonger dan 24 uur.
+- [F] Bij twijfel draait de job: een squash, een rebase, een directe push, een push van meer commits, een
+  merge waar met de hand iets aan is toegevoegd, een API die niet antwoordt, niet alles geeft of iets anders
+  zegt dan verwacht, en een `wijzigingen` die faalt. Het script geeft pas een antwoord als het alles weet;
+  een fout halverwege geeft geen half antwoord.
+- [F] Waarom 2 en 3 samen genoeg zijn. De run van een pull request toetst de merge van de PR-head met `main`
+  van dat moment. `main` schuift alleen op. Op elk moment tussen het maken van de PR-head en de merge was
+  `main` dus een voorouder van de eerste ouder, en daarmee van de PR-head; de getoetste merge had dan de
+  inhoud van de PR-head.
+- [F] `cluster` draait op `main` als de pull request hem oversloeg: overgeslagen is geen uitslag. Dat is het
+  vangnet uit de aanvulling van 2026-11-12, ongewijzigd. Hetzelfde geldt voor `omgeving` en `images` na een
+  pull request met alleen documentatie (aanvulling 2026-12-08). De regel "op `main` altijd" wordt: op `main`
+  altijd, tenzij dezelfde inhoud op de pull request al groen was.
+- [F] De grens van 24 uur kost op de gemeten periode niets: bij de merge was de groene run van de pull request
+  in de helft van de gevallen hoogstens vier minuten oud, in 90% hoogstens 1,2 uur, en nooit ouder dan 9 uur.
+  Hij is er voor een pull request die dagen groen staat en dan gemerged wordt: een scan van gisteren zegt
+  niets over de kwetsbaarheden van vandaag.
+- [F] Daarnaast draaien `kwetsbaarheden` en `images` dagelijks gepland, behalve op maandag, als de volle
+  wekelijkse run draait (cron `37 5 * * 0,2-6`, ongeveer 90 minuten per maand). Een nieuwe kwetsbaarheid in
+  wat al op `main` staat komt zo binnen een dag boven in plaats van binnen zeven. `wijzigingen` herkent de
+  dagelijkse run aan precies die cron; een onbekende cron draait alles.
+- [F] Elke job van `ci.yml` heeft nu dezelfde vorm: `needs: wijzigingen` en een `if` die de job laat draaien
+  tenzij `wijzigingen` slaagt en voor die job uitdrukkelijk `nee` zegt. `wijzigingen` geeft per job een output
+  (`ja` of `nee`); de output `zwaar` is vervallen. `images-van-anderen` krijgt buiten een pull request altijd
+  `nee`. `scripts/ci/test-wijzigingen.sh` bewaakt dat `ci.yml` en `wijzigingen.sh` dezelfde jobs, dezelfde
+  `if` en dezelfde cron noemen: een nieuwe job zonder regel in het script laat `pnpm controle` falen.
+- [F] `wijzigingen` heeft het recht `actions: read` erbij, alleen om de runs en jobs van de pull request te
+  lezen. Elke job start ongeveer een halve minuut later, ook op een pull request; wachten kost geen minuten.
+- [F] Getest in `scripts/ci/test-al-groen.sh` (in `pnpm controle`) op een wegwerprepository met een nep-`gh`,
+  vooral op wat het script moet weigeren (LES-0007). Nagegaan door elke bewaking één voor één uit te zetten:
+  elke keer faalt een geval. Tegen de echte API geprobeerd op de merges `3bd5e82` (2026-12-07) en `8007bc5`
+  (2026-12-08): de eerste is ouder dan 24 uur en slaat niets over, de tweede alles behalve `cluster`, die op
+  de pull request oversloeg.
+- [A] De run die telt, was voor een pull request naar `main`. Een pull request naar een andere tak die
+  daarna zonder nieuwe commit naar `main` is omgezet, is niet te onderscheiden: de API geeft na de merge de
+  basis van de run niet meer. De verplichte checks van GitHub kijken op dezelfde manier naar de laatste
+  uitslag op de head; het gat is dus niet nieuw.
+- [A] `ubuntu-slim` heeft `node` en `gh`. Ontbreekt er een, dan draait op `main` alles; de log van
+  `wijzigingen` noemt de versies.
+- Gevolg: een groen vinkje bij een commit op `main` betekent voortaan "getoetst op de pull request, op
+  dezelfde inhoud". De samenvatting van `wijzigingen` noemt per job de run waarnaar hij verwijst. De SBOM
+  van die inhoud staat bij de run van de pull request, niet bij die op `main`; er wordt niets uit dat
+  artefact gepubliceerd.
+- Risico: een fout in het script laat `main` ongetoetst. Daartegenover staan de tests, de wekelijkse volle
+  run, en dat dezelfde inhoud al groen was. [P]
+- [Q] Een mislukte geplande run meldt GitHub alleen per mail aan wie de cron het laatst wijzigde. Wie ziet
+  een dagelijkse scan die faalt? De scan van de images van anderen maakt daarvoor een issue; deze nog niet.
+- Omkeerbaarheid: hoog. In `scripts/ci/wijzigingen.sh` de tak `push)` weghalen: dan draait op `main` weer
+  alles.
 
 ## Gevolgen
 

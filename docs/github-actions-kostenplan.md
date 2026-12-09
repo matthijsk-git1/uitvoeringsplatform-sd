@@ -444,10 +444,13 @@ Wat wel slimmer draait, met het risico erbij:
 - [P] Een budget van $100 per maand zonder stop: de meldingen komen dan bij $75, $90 en $100. Staat er een stop
   op, dan stopt bij het bereiken van het budget ook elke scan en kan er niets meer gemerged worden. [Q] Wil
   Matthijs daarnaast een harde grens tegen een ontspoorde maand, bijvoorbeeld $250?
-- [P] Een meetscript in de repo (`scripts/ci/actions-verbruik.mjs`, werknaam) dat doet wat deze analyse met de
-  hand deed: de runs en jobs van een periode ophalen en per workflow, job en trigger de minuten, de kosten, de
-  afgebroken en mislukte runs geven. Geen nieuwe dependency. Maandelijks draaien, de uitkomst in
-  `docs/voortgang/`.
+- [F] Het meetscript `scripts/ci/actions-verbruik.mjs` (sinds 2026-12-09) doet wat deze analyse met de hand
+  deed: de runs en jobs van een periode ophalen en per workflow, job en gebeurtenis de minuten, de kosten, de
+  afgebroken en mislukte runs geven, met de maten uit de tabel hieronder. Geen nieuwe dependency. Maandelijks
+  draaien, de uitkomst in `docs/reviews/` met de datum in de naam (`docs/voortgang/` is sinds 2026-10-28
+  gesloten). De nulmeting: `docs/reviews/2026-12-09-actions-verbruik-nulmeting.md`, over 9 november tot en met 8
+  december. Ze telt heel 8 december mee en komt daardoor iets hoger uit dan de cijfers in dit plan (17.056
+  tegen 16.437 minuten).
 - Meten of het werkte, een maand na de quick wins. Per gemergde PR, zodat meer of minder bouwen het beeld niet
   vertekent:
 
@@ -493,8 +496,27 @@ Akkoord van Matthijs, 2026-12-08: drie pull requests, in deze volgorde.
      check.
    - B8: de time-out van `omgeving` is 20 minuten.
    - Vastgelegd in ADR-0021, ADR-0022 en ADR-0009, elk met een aanvulling van 2026-12-08.
-2. Q3 (main slaat over wat op dezelfde inhoud al groen was), met het meetscript. Eerst de aanvulling op
-   ADR-0021 ter goedkeuring.
+   - Gemerged op 2026-12-08 (#411). [F] Wat daarna bleek: Q2 werkt nog niet. De pull requests #412, #413 en
+     #414 van Dependabot kregen ondanks `labels: []` toch `dependencies` en het label van het ecosystem, en elk
+     label twee keer: vijf runs van `ci` per pull request in plaats van drie. De extra kosten zijn klein (de
+     twaalf afgebroken runs kostten samen 10 minuten), maar de maatregel levert niets op. De update-jobs
+     startten zeven seconden na de merge; [Q] of het een overgangseffect is, blijkt bij de wekelijkse run van
+     vrijdag 2026-12-11. Blijven de labels komen, dan `labels: []` terugdraaien en het aan de workflowkant
+     oplossen (het label `cluster` live lezen, zodat `ci.yml` niet op elk label hoeft te starten); dat raakt
+     ADR-0021 en vraagt dus eerst een plan.
+2. Q3 (main slaat over wat op dezelfde inhoud al groen was), met het meetscript. Akkoord van Matthijs op
+   2026-12-09 op de regel, de grens van 24 uur en de dagelijkse scan.
+   - De regel staat in `scripts/ci/al-groen.mjs`, de aanvulling in ADR-0021 (2026-12-09). Elke job van `ci.yml`
+     wacht nu op `wijzigingen`, die per job `ja` of `nee` zegt.
+   - De grens van 24 uur is nieuw ten opzichte van Q3 hierboven. Gemeten op de 182 merges: de groene run van de
+     pull request was bij de merge in de helft van de gevallen hoogstens vier minuten oud, en nooit ouder dan 9
+     uur. De grens kost dus niets.
+   - De dagelijkse scan uit hoofdstuk 6, punt 1 zit erbij: `kwetsbaarheden` en `images`, dinsdag tot en met
+     zondag om 05:37 UTC. [Q] Wie ziet een dagelijkse scan die faalt? GitHub mailt alleen wie de cron het
+     laatst wijzigde.
+   - Het meetscript: `scripts/ci/actions-verbruik.mjs`, met de nulmeting in `docs/reviews/`.
+   - Pas na de merge te zien: de eerste run op main die overslaat. Te toetsen aan de samenvatting van
+     `wijzigingen` bij die run.
 3. S2 (de poort). Kan niet zonder Q3. Eerst nakijken of de ruleset "Require merge queue" aanbiedt.
 
 ## Bijlage: zo is gemeten

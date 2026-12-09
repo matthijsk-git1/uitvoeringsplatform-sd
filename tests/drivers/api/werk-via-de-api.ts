@@ -360,8 +360,9 @@ export class WerkMetHetPlatformViaDeApi extends WerkMetHetPlatform {
   // teams van dit scenario; een team dat de beheerder aanmaakt, heet met het achtervoegsel van het scenario, en zijn ID
   // van het systeem legt de driver vast.
 
-  async mijnTeams(): Promise<readonly EigenTeam[]> {
+  async mijnTeams(): Promise<readonly EigenTeam[] | 'geweigerd'> {
     const antwoord = await this.#vraag('/mijn-teams');
+    if (antwoord.status === 403) return 'geweigerd';
     if (antwoord.status !== 200) throw new Error(`GET /mijn-teams: ${antwoord.status}`);
     const { teams } = (await antwoord.json()) as { teams: { id: string; consulenten: { naam: string | null }[] }[] };
     return teams.flatMap((t) => {

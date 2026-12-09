@@ -247,8 +247,11 @@ export abstract class WerkMetHetPlatform extends Ability {
   abstract legContactmomentVast(contactmoment: NieuwContactmoment): Promise<UitkomstVastleggen>;
   /** Het contactmoment was al een melding (GC-034); één keer, en niet bij een anoniem contactmoment. */
   abstract registreerAlsMelding(contactmoment: string): Promise<UitkomstRegistreren>;
-  /** De eigen teams van een teamleider met de consulenten op naam; alleen de teams van dit scenario (ADR-0034). */
-  abstract mijnTeams(): Promise<readonly EigenTeam[]>;
+  /**
+   * De eigen teams van een teamleider met de consulenten op naam; alleen de teams van dit scenario (ADR-0034). Zonder
+   * de rol teamleider geweigerd (T6).
+   */
+  abstract mijnTeams(): Promise<readonly EigenTeam[] | 'geweigerd'>;
   /** Als beheerder: de teams van de gemeente met de leden op naam en rol; alleen de teams van dit scenario (BH9). */
   abstract teamsVanDeGemeente(): Promise<readonly TeamVoorDeBeheerder[]>;
   /** Een team aanmaken; het ID maakt het systeem (BH1). Een lege naam is "zonder naam". */

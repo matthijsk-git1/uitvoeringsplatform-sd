@@ -92,6 +92,13 @@ export const UITGEVOERD: readonly string[] = [
   'Bij een melding namens ziet de cliënt de raadplegingen, de melder niet',
   'Een document en het verstrekte verslag staan er ook bij',
   'Een inwoner van een andere gemeente ziet de raadplegingen van Kees niet',
+  // mijn-teams.feature (R-022, ADR-0034; goedgekeurd door Matthijs op 2026-12-08)
+  'Een teamleider ziet het eigen team met de consulenten op naam',
+  'Een team waarin de teamleider alleen consulent is, hoort niet bij haar teams',
+  'Een consulent van een ander team staat niet bij de consulenten',
+  'Elk team dat de teamleider te zien krijgt, staat in de audittrail met doel en tijdstip',
+  'Een teamleider ziet alleen teams van de eigen gemeente',
+  'Een consulent kan de teams niet bekijken',
   // reageren-op-het-verslag.feature (R-014, R-015, R-016; goedgekeurd door Matthijs op 2026-12-08)
   'De inwoner zegt alleen dat het verslag klopt',
   'Niet eens met de oplossing, en toch een aanvraag kunnen doen',
@@ -116,11 +123,6 @@ export const UITGEVOERD: readonly string[] = [
   'Zolang het verslag niet is verstrekt, is het onderzoek niet uitgevoerd',
   'Een correctie verandert niet wanneer het onderzoek is uitgevoerd',
 ];
-
-// mijn-teams.feature: goedgekeurd door Matthijs op 2026-12-08 en door hem verplaatst. Uitgesteld tot de DSL,
-// de drivers en de stappen er zijn (spoor 5, stap 4).
-const MIJN_TEAMS_NOG_NIET_GEBOUWD =
-  'de stappen voor mijn-teams zijn nog niet gebouwd: DSL, drivers en stappen (spoor 5)';
 
 // toewijzen-en-verdelen.feature: goedgekeurd door Matthijs op 2026-12-08 en door hem verplaatst. Uitgesteld tot de DSL,
 // de drivers en de stappen er zijn (spoor 5, stap 4).
@@ -167,12 +169,6 @@ export const UITGESTELD: Readonly<Record<string, string>> = {
     TOEWIJZEN_EN_VERDELEN_NOG_NIET_GEBOUWD,
   'Een teamleider wijst een melding zonder consulent toe, en de termijn verandert niet':
     TOEWIJZEN_EN_VERDELEN_NOG_NIET_GEBOUWD,
-  'Een teamleider ziet het eigen team met de consulenten op naam': MIJN_TEAMS_NOG_NIET_GEBOUWD,
-  'Een team waarin de teamleider alleen consulent is, hoort niet bij haar teams': MIJN_TEAMS_NOG_NIET_GEBOUWD,
-  'Een consulent van een ander team staat niet bij de consulenten': MIJN_TEAMS_NOG_NIET_GEBOUWD,
-  'Elk team dat de teamleider te zien krijgt, staat in de audittrail met doel en tijdstip': MIJN_TEAMS_NOG_NIET_GEBOUWD,
-  'Een teamleider ziet alleen teams van de eigen gemeente': MIJN_TEAMS_NOG_NIET_GEBOUWD,
-  'Een consulent kan de teams niet bekijken': MIJN_TEAMS_NOG_NIET_GEBOUWD,
 };
 
 /**
@@ -236,6 +232,9 @@ const VERSCHILLEN_VAN_EEN_COLLEGA =
   'een andere consulent krijgt het verslagscherm niet te zien; alleen de API-run (R-017, ADR-0020)';
 const CONCEPT_ELDERS_OPGESLAGEN =
   'het concept elders opgeslagen vraagt een tweede scherm naast het eerste, dat de browserdriver niet heeft (B5)';
+// mijn-teams.feature: zonder de rol teamleider staat Werk overdragen niet in de kop (de kop van mijn-teams.feature).
+const TEAMS_NIET_AANGEBODEN_AAN_DE_CONSULENT =
+  'zonder de rol teamleider biedt de werkplek Werk overdragen niet aan; de weigering van de API toetst alleen de API-run (T6)';
 const MELDEN_NAMENS_NIET_AANGEBODEN =
   'het portaal biedt melden namens een ander niet aan; alleen de API-run (R-007, R-024)';
 
@@ -273,6 +272,8 @@ export const ALLEEN_VIA_DE_API: Readonly<Record<string, string>> = {
   'Bij een melding namens ziet de cliënt de raadplegingen, de melder niet': MELDEN_NAMENS_NIET_AANGEBODEN,
   'Een inwoner van een andere gemeente ziet de raadplegingen van Kees niet':
     MELDING_VAN_EEN_ANDERE_GEMEENTE_NIET_TE_KIEZEN,
+  // mijn-teams.feature. De andere vijf lopen ook via de browser: de eigen teams op Werk overdragen (ADR-0034).
+  'Een consulent kan de teams niet bekijken': TEAMS_NIET_AANGEBODEN_AAN_DE_CONSULENT,
   // reageren-op-het-verslag.feature. De andere zes lopen ook via de browser: het blok "Uw reactie" op het verslag en
   // "Verslag" en "Aanvraag" in mijn zaak in het portaal, en de reactie bij de versie in de werkplek.
   'Een andere inwoner kan niet reageren op het verslag': REAGEREN_OP_EEN_VERSLAG_VAN_EEN_ANDER_NIET_AANGEBODEN,

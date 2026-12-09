@@ -160,7 +160,7 @@ export class WerkMetHetPlatformViaDeBrowser extends WerkMetHetPlatform {
     return contactmomentscherm.registreerAlsMelding(this.#ingelogd, contactmoment);
   }
 
-  mijnTeams(): Promise<readonly EigenTeam[]> {
+  mijnTeams(): Promise<readonly EigenTeam[] | 'geweigerd'> {
     return beheerscherm.mijnTeams(this.#ingelogd, this.#consulent);
   }
 

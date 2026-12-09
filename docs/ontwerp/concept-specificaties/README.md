@@ -67,6 +67,11 @@ toewijzing, en scenario's zonder golden case met hun [Q] in het bestand.
 - [F] (was [Q]) Golden cases. Ruim de helft van de 44 scenario's heeft geen golden case; het staat per scenario in het
   bestand. In `verslag-versies` en `mijn-teams` geldt het voor elk scenario.
 
+**Stand 2026-12-08:** `mijn-teams.feature` wordt uitgevoerd (spoor 5, stap 4): alle zes scenario's via de API, en vijf
+ook via de werkplek in de browser (de eigen teams op Werk overdragen, met één team of met de keuze van het team). Alleen
+via de API: een consulent die de teams probeert te bekijken, met de reden uit de kop van het bestand (zonder de rol
+teamleider staat Werk overdragen niet in de kop).
+
 **Stand 2026-12-07:** een nieuw concept van spoor 10 (`../plan-wie-zag-mijn-gegevens.md`, WZ1 tot en met WZ12
 akkoord op 2026-12-07). Gelezen met de Gherkin-parser van het project.
 

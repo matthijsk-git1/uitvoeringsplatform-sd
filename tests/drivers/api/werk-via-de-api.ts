@@ -10,6 +10,7 @@ import {
   type NieuwContactmoment,
   type NieuwDocument,
   type ReactieOpHetVerslag,
+  type ZaakVoorDeConsulent,
   type UitkomstVerwerkenZoalsGeopend,
   type VerschilInEenOnderwerp,
   type Taak,
@@ -107,6 +108,25 @@ export class WerkMetHetPlatformViaDeApi extends WerkMetHetPlatform {
     // 404 is weigeren (ADR-0015, ADR-0020): onbekend in de eigen gemeente, niet toegewezen of geen consulent.
     if (antwoord.status === 404) return 'geweigerd';
     throw new Error(`GET /meldingen: onverwacht ${antwoord.status}`);
+  }
+
+  async zaak(melding: string, peildatum: string | undefined): Promise<ZaakVoorDeConsulent | 'geweigerd'> {
+    const pad = `/meldingen/${encodeURIComponent(apiId(melding))}`;
+    const antwoord = await this.#vraag(peildatum ? `${pad}?peildatum=${peildatum}` : pad);
+    if (antwoord.status === 404) return 'geweigerd';
+    if (antwoord.status !== 200) throw new Error(`GET /meldingen/:id: onverwacht ${antwoord.status}`);
+    const tekst = await antwoord.text();
+    const zaak = JSON.parse(tekst) as {
+      hulpvraag: string | null;
+      einddatum: string | null;
+      onderzoek: { dag: string | null; binnenTermijn: 'ja' | 'nee' | null };
+    };
+    return {
+      hulpvraag: zaak.hulpvraag,
+      einddatum: zaak.einddatum,
+      onderzoek: { dag: zaak.onderzoek.dag, binnenTermijn: zaak.onderzoek.binnenTermijn },
+      tekst,
+    };
   }
 
   async pakOp(melding: string): Promise<UitkomstOppakken> {

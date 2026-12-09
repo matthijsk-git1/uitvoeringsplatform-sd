@@ -155,6 +155,9 @@ export const DagVanVerstrekkenKlopt = (inwoner: string) =>
       dagInNederland((await gelezen(actor, inwoner)).verstrektOp) === dagInNederland(verstrektBij(inwoner).verstrektOp),
   );
 
+/** De dag in Nederland waarop het verslag bij de melding van de inwoner in dit scenario werd verstrekt (R-013). */
+export const dagVanVerstrekken = (inwoner: string): string => dagInNederland(verstrektBij(inwoner).verstrektOp);
+
 /** Het ID van het verstrekte verslag, voor de audittrail. */
 export const verslagVan = (inwoner: string): string => verstrektBij(inwoner).verslag;
 

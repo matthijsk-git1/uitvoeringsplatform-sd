@@ -108,18 +108,19 @@ export const UITGEVOERD: readonly string[] = [
   'Een andere consulent ziet niet wat er veranderde',
   'Verstrekken wat intussen elders is opgeslagen, kan niet',
   'Na opnieuw openen verstrekt de consulent het verslag zoals het nu is',
-  'Een correctie verwerken terwijl het concept intussen elders is opgeslagen, kan niet',
+  'Een correctie verwerken terwijl het concept intussen elders is opgeslagen, kan niet', // zaak-voorbereiden.feature (R-011, R-013; goedgekeurd door Matthijs op 2026-12-08)
+  'De consulent bereidt het gesprek voor met alleen de eigen melding',
+  'Een eerdere melding van dezelfde inwoner is niet zichtbaar',
+  'Verstrekt op de laatste dag van de termijn is binnen de termijn',
+  'Verstrekt een dag na de termijn is na de termijn',
+  'Zolang het verslag niet is verstrekt, is het onderzoek niet uitgevoerd',
+  'Een correctie verandert niet wanneer het onderzoek is uitgevoerd',
 ];
 
 // mijn-teams.feature: goedgekeurd door Matthijs op 2026-12-08 en door hem verplaatst. Uitgesteld tot de DSL,
 // de drivers en de stappen er zijn (spoor 5, stap 4).
 const MIJN_TEAMS_NOG_NIET_GEBOUWD =
   'de stappen voor mijn-teams zijn nog niet gebouwd: DSL, drivers en stappen (spoor 5)';
-
-// zaak-voorbereiden.feature: goedgekeurd door Matthijs op 2026-12-08 en door hem verplaatst. Uitgesteld tot de DSL,
-// de drivers en de stappen er zijn (spoor 5, stap 4).
-const ZAAK_VOORBEREIDEN_NOG_NIET_GEBOUWD =
-  'de stappen voor zaak-voorbereiden zijn nog niet gebouwd: DSL, drivers en stappen (spoor 5)';
 
 // toewijzen-en-verdelen.feature: goedgekeurd door Matthijs op 2026-12-08 en door hem verplaatst. Uitgesteld tot de DSL,
 // de drivers en de stappen er zijn (spoor 5, stap 4).
@@ -166,12 +167,6 @@ export const UITGESTELD: Readonly<Record<string, string>> = {
     TOEWIJZEN_EN_VERDELEN_NOG_NIET_GEBOUWD,
   'Een teamleider wijst een melding zonder consulent toe, en de termijn verandert niet':
     TOEWIJZEN_EN_VERDELEN_NOG_NIET_GEBOUWD,
-  'De consulent bereidt het gesprek voor met alleen de eigen melding': ZAAK_VOORBEREIDEN_NOG_NIET_GEBOUWD,
-  'Een eerdere melding van dezelfde inwoner is niet zichtbaar': ZAAK_VOORBEREIDEN_NOG_NIET_GEBOUWD,
-  'Verstrekt op de laatste dag van de termijn is binnen de termijn': ZAAK_VOORBEREIDEN_NOG_NIET_GEBOUWD,
-  'Verstrekt een dag na de termijn is na de termijn': ZAAK_VOORBEREIDEN_NOG_NIET_GEBOUWD,
-  'Zolang het verslag niet is verstrekt, is het onderzoek niet uitgevoerd': ZAAK_VOORBEREIDEN_NOG_NIET_GEBOUWD,
-  'Een correctie verandert niet wanneer het onderzoek is uitgevoerd': ZAAK_VOORBEREIDEN_NOG_NIET_GEBOUWD,
   'Een teamleider ziet het eigen team met de consulenten op naam': MIJN_TEAMS_NOG_NIET_GEBOUWD,
   'Een team waarin de teamleider alleen consulent is, hoort niet bij haar teams': MIJN_TEAMS_NOG_NIET_GEBOUWD,
   'Een consulent van een ander team staat niet bij de consulenten': MIJN_TEAMS_NOG_NIET_GEBOUWD,

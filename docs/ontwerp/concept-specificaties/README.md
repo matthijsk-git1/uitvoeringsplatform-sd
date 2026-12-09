@@ -103,6 +103,10 @@ verstrekt verslag, en geen antwoord over het verslag.
 2). De andere vijf alleen via de API, met de redenen uit de kop van het bestand: geen uitklapblok bij versie 1, een
 andere consulent krijgt het verslagscherm niet te zien, en "het concept elders opgeslagen" vraagt een tweede scherm.
 
+**Stand 2026-12-09:** `zaak-voorbereiden.feature` wordt uitgevoerd (spoor 5, stap 4): alle zes scenario's via de API en
+via de werkplek in de browser (de zaak). De meldingen van Kees, een afgeronde melding en een verstrekking op een vaste
+dag zijn testgegevens via de database-driver, zoals besloten bij het goedkeuren.
+
 ## Overnemen
 
 1. Matthijs leest elk scenario na: klopt het gedrag, ontbreekt er iets, staat er iets dat niet hoort?

@@ -145,7 +145,22 @@ export const UITGEVOERD: readonly string[] = [
   'Instemmen bij een melding namens een ander geldt niet voor de cliënt',
 ];
 
-export const UITGESTELD: Readonly<Record<string, string>> = {};
+// overdragen.feature: goedgekeurd door Matthijs op 2026-12-08 en door hem verplaatst. Uitgesteld tot de DSL,
+// de drivers en de stappen er zijn (spoor 5).
+const OVERDRAGEN_NOG_NIET_GEBOUWD =
+  'de stappen voor overdragen zijn nog niet gebouwd: DSL, drivers en stappen (spoor 5)';
+
+export const UITGESTELD: Readonly<Record<string, string>> = {
+  'Een teamleider draagt het werk van een consulent over aan een collega in het team': OVERDRAGEN_NOG_NIET_GEBOUWD,
+  'Een teamleider die ook consulent is in het team, draagt het werk aan zichzelf over': OVERDRAGEN_NOG_NIET_GEBOUWD,
+  'Zonder werk dat niet is afgerond, gaat er niets over': OVERDRAGEN_NOG_NIET_GEBOUWD,
+  'Overdragen zonder reden kan niet': OVERDRAGEN_NOG_NIET_GEBOUWD,
+  'Met de reden "anders" is bij overdragen een toelichting nodig': OVERDRAGEN_NOG_NIET_GEBOUWD,
+  'Overdragen aan dezelfde consulent kan niet': OVERDRAGEN_NOG_NIET_GEBOUWD,
+  'Overdragen aan een consulent buiten het team kan niet': OVERDRAGEN_NOG_NIET_GEBOUWD,
+  'Een teamleider kan het werk in een ander team niet overdragen': OVERDRAGEN_NOG_NIET_GEBOUWD,
+  'Een consulent kan geen werk overdragen': OVERDRAGEN_NOG_NIET_GEBOUWD,
+};
 
 /**
  * Uitgevoerde scenario's die de browserrun (DRIVER=browser) overslaat, elk met een reden. Ze

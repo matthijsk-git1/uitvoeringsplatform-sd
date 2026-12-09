@@ -15,6 +15,7 @@ import {
   type Taak,
   type UitkomstAfhandelen,
   type UitkomstHerverdelen,
+  type UitkomstOverdragen,
   type UitkomstInzien,
   type UitkomstOppakken,
   type UitkomstRegistreren,
@@ -32,6 +33,8 @@ import * as contactmomentscherm from './contactmoment.ts';
 import * as documentenscherm from './documenten.ts';
 import * as herverdelenscherm from './herverdelen.ts';
 import * as meldingscherm from './melding.ts';
+import * as overdragenscherm from './overdragen.ts';
+import * as takenscherm from './taken.ts';
 import * as teamwerkvoorraadscherm from './teamwerkvoorraad.ts';
 import * as verslagscherm from './verslag.ts';
 import * as werkvoorraadscherm from './werkvoorraad.ts';
@@ -131,6 +134,10 @@ export class WerkMetHetPlatformViaDeBrowser extends WerkMetHetPlatform {
     return verslagscherm.reactieOpDeNieuwsteVersie(this.#ingelogd, melding);
   }
 
+  openOverdrachtenInMijnTaken(melding: string): Promise<number> {
+    return takenscherm.openOverdrachtenInMijnTaken(this.#ingelogd, melding);
+  }
+
   herverdeel(
     melding: string,
     naar: string,
@@ -138,6 +145,16 @@ export class WerkMetHetPlatformViaDeBrowser extends WerkMetHetPlatform {
     toelichting: string | null,
   ): Promise<UitkomstHerverdelen> {
     return herverdelenscherm.herverdeel(this.#ingelogd, melding, naar, reden, toelichting);
+  }
+
+  draagWerkOver(
+    team: string,
+    van: string,
+    naar: string,
+    reden: string | null,
+    toelichting: string | null,
+  ): Promise<UitkomstOverdragen> {
+    return overdragenscherm.draagWerkOver(this.#ingelogd, team, van, naar, reden, toelichting);
   }
 
   voegDocumentToe(melding: string, document: NieuwDocument): Promise<UitkomstToevoegen> {

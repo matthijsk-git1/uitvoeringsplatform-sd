@@ -18,6 +18,7 @@ import {
   type UitkomstVrijgeven,
   type UitkomstAfhandelen,
   type UitkomstHerverdelen,
+  type UitkomstOverdragen,
   type UitkomstInzien,
   type UitkomstOppakken,
   type UitkomstRegistreren,
@@ -293,6 +294,13 @@ export class WerkMetHetPlatformViaDeApi extends WerkMetHetPlatform {
     }));
   }
 
+  async openOverdrachtenInMijnTaken(melding: string): Promise<number> {
+    const antwoord = await this.#vraag('/taken');
+    if (antwoord.status !== 200) throw new Error(`GET /taken: onverwacht ${antwoord.status}`);
+    const { taken } = (await antwoord.json()) as { taken: { soort: string; melding: string }[] };
+    return taken.filter((t) => t.soort === 'overdracht' && t.melding === apiId(melding)).length;
+  }
+
   async herverdeel(
     melding: string,
     naar: string,
@@ -311,6 +319,30 @@ export class WerkMetHetPlatformViaDeApi extends WerkMetHetPlatform {
     // 404: geen teamleider van het team, of de nieuwe consulent zit er niet in; 422: een invoerfout (R-010).
     if (antwoord.status === 404 || antwoord.status === 422) return 'geweigerd';
     throw new Error(`POST /meldingen/:id/herverdelen: onverwacht ${antwoord.status}`);
+  }
+
+  async draagWerkOver(
+    team: string,
+    van: string,
+    naar: string,
+    reden: string | null,
+    toelichting: string | null,
+  ): Promise<UitkomstOverdragen> {
+    const gemeente = gemeenteVan(van);
+    const antwoord = await this.#vraag(`/teams/${encodeURIComponent(idVanTeam(team))}/overdragen`, 'POST', {
+      van: await gebruikerId(gemeente, gebruikersnaam(van)),
+      naar: await gebruikerId(gemeenteVan(naar), gebruikersnaam(naar)),
+      ...(reden === null ? {} : { reden }),
+      ...(toelichting === null ? {} : { toelichting }),
+    });
+    if (antwoord.status === 200) {
+      const { meldingen } = (await antwoord.json()) as { meldingen: readonly string[] };
+      return { overgedragen: meldingen.length };
+    }
+    // 403: zonder de rol teamleider (T6); 404: geen teamleider van dit team, of de nieuwe consulent zit er niet in;
+    // 422: een invoerfout (R-010).
+    if (antwoord.status === 403 || antwoord.status === 404 || antwoord.status === 422) return 'geweigerd';
+    throw new Error(`POST /teams/:team/overdragen: onverwacht ${antwoord.status}`);
   }
 
   /**

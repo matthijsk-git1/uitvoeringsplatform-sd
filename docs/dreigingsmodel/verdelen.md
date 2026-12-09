@@ -88,9 +88,9 @@ Labels: [F] feit (staat in de code of is getest), [P] voorstel, [A] aanname, [Q]
 ## Buiten dit model
 
 - Herverdelen heeft sinds T2 een scherm op de teamwerkvoorraad (S5, R4, T6, I9), overdragen sinds T3 een eigen scherm op
-  `/team/overdragen` (S6, R3, R4, T7, I9). Er zijn geen scenario's over overdragen in de specificaties; het scherm is
-  getoetst in de componenttests en axe. Sinds 2026-11-14 (avond) ligt er een concept-specificatie,
-  `docs/ontwerp/concept-specificaties/overdragen.feature`, ter goedkeuring.
+  `/team/overdragen` (S6, R3, R4, T7, I9). Het scherm is getoetst in de componenttests en axe. De
+  specificatie `tests/specificaties/overdragen.feature` is goedgekeurd door Matthijs (2026-12-08) en wordt sinds
+  2026-12-09 uitgevoerd: via de API, en zes van de negen ook via de werkplek.
 - Het signaal lezen, afwezigheid invoeren en verdeelregels beheren: nog niet gebouwd (ADR-0027). Nu alleen
   testgegevens en de beheerrol; wie de beheerrol heeft, kan alles (M6 en "Buiten dit model" in
   `werkvoorraad.md`).

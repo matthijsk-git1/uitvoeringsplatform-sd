@@ -29,5 +29,5 @@
   - Geen unit- of integratietest toetst dit pad nu, en geen testgebruiker heeft beide rollen in
     de realm (E1). De test komt bij het overnemen van deze case.
   - Scenario: "Een teamleider die ook consulent is in het team, draagt het werk aan zichzelf
-    over" in `docs/ontwerp/concept-specificaties/overdragen.feature`.
+    over" in `tests/specificaties/overdragen.feature`.
 - Opgesteld door / datum: voorstel, nog niet beoordeeld

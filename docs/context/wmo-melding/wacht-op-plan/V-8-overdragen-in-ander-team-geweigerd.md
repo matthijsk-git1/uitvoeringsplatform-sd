@@ -30,5 +30,5 @@
   - Een teamleider van een andere gemeente krijgt ook `404` (`herverdelen.integratie.test.ts`);
     deze case toetst dat niet.
   - Scenario: "Een teamleider kan het werk in een ander team niet overdragen" in
-    `docs/ontwerp/concept-specificaties/overdragen.feature`.
+    `tests/specificaties/overdragen.feature`.
 - Opgesteld door / datum: voorstel, nog niet beoordeeld

@@ -25,6 +25,7 @@ import { kennisgevingGeweigerdInDeAudit } from './berichten.stappen.ts';
 import { documentGeweigerdInHetPortaal } from './documenten.stappen.ts';
 import { achtergrond, bekend, laatste, raadpleegdoel } from './gedeeld.ts';
 import { geweigerdInHetPortaal, nietsInHetPortaal } from './melden.stappen.ts';
+import { overdragenGeweigerdInDeAudit } from './overdragen.stappen.ts';
 import { reagerenGeweigerdInDeAudit } from './reactie.stappen.ts';
 import { geweigerdOpHetVerslag } from './versies.stappen.ts';
 import { TESTBEHEER } from './serenity.ts';
@@ -134,6 +135,7 @@ Then('staat de geweigerde poging in de audittrail van gemeente {string}', (gemee
   if (laatste.poging === 'document' || laatste.poging === 'bericht') return documentGeweigerdInHetPortaal(gemeente);
   if (laatste.poging === 'kennisgeving') return kennisgevingGeweigerdInDeAudit();
   if (laatste.poging === 'beheer') return beheerGeweigerdInDeAudit(gemeente);
+  if (laatste.poging === 'overdragen') return overdragenGeweigerdInDeAudit(gemeente);
   if (laatste.poging === 'reageren') return reagerenGeweigerdInDeAudit(gemeente);
   if (
     laatste.poging === 'verschillen' ||

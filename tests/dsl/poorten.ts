@@ -39,6 +39,8 @@ export interface VerschilInEenOnderwerp {
 export type UitkomstAfhandelen = 'afgehandeld' | 'geweigerd';
 
 export type UitkomstHerverdelen = 'herverdeeld' | 'geweigerd';
+/** Hoeveel meldingen er overgingen, of geweigerd (R-010, C-R06). */
+export type UitkomstOverdragen = { readonly overgedragen: number } | 'geweigerd';
 
 /** Een taak bij een melding (ADR-0029), zoals de consulent hem ziet. */
 export interface Taak {
@@ -220,6 +222,11 @@ export abstract class WerkMetHetPlatform extends Ability {
   abstract verwerkCorrectie(melding: string, correctie: string): Promise<UitkomstAfhandelen>;
   abstract neemCorrectieNietOver(melding: string, correctie: string, uitleg: string): Promise<UitkomstAfhandelen>;
   abstract takenBij(melding: string): Promise<readonly Taak[]>;
+  /**
+   * Hoeveel open taken `overdracht` bij de melding er in Mijn taken staan (W7; ADR-0029, aanvulling 2026-12-05). Mijn
+   * taken raadpleegt alleen de meldingen die ze toont; een melding zonder open taak raadpleegt ze dus niet.
+   */
+  abstract openOverdrachtenInMijnTaken(melding: string): Promise<number>;
   /** Wat er veranderde in een versie ten opzichte van de vorige, per onderwerp; geweigerd: versie 1 of geen toegang. */
   abstract verschillenIn(melding: string, versie: number): Promise<readonly VerschilInEenOnderwerp[] | 'geweigerd'>;
   /** Het verslag openen, zoals in de werkplek: de driver onthoudt het concept zoals de consulent het toen zag (B5). */
@@ -237,6 +244,17 @@ export abstract class WerkMetHetPlatform extends Ability {
     reden: string | null,
     toelichting: string | null,
   ): Promise<UitkomstHerverdelen>;
+  /**
+   * Het werk van een consulent in een team in één keer overdragen aan een andere consulent in dat team, met een reden
+   * en zo nodig een toelichting (R-010, C-R06; ADR-0027). Alles wat niet is afgerond, gaat over.
+   */
+  abstract draagWerkOver(
+    team: string,
+    van: string,
+    naar: string,
+    reden: string | null,
+    toelichting: string | null,
+  ): Promise<UitkomstOverdragen>;
   /** Een document bij de melding; de inwoner ziet het pas na het vrijgeven (R-018). */
   abstract voegDocumentToe(melding: string, document: NieuwDocument): Promise<UitkomstToevoegen>;
   /** De documenten bij de melding, of geweigerd: geen toegang (R-018, ADR-0020). */
@@ -413,12 +431,13 @@ export abstract class BeheerTestgegevens extends Ability {
   abstract teamBestaat(team: string, gemeente: string): Promise<void>;
   abstract wordtLid(medewerker: string, team: string, rol: Teamrol): Promise<void>;
   abstract verlaatTeam(medewerker: string, team: string): Promise<void>;
-  /** Een melding bij een team, toegewezen aan een consulent of aan niemand (null). */
+  /** Een melding bij een team, toegewezen aan een consulent of aan niemand (null), zo nodig al afgerond. */
   abstract legMeldingBijTeam(
     melding: string,
     meldingsdatum: string,
     team: string,
     consulent: string | null,
+    afgerond?: boolean,
   ): Promise<void>;
   /**
    * Een melding van een inwoner, met de inwoner als cliënt (bij zijn BSN), toegewezen aan een consulent; met een
@@ -464,6 +483,8 @@ export abstract class BeheerTestgegevens extends Ability {
   ): Promise<readonly { readonly onderwerp: string; readonly tekst: string }[]>;
   /** Elke auditregel over een melding in de audittrail van een gemeente, ongeacht wie hem schreef. */
   abstract auditOverMelding(gemeente: string, melding: string): Promise<readonly AuditregelOverMelding[]>;
+  /** Elke auditregel over een melding uit de specificatie, bij haar naam in het scenario, ongeacht wie hem schreef. */
+  abstract auditOverDeMelding(gemeente: string, melding: string): Promise<readonly AuditregelOverMelding[]>;
   /** Elke auditregel over een document bij een melding; wie, gezien vanuit die melding (R-018). */
   abstract auditOverDocument(
     gemeente: string,

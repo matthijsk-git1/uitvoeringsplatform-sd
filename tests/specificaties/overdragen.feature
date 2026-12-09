@@ -1,7 +1,5 @@
 # language: nl
-# Goedgekeurd door Matthijs, 2026-12-08. Concept van Claude Code, 2026-11-14 (besluit van Matthijs, 2026-11-14: "een concept-specificatie voor overdragen:
-#   doen"). Wacht op het verplaatsen door Matthijs naar tests/specificaties/ (zie README.md in deze map).
-#   Cucumber leest deze map niet.
+# Goedgekeurd door Matthijs, 2026-12-08. Alleen door een mens te wijzigen.
 # Bron: docs/context/wmo-melding/regels.md (R-001, R-005, R-010, R-022); besluiten-briefing-c.md (C-R05, C-R06 met
 #   4a en 4b); ADR-0020, ADR-0027; docs/dreigingsmodel/verdelen.md (R3, T3, T4, E3). De code: de use case
 #   apps/api/src/wmo-melding/application/werk-overdragen.ts en de route POST /teams/:team/overdragen in
@@ -102,7 +100,7 @@ Functionaliteit: Werk overdragen
 
   # R-010, C-R05: bij de reden "anders" is een toelichting verplicht. [Q] Geen golden case voor overdragen; GC-044
   # noemt het als vervolgcase bij herverdelen.
-  Scenario: Met de reden "anders" is een toelichting nodig
+  Scenario: Met de reden "anders" is bij overdragen een toelichting nodig
     Gegeven "Daan" is consulent in "Team Noord"
     En melding "M-1" bij "Team Noord" is toegewezen aan "Fatima"
     Als "Tara" probeert het werk van "Fatima" in "Team Noord" over te dragen aan "Daan" met reden "anders" zonder toelichting

@@ -27,5 +27,5 @@
     met de reden, en "een onbekende reden (inhoud)" de auditregel op het team bij een andere
     fout in de reden. Geen test toetst beide bij een ontbrekende reden.
   - Scenario: "Overdragen zonder reden kan niet" in
-    `docs/ontwerp/concept-specificaties/overdragen.feature`.
+    `tests/specificaties/overdragen.feature`.
 - Opgesteld door / datum: voorstel, nog niet beoordeeld

@@ -5,7 +5,8 @@
 #
 # Elke job wacht op wijzigingen en draait tenzij die uitdrukkelijk `nee` zegt (ADR-0021, aanvulling
 # 2026-12-09): op een pull request als geen pad de job raakt, op main als de job op de pull request al
-# groen was op precies dezelfde inhoud, en in de dagelijkse schedule alles behalve de twee scans. De poort
+# groen was op precies dezelfde inhoud of (omgeving, images en cluster) als de push alleen documentatie raakt
+# (aanvulling 2026-12-10), en in de dagelijkse schedule alles behalve de twee scans. De poort
 # (tweede aanvulling van 2026-12-09): op een pull request slaan de zware jobs (images, cluster,
 # images-van-anderen en omgeving) ook over zolang hij niet gemerged kan worden: een draft, of achter op
 # main. Met het label volle-run draaien ze wel.
@@ -112,7 +113,7 @@ jobs:
         run: bash scripts/ci/sast.sh
 
   # Images bouwen, SBOM per image en scan op kwetsbaarheden (ADR-0022). Vraagt Docker. Slaat over op
-  # een pull request met alleen documentatie; de build ziet docs/ niet (.dockerignore).
+  # een pull request met alleen documentatie, en op main na de merge ervan; de build ziet docs/ niet (.dockerignore).
   images:
     needs: wijzigingen
     if: ${{ !cancelled() && (needs.wijzigingen.result != 'success' || needs.wijzigingen.outputs.images != 'nee') }}
@@ -139,7 +140,7 @@ jobs:
   # scripts cluster-nodig.sh, zware-jobs-nodig.sh en images-van-anderen-nodig.sh, en daarna de poort
   # (scripts/ci/poort.mjs): geen zware job zolang de pull request een draft is of achterloopt op
   # main. Op main: wat op de pull request al groen was op dezelfde inhoud, slaat over
-  # (scripts/ci/al-groen.mjs). In de dagelijkse schedule: alleen kwetsbaarheden en images. Bij
+  # (scripts/ci/al-groen.mjs), en omgeving, images en cluster ook als de push alleen documentatie raakt. In de dagelijkse schedule: alleen kwetsbaarheden en images. Bij
   # twijfel ja. De logica staat in
   # scripts/ci/wijzigingen.sh; alles uit de gebeurtenis gaat via env, niet als expressie in run (tegen
   # injectie).
@@ -190,7 +191,7 @@ jobs:
   # Het lokale cluster van niets: kind, images, cosign, Flux, rooktest, de specificaties via de
   # browser en een hersteloefening (ADR-0021, ADR-0022, ADR-0006). Vraagt Docker en netwerk naar
   # GitHub, dl.k8s.io en de registries. Op een pull request alleen als een pad het cluster raakt of
-  # met het label cluster; op main als de pull request hem oversloeg.
+  # met het label cluster; op main als de pull request hem oversloeg, behalve na een push met alleen documentatie.
   cluster:
     needs: wijzigingen
     if: ${{ !cancelled() && (needs.wijzigingen.result != 'success' || needs.wijzigingen.outputs.cluster != 'nee' || contains(github.event.pull_request.labels.*.name, 'cluster')) }}
@@ -263,7 +264,8 @@ jobs:
           path: ${{ runner.temp }}/sbom/
           if-no-files-found: ignore
 
-  # Slaat over op een pull request met alleen documentatie: niets in deze job leest docs/.
+  # Slaat over op een pull request met alleen documentatie, en op main na de merge ervan: niets in deze job leest
+  # docs/.
   # timeout-minutes: de job duurt gemiddeld ruim elf minuten en groeit met elke specificatie (15 was
   # de grens tot 2026-12-08).
   omgeving:

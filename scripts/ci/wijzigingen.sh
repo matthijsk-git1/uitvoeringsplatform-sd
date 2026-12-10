@@ -1,6 +1,6 @@
 #!/bin/bash
 # De job wijzigingen van ci.yml: zegt per job of hij voor deze gebeurtenis moet draaien (ADR-0021, aanvullingen
-# 2026-11-12, 2026-12-08 en twee van 2026-12-09; ADR-0022, aanvulling 2026-12-08). Schrijft naar GITHUB_OUTPUT per job
+# 2026-11-12, 2026-12-08, twee van 2026-12-09 en 2026-12-10; ADR-0022, aanvulling 2026-12-08). Schrijft naar GITHUB_OUTPUT per job
 # precies `ja` (draaien) of `nee` (overslaan): controles, geheimen, kwetsbaarheden, sast, images, cluster,
 # images_van_anderen (de job images-van-anderen) en omgeving. Per job een regel met de reden naar
 # GITHUB_STEP_SUMMARY. Exitcode altijd 0.
@@ -12,17 +12,22 @@
 #   pull request toch niet gemerged kan worden: een draft, of achter op main. Met het label volle-run draaien ze wel.
 # Een push naar main: een job slaat over als hij op de pull request al groen was op precies dezelfde inhoud
 #   (al-groen.mjs, daar staan de voorwaarden). cluster draait dus als de pull request hem oversloeg.
+#   Daarna de paden tussen VOOR en SHA (de vorige en de nieuwe commit van main): is elk pad documentatie
+#   (zware-jobs-nodig.sh), dan slaan omgeving, images en cluster ook over; geen van de drie leest docs/. Na een
+#   pull request met alleen documentatie draaien ze dus ook op main niet. controles en de scans beslist alleen
+#   al-groen.mjs.
 # De dagelijkse schedule (DAGELIJKS hieronder, dezelfde regel als in ci.yml): alleen kwetsbaarheden en images, zodat
 #   een nieuwe kwetsbaarheid in wat al op main staat binnen een dag boven komt. Elke andere schedule (de wekelijkse)
 #   en een handmatige run: alles.
 # images-van-anderen draait alleen op een pull request; main heeft de dagelijkse workflow `images van anderen`.
 #
 # Bij twijfel `ja`: een BASE of HEAD die geen volledige commit-SHA is, een diff die faalt, een script dat iets anders
-# zegt dan verwacht, een onbekende gebeurtenis, een poort.mjs dat faalt. Een job die ten onrechte overslaat, telt als
+# zegt dan verwacht, een onbekende gebeurtenis, een poort.mjs dat faalt, en op main een andere tak, een VOOR of SHA
+# die geen commit-SHA is of een push zonder gewijzigd pad. Een job die ten onrechte overslaat, telt als
 # geslaagd (LES-0003).
 #
-# Leest GEBEURTENIS, BASE, HEAD en SCHEMA (github.event.schedule) uit de omgeving, en geeft REF, SHA, VOOR,
-# GITHUB_REPOSITORY en GH_TOKEN door aan al-groen.mjs, en PR, HEAD, GITHUB_REPOSITORY en GH_TOKEN aan poort.mjs; de
+# Leest GEBEURTENIS, BASE, HEAD en SCHEMA (github.event.schedule) uit de omgeving, en op een push REF, SHA en VOOR;
+# geeft REF, SHA, VOOR, GITHUB_REPOSITORY en GH_TOKEN door aan al-groen.mjs, en PR, HEAD, GITHUB_REPOSITORY en GH_TOKEN aan poort.mjs; de
 # workflow geeft ze via env, niet als expressie in run (tegen injectie). CONTROLE_ROOT is de repository voor git
 # (standaard deze). Getest in scripts/ci/test-wijzigingen.sh. Vereist bash en git, en node en gh (zonder die twee
 # draait alles).
@@ -41,6 +46,9 @@ DAGELIJKS='37 5 * * 0,2-6'
 JOBS="controles geheimen kwetsbaarheden sast images cluster images_van_anderen omgeving"
 # De zware jobs: die slaan over zolang de poort dicht is. controles en de scans van de broncode draaien op elke push.
 ZWAAR="images cluster images_van_anderen omgeving"
+# Wat op main ook overslaat als de push alleen documentatie raakt: geen van de drie leest docs/ of een .md in de root.
+# controles (leest docs/adr/ en docs/context/) en de scans van de broncode horen hier niet bij.
+ALLEEN_DOCUMENTATIE="images cluster omgeving"
 # De poort van deze pull request, voor de samenvatting; leeg buiten een pull request.
 poort=""
 
@@ -135,6 +143,18 @@ case "$gebeurtenis" in
     for job in $JOBS; do
       [ "$(antwoord "$job")" = nee ] || zet "$job" ja "main: $waarom"
     done
+    # Alleen documentatie sinds de vorige commit van main. De tree van VOOR tegen die van SHA, niet de commits
+    # ertussen: het gaat om wat er nu anders staat dan toen main voor het laatst getoetst is. Alleen precies `nee`
+    # van zware-jobs-nodig.sh slaat over; een VOOR van alleen nullen (een nieuwe tak) of een diff die faalt niet.
+    if [ "${REF:-}" = refs/heads/main ] && sha "${VOOR:-}" && sha "${SHA:-}" && [ -n "$tijdelijk" ] &&
+      paden=$(git -C "$repo" diff --name-only --no-renames "$VOOR" "$SHA" 2>/dev/null) &&
+      [ "$(printf '%s\n' "$paden" | bash "$hier/zware-jobs-nodig.sh" 2>"$tijdelijk/reden")" = nee ]; then
+      waarom=$(tail -1 "$tijdelijk/reden")
+      for job in $ALLEEN_DOCUMENTATIE; do
+        [ "$(antwoord "$job")" = nee ] ||
+          zet "$job" nee "main: alleen documentatie sinds de vorige commit (${waarom#zware-jobs-nodig: nee: })"
+      done
+    fi
     ;;
   schedule)
     if [ "${SCHEMA:-}" = "$DAGELIJKS" ]; then

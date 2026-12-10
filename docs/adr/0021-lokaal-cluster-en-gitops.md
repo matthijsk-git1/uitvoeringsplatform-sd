@@ -398,7 +398,8 @@ Akkoord van Matthijs op het plan (`docs/github-actions-kostenplan.md`, Q1 en Q4)
   `docs/ontwerp/schermen/`. Leest een zware job later wel iets uit `docs/`, dan hoort dat pad uit de
   regel.
 - De ruil is dezelfde als bij `cluster`: een fout die de regel mist, komt hooguit één merge later
-  boven, in de run op `main`. Daar draait alles. [P]
+  boven, in de run op `main`. Daar draait alles. [P] (Sinds 2026-12-10 slaan de zware jobs na een merge met
+  alleen documentatie ook op `main` over; zie de aanvulling van die datum.)
 - [F] De job `wijzigingen` beslist nu voor drie groepen tegelijk: `cluster`, de zware jobs, en de
   scan van de images van anderen (ADR-0022, aanvulling 2026-12-08). De logica staat niet meer in de
   workflow maar in `scripts/ci/wijzigingen.sh` (ADR-0008), getest in `scripts/ci/test-wijzigingen.sh`
@@ -446,7 +447,8 @@ Akkoord van Matthijs op het plan (`docs/github-actions-kostenplan.md`, Q3, en ho
   inhoud van de PR-head.
 - [F] `cluster` draait op `main` als de pull request hem oversloeg: overgeslagen is geen uitslag. Dat is het
   vangnet uit de aanvulling van 2026-11-12, ongewijzigd. Hetzelfde geldt voor `omgeving` en `images` na een
-  pull request met alleen documentatie (aanvulling 2026-12-08). De regel "op `main` altijd" wordt: op `main`
+  pull request met alleen documentatie (aanvulling 2026-12-08; sinds 2026-12-10 slaan ze dan ook op `main`
+  over, zie de aanvulling van die datum). De regel "op `main` altijd" wordt: op `main`
   altijd, tenzij dezelfde inhoud op de pull request al groen was.
 - [F] De grens van 24 uur kost op de gemeten periode niets: bij de merge was de groene run van de pull request
   in de helft van de gevallen hoogstens vier minuten oud, in 90% hoogstens 1,2 uur, en nooit ouder dan 9 uur.
@@ -585,3 +587,45 @@ Akkoord van Matthijs op het plan (`docs/github-actions-kostenplan.md`, S2), 2026
 - [Q] Of de PoC de Haven-standaard (B-005) haalt, is hiermee nog niet getoetst.
 - Omkeerbaarheid: hoog. Manifests zijn standaard Kubernetes; kind is te vervangen door elk ander
   cluster, Flux-variant 2 is een andere bron in dezelfde Kustomization.
+
+## Aanvulling (2026-12-10, `main` slaat de zware jobs over na een merge met alleen documentatie)
+
+Akkoord van Matthijs op het voorstel, 2026-12-10.
+
+- [F] Na de aanvullingen van 2026-12-08 en 2026-12-09 sloeg een pull request met alleen documentatie
+  `omgeving`, `images` en `cluster` over, maar draaiden die drie na de merge alsnog op `main`: overgeslagen is
+  geen uitslag. In de 30 dagen tot 2026-12-08 kostte dat 990 minuten op `main`, voor 35 merges
+  (`docs/github-actions-kostenplan.md`, hoofdstuk 3, "Ontbrekende padfilters").
+- [F] Op een push naar `main` vergelijkt `scripts/ci/wijzigingen.sh` nu de vorige commit van `main` (`VOOR`) met
+  de nieuwe (`SHA`). Is elk gewijzigd pad documentatie, dan slaan `omgeving`, `images` en `cluster` over. De
+  regel is dezelfde als op de pull request: `scripts/ci/zware-jobs-nodig.sh`, dus `docs/` en een `.md` in de
+  root.
+- [F] `controles`, `geheimen`, `kwetsbaarheden` en `sast` vallen er niet onder. Die draaien op de pull request
+  altijd, en slaan op `main` alleen over als ze daar al groen waren op dezelfde inhoud (aanvulling
+  2026-12-09). `controles` leest `docs/adr/` en `docs/context/` (regels en golden cases).
+- [F] De vergelijking is de inhoud van `VOOR` tegen die van `SHA`, niet de commits ertussen: het gaat om wat
+  er anders staat dan toen `main` voor het laatst getoetst is. De regel hangt niet af van `al-groen.mjs` en
+  geldt ook voor een squash of een directe push.
+- [F] Bij twijfel draaien de jobs: een andere tak dan `main`, een `VOOR` of `SHA` die geen volledige commit-SHA
+  is of niet in de repository staat (ook de nullen van een nieuwe tak), een diff die faalt, een push zonder
+  gewijzigd pad, een regel die geen gewoon pad is, en elk antwoord van `zware-jobs-nodig.sh` dat niet precies
+  `nee` is. Buiten een push geldt de regel niet: de wekelijkse en de handmatige run draaien alles.
+- [A] Geen van de drie jobs leest `docs/` of een `.md` in de root. Voor `omgeving` en `images` nagegaan op
+  2026-12-08 (aanvulling van die datum). Voor `cluster` nagegaan op 2026-12-10: `scripts/cluster/`,
+  `scripts/ci/cluster*.sh`, `infra/k8s/` en `infra/images/` noemen `docs/` niet, de build van de images ziet
+  `docs/` niet (`.dockerignore`), en `tests/` noemt `docs/` alleen in commentaar en in het schermenboek, dat
+  niet in `cluster` draait. Leest een zware job later wel iets uit `docs/`, dan hoort dat pad uit de regel.
+- [A] De vorige commit van `main` is getoetst: elke push naar `main` krijgt een eigen run (de
+  concurrency-groep per commit).
+- Gevolg: een groen vinkje bij een commit op `main` met alleen documentatie zegt niets nieuws over `omgeving`,
+  `images` en `cluster`. Was de run van de vorige commit rood op een van die drie, dan blijft dat zo en toont
+  deze commit het niet opnieuw.
+- Risico: een fout die de regel mist, komt niet meer bij de volgende merge boven, maar bij de volgende pull
+  request met code (daar draaien de zware jobs op de hele inhoud) of in de wekelijkse volle run. [P]
+- [A] Opbrengst: ongeveer 21 minuten per merge met alleen documentatie (gemiddelde duur op `main` in de
+  nulmeting: `cluster` 653, `omgeving` 460 en `images` 111 seconden, per job naar boven afgerond).
+- [F] Getest in `scripts/ci/test-wijzigingen.sh` (in `pnpm controle`), vooral op wat moet blijven draaien
+  (LES-0007). Geprobeerd op de merge `7c3d6db` (2026-12-10, twee paden onder `docs/`): `omgeving`, `images` en
+  `cluster` krijgen `nee`.
+- Omkeerbaarheid: hoog. In `scripts/ci/wijzigingen.sh` het blok "Alleen documentatie" in de tak `push)`
+  weghalen: dan draaien de zware jobs na elke merge die ze op de pull request oversloeg.

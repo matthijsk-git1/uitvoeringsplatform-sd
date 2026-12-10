@@ -92,6 +92,12 @@ const berichtInDeLijstSchema = z.discriminatedUnion('soort', [
     soort: z.literal('verslag'),
     toegankelijkOp: z.string(),
   }),
+  z.object({
+    id: z.string(),
+    melding: z.string(),
+    soort: z.literal('ontvangstbevestiging aanvraag'),
+    toegankelijkOp: z.string(),
+  }),
 ]);
 export const berichtSchema = z.discriminatedUnion('soort', [
   z.object({
@@ -115,6 +121,19 @@ export const berichtSchema = z.discriminatedUnion('soort', [
     toegankelijkOp: z.string(),
     inhoud: z.object({ verslag: z.string(), versie: z.number().int().positive(), verstrektOp: z.string() }),
     nieuwereVersie: z.boolean(),
+  }),
+  // De ontvangstbevestiging van de aanvraag (R-025; Awb 4:3a): wat is aangevraagd en wanneer de gemeente uiterlijk
+  // beslist, als momentopname uit de API.
+  z.object({
+    id: z.string(),
+    melding: z.string(),
+    soort: z.literal('ontvangstbevestiging aanvraag'),
+    toegankelijkOp: z.string(),
+    inhoud: z.object({
+      aanvraagdatum: z.string(),
+      voorziening: z.object({ naam: z.string() }),
+      beslistermijn: z.object({ einddatum: z.string(), uitleg: z.string() }),
+    }),
   }),
 ]);
 const voorkeurSchema = z.object({ adres: z.string().nullable(), wilKennisgeving: z.boolean() });

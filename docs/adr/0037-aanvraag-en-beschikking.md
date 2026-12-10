@@ -179,6 +179,29 @@ Aanvulling (2026-12-10, migratie 0029, stap B3) [F]:
   van bekendmaken. Eenheid en frequentie van de omvang zijn vrije kolommen; welke waarden mogen, volgt in stap B6 en
   fase C uit B-002.
 
+Aanvulling (2026-12-10, aanvragen en registreren, stap B4) [F]:
+
+- De poort van `wmo-melding` voor deze context is `application/meldingpoort.ts`: de melding vergrendelen (ADR-0033) en
+  lezen met het tijdstip van de eerste verstrekking van het verslag, de cliënt van de melding, de instemming met het
+  portaal, en het bericht bij de aanvraag toevoegen. De adapter `meldingpoortIn(trx)` werkt binnen de transactie van
+  de aanroeper, zoals `personenopslagIn`. Het domein en de applicatielaag van `wmo-aanvraag` importeren geen adapter
+  en geen tabel (`grenzen.test.ts`); alleen de eigen adapters en de module kennen de adapters van `wmo-melding`.
+- Twee routes: `POST /portaal/meldingen/:id/aanvraag` (rol `inwoner`, doel `aanvraag doen`) en
+  `POST /meldingen/:id/aanvraag` (`@ToegangInUseCase`, de consulent van de melding, doel `besluit voorbereiden`).
+  201 met de ontvangstbevestiging; 409 bij een tweede aanvraag, met de auditregel op de bestaande aanvraag; 422 met
+  `reden` bij een fout in de inhoud of als R-016 nee zegt; 404 als het niet mag. Elke weigering schrijft
+  `aanvragen geweigerd` of `aanvraag registreren geweigerd`.
+- De volgorde in beide use cases: de lock op de melding, de toegang, al een aanvraag, de invoer, R-016, schrijven.
+- [A] Bij registreren toetst R-016 op de dag van ontvangst, niet op de dag van registreren: de aanvraag is gedaan op
+  de dag dat ze binnenkwam (B-007 art. 2:17 gaat over elektronisch; voor post geldt de dag van ontvangst, R-025).
+- [P] Een melding zonder cliënt kan geen aanvraag krijgen: registreren weigert met 422 `geen cliënt bij de melding`.
+  Geen bron; een voorzichtige keuze, omdat de aanvraag van een belanghebbende komt (B-007 art. 1:3 lid 3).
+- De ontvangstbevestiging gaat als bericht naar de cliënt als die instemde met het portaal (Awb 2:14), ook na
+  registreren door de consulent; zonder instemming is er geen bericht en hoort de bevestiging op papier ([Q], buiten
+  de PoC).
+- "Wie zag mijn gegevens" (ADR-0036) herleidt het objecttype `aanvraag` via de melding naar de inwoner
+  (`raadplegingen-opslag.ts`, met een test in `aanvraag.integratie.test.ts`). `beschikking` volgt in stap B7.
+
 ## Gevolgen
 
 - Positief:

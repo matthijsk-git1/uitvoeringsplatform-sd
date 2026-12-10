@@ -1,0 +1,65 @@
+import type { Transaction } from 'kysely';
+import type { Schema } from '../../../database/schema.js';
+import type { Meldingpoort } from '../../application/meldingpoort.js';
+import { parseStatus } from '../../domain/status.js';
+
+/**
+ * De poort van wmo-melding voor de context wmo-aanvraag (ADR-0037, optie 1A), binnen de transactie van de aanroeper,
+ * zoals `personenopslagIn` voor de personen. Alleen de adapter van wmo-aanvraag gebruikt dit.
+ */
+export function meldingpoortIn(trx: Transaction<Schema>): Meldingpoort {
+  return {
+    // ADR-0033: `for no key update`, zoals in de verslagopslag; een insert met een foreign key naar de melding (de
+    // aanvraag) wacht er niet op.
+    vergrendelMelding: async (id) => {
+      const rij = await trx
+        .selectFrom('melding')
+        .select(['id', 'meldingsdatum', 'toegewezen_aan', 'status', 'team'])
+        .where('id', '=', id)
+        .forNoKeyUpdate()
+        .executeTakeFirst();
+      if (rij === undefined) return undefined;
+      const eerste = await trx
+        .selectFrom('verslagversie')
+        .innerJoin('verslag', 'verslag.id', 'verslagversie.verslag')
+        .select((eb) => eb.fn.min('verslagversie.verstrekt_op').as('eerste'))
+        .where('verslag.melding', '=', id)
+        .executeTakeFirst();
+      return {
+        id: rij.id,
+        meldingsdatum: rij.meldingsdatum,
+        toegewezenAan: rij.toegewezen_aan,
+        status: parseStatus(rij.status),
+        team: rij.team,
+        eersteVerstrekking: eerste?.eerste ? new Date(eerste.eerste).toISOString() : null,
+      };
+    },
+    cliëntVan: async (melding) =>
+      (
+        await trx
+          .selectFrom('betrokkenheid')
+          .select('persoon')
+          .where('melding', '=', melding)
+          .where('rol', '=', 'cliënt')
+          .executeTakeFirst()
+      )?.persoon,
+    heeftInstemming: async (persoon) =>
+      (await trx.selectFrom('instemming_portaal').select('id').where('persoon', '=', persoon).executeTakeFirst()) !==
+      undefined,
+    voegAanvraagberichtToe: async (b) => {
+      await trx
+        .insertInto('bericht')
+        .values({
+          id: b.id,
+          persoon: b.persoon,
+          melding: b.melding,
+          soort: b.soort,
+          inhoud: JSON.stringify(b.inhoud),
+          toegankelijk_op: b.toegankelijkOp,
+          // Uit de momentopname, voor de kennisgeving vanaf 2027-01-01 (migratie 0030).
+          beslissing_tot: b.beslissingTot,
+        })
+        .execute();
+    },
+  };
+}

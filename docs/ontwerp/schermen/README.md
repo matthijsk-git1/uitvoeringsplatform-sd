@@ -1054,6 +1054,16 @@ Laptop:
 
 ![Bericht, Er is een nieuwe versie van het verslag, na een verzoek om correctie (versie 2) (laptop)](portaal/bericht--verslag-nieuwe-versie--laptop.png)
 
+#### De ontvangstbevestiging van de aanvraag, met de uiterste beslisdatum (R-025)
+
+Telefoon:
+
+![Bericht, De ontvangstbevestiging van de aanvraag, met de uiterste beslisdatum (R-025) (telefoon)](portaal/bericht--ontvangstbevestiging-aanvraag--telefoon.png)
+
+Laptop:
+
+![Bericht, De ontvangstbevestiging van de aanvraag, met de uiterste beslisdatum (R-025) (laptop)](portaal/bericht--ontvangstbevestiging-aanvraag--laptop.png)
+
 #### Na een herstel uit een back-up: stel uw keuze voor e-mail opnieuw in
 
 Telefoon:

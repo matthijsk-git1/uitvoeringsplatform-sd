@@ -285,7 +285,12 @@ TypeScript strict; geen `any` zonder reden in een commentaar.
   auditregel `raadplegen` per getoonde melding (W7, ADR-0029, aanvulling 2026-12-05);
   `POST /meldingen/:id/taken/:taak/afhandelen` (de consulent van de melding handelt een taak `overdracht` af, met een
   auditregel `taak afhandelen`; 404 met een auditregel bij geen toegang of een andere soort, 409 als ze al is
-  afgehandeld; R-010, besluit 6). Na
+  afgehandeld; R-010, besluit 6).
+  De aanvraag (R-025, ADR-0037; module `wmo-aanvraag`): `POST /portaal/meldingen/:id/aanvraag` (alleen de cliënt, met
+  `voorziening`; 201 met de ontvangstbevestiging en de uiterste beslisdatum, en die als bericht) en
+  `POST /meldingen/:id/aanvraag` (de consulent van de melding registreert een aanvraag per post, e-mail of balie:
+  `voorziening`, `weg`, `dagVanOntvangst`); 409 bij een tweede aanvraag, 422 met `reden` bij een fout in de inhoud of
+  als aanvragen nog niet kan (R-016), 404 als het niet mag, elk met een auditregel. Na
   `POST /portaal/meldingen` verdeelt de systeemactor met de verdeelregel van het team (R-009). Portaal (rol `inwoner`, BSN uit
   de claim `bsn` van de gesimuleerde DigiD, ADR-0025): `GET /portaal/mijn-gegevens` (eigen gegevens uit
   de gesimuleerde BRP, zonder BSN, met een auditregel; 404 als de BRP het BSN niet kent),

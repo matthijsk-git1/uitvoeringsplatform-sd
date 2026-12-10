@@ -4,6 +4,7 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { leesBeheerConfiguratie, leesConfiguratie } from '../gemeente/configuratie.js';
 import { maakPostgresDatabase } from '../gemeente/gemeente-databases.js';
 import * as m0025 from './migraties/0025-bericht-bij-het-verslag.js';
+import * as m0030 from './migraties/0030-bericht-bij-de-aanvraag.js';
 import type { Schema } from './schema.js';
 
 // Migratie 0025 (ADR-0031 en ADR-0028, aanvullingen 2026-12-06): een bericht `verslag` dat naar een verstrekte versie
@@ -56,6 +57,18 @@ async function probeer(trx: Transaction<Schema>, stap: () => Promise<unknown>): 
   );
   await sql`rollback to savepoint probeer`.execute(trx);
   return fout;
+}
+
+/**
+ * Terug naar de stand van 0025, binnen de transactie: 0025 kent de soorten van latere migraties niet, en up zet een
+ * check die elke bestaande rij toetst. Berichten van een latere soort (van andere tests in dezelfde database,
+ * LES-0011) gaan daarom eerst weg, met hun verzendingen; de transactie gaat aan het eind terug.
+ */
+async function terugNaar0025(trx: Transaction<Schema>): Promise<void> {
+  await sql`delete from kennisgevingverzending where bericht in
+    (select id from bericht where soort = 'ontvangstbevestiging aanvraag')`.execute(trx);
+  await sql`delete from bericht where soort = 'ontvangstbevestiging aanvraag'`.execute(trx);
+  await m0030.down(trx);
 }
 
 /** Een persoon zonder BSN en een melding, alleen binnen de transactie. Geeft het ID van de persoon. */
@@ -155,6 +168,7 @@ describe('migratie 0025: een bericht bij een verstrekte versie van het verslag',
 
   it('up mag twee keer (na een herstel uit een back-up van na 0025); down en weer up', async () => {
     await inTerugdraaiendeTransactie(async (trx) => {
+      await terugNaar0025(trx);
       await m0025.up(trx);
       await m0025.up(trx);
       await m0025.down(trx);
@@ -187,6 +201,7 @@ describe('migratie 0025: een bericht bij een verstrekte versie van het verslag',
         trx,
       );
 
+      await terugNaar0025(trx);
       await m0025.down(trx);
       await m0025.up(trx);
 

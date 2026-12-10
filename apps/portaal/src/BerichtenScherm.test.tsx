@@ -2,7 +2,13 @@ import { cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { beforeEach, describe, expect, it } from 'vitest';
 import { App } from './App';
 import { gebruikNepBff } from './test/nep-bff';
-import { verslagVersie1, verslagVersie1Vervangen, verslagVersie2 } from './voorbeelden/bericht';
+import {
+  ontvangstbevestigingAanvraag,
+  verslagVersie1,
+  verslagVersie1Vervangen,
+  verslagVersie2,
+} from './voorbeelden/bericht';
+import { berichtenMetAanvraag } from './voorbeelden/berichten';
 
 // De berichten (`/berichten`, `/berichten/:id`) en de keuze voor de kennisgeving per e-mail.
 
@@ -217,5 +223,40 @@ describe('het bericht bij het verslag (R-014, R-021; V-KG5, V-KG6)', () => {
       await screen.findByRole('heading', { level: 1, name: 'Er is een nieuwe versie van het verslag' }),
     ).toBeTruthy();
     expect(screen.getByText('Versie 2, gedeeld op 10 november 2026. Deze versie vervangt de vorige.')).toBeTruthy();
+  });
+});
+
+describe('de ontvangstbevestiging van de aanvraag (R-025, R-021)', () => {
+  beforeEach(() => bff.ingelogd());
+
+  it('in de lijst, met de dag', async () => {
+    window.history.replaceState({}, '', '/berichten');
+    bff.routes['GET /api/portaal/berichten'] = () => ({ status: 200, lichaam: berichtenMetAanvraag });
+    bff.routes['GET /api/portaal/kennisgeving'] = () => ({
+      status: 200,
+      lichaam: { adres: null, wilKennisgeving: true, opnieuwInstellen: false },
+    });
+    render(<App />);
+
+    const link = await screen.findByRole('link', { name: 'Ontvangstbevestiging van uw aanvraag van 17 november 2026' });
+    expect(link.getAttribute('href')).toBe(`/berichten/${ontvangstbevestigingAanvraag.id}`);
+  });
+
+  it('het bericht: wat is aangevraagd, de aanvraagdatum, de uiterste beslisdatum en de link naar de melding', async () => {
+    window.history.replaceState({}, '', `/berichten/${ontvangstbevestigingAanvraag.id}`);
+    bff.routes[`GET /api/portaal/berichten/${ontvangstbevestigingAanvraag.id}`] = () => ({
+      status: 200,
+      lichaam: ontvangstbevestigingAanvraag,
+    });
+    render(<App />);
+
+    expect(await screen.findByRole('heading', { level: 1, name: 'Uw aanvraag is ontvangen' })).toBeTruthy();
+    expect(screen.getByText('hulp bij het huishouden')).toBeTruthy();
+    expect(screen.getByText('17 november 2026')).toBeTruthy();
+    expect(screen.getByText('1 december 2026')).toBeTruthy();
+    expect(screen.getByText(ontvangstbevestigingAanvraag.inhoud.beslistermijn.uitleg)).toBeTruthy();
+    expect(screen.getByRole('link', { name: 'Bekijk uw melding' }).getAttribute('href')).toBe(
+      `/meldingen/${ontvangstbevestigingAanvraag.melding}`,
+    );
   });
 });

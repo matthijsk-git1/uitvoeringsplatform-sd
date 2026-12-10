@@ -28,6 +28,7 @@ import * as m0026 from './0026-geschiedenis-teams.js';
 import * as m0027 from './0027-rol-teambeheer.js';
 import * as m0028 from './0028-index-audit-object.js';
 import * as m0029 from './0029-aanvraag-en-beschikking.js';
+import * as m0030 from './0030-bericht-bij-de-aanvraag.js';
 
 // Statisch geïmporteerd, zodat de migraties ook na tsc werken (geen bestanden lezen van schijf).
 const alle: Record<string, Migration> = {
@@ -60,6 +61,7 @@ const alle: Record<string, Migration> = {
   '0027-rol-teambeheer': m0027,
   '0028-index-audit-object': m0028,
   '0029-aanvraag-en-beschikking': m0029,
+  '0030-bericht-bij-de-aanvraag': m0030,
 };
 
 export const migraties: MigrationProvider = {

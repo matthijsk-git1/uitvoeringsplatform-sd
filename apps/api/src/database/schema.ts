@@ -397,7 +397,10 @@ export interface BerichtTabel {
   persoon: string;
   /** Null bij een bericht dat bij geen melding hoort (sinds migratie 0021). */
   melding: string | null;
-  /** ontvangstbevestiging, voorkeur opnieuw instellen of verslag (sinds migratie 0025) */
+  /**
+   * ontvangstbevestiging, voorkeur opnieuw instellen, verslag (sinds migratie 0025) of ontvangstbevestiging aanvraag
+   * (sinds migratie 0030)
+   */
   soort: string;
   /** De momentopname, als JSON; geen vrije tekst van de inwoner. */
   inhoud: ColumnType<unknown, string, never>;
@@ -414,6 +417,11 @@ export interface BerichtTabel {
    */
   verslag: ColumnType<string | null, string | null | undefined, never>;
   versie: ColumnType<number | null, number | null | undefined, never>;
+  /**
+   * Alleen bij soort `ontvangstbevestiging aanvraag` (sinds migratie 0030): het einde van de beslistermijn uit de
+   * momentopname, JJJJ-MM-DD. De kennisgever leest deze datum, niet de inhoud.
+   */
+  beslissing_tot: ColumnType<string | null, string | null | undefined, never>;
 }
 
 /** De voorkeur voor een kennisgeving per e-mail (B-007 art. 2:10 lid 1); de laatste rij telt. */

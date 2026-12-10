@@ -20,14 +20,15 @@ export const PER_RONDE = 100;
 const tijd = (waarde: Date | string): string => new Date(waarde).toISOString();
 
 /**
- * De soort met de datums of de versie; de checks `bericht_datums_bij_soort` (migratie 0024) en
- * `bericht_verslag_bij_soort` (migratie 0025) houden ze bij elkaar.
+ * De soort met de datums of de versie; de checks `bericht_datums_bij_soort` (migratie 0024),
+ * `bericht_verslag_bij_soort` (migratie 0025) en `bericht_beslissing_bij_soort` (migratie 0030) houden ze bij elkaar.
  */
 function voorDeMail(rij: {
   soort: string;
   onderzoek_tot: string | null;
   plan_tot: string | null;
   versie: number | null;
+  beslissing_tot: string | null;
 }): BerichtVoorDeMail {
   if (rij.soort === 'ontvangstbevestiging' && rij.onderzoek_tot !== null && rij.plan_tot !== null) {
     return {
@@ -38,6 +39,9 @@ function voorDeMail(rij: {
   }
   if (rij.soort === 'voorkeur opnieuw instellen') return { soort: 'voorkeur opnieuw instellen' };
   if (rij.soort === 'verslag' && rij.versie !== null) return { soort: 'verslag', versie: rij.versie };
+  if (rij.soort === 'ontvangstbevestiging aanvraag' && rij.beslissing_tot !== null) {
+    return { soort: 'ontvangstbevestiging aanvraag', beslissingTot: kalenderdatum(rij.beslissing_tot) };
+  }
   throw new Error('Onbekende soort of ontbrekende datums of versie van een bericht in de database');
 }
 
@@ -87,7 +91,16 @@ export class KennisgevingOpslag implements Kennisgevingtransacties {
     const rijen = await this.#databases
       .voor(gemeente)
       .selectFrom('bericht as b')
-      .select(['b.id', 'b.persoon', 'b.toegankelijk_op', 'b.soort', 'b.onderzoek_tot', 'b.plan_tot', 'b.versie'])
+      .select([
+        'b.id',
+        'b.persoon',
+        'b.toegankelijk_op',
+        'b.soort',
+        'b.onderzoek_tot',
+        'b.plan_tot',
+        'b.versie',
+        'b.beslissing_tot',
+      ])
       .where('b.toegankelijk_op', '<=', new Date(nu))
       .where(({ exists, not, selectFrom }) =>
         not(

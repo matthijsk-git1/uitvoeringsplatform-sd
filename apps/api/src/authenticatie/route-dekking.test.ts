@@ -55,12 +55,13 @@ describe('dekking van de routes', () => {
     expect(publiek.sort()).toEqual(['GereedheidController.gereed', 'GezondheidController.status']);
   });
 
-  it('@ToegangInUseCase alleen op routes voor één melding, het verslag of een taak ervan (ADR-0020, ADR-0028, ADR-0029, ADR-0030)', () => {
+  it('@ToegangInUseCase alleen op routes voor één melding, het verslag een taak of de aanvraag ervan (ADR-0020, ADR-0028, ADR-0029, ADR-0030, ADR-0037)', () => {
     const metToegangInUseCase = alle
       .filter((r) => heeft(TOEGANG_IN_USE_CASE, r.handler, r.controller))
       .map((r) => r.naam);
 
     expect(metToegangInUseCase.sort()).toEqual([
+      'AanvraagController.registreer',
       'DocumentenController.geefVrij',
       'DocumentenController.lijst',
       'DocumentenController.ophalen',

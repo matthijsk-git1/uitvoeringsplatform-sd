@@ -106,7 +106,8 @@ export const LID_2_VANAF = '2027-01-01';
 
 /**
  * Wat de kennisgever van een bericht weet: de soort en, bij een ontvangstbevestiging, de twee datums uit de
- * momentopname, en bij een verslag het versienummer. Niet de rest van de inhoud (dreigingsmodel KG2).
+ * momentopname, bij een verslag het versienummer, en bij de ontvangstbevestiging van een aanvraag het einde van de
+ * beslistermijn. Niet de rest van de inhoud (dreigingsmodel KG2).
  */
 export type BerichtVoorDeMail =
   | {
@@ -115,7 +116,8 @@ export type BerichtVoorDeMail =
       readonly planTot: Kalenderdatum;
     }
   | { readonly soort: 'voorkeur opnieuw instellen' }
-  | { readonly soort: 'verslag'; readonly versie: number };
+  | { readonly soort: 'verslag'; readonly versie: number }
+  | { readonly soort: 'ontvangstbevestiging aanvraag'; readonly beslissingTot: Kalenderdatum };
 
 interface Kennisgevingstekst {
   readonly watHetIs: string;
@@ -139,6 +141,9 @@ type TekstPerSoort = {
  *   is de schriftelijke weergave van B-001 art. 2.3.2 lid 8; daarmee is het onderzoek uitgevoerd (R-013) en kan een
  *   aanvraag (lid 9, R-016). Een latere versie ontstaat nu alleen na een verwerkt correctieverzoek (R-017). Geen termijn:
  *   art. 2.3.2 en R-015 t/m R-017 noemen geen termijn voor een handeling van de inwoner.
+ * - Ontvangstbevestiging aanvraag (R-025, R-026): de gemeente beslist binnen twee weken na ontvangst (B-001 art. 2.3.5
+ *   lid 2); de datum komt uit de momentopname. Geen termijn voor een handeling van de inwoner. [P] Voorstel van
+ *   2026-12-10 (fase B, stap B4); nog vast te stellen door Matthijs.
  */
 export const KENNISGEVINGSTEKST: TekstPerSoort = {
   ontvangstbevestiging: ({ onderzoekTot, planTot }) => ({
@@ -170,6 +175,13 @@ export const KENNISGEVINGSTEKST: TekstPerSoort = {
             'Deze versie vervangt de vorige. U kunt laten weten of deze versie klopt, en opnieuw om een correctie vragen.',
           termijn: null,
         },
+  'ontvangstbevestiging aanvraag': ({ beslissingTot }) => ({
+    watHetIs: 'Bevestiging dat wij uw aanvraag voor ondersteuning hebben ontvangen.',
+    watHetBetekent:
+      `De gemeente beslist uiterlijk op ${formatteerLang(beslissingTot)} op uw aanvraag ` +
+      '(Wmo 2015, art. 2.3.5 lid 2).',
+    termijn: null,
+  }),
 };
 
 function tekstVoor(bericht: BerichtVoorDeMail): Kennisgevingstekst {
@@ -180,6 +192,8 @@ function tekstVoor(bericht: BerichtVoorDeMail): Kennisgevingstekst {
       return KENNISGEVINGSTEKST['voorkeur opnieuw instellen'](bericht);
     case 'verslag':
       return KENNISGEVINGSTEKST.verslag(bericht);
+    case 'ontvangstbevestiging aanvraag':
+      return KENNISGEVINGSTEKST['ontvangstbevestiging aanvraag'](bericht);
   }
 }
 

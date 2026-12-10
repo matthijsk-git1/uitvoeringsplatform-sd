@@ -59,3 +59,20 @@ export const verslagVersie2 = {
   inhoud: { verslag: 'V-1', versie: 2, verstrektOp: '2026-11-10T14:00:00.000Z' },
   nieuwereVersie: false,
 } as const;
+
+/** De ontvangstbevestiging van de aanvraag (R-025): wat is aangevraagd en de uiterste beslisdatum. */
+export const ontvangstbevestigingAanvraag = {
+  id: 'B-AANVRAAG-1',
+  melding: zaak.id,
+  soort: 'ontvangstbevestiging aanvraag',
+  toegankelijkOp: '2026-11-17T09:15:00.000Z',
+  inhoud: {
+    aanvraagdatum: '2026-11-17',
+    voorziening: { naam: 'hulp bij het huishouden' },
+    beslistermijn: {
+      einddatum: '2026-12-01',
+      uitleg:
+        'De gemeente beslist uiterlijk op 1 december 2026: twee weken na de aanvraag van 17 november 2026 (Wmo 2015, art. 2.3.5 lid 2).',
+    },
+  },
+} as const;

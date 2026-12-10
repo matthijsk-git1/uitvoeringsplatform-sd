@@ -1,0 +1,104 @@
+import {
+  BadRequestException,
+  Body,
+  ConflictException,
+  Controller,
+  ForbiddenException,
+  HttpCode,
+  Inject,
+  Param,
+  Post,
+  UnprocessableEntityException,
+} from '@nestjs/common';
+import { z } from 'zod';
+import { HuidigeGebruiker, Rollen, ToegangInUseCase } from '../../../authenticatie/decorators.js';
+import type { Gebruiker } from '../../../authenticatie/token-controle.js';
+import { alsHttpFout, leesMeldingId } from '../../../wmo-melding/adapters/http/werkvoorraad.controller.js';
+import { AanvraagRegistreren } from '../../application/aanvraag-registreren.js';
+import { type Aangevraagd, AanvraagGeweigerd, AlAangevraagd } from '../../application/aanvraag-vastleggen.js';
+import { AanvraagDoen } from '../../application/aanvragen.js';
+
+// Invoer aan de grens altijd met Zod (security.md). Alleen de vorm; of de voorziening, de weg en de dag kloppen,
+// toetst de use case, zodat een fout in de inhoud 422 met een auditregel geeft en geen 400 zonder (R-025).
+const veld = (max: number) => z.string().max(max).optional();
+const aanvraagSchema = z.strictObject({ voorziening: veld(64) });
+const registratieSchema = z.strictObject({ voorziening: veld(64), weg: veld(20), dagVanOntvangst: veld(10) });
+
+function leesBody<T>(schema: z.ZodType<T>, waarde: unknown): T {
+  const uitkomst = schema.safeParse(waarde ?? {});
+  if (!uitkomst.success) throw new BadRequestException('Ongeldig verzoek');
+  return uitkomst.data;
+}
+
+/**
+ * Weigeringen naar HTTP: al een aanvraag 409 (PL2); een fout in de inhoud of "nog niet mogelijk" 422, met de reden als
+ * vaste waarde naast de zin (zoals `InvoerMetReden`, ADR-0028); mag niet of bestaat niet 404. Zonder gegevens van de
+ * melding of de persoon.
+ */
+function alsHttpFoutVanAanvraag(fout: unknown): unknown {
+  if (fout instanceof AlAangevraagd) return new ConflictException(fout.message);
+  if (fout instanceof AanvraagGeweigerd) {
+    return new UnprocessableEntityException({
+      ...(new UnprocessableEntityException(fout.uitleg).getResponse() as object),
+      reden: fout.reden,
+    });
+  }
+  return alsHttpFout(fout);
+}
+
+/**
+ * De aanvraag (R-025; ADR-0037). In het portaal doet de cliënt haar; in de werkplek registreert de consulent van de
+ * melding een aanvraag die langs een andere weg binnenkwam. 201 met de ontvangstbevestiging.
+ */
+@Controller()
+export class AanvraagController {
+  constructor(
+    @Inject(AanvraagDoen) private readonly doen: AanvraagDoen,
+    @Inject(AanvraagRegistreren) private readonly registreren: AanvraagRegistreren,
+  ) {}
+
+  /** Alleen de cliënt; anders 404 met een auditregel. 409 bij een tweede aanvraag, 422 als het nog niet kan. */
+  @Post('portaal/meldingen/:id/aanvraag')
+  @HttpCode(201)
+  @Rollen('inwoner')
+  async vraagAan(
+    @HuidigeGebruiker() gebruiker: Gebruiker,
+    @Param('id') id: unknown,
+    @Body() body: unknown,
+  ): Promise<Aangevraagd> {
+    const melding = leesMeldingId(id);
+    const invoer = leesBody(aanvraagSchema, body);
+    // De tokencontrole geeft alleen een inwoner een BSN (ADR-0025).
+    if (gebruiker.bsn === undefined) throw new ForbiddenException();
+    try {
+      return await this.doen.aanvragen(
+        { id: gebruiker.id, gemeente: gebruiker.gemeente, rollen: gebruiker.rollen, bsn: gebruiker.bsn },
+        melding,
+        invoer,
+      );
+    } catch (fout) {
+      throw alsHttpFoutVanAanvraag(fout);
+    }
+  }
+
+  /**
+   * Een meldingroute van de werkplek: elke weigering op de toegang is 404 met een auditregel, ook zonder de rol
+   * consulent (`@ToegangInUseCase`, ADR-0020); een inwoner krijgt 403 van de guard.
+   */
+  @Post('meldingen/:id/aanvraag')
+  @HttpCode(201)
+  @ToegangInUseCase()
+  async registreer(
+    @HuidigeGebruiker() gebruiker: Gebruiker,
+    @Param('id') id: unknown,
+    @Body() body: unknown,
+  ): Promise<Aangevraagd> {
+    const melding = leesMeldingId(id);
+    const invoer = leesBody(registratieSchema, body);
+    try {
+      return await this.registreren.registreer(gebruiker, melding, invoer);
+    } catch (fout) {
+      throw alsHttpFoutVanAanvraag(fout);
+    }
+  }
+}

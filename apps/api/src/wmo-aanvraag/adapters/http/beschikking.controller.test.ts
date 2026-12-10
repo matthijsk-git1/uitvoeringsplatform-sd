@@ -1,0 +1,390 @@
+import 'reflect-metadata';
+import { type INestApplication, Module } from '@nestjs/common';
+import { Test } from '@nestjs/testing';
+import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
+import { pasInstellingenToe } from '../../../app-instellingen.js';
+import { AuthenticatieModule } from '../../../authenticatie/authenticatie.module.js';
+import { leesAuthenticatieConfiguratie } from '../../../authenticatie/configuratie.js';
+import {
+  AUDIENCE,
+  KEYCLOAK_URL,
+  maakTestSleutels,
+  maakToken,
+  type TestSleutels,
+} from '../../../authenticatie/sleutels.testhulp.js';
+import { TokenControle } from '../../../authenticatie/token-controle.js';
+import { parseGemeente } from '../../../gemeente/gemeente.js';
+import { TESTBSN_A } from '../../../testhulp/bsn.testhulp.js';
+import { kalenderdatum } from '../../../wmo-melding/domain/kalenderdatum.js';
+import { BeschikkingVoorbereiden } from '../../application/beschikking-voorbereiden.js';
+import type { Beschikkingtransacties } from '../../application/beschikkingopslag.js';
+import { Besluiten } from '../../application/besluiten.js';
+import { GeheugenAanvraagopslag } from '../../application/geheugen-aanvraagopslag.testhulp.js';
+import { BeschikkingController, BesluitenController } from './beschikking.controller.js';
+
+// De routes van de conceptbeschikking en de toets over HTTP (R-028, R-029; ADR-0037), met de echte guards en
+// tokencontrole en de opslag in het geheugen. De negatieve gevallen (security.md): zonder token 401; de verkeerde rol
+// 404 met een auditregel (routes op de melding, ADR-0020) of 403 met een auditregel (routes op de beschikking,
+// ADR-0037 optie 3A); zonder toewijzing 404; een andere gemeente 404. Tegen de echte database:
+// beschikking.integratie.test.ts. Synthetische ID's; M-1 ligt bij u-fatima, aanvraag A-1.
+const namen = ['vlietdorp', 'heuvelstad'];
+const gemeenten = namen.map((g) => parseGemeente(g, namen));
+const NU = '2027-02-09T09:00:00.000Z';
+
+const opslag = new GeheugenAanvraagopslag();
+// De opslag in het geheugen kent geen gemeente; alleen Vlietdorp heeft de melding. De audit van een andere gemeente
+// komt wel in dezelfde lijst, met de gemeente erbij.
+const perGemeente: Beschikkingtransacties = {
+  binnen: (gemeente, werk) =>
+    gemeente === 'vlietdorp'
+      ? opslag.binnen(gemeente, werk)
+      : new GeheugenAanvraagopslag().binnen(gemeente, (o) =>
+          werk({ ...o, schrijfAudit: async (regel) => void opslag.audit.push({ gemeente, regel }) }),
+        ),
+};
+
+@Module({
+  controllers: [BeschikkingController, BesluitenController],
+  providers: [
+    { provide: BeschikkingVoorbereiden, useValue: new BeschikkingVoorbereiden(perGemeente, () => NU) },
+    { provide: Besluiten, useValue: new Besluiten(perGemeente, () => NU) },
+  ],
+})
+class TestModule {}
+
+let sleutels: TestSleutels;
+let app: INestApplication;
+let basis: string;
+
+beforeAll(async () => {
+  sleutels = await maakTestSleutels(namen);
+  const controle = new TokenControle(
+    leesAuthenticatieConfiguratie({ KEYCLOAK_URL, API_AUDIENCE: AUDIENCE }, gemeenten),
+    sleutels.bron,
+  );
+  const module = await Test.createTestingModule({ imports: [AuthenticatieModule, TestModule] })
+    .overrideProvider(TokenControle)
+    .useValue(controle)
+    .compile();
+  app = module.createNestApplication({ logger: false });
+  pasInstellingenToe(app);
+  await app.listen(0, '127.0.0.1');
+  basis = await app.getUrl();
+});
+
+afterAll(async () => {
+  await app?.close();
+});
+
+beforeEach(() => {
+  opslag.audit = [];
+  opslag.versies = [];
+  opslag.aanbiedingen = [];
+  opslag.toetsen = [];
+  opslag.bekendgemaakt = new Set();
+  opslag.instelling = { toets: 'altijd', functie: 'teammanager Wmo', mandaatbesluit: 'Mandaatbesluit (synthetisch)' };
+  opslag.meldingen = [
+    {
+      id: 'M-1',
+      meldingsdatum: '2027-01-11',
+      toegewezenAan: 'u-fatima',
+      status: 'in behandeling',
+      team: 'T-V1',
+      eersteVerstrekking: '2027-02-01T09:00:00.000Z',
+    },
+  ];
+  opslag.aanvragen = [
+    {
+      id: 'A-1',
+      melding: 'M-1',
+      voorziening: { id: 'begeleiding', naam: 'begeleiding' },
+      aanvraagdatum: kalenderdatum('2027-02-08'),
+      weg: 'portaal',
+      ontvangenOp: '2027-02-08T09:15:00.000Z',
+      geregistreerdOp: null,
+      geregistreerdDoor: null,
+    },
+  ];
+});
+
+const vraag = async (methode: string, pad: string, token: string | undefined, body?: unknown) =>
+  fetch(`${basis}${pad}`, {
+    method: methode,
+    headers: { 'content-type': 'application/json', ...(token ? { authorization: `Bearer ${token}` } : {}) },
+    ...(body === undefined ? {} : { body: JSON.stringify(body) }),
+  });
+
+const token = (sub: string, rollen: string[], realm = 'vlietdorp') => maakToken(sleutels, { realm, rollen, sub });
+const fatima = () => token('u-fatima', ['consulent']);
+const tara = () => token('u-tara', ['teamleider', 'toetser', 'besluitvormer']);
+const inwoner = () => maakToken(sleutels, { realm: 'vlietdorp', rollen: ['inwoner'], sub: 'u-kees', bsn: TESTBSN_A });
+const handelingen = () =>
+  opslag.audit.map(
+    (a) => `${a.gemeente}: ${a.regel.actor} ${a.regel.handeling} ${a.regel.objecttype} ${a.regel.objectId}`,
+  );
+
+const CONCEPT = {
+  motivering: 'Synthetische motivering.',
+  ingangsdatum: '2027-03-01',
+  einddatum: '2027-08-31',
+  omvang: { volume: 2, eenheid: 'uur', frequentie: 'per week' },
+};
+
+/** Fatima slaat op en biedt versie 1 aan; de audit begint daarna leeg. */
+async function aangeboden() {
+  await vraag('PUT', '/meldingen/M-1/beschikking/concept', await fatima(), CONCEPT);
+  await vraag('POST', '/meldingen/M-1/beschikking/aanbieden', await fatima(), { versie: 1 });
+  opslag.audit = [];
+}
+
+describe('de conceptbeschikking voorbereiden over HTTP (R-028)', () => {
+  it('GET: de consulent van de melding ziet de aanvraag en de vaste blokken; no-store; een auditregel', async () => {
+    const antwoord = await vraag('GET', '/meldingen/M-1/beschikking', await fatima());
+
+    expect(antwoord.status).toBe(200);
+    expect(antwoord.headers.get('cache-control')).toBe('no-store');
+    expect(await antwoord.json()).toMatchObject({
+      aanvraag: { id: 'A-1' },
+      stand: null,
+      concept: null,
+      toets: 'altijd',
+    });
+    expect(handelingen()).toEqual(['vlietdorp: u-fatima raadplegen beschikking A-1']);
+  });
+
+  it('PUT en POST: opslaan en aanbieden; daarna wacht de beschikking op de toets', async () => {
+    const opgeslagen = await vraag('PUT', '/meldingen/M-1/beschikking/concept', await fatima(), CONCEPT);
+    const aangebodenAntwoord = await vraag('POST', '/meldingen/M-1/beschikking/aanbieden', await fatima(), {
+      versie: 1,
+    });
+
+    expect(opgeslagen.status).toBe(200);
+    expect(await opgeslagen.json()).toMatchObject({ stand: 'concept', concept: { versie: 1, ontbreekt: [] } });
+    expect(aangebodenAntwoord.status).toBe(200);
+    expect(await aangebodenAntwoord.json()).toMatchObject({ stand: 'wacht op toets' });
+  });
+
+  it('aanbieden zonder motivering: 422 met reden en wat ontbreekt', async () => {
+    await vraag('PUT', '/meldingen/M-1/beschikking/concept', await fatima(), { ...CONCEPT, motivering: null });
+
+    const antwoord = await vraag('POST', '/meldingen/M-1/beschikking/aanbieden', await fatima(), { versie: 1 });
+
+    expect(antwoord.status).toBe(422);
+    expect(await antwoord.json()).toMatchObject({ statusCode: 422, reden: 'onvolledig', ontbreekt: ['motivering'] });
+  });
+
+  it('een verouderde versie aanbieden: 409 met de reden', async () => {
+    await vraag('PUT', '/meldingen/M-1/beschikking/concept', await fatima(), CONCEPT);
+
+    const antwoord = await vraag('POST', '/meldingen/M-1/beschikking/aanbieden', await fatima(), { versie: 7 });
+
+    expect(antwoord.status).toBe(409);
+    expect(await antwoord.json()).toMatchObject({ reden: 'concept veranderd' });
+  });
+
+  it('een fout in de inhoud: 422 met een auditregel; een onbekend veld of een verkeerd type: 400 zonder', async () => {
+    const inhoud = await vraag('PUT', '/meldingen/M-1/beschikking/concept', await fatima(), {
+      ...CONCEPT,
+      einddatum: '2027-01-01',
+    });
+    const vorm = await vraag('PUT', '/meldingen/M-1/beschikking/concept', await fatima(), { ...CONCEPT, besluit: 'x' });
+    const type = await vraag('PUT', '/meldingen/M-1/beschikking/concept', await fatima(), { ...CONCEPT, omvang: 3 });
+
+    expect(inhoud.status).toBe(422);
+    expect(await inhoud.json()).toMatchObject({ reden: 'einddatum voor de ingangsdatum' });
+    expect(vorm.status).toBe(400);
+    expect(type.status).toBe(400);
+    expect(handelingen()).toEqual(['vlietdorp: u-fatima beschikking voorbereiden geweigerd beschikking A-1']);
+    expect(opslag.versies).toEqual([]);
+  });
+
+  it.each([
+    ['een consulent zonder toewijzing', () => token('u-daan', ['consulent']), 'vlietdorp: u-daan'],
+    [
+      'de toetser en besluitvormer',
+      () => token('u-tara', ['teamleider', 'toetser', 'besluitvormer']),
+      'vlietdorp: u-tara',
+    ],
+    [
+      'een consulent van Heuvelstad met hetzelfde ID',
+      () => token('u-fatima', ['consulent'], 'heuvelstad'),
+      'heuvelstad: u-fatima',
+    ],
+  ])('%s: 404 op elke route, elk met een auditregel, niets geschreven', async (_naam, maak, wie) => {
+    const t = await maak();
+
+    expect((await vraag('GET', '/meldingen/M-1/beschikking', t)).status).toBe(404);
+    expect((await vraag('PUT', '/meldingen/M-1/beschikking/concept', t, CONCEPT)).status).toBe(404);
+    expect((await vraag('POST', '/meldingen/M-1/beschikking/aanbieden', t, { versie: 1 })).status).toBe(404);
+
+    expect(opslag.versies).toEqual([]);
+    expect(handelingen()).toEqual([
+      `${wie} raadplegen geweigerd melding M-1`,
+      `${wie} beschikking voorbereiden geweigerd melding M-1`,
+      `${wie} beschikking voorbereiden geweigerd melding M-1`,
+    ]);
+  });
+
+  it('een inwoner: 403; zonder token: 401; beide zonder auditregel', async () => {
+    expect((await vraag('GET', '/meldingen/M-1/beschikking', await inwoner())).status).toBe(403);
+    expect((await vraag('PUT', '/meldingen/M-1/beschikking/concept', await inwoner(), CONCEPT)).status).toBe(403);
+    expect((await vraag('GET', '/meldingen/M-1/beschikking', undefined)).status).toBe(401);
+    expect((await vraag('PUT', '/meldingen/M-1/beschikking/concept', undefined, CONCEPT)).status).toBe(401);
+    expect((await vraag('POST', '/meldingen/M-1/beschikking/aanbieden', undefined, { versie: 1 })).status).toBe(401);
+    expect(handelingen()).toEqual([]);
+  });
+});
+
+describe('de lijst Besluiten en de toets over HTTP (R-029, PL6)', () => {
+  it('GET /besluiten: de toetser ziet wat wacht, zonder inhoud; no-store; een auditregel per zaak', async () => {
+    await aangeboden();
+
+    const antwoord = await vraag('GET', '/besluiten', await tara());
+
+    expect(antwoord.status).toBe(200);
+    expect(antwoord.headers.get('cache-control')).toBe('no-store');
+    expect(await antwoord.json()).toEqual({
+      besluiten: [
+        {
+          aanvraag: 'A-1',
+          melding: 'M-1',
+          voorziening: 'begeleiding',
+          uitersteDatum: '2027-02-22',
+          stand: 'wacht op toets',
+        },
+      ],
+    });
+    expect(handelingen()).toEqual(['vlietdorp: u-tara raadplegen beschikking A-1']);
+  });
+
+  it('GET /besluiten: een consulent of teamleider zonder de rol 403, een inwoner 403, zonder token 401; geen auditregel', async () => {
+    await aangeboden();
+
+    expect((await vraag('GET', '/besluiten', await fatima())).status).toBe(403);
+    expect((await vraag('GET', '/besluiten', await token('u-tl', ['teamleider']))).status).toBe(403);
+    expect((await vraag('GET', '/besluiten', await inwoner())).status).toBe(403);
+    expect((await vraag('GET', '/besluiten', undefined)).status).toBe(401);
+    expect(handelingen()).toEqual([]);
+  });
+
+  it('GET /besluiten in een andere gemeente: een lege lijst, niets van Vlietdorp', async () => {
+    await aangeboden();
+
+    const antwoord = await vraag(
+      'GET',
+      '/besluiten',
+      await token('u-hanna', ['teamleider', 'besluitvormer'], 'heuvelstad'),
+    );
+
+    expect(antwoord.status).toBe(200);
+    expect(await antwoord.json()).toEqual({ besluiten: [] });
+    expect(handelingen()).toEqual([]);
+  });
+
+  it('GET /besluiten/:aanvraag: de toetser ziet de aanvraag en het concept; een auditregel', async () => {
+    await aangeboden();
+
+    const antwoord = await vraag('GET', '/besluiten/A-1', await tara());
+
+    expect(antwoord.status).toBe(200);
+    expect(antwoord.headers.get('cache-control')).toBe('no-store');
+    expect(await antwoord.json()).toMatchObject({
+      aanvraag: { id: 'A-1' },
+      stand: 'wacht op toets',
+      concept: { versie: 1 },
+    });
+    expect(handelingen()).toEqual(['vlietdorp: u-tara raadplegen beschikking A-1']);
+  });
+
+  it('goedkeuren: 200, daarna wacht op vaststellen; een tweede keer 409', async () => {
+    await aangeboden();
+
+    const eerste = await vraag('POST', '/besluiten/A-1/goedkeuren', await tara(), { versie: 1 });
+    const tweede = await vraag('POST', '/besluiten/A-1/goedkeuren', await tara(), { versie: 1 });
+
+    expect(eerste.status).toBe(200);
+    expect(await eerste.json()).toMatchObject({ stand: 'wacht op vaststellen' });
+    expect(tweede.status).toBe(409);
+    expect(await tweede.json()).toMatchObject({ reden: 'niet in deze stand' });
+    expect(opslag.toetsen).toHaveLength(1);
+  });
+
+  it('terugsturen zonder reden: 422 met een auditregel; met een reden: 200 en teruggestuurd', async () => {
+    await aangeboden();
+
+    const zonder = await vraag('POST', '/besluiten/A-1/terugsturen', await tara(), { versie: 1 });
+    const met = await vraag('POST', '/besluiten/A-1/terugsturen', await tara(), { versie: 1, reden: 'Synthetisch' });
+
+    expect(zonder.status).toBe(422);
+    expect(await zonder.json()).toMatchObject({ reden: 'reden ontbreekt' });
+    expect(met.status).toBe(200);
+    expect(await met.json()).toMatchObject({ stand: 'teruggestuurd' });
+    expect(handelingen()).toEqual([
+      'vlietdorp: u-tara terugsturen geweigerd beschikking A-1',
+      'vlietdorp: u-tara terugsturen beschikking A-1',
+    ]);
+  });
+
+  it('de consulent die voorbereidde en ook toetser is: 422 eigen zaak', async () => {
+    await aangeboden();
+
+    const antwoord = await vraag(
+      'POST',
+      '/besluiten/A-1/goedkeuren',
+      await token('u-fatima', ['consulent', 'toetser']),
+      {
+        versie: 1,
+      },
+    );
+
+    expect(antwoord.status).toBe(422);
+    expect(await antwoord.json()).toMatchObject({ reden: 'eigen zaak' });
+    expect(opslag.toetsen).toEqual([]);
+  });
+
+  it('zonder de rol toetser: 403 met een auditregel op elke route van de beschikking, niets geschreven', async () => {
+    await aangeboden();
+    const t = await fatima();
+
+    expect((await vraag('GET', '/besluiten/A-1', t)).status).toBe(403);
+    expect((await vraag('POST', '/besluiten/A-1/goedkeuren', t, { versie: 1 })).status).toBe(403);
+    expect((await vraag('POST', '/besluiten/A-1/terugsturen', t, { versie: 1, reden: 'x' })).status).toBe(403);
+
+    expect(opslag.toetsen).toEqual([]);
+    expect(handelingen()).toEqual([
+      'vlietdorp: u-fatima raadplegen geweigerd beschikking A-1',
+      'vlietdorp: u-fatima toetsen geweigerd beschikking A-1',
+      'vlietdorp: u-fatima terugsturen geweigerd beschikking A-1',
+    ]);
+  });
+
+  it('een toetser van Heuvelstad: 404 met een auditregel in Heuvelstad, niets in Vlietdorp', async () => {
+    await aangeboden();
+    const t = await token('u-x', ['toetser'], 'heuvelstad');
+
+    expect((await vraag('GET', '/besluiten/A-1', t)).status).toBe(404);
+    expect((await vraag('POST', '/besluiten/A-1/goedkeuren', t, { versie: 1 })).status).toBe(404);
+
+    expect(opslag.toetsen).toEqual([]);
+    expect(handelingen()).toEqual([
+      'heuvelstad: u-x raadplegen geweigerd beschikking A-1',
+      'heuvelstad: u-x toetsen geweigerd beschikking A-1',
+    ]);
+  });
+
+  it('een inwoner: 403; zonder token: 401; een ongeldig ID of een onbekend veld: 400; alle zonder auditregel', async () => {
+    await aangeboden();
+
+    expect((await vraag('GET', '/besluiten/A-1', await inwoner())).status).toBe(403);
+    expect((await vraag('POST', '/besluiten/A-1/goedkeuren', await inwoner(), { versie: 1 })).status).toBe(403);
+    expect((await vraag('GET', '/besluiten/A-1', undefined)).status).toBe(401);
+    expect((await vraag('POST', '/besluiten/A-1/goedkeuren', undefined, { versie: 1 })).status).toBe(401);
+    expect((await vraag('POST', '/besluiten/A-1/terugsturen', undefined, { versie: 1 })).status).toBe(401);
+    expect((await vraag('GET', '/besluiten/A%201', await tara())).status).toBe(400);
+    expect((await vraag('POST', '/besluiten/A-1/goedkeuren', await tara(), { versie: 1, reden: 'x' })).status).toBe(
+      400,
+    );
+    expect((await vraag('POST', '/besluiten/A-1/goedkeuren', await tara(), { versie: 'een' })).status).toBe(400);
+    expect(handelingen()).toEqual([]);
+  });
+});

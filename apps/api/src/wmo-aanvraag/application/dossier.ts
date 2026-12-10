@@ -1,0 +1,163 @@
+import { OngeldigeInvoer } from '../../wmo-melding/application/melding-herverdelen.js';
+import type { VerstrektVerslag } from '../../wmo-melding/application/meldingpoort.js';
+import type { GemeenteId } from '../../gemeente/gemeente.js';
+import { bepaalBeslistermijn } from '../domain/beslistermijn.js';
+import {
+  type Conceptinhoud,
+  ontbrekendeDelen,
+  type Stand,
+  standVan,
+  type VasteBlokken,
+  vasteBlokken,
+  type VerplichtDeel,
+} from '../domain/conceptbeschikking.js';
+import type { OpgeslagenAanvraag } from './aanvraagopslag.js';
+import type { Aanbieding, Beschikkingopslag, Conceptversie, Instelling, Toets } from './beschikkingopslag.js';
+
+// Wat voorbereiden, toetsen en (in stap B7) vaststellen delen: het dossier van één aanvraag, gelezen binnen de
+// transactie, met de afgeleide stand (R-029; ADR-0037, optie 2A), en de weigeringen.
+
+/** De handeling kan niet (422), met een vaste reden naast de zin; nooit gegevens van de melding of de persoon. */
+export class BeschikkingGeweigerd extends OngeldigeInvoer {
+  constructor(
+    readonly reden: string,
+    /** Bij `onvolledig`: welke verplichte delen ontbreken (R-028). */
+    readonly ontbreekt?: readonly VerplichtDeel[],
+  ) {
+    super(reden);
+    this.name = 'BeschikkingGeweigerd';
+  }
+}
+
+/** De conceptbeschikking is intussen veranderd of staat niet meer in de stand die de handeling vraagt: 409. */
+export class StandVeranderd extends Error {
+  constructor(readonly reden: 'concept veranderd' | 'al aangeboden' | 'niet in deze stand' | 'al bekendgemaakt') {
+    super(reden);
+    this.name = 'StandVeranderd';
+  }
+}
+
+/** Zonder de rol in het token: 403, met een auditregel (ADR-0037, optie 3A). */
+export class GeenRol extends Error {
+  constructor() {
+    super('Geen toegang met deze rol');
+    this.name = 'GeenRol';
+  }
+}
+
+export interface Dossier {
+  readonly aanvraag: OpgeslagenAanvraag;
+  readonly instelling: Instelling;
+  readonly versies: readonly Conceptversie[];
+  /** De laatste versie van het concept; undefined als er nog niets is opgeslagen. */
+  readonly laatste: Conceptversie | undefined;
+  /** De aanbieding en de toets van die laatste versie. */
+  readonly aanbieding: Aanbieding | undefined;
+  readonly toets: Toets | undefined;
+  /** Null zolang er geen concept is. */
+  readonly stand: Stand | null;
+  /** Wie een versie opsloeg of aanbood (R-029). */
+  readonly voorbereiders: readonly string[];
+  /** De laatste toets, als die terugstuurde: de consulent ziet de reden (V-E20). */
+  readonly teruggestuurd: Toets | undefined;
+}
+
+/** Undefined als de gemeente niet is ingesteld. */
+export async function leesDossier(
+  opslag: Beschikkingopslag,
+  aanvraag: OpgeslagenAanvraag,
+): Promise<Dossier | undefined> {
+  const instelling = await opslag.instelling();
+  if (instelling === undefined) return undefined;
+  const versies = await opslag.conceptversies(aanvraag.id);
+  const aanbiedingen = await opslag.aanbiedingen(aanvraag.id);
+  const toetsen = await opslag.toetsen(aanvraag.id);
+  const bekendgemaakt = await opslag.isBekendgemaakt(aanvraag.id);
+  const laatste = versies.at(-1);
+  const aanbieding = laatste && aanbiedingen.find((a) => a.volgnummer === laatste.volgnummer);
+  const toets = laatste && toetsen.find((t) => t.volgnummer === laatste.volgnummer);
+  const laatsteToets = [...toetsen].sort((a, b) => a.volgnummer - b.volgnummer).at(-1);
+  return {
+    aanvraag,
+    instelling,
+    versies,
+    laatste,
+    aanbieding,
+    toets,
+    stand:
+      laatste === undefined
+        ? null
+        : standVan({
+            toets: instelling.toets,
+            bekendgemaakt,
+            aangeboden: aanbieding !== undefined,
+            uitkomst: toets?.uitkomst ?? null,
+          }),
+    voorbereiders: [...new Set([...versies.map((v) => v.opgeslagenDoor), ...aanbiedingen.map((a) => a.door)])],
+    teruggestuurd: laatsteToets?.uitkomst === 'teruggestuurd' ? laatsteToets : undefined,
+  };
+}
+
+/** [A] De naam van de gemeente op de beschikking: de naam uit de configuratie met een hoofdletter. */
+export const naamVanGemeente = (gemeente: GemeenteId): string => gemeente.charAt(0).toUpperCase() + gemeente.slice(1);
+
+export const inhoudVan = (versie: Conceptversie): Conceptinhoud => ({
+  motivering: versie.motivering,
+  ingangsdatum: versie.ingangsdatum,
+  einddatum: versie.einddatum,
+  omvang: { ...versie.omvang },
+});
+
+/** De aanvraag zoals voorbereider, toetser en besluitvormer haar zien: zonder wie registreerde. */
+export interface AanvraagInBeschikking {
+  readonly id: string;
+  readonly melding: string;
+  readonly aanvraagdatum: string;
+  readonly weg: string;
+  readonly voorziening: { readonly id: string; readonly naam: string };
+  readonly beslistermijn: { readonly einddatum: string; readonly uitleg: string };
+}
+
+export function aanvraagInBeschikking(aanvraag: OpgeslagenAanvraag): AanvraagInBeschikking {
+  const termijn = bepaalBeslistermijn(aanvraag.aanvraagdatum);
+  return {
+    id: aanvraag.id,
+    melding: aanvraag.melding,
+    aanvraagdatum: aanvraag.aanvraagdatum,
+    weg: aanvraag.weg,
+    voorziening: { id: aanvraag.voorziening.id, naam: aanvraag.voorziening.naam },
+    beslistermijn: { einddatum: termijn.einddatum, uitleg: termijn.uitleg },
+  };
+}
+
+/** Het concept zoals het getoond wordt: de versie en wat de consulent invulde, zonder wie het opsloeg. */
+export interface ConceptInBeschikking extends Conceptinhoud {
+  readonly versie: number;
+  readonly opgeslagenOp: string;
+  readonly ontbreekt: readonly VerplichtDeel[];
+}
+
+export function conceptInBeschikking(versie: Conceptversie): ConceptInBeschikking {
+  const inhoud = inhoudVan(versie);
+  return {
+    versie: versie.volgnummer,
+    ...inhoud,
+    opgeslagenOp: versie.opgeslagenOp,
+    ontbreekt: ontbrekendeDelen(inhoud),
+  };
+}
+
+export function blokkenVoor(
+  gemeente: GemeenteId,
+  dossier: Dossier,
+  verslag: VerstrektVerslag | undefined,
+): VasteBlokken {
+  return vasteBlokken({
+    aanvraagdatum: dossier.aanvraag.aanvraagdatum,
+    voorziening: dossier.aanvraag.voorziening,
+    gemeente: naamVanGemeente(gemeente),
+    functie: dossier.instelling.functie,
+    mandaatbesluit: dossier.instelling.mandaatbesluit,
+    verslag: verslag === undefined ? null : { versie: verslag.versie, verstrektOp: verslag.verstrektOp },
+  });
+}

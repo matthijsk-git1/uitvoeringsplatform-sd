@@ -11,6 +11,7 @@ import type { Auditspoor } from '../../domain/raadpleging.js';
 // - `persoon` en `kennisgeving`: het object is de persoon zelf;
 // - `melding`: de betrokkenheid van de persoon bij de melding (cliënt of melder namens);
 // - `verslag`, `document`, `taak` en `aanvraag` (R-025; ADR-0037): hun melding, en dan de betrokkenheid;
+// - `beschikking`: het object is de aanvraag (ADR-0037, aanvulling 2026-12-10), en dan haar melding;
 // - `correctieverzoek`: het verzoek van de persoon, en via het verslag de melding;
 // - `bericht` en `contactmoment`: de persoon staat erbij; bij een bericht ook de melding en de rol van de persoon daarin
 //   (berichten gaan nu alleen naar de cliënt; de rol komt toch uit de betrokkenheid, zoals bij de andere soorten).
@@ -75,7 +76,7 @@ function opslagIn(trx: Transaction<Schema>, gemeente: GemeenteId): Raadplegingen
           from audit a
           join aanvraag av on av.id = a.object_id
           join betrokkenheid b on b.melding = av.melding and b.persoon = ${persoon}
-          where a.objecttype = 'aanvraag'
+          where a.objecttype in ('aanvraag', 'beschikking')
           union all
           select a.id, v.melding, b.rol
           from audit a

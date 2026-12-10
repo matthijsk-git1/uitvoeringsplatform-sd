@@ -1,3 +1,4 @@
+import type { Onderwerp } from '../domain/verslag.js';
 import type { MeldingGegevens } from './poorten.js';
 
 // Wat de context wmo-melding aanbiedt aan de context wmo-aanvraag (ADR-0037, optie 1A): de melding lezen en
@@ -22,6 +23,15 @@ export interface NieuwAanvraagbericht {
   readonly beslissingTot: string;
 }
 
+/** Een verstrekte versie van het verslag zoals de cliënt haar kreeg (R-014). */
+export interface VerstrektVerslag {
+  readonly verslag: string;
+  readonly versie: number;
+  /** ISO-tijdstip. */
+  readonly verstrektOp: string;
+  readonly onderwerpen: readonly Onderwerp[];
+}
+
 export interface Meldingpoort {
   /**
    * De eerste stap van elke schrijvende transactie op een melding (ADR-0033): een rij-lock tot het einde van de
@@ -36,4 +46,9 @@ export interface Meldingpoort {
   /** Heeft de persoon ingestemd met berichten via het portaal (B-007 art. 2:8)? */
   heeftInstemming(persoon: string): Promise<boolean>;
   voegAanvraagberichtToe(bericht: NieuwAanvraagbericht): Promise<void>;
+  /**
+   * De laatst verstrekte versie van het verslag bij de melding, met de onderwerpen, of undefined als er geen is. Voor
+   * de conceptbeschikking, de toetser en de besluitvormer (R-028, R-029).
+   */
+  laatsteVerstrekteVersie(melding: string): Promise<VerstrektVerslag | undefined>;
 }

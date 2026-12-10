@@ -291,7 +291,15 @@ TypeScript strict; geen `any` zonder reden in een commentaar.
   `voorziening`; 201 met de ontvangstbevestiging en de uiterste beslisdatum, en die als bericht) en
   `POST /meldingen/:id/aanvraag` (de consulent van de melding registreert een aanvraag per post, e-mail of balie:
   `voorziening`, `weg`, `dagVanOntvangst`); 409 bij een tweede aanvraag, 422 met `reden` bij een fout in de inhoud of
-  als aanvragen nog niet kan (R-016), 404 als het niet mag, elk met een auditregel. Na
+  als aanvragen nog niet kan (R-016), 404 als het niet mag, elk met een auditregel. De conceptbeschikking (R-028):
+  `GET /meldingen/:id/beschikking` (de aanvraag, de vaste blokken van het sjabloon, het concept en de afgeleide stand;
+  zonder aanvraag de lijst met voorzieningen), `PUT /meldingen/:id/beschikking/concept` (een versie opslaan,
+  onvolledig mag) en `POST /meldingen/:id/beschikking/aanbieden` (met `versie`; 422 met `ontbreekt`, 409 met `reden`
+  als het concept veranderde), voor de consulent van de melding. De toets (R-029; rollen `toetser` en `besluitvormer`,
+  op rol en doel zonder toewijzing): `GET /besluiten` (wat wacht op toetsen of vaststellen, vaste velden zonder
+  inhoud, een auditregel per zaak), `GET /besluiten/:aanvraag` (de aanvraag, het laatst verstrekte verslag en het
+  concept), `POST /besluiten/:aanvraag/goedkeuren` en `.../terugsturen` (met `versie`, terugsturen ook `reden`; 422
+  `eigen zaak` voor wie voorbereidde, 422 in een gemeente zonder toets, 403 met een auditregel zonder de rol). Na
   `POST /portaal/meldingen` verdeelt de systeemactor met de verdeelregel van het team (R-009). Portaal (rol `inwoner`, BSN uit
   de claim `bsn` van de gesimuleerde DigiD, ADR-0025): `GET /portaal/mijn-gegevens` (eigen gegevens uit
   de gesimuleerde BRP, zonder BSN, met een auditregel; 404 als de BRP het BSN niet kent),

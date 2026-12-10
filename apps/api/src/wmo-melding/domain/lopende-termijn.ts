@@ -39,8 +39,15 @@ export interface TermijnenVanMelding {
  * Een aanvraag telt vanaf de aanvraagdatum: op een peildatum daarvóór loopt nog de onderzoekstermijn, zodat een
  * opvraging met een eerdere peildatum (ADR-0015) klopt met wat toen gold.
  */
+export function looptBeslistermijn(
+  melding: TermijnenVanMelding,
+  peildatum: Kalenderdatum,
+): melding is TermijnenVanMelding & { readonly aanvraagdatum: Kalenderdatum } {
+  return melding.aanvraagdatum !== null && melding.aanvraagdatum <= peildatum;
+}
+
 export function bepaalLopendeTermijn(melding: TermijnenVanMelding, peildatum: Kalenderdatum): LopendeTermijn {
-  if (melding.aanvraagdatum !== null && melding.aanvraagdatum <= peildatum) {
+  if (looptBeslistermijn(melding, peildatum)) {
     const termijn = bepaalBeslistermijn(melding.aanvraagdatum);
     const { status, resterendeDagen } = bepaalTermijnstatusBeslistermijn(termijn.einddatum, peildatum);
     return {

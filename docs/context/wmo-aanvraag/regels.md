@@ -148,8 +148,10 @@ Labels: [F] feit met bron, [P] voorstel of eigen productregel, [A] aanname, [Q] 
   - De grenzen zijn een voorstel en worden later per gemeente instelbaar, zoals bij R-002.
 - Golden cases (concept): V-E13, V-E14 en V-E15; V-E29
 - Code: de termijnstatus in `apps/api/src/wmo-aanvraag/domain/termijnstatus-beslistermijn.ts` en de lopende termijn in
-  `apps/api/src/wmo-melding/domain/lopende-termijn.ts` (stap B2); de werkvoorraad en de teamwerkvoorraad gebruiken ze
-  nog niet (stap B5)
+  `apps/api/src/wmo-melding/domain/lopende-termijn.ts`; de regel per melding in
+  `apps/api/src/wmo-melding/application/werkvoorraad-regel.ts`, met het veld `termijn` in `GET /werkvoorraad`,
+  `GET /teamwerkvoorraad` en `GET /meldingen/:id` (stap B5). De zaak geeft ook `eindeOnderzoekstermijn`. De schermen
+  volgen in stap B9
 
 ## R-028 Besluit voorbereiden: de conceptbeschikking
 

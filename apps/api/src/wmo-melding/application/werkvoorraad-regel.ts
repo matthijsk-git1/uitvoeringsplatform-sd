@@ -1,25 +1,27 @@
+import type { TermijnstatusBeslistermijn } from '../../wmo-aanvraag/domain/termijnstatus-beslistermijn.js';
 import { BuitenFeestdagentabel } from '../domain/feestdagen.js';
 import { type Kalenderdatum, jaar, kalenderdatum } from '../domain/kalenderdatum.js';
+import { bepaalLopendeTermijn, looptBeslistermijn, type NaamLopendeTermijn } from '../domain/lopende-termijn.js';
+import { meldingsdatumUit } from '../domain/meldingsdatum.js';
 import { bepaalOnderzoekstermijn } from '../domain/onderzoekstermijn.js';
 import type { Status } from '../domain/status.js';
-import { meldingsdatumUit } from '../domain/meldingsdatum.js';
-import {
-  bepaalTermijnstatus,
-  ONDERZOEK_UITGEVOERD,
-  type Termijnstatus,
-  uitgevoerdOpPeildatum,
-} from '../domain/termijnstatus.js';
+import { ONDERZOEK_UITGEVOERD, type Termijnstatus, uitgevoerdOpPeildatum } from '../domain/termijnstatus.js';
 import { sorteerWerkvoorraad } from '../domain/werkvoorraad-volgorde.js';
 import type { MeldingGegevens } from './poorten.js';
 
-/** Een melding zoals de consulent hem ziet: R-001 (termijn), R-002 (termijnstatus) en R-004 (status). */
+/**
+ * Een melding zoals de consulent hem ziet: de termijn die nu loopt met haar naam (R-027), haar uiterste datum (R-001
+ * of R-026), de termijnstatus (R-002 of R-027) en de status (R-004).
+ */
 export interface WerkvoorraadRegel {
   readonly id: string;
   readonly meldingsdatum: Kalenderdatum;
   readonly status: Status;
-  /** null als de feestdagentabel het jaar niet dekt (ADR-0015). */
+  /** Welke termijn nu loopt: zonder aanvraag de onderzoekstermijn, met een aanvraag de beslistermijn (R-027). */
+  readonly termijn: NaamLopendeTermijn;
+  /** Het einde van de lopende termijn; null als de feestdagentabel het jaar niet dekt (ADR-0015). */
   readonly einddatum: Kalenderdatum | null;
-  readonly termijnstatus: Termijnstatus | null;
+  readonly termijnstatus: Termijnstatus | TermijnstatusBeslistermijn | null;
   readonly resterendeDagen: number | null;
   readonly uitleg: string;
 }
@@ -32,39 +34,57 @@ export const WERKVOORRAAD_VELDEN = [
   'id',
   'meldingsdatum',
   'status',
+  'termijn',
   'einddatum',
   'termijnstatus',
   'resterendeDagen',
   'uitleg',
 ] as const satisfies readonly (keyof WerkvoorraadRegel)[];
 
+/** Het einde van de onderzoekstermijn (R-001), of null als de feestdagentabel het jaar niet dekt (ADR-0015). */
+export function eindeOnderzoekstermijn(meldingsdatum: Kalenderdatum): Kalenderdatum | null {
+  try {
+    return bepaalOnderzoekstermijn(meldingsdatum).einddatum;
+  } catch (fout) {
+    if (!(fout instanceof BuitenFeestdagentabel)) throw fout;
+    return null;
+  }
+}
+
 export function regelVoor(melding: MeldingGegevens, peildatum: Kalenderdatum): WerkvoorraadRegel {
   const meldingsdatum = kalenderdatum(melding.meldingsdatum);
   // R-013: de dag van de eerste verstrekking in Nederlandse tijd, zoals de meldingsdatum (besluit B4).
-  const uitgevoerdOp =
+  const onderzoekUitgevoerdOp =
     melding.eersteVerstrekking === undefined || melding.eersteVerstrekking === null
       ? null
       : meldingsdatumUit(melding.eersteVerstrekking);
+  const termijnen = {
+    meldingsdatum,
+    onderzoekUitgevoerdOp,
+    aanvraagdatum:
+      melding.aanvraagdatum === undefined || melding.aanvraagdatum === null
+        ? null
+        : kalenderdatum(melding.aanvraagdatum),
+  };
+  const vast = { id: melding.id, meldingsdatum, status: melding.status };
   try {
-    const termijn = bepaalOnderzoekstermijn(meldingsdatum);
-    const status = bepaalTermijnstatus(termijn.einddatum, peildatum, uitgevoerdOp);
+    const lopend = bepaalLopendeTermijn(termijnen, peildatum);
     return {
-      id: melding.id,
-      meldingsdatum,
-      status: melding.status,
-      einddatum: termijn.einddatum,
-      termijnstatus: status.status,
-      resterendeDagen: status.resterendeDagen,
-      uitleg: termijn.uitleg,
+      ...vast,
+      termijn: lopend.termijn,
+      einddatum: lopend.einddatum,
+      termijnstatus: lopend.status,
+      resterendeDagen: lopend.resterendeDagen,
+      uitleg: lopend.uitleg,
     };
   } catch (fout) {
     if (!(fout instanceof BuitenFeestdagentabel)) throw fout;
+    const beslistermijn = looptBeslistermijn(termijnen, peildatum);
     // Een uitgevoerd onderzoek heeft het einde van de termijn niet nodig (besluit 9, concept V-TS1).
-    const uitgevoerd = uitgevoerdOpPeildatum(uitgevoerdOp, peildatum);
+    const uitgevoerd = !beslistermijn && uitgevoerdOpPeildatum(onderzoekUitgevoerdOp, peildatum);
     return {
-      id: melding.id,
-      meldingsdatum,
-      status: melding.status,
+      ...vast,
+      termijn: beslistermijn ? 'beslistermijn' : 'onderzoekstermijn',
       einddatum: null,
       termijnstatus: uitgevoerd ? ONDERZOEK_UITGEVOERD.status : null,
       resterendeDagen: null,

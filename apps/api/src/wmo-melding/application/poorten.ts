@@ -22,6 +22,11 @@ export interface MeldingGegevens {
    * of weggelaten: nog niet verstrekt. De opslag vult het altijd.
    */
   readonly eersteVerstrekking?: string | null;
+  /**
+   * De aanvraagdatum JJJJ-MM-DD (R-025), voor de lopende termijn (R-027). Null of weggelaten: geen aanvraag. De opslag
+   * vult het altijd, met één join op de aanvraag (ADR-0037).
+   */
+  readonly aanvraagdatum?: string | null;
 }
 
 export interface MeldingenLezer {

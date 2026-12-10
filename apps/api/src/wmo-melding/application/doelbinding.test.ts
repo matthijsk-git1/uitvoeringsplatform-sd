@@ -58,7 +58,9 @@ function opzet(lidmaatschappen: Record<string, Lidmaatschap[]>) {
 const rubenLeidtTeam1 = { 'MEDEWERKER-2': [{ team: 'TEAM-1', rol: 'teamleider' as const }] };
 
 describe('doelbinding: teamleider en consulent (golden cases GC-016 t/m GC-018)', () => {
-  it('GC-016: de teamwerkvoorraad toont alleen de negen vaste velden, met één auditregel per melding', async () => {
+  // GC-016 noemt negen vaste velden. Sinds R-027 (besluit 8 van briefing E) staat de naam van de lopende termijn
+  // erbij, als tiende veld `termijn`; zonder aanvraag is dat `onderzoekstermijn`. [Q] aan Matthijs: GC-016 bijwerken.
+  it('GC-016: de teamwerkvoorraad toont alleen de vaste velden, met één auditregel per melding', async () => {
     const { teamwerkvoorraad, audit } = opzet(rubenLeidtTeam1);
 
     const resultaat = await teamwerkvoorraad.voor(ruben, peildatum);
@@ -70,6 +72,7 @@ describe('doelbinding: teamleider en consulent (golden cases GC-016 t/m GC-018)'
         'id',
         'meldingsdatum',
         'status',
+        'termijn',
         'einddatum',
         'termijnstatus',
         'resterendeDagen',
@@ -83,6 +86,7 @@ describe('doelbinding: teamleider en consulent (golden cases GC-016 t/m GC-018)'
       id: 'M-1',
       meldingsdatum: '2026-10-19',
       status: 'nieuw',
+      termijn: 'onderzoekstermijn',
       einddatum: '2026-11-30',
       // R-002: meer dan 14 dagen is ruim; de case toetst alleen dat het veld er is.
       termijnstatus: 'ruim',

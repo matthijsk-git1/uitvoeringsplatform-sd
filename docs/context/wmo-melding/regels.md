@@ -87,7 +87,8 @@ Code verwijst naar het regel-ID.
   [A].
 - De grenzen zijn een voorstel en worden later per gemeente configureerbaar binnen kaders.
 - Golden cases: GC-004 tot en met GC-008, en GC-010; GC-124
-- Code: `apps/api/src/wmo-melding/domain/termijnstatus.ts`; de regel per melding in `werkvoorraad-regel.ts`
+- Code: `apps/api/src/wmo-melding/domain/termijnstatus.ts`; de regel per melding in `werkvoorraad-regel.ts`. Met een
+  aanvraag loopt de beslistermijn en geldt R-027 (`docs/context/wmo-aanvraag/regels.md`)
 
 ## R-003 Sortering werkvoorraad
 
@@ -101,7 +102,7 @@ Code verwijst naar het regel-ID.
   volgens deze regel [P] (besluit 9; bevestigd door Matthijs op 2026-12-09 met GC-125). Zo staat bovenaan wat nog binnen
   de termijn moet.
 - Golden cases: GC-009; GC-125
-- Code: `apps/api/src/wmo-melding/domain/werkvoorraad-volgorde.ts`
+- Code: `apps/api/src/wmo-melding/domain/werkvoorraad-volgorde.ts`; de einddatum is die van de lopende termijn (R-027)
 
 ## R-004 Status van een melding
 

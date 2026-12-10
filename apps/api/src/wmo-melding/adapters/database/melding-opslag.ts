@@ -1,4 +1,4 @@
-import type { Kysely, Selectable } from 'kysely';
+import { type Kysely, type Selectable, sql } from 'kysely';
 import { type AuditRegel, auditrij } from '../../../audit/audittrail.js';
 import type { MeldingTabel, Schema } from '../../../database/schema.js';
 import type { GemeenteId } from '../../../gemeente/gemeente.js';
@@ -26,9 +26,14 @@ export interface MeldingRecord {
   team: string;
   /** ISO-tijdstip van de eerste verstrekking van het verslag, of null (R-013; voor de termijnstatus, besluit 9). */
   eersteVerstrekking: string | null;
+  /** De aanvraagdatum JJJJ-MM-DD, of null zonder aanvraag (R-025; voor de lopende termijn, R-027). */
+  aanvraagdatum: string | null;
 }
 
-type MeldingRij = Selectable<MeldingTabel> & { eerste_verstrekking: Date | string | null };
+type MeldingRij = Selectable<MeldingTabel> & {
+  eerste_verstrekking: Date | string | null;
+  aanvraagdatum: string | null;
+};
 
 const naarRecord = (rij: MeldingRij): MeldingRecord => ({
   id: rij.id,
@@ -37,9 +42,10 @@ const naarRecord = (rij: MeldingRij): MeldingRecord => ({
   status: parseStatus(rij.status),
   team: rij.team,
   eersteVerstrekking: rij.eerste_verstrekking === null ? null : new Date(rij.eerste_verstrekking).toISOString(),
+  aanvraagdatum: rij.aanvraagdatum,
 });
 
-/** De melding met het tijdstip van de eerste verstrekking van het verslag (R-013), in één query. */
+/** De melding met het tijdstip van de eerste verstrekking van het verslag (R-013) en de aanvraagdatum, in één query. */
 const meldingen = (db: Kysely<Schema>) =>
   db
     .selectFrom('melding')
@@ -51,6 +57,15 @@ const meldingen = (db: Kysely<Schema>) =>
         .whereRef('verslag.melding', '=', 'melding.id')
         .select((e) => e.fn.min('verslagversie.verstrekt_op').as('eerste'))
         .as('eerste_verstrekking'),
+    )
+    // Hoogstens één aanvraag per melding (uniek, migratie 0029). Alleen de datum; de aanvraag zelf is van de context
+    // wmo-aanvraag (ADR-0037: één query met een join, geen lus).
+    .select((eb) =>
+      eb
+        .selectFrom('aanvraag')
+        .whereRef('aanvraag.melding', '=', 'melding.id')
+        .select(sql<string>`to_char(aanvraag.aanvraagdatum, 'YYYY-MM-DD')`.as('datum'))
+        .as('aanvraagdatum'),
     );
 
 /** Opslag van meldingen; elke aanroep is gebonden aan één gemeente (ADR-0012). */
@@ -64,7 +79,7 @@ export class MeldingOpslag implements MeldingenSchrijver, MeldingInhoudLezer, Op
   /** Zonder status wordt een melding nieuw (R-004). */
   async opslaan(
     gemeente: GemeenteId,
-    melding: Omit<MeldingRecord, 'status' | 'eersteVerstrekking'> & { status?: Status },
+    melding: Omit<MeldingRecord, 'status' | 'eersteVerstrekking' | 'aanvraagdatum'> & { status?: Status },
   ): Promise<void> {
     await this.#databases
       .voor(gemeente)

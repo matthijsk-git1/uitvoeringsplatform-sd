@@ -1,0 +1,80 @@
+# Dreigingsmodel: de toewijzing naar de aanbieder
+
+Stand 2026-12-10, bij ADR-0038 en ADR-0039 (beide voorgesteld) en de regels R-031 tot en met R-033
+(`docs/context/wmo-aanvraag/regels.md`). **Er is nog niets gebouwd:** elke maatregel is een voorstel [P] voor fase C
+van `docs/ontwerp/plan-stap-8-en-9.md`, met de stap erbij.
+
+Kort dreigingsmodel voor stap 9: na een bekendgemaakte toekenning in natura maakt de systeemactor een toewijzing en
+zet een WMO301 in de uitgaande wachtrij; de ketenverzender biedt haar aan een nagebootste keten aan en verwerkt het
+retourbericht. Dit is, na de kennisgever, het tweede onderdeel dat gegevens aan een partij buiten de gemeente geeft,
+en het eerste dat een BSN verstuurt. In de PoC gaat er niets echt naar buiten: de keten is een adapter in het proces.
+Methode: STRIDE per vertrouwensgrens. Wat in `werkvoorraad.md`, `kennisgeving.md`, `cluster.md` en `besluit.md` staat,
+geldt hier ook. Alleen synthetische data.
+Labels: [F] feit, [P] voorstel, [A] aanname, [Q] open vraag.
+
+## Wat er beschermd wordt
+
+- De gegevens in het bericht: BSN, naam, geboortedatum, geslacht en adres van de cliënt, en welke voorziening hij
+  krijgt. Samen zeggen ze iets over iemands gezondheid.
+- Alles wat de aanbieder niet nodig heeft: het verslag, de motivering, documenten, de hulpvraag (B-001 art. 5.2.1 lid
+  2 onder a).
+- De opdracht zelf: één toewijzing per toekenning, met één toewijzingsnummer; niet dubbel, niet naar de verkeerde
+  aanbieder, niet vóór de bekendmaking.
+- Het bewijs van de verstrekking: wat, aan wie, wanneer (B-020 art. 15 lid 1).
+- De cliënt voor wie overdracht gevaarlijk is (B-002 OP003).
+
+## Route en vertrouwensgrenzen
+
+| Grens | Wat erover gaat | Wie aan de andere kant staat |
+| --- | --- | --- |
+| G1 API → wachtrij | Bij het bekendmaken: de toewijzing en het bericht met de XML, in één transactie | De app-rol van de gemeente |
+| G2 wachtrij → ketenverzender | De verzender leest de berichten en schrijft pogingen, retourberichten, taken en de audit | De rol `ketenverzender_<gemeente>` |
+| G3 ketenverzender → keten | De XML naar de aanbieder; het retourbericht terug. In de PoC een adapter in hetzelfde proces | Later: VECOZO, het schakelpunt en de aanbieder (B-046) |
+| G4 consulent → API | De taak bekijken, opnieuw versturen, "niet via het berichtenverkeer" zetten | Iedere medewerker met de rol `consulent` en een toewijzing |
+| G5 inwoner → API | De verstrekking in "wie zag mijn gegevens" | De cliënt zelf |
+| G6 build → XSD's | Het script haalt de XSD's op bij istandaarden.nl | De bron buiten de repository (ADR-0039 optie 2A) |
+
+## Dreigingen en maatregelen
+
+| # | Dreiging | Maatregel | Stand |
+| --- | --- | --- | --- |
+| KB-S1 | Het bericht gaat naar de verkeerde aanbieder | De aanbieder en de AGB-code komen uit de configuratie van de gemeente, niet uit invoer van een medewerker; één aanbieder per gemeente in de PoC | [P] stap C2. [Q] Met meer aanbieders: wie kiest, en hoe wordt dat getoetst |
+| KB-S2 | Een vervalst retourbericht keurt een toewijzing goed of af | In de PoC komt het retourbericht uit de adapter in het eigen proces. Een retourbericht wordt alleen verwerkt als het verwijst naar een eigen bericht dat op retour wacht, en hoogstens één keer (uniek, IV028) | [P] stap C4. [Q] Bij een echte aansluiting: de authenticatie van VECOZO (certificaten); buiten de PoC |
+| KB-S3 | Iemand geeft zich uit voor de systeemactor | Een token met de rol `systeem` is ongeldig; de verzender heeft geen token en geen route, alleen een databaserol | [F] het patroon (kennisgever); [P] stap C4 |
+| KB-T1 | Twee berichten of twee toewijzingsnummers voor één toekenning | Uniek op de beschikking; het toewijzingsnummer en de berichtidentificatie uit een reeks van de gemeente, uniek; een slot per bericht en hoogstens één poging `aangenomen`; `opnieuw versturen` neemt de lock op de melding (R-033, V-K12) | [P] stap C2, C4 en C5; tests met twee verzenders en met twee transacties (LES-0015) |
+| KB-T2 | De XML in de wachtrij wordt veranderd tussen maken en versturen | `uitgaand_bericht` is alleen toevoegen; de verzender heeft geen UPDATE. Bij ADR-0038 optie 3A is de XML een momentopname | [P] stap C2; integratietest per rol |
+| KB-T3 | Een kwaadaardig of kapot retourbericht (XXE, een XML-bom, een veel te groot bericht) | De parser draait als WebAssembly zonder bestandssysteem of netwerk (ADR-0039 optie 1A); een grens aan de grootte vóór het lezen; het retourbericht wordt eerst tegen de XSD van de WMO302 gevalideerd; alleen de verwachte velden worden overgenomen | [P] stap C1 en C4. [A] In de PoC komt het retourbericht uit eigen code; de maatregelen zijn voor de echte aansluiting, en worden nu al getest |
+| KB-T4 | De XSD's zijn bij de bron vervangen | Een vaste sha256 op de zip (B-056); bij een afwijking faalt het script en de build | [P] stap C1 |
+| KB-T5 | Tekst van een medewerker komt in de XML terecht en breekt haar, of smokkelt gegevens mee | Het bericht bevat geen vrije tekst: geen commentaar (OP191, K6). Namen en adressen komen uit de BRP en worden bij het schrijven ge-escaped; elk bericht wordt tegen de XSD gevalideerd | [P] stap C1 |
+| KB-R1 | De gemeente kan niet aantonen wat ze aan de aanbieder gaf, of wanneer | De bewaarde XML, elke poging als rij, en een auditregel per verstrekking met de systeemactor, het doel, de persoon, de aanbieder en de berichtidentificatie (K6) | [P] stap C4 |
+| KB-R2 | Niemand merkt dat het retourbericht uitblijft | De verzender signaleert het zelf (OP090): een taak op de werkdag na de retourtermijn (R-032, V-K6) | [P] stap C5. [F] In de praktijk wordt dit nu niet bewaakt (I-004) |
+| KB-R3 | Een consulent ontkent "niet via het berichtenverkeer" of opnieuw versturen | Een verplichte reden en een auditregel per handeling, met de consulent als actor | [P] stap C3 en C5 |
+| KB-I1 | Meer gegevens naar de aanbieder dan nodig | Alleen de verplichte elementen en het product; een test die de elementen van het bericht tegen een vaste lijst legt, en die faalt op relaties, juridische status, vertegenwoordiging of commentaar (V-K4) | [P] stap C1. [Q] voor de privacy officer: het adres en het geslacht zijn verplicht in de standaard (TR061); de optionele gegevens blijven weg |
+| KB-I2 | Via de verzender, een weg naar buiten, gegevens uit de database weglekken | Bij ADR-0038 optie 3A leest de rol `ketenverzender_<gemeente>` alleen de wachtrij: geen `persoon`, `melding`, `verslag`, `beschikking` of `document`; geen sleutels van de objectopslag; NetworkPolicy: alleen naar postgres | [P] stap C2, C4 en C7; getoetst per rol en in `controleer-afscherming.sh`. Bij optie 3B vervalt dit grotendeels |
+| KB-I3 | Het BSN of het adres in een log, de audit, een taak of een foutmelding | De log noemt alleen gemeenten, aantallen en ID's van berichten; een mislukte poging krijgt een vaste reden, nooit de fout van de keten; de taak noemt de retourcode, niet de cliënt; de omgevingstest zoekt het test-BSN in de log van de verzender | [P] stap C4 en C5; het patroon bestaat [F] (KG3) |
+| KB-I4 | Het BSN staat nu ook in de wachtrij, en dus in elke back-up | Dezelfde database en dezelfde back-up als `persoon`, waar het BSN al staat; de app-rol krijgt geen SELECT op de XML. Bewaren en vernietigen: stap 10 | [P] stap C2. [Q] Hoe lang de XML blijft: met P9 |
+| KB-I5 | Een cliënt voor wie overdracht gevaarlijk is, krijgt toch een bericht | "Niet via het berichtenverkeer" wordt gezet vóór het aanbieden van het concept, dus vóór de bekendmaking; er komt dan niets in de wachtrij (R-031, V-K3) | [P] stap C3. [Q] Wordt het risico pas na de bekendmaking duidelijk, dan is het bericht mogelijk al weg; intrekken hoort niet bij stap 9 (K9) |
+| KB-I6 | De inwoner weet niet dat zijn gegevens naar de aanbieder gingen | De verstrekking staat in "wie zag mijn gegevens" als automatisch, met het doel en de naam van de aanbieder (V-K13) | [P] stap C6 |
+| KB-I7 | Het retourbericht bij afkeur bevat de cliënt (OP065) en blijft liggen | Alleen de uitkomst en de retourcodes worden bewaard, niet de teruggestuurde cliëntgegevens | [P] stap C4 |
+| KB-D1 | De keten is traag of weg, en het besluit of de API hangt | De API praat niet met de keten; de verzender is een eigen proces. Een time-out per poging; opnieuw na vijf minuten; een taak als het te lang duurt (ADR-0038 optie 4A) | [P] stap C4 |
+| KB-D2 | De verzender stopt door een weggevallen verbinding | Luistert op `error` van de pool (LES-0012); een hartslag met een exec-probe; Kubernetes herstart | [P] stap C4 en C7; het patroon bestaat [F] |
+| KB-D3 | De XSD's zijn niet op te halen en de build faalt | De zip in de cache van CI op de checksum; een duidelijke melding. [Q] Blijft de bron weg, dan kan er niet gebouwd worden tot optie 2B van ADR-0039 mag | [P] stap C1 |
+| KB-D4 | De validatie van de XML faalt bij het bekendmaken en blokkeert het besluit | Alles wat de XML nodig heeft, is bij het aanbieden getoetst; een unittest valideert de XML van elk product | [P] stap C1 en C3. [Q] in ADR-0038 (3A of 3B, of een taak in plaats van een fout) |
+| KB-E1 | De systeemactor krijgt met het nieuwe doel meer dan bedoeld | `levering door aanbieder` alleen bij de systeemactor `ketenverzender`; `rol-doel.test.ts` legt de lijst naast R-005 | [P] stap C3 |
+| KB-E2 | Een lek in de XML-bibliotheek of de gebakken libxml2 | Eén pakket zonder afhankelijkheden, als WebAssembly zonder IO; Dependabot. Trivy ziet de gebakken libxml2 niet | [P] stap C1. [Q] Een controle op de versie van libxml2 in het pakket, zoals voor Node in distroless (ADR-0022) |
+| KB-E3 | Na een herstel uit een back-up gaat een bericht opnieuw uit | Dezelfde identificatie; de keten keurt een dubbele af (TR056) en dat geeft een taak; `herstel.sh` meldt berichten zonder poging die vóór de back-up zijn gemaakt | [P] stap C7; `oefen-herstel.sh` oefent het |
+
+## Acties
+
+| # | Actie | Wanneer |
+| --- | --- | --- |
+| KB-A1 | Akkoord op ADR-0038 en ADR-0039, met de vragen daarin | Vóór fase C |
+| KB-A2 | De servicedesk van iStandaarden: wat een werkdag is (K2), de voorwaarden voor de XSD's en de codelijst (K5, K8) | Tijdens fase B |
+| KB-A3 | De privacy officer: de optionele gegevens, het adres in het bericht en de verstrekking in "wie zag mijn gegevens" (K6) | Vóór echte gegevens |
+| KB-A4 | Dit model nalopen na elke stap van fase C, en de [A]'s opnieuw bij de uitrol in het cluster (LES-0008) | Bij elke pull request van fase C; stap C7 |
+| KB-A5 | Een echte aansluiting (VECOZO): een eigen dreigingsmodel voor certificaten, het transport en de authenticatie van retourberichten | Buiten de PoC |
+
+## Buiten dit model
+
+- Wijzigen en intrekken van een toewijzing, een pgb, declaraties en de andere berichten van iWmo: buiten stap 9.
+- De beschikking zelf: `besluit.md`.

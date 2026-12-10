@@ -1,0 +1,180 @@
+# ADR-0037: Aanvraag en beschikking: een eigen module, de rollen toetser en besluitvormer, en de regel in de audit
+
+- Status: voorgesteld
+- Datum: 2026-12-10
+- Beslisser: Matthijs (nog niet besloten). Niets hiervan wordt gebouwd voor zijn akkoord (fase B van
+  `docs/ontwerp/plan-stap-8-en-9.md`).
+
+## Context
+
+[F] Stap 8 van de walking skeleton: de inwoner doet een aanvraag, de consulent bereidt het besluit voor, in Vlietdorp
+toetst een tweede medewerker, en wie het mandaat heeft stelt vast en maakt bekend. De regels staan in
+`docs/context/wmo-aanvraag/regels.md` (R-025 tot en met R-030), de besluiten in `besluiten-briefing-e.md` (besluit 1
+tot en met 11) en in het plan (PL1 tot en met PL9, besloten op 2026-12-10).
+
+[F] Wat er al ligt en hier meespeelt:
+
+- De melding met haar status, toewijzing en termijnen in `apps/api/src/wmo-melding/`; de context sluit aanvraag en
+  besluit uit.
+- Autorisatie op toewijzing voor de consulent (ADR-0015), op teamleiderschap (ADR-0020) en op rol en doel zonder
+  toewijzing voor het contactmoment (ADR-0032).
+- Afleiden in plaats van bijwerken (ADR-0029): de app-rol voegt toe en wijzigt bijna niets; de stand volgt uit wat er
+  is gebeurd.
+- De lock op de melding voor elke schrijvende use case (ADR-0033, LES-0015).
+- De audit met `actor`, `actortype`, `handeling`, `objecttype`, `object_id` en `doel`; "wie zag mijn gegevens" leidt
+  de lijst daaruit af, met een tak per objecttype en "één doel, één rol" voor medewerkers (ADR-0036).
+- `.claude/rules/domein.md`: "de regel in de audit volgt pas met een ADR, bij het besluit (stap 8)". Besluit 11: dat
+  ADR hoort bij deze stap.
+- Een migratie op `audit` is riskant voor het herstel dat auditregels van na de back-up bewaart (LES-0014).
+
+[P] Dit ADR beslist zes dingen die later duur zijn om terug te draaien: de grens van de module, de opslag, de
+autorisatie van toetser en besluitvormer, de instelling per gemeente, wat er in de audit komt, en de doelen.
+
+## Opties
+
+### 1. De grens van de module (PL7: een eigen module)
+
+- **A. `apps/api/src/wmo-aanvraag/` met een eigen `domain/`, `application/` en `adapters/`. De module leest de melding
+  via een poort die `wmo-melding` aanbiedt, en schrijft nooit zelf in de tabellen van de melding.** [P]
+  - `wmo-melding` biedt aan: de melding met cliënt, toewijzing en instemming; of aanvragen mogelijk is (R-016); de lock
+    (`vergrendelMelding`); en één schrijvende functie `rondAf` die de status naar `afgerond` zet, in de transactie van
+    de aanroeper.
+  - `wmo-aanvraag` biedt aan: de aanvraagdatum van een melding, zodat de werkvoorraad de lopende termijn kan tonen
+    (R-027). De regel voor de werkvoorraad blijft in `wmo-melding`.
+  - Voor: de afhankelijkheid loopt twee kanten op, maar elke kant via één smalle poort. Een lintregel of test kan
+    bewaken dat `wmo-aanvraag` geen bestand uit `wmo-melding/adapters` importeert.
+  - Tegen: de status `afgerond` verandert door een andere module dan die de status bezit; de functie `rondAf` moet
+    dat scherp houden.
+- B. `wmo-aanvraag` schrijft de status van de melding zelf.
+  - Tegen: twee modules schrijven dezelfde tabel; R-004 heeft dan twee eigenaren.
+
+### 2. De opslag
+
+- **A. Vijf tabellen in de gemeentedatabase waar de app-rol alleen aan toevoegt; de stand wordt afgeleid.** [P]
+
+  | Tabel | Een rij is | Bijzonder |
+  | --- | --- | --- |
+  | `aanvraag` | Eén aanvraag: melding, voorziening, aanvraagdatum, tijdstip van ontvangst (of van registreren), de weg, wie | Uniek op de melding (PL2); geen UPDATE, geen DELETE |
+  | `conceptbeschikking` | Eén opgeslagen versie van het concept: aanvraag, volgnummer, motivering, ingangsdatum, einddatum, omvang, "niet via het berichtenverkeer" met reden, wie, wanneer | Elke keer opslaan is een nieuwe rij; de laatste telt |
+  | `aanbieding` | De consulent biedt één versie van het concept aan | Verwijst naar de versie |
+  | `toets` | De uitkomst van de toets op één aanbieding: `goedgekeurd` of `teruggestuurd`, met de reden | Hoogstens één per aanbieding |
+  | `beschikking` | De vastgestelde en bekendgemaakte beschikking: aanvraag, de versie van het concept, de volledige tekst als momentopname, de versie van het sjabloon, dagtekening, tijdstip, wie | Uniek op de aanvraag; verandert nooit |
+
+  - De stand van R-029 volgt eruit: geen aanbieding van de laatste versie is `concept`; een aanbieding zonder toets
+    is `wacht op toets` (of, bij de instelling `nooit`, `wacht op vaststellen`); een toets `teruggestuurd` is
+    `teruggestuurd`; een toets `goedgekeurd` op de laatste versie is `wacht op vaststellen`; een rij in `beschikking`
+    is `bekendgemaakt`.
+  - "De goedkeuring vervalt als het concept verandert" en "wie voorbereidde" (iedereen met een rij in
+    `conceptbeschikking` of `aanbieding` voor deze aanvraag) volgen vanzelf, zonder vlag.
+  - Voor: hetzelfde patroon als verslag, reacties en correcties (ADR-0028, ADR-0029); geen UPDATE-recht; elke stap
+    blijft bewijs.
+  - Tegen: meer rijen dan bij het concept van het verslag, dat bij opslaan wordt vervangen (R-012). De motivering
+    staat er dan in elke opgeslagen versie; dat zijn persoonsgegevens die langer blijven dan nodig is. [Q] voor de
+    privacy officer, samen met de vraag over werkaantekeningen (GC-069).
+- B. Eén tabel `beschikking` met een kolom `stand`, bijgewerkt bij elke stap.
+  - Voor: eenvoudiger te lezen.
+  - Tegen: de app-rol krijgt UPDATE; wie wat wanneer deed, staat dan alleen in de audit; "de goedkeuring vervalt"
+    wordt code die een vlag terugzet.
+- C. Zoals A, maar het concept wordt bij opslaan vervangen (zoals R-012) en alleen de aangeboden versie wordt een rij.
+  - Voor: geen oude versies van de motivering.
+  - Tegen: UPDATE op één tabel; "wie voorbereidde" moet dan apart worden bijgehouden.
+
+### 3. De autorisatie van toetser en besluitvormer
+
+- **A. Op rol en doel, zonder toewijzing, zoals het contactmoment (ADR-0032). De use case beslist wat ze zien.** [P]
+  - De rollen `toetser` en `besluitvormer` staan in de realm. `token-controle.ts` weigert beide samen met `inwoner` of
+    `beheerder`; samen met `teamleider` of `consulent` mag (besluit 6, PL5).
+  - De toegang geldt voor elke aanvraag in de gemeente die op toetsen of vaststellen wacht, niet voor andere zaken.
+    Een beschikking die niet (meer) wacht, geeft `404` met een auditregel.
+  - Wat ze zien, staat vast in de use case: de aanvraag, de laatst verstrekte versie van het verslag en het concept;
+    nooit documenten of werkaantekeningen (R-029). Een vaste veldenlijst met een test, zoals bij de teamwerkvoorraad.
+  - De lijst `GET /besluiten` (PL6) geeft vaste velden zonder inhoud en schrijft een auditregel per getoonde zaak.
+  - Een weigering schrijft altijd een auditregel `<handeling> geweigerd` (de routes krijgen `@ToegangInUseCase`,
+    ADR-0020), ook zonder de rol: dan `403`. Dat wijkt af van beheer, waar `403` geen auditregel geeft (R-023): hier is
+    het object een zaak van een inwoner.
+  - Voor: toetser en besluitvormer zijn een rol per gemeente, los van het team (T7); er is geen toewijzing om op te
+    toetsen.
+  - Tegen: een besluitvormer kan elke wachtende zaak in de gemeente openen. De audit en "wie zag mijn gegevens" maken
+    het zichtbaar; een beperking per team kan later.
+- B. Een toewijzing van de beschikking aan één toetser of besluitvormer.
+  - Voor: minder mensen zien een zaak.
+  - Tegen: iemand moet toewijzen, en bij afwezigheid opnieuw; geen besluit vraagt erom.
+
+### 4. De instelling per gemeente
+
+[F] Nodig per gemeente: de toets (`altijd` of `nooit`), de functie voor de ondertekening, de verwijzing naar het
+mandaatbesluit, en de lijst met voorzieningen (R-025, R-028).
+
+- **A. In de gemeentedatabase, als tabellen die alleen de beheerrol vult (een migratie voor de testgemeenten); de
+  app-rol leest ze.** [P]
+  - Voor: het is gegeven van de gemeente, gaat mee in back-up en herstel, en een beschikking kan verwijzen naar de
+    instelling die gold. Een scherm voor beheer kan later, met de trigger van ADR-0035.
+  - Tegen: een migratie met synthetische inhoud per gemeente, zoals bij de teams.
+- B. In de omgeving (`.env`, ConfigMap), zoals `GEMEENTEN`.
+  - Voor: geen tabel.
+  - Tegen: een wijziging is een uitrol; de instelling die gold bij een oud besluit is niet terug te vinden.
+
+### 5. De audit, en "de regel in de audit"
+
+[P] Nieuwe handelingen, elk met de geweigerde variant: `aanvragen`, `aanvraag registreren`,
+`beschikking voorbereiden` (opslaan en aanbieden), `toetsen`, `terugsturen`, `vaststellen en bekendmaken`, en
+`raadplegen` voor het lezen. Nieuwe objecttypen: `aanvraag` en `beschikking`; een weigering vóór er een aanvraag
+is, schrijft op `melding`.
+
+Voor de regel (het regel-ID waaronder het systeem iets besliste):
+
+- **A. Geen kolom in de audit. De regel staat waar iemand hem leest: in het antwoord van het domein (de reden van een
+  weigering, de uitleg van de termijn) en bij de beschikking, die de versie van het sjabloon en het wettelijk
+  voorschrift vastlegt.** [P]
+  - Voor: geen migratie op `audit` (LES-0014); de audit blijft zeggen wie, wat, waarvoor. Welke regel gold, volgt uit
+    de handeling en het tijdstip, en de regels hebben een geldigheid.
+  - Tegen: wie uit de audit alleen wil weten "op grond van welke regel", moet de handeling vertalen.
+- B. Een kolom `regel` in `audit`, gevuld voor nieuwe regels.
+  - Voor: de regel staat bij elke handeling.
+  - Tegen: een migratie op `audit`, met een herstel uit een back-up van daarvóór als toets; oude regels hebben hem
+    niet; elke use case (ruim dertig) moet hem meegeven.
+- C. De regel in de tekst van de handeling ("toetsen geweigerd (R-029)").
+  - Tegen: de handeling is een vaste lijst waar tests en "wie zag mijn gegevens" op rekenen.
+
+### 6. De doelen
+
+[F] Elk doel van een medewerker hoort bij precies één rol (ADR-0036); `rol-doel.test.ts` bewaakt het.
+
+- **A. Drie nieuwe doelen:** `aanvraag doen` (inwoner; grondslag B-001 art. 2.3.5 lid 1), `besluit toetsen`
+  (toetser) en `besluit nemen` (besluitvormer), de laatste twee met de grondslag van `besluit voorbereiden` (B-001
+  art. 5.1.1 lid 1, voor art. 2.3.5) [A: eigen lezing]. De consulent registreert een aanvraag met
+  `besluit voorbereiden`. Elk doel krijgt een tekst in `DOEL_TEKST` (R-024). [P]
+- B. De inwoner vraagt aan met `reageren op eigen zaak`.
+  - Tegen: dat doel gaat over het verslag en heeft art. 2.3.2 als grondslag, niet art. 2.3.5.
+
+## Besluit
+
+Nog niet besloten. **Voorstel [P]: 1A, 2A, 3A, 4A, 5A en 6A.**
+
+Bij akkoord volgen in fase B: aanvullingen op ADR-0012 (de grants: de app-rol krijgt alleen `SELECT` en `INSERT` op de
+vijf tabellen en `SELECT` op de instellingen), ADR-0024 (de doelen), ADR-0031 (de berichtsoorten
+`ontvangstbevestiging aanvraag` en `beschikking`), ADR-0033 (elke schrijvende use case van deze module neemt de lock
+op de melding) en ADR-0036 (takken voor `aanvraag` en `beschikking`).
+
+Vragen aan Matthijs bij dit ADR:
+
+- [Q] R-028: kent stap 8 alleen de aangevraagde voorziening toe (voorstel), of mag de consulent een andere kiezen?
+- [Q] Optie 2A of 2C: mogen oude versies van een concept met de motivering blijven staan?
+- [Q] Optie 3A: een auditregel bij een weigering op de rol (anders dan bij beheer)?
+
+## Gevolgen
+
+- Positief:
+  - De domeinlaag van de melding groeit niet; de nieuwe context heeft een eigen plek met eigen regels. [P]
+  - Geen UPDATE-recht erbij en geen migratie op `audit`. [P]
+  - Elke stap (opslaan, aanbieden, toetsen, vaststellen) is terug te vinden, ook zonder de audit. [P]
+- Negatief:
+  - "Wie zag mijn gegevens" krijgt twee objecttypen erbij; vergeet de adapter er een, dan ziet de inwoner de toets of
+    het besluit niet. Een test per objecttype vangt dat (ADR-0036). [P]
+  - Twee modules hangen via poorten aan elkaar; de werkvoorraad vraagt per melding de aanvraagdatum op. [P] Eén query
+    met een join in de adapter, geen lus.
+  - Een besluitvormer kan elke wachtende zaak in de gemeente openen (optie 3A). [F]
+  - Een back-up van vóór de migratie kent de tabellen niet; de migratie moet ook op een herstelde database slagen
+    (LES-0014). [F]
+- Omkeerbaarheid: 1 en 3 zijn code en kunnen later anders. 2 is duur na de eerste echte beschikking: de tabellen zijn
+  dan bewijs. 5A laat B later toe, voor nieuwe regels. 4A naar B kan altijd; andersom ook.

@@ -1,6 +1,7 @@
 #!/bin/bash
 # Zegt of de zware jobs omgeving en images moeten draaien voor een set gewijzigde paden (ADR-0021,
-# aanvulling 2026-12-08). Leest paden van stdin, één per regel, zoals `git diff --name-only`. Schrijft
+# aanvulling 2026-12-08). Op een push naar main ook voor cluster: de paden sinds de vorige commit van main
+# (aanvulling 2026-12-10). Leest paden van stdin, één per regel, zoals `git diff --name-only`. Schrijft
 # precies `ja` of `nee` op stdout; de reden gaat naar stderr. Exitcode altijd 0.
 #
 # Andersom dan scripts/ci/cluster-nodig.sh: hier staat wat mag overslaan, niet wat moet draaien. `nee`

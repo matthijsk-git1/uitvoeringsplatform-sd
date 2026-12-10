@@ -1,7 +1,8 @@
 #!/bin/bash
 # Test scripts/ci/wijzigingen.sh, de job wijzigingen van ci.yml, op een wegwerprepository met git: per soort pull
 # request welke jobs draaien, en vooral wanneer alles moet draaien (LES-0007): een onbekende gebeurtenis, een diff
-# die niet lukt, een BASE of HEAD die geen commit-SHA is, en op main een al-groen.mjs dat faalt of onzin zegt. Een
+# die niet lukt, een BASE of HEAD die geen commit-SHA is, en op main een al-groen.mjs dat faalt of onzin zegt, of een
+# push waarvan niet vaststaat dat hij alleen documentatie raakt. Een
 # job die ten onrechte overslaat, telt als geslaagd (LES-0003). al-groen.mjs en poort.mjs zelf zijn getest in
 # test-al-groen.sh en test-poort.sh; hier staat er een nep-`node` voor. Aan het eind: ci.yml en wijzigingen.sh noemen
 # dezelfde jobs, dezelfde `if` en dezelfde cron, en ci.yml geeft de poort wat hij nodig heeft. Vereist bash en git.
@@ -69,6 +70,7 @@ chmod +x "$werk/bin/node"
 JOBS="controles geheimen kwetsbaarheden sast images cluster images_van_anderen omgeving"
 
 # Draait het script en vergelijkt de outputs. `verwacht`: acht woorden in de volgorde van JOBS, elk ja of nee.
+# Voor een push naar main zet de test REF, VOOR en SHA; zonder die drie beslist op main alleen al-groen.mjs.
 geval_jobs() { # omschrijving, verwacht, GEBEURTENIS, BASE, HEAD
   local omschrijving="$1" verwacht="" uit="$werk/uit" samenvatting="$werk/samenvatting" status=0 gekregen job i=0 woorden
   # shellcheck disable=SC2206 # acht woorden, bewust gesplitst
@@ -77,6 +79,7 @@ geval_jobs() { # omschrijving, verwacht, GEBEURTENIS, BASE, HEAD
   : >"$uit"; : >"$samenvatting"; : >"$werk/node.log"
   PATH="$werk/bin:$PATH" NEP_LOG="$werk/node.log" NEP_GROEN="${GROEN:-}" NEP_STATUS="${STATUS:-0}" SCHEMA="${SCHEMA:-}" \
     NEP_POORT="${POORT-open\n}" NEP_POORT_STATUS="${POORT_STATUS:-0}" \
+    REF="${REF:-}" VOOR="${VOOR:-}" SHA="${SHA:-}" \
     CONTROLE_ROOT="$repo" GEBEURTENIS="$3" BASE="$4" HEAD="$5" GITHUB_OUTPUT="$uit" GITHUB_STEP_SUMMARY="$samenvatting" \
     bash "$script" >"$werk/log" 2>&1 || status=$?
   gekregen=$(tr '\n' ' ' <"$uit")
@@ -231,6 +234,52 @@ GROEN='controles\nomgeving\t\nsast\tzeven\nimages\t7\textra\ncluster 7\n' \
 GROEN='controles omgeving sast\t7\n' geval_jobs "meer namen op één regel" "$ALLES" push "" ""
 GROEN='*\t7\n' geval_jobs "een jokerteken als naam" "$ALLES" push "" ""
 GROEN='ja\t7\nnee\t7\n' geval_jobs "ja en nee als naam" "$ALLES" push "" ""
+
+echo "== Een push naar main met alleen documentatie: de zware jobs slaan over, en alleen die"
+MAIN=refs/heads/main
+REF=$MAIN VOOR=$basis SHA=$documenten geval_jobs "alleen documenten, niets al groen" "ja ja ja ja nee nee nee nee" push "" ""
+samenvatting_zegt "een job die zo overslaat, noemt de documentatie als reden" '`omgeving`: **nee** (main: alleen documentatie sinds de vorige commit' ja
+samenvatting_zegt "controles noemt de documentatie niet als reden" '`controles`: **nee**' nee
+GROEN='controles\t7\ngeheimen\t7\nkwetsbaarheden\t7\nsast\t7\n' REF=$MAIN VOOR=$basis SHA=$documenten \
+  geval_jobs "alleen documenten, de lichte jobs al groen op de pull request" "nee nee nee nee nee nee nee nee" push "" ""
+GROEN='omgeving\t48182233040\n' REF=$MAIN VOOR=$basis SHA=$documenten \
+  geval_jobs "alleen documenten, omgeving al groen" "ja ja ja ja nee nee nee nee" push "" ""
+samenvatting_zegt "een job die al groen was, houdt die reden" '`omgeving`: **nee** (al groen op de pull request, op dezelfde inhoud (run 48182233040))' ja
+GROEN='controles\t7\n' STATUS=1 REF=$MAIN VOOR=$basis SHA=$documenten \
+  geval_jobs "alleen documenten, al-groen faalt: de paden beslissen nog" "ja ja ja ja nee nee nee nee" push "" ""
+
+echo "== Een push naar main: bij twijfel over de paden alles"
+REF=$MAIN VOOR=$basis SHA=$code geval_jobs "code" "$ALLES" push "" ""
+REF=$MAIN VOOR=$basis SHA=$gemengd geval_jobs "document en code" "$ALLES" push "" ""
+REF=$MAIN VOOR=$basis SHA=$workflow geval_jobs "document en de workflow" "$ALLES" push "" ""
+REF=$MAIN VOOR=$basis SHA=$naar_docs geval_jobs "code hernoemd naar docs/" "$ALLES" push "" ""
+REF=$MAIN VOOR=$basis SHA=$uit_docs geval_jobs "document hernoemd naar apps/" "$ALLES" push "" ""
+REF=$MAIN VOOR=$basis SHA=$leeg geval_jobs "een push zonder wijziging" "$ALLES" push "" ""
+REF=$MAIN VOOR=$code SHA=$documenten geval_jobs "documenten erbij, maar de code van de vorige commit weg" "$ALLES" push "" ""
+REF=refs/heads/andere-tak VOOR=$basis SHA=$documenten geval_jobs "een andere tak dan main" "$ALLES" push "" ""
+REF=refs/tags/main VOOR=$basis SHA=$documenten geval_jobs "een tag die main heet" "$ALLES" push "" ""
+REF='' VOOR=$basis SHA=$documenten geval_jobs "REF leeg" "$ALLES" push "" ""
+REF=$MAIN VOOR='' SHA=$documenten geval_jobs "VOOR leeg" "$ALLES" push "" ""
+REF=$MAIN VOOR=$basis SHA='' geval_jobs "SHA leeg" "$ALLES" push "" ""
+REF=$MAIN VOOR=0000000000000000000000000000000000000000 SHA=$documenten geval_jobs "VOOR is alleen nullen (een nieuwe tak)" "$ALLES" push "" ""
+REF=$MAIN VOOR=$onbekend SHA=$documenten geval_jobs "VOOR staat niet in de repository" "$ALLES" push "" ""
+REF=$MAIN VOOR=$basis SHA=$onbekend geval_jobs "SHA staat niet in de repository" "$ALLES" push "" ""
+REF=$MAIN VOOR=code SHA=$documenten geval_jobs "VOOR is een taknaam, geen SHA" "$ALLES" push "" ""
+REF=$MAIN VOOR=$basis SHA=${documenten:0:12} geval_jobs "SHA is een ingekorte SHA" "$ALLES" push "" ""
+REF=$MAIN VOOR="--output=$werk/geschreven-push" SHA=$documenten geval_jobs "VOOR is een optie van git" "$ALLES" push "" ""
+if [ -e "$werk/geschreven-push" ]; then
+  echo "FOUT: een VOOR die een optie is, is aan git doorgegeven ($werk/geschreven-push bestaat)"; fouten=$((fouten + 1))
+else
+  echo "ok: een VOOR die een optie is, bereikt git niet"
+fi
+echt="$repo"; repo="$werk/geen-repo"
+REF=$MAIN VOOR=$basis SHA=$documenten geval_jobs "CONTROLE_ROOT is geen repository" "$ALLES" push "" ""
+repo="$echt"
+
+echo "== Alleen documentatie telt alleen op een push"
+for gebeurtenis in schedule workflow_dispatch merge_group; do
+  REF=$MAIN VOOR=$basis SHA=$documenten geval_jobs "$gebeurtenis met alleen documenten sinds VOOR" "$ALLES" "$gebeurtenis" "" ""
+done
 
 echo "== ci.yml en wijzigingen.sh zeggen hetzelfde"
 workflow=.github/workflows/ci.yml

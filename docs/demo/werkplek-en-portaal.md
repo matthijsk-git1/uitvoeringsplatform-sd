@@ -37,7 +37,7 @@ gegevens van echte mensen.
 
 | Gebruiker | Rol | Wat `lokaal.sh` zet |
 | --- | --- | --- |
-| `tara` | teamleider | Teamleider van Team Noord en van het standaardteam (waar portaalmeldingen komen). Geen rol consulent, dus haar startscherm is de teamwerkvoorraad |
+| `tara` | teamleider | Teamleider van Team Noord en van het standaardteam (waar portaalmeldingen komen). Geen rol consulent, dus haar startscherm is de teamwerkvoorraad. Ook toetser en besluitvormer (ADR-0037); daar is nog geen scherm voor |
 | `fatima` | consulent | Consulent in Team Noord en het standaardteam; zes meldingen, `DEMO-VD-001` tot en met `006` |
 | `daan` | consulent | Consulent in Team Noord en het standaardteam; twee meldingen, `DEMO-VD-007` en `008` |
 | `kees` | inwoner | Kees de Hoop, een gefingeerde persoon uit de testset van RvIG (B-030). Test-BSN `999990329`, in de gesimuleerde BRP en de realm |

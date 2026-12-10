@@ -24,6 +24,14 @@
         "description": "Medewerker met zicht op de werkvoorraad van een team (woordenlijst)"
       },
       {
+        "name": "toetser",
+        "description": "Medewerker die een voorbereide beschikking toetst; een rol per gemeente, los van het team (ADR-0037)"
+      },
+      {
+        "name": "besluitvormer",
+        "description": "Medewerker die namens het college een beschikking vaststelt en bekendmaakt (ADR-0037)"
+      },
+      {
         "name": "beheerder",
         "description": "Medewerker die teams, medewerkers en lidmaatschappen inricht; geen andere rol (ADR-0035)"
       },
@@ -146,7 +154,7 @@
       "firstName": "Tara",
       "lastName": "Synthetisch",
       "email": "tara@vlietdorp.example",
-      "realmRoles": ["teamleider"],
+      "realmRoles": ["teamleider", "toetser", "besluitvormer"],
       "requiredActions": []
     },
     {

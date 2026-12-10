@@ -12,6 +12,8 @@ const root = process.env.CONTROLE_ROOT
   : new URL('../../', import.meta.url);
 const map = new URL('infra/keycloak/realms/', root);
 const fouten = [];
+// De rollen van een medewerker, zoals MEDEWERKERSROLLEN in apps/api/src/authenticatie/token-controle.ts.
+const MEDEWERKERSROLLEN = ['consulent', 'teamleider', 'toetser', 'besluitvormer'];
 
 // De tabel met testinwoners: per account de gemeente en het BSN. Zonder tabel is geen inwoner toegestaan.
 const TABEL = 'apps/api/src/personen/adapters/testinwoners.ts';
@@ -59,11 +61,12 @@ for (const naam of bestanden) {
   for (const gebruiker of realm.users ?? []) {
     const rollen = gebruiker.realmRoles ?? [];
     const inwoner = rollen.includes('inwoner');
-    if (inwoner && rollen.some((rol) => rol === 'consulent' || rol === 'teamleider')) {
+    // Toetser en besluitvormer zijn ook medewerkers (ADR-0037, optie 3A; dreigingsmodel besluit.md, BS-S3).
+    if (inwoner && rollen.some((rol) => MEDEWERKERSROLLEN.includes(rol))) {
       fouten.push(`${naam}: ${gebruiker.username} is inwoner en medewerker`);
     }
     // ADR-0035 (BH2, BE-S3): wie beheert, is geen consulent, teamleider of inwoner; de API weigert zo'n token.
-    if (rollen.includes('beheerder') && rollen.some((rol) => ['consulent', 'teamleider', 'inwoner'].includes(rol))) {
+    if (rollen.includes('beheerder') && rollen.some((rol) => [...MEDEWERKERSROLLEN, 'inwoner'].includes(rol))) {
       fouten.push(`${naam}: ${gebruiker.username} is beheerder en heeft een andere rol`);
     }
     const bsns = gebruiker.attributes?.bsn ?? [];
@@ -92,5 +95,5 @@ if (fouten.length > 0) {
   process.exit(1);
 }
 console.log(
-  `ok: ${bestanden.length} realm-exports zonder testclient of wachtwoordgrant, met brute-forcebescherming, elke inwoner een testinwoner uit de tabel met het eigen testnummer, het BSN alleen in de client portaal, geen beheerder met een andere rol`,
+  `ok: ${bestanden.length} realm-exports zonder testclient of wachtwoordgrant, met brute-forcebescherming, elke inwoner een testinwoner uit de tabel met het eigen testnummer, het BSN alleen in de client portaal, geen beheerder met een andere rol, geen inwoner die ook medewerker, toetser of besluitvormer is`,
 );

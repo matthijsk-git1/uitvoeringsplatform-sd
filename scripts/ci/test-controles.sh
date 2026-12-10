@@ -118,6 +118,16 @@ realm '"users": [{"username": "proef", "realmRoles": ["beheerder"]}],' ""
 geval "beheerder zonder andere rol" ok "" node scripts/ci/controleer-realms.mjs
 realm '"users": [{"username": "proef", "realmRoles": ["beheerder", "teamleider"]}],' ""
 geval "beheerder en teamleider" fout "proef is beheerder en heeft een andere rol" node scripts/ci/controleer-realms.mjs
+realm '"users": [{"username": "proef", "realmRoles": ["beheerder", "besluitvormer"]}],' ""
+geval "beheerder en besluitvormer" fout "proef is beheerder en heeft een andere rol" node scripts/ci/controleer-realms.mjs
+realm '"users": [{"username": "proef", "realmRoles": ["beheerder", "toetser"]}],' ""
+geval "beheerder en toetser" fout "proef is beheerder en heeft een andere rol" node scripts/ci/controleer-realms.mjs
+realm '"users": [{"username": "proef", "realmRoles": ["teamleider", "toetser", "besluitvormer"]}],' ""
+geval "teamleider, toetser en besluitvormer" ok "" node scripts/ci/controleer-realms.mjs
+inwoner '["inwoner", "besluitvormer"]' '["111111111"]'
+geval "inwoner en besluitvormer" fout "is inwoner en medewerker" node scripts/ci/controleer-realms.mjs
+inwoner '["inwoner", "toetser"]' '["111111111"]'
+geval "inwoner en toetser" fout "is inwoner en medewerker" node scripts/ci/controleer-realms.mjs
 inwoner '["inwoner", "beheerder"]' '["111111111"]'
 geval "beheerder en inwoner" fout "proef is beheerder en heeft een andere rol" node scripts/ci/controleer-realms.mjs
 inwoner '["consulent"]' '["111111111"]'

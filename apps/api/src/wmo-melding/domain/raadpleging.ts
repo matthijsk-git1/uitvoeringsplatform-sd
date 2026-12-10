@@ -46,6 +46,10 @@ export interface Raadpleging {
 export const DOEL_TEKST: Readonly<Record<Doel, string>> = {
   onderzoek: 'het onderzoek naar uw situatie',
   'besluit voorbereiden': 'een besluit op uw aanvraag voorbereiden',
+  // De doelen van stap 8 (ADR-0037, optie 6A). Voorstel; Matthijs stelt de teksten vast (WZ9), bij het portaal (B8).
+  'besluit toetsen': 'het besluit op uw aanvraag controleren',
+  'besluit nemen': 'het besluit op uw aanvraag nemen',
+  'aanvraag doen': 'een aanvraag doen',
   'termijnen bewaken': 'bewaken dat uw melding op tijd wordt behandeld, zonder de inhoud',
   'werk verdelen': 'uw melding aan een consulent toewijzen',
   'persoon koppelen': 'vaststellen wie u bent, met uw BSN',

@@ -133,7 +133,8 @@ Code verwijst naar het regel-ID.
 
 - Bron: eigen productregel [P] op wettelijke grondslagen. ADR-0024 (besloten 2026-10-20), besluit
   P5 in `besluiten-personen-en-doelen.md`. De grondslag staat per doel in de lijst, bijvoorbeeld
-  B-001, art. 5.1.1 lid 1 voor `onderzoek` [F]. De doelen voor beheer: ADR-0035, BH7 (besloten 2026-12-07).
+  B-001, art. 5.1.1 lid 1 voor `onderzoek` [F]. De doelen voor beheer: ADR-0035, BH7 (besloten 2026-12-07). De doelen
+  en rollen voor aanvraag en beschikking: ADR-0037, optie 3A en 6A (besloten 2026-12-10).
 - Geldig: vanaf 2026-10-20; productregel, geen wettelijke ingangsdatum.
 - Regel:
   - Elke auditregel heeft een doel uit een gesloten lijst. Een doel zegt waarvoor iemand gegevens
@@ -155,13 +156,20 @@ Code verwijst naar het regel-ID.
     - consulent: `onderzoek`, `besluit voorbereiden`, `persoon koppelen`, `contact vastleggen` en
       `melding ontvangen` (R-019)
     - teamleider: `termijnen bewaken` en `werk verdelen`
+    - toetser: `besluit toetsen` (R-029)
+    - besluitvormer: `besluit nemen` (R-030)
     - inwoner: `eigen zaak volgen`, `melden`, `eigen melding volgen`, `reageren op eigen zaak`
-      (R-015) en `persoonlijk plan indienen` (R-020)
+      (R-015), `persoonlijk plan indienen` (R-020) en `aanvraag doen` (R-025)
     - beheerder: `toegang inrichten` (R-023)
     - systeemactor: `persoon koppelen`, `werk verdelen` (R-009) en `kennisgeving sturen` (R-021)
     - beheerrol: `toegang inrichten` en `gegevens veiligstellen`
 
-    De teamleider koppelt niet. De beheerrol is de rol van de database die de beheerscripts, `scripts/lokaal.sh` en de
+    De teamleider koppelt niet. De toetser en de besluitvormer zijn rollen per gemeente, los van het team; ze hebben
+    elk één doel en geen doel van een ander, ook niet `besluit voorbereiden`. Een medewerker kan ze naast `consulent`
+    of `teamleider` hebben; een token met een van beide en `inwoner` of `beheerder` is ongeldig (ADR-0037, optie 3A).
+    [A] De grondslag van `besluit toetsen` en `besluit nemen` is die van `besluit voorbereiden`: een eigen lezing
+    (ADR-0037, optie 6A). De routes die deze doelen gebruiken, komen in de volgende stappen (R-025 tot en met R-030
+    in `docs/context/wmo-aanvraag/regels.md`). De beheerrol is de rol van de database die de beheerscripts, `scripts/lokaal.sh` en de
     testdrivers gebruiken (actortype `beheer` in de audit); ze heeft geen token, en een token met de rol `beheer` is
     ongeldig, zoals met `systeem`. `levering door aanbieder` en `afstemmen met ander domein` passen nu
     bij geen rol.

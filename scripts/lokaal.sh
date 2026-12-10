@@ -209,7 +209,8 @@ for gemeente in $gemeenten; do
                           herverdelen en werk overdragen (de demo: docs/demo/werkplek-en-portaal.md);
                           GET /api/teamwerkvoorraad geeft alle 9 DEMO-VD-*, ook DEMO-VD-009, en elke nieuwe
                           portaalmelding van Vlietdorp, aan niemand toegewezen (wijk onbekend, met een signaal);
-                          GET /api/mijn-teams geeft het Standaardteam en Team Noord, elk met Daan en Fatima op naam
+                          GET /api/mijn-teams geeft het Standaardteam en Team Noord, elk met Daan en Fatima op naam;
+                          ook toetser en besluitvormer (ADR-0037; Vlietdorp toetst elke beschikking), nog zonder scherm
   (DEMO-VD-009 is aan niemand toegewezen en hoort bij geen consulent te staan)
   vlietdorp    bram       beheerder (ADR-0035): in de werkplek Teams en medewerkers (/beheer), geen werkvoorraad
 " ;;
@@ -227,7 +228,8 @@ for gemeente in $gemeenten; do
       verwachting="$verwachting  heuvelstad   iris       4 meldingen: DEMO-HS-001 tot en met 004, niets uit vlietdorp
   heuvelstad   iris       krijgt ook elke nieuwe portaalmelding van Heuvelstad (regel op caseload, de enige consulent)
   heuvelstad   hanna      teamleider van het standaardteam: GET /api/teamwerkvoorraad geeft de 4 DEMO-HS-*
-                          en de portaalmeldingen van Heuvelstad; GET /api/mijn-teams het Standaardteam met Iris op naam
+                          en de portaalmeldingen van Heuvelstad; GET /api/mijn-teams het Standaardteam met Iris op naam;
+                          ook besluitvormer (ADR-0037; Heuvelstad toetst niet), nog zonder scherm
   heuvelstad   lotte      beheerder (ADR-0035): in de werkplek Teams en medewerkers (/beheer), geen werkvoorraad
 " ;;
     *) echo "geen demomeldingen voor $gemeente" ;;

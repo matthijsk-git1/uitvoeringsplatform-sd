@@ -41,3 +41,6 @@ op basis van `0000-sjabloon.md`. Status: voorgesteld, besloten of vervangen.
 | [0034](0034-medewerkers-en-mijn-teams.md) | Medewerkers met een weergavenaam, en de eigen teams met hun consulenten | besloten |
 | [0035](0035-beheer-van-teams-en-medewerkers.md) | Beheer van teams en medewerkers: een rol beheerder, een geschiedenis en een trigger die elke wijziging audit | besloten |
 | [0036](0036-wie-zag-mijn-gegevens.md) | Wie zag mijn gegevens: de raadplegingen afleiden uit de audit, zonder nieuwe kolom | besloten |
+| [0037](0037-aanvraag-en-beschikking.md) | Aanvraag en beschikking: een eigen module, de rollen toetser en besluitvormer, en de regel in de audit | besloten |
+| [0038](0038-toewijzing-en-uitgaande-wachtrij.md) | De toewijzing door de systeemactor en de uitgaande wachtrij | besloten |
+| [0039](0039-xml-en-xsd-voor-iwmo.md) | XML en XSD voor iWmo: de dependency en waar de XSD's staan | besloten |

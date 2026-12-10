@@ -1,0 +1,174 @@
+# ADR-0038: De toewijzing door de systeemactor en de uitgaande wachtrij
+
+- Status: besloten
+- Datum: 2026-12-10
+- Beslisser: Matthijs, 2026-12-10 ("Akkoord op alle 3", op de samenvatting van de drie ADR's met hun open punten). De bouw is fase C van
+  `docs/ontwerp/plan-stap-8-en-9.md`.
+
+## Context
+
+[F] Stap 9 van de walking skeleton: na een toekennende beschikking in natura gaat één toewijzing (WMO301) naar een
+nagebootste aanbieder, en het retourbericht (WMO302) wordt verwerkt. De regels staan in
+`docs/context/wmo-aanvraag/regels.md` (R-031 tot en met R-033), de besluiten in `besluiten-briefing-e.md` (K1 tot en
+met K9) en in het plan (PL8: een eigen proces zoals de kennisgever, met de keten als adapter).
+
+[F] Wat er al ligt en hier meespeelt:
+
+- De kennisgever (ADR-0031): een eigen proces met het image van de API, een eigen databaserol per gemeente met alleen
+  de rechten die het nodig heeft, pogingen als rijen, een slot per bericht, een hartslag met een exec-probe, en een
+  eigen NetworkPolicy.
+- De systeemactor heeft de doelen `persoon koppelen`, `werk verdelen` en `kennisgeving sturen`; `levering door
+  aanbieder` bestaat en hoort nu bij geen rol (R-005, P6).
+- Taken met een afgeleide eigenaar (ADR-0029); de lock op de melding (ADR-0033).
+- [F] B-002: de berichtidentificatie is uniek per berichtsoort voor de verzender (TR056); een toewijzingsnummer is
+  uniek per gemeente per domein, hoogstens negen cijfers (TR332, OP275); opnieuw versturen houdt het nummer (IV066);
+  de dagtekening ligt niet in de toekomst (TR135).
+- [F] Na bekendmaken is de melding `afgerond` (R-030) en uit de werkvoorraad.
+
+[P] Dit ADR beslist: het doel bij de systeemactor, waar de wachtrij staat en wanneer ze gevuld wordt, wie de XML
+maakt, wie verstuurt, de sleutels, de nagebootste keten, en de taak bij een afgeronde melding. De bibliotheek voor XML
+staat in ADR-0039.
+
+## Opties
+
+### 1. Het doel bij de systeemactor
+
+- **A. `levering door aanbieder` komt bij de systeemactor in `rol-doel.ts` (R-005).** De systeemactor heet in de audit
+  `ketenverzender`, zoals `kennisgever`. [P]
+  - Voor: het doel en de grondslag bestaan (B-001 art. 5.2.1 lid 1 en lid 2 onder a; art. 5.1.1 lid 6).
+  - Tegen: geen; een token met de rol `systeem` blijft ongeldig.
+- B. Een medewerker stuurt de toewijzing met een knop.
+  - Tegen: besloten is K1, optie B: de systeemactor, meteen na bekendmaking.
+
+### 2. Waar de wachtrij staat en wanneer ze gevuld wordt
+
+- **A. In de gemeentedatabase, geschreven in de transactie van het bekendmaken (een "outbox").** [P]
+  - Tabellen, alle alleen toevoegen:
+
+    | Tabel | Een rij is | Sleutel |
+    | --- | --- | --- |
+    | `toewijzing` | De opdracht aan de aanbieder voor één beschikking: aanbieder, product, toewijzingsnummer, de datums en de omvang | Uniek op de beschikking; het toewijzingsnummer uniek, uit een reeks van de gemeente |
+    | `uitgaand_bericht` | Eén bericht voor één toewijzing: berichtsoort, berichtidentificatie, de XML als momentopname, tijdstip | Uniek op (berichtsoort, berichtidentificatie); de identificatie uit een reeks van de gemeente |
+    | `verzendpoging` | Eén poging om een bericht aan te bieden: tijdstip en uitkomst (`aangenomen`, `transportfout`) | Hoogstens één `aangenomen` per bericht |
+    | `retourbericht` | Het ontvangen retourbericht bij één uitgaand bericht: uitkomst (`goedgekeurd`, `afgekeurd`), de retourcodes, tijdstip | Uniek op het uitgaande bericht (IV028: precies één) |
+
+  - De stand van een bericht wordt afgeleid: zonder poging "te versturen"; `aangenomen` zonder retourbericht "wacht op
+    retour"; daarna "goedgekeurd" of "afgekeurd". De retourtermijn (R-032) rekent vanaf de dag van de poging
+    `aangenomen`.
+  - Voor: de beschikking en de opdracht om te versturen slagen of mislukken samen; er gaat nooit iets uit zonder
+    bekendmaking en er blijft nooit een bekendmaking zonder opdracht. De wachtrij gaat mee in back-up en herstel.
+  - Tegen: na een herstel uit een oudere back-up kan een bericht dat al weg was opnieuw "te versturen" lijken. [P]
+    `herstel.sh` meldt zulke berichten, zoals bij de kennisgever (KG9); de verzender biedt ze met dezelfde
+    identificatie aan en de keten keurt een dubbele af (TR056).
+- B. Een wachtrij buiten de database (een broker).
+  - Tegen: een nieuwe dienst en een nieuwe dependency; twee systemen die het eens moeten blijven.
+- C. Versturen in het verzoek van het bekendmaken zelf.
+  - Tegen: de API praat dan met de keten; een trage of kapotte keten houdt het besluit op.
+
+### 3. Wie de XML maakt
+
+- **A. De API maakt en valideert de XML in de transactie van het bekendmaken en bewaart haar in `uitgaand_bericht`.
+  De verzender transporteert alleen.** [P]
+  - Voor: de verzender heeft geen recht op `persoon`, `melding`, `verslag` of `beschikking`; hij leest alleen de
+    wachtrij. De bewaarde XML is het bewijs van wat er is verstrekt.
+  - Voor: alles wat de XML nodig heeft, is bij het aanbieden al getoetst (R-028). Een unittest valideert de XML van
+    elk synthetisch product tegen de XSD.
+  - Tegen: de XML bevat het BSN, de naam, de geboortedatum en het adres, en staat in de database. [P] De app-rol
+    schrijft de kolom met de XML en krijgt er geen `SELECT` op; alleen de verzender leest haar.
+  - Tegen: faalt de validatie toch, dan faalt het bekendmaken (`500`), en de beslistermijn loopt. Dat is een fout in
+    de code, geen toestand van de zaak; de tests moeten hem vangen. [Q] Liever het besluit bekendmaken en een taak
+    maken? Dat vraagt een extra stand "kon niet worden gemaakt".
+  - De dagtekening in het bericht is de dag van bekendmaken; een latere poging stuurt dezelfde XML (R-033).
+- B. De verzender maakt de XML vlak voor het versturen.
+  - Voor: geen persoonsgegevens dubbel in de database; een fout in de XML houdt het besluit niet op.
+  - Tegen: de verzender moet de persoon, het adres en de beschikking kunnen lezen; de enige weg naar de keten heeft
+    dan ruime rechten. De XML-bibliotheek zit dan alleen in de verzender, wat wel een voordeel is.
+
+### 4. Wie verstuurt (PL8: een eigen proces)
+
+- **A. Een proces `ketenverzender`: het image van de API met een eigen ingang, een eigen Deployment, een eigen rol
+  `ketenverzender_<gemeente>` en een eigen wachtwoord per gemeente.** [P]
+  - De rol krijgt: `SELECT` op `uitgaand_bericht`, `verzendpoging`, `retourbericht` en `toewijzing`; `INSERT` op
+    `verzendpoging`, `retourbericht`, `taak` en `audit`. Niets anders. Getoetst per rol, zoals bij de kennisgever.
+  - Per bericht een slot (`pg_try_advisory_xact_lock`) en hoogstens één poging `aangenomen` (unieke index), zodat twee
+    verzenders nooit dubbel versturen.
+  - Na een transportfout opnieuw na vijf minuten [A: zoals de kennisgever]. [Q] Na hoeveel mislukte pogingen een taak
+    ontstaat; voorstel: als de retourtermijn van R-032, gerekend vanaf de eerste poging, voorbij is.
+  - Luistert op `error` van de pool (LES-0012); een hartslag met een exec-probe; stopt netjes bij SIGTERM.
+  - De verstrekking schrijft haar auditregel in de transactie van de poging `aangenomen`; het verwerken van een
+    retourbericht in de transactie die het retourbericht en zo nodig de taak schrijft.
+- B. De kennisgever doet het erbij.
+  - Tegen: afgewezen in PL8: een ander doel, een andere rol, en een fout in het een houdt het ander op.
+
+### 5. De nagebootste keten
+
+- **A. Een adapter in het proces van de verzender, achter een poort `Keten` (aanbieden, retourberichten ophalen).**
+  De nagebootste adapter valideert de XML tegen de XSD, zoals VECOZO doet (B-046), en antwoordt per synthetische
+  aanbieder: `goedgekeurd`, `afgekeurd` met een code, `technische fout` of `geen antwoord`. Het gedrag hangt aan de
+  synthetische AGB-code in de configuratie van de gemeente. [P]
+  - Voor: geen nieuw image, geen NetworkPolicy naar buiten: de verzender praat alleen met postgres. De poort is de
+    plek waar later een echte aansluiting komt.
+  - Tegen: de XML gaat niet echt over een lijn; TLS, certificaten en het transport van VECOZO worden niet geoefend.
+- B. Een eigen kleine dienst in compose en het cluster.
+  - Tegen: afgewezen in PL8: een image, policies en scans voor iets wat alleen nabootst.
+
+### 6. De taak bij een afgeronde melding
+
+[F] R-032: een uitgebleven of afkeurend retourbericht wordt een taak `retourbericht` voor de consulent van de zaak.
+De melding is dan `afgerond`. `GET /taken` toont "de open taken van de meldingen die nu aan jou zijn toegewezen"; of
+een afgeronde melding daarin meetelt, is niet eerder aan de orde geweest. Herverdelen van een afgeronde melding is
+een [Q] in R-010, en overdragen neemt alleen niet-afgerond werk mee.
+
+- **A. Een open taak telt, ook bij een afgeronde melding.** Mijn taken toont haar bij de consulent van de laatste
+  toewijzing; de teamwerkvoorraad telt haar mee bij het team. Overdragen (R-010) neemt ook afgeronde meldingen met een
+  open taak mee. [P]
+  - Voor: het taakmodel blijft één regel: de eigenaar volgt de toewijzing van de melding.
+  - Tegen: R-010 en mijn taken veranderen; een afgeronde melding kan nog van consulent wisselen.
+- B. De melding gaat pas naar `afgerond` als het retourbericht goed is.
+  - Tegen: tegen besluit 4 (afgerond bij bekendmaken), en de beslistermijn zou in de lijst blijven staan na het
+    besluit.
+- C. De taak hoort bij het team, niet bij een consulent.
+  - Tegen: een tweede soort eigenaar in het taakmodel (ADR-0029).
+
+### 7. Opnieuw versturen (R-033)
+
+- **A. Na een transportfout biedt de verzender dezelfde rij opnieuw aan. Na afkeur of uitblijven maakt de handeling
+  `opnieuw versturen` (de consulent, vanuit de taak) een nieuwe rij in `uitgaand_bericht` met een nieuwe
+  identificatie en dezelfde toewijzing; ze neemt eerst de lock op de melding en weigert met `409` als er al een
+  bericht voor deze toewijzing te versturen is of op retour wacht.** Het doel van de handeling is `besluit
+  voorbereiden` [A: de consulent handelt de eigen zaak af; `levering door aanbieder` blijft van de systeemactor]. [P]
+- B. Het systeem verstuurt na afkeur vanzelf opnieuw.
+  - Tegen: een afkeur heeft een oorzaak die iemand moet bekijken (K3).
+
+## Besluit
+
+**1A, 2A, 3A, 4A, 5A, 6A en 7A** (besloten 2026-12-10, het voorstel).
+
+In fase C volgen: aanvullingen op ADR-0012 (de rol `ketenverzender_<gemeente>` en haar grants), ADR-0024
+(het doel bij de systeemactor), ADR-0029 (de taaksoort `retourbericht`, en een open taak bij een afgeronde melding),
+ADR-0021 (de Deployment en de NetworkPolicy) en ADR-0036 (de verstrekking aan de aanbieder als "automatisch").
+
+De vragen bij dit ADR, beantwoord met het akkoord van 2026-12-10 [F]:
+
+- Optie 3A: de API maakt de XML in de transactie van het bekendmaken; de verzender leest alleen de wachtrij en geen
+  persoonsgegevens uit andere tabellen.
+- Optie 6A: een afgeronde melding met een open taak `retourbericht` kan nog worden overgedragen of herverdeeld, zodat
+  de taak een eigenaar houdt.
+- "Niet via het berichtenverkeer" (R-031) zet de consulent, bij het voorbereiden, met een reden. Er ontstaat dan wel
+  een toewijzing, zonder bericht.
+
+## Gevolgen
+
+- Positief:
+  - Besluit en opdracht slagen samen; niets gaat uit vóór bekendmaking. [P]
+  - De enige weg naar de keten heeft de smalste rechten (optie 3A). [P]
+  - Dubbele berichten en dubbele toewijzingsnummers zijn uitgesloten door sleutels, niet alleen door code. [P]
+- Negatief:
+  - Een derde Deployment met het image van de API, een rol en een wachtwoord per gemeente erbij; `lokaal.sh`,
+    `test-omgeving.sh`, het cluster, `controleer-afscherming.sh`, back-up en herstel groeien mee. [F]
+  - Het BSN en het adres staan ook in de bewaarde XML (optie 3A). Bewaren en vernietigen is stap 10. [Q]
+  - R-010 en mijn taken veranderen voor afgeronde meldingen (optie 6A). [P]
+  - Na een herstel kan een bericht nog eens worden aangeboden; de keten keurt de dubbele af en dat geeft een taak. [A]
+- Omkeerbaarheid: 5 is een adapter en dus goedkoop te vervangen. 2 en de sleutels zijn duur na het eerste echte
+  bericht: de identificaties en toewijzingsnummers zijn dan bij een ander bekend. 3A naar 3B kan voor nieuwe
+  berichten.

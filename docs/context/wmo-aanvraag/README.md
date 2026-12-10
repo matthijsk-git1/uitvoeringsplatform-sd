@@ -31,6 +31,9 @@ beslistermijn, het besluit met de conceptbeschikking, en het toewijzingsbericht 
 5. Stap A2 (2026-12-10): `regels.md` en `woordenlijst.md`. `apps/api/src/regel-ids.test.ts` leest beide contexten en
    weigert een dubbel nummer; `voorbeeldcasussen-dekking.test.ts` leest ook `golden-cases/` van deze context zodra
    die map bestaat. De golden cases komen daar pas als Matthijs de concepten uit `wacht-op-plan/` goedkeurt.
+6. Stap A3 (2026-12-10): 42 concept-cases in `wacht-op-plan/` (`V-E1` tot en met `V-E29`, `V-K1` tot en met
+   `V-K13`), met een README die zegt wat er nog open is. De datums rekent
+   `apps/api/src/concept-cases-wmo-aanvraag.test.ts` na.
 
 Wat alleen een interne bron, de privacy officer of het klantpanel kan beantwoorden, staat in beide
 twijfelbestanden apart onder "Interne bronnen en praktijk".

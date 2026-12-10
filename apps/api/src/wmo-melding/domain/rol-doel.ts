@@ -4,13 +4,23 @@ import type { Doel } from './doel.js';
 // Eigen productregel [P]: besluiten Q1 en K1 in
 // docs/context/wmo-melding/besluiten-golden-cases-personen.md. De rol komt uit het token, of is de
 // vaste rol van de systeemactor of van de beheerrol. Een doel dat bij geen rol staat (`levering door aanbieder`,
-// `afstemmen met ander domein`), past nu bij niemand. De rollen `beheerder` en `beheer` komen uit ADR-0035 (BH1, BH7).
+// `afstemmen met ander domein`), past nu bij niemand. De rollen `beheerder` en `beheer` komen uit ADR-0035 (BH1, BH7),
+// `toetser` en `besluitvormer` uit ADR-0037 (optie 3A en 6A; R-029 en R-030 in docs/context/wmo-aanvraag/regels.md).
 
 /**
  * `beheer` is de vaste rol van de beheerrol van de database (actortype `beheer` in de audit): de beheerscripts,
  * `scripts/lokaal.sh` en de testdrivers. Die hebben geen token; een token met deze rol is ongeldig.
  */
-export const ROLLEN = ['consulent', 'teamleider', 'inwoner', 'beheerder', 'systeem', 'beheer'] as const;
+export const ROLLEN = [
+  'consulent',
+  'teamleider',
+  'toetser',
+  'besluitvormer',
+  'inwoner',
+  'beheerder',
+  'systeem',
+  'beheer',
+] as const;
 
 export type Rol = (typeof ROLLEN)[number];
 
@@ -18,12 +28,16 @@ export const DOELEN_PER_ROL = {
   consulent: ['onderzoek', 'besluit voorbereiden', 'persoon koppelen', 'contact vastleggen', 'melding ontvangen'],
   // De teamleider koppelt niet (Q1).
   teamleider: ['termijnen bewaken', 'werk verdelen'],
+  // Elk één doel, en geen doel van een ander: wie toetst of besluit, bereidt daarmee niet voor (besluit 5 en 7).
+  toetser: ['besluit toetsen'],
+  besluitvormer: ['besluit nemen'],
   inwoner: [
     'eigen zaak volgen',
     'melden',
     'eigen melding volgen',
     'reageren op eigen zaak',
     'persoonlijk plan indienen',
+    'aanvraag doen',
   ],
   // Het automatische koppelen (K1) en verdelen (besluiten-briefing-c.md punt 11; ADR-0027), en de
   // kennisgeving per e-mail (ADR-0031).

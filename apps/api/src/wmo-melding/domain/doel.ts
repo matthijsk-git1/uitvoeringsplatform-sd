@@ -26,6 +26,21 @@ export const DOELEN = [
     omschrijving: 'Een besluit op een aanvraag voorbereiden.',
   },
   {
+    code: 'besluit toetsen',
+    domein: 'wmo',
+    // [A] Eigen lezing: de grondslag van `besluit voorbereiden` (ADR-0037, optie 6A). De toets zelf is een eigen
+    // productregel (R-029; besluit 5 in docs/context/wmo-aanvraag/besluiten-briefing-e.md).
+    grondslag: 'B-001, art. 5.1.1 lid 1, voor art. 2.3.5',
+    omschrijving: 'Een voorbereid besluit toetsen voordat het wordt vastgesteld.',
+  },
+  {
+    code: 'besluit nemen',
+    domein: 'wmo',
+    // [A] Eigen lezing, zoals bij `besluit toetsen` (ADR-0037, optie 6A; R-030).
+    grondslag: 'B-001, art. 5.1.1 lid 1, voor art. 2.3.5',
+    omschrijving: 'Een besluit op een aanvraag vaststellen en bekendmaken.',
+  },
+  {
     code: 'termijnen bewaken',
     domein: 'wmo',
     grondslag: 'B-001, art. 2.3.2 lid 1 en art. 2.3.5 lid 2',
@@ -78,6 +93,13 @@ export const DOELEN = [
     // Het onderzoek gebeurt in samenspraak met de cliënt (besluiten-briefing-d.md punt 8).
     grondslag: 'B-001, art. 2.3.2 lid 1',
     omschrijving: 'De cliënt reageert op het verslag van het onderzoek: klopt het, eens met de oplossing, aanvragen.',
+  },
+  {
+    code: 'aanvraag doen',
+    domein: 'wmo',
+    // ADR-0037, optie 6A (besloten 2026-12-10); R-025 in docs/context/wmo-aanvraag/regels.md.
+    grondslag: 'B-001, art. 2.3.5 lid 1',
+    omschrijving: 'De cliënt vraagt een maatwerkvoorziening aan.',
   },
   {
     code: 'persoonlijk plan indienen',

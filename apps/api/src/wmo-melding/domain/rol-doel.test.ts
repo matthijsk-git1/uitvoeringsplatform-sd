@@ -12,7 +12,7 @@ function doelenPerRolUitRegels(): Record<string, string[]> {
   const r005 = /^## R-005 [\s\S]*?(?=^## )/m.exec(tekst)?.[0] ?? '';
   const lijst: Record<string, string[]> = {};
   for (const [, rol, rest] of r005.matchAll(
-    /^ {4}- (consulent|teamleider|inwoner|beheerder|systeemactor|beheerrol): ([\s\S]*?)(?=\n {4}- |\n\n)/gm,
+    /^ {4}- (consulent|teamleider|toetser|besluitvormer|inwoner|beheerder|systeemactor|beheerrol): ([\s\S]*?)(?=\n {4}- |\n\n)/gm,
   )) {
     const code = { systeemactor: 'systeem', beheerrol: 'beheer' }[rol ?? ''] ?? rol ?? '';
     lijst[code] = [...(rest ?? '').matchAll(/`([^`]+)`/g)].map((m) => m[1] ?? '').sort();
@@ -34,6 +34,10 @@ describe('R-005 welk doel bij welke rol past (ADR-0024 P6, besluit Q1 en K1)', (
     ['inwoner', 'eigen melding volgen'],
     ['inwoner', 'reageren op eigen zaak'],
     ['inwoner', 'persoonlijk plan indienen'],
+    // ADR-0037 (besloten 2026-12-10), optie 6A; R-025, R-029 en R-030 in docs/context/wmo-aanvraag/regels.md.
+    ['inwoner', 'aanvraag doen'],
+    ['toetser', 'besluit toetsen'],
+    ['besluitvormer', 'besluit nemen'],
     ['systeem', 'persoon koppelen'],
     ['systeem', 'werk verdelen'],
     ['systeem', 'kennisgeving sturen'],
@@ -69,6 +73,23 @@ describe('R-005 welk doel bij welke rol past (ADR-0024 P6, besluit Q1 en K1)', (
     ['inwoner', 'toegang inrichten'],
     ['systeem', 'toegang inrichten'],
     ['systeem', 'gegevens veiligstellen'],
+    // Toetsen en besluiten zijn eigen rollen (besluit 5 en 7): geen andere rol krijgt hun doel, en zij krijgen geen
+    // doel van een ander. Wie voorbereidt, toetst of besluit daarmee niet.
+    ['consulent', 'besluit toetsen'],
+    ['consulent', 'besluit nemen'],
+    ['teamleider', 'besluit toetsen'],
+    ['teamleider', 'besluit nemen'],
+    ['toetser', 'besluit nemen'],
+    ['toetser', 'besluit voorbereiden'],
+    ['toetser', 'onderzoek'],
+    ['besluitvormer', 'besluit toetsen'],
+    ['besluitvormer', 'besluit voorbereiden'],
+    ['besluitvormer', 'onderzoek'],
+    ['besluitvormer', 'werk verdelen'],
+    ['beheerder', 'besluit nemen'],
+    ['systeem', 'besluit nemen'],
+    ['consulent', 'aanvraag doen'],
+    ['inwoner', 'besluit nemen'],
   ] as const)('%s mag %s niet', (rol, doel) => {
     expect(toetsDoel([rol], doel)).toEqual({ regel: 'R-005', toegestaan: false, rol: null });
   });
@@ -100,6 +121,21 @@ describe('R-005 welk doel bij welke rol past (ADR-0024 P6, besluit Q1 en K1)', (
       'levering door aanbieder',
       'afstemmen met ander domein',
     ]);
+  });
+
+  it('met de rollen van Tara (teamleider, toetser en besluitvormer) geeft elk doel de rol waar het bij hoort', () => {
+    const tara = ['teamleider', 'toetser', 'besluitvormer'];
+    expect(toetsDoel(tara, 'termijnen bewaken').rol).toBe('teamleider');
+    expect(toetsDoel(tara, 'besluit toetsen').rol).toBe('toetser');
+    expect(toetsDoel(tara, 'besluit nemen').rol).toBe('besluitvormer');
+    expect(toetsDoel(tara, 'besluit voorbereiden').toegestaan).toBe(false);
+  });
+
+  it('elk doel van een medewerker hoort bij precies één medewerkersrol (ADR-0036; ADR-0037, optie 6)', () => {
+    const doelen = (['consulent', 'teamleider', 'toetser', 'besluitvormer'] as const).flatMap((rol) => [
+      ...DOELEN_PER_ROL[rol],
+    ]);
+    expect(new Set(doelen).size).toBe(doelen.length);
   });
 
   it('eisDoel: een toegestaan doel gaat door en geeft de rol', () => {

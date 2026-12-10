@@ -1,9 +1,10 @@
 # language: nl
 # CONCEPT van Claude Code, 2026-12-10 (fase A van stap 8 en 9, stap A5). Nog niet goedgekeurd; Cucumber leest deze map niet.
-# Bron: docs/context/wmo-aanvraag/regels.md (R-025 tot en met R-030, alle "nog niet gebouwd"), met daarin de
+# Bijgewerkt op 2026-12-10 na de bouw (fase B, stap B1 tot en met B9): zie "Veranderd na de bouw" hieronder.
+# Bron: docs/context/wmo-aanvraag/regels.md (R-025 tot en met R-030, gebouwd in fase B), met daarin de
 #   artikelen uit B-001 (Wmo 2015) en B-007 (Awb); de besluiten 1 tot en met 11 in
 #   docs/context/wmo-aanvraag/besluiten-briefing-e.md en PL1 tot en met PL9 in docs/ontwerp/plan-stap-8-en-9.md [P].
-#   ADR-0037 (besloten 2026-12-10). Er is nog geen code.
+#   ADR-0037 (besloten 2026-12-10).
 # Concept-cases: V-E1 tot en met V-E29 in docs/context/wmo-aanvraag/wacht-op-plan/ (voorstellen; de golden cases
 #   schrijft Matthijs). Elk scenario noemt de zijne. Na goedkeuring worden het GC-nummers.
 # Voorstel voor de bouw: via de API en via portaal en werkplek in de browser. De datums zijn "vandaag": de API leest
@@ -21,6 +22,11 @@
 # Nieuwe stappen bij de bouw: bijna alle. Bestaand en bruikbaar: melden, toewijzen, het verslag verstrekken, de
 #   werkvoorraad en de teamwerkvoorraad bekijken, berichten bekijken, de kennisgeving, en de stappen over de audittrail.
 # [F] Besloten met ADR-0037 (Matthijs, 2026-12-10): stap 8 kent alleen de aangevraagde voorziening toe (R-028).
+# Veranderd na de bouw:
+#   - Bij "De toetser stuurt het concept terug" is de regel "En heeft Fatima een open taak bij de melding" weg: R-029
+#     kent geen taak bij terugsturen; de consulent ziet de stand en de reden op het scherm Besluit voorbereiden.
+#     [Q] Wil Matthijs wel een taak, dan is dat een wijziging van R-029 en ADR-0029.
+#   - De kennisgeving noemt "binnen zes weken" en de laatste dag (R-030, [A] voor de juridische toets).
 # [Q] Open bij dit concept, voor Matthijs:
 #   1. Het doel `aanvraag doen` voor de inwoner (R-025) is een voorstel.
 #   2. Of de kennisgeving de laatste dag van de bezwaartermijn noemt of alleen "zes weken" (R-030). Het scenario
@@ -130,7 +136,6 @@ Functionaliteit: Aanvragen en beschikken
     Gegeven een conceptbeschikking voor "Kees" van "Fatima" wacht op de toets
     Als "Tara" de conceptbeschikking terugstuurt met de reden "de omvang is niet gemotiveerd"
     Dan ligt de conceptbeschikking weer bij "Fatima", met die reden
-    En heeft "Fatima" een open taak bij de melding van "Kees"
     Maar wordt terugsturen zonder reden geweigerd
 
   # R-029; besluit 5 [P]: wie voorbereidde, toetst niet. V-E19. Voorstel: alleen via de API.

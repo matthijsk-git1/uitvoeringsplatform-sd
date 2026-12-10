@@ -1,8 +1,10 @@
 # Plan: stap 8 en 9 (aanvraag, besluit, beschikking en ketenbericht)
 
 - Datum: 2026-12-10
-- **Status: voorstel, eerste versie.** Nog niet besloten; er is niets gebouwd. De vragen aan Matthijs staan onder
-  "Vragen aan Matthijs" (PL1 tot en met PL9).
+- **Status: besloten** (2026-12-10). Matthijs gaf akkoord op het plan en alle voorstellen erin ("Akkoord op het plan
+  en alle voorstellen in het plan"), gelezen als het voorstel [P] bij elke vraag en als akkoord op de aannames. Het
+  antwoord per vraag staat onder "Besluit van 2026-12-10". Er is nog niets gebouwd; de ADR's 0037 tot en met 0039
+  zijn nog niet geschreven en vragen elk een eigen akkoord.
 - Onderzochte commit: `7c3d6db` (`main` na #435).
 - Hoort bij `plan-vervolg-in-sporen.md` ("[P] Na golf 3 een stand in `docs/reviews/`, en dan het plan voor stap 8 en
   9") en bij `docs/reviews/2026-12-09-stand-na-golf-3.md` ("Volgende stap"). De besluiten staan in
@@ -22,6 +24,23 @@ eigen context (besluit 7 in `plan-vervolg-in-sporen.md`).
 
 [F] Sinds 2026-12-09 liggen de besluiten over briefing E er. Er zijn nog geen regel-ID's, geen golden cases en geen
 ADR's voor stap 8 en 9. Dit plan zet die drie eerst, en daarna de bouw in stappen van één pull request.
+
+## Besluit van 2026-12-10
+
+[F] Akkoord van Matthijs op 2026-12-10: "Akkoord op het plan en alle voorstellen in het plan". Per vraag:
+
+| Vraag | Antwoord |
+| --- | --- |
+| PL1 | A: doorlopende nummers, R-025 tot en met R-033, in een eigen `wmo-aanvraag/regels.md`; de test weigert een dubbel nummer |
+| PL2 | A: één aanvraag per melding, voor één voorziening; een tweede wordt geweigerd met `409` |
+| PL3 | A: de inwoner kiest uit de synthetische lijst van de gemeente |
+| PL4 | A: een nieuw doel `besluit nemen` voor de besluitvormer; toegang op rol en doel, zonder toewijzing |
+| PL5 | B: geen extra regel; alleen de rollen bepalen wie vaststelt. De [Q] voor het klantpanel blijft |
+| PL6 | A: een scherm Besluiten (`/besluiten`, `GET /besluiten`) |
+| PL7 | A: een eigen module `apps/api/src/wmo-aanvraag/` |
+| PL8 | A: een eigen proces zoals de kennisgever, met de keten als adapter; vast te leggen in ADR-0038 |
+| PL9 | A: eerst de documenten, dan stap 8, dan stap 9 |
+| Aannames | Alle onder "Aannames om te bevestigen" gaan zo de regels in |
 
 ## Wat besloten is en dit plan stuurt
 

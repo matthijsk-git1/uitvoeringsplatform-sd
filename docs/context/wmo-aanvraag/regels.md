@@ -1,0 +1,421 @@
+# Regels: Wmo-aanvraag, besluit en beschikking
+
+Elke regel heeft een ID, een bron, een geldigheidsperiode en minstens één golden case. Code verwijst naar het
+regel-ID. De nummers lopen door na die van `docs/context/wmo-melding/regels.md` (R-001 tot en met R-024); een test
+weigert een nummer dat in beide bestanden staat (PL1 in `docs/ontwerp/plan-stap-8-en-9.md`).
+
+Stand 2026-12-10: **geen van deze regels is gebouwd.** De tekst volgt de besluiten in `besluiten-briefing-e.md`
+("besluit 1" tot en met "besluit 11", "K1" tot en met "K9") en het plan ("PL1" tot en met "PL9"). De golden cases zijn
+nog concepten met een voorlopig nummer (`V-E<n>`, `V-K<n>`) in `wacht-op-plan/`; ze krijgen een GC-nummer als Matthijs
+ze goedkeurt. Waar deze regels een bestaande regel van `wmo-melding` veranderen (R-002 tot en met R-005, R-016, R-021
+en R-024), verandert die tekst pas in de pull request van de bouwstap.
+
+Geldigheid, voor alle regels hieronder: [A] de regel geldt in het product vanaf de dag dat hij gebouwd is. De
+wettelijke delen gelden zoals de wet luidt op 2026-12-10 (Wmo `2026-07-01_0`, Awb `2026-11-10_0`, Atw `2010-10-10_0`;
+`bronnen-briefing-e.md`). Geen van de artikelen hieronder verandert per 2027-01-01, behalve dat art. 2:10 lid 2 Awb dan
+in werking treedt (R-030).
+
+Labels: [F] feit met bron, [P] voorstel of eigen productregel, [A] aanname, [Q] open vraag.
+
+## R-025 De aanvraag
+
+- Bron:
+  - B-007, Awb art. 1:3 lid 3 [F]: een aanvraag is een verzoek van een belanghebbende om een besluit te nemen. Art.
+    4:1 [F]: schriftelijk. Art. 4:2 lid 1 [F]: ondertekend, met naam en adres, de dagtekening en een aanduiding van de
+    gevraagde beschikking.
+  - B-007, Awb art. 2:13 lid 1 en 2, 2:18 lid 1 [F]: elektronisch mag, op een aangewezen, voldoende betrouwbare wijze;
+    een elektronische handtekening volstaat als de methode voldoende betrouwbaar is. Art. 2:20 [F]: ontvangen op het
+    tijdstip waarop het bericht het systeem van het bestuursorgaan bereikt. Art. 2:17 lid 1 en 2 [F]: de ontvangst
+    bevestigen, tenzij de verzender in hetzelfde systeem ziet dat het bericht beschikbaar is; bij rechtstreekse invoer
+    de ingevoerde gegevens ter beschikking stellen.
+  - B-001, Wmo 2015 art. 2.3.2 lid 9 [F]: een aanvraag kan pas nadat het onderzoek is uitgevoerd, tenzij het niet
+    binnen de termijn is uitgevoerd (R-016). B-010, B-012, B-013 [F]: wat de melder bedoelde, maakt geen aanvraag.
+  - B-050 r.o. 4.4 tot en met 4.6 [F]: wie stelt dat hij aanvroeg, moet dat aannemelijk maken.
+  - De knop in het portaal, de registratie door de consulent, één aanvraag per melding en de keuze uit de lijst:
+    eigen productregel [P] (besluit 1 en 2; PL2 en PL3).
+- Geldig: zie boven.
+- Regel:
+  - Een aanvraag hoort bij precies één melding en vraagt precies één voorziening. Bij één melding hoort hoogstens één
+    aanvraag; een tweede wordt geweigerd met `409` (PL2).
+  - **In het portaal** doet de cliënt de aanvraag met de handeling `aanvragen`: hij kiest de voorziening uit de lijst
+    van de gemeente (PL3; dezelfde lijst als in R-028 en R-031), ziet zijn naam en adres uit de BRP, ziet de
+    instemming met het portaal opnieuw (besluit 9) en bevestigt. De reactie "wil aanvragen" (R-015) blijft een wens
+    en maakt geen aanvraag.
+  - Alleen de cliënt zelf. Een andere inwoner krijgt `404` met een auditregel, zoals bij "mijn zaak"; de melder
+    namens kan niet aanvragen (besluit 1: namens een ander, met een machtiging, is een eigen stap).
+  - **In de werkplek** registreert de consulent aan wie de melding is toegewezen een aanvraag die per post, per mail
+    of aan de balie binnenkwam, met de handeling `aanvraag registreren`: de voorziening, de weg waarlangs ze
+    binnenkwam en de dag van ontvangst.
+  - **De aanvraagdatum** is de kalenderdag in Nederlandse tijd (Europe/Amsterdam) waarop de aanvraag binnenkomt. In
+    het portaal is dat het tijdstip van bevestigen; het tijdstip wordt bewaard. Bij registreren is het de dag van
+    ontvangst, niet de dag van registratie, en nooit een dag in de toekomst (`422`). [A] Bij registreren is er geen
+    tijdstip van ontvangst, alleen de dag; het tijdstip van registreren wordt apart bewaard.
+  - De aanvraag is onveranderlijk: de aanvraagdatum, het tijdstip en de gevraagde voorziening veranderen daarna niet,
+    zoals de meldingsdatum (R-001, besluit B4). Intrekken hoort niet bij deze stap.
+  - **Alleen als R-016 "aanvragen mogelijk" zegt** op de aanvraagdatum; anders `422` met de auditregel
+    `aanvragen geweigerd` (portaal) of `aanvraag registreren geweigerd` (werkplek), en de reden uit R-016 (besluit 2).
+    [A] Bij registreren toetst het systeem R-016 op de dag van ontvangst, niet op de dag van registratie: het gaat om
+    wanneer de aanvraag is gedaan. Een schriftelijke aanvraag die te vroeg binnenkwam, legt de consulent vast als
+    contactmoment (R-019) of als melding, niet als aanvraag.
+  - Een aanvraag na een te laat onderzoek is een gewone aanvraag: de beslistermijn (R-026) loopt vanaf de
+    aanvraagdatum. Het onderzoek mag daarna nog af, maar verschuift de beslistermijn niet [A] (besluit 2).
+  - **De ontvangstbevestiging.** Het portaal toont na het bevestigen het tijdstip van ontvangst, de gevraagde
+    voorziening en de uiterste datum van de beslissing (R-026). Stemde de cliënt in met berichten via het portaal
+    (R-021), dan ontstaat de bevestiging ook als bericht, zoals bij de melding (R-008). Bij registreren door de
+    consulent ontstaat het bericht alleen als de cliënt al eerder instemde; registreren vraagt er niet om, zoals bij
+    het contactmoment dat een melding wordt (R-021, besluit 10 van briefing D).
+  - **De ondertekening.** [A] Inloggen met de gesimuleerde DigiD geldt als voldoende betrouwbare handtekening (art.
+    2:18 lid 1) en als aangewezen wijze (art. 2:13 lid 2). Een echte gemeente legt dat vast in een besluit of
+    verordening.
+  - **De audit.** `aanvragen` en `aanvraag registreren`, elk met de geweigerde variant, met het objecttype
+    `aanvraag` (besluit 11). Eerst de lock op de melding, dan toetsen, dan schrijven (ADR-0033).
+- Uitleg aan de inwoner:
+  - Mogelijk: "U kunt een aanvraag doen. De gemeente beslist binnen twee weken nadat zij uw aanvraag heeft ontvangen
+    (Wmo 2015, art. 2.3.5 lid 2)."
+  - Nog niet mogelijk: "U kunt nog geen aanvraag doen. Dat kan nadat het onderzoek is uitgevoerd, of als het
+    onderzoek niet binnen zes weken klaar is (Wmo 2015, art. 2.3.2 lid 9)."
+- Open vragen:
+  - [Q] Met welk doel schrijft de audit bij `aanvragen` en bij `aanvraag registreren`? De besluiten noemen het niet.
+    [P] Voor de inwoner een nieuw doel `aanvraag doen` (grondslag B-001 art. 2.3.5 lid 1), omdat `reageren op eigen
+    zaak` over het verslag gaat; voor de consulent het bestaande doel `besluit voorbereiden`. Vast te leggen in
+    ADR-0037 en R-005.
+  - [Q] Aanvragen namens een ander, met een machtiging (B-007 art. 2:1): een eigen stap.
+  - [Q] Een aanvraag intrekken: later.
+- Golden cases (concept): V-E1 tot en met V-E8
+- Code: nog niet gebouwd (fase B, stap B4)
+
+## R-026 De beslistermijn
+
+- Bron:
+  - B-001, Wmo 2015 art. 2.3.5 lid 2 [F]: het college geeft de beschikking binnen twee weken na ontvangst van de
+    aanvraag. B-007, Awb art. 4:13 lid 1 [F]: binnen de wettelijke termijn.
+  - B-006, Algemene termijnenwet art. 1 lid 1, art. 2, art. 3 en art. 4 onder a [F]: een termijn van twee weken valt
+    onder de Atw. B-014 [F]: een beslistermijn die op zondag eindigt, schuift naar maandag (een andere wet, dezelfde
+    regel).
+  - De telwijze (dag 0, dag 14): eigen productregel [P], dezelfde als R-001 (besluit 3; besluit B1).
+- Geldig: zie boven.
+- Regel:
+  - De beslistermijn eindigt 14 kalenderdagen na de aanvraagdatum (R-025). De aanvraagdatum is dag 0.
+  - Valt die dag op een zaterdag, zondag of algemeen erkende feestdag, dan eindigt de termijn op de eerstvolgende dag
+    die dat niet is (Atw art. 1 lid 1). Dezelfde feestdagentabel als R-001
+    (`docs/context/wmo-melding/feestdagen.md`), en dezelfde aanpak voor een jaar dat de tabel niet volledig dekt: een
+    fout in plaats van een einddatum (ADR-0015).
+  - Atw art. 2 (minstens twee werkdagen in de termijn) is niet gebouwd [A]: bij veertien dagen is dat nooit
+    beslissend. Een test loopt elke aanvraagdatum in de jaren van de tabel na.
+  - Geen opschorting: de wettelijke einddatum blijft staan, zoals bij R-001 (besluit 3; B3).
+  - Geen dwangsom en geen aparte vlag. Het systeem leidt af of de beschikking binnen de termijn is bekendgemaakt: de
+    dag van bekendmaken (R-030) ligt op of vóór het einde van de beslistermijn. Afgeleid, niet opgeslagen, zoals
+    "onderzoek uitgevoerd" (R-013; ADR-0029).
+  - De peildatum komt binnen als parameter; het domein leest de klok niet.
+- Uitleg aan de gebruiker:
+  - Gewoon: "De gemeente beslist uiterlijk op [datum]: twee weken na de aanvraag van [datum] (Wmo 2015, art. 2.3.5
+    lid 2)."
+  - Verschoven: "De gemeente beslist uiterlijk op [datum]: twee weken na de aanvraag van [datum] valt op een
+    [zaterdag/zondag/feestdag], daarom schuift het einde naar de eerstvolgende werkdag (Wmo 2015, art. 2.3.5 lid 2;
+    Algemene termijnenwet, art. 1)."
+- Open vragen:
+  - [Q] Opschorten met schriftelijke instemming van de aanvrager (B-007 art. 4:15 lid 2 onder a): later.
+  - [Q] De mededeling dat de termijn niet gehaald wordt (B-007 art. 4:14 lid 1): niet in deze stap.
+- Golden cases (concept): V-E9 tot en met V-E12; V-E4 en V-E26
+- Code: nog niet gebouwd (fase B, stap B2)
+
+## R-027 De beslistermijn in werkvoorraad en teamwerkvoorraad
+
+- Bron: eigen productregel [P] (besluit 8). Twee termijnen met elk een eigen begin: B-001 art. 2.3.2 lid 1 en art.
+  2.3.5 lid 2 [F].
+- Geldig: zie boven.
+- Regel:
+  - De werkvoorraad en de teamwerkvoorraad tonen per melding één uiterste datum: die van de termijn die nu loopt,
+    met haar naam erbij (`onderzoekstermijn` of `beslistermijn`).
+  - Zonder aanvraag loopt de onderzoekstermijn en gelden R-002 en R-003 zoals ze zijn, ook de termijnstatus
+    `onderzoek uitgevoerd`.
+  - Zodra er een aanvraag is, loopt alleen de beslistermijn (R-026). De termijnstatus volgt dan uit de resterende
+    kalenderdagen tot het einde van de beslistermijn op de peildatum:
+    - `ruim`: meer dan 5 dagen
+    - `let op`: 1 tot en met 5 dagen
+    - `vandaag`: 0 dagen
+    - `verstreken`: minder dan 0 dagen
+  - Een overschreden onderzoekstermijn blijft zichtbaar in de zaak, niet in de lijst.
+  - De sortering (R-003) gebruikt de einddatum van de lopende termijn. Een melding met een aanvraag komt dus weer
+    omhoog uit de groep `onderzoek uitgevoerd`. Bij gelijke einddatum blijft de volgorde van R-003: meldingsdatum,
+    dan melding-ID.
+  - Na bekendmaken is de melding `afgerond` en uit beide lijsten (R-030, R-004).
+  - De teamleider ziet hetzelfde in de teamwerkvoorraad, met vaste velden en zonder inhoud (T4, GC-016).
+  - De grenzen zijn een voorstel en worden later per gemeente instelbaar, zoals bij R-002.
+- Golden cases (concept): V-E13, V-E14 en V-E15; V-E29
+- Code: nog niet gebouwd (fase B, stap B2 en B5)
+
+## R-028 Besluit voorbereiden: de conceptbeschikking
+
+- Bron:
+  - B-007, Awb art. 3:46 en 3:47 lid 1 en 2 [F]: een deugdelijke motivering, vermeld bij de bekendmaking, zo mogelijk
+    met het wettelijk voorschrift. Art. 3:45 [F]: bij de bekendmaking staat dat bezwaar kan, door wie, binnen welke
+    termijn en bij welk orgaan. Art. 6:7 [F]: zes weken. Art. 10:10 [F]: een besluit in mandaat vermeldt namens welk
+    bestuursorgaan.
+  - B-001, Wmo 2015 art. 2.3.5 lid 1 en 3 [F]: het college beslist op de aanvraag en houdt rekening met de uitkomsten
+    van het onderzoek. Art. 2.1.3 lid 2 [F]: criteria staan in de verordening; die is er hier niet.
+  - B-051 r.o. 4.4.2 tot en met 4.4.4 [F]: de volgorde van het onderzoek.
+  - B-002 [F]: wat een toewijzing nodig heeft (ingangsdatum; omvang en einddatum onder voorwaarden; zie R-031).
+  - Het vaste sjabloon, de lijst met voorzieningen en "alleen toekennen": eigen productregel [P] (besluit 7). I-013
+    als praktijk: beschikkingen uit sjablonen met tekstonderdelen.
+- Geldig: zie boven.
+- Regel:
+  - De consulent aan wie de melding is toegewezen, bereidt het besluit voor, met het doel `besluit voorbereiden`
+    (R-005). Alleen als er een aanvraag is (R-025).
+  - **Alleen toekennen.** Stap 8 kent één uitkomst: de aangevraagde voorziening wordt toegekend, in natura.
+    Afwijzen, ook gedeeltelijk, en een pgb zijn eigen stappen (besluit 7 en 10; K7).
+  - De conceptbeschikking komt uit één vast sjabloon. Het systeem vult de vaste blokken; de consulent vult de rest.
+  - **Vaste blokken** (door het systeem, niet te wijzigen):
+    - de aanvraagdatum en de gevraagde voorziening (uit de aanvraag);
+    - het wettelijk voorschrift: Wmo 2015, art. 2.3.5;
+    - de rechtsmiddelenclausule: de belanghebbende kan binnen zes weken na de dag van bekendmaking bezwaar maken
+      bij het college van burgemeester en wethouders van de gemeente;
+    - namens wie: "namens het college van burgemeester en wethouders van [gemeente], [functie]", met de verwijzing
+      naar het mandaatbesluit uit de configuratie van de gemeente (R-030);
+    - de verwijzing naar het verstrekte verslag, met versie en datum, als er een verstrekt verslag is.
+  - **Wat de consulent invult:**
+    - de motivering: vrije tekst die niet leeg mag zijn. Het scherm biedt de volgorde van het onderzoek als kopjes
+      ter hulp; het systeem dwingt die niet af;
+    - de ingangsdatum, de einddatum en de omvang (volume, eenheid en frequentie) van de voorziening, omdat de
+      toewijzing ze nodig heeft (R-031). [A] De einddatum ligt niet vóór de ingangsdatum; verder toetst het systeem
+      de inhoud niet.
+  - De eigen bijdrage staat er niet in, tot er een bron is (besluit 7).
+  - Het systeem toetst geen criteria uit een verordening en geen bedragen; het toetst alleen de vorm.
+  - Het concept mag onvolledig worden opgeslagen, zoals het concept van het verslag (R-012). **Aanbieden** (aan de
+    toets of, zonder toets, aan de besluitvormer) kan alleen als elk verplicht deel er is; anders `422` met wat
+    ontbreekt. Vaststellen toetst hetzelfde nog eens (R-030).
+  - De audit: `beschikking voorbereiden`, met de geweigerde variant, objecttype `beschikking` (besluit 11).
+- Open vragen:
+  - [Q] **Voor Matthijs:** mag de consulent in stap 8 een andere voorziening toekennen dan de aangevraagde? Het plan
+    (PL3) zegt dat het scherm toont "wat is aangevraagd naast wat de consulent toekent". Maar iets anders toekennen
+    dan gevraagd is een gedeeltelijke afwijzing van de aanvraag (B-007 art. 1:3 lid 2), en afwijzen hoort niet bij
+    stap 8 (besluit 7). [P] Daarom hierboven: in stap 8 kent het besluit de aangevraagde voorziening toe; past die
+    niet, dan wacht de zaak op de stap "afwijzen".
+  - [Q] Een aanvraag na een te laat onderzoek heeft geen verstrekt verslag om naar te verwijzen. [P] Het blok
+    vervalt dan en de motivering draagt het besluit alleen; of dat aan art. 2.3.5 lid 3 voldoet, is een vraag voor de
+    juridische toets.
+  - [Q] Het verslag is geen advies in de zin van B-007 art. 3:49 [A] (besluit 7).
+  - [Q] Sjablonen per gemeente en per voorziening (I-013): een wens zonder bron.
+- Golden cases (concept): V-E16, V-E17 en V-E18
+- Code: nog niet gebouwd (fase B, stap B6)
+
+## R-029 Toetsen
+
+- Bron: eigen productregel [P] (besluit 5). Geen openbare bron verplicht vier ogen op een primair besluit; wel
+  zorgvuldigheid en een deugdelijke motivering (B-007 art. 3:2, 3:46 [F]). I-004 als praktijk: een toetsroute waarin
+  de toetser nooit een eigen zaak toetst en met een reden terugstuurt. Wat de toetser ziet: minimale verwerking
+  (B-020 art. 5 lid 1 onder c, art. 25 lid 2 [F]). De grondslag van het doel `besluit toetsen`: B-001 art. 5.1.1 lid
+  1, voor art. 2.3.5 [A: dezelfde lezing als bij `besluit voorbereiden`].
+- Geldig: zie boven.
+- Regel:
+  - Elke gemeente heeft één instelling voor de toets: `altijd` of `nooit`. Vlietdorp `altijd`, Heuvelstad `nooit`.
+  - Bij `altijd` gaat een aangeboden conceptbeschikking naar de toets, en kan ze pas worden vastgesteld nadat ze is
+    goedgekeurd (R-030). Bij `nooit` gaat ze na het aanbieden meteen naar de besluitvormer; toetsen wordt daar
+    geweigerd met `422`.
+  - Toetsen doet een medewerker met de rol `toetser`, met het doel `besluit toetsen`. De toegang volgt uit rol en
+    doel, zonder toewijzing [P] (zoals PL4 voor de besluitvormer).
+  - **De toetser is nooit wie het besluit voorbereidde.** [P] "Voorbereidde" is: wie deze conceptbeschikking opsloeg
+    of aanbood. Anders `422` met de reden `eigen zaak` en een auditregel `toetsen geweigerd`.
+  - De toetser doet één van twee dingen:
+    - **goedkeuren** (handeling `toetsen`): de conceptbeschikking wacht daarna op vaststellen;
+    - **terugsturen** (handeling `terugsturen`), met een reden die niet leeg mag zijn (`422` zonder reden). De
+      consulent ziet de reden, past het concept aan en biedt het opnieuw aan.
+  - De toets gaat over het concept zoals het is aangeboden. Verandert de consulent het concept na het goedkeuren,
+    dan vervalt de goedkeuring en moet het opnieuw worden aangeboden en getoetst.
+  - **Wat de toetser ziet:** de aanvraag, de laatst verstrekte versie van het verslag en de conceptbeschikking. Niet
+    de documenten en niet de werkaantekeningen. Elke raadpleging schrijft een auditregel met het doel `besluit
+    toetsen`.
+  - De toetser en de besluitvormer vinden hun werk in één lijst (PL6): wat wacht op toetsen of op vaststellen, met
+    vaste velden zonder inhoud (zaaknummer, voorziening, uiterste datum), en een auditregel per getoonde zaak.
+  - De stand van een conceptbeschikking wordt afgeleid uit wat er is gebeurd, niet apart bijgehouden (ADR-0029): [P]
+    `concept`, `wacht op toets`, `teruggestuurd`, `wacht op vaststellen` en `bekendgemaakt`. De namen en de opslag
+    komen in ADR-0037.
+- Open vragen:
+  - [Q] Voor het klantpanel of Centric: op welke kenmerken gemeenten laten toetsen (besluit 5, optie C).
+  - [Q] Voor de privacy officer: is wat de toetser ziet genoeg, bijvoorbeeld als het besluit op een medisch advies
+    steunt?
+  - [Q] De flows zeiden: "wil de consulent afwijken van de standaardroute, dan vraagt het systeem een motivering".
+    Dat vervalt in stap 8: de instelling is altijd of nooit (plan, aannames).
+- Golden cases (concept): V-E16; V-E19 tot en met V-E22
+- Code: nog niet gebouwd (fase B, stap B1 en B6)
+
+## R-030 Vaststellen en bekendmaken
+
+- Bron:
+  - B-001, Wmo 2015 art. 2.3.5 lid 1 [F]: het college beslist. B-007, Awb art. 10:3 lid 1 en 10:5 lid 2 [F]: het
+    college kan mandaat verlenen; een algemeen mandaat schriftelijk. Art. 10:10 [F]: het besluit vermeldt namens
+    wie.
+  - B-007, Awb art. 3:40 [F]: een besluit werkt pas na bekendmaking. Art. 3:41 lid 1 [F]: bekendmaken door toezending
+    of uitreiking aan de aanvrager. Art. 2:8 [F]: elektronisch verzenden alleen als de geadresseerde uitdrukkelijk
+    liet weten zo bereikbaar te zijn. Art. 2:19 onder b [F]: verzonden zodra het bericht in het systeem toegankelijk
+    wordt. Art. 2:10 lid 1 [F]: binnen 48 uur een kennisgeving; lid 2, vanaf 2027-01-01 [F, B-035]: de kennisgeving
+    noemt wat voor bericht het is, de rechtsgevolgen en de termijn voor een handeling.
+  - B-007, Awb art. 3:45, 3:47 lid 1, 6:7 en 6:8 lid 1 [F]: de rechtsmiddelen en de motivering staan bij de
+    bekendmaking; de bezwaartermijn is zes weken en begint de dag na de bekendmaking.
+  - De rol `besluitvormer`, één handeling, geen naam op de beschikking, en `afgerond` bij bekendmaken: eigen
+    productregel [P] (besluit 4, 6 en 9; PL4, PL5). Geen naam past bij R-024 (B-019 dictum 2).
+  - Dat de instemming met het portaal ook voor de beschikking geldt: [A] eigen lezing van art. 2:8, dat geen soorten
+    berichten onderscheidt (besluit 9).
+- Geldig: zie boven. Art. 2:10 lid 2 Awb geldt vanaf 2027-01-01.
+- Regel:
+  - Eén handeling `vaststellen en bekendmaken`, door een medewerker met de rol `besluitvormer`, met het doel
+    `besluit nemen` (PL4; grondslag B-001 art. 5.1.1 lid 1, voor art. 2.3.5 [A]). De toegang volgt uit rol en doel,
+    zonder toewijzing. De besluitvormer ziet hetzelfde als de toetser (R-029).
+  - Geen extra regel over wie voorbereidde of toetste: alleen de rollen bepalen wie vaststelt (PL5). De toetser mag
+    dus dezelfde beschikking vaststellen.
+  - Het systeem toetst, in deze volgorde, en weigert bij de eerste die niet klopt, elk met een auditregel
+    `vaststellen en bekendmaken geweigerd`:
+    1. de rol `besluitvormer`: zonder die rol `403`;
+    2. er is een aangeboden conceptbeschikking, en bij de instelling `altijd` is ze goedgekeurd en daarna niet
+       veranderd (R-029): anders `422`;
+    3. elk verplicht deel is er (R-028): anders `422` met wat ontbreekt;
+    4. de cliënt stemde in met berichten via het portaal: anders `422` met "bekendmaken per post is nog niet
+       mogelijk". De beslistermijn loopt door en blijft in de werkvoorraad staan.
+  - Slaagt het, dan gebeurt in één transactie:
+    - de beschikking wordt vastgelegd en verandert daarna nooit meer;
+    - de **dagtekening** is de dag van bekendmaken, in Nederlandse tijd; het tijdstip wordt bewaard;
+    - voor de cliënt ontstaat een bericht van de soort `beschikking`, met de volledige tekst van de beschikking,
+      toegankelijk op dat tijdstip (R-021). [A] De beschikking is een bericht met de tekst uit het sjabloon, geen PDF
+      in de objectopslag;
+    - de melding gaat naar `afgerond` (R-004) en verdwijnt uit werkvoorraad en teamwerkvoorraad;
+    - bij een toekenning in natura ontstaat de toewijzing voor de aanbieder (R-031).
+  - De kennisgever stuurt binnen 48 uur een kennisgeving, tenzij de cliënt zich afmeldde (R-021). Vanaf 2027-01-01
+    zegt de mail dat het om een beschikking gaat, dat de cliënt bezwaar kan maken, en binnen welke termijn. [P] De
+    mail noemt "zes weken" en de laatste dag; [A] die laatste dag is de dagtekening plus 42 dagen, verschoven volgens
+    Atw art. 1.
+  - **De ondertekening** noemt alleen de functie en het college: "namens het college van burgemeester en wethouders
+    van [gemeente], [functie]". Geen naam van een medewerker.
+  - **Het mandaat.** De rol `besluitvormer` staat per gemeente in de realm. De verwijzing naar het (synthetische)
+    mandaatbesluit en de functie staan in de configuratie van de gemeente. Synthetische testgegevens: in Vlietdorp
+    heeft Tara de rollen `besluitvormer` en `toetser`, in Heuvelstad heeft Hanna de rol `besluitvormer`. Een token
+    met een van beide rollen samen met `inwoner` of `beheerder` is ongeldig.
+  - Alleen de cliënt leest de beschikking in het portaal; een ander krijgt `404` met een auditregel.
+  - Afronden op "ziet af" bestaat niet: zo'n melding blijft in de werkvoorraad met `onderzoek uitgevoerd` (besluit 4;
+    R-027).
+- Open vragen:
+  - [Q] Voor het klantpanel: mag wie voorbereidde ook vaststellen (PL5)? In de testgegevens komt het niet voor.
+  - [Q] Voor de privacy officer: namen van medewerkers op de beschikking (besluit 6).
+  - [Q] Voor de juridische toets: de laatste dag van de bezwaartermijn in de kennisgeving (hierboven [A]); en of de
+    instemming van art. 2:8 de beschikking dekt (besluit 9).
+  - [Q] Bekendmaken per post: later.
+  - [Q] Hoe een zaak met "ziet af" de werkvoorraad uit kan zonder een latere aanvraag te blokkeren (besluit 4).
+- Golden cases (concept): V-E16, V-E17 en V-E23 tot en met V-E29
+- Code: nog niet gebouwd (fase B, stap B1 en B7)
+
+## R-031 De toewijzing naar de aanbieder
+
+- Bron:
+  - B-001, Wmo 2015 art. 5.2.1 lid 1 en lid 2 onder a [F]: het college mag gegevens verstrekken aan de aanbieder die
+    zich tot de levering heeft verbonden, voor zover noodzakelijk voor die levering. Art. 5.1.1 lid 6 [F]: verwerken
+    voor de uitvoering van de overeenkomst met een aanbieder. B-020, AVG art. 5 lid 1 onder c en art. 25 lid 2 [F]:
+    minimale verwerking; art. 15 lid 1 [F]: de betrokkene heeft recht op de ontvangers.
+  - B-007, Awb art. 3:40 [F]: een besluit werkt pas na bekendmaking.
+  - B-002, iWmo 3.2 [F]: de WMO301 is de toewijzing aan een aanbieder; UP001: voor maatwerkvoorzieningen in natura;
+    OP086: inspannings- en outputgerichte producten worden altijd met een bericht toegewezen; OP003: geen
+    berichtenverkeer als de overdracht de veiligheid van de cliënt ernstig in gevaar brengt; OP191: zo weinig mogelijk
+    vrije tekst; TR332 en OP275: een toewijzingsnummer is uniek per gemeente per domein; TR061: ten minste één adres
+    van de cliënt; CD041, CD076, CD079: product, omvang en einddatum onder voorwaarden. B-056 [F]: de XSD.
+  - B-045 [F]: de toewijzing is niet de beschikking; de beschikking gaat buiten het berichtenverkeer.
+  - Dat de systeemactor stuurt, meteen na bekendmaking, en één toewijzing per toekenning: eigen productregel [P] (K1,
+    K7, K8, K9).
+- Geldig: zie boven. iWmo 3.2 is de release in productie (B-040, B-043).
+- Regel:
+  - Wordt een toekennende beschikking in natura bekendgemaakt (R-030), dan maakt de systeemactor in dezelfde
+    transactie één toewijzing en zet één toewijzingsbericht (WMO301) in de uitgaande wachtrij van de gemeente. Vóór
+    bekendmaking gaat er niets uit.
+  - Het doel is `levering door aanbieder`; dat doel hoort vanaf deze stap bij de systeemactor (R-005; ADR-0038).
+  - Eén toekenning heeft precies één toewijzing en één toewijzingsnummer: een getal van hoogstens negen cijfers, uniek
+    binnen de gemeente. Opnieuw versturen verandert het nummer niet (R-033).
+  - **Wat erin gaat:** de verplichte delen en het product, niet meer (K6):
+    - de header: afzender (de synthetische gemeentecode), ontvanger (de synthetische AGB-code van de aanbieder), de
+      berichtidentificatie met de dagtekening, en de release als één gegeven;
+    - de cliënt: BSN, geboortedatum, geslacht, naam en het adres uit de BRP;
+    - het toegewezen product: het toewijzingsnummer, het product uit de lijst van de gemeente, de toewijzingsdatum en
+      -tijd, de ingangsdatum, de einddatum en de omvang uit de beschikking (R-028). [P] De toewijzingsdatum en -tijd
+      zijn het tijdstip van bekendmaken.
+  - **Wat er nooit in gaat:** het verslag, documenten, de motivering, commentaar met persoonsgegevens, relaties en
+    andere optionele gegevens. Een optioneel gegeven alleen als de zaak het nodig maakt; in stap 9 is dat nooit.
+  - **De verstrekking** schrijft een auditregel op het moment van verzenden: de systeemactor, het doel `levering door
+    aanbieder`, de persoon, de aanbieder en de berichtidentificatie. De inwoner ziet de verstrekking in "wie zag
+    mijn gegevens" als "automatisch", met het doel en de naam van de aanbieder (R-024; K6).
+  - **Niet via het berichtenverkeer** (OP003): een handeling met een verplichte reden en een auditregel; zonder reden
+    `422`. Er ontstaat dan geen toewijzingsbericht. [P] De consulent zet dit bij het voorbereiden van het besluit,
+    vóór het aanbieden, zodat er bij het bekendmaken niets in de wachtrij komt.
+  - Alleen natura. Een pgb stuurt geen WMO301; stap 8 kent geen pgb (K7).
+  - Elke gemeente heeft één nagebootste aanbieder en één of twee synthetische producten, inspanningsgericht (K8). [A]
+    Hulp bij het huishouden (productcategorie 01) en begeleiding (02), elk met een eigen code van hoogstens vijf
+    posities. De XSD toetst de code niet op de landelijke lijst (B-056).
+  - Wijzigen en intrekken van een toewijzing horen niet bij stap 9 (K9). De opslag is per toewijzing.
+- Open vragen:
+  - [Q] Voor de privacy officer: welke optionele gegevens mee mogen, en de verstrekking in "wie zag mijn gegevens"
+    (K6). Het adres en het geslacht zijn verplicht in de standaard (TR061; de klasse Client), dus geen keuze.
+  - [Q] Voor de servicedesk van iStandaarden: mogen de codes uit de landelijke productcodelijst en de XSD's in de
+    repository (K5, K8)? Tot dan eigen codes en de XSD's niet in de repository (ADR-0039).
+  - [Q] Wie beslist "niet via het berichtenverkeer", en wanneer? OP003 noemt "een professional"; hierboven [P] de
+    consulent, bij het voorbereiden.
+- Golden cases (concept): V-K1 tot en met V-K4; V-K13
+- Code: nog niet gebouwd (fase C, stap C2 tot en met C4)
+
+## R-032 Het retourbericht
+
+- Bron:
+  - B-002, iWmo 3.2 OP090 [F]: op elk bericht volgt binnen drie werkdagen na ontvangst een retourbericht; wie het
+    heenbericht stuurde, moet zelf opmerken dat het ontbreekt en actie ondernemen. IV028 [F]: per heenbericht precies
+    één retourbericht; zonder retourcodes is het bericht volledig goedgekeurd. OP286 [F]: een afgekeurd bericht geldt
+    als niet verzonden. OP065 [F]: het retourbericht bevat alleen cliënten met een afgekeurde berichtklasse.
+  - Wat een werkdag is, staat in geen bron (B-044, B-045, B-047 gelezen). De definitie hieronder, de taak en wie
+    opvolgt: eigen productregel [P] (K2, K3). I-004 en I-014 als praktijk: het retourbericht wordt nu niet bewaakt, en
+    een afwijzing kan als signaal in een werkvoorraad komen.
+- Geldig: zie boven.
+- Regel:
+  - Een werkdag is maandag tot en met vrijdag, behalve de feestdagen uit `docs/context/wmo-melding/feestdagen.md`.
+    Voor een dag in een jaar dat de tabel niet volledig dekt, geeft de code een fout, zoals bij R-001 (ADR-0015).
+  - De retourtermijn loopt tot het einde van de derde werkdag na de dag van verzenden; de dag van verzenden telt niet
+    mee. De peildatum komt binnen als parameter.
+  - **Blijft het retourbericht uit,** dan ontstaat op de eerste werkdag na de retourtermijn een taak van de soort
+    `retourbericht`, met de aanleiding `uitgebleven`.
+  - **Keurt het retourbericht het bericht af,** dan ontstaat meteen een taak van dezelfde soort, met de aanleiding
+    `afgekeurd` en de retourcode.
+  - **Keurt het retourbericht het bericht goed,** dan ontstaat geen taak.
+  - Het verwerken van elk retourbericht schrijft een auditregel met de systeemactor als actor en het doel `levering
+    door aanbieder` (K6).
+  - De taak hoort bij de consulent aan wie de zaak nu is toegewezen; de eigenaar wordt afgeleid uit de toewijzing van
+    de melding (ADR-0029). Na herverdelen hoort ze dus bij de nieuwe consulent. Ze staat in mijn taken (W7) en telt
+    mee in de teamwerkvoorraad.
+  - Een technische fout van de keten (geen retourbericht, wel een foutmelding) is een transportfout: zie R-033.
+- Open vragen:
+  - [Q] Voor de servicedesk van iStandaarden: wat een werkdag is, en wanneer "ontvangst" telt als VECOZO ertussen
+    zit (K2).
+  - [Q] Voor het klantpanel: technische afkeur naar beheer vraagt een rol die er niet is (K3).
+  - [Q] De melding is na bekendmaken `afgerond` (R-030) en staat niet meer in de werkvoorraad. [P] De taak
+    `retourbericht` blijft toch bij de consulent van de laatste toewijzing; hoe mijn taken en de teamwerkvoorraad een
+    taak bij een afgeronde melding tonen, komt in ADR-0038.
+- Golden cases (concept): V-K5 tot en met V-K9
+- Code: nog niet gebouwd (fase C, stap C4 en C5)
+
+## R-033 Opnieuw versturen zonder dubbel bericht
+
+- Bron:
+  - B-002, iWmo 3.2 TR056 [F]: de identificatie van een bericht is per berichtsoort uniek voor de verzender; een
+    herhaalde identificatie wordt afgekeurd. IV066 [F]: opnieuw versturen verandert het toewijzingsnummer niet. OP087
+    [F]: een toewijzingsbericht bevat alle actuele toewijzingen voor één cliënt en één aanbieder. OP080 [F]: aan
+    volgorde van ontvangst hecht niemand betekenis; advies: wacht op het retourbericht voor een vervolgbericht. OP286
+    [F]: een afgekeurd bericht geldt als niet verzonden.
+  - De eigen wachtrij en de twee soorten opnieuw versturen: eigen productregel [P] (K4). LES-0015, ADR-0033.
+- Geldig: zie boven.
+- Regel:
+  - Elk toewijzingsbericht staat in de uitgaande wachtrij met een eigen berichtidentificatie (een tot twaalf
+    posities), uniek binnen de gemeente voor deze berichtsoort.
+  - **Na een transportfout** (het bericht kwam niet aan, of de keten gaf een technische fout) biedt de verzender
+    hetzelfde bericht opnieuw aan, met dezelfde identificatie. Dat is geen nieuwe verstrekking en geen handeling van
+    een medewerker.
+  - **Na afkeur of uitblijven** maakt het systeem een nieuw bericht met een nieuwe identificatie en hetzelfde
+    toewijzingsnummer. Dat is de handeling `opnieuw versturen`, door de consulent van de zaak vanuit de taak
+    (R-032), met een auditregel; ze handelt de taak af. [P] De naam van de handeling en haar doel komen in ADR-0038.
+  - Nooit twee toewijzingsnummers voor één toekenning: een unieke sleutel, en de handeling neemt eerst de lock op de
+    melding (ADR-0033). Vragen twee medewerkers tegelijk om opnieuw versturen, dan ontstaat één bericht; de tweede
+    krijgt `409`.
+  - Zolang een bericht op zijn retourbericht wacht, wordt er geen nieuw bericht voor dezelfde toewijzing gemaakt
+    (OP080).
+- Golden cases (concept): V-K10, V-K11 en V-K12
+- Code: nog niet gebouwd (fase C, stap C5)

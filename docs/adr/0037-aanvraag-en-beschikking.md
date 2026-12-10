@@ -1,9 +1,9 @@
 # ADR-0037: Aanvraag en beschikking: een eigen module, de rollen toetser en besluitvormer, en de regel in de audit
 
-- Status: voorgesteld
+- Status: besloten
 - Datum: 2026-12-10
-- Beslisser: Matthijs (nog niet besloten). Niets hiervan wordt gebouwd voor zijn akkoord (fase B van
-  `docs/ontwerp/plan-stap-8-en-9.md`).
+- Beslisser: Matthijs, 2026-12-10 ("Akkoord op alle 3", op de samenvatting van de drie ADR's met hun open punten). De bouw is fase B van
+  `docs/ontwerp/plan-stap-8-en-9.md`.
 
 ## Context
 
@@ -149,18 +149,20 @@ Voor de regel (het regel-ID waaronder het systeem iets besliste):
 
 ## Besluit
 
-Nog niet besloten. **Voorstel [P]: 1A, 2A, 3A, 4A, 5A en 6A.**
+**1A, 2A, 3A, 4A, 5A en 6A** (besloten 2026-12-10, het voorstel).
 
-Bij akkoord volgen in fase B: aanvullingen op ADR-0012 (de grants: de app-rol krijgt alleen `SELECT` en `INSERT` op de
+In fase B volgen: aanvullingen op ADR-0012 (de grants: de app-rol krijgt alleen `SELECT` en `INSERT` op de
 vijf tabellen en `SELECT` op de instellingen), ADR-0024 (de doelen), ADR-0031 (de berichtsoorten
 `ontvangstbevestiging aanvraag` en `beschikking`), ADR-0033 (elke schrijvende use case van deze module neemt de lock
 op de melding) en ADR-0036 (takken voor `aanvraag` en `beschikking`).
 
-Vragen aan Matthijs bij dit ADR:
+De vragen bij dit ADR, beantwoord met het akkoord van 2026-12-10 [F]:
 
-- [Q] R-028: kent stap 8 alleen de aangevraagde voorziening toe (voorstel), of mag de consulent een andere kiezen?
-- [Q] Optie 2A of 2C: mogen oude versies van een concept met de motivering blijven staan?
-- [Q] Optie 3A: een auditregel bij een weigering op de rol (anders dan bij beheer)?
+- R-028: stap 8 kent alleen de aangevraagde voorziening toe. Iets anders toekennen is een gedeeltelijke afwijzing en
+  hoort bij een latere stap.
+- Optie 2A: elke opgeslagen versie van een concept blijft een rij, ook de niet aangeboden versies. Hoe lang ze
+  blijven, is een vraag voor de privacy officer en voor stap 10 (bewaren en vernietigen); `besluit.md` BS-I6.
+- Optie 3A: een weigering op de rol schrijft een auditregel `<handeling> geweigerd`, anders dan bij beheer.
 
 ## Gevolgen
 

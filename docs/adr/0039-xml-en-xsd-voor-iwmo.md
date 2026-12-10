@@ -1,9 +1,9 @@
 # ADR-0039: XML en XSD voor iWmo: de dependency en waar de XSD's staan
 
-- Status: voorgesteld
+- Status: besloten
 - Datum: 2026-12-10
-- Beslisser: Matthijs (nog niet besloten). Geen nieuwe dependency zonder zijn akkoord (CLAUDE.md); er is niets aan
-  een `package.json` veranderd.
+- Beslisser: Matthijs, 2026-12-10 ("Akkoord op alle 3", op de samenvatting van de drie ADR's met hun open punten). De dependency komt er pas bij
+  in stap C1; er is nog niets aan een `package.json` veranderd.
 
 ## Context
 
@@ -89,12 +89,12 @@ verzender. In beide gevallen zit ze in hetzelfde image.
 
 ## Besluit
 
-Nog niet besloten. **Voorstel [P]: 1A en 2A.** Na een antwoord van de servicedesk van iStandaarden dat opnemen mag,
+**1A en 2A** (besloten 2026-12-10, het voorstel): `libxml2-wasm` als dependency van `apps/api`, en de XSD's niet in
+de repository maar opgehaald op checksum. Na een antwoord van de servicedesk van iStandaarden dat opnemen mag,
 kan 2A naar 2B.
 
-Vragen bij dit ADR:
+Nog open bij dit ADR:
 
-- [Q] Aan Matthijs: akkoord op `libxml2-wasm` als nieuwe dependency van `apps/api`?
 - [Q] Aan de servicedesk van iStandaarden (via Matthijs): mag een leverancier de XSD's en de productcodelijst in een
   repository en in een image opnemen, en onder welke vermelding?
 

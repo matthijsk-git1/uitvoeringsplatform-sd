@@ -1,9 +1,9 @@
 # ADR-0038: De toewijzing door de systeemactor en de uitgaande wachtrij
 
-- Status: voorgesteld
+- Status: besloten
 - Datum: 2026-12-10
-- Beslisser: Matthijs (nog niet besloten). Niets hiervan wordt gebouwd voor zijn akkoord (fase C van
-  `docs/ontwerp/plan-stap-8-en-9.md`).
+- Beslisser: Matthijs, 2026-12-10 ("Akkoord op alle 3", op de samenvatting van de drie ADR's met hun open punten). De bouw is fase C van
+  `docs/ontwerp/plan-stap-8-en-9.md`.
 
 ## Context
 
@@ -142,19 +142,20 @@ een [Q] in R-010, en overdragen neemt alleen niet-afgerond werk mee.
 
 ## Besluit
 
-Nog niet besloten. **Voorstel [P]: 1A, 2A, 3A, 4A, 5A, 6A en 7A.**
+**1A, 2A, 3A, 4A, 5A, 6A en 7A** (besloten 2026-12-10, het voorstel).
 
-Bij akkoord volgen in fase C: aanvullingen op ADR-0012 (de rol `ketenverzender_<gemeente>` en haar grants), ADR-0024
+In fase C volgen: aanvullingen op ADR-0012 (de rol `ketenverzender_<gemeente>` en haar grants), ADR-0024
 (het doel bij de systeemactor), ADR-0029 (de taaksoort `retourbericht`, en een open taak bij een afgeronde melding),
 ADR-0021 (de Deployment en de NetworkPolicy) en ADR-0036 (de verstrekking aan de aanbieder als "automatisch").
 
-Vragen aan Matthijs bij dit ADR:
+De vragen bij dit ADR, beantwoord met het akkoord van 2026-12-10 [F]:
 
-- [Q] Optie 3A of 3B: de XML in de transactie van het besluit (smalle rechten voor de verzender), of bij het
-  versturen (geen persoonsgegevens dubbel, het besluit hangt niet aan de XML)?
-- [Q] Optie 6A: mag een afgeronde melding met een open taak nog worden overgedragen?
-- [Q] Wie zet "niet via het berichtenverkeer" (R-031)? Voorstel: de consulent, bij het voorbereiden. Er ontstaat dan
-  wel een toewijzing, zonder bericht.
+- Optie 3A: de API maakt de XML in de transactie van het bekendmaken; de verzender leest alleen de wachtrij en geen
+  persoonsgegevens uit andere tabellen.
+- Optie 6A: een afgeronde melding met een open taak `retourbericht` kan nog worden overgedragen of herverdeeld, zodat
+  de taak een eigenaar houdt.
+- "Niet via het berichtenverkeer" (R-031) zet de consulent, bij het voorbereiden, met een reden. Er ontstaat dan wel
+  een toewijzing, zonder bericht.
 
 ## Gevolgen
 

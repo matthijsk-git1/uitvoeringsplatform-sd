@@ -1,6 +1,6 @@
 # Dreigingsmodel: aanvraag, toets en beschikking
 
-Stand 2026-12-10, bij ADR-0037 (voorgesteld) en de regels R-025 tot en met R-030
+Stand 2026-12-10, bij ADR-0037 (besloten op 2026-12-10) en de regels R-025 tot en met R-030
 (`docs/context/wmo-aanvraag/regels.md`). **Er is nog niets gebouwd:** elke maatregel is een voorstel [P] voor fase B
 van `docs/ontwerp/plan-stap-8-en-9.md`, met de stap erbij. Wat al gebouwd is en hier meespeelt, staat als [F].
 
@@ -53,7 +53,7 @@ Labels: [F] feit, [P] voorstel, [A] aanname, [Q] open vraag.
 | BS-I3 | Een ander dan de cliënt leest de beschikking | Het bericht hoort bij de persoon; een ander krijgt 404 met een auditregel (GC-105); het ID van het bericht is willekeurig (KG11) | [F] het patroon; [P] stap B7 |
 | BS-I4 | De kennisgeving verraadt de inhoud van het besluit | Vanaf 2027-01-01 noemt de mail dat het om een beschikking gaat, dat bezwaar kan en de termijn (art. 2:10 lid 2); niet de voorziening, de uitkomst of de naam (KG1, KG6) | [P] stap B7. [Q] "Een beschikking van de gemeente over ondersteuning" bij een verkeerd adres: dezelfde afweging als KG6 |
 | BS-I5 | Motivering of naam in een log of in de audit | De audit en de log noemen alleen ID's (`.claude/rules/security.md`); een 422 noemt welk deel ontbreekt, niet de inhoud | [P] alle stappen; het patroon bestaat [F] |
-| BS-I6 | Oude versies van de motivering blijven staan | Bij ADR-0037 optie 2A blijft elke opgeslagen versie een rij | [Q] voor Matthijs (2A of 2C) en de privacy officer; bewaren en vernietigen is stap 10 |
+| BS-I6 | Oude versies van de motivering blijven staan | Bij ADR-0037 optie 2A blijft elke opgeslagen versie een rij | [F] 2A besloten (Matthijs, 2026-12-10). [Q] voor de privacy officer; bewaren en vernietigen is stap 10 |
 | BS-D1 | Een zaak verdwijnt uit het zicht terwijl de beslistermijn loopt: na een geweigerde bekendmaking, of doordat niemand de lijst Besluiten bekijkt | De beslistermijn staat in de werkvoorraad en de teamwerkvoorraad tot de bekendmaking (R-027, V-E24); de lijst Besluiten toont de uiterste datum | [P] stap B5 en B6. [Q] Een signaal aan de teamleider als een zaak lang op toets of vaststelling wacht: niet besloten |
 | BS-D2 | Veel aanvragen of concepten opslaan om de database te vullen | Eén aanvraag per melding; de limiet op de body (de standaard, of de limiet van het verslag voor de motivering); de inloglimiet van de BFF | [P] stap B4 en B6. [A] Het aantal versies van een concept is niet begrensd |
 | BS-D3 | Een lange transactie bij vaststellen houdt de melding vast | Eén korte transactie; `lock_timeout` op elke verbinding, 503 met `Retry-After` en een auditregel `bezet` (ADR-0033) | [F] het patroon; [P] stap B7 |
@@ -66,7 +66,7 @@ Labels: [F] feit, [P] voorstel, [A] aanname, [Q] open vraag.
 
 | # | Actie | Wanneer |
 | --- | --- | --- |
-| BS-A1 | Akkoord op ADR-0037, met de drie vragen daarin | Vóór fase B |
+| BS-A1 | Akkoord op ADR-0037, met de drie vragen daarin | Gedaan: Matthijs, 2026-12-10 |
 | BS-A2 | De privacy officer: wat de toetser ziet (BS-I1), namen op de beschikking, en oude versies van de motivering (BS-I6) | Vóór echte gegevens |
 | BS-A3 | De juridische toets: de instemming van art. 2:8 voor de beschikking, DigiD als ondertekening, en de laatste dag van de bezwaartermijn in de kennisgeving (R-030) | Vóór echte gegevens |
 | BS-A4 | Dit model nalopen na elke stap van fase B en de stand per regel bijwerken naar [F] met de test | Bij elke pull request van fase B |

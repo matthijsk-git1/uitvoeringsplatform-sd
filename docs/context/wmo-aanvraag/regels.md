@@ -186,7 +186,8 @@ Labels: [F] feit met bron, [P] voorstel of eigen productregel, [A] aanname, [Q] 
     ontbreekt. Vaststellen toetst hetzelfde nog eens (R-030).
   - De audit: `beschikking voorbereiden`, met de geweigerde variant, objecttype `beschikking` (besluit 11).
 - Open vragen:
-  - [Q] **Voor Matthijs:** mag de consulent in stap 8 een andere voorziening toekennen dan de aangevraagde? Het plan
+  - [F] Besloten door Matthijs op 2026-12-10 (akkoord op ADR-0037): stap 8 kent alleen de aangevraagde voorziening
+    toe. De vraag was: mag de consulent in stap 8 een andere voorziening toekennen dan de aangevraagde? Het plan
     (PL3) zegt dat het scherm toont "wat is aangevraagd naast wat de consulent toekent". Maar iets anders toekennen
     dan gevraagd is een gedeeltelijke afwijzing van de aanvraag (B-007 art. 1:3 lid 2), en afwijzen hoort niet bij
     stap 8 (besluit 7). [P] Daarom hierboven: in stap 8 kent het besluit de aangevraagde voorziening toe; past die

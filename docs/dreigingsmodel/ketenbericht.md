@@ -1,6 +1,6 @@
 # Dreigingsmodel: de toewijzing naar de aanbieder
 
-Stand 2026-12-10, bij ADR-0038 en ADR-0039 (beide voorgesteld) en de regels R-031 tot en met R-033
+Stand 2026-12-10, bij ADR-0038 en ADR-0039 (beide besloten op 2026-12-10) en de regels R-031 tot en met R-033
 (`docs/context/wmo-aanvraag/regels.md`). **Er is nog niets gebouwd:** elke maatregel is een voorstel [P] voor fase C
 van `docs/ontwerp/plan-stap-8-en-9.md`, met de stap erbij.
 
@@ -68,7 +68,7 @@ Labels: [F] feit, [P] voorstel, [A] aanname, [Q] open vraag.
 
 | # | Actie | Wanneer |
 | --- | --- | --- |
-| KB-A1 | Akkoord op ADR-0038 en ADR-0039, met de vragen daarin | Vóór fase C |
+| KB-A1 | Akkoord op ADR-0038 en ADR-0039, met de vragen daarin | Gedaan: Matthijs, 2026-12-10 |
 | KB-A2 | De servicedesk van iStandaarden: wat een werkdag is (K2), de voorwaarden voor de XSD's en de codelijst (K5, K8) | Tijdens fase B |
 | KB-A3 | De privacy officer: de optionele gegevens, het adres in het bericht en de verstrekking in "wie zag mijn gegevens" (K6) | Vóór echte gegevens |
 | KB-A4 | Dit model nalopen na elke stap van fase C, en de [A]'s opnieuw bij de uitrol in het cluster (LES-0008) | Bij elke pull request van fase C; stap C7 |

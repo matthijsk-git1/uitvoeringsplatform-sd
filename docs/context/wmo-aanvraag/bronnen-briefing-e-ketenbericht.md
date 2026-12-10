@@ -50,3 +50,54 @@ Niet gelezen, met reden:
   officiële repository.
 - Een definitie van "werkdag" voor OP090: niet gevonden in de regels, de invulinstructies, de
   begrippenlijst, de handreiking of het webinar. Zie `twijfels-briefing-e-ketenbericht.md`, vraag 2.
+
+## Opnieuw gelezen op 2026-12-10 (stap A1 van het plan)
+
+Voor de regels R-031 tot en met R-033 en voor ADR-0039. Gelezen: de klassen Header, Client en ToegewezenProduct van de
+WMO301 in het informatiemodel (B-002), de pagina Copyright van iStandaarden (B-055, nieuw) en de XSD's van iWmo 3.2
+(B-056, nieuw; gedownload om te lezen, niet in de repository gezet).
+
+### Wat een WMO301 verplicht bevat
+
+| Deel | Verplicht | Optioneel | Bron |
+| --- | --- | --- | --- |
+| Header | Berichtcode, versie (3) en subversie (2), afzender (gemeentecode van vier cijfers), ontvanger (AGB-code van acht cijfers), berichtidentificatie (een tot twaalf posities, met de dagtekening) en de XSD-versie | – | B-002 klasse Header; CS015, CS025, RS035, RS036, TR056, TR135 |
+| Cliënt | BSN (elfproef, CS002), geboortedatum, geslacht, naam (geslachtsnaam en naamgebruik; voornamen en voorletters optioneel) en **ten minste één adres** (BRP-, correspondentie- of verblijfadres, TR061) | Communicatie (zoals een tolk), juridische status, wettelijke vertegenwoordiging, commentaar, relaties, telefoon en e-mailadres | B-002 klasse Client; B-056 |
+| Toegewezen product | Toewijzingsnummer (hoogstens negen cijfers, uniek per gemeente per domein, TR332, OP275), toewijzingsdatum, toewijzingstijd en ingangsdatum | Referentie van de aanbieder (alleen na een verzoek van de aanbieder, TR379), reden wijziging, commentaar | B-002 klasse ToegewezenProduct |
+| Toegewezen product, voorwaardelijk | Het product (categorie; de code optioneel) als er geen budget is (CD079); de omvang (volume, eenheid, frequentie) als de productcode is gevuld (CD041); de einddatum bij een frequentie per week of bij een budget (CD075, CD076) | Budget (dan geen omvang, CD077, CD078) | B-002; B-056 |
+
+Wat dat betekent voor de aannames in het plan:
+
+- [F] De aanname "bij het voorbereiden vult de consulent ook in wat de toewijzing nodig heeft: ingangsdatum, einddatum
+  en omvang" klopt met de standaard: de ingangsdatum is altijd verplicht; met een productcode is de omvang verplicht;
+  met een omvang per week is de einddatum verplicht.
+- [F] **Nieuw voor K6:** het adres van de cliënt is een verplicht deel van het bericht (TR061). Bij "de verplichte
+  elementen" hoort dus ook een adres; dat is het BRP-adres. Het geslacht is ook verplicht, met de waarde "onbekend" als
+  mogelijkheid. De vraag aan de privacy officer (K6) gaat over de optionele gegevens; de verplichte volgen uit de
+  standaard.
+- [F] **Voor K8:** de productcategorie is een vaste lijst in de XSD (onder meer 01 hulp bij het huishouden en 02
+  begeleiding). De productcode is in de XSD vrije tekst van een tot vijf posities. De XSD toetst dus niet op de
+  landelijke productcodelijst; dat doet TR381, een controle verderop in de keten. De aanname in K8 ("de validatie toetst
+  waarschijnlijk op de codelijst") geldt voor de keten, niet voor de XSD. Eigen codes in hetzelfde formaat komen door
+  de XSD.
+- [F] De toewijzingsdatum mag niet na de dagtekening van het bericht liggen (TR134), en de dagtekening niet in de
+  toekomst (TR135).
+
+### De voorwaarden van iStandaarden (K5)
+
+- [F] De pagina Copyright (B-055) zegt: het auteursrecht op teksten, afbeeldingen en documenten ligt bij Zorginstituut
+  Nederland. Verwijzen met een hyperlink en de bron in eigen woorden omschrijven mag. Passages overnemen op de eigen
+  website mag met de bronvermelding "Bron: Zorginstituut Nederland – www.istandaarden.nl".
+- [F] De pagina zegt niets over het opnemen of verspreiden van XSD's of codelijsten in een repository. De XSD's zelf
+  bevatten geen licentie of voorwaarden (B-056). De releasepagina merkt de XSD's, de XSLT's, de codelijsten, de regels
+  op berichten, de casuïstiek en de voorbeeldberichten als "Open data" (B-040); wat dat merk toestaat, staat nergens
+  op de site die ik kon lezen.
+- [P] Daarom komen de XSD's niet in de repository. Een script haalt de zip op bij het bouwen en testen en toetst de
+  sha256 (B-056). Dat is de terugvaloptie uit het plan; ADR-0039 werkt het uit.
+- [Q] Voor de servicedesk van iStandaarden, naast K2 en K8: mag een leverancier de XSD's en de productcodelijst in een
+  openbare of besloten repository opnemen, en onder welke vermelding?
+- [F] Een detail voor ADR-0039: `WMO301.xsd` verwijst naar `basisschema.xsd` in kleine letters, het bestand in de zip
+  heet `Basisschema.xsd`. Op een bestandssysteem dat hoofdletters onderscheidt (Linux, het image) vindt een validator
+  het basisschema niet zonder hernoemen of een eigen resolver.
+
+Niet gelezen op 2026-12-10: `WMO302.xsd`, de XSLT's, de codelijsten (Excel) en de voorbeeldberichten. Die horen bij C1.

@@ -55,3 +55,31 @@ Niet gelezen, wel tegengekomen:
   zijn, heb ik niet gevonden (zoekactie op rechtspraak-onderwerpen, 2026-12-05).
 - Een verordening of beleidsregel van een echte gemeente over de vorm van de aanvraag of over mandaat:
   niet gezocht. Vlietdorp en Heuvelstad zijn fictief en hebben er geen.
+
+## Opnieuw gelezen op 2026-12-10 (stap A1 van het plan)
+
+Voor de regels R-025 tot en met R-030 (`docs/ontwerp/plan-stap-8-en-9.md`, fase A). Weer uit de officiële repository;
+de manifesten zijn gegenereerd op 2026-12-09.
+
+- [F] **Geen versie per 2027-01-01.** In de manifesten van de Wmo 2015, de Awb en de Atw staat nog geen versie met
+  ingang van 2027-01-01. De geldende versies zijn dezelfde als op 2026-12-05: Wmo `2026-07-01_0`, Awb `2026-11-10_0`,
+  Atw `2010-10-10_0`.
+- [F] **Ongewijzigd, artikel voor artikel nagelezen:** Wmo art. 2.3.2 (lid 1, 8 en 9), 2.3.4, 2.3.5 (lid 1 tot en met
+  3), 5.1.1 en 5.2.1; Awb art. 1:3, 2:8, 2:10, 2:13, 2:17 tot en met 2:20, 3:40, 3:41, 3:45 tot en met 3:47, 4:1, 4:2,
+  4:13, 6:7, 6:8, 10:3, 10:5, 10:10 en 10:11; Atw art. 1 tot en met 4. De samenvattingen in de tabel hierboven kloppen
+  met de tekst.
+- [F] **Wat per 2027-01-01 verandert, staat al vast** in de wetten die het regelen (B-035, B-036, B-037;
+  `docs/context/wmo-melding/wetswijzigingen-2027-01-01.md`): in de Awb treedt art. 2:10 lid 2 in werking en vervalt art.
+  2:13 lid 4; in de Wmo veranderen art. 2.1.4, 2.1.4a, 2.4.1, 5.1.1 lid 5 onder b en 5.2.5, en komt art. 5.2.5b erbij.
+  Geen van de artikelen waarop R-025 tot en met R-033 rusten, verandert.
+- [F] **Eén gevolg voor stap 8:** art. 2:10 lid 2 Awb (vanaf 2027-01-01) vraagt dat de kennisgeving zegt wat voor
+  bericht het is en wat de rechtsgevolgen zijn, en de termijn noemt waarbinnen de geadresseerde iets moet doen. Voor de
+  beschikking is dat de bezwaartermijn van zes weken (art. 6:7). De kennisgever doet dit al per soort bericht (R-021,
+  migratie 0024); de nieuwe berichtsoort voor de beschikking krijgt dus een eigen tekst met de termijn. Dat gaat R-030
+  in.
+- [F] **Art. 5.1.1 lid 6 Wmo**, niet eerder genoemd: het college mag gegevens van de cliënt, ook over gezondheid,
+  verwerken voor zover nodig voor de uitvoering van de overeenkomst met een aanbieder over de levering van
+  maatwerkvoorzieningen. Dat staat naast art. 5.2.1 lid 2 onder a als grondslag voor het doel `levering door aanbieder`
+  (R-031).
+- [Q] Blijft open: opnieuw lezen zodra de geconsolideerde versies per 2027-01-01 in de repository staan. De regels gaan
+  in met de tekst van nu; de test van de bronnen is dan één keer vergelijken.

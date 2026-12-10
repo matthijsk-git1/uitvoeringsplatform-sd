@@ -21,7 +21,10 @@ beslistermijn, het besluit met de conceptbeschikking, en het toewijzingsbericht 
 1. Gedaan op 2026-12-09: de besluiten staan in `besluiten-briefing-e.md`.
 2. De nieuwe bronnen van het ketenbericht staan sinds 2026-12-05 in `docs/bronnen/bronregister.md`
    als B-040 tot en met B-047, opnieuw gelezen. De bronnen voor stap 8 hadden al een nummer.
-3. Daarna de regels en de golden cases, en een plan voor de bouw. Stap 8 en 9 vragen nieuwe ADR's.
+3. Gedaan op 2026-12-10: het plan staat in `docs/ontwerp/plan-stap-8-en-9.md` (besloten).
+4. Fase A van dat plan, stap A1 (2026-12-10): Wmo, Awb en Atw opnieuw gelezen, de verplichte delen van de WMO301 en de
+   voorwaarden van iStandaarden; de uitkomst staat onderaan beide bronnenbestanden. Daarna de regels (A2), de
+   concept-cases (A3), de ADR's (A4) en de concept-specificaties (A5).
 
 Wat alleen een interne bron, de privacy officer of het klantpanel kan beantwoorden, staat in beide
 twijfelbestanden apart onder "Interne bronnen en praktijk".

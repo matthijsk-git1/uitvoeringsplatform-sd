@@ -82,7 +82,8 @@ Labels: [F] feit met bron, [P] voorstel of eigen productregel, [A] aanname, [Q] 
   - [Q] Aanvragen namens een ander, met een machtiging (B-007 art. 2:1): een eigen stap.
   - [Q] Een aanvraag intrekken: later.
 - Golden cases (concept): V-E1 tot en met V-E8
-- Code: nog niet gebouwd (fase B, stap B4)
+- Code: de aanvraagdatum en de dag van ontvangst in `apps/api/src/wmo-aanvraag/domain/aanvraagdatum.ts` (stap B2); de
+  handelingen zijn nog niet gebouwd (fase B, stap B4)
 
 ## R-026 De beslistermijn
 
@@ -117,7 +118,7 @@ Labels: [F] feit met bron, [P] voorstel of eigen productregel, [A] aanname, [Q] 
   - [Q] Opschorten met schriftelijke instemming van de aanvrager (B-007 art. 4:15 lid 2 onder a): later.
   - [Q] De mededeling dat de termijn niet gehaald wordt (B-007 art. 4:14 lid 1): niet in deze stap.
 - Golden cases (concept): V-E9 tot en met V-E12; V-E4 en V-E26
-- Code: nog niet gebouwd (fase B, stap B2)
+- Code: `apps/api/src/wmo-aanvraag/domain/beslistermijn.ts` (stap B2); nog niet in een route (stap B4 en B5)
 
 ## R-027 De beslistermijn in werkvoorraad en teamwerkvoorraad
 
@@ -143,7 +144,9 @@ Labels: [F] feit met bron, [P] voorstel of eigen productregel, [A] aanname, [Q] 
   - De teamleider ziet hetzelfde in de teamwerkvoorraad, met vaste velden en zonder inhoud (T4, GC-016).
   - De grenzen zijn een voorstel en worden later per gemeente instelbaar, zoals bij R-002.
 - Golden cases (concept): V-E13, V-E14 en V-E15; V-E29
-- Code: nog niet gebouwd (fase B, stap B2 en B5)
+- Code: de termijnstatus in `apps/api/src/wmo-aanvraag/domain/termijnstatus-beslistermijn.ts` en de lopende termijn in
+  `apps/api/src/wmo-melding/domain/lopende-termijn.ts` (stap B2); de werkvoorraad en de teamwerkvoorraad gebruiken ze
+  nog niet (stap B5)
 
 ## R-028 Besluit voorbereiden: de conceptbeschikking
 

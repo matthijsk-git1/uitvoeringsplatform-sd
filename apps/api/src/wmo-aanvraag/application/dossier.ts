@@ -2,6 +2,7 @@ import { OngeldigeInvoer } from '../../wmo-melding/application/melding-herverdel
 import type { VerstrektVerslag } from '../../wmo-melding/application/meldingpoort.js';
 import type { GemeenteId } from '../../gemeente/gemeente.js';
 import { bepaalBeslistermijn } from '../domain/beslistermijn.js';
+import type { OntbrekendDeel } from '../domain/beschikking.js';
 import {
   type Conceptinhoud,
   ontbrekendeDelen,
@@ -21,8 +22,8 @@ import type { Aanbieding, Beschikkingopslag, Conceptversie, Instelling, Toets } 
 export class BeschikkingGeweigerd extends OngeldigeInvoer {
   constructor(
     readonly reden: string,
-    /** Bij `onvolledig`: welke verplichte delen ontbreken (R-028). */
-    readonly ontbreekt?: readonly VerplichtDeel[],
+    /** Bij `onvolledig`: welke verplichte delen ontbreken (R-028; bij vaststellen ook de ondertekening, R-030). */
+    readonly ontbreekt?: readonly OntbrekendDeel[],
   ) {
     super(reden);
     this.name = 'BeschikkingGeweigerd';

@@ -118,8 +118,10 @@ Code verwijst naar het regel-ID.
   - Oppakken: `nieuw` wordt `in behandeling`. Alleen de consulent aan wie de melding is
     toegewezen; anders weigeren zoals bij inzien (ADR-0015) (S3).
   - Opnieuw oppakken van een melding `in behandeling` wijzigt niets en is geen fout (S4).
-  - `afgerond` is definitief; oppakken wordt geweigerd. De overgang naar `afgerond` is nog
-    niet gebouwd [Q].
+  - `afgerond` is definitief; oppakken wordt geweigerd. Een melding wordt `afgerond` als de
+    beschikking op de aanvraag is bekendgemaakt, in dezelfde transactie (R-030, besluit 4 van
+    briefing E) [P]. Een andere overgang naar `afgerond` is er niet; [Q] afronden zonder aanvraag
+    ("ziet af") blijft open (R-030).
   - De werkvoorraad bevat alleen meldingen die niet `afgerond` zijn.
   - De status verandert niets aan de onderzoekstermijn, de termijnstatus of de sortering
     (R-001 t/m R-003) (S6).
@@ -128,7 +130,9 @@ Code verwijst naar het regel-ID.
     statuswijziging en haar auditregel gaan samen in één transactie (S5).
 - Golden cases: GC-012, GC-013, GC-014 en GC-015
 - Code: `apps/api/src/wmo-melding/domain/status.ts`, use case
-  `apps/api/src/wmo-melding/application/melding-oppakken.ts`
+  `apps/api/src/wmo-melding/application/melding-oppakken.ts`; de overgang naar `afgerond` via
+  `rondAf` in `apps/api/src/wmo-melding/application/meldingpoort.ts`, aangeroepen door
+  `apps/api/src/wmo-aanvraag/application/vaststellen.ts`
 
 ## R-005 Doel van een raadpleging of handeling
 

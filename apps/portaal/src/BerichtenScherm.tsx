@@ -32,6 +32,7 @@ const TITEL: Record<BerichtInDeLijst['soort'], string> = {
   'voorkeur opnieuw instellen': 'Uw keuze voor e-mail',
   verslag: 'Verslag van het onderzoek',
   'ontvangstbevestiging aanvraag': 'Ontvangstbevestiging van uw aanvraag',
+  beschikking: 'Besluit op uw aanvraag',
 };
 /** Als kop van het bericht: met spaties, zodat het op een smal scherm kan afbreken. */
 function kopVan(bericht: Bericht): string {
@@ -46,6 +47,8 @@ function kopVan(bericht: Bericht): string {
         : 'Er is een nieuwe versie van het verslag';
     case 'ontvangstbevestiging aanvraag':
       return 'Uw aanvraag is ontvangen';
+    case 'beschikking':
+      return 'Besluit op uw aanvraag';
   }
 }
 
@@ -287,6 +290,44 @@ function Inhoud({ bericht }: { bericht: Bericht }) {
           <Kaart titel="Wat gebeurt er nu?">
             <Paragraph>{bericht.inhoud.beslistermijn.uitleg}</Paragraph>
           </Kaart>
+          <Paragraph>
+            <Link href={`/meldingen/${encodeURIComponent(bericht.melding)}`}>Bekijk uw melding</Link>
+          </Paragraph>
+        </>
+      );
+    case 'beschikking':
+      // De beschikking zoals ze is bekendgemaakt (R-030): een momentopname die niet meer verandert. De motivering is
+      // tekst van de consulent; React toont haar als tekst, nooit als HTML.
+      return (
+        <>
+          <Paragraph>{bericht.inhoud.besluit}</Paragraph>
+          <dl className="uitvoeringsplatform-gegevens">
+            <dt>Datum van het besluit</dt>
+            <dd>{datum(bericht.inhoud.dagtekening)}</dd>
+            <dt>Aanvraagdatum</dt>
+            <dd>{datum(bericht.inhoud.aanvraagdatum)}</dd>
+            <dt>Toegekend</dt>
+            <dd>{bericht.inhoud.voorziening.naam}, in natura</dd>
+            <dt>Omvang</dt>
+            <dd>
+              {bericht.inhoud.omvang.volume} {bericht.inhoud.omvang.eenheid} {bericht.inhoud.omvang.frequentie}
+            </dd>
+            <dt>Van</dt>
+            <dd>{datum(bericht.inhoud.ingangsdatum)}</dd>
+            <dt>Tot en met</dt>
+            <dd>{datum(bericht.inhoud.einddatum)}</dd>
+          </dl>
+          <Kaart titel="Waarom dit besluit">
+            <Paragraph className="uitvoeringsplatform-vrije-tekst">{bericht.inhoud.motivering}</Paragraph>
+            <Paragraph>Dit besluit is genomen op grond van: {bericht.inhoud.wettelijkVoorschrift}.</Paragraph>
+          </Kaart>
+          <Kaart titel="Bent u het niet eens met dit besluit?">
+            <Paragraph>{bericht.inhoud.rechtsmiddelen}</Paragraph>
+            <Paragraph>Bezwaar maken kan tot en met {datum(bericht.inhoud.bezwaarTot)}.</Paragraph>
+          </Kaart>
+          <Paragraph>
+            Dit besluit is genomen {bericht.inhoud.namens} ({bericht.inhoud.mandaatbesluit}).
+          </Paragraph>
           <Paragraph>
             <Link href={`/meldingen/${encodeURIComponent(bericht.melding)}`}>Bekijk uw melding</Link>
           </Paragraph>

@@ -1,5 +1,6 @@
 import { type BerichtInDeLijst, berichtenSchema } from '../bff';
 import {
+  beschikking,
   ontvangstbevestiging,
   ontvangstbevestigingAanvraag,
   verslagVersie1,
@@ -17,7 +18,7 @@ export const schema = berichtenSchema;
 const inDeLijst = (b: {
   id: string;
   melding: string;
-  soort: 'ontvangstbevestiging' | 'verslag' | 'ontvangstbevestiging aanvraag';
+  soort: 'ontvangstbevestiging' | 'verslag' | 'ontvangstbevestiging aanvraag' | 'beschikking';
   toegankelijkOp: string;
 }): BerichtInDeLijst => ({
   id: b.id,
@@ -52,5 +53,8 @@ export const berichtenMetAanvraag: BerichtInDeLijst[] = [
   inDeLijst(verslagVersie1),
   inDeLijst(ontvangstbevestiging),
 ];
+
+/** Na het bekendmaken (R-030): ook de beschikking, bovenaan. */
+export const berichtenMetBeschikking: BerichtInDeLijst[] = [inDeLijst(beschikking), ...berichtenMetAanvraag];
 
 export const geenBerichten: BerichtInDeLijst[] = [];

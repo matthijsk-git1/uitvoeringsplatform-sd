@@ -220,6 +220,21 @@ function opslagIn(trx: Transaction<Schema>, gemeente: GemeenteId): Beschikkingop
         })
         .execute();
     },
+    voegBeschikkingToe: async (_melding, aanvraag, b) => {
+      await trx
+        .insertInto('beschikking')
+        .values({
+          aanvraag,
+          volgnummer: b.volgnummer,
+          inhoud: JSON.stringify(b.inhoud),
+          sjabloonversie: b.sjabloonversie,
+          toets: b.toets,
+          dagtekening: b.dagtekening,
+          bekendgemaakt_op: b.bekendgemaaktOp,
+          vastgesteld_door: b.vastgesteldDoor,
+        })
+        .execute();
+    },
     voegAanvraagToe: async (a) => {
       await trx
         .insertInto('aanvraag')

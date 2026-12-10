@@ -11,12 +11,16 @@
 // - R-025: de ontvangst van een aanvraag wordt bevestigd (art. 2:17 lid 1 en 2) [F]; met instemming ontstaat de
 //   bevestiging ook als bericht `ontvangstbevestiging aanvraag` [P] (besluit 1 van briefing E; ADR-0037). De inhoud
 //   maakt de context wmo-aanvraag; hier staat alleen de soort.
+// - R-030: de beschikking wordt bekendgemaakt door toezending aan de aanvrager (art. 3:41 lid 1) [F]; met instemming
+//   is het bericht `beschikking` die toezending (art. 2:8, 2:19 onder b) [A] (besluit 9 van briefing E; ADR-0037). De
+//   inhoud maakt de context wmo-aanvraag.
 
 export const BERICHTSOORTEN = [
   'ontvangstbevestiging',
   'voorkeur opnieuw instellen',
   'verslag',
   'ontvangstbevestiging aanvraag',
+  'beschikking',
 ] as const;
 export type Berichtsoort = (typeof BERICHTSOORTEN)[number];
 

@@ -1,7 +1,11 @@
 import type { AuditRegel } from '../../audit/audittrail.js';
 import type { GemeenteId } from '../../gemeente/gemeente.js';
 import { MeldingBezet } from '../../wmo-melding/application/melding-bezet.js';
-import type { NieuwAanvraagbericht, VerstrektVerslag } from '../../wmo-melding/application/meldingpoort.js';
+import type {
+  NieuwAanvraagbericht,
+  NieuwBeschikkingbericht,
+  VerstrektVerslag,
+} from '../../wmo-melding/application/meldingpoort.js';
 import type { MeldingGegevens } from '../../wmo-melding/application/poorten.js';
 import type { Voorziening } from '../domain/aanvraag.js';
 import { type Toetsinstelling } from '../domain/conceptbeschikking.js';
@@ -13,6 +17,7 @@ import type {
   Conceptversie,
   Instelling,
   Toets,
+  VastgesteldeBeschikking,
 } from './beschikkingopslag.js';
 
 /**
@@ -43,10 +48,10 @@ export class GeheugenAanvraagopslag implements Beschikkingtransacties {
   versies: (Conceptversie & { readonly aanvraag: string })[] = [];
   aanbiedingen: (Aanbieding & { readonly aanvraag: string })[] = [];
   toetsen: (Toets & { readonly aanvraag: string })[] = [];
-  bekendgemaakt = new Set<string>();
+  beschikkingen: (VastgesteldeBeschikking & { readonly aanvraag: string })[] = [];
   /** Melding naar de laatst verstrekte versie van het verslag. */
   verslagen = new Map<string, VerstrektVerslag>();
-  berichten: NieuwAanvraagbericht[] = [];
+  berichten: (NieuwAanvraagbericht | NieuwBeschikkingbericht)[] = [];
   audit: { gemeente: GemeenteId; regel: AuditRegel }[] = [];
   /** Meldingen waarvan de lock bezet blijft: `vergrendelMelding` geeft dan `MeldingBezet`. */
   bezet = new Set<string>();
@@ -58,6 +63,8 @@ export class GeheugenAanvraagopslag implements Beschikkingtransacties {
       versies: [...this.versies],
       aanbiedingen: [...this.aanbiedingen],
       toetsen: [...this.toetsen],
+      beschikkingen: [...this.beschikkingen],
+      meldingen: [...this.meldingen],
       berichten: [...this.berichten],
       audit: [...this.audit],
     });
@@ -108,7 +115,7 @@ export class GeheugenAanvraagopslag implements Beschikkingtransacties {
         this.versies.filter((v) => v.aanvraag === aanvraag).sort((a, b) => a.volgnummer - b.volgnummer),
       aanbiedingen: async (aanvraag) => this.aanbiedingen.filter((a) => a.aanvraag === aanvraag),
       toetsen: async (aanvraag) => this.toetsen.filter((t) => t.aanvraag === aanvraag),
-      isBekendgemaakt: async (aanvraag) => this.bekendgemaakt.has(aanvraag),
+      isBekendgemaakt: async (aanvraag) => this.beschikkingen.some((b) => b.aanvraag === aanvraag),
       aangebodenAanvragen: async () =>
         this.aanvragen.flatMap((a) => {
           const laatste = this.versies
@@ -117,7 +124,9 @@ export class GeheugenAanvraagopslag implements Beschikkingtransacties {
             .at(-1);
           const aangeboden =
             laatste && this.aanbiedingen.some((b) => b.aanvraag === a.id && b.volgnummer === laatste.volgnummer);
-          if (laatste === undefined || !aangeboden || this.bekendgemaakt.has(a.id)) return [];
+          if (laatste === undefined || !aangeboden || this.beschikkingen.some((b) => b.aanvraag === a.id)) {
+            return [];
+          }
           const toets = this.toetsen.find((t) => t.aanvraag === a.id && t.volgnummer === laatste.volgnummer);
           return [
             {
@@ -151,6 +160,17 @@ export class GeheugenAanvraagopslag implements Beschikkingtransacties {
         }
         this.toetsen.push({ ...toets, aanvraag });
       },
+      voegBeschikkingToe: async (melding, aanvraag, beschikking) => {
+        eisLock(melding);
+        if (this.beschikkingen.some((b) => b.aanvraag === aanvraag)) {
+          throw new Error('deze aanvraag heeft al een beschikking (primaire sleutel in de database)');
+        }
+        this.beschikkingen.push({ ...beschikking, aanvraag });
+      },
+      rondAf: async (melding) => {
+        eisLock(melding);
+        this.meldingen = this.meldingen.map((m) => (m.id === melding ? { ...m, status: 'afgerond' } : m));
+      },
       // Een auditregel van een weigering of van `... bezet` neemt geen lock.
       schrijfAudit: async (regel) => {
         this.audit.push({ gemeente, regel });
@@ -164,6 +184,8 @@ export class GeheugenAanvraagopslag implements Beschikkingtransacties {
       this.versies = kopie.versies;
       this.aanbiedingen = kopie.aanbiedingen;
       this.toetsen = kopie.toetsen;
+      this.beschikkingen = kopie.beschikkingen;
+      this.meldingen = kopie.meldingen;
       this.berichten = kopie.berichten;
       this.audit = kopie.audit;
       throw fout;

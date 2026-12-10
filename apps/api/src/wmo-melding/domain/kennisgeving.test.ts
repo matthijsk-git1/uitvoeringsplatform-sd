@@ -206,6 +206,30 @@ describe('R-021 de kennisgeving per e-mail (B-007 art. 2:10 lid 1, ADR-0031)', (
       expect(regels).toContain(LINK);
     });
 
+    it('de beschikking: wat het is, dat bezwaar kan, zes weken en de laatste dag; niet wat er is beslist (R-030, V-E23)', () => {
+      const mail = kennisgevingsmail(
+        'Vlietdorp',
+        LINK,
+        { soort: 'beschikking', bezwaarTot: kalenderdatum('2027-03-30') },
+        kalenderdatum('2027-02-15'),
+      );
+      const regels = mail.tekst.split('\n');
+      expect(regels).toContain(
+        'Wat het is: Een beschikking: het besluit van de gemeente op uw aanvraag voor ondersteuning.',
+      );
+      expect(regels).toContain(
+        'Wat het betekent: In het bericht leest u wat de gemeente heeft besloten. Bent u het er niet mee eens, dan ' +
+          'kunt u bezwaar maken; in het bericht staat hoe.',
+      );
+      expect(regels).toContain(
+        'Termijn: Bezwaar maken kan binnen zes weken na de dag waarop het besluit is bekendgemaakt: tot en met ' +
+          '30 maart 2027 (Awb, art. 6:7 en 6:8).',
+      );
+      // Niet de uitkomst, de voorziening of een naam (dreigingsmodel `besluit.md` BS-I4).
+      expect(mail.tekst).not.toMatch(/toegekend|toekenning|huishouden|begeleiding/);
+      expect(regels).toContain(LINK);
+    });
+
     it('elke soort bericht heeft een rij in de tabel; een nieuwe soort krijgt pas een kennisgeving met een rij', () => {
       expect(Object.keys(KENNISGEVINGSTEKST).sort()).toEqual([...BERICHTSOORTEN].sort());
     });

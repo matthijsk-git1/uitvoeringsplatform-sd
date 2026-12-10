@@ -299,7 +299,12 @@ TypeScript strict; geen `any` zonder reden in een commentaar.
   op rol en doel zonder toewijzing): `GET /besluiten` (wat wacht op toetsen of vaststellen, vaste velden zonder
   inhoud, een auditregel per zaak), `GET /besluiten/:aanvraag` (de aanvraag, het laatst verstrekte verslag en het
   concept), `POST /besluiten/:aanvraag/goedkeuren` en `.../terugsturen` (met `versie`, terugsturen ook `reden`; 422
-  `eigen zaak` voor wie voorbereidde, 422 in een gemeente zonder toets, 403 met een auditregel zonder de rol). Na
+  `eigen zaak` voor wie voorbereidde, 422 in een gemeente zonder toets, 403 met een auditregel zonder de rol).
+  Vaststellen en bekendmaken (R-030): `POST /besluiten/:aanvraag/vaststellen` (rol `besluitvormer`, met `versie`; in
+  één transactie de beschikking, het bericht `beschikking` voor de cliënt met de laatste dag voor bezwaar, en de
+  melding naar `afgerond`; 422 met `reden` zonder aanbieding, zonder goedkeuring waar de gemeente toetst, bij een
+  ontbrekend deel (`ontbreekt`) of zonder instemming met het portaal; 409 als ze al is bekendgemaakt of het concept
+  veranderde; 403 met een auditregel zonder de rol). Na
   `POST /portaal/meldingen` verdeelt de systeemactor met de verdeelregel van het team (R-009). Portaal (rol `inwoner`, BSN uit
   de claim `bsn` van de gesimuleerde DigiD, ADR-0025): `GET /portaal/mijn-gegevens` (eigen gegevens uit
   de gesimuleerde BRP, zonder BSN, met een auditregel; 404 als de BRP het BSN niet kent),

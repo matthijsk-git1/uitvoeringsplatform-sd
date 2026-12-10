@@ -10,7 +10,7 @@ import { GeheugenAanvraagopslag } from './geheugen-aanvraagopslag.testhulp.js';
 
 // Concept-cases V-E16 tot en met V-E22 (docs/context/wmo-aanvraag/wacht-op-plan/): de conceptbeschikking voorbereiden
 // en aanbieden (R-028), toetsen en terugsturen (R-029), en de lijst Besluiten (PL6). Vaststellen en bekendmaken
-// (R-030) volgt in stap B7. Gemeente Vlietdorp (toets `altijd`) tenzij anders gezegd; ID's synthetisch [A]. M-1 is
+// (R-030) staat in vaststellen.test.ts. Gemeente Vlietdorp (toets `altijd`) tenzij anders gezegd; ID's synthetisch [A]. M-1 is
 // van P-1, toegewezen aan C-15 (Fatima); aanvraag A-1 van 2027-02-08 voor hulp bij het huishouden; verslag V-1
 // versie 1 is verstrekt op 2027-02-01.
 const vlietdorp = parseGemeente('vlietdorp', ['vlietdorp', 'heuvelstad']);
@@ -533,7 +533,8 @@ describe('R-029 wat de toetser en de besluitvormer zien (PL6, V-E22)', () => {
     await o.besluiten.stuurTerug(TARA, 'A-1', { versie: 1, reden: 'Synthetisch' });
     expect((await o.besluiten.lijst(TARA)).besluiten).toEqual([]);
 
-    o.opslag.bekendgemaakt.add('A-1');
+    // Bekendgemaakt (R-030; de handeling zelf staat in vaststellen.test.ts).
+    o.opslag.beschikkingen.push({ aanvraag: 'A-1' } as (typeof o.opslag.beschikkingen)[number]);
     expect((await o.besluiten.lijst(TARA)).besluiten).toEqual([]);
   });
 

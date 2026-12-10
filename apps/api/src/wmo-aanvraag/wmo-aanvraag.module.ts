@@ -10,6 +10,7 @@ import { AanvraagRegistreren } from './application/aanvraag-registreren.js';
 import { AanvraagDoen } from './application/aanvragen.js';
 import { BeschikkingVoorbereiden } from './application/beschikking-voorbereiden.js';
 import { Besluiten } from './application/besluiten.js';
+import { BeschikkingVaststellen } from './application/vaststellen.js';
 
 // De context wmo-aanvraag (ADR-0037, optie 1A): koppelt de applicatielaag aan de adapters, met expliciete tokens.
 // De melding komt via de poort van wmo-melding; alleen de adapters van deze module gebruiken die.
@@ -42,6 +43,12 @@ import { Besluiten } from './application/besluiten.js';
     {
       provide: Besluiten,
       useFactory: (databases: GemeenteDatabases) => new Besluiten(new AanvraagOpslag(databases), () => nuAlsTijdstip()),
+      inject: [GemeenteDatabases],
+    },
+    {
+      provide: BeschikkingVaststellen,
+      useFactory: (databases: GemeenteDatabases) =>
+        new BeschikkingVaststellen(new AanvraagOpslag(databases), () => nuAlsTijdstip(), randomUUID),
       inject: [GemeenteDatabases],
     },
   ],

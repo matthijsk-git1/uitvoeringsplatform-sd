@@ -76,3 +76,28 @@ export const ontvangstbevestigingAanvraag = {
     },
   },
 } as const;
+
+/** De beschikking (R-030): de volledige tekst zoals ze is bekendgemaakt, zonder naam van een medewerker. */
+export const beschikking = {
+  id: 'B-BESCHIKKING-1',
+  melding: zaak.id,
+  soort: 'beschikking',
+  toegankelijkOp: '2026-11-24T10:00:00.000Z',
+  inhoud: {
+    dagtekening: '2026-11-24',
+    aanvraagdatum: '2026-11-17',
+    voorziening: { naam: 'hulp bij het huishouden' },
+    besluit:
+      'Op uw aanvraag van 17 november 2026 kennen wij u hulp bij het huishouden toe, in natura: 3 uur per week, van 1 december 2026 tot en met 31 mei 2027.',
+    ingangsdatum: '2026-12-01',
+    einddatum: '2027-05-31',
+    omvang: { volume: 3, eenheid: 'uur', frequentie: 'per week' },
+    motivering: 'Synthetische motivering: uit het onderzoek volgt dat u hulp bij het huishouden nodig heeft.',
+    wettelijkVoorschrift: 'Wmo 2015, art. 2.3.5',
+    rechtsmiddelen:
+      'U kunt binnen zes weken na de dag waarop dit besluit is bekendgemaakt bezwaar maken bij het college van burgemeester en wethouders van Vlietdorp (Awb, art. 6:7 en 3:45).',
+    bezwaarTot: '2027-01-05',
+    namens: 'namens het college van burgemeester en wethouders van Vlietdorp, teammanager Wmo',
+    mandaatbesluit: 'Mandaatbesluit Vlietdorp 2026 (synthetisch)',
+  },
+} as const;

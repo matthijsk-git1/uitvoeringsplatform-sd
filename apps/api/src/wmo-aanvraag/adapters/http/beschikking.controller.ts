@@ -22,6 +22,7 @@ import {
 } from '../../application/beschikking-voorbereiden.js';
 import { type Besluit, type BesluitInDeLijst, Besluiten } from '../../application/besluiten.js';
 import { BeschikkingGeweigerd, GeenRol, StandVeranderd } from '../../application/dossier.js';
+import { type Bekendgemaakt, BeschikkingVaststellen } from '../../application/vaststellen.js';
 import { MOTIVERING_MAX } from '../../domain/conceptbeschikking.js';
 
 // Invoer aan de grens altijd met Zod (security.md). Alleen de vorm en een bovengrens aan de lengte; of de inhoud
@@ -137,7 +138,10 @@ export class BeschikkingController {
  */
 @Controller('besluiten')
 export class BesluitenController {
-  constructor(@Inject(Besluiten) private readonly besluiten: Besluiten) {}
+  constructor(
+    @Inject(Besluiten) private readonly besluiten: Besluiten,
+    @Inject(BeschikkingVaststellen) private readonly vaststellen: BeschikkingVaststellen,
+  ) {}
 
   @Get()
   @Rollen('toetser', 'besluitvormer')
@@ -178,5 +182,24 @@ export class BesluitenController {
     const aanvraag = leesAanvraagId(id);
     const invoer = leesBody(terugSchema, body);
     return uitvoeren(() => this.besluiten.stuurTerug(gebruiker, aanvraag, invoer));
+  }
+
+  /**
+   * Vaststellen en bekendmaken (R-030): één handeling, voor de besluitvormer. 403 met een auditregel zonder de rol;
+   * 422 met `reden` als het concept niet is aangeboden of (waar de gemeente toetst) niet is goedgekeurd, als een
+   * verplicht deel ontbreekt (`ontbreekt`) of als de cliënt niet instemde met het portaal; 409 als de beschikking al
+   * is bekendgemaakt of het concept veranderde.
+   */
+  @Post(':aanvraag/vaststellen')
+  @HttpCode(200)
+  @ToegangInUseCase()
+  async stelVast(
+    @HuidigeGebruiker() gebruiker: Gebruiker,
+    @Param('aanvraag') id: unknown,
+    @Body() body: unknown,
+  ): Promise<Bekendgemaakt> {
+    const aanvraag = leesAanvraagId(id);
+    const invoer = leesBody(versieSchema, body);
+    return uitvoeren(() => this.vaststellen.stelVast(gebruiker, aanvraag, invoer));
   }
 }

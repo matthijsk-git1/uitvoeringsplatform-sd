@@ -67,6 +67,7 @@ describe('dekking van de routes', () => {
       'BeschikkingController.opslaan',
       'BesluitenController.inzien',
       'BesluitenController.keurGoed',
+      'BesluitenController.stelVast',
       'BesluitenController.stuurTerug',
       'DocumentenController.geefVrij',
       'DocumentenController.lijst',

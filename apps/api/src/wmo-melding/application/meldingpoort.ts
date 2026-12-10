@@ -4,7 +4,7 @@ import type { MeldingGegevens } from './poorten.js';
 // Wat de context wmo-melding aanbiedt aan de context wmo-aanvraag (ADR-0037, optie 1A): de melding lezen en
 // vergrendelen, de cliënt, de instemming met het portaal, en een bericht voor de cliënt. De aanvraag schrijft nooit
 // zelf in de tabellen van de melding; alles loopt via deze poort, binnen de transactie van de aanroeper.
-// `rondAf` (de status naar `afgerond` bij het bekendmaken, R-004, R-030) volgt in stap B7.
+// Bij het bekendmaken van de beschikking gaat de melding naar `afgerond` (`rondAf`; R-004, R-030).
 
 /**
  * Een bericht voor de cliënt dat de aanvraag laat ontstaan (R-021, R-025): de inhoud is een momentopname die de
@@ -21,6 +21,22 @@ export interface NieuwAanvraagbericht {
   readonly toegankelijkOp: string;
   /** JJJJ-MM-DD */
   readonly beslissingTot: string;
+}
+
+/**
+ * De beschikking als bericht voor de cliënt (R-030): de volledige tekst als momentopname. `bezwaarTot` is de laatste
+ * dag van de bezwaartermijn uit die momentopname, voor de kennisgeving (migratie 0031).
+ */
+export interface NieuwBeschikkingbericht {
+  readonly id: string;
+  readonly persoon: string;
+  readonly melding: string;
+  readonly soort: 'beschikking';
+  readonly inhoud: unknown;
+  /** ISO-tijdstip. */
+  readonly toegankelijkOp: string;
+  /** JJJJ-MM-DD */
+  readonly bezwaarTot: string;
 }
 
 /** Een verstrekte versie van het verslag zoals de cliënt haar kreeg (R-014). */
@@ -45,7 +61,13 @@ export interface Meldingpoort {
   cliëntVan(melding: string): Promise<string | undefined>;
   /** Heeft de persoon ingestemd met berichten via het portaal (B-007 art. 2:8)? */
   heeftInstemming(persoon: string): Promise<boolean>;
-  voegAanvraagberichtToe(bericht: NieuwAanvraagbericht): Promise<void>;
+  voegAanvraagberichtToe(bericht: NieuwAanvraagbericht | NieuwBeschikkingbericht): Promise<void>;
+  /**
+   * De melding naar `afgerond` (R-004): bij het bekendmaken van de beschikking (R-030). De aanroeper houdt de lock op
+   * de melding vast en schrijft de auditregel van de handeling in dezelfde transactie. Een melding die al `afgerond`
+   * is, blijft dat.
+   */
+  rondAf(melding: string): Promise<void>;
   /**
    * De laatst verstrekte versie van het verslag bij de melding, met de onderwerpen, of undefined als er geen is. Voor
    * de conceptbeschikking, de toetser en de besluitvormer (R-028, R-029).

@@ -137,6 +137,21 @@ andere consulent krijgt het verslagscherm niet te zien, en "het concept elders o
 via de werkplek in de browser (de zaak). De meldingen van Kees, een afgeronde melding en een verstrekking op een vaste
 dag zijn testgegevens via de database-driver, zoals besloten bij het goedkeuren.
 
+**Stand 2026-12-10:** twee nieuwe concepten in deze map, van fase A van stap 8 en 9 (`../plan-stap-8-en-9.md`, stap
+A5). Er is nog niets gebouwd: de regels R-025 tot en met R-033 staan in `docs/context/wmo-aanvraag/regels.md`, de
+concept-cases V-E1 tot en met V-E29 en V-K1 tot en met V-K13 in `docs/context/wmo-aanvraag/wacht-op-plan/`, en
+ADR-0037, 0038 en 0039 zijn besloten op 2026-12-10. Beide bestanden zijn gelezen met de Gherkin-parser van het project. Elk
+scenario noemt de regels, de bron en de concept-case; elk bestand eindigt met "Niet opgenomen". De open vragen staan
+in de kop van elk bestand.
+
+| Bestand (in deze map) | Handeling | Regels | Scenario's | Stand |
+| --- | --- | --- | --- | --- |
+| `aanvragen-en-beschikken.feature` | Aanvragen, de beslistermijn, voorbereiden, toetsen, vaststellen en bekendmaken (stap 8) | R-025 tot en met R-030 | 18 | Concept ter goedkeuring |
+| `toewijzing-naar-aanbieder.feature` | De toewijzing naar de aanbieder, het retourbericht en opnieuw versturen (stap 9) | R-031, R-032, R-033 | 12 | Concept ter goedkeuring |
+
+Nieuw bij deze concepten: Tara krijgt in Vlietdorp ook de rollen `toetser` en `besluitvormer`, Hanna in Heuvelstad
+`besluitvormer` (besluit 5 en 7; stap B1). Er komen geen nieuwe testgebruikers bij.
+
 ## Overnemen
 
 1. Matthijs leest elk scenario na: klopt het gedrag, ontbreekt er iets, staat er iets dat niet hoort?

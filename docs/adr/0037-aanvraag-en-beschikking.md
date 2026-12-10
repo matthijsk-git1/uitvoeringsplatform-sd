@@ -164,6 +164,21 @@ De vragen bij dit ADR, beantwoord met het akkoord van 2026-12-10 [F]:
   blijven, is een vraag voor de privacy officer en voor stap 10 (bewaren en vernietigen); `besluit.md` BS-I6.
 - Optie 3A: een weigering op de rol schrijft een auditregel `<handeling> geweigerd`, anders dan bij beheer.
 
+Aanvulling (2026-12-10, migratie 0029, stap B3) [F]:
+
+- Een conceptbeschikking en een beschikking hebben geen eigen ID. De sleutel is de aanvraag, met het volgnummer van de
+  versie; "één beschikking per aanvraag" is zo een primaire sleutel. Het objecttype `beschikking` in de audit draagt
+  het ID van de aanvraag. [P] In de concept-cases is `BES-1` een naam voor de lezer, geen ID in de database.
+- Een versie wordt hoogstens één keer aangeboden. Na terugsturen slaat de consulent een nieuwe versie op en biedt die
+  aan.
+- De instelling staat in `gemeente_instelling` (één rij) en `voorziening`. De migratie vult ze alleen voor Vlietdorp
+  en Heuvelstad, met synthetische inhoud; een gemeente zonder rij kan niet aanvragen of vaststellen. De functie en het
+  mandaatbesluit mogen ontbreken; dan weigert vaststellen (V-E18).
+- `beschikking.toets` legt vast welke instelling van de toets gold (`besluit.md` BS-T6).
+- De database houdt de aanvraagdatum gelijk aan de dag van ontvangst in Nederlandse tijd, en de dagtekening aan de dag
+  van bekendmaken. Eenheid en frequentie van de omvang zijn vrije kolommen; welke waarden mogen, volgt in stap B6 en
+  fase C uit B-002.
+
 ## Gevolgen
 
 - Positief:

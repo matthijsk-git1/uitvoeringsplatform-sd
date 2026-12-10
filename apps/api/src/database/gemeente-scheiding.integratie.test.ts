@@ -378,6 +378,20 @@ describe('audittrail is append-only (afgedwongen door de database)', () => {
     ['instemming met het portaal verplaatsen in de tijd', sql`update instemming_portaal set tijdstip = now()`],
     ['instemming met het portaal verwijderen', sql`delete from instemming_portaal`],
     ['alle instemmingen met het portaal leegmaken', sql`truncate instemming_portaal`],
+    // ADR-0037, migratie 0029: aanvraag en beschikking groeien alleen; de instelling schrijft alleen de beheerrol.
+    ['een aanvraag wijzigen (R-025)', sql`update aanvraag set aanvraagdatum = '2027-01-01'`],
+    ['een aanvraag verwijderen', sql`delete from aanvraag`],
+    ['een conceptbeschikking wijzigen (ADR-0037)', sql`update conceptbeschikking set motivering = 'x'`],
+    ['een conceptbeschikking verwijderen', sql`delete from conceptbeschikking`],
+    ['een aanbieding intrekken', sql`delete from aanbieding`],
+    ['een toets wijzigen (R-029)', sql`update toets set uitkomst = 'goedgekeurd'`],
+    ['een toets verwijderen', sql`delete from toets`],
+    ['een beschikking wijzigen (R-030)', sql`update beschikking set dagtekening = '2027-01-01'`],
+    ['een beschikking verwijderen', sql`delete from beschikking`],
+    ['de toets van de gemeente uitzetten (R-029)', sql`update gemeente_instelling set toets = 'nooit'`],
+    ['een instelling van de gemeente toevoegen', sql`insert into gemeente_instelling (toets) values ('nooit')`],
+    ['een voorziening toevoegen', sql`insert into voorziening (id, naam) values ('indringer', 'Indringer')`],
+    ['een voorziening hernoemen', sql`update voorziening set naam = 'x'`],
     ['een tabel aanmaken', sql`create table indringer (id int)`],
   ])('de app-rol mag geen %s', async (_omschrijving, opdracht) => {
     await expect(opdracht.execute(databases.voor(vlietdorp))).rejects.toThrow(/permission denied/);

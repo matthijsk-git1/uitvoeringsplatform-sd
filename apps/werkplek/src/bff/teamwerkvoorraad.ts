@@ -7,7 +7,7 @@ import { werkvoorraadregelSchema } from './werkvoorraad';
 // teamleider bent, toegewezen of niet, in de volgorde van de API (R-003).
 
 /**
- * Eén regel van de teamwerkvoorraad: de negen vaste velden van de API (`TEAMWERKVOORRAAD_VELDEN` in
+ * Eén regel van de teamwerkvoorraad: de tien vaste velden van de API (`TEAMWERKVOORRAAD_VELDEN` in
  * `teamwerkvoorraad-bekijken.ts`, T4). De regel van de werkvoorraad, plus het team en het interne ID van de
  * toegewezen consulent, of `null` als de melding aan niemand is toegewezen.
  */

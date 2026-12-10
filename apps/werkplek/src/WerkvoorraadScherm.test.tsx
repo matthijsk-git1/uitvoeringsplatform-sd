@@ -6,6 +6,7 @@ import {
   legeWerkvoorraad,
   werkvoorraad,
   werkvoorraadMetAlleTermijnstatussen,
+  werkvoorraadMetBeslistermijn,
   werkvoorraadMetEenMelding,
   werkvoorraadZonderEinddatum,
 } from './voorbeelden/werkvoorraad';
@@ -129,6 +130,22 @@ describe('werkvoorraad (ingelogd als consulent)', () => {
     render(<App />);
 
     expect((await screen.findByRole('alert')).textContent).toContain('De werkvoorraad kon niet worden opgehaald');
+  });
+});
+
+describe('de lopende termijn (R-027)', () => {
+  it('met een aanvraag noemt de badge de beslistermijn en staat haar einde in de kolom Einde termijn', async () => {
+    bff.ingelogd();
+    bff.routes['GET /api/werkvoorraad'] = ok(werkvoorraadMetBeslistermijn);
+    render(<App />);
+
+    const tabel = await screen.findByRole('table', { name: /Werkvoorraad/ });
+    expect(within(tabel).getAllByRole('columnheader')[2]?.textContent).toBe('Einde termijn');
+    const [m6, m1] = within(tabel).getAllByRole('row').slice(1) as [HTMLElement, HTMLElement];
+    expect(within(m6).getByText('1 december 2026')).toBeDefined();
+    expect(within(m6).getByText('beslistermijn: ruim, nog 8 dagen')).toBeDefined();
+    expect(within(m6).getByText(/^De gemeente beslist uiterlijk op 1 december 2026/)).toBeDefined();
+    expect(within(m1).getByText('ruim, nog 21 dagen')).toBeDefined();
   });
 });
 

@@ -272,6 +272,22 @@ Aanvulling (2026-12-10, het portaal, stap B8) [F]:
   `besluit toetsen` en `besluit vaststellen`. [P] De teksten in het portaal: "Medewerker die het besluit controleert"
   en "Medewerker die het besluit neemt".
 
+Aanvulling (2026-12-10, de werkplek, stap B9) [F]:
+
+- Besluit voorbereiden (W6) op `/meldingen/:id/besluit`, met een link vanaf de zaak: een eigen scherm met een eigen
+  raadpleging en het doel `besluit voorbereiden`; de zaak vraagt de beschikking niet op. Zonder aanvraag het formulier
+  om er een te registreren (R-025); met een aanvraag de vaste delen om te lezen, het concept, opslaan en aanbieden.
+  Aanbieden gaat over de opgeslagen versie: met wijzigingen die niet zijn opgeslagen vraagt het scherm eerst op te
+  slaan.
+- Besluiten (PL6) op `/besluiten` en `/besluiten/:aanvraag`, voor de rollen `toetser` en `besluitvormer`; één link in
+  de kop. De knoppen volgen de stand en de rollen uit `GET /auth/ik`; de API toetst alles opnieuw. Vaststellen en
+  bekendmaken vraagt eerst of je het zeker weet, omdat het niet terug kan.
+- [A] De doelbalk van Besluiten is een vaste tekst per rol: `besluit toetsen` voor wie toetser is, anders
+  `besluit nemen`; de zin over de audit noemt het tweede doel. De toegankelijkheidscheck vergelijkt de balk met de
+  audittrail (#254). Komt het doel als veld in de API, dan vervalt de vaste tekst.
+- De lopende termijn (R-027): de kolom heet "Einde termijn", de badge noemt de beslistermijn, en de zaak toont het
+  einde van het onderzoek en van de beslistermijn naast elkaar.
+
 ## Gevolgen
 
 - Positief:

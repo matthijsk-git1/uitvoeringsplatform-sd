@@ -2,6 +2,7 @@ import { consulent } from '../../../apps/werkplek/src/voorbeelden/ik.ts';
 import {
   legeWerkvoorraad,
   werkvoorraadMetAlleTermijnstatussen,
+  werkvoorraadMetBeslistermijn,
 } from '../../../apps/werkplek/src/voorbeelden/werkvoorraad.ts';
 import { ok, PEILDATUM, type Scherm } from '../scherm.ts';
 
@@ -20,6 +21,13 @@ export const scherm: Scherm = {
       adres: `/?peildatum=${PEILDATUM}`,
       bff: { 'GET /api/werkvoorraad': ok(werkvoorraadMetAlleTermijnstatussen) },
       klaar: (pagina) => pagina.getByRole('table', { name: /Werkvoorraad/ }),
+    },
+    {
+      naam: 'met-beslistermijn',
+      beschrijving: 'Een melding met een aanvraag: de beslistermijn loopt en de badge noemt haar (R-027)',
+      adres: '/?peildatum=2026-11-23',
+      bff: { 'GET /api/werkvoorraad': ok(werkvoorraadMetBeslistermijn) },
+      klaar: (pagina) => pagina.getByText('beslistermijn: ruim, nog 8 dagen'),
     },
     {
       naam: 'leeg',

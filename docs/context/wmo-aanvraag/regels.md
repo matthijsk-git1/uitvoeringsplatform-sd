@@ -89,8 +89,9 @@ Labels: [F] feit met bron, [P] voorstel of eigen productregel, [A] aanname, [Q] 
   met voorzieningen, de instemming met het portaal, en met een aanvraag wat is aangevraagd en de uiterste beslisdatum)
   en het scherm `apps/portaal/src/AanvraagScherm.tsx` (`/meldingen/:id/aanvragen`), met het blok Aanvraag bij "mijn
   zaak" (`ZaakScherm.tsx`). Zonder instemming kan de inwoner aanvragen, maar zegt het scherm dat het besluit nog niet
-  via Mijn Wmo kan komen (R-030; alsnog instemmen bij het aanvragen is niet gebouwd, [Q] voor Matthijs). Het scherm in
-  de werkplek volgt in stap B9
+  via Mijn Wmo kan komen (R-030; alsnog instemmen bij het aanvragen is niet gebouwd, [Q] voor Matthijs). In de
+  werkplek (stap B9) registreert de consulent op het scherm Besluit voorbereiden
+  (`apps/werkplek/src/BesluitVoorbereidenScherm.tsx`, `/meldingen/:id/besluit`), met een link vanaf de zaak
 
 ## R-026 De beslistermijn
 
@@ -155,8 +156,9 @@ Labels: [F] feit met bron, [P] voorstel of eigen productregel, [A] aanname, [Q] 
 - Code: de termijnstatus in `apps/api/src/wmo-aanvraag/domain/termijnstatus-beslistermijn.ts` en de lopende termijn in
   `apps/api/src/wmo-melding/domain/lopende-termijn.ts`; de regel per melding in
   `apps/api/src/wmo-melding/application/werkvoorraad-regel.ts`, met het veld `termijn` in `GET /werkvoorraad`,
-  `GET /teamwerkvoorraad` en `GET /meldingen/:id` (stap B5). De zaak geeft ook `eindeOnderzoekstermijn`. De schermen
-  volgen in stap B9
+  `GET /teamwerkvoorraad` en `GET /meldingen/:id` (stap B5). De zaak geeft ook `eindeOnderzoekstermijn`. In de
+  werkplek (stap B9): de kolom "Einde termijn" in werkvoorraad en teamwerkvoorraad, de badge die de beslistermijn noemt
+  (`apps/werkplek/src/Termijn.tsx`), en op de zaak het einde van het onderzoek en van de beslistermijn
 
 ## R-028 Besluit voorbereiden: de conceptbeschikking
 
@@ -214,7 +216,9 @@ Labels: [F] feit met bron, [P] voorstel of eigen productregel, [A] aanname, [Q] 
 - Code: het sjabloon, de vorm en wat ontbreekt in `apps/api/src/wmo-aanvraag/domain/conceptbeschikking.ts`; opslaan en
   aanbieden in `application/beschikking-voorbereiden.ts` (`GET /meldingen/:id/beschikking`,
   `PUT /meldingen/:id/beschikking/concept` en `POST /meldingen/:id/beschikking/aanbieden`, stap B6). Eenheid en
-  frequentie van de omvang zijn vrije korte tekst; [Q] de codelijsten van B-002 volgen in fase C
+  frequentie van de omvang zijn vrije korte tekst; [Q] de codelijsten van B-002 volgen in fase C. Het scherm
+  `apps/werkplek/src/BesluitVoorbereidenScherm.tsx` (`/meldingen/:id/besluit`, stap B9): de vaste delen om te lezen
+  (`Beschikkingdelen.tsx`), het formulier, opslaan en aanbieden
 
 ## R-029 Toetsen
 
@@ -256,7 +260,9 @@ Labels: [F] feit met bron, [P] voorstel of eigen productregel, [A] aanname, [Q] 
 - Golden cases (concept): V-E16; V-E19 tot en met V-E22
 - Code: de stand en "eigen zaak" in `apps/api/src/wmo-aanvraag/domain/conceptbeschikking.ts`; de lijst, inzien,
   goedkeuren en terugsturen in `application/besluiten.ts` (`GET /besluiten`, `GET /besluiten/:aanvraag`,
-  `POST /besluiten/:aanvraag/goedkeuren` en `.../terugsturen`, stap B6). De rollen in de tokencontrole (stap B1)
+  `POST /besluiten/:aanvraag/goedkeuren` en `.../terugsturen`, stap B6). De rollen in de tokencontrole (stap B1). Het scherm Besluiten
+  (`apps/werkplek/src/BesluitenScherm.tsx`, `/besluiten` en `/besluiten/:aanvraag`, stap B9), met de link in de kop voor
+  wie toetser of besluitvormer is
 
 ## R-030 Vaststellen en bekendmaken
 
@@ -325,7 +331,8 @@ Labels: [F] feit met bron, [P] voorstel of eigen productregel, [A] aanname, [Q] 
   de tekst van de kennisgeving in `apps/api/src/wmo-melding/domain/kennisgeving.ts`; het portaal toont het bericht
   (`apps/portaal/src/BerichtenScherm.tsx`) en bij "mijn zaak" dat er een besluit is, met de dagtekening en een link
   naar de berichten (stap B8). De rollen in de tokencontrole (stap B1). De toewijzing voor de aanbieder
-  ontstaat nog niet (fase C); de schermen in de werkplek volgen in stap B9
+  ontstaat nog niet (fase C). In de werkplek stelt de besluitvormer vast op het scherm Besluiten
+  (`apps/werkplek/src/BesluitenScherm.tsx`, stap B9), na de vraag of hij het zeker weet
 
 ## R-031 De toewijzing naar de aanbieder
 

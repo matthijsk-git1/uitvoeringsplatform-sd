@@ -29,7 +29,7 @@ import { Termijn } from './Termijn';
 const KOLOMMEN = [
   { kop: 'Melding' },
   { kop: 'Meldingsdatum' },
-  { kop: 'Einde onderzoek' },
+  { kop: 'Einde termijn' },
   { kop: 'Termijn' },
   { kop: 'Status' },
   { kop: 'Team' },
@@ -187,7 +187,7 @@ export function TeamwerkvoorraadScherm({ peildatum }: { peildatum: string | unde
       )}
       {teamwerkvoorraad && teamwerkvoorraad.meldingen.length > 0 && (
         <Tabel
-          bijschrift="Teamwerkvoorraad: meldingen van jouw teams op volgorde van het einde van de onderzoekstermijn"
+          bijschrift="Teamwerkvoorraad: meldingen van jouw teams op volgorde van het einde van de lopende termijn"
           kolommen={KOLOMMEN}
           rijen={teamwerkvoorraad.meldingen.map((m) => {
             const handeling = handelingVoor(m);

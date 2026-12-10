@@ -229,9 +229,10 @@ try {
 
   // Berichten en de kennisgeving per e-mail (R-021, ADR-0031).
   await pagina.goto(url('/berichten'));
-  // Kees heeft meer berichten (ook uit andere tests); het nieuwste staat bovenaan.
+  // Kees heeft meer berichten (ook uit andere tests); het nieuwste staat bovenaan. Niet de ontvangstbevestiging van een
+  // aanvraag (R-025): die begint met dezelfde woorden en heeft een andere kop.
   await pagina
-    .getByRole('link', { name: /^Ontvangstbevestiging van / })
+    .getByRole('link', { name: /^Ontvangstbevestiging van (?!uw aanvraag )/ })
     .first()
     .waitFor();
   await controleer(pagina, 'berichten');
@@ -255,7 +256,7 @@ try {
   await pagina.getByRole('status').getByText('Uw voorkeur is opgeslagen.').waitFor();
   await controleer(pagina, 'berichten, voorkeur opgeslagen');
   await pagina
-    .getByRole('link', { name: /^Ontvangstbevestiging van / })
+    .getByRole('link', { name: /^Ontvangstbevestiging van (?!uw aanvraag )/ })
     .first()
     .click();
   await pagina.getByRole('heading', { level: 1, name: 'Uw melding is ontvangen' }).waitFor();

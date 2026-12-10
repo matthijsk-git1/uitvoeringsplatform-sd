@@ -189,6 +189,23 @@ describe('R-021 de kennisgeving per e-mail (B-007 art. 2:10 lid 1, ADR-0031)', (
       expect(mail.tekst.split('\n')).toContain(LINK);
     });
 
+    it('de ontvangstbevestiging van een aanvraag: wat het is en de uiterste datum van de beslissing, zonder termijn (R-025, R-026)', () => {
+      const mail = kennisgevingsmail(
+        'Vlietdorp',
+        LINK,
+        { soort: 'ontvangstbevestiging aanvraag', beslissingTot: kalenderdatum('2027-02-22') },
+        kalenderdatum('2027-02-08'),
+      );
+      const regels = mail.tekst.split('\n');
+      expect(regels).toContain('Wat het is: Bevestiging dat wij uw aanvraag voor ondersteuning hebben ontvangen.');
+      expect(regels).toContain(
+        'Wat het betekent: De gemeente beslist uiterlijk op 22 februari 2027 op uw aanvraag ' +
+          '(Wmo 2015, art. 2.3.5 lid 2).',
+      );
+      expect(mail.tekst).not.toContain('Termijn:');
+      expect(regels).toContain(LINK);
+    });
+
     it('elke soort bericht heeft een rij in de tabel; een nieuwe soort krijgt pas een kennisgeving met een rij', () => {
       expect(Object.keys(KENNISGEVINGSTEKST).sort()).toEqual([...BERICHTSOORTEN].sort());
     });

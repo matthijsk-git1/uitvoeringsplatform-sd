@@ -8,7 +8,16 @@
 //   versie ontstaat daarom een bericht `verslag` dat naar die versie verwijst, zonder de inhoud [P] (voorstel van
 //   2026-12-06, akkoord Matthijs 2026-12-06; ADR-0031 en ADR-0028, aanvullingen 2026-12-06).
 
-export const BERICHTSOORTEN = ['ontvangstbevestiging', 'voorkeur opnieuw instellen', 'verslag'] as const;
+// - R-025: de ontvangst van een aanvraag wordt bevestigd (art. 2:17 lid 1 en 2) [F]; met instemming ontstaat de
+//   bevestiging ook als bericht `ontvangstbevestiging aanvraag` [P] (besluit 1 van briefing E; ADR-0037). De inhoud
+//   maakt de context wmo-aanvraag; hier staat alleen de soort.
+
+export const BERICHTSOORTEN = [
+  'ontvangstbevestiging',
+  'voorkeur opnieuw instellen',
+  'verslag',
+  'ontvangstbevestiging aanvraag',
+] as const;
 export type Berichtsoort = (typeof BERICHTSOORTEN)[number];
 
 /**

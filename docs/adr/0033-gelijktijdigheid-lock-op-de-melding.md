@@ -313,3 +313,13 @@ wachtende verzoeken wacht de hele gemeente, ook wie alleen wil lezen.
   eigen tekst daar is werk voor het portaal, niet voor dit spoor. Bijgewerkt 2026-12-06: gebouwd in spoor 7, stap 5; zie de
   bijgewerkte regel bij werkplek en portaal hierboven. [F]
 - Omkeerbaarheid: hoog. `vertaalLockTimeout` uit `ZaakOpslag.binnen` halen geeft weer een 500. [F]
+
+## Aanvulling (2026-12-10): de aanvraag neemt dezelfde lock (ADR-0037)
+
+- [F] Aanvragen en een aanvraag registreren nemen als eerste stap de lock op de melding (`vergrendelMelding` in de
+  poort van `wmo-melding`, `for no key update`) en toetsen daarna. Twee aanvragen tegelijk: de tweede wacht, ziet de
+  eerste en krijgt 409 met een auditregel; de unieke sleutel op `aanvraag.melding` is het vangnet.
+- [F] Wacht een verzoek te lang: 503 met `Retry-After` en de auditregel `aanvragen bezet` of
+  `aanvraag registreren bezet`. Getest met twee echte transacties en `pg_blocking_pids` in
+  `apps/api/src/wmo-aanvraag/aanvraag.integratie.test.ts`; de geheugenopslag weigert schrijven zonder lock.
+

@@ -82,8 +82,10 @@ Labels: [F] feit met bron, [P] voorstel of eigen productregel, [A] aanname, [Q] 
   - [Q] Aanvragen namens een ander, met een machtiging (B-007 art. 2:1): een eigen stap.
   - [Q] Een aanvraag intrekken: later.
 - Golden cases (concept): V-E1 tot en met V-E8
-- Code: de aanvraagdatum en de dag van ontvangst in `apps/api/src/wmo-aanvraag/domain/aanvraagdatum.ts` (stap B2); de
-  handelingen zijn nog niet gebouwd (fase B, stap B4)
+- Code: de aanvraagdatum en de dag van ontvangst in `apps/api/src/wmo-aanvraag/domain/aanvraagdatum.ts`; de toets en de
+  ontvangstbevestiging in `domain/aanvraag.ts`; aanvragen in `application/aanvragen.ts` en registreren in
+  `application/aanvraag-registreren.ts` (`POST /portaal/meldingen/:id/aanvraag` en `POST /meldingen/:id/aanvraag`,
+  stap B4). De knop in het portaal en het scherm in de werkplek volgen in stap B8 en B9
 
 ## R-026 De beslistermijn
 
@@ -118,7 +120,8 @@ Labels: [F] feit met bron, [P] voorstel of eigen productregel, [A] aanname, [Q] 
   - [Q] Opschorten met schriftelijke instemming van de aanvrager (B-007 art. 4:15 lid 2 onder a): later.
   - [Q] De mededeling dat de termijn niet gehaald wordt (B-007 art. 4:14 lid 1): niet in deze stap.
 - Golden cases (concept): V-E9 tot en met V-E12; V-E4 en V-E26
-- Code: `apps/api/src/wmo-aanvraag/domain/beslistermijn.ts` (stap B2); nog niet in een route (stap B4 en B5)
+- Code: `apps/api/src/wmo-aanvraag/domain/beslistermijn.ts`; de uiterste datum staat in de ontvangstbevestiging van de
+  aanvraag (stap B4); nog niet in de werkvoorraad (stap B5)
 
 ## R-027 De beslistermijn in werkvoorraad en teamwerkvoorraad
 

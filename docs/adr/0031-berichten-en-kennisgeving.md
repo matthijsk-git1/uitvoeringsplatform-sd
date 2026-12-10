@@ -523,3 +523,18 @@ de bouw bijkwam, staat onder "Bij de bouw".
 - Omkeerbaarheid: hoog. Geen bericht meer maken is één regel in twee use cases; de kolommen kunnen blijven of weg (down
   van de migratie), zolang er geen berichten van de soort zijn. Berichten die er al zijn, blijven (alleen toevoegen).
   [F]
+
+## Aanvulling (2026-12-10): de ontvangstbevestiging van de aanvraag (R-025, migratie 0030)
+
+- [F] Een vierde soort bericht: `ontvangstbevestiging aanvraag`. De inhoud is de momentopname van de aanvraag: de
+  aanvraagdatum, de weg, de gevraagde voorziening en de uiterste beslisdatum met de uitleg (R-026). `wmo-aanvraag`
+  schrijft het bericht via de poort van `wmo-melding` (ADR-0037), in de transactie van de aanvraag.
+- [F] Migratie 0030 laat de soort toe en geeft `bericht` de kolom `beslissing_tot`, verplicht bij deze soort en
+  verboden bij elke andere, zoals `onderzoek_tot` bij de ontvangstbevestiging van de melding. De kennisgever leest
+  alleen die kolom, niet de inhoud.
+- [P] De kennisgeving vanaf 2027-01-01 (Awb art. 2:10 lid 2) noemt bij deze soort wat het is ("Bevestiging dat wij uw
+  aanvraag voor ondersteuning hebben ontvangen.") en wat het betekent ("De gemeente beslist uiterlijk op <datum> op uw
+  aanvraag (Wmo 2015, art. 2.3.5 lid 2)."), zonder termijn voor de inwoner en zonder de voorziening. De teksten zijn
+  een voorstel; Matthijs stelt ze vast, zoals de teksten van 2026-12-05.
+- [F] Het portaal toont het bericht in de lijst en als bericht, met een link naar de melding.
+

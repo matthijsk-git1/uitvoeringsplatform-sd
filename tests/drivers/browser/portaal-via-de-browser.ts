@@ -497,7 +497,7 @@ export class GebruikHetPortaalViaDeBrowser extends GebruikHetPortaal {
     await pagina.goto(this.#url('/berichten'));
     await pagina.getByRole('heading', { level: 1, name: 'Berichten van de gemeente' }).waitFor();
     const geen = pagina.getByText('Er zijn nog geen berichten.');
-    const links = pagina.getByRole('link', { name: /^Ontvangstbevestiging van / });
+    const links = pagina.getByRole('link', { name: /^Ontvangstbevestiging van (?!uw aanvraag )/ });
     await links.first().or(geen).waitFor();
     const berichten = await Promise.all((await links.all()).map((link) => link.getAttribute('href')));
     for (const bericht of berichten) {
@@ -520,7 +520,7 @@ export class GebruikHetPortaalViaDeBrowser extends GebruikHetPortaal {
     const pagina = await this.#inwonerPagina();
     await pagina.goto(this.#url('/berichten'));
     await pagina.getByRole('heading', { level: 1, name: 'Berichten van de gemeente' }).waitFor();
-    const links = pagina.getByRole('link', { name: /^Ontvangstbevestiging van / });
+    const links = pagina.getByRole('link', { name: /^Ontvangstbevestiging van (?!uw aanvraag )/ });
     await links.first().or(pagina.getByText('Er zijn nog geen berichten.')).waitFor();
     const adressen = await Promise.all((await links.all()).map((link) => link.getAttribute('href')));
     for (const adres of adressen) {

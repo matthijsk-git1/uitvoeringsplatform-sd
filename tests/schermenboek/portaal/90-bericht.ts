@@ -1,5 +1,6 @@
 import {
   ontvangstbevestiging,
+  ontvangstbevestigingAanvraag,
   verslagVersie1,
   verslagVersie1Vervangen,
   verslagVersie2,
@@ -43,6 +44,13 @@ export const scherm: Scherm = {
       adres: `/berichten/${verslagVersie2.id}`,
       bff: { [api(verslagVersie2.id)]: ok(verslagVersie2) },
       klaar: (pagina) => pagina.getByRole('heading', { level: 1, name: 'Er is een nieuwe versie van het verslag' }),
+    },
+    {
+      naam: 'ontvangstbevestiging-aanvraag',
+      beschrijving: 'De ontvangstbevestiging van de aanvraag, met de uiterste beslisdatum (R-025)',
+      adres: `/berichten/${ontvangstbevestigingAanvraag.id}`,
+      bff: { [api(ontvangstbevestigingAanvraag.id)]: ok(ontvangstbevestigingAanvraag) },
+      klaar: (pagina) => pagina.getByRole('heading', { level: 1, name: 'Uw aanvraag is ontvangen' }),
     },
     {
       naam: 'voorkeur-opnieuw-instellen',

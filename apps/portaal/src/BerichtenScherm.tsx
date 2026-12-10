@@ -16,7 +16,7 @@ import {
   stelVoorkeurIn,
   type VoorkeurVanDeApi,
 } from './bff';
-import { dagVan } from './opmaak';
+import { dagVan, datum } from './opmaak';
 
 // Berichten van de gemeente (R-021, ADR-0031): alleen voor wie instemde met berichten via het portaal
 // (Awb art. 2:8). Een bericht geldt als verzonden zodra het hier staat (art. 2:19 onder b). Binnen 48 uur
@@ -31,6 +31,7 @@ const TITEL: Record<BerichtInDeLijst['soort'], string> = {
   ontvangstbevestiging: 'Ontvangstbevestiging',
   'voorkeur opnieuw instellen': 'Uw keuze voor e-mail',
   verslag: 'Verslag van het onderzoek',
+  'ontvangstbevestiging aanvraag': 'Ontvangstbevestiging van uw aanvraag',
 };
 /** Als kop van het bericht: met spaties, zodat het op een smal scherm kan afbreken. */
 function kopVan(bericht: Bericht): string {
@@ -43,6 +44,8 @@ function kopVan(bericht: Bericht): string {
       return bericht.inhoud.versie === 1
         ? 'Het verslag van het onderzoek staat klaar'
         : 'Er is een nieuwe versie van het verslag';
+    case 'ontvangstbevestiging aanvraag':
+      return 'Uw aanvraag is ontvangen';
   }
 }
 
@@ -266,6 +269,26 @@ function Inhoud({ bericht }: { bericht: Bericht }) {
           )}
           <Paragraph>
             <Link href={`/meldingen/${encodeURIComponent(bericht.melding)}/verslag`}>Bekijk het verslag</Link>
+          </Paragraph>
+        </>
+      );
+    case 'ontvangstbevestiging aanvraag':
+      // De momentopname van de aanvraag (R-025): de datums blijven zoals ze bij het ontvangen golden (Awb 2:25).
+      return (
+        <>
+          <dl className="uitvoeringsplatform-gegevens">
+            <dt>Aangevraagd</dt>
+            <dd>{bericht.inhoud.voorziening.naam}</dd>
+            <dt>Aanvraagdatum</dt>
+            <dd>{datum(bericht.inhoud.aanvraagdatum)}</dd>
+            <dt>Beslissing uiterlijk op</dt>
+            <dd>{datum(bericht.inhoud.beslistermijn.einddatum)}</dd>
+          </dl>
+          <Kaart titel="Wat gebeurt er nu?">
+            <Paragraph>{bericht.inhoud.beslistermijn.uitleg}</Paragraph>
+          </Kaart>
+          <Paragraph>
+            <Link href={`/meldingen/${encodeURIComponent(bericht.melding)}`}>Bekijk uw melding</Link>
           </Paragraph>
         </>
       );

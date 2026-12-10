@@ -656,6 +656,26 @@ Laptop:
 
 ![Eén eigen melding, Nog geen verslag en nog geen gedeelde documenten; een aanvraag kan pas later (laptop)](portaal/zaak--zonder-verslag-en-documenten--laptop.png)
 
+#### De aanvraag is gedaan: wat is aangevraagd en de uiterste beslisdatum (R-025)
+
+Telefoon:
+
+![Eén eigen melding, De aanvraag is gedaan: wat is aangevraagd en de uiterste beslisdatum (R-025) (telefoon)](portaal/zaak--aanvraag-gedaan--telefoon.png)
+
+Laptop:
+
+![Eén eigen melding, De aanvraag is gedaan: wat is aangevraagd en de uiterste beslisdatum (R-025) (laptop)](portaal/zaak--aanvraag-gedaan--laptop.png)
+
+#### Het besluit is bekendgemaakt en de melding is afgerond: de link naar de berichten (R-030)
+
+Telefoon:
+
+![Eén eigen melding, Het besluit is bekendgemaakt en de melding is afgerond: de link naar de berichten (R-030) (telefoon)](portaal/zaak--besluit-bekendgemaakt--telefoon.png)
+
+Laptop:
+
+![Eén eigen melding, Het besluit is bekendgemaakt en de melding is afgerond: de link naar de berichten (R-030) (laptop)](portaal/zaak--besluit-bekendgemaakt--laptop.png)
+
 #### Een persoonlijk plan is al ontvangen, na de wettelijke plangelegenheid (R-VB3)
 
 Telefoon:
@@ -745,6 +765,108 @@ Telefoon:
 Laptop:
 
 ![Eén eigen melding, De melding kon niet worden opgehaald (laptop)](portaal/zaak--fout--laptop.png)
+
+### Aanvraag doen
+
+#### De voorziening kiezen, met de gegevens uit de BRP en de instemming met het portaal
+
+Telefoon:
+
+![Aanvraag doen, De voorziening kiezen, met de gegevens uit de BRP en de instemming met het portaal (telefoon)](portaal/aanvragen--formulier--telefoon.png)
+
+Laptop:
+
+![Aanvraag doen, De voorziening kiezen, met de gegevens uit de BRP en de instemming met het portaal (laptop)](portaal/aanvragen--formulier--laptop.png)
+
+#### De inwoner stemde niet in met berichten via het portaal: het besluit kan nog niet via Mijn Wmo
+
+Telefoon:
+
+![Aanvraag doen, De inwoner stemde niet in met berichten via het portaal: het besluit kan nog niet via Mijn Wmo (telefoon)](portaal/aanvragen--zonder-instemming--telefoon.png)
+
+Laptop:
+
+![Aanvraag doen, De inwoner stemde niet in met berichten via het portaal: het besluit kan nog niet via Mijn Wmo (laptop)](portaal/aanvragen--zonder-instemming--laptop.png)
+
+#### Bevestigen zonder keuze: een fout bij de groep
+
+Telefoon:
+
+![Aanvraag doen, Bevestigen zonder keuze: een fout bij de groep (telefoon)](portaal/aanvragen--zonder-keuze--telefoon.png)
+
+Laptop:
+
+![Aanvraag doen, Bevestigen zonder keuze: een fout bij de groep (laptop)](portaal/aanvragen--zonder-keuze--laptop.png)
+
+#### De ontvangstbevestiging: wat is aangevraagd, wanneer, en de uiterste beslisdatum
+
+Telefoon:
+
+![Aanvraag doen, De ontvangstbevestiging: wat is aangevraagd, wanneer, en de uiterste beslisdatum (telefoon)](portaal/aanvragen--ontvangen--telefoon.png)
+
+Laptop:
+
+![Aanvraag doen, De ontvangstbevestiging: wat is aangevraagd, wanneer, en de uiterste beslisdatum (laptop)](portaal/aanvragen--ontvangen--laptop.png)
+
+#### De API weigert (422): aanvragen kan pas na het onderzoek of na zes weken (R-016)
+
+Telefoon:
+
+![Aanvraag doen, De API weigert (422): aanvragen kan pas na het onderzoek of na zes weken (R-016) (telefoon)](portaal/aanvragen--nog-niet-mogelijk--telefoon.png)
+
+Laptop:
+
+![Aanvraag doen, De API weigert (422): aanvragen kan pas na het onderzoek of na zes weken (R-016) (laptop)](portaal/aanvragen--nog-niet-mogelijk--laptop.png)
+
+#### De melding is even bezet (503 met Retry-After): de aanvraag is niet verstuurd
+
+Telefoon:
+
+![Aanvraag doen, De melding is even bezet (503 met Retry-After): de aanvraag is niet verstuurd (telefoon)](portaal/aanvragen--bezet--telefoon.png)
+
+Laptop:
+
+![Aanvraag doen, De melding is even bezet (503 met Retry-After): de aanvraag is niet verstuurd (laptop)](portaal/aanvragen--bezet--laptop.png)
+
+#### De aanvraag kon niet worden verstuurd
+
+Telefoon:
+
+![Aanvraag doen, De aanvraag kon niet worden verstuurd (telefoon)](portaal/aanvragen--fout-bij-versturen--telefoon.png)
+
+Laptop:
+
+![Aanvraag doen, De aanvraag kon niet worden verstuurd (laptop)](portaal/aanvragen--fout-bij-versturen--laptop.png)
+
+#### Er is al een aanvraag bij deze melding: geen formulier
+
+Telefoon:
+
+![Aanvraag doen, Er is al een aanvraag bij deze melding: geen formulier (telefoon)](portaal/aanvragen--al-aangevraagd--telefoon.png)
+
+Laptop:
+
+![Aanvraag doen, Er is al een aanvraag bij deze melding: geen formulier (laptop)](portaal/aanvragen--al-aangevraagd--laptop.png)
+
+#### Niet gevonden, of niet van u (404)
+
+Telefoon:
+
+![Aanvraag doen, Niet gevonden, of niet van u (404) (telefoon)](portaal/aanvragen--niet-gevonden--telefoon.png)
+
+Laptop:
+
+![Aanvraag doen, Niet gevonden, of niet van u (404) (laptop)](portaal/aanvragen--niet-gevonden--laptop.png)
+
+#### De aanvraag kon niet worden opgehaald
+
+Telefoon:
+
+![Aanvraag doen, De aanvraag kon niet worden opgehaald (telefoon)](portaal/aanvragen--fout--telefoon.png)
+
+Laptop:
+
+![Aanvraag doen, De aanvraag kon niet worden opgehaald (laptop)](portaal/aanvragen--fout--laptop.png)
 
 ### Verslag
 
@@ -1115,6 +1237,16 @@ Telefoon:
 Laptop:
 
 ![Wie zag mijn gegevens, Per dag: consulent, teamleider en automatisch, bij een melding en zonder (laptop)](portaal/raadplegingen--gevuld--laptop.png)
+
+#### Na een besluit: wie het voorbereidde, controleerde en nam, zonder naam (R-029, R-030)
+
+Telefoon:
+
+![Wie zag mijn gegevens, Na een besluit: wie het voorbereidde, controleerde en nam, zonder naam (R-029, R-030) (telefoon)](portaal/raadplegingen--met-besluit--telefoon.png)
+
+Laptop:
+
+![Wie zag mijn gegevens, Na een besluit: wie het voorbereidde, controleerde en nam, zonder naam (R-029, R-030) (laptop)](portaal/raadplegingen--met-besluit--laptop.png)
 
 #### Nog niets in de lijst
 

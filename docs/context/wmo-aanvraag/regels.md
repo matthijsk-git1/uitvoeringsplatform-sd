@@ -85,7 +85,12 @@ Labels: [F] feit met bron, [P] voorstel of eigen productregel, [A] aanname, [Q] 
 - Code: de aanvraagdatum en de dag van ontvangst in `apps/api/src/wmo-aanvraag/domain/aanvraagdatum.ts`; de toets en de
   ontvangstbevestiging in `domain/aanvraag.ts`; aanvragen in `application/aanvragen.ts` en registreren in
   `application/aanvraag-registreren.ts` (`POST /portaal/meldingen/:id/aanvraag` en `POST /meldingen/:id/aanvraag`,
-  stap B4). De knop in het portaal en het scherm in de werkplek volgen in stap B8 en B9
+  stap B4). In het portaal (stap B8): `application/eigen-aanvraag.ts` (`GET /portaal/meldingen/:id/aanvraag`: de lijst
+  met voorzieningen, de instemming met het portaal, en met een aanvraag wat is aangevraagd en de uiterste beslisdatum)
+  en het scherm `apps/portaal/src/AanvraagScherm.tsx` (`/meldingen/:id/aanvragen`), met het blok Aanvraag bij "mijn
+  zaak" (`ZaakScherm.tsx`). Zonder instemming kan de inwoner aanvragen, maar zegt het scherm dat het besluit nog niet
+  via Mijn Wmo kan komen (R-030; alsnog instemmen bij het aanvragen is niet gebouwd, [Q] voor Matthijs). Het scherm in
+  de werkplek volgt in stap B9
 
 ## R-026 De beslistermijn
 
@@ -318,7 +323,8 @@ Labels: [F] feit met bron, [P] voorstel of eigen productregel, [A] aanname, [Q] 
   en de laatste dag van de bezwaartermijn); de use case in `apps/api/src/wmo-aanvraag/application/vaststellen.ts`
   (`POST /besluiten/:aanvraag/vaststellen`, stap B7); het bericht `beschikking` met `bezwaar_tot` in migratie 0031 en
   de tekst van de kennisgeving in `apps/api/src/wmo-melding/domain/kennisgeving.ts`; het portaal toont het bericht
-  (`apps/portaal/src/BerichtenScherm.tsx`). De rollen in de tokencontrole (stap B1). De toewijzing voor de aanbieder
+  (`apps/portaal/src/BerichtenScherm.tsx`) en bij "mijn zaak" dat er een besluit is, met de dagtekening en een link
+  naar de berichten (stap B8). De rollen in de tokencontrole (stap B1). De toewijzing voor de aanbieder
   ontstaat nog niet (fase C); de schermen in de werkplek volgen in stap B9
 
 ## R-031 De toewijzing naar de aanbieder

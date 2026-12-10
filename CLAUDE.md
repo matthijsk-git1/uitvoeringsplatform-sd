@@ -288,7 +288,9 @@ TypeScript strict; geen `any` zonder reden in een commentaar.
   auditregel `taak afhandelen`; 404 met een auditregel bij geen toegang of een andere soort, 409 als ze al is
   afgehandeld; R-010, besluit 6).
   De aanvraag (R-025, ADR-0037; module `wmo-aanvraag`): `POST /portaal/meldingen/:id/aanvraag` (alleen de cliënt, met
-  `voorziening`; 201 met de ontvangstbevestiging en de uiterste beslisdatum, en die als bericht) en
+  `voorziening`; 201 met de ontvangstbevestiging en de uiterste beslisdatum, en die als bericht),
+  `GET /portaal/meldingen/:id/aanvraag` (alleen de cliënt: de voorzieningen, de instemming met het portaal, en met een
+  aanvraag wat is aangevraagd, de uiterste beslisdatum en of het besluit is bekendgemaakt; anders 404 met een auditregel) en
   `POST /meldingen/:id/aanvraag` (de consulent van de melding registreert een aanvraag per post, e-mail of balie:
   `voorziening`, `weg`, `dagVanOntvangst`); 409 bij een tweede aanvraag, 422 met `reden` bij een fout in de inhoud of
   als aanvragen nog niet kan (R-016), 404 als het niet mag, elk met een auditregel. De conceptbeschikking (R-028):
@@ -387,7 +389,8 @@ TypeScript strict; geen `any` zonder reden in een commentaar.
   Vite-devserver op `localhost:5174` (de redirect-URI van de client `portaal`); zet `/auth` en `/api`
   door naar de BFF van het portaal op `127.0.0.1:3002` (`BFF_PORT`, met `BFF_APP=portaal`).
   Schermen: start, mijn zaken (`/`), melden in drie stappen met de ontvangstbevestiging (`/melden`),
-  één eigen melding (`/meldingen/:id`, met het persoonlijk plan en de gedeelde documenten), de berichten met
+  één eigen melding (`/meldingen/:id`, met het persoonlijk plan, de gedeelde documenten en de aanvraag of het besluit),
+  een aanvraag doen (`/meldingen/:id/aanvragen`, R-025), de berichten met
   de e-mail als er een bericht klaarstaat (`/berichten`, `/berichten/:id`), het verslag met reageren en correctie vragen
   (`/meldingen/:id/verslag`), één correctieverzoek (`/meldingen/:id/correcties/:correctie`) en wie zag mijn gegevens
   (`/raadplegingen`, R-024); alleen

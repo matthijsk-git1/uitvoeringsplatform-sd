@@ -1,0 +1,42 @@
+import { type EigenAanvraag, eigenAanvraagSchema } from '../bff';
+
+// De aanvraag bij een eigen melding (`GET /api/portaal/meldingen/:id/aanvraag`, R-025, R-030).
+// Alleen synthetisch, met vaste datums. De componenttests (`../*.test.tsx`) en het schermenboek
+// (`tests/schermenboek/portaal/`) lezen dezelfde voorbeelden; `voorbeelden.test.ts` haalt elk door `schema`. Elke
+// andere export hier is een voorbeeld.
+
+export const schema = eigenAanvraagSchema;
+
+const voorzieningen = [
+  { id: 'begeleiding', naam: 'begeleiding' },
+  { id: 'hulp-bij-het-huishouden', naam: 'hulp bij het huishouden' },
+];
+
+/** Nog geen aanvraag: de lijst om uit te kiezen; de inwoner stemde in met berichten via het portaal. */
+export const nogGeenAanvraag: EigenAanvraag = { aanvraag: null, voorzieningen, instemmingPortaal: true };
+
+/** Nog geen aanvraag, en de inwoner stemde niet in met berichten via het portaal (besluit 9). */
+export const nogGeenAanvraagZonderInstemming: EigenAanvraag = { ...nogGeenAanvraag, instemmingPortaal: false };
+
+/** De aanvraag is gedaan; de gemeente heeft nog niet beslist. */
+export const aanvraagGedaan: EigenAanvraag = {
+  aanvraag: {
+    id: 'A-1',
+    aanvraagdatum: '2026-11-17',
+    voorziening: { naam: 'hulp bij het huishouden' },
+    beslistermijn: {
+      einddatum: '2026-12-01',
+      uitleg:
+        'De gemeente beslist uiterlijk op 1 december 2026: twee weken na de aanvraag van 17 november 2026 (Wmo 2015, art. 2.3.5 lid 2).',
+    },
+    besluitBekendgemaaktOp: null,
+  },
+  voorzieningen,
+  instemmingPortaal: true,
+};
+
+/** Het besluit is bekendgemaakt; de beschikking staat bij de berichten (R-030). */
+export const aanvraagMetBesluit: EigenAanvraag = {
+  ...aanvraagGedaan,
+  aanvraag: aanvraagGedaan.aanvraag && { ...aanvraagGedaan.aanvraag, besluitBekendgemaaktOp: '2026-11-24' },
+};

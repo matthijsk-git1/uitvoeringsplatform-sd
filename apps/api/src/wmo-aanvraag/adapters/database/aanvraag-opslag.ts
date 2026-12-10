@@ -154,6 +154,19 @@ function opslagIn(trx: Transaction<Schema>, gemeente: GemeenteId): Beschikkingop
     isBekendgemaakt: async (aanvraag) =>
       (await trx.selectFrom('beschikking').select('aanvraag').where('aanvraag', '=', aanvraag).executeTakeFirst()) !==
       undefined,
+    bekendmaking: async (aanvraag) => {
+      const rij = await trx
+        .selectFrom('beschikking')
+        .select(['dagtekening', 'bekendgemaakt_op'])
+        .where('aanvraag', '=', aanvraag)
+        .executeTakeFirst();
+      return (
+        rij && {
+          dagtekening: kalenderdatum(rij.dagtekening),
+          bekendgemaaktOp: new Date(rij.bekendgemaakt_op).toISOString(),
+        }
+      );
+    },
     // De lijst Besluiten (PL6): de aanvragen waarvan de laatste versie van het concept is aangeboden en die nog niet
     // zijn bekendgemaakt, met de uitkomst van de toets op die aanbieding. Eén query, zonder inhoud.
     aangebodenAanvragen: async () => {

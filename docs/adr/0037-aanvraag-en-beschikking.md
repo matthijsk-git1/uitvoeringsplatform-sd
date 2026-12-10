@@ -257,6 +257,21 @@ Aanvulling (2026-12-10, vaststellen en bekendmaken, stap B7) [F]:
   het bericht en in de kolom `bezwaar_tot` voor de kennisgeving (migratie 0031). [Q] voor de juridische toets (R-030).
 - De toewijzing voor de aanbieder (R-031) ontstaat nog niet bij het bekendmaken; dat is fase C.
 
+Aanvulling (2026-12-10, het portaal, stap B8) [F]:
+
+- `GET /portaal/meldingen/:id/aanvraag` (rol `inwoner`, alleen de cliënt, doel `eigen zaak volgen`): de lijst met
+  voorzieningen (PL3), of de cliënt instemde met het portaal, en met een aanvraag wat is aangevraagd, de uiterste
+  beslisdatum (R-026) en de dagtekening van het besluit zodra het is bekendgemaakt. Vaste velden
+  (`EIGEN_AANVRAAG_VELDEN`); een auditregel `raadplegen` op de melding, en een ander krijgt 404 met
+  `raadplegen geweigerd`, zoals bij "mijn zaak". De beschikking zelf leest de cliënt als bericht (R-021); deze route
+  geeft de tekst niet.
+- Het portaal: het scherm `/meldingen/:id/aanvragen` en het blok Aanvraag bij "mijn zaak". Zonder instemming met het
+  portaal kan de inwoner aanvragen; het scherm zegt dan dat het besluit nog niet via Mijn Wmo kan komen. [Q] Alsnog
+  instemmen bij het aanvragen (besluit 9) is niet gebouwd: dat vraagt een route die de instemming vastlegt.
+- "Wie zag mijn gegevens" (R-024, ADR-0036) toont de rollen `toetser` en `besluitvormer`, afgeleid uit de doelen
+  `besluit toetsen` en `besluit vaststellen`. [P] De teksten in het portaal: "Medewerker die het besluit controleert"
+  en "Medewerker die het besluit neemt".
+
 ## Gevolgen
 
 - Positief:

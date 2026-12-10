@@ -2,7 +2,7 @@ import { render, screen, within } from '@testing-library/react';
 import { beforeEach, describe, expect, it } from 'vitest';
 import { App } from './App';
 import { gebruikNepBff } from './test/nep-bff';
-import { raadplegingen, raadplegingenBijEenMeldingNamens } from './voorbeelden/raadplegingen';
+import { raadplegingen, raadplegingenBijEenMeldingNamens, raadplegingenMetBesluit } from './voorbeelden/raadplegingen';
 
 // Wie zag mijn gegevens (`/raadplegingen`, R-024, ADR-0036): per dag de rol, bekeken of vastgelegd, het aantal en het
 // doel; geen naam, ID of tijdstip. De API beslist wat er staat (WZ3 tot en met WZ7, WZ10); het scherm toont het.
@@ -47,6 +47,17 @@ describe('wie zag mijn gegevens (P5, R-024)', () => {
 
     expect(await screen.findByText('De persoon die namens u meldde')).toBeTruthy();
     expect(screen.getByText('een melding namens u doen')).toBeTruthy();
+  });
+
+  it('na een besluit: wie het controleerde en wie het nam, in gewone taal en zonder naam (R-029, R-030)', async () => {
+    bff.routes[LIJST] = () => ({ status: 200, lichaam: raadplegingenMetBesluit });
+    opRaadplegingen();
+
+    const lijst = await screen.findByRole('list', { name: 'Wie uw gegevens zag' });
+    expect(within(lijst).getByText('Medewerker die het besluit neemt')).toBeTruthy();
+    expect(within(lijst).getByText('Medewerker die het besluit controleert')).toBeTruthy();
+    expect(within(lijst).getByText(/het besluit op uw aanvraag nemen/)).toBeTruthy();
+    expect(within(lijst).getByText(/het besluit op uw aanvraag controleren/)).toBeTruthy();
   });
 
   it('wat er niet staat: namen, de eigen handelingen en de reservekopieën (WZ1, WZ5, WZ7)', async () => {

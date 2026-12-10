@@ -14,6 +14,9 @@ import { datum } from './opmaak';
 const ROL: Record<Raadpleging['rol'], string> = {
   consulent: 'Consulent Wmo',
   teamleider: 'Teamleider',
+  // [P] De rollen van stap 8 (R-029, R-030), in gewone taal en zonder naam.
+  toetser: 'Medewerker die het besluit controleert',
+  besluitvormer: 'Medewerker die het besluit neemt',
   automatisch: 'Automatisch',
   beheer: 'Beheer',
   'melder namens': 'De persoon die namens u meldde',

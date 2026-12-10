@@ -33,7 +33,7 @@ function spoor(deel: Partial<Auditspoor>): Auditspoor {
 
 describe('R-024 welke rol de inwoner ziet (WZ1 B, WZ9)', () => {
   it('elk doel van een medewerker hoort bij precies één rol, anders is de rol niet af te leiden (ADR-0036)', () => {
-    const medewerkersrollen = ['consulent', 'teamleider'] as const;
+    const medewerkersrollen = ['consulent', 'teamleider', 'toetser', 'besluitvormer'] as const;
     const doelen = medewerkersrollen.flatMap((rol) => [...DOELEN_PER_ROL[rol]]);
     expect(new Set(doelen).size).toBe(doelen.length);
   });
@@ -46,6 +46,8 @@ describe('R-024 welke rol de inwoner ziet (WZ1 B, WZ9)', () => {
     ['melding ontvangen', 'consulent'],
     ['termijnen bewaken', 'teamleider'],
     ['werk verdelen', 'teamleider'],
+    ['besluit toetsen', 'toetser'],
+    ['besluit nemen', 'besluitvormer'],
   ] as const)('een medewerker met doel %s is %s', (doel, rol) => {
     expect(rolInLijst(spoor({ doel }))).toBe(rol);
   });

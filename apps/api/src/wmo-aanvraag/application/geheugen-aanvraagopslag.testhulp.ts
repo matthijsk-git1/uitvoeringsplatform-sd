@@ -116,6 +116,10 @@ export class GeheugenAanvraagopslag implements Beschikkingtransacties {
       aanbiedingen: async (aanvraag) => this.aanbiedingen.filter((a) => a.aanvraag === aanvraag),
       toetsen: async (aanvraag) => this.toetsen.filter((t) => t.aanvraag === aanvraag),
       isBekendgemaakt: async (aanvraag) => this.beschikkingen.some((b) => b.aanvraag === aanvraag),
+      bekendmaking: async (aanvraag) => {
+        const b = this.beschikkingen.find((x) => x.aanvraag === aanvraag);
+        return b && { dagtekening: b.dagtekening, bekendgemaaktOp: b.bekendgemaaktOp };
+      },
       aangebodenAanvragen: async () =>
         this.aanvragen.flatMap((a) => {
           const laatste = this.versies

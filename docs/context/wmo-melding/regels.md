@@ -898,8 +898,9 @@ zaak volgen`). Wie nog geen persoon is, krijgt een lege lijst zonder auditregel.
     daarbij hoort (verslag, document, correctieverzoek, taak, bericht, contactmoment), per dag samengevat met de
     datum in Nederlandse tijd, de rol, "bekeken" of "vastgelegd", het doel in gewone taal en het aantal keer (WZ1 B,
     WZ2 C, WZ3 B). De nieuwste dag eerst; bij een regel met een melding de meldingsdatum.
-  - De rol volgt uit het doel: `consulent` of `teamleider` voor een medewerker (elk doel hoort bij precies één rol,
-    R-005), "automatisch" voor de systeemactor (WZ6 A), "beheer" voor de beheerrol, en "de persoon die namens u
+  - De rol volgt uit het doel: `consulent`, `teamleider`, `toetser` of `besluitvormer` voor een medewerker (elk doel
+    hoort bij precies één rol, R-005; de laatste twee sinds stap B8, bij `besluit toetsen` en `besluit vaststellen`,
+    R-029 en R-030 in `docs/context/wmo-aanvraag/regels.md`; de tekst in het portaal is een voorstel [P]), "automatisch" voor de systeemactor (WZ6 A), "beheer" voor de beheerrol, en "de persoon die namens u
     meldde" voor het melden door een melder namens (WZ10 A).
   - Niet getoond: weigeringen en "bezet" (WZ4 A); de eigen handelingen van de inwoner, als persoon of als inlog
     (WZ5 A); de raadplegingen van een melding waarin de inwoner alleen melder namens is (WZ10 A); de back-up en het

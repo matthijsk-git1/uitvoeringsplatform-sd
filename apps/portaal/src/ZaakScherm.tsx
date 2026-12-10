@@ -11,8 +11,10 @@ import {
   bezetTekst,
   dienPlanIn,
   documentUrl,
+  type EigenAanvraag,
   type EigenDocument,
   type EigenZaak,
+  haalEigenAanvraag,
   haalEigenDocumenten,
   haalEigenZaak,
 } from './bff';
@@ -68,13 +70,7 @@ export function ZaakScherm({ id }: { id: string }) {
               {stand.zaak.hulpvraag ?? 'Geen hulpvraag.'}
             </Paragraph>
           </Kaart>
-          <Kaart titel="Aanvraag">
-            <Paragraph>
-              {stand.zaak.aanvragenMogelijk.mogelijk
-                ? 'U kunt nu een aanvraag doen (Wmo 2015, art. 2.3.2 lid 9).'
-                : 'U kunt een aanvraag doen zodra het onderzoek klaar is.'}
-            </Paragraph>
-          </Kaart>
+          <Aanvraag id={stand.zaak.id} mogelijk={stand.zaak.aanvragenMogelijk.mogelijk} />
           <Kaart titel="Verslag">
             {stand.zaak.verslagVerstrekt ? (
               <Paragraph>
@@ -91,6 +87,57 @@ export function ZaakScherm({ id }: { id: string }) {
         </>
       )}
     </>
+  );
+}
+
+// R-025, R-030: de aanvraag bij deze melding. Of aanvragen nu kan (R-016) zegt "mijn zaak" zelf; die zin staat er
+// meteen. Daarna haalt het blok de aanvraag op: is ze er, dan wat is aangevraagd, de uiterste beslisdatum en, na het
+// bekendmaken, de verwijzing naar het besluit bij de berichten. Zonder aanvraag de link om haar te doen.
+function Aanvraag({ id, mogelijk }: { id: string; mogelijk: boolean }) {
+  const [aanvraag, zetAanvraag] = useState<EigenAanvraag['aanvraag'] | 'laden' | 'fout'>('laden');
+
+  useEffect(() => {
+    haalEigenAanvraag(id).then(
+      (antwoord) => zetAanvraag(antwoord?.aanvraag ?? null),
+      () => zetAanvraag('fout'),
+    );
+  }, [id]);
+
+  if (aanvraag !== null && typeof aanvraag === 'object') {
+    return (
+      <Kaart titel="Aanvraag">
+        <Paragraph>
+          U heeft op {datum(aanvraag.aanvraagdatum)} {aanvraag.voorziening.naam} aangevraagd.
+        </Paragraph>
+        {aanvraag.besluitBekendgemaaktOp === null ? (
+          <Paragraph>{aanvraag.beslistermijn.uitleg}</Paragraph>
+        ) : (
+          <Paragraph>
+            De gemeente heeft op {datum(aanvraag.besluitBekendgemaaktOp)} een besluit genomen op uw aanvraag.{' '}
+            <Link href="/berichten">Lees het besluit bij uw berichten</Link>
+          </Paragraph>
+        )}
+      </Kaart>
+    );
+  }
+  return (
+    <Kaart titel="Aanvraag">
+      <Paragraph>
+        {mogelijk
+          ? 'U kunt nu een aanvraag doen (Wmo 2015, art. 2.3.2 lid 9).'
+          : 'U kunt een aanvraag doen zodra het onderzoek klaar is.'}
+      </Paragraph>
+      {aanvraag === 'fout' && (
+        <Mededeling soort="fout" rol="alert">
+          Of u al een aanvraag heeft gedaan, kon niet worden opgehaald. Probeer het later opnieuw.
+        </Mededeling>
+      )}
+      {mogelijk && aanvraag === null && (
+        <Paragraph>
+          <Link href={`/meldingen/${encodeURIComponent(id)}/aanvragen`}>Aanvraag doen</Link>
+        </Paragraph>
+      )}
+    </Kaart>
   );
 }
 

@@ -77,6 +77,10 @@ export interface Beschikkingopslag extends Aanvraagopslag {
   aanbiedingen(aanvraag: string): Promise<Aanbieding[]>;
   toetsen(aanvraag: string): Promise<Toets[]>;
   isBekendgemaakt(aanvraag: string): Promise<boolean>;
+  /** Wanneer de beschikking is bekendgemaakt, of undefined; zonder de tekst. */
+  bekendmaking(
+    aanvraag: string,
+  ): Promise<{ readonly dagtekening: Kalenderdatum; readonly bekendgemaaktOp: string } | undefined>;
   /** Voor de lijst Besluiten (PL6): in één query, zonder inhoud. */
   aangebodenAanvragen(): Promise<AangebodenAanvraag[]>;
   voegConceptversieToe(melding: string, aanvraag: string, versie: Conceptversie): Promise<void>;

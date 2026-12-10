@@ -1,5 +1,9 @@
 import { inwoner } from '../../../apps/portaal/src/voorbeelden/ik.ts';
-import { geenRaadplegingen, raadplegingen } from '../../../apps/portaal/src/voorbeelden/raadplegingen.ts';
+import {
+  geenRaadplegingen,
+  raadplegingen,
+  raadplegingenMetBesluit,
+} from '../../../apps/portaal/src/voorbeelden/raadplegingen.ts';
 import { ok, type Scherm } from '../scherm.ts';
 
 // Wie zag mijn gegevens (P5, R-024, ADR-0036): per dag de rol, bekeken of vastgelegd, het aantal en het doel, zonder naam
@@ -16,6 +20,13 @@ export const scherm: Scherm = {
       adres: '/raadplegingen',
       bff: { [LIJST]: ok(raadplegingen) },
       klaar: (pagina) => pagina.getByRole('list', { name: 'Wie uw gegevens zag' }),
+    },
+    {
+      naam: 'met-besluit',
+      beschrijving: 'Na een besluit: wie het voorbereidde, controleerde en nam, zonder naam (R-029, R-030)',
+      adres: '/raadplegingen',
+      bff: { [LIJST]: ok(raadplegingenMetBesluit) },
+      klaar: (pagina) => pagina.getByText('Medewerker die het besluit neemt'),
     },
     {
       naam: 'leeg',

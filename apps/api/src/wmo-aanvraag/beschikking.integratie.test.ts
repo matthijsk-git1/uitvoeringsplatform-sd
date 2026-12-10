@@ -484,6 +484,14 @@ describe('vaststellen en bekendmaken (R-030)', () => {
     // De lijst en de consulent zien de nieuwe stand.
     expect((await besluiten().lijst(TARA)).besluiten.find((b) => b.aanvraag === aanvraag)).toBeUndefined();
     expect(await voorbereiden().inzien(FATIMA, melding)).toMatchObject({ stand: 'bekendgemaakt' });
+    // Wat "mijn zaak" in het portaal over het besluit toont (R-030): de dagtekening en het tijdstip, uit de rij zelf.
+    const opslag = new AanvraagOpslag(databases);
+    expect(await opslag.binnen(vlietdorp, (o) => o.bekendmaking(aanvraag))).toEqual({
+      dagtekening: '2027-02-15',
+      bekendgemaaktOp: BEKENDMAKEN,
+    });
+    const { aanvraag: zonderBesluit } = await maakZaak(vd, FATIMA.id, 'begeleiding');
+    expect(await opslag.binnen(vlietdorp, (o) => o.bekendmaking(zonderBesluit))).toBeUndefined();
     // Een tweede keer: al bekendgemaakt, en niets erbij.
     const tweede = await fout(vaststellen().stelVast(TARA, aanvraag, { versie: 1 }));
     expect(tweede).toBeInstanceOf(StandVeranderd);

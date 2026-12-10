@@ -72,6 +72,12 @@ Optie B.
   `database-teambeheer`); migratie 0027 weigert zonder de rol, zoals 0017, dus een lokaal volume van daarvoor eerst
   weggooien (`pnpm infra:down`). `test-omgeving.sh` toetst dat `teambeheer_<naam>` geen verbinding krijgt met de
   database van een andere gemeente, `migratie-0027.integratie.test.ts` de grants. [F]
+- Aanvulling (2026-12-10, ADR-0037, migratie 0029): de app-rol krijgt `SELECT` en `INSERT` op `aanvraag`,
+  `conceptbeschikking`, `aanbieding`, `toets` en `beschikking`, en alleen `SELECT` op de instelling van de gemeente
+  (`gemeente_instelling`, `voorziening`); die schrijft alleen de beheerrol, in de migratie. De rollen
+  `kennisgever_<naam>` en `teambeheer_<naam>` krijgen op deze tabellen niets. `migratie-0029.integratie.test.ts` toetst
+  de grants per rol, `gemeente-scheiding.integratie.test.ts` dat de app-rol niets wijzigt of verwijdert, en
+  `test-herstel-schema.sh` dat ze na een herstel weer gelden. [F]
 
 ## Gevolgen
 

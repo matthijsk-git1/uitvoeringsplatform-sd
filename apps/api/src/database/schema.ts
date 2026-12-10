@@ -37,6 +37,13 @@ export interface Schema {
   kennisgevingvoorkeur: KennisgevingvoorkeurTabel;
   kennisgevingverzending: KennisgevingverzendingTabel;
   kennisgeving_opnieuw_instellen: KennisgevingOpnieuwInstellenTabel;
+  gemeente_instelling: GemeenteInstellingTabel;
+  voorziening: VoorzieningTabel;
+  aanvraag: AanvraagTabel;
+  conceptbeschikking: ConceptbeschikkingTabel;
+  aanbieding: AanbiedingTabel;
+  toets: ToetsTabel;
+  beschikking: BeschikkingTabel;
 }
 
 export interface MeldingTabel {
@@ -443,4 +450,98 @@ export interface KennisgevingOpnieuwInstellenTabel {
   voorkeur: string | null;
   bericht: string;
   tijdstip: ColumnType<Date, string, never>;
+}
+
+/**
+ * De instelling van de gemeente voor het besluit (ADR-0037, optie 4A; migratie 0029): precies één rij. Alleen de
+ * beheerrol schrijft; de app-rol leest.
+ */
+export interface GemeenteInstellingTabel {
+  enig: Generated<boolean>;
+  /** altijd | nooit (R-029) */
+  toets: string;
+  /** De functie voor de ondertekening (R-030); null als ze niet is ingesteld. Geen naam van een medewerker. */
+  functie: string | null;
+  /** De verwijzing naar het mandaatbesluit (R-030); null als ze ontbreekt, en dan weigert vaststellen. */
+  mandaatbesluit: string | null;
+}
+
+/** De lijst met voorzieningen van de gemeente (R-025, R-028; PL3). Alleen de beheerrol schrijft. */
+export interface VoorzieningTabel {
+  id: string;
+  naam: string;
+}
+
+/** Een aanvraag (R-025): één per melding, onveranderlijk. Alleen toevoegen. */
+export interface AanvraagTabel {
+  id: string;
+  melding: string;
+  voorziening: string;
+  /** Kalenderdatum JJJJ-MM-DD in Nederlandse tijd; bij registreren de dag van ontvangst. */
+  aanvraagdatum: string;
+  /** portaal | post | e-mail | balie */
+  weg: string;
+  /** Alleen bij de weg portaal: het tijdstip van bevestigen (B-007 art. 2:20). */
+  ontvangen_op: ColumnType<Date | null, string | null | undefined, never>;
+  /** Alleen bij registreren door de consulent: wanneer en door wie (intern ID). */
+  geregistreerd_op: ColumnType<Date | null, string | null | undefined, never>;
+  geregistreerd_door: string | null;
+}
+
+/**
+ * Eén opgeslagen versie van de conceptbeschikking (R-028); de laatste telt. Alleen toevoegen. De motivering is vrije
+ * tekst met persoonsgegevens: nooit loggen.
+ */
+export interface ConceptbeschikkingTabel {
+  aanvraag: string;
+  volgnummer: number;
+  motivering: string | null;
+  ingangsdatum: string | null;
+  einddatum: string | null;
+  omvang_volume: number | null;
+  omvang_eenheid: string | null;
+  omvang_frequentie: string | null;
+  /** OP003 (R-031); met een reden. Standaard false. */
+  niet_via_berichtenverkeer: ColumnType<boolean, boolean | undefined, never>;
+  reden_niet_via_berichtenverkeer: string | null;
+  /** Intern ID van de consulent. */
+  opgeslagen_door: string;
+  opgeslagen_op: ColumnType<Date, string, never>;
+}
+
+/** De consulent bood één versie van het concept aan (R-028); hoogstens één keer per versie. Alleen toevoegen. */
+export interface AanbiedingTabel {
+  aanvraag: string;
+  volgnummer: number;
+  aangeboden_door: string;
+  aangeboden_op: ColumnType<Date, string, never>;
+}
+
+/** De uitkomst van de toets op één aanbieding (R-029); hoogstens één. Alleen toevoegen. */
+export interface ToetsTabel {
+  aanvraag: string;
+  volgnummer: number;
+  /** goedgekeurd | teruggestuurd */
+  uitkomst: string;
+  /** Alleen bij teruggestuurd, en dan verplicht. */
+  reden: string | null;
+  getoetst_door: string;
+  getoetst_op: ColumnType<Date, string, never>;
+}
+
+/** De vastgestelde en bekendgemaakte beschikking (R-030): één per aanvraag, verandert nooit. Alleen toevoegen. */
+export interface BeschikkingTabel {
+  aanvraag: string;
+  /** De aangeboden versie van het concept die is vastgesteld. */
+  volgnummer: number;
+  /** De volledige tekst als momentopname, als JSON. */
+  inhoud: ColumnType<unknown, string, never>;
+  sjabloonversie: string;
+  /** altijd | nooit: de instelling van de toets die gold bij het vaststellen (dreigingsmodel `besluit.md` BS-T6). */
+  toets: string;
+  /** Kalenderdatum JJJJ-MM-DD: de dag van bekendmaken in Nederlandse tijd. */
+  dagtekening: string;
+  bekendgemaakt_op: ColumnType<Date, string, never>;
+  /** Intern ID van de besluitvormer; staat niet op de beschikking (R-030). */
+  vastgesteld_door: string;
 }

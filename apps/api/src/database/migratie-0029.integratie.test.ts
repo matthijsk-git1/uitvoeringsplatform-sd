@@ -1,0 +1,427 @@
+import { randomUUID } from 'node:crypto';
+import { type Kysely, sql, type Transaction } from 'kysely';
+import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { leesBeheerConfiguratie, leesConfiguratie } from '../gemeente/configuratie.js';
+import { maakPostgresDatabase } from '../gemeente/gemeente-databases.js';
+import * as m0029 from './migraties/0029-aanvraag-en-beschikking.js';
+import type { Schema } from './schema.js';
+
+// Migratie 0029 (R-025, R-028, R-029, R-030; ADR-0037, optie 2A en 4A): de tabellen van aanvraag en beschikking en de
+// instelling per gemeente. Wat de database zelf afdwingt, wat elke rol mag, en dat up herhaalbaar is (LES-0014). Als
+// beheerrol in één transactie die altijd teruggaat (LES-0011). Synthetische ID's.
+const configuratie = leesConfiguratie(process.env);
+const beheer = leesBeheerConfiguratie(process.env);
+const run = randomUUID().slice(0, 8);
+const id = (naam: string) => `${naam}-0029-${run}`;
+
+let db: Kysely<Schema>;
+
+beforeAll(() => {
+  const vlietdorp = configuratie.gemeenten.find((g) => g.gemeente === 'vlietdorp');
+  if (!vlietdorp) throw new Error('Geen verbinding voor vlietdorp');
+  db = maakPostgresDatabase(
+    {
+      host: configuratie.host,
+      poort: configuratie.poort,
+      database: vlietdorp.database,
+      gebruiker: beheer.gebruiker,
+      wachtwoord: beheer.wachtwoord,
+    },
+    vlietdorp.gemeente,
+  );
+});
+
+afterAll(async () => {
+  await db?.destroy();
+});
+
+class TerugDraaien extends Error {}
+
+async function inTerugdraaiendeTransactie(stappen: (trx: Transaction<Schema>) => Promise<void>): Promise<void> {
+  await expect(
+    db.transaction().execute(async (trx) => {
+      await stappen(trx);
+      throw new TerugDraaien();
+    }),
+  ).rejects.toBeInstanceOf(TerugDraaien);
+}
+
+/** Probeert een stap en zet de transactie daarna terug naar vóór die stap; geeft de fout, of undefined. */
+async function probeer(trx: Transaction<Schema>, stap: () => Promise<unknown>): Promise<unknown> {
+  await sql`savepoint probeer`.execute(trx);
+  const fout = await stap().then(
+    () => undefined,
+    (f: unknown) => f,
+  );
+  await sql`rollback to savepoint probeer`.execute(trx);
+  return fout;
+}
+
+/** Per rol en tabel welke rechten de rol heeft, als `S`, `I`, `U`, `D` en `T`. */
+async function rechten(trx: Transaction<Schema>, rol: string, tabellen: readonly string[]) {
+  const { rows } = await sql<{ tabel: string; rechten: string }>`
+    select t as tabel, string_agg(left(p, 1), '' order by o) filter (where has_table_privilege(${rol}, t, p)) as rechten
+    from unnest(${tabellen}::text[]) t,
+      unnest(array['SELECT', 'INSERT', 'UPDATE', 'DELETE', 'TRUNCATE']) with ordinality as x(p, o)
+    group by t`.execute(trx);
+  return Object.fromEntries(rows.map((r) => [r.tabel, r.rechten ?? '']));
+}
+
+const GROEIT = ['aanvraag', 'conceptbeschikking', 'aanbieding', 'toets', 'beschikking'] as const;
+const INSTELLING = ['gemeente_instelling', 'voorziening'] as const;
+
+/** Een melding, alleen binnen de transactie. */
+async function melding(trx: Transaction<Schema>, naam: string): Promise<string> {
+  const team = await trx.selectFrom('team').select('id').executeTakeFirstOrThrow();
+  const meldingId = id(naam);
+  await trx
+    .insertInto('melding')
+    .values({ id: meldingId, meldingsdatum: '2027-01-11', team: team.id, toegewezen_aan: null })
+    .execute();
+  return meldingId;
+}
+
+/** Een aanvraag via het portaal op 2027-02-08 om 10:15 Nederlandse tijd (V-E16); geeft haar ID. */
+async function aanvraag(trx: Transaction<Schema>, naam: string): Promise<string> {
+  const aanvraagId = id(naam);
+  await trx
+    .insertInto('aanvraag')
+    .values({
+      id: aanvraagId,
+      melding: await melding(trx, `M-${naam}`),
+      voorziening: 'hulp-bij-het-huishouden',
+      aanvraagdatum: '2027-02-08',
+      weg: 'portaal',
+      ontvangen_op: '2027-02-08T09:15:00Z',
+    })
+    .execute();
+  return aanvraagId;
+}
+
+const concept = (trx: Transaction<Schema>, aanvraagId: string, volgnummer: number) =>
+  trx
+    .insertInto('conceptbeschikking')
+    .values({
+      aanvraag: aanvraagId,
+      volgnummer,
+      motivering: 'Synthetische motivering.',
+      ingangsdatum: '2027-03-01',
+      einddatum: '2027-08-31',
+      omvang_volume: 3,
+      omvang_eenheid: 'uur',
+      omvang_frequentie: 'per week',
+      opgeslagen_door: 'C-15',
+      opgeslagen_op: '2027-02-09T09:00:00Z',
+    })
+    .execute();
+
+const bied = (trx: Transaction<Schema>, aanvraagId: string, volgnummer: number) =>
+  trx
+    .insertInto('aanbieding')
+    .values({ aanvraag: aanvraagId, volgnummer, aangeboden_door: 'C-15', aangeboden_op: '2027-02-09T10:00:00Z' })
+    .execute();
+
+describe('migratie 0029: aanvraag en beschikking', () => {
+  it('de app-rol voegt alleen toe aan de vijf tabellen en leest de instelling; de andere rollen niets', async () => {
+    await inTerugdraaiendeTransactie(async (trx) => {
+      const alle = [...GROEIT, ...INSTELLING];
+      expect(await rechten(trx, 'app_vlietdorp', alle)).toEqual({
+        aanvraag: 'SI',
+        conceptbeschikking: 'SI',
+        aanbieding: 'SI',
+        toets: 'SI',
+        beschikking: 'SI',
+        gemeente_instelling: 'S',
+        voorziening: 'S',
+      });
+      const niets = Object.fromEntries(alle.map((t) => [t, '']));
+      expect(await rechten(trx, 'kennisgever_vlietdorp', alle)).toEqual(niets);
+      expect(await rechten(trx, 'teambeheer_vlietdorp', alle)).toEqual(niets);
+    });
+  });
+
+  it('Vlietdorp toetst altijd, met een synthetische functie en mandaatbesluit, en twee voorzieningen (V-E28)', async () => {
+    await inTerugdraaiendeTransactie(async (trx) => {
+      expect(await trx.selectFrom('gemeente_instelling').selectAll().execute()).toEqual([
+        {
+          enig: true,
+          toets: 'altijd',
+          functie: 'teammanager Wmo',
+          mandaatbesluit: 'Mandaatbesluit Vlietdorp 2026 (synthetisch)',
+        },
+      ]);
+      expect(await trx.selectFrom('voorziening').selectAll().orderBy('id').execute()).toEqual([
+        { id: 'begeleiding', naam: 'begeleiding' },
+        { id: 'hulp-bij-het-huishouden', naam: 'hulp bij het huishouden' },
+      ]);
+    });
+  });
+
+  it('de instelling is één rij, met de toets altijd of nooit; functie en mandaatbesluit mogen ontbreken (V-E18)', async () => {
+    await inTerugdraaiendeTransactie(async (trx) => {
+      const fout = async (stap: () => Promise<unknown>) => String(await probeer(trx, stap));
+      expect(await fout(() => sql`insert into gemeente_instelling (toets) values ('nooit')`.execute(trx))).toMatch(
+        /gemeente_instelling_pkey/,
+      );
+      expect(
+        await fout(() => sql`insert into gemeente_instelling (enig, toets) values (false, 'nooit')`.execute(trx)),
+      ).toMatch(/gemeente_instelling_een_rij/);
+      expect(await fout(() => sql`update gemeente_instelling set toets = 'soms'`.execute(trx))).toMatch(
+        /gemeente_instelling_toets_geldig/,
+      );
+      expect(await fout(() => sql`update gemeente_instelling set mandaatbesluit = ' '`.execute(trx))).toMatch(
+        /gemeente_instelling_mandaatbesluit_gevuld/,
+      );
+      expect(
+        await probeer(trx, () =>
+          sql`update gemeente_instelling set mandaatbesluit = null, functie = null`.execute(trx),
+        ),
+      ).toBeUndefined();
+    });
+  });
+
+  it('een aanvraag: één per melding, een voorziening uit de lijst, en de aanvraagdatum past bij de weg (R-025)', async () => {
+    await inTerugdraaiendeTransactie(async (trx) => {
+      const eerste = await aanvraag(trx, 'A-1');
+      const zelfdeMelding = (await trx.selectFrom('aanvraag').select('melding').where('id', '=', eerste).execute())[0]
+        ?.melding;
+      const nieuw = await melding(trx, 'M-2');
+      const voeg = (
+        m: string | undefined,
+        voorziening: string,
+        datum: string,
+        weg: string,
+        ontvangen: string | null,
+        geregistreerd: string | null,
+        door: string | null,
+      ) =>
+        probeer(trx, () =>
+          sql`insert into aanvraag (id, melding, voorziening, aanvraagdatum, weg, ontvangen_op, geregistreerd_op,
+                geregistreerd_door)
+              values (${id(`A-${randomUUID()}`)}, ${m}, ${voorziening}, ${datum}, ${weg}, ${ontvangen},
+                ${geregistreerd}, ${door})`.execute(trx),
+        );
+      const hh = 'hulp-bij-het-huishouden';
+
+      // PL2: een tweede aanvraag bij dezelfde melding.
+      expect(
+        String(await voeg(zelfdeMelding, hh, '2027-02-08', 'portaal', '2027-02-08T09:15:00Z', null, null)),
+      ).toMatch(/aanvraag_een_per_melding/);
+      // PL3: alleen een voorziening uit de lijst; en alleen bij een melding die bestaat.
+      expect(
+        String(await voeg(nieuw, 'traplift', '2027-02-08', 'portaal', '2027-02-08T09:15:00Z', null, null)),
+      ).toMatch(/aanvraag_voorziening_fkey/);
+      expect(String(await voeg(id('M-geen'), hh, '2027-02-08', 'portaal', '2027-02-08T09:15:00Z', null, null))).toMatch(
+        /aanvraag_melding_fkey/,
+      );
+      expect(String(await voeg(nieuw, hh, '2027-02-08', 'fax', null, '2027-02-10T09:00:00Z', 'C-15'))).toMatch(
+        /aanvraag_weg_geldig/,
+      );
+      // Portaal: de aanvraagdatum is de dag van ontvangst in Nederlandse tijd. 23:30 UTC op 7 februari is 00:30 op 8
+      // februari in Nederland.
+      expect(await voeg(nieuw, hh, '2027-02-08', 'portaal', '2027-02-07T23:30:00Z', null, null)).toBeUndefined();
+      expect(String(await voeg(nieuw, hh, '2027-02-07', 'portaal', '2027-02-07T23:30:00Z', null, null))).toMatch(
+        /aanvraag_compleet_per_weg/,
+      );
+      expect(String(await voeg(nieuw, hh, '2027-02-08', 'portaal', null, null, null))).toMatch(
+        /aanvraag_compleet_per_weg/,
+      );
+      expect(
+        String(await voeg(nieuw, hh, '2027-02-08', 'portaal', '2027-02-08T09:15:00Z', '2027-02-08T09:15:00Z', 'C-15')),
+      ).toMatch(/aanvraag_compleet_per_weg/);
+      // Registreren (V-E5): de dag van ontvangst, met wie en wanneer; nooit een dag na het registreren.
+      expect(await voeg(nieuw, hh, '2027-02-08', 'post', null, '2027-02-10T09:00:00Z', 'C-15')).toBeUndefined();
+      expect(await voeg(nieuw, hh, '2027-02-10', 'balie', null, '2027-02-10T09:00:00Z', 'C-15')).toBeUndefined();
+      expect(String(await voeg(nieuw, hh, '2027-02-11', 'e-mail', null, '2027-02-10T09:00:00Z', 'C-15'))).toMatch(
+        /aanvraag_compleet_per_weg/,
+      );
+      expect(String(await voeg(nieuw, hh, '2027-02-08', 'post', null, '2027-02-10T09:00:00Z', null))).toMatch(
+        /aanvraag_compleet_per_weg/,
+      );
+      expect(String(await voeg(nieuw, hh, '2027-02-08', 'post', null, null, 'C-15'))).toMatch(
+        /aanvraag_compleet_per_weg/,
+      );
+    });
+  });
+
+  it('een conceptbeschikking mag onvolledig zijn; elke versie is een eigen rij (R-028)', async () => {
+    await inTerugdraaiendeTransactie(async (trx) => {
+      const a = await aanvraag(trx, 'A-1');
+      await concept(trx, a, 1);
+      const voeg = (volgnummer: number, kolommen: Record<string, unknown>) =>
+        probeer(trx, () =>
+          trx
+            .insertInto('conceptbeschikking')
+            .values({
+              aanvraag: a,
+              volgnummer,
+              opgeslagen_door: 'C-15',
+              opgeslagen_op: '2027-02-09T09:30:00Z',
+              ...kolommen,
+            })
+            .execute(),
+        );
+
+      // Onvolledig: alleen wie en wanneer (V-E18).
+      expect(await voeg(2, {})).toBeUndefined();
+      expect(String(await voeg(1, {}))).toMatch(/conceptbeschikking_pk/);
+      expect(String(await voeg(0, {}))).toMatch(/conceptbeschikking_volgnummer_geldig/);
+      expect(String(await voeg(2, { ingangsdatum: '2027-03-01', einddatum: '2027-02-28' }))).toMatch(
+        /conceptbeschikking_einde_na_ingang/,
+      );
+      expect(await voeg(2, { ingangsdatum: '2027-03-01', einddatum: '2027-03-01' })).toBeUndefined();
+      expect(String(await voeg(2, { omvang_volume: 0 }))).toMatch(/conceptbeschikking_volume_geldig/);
+      // Niet via het berichtenverkeer (R-031, OP003): alleen met een reden, en geen reden zonder.
+      expect(String(await voeg(2, { niet_via_berichtenverkeer: true }))).toMatch(
+        /conceptbeschikking_reden_bij_niet_via_berichtenverkeer/,
+      );
+      expect(String(await voeg(2, { niet_via_berichtenverkeer: true, reden_niet_via_berichtenverkeer: '  ' }))).toMatch(
+        /conceptbeschikking_reden_bij_niet_via_berichtenverkeer/,
+      );
+      expect(String(await voeg(2, { reden_niet_via_berichtenverkeer: 'Synthetische reden.' }))).toMatch(
+        /conceptbeschikking_reden_bij_niet_via_berichtenverkeer/,
+      );
+      expect(
+        await voeg(2, { niet_via_berichtenverkeer: true, reden_niet_via_berichtenverkeer: 'Synthetische reden.' }),
+      ).toBeUndefined();
+      // Bij een aanvraag die bestaat.
+      expect(
+        String(
+          await probeer(trx, () =>
+            trx
+              .insertInto('conceptbeschikking')
+              .values({
+                aanvraag: id('A-geen'),
+                volgnummer: 1,
+                opgeslagen_door: 'C-15',
+                opgeslagen_op: '2027-02-09T09:30:00Z',
+              })
+              .execute(),
+          ),
+        ),
+      ).toMatch(/conceptbeschikking_aanvraag_fkey/);
+    });
+  });
+
+  it('aanbieden: een versie die bestaat, hoogstens één keer; toetsen: een aanbieding, hoogstens één keer (R-029)', async () => {
+    await inTerugdraaiendeTransactie(async (trx) => {
+      const a = await aanvraag(trx, 'A-1');
+      await concept(trx, a, 1);
+      await concept(trx, a, 2);
+      const toets = (volgnummer: number, uitkomst: string, reden: string | null) =>
+        probeer(trx, () =>
+          trx
+            .insertInto('toets')
+            .values({
+              aanvraag: a,
+              volgnummer,
+              uitkomst,
+              reden,
+              getoetst_door: 'T-1',
+              getoetst_op: '2027-02-09T11:00:00Z',
+            })
+            .execute(),
+        );
+
+      expect(String(await probeer(trx, () => bied(trx, a, 3)))).toMatch(/aanbieding_versie_fk/);
+      await bied(trx, a, 1);
+      expect(String(await probeer(trx, () => bied(trx, a, 1)))).toMatch(/aanbieding_pk/);
+
+      // Een versie die niet is aangeboden, kan niet getoetst worden.
+      expect(String(await toets(2, 'goedgekeurd', null))).toMatch(/toets_aanbieding_fk/);
+      // Terugsturen alleen met een reden (V-E21); goedkeuren zonder.
+      expect(String(await toets(1, 'teruggestuurd', null))).toMatch(/toets_compleet/);
+      expect(String(await toets(1, 'teruggestuurd', '   '))).toMatch(/toets_compleet/);
+      expect(String(await toets(1, 'goedgekeurd', 'Synthetische reden.'))).toMatch(/toets_compleet/);
+      expect(String(await toets(1, 'afgekeurd', 'Synthetische reden.'))).toMatch(/toets_compleet/);
+      expect(await toets(1, 'goedgekeurd', null)).toBeUndefined();
+      await trx
+        .insertInto('toets')
+        .values({
+          aanvraag: a,
+          volgnummer: 1,
+          uitkomst: 'teruggestuurd',
+          reden: 'Synthetische reden.',
+          getoetst_door: 'T-1',
+          getoetst_op: '2027-02-09T11:00:00Z',
+        })
+        .execute();
+      expect(String(await toets(1, 'goedgekeurd', null))).toMatch(/toets_pk/);
+    });
+  });
+
+  it('een beschikking: één per aanvraag, een aangeboden versie, de dagtekening is de dag van bekendmaken (R-030)', async () => {
+    await inTerugdraaiendeTransactie(async (trx) => {
+      const a = await aanvraag(trx, 'A-1');
+      await concept(trx, a, 1);
+      await concept(trx, a, 2);
+      await bied(trx, a, 1);
+      const stelVast = (volgnummer: number, dagtekening: string, bekendgemaaktOp: string) =>
+        probeer(trx, () =>
+          trx
+            .insertInto('beschikking')
+            .values({
+              aanvraag: a,
+              volgnummer,
+              inhoud: JSON.stringify({ tekst: 'synthetisch' }),
+              sjabloonversie: '1',
+              toets: 'altijd',
+              dagtekening,
+              bekendgemaakt_op: bekendgemaaktOp,
+              vastgesteld_door: 'B-1',
+            })
+            .execute(),
+        );
+
+      // Een versie die niet is aangeboden.
+      expect(String(await stelVast(2, '2027-02-15', '2027-02-15T10:00:00Z'))).toMatch(/beschikking_aanbieding_fk/);
+      // De dagtekening in Nederlandse tijd: 23:30 UTC op 14 februari is 15 februari in Nederland.
+      expect(String(await stelVast(1, '2027-02-14', '2027-02-14T23:30:00Z'))).toMatch(
+        /beschikking_dagtekening_is_dag_van_bekendmaken/,
+      );
+      expect(await stelVast(1, '2027-02-15', '2027-02-14T23:30:00Z')).toBeUndefined();
+      await trx
+        .insertInto('beschikking')
+        .values({
+          aanvraag: a,
+          volgnummer: 1,
+          inhoud: JSON.stringify({ tekst: 'synthetisch' }),
+          sjabloonversie: '1',
+          toets: 'altijd',
+          dagtekening: '2027-02-15',
+          bekendgemaakt_op: '2027-02-15T10:00:00Z',
+          vastgesteld_door: 'B-1',
+        })
+        .execute();
+      expect(String(await stelVast(1, '2027-02-15', '2027-02-15T10:00:00Z'))).toMatch(/beschikking_pkey/);
+    });
+  });
+
+  it('up mag twee keer en laat de instelling staan; down mag twee keer; daarna weer up (LES-0014)', async () => {
+    await inTerugdraaiendeTransactie(async (trx) => {
+      await sql`update gemeente_instelling set functie = 'andere functie (synthetisch)'`.execute(trx);
+      const a = await aanvraag(trx, 'A-1');
+      await m0029.up(trx);
+      await m0029.up(trx);
+      // De inhoud blijft: geen tweede rij, geen overschreven instelling, de aanvraag staat er nog.
+      expect(await trx.selectFrom('gemeente_instelling').select(['toets', 'functie']).execute()).toEqual([
+        { toets: 'altijd', functie: 'andere functie (synthetisch)' },
+      ]);
+      expect(await trx.selectFrom('aanvraag').select('id').where('id', '=', a).execute()).toHaveLength(1);
+
+      await m0029.down(trx);
+      await m0029.down(trx);
+      const { rows } = await sql<{ aantal: string }>`
+        select count(*) as aantal from pg_class where relnamespace = 'public'::regnamespace
+          and relname = any(${[...GROEIT, ...INSTELLING]}::text[])`.execute(trx);
+      expect(Number(rows[0]?.aantal)).toBe(0);
+
+      await m0029.up(trx);
+      expect(await rechten(trx, 'app_vlietdorp', ['aanvraag', 'voorziening'])).toEqual({
+        aanvraag: 'SI',
+        voorziening: 'S',
+      });
+      expect((await trx.selectFrom('gemeente_instelling').select('toets').execute())[0]?.toets).toBe('altijd');
+    });
+  });
+});

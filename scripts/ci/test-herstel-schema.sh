@@ -14,7 +14,9 @@
 #   2. hetzelfde met een back-up van vóór migratie 0006 (audit had toen nog geen actortype);
 #   6. een back-up op de laatste migratie, met de trigger op teams (ADR-0035, migratie 0026): het terugzetten schrijft
 #      geen geschiedenis en geen audit, de geschiedenis staat zoals in de back-up, de auditregels van na de back-up
-#      blijven, en de trigger werkt daarna weer (de gevallen 1 en 2 toetsen de beginstand bij een oudere back-up);
+#      blijven, en de trigger werkt daarna weer (de gevallen 1 en 2 toetsen de beginstand bij een oudere back-up). Ook
+#      de aanvraag met haar conceptbeschikking en de instelling van de gemeente (ADR-0037, migratie 0029) staan er
+#      zoals in de back-up, met de grants van de app-rol;
 #   3. een migratie die binnen het herstel faalt (een testprovider): het herstel faalt en niets is veranderd;
 #   4. een back-up met COPY (van vóór --inserts): herstel-cli weigert hem met een melding, en niets is veranderd;
 #   5. een back-up van een andere gemeente (#281), met en zonder grants (--no-acl): herstel-cli weigert hem met de
@@ -253,10 +255,24 @@ proef_maak_gemeente
 proef_migreer_tot "$laatste"
 merkteken="PROEF-$(proef_willekeurig)"
 sql_proef "insert into team (id, naam) values ('$merkteken', 'Proefteam')"
+# Een aanvraag met een conceptbeschikking in de back-up, en de instelling van de gemeente (ADR-0037, migratie 0029).
+# Een wegwerpgemeente heeft geen instelling uit de migratie; de beheerrol zet haar.
+aanvraag_met_concept() { # melding en aanvraag met dit ID
+  sql_proef "insert into melding (id, meldingsdatum, team) values ('$1', '2027-01-11', '$merkteken');
+    insert into aanvraag (id, melding, voorziening, aanvraagdatum, weg, ontvangen_op)
+    values ('$1', '$1', 'proefvoorziening', '2027-02-08', 'portaal', '2027-02-08T09:15:00Z');
+    insert into conceptbeschikking (aanvraag, volgnummer, opgeslagen_door, opgeslagen_op)
+    values ('$1', 1, 'proef', '2027-02-09T09:00:00Z')"
+}
+sql_proef "insert into gemeente_instelling (toets, functie) values ('altijd', 'proeffunctie');
+  insert into voorziening (id, naam) values ('proefvoorziening', 'Proefvoorziening')"
+aanvraag_met_concept "$merkteken-A"
 bestand="$map/$proef_gemeente.dump"
 proef_back_up "$bestand"
 sql_proef "update team set naam = 'Proefteam na de back-up' where id = '$merkteken';
-  insert into team (id, naam) values ('$merkteken-NA', 'Proefteam van na de back-up')"
+  insert into team (id, naam) values ('$merkteken-NA', 'Proefteam van na de back-up');
+  update gemeente_instelling set toets = 'nooit'"
+aanvraag_met_concept "$merkteken-A-NA"
 aantal_voor=$(sql_proef "select count(*) from audit")
 uitvoer=$(proef_herstel "$bestand") || { echo "$uitvoer"; geval "herstel lukt" mislukt gelukt; }
 geval "de geschiedenis staat zoals in de back-up" \
@@ -269,6 +285,15 @@ geval "de auditregels over het team, ook die van na de back-up, staan er" \
   "toevoegen,wijzigen"
 geval "de audit is alleen gegroeid: alleen het herstel erbij, geen regel van het terugzetten" \
   "$(sql_proef "select count(*) from audit")" "$((aantal_voor + 1))"
+geval "de aanvraag en haar conceptbeschikking uit de back-up staan er, die van na de back-up niet" \
+  "$(sql_proef "select string_agg(a.id || ' ' || c.volgnummer, ',' order by a.id) from aanvraag a
+    join conceptbeschikking c on c.aanvraag = a.id")" "$merkteken-A 1"
+geval "de instelling van de gemeente staat zoals in de back-up, als één rij" \
+  "$(sql_proef "select string_agg(toets || ' ' || functie, ',') from gemeente_instelling")" "altijd proeffunctie"
+geval "de app-rol voegt na het herstel toe aan aanvraag en leest de instelling, en schrijft die niet" \
+  "$(pg psql -X -q -t -A -U "app_$proef_gemeente" -d "gemeente_$proef_gemeente" -c "select
+    has_table_privilege('aanvraag', 'INSERT') and has_table_privilege('gemeente_instelling', 'SELECT')
+    and not has_table_privilege('aanvraag', 'UPDATE') and not has_table_privilege('gemeente_instelling', 'UPDATE')" 2>&1)" t
 sql_proef "update team set naam = 'Proefteam na het herstel' where id = '$merkteken'"
 geval "de trigger werkt na het herstel" \
   "$(sql_proef "select count(*) from team_geschiedenis where team = '$merkteken' and naam = 'Proefteam na het herstel'")" 1

@@ -1,5 +1,9 @@
 import {
   type Bestand,
+  type BeschikkingVoorDeInwoner,
+  type BevestigingVanDeAanvraag,
+  type EigenAanvraag,
+  type UitkomstAanvragen,
   type Correctie,
   type GeopendBericht,
   type KeuzeVoorDeKennisgeving,
@@ -242,6 +246,81 @@ export class GebruikHetPortaalViaDeApi extends GebruikHetPortaal {
     const antwoord = await this.#vraag(pad);
     if (antwoord.status !== 200) throw new Error(`GET ${pad}: ${antwoord.status}`);
     return ((await antwoord.json()) as { persoonlijkPlan: { ontvangen: string[] } }).persoonlijkPlan.ontvangen.length;
+  }
+
+  // De aanvraag en de beschikking (R-025, R-030; ADR-0037).
+
+  async vraagAan(melding: string, voorziening: string): Promise<UitkomstAanvragen> {
+    const pad = `/portaal/meldingen/${encodeURIComponent(melding)}/aanvraag`;
+    // De lijst van de gemeente, zoals het scherm haar ophaalt; de inwoner kiest op naam. Wie de melding niet mag zien,
+    // krijgt geen lijst: dan gaat de naam zelf mee, en weigert de API op de melding.
+    const lijst = await this.#vraag(pad);
+    const voorzieningen =
+      lijst.status === 200
+        ? ((await lijst.json()) as { voorzieningen: { id: string; naam: string }[] }).voorzieningen
+        : [];
+    const id = voorzieningen.find((v) => v.naam === voorziening)?.id ?? voorziening;
+    const antwoord = await this.#vraag(pad, { voorziening: id });
+    if (antwoord.status === 201) {
+      const { id: aanvraag, bevestiging } = (await antwoord.json()) as {
+        id: string;
+        bevestiging: { aanvraagdatum: string; beslistermijn: { einddatum: string } };
+      };
+      return { aanvraag, aanvraagdatum: bevestiging.aanvraagdatum, uitersteDatum: bevestiging.beslistermijn.einddatum };
+    }
+    // 404: niet de cliënt; 409: er is al een aanvraag; 422: het kan nog niet, met de reden. Elk met een auditregel.
+    if (antwoord.status === 404) return { geweigerd: 'niet gevonden' };
+    if (antwoord.status === 409) return { geweigerd: 'al aangevraagd' };
+    if (antwoord.status === 422) return { geweigerd: ((await antwoord.json()) as { reden: string }).reden };
+    throw new Error(`POST ${pad}: onverwacht ${antwoord.status}`);
+  }
+
+  async eigenAanvraag(melding: string): Promise<EigenAanvraag | null> {
+    const pad = `/portaal/meldingen/${encodeURIComponent(melding)}/aanvraag`;
+    const antwoord = await this.#vraag(pad);
+    if (antwoord.status !== 200) throw new Error(`GET ${pad}: ${antwoord.status}`);
+    const { aanvraag } = (await antwoord.json()) as {
+      aanvraag: { aanvraagdatum: string; voorziening: { naam: string } } | null;
+    };
+    return aanvraag === null ? null : { aanvraagdatum: aanvraag.aanvraagdatum, voorziening: aanvraag.voorziening.naam };
+  }
+
+  /** Het bericht van deze soort bij de melding: het ID en het antwoord als tekst, of null als het er niet is. */
+  async #bericht(melding: string, soort: string): Promise<{ id: string; tekst: string } | null> {
+    const lijst = await this.#vraag('/portaal/berichten');
+    if (lijst.status !== 200) throw new Error(`GET /portaal/berichten: ${lijst.status}`);
+    const berichten = (await lijst.json()) as { id: string; melding: string | null; soort: string }[];
+    const gevonden = berichten.find((b) => b.melding === melding && b.soort === soort);
+    if (!gevonden) return null;
+    const antwoord = await this.#vraag(`/portaal/berichten/${encodeURIComponent(gevonden.id)}`);
+    if (antwoord.status !== 200) throw new Error(`GET /portaal/berichten/:id: ${antwoord.status}`);
+    return { id: gevonden.id, tekst: await antwoord.text() };
+  }
+
+  async bevestigingVanDeAanvraag(melding: string): Promise<BevestigingVanDeAanvraag | null> {
+    const bericht = await this.#bericht(melding, 'ontvangstbevestiging aanvraag');
+    if (bericht === null) return null;
+    const { inhoud } = JSON.parse(bericht.tekst) as {
+      inhoud: { voorziening: { naam: string }; beslistermijn: { einddatum: string } };
+    };
+    return { bericht: bericht.id, voorziening: inhoud.voorziening.naam, uitersteDatum: inhoud.beslistermijn.einddatum };
+  }
+
+  async beschikkingBij(melding: string): Promise<BeschikkingVoorDeInwoner | null> {
+    const bericht = await this.#bericht(melding, 'beschikking');
+    if (bericht === null) return null;
+    const { inhoud } = JSON.parse(bericht.tekst) as {
+      inhoud: { dagtekening: string; besluit: string; motivering: string; rechtsmiddelen: string; namens: string };
+    };
+    return {
+      bericht: bericht.id,
+      dagtekening: inhoud.dagtekening,
+      besluit: inhoud.besluit,
+      motivering: inhoud.motivering,
+      rechtsmiddelen: inhoud.rechtsmiddelen,
+      ondertekening: inhoud.namens,
+      tekst: bericht.tekst,
+    };
   }
 
   async staatBevestigingBijDeBerichten(melding: string): Promise<boolean> {

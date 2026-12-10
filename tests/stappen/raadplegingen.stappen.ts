@@ -23,6 +23,8 @@ import {
   vandaag,
 } from '../dsl/raadplegingen.ts';
 import { AuditregelsOver, ProbeerMeldingTeBekijken } from '../dsl/werkvoorraad.ts';
+import { aanvraagpogingGeweigerdInDeAudit } from './aanvraag.stappen.ts';
+import { documentGeweigerdInHetPortaal } from './documenten.stappen.ts';
 import { achtergrond, bekend, laatste, scenario } from './gedeeld.ts';
 import { TESTBEHEER, TIMEOUT_PER_INLOG_MS } from './serenity.ts';
 
@@ -173,6 +175,11 @@ Then('ziet hij bij zijn melding van vandaag geen regel van {string}', (consulent
 Then(
   'staat de geweigerde poging van {string} in de audittrail van gemeente {string}',
   (consulent: string, gemeente: string) => {
+    // aanvragen-en-beschikken.feature: een aanvraag, een toets of vaststellen dat werd geweigerd, en het bericht van
+    // een ander (zoals in berichten-en-kennisgeving.feature).
+    if (laatste.poging === 'aanvragen' || laatste.poging === 'toetsen' || laatste.poging === 'vaststellen')
+      return aanvraagpogingGeweigerdInDeAudit(gemeente, consulent);
+    if (laatste.poging === 'bericht') return documentGeweigerdInHetPortaal(gemeente);
     const melding = bekend(laatste.melding, 'melding');
     return actorCalled(TESTBEHEER).attemptsTo(
       Ensure.that(

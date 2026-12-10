@@ -5,7 +5,8 @@ import { type IngelogdePagina, werkplek } from './browser.ts';
 
 // Het scherm Werkvoorraad van de consulent (`/`).
 
-const TERMIJNSTATUS = /^(ruim|let op|vandaag|verstreken)\b/;
+// Met een aanvraag loopt de beslistermijn (R-027): de badge begint dan met "beslistermijn: ".
+const TERMIJNSTATUS = /^(beslistermijn: )?(ruim|let op|vandaag|verstreken)\b/;
 
 export async function werkvoorraad(
   ingelogd: IngelogdePagina,
@@ -28,9 +29,11 @@ export async function werkvoorraad(
     const einde = (await cellen.nth(2).innerText()).trim();
     regels.push({
       melding: idUitSpecificatie(id),
-      termijnstatus: TERMIJNSTATUS.exec(termijn)?.[1] ?? null,
+      termijnstatus: TERMIJNSTATUS.exec(termijn)?.[2] ?? null,
       uitleg: termijn,
       einddatum: einde === 'onbekend' ? null : kalenderdatum(einde),
+      termijn: TERMIJNSTATUS.exec(termijn)?.[1] ? 'beslistermijn' : null,
+      tekst: (await cellen.allInnerTexts()).join('\n'),
     });
   }
   return regels;

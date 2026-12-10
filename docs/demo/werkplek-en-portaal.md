@@ -6,6 +6,8 @@
   overdracht afhandelen, de termijnstatus "onderzoek uitgevoerd", de 409 bij herverdelen, het portaal op de bouwstenen
   van het design system, de link in de mail naar het bericht zelf, het bericht na registreren als melding, de 503 als
   iets even bezet is en `GET /gereed`.
+- Bijgewerkt: 2026-12-10, met stap 8 (fase B): de aanvraag en het besluit, onder "De andere schermen". Dat deel is
+  niet doorlopen met `pnpm lokaal`; de teksten komen uit de schermen en het schermenboek. Zie "Wat niet nagelopen is".
 - Doorlopen op 2026-12-06 met `pnpm lokaal` in de cloudomgeving, met Playwright (Chromium) als browser: alles onder
   "Het verhaal in Vlietdorp" en "De andere schermen", tenzij er "niet doorlopen" bij staat. Zie "Wat niet nagelopen
   is".
@@ -37,7 +39,7 @@ gegevens van echte mensen.
 
 | Gebruiker | Rol | Wat `lokaal.sh` zet |
 | --- | --- | --- |
-| `tara` | teamleider | Teamleider van Team Noord en van het standaardteam (waar portaalmeldingen komen). Geen rol consulent, dus haar startscherm is de teamwerkvoorraad. Ook toetser en besluitvormer (ADR-0037); daar is nog geen scherm voor |
+| `tara` | teamleider | Teamleider van Team Noord en van het standaardteam (waar portaalmeldingen komen). Geen rol consulent, dus haar startscherm is de teamwerkvoorraad. Ook toetser en besluitvormer (ADR-0037): **Besluiten** in de kop |
 | `fatima` | consulent | Consulent in Team Noord en het standaardteam; zes meldingen, `DEMO-VD-001` tot en met `006` |
 | `daan` | consulent | Consulent in Team Noord en het standaardteam; twee meldingen, `DEMO-VD-007` en `008` |
 | `kees` | inwoner | Kees de Hoop, een gefingeerde persoon uit de testset van RvIG (B-030). Test-BSN `999990329`, in de gesimuleerde BRP en de realm |
@@ -159,6 +161,47 @@ Daarmee is het verhaal rond: melding, toewijzen, oppakken, verslag, delen, corre
 5. Kees, op dezelfde pagina: **Persoonlijk plan**, kies een eigen bestand en **Plan versturen** (R-020). Fatima
    vernieuwt de documenten: het plan staat erbij, met herkomst Inwoner. [Q] Het plan heeft daar een knop Vrijgeven
    (zie de stand).
+
+### De aanvraag en het besluit (portaal en werkplek)
+
+Na stap 3 van het verhaal is het verslag verstrekt, dus Kees kan een aanvraag doen (R-016). Vlietdorp toetst elke
+beschikking; Tara is daar toetser en besluitvormer (ADR-0037). [P] Stap 8 kent alleen de aangevraagde voorziening
+toe, in natura.
+
+1. Kees, op de melding in het portaal: onder **Aanvraag** de link **Aanvraag doen**. Kies **hulp bij het
+   huishouden** en **Aanvraag bevestigen**. Het scherm zegt "Uw aanvraag is ontvangen", met **Beslissing uiterlijk
+   op**: twee weken na vandaag, of de eerste werkdag daarna (R-026). Bij **Berichten** staat de
+   **Ontvangstbevestiging van uw aanvraag** (R-025).
+2. Fatima, **Mijn werkvoorraad**: bij de melding van Kees staat in de kolom **Termijn** nu "beslistermijn: …", en
+   **Einde termijn** is de uiterste beslisdatum (R-027). Tara ziet in de teamwerkvoorraad dezelfde termijn, zonder
+   de voorziening.
+3. Fatima, op de zaak van Kees: de kaart **Aanvraag en besluit**, en daar de link naar **Besluit voorbereiden**. De
+   doelbalk noemt het doel `besluit voorbereiden`. Je ziet de aanvraag, de **Vaste delen van de beschikking** uit
+   het sjabloon, en **Wat je invult**: de motivering, de ingangsdatum, de einddatum en de omvang (volume, eenheid,
+   frequentie). Vul alleen de motivering in, **Concept opslaan**, en dan **Aanbieden voor de toets**: "Aanbieden kan
+   nog niet. Nog niet ingevuld: …" (R-028). Vul de rest in, sla op en bied aan: de **Stand** zegt dat de
+   conceptbeschikking op de toets wacht.
+4. Tara: **Besluiten** in de kop. De zaak van Kees staat erin met de uiterste beslisdatum en "wacht op de toets".
+   Open haar: de aanvraag, het verslag zoals Kees het kreeg, de vaste delen en wat Fatima invulde; geen documenten
+   (R-029). **Terugsturen** vraagt een reden; zonder reden zegt het scherm "Vul een reden in". Kies **Annuleren** en
+   dan **Goedkeuren**: de conceptbeschikking wacht nu op vaststellen.
+5. Tara, op hetzelfde scherm: **Vaststellen en bekendmaken**, en **Ja, vaststellen en bekendmaken**. Dat kan niet
+   terug. De kaart **Bekendgemaakt** noemt de dagtekening (R-030). De melding is daarmee afgerond en staat niet meer
+   in de werkvoorraad van Fatima.
+6. Kees, **Berichten**: **Besluit op uw aanvraag**, met de beslissing, **Waarom dit besluit**, **Bent u het niet eens
+   met dit besluit?** (bezwaar binnen zes weken, bij het college) en namens wie het besluit is genomen: de functie,
+   geen naam. Onder **Wie zag mijn gegevens** staan de medewerker die het besluit controleert en de medewerker die
+   het besluit neemt, zonder naam (R-024).
+
+Ook te zien:
+
+- **Een aanvraag op papier:** zolang er geen aanvraag is, toont Besluit voorbereiden het formulier **Aanvraag
+  registreren** (voorziening, hoe ze binnenkwam, dag van ontvangst). Een dag in de toekomst weigert de API.
+- **Zonder instemming met het portaal** (Marieke): vaststellen weigert met "bekendmaken per post is nog niet
+  mogelijk"; de beslistermijn loopt door (besluit 9 van briefing E). Zonder instemming is er ook geen verstrekt
+  verslag, dus een aanvraag kan daar pas als de zes weken van het onderzoek voorbij zijn (R-016); met `pnpm lokaal`
+  is dat niet zomaar na te spelen.
+- **Heuvelstad toetst niet:** Iris biedt aan "om vast te stellen" en Hanna (besluitvormer) stelt vast zonder toets.
 
 ### Contactmoment (werkplek)
 
@@ -304,6 +347,9 @@ staat in de stand.
 - **Niet doorlopen:** niet overnemen van een correctie, een tweede melding van Kees, herverdelen (wel toewijzen) met de
   409, Heuvelstad, en de schermen op telefoonformaat. De teksten daarvan zijn nagelezen in de code en het schermenboek.
   Een mens heeft de demo niet met de hand doorlopen; een schermlezer is niet gebruikt (#270).
+- **De aanvraag en het besluit** (toegevoegd op 2026-12-10) zijn niet doorlopen met `pnpm lokaal`. De schermen zijn
+  vastgelegd in het schermenboek (`portaal/aanvragen--*`, `werkplek/besluit-voorbereiden--*`, `werkplek/besluiten--*`)
+  en lopen in de axe-runs en de specificatie `aanvragen-en-beschikken.feature` van de omgevingstest.
 - Er is geen fout gevonden in de code, de schermen of `scripts/lokaal.sh`.
 - Hoe snel de mail in Mailpit staat, hangt af van de ronde van de kennisgever (10 seconden in `pnpm lokaal`).
 - De mail met de tekst van vanaf 2027-01-01 is niet gezien: zie "De mail van de kennisgever".

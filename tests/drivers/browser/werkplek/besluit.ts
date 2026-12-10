@@ -1,0 +1,305 @@
+import type { Locator, Page } from 'playwright';
+import type { UitkomstBesluit } from '../../../dsl/poorten.ts';
+import { idUitSpecificatie, isVanDitScenario } from '../../context.ts';
+import { kalenderdatum } from '../datum.ts';
+import { type Handeling, type IngelogdePagina, werkplek } from './browser.ts';
+
+// De aanvraag en het besluit in de werkplek (R-025, R-028 tot en met R-030; ADR-0037): Besluit voorbereiden van de
+// consulent (`/meldingen/:id/besluit`, W6) en Besluiten van de toetser en de besluitvormer (`/besluiten` en
+// `/besluiten/:aanvraag`, PL6). De schermen worden rechtstreeks op hun adres geopend. Een weigering leest de driver uit
+// de zin op het scherm, terug naar de vaste reden van de API.
+
+/** De waarde naast een begrip in een gegevenslijst. */
+const waardeBij = (binnen: Page | Locator, begrip: string): Locator =>
+  binnen
+    .getByRole('term')
+    .filter({ hasText: new RegExp(`^${begrip}$`) })
+    .locator('xpath=following-sibling::dd[1]');
+
+/** De delen zoals het scherm ze noemt (`Beschikkingdelen.tsx`), terug naar de waarde van de API. */
+const DEEL: Readonly<Record<string, string>> = {
+  'de motivering': 'motivering',
+  'de ingangsdatum': 'ingangsdatum',
+  'de einddatum': 'einddatum',
+  'de omvang (volume, eenheid en frequentie)': 'omvang',
+};
+
+/** De stand zoals Besluiten haar noemt, terug naar de waarde van de API. */
+const STAND: Readonly<Record<string, string>> = {
+  'wacht op de toets': 'wacht op toets',
+  'wacht op vaststellen': 'wacht op vaststellen',
+};
+
+/** Een toekenning met elk verplicht deel (R-028); synthetisch, met vaste datums, zoals in de API-driver. */
+const TOEKENNING = {
+  ingangsdatum: '2027-01-04',
+  einddatum: '2027-12-31',
+  volume: '3',
+  eenheid: 'uur',
+  frequentie: 'per week',
+};
+
+/** De dag in Nederland, met zoveel dagen erbij; de specificatie zegt "vandaag" (ADR-0015). */
+function dagInNederland(plusDagen = 0): string {
+  const dag = new Intl.DateTimeFormat('en-CA', { timeZone: 'Europe/Amsterdam' }).format(new Date());
+  const datum = new Date(`${dag}T00:00:00Z`);
+  datum.setUTCDate(datum.getUTCDate() + plusDagen);
+  return datum.toISOString().slice(0, 10);
+}
+
+/** Opent Besluit voorbereiden en wacht tot het formulier, de aanvraag of een fout er staat. */
+async function openVoorbereiden(ingelogd: IngelogdePagina, melding: string): Promise<Page> {
+  const pagina = await ingelogd();
+  await pagina.goto(werkplek(`/meldingen/${encodeURIComponent(melding)}/besluit`));
+  await pagina
+    .getByRole('region', { name: 'Aanvraag registreren' })
+    .or(pagina.getByRole('region', { name: 'Stand' }))
+    .or(pagina.getByRole('alert'))
+    .first()
+    .waitFor();
+  return pagina;
+}
+
+export const registreerAanvraag: Handeling<'registreerAanvraag'> = async (
+  ingelogd,
+  melding,
+  voorziening,
+  ontvangen,
+) => {
+  const pagina = await openVoorbereiden(ingelogd, melding);
+  const formulier = pagina.getByRole('region', { name: 'Aanvraag registreren' });
+  if (!(await formulier.isVisible())) {
+    // Geen formulier: er is al een aanvraag, of de melding is er voor deze consulent niet.
+    const erIsEenAanvraag = await pagina.getByRole('region', { name: 'Stand' }).isVisible();
+    return { geweigerd: erIsEenAanvraag ? 'al aangevraagd' : 'niet gevonden' };
+  }
+  await formulier.getByRole('radio', { name: voorziening, exact: true }).check();
+  await formulier.getByRole('radio', { name: 'Per post' }).check();
+  await formulier.getByLabel('Dag van ontvangst').fill(dagInNederland(ontvangen === 'morgen' ? 1 : 0));
+  // Het ID van de aanvraag staat niet op het scherm; de audittrail noemt de beschikking erbij. Uit het antwoord van de
+  // BFF, zoals de driver van het portaal het ID van een nieuwe melding uit de link leest.
+  const antwoord = pagina
+    .waitForResponse((r) => r.request().method() === 'POST' && new URL(r.url()).pathname.endsWith('/aanvraag'))
+    .catch(() => null);
+  await formulier.getByRole('button', { name: 'Aanvraag registreren' }).click();
+  const gelukt = pagina.getByRole('status').getByText(/De aanvraag is geregistreerd/);
+  const fout = pagina.getByRole('alert').first();
+  await gelukt.or(fout).first().waitFor();
+  if (!(await gelukt.isVisible())) {
+    const zin = await fout.innerText();
+    if (zin.includes('ligt in de toekomst')) return { geweigerd: 'dag van ontvangst in de toekomst' };
+    if (zin.includes('Een aanvraag kan nog niet')) return { geweigerd: 'aanvragen nog niet mogelijk' };
+    if (zin.includes('niet gevonden')) return { geweigerd: 'niet gevonden' };
+    throw new Error(`Aanvraag registreren: ${zin}`);
+  }
+  const geregistreerd = await antwoord;
+  if (!geregistreerd || geregistreerd.status() !== 201) throw new Error('Aanvraag registreren: geen antwoord met 201');
+  const { id } = (await geregistreerd.json()) as { id: string };
+  const kaart = pagina.getByRole('region', { name: 'Aanvraag', exact: true });
+  await kaart.waitFor();
+  return {
+    aanvraag: id,
+    aanvraagdatum: kalenderdatum(await waardeBij(kaart, 'Aanvraagdatum').innerText()),
+    uitersteDatum: kalenderdatum(await waardeBij(kaart, 'Uiterste beslisdatum').innerText()),
+  };
+};
+
+export const bereidToekenningVoor: Handeling<'bereidToekenningVoor'> = async (ingelogd, melding, motivering) => {
+  const pagina = await openVoorbereiden(ingelogd, melding);
+  const formulier = pagina.getByRole('region', { name: 'Wat je invult' });
+  await formulier.waitFor();
+  await formulier.getByLabel('Motivering').fill(motivering ?? '');
+  await formulier.getByLabel('Ingangsdatum').fill(TOEKENNING.ingangsdatum);
+  await formulier.getByLabel('Einddatum').fill(TOEKENNING.einddatum);
+  await formulier.getByLabel('Omvang: volume').fill(TOEKENNING.volume);
+  await formulier.getByLabel('Omvang: eenheid').fill(TOEKENNING.eenheid);
+  await formulier.getByLabel('Omvang: frequentie').fill(TOEKENNING.frequentie);
+  await formulier.getByRole('button', { name: 'Concept opslaan' }).click();
+  const gelukt = pagina.getByRole('status').getByText('Het concept is opgeslagen.');
+  const fout = pagina.getByRole('alert').first();
+  await gelukt.or(fout).first().waitFor();
+  if (!(await gelukt.isVisible())) throw new Error(`Het concept opslaan: ${await fout.innerText()}`);
+};
+
+export const biedConceptAan: Handeling<'biedConceptAan'> = async (ingelogd, melding) => {
+  const pagina = await openVoorbereiden(ingelogd, melding);
+  const knop = pagina.getByRole('button', { name: /^Aanbieden (voor de toets|om vast te stellen)$/ });
+  await knop.waitFor();
+  await knop.click();
+  const gelukt = pagina.getByRole('status').getByText(/^De conceptbeschikking is aangeboden/);
+  const fout = pagina.getByRole('alert').first();
+  await gelukt.or(fout).first().waitFor();
+  if (await gelukt.isVisible()) return { stand: (await leesStand(pagina)).stand ?? '' };
+  const zin = (await fout.innerText()).trim();
+  const onvolledig = /^Aanbieden kan nog niet\. Nog niet ingevuld: (.+)\.$/.exec(zin);
+  if (onvolledig) {
+    const ontbreekt = (onvolledig[1] ?? '').split(', ').map((deel) => {
+      const waarde = DEEL[deel];
+      if (!waarde) throw new Error(`Een onbekend deel van de beschikking op het scherm: ${deel}`);
+      return waarde;
+    });
+    return { geweigerd: 'onvolledig', ontbreekt };
+  }
+  if (zin === 'Deze versie is al aangeboden.') return { geweigerd: 'al aangeboden', ontbreekt: [] };
+  if (zin.startsWith('Het concept is intussen veranderd')) return { geweigerd: 'concept veranderd', ontbreekt: [] };
+  throw new Error(`Aanbieden: ${zin}`);
+};
+
+/** De kaart Stand: de stand in woorden, en de reden als het concept is teruggestuurd. */
+async function leesStand(pagina: Page): Promise<{ stand: string | null; teruggestuurdMet: string | null }> {
+  const kaart = pagina.getByRole('region', { name: 'Stand' });
+  await kaart.waitFor();
+  const alineas = (await kaart.getByRole('paragraph').allInnerTexts()).map((a) => a.trim());
+  const zin = alineas[0] ?? '';
+  const stand = zin.startsWith('Er is nog geen concept')
+    ? null
+    : zin.startsWith('Concept (')
+      ? 'concept'
+      : zin.startsWith('Teruggestuurd')
+        ? 'teruggestuurd'
+        : zin.includes('wacht op de toets')
+          ? 'wacht op toets'
+          : zin.includes('wacht op vaststellen')
+            ? 'wacht op vaststellen'
+            : zin.includes('vastgesteld en bekendgemaakt')
+              ? 'bekendgemaakt'
+              : undefined;
+  if (stand === undefined) throw new Error(`Een onbekende stand op Besluit voorbereiden: ${zin}`);
+  // De reden staat in de alinea na "Reden van het terugsturen, op …:".
+  const kop = alineas.findIndex((a) => a.startsWith('Reden van het terugsturen'));
+  return { stand, teruggestuurdMet: stand === 'teruggestuurd' && kop >= 0 ? (alineas[kop + 1] ?? null) : null };
+}
+
+export const conceptbeschikking: Handeling<'conceptbeschikking'> = async (ingelogd, melding) => {
+  const pagina = await openVoorbereiden(ingelogd, melding);
+  if (!(await pagina.getByRole('region', { name: 'Stand' }).isVisible()))
+    throw new Error(`Besluit voorbereiden bij ${melding} toont geen aanvraag`);
+  return leesStand(pagina);
+};
+
+export const besluiten: Handeling<'besluiten'> = async (ingelogd) => {
+  const pagina = await ingelogd();
+  await pagina.goto(werkplek('/besluiten'));
+  const tabel = pagina.getByRole('table', { name: /^Besluiten/ });
+  const leeg = pagina.getByText('Er wacht nu geen conceptbeschikking op jou.');
+  const fout = pagina.getByRole('alert').first();
+  await tabel.or(leeg).or(fout).first().waitFor();
+  if (await fout.isVisible()) throw new Error(`Besluiten: ${await fout.innerText()}`);
+  if (await leeg.isVisible()) return [];
+  // Alle cellen in één keer: de lijst toont ook zaken uit eerdere scenario's. De kolommen op hun kop.
+  const koppen = (await tabel.getByRole('columnheader').allInnerTexts()).map((k) => k.trim());
+  const cellen = (await tabel.getByRole('cell').allInnerTexts()).map((c) => c.trim());
+  const kolom = (kop: string): number => {
+    const index = koppen.indexOf(kop);
+    if (index < 0) throw new Error(`Besluiten heeft geen kolom ${kop}`);
+    return index;
+  };
+  const [zaak, datum, stand] = [kolom('Zaak'), kolom('Uiterste beslisdatum'), kolom('Stand')];
+  const lijst = [];
+  for (let start = 0; start < cellen.length; start += koppen.length) {
+    const rij = cellen.slice(start, start + koppen.length);
+    const melding = rij[zaak] ?? '';
+    if (!isVanDitScenario(melding)) continue;
+    const waarde = STAND[rij[stand] ?? ''];
+    if (!waarde) throw new Error(`Een onbekende stand in Besluiten: ${rij[stand]}`);
+    lijst.push({ melding: idUitSpecificatie(melding), uitersteDatum: kalenderdatum(rij[datum] ?? ''), stand: waarde });
+  }
+  return lijst;
+};
+
+/** Opent één besluit; geeft null als het er voor deze medewerker niet is. */
+async function openBesluit(ingelogd: IngelogdePagina, aanvraag: string): Promise<Page | null> {
+  const pagina = await ingelogd();
+  await pagina.goto(werkplek(`/besluiten/${encodeURIComponent(aanvraag)}`));
+  const kaart = pagina.getByRole('region', { name: 'Aanvraag', exact: true });
+  await kaart.or(pagina.getByRole('alert')).first().waitFor();
+  return (await kaart.isVisible()) ? pagina : null;
+}
+
+export const bekijkBesluit: Handeling<'bekijkBesluit'> = async (ingelogd, aanvraag) => {
+  const pagina = await openBesluit(ingelogd, aanvraag);
+  if (pagina === null) return 'geweigerd';
+  const kaart = pagina.getByRole('region', { name: 'Aanvraag', exact: true });
+  const verslag = await pagina.getByRole('region', { name: 'Verslag van het onderzoek' }).innerText();
+  const versie = /Versie (\d+), verstrekt op/.exec(verslag)?.[1];
+  // De motivering is de laatste alinea van wat de consulent invulde.
+  const alineas = await pagina
+    .getByRole('region', { name: 'Wat de consulent invulde' })
+    .getByRole('paragraph')
+    .allInnerTexts();
+  const motivering = (alineas.at(-1) ?? '').trim();
+  return {
+    voorziening: (await waardeBij(kaart, 'Voorziening').innerText()).trim(),
+    aanvraagdatum: kalenderdatum(await waardeBij(kaart, 'Aanvraagdatum').innerText()),
+    verslagversie: versie === undefined ? null : Number(versie),
+    motivering: motivering === 'Niet ingevuld.' ? null : motivering,
+    tekst: (await pagina.getByRole('main').getByRole('region').allInnerTexts()).join('\n'),
+  };
+};
+
+const NIET_GEVONDEN: UitkomstBesluit = { geweigerd: 'niet gevonden', ontbreekt: [] };
+
+/** Een weigering van de toets of van vaststellen: de zin op het scherm, terug naar de vaste reden van de API. */
+function redenUit(zin: string, wat: string): UitkomstBesluit {
+  const redenen: readonly (readonly [string, string])[] = [
+    ['Je hebt deze beschikking zelf voorbereid', 'eigen zaak'],
+    ['Alleen wie de rol', 'geen rol'],
+    ['bekendmaken per post is nog niet mogelijk', 'bekendmaken per post is nog niet mogelijk'],
+    ['nog niet goedgekeurd bij de toets', 'toets ontbreekt'],
+    ['Het concept is intussen veranderd', 'concept veranderd'],
+    ['is al vastgesteld en bekendgemaakt', 'al bekendgemaakt'],
+    ['wacht hier niet meer op', 'niet in deze stand'],
+  ];
+  const reden = redenen.find(([deel]) => zin.includes(deel))?.[1];
+  if (!reden) throw new Error(`${wat}: ${zin}`);
+  return { geweigerd: reden, ontbreekt: [] };
+}
+
+export const keurGoed: Handeling<'keurGoed'> = async (ingelogd, aanvraag) => {
+  const pagina = await openBesluit(ingelogd, aanvraag);
+  if (pagina === null) return NIET_GEVONDEN;
+  const knop = pagina.getByRole('button', { name: 'Goedkeuren' });
+  // Zonder knop valt er voor deze medewerker niets te toetsen; die weigeringen toetst de API-driver.
+  if (!(await knop.isVisible())) throw new Error('Besluiten toont geen knop Goedkeuren');
+  await knop.click();
+  const gelukt = pagina.getByRole('status').getByText(/^De conceptbeschikking is goedgekeurd/);
+  const fout = pagina.getByRole('region', { name: 'Toetsen' }).getByRole('alert').first();
+  await gelukt.or(fout).first().waitFor();
+  if (await gelukt.isVisible()) return { stand: 'wacht op vaststellen' };
+  return redenUit(await fout.innerText(), 'Goedkeuren');
+};
+
+export const stuurTerug: Handeling<'stuurTerug'> = async (ingelogd, aanvraag, reden) => {
+  const pagina = await openBesluit(ingelogd, aanvraag);
+  if (pagina === null) return NIET_GEVONDEN;
+  const knop = pagina.getByRole('button', { name: 'Terugsturen', exact: true });
+  if (!(await knop.isVisible())) throw new Error('Besluiten toont geen knop Terugsturen');
+  await knop.click();
+  const veld = pagina.getByRole('textbox', { name: /^Reden van het terugsturen/ });
+  await veld.waitFor();
+  if (reden !== null) await veld.fill(reden);
+  await pagina.getByRole('button', { name: 'Terugsturen naar de consulent' }).click();
+  const gelukt = pagina.getByRole('status').getByText(/^De conceptbeschikking is teruggestuurd/);
+  // Zonder reden toont het scherm de fout bij het veld en vraagt het de API niets.
+  const zonderReden = pagina.getByText(/^Vul een reden in/);
+  const fout = pagina.getByRole('region', { name: 'Toetsen' }).getByRole('alert').first();
+  await gelukt.or(zonderReden).or(fout).first().waitFor();
+  if (await gelukt.isVisible()) return { stand: 'teruggestuurd' };
+  if (await zonderReden.first().isVisible()) return { geweigerd: 'reden ontbreekt', ontbreekt: [] };
+  return redenUit(await fout.innerText(), 'Terugsturen');
+};
+
+export const stelVastEnMaakBekend: Handeling<'stelVastEnMaakBekend'> = async (ingelogd, aanvraag) => {
+  const pagina = await openBesluit(ingelogd, aanvraag);
+  if (pagina === null) return NIET_GEVONDEN;
+  const knop = pagina.getByRole('button', { name: 'Vaststellen en bekendmaken', exact: true });
+  // Zonder knop (vóór de toets, of zonder de rol) valt er niets vast te stellen; die weigeringen toetst de API-driver.
+  if (!(await knop.isVisible())) throw new Error('Besluiten toont geen knop Vaststellen en bekendmaken');
+  await knop.click();
+  await pagina.getByRole('button', { name: 'Ja, vaststellen en bekendmaken' }).click();
+  const gelukt = pagina.getByRole('region', { name: 'Bekendgemaakt' });
+  const fout = pagina.getByRole('region', { name: 'Vaststellen en bekendmaken' }).getByRole('alert').first();
+  await gelukt.or(fout).first().waitFor();
+  if (await gelukt.isVisible()) return { stand: 'bekendgemaakt' };
+  return redenUit(await fout.innerText(), 'Vaststellen en bekendmaken');
+};

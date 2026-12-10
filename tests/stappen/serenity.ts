@@ -13,6 +13,7 @@ import {
 import { GebruikHetPortaalViaDeApi } from '../drivers/api/portaal-via-de-api.ts';
 import { GebruikHetPortaalViaDeBrowser } from '../drivers/browser/portaal-via-de-browser.ts';
 import { nieuwScenario as nieuwDriverScenario } from '../drivers/context.ts';
+import { nieuwScenario as nieuwAanvraagScenario } from '../dsl/aanvraag.ts';
 import { nieuwScenario as nieuwBeheerScenario } from '../dsl/beheer.ts';
 import { nieuwScenario as nieuwBerichtenScenario } from '../dsl/berichten.ts';
 import { nieuwScenario as nieuwContactmomentScenario } from '../dsl/contactmoment.ts';
@@ -66,6 +67,7 @@ Before(({ pickle }) => {
   nieuwBerichtenScenario();
   nieuwMijnTeamsScenario();
   nieuwRaadplegingenScenario();
+  nieuwAanvraagScenario();
   nieuwStappenScenario();
 });
 

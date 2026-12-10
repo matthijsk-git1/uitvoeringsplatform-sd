@@ -1449,6 +1449,37 @@ export class BeheerTestgegevensViaDeDatabase extends BeheerTestgegevens {
     return rij.id;
   }
 
+  // Aanvragen en beschikken (R-016, R-021, R-030; aanvragen-en-beschikken.feature).
+
+  async laatOnderzoekstermijnVerstrijken(melding: string): Promise<void> {
+    // Zeven weken terug: de termijn van zes weken is dan voorbij, ook na een verschuiving (R-001). Als beheerrol, zoals
+    // de andere testgegevens; de app-rol mag de meldingsdatum en het ontvangsttijdstip niet wijzigen.
+    const gemeente = await gemeenteVanMelding(melding);
+    const gewijzigd = await sql`
+      update melding
+      set meldingsdatum = meldingsdatum - 49, ontvangen_op = ontvangen_op - interval '49 days'
+      where id = ${melding}`.execute(alsBeheerder(gemeente));
+    if (gewijzigd.numAffectedRows !== 1n) throw new Error(`${melding} bestaat niet in ${gemeente}`);
+  }
+
+  async berichtBij(gemeente: string, melding: string, soort: string): Promise<string | null> {
+    const rij = await database(gemeentecode(gemeente))
+      .selectFrom('bericht')
+      .select('id')
+      .where('melding', '=', melding)
+      .where('soort', '=', soort)
+      .executeTakeFirst();
+    return rij?.id ?? null;
+  }
+
+  async toetsBijDeBeschikking(gemeente: string, aanvraag: string): Promise<string | null> {
+    // Met SQL, zodat het schema van deze driver niet verandert.
+    const { rows } = await sql<{ toets: string }>`select toets from beschikking where aanvraag = ${aanvraag}`.execute(
+      database(gemeentecode(gemeente)),
+    );
+    return rows[0]?.toets ?? null;
+  }
+
   async kennisgeverOverHetBericht(
     gemeente: string,
     bericht: string,

@@ -1,6 +1,11 @@
 import type { BrowserContext, Page } from 'playwright';
 import {
   type Beheerweigering,
+  type BesluitInDeLijst,
+  type BesluitVoorDeToets,
+  type Conceptstand,
+  type UitkomstAanvragen,
+  type UitkomstBesluit,
   type DocumentBijDeMelding,
   type EigenTeam,
   type Teamrol,
@@ -28,6 +33,7 @@ import {
 } from '../../../dsl/poorten.ts';
 import { gemeenteVan } from '../../context.ts';
 import * as beheerscherm from './beheer.ts';
+import * as besluitscherm from './besluit.ts';
 import { logIn, nieuweContext } from './browser.ts';
 import * as contactmomentscherm from './contactmoment.ts';
 import * as documentenscherm from './documenten.ts';
@@ -207,5 +213,45 @@ export class WerkMetHetPlatformViaDeBrowser extends WerkMetHetPlatform {
 
   wijzigNaamVanMedewerker(medewerker: string, naam: string): Promise<UitkomstBeheer> {
     return beheerscherm.wijzigNaamVanMedewerker(this.#ingelogd, medewerker, naam);
+  }
+
+  registreerAanvraag(
+    melding: string,
+    voorziening: string,
+    ontvangen: 'vandaag' | 'morgen',
+  ): Promise<UitkomstAanvragen> {
+    return besluitscherm.registreerAanvraag(this.#ingelogd, melding, voorziening, ontvangen);
+  }
+
+  bereidToekenningVoor(melding: string, motivering: string | null): Promise<void> {
+    return besluitscherm.bereidToekenningVoor(this.#ingelogd, melding, motivering);
+  }
+
+  biedConceptAan(melding: string): Promise<UitkomstBesluit> {
+    return besluitscherm.biedConceptAan(this.#ingelogd, melding);
+  }
+
+  conceptbeschikking(melding: string): Promise<Conceptstand> {
+    return besluitscherm.conceptbeschikking(this.#ingelogd, melding);
+  }
+
+  besluiten(): Promise<readonly BesluitInDeLijst[]> {
+    return besluitscherm.besluiten(this.#ingelogd);
+  }
+
+  bekijkBesluit(aanvraag: string): Promise<BesluitVoorDeToets | 'geweigerd'> {
+    return besluitscherm.bekijkBesluit(this.#ingelogd, aanvraag);
+  }
+
+  keurGoed(aanvraag: string): Promise<UitkomstBesluit> {
+    return besluitscherm.keurGoed(this.#ingelogd, aanvraag);
+  }
+
+  stuurTerug(aanvraag: string, reden: string | null): Promise<UitkomstBesluit> {
+    return besluitscherm.stuurTerug(this.#ingelogd, aanvraag, reden);
+  }
+
+  stelVastEnMaakBekend(aanvraag: string): Promise<UitkomstBesluit> {
+    return besluitscherm.stelVastEnMaakBekend(this.#ingelogd, aanvraag);
   }
 }

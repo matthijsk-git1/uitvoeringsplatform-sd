@@ -1,14 +1,17 @@
-# Context: Wmo-aanvraag, besluit en beschikking (voorbereiding)
+# Context: Wmo-aanvraag, besluit en beschikking
 
-Stand 2026-12-05. Status: voorbereiding voor briefing E. Hier staat nog geen domeinregel, geen golden case en geen
-code. [P] Deze map is een voorstel voor de plek (besluit 7 in `docs/ontwerp/plan-vervolg-in-sporen.md`); de context
-`wmo-melding` sluit aanvraag, besluit, beschikking en ketenberichten uit.
+Stand 2026-12-10. De regels R-025 tot en met R-033 staan in `regels.md`, als tekst; er is nog niets gebouwd, er is
+nog geen goedgekeurde golden case en geen code. De context `wmo-melding` sluit aanvraag, besluit, beschikking en
+ketenberichten uit; dit is daarvoor de eigen context (besluit 7 in `docs/ontwerp/plan-vervolg-in-sporen.md`, PL7 in
+`docs/ontwerp/plan-stap-8-en-9.md`).
 
 Het gaat om stap 8 en 9 van de walking skeleton (`docs/ontwerp/flows-walking-skeleton.md`): de aanvraag, de
 beslistermijn, het besluit met de conceptbeschikking, en het toewijzingsbericht naar de aanbieder.
 
 | Bestand | Wat erin staat |
 | --- | --- |
+| `regels.md` | De regels R-025 tot en met R-033: de aanvraag, de beslistermijn, voorbereiden, toetsen, vaststellen en bekendmaken, de toewijzing, het retourbericht en opnieuw versturen. De nummers lopen door na `wmo-melding/regels.md` |
+| `woordenlijst.md` | De begrippen van deze context, ook voor de code |
 | `bronnen-briefing-e.md` | De openbare bronnen voor stap 8, gelezen op 2026-12-05, in eigen woorden |
 | `twijfels-briefing-e.md` | Elf vragen voor Matthijs over stap 8, per vraag wat de bron zegt, de opties en een voorstel |
 | `bronnen-briefing-e-ketenbericht.md` | De openbare bronnen voor stap 9 (iWmo 3.2, WMO301 en WMO302) |
@@ -25,6 +28,9 @@ beslistermijn, het besluit met de conceptbeschikking, en het toewijzingsbericht 
 4. Fase A van dat plan, stap A1 (2026-12-10): Wmo, Awb en Atw opnieuw gelezen, de verplichte delen van de WMO301 en de
    voorwaarden van iStandaarden; de uitkomst staat onderaan beide bronnenbestanden. Daarna de regels (A2), de
    concept-cases (A3), de ADR's (A4) en de concept-specificaties (A5).
+5. Stap A2 (2026-12-10): `regels.md` en `woordenlijst.md`. `apps/api/src/regel-ids.test.ts` leest beide contexten en
+   weigert een dubbel nummer; `voorbeeldcasussen-dekking.test.ts` leest ook `golden-cases/` van deze context zodra
+   die map bestaat. De golden cases komen daar pas als Matthijs de concepten uit `wacht-op-plan/` goedkeurt.
 
 Wat alleen een interne bron, de privacy officer of het klantpanel kan beantwoorden, staat in beide
 twijfelbestanden apart onder "Interne bronnen en praktijk".

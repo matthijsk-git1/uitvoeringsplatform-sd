@@ -9,12 +9,14 @@ import { weergavenaam } from './opmaak';
 // die er zijn voor jouw rollen, en uitloggen. Alleen links naar schermen die bestaan; een nieuw scherm in de kop
 // is één regel hieronder.
 
-const LINKS: readonly { tekst: string; pad: string; rol: string }[] = [
+/** `rol`: de link is er voor wie die rol heeft; bij meer dan één rol voor wie er een van heeft. */
+const LINKS: readonly { tekst: string; pad: string; rol: string | readonly string[] }[] = [
   { tekst: 'Mijn werkvoorraad', pad: '/', rol: 'consulent' },
   { tekst: 'Mijn taken', pad: '/taken', rol: 'consulent' },
   { tekst: 'Teamwerkvoorraad', pad: '/team', rol: 'teamleider' },
   { tekst: 'Werk overdragen', pad: '/team/overdragen', rol: 'teamleider' },
   { tekst: 'Contactmoment vastleggen', pad: '/contactmoment', rol: 'consulent' },
+  { tekst: 'Besluiten', pad: '/besluiten', rol: ['toetser', 'besluitvormer'] },
   { tekst: 'Teams en medewerkers', pad: '/beheer', rol: 'beheerder' },
 ];
 
@@ -30,7 +32,7 @@ export function Kop({
   peildatum: string | undefined;
   onUitloggen: () => void;
 }) {
-  const navigatie = LINKS.filter((link) => ik.rollen.includes(link.rol)).map((link) => ({
+  const navigatie = LINKS.filter((link) => [link.rol].flat().some((rol) => ik.rollen.includes(rol))).map((link) => ({
     tekst: link.tekst,
     href: metPeildatum(link.pad, peildatum),
     huidig: link.pad === pad,

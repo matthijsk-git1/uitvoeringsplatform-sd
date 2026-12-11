@@ -1,0 +1,113 @@
+import { type Beschikking, type BeschikkingMetAanvraag, beschikkingSchema } from '../bff/besluit';
+
+// Voorbeelden van de beschikking bij een melding, zoals de BFF ze geeft (`GET /api/meldingen/:id/beschikking`, R-028).
+// Alleen synthetisch, met vaste datums: de melding M-6 van 20 oktober 2026, de aanvraag van 17 november 2026. De
+// componenttests en het schermenboek lezen dezelfde voorbeelden; `voorbeelden.test.ts` haalt elk door `schema`.
+// Elke andere export hier is een voorbeeld.
+
+export const schema = beschikkingSchema;
+
+const voorziening = { id: 'hulp-bij-het-huishouden', naam: 'hulp bij het huishouden' };
+
+/** Nog geen aanvraag: alleen de lijst met voorzieningen van de gemeente. */
+export const zonderAanvraag: Beschikking = {
+  aanvraag: null,
+  voorzieningen: [{ id: 'begeleiding', naam: 'begeleiding' }, voorziening],
+};
+
+/** De gemeente heeft geen voorzieningen ingesteld. */
+export const zonderVoorzieningen: Beschikking = { aanvraag: null, voorzieningen: [] };
+
+const aanvraag: BeschikkingMetAanvraag['aanvraag'] = {
+  id: 'A-6',
+  melding: 'M-6',
+  aanvraagdatum: '2026-11-17',
+  weg: 'portaal',
+  voorziening,
+  beslistermijn: {
+    einddatum: '2026-12-01',
+    uitleg:
+      'De gemeente beslist uiterlijk op 1 december 2026: twee weken na de aanvraag van 17 november 2026 (Wmo 2015, art. 2.3.5 lid 2).',
+  },
+};
+
+const vast: BeschikkingMetAanvraag['vast'] = {
+  sjabloonversie: '2026-12',
+  aanvraagdatum: '2026-11-17',
+  voorziening,
+  uitkomst: 'toekenning in natura',
+  wettelijkVoorschrift: 'Wmo 2015, art. 2.3.5',
+  rechtsmiddelen:
+    'U kunt binnen zes weken na de dag waarop dit besluit is bekendgemaakt bezwaar maken bij het college van burgemeester en wethouders van Vlietdorp (Awb, art. 6:7 en 3:45).',
+  namens: 'namens het college van burgemeester en wethouders van Vlietdorp, teammanager Wmo',
+  mandaatbesluit: 'Mandaatbesluit Vlietdorp 2026 (synthetisch)',
+  verslag: { versie: 1, verstrektOp: '2026-11-12T10:15:00.000Z' },
+};
+
+const volledig = {
+  motivering:
+    'Synthetisch: uit het onderzoek blijkt dat u het huis niet zelf kunt schoonhouden en dat uw netwerk dat niet kan overnemen.\nDaarom krijgt u hulp bij het huishouden.',
+  ingangsdatum: '2026-12-07',
+  einddatum: '2027-12-06',
+  omvang: { volume: 3, eenheid: 'uur', frequentie: 'per week' },
+};
+
+/** Een aanvraag via het portaal, nog geen concept. */
+export const zonderConcept: BeschikkingMetAanvraag = {
+  aanvraag,
+  toets: 'altijd',
+  stand: null,
+  vast,
+  concept: null,
+  teruggestuurd: null,
+};
+
+/** Een aanvraag die de consulent registreerde: per post binnengekomen. */
+export const aanvraagPerPost: BeschikkingMetAanvraag = { ...zonderConcept, aanvraag: { ...aanvraag, weg: 'post' } };
+
+/** Een concept waarin de einddatum en de omvang nog ontbreken. */
+export const conceptOnvolledig: BeschikkingMetAanvraag = {
+  ...zonderConcept,
+  stand: 'concept',
+  concept: {
+    versie: 1,
+    motivering: volledig.motivering,
+    ingangsdatum: volledig.ingangsdatum,
+    einddatum: null,
+    omvang: { volume: null, eenheid: null, frequentie: null },
+    opgeslagenOp: '2026-11-18T09:30:00.000Z',
+    ontbreekt: ['einddatum', 'omvang'],
+  },
+};
+
+/** Een volledig concept, nog niet aangeboden. */
+export const conceptVolledig: BeschikkingMetAanvraag = {
+  ...zonderConcept,
+  stand: 'concept',
+  concept: { versie: 2, ...volledig, opgeslagenOp: '2026-11-18T10:05:00.000Z', ontbreekt: [] },
+};
+
+export const wachtOpToets: BeschikkingMetAanvraag = { ...conceptVolledig, stand: 'wacht op toets' };
+
+/** De toetser stuurde terug, met een reden. */
+export const teruggestuurd: BeschikkingMetAanvraag = {
+  ...conceptVolledig,
+  stand: 'teruggestuurd',
+  teruggestuurd: {
+    reden: 'Synthetisch: de motivering noemt niet waarom drie uur per week genoeg is.',
+    op: '2026-11-19T14:20:00.000Z',
+  },
+};
+
+export const wachtOpVaststellen: BeschikkingMetAanvraag = { ...conceptVolledig, stand: 'wacht op vaststellen' };
+
+/** Een gemeente zonder toets vooraf: na het aanbieden wacht de beschikking meteen op vaststellen. */
+export const zonderToets: BeschikkingMetAanvraag = { ...conceptVolledig, toets: 'nooit' };
+
+export const bekendgemaakt: BeschikkingMetAanvraag = { ...conceptVolledig, stand: 'bekendgemaakt' };
+
+/** De functie en het mandaatbesluit zijn voor de gemeente niet ingesteld: vaststellen kan dan niet (R-030). */
+export const zonderMandaat: BeschikkingMetAanvraag = {
+  ...conceptVolledig,
+  vast: { ...vast, namens: null, mandaatbesluit: null },
+};

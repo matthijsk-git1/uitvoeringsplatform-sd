@@ -12,6 +12,8 @@ export const werkvoorraadregelSchema = z.object({
   id: z.string(),
   meldingsdatum: z.string(),
   status: z.enum(['nieuw', 'in behandeling', 'afgerond']),
+  /** Welke termijn `einddatum`, `termijnstatus` en `uitleg` beschrijven: met een aanvraag de beslistermijn (R-027). */
+  termijn: z.enum(['onderzoekstermijn', 'beslistermijn']),
   einddatum: z.string().nullable(),
   termijnstatus: termijnstatusSchema.nullable(),
   resterendeDagen: z.number().int().nullable(),

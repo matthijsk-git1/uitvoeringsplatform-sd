@@ -49,6 +49,8 @@ describe('het scherm zelf', () => {
     expect(screen.getByRole('link', { name: 'Terug naar de melding' }).getAttribute('href')).toBe(
       '/meldingen/M-6?peildatum=2026-11-18',
     );
+    // De kop staat er al voor het verzoek vertrekt: wacht op de inhoud, tel daarna.
+    await kaart('Wat je invult');
     expect(bff.verzoeken.filter((v) => v.pad.startsWith('/api/')).map((v) => `${v.methode} ${v.pad}`)).toEqual([
       BESCHIKKING,
     ]);

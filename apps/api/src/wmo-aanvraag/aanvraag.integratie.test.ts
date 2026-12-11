@@ -7,6 +7,7 @@ import { type GemeenteId, parseGemeente } from '../gemeente/gemeente.js';
 import { GemeenteDatabases, maakPostgresDatabase } from '../gemeente/gemeente-databases.js';
 import { parseBsn } from '../personen/domain/koppelen.js';
 import { TESTBSN_A, TESTBSN_B } from '../testhulp/bsn.testhulp.js';
+import { MeldingOpslag } from '../wmo-melding/adapters/database/melding-opslag.js';
 import { PortaalOpslag } from '../wmo-melding/adapters/database/portaal-opslag.js';
 import { RaadplegingenOpslag } from '../wmo-melding/adapters/database/raadplegingen-opslag.js';
 import { MeldingBezet } from '../wmo-melding/application/melding-bezet.js';
@@ -336,6 +337,23 @@ describe('een aanvraag registreren (R-025)', () => {
         doel: 'besluit voorbereiden',
       },
     ]);
+  });
+
+  it('de werkvoorraad leest de aanvraagdatum mee, voor de lopende termijn (R-027); zonder aanvraag null', async () => {
+    const { melding } = await maakMelding();
+    const { melding: zonder } = await maakMelding();
+    await registreren().registreer(FATIMA, melding, POST);
+    const opslag = new MeldingOpslag(databases);
+
+    expect(await opslag.haal(vlietdorp, melding)).toMatchObject({ aanvraagdatum: '2027-02-05' });
+    expect(await opslag.haal(vlietdorp, zonder)).toMatchObject({ aanvraagdatum: null });
+    const lijst = await opslag.toegewezenAan(vlietdorp, FATIMA.id);
+    expect(lijst.find((m) => m.id === melding)).toMatchObject({
+      aanvraagdatum: '2027-02-05',
+      eersteVerstrekking: VERSTREKT,
+    });
+    const team = await opslag.bijTeams(vlietdorp, ['standaard']);
+    expect(team.find((m) => m.id === melding)?.aanvraagdatum).toBe('2027-02-05');
   });
 
   it('wie zag mijn gegevens: de registratie is naar de cliënt te herleiden, met de melding (R-024, ADR-0036)', async () => {

@@ -9,7 +9,12 @@ import {
   type Medewerker,
   magBehandelen,
 } from './poorten.js';
-import { regelVoor, WERKVOORRAAD_VELDEN, type WerkvoorraadRegel } from './werkvoorraad-regel.js';
+import {
+  eindeOnderzoekstermijn,
+  regelVoor,
+  WERKVOORRAAD_VELDEN,
+  type WerkvoorraadRegel,
+} from './werkvoorraad-regel.js';
 
 /**
  * Bestaat niet in de eigen gemeente, is niet aan jou toegewezen, of je hebt de rol niet: hetzelfde
@@ -31,6 +36,8 @@ const DOEL: Doel = 'onderzoek';
  */
 export interface MeldingDetail extends WerkvoorraadRegel {
   readonly hulpvraag: string | null;
+  /** Het einde van de onderzoekstermijn (R-001), ook als de beslistermijn loopt (R-027); null zonder feestdagentabel. */
+  readonly eindeOnderzoekstermijn: Kalenderdatum | null;
   readonly onderzoek: OnderzoekUitgevoerd;
   readonly taken: readonly Taak[];
 }
@@ -40,7 +47,7 @@ export interface MeldingDetail extends WerkvoorraadRegel {
  * hulpvraag, het onderzoek en de taken. Een test bewaakt dat er geen veld bij komt.
  */
 export const MELDING_DETAIL_VELDEN = {
-  melding: [...WERKVOORRAAD_VELDEN, 'hulpvraag', 'onderzoek', 'taken'],
+  melding: [...WERKVOORRAAD_VELDEN, 'hulpvraag', 'eindeOnderzoekstermijn', 'onderzoek', 'taken'],
   onderzoek: ['uitgevoerdOp', 'dag', 'binnenTermijn'],
   taak: ['id', 'soort', 'correctieverzoek', 'status', 'eigenaar'],
 } as const satisfies {
@@ -74,17 +81,22 @@ export class MeldingInzien {
 
     if (!toegestaan) throw new MeldingNietGevonden();
     const regel = regelVoor(melding, peildatum);
+    const eindeOnderzoek = eindeOnderzoekstermijn(regel.meldingsdatum);
     const { hulpvraag, eersteVerstrekking, taken } = await this.inhoud.inhoud(medewerker.gemeente, id);
     return {
       id: regel.id,
       meldingsdatum: regel.meldingsdatum,
       status: regel.status,
+      termijn: regel.termijn,
       einddatum: regel.einddatum,
       termijnstatus: regel.termijnstatus,
       resterendeDagen: regel.resterendeDagen,
       uitleg: regel.uitleg,
       hulpvraag,
-      onderzoek: onderzoekUitgevoerd(eersteVerstrekking, regel.einddatum),
+      // Het onderzoek toetst op de onderzoekstermijn, ook als intussen de beslistermijn loopt (R-027): een
+      // overschreden onderzoekstermijn blijft zo zichtbaar in de zaak.
+      eindeOnderzoekstermijn: eindeOnderzoek,
+      onderzoek: onderzoekUitgevoerd(eersteVerstrekking, eindeOnderzoek),
       taken: taken.map((t) => taakVan(t, melding.toegewezenAan)),
     };
   }

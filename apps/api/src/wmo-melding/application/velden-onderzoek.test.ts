@@ -89,10 +89,19 @@ describe('ADR-0024 P6: de velden per antwoord van het doel onderzoek', () => {
     geenExtra(detail);
 
     expect(gesorteerd(WERKVOORRAAD_VELDEN)).toEqual(
-      gesorteerd(['id', 'meldingsdatum', 'status', 'einddatum', 'termijnstatus', 'resterendeDagen', 'uitleg']),
+      gesorteerd([
+        'id',
+        'meldingsdatum',
+        'status',
+        'termijn',
+        'einddatum',
+        'termijnstatus',
+        'resterendeDagen',
+        'uitleg',
+      ]),
     );
     expect(MELDING_DETAIL_VELDEN).toEqual({
-      melding: [...WERKVOORRAAD_VELDEN, 'hulpvraag', 'onderzoek', 'taken'],
+      melding: [...WERKVOORRAAD_VELDEN, 'hulpvraag', 'eindeOnderzoekstermijn', 'onderzoek', 'taken'],
       onderzoek: ['uitgevoerdOp', 'dag', 'binnenTermijn'],
       taak: ['id', 'soort', 'correctieverzoek', 'status', 'eigenaar'],
     });

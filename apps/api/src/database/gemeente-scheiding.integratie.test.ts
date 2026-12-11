@@ -56,6 +56,8 @@ describe('scheiding tussen gemeenten', () => {
       team: STANDAARDTEAM,
       // Nog geen verslag verstrekt (R-013; voor de termijnstatus, besluit 9).
       eersteVerstrekking: null,
+      // Nog geen aanvraag (R-025; voor de lopende termijn, R-027).
+      aanvraagdatum: null,
     });
     expect(await opslag.haal(heuvelstad, id)).toBeUndefined();
   });

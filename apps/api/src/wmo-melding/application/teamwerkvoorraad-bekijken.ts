@@ -21,6 +21,7 @@ export const TEAMWERKVOORRAAD_VELDEN = [
   'id',
   'meldingsdatum',
   'status',
+  'termijn',
   'einddatum',
   'termijnstatus',
   'resterendeDagen',

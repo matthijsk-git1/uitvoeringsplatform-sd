@@ -202,6 +202,19 @@ Aanvulling (2026-12-10, aanvragen en registreren, stap B4) [F]:
 - "Wie zag mijn gegevens" (ADR-0036) herleidt het objecttype `aanvraag` via de melding naar de inwoner
   (`raadplegingen-opslag.ts`, met een test in `aanvraag.integratie.test.ts`). `beschikking` volgt in stap B7.
 
+Aanvulling (2026-12-10, de werkvoorraad, stap B5) [F]:
+
+- De adapter van de melding leest de aanvraagdatum mee in dezelfde query als de eerste verstrekking van het verslag
+  (één subselect op `aanvraag`, uniek per melding; geen lus). Alleen de datum; de rest van de aanvraag blijft bij
+  `wmo-aanvraag`.
+- De regel in `GET /werkvoorraad`, `GET /teamwerkvoorraad` en `GET /meldingen/:id` krijgt het veld `termijn`
+  (`onderzoekstermijn` of `beslistermijn`); `einddatum`, `termijnstatus`, `resterendeDagen` en `uitleg` gaan over die
+  termijn (R-027). De zaak geeft daarnaast `eindeOnderzoekstermijn`, en `onderzoek.binnenTermijn` blijft toetsen op
+  de onderzoekstermijn, zodat een overschrijding zichtbaar blijft.
+- [Q] GC-016 noemt "uitsluitend de negen vaste velden" van de teamwerkvoorraad; met `termijn` zijn het er tien.
+  Voorgelegd aan Matthijs (2026-12-10); de golden case is van hem.
+- Een aanvraag telt vanaf de aanvraagdatum: met een eerdere peildatum (ADR-0015) loopt nog de onderzoekstermijn.
+
 ## Gevolgen
 
 - Positief:

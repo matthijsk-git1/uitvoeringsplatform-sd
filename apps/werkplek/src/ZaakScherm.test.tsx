@@ -5,6 +5,7 @@ import { gebruikNepBff, ok } from './test/nep-bff';
 import { consulentC15 } from './voorbeelden/medewerker';
 import {
   meldingInBehandeling,
+  meldingMetAanvraag,
   meldingNaDeTermijn,
   meldingZonderEinddatum,
   meldingZonderHulpvraag,
@@ -33,7 +34,34 @@ beforeEach(() => {
   bff.routes['GET /api/meldingen/M-5'] = ok(meldingZonderHulpvraag);
   bff.routes['GET /api/meldingen/M-7'] = ok(meldingNaDeTermijn);
   bff.routes['GET /api/meldingen/M-9'] = ok(meldingZonderEinddatum);
+  bff.routes['GET /api/meldingen/M-6'] = ok(meldingMetAanvraag);
   bff.routes['GET /api/ik'] = ok(consulentC15);
+});
+
+describe('de aanvraag en het besluit (R-027, W6)', () => {
+  it('een link naar het scherm Besluit voorbereiden, met de peildatum; de zaak vraagt de beschikking niet op', async () => {
+    await open('M-1', '?peildatum=2026-11-16');
+
+    const link = within(screen.getByRole('region', { name: 'Aanvraag en besluit' })).getByRole('link');
+    expect(link.getAttribute('href')).toBe('/meldingen/M-1/besluit?peildatum=2026-11-16');
+    expect(bff.verzoeken.some((v) => v.pad.includes('/beschikking'))).toBe(false);
+  });
+
+  it('zonder aanvraag alleen het einde van het onderzoek', async () => {
+    await open('M-1');
+
+    expect(waarde('Einde onderzoek')).toBe('14 december 2026');
+    expect(waarde('Einde beslistermijn')).toBeUndefined();
+  });
+
+  it('met een aanvraag loopt de beslistermijn: beide einddatums, en de badge noemt de beslistermijn', async () => {
+    await open('M-6');
+
+    expect(waarde('Einde onderzoek')).toBe('1 december 2026');
+    expect(waarde('Einde beslistermijn')).toBe('1 december 2026');
+    expect(screen.getByText('beslistermijn: ruim, nog 8 dagen')).toBeDefined();
+    expect(screen.getByText(/^De gemeente beslist uiterlijk op 1 december 2026/)).toBeDefined();
+  });
 });
 
 describe('een nieuwe melding', () => {

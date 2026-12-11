@@ -36,6 +36,10 @@ Is de Chromium van Playwright daar een andere versie dan het pakket vraagt, kies
 
 ![Werkvoorraad, Vier meldingen, elk met een andere termijnstatus](werkplek/werkvoorraad--vol.png)
 
+#### Een melding met een aanvraag: de beslistermijn loopt en de badge noemt haar (R-027)
+
+![Werkvoorraad, Een melding met een aanvraag: de beslistermijn loopt en de badge noemt haar (R-027)](werkplek/werkvoorraad--met-beslistermijn.png)
+
 #### Niets aan jou toegewezen
 
 ![Werkvoorraad, Niets aan jou toegewezen](werkplek/werkvoorraad--leeg.png)
@@ -99,6 +103,10 @@ Is de Chromium van Playwright daar een andere versie dan het pakket vraagt, kies
 #### De einddatum is nog niet te bepalen
 
 ![Zaak, De einddatum is nog niet te bepalen](werkplek/zaak--zonder-einddatum.png)
+
+#### Met een aanvraag: het einde van het onderzoek en van de beslistermijn (R-027)
+
+![Zaak, Met een aanvraag: het einde van het onderzoek en van de beslistermijn (R-027)](werkplek/zaak--met-aanvraag.png)
 
 #### Niet gevonden of niet aan jou toegewezen
 
@@ -260,6 +268,88 @@ Is de Chromium van Playwright daar een andere versie dan het pakket vraagt, kies
 
 ![Verslag, Niet gevonden of niet aan jou toegewezen](werkplek/verslag--niet-gevonden.png)
 
+### Besluit voorbereiden
+
+#### Nog geen aanvraag: het formulier om een aanvraag per post, e-mail of balie te registreren
+
+![Besluit voorbereiden, Nog geen aanvraag: het formulier om een aanvraag per post, e-mail of balie te registreren](werkplek/besluit-voorbereiden--zonder-aanvraag.png)
+
+#### Registreren zonder invoer: een fout per veld
+
+![Besluit voorbereiden, Registreren zonder invoer: een fout per veld](werkplek/besluit-voorbereiden--registreren-zonder-invoer.png)
+
+#### Na het registreren: de aanvraag met de uiterste beslisdatum, en een leeg concept
+
+![Besluit voorbereiden, Na het registreren: de aanvraag met de uiterste beslisdatum, en een leeg concept](werkplek/besluit-voorbereiden--geregistreerd.png)
+
+#### De API weigert (422): de dag van ontvangst ligt in de toekomst
+
+![Besluit voorbereiden, De API weigert (422): de dag van ontvangst ligt in de toekomst](werkplek/besluit-voorbereiden--registreren-in-de-toekomst.png)
+
+#### De API weigert (422): aanvragen kan pas na het onderzoek of na zes weken (R-016)
+
+![Besluit voorbereiden, De API weigert (422): aanvragen kan pas na het onderzoek of na zes weken (R-016)](werkplek/besluit-voorbereiden--registreren-nog-niet-mogelijk.png)
+
+#### De melding is even bezet (503): niet geregistreerd
+
+![Besluit voorbereiden, De melding is even bezet (503): niet geregistreerd](werkplek/besluit-voorbereiden--registreren-bezet.png)
+
+#### Een aanvraag via het portaal, nog geen concept: de vaste delen en een leeg formulier
+
+![Besluit voorbereiden, Een aanvraag via het portaal, nog geen concept: de vaste delen en een leeg formulier](werkplek/besluit-voorbereiden--zonder-concept.png)
+
+#### Een opgeslagen concept waarin nog iets ontbreekt
+
+![Besluit voorbereiden, Een opgeslagen concept waarin nog iets ontbreekt](werkplek/besluit-voorbereiden--concept-onvolledig.png)
+
+#### Na het opslaan: een bevestiging en de nieuwe versie
+
+![Besluit voorbereiden, Na het opslaan: een bevestiging en de nieuwe versie](werkplek/besluit-voorbereiden--opgeslagen.png)
+
+#### De API weigert het opslaan (422): de einddatum ligt vóór de ingangsdatum
+
+![Besluit voorbereiden, De API weigert het opslaan (422): de einddatum ligt vóór de ingangsdatum](werkplek/besluit-voorbereiden--opslaan-geweigerd.png)
+
+#### Aanbieden terwijl een verplicht deel ontbreekt (422): wat ontbreekt
+
+![Besluit voorbereiden, Aanbieden terwijl een verplicht deel ontbreekt (422): wat ontbreekt](werkplek/besluit-voorbereiden--aanbieden-onvolledig.png)
+
+#### Aanbieden terwijl het concept intussen is veranderd (409)
+
+![Besluit voorbereiden, Aanbieden terwijl het concept intussen is veranderd (409)](werkplek/besluit-voorbereiden--aanbieden-concept-veranderd.png)
+
+#### Na het aanbieden: de conceptbeschikking wacht op de toets
+
+![Besluit voorbereiden, Na het aanbieden: de conceptbeschikking wacht op de toets](werkplek/besluit-voorbereiden--aangeboden.png)
+
+#### De toetser stuurde terug: de reden bij de stand
+
+![Besluit voorbereiden, De toetser stuurde terug: de reden bij de stand](werkplek/besluit-voorbereiden--teruggestuurd.png)
+
+#### Goedgekeurd bij de toets: wacht op vaststellen
+
+![Besluit voorbereiden, Goedgekeurd bij de toets: wacht op vaststellen](werkplek/besluit-voorbereiden--wacht-op-vaststellen.png)
+
+#### Een gemeente die niet vooraf toetst: aanbieden om vast te stellen
+
+![Besluit voorbereiden, Een gemeente die niet vooraf toetst: aanbieden om vast te stellen](werkplek/besluit-voorbereiden--zonder-toets.png)
+
+#### De functie en het mandaatbesluit zijn voor de gemeente niet ingesteld
+
+![Besluit voorbereiden, De functie en het mandaatbesluit zijn voor de gemeente niet ingesteld](werkplek/besluit-voorbereiden--zonder-mandaat.png)
+
+#### Vastgesteld en bekendgemaakt: alleen lezen
+
+![Besluit voorbereiden, Vastgesteld en bekendgemaakt: alleen lezen](werkplek/besluit-voorbereiden--bekendgemaakt.png)
+
+#### Niet gevonden of niet aan jou toegewezen (404)
+
+![Besluit voorbereiden, Niet gevonden of niet aan jou toegewezen (404)](werkplek/besluit-voorbereiden--niet-gevonden.png)
+
+#### De aanvraag en het besluit konden niet worden opgehaald
+
+![Besluit voorbereiden, De aanvraag en het besluit konden niet worden opgehaald](werkplek/besluit-voorbereiden--fout.png)
+
 ### Teamleider en zonder rol
 
 #### Een teamleider opent een melding: de API geeft 404
@@ -377,6 +467,68 @@ Is de Chromium van Playwright daar een andere versie dan het pakket vraagt, kies
 #### De eigen teams zijn niet op te halen: geen formulier
 
 ![Werk overdragen, De eigen teams zijn niet op te halen: geen formulier](werkplek/overdragen--teams-niet-opgehaald.png)
+
+### Besluiten
+
+#### Toetser en besluitvormer: wat wacht op de toets en op vaststellen, zonder inhoud
+
+![Besluiten, Toetser en besluitvormer: wat wacht op de toets en op vaststellen, zonder inhoud](werkplek/besluiten--lijst.png)
+
+#### Er wacht niets; een besluitvormer zonder de rol toetser ziet het doel besluit nemen
+
+![Besluiten, Er wacht niets; een besluitvormer zonder de rol toetser ziet het doel besluit nemen](werkplek/besluiten--lijst-leeg.png)
+
+#### De besluiten konden niet worden opgehaald
+
+![Besluiten, De besluiten konden niet worden opgehaald](werkplek/besluiten--lijst-fout.png)
+
+#### Eén zaak die op de toets wacht: de aanvraag, het verslag, de vaste delen en het concept
+
+![Besluiten, Eén zaak die op de toets wacht: de aanvraag, het verslag, de vaste delen en het concept](werkplek/besluiten--toetsen.png)
+
+#### Na het goedkeuren: de zaak wacht op vaststellen
+
+![Besluiten, Na het goedkeuren: de zaak wacht op vaststellen](werkplek/besluiten--goedgekeurd.png)
+
+#### Goedkeuren van een beschikking die je zelf voorbereidde (422): een ander toetst haar
+
+![Besluiten, Goedkeuren van een beschikking die je zelf voorbereidde (422): een ander toetst haar](werkplek/besluiten--eigen-zaak.png)
+
+#### Terugsturen: het veld voor de reden
+
+![Besluiten, Terugsturen: het veld voor de reden](werkplek/besluiten--terugsturen.png)
+
+#### Terugsturen zonder reden: een fout bij het veld
+
+![Besluiten, Terugsturen zonder reden: een fout bij het veld](werkplek/besluiten--terugsturen-zonder-reden.png)
+
+#### Na het terugsturen: een bevestiging; de beslistermijn loopt door
+
+![Besluiten, Na het terugsturen: een bevestiging; de beslistermijn loopt door](werkplek/besluiten--teruggestuurd.png)
+
+#### Eén zaak die op vaststellen wacht, voor de besluitvormer
+
+![Besluiten, Eén zaak die op vaststellen wacht, voor de besluitvormer](werkplek/besluiten--vaststellen.png)
+
+#### De vraag of je het zeker weet: vaststellen en bekendmaken kan niet terug
+
+![Besluiten, De vraag of je het zeker weet: vaststellen en bekendmaken kan niet terug](werkplek/besluiten--vaststellen-bevestigen.png)
+
+#### Na het vaststellen: de dagtekening en of het binnen de beslistermijn was
+
+![Besluiten, Na het vaststellen: de dagtekening en of het binnen de beslistermijn was](werkplek/besluiten--bekendgemaakt.png)
+
+#### Vaststellen geweigerd (422): de inwoner stemde niet in met het portaal, per post kan nog niet
+
+![Besluiten, Vaststellen geweigerd (422): de inwoner stemde niet in met het portaal, per post kan nog niet](werkplek/besluiten--zonder-instemming.png)
+
+#### Een zaak zonder verstrekt verslag
+
+![Besluiten, Een zaak zonder verstrekt verslag](werkplek/besluiten--zonder-verslag.png)
+
+#### De zaak is niet gevonden, of wacht niet (meer) op jouw rol (404)
+
+![Besluiten, De zaak is niet gevonden, of wacht niet (meer) op jouw rol (404)](werkplek/besluiten--niet-gevonden.png)
 
 ### Onbekend adres
 

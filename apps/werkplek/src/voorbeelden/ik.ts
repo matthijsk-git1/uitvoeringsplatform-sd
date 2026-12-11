@@ -18,3 +18,12 @@ export const beheerder: Ik = { gemeente: 'vlietdorp', rollen: ['beheerder'] };
 
 /** Een medewerker zonder rol voor de werkplek; de API weigert dan elke melding. */
 export const zonderRol: Ik = { gemeente: 'vlietdorp', rollen: [] };
+
+/** Een teamleider die ook toetst en besluit, zoals Tara in Vlietdorp (R-029, R-030). */
+export const toetserEnBesluitvormer: Ik = { gemeente: 'vlietdorp', rollen: ['teamleider', 'toetser', 'besluitvormer'] };
+
+/** Alleen toetser. */
+export const toetser: Ik = { gemeente: 'vlietdorp', rollen: ['toetser'] };
+
+/** Een teamleider die besluit in een gemeente zonder toets vooraf, zoals Hanna in Heuvelstad. */
+export const besluitvormer: Ik = { gemeente: 'heuvelstad', rollen: ['teamleider', 'besluitvormer'] };

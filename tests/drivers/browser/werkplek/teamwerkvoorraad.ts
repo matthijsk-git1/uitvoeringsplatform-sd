@@ -27,7 +27,7 @@ export const teamwerkvoorraad: Handeling<'teamwerkvoorraad'> = async (ingelogd, 
     if (index < 0) throw new Error(`De teamwerkvoorraad heeft geen kolom ${kop}`);
     return index;
   };
-  const [id, einde, termijn] = [kolom('Melding'), kolom('Einde onderzoek'), kolom('Termijn')];
+  const [id, einde, termijn] = [kolom('Melding'), kolom('Einde termijn'), kolom('Termijn')];
 
   const regels: Werkvoorraadregel[] = [];
   for (let start = 0; start < cellen.length; start += koppen.length) {

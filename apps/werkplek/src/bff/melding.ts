@@ -27,6 +27,8 @@ const taakSchema = z.object({
  */
 export const meldingSchema = werkvoorraadregelSchema.extend({
   hulpvraag: z.string().nullable(),
+  /** Het einde van de onderzoekstermijn (R-001), ook als de beslistermijn loopt (R-027); null als het niet te bepalen is. */
+  eindeOnderzoekstermijn: z.string().nullable(),
   onderzoek: onderzoekSchema,
   taken: z.array(taakSchema),
 });

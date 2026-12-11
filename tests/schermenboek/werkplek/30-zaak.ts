@@ -2,6 +2,7 @@ import { consulent } from '../../../apps/werkplek/src/voorbeelden/ik.ts';
 import { consulentC15 } from '../../../apps/werkplek/src/voorbeelden/medewerker.ts';
 import {
   meldingInBehandeling,
+  meldingMetAanvraag,
   meldingNaDeTermijn,
   meldingZonderEinddatum,
   meldingZonderHulpvraag,
@@ -87,6 +88,13 @@ export const scherm: Scherm = {
       adres: adres(meldingZonderEinddatum.id, '2027-12-27'),
       bff: { [`GET /api/meldingen/${meldingZonderEinddatum.id}`]: ok(meldingZonderEinddatum) },
       klaar: (pagina) => pagina.getByText(/feestdagentabel dekt 2028 niet volledig/),
+    },
+    {
+      naam: 'met-aanvraag',
+      beschrijving: 'Met een aanvraag: het einde van het onderzoek en van de beslistermijn (R-027)',
+      adres: adres(meldingMetAanvraag.id, '2026-11-23'),
+      bff: { [`GET /api/meldingen/${meldingMetAanvraag.id}`]: ok(meldingMetAanvraag) },
+      klaar: (pagina) => pagina.getByText('beslistermijn: ruim, nog 8 dagen'),
     },
     {
       naam: 'niet-gevonden',

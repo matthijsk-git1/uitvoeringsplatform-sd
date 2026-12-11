@@ -4,6 +4,8 @@ import { type ReactNode, useEffect, useState } from 'react';
 import { leesPad, leesPeildatum, type Padparameters } from './adres';
 import { haalIk, type Ik, logUit } from './bff/ik';
 import { BeheerScherm } from './BeheerScherm';
+import { BesluitenScherm, BesluitScherm } from './BesluitenScherm';
+import { BesluitVoorbereidenScherm } from './BesluitVoorbereidenScherm';
 import { ContactmomentScherm } from './ContactmomentScherm';
 import { type Doel, Doelbalk, DOELEN } from './Doelbalk';
 import { DocumentenScherm } from './DocumentenScherm';
@@ -84,6 +86,27 @@ const SCHERMEN: readonly Scherm[] = [
   scherm('/meldingen/:id/documenten', null, DOELEN.documenten, ({ parameters, peildatum }) => (
     <DocumentenScherm id={parameters.id} peildatum={peildatum} />
   )),
+  scherm('/meldingen/:id/besluit', null, DOELEN.besluitVoorbereiden, ({ parameters, peildatum }) => (
+    <BesluitVoorbereidenScherm id={parameters.id} peildatum={peildatum} />
+  )),
+  // Besluiten (PL6): voor de toetser en de besluitvormer, elk met het doel van de eigen rol. Wie beide rollen heeft,
+  // krijgt de eerste regel; de balk noemt daar ook het tweede doel.
+  scherm('/besluiten', 'toetser', DOELEN.besluitToetsen, () => <BesluitenScherm />),
+  scherm('/besluiten', 'besluitvormer', DOELEN.besluitNemen, () => <BesluitenScherm />),
+  scherm(
+    '/besluiten/:aanvraag',
+    'toetser',
+    DOELEN.besluitToetsen,
+    ({ parameters, ik }) => <BesluitScherm aanvraag={parameters.aanvraag} ik={ik} />,
+    '/besluiten',
+  ),
+  scherm(
+    '/besluiten/:aanvraag',
+    'besluitvormer',
+    DOELEN.besluitNemen,
+    ({ parameters, ik }) => <BesluitScherm aanvraag={parameters.aanvraag} ik={ik} />,
+    '/besluiten',
+  ),
   scherm('/contactmoment', 'consulent', DOELEN.contactmoment, () => <ContactmomentScherm />),
   // Met de rol beheerder (en nooit een andere, BH2) is Beheer het startscherm (R-023, ADR-0035).
   scherm('/', 'beheerder', DOELEN.beheer, () => <BeheerScherm />, '/beheer'),

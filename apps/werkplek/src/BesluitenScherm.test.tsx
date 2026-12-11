@@ -1,0 +1,279 @@
+import { fireEvent, render, screen, within } from '@testing-library/react';
+import { describe, expect, it } from 'vitest';
+import { App } from './App';
+import type { Ik } from './bff/ik';
+import { gebruikNepBff, ok } from './test/nep-bff';
+import { bekendgemaaktBinnenTermijn } from './voorbeelden/bekendgemaakt';
+import { besluitWachtOpToets, besluitWachtOpVaststellen, besluitZonderVerslag } from './voorbeelden/besluit';
+import { besluiten, geenBesluiten } from './voorbeelden/besluiten';
+import { besluitvormer, consulent, toetser, toetserEnBesluitvormer } from './voorbeelden/ik';
+
+// Besluiten (PL6) op `/besluiten` en `/besluiten/:aanvraag`: de lijst, één zaak, toetsen (R-029) en vaststellen en
+// bekendmaken (R-030), in elke toestand.
+
+const bff = gebruikNepBff();
+const LIJST = 'GET /api/besluiten';
+const ZAAK = 'GET /api/besluiten/A-6';
+const GOEDKEUREN = 'POST /api/besluiten/A-6/goedkeuren';
+const TERUGSTUREN = 'POST /api/besluiten/A-6/terugsturen';
+const VASTSTELLEN = 'POST /api/besluiten/A-6/vaststellen';
+
+function open(pad: string, ik: Ik): void {
+  bff.ingelogd(ik);
+  window.history.replaceState({}, '', pad);
+  render(<App />);
+}
+
+const verzoekenNaar = (route: string) => bff.verzoeken.filter((v) => `${v.methode} ${v.pad}` === route);
+const apiVerzoeken = () => bff.verzoeken.filter((v) => v.pad.startsWith('/api/')).map((v) => `${v.methode} ${v.pad}`);
+const kaart = (naam: string) => screen.findByRole('region', { name: naam });
+
+describe('de lijst Besluiten', () => {
+  it('per zaak het zaaknummer als link, de voorziening, de uiterste datum en de stand; in de volgorde van de API', async () => {
+    bff.routes[LIJST] = ok(besluiten);
+    open('/besluiten', toetserEnBesluitvormer);
+
+    const tabel = await screen.findByRole('table', { name: /^Besluiten/ });
+    const rijen = within(tabel)
+      .getAllByRole('row')
+      .slice(1)
+      .map((r) =>
+        within(r)
+          .getAllByRole('cell')
+          .map((c) => c.textContent),
+      );
+    expect(rijen).toEqual([
+      ['M-4', 'begeleiding', '27 november 2026', 'wacht op vaststellen'],
+      ['M-6', 'hulp bij het huishouden', '1 december 2026', 'wacht op de toets'],
+    ]);
+    expect(
+      within(tabel)
+        .getAllByRole('link')
+        .map((l) => l.getAttribute('href')),
+    ).toEqual(['/besluiten/A-4', '/besluiten/A-6']);
+    expect(apiVerzoeken()).toEqual([LIJST]);
+  });
+
+  it('de kop toont Besluiten één keer, als huidig scherm; de doelbalk noemt het doel van de toetser', async () => {
+    bff.routes[LIJST] = ok(besluiten);
+    open('/besluiten', toetserEnBesluitvormer);
+
+    await screen.findByRole('table', { name: /^Besluiten/ });
+    const links = within(screen.getByRole('navigation', { name: 'Werkplek' })).getAllByRole('link');
+    expect(links.map((l) => l.textContent)).toEqual(['Teamwerkvoorraad', 'Werk overdragen', 'Besluiten']);
+    expect(links[2]?.getAttribute('aria-current')).toBe('page');
+    expect(screen.getByText('Doel: besluit toetsen.')).toBeDefined();
+  });
+
+  it('met alleen de rol besluitvormer: het doel besluit nemen', async () => {
+    bff.routes[LIJST] = ok(geenBesluiten);
+    open('/besluiten', besluitvormer);
+
+    expect(await screen.findByText('Er wacht nu geen conceptbeschikking op jou.')).toBeDefined();
+    expect(screen.getByText('Doel: besluit nemen.')).toBeDefined();
+  });
+
+  it('zonder de rol toetser of besluitvormer: geen verzoek aan de API en geen link in de kop', async () => {
+    open('/besluiten', consulent);
+
+    expect(await screen.findByText('Dit scherm is er niet voor jouw rol.')).toBeDefined();
+    expect(apiVerzoeken()).toEqual([]);
+    expect(screen.queryByRole('link', { name: 'Besluiten' })).toBeNull();
+  });
+
+  it('de API antwoordt niet goed: een fout', async () => {
+    bff.routes[LIJST] = () => ({ status: 500 });
+    open('/besluiten', toetser);
+
+    expect((await screen.findByRole('alert')).textContent).toContain('De besluiten konden niet worden opgehaald.');
+  });
+});
+
+describe('één zaak', () => {
+  it('de aanvraag, het verstrekte verslag, de vaste delen en het concept; één verzoek', async () => {
+    bff.routes[ZAAK] = ok(besluitWachtOpToets);
+    open('/besluiten/A-6', toetser);
+
+    expect(await screen.findByRole('heading', { level: 1, name: 'Besluit bij zaak M-6' })).toBeDefined();
+    const aanvraag = await kaart('Aanvraag');
+    expect(within(aanvraag).getByText('hulp bij het huishouden')).toBeDefined();
+    expect(within(aanvraag).getByText('1 december 2026')).toBeDefined();
+    expect(within(aanvraag).getByText('wacht op de toets')).toBeDefined();
+    const verslag = await kaart('Verslag van het onderzoek');
+    expect(within(verslag).getByText('Versie 1, verstrekt op 12 november 2026 om 11:15.')).toBeDefined();
+    expect(within(verslag).getByText(/^Synthetisch: mevrouw kan het huis niet meer zelf schoonhouden/)).toBeDefined();
+    expect(within(verslag).getByText('Niet van toepassing: Synthetisch: er is geen mantelzorger.')).toBeDefined();
+    expect(within(verslag).getByText('Niet ingevuld.')).toBeDefined();
+    expect(within(await kaart('Vaste delen van de beschikking')).getByText('Wmo 2015, art. 2.3.5')).toBeDefined();
+    expect(within(await kaart('Wat de consulent invulde')).getByText('3 uur per week')).toBeDefined();
+    expect(apiVerzoeken()).toEqual([ZAAK]);
+    // De link in de kop blijft Besluiten.
+    expect(screen.getByRole('link', { name: 'Besluiten' }).getAttribute('aria-current')).toBe('page');
+  });
+
+  it('zonder verstrekt verslag: dat staat er', async () => {
+    bff.routes[ZAAK] = ok(besluitZonderVerslag);
+    open('/besluiten/A-6', besluitvormer);
+
+    expect(
+      within(await kaart('Verslag van het onderzoek')).getByText('Er is geen verstrekt verslag bij deze melding.'),
+    ).toBeDefined();
+  });
+
+  it('niet gevonden of niet voor jouw rol in deze stand (404)', async () => {
+    open('/besluiten/A-6', toetser);
+
+    expect((await screen.findByRole('alert')).textContent).toBe(
+      'Deze zaak is niet gevonden, of ze wacht niet (meer) op jouw rol.',
+    );
+  });
+
+  it('de toetser ziet geen knop om vast te stellen; de besluitvormer geen knoppen om te toetsen', async () => {
+    bff.routes[ZAAK] = ok(besluitWachtOpToets);
+    open('/besluiten/A-6', toetser);
+    expect(await screen.findByRole('button', { name: 'Goedkeuren' })).toBeDefined();
+    expect(screen.queryByRole('button', { name: 'Vaststellen en bekendmaken' })).toBeNull();
+  });
+
+  it('wacht op vaststellen, met alleen de rol toetser: lezen, geen knoppen', async () => {
+    bff.routes[ZAAK] = ok(besluitWachtOpVaststellen);
+    open('/besluiten/A-6', toetser);
+
+    await kaart('Wat de consulent invulde');
+    expect(screen.queryByRole('button', { name: 'Goedkeuren' })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Vaststellen en bekendmaken' })).toBeNull();
+  });
+});
+
+describe('toetsen (R-029)', () => {
+  it('goedkeuren: de versie die je zag; daarna wacht ze op vaststellen', async () => {
+    bff.routes[ZAAK] = ok(besluitWachtOpToets);
+    bff.routes[GOEDKEUREN] = ok(besluitWachtOpVaststellen);
+    open('/besluiten/A-6', toetser);
+    fireEvent.click(await screen.findByRole('button', { name: 'Goedkeuren' }));
+
+    expect((await screen.findByRole('status')).textContent).toContain('De conceptbeschikking is goedgekeurd.');
+    const [verzoek] = verzoekenNaar(GOEDKEUREN);
+    expect(verzoek?.body).toEqual({ versie: 2 });
+    expect(verzoek?.headers.get('X-Werkplek')).toBe('1');
+    expect(within(await kaart('Aanvraag')).getByText('wacht op vaststellen')).toBeDefined();
+    expect(screen.queryByRole('button', { name: 'Goedkeuren' })).toBeNull();
+  });
+
+  it('terugsturen zonder reden: een fout bij het veld, geen verzoek', async () => {
+    bff.routes[ZAAK] = ok(besluitWachtOpToets);
+    open('/besluiten/A-6', toetser);
+    fireEvent.click(await screen.findByRole('button', { name: 'Terugsturen' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Terugsturen naar de consulent' }));
+
+    expect(await screen.findByText(/^Vul een reden in/)).toBeDefined();
+    expect(verzoekenNaar(TERUGSTUREN)).toHaveLength(0);
+  });
+
+  it('terugsturen met een reden: de versie en de reden; daarna een bevestiging', async () => {
+    bff.routes[ZAAK] = ok(besluitWachtOpToets);
+    bff.routes[TERUGSTUREN] = ok({ ...besluitWachtOpToets, stand: 'teruggestuurd' });
+    open('/besluiten/A-6', toetser);
+    fireEvent.click(await screen.findByRole('button', { name: 'Terugsturen' }));
+    fireEvent.change(screen.getByLabelText('Reden van het terugsturen'), {
+      target: { value: 'Synthetisch: de omvang is niet gemotiveerd.' },
+    });
+    fireEvent.click(screen.getByRole('button', { name: 'Terugsturen naar de consulent' }));
+
+    expect((await screen.findByRole('status')).textContent).toContain('is teruggestuurd naar de consulent');
+    expect(verzoekenNaar(TERUGSTUREN)[0]?.body).toEqual({
+      versie: 2,
+      reden: 'Synthetisch: de omvang is niet gemotiveerd.',
+    });
+    expect(screen.queryByRole('button', { name: 'Goedkeuren' })).toBeNull();
+  });
+
+  it('annuleren bij terugsturen: de knoppen komen terug', async () => {
+    bff.routes[ZAAK] = ok(besluitWachtOpToets);
+    open('/besluiten/A-6', toetser);
+    fireEvent.click(await screen.findByRole('button', { name: 'Terugsturen' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Annuleren' }));
+
+    expect(screen.getByRole('button', { name: 'Goedkeuren' })).toBeDefined();
+  });
+
+  it.each([
+    [422, 'eigen zaak', 'Je hebt deze beschikking zelf voorbereid. Een ander toetst haar (R-029).'],
+    [422, 'geen toets in deze gemeente', 'Deze gemeente toetst niet vooraf.'],
+    [409, 'concept veranderd', 'Het concept is intussen veranderd.'],
+    [409, 'niet in deze stand', 'De conceptbeschikking wacht hier niet meer op.'],
+    [403, '', 'Alleen wie de rol toetser heeft, toetst een conceptbeschikking.'],
+    [503, '', 'De melding is even bezet. Probeer het zo opnieuw.'],
+  ])('goedkeuren geweigerd (%i %s): de reden in gewone taal', async (status, reden, tekst) => {
+    bff.routes[ZAAK] = ok(besluitWachtOpToets);
+    bff.routes[GOEDKEUREN] = () => ({ status, lichaam: { message: 'een zin', reden } });
+    open('/besluiten/A-6', toetser);
+    fireEvent.click(await screen.findByRole('button', { name: 'Goedkeuren' }));
+
+    const fout = await screen.findByRole('alert');
+    expect(fout.textContent).toContain(tekst);
+    expect(fout.textContent).toContain('De conceptbeschikking is niet goedgekeurd.');
+    expect(fout.textContent).not.toContain('een zin');
+  });
+});
+
+describe('vaststellen en bekendmaken (R-030)', () => {
+  it('eerst de vraag of je het zeker weet; annuleren doet niets', async () => {
+    bff.routes[ZAAK] = ok(besluitWachtOpVaststellen);
+    open('/besluiten/A-6', besluitvormer);
+    fireEvent.click(await screen.findByRole('button', { name: 'Vaststellen en bekendmaken' }));
+
+    expect(
+      await screen.findByRole('heading', { level: 3, name: 'De beschikking vaststellen en bekendmaken?' }),
+    ).toBeDefined();
+    expect(screen.getByText(/Dit kan niet worden teruggedraaid\.$/)).toBeDefined();
+    fireEvent.click(screen.getByRole('button', { name: 'Annuleren' }));
+    expect(screen.getByRole('button', { name: 'Vaststellen en bekendmaken' })).toBeDefined();
+    expect(verzoekenNaar(VASTSTELLEN)).toHaveLength(0);
+  });
+
+  it('ja: de versie die je zag; daarna de dagtekening en of het binnen de beslistermijn was', async () => {
+    bff.routes[ZAAK] = ok(besluitWachtOpVaststellen);
+    bff.routes[VASTSTELLEN] = ok(bekendgemaaktBinnenTermijn);
+    open('/besluiten/A-6', toetserEnBesluitvormer);
+    fireEvent.click(await screen.findByRole('button', { name: 'Vaststellen en bekendmaken' }));
+    fireEvent.click(await screen.findByRole('button', { name: 'Ja, vaststellen en bekendmaken' }));
+
+    expect((await screen.findByRole('status')).textContent).toContain(
+      'De beschikking is vastgesteld en bekendgemaakt.',
+    );
+    const [verzoek] = verzoekenNaar(VASTSTELLEN);
+    expect(verzoek?.body).toEqual({ versie: 2 });
+    expect(verzoek?.headers.get('X-Werkplek')).toBe('1');
+    const uitkomst = await kaart('Bekendgemaakt');
+    expect(within(uitkomst).getByText('24 november 2026')).toBeDefined();
+    expect(within(uitkomst).getByText('1 december 2026 (binnen de beslistermijn)')).toBeDefined();
+    expect(screen.queryByRole('button', { name: 'Vaststellen en bekendmaken' })).toBeNull();
+  });
+
+  it.each([
+    [422, { reden: 'toets ontbreekt' }, 'De conceptbeschikking is nog niet goedgekeurd bij de toets.'],
+    [
+      422,
+      { reden: 'onvolledig', ontbreekt: ['omvang', 'functie'] },
+      'Er ontbreekt nog iets: de omvang (volume, eenheid en frequentie), de functie van wie namens het college besluit (instelling van de gemeente).',
+    ],
+    [
+      422,
+      { reden: 'bekendmaken per post is nog niet mogelijk' },
+      'De inwoner stemde niet in met berichten via Mijn Wmo, en bekendmaken per post is nog niet mogelijk.',
+    ],
+    [409, { reden: 'al bekendgemaakt' }, 'De beschikking is al vastgesteld en bekendgemaakt.'],
+    [409, { reden: 'concept veranderd' }, 'Het concept is intussen veranderd.'],
+    [403, {}, 'Alleen wie de rol besluitvormer heeft, stelt een beschikking vast.'],
+  ])('geweigerd (%i %o): de reden in gewone taal, en de knop komt terug', async (status, lichaam, tekst) => {
+    bff.routes[ZAAK] = ok(besluitWachtOpVaststellen);
+    bff.routes[VASTSTELLEN] = () => ({ status, lichaam });
+    open('/besluiten/A-6', besluitvormer);
+    fireEvent.click(await screen.findByRole('button', { name: 'Vaststellen en bekendmaken' }));
+    fireEvent.click(await screen.findByRole('button', { name: 'Ja, vaststellen en bekendmaken' }));
+
+    expect((await screen.findByRole('alert')).textContent).toContain(tekst);
+    expect(screen.getByRole('button', { name: 'Vaststellen en bekendmaken' })).toBeDefined();
+  });
+});

@@ -2,6 +2,7 @@ import { type Werkvoorraad, werkvoorraadSchema } from '../bff/werkvoorraad';
 import {
   nieuweRegel,
   regelInBehandeling,
+  regelMetBeslistermijn,
   regelOnderzoekUitgevoerd,
   regelVandaag,
   regelVerstreken,
@@ -36,3 +37,9 @@ export const werkvoorraadZonderEinddatum: Werkvoorraad = { peildatum: '2027-12-1
 
 /** Niets aan jou toegewezen. */
 export const legeWerkvoorraad: Werkvoorraad = { peildatum, meldingen: [] };
+
+/** Op 23 november 2026: een melding met een aanvraag, waar de beslistermijn loopt (R-027), en een zonder. */
+export const werkvoorraadMetBeslistermijn: Werkvoorraad = {
+  peildatum: '2026-11-23',
+  meldingen: [regelMetBeslistermijn, { ...regelInBehandeling, resterendeDagen: 21 }],
+};

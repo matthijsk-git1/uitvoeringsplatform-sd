@@ -5,6 +5,7 @@ import { leesBeheerConfiguratie, leesConfiguratie } from '../gemeente/configurat
 import { maakPostgresDatabase } from '../gemeente/gemeente-databases.js';
 import * as m0025 from './migraties/0025-bericht-bij-het-verslag.js';
 import * as m0030 from './migraties/0030-bericht-bij-de-aanvraag.js';
+import * as m0031 from './migraties/0031-bericht-beschikking.js';
 import type { Schema } from './schema.js';
 
 // Migratie 0025 (ADR-0031 en ADR-0028, aanvullingen 2026-12-06): een bericht `verslag` dat naar een verstrekte versie
@@ -66,8 +67,9 @@ async function probeer(trx: Transaction<Schema>, stap: () => Promise<unknown>): 
  */
 async function terugNaar0025(trx: Transaction<Schema>): Promise<void> {
   await sql`delete from kennisgevingverzending where bericht in
-    (select id from bericht where soort = 'ontvangstbevestiging aanvraag')`.execute(trx);
-  await sql`delete from bericht where soort = 'ontvangstbevestiging aanvraag'`.execute(trx);
+    (select id from bericht where soort in ('ontvangstbevestiging aanvraag', 'beschikking'))`.execute(trx);
+  await sql`delete from bericht where soort in ('ontvangstbevestiging aanvraag', 'beschikking')`.execute(trx);
+  await m0031.down(trx);
   await m0030.down(trx);
 }
 

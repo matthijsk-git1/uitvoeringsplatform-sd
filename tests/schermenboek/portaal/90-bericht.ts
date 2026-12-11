@@ -1,4 +1,5 @@
 import {
+  beschikking,
   ontvangstbevestiging,
   ontvangstbevestigingAanvraag,
   verslagVersie1,
@@ -51,6 +52,13 @@ export const scherm: Scherm = {
       adres: `/berichten/${ontvangstbevestigingAanvraag.id}`,
       bff: { [api(ontvangstbevestigingAanvraag.id)]: ok(ontvangstbevestigingAanvraag) },
       klaar: (pagina) => pagina.getByRole('heading', { level: 1, name: 'Uw aanvraag is ontvangen' }),
+    },
+    {
+      naam: 'beschikking',
+      beschrijving: 'De beschikking: het besluit, de motivering, bezwaar en namens wie (R-030)',
+      adres: `/berichten/${beschikking.id}`,
+      bff: { [api(beschikking.id)]: ok(beschikking) },
+      klaar: (pagina) => pagina.getByRole('heading', { level: 1, name: 'Besluit op uw aanvraag' }),
     },
     {
       naam: 'voorkeur-opnieuw-instellen',

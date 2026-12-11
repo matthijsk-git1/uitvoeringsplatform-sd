@@ -57,10 +57,14 @@ export function meldingpoortIn(trx: Transaction<Schema>): Meldingpoort {
           soort: b.soort,
           inhoud: JSON.stringify(b.inhoud),
           toegankelijk_op: b.toegankelijkOp,
-          // Uit de momentopname, voor de kennisgeving vanaf 2027-01-01 (migratie 0030).
-          beslissing_tot: b.beslissingTot,
+          // Uit de momentopname, voor de kennisgeving vanaf 2027-01-01 (migraties 0030 en 0031).
+          ...(b.soort === 'beschikking' ? { bezwaar_tot: b.bezwaarTot } : { beslissing_tot: b.beslissingTot }),
         })
         .execute();
+    },
+    // R-004, R-030: de aanroeper nam de lock al (`vergrendelMelding`) en schrijft de auditregel van de handeling.
+    rondAf: async (melding) => {
+      await trx.updateTable('melding').set({ status: 'afgerond' }).where('id', '=', melding).execute();
     },
     laatsteVerstrekteVersie: async (melding) => {
       const kop = await trx.selectFrom('verslag').select('id').where('melding', '=', melding).executeTakeFirst();

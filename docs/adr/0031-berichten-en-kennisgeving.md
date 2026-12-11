@@ -538,3 +538,23 @@ de bouw bijkwam, staat onder "Bij de bouw".
   een voorstel; Matthijs stelt ze vast, zoals de teksten van 2026-12-05.
 - [F] Het portaal toont het bericht in de lijst en als bericht, met een link naar de melding.
 
+## Aanvulling (2026-12-10): de beschikking als bericht (R-030, migratie 0031)
+
+- [F] Een vijfde soort bericht: `beschikking`. De inhoud is de volledige tekst van de beschikking zoals ze is
+  vastgesteld, als momentopname, met de laatste dag van de bezwaartermijn. `wmo-aanvraag` schrijft het bericht via de
+  poort van `wmo-melding` (ADR-0037), in de transactie van het bekendmaken. Het bericht is de bekendmaking (Awb art.
+  3:41 lid 1, 2:8 en 2:19 onder b); zonder instemming met het portaal wordt er niet bekendgemaakt.
+- [F] Migratie 0031 laat de soort toe en geeft `bericht` de kolom `bezwaar_tot`, verplicht bij deze soort en verboden
+  bij elke andere, en een unieke index: hoogstens één beschikking als bericht per melding. De kennisgever leest alleen
+  die kolom, niet de inhoud.
+- [P] De kennisgeving vanaf 2027-01-01 (Awb art. 2:10 lid 2) noemt bij deze soort wat het is ("Een beschikking: het
+  besluit van de gemeente op uw aanvraag voor ondersteuning."), wat het betekent ("In het bericht leest u wat de
+  gemeente heeft besloten. Bent u het er niet mee eens, dan kunt u bezwaar maken; in het bericht staat hoe.") en de
+  termijn ("Bezwaar maken kan binnen zes weken na de dag waarop het besluit is bekendgemaakt: tot en met <datum> (Awb,
+  art. 6:7 en 6:8)."). Niet de voorziening, de uitkomst of een naam (dreigingsmodel `besluit.md` BS-I4). De teksten
+  zijn een voorstel; Matthijs stelt ze vast.
+- [A] De laatste dag: de dagtekening plus 42 dagen, verschoven volgens Atw art. 1. [Q] voor de juridische toets of de
+  mail een datum moet noemen of alleen "zes weken" (R-030).
+- [F] Het portaal toont het bericht in de lijst en als bericht: het besluit, de motivering, de rechtsmiddelen met de
+  laatste dag, en namens wie.
+

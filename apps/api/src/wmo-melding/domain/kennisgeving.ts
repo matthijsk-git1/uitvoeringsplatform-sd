@@ -117,7 +117,8 @@ export type BerichtVoorDeMail =
     }
   | { readonly soort: 'voorkeur opnieuw instellen' }
   | { readonly soort: 'verslag'; readonly versie: number }
-  | { readonly soort: 'ontvangstbevestiging aanvraag'; readonly beslissingTot: Kalenderdatum };
+  | { readonly soort: 'ontvangstbevestiging aanvraag'; readonly beslissingTot: Kalenderdatum }
+  | { readonly soort: 'beschikking'; readonly bezwaarTot: Kalenderdatum };
 
 interface Kennisgevingstekst {
   readonly watHetIs: string;
@@ -182,6 +183,18 @@ export const KENNISGEVINGSTEKST: TekstPerSoort = {
       '(Wmo 2015, art. 2.3.5 lid 2).',
     termijn: null,
   }),
+  // R-030 [P]: dat het een beschikking is, dat bezwaar kan, zes weken en de laatste dag ([A]: de dagtekening plus 42
+  // dagen, verschoven volgens Atw art. 1). Niet wat er is beslist of over welke voorziening (dreigingsmodel
+  // `besluit.md` BS-I4).
+  beschikking: ({ bezwaarTot }) => ({
+    watHetIs: 'Een beschikking: het besluit van de gemeente op uw aanvraag voor ondersteuning.',
+    watHetBetekent:
+      'In het bericht leest u wat de gemeente heeft besloten. Bent u het er niet mee eens, dan kunt u bezwaar ' +
+      'maken; in het bericht staat hoe.',
+    termijn:
+      `Bezwaar maken kan binnen zes weken na de dag waarop het besluit is bekendgemaakt: tot en met ` +
+      `${formatteerLang(bezwaarTot)} (Awb, art. 6:7 en 6:8).`,
+  }),
 };
 
 function tekstVoor(bericht: BerichtVoorDeMail): Kennisgevingstekst {
@@ -194,6 +207,8 @@ function tekstVoor(bericht: BerichtVoorDeMail): Kennisgevingstekst {
       return KENNISGEVINGSTEKST.verslag(bericht);
     case 'ontvangstbevestiging aanvraag':
       return KENNISGEVINGSTEKST['ontvangstbevestiging aanvraag'](bericht);
+    case 'beschikking':
+      return KENNISGEVINGSTEKST.beschikking(bericht);
   }
 }
 

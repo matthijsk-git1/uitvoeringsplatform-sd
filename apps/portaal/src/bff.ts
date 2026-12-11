@@ -98,6 +98,12 @@ const berichtInDeLijstSchema = z.discriminatedUnion('soort', [
     soort: z.literal('ontvangstbevestiging aanvraag'),
     toegankelijkOp: z.string(),
   }),
+  z.object({
+    id: z.string(),
+    melding: z.string(),
+    soort: z.literal('beschikking'),
+    toegankelijkOp: z.string(),
+  }),
 ]);
 export const berichtSchema = z.discriminatedUnion('soort', [
   z.object({
@@ -133,6 +139,29 @@ export const berichtSchema = z.discriminatedUnion('soort', [
       aanvraagdatum: z.string(),
       voorziening: z.object({ naam: z.string() }),
       beslistermijn: z.object({ einddatum: z.string(), uitleg: z.string() }),
+    }),
+  }),
+  // De beschikking (R-030; Awb 3:41, 3:45 tot en met 3:47 en 10:10): de volledige tekst zoals ze is bekendgemaakt,
+  // als momentopname uit de API. Zonder naam van een medewerker.
+  z.object({
+    id: z.string(),
+    melding: z.string(),
+    soort: z.literal('beschikking'),
+    toegankelijkOp: z.string(),
+    inhoud: z.object({
+      dagtekening: z.string(),
+      aanvraagdatum: z.string(),
+      voorziening: z.object({ naam: z.string() }),
+      besluit: z.string(),
+      ingangsdatum: z.string(),
+      einddatum: z.string(),
+      omvang: z.object({ volume: z.number(), eenheid: z.string(), frequentie: z.string() }),
+      motivering: z.string(),
+      wettelijkVoorschrift: z.string(),
+      rechtsmiddelen: z.string(),
+      bezwaarTot: z.string(),
+      namens: z.string(),
+      mandaatbesluit: z.string(),
     }),
   }),
 ]);

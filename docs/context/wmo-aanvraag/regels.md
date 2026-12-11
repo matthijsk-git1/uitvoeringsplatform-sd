@@ -314,7 +314,12 @@ Labels: [F] feit met bron, [P] voorstel of eigen productregel, [A] aanname, [Q] 
   - [Q] Bekendmaken per post: later.
   - [Q] Hoe een zaak met "ziet af" de werkvoorraad uit kan zonder een latere aanvraag te blokkeren (besluit 4).
 - Golden cases (concept): V-E16, V-E17 en V-E23 tot en met V-E29
-- Code: nog niet gebouwd (fase B, stap B1 en B7)
+- Code: het domein in `apps/api/src/wmo-aanvraag/domain/beschikking.ts` (de tekst van de beschikking, wat ontbreekt
+  en de laatste dag van de bezwaartermijn); de use case in `apps/api/src/wmo-aanvraag/application/vaststellen.ts`
+  (`POST /besluiten/:aanvraag/vaststellen`, stap B7); het bericht `beschikking` met `bezwaar_tot` in migratie 0031 en
+  de tekst van de kennisgeving in `apps/api/src/wmo-melding/domain/kennisgeving.ts`; het portaal toont het bericht
+  (`apps/portaal/src/BerichtenScherm.tsx`). De rollen in de tokencontrole (stap B1). De toewijzing voor de aanbieder
+  ontstaat nog niet (fase C); de schermen in de werkplek volgen in stap B9
 
 ## R-031 De toewijzing naar de aanbieder
 

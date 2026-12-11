@@ -3,12 +3,13 @@ import { beforeEach, describe, expect, it } from 'vitest';
 import { App } from './App';
 import { gebruikNepBff } from './test/nep-bff';
 import {
+  beschikking,
   ontvangstbevestigingAanvraag,
   verslagVersie1,
   verslagVersie1Vervangen,
   verslagVersie2,
 } from './voorbeelden/bericht';
-import { berichtenMetAanvraag } from './voorbeelden/berichten';
+import { berichtenMetAanvraag, berichtenMetBeschikking } from './voorbeelden/berichten';
 
 // De berichten (`/berichten`, `/berichten/:id`) en de keuze voor de kennisgeving per e-mail.
 
@@ -257,6 +258,47 @@ describe('de ontvangstbevestiging van de aanvraag (R-025, R-021)', () => {
     expect(screen.getByText(ontvangstbevestigingAanvraag.inhoud.beslistermijn.uitleg)).toBeTruthy();
     expect(screen.getByRole('link', { name: 'Bekijk uw melding' }).getAttribute('href')).toBe(
       `/meldingen/${ontvangstbevestigingAanvraag.melding}`,
+    );
+  });
+});
+
+describe('de beschikking als bericht (R-030, R-021; V-E27, V-E28)', () => {
+  beforeEach(() => bff.ingelogd());
+
+  it('in de lijst, met de dag', async () => {
+    window.history.replaceState({}, '', '/berichten');
+    bff.routes['GET /api/portaal/berichten'] = () => ({ status: 200, lichaam: berichtenMetBeschikking });
+    bff.routes['GET /api/portaal/kennisgeving'] = () => ({
+      status: 200,
+      lichaam: { adres: null, wilKennisgeving: true, opnieuwInstellen: false },
+    });
+    render(<App />);
+
+    const link = await screen.findByRole('link', { name: 'Besluit op uw aanvraag van 24 november 2026' });
+    expect(link.getAttribute('href')).toBe(`/berichten/${beschikking.id}`);
+  });
+
+  it('het bericht: het besluit, de motivering, de rechtsmiddelen met de laatste dag, namens wie en de dagtekening', async () => {
+    window.history.replaceState({}, '', `/berichten/${beschikking.id}`);
+    bff.routes[`GET /api/portaal/berichten/${beschikking.id}`] = () => ({ status: 200, lichaam: beschikking });
+    render(<App />);
+
+    expect(await screen.findByRole('heading', { level: 1, name: 'Besluit op uw aanvraag' })).toBeTruthy();
+    expect(screen.getByText(beschikking.inhoud.besluit)).toBeTruthy();
+    expect(screen.getByText('24 november 2026')).toBeTruthy();
+    expect(screen.getByText('17 november 2026')).toBeTruthy();
+    expect(screen.getByText('hulp bij het huishouden, in natura')).toBeTruthy();
+    expect(screen.getByText('3 uur per week')).toBeTruthy();
+    expect(screen.getByText(beschikking.inhoud.motivering)).toBeTruthy();
+    expect(screen.getByText(beschikking.inhoud.rechtsmiddelen)).toBeTruthy();
+    expect(screen.getByText('Bezwaar maken kan tot en met 5 januari 2027.')).toBeTruthy();
+    expect(
+      screen.getByText(
+        'Dit besluit is genomen namens het college van burgemeester en wethouders van Vlietdorp, teammanager Wmo (Mandaatbesluit Vlietdorp 2026 (synthetisch)).',
+      ),
+    ).toBeTruthy();
+    expect(screen.getByRole('link', { name: 'Bekijk uw melding' }).getAttribute('href')).toBe(
+      `/meldingen/${beschikking.melding}`,
     );
   });
 });

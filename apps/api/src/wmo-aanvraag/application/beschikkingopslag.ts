@@ -1,10 +1,11 @@
 import type { GemeenteId } from '../../gemeente/gemeente.js';
 import type { Kalenderdatum } from '../../wmo-melding/domain/kalenderdatum.js';
 import type { Voorziening } from '../domain/aanvraag.js';
+import type { Beschikkingtekst } from '../domain/beschikking.js';
 import type { Conceptinhoud, Toetsinstelling, Toetsuitkomst } from '../domain/conceptbeschikking.js';
 import type { Aanvraagopslag, OpgeslagenAanvraag } from './aanvraagopslag.js';
 
-// Poort voor de conceptbeschikking en de toets (R-028, R-029; ADR-0037, optie 2A): vijf tabellen waar alleen aan
+// Poort voor de conceptbeschikking, de toets en de beschikking (R-028, R-029, R-030; ADR-0037, optie 2A): vijf tabellen waar alleen aan
 // wordt toegevoegd, en de stand wordt afgeleid. De sleutel van een conceptbeschikking is de aanvraag met het
 // volgnummer van de versie. Wie schrijft, neemt eerst de lock op de melding (ADR-0033).
 
@@ -39,6 +40,22 @@ export interface Toets {
   readonly op: string;
 }
 
+/** De beschikking zoals ze is vastgesteld en bekendgemaakt (R-030); ze verandert daarna nooit. */
+export interface VastgesteldeBeschikking {
+  /** De versie van het concept die is vastgesteld. */
+  readonly volgnummer: number;
+  readonly inhoud: Beschikkingtekst;
+  readonly sjabloonversie: string;
+  /** De instelling van de toets die gold (dreigingsmodel `besluit.md` BS-T6). */
+  readonly toets: Toetsinstelling;
+  /** De dag van bekendmaken in Nederlandse tijd. */
+  readonly dagtekening: Kalenderdatum;
+  /** ISO-tijdstip. */
+  readonly bekendgemaaktOp: string;
+  /** Intern ID van de besluitvormer; staat niet in de beschikking zelf (besluit 6). */
+  readonly vastgesteldDoor: string;
+}
+
 /** Een aanvraag waarvan de laatste versie van het concept is aangeboden en die nog niet is bekendgemaakt. */
 export interface AangebodenAanvraag {
   readonly aanvraag: string;
@@ -65,6 +82,8 @@ export interface Beschikkingopslag extends Aanvraagopslag {
   voegConceptversieToe(melding: string, aanvraag: string, versie: Conceptversie): Promise<void>;
   voegAanbiedingToe(melding: string, aanvraag: string, aanbieding: Aanbieding): Promise<void>;
   voegToetsToe(melding: string, aanvraag: string, toets: Toets): Promise<void>;
+  /** Eén beschikking per aanvraag (primaire sleutel). */
+  voegBeschikkingToe(melding: string, aanvraag: string, beschikking: VastgesteldeBeschikking): Promise<void>;
 }
 
 export interface Beschikkingtransacties {

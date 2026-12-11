@@ -1064,6 +1064,16 @@ Laptop:
 
 ![Bericht, De ontvangstbevestiging van de aanvraag, met de uiterste beslisdatum (R-025) (laptop)](portaal/bericht--ontvangstbevestiging-aanvraag--laptop.png)
 
+#### De beschikking: het besluit, de motivering, bezwaar en namens wie (R-030)
+
+Telefoon:
+
+![Bericht, De beschikking: het besluit, de motivering, bezwaar en namens wie (R-030) (telefoon)](portaal/bericht--beschikking--telefoon.png)
+
+Laptop:
+
+![Bericht, De beschikking: het besluit, de motivering, bezwaar en namens wie (R-030) (laptop)](portaal/bericht--beschikking--laptop.png)
+
 #### Na een herstel uit een back-up: stel uw keuze voor e-mail opnieuw in
 
 Telefoon:

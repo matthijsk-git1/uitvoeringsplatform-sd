@@ -239,6 +239,24 @@ Aanvulling (2026-12-10, voorbereiden en toetsen, stap B6) [F]:
   horen bij de toewijzing in fase C.
 - "Wie zag mijn gegevens" herleidt het objecttype `beschikking` via de aanvraag naar de melding.
 
+Aanvulling (2026-12-10, vaststellen en bekendmaken, stap B7) [F]:
+
+- `POST /besluiten/:aanvraag/vaststellen` met de versie die de besluitvormer zag. De volgorde van R-030: de rol
+  (403 met een auditregel); de aanvraag bestaat (404); al bekendgemaakt (409); de stand is `wacht op vaststellen`,
+  anders 422 met de reden `niet aangeboden`, `toets ontbreekt` of `teruggestuurd`; de versie (409 `concept
+  veranderd`); de verplichte delen, ook de functie en het mandaatbesluit uit de instelling (422 `onvolledig` met
+  `ontbreekt`); de instemming (422 `bekendmaken per post is nog niet mogelijk`).
+- In één transactie, na de lock op de melding: de rij in `beschikking` met de volledige tekst als momentopname, het
+  bericht `beschikking` voor de cliënt, de melding naar `afgerond` en één auditregel. De status zet `wmo-aanvraag` via
+  de poort van `wmo-melding` (`rondAf`, optie 1A); de aanvraag schrijft niet zelf in `melding`.
+- De tekst van de beschikking heeft vaste velden zonder naam of ID van een medewerker; `vastgesteld_door` staat alleen
+  in de rij en in de audit (besluit 6).
+- Het antwoord heeft vaste velden zonder de tekst: de stand, de dagtekening, het tijdstip, het einde van de
+  beslistermijn en of de bekendmaking daarbinnen viel (afgeleid, V-E26).
+- [A] De laatste dag van de bezwaartermijn: de dagtekening plus 42 dagen, verschoven volgens Atw art. 1; ze staat in
+  het bericht en in de kolom `bezwaar_tot` voor de kennisgeving (migratie 0031). [Q] voor de juridische toets (R-030).
+- De toewijzing voor de aanbieder (R-031) ontstaat nog niet bij het bekendmaken; dat is fase C.
+
 ## Gevolgen
 
 - Positief:

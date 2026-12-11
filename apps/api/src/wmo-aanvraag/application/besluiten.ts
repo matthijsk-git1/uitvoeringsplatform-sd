@@ -34,13 +34,14 @@ import {
 // conceptbeschikking; niet de documenten en niet de werkaantekeningen (B-020 art. 5 lid 1 onder c). De lijst toont
 // wat wacht op toetsen of op vaststellen, met vaste velden zonder inhoud. Elke raadpleging en elke weigering, ook op
 // de rol, schrijft een auditregel. Het object in de audit is de beschikking, met het ID van de aanvraag.
-// Vaststellen en bekendmaken volgt in stap B7 (R-030).
+// Vaststellen en bekendmaken staat in `vaststellen.ts` (R-030).
 
 const TOETSEN: Doel = 'besluit toetsen';
 const NEMEN: Doel = 'besluit nemen';
 
 const isToetser = (m: Medewerker) => m.rollen.includes('toetser') && toetsDoel(m.rollen, TOETSEN).toegestaan;
-const isBesluitvormer = (m: Medewerker) => m.rollen.includes('besluitvormer') && toetsDoel(m.rollen, NEMEN).toegestaan;
+export const isBesluitvormer = (m: Medewerker) =>
+  m.rollen.includes('besluitvormer') && toetsDoel(m.rollen, NEMEN).toegestaan;
 
 /** Met welk doel deze medewerker een beschikking in deze stand mag zien, of undefined. */
 function doelBij(medewerker: Medewerker, stand: Stand | null): Doel | undefined {

@@ -1,4 +1,4 @@
-import { uniekId } from '../../drivers/context.ts';
+import { legVast, uniekId } from '../../drivers/context.ts';
 import { type Scherm, TESTGEBRUIKERS, url } from './scherm.ts';
 
 // De aanvraag en het besluit (R-025, R-028 tot en met R-030): Besluit voorbereiden (W6) van de consulent en Besluiten
@@ -11,11 +11,13 @@ import { type Scherm, TESTGEBRUIKERS, url } from './scherm.ts';
 // (`../werkplek.ts`): `besluit voorbereiden` bij de consulent, `besluit toetsen` en `besluit nemen` bij Besluiten.
 
 const MELDING = 'T-besluit';
-const { naam: consulent } = TESTGEBRUIKERS.consulent;
+const { naam: consulent, gemeente } = TESTGEBRUIKERS.consulent;
 
 export const scherm: Scherm = {
   wie: 'consulent',
   async testgegevens(beheer) {
+    // De testgegevens zoeken de gemeente van de inwoner op; de run legt alleen de medewerkers vast.
+    legVast('Kees', gemeente);
     await beheer.meldingVanInwoner(MELDING, 'Kees', consulent, { hulpvraag: true, afgerond: false });
     await beheer.verslagVerstrektOp(MELDING, '2026-11-12');
   },

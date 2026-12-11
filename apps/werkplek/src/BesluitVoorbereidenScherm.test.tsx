@@ -1,5 +1,5 @@
 import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
-import { beforeEach, describe, expect, it } from 'vitest';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { App } from './App';
 import { gebruikNepBff, ok } from './test/nep-bff';
 import {
@@ -236,6 +236,35 @@ describe('de conceptbeschikking (R-028)', () => {
     expect(within(await kaart('Stand')).getByText(/^Concept \(versie 1, opgeslagen op 18 november 2026/)).toBeDefined();
     // Het formulier toont wat de API opsloeg.
     expect(veld('Motivering').value).toBe(conceptOnvolledig.concept?.motivering);
+  });
+
+  it('tijdens het opslaan staan de velden op alleen-lezen: wat je dan typt, gaat niet stil verloren', async () => {
+    bff.routes[BESCHIKKING] = ok(zonderConcept);
+    bff.routes[OPSLAAN] = ok(conceptOnvolledig);
+    open();
+    await kaart('Wat je invult');
+    const wachtend: (() => void)[] = [];
+    const nep = globalThis.fetch;
+    vi.stubGlobal('fetch', async (...args: Parameters<typeof fetch>) => {
+      if (args[1]?.method === 'PUT') await new Promise<void>((r) => wachtend.push(r));
+      return nep(...args);
+    });
+    const VELDEN = [
+      'Motivering',
+      'Ingangsdatum',
+      'Einddatum',
+      'Omvang: volume',
+      'Omvang: eenheid',
+      'Omvang: frequentie',
+    ];
+
+    fireEvent.click(screen.getByRole('button', { name: 'Concept opslaan' }));
+    await waitFor(() => expect(wachtend).toHaveLength(1));
+    for (const naam of VELDEN) expect(veld(naam).readOnly).toBe(true);
+
+    wachtend[0]?.();
+    expect((await screen.findByRole('status')).textContent).toContain('Het concept is opgeslagen.');
+    for (const naam of VELDEN) expect(veld(naam).readOnly).toBe(false);
   });
 
   it('een volume dat geen getal is: een fout, geen verzoek', async () => {

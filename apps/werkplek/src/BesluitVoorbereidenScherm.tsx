@@ -433,6 +433,7 @@ function Voorbereiden({
                   rows={8}
                   value={formulier.motivering}
                   onChange={(e) => zet('motivering')(e.target.value)}
+                  readOnly={bezig}
                 />
               )}
             </Veld>
@@ -444,6 +445,7 @@ function Voorbereiden({
                   {...koppeling}
                   value={formulier.ingangsdatum}
                   onChange={(e) => zet('ingangsdatum')(e.target.value)}
+                  readOnly={bezig}
                 />
               )}
             </Veld>
@@ -455,6 +457,7 @@ function Voorbereiden({
                   {...koppeling}
                   value={formulier.einddatum}
                   onChange={(e) => zet('einddatum')(e.target.value)}
+                  readOnly={bezig}
                 />
               )}
             </Veld>
@@ -468,6 +471,7 @@ function Voorbereiden({
                   {...koppeling}
                   value={formulier.volume}
                   onChange={(e) => zet('volume')(e.target.value)}
+                  readOnly={bezig}
                 />
               )}
             </Veld>
@@ -480,6 +484,7 @@ function Voorbereiden({
                   {...koppeling}
                   value={formulier.eenheid}
                   onChange={(e) => zet('eenheid')(e.target.value)}
+                  readOnly={bezig}
                 />
               )}
             </Veld>
@@ -492,6 +497,7 @@ function Voorbereiden({
                   {...koppeling}
                   value={formulier.frequentie}
                   onChange={(e) => zet('frequentie')(e.target.value)}
+                  readOnly={bezig}
                 />
               )}
             </Veld>

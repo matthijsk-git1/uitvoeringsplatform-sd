@@ -119,6 +119,40 @@ export const DOELEN = {
       'Elk team en elke medewerker in de lijsten komt met dit doel in de audittrail, elke wijziging ook, en een poging ' +
       'die de API weigert.',
   },
+  // Besluit voorbereiden (W6), `/meldingen/:id/besluit`: `GET /meldingen/:id/beschikking`, het concept opslaan en
+  // aanbieden schrijven `besluit voorbereiden` (beschikking-voorbereiden.ts), een aanvraag registreren ook
+  // (aanvraag-registreren.ts); elk ook bij een weigering. Nagekeken op 2026-12-10. De grondslag volgt doel.ts: B-001
+  // art. 5.1.1 lid 1, voor art. 2.3.5.
+  besluitVoorbereiden: {
+    code: 'besluit voorbereiden',
+    uitleg:
+      'Je ziet de aanvraag bij deze melding en bereidt het besluit erop voor (Wmo 2015, art. 5.1.1 lid 1, voor ' +
+      'art. 2.3.5).',
+    audit:
+      'Deze raadpleging komt met dit doel in de audittrail; een aanvraag registreren, het concept opslaan en ' +
+      'aanbieden ook.',
+  },
+  // Besluiten (PL6), `/besluiten` en `/besluiten/:aanvraag`: `GET /besluiten` schrijft per getoonde zaak `raadplegen`
+  // met het doel van de rol waarmee ze getoond wordt: `besluit toetsen` voor wat op de toets wacht, `besluit nemen`
+  // voor wat op vaststellen wacht (besluiten.ts, vaststellen.ts; nagekeken op 2026-12-10). [A] Een scherm met twee
+  // doelen, zonder het doel als veld in de API: het tweede staat in de zin over de audit, zoals bij de
+  // teamwerkvoorraad. De grondslag van beide doelen is een eigen lezing (doel.ts, ADR-0037 optie 6A).
+  besluitToetsen: {
+    code: 'besluit toetsen',
+    uitleg:
+      'Je ziet de conceptbeschikkingen die op de toets wachten, met de aanvraag, het verstrekte verslag en het ' +
+      'concept (Wmo 2015, art. 5.1.1 lid 1, voor art. 2.3.5; R-029).',
+    audit:
+      'Elke zaak die je ziet komt met dit doel in de audittrail, goedkeuren en terugsturen ook. Heb je ook de rol ' +
+      'besluitvormer, dan komt wat op vaststellen wacht erin met het doel besluit nemen.',
+  },
+  besluitNemen: {
+    code: 'besluit nemen',
+    uitleg:
+      'Je ziet de conceptbeschikkingen die op vaststellen wachten, met de aanvraag, het verstrekte verslag en het ' +
+      'concept (Wmo 2015, art. 5.1.1 lid 1, voor art. 2.3.5; R-030).',
+    audit: 'Elke zaak die je ziet komt met dit doel in de audittrail, vaststellen en bekendmaken ook.',
+  },
 } as const satisfies Record<string, Doel>;
 
 export function Doelbalk({ doel }: { doel: Doel }) {

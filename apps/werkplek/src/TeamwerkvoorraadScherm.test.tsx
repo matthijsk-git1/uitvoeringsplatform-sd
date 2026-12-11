@@ -43,7 +43,7 @@ describe('teamwerkvoorraad (ingelogd als teamleider)', () => {
       within(await tabel())
         .getAllByRole('columnheader')
         .map((k) => k.textContent),
-    ).toEqual(['Melding', 'Meldingsdatum', 'Einde onderzoek', 'Termijn', 'Status', 'Team', 'Toegewezen', 'Actie']);
+    ).toEqual(['Melding', 'Meldingsdatum', 'Einde termijn', 'Termijn', 'Status', 'Team', 'Toegewezen', 'Actie']);
   });
 
   it('de meldingen in de volgorde van de API, met termijn, uitleg, status en de naam van het team', async () => {

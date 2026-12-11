@@ -16,7 +16,7 @@ import { Termijn } from './Termijn';
 const KOLOMMEN = [
   { kop: 'Melding' },
   { kop: 'Meldingsdatum' },
-  { kop: 'Einde onderzoek' },
+  { kop: 'Einde termijn' },
   { kop: 'Termijn' },
   { kop: 'Status' },
   { kop: 'Actie', verborgen: true },
@@ -64,7 +64,7 @@ export function WerkvoorraadScherm({ peildatum }: { peildatum: string | undefine
       )}
       {werkvoorraad && werkvoorraad.meldingen.length > 0 && (
         <Tabel
-          bijschrift="Werkvoorraad: meldingen op volgorde van het einde van de onderzoekstermijn"
+          bijschrift="Werkvoorraad: meldingen op volgorde van het einde van de lopende termijn"
           kolommen={KOLOMMEN}
           rijen={werkvoorraad.meldingen.map((m) => ({
             sleutel: m.id,

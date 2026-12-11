@@ -110,6 +110,16 @@ export function ZaakScherm({
         </Kaart>
       )}
       {stand.soort === 'gevonden' && <NaarDeDocumenten id={id} peildatum={peildatum} />}
+      {/* De aanvraag en het besluit (W6): een eigen scherm met een eigen raadpleging en een eigen doel. */}
+      {stand.soort === 'gevonden' && (
+        <Kaart titel="Aanvraag en besluit">
+          <Paragraph>
+            <Link href={metPeildatum(`/meldingen/${encodeURIComponent(id)}/besluit`, peildatum)}>
+              Naar de aanvraag en het besluit bij melding {id}
+            </Link>
+          </Paragraph>
+        </Kaart>
+      )}
     </>
   );
 }
@@ -154,7 +164,13 @@ function Zaak({
           <dt>Meldingsdatum</dt>
           <dd>{datum(m.meldingsdatum)}</dd>
           <dt>Einde onderzoek</dt>
-          <dd>{m.einddatum ? datum(m.einddatum) : 'onbekend'}</dd>
+          <dd>{m.eindeOnderzoekstermijn ? datum(m.eindeOnderzoekstermijn) : 'onbekend'}</dd>
+          {m.termijn === 'beslistermijn' && (
+            <>
+              <dt>Einde beslistermijn</dt>
+              <dd>{m.einddatum ? datum(m.einddatum) : 'onbekend'}</dd>
+            </>
+          )}
           <dt>Termijn</dt>
           <dd>
             <Termijn melding={m} />

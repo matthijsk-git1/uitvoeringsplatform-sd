@@ -215,6 +215,30 @@ Aanvulling (2026-12-10, de werkvoorraad, stap B5) [F]:
   Voorgelegd aan Matthijs (2026-12-10); de golden case is van hem.
 - Een aanvraag telt vanaf de aanvraagdatum: met een eerdere peildatum (ADR-0015) loopt nog de onderzoekstermijn.
 
+Aanvulling (2026-12-10, voorbereiden en toetsen, stap B6) [F]:
+
+- De stand wordt afgeleid uit de laatste versie van het concept: niet aangeboden `concept`; aangeboden en de
+  instelling `nooit`, of goedgekeurd, `wacht op vaststellen`; aangeboden zonder toets `wacht op toets`; teruggestuurd
+  `teruggestuurd`. Een nieuwe versie is weer `concept`, ook na een goedkeuring; de reden van de laatste terugsturing
+  blijft zichtbaar tot de volgende toets.
+- Opslaan en aanbieden schrijven beide de handeling `beschikking voorbereiden`; er is geen eigen handeling voor
+  aanbieden (optie 6A). Dezelfde inhoud nog eens opslaan voegt geen versie toe, zodat een goedkeuring niet ongemerkt
+  vervalt.
+- Aanbieden, goedkeuren en terugsturen noemen de versie die de gebruiker zag; is dat niet de laatste, dan 409 met de
+  reden `concept veranderd` (zoals `bijgewerkt` bij het verslag, ADR-0028 B5).
+- De routes: `GET /meldingen/:id/beschikking`, `PUT .../concept` en `POST .../aanbieden` voor de consulent van de
+  melding (404 met een auditregel als het niet mag); `GET /besluiten` voor de rol toetser of besluitvormer (anders
+  403 zonder auditregel, zoals de teamwerkvoorraad); `GET /besluiten/:aanvraag`, `POST .../goedkeuren` en
+  `POST .../terugsturen` op rol en doel (zonder de rol 403 mét een auditregel, optie 3A). De toetser opent alleen wat
+  op de toets wacht, de besluitvormer alleen wat op vaststellen wacht; anders 404 met een auditregel.
+- De lezende route van de consulent leest de melding via de poort met de lock (ADR-0033); een bezette melding geeft
+  503 met de auditregel `raadplegen bezet`.
+- [A] De naam van de gemeente op de beschikking is de naam uit de configuratie met een hoofdletter. [Q] Een eigen
+  veld voor de officiële naam als die afwijkt.
+- [Q] Eenheid en frequentie van de omvang zijn vrije korte tekst (hoogstens 40 tekens); de codelijsten van B-002
+  horen bij de toewijzing in fase C.
+- "Wie zag mijn gegevens" herleidt het objecttype `beschikking` via de aanvraag naar de melding.
+
 ## Gevolgen
 
 - Positief:

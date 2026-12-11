@@ -206,7 +206,10 @@ Labels: [F] feit met bron, [P] voorstel of eigen productregel, [A] aanname, [Q] 
   - [Q] Het verslag is geen advies in de zin van B-007 art. 3:49 [A] (besluit 7).
   - [Q] Sjablonen per gemeente en per voorziening (I-013): een wens zonder bron.
 - Golden cases (concept): V-E16, V-E17 en V-E18
-- Code: nog niet gebouwd (fase B, stap B6)
+- Code: het sjabloon, de vorm en wat ontbreekt in `apps/api/src/wmo-aanvraag/domain/conceptbeschikking.ts`; opslaan en
+  aanbieden in `application/beschikking-voorbereiden.ts` (`GET /meldingen/:id/beschikking`,
+  `PUT /meldingen/:id/beschikking/concept` en `POST /meldingen/:id/beschikking/aanbieden`, stap B6). Eenheid en
+  frequentie van de omvang zijn vrije korte tekst; [Q] de codelijsten van B-002 volgen in fase C
 
 ## R-029 Toetsen
 
@@ -246,7 +249,9 @@ Labels: [F] feit met bron, [P] voorstel of eigen productregel, [A] aanname, [Q] 
   - [Q] De flows zeiden: "wil de consulent afwijken van de standaardroute, dan vraagt het systeem een motivering".
     Dat vervalt in stap 8: de instelling is altijd of nooit (plan, aannames).
 - Golden cases (concept): V-E16; V-E19 tot en met V-E22
-- Code: nog niet gebouwd (fase B, stap B1 en B6)
+- Code: de stand en "eigen zaak" in `apps/api/src/wmo-aanvraag/domain/conceptbeschikking.ts`; de lijst, inzien,
+  goedkeuren en terugsturen in `application/besluiten.ts` (`GET /besluiten`, `GET /besluiten/:aanvraag`,
+  `POST /besluiten/:aanvraag/goedkeuren` en `.../terugsturen`, stap B6). De rollen in de tokencontrole (stap B1)
 
 ## R-030 Vaststellen en bekendmaken
 

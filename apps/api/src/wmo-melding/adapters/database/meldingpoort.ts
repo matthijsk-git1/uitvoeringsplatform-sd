@@ -2,6 +2,7 @@ import type { Transaction } from 'kysely';
 import type { Schema } from '../../../database/schema.js';
 import type { Meldingpoort } from '../../application/meldingpoort.js';
 import { parseStatus } from '../../domain/status.js';
+import { onderwerpenVan, versiesVan } from './verslag-opslag.js';
 
 /**
  * De poort van wmo-melding voor de context wmo-aanvraag (ADR-0037, optie 1A), binnen de transactie van de aanroeper,
@@ -60,6 +61,18 @@ export function meldingpoortIn(trx: Transaction<Schema>): Meldingpoort {
           beslissing_tot: b.beslissingTot,
         })
         .execute();
+    },
+    laatsteVerstrekteVersie: async (melding) => {
+      const kop = await trx.selectFrom('verslag').select('id').where('melding', '=', melding).executeTakeFirst();
+      if (kop === undefined) return undefined;
+      const laatste = (await versiesVan(trx, kop.id)).at(-1);
+      if (laatste === undefined) return undefined;
+      return {
+        verslag: kop.id,
+        versie: laatste.versie,
+        verstrektOp: laatste.verstrektOp,
+        onderwerpen: await onderwerpenVan(trx, kop.id, laatste.versie),
+      };
     },
   };
 }

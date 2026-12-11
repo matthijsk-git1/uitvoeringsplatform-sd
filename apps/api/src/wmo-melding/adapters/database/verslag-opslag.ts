@@ -38,7 +38,7 @@ const onderwerpUit = (o: {
   herkomst: o.herkomst,
 });
 
-async function versiesVan(db: Kysely<Schema> | Transaction<Schema>, verslag: string) {
+export async function versiesVan(db: Kysely<Schema> | Transaction<Schema>, verslag: string) {
   const rijen = await db
     .selectFrom('verslagversie')
     .select(['versie', 'verstrekt_op', 'verstrekt_aan'])
@@ -52,7 +52,7 @@ async function versiesVan(db: Kysely<Schema> | Transaction<Schema>, verslag: str
   }));
 }
 
-async function onderwerpenVan(db: Kysely<Schema> | Transaction<Schema>, verslag: string, versie: number) {
+export async function onderwerpenVan(db: Kysely<Schema> | Transaction<Schema>, verslag: string, versie: number) {
   const rijen = await db
     .selectFrom('versieonderwerp')
     .select(['letter', 'inhoud', 'niet_van_toepassing_reden', 'herkomst'])

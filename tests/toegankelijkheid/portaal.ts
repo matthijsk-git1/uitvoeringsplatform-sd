@@ -262,6 +262,30 @@ try {
   await pagina.getByRole('heading', { level: 1, name: 'Uw melding is ontvangen' }).waitFor();
   await controleer(pagina, 'een bericht');
 
+  // De aanvraag (R-025): het formulier, de fout zonder keuze, de ontvangstbevestiging, het blok bij de melding en het
+  // bericht. Het verslag is hierboven verstrekt, dus aanvragen kan (R-016). Eén aanvraag bij de melding van deze run.
+  await pagina.goto(url(`/meldingen/${encodeURIComponent(melding)}`));
+  await pagina.getByRole('link', { name: 'Aanvraag doen' }).click();
+  await pagina.getByRole('heading', { level: 1, name: 'Aanvraag doen' }).waitFor();
+  await controleer(pagina, 'aanvraag doen');
+  await pagina.getByRole('button', { name: 'Aanvraag bevestigen' }).click();
+  await pagina.getByText('Kies wat u aanvraagt.').waitFor();
+  await controleer(pagina, 'aanvraag doen, zonder keuze');
+  await pagina.getByRole('radio', { name: 'hulp bij het huishouden' }).check();
+  await pagina.getByRole('button', { name: 'Aanvraag bevestigen' }).click();
+  await pagina.getByRole('heading', { level: 1, name: 'Uw aanvraag is ontvangen' }).waitFor();
+  await controleer(pagina, 'aanvraag ontvangen');
+  await pagina.getByRole('link', { name: 'Terug naar de melding' }).click();
+  await pagina.getByText(/^U heeft op .+ hulp bij het huishouden aangevraagd\.$/).waitFor();
+  await controleer(pagina, 'een eigen melding met een aanvraag');
+  await pagina.goto(url('/berichten'));
+  await pagina
+    .getByRole('link', { name: /^Ontvangstbevestiging van uw aanvraag van / })
+    .first()
+    .click();
+  await pagina.getByRole('heading', { level: 1, name: 'Uw aanvraag is ontvangen' }).waitFor();
+  await controleer(pagina, 'een bericht bij de aanvraag');
+
   await pagina.goto(url('/meldingen/bestaat-niet'));
   await pagina.getByRole('alert').waitFor();
   await controleer(pagina, 'melding niet gevonden');

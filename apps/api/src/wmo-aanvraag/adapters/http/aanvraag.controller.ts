@@ -4,6 +4,7 @@ import {
   ConflictException,
   Controller,
   ForbiddenException,
+  Get,
   HttpCode,
   Inject,
   Param,
@@ -17,6 +18,7 @@ import { alsHttpFout, leesMeldingId } from '../../../wmo-melding/adapters/http/w
 import { AanvraagRegistreren } from '../../application/aanvraag-registreren.js';
 import { type Aangevraagd, AanvraagGeweigerd, AlAangevraagd } from '../../application/aanvraag-vastleggen.js';
 import { AanvraagDoen } from '../../application/aanvragen.js';
+import { type EigenAanvraag, EigenAanvraagInzien } from '../../application/eigen-aanvraag.js';
 
 // Invoer aan de grens altijd met Zod (security.md). Alleen de vorm; of de voorziening, de weg en de dag kloppen,
 // toetst de use case, zodat een fout in de inhoud 422 met een auditregel geeft en geen 400 zonder (R-025).
@@ -55,6 +57,7 @@ export class AanvraagController {
   constructor(
     @Inject(AanvraagDoen) private readonly doen: AanvraagDoen,
     @Inject(AanvraagRegistreren) private readonly registreren: AanvraagRegistreren,
+    @Inject(EigenAanvraagInzien) private readonly inzien: EigenAanvraagInzien,
   ) {}
 
   /** Alleen de cliënt; anders 404 met een auditregel. 409 bij een tweede aanvraag, 422 als het nog niet kan. */
@@ -75,6 +78,25 @@ export class AanvraagController {
         { id: gebruiker.id, gemeente: gebruiker.gemeente, rollen: gebruiker.rollen, bsn: gebruiker.bsn },
         melding,
         invoer,
+      );
+    } catch (fout) {
+      throw alsHttpFoutVanAanvraag(fout);
+    }
+  }
+
+  /**
+   * Wat de cliënt bij "mijn zaak" over de aanvraag ziet: de aanvraag met de uiterste beslisdatum en of het besluit is
+   * bekendgemaakt, of de lijst met voorzieningen om uit te kiezen. Alleen de cliënt; anders 404 met een auditregel.
+   */
+  @Get('portaal/meldingen/:id/aanvraag')
+  @Rollen('inwoner')
+  async eigenAanvraag(@HuidigeGebruiker() gebruiker: Gebruiker, @Param('id') id: unknown): Promise<EigenAanvraag> {
+    const melding = leesMeldingId(id);
+    if (gebruiker.bsn === undefined) throw new ForbiddenException();
+    try {
+      return await this.inzien.inzien(
+        { id: gebruiker.id, gemeente: gebruiker.gemeente, rollen: gebruiker.rollen, bsn: gebruiker.bsn },
+        melding,
       );
     } catch (fout) {
       throw alsHttpFoutVanAanvraag(fout);

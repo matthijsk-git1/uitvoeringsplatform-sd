@@ -40,6 +40,33 @@ export const eigenZaakSchema = eigenMeldingSchema.extend({
   }),
   persoonlijkPlan: z.object({ totEnMet: z.string(), ontvangen: z.array(z.string()) }),
 });
+// De aanvraag bij "mijn zaak" (R-025, R-030): zonder aanvraag de lijst met voorzieningen om uit te kiezen en of de
+// inwoner instemde met berichten via het portaal; met een aanvraag wat is aangevraagd, de uiterste beslisdatum en of
+// het besluit is bekendgemaakt.
+export const eigenAanvraagSchema = z.object({
+  aanvraag: z
+    .object({
+      id: z.string(),
+      aanvraagdatum: z.string(),
+      voorziening: z.object({ naam: z.string() }),
+      beslistermijn: termijnSchema,
+      besluitBekendgemaaktOp: z.string().nullable(),
+    })
+    .nullable(),
+  voorzieningen: z.array(z.object({ id: z.string(), naam: z.string() })),
+  instemmingPortaal: z.boolean(),
+});
+/** De ontvangstbevestiging na het aanvragen (R-025; Awb art. 2:17). */
+export const aangevraagdSchema = z.object({
+  id: z.string(),
+  melding: z.string(),
+  bevestiging: z.object({
+    aanvraagdatum: z.string(),
+    ontvangenOp: z.string().nullable(),
+    voorziening: z.object({ naam: z.string() }),
+    beslistermijn: termijnSchema,
+  }),
+});
 const reactieSchema = z.object({
   verslag: z.enum(['klopt', 'klopt niet']),
   oplossing: z.enum(['eens', 'niet eens', 'niet opgegeven']),
@@ -200,7 +227,16 @@ export const eigenVerslagSchema = z.object({
 // gesloten lijsten; een onbekende waarde is een fout, geen lege regel.
 const raadplegingSchema = z.object({
   datum: z.string(),
-  rol: z.enum(['consulent', 'teamleider', 'automatisch', 'beheer', 'melder namens', 'overig']),
+  rol: z.enum([
+    'consulent',
+    'teamleider',
+    'toetser',
+    'besluitvormer',
+    'automatisch',
+    'beheer',
+    'melder namens',
+    'overig',
+  ]),
   wat: z.enum(['bekeken', 'vastgelegd']),
   doel: z.string(),
   aantal: z.number().int().positive(),
@@ -225,6 +261,8 @@ export type EigenGegevens = z.infer<typeof eigenGegevensSchema>;
 export type Ingediend = z.infer<typeof ingediendSchema>;
 export type EigenMelding = z.infer<typeof eigenMeldingSchema>;
 export type EigenZaak = z.infer<typeof eigenZaakSchema>;
+export type EigenAanvraag = z.infer<typeof eigenAanvraagSchema>;
+export type Aangevraagd = z.infer<typeof aangevraagdSchema>;
 export type EigenVerslag = z.infer<typeof eigenVerslagSchema>;
 export type Reactie = z.infer<typeof reactieSchema>;
 export type CorrectieInHetVerslag = z.infer<typeof correctieInHetVerslagSchema>;
@@ -313,6 +351,23 @@ export async function haalEigenZaak(id: string): Promise<EigenZaak | undefined> 
   const antwoord = await fetch(`/api/portaal/meldingen/${encodeURIComponent(id)}`);
   if (antwoord.status === 404) return undefined;
   return json(antwoord, eigenZaakSchema);
+}
+
+/** De aanvraag bij een eigen melding (R-025); undefined als de melding niet bestaat of niet van jou is (404). */
+export async function haalEigenAanvraag(id: string): Promise<EigenAanvraag | undefined> {
+  const antwoord = await fetch(`/api/portaal/meldingen/${encodeURIComponent(id)}/aanvraag`);
+  if (antwoord.status === 404) return undefined;
+  return json(antwoord, eigenAanvraagSchema);
+}
+
+/** Een aanvraag doen voor één voorziening uit de lijst van de gemeente (R-025). */
+export async function vraagAan(id: string, voorziening: string): Promise<Aangevraagd> {
+  const antwoord = await fetch(`/api/portaal/meldingen/${encodeURIComponent(id)}/aanvraag`, {
+    method: 'POST',
+    headers: { ...CSRF, 'content-type': 'application/json' },
+    body: JSON.stringify({ voorziening }),
+  });
+  return json(antwoord, aangevraagdSchema);
 }
 
 /** Het verslag van een eigen melding; undefined als er nog geen verstrekt verslag is of het niet van jou is (404). */

@@ -5,6 +5,7 @@ import { Kop } from '@uitvoeringsplatform/design-system/kop';
 import { Mededeling } from '@uitvoeringsplatform/design-system/mededeling';
 import { useEffect, useState } from 'react';
 import { haalIk, logUit } from './bff';
+import { AanvraagScherm } from './AanvraagScherm';
 import { BerichtenScherm, BerichtScherm } from './BerichtenScherm';
 import { CorrectieScherm } from './CorrectieScherm';
 import { MeldenScherm } from './MeldenScherm';
@@ -66,6 +67,7 @@ export function App({ navigeer = (url: string) => window.location.assign(url) }:
         {stand.soort === 'ingelogd' && pagina.soort === 'melden' && <MeldenScherm />}
         {stand.soort === 'ingelogd' && pagina.soort === 'zaak' && <ZaakScherm id={pagina.id} />}
         {stand.soort === 'ingelogd' && pagina.soort === 'verslag' && <VerslagScherm id={pagina.id} />}
+        {stand.soort === 'ingelogd' && pagina.soort === 'aanvragen' && <AanvraagScherm id={pagina.id} />}
         {stand.soort === 'ingelogd' && pagina.soort === 'berichten' && <BerichtenScherm />}
         {stand.soort === 'ingelogd' && pagina.soort === 'bericht' && <BerichtScherm id={pagina.id} />}
         {stand.soort === 'ingelogd' && pagina.soort === 'raadplegingen' && <RaadplegingenScherm />}

@@ -1,0 +1,90 @@
+import { actorVanInwoner } from '../../wmo-melding/application/actor-van-inwoner.js';
+import type { PortaalLezer } from '../../wmo-melding/application/eigen-zaak-inzien.js';
+import type { Inwoner } from '../../wmo-melding/application/melding-indienen.js';
+import { MeldingNietGevonden } from '../../wmo-melding/application/melding-inzien.js';
+import type { Doel } from '../../wmo-melding/domain/doel.js';
+import { toetsDoel } from '../../wmo-melding/domain/rol-doel.js';
+import type { Voorziening } from '../domain/aanvraag.js';
+import { bepaalBeslistermijn } from '../domain/beslistermijn.js';
+import type { Beschikkingtransacties } from './beschikkingopslag.js';
+
+// R-025 en R-030 in het portaal (docs/context/wmo-aanvraag/regels.md): wat de cliënt bij "mijn zaak" over de
+// aanvraag ziet. Zonder aanvraag de lijst met voorzieningen waaruit hij kiest (PL3) en of hij instemde met berichten
+// via het portaal (besluit 9: het portaal toont de instemming opnieuw bij het aanvragen). Met een aanvraag wat is
+// aangevraagd, de uiterste beslisdatum (R-026) en of het besluit is bekendgemaakt; de beschikking zelf leest hij als
+// bericht (R-021). Alleen de cliënt, met het doel `eigen zaak volgen`; een ander krijgt 404 met een auditregel,
+// zoals bij "mijn zaak" (R-007). Of aanvragen nu kan (R-016) staat al in "mijn zaak".
+
+const DOEL: Doel = 'eigen zaak volgen';
+
+export interface EigenAanvraag {
+  /** Null zolang er geen aanvraag is. */
+  readonly aanvraag: {
+    readonly id: string;
+    /** JJJJ-MM-DD */
+    readonly aanvraagdatum: string;
+    readonly voorziening: { readonly naam: string };
+    readonly beslistermijn: { readonly einddatum: string; readonly uitleg: string };
+    /** De dagtekening van de beschikking (JJJJ-MM-DD), of null zolang ze niet is bekendgemaakt. */
+    readonly besluitBekendgemaaktOp: string | null;
+  } | null;
+  /** De lijst van de gemeente, op naam (PL3). */
+  readonly voorzieningen: readonly Voorziening[];
+  /** Stemde de cliënt in met berichten via het portaal (B-007 art. 2:8)? */
+  readonly instemmingPortaal: boolean;
+}
+
+/** Vaste velden, ook genest; een test bewaakt dat er niets bij komt (zoals ADR-0024 P6). */
+export const EIGEN_AANVRAAG_VELDEN = {
+  antwoord: ['aanvraag', 'voorzieningen', 'instemmingPortaal'],
+  aanvraag: ['id', 'aanvraagdatum', 'voorziening', 'beslistermijn', 'besluitBekendgemaaktOp'],
+} as const;
+
+export class EigenAanvraagInzien {
+  constructor(
+    private readonly portaal: PortaalLezer,
+    private readonly transacties: Beschikkingtransacties,
+  ) {}
+
+  async inzien(inwoner: Inwoner, melding: string): Promise<EigenAanvraag> {
+    const { gemeente } = inwoner;
+    const persoon = await this.portaal.persoonMetBsn(gemeente, inwoner.bsn);
+    const rollen = persoon === undefined ? [] : await this.portaal.rollenBij(gemeente, melding, persoon);
+    const toegestaan =
+      inwoner.rollen.includes('inwoner') && toetsDoel(inwoner.rollen, DOEL).toegestaan && rollen.includes('cliënt');
+
+    const gevonden = await this.transacties.binnen(gemeente, async (opslag): Promise<EigenAanvraag | undefined> => {
+      const beeld = toegestaan && persoon !== undefined ? await lees(persoon) : undefined;
+      await opslag.schrijfAudit({
+        ...actorVanInwoner(inwoner, persoon),
+        handeling: beeld ? 'raadplegen' : 'raadplegen geweigerd',
+        objecttype: 'melding',
+        objectId: melding,
+        doel: DOEL,
+      });
+      return beeld;
+
+      async function lees(cliënt: string): Promise<EigenAanvraag> {
+        const aanvraag = await opslag.aanvraagBij(melding);
+        const bekendmaking = aanvraag && (await opslag.bekendmaking(aanvraag.id));
+        const termijn = aanvraag && bepaalBeslistermijn(aanvraag.aanvraagdatum);
+        return {
+          aanvraag:
+            aanvraag === undefined || termijn === undefined
+              ? null
+              : {
+                  id: aanvraag.id,
+                  aanvraagdatum: aanvraag.aanvraagdatum,
+                  voorziening: { naam: aanvraag.voorziening.naam },
+                  beslistermijn: { einddatum: termijn.einddatum, uitleg: termijn.uitleg },
+                  besluitBekendgemaaktOp: bekendmaking?.dagtekening ?? null,
+                },
+          voorzieningen: (await opslag.voorzieningen()).map(({ id, naam }) => ({ id, naam })),
+          instemmingPortaal: await opslag.heeftInstemming(cliënt),
+        };
+      }
+    });
+    if (gevonden === undefined) throw new MeldingNietGevonden();
+    return gevonden;
+  }
+}

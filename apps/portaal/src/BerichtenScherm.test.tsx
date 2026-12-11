@@ -278,6 +278,19 @@ describe('de beschikking als bericht (R-030, R-021; V-E27, V-E28)', () => {
     expect(link.getAttribute('href')).toBe(`/berichten/${beschikking.id}`);
   });
 
+  it('opmaak of script in de motivering staat er als gewone tekst (dreigingsmodel besluit.md, BS-T7)', async () => {
+    const motivering = 'Zie <b>het verslag</b><img src=x onerror="document.title=1"><script>document.title=2</script>';
+    window.history.replaceState({}, '', `/berichten/${beschikking.id}`);
+    bff.routes[`GET /api/portaal/berichten/${beschikking.id}`] = () => ({
+      status: 200,
+      lichaam: { ...beschikking, inhoud: { ...beschikking.inhoud, motivering } },
+    });
+    const { container } = render(<App />);
+
+    expect(await screen.findByText(motivering)).toBeTruthy();
+    expect(container.querySelector('b, img, script')).toBeNull();
+  });
+
   it('het bericht: het besluit, de motivering, de rechtsmiddelen met de laatste dag, namens wie en de dagtekening', async () => {
     window.history.replaceState({}, '', `/berichten/${beschikking.id}`);
     bff.routes[`GET /api/portaal/berichten/${beschikking.id}`] = () => ({ status: 200, lichaam: beschikking });

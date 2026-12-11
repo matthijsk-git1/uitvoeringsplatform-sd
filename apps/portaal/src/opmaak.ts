@@ -23,12 +23,24 @@ export function dagVan(tijdstip: string): string {
   return dagOpmaak.format(new Date(tijdstip));
 }
 
+const tijdOpmaak = new Intl.DateTimeFormat('nl-NL', {
+  hour: '2-digit',
+  minute: '2-digit',
+  timeZone: 'Europe/Amsterdam',
+});
+
+/** De dag en de tijd van een tijdstip (ISO), in Nederlandse tijd: "8 februari 2027 om 10:15 uur". */
+export function dagEnTijdVan(tijdstip: string): string {
+  return `${dagVan(tijdstip)} om ${tijdOpmaak.format(new Date(tijdstip))} uur`;
+}
+
 /** Welke pagina de URL noemt. Gewone links en volledige paginaladingen; geen router nodig. */
 export type Pagina =
   | { soort: 'mijn zaken' }
   | { soort: 'melden' }
   | { soort: 'zaak'; id: string }
   | { soort: 'verslag'; id: string }
+  | { soort: 'aanvragen'; id: string }
   | { soort: 'correctie'; id: string; correctie: string }
   | { soort: 'berichten' }
   | { soort: 'raadplegingen' }
@@ -46,6 +58,8 @@ export function paginaUitPad(pad: string): Pagina {
   }
   const verslag = /^\/meldingen\/([^/]+)\/verslag\/?$/.exec(pad)?.[1];
   if (verslag) return { soort: 'verslag', id: decodeURIComponent(verslag) };
+  const aanvragen = /^\/meldingen\/([^/]+)\/aanvragen\/?$/.exec(pad)?.[1];
+  if (aanvragen) return { soort: 'aanvragen', id: decodeURIComponent(aanvragen) };
   const id = /^\/meldingen\/([^/]+)\/?$/.exec(pad)?.[1];
   return id ? { soort: 'zaak', id: decodeURIComponent(id) } : { soort: 'mijn zaken' };
 }

@@ -45,6 +45,34 @@ export const raadplegingen: Raadpleging[] = [
   },
 ];
 
+/** Na een aanvraag en een besluit (R-029, R-030): wie het besluit controleerde en wie het nam, zonder naam. */
+export const raadplegingenMetBesluit: Raadpleging[] = [
+  {
+    datum: '2026-11-24',
+    rol: 'besluitvormer',
+    wat: 'vastgelegd',
+    doel: 'het besluit op uw aanvraag nemen',
+    aantal: 1,
+    meldingsdatum: zaak.meldingsdatum,
+  },
+  {
+    datum: '2026-11-23',
+    rol: 'toetser',
+    wat: 'bekeken',
+    doel: 'het besluit op uw aanvraag controleren',
+    aantal: 1,
+    meldingsdatum: zaak.meldingsdatum,
+  },
+  {
+    datum: '2026-11-20',
+    rol: 'consulent',
+    wat: 'vastgelegd',
+    doel: 'een besluit op uw aanvraag voorbereiden',
+    aantal: 2,
+    meldingsdatum: zaak.meldingsdatum,
+  },
+];
+
 /** Een melding namens: de persoon die namens de inwoner meldde (WZ10, V-WZ2). */
 export const raadplegingenBijEenMeldingNamens: Raadpleging[] = [
   {

@@ -18,6 +18,7 @@ import { TESTBSN_A, TESTBSN_B } from '../../../testhulp/bsn.testhulp.js';
 import type { PortaalLezer } from '../../../wmo-melding/application/eigen-zaak-inzien.js';
 import { AanvraagRegistreren } from '../../application/aanvraag-registreren.js';
 import { AanvraagDoen } from '../../application/aanvragen.js';
+import { EIGEN_AANVRAAG_VELDEN, EigenAanvraagInzien } from '../../application/eigen-aanvraag.js';
 import { GeheugenAanvraagopslag } from '../../application/geheugen-aanvraagopslag.testhulp.js';
 import { AanvraagController } from './aanvraag.controller.js';
 
@@ -60,6 +61,7 @@ const nieuwId = () => String((teller += 1));
   providers: [
     { provide: AanvraagDoen, useValue: new AanvraagDoen(portaal, perGemeente, () => NU, nieuwId) },
     { provide: AanvraagRegistreren, useValue: new AanvraagRegistreren(perGemeente, () => NU, nieuwId) },
+    { provide: EigenAanvraagInzien, useValue: new EigenAanvraagInzien(portaal, perGemeente) },
   ],
 })
 class TestModule {}
@@ -93,6 +95,7 @@ beforeEach(() => {
   opslag.audit = [];
   opslag.aanvragen = [];
   opslag.berichten = [];
+  opslag.beschikkingen = [];
   opslag.meldingen = [
     {
       id: 'M-1',
@@ -282,6 +285,85 @@ describe('POST /meldingen/:id/aanvraag (R-025, registreren door de consulent)', 
     const token = await medewerker('u-fatima', ['consulent']);
 
     expect((await post(pad, token, { ...REGISTRATIE, aanvraagdatum: '2027-01-01' })).status).toBe(400);
+    expect(handelingen()).toEqual([]);
+  });
+});
+
+describe('GET /portaal/meldingen/:id/aanvraag (R-025, R-030)', () => {
+  const pad = '/portaal/meldingen/M-1/aanvraag';
+  const get = async (p: string, token: string | undefined) =>
+    fetch(`${basis}${p}`, { headers: token ? { authorization: `Bearer ${token}` } : {} });
+
+  it('de cliënt zonder aanvraag: de lijst met voorzieningen en de instemming; no-store; een auditregel', async () => {
+    const antwoord = await get(pad, await inwoner(TESTBSN_A));
+
+    expect(antwoord.status).toBe(200);
+    expect(antwoord.headers.get('cache-control')).toBe('no-store');
+    const lichaam = (await antwoord.json()) as Record<string, unknown>;
+    expect(lichaam).toEqual({
+      aanvraag: null,
+      voorzieningen: [
+        { id: 'begeleiding', naam: 'begeleiding' },
+        { id: 'hulp-bij-het-huishouden', naam: 'hulp bij het huishouden' },
+      ],
+      instemmingPortaal: true,
+    });
+    expect(Object.keys(lichaam).sort()).toEqual([...EIGEN_AANVRAAG_VELDEN.antwoord].sort());
+    expect(
+      opslag.audit.map((a) => `${a.regel.actor} ${a.regel.handeling} ${a.regel.objecttype} ${a.regel.doel}`),
+    ).toEqual(['P-1 raadplegen melding eigen zaak volgen']);
+  });
+
+  it('na het aanvragen: wat is aangevraagd en de uiterste beslisdatum; na het bekendmaken ook de dagtekening', async () => {
+    await post(pad, await inwoner(TESTBSN_A), AANVRAAG);
+
+    const eerst = (await (await get(pad, await inwoner(TESTBSN_A))).json()) as { aanvraag: Record<string, unknown> };
+    expect(eerst.aanvraag).toEqual({
+      id: 'A-1',
+      aanvraagdatum: '2027-02-08',
+      voorziening: { naam: 'hulp bij het huishouden' },
+      beslistermijn: {
+        einddatum: '2027-02-22',
+        uitleg:
+          'De gemeente beslist uiterlijk op 22 februari 2027: twee weken na de aanvraag van 8 februari 2027 (Wmo 2015, art. 2.3.5 lid 2).',
+      },
+      besluitBekendgemaaktOp: null,
+    });
+    expect(Object.keys(eerst.aanvraag).sort()).toEqual([...EIGEN_AANVRAAG_VELDEN.aanvraag].sort());
+
+    opslag.beschikkingen.push({
+      aanvraag: 'A-1',
+      dagtekening: '2027-02-15',
+      bekendgemaaktOp: '2027-02-15T10:00:00.000Z',
+    } as (typeof opslag.beschikkingen)[number]);
+    const daarna = (await (await get(pad, await inwoner(TESTBSN_A))).json()) as { aanvraag: Record<string, unknown> };
+    expect(daarna.aanvraag.besluitBekendgemaaktOp).toBe('2027-02-15');
+  });
+
+  it('zonder instemming met het portaal: instemmingPortaal is false', async () => {
+    opslag.instemmingen = new Set();
+
+    expect(await (await get(pad, await inwoner(TESTBSN_A))).json()).toMatchObject({ instemmingPortaal: false });
+  });
+
+  it('wie namens de cliënt meldde, is niet de cliënt: 404 met een auditregel', async () => {
+    const antwoord = await get(pad, await inwoner(TESTBSN_B));
+
+    expect(antwoord.status).toBe(404);
+    expect(handelingen()).toEqual(['vlietdorp: raadplegen geweigerd M-1']);
+  });
+
+  it('een inwoner van een andere gemeente met hetzelfde BSN: 404, de auditregel in die gemeente', async () => {
+    const antwoord = await get(pad, await inwoner(TESTBSN_A, 'heuvelstad'));
+
+    expect(antwoord.status).toBe(404);
+    expect(handelingen()).toEqual(['heuvelstad: raadplegen geweigerd M-1']);
+  });
+
+  it('een consulent: 403; zonder token: 401; een ongeldig ID: 400; alle zonder auditregel', async () => {
+    expect((await get(pad, await medewerker('u-fatima', ['consulent']))).status).toBe(403);
+    expect((await get(pad, undefined)).status).toBe(401);
+    expect((await get('/portaal/meldingen/M%201/aanvraag', await inwoner(TESTBSN_A))).status).toBe(400);
     expect(handelingen()).toEqual([]);
   });
 });

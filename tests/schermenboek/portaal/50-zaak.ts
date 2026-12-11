@@ -1,15 +1,17 @@
 import type { Page } from 'playwright';
+import { aanvraagGedaan, aanvraagMetBesluit, nogGeenAanvraag } from '../../../apps/portaal/src/voorbeelden/aanvraag.ts';
 import { documenten, geenDocumenten } from '../../../apps/portaal/src/voorbeelden/documenten.ts';
 import { inwoner } from '../../../apps/portaal/src/voorbeelden/ik.ts';
 import { planOntvangen } from '../../../apps/portaal/src/voorbeelden/plan.ts';
 import { zaak, zaakMetPlan, zaakZonderVerslag } from '../../../apps/portaal/src/voorbeelden/zaak.ts';
 import { type Antwoord, nietGevonden, ok, type Scherm } from '../scherm.ts';
 
-// Eén eigen melding: termijn, hulpvraag, aanvraag (R-016), het verslag, het persoonlijk plan (R-020) en wat de
+// Eén eigen melding: termijn, hulpvraag, de aanvraag (R-016, R-025) en het besluit (R-030), het verslag, het persoonlijk plan (R-020) en wat de
 // consulent deelde (R-018). Niet gevonden of niet van u is voor het portaal hetzelfde (R-007).
 const adres = `/meldingen/${zaak.id}`;
 const ZAAK = `GET /api/portaal/meldingen/${zaak.id}`;
 const DOCUMENTEN = `GET /api/portaal/meldingen/${zaak.id}/documenten`;
+const AANVRAAG = `GET /api/portaal/meldingen/${zaak.id}/aanvraag`;
 const PLAN = `POST /api/portaal/meldingen/${zaak.id}/persoonlijk-plan`;
 
 /** Een verzonnen PDF; de nagebootste BFF kijkt niet naar de inhoud. */
@@ -21,7 +23,12 @@ async function stuurPlan(pagina: Page): Promise<void> {
 }
 
 /** De zaak met een verstrekt verslag en een gedeeld document, plus wat het plan oplevert. */
-const metPlan = (plan: Antwoord) => ({ [ZAAK]: ok(zaak), [DOCUMENTEN]: ok(documenten), [PLAN]: plan });
+const metPlan = (plan: Antwoord) => ({
+  [ZAAK]: ok(zaak),
+  [AANVRAAG]: ok(nogGeenAanvraag),
+  [DOCUMENTEN]: ok(documenten),
+  [PLAN]: plan,
+});
 
 export const scherm: Scherm = {
   titel: 'Eén eigen melding',
@@ -31,21 +38,39 @@ export const scherm: Scherm = {
       naam: 'met-verslag-en-document',
       beschrijving: 'Met een verstrekt verslag en een gedeeld document',
       adres,
-      bff: { [ZAAK]: ok(zaak), [DOCUMENTEN]: ok(documenten) },
+      bff: { [AANVRAAG]: ok(nogGeenAanvraag), [ZAAK]: ok(zaak), [DOCUMENTEN]: ok(documenten) },
       klaar: (pagina) => pagina.getByRole('link', { name: 'Offerte: traplift' }),
     },
     {
       naam: 'zonder-verslag-en-documenten',
       beschrijving: 'Nog geen verslag en nog geen gedeelde documenten; een aanvraag kan pas later',
       adres,
-      bff: { [ZAAK]: ok(zaakZonderVerslag), [DOCUMENTEN]: ok(geenDocumenten) },
+      bff: { [AANVRAAG]: ok(nogGeenAanvraag), [ZAAK]: ok(zaakZonderVerslag), [DOCUMENTEN]: ok(geenDocumenten) },
       klaar: (pagina) => pagina.getByText('Er zijn nog geen documenten met u gedeeld.'),
+    },
+    {
+      naam: 'aanvraag-gedaan',
+      beschrijving: 'De aanvraag is gedaan: wat is aangevraagd en de uiterste beslisdatum (R-025)',
+      adres,
+      bff: { [ZAAK]: ok(zaak), [AANVRAAG]: ok(aanvraagGedaan), [DOCUMENTEN]: ok(documenten) },
+      klaar: (pagina) => pagina.getByText(/^U heeft op 17 november 2026 hulp bij het huishouden aangevraagd/),
+    },
+    {
+      naam: 'besluit-bekendgemaakt',
+      beschrijving: 'Het besluit is bekendgemaakt en de melding is afgerond: de link naar de berichten (R-030)',
+      adres,
+      bff: {
+        [ZAAK]: ok({ ...zaak, status: 'afgerond' }),
+        [AANVRAAG]: ok(aanvraagMetBesluit),
+        [DOCUMENTEN]: ok(documenten),
+      },
+      klaar: (pagina) => pagina.getByRole('link', { name: 'Lees het besluit bij uw berichten' }),
     },
     {
       naam: 'plan-al-ontvangen',
       beschrijving: 'Een persoonlijk plan is al ontvangen, na de wettelijke plangelegenheid (R-VB3)',
       adres,
-      bff: { [ZAAK]: ok(zaakMetPlan), [DOCUMENTEN]: ok(documenten) },
+      bff: { [AANVRAAG]: ok(nogGeenAanvraag), [ZAAK]: ok(zaakMetPlan), [DOCUMENTEN]: ok(documenten) },
       klaar: (pagina) => pagina.getByText(/Uw persoonlijk plan is ontvangen op/),
     },
     {
@@ -60,7 +85,7 @@ export const scherm: Scherm = {
       naam: 'plan-zonder-bestand',
       beschrijving: 'Plan versturen zonder bestand: een fout bij het veld',
       adres,
-      bff: { [ZAAK]: ok(zaak), [DOCUMENTEN]: ok(documenten) },
+      bff: { [AANVRAAG]: ok(nogGeenAanvraag), [ZAAK]: ok(zaak), [DOCUMENTEN]: ok(documenten) },
       handeling: (pagina) => pagina.getByRole('button', { name: 'Plan versturen' }).click(),
       klaar: (pagina) => pagina.getByText('Kies eerst een bestand.'),
     },
@@ -92,7 +117,7 @@ export const scherm: Scherm = {
       naam: 'documenten-fout',
       beschrijving: 'De melding wel, de documenten niet opgehaald',
       adres,
-      bff: { [ZAAK]: ok(zaak), [DOCUMENTEN]: { status: 500 } },
+      bff: { [AANVRAAG]: ok(nogGeenAanvraag), [ZAAK]: ok(zaak), [DOCUMENTEN]: { status: 500 } },
       klaar: (pagina) => pagina.getByRole('alert').getByText(/De documenten konden niet worden opgehaald/),
     },
     {

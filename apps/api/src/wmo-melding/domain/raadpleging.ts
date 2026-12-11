@@ -29,7 +29,16 @@ export interface Zelf {
   readonly inlog: string;
 }
 
-export type RolInLijst = 'consulent' | 'teamleider' | 'automatisch' | 'beheer' | 'melder namens' | 'overig';
+export type RolInLijst =
+  | 'consulent'
+  | 'teamleider'
+  // De rollen van stap 8 (R-029, R-030): wie het besluit controleert en wie het neemt, zonder naam.
+  | 'toetser'
+  | 'besluitvormer'
+  | 'automatisch'
+  | 'beheer'
+  | 'melder namens'
+  | 'overig';
 export type Wat = 'bekeken' | 'vastgelegd';
 
 /** Eén regel op het scherm: per dag, rol, wat, doel en melding samengevat (WZ2 C). Geen ID, naam, team of tijd. */
@@ -46,7 +55,7 @@ export interface Raadpleging {
 export const DOEL_TEKST: Readonly<Record<Doel, string>> = {
   onderzoek: 'het onderzoek naar uw situatie',
   'besluit voorbereiden': 'een besluit op uw aanvraag voorbereiden',
-  // De doelen van stap 8 (ADR-0037, optie 6A). Voorstel; Matthijs stelt de teksten vast (WZ9), bij het portaal (B8).
+  // De doelen van stap 8 (ADR-0037, optie 6A). [P] Voorstel; Matthijs stelt de teksten vast (WZ9).
   'besluit toetsen': 'het besluit op uw aanvraag controleren',
   'besluit nemen': 'het besluit op uw aanvraag nemen',
   'aanvraag doen': 'een aanvraag doen',
@@ -91,6 +100,8 @@ export function rolInLijst(spoor: Auditspoor): RolInLijst {
     case 'medewerker':
       if ((DOELEN_PER_ROL.consulent as readonly string[]).includes(spoor.doel)) return 'consulent';
       if ((DOELEN_PER_ROL.teamleider as readonly string[]).includes(spoor.doel)) return 'teamleider';
+      if ((DOELEN_PER_ROL.toetser as readonly string[]).includes(spoor.doel)) return 'toetser';
+      if ((DOELEN_PER_ROL.besluitvormer as readonly string[]).includes(spoor.doel)) return 'besluitvormer';
       return 'overig';
     case 'systeem':
       return 'automatisch';

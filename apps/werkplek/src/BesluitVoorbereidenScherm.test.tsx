@@ -251,22 +251,72 @@ describe('de conceptbeschikking (R-028)', () => {
       if (args[1]?.method === 'PUT') await new Promise<void>((r) => wachtend.push(r));
       return nep(...args);
     });
-    const VELDEN = [
-      'Motivering',
-      'Ingangsdatum',
-      'Einddatum',
-      'Omvang: volume',
-      'Omvang: eenheid',
-      'Omvang: frequentie',
-    ];
+    const VELDEN = ['Motivering', 'Ingangsdatum', 'Einddatum', 'Omvang: volume'];
+    // Een keuzelijst kent geen alleen-lezen: tijdens het opslaan verandert de keuze niet.
+    const LIJSTEN = ['Omvang: eenheid', 'Omvang: frequentie'];
 
     fireEvent.click(screen.getByRole('button', { name: 'Concept opslaan' }));
     await waitFor(() => expect(wachtend).toHaveLength(1));
     for (const naam of VELDEN) expect(veld(naam).readOnly).toBe(true);
+    fireEvent.change(veld('Omvang: eenheid'), { target: { value: 'uur' } });
+    fireEvent.change(veld('Omvang: frequentie'), { target: { value: 'per week' } });
+    for (const naam of LIJSTEN) expect(veld(naam).value).toBe('');
 
     wachtend[0]?.();
     expect((await screen.findByRole('status')).textContent).toContain('Het concept is opgeslagen.');
     for (const naam of VELDEN) expect(veld(naam).readOnly).toBe(false);
+    fireEvent.change(veld('Omvang: eenheid'), { target: { value: 'uur' } });
+    expect(veld('Omvang: eenheid').value).toBe('uur');
+  });
+
+  it('de eenheid en de frequentie zijn keuzelijsten met de lijsten van de standaard (R-031); de keuze gaat mee', async () => {
+    bff.routes[BESCHIKKING] = ok(zonderConcept);
+    bff.routes[OPSLAAN] = ok(conceptOnvolledig);
+    open();
+    await kaart('Wat je invult');
+    const keuzes = (label: string) =>
+      [...(screen.getByLabelText(label) as HTMLSelectElement).options].map((o) => o.textContent);
+
+    expect(keuzes('Omvang: eenheid')).toEqual([
+      'Kies een eenheid',
+      'minuut',
+      'uur',
+      'etmaal',
+      'dagdeel',
+      'stuks (output)',
+      'euro',
+      'stuks (inspanning)',
+    ]);
+    expect(keuzes('Omvang: frequentie')).toEqual(['Kies een frequentie', 'per dag', 'per week', 'per maand', 'totaal']);
+
+    fireEvent.change(veld('Omvang: volume'), { target: { value: '3' } });
+    fireEvent.change(veld('Omvang: eenheid'), { target: { value: 'uur' } });
+    fireEvent.change(veld('Omvang: frequentie'), { target: { value: 'per week' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Concept opslaan' }));
+
+    await screen.findByRole('status');
+    expect(verzoekenNaar(OPSLAAN)[0]?.body).toMatchObject({
+      omvang: { volume: 3, eenheid: 'uur', frequentie: 'per week' },
+    });
+    expect(verzoekenNaar(OPSLAAN)[0]?.body).not.toHaveProperty('nietViaBerichtenverkeer');
+  });
+
+  it('niet via het berichtenverkeer (R-031) heeft hier nog geen veld: wat in het concept stond, gaat ongewijzigd mee', async () => {
+    const reden = 'Synthetische reden.';
+    if (conceptVolledig.concept === null) throw new Error('het voorbeeld heeft geen concept');
+    const met = { ...conceptVolledig, concept: { ...conceptVolledig.concept, redenNietViaBerichtenverkeer: reden } };
+    bff.routes[BESCHIKKING] = ok(met);
+    bff.routes[OPSLAAN] = ok(met);
+    open();
+    await kaart('Wat je invult');
+    fireEvent.change(veld('Omvang: volume'), { target: { value: '4' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Concept opslaan' }));
+
+    await screen.findByRole('status');
+    expect(verzoekenNaar(OPSLAAN)[0]?.body).toMatchObject({
+      nietViaBerichtenverkeer: true,
+      redenNietViaBerichtenverkeer: reden,
+    });
   });
 
   it('een volume dat geen getal is: een fout, geen verzoek', async () => {

@@ -194,3 +194,30 @@ De vragen bij dit ADR, beantwoord met het akkoord van 2026-12-10 [F]:
 - [Q] Na een herstel uit een oudere back-up staan ook de twee reeksen op de stand van de back-up. Een toewijzingsnummer
   of identificatie die na de back-up al naar de aanbieder ging, kan dan opnieuw worden uitgegeven. [P] In stap C7:
   het herstel zet de reeksen niet terug onder de hoogste waarde van vóór het herstel, en meldt het.
+
+## Aanvulling bij de bouw (C3, 2026-12-12): de toewijzing bij het bekendmaken
+
+- [F] Optie 1A: `levering door aanbieder` staat bij de systeemactor in `rol-doel.ts` en in R-005. De actor heet
+  `ketenverzender`; `BeschikkingVaststellen` eist het doel bij het opstarten, zoals de andere systeemactoren.
+- [F] Optie 2A en 3A: `vaststellen.ts` maakt in de transactie van het bekendmaken, na de beschikking, het bericht
+  voor de cliënt en `afgerond`, de rij in `toewijzing_aanbieder` (nummer uit `toewijzingsnummer_reeks`) en de rij in
+  `uitgaand_bericht` met de XML, getoetst tegen de XSD (`IwmoBerichten`), en één auditregel `toewijzen`
+  (objecttype `toewijzing`, actor `ketenverzender`, doel `levering door aanbieder`). De berichtidentificatie is het
+  nummer uit `berichtidentificatie_reeks`, als tekst.
+- [P] De cliënt in het bericht komt uit de BRP op het moment van bekendmaken, met het BSN uit `persoon`. De auditregel
+  `toewijzen` dekt die bevraging; een eigen regel `raadplegen` zou de ene handeling als twee tonen (V-K1: precies
+  één regel). De verstrekking zelf krijgt haar regel bij het verzenden (C4).
+- [P] Twee toetsen erbij vóór het bekendmaken, elk `422` met een auditregel: de configuratie (gemeentecode, product
+  en aanbieder bij de voorziening), en met een bericht de cliënt (een BSN, en bekend in de BRP). [Q] in R-031.
+- [P] "Niet via het berichtenverkeer" staat in de versie van het concept (`PUT /meldingen/:id/beschikking/concept`
+  met `nietViaBerichtenverkeer` en `redenNietViaBerichtenverkeer`), niet in een eigen route: zo zien de toetser en de
+  besluitvormer het, en vervalt een goedkeuring als het daarna verandert (R-029). De reden staat nooit in de audit.
+  Er ontstaat dan wel een toewijzing (met het nummer en de reden) en geen bericht; de BRP wordt dan niet bevraagd.
+  Het veld op het scherm volgt in C6; tot dan geeft de werkplek door wat er in het concept stond.
+- [F] De eenheid en de frequentie van de omvang zijn beperkt tot de lijsten van de standaard (R-028): anders kan het
+  bericht de omvang niet uitdrukken. De werkplek heeft er keuzelijsten voor.
+- [F] De API leest de XSD's bij de start (`WmoAanvraagModule`): zonder de XSD's start ze niet. `scripts/lokaal.sh`
+  en `scripts/ci/test-omgeving.sh` roepen daarom `scripts/ci/iwmo-xsd.sh` aan; de jobs `omgeving`, `images` en
+  `cluster` bewaren de zip in de cache.
+- [Q] De BRP wordt bevraagd binnen de transactie, met de lock op de melding. Voor de gesimuleerde BRP is dat geen
+  punt; bij een echte bevraging hoort ze vóór de lock of met een eigen time-out (ADR-0033).

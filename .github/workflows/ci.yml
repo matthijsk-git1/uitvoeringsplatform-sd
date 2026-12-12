@@ -130,6 +130,12 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
+      # De XSD's van iWmo staan niet in de repository (ADR-0039); het image van de API bevat ze. De zip blijft in de
+      # cache zolang het script, en dus de checksum, niet verandert; het script toetst haar elke keer opnieuw.
+      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: apps/api/iwmo-xsd/iwmo-3.2-xsd.zip
+          key: iwmo-xsd-${{ hashFiles('scripts/ci/iwmo-xsd.sh') }}
       - name: Images bouwen, SBOM maken en scannen
         run: bash scripts/ci/images.sh
         env:
@@ -230,6 +236,12 @@ jobs:
       # Node lost *.localhost niet zelf op; de tests praten met Keycloak op keycloak.localhost.
       - name: keycloak.localhost naar 127.0.0.1
         run: echo "127.0.0.1 keycloak.localhost" | sudo tee -a /etc/hosts
+      # De XSD's van iWmo staan niet in de repository (ADR-0039); het image van de API bevat ze. De zip blijft in de
+      # cache zolang het script, en dus de checksum, niet verandert; het script toetst haar elke keer opnieuw.
+      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: apps/api/iwmo-xsd/iwmo-3.2-xsd.zip
+          key: iwmo-xsd-${{ hashFiles('scripts/ci/iwmo-xsd.sh') }}
       - name: Cluster opbouwen, rooktest, specificaties, herstel oefenen en weggooien
         run: bash scripts/ci/cluster.sh
         env:
@@ -303,6 +315,12 @@ jobs:
       # Chromium met de systeembibliotheken van Ubuntu, voor de browserdriver (ADR-0006).
       - name: Chromium voor de browserdriver
         run: pnpm --filter @uitvoeringsplatform/acceptatietests exec playwright install --with-deps chromium
+      # De XSD's van iWmo staan niet in de repository (ADR-0039); de API leest ze bij de start. De zip blijft in de
+      # cache zolang het script, en dus de checksum, niet verandert; het script toetst haar elke keer opnieuw.
+      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: apps/api/iwmo-xsd/iwmo-3.2-xsd.zip
+          key: iwmo-xsd-${{ hashFiles('scripts/ci/iwmo-xsd.sh') }}
       - name: Lokale omgeving starten en controleren
         run: bash scripts/ci/test-omgeving.sh
         env:

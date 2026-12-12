@@ -192,8 +192,11 @@ Labels: [F] feit met bron, [P] voorstel of eigen productregel, [A] aanname, [Q] 
     - de motivering: vrije tekst die niet leeg mag zijn. Het scherm biedt de volgorde van het onderzoek als kopjes
       ter hulp; het systeem dwingt die niet af;
     - de ingangsdatum, de einddatum en de omvang (volume, eenheid en frequentie) van de voorziening, omdat de
-      toewijzing ze nodig heeft (R-031). [A] De einddatum ligt niet vóór de ingangsdatum; verder toetst het systeem
-      de inhoud niet.
+      toewijzing ze nodig heeft (R-031). [A] De einddatum ligt niet vóór de ingangsdatum. [F] De eenheid en de
+      frequentie komen uit de lijsten van de standaard (B-056): minuut, uur, etmaal, dagdeel, stuks (output), euro of
+      stuks (inspanning); per dag, per week, per maand of totaal. Een andere waarde is `422`. Verder toetst het
+      systeem de inhoud niet;
+    - als het nodig is: "niet via het berichtenverkeer", met een verplichte reden (R-031).
   - De eigen bijdrage staat er niet in, tot er een bron is (besluit 7).
   - Het systeem toetst geen criteria uit een verordening en geen bedragen; het toetst alleen de vorm.
   - Het concept mag onvolledig worden opgeslagen, zoals het concept van het verslag (R-012). **Aanbieden** (aan de
@@ -216,7 +219,8 @@ Labels: [F] feit met bron, [P] voorstel of eigen productregel, [A] aanname, [Q] 
 - Code: het sjabloon, de vorm en wat ontbreekt in `apps/api/src/wmo-aanvraag/domain/conceptbeschikking.ts`; opslaan en
   aanbieden in `application/beschikking-voorbereiden.ts` (`GET /meldingen/:id/beschikking`,
   `PUT /meldingen/:id/beschikking/concept` en `POST /meldingen/:id/beschikking/aanbieden`, stap B6). Eenheid en
-  frequentie van de omvang zijn vrije korte tekst; [Q] de codelijsten van B-002 volgen in fase C. Het scherm
+  frequentie van de omvang komen sinds stap C3 uit `EENHEDEN` en `FREQUENTIES` in `domain/toewijzingsbericht.ts`; een
+  waarde die stap 8 als vrije tekst opsloeg en die er niet in staat, telt als niet ingevuld. Het scherm
   `apps/werkplek/src/BesluitVoorbereidenScherm.tsx` (`/meldingen/:id/besluit`, stap B9): de vaste delen om te lezen
   (`Beschikkingdelen.tsx`), het formulier, opslaan en aanbieden
 
@@ -331,7 +335,7 @@ Labels: [F] feit met bron, [P] voorstel of eigen productregel, [A] aanname, [Q] 
   de tekst van de kennisgeving in `apps/api/src/wmo-melding/domain/kennisgeving.ts`; het portaal toont het bericht
   (`apps/portaal/src/BerichtenScherm.tsx`) en bij "mijn zaak" dat er een besluit is, met de dagtekening en een link
   naar de berichten (stap B8). De rollen in de tokencontrole (stap B1). De toewijzing voor de aanbieder
-  ontstaat nog niet (fase C). In de werkplek stelt de besluitvormer vast op het scherm Besluiten
+  ontstaat in dezelfde transactie (R-031, stap C3). In de werkplek stelt de besluitvormer vast op het scherm Besluiten
   (`apps/werkplek/src/BesluitenScherm.tsx`, stap B9), na de vraag of hij het zeker weet
 
 ## R-031 De toewijzing naar de aanbieder
@@ -372,7 +376,16 @@ Labels: [F] feit met bron, [P] voorstel of eigen productregel, [A] aanname, [Q] 
     mijn gegevens" als "automatisch", met het doel en de naam van de aanbieder (R-024; K6).
   - **Niet via het berichtenverkeer** (OP003): een handeling met een verplichte reden en een auditregel; zonder reden
     `422`. Er ontstaat dan geen toewijzingsbericht. [P] De consulent zet dit bij het voorbereiden van het besluit,
-    vóór het aanbieden, zodat er bij het bekendmaken niets in de wachtrij komt.
+    vóór het aanbieden, zodat er bij het bekendmaken niets in de wachtrij komt. [P] Het staat in de versie van het
+    concept, zodat de toetser en de besluitvormer het zien; de auditregel `niet via het berichtenverkeer`
+    (objecttype `beschikking`) komt erbij als de reden er voor het eerst staat of verandert, zonder de reden zelf.
+    [P] Er ontstaat dan wel een toewijzing met een toewijzingsnummer en de reden, zonder bericht (ADR-0038,
+    aanvulling C3).
+  - **De cliënt in het bericht** komt op het moment van bekendmaken uit de BRP (K6): geslacht, naam en adres. [P]
+    Gaat de toewijzing met een bericht en heeft de cliënt geen BSN, of kent de BRP hem niet, dan weigert het
+    bekendmaken met `422` (`cliënt zonder BSN`, `cliënt niet in de BRP`): zonder die gegevens is er geen geldig
+    bericht, en het besluit bekendmaken zonder toewijzing zou de regel "één toekenning, één toewijzing" breken. Ook
+    zonder gemeentecode of zonder product bij de voorziening: `422` (`gemeente niet ingesteld`).
   - Alleen natura. Een pgb stuurt geen WMO301; stap 8 kent geen pgb (K7).
   - Elke gemeente heeft één nagebootste aanbieder en één of twee synthetische producten, inspanningsgericht (K8). [A]
     Hulp bij het huishouden (productcategorie 01) en begeleiding (02), elk met een eigen code van hoogstens vijf
@@ -385,19 +398,30 @@ Labels: [F] feit met bron, [P] voorstel of eigen productregel, [A] aanname, [Q] 
     repository (K5, K8)? Tot dan eigen codes en de XSD's niet in de repository (ADR-0039).
   - [Q] Wie beslist "niet via het berichtenverkeer", en wanneer? OP003 noemt "een professional"; hierboven [P] de
     consulent, bij het voorbereiden.
-  - [Q] De gesimuleerde BRP geeft geen geslacht, de achternaam met het voorvoegsel in één veld en het huisnummer met de
-    huisletter in één veld (ADR-0025); de WMO301 vraagt ze los (B-056). [P] In stap C3 het contract van de
-    gesimuleerde BRP uitbreiden met het geslacht, het voorvoegsel en de huisletter uit de testset (B-030). Tot dan
-    kan de adapter `onbekend` schrijven; de XSD laat dat toe.
+  - [P] Besloten door Matthijs op 2026-12-12 ("BRP uitbreiden, eigen naam"), en zo gebouwd in stap C3: het contract van de
+    gesimuleerde BRP geeft ook het geslacht, het voorvoegsel en de geslachtsnaam los, en het huisnummer als getal
+    met een losse huisletter, uit de testset (B-030; ADR-0025, aanvulling 2026-12-12). De WMO301 vraagt ze los
+    (B-056).
+  - [Q] Een cliënt zonder BSN, of een die de BRP niet kent: nu weigert het bekendmaken (zie de regel). Of de
+    gemeente zo'n toewijzing dan buiten het berichtenverkeer doet, of het besluit toch bekendmaakt en later toewijst,
+    staat in geen gelezen bron. OP003 gaat over de veiligheid van de cliënt, niet over een ontbrekend BSN.
+  - [Q] De BRP wordt bevraagd binnen de transactie van het bekendmaken, met de lock op de melding. Met de
+    gesimuleerde BRP kost dat niets; een echte bevraging hoort vóór de lock (ADR-0033) of krijgt een eigen time-out.
   - [Q] De XSD laat een straatnaam van hoogstens 24 posities toe (B-056). Wat de gemeente stuurt bij een langere
     straatnaam, staat in geen gelezen bron; nu weigert de toets tegen de XSD zo'n bericht.
-  - [A] Het naamgebruik is verplicht in de XSD; de gesimuleerde BRP kent het niet. De adapter schrijft "eigen naam".
+  - [P] Het naamgebruik is verplicht in de XSD; de gesimuleerde BRP kent het niet. De adapter schrijft "eigen naam"
+    (besluit van Matthijs, 2026-12-12; de naam van een partner komt niet in het contract).
+    De testset kent het wel (B-030): Marieke Zaal en Paula Prins hebben er een ander naamgebruik, zonder dat het
+    contract de naam van een partner geeft.
 - Golden cases (concept): V-K1 tot en met V-K4; V-K13
 - Code: wat er in het bericht gaat in `apps/api/src/wmo-aanvraag/domain/toewijzingsbericht.ts`; de poort
   `application/berichtenformaat.ts`; de WMO301 schrijven en tegen de XSD toetsen in `adapters/iwmo/` (`wmo301.ts`,
   `xsd.ts`, `iwmo-berichten.ts`; stap C1, ADR-0039). De tabellen, de sleutels en de rechten
   per rol in migratie 0032 (`apps/api/src/database/migraties/0032-toewijzing-en-uitgaande-wachtrij.ts`, stap C2). De
-  toewijzing bij het bekendmaken en het verzenden: nog niet gebouwd (stap C3 en C4)
+  toewijzing en het bericht bij het bekendmaken (stap C3): `domain/toewijzing.ts` (`maakToewijzing`,
+  `stelToewijzingsberichtOp`), in de transactie van `application/vaststellen.ts`, met de systeemactor
+  `ketenverzender`; "niet via het berichtenverkeer" in `domain/conceptbeschikking.ts` en
+  `application/beschikking-voorbereiden.ts`. Het verzenden: nog niet gebouwd (stap C4)
 
 ## R-032 Het retourbericht
 

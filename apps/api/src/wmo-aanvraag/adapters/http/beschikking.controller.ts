@@ -23,7 +23,7 @@ import {
 import { type Besluit, type BesluitInDeLijst, Besluiten } from '../../application/besluiten.js';
 import { BeschikkingGeweigerd, GeenRol, StandVeranderd } from '../../application/dossier.js';
 import { type Bekendgemaakt, BeschikkingVaststellen } from '../../application/vaststellen.js';
-import { MOTIVERING_MAX } from '../../domain/conceptbeschikking.js';
+import { MOTIVERING_MAX, REDEN_NIET_VIA_BERICHTENVERKEER_MAX } from '../../domain/conceptbeschikking.js';
 
 // Invoer aan de grens altijd met Zod (security.md). Alleen de vorm en een bovengrens aan de lengte; of de inhoud
 // klopt, toetst de use case, zodat een fout in de inhoud 422 met een auditregel geeft en geen 400 zonder.
@@ -34,6 +34,9 @@ const conceptSchema = z.strictObject({
   ingangsdatum: tekst(10),
   einddatum: tekst(10),
   omvang: z.strictObject({ volume: z.number().nullish(), eenheid: tekst(200), frequentie: tekst(200) }).nullish(),
+  // R-031 (B-002 OP003): de reden is verplicht bij het vinkje; dat toetst de use case (422).
+  nietViaBerichtenverkeer: z.boolean().nullish(),
+  redenNietViaBerichtenverkeer: tekst(REDEN_NIET_VIA_BERICHTENVERKEER_MAX * 2),
 });
 const versieSchema = z.strictObject({ versie: z.number().int().positive().optional() });
 const terugSchema = z.strictObject({

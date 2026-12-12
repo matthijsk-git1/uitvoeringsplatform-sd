@@ -2,8 +2,11 @@ import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { TESTINWONERS } from '../../../personen/adapters/testinwoners.js';
+import { alsBrpPersoon } from '../../../personen/adapters/gesimuleerde-brp.js';
+import { NAAMGENOTEN, type Testinwoner, TESTINWONERS } from '../../../personen/adapters/testinwoners.js';
+import { kalenderdatum } from '../../../wmo-melding/domain/kalenderdatum.js';
 import { OngeldigBericht } from '../../application/berichtenformaat.js';
+import { maakToewijzing, stelToewijzingsberichtOp } from '../../domain/toewijzing.js';
 import type { Toewijzingsbericht } from '../../domain/toewijzingsbericht.js';
 import { IwmoBerichten } from './iwmo-berichten.js';
 import { BERICHT_MAX_BYTES, IwmoXsd, IwmoXsdOntbreekt } from './xsd.js';
@@ -95,6 +98,60 @@ describe('het toewijzingsbericht als WMO301 (R-031, V-K4)', () => {
     expect(xml).toContain(
       '<iwmo:Volume>3</iwmo:Volume><iwmo:Eenheid>04</iwmo:Eenheid><iwmo:Frequentie>2</iwmo:Frequentie>',
     );
+  });
+
+  // Stap C3: het bericht komt uit de gesimuleerde BRP (ADR-0025, aanvulling 2026-12-12). Elke persoon die de PoC kent,
+  // moet een geldig bericht geven: anders mislukt het bekendmaken van zijn beschikking (ADR-0038, optie 3A).
+  it('elke persoon uit de gesimuleerde BRP geeft, via het domein, een bericht dat geldig is tegen de XSD', () => {
+    const toewijzing = maakToewijzing({
+      id: 'TW-1',
+      aanvraag: 'A-1',
+      melding: 'M-1',
+      toewijzingsnummer: 1,
+      product: { aanbieder: 'aanbieder-vlietdorp', agbCode: '00000001', categorie: '01', code: 'VH01' },
+      bekendgemaaktOp: '2027-02-15T10:00:00.000Z',
+      inhoud: {
+        motivering: 'Synthetische motivering.',
+        ingangsdatum: kalenderdatum('2027-03-01'),
+        einddatum: kalenderdatum('2027-08-31'),
+        omvang: { volume: 3, eenheid: 'uur', frequentie: 'per week' },
+        redenNietViaBerichtenverkeer: null,
+      },
+    });
+    if (toewijzing === undefined) throw new Error('geen toewijzing');
+    const personen: readonly Testinwoner[] = [...Object.values(TESTINWONERS), ...Object.values(NAAMGENOTEN)];
+    expect(personen.length).toBeGreaterThanOrEqual(5);
+
+    for (const persoon of personen) {
+      const brp = alsBrpPersoon(persoon);
+      const bericht = stelToewijzingsberichtOp({
+        toewijzing,
+        gemeentecode: persoon.gemeentecode,
+        agbCode: '00000001',
+        identificatie: '1',
+        cliënt: {
+          bsn: persoon.bsn,
+          geboortedatum: brp.geboortedatum,
+          geslacht: brp.geslacht,
+          voornamen: brp.voornamen,
+          voorvoegsel: brp.voorvoegsel,
+          geslachtsnaam: brp.geslachtsnaam,
+          straat: brp.straat,
+          huisnummer: brp.huisnummerGetal,
+          huisletter: brp.huisletter,
+          postcode: brp.postcode,
+          plaats: brp.woonplaats,
+        },
+      });
+      if (bericht === undefined) throw new Error('geen bericht');
+
+      const xml = berichten.maakToewijzingsbericht(bericht);
+
+      expect(xml, persoon.persoonslijst).toContain(`<iwmo:Achternaam>${persoon.geslachtsnaam}</iwmo:Achternaam>`);
+      expect(xml.includes('<iwmo:Voorvoegsel>'), persoon.persoonslijst).toBe(persoon.voorvoegsel !== undefined);
+      expect(xml.includes('<iwmo:Huisletter>'), persoon.persoonslijst).toBe(persoon.huisletter !== undefined);
+      expect(xml, persoon.persoonslijst).toContain(`<Geslacht>${persoon.geslacht === 'man' ? 1 : 2}</Geslacht>`);
+    }
   });
 
   it('bevat geen optionele delen: geen relaties, juridische status, vertegenwoordiging, commentaar of budget (K6)', () => {

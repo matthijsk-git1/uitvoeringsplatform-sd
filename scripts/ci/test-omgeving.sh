@@ -220,6 +220,9 @@ else
 fi
 
 deel="API"
+# De API leest de XSD's van iWmo bij de start, en de integratietest van het bekendmaken toetst er de WMO301 tegen
+# (ADR-0039, R-031). Ze staan niet in de repository; het script haalt ze op en toetst de checksum.
+if bash scripts/ci/iwmo-xsd.sh >/dev/null; then ok "XSD's van iWmo aanwezig, checksum klopt"; else nok "XSD's van iWmo aanwezig, checksum klopt"; fi
 if pnpm --silent --filter @uitvoeringsplatform/api migreer; then ok "migraties in elke gemeente"; else nok "migraties in elke gemeente"; fi
 samenvatting_kop "Integratietests API"
 if pnpm --silent --filter @uitvoeringsplatform/api test:integratie; then ok "integratietests API"; else nok "integratietests API"; fi

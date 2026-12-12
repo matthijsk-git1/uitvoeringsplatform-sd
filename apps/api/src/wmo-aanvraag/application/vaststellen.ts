@@ -1,9 +1,12 @@
 import type { AuditRegel } from '../../audit/audittrail.js';
+import type { Brp } from '../../personen/application/brp.js';
+import { parseBsn } from '../../personen/domain/koppelen.js';
 import { auditInNieuweTransactie, metAuditBijBezet } from '../../wmo-melding/application/melding-bezet.js';
 import { MeldingNietGevonden } from '../../wmo-melding/application/melding-inzien.js';
 import type { Medewerker } from '../../wmo-melding/application/poorten.js';
 import type { Doel } from '../../wmo-melding/domain/doel.js';
 import { meldingsdatumUit } from '../../wmo-melding/domain/meldingsdatum.js';
+import { eisDoel } from '../../wmo-melding/domain/rol-doel.js';
 import {
   type Beschikkingbericht,
   bepaalBezwaartermijn,
@@ -12,6 +15,8 @@ import {
   stelBeschikkingOp,
 } from '../domain/beschikking.js';
 import { bepaalBeslistermijn, binnenBeslistermijn } from '../domain/beslistermijn.js';
+import { type CliëntVoorBericht, maakToewijzing, stelToewijzingsberichtOp } from '../domain/toewijzing.js';
+import type { Berichtenformaat } from './berichtenformaat.js';
 import type { OpgeslagenAanvraag } from './aanvraagopslag.js';
 import type { Beschikkingtransacties } from './beschikkingopslag.js';
 import { isBesluitvormer } from './besluiten.js';
@@ -31,10 +36,28 @@ import { BeschikkingGeweigerd, blokkenVoor, GeenRol, inhoudVan, leesDossier, Sta
 // Een onbekende aanvraag is 404; een beschikking die al is bekendgemaakt, of een andere versie dan de besluitvormer
 // zag, is 409. Slaagt het, dan in één transactie, na de lock op de melding (ADR-0033): de beschikking als
 // momentopname, het bericht `beschikking` voor de cliënt, de melding naar `afgerond` (R-004) en precies één
-// auditregel. De toewijzing voor de aanbieder (R-031) volgt in fase C.
+// auditregel van de besluitvormer.
+//
+// R-031 De toewijzing naar de aanbieder (ADR-0038, optie 1A, 2A en 3A): in dezelfde transactie maakt de systeemactor
+// `ketenverzender` één toewijzing met één toewijzingsnummer en, tenzij de consulent "niet via het berichtenverkeer"
+// zette (B-002 OP003), één toewijzingsbericht in de uitgaande wachtrij: de XML, getoetst tegen de XSD, als
+// momentopname. Daarvoor één auditregel `toewijzen` met het doel `levering door aanbieder`. De naam, het geslacht en
+// het adres van de cliënt komen op dat moment uit de BRP (K6); de auditregel `toewijzen` dekt die bevraging.
+// Daarvoor twee toetsen erbij, na de vier hierboven:
+//   5. de gemeente heeft een gemeentecode en een product met een aanbieder bij de voorziening (422 `gemeente niet
+//      ingesteld`);
+//   6. gaat de toewijzing met een bericht: de cliënt heeft een BSN en de BRP kent hem (422 `cliënt zonder BSN` of
+//      `cliënt niet in de BRP`) [P]: zonder die gegevens is er geen geldig bericht, en vóór bekendmaking gaat er niets
+//      uit; [Q] in R-031.
+// Is de XML toch niet geldig tegen de XSD, dan is dat een fout in de code en mislukt het bekendmaken als geheel
+// (500; ADR-0038, optie 3A): er is dan geen beschikking en geen toewijzing.
 
 const DOEL: Doel = 'besluit nemen';
 const HANDELING = 'vaststellen en bekendmaken';
+
+/** De vaste systeemactor van de toewijzing en het berichtenverkeer (ADR-0038, optie 1A). */
+export const KETENVERZENDER = { id: 'ketenverzender', rollen: ['systeem'] } as const;
+const DOEL_TOEWIJZEN: Doel = 'levering door aanbieder';
 
 /** Het antwoord op vaststellen en bekendmaken: vaste velden, zonder de tekst van de beschikking. */
 export interface Bekendgemaakt {
@@ -69,9 +92,15 @@ export class BeschikkingVaststellen {
     private readonly transacties: Beschikkingtransacties,
     /** Het tijdstip van nu, ISO met tijdzone. */
     private readonly nu: () => string,
-    /** Een nieuw ID voor het bericht. */
+    /** Een nieuw ID: voor het bericht aan de cliënt, de toewijzing en het bericht in de wachtrij. */
     private readonly nieuwId: () => string,
-  ) {}
+    private readonly brp: Brp,
+    private readonly formaat: Berichtenformaat,
+    /** De eis van R-005; alleen een test geeft een andere mee, om te zien dat hij bij het opstarten loopt. */
+    eis: typeof eisDoel = eisDoel,
+  ) {
+    eis(KETENVERZENDER, DOEL_TOEWIJZEN);
+  }
 
   async stelVast(
     medewerker: Medewerker,
@@ -128,6 +157,35 @@ export class BeschikkingVaststellen {
               return { weigering: new BeschikkingGeweigerd('bekendmaken per post is nog niet mogelijk') };
             }
 
+            // 5. De configuratie voor de toewijzing (R-031).
+            const product = await opslag.productBij(bekend.voorziening.id);
+            const { gemeentecode } = dossier.instelling;
+            if (product === undefined || gemeentecode === null) {
+              return { weigering: new BeschikkingGeweigerd('gemeente niet ingesteld') };
+            }
+            // 6. Met een bericht: de cliënt zoals de BRP hem nu kent (K6). Zonder bericht wordt de BRP niet bevraagd.
+            let cliëntInBericht: CliëntVoorBericht | undefined;
+            if (inhoud.redenNietViaBerichtenverkeer === null) {
+              const nummer = await opslag.bsnVan(cliënt);
+              if (nummer === undefined) return { weigering: new BeschikkingGeweigerd('cliënt zonder BSN') };
+              const bsn = parseBsn(nummer);
+              const persoon = await this.brp.bevraag(gemeente, bsn);
+              if (persoon === undefined) return { weigering: new BeschikkingGeweigerd('cliënt niet in de BRP') };
+              cliëntInBericht = {
+                bsn,
+                geboortedatum: persoon.geboortedatum,
+                geslacht: persoon.geslacht,
+                voornamen: persoon.voornamen,
+                voorvoegsel: persoon.voorvoegsel,
+                geslachtsnaam: persoon.geslachtsnaam,
+                straat: persoon.straat,
+                huisnummer: persoon.huisnummerGetal,
+                huisletter: persoon.huisletter,
+                postcode: persoon.postcode,
+                plaats: persoon.woonplaats,
+              };
+            }
+
             const dagtekening = meldingsdatumUit(tijdstip);
             const verslag = await opslag.laatsteVerstrekteVersie(bekend.melding);
             const tekst = stelBeschikkingOp(blokkenVoor(gemeente, dossier, verslag), inhoud, dagtekening);
@@ -155,6 +213,49 @@ export class BeschikkingVaststellen {
             });
             await opslag.rondAf(bekend.melding);
             await opslag.schrijfAudit(regel(HANDELING));
+
+            // R-031: de toewijzing, en het bericht in de wachtrij. Vóór dit punt is er niets voor de aanbieder.
+            const toewijzing = maakToewijzing({
+              id: this.nieuwId(),
+              aanvraag: bekend.id,
+              melding: bekend.melding,
+              toewijzingsnummer: await opslag.volgendToewijzingsnummer(),
+              product,
+              bekendgemaaktOp: tijdstip,
+              inhoud,
+            });
+            if (toewijzing === undefined) throw new Error('Een volledige conceptbeschikking gaf geen toewijzing');
+            await opslag.voegToewijzingToe(toewijzing);
+            if (cliëntInBericht !== undefined) {
+              const identificatie = await opslag.volgendeBerichtidentificatie();
+              const bericht301 = stelToewijzingsberichtOp({
+                toewijzing,
+                gemeentecode,
+                agbCode: product.agbCode,
+                identificatie,
+                cliënt: cliëntInBericht,
+              });
+              if (bericht301 === undefined) throw new Error('Een toewijzing via het berichtenverkeer gaf geen bericht');
+              await opslag.voegUitgaandBerichtToe(bekend.melding, {
+                id: this.nieuwId(),
+                toewijzing: toewijzing.id,
+                soort: 'WMO301',
+                identificatie,
+                dagtekening,
+                aanleiding: 'bekendmaking',
+                // Gooit `OngeldigBericht` als de XML niet geldig is tegen de XSD: dan mislukt de hele transactie.
+                inhoud: this.formaat.maakToewijzingsbericht(bericht301),
+                gemaaktOp: tijdstip,
+              });
+            }
+            await opslag.schrijfAudit({
+              actor: KETENVERZENDER.id,
+              actortype: 'systeem',
+              handeling: 'toewijzen',
+              objecttype: 'toewijzing',
+              objectId: toewijzing.id,
+              doel: DOEL_TOEWIJZEN,
+            });
             const einde = bepaalBeslistermijn(bekend.aanvraagdatum).einddatum;
             return {
               gelukt: {

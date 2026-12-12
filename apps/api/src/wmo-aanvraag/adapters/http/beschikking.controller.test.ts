@@ -14,6 +14,8 @@ import {
 } from '../../../authenticatie/sleutels.testhulp.js';
 import { TokenControle } from '../../../authenticatie/token-controle.js';
 import { parseGemeente } from '../../../gemeente/gemeente.js';
+import { alsBrpPersoon, GesimuleerdeBrp } from '../../../personen/adapters/gesimuleerde-brp.js';
+import { TESTINWONERS } from '../../../personen/adapters/testinwoners.js';
 import { TESTBSN_A } from '../../../testhulp/bsn.testhulp.js';
 import { kalenderdatum } from '../../../wmo-melding/domain/kalenderdatum.js';
 import { BeschikkingVoorbereiden } from '../../application/beschikking-voorbereiden.js';
@@ -55,6 +57,13 @@ const perGemeente: Beschikkingtransacties = {
         perGemeente,
         () => NU,
         () => 'BER-1',
+        new GesimuleerdeBrp({ vlietdorp: { [TESTINWONERS.kees.bsn]: alsBrpPersoon(TESTINWONERS.kees) } }),
+        {
+          maakToewijzingsbericht: () => '<nagebootst/>',
+          leesRetourbericht: () => {
+            throw new Error('niet in deze test');
+          },
+        },
       ),
     },
   ],
@@ -92,9 +101,17 @@ beforeEach(() => {
   opslag.toetsen = [];
   opslag.beschikkingen = [];
   opslag.berichten = [];
+  opslag.toewijzingen = [];
+  opslag.uitgaand = [];
+  opslag.bsns = new Map([['P-1', TESTINWONERS.kees.bsn]]);
   opslag.instemmingen = new Set(['P-1']);
   opslag.cliënten = new Map([['M-1', 'P-1']]);
-  opslag.instelling = { toets: 'altijd', functie: 'teammanager Wmo', mandaatbesluit: 'Mandaatbesluit (synthetisch)' };
+  opslag.instelling = {
+    toets: 'altijd',
+    functie: 'teammanager Wmo',
+    mandaatbesluit: 'Mandaatbesluit (synthetisch)',
+    gemeentecode: '0518',
+  };
   opslag.meldingen = [
     {
       id: 'M-1',
@@ -208,6 +225,35 @@ describe('de conceptbeschikking voorbereiden over HTTP (R-028)', () => {
     expect(type.status).toBe(400);
     expect(handelingen()).toEqual(['vlietdorp: u-fatima beschikking voorbereiden geweigerd beschikking A-1']);
     expect(opslag.versies).toEqual([]);
+  });
+
+  it('V-K3: niet via het berichtenverkeer zonder reden: 422; met een reden: 200 en een eigen auditregel', async () => {
+    const zonder = await vraag('PUT', '/meldingen/M-1/beschikking/concept', await fatima(), {
+      ...CONCEPT,
+      nietViaBerichtenverkeer: true,
+    });
+    const met = await vraag('PUT', '/meldingen/M-1/beschikking/concept', await fatima(), {
+      ...CONCEPT,
+      nietViaBerichtenverkeer: true,
+      redenNietViaBerichtenverkeer: 'Synthetische reden.',
+    });
+    const type = await vraag('PUT', '/meldingen/M-1/beschikking/concept', await fatima(), {
+      ...CONCEPT,
+      nietViaBerichtenverkeer: 'ja',
+    });
+
+    expect(zonder.status).toBe(422);
+    expect(await zonder.json()).toMatchObject({ reden: 'reden niet via het berichtenverkeer ontbreekt' });
+    expect(met.status).toBe(200);
+    expect(await met.json()).toMatchObject({
+      concept: { versie: 1, redenNietViaBerichtenverkeer: 'Synthetische reden.' },
+    });
+    expect(type.status).toBe(400);
+    expect(handelingen()).toEqual([
+      'vlietdorp: u-fatima beschikking voorbereiden geweigerd beschikking A-1',
+      'vlietdorp: u-fatima niet via het berichtenverkeer beschikking A-1',
+      'vlietdorp: u-fatima beschikking voorbereiden beschikking A-1',
+    ]);
   });
 
   it.each([
@@ -429,7 +475,13 @@ describe('vaststellen en bekendmaken over HTTP (R-030)', () => {
     });
     expect(opslag.berichten.map((b) => `${b.soort} voor ${b.persoon}`)).toEqual(['beschikking voor P-1']);
     expect(opslag.meldingen.map((m) => m.status)).toEqual(['afgerond']);
-    expect(handelingen()).toEqual(['vlietdorp: u-hanna vaststellen en bekendmaken beschikking A-1']);
+    // De systeemactor schrijft de regel van de toewijzing (R-031); het antwoord noemt de toewijzing niet.
+    expect(handelingen()).toEqual([
+      'vlietdorp: u-hanna vaststellen en bekendmaken beschikking A-1',
+      'vlietdorp: ketenverzender toewijzen toewijzing BER-1',
+    ]);
+    expect(opslag.toewijzingen).toHaveLength(1);
+    expect(opslag.uitgaand.map((u) => u.soort)).toEqual(['WMO301']);
   });
 
   it('een tweede keer: 409 al bekendgemaakt; een verouderde versie: 409 concept veranderd', async () => {

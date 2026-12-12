@@ -41,6 +41,8 @@ describe('R-005 welk doel bij welke rol past (ADR-0024 P6, besluit Q1 en K1)', (
     ['systeem', 'persoon koppelen'],
     ['systeem', 'werk verdelen'],
     ['systeem', 'kennisgeving sturen'],
+    // ADR-0038, optie 1A: de toewijzing voor de aanbieder (R-031 in docs/context/wmo-aanvraag/regels.md).
+    ['systeem', 'levering door aanbieder'],
     ['beheerder', 'toegang inrichten'],
     ['beheer', 'toegang inrichten'],
     ['beheer', 'gegevens veiligstellen'],
@@ -88,6 +90,12 @@ describe('R-005 welk doel bij welke rol past (ADR-0024 P6, besluit Q1 en K1)', (
     ['besluitvormer', 'werk verdelen'],
     ['beheerder', 'besluit nemen'],
     ['systeem', 'besluit nemen'],
+    // Alleen de systeemactor verstrekt aan de aanbieder; geen medewerker en geen inwoner.
+    ['consulent', 'levering door aanbieder'],
+    ['besluitvormer', 'levering door aanbieder'],
+    ['teamleider', 'levering door aanbieder'],
+    ['inwoner', 'levering door aanbieder'],
+    ['beheerder', 'levering door aanbieder'],
     ['consulent', 'aanvraag doen'],
     ['inwoner', 'besluit nemen'],
   ] as const)('%s mag %s niet', (rol, doel) => {
@@ -115,12 +123,10 @@ describe('R-005 welk doel bij welke rol past (ADR-0024 P6, besluit Q1 en K1)', (
     );
   });
 
-  it('levering door aanbieder en afstemmen met ander domein passen nu bij geen rol', () => {
+  it('afstemmen met ander domein past nu bij geen rol; levering door aanbieder alleen bij de systeemactor', () => {
     const toegekend = new Set<Doel>(ROLLEN.flatMap((rol) => DOELEN_PER_ROL[rol]));
-    expect(DOELEN.map((d) => d.code).filter((code) => !toegekend.has(code))).toEqual([
-      'levering door aanbieder',
-      'afstemmen met ander domein',
-    ]);
+    expect(DOELEN.map((d) => d.code).filter((code) => !toegekend.has(code))).toEqual(['afstemmen met ander domein']);
+    expect(ROLLEN.filter((rol) => toetsDoel([rol], 'levering door aanbieder').toegestaan)).toEqual(['systeem']);
   });
 
   it('met de rollen van Tara (teamleider, toetser en besluitvormer) geeft elk doel de rol waar het bij hoort', () => {

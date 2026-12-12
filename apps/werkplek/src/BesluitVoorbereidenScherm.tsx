@@ -5,6 +5,7 @@ import { Link } from '@nl-design-system-candidate/link-react/css';
 import { Paragraph } from '@nl-design-system-candidate/paragraph-react/css';
 import { Kaart } from '@uitvoeringsplatform/design-system/kaart';
 import { Keuzegroep } from '@uitvoeringsplatform/design-system/keuzegroep';
+import { Keuzelijst } from '@uitvoeringsplatform/design-system/keuzelijst';
 // Een mededeling, zoals een fout of een bevestiging; niet te verwarren met een Wmo-melding.
 import { Mededeling } from '@uitvoeringsplatform/design-system/mededeling';
 import { Veld } from '@uitvoeringsplatform/design-system/veld';
@@ -17,6 +18,8 @@ import {
   biedAan,
   type Concept,
   type Conceptinvoer,
+  EENHEDEN,
+  FREQUENTIES,
   haalBeschikking,
   registreerAanvraag,
   slaConceptOp,
@@ -76,8 +79,8 @@ const CONCEPTFOUTEN: Record<string, string> = {
   'einddatum is geen datum': 'De einddatum is geen datum.',
   'einddatum voor de ingangsdatum': 'De einddatum ligt vóór de ingangsdatum.',
   'volume is geen positief geheel getal': 'Het volume is geen heel getal boven nul.',
-  'eenheid te lang': 'De eenheid is te lang: hoogstens 40 tekens.',
-  'frequentie te lang': 'De frequentie is te lang: hoogstens 40 tekens.',
+  'eenheid staat niet in de lijst': 'Kies een eenheid uit de lijst.',
+  'frequentie staat niet in de lijst': 'Kies een frequentie uit de lijst.',
 };
 
 function conceptfout(
@@ -289,8 +292,11 @@ const formulierVan = (concept: Concept | null): Formulier => ({
 
 const leeg = (tekst: string): string | null => (tekst.trim() === '' ? null : tekst.trim());
 
-/** Het formulier als invoer voor de API; undefined als het volume geen getal is. */
-function invoerVan(f: Formulier): Conceptinvoer | undefined {
+/**
+ * Het formulier als invoer voor de API; undefined als het volume geen getal is. "Niet via het berichtenverkeer"
+ * (R-031) heeft nog geen veld op dit scherm (stap C6): wat er in het concept stond, gaat ongewijzigd mee.
+ */
+function invoerVan(f: Formulier, reden: string | null): Conceptinvoer | undefined {
   const volume = f.volume.trim() === '' ? null : Number(f.volume.trim());
   if (volume !== null && !Number.isFinite(volume)) return undefined;
   return {
@@ -298,6 +304,7 @@ function invoerVan(f: Formulier): Conceptinvoer | undefined {
     ingangsdatum: leeg(f.ingangsdatum),
     einddatum: leeg(f.einddatum),
     omvang: { volume, eenheid: leeg(f.eenheid), frequentie: leeg(f.frequentie) },
+    ...(reden === null ? {} : { nietViaBerichtenverkeer: true, redenNietViaBerichtenverkeer: reden }),
   };
 }
 
@@ -343,7 +350,7 @@ function Voorbereiden({
   async function opslaan(gebeurtenis: FormEvent) {
     gebeurtenis.preventDefault();
     if (bezig) return;
-    const invoer = invoerVan(formulier);
+    const invoer = invoerVan(formulier, b.concept?.redenNietViaBerichtenverkeer ?? null);
     if (invoer === undefined) {
       zetFout(`${CONCEPTFOUTEN['volume is geen positief geheel getal']} Het concept is niet opgeslagen.`);
       return;
@@ -475,29 +482,31 @@ function Voorbereiden({
                 />
               )}
             </Veld>
-            <Veld id="concept-eenheid" label="Omvang: eenheid" uitleg="Zoals: uur.">
+            {/* Uit de lijsten van de standaard (R-031): de toewijzing voor de aanbieder neemt ze over. Een keuzelijst
+                kent geen alleen-lezen; tijdens het opslaan verandert de keuze niet. */}
+            <Veld id="concept-eenheid" label="Omvang: eenheid">
               {(koppeling) => (
-                <input
-                  type="text"
-                  autoComplete="off"
-                  className="uitvoeringsplatform-veld__kort"
-                  {...koppeling}
-                  value={formulier.eenheid}
-                  onChange={(e) => zet('eenheid')(e.target.value)}
-                  readOnly={bezig}
+                <Keuzelijst
+                  koppeling={koppeling}
+                  leeg="Kies een eenheid"
+                  opties={EENHEDEN.map((e) => ({ waarde: e, label: e }))}
+                  gekozen={formulier.eenheid}
+                  onKies={(waarde) => {
+                    if (!bezig) zet('eenheid')(waarde);
+                  }}
                 />
               )}
             </Veld>
-            <Veld id="concept-frequentie" label="Omvang: frequentie" uitleg="Zoals: per week.">
+            <Veld id="concept-frequentie" label="Omvang: frequentie">
               {(koppeling) => (
-                <input
-                  type="text"
-                  autoComplete="off"
-                  className="uitvoeringsplatform-veld__kort"
-                  {...koppeling}
-                  value={formulier.frequentie}
-                  onChange={(e) => zet('frequentie')(e.target.value)}
-                  readOnly={bezig}
+                <Keuzelijst
+                  koppeling={koppeling}
+                  leeg="Kies een frequentie"
+                  opties={FREQUENTIES.map((f) => ({ waarde: f, label: f }))}
+                  gekozen={formulier.frequentie}
+                  onKies={(waarde) => {
+                    if (!bezig) zet('frequentie')(waarde);
+                  }}
                 />
               )}
             </Veld>

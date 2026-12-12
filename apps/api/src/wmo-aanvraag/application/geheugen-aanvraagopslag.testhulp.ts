@@ -9,6 +9,7 @@ import type {
 import type { MeldingGegevens } from '../../wmo-melding/application/poorten.js';
 import type { Voorziening } from '../domain/aanvraag.js';
 import { type Toetsinstelling } from '../domain/conceptbeschikking.js';
+import type { ProductVanGemeente, Toewijzing } from '../domain/toewijzing.js';
 import type { OpgeslagenAanvraag } from './aanvraagopslag.js';
 import type {
   Aanbieding,
@@ -16,6 +17,7 @@ import type {
   Beschikkingtransacties,
   Conceptversie,
   Instelling,
+  NieuwUitgaandBericht,
   Toets,
   VastgesteldeBeschikking,
 } from './beschikkingopslag.js';
@@ -43,7 +45,23 @@ export class GeheugenAanvraagopslag implements Beschikkingtransacties {
     toets: 'altijd' satisfies Toetsinstelling,
     functie: 'teammanager Wmo',
     mandaatbesluit: 'Mandaatbesluit Vlietdorp 2026 (synthetisch)',
+    gemeentecode: '0518',
   };
+  /** Per voorziening het product en de aanbieder (K8); synthetisch, zoals migratie 0032 voor Vlietdorp. */
+  producten = new Map<string, ProductVanGemeente>([
+    [
+      'hulp-bij-het-huishouden',
+      { aanbieder: 'aanbieder-vlietdorp', agbCode: '00000001', categorie: '01', code: 'VH01' },
+    ],
+    ['begeleiding', { aanbieder: 'aanbieder-vlietdorp', agbCode: '00000001', categorie: '02', code: 'VB01' }],
+  ]);
+  /** Persoon naar BSN; wie er niet in staat, heeft geen BSN. */
+  bsns = new Map<string, string>();
+  toewijzingen: Toewijzing[] = [];
+  uitgaand: NieuwUitgaandBericht[] = [];
+  /** De reeksen: zoals in de database loopt een nummer niet terug als de transactie mislukt. */
+  laatsteToewijzingsnummer = 0;
+  laatsteBerichtidentificatie = 0;
   /** Per aanvraag: de versies van het concept, de aanbiedingen en de toetsen. Alleen toevoegen. */
   versies: (Conceptversie & { readonly aanvraag: string })[] = [];
   aanbiedingen: (Aanbieding & { readonly aanvraag: string })[] = [];
@@ -66,6 +84,8 @@ export class GeheugenAanvraagopslag implements Beschikkingtransacties {
       beschikkingen: [...this.beschikkingen],
       meldingen: [...this.meldingen],
       berichten: [...this.berichten],
+      toewijzingen: [...this.toewijzingen],
+      uitgaand: [...this.uitgaand],
       audit: [...this.audit],
     });
     let kopie = momentopname();
@@ -171,6 +191,33 @@ export class GeheugenAanvraagopslag implements Beschikkingtransacties {
         }
         this.beschikkingen.push({ ...beschikking, aanvraag });
       },
+      productBij: async (voorziening) => this.producten.get(voorziening),
+      bsnVan: async (persoon) => this.bsns.get(persoon),
+      volgendToewijzingsnummer: async () => {
+        this.laatsteToewijzingsnummer += 1;
+        return this.laatsteToewijzingsnummer;
+      },
+      volgendeBerichtidentificatie: async () => {
+        this.laatsteBerichtidentificatie += 1;
+        return String(this.laatsteBerichtidentificatie);
+      },
+      voegToewijzingToe: async (toewijzing) => {
+        eisLock(toewijzing.melding);
+        if (!this.beschikkingen.some((b) => b.aanvraag === toewijzing.aanvraag)) {
+          throw new Error('een toewijzing zonder beschikking (foreign key in de database)');
+        }
+        if (this.toewijzingen.some((t) => t.aanvraag === toewijzing.aanvraag)) {
+          throw new Error('deze beschikking heeft al een toewijzing (unique in de database)');
+        }
+        this.toewijzingen.push(toewijzing);
+      },
+      voegUitgaandBerichtToe: async (melding, bericht) => {
+        eisLock(melding);
+        if (this.uitgaand.some((u) => u.toewijzing === bericht.toewijzing && u.aanleiding === 'bekendmaking')) {
+          throw new Error('al een bericht bij de bekendmaking van deze toewijzing (unique in de database)');
+        }
+        this.uitgaand.push(bericht);
+      },
       rondAf: async (melding) => {
         eisLock(melding);
         this.meldingen = this.meldingen.map((m) => (m.id === melding ? { ...m, status: 'afgerond' } : m));
@@ -191,6 +238,8 @@ export class GeheugenAanvraagopslag implements Beschikkingtransacties {
       this.beschikkingen = kopie.beschikkingen;
       this.meldingen = kopie.meldingen;
       this.berichten = kopie.berichten;
+      this.toewijzingen = kopie.toewijzingen;
+      this.uitgaand = kopie.uitgaand;
       this.audit = kopie.audit;
       throw fout;
     } finally {

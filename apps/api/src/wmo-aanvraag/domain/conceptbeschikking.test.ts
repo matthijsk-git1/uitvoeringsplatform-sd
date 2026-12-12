@@ -3,7 +3,10 @@ import { kalenderdatum } from '../../wmo-melding/domain/kalenderdatum.js';
 import {
   isEigenZaak,
   MOTIVERING_MAX,
+  eenheidUitOpslag,
+  frequentieUitOpslag,
   ontbrekendeDelen,
+  REDEN_NIET_VIA_BERICHTENVERKEER_MAX,
   standVan,
   toetsConceptinvoer,
   vasteBlokken,
@@ -29,7 +32,7 @@ describe('R-028 de vorm van het concept', () => {
   it('een volledig concept: geldig, niets ontbreekt', () => {
     const inhoud = inhoudVan(VOLLEDIG);
 
-    expect(inhoud).toEqual(VOLLEDIG);
+    expect(inhoud).toEqual({ ...VOLLEDIG, redenNietViaBerichtenverkeer: null });
     expect(ontbrekendeDelen(inhoud)).toEqual([]);
   });
 
@@ -41,6 +44,7 @@ describe('R-028 de vorm van het concept', () => {
       ingangsdatum: null,
       einddatum: null,
       omvang: { volume: null, eenheid: null, frequentie: null },
+      redenNietViaBerichtenverkeer: null,
     });
     expect(ontbrekendeDelen(inhoud)).toEqual(['motivering', 'ingangsdatum', 'einddatum', 'omvang']);
   });
@@ -59,11 +63,57 @@ describe('R-028 de vorm van het concept', () => {
     [{ ingangsdatum: '2027-03-01', einddatum: '2027-02-28' }, 'einddatum voor de ingangsdatum'],
     [{ omvang: { volume: 0 } }, 'volume is geen positief geheel getal'],
     [{ omvang: { volume: 1.5 } }, 'volume is geen positief geheel getal'],
-    [{ omvang: { eenheid: 'x'.repeat(41) } }, 'eenheid te lang'],
-    [{ omvang: { frequentie: 'x'.repeat(41) } }, 'frequentie te lang'],
+    [{ omvang: { eenheid: 'uren' } }, 'eenheid staat niet in de lijst'],
+    [{ omvang: { frequentie: 'wekelijks' } }, 'frequentie staat niet in de lijst'],
+    [{ nietViaBerichtenverkeer: true }, 'reden niet via het berichtenverkeer ontbreekt'],
+    [
+      { nietViaBerichtenverkeer: true, redenNietViaBerichtenverkeer: '   ' },
+      'reden niet via het berichtenverkeer ontbreekt',
+    ],
+    [
+      {
+        nietViaBerichtenverkeer: true,
+        redenNietViaBerichtenverkeer: 'x'.repeat(REDEN_NIET_VIA_BERICHTENVERKEER_MAX + 1),
+      },
+      'reden niet via het berichtenverkeer te lang',
+    ],
     [{ motivering: 'x'.repeat(MOTIVERING_MAX + 1) }, 'motivering te lang'],
   ])('%j: %s', (invoer, fout) => {
     expect(toetsConceptinvoer(invoer)).toEqual({ geldig: false, fout });
+  });
+
+  it('R-031: de eenheid en de frequentie komen uit de lijsten van de standaard (B-056)', () => {
+    for (const eenheid of ['minuut', 'uur', 'etmaal', 'dagdeel', 'stuks (output)', 'euro', 'stuks (inspanning)']) {
+      expect(inhoudVan({ omvang: { eenheid } }).omvang.eenheid).toBe(eenheid);
+    }
+    for (const frequentie of ['per dag', 'per week', 'per maand', 'totaal']) {
+      expect(inhoudVan({ omvang: { frequentie } }).omvang.frequentie).toBe(frequentie);
+    }
+    // Wat stap 8 als vrije tekst opsloeg en niet in de lijst staat, telt als niet ingevuld.
+    expect([eenheidUitOpslag('uur'), eenheidUitOpslag('uren'), eenheidUitOpslag(null)]).toEqual(['uur', null, null]);
+    expect([frequentieUitOpslag('per week'), frequentieUitOpslag('wekelijks')]).toEqual(['per week', null]);
+  });
+
+  it('R-031, V-K3: niet via het berichtenverkeer met een reden; zonder het vinkje telt een reden niet', () => {
+    expect(
+      inhoudVan({ ...VOLLEDIG, nietViaBerichtenverkeer: true, redenNietViaBerichtenverkeer: '  Synthetische reden. ' })
+        .redenNietViaBerichtenverkeer,
+    ).toBe('Synthetische reden.');
+    expect(
+      inhoudVan({ ...VOLLEDIG, nietViaBerichtenverkeer: false, redenNietViaBerichtenverkeer: 'Synthetische reden.' })
+        .redenNietViaBerichtenverkeer,
+    ).toBeNull();
+    expect(
+      inhoudVan({ ...VOLLEDIG, redenNietViaBerichtenverkeer: 'Synthetische reden.' }).redenNietViaBerichtenverkeer,
+    ).toBeNull();
+    // Een andere reden is een andere inhoud: dan komt er een nieuwe versie.
+    const met = inhoudVan({
+      ...VOLLEDIG,
+      nietViaBerichtenverkeer: true,
+      redenNietViaBerichtenverkeer: 'Synthetische reden.',
+    });
+    expect(zelfdeInhoud(met, inhoudVan(VOLLEDIG))).toBe(false);
+    expect(zelfdeInhoud(met, { ...met })).toBe(true);
   });
 
   it('de einddatum op de ingangsdatum mag', () => {

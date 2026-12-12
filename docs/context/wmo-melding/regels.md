@@ -166,7 +166,7 @@ Code verwijst naar het regel-ID.
     - inwoner: `eigen zaak volgen`, `melden`, `eigen melding volgen`, `reageren op eigen zaak`
       (R-015), `persoonlijk plan indienen` (R-020) en `aanvraag doen` (R-025)
     - beheerder: `toegang inrichten` (R-023)
-    - systeemactor: `persoon koppelen`, `werk verdelen` (R-009) en `kennisgeving sturen` (R-021)
+    - systeemactor: `persoon koppelen`, `werk verdelen` (R-009), `kennisgeving sturen` (R-021) en `levering door aanbieder` (R-031 van wmo-aanvraag; ADR-0038, optie 1A)
     - beheerrol: `toegang inrichten` en `gegevens veiligstellen`
 
     De teamleider koppelt niet. De toetser en de besluitvormer zijn rollen per gemeente, los van het team; ze hebben
@@ -176,8 +176,8 @@ Code verwijst naar het regel-ID.
     (ADR-0037, optie 6A). De routes die deze doelen gebruiken, komen in de volgende stappen (R-025 tot en met R-030
     in `docs/context/wmo-aanvraag/regels.md`). De beheerrol is de rol van de database die de beheerscripts, `scripts/lokaal.sh` en de
     testdrivers gebruiken (actortype `beheer` in de audit); ze heeft geen token, en een token met de rol `beheer` is
-    ongeldig, zoals met `systeem`. `levering door aanbieder` en `afstemmen met ander domein` passen nu
-    bij geen rol.
+    ongeldig, zoals met `systeem`. `afstemmen met ander domein` past nu bij geen rol; `levering door aanbieder` hoort
+    sinds stap 9 bij de systeemactor en bij geen medewerker.
   - Het doel hoort vast bij de use case; de aanvrager stuurt het niet mee (K2). Een geweigerde
     poging krijgt het doel van de gevraagde use case (Q2).
   - De beheerscripts (`back-up.sh`, `herstel.sh`) schrijven het doel `gegevens veiligstellen` (ADR-0035, BH7), met

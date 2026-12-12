@@ -70,8 +70,8 @@ export const scherm: Scherm = {
         await pagina.getByLabel('Ingangsdatum').fill('2026-12-07');
         await pagina.getByLabel('Einddatum').fill('2027-12-06');
         await pagina.getByLabel('Omvang: volume').fill('3');
-        await pagina.getByLabel('Omvang: eenheid').fill('uur');
-        await pagina.getByLabel('Omvang: frequentie').fill('per week');
+        await pagina.getByLabel('Omvang: eenheid').selectOption('uur');
+        await pagina.getByLabel('Omvang: frequentie').selectOption('per week');
         await pagina.getByRole('button', { name: 'Concept opslaan' }).click();
         await pagina
           .getByRole('region', { name: 'Stand' })

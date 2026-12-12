@@ -17,6 +17,7 @@ const INHOUD: Conceptinhoud = {
   ingangsdatum: kalenderdatum('2027-03-01'),
   einddatum: kalenderdatum('2027-08-31'),
   omvang: { volume: 3, eenheid: 'uur', frequentie: 'per week' },
+  redenNietViaBerichtenverkeer: null,
 };
 
 const vast = (

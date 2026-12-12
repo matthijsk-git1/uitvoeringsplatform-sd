@@ -107,6 +107,7 @@ export const inhoudVan = (versie: Conceptversie): Conceptinhoud => ({
   ingangsdatum: versie.ingangsdatum,
   einddatum: versie.einddatum,
   omvang: { ...versie.omvang },
+  redenNietViaBerichtenverkeer: versie.redenNietViaBerichtenverkeer,
 });
 
 /** De aanvraag zoals voorbereider, toetser en besluitvormer haar zien: zonder wie registreerde. */

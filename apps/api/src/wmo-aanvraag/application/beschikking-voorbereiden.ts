@@ -56,7 +56,16 @@ export type BeschikkingVoorDeConsulent =
 export const BESCHIKKING_CONSULENT_VELDEN = {
   beschikking: ['aanvraag', 'toets', 'stand', 'vast', 'concept', 'teruggestuurd'],
   aanvraag: ['id', 'melding', 'aanvraagdatum', 'weg', 'voorziening', 'beslistermijn'],
-  concept: ['versie', 'motivering', 'ingangsdatum', 'einddatum', 'omvang', 'opgeslagenOp', 'ontbreekt'],
+  concept: [
+    'versie',
+    'motivering',
+    'ingangsdatum',
+    'einddatum',
+    'omvang',
+    'redenNietViaBerichtenverkeer',
+    'opgeslagenOp',
+    'ontbreekt',
+  ],
   teruggestuurd: ['reden', 'op'],
 } as const;
 
@@ -119,6 +128,14 @@ export class BeschikkingVoorbereiden {
           opgeslagenDoor: medewerker.id,
           opgeslagenOp: tijdstip,
         });
+        // R-031 (B-002 OP003; V-K3): "niet via het berichtenverkeer" zetten is een eigen handeling in de audit. De
+        // reden zelf staat niet in de auditregel.
+        const reden = toets.inhoud.redenNietViaBerichtenverkeer;
+        if (reden !== null && reden !== (dossier.laatste?.redenNietViaBerichtenverkeer ?? null)) {
+          await opslag.schrijfAudit(
+            this.#regel(medewerker)('niet via het berichtenverkeer', 'beschikking', dossier.aanvraag.id),
+          );
+        }
       }
       return undefined;
     });

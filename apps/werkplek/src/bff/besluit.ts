@@ -21,6 +21,13 @@ export const VERPLICHTE_DELEN = ['motivering', 'ingangsdatum', 'einddatum', 'omv
 const deelSchema = z.enum(VERPLICHTE_DELEN);
 export type VerplichtDeel = z.infer<typeof deelSchema>;
 
+/**
+ * De eenheden en frequenties van een omvang: de lijsten van de API (R-028, R-031; iWmo 3.2). Een andere waarde weigert
+ * de API met 422.
+ */
+export const EENHEDEN = ['minuut', 'uur', 'etmaal', 'dagdeel', 'stuks (output)', 'euro', 'stuks (inspanning)'] as const;
+export const FREQUENTIES = ['per dag', 'per week', 'per maand', 'totaal'] as const;
+
 const conceptSchema = z.object({
   versie: z.number().int(),
   motivering: z.string().nullable(),
@@ -31,6 +38,8 @@ const conceptSchema = z.object({
     eenheid: z.string().nullable(),
     frequentie: z.string().nullable(),
   }),
+  /** Niet null: de toewijzing gaat niet via het berichtenverkeer (R-031). Het scherm daarvoor volgt (stap C6). */
+  redenNietViaBerichtenverkeer: z.string().nullable(),
   opgeslagenOp: z.string(),
   ontbreekt: z.array(deelSchema),
 });
@@ -87,6 +96,9 @@ export interface Conceptinvoer {
   ingangsdatum: string | null;
   einddatum: string | null;
   omvang: { volume: number | null; eenheid: string | null; frequentie: string | null };
+  /** R-031: alleen met een reden; het scherm geeft door wat er al stond. */
+  nietViaBerichtenverkeer?: boolean;
+  redenNietViaBerichtenverkeer?: string | null;
 }
 
 /**

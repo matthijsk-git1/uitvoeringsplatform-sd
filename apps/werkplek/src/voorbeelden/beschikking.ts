@@ -50,6 +50,7 @@ const volledig = {
   ingangsdatum: '2026-12-07',
   einddatum: '2027-12-06',
   omvang: { volume: 3, eenheid: 'uur', frequentie: 'per week' },
+  redenNietViaBerichtenverkeer: null,
 };
 
 /** Een aanvraag via het portaal, nog geen concept. */
@@ -75,6 +76,7 @@ export const conceptOnvolledig: BeschikkingMetAanvraag = {
     ingangsdatum: volledig.ingangsdatum,
     einddatum: null,
     omvang: { volume: null, eenheid: null, frequentie: null },
+    redenNietViaBerichtenverkeer: null,
     opgeslagenOp: '2026-11-18T09:30:00.000Z',
     ontbreekt: ['einddatum', 'omvang'],
   },

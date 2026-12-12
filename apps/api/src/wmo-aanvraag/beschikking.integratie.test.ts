@@ -5,9 +5,13 @@ import type { Schema } from '../database/schema.js';
 import { leesBeheerConfiguratie, leesConfiguratie } from '../gemeente/configuratie.js';
 import { type GemeenteId, parseGemeente } from '../gemeente/gemeente.js';
 import { GemeenteDatabases, maakPostgresDatabase } from '../gemeente/gemeente-databases.js';
+import type { Brp, BrpPersoon } from '../personen/application/brp.js';
+import { willekeurigTestnummer } from '../testhulp/bsn.testhulp.js';
 import { RaadplegingenOpslag } from '../wmo-melding/adapters/database/raadplegingen-opslag.js';
 import { MeldingNietGevonden } from '../wmo-melding/application/melding-inzien.js';
 import { AanvraagOpslag } from './adapters/database/aanvraag-opslag.js';
+import { IwmoBerichten } from './adapters/iwmo/iwmo-berichten.js';
+import { IwmoXsd } from './adapters/iwmo/xsd.js';
 import { BeschikkingVoorbereiden } from './application/beschikking-voorbereiden.js';
 import { Besluiten } from './application/besluiten.js';
 import { BeschikkingGeweigerd, GeenRol, StandVeranderd } from './application/dossier.js';
@@ -19,6 +23,8 @@ import { BeschikkingVaststellen } from './application/vaststellen.js';
 // met een open transactie van de beheerrol en pg_blocking_pids, zonder pg_sleep. Geen Keycloak nodig; de routes met
 // de guards staan in adapters/http/beschikking.controller.test.ts. Elke test maakt een eigen zaak; een achtervoegsel
 // per run houdt de test herhaalbaar (LES-0011). Alle gegevens synthetisch.
+// Bij het bekendmaken ook de toewijzing en het bericht in de uitgaande wachtrij (R-031; ADR-0038, migratie 0032): de
+// echte XML tegen de XSD van iWmo 3.2 (eerst `bash scripts/ci/iwmo-xsd.sh`), en de app-rol leest de XML niet terug.
 const run = randomUUID().slice(0, 8);
 const id = (naam: string) => `${naam}-BS-${run}`;
 
@@ -58,22 +64,59 @@ let databases: GemeenteDatabases;
 let vd: Kysely<Schema>;
 let hs: Kysely<Schema>;
 let teller = 0;
+let xsd: IwmoXsd;
+
+/** De BRP in deze test: elke persoon met een BSN is dezelfde verzonnen persoon. Geen echte gegevens. */
+const VERZONNEN: BrpPersoon = {
+  voornamen: 'Sam',
+  achternaam: 'van Voorbeeld',
+  voorvoegsel: 'van',
+  geslachtsnaam: 'Voorbeeld',
+  geslacht: 'onbekend',
+  geboortedatum: '1970-01-01',
+  straat: 'Voorbeeldstraat',
+  huisnummer: '12B',
+  huisnummerGetal: 12,
+  huisletter: 'B',
+  postcode: '0000ZZ',
+  woonplaats: 'Vlietdorp',
+};
+const brp: Brp = { bevraag: async () => VERZONNEN };
 
 beforeAll(() => {
+  xsd = IwmoXsd.laad();
   databases = new GemeenteDatabases(configuratie);
   vd = alsBeheerder(vlietdorp);
   hs = alsBeheerder(heuvelstad);
 });
 
 afterAll(async () => {
+  xsd?.sluit();
   await vd?.destroy();
   await hs?.destroy();
   await databases?.onModuleDestroy();
 });
 
-/** Een eigen melding met een cliënt zonder BSN, een verstrekt verslag en een aanvraag van 2027-02-08. */
-async function maakZaak(db: Kysely<Schema>, consulent: string, voorziening: string) {
+/**
+ * Een gereserveerd testnummer dat deze database nog niet als persoon kent; de reeks is klein, dus de test vraagt het
+ * na (LES-0011), en alleen een zaak die echt wordt bekendgemaakt krijgt een BSN.
+ */
+async function nieuwBsn(db: Kysely<Schema>): Promise<string> {
+  for (let poging = 0; poging < 200; poging += 1) {
+    const bsn = willekeurigTestnummer();
+    const bekend = await db.selectFrom('persoon').select('id').where('bsn', '=', bsn).executeTakeFirst();
+    if (!bekend) return bsn;
+  }
+  throw new Error('Geen vrij testnummer meer in deze database; gooi het volume weg met pnpm infra:down');
+}
+
+/**
+ * Een eigen melding met een cliënt, een verstrekt verslag en een aanvraag van 2027-02-08. De cliënt heeft geen BSN,
+ * tenzij `metBsn`: dat is nodig voor een toewijzing via het berichtenverkeer (R-031).
+ */
+async function maakZaak(db: Kysely<Schema>, consulent: string, voorziening: string, metBsn = false) {
   teller += 1;
+  const bsn = metBsn ? await nieuwBsn(db) : null;
   const melding = id(`M-${teller}`);
   const aanvraag = id(`A-${teller}`);
   const herkomst = (
@@ -83,8 +126,8 @@ async function maakZaak(db: Kysely<Schema>, consulent: string, voorziening: stri
     await db
       .insertInto('persoon')
       .values({
-        bsn: null,
-        bsn_herkomst: null,
+        bsn,
+        bsn_herkomst: bsn === null ? null : herkomst,
         voornamen: null,
         achternaam: null,
         geboortedatum: null,
@@ -136,14 +179,19 @@ async function maakZaak(db: Kysely<Schema>, consulent: string, voorziening: stri
       geregistreerd_door: null,
     })
     .execute();
-  return { melding, aanvraag, persoon };
+  return { melding, aanvraag, persoon, bsn };
 }
 
 const voorbereiden = () => new BeschikkingVoorbereiden(new AanvraagOpslag(databases), () => NU);
 const besluiten = () => new Besluiten(new AanvraagOpslag(databases), () => NU);
 /** 2027-02-15 om 11:00 Nederlandse tijd (V-E23). */
 const BEKENDMAKEN = '2027-02-15T10:00:00.000Z';
-const vaststellen = () => new BeschikkingVaststellen(new AanvraagOpslag(databases), () => BEKENDMAKEN, randomUUID);
+const vaststellen = () =>
+  new BeschikkingVaststellen(new AanvraagOpslag(databases), () => BEKENDMAKEN, randomUUID, brp, new IwmoBerichten(xsd));
+const toewijzingenBij = (db: Kysely<Schema>, aanvraag: string) =>
+  db.selectFrom('toewijzing_aanbieder').selectAll().where('aanvraag', '=', aanvraag).execute();
+const uitgaandBij = (db: Kysely<Schema>, toewijzing: string) =>
+  db.selectFrom('uitgaand_bericht').selectAll().where('toewijzing', '=', toewijzing).execute();
 const stemIn = (db: Kysely<Schema>, persoon: string) =>
   db
     .insertInto('instemming_portaal')
@@ -425,7 +473,7 @@ describe('twee tegelijk (ADR-0033)', () => {
 
 describe('vaststellen en bekendmaken (R-030)', () => {
   it('V-E23 in Vlietdorp: de beschikking, het bericht, afgerond en één auditregel in één transactie', async () => {
-    const { melding, aanvraag, persoon } = await maakZaak(vd, FATIMA.id, 'hulp-bij-het-huishouden');
+    const { melding, aanvraag, persoon, bsn } = await maakZaak(vd, FATIMA.id, 'hulp-bij-het-huishouden', true);
     await stemIn(vd, persoon);
     await voorbereiden().opslaan(FATIMA, melding, CONCEPT);
     await voorbereiden().aanbieden(FATIMA, melding, { versie: 1 });
@@ -481,6 +529,94 @@ describe('vaststellen en bekendmaken (R-030)', () => {
       doel: 'besluit nemen',
     });
     expect((await auditOp(vd, aanvraag)).filter((a) => a.handeling.startsWith('vaststellen'))).toHaveLength(1);
+
+    // R-031, V-K1: in dezelfde transactie één toewijzing met een nummer uit de reeks, voor het product en de
+    // aanbieder van Vlietdorp, met de datums en de omvang uit de beschikking.
+    const toewijzingen = await toewijzingenBij(vd, aanvraag);
+    expect(toewijzingen).toHaveLength(1);
+    const toewijzing = toewijzingen[0];
+    if (toewijzing === undefined) throw new Error('geen toewijzing');
+    expect(toewijzing).toMatchObject({
+      melding,
+      aanbieder: 'aanbieder-vlietdorp',
+      categorie: '01',
+      code: 'VH01',
+      ingangsdatum: '2027-03-01',
+      einddatum: '2027-08-31',
+      omvang_volume: 3,
+      omvang_eenheid: 'uur',
+      omvang_frequentie: 'per week',
+      niet_via_berichtenverkeer: false,
+      reden_niet_via_berichtenverkeer: null,
+    });
+    expect(new Date(toewijzing.toegewezen_op).toISOString()).toBe(BEKENDMAKEN);
+    expect(toewijzing.toewijzingsnummer).toBeGreaterThan(0);
+    // Eén WMO301 in de wachtrij, met de dagtekening van het bekendmaken.
+    const uitgaand = await uitgaandBij(vd, toewijzing.id);
+    expect(uitgaand).toHaveLength(1);
+    expect(uitgaand[0]).toMatchObject({ soort: 'WMO301', dagtekening: '2027-02-15', aanleiding: 'bekendmaking' });
+    expect(uitgaand[0]?.identificatie).toMatch(/^[0-9]{1,10}$/);
+    // V-K4: de XML is geldig tegen de XSD en noemt de gemeente, de aanbieder, de cliënt uit de BRP en het product.
+    const xml = uitgaand[0]?.inhoud ?? '';
+    expect(xsd.metGeldigDocument('WMO301', xml, () => true)).toEqual({ geldig: true, uitkomst: true });
+    for (const deel of [
+      '<Afzender>0518</Afzender>',
+      '<Ontvanger>00000001</Ontvanger>',
+      `<iwmo:Identificatie>${uitgaand[0]?.identificatie}</iwmo:Identificatie><iwmo:Dagtekening>2027-02-15</iwmo:Dagtekening>`,
+      `<Bsn>${bsn}</Bsn>`,
+      '<iwmo:Achternaam>Voorbeeld</iwmo:Achternaam><iwmo:Voorvoegsel>van</iwmo:Voorvoegsel>',
+      '<iwmo:Huisnummer>12</iwmo:Huisnummer><iwmo:Huisletter>B</iwmo:Huisletter>',
+      `<ToewijzingNummer>${toewijzing.toewijzingsnummer}</ToewijzingNummer>`,
+      '<iwmo:Categorie>01</iwmo:Categorie><iwmo:Code>VH01</iwmo:Code>',
+      '<Toewijzingsdatum>2027-02-15</Toewijzingsdatum><Toewijzingstijd>11:00:00</Toewijzingstijd>',
+      '<Ingangsdatum>2027-03-01</Ingangsdatum><Einddatum>2027-08-31</Einddatum>',
+      '<iwmo:Volume>3</iwmo:Volume>',
+    ]) {
+      expect(xml).toContain(deel);
+    }
+    // Niets uit de motivering, en geen kenmerk van een medewerker.
+    expect(xml).not.toContain('motivering');
+    expect(xml).not.toContain(run);
+    // De app-rol schreef de XML en leest haar niet terug (ADR-0038, optie 3A); de andere kolommen wel.
+    const app = databases.voor(vlietdorp);
+    expect(
+      String(
+        await fout(
+          app.selectFrom('uitgaand_bericht').select('inhoud').where('toewijzing', '=', toewijzing.id).execute(),
+        ),
+      ),
+    ).toMatch(/permission denied/);
+    expect(
+      await app
+        .selectFrom('uitgaand_bericht')
+        .select(['soort', 'aanleiding'])
+        .where('toewijzing', '=', toewijzing.id)
+        .execute(),
+    ).toEqual([{ soort: 'WMO301', aanleiding: 'bekendmaking' }]);
+    // Precies één auditregel voor de toewijzing: de systeemactor, met het doel `levering door aanbieder`.
+    expect(
+      await vd
+        .selectFrom('audit')
+        .select(['actor', 'actortype', 'handeling', 'objecttype', 'doel'])
+        .where('object_id', '=', toewijzing.id)
+        .execute(),
+    ).toEqual([
+      {
+        actor: 'ketenverzender',
+        actortype: 'systeem',
+        handeling: 'toewijzen',
+        objecttype: 'toewijzing',
+        doel: 'levering door aanbieder',
+      },
+    ]);
+    // Het BSN staat in geen enkele auditregel.
+    expect(
+      await vd
+        .selectFrom('audit')
+        .select('id')
+        .where(sql<boolean>`audit::text like ${`%${bsn}%`}`)
+        .execute(),
+    ).toEqual([]);
     // De lijst en de consulent zien de nieuwe stand.
     expect((await besluiten().lijst(TARA)).besluiten.find((b) => b.aanvraag === aanvraag)).toBeUndefined();
     expect(await voorbereiden().inzien(FATIMA, melding)).toMatchObject({ stand: 'bekendgemaakt' });
@@ -497,6 +633,60 @@ describe('vaststellen en bekendmaken (R-030)', () => {
     expect(tweede).toBeInstanceOf(StandVeranderd);
     expect(tweede).toMatchObject({ reden: 'al bekendgemaakt' });
     expect(await berichtenBij(vd, melding)).toHaveLength(1);
+    expect(await toewijzingenBij(vd, aanvraag)).toHaveLength(1);
+    expect(await uitgaandBij(vd, toewijzing.id)).toHaveLength(1);
+  });
+
+  it('R-031: een cliënt zonder BSN: 422, niets geschreven; met "niet via het berichtenverkeer" een toewijzing zonder bericht (V-K3)', async () => {
+    const { melding, aanvraag, persoon } = await maakZaak(vd, FATIMA.id, 'begeleiding');
+    await stemIn(vd, persoon);
+    await voorbereiden().opslaan(FATIMA, melding, CONCEPT);
+    await voorbereiden().aanbieden(FATIMA, melding, { versie: 1 });
+    await besluiten().keurGoed(TARA, aanvraag, { versie: 1 });
+
+    const zonderBsn = await fout(vaststellen().stelVast(TARA, aanvraag, { versie: 1 }));
+
+    expect(zonderBsn).toBeInstanceOf(BeschikkingGeweigerd);
+    expect(zonderBsn).toMatchObject({ reden: 'cliënt zonder BSN' });
+    expect(await statusVan(vd, melding)).toBe('in behandeling');
+    expect(await berichtenBij(vd, melding)).toEqual([]);
+    expect(await toewijzingenBij(vd, aanvraag)).toEqual([]);
+
+    // De consulent zet "niet via het berichtenverkeer" met een reden: een nieuwe versie, opnieuw aanbieden en toetsen.
+    await voorbereiden().opslaan(FATIMA, melding, {
+      ...CONCEPT,
+      nietViaBerichtenverkeer: true,
+      redenNietViaBerichtenverkeer: 'Synthetische reden.',
+    });
+    expect(
+      await vd
+        .selectFrom('conceptbeschikking')
+        .select(['volgnummer', 'niet_via_berichtenverkeer', 'reden_niet_via_berichtenverkeer'])
+        .where('aanvraag', '=', aanvraag)
+        .orderBy('volgnummer')
+        .execute(),
+    ).toEqual([
+      { volgnummer: 1, niet_via_berichtenverkeer: false, reden_niet_via_berichtenverkeer: null },
+      { volgnummer: 2, niet_via_berichtenverkeer: true, reden_niet_via_berichtenverkeer: 'Synthetische reden.' },
+    ]);
+    expect((await auditOp(vd, aanvraag)).map((a) => a.handeling)).toContain('niet via het berichtenverkeer');
+    await voorbereiden().aanbieden(FATIMA, melding, { versie: 2 });
+    await besluiten().keurGoed(TARA, aanvraag, { versie: 2 });
+
+    await vaststellen().stelVast(TARA, aanvraag, { versie: 2 });
+
+    const toewijzingen = await toewijzingenBij(vd, aanvraag);
+    expect(toewijzingen).toMatchObject([
+      {
+        categorie: '02',
+        code: 'VB01',
+        niet_via_berichtenverkeer: true,
+        reden_niet_via_berichtenverkeer: 'Synthetische reden.',
+      },
+    ]);
+    expect(await uitgaandBij(vd, toewijzingen[0]?.id ?? '')).toEqual([]);
+    expect(await berichtenBij(vd, melding)).toHaveLength(1);
+    expect(await statusVan(vd, melding)).toBe('afgerond');
   });
 
   it('V-E16, V-E25: zonder goedkeuring 422, zonder de rol GeenRol; elk met een auditregel, niets geschreven', async () => {
@@ -548,7 +738,7 @@ describe('vaststellen en bekendmaken (R-030)', () => {
   });
 
   it('V-E17 in Heuvelstad: zonder toets vaststellen; de beschikking bewaart de instelling `nooit`', async () => {
-    const { melding, aanvraag, persoon } = await maakZaak(hs, IRIS.id, 'begeleiding');
+    const { melding, aanvraag, persoon } = await maakZaak(hs, IRIS.id, 'begeleiding', true);
     await stemIn(hs, persoon);
     await voorbereiden().opslaan(IRIS, melding, CONCEPT);
     await voorbereiden().aanbieden(IRIS, melding, { versie: 1 });
@@ -569,6 +759,14 @@ describe('vaststellen en bekendmaken (R-030)', () => {
       inhoud: { namens: 'namens het college van burgemeester en wethouders van Heuvelstad, teammanager Wmo' },
     });
     expect(await statusVan(hs, melding)).toBe('afgerond');
+    // R-031: de toewijzing en het bericht met de aanbieder, het product en de gemeentecode van Heuvelstad.
+    const toewijzingen = await toewijzingenBij(hs, aanvraag);
+    expect(toewijzingen).toMatchObject([{ aanbieder: 'aanbieder-heuvelstad', categorie: '02', code: 'HB01' }]);
+    const uitgaand = await uitgaandBij(hs, toewijzingen[0]?.id ?? '');
+    expect(uitgaand).toHaveLength(1);
+    expect(uitgaand[0]?.inhoud).toContain('<Afzender>0363</Afzender>');
+    expect(uitgaand[0]?.inhoud).toContain('<Ontvanger>00000002</Ontvanger>');
+    expect(await toewijzingenBij(vd, aanvraag)).toEqual([]);
     expect(await hs.selectFrom('toets').select('aanvraag').where('aanvraag', '=', aanvraag).execute()).toEqual([]);
     // De weigering van Tara staat in Vlietdorp, niet in Heuvelstad.
     expect((await auditOp(hs, aanvraag)).map((a) => a.actor)).not.toContain(TARA.id);

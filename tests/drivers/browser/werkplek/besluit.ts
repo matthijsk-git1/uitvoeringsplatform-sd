@@ -114,8 +114,9 @@ export const bereidToekenningVoor: Handeling<'bereidToekenningVoor'> = async (in
   await formulier.getByLabel('Ingangsdatum').fill(TOEKENNING.ingangsdatum);
   await formulier.getByLabel('Einddatum').fill(TOEKENNING.einddatum);
   await formulier.getByLabel('Omvang: volume').fill(TOEKENNING.volume);
-  await formulier.getByLabel('Omvang: eenheid').fill(TOEKENNING.eenheid);
-  await formulier.getByLabel('Omvang: frequentie').fill(TOEKENNING.frequentie);
+  // Keuzelijsten met de lijsten van de standaard (R-031).
+  await formulier.getByLabel('Omvang: eenheid').selectOption(TOEKENNING.eenheid);
+  await formulier.getByLabel('Omvang: frequentie').selectOption(TOEKENNING.frequentie);
   await formulier.getByRole('button', { name: 'Concept opslaan' }).click();
   const gelukt = pagina.getByRole('status').getByText('Het concept is opgeslagen.');
   const fout = pagina.getByRole('alert').first();

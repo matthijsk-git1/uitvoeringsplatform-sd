@@ -302,7 +302,8 @@ TypeScript strict; geen `any` zonder reden in een commentaar.
   als aanvragen nog niet kan (R-016), 404 als het niet mag, elk met een auditregel. De conceptbeschikking (R-028):
   `GET /meldingen/:id/beschikking` (de aanvraag, de vaste blokken van het sjabloon, het concept en de afgeleide stand;
   zonder aanvraag de lijst met voorzieningen), `PUT /meldingen/:id/beschikking/concept` (een versie opslaan,
-  onvolledig mag) en `POST /meldingen/:id/beschikking/aanbieden` (met `versie`; 422 met `ontbreekt`, 409 met `reden`
+  onvolledig mag; de eenheid en de frequentie van de omvang uit de lijsten van iWmo, anders 422; optioneel
+  `nietViaBerichtenverkeer` met een verplichte `redenNietViaBerichtenverkeer` en een eigen auditregel, R-031) en `POST /meldingen/:id/beschikking/aanbieden` (met `versie`; 422 met `ontbreekt`, 409 met `reden`
   als het concept veranderde), voor de consulent van de melding. De toets (R-029; rollen `toetser` en `besluitvormer`,
   op rol en doel zonder toewijzing): `GET /besluiten` (wat wacht op toetsen of vaststellen, vaste velden zonder
   inhoud, een auditregel per zaak), `GET /besluiten/:aanvraag` (de aanvraag, het laatst verstrekte verslag en het
@@ -312,7 +313,12 @@ TypeScript strict; geen `any` zonder reden in een commentaar.
   één transactie de beschikking, het bericht `beschikking` voor de cliënt met de laatste dag voor bezwaar, en de
   melding naar `afgerond`; 422 met `reden` zonder aanbieding, zonder goedkeuring waar de gemeente toetst, bij een
   ontbrekend deel (`ontbreekt`) of zonder instemming met het portaal; 409 als ze al is bekendgemaakt of het concept
-  veranderde; 403 met een auditregel zonder de rol). Na
+  veranderde; 403 met een auditregel zonder de rol). In dezelfde transactie de toewijzing voor de aanbieder (R-031,
+  ADR-0038): de systeemactor `ketenverzender` maakt één toewijzing met een toewijzingsnummer en zet één WMO301 in de
+  uitgaande wachtrij, getoetst tegen de XSD, met de cliënt uit de gesimuleerde BRP, en schrijft de auditregel
+  `toewijzen` met het doel `levering door aanbieder`; met "niet via het berichtenverkeer" een toewijzing zonder
+  bericht; 422 `cliënt zonder BSN`, `cliënt niet in de BRP` of `gemeente niet ingesteld`. De API leest de XSD's bij de
+  start: zonder `bash scripts/ci/iwmo-xsd.sh` start ze niet (`pnpm lokaal` en `pnpm controle:omgeving` roepen het aan). Na
   `POST /portaal/meldingen` verdeelt de systeemactor met de verdeelregel van het team (R-009). Portaal (rol `inwoner`, BSN uit
   de claim `bsn` van de gesimuleerde DigiD, ADR-0025): `GET /portaal/mijn-gegevens` (eigen gegevens uit
   de gesimuleerde BRP, zonder BSN, met een auditregel; 404 als de BRP het BSN niet kent),
@@ -341,7 +347,7 @@ TypeScript strict; geen `any` zonder reden in een commentaar.
 - `bash scripts/ci/iwmo-xsd.sh`: haalt de XSD's van iWmo 3.2 op bij istandaarden.nl (B-056), toetst de sha256 van de
   zip en pakt `Basisschema.xsd`, `WMO301.xsd` en `WMO302.xsd` uit in `apps/api/iwmo-xsd/` (in `.gitignore`; de XSD's
   staan niet in de repository, ADR-0039). Nodig voor de unittests van `apps/api/src/wmo-aanvraag/adapters/iwmo/` (zonder
-  de XSD's falen ze met deze aanwijzing) en voor het image van de API; `pnpm controle` en `scripts/ci/images.sh` roepen
+  de XSD's falen ze met deze aanwijzing), voor de API zelf (ze leest ze bij de start) en voor het image van de API; `pnpm controle` en `scripts/ci/images.sh` roepen
   het aan. Ligt de zip er al met de juiste checksum, dan haalt het niets op. Vereist curl en unzip (getest in
   `scripts/ci/test-iwmo-xsd.sh`, in `pnpm controle`)
 - `bash scripts/ci/sast.sh`: SAST met Semgrep CE (ADR-0017, CI-job `sast`); faalt op ernst

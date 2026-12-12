@@ -39,11 +39,20 @@ export interface Testinwoner {
   readonly voornamen: string;
   /** Voorvoegsel en geslachtsnaam. */
   readonly achternaam: string;
+  /** Het voorvoegsel (element 02.30), als de persoonslijst er een heeft. */
+  readonly voorvoegsel?: string;
+  /** De geslachtsnaam zonder voorvoegsel (element 02.40). */
+  readonly geslachtsnaam: string;
+  /** De geslachtsaanduiding van de persoonslijst (element 04.10: M, V of O), uitgeschreven. */
+  readonly geslacht: 'man' | 'vrouw' | 'onbekend';
   /** JJJJ-MM-DD */
   readonly geboortedatum: string;
   readonly straat: string;
-  /** Huisnummer, met de huisletter erachter als de persoonslijst er een heeft [A]: ons contract heeft één veld. */
+  /** Huisnummer, met de huisletter erachter als de persoonslijst er een heeft: zo tonen we het. */
   readonly huisnummer: string;
+  /** Het huisnummer (element 11.20) en de huisletter (element 11.30) los, voor het ketenbericht (R-031). */
+  readonly huisnummerGetal: number;
+  readonly huisletter?: string;
   /** Zoals in de testset: zonder spatie. */
   readonly postcode: string;
   readonly woonplaats: string;
@@ -61,9 +70,13 @@ export const TESTINWONERS = {
     bsn: '999990329',
     voornamen: 'Kees',
     achternaam: 'de Hoop',
+    voorvoegsel: 'de',
+    geslachtsnaam: 'Hoop',
+    geslacht: 'man',
     geboortedatum: '1967-04-19',
     straat: 'Groenewegje',
     huisnummer: '135',
+    huisnummerGetal: 135,
     postcode: '2515LR',
     woonplaats: "'s-Gravenhage",
   },
@@ -74,9 +87,13 @@ export const TESTINWONERS = {
     bsn: '999995236',
     voornamen: 'Marieke',
     achternaam: 'Zaal',
+    geslachtsnaam: 'Zaal',
+    geslacht: 'vrouw',
     geboortedatum: '1962-05-20',
     straat: 'Javastraat',
     huisnummer: '219B',
+    huisnummerGetal: 219,
+    huisletter: 'B',
     postcode: '2585AK',
     woonplaats: "'s-Gravenhage",
   },
@@ -87,9 +104,13 @@ export const TESTINWONERS = {
     bsn: '999992958',
     voornamen: 'Anita',
     achternaam: 'van Buren',
+    voorvoegsel: 'van',
+    geslachtsnaam: 'Buren',
+    geslacht: 'vrouw',
     geboortedatum: '1969-12-15',
     straat: 'Bijlmerplein',
     huisnummer: '550',
+    huisnummerGetal: 550,
     postcode: '1102DS',
     woonplaats: 'Amsterdam',
   },
@@ -109,9 +130,12 @@ export const NAAMGENOTEN = {
     bsn: '999990500',
     voornamen: 'Paula',
     achternaam: 'Prins',
+    geslachtsnaam: 'Prins',
+    geslacht: 'vrouw',
     geboortedatum: '1962-05-28',
     straat: 'Looijerstraat',
     huisnummer: '13',
+    huisnummerGetal: 13,
     postcode: '2512CK',
     woonplaats: "'s-Gravenhage",
   },
@@ -122,9 +146,13 @@ export const NAAMGENOTEN = {
     bsn: '999995406',
     voornamen: 'Paula',
     achternaam: 'Prins',
+    geslachtsnaam: 'Prins',
+    geslacht: 'vrouw',
     geboortedatum: '1962-05-28',
     straat: 'Binckhorstlaan',
     huisnummer: '7B',
+    huisnummerGetal: 7,
+    huisletter: 'B',
     postcode: '2516BA',
     woonplaats: "'s-Gravenhage",
   },

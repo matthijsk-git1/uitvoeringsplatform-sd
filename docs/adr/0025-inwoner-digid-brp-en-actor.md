@@ -420,3 +420,20 @@ Stap B3 van `docs/ontwerp/plan-testgegevens-brp-v.md`: keuze 6 en 7 uit de aanvu
   `database/` het niet mag.
 - [A] `sql.raw` met een tekst die de regel niet kan lezen, blijft buiten de lintregel. Semgrep weigert zo'n tekst
   al buiten een uitzondering met reden (`kysely-sql-zonder-parameters`).
+
+## Aanvulling (2026-12-12): geslacht, voorvoegsel en huisletter los (stap C3 van stap 9)
+
+- [F] Het toewijzingsbericht voor de aanbieder (WMO301, R-031) vraagt het geslacht, het voorvoegsel los van de
+  geslachtsnaam, en het huisnummer als getal met een losse huisletter (B-056). Het contract `BrpPersoon` gaf die niet.
+- [P] Het contract krijgt ze erbij, additief: `geslacht` (man, vrouw of onbekend), `voorvoegsel` (als er een is),
+  `geslachtsnaam`, `huisnummerGetal` en `huisletter` (als er een is). `achternaam` en `huisnummer` blijven zoals ze
+  waren, voor wie de naam en het adres alleen toont; een test bewaakt dat de losse delen samen hetzelfde zeggen. De
+  [A] van 2026-12-02 over de huisletter ("ons contract heeft één veld") vervalt daarmee.
+- [F] De waarden komen uit dezelfde persoonslijsten van de testset (B-030, versie 2026-11-01; de elementen 02.30,
+  02.40, 04.10, 11.20 en 11.30): Kees de Hoop (man, voorvoegsel "de"), Marieke Zaal (vrouw, huisletter B), Anita van
+  Buren (vrouw, voorvoegsel "van") en de twee keer Paula Prins (vrouw; de tweede met huisletter B).
+- [A] Het naamgebruik (element 61.10) nemen we niet over: het bericht schrijft altijd "eigen naam". De testset kent
+  bij Marieke Zaal en beide keren Paula Prins een ander naamgebruik; dat volgen vraagt ook de naam van de partner in
+  het contract. Voorgelegd aan Matthijs als keuze (2026-12-12).
+- [A] De gesimuleerde BRP geeft deze gegevens aan elke use case die haar bevraagt. Alleen het bekendmaken (R-031)
+  gebruikt de nieuwe velden; "mijn gegevens" in het portaal en het koppelen tonen en bewaren ze niet.

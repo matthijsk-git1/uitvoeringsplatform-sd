@@ -3,6 +3,7 @@ import type { Kalenderdatum } from '../../wmo-melding/domain/kalenderdatum.js';
 import type { Voorziening } from '../domain/aanvraag.js';
 import type { Beschikkingtekst } from '../domain/beschikking.js';
 import type { Conceptinhoud, Toetsinstelling, Toetsuitkomst } from '../domain/conceptbeschikking.js';
+import type { ProductVanGemeente, Toewijzing } from '../domain/toewijzing.js';
 import type { Aanvraagopslag, OpgeslagenAanvraag } from './aanvraagopslag.js';
 
 // Poort voor de conceptbeschikking, de toets en de beschikking (R-028, R-029, R-030; ADR-0037, optie 2A): vijf tabellen waar alleen aan
@@ -14,6 +15,25 @@ export interface Instelling {
   readonly toets: Toetsinstelling;
   readonly functie: string | null;
   readonly mandaatbesluit: string | null;
+  /** De afzender in een bericht aan de aanbieder, vier cijfers (R-031); synthetisch. */
+  readonly gemeentecode: string | null;
+}
+
+/**
+ * Eén bericht voor de uitgaande wachtrij (R-031; ADR-0038, optie 2A en 3A). De inhoud is de XML als momentopname, met
+ * persoonsgegevens: nooit loggen. De app-rol schrijft haar en leest haar niet terug.
+ */
+export interface NieuwUitgaandBericht {
+  readonly id: string;
+  readonly toewijzing: string;
+  readonly soort: 'WMO301';
+  readonly identificatie: string;
+  /** De dag van `gemaaktOp` in Nederlandse tijd. */
+  readonly dagtekening: Kalenderdatum;
+  readonly aanleiding: 'bekendmaking';
+  readonly inhoud: string;
+  /** ISO-tijdstip. */
+  readonly gemaaktOp: string;
 }
 
 /** Eén opgeslagen versie van het concept; de laatste telt. */
@@ -88,6 +108,17 @@ export interface Beschikkingopslag extends Aanvraagopslag {
   voegToetsToe(melding: string, aanvraag: string, toets: Toets): Promise<void>;
   /** Eén beschikking per aanvraag (primaire sleutel). */
   voegBeschikkingToe(melding: string, aanvraag: string, beschikking: VastgesteldeBeschikking): Promise<void>;
+  /** Het product en de aanbieder bij een voorziening uit de lijst van de gemeente (K8), of undefined. */
+  productBij(voorziening: string): Promise<ProductVanGemeente | undefined>;
+  /** Het BSN van de persoon, of undefined als hij er geen heeft. Alleen voor de bevraging van de BRP: nooit loggen. */
+  bsnVan(persoon: string): Promise<string | undefined>;
+  /** Het volgende toewijzingsnummer van de gemeente (TR332): elk nummer wordt één keer uitgegeven. */
+  volgendToewijzingsnummer(): Promise<number>;
+  /** De volgende berichtidentificatie van de gemeente: elke identificatie wordt één keer uitgegeven. */
+  volgendeBerichtidentificatie(): Promise<string>;
+  /** Eén toewijzing per beschikking (unieke sleutel). */
+  voegToewijzingToe(toewijzing: Toewijzing): Promise<void>;
+  voegUitgaandBerichtToe(melding: string, bericht: NieuwUitgaandBericht): Promise<void>;
 }
 
 export interface Beschikkingtransacties {

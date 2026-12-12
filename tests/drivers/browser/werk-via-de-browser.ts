@@ -19,6 +19,7 @@ export {
   logInInHetPortaal,
   nieuweContext,
   sluitBrowser,
+  sluitContexten,
   stuurInlogInHetPortaal,
   weergavenaam,
 } from './werkplek/browser.ts';

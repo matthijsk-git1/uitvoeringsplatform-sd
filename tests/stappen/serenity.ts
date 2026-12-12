@@ -8,6 +8,7 @@ import {
   cspSchendingen,
   LANGSTE_WACHT_OP_INLOGLIMIET_MS,
   sluitBrowser,
+  sluitContexten,
   WerkMetHetPlatformViaDeBrowser,
 } from '../drivers/browser/werk-via-de-browser.ts';
 import { GebruikHetPortaalViaDeApi } from '../drivers/api/portaal-via-de-api.ts';
@@ -82,6 +83,8 @@ After(() => new BeheerTestgegevensViaDeDatabase().ruimOp());
 After(async ({ pickle, result }) => {
   const gevonden = cspSchendingen();
   await bewaarSporen(pickle.name, result?.status === 'FAILED' || gevonden.length > 0);
+  // Daarna dicht: elke actor heeft per scenario een eigen context, en open contexten stapelen zich anders op.
+  await sluitContexten();
   if (gevonden.length > 0) throw new Error(`Schending van de CSP in de werkplek:\n${gevonden.join('\n')}`);
 });
 

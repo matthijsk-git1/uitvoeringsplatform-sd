@@ -50,7 +50,8 @@ if klopt "$ZIP"; then
 else
   werk=$(mktemp -d)
   trap 'rm -rf "$werk"' EXIT
-  haal "$PAGINA" "$werk/pagina.html" || fout "de releasepagina van iWmo 3.2 is niet op te halen ($PAGINA)"
+  haal "$PAGINA" "$werk/pagina.html" && [ -s "$werk/pagina.html" ] ||
+    fout "de releasepagina van iWmo 3.2 is niet op te halen ($PAGINA)"
 
   # Alle downloads van de pagina, met vooraan de link die direct boven de kop "XSD's" staat.
   links=$(awk '

@@ -400,10 +400,13 @@ geval "alleen in een commentaar" ok "" node scripts/ci/controleer-curl.mjs
 
 echo "== Dekking van de scenario's (ADR-0016)"
 scenarios() { # scenario's in de feature, UITGEVOERD, UITGESTELD, ALLEEN_VIA_DE_API, [IN_HET_CLUSTER] (als TypeScript)
+  # Zonder vijfde argument staat het scenario `een` in de selectie voor het cluster.
+  local in_het_cluster="['een']"
+  [ $# -lt 5 ] || in_het_cluster="$5"
   nieuw
   { echo "Functionaliteit: proef"; for s in $1; do echo "  Scenario: $s"; done; } | schrijf tests/specificaties/proef.feature
   printf 'export const UITGEVOERD = %s;\nexport const UITGESTELD = %s;\nexport const ALLEEN_VIA_DE_API = %s;\nexport const IN_HET_CLUSTER = %s;\n' \
-    "$2" "$3" "$4" "${5-['een']}" | schrijf tests/scenarios.ts
+    "$2" "$3" "$4" "$in_het_cluster" | schrijf tests/scenarios.ts
 }
 scenarios "een twee" "['een']" "{ twee: 'wacht op het scherm' }" "{}"
 geval "uitgevoerd en uitgesteld met reden" ok "" node tests/controleer-scenarios.ts

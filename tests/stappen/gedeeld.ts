@@ -33,7 +33,9 @@ export const laatste: {
     // aanvragen-en-beschikken.feature: aanvragen staat op de melding, toetsen en vaststellen op de beschikking.
     | 'aanvragen'
     | 'toetsen'
-    | 'vaststellen';
+    | 'vaststellen'
+    // toewijzing-naar-aanbieder.feature: de weigering staat op de melding (R-033).
+    | 'opnieuw versturen';
   /** Het team bij werk overdragen: een weigering staat op het team (R-010; ADR-0027). */
   team?: string;
   /** Bij een poging `beheer`: de handeling zoals de audit haar noemt, zonder `geweigerd` (R-023). */

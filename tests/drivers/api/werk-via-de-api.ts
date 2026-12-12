@@ -15,6 +15,8 @@ import {
   type NieuwContactmoment,
   type NieuwDocument,
   type ReactieOpHetVerslag,
+  type RetourtaakInMijnTaken,
+  type UitkomstOpnieuwVersturen,
   type ZaakVoorDeConsulent,
   type UitkomstVerwerkenZoalsGeopend,
   type VerschilInEenOnderwerp,
@@ -617,6 +619,53 @@ export class WerkMetHetPlatformViaDeApi extends WerkMetHetPlatform {
     const pad = `/meldingen/${encodeURIComponent(melding)}/beschikking/concept`;
     const antwoord = await this.#vraag(pad, 'PUT', { ...TOEKENNING, motivering });
     if (antwoord.status !== 200) throw new Error(`PUT ${pad}: ${antwoord.status}`);
+  }
+
+  async bereidToekenningVoorBuitenHetBerichtenverkeer(
+    melding: string,
+    motivering: string,
+    reden: string | null,
+  ): Promise<UitkomstBesluit> {
+    const pad = `/meldingen/${encodeURIComponent(melding)}/beschikking/concept`;
+    const antwoord = await this.#vraag(pad, 'PUT', {
+      ...TOEKENNING,
+      motivering,
+      nietViaBerichtenverkeer: true,
+      ...(reden === null ? {} : { redenNietViaBerichtenverkeer: reden }),
+    });
+    if (antwoord.status === 200) return { stand: ((await antwoord.json()) as { stand: string | null }).stand ?? '' };
+    return uitkomstVanHetBesluit(pad, antwoord);
+  }
+
+  async retourtakenInMijnTaken(melding: string): Promise<readonly RetourtaakInMijnTaken[]> {
+    const antwoord = await this.#vraag('/taken');
+    if (antwoord.status !== 200) throw new Error(`GET /taken: onverwacht ${antwoord.status}`);
+    const { taken } = (await antwoord.json()) as {
+      taken: {
+        soort: string;
+        melding: string;
+        retourbericht?: { aanleiding: RetourtaakInMijnTaken['aanleiding']; retourcodes: string[] } | null;
+      }[];
+    };
+    return taken
+      .filter((t) => t.soort === 'retourbericht' && t.melding === apiId(melding))
+      .map((t) => {
+        if (!t.retourbericht) throw new Error('Een taak retourbericht zonder aanleiding in GET /taken');
+        return { ...t.retourbericht, tekst: JSON.stringify(t) };
+      });
+  }
+
+  async verstuurToewijzingOpnieuw(melding: string, taak: string): Promise<UitkomstOpnieuwVersturen> {
+    const pad = `/meldingen/${encodeURIComponent(apiId(melding))}/taken/${encodeURIComponent(taak)}/opnieuw-versturen`;
+    const antwoord = await this.#vraag(pad, 'POST');
+    if (antwoord.status === 200) {
+      const { opnieuwVerstuurd } = (await antwoord.json()) as { opnieuwVerstuurd: boolean };
+      if (!opnieuwVerstuurd) throw new Error(`POST ${pad}: de taak is afgehandeld zonder nieuw bericht`);
+      return 'opnieuw verstuurd';
+    }
+    // 404: de melding is er voor deze consulent niet, met een auditregel (R-033).
+    if (antwoord.status === 404) return 'geweigerd';
+    throw new Error(`POST ${pad}: onverwacht ${antwoord.status}`);
   }
 
   async #beschikking(melding: string): Promise<BeschikkingVanDeApi> {

@@ -14,6 +14,8 @@ import {
   type NieuwContactmoment,
   type NieuwDocument,
   type ReactieOpHetVerslag,
+  type RetourtaakInMijnTaken,
+  type UitkomstOpnieuwVersturen,
   type ZaakVoorDeConsulent,
   type UitkomstVerwerkenZoalsGeopend,
   type VerschilInEenOnderwerp,
@@ -142,6 +144,21 @@ export class WerkMetHetPlatformViaDeBrowser extends WerkMetHetPlatform {
 
   openOverdrachtenInMijnTaken(melding: string): Promise<number> {
     return takenscherm.openOverdrachtenInMijnTaken(this.#ingelogd, melding);
+  }
+
+  retourtakenInMijnTaken(melding: string): Promise<readonly RetourtaakInMijnTaken[]> {
+    return takenscherm.retourtakenInMijnTaken(this.#ingelogd, melding);
+  }
+
+  // De taak-ID kent het scherm zelf: de knop staat bij de melding.
+  verstuurToewijzingOpnieuw(melding: string, taak: string): Promise<UitkomstOpnieuwVersturen> {
+    return takenscherm.verstuurToewijzingOpnieuw(this.#ingelogd, melding, taak);
+  }
+
+  // Het scherm kent "niet via het berichtenverkeer" alleen met een reden: een leeg veld is "via het berichtenverkeer".
+  // De scenario's hierover draaien alleen via de API (ALLEEN_VIA_DE_API in tests/scenarios.ts).
+  bereidToekenningVoorBuitenHetBerichtenverkeer(): Promise<UitkomstBesluit> {
+    return Promise.reject(new Error('"Niet via het berichtenverkeer" zonder het scherm: alleen via de API'));
   }
 
   herverdeel(

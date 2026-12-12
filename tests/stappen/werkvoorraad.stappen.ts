@@ -29,6 +29,7 @@ import { geweigerdInHetPortaal, nietsInHetPortaal } from './melden.stappen.ts';
 import { overdragenGeweigerdInDeAudit } from './overdragen.stappen.ts';
 import { reagerenGeweigerdInDeAudit } from './reactie.stappen.ts';
 import { geweigerdOpHetVerslag } from './versies.stappen.ts';
+import { opnieuwVersturenGeweigerdInDeAudit } from './toewijzing.stappen.ts';
 import { TESTBEHEER } from './serenity.ts';
 
 // Stappen voor werkvoorraad.feature, en de stappen die teamwerkvoorraad.feature daarmee deelt.
@@ -146,6 +147,8 @@ Then('staat de geweigerde poging in de audittrail van gemeente {string}', (gemee
     return geweigerdOpHetVerslag(gemeente, laatste.poging);
   if (laatste.poging === 'aanvragen' || laatste.poging === 'toetsen' || laatste.poging === 'vaststellen')
     return aanvraagpogingGeweigerdInDeAudit(gemeente, bekend(laatste.consulent, 'wie het probeerde'));
+  if (laatste.poging === 'opnieuw versturen')
+    return opnieuwVersturenGeweigerdInDeAudit(gemeente, bekend(laatste.consulent, 'wie het probeerde'));
   const melding = bekend(laatste.melding, 'melding');
   const poging = GEWEIGERD[laatste.poging ?? 'inzien'];
   return actorCalled(TESTBEHEER).attemptsTo(

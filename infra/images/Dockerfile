@@ -46,7 +46,7 @@ COPY --from=bouw /bron/apps/api/iwmo-xsd iwmo-xsd
 USER nonroot
 EXPOSE 3000
 # De migraties en de kennisgever (ADR-0031) draaien met hetzelfde image: CMD ["dist/database/migreer-cli.js"]
-# en CMD ["dist/kennisgever/main.js"].
+# en CMD ["dist/kennisgever/main.js"]; de ketenverzender (ADR-0038) met CMD ["dist/ketenverzender/main.js"].
 CMD ["dist/main.js"]
 
 FROM gcr.io/distroless/nodejs24-debian13:nonroot@sha256:675c532423b908f9e56f9d60a4e62309b63cd2a3175acb90a46b96f7ee68e121 AS bff

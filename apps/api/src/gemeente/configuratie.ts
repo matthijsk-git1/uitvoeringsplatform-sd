@@ -98,7 +98,18 @@ export function leesTeambeheerConfiguratie(omgeving: Omgeving): Configuratie {
   return leesVerbindingen(omgeving, 'teambeheer');
 }
 
-function leesVerbindingen(omgeving: Omgeving, rol: 'app' | 'kennisgever' | 'teambeheer'): Configuratie {
+/**
+ * De rol ketenverzender_<gemeente> (ADR-0038, optie 4A; migratie 0032): alleen voor de verzender, die de uitgaande
+ * wachtrij leest en pogingen, retourberichten en auditregels toevoegt. Leest KETENVERZENDER_<NAAM>_PASSWORD.
+ */
+export function leesKetenverzenderConfiguratie(omgeving: Omgeving): Configuratie {
+  return leesVerbindingen(omgeving, 'ketenverzender');
+}
+
+function leesVerbindingen(
+  omgeving: Omgeving,
+  rol: 'app' | 'kennisgever' | 'teambeheer' | 'ketenverzender',
+): Configuratie {
   const basis = basisSchema.safeParse(omgeving);
   if (!basis.success) throw fout(basis.error);
 

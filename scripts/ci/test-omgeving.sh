@@ -440,6 +440,55 @@ kennisgever_controleren() {
 }
 [ -f apps/api/dist/kennisgever/main.js ] && kennisgever_controleren
 
+# De gebouwde ketenverzender (ADR-0038, optie 4A): start als de eigen rol, leest de XSD's, rondt per gemeente een
+# ronde af, schrijft geen BSN in de log en stopt netjes bij SIGTERM. Wat hij verstuurt en verwerkt, toetsen de
+# integratietests. De keten is nagebootst in het proces zelf: er gaat niets naar buiten.
+ketenverzender_controleren() {
+  deel="Ketenverzender"
+  local log="$envbestand.ketenverzender.log" pid gemeente status
+  local hartslag="$envbestand.hartslag-ketenverzender"
+  KETENVERZENDER_INTERVAL_SECONDEN=1 KETENVERZENDER_HARTSLAG="$hartslag" \
+    node apps/api/dist/ketenverzender/main.js >"$log" 2>&1 &
+  pid=$!
+  for gemeente in vlietdorp heuvelstad; do
+    for _ in $(seq 1 30); do
+      grep -q "^$gemeente: eerste ronde klaar" "$log" && break
+      sleep 1
+    done
+    if grep -q "^$gemeente: eerste ronde klaar" "$log"; then
+      ok "ketenverzender rondt een ronde af in $gemeente"
+    else
+      nok "ketenverzender rondt een ronde af in $gemeente"
+      tail -20 "$log"
+    fi
+  done
+  if KETENVERZENDER_INTERVAL_SECONDEN=1 KETENVERZENDER_HARTSLAG="$hartslag" node apps/api/dist/ketenverzender/probe.js; then
+    ok "probe van de ketenverzender: levend zolang de lus loopt"
+  else
+    nok "probe van de ketenverzender: levend zolang de lus loopt"
+  fi
+  kill -TERM "$pid" >/dev/null 2>&1
+  wait "$pid"
+  status=$?
+  echo $(($(date +%s) * 1000 - 10 * 60 * 1000)) >"$hartslag"
+  if KETENVERZENDER_INTERVAL_SECONDEN=1 KETENVERZENDER_HARTSLAG="$hartslag" node apps/api/dist/ketenverzender/probe.js 2>/dev/null; then
+    nok "probe van de ketenverzender: niet levend met een hartslag van tien minuten oud"
+  else
+    ok "probe van de ketenverzender: niet levend met een hartslag van tien minuten oud"
+  fi
+  rm -f "$hartslag"
+  if [ "$status" -eq 0 ] && grep -q "^-: ketenverzender: gestopt" "$log"; then
+    ok "ketenverzender stopt netjes bij SIGTERM"
+  else
+    nok "ketenverzender stopt netjes bij SIGTERM (status $status)"
+    tail -20 "$log"
+  fi
+  # Een BSN is negen cijfers op een rij; de log noemt alleen gemeenten, aantallen en interne ID's (KB-I3).
+  if grep -Eq "(^|[^0-9a-f-])[0-9]{9}([^0-9a-f-]|$)" "$log"; then nok "geen BSN in de log van de ketenverzender"; else ok "geen BSN in de log van de ketenverzender"; fi
+  rm -f "$log"
+}
+[ -f apps/api/dist/ketenverzender/main.js ] && ketenverzender_controleren
+
 # De gebouwde BFF start met de wegwerpsecrets en noemt de gemeenten (ADR-0018).
 vrije_poort() { node -e "const s=require('net').createServer().listen(0,'127.0.0.1',()=>{console.log(s.address().port);s.close()})"; }
 bff_poort=$(vrije_poort)

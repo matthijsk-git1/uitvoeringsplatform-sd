@@ -1,3 +1,4 @@
+import type { XmlDocument } from 'libxml2-wasm';
 import type { Eenheid, Frequentie, Geslacht, Toewijzingsbericht } from '../../domain/toewijzingsbericht.js';
 import { type Knoop, document } from './xml.js';
 import { BASISSCHEMA_NS, BERICHTEN } from './xsd.js';
@@ -142,4 +143,25 @@ export function schrijfWmo301(
       ],
     ],
   ]);
+}
+
+/** De header van een WMO301 die al tegen de XSD is getoetst; voor de nagebootste keten, die hem in het retourbericht overneemt. */
+export function leesHeaderWmo301(xml: XmlDocument): {
+  afzender: string;
+  ontvanger: string;
+  identificatie: string;
+  dagtekening: string;
+} {
+  const ns = { w: BERICHTEN.WMO301.ns, iwmo: BASISSCHEMA_NS };
+  const waarde = (pad: string): string => {
+    const knoop = xml.get(pad, ns);
+    if (!knoop) throw new Error(`WMO301 zonder ${pad}: het bericht is niet tegen de XSD getoetst`);
+    return knoop.content;
+  };
+  return {
+    afzender: waarde('/w:Bericht/w:Header/w:Afzender'),
+    ontvanger: waarde('/w:Bericht/w:Header/w:Ontvanger'),
+    identificatie: waarde('/w:Bericht/w:Header/w:BerichtIdentificatie/iwmo:Identificatie'),
+    dagtekening: waarde('/w:Bericht/w:Header/w:BerichtIdentificatie/iwmo:Dagtekening'),
+  };
 }

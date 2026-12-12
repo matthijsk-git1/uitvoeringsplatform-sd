@@ -50,6 +50,7 @@ export interface Schema {
   uitgaand_bericht: UitgaandBerichtTabel;
   verzendpoging: VerzendpogingTabel;
   retourbericht: RetourberichtTabel;
+  nagebootste_keten_aanwijzing: NagebootsteKetenAanwijzingTabel;
 }
 
 export interface MeldingTabel {
@@ -651,4 +652,14 @@ export interface RetourberichtTabel {
   identificatie_retour: string;
   dagtekening_retour: string;
   ontvangen_op: ColumnType<Date, string, never>;
+}
+
+/**
+ * Wat de nagebootste keten doet met de berichten van één aanvraag (ADR-0038, optie 5A; migratie 0033). Zonder rij:
+ * goedkeuren. Alleen de beheerrol schrijft; de verzender leest.
+ */
+export interface NagebootsteKetenAanwijzingTabel {
+  aanvraag: string;
+  /** goedkeuren | afkeuren | geen antwoord | transportfout */
+  gedrag: string;
 }

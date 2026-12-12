@@ -172,3 +172,25 @@ De vragen bij dit ADR, beantwoord met het akkoord van 2026-12-10 [F]:
 - Omkeerbaarheid: 5 is een adapter en dus goedkoop te vervangen. 2 en de sleutels zijn duur na het eerste echte
   bericht: de identificaties en toewijzingsnummers zijn dan bij een ander bekend. 3A naar 3B kan voor nieuwe
   berichten.
+
+## Aanvulling bij de bouw (C2, 2026-12-12): migratie 0032
+
+- [F] De tabel voor de toewijzing heet `toewijzing_aanbieder`, niet `toewijzing`: die naam heeft de toewijzing van een
+  melding aan een consulent al (migratie 0008). De woordenlijst maakt hetzelfde onderscheid.
+- [F] De toewijzing draagt ook de melding, zodat de verzender later een taak kan maken zonder de aanvraag te lezen
+  (optie 3A en 4A).
+- [F] De toewijzingsnummers en de berichtidentificaties komen uit twee reeksen van de gemeente
+  (`toewijzingsnummer_reeks`, hoogstens negen cijfers; `berichtidentificatie_reeks`), zonder opnieuw te beginnen. De
+  app-rol neemt het nummer vóór ze de XML maakt, want het nummer staat in de XML.
+- [F] Wat de database afdwingt (K4): één toewijzing per beschikking, een uniek toewijzingsnummer, een unieke
+  identificatie per berichtsoort, hoogstens één bericht per toewijzing met de aanleiding `bekendmaking`, hoogstens één
+  poging `aangenomen` per bericht en precies één retourbericht per bericht. "Geen nieuw bericht zolang er een op zijn
+  retourbericht wacht" (R-033) dwingt de handeling af, met de lock op de melding (stap C5).
+- [F] Eenheid en frequentie van de omvang zijn in de toewijzing een waarde uit de lijst van de standaard (B-056), met
+  een check. De conceptbeschikking kent ze nog als vrije korte tekst (R-028); stap C3 brengt die bij elkaar.
+- [F] De configuratie van de twee testgemeenten: de gemeentecode uit de testset (ADR-0025), één aanbieder met een
+  verzonnen AGB-code en per voorziening een eigen productcode. [A] Dat de AGB-codes `00000001` en `00000002` niet
+  zijn uitgegeven, is niet nagegaan.
+- [Q] Na een herstel uit een oudere back-up staan ook de twee reeksen op de stand van de back-up. Een toewijzingsnummer
+  of identificatie die na de back-up al naar de aanbieder ging, kan dan opnieuw worden uitgegeven. [P] In stap C7:
+  het herstel zet de reeksen niet terug onder de hoogste waarde van vóór het herstel, en meldt het.

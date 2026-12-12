@@ -366,7 +366,8 @@ describe('verwerken in een nieuwe versie', () => {
     verwerken();
     ja();
     await screen.findByText(/^Het correctieverzoek is verwerkt/);
-    expect(vraagtBijWeggaan()).toBe(false);
+    // De melding staat er voor het effect de luisteraar weghaalt: wacht daarop (de test faalde soms in CI).
+    await waitFor(() => expect(vraagtBijWeggaan()).toBe(false));
   });
 
   it('tijdens het verwerken: alleen-lezen, en een tweede klik stuurt niets', async () => {

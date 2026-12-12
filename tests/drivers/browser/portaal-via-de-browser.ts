@@ -1,6 +1,10 @@
 import { readFile } from 'node:fs/promises';
 import type { BrowserContext, Download, Page } from 'playwright';
 import {
+  type BeschikkingVoorDeInwoner,
+  type BevestigingVanDeAanvraag,
+  type EigenAanvraag,
+  type UitkomstAanvragen,
   type Bestand,
   type Correctie,
   type GeopendBericht,
@@ -38,6 +42,8 @@ const HULPVRAAG = 'Synthetisch: hulp bij het huishouden na een operatie.';
 const ROL: Readonly<Record<string, RaadplegingVoorDeInwoner['rol']>> = {
   'Consulent Wmo': 'consulent',
   Teamleider: 'teamleider',
+  'Medewerker die het besluit controleert': 'toetser',
+  'Medewerker die het besluit neemt': 'besluitvormer',
   Automatisch: 'automatisch',
   Beheer: 'beheer',
   'De persoon die namens u meldde': 'melder namens',
@@ -537,6 +543,137 @@ export class GebruikHetPortaalViaDeBrowser extends GebruikHetPortaal {
       };
     }
     throw new Error(`Geen ontvangstbevestiging bij ${melding} in de berichten`);
+  }
+
+  // De aanvraag en de beschikking (R-025, R-030; ADR-0037).
+
+  /**
+   * Aanvraag doen (`/meldingen/:id/aanvragen`). Kan aanvragen niet (het onderzoek loopt, er is al een aanvraag, of het
+   * is niet de eigen melding), dan biedt het scherm het formulier niet aan; die weigeringen toetst de API-driver.
+   */
+  async vraagAan(melding: string, voorziening: string): Promise<UitkomstAanvragen> {
+    const pagina = await this.#inwonerPagina();
+    await pagina.goto(this.#url(`/meldingen/${encodeURIComponent(melding)}/aanvragen`));
+    const formulier = pagina.getByRole('heading', { level: 1, name: 'Aanvraag doen' });
+    const alGedaan = pagina.getByRole('heading', { level: 1, name: 'U heeft al een aanvraag gedaan' });
+    const nietGevonden = pagina.getByRole('heading', { level: 1, name: 'Melding niet gevonden' });
+    await formulier.or(alGedaan).or(nietGevonden).or(pagina.getByRole('alert')).first().waitFor();
+    if (await alGedaan.isVisible()) return { geweigerd: 'al aangevraagd' };
+    if (await nietGevonden.isVisible()) return { geweigerd: 'niet gevonden' };
+    if (!(await formulier.isVisible()))
+      throw new Error(`Aanvraag doen: ${await pagina.getByRole('alert').first().innerText()}`);
+    await pagina.getByRole('radio', { name: voorziening, exact: true }).check();
+    // Het ID van de aanvraag staat niet op het scherm; de audittrail noemt haar erbij. Uit het antwoord van de BFF.
+    const antwoord = pagina
+      .waitForResponse((r) => r.request().method() === 'POST' && new URL(r.url()).pathname.endsWith('/aanvraag'))
+      .catch(() => null);
+    await pagina.getByRole('button', { name: 'Aanvraag bevestigen' }).click();
+    const ontvangen = pagina.getByRole('heading', { level: 1, name: 'Uw aanvraag is ontvangen' });
+    const fout = pagina.getByRole('alert').first();
+    await ontvangen.or(fout).first().waitFor();
+    if (!(await ontvangen.isVisible())) {
+      const zin = await fout.innerText();
+      // Het scherm bood het formulier aan, maar de API weigerde: intussen veranderd.
+      if (/zodra het onderzoek klaar is|nog niet/.test(zin)) return { geweigerd: 'aanvragen nog niet mogelijk' };
+      throw new Error(`Aanvraag doen: ${zin}`);
+    }
+    const aangevraagd = await antwoord;
+    if (!aangevraagd || aangevraagd.status() !== 201) throw new Error('Aanvraag doen: geen antwoord met 201');
+    const { id, bevestiging } = (await aangevraagd.json()) as { id: string; bevestiging: { aanvraagdatum: string } };
+    // Het ID komt van de API: vastleggen, zodat de auditvragen de regels over de aanvraag vinden.
+    legIdVast(id);
+    return {
+      aanvraag: id,
+      // De bevestiging toont het tijdstip van ontvangst; de aanvraagdatum zelf staat bij "mijn zaak" (eigenAanvraag).
+      aanvraagdatum: bevestiging.aanvraagdatum,
+      uitersteDatum: kalenderdatum(await waardeBij(pagina, 'Beslissing uiterlijk op').innerText()),
+    };
+  }
+
+  /** De kaart Aanvraag bij "mijn zaak": "U heeft op … … aangevraagd." */
+  async eigenAanvraag(melding: string): Promise<EigenAanvraag | null> {
+    const pagina = await this.#inwonerPagina();
+    await pagina.goto(this.#url(`/meldingen/${encodeURIComponent(melding)}`));
+    const kaart = pagina.getByRole('region', { name: 'Aanvraag', exact: true });
+    const gedaan = kaart.getByText(/^U heeft op .+ aangevraagd\.$/);
+    const geen = kaart.getByText(/^U kunt (nu een aanvraag doen|een aanvraag doen zodra)/);
+    await gedaan.or(geen).first().waitFor();
+    if (!(await gedaan.isVisible())) return null;
+    const delen = /^U heeft op (\d{1,2} \p{L}+ \d{4}) (.+) aangevraagd\.$/u.exec((await gedaan.innerText()).trim());
+    if (!delen) throw new Error('De kaart Aanvraag noemt de aanvraag niet zoals verwacht');
+    return { aanvraagdatum: kalenderdatum(delen[1] ?? ''), voorziening: delen[2] ?? '' };
+  }
+
+  /**
+   * Opent het bericht met deze titel dat bij de melding hoort (de link "Bekijk uw melding"), en geeft zijn ID; null
+   * als er geen is. De inwoner heeft ook berichten uit eerdere scenario's (LES-0011).
+   */
+  async #openBerichtBij(melding: string, titel: RegExp): Promise<{ pagina: Page; bericht: string } | null> {
+    const pagina = await this.#inwonerPagina();
+    await pagina.goto(this.#url('/berichten'));
+    await pagina.getByRole('heading', { level: 1, name: 'Berichten van de gemeente' }).waitFor();
+    await pagina
+      .getByRole('link', { name: /^Ontvangstbevestiging van / })
+      .first()
+      .or(pagina.getByText('Er zijn nog geen berichten.'))
+      .first()
+      .waitFor();
+    const adressen = await Promise.all(
+      (await pagina.getByRole('link', { name: titel }).all()).map((l) => l.getAttribute('href')),
+    );
+    for (const adres of adressen) {
+      if (!adres) continue;
+      await pagina.goto(this.#url(adres));
+      const link = pagina.getByRole('link', { name: 'Bekijk uw melding' });
+      await link.waitFor();
+      if (meldingUitLink(await link.getAttribute('href')) !== melding) continue;
+      return { pagina, bericht: decodeURIComponent(/\/berichten\/([^/?#]+)/.exec(adres)?.[1] ?? '') };
+    }
+    return null;
+  }
+
+  async bevestigingVanDeAanvraag(melding: string): Promise<BevestigingVanDeAanvraag | null> {
+    const geopend = await this.#openBerichtBij(melding, /^Ontvangstbevestiging van uw aanvraag van /);
+    if (geopend === null) return null;
+    const { pagina, bericht } = geopend;
+    return {
+      bericht,
+      voorziening: (await waardeBij(pagina, 'Aangevraagd').innerText()).trim(),
+      uitersteDatum: kalenderdatum(await waardeBij(pagina, 'Beslissing uiterlijk op').innerText()),
+    };
+  }
+
+  /** Het bericht "Besluit op uw aanvraag": de beslissing, de motivering, de rechtsmiddelen en namens wie. */
+  async beschikkingBij(melding: string): Promise<BeschikkingVoorDeInwoner | null> {
+    const geopend = await this.#openBerichtBij(melding, /^Besluit op uw aanvraag van /);
+    if (geopend === null) return null;
+    const { pagina, bericht } = geopend;
+    const hoofd = pagina.getByRole('main');
+    const alineas = (await hoofd.getByRole('paragraph').allInnerTexts()).map((a) => a.trim());
+    const waarom = (
+      await pagina.getByRole('region', { name: 'Waarom dit besluit' }).getByRole('paragraph').allInnerTexts()
+    ).map((a) => a.trim());
+    const bezwaar = (
+      await pagina
+        .getByRole('region', { name: 'Bent u het niet eens met dit besluit?' })
+        .getByRole('paragraph')
+        .allInnerTexts()
+    ).map((a) => a.trim());
+    // De beslissing is de alinea na "Ontvangen op …", vlak voor de gegevenslijst; de ondertekening begint met "Dit
+    // besluit is genomen namens".
+    const ondertekening = alineas.find((a) => a.startsWith('Dit besluit is genomen namens'));
+    const besluit = alineas[alineas.findIndex((a) => a.startsWith('Ontvangen op ')) + 1];
+    if (!ondertekening || !besluit || !waarom[0] || !bezwaar[0])
+      throw new Error('Het bericht met de beschikking mist een deel');
+    return {
+      bericht,
+      dagtekening: kalenderdatum(await waardeBij(pagina, 'Datum van het besluit').innerText()),
+      besluit,
+      motivering: waarom[0],
+      rechtsmiddelen: bezwaar[0],
+      ondertekening,
+      tekst: await hoofd.innerText(),
+    };
   }
 
   async probeerBerichtTeOpenen(bericht: string): Promise<UitkomstInzien> {

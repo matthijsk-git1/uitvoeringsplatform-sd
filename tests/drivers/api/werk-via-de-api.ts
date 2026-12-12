@@ -1,5 +1,10 @@
 import {
   type Beheerweigering,
+  type BesluitInDeLijst,
+  type BesluitVoorDeToets,
+  type Conceptstand,
+  type UitkomstAanvragen,
+  type UitkomstBesluit,
   type DocumentBijDeMelding,
   type EigenTeam,
   type Teamrol,
@@ -52,7 +57,30 @@ interface ApiRegel {
   termijnstatus: string | null;
   uitleg: string;
   einddatum: string | null;
+  termijn: string | null;
 }
+
+/** De dag in Nederland, met zoveel dagen erbij; de API leest de echte klok (ADR-0015), de specificatie zegt "vandaag". */
+function dagInNederland(plusDagen = 0): string {
+  const dag = new Intl.DateTimeFormat('en-CA', { timeZone: 'Europe/Amsterdam' }).format(new Date());
+  const datum = new Date(`${dag}T00:00:00Z`);
+  datum.setUTCDate(datum.getUTCDate() + plusDagen);
+  return datum.toISOString().slice(0, 10);
+}
+
+/** Wat de driver leest van `GET /meldingen/:id/beschikking` als er een aanvraag is. */
+interface BeschikkingVanDeApi {
+  stand: string | null;
+  concept: { versie: number } | null;
+  teruggestuurd: { reden: string } | null;
+}
+
+/** Een toekenning met elk verplicht deel (R-028); synthetisch, met vaste datums. */
+const TOEKENNING = {
+  ingangsdatum: '2027-01-04',
+  einddatum: '2027-12-31',
+  omvang: { volume: 3, eenheid: 'uur', frequentie: 'per week' },
+} as const;
 
 export class WerkMetHetPlatformViaDeApi extends WerkMetHetPlatform {
   readonly #consulent: string;
@@ -99,6 +127,8 @@ export class WerkMetHetPlatformViaDeApi extends WerkMetHetPlatform {
         termijnstatus: m.termijnstatus,
         uitleg: m.uitleg,
         einddatum: m.einddatum,
+        termijn: m.termijn ?? null,
+        tekst: JSON.stringify(m),
       }));
   }
 
@@ -549,6 +579,121 @@ export class WerkMetHetPlatformViaDeApi extends WerkMetHetPlatform {
     const pad = `/beheer/medewerkers/${encodeURIComponent(medewerker)}/naam`;
     return beheeruitkomst(await this.#vraag(pad, 'PUT', { naam }), `PUT ${pad}`);
   }
+
+  // Aanvragen en beschikken (R-025 tot en met R-030; ADR-0037).
+
+  async registreerAanvraag(
+    melding: string,
+    voorziening: string,
+    ontvangen: 'vandaag' | 'morgen',
+  ): Promise<UitkomstAanvragen> {
+    const basis = `/meldingen/${encodeURIComponent(melding)}`;
+    // De lijst van de gemeente, zoals het scherm Besluit voorbereiden haar toont zolang er geen aanvraag is.
+    const lijst = await this.#vraag(`${basis}/beschikking`);
+    if (lijst.status !== 200) throw new Error(`GET ${basis}/beschikking: ${lijst.status}`);
+    const { voorzieningen } = (await lijst.json()) as { voorzieningen?: { id: string; naam: string }[] };
+    const id = voorzieningen?.find((v) => v.naam === voorziening)?.id ?? voorziening;
+    const antwoord = await this.#vraag(`${basis}/aanvraag`, 'POST', {
+      voorziening: id,
+      weg: 'post',
+      dagVanOntvangst: dagInNederland(ontvangen === 'morgen' ? 1 : 0),
+    });
+    if (antwoord.status === 201) {
+      const { id: aanvraag, bevestiging } = (await antwoord.json()) as {
+        id: string;
+        bevestiging: { aanvraagdatum: string; beslistermijn: { einddatum: string } };
+      };
+      // Het ID komt van de API: vastleggen, zodat de auditvragen de regels over de aanvraag vinden.
+      legIdVast(aanvraag);
+      return { aanvraag, aanvraagdatum: bevestiging.aanvraagdatum, uitersteDatum: bevestiging.beslistermijn.einddatum };
+    }
+    if (antwoord.status === 404) return { geweigerd: 'niet gevonden' };
+    if (antwoord.status === 409) return { geweigerd: 'al aangevraagd' };
+    if (antwoord.status === 422) return { geweigerd: ((await antwoord.json()) as { reden: string }).reden };
+    throw new Error(`POST ${basis}/aanvraag: onverwacht ${antwoord.status}`);
+  }
+
+  async bereidToekenningVoor(melding: string, motivering: string | null): Promise<void> {
+    const pad = `/meldingen/${encodeURIComponent(melding)}/beschikking/concept`;
+    const antwoord = await this.#vraag(pad, 'PUT', { ...TOEKENNING, motivering });
+    if (antwoord.status !== 200) throw new Error(`PUT ${pad}: ${antwoord.status}`);
+  }
+
+  async #beschikking(melding: string): Promise<BeschikkingVanDeApi> {
+    const pad = `/meldingen/${encodeURIComponent(melding)}/beschikking`;
+    const antwoord = await this.#vraag(pad);
+    if (antwoord.status !== 200) throw new Error(`GET ${pad}: ${antwoord.status}`);
+    return (await antwoord.json()) as BeschikkingVanDeApi;
+  }
+
+  async biedConceptAan(melding: string): Promise<UitkomstBesluit> {
+    // De versie die de consulent zag, zoals het scherm haar meestuurt.
+    const { concept } = await this.#beschikking(melding);
+    const pad = `/meldingen/${encodeURIComponent(melding)}/beschikking/aanbieden`;
+    return uitkomstVanHetBesluit(pad, await this.#vraag(pad, 'POST', { versie: concept?.versie }));
+  }
+
+  async conceptbeschikking(melding: string): Promise<Conceptstand> {
+    const { stand, teruggestuurd } = await this.#beschikking(melding);
+    return { stand, teruggestuurdMet: teruggestuurd?.reden ?? null };
+  }
+
+  async besluiten(): Promise<readonly BesluitInDeLijst[]> {
+    const antwoord = await this.#vraag('/besluiten');
+    if (antwoord.status !== 200) throw new Error(`GET /besluiten: ${antwoord.status}`);
+    const { besluiten } = (await antwoord.json()) as {
+      besluiten: { melding: string; uitersteDatum: string; stand: string }[];
+    };
+    return besluiten
+      .filter((b) => isVanDitScenario(b.melding))
+      .map((b) => ({ melding: idUitSpecificatie(b.melding), uitersteDatum: b.uitersteDatum, stand: b.stand }));
+  }
+
+  async bekijkBesluit(aanvraag: string): Promise<BesluitVoorDeToets | 'geweigerd'> {
+    const pad = `/besluiten/${encodeURIComponent(aanvraag)}`;
+    const antwoord = await this.#vraag(pad);
+    // 403: zonder de rol; 404: onbekend of niets te toetsen of vast te stellen. Beide met een auditregel (R-029).
+    if (antwoord.status === 403 || antwoord.status === 404) return 'geweigerd';
+    if (antwoord.status !== 200) throw new Error(`GET ${pad}: onverwacht ${antwoord.status}`);
+    const tekst = await antwoord.text();
+    const besluit = JSON.parse(tekst) as {
+      aanvraag: { aanvraagdatum: string; voorziening: { naam: string } };
+      concept: { motivering: string | null };
+      verslag: { versie: number } | null;
+    };
+    return {
+      voorziening: besluit.aanvraag.voorziening.naam,
+      aanvraagdatum: besluit.aanvraag.aanvraagdatum,
+      verslagversie: besluit.verslag?.versie ?? null,
+      motivering: besluit.concept.motivering,
+      tekst,
+    };
+  }
+
+  /**
+   * Een handeling op één besluit, met de versie van het concept zoals de toetser of besluitvormer haar ziet als hij het
+   * besluit opent. Wie het besluit niet mag zien, stuurt geen versie mee; de API weigert dan op de rol.
+   */
+  async #opHetBesluit(aanvraag: string, handeling: string, extra: object = {}): Promise<UitkomstBesluit> {
+    const basis = `/besluiten/${encodeURIComponent(aanvraag)}`;
+    const gezien = await this.#vraag(basis);
+    const versie =
+      gezien.status === 200 ? ((await gezien.json()) as { concept: { versie: number } }).concept.versie : undefined;
+    const pad = `${basis}/${handeling}`;
+    return uitkomstVanHetBesluit(pad, await this.#vraag(pad, 'POST', { versie, ...extra }));
+  }
+
+  keurGoed(aanvraag: string): Promise<UitkomstBesluit> {
+    return this.#opHetBesluit(aanvraag, 'goedkeuren');
+  }
+
+  stuurTerug(aanvraag: string, reden: string | null): Promise<UitkomstBesluit> {
+    return this.#opHetBesluit(aanvraag, 'terugsturen', { reden: reden ?? '' });
+  }
+
+  stelVastEnMaakBekend(aanvraag: string): Promise<UitkomstBesluit> {
+    return this.#opHetBesluit(aanvraag, 'vaststellen');
+  }
 }
 
 /** Wat de API over een vastgelegd contactmoment teruggeeft (`Vastgelegd` in application/contactmoment.ts). */
@@ -606,4 +751,19 @@ async function beheerweigering(antwoord: Response, wat: string): Promise<{ reado
     throw new Error(`${wat}: onverwacht 422, reden ${JSON.stringify(reden)}`);
   }
   throw new Error(`${wat}: onverwacht ${antwoord.status}`);
+}
+
+/**
+ * Het antwoord op aanbieden, goedkeuren, terugsturen of vaststellen: 200 met de stand; 403 zonder de rol; 404 mag niet
+ * of bestaat niet; 409 en 422 met de vaste reden en, bij `onvolledig`, wat ontbreekt. Elke weigering met een auditregel.
+ */
+async function uitkomstVanHetBesluit(pad: string, antwoord: Response): Promise<UitkomstBesluit> {
+  if (antwoord.status === 200) return { stand: ((await antwoord.json()) as { stand: string }).stand };
+  if (antwoord.status === 403) return { geweigerd: 'geen rol', ontbreekt: [] };
+  if (antwoord.status === 404) return { geweigerd: 'niet gevonden', ontbreekt: [] };
+  if (antwoord.status === 409 || antwoord.status === 422) {
+    const { reden, ontbreekt } = (await antwoord.json()) as { reden: string; ontbreekt?: string[] };
+    return { geweigerd: reden, ontbreekt: ontbreekt ?? [] };
+  }
+  throw new Error(`POST ${pad}: onverwacht ${antwoord.status}`);
 }

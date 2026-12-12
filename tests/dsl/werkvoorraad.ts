@@ -172,6 +172,14 @@ export const EinddatumVan = (melding: string) =>
     (actor) => regel(actor, melding).einddatum ?? '(geen)',
   );
 
+/** Welke termijn loopt: `beslistermijn` met een aanvraag (R-027). */
+export const TermijnVan = (melding: string) =>
+  Question.about(`de termijn die loopt bij ${melding}`, (actor) => regel(actor, melding).termijn ?? '(geen)');
+
+/** Alles wat de regel van de melding toont. */
+export const TekstVanDeRegel = (melding: string) =>
+  Question.about(`wat de regel van ${melding} toont`, (actor) => regel(actor, melding).tekst);
+
 export const UitlegBij = (melding: string) =>
   Question.about(`de uitleg bij ${melding}`, (actor) => regel(actor, melding).uitleg);
 

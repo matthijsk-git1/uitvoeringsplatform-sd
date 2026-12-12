@@ -1,9 +1,10 @@
 # language: nl
-# CONCEPT van Claude Code, 2026-12-10 (fase A van stap 8 en 9, stap A5). Nog niet goedgekeurd; Cucumber leest deze map niet.
-# Bron: docs/context/wmo-aanvraag/regels.md (R-025 tot en met R-030, alle "nog niet gebouwd"), met daarin de
+# Goedgekeurd door Matthijs op 2026-12-12 (concept van Claude Code, fase A stap A5, bijgewerkt in fase B).
+# Bijgewerkt op 2026-12-10 na de bouw (fase B, stap B1 tot en met B9): zie "Veranderd na de bouw" hieronder.
+# Bron: docs/context/wmo-aanvraag/regels.md (R-025 tot en met R-030, gebouwd in fase B), met daarin de
 #   artikelen uit B-001 (Wmo 2015) en B-007 (Awb); de besluiten 1 tot en met 11 in
 #   docs/context/wmo-aanvraag/besluiten-briefing-e.md en PL1 tot en met PL9 in docs/ontwerp/plan-stap-8-en-9.md [P].
-#   ADR-0037 (besloten 2026-12-10). Er is nog geen code.
+#   ADR-0037 (besloten 2026-12-10).
 # Concept-cases: V-E1 tot en met V-E29 in docs/context/wmo-aanvraag/wacht-op-plan/ (voorstellen; de golden cases
 #   schrijft Matthijs). Elk scenario noemt de zijne. Na goedkeuring worden het GC-nummers.
 # Voorstel voor de bouw: via de API en via portaal en werkplek in de browser. De datums zijn "vandaag": de API leest
@@ -16,11 +17,32 @@
 #   B1): Tara is in Vlietdorp teamleider, toetser en besluitvormer; Hanna is in Heuvelstad teamleider en
 #   besluitvormer. Vlietdorp toetst altijd, Heuvelstad nooit.
 # [P] Alleen via de API (ALLEEN_VIA_DE_API, met reden), als de schermen er zijn: elke weigering waarvoor het scherm
-#   geen knop toont (een tweede aanvraag, een andere inwoner, de voorbereider die toetst, vaststellen zonder toets,
-#   zonder de rol).
+#   geen knop toont (aanvragen terwijl het onderzoek loopt, een tweede aanvraag, een andere inwoner, vaststellen
+#   zonder toets, zonder de rol), en de e-mail.
 # Nieuwe stappen bij de bouw: bijna alle. Bestaand en bruikbaar: melden, toewijzen, het verslag verstrekken, de
 #   werkvoorraad en de teamwerkvoorraad bekijken, berichten bekijken, de kennisgeving, en de stappen over de audittrail.
 # [F] Besloten met ADR-0037 (Matthijs, 2026-12-10): stap 8 kent alleen de aangevraagde voorziening toe (R-028).
+# Veranderd na de bouw:
+#   - Bij "De toetser stuurt het concept terug" is de regel "En heeft Fatima een open taak bij de melding" weg: R-029
+#     kent geen taak bij terugsturen; de consulent ziet de stand en de reden op het scherm Besluit voorbereiden.
+#     [Q] Wil Matthijs wel een taak, dan is dat een wijziging van R-029 en ADR-0029.
+#   - De kennisgeving noemt "binnen zes weken" en de laatste dag (R-030, [A] voor de juridische toets).
+# Veranderd bij de acceptatielaag (stap B10, 2026-12-10); zonder deze wijzigingen kan het scenario niet slagen:
+#   - Marieke stemt niet in, en zonder instemming wordt een verslag niet verstrekt (R-014, Awb 2:8). Een aanvraag voor
+#     haar kan dus alleen nadat de onderzoekstermijn is verstreken (R-016, V-E4). De twee scenario's met Marieke
+#     zeggen dat nu, met een testgegeven: "de onderzoekstermijn bij de melding van ... is verstreken zonder verslag".
+#   - "Alleen de cliënt zelf kan aanvragen" gebruikt de melding van Kees zelf en Marieke als andere inwoner. Bij een
+#     melding namens Kees zou verstrekken afhangen van een instemming van Kees uit een ander scenario (LES-0011). De
+#     melder namens (V-E8) blijft in de unittest.
+#   - Een dag van ontvangst in de toekomst, en terugsturen zonder reden, zijn eigen scenario's: na een geslaagde
+#     registratie of na terugsturen weigert de API om een andere reden (er is al een aanvraag; de stand is veranderd).
+#   - De e-mail bij de beschikking is een eigen scenario, alleen via de API: de kennisgever draait alleen naast de
+#     API-run. De e-mail noemt vóór 2027-01-01 alleen dat er een bericht klaarstaat (Awb 2:10 lid 2, ADR-0031); het
+#     scenario toetst daarom dat er een e-mail komt zonder de voorziening of de uitkomst. De zin over zes weken toetst
+#     de unittest van de kennisgeving.
+#   - "Kees wil een e-mail" gebruikt de bestaande stap "krijgt een e-mail op een eigen adres als er een bericht
+#     klaarstaat".
+#   - "Nog in behandeling" is "nog niet afgerond": zonder oppakken is de status van de melding `nieuw` (R-004).
 # [Q] Open bij dit concept, voor Matthijs:
 #   1. Het doel `aanvraag doen` voor de inwoner (R-025) is een voorstel.
 #   2. Of de kennisgeving de laatste dag van de bezwaartermijn noemt of alleen "zes weken" (R-030). Het scenario
@@ -64,15 +86,22 @@ Functionaliteit: Aanvragen en beschikken
     Dan wordt de aanvraag geweigerd omdat het onderzoek nog loopt
     En staat de geweigerde poging van "Kees" in de audittrail van gemeente "Vlietdorp"
 
-  # R-025; B-007 art. 4:1 [F]; besluit 1 [P]. V-E5 en V-E6. Voorstel: API en browser (werkplek, de zaak).
+  # R-025, R-016; B-007 art. 4:1 [F]; besluit 1 [P]. V-E4 en V-E5. Voorstel: API en browser (werkplek, de zaak).
   Scenario: De consulent registreert een aanvraag die op papier binnenkwam
     Gegeven "Marieke" heeft zich gemeld zonder in te stemmen met berichten via het portaal
     En de melding van "Marieke" is toegewezen aan "Fatima"
-    En "Fatima" heeft het verslag verstrekt
+    En de onderzoekstermijn bij de melding van "Marieke" is verstreken zonder verslag
     Als "Fatima" een aanvraag van "Marieke" registreert voor "begeleiding", ontvangen vandaag
     Dan is vandaag de aanvraagdatum
     En staat in de audittrail van gemeente "Vlietdorp" dat "Fatima" de aanvraag heeft geregistreerd
-    Maar wordt een aanvraag met een dag van ontvangst in de toekomst geweigerd
+
+  # R-025; B-007 art. 4:1 [F]. V-E6. Voorstel: API en browser (werkplek).
+  Scenario: Een aanvraag met een dag van ontvangst in de toekomst wordt niet geregistreerd
+    Gegeven "Marieke" heeft zich gemeld zonder in te stemmen met berichten via het portaal
+    En de melding van "Marieke" is toegewezen aan "Fatima"
+    En de onderzoekstermijn bij de melding van "Marieke" is verstreken zonder verslag
+    Als "Fatima" probeert een aanvraag van "Marieke" te registreren voor "begeleiding", ontvangen morgen
+    Dan wordt de aanvraag geweigerd omdat de dag van ontvangst in de toekomst ligt
 
   # R-025 [P] één aanvraag per melding. V-E7. Voorstel: alleen via de API.
   Scenario: Een tweede aanvraag bij dezelfde melding wordt geweigerd
@@ -83,10 +112,10 @@ Functionaliteit: Aanvragen en beschikken
 
   # R-025, R-005; B-001 art. 2.3.5 lid 1 [F]: alleen de cliënt. V-E8. Voorstel: alleen via de API.
   Scenario: Alleen de cliënt zelf kan aanvragen
-    Gegeven "Marieke" heeft zich gemeld namens "Kees" zonder in te stemmen met berichten via het portaal
-    En de melding van "Marieke" is toegewezen aan "Fatima"
+    Gegeven "Kees" heeft zich gemeld en ingestemd met berichten via het portaal
+    En de melding van "Kees" is toegewezen aan "Fatima"
     En "Fatima" heeft het verslag verstrekt
-    Als "Marieke" probeert een aanvraag te doen bij die melding
+    Als "Marieke" probeert een aanvraag te doen bij de melding van "Kees"
     Dan krijgt zij te horen dat de melding niet gevonden is
     En staat de geweigerde poging van "Marieke" in de audittrail van gemeente "Vlietdorp"
 
@@ -125,17 +154,22 @@ Functionaliteit: Aanvragen en beschikken
     En ziet zij geen documenten bij de melding
     En staat in de audittrail van gemeente "Vlietdorp" dat "Tara" de beschikking heeft geraadpleegd, met doel "besluit toetsen"
 
-  # R-029; besluit 5 [P]. V-E20 en V-E21. Voorstel: API en browser.
+  # R-029; besluit 5 [P]. V-E20. Voorstel: API en browser.
   Scenario: De toetser stuurt het concept terug met een reden
     Gegeven een conceptbeschikking voor "Kees" van "Fatima" wacht op de toets
     Als "Tara" de conceptbeschikking terugstuurt met de reden "de omvang is niet gemotiveerd"
     Dan ligt de conceptbeschikking weer bij "Fatima", met die reden
-    En heeft "Fatima" een open taak bij de melding van "Kees"
-    Maar wordt terugsturen zonder reden geweigerd
 
-  # R-029; besluit 5 [P]: wie voorbereidde, toetst niet. V-E19. Voorstel: alleen via de API.
-  # [Q] Vraagt een testgebruiker die consulent én toetser is; nu heeft alleen Tara de rol toetser. Voorstel: de
-  # database-driver laat Tara een versie van het concept opslaan als testgegeven, of het blijft in de unittest.
+  # R-029; besluit 5 [P]. V-E21. Voorstel: API en browser.
+  Scenario: Terugsturen zonder reden kan niet
+    Gegeven een conceptbeschikking voor "Kees" van "Fatima" wacht op de toets
+    Als "Tara" probeert de conceptbeschikking terug te sturen zonder reden
+    Dan wordt dat geweigerd omdat de reden ontbreekt
+    En wacht de conceptbeschikking op de toets
+
+  # R-029; besluit 5 [P]: wie voorbereidde, toetst niet. V-E19. Voorstel: API en browser (de API beslist, het scherm
+  # toont de weigering).
+  # Tara krijgt voor dit scenario ook de rol consulent en de melding (testgegevens), en slaat zelf een versie op.
   Scenario: Wie de beschikking voorbereidde, kan haar niet zelf toetsen
     Gegeven een conceptbeschikking voor "Kees" wacht op de toets, en "Tara" werkte mee aan de voorbereiding
     Als "Tara" probeert de conceptbeschikking goed te keuren
@@ -149,21 +183,26 @@ Functionaliteit: Aanvragen en beschikken
     Gegeven een conceptbeschikking voor "Kees" van "Fatima" wacht op de toets
     Als "Tara" probeert de beschikking vast te stellen en bekend te maken
     Dan wordt dat geweigerd omdat de toets ontbreekt
-    En is de melding van "Kees" nog in behandeling
+    En is de melding van "Kees" nog niet afgerond
 
-  # R-030, R-004, R-021; B-007 art. 3:40, 3:41 lid 1, 2:8, 2:10, 3:45 en 6:7 [F]; besluit 4, 6 en 9 [P]. V-E23,
-  # V-E27 en V-E28. Voorstel: API en browser (werkplek en portaal); de mail alleen via de API, zoals in
-  # berichten-en-kennisgeving.feature.
+  # R-030, R-004, R-021; B-007 art. 3:40, 3:41 lid 1, 2:8, 3:45 en 6:7 [F]; besluit 4, 6 en 9 [P]. V-E23,
+  # V-E27 en V-E28. Voorstel: API en browser (werkplek en portaal).
   Scenario: Vaststellen en bekendmaken: de inwoner krijgt de beschikking en de melding is afgerond
     Gegeven een conceptbeschikking voor "Kees" van "Fatima" is goedgekeurd door "Tara"
-    En "Kees" wil een e-mail als er een bericht klaarstaat
     Als "Tara" de beschikking vaststelt en bekendmaakt
     Dan heeft "Kees" een bericht "beschikking" met vandaag als dagtekening, het besluit en de motivering
     En noemt de beschikking dat bezwaar kan, binnen welke termijn en bij wie
     En is de beschikking ondertekend met de functie, zonder de naam van een medewerker
     En is de melding van "Kees" afgerond en staat ze niet meer in de werkvoorraad van "Fatima"
-    En krijgt "Kees" een e-mail die zegt dat er een beschikking klaarstaat en dat bezwaar kan binnen zes weken, zonder de voorziening of de uitkomst
     En staat in de audittrail van gemeente "Vlietdorp" dat "Tara" de beschikking heeft vastgesteld en bekendgemaakt, met doel "besluit nemen"
+
+  # R-030, R-021; B-007 art. 2:10 [F]; dreigingsmodel `besluit.md` BS-I4. V-E23. Voorstel: alleen via de API, zoals de
+  # e-mail in berichten-en-kennisgeving.feature.
+  Scenario: Bij de beschikking krijgt de inwoner een e-mail zonder de voorziening of de uitkomst
+    Gegeven een conceptbeschikking voor "Kees" van "Fatima" is goedgekeurd door "Tara"
+    En "Kees" krijgt een e-mail op een eigen adres als er een bericht klaarstaat
+    Als "Tara" de beschikking vaststelt en bekendmaakt
+    Dan krijgt "Kees" een e-mail dat de beschikking klaarstaat, zonder de voorziening of de uitkomst
 
   # R-030, R-029; besluit 5 en 7 [P]. V-E17. Voorstel: API en browser.
   Scenario: In Heuvelstad stelt de besluitvormer vast zonder toets
@@ -176,6 +215,8 @@ Functionaliteit: Aanvragen en beschikken
   # R-030, R-027; B-007 art. 2:8 en 3:40 [F]; besluit 9 [P]. V-E24. Voorstel: API en browser.
   Scenario: Zonder instemming met het portaal kan de beschikking nog niet worden bekendgemaakt
     Gegeven "Marieke" heeft zich gemeld zonder in te stemmen met berichten via het portaal
+    En de melding van "Marieke" is toegewezen aan "Fatima"
+    En de onderzoekstermijn bij de melding van "Marieke" is verstreken zonder verslag
     En voor "Marieke" is een aanvraag geregistreerd en een conceptbeschikking goedgekeurd
     Als "Tara" probeert de beschikking vast te stellen en bekend te maken
     Dan wordt dat geweigerd omdat bekendmaken per post nog niet mogelijk is
@@ -190,7 +231,8 @@ Functionaliteit: Aanvragen en beschikken
     Dan wordt dat geweigerd omdat zij de rol niet heeft
     En staat de geweigerde poging van "Fatima" in de audittrail van gemeente "Vlietdorp"
 
-  # R-030, R-021; GC-105 (een bericht van een ander: niet gevonden). V-E27. Voorstel: alleen via de API.
+  # R-030, R-021; GC-105 (een bericht van een ander: niet gevonden). V-E27. Voorstel: API en browser, zoals in
+  # berichten-en-kennisgeving.feature.
   Scenario: Alleen de cliënt leest de beschikking
     Gegeven de beschikking voor "Kees" is bekendgemaakt
     Als "Marieke" probeert het bericht met de beschikking van "Kees" te openen
@@ -209,8 +251,8 @@ Functionaliteit: Aanvragen en beschikken
   # - De beslistermijn op vaste dagen: in het weekend, op een feestdag, en de grenzen van de termijnstatus (V-E9 tot
   #   en met V-E13), aanvragen kort na middernacht (V-E2) en bekendmaken op de laatste dag en de dag erna (V-E26): de
   #   API leest de echte klok; in de unittests met de concept-cases.
-  # - Aanvragen na een te laat onderzoek (V-E4): vraagt een melding van meer dan zes weken oud; kan als testgegeven
-  #   via de database-driver. Een scenario kan erbij als Matthijs dat wil.
+  # - De inwoner zelf vraagt aan na een te laat onderzoek (V-E4): in de unittest; de consulent die dan registreert,
+  #   staat hierboven.
   # - "Ziet af van aanvragen" en toch in de werkvoorraad (V-E29): gedrag van R-015 en R-027 samen; in de unittest.
   # - Iets anders toekennen dan aangevraagd, afwijzen, de zienswijze en een pgb: buiten stap 8 (R-028, ADR-0037).
   # - Twee verzoeken tegelijk: in de `*-gelijktijdig`-tests (ADR-0033), niet in een specificatie.

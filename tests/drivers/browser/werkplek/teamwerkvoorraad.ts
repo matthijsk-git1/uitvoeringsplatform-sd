@@ -6,7 +6,8 @@ import { type Handeling, werkplek } from './browser.ts';
 // Het scherm Teamwerkvoorraad van de teamleider (`/team`, T1). Rechtstreeks op het adres, zoals de werkvoorraad:
 // voor wie ook consulent is, is `/` de eigen werkvoorraad (plan van aanpak, keuze 5).
 
-const TERMIJNSTATUS = /^(ruim|let op|vandaag|verstreken)\b/;
+// Met een aanvraag loopt de beslistermijn (R-027): de badge begint dan met "beslistermijn: ".
+const TERMIJNSTATUS = /^(beslistermijn: )?(ruim|let op|vandaag|verstreken)\b/;
 
 export const teamwerkvoorraad: Handeling<'teamwerkvoorraad'> = async (ingelogd, peildatum) => {
   const pagina = await ingelogd();
@@ -37,9 +38,11 @@ export const teamwerkvoorraad: Handeling<'teamwerkvoorraad'> = async (ingelogd, 
     const tekst = rij[termijn] ?? '';
     regels.push({
       melding: idUitSpecificatie(melding),
-      termijnstatus: TERMIJNSTATUS.exec(tekst)?.[1] ?? null,
+      termijnstatus: TERMIJNSTATUS.exec(tekst)?.[2] ?? null,
       uitleg: tekst,
       einddatum: rij[einde] === 'onbekend' ? null : kalenderdatum(rij[einde] ?? ''),
+      termijn: TERMIJNSTATUS.exec(tekst)?.[1] ? 'beslistermijn' : null,
+      tekst: rij.join('\n'),
     });
   }
   return regels;

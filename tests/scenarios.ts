@@ -152,6 +152,28 @@ export const UITGEVOERD: readonly string[] = [
   'Overdragen aan een consulent buiten het team kan niet',
   'Een teamleider kan het werk in een ander team niet overdragen',
   'Een consulent kan geen werk overdragen',
+  // aanvragen-en-beschikken.feature (R-025 tot en met R-030; ADR-0037)
+  'De inwoner vraagt aan na het verslag en krijgt een bevestiging met de uiterste datum',
+  'Aanvragen kan niet zolang het onderzoek loopt',
+  'De consulent registreert een aanvraag die op papier binnenkwam',
+  'Een aanvraag met een dag van ontvangst in de toekomst wordt niet geregistreerd',
+  'Een tweede aanvraag bij dezelfde melding wordt geweigerd',
+  'Alleen de cliënt zelf kan aanvragen',
+  'Na de aanvraag telt de beslistermijn in de werkvoorraad en de teamwerkvoorraad',
+  'In Vlietdorp gaat het concept naar de toets',
+  'Zonder motivering kan het concept niet worden aangeboden',
+  'De toetser ziet het concept, de aanvraag en het verstrekte verslag, en niet meer',
+  'De toetser stuurt het concept terug met een reden',
+  'Terugsturen zonder reden kan niet',
+  'Wie de beschikking voorbereidde, kan haar niet zelf toetsen',
+  'In Vlietdorp kan een beschikking niet worden vastgesteld vóór de toets',
+  'Vaststellen en bekendmaken: de inwoner krijgt de beschikking en de melding is afgerond',
+  'Bij de beschikking krijgt de inwoner een e-mail zonder de voorziening of de uitkomst',
+  'In Heuvelstad stelt de besluitvormer vast zonder toets',
+  'Zonder instemming met het portaal kan de beschikking nog niet worden bekendgemaakt',
+  'Zonder de rol besluitvormer kan niemand een beschikking vaststellen',
+  'Alleen de cliënt leest de beschikking',
+  'De inwoner ziet dat een toetser en een besluitvormer zijn gegevens zagen',
 ];
 
 export const UITGESTELD: Readonly<Record<string, string>> = {};
@@ -228,8 +250,22 @@ const TEAMS_NIET_AANGEBODEN_AAN_DE_CONSULENT =
   'zonder de rol teamleider biedt de werkplek Werk overdragen niet aan; de weigering van de API toetst alleen de API-run (T6)';
 const MELDEN_NAMENS_NIET_AANGEBODEN =
   'het portaal biedt melden namens een ander niet aan; alleen de API-run (R-007, R-024)';
+// aanvragen-en-beschikken.feature: de redenen uit de kop van de specificatie.
+const AANVRAGEN_NIET_AANGEBODEN =
+  'het portaal biedt het formulier voor de aanvraag dan niet aan; de weigering van de API toetst alleen de API-run (R-025)';
+const VASTSTELLEN_NIET_AANGEBODEN =
+  'Besluiten toont de knop Vaststellen en bekendmaken dan niet; de weigering van de API toetst alleen de API-run (R-030)';
 
 export const ALLEEN_VIA_DE_API: Readonly<Record<string, string>> = {
+  // aanvragen-en-beschikken.feature. De andere zestien lopen ook via de browser: aanvragen en de beschikking lezen in het
+  // portaal, registreren, voorbereiden, toetsen en vaststellen in de werkplek.
+  'Aanvragen kan niet zolang het onderzoek loopt': AANVRAGEN_NIET_AANGEBODEN,
+  'Een tweede aanvraag bij dezelfde melding wordt geweigerd': AANVRAGEN_NIET_AANGEBODEN,
+  'Alleen de cliënt zelf kan aanvragen': AANVRAGEN_NIET_AANGEBODEN,
+  'In Vlietdorp kan een beschikking niet worden vastgesteld vóór de toets': VASTSTELLEN_NIET_AANGEBODEN,
+  'Zonder de rol besluitvormer kan niemand een beschikking vaststellen': VASTSTELLEN_NIET_AANGEBODEN,
+  'Bij de beschikking krijgt de inwoner een e-mail zonder de voorziening of de uitkomst':
+    KENNISGEVER_ALLEEN_NAAST_DE_API_RUN,
   // teamwerkvoorraad.feature. De andere elf, en het scenario over Vlietdorp in melden-in-het-portaal.feature, lopen
   // ook via de browser: het scherm teamwerkvoorraad en het adres van de zaak (T1; plan van aanpak, keuze 6).
   'Een teamleider kan een melding niet oppakken': TEAMLEIDER_ZONDER_OPPAKKEN,

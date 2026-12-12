@@ -8,11 +8,13 @@ import {
   cspSchendingen,
   LANGSTE_WACHT_OP_INLOGLIMIET_MS,
   sluitBrowser,
+  sluitContexten,
   WerkMetHetPlatformViaDeBrowser,
 } from '../drivers/browser/werk-via-de-browser.ts';
 import { GebruikHetPortaalViaDeApi } from '../drivers/api/portaal-via-de-api.ts';
 import { GebruikHetPortaalViaDeBrowser } from '../drivers/browser/portaal-via-de-browser.ts';
 import { nieuwScenario as nieuwDriverScenario } from '../drivers/context.ts';
+import { nieuwScenario as nieuwAanvraagScenario } from '../dsl/aanvraag.ts';
 import { nieuwScenario as nieuwBeheerScenario } from '../dsl/beheer.ts';
 import { nieuwScenario as nieuwBerichtenScenario } from '../dsl/berichten.ts';
 import { nieuwScenario as nieuwContactmomentScenario } from '../dsl/contactmoment.ts';
@@ -66,6 +68,7 @@ Before(({ pickle }) => {
   nieuwBerichtenScenario();
   nieuwMijnTeamsScenario();
   nieuwRaadplegingenScenario();
+  nieuwAanvraagScenario();
   nieuwStappenScenario();
 });
 
@@ -80,6 +83,8 @@ After(() => new BeheerTestgegevensViaDeDatabase().ruimOp());
 After(async ({ pickle, result }) => {
   const gevonden = cspSchendingen();
   await bewaarSporen(pickle.name, result?.status === 'FAILED' || gevonden.length > 0);
+  // Daarna dicht: elke actor heeft per scenario een eigen context, en open contexten stapelen zich anders op.
+  await sluitContexten();
   if (gevonden.length > 0) throw new Error(`Schending van de CSP in de werkplek:\n${gevonden.join('\n')}`);
 });
 

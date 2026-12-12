@@ -27,6 +27,24 @@ Uitwerking browserdriver:
 - Aanvulling (2026-12-05, drift): axe draait ook op het portaal (ADR-0026): `tests/toegankelijkheid/portaal.ts`, op elk scherm en elke toestand, op het formaat van een telefoon en van een laptop, met dezelfde regels voor WCAG A en AA en zonder horizontaal scrollen; elke schending van de CSP faalt ook (LES-0006). De toestanden van de werkplek staan inmiddels per scherm in `tests/toegankelijkheid/werkplek/`. Beide draaien in de omgevingstest en in `pnpm cluster:specificaties`.
 - Bewijs dat de tweede driver iets toevoegt: een fout die alleen in de frontend zat (een verkeerd getoonde termijnstatus) liet de browserrun falen terwijl de API-run groen bleef (2026-10-17).
 
+## Aanvulling (2026-12-12, Matthijs): in het cluster een selectie van de scenario's
+
+Akkoord van Matthijs op het voorstel, 2026-12-12. Vervangt de aanvulling van 2026-10-19 hierboven op één punt.
+
+- [F] De omgevingstest blijft elk uitgevoerd scenario twee keer draaien: via de API en via de browser.
+- [F] Tegen het cluster draait op een pull request en op `main` niet meer dezelfde browserrun, maar de selectie
+  `IN_HET_CLUSTER` uit `tests/scenarios.ts`. Alle scenario's draaien er wekelijks, handmatig, met het label
+  `cluster` en als de pull request de uitrol zelf raakt (ADR-0021, aanvulling 2026-12-12). Axe draait er nog
+  steeds op elk scherm.
+- [P] De keuze: per specificatie het scenario dat door de meeste lagen schrijft die alleen het cluster echt heeft
+  (nginx met zijn grens op de body, de BFF achter de proxy, TLS naar postgres, https naar de objectopslag), liefst
+  door werkplek en portaal allebei. Een tweede alleen voor een duidelijk ander pad.
+- [F] `controleer-scenarios.ts` bewaakt de selectie: elk scenario erin bestaat, is uitgevoerd en loopt via de
+  browser (niet in `ALLEEN_VIA_DE_API`), geen scenario staat er dubbel in, en elke specificatie met een scenario
+  via de browser heeft er minstens één en hoogstens twee. Een nieuwe specificatie blijft zo niet stil buiten het
+  cluster, en de selectie groeit niet ongemerkt terug naar alles. Elke regel heeft een geval in
+  `scripts/ci/test-controles.sh`.
+
 ## Aanvulling (2026-10-27, Matthijs): de geselecteerde kernhandelingen
 
 Aanleiding: de drift-check van 2026-10-27 (#134, punt 3) en beslispunt 1 uit `docs/voortgang/review-week-5.md`. Het besluit noemt "geselecteerde kernhandelingen", maar niet welke. Vanaf het melden (R-007 t/m R-021) toetsten alleen integratietests het gedrag, en die schrijft de agent zelf; de waarborg dat de agent de lat niet kan verlagen, gold dus niet voor de walking skeleton.

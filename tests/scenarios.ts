@@ -330,3 +330,56 @@ export const ALLEEN_VIA_DE_API: Readonly<Record<string, string>> = {
   'Een teamleider kan het werk in een ander team niet overdragen': OVERDRAGEN_NIET_AANGEBODEN,
   'Een consulent kan geen werk overdragen': OVERDRAGEN_NIET_AANGEBODEN,
 };
+
+// De scenario's die de job cluster op een pull request en op main via de browser draait (ADR-0006 en ADR-0021,
+// aanvullingen 2026-12-12). De omgevingstest draait elk scenario via de browser; tegen het cluster kost dat nog eens
+// ruim zeven minuten. Het cluster draait alle scenario's in de wekelijkse run, handmatig, met het label `cluster` en
+// als de pull request de uitrol zelf raakt (`infra/`, `scripts/cluster/`); cucumber.mjs kiest met SCENARIOS=cluster.
+// De keuze: per specificatie het scenario dat door de meeste lagen schrijft die alleen het cluster echt heeft (nginx
+// met zijn grens op de body, de BFF achter de proxy, TLS naar postgres, https naar de objectopslag), liefst door
+// werkplek en portaal allebei. Een tweede alleen voor een duidelijk ander pad. controleer-scenarios.ts bewaakt: elk
+// scenario hier loopt via de browser, en elke specificatie met zo'n scenario heeft er minstens een en hoogstens twee.
+export const IN_HET_CLUSTER: readonly string[] = [
+  // aanvragen-en-beschikken.feature: de hele keten met de toets (Vlietdorp), en vaststellen zonder toets (Heuvelstad).
+  'Vaststellen en bekendmaken: de inwoner krijgt de beschikking en de melding is afgerond',
+  'In Heuvelstad stelt de besluitvormer vast zonder toets',
+  // beheer.feature: een wijziging als de rol teambeheer.
+  'Een beheerder maakt een consulent lid van een team',
+  // berichten-en-kennisgeving.feature: een bericht lezen en de voorkeur voor de kennisgeving schrijven.
+  'De inwoner opent de ontvangstbevestiging bij de berichten',
+  'De inwoner geeft een e-mailadres op voor de kennisgeving',
+  // contactmoment.feature: vastleggen en registreren als melding.
+  'Een contactmoment wordt een melding met de meldingsdatum van het contactmoment',
+  // documenten.feature: de grootste body door nginx naar de objectopslag, en de inhoud terug als bijlage.
+  'De consulent voegt een document toe; de inwoner ziet het pas na het vrijgeven',
+  'Na het vrijgeven haalt de inwoner het document op',
+  // herverdelen-aanvulling.feature
+  'Na herverdelen kan de vorige consulent de melding niet meer inzien',
+  // herverdelen.feature
+  'Een teamleider herverdeelt een melding met een reden',
+  // melden-in-het-portaal.feature: melden met het bericht, en de verdeling in de andere gemeente.
+  'Wie instemt met berichten via het portaal, vindt de bevestiging bij de berichten',
+  'In Heuvelstad komt een melding bij de consulent met de minste openstaande meldingen',
+  // mijn-teams.feature
+  'Een teamleider ziet het eigen team met de consulenten op naam',
+  // overdragen.feature
+  'Een teamleider draagt het werk van een consulent over aan een collega in het team',
+  // reageren-op-het-verslag.feature: portaal schrijft, werkplek leest.
+  'De laatste reactie telt, voor de inwoner en voor de consulent',
+  // teamwerkvoorraad.feature: de lijst, en de scheiding tussen de gemeenten.
+  'Een teamleider ziet de meldingen van het eigen team, ook als ze nog niet zijn toegewezen',
+  'Een teamleider ziet in de teamwerkvoorraad niets van een andere gemeente',
+  // toewijzen-en-verdelen.feature
+  'Een teamleider wijst een melding zonder consulent toe, en de termijn verandert niet',
+  // verslag-en-correctie.feature: verstrekken en lezen, en een correctie die een nieuwe versie wordt.
+  'De consulent verstrekt een volledig verslag en de inwoner leest het in het portaal',
+  'De consulent past het verslag aan en de inwoner ziet de nieuwe versie',
+  // verslag-versies.feature
+  'De consulent ziet wat er veranderde in de nieuwe versie',
+  // werkvoorraad.feature
+  'Een consulent pakt een taak op',
+  // wie-zag-mijn-gegevens.feature: leest de audit van werkplek, documenten en verslag.
+  'Een document en het verstrekte verslag staan er ook bij',
+  // zaak-voorbereiden.feature
+  'De consulent bereidt het gesprek voor met alleen de eigen melding',
+];

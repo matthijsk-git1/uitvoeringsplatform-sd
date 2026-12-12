@@ -49,7 +49,11 @@ const ROL: Readonly<Record<string, RaadplegingVoorDeInwoner['rol']>> = {
   'De persoon die namens u meldde': 'melder namens',
   Overig: 'overig',
 };
-const WAT: Readonly<Record<string, RaadplegingVoorDeInwoner['wat']>> = { Bekeken: 'bekeken', Vastgelegd: 'vastgelegd' };
+const WAT: Readonly<Record<string, RaadplegingVoorDeInwoner['wat']>> = {
+  Bekeken: 'bekeken',
+  Vastgelegd: 'vastgelegd',
+  Verstrekt: 'verstrekt',
+};
 
 const STATUSSEN: readonly Correctie['status'][] = ['niet overgenomen', 'verwerkt', 'open'];
 
@@ -221,7 +225,8 @@ export class GebruikHetPortaalViaDeBrowser extends GebruikHetPortaal {
         return plek === -1 ? undefined : rest[plek + 1];
       };
       const rolTekst = waarde('Wie') ?? '';
-      const watTekst = /^(\p{L}+), (\d+) keer$/u.exec(waarde('Wat') ?? '');
+      // "Bekeken, 2 keer", of bij een verstrekking "Verstrekt aan <aanbieder>, 1 keer" (R-031).
+      const watTekst = /^(\p{L}+)(?: aan (.+))?, (\d+) keer$/u.exec(waarde('Wat') ?? '');
       const rol = ROL[rolTekst];
       const wat = WAT[watTekst?.[1] ?? ''];
       const doel = waarde('Waarvoor');
@@ -233,8 +238,9 @@ export class GebruikHetPortaalViaDeBrowser extends GebruikHetPortaal {
         rol,
         wat,
         doel,
-        aantal: Number(watTekst[2]),
+        aantal: Number(watTekst[3]),
         meldingsdatum: bij === undefined ? null : kalenderdatum(bij.replace(/^Uw melding van /, '')),
+        ...(watTekst[2] === undefined ? {} : { aanbieder: watTekst[2] }),
       };
     });
     return { regels, tekst: await lijst.innerText() };

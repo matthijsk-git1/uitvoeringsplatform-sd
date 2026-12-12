@@ -400,10 +400,12 @@ export interface RaadplegingVoorDeInwoner {
   readonly datum: string;
   readonly rol:
     'consulent' | 'teamleider' | 'toetser' | 'besluitvormer' | 'automatisch' | 'beheer' | 'melder namens' | 'overig';
-  readonly wat: 'bekeken' | 'vastgelegd';
+  readonly wat: 'bekeken' | 'vastgelegd' | 'verstrekt';
   readonly doel: string;
   readonly aantal: number;
   readonly meldingsdatum: string | null;
+  /** Alleen bij `verstrekt`: de naam van de aanbieder die de gegevens kreeg (R-031 van wmo-aanvraag). */
+  readonly aanbieder?: string;
 }
 
 /** Wat de inwoner bij "Wie zag mijn gegevens" krijgt: de regels, en alle tekst zoals hij die krijgt (het antwoord of het scherm). */

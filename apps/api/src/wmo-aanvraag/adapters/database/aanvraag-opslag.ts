@@ -17,6 +17,7 @@ import {
   type Toetsinstelling,
   type Toetsuitkomst,
 } from '../../domain/conceptbeschikking.js';
+import { standVan } from '../../domain/verzending.js';
 
 // De aanvraag, de conceptbeschikking en de toets in één transactie per gemeente (R-025, R-028, R-029; ADR-0037). De
 // app-rol voegt alleen toe (migratie 0029); de stand wordt afgeleid in de applicatielaag. De
@@ -373,6 +374,42 @@ function opslagIn(trx: Transaction<Schema>, gemeente: GemeenteId): Beschikkingop
       return rijen.map((r) => ({
         id: r.id,
         retour: r.uitkomst === 'goedgekeurd' || r.uitkomst === 'afgekeurd' ? r.uitkomst : null,
+      }));
+    },
+    naamVanAanbieder: async (aanbieder) =>
+      (await trx.selectFrom('aanbieder').select('naam').where('id', '=', aanbieder).executeTakeFirst())?.naam,
+    // De stand is afgeleid (ADR-0038, optie 2A): uit de pogingen en het retourbericht. Geen XML en geen identificatie.
+    berichtstandenVan: async (toewijzing) => {
+      const rijen = await trx
+        .selectFrom('uitgaand_bericht as b')
+        .leftJoin('retourbericht as r', 'r.bericht', 'b.id')
+        .select((eb) => [
+          'b.aanleiding',
+          'b.gemaakt_op',
+          'r.uitkomst',
+          'r.retourcodes',
+          eb
+            .exists(
+              eb
+                .selectFrom('verzendpoging as p')
+                .select('p.bericht')
+                .whereRef('p.bericht', '=', 'b.id')
+                .where('p.uitkomst', '=', 'aangenomen'),
+            )
+            .as('aangenomen'),
+        ])
+        .where('b.toewijzing', '=', toewijzing)
+        .orderBy('b.gemaakt_op')
+        .orderBy('b.id')
+        .execute();
+      return rijen.map((r) => ({
+        aanleiding: r.aanleiding === 'opnieuw versturen' ? r.aanleiding : 'bekendmaking',
+        gemaaktOp: new Date(r.gemaakt_op).toISOString(),
+        stand: standVan(
+          r.aangenomen ? [{ uitkomst: 'aangenomen', tijdstip: '' }] : [],
+          r.uitkomst === 'goedgekeurd' || r.uitkomst === 'afgekeurd' ? { uitkomst: r.uitkomst } : undefined,
+        ),
+        retourcodes: r.retourcodes ?? [],
       }));
     },
     voegAanvraagToe: async (a) => {

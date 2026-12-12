@@ -1,7 +1,7 @@
 # Dreigingsmodel: de toewijzing naar de aanbieder
 
-Stand 2026-12-12 (na stap C1 tot en met C5 van de bouw), bij ADR-0038 en ADR-0039 (beide besloten op 2026-12-10) en de regels R-031 tot en met R-033
-(`docs/context/wmo-aanvraag/regels.md`). Gebouwd zijn stap C1 (de XML en de XSD), C2 (migratie 0032), C3 (de toewijzing bij het bekendmaken) C4 (de verzender en de nagebootste keten) en C5 (de retourtermijn, de taak en opnieuw versturen): die maatregelen staan als [F], met de test erbij. De
+Stand 2026-12-12 (na stap C1 tot en met C6 van de bouw), bij ADR-0038 en ADR-0039 (beide besloten op 2026-12-10) en de regels R-031 tot en met R-033
+(`docs/context/wmo-aanvraag/regels.md`). Gebouwd zijn stap C1 (de XML en de XSD), C2 (migratie 0032), C3 (de toewijzing bij het bekendmaken) C4 (de verzender en de nagebootste keten), C5 (de retourtermijn, de taak en opnieuw versturen) en C6 (de schermen: de stand van de toewijzing bij het besluit zonder XML of BSN, en de verstrekking met de aanbieder in "wie zag mijn gegevens"): die maatregelen staan als [F], met de test erbij. De
 rest is een voorstel [P] voor fase C van `docs/ontwerp/plan-stap-8-en-9.md`, met de stap erbij.
 
 Kort dreigingsmodel voor stap 9: na een bekendgemaakte toekenning in natura maakt de systeemactor een toewijzing en

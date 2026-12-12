@@ -73,6 +73,31 @@ export const raadplegingenMetBesluit: Raadpleging[] = [
   },
 ];
 
+/**
+ * Na het bekendmaken (R-031 van wmo-aanvraag, V-K13): de gegevens gingen automatisch naar de aanbieder, met diens naam
+ * (synthetisch), en de toewijzing is vastgelegd.
+ */
+export const raadplegingenMetVerstrekking: Raadpleging[] = [
+  {
+    datum: '2026-11-24',
+    rol: 'automatisch',
+    wat: 'verstrekt',
+    doel: 'uw gegevens aan de zorgaanbieder geven die de voorziening levert',
+    aantal: 1,
+    meldingsdatum: zaak.meldingsdatum,
+    aanbieder: 'Aanbieder Vlietdorp (synthetisch)',
+  },
+  {
+    datum: '2026-11-24',
+    rol: 'automatisch',
+    wat: 'vastgelegd',
+    doel: 'uw gegevens aan de zorgaanbieder geven die de voorziening levert',
+    aantal: 1,
+    meldingsdatum: zaak.meldingsdatum,
+  },
+  ...raadplegingenMetBesluit,
+];
+
 /** Een melding namens: de persoon die namens de inwoner meldde (WZ10, V-WZ2). */
 export const raadplegingenBijEenMeldingNamens: Raadpleging[] = [
   {

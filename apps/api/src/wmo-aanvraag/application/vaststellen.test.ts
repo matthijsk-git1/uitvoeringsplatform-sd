@@ -466,6 +466,32 @@ describe('R-031 de toewijzing bij het bekendmaken', () => {
     expect(o.audit().filter((regel) => regel.includes('toewijz'))).toEqual([TOEWIJZEN]);
   });
 
+  it('stap C6: de consulent ziet daarna de toewijzing met de aanbieder en de stand van het bericht, zonder kenmerk of inhoud', async () => {
+    const o = opzet();
+    await klaarVoorVaststellen(o);
+    await o.vaststellen.stelVast(TARA, 'A-1', { versie: 1 });
+
+    const voor = await o.voorbereiden.inzien(FATIMA, 'M-1');
+    if (voor.aanvraag === null) throw new Error('Geen aanvraag');
+    expect(voor.toewijzing).toEqual({
+      toewijzingsnummer: 1,
+      aanbieder: 'Aanbieder Vlietdorp (synthetisch)',
+      redenNietViaBerichtenverkeer: null,
+      berichten: [{ aanleiding: 'bekendmaking', gemaaktOp: BEKENDMAKEN, stand: 'te versturen', retourcodes: [] }],
+    });
+
+    // De keten nam het aan en keurde het af: de stand volgt, met de retourcodes.
+    o.opslag.aangenomen.add('ID-2');
+    expect((await o.voorbereiden.inzien(FATIMA, 'M-1')) as object).toMatchObject({
+      toewijzing: { berichten: [{ stand: 'wacht op retour' }] },
+    });
+    o.opslag.retouren.set('ID-2', 'afgekeurd');
+    expect((await o.voorbereiden.inzien(FATIMA, 'M-1')) as object).toMatchObject({
+      toewijzing: { berichten: [{ stand: 'afgekeurd', retourcodes: ['0001'] }] },
+    });
+    expect(JSON.stringify(voor.toewijzing)).not.toContain(KEES.bsn);
+  });
+
   it('V-K4: het bericht noemt de gemeente, de aanbieder, de cliënt uit de BRP en het product; niets uit de motivering', async () => {
     const o = opzet();
     await klaarVoorVaststellen(o);

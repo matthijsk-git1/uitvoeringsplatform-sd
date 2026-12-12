@@ -61,6 +61,8 @@ export class GeheugenAanvraagopslag implements Beschikkingtransacties {
   uitgaand: NieuwUitgaandBericht[] = [];
   /** Bericht-ID naar de uitkomst van het retourbericht; de verzender schrijft ze, hier zet een test ze. */
   retouren = new Map<string, 'goedgekeurd' | 'afgekeurd'>();
+  /** Berichten die de keten aannam (de verzender schrijft de poging; hier zet een test ze). */
+  aangenomen = new Set<string>();
   /** De taken `retourbericht` (de verzender maakt ze, hier zet een test ze) en hun afhandeling. */
   retourtaken: { readonly id: string; readonly melding: string; readonly uitgaandBericht: string }[] = [];
   taakafhandelingen: { readonly taak: string; readonly door: string; readonly tijdstip: string }[] = [];
@@ -239,6 +241,17 @@ export class GeheugenAanvraagopslag implements Beschikkingtransacties {
         this.uitgaand
           .filter((u) => u.toewijzing === toewijzing)
           .map((u) => ({ id: u.id, retour: this.retouren.get(u.id) ?? null })),
+      naamVanAanbieder: async (aanbieder) =>
+        this.agbCodes.has(aanbieder) ? 'Aanbieder Vlietdorp (synthetisch)' : undefined,
+      berichtstandenVan: async (toewijzing) =>
+        this.uitgaand
+          .filter((u) => u.toewijzing === toewijzing)
+          .map((u) => ({
+            aanleiding: u.aanleiding,
+            gemaaktOp: u.gemaaktOp,
+            stand: this.retouren.get(u.id) ?? (this.aangenomen.has(u.id) ? 'wacht op retour' : 'te versturen'),
+            retourcodes: this.retouren.get(u.id) === 'afgekeurd' ? ['0001'] : [],
+          })),
       retourtaak: async (melding, taak) => {
         const gevonden = this.retourtaken.find((t) => t.id === taak && t.melding === melding);
         return (

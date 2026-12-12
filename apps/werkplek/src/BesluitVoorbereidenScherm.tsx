@@ -23,6 +23,7 @@ import {
   haalBeschikking,
   registreerAanvraag,
   slaConceptOp,
+  type Toewijzing,
   type Uitkomst,
   type Voorziening,
   type Weg,
@@ -279,6 +280,8 @@ interface Formulier {
   volume: string;
   eenheid: string;
   frequentie: string;
+  /** Leeg: de toewijzing gaat als bericht naar de aanbieder. Gevuld: niet via het berichtenverkeer (R-031, OP003). */
+  redenNietVia: string;
 }
 
 const formulierVan = (concept: Concept | null): Formulier => ({
@@ -288,15 +291,17 @@ const formulierVan = (concept: Concept | null): Formulier => ({
   volume: concept?.omvang.volume === null || concept === null ? '' : String(concept.omvang.volume),
   eenheid: concept?.omvang.eenheid ?? '',
   frequentie: concept?.omvang.frequentie ?? '',
+  redenNietVia: concept?.redenNietViaBerichtenverkeer ?? '',
 });
 
 const leeg = (tekst: string): string | null => (tekst.trim() === '' ? null : tekst.trim());
 
 /**
  * Het formulier als invoer voor de API; undefined als het volume geen getal is. "Niet via het berichtenverkeer"
- * (R-031) heeft nog geen veld op dit scherm (stap C6): wat er in het concept stond, gaat ongewijzigd mee.
+ * (R-031, B-002 OP003): een ingevulde reden zet het aan, een lege reden zet het uit.
  */
-function invoerVan(f: Formulier, reden: string | null): Conceptinvoer | undefined {
+function invoerVan(f: Formulier): Conceptinvoer | undefined {
+  const reden = leeg(f.redenNietVia);
   const volume = f.volume.trim() === '' ? null : Number(f.volume.trim());
   if (volume !== null && !Number.isFinite(volume)) return undefined;
   return {
@@ -350,7 +355,7 @@ function Voorbereiden({
   async function opslaan(gebeurtenis: FormEvent) {
     gebeurtenis.preventDefault();
     if (bezig) return;
-    const invoer = invoerVan(formulier, b.concept?.redenNietViaBerichtenverkeer ?? null);
+    const invoer = invoerVan(formulier);
     if (invoer === undefined) {
       zetFout(`${CONCEPTFOUTEN['volume is geen positief geheel getal']} Het concept is niet opgeslagen.`);
       return;
@@ -421,6 +426,8 @@ function Voorbereiden({
           <Paragraph>Nog niet ingevuld: {b.concept.ontbreekt.map((d) => DEELNAMEN[d]).join(', ')}.</Paragraph>
         )}
       </Kaart>
+
+      {b.toewijzing && <ToewijzingAanAanbieder toewijzing={b.toewijzing} />}
 
       <Beschikkingdelen vast={b.vast} />
 
@@ -510,6 +517,21 @@ function Voorbereiden({
                 />
               )}
             </Veld>
+            <Veld
+              id="concept-niet-via-berichtenverkeer"
+              label="Reden om de toewijzing niet via het berichtenverkeer te sturen (optioneel)"
+              uitleg="Laat dit leeg als de toewijzing na het besluit als bericht naar de aanbieder gaat. Vul je een reden in, dan gaat er geen bericht naar de aanbieder en regel je de opdracht zelf. De reden staat niet in de beschikking."
+            >
+              {(koppeling) => (
+                <textarea
+                  {...koppeling}
+                  rows={3}
+                  value={formulier.redenNietVia}
+                  onChange={(e) => zet('redenNietVia')(e.target.value)}
+                  readOnly={bezig}
+                />
+              )}
+            </Veld>
             {(b.stand === 'wacht op toets' || b.stand === 'wacht op vaststellen') && (
               <Paragraph>
                 De conceptbeschikking is aangeboden. Sla je een andere inhoud op, dan is dat een nieuwe versie: die bied
@@ -561,6 +583,50 @@ export function Conceptinhoud({ concept }: { concept: Concept }) {
         <Paragraph>Niet ingevuld.</Paragraph>
       ) : (
         <Paragraph className="uitvoeringsplatform-vrije-tekst">{concept.motivering}</Paragraph>
+      )}
+    </Kaart>
+  );
+}
+
+const BERICHTSTAND: Record<Toewijzing['berichten'][number]['stand'], string> = {
+  'te versturen': 'Staat klaar om te versturen',
+  'wacht op retour': 'Verstuurd; wacht op het retourbericht van de aanbieder',
+  goedgekeurd: 'Goedgekeurd door de aanbieder',
+  afgekeurd: 'Afgekeurd door de aanbieder',
+};
+
+/**
+ * De toewijzing na het bekendmaken (R-031, R-032; stap C6): het nummer, de aanbieder en per bericht de stand. Geen
+ * kenmerk van het bericht en niets van de cliënt. Opnieuw versturen doet de consulent vanuit de taak (Mijn taken).
+ */
+export function ToewijzingAanAanbieder({ toewijzing }: { toewijzing: Toewijzing }) {
+  return (
+    <Kaart titel="Toewijzing aan de aanbieder">
+      <dl className="uitvoeringsplatform-gegevens">
+        <dt>Aanbieder</dt>
+        <dd>{toewijzing.aanbieder}</dd>
+        <dt>Toewijzingsnummer</dt>
+        <dd>{toewijzing.toewijzingsnummer}</dd>
+      </dl>
+      {toewijzing.redenNietViaBerichtenverkeer !== null ? (
+        <>
+          <Paragraph>
+            Deze toewijzing gaat niet via het berichtenverkeer. Er is geen bericht naar de aanbieder.
+          </Paragraph>
+          <Paragraph>Reden:</Paragraph>
+          <Paragraph className="uitvoeringsplatform-vrije-tekst">{toewijzing.redenNietViaBerichtenverkeer}</Paragraph>
+        </>
+      ) : (
+        <ul aria-label="Berichten naar de aanbieder">
+          {toewijzing.berichten.map((b) => (
+            <li key={b.gemaaktOp}>
+              {b.aanleiding === 'bekendmaking' ? 'Toewijzingsbericht' : 'Opnieuw verstuurd'} van {tijdstip(b.gemaaktOp)}
+              : {BERICHTSTAND[b.stand]}
+              {b.stand === 'afgekeurd' && b.retourcodes.length > 0 && ` (retourcode ${b.retourcodes.join(', ')})`}.
+              {b.stand === 'afgekeurd' && ' Opnieuw versturen kan vanuit de taak in Mijn taken.'}
+            </li>
+          ))}
+        </ul>
       )}
     </Kaart>
   );

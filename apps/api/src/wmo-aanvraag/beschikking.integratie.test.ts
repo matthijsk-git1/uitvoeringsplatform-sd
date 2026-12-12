@@ -898,7 +898,7 @@ describe('opnieuw versturen (R-033)', () => {
     vd.selectFrom('taakafhandeling').select(['afgehandeld_door']).where('taak', '=', taak).execute();
 
   it('V-K11: een nieuw bericht met een andere identificatie en hetzelfde toewijzingsnummer; de taak afgehandeld; één auditregel', async () => {
-    const { melding, toewijzing, eerste, taak, bsn } = await afgekeurdBericht();
+    const { melding, toewijzing, eerste, taak, bsn, persoon } = await afgekeurdBericht();
     expect(await statusVan(vd, melding)).toBe('afgerond');
 
     const antwoord = await opnieuw().verstuurOpnieuw(FATIMA, melding, taak);
@@ -924,7 +924,37 @@ describe('opnieuw versturen (R-033)', () => {
     expect((await auditOp(vd, toewijzing.id)).filter((a) => a.handeling.startsWith('opnieuw versturen'))).toEqual([
       { actor: FATIMA.id, handeling: 'opnieuw versturen', objecttype: 'toewijzing', doel: 'besluit voorbereiden' },
     ]);
-    // De raadpleging is naar de cliënt te herleiden? Dat komt in stap C6 (R-024).
+    // V-K13 (R-024, ADR-0036): de regels op de toewijzing en op het bericht zijn naar de cliënt te herleiden, met de
+    // naam van de aanbieder. De verstrekking zelf schrijft de verzender; hier zet de beheerrol die auditregel neer.
+    await vd
+      .insertInto('audit')
+      .values({
+        gemeente: vlietdorp,
+        actor: 'ketenverzender',
+        actortype: 'systeem',
+        handeling: 'verstrekken aan aanbieder',
+        objecttype: 'uitgaand bericht',
+        object_id: eerste.id,
+        doel: 'levering door aanbieder',
+      })
+      .execute();
+    const sporen = await new RaadplegingenOpslag(databases).binnen(vlietdorp, (o) => o.sporenVan(persoon));
+    expect(
+      sporen
+        .filter((s) => s.objecttype === 'toewijzing' || s.objecttype === 'uitgaand bericht')
+        .map((s) => [s.objecttype, s.handeling, s.actor, s.melding?.id, s.rolInZaak, s.aanbieder]),
+    ).toEqual([
+      ['toewijzing', 'toewijzen', 'ketenverzender', melding, 'cliënt', 'Aanbieder Vlietdorp (synthetisch)'],
+      ['toewijzing', 'opnieuw versturen', FATIMA.id, melding, 'cliënt', 'Aanbieder Vlietdorp (synthetisch)'],
+      [
+        'uitgaand bericht',
+        'verstrekken aan aanbieder',
+        'ketenverzender',
+        melding,
+        'cliënt',
+        'Aanbieder Vlietdorp (synthetisch)',
+      ],
+    ]);
 
     // Een tweede keer: de taak is al afgehandeld (409), geen derde bericht.
     const nogEens = await fout(opnieuw().verstuurOpnieuw(FATIMA, melding, taak));

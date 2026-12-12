@@ -62,6 +62,14 @@ Is de Chromium van Playwright daar een andere versie dan het pakket vraagt, kies
 
 ![Mijn taken, Na het afhandelen van de overdracht: de bevestiging en de lijst zonder die taak](werkplek/taken--overdracht-afgehandeld.png)
 
+#### Taken retourbericht: de aanbieder keurde af, en de aanbieder reageerde niet (R-032)
+
+![Mijn taken, Taken retourbericht: de aanbieder keurde af, en de aanbieder reageerde niet (R-032)](werkplek/taken--retourbericht.png)
+
+#### Na opnieuw versturen: de bevestiging en de lijst zonder die taak (R-033)
+
+![Mijn taken, Na opnieuw versturen: de bevestiging en de lijst zonder die taak (R-033)](werkplek/taken--opnieuw-verstuurd.png)
+
 #### Geen open taken
 
 ![Mijn taken, Geen open taken](werkplek/taken--leeg.png)
@@ -341,6 +349,14 @@ Is de Chromium van Playwright daar een andere versie dan het pakket vraagt, kies
 #### Vastgesteld en bekendgemaakt: alleen lezen
 
 ![Besluit voorbereiden, Vastgesteld en bekendgemaakt: alleen lezen](werkplek/besluit-voorbereiden--bekendgemaakt.png)
+
+#### De aanbieder keurde het eerste bericht af; opnieuw verstuurd en goedgekeurd (R-032, R-033)
+
+![Besluit voorbereiden, De aanbieder keurde het eerste bericht af; opnieuw verstuurd en goedgekeurd (R-032, R-033)](werkplek/besluit-voorbereiden--bekendgemaakt-na-afkeur.png)
+
+#### Een toewijzing die niet via het berichtenverkeer gaat, met de reden (R-031, OP003)
+
+![Besluit voorbereiden, Een toewijzing die niet via het berichtenverkeer gaat, met de reden (R-031, OP003)](werkplek/besluit-voorbereiden--bekendgemaakt-niet-via-berichtenverkeer.png)
 
 #### Niet gevonden of niet aan jou toegewezen (404)
 
@@ -1399,6 +1415,16 @@ Telefoon:
 Laptop:
 
 ![Wie zag mijn gegevens, Na een besluit: wie het voorbereidde, controleerde en nam, zonder naam (R-029, R-030) (laptop)](portaal/raadplegingen--met-besluit--laptop.png)
+
+#### Na het bekendmaken: de gegevens gingen automatisch naar de aanbieder, met diens naam (R-031)
+
+Telefoon:
+
+![Wie zag mijn gegevens, Na het bekendmaken: de gegevens gingen automatisch naar de aanbieder, met diens naam (R-031) (telefoon)](portaal/raadplegingen--met-verstrekking--telefoon.png)
+
+Laptop:
+
+![Wie zag mijn gegevens, Na het bekendmaken: de gegevens gingen automatisch naar de aanbieder, met diens naam (R-031) (laptop)](portaal/raadplegingen--met-verstrekking--laptop.png)
 
 #### Nog niets in de lijst
 

@@ -320,7 +320,8 @@ TypeScript strict; geen `any` zonder reden in een commentaar.
   `voorziening`, `weg`, `dagVanOntvangst`); 409 bij een tweede aanvraag, 422 met `reden` bij een fout in de inhoud of
   als aanvragen nog niet kan (R-016), 404 als het niet mag, elk met een auditregel. De conceptbeschikking (R-028):
   `GET /meldingen/:id/beschikking` (de aanvraag, de vaste blokken van het sjabloon, het concept en de afgeleide stand;
-  zonder aanvraag de lijst met voorzieningen), `PUT /meldingen/:id/beschikking/concept` (een versie opslaan,
+  zonder aanvraag de lijst met voorzieningen; na het bekendmaken ook `toewijzing`: het toewijzingsnummer, de aanbieder en
+  per bericht de aanleiding, de stand en de retourcodes, zonder XML), `PUT /meldingen/:id/beschikking/concept` (een versie opslaan,
   onvolledig mag; de eenheid en de frequentie van de omvang uit de lijsten van iWmo, anders 422; optioneel
   `nietViaBerichtenverkeer` met een verplichte `redenNietViaBerichtenverkeer` en een eigen auditregel, R-031) en `POST /meldingen/:id/beschikking/aanbieden` (met `versie`; 422 met `ontbreekt`, 409 met `reden`
   als het concept veranderde), voor de consulent van de melding. De toets (R-029; rollen `toetser` en `besluitvormer`,
@@ -355,7 +356,7 @@ TypeScript strict; geen `any` zonder reden in een commentaar.
   `GET /portaal/berichten/:id` (de eigen berichten, zoals de ontvangstbevestiging en het bericht bij elke verstrekte versie van het verslag, met `nieuwereVersie`; R-014, R-021) en `GET` en
   `PUT /portaal/kennisgeving` (e-mailadres en aan of uit voor de kennisgeving, Awb 2:10, ADR-0031);
   `GET /portaal/raadplegingen` (wie zag mijn gegevens: per dag datum, rol, bekeken of vastgelegd, doel en aantal, zonder
-  naam, ID, team of tijd; afgeleid uit de audit met de index van migratie 0028; één auditregel per opvraging; R-024,
+  naam, ID, team of tijd; een bericht dat de aanbieder kreeg als `verstrekt` met de naam van de aanbieder, R-031; afgeleid uit de audit met de index van migratie 0028; één auditregel per opvraging; R-024,
   ADR-0036). Bij
   `POST /portaal/meldingen` optioneel `instemmingPortaal` (Awb 2:8); "mijn zaak" geeft
   `aanvragenMogelijk` (R-016). `GET /ik` ook voor een inwoner, zonder BSN (ADR-0026), en voor de beheerder (ADR-0035). Testinwoners `kees` en `marieke` (Vlietdorp) en
@@ -412,13 +413,13 @@ TypeScript strict; geen `any` zonder reden in een commentaar.
   `127.0.0.1:3001` (`BFF_PORT`). Lokaal draaien: `pnpm infra:up`, migreren, API en BFF starten
   (secrets van de client `werkplek` in `.env`), dan de devserver.
   Schermen (een tabel in `App.tsx`, zonder router; de plannen in `docs/ontwerp/plan-van-aanpak-werkplek-acht-schermen.md`):
-  start met de keuze van de gemeente; de eigen werkvoorraad (`/`, rol `consulent`); mijn taken met een overdracht afhandelen (`/taken`, rol `consulent`, W7); de zaak met de taken en van wie
+  start met de keuze van de gemeente; de eigen werkvoorraad (`/`, rol `consulent`); mijn taken met een overdracht afhandelen en een toewijzing opnieuw versturen (`/taken`, rol `consulent`, W7, R-033); de zaak met de taken en van wie
   ze zijn (`/meldingen/:id`), het verslag met delen, versies en correcties (`/meldingen/:id/verslag`) en de documenten
   (`/meldingen/:id/documenten`), waar de API beslist wie ze ziet (404 is "niet gevonden"); de teamwerkvoorraad met
   toewijzen en herverdelen (`/team`, rol `teamleider`; met alleen die rol ook op `/`), werk overdragen
   (`/team/overdragen`), het contactmoment (`/contactmoment`, rol `consulent`), teams en medewerkers beheren (`/beheer`,
   rol `beheerder`; met die rol ook op `/`; R-023, ADR-0035), besluit voorbereiden met een aanvraag registreren, het
-  concept opslaan en aanbieden (`/meldingen/:id/besluit`, W6, R-025 en R-028) en Besluiten met toetsen en vaststellen
+  concept opslaan en aanbieden, en na het bekendmaken de toewijzing aan de aanbieder (`/meldingen/:id/besluit`, W6, R-025, R-028 en R-031) en Besluiten met toetsen en vaststellen
   (`/besluiten` en `/besluiten/:aanvraag`, rol `toetser` of `besluitvormer`, R-029 en R-030, ADR-0037). De kop toont per
   rol de links (Mijn werkvoorraad, Mijn taken en Contactmoment vastleggen; Teamwerkvoorraad en Werk overdragen;
   Besluiten; Teams en medewerkers); de

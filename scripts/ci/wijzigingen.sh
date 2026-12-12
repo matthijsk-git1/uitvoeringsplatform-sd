@@ -1,19 +1,19 @@
 #!/bin/bash
 # De job wijzigingen van ci.yml: zegt per job of hij voor deze gebeurtenis moet draaien (ADR-0021, aanvullingen
-# 2026-11-12, 2026-12-08, twee van 2026-12-09 en 2026-12-10; ADR-0022, aanvulling 2026-12-08). Schrijft naar GITHUB_OUTPUT per job
+# 2026-11-12, 2026-12-08, twee van 2026-12-09, 2026-12-10 en 2026-12-12; ADR-0022, aanvulling 2026-12-08). Schrijft naar GITHUB_OUTPUT per job
 # precies `ja` (draaien) of `nee` (overslaan): controles, geheimen, kwetsbaarheden, sast, images, cluster,
-# images_van_anderen (de job images-van-anderen) en omgeving. Per job een regel met de reden naar
+# images_van_anderen (de job images-van-anderen), omgeving en schermenboek. Per job een regel met de reden naar
 # GITHUB_STEP_SUMMARY. Exitcode altijd 0.
 #
 # Een pull request: de gewijzigde paden tussen BASE en HEAD (`git diff --name-only --no-renames`, zodat van een
-#   hernoemd bestand ook het oude pad telt) door cluster-nodig.sh (cluster), zware-jobs-nodig.sh (omgeving en
-#   images) en images-van-anderen-nodig.sh (images-van-anderen). controles en de scans draaien altijd.
+#   hernoemd bestand ook het oude pad telt) door cluster-nodig.sh (cluster), zware-jobs-nodig.sh (omgeving,
+#   schermenboek en images) en images-van-anderen-nodig.sh (images-van-anderen). controles en de scans draaien altijd.
 #   Daarna de poort (poort.mjs, daar staan de voorwaarden): de zware jobs (ZWAAR hieronder) slaan over zolang de
 #   pull request toch niet gemerged kan worden: een draft, of achter op main. Met het label volle-run draaien ze wel.
 # Een push naar main: een job slaat over als hij op de pull request al groen was op precies dezelfde inhoud
 #   (al-groen.mjs, daar staan de voorwaarden). cluster draait dus als de pull request hem oversloeg.
 #   Daarna de paden tussen VOOR en SHA (de vorige en de nieuwe commit van main): is elk pad documentatie
-#   (zware-jobs-nodig.sh), dan slaan omgeving, images en cluster ook over; geen van de drie leest docs/. Na een
+#   (zware-jobs-nodig.sh), dan slaan omgeving, schermenboek, images en cluster ook over; geen van de vier leest docs/. Na een
 #   pull request met alleen documentatie draaien ze dus ook op main niet. controles en de scans beslist alleen
 #   al-groen.mjs.
 # De dagelijkse schedule (DAGELIJKS hieronder, dezelfde regel als in ci.yml): alleen kwetsbaarheden en images, zodat
@@ -43,12 +43,13 @@ kop="${HEAD:-}"
 # De cron van de dagelijkse scan, letterlijk zoals in ci.yml (test-wijzigingen.sh bewaakt dat ze gelijk zijn).
 DAGELIJKS='37 5 * * 0,2-6'
 # De jobs van ci.yml, behalve wijzigingen zelf, met de naam van hun output (test-wijzigingen.sh bewaakt de lijst).
-JOBS="controles geheimen kwetsbaarheden sast images cluster images_van_anderen omgeving"
+JOBS="controles geheimen kwetsbaarheden sast images cluster images_van_anderen omgeving schermenboek"
 # De zware jobs: die slaan over zolang de poort dicht is. controles en de scans van de broncode draaien op elke push.
-ZWAAR="images cluster images_van_anderen omgeving"
-# Wat op main ook overslaat als de push alleen documentatie raakt: geen van de drie leest docs/ of een .md in de root.
+ZWAAR="images cluster images_van_anderen omgeving schermenboek"
+# Wat op main ook overslaat als de push alleen documentatie raakt: geen van de vier leest docs/ of een .md in de root
+# (schermenboek --controle schrijft niets in docs/ontwerp/schermen/ en leest er niets).
 # controles (leest docs/adr/ en docs/context/) en de scans van de broncode horen hier niet bij.
-ALLEEN_DOCUMENTATIE="images cluster omgeving"
+ALLEEN_DOCUMENTATIE="images cluster omgeving schermenboek"
 # De poort van deze pull request, voor de samenvatting; leeg buiten een pull request.
 poort=""
 
@@ -106,7 +107,7 @@ case "$gebeurtenis" in
     else
       for job in controles geheimen kwetsbaarheden sast; do zet "$job" ja "altijd op een pull request"; done
       vraag cluster-nodig.sh cluster
-      vraag zware-jobs-nodig.sh images omgeving
+      vraag zware-jobs-nodig.sh images omgeving schermenboek
       vraag images-van-anderen-nodig.sh images_van_anderen
       # De poort. Alleen precies `dicht` van een poort.mjs dat slaagt, sluit hem; al het andere is open.
       poort="open (poort.mjs gaf geen antwoord: bij twijfel open)"

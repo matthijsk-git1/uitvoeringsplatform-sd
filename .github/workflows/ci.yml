@@ -5,11 +5,11 @@
 #
 # Elke job wacht op wijzigingen en draait tenzij die uitdrukkelijk `nee` zegt (ADR-0021, aanvulling
 # 2026-12-09): op een pull request als geen pad de job raakt, op main als de job op de pull request al
-# groen was op precies dezelfde inhoud of (omgeving, images en cluster) als de push alleen documentatie raakt
+# groen was op precies dezelfde inhoud of (omgeving, schermenboek, images en cluster) als de push alleen documentatie raakt
 # (aanvulling 2026-12-10), en in de dagelijkse schedule alles behalve de twee scans. De poort
 # (tweede aanvulling van 2026-12-09): op een pull request slaan de zware jobs (images, cluster,
-# images-van-anderen en omgeving) ook over zolang hij niet gemerged kan worden: een draft, of achter op
-# main. Met het label volle-run draaien ze wel.
+# images-van-anderen, omgeving en schermenboek) ook over zolang hij niet gemerged kan worden: een draft, of achter op
+# main. Met het label volle-run draaien ze wel. Ook schermenboek is zwaar (aanvulling 2026-12-12).
 # Faalt wijzigingen, dan draait elke job (bij twijfel draaien). !cancelled(): een overgeslagen of
 # gefaalde needs slaat een job anders over, en een overgeslagen job telt als geslaagd. Niet always():
 # dat start de job ook in een afgebroken run. Een nieuwe job krijgt dezelfde `needs` en `if`, een output
@@ -140,7 +140,7 @@ jobs:
   # scripts cluster-nodig.sh, zware-jobs-nodig.sh en images-van-anderen-nodig.sh, en daarna de poort
   # (scripts/ci/poort.mjs): geen zware job zolang de pull request een draft is of achterloopt op
   # main. Op main: wat op de pull request al groen was op dezelfde inhoud, slaat over
-  # (scripts/ci/al-groen.mjs), en omgeving, images en cluster ook als de push alleen documentatie raakt. In de dagelijkse schedule: alleen kwetsbaarheden en images. Bij
+  # (scripts/ci/al-groen.mjs), en omgeving, schermenboek, images en cluster ook als de push alleen documentatie raakt. In de dagelijkse schedule: alleen kwetsbaarheden en images. Bij
   # twijfel ja. De logica staat in
   # scripts/ci/wijzigingen.sh; alles uit de gebeurtenis gaat via env, niet als expressie in run (tegen
   # injectie).
@@ -166,6 +166,7 @@ jobs:
       cluster: ${{ steps.besluit.outputs.cluster }}
       images_van_anderen: ${{ steps.besluit.outputs.images_van_anderen }}
       omgeving: ${{ steps.besluit.outputs.omgeving }}
+      schermenboek: ${{ steps.besluit.outputs.schermenboek }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -286,19 +287,12 @@ jobs:
         run: pnpm install --frozen-lockfile
       # Chromium met de systeembibliotheken van Ubuntu, voor de browserdriver (ADR-0006).
       - name: Chromium voor de browserdriver
-        id: chromium
         run: pnpm --filter @uitvoeringsplatform/acceptatietests exec playwright install --with-deps chromium
       - name: Lokale omgeving starten en controleren
         run: bash scripts/ci/test-omgeving.sh
         env:
           # Bij een fout in de browser: trace en schermafdrukken (tests/drivers/browser).
           BROWSER_SPOREN: ${{ runner.temp }}/browser-sporen
-      # Het schermenboek blijft werken (#266): elk scherm van werkplek en portaal in elke toestand, met de CSP en een
-      # nagebootste BFF, zonder iets te schrijven en zonder vergelijking op pixels (het lettertype verschilt per
-      # machine). Hier omdat deze job Chromium al heeft; geen Docker nodig. Ook na een fout in de omgevingstest.
-      - name: Schermenboek controleren
-        if: ${{ !cancelled() && steps.chromium.outcome == 'success' }}
-        run: pnpm schermenboek --controle
       - name: Sporen van de browser bewaren
         if: ${{ failure() }}
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
@@ -306,3 +300,29 @@ jobs:
           name: browser-sporen-omgeving
           path: ${{ runner.temp }}/browser-sporen/
           if-no-files-found: ignore
+
+  # Het schermenboek blijft werken (#266): elk scherm van werkplek en portaal in elke toestand, met de CSP en een
+  # nagebootste BFF, zonder iets te schrijven en zonder vergelijking op pixels (het lettertype verschilt per
+  # machine). Tot 2026-12-12 een stap in omgeving; nu een eigen job, zodat omgeving twee minuten korter is en het
+  # een niet meer wacht op of meefaalt met het ander (ADR-0021, aanvulling 2026-12-12). Geen Docker, geen database.
+  # Zwaar, met dezelfde regels als omgeving: achter de poort, en niet op een wijziging van alleen documentatie.
+  schermenboek:
+    needs: wijzigingen
+    if: ${{ !cancelled() && (needs.wijzigingen.result != 'success' || needs.wijzigingen.outputs.schermenboek != 'nee') }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version-file: .nvmrc
+      - name: Dependencies installeren
+        run: pnpm install --frozen-lockfile
+      # Chromium met de systeembibliotheken van Ubuntu.
+      - name: Chromium voor het schermenboek
+        run: pnpm --filter @uitvoeringsplatform/acceptatietests exec playwright install --with-deps chromium
+      - name: Schermenboek controleren
+        run: pnpm schermenboek --controle

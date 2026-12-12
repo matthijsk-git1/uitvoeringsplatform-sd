@@ -106,7 +106,9 @@ TypeScript strict; geen `any` zonder reden in een commentaar.
   object na het herstel terug en op te halen is (herstel zet alleen de database terug, ADR-0030)
 - `pnpm cluster:specificaties`: na `cluster:op` de specificaties via de browser tegen de werkplek en
   het portaal in het cluster (achter nginx, https; een inwoner via het portaal; zonder de scenario's in
-  `ALLEEN_VIA_DE_API`), en axe tegen de werkplek en tegen het portaal (telefoon en laptop), en
+  `ALLEEN_VIA_DE_API`; met `SCENARIOS=cluster` alleen de selectie `IN_HET_CLUSTER`, zoals de CI-job `cluster` op een
+  PR die `infra/` en `scripts/cluster/` niet raakt en op main; alles met het label `cluster`, wekelijks en handmatig,
+  ADR-0021, aanvulling 2026-12-12), en axe tegen de werkplek en tegen het portaal (telefoon en laptop), en
   `terug-na-uitloggen` achter het echte nginx (VS8), en `vol-verslag`: Fatima slaat zeven onderwerpen van 10.000
   tekens op en de grootste body die Zod doorlaat komt door nginx tot de API (dreigingsmodel `verslag.md` D2, #258).
   Testgegevens via `kubectl port-forward` naar postgres; zet daarna verse wachtwoorden voor de
@@ -164,7 +166,8 @@ TypeScript strict; geen `any` zonder reden in een commentaar.
   tussen `VOOR` en `SHA`, dezelfde regel als `zware-jobs-nodig.sh`), dan slaan `omgeving`, `schermenboek`, `images` en `cluster` ook
   over (aanvulling 2026-12-10). In de dagelijkse schedule (dinsdag tot en
   met zondag) alleen `kwetsbaarheden` en `images`; maandag en handmatig alles. Een nieuwe job in `ci.yml` krijgt
-  dezelfde `needs` en `if`, een output en een regel in `JOBS`; de test bewaakt dat, en de cron. Leest `GEBEURTENIS`,
+  dezelfde `needs` en `if`, een output en een regel in `JOBS`; de test bewaakt dat, en de cron. Geeft ook
+  `cluster_scenarios` (`cluster` of `alle`): welke scenario's de job `cluster` draait. Leest `GEBEURTENIS`,
   `BASE`, `HEAD`, `PR`, `REF`, `SHA`, `VOOR`, `SCHEMA` en `GH_TOKEN` (ADR-0021, aanvullingen 2026-12-08, 2026-12-09, 2026-12-10 en 2026-12-12;
   getest in `scripts/ci/test-wijzigingen.sh`, `test-al-groen.sh`, `test-poort.sh` en `test-zware-jobs-nodig.sh`, in
   `pnpm controle`; vereist git, node en `gh`)
@@ -212,7 +215,9 @@ TypeScript strict; geen `any` zonder reden in een commentaar.
   (de ingang `tests/schermenboek/start.mjs` toetst dat en laadt de TypeScript zelf)
 - `tests/scenarios.ts`: elk scenario uit `tests/specificaties/` staat erin, uitgevoerd of
   uitgesteld met reden; `pnpm controle` bewaakt dat. `ALLEEN_VIA_DE_API` noemt uitgevoerde
-  scenario's die de browserrun overslaat, elk met reden (ADR-0006)
+  scenario's die de browserrun overslaat, elk met reden (ADR-0006). `IN_HET_CLUSTER` noemt de scenario's die de
+  job `cluster` op een PR draait: per specificatie met een scenario via de browser minstens één en hoogstens twee
+  (ADR-0006, aanvulling 2026-12-12); een nieuwe specificatie krijgt er dus een regel
 - `pnpm test`: alle unittests (zonder database)
 - `pnpm --filter @uitvoeringsplatform/api migreer`: migraties per gemeente als beheerrol
   (ADR-0012); leest `.env` (`DB_HOST`, `DB_PORT`, `GEMEENTEN`, `APP_<NAAM>_PASSWORD`,

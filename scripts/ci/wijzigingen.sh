@@ -3,7 +3,7 @@
 # 2026-11-12, 2026-12-08, twee van 2026-12-09, 2026-12-10 en 2026-12-12; ADR-0022, aanvulling 2026-12-08). Schrijft naar GITHUB_OUTPUT per job
 # precies `ja` (draaien) of `nee` (overslaan): controles, geheimen, kwetsbaarheden, sast, images, cluster,
 # images_van_anderen (de job images-van-anderen), omgeving en schermenboek. Per job een regel met de reden naar
-# GITHUB_STEP_SUMMARY. Exitcode altijd 0.
+# GITHUB_STEP_SUMMARY. Daarnaast cluster_scenarios: `cluster` (de selectie) of `alle`. Exitcode altijd 0.
 #
 # Een pull request: de gewijzigde paden tussen BASE en HEAD (`git diff --name-only --no-renames`, zodat van een
 #   hernoemd bestand ook het oude pad telt) door cluster-nodig.sh (cluster), zware-jobs-nodig.sh (omgeving,
@@ -52,6 +52,19 @@ ZWAAR="images cluster images_van_anderen omgeving schermenboek"
 ALLEEN_DOCUMENTATIE="images cluster omgeving schermenboek"
 # De poort van deze pull request, voor de samenvatting; leeg buiten een pull request.
 poort=""
+# Welke scenario's de job cluster via de browser draait (output cluster_scenarios; aanvulling 2026-12-12): `cluster`
+# is de selectie IN_HET_CLUSTER uit tests/scenarios.ts, `alle` is alles. Alleen een pull request die de uitrol zelf
+# niet raakt (UITROL hieronder) en een push naar main krijgen de selectie; al het andere, en elke twijfel, `alle`.
+# Het label cluster op de pull request geeft ook alles; dat leest ci.yml zelf, zoals bij de `if` van de job.
+scenarios=alle
+scenarios_reden="${gebeurtenis:-geen gebeurtenis}: altijd alle scenario's"
+# Een pad dat de uitrol zelf verandert: daar komt een fout die alleen het cluster vindt het vaakst vandaan.
+uitrol() { # pad
+  case "$1" in
+    infra/* | scripts/cluster/*) return 0 ;;
+  esac
+  return 1
+}
 
 # Per job een variabele antwoord_<job> en reden_<job>; geen associatieve array, die kent de bash van macOS niet.
 zet() { # job, ja of nee, reden
@@ -109,6 +122,19 @@ case "$gebeurtenis" in
       vraag cluster-nodig.sh cluster
       vraag zware-jobs-nodig.sh images omgeving schermenboek
       vraag images-van-anderen-nodig.sh images_van_anderen
+      # De selectie alleen als er paden zijn en elk pad een gewoon pad buiten de uitrol is.
+      scenarios=cluster
+      scenarios_reden="geen pad raakt de uitrol (infra/, scripts/cluster/): de selectie IN_HET_CLUSTER"
+      [ -n "$paden" ] || { scenarios=alle; scenarios_reden="geen gewijzigd pad: bij twijfel alle scenario's"; }
+      while IFS= read -r pad; do
+        if [ -z "$pad" ] || [[ "$pad" == [\"/]* ]] || [[ "$pad" == *[[:cntrl:]]* ]]; then
+          scenarios=alle
+          scenarios_reden="een regel die geen gewoon pad is: bij twijfel alle scenario's"
+        elif uitrol "$pad"; then
+          scenarios=alle
+          scenarios_reden="$pad raakt de uitrol: alle scenario's"
+        fi
+      done <<<"$paden"
       # De poort. Alleen precies `dicht` van een poort.mjs dat slaagt, sluit hem; al het andere is open.
       poort="open (poort.mjs gaf geen antwoord: bij twijfel open)"
       if stand=$(node "$hier/poort.mjs" 2>"$tijdelijk/reden"); then
@@ -144,6 +170,11 @@ case "$gebeurtenis" in
     for job in $JOBS; do
       [ "$(antwoord "$job")" = nee ] || zet "$job" ja "main: $waarom"
     done
+    # cluster draait op main alleen als de pull request hem oversloeg: dan raakte geen pad het cluster.
+    if [ "${REF:-}" = refs/heads/main ]; then
+      scenarios=cluster
+      scenarios_reden="main: de selectie IN_HET_CLUSTER; alle scenario's in de wekelijkse run"
+    fi
     # Alleen documentatie sinds de vorige commit van main. De tree van VOOR tegen die van SHA, niet de commits
     # ertussen: het gaat om wat er nu anders staat dan toen main voor het laatst getoetst is. Alleen precies `nee`
     # van zware-jobs-nodig.sh slaat over; een VOOR van alleen nullen (een nieuwe tak) of een diff die faalt niet.
@@ -171,6 +202,12 @@ for job in $JOBS; do
   echo "- \`$job\`: **$(antwoord "$job")** ($(reden "$job"))" >>"$samenvatting"
   echo "$job: $(antwoord "$job") ($(reden "$job"))"
 done
+echo "cluster_scenarios=$scenarios" >>"$uit"
+echo "cluster_scenarios: $scenarios ($scenarios_reden)"
+{
+  echo
+  echo "Scenario's in \`cluster\`, als de job draait: **$scenarios** ($scenarios_reden). Met het label \`cluster\` altijd alle."
+} >>"$samenvatting"
 if [ -n "$poort" ]; then
   echo "poort: $poort"
   {

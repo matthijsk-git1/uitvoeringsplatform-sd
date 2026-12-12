@@ -167,6 +167,7 @@ jobs:
       images_van_anderen: ${{ steps.besluit.outputs.images_van_anderen }}
       omgeving: ${{ steps.besluit.outputs.omgeving }}
       schermenboek: ${{ steps.besluit.outputs.schermenboek }}
+      cluster_scenarios: ${{ steps.besluit.outputs.cluster_scenarios }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -193,11 +194,17 @@ jobs:
   # browser en een hersteloefening (ADR-0021, ADR-0022, ADR-0006). Vraagt Docker en netwerk naar
   # GitHub, dl.k8s.io en de registries. Op een pull request alleen als een pad het cluster raakt of
   # met het label cluster; op main als de pull request hem oversloeg, behalve na een push met alleen documentatie.
+  # De scenario's via de browser (ADR-0021 en ADR-0006, aanvullingen 2026-12-12): op een pull request die de uitrol
+  # zelf niet raakt en op main de selectie IN_HET_CLUSTER uit tests/scenarios.ts (SCENARIOS=cluster); alle scenario's
+  # als de pull request infra/ of scripts/cluster/ raakt, met het label cluster, wekelijks en handmatig. wijzigingen
+  # beslist (cluster_scenarios); geeft die niets, dan alles. omgeving draait op elke pull request alle scenario's.
+  # timeout-minutes: 20 met de selectie (ongeveer 13 minuten), 30 met alles (ongeveer 19); dezelfde voorwaarde als
+  # SCENARIOS hieronder (scripts/ci/test-wijzigingen.sh bewaakt dat).
   cluster:
     needs: wijzigingen
     if: ${{ !cancelled() && (needs.wijzigingen.result != 'success' || needs.wijzigingen.outputs.cluster != 'nee' || contains(github.event.pull_request.labels.*.name, 'cluster')) }}
     runs-on: ubuntu-24.04
-    timeout-minutes: 30
+    timeout-minutes: ${{ (needs.wijzigingen.outputs.cluster_scenarios == 'cluster' && !contains(github.event.pull_request.labels.*.name, 'cluster')) && 20 || 30 }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -219,6 +226,7 @@ jobs:
       - name: Cluster opbouwen, rooktest, specificaties, herstel oefenen en weggooien
         run: bash scripts/ci/cluster.sh
         env:
+          SCENARIOS: ${{ (needs.wijzigingen.outputs.cluster_scenarios == 'cluster' && !contains(github.event.pull_request.labels.*.name, 'cluster')) && 'cluster' || 'alle' }}
           # Bij een fout in de browser: trace en schermafdrukken (tests/drivers/browser).
           BROWSER_SPOREN: ${{ runner.temp }}/browser-sporen
       - name: Sporen van de browser bewaren

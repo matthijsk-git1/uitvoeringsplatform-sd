@@ -43,6 +43,9 @@ relevant() { # pad
     tests/drivers/*) return 0 ;;
     tests/stappen/*) return 0 ;;
     tests/dsl/*) return 0 ;;
+    # Welke scenario's het cluster draait: de lijsten, waaronder de selectie IN_HET_CLUSTER, en de keuze in Cucumber
+    # (ADR-0021, aanvulling 2026-12-12).
+    tests/scenarios.ts | tests/cucumber.mjs) return 0 ;;
     # axe tegen werkplek en portaal, en Terug na uitloggen: pnpm cluster:specificaties draait ze achter het
     # echte nginx (#259, VS8).
     tests/toegankelijkheid/*) return 0 ;;

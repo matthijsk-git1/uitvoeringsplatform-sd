@@ -399,11 +399,11 @@ curl_script "# $c --retry 3 https://example.org\n"
 geval "alleen in een commentaar" ok "" node scripts/ci/controleer-curl.mjs
 
 echo "== Dekking van de scenario's (ADR-0016)"
-scenarios() { # scenario's in de feature, UITGEVOERD, UITGESTELD, ALLEEN_VIA_DE_API (als TypeScript)
+scenarios() { # scenario's in de feature, UITGEVOERD, UITGESTELD, ALLEEN_VIA_DE_API, [IN_HET_CLUSTER] (als TypeScript)
   nieuw
   { echo "Functionaliteit: proef"; for s in $1; do echo "  Scenario: $s"; done; } | schrijf tests/specificaties/proef.feature
-  printf 'export const UITGEVOERD = %s;\nexport const UITGESTELD = %s;\nexport const ALLEEN_VIA_DE_API = %s;\n' \
-    "$2" "$3" "$4" | schrijf tests/scenarios.ts
+  printf 'export const UITGEVOERD = %s;\nexport const UITGESTELD = %s;\nexport const ALLEEN_VIA_DE_API = %s;\nexport const IN_HET_CLUSTER = %s;\n' \
+    "$2" "$3" "$4" "${5-['een']}" | schrijf tests/scenarios.ts
 }
 scenarios "een twee" "['een']" "{ twee: 'wacht op het scherm' }" "{}"
 geval "uitgevoerd en uitgesteld met reden" ok "" node tests/controleer-scenarios.ts
@@ -415,6 +415,27 @@ scenarios "een" "['een', 'drie']" "{}" "{}"
 geval "lijst noemt een scenario dat niet bestaat" fout 'scenarios.ts noemt een scenario dat niet bestaat: "drie"' node tests/controleer-scenarios.ts
 scenarios "een twee" "['een']" "{ twee: 'later' }" "{ twee: 'alleen API' }"
 geval "alleen via de API, maar niet uitgevoerd" fout 'scenario alleen via de API staat niet bij uitgevoerd: "twee"' node tests/controleer-scenarios.ts
+# De selectie voor het cluster (ADR-0021, aanvulling 2026-12-12).
+scenarios "een twee drie" "['een', 'twee', 'drie']" "{}" "{ drie: 'alleen API' }" "['een', 'twee']"
+geval "twee van de specificatie in het cluster" ok "" node tests/controleer-scenarios.ts
+scenarios "een" "['een']" "{}" "{ een: 'alleen API' }" "[]"
+geval "een specificatie zonder scenario via de browser hoeft niet in het cluster" ok "" node tests/controleer-scenarios.ts
+scenarios "een twee" "['een', 'twee']" "{}" "{}" "[]"
+geval "specificatie zonder scenario in het cluster" fout 'proef.feature heeft geen scenario in IN_HET_CLUSTER' node tests/controleer-scenarios.ts
+scenarios "een twee drie" "['een', 'twee', 'drie']" "{}" "{}" "['een', 'twee', 'drie']"
+geval "meer dan twee van een specificatie in het cluster" fout "proef.feature heeft 3 scenario's in IN_HET_CLUSTER, hoogstens 2" node tests/controleer-scenarios.ts
+scenarios "een twee" "['een', 'twee']" "{}" "{ twee: 'alleen API' }" "['een', 'twee']"
+geval "in het cluster, maar alleen via de API" fout 'scenario in IN_HET_CLUSTER loopt alleen via de API en draait dus nooit in het cluster: "twee"' node tests/controleer-scenarios.ts
+scenarios "een twee" "['een']" "{ twee: 'later' }" "{}" "['een', 'twee']"
+geval "in het cluster, maar uitgesteld" fout 'scenario in IN_HET_CLUSTER staat niet bij uitgevoerd: "twee"' node tests/controleer-scenarios.ts
+scenarios "een" "['een']" "{}" "{}" "['een', 'vier']"
+geval "het cluster noemt een scenario dat niet bestaat" fout 'IN_HET_CLUSTER noemt een scenario dat niet bestaat: "vier"' node tests/controleer-scenarios.ts
+scenarios "een" "['een']" "{}" "{}" "['een', 'een']"
+geval "dubbel in het cluster" fout 'scenario staat dubbel in IN_HET_CLUSTER: "een"' node tests/controleer-scenarios.ts
+nieuw
+{ echo "Functionaliteit: proef"; echo "  Scenario: een"; } | schrijf tests/specificaties/proef.feature
+printf "export const UITGEVOERD = ['een'];\nexport const UITGESTELD = {};\nexport const ALLEEN_VIA_DE_API = {};\n" | schrijf tests/scenarios.ts
+geval "scenarios.ts zonder de lijst voor het cluster" fout 'tests/scenarios.ts heeft geen lijst IN_HET_CLUSTER' node tests/controleer-scenarios.ts
 
 echo "== Status in de ADR-tabel gelijk aan het ADR-bestand (#99)"
 adrs() { # status in de tabel, status in het bestand, extra rij in de tabel (of leeg), extra bestand (of leeg)

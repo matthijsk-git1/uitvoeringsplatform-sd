@@ -49,7 +49,7 @@ export interface MeldingDetail extends WerkvoorraadRegel {
 export const MELDING_DETAIL_VELDEN = {
   melding: [...WERKVOORRAAD_VELDEN, 'hulpvraag', 'eindeOnderzoekstermijn', 'onderzoek', 'taken'],
   onderzoek: ['uitgevoerdOp', 'dag', 'binnenTermijn'],
-  taak: ['id', 'soort', 'correctieverzoek', 'status', 'eigenaar'],
+  taak: ['id', 'soort', 'correctieverzoek', 'retourbericht', 'status', 'eigenaar'],
 } as const satisfies {
   readonly melding: readonly (keyof MeldingDetail)[];
   readonly onderzoek: readonly (keyof OnderzoekUitgevoerd)[];

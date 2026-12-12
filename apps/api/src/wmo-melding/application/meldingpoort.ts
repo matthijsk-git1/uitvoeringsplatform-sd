@@ -48,6 +48,13 @@ export interface VerstrektVerslag {
   readonly onderwerpen: readonly Onderwerp[];
 }
 
+/** Een taak `retourbericht`: over welk uitgaand bericht ze gaat en of ze al is afgehandeld. */
+export interface Retourtaakverwijzing {
+  readonly id: string;
+  readonly uitgaandBericht: string;
+  readonly afgehandeld: boolean;
+}
+
 export interface Meldingpoort {
   /**
    * De eerste stap van elke schrijvende transactie op een melding (ADR-0033): een rij-lock tot het einde van de
@@ -73,4 +80,11 @@ export interface Meldingpoort {
    * de conceptbeschikking, de toetser en de besluitvormer (R-028, R-029).
    */
   laatsteVerstrekteVersie(melding: string): Promise<VerstrektVerslag | undefined>;
+  /**
+   * De taak `retourbericht` met dit ID bij deze melding (R-032 van wmo-aanvraag), of undefined als ze er niet is of
+   * van een andere soort is.
+   */
+  retourtaak(melding: string, taak: string): Promise<Retourtaakverwijzing | undefined>;
+  /** Voegt de afhandeling van een taak toe (ADR-0029: alleen toevoegen). De aanroeper houdt de lock op de melding. */
+  handelTaakAf(melding: string, taak: string, door: string, tijdstip: string): Promise<void>;
 }

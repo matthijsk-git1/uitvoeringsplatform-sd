@@ -247,3 +247,32 @@ De vragen bij dit ADR, beantwoord met het akkoord van 2026-12-10 [F]:
 - [A] Wacht een bericht langer dan honderd andere op zijn retourbericht, dan komt het een ronde later aan de beurt.
 - [Q] Een bericht dat de keten blijft weigeren als technische fout wordt elke vijf minuten opnieuw aangeboden, zonder
   einde. De taak na de retourtermijn (optie 4A, [Q]) komt in C5; of het aanbieden dan stopt, is niet besloten.
+
+## Aanvulling bij de bouw (C5, 2026-12-12): de retourtermijn, de taak en opnieuw versturen
+
+- [F] Optie 4A en 6A: de verzender maakt de taak `retourbericht` zelf, in de ronde waarin hij de afkeur verwerkt of
+  ziet dat de retourtermijn voorbij is (R-032). Migratie 0034 geeft de rol `ketenverzender_<gemeente>` daarvoor
+  `INSERT` op `taak` en lezen van drie kolommen (`id`, `soort`, `uitgaand_bericht`); een unieke index houdt het op één
+  taak per bericht. De taak noemt het bericht en de aanleiding (`afgekeurd` of `uitgebleven`), niets van de cliënt.
+  Bij `uitgebleven` schrijft de verzender de auditregel `retourbericht uitgebleven`; bij een afkeur dekt
+  `retourbericht verwerken` het.
+- [F] Optie 6A: een afgeronde melding met een open taak (van elke soort) staat in de teamwerkvoorraad en gaat mee
+  bij herverdelen en overdragen. [P] Ze staat onderaan, zonder einddatum en zonder termijnstatus: het besluit is
+  bekendgemaakt, er loopt geen termijn. Er komt geen veld bij (GC-016); de uitleg van de regel zegt waarom ze er staat.
+  [Q] Lidmaatschap beëindigen (BH8, `nog werk in dit team`) telt een afgeronde melding met een open taak nog niet mee.
+- [F] Optie 7A: `POST /meldingen/:id/taken/:taak/opnieuw-versturen`, voor de consulent van de melding, met het doel
+  `besluit voorbereiden` [A]. Eerst de lock op de melding; dan een nieuw bericht (aanleiding `opnieuw versturen`) met
+  een nieuwe identificatie en hetzelfde toewijzingsnummer, de taak afgehandeld en één auditregel `opnieuw versturen`
+  op de toewijzing. `409` met `reden` als de taak al is afgehandeld of er al een later bericht van de toewijzing is;
+  `422` als de cliënt geen BSN heeft, de BRP hem niet kent of de gemeente niet is ingesteld; `404` met een auditregel
+  voor wie de melding niet heeft.
+- [P] Het nieuwe bericht wordt opnieuw gemaakt, niet gekopieerd: de app-rol leest de XML van het oude bericht niet
+  (optie 3A). De cliënt komt dus uit de BRP van dat moment; de dagtekening is de dag van de handeling.
+- [P] Keurde de aanbieder intussen toch goed, dan handelt de handeling alleen de taak af (auditregel `taak
+  afhandelen`), zonder nieuw bericht. [Q] in R-033, met de andere open vragen van deze stap.
+- Het scherm (de taak met de aanleiding en de knop) volgt in C6; de werkplek kent de taaksoort al.
+
+- [Q] De verzender vraagt per ronde de honderd oudste aangenomen berichten zonder retourbericht na. Blijven er
+  honderd of meer voorgoed zonder antwoord, dan komen nieuwere niet aan de beurt. Met de nagebootste keten gebeurt dat
+  niet. [P] Vóór een echte aansluiting rouleert de verzender, bijvoorbeeld met een tijdstip "laatst nagevraagd" per
+  bericht (een migratie), of stopt hij met navragen als de taak `retourbericht` er is.

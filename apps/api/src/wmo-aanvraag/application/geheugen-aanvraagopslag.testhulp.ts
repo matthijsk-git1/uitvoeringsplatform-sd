@@ -59,6 +59,13 @@ export class GeheugenAanvraagopslag implements Beschikkingtransacties {
   bsns = new Map<string, string>();
   toewijzingen: Toewijzing[] = [];
   uitgaand: NieuwUitgaandBericht[] = [];
+  /** Bericht-ID naar de uitkomst van het retourbericht; de verzender schrijft ze, hier zet een test ze. */
+  retouren = new Map<string, 'goedgekeurd' | 'afgekeurd'>();
+  /** De taken `retourbericht` (de verzender maakt ze, hier zet een test ze) en hun afhandeling. */
+  retourtaken: { readonly id: string; readonly melding: string; readonly uitgaandBericht: string }[] = [];
+  taakafhandelingen: { readonly taak: string; readonly door: string; readonly tijdstip: string }[] = [];
+  /** Aanbieder naar AGB-code (synthetisch). */
+  agbCodes = new Map<string, string>([['aanbieder-vlietdorp', '00000001']]);
   /** De reeksen: zoals in de database loopt een nummer niet terug als de transactie mislukt. */
   laatsteToewijzingsnummer = 0;
   laatsteBerichtidentificatie = 0;
@@ -86,6 +93,7 @@ export class GeheugenAanvraagopslag implements Beschikkingtransacties {
       berichten: [...this.berichten],
       toewijzingen: [...this.toewijzingen],
       uitgaand: [...this.uitgaand],
+      taakafhandelingen: [...this.taakafhandelingen],
       audit: [...this.audit],
     });
     let kopie = momentopname();
@@ -213,10 +221,40 @@ export class GeheugenAanvraagopslag implements Beschikkingtransacties {
       },
       voegUitgaandBerichtToe: async (melding, bericht) => {
         eisLock(melding);
-        if (this.uitgaand.some((u) => u.toewijzing === bericht.toewijzing && u.aanleiding === 'bekendmaking')) {
+        if (
+          bericht.aanleiding === 'bekendmaking' &&
+          this.uitgaand.some((u) => u.toewijzing === bericht.toewijzing && u.aanleiding === 'bekendmaking')
+        ) {
           throw new Error('al een bericht bij de bekendmaking van deze toewijzing (unique in de database)');
         }
+        // Zoals de unieke sleutel op (soort, identificatie) in de database (TR056).
+        if (this.uitgaand.some((u) => u.identificatie === bericht.identificatie)) {
+          throw new Error('deze identificatie bestaat al (unique in de database)');
+        }
         this.uitgaand.push(bericht);
+      },
+      toewijzingBij: async (melding) => this.toewijzingen.find((t) => t.melding === melding),
+      agbCodeVan: async (aanbieder) => this.agbCodes.get(aanbieder),
+      berichtenVan: async (toewijzing) =>
+        this.uitgaand
+          .filter((u) => u.toewijzing === toewijzing)
+          .map((u) => ({ id: u.id, retour: this.retouren.get(u.id) ?? null })),
+      retourtaak: async (melding, taak) => {
+        const gevonden = this.retourtaken.find((t) => t.id === taak && t.melding === melding);
+        return (
+          gevonden && {
+            id: gevonden.id,
+            uitgaandBericht: gevonden.uitgaandBericht,
+            afgehandeld: this.taakafhandelingen.some((a) => a.taak === taak),
+          }
+        );
+      },
+      handelTaakAf: async (melding, taak, door, tijdstip) => {
+        eisLock(melding);
+        if (this.taakafhandelingen.some((a) => a.taak === taak)) {
+          throw new Error('deze taak is al afgehandeld (primaire sleutel in de database)');
+        }
+        this.taakafhandelingen.push({ taak, door, tijdstip });
       },
       rondAf: async (melding) => {
         eisLock(melding);
@@ -240,6 +278,7 @@ export class GeheugenAanvraagopslag implements Beschikkingtransacties {
       this.berichten = kopie.berichten;
       this.toewijzingen = kopie.toewijzingen;
       this.uitgaand = kopie.uitgaand;
+      this.taakafhandelingen = kopie.taakafhandelingen;
       this.audit = kopie.audit;
       throw fout;
     } finally {

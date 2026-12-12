@@ -109,3 +109,15 @@ Spoor 3 van `docs/ontwerp/plan-vervolg-in-sporen.md`, met akkoord van Matthijs o
   `taken.controller.test.ts` (over HTTP), `taken.integratie.test.ts` (echte database en Keycloak: zonder toewijzing,
   een teamleider, een andere gemeente, zonder token) en `taken-gelijktijdig.integratie.test.ts` (twee echte
   transacties met `pg_blocking_pids`).
+
+## Aanvulling (2026-12-12): de taak `retourbericht` en een open taak bij een afgeronde melding
+
+- [F] Een vierde taaksoort, `retourbericht` (R-032 van wmo-aanvraag; ADR-0038, optie 4A en 6A; migratie 0034): de
+  taak verwijst naar het uitgaande bericht en noemt de aanleiding. De systeemactor `ketenverzender` maakt haar; de
+  eigenaar is afgeleid uit de toewijzing van de melding, zoals bij elke taak.
+- [F] Ze wordt afgehandeld door de handeling `opnieuw versturen` (R-033), als een rij in `taakafhandeling`, in
+  dezelfde transactie als het nieuwe bericht. `POST /meldingen/:id/taken/:taak/afhandelen` blijft alleen voor
+  `overdracht`.
+- [F] Een open taak telt ook bij een afgeronde melding: `GET /taken` toont haar, en de melding blijft in de
+  teamwerkvoorraad en herverdeelbaar zolang de taak open is (`inTeamwerkvoorraad`, `teOverdragen`).
+

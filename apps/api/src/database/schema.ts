@@ -117,13 +117,17 @@ export interface BetrokkenheidTabel {
  */
 export interface TaakTabel {
   id: Generated<string>;
-  /** mogelijke dubbele persoon | overdracht | correctieverzoek; een check per soort bepaalt de verplichte kolommen. */
+  /** mogelijke dubbele persoon | overdracht | correctieverzoek | retourbericht; een check per soort bepaalt de verplichte kolommen. */
   soort: string;
   melding: string;
   persoon: string | null;
   kandidaat: string | null;
   /** Bij een taak correctieverzoek: het verzoek. */
   correctieverzoek: string | null;
+  /** Bij een taak retourbericht: het uitgaande bericht waar ze over gaat (R-032; migratie 0034). */
+  uitgaand_bericht: ColumnType<string | null, string | null | undefined, never>;
+  /** Bij een taak retourbericht: afgekeurd | uitgebleven. */
+  aanleiding: ColumnType<string | null, string | null | undefined, never>;
   aangemaakt: Generated<Date>;
 }
 

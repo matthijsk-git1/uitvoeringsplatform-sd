@@ -118,6 +118,11 @@ export function stelToewijzingsberichtOp(gegevens: {
   /** De berichtidentificatie, uniek per soort bericht. */
   readonly identificatie: string;
   readonly cliënt: CliëntVoorBericht;
+  /**
+   * De dag waarop het bericht is gemaakt. Zonder: de dag van bekendmaken (het eerste bericht). Bij opnieuw versturen
+   * (R-033) de dag van die handeling; de toewijzingsdatum en -tijd blijven het tijdstip van bekendmaken.
+   */
+  readonly dagtekening?: Kalenderdatum | undefined;
 }): Toewijzingsbericht | undefined {
   const { toewijzing, cliënt } = gegevens;
   if (toewijzing.redenNietViaBerichtenverkeer !== null) return undefined;
@@ -126,7 +131,7 @@ export function stelToewijzingsberichtOp(gegevens: {
     afzender: gegevens.gemeentecode,
     ontvanger: gegevens.agbCode,
     identificatie: gegevens.identificatie,
-    dagtekening: dag,
+    dagtekening: gegevens.dagtekening ?? dag,
     client: {
       bsn: cliënt.bsn,
       geboortedatum: cliënt.geboortedatum,

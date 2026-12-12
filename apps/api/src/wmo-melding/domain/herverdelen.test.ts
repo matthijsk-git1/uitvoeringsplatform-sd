@@ -48,6 +48,16 @@ describe('R-010 overdragen bij afwezigheid (C-R06)', () => {
       ]),
     ).toEqual(['M-1', 'M-2']);
   });
+
+  it('een afgeronde melding met een open taak gaat ook over, zodat de taak een eigenaar houdt (ADR-0038, optie 6A)', () => {
+    expect(
+      teOverdragen([
+        { id: 'M-1', status: 'nieuw', openTaak: false },
+        { id: 'M-3', status: 'afgerond', openTaak: false },
+        { id: 'M-4', status: 'afgerond', openTaak: true },
+      ]),
+    ).toEqual(['M-1', 'M-4']);
+  });
 });
 
 describe('R-010 invoerfout: naar wie het werk al heeft (besluit eigenaar 2026-11-13)', () => {

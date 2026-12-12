@@ -12,7 +12,7 @@ import type {
   StatusWijziging,
 } from '../../application/poorten.js';
 import { parseStatus, type Status } from '../../domain/status.js';
-import { alsTaaksoort, TAAKSOORTEN } from '../../domain/taak.js';
+import { alsRetourtaak, alsTaaksoort, TAAKSOORTEN } from '../../domain/taak.js';
 import { vertaalLockTimeout } from './lock-timeout.js';
 
 export interface MeldingRecord {
@@ -28,11 +28,14 @@ export interface MeldingRecord {
   eersteVerstrekking: string | null;
   /** De aanvraagdatum JJJJ-MM-DD, of null zonder aanvraag (R-025; voor de lopende termijn, R-027). */
   aanvraagdatum: string | null;
+  /** Heeft de melding een open taak? Voor de teamwerkvoorraad bij een afgeronde melding (ADR-0038, optie 6A). */
+  openTaak?: boolean;
 }
 
 type MeldingRij = Selectable<MeldingTabel> & {
   eerste_verstrekking: Date | string | null;
   aanvraagdatum: string | null;
+  open_taak: unknown;
 };
 
 const naarRecord = (rij: MeldingRij): MeldingRecord => ({
@@ -43,6 +46,7 @@ const naarRecord = (rij: MeldingRij): MeldingRecord => ({
   team: rij.team,
   eersteVerstrekking: rij.eerste_verstrekking === null ? null : new Date(rij.eerste_verstrekking).toISOString(),
   aanvraagdatum: rij.aanvraagdatum,
+  openTaak: Boolean(rij.open_taak),
 });
 
 /** De melding met het tijdstip van de eerste verstrekking van het verslag (R-013) en de aanvraagdatum, in één query. */
@@ -66,6 +70,20 @@ const meldingen = (db: Kysely<Schema>) =>
         .whereRef('aanvraag.melding', '=', 'melding.id')
         .select(sql<string>`to_char(aanvraag.aanvraagdatum, 'YYYY-MM-DD')`.as('datum'))
         .as('aanvraagdatum'),
+    )
+    // Een open taak telt, ook bij een afgeronde melding (ADR-0038, optie 6A).
+    .select((eb) =>
+      eb
+        .exists(
+          eb
+            .selectFrom('taak')
+            .leftJoin('taakafhandeling', 'taakafhandeling.taak', 'taak.id')
+            .select('taak.id')
+            .whereRef('taak.melding', '=', 'melding.id')
+            .where('taakafhandeling.taak', 'is', null)
+            .where('taak.soort', 'in', TAAKSOORTEN),
+        )
+        .as('open_taak'),
     );
 
 /** Opslag van meldingen; elke aanroep is gebonden aan één gemeente (ADR-0012). */
@@ -115,10 +133,13 @@ export class MeldingOpslag implements MeldingenSchrijver, MeldingInhoudLezer, Op
     const taken = await db
       .selectFrom('taak')
       .leftJoin('taakafhandeling', 'taakafhandeling.taak', 'taak.id')
+      .leftJoin('retourbericht', 'retourbericht.bericht', 'taak.uitgaand_bericht')
       .select([
         'taak.id',
         'taak.soort',
         'taak.correctieverzoek',
+        'taak.aanleiding',
+        'retourbericht.retourcodes',
         'taakafhandeling.afgehandeld_door',
         'taakafhandeling.tijdstip',
       ])
@@ -134,6 +155,7 @@ export class MeldingOpslag implements MeldingenSchrijver, MeldingInhoudLezer, Op
         id: t.id,
         soort: alsTaaksoort(t.soort),
         correctieverzoek: t.correctieverzoek,
+        retourbericht: alsRetourtaak(t.aanleiding, t.retourcodes),
         afgehandeld:
           t.afgehandeld_door === null || t.tijdstip === null
             ? null
@@ -152,7 +174,16 @@ export class MeldingOpslag implements MeldingenSchrijver, MeldingInhoudLezer, Op
       .selectFrom('taak')
       .innerJoin('melding', 'melding.id', 'taak.melding')
       .leftJoin('taakafhandeling', 'taakafhandeling.taak', 'taak.id')
-      .select(['taak.id', 'taak.soort', 'taak.melding', 'taak.correctieverzoek', 'taak.aangemaakt'])
+      .leftJoin('retourbericht', 'retourbericht.bericht', 'taak.uitgaand_bericht')
+      .select([
+        'taak.id',
+        'taak.soort',
+        'taak.melding',
+        'taak.correctieverzoek',
+        'taak.aanleiding',
+        'retourbericht.retourcodes',
+        'taak.aangemaakt',
+      ])
       .where('melding.toegewezen_aan', '=', consulentId)
       .where('taakafhandeling.taak', 'is', null)
       .where('taak.soort', 'in', TAAKSOORTEN)
@@ -164,6 +195,7 @@ export class MeldingOpslag implements MeldingenSchrijver, MeldingInhoudLezer, Op
       soort: alsTaaksoort(t.soort),
       melding: t.melding,
       correctieverzoek: t.correctieverzoek,
+      retourbericht: alsRetourtaak(t.aanleiding, t.retourcodes),
       sinds: new Date(t.aangemaakt).toISOString(),
     }));
   }

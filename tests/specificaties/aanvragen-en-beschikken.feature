@@ -1,5 +1,5 @@
 # language: nl
-# CONCEPT van Claude Code, 2026-12-10 (fase A van stap 8 en 9, stap A5). Nog niet goedgekeurd; Cucumber leest deze map niet.
+# Goedgekeurd door Matthijs op 2026-12-12 (concept van Claude Code, fase A stap A5, bijgewerkt in fase B).
 # Bijgewerkt op 2026-12-10 na de bouw (fase B, stap B1 tot en met B9): zie "Veranderd na de bouw" hieronder.
 # Bron: docs/context/wmo-aanvraag/regels.md (R-025 tot en met R-030, gebouwd in fase B), met daarin de
 #   artikelen uit B-001 (Wmo 2015) en B-007 (Awb); de besluiten 1 tot en met 11 in

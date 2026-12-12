@@ -144,6 +144,20 @@ vulnerabilities:
       3.34.1-12.el9_9, maar in geen uitgebracht Keycloak-image. HIGH. Akkoord eigenaar 2026-12-01 voor een fix
       die in geen uitgebracht image zit (#303).
     expired_at: 2026-12-31
+  # quay.io/keycloak/keycloak:26.8.2-4
+  - id: CVE-2026-136270
+    purls:
+      - pkg:rpm/redhat/glibc
+      - pkg:rpm/redhat/glibc-common
+      - pkg:rpm/redhat/glibc-langpack-en
+    statement: >-
+      glibc, glibc-common en glibc-langpack-en 2.34-290.el9_9 in Keycloak 26.8.2-4, de nieuwste release (quay.io,
+      2026-12-07; nagegaan 2026-12-12). Opgelost in 2.34-290.el9_9.2, maar in geen uitgebracht Keycloak-image. HIGH.
+      OUTPUT_CHARSET gaat ongeschoond naar AT_SECURE-programma's; misbruik vraagt een setuid-programma om te starten.
+      De gepinde digest b12c63c2... heeft geen setuid- of setgid-bestand (de lagen van amd64 en arm64 nagegaan, 11.150
+      bestanden; file capabilities niet nagegaan), en de pod draait met allowPrivilegeEscalation: false, zonder
+      capabilities en niet als root. Akkoord eigenaar 2026-12-12 voor een fix die in geen uitgebracht image zit (#246).
+    expired_at: 2027-01-02
   # postgres:18.7
   - id: CVE-2026-107494
     purls:

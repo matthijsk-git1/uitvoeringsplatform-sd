@@ -66,6 +66,13 @@ jobs:
       - name: Dependencies installeren
         run: pnpm install --frozen-lockfile
 
+      # De XSD's van iWmo staan niet in de repository (ADR-0039). De zip blijft in de cache zolang het script, en
+      # dus de checksum, niet verandert; het script toetst haar elke keer opnieuw.
+      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: apps/api/iwmo-xsd/iwmo-3.2-xsd.zip
+          key: iwmo-xsd-${{ hashFiles('scripts/ci/iwmo-xsd.sh') }}
+
       - name: Controles
         run: pnpm controle
 

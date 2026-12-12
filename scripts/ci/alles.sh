@@ -107,6 +107,9 @@ node scripts/ci/test-actions-verbruik.mjs
 stap "Status van de ADR's (#99)" "De tabel in \`docs/adr/README.md\` noemt dezelfde status als elk ADR-bestand"
 node scripts/ci/controleer-adr-status.mjs
 
+stap "XSD's van iWmo op checksum (ADR-0039)" "Een andere zip, een pagina zonder download of een zip zonder de XSD laat het script falen, en laat niets achter"
+bash scripts/ci/test-iwmo-xsd.sh
+
 stap "Dekking van de scenario's" "Elk scenario uit de specificaties is uitgevoerd of uitgesteld met reden"
 node tests/controleer-scenarios.ts
 
@@ -118,6 +121,9 @@ pnpm lint
 
 stap "Typecheck" "TypeScript strict over alle pakketten"
 pnpm typecheck
+
+stap "XSD's van iWmo ophalen (ADR-0039)" "De XSD's van iWmo 3.2 staan niet in de repository; de zip komt van istandaarden.nl en past op de checksum van B-056"
+bash scripts/ci/iwmo-xsd.sh
 
 # Per pakket, zodat elke tabel van Vitest in de samenvatting een kop heeft.
 pakketten=$(pnpm m ls --json --depth -1 | node -e '

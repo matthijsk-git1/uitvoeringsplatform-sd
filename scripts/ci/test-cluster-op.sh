@@ -13,10 +13,10 @@
 #   5. standaard controleert op.sh de handtekening van SeaweedFS niet (geen cosign verify, geen
 #      verbinding naar buiten); met CONTROLEER_SEAWEEDFS=ja wel, en een weigering stopt de uitrol
 #      (ADR-0023, aanvulling 2026-11-13).
-# Vereist bash, git, jq, node en openssl.
+# Vereist bash, git, jq, node, openssl en python3 (voor de proefzip met de XSD's van iWmo).
 set -euo pipefail
 cd "$(dirname "$0")/../.."
-for programma in git jq node openssl; do
+for programma in git jq node openssl python3; do
   command -v "$programma" >/dev/null || { echo "FOUT: $programma vereist" >&2; exit 1; }
 done
 
@@ -166,6 +166,13 @@ exit 0
 EOF
 chmod +x "$map/bin/docker" "$map/bin/kind" "$map/bin/kubectl" "$map/bin/flux" "$map/bin/cosign" "$map/bin/curl"
 
+# images.sh haalt eerst de XSD's van iWmo op (ADR-0039). Hier geen netwerk: een proefzip die er al ligt, met haar
+# eigen checksum, zodat scripts/ci/iwmo-xsd.sh niets ophaalt en buiten de repository uitpakt.
+mkdir -p "$map/iwmo-bron" "$map/iwmo-xsd"
+for b in Basisschema.xsd WMO301.xsd WMO302.xsd; do echo "<proef/>" >"$map/iwmo-bron/$b"; done
+(cd "$map/iwmo-bron" && python3 -m zipfile -c "$map/iwmo-xsd/iwmo-3.2-xsd.zip" Basisschema.xsd WMO301.xsd WMO302.xsd)
+iwmo_sha=$(if command -v sha256sum >/dev/null 2>&1; then sha256sum "$map/iwmo-xsd/iwmo-3.2-xsd.zip"; else shasum -a 256 "$map/iwmo-xsd/iwmo-3.2-xsd.zip"; fi | cut -d' ' -f1)
+
 duur=0
 draai() { # omgeving voor de nep (NAAM=waarde ...); de uitvoer in $map/uit, de exitcode in $map/code
   rm -rf "$map/staat" "$map/tmp" "$map/gebeurtenissen" "$map/pids" "$map/bouwen-begonnen" "$map/kind-begonnen"
@@ -175,7 +182,7 @@ draai() { # omgeving voor de nep (NAAM=waarde ...); de uitvoer in $map/uit, de e
   # Geen netwerk voor de releases van Node: een lege lijst, dus geen beveiligingsrelease die mist.
   echo '[]' >"$map/node-releases.json"
   env "$@" PATH="$map/bin:$PATH" NEP_MAP="$map" STAAT="$map/staat" TMPDIR="$map/tmp" CI=ja \
-    NODE_RELEASES="$map/node-releases.json" \
+    NODE_RELEASES="$map/node-releases.json" IWMO_XSD_MAP="$map/iwmo-xsd" IWMO_XSD_SHA256="$iwmo_sha" \
     bash scripts/cluster/op.sh </dev/null >"$map/uit" 2>&1 || code=$?
   echo "$code" >"$map/code"
   duur=$((SECONDS - begin))

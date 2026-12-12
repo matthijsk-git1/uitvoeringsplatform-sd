@@ -22,6 +22,12 @@ COPY tsconfig.base.json ./
 COPY infra/images/werkplek/default.conf.template infra/images/werkplek/
 COPY apps apps
 COPY packages packages
+# De XSD's van iWmo staan niet in de repository (ADR-0039): scripts/ci/iwmo-xsd.sh haalt ze op, op checksum, vóór de
+# bouw (scripts/ci/images.sh doet dat). De API toetst bij de start elk bestand nog eens op zijn checksum.
+RUN for b in Basisschema.xsd WMO301.xsd WMO302.xsd; do \
+      test -f "apps/api/iwmo-xsd/$b" || { echo "FOUT: apps/api/iwmo-xsd/$b ontbreekt:" \
+        "draai eerst bash scripts/ci/iwmo-xsd.sh (ADR-0039)" >&2; exit 1; }; \
+    done
 RUN pnpm --filter "./apps/**" run build
 # Per Node-app een map met alleen de productie-dependencies.
 RUN pnpm --filter @uitvoeringsplatform/api deploy --prod /uit/api \
@@ -36,6 +42,7 @@ ENV NODE_ENV=production HOST=0.0.0.0 PORT=3000
 COPY --from=bouw /uit/api/package.json ./
 COPY --from=bouw /uit/api/node_modules node_modules
 COPY --from=bouw /bron/apps/api/dist dist
+COPY --from=bouw /bron/apps/api/iwmo-xsd iwmo-xsd
 USER nonroot
 EXPOSE 3000
 # De migraties en de kennisgever (ADR-0031) draaien met hetzelfde image: CMD ["dist/database/migreer-cli.js"]

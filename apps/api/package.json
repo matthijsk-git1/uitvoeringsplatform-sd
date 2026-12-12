@@ -19,6 +19,7 @@
     "@nestjs/platform-express": "^12.6.3",
     "jose": "^6.2.19",
     "kysely": "^0.29.9",
+    "libxml2-wasm": "0.7.2",
     "nodemailer": "^10.6.2",
     "pg": "^8.23.1",
     "reflect-metadata": "^0.2.2",

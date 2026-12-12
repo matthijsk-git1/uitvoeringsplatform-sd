@@ -337,6 +337,12 @@ TypeScript strict; geen `any` zonder reden in een commentaar.
   (ADR-0025, aanvulling 2026-12-02), met het BSN dat geen gemeente kent; een verzonnen persoon in een test krijgt een
   gereserveerd testnummer uit `apps/api/src/testhulp/bsn.testhulp.ts`, nooit een zelfbedacht nummer dat de elfproef
   haalt; na een realmwijziging eerst `pnpm infra:down`, want Keycloak importeert een bestaande realm niet opnieuw
+- `bash scripts/ci/iwmo-xsd.sh`: haalt de XSD's van iWmo 3.2 op bij istandaarden.nl (B-056), toetst de sha256 van de
+  zip en pakt `Basisschema.xsd`, `WMO301.xsd` en `WMO302.xsd` uit in `apps/api/iwmo-xsd/` (in `.gitignore`; de XSD's
+  staan niet in de repository, ADR-0039). Nodig voor de unittests van `apps/api/src/wmo-aanvraag/adapters/iwmo/` (zonder
+  de XSD's falen ze met deze aanwijzing) en voor het image van de API; `pnpm controle` en `scripts/ci/images.sh` roepen
+  het aan. Ligt de zip er al met de juiste checksum, dan haalt het niets op. Vereist curl en unzip (getest in
+  `scripts/ci/test-iwmo-xsd.sh`, in `pnpm controle`)
 - `bash scripts/ci/sast.sh`: SAST met Semgrep CE (ADR-0017, CI-job `sast`); faalt op ernst
   ERROR, HIGH of CRITICAL; eigen regels in `scripts/ci/semgrep/regels/`; vereist Docker en jq
 - `bash scripts/ci/images.sh`: bouwt de images van API, BFF, werkplek en portaal uit

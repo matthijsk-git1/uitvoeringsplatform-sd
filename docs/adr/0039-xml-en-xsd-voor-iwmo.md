@@ -109,3 +109,27 @@ Nog open bij dit ADR:
   - Een eigen schrijver voor de WMO301 om te onderhouden; bij een nieuwe release van iWmo verandert ze mee. [P]
 - Omkeerbaarheid: hoog. De bibliotheek zit achter één adapter; wisselen naar optie B raakt alleen die adapter en
   haar tests. De XSD's verhuizen van het script naar de repository met één commit.
+
+## Aanvulling bij de bouw (C1, 2026-12-12)
+
+- [F] `libxml2-wasm` 0.7.2 staat als vaste versie in `apps/api/package.json`: een pakket met versie 0.x kan met elke
+  nieuwe versie iets breken, dus Dependabot stelt elke versie apart voor.
+- [F] `scripts/ci/iwmo-xsd.sh` leest de releasepagina (B-040), neemt de download bij het onderdeel "XSD's" en toetst
+  de sha256 van B-056. Past die link niet, dan probeert het de andere downloads van de pagina; de checksum beslist.
+  Het pakt alleen `Basisschema.xsd`, `WMO301.xsd` en `WMO302.xsd` uit, in `apps/api/iwmo-xsd/` (in `.gitignore`).
+  `pnpm controle` roept het aan vóór de unittests; `scripts/ci/test-iwmo-xsd.sh` test het op een nagebootste site.
+- [F] Het image: `scripts/ci/images.sh` draait het script vóór `docker build`; de Dockerfile kopieert de map en faalt
+  met een aanwijzing als ze ontbreekt. De build zelf haalt dus niets op: één plek die de pagina leest, en de cache
+  van CI werkt ook voor het image. De zip gaat niet mee (`.dockerignore`).
+- [F] CI bewaart de zip met `actions/cache` (op commit vastgezet, zoals de andere actions), met het script als
+  sleutel: een nieuwe checksum is een nieuwe sleutel. Nu alleen in de job `controles`; de jobs die de API bouwen of
+  starten krijgen de stap zodra de API de XSD's bij de start leest (stap C3).
+- [F] De adapter toetst elk bestand bij het laden nog eens op zijn eigen sha256 (`adapters/iwmo/xsd.ts`): de API
+  toetst nooit tegen een ander schema dan het gelezen schema. Ontbreekt een bestand, dan zegt de fout welk commando
+  het ophaalt; de unittests falen dan en slaan niet over.
+- [F] Een document met een DTD wordt geweigerd, vóór de toets tegen de XSD. De proef bij de bouw liet zien dat
+  libxml2 een eigen (interne) entiteit wel invult; zonder DTD bestaan er geen eigen entiteiten. Een bericht boven
+  1 MB wordt niet gelezen.
+- [F] Een fout uit de validatie noemt het element en de soort fout, nooit de waarde: libxml2 zet de waarde in zijn
+  melding, en dat kan een BSN of een naam zijn (`.claude/rules/security.md`). Een test bewaakt dat.
+- [F] De versies van de XSD's in de header van een bericht leest de adapter uit de XSD zelf.

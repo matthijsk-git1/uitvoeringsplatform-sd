@@ -385,8 +385,18 @@ Labels: [F] feit met bron, [P] voorstel of eigen productregel, [A] aanname, [Q] 
     repository (K5, K8)? Tot dan eigen codes en de XSD's niet in de repository (ADR-0039).
   - [Q] Wie beslist "niet via het berichtenverkeer", en wanneer? OP003 noemt "een professional"; hierboven [P] de
     consulent, bij het voorbereiden.
+  - [Q] De gesimuleerde BRP geeft geen geslacht, de achternaam met het voorvoegsel in één veld en het huisnummer met de
+    huisletter in één veld (ADR-0025); de WMO301 vraagt ze los (B-056). [P] In stap C3 het contract van de
+    gesimuleerde BRP uitbreiden met het geslacht, het voorvoegsel en de huisletter uit de testset (B-030). Tot dan
+    kan de adapter `onbekend` schrijven; de XSD laat dat toe.
+  - [Q] De XSD laat een straatnaam van hoogstens 24 posities toe (B-056). Wat de gemeente stuurt bij een langere
+    straatnaam, staat in geen gelezen bron; nu weigert de toets tegen de XSD zo'n bericht.
+  - [A] Het naamgebruik is verplicht in de XSD; de gesimuleerde BRP kent het niet. De adapter schrijft "eigen naam".
 - Golden cases (concept): V-K1 tot en met V-K4; V-K13
-- Code: nog niet gebouwd (fase C, stap C2 tot en met C4)
+- Code: wat er in het bericht gaat in `apps/api/src/wmo-aanvraag/domain/toewijzingsbericht.ts`; de poort
+  `application/berichtenformaat.ts`; de WMO301 schrijven en tegen de XSD toetsen in `adapters/iwmo/` (`wmo301.ts`,
+  `xsd.ts`, `iwmo-berichten.ts`; stap C1, ADR-0039). De toewijzing zelf, de wachtrij en het verzenden: nog niet
+  gebouwd (stap C2 tot en met C4)
 
 ## R-032 Het retourbericht
 
@@ -423,7 +433,9 @@ Labels: [F] feit met bron, [P] voorstel of eigen productregel, [A] aanname, [Q] 
     `retourbericht` blijft toch bij de consulent van de laatste toewijzing; hoe mijn taken en de teamwerkvoorraad een
     taak bij een afgeronde melding tonen, komt in ADR-0038.
 - Golden cases (concept): V-K5 tot en met V-K9
-- Code: nog niet gebouwd (fase C, stap C4 en C5)
+- Code: een retourbericht lezen (goedgekeurd of afgekeurd, met de codes) in
+  `apps/api/src/wmo-aanvraag/adapters/iwmo/wmo302.ts`, na de toets tegen de XSD (stap C1). De termijn, de taak en het
+  verwerken: nog niet gebouwd (stap C4 en C5)
 
 ## R-033 Opnieuw versturen zonder dubbel bericht
 

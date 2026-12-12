@@ -400,7 +400,7 @@ for app in api bff werkplek portaal; do
   echo "ok: $app ondertekend door $BOUW_IDENTITEIT en gecontroleerd"
 done
 
-stap "Flux rolt de apps uit: migratie, API, BFF's, werkplek, portaal en kennisgever"
+stap "Flux rolt de apps uit: migratie, API, BFF's, werkplek, portaal, kennisgever en ketenverzender"
 DIGEST_API="$digest_api" DIGEST_BFF="$digest_bff" DIGEST_WERKPLEK="$digest_werkplek" DIGEST_PORTAAL="$digest_portaal" \
   flux envsubst --strict <infra/flux/lokaal-platform.yaml | k apply -f - >/dev/null
 
@@ -470,6 +470,24 @@ done
 kill "$mailpit_pid" >/dev/null 2>&1 || true
 [ "$aantal" -ge 1 ] 2>/dev/null || fout "geen mail van de kennisgever in Mailpit binnen twee minuten"
 echo "ok: kennisgeving in Mailpit, via de kennisgever (eigen rol, TLS naar postgres en Mailpit)"
+
+# De ketenverzender (ADR-0038): uitgerold, de probe ziet een verse hartslag, en geen ronde mislukte. Een ronde leest
+# per gemeente de wachtrij als de eigen rol, met TLS: zo is de weg ketenverzender -> postgres getoetst. De hele weg van
+# besluit tot retourbericht toetsen de specificaties (pnpm cluster:specificaties).
+k -n "$NS" rollout status deploy/ketenverzender --timeout=120s >/dev/null || fout "de ketenverzender komt niet op"
+verzender_ok=nee
+for _ in $(seq 1 30); do
+  if k -n "$NS" exec deploy/ketenverzender -c ketenverzender -- /nodejs/bin/node /app/dist/ketenverzender/probe.js >/dev/null 2>&1; then
+    verzender_ok=ja
+    break
+  fi
+  sleep 2
+done
+[ "$verzender_ok" = ja ] || fout "de ketenverzender heeft binnen een minuut geen hartslag"
+if k -n "$NS" logs deploy/ketenverzender -c ketenverzender 2>/dev/null | grep -q 'ronde mislukt'; then
+  fout "een ronde van de ketenverzender mislukte (zie kubectl logs deploy/ketenverzender)"
+fi
+echo "ok: ketenverzender uitgerold, hartslag vers, geen mislukte ronde (eigen rol, TLS naar postgres)"
 
 duur=$(($(date +%s) - begin))
 if [ "$duur" -le "$DOELTIJD" ]; then oordeel="binnen de doeltijd van $((DOELTIJD / 60)) minuten"; else oordeel="BOVEN de doeltijd van $((DOELTIJD / 60)) minuten"; fi

@@ -1,7 +1,7 @@
 # Standaard mag niets, in of uit; daarna alleen de verbindingen die het platform nodig heeft
 # (ADR-0021, dreigingsmodel M5 deels). Van buiten het cluster: alleen de werkplek, het portaal
 # (ADR-0026) en Keycloak (de browser logt daar in). Elke app praat alleen met de eigen BFF. Alleen de
-# kennisgever mag naar Mailpit (ADR-0031).
+# kennisgever mag naar Mailpit (ADR-0031). De ketenverzender mag alleen naar postgres (ADR-0038).
 apiVersion: networking.k8s.io/v1
 kind: NetworkPolicy
 metadata:
@@ -219,6 +219,9 @@ spec:
         - podSelector:
             matchLabels:
               app.kubernetes.io/name: kennisgever
+        - podSelector:
+            matchLabels:
+              app.kubernetes.io/name: ketenverzender
         # De kortlevende pod van scripts/cluster/herstel.sh (ADR-0021, aanvulling 2026-11-14).
         - podSelector:
             matchLabels:
@@ -306,6 +309,25 @@ spec:
               app.kubernetes.io/name: mailpit
       ports:
         - port: 1025
+---
+# De ketenverzender (ADR-0038): alleen naar postgres (de eigen rol); niemand verbindt met hem. De keten is nagebootst
+# in het proces zelf: geen weg naar buiten. Een echte aansluiting vraagt hier een eigen regel, en een eigen besluit.
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: ketenverzender
+spec:
+  podSelector:
+    matchLabels:
+      app.kubernetes.io/name: ketenverzender
+  policyTypes: [Ingress, Egress]
+  egress:
+    - to:
+        - podSelector:
+            matchLabels:
+              app.kubernetes.io/name: postgres
+      ports:
+        - port: 5432
 ---
 # Mailpit (ADR-0031): alleen de kennisgever, alleen SMTP met TLS. Niet 8025 (de mail in de browser en de
 # HTTP-API); die is alleen via kubectl port-forward te zien. Niets naar buiten.

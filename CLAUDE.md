@@ -84,7 +84,7 @@ TypeScript strict; geen `any` zonder reden in een commentaar.
   ondertekenen met een eigen Fulcio en TSA en de bouwidentiteit uit de realm `bouw` (niets naar
   buiten), dan de apps, en een rooktest die via de werkplek inlogt als `fatima` en via het portaal
   als `kees` (ADR-0026), en als `kees` met een eigen adres meldt tot de kennisgeving in Mailpit staat
-  (ADR-0031); meldt de tijd tegen de doeltijd van 15 minuten. De handtekening van SeaweedFS (publieke
+  (ADR-0031), en toetst dat de ketenverzender een verse hartslag heeft en geen ronde mislukte (ADR-0038); meldt de tijd tegen de doeltijd van 15 minuten. De handtekening van SeaweedFS (publieke
   Sigstore) controleert de job `images-van-anderen` van `ci.yml`; `cluster:op` alleen met `CONTROLEER_SEAWEEDFS=ja`
   (ADR-0023, aanvulling 2026-11-13). Daarna
   `https://localhost:5173` (werkplek) en `https://localhost:5174` (portaal); wachtwoorden van de
@@ -101,7 +101,8 @@ TypeScript strict; geen `any` zonder reden in een commentaar.
   groeit alleen (regels van na de back-up blijven; afwijkende regels worden gemeld, en ook wie na de back-up de
   voorkeur voor de kennisgeving veranderde, met alleen het persoons-ID en een auditregel per getoonde persoon, KG9). Een back-up met `COPY` (van
   vóór `--inserts`) wordt geweigerd; maak dan eerst een nieuwe. "database bezet" (`55P03`): niets veranderd,
-  later opnieuw. Een kapotte back-up of een back-up van een andere gemeente (ook zonder grants) verandert niets. De map voor de back-up moet van jou zijn en hoogstens 700; een ruimere map wordt
+  later opnieuw. De reeksen van het toewijzingsnummer en de berichtidentificatie gaan bij een herstel nooit terug (een
+  nummer dat de aanbieder al kreeg, komt niet opnieuw; `herstel.sh` meldt het, ADR-0038). Een kapotte back-up of een back-up van een andere gemeente (ook zonder grants) verandert niets. De map voor de back-up moet van jou zijn en hoogstens 700; een ruimere map wordt
   geweigerd (dreigingsmodel `verslag.md` I7, VS3). `pnpm cluster:oefen-herstel [gemeente]` oefent dat met een merkteken en
   controleert ook de audit en dat de andere gemeenten ongemoeid blijven, en dat een document met een echt
   object na het herstel terug en op te halen is (herstel zet alleen de database terug, ADR-0030)
@@ -119,7 +120,7 @@ TypeScript strict; geen `any` zonder reden in een commentaar.
   verbindingen zonder TLS, de objectopslag spreekt https en weigert zonder sleutel en alleen de API komt
   erbij, op 8443 (ADR-0030), de NetworkPolicies laten alleen de bedoelde verbindingen door (elke app
   alleen naar de eigen BFF, en alleen die app bij die BFF; alleen de kennisgever bij Mailpit, en de
-  kennisgever alleen naar postgres en Mailpit), Mailpit spreekt SMTP alleen met TLS (ADR-0031), Pod
+  kennisgever alleen naar postgres en Mailpit; de ketenverzender alleen naar postgres, ADR-0038), Mailpit spreekt SMTP alleen met TLS (ADR-0031), Pod
   Security weigert een pod met `--privileged`, de images zijn ondertekend door de bouwidentiteit,
   `cosign verify` weigert een andere identiteit of uitgever, en de policy-controller laat alleen
   eigen images met een attestatie van de bouwidentiteit en Keycloak, postgres, de objectopslag en Mailpit
@@ -248,7 +249,8 @@ TypeScript strict; geen `any` zonder reden in een commentaar.
   retourbericht uit tot na de retourtermijn (drie werkdagen na de dag van verzenden, R-032), dan maakt de verzender een
   taak `retourbericht` bij de melding, hoogstens één per bericht (migratie 0034). Leest de XSD's bij de start (eerst
   `bash scripts/ci/iwmo-xsd.sh`). Stopt netjes bij SIGTERM; optioneel `KETENVERZENDER_HARTSLAG` met de probe
-  `dist/ketenverzender/probe.js`. Nog niet in het cluster (stap C7)
+  `dist/ketenverzender/probe.js`. In het cluster een eigen Deployment met het image van de API, alleen naar postgres
+  (ADR-0038, aanvulling C7)
 - `bash scripts/ci/testclient.sh`: zet de testclient (wachtwoordgrant, alleen voor tests) in elke
   realm van een draaiende Keycloak; staat bewust niet in de realm-export (dreigingsmodel M2).
   Leest `KEYCLOAK_URL`, `KEYCLOAK_ADMIN_USER`, `KEYCLOAK_ADMIN_PASSWORD` en `GEMEENTEN`

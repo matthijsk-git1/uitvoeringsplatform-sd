@@ -202,7 +202,7 @@ echo "   ok: merkteken, alle $meldingen_voor meldingen en alle $betrokkenheden_v
   and doel = 'gegevens veiligstellen'")" = 1 ] ||
   fout "geen auditregel voor het herstel"
 # Het herstel schrijft ook een auditregel per bericht aan wie de voorkeur opnieuw moet instellen (KG9). De kennisgever
-# draait intussen door en schrijft zijn eigen regels; die tellen hier niet mee.
+# en de ketenverzender draaien intussen door en schrijven hun eigen regels; die tellen hier niet mee.
 gevraagd=$(sql "gemeente_$gemeente" "select count(*) from audit where id > $max_voor
   and handeling = 'voorkeur opnieuw instellen gevraagd' and actortype = 'beheer'")
 [ "$gevraagd" -ge 1 ] || fout "geen auditregel voor een bericht aan wie de voorkeur opnieuw moet instellen"
@@ -214,9 +214,9 @@ getoond=$(sql "gemeente_$gemeente" "select count(*) from audit where id > $max_v
   and doel = 'gegevens veiligstellen'")" = 1 ] ||
   fout "geen auditregel voor het tonen van de persoon van het merkteken"
 audit_verwacht=$(($(echo "$voor_herstel" | cut -d' ' -f2) + 1 + gevraagd + getoond))
-audit_na=$(sql "gemeente_$gemeente" "select count(*) from audit where not (id > $max_voor and actor = 'kennisgever')")
+audit_na=$(sql "gemeente_$gemeente" "select count(*) from audit where not (id > $max_voor and actor in ('kennisgever', 'ketenverzender'))")
 [ "$audit_na" = "$audit_verwacht" ] || fout "auditregels na herstel: $audit_na, verwacht $audit_verwacht"
-echo "   ok: audittrail alleen gegroeid ($audit_verwacht regels zonder de kennisgever): de regel van na de back-up staat er nog, plus het herstel, $gevraagd regel(s) per bericht en $getoond per getoonde persoon"
+echo "   ok: audittrail alleen gegroeid ($audit_verwacht regels zonder de kennisgever en de ketenverzender): de regel van na de back-up staat er nog, plus het herstel, $gevraagd regel(s) per bericht en $getoond per getoonde persoon"
 [ "$(sql "gemeente_$gemeente" "select count(*) from audit where handeling = '$handeling_back_up' and doel = 'gegevens veiligstellen'")" = 1 ] ||
   fout "de veranderde auditregel staat niet weer zoals in de back-up"
 echo "$uitvoer" | grep -q "1 auditregel(s) wijken af van de back-up" || fout "herstel meldt de veranderde auditregel niet"

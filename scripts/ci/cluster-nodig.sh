@@ -30,6 +30,8 @@ relevant() { # pad
     apps/api/src/wmo-melding/adapters/smtp/*) return 0 ;;
     # De kennisgever draait in het cluster als eigen Deployment.
     apps/api/src/kennisgever/*) return 0 ;;
+    # De ketenverzender ook (ADR-0038).
+    apps/api/src/ketenverzender/*) return 0 ;;
     # Het startpunt van de API: luisteradres, poort en wat er bij de start gebeurt.
     apps/api/src/main.ts) return 0 ;;
     # Een npm-bump verandert wat BFF en API draaien (express, openid-client, nodemailer).

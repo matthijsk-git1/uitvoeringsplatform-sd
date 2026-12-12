@@ -945,7 +945,8 @@ describe('wegklikken met wijzigingen die nog niet zijn opgeslagen (#272)', () =>
     }));
     opslaan();
     await screen.findByText('Het concept is opgeslagen.');
-    expect(vraagtBijWeggaan()).toBe(false);
+    // De melding staat er voor het effect de luisteraar weghaalt: wacht daarop.
+    await waitFor(() => expect(vraagtBijWeggaan()).toBe(false));
   });
 
   it('gedeeld en op slot: geen vraag', async () => {

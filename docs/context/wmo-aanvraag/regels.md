@@ -395,8 +395,9 @@ Labels: [F] feit met bron, [P] voorstel of eigen productregel, [A] aanname, [Q] 
 - Golden cases (concept): V-K1 tot en met V-K4; V-K13
 - Code: wat er in het bericht gaat in `apps/api/src/wmo-aanvraag/domain/toewijzingsbericht.ts`; de poort
   `application/berichtenformaat.ts`; de WMO301 schrijven en tegen de XSD toetsen in `adapters/iwmo/` (`wmo301.ts`,
-  `xsd.ts`, `iwmo-berichten.ts`; stap C1, ADR-0039). De toewijzing zelf, de wachtrij en het verzenden: nog niet
-  gebouwd (stap C2 tot en met C4)
+  `xsd.ts`, `iwmo-berichten.ts`; stap C1, ADR-0039). De tabellen, de sleutels en de rechten
+  per rol in migratie 0032 (`apps/api/src/database/migraties/0032-toewijzing-en-uitgaande-wachtrij.ts`, stap C2). De
+  toewijzing bij het bekendmaken en het verzenden: nog niet gebouwd (stap C3 en C4)
 
 ## R-032 Het retourbericht
 
@@ -462,4 +463,4 @@ Labels: [F] feit met bron, [P] voorstel of eigen productregel, [A] aanname, [Q] 
   - Zolang een bericht op zijn retourbericht wacht, wordt er geen nieuw bericht voor dezelfde toewijzing gemaakt
     (OP080).
 - Golden cases (concept): V-K10, V-K11 en V-K12
-- Code: nog niet gebouwd (fase C, stap C5)
+- Code: de unieke sleutels in migratie 0032 (stap C2); de handeling `opnieuw versturen`: nog niet gebouwd (stap C5)

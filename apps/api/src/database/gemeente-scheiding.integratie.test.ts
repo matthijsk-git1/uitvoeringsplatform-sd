@@ -91,6 +91,22 @@ describe('de rol teambeheer_<gemeente> (ADR-0035, migratie 0027)', () => {
   });
 });
 
+describe('de rol ketenverzender_<gemeente> (ADR-0038, migratie 0032)', () => {
+  it('verbindt alleen met de eigen gemeente', async () => {
+    const { rows } = await sql<{ rol: string; db: string; mag: boolean }>`
+      select r as rol, d as db, has_database_privilege(r, d, 'CONNECT') as mag
+      from unnest(array['ketenverzender_vlietdorp', 'ketenverzender_heuvelstad']) r,
+        unnest(array['gemeente_vlietdorp', 'gemeente_heuvelstad']) d
+      order by r, d`.execute(databases.voor(vlietdorp));
+    expect(rows).toEqual([
+      { rol: 'ketenverzender_heuvelstad', db: 'gemeente_heuvelstad', mag: true },
+      { rol: 'ketenverzender_heuvelstad', db: 'gemeente_vlietdorp', mag: false },
+      { rol: 'ketenverzender_vlietdorp', db: 'gemeente_heuvelstad', mag: false },
+      { rol: 'ketenverzender_vlietdorp', db: 'gemeente_vlietdorp', mag: true },
+    ]);
+  });
+});
+
 describe('teams (ADR-0020, afgedwongen door de database)', () => {
   it('een melding zonder team wordt geweigerd', async () => {
     const id = `M-test-${randomUUID()}`;
@@ -394,6 +410,26 @@ describe('audittrail is append-only (afgedwongen door de database)', () => {
     ['een instelling van de gemeente toevoegen', sql`insert into gemeente_instelling (toets) values ('nooit')`],
     ['een voorziening toevoegen', sql`insert into voorziening (id, naam) values ('indringer', 'Indringer')`],
     ['een voorziening hernoemen', sql`update voorziening set naam = 'x'`],
+    // ADR-0038, migratie 0032: de toewijzing en de wachtrij groeien alleen; de XML leest alleen de verzender, en
+    // alleen de verzender voegt een poging of een retourbericht toe. De configuratie schrijft alleen de beheerrol.
+    ['een toewijzing aan de aanbieder wijzigen (R-031)', sql`update toewijzing_aanbieder set toewijzingsnummer = 1`],
+    ['een toewijzing aan de aanbieder verwijderen', sql`delete from toewijzing_aanbieder`],
+    ['de XML van een uitgaand bericht lezen (ADR-0038, optie 3A)', sql`select inhoud from uitgaand_bericht`],
+    ['een uitgaand bericht wijzigen (R-033)', sql`update uitgaand_bericht set identificatie = 'x'`],
+    ['een uitgaand bericht verwijderen', sql`delete from uitgaand_bericht`],
+    [
+      'een verzendpoging toevoegen',
+      sql`insert into verzendpoging (bericht, volgnummer, tijdstip, uitkomst) values ('x', 1, now(), 'aangenomen')`,
+    ],
+    [
+      'een retourbericht toevoegen (R-032)',
+      sql`insert into retourbericht (bericht, uitkomst, identificatie_retour, dagtekening_retour, ontvangen_op)
+        values ('x', 'goedgekeurd', 'x', '2027-01-01', now())`,
+    ],
+    ['een aanbieder toevoegen', sql`insert into aanbieder (id, naam, agb_code) values ('indringer', 'X', '00000009')`],
+    ['een AGB-code wijzigen', sql`update aanbieder set agb_code = '00000009'`],
+    ['een productcode wijzigen', sql`update voorziening_product set code = 'X'`],
+    ['de gemeentecode wijzigen', sql`update gemeente_instelling set gemeentecode = '0000'`],
     ['een tabel aanmaken', sql`create table indringer (id int)`],
   ])('de app-rol mag geen %s', async (_omschrijving, opdracht) => {
     await expect(opdracht.execute(databases.voor(vlietdorp))).rejects.toThrow(/permission denied/);

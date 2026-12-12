@@ -603,6 +603,8 @@ export class WerkMetHetPlatformViaDeApi extends WerkMetHetPlatform {
         id: string;
         bevestiging: { aanvraagdatum: string; beslistermijn: { einddatum: string } };
       };
+      // Het ID komt van de API: vastleggen, zodat de auditvragen de regels over de aanvraag vinden.
+      legIdVast(aanvraag);
       return { aanvraag, aanvraagdatum: bevestiging.aanvraagdatum, uitersteDatum: bevestiging.beslistermijn.einddatum };
     }
     if (antwoord.status === 404) return { geweigerd: 'niet gevonden' };

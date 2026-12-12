@@ -640,9 +640,16 @@ Then(
   () => {
     const kijker = bekend(laatste.kijker, 'inwoner die keek');
     const bijDeMelding = { datum: vandaag(), meldingsdatum: meldingsdatumVan(cliënt()) };
+    // Het doel zoals de inwoner het leest (DOEL_TEKST in raadpleging.ts), niet de code uit de audittrail.
     return actorCalled(kijker).attemptsTo(
-      Ensure.that(ErBijGekomen({ ...bijDeMelding, rol: 'toetser', doel: 'besluit toetsen' }), isGreaterThan(0)),
-      Ensure.that(ErBijGekomen({ ...bijDeMelding, rol: 'besluitvormer', doel: 'besluit nemen' }), isGreaterThan(0)),
+      Ensure.that(
+        ErBijGekomen({ ...bijDeMelding, rol: 'toetser', doel: 'het besluit op uw aanvraag controleren' }),
+        isGreaterThan(0),
+      ),
+      Ensure.that(
+        ErBijGekomen({ ...bijDeMelding, rol: 'besluitvormer', doel: 'het besluit op uw aanvraag nemen' }),
+        isGreaterThan(0),
+      ),
     );
   },
 );

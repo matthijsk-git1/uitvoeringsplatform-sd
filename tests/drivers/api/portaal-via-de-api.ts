@@ -266,6 +266,8 @@ export class GebruikHetPortaalViaDeApi extends GebruikHetPortaal {
         id: string;
         bevestiging: { aanvraagdatum: string; beslistermijn: { einddatum: string } };
       };
+      // Het ID komt van de API: vastleggen, zodat de auditvragen de regels over de aanvraag vinden.
+      legIdVast(aanvraag);
       return { aanvraag, aanvraagdatum: bevestiging.aanvraagdatum, uitersteDatum: bevestiging.beslistermijn.einddatum };
     }
     // 404: niet de cliënt; 409: er is al een aanvraag; 422: het kan nog niet, met de reden. Elk met een auditregel.

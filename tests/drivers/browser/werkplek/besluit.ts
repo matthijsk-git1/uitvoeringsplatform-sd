@@ -1,6 +1,6 @@
 import type { Locator, Page } from 'playwright';
 import type { UitkomstBesluit } from '../../../dsl/poorten.ts';
-import { idUitSpecificatie, isVanDitScenario } from '../../context.ts';
+import { idUitSpecificatie, isVanDitScenario, legIdVast } from '../../context.ts';
 import { kalenderdatum } from '../datum.ts';
 import { type Handeling, type IngelogdePagina, werkplek } from './browser.ts';
 
@@ -95,6 +95,8 @@ export const registreerAanvraag: Handeling<'registreerAanvraag'> = async (
   const geregistreerd = await antwoord;
   if (!geregistreerd || geregistreerd.status() !== 201) throw new Error('Aanvraag registreren: geen antwoord met 201');
   const { id } = (await geregistreerd.json()) as { id: string };
+  // Het ID komt van de API: vastleggen, zodat de auditvragen de regels over de aanvraag vinden.
+  legIdVast(id);
   const kaart = pagina.getByRole('region', { name: 'Aanvraag', exact: true });
   await kaart.waitFor();
   return {

@@ -580,6 +580,8 @@ export class GebruikHetPortaalViaDeBrowser extends GebruikHetPortaal {
     const aangevraagd = await antwoord;
     if (!aangevraagd || aangevraagd.status() !== 201) throw new Error('Aanvraag doen: geen antwoord met 201');
     const { id, bevestiging } = (await aangevraagd.json()) as { id: string; bevestiging: { aanvraagdatum: string } };
+    // Het ID komt van de API: vastleggen, zodat de auditvragen de regels over de aanvraag vinden.
+    legIdVast(id);
     return {
       aanvraag: id,
       // De bevestiging toont het tijdstip van ontvangst; de aanvraagdatum zelf staat bij "mijn zaak" (eigenAanvraag).

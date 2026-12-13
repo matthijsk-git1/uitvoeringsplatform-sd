@@ -76,9 +76,10 @@ export const REEKSEN_DIE_NIET_TERUG_GAAN = ['toewijzingsnummer_reeks', 'berichti
 async function volgendeVan(trx: Transaction<unknown>, reeks: string): Promise<bigint | null> {
   if (!(await bestaat(trx, `public.${reeks}`))) return null;
   // nosemgrep: scripts.ci.semgrep.regels.kysely-sql-zonder-parameters -- de naam komt uit de vaste lijst REEKSEN_DIE_NIET_TERUG_GAAN, als identifier gequote
+  const naam = sql.id('public', reeks);
   const { rows } = await sql<{ volgende: string }>`
     select (case when is_called then last_value + 1 else last_value end)::text as volgende
-    from ${sql.id('public', reeks)}`.execute(trx);
+    from ${naam}`.execute(trx);
   return BigInt(rows[0]?.volgende ?? '1');
 }
 

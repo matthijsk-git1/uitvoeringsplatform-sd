@@ -85,6 +85,12 @@ echo "ok: ${bewaard:-?} auditregel(s) van na de back-up bewaard, plus een auditr
 if [ "${afwijkend:-0}" != 0 ]; then
   echo "LET OP: $afwijkend auditregel(s) wijken af van de back-up; nu staat de versie uit de back-up er"
 fi
+reeksen=$(regel 'reeks verder ')
+if [ -n "$reeksen" ]; then
+  echo "LET OP: na de back-up zijn toewijzingen of berichten voor de aanbieder gemaakt; die zijn nu weg, maar de"
+  echo "aanbieder kan ze hebben gekregen. De nummers worden niet opnieuw uitgegeven (reeks: $(echo "$reeksen" | tr '\n' ' ' | sed 's/ $//'))."
+  echo "Ga na welke toewijzingen opnieuw nodig zijn (ADR-0038)."
+fi
 if [ -n "$voorkeuren" ]; then
   echo "LET OP: $(echo "$voorkeuren" | wc -l | tr -d ' ') persoon/personen veranderden na de back-up hun voorkeur voor de"
   echo "kennisgeving per e-mail (adres, aan of uit). Nu staat weer de voorkeur uit de back-up. ${opnieuw:-?} van hen"

@@ -6,7 +6,8 @@ Het platform in Kubernetes, met Kustomize (ADR-0021). Alleen synthetische data.
   de NetworkPolicies, postgres, Keycloak, de objectopslag (SeaweedFS, ADR-0030) en Mailpit (ADR-0031).
   Geen eigen images.
 - `base/platform/`: de migratie, API, BFF en werkplek, en de BFF (`bff-portaal`, `BFF_APP=portaal`)
-  en het portaal van de inwoner (ADR-0026), en de kennisgever (ADR-0031, met het image van de API).
+  en het portaal van de inwoner (ADR-0026), de kennisgever (ADR-0031, met het image van de API) en de
+  ketenverzender (ADR-0038, ook met het image van de API; alleen naar postgres, de keten is nagebootst).
 - `base/beleid/`: de Sigstore policy-controller in `cosign-system` (ADR-0023). Gemaakt door
   `scripts/cluster/maak-policy-controller.sh`; aanpassingen als patch in de kustomization.
 - `overlays/lokaal/beleid-regels/`: wat de controller in `uitvoeringsplatform` toelaat
@@ -48,7 +49,7 @@ Staan nooit in git. Het script maakt ze per cluster aan, met wegwerpwaarden:
 | `database-gemeenten`                                          | Secret       | `APP_<GEMEENTE>_PASSWORD`                        | postgres (init), migratie, API        |
 | `database-kennisgever`                                        | Secret       | `KENNISGEVER_<GEMEENTE>_PASSWORD`                | postgres (init), kennisgever          |
 | `database-teambeheer` | Secret | `TEAMBEHEER_<GEMEENTE>_PASSWORD` | postgres (init), API (alleen de beheerroutes, ADR-0035) |
-| `database-ketenverzender` | Secret | `KETENVERZENDER_<GEMEENTE>_PASSWORD` | postgres (init); de ketenverzender volgt in stap C7 (ADR-0038) |
+| `database-ketenverzender` | Secret | `KETENVERZENDER_<GEMEENTE>_PASSWORD` | postgres (init), ketenverzender (ADR-0038) |
 | `keycloak-beheer`                                             | Secret       | `KEYCLOAK_ADMIN_USER`, `KEYCLOAK_ADMIN_PASSWORD` | Keycloak                              |
 | `werkplek-client`                                             | Secret       | `WERKPLEK_CLIENT_SECRET_<GEMEENTE>`              | BFF                                   |
 | `portaal-client`                                              | Secret       | `PORTAAL_CLIENT_SECRET_<GEMEENTE>`               | BFF van het portaal                   |

@@ -291,3 +291,25 @@ De vragen bij dit ADR, beantwoord met het akkoord van 2026-12-10 [F]:
 - [Q] Bij de zaak zelf staat de taak, maar geen knop: opnieuw versturen kan alleen vanuit "Mijn taken". Genoeg?
 - Besluit van Matthijs (2026-12-12): het gedrag van de nagebootste keten hangt aan de aanvraag, zoals gebouwd in stap
   C4 (migratie 0033), en niet aan de AGB-code van de aanbieder zoals optie 5A het eerst beschreef. [F]
+
+## Aanvulling bij de bouw (C7, 2026-12-12): de verzender in het cluster, en de reeksen na een herstel
+
+- De ketenverzender is in het cluster een eigen Deployment met het image van de API
+  (`infra/k8s/base/platform/ketenverzender.yaml`), met de eigen rol uit het Secret `database-ketenverzender`, een
+  hartslag en een exec-probe, zoals de kennisgever. Geen Service. [F]
+- Het netwerkbeleid laat de verzender alleen naar postgres; niemand verbindt met hem, en er is geen weg naar buiten.
+  `controleer-afscherming.sh` toetst dat (zes verbindingen, waarvan één open). Een echte aansluiting op een keten
+  vraagt een eigen regel in het netwerkbeleid en een eigen besluit. [F]
+- De rooktest van `cluster:op` toetst dat de verzender opkomt, een verse hartslag heeft en dat de laatste rondes slaagden (een ronde van vóór de migratie mag mislukken: de verzender start tegelijk met de migratie; hersteld op 2026-12-13). De hele
+  weg van besluit tot retourbericht toetsen de specificaties (stap C8). [F]
+- In het lokale cluster draait een ronde elke 5 seconden, en na een transportfout na 5 seconden opnieuw. [P]
+- De [Q] over de reeksen uit de aanvulling bij C2 is gebouwd zoals daar voorgesteld [P]: het herstel zet
+  `toewijzingsnummer_reeks` en `berichtidentificatie_reeks` nooit terug onder de stand van vóór het herstel, en
+  `herstel.sh` meldt het met "LET OP" (getoetst in `scripts/ci/test-herstel-schema.sh`, geval 6). De toewijzingen en
+  berichten van na de back-up zijn na een herstel wel weg, terwijl de aanbieder ze kan hebben gekregen.
+  [Q] Wie gaat dat na, en hoort het herstel die toewijzingen op te sommen (uit de bewaarde auditregels kan dat)?
+- De hersteloefening telt de auditregels van de ketenverzender niet mee, zoals die van de kennisgever: hij draait
+  tijdens de oefening door. [F]
+- [Q] Niet gebouwd (dreigingsmodel KB-E3): een bericht dat in de back-up nog geen poging had en daarna is verstuurd,
+  gaat na een herstel opnieuw uit met dezelfde identificatie. Een echte keten keurt een dubbele af (TR056); de
+  nagebootste keten niet. [P] Het herstel telt en meldt ze, vóór een echte aansluiting.

@@ -276,3 +276,18 @@ De vragen bij dit ADR, beantwoord met het akkoord van 2026-12-10 [F]:
   honderd of meer voorgoed zonder antwoord, dan komen nieuwere niet aan de beurt. Met de nagebootste keten gebeurt dat
   niet. [P] Vóór een echte aansluiting rouleert de verzender, bijvoorbeeld met een tijdstip "laatst nagevraagd" per
   bericht (een migratie), of stopt hij met navragen als de taak `retourbericht` er is.
+
+## Aanvulling bij de bouw (C6, 2026-12-12): de schermen
+
+- `GET /meldingen/:id/beschikking` geeft na het bekendmaken ook `toewijzing`: het toewijzingsnummer, de aanbieder, de
+  reden als ze niet via het berichtenverkeer gaat, en per bericht de aanleiding, de dag, de afgeleide stand en de
+  retourcodes. Geen XML en geen BSN. De werkplek toont dat bij het besluit ("Toewijzing aan de aanbieder"). [F]
+- De consulent zet "niet via het berichtenverkeer" bij het concept met een veld voor de reden: een ingevulde reden is
+  de keuze, een leeg veld is "via het berichtenverkeer" (optie 7A). Het label is een voorstel [P].
+- "Mijn taken" toont bij een taak `retourbericht` de aanleiding en de retourcodes, met de knop "Opnieuw versturen"
+  (R-033). Eén klik, zonder bevestiging [P]: de handeling maakt een nieuw bericht en is niet terug te draaien, maar een
+  tweede klik geeft 409.
+- "Wie zag mijn gegevens" toont de verstrekking met de aanbieder (ADR-0036, aanvulling 2026-12-12; V-K13).
+- [Q] Bij de zaak zelf staat de taak, maar geen knop: opnieuw versturen kan alleen vanuit "Mijn taken". Genoeg?
+- Besluit van Matthijs (2026-12-12): het gedrag van de nagebootste keten hangt aan de aanvraag, zoals gebouwd in stap
+  C4 (migratie 0033), en niet aan de AGB-code van de aanbieder zoals optie 5A het eerst beschreef. [F]

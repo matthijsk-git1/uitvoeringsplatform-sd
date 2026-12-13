@@ -2,6 +2,8 @@ import type { Page } from 'playwright';
 import {
   aanvraagPerPost,
   bekendgemaakt,
+  bekendgemaaktNaAfkeur,
+  bekendgemaaktNietViaBerichtenverkeer,
   conceptOnvolledig,
   conceptVolledig,
   teruggestuurd,
@@ -184,6 +186,20 @@ export const scherm: Scherm = {
       adres,
       bff: { [BESCHIKKING]: ok(bekendgemaakt) },
       klaar: (pagina) => pagina.getByText('De beschikking is vastgesteld en bekendgemaakt aan de inwoner.'),
+    },
+    {
+      naam: 'bekendgemaakt-na-afkeur',
+      beschrijving: 'De aanbieder keurde het eerste bericht af; opnieuw verstuurd en goedgekeurd (R-032, R-033)',
+      adres,
+      bff: { [BESCHIKKING]: ok(bekendgemaaktNaAfkeur) },
+      klaar: (pagina) => pagina.getByText(/Opnieuw verstuurd van/),
+    },
+    {
+      naam: 'bekendgemaakt-niet-via-berichtenverkeer',
+      beschrijving: 'Een toewijzing die niet via het berichtenverkeer gaat, met de reden (R-031, OP003)',
+      adres,
+      bff: { [BESCHIKKING]: ok(bekendgemaaktNietViaBerichtenverkeer) },
+      klaar: (pagina) => pagina.getByText(/gaat niet via het berichtenverkeer/),
     },
     {
       naam: 'niet-gevonden',

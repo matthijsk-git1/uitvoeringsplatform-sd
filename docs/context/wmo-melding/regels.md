@@ -908,6 +908,11 @@ zaak volgen`). Wie nog geen persoon is, krijgt een lege lijst zonder auditregel.
     (WZ5 A); de raadplegingen van een melding waarin de inwoner alleen melder namens is (WZ10 A); de back-up en het
     herstel van de hele database (WZ7 B: daarvoor een vaste zin op het scherm).
   - Nooit: een naam, een ID of het team van een medewerker, een tijdstip (WZ1 B, WZ2 C).
+  - De verstrekking aan de aanbieder (sinds stap C6; R-031 in `docs/context/wmo-aanvraag/regels.md`, B-020 art. 15
+    lid 1 onder c: de ontvangers [F]): een bericht dat de keten aannam, staat er als "verstrekt", met de rol
+    "automatisch", het doel `levering door aanbieder` en de naam van de aanbieder. Dat is een organisatie, geen
+    medewerker. Het toewijzen zelf en het verwerken van een retourbericht staan er als "vastgelegd"; een poging die
+    mislukte niet (er is niets verstrekt). De tekst "Verstrekt aan <aanbieder>" is een voorstel [P].
   - Ook de auditregels van vóór het scherm, op dezelfde manier afgeleid (WZ8 A, B-019 dictum 1).
   - Elke opvraging schrijft één auditregel `raadplegen` op objecttype `raadplegingen`, met de persoon als object en
     doel `eigen zaak volgen`. Zonder persoon in de gemeente: een lege lijst en geen auditregel (WZ5 A).
@@ -923,6 +928,7 @@ zaak volgen`). Wie nog geen persoon is, krijgt een lege lijst zonder auditregel.
   goedgekeurd door Matthijs op 2026-12-07, uitgevoerd sinds 2026-12-08 (via de API, en op twee scenario's na ook via
   het portaal).
 - Code: `apps/api/src/wmo-melding/domain/raadpleging.ts`; de use case `application/raadplegingen-bekijken.ts`
-  (`RAADPLEGINGEN_VELDEN`); de afleiding per objecttype in `adapters/database/raadplegingen-opslag.ts`; de route
+  (`RAADPLEGINGEN_VELDEN`, en `RAADPLEGING_VELD_BIJ_VERSTREKKING` voor de aanbieder); de afleiding per objecttype
+  (ook `toewijzing` en `uitgaand bericht`) in `adapters/database/raadplegingen-opslag.ts`; de route
   `GET /portaal/raadplegingen` in `portaal.controller.ts`; migratie `0028-index-audit-object.ts`. Het scherm
   `apps/portaal/src/RaadplegingenScherm.tsx` (`/raadplegingen`, met een link vanuit "Mijn zaken")

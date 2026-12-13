@@ -5,6 +5,7 @@ import type { Beschikkingtekst } from '../domain/beschikking.js';
 import type { Conceptinhoud, Toetsinstelling, Toetsuitkomst } from '../domain/conceptbeschikking.js';
 import type { BerichtVanToewijzing } from '../domain/opnieuw-versturen.js';
 import type { ProductVanGemeente, Toewijzing } from '../domain/toewijzing.js';
+import type { Berichtstand } from '../domain/verzending.js';
 import type { Aanvraagopslag, OpgeslagenAanvraag } from './aanvraagopslag.js';
 
 // Poort voor de conceptbeschikking, de toets en de beschikking (R-028, R-029, R-030; ADR-0037, optie 2A): vijf tabellen waar alleen aan
@@ -87,6 +88,16 @@ export interface AangebodenAanvraag {
   readonly uitkomst: Toetsuitkomst | null;
 }
 
+/** Eén bericht van een toewijzing zoals de consulent het ziet (R-032, R-033): geen inhoud, geen kenmerk. */
+export interface BerichtInOverzicht {
+  readonly aanleiding: 'bekendmaking' | 'opnieuw versturen';
+  /** ISO-tijdstip. */
+  readonly gemaaktOp: string;
+  readonly stand: Berichtstand;
+  /** Bij `afgekeurd`: de retourcodes van de keten. */
+  readonly retourcodes: readonly string[];
+}
+
 export interface Beschikkingopslag extends Aanvraagopslag {
   aanvraag(id: string): Promise<OpgeslagenAanvraag | undefined>;
   /** De lijst met voorzieningen van de gemeente (PL3), op naam. */
@@ -126,6 +137,10 @@ export interface Beschikkingopslag extends Aanvraagopslag {
   agbCodeVan(aanbieder: string): Promise<string | undefined>;
   /** Alle berichten van een toewijzing, het oudste eerst, met de uitkomst van het retourbericht; zonder inhoud. */
   berichtenVan(toewijzing: string): Promise<BerichtVanToewijzing[]>;
+  /** De naam van een aanbieder (een organisatie), of undefined. */
+  naamVanAanbieder(aanbieder: string): Promise<string | undefined>;
+  /** Hoe de berichten van een toewijzing ervoor staan, het oudste eerst; zonder inhoud en zonder identificatie. */
+  berichtstandenVan(toewijzing: string): Promise<BerichtInOverzicht[]>;
 }
 
 export interface Beschikkingtransacties {

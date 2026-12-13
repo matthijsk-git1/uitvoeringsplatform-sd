@@ -106,7 +106,49 @@ export const wachtOpVaststellen: BeschikkingMetAanvraag = { ...conceptVolledig, 
 /** Een gemeente zonder toets vooraf: na het aanbieden wacht de beschikking meteen op vaststellen. */
 export const zonderToets: BeschikkingMetAanvraag = { ...conceptVolledig, toets: 'nooit' };
 
-export const bekendgemaakt: BeschikkingMetAanvraag = { ...conceptVolledig, stand: 'bekendgemaakt' };
+export const bekendgemaakt: BeschikkingMetAanvraag = {
+  ...conceptVolledig,
+  stand: 'bekendgemaakt',
+  // R-031: de toewijzing voor de aanbieder, met het eerste bericht onderweg. Synthetisch.
+  toewijzing: {
+    toewijzingsnummer: 7,
+    aanbieder: 'Aanbieder Vlietdorp (synthetisch)',
+    redenNietViaBerichtenverkeer: null,
+    berichten: [
+      { aanleiding: 'bekendmaking', gemaaktOp: '2026-11-24T10:00:00.000Z', stand: 'wacht op retour', retourcodes: [] },
+    ],
+  },
+};
+
+/** De aanbieder keurde het eerste bericht af; de consulent verstuurde opnieuw en dat bericht is goedgekeurd (R-033). */
+export const bekendgemaaktNaAfkeur: BeschikkingMetAanvraag = {
+  ...bekendgemaakt,
+  toewijzing: {
+    toewijzingsnummer: 7,
+    aanbieder: 'Aanbieder Vlietdorp (synthetisch)',
+    redenNietViaBerichtenverkeer: null,
+    berichten: [
+      { aanleiding: 'bekendmaking', gemaaktOp: '2026-11-24T10:00:00.000Z', stand: 'afgekeurd', retourcodes: ['0001'] },
+      {
+        aanleiding: 'opnieuw versturen',
+        gemaaktOp: '2026-11-26T09:30:00.000Z',
+        stand: 'goedgekeurd',
+        retourcodes: [],
+      },
+    ],
+  },
+};
+
+/** Niet via het berichtenverkeer (OP003): een toewijzing met de reden, zonder bericht. */
+export const bekendgemaaktNietViaBerichtenverkeer: BeschikkingMetAanvraag = {
+  ...bekendgemaakt,
+  toewijzing: {
+    toewijzingsnummer: 8,
+    aanbieder: 'Aanbieder Vlietdorp (synthetisch)',
+    redenNietViaBerichtenverkeer: 'Synthetische reden: de opdracht is telefonisch afgestemd.',
+    berichten: [],
+  },
+};
 
 /** De functie en het mandaatbesluit zijn voor de gemeente niet ingesteld: vaststellen kan dan niet (R-030). */
 export const zonderMandaat: BeschikkingMetAanvraag = {

@@ -237,7 +237,9 @@ const raadplegingSchema = z.object({
     'melder namens',
     'overig',
   ]),
-  wat: z.enum(['bekeken', 'vastgelegd']),
+  wat: z.enum(['bekeken', 'vastgelegd', 'verstrekt']),
+  /** Alleen bij `verstrekt`: de naam van de aanbieder die de gegevens kreeg (R-031). */
+  aanbieder: z.string().optional(),
   doel: z.string(),
   aantal: z.number().int().positive(),
   meldingsdatum: z.string().nullable(),

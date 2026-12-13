@@ -99,10 +99,19 @@ export const ErBijGekomen = (filter: Regelfilter) =>
 export const TekstDieDeInwonerKreeg = () =>
   Question.about('de tekst die de inwoner kreeg', (actor) => zag(actor.name).tekst);
 
-/** Of elke regel alleen de vaste velden heeft: datum, rol, wat, doel, aantal en meldingsdatum (R-024, BE: geen ID). */
+/**
+ * Of elke regel alleen de vaste velden heeft: datum, rol, wat, doel, aantal en meldingsdatum (R-024, BE: geen ID). Bij
+ * een verstrekking aan de aanbieder hoort ook diens naam: een organisatie, geen medewerker (R-031 van wmo-aanvraag;
+ * ADR-0036, aanvulling 2026-12-12). De inwoner is gedeeld tussen scenario's (LES-0011), dus zo'n regel kan er staan.
+ */
 export const HeeftElkeRegelAlleenDeVasteVelden = () =>
   Question.about('of elke regel alleen de vaste velden heeft', (actor) =>
-    zag(actor.name).regels.every((r) => Object.keys(r).sort().join(',') === 'aantal,datum,doel,meldingsdatum,rol,wat'),
+    zag(actor.name).regels.every((r) => {
+      const velden = Object.keys(r).sort().join(',');
+      return r.wat === 'verstrekt'
+        ? velden === 'aanbieder,aantal,datum,doel,meldingsdatum,rol,wat'
+        : velden === 'aantal,datum,doel,meldingsdatum,rol,wat';
+    }),
   );
 
 /** De handelingen en doelen die de inwoner na het merkteken over zijn eigen raadplegingen in de audittrail zette. */

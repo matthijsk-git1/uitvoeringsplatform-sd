@@ -259,8 +259,13 @@ describe('GET /portaal/raadplegingen (R-024)', () => {
     expect(antwoord.status).toBe(200);
     const lijst = (await antwoord.json()) as Record<string, unknown>[];
     expect(lijst.length).toBeGreaterThan(0);
+    // Een verstrekking aan de aanbieder noemt ook de aanbieder (R-031); een andere test kan er een voor Kees maken.
     for (const regel of lijst)
-      expect(Object.keys(regel).sort()).toEqual(['aantal', 'datum', 'doel', 'meldingsdatum', 'rol', 'wat']);
+      expect(Object.keys(regel).sort()).toEqual(
+        regel['wat'] === 'verstrekt'
+          ? ['aanbieder', 'aantal', 'datum', 'doel', 'meldingsdatum', 'rol', 'wat']
+          : ['aantal', 'datum', 'doel', 'meldingsdatum', 'rol', 'wat'],
+      );
     const tekst = JSON.stringify(lijst);
     for (const verboden of [sub('fatima'), sub('daan'), melding.kees, persoon.kees, BSN_KEES, 'Synthetisch'])
       expect(tekst).not.toContain(verboden);

@@ -288,3 +288,63 @@ describe('R-024 per dag samengevat (WZ2 C), zoals GC-070', () => {
     expect(samenvatten([], ZELF)).toEqual([]);
   });
 });
+
+// Concept-case V-K13 (docs/context/wmo-aanvraag/wacht-op-plan/): de verstrekking aan de aanbieder (R-031, K6).
+describe('R-024 en R-031: de verstrekking aan de aanbieder (V-K13)', () => {
+  const verstrekking = spoor({
+    tijdstip: '2027-02-15T10:01:00Z',
+    actor: 'ketenverzender',
+    actortype: 'systeem',
+    handeling: 'verstrekken aan aanbieder',
+    doel: 'levering door aanbieder',
+    objecttype: 'uitgaand bericht',
+    melding: { id: 'M-1', meldingsdatum: '2027-01-11' },
+    aanbieder: 'Nagebootste aanbieder Vlietdorp',
+  });
+
+  it('V-K13: automatisch, verstrekt, het doel in gewone taal en de naam van de aanbieder; geen tijd of kenmerk', () => {
+    const regels = samenvatten([verstrekking], ZELF);
+
+    expect(regels).toEqual([
+      {
+        datum: '2027-02-15',
+        rol: 'automatisch',
+        wat: 'verstrekt',
+        doel: 'uw gegevens aan de zorgaanbieder geven die de voorziening levert',
+        aantal: 1,
+        meldingsdatum: '2027-01-11',
+        aanbieder: 'Nagebootste aanbieder Vlietdorp',
+      },
+    ]);
+    expect(JSON.stringify(regels)).not.toMatch(/ketenverzender|10:01|uitgaand bericht|M-1/);
+  });
+
+  it('een poging die mislukte (transportfout) is geen verstrekking en staat er niet', () => {
+    const mislukt = { ...verstrekking, handeling: 'verstrekken aan aanbieder mislukt' };
+    expect(samenvatten([mislukt], ZELF)).toEqual([]);
+    expect(isGetoond(mislukt, ZELF)).toBe(false);
+  });
+
+  it('de toewijzing en het retourbericht zijn vastgelegd, automatisch, zonder de naam van de aanbieder', () => {
+    const toewijzen = { ...verstrekking, handeling: 'toewijzen', objecttype: 'toewijzing' };
+    const retour = { ...verstrekking, handeling: 'retourbericht verwerken', tijdstip: '2027-02-15T12:00:00Z' };
+
+    const regels = samenvatten([toewijzen, retour], ZELF);
+
+    expect(regels).toHaveLength(1);
+    expect(regels[0]).toMatchObject({ rol: 'automatisch', wat: 'vastgelegd', aantal: 2 });
+    expect(regels[0]).not.toHaveProperty('aanbieder');
+  });
+
+  it('opnieuw versturen door de consulent (R-033) staat er als vastgelegd door de consulent', () => {
+    const opnieuw = spoor({
+      handeling: 'opnieuw versturen',
+      doel: 'besluit voorbereiden',
+      objecttype: 'toewijzing',
+      aanbieder: 'Nagebootste aanbieder Vlietdorp',
+    });
+    const [regel] = samenvatten([opnieuw], ZELF);
+    expect(regel).toMatchObject({ rol: 'consulent', wat: 'vastgelegd' });
+    expect(regel).not.toHaveProperty('aanbieder');
+  });
+});

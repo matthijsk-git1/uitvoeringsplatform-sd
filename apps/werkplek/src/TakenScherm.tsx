@@ -9,16 +9,17 @@ import { Tabel } from '@uitvoeringsplatform/design-system/tabel';
 import { type ReactNode, useCallback, useEffect, useState } from 'react';
 import { metPeildatum } from './adres';
 import { correctieverzoekAnker } from './anker';
-import { haalTaken, handelOverdrachtAf, type MijnTaak, type MijnTaken } from './bff/taken';
-import { aanleiding, taaksoort, tijdstip } from './opmaak';
+import { haalTaken, handelOverdrachtAf, type MijnTaak, type MijnTaken, verstuurOpnieuw } from './bff/taken';
+import { aanleiding, aanleidingRetourtaak, taaksoort, tijdstip } from './opmaak';
 
 // Mijn taken (W7; lofi-walking-skeleton.md): de open taken van de meldingen die aan jou zijn toegewezen, uit één
 // verzoek (`GET /api/taken`), in de volgorde van de API (de oudste eerst). Per taak de soort, de melding, de aanleiding
 // en sinds wanneer. Van een mogelijke dubbele persoon alleen dat de taak er is (besluit 4). Een overdracht handel je
 // hier af, met één klik en zonder vraag vooraf [P] (besluit 6, R-010); daarna de lijst opnieuw en een zin in de
 // statusregio. Een correctieverzoek handel je af op het verslag (R-017), een mogelijke dubbele persoon nog niet (V7).
-// Een taak `retourbericht` (R-032 van wmo-aanvraag) staat in de lijst; opnieuw versturen komt in stap C6. De lo-fi
-// noemt ook "afstemverzoek": dat heeft geen regel en bestaat niet.
+// Een taak `retourbericht` (R-032 van wmo-aanvraag) noemt of de aanbieder afkeurde (met de retourcodes) of niet
+// reageerde; je verstuurt de toewijzing hier opnieuw, met één klik [P] (R-033). De lo-fi noemt ook "afstemverzoek": dat
+// heeft geen regel en bestaat niet.
 
 const KOLOMMEN = [
   { kop: 'Taak' },
@@ -58,6 +59,50 @@ export function TakenScherm({ peildatum }: { peildatum: string | undefined }) {
     zetBezig(undefined);
   }
 
+  async function opnieuwVersturen(taak: MijnTaak) {
+    zetBezig(taak.id);
+    const uitkomst = await verstuurOpnieuw(taak.melding, taak.id).catch(() => ({
+      status: 0,
+      reden: null,
+      opnieuwVerstuurd: null,
+      opnieuwNa: null,
+    }));
+    zetBericht(berichtNaOpnieuwVersturen(taak.melding, uitkomst));
+    await laad();
+    zetBezig(undefined);
+  }
+
+  /** De ene handeling die bij de taak hoort: een overdracht afhandelen, of de toewijzing opnieuw versturen. */
+  function actieBij(t: MijnTaak): ReactNode {
+    if (t.soort === 'overdracht') {
+      return (
+        <Button
+          key="afhandelen"
+          purpose="secondary"
+          aria-label={`Overdracht van melding ${t.melding} van ${tijdstip(t.sinds)} afhandelen`}
+          disabled={bezig === t.id}
+          onClick={() => void afhandelen(t)}
+        >
+          Afhandelen
+        </Button>
+      );
+    }
+    if (t.soort === 'retourbericht') {
+      return (
+        <Button
+          key="opnieuw-versturen"
+          purpose="secondary"
+          aria-label={`Toewijzing van melding ${t.melding} opnieuw versturen naar de aanbieder`}
+          disabled={bezig === t.id}
+          onClick={() => void opnieuwVersturen(t)}
+        >
+          Opnieuw versturen
+        </Button>
+      );
+    }
+    return false;
+  }
+
   return (
     <>
       <Heading level={1}>Mijn taken</Heading>
@@ -82,19 +127,11 @@ export function TakenScherm({ peildatum }: { peildatum: string | undefined }) {
               <Link key="melding" href={metPeildatum(`/meldingen/${encodeURIComponent(t.melding)}`, peildatum)}>
                 {t.melding}
               </Link>,
-              aanleiding[t.soort],
+              t.soort === 'retourbericht' && t.retourbericht
+                ? aanleidingRetourtaak(t.retourbericht)
+                : aanleiding[t.soort],
               tijdstip(t.sinds),
-              t.soort === 'overdracht' && (
-                <Button
-                  key="afhandelen"
-                  purpose="secondary"
-                  aria-label={`Overdracht van melding ${t.melding} van ${tijdstip(t.sinds)} afhandelen`}
-                  disabled={bezig === t.id}
-                  onClick={() => void afhandelen(t)}
-                >
-                  Afhandelen
-                </Button>
-              ),
+              actieBij(t),
             ],
           }))}
         />
@@ -125,4 +162,37 @@ function berichtNaAfhandelen(melding: string, status: number, opnieuwNa: number 
       : `Melding ${melding} is even bezet. Probeer het over ${opnieuwNa} seconden opnieuw.`;
   }
   return `Afhandelen van de overdracht van melding ${melding} is niet gelukt. Probeer het opnieuw.`;
+}
+
+/** De zin in de statusregio na opnieuw versturen (R-033); de redenen zijn die van de API. */
+function berichtNaOpnieuwVersturen(
+  melding: string,
+  u: { status: number; reden: string | null; opnieuwVerstuurd: boolean | null; opnieuwNa: number | null },
+): string {
+  if (u.status === 200) {
+    return u.opnieuwVerstuurd === false
+      ? `De aanbieder keurde de toewijzing van melding ${melding} intussen goed. Er is niets opnieuw verstuurd; de taak is afgehandeld.`
+      : `De toewijzing van melding ${melding} wordt opnieuw naar de aanbieder verstuurd. De taak is afgehandeld.`;
+  }
+  if (u.status === 409) {
+    return u.reden === 'al een bericht onderweg'
+      ? `Voor melding ${melding} is al een nieuw bericht naar de aanbieder onderweg. Er is niets verstuurd.`
+      : `De toewijzing van melding ${melding} was al opnieuw verstuurd.`;
+  }
+  if (u.status === 422) {
+    if (u.reden === 'cliënt zonder BSN') {
+      return `De cliënt van melding ${melding} heeft geen BSN. De toewijzing is niet verstuurd.`;
+    }
+    if (u.reden === 'cliënt niet in de BRP') {
+      return `De BRP kent de cliënt van melding ${melding} niet. De toewijzing is niet verstuurd.`;
+    }
+    return `De toewijzing van melding ${melding} kan nu niet worden verstuurd. Neem contact op met beheer.`;
+  }
+  if (u.status === 404) return `Melding ${melding} is niet (meer) aan jou toegewezen. Er is niets verstuurd.`;
+  if (u.status === 503) {
+    return u.opnieuwNa === null
+      ? `Melding ${melding} is even bezet. Probeer het zo opnieuw.`
+      : `Melding ${melding} is even bezet. Probeer het over ${u.opnieuwNa} seconden opnieuw.`;
+  }
+  return `Opnieuw versturen van de toewijzing van melding ${melding} is niet gelukt. Probeer het opnieuw.`;
 }

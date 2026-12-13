@@ -8,7 +8,7 @@ import { datum } from './opmaak';
 
 // P5 Wie zag mijn gegevens (R-024, ADR-0036; docs/ontwerp/plan-wie-zag-mijn-gegevens.md, WZ1 tot en met WZ12). Per dag:
 // datum, de rol (geen naam, geen team), bekeken of vastgelegd, het aantal keer en het doel in gewone taal (WZ9), en de
-// melding als de regel daarbij hoort. De API beslist wat er staat; het scherm toont het. Een lijst, geen tabel (besluit
+// melding als de regel daarbij hoort. Bij een verstrekking aan de aanbieder ook diens naam (R-031 van wmo-aanvraag, K6). De API beslist wat er staat; het scherm toont het. Een lijst, geen tabel (besluit
 // Matthijs, 2026-12-06). Onderaan wat er niet staat (WZ1, WZ5, WZ7 B).
 
 const ROL: Record<Raadpleging['rol'], string> = {
@@ -23,7 +23,16 @@ const ROL: Record<Raadpleging['rol'], string> = {
   overig: 'Overig',
 };
 
-const WAT: Record<Raadpleging['wat'], string> = { bekeken: 'Bekeken', vastgelegd: 'Vastgelegd' };
+const WAT: Record<Raadpleging['wat'], string> = {
+  bekeken: 'Bekeken',
+  vastgelegd: 'Vastgelegd',
+  // R-031 (V-K13): de gegevens gingen naar de aanbieder; de naam van de aanbieder staat erbij als de API hem geeft.
+  verstrekt: 'Verstrekt',
+};
+
+/** "Verstrekt aan <aanbieder>" bij een verstrekking, anders alleen het woord. */
+const wat = (r: Raadpleging): string =>
+  r.wat === 'verstrekt' && r.aanbieder !== undefined ? `${WAT.verstrekt} aan ${r.aanbieder}` : WAT[r.wat];
 
 type Stand = { soort: 'laden' } | { soort: 'geladen'; regels: Raadpleging[] } | { soort: 'fout' };
 
@@ -44,8 +53,8 @@ export function RaadplegingenScherm() {
       </Paragraph>
       <Heading level={1}>Wie zag mijn gegevens?</Heading>
       <Paragraph>
-        Elke keer dat de gemeente uw gegevens bekijkt of vastlegt, leggen we vast wanneer, in welke rol en waarvoor.
-        Hieronder ziet u dat per dag.
+        Elke keer dat de gemeente uw gegevens bekijkt, vastlegt of aan een zorgaanbieder geeft, leggen we vast wanneer,
+        in welke rol en waarvoor. Hieronder ziet u dat per dag.
       </Paragraph>
       {stand.soort === 'laden' && <Paragraph>Bezig met laden…</Paragraph>}
       {stand.soort === 'fout' && (
@@ -66,7 +75,7 @@ export function RaadplegingenScherm() {
                 <dd>{ROL[r.rol]}</dd>
                 <dt>Wat</dt>
                 <dd>
-                  {WAT[r.wat]}, {r.aantal} keer
+                  {wat(r)}, {r.aantal} keer
                 </dd>
                 <dt>Waarvoor</dt>
                 <dd>{r.doel}</dd>

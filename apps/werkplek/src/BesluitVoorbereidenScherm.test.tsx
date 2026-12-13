@@ -5,6 +5,8 @@ import { gebruikNepBff, ok } from './test/nep-bff';
 import {
   aanvraagPerPost,
   bekendgemaakt,
+  bekendgemaaktNaAfkeur,
+  bekendgemaaktNietViaBerichtenverkeer,
   conceptOnvolledig,
   conceptVolledig,
   teruggestuurd,
@@ -301,7 +303,30 @@ describe('de conceptbeschikking (R-028)', () => {
     expect(verzoekenNaar(OPSLAAN)[0]?.body).not.toHaveProperty('nietViaBerichtenverkeer');
   });
 
-  it('niet via het berichtenverkeer (R-031) heeft hier nog geen veld: wat in het concept stond, gaat ongewijzigd mee', async () => {
+  it('niet via het berichtenverkeer (R-031, OP003): een ingevulde reden gaat mee; de reden leegmaken zet het uit', async () => {
+    bff.routes[BESCHIKKING] = ok(conceptVolledig);
+    bff.routes[OPSLAAN] = ok(conceptVolledig);
+    open();
+    await kaart('Wat je invult');
+    const reden = veld('Reden om de toewijzing niet via het berichtenverkeer te sturen (optioneel)');
+    expect((reden as HTMLTextAreaElement).value).toBe('');
+
+    fireEvent.change(reden, { target: { value: ' Synthetische reden. ' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Concept opslaan' }));
+    await screen.findByRole('status');
+    expect(verzoekenNaar(OPSLAAN)[0]?.body).toMatchObject({
+      nietViaBerichtenverkeer: true,
+      redenNietViaBerichtenverkeer: 'Synthetische reden.',
+    });
+
+    fireEvent.change(reden, { target: { value: '' } });
+    fireEvent.change(veld('Omvang: volume'), { target: { value: '5' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Concept opslaan' }));
+    await waitFor(() => expect(verzoekenNaar(OPSLAAN)).toHaveLength(2));
+    expect(verzoekenNaar(OPSLAAN)[1]?.body).not.toHaveProperty('nietViaBerichtenverkeer');
+  });
+
+  it('niet via het berichtenverkeer: de reden die in het concept stond, staat in het veld en gaat mee', async () => {
     const reden = 'Synthetische reden.';
     if (conceptVolledig.concept === null) throw new Error('het voorbeeld heeft geen concept');
     const met = { ...conceptVolledig, concept: { ...conceptVolledig.concept, redenNietViaBerichtenverkeer: reden } };
@@ -434,6 +459,52 @@ describe('de conceptbeschikking (R-028)', () => {
     open();
 
     expect(within(await kaart('Stand')).getByText(/^Goedgekeurd bij de toets/)).toBeDefined();
+  });
+
+  it('bekendgemaakt: de toewijzing met de aanbieder, het nummer en de stand van het bericht (R-031, R-032)', async () => {
+    bff.routes[BESCHIKKING] = ok(bekendgemaakt);
+    open();
+
+    const toewijzing = await kaart('Toewijzing aan de aanbieder');
+    expect(within(toewijzing).getByText('Aanbieder Vlietdorp (synthetisch)')).toBeDefined();
+    expect(within(toewijzing).getByText('7')).toBeDefined();
+    const berichten = within(toewijzing).getByRole('list', { name: 'Berichten naar de aanbieder' });
+    expect(
+      within(berichten)
+        .getAllByRole('listitem')
+        .map((li) => li.textContent),
+    ).toEqual([
+      'Toewijzingsbericht van 24 november 2026 om 11:00: Verstuurd; wacht op het retourbericht van de aanbieder.',
+    ]);
+  });
+
+  it('na een afkeur en opnieuw versturen: beide berichten, met de retourcode en waar opnieuw versturen kan (R-033)', async () => {
+    bff.routes[BESCHIKKING] = ok(bekendgemaaktNaAfkeur);
+    open();
+
+    const berichten = within(await kaart('Toewijzing aan de aanbieder')).getAllByRole('listitem');
+    expect(berichten.map((li) => li.textContent)).toEqual([
+      'Toewijzingsbericht van 24 november 2026 om 11:00: Afgekeurd door de aanbieder (retourcode 0001). Opnieuw versturen kan vanuit de taak in Mijn taken.',
+      'Opnieuw verstuurd van 26 november 2026 om 10:30: Goedgekeurd door de aanbieder.',
+    ]);
+  });
+
+  it('niet via het berichtenverkeer: de reden, en geen lijst met berichten (OP003)', async () => {
+    bff.routes[BESCHIKKING] = ok(bekendgemaaktNietViaBerichtenverkeer);
+    open();
+
+    const toewijzing = await kaart('Toewijzing aan de aanbieder');
+    expect(within(toewijzing).getByText(/gaat niet via het berichtenverkeer/)).toBeDefined();
+    expect(within(toewijzing).getByText('Synthetische reden: de opdracht is telefonisch afgestemd.')).toBeDefined();
+    expect(within(toewijzing).queryByRole('list')).toBeNull();
+  });
+
+  it('vóór het bekendmaken is er geen kaart met de toewijzing', async () => {
+    bff.routes[BESCHIKKING] = ok(wachtOpVaststellen);
+    open();
+
+    await kaart('Stand');
+    expect(screen.queryByRole('region', { name: 'Toewijzing aan de aanbieder' })).toBeNull();
   });
 
   it('bekendgemaakt: alleen lezen, geen formulier en geen knoppen', async () => {

@@ -81,3 +81,14 @@ medewerker had en wat er getoond wordt (R-024 in het voorstel). Geen kolom en ge
     worden opgelost, met een andere handeling; niet in dit ADR. [F]
 - Omkeerbaarheid: hoog. Van A naar B of C kan later, voor nieuwe regels; de afleiding blijft dan voor de oude nodig.
   De index kan weg zonder gevolgen voor de gegevens. [P]
+
+## Aanvulling bij de bouw (C6, 2026-12-12): de verstrekking aan de aanbieder
+
+- De adapter kent nu ook de objecttypes `toewijzing` en `uitgaand bericht` (ADR-0038): beide horen via de aanvraag bij
+  een melding, en dus bij de cliënt. [F]
+- Een derde waarde naast "bekeken" en "vastgelegd": `verstrekt`, bij de handeling `verstrekken aan aanbieder` (alleen
+  geschreven als de keten het bericht aannam). Alleen bij die waarde geeft de API een zevende veld `aanbieder`, de naam
+  van de organisatie; de vaste lijst van zes velden blijft voor elke andere regel gelden, met een test voor beide. [P]
+- De ontvanger noemen volgt uit B-020 art. 15 lid 1 onder c (de ontvangers aan wie de gegevens zijn verstrekt) [F];
+  een aanbieder is geen medewerker, dus de regel "nooit een naam van een medewerker" blijft overeind. [P]
+- Een mislukte poging (`... mislukt`) wordt niet getoond: er ging niets naar de aanbieder. [P]

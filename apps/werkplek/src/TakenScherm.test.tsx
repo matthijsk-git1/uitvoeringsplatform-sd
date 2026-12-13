@@ -3,7 +3,7 @@ import { beforeEach, describe, expect, it } from 'vitest';
 import { App } from './App';
 import { gebruikNepBff, ok } from './test/nep-bff';
 import { teamleider } from './voorbeelden/ik';
-import { geenTaken, takenVanElkeSoort } from './voorbeelden/taken';
+import { geenTaken, takenMetRetourbericht, takenVanElkeSoort } from './voorbeelden/taken';
 
 // Mijn taken (W7) op `/taken`, in elke toestand.
 
@@ -148,6 +148,91 @@ describe('een overdracht afhandelen (besluit 6)', () => {
 
     expect(await screen.findByText(zin)).toBeDefined();
     await waitFor(() => expect(bff.verzoeken.filter((v) => v.pad === '/api/taken')).toHaveLength(2));
+  });
+});
+
+describe('mijn taken: de taak retourbericht (R-032, R-033)', () => {
+  const OPNIEUW = 'Toewijzing van melding M-1 opnieuw versturen naar de aanbieder';
+  const ROUTE = 'POST /api/meldingen/M-1/taken/T-4/opnieuw-versturen';
+
+  beforeEach(() => {
+    bff.routes['GET /api/taken'] = ok(takenMetRetourbericht);
+  });
+
+  it('de aanleiding in woorden: afgekeurd met de retourcode, of uitgebleven; elk met de knop Opnieuw versturen', async () => {
+    open();
+
+    const gevonden = await rijen();
+    expect(gevonden.map((r) => [r[0], r[1], r[2]])).toEqual([
+      ['Retourbericht', 'M-1', 'De aanbieder keurde de toewijzing af (retourcode 0001).'],
+      ['Retourbericht', 'M-3', 'De aanbieder reageerde niet binnen drie werkdagen op de toewijzing.'],
+    ]);
+    expect(screen.getAllByRole('button', { name: /opnieuw versturen naar de aanbieder$/ })).toHaveLength(2);
+    expect(screen.queryByRole('button', { name: /afhandelen$/ })).toBeNull();
+  });
+
+  it('opnieuw versturen: POST met de CSRF-header, daarna de lijst opnieuw en een bevestiging in de statusregio', async () => {
+    let verstuurd = false;
+    bff.routes[ROUTE] = () => {
+      verstuurd = true;
+      return { status: 200, lichaam: { taak: 'T-4', status: 'afgehandeld', opnieuwVerstuurd: true } };
+    };
+    bff.routes['GET /api/taken'] = () =>
+      ok(verstuurd ? { taken: takenMetRetourbericht.taken.slice(1) } : takenMetRetourbericht)();
+    open();
+
+    fireEvent.click(await screen.findByRole('button', { name: OPNIEUW }));
+
+    expect(
+      (
+        await screen.findByText(
+          'De toewijzing van melding M-1 wordt opnieuw naar de aanbieder verstuurd. De taak is afgehandeld.',
+        )
+      ).closest('[role="status"]'),
+    ).not.toBeNull();
+    await waitFor(() => expect(screen.queryByRole('button', { name: OPNIEUW })).toBeNull());
+    const post = bff.verzoeken.find((v) => v.methode === 'POST');
+    expect(post?.pad).toBe('/api/meldingen/M-1/taken/T-4/opnieuw-versturen');
+    expect(post?.headers.get('x-werkplek')).toBe('1');
+  });
+
+  it.each([
+    [
+      200,
+      { taak: 'T-4', status: 'afgehandeld', opnieuwVerstuurd: false },
+      'De aanbieder keurde de toewijzing van melding M-1 intussen goed. Er is niets opnieuw verstuurd; de taak is afgehandeld.',
+    ],
+    [409, { reden: 'taak al afgehandeld' }, 'De toewijzing van melding M-1 was al opnieuw verstuurd.'],
+    [
+      409,
+      { reden: 'al een bericht onderweg' },
+      'Voor melding M-1 is al een nieuw bericht naar de aanbieder onderweg. Er is niets verstuurd.',
+    ],
+    [422, { reden: 'cliënt zonder BSN' }, 'De cliënt van melding M-1 heeft geen BSN. De toewijzing is niet verstuurd.'],
+    [
+      422,
+      { reden: 'cliënt niet in de BRP' },
+      'De BRP kent de cliënt van melding M-1 niet. De toewijzing is niet verstuurd.',
+    ],
+    [404, {}, 'Melding M-1 is niet (meer) aan jou toegewezen. Er is niets verstuurd.'],
+    [500, {}, 'Opnieuw versturen van de toewijzing van melding M-1 is niet gelukt. Probeer het opnieuw.'],
+  ])('de API antwoordt %i %j: een zin in de statusregio, de lijst opnieuw', async (status, lichaam, zin) => {
+    bff.routes[ROUTE] = () => ({ status, lichaam });
+    open();
+
+    fireEvent.click(await screen.findByRole('button', { name: OPNIEUW }));
+
+    expect(await screen.findByText(zin)).toBeDefined();
+    await waitFor(() => expect(bff.verzoeken.filter((v) => v.pad === '/api/taken')).toHaveLength(2));
+  });
+
+  it('even bezet (503): na hoeveel seconden het opnieuw kan', async () => {
+    bff.routes[ROUTE] = () => ({ status: 503, headers: { 'retry-after': '2' } });
+    open();
+
+    fireEvent.click(await screen.findByRole('button', { name: OPNIEUW }));
+
+    expect(await screen.findByText('Melding M-1 is even bezet. Probeer het over 2 seconden opnieuw.')).toBeDefined();
   });
 });
 

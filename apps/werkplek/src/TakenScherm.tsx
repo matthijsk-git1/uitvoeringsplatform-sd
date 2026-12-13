@@ -17,7 +17,8 @@ import { aanleiding, taaksoort, tijdstip } from './opmaak';
 // en sinds wanneer. Van een mogelijke dubbele persoon alleen dat de taak er is (besluit 4). Een overdracht handel je
 // hier af, met één klik en zonder vraag vooraf [P] (besluit 6, R-010); daarna de lijst opnieuw en een zin in de
 // statusregio. Een correctieverzoek handel je af op het verslag (R-017), een mogelijke dubbele persoon nog niet (V7).
-// De lo-fi noemt ook "uitgebleven retourbericht" en "afstemverzoek": die hebben geen regel en bestaan niet.
+// Een taak `retourbericht` (R-032 van wmo-aanvraag) staat in de lijst; opnieuw versturen komt in stap C6. De lo-fi
+// noemt ook "afstemverzoek": dat heeft geen regel en bestaat niet.
 
 const KOLOMMEN = [
   { kop: 'Taak' },

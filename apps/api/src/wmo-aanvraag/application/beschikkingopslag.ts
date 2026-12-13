@@ -3,6 +3,7 @@ import type { Kalenderdatum } from '../../wmo-melding/domain/kalenderdatum.js';
 import type { Voorziening } from '../domain/aanvraag.js';
 import type { Beschikkingtekst } from '../domain/beschikking.js';
 import type { Conceptinhoud, Toetsinstelling, Toetsuitkomst } from '../domain/conceptbeschikking.js';
+import type { BerichtVanToewijzing } from '../domain/opnieuw-versturen.js';
 import type { ProductVanGemeente, Toewijzing } from '../domain/toewijzing.js';
 import type { Aanvraagopslag, OpgeslagenAanvraag } from './aanvraagopslag.js';
 
@@ -30,7 +31,7 @@ export interface NieuwUitgaandBericht {
   readonly identificatie: string;
   /** De dag van `gemaaktOp` in Nederlandse tijd. */
   readonly dagtekening: Kalenderdatum;
-  readonly aanleiding: 'bekendmaking';
+  readonly aanleiding: 'bekendmaking' | 'opnieuw versturen';
   readonly inhoud: string;
   /** ISO-tijdstip. */
   readonly gemaaktOp: string;
@@ -119,6 +120,12 @@ export interface Beschikkingopslag extends Aanvraagopslag {
   /** Eén toewijzing per beschikking (unieke sleutel). */
   voegToewijzingToe(toewijzing: Toewijzing): Promise<void>;
   voegUitgaandBerichtToe(melding: string, bericht: NieuwUitgaandBericht): Promise<void>;
+  /** De toewijzing bij de melding (hoogstens één: één aanvraag per melding), of undefined. */
+  toewijzingBij(melding: string): Promise<Toewijzing | undefined>;
+  /** De synthetische AGB-code van een aanbieder, of undefined. */
+  agbCodeVan(aanbieder: string): Promise<string | undefined>;
+  /** Alle berichten van een toewijzing, het oudste eerst, met de uitkomst van het retourbericht; zonder inhoud. */
+  berichtenVan(toewijzing: string): Promise<BerichtVanToewijzing[]>;
 }
 
 export interface Beschikkingtransacties {

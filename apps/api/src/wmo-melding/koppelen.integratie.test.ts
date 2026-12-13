@@ -148,6 +148,7 @@ describe('koppelen in de database (R-006)', () => {
         id: expect.any(String) as string,
         soort: 'mogelijke dubbele persoon',
         correctieverzoek: null,
+        retourbericht: null,
         afgehandeld: null,
       },
     ]);

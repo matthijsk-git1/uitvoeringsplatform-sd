@@ -8,7 +8,7 @@ import { opnieuwAlsTransportfoutVoor, UITKOMSTEN_POGING } from '../../domain/ver
 
 // De uitgaande wachtrij voor de verzender (R-033, R-032; ADR-0038, optie 2A en 4A; migratie 0032). Draait als de rol
 // ketenverzender_<gemeente>: de wachtrij en de toewijzing lezen, een poging, een retourbericht en een auditregel
-// toevoegen. Twee verzenders tegelijk: elk bericht pas na pg_try_advisory_xact_lock; wie het slot niet krijgt, slaat
+// toevoegen, en een taak `retourbericht` (migratie 0034). Twee verzenders tegelijk: elk bericht pas na pg_try_advisory_xact_lock; wie het slot niet krijgt, slaat
 // het bericht over. De unieke index op de poging `aangenomen` en de sleutel van het retourbericht vangen de rest.
 
 /** [P] Hoogstens zoveel berichten per gemeente per ronde, per soort werk; de rest volgt in de volgende ronde. */
@@ -47,6 +47,32 @@ function opslagIn(trx: Transaction<Schema>, gemeente: GemeenteId): Verzendopslag
     heeftRetourbericht: async (bericht) =>
       (await trx.selectFrom('retourbericht').select('bericht').where('bericht', '=', bericht).executeTakeFirst()) !==
       undefined,
+    meldingBij: async (bericht) =>
+      (
+        await trx
+          .selectFrom('uitgaand_bericht as b')
+          .innerJoin('toewijzing_aanbieder as t', 't.id', 'b.toewijzing')
+          .select('t.melding')
+          .where('b.id', '=', bericht)
+          .executeTakeFirst()
+      )?.melding,
+    heeftRetourtaak: async (bericht) =>
+      (await trx.selectFrom('taak').select('id').where('uitgaand_bericht', '=', bericht).executeTakeFirst()) !==
+      undefined,
+    voegRetourtaakToe: async (taak) => {
+      await trx
+        .insertInto('taak')
+        .values({
+          soort: 'retourbericht',
+          melding: taak.melding,
+          persoon: null,
+          kandidaat: null,
+          correctieverzoek: null,
+          uitgaand_bericht: taak.bericht,
+          aanleiding: taak.aanleiding,
+        })
+        .execute();
+    },
     voegPogingToe: async (poging) => {
       await trx.insertInto('verzendpoging').values(poging).execute();
     },
@@ -120,8 +146,9 @@ export class VerzendOpslag implements Verzendtransacties {
           ),
         ),
       )
-      // [A] De oudste aanname eerst. Een bericht dat nooit antwoord krijgt blijft vooraan staan; boven PER_RONDE
-      // zulke berichten wachten nieuwere een ronde langer. In de PoC komt dat niet voor.
+      // [A] De oudste aanname eerst. Een bericht dat nooit antwoord krijgt blijft vooraan staan: met PER_RONDE of meer
+      // zulke berichten vraagt elke ronde dezelfde na en komen nieuwere niet aan de beurt. In de PoC komt dat niet
+      // voor; vóór een echte keten moet de verzender rouleren ([Q] in ADR-0038, aanvulling C5).
       .orderBy('p.tijdstip')
       .orderBy('b.id')
       .limit(PER_RONDE)

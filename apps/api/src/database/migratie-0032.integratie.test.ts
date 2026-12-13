@@ -5,6 +5,7 @@ import { leesBeheerConfiguratie, leesConfiguratie } from '../gemeente/configurat
 import { maakPostgresDatabase } from '../gemeente/gemeente-databases.js';
 import { EENHEDEN, FREQUENTIES } from '../wmo-aanvraag/domain/toewijzingsbericht.js';
 import * as m0032 from './migraties/0032-toewijzing-en-uitgaande-wachtrij.js';
+import * as m0034 from './migraties/0034-taak-retourbericht.js';
 import type { Schema } from './schema.js';
 
 // Migratie 0032 (R-031, R-032, R-033; ADR-0038, optie 2A, 3A en 4A): de toewijzing aan de aanbieder, de uitgaande
@@ -243,9 +244,15 @@ describe('migratie 0032: de toewijzing aan de aanbieder en de uitgaande wachtrij
         retourbericht: 'SI',
         audit: 'I',
         ...Object.fromEntries(BUITEN_BEREIK.map((t) => [t, ''])),
+        // Sinds migratie 0034 voegt de verzender de taak `retourbericht` toe (R-032).
+        taak: 'I',
       });
-      // Ook geen enkele kolom van wat buiten bereik is.
-      for (const tabel of BUITEN_BEREIK) expect(await leesbaar(trx, 'ketenverzender_vlietdorp', tabel)).toEqual([]);
+      // Ook geen enkele kolom van wat buiten bereik is; van een taak alleen of ze er is (migratie 0034).
+      for (const tabel of BUITEN_BEREIK) {
+        expect(await leesbaar(trx, 'ketenverzender_vlietdorp', tabel)).toEqual(
+          tabel === 'taak' ? ['id', 'soort', 'uitgaand_bericht'] : [],
+        );
+      }
       // De verzender van de ene gemeente bestaat niet als rol met rechten in deze database voor een andere gemeente.
       expect(await rechten(trx, 'ketenverzender_heuvelstad', ALLE)).toEqual(
         Object.fromEntries(ALLE.map((t) => [t, ''])),
@@ -550,6 +557,8 @@ describe('migratie 0032: de toewijzing aan de aanbieder en de uitgaande wachtrij
         1,
       );
 
+      // De taak `retourbericht` (migratie 0034) verwijst naar het uitgaande bericht: die gaat eerst terug.
+      await m0034.down(trx);
       await m0032.down(trx);
       await m0032.down(trx);
       const { rows } = await sql<{ aantal: string }>`

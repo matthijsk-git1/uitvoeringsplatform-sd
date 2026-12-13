@@ -2,6 +2,10 @@ import type { AuditRegel } from '../../audit/audittrail.js';
 import type { GemeenteId } from '../../gemeente/gemeente.js';
 import type { Doel } from '../../wmo-melding/domain/doel.js';
 import { eisDoel } from '../../wmo-melding/domain/rol-doel.js';
+import { kalenderdatum } from '../../wmo-melding/domain/kalenderdatum.js';
+import { meldingsdatumUit } from '../../wmo-melding/domain/meldingsdatum.js';
+import type { AanleidingRetourtaak } from '../../wmo-melding/domain/taak.js';
+import { retourberichtUitgebleven } from '../domain/retourtermijn.js';
 import {
   aanDeBeurt,
   OPNIEUW_NA_TRANSPORTFOUT_SECONDEN,
@@ -29,7 +33,12 @@ import { KETENVERZENDER } from './vaststellen.js';
 //   log: ze kan gegevens uit het bericht bevatten (KB-I3).
 // [A] Mislukt de transactie nadat de keten het bericht aannam, dan gaat het bij de volgende ronde nog eens, met
 // dezelfde identificatie; de keten keurt een dubbele af (TR056).
-// De taak bij een afkeur of een uitgebleven retourbericht volgt in stap C5.
+// - R-032: een afkeurend retourbericht wordt meteen een taak `retourbericht` bij de melding van de toewijzing, in
+//   dezelfde transactie. Blijft het retourbericht uit, dan ontstaat de taak op de eerste werkdag na de retourtermijn,
+//   gerekend vanaf de dag waarop de keten het bericht aannam (Nederlandse tijd), met een auditregel `retourbericht
+//   uitgebleven`. Hoogstens één taak per bericht. De taak noemt het bericht en de aanleiding, niets van de cliënt.
+// [A] Een dag buiten de feestdagentabel geeft een fout (ADR-0015); de ronde van die gemeente stopt dan en staat in
+// de log, tot de tabel is aangevuld.
 
 const DOEL: Doel = 'levering door aanbieder';
 const OBJECTTYPE = 'uitgaand bericht';
@@ -58,11 +67,21 @@ export interface NieuwRetourbericht {
   readonly ontvangenOp: string;
 }
 
+export interface NieuweRetourtaak {
+  readonly melding: string;
+  readonly bericht: string;
+  readonly aanleiding: AanleidingRetourtaak;
+}
+
 /** Binnen de transactie met het slot op één bericht. */
 export interface Verzendopslag {
   bericht(id: string): Promise<BerichtInWachtrij | undefined>;
   pogingen(bericht: string): Promise<Verzendpoging[]>;
   heeftRetourbericht(bericht: string): Promise<boolean>;
+  /** De melding van de toewijzing waar het bericht bij hoort; daar komt de taak (R-032). */
+  meldingBij(bericht: string): Promise<string | undefined>;
+  heeftRetourtaak(bericht: string): Promise<boolean>;
+  voegRetourtaakToe(taak: NieuweRetourtaak): Promise<void>;
   voegPogingToe(poging: NieuwePoging): Promise<void>;
   voegRetourberichtToe(retour: NieuwRetourbericht): Promise<void>;
   schrijfAudit(regel: AuditRegel): Promise<void>;
@@ -86,11 +105,13 @@ export interface Rondeverslag {
   readonly transportfouten: number;
   readonly goedgekeurd: number;
   readonly afgekeurd: number;
+  /** Berichten waarvan het retourbericht na de retourtermijn nog uitblijft en die nu een taak kregen (R-032). */
+  readonly uitgebleven: number;
   /** Berichten met een retourbericht dat niet is verwerkt: ongeldig, of het hoort niet bij het bericht (interne ID's). */
   readonly geweigerdeRetourberichten: readonly string[];
 }
 
-type Retouruitkomst = UitkomstRetour | 'geweigerd';
+type Retouruitkomst = UitkomstRetour | 'geweigerd' | 'uitgebleven' | 'geweigerd en uitgebleven';
 
 export class Ketenverzender {
   readonly #transacties: Verzendtransacties;
@@ -124,7 +145,7 @@ export class Ketenverzender {
     nu: string,
     naElkBericht: () => Promise<void> = async () => {},
   ): Promise<Rondeverslag> {
-    const telling = { aangenomen: 0, transportfout: 0, goedgekeurd: 0, afgekeurd: 0 };
+    const telling = { aangenomen: 0, transportfout: 0, goedgekeurd: 0, afgekeurd: 0, uitgebleven: 0 };
     const geweigerd: string[] = [];
 
     for (const id of await this.#transacties.teVersturen(gemeente, nu, this.#opnieuwNaSeconden)) {
@@ -141,8 +162,10 @@ export class Ketenverzender {
         this.#verwerkRetour(gemeente, id, nu, opslag),
       );
       await naElkBericht();
-      if (uitkomst === 'geweigerd') geweigerd.push(id);
-      else if (uitkomst !== undefined) telling[uitkomst] += 1;
+      if (uitkomst === undefined) continue;
+      if (uitkomst === 'geweigerd' || uitkomst === 'geweigerd en uitgebleven') geweigerd.push(id);
+      if (uitkomst === 'uitgebleven' || uitkomst === 'geweigerd en uitgebleven') telling.uitgebleven += 1;
+      if (uitkomst === 'goedgekeurd' || uitkomst === 'afgekeurd') telling[uitkomst] += 1;
     }
 
     return {
@@ -150,6 +173,7 @@ export class Ketenverzender {
       transportfouten: telling.transportfout,
       goedgekeurd: telling.goedgekeurd,
       afgekeurd: telling.afgekeurd,
+      uitgebleven: telling.uitgebleven,
       geweigerdeRetourberichten: geweigerd,
     };
   }
@@ -192,26 +216,32 @@ export class Ketenverzender {
     const bericht = await opslag.bericht(id);
     if (bericht === undefined) return undefined;
     // Binnen het slot opnieuw: alleen een bericht dat op retour wacht, en hoogstens één keer (IV028; KB-S2).
-    const aangenomen = (await opslag.pogingen(id)).some((p) => p.uitkomst === 'aangenomen');
-    if (!aangenomen || (await opslag.heeftRetourbericht(id))) return undefined;
+    const aangenomen = (await opslag.pogingen(id)).find((p) => p.uitkomst === 'aangenomen');
+    if (aangenomen === undefined || (await opslag.heeftRetourbericht(id))) return undefined;
+    /** Geen bruikbaar retourbericht in deze ronde: is de retourtermijn voorbij, dan nu de taak (R-032). */
+    const zonderRetour = async (geweigerd: boolean): Promise<Retouruitkomst | undefined> => {
+      const taak = await this.#taakBijUitblijven(id, aangenomen.tijdstip, nu, opslag);
+      if (geweigerd) return taak ? 'geweigerd en uitgebleven' : 'geweigerd';
+      return taak ? 'uitgebleven' : undefined;
+    };
 
     let inhoud: string | undefined;
     try {
       inhoud = await this.#binnenDeTijd(this.#keten.haalRetourOp(gemeente, bericht));
     } catch {
-      // De volgende ronde vraagt het opnieuw; blijft het uit, dan volgt de taak na de retourtermijn (R-032, stap C5).
-      return undefined;
+      // De volgende ronde vraagt het opnieuw.
+      return zonderRetour(false);
     }
-    if (inhoud === undefined) return undefined;
+    if (inhoud === undefined) return zonderRetour(false);
 
     let retour;
     try {
       retour = this.#formaat.leesRetourbericht(inhoud);
     } catch (fout) {
-      if (fout instanceof OngeldigBericht) return 'geweigerd';
+      if (fout instanceof OngeldigBericht) return zonderRetour(true);
       throw fout;
     }
-    if (!retourPastBij(bericht, retour)) return 'geweigerd';
+    if (!retourPastBij(bericht, retour)) return zonderRetour(true);
 
     await opslag.voegRetourberichtToe({
       bericht: id,
@@ -222,7 +252,27 @@ export class Ketenverzender {
       ontvangenOp: nu,
     });
     await opslag.schrijfAudit(this.#auditregel('retourbericht verwerken', id));
+    // R-032: een afkeur wordt meteen een taak; was er al een taak omdat het antwoord uitbleef, dan blijft het bij die.
+    if (retour.uitkomst === 'afgekeurd') await this.#voegTaakToe(id, 'afgekeurd', opslag);
     return retour.uitkomst;
+  }
+
+  /** Maakt de taak `uitgebleven` als de retourtermijn voorbij is en er nog geen taak is; zegt of dat gebeurde. */
+  async #taakBijUitblijven(id: string, aangenomenOp: string, nu: string, opslag: Verzendopslag): Promise<boolean> {
+    const verzenddag = kalenderdatum(meldingsdatumUit(aangenomenOp));
+    const peildatum = kalenderdatum(meldingsdatumUit(nu));
+    if (!retourberichtUitgebleven(verzenddag, peildatum)) return false;
+    if (!(await this.#voegTaakToe(id, 'uitgebleven', opslag))) return false;
+    await opslag.schrijfAudit(this.#auditregel('retourbericht uitgebleven', id));
+    return true;
+  }
+
+  async #voegTaakToe(id: string, aanleiding: AanleidingRetourtaak, opslag: Verzendopslag): Promise<boolean> {
+    if (await opslag.heeftRetourtaak(id)) return false;
+    const melding = await opslag.meldingBij(id);
+    if (melding === undefined) throw new Error('Een uitgaand bericht zonder toewijzing in de database');
+    await opslag.voegRetourtaakToe({ melding, bericht: id, aanleiding });
+    return true;
   }
 
   #auditregel(handeling: string, bericht: string): AuditRegel {

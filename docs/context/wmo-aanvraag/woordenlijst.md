@@ -38,6 +38,7 @@ voorstel [P] tot ADR-0037 en ADR-0038 besloten zijn.
 | Uitgaande wachtrij | `UitgaandBericht` | De berichten van een gemeente die nog verstuurd moeten worden of op een retourbericht wachten. | R-033 [P]; ADR-0038 |
 | Ketenverzender | `Ketenverzender` | De systeemactor en het proces dat berichten uit de uitgaande wachtrij aan de keten aanbiedt en retourberichten verwerkt. Maakt zelf geen bericht. | R-033 [P]; ADR-0038, optie 4A |
 | Verzendpoging | `Verzendpoging` | Eén poging om een bericht aan de keten aan te bieden, met de uitkomst `aangenomen` of `transportfout`. Alleen `aangenomen` telt als verstrekking. | R-033 [P]; ADR-0038 |
+| Opnieuw versturen | `ToewijzingOpnieuwVersturen` | De handeling waarmee de consulent van de melding, vanuit een taak `retourbericht`, een nieuw bericht voor dezelfde toewijzing in de wachtrij zet: een nieuwe identificatie, hetzelfde toewijzingsnummer. | R-033 [P]; B-002 TR056, IV066 [F]; ADR-0038, optie 7A |
 | Transportfout | `transportfout` | Het bericht kwam niet bij de keten aan, of de keten gaf een technische fout. De verzender biedt hetzelfde bericht later opnieuw aan. | R-033 [P] |
 | Nagebootste keten | `NagebootsteKeten` | De nabootsing van het berichtenverkeer in de PoC, in het proces van de ketenverzender. Er gaat niets naar buiten. | ADR-0038, optie 5A [P] |
 | Aanbieder | `Aanbieder` | De organisatie die zich tegenover het college heeft verbonden een maatwerkvoorziening te leveren. In de PoC één nagebootste aanbieder per gemeente. | B-001 art. 5.2.1 lid 2 onder a [F]; R-031 |

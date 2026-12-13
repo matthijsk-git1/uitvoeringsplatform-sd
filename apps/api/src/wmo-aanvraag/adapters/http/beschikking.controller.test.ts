@@ -23,7 +23,8 @@ import type { Beschikkingtransacties } from '../../application/beschikkingopslag
 import { Besluiten } from '../../application/besluiten.js';
 import { GeheugenAanvraagopslag } from '../../application/geheugen-aanvraagopslag.testhulp.js';
 import { BeschikkingVaststellen } from '../../application/vaststellen.js';
-import { BeschikkingController, BesluitenController } from './beschikking.controller.js';
+import { ToewijzingOpnieuwVersturen } from '../../application/opnieuw-versturen.js';
+import { BeschikkingController, BesluitenController, ToewijzingController } from './beschikking.controller.js';
 
 // De routes van de conceptbeschikking en de toets over HTTP (R-028, R-029; ADR-0037), met de echte guards en
 // tokencontrole en de opslag in het geheugen. De negatieve gevallen (security.md): zonder token 401; de verkeerde rol
@@ -47,7 +48,7 @@ const perGemeente: Beschikkingtransacties = {
 };
 
 @Module({
-  controllers: [BeschikkingController, BesluitenController],
+  controllers: [BeschikkingController, BesluitenController, ToewijzingController],
   providers: [
     { provide: BeschikkingVoorbereiden, useValue: new BeschikkingVoorbereiden(perGemeente, () => NU) },
     { provide: Besluiten, useValue: new Besluiten(perGemeente, () => NU) },
@@ -57,6 +58,21 @@ const perGemeente: Beschikkingtransacties = {
         perGemeente,
         () => NU,
         () => 'BER-1',
+        new GesimuleerdeBrp({ vlietdorp: { [TESTINWONERS.kees.bsn]: alsBrpPersoon(TESTINWONERS.kees) } }),
+        {
+          maakToewijzingsbericht: () => '<nagebootst/>',
+          leesRetourbericht: () => {
+            throw new Error('niet in deze test');
+          },
+        },
+      ),
+    },
+    {
+      provide: ToewijzingOpnieuwVersturen,
+      useValue: new ToewijzingOpnieuwVersturen(
+        perGemeente,
+        () => NU,
+        () => 'UB-2',
         new GesimuleerdeBrp({ vlietdorp: { [TESTINWONERS.kees.bsn]: alsBrpPersoon(TESTINWONERS.kees) } }),
         {
           maakToewijzingsbericht: () => '<nagebootst/>',
@@ -103,6 +119,9 @@ beforeEach(() => {
   opslag.berichten = [];
   opslag.toewijzingen = [];
   opslag.uitgaand = [];
+  opslag.retouren = new Map();
+  opslag.retourtaken = [];
+  opslag.taakafhandelingen = [];
   opslag.bsns = new Map([['P-1', TESTINWONERS.kees.bsn]]);
   opslag.instemmingen = new Set(['P-1']);
   opslag.cliënten = new Map([['M-1', 'P-1']]);
@@ -560,6 +579,111 @@ describe('vaststellen en bekendmaken over HTTP (R-030)', () => {
       400,
     );
     expect(opslag.beschikkingen).toEqual([]);
+    expect(handelingen()).toEqual([]);
+  });
+});
+
+describe('opnieuw versturen over HTTP (R-033)', () => {
+  const PAD = '/meldingen/M-1/taken/TAAK-1/opnieuw-versturen';
+
+  /** De beschikking is bekendgemaakt, bericht UB-1 is afgekeurd en er is een open taak TAAK-1 bij M-1. */
+  beforeEach(() => {
+    opslag.meldingen = opslag.meldingen.map((m) => ({ ...m, status: 'afgerond' }));
+    opslag.toewijzingen = [
+      {
+        id: 'TW-1',
+        aanvraag: 'A-1',
+        melding: 'M-1',
+        toewijzingsnummer: 7,
+        aanbieder: 'aanbieder-vlietdorp',
+        categorie: '02',
+        code: 'VB01',
+        toegewezenOp: '2027-02-08T10:00:00.000Z',
+        ingangsdatum: kalenderdatum('2027-03-01'),
+        einddatum: kalenderdatum('2027-08-31'),
+        omvang: { volume: 2, eenheid: 'uur', frequentie: 'per week' },
+        redenNietViaBerichtenverkeer: null,
+      },
+    ];
+    opslag.uitgaand = [
+      {
+        id: 'UB-1',
+        toewijzing: 'TW-1',
+        soort: 'WMO301',
+        identificatie: '41',
+        dagtekening: kalenderdatum('2027-02-08'),
+        aanleiding: 'bekendmaking',
+        inhoud: '<nagebootst/>',
+        gemaaktOp: '2027-02-08T10:00:00.000Z',
+      },
+    ];
+    opslag.laatsteBerichtidentificatie = 41;
+    opslag.retouren = new Map([['UB-1', 'afgekeurd']]);
+    opslag.retourtaken = [{ id: 'TAAK-1', melding: 'M-1', uitgaandBericht: 'UB-1' }];
+  });
+
+  it('de consulent van de melding: 200 met vaste velden; no-store; een nieuw bericht, de taak afgehandeld, één auditregel', async () => {
+    const antwoord = await vraag('POST', PAD, await fatima());
+
+    expect(antwoord.status).toBe(200);
+    expect(antwoord.headers.get('cache-control')).toBe('no-store');
+    expect(await antwoord.json()).toEqual({ taak: 'TAAK-1', status: 'afgehandeld', opnieuwVerstuurd: true });
+    expect(opslag.uitgaand.map((u) => [u.id, u.identificatie, u.aanleiding])).toEqual([
+      ['UB-1', '41', 'bekendmaking'],
+      ['UB-2', '42', 'opnieuw versturen'],
+    ]);
+    expect(opslag.taakafhandelingen).toEqual([{ taak: 'TAAK-1', door: 'u-fatima', tijdstip: NU }]);
+    expect(handelingen()).toEqual(['vlietdorp: u-fatima opnieuw versturen toewijzing TW-1']);
+  });
+
+  it('een tweede keer: 409 met de reden en een auditregel; geen derde bericht', async () => {
+    await vraag('POST', PAD, await fatima());
+    opslag.audit = [];
+
+    const antwoord = await vraag('POST', PAD, await fatima());
+
+    expect(antwoord.status).toBe(409);
+    expect(await antwoord.json()).toMatchObject({ reden: 'taak al afgehandeld' });
+    expect(opslag.uitgaand).toHaveLength(2);
+    expect(handelingen()).toEqual(['vlietdorp: u-fatima opnieuw versturen geweigerd toewijzing TW-1']);
+  });
+
+  it('de cliënt heeft geen BSN: 422 met de reden; de taak blijft open', async () => {
+    opslag.bsns = new Map();
+
+    const antwoord = await vraag('POST', PAD, await fatima());
+
+    expect(antwoord.status).toBe(422);
+    expect(await antwoord.json()).toMatchObject({ reden: 'cliënt zonder BSN' });
+    expect(opslag.taakafhandelingen).toEqual([]);
+  });
+
+  it('zonder toewijzing van de melding, zonder de rol consulent, en een onbekende taak: 404 met een auditregel, niets geschreven', async () => {
+    expect((await vraag('POST', PAD, await token('u-daan', ['consulent']))).status).toBe(404);
+    expect((await vraag('POST', PAD, await tara())).status).toBe(404);
+    expect((await vraag('POST', '/meldingen/M-1/taken/TAAK-404/opnieuw-versturen', await fatima())).status).toBe(404);
+
+    expect(opslag.uitgaand).toHaveLength(1);
+    expect(opslag.taakafhandelingen).toEqual([]);
+    expect(handelingen()).toEqual([
+      'vlietdorp: u-daan opnieuw versturen geweigerd melding M-1',
+      'vlietdorp: u-tara opnieuw versturen geweigerd melding M-1',
+      'vlietdorp: u-fatima opnieuw versturen geweigerd melding M-1',
+    ]);
+  });
+
+  it('een consulent van Heuvelstad: 404 met een auditregel in Heuvelstad, niets in Vlietdorp', async () => {
+    expect((await vraag('POST', PAD, await token('u-fatima', ['consulent'], 'heuvelstad'))).status).toBe(404);
+
+    expect(opslag.uitgaand).toHaveLength(1);
+    expect(handelingen()).toEqual(['heuvelstad: u-fatima opnieuw versturen geweigerd melding M-1']);
+  });
+
+  it('een inwoner: 403; zonder token: 401; een ongeldig ID: 400; alle zonder auditregel', async () => {
+    expect((await vraag('POST', PAD, await inwoner())).status).toBe(403);
+    expect((await vraag('POST', PAD, undefined)).status).toBe(401);
+    expect((await vraag('POST', '/meldingen/M-1/taken/a%20b/opnieuw-versturen', await fatima())).status).toBe(400);
+    expect(opslag.uitgaand).toHaveLength(1);
     expect(handelingen()).toEqual([]);
   });
 });

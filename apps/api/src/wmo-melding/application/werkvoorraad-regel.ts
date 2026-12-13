@@ -117,5 +117,12 @@ function opTermijn<T extends WerkvoorraadRegel>(regels: readonly T[]): T[] {
  */
 export function sorteer<T extends WerkvoorraadRegel>(regels: readonly T[]): T[] {
   const uitgevoerd = (r: T) => r.termijnstatus === ONDERZOEK_UITGEVOERD.status;
-  return [...opTermijn(regels.filter((r) => !uitgevoerd(r))), ...opTermijn(regels.filter(uitgevoerd))];
+  // Een afgeronde melding (alleen in de teamwerkvoorraad, met een open taak; ADR-0038, optie 6A) heeft geen termijn
+  // meer en komt na alles wat nog loopt.
+  const afgerond = (r: T) => r.status === 'afgerond';
+  return [
+    ...opTermijn(regels.filter((r) => !uitgevoerd(r) && !afgerond(r))),
+    ...opTermijn(regels.filter((r) => uitgevoerd(r) && !afgerond(r))),
+    ...opTermijn(regels.filter(afgerond)),
+  ];
 }

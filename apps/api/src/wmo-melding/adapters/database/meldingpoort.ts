@@ -78,5 +78,21 @@ export function meldingpoortIn(trx: Transaction<Schema>): Meldingpoort {
         onderwerpen: await onderwerpenVan(trx, kop.id, laatste.versie),
       };
     },
+    retourtaak: async (melding, taak) => {
+      const rij = await trx
+        .selectFrom('taak')
+        .leftJoin('taakafhandeling', 'taakafhandeling.taak', 'taak.id')
+        .select(['taak.id', 'taak.uitgaand_bericht', 'taakafhandeling.tijdstip'])
+        .where('taak.melding', '=', melding)
+        .where('taak.id', '=', taak)
+        .where('taak.soort', '=', 'retourbericht')
+        .executeTakeFirst();
+      if (rij === undefined || rij.uitgaand_bericht === null) return undefined;
+      return { id: rij.id, uitgaandBericht: rij.uitgaand_bericht, afgehandeld: rij.tijdstip !== null };
+    },
+    // De primaire sleutel op `taak` is het tweede slot (ADR-0029).
+    handelTaakAf: async (_melding, taak, door, tijdstip) => {
+      await trx.insertInto('taakafhandeling').values({ taak, afgehandeld_door: door, tijdstip }).execute();
+    },
   };
 }

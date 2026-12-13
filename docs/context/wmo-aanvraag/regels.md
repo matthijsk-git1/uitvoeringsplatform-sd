@@ -462,8 +462,21 @@ Labels: [F] feit met bron, [P] voorstel of eigen productregel, [A] aanname, [Q] 
   `apps/api/src/wmo-aanvraag/adapters/iwmo/wmo302.ts`, na de toets tegen de XSD (stap C1). Het verwerken: de
   verzender (`application/ketenverzender.ts`, stap C4) vraagt de keten om het retourbericht bij elk bericht dat is
   aangenomen, toetst het, bewaart de uitkomst en de retourcodes en schrijft de auditregel `retourbericht verwerken`
-  (object: het uitgaande bericht). Wat bij een bericht hoort: `domain/verzending.ts`. De termijn en de taak: nog niet
-  gebouwd (stap C5)
+  (object: het uitgaande bericht). Wat bij een bericht hoort: `domain/verzending.ts`. De retourtermijn:
+  `domain/retourtermijn.ts` (`bepaalRetourtermijn`, `retourberichtUitgebleven`; de verzenddag is de dag van de poging
+  `aangenomen`, in Nederlandse tijd). De taak: de verzender maakt haar in dezelfde ronde (`ketenverzender.ts`; de rol
+  mag alleen toevoegen aan `taak`, migratie 0034), hoogstens één per bericht (unieke index); bij `uitgebleven` met de
+  auditregel `retourbericht uitgebleven`. De taak in mijn taken en bij de zaak, met de aanleiding en de retourcodes:
+  `apps/api/src/wmo-melding/domain/taak.ts` (`Retourtaak`). Een afgeronde melding met een open taak staat in de
+  teamwerkvoorraad en kan worden herverdeeld en overgedragen (ADR-0038, optie 6A; R-010 van wmo-melding), zonder
+  termijn en onderaan (stap C5)
+- Open vragen bij de bouw (stap C5):
+  - [Q] Een bericht dat alleen transportfouten geeft, is nooit verzonden: de retourtermijn begint niet en er komt geen
+    taak. Of daar een eigen signaal voor moet komen, is niet besloten.
+  - [Q] Na een taak `uitgebleven` blijft de verzender het retourbericht van dat bericht ophalen. Komt het alsnog, dan
+    wordt het bewaard; een afkeur maakt dan geen tweede taak.
+  - [A] Valt de verzenddag of een dag van de retourtermijn in een jaar dat de feestdagentabel niet dekt, dan mislukt
+    de ronde met een fout in de log (zoals R-001).
 
 ## R-033 Opnieuw versturen zonder dubbel bericht
 
@@ -495,4 +508,18 @@ Labels: [F] feit met bron, [P] voorstel of eigen productregel, [A] aanname, [Q] 
   verzender in `application/ketenverzender.ts`, als eigen proces (`apps/api/src/ketenverzender/main.ts`) met de rol
   `ketenverzender_<gemeente>`: per bericht een slot, een rij per poging en een auditregel `verstrekken aan aanbieder`
   (bij een transportfout `verstrekken aan aanbieder mislukt`); de nagebootste keten in
-  `adapters/keten/nagebootste-keten.ts` (stap C4). De handeling `opnieuw versturen`: nog niet gebouwd (stap C5)
+  `adapters/keten/nagebootste-keten.ts` (stap C4). De handeling `opnieuw versturen`:
+  `application/opnieuw-versturen.ts` met het oordeel in `domain/opnieuw-versturen.ts`, route
+  `POST /meldingen/:id/taken/:taak/opnieuw-versturen` (stap C5). Ze maakt het bericht opnieuw uit de toewijzing en de
+  cliënt zoals de BRP hem dan kent, want de app-rol leest de XML van het oude bericht niet (ADR-0038, optie 3A); de
+  dagtekening is de dag van de handeling, de toewijzingsdatum en -tijd blijven het tijdstip van bekendmaken. Het doel
+  is `besluit voorbereiden` [A] (ADR-0038, optie 7A). Twee tegelijk: `beschikking.integratie.test.ts` (V-K12)
+- Open vragen bij de bouw (stap C5):
+  - [P] Keurde de aanbieder het bericht intussen toch goed (na een taak `uitgebleven`), dan maakt de handeling geen
+    nieuw bericht en handelt ze alleen de taak af, met de auditregel `taak afhandelen`. [Q] Is dat de bedoeling, of
+    hoort de taak dan vanzelf te vervallen?
+  - [Q] Een taak `retourbericht` kan alleen worden afgehandeld door opnieuw te versturen. Wil de consulent niet
+    opnieuw versturen (bijvoorbeeld omdat de zorg anders is geregeld), dan blijft de taak open.
+  - [Q] Na opnieuw versturen blijft de verzender ook het retourbericht van het oude bericht ophalen; een late
+    goedkeuring daarvan zou naast het nieuwe bericht staan.
+  - [Q] De cliënt zonder BSN of onbekend in de BRP op het moment van opnieuw versturen: `422`, de taak blijft open.

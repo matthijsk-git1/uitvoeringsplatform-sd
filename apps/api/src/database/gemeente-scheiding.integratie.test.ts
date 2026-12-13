@@ -58,6 +58,8 @@ describe('scheiding tussen gemeenten', () => {
       eersteVerstrekking: null,
       // Nog geen aanvraag (R-025; voor de lopende termijn, R-027).
       aanvraagdatum: null,
+      // Geen open taak (ADR-0038, optie 6A; voor de teamwerkvoorraad).
+      openTaak: false,
     });
     expect(await opslag.haal(heuvelstad, id)).toBeUndefined();
   });

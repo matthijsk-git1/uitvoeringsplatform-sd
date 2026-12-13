@@ -96,6 +96,10 @@ Optie B.
   haar, de app-rol krijgt niets. De verzender verbindt met `leesKetenverzenderConfiguratie`
   (`KETENVERZENDER_<NAAM>_PASSWORD`). `migratie-0033.integratie.test.ts` en `ketenverzender.integratie.test.ts`
   toetsen de rechten. [F]
+- Aanvulling (2026-12-12, ADR-0038 stap C5, migratie 0034): de rol `ketenverzender_<naam>` mag toevoegen aan `taak`
+  (de taak `retourbericht`, R-032) en leest daarvan alleen `id`, `soort` en `uitgaand_bericht`, om te zien of de taak
+  er al is. Ze handelt geen taak af. `migratie-0034.integratie.test.ts` en `migratie-0032.integratie.test.ts` toetsen
+  de rechten. [F]
 
 ## Gevolgen
 

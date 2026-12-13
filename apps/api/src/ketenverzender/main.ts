@@ -79,11 +79,13 @@ while (!stoppen) {
   for (const { gemeente } of configuratie.gemeenten) {
     try {
       const verslag = await verzender.ronde(gemeente, nuAlsTijdstip(), klop);
-      const iets = verslag.aangenomen + verslag.transportfouten + verslag.goedgekeurd + verslag.afgekeurd > 0;
+      const iets =
+        verslag.aangenomen + verslag.transportfouten + verslag.goedgekeurd + verslag.afgekeurd + verslag.uitgebleven >
+        0;
       if (eerste || iets) {
         log.info(
           gemeente,
-          `${eerste ? 'eerste ' : ''}ronde klaar (aangenomen ${verslag.aangenomen}, transportfout ${verslag.transportfouten}, retour goedgekeurd ${verslag.goedgekeurd}, retour afgekeurd ${verslag.afgekeurd})`,
+          `${eerste ? 'eerste ' : ''}ronde klaar (aangenomen ${verslag.aangenomen}, transportfout ${verslag.transportfouten}, retour goedgekeurd ${verslag.goedgekeurd}, retour afgekeurd ${verslag.afgekeurd}, retour uitgebleven ${verslag.uitgebleven})`,
         );
       }
       for (const bericht of verslag.geweigerdeRetourberichten) {

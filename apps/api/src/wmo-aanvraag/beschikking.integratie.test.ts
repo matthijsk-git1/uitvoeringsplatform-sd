@@ -15,6 +15,7 @@ import { IwmoXsd } from './adapters/iwmo/xsd.js';
 import { BeschikkingVoorbereiden } from './application/beschikking-voorbereiden.js';
 import { Besluiten } from './application/besluiten.js';
 import { BeschikkingGeweigerd, GeenRol, StandVeranderd } from './application/dossier.js';
+import { OpnieuwVersturenKanNiet, ToewijzingOpnieuwVersturen } from './application/opnieuw-versturen.js';
 import { BeschikkingVaststellen } from './application/vaststellen.js';
 
 // De conceptbeschikking en de toets (R-028, R-029; ADR-0037) tegen de echte database, met de app-rol: Vlietdorp
@@ -838,5 +839,155 @@ describe('vaststellen en bekendmaken (R-030)', () => {
     expect(f).toBeInstanceOf(BeschikkingGeweigerd);
     expect(f).toMatchObject({ reden: 'niet aangeboden' });
     expect(await statusVan(vd, melding)).toBe('in behandeling');
+  });
+});
+
+describe('opnieuw versturen (R-033)', () => {
+  /** 2027-02-17 om 09:30 Nederlandse tijd (V-K11). */
+  const OPNIEUW = '2027-02-17T08:30:00.000Z';
+  const opnieuw = () =>
+    new ToewijzingOpnieuwVersturen(
+      new AanvraagOpslag(databases),
+      () => OPNIEUW,
+      randomUUID,
+      brp,
+      new IwmoBerichten(xsd),
+    );
+
+  /**
+   * Een bekendgemaakte beschikking met een bericht dat de aanbieder afkeurde, en de open taak `retourbericht` die de
+   * verzender daarbij maakt. De beheerrol zet de poging, het retourbericht en de taak neer, zoals de verzender dat doet.
+   */
+  async function afgekeurdBericht() {
+    const zaak = await maakZaak(vd, FATIMA.id, 'begeleiding', true);
+    await stemIn(vd, zaak.persoon);
+    await voorbereiden().opslaan(FATIMA, zaak.melding, CONCEPT);
+    await voorbereiden().aanbieden(FATIMA, zaak.melding, { versie: 1 });
+    await besluiten().keurGoed(TARA, zaak.aanvraag, { versie: 1 });
+    await vaststellen().stelVast(TARA, zaak.aanvraag, { versie: 1 });
+    const toewijzing = (await toewijzingenBij(vd, zaak.aanvraag))[0];
+    if (toewijzing === undefined) throw new Error('Geen toewijzing na het bekendmaken');
+    const eerste = (await uitgaandBij(vd, toewijzing.id))[0];
+    if (eerste === undefined) throw new Error('Geen bericht na het bekendmaken');
+    await vd
+      .insertInto('verzendpoging')
+      .values({ bericht: eerste.id, volgnummer: 1, tijdstip: '2027-02-15T10:01:00.000Z', uitkomst: 'aangenomen' })
+      .execute();
+    await vd
+      .insertInto('retourbericht')
+      .values({
+        bericht: eerste.id,
+        uitkomst: 'afgekeurd',
+        retourcodes: ['0001'],
+        identificatie_retour: `R${eerste.identificatie}`.slice(0, 12),
+        dagtekening_retour: '2027-02-16',
+        ontvangen_op: '2027-02-16T09:00:00.000Z',
+      })
+      .execute();
+    const taak = (
+      await vd
+        .insertInto('taak')
+        .values({ soort: 'retourbericht', melding: zaak.melding, uitgaand_bericht: eerste.id, aanleiding: 'afgekeurd' })
+        .returning('id')
+        .executeTakeFirstOrThrow()
+    ).id;
+    return { ...zaak, toewijzing, eerste, taak };
+  }
+
+  const afhandelingenVan = (taak: string) =>
+    vd.selectFrom('taakafhandeling').select(['afgehandeld_door']).where('taak', '=', taak).execute();
+
+  it('V-K11: een nieuw bericht met een andere identificatie en hetzelfde toewijzingsnummer; de taak afgehandeld; één auditregel', async () => {
+    const { melding, toewijzing, eerste, taak, bsn } = await afgekeurdBericht();
+    expect(await statusVan(vd, melding)).toBe('afgerond');
+
+    const antwoord = await opnieuw().verstuurOpnieuw(FATIMA, melding, taak);
+
+    expect(antwoord).toEqual({ taak, status: 'afgehandeld', opnieuwVerstuurd: true });
+    const berichten = (await uitgaandBij(vd, toewijzing.id)).sort(
+      (a, b) => a.gemaakt_op.getTime() - b.gemaakt_op.getTime(),
+    );
+    expect(berichten.map((b) => b.aanleiding)).toEqual(['bekendmaking', 'opnieuw versturen']);
+    const nieuw = berichten[1];
+    // 1. Een andere identificatie; de echte XML (geldig tegen de XSD) noemt die en hetzelfde toewijzingsnummer.
+    expect(nieuw?.identificatie).not.toBe(eerste.identificatie);
+    expect(nieuw?.inhoud).toContain(`<iwmo:Identificatie>${nieuw?.identificatie}</iwmo:Identificatie>`);
+    expect(nieuw?.inhoud).toContain(`<ToewijzingNummer>${toewijzing.toewijzingsnummer}</ToewijzingNummer>`);
+    expect(nieuw?.inhoud).toContain(`<Bsn>${bsn}</Bsn>`);
+    expect(new Date(nieuw?.gemaakt_op ?? 0).toISOString()).toBe(OPNIEUW);
+    expect((await toewijzingenBij(vd, toewijzing.aanvraag)).map((t) => t.toewijzingsnummer)).toEqual([
+      toewijzing.toewijzingsnummer,
+    ]);
+    // 2. De taak is afgehandeld.
+    expect(await afhandelingenVan(taak)).toEqual([{ afgehandeld_door: FATIMA.id }]);
+    // 3. Precies één regel erbij op de toewijzing, van Fatima.
+    expect((await auditOp(vd, toewijzing.id)).filter((a) => a.handeling.startsWith('opnieuw versturen'))).toEqual([
+      { actor: FATIMA.id, handeling: 'opnieuw versturen', objecttype: 'toewijzing', doel: 'besluit voorbereiden' },
+    ]);
+    // De raadpleging is naar de cliënt te herleiden? Dat komt in stap C6 (R-024).
+
+    // Een tweede keer: de taak is al afgehandeld (409), geen derde bericht.
+    const nogEens = await fout(opnieuw().verstuurOpnieuw(FATIMA, melding, taak));
+    expect(nogEens).toBeInstanceOf(OpnieuwVersturenKanNiet);
+    expect(nogEens).toMatchObject({ reden: 'taak al afgehandeld' });
+    expect(await uitgaandBij(vd, toewijzing.id)).toHaveLength(2);
+  });
+
+  it('een andere consulent en een consulent van Heuvelstad: niet gevonden, met een auditregel in de eigen gemeente; niets geschreven', async () => {
+    const { melding, toewijzing, taak } = await afgekeurdBericht();
+    const daan = { id: id('C-16'), gemeente: vlietdorp, rollen: ['consulent'] };
+
+    expect(await fout(opnieuw().verstuurOpnieuw(daan, melding, taak))).toBeInstanceOf(MeldingNietGevonden);
+    expect(await fout(opnieuw().verstuurOpnieuw(IRIS, melding, taak))).toBeInstanceOf(MeldingNietGevonden);
+
+    expect(await uitgaandBij(vd, toewijzing.id)).toHaveLength(1);
+    expect(await afhandelingenVan(taak)).toEqual([]);
+    expect((await auditOp(vd, melding)).filter((a) => a.handeling === 'opnieuw versturen geweigerd')).toEqual([
+      { actor: daan.id, handeling: 'opnieuw versturen geweigerd', objecttype: 'melding', doel: 'besluit voorbereiden' },
+    ]);
+    expect((await auditOp(hs, melding)).map((a) => [a.actor, a.handeling])).toEqual([
+      [IRIS.id, 'opnieuw versturen geweigerd'],
+    ]);
+  });
+
+  it('V-K12: twee keer tegelijk (ADR-0033): de tweede wacht, ziet de eerste en krijgt 409 met een auditregel; één nieuw bericht', async () => {
+    const { melding, toewijzing, eerste, taak } = await afgekeurdBericht();
+
+    const f = await terwijlDeEersteVasthoudt(
+      async (trx) => {
+        // De eerste: de lock, het nieuwe bericht en de afhandeling van de taak, nog niet gecommit.
+        await vergrendel(trx, melding);
+        await trx
+          .insertInto('uitgaand_bericht')
+          .values({
+            toewijzing: toewijzing.id,
+            soort: 'WMO301',
+            identificatie: `T${run}`,
+            dagtekening: '2027-02-17',
+            aanleiding: 'opnieuw versturen',
+            inhoud: eerste.inhoud,
+            gemaakt_op: OPNIEUW,
+          })
+          .execute();
+        await trx
+          .insertInto('taakafhandeling')
+          .values({ taak, afgehandeld_door: FATIMA.id, tijdstip: OPNIEUW })
+          .execute();
+      },
+      () => opnieuw().verstuurOpnieuw(FATIMA, melding, taak),
+    );
+
+    expect(f).toBeInstanceOf(OpnieuwVersturenKanNiet);
+    expect(f).toMatchObject({ reden: 'taak al afgehandeld' });
+    // 1. Precies één nieuw bericht; 3. nog steeds één toewijzingsnummer.
+    expect(await uitgaandBij(vd, toewijzing.id)).toHaveLength(2);
+    expect(await toewijzingenBij(vd, toewijzing.aanvraag)).toHaveLength(1);
+    // 2. De auditregel van de weigering.
+    expect((await auditOp(vd, toewijzing.id)).at(-1)).toEqual({
+      actor: FATIMA.id,
+      handeling: 'opnieuw versturen geweigerd',
+      objecttype: 'toewijzing',
+      doel: 'besluit voorbereiden',
+    });
   });
 });

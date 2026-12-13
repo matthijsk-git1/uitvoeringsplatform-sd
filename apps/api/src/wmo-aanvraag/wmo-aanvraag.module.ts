@@ -6,7 +6,11 @@ import { GesimuleerdeBrp, SYNTHETISCHE_BRP } from '../personen/adapters/gesimule
 import { PortaalOpslag } from '../wmo-melding/adapters/database/portaal-opslag.js';
 import { AanvraagOpslag } from './adapters/database/aanvraag-opslag.js';
 import { AanvraagController } from './adapters/http/aanvraag.controller.js';
-import { BeschikkingController, BesluitenController } from './adapters/http/beschikking.controller.js';
+import {
+  BeschikkingController,
+  BesluitenController,
+  ToewijzingController,
+} from './adapters/http/beschikking.controller.js';
 import { IwmoBerichten } from './adapters/iwmo/iwmo-berichten.js';
 import { IwmoXsd } from './adapters/iwmo/xsd.js';
 import { AanvraagRegistreren } from './application/aanvraag-registreren.js';
@@ -14,6 +18,7 @@ import { AanvraagDoen } from './application/aanvragen.js';
 import { BeschikkingVoorbereiden } from './application/beschikking-voorbereiden.js';
 import { Besluiten } from './application/besluiten.js';
 import { EigenAanvraagInzien } from './application/eigen-aanvraag.js';
+import { ToewijzingOpnieuwVersturen } from './application/opnieuw-versturen.js';
 import { BeschikkingVaststellen } from './application/vaststellen.js';
 
 // De context wmo-aanvraag (ADR-0037, optie 1A): koppelt de applicatielaag aan de adapters, met expliciete tokens.
@@ -21,7 +26,7 @@ import { BeschikkingVaststellen } from './application/vaststellen.js';
 // De XSD's van iWmo 3.2 worden bij de start gelezen (ADR-0039): ontbreken ze of klopt een checksum niet, dan start de
 // API niet, met de aanwijzing `bash scripts/ci/iwmo-xsd.sh`. Zo faalt niet pas het eerste bekendmaken (R-031).
 @Module({
-  controllers: [AanvraagController, BeschikkingController, BesluitenController],
+  controllers: [AanvraagController, BeschikkingController, BesluitenController, ToewijzingController],
   providers: [
     { provide: IwmoXsd, useFactory: () => IwmoXsd.laad() },
     {
@@ -63,6 +68,18 @@ import { BeschikkingVaststellen } from './application/vaststellen.js';
       // De BRP is de gesimuleerde (ADR-0025, optie 2A), dezelfde vaste set als in wmo-melding.
       useFactory: (databases: GemeenteDatabases, xsd: IwmoXsd) =>
         new BeschikkingVaststellen(
+          new AanvraagOpslag(databases),
+          () => nuAlsTijdstip(),
+          randomUUID,
+          new GesimuleerdeBrp(SYNTHETISCHE_BRP),
+          new IwmoBerichten(xsd),
+        ),
+      inject: [GemeenteDatabases, IwmoXsd],
+    },
+    {
+      provide: ToewijzingOpnieuwVersturen,
+      useFactory: (databases: GemeenteDatabases, xsd: IwmoXsd) =>
+        new ToewijzingOpnieuwVersturen(
           new AanvraagOpslag(databases),
           () => nuAlsTijdstip(),
           randomUUID,

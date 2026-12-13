@@ -331,6 +331,50 @@ function opslagIn(trx: Transaction<Schema>, gemeente: GemeenteId): Beschikkingop
         })
         .execute();
     },
+    toewijzingBij: async (melding) => {
+      const t = await trx
+        .selectFrom('toewijzing_aanbieder')
+        .selectAll()
+        .where('melding', '=', melding)
+        .executeTakeFirst();
+      if (t === undefined) return undefined;
+      const eenheid = eenheidUitOpslag(t.omvang_eenheid);
+      const frequentie = frequentieUitOpslag(t.omvang_frequentie);
+      // De checks van migratie 0032 laten alleen een eenheid en een frequentie uit de lijsten toe.
+      if (eenheid === null || frequentie === null)
+        throw new Error('Onbekende omvang van een toewijzing in de database');
+      return {
+        id: t.id,
+        aanvraag: t.aanvraag,
+        melding: t.melding,
+        toewijzingsnummer: t.toewijzingsnummer,
+        aanbieder: t.aanbieder,
+        categorie: t.categorie,
+        code: t.code,
+        toegewezenOp: new Date(t.toegewezen_op).toISOString(),
+        ingangsdatum: kalenderdatum(t.ingangsdatum),
+        einddatum: kalenderdatum(t.einddatum),
+        omvang: { volume: t.omvang_volume, eenheid, frequentie },
+        redenNietViaBerichtenverkeer: t.niet_via_berichtenverkeer ? t.reden_niet_via_berichtenverkeer : null,
+      };
+    },
+    agbCodeVan: async (aanbieder) =>
+      (await trx.selectFrom('aanbieder').select('agb_code').where('id', '=', aanbieder).executeTakeFirst())?.agb_code,
+    // De app-rol leest van een bericht alleen de kop, nooit de XML (migratie 0032).
+    berichtenVan: async (toewijzing) => {
+      const rijen = await trx
+        .selectFrom('uitgaand_bericht as b')
+        .leftJoin('retourbericht as r', 'r.bericht', 'b.id')
+        .select(['b.id', 'r.uitkomst'])
+        .where('b.toewijzing', '=', toewijzing)
+        .orderBy('b.gemaakt_op')
+        .orderBy('b.id')
+        .execute();
+      return rijen.map((r) => ({
+        id: r.id,
+        retour: r.uitkomst === 'goedgekeurd' || r.uitkomst === 'afgekeurd' ? r.uitkomst : null,
+      }));
+    },
     voegAanvraagToe: async (a) => {
       await trx
         .insertInto('aanvraag')

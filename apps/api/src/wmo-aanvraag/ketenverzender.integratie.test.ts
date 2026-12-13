@@ -199,7 +199,7 @@ async function berichtInWachtrij(gedrag?: Gedrag) {
       .returning('id')
       .executeTakeFirstOrThrow()
   ).id;
-  return { aanvraag, bericht, identificatie };
+  return { aanvraag, melding, bericht, identificatie };
 }
 
 const pogingen = (bericht: string) =>
@@ -223,6 +223,13 @@ const audit = async (bericht: string) =>
       .orderBy('id')
       .execute()
   ).map((r) => ({ ...r }));
+
+const taken = (melding: string) =>
+  beheerder
+    .selectFrom('taak')
+    .select(['soort', 'uitgaand_bericht', 'aanleiding', 'persoon', 'kandidaat', 'correctieverzoek'])
+    .where('melding', '=', melding)
+    .execute();
 
 const REGEL = { actor: 'ketenverzender', actortype: 'systeem', doel: 'levering door aanbieder', gemeente: 'vlietdorp' };
 
@@ -274,6 +281,90 @@ describe('de verzender als ketenverzender_<gemeente> (ADR-0038, optie 4A)', () =
       'verstrekken aan aanbieder',
       'retourbericht verwerken',
     ]);
+  });
+
+  it('V-K7: de afkeur wordt meteen een taak retourbericht bij de melding, zonder iets van de cliënt', async () => {
+    const { melding, bericht } = await berichtInWachtrij('afkeuren');
+
+    await verzender.ronde(vlietdorp, NU);
+    await verzender.ronde(vlietdorp, '2027-02-16T10:00:00.000Z');
+
+    expect(await taken(melding)).toEqual([
+      {
+        soort: 'retourbericht',
+        uitgaand_bericht: bericht,
+        aanleiding: 'afgekeurd',
+        persoon: null,
+        kandidaat: null,
+        correctieverzoek: null,
+      },
+    ]);
+  });
+
+  it('V-K8: een goedkeuring geeft geen taak', async () => {
+    const { melding } = await berichtInWachtrij();
+
+    await verzender.ronde(vlietdorp, NU);
+
+    expect(await taken(melding)).toEqual([]);
+  });
+
+  it('V-K6: op de laatste dag van de retourtermijn geen taak, op de werkdag erna één, en daarna geen tweede', async () => {
+    const { aanvraag, melding, bericht } = await berichtInWachtrij('geen antwoord');
+    // Aangenomen op maandag 2027-02-15; de termijn loopt tot en met donderdag 2027-02-18.
+    await verzender.ronde(vlietdorp, NU);
+
+    await verzender.ronde(vlietdorp, '2027-02-18T10:00:00.000Z');
+    expect(await taken(melding)).toEqual([]);
+
+    await verzender.ronde(vlietdorp, '2027-02-19T10:00:00.000Z');
+    await verzender.ronde(vlietdorp, '2027-02-22T10:00:00.000Z');
+
+    expect(await taken(melding)).toMatchObject([
+      { soort: 'retourbericht', uitgaand_bericht: bericht, aanleiding: 'uitgebleven' },
+    ]);
+    expect((await audit(bericht)).map((r) => r.handeling)).toEqual([
+      'verstrekken aan aanbieder',
+      'retourbericht uitgebleven',
+    ]);
+
+    // Komt het antwoord alsnog en keurt het af, dan blijft het bij die ene taak (de unieke index).
+    await zetAanwijzing(aanvraag, 'afkeuren');
+    await verzender.ronde(vlietdorp, '2027-02-23T10:00:00.000Z');
+    expect(await retour(bericht)).toMatchObject({ uitkomst: 'afgekeurd' });
+    expect(await taken(melding)).toHaveLength(1);
+  });
+
+  it('de database weigert een tweede taak bij hetzelfde bericht, en een taak retourbericht zonder bericht of aanleiding', async () => {
+    const { melding, bericht } = await berichtInWachtrij('afkeuren');
+    await verzender.ronde(vlietdorp, NU);
+    const db = databases.voor(vlietdorp);
+    const taak = { soort: 'retourbericht', melding, persoon: null, kandidaat: null, correctieverzoek: null };
+
+    await expect(
+      db
+        .insertInto('taak')
+        .values({ ...taak, uitgaand_bericht: bericht, aanleiding: 'uitgebleven' })
+        .execute(),
+    ).rejects.toThrow(/taak_een_per_uitgaand_bericht/);
+    await expect(
+      db
+        .insertInto('taak')
+        .values({ ...taak, aanleiding: 'afgekeurd' })
+        .execute(),
+    ).rejects.toThrow(/taak_compleet_per_soort/);
+    await expect(
+      db
+        .insertInto('taak')
+        .values({ ...taak, uitgaand_bericht: bericht, aanleiding: 'iets anders' })
+        .execute(),
+    ).rejects.toThrow(/taak_compleet_per_soort/);
+    await expect(
+      db
+        .insertInto('taak')
+        .values({ ...taak, soort: 'overdracht', uitgaand_bericht: bericht, aanleiding: 'afgekeurd' })
+        .execute(),
+    ).rejects.toThrow(/taak_retourbericht_alleen_bij_soort/);
   });
 
   it('V-K6: zonder antwoord blijft het bericht op retour wachten; komt het antwoord later, dan wordt het verwerkt', async () => {
@@ -396,6 +487,12 @@ describe('de rol ketenverzender_<gemeente> en de aanwijzing voor de nagebootste 
       sql`delete from verzendpoging`,
       sql`update retourbericht set uitkomst = 'goedgekeurd'`,
       sql`select 1 from audit`,
+      // Van een taak alleen of ze er is (migratie 0034): niet de persoon of de kandidaat, en niet afhandelen.
+      sql`select persoon from taak`,
+      sql`select melding from taak`,
+      sql`update taak set aanleiding = 'afgekeurd'`,
+      sql`delete from taak`,
+      sql`insert into taakafhandeling (taak, afgehandeld_door, tijdstip) values ('x', 'x', now())`,
     ]) {
       await expect(opdracht.execute(db)).rejects.toThrow(/permission denied/);
     }

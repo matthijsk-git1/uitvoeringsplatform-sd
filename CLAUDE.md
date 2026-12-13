@@ -63,7 +63,7 @@ TypeScript strict; geen `any` zonder reden in een commentaar.
   `kennisgever_<gemeente>` (`KENNISGEVER_<NAAM>_PASSWORD` in `.env`) en `teambeheer_<gemeente>` voor de beheerroutes
   (`TEAMBEHEER_<NAAM>_PASSWORD`, ADR-0035) en `ketenverzender_<gemeente>` voor de uitgaande wachtrij
   (`KETENVERZENDER_<NAAM>_PASSWORD`, ADR-0038); een volume van daarvoor eerst
-  weggooien met `pnpm infra:down`, anders weigert migratie 0017, 0027, 0032 of 0033. Hetzelfde voor een volume met personen van vóór de
+  weggooien met `pnpm infra:down`, anders weigert migratie 0017, 0027, 0032, 0033 of 0034. Hetzelfde voor een volume met personen van vóór de
   elfproef (een BSN dat haar niet haalt): anders weigert migratie 0022
 - `pnpm lokaal`: alles lokaal met één commando (`scripts/lokaal.sh`). Maakt zo nodig `.env`
   met willekeurige wachtwoorden (en vult een bestaande `.env` aan met wat ontbreekt), start de infra, migreert, laadt synthetische demomeldingen
@@ -244,7 +244,9 @@ TypeScript strict; geen `any` zonder reden in een commentaar.
   en keurt ze het goed; een rij in `nagebootste_keten_aanwijzing` (alleen de beheerrol schrijft; migratie 0033) laat ze
   de berichten van één aanvraag `afkeuren`, `geen antwoord` geven of een `transportfout` geven. Na een transportfout
   opnieuw na `KETENVERZENDER_OPNIEUW_NA_SECONDEN` (standaard 300). Elke poging en elk retourbericht een rij en een
-  auditregel met de actor `ketenverzender` en het doel `levering door aanbieder`. Leest de XSD's bij de start (eerst
+  auditregel met de actor `ketenverzender` en het doel `levering door aanbieder`. Keurt de aanbieder af, of blijft het
+  retourbericht uit tot na de retourtermijn (drie werkdagen na de dag van verzenden, R-032), dan maakt de verzender een
+  taak `retourbericht` bij de melding, hoogstens één per bericht (migratie 0034). Leest de XSD's bij de start (eerst
   `bash scripts/ci/iwmo-xsd.sh`). Stopt netjes bij SIGTERM; optioneel `KETENVERZENDER_HARTSLAG` met de probe
   `dist/ketenverzender/probe.js`. Nog niet in het cluster (stap C7)
 - `bash scripts/ci/testclient.sh`: zet de testclient (wachtwoordgrant, alleen voor tests) in elke
@@ -303,7 +305,13 @@ TypeScript strict; geen `any` zonder reden in een commentaar.
   auditregel `raadplegen` per getoonde melding (W7, ADR-0029, aanvulling 2026-12-05);
   `POST /meldingen/:id/taken/:taak/afhandelen` (de consulent van de melding handelt een taak `overdracht` af, met een
   auditregel `taak afhandelen`; 404 met een auditregel bij geen toegang of een andere soort, 409 als ze al is
-  afgehandeld; R-010, besluit 6).
+  afgehandeld; R-010, besluit 6) en `POST /meldingen/:id/taken/:taak/opnieuw-versturen` (de consulent van de melding
+  verstuurt de toewijzing opnieuw vanuit een open taak `retourbericht`: een nieuw bericht met een nieuwe identificatie en
+  hetzelfde toewijzingsnummer, de taak afgehandeld en een auditregel `opnieuw versturen`; 404 met een auditregel bij
+  geen toegang of een andere soort taak, 409 met `reden` als de taak al is afgehandeld of er al een later bericht is,
+  422 met `reden` zonder BSN of buiten de BRP; R-033, ADR-0038). Een taak `retourbericht` noemt in `GET /taken` en bij
+  de zaak de aanleiding en de retourcodes; een afgeronde melding met een open taak staat in `GET /teamwerkvoorraad`
+  (onderaan, zonder termijn) en kan worden herverdeeld en overgedragen (ADR-0038, optie 6A).
   De aanvraag (R-025, ADR-0037; module `wmo-aanvraag`): `POST /portaal/meldingen/:id/aanvraag` (alleen de cliënt, met
   `voorziening`; 201 met de ontvangstbevestiging en de uiterste beslisdatum, en die als bericht),
   `GET /portaal/meldingen/:id/aanvraag` (alleen de cliënt: de voorzieningen, de instemming met het portaal, en met een

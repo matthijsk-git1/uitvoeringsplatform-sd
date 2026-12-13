@@ -84,7 +84,7 @@ TypeScript strict; geen `any` zonder reden in een commentaar.
   ondertekenen met een eigen Fulcio en TSA en de bouwidentiteit uit de realm `bouw` (niets naar
   buiten), dan de apps, en een rooktest die via de werkplek inlogt als `fatima` en via het portaal
   als `kees` (ADR-0026), en als `kees` met een eigen adres meldt tot de kennisgeving in Mailpit staat
-  (ADR-0031), en toetst dat de ketenverzender een verse hartslag heeft en geen ronde mislukte (ADR-0038); meldt de tijd tegen de doeltijd van 15 minuten. De handtekening van SeaweedFS (publieke
+  (ADR-0031), en toetst dat de ketenverzender een verse hartslag heeft en dat de laatste rondes slaagden (ADR-0038); meldt de tijd tegen de doeltijd van 15 minuten. De handtekening van SeaweedFS (publieke
   Sigstore) controleert de job `images-van-anderen` van `ci.yml`; `cluster:op` alleen met `CONTROLEER_SEAWEEDFS=ja`
   (ADR-0023, aanvulling 2026-11-13). Daarna
   `https://localhost:5173` (werkplek) en `https://localhost:5174` (portaal); wachtwoorden van de

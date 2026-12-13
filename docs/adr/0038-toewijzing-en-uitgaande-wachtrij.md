@@ -300,7 +300,7 @@ De vragen bij dit ADR, beantwoord met het akkoord van 2026-12-10 [F]:
 - Het netwerkbeleid laat de verzender alleen naar postgres; niemand verbindt met hem, en er is geen weg naar buiten.
   `controleer-afscherming.sh` toetst dat (zes verbindingen, waarvan één open). Een echte aansluiting op een keten
   vraagt een eigen regel in het netwerkbeleid en een eigen besluit. [F]
-- De rooktest van `cluster:op` toetst dat de verzender opkomt, een verse hartslag heeft en geen ronde mislukte. De hele
+- De rooktest van `cluster:op` toetst dat de verzender opkomt, een verse hartslag heeft en dat de laatste rondes slaagden (een ronde van vóór de migratie mag mislukken: de verzender start tegelijk met de migratie; hersteld op 2026-12-13). De hele
   weg van besluit tot retourbericht toetsen de specificaties (stap C8). [F]
 - In het lokale cluster draait een ronde elke 5 seconden, en na een transportfout na 5 seconden opnieuw. [P]
 - De [Q] over de reeksen uit de aanvulling bij C2 is gebouwd zoals daar voorgesteld [P]: het herstel zet

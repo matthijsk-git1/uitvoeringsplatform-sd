@@ -5,6 +5,7 @@ import { leesBeheerConfiguratie, leesConfiguratie } from '../gemeente/configurat
 import { maakPostgresDatabase } from '../gemeente/gemeente-databases.js';
 import * as m0029 from './migraties/0029-aanvraag-en-beschikking.js';
 import * as m0032 from './migraties/0032-toewijzing-en-uitgaande-wachtrij.js';
+import * as m0033 from './migraties/0033-nagebootste-keten.js';
 import type { Schema } from './schema.js';
 
 // Migratie 0029 (R-025, R-028, R-029, R-030; ADR-0037, optie 2A en 4A): de tabellen van aanvraag en beschikking en de
@@ -413,6 +414,8 @@ describe('migratie 0029: aanvraag en beschikking', () => {
       expect(await trx.selectFrom('aanvraag').select('id').where('id', '=', a).execute()).toHaveLength(1);
 
       // De toewijzing aan de aanbieder (migratie 0032) verwijst naar de beschikking en de voorziening: die gaat eerst weg.
+      // De aanwijzing voor de nagebootste keten (migratie 0033) verwijst naar de aanvraag.
+      await m0033.down(trx);
       await m0032.down(trx);
       await m0029.down(trx);
       await m0029.down(trx);

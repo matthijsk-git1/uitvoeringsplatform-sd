@@ -459,8 +459,11 @@ Labels: [F] feit met bron, [P] voorstel of eigen productregel, [A] aanname, [Q] 
     taak bij een afgeronde melding tonen, komt in ADR-0038.
 - Golden cases (concept): V-K5 tot en met V-K9
 - Code: een retourbericht lezen (goedgekeurd of afgekeurd, met de codes) in
-  `apps/api/src/wmo-aanvraag/adapters/iwmo/wmo302.ts`, na de toets tegen de XSD (stap C1). De termijn, de taak en het
-  verwerken: nog niet gebouwd (stap C4 en C5)
+  `apps/api/src/wmo-aanvraag/adapters/iwmo/wmo302.ts`, na de toets tegen de XSD (stap C1). Het verwerken: de
+  verzender (`application/ketenverzender.ts`, stap C4) vraagt de keten om het retourbericht bij elk bericht dat is
+  aangenomen, toetst het, bewaart de uitkomst en de retourcodes en schrijft de auditregel `retourbericht verwerken`
+  (object: het uitgaande bericht). Wat bij een bericht hoort: `domain/verzending.ts`. De termijn en de taak: nog niet
+  gebouwd (stap C5)
 
 ## R-033 Opnieuw versturen zonder dubbel bericht
 
@@ -487,4 +490,9 @@ Labels: [F] feit met bron, [P] voorstel of eigen productregel, [A] aanname, [Q] 
   - Zolang een bericht op zijn retourbericht wacht, wordt er geen nieuw bericht voor dezelfde toewijzing gemaakt
     (OP080).
 - Golden cases (concept): V-K10, V-K11 en V-K12
-- Code: de unieke sleutels in migratie 0032 (stap C2); de handeling `opnieuw versturen`: nog niet gebouwd (stap C5)
+- Code: de unieke sleutels in migratie 0032 (stap C2). De stand van een bericht en opnieuw aanbieden na een
+  transportfout in `apps/api/src/wmo-aanvraag/domain/verzending.ts` ([A] na vijf minuten, zoals de kennisgever); de
+  verzender in `application/ketenverzender.ts`, als eigen proces (`apps/api/src/ketenverzender/main.ts`) met de rol
+  `ketenverzender_<gemeente>`: per bericht een slot, een rij per poging en een auditregel `verstrekken aan aanbieder`
+  (bij een transportfout `verstrekken aan aanbieder mislukt`); de nagebootste keten in
+  `adapters/keten/nagebootste-keten.ts` (stap C4). De handeling `opnieuw versturen`: nog niet gebouwd (stap C5)

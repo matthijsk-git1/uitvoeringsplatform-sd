@@ -1,0 +1,403 @@
+import { randomUUID } from 'node:crypto';
+import { type Kysely, sql } from 'kysely';
+import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import type { Schema } from '../database/schema.js';
+import { leesBeheerConfiguratie, leesConfiguratie, leesKetenverzenderConfiguratie } from '../gemeente/configuratie.js';
+import { type GemeenteId, parseGemeente } from '../gemeente/gemeente.js';
+import { GemeenteDatabases, maakPostgresDatabase } from '../gemeente/gemeente-databases.js';
+import { TESTBSN_ZONDER_PERSOON } from '../testhulp/bsn.testhulp.js';
+import { VerzendOpslag } from './adapters/database/verzend-opslag.js';
+import { IwmoBerichten } from './adapters/iwmo/iwmo-berichten.js';
+import { IwmoXsd } from './adapters/iwmo/xsd.js';
+import { aanwijzingUitDatabase, type Gedrag, NagebootsteKeten } from './adapters/keten/nagebootste-keten.js';
+import { Ketenverzender } from './application/ketenverzender.js';
+import type { Toewijzingsbericht } from './domain/toewijzingsbericht.js';
+
+// De verzender tegen de echte database, als de rol ketenverzender_<gemeente> (R-032, R-033; ADR-0038, optie 4A en
+// 5A; migratie 0032 en 0033), met de nagebootste keten en de echte XSD's van iWmo 3.2 (eerst
+// `bash scripts/ci/iwmo-xsd.sh`). De beheerrol zet per test een eigen beschikking, toewijzing en bericht klaar, en zo
+// nodig de aanwijzing voor de nagebootste keten. De wachtrij is gedeeld met andere tests (LES-0011): een ronde doet
+// ook hun berichten; elke test kijkt alleen naar het eigen bericht, en laat aan het eind geen bericht achter dat
+// eeuwig in de wachtrij blijft. Geen Keycloak nodig. Vereist KETENVERZENDER_<NAAM>_PASSWORD.
+const run = randomUUID().slice(0, 8);
+const id = (naam: string) => `${naam}-KV-${run}`;
+
+const configuratie = leesConfiguratie(process.env);
+const beheer = leesBeheerConfiguratie(process.env);
+const namen = configuratie.gemeenten.map((g) => g.gemeente);
+const vlietdorp: GemeenteId = parseGemeente('vlietdorp', namen);
+const NU = '2027-02-15T10:00:00.000Z';
+
+let beheerder: Kysely<Schema>;
+let databases: GemeenteDatabases;
+let xsd: IwmoXsd;
+let berichten: IwmoBerichten;
+let verzender: Ketenverzender;
+let opslag: VerzendOpslag;
+let teller = 0;
+const aanvragen: string[] = [];
+
+beforeAll(() => {
+  const verbinding = configuratie.gemeenten.find((g) => g.gemeente === vlietdorp);
+  if (!verbinding) throw new Error('Geen verbinding voor vlietdorp');
+  beheerder = maakPostgresDatabase(
+    {
+      host: configuratie.host,
+      poort: configuratie.poort,
+      database: verbinding.database,
+      gebruiker: beheer.gebruiker,
+      wachtwoord: beheer.wachtwoord,
+    },
+    vlietdorp,
+  );
+  databases = new GemeenteDatabases(leesKetenverzenderConfiguratie(process.env));
+  xsd = IwmoXsd.laad();
+  berichten = new IwmoBerichten(xsd);
+  opslag = new VerzendOpslag(databases);
+  verzender = new Ketenverzender(
+    opslag,
+    new NagebootsteKeten(xsd, berichten, aanwijzingUitDatabase(databases), () => '2027-02-16'),
+    berichten,
+  );
+});
+
+afterAll(async () => {
+  // Niets eeuwig in de wachtrij laten: wat deze run liet wachten of mislukken, mag nu door (LES-0011).
+  if (aanvragen.length > 0) {
+    await beheerder
+      .updateTable('nagebootste_keten_aanwijzing')
+      .set({ gedrag: 'goedkeuren' })
+      .where('aanvraag', 'in', aanvragen)
+      .execute();
+    await verzender.ronde(vlietdorp, '2027-03-01T10:00:00.000Z');
+  }
+  xsd?.sluit();
+  await beheerder?.destroy();
+  await databases?.onModuleDestroy();
+});
+
+/**
+ * Een bekendgemaakte beschikking met een toewijzing en een WMO301 in de wachtrij (V-K1: bekendgemaakt op 2027-02-15
+ * om 11:00 Nederlandse tijd), met zo nodig een aanwijzing voor de nagebootste keten. De cliënt in het bericht is
+ * verzonnen, met een gereserveerd testnummer.
+ */
+async function berichtInWachtrij(gedrag?: Gedrag) {
+  teller += 1;
+  const melding = id(`M-${teller}`);
+  const aanvraag = id(`A-${teller}`);
+  aanvragen.push(aanvraag);
+  const team = await beheerder.selectFrom('team').select('id').executeTakeFirstOrThrow();
+  await beheerder
+    .insertInto('melding')
+    .values({ id: melding, meldingsdatum: '2027-01-11', team: team.id, toegewezen_aan: null })
+    .execute();
+  await beheerder
+    .insertInto('aanvraag')
+    .values({
+      id: aanvraag,
+      melding,
+      voorziening: 'hulp-bij-het-huishouden',
+      aanvraagdatum: '2027-02-08',
+      weg: 'portaal',
+      ontvangen_op: '2027-02-08T09:15:00Z',
+    })
+    .execute();
+  await beheerder
+    .insertInto('conceptbeschikking')
+    .values({
+      aanvraag,
+      volgnummer: 1,
+      motivering: 'Synthetische motivering.',
+      ingangsdatum: '2027-03-01',
+      einddatum: '2027-08-31',
+      omvang_volume: 3,
+      omvang_eenheid: 'uur',
+      omvang_frequentie: 'per week',
+      opgeslagen_door: 'C-15',
+      opgeslagen_op: '2027-02-09T09:00:00Z',
+    })
+    .execute();
+  await beheerder
+    .insertInto('aanbieding')
+    .values({ aanvraag, volgnummer: 1, aangeboden_door: 'C-15', aangeboden_op: '2027-02-09T10:00:00Z' })
+    .execute();
+  await beheerder
+    .insertInto('beschikking')
+    .values({
+      aanvraag,
+      volgnummer: 1,
+      inhoud: JSON.stringify({ tekst: 'synthetisch' }),
+      sjabloonversie: '1',
+      toets: 'altijd',
+      dagtekening: '2027-02-15',
+      bekendgemaakt_op: '2027-02-15T10:00:00Z',
+      vastgesteld_door: 'B-1',
+    })
+    .execute();
+  if (gedrag !== undefined) {
+    await beheerder.insertInto('nagebootste_keten_aanwijzing').values({ aanvraag, gedrag }).execute();
+  }
+  const nummer = async (reeks: string) =>
+    Number((await sql<{ n: string }>`select nextval(${reeks}) as n`.execute(beheerder)).rows[0]?.n);
+  const toewijzingsnummer = await nummer('toewijzingsnummer_reeks');
+  const identificatie = String(await nummer('berichtidentificatie_reeks'));
+  const toewijzing = (
+    await beheerder
+      .insertInto('toewijzing_aanbieder')
+      .values({
+        aanvraag,
+        melding,
+        toewijzingsnummer,
+        aanbieder: 'aanbieder-vlietdorp',
+        categorie: '01',
+        code: 'VH01',
+        toegewezen_op: '2027-02-15T10:00:00Z',
+        ingangsdatum: '2027-03-01',
+        einddatum: '2027-08-31',
+        omvang_volume: 3,
+        omvang_eenheid: 'uur',
+        omvang_frequentie: 'per week',
+      })
+      .returning('id')
+      .executeTakeFirstOrThrow()
+  ).id;
+  const inhoud: Toewijzingsbericht = {
+    afzender: '0518',
+    ontvanger: '00000001',
+    identificatie,
+    dagtekening: '2027-02-15',
+    client: {
+      bsn: TESTBSN_ZONDER_PERSOON,
+      geboortedatum: '1970-01-01',
+      geslacht: 'onbekend',
+      naam: { geslachtsnaam: 'Voorbeeld', voorvoegsel: 'van', voornamen: 'Sam' },
+      adres: { straat: 'Voorbeeldstraat', huisnummer: 12, postcode: '0000ZZ', plaats: 'Vlietdorp' },
+    },
+    product: {
+      toewijzingsnummer,
+      categorie: '01',
+      code: 'VH01',
+      toewijzingsdatum: '2027-02-15',
+      toewijzingstijd: '11:00:00',
+      ingangsdatum: '2027-03-01',
+      einddatum: '2027-08-31',
+      omvang: { volume: 3, eenheid: 'uur', frequentie: 'per week' },
+    },
+  };
+  const bericht = (
+    await beheerder
+      .insertInto('uitgaand_bericht')
+      .values({
+        toewijzing,
+        soort: 'WMO301',
+        identificatie,
+        dagtekening: '2027-02-15',
+        aanleiding: 'bekendmaking',
+        inhoud: berichten.maakToewijzingsbericht(inhoud),
+        gemaakt_op: '2027-02-15T10:00:00Z',
+      })
+      .returning('id')
+      .executeTakeFirstOrThrow()
+  ).id;
+  return { aanvraag, bericht, identificatie };
+}
+
+const pogingen = (bericht: string) =>
+  beheerder
+    .selectFrom('verzendpoging')
+    .select(['volgnummer', 'uitkomst'])
+    .where('bericht', '=', bericht)
+    .orderBy('volgnummer')
+    .execute();
+
+const retour = (bericht: string) =>
+  beheerder.selectFrom('retourbericht').selectAll().where('bericht', '=', bericht).executeTakeFirst();
+
+const audit = async (bericht: string) =>
+  (
+    await beheerder
+      .selectFrom('audit')
+      .select(['actor', 'actortype', 'handeling', 'doel', 'gemeente'])
+      .where('objecttype', '=', 'uitgaand bericht')
+      .where('object_id', '=', bericht)
+      .orderBy('id')
+      .execute()
+  ).map((r) => ({ ...r }));
+
+const REGEL = { actor: 'ketenverzender', actortype: 'systeem', doel: 'levering door aanbieder', gemeente: 'vlietdorp' };
+
+async function zetAanwijzing(aanvraag: string, gedrag: Gedrag): Promise<void> {
+  await beheerder
+    .updateTable('nagebootste_keten_aanwijzing')
+    .set({ gedrag })
+    .where('aanvraag', '=', aanvraag)
+    .execute();
+}
+
+describe('de verzender als ketenverzender_<gemeente> (ADR-0038, optie 4A)', () => {
+  it('V-K1 en V-K8: aanbieden, aangenomen, een goedkeurend retourbericht; elk met een auditregel', async () => {
+    const { bericht, identificatie } = await berichtInWachtrij();
+
+    await verzender.ronde(vlietdorp, NU);
+
+    expect(await pogingen(bericht)).toEqual([{ volgnummer: 1, uitkomst: 'aangenomen' }]);
+    expect(await retour(bericht)).toMatchObject({
+      uitkomst: 'goedgekeurd',
+      retourcodes: [],
+      identificatie_retour: `R${identificatie}`,
+    });
+    expect(await audit(bericht)).toEqual([
+      { ...REGEL, handeling: 'verstrekken aan aanbieder' },
+      { ...REGEL, handeling: 'retourbericht verwerken' },
+    ]);
+  });
+
+  it('een tweede ronde doet niets meer met een afgehandeld bericht', async () => {
+    const { bericht } = await berichtInWachtrij();
+    await verzender.ronde(vlietdorp, NU);
+
+    await verzender.ronde(vlietdorp, '2027-02-16T10:00:00.000Z');
+
+    expect(await pogingen(bericht)).toHaveLength(1);
+    expect(await audit(bericht)).toHaveLength(2);
+  });
+
+  it('V-K7: een afkeurend retourbericht wordt bewaard met de retourcode, zonder de cliënt', async () => {
+    const { bericht } = await berichtInWachtrij('afkeuren');
+
+    await verzender.ronde(vlietdorp, NU);
+
+    const rij = await retour(bericht);
+    expect(rij).toMatchObject({ uitkomst: 'afgekeurd', retourcodes: ['0001'] });
+    expect(JSON.stringify(rij)).not.toContain(TESTBSN_ZONDER_PERSOON);
+    expect((await audit(bericht)).map((r) => r.handeling)).toEqual([
+      'verstrekken aan aanbieder',
+      'retourbericht verwerken',
+    ]);
+  });
+
+  it('V-K6: zonder antwoord blijft het bericht op retour wachten; komt het antwoord later, dan wordt het verwerkt', async () => {
+    const { aanvraag, bericht } = await berichtInWachtrij('geen antwoord');
+
+    await verzender.ronde(vlietdorp, NU);
+    await verzender.ronde(vlietdorp, '2027-02-16T10:00:00.000Z');
+
+    expect(await pogingen(bericht)).toEqual([{ volgnummer: 1, uitkomst: 'aangenomen' }]);
+    expect(await retour(bericht)).toBeUndefined();
+    expect(await opslag.wachtendOpRetour(vlietdorp)).toContain(bericht);
+
+    await zetAanwijzing(aanvraag, 'goedkeuren');
+    await verzender.ronde(vlietdorp, '2027-02-17T10:00:00.000Z');
+
+    expect(await retour(bericht)).toMatchObject({ uitkomst: 'goedgekeurd' });
+    expect(await opslag.wachtendOpRetour(vlietdorp)).not.toContain(bericht);
+  });
+
+  it('V-K10: na een transportfout hetzelfde bericht opnieuw, pas na de wachttijd; één verstrekking in de audit', async () => {
+    const { aanvraag, bericht } = await berichtInWachtrij('transportfout');
+
+    await verzender.ronde(vlietdorp, NU);
+    expect(await pogingen(bericht)).toEqual([{ volgnummer: 1, uitkomst: 'transportfout' }]);
+    expect(await opslag.teVersturen(vlietdorp, '2027-02-15T10:04:00.000Z', 300)).not.toContain(bericht);
+    expect(await opslag.teVersturen(vlietdorp, '2027-02-15T10:05:00.000Z', 300)).toContain(bericht);
+
+    await zetAanwijzing(aanvraag, 'goedkeuren');
+    await verzender.ronde(vlietdorp, '2027-02-15T10:04:00.000Z');
+    expect(await pogingen(bericht)).toHaveLength(1);
+    await verzender.ronde(vlietdorp, '2027-02-15T10:05:00.000Z');
+
+    expect(await pogingen(bericht)).toEqual([
+      { volgnummer: 1, uitkomst: 'transportfout' },
+      { volgnummer: 2, uitkomst: 'aangenomen' },
+    ]);
+    expect((await audit(bericht)).map((r) => r.handeling)).toEqual([
+      'verstrekken aan aanbieder mislukt',
+      'verstrekken aan aanbieder',
+      'retourbericht verwerken',
+    ]);
+    expect(
+      await beheerder.selectFrom('uitgaand_bericht').select('id').where('id', '=', bericht).execute(),
+    ).toHaveLength(1);
+  });
+
+  it('twee verzenders tegelijk: wie het slot niet krijgt, slaat het bericht over (KB-T1)', async () => {
+    const { bericht } = await berichtInWachtrij('geen antwoord');
+
+    const uitkomst = await opslag.metSlot(vlietdorp, bericht, async () => {
+      const tweede = await opslag.metSlot(vlietdorp, bericht, async () => 'tweede kreeg het slot');
+      return tweede ?? 'tweede sloeg over';
+    });
+
+    expect(uitkomst).toBe('tweede sloeg over');
+  });
+
+  it('de database weigert een tweede poging `aangenomen` en een tweede retourbericht (K4)', async () => {
+    const { bericht } = await berichtInWachtrij();
+    await verzender.ronde(vlietdorp, NU);
+    const db = databases.voor(vlietdorp);
+
+    await expect(
+      db.insertInto('verzendpoging').values({ bericht, volgnummer: 2, tijdstip: NU, uitkomst: 'aangenomen' }).execute(),
+    ).rejects.toThrow(/verzendpoging_een_aangenomen/);
+    await expect(
+      db
+        .insertInto('retourbericht')
+        .values({
+          bericht,
+          uitkomst: 'afgekeurd',
+          retourcodes: ['0001'],
+          identificatie_retour: 'X',
+          dagtekening_retour: '2027-02-16',
+          ontvangen_op: NU,
+        })
+        .execute(),
+    ).rejects.toThrow(/retourbericht_pkey/);
+  });
+});
+
+describe('de rol ketenverzender_<gemeente> en de aanwijzing voor de nagebootste keten (migratie 0033)', () => {
+  it('leest de aanwijzing en mag haar niet toevoegen, wijzigen of verwijderen', async () => {
+    const { aanvraag } = await berichtInWachtrij('geen antwoord');
+    const db = databases.voor(vlietdorp);
+
+    expect(
+      await db.selectFrom('nagebootste_keten_aanwijzing').select('gedrag').where('aanvraag', '=', aanvraag).execute(),
+    ).toEqual([{ gedrag: 'geen antwoord' }]);
+    for (const opdracht of [
+      sql`insert into nagebootste_keten_aanwijzing (aanvraag, gedrag) values ('x', 'afkeuren')`,
+      sql`update nagebootste_keten_aanwijzing set gedrag = 'goedkeuren'`,
+      sql`delete from nagebootste_keten_aanwijzing`,
+    ]) {
+      await expect(opdracht.execute(db)).rejects.toThrow(/permission denied/);
+    }
+  });
+
+  it('de database weigert een onbekend gedrag en een aanwijzing bij een onbekende aanvraag', async () => {
+    await expect(
+      beheerder
+        .insertInto('nagebootste_keten_aanwijzing')
+        .values({ aanvraag: id('bestaat-niet'), gedrag: 'afkeuren' })
+        .execute(),
+    ).rejects.toThrow(/foreign key/);
+    const { aanvraag } = await berichtInWachtrij();
+    await expect(
+      beheerder.insertInto('nagebootste_keten_aanwijzing').values({ aanvraag, gedrag: 'iets anders' }).execute(),
+    ).rejects.toThrow(/nagebootste_keten_aanwijzing_gedrag_geldig/);
+  });
+
+  it('de verzender leest geen persoon, melding, aanvraag of beschikking, en wijzigt de wachtrij niet (optie 3A)', async () => {
+    const db = databases.voor(vlietdorp);
+    for (const opdracht of [
+      sql`select 1 from persoon`,
+      sql`select 1 from melding`,
+      sql`select 1 from aanvraag`,
+      sql`select 1 from beschikking`,
+      sql`update uitgaand_bericht set identificatie = 'x'`,
+      sql`delete from verzendpoging`,
+      sql`update retourbericht set uitkomst = 'goedgekeurd'`,
+      sql`select 1 from audit`,
+    ]) {
+      await expect(opdracht.execute(db)).rejects.toThrow(/permission denied/);
+    }
+  });
+});

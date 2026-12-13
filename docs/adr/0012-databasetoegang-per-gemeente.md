@@ -91,6 +91,11 @@ Optie B.
   `ketenverzender_<naam>` geen verbinding krijgt met de database van een andere gemeente,
   `migratie-0032.integratie.test.ts` de grants per rol en per kolom, en `gemeente-scheiding.integratie.test.ts` dat de
   app-rol de XML niet leest en niets wijzigt of verwijdert. [F]
+- Aanvulling (2026-12-12, ADR-0038 stap C4, migratie 0033): de rol `ketenverzender_<naam>` leest ook
+  `nagebootste_keten_aanwijzing`, de instelling van de nagebootste keten per aanvraag; alleen de beheerrol schrijft
+  haar, de app-rol krijgt niets. De verzender verbindt met `leesKetenverzenderConfiguratie`
+  (`KETENVERZENDER_<NAAM>_PASSWORD`). `migratie-0033.integratie.test.ts` en `ketenverzender.integratie.test.ts`
+  toetsen de rechten. [F]
 
 ## Gevolgen
 

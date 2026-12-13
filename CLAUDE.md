@@ -63,7 +63,7 @@ TypeScript strict; geen `any` zonder reden in een commentaar.
   `kennisgever_<gemeente>` (`KENNISGEVER_<NAAM>_PASSWORD` in `.env`) en `teambeheer_<gemeente>` voor de beheerroutes
   (`TEAMBEHEER_<NAAM>_PASSWORD`, ADR-0035) en `ketenverzender_<gemeente>` voor de uitgaande wachtrij
   (`KETENVERZENDER_<NAAM>_PASSWORD`, ADR-0038); een volume van daarvoor eerst
-  weggooien met `pnpm infra:down`, anders weigert migratie 0017, 0027 of 0032. Hetzelfde voor een volume met personen van vóór de
+  weggooien met `pnpm infra:down`, anders weigert migratie 0017, 0027, 0032 of 0033. Hetzelfde voor een volume met personen van vóór de
   elfproef (een BSN dat haar niet haalt): anders weigert migratie 0022
 - `pnpm lokaal`: alles lokaal met één commando (`scripts/lokaal.sh`). Maakt zo nodig `.env`
   met willekeurige wachtwoorden (en vult een bestaande `.env` aan met wat ontbreekt), start de infra, migreert, laadt synthetische demomeldingen
@@ -74,7 +74,7 @@ TypeScript strict; geen `any` zonder reden in een commentaar.
   terminal; ook voor de testbeheerders `bram` (Vlietdorp) en `lotte` (Heuvelstad), met alleen de rol `beheerder`,
   ADR-0035), en start API, BFF en werkplek (5173), en de BFF van het portaal (3002) en het portaal
   (5174, ADR-0026), en de kennisgever (elke 10 seconden; de mail in Mailpit op `http://127.0.0.1:8025`,
-  ADR-0031). Meldt aan het eind als de teamwerkvoorraad gegroeid is (meldingen uit het portaal aan niemand
+  ADR-0031) en de ketenverzender (elke 10 seconden, met de nagebootste keten; ADR-0038). Meldt aan het eind als de teamwerkvoorraad gegroeid is (meldingen uit het portaal aan niemand
   toegewezen, teams uit oude testruns; gooit niets weg, #275). Vereist Docker, jq, openssl en de poorten 3000, 3001,
   3002, 5173 en 5174. Een demo met alle
   schermen van werkplek en portaal: `docs/demo/werkplek-en-portaal.md`
@@ -188,7 +188,8 @@ TypeScript strict; geen `any` zonder reden in een commentaar.
   BFF (ADR-0018), voert de specificaties nog eens uit via de werkplek en het portaal in Chromium onder de
   securityheaders van nginx (browserdriver; elke CSP-schending faalt, LES-0006;
   ADR-0006), controleert de toegankelijkheid van de werkplek met axe (WCAG A en AA), start de gebouwde
-  kennisgever (een ronde per gemeente, netjes stoppen, geen adres in de log; ADR-0031), start de BFF
+  kennisgever (een ronde per gemeente, netjes stoppen, geen adres in de log; ADR-0031) en de gebouwde ketenverzender
+  (een ronde per gemeente, de probe, netjes stoppen, geen BSN in de log; ADR-0038), start de BFF
   van het portaal en het portaal en controleert dat met axe op elk scherm, op telefoon- en
   laptopformaat, zonder horizontaal scrollen (ADR-0026), toetst Terug na uitloggen in werkplek en portaal
   (`terug-na-uitloggen`, VS8), en ruimt op (CI-job `omgeving`; vereist
@@ -236,6 +237,16 @@ TypeScript strict; geen `any` zonder reden in een commentaar.
   `SMTP_TLS=nee`; de link naar het bericht zelf uit `PORTAAL_URL`, en vanaf 2027-01-01 per soort bericht wat het is, wat het betekent en de termijn (Awb 2:10 lid 2; migratie 0024, en 0025 voor het bericht bij het verslag); optioneel `MAIL_AFZENDER`. Stopt netjes bij SIGTERM. In het
   cluster een eigen Deployment met het image van de API, met `KENNISGEVER_HARTSLAG` en een exec-probe
   (`dist/kennisgever/probe.js`) op die hartslag (ADR-0031, aanvulling 2026-12-05)
+- `pnpm --filter @uitvoeringsplatform/api ketenverzender`: de ketenverzender na `pnpm build` (ADR-0038, optie 4A): elke
+  `KETENVERZENDER_INTERVAL_SECONDEN` (standaard 60) per gemeente de berichten uit de uitgaande wachtrij aanbieden en de
+  retourberichten verwerken, als de rol `ketenverzender_<gemeente>` (`KETENVERZENDER_<NAAM>_PASSWORD`). De keten is
+  nagebootst in het proces zelf (optie 5A): er gaat niets naar buiten. Zonder aanwijzing neemt ze elk geldig bericht aan
+  en keurt ze het goed; een rij in `nagebootste_keten_aanwijzing` (alleen de beheerrol schrijft; migratie 0033) laat ze
+  de berichten van één aanvraag `afkeuren`, `geen antwoord` geven of een `transportfout` geven. Na een transportfout
+  opnieuw na `KETENVERZENDER_OPNIEUW_NA_SECONDEN` (standaard 300). Elke poging en elk retourbericht een rij en een
+  auditregel met de actor `ketenverzender` en het doel `levering door aanbieder`. Leest de XSD's bij de start (eerst
+  `bash scripts/ci/iwmo-xsd.sh`). Stopt netjes bij SIGTERM; optioneel `KETENVERZENDER_HARTSLAG` met de probe
+  `dist/ketenverzender/probe.js`. Nog niet in het cluster (stap C7)
 - `bash scripts/ci/testclient.sh`: zet de testclient (wachtwoordgrant, alleen voor tests) in elke
   realm van een draaiende Keycloak; staat bewust niet in de realm-export (dreigingsmodel M2).
   Leest `KEYCLOAK_URL`, `KEYCLOAK_ADMIN_USER`, `KEYCLOAK_ADMIN_PASSWORD` en `GEMEENTEN`

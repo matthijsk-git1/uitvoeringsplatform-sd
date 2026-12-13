@@ -417,6 +417,11 @@ describe('audittrail is append-only (afgedwongen door de database)', () => {
     ['de XML van een uitgaand bericht lezen (ADR-0038, optie 3A)', sql`select inhoud from uitgaand_bericht`],
     ['een uitgaand bericht wijzigen (R-033)', sql`update uitgaand_bericht set identificatie = 'x'`],
     ['een uitgaand bericht verwijderen', sql`delete from uitgaand_bericht`],
+    ['een aanwijzing voor de nagebootste keten lezen (migratie 0033)', sql`select * from nagebootste_keten_aanwijzing`],
+    [
+      'een aanwijzing voor de nagebootste keten toevoegen',
+      sql`insert into nagebootste_keten_aanwijzing (aanvraag, gedrag) values ('x', 'afkeuren')`,
+    ],
     [
       'een verzendpoging toevoegen',
       sql`insert into verzendpoging (bericht, volgnummer, tijdstip, uitkomst) values ('x', 1, now(), 'aangenomen')`,

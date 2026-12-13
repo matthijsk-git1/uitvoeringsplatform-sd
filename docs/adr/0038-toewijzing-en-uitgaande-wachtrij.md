@@ -221,3 +221,29 @@ De vragen bij dit ADR, beantwoord met het akkoord van 2026-12-10 [F]:
   `cluster` bewaren de zip in de cache.
 - [Q] De BRP wordt bevraagd binnen de transactie, met de lock op de melding. Voor de gesimuleerde BRP is dat geen
   punt; bij een echte bevraging hoort ze vóór de lock of met een eigen time-out (ADR-0033).
+
+## Aanvulling bij de bouw (C4, 2026-12-12): de verzender en de nagebootste keten
+
+- [F] Optie 4A: `apps/api/src/ketenverzender/main.ts` is het proces, met `KETENVERZENDER_<NAAM>_PASSWORD`,
+  `KETENVERZENDER_INTERVAL_SECONDEN` (standaard 60), `KETENVERZENDER_OPNIEUW_NA_SECONDEN` (standaard 300) en
+  `KETENVERZENDER_HARTSLAG` met de probe `dist/ketenverzender/probe.js`. Het leest de XSD's bij de start, zoals de API.
+  `pnpm lokaal` start het; `test-omgeving.sh` toetst de start, de probe, het stoppen en de log. De Deployment volgt in C7.
+- [F] Een ronde per gemeente: eerst wat te versturen is, dan wat op een retourbericht wacht. Per bericht een slot en
+  binnen het slot opnieuw kijken. Een antwoord van de keten krijgt tien seconden [A]; daarna is het een transportfout.
+- [F] De audit: `verstrekken aan aanbieder` bij een aangenomen bericht, `verstrekken aan aanbieder mislukt` bij een
+  transportfout en `retourbericht verwerken` bij een retourbericht; object het uitgaande bericht, actor
+  `ketenverzender`, doel `levering door aanbieder`. [P] Ook een transportfout krijgt een regel, zoals bij de
+  kennisgever: de verzender las het bericht met de persoonsgegevens. De verstrekking telt alleen bij `aangenomen` (V-K10).
+- [F] Een retourbericht dat niet in het formaat past, of niet de identificatie en de dagtekening van het eigen bericht
+  noemt, wordt niet bewaard; de log noemt het ID van het bericht. Het bericht blijft op retour wachten. [Q] Een eigen
+  auditregel of een taak voor zo'n geweigerd retourbericht: nu niet; het loopt uit op de taak `uitgebleven` (C5).
+- [P] Optie 5A, anders dan het voorstel: het gedrag van de nagebootste keten hangt niet aan de AGB-code van de
+  aanbieder, maar aan een aanwijzing per aanvraag in de tabel `nagebootste_keten_aanwijzing` (migratie 0033):
+  `goedkeuren` (ook zonder rij), `afkeuren`, `geen antwoord` of `transportfout`. Reden: elke gemeente heeft één
+  aanbieder en de testgebruikers zijn gedeeld (LES-0011); met een instelling per aanbieder zou het ene scenario het
+  bericht van het andere afkeuren. De aanvraag bestaat al vóór het bekendmaken, dus de aanwijzing kan er staan voordat
+  het bericht ontstaat. Alleen de beheerrol schrijft de tabel, de verzender leest haar, de API kent haar niet. Er is
+  geen testroute. De keten onthoudt zelf niets: ze leest de aanwijzing bij elke vraag.
+- [A] Wacht een bericht langer dan honderd andere op zijn retourbericht, dan komt het een ronde later aan de beurt.
+- [Q] Een bericht dat de keten blijft weigeren als technische fout wordt elke vijf minuten opnieuw aangeboden, zonder
+  einde. De taak na de retourtermijn (optie 4A, [Q]) komt in C5; of het aanbieden dan stopt, is niet besloten.

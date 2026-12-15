@@ -509,3 +509,45 @@ Akkoord van Matthijs op het plan (`docs/github-actions-kostenplan.md`, Q5), 2026
   `security` mist, binnen de zeven dagen een waarschuwing, daarna een fout, een andere hoofdversie, twee die missen
   (de oudste telt), geen versie, en releases die niet te lezen zijn.
 - Omkeerbaarheid: hoog. De stap uit `images.sh` halen. [F]
+
+## Aanvulling (2026-12-15, Node v24.24.0 in het basisimage van API en BFF)
+
+Akkoord van Matthijs op het ophogen van de digest in een eigen pull request, 2026-12-15.
+
+- [F] Sinds de geplande run op `main` van 2026-12-15 (run 49426444390) falen de jobs `images` en `cluster`, en
+  daarmee `images` op elke pull request die images bouwt: `api` en `bff` hebben Node v24.22.3 en missen
+  beveiligingsrelease v24.24.0 van 2026-12-07. De zeven dagen uit de aanvulling van 2026-12-05 zijn om. Er is
+  niets in de repository veranderd; de controle deed wat ze moest doen.
+- [F] v24.24.0 is de nieuwste release van Node 24 en de enige beveiligingsrelease na v24.22.3
+  (`https://nodejs.org/dist/index.json`, gelezen 2026-12-15).
+- [F] De tag `nonroot` van `gcr.io/distroless/nodejs24-debian13` wijst bij de registry naar
+  `sha256:5fdb66b60fd1637afb585b529db7d4a3c58df77d6deecae93e6fb918844497fe` (opgevraagd 2026-12-15). Nagegaan zoals
+  op 2026-12-01, zonder Docker: de index, het manifest van amd64 en de 22 lagen uit de registry, elk gecontroleerd
+  op zijn digest, niets uitgevoerd. Negentien lagen zijn gelijk aan die van de oude digest.
+  - Node is v24.24.0, met OpenSSL 3.5.10 in de binary (was v24.22.3 met 3.5.9); gelezen uit het bestand.
+    `/nodejs/bin/node` heeft `libssl.so.3` en `libcrypto.so.3` nog steeds niet nodig (`DT_NEEDED`).
+  - Twee van de veertien pakketten zijn nieuwer: `libc6` 2.41-12+deb13u6 (was deb13u5) en `libssl3t64`
+    3.5.10-1~deb13u1 (was 3.5.9-1~deb13u1). De andere twaalf zijn gelijk.
+  - Geen setuid- of setgid-bestand (1.295 bestanden), de gebruiker is 65532 en het startpunt `/nodejs/bin/node`.
+- [F] `infra/images/Dockerfile` pint API en BFF op de nieuwe digest. Dit valt onder de bestaande regel (ophogen
+  als een nieuwer image de fix heeft), dus zonder uitzondering. Er was geen pull request van Dependabot met deze
+  digest.
+- [F] `scripts/ci/controleer-node-versie.mjs` met de releases van 2026-12-15: v24.22.3 geeft de fout van de run,
+  v24.24.0 geeft `ok`.
+- [F] De nieuwe digest heeft ook de fixes waar drie uitzonderingen onder de kop "# Eigen images" op wachten:
+  CVE-2026-107494 en CVE-2026-124709 (`libssl3t64`, opgelost in 3.5.10-1~deb13u1, DSA-6682-1) en CVE-2026-136270
+  (`libc6`, opgelost in 2.41-12+deb13u6, DSA-6693-1; Debian security tracker, gelezen 2026-12-15).
+- [F] Die uitzonderingen blijven toch staan, ongewijzigd. Een uitzondering geldt in elk image met de purl, en
+  het gepinde `postgres:19.0` (`sha256:4ea94de5…`) heeft `libssl3t64` 3.5.9-1~deb13u1 en `libc6`
+  2.41-12+deb13u5 (de lagen via `mirror.gcr.io`, op dezelfde manier nagegaan). [A] Zonder de uitzonderingen
+  voor `libssl3t64` faalt de scan van de images van anderen op postgres: een HIGH met een fix. Niet getoetst.
+- [Q] De twee uitzonderingen voor `libssl3t64` verlopen op 2026-12-17. Dan faalt `pnpm controle` op de verlopen
+  uitzondering, en zonder uitzondering faalt de scan op postgres. Voor de eigen images zijn ze niet meer nodig;
+  voor postgres is het een uitzondering voor een fix die in geen uitgebracht image zit, en die vraagt akkoord
+  van de eigenaar.
+- [F] Niet getoetst in de cloudsessie: het bouwen van de images en de scan met Trivy. Daar is geen Docker. De
+  jobs `images` en `cluster` in CI zijn de toets.
+- [A] Dependabot kwam niet met deze digest door het weekschema met een wachttijd van zeven dagen (ADR-0009):
+  dat is precies de termijn van de controle. [Q] Moet de wachttijd voor `/infra/images` korter, of de termijn
+  van de controle langer, zodat `main` niet rood wordt voordat Dependabot kan komen?
+- Omkeerbaarheid: hoog. Terug is de oude digest op de twee regels; dan faalt de controle op de Node-versie weer.

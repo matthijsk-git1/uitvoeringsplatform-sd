@@ -531,6 +531,12 @@ Akkoord van Matthijs, 2026-12-08: drie pull requests, in deze volgorde.
      vrijdag 2026-12-11. Blijven de labels komen, dan `labels: []` terugdraaien en het aan de workflowkant
      oplossen (het label `cluster` live lezen, zodat `ci.yml` niet op elk label hoeft te starten); dat raakt
      ADR-0021 en vraagt dus eerst een plan.
+   - [F] 2026-12-15: de labels bleven komen. De vier pull requests van Dependabot van 2026-12-11 (#453 tot en
+     met #456) kregen elk label weer twee keer; vóór `labels: []` was dat één keer. `labels: []` is
+     teruggedraaid, met akkoord van Matthijs (ADR-0009, aanvulling 2026-12-15). Geen oplossing aan de
+     workflowkant: sinds PR 2 wacht elke job op `wijzigingen`, dus een afgebroken run kost hoogstens één minuut
+     op `ubuntu-slim` ($0,002) en niet meer een minuut per job. De 178 minuten van Q2 zijn daarmee toch weg,
+     langs een andere weg. [A] Of elk label nu weer één keer komt, blijkt bij de run van vrijdag 2026-12-18.
 2. Q3 (main slaat over wat op dezelfde inhoud al groen was), met het meetscript. Akkoord van Matthijs op
    2026-12-09 op de regel, de grens van 24 uur en de dagelijkse scan.
    - De regel staat in `scripts/ci/al-groen.mjs`, de aanvulling in ADR-0021 (2026-12-09). Elke job van `ci.yml`

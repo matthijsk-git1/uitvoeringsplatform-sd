@@ -36,7 +36,7 @@ RUN pnpm --filter @uitvoeringsplatform/api deploy --prod /uit/api \
 # Distroless: alleen Node, geen shell of pakketbeheer; draait als nonroot (uid 65532).
 # Trivy ziet de Node-runtime hierin niet als pakket; een nieuwe Node 24 komt mee met de
 # digest die Dependabot bijwerkt.
-FROM gcr.io/distroless/nodejs24-debian13:nonroot@sha256:675c532423b908f9e56f9d60a4e62309b63cd2a3175acb90a46b96f7ee68e121 AS api
+FROM gcr.io/distroless/nodejs24-debian13:nonroot@sha256:5fdb66b60fd1637afb585b529db7d4a3c58df77d6deecae93e6fb918844497fe AS api
 WORKDIR /app
 ENV NODE_ENV=production HOST=0.0.0.0 PORT=3000
 COPY --from=bouw /uit/api/package.json ./
@@ -49,7 +49,7 @@ EXPOSE 3000
 # en CMD ["dist/kennisgever/main.js"]; de ketenverzender (ADR-0038) met CMD ["dist/ketenverzender/main.js"].
 CMD ["dist/main.js"]
 
-FROM gcr.io/distroless/nodejs24-debian13:nonroot@sha256:675c532423b908f9e56f9d60a4e62309b63cd2a3175acb90a46b96f7ee68e121 AS bff
+FROM gcr.io/distroless/nodejs24-debian13:nonroot@sha256:5fdb66b60fd1637afb585b529db7d4a3c58df77d6deecae93e6fb918844497fe AS bff
 WORKDIR /app
 ENV NODE_ENV=production HOST=0.0.0.0 BFF_PORT=3001
 COPY --from=bouw /uit/bff/package.json ./

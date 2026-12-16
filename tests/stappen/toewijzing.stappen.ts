@@ -66,7 +66,9 @@ const laatDeAanbieder = (inwoner: string, gedrag: Ketengedrag, tot: Parameters<t
 
 // De aanbieder per gemeente en het product per voorziening staan in de database (migratie 0032): de testgemeenten
 // krijgen ze bij het migreren. De stap zet niets; de scenario's toetsen het gedrag.
-Given('gemeente {string} heeft één aanbieder voor {string}', () => undefined);
+Given('gemeente {string} heeft één aanbieder voor {string}', (naam: string, voorziening: string) => {
+  if (naam === '' || voorziening === '') throw new Error('De stap noemt een gemeente en een voorziening');
+});
 
 // --- De toewijzing (R-031) ---
 

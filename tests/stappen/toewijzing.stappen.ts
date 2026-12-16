@@ -138,7 +138,7 @@ Then(
     const inhoud = InhoudVanHetBericht(gemeenteVan(inwoner), inwoner);
     return testbeheer().attemptsTo(
       Ensure.that(inhoud, matches(element('Bsn', bsn))),
-      Ensure.that(inhoud, matches(element('Geslachtsnaam'))),
+      Ensure.that(inhoud, matches(element('Achternaam'))),
       Ensure.that(inhoud, matches(/<(?:\w+:)?Geboortedatum>\s*<(?:\w+:)?Datum>\d{4}-\d{2}-\d{2}</)),
       Ensure.that(inhoud, matches(element('Geslacht'))),
       Ensure.that(inhoud, matches(element('Postcode'))),
@@ -284,7 +284,7 @@ Then(
 Then('noemt de taak geen gegevens van {string}', async (inwoner: string) => {
   const bsn = await testbeheer().answer(BsnVan(inwoner));
   const inhoud = await testbeheer().answer(InhoudVanHetBericht(gemeenteVan(inwoner), inwoner));
-  const geslachtsnaam = /<(?:\w+:)?Geslachtsnaam>([^<]+)</.exec(inhoud)?.[1];
+  const geslachtsnaam = /<(?:\w+:)?Achternaam>([^<]+)</.exec(inhoud)?.[1];
   if (!geslachtsnaam) throw new Error('Het bericht noemt geen geslachtsnaam');
   const tekst = RetourtakenBijDeMeldingVan(inwoner).as((taken) => taken.map((t) => t.tekst).join('\n'));
   return actorCalled(consulent()).attemptsTo(

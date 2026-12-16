@@ -1,6 +1,5 @@
 # language: nl
-# CONCEPT van Claude Code, 2026-12-10 (fase A, stap A5), bijgewerkt op 2026-12-12 bij de bouw (fase C, stap C8). Nog
-#   niet goedgekeurd; Cucumber leest deze map niet. Matthijs keurt goed en zet het bestand in tests/specificaties/.
+# Goedgekeurd door Matthijs op 2026-12-16 (concept van Claude Code, fase A stap A5, bijgewerkt in fase C).
 # Bron: docs/context/wmo-aanvraag/regels.md (R-031, R-032, R-033), met daarin B-001 art. 5.2.1 [F] en de regels van
 #   iWmo 3.2 uit B-002 [F]; de besluiten K1 tot en met K9 in docs/context/wmo-aanvraag/besluiten-briefing-e.md [P].
 #   ADR-0038 en ADR-0039 (besloten 2026-12-10).

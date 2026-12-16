@@ -174,6 +174,20 @@ export const UITGEVOERD: readonly string[] = [
   'Zonder de rol besluitvormer kan niemand een beschikking vaststellen',
   'Alleen de cliënt leest de beschikking',
   'De inwoner ziet dat een toetser en een besluitvormer zijn gegevens zagen',
+  // toewijzing-naar-aanbieder.feature (R-031 tot en met R-033; ADR-0038)
+  'Na de bekendmaking gaat er één toewijzing naar de aanbieder',
+  'Vóór de bekendmaking gaat er niets naar de aanbieder',
+  'Het bericht bevat alleen wat de aanbieder nodig heeft',
+  'Met "niet via het berichtenverkeer" gaat er geen bericht uit',
+  '"Niet via het berichtenverkeer" vraagt een reden',
+  'De inwoner ziet dat zijn gegevens naar de aanbieder gingen',
+  'Een goedkeurend retourbericht geeft geen taak',
+  'Een afkeurend retourbericht wordt een taak voor de consulent',
+  'Blijft het retourbericht uit, dan komt er na de retourtermijn een taak',
+  'De taak volgt de consulent van de melding',
+  'Na een afkeur verstuurt de consulent de toewijzing opnieuw',
+  'Na een transportfout biedt de verzender hetzelfde bericht opnieuw aan',
+  'Een andere consulent kan de toewijzing niet opnieuw versturen',
 ];
 
 export const UITGESTELD: Readonly<Record<string, string>> = {};
@@ -256,7 +270,30 @@ const AANVRAGEN_NIET_AANGEBODEN =
 const VASTSTELLEN_NIET_AANGEBODEN =
   'Besluiten toont de knop Vaststellen en bekendmaken dan niet; de weigering van de API toetst alleen de API-run (R-030)';
 
+// toewijzing-naar-aanbieder.feature: de redenen uit de kop van de specificatie.
+const WACHTRIJ_ZONDER_SCHERM =
+  'de uitgaande wachtrij, het bericht en de audittrail hebben geen scherm; alleen de API-run, met de ketenverzender ernaast (R-031, ADR-0038)';
+const NIET_VIA_ALLEEN_MET_REDEN_OP_HET_SCHERM =
+  'het scherm kent "niet via het berichtenverkeer" alleen met een reden; de keuze en de weigering toetst alleen de API-run (R-031)';
+const TAAK_OP_HET_SCHERM_IN_OPNIEUW_VERSTUREN =
+  'Mijn taken met de taak retourbericht loopt via de browser in "Na een afkeur verstuurt de consulent de toewijzing opnieuw"; een tweede scenario met dezelfde voorgeschiedenis kost de job omgeving een minuut (R-032, ADR-0021)';
+const OPNIEUW_VERSTUREN_NIET_AANGEBODEN =
+  'wie de melding niet heeft, ziet de taak en de knop niet; de weigering van de API toetst alleen de API-run (R-033)';
+
 export const ALLEEN_VIA_DE_API: Readonly<Record<string, string>> = {
+  // toewijzing-naar-aanbieder.feature. Via de browser lopen "De inwoner ziet dat zijn gegevens naar de aanbieder gingen"
+  // (portaal) en "Na een afkeur verstuurt de consulent de toewijzing opnieuw" (werkplek, Mijn taken).
+  'Na de bekendmaking gaat er één toewijzing naar de aanbieder': WACHTRIJ_ZONDER_SCHERM,
+  'Vóór de bekendmaking gaat er niets naar de aanbieder': WACHTRIJ_ZONDER_SCHERM,
+  'Het bericht bevat alleen wat de aanbieder nodig heeft': WACHTRIJ_ZONDER_SCHERM,
+  'Met "niet via het berichtenverkeer" gaat er geen bericht uit': NIET_VIA_ALLEEN_MET_REDEN_OP_HET_SCHERM,
+  '"Niet via het berichtenverkeer" vraagt een reden': NIET_VIA_ALLEEN_MET_REDEN_OP_HET_SCHERM,
+  'Een goedkeurend retourbericht geeft geen taak': WACHTRIJ_ZONDER_SCHERM,
+  'Een afkeurend retourbericht wordt een taak voor de consulent': TAAK_OP_HET_SCHERM_IN_OPNIEUW_VERSTUREN,
+  'Blijft het retourbericht uit, dan komt er na de retourtermijn een taak': TAAK_OP_HET_SCHERM_IN_OPNIEUW_VERSTUREN,
+  'De taak volgt de consulent van de melding': TAAK_OP_HET_SCHERM_IN_OPNIEUW_VERSTUREN,
+  'Na een transportfout biedt de verzender hetzelfde bericht opnieuw aan': WACHTRIJ_ZONDER_SCHERM,
+  'Een andere consulent kan de toewijzing niet opnieuw versturen': OPNIEUW_VERSTUREN_NIET_AANGEBODEN,
   // aanvragen-en-beschikken.feature. De andere zestien lopen ook via de browser: aanvragen en de beschikking lezen in het
   // portaal, registreren, voorbereiden, toetsen en vaststellen in de werkplek.
   'Aanvragen kan niet zolang het onderzoek loopt': AANVRAGEN_NIET_AANGEBODEN,
@@ -343,6 +380,10 @@ export const IN_HET_CLUSTER: readonly string[] = [
   // aanvragen-en-beschikken.feature: de hele keten met de toets (Vlietdorp), en vaststellen zonder toets (Heuvelstad).
   'Vaststellen en bekendmaken: de inwoner krijgt de beschikking en de melding is afgerond',
   'In Heuvelstad stelt de besluitvormer vast zonder toets',
+  // toewijzing-naar-aanbieder.feature: de ketenverzender in het cluster, tot de taak en het nieuwe bericht, en de
+  // verstrekking in het portaal.
+  'Na een afkeur verstuurt de consulent de toewijzing opnieuw',
+  'De inwoner ziet dat zijn gegevens naar de aanbieder gingen',
   // beheer.feature: een wijziging als de rol teambeheer.
   'Een beheerder maakt een consulent lid van een team',
   // berichten-en-kennisgeving.feature: een bericht lezen en de voorkeur voor de kennisgeving schrijven.

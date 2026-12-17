@@ -24,6 +24,7 @@ import {
 } from '../dsl/raadplegingen.ts';
 import { AuditregelsOver, ProbeerMeldingTeBekijken } from '../dsl/werkvoorraad.ts';
 import { aanvraagpogingGeweigerdInDeAudit } from './aanvraag.stappen.ts';
+import { opnieuwVersturenGeweigerdInDeAudit } from './toewijzing.stappen.ts';
 import { documentGeweigerdInHetPortaal } from './documenten.stappen.ts';
 import { achtergrond, bekend, laatste, scenario } from './gedeeld.ts';
 import { TESTBEHEER, TIMEOUT_PER_INLOG_MS } from './serenity.ts';
@@ -180,6 +181,7 @@ Then(
     if (laatste.poging === 'aanvragen' || laatste.poging === 'toetsen' || laatste.poging === 'vaststellen')
       return aanvraagpogingGeweigerdInDeAudit(gemeente, consulent);
     if (laatste.poging === 'bericht') return documentGeweigerdInHetPortaal(gemeente);
+    if (laatste.poging === 'opnieuw versturen') return opnieuwVersturenGeweigerdInDeAudit(gemeente, consulent);
     const melding = bekend(laatste.melding, 'melding');
     return actorCalled(TESTBEHEER).attemptsTo(
       Ensure.that(

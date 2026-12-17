@@ -3,7 +3,12 @@ import { type ColumnType, Kysely, PostgresDialect, sql } from 'kysely';
 import pg from 'pg';
 import {
   type Auditregel,
+  type AuditregelOverDeToewijzing,
   type AuditregelOverMelding,
+  type BerichtVoorDeAanbieder,
+  type Ketengedrag,
+  type ToewijzingInDeWachtrij,
+  type Verzendmoment,
   BeheerTestgegevens,
   type Geschiedenisregel,
   type NieuweAuditregel,
@@ -1478,6 +1483,132 @@ export class BeheerTestgegevensViaDeDatabase extends BeheerTestgegevens {
       database(gemeentecode(gemeente)),
     );
     return rows[0]?.toets ?? null;
+  }
+
+  // De toewijzing naar de aanbieder (ADR-0038). Als beheerrol en met SQL: de app-rol leest de XML niet (optie 3A), en
+  // zo verandert het schema van deze driver niet.
+
+  async stuurDeNagebootsteKeten(gemeente: string, aanvraag: string, gedrag: Ketengedrag): Promise<void> {
+    await sql`
+      insert into nagebootste_keten_aanwijzing (aanvraag, gedrag) values (${aanvraag}, ${gedrag})
+      on conflict (aanvraag) do update set gedrag = excluded.gedrag`.execute(alsBeheerder(gemeentecode(gemeente)));
+  }
+
+  async toewijzingBij(gemeente: string, aanvraag: string): Promise<ToewijzingInDeWachtrij | null> {
+    const db = alsBeheerder(gemeentecode(gemeente));
+    const { rows: toewijzingen } = await sql<{ id: string; toewijzingsnummer: number; aanbieder: string }>`
+      select t.id, t.toewijzingsnummer, a.naam as aanbieder
+      from toewijzing_aanbieder t join aanbieder a on a.id = t.aanbieder
+      where t.aanvraag = ${aanvraag}`.execute(db);
+    const toewijzing = toewijzingen[0];
+    if (!toewijzing) return null;
+    const { rows } = await sql<{
+      soort: string;
+      identificatie: string;
+      aanleiding: BerichtVoorDeAanbieder['aanleiding'];
+      inhoud: string;
+      pogingen: BerichtVoorDeAanbieder['pogingen'] | null;
+      retour: BerichtVoorDeAanbieder['retour'];
+    }>`
+      select b.soort, b.identificatie, b.aanleiding, b.inhoud,
+        (select array_agg(p.uitkomst order by p.volgnummer) from verzendpoging p where p.bericht = b.id) as pogingen,
+        (select r.uitkomst from retourbericht r where r.bericht = b.id) as retour
+      from uitgaand_bericht b where b.toewijzing = ${toewijzing.id}
+      order by b.gemaakt_op, b.identificatie`.execute(db);
+    return {
+      toewijzingsnummer: Number(toewijzing.toewijzingsnummer),
+      aanbieder: toewijzing.aanbieder,
+      berichten: rows.map((r) => ({
+        soort: r.soort,
+        kenmerk: r.identificatie,
+        aanleiding: r.aanleiding,
+        inhoud: r.inhoud,
+        pogingen: r.pogingen ?? [],
+        retour: r.retour,
+      })),
+    };
+  }
+
+  async wachtOpDeVerzender(gemeente: string, aanvraag: string, tot: Verzendmoment, wachtMs: number): Promise<boolean> {
+    const einde = Date.now() + wachtMs;
+    for (;;) {
+      const laatste = (await this.toewijzingBij(gemeente, aanvraag))?.berichten.at(-1);
+      const zover =
+        laatste !== undefined &&
+        (tot === 'een transportfout'
+          ? laatste.pogingen.includes('transportfout')
+          : tot === 'verzonden'
+            ? laatste.pogingen.includes('aangenomen')
+            : tot === 'retour verwerkt'
+              ? laatste.retour !== null
+              : await this.#heeftRetourtaak(gemeente, aanvraag));
+      if (zover || Date.now() >= einde) return zover;
+      await new Promise((klaar) => setTimeout(klaar, 250));
+    }
+  }
+
+  /** Of er een taak `retourbericht` is bij het laatste bericht van de toewijzing. */
+  async #heeftRetourtaak(gemeente: string, aanvraag: string): Promise<boolean> {
+    const { rows } = await sql<{ aantal: string }>`
+      select count(*) as aantal from taak k
+      where k.soort = 'retourbericht' and k.uitgaand_bericht = (
+        select b.id from uitgaand_bericht b join toewijzing_aanbieder t on t.id = b.toewijzing
+        where t.aanvraag = ${aanvraag} order by b.gemaakt_op desc, b.identificatie desc limit 1)`.execute(
+      alsBeheerder(gemeentecode(gemeente)),
+    );
+    return Number(rows[0]?.aantal ?? 0) > 0;
+  }
+
+  async zetDeVerzendingTerug(gemeente: string, aanvraag: string, dagen: number): Promise<void> {
+    // Alleen de poging die is aangenomen: de retourtermijn loopt vanaf de dag van verzenden (R-032).
+    const gewijzigd = await sql`
+      update verzendpoging p set tijdstip = p.tijdstip - make_interval(days => ${dagen})
+      where p.uitkomst = 'aangenomen' and p.bericht in (
+        select b.id from uitgaand_bericht b join toewijzing_aanbieder t on t.id = b.toewijzing
+        where t.aanvraag = ${aanvraag})`.execute(alsBeheerder(gemeentecode(gemeente)));
+    if (gewijzigd.numAffectedRows !== 1n) throw new Error(`Geen verzonden bericht bij aanvraag ${aanvraag}`);
+  }
+
+  async auditOverDeToewijzing(gemeente: string, aanvraag: string): Promise<readonly AuditregelOverDeToewijzing[]> {
+    const { rows } = await sql<{ handeling: string; doel: string; actor: string; actortype: string }>`
+      select a.handeling, a.doel, a.actor, a.actortype from audit a
+      where (a.objecttype = 'toewijzing' and a.object_id in (
+          select t.id from toewijzing_aanbieder t where t.aanvraag = ${aanvraag}))
+        or (a.objecttype = 'uitgaand bericht' and a.object_id in (
+          select b.id from uitgaand_bericht b join toewijzing_aanbieder t on t.id = b.toewijzing
+          where t.aanvraag = ${aanvraag}))
+      order by a.id`.execute(alsBeheerder(gemeentecode(gemeente)));
+    // De medewerkers uit de specificatie die voor deze gemeente werken, op hun ID.
+    const namen = new Map<string, string>();
+    for (const naam of bekendeGebruikers()) {
+      if (gemeenteVan(naam) !== gemeentecode(gemeente)) continue;
+      try {
+        namen.set(await medewerkerId(naam), naam);
+      } catch {
+        // Een inwoner uit de achtergrond is geen medewerker in de realm; die deed dit niet.
+      }
+    }
+    return rows.map((r) => ({
+      handeling: r.handeling,
+      doel: r.doel,
+      door: r.actortype === 'systeem' ? 'het systeem' : (namen.get(r.actor) ?? 'een ander'),
+    }));
+  }
+
+  async retourtaakBij(
+    gemeente: string,
+    melding: string,
+  ): Promise<{ id: string; status: 'open' | 'afgehandeld' } | null> {
+    const { rows } = await sql<{ id: string; afgehandeld: boolean }>`
+      select k.id, exists (select 1 from taakafhandeling h where h.taak = k.id) as afgehandeld
+      from taak k where k.melding = ${melding} and k.soort = 'retourbericht'
+      order by k.aangemaakt desc limit 1`.execute(alsBeheerder(gemeentecode(gemeente)));
+    const taak = rows[0];
+    return taak ? { id: taak.id, status: taak.afgehandeld ? 'afgehandeld' : 'open' } : null;
+  }
+
+  bsnVan(inwoner: string): string {
+    return bsnVan(inwoner);
   }
 
   async kennisgeverOverHetBericht(

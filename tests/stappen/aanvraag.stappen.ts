@@ -63,7 +63,9 @@ import {
   TermijnVan,
   UitkomstVanDePoging,
 } from '../dsl/werkvoorraad.ts';
-import { achtergrond, bekend, laatste } from './gedeeld.ts';
+import type { Ketengedrag } from '../dsl/poorten.ts';
+import { LaatDeAanbieder } from '../dsl/toewijzing.ts';
+import { achtergrond, bekend, laatste, scenario } from './gedeeld.ts';
 import { TESTBEHEER, TIMEOUT_PER_INLOG_MS } from './serenity.ts';
 
 // Stappen voor aanvragen-en-beschikken.feature (R-025 tot en met R-030; ADR-0037). De achtergrond met gemeenten,
@@ -76,7 +78,7 @@ import { TESTBEHEER, TIMEOUT_PER_INLOG_MS } from './serenity.ts';
 const cliënt = (): string => bekend(laatste.inwoner, 'inwoner van de aanvraag');
 const consulent = (): string => bekend(laatste.toegewezenAan, 'consulent van de melding');
 const wieProbeerde = (): string => bekend(laatste.consulent, 'wie het probeerde');
-const gemeenteVan = (inwoner: string): string => {
+export const gemeenteVan = (inwoner: string): string => {
   const gevonden = achtergrond.inwoners.find((i) => i.naam === inwoner);
   if (!gevonden) throw new Error(`De achtergrond noemt de gemeente van ${inwoner} niet`);
   return gevonden.gemeente;
@@ -217,22 +219,34 @@ Given(
 
 // De hele weg tot en met de bekendmaking, met de mensen uit de achtergrond. De inwoner onthoudt eerst wie zijn
 // gegevens al zag, zodat "wie zag mijn gegevens" alleen telt wat er in dit scenario bij kwam (LES-0011).
-Given(
-  'de beschikking voor {string} is bekendgemaakt',
-  { timeout: 6 * TIMEOUT_PER_INLOG_MS },
-  async (inwoner: string) => {
-    const gemeente = gemeenteVan(inwoner);
-    await actorCalled(inwoner).attemptsTo(OnthoudWatAlBekendWas());
-    await wachtOpDeToets(inwoner, await consulentVoor(inwoner));
-    if (toetsers.has(gemeente)) {
-      await actorCalled(uitDeAchtergrond(toetsers, 'toetser', gemeente)).attemptsTo(
-        KeurDeConceptbeschikkingGoed(inwoner),
-      );
-    }
-    await actorCalled(uitDeAchtergrond(besluitvormers, 'besluitvormer', gemeente)).attemptsTo(
-      StelVastEnMaakBekend(inwoner),
+//
+// `ketengedrag`: wat de nagebootste keten met het bericht voor de aanbieder doet (ADR-0038). Dat moet er vóór het
+// bekendmaken staan: de verzender biedt het bericht aan en verwerkt het retourbericht in één ronde.
+export const TIJD_VOOR_BEKENDMAKEN = { timeout: 6 * TIMEOUT_PER_INLOG_MS };
+export async function maakDeBeschikkingBekend(inwoner: string, ketengedrag?: Ketengedrag): Promise<void> {
+  const gemeente = gemeenteVan(inwoner);
+  await actorCalled(inwoner).attemptsTo(OnthoudWatAlBekendWas());
+  await wachtOpDeToets(inwoner, await consulentVoor(inwoner));
+  if (toetsers.has(gemeente)) {
+    await actorCalled(uitDeAchtergrond(toetsers, 'toetser', gemeente)).attemptsTo(
+      KeurDeConceptbeschikkingGoed(inwoner),
     );
-  },
+  }
+  if (ketengedrag !== undefined) {
+    await actorCalled(TESTBEHEER).attemptsTo(LaatDeAanbieder(gemeente, inwoner, ketengedrag));
+  }
+  await actorCalled(uitDeAchtergrond(besluitvormers, 'besluitvormer', gemeente)).attemptsTo(
+    StelVastEnMaakBekend(inwoner),
+  );
+}
+
+// In toewijzing-naar-aanbieder.feature houdt deze stap het bericht eerst vast met een transportfout: de volgende stap
+// zegt wat de aanbieder doet (toewijzing.stappen.ts). Elders doet de keten wat ze zonder aanwijzing doet.
+Given('de beschikking voor {string} is bekendgemaakt', TIJD_VOOR_BEKENDMAKEN, (inwoner: string) =>
+  maakDeBeschikkingBekend(
+    inwoner,
+    scenario.bestand === 'toewijzing-naar-aanbieder.feature' ? 'transportfout' : undefined,
+  ),
 );
 
 // --- De aanvraag (R-025, R-026) ---

@@ -313,3 +313,27 @@ De vragen bij dit ADR, beantwoord met het akkoord van 2026-12-10 [F]:
 - [Q] Niet gebouwd (dreigingsmodel KB-E3): een bericht dat in de back-up nog geen poging had en daarna is verstuurd,
   gaat na een herstel opnieuw uit met dezelfde identificatie. Een echte keten keurt een dubbele af (TR056); de
   nagebootste keten niet. [P] Het herstel telt en meldt ze, vóór een echte aansluiting.
+
+## Aanvulling bij de bouw (C8, 2026-12-12): de acceptatielaag
+
+- De concept-specificatie `toewijzing-naar-aanbieder.feature` is bij de bouw bijgewerkt, van 12 naar 13 scenario's. [P]
+  Wat veranderde: een eigen scenario voor "niet via het berichtenverkeer" zonder reden (R-031); de retourtermijn
+  getoetst met een bericht dat twee weken geleden is verzonden; herverdelen met een reden uit de lijst van R-010; de
+  aanleiding van de taak bij naam (`afgekeurd`, `uitgebleven`); en de weigering voor een andere consulent "alsof de
+  melding niet bestaat" (404 met een auditregel). Het gedrag van de regels R-031 tot en met R-033 is niet veranderd.
+- Twee scenario's lopen ook via de browser: de inwoner ziet in het portaal dat zijn gegevens naar de aanbieder gingen,
+  en de consulent verstuurt in Mijn taken de toewijzing opnieuw. De andere elf alleen via de API, elk met reden in
+  `ALLEEN_VIA_DE_API`: de wachtrij, het bericht en de audit hebben geen scherm, en een tweede scenario met dezelfde
+  voorgeschiedenis kost de job `omgeving` een minuut (ADR-0021). [P]
+- De scenario's sturen de nagebootste keten met de aanwijzing per aanvraag (optie 5A, aanvulling C6). De verzender
+  biedt aan en verwerkt het retourbericht in één ronde; de stap "de beschikking is bekendgemaakt" zet daarom in deze
+  specificatie eerst de aanwijzing `transportfout`, zodat het bericht blijft staan tot het scenario zegt wat de
+  aanbieder doet. De driver schrijft de aanwijzing als beheerrol, rechtstreeks in de database. [F]
+- "Twee weken geleden verzonden" zet de driver in de database: de tijdstippen van het bericht en de poging gaan terug.
+  De verzender zelf kent geen peildatum. [F]
+- `pnpm controle:omgeving` start de gebouwde ketenverzender naast de specificaties, via de API en via de browser, met
+  elke seconde een ronde; daarna mag zijn log geen BSN en geen mislukte ronde bevatten. In het cluster draait de
+  Deployment van C7, elke 5 seconden. [F]
+- [Q] Niet gebouwd: axe op de taak `retourbericht` in Mijn taken en op de kaart "Toewijzing aan de aanbieder". De
+  axe-run maakt zijn toestanden via de API; deze twee vragen een verzender en een aanwijzing ernaast. Het schermenboek
+  heeft de toestanden wel. [P] Meenemen als de axe-run een verzender naast zich krijgt.

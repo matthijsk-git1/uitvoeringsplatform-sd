@@ -149,6 +149,11 @@ in de kop van elk bestand.
 | `aanvragen-en-beschikken.feature` | Aanvragen, de beslistermijn, voorbereiden, toetsen, vaststellen en bekendmaken (stap 8) | R-025 tot en met R-030 | 18 | Concept ter goedkeuring |
 | `toewijzing-naar-aanbieder.feature` | De toewijzing naar de aanbieder, het retourbericht en opnieuw versturen (stap 9) | R-031, R-032, R-033 | 12 | Concept ter goedkeuring |
 
+**Stand 2026-12-12:** `aanvragen-en-beschikken.feature` is goedgekeurd met 21 scenario's en staat sinds #457 in
+`tests/specificaties/`. `toewijzing-naar-aanbieder.feature` is bij de bouw van stap C8 bijgewerkt naar 13 scenario's
+(wat er veranderde, staat in ADR-0038, aanvulling C8) en de acceptatielaag is gebouwd; Matthijs keurt goed en
+verplaatst, met de 13 scenario's in `tests/scenarios.ts` in dezelfde commit.
+
 Nieuw bij deze concepten: Tara krijgt in Vlietdorp ook de rollen `toetser` en `besluitvormer`, Hanna in Heuvelstad
 `besluitvormer` (besluit 5 en 7; stap B1). Er komen geen nieuwe testgebruikers bij.
 

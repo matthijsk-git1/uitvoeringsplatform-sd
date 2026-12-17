@@ -209,6 +209,50 @@ export interface ZaakVoorDeConsulent {
   readonly tekst: string;
 }
 
+// --- De toewijzing naar de aanbieder (R-031 tot en met R-033; ADR-0038; toewijzing-naar-aanbieder.feature) ---
+
+/** Een open taak `retourbericht` in Mijn taken (R-032): waarom ze ontstond, en alles wat de consulent erbij leest. */
+export interface RetourtaakInMijnTaken {
+  readonly aanleiding: 'afgekeurd' | 'uitgebleven';
+  readonly retourcodes: readonly string[];
+  readonly tekst: string;
+}
+
+/** Opnieuw versturen vanuit de taak (R-033): gelukt, of geweigerd (de melding is er voor deze consulent niet). */
+export type UitkomstOpnieuwVersturen = 'opnieuw verstuurd' | 'geweigerd';
+
+/** Wat de nagebootste keten met de berichten van een aanvraag doet (ADR-0038, optie 5A; migratie 0033). */
+export type Ketengedrag = 'goedkeuren' | 'afkeuren' | 'geen antwoord' | 'transportfout';
+
+/** Eén bericht voor de aanbieder in de uitgaande wachtrij, met wat de verzender ermee deed. */
+export interface BerichtVoorDeAanbieder {
+  readonly soort: string;
+  /** De identificatie van het bericht (TR056). */
+  readonly kenmerk: string;
+  readonly aanleiding: 'bekendmaking' | 'opnieuw versturen';
+  /** De XML zoals ze in de wachtrij staat. */
+  readonly inhoud: string;
+  readonly pogingen: readonly ('aangenomen' | 'transportfout')[];
+  readonly retour: 'goedgekeurd' | 'afgekeurd' | null;
+}
+
+/** De toewijzing bij een beschikking, met haar berichten, de oudste eerst. */
+export interface ToewijzingInDeWachtrij {
+  readonly toewijzingsnummer: number;
+  readonly aanbieder: string;
+  readonly berichten: readonly BerichtVoorDeAanbieder[];
+}
+
+/** Waar een stap op wacht bij het laatste bericht van een toewijzing. */
+export type Verzendmoment = 'een transportfout' | 'verzonden' | 'retour verwerkt' | 'een taak';
+
+/** Een auditregel over de toewijzing of een bericht ervan; `door` is een naam uit de specificatie of `het systeem`. */
+export interface AuditregelOverDeToewijzing {
+  readonly handeling: string;
+  readonly doel: string;
+  readonly door: string;
+}
+
 /** Wat een consulent of teamleider op het platform doet, via de API of via de werkplek. */
 // --- Aanvragen en beschikken (R-025 tot en met R-030; ADR-0037; aanvragen-en-beschikken.feature) ---
 
@@ -372,6 +416,20 @@ export abstract class WerkMetHetPlatform extends Ability {
   /** Stuurt terug met een reden; null is zonder reden. */
   abstract stuurTerug(aanvraag: string, reden: string | null): Promise<UitkomstBesluit>;
   abstract stelVastEnMaakBekend(aanvraag: string): Promise<UitkomstBesluit>;
+  // De toewijzing naar de aanbieder (toewijzing-naar-aanbieder.feature).
+  /**
+   * Een toekenning voorbereiden met "niet via het berichtenverkeer" (R-031); zonder reden is `reden` null. De stand
+   * erna, of waarom niet.
+   */
+  abstract bereidToekenningVoorBuitenHetBerichtenverkeer(
+    melding: string,
+    motivering: string,
+    reden: string | null,
+  ): Promise<UitkomstBesluit>;
+  /** De open taken `retourbericht` bij de melding in Mijn taken (R-032). */
+  abstract retourtakenInMijnTaken(melding: string): Promise<readonly RetourtaakInMijnTaken[]>;
+  /** De toewijzing opnieuw versturen vanuit de taak `retourbericht` bij de melding (R-033). */
+  abstract verstuurToewijzingOpnieuw(melding: string, taak: string): Promise<UitkomstOpnieuwVersturen>;
 }
 
 /** Wat de ontvangstbevestiging noemt (R-008); datums als JJJJ-MM-DD. */
@@ -698,5 +756,34 @@ export abstract class BeheerTestgegevens extends Ability {
   abstract berichtBij(gemeente: string, melding: string, soort: string): Promise<string | null>;
   /** Welke toets er gold toen de beschikking werd vastgesteld (`altijd` of `nooit`), of null zonder beschikking. */
   abstract toetsBijDeBeschikking(gemeente: string, aanvraag: string): Promise<string | null>;
+  // De toewijzing naar de aanbieder (R-031 tot en met R-033; toewijzing-naar-aanbieder.feature).
+  /** Zegt de nagebootste keten wat ze met de berichten van deze aanvraag doet; als testgegeven, als beheerrol. */
+  abstract stuurDeNagebootsteKeten(gemeente: string, aanvraag: string, gedrag: Ketengedrag): Promise<void>;
+  /** De toewijzing bij de beschikking van deze aanvraag met haar berichten, of null. */
+  abstract toewijzingBij(gemeente: string, aanvraag: string): Promise<ToewijzingInDeWachtrij | null>;
+  /**
+   * Wacht tot de verzender bij het laatste bericht van de toewijzing zover is, hoogstens `wachtMs` (LES-0016). Geeft
+   * terug of het moment kwam.
+   */
+  abstract wachtOpDeVerzender(
+    gemeente: string,
+    aanvraag: string,
+    tot: Verzendmoment,
+    wachtMs: number,
+  ): Promise<boolean>;
+  /**
+   * Zet de verzending van het laatste bericht zoveel dagen terug, zodat de retourtermijn is verstreken (R-032). Als
+   * testgegeven, zonder auditregel (ADR-0015).
+   */
+  abstract zetDeVerzendingTerug(gemeente: string, aanvraag: string, dagen: number): Promise<void>;
+  /** De auditregels over de toewijzing van deze aanvraag en over haar berichten, de oudste eerst. */
+  abstract auditOverDeToewijzing(gemeente: string, aanvraag: string): Promise<readonly AuditregelOverDeToewijzing[]>;
+  /** De taak `retourbericht` bij de melding die het laatst ontstond: haar ID en of ze open is, of null. */
+  abstract retourtaakBij(
+    gemeente: string,
+    melding: string,
+  ): Promise<{ readonly id: string; readonly status: 'open' | 'afgehandeld' } | null>;
+  /** Het BSN van een inwoner uit de achtergrond, om te toetsen wat er in een bericht staat; nooit in een melding of log. */
+  abstract bsnVan(inwoner: string): string;
   abstract ruimOp(): Promise<void>;
 }

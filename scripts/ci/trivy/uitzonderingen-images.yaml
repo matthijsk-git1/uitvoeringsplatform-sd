@@ -27,7 +27,26 @@
 #       Waarom het nu kan, en wie akkoord gaf op welke datum.
 #     expired_at: JJJJ-MM-DD
 vulnerabilities:
-  # Eigen images: api en bff, uit gcr.io/distroless/nodejs24-debian13 (ADR-0022, aanvulling 2026-11-23); sinds 2026-12-17 geen
+  # Eigen images: api en bff, uit gcr.io/distroless/nodejs24-debian13 (ADR-0022, aanvulling 2026-11-23); nu geen
+  # chrislusf/seaweedfs:4.58
+  - id: CVE-2026-97044
+    purls:
+      - pkg:golang/golang.org/x/net@v0.63.0
+    statement: >-
+      golang.org/x/net v0.63.0 in SeaweedFS 4.58, de nieuwste release (image van 2026-12-15). Opgelost in v0.64.0,
+      maar in geen uitgebracht image. HIGH. De purl noemt de versie, zodat de uitzondering niet meegaat naar een
+      andere versie of een ander image (ADR-0022, aanvulling 2026-12-17). Voorstel van 2026-12-17; wacht op akkoord
+      van de eigenaar.
+    expired_at: 2027-01-02
+  - id: CVE-2026-97047
+    purls:
+      - pkg:golang/golang.org/x/net@v0.63.0
+    statement: >-
+      golang.org/x/net v0.63.0 in SeaweedFS 4.58, de nieuwste release (image van 2026-12-15). Opgelost in v0.64.0,
+      maar in geen uitgebracht image. HIGH. De purl noemt de versie, zodat de uitzondering niet meegaat naar een
+      andere versie of een ander image (ADR-0022, aanvulling 2026-12-17). Voorstel van 2026-12-17; wacht op akkoord
+      van de eigenaar.
+    expired_at: 2027-01-02
   # quay.io/keycloak/keycloak:26.8.2-3
   - id: CVE-2026-102554
     purls:
@@ -345,4 +364,60 @@ vulnerabilities:
       Akkoord eigenaar 2026-11-12 voor een fix die in geen uitgebracht image zit (#191).
       Stand 2026-12-03: ook de nieuwste build van postgres 18.7 (digest 64c8b0d3...) heeft gosu met Go v1.24.6.
       Verlengd tot 2027-01-02, akkoord eigenaar 2026-12-03 (#246).
+    expired_at: 2027-01-02
+  - id: CVE-2026-97044
+    purls:
+      - pkg:golang/stdlib@v1.24.6
+    statement: >-
+      In gosu 1.20 (Go v1.24.6) in postgres:19.0. Opgelost in Go 1.26.12 en 1.27.5, maar in geen uitgebracht
+      postgres-image: ook de nieuwste build (2026-12-16, digest ffa9a690...) heeft gosu met Go v1.24.6. HIGH. De purl
+      noemt de versie: zonder versie verbergt de uitzondering dezelfde kwetsbaarheid ook in de Go van een ander image
+      (ADR-0022, aanvulling 2026-12-17). Voorstel van 2026-12-17; wacht op akkoord van de eigenaar.
+    expired_at: 2027-01-02
+  - id: CVE-2026-97047
+    purls:
+      - pkg:golang/stdlib@v1.24.6
+    statement: >-
+      In gosu 1.20 (Go v1.24.6) in postgres:19.0. Opgelost in Go 1.26.12 en 1.27.5, maar in geen uitgebracht
+      postgres-image: ook de nieuwste build (2026-12-16, digest ffa9a690...) heeft gosu met Go v1.24.6. HIGH. De purl
+      noemt de versie: zonder versie verbergt de uitzondering dezelfde kwetsbaarheid ook in de Go van een ander image
+      (ADR-0022, aanvulling 2026-12-17). Voorstel van 2026-12-17; wacht op akkoord van de eigenaar.
+    expired_at: 2027-01-02
+  - id: CVE-2026-97048
+    purls:
+      - pkg:golang/stdlib@v1.24.6
+    statement: >-
+      In gosu 1.20 (Go v1.24.6) in postgres:19.0. Opgelost in Go 1.26.12 en 1.27.5, maar in geen uitgebracht
+      postgres-image: ook de nieuwste build (2026-12-16, digest ffa9a690...) heeft gosu met Go v1.24.6. HIGH. De purl
+      noemt de versie: zonder versie verbergt de uitzondering dezelfde kwetsbaarheid ook in de Go van een ander image
+      (ADR-0022, aanvulling 2026-12-17). Voorstel van 2026-12-17; wacht op akkoord van de eigenaar.
+    expired_at: 2027-01-02
+  - id: CVE-2026-97049
+    purls:
+      - pkg:golang/stdlib@v1.24.6
+    statement: >-
+      In gosu 1.20 (Go v1.24.6) in postgres:19.0. Opgelost in Go 1.26.12 en 1.27.5, maar in geen uitgebracht
+      postgres-image: ook de nieuwste build (2026-12-16, digest ffa9a690...) heeft gosu met Go v1.24.6. HIGH. De purl
+      noemt de versie: zonder versie verbergt de uitzondering dezelfde kwetsbaarheid ook in de Go van een ander image
+      (ADR-0022, aanvulling 2026-12-17). Voorstel van 2026-12-17; wacht op akkoord van de eigenaar.
+    expired_at: 2027-01-02
+  - id: CVE-2026-97053
+    purls:
+      - pkg:golang/stdlib@v1.24.6
+    statement: >-
+      In gosu 1.20 (Go v1.24.6) in postgres:19.0. Opgelost in Go 1.26.12 en 1.27.5, maar in geen uitgebracht
+      postgres-image: ook de nieuwste build (2026-12-16, digest ffa9a690...) heeft gosu met Go v1.24.6. HIGH. De purl
+      noemt de versie: zonder versie verbergt de uitzondering dezelfde kwetsbaarheid ook in de Go van een ander image
+      (ADR-0022, aanvulling 2026-12-17). Voorstel van 2026-12-17; wacht op akkoord van de eigenaar.
+    expired_at: 2027-01-02
+  - id: CVE-2026-150246
+    purls:
+      - pkg:deb/debian/passwd
+      - pkg:deb/debian/login.defs
+    statement: >-
+      passwd en login.defs 1:4.17.4-2 (shadow) in postgres:19.0. Debian heeft de fix (1:4.17.5-0+deb13u1, DSA-6714-1),
+      maar die zit in geen uitgebracht postgres-image: ook de nieuwste build (2026-12-16, digest ffa9a690...) heeft
+      hem niet. HIGH. Misbruik vraagt een proces met rechten dat een tekst van de aanvaller als argument aan usermod
+      geeft (Debian-tracker, 2026-12-17); de pod draait als uid 999 met allowPrivilegeEscalation: false en zonder
+      capabilities. Voorstel van 2026-12-17; wacht op akkoord van de eigenaar.
     expired_at: 2027-01-02

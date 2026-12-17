@@ -551,3 +551,79 @@ Akkoord van Matthijs op het ophogen van de digest in een eigen pull request, 202
   dat is precies de termijn van de controle. [Q] Moet de wachttijd voor `/infra/images` korter, of de termijn
   van de controle langer, zodat `main` niet rood wordt voordat Dependabot kan komen?
 - Omkeerbaarheid: hoog. Terug is de oude digest op de twee regels; dan faalt de controle op de Node-versie weer.
+
+## Aanvulling (2026-12-17, verlopen uitzonderingen: postgres, Mailpit en SeaweedFS opgehoogd)
+
+Voorstel. Wacht op akkoord van de eigenaar: voor acht nieuwe uitzonderingen, en voor het met de hand ophogen
+binnen de wachttijd van Dependabot.
+
+- [F] Sinds 2026-12-17 faalt `pnpm controle` op `main` en op elke pull request: de twee uitzonderingen voor
+  `libssl3t64` (CVE-2026-107494 en CVE-2026-124709) zijn verlopen. Dit is de [Q] van 2026-12-15. De dagelijkse
+  scan van 2026-12-17 (run 50038559103) faalde op dezelfde melding.
+- [F] De tag `postgres:19.0` wijst sinds 2026-12-16 naar
+  `sha256:ffa9a6909478743bc0d0ad74a0540bba05b2986730665aa4ad8b092ec0422553` (Docker Hub en `mirror.gcr.io`, gelezen
+  2026-12-17). Nagegaan zoals op 2026-12-15, zonder Docker: de index, het manifest van amd64 en de twaalf lagen,
+  elk gecontroleerd op zijn digest, niets uitgevoerd. Postgres is gelijk (19.0-2.pgdg13+1) en gosu ook (1.20, Go
+  v1.24.6). Van de 148 pakketten zijn er negen nieuwer, uit drie bronpakketten: glibc (`libc6`, `libc-bin`,
+  `libc-l10n`, `locales`: 2.41-12+deb13u6), openssl (`libssl3t64`, `openssl`, `openssl-provider-legacy`:
+  3.5.10-1~deb13u1) en libzstd (`libzstd1`, `zstd`: 1.5.7+dfsg-1+deb13u1).
+- [F] compose en `infra/k8s` pinnen postgres op die digest. Bestaande regel: heeft een nieuwer image de fix, dan
+  ophogen. Zes uitzonderingen vervallen: `libssl3t64` (twee), glibc (CVE-2026-136270), `openssl` en
+  `openssl-provider-legacy` (twee) en `libzstd1` en `zstd` (CVE-2026-124851). Onder de kop "# Eigen images" staat
+  nu niets meer; de kop blijft, voor de grens van 14 dagen.
+- [F] De scan is hier nagedaan met het programma uit het gepinde image van Trivy (`aquasec/trivy:0.77.0`, de lagen
+  gecontroleerd op de digest uit `scripts/ci/trivy/compose.yml`), met dezelfde aanroepen als
+  `images-van-anderen.sh` en het rapport van `images-van-anderen.mjs`. De images van Docker Hub kwamen via
+  `mirror.gcr.io`, op dezelfde digest. Database van Trivy: 2026-12-17 13:12 UTC.
+- [F] De scan van de images van anderen faalt sinds 2026-12-16 ook zonder de verlopen uitzonderingen. De
+  dagelijkse run van die dag meldde 21 bevindingen met een fix (#246): de Go-stdlib en `golang.org/x/net` in
+  Mailpit v1.34.1 en SeaweedFS 4.56, de Go-stdlib van gosu in postgres, en `passwd` en `login.defs` in postgres.
+  Met de database van 2026-12-17 komen daar in Mailpit en SeaweedFS CVE-2026-97050 (stdlib) en CVE-2026-38754
+  (busybox) bij.
+- [F] Mailpit v1.35.1 (image van 2026-12-13, `sha256:1f1a1099…`) heeft geen enkele HIGH of CRITICAL. SeaweedFS
+  4.58 (image van 2026-12-15, `sha256:f26673b1…`) heeft Go v1.27.5, OpenSSL 3.5.10 en de nieuwe busybox; er blijven
+  twee bevindingen over, in `golang.org/x/net` v0.63.0 (opgelost in v0.64.0). Beide zijn de nieuwste release.
+  compose en `infra/k8s` pinnen ze, onder dezelfde regel.
+- [F] Daarmee vervallen ook de drie uitzonderingen voor Alpine (`libssl3` en `libcrypto3`, CVE-2026-107494 en
+  CVE-2026-124709; busybox, CVE-2026-140044). werkplek en portaal werken Alpine bij elke bouw bij (aanvulling
+  2026-12-02) en hadden ze niet nodig. In het basisimage van API en BFF (digest `5fdb66b6…`) vindt Trivy geen HIGH
+  of CRITICAL.
+- [F] De releasenotes van Mailpit v1.35.0 en v1.35.1 en van SeaweedFS 4.57 en 4.58 (GitHub, gelezen 2026-12-17; die
+  van SeaweedFS voor ruim de helft, de pagina's zijn te lang) melden geen brekende wijziging. Wel strenger: Mailpit
+  biedt SMTP-AUTH alleen nog binnen TLS aan, stuurt standaard geen TLS session tickets meer en laat hoogstens 100
+  SMTP-verbindingen vanaf één adres toe; SeaweedFS toetst bij een ondertekende streaming upload elk deel, weigert
+  met `-s3.region` een handtekening voor een andere regio en stopt bij de start als de KMS-instelling in
+  `-s3.config` niet laadt. De kennisgever gebruikt geen SMTP-AUTH en `start.sh` zet geen `-s3.region`.
+  [A] Kennisgever, API en de tests werken ongewijzigd met deze versies. Niet getoetst.
+- [P] Acht nieuwe uitzonderingen, elk voor een fix die in geen uitgebracht image zit, tot 2027-01-02 (gelijk met de
+  andere uitzonderingen voor gosu):
+  - postgres:19.0, in gosu 1.20 met Go v1.24.6: CVE-2026-97044, CVE-2026-97047, CVE-2026-97048, CVE-2026-97049 en
+    CVE-2026-97053 (opgelost in Go 1.26.12 en 1.27.5);
+  - postgres:19.0, in `passwd` en `login.defs` 1:4.17.4-2: CVE-2026-150246 (opgelost in 1:4.17.5-0+deb13u1,
+    DSA-6714-1; Debian security tracker, gelezen 2026-12-17). Misbruik vraagt een proces met rechten dat een tekst
+    van de aanvaller als argument aan `usermod` geeft; het image heeft geen AccountsService, en de pod draait als
+    uid 999 met `allowPrivilegeEscalation: false` en zonder capabilities;
+  - SeaweedFS 4.58, in `golang.org/x/net` v0.63.0: CVE-2026-97044 en CVE-2026-97047.
+
+  De redenen in het bestand noemen nog geen akkoord. **Wacht op akkoord van de eigenaar.**
+- [F] Met de ophogingen en deze acht meldt de nagedane scan 73 bevindingen met HIGH of CRITICAL in de vier images,
+  geen ervan met een fix. Zonder de acht zijn het er 82, waarvan negen met een fix.
+- [P] De nieuwe uitzonderingen voor Go noemen de versie in de purl (`pkg:golang/stdlib@v1.24.6`,
+  `pkg:golang/golang.org/x/net@v0.63.0`). [F] Getoetst met Trivy 0.77.0 op CVE-2026-97044: met de versie valt de
+  bevinding in gosu weg en blijft dezelfde kwetsbaarheid in de stdlib v1.27.4 van SeaweedFS 4.56 staan; zonder
+  versie valt ze in beide weg. Een uitzondering voor gosu verbergt zonder versie dus dezelfde kwetsbaarheid in
+  Mailpit en SeaweedFS. [Q] De 26 oudere uitzonderingen voor `pkg:golang/stdlib` hebben geen versie; ook een versie
+  geven bij de controle van 2026-12-30?
+- [Q] Ophogen met de hand binnen de wachttijd van Dependabot (zeven dagen, ADR-0009): de digest van postgres is één
+  dag oud, SeaweedFS 4.58 twee en Mailpit v1.35.1 vier. Dependabot brengt ze op zijn vroegst tussen 2026-12-20 en
+  2026-12-23; tot dan blijft `pnpm controle` of de scan rood. Op 2026-12-15 gaf de eigenaar akkoord op het
+  met de hand ophogen van distroless; voor deze drie is het opnieuw gevraagd.
+- [F] De kop `# postgres:18.7` in het bestand heet nu `# postgres:19.0`. De redenen van de 26 oudere
+  uitzonderingen eronder noemen nog postgres 18.7 en gosu 1.19; ze zijn niet aangeraakt.
+- [F] De handtekening van SeaweedFS 4.58 is bevestigd met `scripts/ci/images-van-anderen-handtekening.sh` en cosign
+  v3.1.3 (uit `scripts/ci/cluster-tools.sh`, op de vaste checksum): ondertekend door de release-workflow van
+  seaweedfs/seaweedfs op `refs/tags/4.58`.
+- [F] Niet getoetst in de cloudsessie (geen Docker): de omgeving en het cluster met de nieuwe images, en het bouwen
+  van de eigen images. De jobs `omgeving`, `cluster`, `images` en `images-van-anderen` zijn de toets.
+- Omkeerbaarheid: hoog. Terug zijn de oude tag en digest op zes regels en de negen uitzonderingen; dan faalt de
+  controle op de verlopen uitzondering weer, en de scan op de bevindingen van 2026-12-16.

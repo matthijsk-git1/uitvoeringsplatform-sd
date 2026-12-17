@@ -61,8 +61,38 @@ werkplek_pid=""
 portaal_bff_pid=""
 portaal_pid=""
 kennisgever_pid=""
+verzender_pid=""
+# De ketenverzender naast de specificaties (ADR-0038; zoals de kennisgever): de scenario's van
+# toewijzing-naar-aanbieder.feature wachten op wat hij schrijft. Elke seconde een ronde en na een transportfout na een
+# seconde opnieuw, zodat een stap binnen zijn time-out klaar is (LES-0016). Ook naast de browserrun: twee scenario's
+# lopen daar. Daarna: geen BSN in zijn log.
+verzender_naast_starten() { # naam van de run
+  verzender_log="$envbestand.ketenverzender-$1.log"
+  KETENVERZENDER_INTERVAL_SECONDEN=1 KETENVERZENDER_OPNIEUW_NA_SECONDEN=1 \
+    node apps/api/dist/ketenverzender/main.js >"$verzender_log" 2>&1 &
+  verzender_pid=$!
+}
+verzender_naast_stoppen() { # omschrijving van de run
+  [ -n "$verzender_pid" ] || return 0
+  kill "$verzender_pid" >/dev/null 2>&1
+  wait "$verzender_pid" 2>/dev/null
+  verzender_pid=
+  if grep -Eq "(^|[^0-9a-f-])[0-9]{9}([^0-9a-f-]|$)" "$verzender_log"; then
+    nok "geen BSN in de log van de ketenverzender naast de specificaties ($1)"
+  else
+    ok "geen BSN in de log van de ketenverzender naast de specificaties ($1)"
+  fi
+  if grep -q "ronde mislukt" "$verzender_log"; then
+    nok "geen mislukte ronde van de ketenverzender naast de specificaties ($1)"
+    tail -5 "$verzender_log"
+  else
+    ok "geen mislukte ronde van de ketenverzender naast de specificaties ($1)"
+  fi
+  rm -f "$verzender_log"
+}
 opruimen() {
   [ -n "$api_pid" ] && kill "$api_pid" >/dev/null 2>&1
+  [ -n "$verzender_pid" ] && kill "$verzender_pid" >/dev/null 2>&1
   [ -n "$kennisgever_pid" ] && kill "$kennisgever_pid" >/dev/null 2>&1
   [ -n "$bff_pid" ] && kill "$bff_pid" >/dev/null 2>&1
   [ -n "$werkplek_pid" ] && kill "$werkplek_pid" >/dev/null 2>&1
@@ -259,11 +289,13 @@ if pnpm --silent --filter @uitvoeringsplatform/api build; then
     KENNISGEVER_INTERVAL_SECONDEN=1 PORTAAL_URL=http://localhost:5174 \
       node apps/api/dist/kennisgever/main.js >"$envbestand.kennisgever-specificaties.log" 2>&1 &
     kennisgever_pid=$!
+    verzender_naast_starten api
     if pnpm --silent --filter @uitvoeringsplatform/acceptatietests acceptatie; then
       ok "acceptatietests (specificaties)"
     else
       nok "acceptatietests (specificaties)"
     fi
+    verzender_naast_stoppen "via de API"
     kill "$kennisgever_pid" >/dev/null 2>&1
     wait "$kennisgever_pid" 2>/dev/null
     kennisgever_pid=
@@ -317,12 +349,14 @@ specificaties_via_de_browser() {
     return
   fi
   # Ook het portaal (portaal_starten draait eerst): melden is een kernhandeling via het portaal (ADR-0006).
+  verzender_naast_starten browser
   if DRIVER=browser WERKPLEK_URL=http://localhost:5173 PORTAAL_URL=http://localhost:5174 \
     pnpm --silent --filter @uitvoeringsplatform/acceptatietests acceptatie; then
     ok "acceptatietests via de browser (specificaties)"
   else
     nok "acceptatietests via de browser (specificaties)"
   fi
+  verzender_naast_stoppen "via de browser"
   # Toegankelijkheid van de werkplek met axe (WCAG A en AA), op dezelfde draaiende werkplek.
   if WERKPLEK_URL=http://localhost:5173 pnpm --silent --filter @uitvoeringsplatform/acceptatietests toegankelijkheid; then
     ok "toegankelijkheid werkplek (axe, WCAG A en AA)"

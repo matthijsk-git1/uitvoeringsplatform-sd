@@ -554,8 +554,9 @@ Akkoord van Matthijs op het ophogen van de digest in een eigen pull request, 202
 
 ## Aanvulling (2026-12-17, verlopen uitzonderingen: postgres, Mailpit en SeaweedFS opgehoogd)
 
-Voorstel. Wacht op akkoord van de eigenaar: voor acht nieuwe uitzonderingen, en voor het met de hand ophogen
-binnen de wachttijd van Dependabot.
+Akkoord van Matthijs, 2026-12-18 (#474): op de negen nieuwe uitzonderingen zoals ze in
+`uitzonderingen-images.yaml` staan (acht hieronder, de negende onder de stand van 2026-12-18), en op het met de
+hand ophogen van postgres, Mailpit en SeaweedFS binnen de wachttijd van Dependabot.
 
 - [F] Sinds 2026-12-17 faalt `pnpm controle` op `main` en op elke pull request: de twee uitzonderingen voor
   `libssl3t64` (CVE-2026-107494 en CVE-2026-124709) zijn verlopen. Dit is de [Q] van 2026-12-15. De dagelijkse
@@ -595,7 +596,7 @@ binnen de wachttijd van Dependabot.
   met `-s3.region` een handtekening voor een andere regio en stopt bij de start als de KMS-instelling in
   `-s3.config` niet laadt. De kennisgever gebruikt geen SMTP-AUTH en `start.sh` zet geen `-s3.region`.
   [A] Kennisgever, API en de tests werken ongewijzigd met deze versies. Niet getoetst.
-- [P] Acht nieuwe uitzonderingen, elk voor een fix die in geen uitgebracht image zit, tot 2027-01-02 (gelijk met de
+- [F] Acht nieuwe uitzonderingen, elk voor een fix die in geen uitgebracht image zit, tot 2027-01-02 (gelijk met de
   andere uitzonderingen voor gosu):
   - postgres:19.0, in gosu 1.20 met Go v1.24.6: CVE-2026-97044, CVE-2026-97047, CVE-2026-97048, CVE-2026-97049 en
     CVE-2026-97053 (opgelost in Go 1.26.12 en 1.27.5);
@@ -605,7 +606,8 @@ binnen de wachttijd van Dependabot.
     uid 999 met `allowPrivilegeEscalation: false` en zonder capabilities;
   - SeaweedFS 4.58, in `golang.org/x/net` v0.63.0: CVE-2026-97044 en CVE-2026-97047.
 
-  De redenen in het bestand noemen nog geen akkoord. **Wacht op akkoord van de eigenaar.**
+  Voorgesteld op 2026-12-17. Akkoord van de eigenaar (Matthijs, 2026-12-18, #474); de redenen in het bestand
+  noemen het.
 - [F] Met de ophogingen en deze acht meldt de nagedane scan 73 bevindingen met HIGH of CRITICAL in de vier images,
   geen ervan met een fix. Zonder de acht zijn het er 82, waarvan negen met een fix.
 - [P] De nieuwe uitzonderingen voor Go noemen de versie in de purl (`pkg:golang/stdlib@v1.24.6`,
@@ -618,6 +620,7 @@ binnen de wachttijd van Dependabot.
   dag oud, SeaweedFS 4.58 twee en Mailpit v1.35.1 vier. Dependabot brengt ze op zijn vroegst tussen 2026-12-20 en
   2026-12-23; tot dan blijft `pnpm controle` of de scan rood. Op 2026-12-15 gaf de eigenaar akkoord op het
   met de hand ophogen van distroless; voor deze drie is het opnieuw gevraagd.
+  _Beantwoord (2026-12-18): akkoord van de eigenaar op het met de hand ophogen van deze drie (#474)._
 - [F] De kop `# postgres:18.7` in het bestand heet nu `# postgres:19.0`. De redenen van de 26 oudere
   uitzonderingen eronder noemen nog postgres 18.7 en gosu 1.19; ze zijn niet aangeraakt.
 - [F] De handtekening van SeaweedFS 4.58 is bevestigd met `scripts/ci/images-van-anderen-handtekening.sh` en cosign
@@ -634,8 +637,8 @@ binnen de wachttijd van Dependabot.
   CVE-2026-124747 (HIGH) in `busybox`, `busybox-binsh` en `ssl_client` 1.38.0-r9 (Alpine 3.25) in Mailpit v1.35.1 en
   SeaweedFS 4.58, opgelost in 1.38.0-r12. Er is geen nieuwere release van Mailpit of SeaweedFS, en geen nieuwere
   digest van `postgres:19.0` (Docker Hub, gelezen 2026-12-18).
-- [P] Een negende uitzondering, tot 2027-01-02, voor een fix die in geen uitgebracht image zit. De reden noemt nog
-  geen akkoord. **Wacht op akkoord van de eigenaar.**
+- [F] Een negende uitzondering, tot 2027-01-02, voor een fix die in geen uitgebracht image zit. Voorgesteld op
+  2026-12-18. Akkoord van de eigenaar (Matthijs, 2026-12-18, #474); de reden noemt het.
 - [F] Ook deze purls noemen de versie (`pkg:apk/alpine/busybox@1.38.0-r9`). Het basisimage van werkplek en portaal
   heeft dezelfde kwetsbaarheid in busybox 1.37.0-r31 (Alpine 3.24, opgelost in 1.37.0-r35); daar brengt
   `apk upgrade` de fix bij de bouw. Getoetst: met de uitzondering in het bestand meldt Trivy de bevinding in dat

@@ -47,6 +47,19 @@ vulnerabilities:
       andere versie of een ander image (ADR-0022, aanvulling 2026-12-17). Voorstel van 2026-12-17; wacht op akkoord
       van de eigenaar.
     expired_at: 2027-01-02
+  # axllent/mailpit:v1.35.1 en chrislusf/seaweedfs:4.58 (beide Alpine 3.25)
+  - id: CVE-2026-124747
+    purls:
+      - pkg:apk/alpine/busybox@1.38.0-r9
+      - pkg:apk/alpine/busybox-binsh@1.38.0-r9
+      - pkg:apk/alpine/ssl_client@1.38.0-r9
+    statement: >-
+      busybox, busybox-binsh en ssl_client 1.38.0-r9 in Mailpit v1.35.1 en SeaweedFS 4.58, de nieuwste releases
+      (images van 2026-12-13 en 2026-12-15). Opgelost in 1.38.0-r12, maar in geen uitgebracht image. HIGH; Trivy
+      meldt het sinds 2026-12-18. De purl noemt de versie: zonder versie verbergt de uitzondering dezelfde
+      kwetsbaarheid in werkplek en portaal (busybox 1.37.0), waar apk upgrade de fix moet brengen (ADR-0022,
+      aanvulling 2026-12-17). Voorstel van 2026-12-18; wacht op akkoord van de eigenaar.
+    expired_at: 2027-01-02
   # quay.io/keycloak/keycloak:26.8.2-3
   - id: CVE-2026-102554
     purls:

@@ -627,3 +627,18 @@ binnen de wachttijd van Dependabot.
   van de eigen images. De jobs `omgeving`, `cluster`, `images` en `images-van-anderen` zijn de toets.
 - Omkeerbaarheid: hoog. Terug zijn de oude tag en digest op zes regels en de negen uitzonderingen; dan faalt de
   controle op de verlopen uitzondering weer, en de scan op de bevindingen van 2026-12-16.
+
+### Stand 2026-12-18: busybox in Mailpit en SeaweedFS
+
+- [F] Met de database van Trivy van 2026-12-18 07:06 UTC meldt de nagedane scan een nieuwe bevinding met een fix:
+  CVE-2026-124747 (HIGH) in `busybox`, `busybox-binsh` en `ssl_client` 1.38.0-r9 (Alpine 3.25) in Mailpit v1.35.1 en
+  SeaweedFS 4.58, opgelost in 1.38.0-r12. Er is geen nieuwere release van Mailpit of SeaweedFS, en geen nieuwere
+  digest van `postgres:19.0` (Docker Hub, gelezen 2026-12-18).
+- [P] Een negende uitzondering, tot 2027-01-02, voor een fix die in geen uitgebracht image zit. De reden noemt nog
+  geen akkoord. **Wacht op akkoord van de eigenaar.**
+- [F] Ook deze purls noemen de versie (`pkg:apk/alpine/busybox@1.38.0-r9`). Het basisimage van werkplek en portaal
+  heeft dezelfde kwetsbaarheid in busybox 1.37.0-r31 (Alpine 3.24, opgelost in 1.37.0-r35); daar brengt
+  `apk upgrade` de fix bij de bouw. Getoetst: met de uitzondering in het bestand meldt Trivy de bevinding in dat
+  basisimage nog steeds.
+- [F] Met de negen meldt de nagedane scan weer 73 bevindingen met HIGH of CRITICAL, geen ervan met een fix. In het
+  basisimage van API en BFF vindt Trivy ook met deze database geen HIGH of CRITICAL.

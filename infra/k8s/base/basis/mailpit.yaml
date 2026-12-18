@@ -44,7 +44,7 @@ spec:
         - name: mailpit
           # Gelijk aan infra/compose/docker-compose.yml (bewaakt door
           # scripts/ci/controleer-k8s-images.mjs); Dependabot werkt het daar bij.
-          image: axllent/mailpit:v1.34.1@sha256:1c0beb8db617aa61841cfcbb166529a6c246f606059038e3b0bf08d609fbfb3d
+          image: axllent/mailpit:v1.35.0@sha256:e8e223dffcee725fc0e54371980e4c640a8994bcc38426a381f71988ef0749ec
           args:
             # Ook Mailpit zelf niets naar buiten: geen versiecontrole en geen reverse DNS.
             - --disable-version-check

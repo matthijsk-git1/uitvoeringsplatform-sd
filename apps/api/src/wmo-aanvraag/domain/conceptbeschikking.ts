@@ -126,7 +126,7 @@ export function toetsConceptinvoer(
   if (frequentie !== null && !isFrequentie(frequentie)) {
     return { geldig: false, fout: 'frequentie staat niet in de lijst' };
   }
-  // R-031: zonder reden kan "niet via het berichtenverkeer" niet (V-K3); zonder het vinkje telt de reden niet.
+  // R-031: zonder reden kan "niet via het berichtenverkeer" niet (GC-160); zonder het vinkje telt de reden niet.
   const reden = invoer.nietViaBerichtenverkeer === true ? tekst(invoer.redenNietViaBerichtenverkeer) : null;
   if (invoer.nietViaBerichtenverkeer === true && reden === null) {
     return { geldig: false, fout: 'reden niet via het berichtenverkeer ontbreekt' };
@@ -208,7 +208,7 @@ export interface VasteBlokken {
   readonly uitkomst: 'toekenning in natura';
   readonly wettelijkVoorschrift: string;
   readonly rechtsmiddelen: string;
-  /** Null als de functie niet is ingesteld; dan weigert vaststellen (R-030, V-E18). */
+  /** Null als de functie niet is ingesteld; dan weigert vaststellen (R-030, GC-146). */
   readonly namens: string | null;
   readonly mandaatbesluit: string | null;
   /** De verwijzing naar het verstrekte verslag; null als er geen is (R-028, open vraag). */

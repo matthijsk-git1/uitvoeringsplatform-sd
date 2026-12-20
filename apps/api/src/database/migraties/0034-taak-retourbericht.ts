@@ -6,7 +6,7 @@ import { type Kysely, sql } from 'kysely';
 // - `taak.uitgaand_bericht`: het bericht waar de taak over gaat. `taak.aanleiding`: `afgekeurd` of `uitgebleven`.
 //   De retourcodes staan bij het retourbericht, niet nog eens bij de taak. Niets van de cliënt (KB-I3).
 // - Hoogstens één taak `retourbericht` per uitgaand bericht (een unieke index): twee verzenders, of een verzender die
-//   een ronde herhaalt, maken nooit een tweede (V-K6, verwachting 4).
+//   een ronde herhaalt, maken nooit een tweede (GC-163, verwachting 4).
 // - De verzender maakt de taak: `INSERT` op `taak`, en lezen van alleen de drie kolommen waarmee hij ziet of de taak
 //   er al is. Hij leest geen andere taak-inhoud (persoon, kandidaat), en handelt geen taak af.
 //

@@ -12,7 +12,7 @@ import type { Berichtenformaat } from './berichtenformaat.js';
 import type { Beschikkingtransacties } from './beschikkingopslag.js';
 import { BeschikkingGeweigerd } from './dossier.js';
 
-// R-033 Opnieuw versturen (docs/context/wmo-aanvraag/regels.md; ADR-0038, optie 7A; concept-cases V-K11 en V-K12).
+// R-033 Opnieuw versturen (docs/context/wmo-aanvraag/regels.md; ADR-0038, optie 7A; concept-cases GC-168 en GC-169).
 // De consulent aan wie de melding is toegewezen, vanuit een open taak `retourbericht` (R-032), met het doel `besluit
 // voorbereiden` [A: de consulent handelt de eigen zaak af; `levering door aanbieder` blijft van de systeemactor].
 // Eerst de lock op de melding (ADR-0033), dan toetsen, dan in één transactie:
@@ -25,7 +25,7 @@ import { BeschikkingGeweigerd } from './dossier.js';
 //   - precies één auditregel `opnieuw versturen` op de toewijzing. Die dekt ook de bevraging van de BRP.
 // De verstrekking zelf doet de ketenverzender, met een eigen auditregel (R-031).
 // Weigeren, eerst de toegang (ADR-0020): geen toegang, een onbekende taak of een taak van een andere soort 404, op de
-// melding; de taak is al afgehandeld of er is al een later bericht van de toewijzing 409 (V-K12); de cliënt zonder
+// melding; de taak is al afgehandeld of er is al een later bericht van de toewijzing 409 (GC-169); de cliënt zonder
 // BSN of niet in de BRP, of de gemeente niet ingesteld 422. Elke weigering schrijft `opnieuw versturen geweigerd`;
 // even bezet `opnieuw versturen bezet` (503).
 // [P] Kwam er intussen toch een goedkeurend retourbericht (na een taak `uitgebleven`), dan is er niets te versturen:

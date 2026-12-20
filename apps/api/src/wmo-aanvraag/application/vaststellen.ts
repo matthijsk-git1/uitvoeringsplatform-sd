@@ -70,7 +70,7 @@ export interface Bekendgemaakt {
   readonly dagtekening: string;
   /** ISO-tijdstip. */
   readonly bekendgemaaktOp: string;
-  /** Het einde van de beslistermijn (R-026) en of de beschikking daarbinnen is bekendgemaakt; afgeleid (V-E26). */
+  /** Het einde van de beslistermijn (R-026) en of de beschikking daarbinnen is bekendgemaakt; afgeleid (GC-154). */
   readonly uitersteDatum: string;
   readonly binnenBeslistermijn: boolean;
 }

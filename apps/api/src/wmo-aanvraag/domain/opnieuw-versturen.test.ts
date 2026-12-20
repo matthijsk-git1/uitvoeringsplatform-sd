@@ -1,9 +1,9 @@
 import { describe, expect, it } from 'vitest';
 import { oordeelOpnieuwVersturen } from './opnieuw-versturen.js';
 
-// R-033 (concept-cases V-K11 en V-K12 in docs/context/wmo-aanvraag/wacht-op-plan/).
+// R-033 (concept-cases GC-168 en GC-169 in docs/context/wmo-aanvraag/golden-cases/).
 describe('R-033 opnieuw versturen vanuit een open taak', () => {
-  it('V-K11: het bericht van de taak is afgekeurd en het laatste van de toewijzing: een nieuw bericht', () => {
+  it('GC-168: het bericht van de taak is afgekeurd en het laatste van de toewijzing: een nieuw bericht', () => {
     expect(oordeelOpnieuwVersturen([{ id: 'UB-1', retour: 'afgekeurd' }], 'UB-1')).toBe('nieuw bericht');
   });
 

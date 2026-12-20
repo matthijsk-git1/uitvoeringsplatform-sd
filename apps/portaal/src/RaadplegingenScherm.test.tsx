@@ -65,7 +65,7 @@ describe('wie zag mijn gegevens (P5, R-024)', () => {
     expect(within(lijst).getByText(/het besluit op uw aanvraag controleren/)).toBeTruthy();
   });
 
-  it('V-K13: de verstrekking aan de aanbieder: automatisch, met de naam van de aanbieder en het doel (R-031)', async () => {
+  it('GC-170: de verstrekking aan de aanbieder: automatisch, met de naam van de aanbieder en het doel (R-031)', async () => {
     bff.routes[LIJST] = () => ({ status: 200, lichaam: raadplegingenMetVerstrekking });
     opRaadplegingen();
 

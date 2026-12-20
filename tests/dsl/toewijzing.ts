@@ -195,7 +195,7 @@ export const AuditOverDeToewijzingVan = (gemeente: string, inwoner: string) =>
       BeheerTestgegevens.as(actor).auditOverDeToewijzing(gemeente, aanvraagVan(inwoner)),
   );
 
-/** Hoe vaak de verzender gegevens van de inwoner aan de aanbieder verstrekte, volgens de audittrail (R-031, V-K10). */
+/** Hoe vaak de verzender gegevens van de inwoner aan de aanbieder verstrekte, volgens de audittrail (R-031, GC-167). */
 export const VerstrekkingenAanDeAanbieder = (gemeente: string, inwoner: string) =>
   Question.about(
     `het aantal verstrekkingen aan de aanbieder voor ${inwoner}`,

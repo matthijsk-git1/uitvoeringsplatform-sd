@@ -246,7 +246,7 @@ describe('de conceptbeschikking voorbereiden over HTTP (R-028)', () => {
     expect(opslag.versies).toEqual([]);
   });
 
-  it('V-K3: niet via het berichtenverkeer zonder reden: 422; met een reden: 200 en een eigen auditregel', async () => {
+  it('GC-160: niet via het berichtenverkeer zonder reden: 422; met een reden: 200 en een eigen auditregel', async () => {
     const zonder = await vraag('PUT', '/meldingen/M-1/beschikking/concept', await fatima(), {
       ...CONCEPT,
       nietViaBerichtenverkeer: true,

@@ -21,9 +21,9 @@ import { type Kysely, sql } from 'kysely';
 // De instelling per gemeente (ADR-0037, optie 4A): `gemeente_instelling` (één rij: de toets `altijd` of `nooit`, de
 // functie voor de ondertekening en de verwijzing naar het mandaatbesluit) en `voorziening` (de lijst waaruit de
 // inwoner en de consulent kiezen). Alleen de beheerrol schrijft ze; de app-rol leest ze. Deze migratie vult ze voor
-// de twee testgemeenten, met synthetische inhoud (V-E28): Vlietdorp toetst altijd, Heuvelstad nooit (besluit 5). Een
+// de twee testgemeenten, met synthetische inhoud (GC-156): Vlietdorp toetst altijd, Heuvelstad nooit (besluit 5). Een
 // andere gemeente krijgt geen rij; zonder instelling weigert de use case. De functie en het mandaatbesluit mogen
-// ontbreken: dan weigert vaststellen (V-E18). Productcodes voor het ketenbericht volgen in fase C (R-031).
+// ontbreken: dan weigert vaststellen (GC-146). Productcodes voor het ketenbericht volgen in fase C (R-031).
 //
 // Een check die op een lege tekst toetst, eist ook `is not null`: `char_length(null) > 0` is onbekend, en een check
 // laat onbekend door.
@@ -132,7 +132,7 @@ const TABELLEN = [
   )`,
 ];
 
-/** De synthetische instelling van de twee testgemeenten (V-E28; besluit 5 en 6). Geen echte functie of besluit. */
+/** De synthetische instelling van de twee testgemeenten (GC-156; besluit 5 en 6). Geen echte functie of besluit. */
 const INHOUD = sql`
   DO $$
   DECLARE

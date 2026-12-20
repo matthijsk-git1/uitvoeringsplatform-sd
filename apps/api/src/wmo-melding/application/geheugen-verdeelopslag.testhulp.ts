@@ -20,6 +20,8 @@ export interface Geheugenmelding {
   readonly wijkcode: string | null;
   toegewezenAan: string | null;
   readonly status: Status;
+  /** Een afgeronde melding met een open taak gaat mee bij overdragen (ADR-0038, optie 6A). */
+  readonly openTaak?: boolean;
 }
 
 /**
@@ -91,7 +93,7 @@ export class GeheugenVerdeelopslag implements Verdeeltransacties {
       meldingenVan: async (team, consulent) =>
         this.meldingen
           .filter((m) => m.team === team && m.toegewezenAan === consulent)
-          .map((m) => ({ id: m.id, status: m.status })),
+          .map((m) => ({ id: m.id, status: m.status, openTaak: m.openTaak ?? false })),
       voegTaakToe: async (taak) => void this.taken.push(taak),
       schrijfAudit: async (regel) => void this.audit.push({ gemeente, regel }),
     };

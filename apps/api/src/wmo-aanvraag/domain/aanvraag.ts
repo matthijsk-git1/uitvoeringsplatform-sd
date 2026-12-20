@@ -65,7 +65,7 @@ function alsKalenderdatum(tekst: string | undefined): Kalenderdatum | undefined 
 
 /**
  * Toetst de vorm van een registratie door de consulent (R-025): een voorziening, een weg uit de lijst en een dag van
- * ontvangst die een kalenderdatum is en niet na de peildatum ligt (V-E6). Of de voorziening in de lijst van de
+ * ontvangst die een kalenderdatum is en niet na de peildatum ligt (GC-134). Of de voorziening in de lijst van de
  * gemeente staat, toetst de use case.
  */
 export function toetsRegistratie(

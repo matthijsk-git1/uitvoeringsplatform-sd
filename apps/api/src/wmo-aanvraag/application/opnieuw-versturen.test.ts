@@ -11,7 +11,7 @@ import { BeschikkingGeweigerd } from './dossier.js';
 import { GeheugenAanvraagopslag } from './geheugen-aanvraagopslag.testhulp.js';
 import { OPNIEUW_VERSTUURD_VELDEN, OpnieuwVersturenKanNiet, ToewijzingOpnieuwVersturen } from './opnieuw-versturen.js';
 
-// Concept-cases V-K11 en V-K12 (docs/context/wmo-aanvraag/wacht-op-plan/): opnieuw versturen (R-033). Gemeente
+// Concept-cases GC-168 en GC-169 (docs/context/wmo-aanvraag/golden-cases/): opnieuw versturen (R-033). Gemeente
 // Vlietdorp; ID's synthetisch [A]. M-1 is van Kees (P-1), toegewezen aan C-15 (Fatima) en afgerond: de beschikking is
 // op 2027-02-15 om 11:00 bekendgemaakt. Toewijzing TW-1 heeft toewijzingsnummer 7; bericht UB-1 (identificatie 41) is
 // op 2027-02-16 afgekeurd, en er is een open taak TAAK-1 `retourbericht`. Fatima verstuurt opnieuw op 2027-02-17.
@@ -130,7 +130,7 @@ const fout = async (belofte: Promise<unknown>): Promise<unknown> =>
   );
 
 describe('R-033 opnieuw versturen', () => {
-  it('V-K11: een nieuw bericht met een andere identificatie en hetzelfde toewijzingsnummer; de taak is afgehandeld; één auditregel', async () => {
+  it('GC-168: een nieuw bericht met een andere identificatie en hetzelfde toewijzingsnummer; de taak is afgehandeld; één auditregel', async () => {
     const o = opzet();
 
     const antwoord = await o.opnieuw.verstuurOpnieuw(FATIMA, 'M-1', 'TAAK-1');
@@ -139,6 +139,7 @@ describe('R-033 opnieuw versturen', () => {
     expect(Object.keys(antwoord).sort()).toEqual([...OPNIEUW_VERSTUURD_VELDEN].sort());
     // 1. UB-2: een andere identificatie, dezelfde toewijzing, de dagtekening van vandaag.
     expect(o.opslag.uitgaand).toHaveLength(2);
+    expect(o.opslag.uitgaand[0]).toMatchObject({ id: 'UB-1', toewijzing: 'TW-1', identificatie: '41' });
     expect(o.opslag.uitgaand[1]).toMatchObject({
       id: 'UB-2',
       toewijzing: 'TW-1',
@@ -190,7 +191,7 @@ describe('R-033 opnieuw versturen', () => {
     expect(o.opslag.uitgaand).toHaveLength(2);
   });
 
-  it('V-K12: twee keer tegelijk: één nieuw bericht, de ander 409 met een auditregel; nog steeds één toewijzingsnummer', async () => {
+  it('GC-169: twee keer tegelijk: één nieuw bericht, de ander 409 met een auditregel; nog steeds één toewijzingsnummer', async () => {
     const o = opzet();
 
     const uitkomsten = await Promise.all([
@@ -204,7 +205,19 @@ describe('R-033 opnieuw versturen', () => {
     expect((geweigerd as OpnieuwVersturenKanNiet).reden).toBe('taak al afgehandeld');
     expect(o.opslag.uitgaand).toHaveLength(2);
     expect(o.opslag.taakafhandelingen).toHaveLength(1);
-    expect(o.opslag.toewijzingen.map((t) => t.toewijzingsnummer)).toEqual([7]);
+    // 1. Precies één nieuw bericht.
+    expect(o.opslag.uitgaand.map((u) => u.id)).toEqual(['UB-1', 'UB-2']);
+    // 3. De toewijzing heeft nog steeds één toewijzingsnummer.
+    expect(o.opslag.toewijzingen).toMatchObject([{ id: 'TW-1', toewijzingsnummer: 7 }]);
+    // 2. Het andere verzoek laat een auditregel van de weigering achter.
+    expect(o.opslag.audit.map((a) => a.regel)).toContainEqual({
+      actor: 'C-15',
+      actortype: 'medewerker',
+      handeling: 'opnieuw versturen geweigerd',
+      objecttype: 'toewijzing',
+      objectId: 'TW-1',
+      doel: 'besluit voorbereiden',
+    });
     expect(o.audit().sort()).toEqual([
       'C-15: opnieuw versturen geweigerd toewijzing TW-1 (besluit voorbereiden)',
       'C-15: opnieuw versturen toewijzing TW-1 (besluit voorbereiden)',

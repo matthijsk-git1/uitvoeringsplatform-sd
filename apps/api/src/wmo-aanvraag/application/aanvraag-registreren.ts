@@ -64,7 +64,7 @@ export class AanvraagRegistreren {
             }
             const al = await alAangevraagd(opslag, melding);
             if (al !== undefined) return al;
-            // De dag van registreren, in Nederlandse tijd, is de grens voor de dag van ontvangst (V-E6).
+            // De dag van registreren, in Nederlandse tijd, is de grens voor de dag van ontvangst (GC-134).
             const toets = toetsRegistratie(invoer, aanvraagdatumUit(tijdstip));
             if (!toets.geldig) return { weigering: new AanvraagGeweigerd(toets.fout) };
             const cliënt = await opslag.cliëntVan(melding);

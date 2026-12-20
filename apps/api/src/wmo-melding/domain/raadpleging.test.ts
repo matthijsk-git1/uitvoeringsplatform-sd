@@ -289,8 +289,8 @@ describe('R-024 per dag samengevat (WZ2 C), zoals GC-070', () => {
   });
 });
 
-// Concept-case V-K13 (docs/context/wmo-aanvraag/wacht-op-plan/): de verstrekking aan de aanbieder (R-031, K6).
-describe('R-024 en R-031: de verstrekking aan de aanbieder (V-K13)', () => {
+// Concept-case GC-170 (docs/context/wmo-aanvraag/golden-cases/): de verstrekking aan de aanbieder (R-031, K6).
+describe('R-024 en R-031: de verstrekking aan de aanbieder (GC-170)', () => {
   const verstrekking = spoor({
     tijdstip: '2027-02-15T10:01:00Z',
     actor: 'ketenverzender',
@@ -302,7 +302,10 @@ describe('R-024 en R-031: de verstrekking aan de aanbieder (V-K13)', () => {
     aanbieder: 'Nagebootste aanbieder Vlietdorp',
   });
 
-  it('V-K13: automatisch, verstrekt, het doel in gewone taal en de naam van de aanbieder; geen tijd of kenmerk', () => {
+  it('GC-170: automatisch, verstrekt, het doel in gewone taal en de naam van de aanbieder; geen tijd of kenmerk', () => {
+    // De auditregel van de verzender draagt het doel van de verstrekking; de inwoner leest het in gewone taal.
+    expect(verstrekking).toMatchObject({ actor: 'ketenverzender', doel: 'levering door aanbieder' });
+
     const regels = samenvatten([verstrekking], ZELF);
 
     expect(regels).toEqual([

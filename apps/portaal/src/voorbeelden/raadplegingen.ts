@@ -74,7 +74,7 @@ export const raadplegingenMetBesluit: Raadpleging[] = [
 ];
 
 /**
- * Na het bekendmaken (R-031 van wmo-aanvraag, V-K13): de gegevens gingen automatisch naar de aanbieder, met diens naam
+ * Na het bekendmaken (R-031 van wmo-aanvraag, GC-170): de gegevens gingen automatisch naar de aanbieder, met diens naam
  * (synthetisch), en de toewijzing is vastgelegd.
  */
 export const raadplegingenMetVerstrekking: Raadpleging[] = [

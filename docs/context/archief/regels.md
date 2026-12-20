@@ -4,7 +4,7 @@ Elke regel heeft een ID, een bron, een geldigheidsperiode en minstens één gold
 regel-ID. De nummers lopen door na die van `docs/context/wmo-aanvraag/regels.md` (R-025 tot en met R-033); een test
 weigert een nummer dat in twee bestanden staat.
 
-Stand 2026-12-20: **geen van deze regels is gebouwd.** De tekst volgt de besluiten in
+Stand 2026-12-20: van R-034 is alleen het domein gebouwd (stap B1); R-035 en R-036 zijn niet gebouwd. De tekst volgt de besluiten in
 `docs/ontwerp/plan-stap-10.md` ("ST1" tot en met "ST8" en de aannames, akkoord van Matthijs op 2026-12-20). De golden
 cases zijn nog concepten met een voorlopig nummer (`V-B<n>`, `V-V<n>`) in `wacht-op-plan/`; ze krijgen een GC-nummer
 als Matthijs ze goedkeurt. Waar deze regels een bestaande regel veranderen (R-005, R-017, R-018, R-019 en R-024 in
@@ -82,7 +82,9 @@ Labels: [F] feit met bron, [P] voorstel of eigen productregel, [A] aanname, [Q] 
   - [Q] De metadata voor documenten die langer dan tien jaar blijven (B-038 art. 2.7 en 2.8): de programmatuur, de
     uitkomst van integriteitscontroles en een permanent kenmerk. Niet in stap 10; ADR-0040.
 - Golden cases: nog geen. Concepten V-B1 tot en met V-B8.
-- Code: nog geen. [P] `apps/api/src/archief/domain/`.
+- Code: `apps/api/src/archief/domain/bewaartermijn.ts` (het resultaat, de categorie, de laatste wijziging en de
+  vroegste dag van vernietigen; stap B1). De tabel, de afleiding uit de audit, de API en de schermen volgen in B2 tot
+  en met B4.
 
 ## R-035 De vernietigingslijst en de controle
 

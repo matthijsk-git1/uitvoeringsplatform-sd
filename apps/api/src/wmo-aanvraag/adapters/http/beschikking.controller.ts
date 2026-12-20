@@ -22,8 +22,13 @@ import {
 } from '../../application/beschikking-voorbereiden.js';
 import { type Besluit, type BesluitInDeLijst, Besluiten } from '../../application/besluiten.js';
 import { BeschikkingGeweigerd, GeenRol, StandVeranderd } from '../../application/dossier.js';
+import {
+  type OpnieuwVerstuurd,
+  OpnieuwVersturenKanNiet,
+  ToewijzingOpnieuwVersturen,
+} from '../../application/opnieuw-versturen.js';
 import { type Bekendgemaakt, BeschikkingVaststellen } from '../../application/vaststellen.js';
-import { MOTIVERING_MAX } from '../../domain/conceptbeschikking.js';
+import { MOTIVERING_MAX, REDEN_NIET_VIA_BERICHTENVERKEER_MAX } from '../../domain/conceptbeschikking.js';
 
 // Invoer aan de grens altijd met Zod (security.md). Alleen de vorm en een bovengrens aan de lengte; of de inhoud
 // klopt, toetst de use case, zodat een fout in de inhoud 422 met een auditregel geeft en geen 400 zonder.
@@ -34,6 +39,9 @@ const conceptSchema = z.strictObject({
   ingangsdatum: tekst(10),
   einddatum: tekst(10),
   omvang: z.strictObject({ volume: z.number().nullish(), eenheid: tekst(200), frequentie: tekst(200) }).nullish(),
+  // R-031 (B-002 OP003): de reden is verplicht bij het vinkje; dat toetst de use case (422).
+  nietViaBerichtenverkeer: z.boolean().nullish(),
+  redenNietViaBerichtenverkeer: tekst(REDEN_NIET_VIA_BERICHTENVERKEER_MAX * 2),
 });
 const versieSchema = z.strictObject({ versie: z.number().int().positive().optional() });
 const terugSchema = z.strictObject({
@@ -61,7 +69,7 @@ function leesAanvraagId(waarde: unknown): string {
  */
 function alsHttpFoutVanBeschikking(fout: unknown): unknown {
   if (fout instanceof GeenRol) return new ForbiddenException();
-  if (fout instanceof StandVeranderd) {
+  if (fout instanceof StandVeranderd || fout instanceof OpnieuwVersturenKanNiet) {
     return new ConflictException({
       ...(new ConflictException(fout.message).getResponse() as object),
       reden: fout.reden,
@@ -201,5 +209,29 @@ export class BesluitenController {
     const aanvraag = leesAanvraagId(id);
     const invoer = leesBody(versieSchema, body);
     return uitvoeren(() => this.vaststellen.stelVast(gebruiker, aanvraag, invoer));
+  }
+}
+
+/**
+ * Opnieuw versturen (R-033; ADR-0038, optie 7A): de consulent van de melding, vanuit een open taak `retourbericht`.
+ * Zonder body. Elke weigering op de toegang, een onbekende taak of een taak van een andere soort is 404 met een
+ * auditregel (`@ToegangInUseCase`, ADR-0020); 409 met `reden` als de taak al is afgehandeld of er al een later bericht
+ * is; 422 met `reden` als de cliënt geen BSN heeft, de BRP hem niet kent of de gemeente niet is ingesteld.
+ */
+@Controller('meldingen/:id/taken/:taak')
+export class ToewijzingController {
+  constructor(@Inject(ToewijzingOpnieuwVersturen) private readonly opnieuw: ToewijzingOpnieuwVersturen) {}
+
+  @Post('opnieuw-versturen')
+  @HttpCode(200)
+  @ToegangInUseCase()
+  async verstuurOpnieuw(
+    @HuidigeGebruiker() gebruiker: Gebruiker,
+    @Param('id') id: unknown,
+    @Param('taak') taak: unknown,
+  ): Promise<OpnieuwVerstuurd> {
+    const melding = leesMeldingId(id);
+    const taakId = leesMeldingId(taak);
+    return uitvoeren(() => this.opnieuw.verstuurOpnieuw(gebruiker, melding, taakId));
   }
 }

@@ -1,9 +1,9 @@
 import { consulent } from '../../../apps/werkplek/src/voorbeelden/ik.ts';
-import { geenTaken, takenVanElkeSoort } from '../../../apps/werkplek/src/voorbeelden/taken.ts';
+import { geenTaken, takenMetRetourbericht, takenVanElkeSoort } from '../../../apps/werkplek/src/voorbeelden/taken.ts';
 import { ok, PEILDATUM, type Scherm } from '../scherm.ts';
 
 // Mijn taken (W7): de open taken van de meldingen die aan jou zijn toegewezen, met soort, melding, aanleiding en sinds
-// wanneer, en een overdracht afhandelen (besluit 6). De voorbeelden zijn die van de componenttests.
+// wanneer, een overdracht afhandelen (besluit 6) en een toewijzing opnieuw versturen (R-033). De voorbeelden zijn die van de componenttests.
 export const scherm: Scherm = {
   titel: 'Mijn taken',
   wie: consulent,
@@ -32,6 +32,35 @@ export const scherm: Scherm = {
         await pagina.getByRole('button', { name: /^Overdracht van melding M-1 .* afhandelen$/ }).click();
       },
       klaar: (pagina) => pagina.getByRole('status').getByText('De overdracht van melding M-1 is afgehandeld.'),
+    },
+    {
+      naam: 'retourbericht',
+      beschrijving: 'Taken retourbericht: de aanbieder keurde af, en de aanbieder reageerde niet (R-032)',
+      adres: `/taken?peildatum=${PEILDATUM}`,
+      bff: { 'GET /api/taken': ok(takenMetRetourbericht) },
+      klaar: (pagina) => pagina.getByRole('table', { name: /^Mijn taken/ }),
+    },
+    {
+      naam: 'opnieuw-verstuurd',
+      beschrijving: 'Na opnieuw versturen: de bevestiging en de lijst zonder die taak (R-033)',
+      adres: `/taken?peildatum=${PEILDATUM}`,
+      bff: {
+        'GET /api/taken': (eerder) =>
+          ok(
+            eerder.includes('POST /api/meldingen/M-1/taken/T-4/opnieuw-versturen')
+              ? { taken: takenMetRetourbericht.taken.slice(1) }
+              : takenMetRetourbericht,
+          ),
+        'POST /api/meldingen/M-1/taken/T-4/opnieuw-versturen': ok({
+          taak: 'T-4',
+          status: 'afgehandeld',
+          opnieuwVerstuurd: true,
+        }),
+      },
+      handeling: async (pagina) => {
+        await pagina.getByRole('button', { name: /^Toewijzing van melding M-1 opnieuw versturen/ }).click();
+      },
+      klaar: (pagina) => pagina.getByRole('status').getByText(/wordt opnieuw naar de aanbieder verstuurd/),
     },
     {
       naam: 'leeg',

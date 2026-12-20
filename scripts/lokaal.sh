@@ -1,8 +1,8 @@
 #!/bin/bash
 # Start het hele platform lokaal met één commando: postgres, Keycloak, de objectopslag (ADR-0030) en
 # Mailpit (ADR-0031) in infra/compose, de migraties, synthetische demomeldingen, de API, de BFF en de
-# werkplek in de devserver, de BFF en het portaal van de inwoner (ADR-0026), en de kennisgever.
-# Ctrl-C stopt API, BFF's, werkplek, portaal en kennisgever; de infra blijft draaien tot `pnpm infra:down`.
+# werkplek in de devserver, de BFF en het portaal van de inwoner (ADR-0026), de kennisgever en de ketenverzender.
+# Ctrl-C stopt API, BFF's, werkplek, portaal, kennisgever en ketenverzender; de infra blijft draaien tot `pnpm infra:down`.
 #
 # Maakt `.env` aan met willekeurige wachtwoorden als die nog niet bestaat. Per start krijgen
 # de clients werkplek (ADR-0018) en portaal (ADR-0026) en de testgebruikers een vers secret en
@@ -72,6 +72,10 @@ pnpm --silent infra:up
 
 stap "Migraties per gemeente"
 pnpm --silent --filter @uitvoeringsplatform/api migreer
+
+# De API leest ze bij de start (ADR-0039); ze staan niet in de repository. Ligt de zip er al, dan haalt het niets op.
+stap "XSD's van iWmo 3.2 (istandaarden.nl, op checksum)"
+bash scripts/ci/iwmo-xsd.sh
 
 stap "Keycloak: secrets van de clients werkplek en portaal en wachtwoorden van de testgebruikers"
 beheertoken=$(curl -sf -X POST "$KEYCLOAK_URL/realms/master/protocol/openid-connect/token" \
@@ -265,7 +269,7 @@ logs=$(mktemp -d)
 pids=""
 stoppen() {
   trap - EXIT INT TERM
-  echo; echo "API, BFF's, werkplek, portaal en kennisgever stoppen. De infra draait door; weggooien met: pnpm infra:down"
+  echo; echo "API, BFF's, werkplek, portaal, kennisgever en ketenverzender stoppen. De infra draait door; weggooien met: pnpm infra:down"
   # shellcheck disable=SC2086
   [ -n "$pids" ] && kill $pids >/dev/null 2>&1
   wait 2>/dev/null
@@ -278,7 +282,7 @@ wacht_op() { # naam, url, logbestand
   echo "ok: $1 op $2"
 }
 
-stap "API, BFF's, werkplek, portaal en kennisgever starten (logs in $logs)"
+stap "API, BFF's, werkplek, portaal, kennisgever en ketenverzender starten (logs in $logs)"
 HOST=127.0.0.1 PORT=3000 node apps/api/dist/main.js >"$logs/api.log" 2>&1 &
 pids="$pids $!"
 wacht_op API http://127.0.0.1:3000/health "$logs/api.log"
@@ -306,6 +310,15 @@ for _ in $(seq 1 30); do
 done
 grep -q "eerste ronde klaar" "$logs/kennisgever.log" || { tail -20 "$logs/kennisgever.log"; fout "kennisgever start niet"; }
 echo "ok: kennisgever, de mail in Mailpit op http://127.0.0.1:8025"
+# De ketenverzender (ADR-0038) elke 10 seconden: de toewijzing gaat kort na het bekendmaken naar de nagebootste keten.
+KETENVERZENDER_INTERVAL_SECONDEN=10 node apps/api/dist/ketenverzender/main.js >"$logs/ketenverzender.log" 2>&1 &
+pids="$pids $!"
+for _ in $(seq 1 30); do
+  grep -q "eerste ronde klaar" "$logs/ketenverzender.log" && break
+  sleep 1
+done
+grep -q "eerste ronde klaar" "$logs/ketenverzender.log" || { tail -20 "$logs/ketenverzender.log"; fout "ketenverzender start niet"; }
+echo "ok: ketenverzender, de keten is nagebootst (er gaat niets naar buiten)"
 
 cat <<EOT
 
@@ -319,6 +332,6 @@ $verwachting${groei:+
 Let op, deze omgeving is gegroeid; de teamwerkvoorraad toont dan meer dan hierboven staat:
 $groei  Schoon beginnen: Ctrl-C, pnpm infra:down en opnieuw pnpm lokaal (dat gooit ook de audit weg).
 }
-Ctrl-C stopt API, BFF's, werkplek, portaal en kennisgever.
+Ctrl-C stopt API, BFF's, werkplek, portaal, kennisgever en ketenverzender.
 EOT
 wait

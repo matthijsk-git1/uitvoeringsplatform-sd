@@ -3,6 +3,9 @@ import type { Kalenderdatum } from '../../wmo-melding/domain/kalenderdatum.js';
 import type { Voorziening } from '../domain/aanvraag.js';
 import type { Beschikkingtekst } from '../domain/beschikking.js';
 import type { Conceptinhoud, Toetsinstelling, Toetsuitkomst } from '../domain/conceptbeschikking.js';
+import type { BerichtVanToewijzing } from '../domain/opnieuw-versturen.js';
+import type { ProductVanGemeente, Toewijzing } from '../domain/toewijzing.js';
+import type { Berichtstand } from '../domain/verzending.js';
 import type { Aanvraagopslag, OpgeslagenAanvraag } from './aanvraagopslag.js';
 
 // Poort voor de conceptbeschikking, de toets en de beschikking (R-028, R-029, R-030; ADR-0037, optie 2A): vijf tabellen waar alleen aan
@@ -14,6 +17,25 @@ export interface Instelling {
   readonly toets: Toetsinstelling;
   readonly functie: string | null;
   readonly mandaatbesluit: string | null;
+  /** De afzender in een bericht aan de aanbieder, vier cijfers (R-031); synthetisch. */
+  readonly gemeentecode: string | null;
+}
+
+/**
+ * Eén bericht voor de uitgaande wachtrij (R-031; ADR-0038, optie 2A en 3A). De inhoud is de XML als momentopname, met
+ * persoonsgegevens: nooit loggen. De app-rol schrijft haar en leest haar niet terug.
+ */
+export interface NieuwUitgaandBericht {
+  readonly id: string;
+  readonly toewijzing: string;
+  readonly soort: 'WMO301';
+  readonly identificatie: string;
+  /** De dag van `gemaaktOp` in Nederlandse tijd. */
+  readonly dagtekening: Kalenderdatum;
+  readonly aanleiding: 'bekendmaking' | 'opnieuw versturen';
+  readonly inhoud: string;
+  /** ISO-tijdstip. */
+  readonly gemaaktOp: string;
 }
 
 /** Eén opgeslagen versie van het concept; de laatste telt. */
@@ -66,6 +88,16 @@ export interface AangebodenAanvraag {
   readonly uitkomst: Toetsuitkomst | null;
 }
 
+/** Eén bericht van een toewijzing zoals de consulent het ziet (R-032, R-033): geen inhoud, geen kenmerk. */
+export interface BerichtInOverzicht {
+  readonly aanleiding: 'bekendmaking' | 'opnieuw versturen';
+  /** ISO-tijdstip. */
+  readonly gemaaktOp: string;
+  readonly stand: Berichtstand;
+  /** Bij `afgekeurd`: de retourcodes van de keten. */
+  readonly retourcodes: readonly string[];
+}
+
 export interface Beschikkingopslag extends Aanvraagopslag {
   aanvraag(id: string): Promise<OpgeslagenAanvraag | undefined>;
   /** De lijst met voorzieningen van de gemeente (PL3), op naam. */
@@ -88,6 +120,27 @@ export interface Beschikkingopslag extends Aanvraagopslag {
   voegToetsToe(melding: string, aanvraag: string, toets: Toets): Promise<void>;
   /** Eén beschikking per aanvraag (primaire sleutel). */
   voegBeschikkingToe(melding: string, aanvraag: string, beschikking: VastgesteldeBeschikking): Promise<void>;
+  /** Het product en de aanbieder bij een voorziening uit de lijst van de gemeente (K8), of undefined. */
+  productBij(voorziening: string): Promise<ProductVanGemeente | undefined>;
+  /** Het BSN van de persoon, of undefined als hij er geen heeft. Alleen voor de bevraging van de BRP: nooit loggen. */
+  bsnVan(persoon: string): Promise<string | undefined>;
+  /** Het volgende toewijzingsnummer van de gemeente (TR332): elk nummer wordt één keer uitgegeven. */
+  volgendToewijzingsnummer(): Promise<number>;
+  /** De volgende berichtidentificatie van de gemeente: elke identificatie wordt één keer uitgegeven. */
+  volgendeBerichtidentificatie(): Promise<string>;
+  /** Eén toewijzing per beschikking (unieke sleutel). */
+  voegToewijzingToe(toewijzing: Toewijzing): Promise<void>;
+  voegUitgaandBerichtToe(melding: string, bericht: NieuwUitgaandBericht): Promise<void>;
+  /** De toewijzing bij de melding (hoogstens één: één aanvraag per melding), of undefined. */
+  toewijzingBij(melding: string): Promise<Toewijzing | undefined>;
+  /** De synthetische AGB-code van een aanbieder, of undefined. */
+  agbCodeVan(aanbieder: string): Promise<string | undefined>;
+  /** Alle berichten van een toewijzing, het oudste eerst, met de uitkomst van het retourbericht; zonder inhoud. */
+  berichtenVan(toewijzing: string): Promise<BerichtVanToewijzing[]>;
+  /** De naam van een aanbieder (een organisatie), of undefined. */
+  naamVanAanbieder(aanbieder: string): Promise<string | undefined>;
+  /** Hoe de berichten van een toewijzing ervoor staan, het oudste eerst; zonder inhoud en zonder identificatie. */
+  berichtstandenVan(toewijzing: string): Promise<BerichtInOverzicht[]>;
 }
 
 export interface Beschikkingtransacties {

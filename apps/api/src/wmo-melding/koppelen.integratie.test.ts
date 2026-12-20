@@ -32,9 +32,12 @@ afterAll(async () => {
 const brpPersoon = {
   voornamen: 'Noor',
   achternaam: 'Meijer',
+  geslachtsnaam: 'Meijer',
+  geslacht: 'vrouw' as const,
   geboortedatum: '1988-04-12',
   straat: 'Voorbeeldstraat',
   huisnummer: '12',
+  huisnummerGetal: 12,
   postcode: '0000 ZZ',
   woonplaats: 'Vlietdorp',
 };
@@ -145,6 +148,7 @@ describe('koppelen in de database (R-006)', () => {
         id: expect.any(String) as string,
         soort: 'mogelijke dubbele persoon',
         correctieverzoek: null,
+        retourbericht: null,
         afgehandeld: null,
       },
     ]);

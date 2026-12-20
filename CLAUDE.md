@@ -38,7 +38,7 @@ Verkennen -> plan -> tests eerst -> bouwen -> verifieren -> documenteren.
 - Kleine stappen, kleine commits, conventionele commitberichten.
 - Een pull request open je als draft. Zet hem op "klaar voor review" als het werk af is en de lichte jobs
   groen zijn; haal `main` daarna niet meer zelf binnen. Op een draft, en op een branch die achterloopt op
-  `main`, slaan de zware jobs over (`omgeving`, `cluster`, `images`, `images-van-anderen`); bijwerken met
+  `main`, slaan de zware jobs over (`omgeving`, `schermenboek`, `cluster`, `images`, `images-van-anderen`); bijwerken met
   `main` start de volle run en hoort bij wie merget. Heb je de zware jobs eerder nodig: het label `volle-run`
   (ADR-0021, aanvulling 2026-12-09, de poort).
 - Consequente ontwerpkeuze: ADR in `docs/adr/` (skill `adr`).
@@ -61,8 +61,9 @@ TypeScript strict; geen `any` zonder reden in een commentaar.
   Mailpit (ADR-0031; vangt alle mail op en stuurt niets door: SMTP op `127.0.0.1:1025`, de mail in de
   browser op `http://127.0.0.1:8025`). Postgres maakt bij een leeg volume per gemeente ook de rol
   `kennisgever_<gemeente>` (`KENNISGEVER_<NAAM>_PASSWORD` in `.env`) en `teambeheer_<gemeente>` voor de beheerroutes
-  (`TEAMBEHEER_<NAAM>_PASSWORD`, ADR-0035); een volume van daarvoor eerst
-  weggooien met `pnpm infra:down`, anders weigert migratie 0017 of 0027. Hetzelfde voor een volume met personen van vóór de
+  (`TEAMBEHEER_<NAAM>_PASSWORD`, ADR-0035) en `ketenverzender_<gemeente>` voor de uitgaande wachtrij
+  (`KETENVERZENDER_<NAAM>_PASSWORD`, ADR-0038); een volume van daarvoor eerst
+  weggooien met `pnpm infra:down`, anders weigert migratie 0017, 0027, 0032, 0033 of 0034. Hetzelfde voor een volume met personen van vóór de
   elfproef (een BSN dat haar niet haalt): anders weigert migratie 0022
 - `pnpm lokaal`: alles lokaal met één commando (`scripts/lokaal.sh`). Maakt zo nodig `.env`
   met willekeurige wachtwoorden (en vult een bestaande `.env` aan met wat ontbreekt), start de infra, migreert, laadt synthetische demomeldingen
@@ -73,7 +74,7 @@ TypeScript strict; geen `any` zonder reden in een commentaar.
   terminal; ook voor de testbeheerders `bram` (Vlietdorp) en `lotte` (Heuvelstad), met alleen de rol `beheerder`,
   ADR-0035), en start API, BFF en werkplek (5173), en de BFF van het portaal (3002) en het portaal
   (5174, ADR-0026), en de kennisgever (elke 10 seconden; de mail in Mailpit op `http://127.0.0.1:8025`,
-  ADR-0031). Meldt aan het eind als de teamwerkvoorraad gegroeid is (meldingen uit het portaal aan niemand
+  ADR-0031) en de ketenverzender (elke 10 seconden, met de nagebootste keten; ADR-0038). Meldt aan het eind als de teamwerkvoorraad gegroeid is (meldingen uit het portaal aan niemand
   toegewezen, teams uit oude testruns; gooit niets weg, #275). Vereist Docker, jq, openssl en de poorten 3000, 3001,
   3002, 5173 en 5174. Een demo met alle
   schermen van werkplek en portaal: `docs/demo/werkplek-en-portaal.md`
@@ -83,7 +84,7 @@ TypeScript strict; geen `any` zonder reden in een commentaar.
   ondertekenen met een eigen Fulcio en TSA en de bouwidentiteit uit de realm `bouw` (niets naar
   buiten), dan de apps, en een rooktest die via de werkplek inlogt als `fatima` en via het portaal
   als `kees` (ADR-0026), en als `kees` met een eigen adres meldt tot de kennisgeving in Mailpit staat
-  (ADR-0031); meldt de tijd tegen de doeltijd van 15 minuten. De handtekening van SeaweedFS (publieke
+  (ADR-0031), en toetst dat de ketenverzender een verse hartslag heeft en dat de laatste rondes slaagden (ADR-0038); meldt de tijd tegen de doeltijd van 15 minuten. De handtekening van SeaweedFS (publieke
   Sigstore) controleert de job `images-van-anderen` van `ci.yml`; `cluster:op` alleen met `CONTROLEER_SEAWEEDFS=ja`
   (ADR-0023, aanvulling 2026-11-13). Daarna
   `https://localhost:5173` (werkplek) en `https://localhost:5174` (portaal); wachtwoorden van de
@@ -100,13 +101,16 @@ TypeScript strict; geen `any` zonder reden in een commentaar.
   groeit alleen (regels van na de back-up blijven; afwijkende regels worden gemeld, en ook wie na de back-up de
   voorkeur voor de kennisgeving veranderde, met alleen het persoons-ID en een auditregel per getoonde persoon, KG9). Een back-up met `COPY` (van
   vóór `--inserts`) wordt geweigerd; maak dan eerst een nieuwe. "database bezet" (`55P03`): niets veranderd,
-  later opnieuw. Een kapotte back-up of een back-up van een andere gemeente (ook zonder grants) verandert niets. De map voor de back-up moet van jou zijn en hoogstens 700; een ruimere map wordt
+  later opnieuw. De reeksen van het toewijzingsnummer en de berichtidentificatie gaan bij een herstel nooit terug (een
+  nummer dat de aanbieder al kreeg, komt niet opnieuw; `herstel.sh` meldt het, ADR-0038). Een kapotte back-up of een back-up van een andere gemeente (ook zonder grants) verandert niets. De map voor de back-up moet van jou zijn en hoogstens 700; een ruimere map wordt
   geweigerd (dreigingsmodel `verslag.md` I7, VS3). `pnpm cluster:oefen-herstel [gemeente]` oefent dat met een merkteken en
   controleert ook de audit en dat de andere gemeenten ongemoeid blijven, en dat een document met een echt
   object na het herstel terug en op te halen is (herstel zet alleen de database terug, ADR-0030)
 - `pnpm cluster:specificaties`: na `cluster:op` de specificaties via de browser tegen de werkplek en
   het portaal in het cluster (achter nginx, https; een inwoner via het portaal; zonder de scenario's in
-  `ALLEEN_VIA_DE_API`), en axe tegen de werkplek en tegen het portaal (telefoon en laptop), en
+  `ALLEEN_VIA_DE_API`; met `SCENARIOS=cluster` alleen de selectie `IN_HET_CLUSTER`, zoals de CI-job `cluster` op een
+  PR die `infra/` en `scripts/cluster/` niet raakt en op main; alles met het label `cluster`, wekelijks en handmatig,
+  ADR-0021, aanvulling 2026-12-12), en axe tegen de werkplek en tegen het portaal (telefoon en laptop), en
   `terug-na-uitloggen` achter het echte nginx (VS8), en `vol-verslag`: Fatima slaat zeven onderwerpen van 10.000
   tekens op en de grootste body die Zod doorlaat komt door nginx tot de API (dreigingsmodel `verslag.md` D2, #258).
   Testgegevens via `kubectl port-forward` naar postgres; zet daarna verse wachtwoorden voor de
@@ -116,7 +120,7 @@ TypeScript strict; geen `any` zonder reden in een commentaar.
   verbindingen zonder TLS, de objectopslag spreekt https en weigert zonder sleutel en alleen de API komt
   erbij, op 8443 (ADR-0030), de NetworkPolicies laten alleen de bedoelde verbindingen door (elke app
   alleen naar de eigen BFF, en alleen die app bij die BFF; alleen de kennisgever bij Mailpit, en de
-  kennisgever alleen naar postgres en Mailpit), Mailpit spreekt SMTP alleen met TLS (ADR-0031), Pod
+  kennisgever alleen naar postgres en Mailpit; de ketenverzender alleen naar postgres, ADR-0038), Mailpit spreekt SMTP alleen met TLS (ADR-0031), Pod
   Security weigert een pod met `--privileged`, de images zijn ondertekend door de bouwidentiteit,
   `cosign verify` weigert een andere identiteit of uitgever, en de policy-controller laat alleen
   eigen images met een attestatie van de bouwidentiteit en Keycloak, postgres, de objectopslag en Mailpit
@@ -153,19 +157,20 @@ TypeScript strict; geen `any` zonder reden in een commentaar.
   `scripts/ci/test-cluster-nodig.sh`, in `pnpm controle`)
 - `bash scripts/ci/wijzigingen.sh`: de job `wijzigingen` van `ci.yml`: zegt per job `ja` of `nee`; elke job draait
   tenzij hij `nee` krijgt, en ook als `wijzigingen` faalt. Op een PR naar de paden (`cluster`: `cluster-nodig.sh`;
-  `omgeving` en `images`: `zware-jobs-nodig.sh`, alleen `nee` als elk pad onder `docs/` valt of een `.md` in de root
+  `omgeving`, `schermenboek` en `images`: `zware-jobs-nodig.sh`, alleen `nee` als elk pad onder `docs/` valt of een `.md` in de root
   is; `images-van-anderen`: `images-van-anderen-nodig.sh`); `controles` en de scans draaien daar altijd. Daarna de poort
-  (`scripts/ci/poort.mjs`): de zware jobs (`images`, `cluster`, `images-van-anderen`, `omgeving`) slaan over zolang de
+  (`scripts/ci/poort.mjs`): de zware jobs (`images`, `cluster`, `images-van-anderen`, `omgeving`, `schermenboek`) slaan over zolang de
   PR niet gemerged kan worden: een draft, of achter op main (live uit de API; bij twijfel open). Met het label
   `volle-run` draaien ze wel; `ci.yml` start ook op `ready_for_review`. Op main slaat
   een job over als hij op de PR al groen was op precies dezelfde inhoud (`scripts/ci/al-groen.mjs`: een merge van een
   bijgewerkte PR, dezelfde tree als de PR-head, de laatste uitslag van die job geslaagd en jonger dan 24 uur; een
   squash, een directe push of een API die niet antwoordt: alles draait); raakt de push alleen documentatie (de paden
-  tussen `VOOR` en `SHA`, dezelfde regel als `zware-jobs-nodig.sh`), dan slaan `omgeving`, `images` en `cluster` ook
+  tussen `VOOR` en `SHA`, dezelfde regel als `zware-jobs-nodig.sh`), dan slaan `omgeving`, `schermenboek`, `images` en `cluster` ook
   over (aanvulling 2026-12-10). In de dagelijkse schedule (dinsdag tot en
   met zondag) alleen `kwetsbaarheden` en `images`; maandag en handmatig alles. Een nieuwe job in `ci.yml` krijgt
-  dezelfde `needs` en `if`, een output en een regel in `JOBS`; de test bewaakt dat, en de cron. Leest `GEBEURTENIS`,
-  `BASE`, `HEAD`, `PR`, `REF`, `SHA`, `VOOR`, `SCHEMA` en `GH_TOKEN` (ADR-0021, aanvullingen 2026-12-08, 2026-12-09 en 2026-12-10;
+  dezelfde `needs` en `if`, een output en een regel in `JOBS`; de test bewaakt dat, en de cron. Geeft ook
+  `cluster_scenarios` (`cluster` of `alle`): welke scenario's de job `cluster` draait. Leest `GEBEURTENIS`,
+  `BASE`, `HEAD`, `PR`, `REF`, `SHA`, `VOOR`, `SCHEMA` en `GH_TOKEN` (ADR-0021, aanvullingen 2026-12-08, 2026-12-09, 2026-12-10 en 2026-12-12;
   getest in `scripts/ci/test-wijzigingen.sh`, `test-al-groen.sh`, `test-poort.sh` en `test-zware-jobs-nodig.sh`, in
   `pnpm controle`; vereist git, node en `gh`)
 - `node scripts/ci/actions-verbruik.mjs [--van JJJJ-MM-DD] [--tot JJJJ-MM-DD]`: het verbruik van GitHub Actions over
@@ -180,11 +185,13 @@ TypeScript strict; geen `any` zonder reden in een commentaar.
   gezondheid en de scheiding tussen gemeenten, draait de migraties en de integratietests van de
   API, start de gebouwde API en voert de specificaties uit (Cucumber en Serenity/JS,
   ADR-0016; met de gebouwde kennisgever ernaast, elke seconde een ronde, voor de mail in Mailpit, en daarna geen adres
-  in zijn log), zet per realm een wegwerpsecret voor de clients `werkplek` en `portaal` en start de
+  in zijn log; en met de gebouwde ketenverzender ernaast, elke seconde een ronde, voor de toewijzing naar de aanbieder,
+  en daarna geen BSN en geen mislukte ronde in zijn log; ook naast de run via de browser), zet per realm een wegwerpsecret voor de clients `werkplek` en `portaal` en start de
   BFF (ADR-0018), voert de specificaties nog eens uit via de werkplek en het portaal in Chromium onder de
   securityheaders van nginx (browserdriver; elke CSP-schending faalt, LES-0006;
   ADR-0006), controleert de toegankelijkheid van de werkplek met axe (WCAG A en AA), start de gebouwde
-  kennisgever (een ronde per gemeente, netjes stoppen, geen adres in de log; ADR-0031), start de BFF
+  kennisgever (een ronde per gemeente, netjes stoppen, geen adres in de log; ADR-0031) en de gebouwde ketenverzender
+  (een ronde per gemeente, de probe, netjes stoppen, geen BSN in de log; ADR-0038), start de BFF
   van het portaal en het portaal en controleert dat met axe op elk scherm, op telefoon- en
   laptopformaat, zonder horizontaal scrollen (ADR-0026), toetst Terug na uitloggen in werkplek en portaal
   (`terug-na-uitloggen`, VS8), en ruimt op (CI-job `omgeving`; vereist
@@ -204,7 +211,7 @@ TypeScript strict; geen `any` zonder reden in een commentaar.
   Per scherm een bestand in `tests/schermenboek/<app>/`; werkplek en portaal lezen de voorbeelden van hun
   componenttests (`apps/<app>/src/voorbeelden/`). Faalt op een schending van de CSP, een verzoek zonder nagebootst
   antwoord of een BSN op het scherm. Geen database, Keycloak of Docker, en geen vergelijking op pixels. Met
-  `--controle` alles openen en niets schrijven; zo draait het in de CI-job `omgeving` (#266). `SCHERMENBOEK_CHROMIUM=<pad>`
+  `--controle` alles openen en niets schrijven; zo draait het in de CI-job `schermenboek` (#266; een eigen job sinds 2026-12-12, ADR-0021). `SCHERMENBOEK_CHROMIUM=<pad>`
   voor een andere Chromium dan die van Playwright. Met `pnpm schermenboek <app>/<scherm> ...` (of `<app>`) alleen
   die schermen; de rest blijft staan. Het lettertype verschilt per machine: een PR legt alleen de eigen schermen
   vast, alle schermen alleen als de kop of een gedeelde bouwsteen verandert, en dan op Linux met de Chromium van
@@ -212,7 +219,9 @@ TypeScript strict; geen `any` zonder reden in een commentaar.
   (de ingang `tests/schermenboek/start.mjs` toetst dat en laadt de TypeScript zelf)
 - `tests/scenarios.ts`: elk scenario uit `tests/specificaties/` staat erin, uitgevoerd of
   uitgesteld met reden; `pnpm controle` bewaakt dat. `ALLEEN_VIA_DE_API` noemt uitgevoerde
-  scenario's die de browserrun overslaat, elk met reden (ADR-0006)
+  scenario's die de browserrun overslaat, elk met reden (ADR-0006). `IN_HET_CLUSTER` noemt de scenario's die de
+  job `cluster` op een PR draait: per specificatie met een scenario via de browser minstens één en hoogstens twee
+  (ADR-0006, aanvulling 2026-12-12); een nieuwe specificatie krijgt er dus een regel
 - `pnpm test`: alle unittests (zonder database)
 - `pnpm --filter @uitvoeringsplatform/api migreer`: migraties per gemeente als beheerrol
   (ADR-0012); leest `.env` (`DB_HOST`, `DB_PORT`, `GEMEENTEN`, `APP_<NAAM>_PASSWORD`,
@@ -230,6 +239,19 @@ TypeScript strict; geen `any` zonder reden in een commentaar.
   `SMTP_TLS=nee`; de link naar het bericht zelf uit `PORTAAL_URL`, en vanaf 2027-01-01 per soort bericht wat het is, wat het betekent en de termijn (Awb 2:10 lid 2; migratie 0024, en 0025 voor het bericht bij het verslag); optioneel `MAIL_AFZENDER`. Stopt netjes bij SIGTERM. In het
   cluster een eigen Deployment met het image van de API, met `KENNISGEVER_HARTSLAG` en een exec-probe
   (`dist/kennisgever/probe.js`) op die hartslag (ADR-0031, aanvulling 2026-12-05)
+- `pnpm --filter @uitvoeringsplatform/api ketenverzender`: de ketenverzender na `pnpm build` (ADR-0038, optie 4A): elke
+  `KETENVERZENDER_INTERVAL_SECONDEN` (standaard 60) per gemeente de berichten uit de uitgaande wachtrij aanbieden en de
+  retourberichten verwerken, als de rol `ketenverzender_<gemeente>` (`KETENVERZENDER_<NAAM>_PASSWORD`). De keten is
+  nagebootst in het proces zelf (optie 5A): er gaat niets naar buiten. Zonder aanwijzing neemt ze elk geldig bericht aan
+  en keurt ze het goed; een rij in `nagebootste_keten_aanwijzing` (alleen de beheerrol schrijft; migratie 0033) laat ze
+  de berichten van één aanvraag `afkeuren`, `geen antwoord` geven of een `transportfout` geven. Na een transportfout
+  opnieuw na `KETENVERZENDER_OPNIEUW_NA_SECONDEN` (standaard 300). Elke poging en elk retourbericht een rij en een
+  auditregel met de actor `ketenverzender` en het doel `levering door aanbieder`. Keurt de aanbieder af, of blijft het
+  retourbericht uit tot na de retourtermijn (drie werkdagen na de dag van verzenden, R-032), dan maakt de verzender een
+  taak `retourbericht` bij de melding, hoogstens één per bericht (migratie 0034). Leest de XSD's bij de start (eerst
+  `bash scripts/ci/iwmo-xsd.sh`). Stopt netjes bij SIGTERM; optioneel `KETENVERZENDER_HARTSLAG` met de probe
+  `dist/ketenverzender/probe.js`. In het cluster een eigen Deployment met het image van de API, alleen naar postgres
+  (ADR-0038, aanvulling C7)
 - `bash scripts/ci/testclient.sh`: zet de testclient (wachtwoordgrant, alleen voor tests) in elke
   realm van een draaiende Keycloak; staat bewust niet in de realm-export (dreigingsmodel M2).
   Leest `KEYCLOAK_URL`, `KEYCLOAK_ADMIN_USER`, `KEYCLOAK_ADMIN_PASSWORD` en `GEMEENTEN`
@@ -286,7 +308,13 @@ TypeScript strict; geen `any` zonder reden in een commentaar.
   auditregel `raadplegen` per getoonde melding (W7, ADR-0029, aanvulling 2026-12-05);
   `POST /meldingen/:id/taken/:taak/afhandelen` (de consulent van de melding handelt een taak `overdracht` af, met een
   auditregel `taak afhandelen`; 404 met een auditregel bij geen toegang of een andere soort, 409 als ze al is
-  afgehandeld; R-010, besluit 6).
+  afgehandeld; R-010, besluit 6) en `POST /meldingen/:id/taken/:taak/opnieuw-versturen` (de consulent van de melding
+  verstuurt de toewijzing opnieuw vanuit een open taak `retourbericht`: een nieuw bericht met een nieuwe identificatie en
+  hetzelfde toewijzingsnummer, de taak afgehandeld en een auditregel `opnieuw versturen`; 404 met een auditregel bij
+  geen toegang of een andere soort taak, 409 met `reden` als de taak al is afgehandeld of er al een later bericht is,
+  422 met `reden` zonder BSN of buiten de BRP; R-033, ADR-0038). Een taak `retourbericht` noemt in `GET /taken` en bij
+  de zaak de aanleiding en de retourcodes; een afgeronde melding met een open taak staat in `GET /teamwerkvoorraad`
+  (onderaan, zonder termijn) en kan worden herverdeeld en overgedragen (ADR-0038, optie 6A).
   De aanvraag (R-025, ADR-0037; module `wmo-aanvraag`): `POST /portaal/meldingen/:id/aanvraag` (alleen de cliënt, met
   `voorziening`; 201 met de ontvangstbevestiging en de uiterste beslisdatum, en die als bericht),
   `GET /portaal/meldingen/:id/aanvraag` (alleen de cliënt: de voorzieningen, de instemming met het portaal, en met een
@@ -295,8 +323,10 @@ TypeScript strict; geen `any` zonder reden in een commentaar.
   `voorziening`, `weg`, `dagVanOntvangst`); 409 bij een tweede aanvraag, 422 met `reden` bij een fout in de inhoud of
   als aanvragen nog niet kan (R-016), 404 als het niet mag, elk met een auditregel. De conceptbeschikking (R-028):
   `GET /meldingen/:id/beschikking` (de aanvraag, de vaste blokken van het sjabloon, het concept en de afgeleide stand;
-  zonder aanvraag de lijst met voorzieningen), `PUT /meldingen/:id/beschikking/concept` (een versie opslaan,
-  onvolledig mag) en `POST /meldingen/:id/beschikking/aanbieden` (met `versie`; 422 met `ontbreekt`, 409 met `reden`
+  zonder aanvraag de lijst met voorzieningen; na het bekendmaken ook `toewijzing`: het toewijzingsnummer, de aanbieder en
+  per bericht de aanleiding, de stand en de retourcodes, zonder XML), `PUT /meldingen/:id/beschikking/concept` (een versie opslaan,
+  onvolledig mag; de eenheid en de frequentie van de omvang uit de lijsten van iWmo, anders 422; optioneel
+  `nietViaBerichtenverkeer` met een verplichte `redenNietViaBerichtenverkeer` en een eigen auditregel, R-031) en `POST /meldingen/:id/beschikking/aanbieden` (met `versie`; 422 met `ontbreekt`, 409 met `reden`
   als het concept veranderde), voor de consulent van de melding. De toets (R-029; rollen `toetser` en `besluitvormer`,
   op rol en doel zonder toewijzing): `GET /besluiten` (wat wacht op toetsen of vaststellen, vaste velden zonder
   inhoud, een auditregel per zaak), `GET /besluiten/:aanvraag` (de aanvraag, het laatst verstrekte verslag en het
@@ -306,7 +336,12 @@ TypeScript strict; geen `any` zonder reden in een commentaar.
   één transactie de beschikking, het bericht `beschikking` voor de cliënt met de laatste dag voor bezwaar, en de
   melding naar `afgerond`; 422 met `reden` zonder aanbieding, zonder goedkeuring waar de gemeente toetst, bij een
   ontbrekend deel (`ontbreekt`) of zonder instemming met het portaal; 409 als ze al is bekendgemaakt of het concept
-  veranderde; 403 met een auditregel zonder de rol). Na
+  veranderde; 403 met een auditregel zonder de rol). In dezelfde transactie de toewijzing voor de aanbieder (R-031,
+  ADR-0038): de systeemactor `ketenverzender` maakt één toewijzing met een toewijzingsnummer en zet één WMO301 in de
+  uitgaande wachtrij, getoetst tegen de XSD, met de cliënt uit de gesimuleerde BRP, en schrijft de auditregel
+  `toewijzen` met het doel `levering door aanbieder`; met "niet via het berichtenverkeer" een toewijzing zonder
+  bericht; 422 `cliënt zonder BSN`, `cliënt niet in de BRP` of `gemeente niet ingesteld`. De API leest de XSD's bij de
+  start: zonder `bash scripts/ci/iwmo-xsd.sh` start ze niet (`pnpm lokaal` en `pnpm controle:omgeving` roepen het aan). Na
   `POST /portaal/meldingen` verdeelt de systeemactor met de verdeelregel van het team (R-009). Portaal (rol `inwoner`, BSN uit
   de claim `bsn` van de gesimuleerde DigiD, ADR-0025): `GET /portaal/mijn-gegevens` (eigen gegevens uit
   de gesimuleerde BRP, zonder BSN, met een auditregel; 404 als de BRP het BSN niet kent),
@@ -324,7 +359,7 @@ TypeScript strict; geen `any` zonder reden in een commentaar.
   `GET /portaal/berichten/:id` (de eigen berichten, zoals de ontvangstbevestiging en het bericht bij elke verstrekte versie van het verslag, met `nieuwereVersie`; R-014, R-021) en `GET` en
   `PUT /portaal/kennisgeving` (e-mailadres en aan of uit voor de kennisgeving, Awb 2:10, ADR-0031);
   `GET /portaal/raadplegingen` (wie zag mijn gegevens: per dag datum, rol, bekeken of vastgelegd, doel en aantal, zonder
-  naam, ID, team of tijd; afgeleid uit de audit met de index van migratie 0028; één auditregel per opvraging; R-024,
+  naam, ID, team of tijd; een bericht dat de aanbieder kreeg als `verstrekt` met de naam van de aanbieder, R-031; afgeleid uit de audit met de index van migratie 0028; één auditregel per opvraging; R-024,
   ADR-0036). Bij
   `POST /portaal/meldingen` optioneel `instemmingPortaal` (Awb 2:8); "mijn zaak" geeft
   `aanvragenMogelijk` (R-016). `GET /ik` ook voor een inwoner, zonder BSN (ADR-0026), en voor de beheerder (ADR-0035). Testinwoners `kees` en `marieke` (Vlietdorp) en
@@ -332,6 +367,12 @@ TypeScript strict; geen `any` zonder reden in een commentaar.
   (ADR-0025, aanvulling 2026-12-02), met het BSN dat geen gemeente kent; een verzonnen persoon in een test krijgt een
   gereserveerd testnummer uit `apps/api/src/testhulp/bsn.testhulp.ts`, nooit een zelfbedacht nummer dat de elfproef
   haalt; na een realmwijziging eerst `pnpm infra:down`, want Keycloak importeert een bestaande realm niet opnieuw
+- `bash scripts/ci/iwmo-xsd.sh`: haalt de XSD's van iWmo 3.2 op bij istandaarden.nl (B-056), toetst de sha256 van de
+  zip en pakt `Basisschema.xsd`, `WMO301.xsd` en `WMO302.xsd` uit in `apps/api/iwmo-xsd/` (in `.gitignore`; de XSD's
+  staan niet in de repository, ADR-0039). Nodig voor de unittests van `apps/api/src/wmo-aanvraag/adapters/iwmo/` (zonder
+  de XSD's falen ze met deze aanwijzing), voor de API zelf (ze leest ze bij de start) en voor het image van de API; `pnpm controle` en `scripts/ci/images.sh` roepen
+  het aan. Ligt de zip er al met de juiste checksum, dan haalt het niets op. Vereist curl en unzip (getest in
+  `scripts/ci/test-iwmo-xsd.sh`, in `pnpm controle`)
 - `bash scripts/ci/sast.sh`: SAST met Semgrep CE (ADR-0017, CI-job `sast`); faalt op ernst
   ERROR, HIGH of CRITICAL; eigen regels in `scripts/ci/semgrep/regels/`; vereist Docker en jq
 - `bash scripts/ci/images.sh`: bouwt de images van API, BFF, werkplek en portaal uit
@@ -375,13 +416,13 @@ TypeScript strict; geen `any` zonder reden in een commentaar.
   `127.0.0.1:3001` (`BFF_PORT`). Lokaal draaien: `pnpm infra:up`, migreren, API en BFF starten
   (secrets van de client `werkplek` in `.env`), dan de devserver.
   Schermen (een tabel in `App.tsx`, zonder router; de plannen in `docs/ontwerp/plan-van-aanpak-werkplek-acht-schermen.md`):
-  start met de keuze van de gemeente; de eigen werkvoorraad (`/`, rol `consulent`); mijn taken met een overdracht afhandelen (`/taken`, rol `consulent`, W7); de zaak met de taken en van wie
+  start met de keuze van de gemeente; de eigen werkvoorraad (`/`, rol `consulent`); mijn taken met een overdracht afhandelen en een toewijzing opnieuw versturen (`/taken`, rol `consulent`, W7, R-033); de zaak met de taken en van wie
   ze zijn (`/meldingen/:id`), het verslag met delen, versies en correcties (`/meldingen/:id/verslag`) en de documenten
   (`/meldingen/:id/documenten`), waar de API beslist wie ze ziet (404 is "niet gevonden"); de teamwerkvoorraad met
   toewijzen en herverdelen (`/team`, rol `teamleider`; met alleen die rol ook op `/`), werk overdragen
   (`/team/overdragen`), het contactmoment (`/contactmoment`, rol `consulent`), teams en medewerkers beheren (`/beheer`,
   rol `beheerder`; met die rol ook op `/`; R-023, ADR-0035), besluit voorbereiden met een aanvraag registreren, het
-  concept opslaan en aanbieden (`/meldingen/:id/besluit`, W6, R-025 en R-028) en Besluiten met toetsen en vaststellen
+  concept opslaan en aanbieden, en na het bekendmaken de toewijzing aan de aanbieder (`/meldingen/:id/besluit`, W6, R-025, R-028 en R-031) en Besluiten met toetsen en vaststellen
   (`/besluiten` en `/besluiten/:aanvraag`, rol `toetser` of `besluitvormer`, R-029 en R-030, ADR-0037). De kop toont per
   rol de links (Mijn werkvoorraad, Mijn taken en Contactmoment vastleggen; Teamwerkvoorraad en Werk overdragen;
   Besluiten; Teams en medewerkers); de

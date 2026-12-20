@@ -34,9 +34,13 @@ afterAll(async () => {
 const brpPersoon = {
   voornamen: 'Lotte',
   achternaam: 'de Vries',
+  voorvoegsel: 'de',
+  geslachtsnaam: 'Vries',
+  geslacht: 'vrouw' as const,
   geboortedatum: '1990-06-01',
   straat: 'Voorbeeldstraat',
   huisnummer: '3',
+  huisnummerGetal: 3,
   postcode: '0000 ZZ',
   woonplaats: 'Vlietdorp',
 };

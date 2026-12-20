@@ -166,7 +166,7 @@ Code verwijst naar het regel-ID.
     - inwoner: `eigen zaak volgen`, `melden`, `eigen melding volgen`, `reageren op eigen zaak`
       (R-015), `persoonlijk plan indienen` (R-020) en `aanvraag doen` (R-025)
     - beheerder: `toegang inrichten` (R-023)
-    - systeemactor: `persoon koppelen`, `werk verdelen` (R-009) en `kennisgeving sturen` (R-021)
+    - systeemactor: `persoon koppelen`, `werk verdelen` (R-009), `kennisgeving sturen` (R-021) en `levering door aanbieder` (R-031 van wmo-aanvraag; ADR-0038, optie 1A)
     - beheerrol: `toegang inrichten` en `gegevens veiligstellen`
 
     De teamleider koppelt niet. De toetser en de besluitvormer zijn rollen per gemeente, los van het team; ze hebben
@@ -176,8 +176,8 @@ Code verwijst naar het regel-ID.
     (ADR-0037, optie 6A). De routes die deze doelen gebruiken, komen in de volgende stappen (R-025 tot en met R-030
     in `docs/context/wmo-aanvraag/regels.md`). De beheerrol is de rol van de database die de beheerscripts, `scripts/lokaal.sh` en de
     testdrivers gebruiken (actortype `beheer` in de audit); ze heeft geen token, en een token met de rol `beheer` is
-    ongeldig, zoals met `systeem`. `levering door aanbieder` en `afstemmen met ander domein` passen nu
-    bij geen rol.
+    ongeldig, zoals met `systeem`. `afstemmen met ander domein` past nu bij geen rol; `levering door aanbieder` hoort
+    sinds stap 9 bij de systeemactor en bij geen medewerker.
   - Het doel hoort vast bij de use case; de aanvrager stuurt het niet mee (K2). Een geweigerde
     poging krijgt het doel van de gevraagde use case (Q2).
   - De beheerscripts (`back-up.sh`, `herstel.sh`) schrijven het doel `gegevens veiligstellen` (ADR-0035, BH7), met
@@ -424,7 +424,9 @@ zaak volgen`). Wie nog geen persoon is, krijgt een lege lijst zonder auditregel.
   `werk-overdragen.ts`; de routes `POST /meldingen/:id/herverdelen` en `POST /teams/:team/overdragen`
   in `werkvoorraad.controller.ts`; migratie `0009-taak-overdracht.ts`, en `0018-taak-zonder-eigenaar.ts`
   (eigenaar en status van de taak weg, ADR-0029); de taak afhandelen in `overdracht-afhandelen.ts` en
-  `taken.controller.ts`
+  `taken.controller.ts`. Sinds stap C5 (ADR-0038, optie 6A, besloten 2026-12-10) gaat ook een afgeronde melding met
+  een open taak mee bij herverdelen en overdragen, en staat ze in de teamwerkvoorraad, onderaan en zonder termijn
+  (`inTeamwerkvoorraad` in `domain/status.ts`, `teOverdragen`, `teamwerkvoorraad-bekijken.ts`)
 
 ## R-011 Voorbereiden: alleen de eigen melding (voorlopig)
 
@@ -906,6 +908,11 @@ zaak volgen`). Wie nog geen persoon is, krijgt een lege lijst zonder auditregel.
     (WZ5 A); de raadplegingen van een melding waarin de inwoner alleen melder namens is (WZ10 A); de back-up en het
     herstel van de hele database (WZ7 B: daarvoor een vaste zin op het scherm).
   - Nooit: een naam, een ID of het team van een medewerker, een tijdstip (WZ1 B, WZ2 C).
+  - De verstrekking aan de aanbieder (sinds stap C6; R-031 in `docs/context/wmo-aanvraag/regels.md`, B-020 art. 15
+    lid 1 onder c: de ontvangers [F]): een bericht dat de keten aannam, staat er als "verstrekt", met de rol
+    "automatisch", het doel `levering door aanbieder` en de naam van de aanbieder. Dat is een organisatie, geen
+    medewerker. Het toewijzen zelf en het verwerken van een retourbericht staan er als "vastgelegd"; een poging die
+    mislukte niet (er is niets verstrekt). De tekst "Verstrekt aan <aanbieder>" is een voorstel [P].
   - Ook de auditregels van vóór het scherm, op dezelfde manier afgeleid (WZ8 A, B-019 dictum 1).
   - Elke opvraging schrijft één auditregel `raadplegen` op objecttype `raadplegingen`, met de persoon als object en
     doel `eigen zaak volgen`. Zonder persoon in de gemeente: een lege lijst en geen auditregel (WZ5 A).
@@ -921,6 +928,7 @@ zaak volgen`). Wie nog geen persoon is, krijgt een lege lijst zonder auditregel.
   goedgekeurd door Matthijs op 2026-12-07, uitgevoerd sinds 2026-12-08 (via de API, en op twee scenario's na ook via
   het portaal).
 - Code: `apps/api/src/wmo-melding/domain/raadpleging.ts`; de use case `application/raadplegingen-bekijken.ts`
-  (`RAADPLEGINGEN_VELDEN`); de afleiding per objecttype in `adapters/database/raadplegingen-opslag.ts`; de route
+  (`RAADPLEGINGEN_VELDEN`, en `RAADPLEGING_VELD_BIJ_VERSTREKKING` voor de aanbieder); de afleiding per objecttype
+  (ook `toewijzing` en `uitgaand bericht`) in `adapters/database/raadplegingen-opslag.ts`; de route
   `GET /portaal/raadplegingen` in `portaal.controller.ts`; migratie `0028-index-audit-object.ts`. Het scherm
   `apps/portaal/src/RaadplegingenScherm.tsx` (`/raadplegingen`, met een link vanuit "Mijn zaken")

@@ -9,6 +9,7 @@ import type {
 import type { MeldingGegevens } from '../../wmo-melding/application/poorten.js';
 import type { Voorziening } from '../domain/aanvraag.js';
 import { type Toetsinstelling } from '../domain/conceptbeschikking.js';
+import type { ProductVanGemeente, Toewijzing } from '../domain/toewijzing.js';
 import type { OpgeslagenAanvraag } from './aanvraagopslag.js';
 import type {
   Aanbieding,
@@ -16,6 +17,7 @@ import type {
   Beschikkingtransacties,
   Conceptversie,
   Instelling,
+  NieuwUitgaandBericht,
   Toets,
   VastgesteldeBeschikking,
 } from './beschikkingopslag.js';
@@ -43,7 +45,32 @@ export class GeheugenAanvraagopslag implements Beschikkingtransacties {
     toets: 'altijd' satisfies Toetsinstelling,
     functie: 'teammanager Wmo',
     mandaatbesluit: 'Mandaatbesluit Vlietdorp 2026 (synthetisch)',
+    gemeentecode: '0518',
   };
+  /** Per voorziening het product en de aanbieder (K8); synthetisch, zoals migratie 0032 voor Vlietdorp. */
+  producten = new Map<string, ProductVanGemeente>([
+    [
+      'hulp-bij-het-huishouden',
+      { aanbieder: 'aanbieder-vlietdorp', agbCode: '00000001', categorie: '01', code: 'VH01' },
+    ],
+    ['begeleiding', { aanbieder: 'aanbieder-vlietdorp', agbCode: '00000001', categorie: '02', code: 'VB01' }],
+  ]);
+  /** Persoon naar BSN; wie er niet in staat, heeft geen BSN. */
+  bsns = new Map<string, string>();
+  toewijzingen: Toewijzing[] = [];
+  uitgaand: NieuwUitgaandBericht[] = [];
+  /** Bericht-ID naar de uitkomst van het retourbericht; de verzender schrijft ze, hier zet een test ze. */
+  retouren = new Map<string, 'goedgekeurd' | 'afgekeurd'>();
+  /** Berichten die de keten aannam (de verzender schrijft de poging; hier zet een test ze). */
+  aangenomen = new Set<string>();
+  /** De taken `retourbericht` (de verzender maakt ze, hier zet een test ze) en hun afhandeling. */
+  retourtaken: { readonly id: string; readonly melding: string; readonly uitgaandBericht: string }[] = [];
+  taakafhandelingen: { readonly taak: string; readonly door: string; readonly tijdstip: string }[] = [];
+  /** Aanbieder naar AGB-code (synthetisch). */
+  agbCodes = new Map<string, string>([['aanbieder-vlietdorp', '00000001']]);
+  /** De reeksen: zoals in de database loopt een nummer niet terug als de transactie mislukt. */
+  laatsteToewijzingsnummer = 0;
+  laatsteBerichtidentificatie = 0;
   /** Per aanvraag: de versies van het concept, de aanbiedingen en de toetsen. Alleen toevoegen. */
   versies: (Conceptversie & { readonly aanvraag: string })[] = [];
   aanbiedingen: (Aanbieding & { readonly aanvraag: string })[] = [];
@@ -66,6 +93,9 @@ export class GeheugenAanvraagopslag implements Beschikkingtransacties {
       beschikkingen: [...this.beschikkingen],
       meldingen: [...this.meldingen],
       berichten: [...this.berichten],
+      toewijzingen: [...this.toewijzingen],
+      uitgaand: [...this.uitgaand],
+      taakafhandelingen: [...this.taakafhandelingen],
       audit: [...this.audit],
     });
     let kopie = momentopname();
@@ -171,6 +201,74 @@ export class GeheugenAanvraagopslag implements Beschikkingtransacties {
         }
         this.beschikkingen.push({ ...beschikking, aanvraag });
       },
+      productBij: async (voorziening) => this.producten.get(voorziening),
+      bsnVan: async (persoon) => this.bsns.get(persoon),
+      volgendToewijzingsnummer: async () => {
+        this.laatsteToewijzingsnummer += 1;
+        return this.laatsteToewijzingsnummer;
+      },
+      volgendeBerichtidentificatie: async () => {
+        this.laatsteBerichtidentificatie += 1;
+        return String(this.laatsteBerichtidentificatie);
+      },
+      voegToewijzingToe: async (toewijzing) => {
+        eisLock(toewijzing.melding);
+        if (!this.beschikkingen.some((b) => b.aanvraag === toewijzing.aanvraag)) {
+          throw new Error('een toewijzing zonder beschikking (foreign key in de database)');
+        }
+        if (this.toewijzingen.some((t) => t.aanvraag === toewijzing.aanvraag)) {
+          throw new Error('deze beschikking heeft al een toewijzing (unique in de database)');
+        }
+        this.toewijzingen.push(toewijzing);
+      },
+      voegUitgaandBerichtToe: async (melding, bericht) => {
+        eisLock(melding);
+        if (
+          bericht.aanleiding === 'bekendmaking' &&
+          this.uitgaand.some((u) => u.toewijzing === bericht.toewijzing && u.aanleiding === 'bekendmaking')
+        ) {
+          throw new Error('al een bericht bij de bekendmaking van deze toewijzing (unique in de database)');
+        }
+        // Zoals de unieke sleutel op (soort, identificatie) in de database (TR056).
+        if (this.uitgaand.some((u) => u.identificatie === bericht.identificatie)) {
+          throw new Error('deze identificatie bestaat al (unique in de database)');
+        }
+        this.uitgaand.push(bericht);
+      },
+      toewijzingBij: async (melding) => this.toewijzingen.find((t) => t.melding === melding),
+      agbCodeVan: async (aanbieder) => this.agbCodes.get(aanbieder),
+      berichtenVan: async (toewijzing) =>
+        this.uitgaand
+          .filter((u) => u.toewijzing === toewijzing)
+          .map((u) => ({ id: u.id, retour: this.retouren.get(u.id) ?? null })),
+      naamVanAanbieder: async (aanbieder) =>
+        this.agbCodes.has(aanbieder) ? 'Aanbieder Vlietdorp (synthetisch)' : undefined,
+      berichtstandenVan: async (toewijzing) =>
+        this.uitgaand
+          .filter((u) => u.toewijzing === toewijzing)
+          .map((u) => ({
+            aanleiding: u.aanleiding,
+            gemaaktOp: u.gemaaktOp,
+            stand: this.retouren.get(u.id) ?? (this.aangenomen.has(u.id) ? 'wacht op retour' : 'te versturen'),
+            retourcodes: this.retouren.get(u.id) === 'afgekeurd' ? ['0001'] : [],
+          })),
+      retourtaak: async (melding, taak) => {
+        const gevonden = this.retourtaken.find((t) => t.id === taak && t.melding === melding);
+        return (
+          gevonden && {
+            id: gevonden.id,
+            uitgaandBericht: gevonden.uitgaandBericht,
+            afgehandeld: this.taakafhandelingen.some((a) => a.taak === taak),
+          }
+        );
+      },
+      handelTaakAf: async (melding, taak, door, tijdstip) => {
+        eisLock(melding);
+        if (this.taakafhandelingen.some((a) => a.taak === taak)) {
+          throw new Error('deze taak is al afgehandeld (primaire sleutel in de database)');
+        }
+        this.taakafhandelingen.push({ taak, door, tijdstip });
+      },
       rondAf: async (melding) => {
         eisLock(melding);
         this.meldingen = this.meldingen.map((m) => (m.id === melding ? { ...m, status: 'afgerond' } : m));
@@ -191,6 +289,9 @@ export class GeheugenAanvraagopslag implements Beschikkingtransacties {
       this.beschikkingen = kopie.beschikkingen;
       this.meldingen = kopie.meldingen;
       this.berichten = kopie.berichten;
+      this.toewijzingen = kopie.toewijzingen;
+      this.uitgaand = kopie.uitgaand;
+      this.taakafhandelingen = kopie.taakafhandelingen;
       this.audit = kopie.audit;
       throw fout;
     } finally {

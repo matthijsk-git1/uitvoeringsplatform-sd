@@ -128,7 +128,7 @@ const plusDagen = (datum: string, dagen: number): Date => {
  * zaterdag, zondag of feestdag, de eerste werkdag daarna. Hoogstens vier dagen later, en nooit in het weekend. Welke
  * dag precies, staat in de golden cases (GC-001 t/m GC-003, GC-027 t/m GC-032).
  */
-const hoortBij = (meldingsdatum: string, uiterlijk: string, termijnInDagen: number): boolean => {
+export const hoortBij = (meldingsdatum: string, uiterlijk: string, termijnInDagen: number): boolean => {
   const datum = new Date(`${uiterlijk}T00:00:00Z`);
   const vroegst = plusDagen(meldingsdatum, termijnInDagen);
   const laatst = plusDagen(meldingsdatum, termijnInDagen + 4);

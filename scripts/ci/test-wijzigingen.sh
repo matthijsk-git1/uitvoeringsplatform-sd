@@ -40,6 +40,7 @@ tak code; schrijf apps/api/src/x.ts; code=$(commit code)
 tak gemengd; schrijf docs/a.md apps/api/src/x.ts; gemengd=$(commit gemengd)
 tak compose; schrijf infra/compose/docker-compose.yml; compose=$(commit compose)
 tak workflow; schrijf docs/a.md .github/workflows/ci.yml; workflow=$(commit workflow)
+tak clusterscript; schrijf scripts/cluster/op.sh; clusterscript=$(commit "een script van het cluster")
 tak naar-docs; g mv apps/b.ts docs/b.md; naar_docs=$(commit "code wordt een document")
 tak uit-docs; g mv docs/a.md apps/a.md; uit_docs=$(commit "een document wordt code")
 tak leeg; leeg=$(g commit -q --allow-empty -m leeg >/dev/null; g rev-parse HEAD)
@@ -67,13 +68,13 @@ exit "${NEP_STATUS:-0}"
 NEP
 chmod +x "$werk/bin/node"
 
-JOBS="controles geheimen kwetsbaarheden sast images cluster images_van_anderen omgeving"
+JOBS="controles geheimen kwetsbaarheden sast images cluster images_van_anderen omgeving schermenboek"
 
-# Draait het script en vergelijkt de outputs. `verwacht`: acht woorden in de volgorde van JOBS, elk ja of nee.
+# Draait het script en vergelijkt de outputs. `verwacht`: negen woorden in de volgorde van JOBS, elk ja of nee.
 # Voor een push naar main zet de test REF, VOOR en SHA; zonder die drie beslist op main alleen al-groen.mjs.
 geval_jobs() { # omschrijving, verwacht, GEBEURTENIS, BASE, HEAD
   local omschrijving="$1" verwacht="" uit="$werk/uit" samenvatting="$werk/samenvatting" status=0 gekregen job i=0 woorden
-  # shellcheck disable=SC2206 # acht woorden, bewust gesplitst
+  # shellcheck disable=SC2206 # negen woorden, bewust gesplitst
   woorden=($2)
   for job in $JOBS; do verwacht+="$job=${woorden[$i]:-ONTBREEKT} "; i=$((i + 1)); done
   : >"$uit"; : >"$samenvatting"; : >"$werk/node.log"
@@ -82,25 +83,26 @@ geval_jobs() { # omschrijving, verwacht, GEBEURTENIS, BASE, HEAD
     REF="${REF:-}" VOOR="${VOOR:-}" SHA="${SHA:-}" \
     CONTROLE_ROOT="$repo" GEBEURTENIS="$3" BASE="$4" HEAD="$5" GITHUB_OUTPUT="$uit" GITHUB_STEP_SUMMARY="$samenvatting" \
     bash "$script" >"$werk/log" 2>&1 || status=$?
-  gekregen=$(tr '\n' ' ' <"$uit")
+  scenarios_gekregen=$(sed -n 's/^cluster_scenarios=//p' "$uit" | tr '\n' ' ')
+  gekregen=$(grep -v '^cluster_scenarios=' "$uit" | tr '\n' ' ')
   if [ "$status" -ne 0 ]; then
     echo "FOUT: $omschrijving: exitcode $status, verwacht 0"; sed 's/^/    /' "$werk/log"; fouten=$((fouten + 1))
   elif [ "$gekregen" != "$verwacht" ]; then
     echo "FOUT: $omschrijving: \"$gekregen\", verwacht \"$verwacht\""; sed 's/^/    /' "$werk/log"; fouten=$((fouten + 1))
-  elif [ "$(grep -c '^- ' "$samenvatting")" -ne 8 ]; then
-    echo "FOUT: $omschrijving: de samenvatting heeft niet acht regels"; sed 's/^/    /' "$samenvatting"; fouten=$((fouten + 1))
+  elif [ "$(grep -c '^- ' "$samenvatting")" -ne 9 ]; then
+    echo "FOUT: $omschrijving: de samenvatting heeft niet negen regels"; sed 's/^/    /' "$samenvatting"; fouten=$((fouten + 1))
   else
     echo "ok: $omschrijving: $gekregen"
   fi
 }
 # Een pull request: controles en de scans draaien altijd; `verwacht` zegt de rest ("cluster zwaar images_van_anderen",
-# waar zwaar voor images en omgeving staat). De poort is open, tenzij POORT iets anders zegt.
+# waar zwaar voor images, omgeving en schermenboek staat). De poort is open, tenzij POORT iets anders zegt.
 geval() { # omschrijving, verwacht, GEBEURTENIS, BASE, HEAD
   local c z a
   read -r c z a <<<"$2"
-  geval_jobs "$1" "ja ja ja ja $z $c $a $z" "$3" "$4" "$5"
+  geval_jobs "$1" "ja ja ja ja $z $c $a $z $z" "$3" "$4" "$5"
 }
-ALLES="ja ja ja ja ja ja nee ja" # buiten een pull request draait images-van-anderen nooit
+ALLES="ja ja ja ja ja ja nee ja ja" # buiten een pull request draait images-van-anderen nooit
 
 echo "== Pull request: per soort wijziging"
 geval "alleen documenten" "nee nee nee" pull_request "$basis" "$documenten"
@@ -110,6 +112,52 @@ geval "compose: cluster, zwaar en de images van anderen" "ja ja ja" pull_request
 geval "document en de workflow" "ja ja ja" pull_request "$basis" "$workflow"
 geval "code hernoemd naar docs/ (het verwijderde pad telt)" "nee ja nee" pull_request "$basis" "$naar_docs"
 geval "document hernoemd naar apps/" "nee ja nee" pull_request "$basis" "$uit_docs"
+
+echo "== De scenario's in cluster: de selectie alleen buiten de uitrol, en op main"
+scenarios_zegt() { # omschrijving, verwacht: de output cluster_scenarios van het laatste geval
+  if [ "$scenarios_gekregen" = "$2 " ]; then
+    echo "ok: $1: cluster_scenarios=$2"
+  else
+    echo "FOUT: $1: cluster_scenarios is \"$scenarios_gekregen\", verwacht \"$2 \""; fouten=$((fouten + 1))
+  fi
+}
+geval "code buiten het cluster" "nee ja nee" pull_request "$basis" "$code"
+scenarios_zegt "een pull request met code buiten de uitrol" cluster
+samenvatting_zegt() { # omschrijving, tekst, ja of nee
+  local staat=nee
+  ! grep -qF -- "$2" "$werk/samenvatting" || staat=ja
+  if [ "$staat" = "$3" ]; then
+    echo "ok: $1"
+  else
+    echo "FOUT: $1 (staat er: $staat, verwacht: $3)"; sed 's/^/    /' "$werk/samenvatting"; fouten=$((fouten + 1))
+  fi
+}
+samenvatting_zegt "de samenvatting noemt de selectie" "Scenario's in \`cluster\`, als de job draait: **cluster**" ja
+geval "document en de workflow" "ja ja ja" pull_request "$basis" "$workflow"
+scenarios_zegt "de workflow is geen uitrol" cluster
+geval "compose: cluster, zwaar en de images van anderen" "ja ja ja" pull_request "$basis" "$compose"
+scenarios_zegt "een pad onder infra/" alle
+geval "een script van het cluster" "ja ja nee" pull_request "$basis" "$clusterscript"
+scenarios_zegt "een pad onder scripts/cluster/" alle
+geval "pull request zonder wijziging" "ja ja ja" pull_request "$basis" "$leeg"
+scenarios_zegt "geen gewijzigd pad" alle
+geval "BASE leeg" "ja ja ja" pull_request "" "$documenten"
+scenarios_zegt "een diff die niet kan" alle
+POORT='dicht\n' geval "de poort is dicht, code buiten het cluster" "nee nee nee" pull_request "$basis" "$code"
+scenarios_zegt "de poort verandert de keuze niet" cluster
+REF=refs/heads/main geval_jobs "push naar main" "$ALLES" push "" ""
+scenarios_zegt "een push naar main" cluster
+REF=refs/heads/andere-tak geval_jobs "push naar een andere tak" "$ALLES" push "" ""
+scenarios_zegt "een push naar een andere tak" alle
+geval_jobs "push zonder REF" "$ALLES" push "" ""
+scenarios_zegt "een push zonder REF" alle
+SCHEMA='0 6 * * 1' geval_jobs "de wekelijkse volle run" "$ALLES" schedule "" ""
+scenarios_zegt "de wekelijkse run" alle
+samenvatting_zegt "de samenvatting noemt alle scenario's" "Scenario's in \`cluster\`, als de job draait: **alle**" ja
+geval_jobs "workflow_dispatch" "$ALLES" workflow_dispatch "" ""
+scenarios_zegt "een handmatige run" alle
+geval_jobs "geen gebeurtenis" "$ALLES" "" "$basis" "$documenten"
+scenarios_zegt "geen gebeurtenis" alle
 
 echo "== Bij twijfel alles"
 geval "pull request zonder wijziging" "ja ja ja" pull_request "$basis" "$leeg"
@@ -139,15 +187,6 @@ else
 fi
 
 echo "== De poort: dicht slaat de zware jobs over, en alleen die"
-samenvatting_zegt() { # omschrijving, tekst, ja of nee
-  local staat=nee
-  ! grep -qF -- "$2" "$werk/samenvatting" || staat=ja
-  if [ "$staat" = "$3" ]; then
-    echo "ok: $1"
-  else
-    echo "FOUT: $1 (staat er: $staat, verwacht: $3)"; sed 's/^/    /' "$werk/samenvatting"; fouten=$((fouten + 1))
-  fi
-}
 geval "de poort is open: de paden beslissen" "ja ja ja" pull_request "$basis" "$compose"
 if grep -q 'poort.mjs' "$werk/node.log"; then
   echo "ok: poort.mjs is aangeroepen op een pull request"
@@ -199,7 +238,7 @@ geval_jobs "geen gebeurtenis" "$ALLES" "" "$basis" "$documenten"
 GROEN='controles\t7\nomgeving\t7\n' geval_jobs "workflow_dispatch, ook als al-groen iets zou zeggen" "$ALLES" workflow_dispatch "" ""
 
 echo "== De schedule: dagelijks alleen de scans, anders alles"
-SCHEMA='37 5 * * 0,2-6' geval_jobs "de dagelijkse scan" "nee nee ja nee ja nee nee nee" schedule "" ""
+SCHEMA='37 5 * * 0,2-6' geval_jobs "de dagelijkse scan" "nee nee ja nee ja nee nee nee nee" schedule "" ""
 SCHEMA='0 6 * * 1' geval_jobs "de wekelijkse volle run" "$ALLES" schedule "" ""
 SCHEMA='' geval_jobs "een schedule zonder cron" "$ALLES" schedule "" ""
 SCHEMA='37 5 * * 0,2-6 ' geval_jobs "een cron die er alleen op lijkt" "$ALLES" schedule "" ""
@@ -213,11 +252,11 @@ if grep -q 'al-groen.mjs' "$werk/node.log"; then
 else
   echo "FOUT: al-groen.mjs is niet aangeroepen op een push"; fouten=$((fouten + 1))
 fi
-GROEN='controles\t7\ngeheimen\t7\nkwetsbaarheden\t7\nsast\t7\nimages\t7\ncluster\t7\nomgeving\t7\nwijzigingen\t7\n' \
-  geval_jobs "alles al groen" "nee nee nee nee nee nee nee nee" push "" ""
-GROEN='controles\t7\ngeheimen\t7\nkwetsbaarheden\t7\nsast\t7\nimages\t7\nomgeving\t7\n' \
-  geval_jobs "de pull request sloeg cluster over: cluster draait op main" "nee nee nee nee nee ja nee nee" push "" ""
-GROEN='omgeving\t48182233040\n' geval_jobs "alleen omgeving al groen" "ja ja ja ja ja ja nee nee" push "" ""
+GROEN='controles\t7\ngeheimen\t7\nkwetsbaarheden\t7\nsast\t7\nimages\t7\ncluster\t7\nomgeving\t7\nschermenboek\t7\nwijzigingen\t7\n' \
+  geval_jobs "alles al groen" "nee nee nee nee nee nee nee nee nee" push "" ""
+GROEN='controles\t7\ngeheimen\t7\nkwetsbaarheden\t7\nsast\t7\nimages\t7\nomgeving\t7\nschermenboek\t7\n' \
+  geval_jobs "de pull request sloeg cluster over: cluster draait op main" "nee nee nee nee nee ja nee nee nee" push "" ""
+GROEN='omgeving\t48182233040\n' geval_jobs "alleen omgeving al groen" "ja ja ja ja ja ja nee nee ja" push "" ""
 if grep -q 'run 48182233040' "$werk/samenvatting"; then
   echo "ok: de samenvatting noemt de run van de pull request"
 else
@@ -237,16 +276,16 @@ GROEN='ja\t7\nnee\t7\n' geval_jobs "ja en nee als naam" "$ALLES" push "" ""
 
 echo "== Een push naar main met alleen documentatie: de zware jobs slaan over, en alleen die"
 MAIN=refs/heads/main
-REF=$MAIN VOOR=$basis SHA=$documenten geval_jobs "alleen documenten, niets al groen" "ja ja ja ja nee nee nee nee" push "" ""
+REF=$MAIN VOOR=$basis SHA=$documenten geval_jobs "alleen documenten, niets al groen" "ja ja ja ja nee nee nee nee nee" push "" ""
 samenvatting_zegt "een job die zo overslaat, noemt de documentatie als reden" '`omgeving`: **nee** (main: alleen documentatie sinds de vorige commit' ja
 samenvatting_zegt "controles noemt de documentatie niet als reden" '`controles`: **nee**' nee
 GROEN='controles\t7\ngeheimen\t7\nkwetsbaarheden\t7\nsast\t7\n' REF=$MAIN VOOR=$basis SHA=$documenten \
-  geval_jobs "alleen documenten, de lichte jobs al groen op de pull request" "nee nee nee nee nee nee nee nee" push "" ""
+  geval_jobs "alleen documenten, de lichte jobs al groen op de pull request" "nee nee nee nee nee nee nee nee nee" push "" ""
 GROEN='omgeving\t48182233040\n' REF=$MAIN VOOR=$basis SHA=$documenten \
-  geval_jobs "alleen documenten, omgeving al groen" "ja ja ja ja nee nee nee nee" push "" ""
+  geval_jobs "alleen documenten, omgeving al groen" "ja ja ja ja nee nee nee nee nee" push "" ""
 samenvatting_zegt "een job die al groen was, houdt die reden" '`omgeving`: **nee** (al groen op de pull request, op dezelfde inhoud (run 48182233040))' ja
 GROEN='controles\t7\n' STATUS=1 REF=$MAIN VOOR=$basis SHA=$documenten \
-  geval_jobs "alleen documenten, al-groen faalt: de paden beslissen nog" "ja ja ja ja nee nee nee nee" push "" ""
+  geval_jobs "alleen documenten, al-groen faalt: de paden beslissen nog" "ja ja ja ja nee nee nee nee nee" push "" ""
 
 echo "== Een push naar main: bij twijfel over de paden alles"
 REF=$MAIN VOOR=$basis SHA=$code geval_jobs "code" "$ALLES" push "" ""
@@ -315,10 +354,21 @@ if blok wijzigingen | grep -q '^    \(needs\|if\):'; then
 else
   echo "ok: de job wijzigingen draait altijd"
 fi
+# De scenario's in cluster: de output komt door, en de limiet en SCENARIOS hangen aan precies dezelfde voorwaarde.
+selectie="needs.wijzigingen.outputs.cluster_scenarios == 'cluster' && !contains(github.event.pull_request.labels.*.name, 'cluster')"
+if ! blok wijzigingen | grep -qxF '      cluster_scenarios: ${{ steps.besluit.outputs.cluster_scenarios }}'; then
+  echo "FOUT: de job wijzigingen in ci.yml geeft de output cluster_scenarios niet door"; fouten=$((fouten + 1))
+elif ! blok cluster | grep -qxF "    timeout-minutes: \${{ ($selectie) && 20 || 30 }}"; then
+  echo "FOUT: de job cluster heeft niet de limiet van 20 minuten met de selectie en 30 met alles"; fouten=$((fouten + 1))
+elif ! blok cluster | grep -qxF "          SCENARIOS: \${{ ($selectie) && 'cluster' || 'alle' }}"; then
+  echo "FOUT: de job cluster geeft SCENARIOS niet door op de output cluster_scenarios en het label cluster"; fouten=$((fouten + 1))
+else
+  echo "ok: cluster draait de selectie alleen als wijzigingen dat zegt en het label cluster er niet is"
+fi
 # De poort: welke jobs zwaar zijn, en wat ci.yml ervoor moet meegeven.
 zwaar=$(sed -n 's/^ZWAAR="\(.*\)"$/\1/p' "$script")
-if [ "$zwaar" = "images cluster images_van_anderen omgeving" ]; then
-  echo "ok: zwaar zijn images, cluster, images-van-anderen en omgeving; controles en de scans van de broncode niet"
+if [ "$zwaar" = "images cluster images_van_anderen omgeving schermenboek" ]; then
+  echo "ok: zwaar zijn images, cluster, images-van-anderen, omgeving en schermenboek; controles en de scans van de broncode niet"
 else
   echo "FOUT: ZWAAR in wijzigingen.sh is \"$zwaar\": controles, geheimen, kwetsbaarheden en sast draaien op elke push (ADR-0021)"
   fouten=$((fouten + 1))

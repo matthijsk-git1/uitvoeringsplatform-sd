@@ -136,12 +136,20 @@ describe('GET /taken (W7)', () => {
     expect(antwoord.headers.get('cache-control')).toBe('no-store');
     const { taken } = (await antwoord.json()) as { taken: Record<string, unknown>[] };
     expect(taken).toEqual([
-      { id: 'T-1', soort: 'overdracht', melding: 'M-1', correctieverzoek: null, sinds: '2026-11-18T09:00:00.000Z' },
+      {
+        id: 'T-1',
+        soort: 'overdracht',
+        melding: 'M-1',
+        correctieverzoek: null,
+        retourbericht: null,
+        sinds: '2026-11-18T09:00:00.000Z',
+      },
       {
         id: 'T-2',
         soort: 'mogelijke dubbele persoon',
         melding: 'M-1',
         correctieverzoek: null,
+        retourbericht: null,
         sinds: '2026-11-19T09:00:00.000Z',
       },
       {
@@ -149,6 +157,7 @@ describe('GET /taken (W7)', () => {
         soort: 'correctieverzoek',
         melding: 'M-2',
         correctieverzoek: 'CV-1',
+        retourbericht: null,
         sinds: '2026-11-20T10:00:00.000Z',
       },
     ]);

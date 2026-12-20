@@ -192,8 +192,11 @@ Labels: [F] feit met bron, [P] voorstel of eigen productregel, [A] aanname, [Q] 
     - de motivering: vrije tekst die niet leeg mag zijn. Het scherm biedt de volgorde van het onderzoek als kopjes
       ter hulp; het systeem dwingt die niet af;
     - de ingangsdatum, de einddatum en de omvang (volume, eenheid en frequentie) van de voorziening, omdat de
-      toewijzing ze nodig heeft (R-031). [A] De einddatum ligt niet vóór de ingangsdatum; verder toetst het systeem
-      de inhoud niet.
+      toewijzing ze nodig heeft (R-031). [A] De einddatum ligt niet vóór de ingangsdatum. [F] De eenheid en de
+      frequentie komen uit de lijsten van de standaard (B-056): minuut, uur, etmaal, dagdeel, stuks (output), euro of
+      stuks (inspanning); per dag, per week, per maand of totaal. Een andere waarde is `422`. Verder toetst het
+      systeem de inhoud niet;
+    - als het nodig is: "niet via het berichtenverkeer", met een verplichte reden (R-031).
   - De eigen bijdrage staat er niet in, tot er een bron is (besluit 7).
   - Het systeem toetst geen criteria uit een verordening en geen bedragen; het toetst alleen de vorm.
   - Het concept mag onvolledig worden opgeslagen, zoals het concept van het verslag (R-012). **Aanbieden** (aan de
@@ -216,7 +219,8 @@ Labels: [F] feit met bron, [P] voorstel of eigen productregel, [A] aanname, [Q] 
 - Code: het sjabloon, de vorm en wat ontbreekt in `apps/api/src/wmo-aanvraag/domain/conceptbeschikking.ts`; opslaan en
   aanbieden in `application/beschikking-voorbereiden.ts` (`GET /meldingen/:id/beschikking`,
   `PUT /meldingen/:id/beschikking/concept` en `POST /meldingen/:id/beschikking/aanbieden`, stap B6). Eenheid en
-  frequentie van de omvang zijn vrije korte tekst; [Q] de codelijsten van B-002 volgen in fase C. Het scherm
+  frequentie van de omvang komen sinds stap C3 uit `EENHEDEN` en `FREQUENTIES` in `domain/toewijzingsbericht.ts`; een
+  waarde die stap 8 als vrije tekst opsloeg en die er niet in staat, telt als niet ingevuld. Het scherm
   `apps/werkplek/src/BesluitVoorbereidenScherm.tsx` (`/meldingen/:id/besluit`, stap B9): de vaste delen om te lezen
   (`Beschikkingdelen.tsx`), het formulier, opslaan en aanbieden
 
@@ -331,7 +335,7 @@ Labels: [F] feit met bron, [P] voorstel of eigen productregel, [A] aanname, [Q] 
   de tekst van de kennisgeving in `apps/api/src/wmo-melding/domain/kennisgeving.ts`; het portaal toont het bericht
   (`apps/portaal/src/BerichtenScherm.tsx`) en bij "mijn zaak" dat er een besluit is, met de dagtekening en een link
   naar de berichten (stap B8). De rollen in de tokencontrole (stap B1). De toewijzing voor de aanbieder
-  ontstaat nog niet (fase C). In de werkplek stelt de besluitvormer vast op het scherm Besluiten
+  ontstaat in dezelfde transactie (R-031, stap C3). In de werkplek stelt de besluitvormer vast op het scherm Besluiten
   (`apps/werkplek/src/BesluitenScherm.tsx`, stap B9), na de vraag of hij het zeker weet
 
 ## R-031 De toewijzing naar de aanbieder
@@ -372,7 +376,16 @@ Labels: [F] feit met bron, [P] voorstel of eigen productregel, [A] aanname, [Q] 
     mijn gegevens" als "automatisch", met het doel en de naam van de aanbieder (R-024; K6).
   - **Niet via het berichtenverkeer** (OP003): een handeling met een verplichte reden en een auditregel; zonder reden
     `422`. Er ontstaat dan geen toewijzingsbericht. [P] De consulent zet dit bij het voorbereiden van het besluit,
-    vóór het aanbieden, zodat er bij het bekendmaken niets in de wachtrij komt.
+    vóór het aanbieden, zodat er bij het bekendmaken niets in de wachtrij komt. [P] Het staat in de versie van het
+    concept, zodat de toetser en de besluitvormer het zien; de auditregel `niet via het berichtenverkeer`
+    (objecttype `beschikking`) komt erbij als de reden er voor het eerst staat of verandert, zonder de reden zelf.
+    [P] Er ontstaat dan wel een toewijzing met een toewijzingsnummer en de reden, zonder bericht (ADR-0038,
+    aanvulling C3).
+  - **De cliënt in het bericht** komt op het moment van bekendmaken uit de BRP (K6): geslacht, naam en adres. [P]
+    Gaat de toewijzing met een bericht en heeft de cliënt geen BSN, of kent de BRP hem niet, dan weigert het
+    bekendmaken met `422` (`cliënt zonder BSN`, `cliënt niet in de BRP`): zonder die gegevens is er geen geldig
+    bericht, en het besluit bekendmaken zonder toewijzing zou de regel "één toekenning, één toewijzing" breken. Ook
+    zonder gemeentecode of zonder product bij de voorziening: `422` (`gemeente niet ingesteld`).
   - Alleen natura. Een pgb stuurt geen WMO301; stap 8 kent geen pgb (K7).
   - Elke gemeente heeft één nagebootste aanbieder en één of twee synthetische producten, inspanningsgericht (K8). [A]
     Hulp bij het huishouden (productcategorie 01) en begeleiding (02), elk met een eigen code van hoogstens vijf
@@ -385,8 +398,30 @@ Labels: [F] feit met bron, [P] voorstel of eigen productregel, [A] aanname, [Q] 
     repository (K5, K8)? Tot dan eigen codes en de XSD's niet in de repository (ADR-0039).
   - [Q] Wie beslist "niet via het berichtenverkeer", en wanneer? OP003 noemt "een professional"; hierboven [P] de
     consulent, bij het voorbereiden.
+  - [P] Besloten door Matthijs op 2026-12-12 ("BRP uitbreiden, eigen naam"), en zo gebouwd in stap C3: het contract van de
+    gesimuleerde BRP geeft ook het geslacht, het voorvoegsel en de geslachtsnaam los, en het huisnummer als getal
+    met een losse huisletter, uit de testset (B-030; ADR-0025, aanvulling 2026-12-12). De WMO301 vraagt ze los
+    (B-056).
+  - [Q] Een cliënt zonder BSN, of een die de BRP niet kent: nu weigert het bekendmaken (zie de regel). Of de
+    gemeente zo'n toewijzing dan buiten het berichtenverkeer doet, of het besluit toch bekendmaakt en later toewijst,
+    staat in geen gelezen bron. OP003 gaat over de veiligheid van de cliënt, niet over een ontbrekend BSN.
+  - [Q] De BRP wordt bevraagd binnen de transactie van het bekendmaken, met de lock op de melding. Met de
+    gesimuleerde BRP kost dat niets; een echte bevraging hoort vóór de lock (ADR-0033) of krijgt een eigen time-out.
+  - [Q] De XSD laat een straatnaam van hoogstens 24 posities toe (B-056). Wat de gemeente stuurt bij een langere
+    straatnaam, staat in geen gelezen bron; nu weigert de toets tegen de XSD zo'n bericht.
+  - [P] Het naamgebruik is verplicht in de XSD; de gesimuleerde BRP kent het niet. De adapter schrijft "eigen naam"
+    (besluit van Matthijs, 2026-12-12; de naam van een partner komt niet in het contract).
+    De testset kent het wel (B-030): Marieke Zaal en Paula Prins hebben er een ander naamgebruik, zonder dat het
+    contract de naam van een partner geeft.
 - Golden cases (concept): V-K1 tot en met V-K4; V-K13
-- Code: nog niet gebouwd (fase C, stap C2 tot en met C4)
+- Code: wat er in het bericht gaat in `apps/api/src/wmo-aanvraag/domain/toewijzingsbericht.ts`; de poort
+  `application/berichtenformaat.ts`; de WMO301 schrijven en tegen de XSD toetsen in `adapters/iwmo/` (`wmo301.ts`,
+  `xsd.ts`, `iwmo-berichten.ts`; stap C1, ADR-0039). De tabellen, de sleutels en de rechten
+  per rol in migratie 0032 (`apps/api/src/database/migraties/0032-toewijzing-en-uitgaande-wachtrij.ts`, stap C2). De
+  toewijzing en het bericht bij het bekendmaken (stap C3): `domain/toewijzing.ts` (`maakToewijzing`,
+  `stelToewijzingsberichtOp`), in de transactie van `application/vaststellen.ts`, met de systeemactor
+  `ketenverzender`; "niet via het berichtenverkeer" in `domain/conceptbeschikking.ts` en
+  `application/beschikking-voorbereiden.ts`. Het verzenden: nog niet gebouwd (stap C4)
 
 ## R-032 Het retourbericht
 
@@ -423,7 +458,25 @@ Labels: [F] feit met bron, [P] voorstel of eigen productregel, [A] aanname, [Q] 
     `retourbericht` blijft toch bij de consulent van de laatste toewijzing; hoe mijn taken en de teamwerkvoorraad een
     taak bij een afgeronde melding tonen, komt in ADR-0038.
 - Golden cases (concept): V-K5 tot en met V-K9
-- Code: nog niet gebouwd (fase C, stap C4 en C5)
+- Code: een retourbericht lezen (goedgekeurd of afgekeurd, met de codes) in
+  `apps/api/src/wmo-aanvraag/adapters/iwmo/wmo302.ts`, na de toets tegen de XSD (stap C1). Het verwerken: de
+  verzender (`application/ketenverzender.ts`, stap C4) vraagt de keten om het retourbericht bij elk bericht dat is
+  aangenomen, toetst het, bewaart de uitkomst en de retourcodes en schrijft de auditregel `retourbericht verwerken`
+  (object: het uitgaande bericht). Wat bij een bericht hoort: `domain/verzending.ts`. De retourtermijn:
+  `domain/retourtermijn.ts` (`bepaalRetourtermijn`, `retourberichtUitgebleven`; de verzenddag is de dag van de poging
+  `aangenomen`, in Nederlandse tijd). De taak: de verzender maakt haar in dezelfde ronde (`ketenverzender.ts`; de rol
+  mag alleen toevoegen aan `taak`, migratie 0034), hoogstens één per bericht (unieke index); bij `uitgebleven` met de
+  auditregel `retourbericht uitgebleven`. De taak in mijn taken en bij de zaak, met de aanleiding en de retourcodes:
+  `apps/api/src/wmo-melding/domain/taak.ts` (`Retourtaak`). Een afgeronde melding met een open taak staat in de
+  teamwerkvoorraad en kan worden herverdeeld en overgedragen (ADR-0038, optie 6A; R-010 van wmo-melding), zonder
+  termijn en onderaan (stap C5)
+- Open vragen bij de bouw (stap C5):
+  - [Q] Een bericht dat alleen transportfouten geeft, is nooit verzonden: de retourtermijn begint niet en er komt geen
+    taak. Of daar een eigen signaal voor moet komen, is niet besloten.
+  - [Q] Na een taak `uitgebleven` blijft de verzender het retourbericht van dat bericht ophalen. Komt het alsnog, dan
+    wordt het bewaard; een afkeur maakt dan geen tweede taak.
+  - [A] Valt de verzenddag of een dag van de retourtermijn in een jaar dat de feestdagentabel niet dekt, dan mislukt
+    de ronde met een fout in de log (zoals R-001).
 
 ## R-033 Opnieuw versturen zonder dubbel bericht
 
@@ -450,4 +503,23 @@ Labels: [F] feit met bron, [P] voorstel of eigen productregel, [A] aanname, [Q] 
   - Zolang een bericht op zijn retourbericht wacht, wordt er geen nieuw bericht voor dezelfde toewijzing gemaakt
     (OP080).
 - Golden cases (concept): V-K10, V-K11 en V-K12
-- Code: nog niet gebouwd (fase C, stap C5)
+- Code: de unieke sleutels in migratie 0032 (stap C2). De stand van een bericht en opnieuw aanbieden na een
+  transportfout in `apps/api/src/wmo-aanvraag/domain/verzending.ts` ([A] na vijf minuten, zoals de kennisgever); de
+  verzender in `application/ketenverzender.ts`, als eigen proces (`apps/api/src/ketenverzender/main.ts`) met de rol
+  `ketenverzender_<gemeente>`: per bericht een slot, een rij per poging en een auditregel `verstrekken aan aanbieder`
+  (bij een transportfout `verstrekken aan aanbieder mislukt`); de nagebootste keten in
+  `adapters/keten/nagebootste-keten.ts` (stap C4). De handeling `opnieuw versturen`:
+  `application/opnieuw-versturen.ts` met het oordeel in `domain/opnieuw-versturen.ts`, route
+  `POST /meldingen/:id/taken/:taak/opnieuw-versturen` (stap C5). Ze maakt het bericht opnieuw uit de toewijzing en de
+  cliënt zoals de BRP hem dan kent, want de app-rol leest de XML van het oude bericht niet (ADR-0038, optie 3A); de
+  dagtekening is de dag van de handeling, de toewijzingsdatum en -tijd blijven het tijdstip van bekendmaken. Het doel
+  is `besluit voorbereiden` [A] (ADR-0038, optie 7A). Twee tegelijk: `beschikking.integratie.test.ts` (V-K12)
+- Open vragen bij de bouw (stap C5):
+  - [P] Keurde de aanbieder het bericht intussen toch goed (na een taak `uitgebleven`), dan maakt de handeling geen
+    nieuw bericht en handelt ze alleen de taak af, met de auditregel `taak afhandelen`. [Q] Is dat de bedoeling, of
+    hoort de taak dan vanzelf te vervallen?
+  - [Q] Een taak `retourbericht` kan alleen worden afgehandeld door opnieuw te versturen. Wil de consulent niet
+    opnieuw versturen (bijvoorbeeld omdat de zorg anders is geregeld), dan blijft de taak open.
+  - [Q] Na opnieuw versturen blijft de verzender ook het retourbericht van het oude bericht ophalen; een late
+    goedkeuring daarvan zou naast het nieuwe bericht staan.
+  - [Q] De cliënt zonder BSN of onbekend in de BRP op het moment van opnieuw versturen: `422`, de taak blijft open.

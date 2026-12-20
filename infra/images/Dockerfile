@@ -22,6 +22,12 @@ COPY tsconfig.base.json ./
 COPY infra/images/werkplek/default.conf.template infra/images/werkplek/
 COPY apps apps
 COPY packages packages
+# De XSD's van iWmo staan niet in de repository (ADR-0039): scripts/ci/iwmo-xsd.sh haalt ze op, op checksum, vóór de
+# bouw (scripts/ci/images.sh doet dat). De API toetst bij de start elk bestand nog eens op zijn checksum.
+RUN for b in Basisschema.xsd WMO301.xsd WMO302.xsd; do \
+      test -f "apps/api/iwmo-xsd/$b" || { echo "FOUT: apps/api/iwmo-xsd/$b ontbreekt:" \
+        "draai eerst bash scripts/ci/iwmo-xsd.sh (ADR-0039)" >&2; exit 1; }; \
+    done
 RUN pnpm --filter "./apps/**" run build
 # Per Node-app een map met alleen de productie-dependencies.
 RUN pnpm --filter @uitvoeringsplatform/api deploy --prod /uit/api \
@@ -30,19 +36,20 @@ RUN pnpm --filter @uitvoeringsplatform/api deploy --prod /uit/api \
 # Distroless: alleen Node, geen shell of pakketbeheer; draait als nonroot (uid 65532).
 # Trivy ziet de Node-runtime hierin niet als pakket; een nieuwe Node 24 komt mee met de
 # digest die Dependabot bijwerkt.
-FROM gcr.io/distroless/nodejs24-debian13:nonroot@sha256:675c532423b908f9e56f9d60a4e62309b63cd2a3175acb90a46b96f7ee68e121 AS api
+FROM gcr.io/distroless/nodejs24-debian13:nonroot@sha256:5fdb66b60fd1637afb585b529db7d4a3c58df77d6deecae93e6fb918844497fe AS api
 WORKDIR /app
 ENV NODE_ENV=production HOST=0.0.0.0 PORT=3000
 COPY --from=bouw /uit/api/package.json ./
 COPY --from=bouw /uit/api/node_modules node_modules
 COPY --from=bouw /bron/apps/api/dist dist
+COPY --from=bouw /bron/apps/api/iwmo-xsd iwmo-xsd
 USER nonroot
 EXPOSE 3000
 # De migraties en de kennisgever (ADR-0031) draaien met hetzelfde image: CMD ["dist/database/migreer-cli.js"]
-# en CMD ["dist/kennisgever/main.js"].
+# en CMD ["dist/kennisgever/main.js"]; de ketenverzender (ADR-0038) met CMD ["dist/ketenverzender/main.js"].
 CMD ["dist/main.js"]
 
-FROM gcr.io/distroless/nodejs24-debian13:nonroot@sha256:675c532423b908f9e56f9d60a4e62309b63cd2a3175acb90a46b96f7ee68e121 AS bff
+FROM gcr.io/distroless/nodejs24-debian13:nonroot@sha256:5fdb66b60fd1637afb585b529db7d4a3c58df77d6deecae93e6fb918844497fe AS bff
 WORKDIR /app
 ENV NODE_ENV=production HOST=0.0.0.0 BFF_PORT=3001
 COPY --from=bouw /uit/bff/package.json ./

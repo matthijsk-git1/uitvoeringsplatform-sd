@@ -7,6 +7,7 @@
 #   - de NetworkPolicies laten alleen de bedoelde verbindingen door (alleen de werkplek bij de BFF
 #     en alleen het portaal bij de BFF van het portaal, waarop VERTROUWDE_PROXY_HOPS rust, ADR-0026;
 #     alleen de kennisgever bij Mailpit, en de kennisgever alleen naar postgres en Mailpit, ADR-0031;
+#     de ketenverzender alleen naar postgres, ADR-0038;
 #     de herstelpod van herstel.sh alleen naar postgres, ADR-0021, aanvulling 2026-11-14);
 #   - Mailpit spreekt SMTP alleen met TLS (ADR-0031);
 #   - Pod Security restricted weigert een pod met meer rechten;

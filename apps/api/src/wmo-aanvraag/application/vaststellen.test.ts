@@ -1,20 +1,27 @@
 import { describe, expect, it } from 'vitest';
 import { parseGemeente } from '../../gemeente/gemeente.js';
+import type { BrpPersoon } from '../../personen/application/brp.js';
+import { TESTBSN_A } from '../../testhulp/bsn.testhulp.js';
+import { DoelNietToegestaan } from '../../wmo-melding/domain/rol-doel.js';
 import { MeldingBezet } from '../../wmo-melding/application/melding-bezet.js';
 import { MeldingNietGevonden } from '../../wmo-melding/application/melding-inzien.js';
 import { kalenderdatum } from '../../wmo-melding/domain/kalenderdatum.js';
 import { BESCHIKKINGTEKST_VELDEN } from '../domain/beschikking.js';
+import type { Toewijzingsbericht } from '../domain/toewijzingsbericht.js';
+import { type Berichtenformaat, OngeldigBericht } from './berichtenformaat.js';
 import { BeschikkingVoorbereiden } from './beschikking-voorbereiden.js';
 import { Besluiten } from './besluiten.js';
 import { BeschikkingGeweigerd, GeenRol, StandVeranderd } from './dossier.js';
 import { GeheugenAanvraagopslag } from './geheugen-aanvraagopslag.testhulp.js';
-import { BEKENDGEMAAKT_VELDEN, BeschikkingVaststellen } from './vaststellen.js';
+import { BEKENDGEMAAKT_VELDEN, BeschikkingVaststellen, KETENVERZENDER } from './vaststellen.js';
 
 // Concept-cases V-E16, V-E17, V-E18 en V-E23 tot en met V-E28 (docs/context/wmo-aanvraag/wacht-op-plan/): vaststellen
 // en bekendmaken (R-030). Gemeente Vlietdorp (toets `altijd`) tenzij anders gezegd; ID's synthetisch [A]. M-1 is van
 // Kees (P-1), toegewezen aan C-15 (Fatima); aanvraag A-1 van 2027-02-08 voor hulp bij het huishouden; verslag V-1
 // versie 1 is verstrekt op 2027-02-01. Tara (T-1) is toetser en besluitvormer. De beschikking heeft geen eigen ID:
 // het object in de audit is de aanvraag (BES-1 in de cases is hier A-1).
+// Voor de toewijzing (R-031; V-K1 tot en met V-K4): de BRP is hier een tabel met Kees erin. Het formaat is
+// hier nagebootst (JSON); de echte XML tegen de XSD toetsen de unittests van de adapter en de integratietest.
 const vlietdorp = parseGemeente('vlietdorp', ['vlietdorp', 'heuvelstad']);
 const FATIMA = { id: 'C-15', gemeente: vlietdorp, rollen: ['consulent'] };
 const TARA = { id: 'T-1', gemeente: vlietdorp, rollen: ['teamleider', 'toetser', 'besluitvormer'] };
@@ -29,12 +36,47 @@ const CONCEPT = {
   omvang: { volume: 3, eenheid: 'uur', frequentie: 'per week' },
 };
 
+/** Kees zoals de gesimuleerde BRP hem geeft (ADR-0025); hier een eigen tabel, want deze laag kent geen adapter. */
+const KEES_IN_DE_BRP: BrpPersoon = {
+  voornamen: 'Kees',
+  achternaam: 'de Hoop',
+  voorvoegsel: 'de',
+  geslachtsnaam: 'Hoop',
+  geslacht: 'man',
+  geboortedatum: '1967-04-19',
+  straat: 'Groenewegje',
+  huisnummer: '135',
+  huisnummerGetal: 135,
+  postcode: '2515LR',
+  woonplaats: "'s-Gravenhage",
+};
+const KEES = { ...KEES_IN_DE_BRP, bsn: TESTBSN_A };
+const TOEWIJZEN = 'ketenverzender: toewijzen toewijzing ID-1 (levering door aanbieder)';
+
 function opzet(toets: 'altijd' | 'nooit' = 'altijd') {
   const opslag = new GeheugenAanvraagopslag();
+  opslag.bsns.set('P-1', KEES.bsn);
+  const formaat = {
+    weiger: false as boolean,
+    gemaakt: [] as Toewijzingsbericht[],
+    maakToewijzingsbericht(bericht: Toewijzingsbericht): string {
+      if (this.weiger) throw new OngeldigBericht('toewijzingsbericht', [{ element: 'Straatnaam', fout: 'te lang' }]);
+      this.gemaakt.push(bericht);
+      return JSON.stringify(bericht);
+    },
+    leesRetourbericht(): never {
+      throw new Error('niet in deze test');
+    },
+  } satisfies Berichtenformaat & { weiger: boolean; gemaakt: Toewijzingsbericht[] };
+  const brp: { personen: Record<string, Record<string, BrpPersoon>> } = {
+    personen: { vlietdorp: { [KEES.bsn]: KEES_IN_DE_BRP } },
+  };
+  let teller = 0;
   opslag.instelling = {
     toets,
     functie: 'teammanager Wmo',
     mandaatbesluit: 'Mandaatbesluit Vlietdorp 2026 (synthetisch)',
+    gemeentecode: '0518',
   };
   opslag.meldingen = [
     {
@@ -65,12 +107,17 @@ function opzet(toets: 'altijd' | 'nooit' = 'altijd') {
   return {
     opslag,
     klok,
+    formaat,
+    brp,
     voorbereiden: new BeschikkingVoorbereiden(opslag, () => klok.nu),
     besluiten: new Besluiten(opslag, () => klok.nu),
+    // Het eerste ID is dat van het bericht voor de cliënt (BER-2), daarna ID-1 (de toewijzing) en ID-2 (het bericht).
     vaststellen: new BeschikkingVaststellen(
       opslag,
       () => klok.nu,
-      () => 'BER-2',
+      () => (teller++ === 0 ? 'BER-2' : `ID-${teller - 1}`),
+      { bevraag: async (gemeente, bsn) => brp.personen[gemeente]?.[bsn] },
+      formaat,
     ),
     audit: () =>
       opslag.audit.map(
@@ -147,8 +194,8 @@ describe('R-030 vaststellen en bekendmaken', () => {
     });
     // 3. De melding is afgerond.
     expect(o.opslag.meldingen.map((m) => m.status)).toEqual(['afgerond']);
-    // 4. Precies één auditregel.
-    expect(o.audit()).toEqual(['T-1: vaststellen en bekendmaken beschikking A-1 (besluit nemen)']);
+    // 4. Precies één auditregel van de besluitvormer; de systeemactor schrijft die van de toewijzing (R-031, V-K1).
+    expect(o.audit()).toEqual(['T-1: vaststellen en bekendmaken beschikking A-1 (besluit nemen)', TOEWIJZEN]);
   });
 
   it('V-E23: daarna staat ze niet meer in de lijst Besluiten en kan de consulent het concept niet meer veranderen', async () => {
@@ -231,7 +278,7 @@ describe('R-030 vaststellen en bekendmaken', () => {
 
     expect(o.opslag.toetsen).toEqual([]);
     expect(o.opslag.beschikkingen).toMatchObject([{ aanvraag: 'A-1', toets: 'nooit' }]);
-    expect(o.audit()).toEqual(['T-1: vaststellen en bekendmaken beschikking A-1 (besluit nemen)']);
+    expect(o.audit()).toEqual(['T-1: vaststellen en bekendmaken beschikking A-1 (besluit nemen)', TOEWIJZEN]);
   });
 
   it('PL5: wie toetste, mag ook vaststellen', async () => {
@@ -247,7 +294,7 @@ describe('R-030 vaststellen en bekendmaken', () => {
   it('V-E18: zonder functie of mandaatbesluit in de configuratie geweigerd, met wat ontbreekt', async () => {
     const o = opzet();
     await klaarVoorVaststellen(o);
-    o.opslag.instelling = { toets: 'altijd', functie: null, mandaatbesluit: null };
+    o.opslag.instelling = { toets: 'altijd', functie: null, mandaatbesluit: null, gemeentecode: '0518' };
 
     const antwoord = await fout(o.vaststellen.stelVast(TARA, 'A-1', { versie: 1 }));
 
@@ -342,7 +389,7 @@ describe('R-030 vaststellen en bekendmaken', () => {
       [...BESCHIKKINGTEKST_VELDEN, 'bezwaarTot'].sort(),
     );
     // 3. De auditregel noemt Tara wel.
-    expect(o.opslag.audit.at(-1)?.regel.actor).toBe('T-1');
+    expect(o.opslag.audit.map((r) => r.regel.actor)).toEqual(['T-1', 'ketenverzender']);
   });
 
   it('een bezette melding: MeldingBezet met de auditregel `... bezet`, niets geschreven (ADR-0033)', async () => {
@@ -368,5 +415,265 @@ describe('R-030 vaststellen en bekendmaken', () => {
     expect(uitkomsten.filter((u) => u instanceof StandVeranderd)).toHaveLength(1);
     expect(o.opslag.beschikkingen).toHaveLength(1);
     expect(o.opslag.berichten).toHaveLength(1);
+  });
+});
+
+describe('R-031 de toewijzing bij het bekendmaken', () => {
+  it('V-K1: één toewijzing met één nummer, één WMO301 in de wachtrij, en één auditregel `toewijzen` van de systeemactor', async () => {
+    const o = opzet();
+    await klaarVoorVaststellen(o);
+
+    await o.vaststellen.stelVast(TARA, 'A-1', { versie: 1 });
+
+    // 1. De toewijzing bij de beschikking.
+    expect(o.opslag.toewijzingen).toEqual([
+      {
+        id: 'ID-1',
+        aanvraag: 'A-1',
+        melding: 'M-1',
+        toewijzingsnummer: 1,
+        aanbieder: 'aanbieder-vlietdorp',
+        categorie: '01',
+        code: 'VH01',
+        toegewezenOp: BEKENDMAKEN,
+        ingangsdatum: '2027-03-01',
+        einddatum: '2027-08-31',
+        omvang: { volume: 3, eenheid: 'uur', frequentie: 'per week' },
+        redenNietViaBerichtenverkeer: null,
+      },
+    ]);
+    // 2. Eén bericht in de wachtrij, met een eigen identificatie en de dagtekening van het bekendmaken.
+    expect(o.opslag.uitgaand).toMatchObject([
+      {
+        id: 'ID-2',
+        toewijzing: 'ID-1',
+        soort: 'WMO301',
+        identificatie: '1',
+        dagtekening: '2027-02-15',
+        aanleiding: 'bekendmaking',
+        gemaaktOp: BEKENDMAKEN,
+      },
+    ]);
+    // 3. Precies één regel voor de toewijzing: de systeemactor, met het doel `levering door aanbieder`.
+    expect(o.opslag.audit.at(-1)?.regel).toEqual({
+      actor: 'ketenverzender',
+      actortype: 'systeem',
+      handeling: 'toewijzen',
+      objecttype: 'toewijzing',
+      objectId: 'ID-1',
+      doel: 'levering door aanbieder',
+    });
+    expect(o.audit().filter((regel) => regel.includes('toewijz'))).toEqual([TOEWIJZEN]);
+  });
+
+  it('stap C6: de consulent ziet daarna de toewijzing met de aanbieder en de stand van het bericht, zonder kenmerk of inhoud', async () => {
+    const o = opzet();
+    await klaarVoorVaststellen(o);
+    await o.vaststellen.stelVast(TARA, 'A-1', { versie: 1 });
+
+    const voor = await o.voorbereiden.inzien(FATIMA, 'M-1');
+    if (voor.aanvraag === null) throw new Error('Geen aanvraag');
+    expect(voor.toewijzing).toEqual({
+      toewijzingsnummer: 1,
+      aanbieder: 'Aanbieder Vlietdorp (synthetisch)',
+      redenNietViaBerichtenverkeer: null,
+      berichten: [{ aanleiding: 'bekendmaking', gemaaktOp: BEKENDMAKEN, stand: 'te versturen', retourcodes: [] }],
+    });
+
+    // De keten nam het aan en keurde het af: de stand volgt, met de retourcodes.
+    o.opslag.aangenomen.add('ID-2');
+    expect((await o.voorbereiden.inzien(FATIMA, 'M-1')) as object).toMatchObject({
+      toewijzing: { berichten: [{ stand: 'wacht op retour' }] },
+    });
+    o.opslag.retouren.set('ID-2', 'afgekeurd');
+    expect((await o.voorbereiden.inzien(FATIMA, 'M-1')) as object).toMatchObject({
+      toewijzing: { berichten: [{ stand: 'afgekeurd', retourcodes: ['0001'] }] },
+    });
+    expect(JSON.stringify(voor.toewijzing)).not.toContain(KEES.bsn);
+  });
+
+  it('V-K4: het bericht noemt de gemeente, de aanbieder, de cliënt uit de BRP en het product; niets uit de motivering', async () => {
+    const o = opzet();
+    await klaarVoorVaststellen(o);
+
+    await o.vaststellen.stelVast(TARA, 'A-1', { versie: 1 });
+
+    expect(o.formaat.gemaakt).toEqual([
+      {
+        afzender: '0518',
+        ontvanger: '00000001',
+        identificatie: '1',
+        dagtekening: '2027-02-15',
+        client: {
+          bsn: KEES.bsn,
+          geboortedatum: KEES.geboortedatum,
+          geslacht: 'man',
+          naam: { geslachtsnaam: 'Hoop', voorvoegsel: 'de', voornamen: 'Kees' },
+          adres: { straat: KEES.straat, huisnummer: 135, postcode: KEES.postcode, plaats: KEES.woonplaats },
+        },
+        product: {
+          toewijzingsnummer: 1,
+          categorie: '01',
+          code: 'VH01',
+          toewijzingsdatum: '2027-02-15',
+          toewijzingstijd: '11:00:00',
+          ingangsdatum: '2027-03-01',
+          einddatum: '2027-08-31',
+          omvang: { volume: 3, eenheid: 'uur', frequentie: 'per week' },
+        },
+      },
+    ]);
+    expect(o.opslag.uitgaand[0]?.inhoud).toBe(JSON.stringify(o.formaat.gemaakt[0]));
+    expect(o.opslag.uitgaand[0]?.inhoud).not.toContain('motivering');
+    // Het BSN staat in het bericht en nergens in de audit.
+    expect(JSON.stringify(o.opslag.audit)).not.toContain(KEES.bsn);
+  });
+
+  it('V-K2: vóór het bekendmaken, en na een geweigerde bekendmaking, is er geen toewijzing en is de wachtrij leeg', async () => {
+    const o = opzet();
+    await klaarVoorVaststellen(o);
+    expect(o.opslag.toewijzingen).toEqual([]);
+    expect(o.opslag.uitgaand).toEqual([]);
+
+    o.opslag.instemmingen.delete('P-1');
+    expect(await fout(o.vaststellen.stelVast(TARA, 'A-1', { versie: 1 }))).toBeInstanceOf(BeschikkingGeweigerd);
+
+    expect(o.opslag.toewijzingen).toEqual([]);
+    expect(o.opslag.uitgaand).toEqual([]);
+    expect(o.formaat.gemaakt).toEqual([]);
+    expect(o.audit().join()).not.toContain('toewijzen');
+  });
+
+  it('V-K3: niet via het berichtenverkeer: een toewijzing met de reden, geen bericht, en de BRP wordt niet bevraagd', async () => {
+    const o = opzet();
+    await klaarVoorVaststellen(o, {
+      ...CONCEPT,
+      nietViaBerichtenverkeer: true,
+      redenNietViaBerichtenverkeer: 'Synthetische reden: veiligheid van de cliënt.',
+    });
+    // Zonder de persoon in de BRP en zonder BSN: zonder bericht doet dat er niet toe.
+    o.brp.personen = { vlietdorp: {} };
+    o.opslag.bsns.clear();
+
+    await o.vaststellen.stelVast(TARA, 'A-1', { versie: 1 });
+
+    expect(o.opslag.beschikkingen).toHaveLength(1);
+    expect(o.opslag.berichten).toHaveLength(1);
+    expect(o.opslag.toewijzingen).toMatchObject([
+      {
+        id: 'ID-1',
+        toewijzingsnummer: 1,
+        redenNietViaBerichtenverkeer: 'Synthetische reden: veiligheid van de cliënt.',
+      },
+    ]);
+    expect(o.opslag.uitgaand).toEqual([]);
+    expect(o.formaat.gemaakt).toEqual([]);
+    expect(o.opslag.laatsteBerichtidentificatie).toBe(0);
+    expect(o.audit()).toEqual(['T-1: vaststellen en bekendmaken beschikking A-1 (besluit nemen)', TOEWIJZEN]);
+    // De reden staat niet in de audit.
+    expect(JSON.stringify(o.opslag.audit)).not.toContain('veiligheid');
+  });
+
+  it.each([
+    [
+      'de gemeente heeft geen gemeentecode',
+      (o: ReturnType<typeof opzet>) => {
+        if (o.opslag.instelling) o.opslag.instelling = { ...o.opslag.instelling, gemeentecode: null };
+      },
+      'gemeente niet ingesteld',
+    ],
+    [
+      'de voorziening heeft geen product',
+      (o: ReturnType<typeof opzet>) => o.opslag.producten.clear(),
+      'gemeente niet ingesteld',
+    ],
+    ['de cliënt heeft geen BSN', (o: ReturnType<typeof opzet>) => o.opslag.bsns.clear(), 'cliënt zonder BSN'],
+    [
+      'de BRP kent de cliënt niet',
+      (o: ReturnType<typeof opzet>) => {
+        o.brp.personen = { vlietdorp: {} };
+      },
+      'cliënt niet in de BRP',
+    ],
+  ] as const)(
+    '%s: geweigerd (422), geen beschikking, geen toewijzing, de melding blijft in behandeling',
+    async (_naam, breek, reden) => {
+      const o = opzet();
+      await klaarVoorVaststellen(o);
+      breek(o);
+
+      const antwoord = await fout(o.vaststellen.stelVast(TARA, 'A-1', { versie: 1 }));
+
+      expect(antwoord).toBeInstanceOf(BeschikkingGeweigerd);
+      expect(antwoord).toMatchObject({ reden });
+      expect(o.opslag.beschikkingen).toEqual([]);
+      expect(o.opslag.berichten).toEqual([]);
+      expect(o.opslag.toewijzingen).toEqual([]);
+      expect(o.opslag.uitgaand).toEqual([]);
+      expect(o.opslag.meldingen.map((m) => m.status)).toEqual(['in behandeling']);
+      expect(o.audit()).toEqual(['T-1: vaststellen en bekendmaken geweigerd beschikking A-1 (besluit nemen)']);
+    },
+  );
+
+  it('een bericht dat niet geldig is tegen de XSD: het bekendmaken mislukt als geheel, er blijft niets staan (ADR-0038, 3A)', async () => {
+    const o = opzet();
+    await klaarVoorVaststellen(o);
+    o.formaat.weiger = true;
+
+    expect(await fout(o.vaststellen.stelVast(TARA, 'A-1', { versie: 1 }))).toBeInstanceOf(OngeldigBericht);
+
+    expect(o.opslag.beschikkingen).toEqual([]);
+    expect(o.opslag.berichten).toEqual([]);
+    expect(o.opslag.toewijzingen).toEqual([]);
+    expect(o.opslag.uitgaand).toEqual([]);
+    expect(o.opslag.meldingen.map((m) => m.status)).toEqual(['in behandeling']);
+    expect(o.audit()).toEqual([]);
+
+    // Daarna kan het alsnog; het toewijzingsnummer van de mislukte poging komt niet terug (TR332: uniek).
+    o.formaat.weiger = false;
+    await o.vaststellen.stelVast(TARA, 'A-1', { versie: 1 });
+    expect(o.opslag.toewijzingen.map((t) => t.toewijzingsnummer)).toEqual([2]);
+  });
+
+  it('twee beschikkingen krijgen elk een eigen toewijzingsnummer en een eigen berichtidentificatie', async () => {
+    const o = opzet();
+    const [melding] = o.opslag.meldingen;
+    const [aanvraag] = o.opslag.aanvragen;
+    if (melding === undefined || aanvraag === undefined) throw new Error('de opzet heeft geen zaak');
+    o.opslag.meldingen = [melding, { ...melding, id: 'M-2' }];
+    o.opslag.cliënten.set('M-2', 'P-1');
+    o.opslag.aanvragen = [aanvraag, { ...aanvraag, id: 'A-2', melding: 'M-2' }];
+    await klaarVoorVaststellen(o);
+    await o.voorbereiden.opslaan(FATIMA, 'M-2', CONCEPT);
+    await o.voorbereiden.aanbieden(FATIMA, 'M-2', { versie: 1 });
+    await o.besluiten.keurGoed(ALLEEN_TOETSER, 'A-2', { versie: 1 });
+
+    await o.vaststellen.stelVast(TARA, 'A-1', { versie: 1 });
+    await o.vaststellen.stelVast(TARA, 'A-2', { versie: 1 });
+
+    expect(o.opslag.toewijzingen.map((t) => [t.aanvraag, t.toewijzingsnummer])).toEqual([
+      ['A-1', 1],
+      ['A-2', 2],
+    ]);
+    expect(o.opslag.uitgaand.map((u) => u.identificatie)).toEqual(['1', '2']);
+  });
+
+  it('R-005: zonder het doel `levering door aanbieder` bij de systeemactor start de use case niet', () => {
+    const o = opzet();
+    const zonderDoel = () => {
+      throw new DoelNietToegestaan(KETENVERZENDER, 'levering door aanbieder');
+    };
+
+    expect(
+      () =>
+        new BeschikkingVaststellen(
+          o.opslag,
+          () => BEKENDMAKEN,
+          () => 'ID',
+          { bevraag: async () => undefined },
+          o.formaat,
+          zonderDoel,
+        ),
+    ).toThrow(DoelNietToegestaan);
   });
 });

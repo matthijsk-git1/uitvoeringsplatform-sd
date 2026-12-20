@@ -78,6 +78,28 @@ Optie B.
   `kennisgever_<naam>` en `teambeheer_<naam>` krijgen op deze tabellen niets. `migratie-0029.integratie.test.ts` toetst
   de grants per rol, `gemeente-scheiding.integratie.test.ts` dat de app-rol niets wijzigt of verwijdert, en
   `test-herstel-schema.sh` dat ze na een herstel weer gelden. [F]
+- Aanvulling (2026-12-12, ADR-0038, migratie 0032): per gemeente ook de rol `ketenverzender_<naam>`, voor het proces
+  dat berichten aan de keten aanbiedt (stap C4). Ze leest `uitgaand_bericht` (met de XML), `toewijzing_aanbieder` en
+  `aanbieder`, leest en voegt toe aan `verzendpoging` en `retourbericht`, en voegt auditregels toe; geen recht op
+  `persoon`, `melding`, `verslag`, `aanvraag`, `beschikking`, `bericht` of `taak`. `INSERT` op `taak` volgt met de
+  taaksoort `retourbericht` (stap C5). De app-rol voegt toe aan `toewijzing_aanbieder` en `uitgaand_bericht`, neemt
+  de nummers uit de twee reeksen en leest van een uitgaand bericht alles behalve de kolom met de XML; de pogingen en
+  het retourbericht leest ze alleen. De configuratie (`aanbieder`, `voorziening_product`, de gemeentecode) schrijft
+  alleen de beheerrol, in de migratie. `01-gemeenten.sh` maakt de rol, in compose en in het cluster (Secret
+  `database-ketenverzender`, `KETENVERZENDER_<NAAM>_PASSWORD`); migratie 0032 weigert zonder de rol, zoals 0017 en
+  0027, dus een lokaal volume van daarvoor eerst weggooien (`pnpm infra:down`). `test-omgeving.sh` toetst dat
+  `ketenverzender_<naam>` geen verbinding krijgt met de database van een andere gemeente,
+  `migratie-0032.integratie.test.ts` de grants per rol en per kolom, en `gemeente-scheiding.integratie.test.ts` dat de
+  app-rol de XML niet leest en niets wijzigt of verwijdert. [F]
+- Aanvulling (2026-12-12, ADR-0038 stap C4, migratie 0033): de rol `ketenverzender_<naam>` leest ook
+  `nagebootste_keten_aanwijzing`, de instelling van de nagebootste keten per aanvraag; alleen de beheerrol schrijft
+  haar, de app-rol krijgt niets. De verzender verbindt met `leesKetenverzenderConfiguratie`
+  (`KETENVERZENDER_<NAAM>_PASSWORD`). `migratie-0033.integratie.test.ts` en `ketenverzender.integratie.test.ts`
+  toetsen de rechten. [F]
+- Aanvulling (2026-12-12, ADR-0038 stap C5, migratie 0034): de rol `ketenverzender_<naam>` mag toevoegen aan `taak`
+  (de taak `retourbericht`, R-032) en leest daarvan alleen `id`, `soort` en `uitgaand_bericht`, om te zien of de taak
+  er al is. Ze handelt geen taak af. `migratie-0034.integratie.test.ts` en `migratie-0032.integratie.test.ts` toetsen
+  de rechten. [F]
 
 ## Gevolgen
 

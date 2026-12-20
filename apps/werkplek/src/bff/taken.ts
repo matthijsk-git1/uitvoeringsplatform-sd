@@ -6,9 +6,13 @@ import { CSRF, json, opnieuwNa } from './basis';
 
 const mijnTaakSchema = z.object({
   id: z.string(),
-  soort: z.enum(['mogelijke dubbele persoon', 'overdracht', 'correctieverzoek']),
+  soort: z.enum(['mogelijke dubbele persoon', 'overdracht', 'correctieverzoek', 'retourbericht']),
   melding: z.string(),
   correctieverzoek: z.string().nullable(),
+  /** Bij een taak `retourbericht` (R-032): waarom ze ontstond, en bij een afkeur de retourcodes van de keten. */
+  retourbericht: z
+    .object({ aanleiding: z.enum(['afgekeurd', 'uitgebleven']), retourcodes: z.array(z.string()) })
+    .nullish(),
   /** Wanneer de taak ontstond (ISO). */
   sinds: z.string(),
 });
@@ -35,4 +39,28 @@ export async function handelOverdrachtAf(
     { method: 'POST', headers: CSRF },
   );
   return { status: antwoord.status, opnieuwNa: antwoord.status === 503 ? opnieuwNa(antwoord) : null };
+}
+
+/**
+ * De toewijzing opnieuw versturen vanuit een taak `retourbericht` (R-033;
+ * `POST /api/meldingen/:id/taken/:taak/opnieuw-versturen`). Geeft de HTTP-status terug, bij een 409 of 422 de reden,
+ * bij een 200 of er een nieuw bericht is gemaakt, en bij een 503 na hoeveel seconden opnieuw.
+ */
+export async function verstuurOpnieuw(
+  melding: string,
+  taak: string,
+): Promise<{ status: number; reden: string | null; opnieuwVerstuurd: boolean | null; opnieuwNa: number | null }> {
+  const antwoord = await fetch(
+    `/api/meldingen/${encodeURIComponent(melding)}/taken/${encodeURIComponent(taak)}/opnieuw-versturen`,
+    { method: 'POST', headers: CSRF },
+  );
+  const lichaam = z
+    .object({ reden: z.string().optional(), opnieuwVerstuurd: z.boolean().optional() })
+    .safeParse(await antwoord.json().catch(() => ({})));
+  return {
+    status: antwoord.status,
+    reden: lichaam.success ? (lichaam.data.reden ?? null) : null,
+    opnieuwVerstuurd: lichaam.success ? (lichaam.data.opnieuwVerstuurd ?? null) : null,
+    opnieuwNa: antwoord.status === 503 ? opnieuwNa(antwoord) : null,
+  };
 }

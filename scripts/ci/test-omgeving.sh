@@ -42,6 +42,8 @@ KENNISGEVER_VLIETDORP_PASSWORD=$(wachtwoord)
 KENNISGEVER_HEUVELSTAD_PASSWORD=$(wachtwoord)
 TEAMBEHEER_VLIETDORP_PASSWORD=$(wachtwoord)
 TEAMBEHEER_HEUVELSTAD_PASSWORD=$(wachtwoord)
+KETENVERZENDER_VLIETDORP_PASSWORD=$(wachtwoord)
+KETENVERZENDER_HEUVELSTAD_PASSWORD=$(wachtwoord)
 KEYCLOAK_ADMIN_USER=admin
 KEYCLOAK_ADMIN_PASSWORD=$(wachtwoord)
 OBJECTOPSLAG_BEHEER_PASSWORD=$(wachtwoord)
@@ -59,8 +61,38 @@ werkplek_pid=""
 portaal_bff_pid=""
 portaal_pid=""
 kennisgever_pid=""
+verzender_pid=""
+# De ketenverzender naast de specificaties (ADR-0038; zoals de kennisgever): de scenario's van
+# toewijzing-naar-aanbieder.feature wachten op wat hij schrijft. Elke seconde een ronde en na een transportfout na een
+# seconde opnieuw, zodat een stap binnen zijn time-out klaar is (LES-0016). Ook naast de browserrun: twee scenario's
+# lopen daar. Daarna: geen BSN in zijn log.
+verzender_naast_starten() { # naam van de run
+  verzender_log="$envbestand.ketenverzender-$1.log"
+  KETENVERZENDER_INTERVAL_SECONDEN=1 KETENVERZENDER_OPNIEUW_NA_SECONDEN=1 \
+    node apps/api/dist/ketenverzender/main.js >"$verzender_log" 2>&1 &
+  verzender_pid=$!
+}
+verzender_naast_stoppen() { # omschrijving van de run
+  [ -n "$verzender_pid" ] || return 0
+  kill "$verzender_pid" >/dev/null 2>&1
+  wait "$verzender_pid" 2>/dev/null
+  verzender_pid=
+  if grep -Eq "(^|[^0-9a-f-])[0-9]{9}([^0-9a-f-]|$)" "$verzender_log"; then
+    nok "geen BSN in de log van de ketenverzender naast de specificaties ($1)"
+  else
+    ok "geen BSN in de log van de ketenverzender naast de specificaties ($1)"
+  fi
+  if grep -q "ronde mislukt" "$verzender_log"; then
+    nok "geen mislukte ronde van de ketenverzender naast de specificaties ($1)"
+    tail -5 "$verzender_log"
+  else
+    ok "geen mislukte ronde van de ketenverzender naast de specificaties ($1)"
+  fi
+  rm -f "$verzender_log"
+}
 opruimen() {
   [ -n "$api_pid" ] && kill "$api_pid" >/dev/null 2>&1
+  [ -n "$verzender_pid" ] && kill "$verzender_pid" >/dev/null 2>&1
   [ -n "$kennisgever_pid" ] && kill "$kennisgever_pid" >/dev/null 2>&1
   [ -n "$bff_pid" ] && kill "$bff_pid" >/dev/null 2>&1
   [ -n "$werkplek_pid" ] && kill "$werkplek_pid" >/dev/null 2>&1
@@ -145,6 +177,13 @@ for paar in "vlietdorp heuvelstad" "heuvelstad vlietdorp"; do
   else
     nok "teambeheer_$1 wordt geweigerd bij gemeente_$2 ($uitkomst)"
   fi
+  # De ketenverzender (ADR-0038) heeft een eigen rol, ook alleen voor de eigen gemeente.
+  uitkomst=$(psql_als "ketenverzender_$1" "KETENVERZENDER_$(echo "$1" | tr '[:lower:]' '[:upper:]')_PASSWORD" "gemeente_$2")
+  if echo "$uitkomst" | grep -q "does not have CONNECT privilege"; then
+    ok "ketenverzender_$1 wordt geweigerd bij gemeente_$2"
+  else
+    nok "ketenverzender_$1 wordt geweigerd bij gemeente_$2 ($uitkomst)"
+  fi
 done
 
 # Migraties en integratietests van de API, via de willekeurige host-poort uit de override.
@@ -211,6 +250,9 @@ else
 fi
 
 deel="API"
+# De API leest de XSD's van iWmo bij de start, en de integratietest van het bekendmaken toetst er de WMO301 tegen
+# (ADR-0039, R-031). Ze staan niet in de repository; het script haalt ze op en toetst de checksum.
+if bash scripts/ci/iwmo-xsd.sh >/dev/null; then ok "XSD's van iWmo aanwezig, checksum klopt"; else nok "XSD's van iWmo aanwezig, checksum klopt"; fi
 if pnpm --silent --filter @uitvoeringsplatform/api migreer; then ok "migraties in elke gemeente"; else nok "migraties in elke gemeente"; fi
 samenvatting_kop "Integratietests API"
 if pnpm --silent --filter @uitvoeringsplatform/api test:integratie; then ok "integratietests API"; else nok "integratietests API"; fi
@@ -247,11 +289,13 @@ if pnpm --silent --filter @uitvoeringsplatform/api build; then
     KENNISGEVER_INTERVAL_SECONDEN=1 PORTAAL_URL=http://localhost:5174 \
       node apps/api/dist/kennisgever/main.js >"$envbestand.kennisgever-specificaties.log" 2>&1 &
     kennisgever_pid=$!
+    verzender_naast_starten api
     if pnpm --silent --filter @uitvoeringsplatform/acceptatietests acceptatie; then
       ok "acceptatietests (specificaties)"
     else
       nok "acceptatietests (specificaties)"
     fi
+    verzender_naast_stoppen "via de API"
     kill "$kennisgever_pid" >/dev/null 2>&1
     wait "$kennisgever_pid" 2>/dev/null
     kennisgever_pid=
@@ -305,12 +349,14 @@ specificaties_via_de_browser() {
     return
   fi
   # Ook het portaal (portaal_starten draait eerst): melden is een kernhandeling via het portaal (ADR-0006).
+  verzender_naast_starten browser
   if DRIVER=browser WERKPLEK_URL=http://localhost:5173 PORTAAL_URL=http://localhost:5174 \
     pnpm --silent --filter @uitvoeringsplatform/acceptatietests acceptatie; then
     ok "acceptatietests via de browser (specificaties)"
   else
     nok "acceptatietests via de browser (specificaties)"
   fi
+  verzender_naast_stoppen "via de browser"
   # Toegankelijkheid van de werkplek met axe (WCAG A en AA), op dezelfde draaiende werkplek.
   if WERKPLEK_URL=http://localhost:5173 pnpm --silent --filter @uitvoeringsplatform/acceptatietests toegankelijkheid; then
     ok "toegankelijkheid werkplek (axe, WCAG A en AA)"
@@ -427,6 +473,55 @@ kennisgever_controleren() {
   rm -f "$log"
 }
 [ -f apps/api/dist/kennisgever/main.js ] && kennisgever_controleren
+
+# De gebouwde ketenverzender (ADR-0038, optie 4A): start als de eigen rol, leest de XSD's, rondt per gemeente een
+# ronde af, schrijft geen BSN in de log en stopt netjes bij SIGTERM. Wat hij verstuurt en verwerkt, toetsen de
+# integratietests. De keten is nagebootst in het proces zelf: er gaat niets naar buiten.
+ketenverzender_controleren() {
+  deel="Ketenverzender"
+  local log="$envbestand.ketenverzender.log" pid gemeente status
+  local hartslag="$envbestand.hartslag-ketenverzender"
+  KETENVERZENDER_INTERVAL_SECONDEN=1 KETENVERZENDER_HARTSLAG="$hartslag" \
+    node apps/api/dist/ketenverzender/main.js >"$log" 2>&1 &
+  pid=$!
+  for gemeente in vlietdorp heuvelstad; do
+    for _ in $(seq 1 30); do
+      grep -q "^$gemeente: eerste ronde klaar" "$log" && break
+      sleep 1
+    done
+    if grep -q "^$gemeente: eerste ronde klaar" "$log"; then
+      ok "ketenverzender rondt een ronde af in $gemeente"
+    else
+      nok "ketenverzender rondt een ronde af in $gemeente"
+      tail -20 "$log"
+    fi
+  done
+  if KETENVERZENDER_INTERVAL_SECONDEN=1 KETENVERZENDER_HARTSLAG="$hartslag" node apps/api/dist/ketenverzender/probe.js; then
+    ok "probe van de ketenverzender: levend zolang de lus loopt"
+  else
+    nok "probe van de ketenverzender: levend zolang de lus loopt"
+  fi
+  kill -TERM "$pid" >/dev/null 2>&1
+  wait "$pid"
+  status=$?
+  echo $(($(date +%s) * 1000 - 10 * 60 * 1000)) >"$hartslag"
+  if KETENVERZENDER_INTERVAL_SECONDEN=1 KETENVERZENDER_HARTSLAG="$hartslag" node apps/api/dist/ketenverzender/probe.js 2>/dev/null; then
+    nok "probe van de ketenverzender: niet levend met een hartslag van tien minuten oud"
+  else
+    ok "probe van de ketenverzender: niet levend met een hartslag van tien minuten oud"
+  fi
+  rm -f "$hartslag"
+  if [ "$status" -eq 0 ] && grep -q "^-: ketenverzender: gestopt" "$log"; then
+    ok "ketenverzender stopt netjes bij SIGTERM"
+  else
+    nok "ketenverzender stopt netjes bij SIGTERM (status $status)"
+    tail -20 "$log"
+  fi
+  # Een BSN is negen cijfers op een rij; de log noemt alleen gemeenten, aantallen en interne ID's (KB-I3).
+  if grep -Eq "(^|[^0-9a-f-])[0-9]{9}([^0-9a-f-]|$)" "$log"; then nok "geen BSN in de log van de ketenverzender"; else ok "geen BSN in de log van de ketenverzender"; fi
+  rm -f "$log"
+}
+[ -f apps/api/dist/ketenverzender/main.js ] && ketenverzender_controleren
 
 # De gebouwde BFF start met de wegwerpsecrets en noemt de gemeenten (ADR-0018).
 vrije_poort() { node -e "const s=require('net').createServer().listen(0,'127.0.0.1',()=>{console.log(s.address().port);s.close()})"; }

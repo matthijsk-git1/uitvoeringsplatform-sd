@@ -1,0 +1,79 @@
+# De ketenverzender (ADR-0038, optie 4A): hetzelfde image als de API, een eigen ingang. Verbindt als de eigen rol
+# ketenverzender_<gemeente> (Secret database-ketenverzender), niet met de app-rol; geen sleutels van de objectopslag
+# en geen mailserver. Geen Service: niemand verbindt met de verzender. Alleen naar postgres (netwerkbeleid.yaml), met
+# TLS en controle van het certificaat (platform-ca). De keten is nagebootst in het proces zelf (optie 5A): er gaat
+# niets naar buiten, en het netwerkbeleid laat dat ook niet toe. De XSD's zitten in het image (ADR-0039).
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: ketenverzender
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: ketenverzender
+  template:
+    metadata:
+      labels:
+        app.kubernetes.io/name: ketenverzender
+    spec:
+      automountServiceAccountToken: false
+      # Geen *_PORT en *_SERVICE_HOST per Service in de omgeving: BFF_PORT zou dan tcp://... zijn.
+      enableServiceLinks: false
+      securityContext:
+        runAsNonRoot: true
+        # nonroot uit het distroless-image.
+        runAsUser: 65532
+        runAsGroup: 65532
+        seccompProfile:
+          type: RuntimeDefault
+      containers:
+        - name: ketenverzender
+          image: uitvoeringsplatform/api:lokaal
+          args: ['dist/ketenverzender/main.js']
+          envFrom:
+            - configMapRef:
+                name: platform
+            - secretRef:
+                name: database-ketenverzender
+          env:
+            # De hartslag voor de probe, zoals bij de ketenverzender (ADR-0031, aanvulling 2026-12-05).
+            - name: KETENVERZENDER_HARTSLAG
+              value: /var/run/ketenverzender/hartslag
+          # Geen poort en geen Service: een exec-probe kijkt of de hartslag recent is. Zo niet, dan hangt de lus en
+          # start Kubernetes de ketenverzender opnieuw. Een database die weg is, laat hem niet herstarten: ook een
+          # mislukte ronde geeft een hartslag.
+          livenessProbe:
+            exec:
+              command: ['/nodejs/bin/node', '/app/dist/ketenverzender/probe.js']
+            initialDelaySeconds: 10
+            periodSeconds: 30
+            timeoutSeconds: 10
+            failureThreshold: 3
+          resources:
+            requests:
+              cpu: 20m
+              memory: 96Mi
+            limits:
+              # [A] Ruimer dan de kennisgever: libxml2 als WebAssembly en de XSD's in het geheugen (ADR-0039).
+              memory: 192Mi
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop: [ALL]
+          volumeMounts:
+            - name: ca
+              mountPath: /etc/platform-ca
+              readOnly: true
+            # Het root-filesystem is alleen-lezen; de hartslag krijgt een eigen map in het geheugen.
+            - name: hartslag
+              mountPath: /var/run/ketenverzender
+      volumes:
+        - name: ca
+          configMap:
+            name: platform-ca
+        - name: hartslag
+          emptyDir:
+            medium: Memory
+            sizeLimit: 1Mi

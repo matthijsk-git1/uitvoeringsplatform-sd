@@ -29,7 +29,12 @@ const HULPVRAAG = 'Synthetische hulpvraag die de toetser niet ziet';
 
 function opzet(toets: 'altijd' | 'nooit' = 'altijd') {
   const opslag = new GeheugenAanvraagopslag();
-  opslag.instelling = { toets, functie: 'teammanager Wmo', mandaatbesluit: 'Mandaatbesluit 2026 (synthetisch)' };
+  opslag.instelling = {
+    toets,
+    functie: 'teammanager Wmo',
+    mandaatbesluit: 'Mandaatbesluit 2026 (synthetisch)',
+    gemeentecode: '0518',
+  };
   opslag.meldingen = [
     {
       id: 'M-1',
@@ -199,6 +204,65 @@ describe('R-028 de conceptbeschikking voorbereiden', () => {
 
     expect(f).toMatchObject({ reden: 'einddatum voor de ingangsdatum' });
     expect(o.opslag.versies).toEqual([]);
+  });
+
+  it('R-031: de eenheid en de frequentie buiten de lijst van de standaard: 422, geen versie', async () => {
+    const o = opzet();
+
+    expect(
+      await fout(o.voorbereiden.opslaan(FATIMA, 'M-1', { ...CONCEPT, omvang: { ...CONCEPT.omvang, eenheid: 'uren' } })),
+    ).toMatchObject({ reden: 'eenheid staat niet in de lijst' });
+    expect(
+      await fout(
+        o.voorbereiden.opslaan(FATIMA, 'M-1', { ...CONCEPT, omvang: { ...CONCEPT.omvang, frequentie: 'wekelijks' } }),
+      ),
+    ).toMatchObject({ reden: 'frequentie staat niet in de lijst' });
+    expect(o.opslag.versies).toEqual([]);
+  });
+
+  it('V-K3: niet via het berichtenverkeer met een reden: een eigen auditregel, zonder de reden; het beeld toont haar', async () => {
+    const o = opzet();
+    const REDEN = 'Synthetische reden: veiligheid van de cliënt.';
+
+    const beeld = await o.voorbereiden.opslaan(FATIMA, 'M-1', {
+      ...CONCEPT,
+      nietViaBerichtenverkeer: true,
+      redenNietViaBerichtenverkeer: REDEN,
+    });
+
+    expect(beeld).toMatchObject({ concept: { versie: 1, redenNietViaBerichtenverkeer: REDEN, ontbreekt: [] } });
+    expect(o.opslag.versies).toMatchObject([{ volgnummer: 1, redenNietViaBerichtenverkeer: REDEN }]);
+    expect(o.audit()).toEqual([
+      'C-15: niet via het berichtenverkeer beschikking A-1 (besluit voorbereiden)',
+      'C-15: beschikking voorbereiden beschikking A-1 (besluit voorbereiden)',
+    ]);
+    expect(JSON.stringify(o.opslag.audit)).not.toContain('veiligheid');
+
+    // Een andere wijziging met dezelfde reden schrijft die regel niet nog eens; het vinkje weghalen ook niet.
+    o.opslag.audit = [];
+    await o.voorbereiden.opslaan(FATIMA, 'M-1', {
+      ...CONCEPT,
+      einddatum: '2027-09-30',
+      nietViaBerichtenverkeer: true,
+      redenNietViaBerichtenverkeer: REDEN,
+    });
+    const zonder = await o.voorbereiden.opslaan(FATIMA, 'M-1', { ...CONCEPT, einddatum: '2027-09-30' });
+    expect(zonder).toMatchObject({ concept: { versie: 3, redenNietViaBerichtenverkeer: null } });
+    expect(o.audit()).toEqual([
+      'C-15: beschikking voorbereiden beschikking A-1 (besluit voorbereiden)',
+      'C-15: beschikking voorbereiden beschikking A-1 (besluit voorbereiden)',
+    ]);
+  });
+
+  it('V-K3: niet via het berichtenverkeer zonder reden: 422, er verandert niets, één auditregel van de weigering', async () => {
+    const o = opzet();
+
+    const f = await fout(o.voorbereiden.opslaan(FATIMA, 'M-1', { ...CONCEPT, nietViaBerichtenverkeer: true }));
+
+    expect(f).toBeInstanceOf(BeschikkingGeweigerd);
+    expect(f).toMatchObject({ reden: 'reden niet via het berichtenverkeer ontbreekt' });
+    expect(o.opslag.versies).toEqual([]);
+    expect(o.audit()).toEqual(['C-15: beschikking voorbereiden geweigerd beschikking A-1 (besluit voorbereiden)']);
   });
 
   it('zonder aanvraag: opslaan geweigerd met 422, een auditregel op de melding', async () => {

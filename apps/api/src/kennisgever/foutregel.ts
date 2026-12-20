@@ -16,6 +16,6 @@ function plekVan(fout: unknown): string[] {
 }
 
 /** De regels als het proces stopt na een fout buiten een ronde. Het proces hoort niet bij één gemeente: `-`. */
-export function stopregel(soort: string, fout: unknown): string {
-  return [logregel(GEEN_GEMEENTE, `kennisgever: gestopt na ${soort}`, fout), ...plekVan(fout)].join('\n');
+export function stopregel(soort: string, fout: unknown, proces = 'kennisgever'): string {
+  return [logregel(GEEN_GEMEENTE, `${proces}: gestopt na ${soort}`, fout), ...plekVan(fout)].join('\n');
 }

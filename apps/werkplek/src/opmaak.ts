@@ -66,7 +66,25 @@ export const aanleiding: Record<Taak['soort'], string> = {
     'Een persoon zonder BSN bij deze melding lijkt op een persoon die de gemeente al kent. Beoordelen kan nog niet.',
   overdracht: 'De teamleider heeft deze melding aan jou toegewezen, herverdeeld of overgedragen.',
   correctieverzoek: 'De inwoner vraagt een correctie op het verslag.',
+  // R-032 van wmo-aanvraag; met de aanleiding erbij: `aanleidingRetourtaak`.
+  retourbericht: 'De aanbieder keurde het toewijzingsbericht af, of het retourbericht bleef uit.',
 };
+
+/**
+ * De aanleiding van een taak `retourbericht` (R-032): afgekeurd met de retourcodes van de keten, of uitgebleven. Niets
+ * van de cliënt.
+ */
+export function aanleidingRetourtaak(retourbericht: {
+  aanleiding: 'afgekeurd' | 'uitgebleven';
+  retourcodes: string[];
+}): string {
+  if (retourbericht.aanleiding === 'uitgebleven') {
+    return 'De aanbieder reageerde niet binnen drie werkdagen op de toewijzing.';
+  }
+  return retourbericht.retourcodes.length === 0
+    ? 'De aanbieder keurde de toewijzing af.'
+    : `De aanbieder keurde de toewijzing af (retourcode ${retourbericht.retourcodes.join(', ')}).`;
+}
 
 /**
  * De soort van een taak (ADR-0029) zoals de consulent hem leest. Van een mogelijke dubbele persoon alleen dat de taak er
@@ -76,4 +94,6 @@ export const taaksoort: Record<Taak['soort'], string> = {
   'mogelijke dubbele persoon': 'Mogelijke dubbele persoon',
   overdracht: 'Overdracht',
   correctieverzoek: 'Correctieverzoek',
+  // R-032 van wmo-aanvraag: de aanbieder keurde het toewijzingsbericht af, of het retourbericht bleef uit.
+  retourbericht: 'Retourbericht',
 };

@@ -59,6 +59,28 @@ export interface HerstelUitkomst {
   opnieuwInstellen: number;
   /** Van hen: overgeslagen, omdat de persoon pas na de back-up ontstond en nu niet meer bestaat. */
   zonderPersoon: number;
+  /**
+   * Reeksen die na de back-up al verder waren en dat blijven (ADR-0038, aanvulling C7): een toewijzingsnummer of een
+   * berichtidentificatie die al naar de aanbieder ging, wordt niet opnieuw uitgegeven.
+   */
+  reeksenVerder: string[];
+}
+
+/**
+ * Reeksen waarvan een waarde het platform verlaat (R-031, R-033: het toewijzingsnummer en de identificatie van een
+ * bericht aan de aanbieder). Het herstel zet ze nooit terug onder de stand van vóór het herstel.
+ */
+export const REEKSEN_DIE_NIET_TERUG_GAAN = ['toewijzingsnummer_reeks', 'berichtidentificatie_reeks'] as const;
+
+/** De volgende waarde die de reeks zou geven, of null als ze niet bestaat. Verbruikt geen nummer. */
+async function volgendeVan(trx: Transaction<unknown>, reeks: string): Promise<bigint | null> {
+  if (!(await bestaat(trx, `public.${reeks}`))) return null;
+  // nosemgrep: scripts.ci.semgrep.regels.kysely-sql-zonder-parameters -- de naam komt uit de vaste lijst REEKSEN_DIE_NIET_TERUG_GAAN, als identifier gequote
+  const naam = sql.id('public', reeks);
+  const { rows } = await sql<{ volgende: string }>`
+    select (case when is_called then last_value + 1 else last_value end)::text as volgende
+    from ${naam}`.execute(trx);
+  return BigInt(rows[0]?.volgende ?? '1');
 }
 
 /** Het doel van elke auditregel van het herstel (R-005: beheerrol, ADR-0035 BH7). */
@@ -384,6 +406,8 @@ export async function herstel(db: Kysely<any>, opties: HerstelOpties): Promise<H
       throw new HerstelGeweigerd('de database staat niet op de laatste migratie; eerst migreren');
     }
     const schemaVoor = await schema(trx);
+    const reeksenVoor = new Map<string, bigint | null>();
+    for (const reeks of REEKSEN_DIE_NIET_TERUG_GAAN) reeksenVoor.set(reeks, await volgendeVan(trx, reeks));
     await sql`create temp table audit_bewaard on commit drop as select * from public.audit`.execute(trx);
     const opnieuw = await schemaOpnieuw(trx);
 
@@ -456,6 +480,15 @@ export async function herstel(db: Kysely<any>, opties: HerstelOpties): Promise<H
     // auditregel van vóór 2026-12-07 heeft ze nog in het doel (`herstel uit ...`); die blijft zoals hij is.
     await sql`select setval(pg_get_serial_sequence('public.audit', 'id'),
       (select coalesce(max(id), 1) from public.audit))`.execute(trx);
+    // 9b. De reeksen waarvan een waarde naar buiten ging, gaan niet terug (ADR-0038, aanvulling C7): de toewijzing en
+    // het bericht van na de back-up zijn weg, maar de aanbieder kreeg het nummer al.
+    const reeksenVerder: string[] = [];
+    for (const [reeks, voor] of reeksenVoor) {
+      const na = await volgendeVan(trx, reeks);
+      if (voor === null || na === null || na >= voor) continue;
+      await sql`select setval(${`public.${reeks}`}::regclass, ${voor.toString()}::bigint, false)`.execute(trx);
+      reeksenVerder.push(reeks);
+    }
     const laatste = standNa.at(-1) ?? null;
     const handeling =
       `herstel uit ${opties.naam}, stand ${standBackUp ?? 'geen'}` +
@@ -518,6 +551,7 @@ export async function herstel(db: Kysely<any>, opties: HerstelOpties): Promise<H
       voorkeuren: voorkeuren.map((v) => (magGetoond(v.persoon) ? v.persoon : '(ID niet getoond)')),
       opnieuwInstellen,
       zonderPersoon,
+      reeksenVerder,
     };
   });
 }

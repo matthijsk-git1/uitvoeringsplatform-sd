@@ -152,6 +152,42 @@ export const UITGEVOERD: readonly string[] = [
   'Overdragen aan een consulent buiten het team kan niet',
   'Een teamleider kan het werk in een ander team niet overdragen',
   'Een consulent kan geen werk overdragen',
+  // aanvragen-en-beschikken.feature (R-025 tot en met R-030; ADR-0037)
+  'De inwoner vraagt aan na het verslag en krijgt een bevestiging met de uiterste datum',
+  'Aanvragen kan niet zolang het onderzoek loopt',
+  'De consulent registreert een aanvraag die op papier binnenkwam',
+  'Een aanvraag met een dag van ontvangst in de toekomst wordt niet geregistreerd',
+  'Een tweede aanvraag bij dezelfde melding wordt geweigerd',
+  'Alleen de cliënt zelf kan aanvragen',
+  'Na de aanvraag telt de beslistermijn in de werkvoorraad en de teamwerkvoorraad',
+  'In Vlietdorp gaat het concept naar de toets',
+  'Zonder motivering kan het concept niet worden aangeboden',
+  'De toetser ziet het concept, de aanvraag en het verstrekte verslag, en niet meer',
+  'De toetser stuurt het concept terug met een reden',
+  'Terugsturen zonder reden kan niet',
+  'Wie de beschikking voorbereidde, kan haar niet zelf toetsen',
+  'In Vlietdorp kan een beschikking niet worden vastgesteld vóór de toets',
+  'Vaststellen en bekendmaken: de inwoner krijgt de beschikking en de melding is afgerond',
+  'Bij de beschikking krijgt de inwoner een e-mail zonder de voorziening of de uitkomst',
+  'In Heuvelstad stelt de besluitvormer vast zonder toets',
+  'Zonder instemming met het portaal kan de beschikking nog niet worden bekendgemaakt',
+  'Zonder de rol besluitvormer kan niemand een beschikking vaststellen',
+  'Alleen de cliënt leest de beschikking',
+  'De inwoner ziet dat een toetser en een besluitvormer zijn gegevens zagen',
+  // toewijzing-naar-aanbieder.feature (R-031 tot en met R-033; ADR-0038)
+  'Na de bekendmaking gaat er één toewijzing naar de aanbieder',
+  'Vóór de bekendmaking gaat er niets naar de aanbieder',
+  'Het bericht bevat alleen wat de aanbieder nodig heeft',
+  'Met "niet via het berichtenverkeer" gaat er geen bericht uit',
+  '"Niet via het berichtenverkeer" vraagt een reden',
+  'De inwoner ziet dat zijn gegevens naar de aanbieder gingen',
+  'Een goedkeurend retourbericht geeft geen taak',
+  'Een afkeurend retourbericht wordt een taak voor de consulent',
+  'Blijft het retourbericht uit, dan komt er na de retourtermijn een taak',
+  'De taak volgt de consulent van de melding',
+  'Na een afkeur verstuurt de consulent de toewijzing opnieuw',
+  'Na een transportfout biedt de verzender hetzelfde bericht opnieuw aan',
+  'Een andere consulent kan de toewijzing niet opnieuw versturen',
 ];
 
 export const UITGESTELD: Readonly<Record<string, string>> = {};
@@ -228,8 +264,45 @@ const TEAMS_NIET_AANGEBODEN_AAN_DE_CONSULENT =
   'zonder de rol teamleider biedt de werkplek Werk overdragen niet aan; de weigering van de API toetst alleen de API-run (T6)';
 const MELDEN_NAMENS_NIET_AANGEBODEN =
   'het portaal biedt melden namens een ander niet aan; alleen de API-run (R-007, R-024)';
+// aanvragen-en-beschikken.feature: de redenen uit de kop van de specificatie.
+const AANVRAGEN_NIET_AANGEBODEN =
+  'het portaal biedt het formulier voor de aanvraag dan niet aan; de weigering van de API toetst alleen de API-run (R-025)';
+const VASTSTELLEN_NIET_AANGEBODEN =
+  'Besluiten toont de knop Vaststellen en bekendmaken dan niet; de weigering van de API toetst alleen de API-run (R-030)';
+
+// toewijzing-naar-aanbieder.feature: de redenen uit de kop van de specificatie.
+const WACHTRIJ_ZONDER_SCHERM =
+  'de uitgaande wachtrij, het bericht en de audittrail hebben geen scherm; alleen de API-run, met de ketenverzender ernaast (R-031, ADR-0038)';
+const NIET_VIA_ALLEEN_MET_REDEN_OP_HET_SCHERM =
+  'het scherm kent "niet via het berichtenverkeer" alleen met een reden; de keuze en de weigering toetst alleen de API-run (R-031)';
+const TAAK_OP_HET_SCHERM_IN_OPNIEUW_VERSTUREN =
+  'Mijn taken met de taak retourbericht loopt via de browser in "Na een afkeur verstuurt de consulent de toewijzing opnieuw"; een tweede scenario met dezelfde voorgeschiedenis kost de job omgeving een minuut (R-032, ADR-0021)';
+const OPNIEUW_VERSTUREN_NIET_AANGEBODEN =
+  'wie de melding niet heeft, ziet de taak en de knop niet; de weigering van de API toetst alleen de API-run (R-033)';
 
 export const ALLEEN_VIA_DE_API: Readonly<Record<string, string>> = {
+  // toewijzing-naar-aanbieder.feature. Via de browser lopen "De inwoner ziet dat zijn gegevens naar de aanbieder gingen"
+  // (portaal) en "Na een afkeur verstuurt de consulent de toewijzing opnieuw" (werkplek, Mijn taken).
+  'Na de bekendmaking gaat er één toewijzing naar de aanbieder': WACHTRIJ_ZONDER_SCHERM,
+  'Vóór de bekendmaking gaat er niets naar de aanbieder': WACHTRIJ_ZONDER_SCHERM,
+  'Het bericht bevat alleen wat de aanbieder nodig heeft': WACHTRIJ_ZONDER_SCHERM,
+  'Met "niet via het berichtenverkeer" gaat er geen bericht uit': NIET_VIA_ALLEEN_MET_REDEN_OP_HET_SCHERM,
+  '"Niet via het berichtenverkeer" vraagt een reden': NIET_VIA_ALLEEN_MET_REDEN_OP_HET_SCHERM,
+  'Een goedkeurend retourbericht geeft geen taak': WACHTRIJ_ZONDER_SCHERM,
+  'Een afkeurend retourbericht wordt een taak voor de consulent': TAAK_OP_HET_SCHERM_IN_OPNIEUW_VERSTUREN,
+  'Blijft het retourbericht uit, dan komt er na de retourtermijn een taak': TAAK_OP_HET_SCHERM_IN_OPNIEUW_VERSTUREN,
+  'De taak volgt de consulent van de melding': TAAK_OP_HET_SCHERM_IN_OPNIEUW_VERSTUREN,
+  'Na een transportfout biedt de verzender hetzelfde bericht opnieuw aan': WACHTRIJ_ZONDER_SCHERM,
+  'Een andere consulent kan de toewijzing niet opnieuw versturen': OPNIEUW_VERSTUREN_NIET_AANGEBODEN,
+  // aanvragen-en-beschikken.feature. De andere zestien lopen ook via de browser: aanvragen en de beschikking lezen in het
+  // portaal, registreren, voorbereiden, toetsen en vaststellen in de werkplek.
+  'Aanvragen kan niet zolang het onderzoek loopt': AANVRAGEN_NIET_AANGEBODEN,
+  'Een tweede aanvraag bij dezelfde melding wordt geweigerd': AANVRAGEN_NIET_AANGEBODEN,
+  'Alleen de cliënt zelf kan aanvragen': AANVRAGEN_NIET_AANGEBODEN,
+  'In Vlietdorp kan een beschikking niet worden vastgesteld vóór de toets': VASTSTELLEN_NIET_AANGEBODEN,
+  'Zonder de rol besluitvormer kan niemand een beschikking vaststellen': VASTSTELLEN_NIET_AANGEBODEN,
+  'Bij de beschikking krijgt de inwoner een e-mail zonder de voorziening of de uitkomst':
+    KENNISGEVER_ALLEEN_NAAST_DE_API_RUN,
   // teamwerkvoorraad.feature. De andere elf, en het scenario over Vlietdorp in melden-in-het-portaal.feature, lopen
   // ook via de browser: het scherm teamwerkvoorraad en het adres van de zaak (T1; plan van aanpak, keuze 6).
   'Een teamleider kan een melding niet oppakken': TEAMLEIDER_ZONDER_OPPAKKEN,
@@ -294,3 +367,60 @@ export const ALLEEN_VIA_DE_API: Readonly<Record<string, string>> = {
   'Een teamleider kan het werk in een ander team niet overdragen': OVERDRAGEN_NIET_AANGEBODEN,
   'Een consulent kan geen werk overdragen': OVERDRAGEN_NIET_AANGEBODEN,
 };
+
+// De scenario's die de job cluster op een pull request en op main via de browser draait (ADR-0006 en ADR-0021,
+// aanvullingen 2026-12-12). De omgevingstest draait elk scenario via de browser; tegen het cluster kost dat nog eens
+// ruim zeven minuten. Het cluster draait alle scenario's in de wekelijkse run, handmatig, met het label `cluster` en
+// als de pull request de uitrol zelf raakt (`infra/`, `scripts/cluster/`); cucumber.mjs kiest met SCENARIOS=cluster.
+// De keuze: per specificatie het scenario dat door de meeste lagen schrijft die alleen het cluster echt heeft (nginx
+// met zijn grens op de body, de BFF achter de proxy, TLS naar postgres, https naar de objectopslag), liefst door
+// werkplek en portaal allebei. Een tweede alleen voor een duidelijk ander pad. controleer-scenarios.ts bewaakt: elk
+// scenario hier loopt via de browser, en elke specificatie met zo'n scenario heeft er minstens een en hoogstens twee.
+export const IN_HET_CLUSTER: readonly string[] = [
+  // aanvragen-en-beschikken.feature: de hele keten met de toets (Vlietdorp), en vaststellen zonder toets (Heuvelstad).
+  'Vaststellen en bekendmaken: de inwoner krijgt de beschikking en de melding is afgerond',
+  'In Heuvelstad stelt de besluitvormer vast zonder toets',
+  // toewijzing-naar-aanbieder.feature: de ketenverzender in het cluster, tot de taak en het nieuwe bericht, en de
+  // verstrekking in het portaal.
+  'Na een afkeur verstuurt de consulent de toewijzing opnieuw',
+  'De inwoner ziet dat zijn gegevens naar de aanbieder gingen',
+  // beheer.feature: een wijziging als de rol teambeheer.
+  'Een beheerder maakt een consulent lid van een team',
+  // berichten-en-kennisgeving.feature: een bericht lezen en de voorkeur voor de kennisgeving schrijven.
+  'De inwoner opent de ontvangstbevestiging bij de berichten',
+  'De inwoner geeft een e-mailadres op voor de kennisgeving',
+  // contactmoment.feature: vastleggen en registreren als melding.
+  'Een contactmoment wordt een melding met de meldingsdatum van het contactmoment',
+  // documenten.feature: de grootste body door nginx naar de objectopslag, en de inhoud terug als bijlage.
+  'De consulent voegt een document toe; de inwoner ziet het pas na het vrijgeven',
+  'Na het vrijgeven haalt de inwoner het document op',
+  // herverdelen-aanvulling.feature
+  'Na herverdelen kan de vorige consulent de melding niet meer inzien',
+  // herverdelen.feature
+  'Een teamleider herverdeelt een melding met een reden',
+  // melden-in-het-portaal.feature: melden met het bericht, en de verdeling in de andere gemeente.
+  'Wie instemt met berichten via het portaal, vindt de bevestiging bij de berichten',
+  'In Heuvelstad komt een melding bij de consulent met de minste openstaande meldingen',
+  // mijn-teams.feature
+  'Een teamleider ziet het eigen team met de consulenten op naam',
+  // overdragen.feature
+  'Een teamleider draagt het werk van een consulent over aan een collega in het team',
+  // reageren-op-het-verslag.feature: portaal schrijft, werkplek leest.
+  'De laatste reactie telt, voor de inwoner en voor de consulent',
+  // teamwerkvoorraad.feature: de lijst, en de scheiding tussen de gemeenten.
+  'Een teamleider ziet de meldingen van het eigen team, ook als ze nog niet zijn toegewezen',
+  'Een teamleider ziet in de teamwerkvoorraad niets van een andere gemeente',
+  // toewijzen-en-verdelen.feature
+  'Een teamleider wijst een melding zonder consulent toe, en de termijn verandert niet',
+  // verslag-en-correctie.feature: verstrekken en lezen, en een correctie die een nieuwe versie wordt.
+  'De consulent verstrekt een volledig verslag en de inwoner leest het in het portaal',
+  'De consulent past het verslag aan en de inwoner ziet de nieuwe versie',
+  // verslag-versies.feature
+  'De consulent ziet wat er veranderde in de nieuwe versie',
+  // werkvoorraad.feature
+  'Een consulent pakt een taak op',
+  // wie-zag-mijn-gegevens.feature: leest de audit van werkplek, documenten en verslag.
+  'Een document en het verstrekte verslag staan er ook bij',
+  // zaak-voorbereiden.feature
+  'De consulent bereidt het gesprek voor met alleen de eigen melding',
+];

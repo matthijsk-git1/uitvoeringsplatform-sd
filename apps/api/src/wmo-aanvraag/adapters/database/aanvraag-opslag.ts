@@ -1,20 +1,29 @@
-import type { Transaction } from 'kysely';
+import { sql, type Transaction } from 'kysely';
 import { auditrij } from '../../../audit/audittrail.js';
 import type { Schema } from '../../../database/schema.js';
 import type { GemeenteId } from '../../../gemeente/gemeente.js';
 import type { GemeenteDatabases } from '../../../gemeente/gemeente-databases.js';
+import { personenopslagIn } from '../../../personen/adapters/database/personen-opslag.js';
 import { vertaalLockTimeout } from '../../../wmo-melding/adapters/database/lock-timeout.js';
 import { meldingpoortIn } from '../../../wmo-melding/adapters/database/meldingpoort.js';
 import { kalenderdatum } from '../../../wmo-melding/domain/kalenderdatum.js';
 import type { OpgeslagenAanvraag } from '../../application/aanvraagopslag.js';
 import type { Beschikkingopslag, Beschikkingtransacties } from '../../application/beschikkingopslag.js';
 import { WEGEN_BIJ_REGISTREREN, type Weg } from '../../domain/aanvraag.js';
-import { TOETSINSTELLINGEN, type Toetsinstelling, type Toetsuitkomst } from '../../domain/conceptbeschikking.js';
+import {
+  eenheidUitOpslag,
+  frequentieUitOpslag,
+  TOETSINSTELLINGEN,
+  type Toetsinstelling,
+  type Toetsuitkomst,
+} from '../../domain/conceptbeschikking.js';
+import { standVan } from '../../domain/verzending.js';
 
 // De aanvraag, de conceptbeschikking en de toets in één transactie per gemeente (R-025, R-028, R-029; ADR-0037). De
 // app-rol voegt alleen toe (migratie 0029); de stand wordt afgeleid in de applicatielaag. De
 // melding, de cliënt, de instemming en het bericht gaan via de poort van wmo-melding, in dezelfde transactie; deze
-// adapter raakt de tabellen van de melding niet zelf aan.
+// adapter raakt de tabellen van de melding niet zelf aan. Bij het bekendmaken ook de toewijzing voor de aanbieder en
+// het bericht in de uitgaande wachtrij (R-031; ADR-0038, optie 2A en 3A; migratie 0032).
 
 function alsWeg(waarde: string): Weg {
   const weg = waarde === 'portaal' ? waarde : WEGEN_BIJ_REGISTREREN.find((w) => w === waarde);
@@ -92,9 +101,16 @@ function opslagIn(trx: Transaction<Schema>, gemeente: GemeenteId): Beschikkingop
     instelling: async () => {
       const rij = await trx
         .selectFrom('gemeente_instelling')
-        .select(['toets', 'functie', 'mandaatbesluit'])
+        .select(['toets', 'functie', 'mandaatbesluit', 'gemeentecode'])
         .executeTakeFirst();
-      return rij && { toets: alsToetsinstelling(rij.toets), functie: rij.functie, mandaatbesluit: rij.mandaatbesluit };
+      return (
+        rij && {
+          toets: alsToetsinstelling(rij.toets),
+          functie: rij.functie,
+          mandaatbesluit: rij.mandaatbesluit,
+          gemeentecode: rij.gemeentecode,
+        }
+      );
     },
     conceptversies: async (aanvraag) => {
       const rijen = await trx
@@ -107,6 +123,7 @@ function opslagIn(trx: Transaction<Schema>, gemeente: GemeenteId): Beschikkingop
           'omvang_volume',
           'omvang_eenheid',
           'omvang_frequentie',
+          'reden_niet_via_berichtenverkeer',
           'opgeslagen_door',
           'opgeslagen_op',
         ])
@@ -118,7 +135,12 @@ function opslagIn(trx: Transaction<Schema>, gemeente: GemeenteId): Beschikkingop
         motivering: r.motivering,
         ingangsdatum: datumOfNull(r.ingangsdatum),
         einddatum: datumOfNull(r.einddatum),
-        omvang: { volume: r.omvang_volume, eenheid: r.omvang_eenheid, frequentie: r.omvang_frequentie },
+        omvang: {
+          volume: r.omvang_volume,
+          eenheid: eenheidUitOpslag(r.omvang_eenheid),
+          frequentie: frequentieUitOpslag(r.omvang_frequentie),
+        },
+        redenNietViaBerichtenverkeer: r.reden_niet_via_berichtenverkeer,
         opgeslagenDoor: r.opgeslagen_door,
         opgeslagenOp: new Date(r.opgeslagen_op).toISOString(),
       }));
@@ -209,6 +231,8 @@ function opslagIn(trx: Transaction<Schema>, gemeente: GemeenteId): Beschikkingop
           omvang_volume: v.omvang.volume,
           omvang_eenheid: v.omvang.eenheid,
           omvang_frequentie: v.omvang.frequentie,
+          niet_via_berichtenverkeer: v.redenNietViaBerichtenverkeer !== null,
+          reden_niet_via_berichtenverkeer: v.redenNietViaBerichtenverkeer,
           opgeslagen_door: v.opgeslagenDoor,
           opgeslagen_op: v.opgeslagenOp,
         })
@@ -247,6 +271,146 @@ function opslagIn(trx: Transaction<Schema>, gemeente: GemeenteId): Beschikkingop
           vastgesteld_door: b.vastgesteldDoor,
         })
         .execute();
+    },
+    productBij: async (voorziening) => {
+      const rij = await trx
+        .selectFrom('voorziening_product as p')
+        .innerJoin('aanbieder as a', 'a.id', 'p.aanbieder')
+        .select(['p.aanbieder', 'a.agb_code', 'p.categorie', 'p.code'])
+        .where('p.voorziening', '=', voorziening)
+        .executeTakeFirst();
+      return rij && { aanbieder: rij.aanbieder, agbCode: rij.agb_code, categorie: rij.categorie, code: rij.code };
+    },
+    // De tabel `persoon` is van de module personen: via haar poort (ADR-0025, aanvulling 2026-10-27).
+    bsnVan: async (persoon) => (await personenopslagIn(trx).bsnVan(persoon)) ?? undefined,
+    // De reeksen van migratie 0032: een nummer dat is uitgegeven, komt niet terug, ook niet als de transactie mislukt.
+    volgendToewijzingsnummer: async () => {
+      const { rows } = await sql<{ nummer: string }>`select nextval('toewijzingsnummer_reeks') as nummer`.execute(trx);
+      return Number(rows[0]?.nummer);
+    },
+    volgendeBerichtidentificatie: async () => {
+      const { rows } = await sql<{
+        nummer: string;
+      }>`select nextval('berichtidentificatie_reeks') as nummer`.execute(trx);
+      return String(rows[0]?.nummer);
+    },
+    voegToewijzingToe: async (t) => {
+      await trx
+        .insertInto('toewijzing_aanbieder')
+        .values({
+          id: t.id,
+          aanvraag: t.aanvraag,
+          melding: t.melding,
+          toewijzingsnummer: t.toewijzingsnummer,
+          aanbieder: t.aanbieder,
+          categorie: t.categorie,
+          code: t.code,
+          toegewezen_op: t.toegewezenOp,
+          ingangsdatum: t.ingangsdatum,
+          einddatum: t.einddatum,
+          omvang_volume: t.omvang.volume,
+          omvang_eenheid: t.omvang.eenheid,
+          omvang_frequentie: t.omvang.frequentie,
+          niet_via_berichtenverkeer: t.redenNietViaBerichtenverkeer !== null,
+          reden_niet_via_berichtenverkeer: t.redenNietViaBerichtenverkeer,
+        })
+        .execute();
+    },
+    // De app-rol schrijft de XML en leest haar niet terug (ADR-0038, optie 3A): geen `returning`.
+    voegUitgaandBerichtToe: async (_melding, b) => {
+      await trx
+        .insertInto('uitgaand_bericht')
+        .values({
+          id: b.id,
+          toewijzing: b.toewijzing,
+          soort: b.soort,
+          identificatie: b.identificatie,
+          dagtekening: b.dagtekening,
+          aanleiding: b.aanleiding,
+          inhoud: b.inhoud,
+          gemaakt_op: b.gemaaktOp,
+        })
+        .execute();
+    },
+    toewijzingBij: async (melding) => {
+      const t = await trx
+        .selectFrom('toewijzing_aanbieder')
+        .selectAll()
+        .where('melding', '=', melding)
+        .executeTakeFirst();
+      if (t === undefined) return undefined;
+      const eenheid = eenheidUitOpslag(t.omvang_eenheid);
+      const frequentie = frequentieUitOpslag(t.omvang_frequentie);
+      // De checks van migratie 0032 laten alleen een eenheid en een frequentie uit de lijsten toe.
+      if (eenheid === null || frequentie === null)
+        throw new Error('Onbekende omvang van een toewijzing in de database');
+      return {
+        id: t.id,
+        aanvraag: t.aanvraag,
+        melding: t.melding,
+        toewijzingsnummer: t.toewijzingsnummer,
+        aanbieder: t.aanbieder,
+        categorie: t.categorie,
+        code: t.code,
+        toegewezenOp: new Date(t.toegewezen_op).toISOString(),
+        ingangsdatum: kalenderdatum(t.ingangsdatum),
+        einddatum: kalenderdatum(t.einddatum),
+        omvang: { volume: t.omvang_volume, eenheid, frequentie },
+        redenNietViaBerichtenverkeer: t.niet_via_berichtenverkeer ? t.reden_niet_via_berichtenverkeer : null,
+      };
+    },
+    agbCodeVan: async (aanbieder) =>
+      (await trx.selectFrom('aanbieder').select('agb_code').where('id', '=', aanbieder).executeTakeFirst())?.agb_code,
+    // De app-rol leest van een bericht alleen de kop, nooit de XML (migratie 0032).
+    berichtenVan: async (toewijzing) => {
+      const rijen = await trx
+        .selectFrom('uitgaand_bericht as b')
+        .leftJoin('retourbericht as r', 'r.bericht', 'b.id')
+        .select(['b.id', 'r.uitkomst'])
+        .where('b.toewijzing', '=', toewijzing)
+        .orderBy('b.gemaakt_op')
+        .orderBy('b.id')
+        .execute();
+      return rijen.map((r) => ({
+        id: r.id,
+        retour: r.uitkomst === 'goedgekeurd' || r.uitkomst === 'afgekeurd' ? r.uitkomst : null,
+      }));
+    },
+    naamVanAanbieder: async (aanbieder) =>
+      (await trx.selectFrom('aanbieder').select('naam').where('id', '=', aanbieder).executeTakeFirst())?.naam,
+    // De stand is afgeleid (ADR-0038, optie 2A): uit de pogingen en het retourbericht. Geen XML en geen identificatie.
+    berichtstandenVan: async (toewijzing) => {
+      const rijen = await trx
+        .selectFrom('uitgaand_bericht as b')
+        .leftJoin('retourbericht as r', 'r.bericht', 'b.id')
+        .select((eb) => [
+          'b.aanleiding',
+          'b.gemaakt_op',
+          'r.uitkomst',
+          'r.retourcodes',
+          eb
+            .exists(
+              eb
+                .selectFrom('verzendpoging as p')
+                .select('p.bericht')
+                .whereRef('p.bericht', '=', 'b.id')
+                .where('p.uitkomst', '=', 'aangenomen'),
+            )
+            .as('aangenomen'),
+        ])
+        .where('b.toewijzing', '=', toewijzing)
+        .orderBy('b.gemaakt_op')
+        .orderBy('b.id')
+        .execute();
+      return rijen.map((r) => ({
+        aanleiding: r.aanleiding === 'opnieuw versturen' ? r.aanleiding : 'bekendmaking',
+        gemaaktOp: new Date(r.gemaakt_op).toISOString(),
+        stand: standVan(
+          r.aangenomen ? [{ uitkomst: 'aangenomen', tijdstip: '' }] : [],
+          r.uitkomst === 'goedgekeurd' || r.uitkomst === 'afgekeurd' ? { uitkomst: r.uitkomst } : undefined,
+        ),
+        retourcodes: r.retourcodes ?? [],
+      }));
     },
     voegAanvraagToe: async (a) => {
       await trx

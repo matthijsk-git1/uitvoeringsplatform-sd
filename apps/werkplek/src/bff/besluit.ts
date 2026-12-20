@@ -21,6 +21,13 @@ export const VERPLICHTE_DELEN = ['motivering', 'ingangsdatum', 'einddatum', 'omv
 const deelSchema = z.enum(VERPLICHTE_DELEN);
 export type VerplichtDeel = z.infer<typeof deelSchema>;
 
+/**
+ * De eenheden en frequenties van een omvang: de lijsten van de API (R-028, R-031; iWmo 3.2). Een andere waarde weigert
+ * de API met 422.
+ */
+export const EENHEDEN = ['minuut', 'uur', 'etmaal', 'dagdeel', 'stuks (output)', 'euro', 'stuks (inspanning)'] as const;
+export const FREQUENTIES = ['per dag', 'per week', 'per maand', 'totaal'] as const;
+
 const conceptSchema = z.object({
   versie: z.number().int(),
   motivering: z.string().nullable(),
@@ -31,6 +38,8 @@ const conceptSchema = z.object({
     eenheid: z.string().nullable(),
     frequentie: z.string().nullable(),
   }),
+  /** Niet null: de toewijzing gaat niet via het berichtenverkeer (R-031). Het scherm daarvoor volgt (stap C6). */
+  redenNietViaBerichtenverkeer: z.string().nullable(),
   opgeslagenOp: z.string(),
   ontbreekt: z.array(deelSchema),
 });
@@ -51,6 +60,24 @@ const vastSchema = z.object({
 const standSchema = z.enum(['concept', 'wacht op toets', 'teruggestuurd', 'wacht op vaststellen', 'bekendgemaakt']);
 export type Stand = z.infer<typeof standSchema>;
 
+/** De afgeleide stand van een bericht voor de aanbieder (ADR-0038, optie 2A). */
+const berichtSchema = z.object({
+  aanleiding: z.enum(['bekendmaking', 'opnieuw versturen']),
+  gemaaktOp: z.string(),
+  stand: z.enum(['te versturen', 'wacht op retour', 'goedgekeurd', 'afgekeurd']),
+  retourcodes: z.array(z.string()),
+});
+
+const toewijzingSchema = z.object({
+  toewijzingsnummer: z.number().int(),
+  aanbieder: z.string(),
+  redenNietViaBerichtenverkeer: z.string().nullable(),
+  berichten: z.array(berichtSchema),
+});
+
+export type Toewijzing = z.infer<typeof toewijzingSchema>;
+export type BerichtVoorAanbieder = z.infer<typeof berichtSchema>;
+
 const metAanvraagSchema = z.object({
   aanvraag: aanvraagSchema,
   toets: z.enum(['altijd', 'nooit']),
@@ -60,6 +87,8 @@ const metAanvraagSchema = z.object({
   concept: conceptSchema.nullable(),
   /** De reden van de laatste toets, als die terugstuurde (R-029). */
   teruggestuurd: z.object({ reden: z.string(), op: z.string() }).nullable(),
+  /** Na het bekendmaken: de toewijzing voor de aanbieder en de stand van haar berichten (R-031, R-032). */
+  toewijzing: toewijzingSchema.nullish(),
 });
 
 /**
@@ -87,6 +116,9 @@ export interface Conceptinvoer {
   ingangsdatum: string | null;
   einddatum: string | null;
   omvang: { volume: number | null; eenheid: string | null; frequentie: string | null };
+  /** R-031: alleen met een reden; het scherm geeft door wat er al stond. */
+  nietViaBerichtenverkeer?: boolean;
+  redenNietViaBerichtenverkeer?: string | null;
 }
 
 /**

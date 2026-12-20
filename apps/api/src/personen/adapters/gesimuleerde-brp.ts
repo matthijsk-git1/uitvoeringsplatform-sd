@@ -21,13 +21,18 @@ export class GesimuleerdeBrp implements Brp {
   }
 }
 
-/** Wat de BRP over een testinwoner geeft: naam, geboortedatum en adres; niet zijn herkomst in de testset. */
+/** Wat de BRP over een testinwoner geeft: naam, geslacht, geboortedatum en adres; niet zijn herkomst in de testset. */
 export const alsBrpPersoon = (inwoner: Testinwoner): BrpPersoon => ({
   voornamen: inwoner.voornamen,
   achternaam: inwoner.achternaam,
+  ...(inwoner.voorvoegsel === undefined ? {} : { voorvoegsel: inwoner.voorvoegsel }),
+  geslachtsnaam: inwoner.geslachtsnaam,
+  geslacht: inwoner.geslacht,
   geboortedatum: inwoner.geboortedatum,
   straat: inwoner.straat,
   huisnummer: inwoner.huisnummer,
+  huisnummerGetal: inwoner.huisnummerGetal,
+  ...(inwoner.huisletter === undefined ? {} : { huisletter: inwoner.huisletter }),
   postcode: inwoner.postcode,
   woonplaats: inwoner.woonplaats,
 });

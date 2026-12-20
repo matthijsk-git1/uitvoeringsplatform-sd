@@ -13,7 +13,7 @@ import { GeenInwoner, type Inwoner } from './melding-indienen.js';
 
 const DOEL: Doel = 'eigen zaak volgen';
 
-/** De velden van een regel in het antwoord, met een test erop (ADR-0024, aanvulling 2026-12-03). Geen ID, naam of tijd. */
+/** De velden van een regel in het antwoord, met een test erop (ADR-0024, aanvulling 2026-12-03). Geen ID, naam van een persoon of tijd; de naam van de aanbieder wel (R-031, K6). */
 export const RAADPLEGINGEN_VELDEN = [
   'datum',
   'rol',
@@ -22,6 +22,9 @@ export const RAADPLEGINGEN_VELDEN = [
   'aantal',
   'meldingsdatum',
 ] as const satisfies readonly (keyof Raadpleging)[];
+
+/** Het ene veld dat er alleen bij een verstrekking aan de aanbieder bij komt: de naam van de aanbieder (R-031, K6). */
+export const RAADPLEGING_VELD_BIJ_VERSTREKKING = 'aanbieder' as const satisfies keyof Raadpleging;
 
 export interface Raadplegingenopslag {
   /** Elke auditregel die over deze persoon gaat (ADR-0036: afgeleid per objecttype), in willekeurige volgorde. */
@@ -56,7 +59,15 @@ export class RaadplegingenBekijken {
       });
       // Veld voor veld uit de samenvatting, niets met `...` (ADR-0024, aanvulling 2026-12-03).
       return samenvatten(sporen, { persoon, inlog: inwoner.id }).map(
-        ({ datum, rol, wat, doel, aantal, meldingsdatum }) => ({ datum, rol, wat, doel, aantal, meldingsdatum }),
+        ({ datum, rol, wat, doel, aantal, meldingsdatum, aanbieder }) => ({
+          datum,
+          rol,
+          wat,
+          doel,
+          aantal,
+          meldingsdatum,
+          ...(aanbieder === undefined ? {} : { aanbieder }),
+        }),
       );
     });
   }

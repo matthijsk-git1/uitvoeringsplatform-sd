@@ -43,7 +43,7 @@ spec:
         - name: postgres
           # Gelijk aan infra/compose/docker-compose.yml (bewaakt door
           # scripts/ci/controleer-k8s-images.mjs); Dependabot werkt het daar bij.
-          image: postgres:19.0@sha256:4ea94de574c17f0372722806c949757050fbb1cd7648410fe45d6bba275cc00e
+          image: postgres:19.0@sha256:ffa9a6909478743bc0d0ad74a0540bba05b2986730665aa4ad8b092ec0422553
           args:
             - -c
             - ssl=on
@@ -66,8 +66,8 @@ spec:
                   key: POSTGRES_ADMIN_PASSWORD
             - name: POSTGRES_DB
               value: beheer
-          # Voor het init-script: APP_<GEMEENTE>_PASSWORD, KENNISGEVER_<GEMEENTE>_PASSWORD en
-          # TEAMBEHEER_<GEMEENTE>_PASSWORD (ADR-0035).
+          # Voor het init-script: APP_<GEMEENTE>_PASSWORD, KENNISGEVER_<GEMEENTE>_PASSWORD,
+          # TEAMBEHEER_<GEMEENTE>_PASSWORD (ADR-0035) en KETENVERZENDER_<GEMEENTE>_PASSWORD (ADR-0038).
           envFrom:
             - secretRef:
                 name: database-gemeenten
@@ -75,6 +75,8 @@ spec:
                 name: database-kennisgever
             - secretRef:
                 name: database-teambeheer
+            - secretRef:
+                name: database-ketenverzender
           ports:
             - name: postgres
               containerPort: 5432

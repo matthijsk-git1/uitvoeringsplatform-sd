@@ -5,6 +5,7 @@ import { Link } from '@nl-design-system-candidate/link-react/css';
 import { Paragraph } from '@nl-design-system-candidate/paragraph-react/css';
 import { Kaart } from '@uitvoeringsplatform/design-system/kaart';
 import { Keuzegroep } from '@uitvoeringsplatform/design-system/keuzegroep';
+import { Keuzelijst } from '@uitvoeringsplatform/design-system/keuzelijst';
 // Een mededeling, zoals een fout of een bevestiging; niet te verwarren met een Wmo-melding.
 import { Mededeling } from '@uitvoeringsplatform/design-system/mededeling';
 import { Veld } from '@uitvoeringsplatform/design-system/veld';
@@ -17,9 +18,12 @@ import {
   biedAan,
   type Concept,
   type Conceptinvoer,
+  EENHEDEN,
+  FREQUENTIES,
   haalBeschikking,
   registreerAanvraag,
   slaConceptOp,
+  type Toewijzing,
   type Uitkomst,
   type Voorziening,
   type Weg,
@@ -76,8 +80,8 @@ const CONCEPTFOUTEN: Record<string, string> = {
   'einddatum is geen datum': 'De einddatum is geen datum.',
   'einddatum voor de ingangsdatum': 'De einddatum ligt vóór de ingangsdatum.',
   'volume is geen positief geheel getal': 'Het volume is geen heel getal boven nul.',
-  'eenheid te lang': 'De eenheid is te lang: hoogstens 40 tekens.',
-  'frequentie te lang': 'De frequentie is te lang: hoogstens 40 tekens.',
+  'eenheid staat niet in de lijst': 'Kies een eenheid uit de lijst.',
+  'frequentie staat niet in de lijst': 'Kies een frequentie uit de lijst.',
 };
 
 function conceptfout(
@@ -276,6 +280,8 @@ interface Formulier {
   volume: string;
   eenheid: string;
   frequentie: string;
+  /** Leeg: de toewijzing gaat als bericht naar de aanbieder. Gevuld: niet via het berichtenverkeer (R-031, OP003). */
+  redenNietVia: string;
 }
 
 const formulierVan = (concept: Concept | null): Formulier => ({
@@ -285,12 +291,17 @@ const formulierVan = (concept: Concept | null): Formulier => ({
   volume: concept?.omvang.volume === null || concept === null ? '' : String(concept.omvang.volume),
   eenheid: concept?.omvang.eenheid ?? '',
   frequentie: concept?.omvang.frequentie ?? '',
+  redenNietVia: concept?.redenNietViaBerichtenverkeer ?? '',
 });
 
 const leeg = (tekst: string): string | null => (tekst.trim() === '' ? null : tekst.trim());
 
-/** Het formulier als invoer voor de API; undefined als het volume geen getal is. */
+/**
+ * Het formulier als invoer voor de API; undefined als het volume geen getal is. "Niet via het berichtenverkeer"
+ * (R-031, B-002 OP003): een ingevulde reden zet het aan, een lege reden zet het uit.
+ */
 function invoerVan(f: Formulier): Conceptinvoer | undefined {
+  const reden = leeg(f.redenNietVia);
   const volume = f.volume.trim() === '' ? null : Number(f.volume.trim());
   if (volume !== null && !Number.isFinite(volume)) return undefined;
   return {
@@ -298,6 +309,7 @@ function invoerVan(f: Formulier): Conceptinvoer | undefined {
     ingangsdatum: leeg(f.ingangsdatum),
     einddatum: leeg(f.einddatum),
     omvang: { volume, eenheid: leeg(f.eenheid), frequentie: leeg(f.frequentie) },
+    ...(reden === null ? {} : { nietViaBerichtenverkeer: true, redenNietViaBerichtenverkeer: reden }),
   };
 }
 
@@ -415,6 +427,8 @@ function Voorbereiden({
         )}
       </Kaart>
 
+      {b.toewijzing && <ToewijzingAanAanbieder toewijzing={b.toewijzing} />}
+
       <Beschikkingdelen vast={b.vast} />
 
       {afgerond ? (
@@ -475,28 +489,45 @@ function Voorbereiden({
                 />
               )}
             </Veld>
-            <Veld id="concept-eenheid" label="Omvang: eenheid" uitleg="Zoals: uur.">
+            {/* Uit de lijsten van de standaard (R-031): de toewijzing voor de aanbieder neemt ze over. Een keuzelijst
+                kent geen alleen-lezen; tijdens het opslaan verandert de keuze niet. */}
+            <Veld id="concept-eenheid" label="Omvang: eenheid">
               {(koppeling) => (
-                <input
-                  type="text"
-                  autoComplete="off"
-                  className="uitvoeringsplatform-veld__kort"
-                  {...koppeling}
-                  value={formulier.eenheid}
-                  onChange={(e) => zet('eenheid')(e.target.value)}
-                  readOnly={bezig}
+                <Keuzelijst
+                  koppeling={koppeling}
+                  leeg="Kies een eenheid"
+                  opties={EENHEDEN.map((e) => ({ waarde: e, label: e }))}
+                  gekozen={formulier.eenheid}
+                  onKies={(waarde) => {
+                    if (!bezig) zet('eenheid')(waarde);
+                  }}
                 />
               )}
             </Veld>
-            <Veld id="concept-frequentie" label="Omvang: frequentie" uitleg="Zoals: per week.">
+            <Veld id="concept-frequentie" label="Omvang: frequentie">
               {(koppeling) => (
-                <input
-                  type="text"
-                  autoComplete="off"
-                  className="uitvoeringsplatform-veld__kort"
+                <Keuzelijst
+                  koppeling={koppeling}
+                  leeg="Kies een frequentie"
+                  opties={FREQUENTIES.map((f) => ({ waarde: f, label: f }))}
+                  gekozen={formulier.frequentie}
+                  onKies={(waarde) => {
+                    if (!bezig) zet('frequentie')(waarde);
+                  }}
+                />
+              )}
+            </Veld>
+            <Veld
+              id="concept-niet-via-berichtenverkeer"
+              label="Reden om de toewijzing niet via het berichtenverkeer te sturen (optioneel)"
+              uitleg="Laat dit leeg als de toewijzing na het besluit als bericht naar de aanbieder gaat. Vul je een reden in, dan gaat er geen bericht naar de aanbieder en regel je de opdracht zelf. De reden staat niet in de beschikking."
+            >
+              {(koppeling) => (
+                <textarea
                   {...koppeling}
-                  value={formulier.frequentie}
-                  onChange={(e) => zet('frequentie')(e.target.value)}
+                  rows={3}
+                  value={formulier.redenNietVia}
+                  onChange={(e) => zet('redenNietVia')(e.target.value)}
                   readOnly={bezig}
                 />
               )}
@@ -552,6 +583,50 @@ export function Conceptinhoud({ concept }: { concept: Concept }) {
         <Paragraph>Niet ingevuld.</Paragraph>
       ) : (
         <Paragraph className="uitvoeringsplatform-vrije-tekst">{concept.motivering}</Paragraph>
+      )}
+    </Kaart>
+  );
+}
+
+const BERICHTSTAND: Record<Toewijzing['berichten'][number]['stand'], string> = {
+  'te versturen': 'Staat klaar om te versturen',
+  'wacht op retour': 'Verstuurd; wacht op het retourbericht van de aanbieder',
+  goedgekeurd: 'Goedgekeurd door de aanbieder',
+  afgekeurd: 'Afgekeurd door de aanbieder',
+};
+
+/**
+ * De toewijzing na het bekendmaken (R-031, R-032; stap C6): het nummer, de aanbieder en per bericht de stand. Geen
+ * kenmerk van het bericht en niets van de cliënt. Opnieuw versturen doet de consulent vanuit de taak (Mijn taken).
+ */
+export function ToewijzingAanAanbieder({ toewijzing }: { toewijzing: Toewijzing }) {
+  return (
+    <Kaart titel="Toewijzing aan de aanbieder">
+      <dl className="uitvoeringsplatform-gegevens">
+        <dt>Aanbieder</dt>
+        <dd>{toewijzing.aanbieder}</dd>
+        <dt>Toewijzingsnummer</dt>
+        <dd>{toewijzing.toewijzingsnummer}</dd>
+      </dl>
+      {toewijzing.redenNietViaBerichtenverkeer !== null ? (
+        <>
+          <Paragraph>
+            Deze toewijzing gaat niet via het berichtenverkeer. Er is geen bericht naar de aanbieder.
+          </Paragraph>
+          <Paragraph>Reden:</Paragraph>
+          <Paragraph className="uitvoeringsplatform-vrije-tekst">{toewijzing.redenNietViaBerichtenverkeer}</Paragraph>
+        </>
+      ) : (
+        <ul aria-label="Berichten naar de aanbieder">
+          {toewijzing.berichten.map((b) => (
+            <li key={b.gemaaktOp}>
+              {b.aanleiding === 'bekendmaking' ? 'Toewijzingsbericht' : 'Opnieuw verstuurd'} van {tijdstip(b.gemaaktOp)}
+              : {BERICHTSTAND[b.stand]}
+              {b.stand === 'afgekeurd' && b.retourcodes.length > 0 && ` (retourcode ${b.retourcodes.join(', ')})`}.
+              {b.stand === 'afgekeurd' && ' Opnieuw versturen kan vanuit de taak in Mijn taken.'}
+            </li>
+          ))}
+        </ul>
       )}
     </Kaart>
   );

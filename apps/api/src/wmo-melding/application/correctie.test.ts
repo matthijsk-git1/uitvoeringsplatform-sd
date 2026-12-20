@@ -142,7 +142,14 @@ describe('correctie van het verslag (golden cases GC-058 t/m GC-061)', () => {
     ]);
     const { taken } = await t.melding.inzien(C15, 'M-1');
     expect(taken).toEqual([
-      { id: 'taak-CV-1', soort: 'correctieverzoek', correctieverzoek: 'CV-1', status: 'open', eigenaar: 'C-15' },
+      {
+        id: 'taak-CV-1',
+        soort: 'correctieverzoek',
+        correctieverzoek: 'CV-1',
+        retourbericht: null,
+        status: 'open',
+        eigenaar: 'C-15',
+      },
     ]);
     const versie = (await t.concept.inzien(C15, 'M-1')).versies;
     expect(versie.map((v) => [v.versie, v.status])).toEqual([[1, 'verstrekt']]);

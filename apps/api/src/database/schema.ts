@@ -44,6 +44,13 @@ export interface Schema {
   aanbieding: AanbiedingTabel;
   toets: ToetsTabel;
   beschikking: BeschikkingTabel;
+  aanbieder: AanbiederTabel;
+  voorziening_product: VoorzieningProductTabel;
+  toewijzing_aanbieder: ToewijzingAanbiederTabel;
+  uitgaand_bericht: UitgaandBerichtTabel;
+  verzendpoging: VerzendpogingTabel;
+  retourbericht: RetourberichtTabel;
+  nagebootste_keten_aanwijzing: NagebootsteKetenAanwijzingTabel;
 }
 
 export interface MeldingTabel {
@@ -110,13 +117,17 @@ export interface BetrokkenheidTabel {
  */
 export interface TaakTabel {
   id: Generated<string>;
-  /** mogelijke dubbele persoon | overdracht | correctieverzoek; een check per soort bepaalt de verplichte kolommen. */
+  /** mogelijke dubbele persoon | overdracht | correctieverzoek | retourbericht; een check per soort bepaalt de verplichte kolommen. */
   soort: string;
   melding: string;
   persoon: string | null;
   kandidaat: string | null;
   /** Bij een taak correctieverzoek: het verzoek. */
   correctieverzoek: string | null;
+  /** Bij een taak retourbericht: het uitgaande bericht waar ze over gaat (R-032; migratie 0034). */
+  uitgaand_bericht: ColumnType<string | null, string | null | undefined, never>;
+  /** Bij een taak retourbericht: afgekeurd | uitgebleven. */
+  aanleiding: ColumnType<string | null, string | null | undefined, never>;
   aangemaakt: Generated<Date>;
 }
 
@@ -477,6 +488,8 @@ export interface GemeenteInstellingTabel {
   functie: string | null;
   /** De verwijzing naar het mandaatbesluit (R-030); null als ze ontbreekt, en dan weigert vaststellen. */
   mandaatbesluit: string | null;
+  /** De afzender in een bericht aan de keten, vier cijfers (R-031; migratie 0032); synthetisch. */
+  gemeentecode: string | null;
 }
 
 /** De lijst met voorzieningen van de gemeente (R-025, R-028; PL3). Alleen de beheerrol schrijft. */
@@ -557,4 +570,100 @@ export interface BeschikkingTabel {
   bekendgemaakt_op: ColumnType<Date, string, never>;
   /** Intern ID van de besluitvormer; staat niet op de beschikking (R-030). */
   vastgesteld_door: string;
+}
+
+/** De nagebootste aanbieder van de gemeente (R-031, K8; migratie 0032). Alleen de beheerrol schrijft. */
+export interface AanbiederTabel {
+  id: string;
+  naam: string;
+  /** Synthetische AGB-code, acht cijfers. */
+  agb_code: string;
+}
+
+/** Per voorziening de aanbieder en het product voor het toewijzingsbericht (R-031). Alleen de beheerrol schrijft. */
+export interface VoorzieningProductTabel {
+  voorziening: string;
+  aanbieder: string;
+  /** De productcategorie van de standaard, twee cijfers. */
+  categorie: string;
+  /** De eigen productcode van de gemeente, hoogstens vijf posities. */
+  code: string;
+}
+
+/**
+ * De toewijzing aan de aanbieder voor één beschikking (R-031; ADR-0038, optie 2A). Alleen toevoegen. Niet de
+ * toewijzing van een melding aan een consulent (`toewijzing`).
+ */
+export interface ToewijzingAanbiederTabel {
+  id: Generated<string>;
+  /** De beschikking; haar sleutel is de aanvraag. */
+  aanvraag: string;
+  melding: string;
+  /** Uit `toewijzingsnummer_reeks`; uniek binnen de gemeente, blijft gelijk bij opnieuw versturen (R-033). */
+  toewijzingsnummer: number;
+  aanbieder: string;
+  categorie: string;
+  code: string;
+  /** [P] Het tijdstip van bekendmaken. */
+  toegewezen_op: ColumnType<Date, string, never>;
+  ingangsdatum: string;
+  einddatum: string;
+  omvang_volume: number;
+  /** Een eenheid uit `EENHEDEN` (domein), met een check. */
+  omvang_eenheid: string;
+  /** Een frequentie uit `FREQUENTIES` (domein), met een check. */
+  omvang_frequentie: string;
+  /** OP003: dan is er geen uitgaand bericht. */
+  niet_via_berichtenverkeer: Generated<boolean>;
+  reden_niet_via_berichtenverkeer: string | null;
+}
+
+/**
+ * Eén bericht in de uitgaande wachtrij (R-031, R-033). Alleen toevoegen; de stand wordt afgeleid uit de pogingen en
+ * het retourbericht. De app-rol schrijft `inhoud` en leest haar niet; alleen de verzender leest de XML.
+ */
+export interface UitgaandBerichtTabel {
+  id: Generated<string>;
+  toewijzing: string;
+  /** WMO301 */
+  soort: string;
+  /** Uit `berichtidentificatie_reeks`; uniek per soort (TR056). */
+  identificatie: string;
+  /** De dag waarop het bericht is gemaakt, in Nederlandse tijd. */
+  dagtekening: string;
+  /** bekendmaking | opnieuw versturen */
+  aanleiding: string;
+  /** De XML als momentopname; bevat persoonsgegevens: nooit loggen. */
+  inhoud: string;
+  gemaakt_op: ColumnType<Date, string, never>;
+}
+
+/** Een poging om een bericht aan te bieden (ADR-0038, optie 4A). Hoogstens één `aangenomen` per bericht. */
+export interface VerzendpogingTabel {
+  bericht: string;
+  volgnummer: number;
+  tijdstip: ColumnType<Date, string, never>;
+  /** aangenomen | transportfout */
+  uitkomst: string;
+}
+
+/** Het retourbericht bij één uitgaand bericht (R-032; IV028: precies één). */
+export interface RetourberichtTabel {
+  bericht: string;
+  /** goedgekeurd | afgekeurd */
+  uitkomst: string;
+  retourcodes: ColumnType<string[], string[] | undefined, never>;
+  identificatie_retour: string;
+  dagtekening_retour: string;
+  ontvangen_op: ColumnType<Date, string, never>;
+}
+
+/**
+ * Wat de nagebootste keten doet met de berichten van één aanvraag (ADR-0038, optie 5A; migratie 0033). Zonder rij:
+ * goedkeuren. Alleen de beheerrol schrijft; de verzender leest.
+ */
+export interface NagebootsteKetenAanwijzingTabel {
+  aanvraag: string;
+  /** goedkeuren | afkeuren | geen antwoord | transportfout */
+  gedrag: string;
 }

@@ -6,6 +6,7 @@ import type { GemeenteDatabases } from '../../../gemeente/gemeente-databases.js'
 import type { Verdeelopslag, Verdeeltransacties } from '../../application/verdeelopslag.js';
 import { kalenderdatum } from '../../domain/kalenderdatum.js';
 import { parseStatus } from '../../domain/status.js';
+import { TAAKSOORTEN } from '../../domain/taak.js';
 import { parseTeamrol } from '../../domain/team.js';
 import type { Verdeelregel } from '../../domain/verdelen.js';
 import { vertaalLockTimeout } from './lock-timeout.js';
@@ -150,10 +151,24 @@ function opslagIn(trx: Transaction<Schema>, gemeente: GemeenteId): Verdeelopslag
         await trx
           .selectFrom('melding')
           .select(['id', 'status'])
+          // Een open taak telt, ook bij een afgeronde melding (ADR-0038, optie 6A).
+          .select((eb) =>
+            eb
+              .exists(
+                eb
+                  .selectFrom('taak')
+                  .leftJoin('taakafhandeling', 'taakafhandeling.taak', 'taak.id')
+                  .select('taak.id')
+                  .whereRef('taak.melding', '=', 'melding.id')
+                  .where('taakafhandeling.taak', 'is', null)
+                  .where('taak.soort', 'in', TAAKSOORTEN),
+              )
+              .as('open_taak'),
+          )
           .where('team', '=', team)
           .where('toegewezen_aan', '=', consulent)
           .execute()
-      ).map((r) => ({ id: r.id, status: parseStatus(r.status) })),
+      ).map((r) => ({ id: r.id, status: parseStatus(r.status), openTaak: Boolean(r.open_taak) })),
     voegTaakToe: async (taak) => {
       await trx.insertInto('taak').values({ soort: taak.soort, melding: taak.melding }).execute();
     },

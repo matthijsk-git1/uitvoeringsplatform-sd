@@ -41,7 +41,7 @@ herstelpod_uitkomst() { # wat, verwacht, uitvoer van kubectl run
   fi
 }
 
-# Van werkplek en portaal (alpine, met nc) en van API, BFF's en kennisgever (distroless: alleen node).
+# Van werkplek en portaal (alpine, met nc) en van API, BFF's, kennisgever en ketenverzender (distroless: alleen node).
 # Elke sonde schrijft open of dicht; verder niets.
 vanuit_nginx() { # deployment, host, poort
   k -n "$NS" exec "deploy/$1" -c "$1" -- sh -c \
@@ -160,6 +160,14 @@ controle "kennisgever -> keycloak:8443" dicht kennisgever keycloak 8443
 controle "kennisgever -> objectopslag:8443" dicht kennisgever objectopslag 8443
 controle "kennisgever -> internet (1.1.1.1:443)" dicht kennisgever 1.1.1.1 443
 controle "kennisgever -> internet (1.1.1.1:25, SMTP)" dicht kennisgever 1.1.1.1 25
+# De ketenverzender (ADR-0038): alleen naar postgres (als de eigen rol). De keten is nagebootst in het proces zelf,
+# dus geen weg naar buiten, en ook niet naar de API, Keycloak, de objectopslag of Mailpit.
+controle "ketenverzender -> postgres:5432" open ketenverzender postgres 5432
+controle "ketenverzender -> api:3000" dicht ketenverzender api 3000
+controle "ketenverzender -> keycloak:8443" dicht ketenverzender keycloak 8443
+controle "ketenverzender -> objectopslag:8443" dicht ketenverzender objectopslag 8443
+controle "ketenverzender -> mailpit:1025" dicht ketenverzender mailpit 1025
+controle "ketenverzender -> internet (1.1.1.1:443)" dicht ketenverzender 1.1.1.1 443
 controle "api -> mailpit:1025" dicht api mailpit 1025
 controle "bff -> mailpit:1025" dicht bff mailpit 1025
 controle "bff-portaal -> mailpit:1025" dicht bff-portaal mailpit 1025

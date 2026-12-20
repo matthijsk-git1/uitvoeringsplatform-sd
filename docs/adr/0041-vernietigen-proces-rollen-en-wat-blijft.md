@@ -1,0 +1,155 @@
+# ADR-0041: Vernietigen: het proces, de rollen en wat er blijft
+
+- Status: besloten
+- Datum: 2026-12-20
+- Beslisser: Matthijs, 2026-12-20 ("Goedgekeurd!", op de voorstellen van ADR-0040 en ADR-0041). Het plan staat in `docs/ontwerp/plan-stap-10.md` (besloten 2026-12-20);
+  dit ADR werkt ST5, ST6 en ST7 uit voor fase C. Akkoord op dit ADR is ook het moment om fase C uit te stellen (ST2); dat is niet gebeurd, fase C gaat door.
+
+## Context
+
+R-035 en R-036 (`docs/context/archief/regels.md`) zeggen wat er moet gelden: een afgeleide vernietigingslijst, een
+controle door de teamleider, vernietigen als beheercommando met een verklaring, auditregels die blijven, en een
+herstel dat vernietigde zaken niet terugbrengt. Dit ADR zegt hoe.
+
+- [F] Vernietigen als de bewaartermijn voorbij is (B-022 art. 5.3), volgens een procesbeschrijving en met een
+  verklaring (B-039 art. 4.1; B-038 art. 4.1 en 4.2).
+- [F] Vernietigen is het enige in het platform dat niet terug te draaien is. Elke andere tabel van een zaak groeit
+  alleen; geen databaserol behalve de eigenaar mag nu verwijderen (ADR-0012).
+- [F] Documenten liggen in een bucket per gemeente met Object Lock in `GOVERNANCE`; alleen de sleutel beheer mag de
+  lock omzeilen, en de API heeft die sleutel niet (ADR-0030).
+- [F] Back-up en herstel draaien als beheercommando in een kortlevende pod met het image van de API, als de
+  beheerrol, met een auditregel met het actortype `beheer` (`scripts/cluster/herstel.sh`, herstel-cli). Het herstel
+  bewaart de auditregels van na de back-up (LES-0009).
+- [F] Een schrijvende use case op een melding neemt eerst de lock (ADR-0033).
+- [F] De teamleider ziet in de teamwerkvoorraad vaste velden zonder inhoud, alleen van de eigen teams (ADR-0020).
+- [F] Elk doel hoort bij één rol (R-005, R-024).
+
+## Opties
+
+### 1. Hoe liggen de controle en de verklaring vast?
+
+#### Optie 1A: drie tabellen waaraan alleen wordt toegevoegd
+`vernietigingsoordeel` (de zaak, akkoord of uitzondering, de reden en de einddatum bij een uitzondering, door wie,
+wanneer, en de laatste wijziging van de zaak op dat moment) en `vernietigingsverklaring` (R-036), en de lijst zelf
+afgeleid. Het laatste oordeel telt; een akkoord geldt alleen zolang de laatste wijziging van de zaak gelijk is aan
+die in het oordeel.
+- Voor: afleiden in plaats van bijwerken (ADR-0029); "het akkoord vervalt" is geen handeling maar een vergelijking,
+  dus het kan niet vergeten worden. [P]
+- Voor: een oordeel verwijst naar de zaak met een ID zonder vreemde sleutel naar `melding`, zodat het na het
+  vernietigen kan blijven staan als deel van het bewijs. [P]
+- Tegen: het oordeel overleeft de zaak; het bevat het ID van de teamleider en een vrije reden. De reden mag geen
+  persoonsgegevens van de inwoner bevatten; dat is niet af te dwingen. [Q] voor de privacy officer.
+
+#### Optie 1B: een stand per zaak die wordt bijgewerkt
+- Voor: eenvoudig te lezen. [P]
+- Tegen: bijwerken; "vervalt bij een nieuwe vastlegging" moet dan in elke schrijvende use case. [F]
+
+### 2. Met welk doel werkt de teamleider?
+
+#### Optie 2A: een nieuw doel `bewaartermijn bewaken` bij de rol `teamleider`
+- Voor: één doel per rol blijft gelden; de inwoner ziet in "wie zag mijn gegevens" waarvoor er gekeken is. [P]
+- Tegen: een derde doel voor de teamleider. De grondslag is B-022 art. 5.3 en B-001 art. 5.3.4 [A, eigen lezing].
+
+#### Optie 2B: `termijnen bewaken`
+- Voor: geen nieuw doel. [P]
+- Tegen: dat doel gaat over de onderzoeks- en de beslistermijn; de tekst in het portaal klopt dan niet. [F]
+
+### 3. Als wie draait het beheercommando?
+
+#### Optie 3A: een eigen databaserol `vernietiger_<gemeente>`
+Mag verwijderen uit de tabellen van een zaak en toevoegen aan `vernietigingsverklaring` en `audit`; mag niets
+lezen wat het daarvoor niet nodig heeft, en niets aan `audit` veranderen of verwijderen. Het wachtwoord staat
+alleen in de pod van het commando.
+- Voor: de minste rechten; de rol kan de audit niet aantasten, wat de eigenaar wel kan. [P]
+- Voor: zoals `kennisgever_`, `teambeheer_` en `ketenverzender_` (ADR-0031, ADR-0035, ADR-0038). [F]
+- Tegen: een vierde rol per gemeente; een volume van daarvoor moet weg (`pnpm infra:down`), en het herstel moet de
+  rol kennen. [F]
+
+#### Optie 3B: de beheerrol, zoals het herstel
+- Voor: geen nieuwe rol. [F]
+- Tegen: de eigenaar mag alles, ook de audit wijzigen; een fout in het commando heeft geen tweede grens. [F]
+
+### 4. In welke volgorde gaan database en objectopslag?
+
+#### Optie 4A: eerst de database in één transactie per zaak, dan de objecten, met een rij die bijhoudt wat nog moet
+De transactie neemt de lock op de melding, toetst opnieuw (op de lijst, akkoord, akkoord niet vervallen), schrijft
+de verklaring en de auditregel, legt per document de objectsleutel vast in `te_vernietigen_object`, en verwijdert
+de rijen. Daarna verwijdert het commando de objecten met alle versies en schrapt de rij. Een volgende run maakt af
+wat bleef liggen.
+- Voor: na de transactie is de zaak voor iedereen weg; een object dat blijft liggen, is onbereikbaar via de API en
+  staat op een lijst die een controle kan lezen. [P]
+- Tegen: tussen de twee stappen bestaat het object nog. De verklaring zegt dan "vernietigd" terwijl de inhoud er
+  nog is. [P] De verklaring krijgt een tijdstip "objecten verwijderd"; pas dan is ze compleet.
+
+#### Optie 4B: eerst de objecten, dan de database
+- Voor: de verklaring ontstaat pas als alles weg is. [P]
+- Tegen: valt het commando ertussen stil, dan wijst een document in de database naar niets, zonder verklaring. [P]
+
+### 5. Wat doet het herstel?
+
+#### Optie 5A: de verklaringen en de oordelen bewaren zoals de audit, en opnieuw vernietigen
+Herstel-cli bewaart `vernietigingsverklaring`, `vernietigingsoordeel` en `te_vernietigen_object` van na de
+back-up, en verwijdert in dezelfde transactie elke zaak die een verklaring heeft. `oefen-herstel.sh` toetst het met
+een vernietigde zaak; `test-herstel-schema.sh` met een back-up van vóór de migratie.
+- Voor: ST7; vernietigd blijft vernietigd, ook als het herstel slaagt en daarna niemand meer kijkt. [F]
+- Tegen: het herstel krijgt een derde taak naast terugzetten en migreren, en heeft dan zelf verwijderrechten nodig
+  op de tabellen van een zaak; het draait al als de eigenaar. [F]
+- Tegen: de objecten zijn al weg; een teruggezet document zou naar niets wijzen. Omdat de zaak opnieuw weggaat,
+  blijft dat niet staan. [F]
+
+#### Optie 5B: alleen melden
+- Tegen: zie ST7. Niet gekozen in het plan.
+
+### 6. Wie start het commando, en hoe vaak?
+
+#### Optie 6A: een mens, met `pnpm cluster:vernietig <gemeente>`
+Zoals `cluster:herstel`: uitsluitend naar de context `kind-uitvoeringsplatform`, een kortlevende pod, de uitkomst
+op het scherm (hoeveel vernietigd, hoeveel geweigerd en waarom, zonder persoonsgegevens). Zonder `--voer-uit` toont
+het alleen wat het zou doen.
+- Voor: vernietigen is een bewuste handeling; de sleutel en het wachtwoord bestaan alleen tijdens de run. [P]
+- Tegen: het gebeurt alleen als iemand het doet; een akkoord kan blijven liggen. [P] De lijst toont de stand
+  "akkoord, nog niet vernietigd".
+
+#### Optie 6B: een CronJob
+- Tegen: het systeem vernietigt dan uit zichzelf (aanname in het plan: nooit); de sleutel staat blijvend in het
+  cluster. [F]
+
+## Besluit
+
+**1A, 2A, 3A, 4A, 5A en 6A** (besloten 2026-12-20, het voorstel).
+
+- De auditregels van een vernietigde zaak blijven (ST6). De vernietiging schrijft per zaak één regel `vernietigen`
+  met het actortype `beheer`; een overgeslagen zaak één regel `vernietigen geweigerd` met de reden.
+- De verklaring bevat: het ID van de zaak, de categorie met nummer, termijn en grondslag zoals ze golden, de laatste
+  wijziging, de vroegste dag, de aanleiding (nu alleen `termijn verstreken`), wie akkoord gaf en wanneer, het
+  tijdstip, het systeem en de versie, de wijze, het aantal documenten, en het tijdstip waarop de objecten weg waren.
+  Geen naam, geen BSN, geen adres, geen tekst uit de zaak.
+- De persoon gaat mee als er daarna geen melding en geen contactmoment van hem is, in dezelfde transactie.
+- [P] Een zaak zonder team (R-035, open vraag) staat bij geen enkele teamleider op de lijst. De uitvoer van het
+  commando noemt haar als "geen team"; ze gaat niet weg tot een teamleider haar kan beoordelen.
+
+## Gevolgen
+
+- Positief: twee partijen en drie toetsen (de lijst, het akkoord, opnieuw bij het vernietigen); de API krijgt geen
+  recht om te verwijderen en geen sleutel die de lock omzeilt.
+- Positief: de harde regel over de audit verandert niet.
+- Negatief: een vierde databaserol per gemeente, een nieuw commando in het cluster met eigen netwerkbeleid (alleen
+  naar postgres en de objectopslag), en een herstel dat meer doet.
+- Negatief: na het vernietigen wijzen de auditregels van de zaak naar niets. "Wie zag mijn gegevens" toont ze dan
+  niet meer, want de afleiding loopt via de zaak (ADR-0036). De inwoner ziet de zaak en haar raadplegingen
+  tegelijk verdwijnen. [Q] Moet hij de vernietiging zelf kunnen zien? Privacy officer; R-024 in fase C8.
+- Negatief: een back-up van vóór de vernietiging bevat de zaak nog (B-052 par. 1.4). Buiten stap 10.
+- Omkeerbaarheid: het ontwerp is te veranderen; een uitgevoerde vernietiging niet. Daarom draait het commando
+  standaard zonder iets te doen, en is de eerste echte run in het cluster die van `oefen-herstel.sh`, op een zaak
+  die de test zelf maakt.
+
+## Open punten
+
+- [Q] Wie ondertekent de verklaring, en gaat ze naar de archivaris? Archiefcollega.
+- [Q] Moet de procesbeschrijving van B-038 art. 4.1 een document van de gemeente zijn? [P] Een hoofdstuk in
+  `infra/k8s/README.md` beschrijft wat het systeem doet; de gemeente stelt haar eigen beschrijving vast.
+- [Q] Vernietigen op verzoek (B-001 art. 5.3.5): de aanleiding in de verklaring laat ruimte; de regels komen later.
+- [Q] De geschiedenis van de toewijzingen en het team van een vernietigde zaak: gaat mee met de zaak; de
+  geschiedenis van teams en medewerkers zelf niet (geen categorie, ST4).
+- [Q] Het toewijzingsnummer en de berichtidentificatie gaan nooit terug (ADR-0038); vernietigen verandert de
+  reeksen niet.

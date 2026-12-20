@@ -6,7 +6,8 @@
 // afhandelde. Eigenaar en status worden niet opgeslagen (migratie 0018).
 //
 // De taak `retourbericht` (R-032 van wmo-aanvraag; ADR-0038, optie 6A; migratie 0034) ontstaat als de aanbieder een
-// toewijzingsbericht afkeurt of het retourbericht uitblijft. Ze noemt de aanleiding en bij een afkeur de retourcodes,
+// toewijzingsbericht afkeurt, het retourbericht uitblijft, of het bericht na de retourtermijn nog door geen keten is
+// aangenomen (`niet verzonden`; migratie 0042). Ze noemt de aanleiding en bij een afkeur de retourcodes,
 // niets van de cliënt. [P] Ook bij een afgeronde melding telt een open taak: ze blijft bij de consulent van de melding.
 //
 // Van de taak `mogelijke dubbele persoon` ziet de consulent alleen dat ze er is: niets van de persoon of de kandidaat,
@@ -14,8 +15,11 @@
 
 export const TAAKSOORTEN = ['mogelijke dubbele persoon', 'overdracht', 'correctieverzoek', 'retourbericht'] as const;
 
-/** Waarom een taak `retourbericht` ontstond (R-032): het retourbericht keurde af, of het bleef uit. */
-export const AANLEIDINGEN_RETOURTAAK = ['afgekeurd', 'uitgebleven'] as const;
+/**
+ * Waarom een taak `retourbericht` ontstond (R-032): het retourbericht keurde af, het bleef uit, of het bericht zelf
+ * is na de retourtermijn nog niet verzonden (alleen transportfouten).
+ */
+export const AANLEIDINGEN_RETOURTAAK = ['afgekeurd', 'uitgebleven', 'niet verzonden'] as const;
 export type AanleidingRetourtaak = (typeof AANLEIDINGEN_RETOURTAAK)[number];
 
 /** Wat een taak `retourbericht` noemt: de aanleiding en, bij een afkeur, de retourcodes van de keten. */

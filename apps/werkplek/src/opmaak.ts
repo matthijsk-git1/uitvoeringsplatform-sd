@@ -67,17 +67,21 @@ export const aanleiding: Record<Taak['soort'], string> = {
   overdracht: 'De teamleider heeft deze melding aan jou toegewezen, herverdeeld of overgedragen.',
   correctieverzoek: 'De inwoner vraagt een correctie op het verslag.',
   // R-032 van wmo-aanvraag; met de aanleiding erbij: `aanleidingRetourtaak`.
-  retourbericht: 'De aanbieder keurde het toewijzingsbericht af, of het retourbericht bleef uit.',
+  retourbericht:
+    'De aanbieder keurde het toewijzingsbericht af, het retourbericht bleef uit, of het bericht is niet verzonden.',
 };
 
 /**
- * De aanleiding van een taak `retourbericht` (R-032): afgekeurd met de retourcodes van de keten, of uitgebleven. Niets
- * van de cliënt.
+ * De aanleiding van een taak `retourbericht` (R-032): afgekeurd met de retourcodes van de keten, uitgebleven, of niet
+ * verzonden (het versturen mislukt steeds; het systeem blijft het proberen). Niets van de cliënt.
  */
 export function aanleidingRetourtaak(retourbericht: {
-  aanleiding: 'afgekeurd' | 'uitgebleven';
+  aanleiding: 'afgekeurd' | 'uitgebleven' | 'niet verzonden';
   retourcodes: string[];
 }): string {
+  if (retourbericht.aanleiding === 'niet verzonden') {
+    return 'De toewijzing is na drie werkdagen nog niet bij de aanbieder aangekomen: het versturen mislukt steeds. Het systeem blijft het proberen.';
+  }
   if (retourbericht.aanleiding === 'uitgebleven') {
     return 'De aanbieder reageerde niet binnen drie werkdagen op de toewijzing.';
   }

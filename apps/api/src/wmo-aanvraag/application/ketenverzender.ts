@@ -34,7 +34,9 @@ import { KETENVERZENDER } from './vaststellen.js';
 // [A] Mislukt de transactie nadat de keten het bericht aannam, dan gaat het bij de volgende ronde nog eens, met
 // dezelfde identificatie; de keten keurt een dubbele af (TR056).
 // - R-032: een afkeurend retourbericht wordt meteen een taak `retourbericht` bij de melding van de toewijzing, in
-//   dezelfde transactie. Blijft het retourbericht uit, dan ontstaat de taak op de eerste werkdag na de retourtermijn,
+//   dezelfde transactie. Is een bericht na de retourtermijn, gerekend vanaf zijn dagtekening, nog door geen keten
+//   aangenomen (alleen transportfouten), dan een taak `niet verzonden` met de auditregel `bericht niet verzonden`; de
+//   verzender blijft het aanbieden. Blijft het retourbericht uit, dan ontstaat de taak op de eerste werkdag na de retourtermijn,
 //   gerekend vanaf de dag waarop de keten het bericht aannam (Nederlandse tijd), met een auditregel `retourbericht
 //   uitgebleven`. Hoogstens één taak per bericht. De taak noemt het bericht en de aanleiding, niets van de cliënt.
 // [A] Een dag buiten de feestdagentabel geeft een fout (ADR-0015); de ronde van die gemeente stopt dan en staat in
@@ -107,6 +109,8 @@ export interface Rondeverslag {
   readonly afgekeurd: number;
   /** Berichten waarvan het retourbericht na de retourtermijn nog uitblijft en die nu een taak kregen (R-032). */
   readonly uitgebleven: number;
+  /** Berichten die na de retourtermijn nog door geen keten zijn aangenomen en die nu een taak kregen (R-032). */
+  readonly nietVerzonden: number;
   /** Berichten met een retourbericht dat niet is verwerkt: ongeldig, of het hoort niet bij het bericht (interne ID's). */
   readonly geweigerdeRetourberichten: readonly string[];
 }
@@ -145,7 +149,7 @@ export class Ketenverzender {
     nu: string,
     naElkBericht: () => Promise<void> = async () => {},
   ): Promise<Rondeverslag> {
-    const telling = { aangenomen: 0, transportfout: 0, goedgekeurd: 0, afgekeurd: 0, uitgebleven: 0 };
+    const telling = { aangenomen: 0, transportfout: 0, goedgekeurd: 0, afgekeurd: 0, uitgebleven: 0, nietVerzonden: 0 };
     const geweigerd: string[] = [];
 
     for (const id of await this.#transacties.teVersturen(gemeente, nu, this.#opnieuwNaSeconden)) {
@@ -153,7 +157,9 @@ export class Ketenverzender {
         this.#verstuur(gemeente, id, nu, opslag),
       );
       await naElkBericht();
-      if (uitkomst !== undefined) telling[uitkomst] += 1;
+      if (uitkomst === undefined) continue;
+      telling[uitkomst.poging] += 1;
+      if (uitkomst.taak) telling.nietVerzonden += 1;
     }
 
     // Ook de berichten die zojuist zijn aangenomen: een keten die meteen antwoordt, is in dezelfde ronde klaar.
@@ -174,6 +180,7 @@ export class Ketenverzender {
       goedgekeurd: telling.goedgekeurd,
       afgekeurd: telling.afgekeurd,
       uitgebleven: telling.uitgebleven,
+      nietVerzonden: telling.nietVerzonden,
       geweigerdeRetourberichten: geweigerd,
     };
   }
@@ -183,7 +190,7 @@ export class Ketenverzender {
     id: string,
     nu: string,
     opslag: Verzendopslag,
-  ): Promise<UitkomstPoging | undefined> {
+  ): Promise<{ readonly poging: UitkomstPoging; readonly taak: boolean } | undefined> {
     const bericht = await opslag.bericht(id);
     if (bericht === undefined) return undefined;
     const pogingen = await opslag.pogingen(id);
@@ -204,7 +211,11 @@ export class Ketenverzender {
         id,
       ),
     );
-    return uitkomst;
+    // R-032: nog door geen keten aangenomen na de retourtermijn, gerekend vanaf de dagtekening van het bericht: een
+    // taak, zodat iemand het merkt. De verzender blijft het bericht aanbieden.
+    const taak =
+      uitkomst === 'aangenomen' ? false : await this.#taakBijNietVerzonden(id, bericht.dagtekening, nu, opslag);
+    return { poging: uitkomst, taak };
   }
 
   async #verwerkRetour(
@@ -264,6 +275,15 @@ export class Ketenverzender {
     if (!retourberichtUitgebleven(verzenddag, peildatum)) return false;
     if (!(await this.#voegTaakToe(id, 'uitgebleven', opslag))) return false;
     await opslag.schrijfAudit(this.#auditregel('retourbericht uitgebleven', id));
+    return true;
+  }
+
+  /** Maakt de taak `niet verzonden` als de retourtermijn sinds de dagtekening voorbij is en er nog geen taak is. */
+  async #taakBijNietVerzonden(id: string, dagtekening: string, nu: string, opslag: Verzendopslag): Promise<boolean> {
+    const peildatum = kalenderdatum(meldingsdatumUit(nu));
+    if (!retourberichtUitgebleven(kalenderdatum(dagtekening), peildatum)) return false;
+    if (!(await this.#voegTaakToe(id, 'niet verzonden', opslag))) return false;
+    await opslag.schrijfAudit(this.#auditregel('bericht niet verzonden', id));
     return true;
   }
 

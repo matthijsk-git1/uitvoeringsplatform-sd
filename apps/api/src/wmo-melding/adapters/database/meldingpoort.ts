@@ -2,6 +2,7 @@ import type { Transaction } from 'kysely';
 import type { Schema } from '../../../database/schema.js';
 import type { Meldingpoort } from '../../application/meldingpoort.js';
 import { parseStatus } from '../../domain/status.js';
+import { alsRetourtaak } from '../../domain/taak.js';
 import { onderwerpenVan, versiesVan } from './verslag-opslag.js';
 
 /**
@@ -88,13 +89,18 @@ export function meldingpoortIn(trx: Transaction<Schema>): Meldingpoort {
       const rij = await trx
         .selectFrom('taak')
         .leftJoin('taakafhandeling', 'taakafhandeling.taak', 'taak.id')
-        .select(['taak.id', 'taak.uitgaand_bericht', 'taakafhandeling.tijdstip'])
+        .select(['taak.id', 'taak.uitgaand_bericht', 'taak.aanleiding', 'taakafhandeling.tijdstip'])
         .where('taak.melding', '=', melding)
         .where('taak.id', '=', taak)
         .where('taak.soort', '=', 'retourbericht')
         .executeTakeFirst();
       if (rij === undefined || rij.uitgaand_bericht === null) return undefined;
-      return { id: rij.id, uitgaandBericht: rij.uitgaand_bericht, afgehandeld: rij.tijdstip !== null };
+      return {
+        id: rij.id,
+        uitgaandBericht: rij.uitgaand_bericht,
+        aanleiding: alsRetourtaak(rij.aanleiding, null)?.aanleiding ?? null,
+        afgehandeld: rij.tijdstip !== null,
+      };
     },
     // De primaire sleutel op `taak` is het tweede slot (ADR-0029).
     handelTaakAf: async (_melding, taak, door, tijdstip, reden) => {

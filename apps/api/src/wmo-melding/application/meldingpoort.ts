@@ -1,3 +1,4 @@
+import type { AanleidingRetourtaak } from '../domain/taak.js';
 import type { Onderwerp } from '../domain/verslag.js';
 import type { MeldingGegevens } from './poorten.js';
 
@@ -52,6 +53,8 @@ export interface VerstrektVerslag {
 export interface Retourtaakverwijzing {
   readonly id: string;
   readonly uitgaandBericht: string;
+  /** Waarom de taak ontstond; null als de database een aanleiding geeft die de code niet kent. */
+  readonly aanleiding: AanleidingRetourtaak | null;
   readonly afgehandeld: boolean;
 }
 

@@ -391,6 +391,21 @@ officer en het klantpanel in R-031 en R-032.
 - [Q] Er is geen scenario in `tests/specificaties/` voor deze handeling; de unittests, de integratietest en de
   componenttests dekken haar. Een scenario schrijft Matthijs.
 
+### Gebouwd: een taak als het bericht na de retourtermijn nog niet verzonden is (2026-12-20)
+
+- [F] Een bericht dat alleen transportfouten gaf, werd elke vijf minuten opnieuw aangeboden zonder einde en zonder
+  signaal (de [Q] van stap C4 en C5). Nu maakt de verzender na een mislukte poging een taak `retourbericht` met de
+  aanleiding `niet verzonden`, als de retourtermijn van R-032 voorbij is, gerekend vanaf de dagtekening van het bericht
+  (bij het eerste bericht de dag van bekendmaken). Migratie 0042 laat de aanleiding toe.
+- [P] De auditregel is `bericht niet verzonden` op het uitgaande bericht, met de systeemactor en het doel `levering door
+  aanbieder`, zoals `retourbericht uitgebleven`.
+- [P] De verzender blijft het bericht aanbieden. Opnieuw versturen vanuit deze taak geeft `409` met de reden `bericht
+  nog niet verzonden`; de werkplek toont bij deze taak alleen "Taak afhandelen" (met een reden, de route van hierboven).
+- [Q] Wie de taak hoort te krijgen (consulent of beheer) en wat er gebeurt als de keten het bericht daarna alsnog
+  aanneemt: zie R-033 in `docs/context/wmo-aanvraag/regels.md`.
+- [Q] Geen scenario in `tests/specificaties/`: de retourtermijn is drie werkdagen en de acceptatielaag kan de klok van
+  de verzender niet zetten. De unittests van de verzender dekken de termijn.
+
 ### Gebouwd: lidmaatschap beëindigen telt een afgeronde melding met een open taak (2026-12-20)
 
 - [F] `openMeldingen` in `beheer/adapters/database/beheer-opslag.ts` telt een melding van de consulent in het team als

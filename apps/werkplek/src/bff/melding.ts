@@ -19,7 +19,7 @@ const taakSchema = z.object({
   correctieverzoek: z.string().nullable(),
   /** Bij een taak `retourbericht` (R-032): waarom ze ontstond, en bij een afkeur de retourcodes van de keten. */
   retourbericht: z
-    .object({ aanleiding: z.enum(['afgekeurd', 'uitgebleven']), retourcodes: z.array(z.string()) })
+    .object({ aanleiding: z.enum(['afgekeurd', 'uitgebleven', 'niet verzonden']), retourcodes: z.array(z.string()) })
     .nullish(),
   status: z.enum(['open', 'afgehandeld']),
   eigenaar: z.string().nullable(),

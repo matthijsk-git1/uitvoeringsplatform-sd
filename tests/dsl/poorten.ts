@@ -213,7 +213,7 @@ export interface ZaakVoorDeConsulent {
 
 /** Een open taak `retourbericht` in Mijn taken (R-032): waarom ze ontstond, en alles wat de consulent erbij leest. */
 export interface RetourtaakInMijnTaken {
-  readonly aanleiding: 'afgekeurd' | 'uitgebleven';
+  readonly aanleiding: 'afgekeurd' | 'uitgebleven' | 'niet verzonden';
   readonly retourcodes: readonly string[];
   readonly tekst: string;
 }

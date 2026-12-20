@@ -1,5 +1,10 @@
 import { consulent } from '../../../apps/werkplek/src/voorbeelden/ik.ts';
-import { geenTaken, takenMetRetourbericht, takenVanElkeSoort } from '../../../apps/werkplek/src/voorbeelden/taken.ts';
+import {
+  geenTaken,
+  takenMetRetourbericht,
+  takenNietVerzonden,
+  takenVanElkeSoort,
+} from '../../../apps/werkplek/src/voorbeelden/taken.ts';
 import { ok, PEILDATUM, type Scherm } from '../scherm.ts';
 
 // Mijn taken (W7): de open taken van de meldingen die aan jou zijn toegewezen, met soort, melding, aanleiding en sinds
@@ -40,6 +45,14 @@ export const scherm: Scherm = {
       adres: `/taken?peildatum=${PEILDATUM}`,
       bff: { 'GET /api/taken': ok(takenMetRetourbericht) },
       klaar: (pagina) => pagina.getByRole('table', { name: /^Mijn taken/ }),
+    },
+    {
+      naam: 'niet-verzonden',
+      beschrijving:
+        'Een taak retourbericht omdat het versturen steeds mislukt: geen Opnieuw versturen, wel afhandelen (R-032)',
+      adres: `/taken?peildatum=${PEILDATUM}`,
+      bff: { 'GET /api/taken': ok(takenNietVerzonden) },
+      klaar: (pagina) => pagina.getByRole('button', { name: /^Taak afhandelen bij melding M-4/ }),
     },
     {
       naam: 'opnieuw-verstuurd',

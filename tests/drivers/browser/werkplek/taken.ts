@@ -27,6 +27,7 @@ export const openOverdrachtenInMijnTaken: Handeling<'openOverdrachtenInMijnTaken
 
 const AFGEKEURD = /De aanbieder keurde de toewijzing af(?: \(retourcode ([^)]+)\))?\./;
 const UITGEBLEVEN = /De aanbieder reageerde niet binnen drie werkdagen op de toewijzing\./;
+const NIET_VERZONDEN = /De toewijzing is na drie werkdagen nog niet bij de aanbieder aangekomen/;
 
 export const retourtakenInMijnTaken: Handeling<'retourtakenInMijnTaken'> = async (ingelogd, melding) => {
   const pagina = await ingelogd();
@@ -48,6 +49,8 @@ export const retourtakenInMijnTaken: Handeling<'retourtakenInMijnTaken'> = async
       taken.push({ aanleiding: 'afgekeurd', retourcodes: afgekeurd[1]?.split(', ') ?? [], tekst });
     } else if (UITGEBLEVEN.test(tekst)) {
       taken.push({ aanleiding: 'uitgebleven', retourcodes: [], tekst });
+    } else if (NIET_VERZONDEN.test(tekst)) {
+      taken.push({ aanleiding: 'niet verzonden', retourcodes: [], tekst });
     } else {
       throw new Error('Mijn taken: een taak retourbericht zonder bekende aanleiding');
     }

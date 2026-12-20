@@ -80,12 +80,17 @@ while (!stoppen) {
     try {
       const verslag = await verzender.ronde(gemeente, nuAlsTijdstip(), klop);
       const iets =
-        verslag.aangenomen + verslag.transportfouten + verslag.goedgekeurd + verslag.afgekeurd + verslag.uitgebleven >
+        verslag.aangenomen +
+          verslag.transportfouten +
+          verslag.goedgekeurd +
+          verslag.afgekeurd +
+          verslag.uitgebleven +
+          verslag.nietVerzonden >
         0;
       if (eerste || iets) {
         log.info(
           gemeente,
-          `${eerste ? 'eerste ' : ''}ronde klaar (aangenomen ${verslag.aangenomen}, transportfout ${verslag.transportfouten}, retour goedgekeurd ${verslag.goedgekeurd}, retour afgekeurd ${verslag.afgekeurd}, retour uitgebleven ${verslag.uitgebleven})`,
+          `${eerste ? 'eerste ' : ''}ronde klaar (aangenomen ${verslag.aangenomen}, transportfout ${verslag.transportfouten}, retour goedgekeurd ${verslag.goedgekeurd}, retour afgekeurd ${verslag.afgekeurd}, retour uitgebleven ${verslag.uitgebleven}, niet verzonden ${verslag.nietVerzonden})`,
         );
       }
       for (const bericht of verslag.geweigerdeRetourberichten) {

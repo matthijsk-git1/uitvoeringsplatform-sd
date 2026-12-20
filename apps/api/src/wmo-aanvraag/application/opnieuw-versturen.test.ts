@@ -387,6 +387,27 @@ describe('R-033 een taak retourbericht afhandelen zonder opnieuw te versturen (A
     expect(o.audit()).toEqual(['C-15: taak afhandelen geweigerd taak TAAK-1 (besluit voorbereiden)']);
   });
 
+  it('een taak niet verzonden: opnieuw versturen 409, geen nieuw bericht; afhandelen met een reden kan wel (R-032)', async () => {
+    const o = opzet();
+    // Het bericht is nog door geen keten aangenomen: de verzender biedt het zelf opnieuw aan.
+    o.opslag.retouren.clear();
+    o.opslag.retourtaken = [{ id: 'TAAK-1', melding: 'M-1', uitgaandBericht: 'UB-1', aanleiding: 'niet verzonden' }];
+
+    const geweigerd = await fout(o.opnieuw.verstuurOpnieuw(FATIMA, 'M-1', 'TAAK-1'));
+
+    expect(geweigerd).toBeInstanceOf(OpnieuwVersturenKanNiet);
+    expect((geweigerd as OpnieuwVersturenKanNiet).reden).toBe('bericht nog niet verzonden');
+    expect(o.opslag.uitgaand.map((b) => b.id)).toEqual(['UB-1']);
+    expect(o.opslag.taakafhandelingen).toEqual([]);
+    expect(o.audit()).toEqual(['C-15: opnieuw versturen geweigerd toewijzing TW-1 (besluit voorbereiden)']);
+
+    o.opslag.audit = [];
+    await o.opnieuw.handelAfZonderVersturen(FATIMA, 'M-1', 'TAAK-1', { reden: REDEN });
+
+    expect(o.opslag.taakafhandelingen).toMatchObject([{ taak: 'TAAK-1', door: 'C-15' }]);
+    expect(o.opslag.uitgaand.map((b) => b.id)).toEqual(['UB-1']);
+  });
+
   it('de taak is al afgehandeld: 409 met een auditregel; de eerste afhandeling blijft', async () => {
     const o = opzet();
     await o.opnieuw.verstuurOpnieuw(FATIMA, 'M-1', 'TAAK-1');

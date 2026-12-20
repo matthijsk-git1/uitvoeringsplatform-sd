@@ -43,7 +43,7 @@ const AFHANDELEN = 'taak afhandelen';
 
 /** De stand laat opnieuw versturen niet (meer) toe: 409. */
 export class OpnieuwVersturenKanNiet extends Error {
-  constructor(readonly reden: 'taak al afgehandeld' | 'al een bericht onderweg') {
+  constructor(readonly reden: 'taak al afgehandeld' | 'al een bericht onderweg' | 'bericht nog niet verzonden') {
     super(reden);
     this.name = 'OpnieuwVersturenKanNiet';
   }
@@ -105,6 +105,11 @@ export class ToewijzingOpnieuwVersturen {
           }
           if (gevonden.afgehandeld) {
             return weiger(new OpnieuwVersturenKanNiet('taak al afgehandeld'), 'toewijzing', toewijzing.id);
+          }
+          // Een taak `niet verzonden` (R-032): de verzender biedt dat bericht zelf opnieuw aan; een tweede bericht
+          // ernaast zou de aanbieder dubbel bereiken zodra het transport weer werkt (R-033).
+          if (gevonden.aanleiding === 'niet verzonden') {
+            return weiger(new OpnieuwVersturenKanNiet('bericht nog niet verzonden'), 'toewijzing', toewijzing.id);
           }
           const oordeel = oordeelOpnieuwVersturen(await opslag.berichtenVan(toewijzing.id), gevonden.uitgaandBericht);
           if (oordeel === 'al een bericht onderweg') {

@@ -48,5 +48,19 @@ export const takenMetRetourbericht: MijnTaken = {
   ],
 };
 
+/** Een taak `retourbericht` met de aanleiding `niet verzonden` (R-032): het versturen mislukt steeds. */
+export const takenNietVerzonden: MijnTaken = {
+  taken: [
+    {
+      id: 'T-6',
+      soort: 'retourbericht',
+      melding: 'M-4',
+      correctieverzoek: null,
+      retourbericht: { aanleiding: 'niet verzonden', retourcodes: [] },
+      sinds: '2026-11-27T08:00:00.000Z',
+    },
+  ],
+};
+
 /** Geen open taken. */
 export const geenTaken: MijnTaken = { taken: [] };

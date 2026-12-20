@@ -75,10 +75,9 @@ Labels: [F] feit met bron, [P] voorstel of eigen productregel, [A] aanname, [Q] 
   - Nog niet mogelijk: "U kunt nog geen aanvraag doen. Dat kan nadat het onderzoek is uitgevoerd, of als het
     onderzoek niet binnen zes weken klaar is (Wmo 2015, art. 2.3.2 lid 9)."
 - Open vragen:
-  - [Q] Met welk doel schrijft de audit bij `aanvragen` en bij `aanvraag registreren`? De besluiten noemen het niet.
-    [P] Voor de inwoner een nieuw doel `aanvraag doen` (grondslag B-001 art. 2.3.5 lid 1), omdat `reageren op eigen
-    zaak` over het verslag gaat; voor de consulent het bestaande doel `besluit voorbereiden`. Vast te leggen in
-    ADR-0037 en R-005.
+  - Besloten (Matthijs, 2026-12-20; ADR-0037, optie 6A): de audit schrijft bij `aanvragen` het doel `aanvraag doen`
+    (grondslag B-001 art. 2.3.5 lid 1), omdat `reageren op eigen zaak` over het verslag gaat; bij
+    `aanvraag registreren` het bestaande doel `besluit voorbereiden`.
   - [Q] Aanvragen namens een ander, met een machtiging (B-007 art. 2:1): een eigen stap.
   - [Q] Een aanvraag intrekken: later.
 - Golden cases (concept): V-E1 tot en met V-E8
@@ -515,11 +514,12 @@ Labels: [F] feit met bron, [P] voorstel of eigen productregel, [A] aanname, [Q] 
   dagtekening is de dag van de handeling, de toewijzingsdatum en -tijd blijven het tijdstip van bekendmaken. Het doel
   is `besluit voorbereiden` [A] (ADR-0038, optie 7A). Twee tegelijk: `beschikking.integratie.test.ts` (V-K12)
 - Open vragen bij de bouw (stap C5):
-  - [P] Keurde de aanbieder het bericht intussen toch goed (na een taak `uitgebleven`), dan maakt de handeling geen
-    nieuw bericht en handelt ze alleen de taak af, met de auditregel `taak afhandelen`. [Q] Is dat de bedoeling, of
-    hoort de taak dan vanzelf te vervallen?
+  - Besloten (Matthijs, 2026-12-20; ADR-0038, aanvulling 2026-12-20): keurde de aanbieder het bericht intussen toch
+    goed (na een taak `uitgebleven`), dan maakt de handeling geen nieuw bericht en handelt ze alleen de taak af, met
+    de auditregel `taak afhandelen`. De taak vervalt niet vanzelf.
   - [Q] Een taak `retourbericht` kan alleen worden afgehandeld door opnieuw te versturen. Wil de consulent niet
-    opnieuw versturen (bijvoorbeeld omdat de zorg anders is geregeld), dan blijft de taak open.
+    opnieuw versturen (bijvoorbeeld omdat de zorg anders is geregeld), dan blijft de taak open. [P] Wordt opgelost:
+    afhandelen met een verplichte reden (ADR-0038, aanvulling 2026-12-20).
   - [Q] Na opnieuw versturen blijft de verzender ook het retourbericht van het oude bericht ophalen; een late
     goedkeuring daarvan zou naast het nieuwe bericht staan.
   - [Q] De cliënt zonder BSN of onbekend in de BRP op het moment van opnieuw versturen: `422`, de taak blijft open.

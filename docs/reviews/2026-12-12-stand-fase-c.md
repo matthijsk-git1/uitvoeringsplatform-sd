@@ -50,6 +50,13 @@ De vragen staan bij de regel of het ADR waar ze horen; hier alleen de lijst.
 - [A] De nagebootste keten staat in voor Stuf-transport, het knooppunt en de aanbieder; een echte aansluiting vraagt
   een eigen besluit, een regel in het netwerkbeleid en een dreigingsmodel.
 
+## Vervolg (2026-12-20)
+
+- [F] De specificatie is goedgekeurd en fase C staat op main (C1 tot en met C8). Matthijs gaf op 2026-12-20 akkoord op
+  een voorstel per open punt van fase B en C: wat vastligt, wat wordt opgelost, wat is uitgesteld en wat op een
+  antwoord van buiten wacht, staat in de aanvulling van 2026-12-20 bij ADR-0037 en ADR-0038.
+- [P] De concept-cases V-E1 tot en met V-E29 en V-K1 tot en met V-K13 wachten nog op hun beoordeling.
+
 ## Hierna
 
 - [P] Matthijs keurt de specificatie goed en zet haar over; de concept-cases V-K1 tot en met V-K13 gaan dezelfde weg

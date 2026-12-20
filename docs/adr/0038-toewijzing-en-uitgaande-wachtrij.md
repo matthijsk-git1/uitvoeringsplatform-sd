@@ -337,3 +337,33 @@ De vragen bij dit ADR, beantwoord met het akkoord van 2026-12-10 [F]:
 - [Q] Niet gebouwd: axe op de taak `retourbericht` in Mijn taken en op de kaart "Toewijzing aan de aanbieder". De
   axe-run maakt zijn toestanden via de API; deze twee vragen een verzender en een aanwijzing ernaast. Het schermenboek
   heeft de toestanden wel. [P] Meenemen als de axe-run een verzender naast zich krijgt.
+
+## Aanvulling (2026-12-20): besluiten over de open punten van fase C
+
+Matthijs gaf op 2026-12-20 akkoord op het voorstel bij de open punten van fase B en C. Wat daarmee vastligt [F]:
+
+- De teksten uit de aanvulling bij C6 blijven zoals gebouwd: "Verstrekt aan <aanbieder>", het label van het veld voor
+  de reden bij "niet via het berichtenverkeer", en de knop "Opnieuw versturen" met één klik, zonder bevestiging.
+- Opnieuw versturen kan alleen vanuit "Mijn taken". Bij de zaak staat de taak, zonder knop.
+- Keurde de aanbieder na een taak `uitgebleven` toch goed, dan handelt "opnieuw versturen" alleen de taak af, zonder
+  nieuw bericht (aanvulling bij C5). De taak vervalt niet vanzelf.
+- Een retourbericht dat niet in het formaat past, krijgt geen eigen auditregel en geen eigen taak (aanvulling bij C4).
+  Het loopt uit op de taak `uitgebleven`.
+- Het doel van "opnieuw versturen" is `besluit voorbereiden` (optie 7A).
+
+Wat wordt opgelost, elk in een eigen pull request [P]:
+
+- Een taak `retourbericht` afhandelen zonder opnieuw te versturen, met een verplichte reden en een auditregel.
+- Lidmaatschap beëindigen (BH8) telt een afgeronde melding met een open taak mee.
+- Axe op de taak `retourbericht` in Mijn taken en op de kaart "Toewijzing aan de aanbieder".
+- Een bericht dat alleen transportfouten geeft: na de retourtermijn, gerekend vanaf het bekendmaken, een taak
+  `retourbericht` met een eigen aanleiding.
+
+Wat is uitgesteld tot een echte aansluiting op de keten of de BRP, elk met een issue [Q]: de verzender rouleert bij
+het navragen van retourberichten (aanvulling bij C5); het herstel telt en meldt berichten die opnieuw uitgaan (KB-E3)
+en somt de toewijzingen van na de back-up op (aanvulling bij C7); de BRP bevragen vóór de lock (aanvulling bij C3);
+een laat retourbericht van een ouder bericht, na opnieuw versturen of na een taak `uitgebleven` (R-032, R-033); en
+nagaan dat de AGB-codes `00000001` en `00000002` niet zijn uitgegeven (aanvulling bij C2).
+
+Wat wacht op een antwoord van buiten, en dus [Q] blijft: de vragen voor de servicedesk van iStandaarden, de privacy
+officer en het klantpanel in R-031 en R-032.

@@ -39,6 +39,7 @@ import * as m0037 from './0037-bewaarcategorie.js';
 import * as m0038 from './0038-vernietigen.js';
 import * as m0039 from './0039-vernietiger-verwijdert.js';
 import * as m0040 from './0040-instemming-bij-het-aanvragen.js';
+import * as m0041 from './0041-correctieafhandeling-zonder-null-gat.js';
 
 // Statisch geïmporteerd, zodat de migraties ook na tsc werken (geen bestanden lezen van schijf).
 const alle: Record<string, Migration> = {
@@ -82,6 +83,7 @@ const alle: Record<string, Migration> = {
   '0038-vernietigen': m0038,
   '0039-vernietiger-verwijdert': m0039,
   '0040-instemming-bij-het-aanvragen': m0040,
+  '0041-correctieafhandeling-zonder-null-gat': m0041,
 };
 
 export const migraties: MigrationProvider = {

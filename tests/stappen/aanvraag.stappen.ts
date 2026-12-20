@@ -559,7 +559,7 @@ Then('noemt de beschikking dat bezwaar kan, binnen welke termijn en bij wie', ()
   );
 });
 
-// Besluit 6 van briefing E, V-E28: namens het college, met de functie; geen naam van een medewerker uit het scenario.
+// Besluit 6 van briefing E, GC-156: namens het college, met de functie; geen naam van een medewerker uit het scenario.
 Then('is de beschikking ondertekend met de functie, zonder de naam van een medewerker', () => {
   const inwoner = cliënt();
   const beschikking = deBeschikkingVan(inwoner);

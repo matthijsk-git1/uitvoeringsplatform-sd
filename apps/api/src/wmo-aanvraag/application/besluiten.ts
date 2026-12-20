@@ -70,7 +70,7 @@ export const BESLUIT_IN_DE_LIJST_VELDEN = [
   'stand',
 ] as const satisfies readonly (keyof BesluitInDeLijst)[];
 
-/** Wat de toetser en de besluitvormer zien (R-029, V-E22). Zonder namen of ID's van medewerkers. */
+/** Wat de toetser en de besluitvormer zien (R-029, GC-150). Zonder namen of ID's van medewerkers. */
 export interface Besluit {
   readonly aanvraag: AanvraagInBeschikking;
   readonly stand: Stand;
@@ -178,7 +178,7 @@ export class Besluiten {
     return this.#toets(medewerker, aanvraagId, 'toetsen', invoer.versie, 'goedgekeurd', null);
   }
 
-  /** Terugsturen, met een reden die niet leeg mag zijn (V-E21). De beslistermijn loopt door (V-E20). */
+  /** Terugsturen, met een reden die niet leeg mag zijn (GC-149). De beslistermijn loopt door (GC-148). */
   async stuurTerug(
     medewerker: Medewerker,
     aanvraagId: string,

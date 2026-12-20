@@ -11,13 +11,13 @@ import type { Toewijzingsbericht } from '../../domain/toewijzingsbericht.js';
 import { IwmoBerichten } from './iwmo-berichten.js';
 import { BERICHT_MAX_BYTES, IwmoXsd, IwmoXsdOntbreekt } from './xsd.js';
 
-// R-031 en R-032, concept-case V-K4: het toewijzingsbericht is XML die geldig is tegen de XSD van iWmo 3.2 (B-056),
+// R-031 en R-032, concept-case GC-161: het toewijzingsbericht is XML die geldig is tegen de XSD van iWmo 3.2 (B-056),
 // met de verplichte delen en het product. De XSD's staan niet in de repository (ADR-0039): ontbreken ze, dan faalt
 // deze test met de aanwijzing om `bash scripts/ci/iwmo-xsd.sh` te draaien; ze slaat nooit stil over.
 
 const kees = TESTINWONERS.kees;
 
-/** V-K4: Kees de Hoop, hulp bij het huishouden, 3 uur per week, bekendgemaakt op 2027-02-15 om 11:00. */
+/** GC-161: Kees de Hoop, hulp bij het huishouden, 3 uur per week, bekendgemaakt op 2027-02-15 om 11:00. */
 const VK4: Toewijzingsbericht = {
   afzender: '0518',
   ontvanger: '98000001',
@@ -70,7 +70,7 @@ function fouten(doe: () => unknown): OngeldigBericht {
   throw new Error('verwachtte OngeldigBericht');
 }
 
-describe('het toewijzingsbericht als WMO301 (R-031, V-K4)', () => {
+describe('het toewijzingsbericht als WMO301 (R-031, GC-161)', () => {
   it('is geldig tegen de XSD en noemt de header, de cliënt en het product', () => {
     const xml = berichten.maakToewijzingsbericht(VK4);
 

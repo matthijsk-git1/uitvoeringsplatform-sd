@@ -5,9 +5,9 @@ regel-ID. De nummers lopen door na die van `docs/context/wmo-melding/regels.md` 
 weigert een nummer dat in beide bestanden staat (PL1 in `docs/ontwerp/plan-stap-8-en-9.md`).
 
 Stand 2026-12-10: **geen van deze regels is gebouwd.** De tekst volgt de besluiten in `besluiten-briefing-e.md`
-("besluit 1" tot en met "besluit 11", "K1" tot en met "K9") en het plan ("PL1" tot en met "PL9"). De golden cases zijn
-nog concepten met een voorlopig nummer (`V-E<n>`, `V-K<n>`) in `wacht-op-plan/`; ze krijgen een GC-nummer als Matthijs
-ze goedkeurt. Waar deze regels een bestaande regel van `wmo-melding` veranderen (R-002 tot en met R-005, R-016, R-021
+("besluit 1" tot en met "besluit 11", "K1" tot en met "K9") en het plan ("PL1" tot en met "PL9"). De cases zijn
+GC-129 tot en met GC-170 (eerder met een voorlopig nummer `V-E<n>` of `V-K<n>`); ze staan
+in `golden-cases/`. Waar deze regels een bestaande regel van `wmo-melding` veranderen (R-002 tot en met R-005, R-016, R-021
 en R-024), verandert die tekst pas in de pull request van de bouwstap.
 
 Geldigheid, voor alle regels hieronder: [A] de regel geldt in het product vanaf de dag dat hij gebouwd is. De
@@ -80,7 +80,7 @@ Labels: [F] feit met bron, [P] voorstel of eigen productregel, [A] aanname, [Q] 
     `aanvraag registreren` het bestaande doel `besluit voorbereiden`.
   - [Q] Aanvragen namens een ander, met een machtiging (B-007 art. 2:1): een eigen stap.
   - [Q] Een aanvraag intrekken: later.
-- Golden cases (concept): V-E1 tot en met V-E8
+- Golden cases: GC-129 tot en met GC-136
 - Code: de aanvraagdatum en de dag van ontvangst in `apps/api/src/wmo-aanvraag/domain/aanvraagdatum.ts`; de toets en de
   ontvangstbevestiging in `domain/aanvraag.ts`; aanvragen in `application/aanvragen.ts` en registreren in
   `application/aanvraag-registreren.ts` (`POST /portaal/meldingen/:id/aanvraag` en `POST /meldingen/:id/aanvraag`,
@@ -124,7 +124,7 @@ Labels: [F] feit met bron, [P] voorstel of eigen productregel, [A] aanname, [Q] 
 - Open vragen:
   - [Q] Opschorten met schriftelijke instemming van de aanvrager (B-007 art. 4:15 lid 2 onder a): later.
   - [Q] De mededeling dat de termijn niet gehaald wordt (B-007 art. 4:14 lid 1): niet in deze stap.
-- Golden cases (concept): V-E9 tot en met V-E12; V-E4 en V-E26
+- Golden cases: GC-137 tot en met GC-140; GC-132 en GC-154
 - Code: `apps/api/src/wmo-aanvraag/domain/beslistermijn.ts`; de uiterste datum staat in de ontvangstbevestiging van de
   aanvraag (stap B4); nog niet in de werkvoorraad (stap B5)
 
@@ -151,7 +151,7 @@ Labels: [F] feit met bron, [P] voorstel of eigen productregel, [A] aanname, [Q] 
   - Na bekendmaken is de melding `afgerond` en uit beide lijsten (R-030, R-004).
   - De teamleider ziet hetzelfde in de teamwerkvoorraad, met vaste velden en zonder inhoud (T4, GC-016).
   - De grenzen zijn een voorstel en worden later per gemeente instelbaar, zoals bij R-002.
-- Golden cases (concept): V-E13, V-E14 en V-E15; V-E29
+- Golden cases: GC-141, GC-142 en GC-143; GC-157
 - Code: de termijnstatus in `apps/api/src/wmo-aanvraag/domain/termijnstatus-beslistermijn.ts` en de lopende termijn in
   `apps/api/src/wmo-melding/domain/lopende-termijn.ts`; de regel per melding in
   `apps/api/src/wmo-melding/application/werkvoorraad-regel.ts`, met het veld `termijn` in `GET /werkvoorraad`,
@@ -214,7 +214,7 @@ Labels: [F] feit met bron, [P] voorstel of eigen productregel, [A] aanname, [Q] 
     juridische toets.
   - [Q] Het verslag is geen advies in de zin van B-007 art. 3:49 [A] (besluit 7).
   - [Q] Sjablonen per gemeente en per voorziening (I-013): een wens zonder bron.
-- Golden cases (concept): V-E16, V-E17 en V-E18
+- Golden cases: GC-144, GC-145 en GC-146
 - Code: het sjabloon, de vorm en wat ontbreekt in `apps/api/src/wmo-aanvraag/domain/conceptbeschikking.ts`; opslaan en
   aanbieden in `application/beschikking-voorbereiden.ts` (`GET /meldingen/:id/beschikking`,
   `PUT /meldingen/:id/beschikking/concept` en `POST /meldingen/:id/beschikking/aanbieden`, stap B6). Eenheid en
@@ -260,7 +260,7 @@ Labels: [F] feit met bron, [P] voorstel of eigen productregel, [A] aanname, [Q] 
     steunt?
   - [Q] De flows zeiden: "wil de consulent afwijken van de standaardroute, dan vraagt het systeem een motivering".
     Dat vervalt in stap 8: de instelling is altijd of nooit (plan, aannames).
-- Golden cases (concept): V-E16; V-E19 tot en met V-E22
+- Golden cases: GC-144; GC-147 tot en met GC-150
 - Code: de stand en "eigen zaak" in `apps/api/src/wmo-aanvraag/domain/conceptbeschikking.ts`; de lijst, inzien,
   goedkeuren en terugsturen in `application/besluiten.ts` (`GET /besluiten`, `GET /besluiten/:aanvraag`,
   `POST /besluiten/:aanvraag/goedkeuren` en `.../terugsturen`, stap B6). De rollen in de tokencontrole (stap B1). Het scherm Besluiten
@@ -327,7 +327,7 @@ Labels: [F] feit met bron, [P] voorstel of eigen productregel, [A] aanname, [Q] 
     instemming van art. 2:8 de beschikking dekt (besluit 9).
   - [Q] Bekendmaken per post: later.
   - [Q] Hoe een zaak met "ziet af" de werkvoorraad uit kan zonder een latere aanvraag te blokkeren (besluit 4).
-- Golden cases (concept): V-E16, V-E17 en V-E23 tot en met V-E29
+- Golden cases: GC-144, GC-145 en GC-151 tot en met GC-157
 - Code: het domein in `apps/api/src/wmo-aanvraag/domain/beschikking.ts` (de tekst van de beschikking, wat ontbreekt
   en de laatste dag van de bezwaartermijn); de use case in `apps/api/src/wmo-aanvraag/application/vaststellen.ts`
   (`POST /besluiten/:aanvraag/vaststellen`, stap B7); het bericht `beschikking` met `bezwaar_tot` in migratie 0031 en
@@ -412,7 +412,7 @@ Labels: [F] feit met bron, [P] voorstel of eigen productregel, [A] aanname, [Q] 
     (besluit van Matthijs, 2026-12-12; de naam van een partner komt niet in het contract).
     De testset kent het wel (B-030): Marieke Zaal en Paula Prins hebben er een ander naamgebruik, zonder dat het
     contract de naam van een partner geeft.
-- Golden cases (concept): V-K1 tot en met V-K4; V-K13
+- Golden cases: GC-158 tot en met GC-161; GC-170
 - Code: wat er in het bericht gaat in `apps/api/src/wmo-aanvraag/domain/toewijzingsbericht.ts`; de poort
   `application/berichtenformaat.ts`; de WMO301 schrijven en tegen de XSD toetsen in `adapters/iwmo/` (`wmo301.ts`,
   `xsd.ts`, `iwmo-berichten.ts`; stap C1, ADR-0039). De tabellen, de sleutels en de rechten
@@ -456,7 +456,7 @@ Labels: [F] feit met bron, [P] voorstel of eigen productregel, [A] aanname, [Q] 
   - [Q] De melding is na bekendmaken `afgerond` (R-030) en staat niet meer in de werkvoorraad. [P] De taak
     `retourbericht` blijft toch bij de consulent van de laatste toewijzing; hoe mijn taken en de teamwerkvoorraad een
     taak bij een afgeronde melding tonen, komt in ADR-0038.
-- Golden cases (concept): V-K5 tot en met V-K9
+- Golden cases: GC-162 tot en met GC-166
 - Code: een retourbericht lezen (goedgekeurd of afgekeurd, met de codes) in
   `apps/api/src/wmo-aanvraag/adapters/iwmo/wmo302.ts`, na de toets tegen de XSD (stap C1). Het verwerken: de
   verzender (`application/ketenverzender.ts`, stap C4) vraagt de keten om het retourbericht bij elk bericht dat is
@@ -501,7 +501,7 @@ Labels: [F] feit met bron, [P] voorstel of eigen productregel, [A] aanname, [Q] 
     krijgt `409`.
   - Zolang een bericht op zijn retourbericht wacht, wordt er geen nieuw bericht voor dezelfde toewijzing gemaakt
     (OP080).
-- Golden cases (concept): V-K10, V-K11 en V-K12
+- Golden cases: GC-167, GC-168 en GC-169
 - Code: de unieke sleutels in migratie 0032 (stap C2). De stand van een bericht en opnieuw aanbieden na een
   transportfout in `apps/api/src/wmo-aanvraag/domain/verzending.ts` ([A] na vijf minuten, zoals de kennisgever); de
   verzender in `application/ketenverzender.ts`, als eigen proces (`apps/api/src/ketenverzender/main.ts`) met de rol
@@ -512,7 +512,7 @@ Labels: [F] feit met bron, [P] voorstel of eigen productregel, [A] aanname, [Q] 
   `POST /meldingen/:id/taken/:taak/opnieuw-versturen` (stap C5). Ze maakt het bericht opnieuw uit de toewijzing en de
   cliënt zoals de BRP hem dan kent, want de app-rol leest de XML van het oude bericht niet (ADR-0038, optie 3A); de
   dagtekening is de dag van de handeling, de toewijzingsdatum en -tijd blijven het tijdstip van bekendmaken. Het doel
-  is `besluit voorbereiden` [A] (ADR-0038, optie 7A). Twee tegelijk: `beschikking.integratie.test.ts` (V-K12)
+  is `besluit voorbereiden` [A] (ADR-0038, optie 7A). Twee tegelijk: `beschikking.integratie.test.ts` (GC-169)
 - Open vragen bij de bouw (stap C5):
   - Besloten (Matthijs, 2026-12-20; ADR-0038, aanvulling 2026-12-20): keurde de aanbieder het bericht intussen toch
     goed (na een taak `uitgebleven`), dan maakt de handeling geen nieuw bericht en handelt ze alleen de taak af, met

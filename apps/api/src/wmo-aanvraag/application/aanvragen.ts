@@ -70,7 +70,7 @@ export class AanvraagDoen {
                   audit: (objecttype, objectId) => regel(HANDELING, objecttype, objectId),
                 })));
           if ('weigering' in gevonden) {
-            // Vóór er een aanvraag is, staat de weigering op de melding; bij een tweede aanvraag op de eerste (V-E7).
+            // Vóór er een aanvraag is, staat de weigering op de melding; bij een tweede aanvraag op de eerste (GC-135).
             await opslag.schrijfAudit(
               gevonden.aanvraag === undefined
                 ? regel(`${HANDELING} geweigerd`, 'melding', melding)

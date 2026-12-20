@@ -94,7 +94,7 @@ const BUITEN_BEREIK = [
   'taak',
 ];
 
-/** Een bekendgemaakte beschikking (V-K1: bekendgemaakt op 2027-02-15 om 11:00 Nederlandse tijd); geeft aanvraag en melding. */
+/** Een bekendgemaakte beschikking (GC-158: bekendgemaakt op 2027-02-15 om 11:00 Nederlandse tijd); geeft aanvraag en melding. */
 async function beschikking(trx: Transaction<Schema>, naam: string): Promise<{ aanvraag: string; melding: string }> {
   const team = await trx.selectFrom('team').select('id').executeTakeFirstOrThrow();
   const melding = id(`M-${naam}`);

@@ -24,7 +24,7 @@ import { KETENVERZENDER } from './vaststellen.js';
 // bericht eerst een slot, zodat twee verzenders nooit hetzelfde bericht doen; binnen het slot opnieuw kijken of het
 // nog aan de beurt is. Hij maakt geen XML en leest geen persoon, melding of beschikking: alleen de wachtrij (optie 3A).
 // - Elke poging is een rij en een auditregel van de systeemactor `ketenverzender`, doel `levering door aanbieder`
-//   (B-001 art. 5.2.1). De verstrekking telt pas als het bericht is aangenomen (V-K10): die regel heet `verstrekken aan
+//   (B-001 art. 5.2.1). De verstrekking telt pas als het bericht is aangenomen (GC-167): die regel heet `verstrekken aan
 //   aanbieder`; een transportfout `verstrekken aan aanbieder mislukt`.
 // - Een retourbericht wordt eerst getoetst op het formaat en moet bij het bericht horen (KB-S2, KB-T3). Bewaard
 //   worden alleen de uitkomst, de retourcodes en het kenmerk van het retourbericht, nooit de cliënt erin (KB-I7).

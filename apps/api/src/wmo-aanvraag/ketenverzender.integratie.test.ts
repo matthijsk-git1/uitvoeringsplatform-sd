@@ -77,7 +77,7 @@ afterAll(async () => {
 });
 
 /**
- * Een bekendgemaakte beschikking met een toewijzing en een WMO301 in de wachtrij (V-K1: bekendgemaakt op 2027-02-15
+ * Een bekendgemaakte beschikking met een toewijzing en een WMO301 in de wachtrij (GC-158: bekendgemaakt op 2027-02-15
  * om 11:00 Nederlandse tijd), met zo nodig een aanwijzing voor de nagebootste keten. De cliënt in het bericht is
  * verzonnen, met een gereserveerd testnummer.
  */
@@ -242,7 +242,7 @@ async function zetAanwijzing(aanvraag: string, gedrag: Gedrag): Promise<void> {
 }
 
 describe('de verzender als ketenverzender_<gemeente> (ADR-0038, optie 4A)', () => {
-  it('V-K1 en V-K8: aanbieden, aangenomen, een goedkeurend retourbericht; elk met een auditregel', async () => {
+  it('GC-158 en GC-165: aanbieden, aangenomen, een goedkeurend retourbericht; elk met een auditregel', async () => {
     const { bericht, identificatie } = await berichtInWachtrij();
 
     await verzender.ronde(vlietdorp, NU);
@@ -269,7 +269,7 @@ describe('de verzender als ketenverzender_<gemeente> (ADR-0038, optie 4A)', () =
     expect(await audit(bericht)).toHaveLength(2);
   });
 
-  it('V-K7: een afkeurend retourbericht wordt bewaard met de retourcode, zonder de cliënt', async () => {
+  it('een afkeurend retourbericht wordt bewaard met de retourcode, zonder de cliënt (GC-164)', async () => {
     const { bericht } = await berichtInWachtrij('afkeuren');
 
     await verzender.ronde(vlietdorp, NU);
@@ -283,7 +283,7 @@ describe('de verzender als ketenverzender_<gemeente> (ADR-0038, optie 4A)', () =
     ]);
   });
 
-  it('V-K7: de afkeur wordt meteen een taak retourbericht bij de melding, zonder iets van de cliënt', async () => {
+  it('de afkeur wordt meteen een taak retourbericht bij de melding, zonder iets van de cliënt (GC-164)', async () => {
     const { melding, bericht } = await berichtInWachtrij('afkeuren');
 
     await verzender.ronde(vlietdorp, NU);
@@ -301,7 +301,7 @@ describe('de verzender als ketenverzender_<gemeente> (ADR-0038, optie 4A)', () =
     ]);
   });
 
-  it('V-K8: een goedkeuring geeft geen taak', async () => {
+  it('een goedkeuring geeft geen taak (GC-165)', async () => {
     const { melding } = await berichtInWachtrij();
 
     await verzender.ronde(vlietdorp, NU);
@@ -309,7 +309,7 @@ describe('de verzender als ketenverzender_<gemeente> (ADR-0038, optie 4A)', () =
     expect(await taken(melding)).toEqual([]);
   });
 
-  it('V-K6: op de laatste dag van de retourtermijn geen taak, op de werkdag erna één, en daarna geen tweede', async () => {
+  it('op de laatste dag van de retourtermijn geen taak, op de werkdag erna één, en daarna geen tweede (GC-163)', async () => {
     const { aanvraag, melding, bericht } = await berichtInWachtrij('geen antwoord');
     // Aangenomen op maandag 2027-02-15; de termijn loopt tot en met donderdag 2027-02-18.
     await verzender.ronde(vlietdorp, NU);
@@ -367,7 +367,7 @@ describe('de verzender als ketenverzender_<gemeente> (ADR-0038, optie 4A)', () =
     ).rejects.toThrow(/taak_retourbericht_alleen_bij_soort/);
   });
 
-  it('V-K6: zonder antwoord blijft het bericht op retour wachten; komt het antwoord later, dan wordt het verwerkt', async () => {
+  it('zonder antwoord blijft het bericht op retour wachten; komt het antwoord later, dan wordt het verwerkt (GC-163)', async () => {
     const { aanvraag, bericht } = await berichtInWachtrij('geen antwoord');
 
     await verzender.ronde(vlietdorp, NU);
@@ -384,7 +384,7 @@ describe('de verzender als ketenverzender_<gemeente> (ADR-0038, optie 4A)', () =
     expect(await opslag.wachtendOpRetour(vlietdorp)).not.toContain(bericht);
   });
 
-  it('V-K10: na een transportfout hetzelfde bericht opnieuw, pas na de wachttijd; één verstrekking in de audit', async () => {
+  it('na een transportfout hetzelfde bericht opnieuw, pas na de wachttijd; één verstrekking in de audit (GC-167)', async () => {
     const { aanvraag, bericht } = await berichtInWachtrij('transportfout');
 
     await verzender.ronde(vlietdorp, NU);

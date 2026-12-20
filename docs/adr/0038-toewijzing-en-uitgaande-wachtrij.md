@@ -205,7 +205,7 @@ De vragen bij dit ADR, beantwoord met het akkoord van 2026-12-10 [F]:
   (objecttype `toewijzing`, actor `ketenverzender`, doel `levering door aanbieder`). De berichtidentificatie is het
   nummer uit `berichtidentificatie_reeks`, als tekst.
 - [P] De cliënt in het bericht komt uit de BRP op het moment van bekendmaken, met het BSN uit `persoon`. De auditregel
-  `toewijzen` dekt die bevraging; een eigen regel `raadplegen` zou de ene handeling als twee tonen (V-K1: precies
+  `toewijzen` dekt die bevraging; een eigen regel `raadplegen` zou de ene handeling als twee tonen (GC-158: precies
   één regel). De verstrekking zelf krijgt haar regel bij het verzenden (C4).
 - [P] Twee toetsen erbij vóór het bekendmaken, elk `422` met een auditregel: de configuratie (gemeentecode, product
   en aanbieder bij de voorziening), en met een bericht de cliënt (een BSN, en bekend in de BRP). [Q] in R-031.
@@ -233,7 +233,7 @@ De vragen bij dit ADR, beantwoord met het akkoord van 2026-12-10 [F]:
 - [F] De audit: `verstrekken aan aanbieder` bij een aangenomen bericht, `verstrekken aan aanbieder mislukt` bij een
   transportfout en `retourbericht verwerken` bij een retourbericht; object het uitgaande bericht, actor
   `ketenverzender`, doel `levering door aanbieder`. [P] Ook een transportfout krijgt een regel, zoals bij de
-  kennisgever: de verzender las het bericht met de persoonsgegevens. De verstrekking telt alleen bij `aangenomen` (V-K10).
+  kennisgever: de verzender las het bericht met de persoonsgegevens. De verstrekking telt alleen bij `aangenomen` (GC-167).
 - [F] Een retourbericht dat niet in het formaat past, of niet de identificatie en de dagtekening van het eigen bericht
   noemt, wordt niet bewaard; de log noemt het ID van het bericht. Het bericht blijft op retour wachten. [Q] Een eigen
   auditregel of een taak voor zo'n geweigerd retourbericht: nu niet; het loopt uit op de taak `uitgebleven` (C5).
@@ -287,7 +287,7 @@ De vragen bij dit ADR, beantwoord met het akkoord van 2026-12-10 [F]:
 - "Mijn taken" toont bij een taak `retourbericht` de aanleiding en de retourcodes, met de knop "Opnieuw versturen"
   (R-033). Eén klik, zonder bevestiging [P]: de handeling maakt een nieuw bericht en is niet terug te draaien, maar een
   tweede klik geeft 409.
-- "Wie zag mijn gegevens" toont de verstrekking met de aanbieder (ADR-0036, aanvulling 2026-12-12; V-K13).
+- "Wie zag mijn gegevens" toont de verstrekking met de aanbieder (ADR-0036, aanvulling 2026-12-12; GC-170).
 - [Q] Bij de zaak zelf staat de taak, maar geen knop: opnieuw versturen kan alleen vanuit "Mijn taken". Genoeg?
 - Besluit van Matthijs (2026-12-12): het gedrag van de nagebootste keten hangt aan de aanvraag, zoals gebouwd in stap
   C4 (migratie 0033), en niet aan de AGB-code van de aanbieder zoals optie 5A het eerst beschreef. [F]

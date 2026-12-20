@@ -13,8 +13,8 @@ import {
   zelfdeInhoud,
 } from './conceptbeschikking.js';
 
-// R-028 en R-029 (docs/context/wmo-aanvraag/regels.md). Synthetische gegevens zoals in de concept-cases V-E16 tot en
-// met V-E21: toekenning van hulp bij het huishouden, 2027-03-01 tot en met 2027-08-31, 3 uur per week.
+// R-028 en R-029 (docs/context/wmo-aanvraag/regels.md). Synthetische gegevens zoals in de concept-cases GC-144 tot en
+// met GC-149: toekenning van hulp bij het huishouden, 2027-03-01 tot en met 2027-08-31, 3 uur per week.
 const VOLLEDIG = {
   motivering: 'Synthetische motivering: uit het onderzoek volgt dat ondersteuning nodig is.',
   ingangsdatum: '2027-03-01',
@@ -49,7 +49,7 @@ describe('R-028 de vorm van het concept', () => {
     expect(ontbrekendeDelen(inhoud)).toEqual(['motivering', 'ingangsdatum', 'einddatum', 'omvang']);
   });
 
-  it('V-E18: een motivering van alleen spaties telt als leeg', () => {
+  it('een motivering van alleen spaties telt als leeg (GC-146)', () => {
     expect(ontbrekendeDelen(inhoudVan({ ...VOLLEDIG, motivering: '   \n ' }))).toEqual(['motivering']);
   });
 
@@ -94,7 +94,7 @@ describe('R-028 de vorm van het concept', () => {
     expect([frequentieUitOpslag('per week'), frequentieUitOpslag('wekelijks')]).toEqual(['per week', null]);
   });
 
-  it('R-031, V-K3: niet via het berichtenverkeer met een reden; zonder het vinkje telt een reden niet', () => {
+  it('R-031, GC-160: niet via het berichtenverkeer met een reden; zonder het vinkje telt een reden niet', () => {
     expect(
       inhoudVan({ ...VOLLEDIG, nietViaBerichtenverkeer: true, redenNietViaBerichtenverkeer: '  Synthetische reden. ' })
         .redenNietViaBerichtenverkeer,
@@ -133,16 +133,16 @@ describe('R-029 de stand, afgeleid', () => {
 
   it.each([
     ['opgeslagen, niet aangeboden', basis, 'concept'],
-    ['V-E16: aangeboden in Vlietdorp', { ...basis, aangeboden: true }, 'wacht op toets'],
-    ['V-E17: aangeboden in Heuvelstad', { ...basis, toets: 'nooit', aangeboden: true }, 'wacht op vaststellen'],
-    ['V-E20: teruggestuurd', { ...basis, aangeboden: true, uitkomst: 'teruggestuurd' }, 'teruggestuurd'],
-    ['V-E16: goedgekeurd', { ...basis, aangeboden: true, uitkomst: 'goedgekeurd' }, 'wacht op vaststellen'],
+    ['GC-144: aangeboden in Vlietdorp', { ...basis, aangeboden: true }, 'wacht op toets'],
+    ['GC-145: aangeboden in Heuvelstad', { ...basis, toets: 'nooit', aangeboden: true }, 'wacht op vaststellen'],
+    ['GC-148: teruggestuurd', { ...basis, aangeboden: true, uitkomst: 'teruggestuurd' }, 'teruggestuurd'],
+    ['GC-144: goedgekeurd', { ...basis, aangeboden: true, uitkomst: 'goedgekeurd' }, 'wacht op vaststellen'],
     ['bekendgemaakt', { ...basis, aangeboden: true, uitkomst: 'goedgekeurd', bekendgemaakt: true }, 'bekendgemaakt'],
   ] as const)('%s: %j is %s', (_naam, verloop, stand) => {
     expect(standVan(verloop)).toBe(stand);
   });
 
-  it('V-E19: wie een versie opsloeg of aanbood, toetst haar niet', () => {
+  it('wie een versie opsloeg of aanbood, toetst haar niet (GC-147)', () => {
     expect(isEigenZaak('C-15', ['C-15'])).toBe(true);
     expect(isEigenZaak('T-1', ['C-15', 'C-16'])).toBe(false);
   });

@@ -65,7 +65,7 @@ export interface BinnenBeslistermijn {
 
 /**
  * Is de beschikking binnen de beslistermijn bekendgemaakt? De dag van bekendmaken (R-030) ligt op of vóór het einde.
- * Afgeleid, niet opgeslagen; geen dwangsom en geen vlag (R-026; concept-case V-E26).
+ * Afgeleid, niet opgeslagen; geen dwangsom en geen vlag (R-026; concept-case GC-154).
  */
 export function binnenBeslistermijn(dagVanBekendmaken: Kalenderdatum, einddatum: Kalenderdatum): BinnenBeslistermijn {
   return { regel: 'R-026', binnenTermijn: dagVanBekendmaken <= einddatum };

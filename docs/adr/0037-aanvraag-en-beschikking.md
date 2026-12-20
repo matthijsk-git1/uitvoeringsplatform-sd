@@ -173,7 +173,7 @@ Aanvulling (2026-12-10, migratie 0029, stap B3) [F]:
   aan.
 - De instelling staat in `gemeente_instelling` (één rij) en `voorziening`. De migratie vult ze alleen voor Vlietdorp
   en Heuvelstad, met synthetische inhoud; een gemeente zonder rij kan niet aanvragen of vaststellen. De functie en het
-  mandaatbesluit mogen ontbreken; dan weigert vaststellen (V-E18).
+  mandaatbesluit mogen ontbreken; dan weigert vaststellen (GC-146).
 - `beschikking.toets` legt vast welke instelling van de toets gold (`besluit.md` BS-T6).
 - De database houdt de aanvraagdatum gelijk aan de dag van ontvangst in Nederlandse tijd, en de dagtekening aan de dag
   van bekendmaken. Eenheid en frequentie van de omvang zijn vrije kolommen; welke waarden mogen, volgt in stap B6 en
@@ -252,7 +252,7 @@ Aanvulling (2026-12-10, vaststellen en bekendmaken, stap B7) [F]:
 - De tekst van de beschikking heeft vaste velden zonder naam of ID van een medewerker; `vastgesteld_door` staat alleen
   in de rij en in de audit (besluit 6).
 - Het antwoord heeft vaste velden zonder de tekst: de stand, de dagtekening, het tijdstip, het einde van de
-  beslistermijn en of de bekendmaking daarbinnen viel (afgeleid, V-E26).
+  beslistermijn en of de bekendmaking daarbinnen viel (afgeleid, GC-154).
 - [A] De laatste dag van de bezwaartermijn: de dagtekening plus 42 dagen, verschoven volgens Atw art. 1; ze staat in
   het bericht en in de kolom `bezwaar_tot` voor de kennisgeving (migratie 0031). [Q] voor de juridische toets (R-030).
 - De toewijzing voor de aanbieder (R-031) ontstaat nog niet bij het bekendmaken; dat is fase C.

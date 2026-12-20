@@ -8,7 +8,7 @@ import { BESLUIT_IN_DE_LIJST_VELDEN, BESLUIT_VELDEN, Besluiten } from './besluit
 import { BeschikkingGeweigerd, GeenRol, StandVeranderd } from './dossier.js';
 import { GeheugenAanvraagopslag } from './geheugen-aanvraagopslag.testhulp.js';
 
-// Concept-cases V-E16 tot en met V-E22 (docs/context/wmo-aanvraag/wacht-op-plan/): de conceptbeschikking voorbereiden
+// Concept-cases GC-144 tot en met GC-150 (docs/context/wmo-aanvraag/golden-cases/): de conceptbeschikking voorbereiden
 // en aanbieden (R-028), toetsen en terugsturen (R-029), en de lijst Besluiten (PL6). Vaststellen en bekendmaken
 // (R-030) staat in vaststellen.test.ts. Gemeente Vlietdorp (toets `altijd`) tenzij anders gezegd; ID's synthetisch [A]. M-1 is
 // van P-1, toegewezen aan C-15 (Fatima); aanvraag A-1 van 2027-02-08 voor hulp bij het huishouden; verslag V-1
@@ -26,6 +26,7 @@ const CONCEPT = {
   omvang: { volume: 3, eenheid: 'uur', frequentie: 'per week' },
 };
 const HULPVRAAG = 'Synthetische hulpvraag die de toetser niet ziet';
+const WERKAANTEKENING = 'Synthetische werkaantekening die de toetser niet ziet';
 
 function opzet(toets: 'altijd' | 'nooit' = 'altijd') {
   const opslag = new GeheugenAanvraagopslag();
@@ -43,8 +44,9 @@ function opzet(toets: 'altijd' | 'nooit' = 'altijd') {
       status: 'in behandeling',
       team: 'T-V1',
       eersteVerstrekking: '2027-02-01T09:00:00.000Z',
-      // Een opslag die per ongeluk meer meegeeft, mag niets doorgeven.
-      ...{ hulpvraag: HULPVRAAG },
+      // Een opslag die per ongeluk meer meegeeft, mag niets doorgeven: de hulpvraag, een document (GC-150: een
+      // medisch advies dat niet is vrijgegeven) en een werkaantekening.
+      ...{ hulpvraag: HULPVRAAG, documenten: ['DOC-1'], werkaantekening: WERKAANTEKENING },
     },
     {
       id: 'M-2',
@@ -87,6 +89,8 @@ function opzet(toets: 'altijd' | 'nooit' = 'altijd') {
       opslag.audit.map(
         (a) => `${a.regel.actor}: ${a.regel.handeling} ${a.regel.objecttype} ${a.regel.objectId} (${a.regel.doel})`,
       ),
+    /** De auditregels als velden, voor de tests met een GC-nummer: die noemen elke verwachte waarde letterlijk. */
+    regels: () => opslag.audit.map((a) => a.regel),
   };
 }
 
@@ -161,7 +165,7 @@ describe('R-028 de conceptbeschikking voorbereiden', () => {
     expect(JSON.stringify(beeld)).not.toMatch(/C-15|T-1|P-1|hulpvraag/);
   });
 
-  it('V-E18: opslaan mag onvolledig; de stand is concept en het beeld noemt wat ontbreekt', async () => {
+  it('GC-146: opslaan mag onvolledig; de stand is concept en het beeld noemt wat ontbreekt', async () => {
     const o = opzet();
 
     const beeld = await o.voorbereiden.opslaan(FATIMA, 'M-1', { ...CONCEPT, motivering: '  ' });
@@ -174,7 +178,7 @@ describe('R-028 de conceptbeschikking voorbereiden', () => {
     expect(o.audit()).toEqual(['C-15: beschikking voorbereiden beschikking A-1 (besluit voorbereiden)']);
   });
 
-  it('V-E18: aanbieden zonder motivering: 422 met wat ontbreekt, een auditregel, niets aangeboden', async () => {
+  it('aanbieden zonder motivering: 422 met wat ontbreekt, een auditregel, niets aangeboden (GC-146)', async () => {
     const o = opzet();
     await o.voorbereiden.opslaan(FATIMA, 'M-1', { ...CONCEPT, motivering: '' });
 
@@ -220,7 +224,7 @@ describe('R-028 de conceptbeschikking voorbereiden', () => {
     expect(o.opslag.versies).toEqual([]);
   });
 
-  it('V-K3: niet via het berichtenverkeer met een reden: een eigen auditregel, zonder de reden; het beeld toont haar', async () => {
+  it('niet via het berichtenverkeer met een reden: een eigen auditregel, zonder de reden; het beeld toont haar (GC-160)', async () => {
     const o = opzet();
     const REDEN = 'Synthetische reden: veiligheid van de cliënt.';
 
@@ -254,7 +258,7 @@ describe('R-028 de conceptbeschikking voorbereiden', () => {
     ]);
   });
 
-  it('V-K3: niet via het berichtenverkeer zonder reden: 422, er verandert niets, één auditregel van de weigering', async () => {
+  it('niet via het berichtenverkeer zonder reden: 422, er verandert niets, één auditregel van de weigering (GC-160)', async () => {
     const o = opzet();
 
     const f = await fout(o.voorbereiden.opslaan(FATIMA, 'M-1', { ...CONCEPT, nietViaBerichtenverkeer: true }));
@@ -330,7 +334,7 @@ describe('R-028 de conceptbeschikking voorbereiden', () => {
 });
 
 describe('R-029 aanbieden, toetsen en terugsturen', () => {
-  it('V-E16: na het aanbieden in Vlietdorp wacht de beschikking op de toets; na goedkeuren op vaststellen', async () => {
+  it('na het aanbieden in Vlietdorp wacht de beschikking op de toets; na goedkeuren op vaststellen (GC-144)', async () => {
     const o = opzet();
 
     const naAanbieden = await aangeboden(o);
@@ -348,7 +352,7 @@ describe('R-029 aanbieden, toetsen en terugsturen', () => {
     ]);
   });
 
-  it('V-E17: in Heuvelstad wacht ze na het aanbieden meteen op vaststellen; toetsen wordt geweigerd met 422', async () => {
+  it('in Heuvelstad wacht ze na het aanbieden meteen op vaststellen; toetsen wordt geweigerd met 422 (GC-145)', async () => {
     const o = opzet('nooit');
     const HANNA = { id: 'T-2', gemeente: vlietdorp, rollen: ['teamleider', 'toetser', 'besluitvormer'] };
 
@@ -362,7 +366,7 @@ describe('R-029 aanbieden, toetsen en terugsturen', () => {
     expect(o.audit().at(-1)).toBe('T-2: toetsen geweigerd beschikking A-1 (besluit toetsen)');
   });
 
-  it('V-E19: wie voorbereidde, toetst de eigen zaak niet: 422 eigen zaak, één auditregel, de stand blijft', async () => {
+  it('GC-147: wie voorbereidde, toetst de eigen zaak niet: 422 eigen zaak, één auditregel, de stand blijft', async () => {
     const o = opzet();
     const fatimaOokToetser = { ...FATIMA, rollen: ['consulent', 'toetser'] };
     await aangeboden(o, fatimaOokToetser);
@@ -372,11 +376,19 @@ describe('R-029 aanbieden, toetsen en terugsturen', () => {
 
     expect(f).toMatchObject({ reden: 'eigen zaak' });
     expect(o.opslag.toetsen).toEqual([]);
-    expect(o.audit()).toEqual(['C-15: toetsen geweigerd beschikking A-1 (besluit toetsen)']);
+    expect(o.regels()).toMatchObject([
+      {
+        actor: 'C-15',
+        handeling: 'toetsen geweigerd',
+        objecttype: 'beschikking',
+        objectId: 'A-1',
+        doel: 'besluit toetsen',
+      },
+    ]);
     expect(await o.voorbereiden.inzien(fatimaOokToetser, 'M-1')).toMatchObject({ stand: 'wacht op toets' });
   });
 
-  it('V-E20: terugsturen met een reden; de consulent ziet haar, past aan, biedt opnieuw aan; de termijn blijft', async () => {
+  it('GC-148: terugsturen met een reden; de consulent ziet haar, past aan, biedt opnieuw aan; de termijn blijft', async () => {
     const o = opzet();
     await aangeboden(o);
     o.opslag.audit = [];
@@ -407,15 +419,23 @@ describe('R-029 aanbieden, toetsen en terugsturen', () => {
     expect(goed.stand).toBe('wacht op vaststellen');
     expect(goed.aanvraag.beslistermijn.einddatum).toBe('2027-02-22');
     expect(await o.voorbereiden.inzien(FATIMA, 'M-1')).toMatchObject({ teruggestuurd: null });
-    expect(o.audit().filter((r) => !r.includes('raadplegen'))).toEqual([
-      'T-1: terugsturen beschikking A-1 (besluit toetsen)',
-      'C-15: beschikking voorbereiden beschikking A-1 (besluit voorbereiden)',
-      'C-15: beschikking voorbereiden beschikking A-1 (besluit voorbereiden)',
-      'T-1: toetsen beschikking A-1 (besluit toetsen)',
+    // Opslaan en opnieuw aanbieden schrijven elk `beschikking voorbereiden` (ADR-0037, optie 6A).
+    const voorbereiden = { actor: 'C-15', handeling: 'beschikking voorbereiden', doel: 'besluit voorbereiden' };
+    expect(
+      o
+        .regels()
+        .filter((r) => r.handeling !== 'raadplegen')
+        .map(({ actor, handeling, doel }) => ({ actor, handeling, doel })),
+    ).toEqual([
+      { actor: 'T-1', handeling: 'terugsturen', doel: 'besluit toetsen' },
+      voorbereiden,
+      voorbereiden,
+      { actor: 'T-1', handeling: 'toetsen', doel: 'besluit toetsen' },
     ]);
+    for (const regel of o.regels()) expect(regel).toMatchObject({ objecttype: 'beschikking', objectId: 'A-1' });
   });
 
-  it('V-E21: terugsturen zonder reden: 422, de stand blijft, één auditregel terugsturen geweigerd', async () => {
+  it('GC-149: terugsturen zonder reden: 422, de stand blijft, één auditregel terugsturen geweigerd', async () => {
     const o = opzet();
     await aangeboden(o);
     o.opslag.audit = [];
@@ -424,7 +444,16 @@ describe('R-029 aanbieden, toetsen en terugsturen', () => {
 
     expect(f).toBeInstanceOf(BeschikkingGeweigerd);
     expect(o.opslag.toetsen).toEqual([]);
-    expect(o.audit()).toEqual(['T-1: terugsturen geweigerd beschikking A-1 (besluit toetsen)']);
+    expect(o.regels()).toMatchObject([
+      {
+        actor: 'T-1',
+        handeling: 'terugsturen geweigerd',
+        objecttype: 'beschikking',
+        objectId: 'A-1',
+        doel: 'besluit toetsen',
+      },
+    ]);
+    expect(await o.voorbereiden.inzien(FATIMA, 'M-1')).toMatchObject({ stand: 'wacht op toets' });
   });
 
   it('verandert de consulent het concept na het goedkeuren, dan vervalt de goedkeuring', async () => {
@@ -494,8 +523,8 @@ describe('R-029 aanbieden, toetsen en terugsturen', () => {
   });
 });
 
-describe('R-029 wat de toetser en de besluitvormer zien (PL6, V-E22)', () => {
-  it('V-E22: de aanvraag, het verslag en het concept; niets anders; één auditregel met het doel besluit toetsen', async () => {
+describe('R-029 wat de toetser en de besluitvormer zien (PL6, GC-150)', () => {
+  it('GC-150: de aanvraag, het verslag en het concept; niets anders; één auditregel met het doel besluit toetsen', async () => {
     const o = opzet();
     await aangeboden(o);
     o.opslag.audit = [];
@@ -514,8 +543,14 @@ describe('R-029 wat de toetser en de besluitvormer zien (PL6, V-E22)', () => {
     expect(sleutels(besluit.verslag ?? {})).toEqual([...BESLUIT_VELDEN.verslag].sort());
     for (const x of besluit.verslag?.onderwerpen ?? [])
       expect(sleutels(x)).toEqual([...BESLUIT_VELDEN.onderwerp].sort());
-    expect(JSON.stringify(besluit)).not.toMatch(/C-15|P-1|hulpvraag|DOC-1/);
-    expect(o.audit()).toEqual(['T-1: raadplegen beschikking A-1 (besluit toetsen)']);
+    // Het verslag dat ze ziet, is V-1 versie 1: de laatst verstrekte versie bij M-1.
+    expect(o.opslag.verslagen.get('M-1')).toMatchObject({ verslag: 'V-1', versie: 1 });
+    expect(JSON.stringify(besluit)).not.toMatch(/C-15|P-1|hulpvraag/);
+    for (const verborgen of ['DOC-1', HULPVRAAG, WERKAANTEKENING])
+      expect(JSON.stringify(besluit)).not.toContain(verborgen);
+    expect(o.regels()).toMatchObject([
+      { actor: 'T-1', handeling: 'raadplegen', objecttype: 'beschikking', objectId: 'A-1', doel: 'besluit toetsen' },
+    ]);
   });
 
   it('na de goedkeuring opent de besluitvormer haar met het doel besluit nemen', async () => {

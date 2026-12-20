@@ -177,7 +177,7 @@ export function samenvatten(sporen: readonly Auditspoor[], zelf: Zelf): Raadpleg
     const wat = watGebeurde(spoor.handeling);
     const doel = tekstVoorDoel(spoor.doel);
     const moment = new Date(spoor.tijdstip).getTime();
-    // De naam van de aanbieder alleen bij de verstrekking zelf (V-K13).
+    // De naam van de aanbieder alleen bij de verstrekking zelf (GC-170).
     const aanbieder = wat === 'verstrekt' ? (spoor.aanbieder ?? undefined) : undefined;
     const sleutel = JSON.stringify([datum, rol, wat, doel, spoor.melding?.id ?? null, aanbieder ?? null]);
     const groep = groepen.get(sleutel);

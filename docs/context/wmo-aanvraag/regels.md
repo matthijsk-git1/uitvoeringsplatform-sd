@@ -517,9 +517,12 @@ Labels: [F] feit met bron, [P] voorstel of eigen productregel, [A] aanname, [Q] 
   - Besloten (Matthijs, 2026-12-20; ADR-0038, aanvulling 2026-12-20): keurde de aanbieder het bericht intussen toch
     goed (na een taak `uitgebleven`), dan maakt de handeling geen nieuw bericht en handelt ze alleen de taak af, met
     de auditregel `taak afhandelen`. De taak vervalt niet vanzelf.
-  - [Q] Een taak `retourbericht` kan alleen worden afgehandeld door opnieuw te versturen. Wil de consulent niet
-    opnieuw versturen (bijvoorbeeld omdat de zorg anders is geregeld), dan blijft de taak open. [P] Wordt opgelost:
-    afhandelen met een verplichte reden (ADR-0038, aanvulling 2026-12-20).
+  - Besloten (Matthijs, 2026-12-20) en gebouwd: wil de consulent niet opnieuw versturen (bijvoorbeeld omdat de zorg
+    anders is geregeld), dan handelt ze de taak af met een verplichte reden:
+    `POST /meldingen/:id/taken/:taak/niet-opnieuw-versturen`. Er komt geen bericht bij; de reden (hoogstens 500
+    tekens) staat bij de afhandeling (migratie 0035), niet in de audit; één auditregel `taak afhandelen` op de taak,
+    met het doel `besluit voorbereiden`. Zonder reden 422, al afgehandeld 409 (ADR-0038, aanvulling 2026-12-20,
+    "Gebouwd"). [P] De reden is nog op geen scherm terug te lezen; [P] de teksten in Mijn taken.
   - [Q] Na opnieuw versturen blijft de verzender ook het retourbericht van het oude bericht ophalen; een late
     goedkeuring daarvan zou naast het nieuwe bericht staan.
   - [Q] De cliënt zonder BSN of onbekend in de BRP op het moment van opnieuw versturen: `422`, de taak blijft open.

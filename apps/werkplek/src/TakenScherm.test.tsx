@@ -236,6 +236,120 @@ describe('mijn taken: de taak retourbericht (R-032, R-033)', () => {
   });
 });
 
+describe('mijn taken: een taak retourbericht afhandelen zonder opnieuw te versturen (R-033)', () => {
+  const NIET = 'Niet opnieuw versturen: taak bij melding M-1 afhandelen met een reden';
+  const ROUTE = 'POST /api/meldingen/M-1/taken/T-4/niet-opnieuw-versturen';
+  const REDEN = 'Synthetische reden: de zorg is anders geregeld.';
+
+  beforeEach(() => {
+    bff.routes['GET /api/taken'] = ok(takenMetRetourbericht);
+  });
+
+  async function openFormulier(): Promise<HTMLElement> {
+    open();
+    fireEvent.click(await screen.findByRole('button', { name: NIET }));
+    return screen.findByRole('textbox', { name: 'Reden' });
+  }
+
+  it('de knop opent een formulier onder de tabel, met de focus in het veld Reden; Annuleren sluit het zonder verzoek', async () => {
+    const veld = await openFormulier();
+
+    expect(
+      screen.getByRole('heading', { level: 2, name: 'Taak bij melding M-1 afhandelen zonder opnieuw te versturen' }),
+    ).toBeDefined();
+    expect(document.activeElement).toBe(veld);
+    expect(veld.getAttribute('aria-describedby')).toBe('niet-opnieuw-versturen-reden-uitleg');
+
+    fireEvent.click(screen.getByRole('button', { name: 'Annuleren' }));
+
+    expect(screen.queryByRole('textbox', { name: 'Reden' })).toBeNull();
+    expect(bff.verzoeken.filter((v) => v.methode === 'POST')).toEqual([]);
+  });
+
+  it('met een reden: POST met de reden en de CSRF-header, daarna de lijst opnieuw, het formulier dicht en een bevestiging in de statusregio', async () => {
+    let afgehandeld = false;
+    bff.routes[ROUTE] = () => {
+      afgehandeld = true;
+      return { status: 200, lichaam: { taak: 'T-4', status: 'afgehandeld', opnieuwVerstuurd: false } };
+    };
+    bff.routes['GET /api/taken'] = () =>
+      ok(afgehandeld ? { taken: takenMetRetourbericht.taken.slice(1) } : takenMetRetourbericht)();
+    const veld = await openFormulier();
+
+    fireEvent.change(veld, { target: { value: REDEN } });
+    fireEvent.click(screen.getByRole('button', { name: 'Taak afhandelen' }));
+
+    expect(
+      (await screen.findByText('De taak bij melding M-1 is afgehandeld. Er is niets opnieuw verstuurd.')).closest(
+        '[role="status"]',
+      ),
+    ).not.toBeNull();
+    await waitFor(() => expect(screen.queryByRole('button', { name: NIET })).toBeNull());
+    expect(screen.queryByRole('textbox', { name: 'Reden' })).toBeNull();
+    const post = bff.verzoeken.find((v) => v.methode === 'POST');
+    expect(post?.pad).toBe('/api/meldingen/M-1/taken/T-4/niet-opnieuw-versturen');
+    expect(post?.headers.get('x-werkplek')).toBe('1');
+    expect(post?.body).toEqual({ reden: REDEN });
+  });
+
+  it.each([
+    ['zonder reden', '   ', 'Vul een reden in.'],
+    ['met een te lange reden', 'a'.repeat(501), 'De reden is te lang: hoogstens 500 tekens.'],
+  ])('%s: de fout bij het veld, geen verzoek', async (_naam, waarde, fout) => {
+    const veld = await openFormulier();
+
+    fireEvent.change(veld, { target: { value: waarde } });
+    fireEvent.click(screen.getByRole('button', { name: 'Taak afhandelen' }));
+
+    expect(await screen.findByText(fout)).toBeDefined();
+    expect(veld.getAttribute('aria-invalid')).toBe('true');
+    expect(veld.getAttribute('aria-describedby')).toContain('niet-opnieuw-versturen-reden-fout');
+    expect(bff.verzoeken.filter((v) => v.methode === 'POST')).toEqual([]);
+  });
+
+  it('de API weigert de reden (422): de fout bij het veld, het formulier blijft open met de reden', async () => {
+    bff.routes[ROUTE] = () => ({ status: 422, lichaam: { reden: 'reden ontbreekt' } });
+    const veld = await openFormulier();
+
+    fireEvent.change(veld, { target: { value: REDEN } });
+    fireEvent.click(screen.getByRole('button', { name: 'Taak afhandelen' }));
+
+    expect(await screen.findByText('Vul een reden in.')).toBeDefined();
+    expect((screen.getByRole('textbox', { name: 'Reden' }) as HTMLTextAreaElement).value).toBe(REDEN);
+  });
+
+  it.each([
+    [409, { reden: 'taak al afgehandeld' }, 'De taak bij melding M-1 was al afgehandeld.'],
+    [404, {}, 'Melding M-1 is niet (meer) aan jou toegewezen. De taak is niet afgehandeld.'],
+    [500, {}, 'Afhandelen van de taak bij melding M-1 is niet gelukt. Probeer het opnieuw.'],
+  ])(
+    'de API antwoordt %i %j: een zin in de statusregio, het formulier dicht, de lijst opnieuw',
+    async (status, lichaam, zin) => {
+      bff.routes[ROUTE] = () => ({ status, lichaam });
+      const veld = await openFormulier();
+
+      fireEvent.change(veld, { target: { value: REDEN } });
+      fireEvent.click(screen.getByRole('button', { name: 'Taak afhandelen' }));
+
+      expect(await screen.findByText(zin)).toBeDefined();
+      await waitFor(() => expect(bff.verzoeken.filter((v) => v.pad === '/api/taken')).toHaveLength(2));
+      expect(screen.queryByRole('textbox', { name: 'Reden' })).toBeNull();
+    },
+  );
+
+  it('even bezet (503): na hoeveel seconden het opnieuw kan; het formulier blijft open met de reden', async () => {
+    bff.routes[ROUTE] = () => ({ status: 503, headers: { 'retry-after': '2' } });
+    const veld = await openFormulier();
+
+    fireEvent.change(veld, { target: { value: REDEN } });
+    fireEvent.click(screen.getByRole('button', { name: 'Taak afhandelen' }));
+
+    expect(await screen.findByText('Melding M-1 is even bezet. Probeer het over 2 seconden opnieuw.')).toBeDefined();
+    await waitFor(() => expect(bff.verzoeken.filter((v) => v.pad === '/api/taken')).toHaveLength(2));
+    expect((screen.getByRole('textbox', { name: 'Reden' }) as HTMLTextAreaElement).value).toBe(REDEN);
+  });
+});
+
 describe('mijn taken zonder rol consulent', () => {
   it('een teamleider: geen link in de kop en het scherm vraagt niets aan de API', async () => {
     bff.ingelogd(teamleider);

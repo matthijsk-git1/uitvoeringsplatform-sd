@@ -91,8 +91,11 @@ export function meldingpoortIn(trx: Transaction<Schema>): Meldingpoort {
       return { id: rij.id, uitgaandBericht: rij.uitgaand_bericht, afgehandeld: rij.tijdstip !== null };
     },
     // De primaire sleutel op `taak` is het tweede slot (ADR-0029).
-    handelTaakAf: async (_melding, taak, door, tijdstip) => {
-      await trx.insertInto('taakafhandeling').values({ taak, afgehandeld_door: door, tijdstip }).execute();
+    handelTaakAf: async (_melding, taak, door, tijdstip, reden) => {
+      await trx
+        .insertInto('taakafhandeling')
+        .values({ taak, afgehandeld_door: door, tijdstip, reden: reden ?? null })
+        .execute();
     },
   };
 }

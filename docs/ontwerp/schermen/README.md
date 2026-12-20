@@ -70,6 +70,18 @@ Is de Chromium van Playwright daar een andere versie dan het pakket vraagt, kies
 
 ![Mijn taken, Na opnieuw versturen: de bevestiging en de lijst zonder die taak (R-033)](werkplek/taken--opnieuw-verstuurd.png)
 
+#### Het formulier om een taak retourbericht af te handelen zonder opnieuw te versturen, met de reden (R-033)
+
+![Mijn taken, Het formulier om een taak retourbericht af te handelen zonder opnieuw te versturen, met de reden (R-033)](werkplek/taken--niet-opnieuw-versturen.png)
+
+#### Afhandelen zonder reden: de fout bij het veld (R-033)
+
+![Mijn taken, Afhandelen zonder reden: de fout bij het veld (R-033)](werkplek/taken--niet-opnieuw-versturen-zonder-reden.png)
+
+#### Na afhandelen zonder opnieuw te versturen: de bevestiging en de lijst zonder die taak (R-033)
+
+![Mijn taken, Na afhandelen zonder opnieuw te versturen: de bevestiging en de lijst zonder die taak (R-033)](werkplek/taken--niet-opnieuw-verstuurd.png)
+
 #### Geen open taken
 
 ![Mijn taken, Geen open taken](werkplek/taken--leeg.png)

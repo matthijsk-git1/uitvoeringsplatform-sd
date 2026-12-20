@@ -63,7 +63,7 @@ TypeScript strict; geen `any` zonder reden in een commentaar.
   `kennisgever_<gemeente>` (`KENNISGEVER_<NAAM>_PASSWORD` in `.env`) en `teambeheer_<gemeente>` voor de beheerroutes
   (`TEAMBEHEER_<NAAM>_PASSWORD`, ADR-0035) en `ketenverzender_<gemeente>` voor de uitgaande wachtrij
   (`KETENVERZENDER_<NAAM>_PASSWORD`, ADR-0038); een volume van daarvoor eerst
-  weggooien met `pnpm infra:down`, anders weigert migratie 0017, 0027, 0032, 0033 of 0034. Hetzelfde voor een volume met personen van vóór de
+  weggooien met `pnpm infra:down`, anders weigert migratie 0017, 0027, 0032, 0033, 0034 of 0036. Hetzelfde voor een volume met personen van vóór de
   elfproef (een BSN dat haar niet haalt): anders weigert migratie 0022
 - `pnpm lokaal`: alles lokaal met één commando (`scripts/lokaal.sh`). Maakt zo nodig `.env`
   met willekeurige wachtwoorden (en vult een bestaande `.env` aan met wat ontbreekt), start de infra, migreert, laadt synthetische demomeldingen
@@ -300,7 +300,7 @@ TypeScript strict; geen `any` zonder reden in een commentaar.
   (alle teams met de leden op naam en rol, een auditregel per team) en `GET /beheer/medewerkers` (een auditregel per
   medewerker), `POST /beheer/teams` (`naam`; het ID maakt het systeem), `PUT /beheer/teams/:team/naam`,
   `POST /beheer/teams/:team/leden` en `.../leden/beeindigen` (`medewerker`, `rol`; 422 `nog werk in dit team` of
-  `laatste teamleider`, BH8), `POST /beheer/medewerkers` (`id` in de vorm van een UUID, `naam`) en
+  `laatste teamleider`, BH8; een afgeronde melding met een open taak telt als werk, migratie 0036), `POST /beheer/medewerkers` (`id` in de vorm van een UUID, `naam`) en
   `PUT /beheer/medewerkers/:medewerker/naam`; zonder de rol 403 zonder auditregel, een vormfout 400, onbekend 404 en
   een fout in de inhoud 422 met `reden`, beide met een auditregel `<handeling> geweigerd`; elke wijziging schrijft via
   de trigger van migratie 0026 de geschiedenis en de auditregel met de beheerder als actor.
@@ -312,7 +312,10 @@ TypeScript strict; geen `any` zonder reden in een commentaar.
   verstuurt de toewijzing opnieuw vanuit een open taak `retourbericht`: een nieuw bericht met een nieuwe identificatie en
   hetzelfde toewijzingsnummer, de taak afgehandeld en een auditregel `opnieuw versturen`; 404 met een auditregel bij
   geen toegang of een andere soort taak, 409 met `reden` als de taak al is afgehandeld of er al een later bericht is,
-  422 met `reden` zonder BSN of buiten de BRP; R-033, ADR-0038). Een taak `retourbericht` noemt in `GET /taken` en bij
+  422 met `reden` zonder BSN of buiten de BRP; R-033, ADR-0038) en `POST /meldingen/:id/taken/:taak/niet-opnieuw-versturen`
+  (dezelfde consulent handelt de taak af zonder nieuw bericht, met een verplichte `reden` van hoogstens 500 tekens; de
+  reden staat bij de afhandeling, niet in de audit (migratie 0035); een auditregel `taak afhandelen`; 404 en 409 zoals
+  hierboven, 422 met `reden` zonder reden of met een te lange). Een taak `retourbericht` noemt in `GET /taken` en bij
   de zaak de aanleiding en de retourcodes; een afgeronde melding met een open taak staat in `GET /teamwerkvoorraad`
   (onderaan, zonder termijn) en kan worden herverdeeld en overgedragen (ADR-0038, optie 6A).
   De aanvraag (R-025, ADR-0037; module `wmo-aanvraag`): `POST /portaal/meldingen/:id/aanvraag` (alleen de cliënt, met
@@ -416,7 +419,7 @@ TypeScript strict; geen `any` zonder reden in een commentaar.
   `127.0.0.1:3001` (`BFF_PORT`). Lokaal draaien: `pnpm infra:up`, migreren, API en BFF starten
   (secrets van de client `werkplek` in `.env`), dan de devserver.
   Schermen (een tabel in `App.tsx`, zonder router; de plannen in `docs/ontwerp/plan-van-aanpak-werkplek-acht-schermen.md`):
-  start met de keuze van de gemeente; de eigen werkvoorraad (`/`, rol `consulent`); mijn taken met een overdracht afhandelen en een toewijzing opnieuw versturen (`/taken`, rol `consulent`, W7, R-033); de zaak met de taken en van wie
+  start met de keuze van de gemeente; de eigen werkvoorraad (`/`, rol `consulent`); mijn taken met een overdracht afhandelen, een toewijzing opnieuw versturen en een taak retourbericht afhandelen zonder opnieuw te versturen (`/taken`, rol `consulent`, W7, R-033); de zaak met de taken en van wie
   ze zijn (`/meldingen/:id`), het verslag met delen, versies en correcties (`/meldingen/:id/verslag`) en de documenten
   (`/meldingen/:id/documenten`), waar de API beslist wie ze ziet (404 is "niet gevonden"); de teamwerkvoorraad met
   toewijzen en herverdelen (`/team`, rol `teamleider`; met alleen die rol ook op `/`), werk overdragen

@@ -75,6 +75,7 @@ describe('dekking van de routes', () => {
       'DocumentenController.voegToe',
       'TakenController.handelAf',
       // R-033: opnieuw versturen vanuit een taak bij één melding (ADR-0038, optie 7A).
+      'ToewijzingController.handelAfZonderVersturen',
       'ToewijzingController.verstuurOpnieuw',
       'VersieVerschillenController.inzien',
       'VerslagController.bijwerken',

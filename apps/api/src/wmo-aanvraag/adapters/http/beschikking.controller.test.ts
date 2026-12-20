@@ -686,4 +686,83 @@ describe('opnieuw versturen over HTTP (R-033)', () => {
     expect(opslag.uitgaand).toHaveLength(1);
     expect(handelingen()).toEqual([]);
   });
+
+  describe('afhandelen zonder opnieuw te versturen (ADR-0038, aanvulling 2026-12-20)', () => {
+    const NIET = '/meldingen/M-1/taken/TAAK-1/niet-opnieuw-versturen';
+    const REDEN = 'Synthetische reden: de zorg is anders geregeld.';
+
+    it('met een reden: 200 met vaste velden; no-store; geen nieuw bericht, de taak afgehandeld met de reden, één auditregel', async () => {
+      const antwoord = await vraag('POST', NIET, await fatima(), { reden: REDEN });
+
+      expect(antwoord.status).toBe(200);
+      expect(antwoord.headers.get('cache-control')).toBe('no-store');
+      expect(await antwoord.json()).toEqual({ taak: 'TAAK-1', status: 'afgehandeld', opnieuwVerstuurd: false });
+      expect(opslag.uitgaand).toHaveLength(1);
+      expect(opslag.taakafhandelingen).toEqual([{ taak: 'TAAK-1', door: 'u-fatima', tijdstip: NU, reden: REDEN }]);
+      expect(handelingen()).toEqual(['vlietdorp: u-fatima taak afhandelen taak TAAK-1']);
+    });
+
+    it('zonder reden of zonder body: 422 met de reden en een auditregel; de taak blijft open', async () => {
+      for (const body of [{}, { reden: '  ' }, undefined]) {
+        const antwoord = await vraag('POST', NIET, await fatima(), body);
+        expect(antwoord.status).toBe(422);
+        expect(await antwoord.json()).toMatchObject({ reden: 'reden ontbreekt' });
+      }
+      expect(opslag.taakafhandelingen).toEqual([]);
+      expect(handelingen()).toEqual(Array(3).fill('vlietdorp: u-fatima taak afhandelen geweigerd taak TAAK-1'));
+    });
+
+    it('een te lange reden: 422; een onbekend veld of een reden die geen tekst is: 400 zonder auditregel', async () => {
+      const teLang = await vraag('POST', NIET, await fatima(), { reden: 'a'.repeat(501) });
+      expect(teLang.status).toBe(422);
+      expect(await teLang.json()).toMatchObject({ reden: 'reden te lang' });
+      opslag.audit = [];
+
+      expect((await vraag('POST', NIET, await fatima(), { reden: REDEN, door: 'x' })).status).toBe(400);
+      expect((await vraag('POST', NIET, await fatima(), { reden: 7 })).status).toBe(400);
+      expect((await vraag('POST', NIET, await fatima(), { reden: 'a'.repeat(1001) })).status).toBe(400);
+      expect(opslag.taakafhandelingen).toEqual([]);
+      expect(handelingen()).toEqual([]);
+    });
+
+    it('een tweede keer: 409 met de reden en een auditregel', async () => {
+      await vraag('POST', NIET, await fatima(), { reden: REDEN });
+      opslag.audit = [];
+
+      const antwoord = await vraag('POST', NIET, await fatima(), { reden: REDEN });
+
+      expect(antwoord.status).toBe(409);
+      expect(await antwoord.json()).toMatchObject({ reden: 'taak al afgehandeld' });
+      expect(handelingen()).toEqual(['vlietdorp: u-fatima taak afhandelen geweigerd taak TAAK-1']);
+    });
+
+    it('zonder toewijzing van de melding, zonder de rol consulent, een onbekende taak, een andere gemeente: 404 met een auditregel', async () => {
+      const body = { reden: REDEN };
+      expect((await vraag('POST', NIET, await token('u-daan', ['consulent']), body)).status).toBe(404);
+      expect((await vraag('POST', NIET, await tara(), body)).status).toBe(404);
+      expect(
+        (await vraag('POST', '/meldingen/M-1/taken/TAAK-404/niet-opnieuw-versturen', await fatima(), body)).status,
+      ).toBe(404);
+      expect((await vraag('POST', NIET, await token('u-fatima', ['consulent'], 'heuvelstad'), body)).status).toBe(404);
+
+      expect(opslag.taakafhandelingen).toEqual([]);
+      expect(handelingen()).toEqual([
+        'vlietdorp: u-daan taak afhandelen geweigerd melding M-1',
+        'vlietdorp: u-tara taak afhandelen geweigerd melding M-1',
+        'vlietdorp: u-fatima taak afhandelen geweigerd melding M-1',
+        'heuvelstad: u-fatima taak afhandelen geweigerd melding M-1',
+      ]);
+    });
+
+    it('een inwoner: 403; zonder token: 401; een ongeldig ID: 400; alle zonder auditregel', async () => {
+      expect((await vraag('POST', NIET, await inwoner(), { reden: REDEN })).status).toBe(403);
+      expect((await vraag('POST', NIET, undefined, { reden: REDEN })).status).toBe(401);
+      expect(
+        (await vraag('POST', '/meldingen/M-1/taken/a%20b/niet-opnieuw-versturen', await fatima(), { reden: REDEN }))
+          .status,
+      ).toBe(400);
+      expect(opslag.taakafhandelingen).toEqual([]);
+      expect(handelingen()).toEqual([]);
+    });
+  });
 });

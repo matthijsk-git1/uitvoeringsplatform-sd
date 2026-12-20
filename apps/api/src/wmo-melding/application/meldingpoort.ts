@@ -85,6 +85,9 @@ export interface Meldingpoort {
    * van een andere soort is.
    */
   retourtaak(melding: string, taak: string): Promise<Retourtaakverwijzing | undefined>;
-  /** Voegt de afhandeling van een taak toe (ADR-0029: alleen toevoegen). De aanroeper houdt de lock op de melding. */
-  handelTaakAf(melding: string, taak: string, door: string, tijdstip: string): Promise<void>;
+  /**
+   * Voegt de afhandeling van een taak toe (ADR-0029: alleen toevoegen). De aanroeper houdt de lock op de melding.
+   * `reden` alleen bij een taak `retourbericht` die wordt afgehandeld zonder opnieuw te versturen (R-033).
+   */
+  handelTaakAf(melding: string, taak: string, door: string, tijdstip: string, reden?: string): Promise<void>;
 }

@@ -65,7 +65,12 @@ export class GeheugenAanvraagopslag implements Beschikkingtransacties {
   aangenomen = new Set<string>();
   /** De taken `retourbericht` (de verzender maakt ze, hier zet een test ze) en hun afhandeling. */
   retourtaken: { readonly id: string; readonly melding: string; readonly uitgaandBericht: string }[] = [];
-  taakafhandelingen: { readonly taak: string; readonly door: string; readonly tijdstip: string }[] = [];
+  taakafhandelingen: {
+    readonly taak: string;
+    readonly door: string;
+    readonly tijdstip: string;
+    readonly reden?: string;
+  }[] = [];
   /** Aanbieder naar AGB-code (synthetisch). */
   agbCodes = new Map<string, string>([['aanbieder-vlietdorp', '00000001']]);
   /** De reeksen: zoals in de database loopt een nummer niet terug als de transactie mislukt. */
@@ -262,12 +267,12 @@ export class GeheugenAanvraagopslag implements Beschikkingtransacties {
           }
         );
       },
-      handelTaakAf: async (melding, taak, door, tijdstip) => {
+      handelTaakAf: async (melding, taak, door, tijdstip, reden) => {
         eisLock(melding);
         if (this.taakafhandelingen.some((a) => a.taak === taak)) {
           throw new Error('deze taak is al afgehandeld (primaire sleutel in de database)');
         }
-        this.taakafhandelingen.push({ taak, door, tijdstip });
+        this.taakafhandelingen.push(reden === undefined ? { taak, door, tijdstip } : { taak, door, tijdstip, reden });
       },
       rondAf: async (melding) => {
         eisLock(melding);

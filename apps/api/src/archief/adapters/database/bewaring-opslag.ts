@@ -1,0 +1,168 @@
+import { sql } from 'kysely';
+import type { GemeenteId } from '../../../gemeente/gemeente.js';
+import type { GemeenteDatabases } from '../../../gemeente/gemeente-databases.js';
+import type { Bewaringopslag, ZaakVoorBewaring } from '../../application/bewaring-afleiden.js';
+import type { Bewaarcategorie, Resultaat, Vastleggingsspoor } from '../../domain/bewaartermijn.js';
+
+// De bewaring van een zaak (R-034; ADR-0040, optie 1A, 2A en 3A). De audit kent geen kolom voor de melding; per
+// objecttype volgt uit een andere tabel bij welke zaak een regel hoort, zoals bij "wie zag mijn gegevens"
+// (wmo-melding/adapters/database/raadplegingen-opslag.ts, ADR-0036):
+// - `melding`: het object is de melding zelf;
+// - `verslag`, `document`, `taak` en `aanvraag`: hun melding;
+// - `beschikking`: het object is de aanvraag (ADR-0037, aanvulling 2026-12-10), en dan haar melding;
+// - `toewijzing`: haar melding; `uitgaand bericht`: de toewijzing van het bericht, en dan haar melding;
+// - `correctieverzoek`: via het verslag de melding;
+// - `bericht`: de melding van het bericht, als het bij een melding hoort.
+// Regels op `persoon`, `kennisgeving`, `contactmoment`, `raadplegingen`, `team`, `medewerker`, `inlog` en `database`
+// horen niet bij één zaak (R-034: de persoon en het contactmoment hebben geen eigen termijn) en komen hier niet.
+// OBJECTTYPES_VAN_DE_ZAAK en GEEN_ZAAK noemen ze; een test eist dat elk objecttype dat de API schrijft in één van de
+// twee staat, anders telt een nieuwe soort stil niet mee en is de dag te vroeg.
+//
+// Alleen de database van de eigen gemeente; de melding is een parameter, nooit samengevoegde tekst. Wat een
+// vastlegging is, beslist de domeinlaag: hier komt elke regel van de zaak terug, zonder actor en zonder doel.
+
+export const OBJECTTYPES_VAN_DE_ZAAK = [
+  'melding',
+  'verslag',
+  'document',
+  'taak',
+  'aanvraag',
+  'beschikking',
+  'toewijzing',
+  'uitgaand bericht',
+  'correctieverzoek',
+  'bericht',
+] as const;
+
+export const GEEN_ZAAK = [
+  'persoon',
+  'kennisgeving',
+  'contactmoment',
+  'raadplegingen',
+  'team',
+  'medewerker',
+  'inlog',
+  'database',
+] as const;
+
+interface Zaakrij {
+  status: string;
+  bekendgemaakt: boolean;
+}
+
+interface Spoorrij {
+  tijdstip: Date | string;
+  handeling: string;
+  actortype: string;
+  objecttype: string;
+}
+
+interface Categorierij {
+  nummer: string;
+  omschrijving: string;
+  bewaartermijn_jaren: number;
+  grondslag: string;
+  resultaat: string;
+}
+
+function categorieUit(r: Categorierij): Bewaarcategorie {
+  return {
+    nummer: r.nummer,
+    omschrijving: r.omschrijving,
+    bewaartermijnJaren: r.bewaartermijn_jaren,
+    grondslag: r.grondslag,
+    // De check op de tabel laat alleen de resultaten toe die het domein kent (migratie 0037).
+    resultaat: r.resultaat as Resultaat,
+  };
+}
+
+function spoorUit(r: Spoorrij): Vastleggingsspoor {
+  return {
+    tijdstip: new Date(r.tijdstip).toISOString(),
+    handeling: r.handeling,
+    actortype: r.actortype,
+    objecttype: r.objecttype,
+  };
+}
+
+export class BewaringOpslag implements Bewaringopslag {
+  readonly #databases: GemeenteDatabases;
+
+  constructor(databases: GemeenteDatabases) {
+    this.#databases = databases;
+  }
+
+  async categorieen(gemeente: GemeenteId): Promise<Bewaarcategorie[]> {
+    const rijen = await this.#databases
+      .voor(gemeente)
+      .selectFrom('bewaarcategorie')
+      .select(['nummer', 'omschrijving', 'bewaartermijn_jaren', 'grondslag', 'resultaat'])
+      .orderBy('nummer')
+      .execute();
+    return rijen.map(categorieUit);
+  }
+
+  async zaak(gemeente: GemeenteId, melding: string): Promise<ZaakVoorBewaring | undefined> {
+    // Eén transactie, zodat de status en de sporen van hetzelfde moment zijn.
+    return this.#databases
+      .voor(gemeente)
+      .transaction()
+      .execute(async (trx) => {
+        const zaak = await sql<Zaakrij>`
+          select m.status,
+            exists (select from beschikking bs join aanvraag av on av.id = bs.aanvraag where av.melding = m.id)
+              as bekendgemaakt
+          from melding m
+          where m.id = ${melding}`.execute(trx);
+        const rij = zaak.rows[0];
+        if (rij === undefined) return undefined;
+        const { rows } = await sql<Spoorrij>`
+          with van_zaak as (
+            select a.id from audit a
+            where a.objecttype = 'melding' and a.object_id = ${melding}
+            union all
+            select a.id from audit a
+            join verslag v on v.id = a.object_id and v.melding = ${melding}
+            where a.objecttype = 'verslag'
+            union all
+            select a.id from audit a
+            join document d on d.id = a.object_id and d.melding = ${melding}
+            where a.objecttype = 'document'
+            union all
+            select a.id from audit a
+            join taak t on t.id = a.object_id and t.melding = ${melding}
+            where a.objecttype = 'taak'
+            union all
+            select a.id from audit a
+            join aanvraag av on av.id = a.object_id and av.melding = ${melding}
+            where a.objecttype in ('aanvraag', 'beschikking')
+            union all
+            select a.id from audit a
+            join toewijzing_aanbieder tw on tw.id = a.object_id and tw.melding = ${melding}
+            where a.objecttype = 'toewijzing'
+            union all
+            select a.id from audit a
+            join uitgaand_bericht ub on ub.id = a.object_id
+            join toewijzing_aanbieder tw on tw.id = ub.toewijzing and tw.melding = ${melding}
+            where a.objecttype = 'uitgaand bericht'
+            union all
+            select a.id from audit a
+            join correctieverzoek c on c.id = a.object_id
+            join verslag v on v.id = c.verslag and v.melding = ${melding}
+            where a.objecttype = 'correctieverzoek'
+            union all
+            select a.id from audit a
+            join bericht br on br.id = a.object_id and br.melding = ${melding}
+            where a.objecttype = 'bericht'
+          )
+          select a.tijdstip, a.handeling, a.actortype, a.objecttype
+          from van_zaak z
+          join audit a on a.id = z.id
+          where a.gemeente = ${gemeente}`.execute(trx);
+        return {
+          afhandeling: { status: rij.status, beschikkingBekendgemaakt: rij.bekendgemaakt },
+          sporen: rows.map(spoorUit),
+        };
+      });
+  }
+}

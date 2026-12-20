@@ -42,7 +42,10 @@ export interface Beheeropslag {
   leden(teams: readonly string[]): Promise<LidRij[]>;
   medewerkers(): Promise<MedewerkerRij[]>;
   medewerker(id: string): Promise<MedewerkerRij | undefined>;
-  /** Het aantal meldingen in het team, toegewezen aan de medewerker, met een status anders dan `afgerond` (BH8). */
+  /**
+   * Het aantal meldingen in het team, toegewezen aan de medewerker, met een status anders dan `afgerond` of met een
+   * open taak (BH8; ADR-0038, optie 6A).
+   */
   openMeldingen(team: string, medewerker: string): Promise<number>;
   maakTeam(team: TeamRij): Promise<void>;
   hernoemTeam(team: TeamRij): Promise<void>;

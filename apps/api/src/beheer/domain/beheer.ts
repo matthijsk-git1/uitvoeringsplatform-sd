@@ -53,7 +53,9 @@ export function magLidWorden(nieuw: Lid, leden: readonly Lid[]): Beheerfout | nu
 /**
  * R-023, BH8: een lidmaatschap eindigt niet als de consulent in dat team meldingen heeft die niet zijn afgerond, en
  * niet als het team dan geen teamleider meer heeft. Een lidmaatschap dat er niet is, eindigt ook niet.
- * `openMeldingen` telt de meldingen in dit team, toegewezen aan deze medewerker, met een status anders dan `afgerond`.
+ * `openMeldingen` telt de meldingen in dit team, toegewezen aan deze medewerker, met een status anders dan `afgerond`
+ * of met een open taak: een afgeronde melding met een open taak (zoals `retourbericht`) is nog werk (ADR-0038, optie
+ * 6A, en aanvulling 2026-12-20).
  */
 export function magLidmaatschapEindigen(lid: Lid, leden: readonly Lid[], openMeldingen: number): Beheerfout | null {
   if (!leden.some((l) => l.medewerker === lid.medewerker && l.rol === lid.rol)) return 'geen lid';

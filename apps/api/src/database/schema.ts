@@ -137,6 +137,8 @@ export interface TaakafhandelingTabel {
   /** Intern ID van de medewerker. */
   afgehandeld_door: string;
   tijdstip: ColumnType<Date, string, never>;
+  /** Alleen bij een taak `retourbericht` die is afgehandeld zonder opnieuw te versturen (R-033, migratie 0035). */
+  reden: ColumnType<string | null, string | null | undefined, never>;
 }
 
 /** Kop van het verslag, één per melding (ADR-0028); de app-rol leest en voegt toe. */

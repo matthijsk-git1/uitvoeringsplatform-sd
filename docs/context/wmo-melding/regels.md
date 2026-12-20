@@ -878,7 +878,8 @@ zaak volgen`). Wie nog geen persoon is, krijgt een lege lijst zonder auditregel.
     weergavenaam, wijzigt die naam, en voegt lidmaatschappen toe of beëindigt ze, alleen in de eigen gemeente.
   - Een team-ID maakt het systeem; een teamnaam is 1 tot 200 tekens.
   - Een lidmaatschap eindigt niet als de consulent in dat team meldingen heeft die niet zijn afgerond, en niet als
-    het team dan geen teamleider meer heeft (BH8).
+    het team dan geen teamleider meer heeft (BH8). Een afgeronde melding met een open taak telt als niet afgerond: de
+    taak is nog werk van deze consulent (ADR-0038, optie 6A; besloten door Matthijs op 2026-12-20).
   - Elke wijziging komt in de geschiedenis en in de audit; de stand van nu bepaalt de toegang (BH5, BH6).
 - Golden cases: nog geen. De specificatie: `tests/specificaties/beheer.feature`, goedgekeurd door Matthijs op 2026-12-07, uitgevoerd sinds 2026-12-08 (via de API, en op drie scenario's na ook via de werkplek). Dat een beheerder geen andere rol
   heeft, regelt ADR-0035 (BH2), niet deze regel.

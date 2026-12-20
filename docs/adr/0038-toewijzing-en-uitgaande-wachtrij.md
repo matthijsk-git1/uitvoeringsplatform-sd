@@ -259,7 +259,8 @@ De vragen bij dit ADR, beantwoord met het akkoord van 2026-12-10 [F]:
 - [F] Optie 6A: een afgeronde melding met een open taak (van elke soort) staat in de teamwerkvoorraad en gaat mee
   bij herverdelen en overdragen. [P] Ze staat onderaan, zonder einddatum en zonder termijnstatus: het besluit is
   bekendgemaakt, er loopt geen termijn. Er komt geen veld bij (GC-016); de uitleg van de regel zegt waarom ze er staat.
-  [Q] Lidmaatschap beëindigen (BH8, `nog werk in dit team`) telt een afgeronde melding met een open taak nog niet mee.
+  Lidmaatschap beëindigen (BH8, `nog werk in dit team`) telt een afgeronde melding met een open taak mee sinds
+  migratie 0036 (aanvulling 2026-12-20, "Gebouwd").
 - [F] Optie 7A: `POST /meldingen/:id/taken/:taak/opnieuw-versturen`, voor de consulent van de melding, met het doel
   `besluit voorbereiden` [A]. Eerst de lock op de melding; dan een nieuw bericht (aanleiding `opnieuw versturen`) met
   een nieuwe identificatie en hetzelfde toewijzingsnummer, de taak afgehandeld en één auditregel `opnieuw versturen`
@@ -367,3 +368,38 @@ nagaan dat de AGB-codes `00000001` en `00000002` niet zijn uitgegeven (aanvullin
 
 Wat wacht op een antwoord van buiten, en dus [Q] blijft: de vragen voor de servicedesk van iStandaarden, de privacy
 officer en het klantpanel in R-031 en R-032.
+
+### Gebouwd: een taak `retourbericht` afhandelen zonder opnieuw te versturen (2026-12-20)
+
+- [F] Route `POST /meldingen/:id/taken/:taak/niet-opnieuw-versturen` met `reden`, naast `opnieuw-versturen` in dezelfde
+  use case (`application/opnieuw-versturen.ts`): dezelfde consulent, dezelfde lock op de melding, hetzelfde doel
+  `besluit voorbereiden`. De naam volgt `niet-overnemen` bij een correctieverzoek (R-017).
+- [P] De reden is verplicht, hoogstens 500 tekens (zoals de reden bij "niet via het berichtenverkeer"), zonder de
+  spaties eromheen. Ze staat in `taakafhandeling.reden` (migratie 0035, met een check) en niet in de audit: de audit
+  bevat geen vrije tekst. De app-rol kan een afhandeling niet bijwerken, dus de reden verandert niet meer.
+- [P] De auditregel is `taak afhandelen` op de taak, dezelfde als wanneer "opnieuw versturen" een taak afhandelt omdat
+  de aanbieder intussen goedkeurde. Een weigering schrijft `taak afhandelen geweigerd`: op de melding bij geen toegang
+  of een onbekende taak (404), op de taak bij een taak die al is afgehandeld (409) of zonder geldige reden (422).
+- [P] Afhandelen kan ook als er al een later bericht van de toewijzing onderweg is: de handeling verstuurt niets.
+- [P] In Mijn taken staat naast "Opnieuw versturen" de knop "Niet opnieuw versturen". Die opent onder de tabel een
+  formulier met het veld "Reden" en de knop "Taak afhandelen".
+- [A] De reden is vrije tekst van de consulent en kan iets over de cliënt zeggen, zoals de reden bij het terugsturen
+  van een concept. Ze staat alleen in de database van de gemeente (en dus in back-up en herstel), niet in de audit, de
+  log of een bericht naar de aanbieder.
+- [Q] De reden is nog op geen scherm terug te lezen (niet bij de zaak, niet voor de teamleider). Voorstel: bij de zaak
+  tonen bij de afgehandelde taak, in een volgende stap.
+- [Q] Er is geen scenario in `tests/specificaties/` voor deze handeling; de unittests, de integratietest en de
+  componenttests dekken haar. Een scenario schrijft Matthijs.
+
+### Gebouwd: lidmaatschap beëindigen telt een afgeronde melding met een open taak (2026-12-20)
+
+- [F] `openMeldingen` in `beheer/adapters/database/beheer-opslag.ts` telt een melding van de consulent in het team als
+  ze niet is afgerond, of als er een open taak bij is. Dezelfde afleiding als bij overdragen en de teamwerkvoorraad
+  (optie 6A). De weigering blijft `nog werk in dit team` (422): de teamleider draagt het werk eerst over.
+- [F] Migratie 0036: `teambeheer_<gemeente>` leest van `taak` alleen `id`, `melding` en `soort`, en van
+  `taakafhandeling` alleen `taak`. Niet de persoon, de kandidaat, het bericht, de aanleiding of de reden; niets
+  schrijven. De migratie weigert als de rol ontbreekt, zoals 0027.
+- [A] De verzender kan een taak maken nadat het lidmaatschap is beëindigd (het retourbericht komt later). De melding
+  staat dan met een open taak in de teamwerkvoorraad, bij een consulent die geen lid meer is; de teamleider verdeelt
+  haar opnieuw. Dat is hetzelfde als bij een melding die na het beëindigen nog op naam staat, en verandert hier niet.
+

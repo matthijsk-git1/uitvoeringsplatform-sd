@@ -4,6 +4,7 @@ import type { Schema } from '../../../database/schema.js';
 import type { GemeenteId } from '../../../gemeente/gemeente.js';
 import type { GemeenteDatabases } from '../../../gemeente/gemeente-databases.js';
 import { vertaalLockTimeout } from '../../../wmo-melding/adapters/database/lock-timeout.js';
+import { TAAKSOORTEN } from '../../../wmo-melding/domain/taak.js';
 import { parseTeamrol } from '../../../wmo-melding/domain/team.js';
 import type { Beheeropslag, Beheertransacties } from '../../application/poorten.js';
 
@@ -57,7 +58,22 @@ function opslagIn(trx: Transaction<Schema>, gemeente: GemeenteId): Beheeropslag 
         .select((eb) => eb.fn.countAll<string>().as('aantal'))
         .where('team', '=', team)
         .where('toegewezen_aan', '=', medewerker)
-        .where('status', '<>', 'afgerond')
+        // Niet afgerond, of afgerond met een open taak (ADR-0038, optie 6A): beide zijn nog werk van deze consulent.
+        // De rol leest van een taak alleen het ID, de melding en de soort, en van de afhandeling de taak (migratie 0036).
+        .where((eb) =>
+          eb.or([
+            eb('status', '<>', 'afgerond'),
+            eb.exists(
+              eb
+                .selectFrom('taak')
+                .leftJoin('taakafhandeling', 'taakafhandeling.taak', 'taak.id')
+                .select('taak.id')
+                .whereRef('taak.melding', '=', 'melding.id')
+                .where('taakafhandeling.taak', 'is', null)
+                .where('taak.soort', 'in', TAAKSOORTEN),
+            ),
+          ]),
+        )
         .executeTakeFirst();
       return Number(rij?.aantal ?? 0);
     },

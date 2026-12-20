@@ -154,6 +154,15 @@ in de kop van elk bestand.
 (wat er veranderde, staat in ADR-0038, aanvulling C8) en de acceptatielaag is gebouwd; Matthijs keurt goed en
 verplaatst, met de 13 scenario's in `tests/scenarios.ts` in dezelfde commit.
 
+**Stand 2026-12-20:** één nieuw concept in deze map, van fase A van stap 10 (`../plan-stap-10.md`, stap A5). Er is
+nog niets gebouwd: de regels R-034 tot en met R-036 staan in `docs/context/archief/regels.md`, de concept-cases V-B1
+tot en met V-B8 en V-V1 tot en met V-V12 in `docs/context/archief/wacht-op-plan/`, en ADR-0040 en ADR-0041 zijn
+voorgesteld, nog niet besloten. Het bestand is gelezen met de Gherkin-parser van het project.
+
+| Bestand (in deze map) | Handeling | Regels | Scenario's | Stand |
+| --- | --- | --- | --- | --- |
+| `bewaren-en-vernietigen.feature` | De bewaartermijn bij de zaak, de vernietigingslijst met de controle, en vernietigen met de verklaring (stap 10) | R-034, R-035, R-036 | 15 | Concept ter goedkeuring |
+
 Nieuw bij deze concepten: Tara krijgt in Vlietdorp ook de rollen `toetser` en `besluitvormer`, Hanna in Heuvelstad
 `besluitvormer` (besluit 5 en 7; stap B1). Er komen geen nieuwe testgebruikers bij.
 

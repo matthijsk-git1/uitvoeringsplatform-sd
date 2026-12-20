@@ -17,7 +17,7 @@ beslistermijn, het besluit met de conceptbeschikking, en het toewijzingsbericht 
 | `bronnen-briefing-e-ketenbericht.md` | De openbare bronnen voor stap 9 (iWmo 3.2, WMO301 en WMO302) |
 | `twijfels-briefing-e-ketenbericht.md` | Negen vragen voor Matthijs over stap 9, in dezelfde vorm |
 | `besluiten-briefing-e.md` | De besluiten van Matthijs over beide twijfelbestanden (2026-12-09) |
-| `bronnen-briefing-e-stap-10.md` | De openbare bronnen voor stap 10 (audit, wie zag mijn gegevens, bewaren en vernietigen) en de feestdagen van 2028, met per bron wat het betekent en wat Matthijs moet beslissen |
+| `bronnen-briefing-e-stap-10.md` | De openbare bronnen voor stap 10 (audit, wie zag mijn gegevens, bewaren en vernietigen) en de feestdagen van 2028, met per bron wat het betekent en wat Matthijs moet beslissen; aangevuld op 2026-12-20 met de selectielijst van 2020 en de metadata van de Archiefregeling, voor `docs/ontwerp/plan-stap-10.md` |
 
 ## Hoe verder
 

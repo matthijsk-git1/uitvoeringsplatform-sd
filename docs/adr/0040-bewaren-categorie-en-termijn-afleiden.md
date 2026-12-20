@@ -1,8 +1,8 @@
 # ADR-0040: Bewaren: de categorie en de bewaartermijn van een zaak afleiden
 
-- Status: voorgesteld
+- Status: besloten
 - Datum: 2026-12-20
-- Beslisser: Matthijs (nog niet besloten). Het plan staat in `docs/ontwerp/plan-stap-10.md` (besloten 2026-12-20,
+- Beslisser: Matthijs, 2026-12-20 ("Goedgekeurd!", op de voorstellen van ADR-0040 en ADR-0041). Het plan staat in `docs/ontwerp/plan-stap-10.md` (besloten 2026-12-20,
   ST1 tot en met ST8); dit ADR werkt ST1, ST3, ST4 en ST8 uit voor fase B.
 
 ## Context
@@ -93,7 +93,7 @@ beschikking en de audit via wat `wmo-melding`, `wmo-aanvraag` en `audit` aanbied
 
 ## Besluit
 
-Voorstel [P], nog niet besloten: **1A, 2A, 3A en 4A.**
+**1A, 2A, 3A en 4A** (besloten 2026-12-20, het voorstel).
 
 - De categorieën staan per gemeente in `bewaarcategorie`; de migratie vult 8.1.1 met vijftien jaar en de grondslag
   Wmo 2015 art. 5.3.4.

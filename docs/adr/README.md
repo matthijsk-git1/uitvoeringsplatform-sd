@@ -44,5 +44,5 @@ op basis van `0000-sjabloon.md`. Status: voorgesteld, besloten of vervangen.
 | [0037](0037-aanvraag-en-beschikking.md) | Aanvraag en beschikking: een eigen module, de rollen toetser en besluitvormer, en de regel in de audit | besloten |
 | [0038](0038-toewijzing-en-uitgaande-wachtrij.md) | De toewijzing door de systeemactor en de uitgaande wachtrij | besloten |
 | [0039](0039-xml-en-xsd-voor-iwmo.md) | XML en XSD voor iWmo: de dependency en waar de XSD's staan | besloten |
-| [0040](0040-bewaren-categorie-en-termijn-afleiden.md) | Bewaren: de categorie en de bewaartermijn van een zaak afleiden | voorgesteld |
-| [0041](0041-vernietigen-proces-rollen-en-wat-blijft.md) | Vernietigen: het proces, de rollen en wat er blijft | voorgesteld |
+| [0040](0040-bewaren-categorie-en-termijn-afleiden.md) | Bewaren: de categorie en de bewaartermijn van een zaak afleiden | besloten |
+| [0041](0041-vernietigen-proces-rollen-en-wat-blijft.md) | Vernietigen: het proces, de rollen en wat er blijft | besloten |

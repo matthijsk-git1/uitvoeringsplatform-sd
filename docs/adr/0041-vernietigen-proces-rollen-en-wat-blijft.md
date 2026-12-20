@@ -1,9 +1,9 @@
 # ADR-0041: Vernietigen: het proces, de rollen en wat er blijft
 
-- Status: voorgesteld
+- Status: besloten
 - Datum: 2026-12-20
-- Beslisser: Matthijs (nog niet besloten). Het plan staat in `docs/ontwerp/plan-stap-10.md` (besloten 2026-12-20);
-  dit ADR werkt ST5, ST6 en ST7 uit voor fase C. Akkoord op dit ADR is ook het moment om fase C uit te stellen (ST2).
+- Beslisser: Matthijs, 2026-12-20 ("Goedgekeurd!", op de voorstellen van ADR-0040 en ADR-0041). Het plan staat in `docs/ontwerp/plan-stap-10.md` (besloten 2026-12-20);
+  dit ADR werkt ST5, ST6 en ST7 uit voor fase C. Akkoord op dit ADR is ook het moment om fase C uit te stellen (ST2); dat is niet gebeurd, fase C gaat door.
 
 ## Context
 
@@ -116,7 +116,7 @@ het alleen wat het zou doen.
 
 ## Besluit
 
-Voorstel [P], nog niet besloten: **1A, 2A, 3A, 4A, 5A en 6A.**
+**1A, 2A, 3A, 4A, 5A en 6A** (besloten 2026-12-20, het voorstel).
 
 - De auditregels van een vernietigde zaak blijven (ST6). De vernietiging schrijft per zaak één regel `vernietigen`
   met het actortype `beheer`; een overgeslagen zaak één regel `vernietigen geweigerd` met de reden.

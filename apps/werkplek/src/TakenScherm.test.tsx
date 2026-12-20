@@ -237,7 +237,7 @@ describe('mijn taken: de taak retourbericht (R-032, R-033)', () => {
 });
 
 describe('mijn taken: een taak retourbericht afhandelen zonder opnieuw te versturen (R-033)', () => {
-  const NIET = 'Taak bij melding M-1 afhandelen zonder opnieuw te versturen';
+  const NIET = 'Niet opnieuw versturen: taak bij melding M-1 afhandelen met een reden';
   const ROUTE = 'POST /api/meldingen/M-1/taken/T-4/niet-opnieuw-versturen';
   const REDEN = 'Synthetische reden: de zorg is anders geregeld.';
 
@@ -254,7 +254,7 @@ describe('mijn taken: een taak retourbericht afhandelen zonder opnieuw te verstu
   it('de knop opent een formulier onder de tabel, met de focus in het veld Reden; Annuleren sluit het zonder verzoek', async () => {
     const veld = await openFormulier();
 
-    expect(screen.getByRole('heading', { level: 2, name: NIET })).toBeDefined();
+    expect(screen.getByRole('heading', { level: 2, name: 'Taak bij melding M-1 afhandelen zonder opnieuw te versturen' })).toBeDefined();
     expect(document.activeElement).toBe(veld);
     expect(veld.getAttribute('aria-describedby')).toBe('niet-opnieuw-versturen-reden-uitleg');
 

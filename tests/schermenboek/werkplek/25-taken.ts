@@ -71,7 +71,7 @@ export const scherm: Scherm = {
       bff: { 'GET /api/taken': ok(takenMetRetourbericht) },
       handeling: async (pagina) => {
         await pagina
-          .getByRole('button', { name: /^Taak bij melding M-1 afhandelen zonder opnieuw te versturen$/ })
+          .getByRole('button', { name: /^Niet opnieuw versturen: taak bij melding M-1 afhandelen met een reden$/ })
           .click();
       },
       klaar: (pagina) => pagina.getByRole('textbox', { name: 'Reden' }),
@@ -83,7 +83,7 @@ export const scherm: Scherm = {
       bff: { 'GET /api/taken': ok(takenMetRetourbericht) },
       handeling: async (pagina) => {
         await pagina
-          .getByRole('button', { name: /^Taak bij melding M-1 afhandelen zonder opnieuw te versturen$/ })
+          .getByRole('button', { name: /^Niet opnieuw versturen: taak bij melding M-1 afhandelen met een reden$/ })
           .click();
         await pagina.getByRole('button', { name: 'Taak afhandelen' }).click();
       },
@@ -108,7 +108,7 @@ export const scherm: Scherm = {
       },
       handeling: async (pagina) => {
         await pagina
-          .getByRole('button', { name: /^Taak bij melding M-1 afhandelen zonder opnieuw te versturen$/ })
+          .getByRole('button', { name: /^Niet opnieuw versturen: taak bij melding M-1 afhandelen met een reden$/ })
           .click();
         await pagina.getByRole('textbox', { name: 'Reden' }).fill('Synthetische reden: de zorg is anders geregeld.');
         await pagina.getByRole('button', { name: 'Taak afhandelen' }).click();

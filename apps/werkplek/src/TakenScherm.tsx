@@ -156,7 +156,7 @@ export function TakenScherm({ peildatum }: { peildatum: string | undefined }) {
           </Button>
           <Button
             purpose="secondary"
-            aria-label={`Taak bij melding ${t.melding} afhandelen zonder opnieuw te versturen`}
+            aria-label={`Niet opnieuw versturen: taak bij melding ${t.melding} afhandelen met een reden`}
             disabled={bezig === t.id}
             onClick={() => openNietVersturen(t)}
           >

@@ -166,3 +166,79 @@ Niet gelezen, met reden:
     - C. De paasdatum in code uitrekenen. Dat wilde `feestdagen.md` juist niet.
   - [P] A, met een herinnering in het voorjaar van 2027. Dit is geen domeinregel en geen code in
     dit spoor; de aanvulling is werk voor wie R-001 bijhoudt.
+
+## Aanvulling 2026-12-20: de selectielijst gelezen, en de metadata naast het document van nu
+
+Voor stap A1 van `docs/ontwerp/plan-stap-10.md`. De tekst hierboven is van 2026-12-05 en is niet veranderd. Vraag 1
+(wat de inwoner ziet) is sindsdien besloten en gebouwd (R-024, ADR-0036), en vraag 6 (de feestdagen van 2028) ook
+(GC-128). De vragen 2 tot en met 5 zijn besloten in het plan (ST1 tot en met ST8), op de vragen voor de
+archiefcollega en de privacy officer na.
+
+### De selectielijst van 2020 (B-052)
+
+- [F] Gelezen op 2026-12-20 als pdf bij de VNG, die de lijst opstelt: versie 2020-02-14, vindplaats en checksum in
+  het bronregister. Gelezen: par. 1.4 en 1.5 en de rijen van procestype 8. Niet gelezen: de overige procestypen,
+  behalve de rijen waarin "Wmo" voorkomt.
+- [Q] De pagina van het Nationaal Archief, waar het vaststellingsbesluit naar verwijst, gaf op 2026-12-05 een 404.
+  Of het exemplaar van de VNG woord voor woord het vastgestelde is, is niet getoetst.
+- [F] Procestype 8 "Voorzieningen verstrekken", alle met de waardering "vernietigen" en de procestermijn "nihil":
+
+| Nummer | Resultaat | Bewaartermijn | Herkomst |
+| --- | --- | --- | --- |
+| 8.1.1 | Wmo-voorziening verstrekt | 15 jaar, of zoveel langer als redelijkerwijs nodig is voor de taak; op verzoek van de betrokkene binnen drie maanden | Wmo 2015 art. 5.3.4 en 5.3.5 |
+| 8.2 | Geweigerd (generiek) | 5 jaar | Risicoanalyse |
+| 8.3.1 | Wmo-voorziening beëindigd | 15 jaar, of zoveel langer als nodig | Wmo 2015 art. 5.3.4 |
+| 8.4 | Afgebroken (generiek) | 1 jaar | Risicoanalyse |
+| 8.4.1 | Afgebroken, voorziening in het sociaal domein | 6 weken | Risicoanalyse; toegevoegd voor ingetrokken aanvragen, vanwege de bijzondere persoonsgegevens |
+
+- [F] "Procestermijn nihil": de bewaartermijn begint direct na de procesfase, dus als de zaak is afgehandeld
+  (par. 1.4). De Wmo telt vanaf de laatste wijziging (B-001 art. 5.3.4 lid 1). Besloten in ST3: per zaak, vanaf de
+  laatste vastlegging; [Q] voor de archiefcollega of zij dat ook wil.
+- [F] Alles wat bij een zaak is vastgelegd, krijgt dezelfde waardering, op het resultaat van de zaak (par. 1.5).
+  [A] Een document, een verslag en een bericht nemen dus de categorie van hun zaak over.
+- [F] Concepten zonder rol of status in het proces hoeven niet bewaard te worden; opschonen van kladversies en
+  dubbelen mag, maar is niet verplicht (par. 1.4 en 1.5). [Q] Geldt dat voor oude versies van het concept van het
+  verslag en van de conceptbeschikking (R-017, `besluit.md` BS-I6) en voor werkaantekeningen (GC-069)? Een versie die
+  is verstrekt of aangeboden, heeft wel een rol gehad [A]. Privacy officer en archiefcollega.
+- [F] Bij het vernietigen van het origineel mogen ook digitale kopieën niet meer beschikbaar zijn (par. 1.4).
+  [Q] Wat dat betekent voor een back-up: buiten het plan, met de bewaartermijn van back-ups (DOC8, VS3).
+- [F] De lijst noemt de audittrail en een contactmoment zonder melding niet bij naam. [Q] Welke categorie daarvoor
+  geldt: archiefcollega (ST4, ST6).
+- [Q] 8.2 (geweigerd, vijf jaar) is korter dan de vijftien jaar van de Wmo voor persoonsgegevens. Afwijzen is niet
+  gebouwd; de vraag hoort bij die stap.
+
+### Een ontwerp-Selectiebesluit 2027
+
+- [A] De VNG noemt op haar site een ontwerp-Selectiebesluit gemeenten en intergemeentelijke organen 2027, met
+  onder meer nieuwe bewaartermijnen uit wet- en regelgeving en afstemming op de Archiefwet 2026. Niet zelf gelezen:
+  `vng.nl` weigert de cloudomgeving (403), en de pagina is alleen bekend uit een samenvatting van 2026-12-20. Het
+  ontwerp zelf is niet gevonden, en ook geen vaststelling in de Staatscourant. Het staat daarom niet in het
+  bronregister.
+- [Q] Is het vastgesteld, vanaf wanneer geldt het, en verandert het iets aan procestype 8? Archiefcollega. Tot
+  dan geldt de lijst van 2020 als selectiebesluit (B-022 art. 12.2).
+
+### De metadata van de Archiefregeling 2026 naast een document van nu
+
+[F] Wat B-038 art. 2.5 per document vraagt, naast de tabel `document` (migratie 0014), de audit en de objectopslag
+(ADR-0030), gelezen op `81e9046`:
+
+| Wat art. 2.5 vraagt | Wat er nu is | Ontbreekt |
+| --- | --- | --- |
+| Een uniek kenmerk | `id` van het document; de sleutel en de versie in de objectopslag | Niets |
+| Wanneer en door wie opgemaakt of ontvangen | `toegevoegd_op` en `toegevoegd_door`; de herkomst (inwoner, consulent, externe partij) | Niets |
+| Voor welke taak | Het doel in de auditregel van het toevoegen (R-005) | Niet bij het document zelf; afleiden uit de audit [P] |
+| Inhoud, structuur en vorm; het bestandsformaat | Soort, onderwerp, `mediatype`, `grootte` | Niets voor PDF, JPEG en PNG [A] |
+| De samenhang met andere documenten | De melding waar het bij hoort | Niets |
+| De plaats in de ordening | De melding, en daarmee de zaak | Het procestype uit het selectiebesluit: met de categorie |
+| De uitgevoerde beheeractiviteiten | De auditregels per document (toevoegen, vrijgeven, raadplegen) | De vernietiging zelf: fase C |
+| De categorie uit het selectiebesluit | Niets | Ja: R-034, fase B |
+| De bewaartermijn | Niets; alleen de Object Lock van vijftien jaar vanaf het opslaan | Ja: R-034, fase B |
+
+- [F] Voor digitale documenten die langer dan tien jaar blijven, vraagt art. 2.7 en 2.8 ook de gebruikte
+  programmatuur, de uitkomst van integriteitscontroles en een permanent uniek kenmerk. Bij vijftien jaar geldt dat
+  hier. Er is een `sha256` per document; er is geen controle die hem later opnieuw uitrekent, en de programmatuur
+  staat nergens. [Q] Is het `id` een "permanent uniek kenmerk" in de zin van de regeling? Archiefcollega.
+  [P] Vastleggen als open punt in ADR-0040; niet bouwen in stap 10.
+- [A] Het verslag, de beschikking en een bericht zijn ook documenten in de zin van de Archiefwet (B-022 art. 1.1),
+  maar staan als rijen in de database, niet in de objectopslag. De tabel hierboven is alleen voor `document`
+  nagelopen; ADR-0040 doet dat voor de rest.

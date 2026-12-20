@@ -312,7 +312,7 @@ export interface InstemmingPortaalTabel {
   id: Generated<string>;
   persoon: string;
   tijdstip: ColumnType<Date, string, never>;
-  /** melden in het portaal, met een check in de database. */
+  /** melden in het portaal of aanvragen in het portaal (migratie 0037), met een check in de database. */
   herkomst: string;
 }
 

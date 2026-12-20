@@ -41,10 +41,19 @@ export const scherm: Scherm = {
     },
     {
       naam: 'zonder-instemming',
-      beschrijving: 'De inwoner stemde niet in met berichten via het portaal: het besluit kan nog niet via Mijn Wmo',
+      beschrijving: 'De inwoner stemde nog niet in met berichten via het portaal: hij kan dat hier alsnog doen',
       adres,
       bff: { [AANVRAAG]: ok(nogGeenAanvraagZonderInstemming), [GEGEVENS]: ok(kees) },
-      klaar: (pagina) => pagina.getByText(/^U heeft niet ingestemd met berichten/),
+      klaar: (pagina) => pagina.getByText(/^U heeft nog niet ingestemd met berichten/),
+    },
+    {
+      naam: 'alsnog-instemmen',
+      beschrijving: 'De inwoner kruist aan dat hij berichten via Mijn Wmo wil ontvangen',
+      adres,
+      bff: { [AANVRAAG]: ok(nogGeenAanvraagZonderInstemming), [GEGEVENS]: ok(kees) },
+      handeling: (pagina) =>
+        pagina.getByRole('checkbox', { name: 'Ik ontvang berichten van de gemeente via Mijn Wmo' }).check(),
+      klaar: (pagina) => pagina.getByRole('checkbox', { name: 'Ik ontvang berichten van de gemeente via Mijn Wmo' }),
     },
     {
       naam: 'zonder-keuze',

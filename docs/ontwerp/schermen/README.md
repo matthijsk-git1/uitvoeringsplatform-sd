@@ -128,6 +128,10 @@ Is de Chromium van Playwright daar een andere versie dan het pakket vraagt, kies
 
 ![Zaak, Met een aanvraag: het einde van het onderzoek en van de beslistermijn (R-027)](werkplek/zaak--met-aanvraag.png)
 
+#### Afgehandeld met een toekenning: de categorie, de grondslag, de laatste wijziging en de vroegste dag van vernietigen (R-034)
+
+![Zaak, Afgehandeld met een toekenning: de categorie, de grondslag, de laatste wijziging en de vroegste dag van vernietigen (R-034)](werkplek/zaak--afgerond-met-bewaring.png)
+
 #### Niet gevonden of niet aan jou toegewezen
 
 ![Zaak, Niet gevonden of niet aan jou toegewezen](werkplek/zaak--niet-gevonden.png)
@@ -137,6 +141,10 @@ Is de Chromium van Playwright daar een andere versie dan het pakket vraagt, kies
 #### Een offerte, een vrijgegeven medisch advies en het persoonlijk plan van de inwoner
 
 ![Documenten, Een offerte, een vrijgegeven medisch advies en het persoonlijk plan van de inwoner](werkplek/documenten--drie-documenten.png)
+
+#### Bij een afgehandelde zaak: de documenten volgen de zaak, met de categorie, de grondslag en de vroegste dag van vernietigen (R-034)
+
+![Documenten, Bij een afgehandelde zaak: de documenten volgen de zaak, met de categorie, de grondslag en de vroegste dag van vernietigen (R-034)](werkplek/documenten--met-bewaring.png)
 
 #### Nog geen documenten, met het formulier
 
@@ -825,6 +833,16 @@ Telefoon:
 Laptop:
 
 ![Eén eigen melding, Met een verstrekt verslag en een gedeeld document (laptop)](portaal/zaak--met-verslag-en-document--laptop.png)
+
+#### Afgehandeld met een besluit: hoe lang de gemeente de gegevens bewaart en op grond waarvan, zonder datum (R-034)
+
+Telefoon:
+
+![Eén eigen melding, Afgehandeld met een besluit: hoe lang de gemeente de gegevens bewaart en op grond waarvan, zonder datum (R-034) (telefoon)](portaal/zaak--afgerond-met-bewaartermijn--telefoon.png)
+
+Laptop:
+
+![Eén eigen melding, Afgehandeld met een besluit: hoe lang de gemeente de gegevens bewaart en op grond waarvan, zonder datum (R-034) (laptop)](portaal/zaak--afgerond-met-bewaartermijn--laptop.png)
 
 #### Nog geen verslag en nog geen gedeelde documenten; een aanvraag kan pas later
 

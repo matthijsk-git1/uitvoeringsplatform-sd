@@ -84,9 +84,25 @@ export function ZaakScherm({ id }: { id: string }) {
           </Kaart>
           <PersoonlijkPlan id={stand.zaak.id} plan={stand.zaak.persoonlijkPlan} />
           <Documenten id={stand.zaak.id} />
+          <Bewaren bewaartermijn={stand.zaak.bewaartermijn} />
         </>
       )}
     </>
+  );
+}
+
+// R-034 van archief, ST8 (AVG art. 15 lid 1 onder d): hoe lang de gemeente de gegevens van deze zaak bewaart, vanaf
+// wanneer en op grond waarvan. Een vaste zin met het criterium, zonder datum; het aantal jaren en de grondslag komen
+// uit de API. Zolang de zaak geen categorie heeft (ze loopt nog), staat er geen zin: het portaal verzint geen termijn.
+// [P] De tekst is een voorstel; Matthijs stelt hem vast.
+function Bewaren({ bewaartermijn }: { bewaartermijn: EigenZaak['bewaartermijn'] }) {
+  if (bewaartermijn === null) return null;
+  return (
+    <Kaart titel="Hoe lang bewaart de gemeente uw gegevens?">
+      <Paragraph>
+        {`De gemeente bewaart de gegevens van deze melding ${bewaartermijn.jaren} jaar. Die tijd telt vanaf de laatste keer dat er iets aan is veranderd. Dat staat in de wet: ${bewaartermijn.grondslag}.`}
+      </Paragraph>
+    </Kaart>
   );
 }
 

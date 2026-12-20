@@ -12,6 +12,7 @@ const nogNietUitgevoerd = { uitgevoerdOp: null, dag: null, binnenTermijn: null }
 
 /** Nieuw, met een hulpvraag; het onderzoek is nog niet uitgevoerd en er zijn geen taken. */
 export const nieuweMelding: Melding = {
+  bewaring: null,
   ...nieuweRegel,
   eindeOnderzoekstermijn: nieuweRegel.einddatum,
   hulpvraag: 'Synthetisch: ik kan mijn huis niet meer zelf schoonhouden sinds mijn heupoperatie.',
@@ -25,6 +26,7 @@ export const nieuweMelding: Melding = {
  * correctie: de eerste handelde een collega (C-22) nog af, de tweede staat open. De taken in de volgorde van de API.
  */
 export const meldingInBehandeling: Melding = {
+  bewaring: null,
   ...regelInBehandeling,
   eindeOnderzoekstermijn: regelInBehandeling.einddatum,
   hulpvraag:
@@ -39,6 +41,7 @@ export const meldingInBehandeling: Melding = {
 
 /** In behandeling, zonder hulpvraag, zonder onderzoek en zonder taken. */
 export const meldingZonderHulpvraag: Melding = {
+  bewaring: null,
   ...regelInBehandeling,
   eindeOnderzoekstermijn: regelInBehandeling.einddatum,
   id: 'M-5',
@@ -52,6 +55,7 @@ export const meldingZonderHulpvraag: Melding = {
  * is op 12 november verstrekt, dus na het einde van de termijn; peildatum 16 november 2026.
  */
 export const meldingNaDeTermijn: Melding = {
+  bewaring: null,
   id: 'M-7',
   meldingsdatum: '2026-09-28',
   status: 'in behandeling',
@@ -69,6 +73,7 @@ export const meldingNaDeTermijn: Melding = {
 
 /** Zonder einddatum: het onderzoek is uitgevoerd, maar of dat binnen de termijn was, is niet te bepalen. */
 export const meldingZonderEinddatum: Melding = {
+  bewaring: null,
   ...regelZonderEinddatum,
   eindeOnderzoekstermijn: null,
   status: 'in behandeling',
@@ -82,9 +87,36 @@ export const meldingZonderEinddatum: Melding = {
  * onderzoekstermijn tot 1 december; de aanvraag is van 17 november.
  */
 export const meldingMetAanvraag: Melding = {
+  bewaring: null,
   ...regelMetBeslistermijn,
   hulpvraag: 'Synthetisch: hulp bij het huishouden',
   eindeOnderzoekstermijn: '2026-12-01',
   onderzoek: { uitgevoerdOp: '2026-11-12T10:15:00.000Z', dag: '2026-11-12', binnenTermijn: 'ja' },
   taken: [],
+};
+
+/**
+ * Afgerond met een bekendgemaakte toekenning op 15 februari 2027 (V-B1): de zaak heeft de categorie 8.1.1 en mag op
+ * zijn vroegst vijftien jaar na de laatste wijziging worden vernietigd (R-034 van archief).
+ */
+export const afgerondeMeldingMetBewaring: Melding = {
+  id: 'M-10',
+  meldingsdatum: '2027-01-11',
+  status: 'afgerond',
+  termijn: 'beslistermijn',
+  einddatum: '2027-02-22',
+  termijnstatus: 'ruim',
+  resterendeDagen: 7,
+  uitleg:
+    'De gemeente beslist uiterlijk op 22 februari 2027: twee weken na de aanvraag van 8 februari 2027 (Wmo 2015, art. 2.3.5 lid 2).',
+  hulpvraag: 'Synthetisch: hulp bij het huishouden',
+  eindeOnderzoekstermijn: '2027-02-22',
+  onderzoek: { uitgevoerdOp: '2027-02-01T09:00:00.000Z', dag: '2027-02-01', binnenTermijn: 'ja' },
+  taken: [],
+  bewaring: {
+    categorie: { nummer: '8.1.1', omschrijving: 'Wmo-voorziening verstrekt' },
+    grondslag: 'Wmo 2015 art. 5.3.4',
+    laatsteWijziging: '2027-02-15',
+    vroegsteDagVanVernietigen: '2042-02-15',
+  },
 };

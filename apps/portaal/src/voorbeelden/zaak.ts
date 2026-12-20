@@ -22,6 +22,7 @@ export const zaak: EigenZaak = {
   verslagVerstrekt: true,
   aanvragenMogelijk: { mogelijk: true, reden: 'onderzoek uitgevoerd' },
   persoonlijkPlan: { totEnMet: '2026-10-27', ontvangen: [] },
+  bewaartermijn: null,
 };
 
 /** Nog zonder verslag: een aanvraag kan pas als het onderzoek klaar is. */
@@ -35,4 +36,14 @@ export const zaakZonderVerslag: EigenZaak = {
 export const zaakMetPlan: EigenZaak = {
   ...zaak,
   persoonlijkPlan: { totEnMet: '2026-10-27', ontvangen: ['2026-10-29T14:00:00.000Z'] },
+};
+
+/**
+ * Afgehandeld met een besluit (V-B8): de gemeente bewaart de gegevens vijftien jaar na de laatste wijziging. Het
+ * portaal toont het criterium, geen datum (R-034 van archief, ST8).
+ */
+export const afgerondeZaak: EigenZaak = {
+  ...zaak,
+  status: 'afgerond',
+  bewaartermijn: { jaren: 15, grondslag: 'Wmo 2015 art. 5.3.4' },
 };

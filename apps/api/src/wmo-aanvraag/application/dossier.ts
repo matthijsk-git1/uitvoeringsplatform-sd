@@ -59,7 +59,7 @@ export interface Dossier {
   readonly stand: Stand | null;
   /** Wie een versie opsloeg of aanbood (R-029). */
   readonly voorbereiders: readonly string[];
-  /** De laatste toets, als die terugstuurde: de consulent ziet de reden (V-E20). */
+  /** De laatste toets, als die terugstuurde: de consulent ziet de reden (GC-148). */
   readonly teruggestuurd: Toets | undefined;
 }
 

@@ -185,7 +185,7 @@ async function maakZaak(db: Kysely<Schema>, consulent: string, voorziening: stri
 
 const voorbereiden = () => new BeschikkingVoorbereiden(new AanvraagOpslag(databases), () => NU);
 const besluiten = () => new Besluiten(new AanvraagOpslag(databases), () => NU);
-/** 2027-02-15 om 11:00 Nederlandse tijd (V-E23). */
+/** 2027-02-15 om 11:00 Nederlandse tijd (GC-151). */
 const BEKENDMAKEN = '2027-02-15T10:00:00.000Z';
 const vaststellen = () =>
   new BeschikkingVaststellen(new AanvraagOpslag(databases), () => BEKENDMAKEN, randomUUID, brp, new IwmoBerichten(xsd));
@@ -255,7 +255,7 @@ const vergrendel = (trx: Transaction<Schema>, melding: string) =>
   trx.selectFrom('melding').select('id').where('id', '=', melding).forNoKeyUpdate().execute();
 
 describe('Vlietdorp: voorbereiden, aanbieden en toetsen (toets altijd)', () => {
-  it('V-E16: opslaan, aanbieden, goedkeuren: de rijen, de afgeleide stand en de audit', async () => {
+  it('opslaan, aanbieden, goedkeuren: de rijen, de afgeleide stand en de audit (GC-144)', async () => {
     const { melding, aanvraag } = await maakZaak(vd, FATIMA.id, 'hulp-bij-het-huishouden');
 
     const leeg = await voorbereiden().inzien(FATIMA, melding);
@@ -314,7 +314,7 @@ describe('Vlietdorp: voorbereiden, aanbieden en toetsen (toets altijd)', () => {
     expect((await auditOp(vd, aanvraag)).every((a) => a.objecttype === 'beschikking')).toBe(true);
   });
 
-  it('V-E20: terugsturen met een reden, een nieuwe versie, opnieuw aanbieden; elke versie blijft een rij', async () => {
+  it('terugsturen met een reden, een nieuwe versie, opnieuw aanbieden; elke versie blijft een rij (GC-148)', async () => {
     const { melding, aanvraag } = await maakZaak(vd, FATIMA.id, 'begeleiding');
     await voorbereiden().opslaan(FATIMA, melding, CONCEPT);
     await voorbereiden().aanbieden(FATIMA, melding, { versie: 1 });
@@ -344,7 +344,7 @@ describe('Vlietdorp: voorbereiden, aanbieden en toetsen (toets altijd)', () => {
     ]);
   });
 
-  it('V-E22: de raadpleging door de toetser is naar de cliënt te herleiden (R-024, ADR-0036)', async () => {
+  it('de raadpleging door de toetser is naar de cliënt te herleiden (R-024, ADR-0036) (GC-150)', async () => {
     const { melding, aanvraag, persoon } = await maakZaak(vd, FATIMA.id, 'begeleiding');
     await voorbereiden().opslaan(FATIMA, melding, CONCEPT);
     await voorbereiden().aanbieden(FATIMA, melding, { versie: 1 });
@@ -380,7 +380,7 @@ describe('Vlietdorp: voorbereiden, aanbieden en toetsen (toets altijd)', () => {
 });
 
 describe('Heuvelstad: zonder toets (toets nooit)', () => {
-  it('V-E17: na het aanbieden wacht de beschikking op vaststellen; toetsen wordt geweigerd', async () => {
+  it('na het aanbieden wacht de beschikking op vaststellen; toetsen wordt geweigerd (GC-145)', async () => {
     const { melding, aanvraag } = await maakZaak(hs, IRIS.id, 'begeleiding');
     const toetser = { ...HANNA, rollen: [...HANNA.rollen, 'toetser'] };
 
@@ -473,7 +473,7 @@ describe('twee tegelijk (ADR-0033)', () => {
 });
 
 describe('vaststellen en bekendmaken (R-030)', () => {
-  it('V-E23 in Vlietdorp: de beschikking, het bericht, afgerond en één auditregel in één transactie', async () => {
+  it('GC-151 in Vlietdorp: de beschikking, het bericht, afgerond en één auditregel in één transactie', async () => {
     const { melding, aanvraag, persoon, bsn } = await maakZaak(vd, FATIMA.id, 'hulp-bij-het-huishouden', true);
     await stemIn(vd, persoon);
     await voorbereiden().opslaan(FATIMA, melding, CONCEPT);
@@ -520,7 +520,7 @@ describe('vaststellen en bekendmaken (R-030)', () => {
       inhoud: { ...(rij.inhoud as object), bezwaarTot: '2027-03-30' },
     });
     expect(new Date(berichten[0]?.toegankelijk_op ?? 0).toISOString()).toBe(BEKENDMAKEN);
-    // Geen kenmerk van een medewerker in de tekst (V-E28).
+    // Geen kenmerk van een medewerker in de tekst (GC-156).
     expect(JSON.stringify(berichten[0]?.inhoud)).not.toContain(run);
     expect(await statusVan(vd, melding)).toBe('afgerond');
     expect((await auditOp(vd, aanvraag)).at(-1)).toEqual({
@@ -531,7 +531,7 @@ describe('vaststellen en bekendmaken (R-030)', () => {
     });
     expect((await auditOp(vd, aanvraag)).filter((a) => a.handeling.startsWith('vaststellen'))).toHaveLength(1);
 
-    // R-031, V-K1: in dezelfde transactie één toewijzing met een nummer uit de reeks, voor het product en de
+    // R-031, GC-158: in dezelfde transactie één toewijzing met een nummer uit de reeks, voor het product en de
     // aanbieder van Vlietdorp, met de datums en de omvang uit de beschikking.
     const toewijzingen = await toewijzingenBij(vd, aanvraag);
     expect(toewijzingen).toHaveLength(1);
@@ -557,7 +557,7 @@ describe('vaststellen en bekendmaken (R-030)', () => {
     expect(uitgaand).toHaveLength(1);
     expect(uitgaand[0]).toMatchObject({ soort: 'WMO301', dagtekening: '2027-02-15', aanleiding: 'bekendmaking' });
     expect(uitgaand[0]?.identificatie).toMatch(/^[0-9]{1,10}$/);
-    // V-K4: de XML is geldig tegen de XSD en noemt de gemeente, de aanbieder, de cliënt uit de BRP en het product.
+    // GC-161: de XML is geldig tegen de XSD en noemt de gemeente, de aanbieder, de cliënt uit de BRP en het product.
     const xml = uitgaand[0]?.inhoud ?? '';
     expect(xsd.metGeldigDocument('WMO301', xml, () => true)).toEqual({ geldig: true, uitkomst: true });
     for (const deel of [
@@ -638,7 +638,7 @@ describe('vaststellen en bekendmaken (R-030)', () => {
     expect(await uitgaandBij(vd, toewijzing.id)).toHaveLength(1);
   });
 
-  it('R-031: een cliënt zonder BSN: 422, niets geschreven; met "niet via het berichtenverkeer" een toewijzing zonder bericht (V-K3)', async () => {
+  it('R-031: een cliënt zonder BSN: 422, niets geschreven; met "niet via het berichtenverkeer" een toewijzing zonder bericht (GC-160)', async () => {
     const { melding, aanvraag, persoon } = await maakZaak(vd, FATIMA.id, 'begeleiding');
     await stemIn(vd, persoon);
     await voorbereiden().opslaan(FATIMA, melding, CONCEPT);
@@ -690,7 +690,7 @@ describe('vaststellen en bekendmaken (R-030)', () => {
     expect(await statusVan(vd, melding)).toBe('afgerond');
   });
 
-  it('V-E16, V-E25: zonder goedkeuring 422, zonder de rol GeenRol; elk met een auditregel, niets geschreven', async () => {
+  it('GC-144, GC-153: zonder goedkeuring 422, zonder de rol GeenRol; elk met een auditregel, niets geschreven', async () => {
     const { melding, aanvraag, persoon } = await maakZaak(vd, FATIMA.id, 'begeleiding');
     await stemIn(vd, persoon);
     await voorbereiden().opslaan(FATIMA, melding, CONCEPT);
@@ -723,7 +723,7 @@ describe('vaststellen en bekendmaken (R-030)', () => {
     ]);
   });
 
-  it('V-E24: zonder instemming met het portaal 422; niets verandert', async () => {
+  it('zonder instemming met het portaal 422; niets verandert (GC-152)', async () => {
     const { melding, aanvraag } = await maakZaak(vd, FATIMA.id, 'begeleiding');
     await voorbereiden().opslaan(FATIMA, melding, CONCEPT);
     await voorbereiden().aanbieden(FATIMA, melding, { versie: 1 });
@@ -738,7 +738,7 @@ describe('vaststellen en bekendmaken (R-030)', () => {
     expect((await auditOp(vd, aanvraag)).at(-1)?.handeling).toBe('vaststellen en bekendmaken geweigerd');
   });
 
-  it('V-E17 in Heuvelstad: zonder toets vaststellen; de beschikking bewaart de instelling `nooit`', async () => {
+  it('GC-145 in Heuvelstad: zonder toets vaststellen; de beschikking bewaart de instelling `nooit`', async () => {
     const { melding, aanvraag, persoon } = await maakZaak(hs, IRIS.id, 'begeleiding', true);
     await stemIn(hs, persoon);
     await voorbereiden().opslaan(IRIS, melding, CONCEPT);
@@ -843,7 +843,7 @@ describe('vaststellen en bekendmaken (R-030)', () => {
 });
 
 describe('opnieuw versturen (R-033)', () => {
-  /** 2027-02-17 om 09:30 Nederlandse tijd (V-K11). */
+  /** 2027-02-17 om 09:30 Nederlandse tijd (GC-168). */
   const OPNIEUW = '2027-02-17T08:30:00.000Z';
   const opnieuw = () =>
     new ToewijzingOpnieuwVersturen(
@@ -897,7 +897,7 @@ describe('opnieuw versturen (R-033)', () => {
   const afhandelingenVan = (taak: string) =>
     vd.selectFrom('taakafhandeling').select(['afgehandeld_door']).where('taak', '=', taak).execute();
 
-  it('V-K11: een nieuw bericht met een andere identificatie en hetzelfde toewijzingsnummer; de taak afgehandeld; één auditregel', async () => {
+  it('een nieuw bericht met een andere identificatie en hetzelfde toewijzingsnummer; de taak afgehandeld; één auditregel (GC-168)', async () => {
     const { melding, toewijzing, eerste, taak, bsn, persoon } = await afgekeurdBericht();
     expect(await statusVan(vd, melding)).toBe('afgerond');
 
@@ -924,7 +924,7 @@ describe('opnieuw versturen (R-033)', () => {
     expect((await auditOp(vd, toewijzing.id)).filter((a) => a.handeling.startsWith('opnieuw versturen'))).toEqual([
       { actor: FATIMA.id, handeling: 'opnieuw versturen', objecttype: 'toewijzing', doel: 'besluit voorbereiden' },
     ]);
-    // V-K13 (R-024, ADR-0036): de regels op de toewijzing en op het bericht zijn naar de cliënt te herleiden, met de
+    // GC-170 (R-024, ADR-0036): de regels op de toewijzing en op het bericht zijn naar de cliënt te herleiden, met de
     // naam van de aanbieder. De verstrekking zelf schrijft de verzender; hier zet de beheerrol die auditregel neer.
     await vd
       .insertInto('audit')
@@ -980,7 +980,7 @@ describe('opnieuw versturen (R-033)', () => {
     ]);
   });
 
-  it('V-K12: twee keer tegelijk (ADR-0033): de tweede wacht, ziet de eerste en krijgt 409 met een auditregel; één nieuw bericht', async () => {
+  it('twee keer tegelijk (ADR-0033): de tweede wacht, ziet de eerste en krijgt 409 met een auditregel; één nieuw bericht (GC-169)', async () => {
     const { melding, toewijzing, eerste, taak } = await afgekeurdBericht();
 
     const f = await terwijlDeEersteVasthoudt(

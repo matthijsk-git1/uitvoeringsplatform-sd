@@ -48,7 +48,7 @@ export type BeschikkingVoorDeConsulent =
       readonly stand: Stand | null;
       readonly vast: VasteBlokken;
       readonly concept: ConceptInBeschikking | null;
-      /** De reden van de laatste toets, als die terugstuurde (R-029, V-E20). */
+      /** De reden van de laatste toets, als die terugstuurde (R-029, GC-148). */
       readonly teruggestuurd: { readonly reden: string; readonly op: string } | null;
       /** Na het bekendmaken: de toewijzing voor de aanbieder en hoe haar berichten ervoor staan (R-031, R-032). */
       readonly toewijzing: ToewijzingInBeschikking | null;
@@ -132,7 +132,7 @@ export class BeschikkingVoorbereiden {
     });
   }
 
-  /** Slaat een versie van het concept op; onvolledig mag (V-E18). Dezelfde inhoud nog eens voegt geen versie toe. */
+  /** Slaat een versie van het concept op; onvolledig mag (GC-146). Dezelfde inhoud nog eens voegt geen versie toe. */
   async opslaan(medewerker: Medewerker, melding: string, invoer: Conceptinvoer): Promise<BeschikkingVoorDeConsulent> {
     const tijdstip = this.nu();
     return this.#schrijvend(medewerker, melding, async (opslag, dossier) => {
@@ -145,7 +145,7 @@ export class BeschikkingVoorbereiden {
           opgeslagenDoor: medewerker.id,
           opgeslagenOp: tijdstip,
         });
-        // R-031 (B-002 OP003; V-K3): "niet via het berichtenverkeer" zetten is een eigen handeling in de audit. De
+        // R-031 (B-002 OP003; GC-160): "niet via het berichtenverkeer" zetten is een eigen handeling in de audit. De
         // reden zelf staat niet in de auditregel.
         const reden = toets.inhoud.redenNietViaBerichtenverkeer;
         if (reden !== null && reden !== (dossier.laatste?.redenNietViaBerichtenverkeer ?? null)) {

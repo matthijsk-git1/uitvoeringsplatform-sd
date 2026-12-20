@@ -26,7 +26,7 @@ const ROL: Record<Raadpleging['rol'], string> = {
 const WAT: Record<Raadpleging['wat'], string> = {
   bekeken: 'Bekeken',
   vastgelegd: 'Vastgelegd',
-  // R-031 (V-K13): de gegevens gingen naar de aanbieder; de naam van de aanbieder staat erbij als de API hem geeft.
+  // R-031 (GC-170): de gegevens gingen naar de aanbieder; de naam van de aanbieder staat erbij als de API hem geeft.
   verstrekt: 'Verstrekt',
 };
 

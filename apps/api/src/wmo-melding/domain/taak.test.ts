@@ -28,7 +28,7 @@ describe('taken bij een melding (ADR-0029; besluiten-briefing-d.md punt 16)', ()
     expect(() => alsTaaksoort('afstemverzoek')).toThrow('Onbekende taaksoort');
   });
 
-  it('R-032: een taak retourbericht noemt de aanleiding en de retourcodes, en volgt de toewijzing van de melding (V-K9)', () => {
+  it('R-032: een taak retourbericht noemt de aanleiding en de retourcodes, en volgt de toewijzing van de melding (GC-166)', () => {
     const taak = {
       id: 't-2',
       soort: 'retourbericht',

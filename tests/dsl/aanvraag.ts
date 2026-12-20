@@ -199,7 +199,7 @@ export const AanvraagdatumIsVandaag = (inwoner: string) =>
 
 /**
  * Een ruime toets of de uiterste datum van de beslissing bij de aanvraagdatum hoort (R-026): twee weken, of de eerste
- * werkdag daarna. Welke dag precies, staat in de concept-cases V-E9 tot en met V-E12.
+ * werkdag daarna. Welke dag precies, staat in de concept-cases GC-137 tot en met GC-140.
  */
 export const UitersteDatumHoortBijDeAanvraagdatum = (inwoner: string) =>
   Question.about(`of de uiterste datum van de beslissing bij de aanvraagdatum van ${inwoner} hoort`, () => {

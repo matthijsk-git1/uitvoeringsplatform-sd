@@ -4,7 +4,7 @@ import { TESTBSN_A } from '../../testhulp/bsn.testhulp.js';
 import type { Conceptinhoud } from './conceptbeschikking.js';
 import { maakToewijzing, stelToewijzingsberichtOp, tijdInNederland } from './toewijzing.js';
 
-// R-031; concept-cases V-K1, V-K3 en V-K4 (docs/context/wmo-aanvraag/wacht-op-plan/). Synthetische gegevens.
+// R-031; concept-cases GC-158, GC-160 en GC-161 (docs/context/wmo-aanvraag/golden-cases/). Synthetische gegevens.
 const inhoud: Conceptinhoud = {
   motivering: 'Synthetische motivering.',
   ingangsdatum: kalenderdatum('2027-03-01'),
@@ -36,7 +36,7 @@ const cliënt = {
 };
 
 describe('de toewijzing bij een beschikking (R-031)', () => {
-  it('V-K1: neemt het product van de gemeente en de datums en de omvang uit de beschikking over', () => {
+  it('GC-158: neemt het product van de gemeente en de datums en de omvang uit de beschikking over', () => {
     expect(maakToewijzing({ ...basis, inhoud })).toEqual({
       id: 'TW-1',
       aanvraag: 'A-1',
@@ -71,7 +71,7 @@ describe('het toewijzingsbericht bij een toewijzing (R-031)', () => {
   if (toewijzing === undefined) throw new Error('geen toewijzing');
   const gegevens = { toewijzing, gemeentecode: '0518', agbCode: '00000001', identificatie: '7', cliënt };
 
-  it('V-K4: de header, de cliënt uit de BRP en het ene product; de dagtekening is de dag van bekendmaken', () => {
+  it('GC-161: de header, de cliënt uit de BRP en het ene product; de dagtekening is de dag van bekendmaken', () => {
     expect(stelToewijzingsberichtOp(gegevens)).toEqual({
       afzender: '0518',
       ontvanger: '00000001',
@@ -97,7 +97,7 @@ describe('het toewijzingsbericht bij een toewijzing (R-031)', () => {
     });
   });
 
-  it('V-K4: niets uit de motivering, en zonder voorvoegsel of huisletter staan die er niet in', () => {
+  it('GC-161: niets uit de motivering, en zonder voorvoegsel of huisletter staan die er niet in', () => {
     const bericht = stelToewijzingsberichtOp({
       ...gegevens,
       cliënt: { ...cliënt, voorvoegsel: undefined, huisletter: undefined },
@@ -108,7 +108,7 @@ describe('het toewijzingsbericht bij een toewijzing (R-031)', () => {
     expect(bericht?.client.adres).not.toHaveProperty('huisletter');
   });
 
-  it('V-K3: een toewijzing die niet via het berichtenverkeer gaat, heeft geen bericht', () => {
+  it('GC-160: een toewijzing die niet via het berichtenverkeer gaat, heeft geen bericht', () => {
     const zonderBericht = maakToewijzing({
       ...basis,
       inhoud: { ...inhoud, redenNietViaBerichtenverkeer: 'Synthetische reden.' },

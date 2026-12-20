@@ -8,7 +8,7 @@ import {
   type Verzendpoging,
 } from './verzending.js';
 
-// R-033 en R-032 (docs/context/wmo-aanvraag/regels.md); concept-cases V-K8 en V-K10.
+// R-033 en R-032 (docs/context/wmo-aanvraag/regels.md); concept-cases GC-165 en GC-167.
 
 const fout = (tijdstip: string): Verzendpoging => ({ uitkomst: 'transportfout', tijdstip });
 const aangenomen = (tijdstip: string): Verzendpoging => ({ uitkomst: 'aangenomen', tijdstip });
@@ -18,7 +18,7 @@ describe('R-033 de stand van een bericht in de wachtrij', () => {
     expect(standVan([], undefined)).toBe('te versturen');
   });
 
-  it('na alleen transportfouten: nog steeds te versturen (V-K10)', () => {
+  it('na alleen transportfouten: nog steeds te versturen (GC-167)', () => {
     expect(standVan([fout('2027-02-15T10:00:00.000Z'), fout('2027-02-15T10:05:00.000Z')], undefined)).toBe(
       'te versturen',
     );
@@ -30,7 +30,7 @@ describe('R-033 de stand van een bericht in de wachtrij', () => {
     );
   });
 
-  it('met een retourbericht: de uitkomst daarvan (V-K8, V-K7)', () => {
+  it('met een retourbericht: de uitkomst daarvan (GC-165, GC-164)', () => {
     const pogingen = [aangenomen('2027-02-15T10:00:00.000Z')];
     expect(standVan(pogingen, { uitkomst: 'goedgekeurd' })).toBe('goedgekeurd');
     expect(standVan(pogingen, { uitkomst: 'afgekeurd' })).toBe('afgekeurd');
@@ -54,7 +54,7 @@ describe('R-033 opnieuw aanbieden na een transportfout', () => {
     expect(aanDeBeurt(pogingen, '2027-02-15T10:10:00.000Z')).toBe(true);
   });
 
-  it('een aangenomen bericht gaat nooit nog eens (V-K10: één verstrekking)', () => {
+  it('een aangenomen bericht gaat nooit nog eens (GC-167: één verstrekking)', () => {
     expect(aanDeBeurt([aangenomen('2027-02-15T10:00:00.000Z')], '2027-03-15T10:00:00.000Z')).toBe(false);
   });
 

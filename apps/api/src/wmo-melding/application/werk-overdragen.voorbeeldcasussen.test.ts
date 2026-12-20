@@ -331,4 +331,42 @@ describe('werk overdragen (concept-cases GC-075 t/m GC-083, R-010, C-R06)', () =
     expect(handelingen(opslag).filter((h) => h.startsWith('overdragen'))).toEqual([]);
     expect(opslag.audit).toEqual([]);
   });
+
+  // Was V-K9 (R-032, R-010; ADR-0038, optie 6A; ADR-0029). De taak `retourbericht` staat niet in deze opslag: de
+  // eigenaar wordt afgeleid uit wie de melding nu heeft, en overdragen raakt de taak zelf niet aan.
+  it('GC-166: een afgeronde melding met een open taak retourbericht gaat mee bij overdragen; de taak is daarna van de nieuwe consulent', async () => {
+    const { opslag, overdragen } = vlietdorpMet([
+      melding('M-1', { meldingsdatum: '2027-01-11', status: 'afgerond', openTaak: true }),
+    ]);
+    const taak = {
+      id: 'TAAK-1',
+      soort: 'retourbericht',
+      correctieverzoek: null,
+      retourbericht: { aanleiding: 'uitgebleven', retourcodes: [] },
+      afgehandeld: null,
+    } as const;
+    const voor = taakVan(taak, vind(opslag, 'M-1')?.toegewezenAan ?? null);
+    expect(voor.eigenaar).toBe('C-15');
+
+    const overgedragen = await overdragen.draagOver(tl1, 'T-V1', { van: 'C-15', naar: 'C-20', reden: 'afwezig' });
+
+    expect(overgedragen).toEqual({ team: 'T-V1', consulent: 'C-20', meldingen: ['M-1'] });
+    expect(vind(opslag, 'M-1')).toMatchObject({ id: 'M-1', status: 'afgerond', toegewezenAan: 'C-20' });
+    // 1. De taak is van Daan (C-20) en niet meer van Fatima (C-15).
+    const na = taakVan(taak, vind(opslag, 'M-1')?.toegewezenAan ?? null);
+    expect(na.eigenaar).toBe('C-20');
+    expect(na.eigenaar).not.toBe('C-15');
+    // 2. De taak is niet veranderd: dezelfde soort en aanleiding, en ze is nog open.
+    expect(na).toEqual({ ...voor, eigenaar: 'C-20' });
+    expect(na).toMatchObject({ soort: 'retourbericht', status: 'open', retourbericht: { aanleiding: 'uitgebleven' } });
+  });
+
+  it('een afgeronde melding zonder open taak gaat niet mee bij overdragen (GC-166)', async () => {
+    const { opslag, overdragen } = vlietdorpMet([melding('M-1', { status: 'afgerond' })]);
+
+    const overgedragen = await overdragen.draagOver(tl1, 'T-V1', { van: 'C-15', naar: 'C-20', reden: 'afwezig' });
+
+    expect(overgedragen.meldingen).toEqual([]);
+    expect(vind(opslag, 'M-1')?.toegewezenAan).toBe('C-15');
+  });
 });

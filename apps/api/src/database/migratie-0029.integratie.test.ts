@@ -84,7 +84,7 @@ async function melding(trx: Transaction<Schema>, naam: string): Promise<string> 
   return meldingId;
 }
 
-/** Een aanvraag via het portaal op 2027-02-08 om 10:15 Nederlandse tijd (V-E16); geeft haar ID. */
+/** Een aanvraag via het portaal op 2027-02-08 om 10:15 Nederlandse tijd (GC-144); geeft haar ID. */
 async function aanvraag(trx: Transaction<Schema>, naam: string): Promise<string> {
   const aanvraagId = id(naam);
   await trx
@@ -143,7 +143,7 @@ describe('migratie 0029: aanvraag en beschikking', () => {
     });
   });
 
-  it('Vlietdorp toetst altijd, met een synthetische functie en mandaatbesluit, en twee voorzieningen (V-E28)', async () => {
+  it('Vlietdorp toetst altijd, met een synthetische functie en mandaatbesluit, en twee voorzieningen (GC-156)', async () => {
     await inTerugdraaiendeTransactie(async (trx) => {
       expect(
         await trx.selectFrom('gemeente_instelling').select(['enig', 'toets', 'functie', 'mandaatbesluit']).execute(),
@@ -162,7 +162,7 @@ describe('migratie 0029: aanvraag en beschikking', () => {
     });
   });
 
-  it('de instelling is één rij, met de toets altijd of nooit; functie en mandaatbesluit mogen ontbreken (V-E18)', async () => {
+  it('de instelling is één rij, met de toets altijd of nooit; functie en mandaatbesluit mogen ontbreken (GC-146)', async () => {
     await inTerugdraaiendeTransactie(async (trx) => {
       const fout = async (stap: () => Promise<unknown>) => String(await probeer(trx, stap));
       expect(await fout(() => sql`insert into gemeente_instelling (toets) values ('nooit')`.execute(trx))).toMatch(
@@ -234,7 +234,7 @@ describe('migratie 0029: aanvraag en beschikking', () => {
       expect(
         String(await voeg(nieuw, hh, '2027-02-08', 'portaal', '2027-02-08T09:15:00Z', '2027-02-08T09:15:00Z', 'C-15')),
       ).toMatch(/aanvraag_compleet_per_weg/);
-      // Registreren (V-E5): de dag van ontvangst, met wie en wanneer; nooit een dag na het registreren.
+      // Registreren (GC-133): de dag van ontvangst, met wie en wanneer; nooit een dag na het registreren.
       expect(await voeg(nieuw, hh, '2027-02-08', 'post', null, '2027-02-10T09:00:00Z', 'C-15')).toBeUndefined();
       expect(await voeg(nieuw, hh, '2027-02-10', 'balie', null, '2027-02-10T09:00:00Z', 'C-15')).toBeUndefined();
       expect(String(await voeg(nieuw, hh, '2027-02-11', 'e-mail', null, '2027-02-10T09:00:00Z', 'C-15'))).toMatch(
@@ -267,7 +267,7 @@ describe('migratie 0029: aanvraag en beschikking', () => {
             .execute(),
         );
 
-      // Onvolledig: alleen wie en wanneer (V-E18).
+      // Onvolledig: alleen wie en wanneer (GC-146).
       expect(await voeg(2, {})).toBeUndefined();
       expect(String(await voeg(1, {}))).toMatch(/conceptbeschikking_pk/);
       expect(String(await voeg(0, {}))).toMatch(/conceptbeschikking_volgnummer_geldig/);
@@ -334,7 +334,7 @@ describe('migratie 0029: aanvraag en beschikking', () => {
 
       // Een versie die niet is aangeboden, kan niet getoetst worden.
       expect(String(await toets(2, 'goedgekeurd', null))).toMatch(/toets_aanbieding_fk/);
-      // Terugsturen alleen met een reden (V-E21); goedkeuren zonder.
+      // Terugsturen alleen met een reden (GC-149); goedkeuren zonder.
       expect(String(await toets(1, 'teruggestuurd', null))).toMatch(/toets_compleet/);
       expect(String(await toets(1, 'teruggestuurd', '   '))).toMatch(/toets_compleet/);
       expect(String(await toets(1, 'goedgekeurd', 'Synthetische reden.'))).toMatch(/toets_compleet/);

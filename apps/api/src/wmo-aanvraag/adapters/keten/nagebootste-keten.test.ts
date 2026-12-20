@@ -12,7 +12,7 @@ import { type Gedrag, NagebootsteKeten } from './nagebootste-keten.js';
 const vlietdorp = 'vlietdorp' as GemeenteId;
 const kees = TESTINWONERS.kees;
 
-/** V-K4: Kees de Hoop, hulp bij het huishouden, 3 uur per week, bekendgemaakt op 2027-02-15. */
+/** GC-161: Kees de Hoop, hulp bij het huishouden, 3 uur per week, bekendgemaakt op 2027-02-15. */
 const VK4: Toewijzingsbericht = {
   afzender: '0518',
   ontvanger: '00000001',
@@ -87,7 +87,7 @@ describe('de nagebootste keten (ADR-0038, optie 5A)', () => {
     expect(gevraagd).toEqual(['UB-1', 'UB-1']);
   });
 
-  it('afkeuren: aangenomen, en een retourbericht met een retourcode (V-K7)', async () => {
+  it('afkeuren: aangenomen, en een retourbericht met een retourcode (GC-164)', async () => {
     const { nagebootst } = keten('afkeuren');
 
     expect(await nagebootst.biedAan(vlietdorp, bericht())).toBe('aangenomen');
@@ -106,14 +106,14 @@ describe('de nagebootste keten (ADR-0038, optie 5A)', () => {
     expect(retour).not.toContain(kees.postcode);
   });
 
-  it('geen antwoord: aangenomen, en er komt geen retourbericht (V-K6)', async () => {
+  it('geen antwoord: aangenomen, en er komt geen retourbericht (GC-163)', async () => {
     const { nagebootst } = keten('geen antwoord');
 
     expect(await nagebootst.biedAan(vlietdorp, bericht())).toBe('aangenomen');
     expect(await nagebootst.haalRetourOp(vlietdorp, bericht())).toBeUndefined();
   });
 
-  it('transportfout: het bericht komt niet aan en er is geen retourbericht (V-K10)', async () => {
+  it('transportfout: het bericht komt niet aan en er is geen retourbericht (GC-167)', async () => {
     const { nagebootst } = keten('transportfout');
 
     expect(await nagebootst.biedAan(vlietdorp, bericht())).toBe('transportfout');

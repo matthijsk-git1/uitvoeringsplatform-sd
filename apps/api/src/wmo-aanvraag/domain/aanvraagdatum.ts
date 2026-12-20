@@ -21,7 +21,7 @@ export interface ToetsDagVanOntvangst {
 
 /**
  * De consulent registreert een aanvraag die op een andere weg binnenkwam, met de dag van ontvangst. Die dag ligt
- * niet na de peildatum (R-025; concept-case V-E6). Een grens aan hoe ver terug is er niet [Q] (BS-T2).
+ * niet na de peildatum (R-025; concept-case GC-134). Een grens aan hoe ver terug is er niet [Q] (BS-T2).
  */
 export function toetsDagVanOntvangst(dagVanOntvangst: Kalenderdatum, peildatum: Kalenderdatum): ToetsDagVanOntvangst {
   const toegestaan = dagVanOntvangst <= peildatum;

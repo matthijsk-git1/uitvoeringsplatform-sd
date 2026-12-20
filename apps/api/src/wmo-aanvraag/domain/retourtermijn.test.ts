@@ -3,26 +3,22 @@ import { BuitenFeestdagentabel } from '../../wmo-melding/domain/feestdagen.js';
 import { kalenderdatum } from '../../wmo-melding/domain/kalenderdatum.js';
 import { bepaalRetourtermijn, retourberichtUitgebleven } from './retourtermijn.js';
 
-// R-032 (docs/context/wmo-aanvraag/regels.md); concept-cases V-K5 en V-K6.
+// R-032 (docs/context/wmo-aanvraag/regels.md); concept-cases GC-162 en GC-163.
 const d = kalenderdatum;
 
-describe('R-032 de retourtermijn van drie werkdagen (V-K5)', () => {
-  it.each([
-    ['(a) verzonden op maandag', '2027-02-22', '2027-02-25', '2027-02-26'],
-    ['(b) verzonden op donderdag: het weekend telt niet', '2027-02-25', '2027-03-02', '2027-03-03'],
-    [
-      '(c) verzonden vlak voor Pasen: Goede Vrijdag en tweede paasdag tellen niet',
-      '2027-03-25',
-      '2027-04-01',
-      '2027-04-02',
-    ],
-  ])('%s', (_, verzenddag, einddatum, taakVanaf) => {
-    expect(bepaalRetourtermijn(d(verzenddag))).toEqual({
+describe('R-032 de retourtermijn van drie werkdagen (GC-162)', () => {
+  it('GC-162: drie werkdagen na de dag van verzenden; het weekend en de feestdagen tellen niet', () => {
+    // (a) Verzonden op maandag.
+    expect(bepaalRetourtermijn(d('2027-02-22'))).toEqual({
       regel: 'R-032',
-      verzenddag,
-      einddatum,
-      taakVanaf,
+      verzenddag: '2027-02-22',
+      einddatum: '2027-02-25',
+      taakVanaf: '2027-02-26',
     });
+    // (b) Verzonden op donderdag: het weekend telt niet.
+    expect(bepaalRetourtermijn(d('2027-02-25'))).toMatchObject({ einddatum: '2027-03-02', taakVanaf: '2027-03-03' });
+    // (c) Verzonden vlak voor Pasen: Goede Vrijdag en tweede paasdag tellen niet.
+    expect(bepaalRetourtermijn(d('2027-03-25'))).toMatchObject({ einddatum: '2027-04-01', taakVanaf: '2027-04-02' });
   });
 
   it('eindigt de termijn op vrijdag, dan is de taak er op maandag', () => {
@@ -39,7 +35,7 @@ describe('R-032 de retourtermijn van drie werkdagen (V-K5)', () => {
   });
 });
 
-describe('R-032 het retourbericht blijft uit (V-K6)', () => {
+describe('R-032 het retourbericht blijft uit (GC-163)', () => {
   // Verzonden op maandag 2027-02-15: de termijn loopt tot en met donderdag 2027-02-18.
   it('op de laatste dag van de termijn nog niet', () => {
     expect(retourberichtUitgebleven(d('2027-02-15'), d('2027-02-18'))).toBe(false);

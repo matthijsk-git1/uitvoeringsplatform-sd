@@ -48,6 +48,10 @@ voor de twee testgemeenten 8.1.1.
 #### Optie 2A: afleiden uit de audit
 De laatste auditregel bij de zaak die geen `raadplegen`, geen weigering, geen "bezet" en geen regel van de beheerrol
 is. Welke regels bij een zaak horen: dezelfde afleiding per objecttype als "wie zag mijn gegevens".
+Ook geen vastlegging zijn de auditregels van het vernietigen zelf: de controle (akkoord), de uitzondering en de
+vernietiging van R-035 en R-036, te herkennen aan het doel `bewaartermijn bewaken` (ADR-0041, optie 2A). Zo zegt R-034
+het ook: ze gaan over het vernietigen, niet over de zaak. Telden ze mee, dan verschoof een akkoord de vroegste dag en
+verviel het daarmee zelf (ADR-0041, optie 1A). [F]
 - Voor: geen kolom en geen trigger; elke vastlegging schrijft al een auditregel (harde regel), dus een nieuwe use
   case telt vanzelf mee. [F]
 - Voor: één plek die zegt wat "bekijken" en wat "vastleggen" is, gedeeld met R-024. [F]
@@ -98,7 +102,8 @@ beschikking en de audit via wat `wmo-melding`, `wmo-aanvraag` en `audit` aanbied
 - De categorieën staan per gemeente in `bewaarcategorie`; de migratie vult 8.1.1 met vijftien jaar en de grondslag
   Wmo 2015 art. 5.3.4.
 - De laatste wijziging en de vroegste dag van vernietigen worden bij elke opvraging afgeleid uit de audit, op een
-  peildatum.
+  peildatum. De auditregels met het doel `bewaartermijn bewaken` tellen daarbij niet mee; een test bewaakt dat een
+  akkoord of een uitzondering de vroegste dag niet verschuift (fase C, als die regels er komen).
 - De categorie volgt uit het resultaat van de zaak. Zonder resultaat of zonder rij: "geen categorie".
 - De vaste zin in het portaal (ST8) is een tekst in het portaal met de termijn en de grondslag uit de categorie;
   Matthijs stelt de tekst vast.

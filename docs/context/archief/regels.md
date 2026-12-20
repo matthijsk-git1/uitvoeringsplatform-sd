@@ -4,7 +4,7 @@ Elke regel heeft een ID, een bron, een geldigheidsperiode en minstens één gold
 regel-ID. De nummers lopen door na die van `docs/context/wmo-aanvraag/regels.md` (R-025 tot en met R-033); een test
 weigert een nummer dat in twee bestanden staat.
 
-Stand 2026-12-20: van R-034 zijn het domein en de afleiding gebouwd (stap B1 en B2), nog zonder route of scherm; R-035 en R-036 zijn niet gebouwd. De tekst volgt de besluiten in
+Stand 2026-12-20: van R-034 zijn het domein en de afleiding gebouwd (stap B1 tot en met B3), nog zonder scherm; R-035 en R-036 zijn niet gebouwd. De tekst volgt de besluiten in
 `docs/ontwerp/plan-stap-10.md` ("ST1" tot en met "ST8" en de aannames, akkoord van Matthijs op 2026-12-20). De golden
 cases zijn nog concepten met een voorlopig nummer (`V-B<n>`, `V-V<n>`) in `wacht-op-plan/`; ze krijgen een GC-nummer
 als Matthijs ze goedkeurt. Waar deze regels een bestaande regel veranderen (R-005, R-017, R-018, R-019 en R-024 in
@@ -85,7 +85,9 @@ Labels: [F] feit met bron, [P] voorstel of eigen productregel, [A] aanname, [Q] 
 - Code: `apps/api/src/archief/domain/bewaartermijn.ts` (het resultaat, de categorie, de laatste wijziging en de
   vroegste dag van vernietigen; stap B1); `application/bewaring-afleiden.ts` en
   `adapters/database/bewaring-opslag.ts` (de afleiding uit de audit per objecttype) en migratie
-  `0037-bewaarcategorie` (stap B2). De API en de schermen volgen in B3 en B4.
+  `0037-bewaarcategorie` (stap B2); de poort `Bewaringlezer` en de vaste velden in
+  `apps/api/src/wmo-melding/application/bewaring.ts`, bij `GET /meldingen/:id`, `GET /meldingen/:id/documenten` en
+  `GET /portaal/meldingen/:id` (stap B3). De schermen volgen in B4.
 
 ## R-035 De vernietigingslijst en de controle
 

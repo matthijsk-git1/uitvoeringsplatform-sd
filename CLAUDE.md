@@ -271,7 +271,8 @@ TypeScript strict; geen `any` zonder reden in een commentaar.
   verslag de termijnstatus `onderzoek uitgevoerd`, in de werkvoorraad onderaan, besluit 9; met een aanvraag loopt de
   beslistermijn: het veld `termijn` noemt welke termijn `einddatum` en `termijnstatus` beschrijven, R-027; de detailroute
   geeft ook de hulpvraag, of het onderzoek is uitgevoerd en de taken met hun afgeleide eigenaar, R-011,
-  R-013, ADR-0029; optioneel
+  R-013, ADR-0029, en `bewaring`: de categorie uit het selectiebesluit, de grondslag, de laatste wijziging en de vroegste
+  dag van vernietigen, afgeleid uit de audit, of null bij "geen categorie" (R-034, ADR-0040; migratie 0037); optioneel
   `?peildatum=JJJJ-MM-DD`, ADR-0015); `POST /meldingen/:id/oppakken` (consulent, R-004; 409
   als de melding niet meer kan worden opgepakt); `GET` en `PUT /meldingen/:id/verslag` (het concept van
   het verslag, consulent met toewijzing, R-012, ADR-0028) en `POST /meldingen/:id/verslag/verstrekken`
@@ -284,7 +285,8 @@ TypeScript strict; geen `any` zonder reden in een commentaar.
   een onbekende versie 404, R-017, #273); `POST /meldingen/:id/documenten` (soort, herkomst, onderwerp en
   de inhoud als base64; PDF, JPEG of PNG tot 5 MB; met het persoonlijk plan de routes met een body tot 7 MB, één per app, R-018, ADR-0030; het concept
   van het verslag en verwerken tot 1 MB, `VERSLAG_JSON_LIMIET` in API en BFF; elke andere route de standaard),
-  `GET /meldingen/:id/documenten` (audit per document), `GET /meldingen/:id/documenten/:doc` (de inhoud als
+  `GET /meldingen/:id/documenten` (audit per document; elk document met `bewaring`: de categorie, de grondslag en de
+  vroegste dag van vernietigen van de zaak, R-034), `GET /meldingen/:id/documenten/:doc` (de inhoud als
   bijlage) en `POST /meldingen/:id/documenten/:doc/vrijgeven` (409 als het al vrijgegeven is);
   `POST /contactmomenten` (consulent; anoniem of aan een bekende persoon, R-019; 400 als een opgegeven BSN geen
   negen cijfers heeft of de elfproef niet haalt, R-006) en
@@ -352,7 +354,8 @@ TypeScript strict; geen `any` zonder reden in een commentaar.
   422 als de BRP een opgegeven BSN niet kent, 400 als het de elfproef niet haalt), `GET /portaal/meldingen` (de eigen
   meldingen als
   cliënt, audit per melding), `GET /portaal/meldingen/:id` (alleen de cliënt; anders 404 met een
-  auditregel) en `GET /portaal/meldingen/:id/verslag` (alleen de cliënt, alleen de laatste verstrekte
+  auditregel; met `bewaartermijn`: hoe lang de gemeente bewaart en op grond waarvan, zonder datum, of null zolang de zaak
+  geen categorie heeft, R-034) en `GET /portaal/meldingen/:id/verslag` (alleen de cliënt, alleen de laatste verstrekte
   versie, R-014), `POST /portaal/meldingen/:id/verslag/reactie` (de cliënt reageert, R-015),
   `POST /portaal/meldingen/:id/verslag/correcties` (de cliënt vraagt een correctie, met een taak voor de
   consulent), `GET /portaal/meldingen/:id/verslag/correcties/:correctie` (de afhandeling, R-017), en

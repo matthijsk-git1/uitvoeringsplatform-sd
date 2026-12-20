@@ -14,6 +14,7 @@ import {
 } from '../../../authenticatie/sleutels.testhulp.js';
 import { TokenControle } from '../../../authenticatie/token-controle.js';
 import { parseGemeente } from '../../../gemeente/gemeente.js';
+import { Bewaringlezer } from '../../application/bewaring.js';
 import { EigenGegevensInzien, GeenGegevensInDeBrp } from '../../application/eigen-gegevens-inzien.js';
 import { CorrectieInzien, CorrectieVragen } from '../../application/correctie-vragen.js';
 import { DocumentenVoorDeInwoner } from '../../application/documenten-inwoner.js';
@@ -178,6 +179,8 @@ const gegevens = {
     { provide: PersoonlijkPlanIndienen, useValue: plan },
     { provide: Berichten, useValue: berichten },
     { provide: RaadplegingenBekijken, useValue: raadplegingen },
+    // Deze test gaat over de guards en de vorm van de invoer; de bewaring staat in bewaring-bij-het-antwoord.test.ts.
+    { provide: Bewaringlezer, useValue: { vanMelding: async () => 'geen categorie' } },
   ],
 })
 class PortaalTestModule {}

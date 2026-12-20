@@ -259,7 +259,8 @@ De vragen bij dit ADR, beantwoord met het akkoord van 2026-12-10 [F]:
 - [F] Optie 6A: een afgeronde melding met een open taak (van elke soort) staat in de teamwerkvoorraad en gaat mee
   bij herverdelen en overdragen. [P] Ze staat onderaan, zonder einddatum en zonder termijnstatus: het besluit is
   bekendgemaakt, er loopt geen termijn. Er komt geen veld bij (GC-016); de uitleg van de regel zegt waarom ze er staat.
-  [Q] Lidmaatschap beëindigen (BH8, `nog werk in dit team`) telt een afgeronde melding met een open taak nog niet mee.
+  Lidmaatschap beëindigen (BH8, `nog werk in dit team`) telt een afgeronde melding met een open taak mee sinds
+  migratie 0036 (aanvulling 2026-12-20, "Gebouwd").
 - [F] Optie 7A: `POST /meldingen/:id/taken/:taak/opnieuw-versturen`, voor de consulent van de melding, met het doel
   `besluit voorbereiden` [A]. Eerst de lock op de melding; dan een nieuw bericht (aanleiding `opnieuw versturen`) met
   een nieuwe identificatie en hetzelfde toewijzingsnummer, de taak afgehandeld en één auditregel `opnieuw versturen`
@@ -389,4 +390,16 @@ officer en het klantpanel in R-031 en R-032.
   tonen bij de afgehandelde taak, in een volgende stap.
 - [Q] Er is geen scenario in `tests/specificaties/` voor deze handeling; de unittests, de integratietest en de
   componenttests dekken haar. Een scenario schrijft Matthijs.
+
+### Gebouwd: lidmaatschap beëindigen telt een afgeronde melding met een open taak (2026-12-20)
+
+- [F] `openMeldingen` in `beheer/adapters/database/beheer-opslag.ts` telt een melding van de consulent in het team als
+  ze niet is afgerond, of als er een open taak bij is. Dezelfde afleiding als bij overdragen en de teamwerkvoorraad
+  (optie 6A). De weigering blijft `nog werk in dit team` (422): de teamleider draagt het werk eerst over.
+- [F] Migratie 0036: `teambeheer_<gemeente>` leest van `taak` alleen `id`, `melding` en `soort`, en van
+  `taakafhandeling` alleen `taak`. Niet de persoon, de kandidaat, het bericht, de aanleiding of de reden; niets
+  schrijven. De migratie weigert als de rol ontbreekt, zoals 0027.
+- [A] De verzender kan een taak maken nadat het lidmaatschap is beëindigd (het retourbericht komt later). De melding
+  staat dan met een open taak in de teamwerkvoorraad, bij een consulent die geen lid meer is; de teamleider verdeelt
+  haar opnieuw. Dat is hetzelfde als bij een melding die na het beëindigen nog op naam staat, en verandert hier niet.
 

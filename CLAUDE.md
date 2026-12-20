@@ -63,7 +63,7 @@ TypeScript strict; geen `any` zonder reden in een commentaar.
   `kennisgever_<gemeente>` (`KENNISGEVER_<NAAM>_PASSWORD` in `.env`) en `teambeheer_<gemeente>` voor de beheerroutes
   (`TEAMBEHEER_<NAAM>_PASSWORD`, ADR-0035) en `ketenverzender_<gemeente>` voor de uitgaande wachtrij
   (`KETENVERZENDER_<NAAM>_PASSWORD`, ADR-0038); een volume van daarvoor eerst
-  weggooien met `pnpm infra:down`, anders weigert migratie 0017, 0027, 0032, 0033 of 0034. Hetzelfde voor een volume met personen van vóór de
+  weggooien met `pnpm infra:down`, anders weigert migratie 0017, 0027, 0032, 0033, 0034 of 0036. Hetzelfde voor een volume met personen van vóór de
   elfproef (een BSN dat haar niet haalt): anders weigert migratie 0022
 - `pnpm lokaal`: alles lokaal met één commando (`scripts/lokaal.sh`). Maakt zo nodig `.env`
   met willekeurige wachtwoorden (en vult een bestaande `.env` aan met wat ontbreekt), start de infra, migreert, laadt synthetische demomeldingen
@@ -300,7 +300,7 @@ TypeScript strict; geen `any` zonder reden in een commentaar.
   (alle teams met de leden op naam en rol, een auditregel per team) en `GET /beheer/medewerkers` (een auditregel per
   medewerker), `POST /beheer/teams` (`naam`; het ID maakt het systeem), `PUT /beheer/teams/:team/naam`,
   `POST /beheer/teams/:team/leden` en `.../leden/beeindigen` (`medewerker`, `rol`; 422 `nog werk in dit team` of
-  `laatste teamleider`, BH8), `POST /beheer/medewerkers` (`id` in de vorm van een UUID, `naam`) en
+  `laatste teamleider`, BH8; een afgeronde melding met een open taak telt als werk, migratie 0036), `POST /beheer/medewerkers` (`id` in de vorm van een UUID, `naam`) en
   `PUT /beheer/medewerkers/:medewerker/naam`; zonder de rol 403 zonder auditregel, een vormfout 400, onbekend 404 en
   een fout in de inhoud 422 met `reden`, beide met een auditregel `<handeling> geweigerd`; elke wijziging schrijft via
   de trigger van migratie 0026 de geschiedenis en de auditregel met de beheerder als actor.

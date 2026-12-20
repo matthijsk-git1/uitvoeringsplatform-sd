@@ -335,9 +335,12 @@ De vragen bij dit ADR, beantwoord met het akkoord van 2026-12-10 [F]:
 - `pnpm controle:omgeving` start de gebouwde ketenverzender naast de specificaties, via de API en via de browser, met
   elke seconde een ronde; daarna mag zijn log geen BSN en geen mislukte ronde bevatten. In het cluster draait de
   Deployment van C7, elke 5 seconden. [F]
-- [Q] Niet gebouwd: axe op de taak `retourbericht` in Mijn taken en op de kaart "Toewijzing aan de aanbieder". De
-  axe-run maakt zijn toestanden via de API; deze twee vragen een verzender en een aanwijzing ernaast. Het schermenboek
-  heeft de toestanden wel. [P] Meenemen als de axe-run een verzender naast zich krijgt.
+- Axe op de taak `retourbericht` in Mijn taken en op de kaart "Toewijzing aan de aanbieder" was hier niet gebouwd: de
+  axe-run maakt zijn toestanden via de API, en deze twee vragen een verzender en een aanwijzing ernaast. Sinds
+  2026-12-20 draait de verzender naast de axe-run van de werkplek (`scripts/ci/test-omgeving.sh`; in het cluster
+  draait hij al) en zet `tests/toegankelijkheid/werkplek/60-besluit.ts` de aanwijzing `afkeuren`: de check toetst de
+  kaart, de taak, het formulier met de reden en het afhandelen. De doelbalk van Mijn taken noemt sindsdien ook het
+  doel `besluit voorbereiden` (#254): opnieuw versturen en een taak retourbericht afhandelen schrijven dat doel.
 
 ## Aanvulling (2026-12-20): besluiten over de open punten van fase C
 

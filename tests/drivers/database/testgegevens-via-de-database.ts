@@ -544,6 +544,51 @@ export async function legOverdrachtVastAlsTestgegeven(gemeente: string, melding:
 }
 
 /**
+ * Voor de toegankelijkheidscheck van de werkplek (de taak `retourbericht` en de kaart "Toewijzing aan de aanbieder",
+ * R-031 tot en met R-033): laat de nagebootste keten de berichten van de aanvraag bij deze melding afkeuren. Zo maakt
+ * de ketenverzender na het bekendmaken een taak `retourbericht` (R-032). Als beheerrol: alleen die schrijft de
+ * aanwijzing (migratie 0033). Geeft false als de melding geen aanvraag heeft.
+ */
+export async function laatDeKetenAfkeurenAlsTestgegeven(gemeente: string, melding: string): Promise<boolean> {
+  const gezet = await sql`
+    insert into nagebootste_keten_aanwijzing (aanvraag, gedrag)
+    select a.id, 'afkeuren' from aanvraag a where a.melding = ${melding}
+    on conflict (aanvraag) do update set gedrag = excluded.gedrag`.execute(alsBeheerder(gemeentecode(gemeente)));
+  return (gezet.numAffectedRows ?? 0n) > 0n;
+}
+
+/** Of er bij de aanvraag van deze melding een toewijzing voor de aanbieder is: het besluit is dan bekendgemaakt. */
+export async function heeftToewijzingAlsTestgegeven(gemeente: string, melding: string): Promise<boolean> {
+  const { rows } = await sql<{ aantal: string }>`
+    select count(*) as aantal from toewijzing_aanbieder t join aanvraag a on a.id = t.aanvraag
+    where a.melding = ${melding}`.execute(alsBeheerder(gemeentecode(gemeente)));
+  return Number(rows[0]?.aantal ?? 0) > 0;
+}
+
+/**
+ * Wacht tot de ketenverzender een open taak `retourbericht` bij deze melding maakte, hoogstens `wachtMs`. Geeft false
+ * als ze er dan nog niet is: de verzender draait niet naast de check, of de keten keurde niet af.
+ */
+export async function wachtOpRetourtaakAlsTestgegeven(
+  gemeente: string,
+  melding: string,
+  wachtMs: number,
+): Promise<boolean> {
+  const tot = Date.now() + wachtMs;
+  for (;;) {
+    const { rows } = await sql<{ aantal: string }>`
+      select count(*) as aantal from taak k
+      where k.melding = ${melding} and k.soort = 'retourbericht'
+        and not exists (select 1 from taakafhandeling h where h.taak = k.id)`.execute(
+      alsBeheerder(gemeentecode(gemeente)),
+    );
+    if (Number(rows[0]?.aantal ?? 0) > 0) return true;
+    if (Date.now() >= tot) return false;
+    await new Promise((klaar) => setTimeout(klaar, 250));
+  }
+}
+
+/**
  * Een inwoner die de gemeente kent, als synthetisch testgegeven voor de toegankelijkheidscheck van de werkplek (het
  * contactmoment, R-019): een persoon met dit BSN, zoals de API hem schrijft als hij meldt. Alleen het BSN van een
  * testinwoner uit de gesimuleerde BRP (ADR-0025): registreren als melding koppelt de cliënt via die BRP (R-006). Kent de

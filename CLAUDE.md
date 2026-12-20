@@ -197,7 +197,7 @@ TypeScript strict; geen `any` zonder reden in een commentaar.
   en daarna geen BSN en geen mislukte ronde in zijn log; ook naast de run via de browser), zet per realm een wegwerpsecret voor de clients `werkplek` en `portaal` en start de
   BFF (ADR-0018), voert de specificaties nog eens uit via de werkplek en het portaal in Chromium onder de
   securityheaders van nginx (browserdriver; elke CSP-schending faalt, LES-0006;
-  ADR-0006), controleert de toegankelijkheid van de werkplek met axe (WCAG A en AA), start de gebouwde
+  ADR-0006), controleert de toegankelijkheid van de werkplek met axe (WCAG A en AA; met de ketenverzender ernaast, voor de taak retourbericht), start de gebouwde
   kennisgever (een ronde per gemeente, netjes stoppen, geen adres in de log; ADR-0031) en de gebouwde ketenverzender
   (een ronde per gemeente, de probe, netjes stoppen, geen BSN in de log; ADR-0038), start de BFF
   van het portaal en het portaal en controleert dat met axe op elk scherm, op telefoon- en

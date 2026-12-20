@@ -10,11 +10,11 @@ import { describe, expect, it } from 'vitest';
 // alleen-lezen voor de agent.
 //
 // De golden cases van elke context tellen mee, en de GC-nummers lopen door over de contexten heen
-// (docs/ontwerp/plan-stap-8-en-9.md). De map van wmo-aanvraag bestaat pas als de eerste concept-case
+// (docs/ontwerp/plan-stap-8-en-9.md). De map van wmo-aanvraag of archief bestaat pas als de eerste concept-case
 // daar is goedgekeurd; tot dan valt ze hier weg. De tests worden in heel apps/api/src gezocht, zodat
 // een test in de module van de andere context ook telt.
 const contexten = new URL('../../../../docs/context/', import.meta.url);
-const MAPPEN = ['wmo-melding/golden-cases/', 'wmo-aanvraag/golden-cases/'];
+const MAPPEN = ['wmo-melding/golden-cases/', 'wmo-aanvraag/golden-cases/', 'archief/golden-cases/'];
 const hier = new URL('../', import.meta.url);
 
 const casussen = MAPPEN.map((pad) => new URL(pad, contexten))

@@ -980,6 +980,36 @@ describe('opnieuw versturen (R-033)', () => {
     ]);
   });
 
+  it('afhandelen zonder opnieuw te versturen: de reden staat bij de afhandeling, geen nieuw bericht, één auditregel op de taak', async () => {
+    const { melding, toewijzing, taak } = await afgekeurdBericht();
+
+    // Zonder reden: geweigerd, de taak blijft open.
+    expect(await fout(opnieuw().handelAfZonderVersturen(FATIMA, melding, taak, { reden: '  ' }))).toMatchObject({
+      reden: 'reden ontbreekt',
+    });
+    expect(await afhandelingenVan(taak)).toEqual([]);
+
+    const antwoord = await opnieuw().handelAfZonderVersturen(FATIMA, melding, taak, {
+      reden: ' Synthetische reden: de zorg is anders geregeld. ',
+    });
+
+    expect(antwoord).toEqual({ taak, status: 'afgehandeld', opnieuwVerstuurd: false });
+    expect(
+      await vd.selectFrom('taakafhandeling').select(['afgehandeld_door', 'reden']).where('taak', '=', taak).execute(),
+    ).toEqual([{ afgehandeld_door: FATIMA.id, reden: 'Synthetische reden: de zorg is anders geregeld.' }]);
+    expect(await uitgaandBij(vd, toewijzing.id)).toHaveLength(1);
+    expect(await auditOp(vd, taak)).toEqual([
+      { actor: FATIMA.id, handeling: 'taak afhandelen geweigerd', objecttype: 'taak', doel: 'besluit voorbereiden' },
+      { actor: FATIMA.id, handeling: 'taak afhandelen', objecttype: 'taak', doel: 'besluit voorbereiden' },
+    ]);
+
+    // Daarna kan opnieuw versturen niet meer: de taak is afgehandeld (409).
+    expect(await fout(opnieuw().verstuurOpnieuw(FATIMA, melding, taak))).toMatchObject({
+      reden: 'taak al afgehandeld',
+    });
+    expect(await uitgaandBij(vd, toewijzing.id)).toHaveLength(1);
+  });
+
   it('twee keer tegelijk (ADR-0033): de tweede wacht, ziet de eerste en krijgt 409 met een auditregel; één nieuw bericht (GC-169)', async () => {
     const { melding, toewijzing, eerste, taak } = await afgekeurdBericht();
 

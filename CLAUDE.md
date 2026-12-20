@@ -312,7 +312,10 @@ TypeScript strict; geen `any` zonder reden in een commentaar.
   verstuurt de toewijzing opnieuw vanuit een open taak `retourbericht`: een nieuw bericht met een nieuwe identificatie en
   hetzelfde toewijzingsnummer, de taak afgehandeld en een auditregel `opnieuw versturen`; 404 met een auditregel bij
   geen toegang of een andere soort taak, 409 met `reden` als de taak al is afgehandeld of er al een later bericht is,
-  422 met `reden` zonder BSN of buiten de BRP; R-033, ADR-0038). Een taak `retourbericht` noemt in `GET /taken` en bij
+  422 met `reden` zonder BSN of buiten de BRP; R-033, ADR-0038) en `POST /meldingen/:id/taken/:taak/niet-opnieuw-versturen`
+  (dezelfde consulent handelt de taak af zonder nieuw bericht, met een verplichte `reden` van hoogstens 500 tekens; de
+  reden staat bij de afhandeling, niet in de audit (migratie 0035); een auditregel `taak afhandelen`; 404 en 409 zoals
+  hierboven, 422 met `reden` zonder reden of met een te lange). Een taak `retourbericht` noemt in `GET /taken` en bij
   de zaak de aanleiding en de retourcodes; een afgeronde melding met een open taak staat in `GET /teamwerkvoorraad`
   (onderaan, zonder termijn) en kan worden herverdeeld en overgedragen (ADR-0038, optie 6A).
   De aanvraag (R-025, ADR-0037; module `wmo-aanvraag`): `POST /portaal/meldingen/:id/aanvraag` (alleen de cliënt, met
@@ -416,7 +419,7 @@ TypeScript strict; geen `any` zonder reden in een commentaar.
   `127.0.0.1:3001` (`BFF_PORT`). Lokaal draaien: `pnpm infra:up`, migreren, API en BFF starten
   (secrets van de client `werkplek` in `.env`), dan de devserver.
   Schermen (een tabel in `App.tsx`, zonder router; de plannen in `docs/ontwerp/plan-van-aanpak-werkplek-acht-schermen.md`):
-  start met de keuze van de gemeente; de eigen werkvoorraad (`/`, rol `consulent`); mijn taken met een overdracht afhandelen en een toewijzing opnieuw versturen (`/taken`, rol `consulent`, W7, R-033); de zaak met de taken en van wie
+  start met de keuze van de gemeente; de eigen werkvoorraad (`/`, rol `consulent`); mijn taken met een overdracht afhandelen, een toewijzing opnieuw versturen en een taak retourbericht afhandelen zonder opnieuw te versturen (`/taken`, rol `consulent`, W7, R-033); de zaak met de taken en van wie
   ze zijn (`/meldingen/:id`), het verslag met delen, versies en correcties (`/meldingen/:id/verslag`) en de documenten
   (`/meldingen/:id/documenten`), waar de API beslist wie ze ziet (404 is "niet gevonden"); de teamwerkvoorraad met
   toewijzen en herverdelen (`/team`, rol `teamleider`; met alleen die rol ook op `/`), werk overdragen

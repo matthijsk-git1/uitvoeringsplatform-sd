@@ -6,11 +6,21 @@ import { Paragraph } from '@nl-design-system-candidate/paragraph-react/css';
 // Een mededeling, zoals een fout; niet te verwarren met een Wmo-melding.
 import { Mededeling } from '@uitvoeringsplatform/design-system/mededeling';
 import { Tabel } from '@uitvoeringsplatform/design-system/tabel';
-import { type ReactNode, useCallback, useEffect, useState } from 'react';
+import { Veld } from '@uitvoeringsplatform/design-system/veld';
+import { type FormEvent, type ReactNode, useCallback, useEffect, useRef, useState } from 'react';
 import { metPeildatum } from './adres';
 import { correctieverzoekAnker } from './anker';
-import { haalTaken, handelOverdrachtAf, type MijnTaak, type MijnTaken, verstuurOpnieuw } from './bff/taken';
+import {
+  haalTaken,
+  handelAfZonderVersturen,
+  handelOverdrachtAf,
+  type MijnTaak,
+  type MijnTaken,
+  REDEN_NIET_OPNIEUW_VERSTUREN_MAX,
+  verstuurOpnieuw,
+} from './bff/taken';
 import { aanleiding, aanleidingRetourtaak, taaksoort, tijdstip } from './opmaak';
+import './verslag.css';
 
 // Mijn taken (W7; lofi-walking-skeleton.md): de open taken van de meldingen die aan jou zijn toegewezen, uit één
 // verzoek (`GET /api/taken`), in de volgorde van de API (de oudste eerst). Per taak de soort, de melding, de aanleiding
@@ -18,8 +28,9 @@ import { aanleiding, aanleidingRetourtaak, taaksoort, tijdstip } from './opmaak'
 // hier af, met één klik en zonder vraag vooraf [P] (besluit 6, R-010); daarna de lijst opnieuw en een zin in de
 // statusregio. Een correctieverzoek handel je af op het verslag (R-017), een mogelijke dubbele persoon nog niet (V7).
 // Een taak `retourbericht` (R-032 van wmo-aanvraag) noemt of de aanbieder afkeurde (met de retourcodes) of niet
-// reageerde; je verstuurt de toewijzing hier opnieuw, met één klik [P] (R-033). De lo-fi noemt ook "afstemverzoek": dat
-// heeft geen regel en bestaat niet.
+// reageerde; je verstuurt de toewijzing hier opnieuw, met één klik [P] (R-033), of je handelt de taak af zonder opnieuw
+// te versturen: dan vraagt een formulier onder de tabel om de reden (verplicht; ADR-0038, aanvulling 2026-12-20). De
+// lo-fi noemt ook "afstemverzoek": dat heeft geen regel en bestaat niet.
 
 const KOLOMMEN = [
   { kop: 'Taak' },
@@ -35,6 +46,11 @@ export function TakenScherm({ peildatum }: { peildatum: string | undefined }) {
   const [stand, zetStand] = useState<Stand>({ soort: 'laden' });
   const [bericht, zetBericht] = useState('');
   const [bezig, zetBezig] = useState<string | undefined>();
+  // De taak `retourbericht` waarvoor het formulier "niet opnieuw versturen" openstaat.
+  const [nietVersturen, zetNietVersturen] = useState<MijnTaak | undefined>();
+  const [reden, zetReden] = useState('');
+  const [redenFout, zetRedenFout] = useState<string | undefined>();
+  const redenveld = useRef<HTMLTextAreaElement>(null);
 
   const laad = useCallback(async () => {
     try {
@@ -47,6 +63,46 @@ export function TakenScherm({ peildatum }: { peildatum: string | undefined }) {
   useEffect(() => {
     void laad();
   }, [laad]);
+
+  // Het formulier verschijnt onder de tabel: de focus gaat naar het veld, ook na een fout in de reden.
+  useEffect(() => {
+    if (nietVersturen !== undefined) redenveld.current?.focus();
+  }, [nietVersturen, redenFout]);
+
+  function openNietVersturen(taak: MijnTaak) {
+    zetReden('');
+    zetRedenFout(undefined);
+    zetNietVersturen(taak);
+  }
+
+  async function afhandelenZonderVersturen(gebeurtenis: FormEvent) {
+    gebeurtenis.preventDefault();
+    const taak = nietVersturen;
+    if (taak === undefined || bezig !== undefined) return;
+    const fout = redenfout(reden);
+    if (fout !== undefined) {
+      zetRedenFout(fout);
+      return;
+    }
+    zetRedenFout(undefined);
+    zetBezig(taak.id);
+    const uitkomst = await handelAfZonderVersturen(taak.melding, taak.id, reden).catch(() => ({
+      status: 0,
+      reden: null,
+      opnieuwNa: null,
+    }));
+    if (uitkomst.status === 422 && (uitkomst.reden === 'reden ontbreekt' || uitkomst.reden === 'reden te lang')) {
+      // De API vond de reden niet goed: het formulier blijft open, met de fout bij het veld.
+      zetRedenFout(uitkomst.reden === 'reden ontbreekt' ? REDEN_ONTBREEKT : REDEN_TE_LANG);
+      zetBezig(undefined);
+      return;
+    }
+    zetBericht(berichtNaNietVersturen(taak.melding, uitkomst));
+    // Even bezet: het formulier blijft open met de reden, zodat opnieuw proberen één klik is.
+    if (uitkomst.status !== 503) zetNietVersturen(undefined);
+    await laad();
+    zetBezig(undefined);
+  }
 
   async function afhandelen(taak: MijnTaak) {
     zetBezig(taak.id);
@@ -89,15 +145,24 @@ export function TakenScherm({ peildatum }: { peildatum: string | undefined }) {
     }
     if (t.soort === 'retourbericht') {
       return (
-        <Button
-          key="opnieuw-versturen"
-          purpose="secondary"
-          aria-label={`Toewijzing van melding ${t.melding} opnieuw versturen naar de aanbieder`}
-          disabled={bezig === t.id}
-          onClick={() => void opnieuwVersturen(t)}
-        >
-          Opnieuw versturen
-        </Button>
+        <div key="retourbericht" className="uitvoeringsplatform-verslag__knoppen">
+          <Button
+            purpose="secondary"
+            aria-label={`Toewijzing van melding ${t.melding} opnieuw versturen naar de aanbieder`}
+            disabled={bezig === t.id}
+            onClick={() => void opnieuwVersturen(t)}
+          >
+            Opnieuw versturen
+          </Button>
+          <Button
+            purpose="secondary"
+            aria-label={`Taak bij melding ${t.melding} afhandelen zonder opnieuw te versturen`}
+            disabled={bezig === t.id}
+            onClick={() => openNietVersturen(t)}
+          >
+            Niet opnieuw versturen
+          </Button>
+        </div>
       );
     }
     return false;
@@ -136,8 +201,70 @@ export function TakenScherm({ peildatum }: { peildatum: string | undefined }) {
           }))}
         />
       )}
+      {nietVersturen !== undefined && (
+        <form noValidate onSubmit={(e) => void afhandelenZonderVersturen(e)}>
+          <Heading level={2}>Taak bij melding {nietVersturen.melding} afhandelen zonder opnieuw te versturen</Heading>
+          <Paragraph>De aanbieder krijgt geen nieuw bericht. De taak is daarna afgehandeld.</Paragraph>
+          <Veld
+            id="niet-opnieuw-versturen-reden"
+            label="Reden"
+            uitleg={`Waarom is opnieuw versturen niet nodig? Hoogstens ${REDEN_NIET_OPNIEUW_VERSTUREN_MAX} tekens.`}
+            fout={redenFout}
+          >
+            {(koppeling) => (
+              <textarea
+                {...koppeling}
+                ref={redenveld}
+                rows={3}
+                required
+                value={reden}
+                onChange={(e) => zetReden(e.target.value)}
+              />
+            )}
+          </Veld>
+          <div className="uitvoeringsplatform-verslag__knoppen">
+            <Button type="submit" purpose="primary" disabled={bezig !== undefined}>
+              Taak afhandelen
+            </Button>
+            <Button
+              type="button"
+              purpose="secondary"
+              disabled={bezig !== undefined}
+              onClick={() => zetNietVersturen(undefined)}
+            >
+              Annuleren
+            </Button>
+          </div>
+        </form>
+      )}
     </>
   );
+}
+
+const REDEN_ONTBREEKT = 'Vul een reden in.';
+const REDEN_TE_LANG = `De reden is te lang: hoogstens ${REDEN_NIET_OPNIEUW_VERSTUREN_MAX} tekens.`;
+
+/** Wat er mis is met de reden, of undefined; de API toetst hetzelfde (R-033). */
+function redenfout(reden: string): string | undefined {
+  const schoon = reden.trim();
+  if (schoon === '') return REDEN_ONTBREEKT;
+  return schoon.length > REDEN_NIET_OPNIEUW_VERSTUREN_MAX ? REDEN_TE_LANG : undefined;
+}
+
+/** De zin in de statusregio na afhandelen zonder opnieuw te versturen (R-033). */
+function berichtNaNietVersturen(
+  melding: string,
+  u: { status: number; reden: string | null; opnieuwNa: number | null },
+): string {
+  if (u.status === 200) return `De taak bij melding ${melding} is afgehandeld. Er is niets opnieuw verstuurd.`;
+  if (u.status === 409) return `De taak bij melding ${melding} was al afgehandeld.`;
+  if (u.status === 404) return `Melding ${melding} is niet (meer) aan jou toegewezen. De taak is niet afgehandeld.`;
+  if (u.status === 503) {
+    return u.opnieuwNa === null
+      ? `Melding ${melding} is even bezet. Probeer het zo opnieuw.`
+      : `Melding ${melding} is even bezet. Probeer het over ${u.opnieuwNa} seconden opnieuw.`;
+  }
+  return `Afhandelen van de taak bij melding ${melding} is niet gelukt. Probeer het opnieuw.`;
 }
 
 /** De soort; bij een correctieverzoek een link naar dat verzoek op het verslag, zoals op de zaak (V4). */

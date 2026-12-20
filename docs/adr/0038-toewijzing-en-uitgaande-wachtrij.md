@@ -367,3 +367,26 @@ nagaan dat de AGB-codes `00000001` en `00000002` niet zijn uitgegeven (aanvullin
 
 Wat wacht op een antwoord van buiten, en dus [Q] blijft: de vragen voor de servicedesk van iStandaarden, de privacy
 officer en het klantpanel in R-031 en R-032.
+
+### Gebouwd: een taak `retourbericht` afhandelen zonder opnieuw te versturen (2026-12-20)
+
+- [F] Route `POST /meldingen/:id/taken/:taak/niet-opnieuw-versturen` met `reden`, naast `opnieuw-versturen` in dezelfde
+  use case (`application/opnieuw-versturen.ts`): dezelfde consulent, dezelfde lock op de melding, hetzelfde doel
+  `besluit voorbereiden`. De naam volgt `niet-overnemen` bij een correctieverzoek (R-017).
+- [P] De reden is verplicht, hoogstens 500 tekens (zoals de reden bij "niet via het berichtenverkeer"), zonder de
+  spaties eromheen. Ze staat in `taakafhandeling.reden` (migratie 0035, met een check) en niet in de audit: de audit
+  bevat geen vrije tekst. De app-rol kan een afhandeling niet bijwerken, dus de reden verandert niet meer.
+- [P] De auditregel is `taak afhandelen` op de taak, dezelfde als wanneer "opnieuw versturen" een taak afhandelt omdat
+  de aanbieder intussen goedkeurde. Een weigering schrijft `taak afhandelen geweigerd`: op de melding bij geen toegang
+  of een onbekende taak (404), op de taak bij een taak die al is afgehandeld (409) of zonder geldige reden (422).
+- [P] Afhandelen kan ook als er al een later bericht van de toewijzing onderweg is: de handeling verstuurt niets.
+- [P] In Mijn taken staat naast "Opnieuw versturen" de knop "Niet opnieuw versturen". Die opent onder de tabel een
+  formulier met het veld "Reden" en de knop "Taak afhandelen".
+- [A] De reden is vrije tekst van de consulent en kan iets over de cliënt zeggen, zoals de reden bij het terugsturen
+  van een concept. Ze staat alleen in de database van de gemeente (en dus in back-up en herstel), niet in de audit, de
+  log of een bericht naar de aanbieder.
+- [Q] De reden is nog op geen scherm terug te lezen (niet bij de zaak, niet voor de teamleider). Voorstel: bij de zaak
+  tonen bij de afgehandelde taak, in een volgende stap.
+- [Q] Er is geen scenario in `tests/specificaties/` voor deze handeling; de unittests, de integratietest en de
+  componenttests dekken haar. Een scenario schrijft Matthijs.
+

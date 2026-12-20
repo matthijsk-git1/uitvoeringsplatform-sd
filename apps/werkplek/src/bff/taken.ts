@@ -64,3 +64,28 @@ export async function verstuurOpnieuw(
     opnieuwNa: antwoord.status === 503 ? opnieuwNa(antwoord) : null,
   };
 }
+
+/** Hoogstens zoveel tekens in de reden; de API toetst het ook (R-033). */
+export const REDEN_NIET_OPNIEUW_VERSTUREN_MAX = 500;
+
+/**
+ * Een taak `retourbericht` afhandelen zonder opnieuw te versturen, met een reden (R-033; ADR-0038, aanvulling
+ * 2026-12-20; `POST /api/meldingen/:id/taken/:taak/niet-opnieuw-versturen`). Geeft de HTTP-status terug, bij een 409
+ * of 422 de reden van de API, en bij een 503 na hoeveel seconden opnieuw.
+ */
+export async function handelAfZonderVersturen(
+  melding: string,
+  taak: string,
+  reden: string,
+): Promise<{ status: number; reden: string | null; opnieuwNa: number | null }> {
+  const antwoord = await fetch(
+    `/api/meldingen/${encodeURIComponent(melding)}/taken/${encodeURIComponent(taak)}/niet-opnieuw-versturen`,
+    { method: 'POST', headers: { ...CSRF, 'content-type': 'application/json' }, body: JSON.stringify({ reden }) },
+  );
+  const lichaam = z.object({ reden: z.string().optional() }).safeParse(await antwoord.json().catch(() => ({})));
+  return {
+    status: antwoord.status,
+    reden: lichaam.success ? (lichaam.data.reden ?? null) : null,
+    opnieuwNa: antwoord.status === 503 ? opnieuwNa(antwoord) : null,
+  };
+}

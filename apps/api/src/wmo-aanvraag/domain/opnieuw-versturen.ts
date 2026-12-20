@@ -27,3 +27,20 @@ export function oordeelOpnieuwVersturen(
   if (laatste === undefined || laatste.id !== berichtVanTaak) return 'al een bericht onderweg';
   return laatste.retour === 'goedgekeurd' ? 'intussen goedgekeurd' : 'nieuw bericht';
 }
+
+/** De reden bij afhandelen zonder opnieuw te versturen: hoogstens zoveel tekens, zoals de kolom in migratie 0035. */
+export const REDEN_NIET_OPNIEUW_VERSTUREN_MAX = 500;
+
+/**
+ * R-033 [P] (ADR-0038, aanvulling 2026-12-20): de consulent kan een taak `retourbericht` afhandelen zonder opnieuw te
+ * versturen, bijvoorbeeld omdat de zorg anders is geregeld. Dat vraagt een reden: zonder reden is later niet na te
+ * gaan waarom de aanbieder geen nieuw bericht kreeg. Spaties aan het begin en het eind tellen niet mee.
+ */
+export function toetsRedenNietOpnieuwVersturen(
+  reden: string | null | undefined,
+): { readonly reden: string } | { readonly fout: 'reden ontbreekt' | 'reden te lang' } {
+  const schoon = (reden ?? '').trim();
+  if (schoon === '') return { fout: 'reden ontbreekt' };
+  if (schoon.length > REDEN_NIET_OPNIEUW_VERSTUREN_MAX) return { fout: 'reden te lang' };
+  return { reden: schoon };
+}

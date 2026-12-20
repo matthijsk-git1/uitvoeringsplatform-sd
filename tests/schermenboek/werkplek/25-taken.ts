@@ -3,7 +3,8 @@ import { geenTaken, takenMetRetourbericht, takenVanElkeSoort } from '../../../ap
 import { ok, PEILDATUM, type Scherm } from '../scherm.ts';
 
 // Mijn taken (W7): de open taken van de meldingen die aan jou zijn toegewezen, met soort, melding, aanleiding en sinds
-// wanneer, een overdracht afhandelen (besluit 6) en een toewijzing opnieuw versturen (R-033). De voorbeelden zijn die van de componenttests.
+// wanneer, een overdracht afhandelen (besluit 6), een toewijzing opnieuw versturen en een taak retourbericht afhandelen zonder
+// opnieuw te versturen (R-033). De voorbeelden zijn die van de componenttests.
 export const scherm: Scherm = {
   titel: 'Mijn taken',
   wie: consulent,
@@ -61,6 +62,58 @@ export const scherm: Scherm = {
         await pagina.getByRole('button', { name: /^Toewijzing van melding M-1 opnieuw versturen/ }).click();
       },
       klaar: (pagina) => pagina.getByRole('status').getByText(/wordt opnieuw naar de aanbieder verstuurd/),
+    },
+    {
+      naam: 'niet-opnieuw-versturen',
+      beschrijving:
+        'Het formulier om een taak retourbericht af te handelen zonder opnieuw te versturen, met de reden (R-033)',
+      adres: `/taken?peildatum=${PEILDATUM}`,
+      bff: { 'GET /api/taken': ok(takenMetRetourbericht) },
+      handeling: async (pagina) => {
+        await pagina
+          .getByRole('button', { name: /^Taak bij melding M-1 afhandelen zonder opnieuw te versturen$/ })
+          .click();
+      },
+      klaar: (pagina) => pagina.getByRole('textbox', { name: 'Reden' }),
+    },
+    {
+      naam: 'niet-opnieuw-versturen-zonder-reden',
+      beschrijving: 'Afhandelen zonder reden: de fout bij het veld (R-033)',
+      adres: `/taken?peildatum=${PEILDATUM}`,
+      bff: { 'GET /api/taken': ok(takenMetRetourbericht) },
+      handeling: async (pagina) => {
+        await pagina
+          .getByRole('button', { name: /^Taak bij melding M-1 afhandelen zonder opnieuw te versturen$/ })
+          .click();
+        await pagina.getByRole('button', { name: 'Taak afhandelen' }).click();
+      },
+      klaar: (pagina) => pagina.getByText('Vul een reden in.'),
+    },
+    {
+      naam: 'niet-opnieuw-verstuurd',
+      beschrijving: 'Na afhandelen zonder opnieuw te versturen: de bevestiging en de lijst zonder die taak (R-033)',
+      adres: `/taken?peildatum=${PEILDATUM}`,
+      bff: {
+        'GET /api/taken': (eerder) =>
+          ok(
+            eerder.includes('POST /api/meldingen/M-1/taken/T-4/niet-opnieuw-versturen')
+              ? { taken: takenMetRetourbericht.taken.slice(1) }
+              : takenMetRetourbericht,
+          ),
+        'POST /api/meldingen/M-1/taken/T-4/niet-opnieuw-versturen': ok({
+          taak: 'T-4',
+          status: 'afgehandeld',
+          opnieuwVerstuurd: false,
+        }),
+      },
+      handeling: async (pagina) => {
+        await pagina
+          .getByRole('button', { name: /^Taak bij melding M-1 afhandelen zonder opnieuw te versturen$/ })
+          .click();
+        await pagina.getByRole('textbox', { name: 'Reden' }).fill('Synthetische reden: de zorg is anders geregeld.');
+        await pagina.getByRole('button', { name: 'Taak afhandelen' }).click();
+      },
+      klaar: (pagina) => pagina.getByRole('status').getByText(/Er is niets opnieuw verstuurd/),
     },
     {
       naam: 'leeg',

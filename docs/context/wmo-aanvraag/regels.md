@@ -41,6 +41,17 @@ Labels: [F] feit met bron, [P] voorstel of eigen productregel, [A] aanname, [Q] 
     van de gemeente (PL3; dezelfde lijst als in R-028 en R-031), ziet zijn naam en adres uit de BRP, ziet de
     instemming met het portaal opnieuw (besluit 9) en bevestigt. De reactie "wil aanvragen" (R-015) blijft een wens
     en maakt geen aanvraag.
+  - Wie nog niet instemde met berichten via het portaal, kan dat bij het aanvragen alsnog doen, met een keuzevakje
+    dat hij zelf aankruist (`instemmingPortaal: true`). [F] B-007 art. 2:8 lid 1 vraagt dat de geadresseerde zelf
+    kenbaar maakt dat hij langs die weg bereikbaar is. [P] De instemming wordt vastgelegd in de transactie van de
+    aanvraag, met het tijdstip van bevestigen en de herkomst `aanvragen in het portaal` (migratie 0040), en alleen
+    als de aanvraag slaagt. Ze hoort bij de handeling `aanvragen` en krijgt geen eigen auditregel, zoals bij het
+    melden (ADR-0028). De ontvangstbevestiging komt daarna als bericht (R-021). Kruist hij niets aan, dan slaagt de
+    aanvraag zonder bericht en kan het besluit nog niet worden bekendgemaakt (R-030). Concept-case: GC-171.
+    - [Q] Wie al aanvroeg zonder in te stemmen, kan daarna niet alsnog instemmen: daar is geen scherm en geen route
+      voor. Bekendmaken per post is een latere stap.
+    - [Q] Er is geen scenario in `tests/specificaties/`: de testinwoners zijn gedeeld en een instemming kan niet
+      terug, dus een scenario dat iemand laat instemmen verandert elke latere run (LES-0011).
   - Alleen de cliënt zelf. Een andere inwoner krijgt `404` met een auditregel, zoals bij "mijn zaak"; de melder
     namens kan niet aanvragen (besluit 1: namens een ander, met een machtiging, is een eigen stap).
   - **In de werkplek** registreert de consulent aan wie de melding is toegewezen een aanvraag die per post, per mail
@@ -87,8 +98,8 @@ Labels: [F] feit met bron, [P] voorstel of eigen productregel, [A] aanname, [Q] 
   stap B4). In het portaal (stap B8): `application/eigen-aanvraag.ts` (`GET /portaal/meldingen/:id/aanvraag`: de lijst
   met voorzieningen, de instemming met het portaal, en met een aanvraag wat is aangevraagd en de uiterste beslisdatum)
   en het scherm `apps/portaal/src/AanvraagScherm.tsx` (`/meldingen/:id/aanvragen`), met het blok Aanvraag bij "mijn
-  zaak" (`ZaakScherm.tsx`). Zonder instemming kan de inwoner aanvragen, maar zegt het scherm dat het besluit nog niet
-  via Mijn Wmo kan komen (R-030; alsnog instemmen bij het aanvragen is niet gebouwd, [Q] voor Matthijs). In de
+  zaak" (`ZaakScherm.tsx`). Zonder instemming zegt het scherm dat het besluit nog niet via Mijn Wmo kan komen, en
+  kan de inwoner daar alsnog instemmen met een keuzevakje (besluit 9; migratie 0040). In de
   werkplek (stap B9) registreert de consulent op het scherm Besluit voorbereiden
   (`apps/werkplek/src/BesluitVoorbereidenScherm.tsx`, `/meldingen/:id/besluit`), met een link vanaf de zaak
 

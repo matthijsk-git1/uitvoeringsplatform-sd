@@ -1,6 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import { type Kysely, sql } from 'kysely';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { migraties } from '../database/migraties/index.js';
 import type { Schema } from '../database/schema.js';
 import { leesBeheerConfiguratie, leesConfiguratie, leesVernietigerConfiguratie } from '../gemeente/configuratie.js';
 import { type GemeenteId, parseGemeente } from '../gemeente/gemeente.js';
@@ -26,6 +27,10 @@ import { VernietigingOordelen } from './application/vernietigingslijst.js';
 const run = randomUUID().slice(0, 8);
 const id = (naam: string) => `${naam}-VN-${run}`;
 const SYSTEEM = 'uitvoeringsplatform sociaal domein (integratietest)';
+// De stand van het schema in de verklaring is de laatste migratie; zo hoeft deze test niet mee bij elke nieuwe.
+const laatsteMigratie = Object.keys(await migraties.getMigrations())
+  .sort()
+  .at(-1);
 
 const configuratie = leesConfiguratie(process.env);
 const beheer = leesBeheerConfiguratie(process.env);
@@ -413,7 +418,7 @@ describe('vernietigen tegen de database (R-036, ADR-0041)', () => {
         aanleiding: 'termijn verstreken',
         akkoord_door: tara.id,
         systeem: SYSTEEM,
-        versie: '0039-vernietiger-verwijdert',
+        versie: laatsteMigratie,
         wijze: 'verwijderd uit de database en de objectopslag, met alle versies',
         aantal_documenten: 1,
         objecten_verwijderd_op: null,

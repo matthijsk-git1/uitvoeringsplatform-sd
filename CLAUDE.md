@@ -194,7 +194,7 @@ TypeScript strict; geen `any` zonder reden in een commentaar.
   API, start de gebouwde API en voert de specificaties uit (Cucumber en Serenity/JS,
   ADR-0016; met de gebouwde kennisgever ernaast, elke seconde een ronde, voor de mail in Mailpit, en daarna geen adres
   in zijn log; en met de gebouwde ketenverzender ernaast, elke seconde een ronde, voor de toewijzing naar de aanbieder,
-  en daarna geen BSN en geen mislukte ronde in zijn log; ook naast de run via de browser), zet per realm een wegwerpsecret voor de clients `werkplek` en `portaal` en start de
+  en daarna geen BSN en geen mislukte ronde in zijn log; ook naast de run via de browser; de scenario's over vernietigen starten het gebouwde commando dat vernietigt, met `--voer-uit` en altijd met `--zaak` voor hun eigen zaken, ADR-0041), zet per realm een wegwerpsecret voor de clients `werkplek` en `portaal` en start de
   BFF (ADR-0018), voert de specificaties nog eens uit via de werkplek en het portaal in Chromium onder de
   securityheaders van nginx (browserdriver; elke CSP-schending faalt, LES-0006;
   ADR-0006), controleert de toegankelijkheid van de werkplek met axe (WCAG A en AA), start de gebouwde
@@ -348,7 +348,8 @@ TypeScript strict; geen `any` zonder reden in een commentaar.
   de zaak de aanleiding en de retourcodes; een afgeronde melding met een open taak staat in `GET /teamwerkvoorraad`
   (onderaan, zonder termijn) en kan worden herverdeeld en overgedragen (ADR-0038, optie 6A).
   De aanvraag (R-025, ADR-0037; module `wmo-aanvraag`): `POST /portaal/meldingen/:id/aanvraag` (alleen de cliënt, met
-  `voorziening`; 201 met de ontvangstbevestiging en de uiterste beslisdatum, en die als bericht),
+  `voorziening`; 201 met de ontvangstbevestiging en de uiterste beslisdatum, en die als bericht; optioneel
+  `instemmingPortaal: true`: alsnog instemmen met berichten via het portaal, vastgelegd als de aanvraag slaagt, migratie 0040),
   `GET /portaal/meldingen/:id/aanvraag` (alleen de cliënt: de voorzieningen, de instemming met het portaal, en met een
   aanvraag wat is aangevraagd, de uiterste beslisdatum en of het besluit is bekendgemaakt; anders 404 met een auditregel) en
   `POST /meldingen/:id/aanvraag` (de consulent van de melding registreert een aanvraag per post, e-mail of balie:

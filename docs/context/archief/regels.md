@@ -81,6 +81,10 @@ Labels: [F] feit met bron, [P] voorstel of eigen productregel, [A] aanname, [Q] 
     bouwt.
   - [Q] "Of zoveel langer als nodig": wie bepaalt dat, en hoe? Nu alleen per zaak, met de uitzondering van R-035.
   - [Q] Is er een Selectiebesluit 2027 vastgesteld, en verandert het procestype 8? Archiefcollega.
+  - [Q] Een zaak blijft langer dan de feestdagentabel reikt (nu 2026 tot en met 2028). Het portaal en het scherm
+    Besluit voorbereiden rekenen bij elke melding een termijn uit en geven een fout bij een datum buiten de tabel; de
+    werkvoorraad en de zaak in de werkplek tonen dan "onbekend". [P] Overal "onbekend", of bij een afgeronde zaak
+    geen termijn. Gevonden bij stap C8 (ADR-0041, aanvulling 2026-12-21); niet opgelost.
   - [Q] De metadata voor documenten die langer dan tien jaar blijven (B-038 art. 2.7 en 2.8): de programmatuur, de
     uitkomst van integriteitscontroles en een permanent kenmerk. Niet in stap 10; ADR-0040.
 - Golden cases: nog geen. Concepten V-B1 tot en met V-B8.

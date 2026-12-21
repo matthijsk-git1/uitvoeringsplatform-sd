@@ -107,6 +107,13 @@ TypeScript strict; geen `any` zonder reden in een commentaar.
   geweigerd (dreigingsmodel `verslag.md` I7, VS3). `pnpm cluster:oefen-herstel [gemeente]` oefent dat met een merkteken en
   controleert ook de audit en dat de andere gemeenten ongemoeid blijven, en dat een document met een echt
   object na het herstel terug en op te halen is (herstel zet alleen de database terug, ADR-0030)
+- `pnpm cluster:vernietig <gemeente> [--voer-uit] [--zaak=<nummer> ...]`: het beheercommando dat vernietigt in het
+  cluster (R-036, ADR-0041 optie 6A; `scripts/cluster/vernietig.sh`): een kortlevende pod met het image van de API op
+  digest, met alleen het wachtwoord van `vernietiger_<gemeente>` van die gemeente en, alleen met `--voer-uit`, de
+  sleutel beheer van de objectopslag; het netwerkbeleid laat hem alleen bij postgres en de objectopslag. Zonder
+  `--voer-uit` een proef. Geen CronJob: een mens start het. Niet terug te draaien; uitsluitend naar de context
+  `kind-uitvoeringsplatform`. `pnpm cluster:oefen-herstel` vernietigt zo een zaak die de oefening zelf maakt en toetst
+  dat het herstel haar niet terugbrengt
 - `pnpm cluster:specificaties`: na `cluster:op` de specificaties via de browser tegen de werkplek en
   het portaal in het cluster (achter nginx, https; een inwoner via het portaal; zonder de scenario's in
   `ALLEEN_VIA_DE_API`; met `SCENARIOS=cluster` alleen de selectie `IN_HET_CLUSTER`, zoals de CI-job `cluster` op een
@@ -121,7 +128,7 @@ TypeScript strict; geen `any` zonder reden in een commentaar.
   verbindingen zonder TLS, de objectopslag spreekt https en weigert zonder sleutel en alleen de API komt
   erbij, op 8443 (ADR-0030), de NetworkPolicies laten alleen de bedoelde verbindingen door (elke app
   alleen naar de eigen BFF, en alleen die app bij die BFF; alleen de kennisgever bij Mailpit, en de
-  kennisgever alleen naar postgres en Mailpit; de ketenverzender alleen naar postgres, ADR-0038), Mailpit spreekt SMTP alleen met TLS (ADR-0031), Pod
+  kennisgever alleen naar postgres en Mailpit; de ketenverzender alleen naar postgres, ADR-0038; de pod die vernietigt alleen naar postgres en de objectopslag, met alleen de eigen geheimen, ADR-0041), Mailpit spreekt SMTP alleen met TLS (ADR-0031), Pod
   Security weigert een pod met `--privileged`, de images zijn ondertekend door de bouwidentiteit,
   `cosign verify` weigert een andere identiteit of uitgever, en de policy-controller laat alleen
   eigen images met een attestatie van de bouwidentiteit en Keycloak, postgres, de objectopslag en Mailpit

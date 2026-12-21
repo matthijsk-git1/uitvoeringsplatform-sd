@@ -553,15 +553,22 @@ describe('vernietigen tegen de database (R-036, ADR-0041)', () => {
     const zaak = await maakKaleZaak();
     await geefAkkoord(zaak.melding);
 
-    // Een derde transactie houdt de melding vast tot beide runs erop wachten (LES-0015).
+    // Een derde transactie houdt de melding vast tot beide runs erop wachten (LES-0015). De runs starten pas als die
+    // transactie de lock heeft: anders kan een run hem eerder pakken en wacht er niemand.
     let laatLos: () => void = () => undefined;
     const vrij = new Promise<void>((klaar) => {
       laatLos = klaar;
     });
+    let heeftLock: () => void = () => undefined;
+    const vergrendeldDoorDerde = new Promise<void>((klaar) => {
+      heeftLock = klaar;
+    });
     const vastgehouden = vd.transaction().execute(async (trx) => {
       await trx.selectFrom('melding').select('id').where('id', '=', zaak.melding).forUpdate().execute();
+      heeftLock();
       await vrij;
     });
+    await vergrendeldDoorDerde;
     const runs = [1, 2].map(() => vernietigen().ronde(vlietdorp, { voerUit: true, zaken: [zaak.melding] }));
     try {
       await expect

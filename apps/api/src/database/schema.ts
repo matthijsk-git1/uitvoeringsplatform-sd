@@ -51,6 +51,7 @@ export interface Schema {
   verzendpoging: VerzendpogingTabel;
   retourbericht: RetourberichtTabel;
   nagebootste_keten_aanwijzing: NagebootsteKetenAanwijzingTabel;
+  bewaarcategorie: BewaarcategorieTabel;
 }
 
 export interface MeldingTabel {
@@ -668,4 +669,19 @@ export interface NagebootsteKetenAanwijzingTabel {
   aanvraag: string;
   /** goedkeuren | afkeuren | geen antwoord | transportfout */
   gedrag: string;
+}
+
+/**
+ * Een categorie uit het selectiebesluit van de gemeente (R-034; ADR-0040, optie 1A; migratie 0037). Alleen de
+ * beheerrol schrijft; de app-rol leest.
+ */
+export interface BewaarcategorieTabel {
+  /** Het nummer uit het selectiebesluit, zoals 8.1.1 (B-052). */
+  nummer: string;
+  omschrijving: string;
+  bewaartermijn_jaren: number;
+  /** De bron waaruit de bewaartermijn volgt, zoals "Wmo 2015 art. 5.3.4". */
+  grondslag: string;
+  /** verstrekt: het resultaat van de zaak waarbij de categorie hoort; hoogstens één categorie per resultaat. */
+  resultaat: string;
 }

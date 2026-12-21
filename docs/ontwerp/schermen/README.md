@@ -90,6 +90,10 @@ Is de Chromium van Playwright daar een andere versie dan het pakket vraagt, kies
 
 ![Mijn taken, Taken retourbericht: de aanbieder keurde af, en de aanbieder reageerde niet (R-032)](werkplek/taken--retourbericht.png)
 
+#### Een taak retourbericht omdat het versturen steeds mislukt: geen Opnieuw versturen, wel afhandelen (R-032)
+
+![Mijn taken, Een taak retourbericht omdat het versturen steeds mislukt: geen Opnieuw versturen, wel afhandelen (R-032)](werkplek/taken--niet-verzonden.png)
+
 #### Na opnieuw versturen: de bevestiging en de lijst zonder die taak (R-033)
 
 ![Mijn taken, Na opnieuw versturen: de bevestiging en de lijst zonder die taak (R-033)](werkplek/taken--opnieuw-verstuurd.png)

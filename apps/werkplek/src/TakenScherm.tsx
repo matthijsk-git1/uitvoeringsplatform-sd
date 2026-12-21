@@ -143,6 +143,21 @@ export function TakenScherm({ peildatum }: { peildatum: string | undefined }) {
         </Button>
       );
     }
+    if (t.soort === 'retourbericht' && t.retourbericht?.aanleiding === 'niet verzonden') {
+      // R-032: het systeem biedt dit bericht zelf opnieuw aan; opnieuw versturen kan niet (R-033). De consulent
+      // handelt de taak af met een reden, bijvoorbeeld nadat de zorg anders is geregeld.
+      return (
+        <Button
+          key="niet-verzonden"
+          purpose="secondary"
+          aria-label={`Taak afhandelen bij melding ${t.melding}, de toewijzing is niet verzonden`}
+          disabled={bezig === t.id}
+          onClick={() => openNietVersturen(t)}
+        >
+          Taak afhandelen
+        </Button>
+      );
+    }
     if (t.soort === 'retourbericht') {
       return (
         <div key="retourbericht" className="uitvoeringsplatform-verslag__knoppen">

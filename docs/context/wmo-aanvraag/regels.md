@@ -454,6 +454,13 @@ Labels: [F] feit met bron, [P] voorstel of eigen productregel, [A] aanname, [Q] 
   - **Keurt het retourbericht het bericht af,** dan ontstaat meteen een taak van dezelfde soort, met de aanleiding
     `afgekeurd` en de retourcode.
   - **Keurt het retourbericht het bericht goed,** dan ontstaat geen taak.
+  - **Is het bericht zelf nog niet verzonden** (elke poging gaf een transportfout, R-033), dan ontstaat op de eerste
+    werkdag na de retourtermijn, gerekend vanaf de dagtekening van het bericht, een taak van dezelfde soort met de
+    aanleiding `niet verzonden`, en de auditregel `bericht niet verzonden`. [P] Eigen productregel (ADR-0038,
+    aanvulling 2026-12-20; migratie 0042): zonder signaal merkt niemand dat de aanbieder de toewijzing niet kreeg. De
+    verzender blijft het bericht aanbieden. Opnieuw versturen kan vanuit deze taak niet (`409` met de reden
+    `bericht nog niet verzonden`): een tweede bericht ernaast zou de aanbieder dubbel bereiken zodra het transport
+    weer werkt. De consulent handelt de taak af met een reden (R-033).
   - Het verwerken van elk retourbericht schrijft een auditregel met de systeemactor als actor en het doel `levering
     door aanbieder` (K6).
   - De taak hoort bij de consulent aan wie de zaak nu is toegewezen; de eigenaar wordt afgeleid uit de toewijzing van
@@ -481,8 +488,12 @@ Labels: [F] feit met bron, [P] voorstel of eigen productregel, [A] aanname, [Q] 
   teamwerkvoorraad en kan worden herverdeeld en overgedragen (ADR-0038, optie 6A; R-010 van wmo-melding), zonder
   termijn en onderaan (stap C5)
 - Open vragen bij de bouw (stap C5):
-  - [Q] Een bericht dat alleen transportfouten geeft, is nooit verzonden: de retourtermijn begint niet en er komt geen
-    taak. Of daar een eigen signaal voor moet komen, is niet besloten.
+  - Een bericht dat alleen transportfouten geeft, krijgt na de retourtermijn een taak `niet verzonden` (R-032;
+    besloten op 2026-12-20, klein gebouwd).
+    - [Q] De taak komt bij de consulent, die aan een storing in het transport niets kan doen; of ze bij beheer hoort,
+      hangt aan dezelfde vraag als de technische afkeur (K3).
+    - [Q] Neemt de keten het bericht na de taak alsnog aan, dan blijft de taak open tot de consulent haar afhandelt, en
+      een latere afkeur of een uitblijvend retourbericht maakt geen tweede taak (hoogstens één per bericht, #485).
   - [Q] Na een taak `uitgebleven` blijft de verzender het retourbericht van dat bericht ophalen. Komt het alsnog, dan
     wordt het bewaard; een afkeur maakt dan geen tweede taak.
   - [A] Valt de verzenddag of een dag van de retourtermijn in een jaar dat de feestdagentabel niet dekt, dan mislukt

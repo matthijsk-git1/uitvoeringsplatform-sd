@@ -335,9 +335,12 @@ De vragen bij dit ADR, beantwoord met het akkoord van 2026-12-10 [F]:
 - `pnpm controle:omgeving` start de gebouwde ketenverzender naast de specificaties, via de API en via de browser, met
   elke seconde een ronde; daarna mag zijn log geen BSN en geen mislukte ronde bevatten. In het cluster draait de
   Deployment van C7, elke 5 seconden. [F]
-- [Q] Niet gebouwd: axe op de taak `retourbericht` in Mijn taken en op de kaart "Toewijzing aan de aanbieder". De
-  axe-run maakt zijn toestanden via de API; deze twee vragen een verzender en een aanwijzing ernaast. Het schermenboek
-  heeft de toestanden wel. [P] Meenemen als de axe-run een verzender naast zich krijgt.
+- Axe op de taak `retourbericht` in Mijn taken en op de kaart "Toewijzing aan de aanbieder" was hier niet gebouwd: de
+  axe-run maakt zijn toestanden via de API, en deze twee vragen een verzender en een aanwijzing ernaast. Sinds
+  2026-12-20 draait de verzender naast de axe-run van de werkplek (`scripts/ci/test-omgeving.sh`; in het cluster
+  draait hij al) en zet `tests/toegankelijkheid/werkplek/60-besluit.ts` de aanwijzing `afkeuren`: de check toetst de
+  kaart, de taak, het formulier met de reden en het afhandelen. De doelbalk van Mijn taken noemt sindsdien ook het
+  doel `besluit voorbereiden` (#254): opnieuw versturen en een taak retourbericht afhandelen schrijven dat doel.
 
 ## Aanvulling (2026-12-20): besluiten over de open punten van fase C
 
@@ -390,6 +393,21 @@ officer en het klantpanel in R-031 en R-032.
   tonen bij de afgehandelde taak, in een volgende stap.
 - [Q] Er is geen scenario in `tests/specificaties/` voor deze handeling; de unittests, de integratietest en de
   componenttests dekken haar. Een scenario schrijft Matthijs.
+
+### Gebouwd: een taak als het bericht na de retourtermijn nog niet verzonden is (2026-12-20)
+
+- [F] Een bericht dat alleen transportfouten gaf, werd elke vijf minuten opnieuw aangeboden zonder einde en zonder
+  signaal (de [Q] van stap C4 en C5). Nu maakt de verzender na een mislukte poging een taak `retourbericht` met de
+  aanleiding `niet verzonden`, als de retourtermijn van R-032 voorbij is, gerekend vanaf de dagtekening van het bericht
+  (bij het eerste bericht de dag van bekendmaken). Migratie 0042 laat de aanleiding toe.
+- [P] De auditregel is `bericht niet verzonden` op het uitgaande bericht, met de systeemactor en het doel `levering door
+  aanbieder`, zoals `retourbericht uitgebleven`.
+- [P] De verzender blijft het bericht aanbieden. Opnieuw versturen vanuit deze taak geeft `409` met de reden `bericht
+  nog niet verzonden`; de werkplek toont bij deze taak alleen "Taak afhandelen" (met een reden, de route van hierboven).
+- [Q] Wie de taak hoort te krijgen (consulent of beheer) en wat er gebeurt als de keten het bericht daarna alsnog
+  aanneemt: zie R-033 in `docs/context/wmo-aanvraag/regels.md`.
+- [Q] Geen scenario in `tests/specificaties/`: de retourtermijn is drie werkdagen en de acceptatielaag kan de klok van
+  de verzender niet zetten. De unittests van de verzender dekken de termijn.
 
 ### Gebouwd: lidmaatschap beëindigen telt een afgeronde melding met een open taak (2026-12-20)
 

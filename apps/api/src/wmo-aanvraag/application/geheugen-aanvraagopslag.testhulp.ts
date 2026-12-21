@@ -7,6 +7,7 @@ import type {
   VerstrektVerslag,
 } from '../../wmo-melding/application/meldingpoort.js';
 import type { MeldingGegevens } from '../../wmo-melding/application/poorten.js';
+import type { AanleidingRetourtaak } from '../../wmo-melding/domain/taak.js';
 import type { Voorziening } from '../domain/aanvraag.js';
 import { type Toetsinstelling } from '../domain/conceptbeschikking.js';
 import type { ProductVanGemeente, Toewijzing } from '../domain/toewijzing.js';
@@ -64,7 +65,13 @@ export class GeheugenAanvraagopslag implements Beschikkingtransacties {
   /** Berichten die de keten aannam (de verzender schrijft de poging; hier zet een test ze). */
   aangenomen = new Set<string>();
   /** De taken `retourbericht` (de verzender maakt ze, hier zet een test ze) en hun afhandeling. */
-  retourtaken: { readonly id: string; readonly melding: string; readonly uitgaandBericht: string }[] = [];
+  retourtaken: {
+    readonly id: string;
+    readonly melding: string;
+    readonly uitgaandBericht: string;
+    /** Standaard `afgekeurd`. */
+    readonly aanleiding?: AanleidingRetourtaak;
+  }[] = [];
   taakafhandelingen: {
     readonly taak: string;
     readonly door: string;
@@ -264,6 +271,7 @@ export class GeheugenAanvraagopslag implements Beschikkingtransacties {
           gevonden && {
             id: gevonden.id,
             uitgaandBericht: gevonden.uitgaandBericht,
+            aanleiding: gevonden.aanleiding ?? 'afgekeurd',
             afgehandeld: this.taakafhandelingen.some((a) => a.taak === taak),
           }
         );

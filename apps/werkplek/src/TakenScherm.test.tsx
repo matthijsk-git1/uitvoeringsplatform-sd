@@ -3,7 +3,7 @@ import { beforeEach, describe, expect, it } from 'vitest';
 import { App } from './App';
 import { gebruikNepBff, ok } from './test/nep-bff';
 import { teamleider } from './voorbeelden/ik';
-import { geenTaken, takenMetRetourbericht, takenVanElkeSoort } from './voorbeelden/taken';
+import { geenTaken, takenMetRetourbericht, takenNietVerzonden, takenVanElkeSoort } from './voorbeelden/taken';
 
 // Mijn taken (W7) op `/taken`, in elke toestand.
 
@@ -358,5 +358,36 @@ describe('mijn taken zonder rol consulent', () => {
     expect(await screen.findByRole('banner')).toBeDefined();
     expect(within(screen.getByRole('banner')).queryByRole('link', { name: 'Mijn taken' })).toBeNull();
     expect(bff.verzoeken.some((v) => v.pad === '/api/taken')).toBe(false);
+  });
+
+  it('een taak niet verzonden: de aanleiding in gewone taal, geen knop Opnieuw versturen, wel afhandelen met een reden (R-032)', async () => {
+    bff.routes['GET /api/taken'] = ok(takenNietVerzonden);
+    bff.routes['POST /api/meldingen/M-4/taken/T-6/niet-opnieuw-versturen'] = ok({
+      taak: 'T-6',
+      status: 'afgehandeld',
+      opnieuwVerstuurd: false,
+    });
+    open();
+
+    const [rij] = await rijen();
+    expect(rij?.join(' | ')).toContain(
+      'De toewijzing is na drie werkdagen nog niet bij de aanbieder aangekomen: het versturen mislukt steeds. Het systeem blijft het proberen.',
+    );
+    expect(screen.queryByRole('button', { name: /opnieuw versturen naar de aanbieder/ })).toBeNull();
+
+    fireEvent.click(
+      screen.getByRole('button', { name: 'Taak afhandelen bij melding M-4, de toewijzing is niet verzonden' }),
+    );
+    fireEvent.change(await screen.findByRole('textbox', { name: /Reden/ }), {
+      target: { value: 'De zorg loopt via een andere aanbieder.' },
+    });
+    bff.routes['GET /api/taken'] = ok(geenTaken);
+    fireEvent.click(screen.getByRole('button', { name: 'Taak afhandelen' }));
+
+    await waitFor(() => {
+      const verzoek = bff.verzoeken.find((v) => v.methode === 'POST');
+      expect(verzoek?.pad).toBe('/api/meldingen/M-4/taken/T-6/niet-opnieuw-versturen');
+      expect(verzoek?.body).toEqual({ reden: 'De zorg loopt via een andere aanbieder.' });
+    });
   });
 });

@@ -130,7 +130,7 @@ export interface TaakTabel {
   correctieverzoek: string | null;
   /** Bij een taak retourbericht: het uitgaande bericht waar ze over gaat (R-032; migratie 0034). */
   uitgaand_bericht: ColumnType<string | null, string | null | undefined, never>;
-  /** Bij een taak retourbericht: afgekeurd | uitgebleven. */
+  /** Bij een taak retourbericht: afgekeurd | uitgebleven | niet verzonden (migratie 0042). */
   aanleiding: ColumnType<string | null, string | null | undefined, never>;
   aangemaakt: Generated<Date>;
 }

@@ -197,7 +197,7 @@ TypeScript strict; geen `any` zonder reden in een commentaar.
   en daarna geen BSN en geen mislukte ronde in zijn log; ook naast de run via de browser; de scenario's over vernietigen starten het gebouwde commando dat vernietigt, met `--voer-uit` en altijd met `--zaak` voor hun eigen zaken, ADR-0041), zet per realm een wegwerpsecret voor de clients `werkplek` en `portaal` en start de
   BFF (ADR-0018), voert de specificaties nog eens uit via de werkplek en het portaal in Chromium onder de
   securityheaders van nginx (browserdriver; elke CSP-schending faalt, LES-0006;
-  ADR-0006), controleert de toegankelijkheid van de werkplek met axe (WCAG A en AA), start de gebouwde
+  ADR-0006), controleert de toegankelijkheid van de werkplek met axe (WCAG A en AA; met de ketenverzender ernaast, voor de taak retourbericht), start de gebouwde
   kennisgever (een ronde per gemeente, netjes stoppen, geen adres in de log; ADR-0031) en de gebouwde ketenverzender
   (een ronde per gemeente, de probe, netjes stoppen, geen BSN in de log; ADR-0038), start de BFF
   van het portaal en het portaal en controleert dat met axe op elk scherm, op telefoon- en
@@ -260,7 +260,9 @@ TypeScript strict; geen `any` zonder reden in een commentaar.
   opnieuw na `KETENVERZENDER_OPNIEUW_NA_SECONDEN` (standaard 300). Elke poging en elk retourbericht een rij en een
   auditregel met de actor `ketenverzender` en het doel `levering door aanbieder`. Keurt de aanbieder af, of blijft het
   retourbericht uit tot na de retourtermijn (drie werkdagen na de dag van verzenden, R-032), dan maakt de verzender een
-  taak `retourbericht` bij de melding, hoogstens één per bericht (migratie 0034). Leest de XSD's bij de start (eerst
+  taak `retourbericht` bij de melding, hoogstens één per bericht (migratie 0034). Is een bericht na die termijn, gerekend
+  vanaf zijn dagtekening, nog door geen keten aangenomen (alleen transportfouten), dan een taak met de aanleiding
+  `niet verzonden` (migratie 0042); opnieuw versturen kan vanuit die taak niet (409), afhandelen met een reden wel. Leest de XSD's bij de start (eerst
   `bash scripts/ci/iwmo-xsd.sh`). Stopt netjes bij SIGTERM; optioneel `KETENVERZENDER_HARTSLAG` met de probe
   `dist/ketenverzender/probe.js`. In het cluster een eigen Deployment met het image van de API, alleen naar postgres
   (ADR-0038, aanvulling C7)

@@ -648,7 +648,8 @@ zaak volgen`). Wie nog geen persoon is, krijgt een lege lijst zonder auditregel.
   `POST /portaal/meldingen/:id/verslag/correcties`,
   `GET /portaal/meldingen/:id/verslag/correcties/:correctie` en
   `POST /meldingen/:id/verslag/correcties/:correctie/verwerken` of `/niet-overnemen`; migratie
-  `0013-correctie.ts`
+  `0013-correctie.ts`, en `0041-correctieafhandeling-zonder-null-gat.ts`: de database weigert nu ook een afhandeling
+  `niet overgenomen` waarvan de uitleg ontbreekt (de check van 0013 liet een uitleg die NULL is door)
 
 ## R-018 Documenten bij een melding (voorlopig)
 

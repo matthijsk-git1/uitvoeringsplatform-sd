@@ -1,4 +1,9 @@
 import { legVast, uniekId } from '../../drivers/context.ts';
+import {
+  heeftToewijzingAlsTestgegeven,
+  laatDeKetenAfkeurenAlsTestgegeven,
+  wachtOpRetourtaakAlsTestgegeven,
+} from '../../drivers/database/testgegevens-via-de-database.ts';
 import { type Scherm, TESTGEBRUIKERS, url } from './scherm.ts';
 
 // De aanvraag en het besluit (R-025, R-028 tot en met R-030): Besluit voorbereiden (W6) van de consulent en Besluiten
@@ -9,6 +14,17 @@ import { type Scherm, TESTGEBRUIKERS, url } from './scherm.ts';
 // instemming van de gedeelde testinwoner met het portaal (LES-0011): de check wacht op de bekendmaking of op de
 // weigering, en toetst het scherm dat er dan staat. De doelbalk van elk scherm wordt met de audittrail vergeleken
 // (`../werkplek.ts`): `besluit voorbereiden` bij de consulent, `besluit toetsen` en `besluit nemen` bij Besluiten.
+//
+// De toewijzing naar de aanbieder (R-031 tot en met R-033; ADR-0038, aanvulling 2026-12-20): zodra de aanvraag er is,
+// krijgt de nagebootste keten de aanwijzing om haar berichten af te keuren. Na het bekendmaken maakt de
+// ketenverzender, die naast deze check draait, dan een taak `retourbericht`. De consulent ziet de kaart "Toewijzing
+// aan de aanbieder" en de taak in Mijn taken, en handelt haar af zonder opnieuw te versturen, met een reden; zo
+// blijft er niets open van deze run (LES-0011). Is het besluit niet bekendgemaakt (de inwoner stemde niet in), dan is
+// er geen toewijzing en toetst de check de schermen zoals ze dan zijn. Is het wel bekendgemaakt en komt de taak niet,
+// dan faalt de check: de verzender draait dan niet naast de check (LES-0003).
+
+/** Zo lang wacht de check op de taak: de verzender doet in het cluster elke vijf seconden een ronde. */
+const WACHT_OP_DE_VERZENDER_MS = 60_000;
 
 const MELDING = 'T-besluit';
 const { naam: consulent, gemeente } = TESTGEBRUIKERS.consulent;
@@ -49,6 +65,9 @@ export const scherm: Scherm = {
           .getByText(/De aanvraag is geregistreerd/)
           .waitFor();
         await pagina.getByRole('region', { name: 'Vaste delen van de beschikking' }).waitFor();
+        if (!(await laatDeKetenAfkeurenAlsTestgegeven(gemeente, uniekId(MELDING)))) {
+          throw new Error('De aanvraag is geregistreerd, maar staat niet in de database');
+        }
       },
     },
     {
@@ -148,5 +167,62 @@ export const scherm: Scherm = {
           .waitFor();
       },
     },
+    {
+      naam: 'besluit voorbereiden na het bekendmaken: de kaart Toewijzing aan de aanbieder',
+      async zet(pagina) {
+        const id = uniekId(MELDING);
+        await pagina.goto(url(`/meldingen/${id}/besluit`));
+        await pagina.getByRole('region', { name: 'Stand' }).waitFor();
+        if (await heeftToewijzingAlsTestgegeven(gemeente, id)) {
+          await pagina.getByRole('region', { name: 'Toewijzing aan de aanbieder' }).waitFor();
+        }
+      },
+    },
+    {
+      naam: 'mijn taken: de taak retourbericht met Opnieuw versturen en Niet opnieuw versturen',
+      async zet(pagina) {
+        const id = uniekId(MELDING);
+        const bekendgemaakt = await heeftToewijzingAlsTestgegeven(gemeente, id);
+        if (bekendgemaakt && !(await wachtOpRetourtaakAlsTestgegeven(gemeente, id, WACHT_OP_DE_VERZENDER_MS))) {
+          throw new Error(
+            `Geen taak retourbericht bij melding ${id} na ${WACHT_OP_DE_VERZENDER_MS / 1000} seconden: draait de ketenverzender naast de check?`,
+          );
+        }
+        await pagina.goto(url('/taken'));
+        await pagina.getByRole('heading', { level: 1, name: 'Mijn taken' }).waitFor();
+        if (bekendgemaakt) await pagina.getByRole('button', { name: nietOpnieuwVersturen(id) }).waitFor();
+      },
+    },
+    {
+      naam: 'mijn taken: afhandelen zonder opnieuw te versturen, zonder reden: een fout bij het veld',
+      async zet(pagina) {
+        const knop = pagina.getByRole('button', { name: nietOpnieuwVersturen(uniekId(MELDING)) });
+        if ((await knop.count()) === 0) return;
+        await knop.click();
+        await pagina.getByRole('button', { name: 'Taak afhandelen', exact: true }).click();
+        await pagina.getByText('Vul een reden in.').waitFor();
+      },
+    },
+    {
+      naam: 'mijn taken: de taak retourbericht afgehandeld met een reden',
+      async zet(pagina) {
+        const id = uniekId(MELDING);
+        const afhandelen = pagina.getByRole('button', { name: 'Taak afhandelen', exact: true });
+        if ((await afhandelen.count()) === 0) return;
+        await pagina
+          .getByRole('textbox', { name: 'Reden', exact: true })
+          .fill('Synthetisch: de toegankelijkheidscheck ruimt de taak op.');
+        await afhandelen.click();
+        await pagina
+          .getByRole('status')
+          .getByText(`De taak bij melding ${id} is afgehandeld. Er is niets opnieuw verstuurd.`)
+          .waitFor();
+      },
+    },
   ],
 };
+
+/** De knop "Niet opnieuw versturen" in de regel van de taak bij deze melding. */
+function nietOpnieuwVersturen(id: string): string {
+  return `Niet opnieuw versturen: taak bij melding ${id} afhandelen met een reden`;
+}

@@ -121,7 +121,7 @@ const isTeamleider = (medewerker: Medewerker): boolean =>
  * nooit eerder dan het bekendmaken (dat is zelf een vastlegging). Zo hoeft de audit alleen gelezen te worden van
  * zaken die op de lijst kunnen staan.
  */
-function kanOpDeLijst(kandidaat: Kandidaat, kortsteTermijn: number, peildatum: Kalenderdatum): boolean {
+export function kanOpDeLijst(kandidaat: Kandidaat, kortsteTermijn: number, peildatum: Kalenderdatum): boolean {
   const jaar = Number(kandidaat.bekendgemaaktOp.slice(0, 4)) + kortsteTermijn;
   return `${String(jaar).padStart(4, '0')}${kandidaat.bekendgemaaktOp.slice(4)}` < peildatum;
 }

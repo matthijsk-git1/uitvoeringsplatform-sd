@@ -570,6 +570,40 @@ ketenverzender_controleren() {
 }
 in_basis && [ -f apps/api/dist/ketenverzender/main.js ] && ketenverzender_controleren
 
+# Het gebouwde beheercommando dat vernietigt (ADR-0041, optie 6A), alleen als proef: het start als de eigen rol van
+# één gemeente, zonder het wachtwoord van de andere, toont wat het zou doen en verandert niets. Een tikfout in de
+# opdracht vernietigt niets. Wat het echt vernietigt en weigert, toetsen de integratietests, op eigen zaken.
+vernietiger_controleren() {
+  deel="Vernietiger"
+  local log="$envbestand.vernietiger.log" voor na status
+  voor=$(dc exec -T postgres sh -c "psql -U \"\$POSTGRES_USER\" -d gemeente_vlietdorp -Atc \"select count(*) from melding\"")
+  env -u VERNIETIGER_HEUVELSTAD_PASSWORD node apps/api/dist/vernietiger/main.js vlietdorp >"$log" 2>&1
+  status=$?
+  na=$(dc exec -T postgres sh -c "psql -U \"\$POSTGRES_USER\" -d gemeente_vlietdorp -Atc \"select count(*) from melding\"")
+  if [ "$status" -eq 0 ] && grep -q "^vlietdorp: proef: er wordt niets vernietigd" "$log" &&
+    grep -q "^vlietdorp: klaar: zou vernietigen " "$log" && [ -n "$voor" ] && [ "$voor" = "$na" ]; then
+    ok "vernietiger als proef: toont wat hij zou doen en verandert niets"
+  else
+    nok "vernietiger als proef: toont wat hij zou doen en verandert niets (status $status, meldingen $voor en $na)"
+    tail -20 "$log"
+  fi
+  # Een BSN is negen cijfers op een rij; de log noemt alleen nummers van zaken, redenen en aantallen.
+  if grep -Eq "(^|[^0-9a-f-])[0-9]{9}([^0-9a-f-]|$)" "$log"; then nok "geen BSN in de log van de vernietiger"; else ok "geen BSN in de log van de vernietiger"; fi
+  for opdracht in "" "vlietdorp --voeruit" "vlietdorp heuvelstad --voer-uit" "onbekend --voer-uit"; do
+    # shellcheck disable=SC2086 # de opdracht is bewust in woorden gesplitst
+    node apps/api/dist/vernietiger/main.js $opdracht >"$log" 2>&1
+    status=$?
+    if [ "$status" -eq 2 ]; then
+      ok "vernietiger weigert de opdracht '$opdracht'"
+    else
+      nok "vernietiger weigert de opdracht '$opdracht' (status $status)"
+      tail -5 "$log"
+    fi
+  done
+  rm -f "$log"
+}
+in_basis && [ -f apps/api/dist/vernietiger/main.js ] && vernietiger_controleren
+
 # De gebouwde BFF start met de wegwerpsecrets en noemt de gemeenten (ADR-0018).
 vrije_poort() { node -e "const s=require('net').createServer().listen(0,'127.0.0.1',()=>{console.log(s.address().port);s.close()})"; }
 bff_poort=$(vrije_poort)

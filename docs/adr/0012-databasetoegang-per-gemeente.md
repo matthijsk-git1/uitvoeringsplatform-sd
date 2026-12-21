@@ -110,6 +110,14 @@ Optie B.
   weigert zonder de rol, dus een lokaal volume van daarvoor eerst weggooien (`pnpm infra:down`).
   `migratie-0038.integratie.test.ts` toetst de rechten per rol en per kolom, `test-omgeving.sh` en
   `gemeente-scheiding.integratie.test.ts` dat de rol alleen bij de eigen gemeente komt. [F]
+- Aanvulling (2026-12-21, ADR-0041 optie 3A, migratie 0039): de rol `vernietiger_<naam>` mag de rijen van een zaak
+  en van een persoon verwijderen (alleen `DELETE`, op de tabellen die bij een zaak horen, R-034) en leest daarvan
+  alleen de kolommen die het commando nodig heeft om de zaak te vinden, opnieuw te toetsen en de verklaring te
+  maken: sleutels, verwijzingen, statussen en tijdstippen, geen inhoud. Van `audit` leest ze alles behalve de
+  actor. Ze kan niets wijzigen, en `FOR UPDATE` vraagt dat recht; de lock op de melding neemt ze daarom via de
+  functie `vergrendel_melding_voor_vernietigen` (`SECURITY DEFINER`, vast `search_path`, uitvoeren alleen voor
+  deze rol). Op teams, medewerkers en de instellingen van de gemeente verwijdert ze niets.
+  `migratie-0039.integratie.test.ts` toetst per tabel en per kolom wat ze mag en wat geweigerd wordt. [F]
 
 ## Gevolgen
 

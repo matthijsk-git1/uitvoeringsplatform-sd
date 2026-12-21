@@ -128,8 +128,8 @@ describe('migratie 0038: het oordeel, de verklaring van vernietiging en de objec
       expect(await rechten(trx, 'vernietiger_vlietdorp', 'vernietigingsverklaring')).toBe('SI');
       expect(await rechten(trx, 'vernietiger_vlietdorp', 'te_vernietigen_object')).toBe('SID');
       expect(await rechten(trx, 'vernietiger_vlietdorp', 'audit')).toBe('I');
-      // Het recht op de rijen van een zaak volgt met het commando (C4).
-      expect(await rechten(trx, 'vernietiger_vlietdorp', 'melding')).toBe('');
+      // Het recht om de rijen van een zaak te verwijderen komt van migratie 0039; lezen en wijzigen mag ze de tabel niet.
+      expect(await rechten(trx, 'vernietiger_vlietdorp', 'melding')).toBe('D');
       const { rows } = await sql<{ kolom: string }>`
         select column_name as kolom from information_schema.column_privileges
         where grantee = 'vernietiger_vlietdorp' and table_name = 'vernietigingsverklaring'

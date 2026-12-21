@@ -64,7 +64,7 @@ TypeScript strict; geen `any` zonder reden in een commentaar.
   (`TEAMBEHEER_<NAAM>_PASSWORD`, ADR-0035) en `ketenverzender_<gemeente>` voor de uitgaande wachtrij
   (`KETENVERZENDER_<NAAM>_PASSWORD`, ADR-0038) en `vernietiger_<gemeente>` voor het beheercommando dat vernietigt
   (`VERNIETIGER_<NAAM>_PASSWORD`, ADR-0041; niet voor de API); een volume van daarvoor eerst
-  weggooien met `pnpm infra:down`, anders weigert migratie 0017, 0027, 0032, 0033, 0034, 0036 of 0038. Hetzelfde voor een volume met personen van vóór de
+  weggooien met `pnpm infra:down`, anders weigert migratie 0017, 0027, 0032, 0033, 0034, 0036, 0038 of 0039. Hetzelfde voor een volume met personen van vóór de
   elfproef (een BSN dat haar niet haalt): anders weigert migratie 0022
 - `pnpm lokaal`: alles lokaal met één commando (`scripts/lokaal.sh`). Maakt zo nodig `.env`
   met willekeurige wachtwoorden (en vult een bestaande `.env` aan met wat ontbreekt), start de infra, migreert, laadt synthetische demomeldingen
@@ -257,6 +257,17 @@ TypeScript strict; geen `any` zonder reden in een commentaar.
   `bash scripts/ci/iwmo-xsd.sh`). Stopt netjes bij SIGTERM; optioneel `KETENVERZENDER_HARTSLAG` met de probe
   `dist/ketenverzender/probe.js`. In het cluster een eigen Deployment met het image van de API, alleen naar postgres
   (ADR-0038, aanvulling C7)
+- `pnpm --filter @uitvoeringsplatform/api vernietig <gemeente> [--voer-uit] [--zaak=<nummer> ...]`: het beheercommando
+  dat vernietigt, na `pnpm build` (R-036, ADR-0041; geen route, geen Deployment): voor één gemeente, als de rol
+  `vernietiger_<gemeente>` (alleen `VERNIETIGER_<NAAM>_PASSWORD` van die gemeente; migratie 0039 geeft de rol het recht
+  om de rijen van een zaak te verwijderen en alleen de kolommen te lezen die ze nodig heeft). Zonder `--voer-uit` een
+  proef: ze verandert niets en schrijft per bekeken zaak een auditregel `raadplegen`. Per zaak een transactie: eerst
+  de lock, dan opnieuw toetsen op de echte klok (op de lijst, akkoord, akkoord niet vervallen), dan de verklaring, de
+  auditregel `vernietigen` (actortype `beheer`, doel `bewaartermijn bewaken`), de sleutels van de objecten in
+  `te_vernietigen_object` en het verwijderen; de persoon gaat mee als niets meer naar hem wijst. Anders een auditregel
+  `vernietigen geweigerd` (de reden in de uitvoer) of `vernietigen bezet`. Hoogstens 500 zaken per run; de uitvoer telt
+  en noemt nummers van zaken, geen namen. Een fout in de opdracht of een onbekende gemeente: exit 2, niets gedaan.
+  De objectopslag ruimt het nog niet op (stap C5). Nooit tegen iets buiten de lokale omgeving
 - `bash scripts/ci/testclient.sh`: zet de testclient (wachtwoordgrant, alleen voor tests) in elke
   realm van een draaiende Keycloak; staat bewust niet in de realm-export (dreigingsmodel M2).
   Leest `KEYCLOAK_URL`, `KEYCLOAK_ADMIN_USER`, `KEYCLOAK_ADMIN_PASSWORD` en `GEMEENTEN`

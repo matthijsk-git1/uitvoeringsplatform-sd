@@ -1026,15 +1026,25 @@ Laptop:
 
 ![Aanvraag doen, De voorziening kiezen, met de gegevens uit de BRP en de instemming met het portaal (laptop)](portaal/aanvragen--formulier--laptop.png)
 
-#### De inwoner stemde niet in met berichten via het portaal: het besluit kan nog niet via Mijn Wmo
+#### De inwoner stemde nog niet in met berichten via het portaal: hij kan dat hier alsnog doen
 
 Telefoon:
 
-![Aanvraag doen, De inwoner stemde niet in met berichten via het portaal: het besluit kan nog niet via Mijn Wmo (telefoon)](portaal/aanvragen--zonder-instemming--telefoon.png)
+![Aanvraag doen, De inwoner stemde nog niet in met berichten via het portaal: hij kan dat hier alsnog doen (telefoon)](portaal/aanvragen--zonder-instemming--telefoon.png)
 
 Laptop:
 
-![Aanvraag doen, De inwoner stemde niet in met berichten via het portaal: het besluit kan nog niet via Mijn Wmo (laptop)](portaal/aanvragen--zonder-instemming--laptop.png)
+![Aanvraag doen, De inwoner stemde nog niet in met berichten via het portaal: hij kan dat hier alsnog doen (laptop)](portaal/aanvragen--zonder-instemming--laptop.png)
+
+#### De inwoner kruist aan dat hij berichten via Mijn Wmo wil ontvangen
+
+Telefoon:
+
+![Aanvraag doen, De inwoner kruist aan dat hij berichten via Mijn Wmo wil ontvangen (telefoon)](portaal/aanvragen--alsnog-instemmen--telefoon.png)
+
+Laptop:
+
+![Aanvraag doen, De inwoner kruist aan dat hij berichten via Mijn Wmo wil ontvangen (laptop)](portaal/aanvragen--alsnog-instemmen--laptop.png)
 
 #### Bevestigen zonder keuze: een fout bij de groep
 

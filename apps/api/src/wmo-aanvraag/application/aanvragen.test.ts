@@ -135,6 +135,55 @@ describe('R-025 aanvragen in het portaal', () => {
     expect(opslag.berichten).toEqual([]);
   });
 
+  it('GC-171: alsnog instemmen bij het aanvragen: de instemming is vastgelegd en de bevestiging komt als bericht', async () => {
+    // Melding van 2027-01-11, verslag verstrekt op 2027-02-01; P-1 stemde bij het melden niet in (besluit 9).
+    const { opslag, doen, audit } = opzet();
+    opslag.instemmingen.clear();
+
+    const antwoord = await doen.aanvragen(KEES, 'M-1', { voorziening: 'begeleiding', instemmingPortaal: true });
+
+    expect(antwoord).toMatchObject({ id: 'A-1', melding: 'M-1' });
+    expect(opslag.aanvragen).toMatchObject([
+      { id: 'A-1', melding: 'M-1', voorziening: { id: 'begeleiding' }, aanvraagdatum: '2027-02-08' },
+    ]);
+    expect([...opslag.instemmingen]).toEqual(['P-1']);
+    expect(opslag.berichten).toMatchObject([
+      { persoon: 'P-1', soort: 'ontvangstbevestiging aanvraag', beslissingTot: '2027-02-22' },
+    ]);
+    // Hoort bij de handeling aanvragen: geen eigen auditregel (zoals bij het melden, ADR-0028).
+    expect(audit()).toEqual([
+      {
+        actor: 'P-1',
+        actortype: 'persoon',
+        handeling: 'aanvragen',
+        objecttype: 'aanvraag',
+        objectId: 'A-1',
+        doel: 'aanvraag doen',
+      },
+    ]);
+  });
+
+  it('instemmingPortaal false of weggelaten legt geen instemming vast', async () => {
+    const { opslag, doen } = opzet();
+    opslag.instemmingen.clear();
+
+    await doen.aanvragen(KEES, 'M-1', { voorziening: 'begeleiding', instemmingPortaal: false });
+
+    expect([...opslag.instemmingen]).toEqual([]);
+    expect(opslag.berichten).toEqual([]);
+  });
+
+  it('een geweigerde aanvraag legt de instemming niet vast (R-016)', async () => {
+    const { opslag, doen } = opzet(MAANDAG_1015, null);
+    opslag.instemmingen.clear();
+
+    const weigering = await fout(doen.aanvragen(KEES, 'M-1', { voorziening: 'begeleiding', instemmingPortaal: true }));
+
+    expect(weigering).toBeInstanceOf(AanvraagGeweigerd);
+    expect([...opslag.instemmingen]).toEqual([]);
+    expect(opslag.aanvragen).toEqual([]);
+  });
+
   it('kort na middernacht telt de dag in Nederland; het einde schuift over het weekend (GC-130)', async () => {
     // 2027-02-13 (zaterdag) 00:20 Nederlandse tijd is 2027-02-12 23:20 UTC.
     const { doen } = opzet('2027-02-12T23:20:00.000Z');

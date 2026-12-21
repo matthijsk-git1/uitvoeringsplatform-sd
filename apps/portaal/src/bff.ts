@@ -368,11 +368,12 @@ export async function haalEigenAanvraag(id: string): Promise<EigenAanvraag | und
 }
 
 /** Een aanvraag doen voor één voorziening uit de lijst van de gemeente (R-025). */
-export async function vraagAan(id: string, voorziening: string): Promise<Aangevraagd> {
+export async function vraagAan(id: string, voorziening: string, instemmingPortaal = false): Promise<Aangevraagd> {
   const antwoord = await fetch(`/api/portaal/meldingen/${encodeURIComponent(id)}/aanvraag`, {
     method: 'POST',
     headers: { ...CSRF, 'content-type': 'application/json' },
-    body: JSON.stringify({ voorziening }),
+    // Alleen als de inwoner het vakje aankruiste: alsnog instemmen met berichten via het portaal (Awb art. 2:8).
+    body: JSON.stringify(instemmingPortaal ? { voorziening, instemmingPortaal: true } : { voorziening }),
   });
   return json(antwoord, aangevraagdSchema);
 }

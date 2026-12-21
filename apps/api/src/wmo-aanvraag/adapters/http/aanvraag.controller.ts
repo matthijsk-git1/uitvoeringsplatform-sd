@@ -23,7 +23,7 @@ import { type EigenAanvraag, EigenAanvraagInzien } from '../../application/eigen
 // Invoer aan de grens altijd met Zod (security.md). Alleen de vorm; of de voorziening, de weg en de dag kloppen,
 // toetst de use case, zodat een fout in de inhoud 422 met een auditregel geeft en geen 400 zonder (R-025).
 const veld = (max: number) => z.string().max(max).optional();
-const aanvraagSchema = z.strictObject({ voorziening: veld(64) });
+const aanvraagSchema = z.strictObject({ voorziening: veld(64), instemmingPortaal: z.boolean().optional() });
 const registratieSchema = z.strictObject({ voorziening: veld(64), weg: veld(20), dagVanOntvangst: veld(10) });
 
 function leesBody<T>(schema: z.ZodType<T>, waarde: unknown): T {

@@ -308,6 +308,19 @@ Wat wordt opgelost, in een eigen pull request [P]: alsnog instemmen met het port
 stap B8). Zonder die stap kan een inwoner zonder instemming aanvragen, maar kan het besluit daarna niet worden
 bekendgemaakt. De golden case GC-016 (tien velden) past Matthijs zelf aan.
 
+Aanvulling (2026-12-20, alsnog instemmen bij het aanvragen):
+
+- [F] Gebouwd: `POST /portaal/meldingen/:id/aanvraag` neemt optioneel `instemmingPortaal: true`. De instemming komt
+  in `instemming_portaal` met de herkomst `aanvragen in het portaal` (migratie 0040 verruimt de check), in de
+  transactie van de aanvraag en alleen als die slaagt. Geen eigen route: de instemming hoort bij de handeling
+  `aanvragen` en krijgt geen eigen auditregel, zoals bij het melden (ADR-0028). Het scherm Aanvraag doen toont het
+  keuzevakje alleen aan wie nog niet instemde. Uitgewerkt in R-025; concept-case GC-171.
+- [P] De teksten op het scherm ("Ik ontvang berichten van de gemeente via Mijn Wmo" en de uitleg erbij).
+- [Q] Wie al aanvroeg zonder in te stemmen, kan niet alsnog instemmen. Dat vraagt een eigen route en een plek op het
+  scherm van de zaak; het hoort bij de vraag wat er gebeurt als bekendmaken per post nodig is.
+- [Q] Geen scenario in `tests/specificaties/`: een instemming kan niet terug en de testinwoners zijn gedeeld
+  (LES-0011). De unittests, de componenttests en een integratietest met een eigen persoon dekken het gedrag.
+
 Wat wacht op een antwoord van buiten, en dus [Q] blijft: de vragen voor de privacy officer, de juridische toets en het
 klantpanel in R-028, R-029 en R-030. Een eigen veld voor de officiële naam van de gemeente is uitgesteld (een issue).
 

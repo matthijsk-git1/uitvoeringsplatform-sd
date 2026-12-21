@@ -18,7 +18,7 @@ const VERSTREKT: Bewaarcategorie = {
 };
 
 const M1: ZaakVoorBewaring = {
-  afhandeling: { status: 'afgerond', beschikkingBekendgemaakt: true },
+  afhandeling: { status: 'afgerond', bekendgemaaktOp: kalenderdatum('2027-02-15') },
   sporen: [
     { tijdstip: '2027-01-11T09:00:00+01:00', handeling: 'melden', actortype: 'persoon', objecttype: 'melding' },
     {
@@ -66,7 +66,7 @@ describe('R-034 de bewaring van een zaak afleiden', () => {
 
   it('V-B5: een melding die nog loopt: geen categorie', async () => {
     const lopend: ZaakVoorBewaring = {
-      afhandeling: { status: 'in behandeling', beschikkingBekendgemaakt: false },
+      afhandeling: { status: 'in behandeling', bekendgemaaktOp: null },
       sporen: M1.sporen,
     };
 

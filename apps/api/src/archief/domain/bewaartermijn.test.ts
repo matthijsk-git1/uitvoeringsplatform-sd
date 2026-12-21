@@ -39,7 +39,7 @@ const M1: readonly Vastleggingsspoor[] = [
   spoor('2027-02-15T11:00:20+01:00', 'verstrekken aan aanbieder', { actortype: 'systeem', objecttype: 'ketenbericht' }),
   spoor('2027-02-15T11:00:40+01:00', 'retourbericht verwerken', { actortype: 'systeem', objecttype: 'ketenbericht' }),
 ];
-const AFGEROND = { status: 'afgerond', beschikkingBekendgemaakt: true } as const;
+const AFGEROND = { status: 'afgerond', bekendgemaaktOp: kalenderdatum('2027-02-15') };
 
 describe('R-034 de bewaartermijn van een zaak', () => {
   it('V-B1: een bekendgemaakte toekenning krijgt de categorie, de grondslag en de vroegste dag van vernietigen', () => {
@@ -96,7 +96,7 @@ describe('R-034 de bewaartermijn van een zaak', () => {
     const lopend = [spoor('2027-01-11T09:00:00+01:00', 'melden'), spoor('2027-02-01T09:00:00+01:00', 'verstrekken')];
 
     const bewaring = bewaringVanZaak(
-      { status: 'in behandeling', beschikkingBekendgemaakt: false },
+      { status: 'in behandeling', bekendgemaaktOp: null },
       lopend,
       VLIETDORP,
       kalenderdatum('2042-06-02'),
@@ -126,10 +126,21 @@ describe('R-034 de bewaartermijn van een zaak', () => {
 
 describe('R-034 het resultaat en de categorie', () => {
   it('alleen een afgeronde melding met een bekendgemaakte beschikking heeft het resultaat verstrekt', () => {
-    expect(resultaatVan({ status: 'afgerond', beschikkingBekendgemaakt: true })).toBe('verstrekt');
-    expect(resultaatVan({ status: 'afgerond', beschikkingBekendgemaakt: false })).toBeNull();
-    expect(resultaatVan({ status: 'in behandeling', beschikkingBekendgemaakt: true })).toBeNull();
-    expect(resultaatVan({ status: 'nieuw', beschikkingBekendgemaakt: false })).toBeNull();
+    const dag = kalenderdatum('2027-02-15');
+    const peil = kalenderdatum('2042-06-02');
+    expect(resultaatVan({ status: 'afgerond', bekendgemaaktOp: dag }, peil)).toBe('verstrekt');
+    expect(resultaatVan({ status: 'afgerond', bekendgemaaktOp: null }, peil)).toBeNull();
+    expect(resultaatVan({ status: 'in behandeling', bekendgemaaktOp: dag }, peil)).toBeNull();
+    expect(resultaatVan({ status: 'nieuw', bekendgemaaktOp: null }, peil)).toBeNull();
+  });
+
+  it('op een peildatum van vóór het bekendmaken heeft een afgeronde zaak nog geen resultaat en geen categorie', () => {
+    const dag = kalenderdatum('2027-02-15');
+    expect(resultaatVan({ status: 'afgerond', bekendgemaaktOp: dag }, dag)).toBe('verstrekt');
+    expect(resultaatVan({ status: 'afgerond', bekendgemaaktOp: dag }, kalenderdatum('2027-02-14'))).toBeNull();
+    // Ook vóór de eerste vastlegging: geen fout, maar "geen categorie".
+    expect(bewaringVanZaak(AFGEROND, M1, VLIETDORP, kalenderdatum('2027-01-01'))).toBe(GEEN_CATEGORIE);
+    expect(bewaringVanZaak(AFGEROND, M1, VLIETDORP, kalenderdatum('2027-02-01'))).toBe(GEEN_CATEGORIE);
   });
 
   it('een gemeente zonder categorie voor het resultaat: geen categorie (ADR-0040, optie 1A)', () => {

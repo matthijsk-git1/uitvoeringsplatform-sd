@@ -38,4 +38,18 @@ describe('grenzen van archief (ADR-0040)', () => {
 
     expect(fout).toEqual([]);
   });
+
+  it('wmo-melding en wmo-aanvraag kennen archief niet; alleen de samenstelling in wmo-melding.module.ts', () => {
+    const fout = ['wmo-melding', 'wmo-aanvraag'].flatMap((module) =>
+      bestanden(join(hier, '..', module))
+        .filter((pad) => !pad.endsWith('wmo-melding.module.ts'))
+        .flatMap((pad) =>
+          imports(pad)
+            .filter((i) => /(^|\/)archief\//.test(i))
+            .map((i) => `${module}: ${pad.slice(join(hier, '..', module).length + 1)}: ${i}`),
+        ),
+    );
+
+    expect(fout).toEqual([]);
+  });
 });

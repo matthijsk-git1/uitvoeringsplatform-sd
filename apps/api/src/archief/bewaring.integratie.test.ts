@@ -166,6 +166,17 @@ describe('de bewaring van een zaak tegen de database (R-034, ADR-0040)', () => {
     });
   });
 
+  it('een peildatum van vóór het bekendmaken: geen categorie, ook vóór de eerste vastlegging', async () => {
+    const zaak = await maakZaak();
+    await maakBekend(zaak);
+
+    expect(await afleiden().vanMelding(vlietdorp, zaak.melding, kalenderdatum('2027-02-14'))).toBe('geen categorie');
+    expect(await afleiden().vanMelding(vlietdorp, zaak.melding, kalenderdatum('2020-01-01'))).toBe('geen categorie');
+    expect(await afleiden().vanMelding(vlietdorp, zaak.melding, kalenderdatum('2027-02-15'))).toMatchObject({
+      laatsteWijziging: '2027-02-15',
+    });
+  });
+
   it('V-B5: een melding die nog loopt, heeft geen categorie, ook met een aanvraag', async () => {
     const zaak = await maakZaak();
 
@@ -180,7 +191,7 @@ describe('de bewaring van een zaak tegen de database (R-034, ADR-0040)', () => {
 
     const gelezen = await new BewaringOpslag(databases).zaak(vlietdorp, zaak.melding);
 
-    expect(gelezen?.afhandeling).toEqual({ status: 'afgerond', beschikkingBekendgemaakt: true });
+    expect(gelezen?.afhandeling).toEqual({ status: 'afgerond', bekendgemaaktOp: '2027-02-15' });
     expect(gelezen?.sporen.map((s) => `${s.tijdstip.slice(0, 10)} ${s.objecttype} ${s.handeling}`).sort()).toEqual([
       '2027-01-11 melding melding indienen',
       '2027-02-01 verslag verstrekken',

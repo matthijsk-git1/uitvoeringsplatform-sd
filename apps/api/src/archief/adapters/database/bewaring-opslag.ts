@@ -2,6 +2,7 @@ import { sql } from 'kysely';
 import type { GemeenteId } from '../../../gemeente/gemeente.js';
 import type { GemeenteDatabases } from '../../../gemeente/gemeente-databases.js';
 import type { Bewaringopslag, ZaakVoorBewaring } from '../../application/bewaring-afleiden.js';
+import { kalenderdatum } from '../../../wmo-melding/domain/kalenderdatum.js';
 import type { Bewaarcategorie, Resultaat, Vastleggingsspoor } from '../../domain/bewaartermijn.js';
 
 // De bewaring van een zaak (R-034; ADR-0040, optie 1A, 2A en 3A). De audit kent geen kolom voor de melding; per
@@ -49,7 +50,7 @@ export const GEEN_ZAAK = [
 
 interface Zaakrij {
   status: string;
-  bekendgemaakt: boolean;
+  bekendgemaakt_op: string | null;
 }
 
 interface Spoorrij {
@@ -112,8 +113,8 @@ export class BewaringOpslag implements Bewaringopslag {
       .execute(async (trx) => {
         const zaak = await sql<Zaakrij>`
           select m.status,
-            exists (select from beschikking bs join aanvraag av on av.id = bs.aanvraag where av.melding = m.id)
-              as bekendgemaakt
+            (select min(bs.dagtekening) from beschikking bs join aanvraag av on av.id = bs.aanvraag
+              where av.melding = m.id) as bekendgemaakt_op
           from melding m
           where m.id = ${melding}`.execute(trx);
         const rij = zaak.rows[0];
@@ -162,7 +163,10 @@ export class BewaringOpslag implements Bewaringopslag {
           join audit a on a.id = z.id
           where a.gemeente = ${gemeente}`.execute(trx);
         return {
-          afhandeling: { status: rij.status, beschikkingBekendgemaakt: rij.bekendgemaakt },
+          afhandeling: {
+            status: rij.status,
+            bekendgemaaktOp: rij.bekendgemaakt_op === null ? null : kalenderdatum(rij.bekendgemaakt_op),
+          },
           sporen: rows.map(spoorUit),
         };
       });

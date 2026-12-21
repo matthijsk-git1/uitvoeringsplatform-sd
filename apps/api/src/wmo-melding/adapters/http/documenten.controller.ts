@@ -13,6 +13,7 @@ import {
 import { z } from 'zod';
 import { HuidigeGebruiker, ToegangInUseCase } from '../../../authenticatie/decorators.js';
 import type { Gebruiker } from '../../../authenticatie/token-controle.js';
+import { type BewaringBijEenDocument, bewaringBijEenDocument, Bewaringlezer } from '../../application/bewaring.js';
 import {
   type Documentinhoud,
   DocumentenBekijken,
@@ -60,6 +61,7 @@ export class DocumentenController {
     @Inject(DocumentToevoegen) private readonly toevoegen: DocumentToevoegen,
     @Inject(DocumentenBekijken) private readonly bekijken: DocumentenBekijken,
     @Inject(DocumentVrijgeven) private readonly vrijgeven: DocumentVrijgeven,
+    @Inject(Bewaringlezer) private readonly bewaring: Bewaringlezer,
   ) {}
 
   @Post('meldingen/:id/documenten')
@@ -84,12 +86,23 @@ export class DocumentenController {
     }
   }
 
+  /**
+   * De documenten van de melding. Elk document neemt de bewaring van de zaak over (R-034 van archief; B-052
+   * par. 1.5): de categorie, de grondslag en de vroegste dag van vernietigen, of null bij "geen categorie". Eén
+   * afleiding per lijst, na de toets van de use case; geen nieuwe raadpleging.
+   */
   @Get('meldingen/:id/documenten')
   @ToegangInUseCase()
-  async lijst(@HuidigeGebruiker() gebruiker: Gebruiker, @Param('id') id: unknown): Promise<DocumentVoorDeConsulent[]> {
+  async lijst(
+    @HuidigeGebruiker() gebruiker: Gebruiker,
+    @Param('id') id: unknown,
+  ): Promise<(DocumentVoorDeConsulent & { readonly bewaring: BewaringBijEenDocument | null })[]> {
     const meldingId = leesMeldingId(id);
     try {
-      return await this.bekijken.lijst(gebruiker, meldingId);
+      const documenten = await this.bekijken.lijst(gebruiker, meldingId);
+      if (documenten.length === 0) return [];
+      const bewaring = bewaringBijEenDocument(await this.bewaring.vanMelding(gebruiker.gemeente, meldingId));
+      return documenten.map((d) => ({ ...d, bewaring }));
     } catch (fout) {
       throw alsHttpFout(fout);
     }

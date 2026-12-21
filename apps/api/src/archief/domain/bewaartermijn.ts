@@ -28,8 +28,11 @@ export interface Bewaarcategorie {
 export interface AfhandelingVanZaak {
   /** De status van de melding (R-004). */
   readonly status: string;
-  /** Is er een beschikking bekendgemaakt (R-030)? In stap 8 is dat altijd een toekenning. */
-  readonly beschikkingBekendgemaakt: boolean;
+  /**
+   * De dag waarop de beschikking is bekendgemaakt (R-030; haar dagtekening), of null zonder beschikking. In stap 8
+   * is een beschikking altijd een toekenning.
+   */
+  readonly bekendgemaaktOp: Kalenderdatum | null;
 }
 
 /** Eén auditregel bij de zaak, zoals de adapter hem vindt. */
@@ -62,10 +65,12 @@ export interface BewaringVanOnderdeel {
 
 /**
  * R-034, ADR-0040 optie 3A: een melding die `afgerond` is door het bekendmaken van een toekenning heeft het
- * resultaat "verstrekt". Elke andere zaak heeft nog geen resultaat.
+ * resultaat "verstrekt". Elke andere zaak heeft nog geen resultaat. Op een peildatum van vóór het bekendmaken had de
+ * zaak dat resultaat nog niet (ADR-0015): dan is er geen categorie, ook als de zaak nu is afgerond.
  */
-export function resultaatVan(zaak: AfhandelingVanZaak): Resultaat | null {
-  return zaak.status === 'afgerond' && zaak.beschikkingBekendgemaakt ? 'verstrekt' : null;
+export function resultaatVan(zaak: AfhandelingVanZaak, peildatum: Kalenderdatum): Resultaat | null {
+  if (zaak.status !== 'afgerond' || zaak.bekendgemaaktOp === null) return null;
+  return zaak.bekendgemaaktOp <= peildatum ? 'verstrekt' : null;
 }
 
 /**
@@ -139,7 +144,7 @@ export function bewaringVanZaak(
   categorieen: readonly Bewaarcategorie[],
   peildatum: Kalenderdatum,
 ): BewaringVanZaak | typeof GEEN_CATEGORIE {
-  const categorie = categorieBij(resultaatVan(zaak), categorieen);
+  const categorie = categorieBij(resultaatVan(zaak, peildatum), categorieen);
   if (categorie === null) return GEEN_CATEGORIE;
   const laatste = laatsteWijziging(sporen, peildatum);
   if (laatste === null) {

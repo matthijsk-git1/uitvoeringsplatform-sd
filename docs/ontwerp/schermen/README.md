@@ -78,9 +78,9 @@ Is de Chromium van Playwright daar een andere versie dan het pakket vraagt, kies
 
 ### Mijn taken
 
-#### Een taak van elke soort, de oudste eerst
+#### Overdracht en correctieverzoek bij dezelfde melding, en een mogelijke dubbele persoon
 
-![Mijn taken, Een taak van elke soort, de oudste eerst](werkplek/taken--vol.png)
+![Mijn taken, Overdracht en correctieverzoek bij dezelfde melding, en een mogelijke dubbele persoon](werkplek/taken--vol.png)
 
 #### Na het afhandelen van de overdracht: de bevestiging en de lijst zonder die taak
 
@@ -93,6 +93,10 @@ Is de Chromium van Playwright daar een andere versie dan het pakket vraagt, kies
 #### Een taak retourbericht omdat het versturen steeds mislukt: geen Opnieuw versturen, wel afhandelen (R-032)
 
 ![Mijn taken, Een taak retourbericht omdat het versturen steeds mislukt: geen Opnieuw versturen, wel afhandelen (R-032)](werkplek/taken--niet-verzonden.png)
+
+#### De taak afhandelen met een reden terwijl het systeem blijft proberen te versturen (R-032)
+
+![Mijn taken, De taak afhandelen met een reden terwijl het systeem blijft proberen te versturen (R-032)](werkplek/taken--niet-verzonden-afhandelen.png)
 
 #### Na opnieuw versturen: de bevestiging en de lijst zonder die taak (R-033)
 

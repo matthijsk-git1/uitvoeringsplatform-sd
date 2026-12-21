@@ -253,8 +253,13 @@ Akkoord van Matthijs, 2026-12-15.
   `cluster` en `volle-run`. Het alternatief (niet op elk label starten en het label live lezen) scheelt bij
   ongeveer 27 pull requests van Dependabot per 30 dagen hoogstens $0,11 en maakt de labels trager: een
   label zou pas bij de volgende push of een handmatige start iets doen.
-- [A] Zonder `labels: []` zet Dependabot elk label weer één keer, zoals vóór 2026-12-08. Dat blijkt bij
-  de wekelijkse run van vrijdag 2026-12-18: twee events `labeled` en drie runs van `ci` per pull request.
+- [F] Zonder `labels: []` zet Dependabot elk label weer één keer, zoals vóór 2026-12-08. Gemeten op
+  2026-12-19, na de merge van #471; de merge liet Dependabot meteen draaien. De nieuwe pull request #479
+  kreeg `dependencies` en `javascript` elk één keer: twee events `labeled` en drie runs van `ci`, waarvan
+  twee afgebroken zonder runner. Op #476 van 2026-12-18, toen `labels: []` nog op main stond, waren het
+  vier events en vijf runs. Gemeten op één pull request: de andere dertien runs van Dependabot openden
+  niets nieuws. (Dit stond hier tot 2026-12-21 als aanname, met de run van 2026-12-18 als toets; #471 was
+  toen nog niet gemerged.)
 - Gevolg: de pull requests van Dependabot houden hun labels. Niets in de repository gebruikt ze; ze
   helpen bij het filteren in de lijst met pull requests. Q2 uit `docs/github-actions-kostenplan.md`
   vervalt als maatregel; de 178 minuten per 30 dagen die Q2 moest besparen, zijn weg door de wachtende

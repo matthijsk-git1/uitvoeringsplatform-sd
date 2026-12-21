@@ -536,7 +536,11 @@ Akkoord van Matthijs, 2026-12-08: drie pull requests, in deze volgorde.
      teruggedraaid, met akkoord van Matthijs (ADR-0009, aanvulling 2026-12-15). Geen oplossing aan de
      workflowkant: sinds PR 2 wacht elke job op `wijzigingen`, dus een afgebroken run kost hoogstens één minuut
      op `ubuntu-slim` ($0,002) en niet meer een minuut per job. De 178 minuten van Q2 zijn daarmee toch weg,
-     langs een andere weg. [A] Of elk label nu weer één keer komt, blijkt bij de run van vrijdag 2026-12-18.
+     langs een andere weg.
+   - [F] 2026-12-19: na de merge van #471 komt elk label weer één keer. De merge liet Dependabot meteen
+     draaien; de nieuwe pull request #479 kreeg twee events `labeled` en drie runs van `ci`, waarvan twee
+     afgebroken zonder runner. Op #476 van een dag eerder, nog met `labels: []` op main, waren het vier events
+     en vijf runs. Gemeten op één pull request (ADR-0009, aanvulling 2026-12-15).
 2. Q3 (main slaat over wat op dezelfde inhoud al groen was), met het meetscript. Akkoord van Matthijs op
    2026-12-09 op de regel, de grens van 24 uur en de dagelijkse scan.
    - De regel staat in `scripts/ci/al-groen.mjs`, de aanvulling in ADR-0021 (2026-12-09). Elke job van `ci.yml`

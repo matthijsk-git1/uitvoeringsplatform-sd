@@ -28,6 +28,8 @@ export const nieuweMelding: Melding = {
 export const meldingInBehandeling: Melding = {
   bewaring: null,
   ...regelInBehandeling,
+  termijnstatus: 'onderzoek uitgevoerd',
+  resterendeDagen: null,
   eindeOnderzoekstermijn: regelInBehandeling.einddatum,
   hulpvraag:
     'Synthetisch: ik wil weer zelf boodschappen kunnen doen.\nDe trap naar de voordeur lukt niet meer zonder hulp.',
@@ -61,8 +63,8 @@ export const meldingNaDeTermijn: Melding = {
   status: 'in behandeling',
   termijn: 'onderzoekstermijn',
   einddatum: '2026-11-09',
-  termijnstatus: 'verstreken',
-  resterendeDagen: -7,
+  termijnstatus: 'onderzoek uitgevoerd',
+  resterendeDagen: null,
   uitleg:
     'Het onderzoek moet uiterlijk op 9 november 2026 klaar zijn: zes weken na de melding van 28 september 2026 (Wmo 2015, art. 2.3.2).',
   eindeOnderzoekstermijn: '2026-11-09',
@@ -71,10 +73,19 @@ export const meldingNaDeTermijn: Melding = {
   taken: [],
 };
 
+/** Dezelfde peildatum en einddatum, maar zonder verstrekking loopt de teller door (R-002). */
+export const onderzoekNogOpen: Melding = {
+  ...meldingNaDeTermijn,
+  termijnstatus: 'verstreken',
+  resterendeDagen: -7,
+  onderzoek: nogNietUitgevoerd,
+};
+
 /** Zonder einddatum: het onderzoek is uitgevoerd, maar of dat binnen de termijn was, is niet te bepalen. */
 export const meldingZonderEinddatum: Melding = {
   bewaring: null,
   ...regelZonderEinddatum,
+  termijnstatus: 'onderzoek uitgevoerd',
   eindeOnderzoekstermijn: null,
   status: 'in behandeling',
   hulpvraag: 'Synthetisch: ik zoek dagbesteding.',

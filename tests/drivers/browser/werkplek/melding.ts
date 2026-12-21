@@ -118,8 +118,11 @@ export async function takenBij(ingelogd: IngelogdePagina, melding: string): Prom
   const kaart = pagina.getByRole('region', { name: 'Taken' });
   const tabel = kaart.getByRole('table');
   const geen = kaart.getByText('Er zijn geen taken bij deze melding.');
-  await tabel.or(geen).first().waitFor();
+  const eerder = kaart.getByText(/^Afgehandelde taken /);
+  await tabel.or(geen).or(eerder).first().waitFor();
   if (await geen.isVisible()) return [];
+  // Een taak kan intussen afgehandeld zijn. Lees beide groepen via dezelfde bediening als de consulent.
+  if (await eerder.isVisible()) await eerder.click();
 
   const taken: Taak[] = [];
   for (const rij of await tabel.getByRole('row').all()) {
@@ -130,7 +133,7 @@ export async function takenBij(ingelogd: IngelogdePagina, melding: string): Prom
     if (!soort) throw new Error(`Een onbekende soort taak op de zaak: ${taak}`);
     if (status !== 'open' && status !== 'afgehandeld') throw new Error(`Een onbekende status van een taak: ${status}`);
     if (van === 'onbekend') throw new Error('De zaak weet niet van wie de taak is: /api/ik lukte niet');
-    const link = cellen.first().getByRole('link');
+    const link = rij.getByRole('link');
     const href = (await link.count()) === 1 ? await link.getAttribute('href') : null;
     // Het anker van de link, zoals de zaak het maakt (`anker.ts` van de werkplek).
     const fragment = decodeURIComponent(href?.split('#')[1] ?? '');

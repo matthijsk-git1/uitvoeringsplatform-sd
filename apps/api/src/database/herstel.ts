@@ -401,11 +401,19 @@ async function zetTerug(
   const kolommen = sql.join(namen.map((k) => sql.id(k)));
   // nosemgrep: scripts.ci.semgrep.regels.kysely-sql-zonder-parameters -- kolomnamen uit pg_attribute en vaste tabelnamen (VERNIETIGING_BEWAREN), als identifier gequote
   const bKolommen = sql.join(namen.map((k) => sql.id('b', k)));
+  // nosemgrep: scripts.ci.semgrep.regels.kysely-sql-zonder-parameters -- vaste tabelnaam uit VERNIETIGING_BEWAREN, als identifier gequote
+  const doel = sql.id('public', tabel);
+  // nosemgrep: scripts.ci.semgrep.regels.kysely-sql-zonder-parameters -- vaste tabelnaam uit VERNIETIGING_BEWAREN, als identifier gequote
+  const bron = sql.id('pg_temp', bewaard);
+  // nosemgrep: scripts.ci.semgrep.regels.kysely-sql-zonder-parameters -- vaste kolomnaam uit VERNIETIGING_BEWAREN, als identifier gequote
+  const tSleutel = sql.id('t', sleutel);
+  // nosemgrep: scripts.ci.semgrep.regels.kysely-sql-zonder-parameters -- vaste kolomnaam uit VERNIETIGING_BEWAREN, als identifier gequote
+  const bSleutel = sql.id('b', sleutel);
   const { rows } = await sql<{ aantal: string }>`
     with terug as (
-      insert into ${sql.id('public', tabel)} (${kolommen})
-      select ${bKolommen} from ${sql.id('pg_temp', bewaard)} b
-      where not exists (select 1 from ${sql.id('public', tabel)} t where t.${sql.id(sleutel)} = b.${sql.id(sleutel)})
+      insert into ${doel} (${kolommen})
+      select ${bKolommen} from ${bron} b
+      where not exists (select 1 from ${doel} t where ${tSleutel} = ${bSleutel})
       returning 1)
     select count(*) as aantal from terug`.execute(trx);
   return Number(rows[0]?.aantal ?? 0);

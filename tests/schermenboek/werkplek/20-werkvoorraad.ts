@@ -1,8 +1,10 @@
 import { consulent } from '../../../apps/werkplek/src/voorbeelden/ik.ts';
 import {
   legeWerkvoorraad,
+  werkvoorraad,
   werkvoorraadMetAlleTermijnstatussen,
   werkvoorraadMetBeslistermijn,
+  werkvoorraadZonderEinddatum,
 } from '../../../apps/werkplek/src/voorbeelden/werkvoorraad.ts';
 import { ok, PEILDATUM, type Scherm } from '../scherm.ts';
 
@@ -17,10 +19,33 @@ export const scherm: Scherm = {
   toestanden: [
     {
       naam: 'vol',
-      beschrijving: 'Vier meldingen, elk met een andere termijnstatus',
+      beschrijving: 'Vijf meldingen, elk met een andere termijnstatus',
       adres: `/?peildatum=${PEILDATUM}`,
-      bff: { 'GET /api/werkvoorraad': ok(werkvoorraadMetAlleTermijnstatussen) },
+      bff: { [LIJST]: ok(werkvoorraadMetAlleTermijnstatussen) },
       klaar: (pagina) => pagina.getByRole('table', { name: /Werkvoorraad/ }),
+    },
+    {
+      naam: 'vandaag',
+      beschrijving: 'Vandaag geselecteerd, alleen M-4 met de volledige termijnuitleg',
+      adres: `/?peildatum=${PEILDATUM}`,
+      bff: { [LIJST]: ok(werkvoorraadMetAlleTermijnstatussen) },
+      handeling: (pagina) => pagina.getByRole('radio', { name: 'Vandaag' }).check(),
+      klaar: (pagina) => pagina.getByRole('table').getByRole('link', { name: 'M-4', exact: true }),
+    },
+    {
+      naam: 'lege-selectie',
+      beschrijving: 'Wel meldingen toegewezen, geen met de gekozen termijnstatus',
+      adres: `/?peildatum=${PEILDATUM}`,
+      bff: { [LIJST]: ok(werkvoorraad) },
+      handeling: (pagina) => pagina.getByRole('radio', { name: 'Vandaag' }).check(),
+      klaar: (pagina) => pagina.getByText('Geen meldingen met deze termijnstatus.', { exact: true }),
+    },
+    {
+      naam: 'zonder-einddatum',
+      beschrijving: 'De einddatum is onbekend, de uitleg blijft zichtbaar',
+      adres: '/?peildatum=2027-12-13',
+      bff: { [LIJST]: ok(werkvoorraadZonderEinddatum) },
+      klaar: (pagina) => pagina.getByText(/feestdagentabel dekt 2028 niet volledig/),
     },
     {
       naam: 'met-beslistermijn',
@@ -53,6 +78,17 @@ export const scherm: Scherm = {
       },
       handeling: (pagina) => pagina.getByRole('button', { name: 'Oppakken melding M-3' }).click(),
       klaar: (pagina) => pagina.getByRole('status').getByText(/^Oppakken van melding M-3 is niet gelukt/),
+    },
+    {
+      naam: 'herladen-mislukt',
+      beschrijving: 'Oppakken gelukt, opnieuw ophalen mislukt. De oude lijst is weg',
+      adres: `/?peildatum=${PEILDATUM}`,
+      bff: {
+        [LIJST]: (eerder) => (eerder.includes(OPPAKKEN) ? { status: 500 } : ok(werkvoorraad)),
+        [OPPAKKEN]: ok({ id: 'M-3', status: 'in behandeling' }),
+      },
+      handeling: (pagina) => pagina.getByRole('button', { name: 'Oppakken melding M-3' }).click(),
+      klaar: (pagina) => pagina.getByRole('alert'),
     },
   ],
 };

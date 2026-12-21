@@ -10,6 +10,7 @@ import {
   meldingNaDeTermijn,
   meldingZonderEinddatum,
   meldingZonderHulpvraag,
+  onderzoekNogOpen,
   nieuweMelding,
 } from './voorbeelden/melding';
 
@@ -44,7 +45,9 @@ describe('de aanvraag en het besluit (R-027, W6)', () => {
   it('een link naar het scherm Besluit voorbereiden, met de peildatum; de zaak vraagt de beschikking niet op', async () => {
     await open('M-1', '?peildatum=2026-11-16');
 
-    const link = within(screen.getByRole('region', { name: 'Aanvraag en besluit' })).getByRole('link');
+    const link = within(screen.getByRole('region', { name: 'Zaakonderdelen' })).getByRole('link', {
+      name: 'Aanvraag en besluit',
+    });
     expect(link.getAttribute('href')).toBe('/meldingen/M-1/besluit?peildatum=2026-11-16');
     expect(bff.verzoeken.some((v) => v.pad.includes('/beschikking'))).toBe(false);
   });
@@ -75,7 +78,7 @@ describe('een nieuwe melding', () => {
     const hulpvraag = screen.getByRole('region', { name: 'Hulpvraag' });
     expect(within(hulpvraag).getByText(/ik kan mijn huis niet meer zelf schoonhouden/)).toBeDefined();
     const termijnen = within(screen.getByRole('region', { name: 'Termijnen' }));
-    expect(termijnen.getByText('12 oktober 2026')).toBeDefined();
+    expect(within(screen.getByRole('region', { name: 'Zaakverloop' })).getByText('12 oktober 2026')).toBeDefined();
     expect(termijnen.getByText('23 november 2026')).toBeDefined();
     expect(termijnen.getByText('let op, nog 7 dagen')).toBeDefined();
     expect(termijnen.getByText(/zes weken na de melding van 12 oktober 2026/)).toBeDefined();
@@ -100,7 +103,7 @@ describe('een nieuwe melding', () => {
   it('een link naar het verslag van het onderzoek, met de peildatum (W4)', async () => {
     await open('M-3', '?peildatum=2026-11-16');
 
-    const verslag = within(screen.getByRole('region', { name: 'Verslag' }));
+    const verslag = within(screen.getByRole('region', { name: 'Zaakonderdelen' }));
     expect(verslag.getByRole('link', { name: 'Verslag van het onderzoek' }).getAttribute('href')).toBe(
       '/meldingen/M-3/verslag?peildatum=2026-11-16',
     );
@@ -120,12 +123,44 @@ describe('een nieuwe melding', () => {
 
     fireEvent.click(screen.getByRole('button', { name: 'Oppakken melding M-3' }));
 
-    expect((await screen.findByRole('status')).textContent).toContain('Melding M-3 is opgepakt');
+    expect(await screen.findByText(/Melding M-3 is opgepakt/)).toBeDefined();
     expect(await screen.findByText('in behandeling')).toBeDefined();
     expect(screen.queryByRole('button', { name: 'Oppakken melding M-3' })).toBeNull();
     const post = bff.verzoeken.find((v) => v.methode === 'POST');
     expect(post?.headers.get('x-werkplek')).toBe('1');
   });
+
+  it('oppakken start één keer en brengt de focus naar de bevestiging als de knop verdwijnt', async () => {
+    await open('M-3');
+    bff.routes['POST /api/meldingen/M-3/oppakken'] = ok({ id: 'M-3', status: 'in behandeling' });
+    bff.routes['GET /api/meldingen/M-3'] = ok({ ...nieuweMelding, status: 'in behandeling' });
+    const knop = screen.getByRole('button', { name: 'Oppakken melding M-3' });
+    knop.focus();
+    fireEvent.click(knop);
+    fireEvent.click(knop);
+    await screen.findByText('in behandeling');
+    expect(bff.verzoeken.filter((v) => v.methode === 'POST')).toHaveLength(1);
+    await waitFor(() => expect(document.activeElement).toBe(screen.getByRole('status')));
+  });
+
+  it.each([403, 404, 500])(
+    'na wegvallen van de zaak bij vernieuwen (%i) verdwijnen alle gegevens en acties',
+    async (status) => {
+      await open('M-3');
+      bff.routes['POST /api/meldingen/M-3/oppakken'] = () => ({ status: 404 });
+      bff.routes['GET /api/meldingen/M-3'] = () => ({ status });
+      const terug = screen.getByRole('link', { name: 'Terug naar de werkvoorraad' });
+      const knop = screen.getByRole('button', { name: 'Oppakken melding M-3' });
+      knop.focus();
+      fireEvent.click(knop);
+      terug.focus();
+      await screen.findByRole('alert');
+      expect(document.activeElement).toBe(terug);
+      expect(screen.queryByRole('region')).toBeNull();
+      expect(screen.queryByRole('button', { name: /Oppakken/ })).toBeNull();
+      expect(screen.queryByText(/heupoperatie/)).toBeNull();
+    },
+  );
 
   it('oppakken lukt niet meer: een bevestiging met de reden, geen fout', async () => {
     bff.routes['POST /api/meldingen/M-3/oppakken'] = () => ({ status: 409, lichaam: { message: 'afgerond' } });
@@ -133,7 +168,7 @@ describe('een nieuwe melding', () => {
 
     fireEvent.click(screen.getByRole('button', { name: 'Oppakken melding M-3' }));
 
-    expect((await screen.findByRole('status')).textContent).toContain('Melding M-3 kan niet meer worden opgepakt');
+    expect(await screen.findByText(/Melding M-3 kan niet meer worden opgepakt/)).toBeDefined();
     expect(screen.queryByRole('alert')).toBeNull();
   });
 });
@@ -170,16 +205,34 @@ describe('een melding in behandeling', () => {
       );
   };
 
-  it('de taken met soort, status en van wie, in de volgorde van de API; nooit het ID van de eigenaar (V4)', async () => {
+  it('eerst de open taken in API-volgorde en afgehandelde taken op verzoek, zonder eigenaars-ID (V4)', async () => {
     await open('M-1');
 
     const rijen = await takenrijen();
     const tabel = within(screen.getByRole('table', { name: 'Taken bij melding M-1' }));
-    expect(tabel.getAllByRole('columnheader').map((k) => k.textContent)).toEqual(['Taak', 'Status', 'Van wie']);
+    expect(tabel.getAllByRole('columnheader').map((k) => k.textContent)).toEqual([
+      'Taak',
+      'Status',
+      'Van wie',
+      'Actie',
+    ]);
     expect(rijen).toEqual([
-      ['Overdracht', 'open', 'van jou'],
-      ['Correctieverzoek', 'afgehandeld', 'van een collega'],
-      ['Correctieverzoek', 'open', 'van jou'],
+      ['Overdracht', 'open', 'van jou', 'Open in Mijn taken'],
+      ['Correctieverzoek', 'open', 'van jou', 'Bekijk correctieverzoek'],
+    ]);
+    const historie = screen.getByText('Afgehandelde taken (1)');
+    expect(historie.closest('details')?.open).toBe(false);
+    fireEvent.click(historie);
+    const afgehandeld = within(screen.getByRole('table', { name: 'Afgehandelde taken bij melding M-1' }));
+    expect(afgehandeld.getAllByRole('cell').map((c) => c.textContent)).toEqual([
+      'Correctieverzoek',
+      'afgehandeld',
+      'van een collega',
+      'Bekijk correctieverzoek',
+    ]);
+    expect(bff.verzoeken.filter((v) => v.pad.startsWith('/api/')).map((v) => v.pad)).toEqual([
+      '/api/meldingen/M-1',
+      '/api/ik',
     ]);
     expect(screen.queryByText(/C-15|C-22/)).toBeNull();
   });
@@ -194,15 +247,75 @@ describe('een melding in behandeling', () => {
     ]);
   });
 
-  it('een taak correctieverzoek is een link naar het verzoek op het verslag, met de peildatum; een overdracht niet', async () => {
+  it('linkt naar de juiste taak en naar elk correctieverzoek, ook na afhandeling, met de peildatum', async () => {
     await open('M-1', '?peildatum=2026-11-16');
     await takenrijen();
-
-    const links = within(screen.getByRole('table', { name: 'Taken bij melding M-1' })).getAllByRole('link');
+    fireEvent.click(screen.getByText('Afgehandelde taken (1)'));
+    const links = within(screen.getByRole('region', { name: 'Taken' })).getAllByRole('link');
     expect(links.map((l) => [l.textContent, l.getAttribute('href')])).toEqual([
-      ['Correctieverzoek', '/meldingen/M-1/verslag?peildatum=2026-11-16#correctieverzoek-CV-1'],
-      ['Correctieverzoek', '/meldingen/M-1/verslag?peildatum=2026-11-16#correctieverzoek-CV-2'],
+      ['Open in Mijn taken', '/taken?peildatum=2026-11-16#taak-taak-OV-1'],
+      ['Bekijk correctieverzoek', '/meldingen/M-1/verslag?peildatum=2026-11-16#correctieverzoek-CV-2'],
+      ['Bekijk correctieverzoek', '/meldingen/M-1/verslag?peildatum=2026-11-16#correctieverzoek-CV-1'],
     ]);
+    expect(bff.verzoeken.some((v) => v.methode === 'POST')).toBe(false);
+  });
+
+  it('het zaakverloop toont alleen de meldingsdatum en de eerste verstrekking, geen berekende aanvraagdatum of deadline', async () => {
+    await open('M-6', '?peildatum=2026-11-23');
+    const verloop = within(screen.getByRole('region', { name: 'Zaakverloop' }));
+    expect(
+      verloop
+        .getAllByRole('listitem')
+        .map((item) => [item.firstElementChild?.textContent, item.querySelector('time')?.dateTime]),
+    ).toEqual([
+      ['Melding ontvangen', '2026-10-20'],
+      ['Verslag verstrekt', '2026-11-12'],
+    ]);
+    expect(screen.getByRole('link', { name: 'Documenten' }).getAttribute('href')).toBe(
+      '/meldingen/M-6/documenten?peildatum=2026-11-23',
+    );
+    expect(bff.verzoeken.filter((v) => v.pad.startsWith('/api/')).map((v) => v.pad)).toEqual([
+      '/api/meldingen/M-6?peildatum=2026-11-23',
+    ]);
+  });
+
+  it('een afgeronde zaak met een open retourtaak houdt de taak bereikbaar zonder lopende aftelling', async () => {
+    bff.routes['GET /api/meldingen/M-10'] = ok({
+      ...afgerondeMeldingMetBewaring,
+      taken: [
+        {
+          id: 'T/6',
+          soort: 'retourbericht',
+          status: 'open',
+          eigenaar: 'C-15',
+          correctieverzoek: null,
+          retourbericht: { aanleiding: 'niet verzonden', retourcodes: [] },
+        },
+        { id: 'T-8', soort: 'overdracht', status: 'afgehandeld', eigenaar: 'C-15', correctieverzoek: null },
+      ],
+    });
+    await open('M-10');
+    const actie = await screen.findByRole('link', { name: /Open in Mijn taken/ });
+    expect(actie.getAttribute('href')).toBe('/taken#taak-T%2F6');
+    expect(waarde('Status')).toBe('afgerond');
+    expect(waarde('Einde beslistermijn')).toBe('22 februari 2027');
+    expect(screen.queryByText(/nog 7 dagen/)).toBeNull();
+    expect(waarde('Vroegste dag van vernietigen')).toBe('15 februari 2042');
+    fireEvent.click(screen.getByText('Afgehandelde taken (1)'));
+    expect(within(screen.getByRole('region', { name: 'Taken' })).getAllByRole('link')).toHaveLength(1);
+  });
+
+  it('een afgehandelde taak zonder open taken blijft te raadplegen', async () => {
+    bff.routes['GET /api/meldingen/M-1'] = ok({
+      ...meldingInBehandeling,
+      taken: meldingInBehandeling.taken.filter((t) => t.status === 'afgehandeld'),
+    });
+    await open('M-1');
+    expect(await screen.findByText('Er zijn geen open taken bij deze melding.')).toBeDefined();
+    fireEvent.click(screen.getByText('Afgehandelde taken (1)'));
+    expect(screen.getByRole('link', { name: /Bekijk correctieverzoek/ }).getAttribute('href')).toContain(
+      '#correctieverzoek-CV-1',
+    );
   });
 
   it('een open taak bij een melding zonder toewijzing is van niemand', async () => {
@@ -212,7 +325,7 @@ describe('een melding in behandeling', () => {
     });
     await open('M-1');
 
-    expect(await takenrijen()).toEqual([['Overdracht', 'open', 'van niemand']]);
+    expect(await takenrijen()).toEqual([['Overdracht', 'open', 'van niemand', '']]);
   });
 
   it('een mogelijke dubbele persoon staat bij de taken, zonder link en zonder iets van de kandidaat (besluit 4)', async () => {
@@ -224,7 +337,7 @@ describe('een melding in behandeling', () => {
     });
     await open('M-1');
 
-    expect(await takenrijen()).toEqual([['Mogelijke dubbele persoon', 'open', 'van jou']]);
+    expect(await takenrijen()).toEqual([['Mogelijke dubbele persoon', 'open', 'van jou', 'Beoordelen kan nog niet.']]);
     expect(within(screen.getByRole('table', { name: 'Taken bij melding M-1' })).queryByRole('link')).toBeNull();
   });
 
@@ -234,9 +347,8 @@ describe('een melding in behandeling', () => {
 
     await waitFor(async () =>
       expect(await takenrijen()).toEqual([
-        ['Overdracht', 'open', 'onbekend'],
-        ['Correctieverzoek', 'afgehandeld', 'onbekend'],
-        ['Correctieverzoek', 'open', 'onbekend'],
+        ['Overdracht', 'open', 'onbekend', ''],
+        ['Correctieverzoek', 'open', 'onbekend', 'Bekijk correctieverzoek'],
       ]),
     );
     expect(screen.queryByRole('alert')).toBeNull();
@@ -252,14 +364,21 @@ describe('andere toestanden van de zaak', () => {
     ).toBeDefined();
   });
 
+  it('laat een verstreken onderzoekstermijn zien zolang het onderzoek nog open is', async () => {
+    bff.routes['GET /api/meldingen/M-7'] = ok(onderzoekNogOpen);
+    await open('M-7');
+    expect(screen.getByText('verstreken, 7 dagen geleden')).toBeDefined();
+    expect(within(screen.getByRole('region', { name: 'Zaakverloop' })).getAllByRole('listitem')).toHaveLength(1);
+  });
+
   it('onderzoek na het einde van de termijn', async () => {
     await open('M-7');
-
-    expect(screen.getByText('verstreken, 7 dagen geleden')).toBeDefined();
+    expect(screen.getByText('onderzoek uitgevoerd')).toBeDefined();
+    expect(screen.queryByText(/dagen geleden/)).toBeNull();
     expect(waarde('Onderzoek uitgevoerd')).toBe('Uitgevoerd op 12 november 2026, na het einde van de termijn.');
   });
 
-  it('zonder einddatum: onbekend, geen badge, en niet te bepalen of het onderzoek op tijd was', async () => {
+  it('zonder einddatum is niet te bepalen of het onderzoek op tijd was', async () => {
     await open('M-9');
 
     expect(waarde('Einde onderzoek')).toBe('onbekend');

@@ -588,8 +588,8 @@ describe('vanuit de zaak', () => {
     window.history.replaceState({}, '', '/meldingen/M-1?peildatum=2026-11-16');
     render(<App />);
 
-    const blok = await screen.findByRole('region', { name: 'Documenten' });
-    expect(within(blok).getByRole('link', { name: 'Naar de documenten bij melding M-1' }).getAttribute('href')).toBe(
+    const blok = await screen.findByRole('region', { name: 'Zaakonderdelen' });
+    expect(within(blok).getByRole('link', { name: 'Documenten' }).getAttribute('href')).toBe(
       '/meldingen/M-1/documenten?peildatum=2026-11-16',
     );
     // De zaak vraagt de documenten niet op: de lijst schrijft een auditregel per document.

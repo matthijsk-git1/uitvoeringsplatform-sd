@@ -93,9 +93,29 @@ describe('mijn taken (ingelogd als consulent)', () => {
     overdracht.focus();
     fireEvent.click(overdracht);
     await waitFor(() => expect(overdracht.isConnected).toBe(false));
-    expect(document.activeElement).toBe(screen.getByRole('status'));
+    await waitFor(() => expect(document.activeElement).toBe(screen.getByRole('status')));
     expect(verzoek.isConnected).toBe(true);
     expect(screen.getAllByRole('link', { name: 'M-1' })).toHaveLength(1);
+  });
+
+  it('vanaf de zaak krijgt precies de gekozen taak focus, zonder handeling of extra raadpleging', async () => {
+    bff.routes['GET /api/taken'] = ok({
+      taken: [...takenVanElkeSoort.taken, ...takenNietVerzonden.taken.map((t) => ({ ...t, id: 'T/6' }))],
+    });
+    open('?peildatum=2026-11-27#taak-T%2F6');
+    const knop = await screen.findByRole('button', { name: /^Taak afhandelen bij melding M-4/ });
+    await waitFor(() => expect(document.activeElement?.closest('tr')).toBe(knop.closest('tr')));
+    expect(document.activeElement?.textContent).toBe('Retourbericht');
+    expect(bff.verzoeken.filter((v) => v.pad.startsWith('/api/')).map((v) => v.pad)).toEqual(['/api/taken']);
+    expect(screen.queryByRole('textbox')).toBeNull();
+  });
+
+  it('na herverdeling toont een oude taaklink alleen de actuele lijst en een neutraal bericht', async () => {
+    open('#taak-niet-meer-in-de-lijst');
+    await rijen();
+    expect(screen.getByRole('status').textContent).toContain('Deze taak staat niet meer in Mijn taken.');
+    expect(screen.queryByText(/niet-meer-in-de-lijst/)).toBeNull();
+    expect(bff.verzoeken.some((v) => v.methode === 'POST')).toBe(false);
   });
 
   it('één verzoek naar de API; de kop toont Mijn taken als huidig scherm, en de doelbalk het doel onderzoek', async () => {

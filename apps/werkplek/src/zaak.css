@@ -1,0 +1,164 @@
+.zaak {
+  overflow-wrap: anywhere;
+}
+
+.zaak__kop {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 0.5rem 1rem;
+  margin-block: 0.75rem 1.25rem;
+}
+
+.zaak__kop :is(h1, dl, dd) {
+  margin: 0;
+}
+
+.zaak__kop button {
+  margin-inline-start: auto;
+}
+
+.zaak__overzicht {
+  display: grid;
+  grid-template-columns: minmax(0, 3fr) minmax(0, 2fr);
+  gap: 1.25rem;
+}
+
+.zaak__kolom {
+  min-inline-size: 0;
+}
+
+.zaak__termijnen,
+.zaak .uitvoeringsplatform-gegevens {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1.15fr);
+  gap: 0.5rem 1rem;
+  margin: 0 0 1rem;
+}
+
+.zaak__termijnen dt,
+.zaak .uitvoeringsplatform-gegevens dt {
+  color: var(--uitvoeringsplatform-color-ondersteunend);
+  font-weight: 400;
+}
+
+.zaak__termijnen dd {
+  margin: 0;
+}
+
+.zaak__termijnen dd:first-of-type {
+  font-weight: 600;
+}
+
+.zaak .uitvoeringsplatform-uitleg {
+  color: var(--uitvoeringsplatform-color-ondersteunend);
+}
+
+.zaak summary {
+  cursor: pointer;
+  padding-block: 0.625rem;
+  color: var(--uitvoeringsplatform-color-primair);
+  font-weight: 600;
+}
+
+.zaak__taken details {
+  border-block-start: 1px solid var(--uitvoeringsplatform-color-rand);
+}
+
+.zaak__taken .uitvoeringsplatform-tabel__accent {
+  color: var(--uitvoeringsplatform-color-ondersteunend);
+  font-size: 0.875rem;
+}
+
+.zaak__taken .uitvoeringsplatform-tabel__vrij:has(+ .uitvoeringsplatform-tabel__acties) {
+  color: var(--uitvoeringsplatform-color-ondersteunend);
+  font-size: 0.875rem;
+}
+
+@container tabel (max-width: 28rem) {
+  .zaak__taken .uitvoeringsplatform-tabel__acties {
+    grid-column: 1 / -1;
+    justify-self: start;
+  }
+}
+
+.zaak__links,
+.zaak__verloop {
+  list-style: none;
+  padding: 0;
+  margin: 0;
+}
+
+.zaak__links li + li {
+  border-block-start: 1px solid var(--uitvoeringsplatform-color-rand);
+}
+
+.zaak__links a {
+  display: block;
+  padding-block: 0.625rem;
+}
+
+.zaak__verloop li {
+  position: relative;
+  display: flex;
+  align-items: baseline;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 0.25rem 1rem;
+  padding: 0.5rem 0 0.5rem 1.5rem;
+}
+
+.zaak__verloop time {
+  color: var(--uitvoeringsplatform-color-ondersteunend);
+  font-size: 0.875rem;
+}
+
+.zaak__verloop li::before {
+  content: '';
+  position: absolute;
+  inset-inline-start: 0.125rem;
+  inset-block-start: 0.9375rem;
+  inline-size: 0.625rem;
+  block-size: 0.625rem;
+  border-radius: 50%;
+  background: var(--uitvoeringsplatform-color-primair);
+}
+
+.zaak__verloop li:not(:last-child)::after {
+  content: '';
+  position: absolute;
+  inset-inline-start: 0.375rem;
+  inset-block: 1.5625rem -0.9375rem;
+  border-inline-start: 0.125rem solid var(--uitvoeringsplatform-color-rand);
+}
+
+/* Houd de termijn ook op een telefoon direct bij de hulpvraag. */
+@media (max-width: 62rem) {
+  .zaak__overzicht {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 0;
+  }
+  .zaak__kolom {
+    display: contents;
+  }
+  .zaak #hulpvraag,
+  .zaak #termijnen {
+    order: -1;
+  }
+}
+
+@media (max-width: 30rem) {
+  .zaak__verloop time {
+    flex-basis: 100%;
+  }
+
+  .zaak__termijnen,
+  .zaak .uitvoeringsplatform-gegevens {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 0;
+  }
+  .zaak__termijnen dt:not(:first-child),
+  .zaak .uitvoeringsplatform-gegevens dt:not(:first-child) {
+    margin-block-start: 0.5rem;
+  }
+}

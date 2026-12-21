@@ -10,7 +10,7 @@ import { Tabel } from '@uitvoeringsplatform/design-system/tabel';
 import { Veld } from '@uitvoeringsplatform/design-system/veld';
 import { type FormEvent, type ReactNode, useEffect, useRef, useState } from 'react';
 import { metPeildatum } from './adres';
-import { correctieverzoekAnker } from './anker';
+import { correctieverzoekAnker, taakAnker } from './anker';
 import {
   haalTaken,
   handelAfZonderVersturen,
@@ -55,17 +55,32 @@ export function TakenScherm({ peildatum }: { peildatum: string | undefined }) {
   const opener = useRef<HTMLButtonElement>(null);
   const statusregio = useRef<HTMLDivElement>(null);
   const focusVoorVernieuwen = useRef<Element | null>(null);
+  const naarTaak = useRef<string>(undefined);
   const geblokkeerd = bezig || formulier !== undefined;
 
   useEffect(() => {
     let actief = true;
     void laad().then((lijst) => {
-      if (actief) zetStand(lijst);
+      if (!actief) return;
+      const anker = window.location.hash.slice(1);
+      if (lijst !== 'fout' && anker.startsWith(taakAnker(''))) {
+        const gekozen = lijst.taken.find((t) => encodeURIComponent(taakAnker(t.id)) === anker);
+        if (gekozen) naarTaak.current = taakAnker(gekozen.id);
+        else zetBericht('Deze taak staat niet meer in Mijn taken.');
+      }
+      zetStand(lijst);
     });
     return () => {
       actief = false;
     };
   }, []);
+
+  // Alleen bij binnenkomst vanuit de zaak. Focus op de taaknaam laat alle handelingen expliciet.
+  useEffect(() => {
+    const anker = naarTaak.current;
+    naarTaak.current = undefined;
+    if (anker && document.activeElement === document.body) document.getElementById(anker)?.focus();
+  }, [stand]);
 
   useEffect(() => {
     if (formulier !== undefined) redenveld.current?.focus();
@@ -300,7 +315,9 @@ export function TakenScherm({ peildatum }: { peildatum: string | undefined }) {
                 rijen={stand.taken.map((t) => ({
                   sleutel: t.id,
                   cellen: [
-                    <strong key="taak">{taaksoort[t.soort]}</strong>,
+                    <strong key="taak" id={taakAnker(t.id)} tabIndex={-1}>
+                      {taaksoort[t.soort]}
+                    </strong>,
                     <Link key="melding" href={metPeildatum(`/meldingen/${encodeURIComponent(t.melding)}`, peildatum)}>
                       {t.melding}
                     </Link>,

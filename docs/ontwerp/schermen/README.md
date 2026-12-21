@@ -132,6 +132,10 @@ Is de Chromium van Playwright daar een andere versie dan het pakket vraagt, kies
 
 ![Zaak, In behandeling, met hulpvraag, een uitgevoerd onderzoek en taken: van jou of van een collega, een correctieverzoek als link](werkplek/zaak--hulpvraag-taken-onderzoek-uitgevoerd.png)
 
+#### Ook het eerdere correctieverzoek blijft te openen bij de afgehandelde taken
+
+![Zaak, Ook het eerdere correctieverzoek blijft te openen bij de afgehandelde taken](werkplek/zaak--afgehandelde-taken.png)
+
 #### Een nieuwe melding, met de knop Oppakken
 
 ![Zaak, Een nieuwe melding, met de knop Oppakken](werkplek/zaak--nieuw.png)
@@ -155,6 +159,10 @@ Is de Chromium van Playwright daar een andere versie dan het pakket vraagt, kies
 #### Het onderzoek is uitgevoerd na het einde van de termijn
 
 ![Zaak, Het onderzoek is uitgevoerd na het einde van de termijn](werkplek/zaak--na-de-termijn.png)
+
+#### De onderzoekstermijn is verstreken en er is nog geen verslag verstrekt
+
+![Zaak, De onderzoekstermijn is verstreken en er is nog geen verslag verstrekt](werkplek/zaak--onderzoek-nog-open.png)
 
 #### De einddatum is nog niet te bepalen
 

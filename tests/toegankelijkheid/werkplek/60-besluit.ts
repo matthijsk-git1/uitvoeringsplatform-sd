@@ -222,5 +222,5 @@ export const scherm: Scherm = {
 
 /** De knop "Niet opnieuw versturen" in de regel van de taak bij deze melding. */
 function nietOpnieuwVersturen(id: string): string {
-  return `Taak bij melding ${id} afhandelen zonder opnieuw te versturen`;
+  return `Niet opnieuw versturen: taak bij melding ${id} afhandelen met een reden`;
 }

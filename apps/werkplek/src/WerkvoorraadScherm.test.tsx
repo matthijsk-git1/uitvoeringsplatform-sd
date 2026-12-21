@@ -1,4 +1,4 @@
-import { fireEvent, render, screen, within } from '@testing-library/react';
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { beforeEach, describe, expect, it } from 'vitest';
 import { App } from './App';
 import { gebruikNepBff, ok } from './test/nep-bff';
@@ -123,7 +123,7 @@ describe('werkvoorraad (ingelogd als consulent)', () => {
     expect(screen.getByDisplayValue('m 3')).toBeDefined();
     expect(screen.getByRole('radio', { name: 'Let op', checked: true })).toBeDefined();
     expect(screen.queryByRole('link', { name: 'M-1' })).toBeNull();
-    expect(document.activeElement).toBe(screen.getByRole('link', { name: 'M-3' }));
+    await waitFor(() => expect(document.activeElement).toBe(screen.getByRole('link', { name: 'M-3' })));
     const post = bff.verzoeken.find((v) => v.methode === 'POST');
     expect(post?.pad).toBe('/api/meldingen/M-3/oppakken');
     expect(post?.headers.get('x-werkplek')).toBe('1');
@@ -142,7 +142,7 @@ describe('werkvoorraad (ingelogd als consulent)', () => {
     await screen.findByText('Er zijn geen open meldingen aan jou toegewezen.');
     expect(screen.queryByRole('link', { name: 'M-3' })).toBeNull();
     expect(screen.getByRole('status').textContent).toContain('niet (meer) aan jou toegewezen');
-    expect(document.activeElement).toBe(screen.getByRole('status'));
+    await waitFor(() => expect(document.activeElement).toBe(screen.getByRole('status')));
   });
 
   it.each([403, 500])('laat na mislukt herladen (%i) geen oude lijst, peildatum of acties staan', async (status) => {
@@ -351,7 +351,7 @@ describe('zoeken op meldingnummer en de eerdere termijnkeuze hervatten', () => {
     render(<App />);
     await screen.findByText('Geen meldingen met deze termijnstatus.');
     expect(screen.getByRole('radio', { name: 'Vandaag', checked: true })).toBeDefined();
-    expect(screen.getByDisplayValue('')).toBe(document.activeElement);
+    await waitFor(() => expect(screen.getByDisplayValue('')).toBe(document.activeElement));
     fireEvent.click(screen.getByRole('button', { name: 'Alles wissen' }));
     expect(screen.queryByRole('link', { name: 'M-550' })).toBeNull();
     expect(screen.queryByRole('link', { name: 'M-4' })).toBeNull();

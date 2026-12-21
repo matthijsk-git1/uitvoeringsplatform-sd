@@ -47,3 +47,11 @@
     max-inline-size: 35cqi;
   }
 }
+
+.mijn-taken tr:has(strong:focus) {
+  background-color: var(--uitvoeringsplatform-color-info-vlak);
+}
+
+.mijn-taken strong[tabindex] {
+  scroll-margin-block: 4rem;
+}

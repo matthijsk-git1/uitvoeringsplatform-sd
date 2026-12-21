@@ -8,6 +8,7 @@ import {
   meldingZonderEinddatum,
   meldingZonderHulpvraag,
   nieuweMelding,
+  onderzoekNogOpen,
 } from '../../../apps/werkplek/src/voorbeelden/melding.ts';
 import { nietGevonden, ok, PEILDATUM, type Scherm } from '../scherm.ts';
 
@@ -38,6 +39,17 @@ export const scherm: Scherm = {
         'GET /api/ik': ok(consulentC15),
       },
       klaar: (pagina) => pagina.getByRole('table', { name: `Taken bij melding ${meldingInBehandeling.id}` }),
+    },
+    {
+      naam: 'afgehandelde-taken',
+      beschrijving: 'Ook het eerdere correctieverzoek blijft te openen bij de afgehandelde taken',
+      adres: adres(meldingInBehandeling.id),
+      bff: {
+        [`GET /api/meldingen/${meldingInBehandeling.id}`]: ok(meldingInBehandeling),
+        'GET /api/ik': ok(consulentC15),
+      },
+      handeling: (pagina) => pagina.getByText('Afgehandelde taken (1)').click(),
+      klaar: (pagina) => pagina.getByRole('table', { name: 'Afgehandelde taken bij melding M-1' }),
     },
     {
       naam: 'nieuw',
@@ -88,6 +100,13 @@ export const scherm: Scherm = {
       beschrijving: 'Het onderzoek is uitgevoerd na het einde van de termijn',
       adres: adres(meldingNaDeTermijn.id),
       bff: { [`GET /api/meldingen/${meldingNaDeTermijn.id}`]: ok(meldingNaDeTermijn) },
+      klaar: (pagina) => pagina.getByText(/Uitgevoerd op 12 november 2026, na het einde/),
+    },
+    {
+      naam: 'onderzoek-nog-open',
+      beschrijving: 'De onderzoekstermijn is verstreken en er is nog geen verslag verstrekt',
+      adres: adres(onderzoekNogOpen.id),
+      bff: { [`GET /api/meldingen/${onderzoekNogOpen.id}`]: ok(onderzoekNogOpen) },
       klaar: (pagina) => pagina.getByText('verstreken, 7 dagen geleden'),
     },
     {

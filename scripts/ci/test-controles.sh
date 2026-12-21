@@ -458,6 +458,53 @@ geval "ADR-bestand zonder rij" fout "0002-zonder-rij.md: staat niet in de tabel"
 adrs besloten besloten "| [0003](0003-weg.md) | Weg | besloten |" ""
 geval "rij zonder bestand" fout "rij voor 0003-weg.md, maar dat bestand bestaat niet" node scripts/ci/controleer-adr-status.mjs
 
+echo "== Feestdagentabel op tijd aangevuld (#505)"
+tabel() { # inhoud van GEDEKTE_JAREN
+  nieuw
+  printf 'export const GEDEKTE_JAREN: readonly number[] = %s;\n' "$1" | schrijf apps/api/src/wmo-melding/domain/feestdagen.ts
+}
+feestdagen() { # vandaag, [vlag]
+  env CONTROLE_VANDAAG="$1" GITHUB_OUTPUT="$map/uit" node scripts/ci/controleer-feestdagentabel.mjs "${@:2}"
+}
+tabel '[2026, 2027, 2028]'
+geval "ruim op tijd" ok "ok: de feestdagentabel loopt tot en met 2028-12-31" feestdagen 2028-07-02
+geval "vanaf 26 weken voor het einde: een waarschuwing" ok "let op: de feestdagentabel loopt tot en met 2028-12-31" feestdagen 2028-07-03
+geval "acht weken voor het einde nog net niet" ok "let op:" feestdagen 2028-11-05
+geval "minder dan acht weken voor het einde" fout "vul de tabel aan" feestdagen 2028-11-06
+geval "na het einde van de tabel" fout "vul de tabel aan" feestdagen 2029-02-01
+geval "een datum die er geen is" fout '"morgen" is geen datum' feestdagen morgen
+geval "rapport: nog geen issue nodig" ok "opraken=nee" feestdagen 2028-07-02 --rapport
+geval "rapport: opraken geeft geen fout, wel een issue" ok "opraken=ja" feestdagen 2028-11-06 --rapport
+if [ "$(tail -n 2 "$map/uit" | tr '\n' ' ')" = "opraken=ja jaar=2029 " ]; then
+  echo "ok: het rapport geeft opraken en het jaar door aan de workflow"
+else
+  echo "FOUT: het rapport geeft opraken of het jaar niet door"; fouten=$((fouten + 1))
+fi
+tabel '[2027, 2028, 2029]'
+geval "het eerste jaar is uit de tabel gehaald" fout "2026 ontbreekt in GEDEKTE_JAREN" feestdagen 2028-01-01
+tabel '[2026, 2028]'
+geval "een gat in de tabel" fout "2027 ontbreekt in GEDEKTE_JAREN" feestdagen 2026-06-01
+tabel 'jarenUit(tabel)'
+geval "de jaren zijn niet te lezen" fout "GEDEKTE_JAREN niet te lezen" feestdagen 2026-06-01
+
+# Het issue, met een nagebootste gh die elke aanroep opschrijft.
+nieuw
+schrijf bin/gh <<'GH'
+#!/bin/bash
+echo "$1 $2" >>"$GH_LOG"
+if [ "$1 $2" = "issue list" ]; then echo "$GH_OPEN"; fi
+if [ "$1 $2" = "issue create" ]; then echo "gemaakt: $4"; fi
+GH
+chmod +x "$map/bin/gh"
+issue() { # jaar, nummer van het open issue (of leeg)
+  env PATH="$map/bin:$PATH" GH_LOG="$map/log" GH_OPEN="$2" JAAR="$1" bash scripts/ci/issue-feestdagentabel.sh
+}
+geval "geen open issue: een nieuw issue" ok "gemaakt: Feestdagentabel aanvullen met 2029" issue 2029 ""
+: >"$map/log"
+geval "er staat al een issue open: niets" ok "issue #7 staat al open" issue 2029 7
+if grep -q "issue create" "$map/log"; then echo "FOUT: een tweede issue"; fouten=$((fouten + 1)); fi
+geval "zonder jaartal geen issue" fout "JAAR is geen jaartal" issue "" ""
+
 echo
 if [ "$fouten" -gt 0 ]; then echo "$fouten geval(len) mislukt."; exit 1; fi
 echo "Alle controles weigeren wat ze moeten weigeren."

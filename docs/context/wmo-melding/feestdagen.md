@@ -74,4 +74,11 @@ niet zelf Pasen uitrekent. Weekdagen nagerekend op 2026-10-16, en voor 2028 op 2
 
 - Elk jaar: de Rijksoverheid-pagina (B-017) nalopen zodra het volgende jaar erop staat, en
   zoeken naar een nieuw besluit tot gelijkstelling (Atw art. 3 lid 3).
-- Tabel en code wijzigen samen, in één pull request, met de bron erbij.
+- Tabel en code wijzigen samen, in één pull request, met de bron erbij. Claude bereidt hem voor, Matthijs keurt hem
+  goed (2026-12-21, #505).
+- Een jaar gaat nooit uit de tabel: een zaak blijft langer dan haar termijn, en moet te openen blijven.
+- `pnpm controle` faalt vanaf acht weken voor het einde van de tabel; de workflow `feestdagentabel` maakt vanaf 26 weken
+  voor het einde een issue (ADR-0015, aanvulling 2026-12-22).
+- [F] Stand op 2026-12-21: B-017 noemt 2028 en 2029 nog niet, en er is geen besluit tot gelijkstelling voor 2029
+  gevonden. De vorige besluiten verschenen op 2016-10-31 (Stcrt. 2016, 58653), 2019-10-01 (Stcrt. 2019, 53179),
+  2022-03-23 (Stcrt. 2022, 7812) en 2025-07-21 (B-009), elk voor drie jaar.

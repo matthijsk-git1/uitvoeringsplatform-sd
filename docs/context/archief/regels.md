@@ -6,7 +6,7 @@ weigert een nummer dat in twee bestanden staat.
 
 Stand 2026-12-20: van R-034 zijn het domein en de afleiding gebouwd (stap B1 tot en met B4); R-035 en R-036 zijn niet gebouwd. De tekst volgt de besluiten in
 `docs/ontwerp/plan-stap-10.md` ("ST1" tot en met "ST8" en de aannames, akkoord van Matthijs op 2026-12-20). De golden
-cases GC-172 tot en met GC-191 staan in `wacht-op-plan/` tot Matthijs ze goedkeurt, daarna in `golden-cases/`.
+cases GC-172 tot en met GC-191 staan in `golden-cases/`.
 Waar deze regels een bestaande regel veranderen (R-005, R-017, R-018, R-019 en R-024 in
 `wmo-melding`), verandert die tekst pas in de pull request van de bouwstap.
 
@@ -87,7 +87,7 @@ Labels: [F] feit met bron, [P] voorstel of eigen productregel, [A] aanname, [Q] 
     geen termijn. Gevonden bij stap C8 (ADR-0041, aanvulling 2026-12-21); niet opgelost.
   - [Q] De metadata voor documenten die langer dan tien jaar blijven (B-038 art. 2.7 en 2.8): de programmatuur, de
     uitkomst van integriteitscontroles en een permanent kenmerk. Niet in stap 10; ADR-0040.
-- Golden cases (concept): GC-172 tot en met GC-179.
+- Golden cases: GC-172 tot en met GC-179.
 - Code: `apps/api/src/archief/domain/bewaartermijn.ts` (het resultaat, de categorie, de laatste wijziging en de
   vroegste dag van vernietigen; stap B1); `application/bewaring-afleiden.ts` en
   `adapters/database/bewaring-opslag.ts` (de afleiding uit de audit per objecttype) en migratie
@@ -136,7 +136,7 @@ Labels: [F] feit met bron, [P] voorstel of eigen productregel, [A] aanname, [Q] 
     ADR-0041.
   - [Q] Moet de procesbeschrijving van B-038 art. 4.1 een document van de gemeente zijn, naast wat het systeem
     afdwingt? Archiefcollega.
-- Golden cases (concept): GC-180 tot en met GC-183 en GC-185.
+- Golden cases: GC-180 tot en met GC-183 en GC-185.
 - Code: `apps/api/src/archief/domain/vernietigingslijst.ts` (op de lijst of niet, de stand, de toets van een
   uitzondering), `application/vernietigingslijst.ts` (de lijst bekijken, akkoord geven en uitzonderen) en
   `adapters/http/vernietigingslijst.controller.ts`: `GET /vernietigingslijst`, `POST /vernietigingslijst/:zaak/akkoord`
@@ -200,7 +200,7 @@ Labels: [F] feit met bron, [P] voorstel of eigen productregel, [A] aanname, [Q] 
   - [Q] Mogen oude versies van het concept van het verslag en van de conceptbeschikking, en werkaantekeningen,
     eerder weg dan de zaak (B-052 par. 1.4 en 1.5: concepten hoeven niet bewaard, opschonen mag)? Nu niet: ze gaan
     met de zaak mee (R-017, `besluit.md` BS-I6, GC-069). Privacy officer en archiefcollega.
-- Golden cases (concept): GC-184 en GC-186 tot en met GC-191.
+- Golden cases: GC-184 en GC-186 tot en met GC-191.
 - Code: `apps/api/src/archief/domain/vernietigen.ts` (het besluit per zaak en de verklaring),
   `application/vernietigen.ts` (de ronde: per zaak een transactie, eerst de lock, dan opnieuw toetsen),
   `adapters/database/vernietig-opslag.ts`, het commando in `apps/api/src/vernietiger/`

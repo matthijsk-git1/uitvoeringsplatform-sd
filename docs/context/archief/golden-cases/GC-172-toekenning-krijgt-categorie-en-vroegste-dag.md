@@ -1,4 +1,4 @@
-# GC-172: Een bekendgemaakte toekenning: categorie, grondslag en vroegste dag van vernietigen (concept)
+# GC-172: Een bekendgemaakte toekenning: categorie, grondslag en vroegste dag van vernietigen
 
 - Regel: R-034
 - Bron: B-001 art. 5.3.4 lid 1 [F]; B-052, 8.1.1 [F]; B-038 art. 2.5 [F]; ST3 [P].
@@ -18,4 +18,4 @@
 - Toelichting:
   - Concept, opgesteld door Claude Code voor de eigenaar. De golden case schrijft Matthijs.
   - De Algemene termijnenwet geldt hier niet: het is geen termijn voor de inwoner [A] (R-034).
-- Opgesteld door / datum: voorstel, nog niet beoordeeld (Claude Code, fase A van stap 10, 2026-12-20)
+- Opgesteld door / datum: Matthijs / 2026-12-21

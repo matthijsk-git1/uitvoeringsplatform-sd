@@ -1,4 +1,4 @@
-# GC-185: Na het akkoord verandert de zaak: het akkoord vervalt (concept)
+# GC-185: Na het akkoord verandert de zaak: het akkoord vervalt
 
 - Regel: R-035; R-036; R-034
 - Bron: ST5 [P].
@@ -13,4 +13,4 @@
   3. `M-1` is niet vernietigd; er is een auditregel `vernietigen geweigerd` met de reden `niet aan de beurt`.
 - Toelichting:
   - Concept, opgesteld door Claude Code voor de eigenaar. De golden case schrijft Matthijs.
-- Opgesteld door / datum: voorstel, nog niet beoordeeld (Claude Code, fase A van stap 10, 2026-12-20)
+- Opgesteld door / datum: Matthijs / 2026-12-21

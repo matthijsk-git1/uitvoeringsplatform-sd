@@ -1,4 +1,4 @@
-# GC-177: Een document, het verslag en een bericht nemen de categorie van de zaak over (concept)
+# GC-177: Een document, het verslag en een bericht nemen de categorie van de zaak over
 
 - Regel: R-034; R-018
 - Bron: B-052 par. 1.5 [F]; B-038 art. 2.5 [F].
@@ -21,4 +21,4 @@
   - Alleen een document toont zijn bewaring in een antwoord; een versie van het verslag en een bericht gaan mee met
     de zaak. Daarom staat V-1 in "Verwacht" niet tussen backticks (aangepast 2026-12-21, toen de case een GC-nummer
     kreeg).
-- Opgesteld door / datum: voorstel, nog niet beoordeeld (Claude Code, fase A van stap 10, 2026-12-20)
+- Opgesteld door / datum: Matthijs / 2026-12-21

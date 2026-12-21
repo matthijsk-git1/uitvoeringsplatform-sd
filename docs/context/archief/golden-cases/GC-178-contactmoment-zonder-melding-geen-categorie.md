@@ -1,4 +1,4 @@
-# GC-178: Een contactmoment zonder melding heeft geen categorie (concept)
+# GC-178: Een contactmoment zonder melding heeft geen categorie
 
 - Regel: R-034; R-019
 - Bron: ST4 [P]. Geen bron voor een categorie gevonden (B-052).
@@ -11,4 +11,4 @@
 - Toelichting:
   - Concept, opgesteld door Claude Code voor de eigenaar. De golden case schrijft Matthijs.
   - [Q] voor de archiefcollega: welke categorie heeft een contactmoment (`contactmoment.md` CA3)?
-- Opgesteld door / datum: voorstel, nog niet beoordeeld (Claude Code, fase A van stap 10, 2026-12-20)
+- Opgesteld door / datum: Matthijs / 2026-12-21

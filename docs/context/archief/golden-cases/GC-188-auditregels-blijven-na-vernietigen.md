@@ -1,4 +1,4 @@
-# GC-188: De auditregels van een vernietigde zaak blijven (concept)
+# GC-188: De auditregels van een vernietigde zaak blijven
 
 - Regel: R-036; R-024
 - Bron: ST6 [P]; de harde regel over de audittrail (LES-0009).
@@ -18,4 +18,4 @@
 - Toelichting:
   - Concept, opgesteld door Claude Code voor de eigenaar. De golden case schrijft Matthijs.
   - [Q] Of de auditregels later met een eigen termijn weggaan: archiefcollega en privacy officer (R-036).
-- Opgesteld door / datum: voorstel, nog niet beoordeeld (Claude Code, fase A van stap 10, 2026-12-20)
+- Opgesteld door / datum: Matthijs / 2026-12-21

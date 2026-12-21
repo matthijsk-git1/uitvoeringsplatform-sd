@@ -1,4 +1,4 @@
-# GC-189: Een herstel uit een oudere back-up brengt een vernietigde zaak niet terug (concept)
+# GC-189: Een herstel uit een oudere back-up brengt een vernietigde zaak niet terug
 
 - Regel: R-036
 - Bron: ST7 [P]; B-052 par. 1.4 [F]: ook kopieën niet meer beschikbaar.
@@ -21,4 +21,4 @@
   - De back-up zelf bevat `M-1` nog; hoe lang een back-up blijft, is geen deel van stap 10 (R-036).
   - De test is geval 7 van `scripts/ci/test-herstel-schema.sh`, tegen een echte postgres met een back-up en een
     herstel; de dekkingstest leest daar het geval dat met `GC-189: ` begint.
-- Opgesteld door / datum: voorstel, nog niet beoordeeld (Claude Code, fase A van stap 10, 2026-12-20)
+- Opgesteld door / datum: Matthijs / 2026-12-21

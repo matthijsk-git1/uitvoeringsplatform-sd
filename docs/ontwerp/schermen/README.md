@@ -1523,3 +1523,25 @@ Telefoon:
 Laptop:
 
 ![Overzicht, Alle bouwstenen, met een voorbeeld (laptop)](bouwstenen/overzicht--alle--laptop.png)
+
+### Mijn werkvoorraad als voorbeeld
+
+#### Vijf fictieve meldingen in het huidige thema
+
+Telefoon:
+
+![Mijn werkvoorraad als voorbeeld, Vijf fictieve meldingen in het huidige thema (telefoon)](bouwstenen/werkvoorraad--huidig--telefoon.png)
+
+Laptop:
+
+![Mijn werkvoorraad als voorbeeld, Vijf fictieve meldingen in het huidige thema (laptop)](bouwstenen/werkvoorraad--huidig--laptop.png)
+
+#### Dezelfde meldingen in variant A met vier zichtbare termijnkeuzes
+
+Telefoon:
+
+![Mijn werkvoorraad als voorbeeld, Dezelfde meldingen in variant A met vier zichtbare termijnkeuzes (telefoon)](bouwstenen/werkvoorraad--variant-a--telefoon.png)
+
+Laptop:
+
+![Mijn werkvoorraad als voorbeeld, Dezelfde meldingen in variant A met vier zichtbare termijnkeuzes (laptop)](bouwstenen/werkvoorraad--variant-a--laptop.png)

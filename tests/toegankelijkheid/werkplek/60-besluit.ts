@@ -209,7 +209,9 @@ export const scherm: Scherm = {
         const id = uniekId(MELDING);
         const afhandelen = pagina.getByRole('button', { name: 'Taak afhandelen', exact: true });
         if ((await afhandelen.count()) === 0) return;
-        await pagina.getByLabel('Reden').fill('Synthetisch: de toegankelijkheidscheck ruimt de taak op.');
+        await pagina
+          .getByRole('textbox', { name: 'Reden', exact: true })
+          .fill('Synthetisch: de toegankelijkheidscheck ruimt de taak op.');
         await afhandelen.click();
         await pagina
           .getByRole('status')

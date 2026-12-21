@@ -1,0 +1,55 @@
+.werkvoorraad {
+  margin-inline: -1.5rem;
+  padding: 1.5rem;
+  background-color: var(--uitvoeringsplatform-color-vlak);
+  line-height: 1.5;
+}
+
+.werkvoorraad__titel {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+  margin-block-end: 1rem;
+}
+
+.werkvoorraad__titel h1 {
+  margin: 0;
+}
+
+.werkvoorraad__titel span,
+.werkvoorraad__volgorde,
+.werkvoorraad .uitvoeringsplatform-uitleg {
+  color: var(--uitvoeringsplatform-color-ondersteunend);
+  font-size: 0.875rem;
+}
+
+.werkvoorraad__volgorde {
+  margin-block: 0 1rem;
+}
+
+.werkvoorraad a {
+  display: inline-block;
+  padding-block: 0.25rem;
+  font-weight: 600;
+}
+
+@media (max-width: 30rem) {
+  .werkvoorraad {
+    margin-inline: -1rem;
+    padding-inline: 1rem;
+  }
+}
+
+/* Laat een nummer of uitleg afbreken, maar houd de korte kolomkoppen leesbaar. */
+.werkvoorraad th {
+  overflow-wrap: normal;
+}
+
+@container tabel (min-width: 64rem) {
+  .werkvoorraad time,
+  .werkvoorraad__status {
+    white-space: nowrap;
+  }
+}

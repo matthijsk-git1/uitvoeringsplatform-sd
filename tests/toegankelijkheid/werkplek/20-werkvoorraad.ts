@@ -1,3 +1,4 @@
+import { uniekId } from '../../drivers/context.ts';
 import { meldingenToegewezenAan } from '../../drivers/database/testgegevens-via-de-database.ts';
 import { PEILDATUM, type Scherm, TESTGEBRUIKERS, url } from './scherm.ts';
 
@@ -34,6 +35,14 @@ export const scherm: Scherm = {
       async zet(pagina) {
         await pagina.goto(url(`/?peildatum=${PEILDATUM}`));
         await pagina.getByRole('table', { name: /Werkvoorraad/ }).waitFor();
+      },
+    },
+    {
+      naam: 'werkvoorraad met de termijnkeuze Vandaag',
+      async zet(pagina) {
+        await pagina.goto(url(`/?peildatum=${PEILDATUM}`));
+        await pagina.getByRole('radio', { name: 'Vandaag' }).check();
+        await pagina.getByRole('link', { name: uniekId('T-vandaag'), exact: true }).waitFor();
       },
     },
     {

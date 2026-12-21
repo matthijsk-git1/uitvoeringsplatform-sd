@@ -2,6 +2,7 @@ import { fireEvent, render, screen, within } from '@testing-library/react';
 import { beforeEach, describe, expect, it } from 'vitest';
 import { App } from './App';
 import { gebruikNepBff, ok } from './test/nep-bff';
+import { consulent, consulentEnTeamleider } from './voorbeelden/ik';
 import {
   legeWerkvoorraad,
   werkvoorraad,
@@ -40,6 +41,47 @@ describe('werkvoorraad (ingelogd als consulent)', () => {
     expect(await screen.findByText('Peildatum 16 november 2026.')).toBeDefined();
   });
 
+  it.each([consulent, consulentEnTeamleider])(
+    'selecteert in $gemeente op de ontvangen termijnstatus, zonder nieuw verzoek of andere volgorde',
+    async (ik) => {
+      bff.ingelogd(ik);
+      bff.routes['GET /api/werkvoorraad'] = ok(werkvoorraadMetAlleTermijnstatussen);
+      render(<App />);
+
+      const groep = within(await screen.findByRole('group', { name: 'Filter op termijn' }));
+      const aantal = bff.verzoeken.length;
+      const nummers = () =>
+        within(screen.getByRole('table'))
+          .getAllByRole('link')
+          .map((link) => link.textContent);
+      expect(groep.getByRole('radio', { name: 'Alle meldingen', checked: true })).toBeDefined();
+      const alle = ['M-2', 'M-4', 'M-3', 'M-1', 'M-8'];
+      expect(nummers()).toEqual(alle);
+      // M-8 heeft dezelfde einddatum als M-2, maar het onderzoek is al uitgevoerd.
+      fireEvent.click(groep.getByRole('radio', { name: 'Verstreken' }));
+      expect(nummers()).toEqual(['M-2']);
+      fireEvent.click(groep.getByRole('radio', { name: 'Vandaag' }));
+      expect(nummers()).toEqual(['M-4']);
+      fireEvent.click(groep.getByRole('radio', { name: 'Let op' }));
+      expect(nummers()).toEqual(['M-3']);
+      expect(screen.getByRole('status').textContent).toContain('Let op');
+      fireEvent.click(groep.getByRole('radio', { name: 'Alle meldingen' }));
+      expect(nummers()).toEqual(alle);
+      expect(bff.verzoeken).toHaveLength(aantal);
+    },
+  );
+
+  it('onderscheidt een lege selectie van een lege werkvoorraad en laat de keuze beschikbaar', async () => {
+    render(<App />);
+    fireEvent.click(await screen.findByRole('radio', { name: 'Vandaag' }));
+
+    expect(screen.getByText('Geen meldingen met deze termijnstatus.')).toBeDefined();
+    expect(screen.queryByText(/geen meldingen aan jou toegewezen/i)).toBeNull();
+    expect(screen.queryByRole('table')).toBeNull();
+    fireEvent.click(screen.getByRole('radio', { name: 'Alle meldingen' }));
+    expect(within(screen.getByRole('table')).getAllByRole('link')).toHaveLength(2);
+  });
+
   it('alleen een nieuwe melding heeft de knop oppakken', async () => {
     render(<App />);
 
@@ -68,14 +110,49 @@ describe('werkvoorraad (ingelogd als consulent)', () => {
     };
     render(<App />);
 
-    fireEvent.click(await screen.findByRole('button', { name: 'Oppakken melding M-3' }));
+    fireEvent.click(await screen.findByRole('radio', { name: 'Let op' }));
+    const knop = screen.getByRole('button', { name: 'Oppakken melding M-3' });
+    knop.focus();
+    fireEvent.click(knop);
 
-    expect((await screen.findByRole('status')).textContent).toContain('Melding M-3 is opgepakt');
+    await screen.findByText(/Melding M-3 is opgepakt/);
+    expect(screen.getByRole('radio', { name: 'Let op', checked: true })).toBeDefined();
+    expect(screen.queryByRole('link', { name: 'M-1' })).toBeNull();
+    expect(document.activeElement).toBe(screen.getByRole('link', { name: 'M-3' }));
     const post = bff.verzoeken.find((v) => v.methode === 'POST');
     expect(post?.pad).toBe('/api/meldingen/M-3/oppakken');
     expect(post?.headers.get('x-werkplek')).toBe('1');
     expect(screen.queryByRole('button', { name: 'Oppakken melding M-3' })).toBeNull();
     expect(bff.verzoeken.filter((v) => v.pad.startsWith('/api/werkvoorraad'))).toHaveLength(2);
+  });
+
+  it('verwijdert een vervallen toewijzing en geeft de focus terug na het verdwijnen van de rij', async () => {
+    render(<App />);
+    const knop = await screen.findByRole('button', { name: 'Oppakken melding M-3' });
+    bff.routes['POST /api/meldingen/M-3/oppakken'] = () => ({ status: 404 });
+    bff.routes['GET /api/werkvoorraad'] = ok(legeWerkvoorraad);
+    knop.focus();
+    fireEvent.click(knop);
+
+    await screen.findByText('Er zijn geen meldingen aan jou toegewezen.');
+    expect(screen.queryByRole('link', { name: 'M-3' })).toBeNull();
+    expect(screen.getByRole('status').textContent).toContain('niet (meer) aan jou toegewezen');
+    expect(document.activeElement).toBe(screen.getByRole('status'));
+  });
+
+  it.each([403, 500])('laat na mislukt herladen (%i) geen oude lijst, peildatum of acties staan', async (status) => {
+    render(<App />);
+    const knop = await screen.findByRole('button', { name: 'Oppakken melding M-3' });
+    bff.routes['POST /api/meldingen/M-3/oppakken'] = ok({ id: 'M-3', status: 'in behandeling' });
+    bff.routes['GET /api/werkvoorraad'] = () => ({ status });
+    fireEvent.click(knop);
+
+    expect((await screen.findByRole('alert')).textContent).toContain('De werkvoorraad kon niet worden opgehaald');
+    expect(screen.getByRole('status').textContent).toContain('Melding M-3 is opgepakt');
+    expect(screen.queryByRole('table')).toBeNull();
+    expect(screen.queryByRole('radio')).toBeNull();
+    expect(screen.queryByText(/Peildatum/)).toBeNull();
+    expect(screen.queryByRole('button', { name: /Oppakken/ })).toBeNull();
   });
 
   it('oppakken van een melding die niet meer kan: een melding, geen fout', async () => {
@@ -87,7 +164,26 @@ describe('werkvoorraad (ingelogd als consulent)', () => {
 
     fireEvent.click(await screen.findByRole('button', { name: 'Oppakken melding M-3' }));
 
-    expect((await screen.findByRole('status')).textContent).toContain('Melding M-3 kan niet meer worden opgepakt');
+    await screen.findByText(/Melding M-3 kan niet meer worden opgepakt/);
+    expect(screen.queryByRole('alert')).toBeNull();
+  });
+
+  it('start geen tweede actie tijdens oppakken en herladen en laat verplaatste focus met rust', async () => {
+    bff.routes['GET /api/werkvoorraad'] = ok(werkvoorraadMetAlleTermijnstatussen);
+    bff.routes['POST /api/meldingen/M-3/oppakken'] = () => ({ status: 503 });
+    render(<App />);
+    const knop = await screen.findByRole('button', { name: 'Oppakken melding M-3' });
+    const andere = screen.getByRole('button', { name: 'Oppakken melding M-4' });
+    const link = screen.getByRole('link', { name: 'M-4' });
+    knop.focus();
+    fireEvent.click(knop);
+    fireEvent.click(knop);
+    fireEvent.click(andere);
+    link.focus();
+
+    await screen.findByText(/Oppakken van melding M-3 is niet gelukt/);
+    expect(bff.verzoeken.filter((v) => v.methode === 'POST')).toHaveLength(1);
+    expect(document.activeElement).toBe(link);
   });
 
   it('elke termijnstatus in woorden, met de dagen erbij (R-002)', async () => {
@@ -116,6 +212,10 @@ describe('werkvoorraad (ingelogd als consulent)', () => {
     );
     expect(rij.getByText('onbekend')).toBeDefined();
     expect(rij.queryByText(/^(ruim|let op|vandaag|verstreken)/)).toBeNull();
+    fireEvent.click(screen.getByRole('radio', { name: 'Let op' }));
+    expect(screen.queryByRole('link', { name: 'M-9' })).toBeNull();
+    fireEvent.click(screen.getByRole('radio', { name: 'Alle meldingen' }));
+    expect(screen.getByRole('link', { name: 'M-9' })).toBeDefined();
   });
 
   it('een lege werkvoorraad: dat staat er', async () => {
@@ -123,6 +223,7 @@ describe('werkvoorraad (ingelogd als consulent)', () => {
     render(<App />);
 
     expect(await screen.findByText('Er zijn geen meldingen aan jou toegewezen.')).toBeDefined();
+    expect(screen.queryByRole('radio')).toBeNull();
   });
 
   it('lukt het ophalen niet: een foutmelding', async () => {
@@ -158,6 +259,7 @@ describe('peildatum in de URL', () => {
   it('een geldige peildatum gaat mee naar de API en naar de links', async () => {
     window.history.replaceState({}, '', '/?peildatum=2026-11-16');
     render(<App />);
+    fireEvent.click(await screen.findByRole('radio', { name: 'Let op' }));
 
     expect((await screen.findByRole('link', { name: 'M-3' })).getAttribute('href')).toBe(
       '/meldingen/M-3?peildatum=2026-11-16',

@@ -76,12 +76,22 @@ herstelpod_uitkomst "pod die vernietigt -> postgres:5432, keycloak:8443, objecto
 # de sleutel beheer van de objectopslag; bij een proef alleen het wachtwoord. Nooit de beheerrol van postgres, de
 # wachtwoorden van de app of die van een andere gemeente.
 vernietig_geheimen() { # ja of nee: met de sleutel van de objectopslag
-  local pod
+  # Zonder `run -i`: de regel van node is in een oogwenk klaar, en dan kan kubectl de uitvoer missen voordat het zich
+  # aan de pod hangt (PR 511: de tweede pod gaf niets). Dus starten, wachten tot hij klaar is en de log lezen.
+  local pod uitvoer fase
   pod="vernietig-omgeving-$(od -An -N4 -tx1 /dev/urandom | tr -d ' \n')"
-  k -n "$NS" run "$pod" -i --rm --quiet --restart=Never --image="$(api_image)" \
+  k -n "$NS" run "$pod" --restart=Never --image="$(api_image)" \
     --override-type=strategic --overrides="$(vernietigpod_overrides "$pod" "$(api_image)" \
     '["-e","console.log(\"geheimen \" + Object.keys(process.env).filter((n) => /PASSWORD|SECRET|GEHEIM/.test(n)).sort().join(\",\"))"]' \
-    vlietdorp "$1")" </dev/null 2>&1 | sed -n 's/^geheimen //p' || true
+    vlietdorp "$1" | jq -c '.spec.containers[0] |= (.stdin = false | .stdinOnce = false)')" >/dev/null 2>&1 || true
+  k -n "$NS" wait --for=jsonpath='{.status.phase}'=Succeeded "pod/$pod" --timeout=60s >/dev/null 2>&1 || true
+  uitvoer=$(k -n "$NS" logs "pod/$pod" 2>&1 || true)
+  fase=$(k -n "$NS" get pod "$pod" -o jsonpath='{.status.phase}' 2>&1 || true)
+  k -n "$NS" delete pod "$pod" --wait=false >/dev/null 2>&1 || true
+  if ! printf '%s\n' "$uitvoer" | grep -q '^geheimen '; then
+    echo "  (pod $pod zonder uitvoer; fase: $fase; log: $(printf '%s' "$uitvoer" | tail -n 3 | tr '\n' ' '))" >&2
+  fi
+  printf '%s\n' "$uitvoer" | sed -n 's/^geheimen //p'
 }
 verwacht "de pod die vernietigt krijgt bij een echte run alleen de eigen rol en de sleutel beheer van de objectopslag" \
   "OBJECTOPSLAG_BEHEER_PASSWORD,VERNIETIGER_VLIETDORP_PASSWORD" "$(vernietig_geheimen ja)"

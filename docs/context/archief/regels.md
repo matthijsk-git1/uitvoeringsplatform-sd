@@ -142,6 +142,10 @@ Labels: [F] feit met bron, [P] voorstel of eigen productregel, [A] aanname, [Q] 
     (`niet op de lijst`, `al akkoord`) en een auditregel. Een uitgezonderde zaak staat niet op de lijst; de
     uitzondering verlengen of intrekken kan dus pas na de einddatum. [Q] Is dat genoeg? Klantpanel.
   - [P] De reden van een uitzondering is hoogstens 500 tekens.
+  - Het scherm: `apps/werkplek/src/VernietigingslijstScherm.tsx` (`/vernietigingslijst`, rol `teamleider`), met de
+    doelbalk `bewaartermijn bewaken`. [P] Akkoord met één klik, zonder vraag vooraf: een akkoord vernietigt niets en
+    vervalt als de zaak verandert. [P] Geen link naar de zaak: het doel geeft geen toegang tot de inhoud. [P] Met een
+    peildatum in het adres is de lijst alleen-lezen, want een oordeel geldt op de dag van vandaag.
 
 ## R-036 Vernietigen en de verklaring
 

@@ -144,7 +144,12 @@ function Overzicht() {
 const wortel = document.getElementById('root');
 if (!wortel) throw new Error('Element #root ontbreekt in index.html');
 
-const werkvoorraad = new URLSearchParams(window.location.search).get('voorbeeld') === 'werkvoorraad';
+const parameters = new URLSearchParams(window.location.search);
+const werkvoorraad = parameters.get('voorbeeld') === 'werkvoorraad';
 if (werkvoorraad) document.title = 'Mijn werkvoorraad · Bouwstenen';
 
-createRoot(wortel).render(<StrictMode>{werkvoorraad ? <WerkvoorraadVoorbeeld /> : <Overzicht />}</StrictMode>);
+createRoot(wortel).render(
+  <StrictMode>
+    {werkvoorraad ? <WerkvoorraadVoorbeeld groot={parameters.get('lijst') === 'groot'} /> : <Overzicht />}
+  </StrictMode>,
+);

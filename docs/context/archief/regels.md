@@ -206,7 +206,8 @@ Labels: [F] feit met bron, [P] voorstel of eigen productregel, [A] aanname, [Q] 
   `application/objecten-opruimen.ts`, `adapters/database/object-wachtrij.ts` en
   `apps/api/src/objectopslag/objectvernietiger.ts` (elke versie en elke delete-marker, met de sleutel beheer;
   ADR-0030, aanvulling 2026-12-21). Het herstel (stap C6): `apps/api/src/database/herstel.ts`, stappen 9c en 9d,
-  getoetst in `scripts/ci/test-herstel-schema.sh`, geval 7. Nog niet gebouwd: het cluster (C7).
+  getoetst in `scripts/ci/test-herstel-schema.sh`, geval 7. Het cluster (stap C7): `scripts/cluster/vernietig.sh`
+  (`pnpm cluster:vernietig`), het netwerkbeleid `vernietig` en de oefening in `scripts/cluster/oefen-herstel.sh`.
 - Keuzes bij het bouwen van het commando (stap C4), ter beoordeling:
   - [P] De auditregel bij een weigering heet `vernietigen geweigerd`; de reden (`geen akkoord` of `niet aan de
     beurt`) staat in de uitvoer van het commando en niet in de audit, want een auditregel heeft geen veld voor een

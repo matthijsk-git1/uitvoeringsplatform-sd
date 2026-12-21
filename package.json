@@ -15,6 +15,7 @@
     "cluster:back-up": "bash scripts/cluster/back-up.sh",
     "cluster:herstel": "bash scripts/cluster/herstel.sh",
     "cluster:oefen-herstel": "bash scripts/cluster/oefen-herstel.sh",
+    "cluster:vernietig": "bash scripts/cluster/vernietig.sh",
     "cluster:specificaties": "bash scripts/cluster/specificaties.sh",
     "format": "prettier --write \"**/*.{ts,tsx,mjs,js,json,yml,yaml,css}\"",
     "format:controle": "prettier --check \"**/*.{ts,tsx,mjs,js,json,yml,yaml,css}\"",

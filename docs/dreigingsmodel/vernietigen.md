@@ -34,7 +34,7 @@ synthetische data. Labels: [F] feit, [P] voorstel, [A] aanname, [Q] open vraag.
 | # | Dreiging | Maatregel | Stand |
 | --- | --- | --- | --- |
 | VN-S1 | Iemand zonder de rol geeft akkoord | De rol `teamleider` in het token en het teamleiderschap van het team van de zaak; anders 403 of 404 met een auditregel (R-035) | [P] stap C2 |
-| VN-S2 | Het commando draait tegen een ander cluster of een andere gemeente | Alleen de context `kind-uitvoeringsplatform` (LES-0007, `test-contextcontrole.sh`); een rol en een bucket per gemeente (ADR-0012, ADR-0030) | [P] stap C7; V-V11 |
+| VN-S2 | Het commando draait tegen een ander cluster of een andere gemeente | Alleen de context `kind-uitvoeringsplatform` (LES-0007, `test-contextcontrole.sh`); een rol en een bucket per gemeente (ADR-0012, ADR-0030) | Gebouwd in stap C7 (`vernietig.sh` met `controleer_context`; de pod krijgt het wachtwoord van één gemeente); V-V11 |
 | VN-T1 | De termijn wordt korter gemaakt, zodat zaken te vroeg op de lijst komen | Alleen de beheerrol schrijft `bewaarcategorie`; de verklaring neemt de termijn over zoals ze gold; [Q] een auditregel bij elke wijziging van een categorie | [P] stap B2; [Q] ADR-0040 |
 | VN-T2 | De laatste wijziging is te vroeg, omdat een objecttype niet meetelt | Een test per objecttype en een test die elk objecttype uit de audit van de testruns eist (ADR-0040, optie 2A); het commando toetst opnieuw op het moment zelf | Gebouwd in stap B2 en C4: het commando toetst opnieuw na de lock |
 | VN-T3 | Een akkoord wordt gebruikt voor een zaak die daarna veranderde | Het oordeel draagt de laatste wijziging van toen; wijkt die af, dan telt het akkoord niet (ADR-0041, optie 1A); V-V6 | Gebouwd in stap C2 en C4; V-V6 in `vernietigen.integratie.test.ts` |
@@ -50,7 +50,7 @@ synthetische data. Labels: [F] feit, [P] voorstel, [A] aanname, [Q] open vraag.
 | VN-I6 | Auditregels houden ID's van een persoon vast na het vernietigen | Besloten: ze blijven (ST6). [Q] voor de archiefcollega en de privacy officer | [Q] R-036 |
 | VN-D1 | Een grote lijst laat het commando of de API vastlopen | De lijst per team en per pagina; het commando per zaak een transactie, met een grens op het aantal per run | Gebouwd in stap C2 en C4: hoogstens 500 zaken per run, de rest uitgesteld |
 | VN-D2 | Het commando houdt een lock vast terwijl een consulent werkt | `lock_timeout` zoals elke verbinding (ADR-0033); een bezette zaak wordt overgeslagen en gemeld | Gebouwd in stap C4: auditregel `vernietigen bezet` |
-| VN-E1 | De sleutel die de lock omzeilt, of het wachtwoord van de rol die mag verwijderen, komt bij de API of blijft in het cluster | Beide alleen in de kortlevende pod; geen CronJob (ADR-0041, optie 6A); netwerkbeleid: de pod alleen naar postgres en de objectopslag; `controleer-afscherming.sh` | [P] stap C7 |
+| VN-E1 | De sleutel die de lock omzeilt, of het wachtwoord van de rol die mag verwijderen, komt bij de API of blijft in het cluster | Beide alleen in de kortlevende pod; geen CronJob (ADR-0041, optie 6A); netwerkbeleid: de pod alleen naar postgres en de objectopslag; `controleer-afscherming.sh` | Gebouwd in stap C7: `controleer-afscherming.sh` toetst het netwerkbeleid en de geheimen van de pod |
 | VN-E2 | De rol `vernietiger_` kan meer dan vernietigen | Geen recht op `audit` behalve toevoegen; geen recht op de tabellen van teams en medewerkers; de test op de scheiding van rollen (`gemeente-scheiding.integratie.test.ts`) | [P] stap C1 |
 | VN-E3 | Een teamleider vernietigt alleen, door het commando zelf te starten | Het commando vraagt toegang tot het cluster, die een teamleider niet heeft [A]; in een echte omgeving twee verschillende personen. [Q] Afdwingen dat wie akkoord gaf niet ook de run start, kan niet: het commando kent geen medewerker | [Q] vóór echte gegevens |
 | VN-E4 | De sleutel beheer van de objectopslag komt bij de bucket van elke gemeente; een fout in het commando vernietigt bij een andere gemeente | De klasse krijgt één gemeente mee en weigert elke andere; alleen objecten van de lijst `te_vernietigen_object` van die gemeente, en niet als een document er nog naar wijst (ADR-0030, aanvulling 2026-12-21). [Q] Een sleutel per gemeente die alleen mag verwijderen | Gebouwd in stap C5; [Q] vóór echte gegevens |
@@ -59,8 +59,8 @@ synthetische data. Labels: [F] feit, [P] voorstel, [A] aanname, [Q] open vraag.
 
 | # | Actie | Moment |
 | --- | --- | --- |
-| VN-A1 | De [A]'s hierboven nalopen als het commando in het cluster draait (LES-0008) | Stap C7 |
-| VN-A2 | De eerste echte vernietiging in het cluster is die van `oefen-herstel.sh`, op een zaak die de test zelf maakt | Stap C6 |
+| VN-A1 | De [A]'s hierboven nalopen als het commando in het cluster draait (LES-0008) | Stap C7: nagelopen; VN-E3 blijft een [A] (wie toegang tot het cluster heeft, bepaalt de omgeving) |
+| VN-A2 | De eerste echte vernietiging in het cluster is die van `oefen-herstel.sh`, op een zaak die de test zelf maakt | Gebouwd in stap C7: `oefen-herstel.sh` |
 | VN-A3 | De vragen aan de archiefcollega en de privacy officer (VN-I3, VN-I6, VN-R2, de verklaring) | Voor gebruik met echte gegevens |
 | VN-A4 | De bewaartermijn van back-ups en de back-up van de objectopslag | Na de PoC (besluit 1 in `plan-vervolg-in-sporen.md`) |
 

@@ -148,6 +148,13 @@ het alleen wat het zou doen.
   doel `bewaartermijn bewaken`). Alles in de ene transactie van het herstel. De uitvoer noemt aantallen; `herstel.sh`
   meldt het. `test-herstel-schema.sh`, geval 7, toetst het, ook een tweede herstel uit dezelfde back-up; de
   gevallen 1 en 2 een back-up van vóór migratie 0038.
+- Aanvulling (2026-12-21, stap C7, het cluster): `pnpm cluster:vernietig <gemeente> [--voer-uit] [--zaak=<nummer>]`
+  (`scripts/cluster/vernietig.sh`) start het commando in een kortlevende pod met het image van de API op digest.
+  De pod krijgt alleen het wachtwoord van de rol van die ene gemeente en, alleen met `--voer-uit`, de sleutel
+  beheer van de objectopslag; het netwerkbeleid `vernietig` laat hem alleen bij postgres en de objectopslag.
+  `controleer-afscherming.sh` toetst het beleid en welke geheimen de pod krijgt. De eerste echte vernietiging in
+  het cluster is die van `oefen-herstel.sh`, op een zaak die de oefening zelf maakt; daarna toetst de oefening dat
+  een herstel haar niet terugbrengt (V-V10).
 
 ## Gevolgen
 

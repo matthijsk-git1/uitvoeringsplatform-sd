@@ -74,7 +74,7 @@ export const scherm: Scherm = {
       wie: 'consulent en teamleider',
       async zet(pagina) {
         await pagina.goto(url(`/?peildatum=${PEILDATUM}`));
-        await pagina.getByText('Er zijn geen meldingen aan jou toegewezen.').waitFor();
+        await pagina.getByText('Er zijn geen open meldingen aan jou toegewezen.').waitFor();
       },
     },
   ],

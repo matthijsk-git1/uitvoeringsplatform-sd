@@ -4,6 +4,7 @@ import { App } from './App';
 import { gebruikNepBff, ok } from './test/nep-bff';
 import { consulent, consulentEnTeamleider } from './voorbeelden/ik';
 import { meldingZonderHulpvraag } from './voorbeelden/melding';
+import { takenNietVerzonden } from './voorbeelden/taken';
 import {
   groteWerkvoorraad,
   legeWerkvoorraad,
@@ -78,7 +79,7 @@ describe('werkvoorraad (ingelogd als consulent)', () => {
     fireEvent.click(await screen.findByRole('radio', { name: 'Vandaag' }));
 
     expect(screen.getByText('Geen meldingen met deze termijnstatus.')).toBeDefined();
-    expect(screen.queryByText(/geen meldingen aan jou toegewezen/i)).toBeNull();
+    expect(screen.queryByText(/geen open meldingen aan jou toegewezen/i)).toBeNull();
     expect(screen.queryByRole('table')).toBeNull();
     fireEvent.click(screen.getByRole('radio', { name: 'Alle meldingen' }));
     expect(within(screen.getByRole('table')).getAllByRole('link')).toHaveLength(2);
@@ -138,7 +139,7 @@ describe('werkvoorraad (ingelogd als consulent)', () => {
     knop.focus();
     fireEvent.click(knop);
 
-    await screen.findByText('Er zijn geen meldingen aan jou toegewezen.');
+    await screen.findByText('Er zijn geen open meldingen aan jou toegewezen.');
     expect(screen.queryByRole('link', { name: 'M-3' })).toBeNull();
     expect(screen.getByRole('status').textContent).toContain('niet (meer) aan jou toegewezen');
     expect(document.activeElement).toBe(screen.getByRole('status'));
@@ -223,13 +224,27 @@ describe('werkvoorraad (ingelogd als consulent)', () => {
     expect(screen.getByRole('link', { name: 'M-9' })).toBeDefined();
   });
 
-  it('een lege werkvoorraad: dat staat er', async () => {
-    bff.routes['GET /api/werkvoorraad'] = ok(legeWerkvoorraad);
-    render(<App />);
+  it('bij een lege werkvoorraad blijft een retourtaak bereikbaar, pas bij het openen van Mijn taken', async () => {
+    window.history.replaceState({}, '', '/?peildatum=2026-11-27');
+    bff.routes['GET /api/werkvoorraad'] = ok({ ...legeWerkvoorraad, peildatum: '2026-11-27' });
+    bff.routes['GET /api/taken'] = ok(takenNietVerzonden);
+    const lijst = render(<App />);
 
-    expect(await screen.findByText('Er zijn geen meldingen aan jou toegewezen.')).toBeDefined();
+    expect(await screen.findByText('Er zijn geen open meldingen aan jou toegewezen.')).toBeDefined();
+    const adres = screen.getByRole('link', { name: 'Bekijk mijn taken' }).getAttribute('href');
+    expect(adres).toBe('/taken?peildatum=2026-11-27');
+    expect(bff.verzoeken.filter((v) => v.pad.startsWith('/api/')).map((v) => v.pad)).toEqual([
+      '/api/werkvoorraad?peildatum=2026-11-27',
+    ]);
     expect(screen.queryByRole('radio')).toBeNull();
     expect(screen.queryByRole('searchbox')).toBeNull();
+
+    lijst.unmount();
+    window.history.replaceState({}, '', adres);
+    render(<App />);
+    expect(await screen.findByRole('button', { name: /^Taak afhandelen bij melding M-4/ })).toBeDefined();
+    expect(bff.verzoeken.filter((v) => v.pad === '/api/taken')).toHaveLength(1);
+    expect(bff.verzoeken.some((v) => v.methode === 'POST')).toBe(false);
   });
 
   it('lukt het ophalen niet: een foutmelding', async () => {

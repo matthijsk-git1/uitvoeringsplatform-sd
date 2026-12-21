@@ -23,7 +23,12 @@ async function rijen(): Promise<string[][]> {
     .map((r) =>
       within(r)
         .getAllByRole('cell')
-        .map((c) => c.textContent ?? ''),
+        .map((c) => {
+          // De zichtbare kopjes op een smal scherm herhalen de kolomnaam.
+          const kopie = c.cloneNode(true) as HTMLElement;
+          kopie.querySelector('[aria-hidden="true"]')?.remove();
+          return kopie.textContent ?? '';
+        }),
     );
 }
 
@@ -49,11 +54,17 @@ describe('mijn taken (ingelogd als consulent)', () => {
       [
         'Mogelijke dubbele persoon',
         'M-3',
-        'Een persoon zonder BSN bij deze melding lijkt op een persoon die de gemeente al kent. Beoordelen kan nog niet.',
+        'Een persoon zonder BSN bij deze melding lijkt op een persoon die de gemeente al kent.',
         '13 november 2026 om 15:30',
-        '',
+        'Beoordelen kan nog niet.',
       ],
-      ['Correctieverzoek', 'M-1', 'De inwoner vraagt een correctie op het verslag.', '16 november 2026 om 09:05', ''],
+      [
+        'Correctieverzoek',
+        'M-1',
+        'De inwoner vraagt een correctie op het verslag.',
+        '16 november 2026 om 09:05',
+        'Bekijk correctieverzoek',
+      ],
     ]);
   });
 
@@ -65,9 +76,26 @@ describe('mijn taken (ingelogd als consulent)', () => {
     expect(links.map((l) => [l.textContent, l.getAttribute('href')])).toEqual([
       ['M-1', '/meldingen/M-1?peildatum=2026-11-16'],
       ['M-3', '/meldingen/M-3?peildatum=2026-11-16'],
-      ['Correctieverzoek', '/meldingen/M-1/verslag?peildatum=2026-11-16#correctieverzoek-CV-1'],
       ['M-1', '/meldingen/M-1?peildatum=2026-11-16'],
+      ['Bekijk correctieverzoek', '/meldingen/M-1/verslag?peildatum=2026-11-16#correctieverzoek-CV-1'],
     ]);
+  });
+
+  it('twee taken bij één melding houden elk hun eigen actie, ook na afhandelen', async () => {
+    open();
+    const overdracht = await screen.findByRole('button', { name: /^Overdracht van melding M-1/ });
+    const verzoek = screen.getByRole('link', { name: 'Bekijk correctieverzoek bij melding M-1' });
+    expect(verzoek.closest('tr')).not.toBe(overdracht.closest('tr'));
+    expect(bff.verzoeken.some((v) => v.methode === 'POST')).toBe(false);
+
+    bff.routes['POST /api/meldingen/M-1/taken/T-1/afhandelen'] = ok({ taak: 'T-1', status: 'afgehandeld' });
+    bff.routes['GET /api/taken'] = ok({ taken: takenVanElkeSoort.taken.slice(1) });
+    overdracht.focus();
+    fireEvent.click(overdracht);
+    await waitFor(() => expect(overdracht.isConnected).toBe(false));
+    expect(document.activeElement).toBe(screen.getByRole('status'));
+    expect(verzoek.isConnected).toBe(true);
+    expect(screen.getAllByRole('link', { name: 'M-1' })).toHaveLength(1);
   });
 
   it('één verzoek naar de API; de kop toont Mijn taken als huidig scherm, en de doelbalk het doel onderzoek', async () => {
@@ -226,6 +254,21 @@ describe('mijn taken: de taak retourbericht (R-032, R-033)', () => {
     await waitFor(() => expect(bff.verzoeken.filter((v) => v.pad === '/api/taken')).toHaveLength(2));
   });
 
+  it('tijdens versturen en vernieuwen start geen tweede actie en blijft verplaatste focus staan', async () => {
+    bff.routes[ROUTE] = () => ({ status: 503 });
+    open();
+    const knop = await screen.findByRole('button', { name: OPNIEUW });
+    const link = screen.getByRole('link', { name: 'M-3' });
+    knop.focus();
+    fireEvent.click(knop);
+    fireEvent.click(knop);
+    fireEvent.click(screen.getByRole('button', { name: /^Toewijzing van melding M-3/ }));
+    link.focus();
+    await screen.findByText(/Melding M-1 is even bezet/);
+    expect(bff.verzoeken.filter((v) => v.methode === 'POST')).toHaveLength(1);
+    expect(document.activeElement).toBe(link);
+  });
+
   it('even bezet (503): na hoeveel seconden het opnieuw kan', async () => {
     bff.routes[ROUTE] = () => ({ status: 503, headers: { 'retry-after': '2' } });
     open();
@@ -251,19 +294,46 @@ describe('mijn taken: een taak retourbericht afhandelen zonder opnieuw te verstu
     return screen.findByRole('textbox', { name: 'Reden' });
   }
 
-  it('de knop opent een formulier onder de tabel, met de focus in het veld Reden; Annuleren sluit het zonder verzoek', async () => {
+  it('de knop opent een formulier direct onder de taak, met de focus in het veld Reden; Annuleren sluit het zonder verzoek', async () => {
     const veld = await openFormulier();
 
     expect(
-      screen.getByRole('heading', { level: 2, name: 'Taak bij melding M-1 afhandelen zonder opnieuw te versturen' }),
+      screen.getByRole('heading', { level: 3, name: 'Taak bij melding M-1 afhandelen zonder opnieuw te versturen' }),
     ).toBeDefined();
+    const knop = screen.getByRole('button', { name: NIET });
+    expect(veld.closest('tr')?.previousElementSibling).toBe(knop.closest('tr'));
     expect(document.activeElement).toBe(veld);
     expect(veld.getAttribute('aria-describedby')).toBe('niet-opnieuw-versturen-reden-uitleg');
 
     fireEvent.click(screen.getByRole('button', { name: 'Annuleren' }));
+    expect(document.activeElement).toBe(knop);
 
     expect(screen.queryByRole('textbox', { name: 'Reden' })).toBeNull();
     expect(bff.verzoeken.filter((v) => v.methode === 'POST')).toEqual([]);
+  });
+
+  it('een andere taak kan de ingevulde reden niet overnemen of wissen', async () => {
+    const veld = await openFormulier();
+    fireEvent.change(veld, { target: { value: REDEN } });
+    fireEvent.click(screen.getByRole('button', { name: /^Niet opnieuw versturen: taak bij melding M-3/ }));
+    fireEvent.click(screen.getByRole('button', { name: /^Toewijzing van melding M-1/ }));
+    expect(screen.getByRole('heading', { name: /^Taak bij melding M-1/ })).toBeDefined();
+    expect(screen.getByDisplayValue(REDEN)).toBe(veld);
+    expect(bff.verzoeken.some((v) => v.methode === 'POST')).toBe(false);
+  });
+
+  it.each([200, 403])('na 503 verdwijnt het formulier als de taak bij herladen ontbreekt (%i)', async (status) => {
+    bff.routes[ROUTE] = () => ({ status: 503 });
+    const veld = await openFormulier();
+    bff.routes['GET /api/taken'] = () => ({ status, lichaam: { taken: takenMetRetourbericht.taken.slice(1) } });
+    fireEvent.change(veld, { target: { value: REDEN } });
+    fireEvent.click(screen.getByRole('button', { name: 'Taak afhandelen' }));
+    await waitFor(() => expect(screen.queryByRole('button', { name: NIET })).toBeNull());
+    expect(screen.queryByRole('textbox', { name: 'Reden' })).toBeNull();
+    if (status === 200)
+      expect(
+        screen.getByRole('button', { name: /^Toewijzing van melding M-3/ }).getAttribute('aria-disabled'),
+      ).not.toBe('true');
   });
 
   it('met een reden: POST met de reden en de CSRF-header, daarna de lijst opnieuw, het formulier dicht en een bevestiging in de statusregio', async () => {
@@ -348,17 +418,6 @@ describe('mijn taken: een taak retourbericht afhandelen zonder opnieuw te verstu
     await waitFor(() => expect(bff.verzoeken.filter((v) => v.pad === '/api/taken')).toHaveLength(2));
     expect((screen.getByRole('textbox', { name: 'Reden' }) as HTMLTextAreaElement).value).toBe(REDEN);
   });
-});
-
-describe('mijn taken zonder rol consulent', () => {
-  it('een teamleider: geen link in de kop en het scherm vraagt niets aan de API', async () => {
-    bff.ingelogd(teamleider);
-    open();
-
-    expect(await screen.findByRole('banner')).toBeDefined();
-    expect(within(screen.getByRole('banner')).queryByRole('link', { name: 'Mijn taken' })).toBeNull();
-    expect(bff.verzoeken.some((v) => v.pad === '/api/taken')).toBe(false);
-  });
 
   it('een taak niet verzonden: de aanleiding in gewone taal, geen knop Opnieuw versturen, wel afhandelen met een reden (R-032)', async () => {
     bff.routes['GET /api/taken'] = ok(takenNietVerzonden);
@@ -378,6 +437,10 @@ describe('mijn taken zonder rol consulent', () => {
     fireEvent.click(
       screen.getByRole('button', { name: 'Taak afhandelen bij melding M-4, de toewijzing is niet verzonden' }),
     );
+    expect(screen.queryByText(/De aanbieder krijgt geen nieuw bericht/)).toBeNull();
+    expect(
+      screen.getByText('Je handelt alleen de taak af. Het systeem blijft proberen de toewijzing te versturen.'),
+    ).toBeDefined();
     fireEvent.change(await screen.findByRole('textbox', { name: /Reden/ }), {
       target: { value: 'De zorg loopt via een andere aanbieder.' },
     });
@@ -389,5 +452,16 @@ describe('mijn taken zonder rol consulent', () => {
       expect(verzoek?.pad).toBe('/api/meldingen/M-4/taken/T-6/niet-opnieuw-versturen');
       expect(verzoek?.body).toEqual({ reden: 'De zorg loopt via een andere aanbieder.' });
     });
+  });
+});
+
+describe('mijn taken zonder rol consulent', () => {
+  it('een teamleider: geen link in de kop en het scherm vraagt niets aan de API', async () => {
+    bff.ingelogd(teamleider);
+    open();
+
+    expect(await screen.findByRole('banner')).toBeDefined();
+    expect(within(screen.getByRole('banner')).queryByRole('link', { name: 'Mijn taken' })).toBeNull();
+    expect(bff.verzoeken.some((v) => v.pad === '/api/taken')).toBe(false);
   });
 });

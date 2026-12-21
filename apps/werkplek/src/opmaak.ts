@@ -62,8 +62,7 @@ export function onderzoek({ dag, binnenTermijn }: Onderzoek): string {
  * persoon bij het koppelen zonder BSN (R-006). Van die laatste niets van de persoon of de kandidaat (besluit 4).
  */
 export const aanleiding: Record<Taak['soort'], string> = {
-  'mogelijke dubbele persoon':
-    'Een persoon zonder BSN bij deze melding lijkt op een persoon die de gemeente al kent. Beoordelen kan nog niet.',
+  'mogelijke dubbele persoon': 'Een persoon zonder BSN bij deze melding lijkt op een persoon die de gemeente al kent.',
   overdracht: 'De teamleider heeft deze melding aan jou toegewezen, herverdeeld of overgedragen.',
   correctieverzoek: 'De inwoner vraagt een correctie op het verslag.',
   // R-032 van wmo-aanvraag; met de aanleiding erbij: `aanleidingRetourtaak`.

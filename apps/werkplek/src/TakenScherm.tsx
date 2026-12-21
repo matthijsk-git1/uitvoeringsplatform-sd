@@ -3,11 +3,12 @@ import '@nl-design-system-candidate/button-css/button.css';
 import { Heading } from '@nl-design-system-candidate/heading-react/css';
 import { Link } from '@nl-design-system-candidate/link-react/css';
 import { Paragraph } from '@nl-design-system-candidate/paragraph-react/css';
+import { Kaart } from '@uitvoeringsplatform/design-system/kaart';
 // Een mededeling, zoals een fout; niet te verwarren met een Wmo-melding.
 import { Mededeling } from '@uitvoeringsplatform/design-system/mededeling';
 import { Tabel } from '@uitvoeringsplatform/design-system/tabel';
 import { Veld } from '@uitvoeringsplatform/design-system/veld';
-import { type FormEvent, type ReactNode, useCallback, useEffect, useRef, useState } from 'react';
+import { type FormEvent, type ReactNode, useEffect, useRef, useState } from 'react';
 import { metPeildatum } from './adres';
 import { correctieverzoekAnker } from './anker';
 import {
@@ -20,72 +21,98 @@ import {
   verstuurOpnieuw,
 } from './bff/taken';
 import { aanleiding, aanleidingRetourtaak, taaksoort, tijdstip } from './opmaak';
-import './verslag.css';
+import './overzicht.css';
+import './taken.css';
 
 // Mijn taken (W7; lofi-walking-skeleton.md): de open taken van de meldingen die aan jou zijn toegewezen, uit één
 // verzoek (`GET /api/taken`), in de volgorde van de API (de oudste eerst). Per taak de soort, de melding, de aanleiding
 // en sinds wanneer. Van een mogelijke dubbele persoon alleen dat de taak er is (besluit 4). Een overdracht handel je
 // hier af, met één klik en zonder vraag vooraf [P] (besluit 6, R-010); daarna de lijst opnieuw en een zin in de
 // statusregio. Een correctieverzoek handel je af op het verslag (R-017), een mogelijke dubbele persoon nog niet (V7).
-// Een taak `retourbericht` (R-032 van wmo-aanvraag) noemt of de aanbieder afkeurde (met de retourcodes) of niet
-// reageerde; je verstuurt de toewijzing hier opnieuw, met één klik [P] (R-033), of je handelt de taak af zonder opnieuw
-// te versturen: dan vraagt een formulier onder de tabel om de reden (verplicht; ADR-0038, aanvulling 2026-12-20). De
-// lo-fi noemt ook "afstemverzoek": dat heeft geen regel en bestaat niet.
+// Bij een retourbericht bepalen de aanleiding en R-033 of opnieuw versturen kan. Afhandelen met een reden
+// gebeurt direct onder de betreffende taak (ADR-0038, aanvulling 2026-12-20).
 
 const KOLOMMEN = [
-  { kop: 'Taak' },
-  { kop: 'Melding' },
+  { kop: 'Taak', smal: 'vrij' },
+  { kop: 'Melding', smal: 'accent' },
   { kop: 'Aanleiding' },
   { kop: 'Sinds' },
-  { kop: 'Actie', verborgen: true },
-];
+  { kop: 'Actie', smal: 'acties' },
+] as const;
 
-type Stand = { soort: 'laden' } | { soort: 'gevonden'; taken: MijnTaken } | { soort: 'fout' };
+async function laad(): Promise<MijnTaken | 'fout'> {
+  return haalTaken().catch(() => 'fout' as const);
+}
 
 export function TakenScherm({ peildatum }: { peildatum: string | undefined }) {
-  const [stand, zetStand] = useState<Stand>({ soort: 'laden' });
+  const [stand, zetStand] = useState<MijnTaken | 'fout'>();
   const [bericht, zetBericht] = useState('');
-  const [bezig, zetBezig] = useState<string | undefined>();
-  // De taak `retourbericht` waarvoor het formulier "niet opnieuw versturen" openstaat.
-  const [nietVersturen, zetNietVersturen] = useState<MijnTaak | undefined>();
+  const [bezig, zetBezig] = useState(false);
+  const [formulier, zetFormulier] = useState<string>();
   const [reden, zetReden] = useState('');
   const [redenFout, zetRedenFout] = useState<string | undefined>();
   const redenveld = useRef<HTMLTextAreaElement>(null);
+  const opener = useRef<HTMLButtonElement>(null);
+  const statusregio = useRef<HTMLDivElement>(null);
+  const focusVoorVernieuwen = useRef<Element | null>(null);
+  const geblokkeerd = bezig || formulier !== undefined;
 
-  const laad = useCallback(async () => {
-    try {
-      zetStand({ soort: 'gevonden', taken: await haalTaken() });
-    } catch {
-      zetStand({ soort: 'fout' });
-    }
+  useEffect(() => {
+    let actief = true;
+    void laad().then((lijst) => {
+      if (actief) zetStand(lijst);
+    });
+    return () => {
+      actief = false;
+    };
   }, []);
 
   useEffect(() => {
-    void laad();
-  }, [laad]);
+    if (formulier !== undefined) redenveld.current?.focus();
+  }, [formulier, redenFout]);
 
-  // Het formulier verschijnt onder de tabel: de focus gaat naar het veld, ook na een fout in de reden.
+  // Alleen als de vernieuwing de focus liet verdwijnen, gaat die naar het resultaat.
   useEffect(() => {
-    if (nietVersturen !== undefined) redenveld.current?.focus();
-  }, [nietVersturen, redenFout]);
+    const vorige = focusVoorVernieuwen.current;
+    focusVoorVernieuwen.current = null;
+    if (vorige && !vorige.isConnected && document.activeElement === document.body) statusregio.current?.focus();
+  }, [stand]);
 
-  function openNietVersturen(taak: MijnTaak) {
+  function sluitFormulier() {
+    zetFormulier(undefined);
     zetReden('');
     zetRedenFout(undefined);
-    zetNietVersturen(taak);
   }
 
-  async function afhandelenZonderVersturen(gebeurtenis: FormEvent) {
+  async function vernieuw(zin: string, behoudReden = false) {
+    const lijst = await laad();
+    focusVoorVernieuwen.current = document.activeElement;
+    // Ook na een 503 mag de reden alleen bij dezelfde, nog toegewezen taak blijven staan.
+    if (!behoudReden || lijst === 'fout' || !lijst.taken.some((t) => t.id === formulier)) sluitFormulier();
+    zetStand(lijst);
+    zetBericht(zin);
+    zetBezig(false);
+  }
+
+  function openNietVersturen(taak: MijnTaak, knop: HTMLButtonElement) {
+    if (geblokkeerd) return;
+    opener.current = knop;
+    zetBericht('');
+    zetFormulier(taak.id);
+  }
+
+  async function afhandelenZonderVersturen(gebeurtenis: FormEvent, taak: MijnTaak) {
     gebeurtenis.preventDefault();
-    const taak = nietVersturen;
-    if (taak === undefined || bezig !== undefined) return;
+    if (taak.id !== formulier || bezig) return;
     const fout = redenfout(reden);
     if (fout !== undefined) {
       zetRedenFout(fout);
+      redenveld.current?.focus();
       return;
     }
     zetRedenFout(undefined);
-    zetBezig(taak.id);
+    zetBezig(true);
+    zetBericht('');
     const uitkomst = await handelAfZonderVersturen(taak.melding, taak.id, reden).catch(() => ({
       status: 0,
       reden: null,
@@ -94,49 +121,58 @@ export function TakenScherm({ peildatum }: { peildatum: string | undefined }) {
     if (uitkomst.status === 422 && (uitkomst.reden === 'reden ontbreekt' || uitkomst.reden === 'reden te lang')) {
       // De API vond de reden niet goed: het formulier blijft open, met de fout bij het veld.
       zetRedenFout(uitkomst.reden === 'reden ontbreekt' ? REDEN_ONTBREEKT : REDEN_TE_LANG);
-      zetBezig(undefined);
+      zetBezig(false);
       return;
     }
-    zetBericht(berichtNaNietVersturen(taak.melding, uitkomst));
-    // Even bezet: het formulier blijft open met de reden, zodat opnieuw proberen één klik is.
-    if (uitkomst.status !== 503) zetNietVersturen(undefined);
-    await laad();
-    zetBezig(undefined);
+    await vernieuw(berichtNaNietVersturen(taak.melding, uitkomst), uitkomst.status === 503);
   }
 
   async function afhandelen(taak: MijnTaak) {
-    zetBezig(taak.id);
+    // De NL-knop blijft bij aria-disabled focusbaar. Blokkeer ook een tweede klik.
+    if (geblokkeerd) return;
+    zetBezig(true);
+    zetBericht('');
     const { status, opnieuwNa } = await handelOverdrachtAf(taak.melding, taak.id).catch(() => ({
       status: 0,
       opnieuwNa: null,
     }));
-    zetBericht(berichtNaAfhandelen(taak.melding, status, opnieuwNa));
-    await laad();
-    zetBezig(undefined);
+    await vernieuw(berichtNaAfhandelen(taak.melding, status, opnieuwNa));
   }
 
   async function opnieuwVersturen(taak: MijnTaak) {
-    zetBezig(taak.id);
+    if (geblokkeerd) return;
+    zetBezig(true);
+    zetBericht('');
     const uitkomst = await verstuurOpnieuw(taak.melding, taak.id).catch(() => ({
       status: 0,
       reden: null,
       opnieuwVerstuurd: null,
       opnieuwNa: null,
     }));
-    zetBericht(berichtNaOpnieuwVersturen(taak.melding, uitkomst));
-    await laad();
-    zetBezig(undefined);
+    await vernieuw(berichtNaOpnieuwVersturen(taak.melding, uitkomst));
   }
 
-  /** De ene handeling die bij de taak hoort: een overdracht afhandelen, of de toewijzing opnieuw versturen. */
   function actieBij(t: MijnTaak): ReactNode {
+    if (t.soort === 'mogelijke dubbele persoon') return 'Beoordelen kan nog niet.';
+    if (t.soort === 'correctieverzoek' && t.correctieverzoek !== null) {
+      const adres = metPeildatum(`/meldingen/${encodeURIComponent(t.melding)}/verslag`, peildatum);
+      return (
+        <Link
+          key="verzoek"
+          href={`${adres}#${correctieverzoekAnker(t.correctieverzoek)}`}
+          aria-label={`Bekijk correctieverzoek bij melding ${t.melding}`}
+        >
+          Bekijk correctieverzoek
+        </Link>
+      );
+    }
     if (t.soort === 'overdracht') {
       return (
         <Button
           key="afhandelen"
           purpose="secondary"
           aria-label={`Overdracht van melding ${t.melding} van ${tijdstip(t.sinds)} afhandelen`}
-          disabled={bezig === t.id}
+          disabled={geblokkeerd}
           onClick={() => void afhandelen(t)}
         >
           Afhandelen
@@ -151,8 +187,8 @@ export function TakenScherm({ peildatum }: { peildatum: string | undefined }) {
           key="niet-verzonden"
           purpose="secondary"
           aria-label={`Taak afhandelen bij melding ${t.melding}, de toewijzing is niet verzonden`}
-          disabled={bezig === t.id}
-          onClick={() => openNietVersturen(t)}
+          disabled={geblokkeerd}
+          onClick={(e) => openNietVersturen(t, e.currentTarget)}
         >
           Taak afhandelen
         </Button>
@@ -160,11 +196,11 @@ export function TakenScherm({ peildatum }: { peildatum: string | undefined }) {
     }
     if (t.soort === 'retourbericht') {
       return (
-        <div key="retourbericht" className="uitvoeringsplatform-verslag__knoppen">
+        <>
           <Button
             purpose="secondary"
             aria-label={`Toewijzing van melding ${t.melding} opnieuw versturen naar de aanbieder`}
-            disabled={bezig === t.id}
+            disabled={geblokkeerd}
             onClick={() => void opnieuwVersturen(t)}
           >
             Opnieuw versturen
@@ -172,87 +208,118 @@ export function TakenScherm({ peildatum }: { peildatum: string | undefined }) {
           <Button
             purpose="secondary"
             aria-label={`Niet opnieuw versturen: taak bij melding ${t.melding} afhandelen met een reden`}
-            disabled={bezig === t.id}
-            onClick={() => openNietVersturen(t)}
+            disabled={geblokkeerd}
+            onClick={(e) => openNietVersturen(t, e.currentTarget)}
           >
             Niet opnieuw versturen
           </Button>
-        </div>
+        </>
       );
     }
     return false;
   }
 
+  function redenformulier(taak: MijnTaak) {
+    const nietVerzonden = taak.retourbericht?.aanleiding === 'niet verzonden';
+    return (
+      <form noValidate onSubmit={(e) => void afhandelenZonderVersturen(e, taak)}>
+        <Heading level={3}>
+          Taak bij melding {taak.melding} afhandelen{!nietVerzonden && ' zonder opnieuw te versturen'}
+        </Heading>
+        <Paragraph>
+          {nietVerzonden
+            ? 'Je handelt alleen de taak af. Het systeem blijft proberen de toewijzing te versturen.'
+            : 'De aanbieder krijgt geen nieuw bericht. De taak is daarna afgehandeld.'}
+        </Paragraph>
+        <Veld
+          id="niet-opnieuw-versturen-reden"
+          label="Reden"
+          uitleg={`${nietVerzonden ? 'Waarom handel je de taak af?' : 'Waarom is opnieuw versturen niet nodig?'} Hoogstens ${REDEN_NIET_OPNIEUW_VERSTUREN_MAX} tekens.`}
+          fout={redenFout}
+        >
+          {(koppeling) => (
+            <textarea
+              {...koppeling}
+              ref={redenveld}
+              rows={3}
+              required
+              readOnly={bezig}
+              value={reden}
+              onChange={(e) => zetReden(e.target.value)}
+            />
+          )}
+        </Veld>
+        <div className="mijn-taken__knoppen">
+          <Button type="submit" purpose="primary" disabled={bezig}>
+            Taak afhandelen
+          </Button>
+          <Button
+            type="button"
+            purpose="secondary"
+            disabled={bezig}
+            onClick={() => {
+              if (bezig) return;
+              sluitFormulier();
+              opener.current?.focus();
+            }}
+          >
+            Annuleren
+          </Button>
+        </div>
+      </form>
+    );
+  }
+
   return (
-    <>
+    <div className="uitvoeringsplatform-thema uitvoeringsplatform-werkplek werkplek-overzicht mijn-taken">
       <Heading level={1}>Mijn taken</Heading>
-      <div role="status">{bericht && <Mededeling soort="info">{bericht}</Mededeling>}</div>
-      {stand.soort === 'laden' && <Paragraph>Bezig met laden…</Paragraph>}
-      {stand.soort === 'fout' && (
+      <div role="status" ref={statusregio} tabIndex={-1}>
+        {stand === undefined && <Paragraph>Bezig met laden…</Paragraph>}
+        {bezig && <Paragraph>Bezig met verwerken en vernieuwen…</Paragraph>}
+        {bericht && <Mededeling soort="info">{bericht}</Mededeling>}
+      </div>
+      {stand === 'fout' && (
         <Mededeling soort="fout" rol="alert">
           De taken konden niet worden opgehaald. Vernieuw de pagina om het opnieuw te proberen.
         </Mededeling>
       )}
-      {stand.soort === 'gevonden' && stand.taken.taken.length === 0 && (
-        <Paragraph>Er zijn geen open taken bij de meldingen die aan jou zijn toegewezen.</Paragraph>
-      )}
-      {stand.soort === 'gevonden' && stand.taken.taken.length > 0 && (
-        <Tabel
-          bijschrift="Mijn taken: de open taken bij jouw meldingen, de oudste eerst"
-          kolommen={KOLOMMEN}
-          rijen={stand.taken.taken.map((t) => ({
-            sleutel: t.id,
-            cellen: [
-              taakMetLink(t, peildatum),
-              <Link key="melding" href={metPeildatum(`/meldingen/${encodeURIComponent(t.melding)}`, peildatum)}>
-                {t.melding}
-              </Link>,
-              t.soort === 'retourbericht' && t.retourbericht
-                ? aanleidingRetourtaak(t.retourbericht)
-                : aanleiding[t.soort],
-              tijdstip(t.sinds),
-              actieBij(t),
-            ],
-          }))}
-        />
-      )}
-      {nietVersturen !== undefined && (
-        <form noValidate onSubmit={(e) => void afhandelenZonderVersturen(e)}>
-          <Heading level={2}>Taak bij melding {nietVersturen.melding} afhandelen zonder opnieuw te versturen</Heading>
-          <Paragraph>De aanbieder krijgt geen nieuw bericht. De taak is daarna afgehandeld.</Paragraph>
-          <Veld
-            id="niet-opnieuw-versturen-reden"
-            label="Reden"
-            uitleg={`Waarom is opnieuw versturen niet nodig? Hoogstens ${REDEN_NIET_OPNIEUW_VERSTUREN_MAX} tekens.`}
-            fout={redenFout}
-          >
-            {(koppeling) => (
-              <textarea
-                {...koppeling}
-                ref={redenveld}
-                rows={3}
-                required
-                value={reden}
-                onChange={(e) => zetReden(e.target.value)}
+      {stand && stand !== 'fout' && (
+        <Kaart variant="overzicht" titel="Open taken">
+          {stand.taken.length === 0 ? (
+            <Paragraph>Er zijn geen open taken bij de meldingen die aan jou zijn toegewezen.</Paragraph>
+          ) : (
+            <>
+              <p className="mijn-taken__uitleg">
+                De oudste taak staat bovenaan. Ook bij een afgeronde melding kan nog een taak openstaan.
+              </p>
+              <Tabel
+                variant="overzicht"
+                bijschrift="Mijn taken: de open taken bij jouw meldingen, de oudste eerst"
+                bijschriftVerborgen
+                kolommen={KOLOMMEN}
+                rijen={stand.taken.map((t) => ({
+                  sleutel: t.id,
+                  cellen: [
+                    <strong key="taak">{taaksoort[t.soort]}</strong>,
+                    <Link key="melding" href={metPeildatum(`/meldingen/${encodeURIComponent(t.melding)}`, peildatum)}>
+                      {t.melding}
+                    </Link>,
+                    t.soort === 'retourbericht' && t.retourbericht
+                      ? aanleidingRetourtaak(t.retourbericht)
+                      : aanleiding[t.soort],
+                    <time key="sinds" dateTime={t.sinds}>
+                      {tijdstip(t.sinds)}
+                    </time>,
+                    actieBij(t),
+                  ],
+                  onder: formulier === t.id && redenformulier(t),
+                }))}
               />
-            )}
-          </Veld>
-          <div className="uitvoeringsplatform-verslag__knoppen">
-            <Button type="submit" purpose="primary" disabled={bezig !== undefined}>
-              Taak afhandelen
-            </Button>
-            <Button
-              type="button"
-              purpose="secondary"
-              disabled={bezig !== undefined}
-              onClick={() => zetNietVersturen(undefined)}
-            >
-              Annuleren
-            </Button>
-          </div>
-        </form>
+            </>
+          )}
+        </Kaart>
       )}
-    </>
+    </div>
   );
 }
 
@@ -280,17 +347,6 @@ function berichtNaNietVersturen(
       : `Melding ${melding} is even bezet. Probeer het over ${u.opnieuwNa} seconden opnieuw.`;
   }
   return `Afhandelen van de taak bij melding ${melding} is niet gelukt. Probeer het opnieuw.`;
-}
-
-/** De soort; bij een correctieverzoek een link naar dat verzoek op het verslag, zoals op de zaak (V4). */
-function taakMetLink(taak: MijnTaak, peildatum: string | undefined): ReactNode {
-  if (taak.soort !== 'correctieverzoek' || taak.correctieverzoek === null) return taaksoort[taak.soort];
-  const adres = metPeildatum(`/meldingen/${encodeURIComponent(taak.melding)}/verslag`, peildatum);
-  return (
-    <Link key="taak" href={`${adres}#${correctieverzoekAnker(taak.correctieverzoek)}`}>
-      {taaksoort[taak.soort]}
-    </Link>
-  );
 }
 
 /** Wat er na afhandelen gebeurde, in een zin; de lijst komt daarna opnieuw uit de API. */

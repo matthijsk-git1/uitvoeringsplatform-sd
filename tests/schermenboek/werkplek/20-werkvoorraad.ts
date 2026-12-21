@@ -83,7 +83,7 @@ export const scherm: Scherm = {
       beschrijving: 'Niets aan jou toegewezen',
       adres: `/?peildatum=${PEILDATUM}`,
       bff: { 'GET /api/werkvoorraad': ok(legeWerkvoorraad) },
-      klaar: (pagina) => pagina.getByText('Er zijn geen meldingen aan jou toegewezen.'),
+      klaar: (pagina) => pagina.getByText('Er zijn geen open meldingen aan jou toegewezen.'),
     },
     {
       naam: 'fout',

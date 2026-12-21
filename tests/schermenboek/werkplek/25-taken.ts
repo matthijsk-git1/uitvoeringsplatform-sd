@@ -16,7 +16,7 @@ export const scherm: Scherm = {
   toestanden: [
     {
       naam: 'vol',
-      beschrijving: 'Een taak van elke soort, de oudste eerst',
+      beschrijving: 'Overdracht en correctieverzoek bij dezelfde melding, en een mogelijke dubbele persoon',
       adres: `/taken?peildatum=${PEILDATUM}`,
       bff: { 'GET /api/taken': ok(takenVanElkeSoort) },
       klaar: (pagina) => pagina.getByRole('table', { name: /^Mijn taken/ }),
@@ -53,6 +53,16 @@ export const scherm: Scherm = {
       adres: `/taken?peildatum=${PEILDATUM}`,
       bff: { 'GET /api/taken': ok(takenNietVerzonden) },
       klaar: (pagina) => pagina.getByRole('button', { name: /^Taak afhandelen bij melding M-4/ }),
+    },
+    {
+      naam: 'niet-verzonden-afhandelen',
+      beschrijving: 'De taak afhandelen met een reden terwijl het systeem blijft proberen te versturen (R-032)',
+      adres: `/taken?peildatum=${PEILDATUM}`,
+      bff: { 'GET /api/taken': ok(takenNietVerzonden) },
+      handeling: async (pagina) => {
+        await pagina.getByRole('button', { name: /^Taak afhandelen bij melding M-4/ }).click();
+      },
+      klaar: (pagina) => pagina.getByRole('textbox', { name: 'Reden' }),
     },
     {
       naam: 'opnieuw-verstuurd',

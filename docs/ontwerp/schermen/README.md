@@ -32,9 +32,21 @@ Is de Chromium van Playwright daar een andere versie dan het pakket vraagt, kies
 
 ### Werkvoorraad
 
-#### Vier meldingen, elk met een andere termijnstatus
+#### Vijf meldingen, elk met een andere termijnstatus
 
-![Werkvoorraad, Vier meldingen, elk met een andere termijnstatus](werkplek/werkvoorraad--vol.png)
+![Werkvoorraad, Vijf meldingen, elk met een andere termijnstatus](werkplek/werkvoorraad--vol.png)
+
+#### Vandaag geselecteerd, alleen M-4 met de volledige termijnuitleg
+
+![Werkvoorraad, Vandaag geselecteerd, alleen M-4 met de volledige termijnuitleg](werkplek/werkvoorraad--vandaag.png)
+
+#### Wel meldingen toegewezen, geen met de gekozen termijnstatus
+
+![Werkvoorraad, Wel meldingen toegewezen, geen met de gekozen termijnstatus](werkplek/werkvoorraad--lege-selectie.png)
+
+#### De einddatum is onbekend, de uitleg blijft zichtbaar
+
+![Werkvoorraad, De einddatum is onbekend, de uitleg blijft zichtbaar](werkplek/werkvoorraad--zonder-einddatum.png)
 
 #### Een melding met een aanvraag: de beslistermijn loopt en de badge noemt haar (R-027)
 
@@ -51,6 +63,10 @@ Is de Chromium van Playwright daar een andere versie dan het pakket vraagt, kies
 #### Oppakken terwijl de melding even bezet is (503): niet gelukt, opnieuw proberen
 
 ![Werkvoorraad, Oppakken terwijl de melding even bezet is (503): niet gelukt, opnieuw proberen](werkplek/werkvoorraad--oppakken-even-bezet.png)
+
+#### Oppakken gelukt, opnieuw ophalen mislukt. De oude lijst is weg
+
+![Werkvoorraad, Oppakken gelukt, opnieuw ophalen mislukt. De oude lijst is weg](werkplek/werkvoorraad--herladen-mislukt.png)
 
 ### Mijn taken
 
@@ -1010,15 +1026,25 @@ Laptop:
 
 ![Aanvraag doen, De voorziening kiezen, met de gegevens uit de BRP en de instemming met het portaal (laptop)](portaal/aanvragen--formulier--laptop.png)
 
-#### De inwoner stemde niet in met berichten via het portaal: het besluit kan nog niet via Mijn Wmo
+#### De inwoner stemde nog niet in met berichten via het portaal: hij kan dat hier alsnog doen
 
 Telefoon:
 
-![Aanvraag doen, De inwoner stemde niet in met berichten via het portaal: het besluit kan nog niet via Mijn Wmo (telefoon)](portaal/aanvragen--zonder-instemming--telefoon.png)
+![Aanvraag doen, De inwoner stemde nog niet in met berichten via het portaal: hij kan dat hier alsnog doen (telefoon)](portaal/aanvragen--zonder-instemming--telefoon.png)
 
 Laptop:
 
-![Aanvraag doen, De inwoner stemde niet in met berichten via het portaal: het besluit kan nog niet via Mijn Wmo (laptop)](portaal/aanvragen--zonder-instemming--laptop.png)
+![Aanvraag doen, De inwoner stemde nog niet in met berichten via het portaal: hij kan dat hier alsnog doen (laptop)](portaal/aanvragen--zonder-instemming--laptop.png)
+
+#### De inwoner kruist aan dat hij berichten via Mijn Wmo wil ontvangen
+
+Telefoon:
+
+![Aanvraag doen, De inwoner kruist aan dat hij berichten via Mijn Wmo wil ontvangen (telefoon)](portaal/aanvragen--alsnog-instemmen--telefoon.png)
+
+Laptop:
+
+![Aanvraag doen, De inwoner kruist aan dat hij berichten via Mijn Wmo wil ontvangen (laptop)](portaal/aanvragen--alsnog-instemmen--laptop.png)
 
 #### Bevestigen zonder keuze: een fout bij de groep
 
@@ -1545,3 +1571,13 @@ Telefoon:
 Laptop:
 
 ![Mijn werkvoorraad als voorbeeld, Dezelfde meldingen in variant A met vier zichtbare termijnkeuzes (laptop)](bouwstenen/werkvoorraad--variant-a--laptop.png)
+
+#### Een nummer zoeken binnen Vandaag en de keuze om breder te zoeken
+
+Telefoon:
+
+![Mijn werkvoorraad als voorbeeld, Een nummer zoeken binnen Vandaag en de keuze om breder te zoeken (telefoon)](bouwstenen/werkvoorraad--geen-treffer--telefoon.png)
+
+Laptop:
+
+![Mijn werkvoorraad als voorbeeld, Een nummer zoeken binnen Vandaag en de keuze om breder te zoeken (laptop)](bouwstenen/werkvoorraad--geen-treffer--laptop.png)

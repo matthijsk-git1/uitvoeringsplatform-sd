@@ -142,6 +142,24 @@ describe('POST /portaal/meldingen/:id/aanvraag (R-025)', () => {
     expect(opslag.berichten).toHaveLength(1);
   });
 
+  it('met instemmingPortaal true zonder eerdere instemming: 201, de instemming en het bericht (besluit 9)', async () => {
+    opslag.instemmingen = new Set();
+
+    const antwoord = await post(pad, await inwoner(TESTBSN_A), { ...AANVRAAG, instemmingPortaal: true });
+
+    expect(antwoord.status).toBe(201);
+    expect([...opslag.instemmingen]).toEqual(['P-1']);
+    expect(opslag.berichten).toHaveLength(1);
+    expect(handelingen()).toEqual(['vlietdorp: aanvragen A-1']);
+  });
+
+  it('instemmingPortaal die geen ja of nee is: 400, geen aanvraag', async () => {
+    const antwoord = await post(pad, await inwoner(TESTBSN_A), { ...AANVRAAG, instemmingPortaal: 'ja' });
+
+    expect(antwoord.status).toBe(400);
+    expect(opslag.aanvragen).toEqual([]);
+  });
+
   it('een tweede keer: 409, geen tweede aanvraag, een auditregel van de weigering', async () => {
     const token = await inwoner(TESTBSN_A);
     await post(pad, token, AANVRAAG);

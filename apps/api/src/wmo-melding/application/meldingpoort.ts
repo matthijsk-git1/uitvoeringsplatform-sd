@@ -68,6 +68,11 @@ export interface Meldingpoort {
   cliëntVan(melding: string): Promise<string | undefined>;
   /** Heeft de persoon ingestemd met berichten via het portaal (B-007 art. 2:8)? */
   heeftInstemming(persoon: string): Promise<boolean>;
+  /**
+   * Legt vast dat de persoon bij het aanvragen instemde met berichten via het portaal (R-025; B-007 art. 2:8). Er
+   * wordt alleen toegevoegd. Hoort bij de handeling aanvragen: de aanroeper schrijft die auditregel.
+   */
+  voegInstemmingBijAanvragenToe(persoon: string, tijdstip: string): Promise<void>;
   voegAanvraagberichtToe(bericht: NieuwAanvraagbericht | NieuwBeschikkingbericht): Promise<void>;
   /**
    * De melding naar `afgerond` (R-004): bij het bekendmaken van de beschikking (R-030). De aanroeper houdt de lock op

@@ -20,5 +20,16 @@ export const scherm: Scherm = {
       adres: '/?voorbeeld=werkvoorraad',
       klaar: (pagina) => pagina.getByRole('button', { name: 'Variant A', pressed: true }),
     },
+    {
+      naam: 'geen-treffer',
+      beschrijving: 'Een nummer zoeken binnen Vandaag en de keuze om breder te zoeken',
+      adres: '/?voorbeeld=werkvoorraad',
+      handeling: async (pagina) => {
+        await pagina.getByRole('radio', { name: 'Vandaag' }).check();
+        await pagina.getByRole('searchbox', { name: 'Zoek op meldingnummer' }).fill('M-8');
+        await pagina.mouse.move(0, 0);
+      },
+      klaar: (pagina) => pagina.getByRole('button', { name: 'Zoek in alle meldingen' }),
+    },
   ],
 };

@@ -348,7 +348,8 @@ TypeScript strict; geen `any` zonder reden in een commentaar.
   de zaak de aanleiding en de retourcodes; een afgeronde melding met een open taak staat in `GET /teamwerkvoorraad`
   (onderaan, zonder termijn) en kan worden herverdeeld en overgedragen (ADR-0038, optie 6A).
   De aanvraag (R-025, ADR-0037; module `wmo-aanvraag`): `POST /portaal/meldingen/:id/aanvraag` (alleen de cliënt, met
-  `voorziening`; 201 met de ontvangstbevestiging en de uiterste beslisdatum, en die als bericht),
+  `voorziening`; 201 met de ontvangstbevestiging en de uiterste beslisdatum, en die als bericht; optioneel
+  `instemmingPortaal: true`: alsnog instemmen met berichten via het portaal, vastgelegd als de aanvraag slaagt, migratie 0040),
   `GET /portaal/meldingen/:id/aanvraag` (alleen de cliënt: de voorzieningen, de instemming met het portaal, en met een
   aanvraag wat is aangevraagd, de uiterste beslisdatum en of het besluit is bekendgemaakt; anders 404 met een auditregel) en
   `POST /meldingen/:id/aanvraag` (de consulent van de melding registreert een aanvraag per post, e-mail of balie:

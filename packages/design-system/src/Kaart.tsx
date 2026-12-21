@@ -10,14 +10,20 @@ export interface KaartProps {
   kopniveau?: 2 | 3 | 4;
   /** Een anker op de kaart, voor een link als `#kennisgeving`. */
   id?: string;
+  /** Kaart op een eigen vlak in een overzicht. */
+  variant?: 'standaard' | 'overzicht';
   children: ReactNode;
 }
 
-export function Kaart({ titel, kopniveau = 2, id, children }: KaartProps) {
+export function Kaart({ titel, kopniveau = 2, id, variant, children }: KaartProps) {
   const kopId = useId();
   const Kop = `h${kopniveau}` as const;
+  const klasse =
+    variant === 'overzicht'
+      ? 'uitvoeringsplatform-kaart uitvoeringsplatform-kaart--overzicht'
+      : 'uitvoeringsplatform-kaart';
   return (
-    <section id={id} className="uitvoeringsplatform-kaart" aria-labelledby={kopId}>
+    <section id={id} className={klasse} aria-labelledby={kopId}>
       <Kop id={kopId} className="uitvoeringsplatform-kaart__kop">
         {titel}
       </Kop>

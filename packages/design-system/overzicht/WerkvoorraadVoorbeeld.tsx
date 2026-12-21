@@ -1,15 +1,16 @@
 import { Button } from '@nl-design-system-candidate/button-react';
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import { Kaart } from '../src/Kaart';
 import { Keuzegroep } from '../src/Keuzegroep';
 import { Kop } from '../src/Kop';
 import { Mededeling } from '../src/Mededeling';
 import { Tabel } from '../src/Tabel';
+import { Veld } from '../src/Veld';
 import './werkvoorraad.css';
 
 // Alleen weergavetekst bij de vaste peildatum uit apps/werkplek/src/voorbeelden/werkvoorraadregel.ts.
 // Ook M-8 eindigde op 9 november. Het meegegeven signaal bepaalt de selectie, nooit de datum.
-const meldingen = [
+const klein = [
   {
     nummer: 'M-2',
     datum: '28 september 2026',
@@ -50,6 +51,19 @@ const meldingen = [
     tekst: 'Onderzoek uitgevoerd',
     status: 'In behandeling',
   },
+] as const;
+
+// Vaste proefreeks voor het hervatten van een onderbreking. De extra nummers delen de
+// weergavetekst van M-3 en M-1. Ook hier komt het uitgevoerde onderzoek als laatste.
+const [verstreken, vandaag, letOp, ruim, uitgevoerd] = klein;
+const grootVoorbeeld = [
+  verstreken,
+  vandaag,
+  letOp,
+  ...Array.from({ length: 9 }, (_, i) => ({ ...letOp, nummer: `M-${101 + i}` })),
+  ruim,
+  ...Array.from({ length: 50 }, (_, i) => ({ ...ruim, nummer: `M-${501 + i}` })),
+  uitgevoerd,
 ];
 
 const keuzes = [
@@ -59,21 +73,49 @@ const keuzes = [
   { waarde: 'let-op', label: 'Let op' },
 ];
 
-const kolommen = [
-  { kop: 'Melding' },
-  { kop: 'Meldingsdatum' },
-  { kop: 'Einde termijn' },
-  { kop: 'Termijn' },
-  { kop: 'Status' },
-  { kop: 'Actie', verborgen: true },
-];
+function zoeksleutel(tekst: string) {
+  return tekst.toUpperCase().replace(/[-\s]/g, '');
+}
 
-export function WerkvoorraadVoorbeeld() {
+function label(waarde: string) {
+  return keuzes.find((k) => k.waarde === waarde)?.label;
+}
+
+const kolommen = [
+  { kop: 'Melding', smal: 'vrij' },
+  { kop: 'Meldingsdatum', labelSmal: 'Gemeld op' },
+  { kop: 'Einde termijn', labelSmal: 'Uiterlijk' },
+  { kop: 'Termijn', smal: 'accent' },
+  { kop: 'Status', smal: 'vrij' },
+  { kop: 'Actie', verborgen: true, smal: 'acties' },
+] as const;
+
+export function WerkvoorraadVoorbeeld({ groot = false }: { groot?: boolean }) {
+  const meldingen = groot ? grootVoorbeeld : klein;
   const [variantA, zetVariantA] = useState(true);
   const [keuze, kies] = useState('alle');
   const [opgepakt, zetOpgepakt] = useState<string[]>([]);
   const [bericht, zetBericht] = useState('');
-  const zichtbaar = meldingen.filter((m) => keuze === 'alle' || m.signaal === keuze);
+  const veld = useRef<HTMLInputElement>(null);
+  const [zoektekst, zetZoektekst] = useState('');
+  const [vorige, zetVorige] = useState<string>();
+  const zoekterm = zoeksleutel(zoektekst);
+  const zichtbaar = meldingen.filter(
+    (m) => (keuze === 'alle' || m.signaal === keuze) && zoeksleutel(m.nummer).includes(zoekterm),
+  );
+  const geenTreffers = zichtbaar.length === 0;
+
+  function toonSelectie(waarde: string) {
+    kies(waarde);
+    zetVorige(undefined);
+    zetBericht('');
+  }
+
+  function herstelSelectie(waarde: string) {
+    zetZoektekst('');
+    toonSelectie(waarde);
+    veld.current?.focus();
+  }
 
   function wisselStatus(nummer: string) {
     const herstel = opgepakt.includes(nummer);
@@ -117,73 +159,117 @@ export function WerkvoorraadVoorbeeld() {
         <Keuzegroep
           id="termijn"
           legenda="Filter op termijn"
+          indeling={variantA ? 'horizontaal' : 'verticaal'}
           opties={keuzes}
           gekozen={keuze}
-          onKies={(waarde) => {
-            kies(waarde);
-            zetBericht(`Getoonde meldingen: ${keuzes.find((k) => k.waarde === waarde)?.label}.`);
-          }}
+          onKies={toonSelectie}
         />
-        <div className="uitvoeringsplatform-verborgen" role="status">
-          {bericht}
+        <div className="werkvoorraadvoorbeeld__zoeken">
+          <Veld id="meldingnummer" label="Zoek op meldingnummer">
+            {(koppeling) => (
+              <input
+                {...koppeling}
+                type="search"
+                ref={veld}
+                placeholder="Bijvoorbeeld M-4"
+                autoComplete="off"
+                spellCheck={false}
+                value={zoektekst}
+                onChange={(event) => {
+                  zetZoektekst(event.target.value);
+                  zetBericht('');
+                }}
+              />
+            )}
+          </Veld>
+          {vorige && (
+            <Button purpose="secondary" onClick={() => herstelSelectie(vorige)}>
+              Terug naar {label(vorige)}
+            </Button>
+          )}
+          {(keuze !== 'alle' || zoektekst || vorige) && (
+            <Button purpose="secondary" onClick={() => herstelSelectie('alle')}>
+              Alles wissen
+            </Button>
+          )}
         </div>
-        <Kaart titel="Toegewezen meldingen">
-          <p className="werkvoorraadvoorbeeld__uitleg">
-            In dit voorbeeld duurt de onderzoekstermijn zes weken vanaf de melding (Wmo 2015, art. 2.3.2). Kies een
-            nummer voor de toelichting.
-          </p>
-          <div className="werkvoorraadvoorbeeld__lijst">
-            <Tabel
-              bijschrift="Toegewezen meldingen"
-              bijschriftVerborgen
-              kolommen={kolommen}
-              rijen={zichtbaar.map((m) => {
-                const gedaan = opgepakt.includes(m.nummer);
-                const actie = gedaan ? 'Herstel' : 'Oppakken';
-                return {
-                  sleutel: m.nummer,
-                  cellen: [
-                    <a key="nummer" id={`regel-${m.nummer}`} href={`#melding-${m.nummer}`}>
-                      {m.nummer}
-                    </a>,
-                    <span key="datum">
-                      <span className="werkvoorraadvoorbeeld__label" aria-hidden="true">
-                        Gemeld op{' '}
-                      </span>
-                      {m.datum}
-                    </span>,
-                    <span key="einde">
-                      <span className="werkvoorraadvoorbeeld__label" aria-hidden="true">
-                        Uiterlijk{' '}
-                      </span>
-                      {m.einde}
-                    </span>,
-                    <strong
-                      key="termijn"
-                      className={`werkvoorraadvoorbeeld__termijn uitvoeringsplatform-termijn--${m.signaal}`}
-                    >
-                      {m.tekst}
-                    </strong>,
-                    gedaan ? 'In behandeling' : m.status,
-                    m.status === 'Nieuw' && (
-                      <Button
-                        key="oppakken"
-                        purpose="secondary"
-                        aria-label={`${actie} melding ${m.nummer}`}
-                        onClick={() => wisselStatus(m.nummer)}
+        <div className="uitvoeringsplatform-verborgen" role="status">
+          {bericht ||
+            (geenTreffers
+              ? 'Geen meldingen gevonden.'
+              : `${label(keuze)}. ${zoekterm ? 'Meldingen gevonden.' : 'Selectie getoond.'}`)}
+        </div>
+        <Kaart variant="overzicht" titel="Toegewezen meldingen">
+          {geenTreffers ? (
+            <>
+              <p>
+                <strong>Geen meldingen gevonden.</strong>{' '}
+                {keuze === 'alle'
+                  ? 'Controleer het meldingnummer of wis je zoekopdracht.'
+                  : 'Dit nummer staat niet in de huidige selectie.'}
+              </p>
+              {keuze !== 'alle' && (
+                <Button
+                  purpose="secondary"
+                  onClick={() => {
+                    zetVorige(keuze);
+                    kies('alle');
+                    veld.current?.focus();
+                  }}
+                >
+                  Zoek in alle meldingen
+                </Button>
+              )}
+            </>
+          ) : (
+            <>
+              <p className="werkvoorraadvoorbeeld__uitleg">
+                In dit voorbeeld duurt de onderzoekstermijn zes weken vanaf de melding (Wmo 2015, art. 2.3.2). Kies een
+                nummer voor de toelichting.
+              </p>
+              <Tabel
+                bijschrift="Toegewezen meldingen"
+                variant="overzicht"
+                bijschriftVerborgen
+                kolommen={kolommen}
+                rijen={zichtbaar.map((m) => {
+                  const gedaan = opgepakt.includes(m.nummer);
+                  const actie = gedaan ? 'Herstel' : 'Oppakken';
+                  return {
+                    sleutel: m.nummer,
+                    cellen: [
+                      <a key="nummer" id={`regel-${m.nummer}`} href={`#melding-${m.nummer}`}>
+                        {m.nummer}
+                      </a>,
+                      m.datum,
+                      m.einde,
+                      <strong
+                        key="termijn"
+                        className={`werkvoorraadvoorbeeld__termijn uitvoeringsplatform-termijn--${m.signaal}`}
                       >
-                        {actie}
-                      </Button>
-                    ),
-                  ],
-                };
-              })}
-            />
-          </div>
+                        {m.tekst}
+                      </strong>,
+                      gedaan ? 'In behandeling' : m.status,
+                      m.status === 'Nieuw' && (
+                        <Button
+                          key="oppakken"
+                          purpose="secondary"
+                          aria-label={`${actie} melding ${m.nummer}`}
+                          onClick={() => wisselStatus(m.nummer)}
+                        >
+                          {actie}
+                        </Button>
+                      ),
+                    ],
+                  };
+                })}
+              />
+            </>
+          )}
         </Kaart>
         {zichtbaar.map((m) => (
           <div key={m.nummer} className="werkvoorraadvoorbeeld__detail" id={`melding-${m.nummer}`} tabIndex={-1}>
-            <Kaart titel={`Onderzoekstermijn van ${m.nummer}`}>
+            <Kaart variant="overzicht" titel={`Onderzoekstermijn van ${m.nummer}`}>
               <p>
                 Het onderzoek bij de melding van {m.datum} moet uiterlijk op {m.einde} klaar zijn (Wmo 2015, art.
                 2.3.2). Stand op 16 november 2026: {m.tekst.toLowerCase()}.

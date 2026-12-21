@@ -1,6 +1,5 @@
 # language: nl
-# CONCEPT van Claude Code (fase A van stap 10, stap A5, 2026-12-20; bijgewerkt in fase C, stap C8, 2026-12-21). Nog
-#   niet goedgekeurd; alleen Matthijs keurt goed en verplaatst naar tests/specificaties/.
+# Goedgekeurd door Matthijs op 2026-12-21 (concept van Claude Code, fase A stap A5, bijgewerkt in fase C stap C8).
 # Bron: docs/context/archief/regels.md (R-034, R-035, R-036), met daarin B-001 art. 5.3.4 lid 1, B-022 art. 5.3,
 #   B-038 art. 2.5 en 4.2, B-039 art. 4.1 en B-052 (8.1.1) [F]; de besluiten ST1 tot en met ST8 in
 #   docs/ontwerp/plan-stap-10.md [P]. ADR-0040 en ADR-0041 (besloten 2026-12-20).

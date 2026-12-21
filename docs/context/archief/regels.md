@@ -4,7 +4,7 @@ Elke regel heeft een ID, een bron, een geldigheidsperiode en minstens één gold
 regel-ID. De nummers lopen door na die van `docs/context/wmo-aanvraag/regels.md` (R-025 tot en met R-033); een test
 weigert een nummer dat in twee bestanden staat.
 
-Stand 2026-12-20: van R-034 zijn het domein en de afleiding gebouwd (stap B1 tot en met B3), nog zonder scherm; R-035 en R-036 zijn niet gebouwd. De tekst volgt de besluiten in
+Stand 2026-12-20: van R-034 zijn het domein en de afleiding gebouwd (stap B1 tot en met B4); R-035 en R-036 zijn niet gebouwd. De tekst volgt de besluiten in
 `docs/ontwerp/plan-stap-10.md` ("ST1" tot en met "ST8" en de aannames, akkoord van Matthijs op 2026-12-20). De golden
 cases zijn nog concepten met een voorlopig nummer (`V-B<n>`, `V-V<n>`) in `wacht-op-plan/`; ze krijgen een GC-nummer
 als Matthijs ze goedkeurt. Waar deze regels een bestaande regel veranderen (R-005, R-017, R-018, R-019 en R-024 in
@@ -64,8 +64,9 @@ Labels: [F] feit met bron, [P] voorstel of eigen productregel, [A] aanname, [Q] 
     geschiedenis van teams, medewerkers en lidmaatschappen (R-023) hebben geen categorie. Ze hebben geen vroegste
     dag van vernietigen en komen nooit op de vernietigingslijst. Het systeem verzint geen termijn.
   - De **persoon** heeft geen eigen termijn: hij blijft zolang er een zaak of een contactmoment van hem is (R-036).
-  - In de werkplek staan bij de zaak en bij de documenten de categorie, de grondslag, de laatste wijziging en de
-    vroegste dag van vernietigen, of "geen categorie". Dat is geen nieuwe raadpleging: de auditregel van het inzien
+  - In de werkplek staan bij de zaak de categorie, de grondslag, de laatste wijziging en de vroegste dag van
+    vernietigen, en bij de documenten de categorie, de grondslag en de vroegste dag van de zaak (V-B6), of "geen
+    categorie". Dat is geen nieuwe raadpleging: de auditregel van het inzien
     dekt het.
   - In het portaal staat bij "mijn zaak" een vaste zin met het criterium (hoe lang de gemeente bewaart, vanaf
     wanneer, en op grond van welke wet), zonder datum (ST8). De tekst stelt Matthijs vast.
@@ -88,7 +89,9 @@ Labels: [F] feit met bron, [P] voorstel of eigen productregel, [A] aanname, [Q] 
   `adapters/database/bewaring-opslag.ts` (de afleiding uit de audit per objecttype) en migratie
   `0037-bewaarcategorie` (stap B2); de poort `Bewaringlezer` en de vaste velden in
   `apps/api/src/wmo-melding/application/bewaring.ts`, bij `GET /meldingen/:id`, `GET /meldingen/:id/documenten` en
-  `GET /portaal/meldingen/:id` (stap B3). De schermen volgen in B4.
+  `GET /portaal/meldingen/:id` (stap B3); de schermen in `apps/werkplek/src/ZaakScherm.tsx`,
+  `DocumentenScherm.tsx` en `apps/portaal/src/ZaakScherm.tsx` (stap B4). [P] De zin in het portaal is een voorstel;
+  een zaak zonder categorie krijgt daar geen zin.
 
 ## R-035 De vernietigingslijst en de controle
 

@@ -3,7 +3,14 @@ import { beforeEach, describe, expect, it } from 'vitest';
 import { App } from './App';
 import type { Document } from './bff/documenten';
 import { gebruikNepBff, ok, type Route } from './test/nep-bff';
-import { fotoVanDeConsulent, medischAdvies, offerte, persoonlijkPlan } from './voorbeelden/documenten';
+import {
+  fotoVanDeConsulent,
+  medischAdvies,
+  offerte,
+  offerteMetBewaring,
+  offerteZonderCategorie,
+  persoonlijkPlan,
+} from './voorbeelden/documenten';
 
 // De documenten bij een melding (W5; R-018, R-020) in elke toestand, op `/meldingen/:id/documenten`.
 
@@ -587,5 +594,49 @@ describe('vanuit de zaak', () => {
     );
     // De zaak vraagt de documenten niet op: de lijst schrijft een auditregel per document.
     expect(bff.verzoeken.some((v) => v.pad.includes('/documenten'))).toBe(false);
+  });
+});
+
+// R-034 van archief (docs/context/archief/regels.md; B-052 par. 1.5): de documenten volgen de zaak.
+describe('bewaren en vernietigen bij de documenten (R-034)', () => {
+  const waarde = (begrip: string): string | null | undefined =>
+    screen.getAllByRole('term').find((t) => t.textContent === begrip)?.nextElementSibling?.textContent;
+
+  it('V-B6: de categorie, de grondslag en de vroegste dag van de zaak, één keer voor alle documenten', async () => {
+    bff.routes[LIJST] = ok([offerteMetBewaring, { ...medischAdvies, bewaring: offerteMetBewaring.bewaring }]);
+    await open();
+
+    expect(screen.getByText('Bewaren en vernietigen: de documenten volgen de zaak.')).toBeDefined();
+    expect(waarde('Categorie')).toBe('8.1.1 Wmo-voorziening verstrekt');
+    expect(waarde('Grondslag')).toBe('Wmo 2015 art. 5.3.4');
+    expect(waarde('Vroegste dag van vernietigen')).toBe('15 februari 2042');
+    expect(screen.getAllByText('8.1.1 Wmo-voorziening verstrekt')).toHaveLength(1);
+  });
+
+  it('V-B5: bij een zaak die nog loopt: geen categorie, geen dag', async () => {
+    bff.routes[LIJST] = ok([offerteZonderCategorie]);
+    await open();
+
+    expect(screen.getByText(/^Bewaren en vernietigen: geen categorie\./)).toBeDefined();
+    expect(screen.queryByText('Vroegste dag van vernietigen')).toBeNull();
+  });
+
+  it('na het vrijgeven van het enige document blijft de bewaring staan (het antwoord heeft het veld niet)', async () => {
+    bff.routes[LIJST] = ok([offerteMetBewaring]);
+    bff.routes[vrijgeven('DOC-1')] = ok({ ...offerte, zichtbaarVoorDeInwoner: 'ja' });
+    await open();
+
+    fireEvent.click(screen.getByRole('button', { name: 'Vrijgeven: Synthetisch: offerte traplift' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Ja, vrijgeven' }));
+
+    expect(await status()).toContain('is vrijgegeven aan de inwoner.');
+    expect(waarde('Categorie')).toBe('8.1.1 Wmo-voorziening verstrekt');
+    expect(waarde('Vroegste dag van vernietigen')).toBe('15 februari 2042');
+  });
+
+  it('zonder het veld in het antwoord staat er niets over bewaren', async () => {
+    await open();
+
+    expect(screen.queryByText(/Bewaren en vernietigen/)).toBeNull();
   });
 });

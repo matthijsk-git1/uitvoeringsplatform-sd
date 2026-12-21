@@ -1,6 +1,7 @@
 import { consulent } from '../../../apps/werkplek/src/voorbeelden/ik.ts';
 import { consulentC15 } from '../../../apps/werkplek/src/voorbeelden/medewerker.ts';
 import {
+  afgerondeMeldingMetBewaring,
   meldingInBehandeling,
   meldingMetAanvraag,
   meldingNaDeTermijn,
@@ -95,6 +96,14 @@ export const scherm: Scherm = {
       adres: adres(meldingMetAanvraag.id, '2026-11-23'),
       bff: { [`GET /api/meldingen/${meldingMetAanvraag.id}`]: ok(meldingMetAanvraag) },
       klaar: (pagina) => pagina.getByText('beslistermijn: ruim, nog 8 dagen'),
+    },
+    {
+      naam: 'afgerond-met-bewaring',
+      beschrijving:
+        'Afgehandeld met een toekenning: de categorie, de grondslag, de laatste wijziging en de vroegste dag van vernietigen (R-034)',
+      adres: adres(afgerondeMeldingMetBewaring.id, '2027-02-15'),
+      bff: { [`GET /api/meldingen/${afgerondeMeldingMetBewaring.id}`]: ok(afgerondeMeldingMetBewaring) },
+      klaar: (pagina) => pagina.getByText('8.1.1 Wmo-voorziening verstrekt'),
     },
     {
       naam: 'niet-gevonden',

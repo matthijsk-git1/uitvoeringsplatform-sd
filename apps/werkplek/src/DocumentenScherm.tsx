@@ -12,6 +12,7 @@ import { Tabel } from '@uitvoeringsplatform/design-system/tabel';
 import { Veld } from '@uitvoeringsplatform/design-system/veld';
 import { type FormEvent, useCallback, useEffect, useRef, useState } from 'react';
 import { metPeildatum } from './adres';
+import { datum } from './opmaak';
 import {
   type Document,
   DOCUMENTSOORTEN,
@@ -130,7 +131,11 @@ export function DocumentenScherm({ id, peildatum }: { id: string; peildatum: str
     void laad();
   }, [laad]);
 
-  /** Zet een document uit een antwoord van de API in de lijst: vervangt hetzelfde document, of voegt het toe. */
+  /**
+   * Zet een document uit een antwoord van de API in de lijst: vervangt hetzelfde document, of voegt het toe. Het
+   * antwoord op vrijgeven of toevoegen heeft geen `bewaring`; dan blijft wat de lijst voor dat document gaf, zodat
+   * de bewaring niet van het scherm verdwijnt als het enige document wordt vrijgegeven.
+   */
   function zetInDeLijst(document: Document) {
     zetStand((huidig) => {
       if (huidig.soort !== 'gevonden') return huidig;
@@ -138,7 +143,9 @@ export function DocumentenScherm({ id, peildatum }: { id: string; peildatum: str
       return {
         soort: 'gevonden',
         documenten: bestaat
-          ? huidig.documenten.map((d) => (d.id === document.id ? document : d))
+          ? huidig.documenten.map((d) =>
+              d.id === document.id ? { ...document, bewaring: document.bewaring ?? d.bewaring } : d,
+            )
           : [...huidig.documenten, document],
       };
     });
@@ -233,6 +240,35 @@ interface LijstProps {
 
 const knopId = (document: Document) => `vrijgeven-${document.id}`;
 
+// R-034 van archief (B-052 par. 1.5): een document heeft geen eigen bewaartermijn; het neemt de categorie, de
+// grondslag en de vroegste dag van vernietigen van de zaak over. De API geeft dat per document in de lijst, voor elk
+// document hetzelfde; het scherm toont het één keer en rekent niets uit. Een document dat net is toegevoegd of
+// vrijgegeven, komt uit een ander antwoord en heeft het veld niet: dan telt wat de lijst gaf.
+function BewarenVanDeDocumenten({ documenten }: { documenten: readonly Document[] }) {
+  const bewaring = documenten.find((d) => d.bewaring !== undefined)?.bewaring;
+  if (bewaring === undefined) return null;
+  if (bewaring === null) {
+    return (
+      <Paragraph>
+        Bewaren en vernietigen: geen categorie. De documenten volgen de zaak, en die heeft nog geen bewaartermijn.
+      </Paragraph>
+    );
+  }
+  return (
+    <>
+      <Paragraph>Bewaren en vernietigen: de documenten volgen de zaak.</Paragraph>
+      <dl className="uitvoeringsplatform-gegevens">
+        <dt>Categorie</dt>
+        <dd>{`${bewaring.categorie.nummer} ${bewaring.categorie.omschrijving}`}</dd>
+        <dt>Grondslag</dt>
+        <dd>{bewaring.grondslag}</dd>
+        <dt>Vroegste dag van vernietigen</dt>
+        <dd>{datum(bewaring.vroegsteDagVanVernietigen)}</dd>
+      </dl>
+    </>
+  );
+}
+
 function Lijst({ id, documenten, onVrijgegeven, onAlVrijgegeven, onOnzeker, onNietGevonden, onFout }: LijstProps) {
   // Het document waarvoor de bevestiging open staat; vrijgeven kan niet terug, dus eerst bevestigen [P].
   const [bevestigen, zetBevestigen] = useState<Document | null>(null);
@@ -320,6 +356,7 @@ function Lijst({ id, documenten, onVrijgegeven, onAlVrijgegeven, onOnzeker, onNi
               ],
             }))}
           />
+          <BewarenVanDeDocumenten documenten={documenten} />
         </>
       )}
       {bevestigen && (

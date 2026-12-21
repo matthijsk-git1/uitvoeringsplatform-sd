@@ -38,7 +38,7 @@ Verkennen -> plan -> tests eerst -> bouwen -> verifieren -> documenteren.
 - Kleine stappen, kleine commits, conventionele commitberichten.
 - Een pull request open je als draft. Zet hem op "klaar voor review" als het werk af is en de lichte jobs
   groen zijn; haal `main` daarna niet meer zelf binnen. Op een draft, en op een branch die achterloopt op
-  `main`, slaan de zware jobs over (`omgeving`, `schermenboek`, `cluster`, `images`, `images-van-anderen`); bijwerken met
+  `main`, slaan de zware jobs over (`omgeving`, `omgeving-browser`, `schermenboek`, `cluster`, `images`, `images-van-anderen`); bijwerken met
   `main` start de volle run en hoort bij wie merget. Heb je de zware jobs eerder nodig: het label `volle-run`
   (ADR-0021, aanvulling 2026-12-09, de poort).
 - Consequente ontwerpkeuze: ADR in `docs/adr/` (skill `adr`).
@@ -158,20 +158,20 @@ TypeScript strict; geen `any` zonder reden in een commentaar.
   `scripts/ci/test-cluster-nodig.sh`, in `pnpm controle`)
 - `bash scripts/ci/wijzigingen.sh`: de job `wijzigingen` van `ci.yml`: zegt per job `ja` of `nee`; elke job draait
   tenzij hij `nee` krijgt, en ook als `wijzigingen` faalt. Op een PR naar de paden (`cluster`: `cluster-nodig.sh`;
-  `omgeving`, `schermenboek` en `images`: `zware-jobs-nodig.sh`, alleen `nee` als elk pad onder `docs/` valt of een `.md` in de root
+  `omgeving`, `omgeving-browser`, `schermenboek` en `images`: `zware-jobs-nodig.sh`, alleen `nee` als elk pad onder `docs/` valt of een `.md` in de root
   is; `images-van-anderen`: `images-van-anderen-nodig.sh`); `controles` en de scans draaien daar altijd. Daarna de poort
-  (`scripts/ci/poort.mjs`): de zware jobs (`images`, `cluster`, `images-van-anderen`, `omgeving`, `schermenboek`) slaan over zolang de
+  (`scripts/ci/poort.mjs`): de zware jobs (`images`, `cluster`, `images-van-anderen`, `omgeving`, `omgeving-browser`, `schermenboek`) slaan over zolang de
   PR niet gemerged kan worden: een draft, of achter op main (live uit de API; bij twijfel open). Met het label
   `volle-run` draaien ze wel; `ci.yml` start ook op `ready_for_review`. Op main slaat
   een job over als hij op de PR al groen was op precies dezelfde inhoud (`scripts/ci/al-groen.mjs`: een merge van een
   bijgewerkte PR, dezelfde tree als de PR-head, de laatste uitslag van die job geslaagd en jonger dan 24 uur; een
   squash, een directe push of een API die niet antwoordt: alles draait); raakt de push alleen documentatie (de paden
-  tussen `VOOR` en `SHA`, dezelfde regel als `zware-jobs-nodig.sh`), dan slaan `omgeving`, `schermenboek`, `images` en `cluster` ook
+  tussen `VOOR` en `SHA`, dezelfde regel als `zware-jobs-nodig.sh`), dan slaan `omgeving`, `omgeving-browser`, `schermenboek`, `images` en `cluster` ook
   over (aanvulling 2026-12-10). In de dagelijkse schedule (dinsdag tot en
   met zondag) alleen `kwetsbaarheden` en `images`; maandag en handmatig alles. Een nieuwe job in `ci.yml` krijgt
   dezelfde `needs` en `if`, een output en een regel in `JOBS`; de test bewaakt dat, en de cron. Geeft ook
   `cluster_scenarios` (`cluster` of `alle`): welke scenario's de job `cluster` draait. Leest `GEBEURTENIS`,
-  `BASE`, `HEAD`, `PR`, `REF`, `SHA`, `VOOR`, `SCHEMA` en `GH_TOKEN` (ADR-0021, aanvullingen 2026-12-08, 2026-12-09, 2026-12-10 en 2026-12-12;
+  `BASE`, `HEAD`, `PR`, `REF`, `SHA`, `VOOR`, `SCHEMA` en `GH_TOKEN` (ADR-0021, aanvullingen 2026-12-08, 2026-12-09, 2026-12-10, 2026-12-12 en 2026-12-21;
   getest in `scripts/ci/test-wijzigingen.sh`, `test-al-groen.sh`, `test-poort.sh` en `test-zware-jobs-nodig.sh`, in
   `pnpm controle`; vereist git, node en `gh`)
 - `node scripts/ci/actions-verbruik.mjs [--van JJJJ-MM-DD] [--tot JJJJ-MM-DD]`: het verbruik van GitHub Actions over
@@ -195,8 +195,12 @@ TypeScript strict; geen `any` zonder reden in een commentaar.
   (een ronde per gemeente, de probe, netjes stoppen, geen BSN in de log; ADR-0038), start de BFF
   van het portaal en het portaal en controleert dat met axe op elk scherm, op telefoon- en
   laptopformaat, zonder horizontaal scrollen (ADR-0026), toetst Terug na uitloggen in werkplek en portaal
-  (`terug-na-uitloggen`, VS8), en ruimt op (CI-job `omgeving`; vereist
-  Docker, jq, `pnpm install` en de poorten 5173 en 5174 vrij)
+  (`terug-na-uitloggen`, VS8), en ruimt op (vereist
+  Docker, jq, `pnpm install` en de poorten 5173 en 5174 vrij). In CI twee jobs, elk met een eigen omgeving
+  (`OMGEVING_DEEL`, ADR-0021, aanvulling 2026-12-21): `omgeving` draait alles behalve de specificaties via de browser
+  (`basis`), `omgeving-browser` zet de omgeving op en draait alleen de specificaties via de browser (`browser`); zonder
+  `OMGEVING_DEEL` alles, een andere waarde faalt. Niet tegelijk in één omgeving: testgebruikers en inloglimiet zijn
+  gedeeld (LES-0011, LES-0016)
 - `pnpm --filter @uitvoeringsplatform/acceptatietests terug-na-uitloggen`: Kees in het portaal en Fatima in de
   werkplek loggen uit en gaan Terug; de HTML moet `Cache-Control: no-store` hebben en daarna staan er geen
   gegevens en geen knop Uitloggen meer (dreigingsmodel `verslag.md` I5, VS8). In de volledige Chromium
@@ -204,7 +208,7 @@ TypeScript strict; geen `any` zonder reden in een commentaar.
   `PORTAAL_URL`); draait in `pnpm controle:omgeving` en `pnpm cluster:specificaties`
 - `BROWSER_SPOREN=<map>` bij de specificaties via de browser, bij axe en bij `terug-na-uitloggen`: bij een fout een
   Playwright-trace (zip) en een schermafdruk per pagina in die map; in CI een artefact als de job
-  `omgeving` of `cluster` faalt
+  `omgeving`, `omgeving-browser` of `cluster` faalt
 - `pnpm schermenboek`: bouwt werkplek en portaal en het overzicht van de bouwstenen (`packages/design-system/overzicht/`,
   met de vite van de werkplek; app `bouwstenen`), start ze in `vite preview` op een vrije poort (naast `pnpm lokaal`)
   met een nagebootste BFF (`page.route`) en legt elk scherm in elke toestand vast in `docs/ontwerp/schermen/`
@@ -468,7 +472,7 @@ zijn, gaan er elk kwartaal weer uit.)
 - Geef een script geen naam die ook een pnpm- of npm-commando is (`ci`, `install`, ...);
   `pnpm ci` voert het script niet uit (LES-0001; geborgd doordat CI `pnpm controle` aanroept).
 - Een groene check bewijst alleen iets over wat hij uitvoert. Wijzigingen in `infra/compose/`
-  (ook van Dependabot) pas mergen als de job `omgeving` groen is (LES-0003; geborgd in
+  (ook van Dependabot) pas mergen als de jobs `omgeving` en `omgeving-browser` groen zijn (LES-0003; geborgd in
   `scripts/ci/test-omgeving.sh`).
 - Zet `enableServiceLinks: false` op elke pod: anders zet Kubernetes per Service variabelen als
   `BFF_PORT=tcp://...` in de omgeving (LES-0004; geborgd in `scripts/ci/controleer-k8s-pods.mjs`,

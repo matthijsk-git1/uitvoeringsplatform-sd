@@ -118,7 +118,7 @@ export async function takenBij(ingelogd: IngelogdePagina, melding: string): Prom
   const kaart = pagina.getByRole('region', { name: 'Taken' });
   const tabel = kaart.getByRole('table');
   const geen = kaart.getByText('Er zijn geen taken bij deze melding.');
-  const eerder = kaart.getByText(/^Afgehandelde taken /);
+  const eerder = kaart.locator('summary').filter({ hasText: /^Afgehandelde taken / });
   await tabel.or(geen).or(eerder).first().waitFor();
   if (await geen.isVisible()) return [];
   // Een taak kan intussen afgehandeld zijn. Lees beide groepen via dezelfde bediening als de consulent.

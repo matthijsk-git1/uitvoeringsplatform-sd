@@ -1,5 +1,6 @@
 import { type Kysely, sql, type Transaction } from 'kysely';
 import { Migrator, type MigrationProvider } from 'kysely/migration';
+import { verwijderZaakMetPersonen } from '../archief/adapters/database/vernietig-opslag.js';
 import type { GemeenteId } from '../gemeente/gemeente.js';
 import { VOORKEUR_OPNIEUW_INSTELLEN } from '../wmo-melding/domain/bericht.js';
 import type { Doel } from '../wmo-melding/domain/doel.js';
@@ -13,6 +14,9 @@ import type { Doel } from '../wmo-melding/domain/doel.js';
 // persoons-ID; dat is een raadpleging, met een auditregel per getoonde persoon (besluit B8, LES-0009).
 // Het herstel leest de tabel persoon, zoals de migraties: het zet de hele database terug, ook de tabellen van
 // personen (ADR-0025, aanvulling 2026-12-04; besluit B7).
+// Vernietigd blijft vernietigd (R-036, ST7; ADR-0041, optie 5A): de oordelen, de verklaringen van vernietiging en de
+// lijst van objecten die nog weg moeten, blijven zoals ze vóór het herstel waren, en elke zaak met een verklaring die
+// de back-up terugbracht, gaat in dezelfde transactie opnieuw weg, met een auditregel per zaak.
 
 /** Een fout in de invoer of in de stand van de database; de tekst noemt geen gegevens, alleen wat er mis is. */
 export class HerstelGeweigerd extends Error {
@@ -64,7 +68,17 @@ export interface HerstelUitkomst {
    * berichtidentificatie die al naar de aanbieder ging, wordt niet opnieuw uitgegeven.
    */
   reeksenVerder: string[];
+  /** Oordelen en verklaringen van vernietiging van na de back-up, teruggezet (ADR-0041, optie 5A). */
+  oordelenBewaard: number;
+  verklaringenBewaard: number;
+  /** Zaken met een verklaring die de back-up terugbracht en die het herstel opnieuw vernietigde; alleen het ID. */
+  opnieuwVernietigd: string[];
 }
+
+/** De auditregel per zaak die het herstel opnieuw vernietigt [P]. */
+export const HANDELING_OPNIEUW_VERNIETIGEN = 'opnieuw vernietigen na herstel';
+/** Het doel van die regel (R-005: de beheerrol; ADR-0041, optie 2A). */
+const DOEL_VERNIETIGEN: Doel = 'bewaartermijn bewaken';
 
 /**
  * Reeksen waarvan een waarde het platform verlaat (R-031, R-033: het toewijzingsnummer en de identificatie van een
@@ -359,11 +373,42 @@ async function schemaOpnieuw(trx: Transaction<unknown>): Promise<string[]> {
   return rows.map((r) => r.statement);
 }
 
-async function kolommenVanAudit(trx: Transaction<unknown>): Promise<string[]> {
+async function kolommenVan(trx: Transaction<unknown>, relatie: string): Promise<string[]> {
   const { rows } = await sql<{ attname: string }>`
     select attname from pg_attribute
-    where attrelid = 'public.audit'::regclass and attnum > 0 and not attisdropped order by attnum`.execute(trx);
+    where attrelid = ${relatie}::regclass and attnum > 0 and not attisdropped order by attnum`.execute(trx);
   return rows.map((r) => r.attname);
+}
+
+const kolommenVanAudit = (trx: Transaction<unknown>): Promise<string[]> => kolommenVan(trx, 'public.audit');
+
+/**
+ * De tabellen die de vernietiging overleven, met de kolom waarop een rij herkend wordt (migratie 0038). Vaste namen;
+ * ze komen als identifier in de SQL.
+ */
+const VERNIETIGING_BEWAREN = [
+  { tabel: 'vernietigingsoordeel', bewaard: 'oordeel_bewaard', sleutel: 'volgnummer' },
+  { tabel: 'vernietigingsverklaring', bewaard: 'verklaring_bewaard', sleutel: 'zaak' },
+] as const;
+
+/** Zet de rijen van vóór het herstel terug die de back-up niet heeft. Geeft het aantal. */
+async function zetTerug(
+  trx: Transaction<unknown>,
+  { tabel, bewaard, sleutel }: (typeof VERNIETIGING_BEWAREN)[number],
+): Promise<number> {
+  const namen = await kolommenVan(trx, `public.${tabel}`);
+  // nosemgrep: scripts.ci.semgrep.regels.kysely-sql-zonder-parameters -- kolomnamen uit pg_attribute en vaste tabelnamen (VERNIETIGING_BEWAREN), als identifier gequote
+  const kolommen = sql.join(namen.map((k) => sql.id(k)));
+  // nosemgrep: scripts.ci.semgrep.regels.kysely-sql-zonder-parameters -- kolomnamen uit pg_attribute en vaste tabelnamen (VERNIETIGING_BEWAREN), als identifier gequote
+  const bKolommen = sql.join(namen.map((k) => sql.id('b', k)));
+  const { rows } = await sql<{ aantal: string }>`
+    with terug as (
+      insert into ${sql.id('public', tabel)} (${kolommen})
+      select ${bKolommen} from ${sql.id('pg_temp', bewaard)} b
+      where not exists (select 1 from ${sql.id('public', tabel)} t where t.${sql.id(sleutel)} = b.${sql.id(sleutel)})
+      returning 1)
+    select count(*) as aantal from terug`.execute(trx);
+  return Number(rows[0]?.aantal ?? 0);
 }
 
 export interface HerstelOpties {
@@ -409,6 +454,16 @@ export async function herstel(db: Kysely<any>, opties: HerstelOpties): Promise<H
     const reeksenVoor = new Map<string, bigint | null>();
     for (const reeks of REEKSEN_DIE_NIET_TERUG_GAAN) reeksenVoor.set(reeks, await volgendeVan(trx, reeks));
     await sql`create temp table audit_bewaard on commit drop as select * from public.audit`.execute(trx);
+    // De vernietiging overleeft het herstel (ADR-0041, optie 5A). Wie een oordeel of een verklaring schrijft, schrijft
+    // in dezelfde transactie een auditregel en wacht dus op de lock van stap 1: er gaat hier niets verloren.
+    await sql`create temp table oordeel_bewaard on commit drop as select * from public.vernietigingsoordeel`.execute(
+      trx,
+    );
+    await sql`create temp table verklaring_bewaard on commit drop
+      as select * from public.vernietigingsverklaring`.execute(trx);
+    await sql`create temp table object_bewaard on commit drop as select * from public.te_vernietigen_object`.execute(
+      trx,
+    );
     const opnieuw = await schemaOpnieuw(trx);
 
     // 3. Het schema public weg en opnieuw, met dezelfde eigenaar, grants en hetzelfde commentaar.
@@ -489,6 +544,38 @@ export async function herstel(db: Kysely<any>, opties: HerstelOpties): Promise<H
       await sql`select setval(${`public.${reeks}`}::regclass, ${voor.toString()}::bigint, false)`.execute(trx);
       reeksenVerder.push(reeks);
     }
+    // 9c. De oordelen en de verklaringen van na de back-up terug; ze groeien alleen, zoals de audit. Een verklaring
+    // die de back-up ook heeft, krijgt het tijdstip "objecten verwijderd" van vóór het herstel: de objecten zijn weg,
+    // ook al wist de back-up dat nog niet. De lijst van objecten die nog weg moeten, wordt die van vóór het herstel:
+    // het herstel zet de objectopslag niet terug (ADR-0030).
+    const [oordelen, verklaringen] = VERNIETIGING_BEWAREN;
+    const oordelenBewaard = await zetTerug(trx, oordelen);
+    await sql`select setval(pg_get_serial_sequence('public.vernietigingsoordeel', 'volgnummer'),
+      (select coalesce(max(volgnummer), 1) from public.vernietigingsoordeel),
+      (select count(*) > 0 from public.vernietigingsoordeel))`.execute(trx);
+    const verklaringenBewaard = await zetTerug(trx, verklaringen);
+    await sql`update public.vernietigingsverklaring v set objecten_verwijderd_op = b.objecten_verwijderd_op
+      from pg_temp.verklaring_bewaard b
+      where b.zaak = v.zaak and v.objecten_verwijderd_op is null and b.objecten_verwijderd_op is not null`.execute(trx);
+    await sql`delete from public.te_vernietigen_object`.execute(trx);
+    await sql`insert into public.te_vernietigen_object (zaak, objectsleutel)
+      select zaak, objectsleutel from pg_temp.object_bewaard`.execute(trx);
+
+    // 9d. Vernietigd blijft vernietigd: elke zaak met een verklaring die de back-up terugbracht, gaat opnieuw weg,
+    // met de persoon waar daarna niets meer naar wijst, en met een auditregel per zaak. De auditregels van de zaak
+    // zelf blijven (ST6).
+    const { rows: terug } = await sql<{ zaak: string }>`
+      select v.zaak from public.vernietigingsverklaring v
+      where exists (select 1 from public.melding m where m.id = v.zaak) order by v.zaak`.execute(trx);
+    const opnieuwVernietigd: string[] = [];
+    for (const { zaak } of terug) {
+      await verwijderZaakMetPersonen(trx, zaak);
+      await sql`insert into public.audit (gemeente, actor, actortype, handeling, objecttype, object_id, doel)
+        values (${opties.gemeente}, current_user, 'beheer', ${HANDELING_OPNIEUW_VERNIETIGEN}, 'melding', ${zaak},
+          ${DOEL_VERNIETIGEN})`.execute(trx);
+      opnieuwVernietigd.push(zaak);
+    }
+
     const laatste = standNa.at(-1) ?? null;
     const handeling =
       `herstel uit ${opties.naam}, stand ${standBackUp ?? 'geen'}` +
@@ -552,6 +639,9 @@ export async function herstel(db: Kysely<any>, opties: HerstelOpties): Promise<H
       opnieuwInstellen,
       zonderPersoon,
       reeksenVerder,
+      oordelenBewaard,
+      verklaringenBewaard,
+      opnieuwVernietigd,
     };
   });
 }

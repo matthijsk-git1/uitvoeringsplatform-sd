@@ -140,6 +140,14 @@ het alleen wat het zou doen.
   nog een document naar wijst, blijft staan [P]. Mislukt er een, dan eindigt het commando met een fout en maakt
   een volgende run het af. Met `--voer-uit` moet de sleutel beheer er zijn vóór er iets in de database gebeurt; een
   proef vraagt de objectopslag niets (ADR-0030, aanvulling 2026-12-21).
+- Aanvulling (2026-12-21, stap C6, het herstel): `herstel()` bewaart vóór het terugzetten de oordelen, de
+  verklaringen en de lijst `te_vernietigen_object`, en zet ze daarna terug: wat de back-up niet heeft erbij, het
+  tijdstip "objecten verwijderd" van vóór het herstel, en de lijst zoals ze was (het herstel zet de objectopslag
+  niet terug). Daarna gaat elke zaak met een verklaring die de back-up terugbracht opnieuw weg, met de persoon waar
+  niets meer naar wijst, en met een auditregel `opnieuw vernietigen na herstel` per zaak [P] (actortype `beheer`,
+  doel `bewaartermijn bewaken`). Alles in de ene transactie van het herstel. De uitvoer noemt aantallen; `herstel.sh`
+  meldt het. `test-herstel-schema.sh`, geval 7, toetst het, ook een tweede herstel uit dezelfde back-up; de
+  gevallen 1 en 2 een back-up van vóór migratie 0038.
 
 ## Gevolgen
 

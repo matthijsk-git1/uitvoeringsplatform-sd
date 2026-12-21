@@ -108,6 +108,27 @@ async function verwijderLozeHerkomst(trx: Trx, personen: Personenverwijderaar, h
   if (rows[0]?.koppelt === false) await personen.verwijderHerkomstZonderPersoon(herkomst);
 }
 
+/**
+ * Alles wat bij de zaak hoort weg, en elke persoon van de zaak waar daarna niets meer naar wijst. Geeft het aantal
+ * verwijderde personen. Ook het herstel gebruikt dit, als de beheerrol, om een zaak met een verklaring opnieuw te
+ * vernietigen (ADR-0041, optie 5A).
+ */
+export async function verwijderZaakMetPersonen(trx: Trx, melding: string): Promise<{ readonly personen: number }> {
+  const personenopslag = personenverwijderaarIn(trx);
+  const { personen, herkomsten } = await verwijderRijenVanZaak(trx, melding);
+  let weg = 0;
+  for (const persoon of personen) {
+    const vanPersoon = await verwijderPersoonZonderZaak(trx, personenopslag, persoon);
+    if (vanPersoon === undefined) continue;
+    weg += 1;
+    herkomsten.push(...vanPersoon);
+  }
+  for (const herkomst of [...new Set(herkomsten)].sort()) {
+    await verwijderLozeHerkomst(trx, personenopslag, herkomst);
+  }
+  return { personen: weg };
+}
+
 function opslagIn(trx: Trx, gemeente: GemeenteId): Vernietigopslag {
   return {
     categorieen: () => leesCategorieen(trx),
@@ -216,21 +237,7 @@ function opslagIn(trx: Trx, gemeente: GemeenteId): Vernietigopslag {
           .execute();
       }
     },
-    verwijderZaak: async (melding) => {
-      const personenopslag = personenverwijderaarIn(trx);
-      const { personen, herkomsten } = await verwijderRijenVanZaak(trx, melding);
-      let weg = 0;
-      for (const persoon of personen) {
-        const vanPersoon = await verwijderPersoonZonderZaak(trx, personenopslag, persoon);
-        if (vanPersoon === undefined) continue;
-        weg += 1;
-        herkomsten.push(...vanPersoon);
-      }
-      for (const herkomst of [...new Set(herkomsten)].sort()) {
-        await verwijderLozeHerkomst(trx, personenopslag, herkomst);
-      }
-      return { personen: weg };
-    },
+    verwijderZaak: (melding) => verwijderZaakMetPersonen(trx, melding),
     // Actortype `beheer` en als actor de databaserol, zoals het herstel (herstel.ts); nooit een naam.
     schrijfAudit: async (handeling, zaak) => {
       await sql`

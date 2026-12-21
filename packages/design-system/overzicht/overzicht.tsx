@@ -12,6 +12,7 @@ import { Kop } from '../src/Kop';
 import { Mededeling } from '../src/Mededeling';
 import { Tabel } from '../src/Tabel';
 import { Veld } from '../src/Veld';
+import { WerkvoorraadVoorbeeld } from './WerkvoorraadVoorbeeld';
 
 // Het overzicht van de bouwstenen in `src/`, elk met een voorbeeld, voor het schermenboek
 // (`tests/schermenboek/bouwstenen/`). Wat elke bouwsteen is en wanneer je hem kiest, staat in de README ernaast.
@@ -143,8 +144,7 @@ function Overzicht() {
 const wortel = document.getElementById('root');
 if (!wortel) throw new Error('Element #root ontbreekt in index.html');
 
-createRoot(wortel).render(
-  <StrictMode>
-    <Overzicht />
-  </StrictMode>,
-);
+const werkvoorraad = new URLSearchParams(window.location.search).get('voorbeeld') === 'werkvoorraad';
+if (werkvoorraad) document.title = 'Mijn werkvoorraad · Bouwstenen';
+
+createRoot(wortel).render(<StrictMode>{werkvoorraad ? <WerkvoorraadVoorbeeld /> : <Overzicht />}</StrictMode>);

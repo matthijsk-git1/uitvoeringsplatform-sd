@@ -1,4 +1,4 @@
-# GC-171: De inwoner stemt bij het aanvragen alsnog in met berichten via het portaal (concept)
+# GC-171: De inwoner stemt bij het aanvragen alsnog in met berichten via het portaal
 
 - Regel: R-025 (de aanvraag); R-021; R-030
 - Bron: B-007 art. 2:8 lid 1 (uitdrukkelijk kenbaar maken) en art. 2:17 [F]; B-001 art. 2.3.5 lid 2 [F]; dat de
@@ -25,4 +25,4 @@
     dan nog niet worden bekendgemaakt (R-030).
   - Wordt de aanvraag geweigerd (R-016, een tweede aanvraag), dan wordt de instemming niet vastgelegd.
   - [Q] Wie al aanvroeg zonder in te stemmen, kan daarna niet alsnog instemmen: daar is geen scherm voor.
-- Opgesteld door / datum: voorstel, nog niet beoordeeld (Claude Code, open punten van stap 8, 2026-12-20)
+- Opgesteld door / datum: Matthijs / 2026-12-21

@@ -15,7 +15,7 @@ export async function werkvoorraad(
   const pagina = await ingelogd();
   await pagina.goto(werkplek(peildatum ? `/?peildatum=${peildatum}` : '/'));
   const tabel = pagina.getByRole('table', { name: /Werkvoorraad/ });
-  const leeg = pagina.getByText('Er zijn geen meldingen aan jou toegewezen.');
+  const leeg = pagina.getByText('Er zijn geen open meldingen aan jou toegewezen.');
   await tabel.or(leeg).waitFor();
   if (await leeg.isVisible()) return [];
 

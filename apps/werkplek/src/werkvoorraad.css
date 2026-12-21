@@ -1,10 +1,3 @@
-.werkvoorraad {
-  margin-inline: -1.5rem;
-  padding: 1.5rem;
-  background-color: var(--uitvoeringsplatform-color-vlak);
-  line-height: 1.5;
-}
-
 .werkvoorraad__titel {
   display: flex;
   flex-wrap: wrap;
@@ -41,24 +34,6 @@
 
 .werkvoorraad__volgorde {
   margin-block: 0 1rem;
-}
-
-.werkvoorraad a {
-  display: inline-block;
-  padding-block: 0.25rem;
-  font-weight: 600;
-}
-
-@media (max-width: 30rem) {
-  .werkvoorraad {
-    margin-inline: -1rem;
-    padding-inline: 1rem;
-  }
-}
-
-/* Laat een nummer of uitleg afbreken, maar houd de korte kolomkoppen leesbaar. */
-.werkvoorraad th {
-  overflow-wrap: normal;
 }
 
 @container tabel (min-width: 64rem) {

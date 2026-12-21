@@ -21,6 +21,7 @@ import {
   type Termijnkeuze,
   zoeksleutel,
 } from './werkvoorraadselectie';
+import './overzicht.css';
 import './werkvoorraad.css';
 
 const KOLOMMEN = [
@@ -111,7 +112,7 @@ export function WerkvoorraadScherm({ peildatum }: { peildatum: string | undefine
   const geenResultaat = zoekterm ? 'Geen meldingen gevonden.' : 'Geen meldingen met deze termijnstatus.';
 
   return (
-    <div className="uitvoeringsplatform-thema uitvoeringsplatform-werkplek werkvoorraad">
+    <div className="uitvoeringsplatform-thema uitvoeringsplatform-werkplek werkplek-overzicht werkvoorraad">
       <div className="werkvoorraad__titel">
         <Heading level={1}>Werkvoorraad</Heading>
         {werkvoorraad && <span>Peildatum {datum(werkvoorraad.peildatum)}.</span>}
@@ -132,7 +133,13 @@ export function WerkvoorraadScherm({ peildatum }: { peildatum: string | undefine
           De werkvoorraad kon niet worden opgehaald. Vernieuw de pagina om het opnieuw te proberen.
         </Mededeling>
       )}
-      {werkvoorraad && meldingen.length === 0 && <Paragraph>Er zijn geen meldingen aan jou toegewezen.</Paragraph>}
+      {werkvoorraad && meldingen.length === 0 && (
+        <Kaart variant="overzicht" titel="Toegewezen meldingen">
+          <Paragraph>Er zijn geen open meldingen aan jou toegewezen.</Paragraph>
+          <Paragraph>Ook bij een afgeronde melding kan nog een taak openstaan.</Paragraph>
+          <Link href={metPeildatum('/taken', peildatum)}>Bekijk mijn taken</Link>
+        </Kaart>
+      )}
       {meldingen.length > 0 && (
         <>
           <Keuzegroep

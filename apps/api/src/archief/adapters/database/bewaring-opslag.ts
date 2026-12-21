@@ -13,8 +13,8 @@ import type { Bewaarcategorie, Resultaat, Vastleggingsspoor } from '../../domain
 // - `toewijzing`: haar melding; `uitgaand bericht`: de toewijzing van het bericht, en dan haar melding;
 // - `correctieverzoek`: via het verslag de melding;
 // - `bericht`: de melding van het bericht, als het bij een melding hoort.
-// Regels op `persoon`, `kennisgeving`, `contactmoment`, `raadplegingen`, `team`, `medewerker`, `inlog` en `database`
-// horen niet bij één zaak (R-034: de persoon en het contactmoment hebben geen eigen termijn) en komen hier niet.
+// Regels op `persoon`, `kennisgeving`, `contactmoment`, `raadplegingen`, `team`, `teamlid`, `medewerker`, `inlog` en
+// `database` horen niet bij één zaak (R-034: de persoon en het contactmoment hebben geen eigen termijn) en komen hier niet.
 // OBJECTTYPES_VAN_DE_ZAAK en GEEN_ZAAK noemen ze; een test eist dat elk objecttype dat de API schrijft in één van de
 // twee staat, anders telt een nieuwe soort stil niet mee en is de dag te vroeg.
 //
@@ -40,6 +40,8 @@ export const GEEN_ZAAK = [
   'contactmoment',
   'raadplegingen',
   'team',
+  // De trigger van migratie 0026 schrijft de wijziging van een lidmaatschap met de tabelnaam als objecttype.
+  'teamlid',
   'medewerker',
   'inlog',
   'database',

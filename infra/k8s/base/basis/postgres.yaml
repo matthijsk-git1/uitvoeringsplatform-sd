@@ -67,7 +67,8 @@ spec:
             - name: POSTGRES_DB
               value: beheer
           # Voor het init-script: APP_<GEMEENTE>_PASSWORD, KENNISGEVER_<GEMEENTE>_PASSWORD,
-          # TEAMBEHEER_<GEMEENTE>_PASSWORD (ADR-0035) en KETENVERZENDER_<GEMEENTE>_PASSWORD (ADR-0038).
+          # TEAMBEHEER_<GEMEENTE>_PASSWORD (ADR-0035), KETENVERZENDER_<GEMEENTE>_PASSWORD (ADR-0038) en
+          # VERNIETIGER_<GEMEENTE>_PASSWORD (ADR-0041).
           envFrom:
             - secretRef:
                 name: database-gemeenten
@@ -77,6 +78,8 @@ spec:
                 name: database-teambeheer
             - secretRef:
                 name: database-ketenverzender
+            - secretRef:
+                name: database-vernietiger
           ports:
             - name: postgres
               containerPort: 5432

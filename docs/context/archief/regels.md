@@ -133,7 +133,8 @@ Labels: [F] feit met bron, [P] voorstel of eigen productregel, [A] aanname, [Q] 
   - [Q] Moet de procesbeschrijving van B-038 art. 4.1 een document van de gemeente zijn, naast wat het systeem
     afdwingt? Archiefcollega.
 - Golden cases: nog geen. Concepten V-V1 tot en met V-V4 en V-V6.
-- Code: nog geen.
+- Code: nog geen route. Het doel `bewaartermijn bewaken` staat in R-005 (`apps/api/src/wmo-melding/domain/doel.ts`);
+  de tabel `vernietigingsoordeel` in migratie 0038.
 
 ## R-036 Vernietigen en de verklaring
 
@@ -185,4 +186,5 @@ Labels: [F] feit met bron, [P] voorstel of eigen productregel, [A] aanname, [Q] 
     eerder weg dan de zaak (B-052 par. 1.4 en 1.5: concepten hoeven niet bewaard, opschonen mag)? Nu niet: ze gaan
     met de zaak mee (R-017, `besluit.md` BS-I6, GC-069). Privacy officer en archiefcollega.
 - Golden cases: nog geen. Concepten V-V5 en V-V7 tot en met V-V12.
-- Code: nog geen.
+- Code: nog geen commando. De tabellen `vernietigingsverklaring` en `te_vernietigen_object` en de rol
+  `vernietiger_<gemeente>` staan in migratie 0038; de rol mag nog niets van een zaak lezen of verwijderen.

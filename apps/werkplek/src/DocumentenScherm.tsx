@@ -131,7 +131,11 @@ export function DocumentenScherm({ id, peildatum }: { id: string; peildatum: str
     void laad();
   }, [laad]);
 
-  /** Zet een document uit een antwoord van de API in de lijst: vervangt hetzelfde document, of voegt het toe. */
+  /**
+   * Zet een document uit een antwoord van de API in de lijst: vervangt hetzelfde document, of voegt het toe. Het
+   * antwoord op vrijgeven of toevoegen heeft geen `bewaring`; dan blijft wat de lijst voor dat document gaf, zodat
+   * de bewaring niet van het scherm verdwijnt als het enige document wordt vrijgegeven.
+   */
   function zetInDeLijst(document: Document) {
     zetStand((huidig) => {
       if (huidig.soort !== 'gevonden') return huidig;
@@ -139,7 +143,9 @@ export function DocumentenScherm({ id, peildatum }: { id: string; peildatum: str
       return {
         soort: 'gevonden',
         documenten: bestaat
-          ? huidig.documenten.map((d) => (d.id === document.id ? document : d))
+          ? huidig.documenten.map((d) =>
+              d.id === document.id ? { ...document, bewaring: document.bewaring ?? d.bewaring } : d,
+            )
           : [...huidig.documenten, document],
       };
     });

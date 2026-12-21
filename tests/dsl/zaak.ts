@@ -61,6 +61,9 @@ export const NoemtDeZaak = (kenmerken: readonly string[]) =>
 export const OnderzoekInDeZaak = () =>
   Question.about('of het onderzoek is uitgevoerd, volgens de zaak', (actor) => zaakVan(actor).onderzoek);
 
+/** De kaart "Bewaren en vernietigen" van de bekeken zaak (R-034): null als de zaak geen categorie heeft. */
+export const BewaringInDeZaak = () => Question.about('de bewaring van de zaak', (actor) => zaakVan(actor).bewaring);
+
 export const UitersteDatumInDeZaak = (melding: string) =>
   Question.about(`de uiterste datum van het onderzoek van ${melding}`, (actor) => zaakVan(actor, melding).einddatum);
 

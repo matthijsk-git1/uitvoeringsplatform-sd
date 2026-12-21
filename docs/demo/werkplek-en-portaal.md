@@ -204,6 +204,31 @@ Ook te zien:
   keuzevakje; daarna kan het besluit wel worden bekendgemaakt.
 - **Heuvelstad toetst niet:** Iris biedt aan "om vast te stellen" en Hanna (besluitvormer) stelt vast zonder toets.
 
+### Bewaren en vernietigen (werkplek, portaal en de opdrachtregel)
+
+Na de bekendmaking hierboven is de zaak van Kees afgerond met een toekenning. Daarmee heeft ze een categorie uit het
+selectiebesluit en een bewaartermijn (R-034, ADR-0040).
+
+1. Fatima, op de zaak van Kees: de kaart **Bewaren en vernietigen**, met de categorie "8.1.1 Wmo-voorziening
+   verstrekt", de grondslag "Wmo 2015 art. 5.3.4", de **Laatste wijziging** (vandaag) en de **Vroegste dag van
+   vernietigen** (vandaag over vijftien jaar). Bij een melding die nog loopt zegt de kaart "Geen categorie".
+2. Fatima, **Documenten** van dezelfde zaak: onder de tabel staat dat de documenten de categorie en de dag van de
+   zaak overnemen. Voeg een document toe en ga terug naar de zaak: de laatste wijziging blijft vandaag; alleen
+   bekijken verschuift niets.
+3. Kees, op zijn melding in het portaal: de kaart **Hoe lang bewaart de gemeente uw gegevens?**, met de termijn en de
+   grondslag en zonder datum. [P] De tekst van die zin is een voorstel.
+4. Tara: **Vernietigingslijst** in de kop. De doelbalk noemt het doel `bewaartermijn bewaken`. De lijst is leeg: een
+   zaak komt er pas op als de vijftien jaar voorbij zijn (R-035). Met een zaak erop geeft Tara per zaak **Akkoord** of
+   kiest ze **Uitzonderen**, met een reden en een einddatum; de werkplek vernietigt niets.
+5. In een terminal, na `pnpm build`: `pnpm --filter @uitvoeringsplatform/api vernietig vlietdorp`. Zonder
+   `--voer-uit` is dat een proef: "proef: er wordt niets vernietigd" en "klaar: zou vernietigen 0 zaken" (R-036,
+   ADR-0041). Het commando leest `.env`, als de rol `vernietiger_vlietdorp`.
+
+Niet te zien met wat `lokaal.sh` zet: een gevulde vernietigingslijst, het akkoord, de uitzondering en een echte
+vernietiging met de verklaring. Die vragen een zaak van vijftien jaar oud. De schermen staan in het schermenboek
+(`docs/ontwerp/schermen/werkplek/vernietigingslijst--*.png`); het vernietigen zelf draait in de specificatie
+`bewaren-en-vernietigen.feature` en in `pnpm cluster:oefen-herstel`, op een zaak die de test zelf maakt.
+
 ### Contactmoment (werkplek)
 
 1. Fatima: **Contactmoment vastleggen** in de kop. Lees de uitleg: een contactmoment is geen melding, start geen
@@ -337,6 +362,9 @@ staat in de stand.
 
 ## Wat niet nagelopen is
 
+- **Bewaren en vernietigen** (toegevoegd op 2026-12-21) is niet in een browser doorlopen: de cloudomgeving had toen
+  geen Docker. De schermen komen uit het schermenboek en de componenttests; het commando is gedraaid tegen een eigen
+  postgres en objectopslag.
 - **Doorlopen op 2026-12-06**, tegen `main` op `12f6bd4`: `pnpm lokaal` in de cloudomgeving (met een zelf gestarte
   `dockerd`; de images kwamen zonder "429 Too Many Requests"), en de stappen in een Chromium die Playwright bestuurde,
   met een script per hoofdstuk (niet in de repository). Gedaan: het hele verhaal in Vlietdorp, de 422 bij toewijzen

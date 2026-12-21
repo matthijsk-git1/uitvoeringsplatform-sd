@@ -22,6 +22,13 @@ export const scherm: Scherm = {
   wie: consulent,
   toestanden: [
     {
+      naam: 'terug-naar-vandaag',
+      beschrijving: 'Vanuit de gevonden zaak M-550 terug naar de eerdere termijnkeuze Vandaag',
+      adres: `${adres('M-550')}#werkvoorraad-vandaag`,
+      bff: { 'GET /api/meldingen/M-550': ok({ ...meldingZonderHulpvraag, id: 'M-550' }) },
+      klaar: (pagina) => pagina.getByRole('region', { name: 'Termijnen' }),
+    },
+    {
       naam: 'hulpvraag-taken-onderzoek-uitgevoerd',
       beschrijving:
         'In behandeling, met hulpvraag, een uitgevoerd onderzoek en taken: van jou of van een collega, een correctieverzoek als link',

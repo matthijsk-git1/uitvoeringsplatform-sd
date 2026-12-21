@@ -1,0 +1,78 @@
+import type { Page } from 'playwright';
+import type { ZaakOpDeVernietigingslijst } from '../../../dsl/poorten.ts';
+import { kalenderdatum } from '../datum.ts';
+import { type Handeling, type IngelogdePagina, werkplek } from './browser.ts';
+
+// Het scherm Vernietigingslijst van de teamleider (`/vernietigingslijst`, R-035). Een zaak staat er bij haar nummer
+// zoals de gemeente het kent. Uitzonderen draait alleen via de API (ALLEEN_VIA_DE_API in tests/scenarios.ts).
+
+const STAND: Readonly<Record<string, ZaakOpDeVernietigingslijst['stand']>> = {
+  'Wacht op controle': 'wacht op controle',
+  Akkoord: 'akkoord',
+};
+
+/** Opent de lijst en wacht tot de tabel, de lege lijst of een fout er staat; `geweigerd` als het scherm er niet is. */
+async function openLijst(ingelogd: IngelogdePagina): Promise<Page | 'geweigerd'> {
+  const pagina = await ingelogd();
+  await pagina.goto(werkplek('/vernietigingslijst'));
+  const kop = pagina.getByRole('heading', { level: 1, name: 'Vernietigingslijst' });
+  const fout = pagina.getByRole('alert');
+  await kop.or(fout).first().waitFor();
+  if (!(await kop.isVisible())) return 'geweigerd';
+  const tabel = pagina.getByRole('table', { name: /^Vernietigingslijst/ });
+  const leeg = pagina.getByText('Er staan geen zaken van jouw teams op de vernietigingslijst.');
+  await tabel.or(leeg).or(fout).first().waitFor();
+  return (await fout.isVisible()) ? 'geweigerd' : pagina;
+}
+
+export const vernietigingslijst: Handeling<'vernietigingslijst'> = async (ingelogd) => {
+  const pagina = await openLijst(ingelogd);
+  if (pagina === 'geweigerd') return 'geweigerd';
+  const tabel = pagina.getByRole('table', { name: /^Vernietigingslijst/ });
+  if ((await tabel.count()) === 0) return [];
+
+  // De teamleider ziet ook zaken van eerdere scenario's: alle cellen in twee keer lezen. De kolommen op hun kop.
+  const koppen = (await tabel.getByRole('columnheader').allInnerTexts()).map((k) => k.trim());
+  const cellen = await tabel.getByRole('cell').allInnerTexts();
+  const kolom = (kop: string): number => {
+    const index = koppen.indexOf(kop);
+    if (index < 0) throw new Error(`De vernietigingslijst heeft geen kolom ${kop}`);
+    return index;
+  };
+  const [zaak, categorie, grondslag, laatste, vanaf, controle] = [
+    kolom('Zaak'),
+    kolom('Categorie'),
+    kolom('Grondslag'),
+    kolom('Laatste wijziging'),
+    kolom('Vernietigen vanaf'),
+    kolom('Controle'),
+  ];
+  const zaken: ZaakOpDeVernietigingslijst[] = [];
+  for (let start = 0; start < cellen.length; start += koppen.length) {
+    const rij = cellen.slice(start, start + koppen.length).map((c) => c.trim());
+    const stand = STAND[rij[controle] ?? ''];
+    if (!stand) throw new Error(`Een onbekende stand op de vernietigingslijst: ${rij[controle]}`);
+    zaken.push({
+      zaak: rij[zaak] ?? '',
+      categorie: (rij[categorie] ?? '').split(' ')[0] ?? '',
+      grondslag: rij[grondslag] ?? '',
+      laatsteWijziging: kalenderdatum(rij[laatste] ?? ''),
+      vroegsteDagVanVernietigen: kalenderdatum(rij[vanaf] ?? ''),
+      stand,
+      tekst: rij.join('\n'),
+    });
+  }
+  return zaken;
+};
+
+/** Akkoord met de knop bij de zaak; de zin in de statusregio zegt of het is vastgelegd. */
+export const geefAkkoordOpVernietigen: Handeling<'geefAkkoordOpVernietigen'> = async (ingelogd, zaak) => {
+  const pagina = await openLijst(ingelogd);
+  if (pagina === 'geweigerd') return 'geweigerd';
+  const knop = pagina.getByRole('button', { name: `Akkoord op het vernietigen van zaak ${zaak}` });
+  if (!(await knop.isVisible())) return 'geweigerd';
+  await knop.click();
+  const status = pagina.getByRole('status');
+  await status.filter({ hasText: /\S/ }).waitFor();
+  return (await status.innerText()).includes('is vastgelegd') ? 'vastgelegd' : 'geweigerd';
+};

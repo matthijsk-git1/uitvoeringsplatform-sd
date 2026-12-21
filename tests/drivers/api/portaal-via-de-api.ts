@@ -2,6 +2,7 @@ import {
   type Bestand,
   type BeschikkingVoorDeInwoner,
   type BevestigingVanDeAanvraag,
+  type BewaartermijnVoorDeInwoner,
   type EigenAanvraag,
   type UitkomstAanvragen,
   type Correctie,
@@ -330,5 +331,22 @@ export class GebruikHetPortaalViaDeApi extends GebruikHetPortaal {
     if (antwoord.status !== 200) throw new Error(`GET /portaal/berichten: ${antwoord.status}`);
     const berichten = (await antwoord.json()) as { melding: string; soort: string }[];
     return berichten.some((b) => b.soort === 'ontvangstbevestiging' && b.melding === melding);
+  }
+
+  // R-034, ST8: "mijn zaak" zegt hoe lang de gemeente bewaart en op grond waarvan, zonder datum.
+  async bewaartermijnBij(melding: string): Promise<BewaartermijnVoorDeInwoner | null> {
+    const pad = `/portaal/meldingen/${encodeURIComponent(melding)}`;
+    const antwoord = await this.#vraag(pad);
+    if (antwoord.status !== 200) throw new Error(`GET ${pad}: ${antwoord.status}`);
+    const { bewaartermijn } = (await antwoord.json()) as {
+      bewaartermijn: { jaren: number; grondslag: string } | null;
+    };
+    if (bewaartermijn === null) return null;
+    return {
+      jaren: bewaartermijn.jaren,
+      grondslag: bewaartermijn.grondslag,
+      // De API geeft alleen de termijn en de grondslag; een datum zou een eigen veld of een waarde JJJJ-MM-DD zijn.
+      noemtEenDatum: /\d{4}-\d{2}-\d{2}/.test(JSON.stringify(bewaartermijn)),
+    };
   }
 }

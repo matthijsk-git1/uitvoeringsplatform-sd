@@ -145,7 +145,11 @@ export class Vernietigen {
     return { gemeente, uitgevoerd: opties.voerUit, vernietigd, geweigerd, bezet, uitgesteld, documenten, personen };
   }
 
-  /** Elke zaak die op de lijst kan staan, en elke zaak waarvan het laatste oordeel een akkoord is. */
+  /**
+   * Elke zaak die op de lijst kan staan, en elke zaak waarvan het laatste oordeel een akkoord is. De zaken met een
+   * akkoord eerst: alleen die kunnen weg. Anders zou een run met meer zaken dan de grens telkens dezelfde zaken zonder
+   * akkoord bekijken en kwamen de zaken met een akkoord daarachter nooit aan de beurt.
+   */
   #aanDeBeurt(gemeente: GemeenteId): Promise<string[]> {
     const vandaag = kalenderdatum(datumInNederland(this.nu()));
     return this.transacties.binnen(gemeente, async (opslag) => {
@@ -155,7 +159,9 @@ export class Vernietigen {
         categorieen.length === 0
           ? []
           : (await opslag.kandidaten()).filter((k) => kanOpDeLijst(k, kortste, vandaag)).map((k) => k.melding);
-      return [...new Set([...opDeLijst, ...(await opslag.zakenMetAkkoord())])].sort();
+      const metAkkoord = [...new Set(await opslag.zakenMetAkkoord())].sort();
+      const zonderAkkoord = [...new Set(opDeLijst)].filter((z) => !metAkkoord.includes(z)).sort();
+      return [...metAkkoord, ...zonderAkkoord];
     });
   }
 

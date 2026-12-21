@@ -423,6 +423,21 @@ describe('R-036 een grens per run (dreigingsmodel VN-D1)', () => {
   });
 });
 
+describe('R-036 de zaken met een akkoord eerst', () => {
+  it('zaken zonder akkoord vóór de grens houden een zaak met akkoord niet tegen', async () => {
+    const { geheugen, vernietigen } = opstelling();
+    for (const n of [1, 2, 3]) geheugen.voegToe(`M-${n}`, afgerond([`P-${n}`]));
+    geheugen.voegToe('M-4', afgerond(['P-4']));
+    geheugen.akkoord('M-4', '2042-02-17T09:00:00+01:00');
+
+    const eerste = await vernietigen.ronde(vlietdorp, { voerUit: true, hoogstens: 2 });
+
+    expect(eerste).toMatchObject({ vernietigd: ['M-4'], uitgesteld: 2 });
+    expect(eerste.geweigerd.map((g) => g.zaak)).toEqual(['M-1']);
+    expect(geheugen.zaken.has('M-4')).toBe(false);
+  });
+});
+
 describe('R-036 zonder `voerUit` verandert er niets', () => {
   it('toont wat een echte run zou doen, en schrijft per bekeken zaak alleen `raadplegen`', async () => {
     const { geheugen, proef } = opstelling();

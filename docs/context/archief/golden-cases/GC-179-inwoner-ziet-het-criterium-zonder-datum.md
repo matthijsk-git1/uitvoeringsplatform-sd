@@ -1,4 +1,4 @@
-# V-B8: De inwoner ziet hoe lang de gemeente bewaart, zonder datum (concept)
+# GC-179: De inwoner ziet hoe lang de gemeente bewaart, zonder datum
 
 - Regel: R-034
 - Bron: B-020 art. 15 lid 1 onder d [F]; ST8 [P].
@@ -17,4 +17,4 @@
 - Toelichting:
   - Concept, opgesteld door Claude Code voor de eigenaar. De golden case schrijft Matthijs.
   - De tekst van de zin stelt Matthijs vast.
-- Opgesteld door / datum: voorstel, nog niet beoordeeld (Claude Code, fase A van stap 10, 2026-12-20)
+- Opgesteld door / datum: Matthijs / 2026-12-21

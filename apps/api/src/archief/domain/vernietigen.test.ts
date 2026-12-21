@@ -4,10 +4,10 @@ import { type BewaringVanZaak, GEEN_CATEGORIE } from './bewaartermijn.js';
 import { besluitOverVernietigen, HANDELING_BIJ_WEIGERING, VERKLARING_VELDEN, verklaringVoor } from './vernietigen.js';
 import type { Vernietigingsoordeel } from './vernietigingslijst.js';
 
-// R-036 Vernietigen en de verklaring (docs/context/archief/regels.md). De cases zijn concepten in
-// docs/context/archief/wacht-op-plan/ (V-V5, V-V6, V-V7); ze krijgen een GC-nummer als Matthijs ze goedkeurt.
+// R-036 Vernietigen en de verklaring (docs/context/archief/regels.md). De cases GC-184, GC-185 en GC-186
+// (docs/context/archief/).
 
-/** De zaak van Kees zoals in V-V5: de laatste wijziging op 15 februari 2027, de vroegste dag op 15 februari 2042. */
+/** De zaak van Kees zoals in GC-184: de laatste wijziging op 15 februari 2027, de vroegste dag op 15 februari 2042. */
 const M1: BewaringVanZaak = {
   categorie: { nummer: '8.1.1', omschrijving: 'Wmo-voorziening verstrekt' },
   grondslag: 'Wmo 2015 art. 5.3.4',
@@ -31,13 +31,13 @@ function oordeel(volgnummer: number, dag: string, anders: Partial<Vernietigingso
 const VANDAAG = kalenderdatum('2042-02-18');
 
 describe('R-036 vernietigen: alleen met een akkoord dat nog geldt', () => {
-  it('V-V7: op de lijst met akkoord wordt de zaak vernietigd (2042-02-18)', () => {
+  it('op de lijst met akkoord wordt de zaak vernietigd (2042-02-18) (GC-186)', () => {
     const akkoord = oordeel(1, '2042-02-17');
 
     expect(besluitOverVernietigen(M1, [akkoord], VANDAAG)).toEqual({ besluit: 'vernietigen', bewaring: M1, akkoord });
   });
 
-  it('V-V5: op de lijst zonder oordeel weigert het commando met `geen akkoord` (2042-02-18)', () => {
+  it('op de lijst zonder oordeel weigert het commando met `geen akkoord` (2042-02-18) (GC-184)', () => {
     expect(besluitOverVernietigen(M1, [], VANDAAG)).toEqual({ besluit: 'weigeren', reden: 'geen akkoord' });
   });
 
@@ -54,7 +54,7 @@ describe('R-036 vernietigen: alleen met een akkoord dat nog geldt', () => {
     expect(besluitOverVernietigen(M1, [oud], VANDAAG)).toEqual({ besluit: 'weigeren', reden: 'geen akkoord' });
   });
 
-  it('V-V6: na een nieuwe vastlegging loopt de termijn weer; met een akkoord van daarvoor `niet aan de beurt`', () => {
+  it('na een nieuwe vastlegging loopt de termijn weer; met een akkoord van daarvoor `niet aan de beurt` (GC-185)', () => {
     const veranderd: BewaringVanZaak = {
       ...M1,
       laatsteWijziging: kalenderdatum('2042-02-17'),
@@ -124,7 +124,7 @@ describe('R-036 de verklaring van vernietiging', () => {
     aantalDocumenten: 1,
   });
 
-  it('V-V7: noemt de categorie, de grondslag, de laatste wijziging, de vroegste dag, het akkoord en het aantal', () => {
+  it('noemt de categorie, de grondslag, de laatste wijziging, de vroegste dag, het akkoord en het aantal (GC-186)', () => {
     expect(verklaring).toEqual({
       zaak: 'M-1',
       categorie: '8.1.1',
@@ -144,7 +144,7 @@ describe('R-036 de verklaring van vernietiging', () => {
     });
   });
 
-  it('V-V7: heeft alleen de vaste velden: geen naam, geen BSN, geen adres en geen tekst uit de zaak', () => {
+  it('heeft alleen de vaste velden: geen naam, geen BSN, geen adres en geen tekst uit de zaak (GC-186)', () => {
     expect(Object.keys(verklaring).sort()).toEqual([...VERKLARING_VELDEN].sort());
     expect(VERKLARING_VELDEN).toHaveLength(15);
   });

@@ -1,5 +1,6 @@
 import type { GemeenteId } from '../../gemeente/gemeente.js';
 import { MeldingBezet } from '../../wmo-melding/application/melding-bezet.js';
+import type { Doel } from '../../wmo-melding/domain/doel.js';
 import { kalenderdatum } from '../../wmo-melding/domain/kalenderdatum.js';
 import { datumInNederland } from '../../wmo-melding/domain/raadpleging.js';
 import { type Bewaarcategorie, bewaringVanZaak } from '../domain/bewaartermijn.js';
@@ -55,8 +56,27 @@ export interface Vernietigopslag {
    * contactmoment meer heeft. De auditregels blijven. Geeft het aantal verwijderde personen.
    */
   verwijderZaak(melding: string): Promise<{ readonly personen: number }>;
-  /** Een auditregel op de zaak met het actortype `beheer` en het doel `bewaartermijn bewaken`. */
-  schrijfAudit(handeling: string, zaak: string): Promise<void>;
+  /** Een auditregel op de zaak; de actor is de databaserol, die de adapter invult. */
+  schrijfAudit(regel: AuditregelVanVernietigen): Promise<void>;
+}
+
+/**
+ * Een auditregel van het commando (R-005, ADR-0041 optie 3A): actortype `beheer`, op de melding, met het doel
+ * `bewaartermijn bewaken`. De actor is de databaserol (`current_user`), zoals bij het herstel (herstel.ts): nooit een
+ * naam. Daarom vult de adapter hem in en staat hij hier niet.
+ */
+export interface AuditregelVanVernietigen {
+  readonly handeling: string;
+  readonly actortype: 'beheer';
+  readonly objecttype: 'melding';
+  readonly zaak: string;
+  readonly doel: Doel;
+}
+
+const DOEL: Doel = 'bewaartermijn bewaken';
+
+function auditregel(handeling: string, zaak: string): AuditregelVanVernietigen {
+  return { handeling, actortype: 'beheer', objecttype: 'melding', zaak, doel: DOEL };
 }
 
 export interface Vernietigtransacties {
@@ -130,7 +150,7 @@ export class Vernietigen {
       } catch (fout) {
         if (!(fout instanceof MeldingBezet)) throw fout;
         // De auditregel neemt geen lock, dus wacht niet op wie de zaak vasthoudt (ADR-0033).
-        await this.transacties.binnen(gemeente, (opslag) => opslag.schrijfAudit('vernietigen bezet', zaak));
+        await this.transacties.binnen(gemeente, (opslag) => opslag.schrijfAudit(auditregel('vernietigen bezet', zaak)));
         bezet.push(zaak);
         continue;
       }
@@ -181,14 +201,14 @@ export class Vernietigen {
     if (besluit.besluit === 'overslaan') return { soort: 'overgeslagen' };
 
     if (besluit.besluit === 'weigeren') {
-      await opslag.schrijfAudit(voerUit ? HANDELING_BIJ_WEIGERING : 'raadplegen', zaak);
+      await opslag.schrijfAudit(auditregel(voerUit ? HANDELING_BIJ_WEIGERING : 'raadplegen', zaak));
       const zonderTeamleider = besluit.reden === 'geen akkoord' && !(await opslag.heeftTeamleider(melding.team));
       return { soort: 'geweigerd', reden: besluit.reden, zonderTeamleider };
     }
 
     const sleutels = await opslag.objectsleutels(zaak);
     if (!voerUit) {
-      await opslag.schrijfAudit('raadplegen', zaak);
+      await opslag.schrijfAudit(auditregel('raadplegen', zaak));
       return { soort: 'vernietigd', documenten: sleutels.length, personen: 0 };
     }
     const akkoord = oordelen.find((o) => o.volgnummer === besluit.akkoord.volgnummer);
@@ -207,7 +227,7 @@ export class Vernietigen {
       sleutels,
     );
     const { personen } = await opslag.verwijderZaak(zaak);
-    await opslag.schrijfAudit('vernietigen', zaak);
+    await opslag.schrijfAudit(auditregel('vernietigen', zaak));
     return { soort: 'vernietigd', documenten: sleutels.length, personen };
   }
 }

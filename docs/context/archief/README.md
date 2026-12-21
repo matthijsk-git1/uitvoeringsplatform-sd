@@ -20,8 +20,7 @@ en in `docs/bronnen/bronregister.md`. De besluiten staan in het plan ("Besluit v
 
 1. Gedaan op 2026-12-20: het plan en de bronnen (stap A1).
 2. Deze regels en de woordenlijst (stap A2).
-3. De concept-cases `V-B<n>` en `V-V<n>` in `wacht-op-plan/` (stap A3). Alleen Matthijs keurt goed en verplaatst
-   naar `golden-cases/`.
+3. De golden cases GC-172 tot en met GC-191 in `golden-cases/` (stap A3), goedgekeurd door Matthijs op 2026-12-21.
 4. ADR-0040 en ADR-0041 als voorstel, en `docs/dreigingsmodel/vernietigen.md` (stap A4).
 5. De concept-specificatie `bewaren-en-vernietigen.feature` (stap A5).
 6. Bouwen pas na akkoord op ADR-0040 (fase B) en op ADR-0041 (fase C).

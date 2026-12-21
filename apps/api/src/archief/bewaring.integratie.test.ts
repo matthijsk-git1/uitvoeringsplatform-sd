@@ -134,7 +134,7 @@ async function maakBekend(zaak: { melding: string; aanvraag: string }): Promise<
 }
 
 describe('de bewaring van een zaak tegen de database (R-034, ADR-0040)', () => {
-  it('V-B1: een bekendgemaakte toekenning: 8.1.1, de laatste wijziging uit de audit en vijftien jaar later', async () => {
+  it('een bekendgemaakte toekenning: 8.1.1, de laatste wijziging uit de audit en vijftien jaar later (GC-172)', async () => {
     const zaak = await maakZaak();
     await maakBekend(zaak);
 
@@ -147,7 +147,7 @@ describe('de bewaring van een zaak tegen de database (R-034, ADR-0040)', () => {
     });
   });
 
-  it('V-B2 en V-B3: een latere vastlegging schuift de dag op; raadplegen, een weigering en beheer niet', async () => {
+  it('een latere vastlegging schuift de dag op; raadplegen, een weigering en beheer niet (GC-173 en GC-174)', async () => {
     const zaak = await maakZaak();
     await maakBekend(zaak);
     await audit('2027-02-22T13:00:00.000Z', 'opnieuw versturen', 'aanvraag', zaak.aanvraag);
@@ -177,7 +177,7 @@ describe('de bewaring van een zaak tegen de database (R-034, ADR-0040)', () => {
     });
   });
 
-  it('V-B5: een melding die nog loopt, heeft geen categorie, ook met een aanvraag', async () => {
+  it('een melding die nog loopt, heeft geen categorie, ook met een aanvraag (GC-176)', async () => {
     const zaak = await maakZaak();
 
     expect(await afleiden().vanMelding(vlietdorp, zaak.melding, kalenderdatum('2042-06-02'))).toBe('geen categorie');

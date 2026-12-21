@@ -154,7 +154,7 @@ het alleen wat het zou doen.
   beheer van de objectopslag; het netwerkbeleid `vernietig` laat hem alleen bij postgres en de objectopslag.
   `controleer-afscherming.sh` toetst het beleid en welke geheimen de pod krijgt. De eerste echte vernietiging in
   het cluster is die van `oefen-herstel.sh`, op een zaak die de oefening zelf maakt; daarna toetst de oefening dat
-  een herstel haar niet terugbrengt (V-V10).
+  een herstel haar niet terugbrengt (GC-189).
 
 ## Gevolgen
 
@@ -203,6 +203,6 @@ het alleen wat het zou doen.
   meer openen. [P] Het portaal en het besluitscherm tonen dan ook "onbekend", of bij een afgeronde zaak geen termijn.
   Vastgelegd in issue #505; niet in deze stap.
   Daarom hebben de zaken uit het verleden in de specificatie geen testinwoner als cliënt.
-- [P] Niet in deze stap: de concept-cases V-B1 tot en met V-B8 en V-V1 tot en met V-V12 als golden case (een eigen
+- [P] Niet in deze stap: de concept-cases van deze stap (nu GC-172 tot en met GC-191) als golden case (een eigen
   stap met een script voor Matthijs, zoals bij stap 8 en 9).
 

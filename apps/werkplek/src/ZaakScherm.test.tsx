@@ -433,7 +433,7 @@ describe('andere toestanden van de zaak', () => {
 
 // R-034 van archief (docs/context/archief/regels.md; ADR-0040): de bewaring komt uit de API, het scherm rekent niets uit.
 describe('bewaren en vernietigen (R-034)', () => {
-  it('V-B1: een afgehandelde zaak: de categorie, de grondslag, de laatste wijziging en de vroegste dag van vernietigen', async () => {
+  it('een afgehandelde zaak: de categorie, de grondslag, de laatste wijziging en de vroegste dag van vernietigen (GC-172)', async () => {
     await open('M-10');
 
     const kaart = within(screen.getByRole('region', { name: 'Bewaren en vernietigen' }));
@@ -446,7 +446,7 @@ describe('bewaren en vernietigen (R-034)', () => {
     expect(bff.verzoeken.filter((v) => v.pad.startsWith('/api/')).map((v) => v.pad)).toEqual(['/api/meldingen/M-10']);
   });
 
-  it('V-B5: een melding die nog loopt: geen categorie en geen dag', async () => {
+  it('een melding die nog loopt: geen categorie en geen dag (GC-176)', async () => {
     await open('M-1');
 
     const kaart = within(screen.getByRole('region', { name: 'Bewaren en vernietigen' }));

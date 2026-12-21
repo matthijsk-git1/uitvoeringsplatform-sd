@@ -107,7 +107,7 @@ export const meldingMetAanvraag: Melding = {
 };
 
 /**
- * Afgerond met een bekendgemaakte toekenning op 15 februari 2027 (V-B1): de zaak heeft de categorie 8.1.1 en mag op
+ * Afgerond met een bekendgemaakte toekenning op 15 februari 2027 (GC-172): de zaak heeft de categorie 8.1.1 en mag op
  * zijn vroegst vijftien jaar na de laatste wijziging worden vernietigd (R-034 van archief).
  */
 export const afgerondeMeldingMetBewaring: Melding = {

@@ -17,8 +17,8 @@
 #      blijven, en de trigger werkt daarna weer (de gevallen 1 en 2 toetsen de beginstand bij een oudere back-up). Ook
 #      de aanvraag met haar conceptbeschikking en de instelling van de gemeente (ADR-0037, migratie 0029) staan er
 #      zoals in de back-up, met de grants van de app-rol;
-#   7. vernietigd blijft vernietigd (R-036, ST7; ADR-0041, optie 5A): een zaak die na de back-up is vernietigd, komt
-#      niet terug, ook niet bij een tweede herstel; de oordelen, de verklaringen en de lijst van objecten staan zoals
+#   7. vernietigd blijft vernietigd (R-036, ST7; ADR-0041, optie 5A; GC-189): een zaak die na de back-up is
+#      vernietigd, komt niet terug, ook niet bij een tweede herstel; de oordelen, de verklaringen en de lijst van objecten staan zoals
 #      vóór het herstel; de audit is alleen gegroeid, met een regel per zaak die opnieuw wegging;
 #   3. een migratie die binnen het herstel faalt (een testprovider): het herstel faalt en niets is veranderd;
 #   4. een back-up met COPY (van vóór --inserts): herstel-cli weigert hem met een melding, en niets is veranderd;
@@ -307,10 +307,11 @@ geval "de trigger werkt na het herstel" \
   "$(sql_proef "select count(*) from team_geschiedenis where team = '$merkteken' and naam = 'Proefteam na het herstel'")" 1
 proef_ruim_gemeente_op
 
-echo "== Geval 7: vernietigd blijft vernietigd (R-036, ST7; ADR-0041, optie 5A)"
-# Zaak A is in de back-up en wordt daarna vernietigd; zaak B blijft; zaak C was vóór de back-up al vernietigd, maar
-# haar object ging pas daarna weg. De beheerrol zet de stand neer zoals het commando hem achterlaat (dat toetst
-# vernietigen.integratie.test.ts); hier gaat het om wat het herstel ermee doet. Personen zonder BSN.
+echo "== Geval 7: vernietigd blijft vernietigd (R-036, ST7; ADR-0041, optie 5A; GC-189)"
+# Zaak M-1 is in de back-up en wordt daarna vernietigd, met de datums van GC-189 (akkoord 2042-02-17, vernietigd
+# 2042-02-18); zaak B blijft; zaak C was vóór de back-up al vernietigd, maar haar object ging pas daarna weg. De
+# beheerrol zet de stand neer zoals het commando hem achterlaat (dat toetst vernietigen.integratie.test.ts); hier gaat
+# het om wat het herstel ermee doet. Personen zonder BSN; de gemeente is een wegwerpgemeente, dus vaste ID's kunnen.
 proef_maak_gemeente
 proef_migreer_tot "$laatste"
 merkteken="PROEF-$(proef_willekeurig)"
@@ -340,28 +341,36 @@ akkoord() { # zaak
   sql_proef "insert into vernietigingsoordeel (zaak, oordeel, door, tijdstip, laatste_wijziging)
     values ('$1', 'akkoord', 'proef', now(), '2011-02-15')"
 }
-vernietig_met_de_hand() { # melding, persoon: wat het commando in de database doet
-  sql_proef "insert into audit (gemeente, actor, actortype, handeling, objecttype, object_id, doel)
-    values ('$proef_gemeente', 'vernietiger_$proef_gemeente', 'beheer', 'vernietigen', 'melding', '$1',
+vernietig_met_de_hand() { # melding, persoon, tijdstip (standaard nu): wat het commando in de database doet
+  local tijdstip="now()"
+  if [ -n "${3:-}" ]; then tijdstip="'$3'::timestamptz"; fi
+  sql_proef "insert into audit (tijdstip, gemeente, actor, actortype, handeling, objecttype, object_id, doel)
+    values ($tijdstip, '$proef_gemeente', 'vernietiger_$proef_gemeente', 'beheer', 'vernietigen', 'melding', '$1',
       'bewaartermijn bewaken');
     delete from document where melding = '$1'; delete from betrokkenheid where melding = '$1';
     delete from melding where id = '$1'; delete from persoon where id = '$2';
     delete from herkomst where id in ('$2-H', '$1-KH')"
 }
 sql_proef "insert into team (id, naam) values ('$merkteken', 'Proefteam')"
-zaak_met_persoon "$merkteken-A" "$merkteken-PA"
+zaak_met_persoon M-1 P-1
 zaak_met_persoon "$merkteken-B" "$merkteken-PB"
 zaak_met_persoon "$merkteken-C" "$merkteken-PC"
-akkoord "$merkteken-A"
+sql_proef "insert into vernietigingsoordeel (zaak, oordeel, door, tijdstip, laatste_wijziging)
+  values ('M-1', 'akkoord', 'proef', '2042-02-17T09:00:00+01:00', '2027-02-15')"
 verklaring "$merkteken-C" null
 sql_proef "insert into te_vernietigen_object (zaak, objectsleutel) values ('$merkteken-C', '$merkteken-C-sleutel')"
 vernietig_met_de_hand "$merkteken-C" "$merkteken-PC"
 bestand="$map/$proef_gemeente-vernietigd.dump"
 proef_back_up "$bestand"
-# Na de back-up: A vernietigd (het object wacht nog), een akkoord op B, en het object van C is weg.
-verklaring "$merkteken-A" null
-sql_proef "insert into te_vernietigen_object (zaak, objectsleutel) values ('$merkteken-A', '$merkteken-A-sleutel')"
-vernietig_met_de_hand "$merkteken-A" "$merkteken-PA"
+# Na de back-up: M-1 vernietigd op 2042-02-18 (het object wacht nog), een akkoord op B, en het object van C is weg.
+sql_proef "insert into vernietigingsverklaring (zaak, categorie, omschrijving, bewaartermijn_jaren, grondslag,
+    laatste_wijziging, vroegste_dag, aanleiding, akkoord_door, akkoord_op, vernietigd_op, systeem, versie, wijze,
+    aantal_documenten)
+  values ('M-1', '8.1.1', 'Wmo-voorziening verstrekt', 15, 'Wmo 2015, art. 5.3.4', '2027-02-15', '2042-02-15',
+    'termijn verstreken', 'proef', '2042-02-17T09:00:00+01:00', '2042-02-18T10:00:00+01:00', 'proef', '$laatste',
+    'verwijderd', 1)"
+sql_proef "insert into te_vernietigen_object (zaak, objectsleutel) values ('M-1', 'M-1-sleutel')"
+vernietig_met_de_hand M-1 P-1 '2042-02-18T10:00:00+01:00'
 akkoord "$merkteken-B"
 sql_proef "delete from te_vernietigen_object where zaak = '$merkteken-C';
   update vernietigingsverklaring set objecten_verwijderd_op = now() where zaak = '$merkteken-C'"
@@ -372,10 +381,17 @@ uitvoer=$(proef_herstel "$bestand") || { echo "$uitvoer"; geval "herstel lukt" m
 geval "het herstel meldt wat het bewaarde en opnieuw vernietigde" \
   "$(echo "$uitvoer" | grep -E ': (oordelen bewaard|verklaringen bewaard|opnieuw vernietigd) ' | sed 's/^[^:]*: //' | tr '\n' ',')" \
   "oordelen bewaard 1,verklaringen bewaard 1,opnieuw vernietigd 1,"
-geval "V-V10: de vernietigde zaak is niet terug, met haar document, haar persoon en de herkomsten" \
-  "$(sql_proef "select (select count(*) from melding where id = '$merkteken-A') + (select count(*) from document
-    where melding = '$merkteken-A') + (select count(*) from persoon where id = '$merkteken-PA') + (select count(*)
-    from herkomst where id in ('$merkteken-PA-H', '$merkteken-A-KH'))")" 0
+geval "GC-189: M-1 is niet terug; de verklaring en de auditregel 'vernietigen' van 2042-02-18 staan er, en die van het herstel" \
+  "$(sql_proef "select (select count(*) from melding where id = 'M-1')
+    || ' ' || (select count(*) from vernietigingsverklaring where zaak = 'M-1'
+      and (vernietigd_op at time zone 'Europe/Amsterdam')::date = '2042-02-18')
+    || ' ' || (select count(*) from audit where object_id = 'M-1' and handeling = 'vernietigen' and actortype = 'beheer'
+      and (tijdstip at time zone 'Europe/Amsterdam')::date = '2042-02-18')
+    || ' ' || (select count(*) from audit where objecttype = 'database' and handeling like 'herstel uit %')")" "0 1 1 1"
+geval "de vernietigde zaak is niet terug, met haar document, haar persoon en de herkomsten" \
+  "$(sql_proef "select (select count(*) from melding where id = 'M-1') + (select count(*) from document
+    where melding = 'M-1') + (select count(*) from persoon where id = 'P-1') + (select count(*)
+    from herkomst where id in ('P-1-H', 'M-1-KH'))")" 0
 geval "de zaak die niet vernietigd is, staat er met haar persoon en haar document" \
   "$(sql_proef "select (select count(*) from melding where id = '$merkteken-B') + (select count(*) from document
     where melding = '$merkteken-B') + (select count(*) from persoon where id = '$merkteken-PB')")" 3
@@ -387,10 +403,10 @@ geval "de oordelen staan er zoals vóór het herstel, ook het akkoord van na de 
   "$oordelen_voor"
 geval "de lijst van objecten die nog weg moeten, is die van vóór het herstel" \
   "$(sql_proef "select string_agg(zaak || ' ' || objectsleutel, ',' order by zaak) from te_vernietigen_object")" \
-  "$merkteken-A $merkteken-A-sleutel"
+  "M-1 M-1-sleutel"
 geval "de auditregels van de vernietigde zaak staan er, met een regel van het opnieuw vernietigen" \
   "$(sql_proef "select string_agg(actortype || ' ' || handeling || ' ' || doel, ',' order by id) from audit
-    where objecttype = 'melding' and object_id = '$merkteken-A'")" \
+    where objecttype = 'melding' and object_id = 'M-1'")" \
   "medewerker melding indienen melding behandelen,beheer vernietigen bewaartermijn bewaken,beheer opnieuw vernietigen na herstel bewaartermijn bewaken"
 geval "de audit is alleen gegroeid: het herstel en het opnieuw vernietigen erbij" \
   "$(sql_proef "select count(*) from audit")" "$((aantal_voor + 2))"
@@ -404,7 +420,7 @@ geval "de rol vernietiger heeft na het herstel haar rechten" \
 # Nog een keer uit dezelfde back-up: de zaak komt weer niet terug, en er is niets nieuws te bewaren.
 uitvoer=$(proef_herstel "$bestand") || { echo "$uitvoer"; geval "het tweede herstel lukt" mislukt gelukt; }
 geval "een tweede herstel uit dezelfde back-up vernietigt de zaak opnieuw" \
-  "$(echo "$uitvoer" | grep -c ': opnieuw vernietigd 1$') $(sql_proef "select count(*) from melding where id = '$merkteken-A'")" \
+  "$(echo "$uitvoer" | grep -c ': opnieuw vernietigd 1$') $(sql_proef "select count(*) from melding where id = 'M-1'")" \
   "1 0"
 proef_ruim_gemeente_op
 

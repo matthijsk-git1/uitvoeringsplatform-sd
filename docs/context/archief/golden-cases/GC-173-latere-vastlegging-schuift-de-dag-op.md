@@ -1,4 +1,4 @@
-# V-B2: Een latere vastlegging schuift de vroegste dag op (concept)
+# GC-173: Een latere vastlegging schuift de vroegste dag op
 
 - Regel: R-034; R-033
 - Bron: B-001 art. 5.3.4 lid 1 [F]; ST3 [P].
@@ -13,4 +13,4 @@
 - Toelichting:
   - Concept, opgesteld door Claude Code voor de eigenaar. De golden case schrijft Matthijs.
   - Ook een vastlegging door de systeemactor telt, zoals het verwerken van een retourbericht (R-034).
-- Opgesteld door / datum: voorstel, nog niet beoordeeld (Claude Code, fase A van stap 10, 2026-12-20)
+- Opgesteld door / datum: Matthijs / 2026-12-21

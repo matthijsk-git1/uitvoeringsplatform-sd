@@ -238,13 +238,12 @@ function opslagIn(trx: Trx, gemeente: GemeenteId): Vernietigopslag {
       }
     },
     verwijderZaak: (melding) => verwijderZaakMetPersonen(trx, melding),
-    // Actortype `beheer` en als actor de databaserol, zoals het herstel (herstel.ts); nooit een naam.
-    schrijfAudit: async (handeling, zaak) => {
+    // Als actor de databaserol, zoals het herstel (herstel.ts); nooit een naam.
+    schrijfAudit: async (regel) => {
       await sql`
         insert into audit (gemeente, actor, actortype, handeling, objecttype, object_id, doel)
-        values (${gemeente}, current_user, 'beheer', ${handeling}, 'melding', ${zaak}, 'bewaartermijn bewaken')`.execute(
-        trx,
-      );
+        values (${gemeente}, current_user, ${regel.actortype}, ${regel.handeling}, ${regel.objecttype}, ${regel.zaak},
+          ${regel.doel})`.execute(trx);
     },
   };
 }

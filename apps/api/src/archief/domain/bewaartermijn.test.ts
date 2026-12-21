@@ -13,8 +13,8 @@ import {
   vroegsteDagVanVernietigen,
 } from './bewaartermijn.js';
 
-// R-034 De bewaartermijn van een zaak (docs/context/archief/regels.md). De cases zijn concepten in
-// docs/context/archief/wacht-op-plan/ (V-B1 tot en met V-B7); ze krijgen een GC-nummer als Matthijs ze goedkeurt.
+// R-034 De bewaartermijn van een zaak (docs/context/archief/regels.md). De cases GC-172 tot en met GC-178
+// (docs/context/archief/).
 
 const VERSTREKT: Bewaarcategorie = {
   nummer: '8.1.1',
@@ -29,7 +29,7 @@ function spoor(tijdstip: string, handeling: string, anders: Partial<Vastleggings
   return { tijdstip, handeling, actortype: 'medewerker', objecttype: 'melding', doel: 'onderzoek', ...anders };
 }
 
-/** De zaak van Kees zoals in V-B1: gemeld op 11 januari, de toekenning bekendgemaakt op 15 februari 2027. */
+/** De zaak van Kees zoals in GC-172: gemeld op 11 januari, de toekenning bekendgemaakt op 15 februari 2027. */
 const M1: readonly Vastleggingsspoor[] = [
   spoor('2027-01-11T09:00:00+01:00', 'melden', { actortype: 'persoon' }),
   spoor('2027-01-11T09:00:01+01:00', 'toewijzen', { actortype: 'systeem' }),
@@ -42,7 +42,7 @@ const M1: readonly Vastleggingsspoor[] = [
 const AFGEROND = { status: 'afgerond', bekendgemaaktOp: kalenderdatum('2027-02-15') };
 
 describe('R-034 de bewaartermijn van een zaak', () => {
-  it('V-B1: een bekendgemaakte toekenning krijgt de categorie, de grondslag en de vroegste dag van vernietigen', () => {
+  it('een bekendgemaakte toekenning krijgt de categorie, de grondslag en de vroegste dag van vernietigen (GC-172)', () => {
     const bewaring = bewaringVanZaak(AFGEROND, M1, VLIETDORP, kalenderdatum('2027-03-01'));
 
     expect(bewaring).toEqual({
@@ -54,11 +54,11 @@ describe('R-034 de bewaartermijn van een zaak', () => {
     });
   });
 
-  it('V-B1: de dag verschuift niet om het weekend (2042-02-15 is een zaterdag)', () => {
+  it('de dag verschuift niet om het weekend (2042-02-15 is een zaterdag) (GC-172)', () => {
     expect(vroegsteDagVanVernietigen(kalenderdatum('2027-02-15'), 15)).toBe('2042-02-15');
   });
 
-  it('V-B2: een latere vastlegging schuift de vroegste dag op, ook een van de systeemactor', () => {
+  it('een latere vastlegging schuift de vroegste dag op, ook een van de systeemactor (GC-173)', () => {
     const later = [
       ...M1,
       spoor('2027-02-22T14:00:00+01:00', 'opnieuw versturen', { objecttype: 'taak' }),
@@ -70,7 +70,7 @@ describe('R-034 de bewaartermijn van een zaak', () => {
     expect(bewaring).toMatchObject({ laatsteWijziging: '2027-02-22', vroegsteDagVanVernietigen: '2042-02-22' });
   });
 
-  it('V-B3: een raadpleging, een back-up, een herstel en een weigering schuiven de dag niet op', () => {
+  it('een raadpleging, een back-up, een herstel en een weigering schuiven de dag niet op (GC-174)', () => {
     const metBekijken = [
       ...M1,
       spoor('2030-03-04T09:00:00+01:00', 'raadplegen'),
@@ -86,13 +86,13 @@ describe('R-034 de bewaartermijn van een zaak', () => {
     expect(bewaring).toMatchObject({ laatsteWijziging: '2027-02-15', vroegsteDagVanVernietigen: '2042-02-15' });
   });
 
-  it('V-B4: is de laatste wijziging 29 februari en heeft het jaar van afloop die dag niet, dan 1 maart', () => {
+  it('is de laatste wijziging 29 februari en heeft het jaar van afloop die dag niet, dan 1 maart (GC-175)', () => {
     expect(vroegsteDagVanVernietigen(kalenderdatum('2028-02-29'), 15)).toBe('2043-03-01');
     // Heeft het jaar van afloop de dag wel, dan blijft het 29 februari.
     expect(vroegsteDagVanVernietigen(kalenderdatum('2028-02-29'), 4)).toBe('2032-02-29');
   });
 
-  it('V-B5: een melding die nog loopt, heeft geen categorie en geen vroegste dag', () => {
+  it('een melding die nog loopt, heeft geen categorie en geen vroegste dag (GC-176)', () => {
     const lopend = [spoor('2027-01-11T09:00:00+01:00', 'melden'), spoor('2027-02-01T09:00:00+01:00', 'verstrekken')];
 
     const bewaring = bewaringVanZaak(
@@ -106,7 +106,7 @@ describe('R-034 de bewaartermijn van een zaak', () => {
     expect(GEEN_CATEGORIE).toBe('geen categorie');
   });
 
-  it('V-B6: elk onderdeel neemt de categorie, de grondslag en de vroegste dag van de zaak over', () => {
+  it('elk onderdeel neemt de categorie, de grondslag en de vroegste dag van de zaak over (GC-177)', () => {
     const zaak = bewaringVanZaak(AFGEROND, M1, VLIETDORP, kalenderdatum('2027-03-01'));
 
     // Document D-1 is van 2027-01-20; het krijgt de dag van de zaak, niet vijftien jaar na de eigen datum.
@@ -118,9 +118,18 @@ describe('R-034 de bewaartermijn van een zaak', () => {
     expect(bewaringVanOnderdeel(GEEN_CATEGORIE)).toBe(GEEN_CATEGORIE);
   });
 
-  it('V-B7: zonder zaak met een resultaat is er geen categorie: het systeem verzint geen termijn', () => {
-    // Een contactmoment zonder melding (CM-1) heeft geen resultaat.
+  it('GC-178: contactmoment CM-1 zonder melding heeft geen resultaat en dus `geen categorie`: het systeem verzint geen termijn', () => {
+    // Een contactmoment is geen zaak: geen afhandeling, geen beschikking, alleen het vastleggen zelf.
+    const contactmoment = {
+      id: 'CM-1',
+      afhandeling: { status: 'geen melding', bekendgemaaktOp: null },
+      sporen: [spoor('2027-01-05T10:00:00+01:00', 'contactmoment vastleggen', { objecttype: 'contactmoment' })],
+    };
+
     expect(categorieBij(null, VLIETDORP)).toBeNull();
+    expect(
+      bewaringVanZaak(contactmoment.afhandeling, contactmoment.sporen, VLIETDORP, kalenderdatum('2043-06-01')),
+    ).toBe('geen categorie');
   });
 });
 
@@ -202,7 +211,7 @@ describe('R-034 de laatste wijziging', () => {
     ).toBe(verwacht);
   });
 
-  it('V-V4: een akkoord of een uitzondering (doel bewaartermijn bewaken) is geen vastlegging bij de zaak', () => {
+  it('een akkoord of een uitzondering (doel bewaartermijn bewaken) is geen vastlegging bij de zaak (GC-183)', () => {
     const controle = [
       spoor('2042-02-17T09:00:00+01:00', 'akkoord op vernietigen', { doel: 'bewaartermijn bewaken' }),
       spoor('2042-02-17T09:05:00+01:00', 'uitzonderen van vernietigen', { doel: 'bewaartermijn bewaken' }),

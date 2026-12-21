@@ -181,31 +181,37 @@ describe('de routes van de vernietigingslijst (R-035, ADR-0041)', () => {
     expect(audit.map((a) => a.regel.handeling)).toEqual(['akkoord op vernietigen']);
   });
 
-  it('POST uitzonderen: 200 met de einddatum; zonder reden of einddatum 422 met reden en een auditregel', async () => {
+  it('GC-182: M-1 uitzonderen zonder reden, zonder einddatum of met 2042-02-14: alle drie 422, elk met een auditregel', async () => {
     const token = await tara();
-    const pad = '/vernietigingslijst/M-1/uitzonderen';
+    const zaak = 'M-1';
+    const pad = `/vernietigingslijst/${zaak}/uitzonderen`;
 
     const zonderReden = await vraag('POST', pad, token, { einddatum: '2043-02-16' });
-    expect(zonderReden.status).toBe(422);
-    expect(await zonderReden.json()).toMatchObject({ reden: 'reden ontbreekt' });
     const zonderDatum = await vraag('POST', pad, token, { reden: 'Synthetische reden' });
-    expect(zonderDatum.status).toBe(422);
-    expect(await zonderDatum.json()).toMatchObject({ reden: 'einddatum ontbreekt' });
     const verleden = await vraag('POST', pad, token, { reden: 'Synthetische reden', einddatum: '2042-02-14' });
-    expect(verleden.status).toBe(422);
-    expect(await verleden.json()).toMatchObject({ reden: 'einddatum niet in de toekomst' });
-    expect(oordelen).toEqual([]);
 
-    const goed = await vraag('POST', pad, token, { reden: 'Synthetische reden', einddatum: '2043-02-16' });
-    expect(goed.status).toBe(200);
-    expect(await goed.json()).toEqual({ zaak: 'M-1', uitgezonderdTotEnMet: '2043-02-16' });
+    expect([zonderReden, zonderDatum, verleden].map((a) => String(a.status))).toEqual(['422', '422', '422']);
+    expect(await zonderReden.json()).toMatchObject({ reden: 'reden ontbreekt' });
+    expect(await zonderDatum.json()).toMatchObject({ reden: 'einddatum ontbreekt' });
+    expect(await verleden.json()).toMatchObject({ reden: 'einddatum niet in de toekomst' });
+    expect(audit.map((a) => `${a.regel.handeling} ${a.regel.objectId}`)).toEqual(
+      Array(3).fill('uitzonderen van vernietigen geweigerd M-1'),
+    );
+    // M-1 staat nog op de lijst, zonder oordeel.
+    expect(oordelen).toEqual([]);
+    expect(await (await vraag('GET', '/vernietigingslijst', token)).json()).toMatchObject({ zaken: [M1] });
+  });
+
+  it('POST uitzonderen: 200 met de einddatum, een oordeel en een auditregel', async () => {
+    const antwoord = await vraag('POST', '/vernietigingslijst/M-1/uitzonderen', await tara(), {
+      reden: 'Synthetische reden',
+      einddatum: '2043-02-16',
+    });
+
+    expect(antwoord.status).toBe(200);
+    expect(await antwoord.json()).toEqual({ zaak: 'M-1', uitgezonderdTotEnMet: '2043-02-16' });
     expect(oordelen).toMatchObject([{ oordeel: 'uitzondering', einddatum: '2043-02-16' }]);
-    expect(audit.map((a) => a.regel.handeling)).toEqual([
-      'uitzonderen van vernietigen geweigerd',
-      'uitzonderen van vernietigen geweigerd',
-      'uitzonderen van vernietigen geweigerd',
-      'uitzonderen van vernietigen',
-    ]);
+    expect(audit.map((a) => a.regel.handeling)).toEqual(['uitzonderen van vernietigen']);
   });
 
   it('POST uitzonderen met een vormfout: 400 zonder auditregel', async () => {

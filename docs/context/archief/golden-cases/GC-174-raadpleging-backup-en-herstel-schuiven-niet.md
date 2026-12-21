@@ -1,4 +1,4 @@
-# V-B3: Een raadpleging, een back-up en een herstel schuiven de dag niet op (concept)
+# GC-174: Een raadpleging, een back-up en een herstel schuiven de dag niet op
 
 - Regel: R-034; R-024
 - Bron: B-001 art. 5.3.4 lid 1 [F]; ST3 [A].
@@ -18,4 +18,4 @@
 - Toelichting:
   - Concept, opgesteld door Claude Code voor de eigenaar. De golden case schrijft Matthijs.
   - Een geweigerde poging schuift de dag ook niet op (R-034).
-- Opgesteld door / datum: voorstel, nog niet beoordeeld (Claude Code, fase A van stap 10, 2026-12-20)
+- Opgesteld door / datum: Matthijs / 2026-12-21

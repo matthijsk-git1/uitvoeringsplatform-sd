@@ -35,7 +35,10 @@ import * as m0033 from './0033-nagebootste-keten.js';
 import * as m0034 from './0034-taak-retourbericht.js';
 import * as m0035 from './0035-reden-bij-taakafhandeling.js';
 import * as m0036 from './0036-teambeheer-ziet-open-taken.js';
-import * as m0037 from './0037-instemming-bij-het-aanvragen.js';
+import * as m0037 from './0037-bewaarcategorie.js';
+import * as m0038 from './0038-vernietigen.js';
+import * as m0039 from './0039-vernietiger-verwijdert.js';
+import * as m0040 from './0040-instemming-bij-het-aanvragen.js';
 
 // Statisch geïmporteerd, zodat de migraties ook na tsc werken (geen bestanden lezen van schijf).
 const alle: Record<string, Migration> = {
@@ -75,7 +78,10 @@ const alle: Record<string, Migration> = {
   '0034-taak-retourbericht': m0034,
   '0035-reden-bij-taakafhandeling': m0035,
   '0036-teambeheer-ziet-open-taken': m0036,
-  '0037-instemming-bij-het-aanvragen': m0037,
+  '0037-bewaarcategorie': m0037,
+  '0038-vernietigen': m0038,
+  '0039-vernietiger-verwijdert': m0039,
+  '0040-instemming-bij-het-aanvragen': m0040,
 };
 
 export const migraties: MigrationProvider = {

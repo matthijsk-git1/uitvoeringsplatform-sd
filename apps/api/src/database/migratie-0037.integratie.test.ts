@@ -2,13 +2,12 @@ import { type Kysely, sql, type Transaction } from 'kysely';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { leesBeheerConfiguratie, leesConfiguratie } from '../gemeente/configuratie.js';
 import { maakPostgresDatabase } from '../gemeente/gemeente-databases.js';
-import * as m0037 from './migraties/0037-instemming-bij-het-aanvragen.js';
+import * as m0037 from './migraties/0037-bewaarcategorie.js';
 import type { Schema } from './schema.js';
 
-// Migratie 0037 (R-025; ADR-0037, aanvulling 2026-12-20): de instemming met het portaal kan ook bij het aanvragen
-// worden gegeven. Dat up herhaalbaar is en down terug kan (LES-0014), en welke herkomst de check toelaat. Als
-// beheerrol in een transactie die altijd teruggaat (LES-0011). Wat de use case ermee doet:
-// `wmo-aanvraag/aanvraag.integratie.test.ts`.
+// Migratie 0037 (R-034; ADR-0040, optie 1A): de bewaarcategorieën van de gemeente. Wat elke rol mag, wat de tabel
+// afdwingt, de inhoud voor de testgemeenten, en dat up herhaalbaar is (LES-0014). Als beheerrol in één transactie die
+// altijd teruggaat (LES-0011). Wat de API ermee afleidt: `archief/bewaring.integratie.test.ts`.
 const configuratie = leesConfiguratie(process.env);
 const beheer = leesBeheerConfiguratie(process.env);
 
@@ -44,43 +43,98 @@ async function inTerugdraaiendeTransactie(stappen: (trx: Transaction<Schema>) =>
   ).rejects.toBeInstanceOf(TerugDraaien);
 }
 
-/**
- * Voegt een instemming toe bij een persoon die niet bestaat, binnen een savepoint: de check gaat voor de verwijzing
- * naar de persoon, en een fout breekt de transactie van de test niet af.
- */
-async function voegToe(trx: Transaction<Schema>, herkomst: string): Promise<string> {
-  await sql`savepoint poging`.execute(trx);
-  const uitkomst = await sql`insert into instemming_portaal (persoon, tijdstip, herkomst)
-      values ('00000000-0000-4000-8000-000000000000', now(), ${herkomst})`
-    .execute(trx)
-    .then(
-      () => '',
-      (fout: unknown) => String(fout),
-    );
-  await sql`rollback to savepoint poging`.execute(trx);
-  return uitkomst;
+/** De rechten van de rol op de tabel, als `S`, `I`, `U`, `D` en `T`. */
+
+/** De rechten van de rol op de tabel, als `S`, `I`, `U`, `D` en `T`. */
+async function rechten(trx: Transaction<Schema>, rol: string): Promise<string> {
+  const { rows } = await sql<{ rechten: string | null }>`
+    select string_agg(left(p, 1), '' order by o)
+      filter (where has_table_privilege(${rol}, 'bewaarcategorie', p)) as rechten
+    from unnest(array['SELECT', 'INSERT', 'UPDATE', 'DELETE', 'TRUNCATE']) with ordinality as x(p, o)`.execute(trx);
+  return rows[0]?.rechten ?? '';
 }
 
-describe('migratie 0037: instemmen met het portaal bij het aanvragen', () => {
-  it('de check laat beide herkomsten toe en weigert een andere', async () => {
+/** Probeert een rij toe te voegen en geeft de naam van de constraint die weigert, of undefined. */
+async function geweigerdDoor(
+  trx: Transaction<Schema>,
+  rij: { nummer: string; omschrijving: string; bewaartermijn_jaren: number; grondslag: string; resultaat: string },
+): Promise<string | undefined> {
+  await sql`savepoint probeer`.execute(trx);
+  const fout = await trx
+    .insertInto('bewaarcategorie')
+    .values(rij)
+    .execute()
+    .then(
+      () => undefined,
+      (f: unknown) => f,
+    );
+  await sql`rollback to savepoint probeer`.execute(trx);
+  return fout === undefined ? undefined : String((fout as { constraint?: string }).constraint ?? fout);
+}
+
+const GELDIG = {
+  nummer: '8.2',
+  omschrijving: 'Synthetische categorie',
+  bewaartermijn_jaren: 5,
+  grondslag: 'Synthetische grondslag',
+  resultaat: 'verstrekt',
+};
+
+describe('migratie 0037: de bewaarcategorieën van de gemeente', () => {
+  it('de app-rol leest alleen; de kennisgever, teambeheer en de ketenverzender krijgen niets', async () => {
     await inTerugdraaiendeTransactie(async (trx) => {
-      // Toegelaten door de check: dan weigert pas de verwijzing naar de persoon.
-      expect(await voegToe(trx, 'aanvragen in het portaal')).not.toContain('instemming_portaal_herkomst_geldig');
-      expect(await voegToe(trx, 'melden in het portaal')).not.toContain('instemming_portaal_herkomst_geldig');
-      expect(await voegToe(trx, 'aan de balie')).toContain('instemming_portaal_herkomst_geldig');
+      expect(await rechten(trx, 'app_vlietdorp')).toBe('S');
+      for (const rol of ['kennisgever_vlietdorp', 'teambeheer_vlietdorp', 'ketenverzender_vlietdorp']) {
+        expect(await rechten(trx, rol)).toBe('');
+      }
     });
   });
 
-  it('up mag twee keer; down zet de check van migratie 0011 terug en mag ook twee keer (LES-0014)', async () => {
+  it('Vlietdorp heeft 8.1.1: vijftien jaar, Wmo 2015 art. 5.3.4, bij het resultaat verstrekt (B-052)', async () => {
     await inTerugdraaiendeTransactie(async (trx) => {
-      await m0037.up(trx);
-      await m0037.up(trx);
-      expect(await voegToe(trx, 'aanvragen in het portaal')).not.toContain('instemming_portaal_herkomst_geldig');
+      const rij = await trx.selectFrom('bewaarcategorie').selectAll().where('nummer', '=', '8.1.1').executeTakeFirst();
+      expect(rij).toEqual({
+        nummer: '8.1.1',
+        omschrijving: 'Wmo-voorziening verstrekt',
+        bewaartermijn_jaren: 15,
+        grondslag: 'Wmo 2015 art. 5.3.4',
+        resultaat: 'verstrekt',
+      });
+    });
+  });
 
+  it('hoogstens één categorie per resultaat, en alleen een geldige rij', async () => {
+    await inTerugdraaiendeTransactie(async (trx) => {
+      // 8.1.1 staat er al voor `verstrekt`.
+      expect(await geweigerdDoor(trx, GELDIG)).toBe('bewaarcategorie_een_per_resultaat');
+      await trx.deleteFrom('bewaarcategorie').execute();
+      expect(await geweigerdDoor(trx, GELDIG)).toBeUndefined();
+      expect(await geweigerdDoor(trx, { ...GELDIG, nummer: 'acht' })).toBe('bewaarcategorie_nummer_geldig');
+      expect(await geweigerdDoor(trx, { ...GELDIG, nummer: '8.1.1.1.1' })).toBe('bewaarcategorie_nummer_geldig');
+      expect(await geweigerdDoor(trx, { ...GELDIG, omschrijving: ' ' })).toBe('bewaarcategorie_omschrijving_gevuld');
+      expect(await geweigerdDoor(trx, { ...GELDIG, bewaartermijn_jaren: 0 })).toBe('bewaarcategorie_termijn_geldig');
+      expect(await geweigerdDoor(trx, { ...GELDIG, grondslag: '' })).toBe('bewaarcategorie_grondslag_gevuld');
+      expect(await geweigerdDoor(trx, { ...GELDIG, resultaat: 'geweigerd' })).toBe('bewaarcategorie_resultaat_geldig');
+    });
+  });
+
+  it('up mag twee keer en laat een aangepaste rij staan; down mag twee keer; daarna weer up (LES-0014)', async () => {
+    await inTerugdraaiendeTransactie(async (trx) => {
+      // Een gemeente die van het selectiebesluit afwijkt (B-039 art. 3.9): de migratie zet de rij niet terug.
+      await trx.updateTable('bewaarcategorie').set({ bewaartermijn_jaren: 20 }).where('nummer', '=', '8.1.1').execute();
+      await m0037.up(trx);
+      await m0037.up(trx);
+      const rijen = await trx.selectFrom('bewaarcategorie').select(['nummer', 'bewaartermijn_jaren']).execute();
+      expect(rijen).toEqual([{ nummer: '8.1.1', bewaartermijn_jaren: 20 }]);
       await m0037.down(trx);
       await m0037.down(trx);
-      expect(await voegToe(trx, 'aanvragen in het portaal')).toContain('instemming_portaal_herkomst_geldig');
-      expect(await voegToe(trx, 'melden in het portaal')).not.toContain('instemming_portaal_herkomst_geldig');
+      const { rows } = await sql<{ aantal: string }>`
+        select count(*) as aantal from pg_class
+        where relnamespace = 'public'::regnamespace and relname = 'bewaarcategorie'`.execute(trx);
+      expect(Number(rows[0]?.aantal)).toBe(0);
+      await m0037.up(trx);
+      expect(await rechten(trx, 'app_vlietdorp')).toBe('S');
+      expect(await trx.selectFrom('bewaarcategorie').select('nummer').execute()).toEqual([{ nummer: '8.1.1' }]);
     });
   });
 });

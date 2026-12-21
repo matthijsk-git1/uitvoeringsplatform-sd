@@ -106,9 +106,17 @@ export function leesKetenverzenderConfiguratie(omgeving: Omgeving): Configuratie
   return leesVerbindingen(omgeving, 'ketenverzender');
 }
 
+/**
+ * De rol vernietiger_<gemeente> (ADR-0041, optie 3A; migraties 0038 en 0039): alleen voor het beheercommando dat
+ * vernietigt, nooit voor de API. Leest VERNIETIGER_<NAAM>_PASSWORD.
+ */
+export function leesVernietigerConfiguratie(omgeving: Omgeving): Configuratie {
+  return leesVerbindingen(omgeving, 'vernietiger');
+}
+
 function leesVerbindingen(
   omgeving: Omgeving,
-  rol: 'app' | 'kennisgever' | 'teambeheer' | 'ketenverzender',
+  rol: 'app' | 'kennisgever' | 'teambeheer' | 'ketenverzender' | 'vernietiger',
 ): Configuratie {
   const basis = basisSchema.safeParse(omgeving);
   if (!basis.success) throw fout(basis.error);

@@ -8,6 +8,7 @@
     "start": "node --env-file-if-exists=../../.env dist/main.js",
     "kennisgever": "node --env-file-if-exists=../../.env dist/kennisgever/main.js",
     "ketenverzender": "node --env-file-if-exists=../../.env dist/ketenverzender/main.js",
+    "vernietig": "node --env-file-if-exists=../../.env dist/vernietiger/main.js",
     "migreer": "tsc -p tsconfig.build.json && node --env-file-if-exists=../../.env dist/database/migreer-cli.js",
     "typecheck": "tsc --noEmit",
     "test": "vitest run",

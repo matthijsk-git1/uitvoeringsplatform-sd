@@ -4,6 +4,7 @@ import { App } from './App';
 import { gebruikNepBff, ok } from './test/nep-bff';
 import { consulentC15 } from './voorbeelden/medewerker';
 import {
+  afgerondeMeldingMetBewaring,
   meldingInBehandeling,
   meldingMetAanvraag,
   meldingNaDeTermijn,
@@ -35,6 +36,7 @@ beforeEach(() => {
   bff.routes['GET /api/meldingen/M-7'] = ok(meldingNaDeTermijn);
   bff.routes['GET /api/meldingen/M-9'] = ok(meldingZonderEinddatum);
   bff.routes['GET /api/meldingen/M-6'] = ok(meldingMetAanvraag);
+  bff.routes['GET /api/meldingen/M-10'] = ok(afgerondeMeldingMetBewaring);
   bff.routes['GET /api/ik'] = ok(consulentC15);
 });
 
@@ -307,5 +309,29 @@ describe('andere toestanden van de zaak', () => {
     await screen.findByRole('region', { name: 'Termijnen' });
     expect(screen.getByRole('heading', { level: 1, name: 'Melding M 10' })).toBeDefined();
     expect(bff.verzoeken.find((v) => v.pad.startsWith('/api/'))?.pad).toBe('/api/meldingen/M%2010');
+  });
+});
+
+// R-034 van archief (docs/context/archief/regels.md; ADR-0040): de bewaring komt uit de API, het scherm rekent niets uit.
+describe('bewaren en vernietigen (R-034)', () => {
+  it('V-B1: een afgehandelde zaak: de categorie, de grondslag, de laatste wijziging en de vroegste dag van vernietigen', async () => {
+    await open('M-10');
+
+    const kaart = within(screen.getByRole('region', { name: 'Bewaren en vernietigen' }));
+    expect(waarde('Categorie')).toBe('8.1.1 Wmo-voorziening verstrekt');
+    expect(waarde('Grondslag')).toBe('Wmo 2015 art. 5.3.4');
+    expect(waarde('Laatste wijziging')).toBe('15 februari 2027');
+    expect(waarde('Vroegste dag van vernietigen')).toBe('15 februari 2042');
+    expect(kaart.queryByText(/Geen categorie/)).toBeNull();
+    // Geen eigen verzoek: de bewaring zit in het antwoord van de zaak, dus er komt geen raadpleging bij.
+    expect(bff.verzoeken.filter((v) => v.pad.startsWith('/api/')).map((v) => v.pad)).toEqual(['/api/meldingen/M-10']);
+  });
+
+  it('V-B5: een melding die nog loopt: geen categorie en geen dag', async () => {
+    await open('M-1');
+
+    const kaart = within(screen.getByRole('region', { name: 'Bewaren en vernietigen' }));
+    expect(kaart.getByText(/^Geen categorie: deze zaak heeft nog geen bewaartermijn/)).toBeDefined();
+    expect(waarde('Vroegste dag van vernietigen')).toBeUndefined();
   });
 });

@@ -19,6 +19,11 @@ import { HuidigeGebruiker, Rollen } from '../../../authenticatie/decorators.js';
 import type { Gebruiker } from '../../../authenticatie/token-controle.js';
 import { parseBsn } from '../../../personen/domain/koppelen.js';
 import {
+  type BewaartermijnVoorDeInwoner,
+  bewaartermijnVoorDeInwoner,
+  Bewaringlezer,
+} from '../../application/bewaring.js';
+import {
   CorrectieInzien,
   type CorrectieVoorDeInwoner,
   CorrectieVragen,
@@ -145,6 +150,7 @@ export class PortaalController {
     @Inject(PersoonlijkPlanIndienen) private readonly plan: PersoonlijkPlanIndienen,
     @Inject(Berichten) private readonly berichten: Berichten,
     @Inject(RaadplegingenBekijken) private readonly raadplegingen: RaadplegingenBekijken,
+    @Inject(Bewaringlezer) private readonly bewaring: Bewaringlezer,
   ) {}
 
   /** De eigen gegevens uit de BRP, om vooraf in te vullen; 404 als de BRP het BSN niet kent. */
@@ -187,14 +193,25 @@ export class PortaalController {
     }
   }
 
-  /** Alleen de cliënt; anders 404 met een auditregel (P3, P6). */
+  /**
+   * Alleen de cliënt; anders 404 met een auditregel (P3, P6). Daarna het criterium voor het bewaren erbij (R-034
+   * van archief, ST8; B-020 art. 15 lid 1 onder d): hoe lang en op grond waarvan, zonder datum; null zolang de zaak
+   * geen categorie heeft. Geen nieuwe raadpleging.
+   */
   @Get('meldingen/:id')
   @Rollen('inwoner')
-  async inzien(@HuidigeGebruiker() gebruiker: Gebruiker, @Param('id') id: unknown): Promise<EigenZaak> {
+  async inzien(
+    @HuidigeGebruiker() gebruiker: Gebruiker,
+    @Param('id') id: unknown,
+  ): Promise<EigenZaak & { readonly bewaartermijn: BewaartermijnVoorDeInwoner | null }> {
     const meldingId = meldingIdSchema.safeParse(id);
     if (!meldingId.success) throw new BadRequestException('Ongeldig melding-ID');
     try {
-      return await this.zaak.inzien(alsInwoner(gebruiker), meldingId.data);
+      const zaak = await this.zaak.inzien(alsInwoner(gebruiker), meldingId.data);
+      const bewaartermijn = bewaartermijnVoorDeInwoner(
+        await this.bewaring.vanMelding(gebruiker.gemeente, meldingId.data),
+      );
+      return { ...zaak, bewaartermijn };
     } catch (fout) {
       if (fout instanceof MeldingNietGevonden) throw new NotFoundException();
       throw fout;

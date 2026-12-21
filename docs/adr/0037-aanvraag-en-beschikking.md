@@ -311,7 +311,7 @@ bekendgemaakt. De golden case GC-016 (tien velden) past Matthijs zelf aan.
 Aanvulling (2026-12-20, alsnog instemmen bij het aanvragen):
 
 - [F] Gebouwd: `POST /portaal/meldingen/:id/aanvraag` neemt optioneel `instemmingPortaal: true`. De instemming komt
-  in `instemming_portaal` met de herkomst `aanvragen in het portaal` (migratie 0037 verruimt de check), in de
+  in `instemming_portaal` met de herkomst `aanvragen in het portaal` (migratie 0040 verruimt de check), in de
   transactie van de aanvraag en alleen als die slaagt. Geen eigen route: de instemming hoort bij de handeling
   `aanvragen` en krijgt geen eigen auditregel, zoals bij het melden (ADR-0028). Het scherm Aanvraag doen toont het
   keuzevakje alleen aan wie nog niet instemde. Uitgewerkt in R-025; concept-case GC-171.

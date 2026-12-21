@@ -1,5 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import { Module } from '@nestjs/common';
+import { ArchiefModule } from '../archief/archief.module.js';
+import { BewaringAfleiden } from '../archief/application/bewaring-afleiden.js';
 import { Audittrail } from '../audit/audittrail.js';
 import { STANDAARDTEAM } from '../database/migraties/0004-team.js';
 import { GemeenteDatabases } from '../gemeente/gemeente-databases.js';
@@ -49,12 +51,16 @@ import { VersieVerschillenInzien } from './application/versie-verschillen.js';
 import { VerslagReageren } from './application/verslag-reageren.js';
 import { VerslagVerstrekken } from './application/verslag-verstrekken.js';
 import { OverdrachtAfhandelen } from './application/overdracht-afhandelen.js';
+import { Bewaringlezer } from './application/bewaring.js';
 import { TakenBekijken } from './application/taken-bekijken.js';
 import { WerkvoorraadBekijken } from './application/werkvoorraad-bekijken.js';
 import { verdeelNaOntvangst } from './verdelen-na-ontvangst.js';
 
 // Koppelt de applicatielaag aan de adapters, met expliciete tokens (geen injectie op type).
+// De bewaring (R-034) komt uit de module archief, via de poort `Bewaringlezer` (ADR-0040, optie 4A): alleen deze
+// samenstelling kent archief; de applicatielaag en de controllers kennen de poort.
 @Module({
+  imports: [ArchiefModule],
   controllers: [
     WerkvoorraadController,
     PortaalController,
@@ -66,6 +72,14 @@ import { verdeelNaOntvangst } from './verdelen-na-ontvangst.js';
     TakenController,
   ],
   providers: [
+    {
+      provide: Bewaringlezer,
+      useFactory: (afleiden: BewaringAfleiden): Bewaringlezer => ({
+        vanMelding: (gemeente, melding, peildatum) =>
+          afleiden.vanMelding(gemeente, melding, peildatum ?? vandaagInNederland()),
+      }),
+      inject: [BewaringAfleiden],
+    },
     {
       provide: DocumentToevoegen,
       useFactory: (databases: GemeenteDatabases, objectopslag: Objectopslag) =>

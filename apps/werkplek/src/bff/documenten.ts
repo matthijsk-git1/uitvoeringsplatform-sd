@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { bewaarcategorieSchema } from './melding';
 import { BffFout, CSRF, json, opnieuwNa, redenVan422 } from './basis';
 
 // De documenten bij een melding (W5; R-018, ADR-0030): de lijst, toevoegen, ophalen als bijlage en vrijgeven aan
@@ -29,6 +30,13 @@ export const documentSchema = z.object({
   /** ISO-tijdstip. */
   toegevoegdOp: z.string(),
   zichtbaarVoorDeInwoner: z.enum(['ja', 'nee']),
+  /**
+   * Wat het document van de zaak overneemt (R-034 van archief; B-052 par. 1.5): de categorie, de grondslag en de
+   * vroegste dag van vernietigen. Null bij "geen categorie". Afwezig in het antwoord op toevoegen en vrijgeven.
+   */
+  bewaring: z
+    .object({ categorie: bewaarcategorieSchema, grondslag: z.string(), vroegsteDagVanVernietigen: z.string() })
+    .nullish(),
 });
 
 export const documentenSchema = z.array(documentSchema);

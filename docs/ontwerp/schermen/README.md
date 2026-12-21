@@ -128,6 +128,10 @@ Is de Chromium van Playwright daar een andere versie dan het pakket vraagt, kies
 
 ![Zaak, Met een aanvraag: het einde van het onderzoek en van de beslistermijn (R-027)](werkplek/zaak--met-aanvraag.png)
 
+#### Afgehandeld met een toekenning: de categorie, de grondslag, de laatste wijziging en de vroegste dag van vernietigen (R-034)
+
+![Zaak, Afgehandeld met een toekenning: de categorie, de grondslag, de laatste wijziging en de vroegste dag van vernietigen (R-034)](werkplek/zaak--afgerond-met-bewaring.png)
+
 #### Niet gevonden of niet aan jou toegewezen
 
 ![Zaak, Niet gevonden of niet aan jou toegewezen](werkplek/zaak--niet-gevonden.png)
@@ -137,6 +141,10 @@ Is de Chromium van Playwright daar een andere versie dan het pakket vraagt, kies
 #### Een offerte, een vrijgegeven medisch advies en het persoonlijk plan van de inwoner
 
 ![Documenten, Een offerte, een vrijgegeven medisch advies en het persoonlijk plan van de inwoner](werkplek/documenten--drie-documenten.png)
+
+#### Bij een afgehandelde zaak: de documenten volgen de zaak, met de categorie, de grondslag en de vroegste dag van vernietigen (R-034)
+
+![Documenten, Bij een afgehandelde zaak: de documenten volgen de zaak, met de categorie, de grondslag en de vroegste dag van vernietigen (R-034)](werkplek/documenten--met-bewaring.png)
 
 #### Nog geen documenten, met het formulier
 
@@ -558,6 +566,40 @@ Is de Chromium van Playwright daar een andere versie dan het pakket vraagt, kies
 
 ![Besluiten, De zaak is niet gevonden, of wacht niet (meer) op jouw rol (404)](werkplek/besluiten--niet-gevonden.png)
 
+### Vernietigingslijst
+
+#### Twee zaken voorbij de bewaartermijn, de vroegste eerst: één wacht op controle, één heeft akkoord
+
+![Vernietigingslijst, Twee zaken voorbij de bewaartermijn, de vroegste eerst: één wacht op controle, één heeft akkoord](werkplek/vernietigingslijst--vol.png)
+
+#### Na een akkoord: de bevestiging, en de zaak heeft akkoord; vernietigen doet beheer
+
+![Vernietigingslijst, Na een akkoord: de bevestiging, en de zaak heeft akkoord; vernietigen doet beheer](werkplek/vernietigingslijst--akkoord.png)
+
+#### Het formulier om een zaak uit te zonderen, met de reden en de einddatum
+
+![Vernietigingslijst, Het formulier om een zaak uit te zonderen, met de reden en de einddatum](werkplek/vernietigingslijst--uitzonderen.png)
+
+#### Uitzonderen zonder reden en zonder einddatum: de fout bij elk veld
+
+![Vernietigingslijst, Uitzonderen zonder reden en zonder einddatum: de fout bij elk veld](werkplek/vernietigingslijst--uitzonderen-leeg.png)
+
+#### Na het uitzonderen: de bevestiging met de einddatum, en de zaak staat niet meer op de lijst
+
+![Vernietigingslijst, Na het uitzonderen: de bevestiging met de einddatum, en de zaak staat niet meer op de lijst](werkplek/vernietigingslijst--uitgezonderd.png)
+
+#### Met een peildatum in het adres: de lijst van die dag, zonder knoppen
+
+![Vernietigingslijst, Met een peildatum in het adres: de lijst van die dag, zonder knoppen](werkplek/vernietigingslijst--peildatum.png)
+
+#### Geen zaak voorbij de bewaartermijn
+
+![Vernietigingslijst, Geen zaak voorbij de bewaartermijn](werkplek/vernietigingslijst--leeg.png)
+
+#### De lijst kon niet worden opgehaald
+
+![Vernietigingslijst, De lijst kon niet worden opgehaald](werkplek/vernietigingslijst--fout.png)
+
 ### Onbekend adres
 
 #### Pagina niet gevonden, met de kop
@@ -825,6 +867,16 @@ Telefoon:
 Laptop:
 
 ![Eén eigen melding, Met een verstrekt verslag en een gedeeld document (laptop)](portaal/zaak--met-verslag-en-document--laptop.png)
+
+#### Afgehandeld met een besluit: hoe lang de gemeente de gegevens bewaart en op grond waarvan, zonder datum (R-034)
+
+Telefoon:
+
+![Eén eigen melding, Afgehandeld met een besluit: hoe lang de gemeente de gegevens bewaart en op grond waarvan, zonder datum (R-034) (telefoon)](portaal/zaak--afgerond-met-bewaartermijn--telefoon.png)
+
+Laptop:
+
+![Eén eigen melding, Afgehandeld met een besluit: hoe lang de gemeente de gegevens bewaart en op grond waarvan, zonder datum (R-034) (laptop)](portaal/zaak--afgerond-met-bewaartermijn--laptop.png)
 
 #### Nog geen verslag en nog geen gedeelde documenten; een aanvraag kan pas later
 
@@ -1481,3 +1533,35 @@ Telefoon:
 Laptop:
 
 ![Overzicht, Alle bouwstenen, met een voorbeeld (laptop)](bouwstenen/overzicht--alle--laptop.png)
+
+### Mijn werkvoorraad als voorbeeld
+
+#### Vijf fictieve meldingen in het huidige thema
+
+Telefoon:
+
+![Mijn werkvoorraad als voorbeeld, Vijf fictieve meldingen in het huidige thema (telefoon)](bouwstenen/werkvoorraad--huidig--telefoon.png)
+
+Laptop:
+
+![Mijn werkvoorraad als voorbeeld, Vijf fictieve meldingen in het huidige thema (laptop)](bouwstenen/werkvoorraad--huidig--laptop.png)
+
+#### Dezelfde meldingen in variant A met vier zichtbare termijnkeuzes
+
+Telefoon:
+
+![Mijn werkvoorraad als voorbeeld, Dezelfde meldingen in variant A met vier zichtbare termijnkeuzes (telefoon)](bouwstenen/werkvoorraad--variant-a--telefoon.png)
+
+Laptop:
+
+![Mijn werkvoorraad als voorbeeld, Dezelfde meldingen in variant A met vier zichtbare termijnkeuzes (laptop)](bouwstenen/werkvoorraad--variant-a--laptop.png)
+
+#### Een nummer zoeken binnen Vandaag en de keuze om breder te zoeken
+
+Telefoon:
+
+![Mijn werkvoorraad als voorbeeld, Een nummer zoeken binnen Vandaag en de keuze om breder te zoeken (telefoon)](bouwstenen/werkvoorraad--geen-treffer--telefoon.png)
+
+Laptop:
+
+![Mijn werkvoorraad als voorbeeld, Een nummer zoeken binnen Vandaag en de keuze om breder te zoeken (laptop)](bouwstenen/werkvoorraad--geen-treffer--laptop.png)

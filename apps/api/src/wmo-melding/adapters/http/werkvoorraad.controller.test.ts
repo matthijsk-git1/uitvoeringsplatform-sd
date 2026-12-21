@@ -9,6 +9,7 @@ import { describe, expect, it } from 'vitest';
 import { parseGemeente } from '../../../gemeente/gemeente.js';
 import { type Geheugenmelding, GeheugenVerdeelopslag } from '../../application/geheugen-verdeelopslag.testhulp.js';
 import { InvoerMetReden, MeldingHerverdelen, OngeldigeInvoer } from '../../application/melding-herverdelen.js';
+import type { Bewaringlezer } from '../../application/bewaring.js';
 import type { MeldingInzien } from '../../application/melding-inzien.js';
 import type { MeldingOppakken } from '../../application/melding-oppakken.js';
 import type { TeamwerkvoorraadBekijken } from '../../application/teamwerkvoorraad-bekijken.js';
@@ -48,6 +49,7 @@ function opzet(werkvoorraad = {} as WerkvoorraadBekijken) {
     {} as TeamwerkvoorraadBekijken,
     new MeldingHerverdelen(opslag, nu),
     new WerkOverdragen(opslag, nu),
+    {} as Bewaringlezer,
   );
   return { opslag, controller };
 }

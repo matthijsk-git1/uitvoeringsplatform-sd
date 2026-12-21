@@ -12,6 +12,7 @@ import { bepaalOnderzoekstermijn } from '../domain/onderzoekstermijn.js';
 import { taakVan } from '../domain/taak.js';
 import type { Teamrol } from '../domain/team.js';
 import { type Geheugenmelding, GeheugenVerdeelopslag } from './geheugen-verdeelopslag.testhulp.js';
+import type { Bewaringlezer } from './bewaring.js';
 import type { MeldingInzien } from './melding-inzien.js';
 import { InvoerMetReden, MeldingHerverdelen, OngeldigeInvoer } from './melding-herverdelen.js';
 import type { MeldingOppakken } from './melding-oppakken.js';
@@ -305,6 +306,7 @@ describe('werk overdragen (concept-cases GC-075 t/m GC-083, R-010, C-R06)', () =
       {} as TeamwerkvoorraadBekijken,
       new MeldingHerverdelen(opslag, () => PEILMOMENT),
       overdragen,
+      {} as Bewaringlezer,
     );
     const c20: Gebruiker = { id: 'C-20', gemeente: vlietdorp, rollen: ['consulent'] };
     // Zoals Nest de route afhandelt: eerst de rollenguard op POST /teams/:team/overdragen, dan pas de controller.

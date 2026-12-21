@@ -149,6 +149,8 @@ Code verwijst naar het regel-ID.
   - Werkvoorraad bekijken, een melding inzien en oppakken: `onderzoek`. De teamwerkvoorraad:
     `termijnen bewaken`. Teams, medewerkers en lidmaatschappen inrichten: `toegang inrichten` (R-023). Een back-up
     maken of terugzetten: `gegevens veiligstellen` (ADR-0035, BH7).
+  - De vernietigingslijst controleren en een zaak vernietigen: `bewaartermijn bewaken` (ADR-0041, optie 2A, besloten
+    2026-12-20). [A] De grondslag is een eigen lezing: B-022 art. 5.3 en B-001 art. 5.3.4.
   - [Q] De grondslag van `toegang inrichten` en `gegevens veiligstellen` is een voorstel, geen feit: B-020 (AVG)
     art. 32 lid 1 onder b en lid 4, en art. 32 lid 1 onder c. Tot de toetsing door de privacy officer staan ze als
     eigen productregel, zoals `werk verdelen` (actie BE-A2 in `docs/dreigingsmodel/beheer.md`). Ook voor de privacy
@@ -160,14 +162,14 @@ Code verwijst naar het regel-ID.
     `besluiten-golden-cases-personen.md`). `rol-doel.test.ts` legt deze lijst naast de code:
     - consulent: `onderzoek`, `besluit voorbereiden`, `persoon koppelen`, `contact vastleggen` en
       `melding ontvangen` (R-019)
-    - teamleider: `termijnen bewaken` en `werk verdelen`
+    - teamleider: `termijnen bewaken`, `werk verdelen` en `bewaartermijn bewaken` (R-035 van archief; ADR-0041, optie 2A)
     - toetser: `besluit toetsen` (R-029)
     - besluitvormer: `besluit nemen` (R-030)
     - inwoner: `eigen zaak volgen`, `melden`, `eigen melding volgen`, `reageren op eigen zaak`
       (R-015), `persoonlijk plan indienen` (R-020) en `aanvraag doen` (R-025)
     - beheerder: `toegang inrichten` (R-023)
     - systeemactor: `persoon koppelen`, `werk verdelen` (R-009), `kennisgeving sturen` (R-021) en `levering door aanbieder` (R-031 van wmo-aanvraag; ADR-0038, optie 1A)
-    - beheerrol: `toegang inrichten` en `gegevens veiligstellen`
+    - beheerrol: `toegang inrichten`, `gegevens veiligstellen` en `bewaartermijn bewaken` (vernietigen als beheercommando, R-036 van archief; ADR-0041, optie 6A)
 
     De teamleider koppelt niet. De toetser en de besluitvormer zijn rollen per gemeente, los van het team; ze hebben
     elk één doel en geen doel van een ander, ook niet `besluit voorbereiden`. Een medewerker kan ze naast `consulent`

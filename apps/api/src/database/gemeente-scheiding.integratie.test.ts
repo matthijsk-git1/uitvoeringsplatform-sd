@@ -109,6 +109,22 @@ describe('de rol ketenverzender_<gemeente> (ADR-0038, migratie 0032)', () => {
   });
 });
 
+describe('de rol vernietiger_<gemeente> (ADR-0041, migratie 0038)', () => {
+  it('verbindt alleen met de eigen gemeente', async () => {
+    const { rows } = await sql<{ rol: string; db: string; mag: boolean }>`
+      select r as rol, d as db, has_database_privilege(r, d, 'CONNECT') as mag
+      from unnest(array['vernietiger_vlietdorp', 'vernietiger_heuvelstad']) r,
+        unnest(array['gemeente_vlietdorp', 'gemeente_heuvelstad']) d
+      order by r, d`.execute(databases.voor(vlietdorp));
+    expect(rows).toEqual([
+      { rol: 'vernietiger_heuvelstad', db: 'gemeente_heuvelstad', mag: true },
+      { rol: 'vernietiger_heuvelstad', db: 'gemeente_vlietdorp', mag: false },
+      { rol: 'vernietiger_vlietdorp', db: 'gemeente_heuvelstad', mag: false },
+      { rol: 'vernietiger_vlietdorp', db: 'gemeente_vlietdorp', mag: true },
+    ]);
+  });
+});
+
 describe('teams (ADR-0020, afgedwongen door de database)', () => {
   it('een melding zonder team wordt geweigerd', async () => {
     const id = `M-test-${randomUUID()}`;

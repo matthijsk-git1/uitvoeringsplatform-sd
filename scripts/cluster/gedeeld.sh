@@ -156,3 +156,30 @@ herstelpod_overrides() { # podnaam, image, argumenten als JSON-lijst; geeft de p
           | .stdin = true | .stdinOnce = true | .tty = false ])
     }' || fout "geen Job migratie om de herstelpod op te baseren"
 }
+
+# De kortlevende pod van vernietig.sh (R-036; ADR-0041, opties 3A, 4A en 6A). Het image van deploy/api, op digest,
+# met de volumes en de securityContext van de Job migratie, maar zonder haar geheimen: de pod krijgt alleen het
+# wachtwoord van vernietiger_<gemeente> van de ene gemeente, en alleen bij een echte run de sleutel beheer van de
+# objectopslag. Niet de beheerrol van postgres en niet de wachtwoorden van de app. Met enableServiceLinks: false
+# (LES-0004) en het label app.kubernetes.io/name: vernietig voor de NetworkPolicy: alleen naar postgres en de
+# objectopslag.
+vernietigpod_overrides() { # podnaam, image, argumenten als JSON-lijst, gemeente, ja of nee: met de sleutel van de objectopslag
+  local groot
+  groot=$(echo "$4" | tr '[:lower:]' '[:upper:]')
+  k -n "$NS" get job migratie -o json | jq -c --arg naam "$1" --arg image "$2" --argjson args "$3" \
+    --arg wachtwoord "VERNIETIGER_${groot}_PASSWORD" --arg sleutel "$5" '
+    .spec.template.spec as $s | ($s.containers[0]) as $c | {
+      apiVersion: "v1", kind: "Pod",
+      metadata: { labels: { "app.kubernetes.io/name": "vernietig" } },
+      spec: ($s | del(.containers) | .restartPolicy = "Never" | .enableServiceLinks = false
+        | .automountServiceAccountToken = false
+        | .containers = [ $c | .name = $naam | .image = $image | .args = $args
+          | .envFrom = [ .envFrom[] | select(.configMapRef != null) ]
+          | .env = ([ { name: $wachtwoord,
+                valueFrom: { secretKeyRef: { name: "database-vernietiger", key: $wachtwoord } } } ]
+              + (if $sleutel == "ja" then [ { name: "OBJECTOPSLAG_BEHEER_PASSWORD",
+                valueFrom: { secretKeyRef: { name: "objectopslag-beheer", key: "OBJECTOPSLAG_BEHEER_PASSWORD" } } } ]
+                else [] end))
+          | .stdin = true | .stdinOnce = true | .tty = false ])
+    }' || fout "geen Job migratie om de pod van vernietig.sh op te baseren"
+}

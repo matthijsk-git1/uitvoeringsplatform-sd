@@ -39,6 +39,11 @@ export const eigenZaakSchema = eigenMeldingSchema.extend({
     reden: z.enum(['onderzoek uitgevoerd', 'onderzoekstermijn voorbij']).nullable(),
   }),
   persoonlijkPlan: z.object({ totEnMet: z.string(), ontvangen: z.array(z.string()) }),
+  /**
+   * Hoe lang de gemeente de gegevens van deze zaak bewaart en op grond waarvan (R-034 van archief, ST8; AVG art. 15
+   * lid 1 onder d): het criterium, zonder datum. Null zolang de zaak geen categorie heeft.
+   */
+  bewaartermijn: z.object({ jaren: z.number().int().positive(), grondslag: z.string() }).nullable(),
 });
 // De aanvraag bij "mijn zaak" (R-025, R-030): zonder aanvraag de lijst met voorzieningen om uit te kiezen en of de
 // inwoner instemde met berichten via het portaal; met een aanvraag wat is aangevraagd, de uiterste beslisdatum en of

@@ -4,7 +4,7 @@ Elke regel heeft een ID, een bron, een geldigheidsperiode en minstens één gold
 regel-ID. De nummers lopen door na die van `docs/context/wmo-aanvraag/regels.md` (R-025 tot en met R-033); een test
 weigert een nummer dat in twee bestanden staat.
 
-Stand 2026-12-20: **geen van deze regels is gebouwd.** De tekst volgt de besluiten in
+Stand 2026-12-20: van R-034 zijn het domein en de afleiding gebouwd (stap B1 tot en met B4); R-035 en R-036 zijn niet gebouwd. De tekst volgt de besluiten in
 `docs/ontwerp/plan-stap-10.md` ("ST1" tot en met "ST8" en de aannames, akkoord van Matthijs op 2026-12-20). De golden
 cases zijn nog concepten met een voorlopig nummer (`V-B<n>`, `V-V<n>`) in `wacht-op-plan/`; ze krijgen een GC-nummer
 als Matthijs ze goedkeurt. Waar deze regels een bestaande regel veranderen (R-005, R-017, R-018, R-019 en R-024 in
@@ -56,15 +56,17 @@ Labels: [F] feit met bron, [P] voorstel of eigen productregel, [A] aanname, [Q] 
     niet, dan is het 1 maart [A]. De Algemene termijnenwet verschuift deze dag niet: het is geen termijn voor de
     inwoner [A].
   - De laatste wijziging en de vroegste dag van vernietigen worden afgeleid op een peildatum, niet opgeslagen
-    (ADR-0029, ADR-0015). Een latere vastlegging schuift de dag op.
+    (ADR-0029, ADR-0015). Een latere vastlegging schuift de dag op. Ook het resultaat geldt op de peildatum: op een
+    peildatum van vóór het bekendmaken heeft de zaak nog geen categorie [P].
   - Elk onderdeel van de zaak neemt de categorie, de grondslag en de vroegste dag van de zaak over; een document
     heeft geen eigen termijn (B-052 par. 1.5).
   - **Geen categorie** (ST4): een melding die nog loopt, een contactmoment zonder melding (R-019), en de
     geschiedenis van teams, medewerkers en lidmaatschappen (R-023) hebben geen categorie. Ze hebben geen vroegste
     dag van vernietigen en komen nooit op de vernietigingslijst. Het systeem verzint geen termijn.
   - De **persoon** heeft geen eigen termijn: hij blijft zolang er een zaak of een contactmoment van hem is (R-036).
-  - In de werkplek staan bij de zaak en bij de documenten de categorie, de grondslag, de laatste wijziging en de
-    vroegste dag van vernietigen, of "geen categorie". Dat is geen nieuwe raadpleging: de auditregel van het inzien
+  - In de werkplek staan bij de zaak de categorie, de grondslag, de laatste wijziging en de vroegste dag van
+    vernietigen, en bij de documenten de categorie, de grondslag en de vroegste dag van de zaak (V-B6), of "geen
+    categorie". Dat is geen nieuwe raadpleging: de auditregel van het inzien
     dekt het.
   - In het portaal staat bij "mijn zaak" een vaste zin met het criterium (hoe lang de gemeente bewaart, vanaf
     wanneer, en op grond van welke wet), zonder datum (ST8). De tekst stelt Matthijs vast.
@@ -82,7 +84,14 @@ Labels: [F] feit met bron, [P] voorstel of eigen productregel, [A] aanname, [Q] 
   - [Q] De metadata voor documenten die langer dan tien jaar blijven (B-038 art. 2.7 en 2.8): de programmatuur, de
     uitkomst van integriteitscontroles en een permanent kenmerk. Niet in stap 10; ADR-0040.
 - Golden cases: nog geen. Concepten V-B1 tot en met V-B8.
-- Code: nog geen. [P] `apps/api/src/archief/domain/`.
+- Code: `apps/api/src/archief/domain/bewaartermijn.ts` (het resultaat, de categorie, de laatste wijziging en de
+  vroegste dag van vernietigen; stap B1); `application/bewaring-afleiden.ts` en
+  `adapters/database/bewaring-opslag.ts` (de afleiding uit de audit per objecttype) en migratie
+  `0037-bewaarcategorie` (stap B2); de poort `Bewaringlezer` en de vaste velden in
+  `apps/api/src/wmo-melding/application/bewaring.ts`, bij `GET /meldingen/:id`, `GET /meldingen/:id/documenten` en
+  `GET /portaal/meldingen/:id` (stap B3); de schermen in `apps/werkplek/src/ZaakScherm.tsx`,
+  `DocumentenScherm.tsx` en `apps/portaal/src/ZaakScherm.tsx` (stap B4). [P] De zin in het portaal is een voorstel;
+  een zaak zonder categorie krijgt daar geen zin.
 
 ## R-035 De vernietigingslijst en de controle
 
@@ -124,7 +133,19 @@ Labels: [F] feit met bron, [P] voorstel of eigen productregel, [A] aanname, [Q] 
   - [Q] Moet de procesbeschrijving van B-038 art. 4.1 een document van de gemeente zijn, naast wat het systeem
     afdwingt? Archiefcollega.
 - Golden cases: nog geen. Concepten V-V1 tot en met V-V4 en V-V6.
-- Code: nog geen.
+- Code: `apps/api/src/archief/domain/vernietigingslijst.ts` (op de lijst of niet, de stand, de toets van een
+  uitzondering), `application/vernietigingslijst.ts` (de lijst bekijken, akkoord geven en uitzonderen) en
+  `adapters/http/vernietigingslijst.controller.ts`: `GET /vernietigingslijst`, `POST /vernietigingslijst/:zaak/akkoord`
+  en `.../uitzonderen`. Het doel `bewaartermijn bewaken` staat in R-005; de tabel `vernietigingsoordeel` in migratie
+  0038. Een auditregel met dat doel is geen vastlegging bij de zaak (R-034; ADR-0040, optie 2A).
+  - [P] Een oordeel over een zaak die niet op de lijst staat, of een tweede akkoord: `409` met `reden`
+    (`niet op de lijst`, `al akkoord`) en een auditregel. Een uitgezonderde zaak staat niet op de lijst; de
+    uitzondering verlengen of intrekken kan dus pas na de einddatum. [Q] Is dat genoeg? Klantpanel.
+  - [P] De reden van een uitzondering is hoogstens 500 tekens.
+  - Het scherm: `apps/werkplek/src/VernietigingslijstScherm.tsx` (`/vernietigingslijst`, rol `teamleider`), met de
+    doelbalk `bewaartermijn bewaken`. [P] Akkoord met één klik, zonder vraag vooraf: een akkoord vernietigt niets en
+    vervalt als de zaak verandert. [P] Geen link naar de zaak: het doel geeft geen toegang tot de inhoud. [P] Met een
+    peildatum in het adres is de lijst alleen-lezen, want een oordeel geldt op de dag van vandaag.
 
 ## R-036 Vernietigen en de verklaring
 
@@ -176,4 +197,51 @@ Labels: [F] feit met bron, [P] voorstel of eigen productregel, [A] aanname, [Q] 
     eerder weg dan de zaak (B-052 par. 1.4 en 1.5: concepten hoeven niet bewaard, opschonen mag)? Nu niet: ze gaan
     met de zaak mee (R-017, `besluit.md` BS-I6, GC-069). Privacy officer en archiefcollega.
 - Golden cases: nog geen. Concepten V-V5 en V-V7 tot en met V-V12.
-- Code: nog geen.
+- Code: `apps/api/src/archief/domain/vernietigen.ts` (het besluit per zaak en de verklaring),
+  `application/vernietigen.ts` (de ronde: per zaak een transactie, eerst de lock, dan opnieuw toetsen),
+  `adapters/database/vernietig-opslag.ts`, het commando in `apps/api/src/vernietiger/`
+  (`pnpm --filter @uitvoeringsplatform/api vernietig <gemeente>`) en migratie `0039-vernietiger-verwijdert` (de
+  rechten van de rol `vernietiger_<gemeente>`, met een test per tabel en per kolom); stap C4. De tabellen
+  `vernietigingsverklaring` en `te_vernietigen_object` staan in migratie 0038. De objectopslag (stap C5):
+  `application/objecten-opruimen.ts`, `adapters/database/object-wachtrij.ts` en
+  `apps/api/src/objectopslag/objectvernietiger.ts` (elke versie en elke delete-marker, met de sleutel beheer;
+  ADR-0030, aanvulling 2026-12-21). Het herstel (stap C6): `apps/api/src/database/herstel.ts`, stappen 9c en 9d,
+  getoetst in `scripts/ci/test-herstel-schema.sh`, geval 7. Het cluster (stap C7): `scripts/cluster/vernietig.sh`
+  (`pnpm cluster:vernietig`), het netwerkbeleid `vernietig` en de oefening in `scripts/cluster/oefen-herstel.sh`.
+- Keuzes bij het bouwen van het commando (stap C4), ter beoordeling:
+  - [P] De auditregel bij een weigering heet `vernietigen geweigerd`; de reden (`geen akkoord` of `niet aan de
+    beurt`) staat in de uitvoer van het commando en niet in de audit, want een auditregel heeft geen veld voor een
+    reden. [Q] Moet de reden ook in de audit staan? Dan krijgt de handeling de reden in haar naam.
+  - [P] Zonder `--voer-uit` is de run een proef: ze verandert niets en schrijft per bekeken zaak een auditregel
+    `raadplegen`. Met `--zaak=<nummer>` (herhaalbaar) alleen die zaken.
+  - [P] Een run vernietigt hoogstens 500 zaken; de rest meldt ze als uitgesteld, en een volgende run gaat verder
+    (dreigingsmodel VN-D1).
+  - [P] Een zaak die bezet is (de lock komt niet binnen `lock_timeout`, of er komt tijdens de run iets bij dat
+    naar de zaak wijst) blijft staan, met een auditregel `vernietigen bezet`; een volgende run neemt haar mee.
+  - [P] De persoon blijft ook als er nog een taak, een verslagversie, een reactie, een correctieverzoek of een
+    bericht van een andere zaak naar hem wijst; dat is ruimer dan "geen zaak en geen contactmoment" en volgt uit
+    de verwijzingen in de database. De herkomst van zijn gegevens gaat mee als er geen persoon meer naar wijst.
+  - [Q] Het contactmoment waaruit de melding ontstond, blijft staan: het heeft geen categorie (R-034, open vraag).
+    De persoon van zo'n contactmoment blijft dan ook. Archiefcollega.
+  - [P] De rol `vernietiger_<gemeente>` kan een rij niet vergrendelen met `FOR UPDATE` (dat vraagt het recht om te
+    wijzigen); ze neemt de lock via de functie `vergrendel_melding_voor_vernietigen`, die alleen zij mag
+    uitvoeren (ADR-0012, aanvulling 2026-12-21 bij migratie 0039).
+  - [A] Het ID van een vernietigde zaak komt niet terug: een melding krijgt een willekeurig ID (een UUID). De
+    verklaring heeft dat ID als sleutel.
+- Keuzes bij het bouwen van de objectopslag (stap C5), ter beoordeling:
+  - [P] Als de database slaagt en de objectopslag niet, blijft het object op de lijst en de verklaring zonder het
+    tijdstip "objecten verwijderd"; het commando eindigt met een fout en een volgende run maakt het af (het
+    antwoord op de open vraag hierboven, ADR-0041 optie 4A).
+  - [P] Is van een zaak elk object weg, dan krijgt de verklaring het tijdstip en komt er een auditregel
+    `objecten vernietigen` bij (actortype `beheer`, doel `bewaartermijn bewaken`). Een zaak zonder documenten
+    krijgt die ook: de verklaring is dan meteen compleet.
+  - [P] Een object waar nog een document in de database naar wijst, gaat niet weg. Dat hoort niet voor te komen;
+    de zaak staat dan als "niet gelukt" in de uitvoer.
+  - [P] De uitvoer noemt nummers van zaken en aantallen, nooit de sleutel van een object.
+- Keuzes bij het bouwen van het herstel (stap C6), ter beoordeling:
+  - [P] Het herstel schrijft per zaak die het opnieuw vernietigt een auditregel `opnieuw vernietigen na herstel`
+    (actortype `beheer`, doel `bewaartermijn bewaken`), naast de regel van het herstel zelf. De verklaring van de
+    eerste vernietiging blijft de verklaring; er komt geen tweede.
+  - [P] De uitvoer van het herstel noemt het aantal zaken, niet hun nummers; die staan in de audit.
+  - [P] De lijst van objecten die nog weg moeten, is na het herstel die van vóór het herstel: het herstel zet de
+    objectopslag niet terug, dus wat daar al weg was, blijft weg.

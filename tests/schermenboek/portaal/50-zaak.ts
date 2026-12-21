@@ -3,7 +3,7 @@ import { aanvraagGedaan, aanvraagMetBesluit, nogGeenAanvraag } from '../../../ap
 import { documenten, geenDocumenten } from '../../../apps/portaal/src/voorbeelden/documenten.ts';
 import { inwoner } from '../../../apps/portaal/src/voorbeelden/ik.ts';
 import { planOntvangen } from '../../../apps/portaal/src/voorbeelden/plan.ts';
-import { zaak, zaakMetPlan, zaakZonderVerslag } from '../../../apps/portaal/src/voorbeelden/zaak.ts';
+import { afgerondeZaak, zaak, zaakMetPlan, zaakZonderVerslag } from '../../../apps/portaal/src/voorbeelden/zaak.ts';
 import { type Antwoord, nietGevonden, ok, type Scherm } from '../scherm.ts';
 
 // Eén eigen melding: termijn, hulpvraag, de aanvraag (R-016, R-025) en het besluit (R-030), het verslag, het persoonlijk plan (R-020) en wat de
@@ -40,6 +40,14 @@ export const scherm: Scherm = {
       adres,
       bff: { [AANVRAAG]: ok(nogGeenAanvraag), [ZAAK]: ok(zaak), [DOCUMENTEN]: ok(documenten) },
       klaar: (pagina) => pagina.getByRole('link', { name: 'Offerte: traplift' }),
+    },
+    {
+      naam: 'afgerond-met-bewaartermijn',
+      beschrijving:
+        'Afgehandeld met een besluit: hoe lang de gemeente de gegevens bewaart en op grond waarvan, zonder datum (R-034)',
+      adres,
+      bff: { [AANVRAAG]: ok(aanvraagMetBesluit), [ZAAK]: ok(afgerondeZaak), [DOCUMENTEN]: ok(documenten) },
+      klaar: (pagina) => pagina.getByRole('region', { name: 'Hoe lang bewaart de gemeente uw gegevens?' }),
     },
     {
       naam: 'zonder-verslag-en-documenten',

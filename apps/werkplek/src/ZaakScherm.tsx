@@ -12,7 +12,7 @@ import { metPeildatum } from './adres';
 import { correctieverzoekAnker } from './anker';
 import { BffFout } from './bff/basis';
 import { haalMedewerker } from './bff/medewerker';
-import { haalMelding, type Melding, type Taak } from './bff/melding';
+import { type Bewaring, haalMelding, type Melding, type Taak } from './bff/melding';
 import { datum, onderzoek, taaksoort } from './opmaak';
 import { pakOpMetMelding } from './oppakken';
 import { Termijn } from './Termijn';
@@ -124,6 +124,33 @@ export function ZaakScherm({
   );
 }
 
+// R-034 van archief (ADR-0040): de categorie uit het selectiebesluit, de grondslag, de laatste wijziging en de
+// vroegste dag van vernietigen, zoals de API ze afleidt; het scherm rekent niets uit. Zonder categorie (een melding
+// die nog loopt) is er geen dag: het systeem verzint geen termijn. Geen eigen verzoek en geen eigen raadpleging.
+function Bewaren({ bewaring }: { bewaring: Bewaring | null }) {
+  return (
+    <Kaart titel="Bewaren en vernietigen">
+      {bewaring === null ? (
+        <Paragraph>
+          Geen categorie: deze zaak heeft nog geen bewaartermijn en geen vroegste dag van vernietigen. Een zaak krijgt
+          een categorie als ze is afgehandeld.
+        </Paragraph>
+      ) : (
+        <dl className="uitvoeringsplatform-gegevens">
+          <dt>Categorie</dt>
+          <dd>{`${bewaring.categorie.nummer} ${bewaring.categorie.omschrijving}`}</dd>
+          <dt>Grondslag</dt>
+          <dd>{bewaring.grondslag}</dd>
+          <dt>Laatste wijziging</dt>
+          <dd>{datum(bewaring.laatsteWijziging)}</dd>
+          <dt>Vroegste dag van vernietigen</dt>
+          <dd>{datum(bewaring.vroegsteDagVanVernietigen)}</dd>
+        </dl>
+      )}
+    </Kaart>
+  );
+}
+
 function Zaak({
   melding: m,
   peildatum,
@@ -179,6 +206,8 @@ function Zaak({
           <dd>{onderzoek(m.onderzoek)}</dd>
         </dl>
       </Kaart>
+
+      <Bewaren bewaring={m.bewaring} />
 
       <Kaart titel="Taken">
         {m.taken.length === 0 ? (

@@ -9,6 +9,9 @@
 #     alleen de kennisgever bij Mailpit, en de kennisgever alleen naar postgres en Mailpit, ADR-0031;
 #     de ketenverzender alleen naar postgres, ADR-0038;
 #     de herstelpod van herstel.sh alleen naar postgres, ADR-0021, aanvulling 2026-11-14);
+#   - de pod van vernietig.sh komt alleen bij postgres en de objectopslag en krijgt alleen het wachtwoord van de rol
+#     vernietiger_<gemeente> van de ene gemeente en, bij een echte run, de sleutel beheer van de objectopslag
+#     (ADR-0041, opties 3A, 4A en 6A);
 #   - Mailpit spreekt SMTP alleen met TLS (ADR-0031);
 #   - Pod Security restricted weigert een pod met meer rechten;
 #   - de images zijn ondertekend door de bouwidentiteit, en cosign verify weigert een andere
@@ -57,6 +60,33 @@ herstel_log=$(k -n "$NS" run "$herstel_pod" -i --rm --quiet --restart=Never --im
   </dev/null 2>&1 || true)
 herstelpod_uitkomst "herstelpod -> postgres:5432, keycloak:8443, objectopslag:8443, api:3000" "$herstel_verwacht" \
   "$herstel_log"
+
+echo "== De pod die vernietigt: alleen naar postgres en de objectopslag, met alleen de eigen geheimen (ADR-0041)"
+# Een pod zoals vernietig.sh hem start (gedeeld.sh), met dezelfde sonde als de herstelpod in plaats van het commando.
+vernietig_verwacht="open dicht open dicht"
+vernietig_pod="vernietig-sonde-$(od -An -N4 -tx1 /dev/urandom | tr -d ' \n')"
+vernietig_log=$(k -n "$NS" run "$vernietig_pod" -i --rm --quiet --restart=Never --image="$(api_image)" \
+  --override-type=strategic --overrides="$(vernietigpod_overrides "$vernietig_pod" "$(api_image)" \
+  "$(jq -cn --arg c "$herstel_sonde" --arg v "$vernietig_verwacht" \
+    '["-e", $c, $v, "postgres:5432", "keycloak:8443", "objectopslag:8443", "api:3000"]')" vlietdorp ja)" \
+  </dev/null 2>&1 || true)
+herstelpod_uitkomst "pod die vernietigt -> postgres:5432, keycloak:8443, objectopslag:8443, api:3000" \
+  "$vernietig_verwacht" "$vernietig_log"
+# Welke geheimen de pod krijgt, alleen op naam: bij een echte run het wachtwoord van de rol van deze ene gemeente en
+# de sleutel beheer van de objectopslag; bij een proef alleen het wachtwoord. Nooit de beheerrol van postgres, de
+# wachtwoorden van de app of die van een andere gemeente.
+vernietig_geheimen() { # ja of nee: met de sleutel van de objectopslag
+  local pod
+  pod="vernietig-omgeving-$(od -An -N4 -tx1 /dev/urandom | tr -d ' \n')"
+  k -n "$NS" run "$pod" -i --rm --quiet --restart=Never --image="$(api_image)" \
+    --override-type=strategic --overrides="$(vernietigpod_overrides "$pod" "$(api_image)" \
+    '["-e","console.log(\"geheimen \" + Object.keys(process.env).filter((n) => /PASSWORD|SECRET|GEHEIM/.test(n)).sort().join(\",\"))"]' \
+    vlietdorp "$1")" </dev/null 2>&1 | sed -n 's/^geheimen //p' || true
+}
+verwacht "de pod die vernietigt krijgt bij een echte run alleen de eigen rol en de sleutel beheer van de objectopslag" \
+  "OBJECTOPSLAG_BEHEER_PASSWORD,VERNIETIGER_VLIETDORP_PASSWORD" "$(vernietig_geheimen ja)"
+verwacht "de pod die vernietigt krijgt bij een proef alleen de eigen rol" \
+  "VERNIETIGER_VLIETDORP_PASSWORD" "$(vernietig_geheimen nee)"
 
 echo "== Mailpit: SMTP alleen met TLS (ADR-0031)"
 # Vanuit de kennisgever: met TLS en de CA van het cluster (NODE_EXTRA_CA_CERTS) groet Mailpit met 220;

@@ -26,7 +26,7 @@ const VERSTREKT: Bewaarcategorie = {
 const VLIETDORP = [VERSTREKT];
 
 function spoor(tijdstip: string, handeling: string, anders: Partial<Vastleggingsspoor> = {}): Vastleggingsspoor {
-  return { tijdstip, handeling, actortype: 'medewerker', objecttype: 'melding', ...anders };
+  return { tijdstip, handeling, actortype: 'medewerker', objecttype: 'melding', doel: 'onderzoek', ...anders };
 }
 
 /** De zaak van Kees zoals in V-B1: gemeld op 11 januari, de toekenning bekendgemaakt op 15 februari 2027. */
@@ -197,6 +197,22 @@ describe('R-034 de laatste wijziging', () => {
     // Een poging die mislukte (een transportfout, R-033) is wel vastgelegd: er staat een rij bij het bericht.
     ['aanbieden mislukt', 'systeem', 'ketenbericht', true],
   ])('%s door %s op %s: vastlegging %s', (handeling, actortype, objecttype, verwacht) => {
-    expect(isVastlegging({ tijdstip: '2027-02-15T11:00:00+01:00', handeling, actortype, objecttype })).toBe(verwacht);
+    expect(
+      isVastlegging({ tijdstip: '2027-02-15T11:00:00+01:00', handeling, actortype, objecttype, doel: 'onderzoek' }),
+    ).toBe(verwacht);
+  });
+
+  it('V-V4: een akkoord of een uitzondering (doel bewaartermijn bewaken) is geen vastlegging bij de zaak', () => {
+    const controle = [
+      spoor('2042-02-17T09:00:00+01:00', 'vernietigen akkoord', { doel: 'bewaartermijn bewaken' }),
+      spoor('2042-02-17T09:05:00+01:00', 'vernietigen uitzonderen', { doel: 'bewaartermijn bewaken' }),
+    ];
+
+    for (const regel of controle) expect(isVastlegging(regel)).toBe(false);
+    // De laatste wijziging blijft 2027-02-15 en de vroegste dag 2042-02-15: het akkoord laat zichzelf niet vervallen.
+    expect(bewaringVanZaak(AFGEROND, [...M1, ...controle], VLIETDORP, kalenderdatum('2042-02-18'))).toMatchObject({
+      laatsteWijziging: '2027-02-15',
+      vroegsteDagVanVernietigen: '2042-02-15',
+    });
   });
 });

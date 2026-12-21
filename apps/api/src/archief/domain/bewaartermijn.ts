@@ -43,6 +43,8 @@ export interface Vastleggingsspoor {
   /** medewerker | persoon | systeem | inlog | beheer (ADR-0025). */
   readonly actortype: string;
   readonly objecttype: string;
+  /** Het doel uit R-005. */
+  readonly doel: string;
 }
 
 export const GEEN_CATEGORIE = 'geen categorie';
@@ -95,10 +97,14 @@ export function categorieBij(
  * R-034: een vastlegging voegt iets bij de zaak toe of verandert iets. Een raadpleging, een geweigerde poging, een
  * verzoek dat op een lock strandde, een back-up en een herstel zijn dat niet (ADR-0040, optie 2A). De weigeringen
  * heten per use case anders en eindigen op ` geweigerd` of ` bezet`, zoals bij "wie zag mijn gegevens" (R-024).
+ * Ook de controle van de vernietigingslijst is er geen: een akkoord of een uitzondering (doel `bewaartermijn
+ * bewaken`, R-035) zegt iets over het bewaren van de zaak en verandert de zaak niet. Anders zou het akkoord zichzelf
+ * laten vervallen en de vroegste dag vijftien jaar opschuiven.
  */
 export function isVastlegging(spoor: Vastleggingsspoor): boolean {
   if (spoor.handeling === 'raadplegen') return false;
   if (spoor.handeling.endsWith(' geweigerd') || spoor.handeling.endsWith(' bezet')) return false;
+  if (spoor.doel === 'bewaartermijn bewaken') return false;
   // De beheerscripts (back-up, herstel) schrijven als `beheer` op de database, niet op een zaak.
   if (spoor.actortype === 'beheer' || spoor.objecttype === 'database') return false;
   return true;

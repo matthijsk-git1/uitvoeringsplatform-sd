@@ -58,6 +58,7 @@ interface Spoorrij {
   handeling: string;
   actortype: string;
   objecttype: string;
+  doel: string;
 }
 
 interface Categorierij {
@@ -85,6 +86,7 @@ function spoorUit(r: Spoorrij): Vastleggingsspoor {
     handeling: r.handeling,
     actortype: r.actortype,
     objecttype: r.objecttype,
+    doel: r.doel,
   };
 }
 
@@ -158,7 +160,7 @@ export class BewaringOpslag implements Bewaringopslag {
             join bericht br on br.id = a.object_id and br.melding = ${melding}
             where a.objecttype = 'bericht'
           )
-          select a.tijdstip, a.handeling, a.actortype, a.objecttype
+          select a.tijdstip, a.handeling, a.actortype, a.objecttype, a.doel
           from van_zaak z
           join audit a on a.id = z.id
           where a.gemeente = ${gemeente}`.execute(trx);

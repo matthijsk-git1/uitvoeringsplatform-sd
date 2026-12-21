@@ -24,8 +24,8 @@ Er zijn geen API-verzoeken, termijnberekeningen, tellers of opgeslagen wijziging
 
 - Activeer A per scherm met `uitvoeringsplatform-werkplek` op hetzelfde element als `uitvoeringsplatform-thema`.
   Zo gebruiken de afhankelijke NL Design System-tokens meteen de juiste waarden. Alleen het voorbeeld doet dit.
-- Houd de vier keuzes zichtbaar, de datums volledig en de knoppen minimaal 2,75 rem hoog. De proef met de
-  indeling op smalle schermen staat apart in `overzicht/werkvoorraad.css`.
+- Houd de vier keuzes zichtbaar, de datums volledig en de knoppen minimaal 2,75 rem hoog. De beschikbare ruimte
+  van de tabel bepaalt wanneer de cellen per melding onder elkaar komen.
 - Houd gemeente, peildatum, doel, auditinformatie en termijnuitleg zichtbaar. Uitloggen blijft bij de sessie in
   de werkplek. In het voorbeeld zonder sessie staan op die plek de twee themaknoppen.
 - Gebruik de bestaande bouwstenen en de kandidaat-Button. De voorbeeldlinks en termijnteksten gebruiken
@@ -33,6 +33,19 @@ Er zijn geen API-verzoeken, termijnberekeningen, tellers of opgeslagen wijziging
 
 De [afbeeldingen voor telefoon en laptop](../../docs/ontwerp/schermen/README.md#mijn-werkvoorraad-als-voorbeeld)
 maak je opnieuw met `pnpm schermenboek bouwstenen/werkvoorraad`.
+
+### Lange lijst en compacte tabel
+
+Open `/?voorbeeld=werkvoorraad&lijst=groot` voor een langere proef met 64 fictieve meldingen. Kies **Vandaag**,
+zoek naar **M-550** en probeer dezelfde terugweg. Het voorbeeld gebruikt extra nummers met de bestaande
+termijnteksten van M-3 en M-1. Ook hier blijft M-8 onderaan staan.
+
+De optionele `variant="overzicht"` op Kaart en Tabel past bij een lijst met acties. In een smalle tabel krijgt
+een cel standaard een eigen regel met de kolomkop als label. Met `labelSmal` kun je die tekst inkorten.
+Gebruik `smal: 'vrij'` voor herkenbare inhoud zoals een nummer, `'accent'` voor één signaal rechtsboven en
+`'acties'` voor de laatste kolom met knoppen. De volgorde in de HTML en de oorspronkelijke kolomkoppen
+blijven behouden. Een formulier in `rij.onder` houdt de volle breedte. Zonder de variant blijven de standaardkaart
+en de gewone tabel gelijk.
 
 ## Wat je waar vindt
 

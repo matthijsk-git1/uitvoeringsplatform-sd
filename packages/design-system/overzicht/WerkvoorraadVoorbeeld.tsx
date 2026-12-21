@@ -10,7 +10,7 @@ import './werkvoorraad.css';
 
 // Alleen weergavetekst bij de vaste peildatum uit apps/werkplek/src/voorbeelden/werkvoorraadregel.ts.
 // Ook M-8 eindigde op 9 november. Het meegegeven signaal bepaalt de selectie, nooit de datum.
-const meldingen = [
+const klein = [
   {
     nummer: 'M-2',
     datum: '28 september 2026',
@@ -51,6 +51,19 @@ const meldingen = [
     tekst: 'Onderzoek uitgevoerd',
     status: 'In behandeling',
   },
+] as const;
+
+// Vaste proefreeks voor het hervatten van een onderbreking. De extra nummers delen de
+// weergavetekst van M-3 en M-1. Ook hier komt het uitgevoerde onderzoek als laatste.
+const [verstreken, vandaag, letOp, ruim, uitgevoerd] = klein;
+const grootVoorbeeld = [
+  verstreken,
+  vandaag,
+  letOp,
+  ...Array.from({ length: 9 }, (_, i) => ({ ...letOp, nummer: `M-${101 + i}` })),
+  ruim,
+  ...Array.from({ length: 50 }, (_, i) => ({ ...ruim, nummer: `M-${501 + i}` })),
+  uitgevoerd,
 ];
 
 const keuzes = [
@@ -69,15 +82,16 @@ function label(waarde: string) {
 }
 
 const kolommen = [
-  { kop: 'Melding' },
-  { kop: 'Meldingsdatum' },
-  { kop: 'Einde termijn' },
-  { kop: 'Termijn' },
-  { kop: 'Status' },
-  { kop: 'Actie', verborgen: true },
-];
+  { kop: 'Melding', smal: 'vrij' },
+  { kop: 'Meldingsdatum', labelSmal: 'Gemeld op' },
+  { kop: 'Einde termijn', labelSmal: 'Uiterlijk' },
+  { kop: 'Termijn', smal: 'accent' },
+  { kop: 'Status', smal: 'vrij' },
+  { kop: 'Actie', verborgen: true, smal: 'acties' },
+] as const;
 
-export function WerkvoorraadVoorbeeld() {
+export function WerkvoorraadVoorbeeld({ groot = false }: { groot?: boolean }) {
+  const meldingen = groot ? grootVoorbeeld : klein;
   const [variantA, zetVariantA] = useState(true);
   const [keuze, kies] = useState('alle');
   const [opgepakt, zetOpgepakt] = useState<string[]>([]);
@@ -185,7 +199,7 @@ export function WerkvoorraadVoorbeeld() {
               ? 'Geen meldingen gevonden.'
               : `${label(keuze)}. ${zoekterm ? 'Meldingen gevonden.' : 'Selectie getoond.'}`)}
         </div>
-        <Kaart titel="Toegewezen meldingen">
+        <Kaart variant="overzicht" titel="Toegewezen meldingen">
           {geenTreffers ? (
             <>
               <p>
@@ -208,63 +222,54 @@ export function WerkvoorraadVoorbeeld() {
               )}
             </>
           ) : (
-            <p className="werkvoorraadvoorbeeld__uitleg">
-              In dit voorbeeld duurt de onderzoekstermijn zes weken vanaf de melding (Wmo 2015, art. 2.3.2). Kies een
-              nummer voor de toelichting.
-            </p>
-          )}
-          <div className="werkvoorraadvoorbeeld__lijst" hidden={geenTreffers}>
-            <Tabel
-              bijschrift="Toegewezen meldingen"
-              bijschriftVerborgen
-              kolommen={kolommen}
-              rijen={zichtbaar.map((m) => {
-                const gedaan = opgepakt.includes(m.nummer);
-                const actie = gedaan ? 'Herstel' : 'Oppakken';
-                return {
-                  sleutel: m.nummer,
-                  cellen: [
-                    <a key="nummer" id={`regel-${m.nummer}`} href={`#melding-${m.nummer}`}>
-                      {m.nummer}
-                    </a>,
-                    <span key="datum">
-                      <span className="werkvoorraadvoorbeeld__label" aria-hidden="true">
-                        Gemeld op{' '}
-                      </span>
-                      {m.datum}
-                    </span>,
-                    <span key="einde">
-                      <span className="werkvoorraadvoorbeeld__label" aria-hidden="true">
-                        Uiterlijk{' '}
-                      </span>
-                      {m.einde}
-                    </span>,
-                    <strong
-                      key="termijn"
-                      className={`werkvoorraadvoorbeeld__termijn uitvoeringsplatform-termijn--${m.signaal}`}
-                    >
-                      {m.tekst}
-                    </strong>,
-                    gedaan ? 'In behandeling' : m.status,
-                    m.status === 'Nieuw' && (
-                      <Button
-                        key="oppakken"
-                        purpose="secondary"
-                        aria-label={`${actie} melding ${m.nummer}`}
-                        onClick={() => wisselStatus(m.nummer)}
+            <>
+              <p className="werkvoorraadvoorbeeld__uitleg">
+                In dit voorbeeld duurt de onderzoekstermijn zes weken vanaf de melding (Wmo 2015, art. 2.3.2). Kies een
+                nummer voor de toelichting.
+              </p>
+              <Tabel
+                bijschrift="Toegewezen meldingen"
+                variant="overzicht"
+                bijschriftVerborgen
+                kolommen={kolommen}
+                rijen={zichtbaar.map((m) => {
+                  const gedaan = opgepakt.includes(m.nummer);
+                  const actie = gedaan ? 'Herstel' : 'Oppakken';
+                  return {
+                    sleutel: m.nummer,
+                    cellen: [
+                      <a key="nummer" id={`regel-${m.nummer}`} href={`#melding-${m.nummer}`}>
+                        {m.nummer}
+                      </a>,
+                      m.datum,
+                      m.einde,
+                      <strong
+                        key="termijn"
+                        className={`werkvoorraadvoorbeeld__termijn uitvoeringsplatform-termijn--${m.signaal}`}
                       >
-                        {actie}
-                      </Button>
-                    ),
-                  ],
-                };
-              })}
-            />
-          </div>
+                        {m.tekst}
+                      </strong>,
+                      gedaan ? 'In behandeling' : m.status,
+                      m.status === 'Nieuw' && (
+                        <Button
+                          key="oppakken"
+                          purpose="secondary"
+                          aria-label={`${actie} melding ${m.nummer}`}
+                          onClick={() => wisselStatus(m.nummer)}
+                        >
+                          {actie}
+                        </Button>
+                      ),
+                    ],
+                  };
+                })}
+              />
+            </>
+          )}
         </Kaart>
         {zichtbaar.map((m) => (
           <div key={m.nummer} className="werkvoorraadvoorbeeld__detail" id={`melding-${m.nummer}`} tabIndex={-1}>
-            <Kaart titel={`Onderzoekstermijn van ${m.nummer}`}>
+            <Kaart variant="overzicht" titel={`Onderzoekstermijn van ${m.nummer}`}>
               <p>
                 Het onderzoek bij de melding van {m.datum} moet uiterlijk op {m.einde} klaar zijn (Wmo 2015, art.
                 2.3.2). Stand op 16 november 2026: {m.tekst.toLowerCase()}.

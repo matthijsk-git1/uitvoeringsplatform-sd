@@ -1,5 +1,5 @@
 import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
-import { beforeEach, describe, expect, it } from 'vitest';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { App } from './App';
 import { gebruikNepBff, ok } from './test/nep-bff';
 import { consulent, teamleider } from './voorbeelden/ik';
@@ -241,6 +241,32 @@ describe('uitzonderen', () => {
     await verstuur();
 
     await waitFor(() => expect(status()).toBe('Zaak M-4 is even bezet. Probeer het over 2 seconden opnieuw.'));
+    expect((screen.getByLabelText(/^Reden/) as HTMLTextAreaElement).value).toBe('Er loopt een bezwaar.');
+  });
+
+  it('zolang een verzoek loopt, opent geen andere zaak het formulier: het antwoord hoort bij deze zaak', async () => {
+    bff.routes[UITZONDEREN] = () => ({ status: 422, lichaam: { reden: 'einddatum niet in de toekomst' } });
+    open();
+
+    await vulUitzonderingIn('Er loopt een bezwaar.', '2020-01-01');
+    const wachtend: (() => void)[] = [];
+    const nep = globalThis.fetch;
+    vi.stubGlobal('fetch', async (...args: Parameters<typeof fetch>) => {
+      if (args[1]?.method === 'POST') await new Promise<void>((r) => wachtend.push(r));
+      return nep(...args);
+    });
+    await verstuur();
+    await waitFor(() => expect(wachtend).toHaveLength(1));
+
+    // Het verzoek is onderweg: de knoppen van elke rij staan uit, ook die van de andere zaak.
+    const andere = screen.getByRole('button', { name: 'Uitzonderen: zaak M-9 nog niet vernietigen' });
+    // NL Design System schakelt de knop uit met aria-disabled; het scherm negeert de klik zelf.
+    expect(andere.getAttribute('aria-disabled')).toBe('true');
+    fireEvent.click(andere);
+
+    wachtend[0]?.();
+    expect(await screen.findByText('Kies een einddatum na vandaag.')).toBeDefined();
+    expect(screen.getByRole('heading', { level: 2, name: 'Zaak M-4 uitzonderen van vernietigen' })).toBeDefined();
     expect((screen.getByLabelText(/^Reden/) as HTMLTextAreaElement).value).toBe('Er loopt een bezwaar.');
   });
 

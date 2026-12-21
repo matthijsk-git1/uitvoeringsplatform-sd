@@ -78,7 +78,10 @@ export function VernietigingslijstScherm({ peildatum }: { peildatum: string | un
     else redenveld.current?.focus();
   }, [uitzonderen, redenFout, einddatumFout]);
 
+  // NL Design System schakelt een knop uit met aria-disabled: de klik komt nog binnen. Zolang een verzoek loopt,
+  // doet een klik daarom niets; anders zou het antwoord van de ene zaak in het formulier van de andere landen.
   function openUitzonderen(regel: Lijstregel) {
+    if (bezig !== undefined) return;
     zetReden('');
     zetEinddatum('');
     zetRedenFout(undefined);
@@ -87,6 +90,7 @@ export function VernietigingslijstScherm({ peildatum }: { peildatum: string | un
   }
 
   async function akkoord(regel: Lijstregel) {
+    if (bezig !== undefined) return;
     zetBezig(regel.zaak);
     const uitkomst = await geefAkkoord(regel.zaak).catch(() => MISLUKT);
     zetBericht(berichtNaAkkoord(regel.zaak, uitkomst));
@@ -128,7 +132,7 @@ export function VernietigingslijstScherm({ peildatum }: { peildatum: string | un
           <Button
             purpose="secondary"
             aria-label={`Akkoord op het vernietigen van zaak ${regel.zaak}`}
-            disabled={bezig === regel.zaak}
+            disabled={bezig !== undefined}
             onClick={() => void akkoord(regel)}
           >
             Akkoord
@@ -137,7 +141,7 @@ export function VernietigingslijstScherm({ peildatum }: { peildatum: string | un
         <Button
           purpose="secondary"
           aria-label={`Uitzonderen: zaak ${regel.zaak} nog niet vernietigen`}
-          disabled={bezig === regel.zaak}
+          disabled={bezig !== undefined}
           onClick={() => openUitzonderen(regel)}
         >
           Uitzonderen

@@ -56,7 +56,8 @@ Labels: [F] feit met bron, [P] voorstel of eigen productregel, [A] aanname, [Q] 
     niet, dan is het 1 maart [A]. De Algemene termijnenwet verschuift deze dag niet: het is geen termijn voor de
     inwoner [A].
   - De laatste wijziging en de vroegste dag van vernietigen worden afgeleid op een peildatum, niet opgeslagen
-    (ADR-0029, ADR-0015). Een latere vastlegging schuift de dag op.
+    (ADR-0029, ADR-0015). Een latere vastlegging schuift de dag op. Ook het resultaat geldt op de peildatum: op een
+    peildatum van vóór het bekendmaken heeft de zaak nog geen categorie [P].
   - Elk onderdeel van de zaak neemt de categorie, de grondslag en de vroegste dag van de zaak over; een document
     heeft geen eigen termijn (B-052 par. 1.5).
   - **Geen categorie** (ST4): een melding die nog loopt, een contactmoment zonder melding (R-019), en de

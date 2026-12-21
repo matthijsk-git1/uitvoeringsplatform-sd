@@ -6,9 +6,14 @@ import { leesBeheerConfiguratie, leesConfiguratie, leesVernietigerConfiguratie }
 import { type GemeenteId, parseGemeente } from '../gemeente/gemeente.js';
 import { GemeenteDatabases, maakPostgresDatabase } from '../gemeente/gemeente-databases.js';
 import { nuAlsTijdstip } from '../klok.js';
+import { leesObjectopslagBeheer, leesObjectopslagConfiguratie } from '../objectopslag/configuratie.js';
+import { Objectopslag } from '../objectopslag/objectopslag.js';
+import { Objectvernietiger } from '../objectopslag/objectvernietiger.js';
 import type { Medewerker } from '../wmo-melding/application/poorten.js';
+import { ObjectWachtrij } from './adapters/database/object-wachtrij.js';
 import { VernietigOpslag } from './adapters/database/vernietig-opslag.js';
 import { VernietigingslijstOpslag } from './adapters/database/vernietigingslijst-opslag.js';
+import { ObjectenOpruimen, type Objectverwijderaar } from './application/objecten-opruimen.js';
 import { Vernietigen } from './application/vernietigen.js';
 import { VernietigingOordelen } from './application/vernietigingslijst.js';
 
@@ -641,5 +646,154 @@ describe('vernietigen tegen de database (R-036, ADR-0041)', () => {
     expect(verslag.uitgevoerd).toBe(false);
     expect(verslag.vernietigd).toContain(zaak.melding);
     expect(await bestaat(vd, zaak.melding)).toBe(true);
+  });
+});
+
+describe('de objecten van een vernietigde zaak (R-036; ADR-0041, optie 4A)', () => {
+  // De objectopslag zelf is nagebootst: wat de echte doet, toetst `objectvernietiger.integratie.test.ts`. Hier gaat
+  // het om de lijst en de verklaring in de database, als de rol vernietiger_<gemeente>.
+  class Nagebootst implements Objectverwijderaar {
+    readonly gevraagd: string[] = [];
+    weigert = false;
+    async verwijderAlleVersies(_gemeente: GemeenteId, sleutel: string): Promise<number> {
+      this.gevraagd.push(sleutel);
+      if (this.weigert) throw new Error('de opslag weigert');
+      return 2;
+    }
+  }
+  const opruimen = () => new ObjectenOpruimen(new ObjectWachtrij(vernietigerDatabases), () => nuAlsTijdstip());
+  const verklaring = (zaak: string) =>
+    vd
+      .selectFrom('vernietigingsverklaring')
+      .select(['objecten_verwijderd_op', 'vernietigd_op'])
+      .where('zaak', '=', zaak)
+      .executeTakeFirstOrThrow();
+  const wachtend = async (zaak: string) =>
+    (await vd.selectFrom('te_vernietigen_object').select('objectsleutel').where('zaak', '=', zaak).execute()).map(
+      (r) => r.objectsleutel,
+    );
+
+  async function vernietigdeZaak(): Promise<Zaak> {
+    const { persoon } = await maakPersoon();
+    const zaak = await maakVolleZaak(persoon);
+    await geefAkkoord(zaak.melding);
+    await vernietigen().ronde(vlietdorp, { voerUit: true, zaken: [zaak.melding] });
+    expect(await wachtend(zaak.melding)).toEqual([zaak.objectsleutel]);
+    return zaak;
+  }
+
+  it('het object weg, de lijst leeg, de verklaring compleet en één auditregel van beheer', async () => {
+    const zaak = await vernietigdeZaak();
+    const opslag = new Nagebootst();
+
+    const verslag = await opruimen().ronde(vlietdorp, opslag, { zaken: [zaak.melding] });
+
+    expect(verslag).toEqual({ uitgevoerd: true, zaken: [zaak.melding], objecten: 1, versies: 2, mislukt: [] });
+    expect(opslag.gevraagd).toEqual([zaak.objectsleutel]);
+    expect(await wachtend(zaak.melding)).toEqual([]);
+    const v = await verklaring(zaak.melding);
+    expect(v.objecten_verwijderd_op).not.toBeNull();
+    expect(new Date(String(v.objecten_verwijderd_op)).getTime()).toBeGreaterThanOrEqual(
+      new Date(String(v.vernietigd_op)).getTime(),
+    );
+    expect((await auditVan(zaak.melding)).slice(-2)).toEqual([
+      'beheer vernietigen op melding (bewaartermijn bewaken) door vernietiger_vlietdorp',
+      'beheer objecten vernietigen op melding (bewaartermijn bewaken) door vernietiger_vlietdorp',
+    ]);
+
+    // Nog een keer: de zaak wacht niet meer, er komt geen tweede auditregel en de opslag wordt niets gevraagd.
+    const opnieuw = await opruimen().ronde(vlietdorp, opslag, { zaken: [zaak.melding] });
+    expect(opnieuw).toMatchObject({ zaken: [], objecten: 0, mislukt: [] });
+    expect(opslag.gevraagd).toEqual([zaak.objectsleutel]);
+    expect((await auditVan(zaak.melding)).filter((r) => r.includes('objecten vernietigen'))).toHaveLength(1);
+  });
+
+  it('weigert de opslag, dan blijft het object op de lijst en de verklaring onvolledig; een volgende run maakt het af', async () => {
+    const zaak = await vernietigdeZaak();
+    const opslag = new Nagebootst();
+    opslag.weigert = true;
+
+    const eerste = await opruimen().ronde(vlietdorp, opslag, { zaken: [zaak.melding] });
+
+    expect(eerste).toMatchObject({ zaken: [], objecten: 0, mislukt: [zaak.melding] });
+    expect(await wachtend(zaak.melding)).toEqual([zaak.objectsleutel]);
+    expect((await verklaring(zaak.melding)).objecten_verwijderd_op).toBeNull();
+    expect((await auditVan(zaak.melding)).some((r) => r.includes('objecten vernietigen'))).toBe(false);
+
+    opslag.weigert = false;
+    const tweede = await opruimen().ronde(vlietdorp, opslag, { zaken: [zaak.melding] });
+    expect(tweede).toMatchObject({ zaken: [zaak.melding], objecten: 1, mislukt: [] });
+    expect((await verklaring(zaak.melding)).objecten_verwijderd_op).not.toBeNull();
+  });
+
+  it('een object waar nog een document naar wijst, blijft staan en de opslag wordt er niet om gevraagd', async () => {
+    const zaak = await vernietigdeZaak();
+    const levend = await maakKaleZaak();
+    await sql`insert into document (id, melding, soort, herkomst, onderwerp, mediatype, grootte, sha256, objectsleutel,
+        objectversie, toegevoegd_door, toegevoegd_op)
+      values (${levend.document}, ${levend.melding}, 'offerte', 'consulent', 'Synthetische offerte', 'application/pdf',
+        10, ${'a'.repeat(64)}, ${zaak.objectsleutel}, 'v1', ${id('C-15')}, ${OP})`.execute(vd);
+    const opslag = new Nagebootst();
+
+    const verslag = await opruimen().ronde(vlietdorp, opslag, { zaken: [zaak.melding] });
+
+    expect(verslag).toMatchObject({ zaken: [], objecten: 0, mislukt: [zaak.melding] });
+    expect(opslag.gevraagd).toEqual([]);
+    expect(await wachtend(zaak.melding)).toEqual([zaak.objectsleutel]);
+  });
+
+  it('als proef: telt wat wacht en verandert niets', async () => {
+    const zaak = await vernietigdeZaak();
+
+    const verslag = await opruimen().ronde(vlietdorp, undefined, { zaken: [zaak.melding] });
+
+    expect(verslag).toEqual({ uitgevoerd: false, zaken: [zaak.melding], objecten: 1, versies: 0, mislukt: [] });
+    expect(await wachtend(zaak.melding)).toEqual([zaak.objectsleutel]);
+    expect((await verklaring(zaak.melding)).objecten_verwijderd_op).toBeNull();
+  });
+
+  it('een zaak zonder documenten: de verklaring is na de ronde compleet', async () => {
+    const zaak = await maakKaleZaak();
+    await geefAkkoord(zaak.melding);
+    await vernietigen().ronde(vlietdorp, { voerUit: true, zaken: [zaak.melding] });
+
+    const verslag = await opruimen().ronde(vlietdorp, new Nagebootst(), { zaken: [zaak.melding] });
+
+    expect(verslag).toMatchObject({ zaken: [zaak.melding], objecten: 0, mislukt: [] });
+    expect((await verklaring(zaak.melding)).objecten_verwijderd_op).not.toBeNull();
+  });
+  it('tot in de echte objectopslag: de inhoud van het document is na de run niet meer op te halen', async () => {
+    const objectopslag = new Objectopslag(leesObjectopslagConfiguratie(process.env, namen));
+    const objectvernietiger = new Objectvernietiger(leesObjectopslagBeheer(process.env), vlietdorp);
+    try {
+      const inhoud = new TextEncoder().encode(`%PDF-1.7 synthetisch document van een oude zaak ${run}`);
+      const bewaard = await objectopslag.bewaar(vlietdorp, inhoud, 'application/pdf');
+      const zaak = await maakKaleZaak();
+      await sql`insert into document (id, melding, soort, herkomst, onderwerp, mediatype, grootte, sha256,
+          objectsleutel, objectversie, toegevoegd_door, toegevoegd_op)
+        values (${zaak.document}, ${zaak.melding}, 'offerte', 'consulent', 'Synthetische offerte', 'application/pdf',
+          ${bewaard.grootte}, ${bewaard.sha256}, ${bewaard.sleutel}, ${bewaard.versie}, ${id('C-15')}, ${OP})`.execute(
+        vd,
+      );
+      await audit(vd, vlietdorp, OP, 'document toevoegen', 'document', zaak.document);
+      await geefAkkoord(zaak.melding);
+      expect(await objectopslag.haal(vlietdorp, bewaard)).toEqual(inhoud);
+
+      const inDeDatabase = await vernietigen().ronde(vlietdorp, { voerUit: true, zaken: [zaak.melding] });
+      // Tussen de twee stappen: de zaak is weg, het object staat er nog en wacht op de lijst.
+      expect(inDeDatabase).toMatchObject({ vernietigd: [zaak.melding], documenten: 1 });
+      expect(await wachtend(zaak.melding)).toEqual([bewaard.sleutel]);
+      expect(await objectopslag.haal(vlietdorp, bewaard)).toEqual(inhoud);
+
+      const verslag = await opruimen().ronde(vlietdorp, objectvernietiger, { zaken: [zaak.melding] });
+
+      expect(verslag).toEqual({ uitgevoerd: true, zaken: [zaak.melding], objecten: 1, versies: 1, mislukt: [] });
+      await expect(objectopslag.haal(vlietdorp, bewaard)).rejects.toThrow();
+      expect(await wachtend(zaak.melding)).toEqual([]);
+      expect((await verklaring(zaak.melding)).objecten_verwijderd_op).not.toBeNull();
+    } finally {
+      objectopslag.sluit();
+      objectvernietiger.sluit();
+    }
   });
 });

@@ -134,6 +134,12 @@ het alleen wat het zou doen.
   (ADR-0012, aanvulling 2026-12-21). De reden van een weigering staat in de uitvoer, niet in de audit [P]. De
   keuzes bij het bouwen staan bij R-036 in `docs/context/archief/regels.md`. De objectopslag, het herstel en het
   cluster volgen (C5 tot en met C7); tot dan staan de sleutels van de objecten in `te_vernietigen_object`.
+- Aanvulling (2026-12-21, stap C5, de objectopslag): na de ronde in de database verwijdert het commando de
+  objecten van elke verklaring zonder het tijdstip "objecten verwijderd", ook van een eerdere run, en zet dan dat
+  tijdstip met een auditregel `objecten vernietigen` [P]. Eerst de opslag, dan de rij van de lijst. Een object waar
+  nog een document naar wijst, blijft staan [P]. Mislukt er een, dan eindigt het commando met een fout en maakt
+  een volgende run het af. Met `--voer-uit` moet de sleutel beheer er zijn vóór er iets in de database gebeurt; een
+  proef vraagt de objectopslag niets (ADR-0030, aanvulling 2026-12-21).
 
 ## Gevolgen
 

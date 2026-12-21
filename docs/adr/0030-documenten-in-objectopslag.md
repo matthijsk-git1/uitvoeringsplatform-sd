@@ -262,3 +262,22 @@ Wat de configuratie daarom moet regelen [F]:
 - Garage: [S3 compatibility](https://garagehq.deuxfleurs.fr/documentation/reference-manual/s3-compatibility/).
 - RustFS: [CVE-2026-73288](https://www.sentinelone.com/vulnerability-database/cve-2026-73288/),
   [issue #1299](https://github.com/rustfs/rustfs/issues/1299).
+
+## Aanvulling (2026-12-21): vernietigen met de sleutel beheer (R-036, ADR-0041 optie 4A)
+
+- Het beheercommando dat vernietigt, verwijdert van elk document van een vernietigde zaak **elke versie en elke
+  delete-marker**, in de bucket van die ene gemeente, met de sleutel beheer en `BypassGovernanceRetention`
+  (`apps/api/src/objectopslag/objectvernietiger.ts`). Daarna leest het de versies opnieuw: staat er nog een, dan is
+  het object niet vernietigd en blijft het op de lijst `te_vernietigen_object`. [F]
+- De lijst van versies werkt op een voorvoegsel; alleen wat precies de sleutel van het object heeft, gaat weg. Een
+  object dat er al niet meer is, geeft nul en geen fout: zo maakt een volgende run af wat een eerdere liet liggen. [F]
+- **De sleutel beheer komt bij elke bucket.** Het commando draait voor één gemeente en de klasse weigert elke andere
+  gemeente; er is geen code-pad naar een andere bucket. [Q] Een eigen sleutel per gemeente die alleen mag
+  verwijderen, zou de opslag zelf laten afdwingen wat nu de code doet. SeaweedFS kent het omzeilrecht alleen bij
+  `Admin` [A]; uitzoeken vóór gebruik met echte gegevens (dreigingsmodel `vernietigen.md`,
+  VN-E4).
+- De API krijgt de sleutel nog steeds niet, en de app-sleutel kan dit niet: `objectvernietiger.integratie.test.ts`
+  toetst het tegen de echte SeaweedFS, samen met "alle versies", "alleen dit object" en "een andere gemeente". [F]
+- De standaardtermijn van de lock (vijftien jaar vanaf het opslaan) is nooit langer dan de bewaartermijn van de
+  zaak, die telt vanaf de laatste wijziging. Bij het vernietigen kan een versie van een later toegevoegd document
+  dus nog onder de lock staan; daarom het omzeilrecht. [F]

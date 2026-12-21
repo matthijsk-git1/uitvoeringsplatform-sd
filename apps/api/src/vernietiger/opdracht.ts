@@ -1,3 +1,4 @@
+import type { Objectenverslag } from '../archief/application/objecten-opruimen.js';
 import type { Rondeverslag } from '../archief/application/vernietigen.js';
 
 // Wat het beheercommando op de opdrachtregel leest en wat het op het scherm zet (R-036; ADR-0041, optie 6A). Alleen
@@ -54,4 +55,20 @@ export function verslagregels(verslag: Rondeverslag): string[] {
       `, geweigerd ${verslag.geweigerd.length}, bezet ${verslag.bezet.length}, uitgesteld ${verslag.uitgesteld}`,
   );
   return regels;
+}
+
+/**
+ * De regel over de objectopslag, na de regel `klaar:`. Zaken waarvan een object bleef staan, staan er met hun nummer
+ * bij; de sleutel van een object nooit.
+ */
+export function objectenregel(verslag: Objectenverslag): string {
+  if (!verslag.uitgevoerd) {
+    return `objecten: ${aantal(verslag.objecten, 'object wacht', 'objecten wachten')} nog op vernietigen, van ${aantal(verslag.zaken.length, 'zaak', 'zaken')} met een onvolledige verklaring`;
+  }
+  const mislukt =
+    verslag.mislukt.length > 0 ? `; niet gelukt bij ${verslag.mislukt.join(', ')}: start het commando opnieuw` : '';
+  return (
+    `objecten: verwijderd ${aantal(verslag.objecten, 'object', 'objecten')} (${aantal(verslag.versies, 'versie', 'versies')}), ` +
+    `verklaring compleet voor ${aantal(verslag.zaken.length, 'zaak', 'zaken')}${mislukt}`
+  );
 }

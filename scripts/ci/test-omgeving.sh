@@ -600,6 +600,26 @@ vernietiger_controleren() {
       tail -5 "$log"
     fi
   done
+  # Echt vernietigen vraagt de sleutel beheer van de objectopslag vóór er iets gebeurt (ADR-0041, optie 4A).
+  env -u OBJECTOPSLAG_BEHEER_PASSWORD node apps/api/dist/vernietiger/main.js vlietdorp --voer-uit --zaak=bestaat-niet >"$log" 2>&1
+  status=$?
+  if [ "$status" -eq 2 ] && grep -q "^vlietdorp: de objectopslag is niet ingesteld; er is niets vernietigd" "$log"; then
+    ok "vernietiger weigert --voer-uit zonder de sleutel van de objectopslag"
+  else
+    nok "vernietiger weigert --voer-uit zonder de sleutel van de objectopslag (status $status)"
+    tail -5 "$log"
+  fi
+  # Een echte run op een zaak die niet bestaat: de database en de objectopslag antwoorden, en er verandert niets.
+  node apps/api/dist/vernietiger/main.js vlietdorp --voer-uit --zaak=bestaat-niet >"$log" 2>&1
+  status=$?
+  na=$(dc exec -T postgres sh -c "psql -U \"\$POSTGRES_USER\" -d gemeente_vlietdorp -Atc \"select count(*) from melding\"")
+  if [ "$status" -eq 0 ] && grep -q "^vlietdorp: klaar: vernietigd 0 zaken " "$log" &&
+    grep -q "^vlietdorp: objecten: verwijderd 0 objecten " "$log" && [ "$voor" = "$na" ]; then
+    ok "vernietiger met --voer-uit op een zaak die niet bestaat: niets vernietigd"
+  else
+    nok "vernietiger met --voer-uit op een zaak die niet bestaat: niets vernietigd (status $status, meldingen $voor en $na)"
+    tail -5 "$log"
+  fi
   rm -f "$log"
 }
 in_basis && [ -f apps/api/dist/vernietiger/main.js ] && vernietiger_controleren

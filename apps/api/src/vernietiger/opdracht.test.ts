@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { Rondeverslag } from '../archief/application/vernietigen.js';
 import type { GemeenteId } from '../gemeente/gemeente.js';
-import { leesOpdracht, verslagregels } from './opdracht.js';
+import { leesOpdracht, objectenregel, verslagregels } from './opdracht.js';
 
 const vlietdorp = 'vlietdorp' as GemeenteId;
 
@@ -99,5 +99,25 @@ describe('het verslag op het scherm', () => {
         personen: 0,
       }),
     ).toEqual(['klaar: vernietigd 0 zaken (0 documenten, 0 personen), geweigerd 0, bezet 0, uitgesteld 0']);
+  });
+});
+
+describe('de regel over de objectopslag (R-036, ADR-0041 optie 4A)', () => {
+  it('na een echte run: aantallen, en de zaken waar het niet lukte op nummer', () => {
+    expect(objectenregel({ uitgevoerd: true, zaken: ['M-1'], objecten: 2, versies: 5, mislukt: [] })).toBe(
+      'objecten: verwijderd 2 objecten (5 versies), verklaring compleet voor 1 zaak',
+    );
+    expect(objectenregel({ uitgevoerd: true, zaken: [], objecten: 1, versies: 1, mislukt: ['M-2', 'M-3'] })).toBe(
+      'objecten: verwijderd 1 object (1 versie), verklaring compleet voor 0 zaken; niet gelukt bij M-2, M-3: start het commando opnieuw',
+    );
+  });
+
+  it('als proef: wat nog wacht', () => {
+    expect(objectenregel({ uitgevoerd: false, zaken: ['M-1'], objecten: 1, versies: 0, mislukt: [] })).toBe(
+      'objecten: 1 object wacht nog op vernietigen, van 1 zaak met een onvolledige verklaring',
+    );
+    expect(objectenregel({ uitgevoerd: false, zaken: [], objecten: 0, versies: 0, mislukt: [] })).toBe(
+      'objecten: 0 objecten wachten nog op vernietigen, van 0 zaken met een onvolledige verklaring',
+    );
   });
 });

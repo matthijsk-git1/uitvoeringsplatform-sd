@@ -5,7 +5,7 @@ import type { Bewaarcategorie } from '../domain/bewaartermijn.js';
 import { BewaringAfleiden, type Bewaringopslag, type ZaakVoorBewaring } from './bewaring-afleiden.js';
 
 // R-034 (docs/context/archief/regels.md): de use case leest de zaak en de categorieën van de eigen gemeente en
-// leidt af; hij schrijft niets.
+// leidt af; hij schrijft niets. De cases GC-172 tot en met GC-174 en GC-176 (docs/context/archief/).
 const VLIETDORP = 'vlietdorp' as GemeenteId;
 const HEUVELSTAD = 'heuvelstad' as GemeenteId;
 
@@ -63,7 +63,7 @@ function opslag(
 }
 
 describe('R-034 de bewaring van een zaak afleiden', () => {
-  it('V-B1: de categorie van de gemeente, de laatste wijziging uit de audit en de vroegste dag', async () => {
+  it('GC-172: de categorie 8.1.1 van de gemeente, de laatste wijziging uit de audit en de vroegste dag', async () => {
     const bewaring = await new BewaringAfleiden(
       opslag({ vlietdorp: { 'M-1': M1 } }, { vlietdorp: [VERSTREKT] }),
     ).vanMelding(VLIETDORP, 'M-1', kalenderdatum('2031-01-01'));
@@ -77,7 +77,67 @@ describe('R-034 de bewaring van een zaak afleiden', () => {
     });
   });
 
-  it('V-B5: een melding die nog loopt: geen categorie', async () => {
+  it('GC-173: opnieuw versturen op 2027-02-22 schuift de laatste wijziging van M-1 op, en de vroegste dag mee', async () => {
+    const later: ZaakVoorBewaring = {
+      ...M1,
+      sporen: [
+        ...M1.sporen,
+        {
+          tijdstip: '2027-02-22T14:00:00+01:00',
+          handeling: 'opnieuw versturen',
+          actortype: 'medewerker',
+          objecttype: 'taak',
+          doel: 'besluit nemen',
+        },
+      ],
+    };
+
+    const bewaring = await new BewaringAfleiden(
+      opslag({ vlietdorp: { 'M-1': later } }, { vlietdorp: [VERSTREKT] }),
+    ).vanMelding(VLIETDORP, 'M-1', kalenderdatum('2031-01-01'));
+
+    expect(bewaring).toMatchObject({ laatsteWijziging: '2027-02-22', vroegsteDagVanVernietigen: '2042-02-22' });
+    expect(bewaring).not.toMatchObject({ laatsteWijziging: '2027-02-15' });
+  });
+
+  it('GC-174: raadplegen, een back-up en een herstel schuiven de dag van M-1 niet op, en er wordt niets geschreven', async () => {
+    const bekeken: ZaakVoorBewaring = {
+      ...M1,
+      sporen: [
+        ...M1.sporen,
+        {
+          tijdstip: '2031-06-09T23:00:00+02:00',
+          handeling: 'back-up',
+          actortype: 'beheer',
+          objecttype: 'database',
+          doel: 'gegevens veiligstellen',
+        },
+        {
+          tijdstip: '2031-06-10T08:00:00+02:00',
+          handeling: 'herstel',
+          actortype: 'beheer',
+          objecttype: 'database',
+          doel: 'gegevens veiligstellen',
+        },
+        {
+          tijdstip: '2035-09-03T10:00:00+02:00',
+          handeling: 'raadplegen',
+          actortype: 'persoon',
+          objecttype: 'melding',
+          doel: 'eigen zaak volgen',
+        },
+      ],
+    };
+    const o = opslag({ vlietdorp: { 'M-1': bekeken } }, { vlietdorp: [VERSTREKT] });
+
+    const bewaring = await new BewaringAfleiden(o).vanMelding(VLIETDORP, 'M-1', kalenderdatum('2035-09-03'));
+
+    expect(bewaring).toMatchObject({ laatsteWijziging: '2027-02-15', vroegsteDagVanVernietigen: '2042-02-15' });
+    // De opslag kan alleen lezen; de auditregels blijven zoals ze waren.
+    expect(o.gevraagd).toEqual(['zaak vlietdorp M-1', 'categorieen vlietdorp']);
+  });
+
+  it('GC-176: een melding die nog loopt (M-3): `geen categorie`', async () => {
     const lopend: ZaakVoorBewaring = {
       afhandeling: { status: 'in behandeling', bekendgemaaktOp: null },
       sporen: M1.sporen,

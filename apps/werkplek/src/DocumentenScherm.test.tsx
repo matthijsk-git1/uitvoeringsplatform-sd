@@ -602,7 +602,7 @@ describe('bewaren en vernietigen bij de documenten (R-034)', () => {
   const waarde = (begrip: string): string | null | undefined =>
     screen.getAllByRole('term').find((t) => t.textContent === begrip)?.nextElementSibling?.textContent;
 
-  it('V-B6: de categorie, de grondslag en de vroegste dag van de zaak, één keer voor alle documenten', async () => {
+  it('de categorie, de grondslag en de vroegste dag van de zaak, één keer voor alle documenten (GC-177)', async () => {
     bff.routes[LIJST] = ok([offerteMetBewaring, { ...medischAdvies, bewaring: offerteMetBewaring.bewaring }]);
     await open();
 
@@ -613,7 +613,7 @@ describe('bewaren en vernietigen bij de documenten (R-034)', () => {
     expect(screen.getAllByText('8.1.1 Wmo-voorziening verstrekt')).toHaveLength(1);
   });
 
-  it('V-B5: bij een zaak die nog loopt: geen categorie, geen dag', async () => {
+  it('bij een zaak die nog loopt: geen categorie, geen dag (GC-176)', async () => {
     bff.routes[LIJST] = ok([offerteZonderCategorie]);
     await open();
 

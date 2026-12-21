@@ -153,7 +153,7 @@ const auditVan = async (melding: string) =>
   ).map((r) => `${r.actor === tara.id ? 'tara' : 'ander'} ${r.actortype} ${r.handeling} (${r.doel})`);
 
 describe('de vernietigingslijst tegen de database (R-035, ADR-0041)', () => {
-  it('V-V1 en V-V2: de teamleider ziet de zaak van het eigen team met vaste velden, met één auditregel', async () => {
+  it('de teamleider ziet de zaak van het eigen team met vaste velden, met één auditregel (GC-180 en GC-181)', async () => {
     const melding = await maakZaak();
 
     const { zaken } = await lijst().voor(tara);
@@ -171,14 +171,14 @@ describe('de vernietigingslijst tegen de database (R-035, ADR-0041)', () => {
     expect(await auditVan(melding)).toEqual(['tara medewerker raadplegen (bewaartermijn bewaken)']);
   });
 
-  it('V-V1: op de vroegste dag zelf staat de zaak er nog niet; de dag erna wel', async () => {
+  it('op de vroegste dag zelf staat de zaak er nog niet; de dag erna wel (GC-180)', async () => {
     const melding = await maakZaak();
 
     expect(eigen((await lijst().voor(tara, kalenderdatum('2026-02-15'))).zaken, melding)).toEqual([]);
     expect(eigen((await lijst().voor(tara, kalenderdatum('2026-02-16'))).zaken, melding)).toHaveLength(1);
   });
 
-  it('V-V2: een andere teamleider, ook als lid van het team, en dezelfde ID in een andere gemeente zien haar niet', async () => {
+  it('een andere teamleider, ook als lid van het team, en dezelfde ID in een andere gemeente zien haar niet (GC-181)', async () => {
     const melding = await maakZaak();
 
     expect(eigen((await lijst().voor(andereTeamleider)).zaken, melding)).toEqual([]);
@@ -219,7 +219,7 @@ describe('de vernietigingslijst tegen de database (R-035, ADR-0041)', () => {
     await expect(oordelen().geefAkkoord(tara, melding)).rejects.toMatchObject({ reden: 'al akkoord' });
   });
 
-  it('V-V6: een vastlegging na het akkoord haalt de zaak van de lijst', async () => {
+  it('een vastlegging na het akkoord haalt de zaak van de lijst (GC-185)', async () => {
     const melding = await maakZaak();
     await oordelen().geefAkkoord(tara, melding);
 
@@ -229,7 +229,7 @@ describe('de vernietigingslijst tegen de database (R-035, ADR-0041)', () => {
     await expect(oordelen().geefAkkoord(tara, melding)).rejects.toMatchObject({ reden: 'niet op de lijst' });
   });
 
-  it('V-V3 en V-V4: uitzonderen vraagt een reden en een einddatum in de toekomst; daarna staat de zaak er niet op', async () => {
+  it('uitzonderen vraagt een reden en een einddatum in de toekomst; daarna staat de zaak er niet op (GC-182 en GC-183)', async () => {
     const melding = await maakZaak();
     const vandaag = vandaagInNederland();
     const einddatum = plusDagen(vandaag, 30);

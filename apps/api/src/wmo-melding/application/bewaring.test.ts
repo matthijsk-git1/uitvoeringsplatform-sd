@@ -9,7 +9,7 @@ import {
 } from './bewaring.js';
 
 // R-034 (docs/context/archief/regels.md), ADR-0024 P6: per antwoord liggen de velden vast. Een afleiding die meer
-// meegeeft, geeft niets daarvan door; de inwoner krijgt geen datum (ST8, V-B8).
+// meegeeft, geeft niets daarvan door; de inwoner krijgt geen datum (ST8, GC-179).
 const M1: BewaringVanDeZaak = {
   categorie: { nummer: '8.1.1', omschrijving: 'Wmo-voorziening verstrekt' },
   grondslag: 'Wmo 2015 art. 5.3.4',
@@ -28,7 +28,7 @@ const sleutels = (o: object) => Object.keys(o).sort();
 const gesorteerd = (velden: readonly string[]) => [...velden].sort();
 
 describe('R-034 de bewaring in de antwoorden', () => {
-  it('V-B1: bij de zaak de categorie, de grondslag, de laatste wijziging en de vroegste dag', () => {
+  it('bij de zaak de categorie, de grondslag, de laatste wijziging en de vroegste dag (GC-172)', () => {
     expect(bewaringBijDeZaak(M1)).toEqual({
       categorie: { nummer: '8.1.1', omschrijving: 'Wmo-voorziening verstrekt' },
       grondslag: 'Wmo 2015 art. 5.3.4',
@@ -37,7 +37,7 @@ describe('R-034 de bewaring in de antwoorden', () => {
     });
   });
 
-  it('V-B6: bij een document de categorie, de grondslag en de vroegste dag van de zaak', () => {
+  it('bij een document de categorie, de grondslag en de vroegste dag van de zaak (GC-177)', () => {
     expect(bewaringBijEenDocument(M1)).toEqual({
       categorie: { nummer: '8.1.1', omschrijving: 'Wmo-voorziening verstrekt' },
       grondslag: 'Wmo 2015 art. 5.3.4',
@@ -45,14 +45,14 @@ describe('R-034 de bewaring in de antwoorden', () => {
     });
   });
 
-  it('V-B8: de inwoner krijgt het criterium, vijftien jaar en de grondslag, zonder datum', () => {
+  it('de inwoner krijgt het criterium, vijftien jaar en de grondslag, zonder datum (GC-179)', () => {
     const voorDeInwoner = bewaartermijnVoorDeInwoner(M1);
 
     expect(voorDeInwoner).toEqual({ jaren: 15, grondslag: 'Wmo 2015 art. 5.3.4' });
     expect(JSON.stringify(voorDeInwoner)).not.toMatch(/2042-02-15|2027-02-15|8\.1\.1/);
   });
 
-  it.each(['geen categorie', undefined] as const)('V-B5: %s geeft null in elk antwoord', (bewaring) => {
+  it.each(['geen categorie', undefined] as const)('GC-176: %s geeft null in elk antwoord', (bewaring) => {
     expect(bewaringBijDeZaak(bewaring)).toBeNull();
     expect(bewaringBijEenDocument(bewaring)).toBeNull();
     expect(bewaartermijnVoorDeInwoner(bewaring)).toBeNull();

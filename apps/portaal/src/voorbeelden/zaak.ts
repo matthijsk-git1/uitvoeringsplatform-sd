@@ -39,7 +39,7 @@ export const zaakMetPlan: EigenZaak = {
 };
 
 /**
- * Afgehandeld met een besluit (V-B8): de gemeente bewaart de gegevens vijftien jaar na de laatste wijziging. Het
+ * Afgehandeld met een besluit (GC-179): de gemeente bewaart de gegevens vijftien jaar na de laatste wijziging. Het
  * portaal toont het criterium, geen datum (R-034 van archief, ST8).
  */
 export const afgerondeZaak: EigenZaak = {

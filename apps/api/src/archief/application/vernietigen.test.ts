@@ -3,18 +3,19 @@ import type { GemeenteId } from '../../gemeente/gemeente.js';
 import { MeldingBezet } from '../../wmo-melding/application/melding-bezet.js';
 import { type Kalenderdatum, kalenderdatum } from '../../wmo-melding/domain/kalenderdatum.js';
 import { datumInNederland } from '../../wmo-melding/domain/raadpleging.js';
-import type { Bewaarcategorie, Vastleggingsspoor } from '../domain/bewaartermijn.js';
+import { type Bewaarcategorie, bewaringVanZaak, type Vastleggingsspoor } from '../domain/bewaartermijn.js';
 import type { Vernietigingsverklaring } from '../domain/vernietigen.js';
 import type { ZaakVoorBewaring } from './bewaring-afleiden.js';
 import {
+  type AuditregelVanVernietigen,
   type OordeelMetTijdstip,
   Vernietigen,
   type Vernietigopslag,
   type Vernietigtransacties,
 } from './vernietigen.js';
 
-// R-036 Vernietigen en de verklaring. De cases zijn concepten in docs/context/archief/wacht-op-plan/ (V-V5, V-V7,
-// V-V8, V-V9 en V-V12); ze krijgen een GC-nummer als Matthijs ze goedkeurt. Alle ID's zijn verzonnen.
+// R-036 Vernietigen en de verklaring. De cases GC-184 tot en met GC-188, GC-190 en GC-191 (docs/context/archief/).
+// Alle ID's zijn verzonnen.
 
 const vlietdorp = 'vlietdorp' as GemeenteId;
 const SYSTEEM = 'uitvoeringsplatform sociaal domein';
@@ -42,7 +43,7 @@ interface Zaak {
   personen: string[];
 }
 
-/** Een zaak zoals die van Kees in V-V5: bekendgemaakt op 15 februari 2027, daarna niets meer vastgelegd. */
+/** Een zaak zoals die van Kees in GC-184: bekendgemaakt op 15 februari 2027, daarna niets meer vastgelegd. */
 const afgerond = (personen: string[], anders: Partial<Zaak> = {}): Zaak => ({
   team: 'T-1',
   zaak: {
@@ -82,6 +83,8 @@ class Geheugen implements Vernietigtransacties {
   readonly personen = new Set<string>();
   readonly metContactmoment = new Set<string>();
   readonly audit: Auditregel[] = [];
+  /** De auditregels zoals de use case ze schrijft; `audit` is er de korte vorm van. */
+  readonly regels: AuditregelVanVernietigen[] = [];
   categorieen: Bewaarcategorie[] = [VERSTREKT];
   bezet = new Set<string>();
 
@@ -158,8 +161,9 @@ class Geheugen implements Vernietigtransacties {
         }
         return { personen };
       },
-      schrijfAudit: async (handeling, zaak) => {
-        this.audit.push({ handeling, zaak });
+      schrijfAudit: async (regel) => {
+        this.regels.push(regel);
+        this.audit.push({ handeling: regel.handeling, zaak: regel.zaak });
       },
     };
     return werk(opslag);
@@ -177,7 +181,7 @@ function opstelling(nu = '2042-02-18T10:00:00+01:00') {
 }
 
 describe('R-036 vernietigen', () => {
-  it('V-V7: een zaak met akkoord gaat weg, met één verklaring, de objectsleutels en één auditregel', async () => {
+  it('GC-186: M-1 met akkoord gaat weg, met één verklaring zonder persoonsgegevens, de objectsleutel en één auditregel', async () => {
     const { geheugen, voerUit } = opstelling();
     geheugen.voegToe('M-1', afgerond(['P-1'], { objectsleutels: ['sleutel-d1'] }));
     geheugen.voegToe('M-3', lopend(['P-1']));
@@ -217,22 +221,53 @@ describe('R-036 vernietigen', () => {
     ]);
     expect(geheugen.teVernietigen).toEqual([{ zaak: 'M-1', objectsleutel: 'sleutel-d1' }]);
     expect(geheugen.audit).toEqual([{ handeling: 'vernietigen', zaak: 'M-1' }]);
+    // P-1 blijft met M-3: die ziet hij nog in het portaal, M-1 niet meer.
+    expect([...geheugen.personen]).toEqual(['P-1']);
+    expect(geheugen.zaken.get('M-3')?.personen).toEqual(['P-1']);
   });
 
-  it('V-V5: op de lijst zonder oordeel: niet vernietigd, één auditregel met de reden, geen verklaring', async () => {
+  it('GC-184: op de lijst zonder oordeel: niet vernietigd, één auditregel van beheer met de reden, geen verklaring', async () => {
     const { geheugen, voerUit } = opstelling();
     geheugen.voegToe('M-1', afgerond(['P-1']));
 
     const verslag = await voerUit();
 
     expect(verslag.vernietigd).toEqual([]);
+    // De reden staat in de uitvoer van het commando, niet in de audit (R-036).
     expect(verslag.geweigerd).toEqual([{ zaak: 'M-1', reden: 'geen akkoord', zonderTeamleider: false }]);
+    expect(geheugen.zaken.has('M-1')).toBe(true);
+    expect(geheugen.regels).toEqual([
+      {
+        handeling: 'vernietigen geweigerd',
+        actortype: 'beheer',
+        objecttype: 'melding',
+        zaak: 'M-1',
+        doel: 'bewaartermijn bewaken',
+      },
+    ]);
+    expect(geheugen.verklaringen).toEqual([]);
+  });
+
+  it('GC-185: opnieuw versturen op 2042-02-18 na het akkoord: vroegste dag 2057-02-18, `niet aan de beurt`, niets weg', async () => {
+    const { geheugen, voerUit } = opstelling('2042-02-19T10:00:00+01:00');
+    const zaak = afgerond(['P-1']);
+    const sporen = [...zaak.zaak.sporen, spoor('2042-02-18T10:00:00+01:00', 'opnieuw versturen')];
+    geheugen.voegToe('M-1', { ...zaak, zaak: { ...zaak.zaak, sporen } });
+    geheugen.akkoord('M-1', '2042-02-17T09:00:00+01:00');
+
+    const verslag = await voerUit();
+
+    expect(bewaringVanZaak(zaak.zaak.afhandeling, sporen, [VERSTREKT], kalenderdatum('2042-02-19'))).toMatchObject({
+      laatsteWijziging: '2042-02-18',
+      vroegsteDagVanVernietigen: '2057-02-18',
+    });
+    expect(verslag.geweigerd).toEqual([{ zaak: 'M-1', reden: 'niet aan de beurt', zonderTeamleider: false }]);
     expect(geheugen.zaken.has('M-1')).toBe(true);
     expect(geheugen.audit).toEqual([{ handeling: 'vernietigen geweigerd', zaak: 'M-1' }]);
     expect(geheugen.verklaringen).toEqual([]);
   });
 
-  it('V-V6: het akkoord is vervallen door een latere vastlegging: `niet aan de beurt`, niets weg', async () => {
+  it('een vastlegging na het akkoord op dezelfde dag laat het akkoord ook vervallen (GC-185)', async () => {
     const { geheugen, voerUit } = opstelling();
     const zaak = afgerond(['P-1']);
     geheugen.voegToe('M-1', {
@@ -245,8 +280,6 @@ describe('R-036 vernietigen', () => {
 
     expect(verslag.geweigerd).toEqual([{ zaak: 'M-1', reden: 'niet aan de beurt', zonderTeamleider: false }]);
     expect(geheugen.zaken.has('M-1')).toBe(true);
-    expect(geheugen.audit).toEqual([{ handeling: 'vernietigen geweigerd', zaak: 'M-1' }]);
-    expect(geheugen.verklaringen).toEqual([]);
   });
 
   it('een akkoord van morgen op de klok van het commando telt niet: de klok van nu beslist', async () => {
@@ -307,7 +340,7 @@ describe('R-036 vernietigen', () => {
     expect(verslag.geweigerd).toEqual([{ zaak: 'M-1', reden: 'geen akkoord', zonderTeamleider: true }]);
   });
 
-  it('V-V8: de persoon gaat mee met zijn laatste zaak; wie nog een melding heeft, blijft', async () => {
+  it('GC-187: de persoon gaat mee met zijn laatste zaak; wie nog een melding heeft, blijft', async () => {
     const { geheugen, voerUit } = opstelling();
     geheugen.voegToe('M-1', afgerond(['P-1']));
     geheugen.voegToe('M-2', afgerond(['P-2']));
@@ -323,7 +356,7 @@ describe('R-036 vernietigen', () => {
     expect([...geheugen.zaken.keys()]).toEqual(['M-3']);
   });
 
-  it('V-V8: een persoon met een contactmoment blijft', async () => {
+  it('een persoon met een contactmoment blijft (GC-187)', async () => {
     const { geheugen, voerUit } = opstelling();
     geheugen.voegToe('M-2', afgerond(['P-2']));
     geheugen.metContactmoment.add('P-2');
@@ -335,7 +368,7 @@ describe('R-036 vernietigen', () => {
     expect([...geheugen.personen]).toEqual(['P-2']);
   });
 
-  it('V-V12: een tweede run na de eerste doet niets: één verklaring en één auditregel `vernietigen`', async () => {
+  it('GC-191: een tweede run na de eerste doet niets: één verklaring en één auditregel `vernietigen`', async () => {
     const { geheugen, voerUit } = opstelling();
     geheugen.voegToe('M-1', afgerond(['P-1']));
     geheugen.akkoord('M-1', '2042-02-17T09:00:00+01:00');
@@ -346,6 +379,54 @@ describe('R-036 vernietigen', () => {
     expect(tweede).toMatchObject({ vernietigd: [], geweigerd: [], bezet: [] });
     expect(geheugen.verklaringen).toHaveLength(1);
     expect(geheugen.audit).toEqual([{ handeling: 'vernietigen', zaak: 'M-1' }]);
+  });
+
+  it('GC-188: de auditregels over M-1 blijven; er komt precies één regel `vernietigen` van `beheer` bij', async () => {
+    const { geheugen, voerUit } = opstelling();
+    geheugen.voegToe('M-1', afgerond(['P-1']));
+    geheugen.akkoord('M-1', '2042-02-17T09:00:00+01:00');
+
+    await voerUit();
+
+    // Het commando kan geen auditregel veranderen of verwijderen: de poort heeft daar geen methode voor, en in de
+    // database heeft de rol vernietiger dat recht niet (vernietigen.integratie.test.ts, GC-186 en GC-188).
+    expect(geheugen.regels).toEqual([
+      {
+        handeling: 'vernietigen',
+        actortype: 'beheer',
+        objecttype: 'melding',
+        zaak: 'M-1',
+        doel: 'bewaartermijn bewaken',
+      },
+    ]);
+  });
+
+  it('GC-190: het commando voor Vlietdorp vernietigt M-1 en laat M-9 in Heuvelstad ongemoeid', async () => {
+    const vlietdorpGeheugen = new Geheugen();
+    const heuvelstadGeheugen = new Geheugen();
+    vlietdorpGeheugen.voegToe('M-1', afgerond(['P-1'], { objectsleutels: ['sleutel-d1'] }));
+    vlietdorpGeheugen.akkoord('M-1', '2042-02-17T09:00:00+01:00');
+    heuvelstadGeheugen.voegToe('M-9', afgerond(['P-3'], { objectsleutels: ['sleutel-d9'] }));
+    heuvelstadGeheugen.akkoord('M-9', '2042-02-17T09:00:00+01:00');
+    const gevraagd: GemeenteId[] = [];
+    const perGemeente: Vernietigtransacties = {
+      binnen: (gemeente, werk) => {
+        gevraagd.push(gemeente);
+        return (gemeente === vlietdorp ? vlietdorpGeheugen : heuvelstadGeheugen).binnen(gemeente, werk);
+      },
+    };
+
+    const verslag = await new Vernietigen(perGemeente, () => '2042-02-18T10:00:00+01:00', SYSTEEM).ronde(vlietdorp, {
+      voerUit: true,
+    });
+
+    expect(verslag.vernietigd).toEqual(['M-1']);
+    expect(new Set(gevraagd)).toEqual(new Set([vlietdorp]));
+    expect([...heuvelstadGeheugen.zaken.keys()]).toEqual(['M-9']);
+    expect(heuvelstadGeheugen.zaken.get('M-9')?.objectsleutels).toEqual(['sleutel-d9']);
+    expect(heuvelstadGeheugen.audit).toEqual([]);
+    expect(heuvelstadGeheugen.verklaringen).toEqual([]);
+    expect(heuvelstadGeheugen.teVernietigen).toEqual([]);
   });
 
   it('een zaak die even bezet is: niets weg, een auditregel `vernietigen bezet`, en de andere zaken gaan door', async () => {

@@ -60,7 +60,7 @@ export const fotoVanDeConsulent: Document = {
 };
 
 /**
- * De offerte zoals de lijst haar geeft bij een afgehandelde zaak (V-B6): met de categorie, de grondslag en de vroegste
+ * De offerte zoals de lijst haar geeft bij een afgehandelde zaak (GC-177): met de categorie, de grondslag en de vroegste
  * dag van vernietigen van de zaak (R-034 van archief).
  */
 export const offerteMetBewaring: Document = {
@@ -72,5 +72,5 @@ export const offerteMetBewaring: Document = {
   },
 };
 
-/** De offerte in de lijst bij een zaak die nog loopt: geen categorie (V-B5). */
+/** De offerte in de lijst bij een zaak die nog loopt: geen categorie (GC-176). */
 export const offerteZonderCategorie: Document = { ...offerte, bewaring: null };

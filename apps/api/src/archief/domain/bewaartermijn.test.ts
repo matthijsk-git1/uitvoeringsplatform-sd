@@ -204,8 +204,8 @@ describe('R-034 de laatste wijziging', () => {
 
   it('V-V4: een akkoord of een uitzondering (doel bewaartermijn bewaken) is geen vastlegging bij de zaak', () => {
     const controle = [
-      spoor('2042-02-17T09:00:00+01:00', 'vernietigen akkoord', { doel: 'bewaartermijn bewaken' }),
-      spoor('2042-02-17T09:05:00+01:00', 'vernietigen uitzonderen', { doel: 'bewaartermijn bewaken' }),
+      spoor('2042-02-17T09:00:00+01:00', 'akkoord op vernietigen', { doel: 'bewaartermijn bewaken' }),
+      spoor('2042-02-17T09:05:00+01:00', 'uitzonderen van vernietigen', { doel: 'bewaartermijn bewaken' }),
     ];
 
     for (const regel of controle) expect(isVastlegging(regel)).toBe(false);

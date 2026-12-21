@@ -1,4 +1,4 @@
-# V-B1: Een bekendgemaakte toekenning: categorie, grondslag en vroegste dag van vernietigen (concept)
+# GC-172: Een bekendgemaakte toekenning: categorie, grondslag en vroegste dag van vernietigen (concept)
 
 - Regel: R-034
 - Bron: B-001 art. 5.3.4 lid 1 [F]; B-052, 8.1.1 [F]; B-038 art. 2.5 [F]; ST3 [P].

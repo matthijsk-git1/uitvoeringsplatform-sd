@@ -1,4 +1,4 @@
-# V-V5: Vernietigen zonder akkoord wordt geweigerd (concept)
+# GC-184: Vernietigen zonder akkoord wordt geweigerd (concept)
 
 - Regel: R-036; R-035
 - Bron: B-039 art. 4.1 [F]; ST5 [P].

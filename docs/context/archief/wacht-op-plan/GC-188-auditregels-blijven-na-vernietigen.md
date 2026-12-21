@@ -1,4 +1,4 @@
-# V-V9: De auditregels van een vernietigde zaak blijven (concept)
+# GC-188: De auditregels van een vernietigde zaak blijven (concept)
 
 - Regel: R-036; R-024
 - Bron: ST6 [P]; de harde regel over de audittrail (LES-0009).

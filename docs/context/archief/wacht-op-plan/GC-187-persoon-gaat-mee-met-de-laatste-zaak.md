@@ -1,4 +1,4 @@
-# V-V8: De persoon gaat mee met zijn laatste zaak (concept)
+# GC-187: De persoon gaat mee met zijn laatste zaak (concept)
 
 - Regel: R-036
 - Bron: P9 [P]; B-020 art. 5 lid 1 onder e [F].

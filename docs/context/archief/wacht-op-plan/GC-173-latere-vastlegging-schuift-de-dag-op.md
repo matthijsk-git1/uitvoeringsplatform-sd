@@ -1,4 +1,4 @@
-# V-B2: Een latere vastlegging schuift de vroegste dag op (concept)
+# GC-173: Een latere vastlegging schuift de vroegste dag op (concept)
 
 - Regel: R-034; R-033
 - Bron: B-001 art. 5.3.4 lid 1 [F]; ST3 [P].

@@ -1,4 +1,4 @@
-# V-V2: De teamleider ziet de lijst van de eigen teams, zonder inhoud (concept)
+# GC-181: De teamleider ziet de lijst van de eigen teams, zonder inhoud (concept)
 
 - Regel: R-035; R-005
 - Bron: ST5 [P]; ADR-0020.

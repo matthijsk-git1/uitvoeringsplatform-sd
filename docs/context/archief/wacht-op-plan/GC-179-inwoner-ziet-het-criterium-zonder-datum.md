@@ -1,4 +1,4 @@
-# V-B8: De inwoner ziet hoe lang de gemeente bewaart, zonder datum (concept)
+# GC-179: De inwoner ziet hoe lang de gemeente bewaart, zonder datum (concept)
 
 - Regel: R-034
 - Bron: B-020 art. 15 lid 1 onder d [F]; ST8 [P].

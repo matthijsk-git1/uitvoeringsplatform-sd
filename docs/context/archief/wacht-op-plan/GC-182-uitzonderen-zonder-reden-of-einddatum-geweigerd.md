@@ -1,4 +1,4 @@
-# V-V3: Uitzonderen zonder reden of zonder einddatum wordt geweigerd (concept)
+# GC-182: Uitzonderen zonder reden of zonder einddatum wordt geweigerd (concept)
 
 - Regel: R-035
 - Bron: ST5 [P].

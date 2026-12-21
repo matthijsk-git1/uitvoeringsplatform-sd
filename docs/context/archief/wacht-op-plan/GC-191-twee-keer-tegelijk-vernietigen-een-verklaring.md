@@ -1,4 +1,4 @@
-# V-V12: Twee keer tegelijk vernietigen geeft één verklaring (concept)
+# GC-191: Twee keer tegelijk vernietigen geeft één verklaring (concept)
 
 - Regel: R-036
 - Bron: ADR-0033; LES-0015.

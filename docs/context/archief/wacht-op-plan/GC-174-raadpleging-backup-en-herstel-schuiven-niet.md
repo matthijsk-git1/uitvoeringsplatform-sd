@@ -1,4 +1,4 @@
-# V-B3: Een raadpleging, een back-up en een herstel schuiven de dag niet op (concept)
+# GC-174: Een raadpleging, een back-up en een herstel schuiven de dag niet op (concept)
 
 - Regel: R-034; R-024
 - Bron: B-001 art. 5.3.4 lid 1 [F]; ST3 [A].

@@ -1,4 +1,4 @@
-# V-B4: De laatste wijziging valt op 29 februari (concept)
+# GC-175: De laatste wijziging valt op 29 februari (concept)
 
 - Regel: R-034
 - Bron: B-001 art. 5.3.4 lid 1 [F]; de keuze voor 1 maart [A].

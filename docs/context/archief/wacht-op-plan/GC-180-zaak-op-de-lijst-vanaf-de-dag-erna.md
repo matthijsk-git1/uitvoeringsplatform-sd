@@ -1,4 +1,4 @@
-# V-V1: Een zaak staat op de vernietigingslijst vanaf de dag na de vroegste dag (concept)
+# GC-180: Een zaak staat op de vernietigingslijst vanaf de dag na de vroegste dag (concept)
 
 - Regel: R-035; R-034
 - Bron: B-022 art. 5.3 [F]; ST5 [P].

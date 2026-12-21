@@ -1,4 +1,4 @@
-# V-B5: Een melding die nog loopt, heeft geen categorie (concept)
+# GC-176: Een melding die nog loopt, heeft geen categorie (concept)
 
 - Regel: R-034
 - Bron: ST4 [P]; B-052 par. 1.4 [F]: de bewaartermijn begint na de afhandeling.

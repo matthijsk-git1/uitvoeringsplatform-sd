@@ -1,4 +1,4 @@
-# V-B7: Een contactmoment zonder melding heeft geen categorie (concept)
+# GC-178: Een contactmoment zonder melding heeft geen categorie (concept)
 
 - Regel: R-034; R-019
 - Bron: ST4 [P]. Geen bron voor een categorie gevonden (B-052).

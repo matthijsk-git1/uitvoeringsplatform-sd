@@ -1,4 +1,4 @@
-# V-V4: Een uitgezonderde zaak komt na de einddatum terug op de lijst (concept)
+# GC-183: Een uitgezonderde zaak komt na de einddatum terug op de lijst (concept)
 
 - Regel: R-035
 - Bron: B-001 art. 5.3.4 lid 1 [F]: langer als dat nodig is; ST5 [P].

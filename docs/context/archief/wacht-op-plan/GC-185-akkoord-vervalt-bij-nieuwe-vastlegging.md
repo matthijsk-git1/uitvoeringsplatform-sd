@@ -1,4 +1,4 @@
-# V-V6: Na het akkoord verandert de zaak: het akkoord vervalt (concept)
+# GC-185: Na het akkoord verandert de zaak: het akkoord vervalt (concept)
 
 - Regel: R-035; R-036; R-034
 - Bron: ST5 [P].

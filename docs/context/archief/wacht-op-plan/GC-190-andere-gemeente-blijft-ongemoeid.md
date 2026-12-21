@@ -1,4 +1,4 @@
-# V-V11: Vernietigen in de ene gemeente raakt de andere niet (concept)
+# GC-190: Vernietigen in de ene gemeente raakt de andere niet (concept)
 
 - Regel: R-036
 - Bron: ADR-0003; ADR-0012.

@@ -32,9 +32,21 @@ Is de Chromium van Playwright daar een andere versie dan het pakket vraagt, kies
 
 ### Werkvoorraad
 
-#### Vier meldingen, elk met een andere termijnstatus
+#### Vijf meldingen, elk met een andere termijnstatus
 
-![Werkvoorraad, Vier meldingen, elk met een andere termijnstatus](werkplek/werkvoorraad--vol.png)
+![Werkvoorraad, Vijf meldingen, elk met een andere termijnstatus](werkplek/werkvoorraad--vol.png)
+
+#### Vandaag geselecteerd, alleen M-4 met de volledige termijnuitleg
+
+![Werkvoorraad, Vandaag geselecteerd, alleen M-4 met de volledige termijnuitleg](werkplek/werkvoorraad--vandaag.png)
+
+#### Wel meldingen toegewezen, geen met de gekozen termijnstatus
+
+![Werkvoorraad, Wel meldingen toegewezen, geen met de gekozen termijnstatus](werkplek/werkvoorraad--lege-selectie.png)
+
+#### De einddatum is onbekend, de uitleg blijft zichtbaar
+
+![Werkvoorraad, De einddatum is onbekend, de uitleg blijft zichtbaar](werkplek/werkvoorraad--zonder-einddatum.png)
 
 #### Een melding met een aanvraag: de beslistermijn loopt en de badge noemt haar (R-027)
 
@@ -51,6 +63,10 @@ Is de Chromium van Playwright daar een andere versie dan het pakket vraagt, kies
 #### Oppakken terwijl de melding even bezet is (503): niet gelukt, opnieuw proberen
 
 ![Werkvoorraad, Oppakken terwijl de melding even bezet is (503): niet gelukt, opnieuw proberen](werkplek/werkvoorraad--oppakken-even-bezet.png)
+
+#### Oppakken gelukt, opnieuw ophalen mislukt. De oude lijst is weg
+
+![Werkvoorraad, Oppakken gelukt, opnieuw ophalen mislukt. De oude lijst is weg](werkplek/werkvoorraad--herladen-mislukt.png)
 
 ### Mijn taken
 

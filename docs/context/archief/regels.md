@@ -202,9 +202,10 @@ Labels: [F] feit met bron, [P] voorstel of eigen productregel, [A] aanname, [Q] 
   `adapters/database/vernietig-opslag.ts`, het commando in `apps/api/src/vernietiger/`
   (`pnpm --filter @uitvoeringsplatform/api vernietig <gemeente>`) en migratie `0039-vernietiger-verwijdert` (de
   rechten van de rol `vernietiger_<gemeente>`, met een test per tabel en per kolom); stap C4. De tabellen
-  `vernietigingsverklaring` en `te_vernietigen_object` staan in migratie 0038. Nog niet gebouwd: de objectopslag
-  (C5; het commando legt de sleutels van de objecten vast in `te_vernietigen_object`), het herstel (C6) en het
-  cluster (C7).
+  `vernietigingsverklaring` en `te_vernietigen_object` staan in migratie 0038. De objectopslag (stap C5):
+  `application/objecten-opruimen.ts`, `adapters/database/object-wachtrij.ts` en
+  `apps/api/src/objectopslag/objectvernietiger.ts` (elke versie en elke delete-marker, met de sleutel beheer;
+  ADR-0030, aanvulling 2026-12-21). Nog niet gebouwd: het herstel (C6) en het cluster (C7).
 - Keuzes bij het bouwen van het commando (stap C4), ter beoordeling:
   - [P] De auditregel bij een weigering heet `vernietigen geweigerd`; de reden (`geen akkoord` of `niet aan de
     beurt`) staat in de uitvoer van het commando en niet in de audit, want een auditregel heeft geen veld voor een
@@ -225,3 +226,13 @@ Labels: [F] feit met bron, [P] voorstel of eigen productregel, [A] aanname, [Q] 
     uitvoeren (ADR-0012, aanvulling 2026-12-21 bij migratie 0039).
   - [A] Het ID van een vernietigde zaak komt niet terug: een melding krijgt een willekeurig ID (een UUID). De
     verklaring heeft dat ID als sleutel.
+- Keuzes bij het bouwen van de objectopslag (stap C5), ter beoordeling:
+  - [P] Als de database slaagt en de objectopslag niet, blijft het object op de lijst en de verklaring zonder het
+    tijdstip "objecten verwijderd"; het commando eindigt met een fout en een volgende run maakt het af (het
+    antwoord op de open vraag hierboven, ADR-0041 optie 4A).
+  - [P] Is van een zaak elk object weg, dan krijgt de verklaring het tijdstip en komt er een auditregel
+    `objecten vernietigen` bij (actortype `beheer`, doel `bewaartermijn bewaken`). Een zaak zonder documenten
+    krijgt die ook: de verklaring is dan meteen compleet.
+  - [P] Een object waar nog een document in de database naar wijst, gaat niet weg. Dat hoort niet voor te komen;
+    de zaak staat dan als "niet gelukt" in de uitvoer.
+  - [P] De uitvoer noemt nummers van zaken en aantallen, nooit de sleutel van een object.

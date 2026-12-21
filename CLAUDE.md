@@ -267,7 +267,11 @@ TypeScript strict; geen `any` zonder reden in een commentaar.
   `te_vernietigen_object` en het verwijderen; de persoon gaat mee als niets meer naar hem wijst. Anders een auditregel
   `vernietigen geweigerd` (de reden in de uitvoer) of `vernietigen bezet`. Hoogstens 500 zaken per run; de uitvoer telt
   en noemt nummers van zaken, geen namen. Een fout in de opdracht of een onbekende gemeente: exit 2, niets gedaan.
-  De objectopslag ruimt het nog niet op (stap C5). Nooit tegen iets buiten de lokale omgeving
+  Daarna de objectopslag (optie 4A): van elke verklaring zonder het tijdstip "objecten verwijderd" elke versie en elke
+  delete-marker van elk object, met de sleutel beheer (`OBJECTOPSLAG_URL`, `OBJECTOPSLAG_BEHEER_PASSWORD`; met
+  `--voer-uit` zonder die sleutel exit 2 en niets gedaan), dan het tijdstip en een auditregel `objecten vernietigen`;
+  blijft er een object staan, dan exit 1 en maakt een volgende run het af (ADR-0030, aanvulling 2026-12-21). Nooit
+  tegen iets buiten de lokale omgeving
 - `bash scripts/ci/testclient.sh`: zet de testclient (wachtwoordgrant, alleen voor tests) in elke
   realm van een draaiende Keycloak; staat bewust niet in de realm-export (dreigingsmodel M2).
   Leest `KEYCLOAK_URL`, `KEYCLOAK_ADMIN_USER`, `KEYCLOAK_ADMIN_PASSWORD` en `GEMEENTEN`

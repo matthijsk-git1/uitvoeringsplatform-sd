@@ -133,8 +133,15 @@ Labels: [F] feit met bron, [P] voorstel of eigen productregel, [A] aanname, [Q] 
   - [Q] Moet de procesbeschrijving van B-038 art. 4.1 een document van de gemeente zijn, naast wat het systeem
     afdwingt? Archiefcollega.
 - Golden cases: nog geen. Concepten V-V1 tot en met V-V4 en V-V6.
-- Code: nog geen route. Het doel `bewaartermijn bewaken` staat in R-005 (`apps/api/src/wmo-melding/domain/doel.ts`);
-  de tabel `vernietigingsoordeel` in migratie 0038.
+- Code: `apps/api/src/archief/domain/vernietigingslijst.ts` (op de lijst of niet, de stand, de toets van een
+  uitzondering), `application/vernietigingslijst.ts` (de lijst bekijken, akkoord geven en uitzonderen) en
+  `adapters/http/vernietigingslijst.controller.ts`: `GET /vernietigingslijst`, `POST /vernietigingslijst/:zaak/akkoord`
+  en `.../uitzonderen`. Het doel `bewaartermijn bewaken` staat in R-005; de tabel `vernietigingsoordeel` in migratie
+  0038. Een auditregel met dat doel is geen vastlegging bij de zaak (R-034; ADR-0040, optie 2A).
+  - [P] Een oordeel over een zaak die niet op de lijst staat, of een tweede akkoord: `409` met `reden`
+    (`niet op de lijst`, `al akkoord`) en een auditregel. Een uitgezonderde zaak staat niet op de lijst; de
+    uitzondering verlengen of intrekken kan dus pas na de einddatum. [Q] Is dat genoeg? Klantpanel.
+  - [P] De reden van een uitzondering is hoogstens 500 tekens.
 
 ## R-036 Vernietigen en de verklaring
 

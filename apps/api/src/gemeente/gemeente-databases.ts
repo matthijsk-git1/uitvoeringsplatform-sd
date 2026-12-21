@@ -49,6 +49,14 @@ export function maakPool(
   pool.on('error', (fout) =>
     logboek.fout(gemeente, `verbinding met ${verbinding.database} in de pool verbroken`, fout),
   );
+  // De pool luistert alleen naar een verbinding die vrij is. Valt een verbinding weg terwijl ze in gebruik is (in een
+  // transactie, tussen twee queries), dan krijgt de verbinding zelf de fout; zonder luisteraar stopt het hele proces
+  // (LES-0012). De query die nog liep, faalt toch; de aanroeper handelt dat af.
+  pool.on('connect', (client) =>
+    client.on('error', (fout) =>
+      logboek.fout(gemeente, `verbinding met ${verbinding.database} verbroken terwijl ze in gebruik was`, fout),
+    ),
+  );
   return pool;
 }
 

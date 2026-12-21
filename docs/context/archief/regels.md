@@ -133,7 +133,19 @@ Labels: [F] feit met bron, [P] voorstel of eigen productregel, [A] aanname, [Q] 
   - [Q] Moet de procesbeschrijving van B-038 art. 4.1 een document van de gemeente zijn, naast wat het systeem
     afdwingt? Archiefcollega.
 - Golden cases: nog geen. Concepten V-V1 tot en met V-V4 en V-V6.
-- Code: nog geen.
+- Code: `apps/api/src/archief/domain/vernietigingslijst.ts` (op de lijst of niet, de stand, de toets van een
+  uitzondering), `application/vernietigingslijst.ts` (de lijst bekijken, akkoord geven en uitzonderen) en
+  `adapters/http/vernietigingslijst.controller.ts`: `GET /vernietigingslijst`, `POST /vernietigingslijst/:zaak/akkoord`
+  en `.../uitzonderen`. Het doel `bewaartermijn bewaken` staat in R-005; de tabel `vernietigingsoordeel` in migratie
+  0038. Een auditregel met dat doel is geen vastlegging bij de zaak (R-034; ADR-0040, optie 2A).
+  - [P] Een oordeel over een zaak die niet op de lijst staat, of een tweede akkoord: `409` met `reden`
+    (`niet op de lijst`, `al akkoord`) en een auditregel. Een uitgezonderde zaak staat niet op de lijst; de
+    uitzondering verlengen of intrekken kan dus pas na de einddatum. [Q] Is dat genoeg? Klantpanel.
+  - [P] De reden van een uitzondering is hoogstens 500 tekens.
+  - Het scherm: `apps/werkplek/src/VernietigingslijstScherm.tsx` (`/vernietigingslijst`, rol `teamleider`), met de
+    doelbalk `bewaartermijn bewaken`. [P] Akkoord met één klik, zonder vraag vooraf: een akkoord vernietigt niets en
+    vervalt als de zaak verandert. [P] Geen link naar de zaak: het doel geeft geen toegang tot de inhoud. [P] Met een
+    peildatum in het adres is de lijst alleen-lezen, want een oordeel geldt op de dag van vandaag.
 
 ## R-036 Vernietigen en de verklaring
 
@@ -185,4 +197,31 @@ Labels: [F] feit met bron, [P] voorstel of eigen productregel, [A] aanname, [Q] 
     eerder weg dan de zaak (B-052 par. 1.4 en 1.5: concepten hoeven niet bewaard, opschonen mag)? Nu niet: ze gaan
     met de zaak mee (R-017, `besluit.md` BS-I6, GC-069). Privacy officer en archiefcollega.
 - Golden cases: nog geen. Concepten V-V5 en V-V7 tot en met V-V12.
-- Code: nog geen.
+- Code: `apps/api/src/archief/domain/vernietigen.ts` (het besluit per zaak en de verklaring),
+  `application/vernietigen.ts` (de ronde: per zaak een transactie, eerst de lock, dan opnieuw toetsen),
+  `adapters/database/vernietig-opslag.ts`, het commando in `apps/api/src/vernietiger/`
+  (`pnpm --filter @uitvoeringsplatform/api vernietig <gemeente>`) en migratie `0039-vernietiger-verwijdert` (de
+  rechten van de rol `vernietiger_<gemeente>`, met een test per tabel en per kolom); stap C4. De tabellen
+  `vernietigingsverklaring` en `te_vernietigen_object` staan in migratie 0038. Nog niet gebouwd: de objectopslag
+  (C5; het commando legt de sleutels van de objecten vast in `te_vernietigen_object`), het herstel (C6) en het
+  cluster (C7).
+- Keuzes bij het bouwen van het commando (stap C4), ter beoordeling:
+  - [P] De auditregel bij een weigering heet `vernietigen geweigerd`; de reden (`geen akkoord` of `niet aan de
+    beurt`) staat in de uitvoer van het commando en niet in de audit, want een auditregel heeft geen veld voor een
+    reden. [Q] Moet de reden ook in de audit staan? Dan krijgt de handeling de reden in haar naam.
+  - [P] Zonder `--voer-uit` is de run een proef: ze verandert niets en schrijft per bekeken zaak een auditregel
+    `raadplegen`. Met `--zaak=<nummer>` (herhaalbaar) alleen die zaken.
+  - [P] Een run vernietigt hoogstens 500 zaken; de rest meldt ze als uitgesteld, en een volgende run gaat verder
+    (dreigingsmodel VN-D1).
+  - [P] Een zaak die bezet is (de lock komt niet binnen `lock_timeout`, of er komt tijdens de run iets bij dat
+    naar de zaak wijst) blijft staan, met een auditregel `vernietigen bezet`; een volgende run neemt haar mee.
+  - [P] De persoon blijft ook als er nog een taak, een verslagversie, een reactie, een correctieverzoek of een
+    bericht van een andere zaak naar hem wijst; dat is ruimer dan "geen zaak en geen contactmoment" en volgt uit
+    de verwijzingen in de database. De herkomst van zijn gegevens gaat mee als er geen persoon meer naar wijst.
+  - [Q] Het contactmoment waaruit de melding ontstond, blijft staan: het heeft geen categorie (R-034, open vraag).
+    De persoon van zo'n contactmoment blijft dan ook. Archiefcollega.
+  - [P] De rol `vernietiger_<gemeente>` kan een rij niet vergrendelen met `FOR UPDATE` (dat vraagt het recht om te
+    wijzigen); ze neemt de lock via de functie `vergrendel_melding_voor_vernietigen`, die alleen zij mag
+    uitvoeren (ADR-0012, aanvulling 2026-12-21 bij migratie 0039).
+  - [A] Het ID van een vernietigde zaak komt niet terug: een melding krijgt een willekeurig ID (een UUID). De
+    verklaring heeft dat ID als sleutel.

@@ -7,6 +7,29 @@ waarde voor dezelfde tokens.
 Alle bouwstenen op één pagina, elk met een voorbeeld: `docs/ontwerp/schermen/bouwstenen/`, gemaakt met
 `pnpm schermenboek bouwstenen` uit `overzicht/`.
 
+## Mijn werkvoorraad als voorbeeld
+
+Start vanuit de hoofdmap met `pnpm --filter @uitvoeringsplatform/werkplek exec vite --config ../../packages/design-system/overzicht/vite.config.mjs`.
+Open op het getoonde adres `/?voorbeeld=werkvoorraad`. Op `/` staat het bestaande overzicht.
+
+Kies **Vandaag** en volg **M-4** naar de termijnuitleg. Ga terug naar de lijst en wissel tussen **Huidig thema**
+en **Variant A**. De selectie blijft staan. **Alle meldingen** herstelt de volgorde. **Oppakken** en **Herstel**
+veranderen alleen dit voorbeeld tot je de pagina herlaadt. De vijf fictieve meldingen hebben vaste teksten uit
+de [voorbeelden van de werkplek](../../apps/werkplek/src/voorbeelden/werkvoorraadregel.ts). Er zijn geen
+API-verzoeken, termijnberekeningen, tellers of opgeslagen wijzigingen.
+
+- Activeer A per scherm met `uitvoeringsplatform-werkplek` op hetzelfde element als `uitvoeringsplatform-thema`.
+  Zo gebruiken de afhankelijke NL Design System-tokens meteen de juiste waarden. Alleen het voorbeeld doet dit.
+- Houd de vier keuzes zichtbaar, de datums volledig en de knoppen minimaal 2,75 rem hoog. De proef met de
+  indeling op smalle schermen staat apart in `overzicht/werkvoorraad.css`.
+- Houd gemeente, peildatum, doel, auditinformatie en termijnuitleg zichtbaar. Uitloggen blijft bij de sessie in
+  de werkplek. In het voorbeeld zonder sessie staan op die plek de twee themaknoppen.
+- Gebruik de bestaande bouwstenen en de kandidaat-Button. De voorbeeldlinks en termijnteksten gebruiken
+  de tokens van Link en DataBadge. De werkplek gebruikt bij integratie de kandidaten die daar al beschikbaar zijn.
+
+De [afbeeldingen voor telefoon en laptop](../../docs/ontwerp/schermen/README.md#mijn-werkvoorraad-als-voorbeeld)
+maak je opnieuw met `pnpm schermenboek bouwstenen/werkvoorraad`.
+
 ## Wat je waar vindt
 
 | Wat | Waar | Waarvoor |

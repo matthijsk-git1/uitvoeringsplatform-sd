@@ -26,8 +26,8 @@ export type Rol = (typeof ROLLEN)[number];
 
 export const DOELEN_PER_ROL = {
   consulent: ['onderzoek', 'besluit voorbereiden', 'persoon koppelen', 'contact vastleggen', 'melding ontvangen'],
-  // De teamleider koppelt niet (Q1).
-  teamleider: ['termijnen bewaken', 'werk verdelen'],
+  // De teamleider koppelt niet (Q1). De vernietigingslijst controleren: ADR-0041, optie 2A (R-035).
+  teamleider: ['termijnen bewaken', 'werk verdelen', 'bewaartermijn bewaken'],
   // Elk één doel, en geen doel van een ander: wie toetst of besluit, bereidt daarmee niet voor (besluit 5 en 7).
   toetser: ['besluit toetsen'],
   besluitvormer: ['besluit nemen'],
@@ -45,8 +45,9 @@ export const DOELEN_PER_ROL = {
   systeem: ['persoon koppelen', 'werk verdelen', 'kennisgeving sturen', 'levering door aanbieder'],
   // Teams, medewerkers en lidmaatschappen inrichten (R-023, ADR-0035).
   beheerder: ['toegang inrichten'],
-  // De beheerrol: teams als testgegevens (lokaal.sh, de testdrivers), en back-up en herstel (ADR-0035, BH7).
-  beheer: ['toegang inrichten', 'gegevens veiligstellen'],
+  // De beheerrol: teams als testgegevens (lokaal.sh, de testdrivers), en back-up en herstel (ADR-0035, BH7), en het
+  // vernietigen als beheercommando (ADR-0041, optie 6A; R-036 in docs/context/archief/regels.md).
+  beheer: ['toegang inrichten', 'gegevens veiligstellen', 'bewaartermijn bewaken'],
 } as const satisfies Readonly<Record<Rol, readonly Doel[]>>;
 
 export interface DoeltoetsUitkomst {

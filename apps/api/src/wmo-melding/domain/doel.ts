@@ -47,6 +47,14 @@ export const DOELEN = [
     omschrijving: 'Bewaken dat de wettelijke termijnen worden gehaald; zonder de inhoud.',
   },
   {
+    code: 'bewaartermijn bewaken',
+    domein: null,
+    // [A] Eigen lezing van de grondslag (ADR-0041, optie 2A; R-035 en R-036 in docs/context/archief/regels.md):
+    // vernietigen als de bewaartermijn voorbij is (B-022), en de termijn van de Wmo zelf (B-001).
+    grondslag: 'B-022, art. 5.3; B-001, art. 5.3.4',
+    omschrijving: 'Controleren welke zaken voorbij hun bewaartermijn zijn, en ze vernietigen; zonder de inhoud.',
+  },
+  {
     code: 'werk verdelen',
     domein: 'wmo',
     // [Q] Voorstel: B-001 art. 5.1.1 voor art. 2.3.2, met AVG (B-020) art. 6 lid 1 onder e; niet nagelezen.

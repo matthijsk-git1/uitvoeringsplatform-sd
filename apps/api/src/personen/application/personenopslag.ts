@@ -32,6 +32,18 @@ export interface Personenopslag {
   bsnVan(persoon: string): Promise<Bsn | null>;
 }
 
+/**
+ * Poort om een persoon te verwijderen bij het vernietigen van zijn laatste zaak (R-036 van de context archief;
+ * ADR-0041). Alleen het beheercommando dat vernietigt gebruikt haar, met de rol `vernietiger_<gemeente>`; de app-rol
+ * mag een persoon niet verwijderen. Wie aanroept, heeft al vastgesteld dat niets meer naar de persoon verwijst.
+ */
+export interface Personenverwijderaar {
+  /** Verwijdert de persoon. Geeft de ID's van de herkomsten waar hij naar verwees. */
+  verwijder(persoon: string): Promise<string[]>;
+  /** Verwijdert een herkomst als geen persoon er meer naar verwijst; ze noemt alleen een soort en een tijdstip. */
+  verwijderHerkomstZonderPersoon(herkomst: string): Promise<void>;
+}
+
 /** Een ander maakte tegelijk een persoon met hetzelfde BSN aan (RG2); de transactie is teruggedraaid. */
 export class BsnBestaatAl extends Error {
   constructor() {

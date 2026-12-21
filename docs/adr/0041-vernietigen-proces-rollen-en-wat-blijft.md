@@ -128,6 +128,13 @@ het alleen wat het zou doen.
 - [P] Een zaak zonder team (R-035, open vraag) staat bij geen enkele teamleider op de lijst. De uitvoer van het
   commando noemt haar als "geen team"; ze gaat niet weg tot een teamleider haar kan beoordelen.
 
+- Aanvulling (2026-12-21, stap C4, het commando): `pnpm --filter @uitvoeringsplatform/api vernietig <gemeente>`
+  draait voor één gemeente en leest alleen het wachtwoord van die gemeente. Zonder `--voer-uit` een proef, met
+  `--zaak=<nummer>` alleen die zaken, hoogstens 500 zaken per run. De rechten van de rol staan in migratie 0039
+  (ADR-0012, aanvulling 2026-12-21). De reden van een weigering staat in de uitvoer, niet in de audit [P]. De
+  keuzes bij het bouwen staan bij R-036 in `docs/context/archief/regels.md`. De objectopslag, het herstel en het
+  cluster volgen (C5 tot en met C7); tot dan staan de sleutels van de objecten in `te_vernietigen_object`.
+
 ## Gevolgen
 
 - Positief: twee partijen en drie toetsen (de lijst, het akkoord, opnieuw bij het vernietigen); de API krijgt geen

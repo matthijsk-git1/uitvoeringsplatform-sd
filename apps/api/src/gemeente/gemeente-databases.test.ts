@@ -1,3 +1,4 @@
+import pg from 'pg';
 import type { Kysely } from 'kysely';
 import { describe, expect, it } from 'vitest';
 import type { Schema } from '../database/schema.js';
@@ -139,6 +140,35 @@ describe('maakPool (LES-0012)', () => {
     // De gemeente vooraan (ADR-0003); van de fout alleen de naam en de code, niet de melding.
     expect(regels).toEqual(['vlietdorp: verbinding met gemeente_vlietdorp in de pool verbroken: Error (ECONNRESET)']);
     expect(regels.join()).not.toContain('geheim-v');
+    await pool.end();
+  });
+});
+
+describe('maakPool: een verbinding die in gebruik is (LES-0012)', () => {
+  it('valt een verbinding weg terwijl ze in gebruik is, dan stopt het proces niet: elke verbinding heeft een luisteraar', async () => {
+    const regels: string[] = [];
+    const logboek = new Log({ info: () => undefined, waarschuwing: () => undefined, fout: (r) => regels.push(r) });
+    const pool = maakPool(
+      {
+        host: 'db.lokaal',
+        poort: 6543,
+        database: 'gemeente_vlietdorp',
+        gebruiker: 'app_vlietdorp',
+        wachtwoord: 'geheim-v',
+      },
+      parseGemeente('vlietdorp', ['vlietdorp']),
+      logboek,
+    );
+    // Een uitgeleende verbinding: de pool heeft zijn eigen luisteraar er dan af gehaald (pg-pool).
+    const client = new pg.Client();
+    pool.emit('connect', client);
+
+    expect(() =>
+      client.emit('error', Object.assign(new Error('Connection terminated unexpectedly'), { code: 'ECONNRESET' })),
+    ).not.toThrow();
+    expect(regels).toEqual([
+      'vlietdorp: verbinding met gemeente_vlietdorp verbroken terwijl ze in gebruik was: Error (ECONNRESET)',
+    ]);
     await pool.end();
   });
 });

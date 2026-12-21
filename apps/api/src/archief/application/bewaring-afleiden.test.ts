@@ -20,14 +20,27 @@ const VERSTREKT: Bewaarcategorie = {
 const M1: ZaakVoorBewaring = {
   afhandeling: { status: 'afgerond', bekendgemaaktOp: kalenderdatum('2027-02-15') },
   sporen: [
-    { tijdstip: '2027-01-11T09:00:00+01:00', handeling: 'melden', actortype: 'persoon', objecttype: 'melding' },
+    {
+      tijdstip: '2027-01-11T09:00:00+01:00',
+      handeling: 'melden',
+      actortype: 'persoon',
+      objecttype: 'melding',
+      doel: 'onderzoek',
+    },
     {
       tijdstip: '2027-02-15T11:00:00+01:00',
       handeling: 'vaststellen',
       actortype: 'medewerker',
       objecttype: 'beschikking',
+      doel: 'besluit nemen',
     },
-    { tijdstip: '2030-03-04T09:00:00+01:00', handeling: 'raadplegen', actortype: 'medewerker', objecttype: 'melding' },
+    {
+      tijdstip: '2030-03-04T09:00:00+01:00',
+      handeling: 'raadplegen',
+      actortype: 'medewerker',
+      objecttype: 'melding',
+      doel: 'onderzoek',
+    },
   ],
 };
 

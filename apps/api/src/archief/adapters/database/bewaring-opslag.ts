@@ -1,4 +1,5 @@
-import { sql } from 'kysely';
+import { type Kysely, sql, type Transaction } from 'kysely';
+import type { Schema } from '../../../database/schema.js';
 import type { GemeenteId } from '../../../gemeente/gemeente.js';
 import type { GemeenteDatabases } from '../../../gemeente/gemeente-databases.js';
 import type { Bewaringopslag, ZaakVoorBewaring } from '../../application/bewaring-afleiden.js';
@@ -58,6 +59,7 @@ interface Spoorrij {
   handeling: string;
   actortype: string;
   objecttype: string;
+  doel: string;
 }
 
 interface Categorierij {
@@ -85,6 +87,85 @@ function spoorUit(r: Spoorrij): Vastleggingsspoor {
     handeling: r.handeling,
     actortype: r.actortype,
     objecttype: r.objecttype,
+    doel: r.doel,
+  };
+}
+
+export async function leesCategorieen(db: Kysely<Schema> | Transaction<Schema>): Promise<Bewaarcategorie[]> {
+  const rijen = await db
+    .selectFrom('bewaarcategorie')
+    .select(['nummer', 'omschrijving', 'bewaartermijn_jaren', 'grondslag', 'resultaat'])
+    .orderBy('nummer')
+    .execute();
+  return rijen.map(categorieUit);
+}
+
+/**
+ * De zaak van deze melding binnen de transactie van de aanroeper, zodat de status en de sporen van hetzelfde moment
+ * zijn; undefined als de gemeente de melding niet kent.
+ */
+export async function leesZaak(
+  trx: Transaction<Schema>,
+  gemeente: GemeenteId,
+  melding: string,
+): Promise<ZaakVoorBewaring | undefined> {
+  const zaak = await sql<Zaakrij>`
+      select m.status,
+        (select min(bs.dagtekening) from beschikking bs join aanvraag av on av.id = bs.aanvraag
+          where av.melding = m.id) as bekendgemaakt_op
+      from melding m
+      where m.id = ${melding}`.execute(trx);
+  const rij = zaak.rows[0];
+  if (rij === undefined) return undefined;
+  const { rows } = await sql<Spoorrij>`
+      with van_zaak as (
+        select a.id from audit a
+        where a.objecttype = 'melding' and a.object_id = ${melding}
+        union all
+        select a.id from audit a
+        join verslag v on v.id = a.object_id and v.melding = ${melding}
+        where a.objecttype = 'verslag'
+        union all
+        select a.id from audit a
+        join document d on d.id = a.object_id and d.melding = ${melding}
+        where a.objecttype = 'document'
+        union all
+        select a.id from audit a
+        join taak t on t.id = a.object_id and t.melding = ${melding}
+        where a.objecttype = 'taak'
+        union all
+        select a.id from audit a
+        join aanvraag av on av.id = a.object_id and av.melding = ${melding}
+        where a.objecttype in ('aanvraag', 'beschikking')
+        union all
+        select a.id from audit a
+        join toewijzing_aanbieder tw on tw.id = a.object_id and tw.melding = ${melding}
+        where a.objecttype = 'toewijzing'
+        union all
+        select a.id from audit a
+        join uitgaand_bericht ub on ub.id = a.object_id
+        join toewijzing_aanbieder tw on tw.id = ub.toewijzing and tw.melding = ${melding}
+        where a.objecttype = 'uitgaand bericht'
+        union all
+        select a.id from audit a
+        join correctieverzoek c on c.id = a.object_id
+        join verslag v on v.id = c.verslag and v.melding = ${melding}
+        where a.objecttype = 'correctieverzoek'
+        union all
+        select a.id from audit a
+        join bericht br on br.id = a.object_id and br.melding = ${melding}
+        where a.objecttype = 'bericht'
+      )
+      select a.tijdstip, a.handeling, a.actortype, a.objecttype, a.doel
+      from van_zaak z
+      join audit a on a.id = z.id
+      where a.gemeente = ${gemeente}`.execute(trx);
+  return {
+    afhandeling: {
+      status: rij.status,
+      bekendgemaaktOp: rij.bekendgemaakt_op === null ? null : kalenderdatum(rij.bekendgemaakt_op),
+    },
+    sporen: rows.map(spoorUit),
   };
 }
 
@@ -96,79 +177,13 @@ export class BewaringOpslag implements Bewaringopslag {
   }
 
   async categorieen(gemeente: GemeenteId): Promise<Bewaarcategorie[]> {
-    const rijen = await this.#databases
-      .voor(gemeente)
-      .selectFrom('bewaarcategorie')
-      .select(['nummer', 'omschrijving', 'bewaartermijn_jaren', 'grondslag', 'resultaat'])
-      .orderBy('nummer')
-      .execute();
-    return rijen.map(categorieUit);
+    return leesCategorieen(this.#databases.voor(gemeente));
   }
 
   async zaak(gemeente: GemeenteId, melding: string): Promise<ZaakVoorBewaring | undefined> {
-    // Eén transactie, zodat de status en de sporen van hetzelfde moment zijn.
     return this.#databases
       .voor(gemeente)
       .transaction()
-      .execute(async (trx) => {
-        const zaak = await sql<Zaakrij>`
-          select m.status,
-            (select min(bs.dagtekening) from beschikking bs join aanvraag av on av.id = bs.aanvraag
-              where av.melding = m.id) as bekendgemaakt_op
-          from melding m
-          where m.id = ${melding}`.execute(trx);
-        const rij = zaak.rows[0];
-        if (rij === undefined) return undefined;
-        const { rows } = await sql<Spoorrij>`
-          with van_zaak as (
-            select a.id from audit a
-            where a.objecttype = 'melding' and a.object_id = ${melding}
-            union all
-            select a.id from audit a
-            join verslag v on v.id = a.object_id and v.melding = ${melding}
-            where a.objecttype = 'verslag'
-            union all
-            select a.id from audit a
-            join document d on d.id = a.object_id and d.melding = ${melding}
-            where a.objecttype = 'document'
-            union all
-            select a.id from audit a
-            join taak t on t.id = a.object_id and t.melding = ${melding}
-            where a.objecttype = 'taak'
-            union all
-            select a.id from audit a
-            join aanvraag av on av.id = a.object_id and av.melding = ${melding}
-            where a.objecttype in ('aanvraag', 'beschikking')
-            union all
-            select a.id from audit a
-            join toewijzing_aanbieder tw on tw.id = a.object_id and tw.melding = ${melding}
-            where a.objecttype = 'toewijzing'
-            union all
-            select a.id from audit a
-            join uitgaand_bericht ub on ub.id = a.object_id
-            join toewijzing_aanbieder tw on tw.id = ub.toewijzing and tw.melding = ${melding}
-            where a.objecttype = 'uitgaand bericht'
-            union all
-            select a.id from audit a
-            join correctieverzoek c on c.id = a.object_id
-            join verslag v on v.id = c.verslag and v.melding = ${melding}
-            where a.objecttype = 'correctieverzoek'
-            union all
-            select a.id from audit a
-            join bericht br on br.id = a.object_id and br.melding = ${melding}
-            where a.objecttype = 'bericht'
-          )
-          select a.tijdstip, a.handeling, a.actortype, a.objecttype
-          from van_zaak z
-          join audit a on a.id = z.id
-          where a.gemeente = ${gemeente}`.execute(trx);
-        return {
-          afhandeling: {
-            status: rij.status,
-            bekendgemaaktOp: rij.bekendgemaakt_op === null ? null : kalenderdatum(rij.bekendgemaakt_op),
-          },
-          sporen: rows.map(spoorUit),
-        };
-      });
+      .execute((trx) => leesZaak(trx, gemeente, melding));
   }
 }

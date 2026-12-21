@@ -367,7 +367,15 @@ TypeScript strict; geen `any` zonder reden in een commentaar.
   `PUT /portaal/kennisgeving` (e-mailadres en aan of uit voor de kennisgeving, Awb 2:10, ADR-0031);
   `GET /portaal/raadplegingen` (wie zag mijn gegevens: per dag datum, rol, bekeken of vastgelegd, doel en aantal, zonder
   naam, ID, team of tijd; een bericht dat de aanbieder kreeg als `verstrekt` met de naam van de aanbieder, R-031; afgeleid uit de audit met de index van migratie 0028; één auditregel per opvraging; R-024,
-  ADR-0036). Bij
+  ADR-0036). De vernietigingslijst (R-035, ADR-0041; module `archief`, rol `teamleider`, doel `bewaartermijn bewaken`):
+  `GET /vernietigingslijst` (de afgeronde zaken van de eigen teams die voorbij de vroegste dag van vernietigen zijn en
+  niet zijn uitgezonderd, met vaste velden zonder inhoud en de stand `wacht op controle` of `akkoord`, een auditregel
+  per zaak; optioneel `?peildatum=JJJJ-MM-DD`), `POST /vernietigingslijst/:zaak/akkoord` en
+  `POST /vernietigingslijst/:zaak/uitzonderen` (`reden` van hoogstens 500 tekens en `einddatum` in de toekomst; 422 met
+  `reden` zonder een van beide); altijd op de echte klok, 404 met een auditregel voor wie geen teamleider van het team
+  is, 409 met `reden` (`niet op de lijst`, `al akkoord`), zonder de rol 403. Een oordeel is een rij in
+  `vernietigingsoordeel` (migratie 0038) en geen vastlegging bij de zaak; een akkoord vervalt als de zaak daarna
+  verandert. De API vernietigt niets (R-036). Bij
   `POST /portaal/meldingen` optioneel `instemmingPortaal` (Awb 2:8); "mijn zaak" geeft
   `aanvragenMogelijk` (R-016). `GET /ik` ook voor een inwoner, zonder BSN (ADR-0026), en voor de beheerder (ADR-0035). Testinwoners `kees` en `marieke` (Vlietdorp) en
   `anita` (Heuvelstad): personen uit de testset van RvIG, op één plek in `apps/api/src/personen/adapters/testinwoners.ts`

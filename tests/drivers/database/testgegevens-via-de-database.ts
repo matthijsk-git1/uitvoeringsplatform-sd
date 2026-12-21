@@ -1,9 +1,12 @@
+import { execFile } from 'node:child_process';
 import { randomUUID } from 'node:crypto';
+import { fileURLToPath } from 'node:url';
 import { type ColumnType, Kysely, PostgresDialect, sql } from 'kysely';
 import pg from 'pg';
 import {
   type Auditregel,
   type AuditregelOverDeToewijzing,
+  type AuditregelOverDeZaak,
   type AuditregelOverMelding,
   type BerichtVoorDeAanbieder,
   type Ketengedrag,
@@ -14,6 +17,9 @@ import {
   type NieuweAuditregel,
   type Teamrol,
   type Verdeling,
+  type Verklaring,
+  type Vernietigingsrun,
+  type ZaakUitHetVerleden,
 } from '../../dsl/poorten.ts';
 import { gebruikerId, herstelRollen, voegRolToe } from '../api/aanmelden.ts';
 import { bsnVan, ONBEKEND_BSN } from '../bsn.ts';
@@ -1607,6 +1613,127 @@ export class BeheerTestgegevensViaDeDatabase extends BeheerTestgegevens {
     return taak ? { id: taak.id, status: taak.afgehandeld ? 'afgehandeld' : 'open' } : null;
   }
 
+  // Bewaren en vernietigen (R-034 tot en met R-036; ADR-0040, ADR-0041). Vijftien jaar wachten kan een test niet: de
+  // zaak uit het verleden zet de beheerrol neer, met auditregels van toen, zoals vernietigen.integratie.test.ts en
+  // scripts/cluster/oefen-herstel.sh. De cliënt is een synthetische persoon zonder BSN: een zaak van een testinwoner
+  // van vóór de feestdagentabel zou "mijn zaken" van die inwoner breken, voor elk later scenario (LES-0011).
+
+  async afgerondeZaakUitHetVerleden(
+    zaak: string,
+    consulent: string,
+    team: string,
+    jarenGeleden: number,
+    zelfdePersoonAls: string | null,
+  ): Promise<ZaakUitHetVerleden> {
+    const gemeente = gemeenteVanTeam(team);
+    if (gemeenteVan(consulent) !== gemeente) throw new Error(`${consulent} werkt niet voor de gemeente van ${team}`);
+    const id = uniekId(zaak);
+    const aanvraag = aanvraagBijZaak(id);
+    const herkomst = `H-${id}`;
+    const laatsteWijziging = dagJarenGeleden(jarenGeleden);
+    const bekendgemaakt = `${laatsteWijziging}T10:00:00Z`;
+    const consulentId = await medewerkerId(consulent);
+    const bestaand = zelfdePersoonAls === null ? undefined : persoonVanZaak.get(uniekId(zelfdePersoonAls));
+    if (zelfdePersoonAls !== null && bestaand === undefined) {
+      throw new Error(`${zelfdePersoonAls} is geen zaak uit het verleden van dit scenario`);
+    }
+    const persoon = bestaand ?? `P-${id}`;
+    await alsBeheerder(gemeente)
+      .transaction()
+      .execute(async (trx) => {
+        await sql`insert into herkomst (id, soort) values (${herkomst}, 'invoer')`.execute(trx);
+        if (bestaand === undefined) {
+          await sql`
+            insert into persoon (id, achternaam, gegevens_herkomst)
+            values (${persoon}, 'Synthetisch', ${herkomst})`.execute(trx);
+        }
+        await sql`
+          insert into melding (id, meldingsdatum, toegewezen_aan, status, team, hulpvraag)
+          values (${id}, ${laatsteWijziging}::date - 35, ${consulentId}, 'afgerond', ${idVanTeam(team)},
+            ${HULPVRAAG_UIT_HET_VERLEDEN})`.execute(trx);
+        await sql`
+          insert into betrokkenheid (melding, persoon, rol, koppelgrond, koppelherkomst)
+          values (${id}, ${persoon}, 'cliënt', 'zonder BSN', ${herkomst})`.execute(trx);
+        await sql`
+          insert into aanvraag (id, melding, voorziening, aanvraagdatum, weg, ontvangen_op)
+          values (${aanvraag}, ${id}, 'begeleiding', ${laatsteWijziging}::date - 7, 'portaal',
+            ${bekendgemaakt}::timestamptz - interval '7 days')`.execute(trx);
+        await sql`
+          insert into conceptbeschikking (aanvraag, volgnummer, opgeslagen_door, opgeslagen_op)
+          values (${aanvraag}, 1, ${consulentId}, ${bekendgemaakt}::timestamptz)`.execute(trx);
+        await sql`
+          insert into aanbieding (aanvraag, volgnummer, aangeboden_door, aangeboden_op)
+          values (${aanvraag}, 1, ${consulentId}, ${bekendgemaakt}::timestamptz)`.execute(trx);
+        await sql`
+          insert into beschikking (aanvraag, volgnummer, inhoud, sjabloonversie, toets, dagtekening, bekendgemaakt_op,
+            vastgesteld_door)
+          values (${aanvraag}, 1, jsonb_build_object('synthetisch', true), 'testgegeven', 'nooit',
+            ${laatsteWijziging}::date, ${bekendgemaakt}::timestamptz, ${consulentId})`.execute(trx);
+        await sql`
+          insert into audit (tijdstip, gemeente, actor, actortype, handeling, objecttype, object_id, doel) values
+            (${bekendgemaakt}::timestamptz - interval '35 days', ${gemeente}, ${consulentId}, 'medewerker',
+              'melding indienen', 'melding', ${id}, 'besluit nemen'),
+            (${bekendgemaakt}::timestamptz, ${gemeente}, ${consulentId}, 'medewerker',
+              'vaststellen', 'beschikking', ${aanvraag}, 'besluit nemen')`.execute(trx);
+      });
+    persoonVanZaak.set(id, persoon);
+    return { zaak: id, laatsteWijziging };
+  }
+
+  async vernietig(gemeente: string, zaken: readonly string[]): Promise<Vernietigingsrun> {
+    // Nooit zonder --zaak: het commando zou dan elke zaak met akkoord in de gedeelde database vernietigen (LES-0011).
+    if (zaken.length === 0) throw new Error('Het vernietigen in een scenario noemt altijd zijn eigen zaken');
+    const argumenten = [VERNIETIGER, gemeentecode(gemeente), '--voer-uit', ...zaken.map((z) => `--zaak=${z}`)];
+    return new Promise((klaar, mislukt) => {
+      execFile(process.execPath, argumenten, { env: process.env, timeout: 20_000 }, (fout, stdout, stderr) => {
+        const uitvoer = `${stdout}${stderr}`;
+        if (fout === null) klaar({ status: 0, uitvoer });
+        else if (typeof fout.code === 'number') klaar({ status: fout.code, uitvoer });
+        else mislukt(new Error(`Het commando dat vernietigt startte niet (pnpm build?): ${fout.message}`));
+      });
+    });
+  }
+
+  async restVanDeZaak(
+    gemeente: string,
+    zaak: string,
+  ): Promise<{ melding: boolean; aanvraag: boolean; beschikking: boolean; persoon: boolean }> {
+    const persoon = persoonVanZaak.get(zaak);
+    if (persoon === undefined) throw new Error(`${zaak} is geen zaak uit het verleden van dit scenario`);
+    const aanvraag = aanvraagBijZaak(zaak);
+    const { rows } = await sql<{ melding: boolean; aanvraag: boolean; beschikking: boolean; persoon: boolean }>`
+      select exists (select from melding where id = ${zaak}) as melding,
+        exists (select from aanvraag where id = ${aanvraag}) as aanvraag,
+        exists (select from beschikking where aanvraag = ${aanvraag}) as beschikking,
+        exists (select from persoon where id = ${persoon}) as persoon`.execute(alsBeheerder(gemeentecode(gemeente)));
+    const rest = rows[0];
+    if (!rest) throw new Error('De database gaf geen antwoord over de zaak');
+    return rest;
+  }
+
+  async verklaringVanVernietiging(gemeente: string, zaak: string): Promise<Verklaring | null> {
+    const { rows } = await sql<{ categorie: string; akkoord_door: string; tekst: string }>`
+      select categorie, akkoord_door, to_jsonb(v)::text as tekst
+      from vernietigingsverklaring v where zaak = ${zaak}`.execute(alsBeheerder(gemeentecode(gemeente)));
+    if (rows.length > 1) throw new Error(`Meer dan één verklaring van vernietiging voor ${zaak}`);
+    const rij = rows[0];
+    return rij ? { categorie: rij.categorie, akkoordDoor: rij.akkoord_door, tekst: rij.tekst } : null;
+  }
+
+  async auditOverDeZaak(gemeente: string, zaak: string): Promise<readonly AuditregelOverDeZaak[]> {
+    const rijen = await alsBeheerder(gemeentecode(gemeente))
+      .selectFrom('audit')
+      .select(['handeling', 'doel', 'actortype', 'tijdstip'])
+      .where('object_id', 'in', [zaak, aanvraagBijZaak(zaak)])
+      .orderBy('id')
+      .execute();
+    return rijen.map((r) => ({ handeling: r.handeling, doel: r.doel, actortype: r.actortype, tijdstip: r.tijdstip }));
+  }
+
+  idVanMedewerker(medewerker: string): Promise<string> {
+    return medewerkerId(medewerker);
+  }
+
   bsnVan(inwoner: string): string {
     return bsnVan(inwoner);
   }
@@ -1705,6 +1832,22 @@ export class BeheerTestgegevensViaDeDatabase extends BeheerTestgegevens {
         tijdstip: r.tijdstip,
       }));
   }
+}
+
+/** Het gebouwde beheercommando dat vernietigt (ADR-0041, optie 6A): `pnpm build` gaat eraan vooraf. */
+const VERNIETIGER = fileURLToPath(new URL('../../../apps/api/dist/vernietiger/main.js', import.meta.url));
+
+/** De persoon bij een zaak uit het verleden, per ID van de zaak; uniek per scenario, dus nooit op te ruimen. */
+const persoonVanZaak = new Map<string, string>();
+const aanvraagBijZaak = (zaak: string): string => `A-${zaak}`;
+
+/** Zonder iets waaraan de zaak te herkennen is: zo is te toetsen dat de vernietigingslijst geen inhoud toont. */
+export const HULPVRAAG_UIT_HET_VERLEDEN = 'Synthetisch: hulp bij het huishouden, uit een zaak van jaren geleden.';
+
+/** De dag van vandaag in Nederland, zoveel jaar terug (JJJJ-MM-DD); 29 februari wordt 28 februari. */
+function dagJarenGeleden(jaren: number): string {
+  const [jaar, maand, dag] = vandaagInNederland().split('-');
+  return `${Number(jaar) - jaren}-${maand}-${maand === '02' && dag === '29' ? '28' : dag}`;
 }
 
 /** Een vaste meldingsdatum voor een melding van een inwoner zonder datum in de specificatie (testen.md: geen klok). */

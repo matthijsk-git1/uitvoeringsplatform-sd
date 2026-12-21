@@ -3,6 +3,7 @@ import type { BrowserContext, Download, Page } from 'playwright';
 import {
   type BeschikkingVoorDeInwoner,
   type BevestigingVanDeAanvraag,
+  type BewaartermijnVoorDeInwoner,
   type EigenAanvraag,
   type UitkomstAanvragen,
   type Bestand,
@@ -726,6 +727,27 @@ export class GebruikHetPortaalViaDeBrowser extends GebruikHetPortaal {
     return {
       opEigenAdres: (await adres.inputValue()) === eigenAdres(this.#inwoner),
       wilKennisgeving: await vinkje.isChecked(),
+    };
+  }
+
+  /**
+   * De kaart "Hoe lang bewaart de gemeente uw gegevens?" op "mijn zaak" (R-034, ST8): de vaste zin met het aantal jaren
+   * en de grondslag. Zonder kaart (de zaak heeft nog geen categorie) null. Een datum zou er staan zoals het portaal een
+   * dag toont ("28 oktober 2041") of als JJJJ-MM-DD.
+   */
+  async bewaartermijnBij(melding: string): Promise<BewaartermijnVoorDeInwoner | null> {
+    const pagina = await this.#openZaak(melding);
+    if (!pagina) throw new Error(`${this.#inwoner} kan de eigen melding niet openen`);
+    // De zaak staat er in één keer: het antwoord van de API heeft de bewaartermijn al.
+    const kaart = pagina.getByRole('region', { name: 'Hoe lang bewaart de gemeente uw gegevens?' });
+    if ((await kaart.count()) === 0) return null;
+    const tekst = (await kaart.getByRole('paragraph').innerText()).trim();
+    const zin = /bewaart de gegevens van deze melding (\d+) jaar\..* Dat staat in de wet: (.+)\.$/s.exec(tekst);
+    if (!zin) throw new Error(`De kaart over bewaren zegt iets onbekends: ${tekst}`);
+    return {
+      jaren: Number(zin[1]),
+      grondslag: zin[2] ?? '',
+      noemtEenDatum: /\d{1,2} \p{L}+ \d{4}|\d{4}-\d{2}-\d{2}/u.test(tekst),
     };
   }
 }

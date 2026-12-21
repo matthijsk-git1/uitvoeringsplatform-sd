@@ -6,6 +6,8 @@ import {
   type Conceptstand,
   type UitkomstAanvragen,
   type UitkomstBesluit,
+  type UitkomstOordeel,
+  type ZaakOpDeVernietigingslijst,
   type DocumentBijDeMelding,
   type EigenTeam,
   type Teamrol,
@@ -44,6 +46,7 @@ import * as meldingscherm from './melding.ts';
 import * as overdragenscherm from './overdragen.ts';
 import * as takenscherm from './taken.ts';
 import * as teamwerkvoorraadscherm from './teamwerkvoorraad.ts';
+import * as vernietigingslijstscherm from './vernietigingslijst.ts';
 import * as verslagscherm from './verslag.ts';
 import * as werkvoorraadscherm from './werkvoorraad.ts';
 
@@ -270,5 +273,19 @@ export class WerkMetHetPlatformViaDeBrowser extends WerkMetHetPlatform {
 
   stelVastEnMaakBekend(aanvraag: string): Promise<UitkomstBesluit> {
     return besluitscherm.stelVastEnMaakBekend(this.#ingelogd, aanvraag);
+  }
+
+  vernietigingslijst(): Promise<readonly ZaakOpDeVernietigingslijst[] | 'geweigerd'> {
+    return vernietigingslijstscherm.vernietigingslijst(this.#ingelogd);
+  }
+
+  geefAkkoordOpVernietigen(zaak: string): Promise<UitkomstOordeel> {
+    return vernietigingslijstscherm.geefAkkoordOpVernietigen(this.#ingelogd, zaak);
+  }
+
+  // Het scherm houdt een uitzondering zonder reden zelf tegen, zodat de weigering van de API niet in beeld komt. Het
+  // scenario draait alleen via de API (ALLEEN_VIA_DE_API in tests/scenarios.ts).
+  zonderUitVanVernietigen(): Promise<UitkomstOordeel> {
+    return Promise.reject(new Error('Uitzonderen van vernietigen: alleen via de API'));
   }
 }

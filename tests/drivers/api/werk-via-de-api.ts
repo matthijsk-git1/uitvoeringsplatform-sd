@@ -1,5 +1,8 @@
 import {
   type Beheerweigering,
+  type BewaringVanDeZaak,
+  type UitkomstOordeel,
+  type ZaakOpDeVernietigingslijst,
   type BesluitInDeLijst,
   type BesluitVoorDeToets,
   type Conceptstand,
@@ -69,6 +72,21 @@ function dagInNederland(plusDagen = 0): string {
   datum.setUTCDate(datum.getUTCDate() + plusDagen);
   return datum.toISOString().slice(0, 10);
 }
+
+/** De bewaring zoals de API haar bij een zaak en op de vernietigingslijst geeft (R-034, R-035). */
+interface BewaringVanDeApi {
+  categorie: { nummer: string };
+  grondslag: string;
+  laatsteWijziging: string;
+  vroegsteDagVanVernietigen: string;
+}
+
+const bewaringUit = (b: BewaringVanDeApi): BewaringVanDeZaak => ({
+  categorie: b.categorie.nummer,
+  grondslag: b.grondslag,
+  laatsteWijziging: b.laatsteWijziging,
+  vroegsteDagVanVernietigen: b.vroegsteDagVanVernietigen,
+});
 
 /** Wat de driver leest van `GET /meldingen/:id/beschikking` als er een aanvraag is. */
 interface BeschikkingVanDeApi {
@@ -153,12 +171,14 @@ export class WerkMetHetPlatformViaDeApi extends WerkMetHetPlatform {
       hulpvraag: string | null;
       einddatum: string | null;
       onderzoek: { dag: string | null; binnenTermijn: 'ja' | 'nee' | null };
+      bewaring: BewaringVanDeApi | null;
     };
     return {
       hulpvraag: zaak.hulpvraag,
       einddatum: zaak.einddatum,
       onderzoek: { dag: zaak.onderzoek.dag, binnenTermijn: zaak.onderzoek.binnenTermijn },
       tekst,
+      bewaring: zaak.bewaring === null ? null : bewaringUit(zaak.bewaring),
     };
   }
 
@@ -425,6 +445,7 @@ export class WerkMetHetPlatformViaDeApi extends WerkMetHetPlatform {
       soort: Documentsoort;
       herkomst: Herkomst;
       zichtbaarVoorDeInwoner: 'ja' | 'nee';
+      bewaring: { categorie: { nummer: string }; vroegsteDagVanVernietigen: string } | null;
     }[];
     return documenten.map((d) => {
       legIdVast(d.id);
@@ -433,6 +454,13 @@ export class WerkMetHetPlatformViaDeApi extends WerkMetHetPlatform {
         soort: d.soort,
         herkomst: d.herkomst,
         zichtbaarVoorDeInwoner: d.zichtbaarVoorDeInwoner === 'ja',
+        bewaring:
+          d.bewaring === null
+            ? null
+            : {
+                categorie: d.bewaring.categorie.nummer,
+                vroegsteDagVanVernietigen: d.bewaring.vroegsteDagVanVernietigen,
+              },
       };
     });
   }
@@ -742,6 +770,38 @@ export class WerkMetHetPlatformViaDeApi extends WerkMetHetPlatform {
 
   stelVastEnMaakBekend(aanvraag: string): Promise<UitkomstBesluit> {
     return this.#opHetBesluit(aanvraag, 'vaststellen');
+  }
+
+  // De vernietigingslijst en de controle (R-035; ADR-0041). Een zaak bij haar nummer zoals de gemeente het kent.
+
+  async vernietigingslijst(): Promise<readonly ZaakOpDeVernietigingslijst[] | 'geweigerd'> {
+    const antwoord = await this.#vraag('/vernietigingslijst');
+    // 403: zonder de rol teamleider.
+    if (antwoord.status === 403) return 'geweigerd';
+    if (antwoord.status !== 200) throw new Error(`GET /vernietigingslijst: onverwacht ${antwoord.status}`);
+    const { zaken } = (await antwoord.json()) as {
+      zaken: (BewaringVanDeApi & { zaak: string; stand: ZaakOpDeVernietigingslijst['stand'] })[];
+    };
+    return zaken.map((z) => ({ zaak: z.zaak, stand: z.stand, ...bewaringUit(z), tekst: JSON.stringify(z) }));
+  }
+
+  async geefAkkoordOpVernietigen(zaak: string): Promise<UitkomstOordeel> {
+    const antwoord = await this.#vraag(`/vernietigingslijst/${encodeURIComponent(zaak)}/akkoord`, 'POST');
+    if (antwoord.status === 200) return 'vastgelegd';
+    // 403: geen teamleider; 404: niet van een eigen team; 409: niet op de lijst of al akkoord.
+    if ([403, 404, 409].includes(antwoord.status)) return 'geweigerd';
+    throw new Error(`POST /vernietigingslijst/:zaak/akkoord: onverwacht ${antwoord.status}`);
+  }
+
+  async zonderUitVanVernietigen(zaak: string, reden: string | null, einddatum: string): Promise<UitkomstOordeel> {
+    const antwoord = await this.#vraag(`/vernietigingslijst/${encodeURIComponent(zaak)}/uitzonderen`, 'POST', {
+      ...(reden === null ? {} : { reden }),
+      einddatum,
+    });
+    if (antwoord.status === 200) return 'vastgelegd';
+    // 422: zonder reden of zonder einddatum in de toekomst; verder zoals akkoord.
+    if ([403, 404, 409, 422].includes(antwoord.status)) return 'geweigerd';
+    throw new Error(`POST /vernietigingslijst/:zaak/uitzonderen: onverwacht ${antwoord.status}`);
   }
 }
 

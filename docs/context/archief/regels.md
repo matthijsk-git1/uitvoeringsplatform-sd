@@ -205,7 +205,8 @@ Labels: [F] feit met bron, [P] voorstel of eigen productregel, [A] aanname, [Q] 
   `vernietigingsverklaring` en `te_vernietigen_object` staan in migratie 0038. De objectopslag (stap C5):
   `application/objecten-opruimen.ts`, `adapters/database/object-wachtrij.ts` en
   `apps/api/src/objectopslag/objectvernietiger.ts` (elke versie en elke delete-marker, met de sleutel beheer;
-  ADR-0030, aanvulling 2026-12-21). Nog niet gebouwd: het herstel (C6) en het cluster (C7).
+  ADR-0030, aanvulling 2026-12-21). Het herstel (stap C6): `apps/api/src/database/herstel.ts`, stappen 9c en 9d,
+  getoetst in `scripts/ci/test-herstel-schema.sh`, geval 7. Nog niet gebouwd: het cluster (C7).
 - Keuzes bij het bouwen van het commando (stap C4), ter beoordeling:
   - [P] De auditregel bij een weigering heet `vernietigen geweigerd`; de reden (`geen akkoord` of `niet aan de
     beurt`) staat in de uitvoer van het commando en niet in de audit, want een auditregel heeft geen veld voor een
@@ -236,3 +237,10 @@ Labels: [F] feit met bron, [P] voorstel of eigen productregel, [A] aanname, [Q] 
   - [P] Een object waar nog een document in de database naar wijst, gaat niet weg. Dat hoort niet voor te komen;
     de zaak staat dan als "niet gelukt" in de uitvoer.
   - [P] De uitvoer noemt nummers van zaken en aantallen, nooit de sleutel van een object.
+- Keuzes bij het bouwen van het herstel (stap C6), ter beoordeling:
+  - [P] Het herstel schrijft per zaak die het opnieuw vernietigt een auditregel `opnieuw vernietigen na herstel`
+    (actortype `beheer`, doel `bewaartermijn bewaken`), naast de regel van het herstel zelf. De verklaring van de
+    eerste vernietiging blijft de verklaring; er komt geen tweede.
+  - [P] De uitvoer van het herstel noemt het aantal zaken, niet hun nummers; die staan in de audit.
+  - [P] De lijst van objecten die nog weg moeten, is na het herstel die van vóór het herstel: het herstel zet de
+    objectopslag niet terug, dus wat daar al weg was, blijft weg.

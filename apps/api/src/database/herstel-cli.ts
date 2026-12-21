@@ -51,6 +51,10 @@ try {
   for (const persoon of uitkomst.voorkeuren) log.info(gemeente, `voorkeur ${persoon}`);
   log.info(gemeente, `opnieuw instellen ${uitkomst.opnieuwInstellen}`);
   log.info(gemeente, `zonder persoon ${uitkomst.zonderPersoon}`);
+  log.info(gemeente, `oordelen bewaard ${uitkomst.oordelenBewaard}`);
+  log.info(gemeente, `verklaringen bewaard ${uitkomst.verklaringenBewaard}`);
+  // Alleen het aantal: het ID van een zaak staat in de auditregel per zaak.
+  log.info(gemeente, `opnieuw vernietigd ${uitkomst.opnieuwVernietigd.length}`);
   log.info(gemeente, 'herstel klaar');
 } catch (fout) {
   // De tekst van HerstelGeweigerd en MigratieMislukt noemt geen gegevens; die mag in de log. Van andere fouten

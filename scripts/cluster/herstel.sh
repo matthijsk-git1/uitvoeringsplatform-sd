@@ -91,6 +91,12 @@ if [ -n "$reeksen" ]; then
   echo "aanbieder kan ze hebben gekregen. De nummers worden niet opnieuw uitgegeven (reeks: $(echo "$reeksen" | tr '\n' ' ' | sed 's/ $//'))."
   echo "Ga na welke toewijzingen opnieuw nodig zijn (ADR-0038)."
 fi
+opnieuw_vernietigd=$(regel 'opnieuw vernietigd ')
+if [ "${opnieuw_vernietigd:-0}" != 0 ]; then
+  echo "LET OP: de back-up bevatte $opnieuw_vernietigd zaak/zaken die daarna zijn vernietigd. Het herstel heeft ze opnieuw"
+  echo "vernietigd; de verklaringen van vernietiging en de oordelen staan er zoals vóór het herstel (R-036, ADR-0041)."
+  echo "De back-up zelf bevat die zaken nog."
+fi
 if [ -n "$voorkeuren" ]; then
   echo "LET OP: $(echo "$voorkeuren" | wc -l | tr -d ' ') persoon/personen veranderden na de back-up hun voorkeur voor de"
   echo "kennisgeving per e-mail (adres, aan of uit). Nu staat weer de voorkeur uit de back-up. ${opnieuw:-?} van hen"

@@ -181,3 +181,28 @@ het alleen wat het zou doen.
   geschiedenis van teams en medewerkers zelf niet (geen categorie, ST4).
 - [Q] Het toewijzingsnummer en de berichtidentificatie gaan nooit terug (ADR-0038); vernietigen verandert de
   reeksen niet.
+
+## Aanvulling 2026-12-21: de acceptatielaag (stap C8)
+
+- [F] De specificatie `bewaren-en-vernietigen.feature` heeft vijftien scenario's; drie lopen ook via de browser (de
+  kaart op de zaak, de zin in het portaal en het akkoord op de vernietigingslijst), twaalf alleen via de API, elk met
+  reden in `tests/scenarios.ts`.
+- [F] Een zaak "van zestien jaar geleden" is een testgegeven via de database, als de beheerrol, met auditregels van
+  toen: het oordeel en het vernietigen rekenen met de echte klok (optie 1A en 6A). De cliënt is een synthetische
+  persoon zonder BSN.
+- [F] De stap "beheer het vernietigen uitvoert" start het gebouwde commando met `--voer-uit`, als de rol
+  `vernietiger_<gemeente>`, en altijd met `--zaak` voor de zaken van het eigen scenario: de database van de
+  specificaties is gedeeld, en zonder `--zaak` zou het commando elke zaak met akkoord vernietigen (LES-0011). Dat kan
+  alleen in `pnpm controle:omgeving`; in het cluster vernietigt `pnpm cluster:oefen-herstel`.
+- [F] Axe toetst de vernietigingslijst met een zaak erop en het formulier om uit te zonderen, leeg en met de fouten
+  bij de velden. De check geeft geen akkoord.
+- [Q] Bij het schrijven gevonden, niet opgelost: het portaal ("mijn zaken", één zaak en de aanvraag) en het scherm
+  Besluit voorbereiden rekenen bij elke melding een termijn uit en geven een fout als een datum buiten de
+  feestdagentabel valt (nu 2026 tot en met 2028); alleen de werkvoorraad en de zaak in de werkplek tonen dan
+  "onbekend". Een zaak blijft vijftien jaar, de tabel niet: een inwoner met een oude zaak kan zijn zaken dan niet
+  meer openen. [P] Het portaal en het besluitscherm tonen dan ook "onbekend", of bij een afgeronde zaak geen termijn.
+  Vastgelegd in issue #505; niet in deze stap.
+  Daarom hebben de zaken uit het verleden in de specificatie geen testinwoner als cliënt.
+- [P] Niet in deze stap: de concept-cases V-B1 tot en met V-B8 en V-V1 tot en met V-V12 als golden case (een eigen
+  stap met een script voor Matthijs, zoals bij stap 8 en 9).
+

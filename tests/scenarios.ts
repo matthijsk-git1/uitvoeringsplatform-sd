@@ -188,6 +188,22 @@ export const UITGEVOERD: readonly string[] = [
   'Na een afkeur verstuurt de consulent de toewijzing opnieuw',
   'Na een transportfout biedt de verzender hetzelfde bericht opnieuw aan',
   'Een andere consulent kan de toewijzing niet opnieuw versturen',
+  // bewaren-en-vernietigen.feature (R-034 tot en met R-036; ADR-0040, ADR-0041)
+  'De consulent ziet bij de zaak hoe lang ze bewaard wordt',
+  'Vastleggen schuift de vroegste dag op, bekijken niet',
+  'Een melding die nog loopt, heeft geen categorie',
+  'Een document neemt de categorie en de dag van zijn zaak over',
+  'De inwoner ziet hoe lang de gemeente bewaart',
+  'De teamleider ziet op de lijst wat aan de beurt is, zonder inhoud',
+  'Een consulent krijgt de vernietigingslijst niet',
+  'De teamleider geeft akkoord',
+  'Uitzonderen vraagt een reden en een einddatum',
+  'Zonder akkoord wordt er niets vernietigd',
+  'Een akkoord vervalt als de zaak daarna verandert',
+  'Met akkoord gaat de zaak weg en blijft er een verklaring',
+  'De auditregels van een vernietigde zaak blijven',
+  'De persoon blijft zolang hij nog een zaak heeft',
+  'Vernietigen in de ene gemeente raakt de andere niet',
 ];
 
 export const UITGESTELD: Readonly<Record<string, string>> = {};
@@ -280,7 +296,35 @@ const TAAK_OP_HET_SCHERM_IN_OPNIEUW_VERSTUREN =
 const OPNIEUW_VERSTUREN_NIET_AANGEBODEN =
   'wie de melding niet heeft, ziet de taak en de knop niet; de weigering van de API toetst alleen de API-run (R-033)';
 
+// bewaren-en-vernietigen.feature: de redenen uit de kop van de specificatie.
+const KAART_BEWAREN_IN_GEEN_CATEGORIE =
+  'de kaart Bewaren en vernietigen op de zaak loopt via de browser in "Een melding die nog loopt, heeft geen categorie"; de kaart met een categorie toetsen de componenttest en het schermenboek, en een scenario met de hele voorgeschiedenis kost de job omgeving een minuut (R-034, ADR-0021)';
+const BEWARING_BIJ_EEN_DOCUMENT =
+  'de bewaring bij een document leest alleen de API-driver; de regel onder de documententabel toetsen de componenttest en het schermenboek (R-034)';
+const LIJST_IN_AKKOORD =
+  'de vernietigingslijst loopt via de browser in "De teamleider geeft akkoord"; de audittrail heeft geen scherm (R-035)';
+const LIJST_NIET_AANGEBODEN =
+  'zonder de rol teamleider toont de werkplek de link naar de vernietigingslijst niet; de weigering van de API toetst alleen de API-run (R-035)';
+const UITZONDEREN_ZONDER_REDEN =
+  'het scherm houdt een uitzondering zonder reden zelf tegen; de weigering van de API toetst alleen de API-run (R-035)';
+const VERNIETIGEN_IS_EEN_COMMANDO =
+  'vernietigen is een beheercommando zonder scherm: de stap start het gebouwde commando naast de API-run; in het cluster vernietigt pnpm cluster:oefen-herstel (R-036, ADR-0041)';
+
 export const ALLEEN_VIA_DE_API: Readonly<Record<string, string>> = {
+  // bewaren-en-vernietigen.feature. Via de browser lopen "Een melding die nog loopt, heeft geen categorie" (werkplek),
+  // "De inwoner ziet hoe lang de gemeente bewaart" (portaal) en "De teamleider geeft akkoord" (werkplek).
+  'De consulent ziet bij de zaak hoe lang ze bewaard wordt': KAART_BEWAREN_IN_GEEN_CATEGORIE,
+  'Vastleggen schuift de vroegste dag op, bekijken niet': KAART_BEWAREN_IN_GEEN_CATEGORIE,
+  'Een document neemt de categorie en de dag van zijn zaak over': BEWARING_BIJ_EEN_DOCUMENT,
+  'De teamleider ziet op de lijst wat aan de beurt is, zonder inhoud': LIJST_IN_AKKOORD,
+  'Een consulent krijgt de vernietigingslijst niet': LIJST_NIET_AANGEBODEN,
+  'Uitzonderen vraagt een reden en een einddatum': UITZONDEREN_ZONDER_REDEN,
+  'Zonder akkoord wordt er niets vernietigd': VERNIETIGEN_IS_EEN_COMMANDO,
+  'Een akkoord vervalt als de zaak daarna verandert': VERNIETIGEN_IS_EEN_COMMANDO,
+  'Met akkoord gaat de zaak weg en blijft er een verklaring': VERNIETIGEN_IS_EEN_COMMANDO,
+  'De auditregels van een vernietigde zaak blijven': VERNIETIGEN_IS_EEN_COMMANDO,
+  'De persoon blijft zolang hij nog een zaak heeft': VERNIETIGEN_IS_EEN_COMMANDO,
+  'Vernietigen in de ene gemeente raakt de andere niet': VERNIETIGEN_IS_EEN_COMMANDO,
   // toewijzing-naar-aanbieder.feature. Via de browser lopen "De inwoner ziet dat zijn gegevens naar de aanbieder gingen"
   // (portaal) en "Na een afkeur verstuurt de consulent de toewijzing opnieuw" (werkplek, Mijn taken).
   'Na de bekendmaking gaat er één toewijzing naar de aanbieder': WACHTRIJ_ZONDER_SCHERM,
@@ -384,6 +428,9 @@ export const IN_HET_CLUSTER: readonly string[] = [
   // verstrekking in het portaal.
   'Na een afkeur verstuurt de consulent de toewijzing opnieuw',
   'De inwoner ziet dat zijn gegevens naar de aanbieder gingen',
+  // bewaren-en-vernietigen.feature: de kaart op de zaak, en de vernietigingslijst met een akkoord als de app-rol.
+  'Een melding die nog loopt, heeft geen categorie',
+  'De teamleider geeft akkoord',
   // beheer.feature: een wijziging als de rol teambeheer.
   'Een beheerder maakt een consulent lid van een team',
   // berichten-en-kennisgeving.feature: een bericht lezen en de voorkeur voor de kennisgeving schrijven.

@@ -51,6 +51,33 @@ export async function zaak(
           : null,
     },
     tekst: await pagina.getByRole('main').innerText(),
+    bewaring: await bewaringOpDeZaak(pagina),
+  };
+}
+
+/**
+ * De kaart "Bewaren en vernietigen" (R-034): de vier waarden uit de gegevenslijst, of null als de kaart zegt dat de
+ * zaak geen categorie heeft. De categorie staat er als nummer met omschrijving; de DSL kent alleen het nummer.
+ */
+async function bewaringOpDeZaak(pagina: Page): Promise<ZaakVoorDeConsulent['bewaring']> {
+  const kaart = pagina.getByRole('region', { name: 'Bewaren en vernietigen' });
+  const geen = kaart.getByText(/^Geen categorie:/);
+  const lijst = kaart.getByRole('term').first();
+  await geen.or(lijst).first().waitFor();
+  if (await geen.isVisible()) return null;
+  const waarde = async (begrip: string) =>
+    (
+      await kaart
+        .getByRole('term')
+        .filter({ hasText: new RegExp(`^${begrip}$`) })
+        .locator('xpath=following-sibling::dd[1]')
+        .innerText()
+    ).trim();
+  return {
+    categorie: (await waarde('Categorie')).split(' ')[0] ?? '',
+    grondslag: await waarde('Grondslag'),
+    laatsteWijziging: kalenderdatum(await waarde('Laatste wijziging')),
+    vroegsteDagVanVernietigen: kalenderdatum(await waarde('Vroegste dag van vernietigen')),
   };
 }
 

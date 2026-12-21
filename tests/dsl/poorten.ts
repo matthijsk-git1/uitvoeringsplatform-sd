@@ -127,6 +127,11 @@ export interface DocumentBijDeMelding {
   readonly soort: Documentsoort;
   readonly herkomst: Herkomst;
   readonly zichtbaarVoorDeInwoner: boolean;
+  /**
+   * De bewaring die het document van zijn zaak overneemt (R-034): null zonder categorie. Alleen de API-driver leest
+   * haar; de scenario's erover draaien alleen via de API.
+   */
+  readonly bewaring?: { readonly categorie: string; readonly vroegsteDagVanVernietigen: string } | null;
 }
 
 export type UitkomstVrijgeven = 'vrijgegeven' | 'geweigerd';
@@ -207,6 +212,62 @@ export interface ZaakVoorDeConsulent {
   readonly onderzoek: { readonly dag: string | null; readonly binnenTermijn: 'ja' | 'nee' | null };
   /** Alles wat de zaak laat zien, als tekst: om te toetsen dat er niets van een andere melding in staat (GC-052). */
   readonly tekst: string;
+  /** De kaart "Bewaren en vernietigen" (R-034): null als de zaak geen categorie heeft. */
+  readonly bewaring: BewaringVanDeZaak | null;
+}
+
+// --- Bewaren en vernietigen (R-034 tot en met R-036; ADR-0040, ADR-0041; bewaren-en-vernietigen.feature) ---
+
+/** De bewaring van een zaak met een categorie: het nummer uit het selectiebesluit en de datums als JJJJ-MM-DD. */
+export interface BewaringVanDeZaak {
+  readonly categorie: string;
+  readonly grondslag: string;
+  readonly laatsteWijziging: string;
+  readonly vroegsteDagVanVernietigen: string;
+}
+
+/** Eén zaak op de vernietigingslijst van de teamleider (R-035), bij haar nummer zoals de gemeente het kent. */
+export interface ZaakOpDeVernietigingslijst extends BewaringVanDeZaak {
+  readonly zaak: string;
+  readonly stand: 'wacht op controle' | 'akkoord';
+  /** Alles wat de lijst over de zaak laat zien, als tekst: om te toetsen dat er geen inhoud van de zaak in staat. */
+  readonly tekst: string;
+}
+
+export type UitkomstOordeel = 'vastgelegd' | 'geweigerd';
+
+/** De vaste zin in het portaal (R-034, ST8): hoe lang en op grond waarvan, en of er een datum bij staat. */
+export interface BewaartermijnVoorDeInwoner {
+  readonly jaren: number;
+  readonly grondslag: string;
+  readonly noemtEenDatum: boolean;
+}
+
+/** Een afgeronde zaak uit het verleden, als testgegeven: haar nummer bij de gemeente en de dag van de laatste wijziging. */
+export interface ZaakUitHetVerleden {
+  readonly zaak: string;
+  readonly laatsteWijziging: string;
+}
+
+/** Wat het beheercommando dat vernietigt deed (R-036): hoe het eindigde en wat het op het scherm zette. */
+export interface Vernietigingsrun {
+  readonly status: number;
+  readonly uitvoer: string;
+}
+
+/** De verklaring van vernietiging (R-036), met alles wat erin staat als tekst. */
+export interface Verklaring {
+  readonly categorie: string;
+  readonly akkoordDoor: string;
+  readonly tekst: string;
+}
+
+/** Een auditregel over een zaak, met het soort actor zoals de audit het vastlegt (`medewerker`, `beheer`, ...). */
+export interface AuditregelOverDeZaak {
+  readonly handeling: string;
+  readonly doel: string;
+  readonly actortype: string;
+  readonly tijdstip: Date;
 }
 
 // --- De toewijzing naar de aanbieder (R-031 tot en met R-033; ADR-0038; toewijzing-naar-aanbieder.feature) ---
@@ -428,6 +489,11 @@ export abstract class WerkMetHetPlatform extends Ability {
   ): Promise<UitkomstBesluit>;
   /** De open taken `retourbericht` bij de melding in Mijn taken (R-032). */
   abstract retourtakenInMijnTaken(melding: string): Promise<readonly RetourtaakInMijnTaken[]>;
+  /** De vernietigingslijst van de eigen teams (R-035); `geweigerd` zonder de rol teamleider. */
+  abstract vernietigingslijst(): Promise<readonly ZaakOpDeVernietigingslijst[] | 'geweigerd'>;
+  abstract geefAkkoordOpVernietigen(zaak: string): Promise<UitkomstOordeel>;
+  /** Uitzonderen met een reden en een einddatum (JJJJ-MM-DD); zonder reden weigert het platform (R-035). */
+  abstract zonderUitVanVernietigen(zaak: string, reden: string | null, einddatum: string): Promise<UitkomstOordeel>;
   /** De toewijzing opnieuw versturen vanuit de taak `retourbericht` bij de melding (R-033). */
   abstract verstuurToewijzingOpnieuw(melding: string, taak: string): Promise<UitkomstOpnieuwVersturen>;
 }
@@ -529,6 +595,8 @@ export abstract class GebruikHetPortaal extends Ability {
   abstract eigenAanvraag(melding: string): Promise<EigenAanvraag | null>;
   abstract bevestigingVanDeAanvraag(melding: string): Promise<BevestigingVanDeAanvraag | null>;
   abstract beschikkingBij(melding: string): Promise<BeschikkingVoorDeInwoner | null>;
+  /** Wat "mijn zaak" zegt over hoe lang de gemeente bewaart (R-034); null zolang de zaak geen categorie heeft. */
+  abstract bewaartermijnBij(melding: string): Promise<BewaartermijnVoorDeInwoner | null>;
 }
 
 /** Wie een handeling in de audittrail deed, gezien vanuit de melding. */
@@ -784,6 +852,34 @@ export abstract class BeheerTestgegevens extends Ability {
     melding: string,
   ): Promise<{ readonly id: string; readonly status: 'open' | 'afgehandeld' } | null>;
   /** Het BSN van een inwoner uit de achtergrond, om te toetsen wat er in een bericht staat; nooit in een melding of log. */
+  /**
+   * Een afgeronde zaak met een toekenning die zoveel jaar geleden is bekendgemaakt, bij een team en een consulent, met
+   * auditregels van toen (R-034: de laatste wijziging komt uit de audit). De cliënt is een synthetische persoon zonder
+   * BSN; met `zelfdePersoonAls` de persoon van een eerdere zaak van dit scenario.
+   */
+  abstract afgerondeZaakUitHetVerleden(
+    zaak: string,
+    consulent: string,
+    team: string,
+    jarenGeleden: number,
+    zelfdePersoonAls: string | null,
+  ): Promise<ZaakUitHetVerleden>;
+  /** Start het beheercommando dat vernietigt voor één gemeente, met `--voer-uit`, alleen voor deze zaken (LES-0011). */
+  abstract vernietig(gemeente: string, zaken: readonly string[]): Promise<Vernietigingsrun>;
+  /** Wat er van een zaak nog in de database van de gemeente staat. */
+  abstract restVanDeZaak(
+    gemeente: string,
+    zaak: string,
+  ): Promise<{
+    readonly melding: boolean;
+    readonly aanvraag: boolean;
+    readonly beschikking: boolean;
+    readonly persoon: boolean;
+  }>;
+  abstract verklaringVanVernietiging(gemeente: string, zaak: string): Promise<Verklaring | null>;
+  abstract auditOverDeZaak(gemeente: string, zaak: string): Promise<readonly AuditregelOverDeZaak[]>;
+  /** Het ID van een medewerker zoals de audit en de verklaring het noemen. */
+  abstract idVanMedewerker(medewerker: string): Promise<string>;
   abstract bsnVan(inwoner: string): string;
   abstract ruimOp(): Promise<void>;
 }

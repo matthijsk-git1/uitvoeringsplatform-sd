@@ -13,10 +13,14 @@ Start vanuit de hoofdmap met `pnpm --filter @uitvoeringsplatform/werkplek exec v
 Open op het getoonde adres `/?voorbeeld=werkvoorraad`. Op `/` staat het bestaande overzicht.
 
 Kies **Vandaag** en volg **M-4** naar de termijnuitleg. Ga terug naar de lijst en wissel tussen **Huidig thema**
-en **Variant A**. De selectie blijft staan. **Alle meldingen** herstelt de volgorde. **Oppakken** en **Herstel**
-veranderen alleen dit voorbeeld tot je de pagina herlaadt. De vijf fictieve meldingen hebben vaste teksten uit
-de [voorbeelden van de werkplek](../../apps/werkplek/src/voorbeelden/werkvoorraadregel.ts). Er zijn geen
-API-verzoeken, termijnberekeningen, tellers of opgeslagen wijzigingen.
+en **Variant A**. De selectie blijft staan. Zoek nu naar **M-8** en kies **Zoek in alle meldingen**. Met
+**Terug naar Vandaag** herstel je in één keer je termijnkeuze en maak je het zoekveld leeg. **Alles wissen**
+herstelt de oorspronkelijke lijst. Beide acties brengen de focus terug naar het zoekveld.
+
+De zoekfunctie vergelijkt delen van het meldingnummer en negeert hoofdletters, spaties en koppeltekens.
+De zoektekst blijft in het geheugen van deze pagina. **Oppakken** en **Herstel** veranderen alleen dit voorbeeld
+tot je de pagina herlaadt. De vijf fictieve meldingen gebruiken de [voorbeelden van de werkplek](../../apps/werkplek/src/voorbeelden/werkvoorraadregel.ts).
+Er zijn geen API-verzoeken, termijnberekeningen, tellers of opgeslagen wijzigingen.
 
 - Activeer A per scherm met `uitvoeringsplatform-werkplek` op hetzelfde element als `uitvoeringsplatform-thema`.
   Zo gebruiken de afhankelijke NL Design System-tokens meteen de juiste waarden. Alleen het voorbeeld doet dit.
@@ -54,8 +58,8 @@ maak je opnieuw met `pnpm schermenboek bouwstenen/werkvoorraad`.
 | Mededeling | `mededeling` | Tekst die opvalt: uitleg bij het hele scherm (`neutraal`), een bevestiging (`info`) of een fout (`fout`) | De soort bepaalt alleen de opmaak; de tekst zegt zelf wat er is (WCAG 1.4.1). Geef `rol` alleen als de mededeling verschijnt na een handeling of bij het laden: `alert` voor een fout, `status` voor een bevestiging |
 | Kaart | `kaart` | Een afgebakend blok met een eigen kop, zoals de hulpvraag of de termijnen op een zaak | Een `section` met de kop als naam. Kies het kopniveau onder de kop waarin de kaart staat (standaard 2). Met `id` een anker, voor een link als `#kennisgeving` |
 | Tabel | `tabel` | Rijen met dezelfde kolommen, zoals een werkvoorraad | Het bijschrift is de naam van de tabel; zet het alleen verborgen als een kop erboven al zegt wat de tabel is. Een kolom met knoppen krijgt een verborgen kop. Iets onder een rij (`onder`) staat in een eigen rij over alle kolommen |
-| Veld | `veld` | Een invoerveld met label, uitleg en fout | Het invoerelement maakt de app zelf en krijgt de koppeling mee (`<textarea {...koppeling} />`): het ID, `aria-describedby` naar uitleg en fout, en `aria-invalid` bij een fout. De opmaak geldt voor `textarea` en `input[type='text']`; `uitvoeringsplatform-veld__kort` voor een korte waarde |
-| Keuzegroep | `keuzegroep` | Eén keuze uit een paar vaste waarden, als keuzerondjes | Een `fieldset` met een legenda; uitleg en fout beschrijven de groep. Een lange of wisselende lijst is een keuzelijst |
+| Veld | `veld` | Een invoerveld met label, uitleg en fout | Het invoerelement maakt de app zelf en krijgt de koppeling mee (`<textarea {...koppeling} />`): het ID, `aria-describedby` naar uitleg en fout, en `aria-invalid` bij een fout. De opmaak geldt voor `textarea`, `input[type='text']` en `input[type='search']`; `uitvoeringsplatform-veld__kort` voor een korte waarde |
+| Keuzegroep | `keuzegroep` | Eén keuze uit een paar vaste waarden, als keuzerondjes | Een `fieldset` met een legenda; uitleg en fout beschrijven de groep. Standaard verticaal. Met `indeling="horizontaal"` lopen de opties door op een nieuwe regel. Met `uitgeschakeld` zet je de hele groep uit. Een lange of wisselende lijst is een keuzelijst |
 | Keuzelijst | `keuzelijst` | Eén keuze uit een langere of wisselende lijst, zoals de consulenten van een team | Binnen een Veld, dat label, uitleg en fout geeft. De eerste regel heeft geen waarde en zegt wat je kiest |
 | Bevestiging | `bevestiging` | De vraag of je het zeker weet, voor een handeling die niet terug kan, zoals vrijgeven of delen met de inwoner | De focus gaat bij het openen naar de vraag. Geen dialoog: de rest van het scherm blijft te gebruiken. Waar de focus daarna heen gaat, beslist de app |
 

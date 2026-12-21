@@ -15,6 +15,10 @@ export interface KeuzegroepProps<W extends string> {
   /** De naam van de keuzerondjes; de uitleg en de fout krijgen `<id>-uitleg` en `<id>-fout`. */
   id: string;
   legenda: ReactNode;
+  /** Standaard onder elkaar. Horizontale keuzes lopen bij weinig ruimte door op de volgende regel. */
+  indeling?: 'verticaal' | 'horizontaal';
+  /** Schakel alle keuzerondjes tegelijk uit. */
+  uitgeschakeld?: boolean;
   uitleg?: ReactNode;
   /** Wat er mis is met de keuze, bijvoorbeeld dat er nog niets is gekozen. */
   fout?: ReactNode;
@@ -30,6 +34,8 @@ const heeft = (inhoud: ReactNode): boolean =>
 export function Keuzegroep<W extends string>({
   id,
   legenda,
+  indeling = 'verticaal',
+  uitgeschakeld,
   uitleg,
   fout,
   opties,
@@ -42,7 +48,8 @@ export function Keuzegroep<W extends string>({
 
   return (
     <fieldset
-      className="uitvoeringsplatform-keuzegroep"
+      className={`uitvoeringsplatform-keuzegroep${indeling === 'horizontaal' ? ' uitvoeringsplatform-keuzegroep--horizontaal' : ''}`}
+      disabled={uitgeschakeld}
       {...(beschrijving ? { 'aria-describedby': beschrijving } : {})}
     >
       <legend>{legenda}</legend>

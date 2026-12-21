@@ -1545,3 +1545,13 @@ Telefoon:
 Laptop:
 
 ![Mijn werkvoorraad als voorbeeld, Dezelfde meldingen in variant A met vier zichtbare termijnkeuzes (laptop)](bouwstenen/werkvoorraad--variant-a--laptop.png)
+
+#### Een nummer zoeken binnen Vandaag en de keuze om breder te zoeken
+
+Telefoon:
+
+![Mijn werkvoorraad als voorbeeld, Een nummer zoeken binnen Vandaag en de keuze om breder te zoeken (telefoon)](bouwstenen/werkvoorraad--geen-treffer--telefoon.png)
+
+Laptop:
+
+![Mijn werkvoorraad als voorbeeld, Een nummer zoeken binnen Vandaag en de keuze om breder te zoeken (laptop)](bouwstenen/werkvoorraad--geen-treffer--laptop.png)

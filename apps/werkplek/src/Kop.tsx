@@ -15,6 +15,7 @@ const LINKS: readonly { tekst: string; pad: string; rol: string | readonly strin
   { tekst: 'Mijn taken', pad: '/taken', rol: 'consulent' },
   { tekst: 'Teamwerkvoorraad', pad: '/team', rol: 'teamleider' },
   { tekst: 'Werk overdragen', pad: '/team/overdragen', rol: 'teamleider' },
+  { tekst: 'Vernietigingslijst', pad: '/vernietigingslijst', rol: 'teamleider' },
   { tekst: 'Contactmoment vastleggen', pad: '/contactmoment', rol: 'consulent' },
   { tekst: 'Besluiten', pad: '/besluiten', rol: ['toetser', 'besluitvormer'] },
   { tekst: 'Teams en medewerkers', pad: '/beheer', rol: 'beheerder' },

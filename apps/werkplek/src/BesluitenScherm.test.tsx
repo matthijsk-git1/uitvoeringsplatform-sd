@@ -60,8 +60,13 @@ describe('de lijst Besluiten', () => {
 
     await screen.findByRole('table', { name: /^Besluiten/ });
     const links = within(screen.getByRole('navigation', { name: 'Werkplek' })).getAllByRole('link');
-    expect(links.map((l) => l.textContent)).toEqual(['Teamwerkvoorraad', 'Werk overdragen', 'Besluiten']);
-    expect(links[2]?.getAttribute('aria-current')).toBe('page');
+    expect(links.map((l) => l.textContent)).toEqual([
+      'Teamwerkvoorraad',
+      'Werk overdragen',
+      'Vernietigingslijst',
+      'Besluiten',
+    ]);
+    expect(links[3]?.getAttribute('aria-current')).toBe('page');
     expect(screen.getByText('Doel: besluit toetsen.')).toBeDefined();
   });
 

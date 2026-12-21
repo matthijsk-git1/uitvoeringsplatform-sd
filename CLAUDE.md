@@ -439,11 +439,11 @@ TypeScript strict; geen `any` zonder reden in een commentaar.
   ze zijn (`/meldingen/:id`), het verslag met delen, versies en correcties (`/meldingen/:id/verslag`) en de documenten
   (`/meldingen/:id/documenten`), waar de API beslist wie ze ziet (404 is "niet gevonden"); de teamwerkvoorraad met
   toewijzen en herverdelen (`/team`, rol `teamleider`; met alleen die rol ook op `/`), werk overdragen
-  (`/team/overdragen`), het contactmoment (`/contactmoment`, rol `consulent`), teams en medewerkers beheren (`/beheer`,
+  (`/team/overdragen`), de vernietigingslijst met akkoord geven en uitzonderen (`/vernietigingslijst`, rol `teamleider`, R-035; vernietigt niets), het contactmoment (`/contactmoment`, rol `consulent`), teams en medewerkers beheren (`/beheer`,
   rol `beheerder`; met die rol ook op `/`; R-023, ADR-0035), besluit voorbereiden met een aanvraag registreren, het
   concept opslaan en aanbieden, en na het bekendmaken de toewijzing aan de aanbieder (`/meldingen/:id/besluit`, W6, R-025, R-028 en R-031) en Besluiten met toetsen en vaststellen
   (`/besluiten` en `/besluiten/:aanvraag`, rol `toetser` of `besluitvormer`, R-029 en R-030, ADR-0037). De kop toont per
-  rol de links (Mijn werkvoorraad, Mijn taken en Contactmoment vastleggen; Teamwerkvoorraad en Werk overdragen;
+  rol de links (Mijn werkvoorraad, Mijn taken en Contactmoment vastleggen; Teamwerkvoorraad, Werk overdragen en Vernietigingslijst;
   Besluiten; Teams en medewerkers); de
   API beslist per route. Onder de
   kop de doelbalk: het doel dat de route in de audit schrijft, als vaste tekst per scherm (`Doelbalk.tsx`). Elk

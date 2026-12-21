@@ -22,8 +22,8 @@ import {
   type Vernietigingslijsttransacties,
 } from './vernietigingslijst.js';
 
-// R-035 De vernietigingslijst en de controle. De cases zijn concepten in docs/context/archief/wacht-op-plan/
-// (V-V1 tot en met V-V4 en V-V6); ze krijgen een GC-nummer als Matthijs ze goedkeurt. Alle ID's zijn verzonnen.
+// R-035 De vernietigingslijst en de controle. De cases GC-175, GC-180 tot en met GC-183 en GC-185
+// (docs/context/archief/). Alle ID's zijn verzonnen.
 
 const vlietdorp = 'vlietdorp' as GemeenteId;
 const TARA: Medewerker = { id: 'TL-1', gemeente: vlietdorp, rollen: ['teamleider'] };
@@ -51,7 +51,7 @@ interface Zaak {
   zaak: ZaakVoorBewaring;
 }
 
-/** De zaak van Kees zoals in V-V1: bekendgemaakt op 15 februari 2027, daarna niets meer vastgelegd. */
+/** De zaak van Kees zoals in GC-180: bekendgemaakt op 15 februari 2027, daarna niets meer vastgelegd. */
 const m1 = (team = 'T-1'): Zaak => ({
   team,
   zaak: {
@@ -138,46 +138,36 @@ const M1_OP_DE_LIJST = {
 };
 
 describe('R-035 de vernietigingslijst bekijken', () => {
-  it('V-V1: met peildatum 2042-02-15 staat M-1 niet op de lijst, met 2042-02-16 wel, met wacht op controle', async () => {
-    const { lijst } = opstelling();
-
-    expect((await lijst.voor(TARA, kalenderdatum('2042-02-15'))).zaken).toEqual([]);
-    expect(await lijst.voor(TARA, kalenderdatum('2042-02-16'))).toEqual({
-      peildatum: '2042-02-16',
-      zaken: [M1_OP_DE_LIJST],
-    });
-  });
-
-  it('V-V1: niemand zet M-1 op de lijst: er is geen auditregel voor het ontstaan van de lijst', async () => {
+  it('GC-180: met peildatum 2042-02-15 staat M-1 niet op de lijst, met 2042-02-16 wel, met `wacht op controle`', async () => {
     const { geheugen, lijst } = opstelling();
 
-    await lijst.voor(TARA, kalenderdatum('2042-02-15'));
-
+    expect((await lijst.voor(TARA, kalenderdatum('2042-02-15'))).zaken).toEqual([]);
+    // Niemand zet M-1 op de lijst: er is geen auditregel en geen oordeel voor het ontstaan van de lijst.
     expect(geheugen.audit).toEqual([]);
     expect(geheugen.oordelen).toEqual([]);
+    const { peildatum, zaken } = await lijst.voor(TARA, kalenderdatum('2042-02-16'));
+    expect(peildatum).toBe('2042-02-16');
+    expect(zaken.map((z) => [z.zaak, z.stand])).toEqual([['M-1', 'wacht op controle']]);
+    expect(zaken).toEqual([M1_OP_DE_LIJST]);
   });
 
-  it('V-V2: Tara ziet M-1 met de categorie 8.1.1, de laatste wijziging 2027-02-15 en de vroegste dag 2042-02-15, zonder inhoud', async () => {
-    const { lijst } = opstelling();
+  it('GC-181: Tara ziet M-1 met vaste velden zonder inhoud en één auditregel `raadplegen`; de teamleider van T-2 niets', async () => {
+    const { geheugen, lijst } = opstelling();
 
     const { zaken } = await lijst.voor(TARA);
 
-    expect(zaken).toEqual([M1_OP_DE_LIJST]);
+    expect(zaken).toEqual([
+      {
+        zaak: 'M-1',
+        categorie: { nummer: '8.1.1', omschrijving: 'Wmo-voorziening verstrekt' },
+        grondslag: 'Wmo 2015 art. 5.3.4',
+        laatsteWijziging: '2027-02-15',
+        vroegsteDagVanVernietigen: '2042-02-15',
+        stand: 'wacht op controle',
+      },
+    ]);
+    // Alleen de vaste velden: geen naam, geen BSN en geen tekst uit de zaak (ADR-0024 P6).
     for (const regel of zaken) expect(Object.keys(regel).sort()).toEqual([...VERNIETIGINGSLIJST_VELDEN].sort());
-  });
-
-  it('V-V2: de teamleider van T-2 ziet M-1 niet', async () => {
-    const { geheugen, lijst } = opstelling();
-
-    expect((await lijst.voor(ANDERE_TEAMLEIDER)).zaken).toEqual([]);
-    expect(geheugen.audit).toEqual([]);
-  });
-
-  it('V-V2: voor Tara komt er één auditregel raadplegen bij voor M-1, met het doel bewaartermijn bewaken', async () => {
-    const { geheugen, lijst } = opstelling();
-
-    await lijst.voor(TARA);
-
     expect(geheugen.audit).toEqual([
       {
         actor: 'TL-1',
@@ -188,6 +178,48 @@ describe('R-035 de vernietigingslijst bekijken', () => {
         doel: 'bewaartermijn bewaken',
       },
     ]);
+
+    expect(geheugen.leden).toContainEqual({ team: 'T-2', medewerker: ANDERE_TEAMLEIDER.id, rol: 'teamleider' });
+    expect((await lijst.voor(ANDERE_TEAMLEIDER)).zaken).toEqual([]);
+    expect(geheugen.audit).toHaveLength(1);
+  });
+
+  it('GC-175: laatste wijziging 2028-02-29: vroegste dag 2043-03-01, op de lijst met peildatum 2043-03-02 en niet eerder', async () => {
+    const { geheugen, lijst } = opstelling();
+    geheugen.zaken.set('M-2', {
+      team: 'T-1',
+      zaak: {
+        afhandeling: { status: 'afgerond', bekendgemaaktOp: kalenderdatum('2028-02-29') },
+        sporen: [spoor('2028-02-29T11:00:00+01:00', 'vaststellen')],
+      },
+    });
+    const m2Op = async (peildatum: string) =>
+      (await lijst.voor(TARA, kalenderdatum(peildatum))).zaken.filter((z) => z.zaak === 'M-2');
+
+    expect(await m2Op('2043-03-01')).toEqual([]);
+    expect(await m2Op('2043-03-02')).toEqual([
+      {
+        ...M1_OP_DE_LIJST,
+        zaak: 'M-2',
+        laatsteWijziging: '2028-02-29',
+        vroegsteDagVanVernietigen: '2043-03-01',
+      },
+    ]);
+  });
+
+  it('een melding die nog loopt, staat er ook vijftien jaar later niet op (GC-176)', async () => {
+    const { geheugen, lijst } = opstelling();
+    geheugen.zaken.set('M-3', {
+      team: 'T-1',
+      zaak: {
+        afhandeling: { status: 'in behandeling', bekendgemaaktOp: null },
+        sporen: [spoor('2027-02-01T09:00:00+01:00', 'verstrekken')],
+      },
+    });
+
+    const { zaken } = await lijst.voor(TARA, kalenderdatum('2043-06-01'));
+
+    expect(zaken.map((z) => z.zaak)).toEqual(['M-1']);
   });
 
   it('zonder de rol teamleider: geweigerd zonder auditregel (403)', async () => {
@@ -296,7 +328,7 @@ describe('R-035 akkoord geven', () => {
     expect(geheugen.audit).toEqual([]);
   });
 
-  it('V-V6: na een nieuwe vastlegging op 2042-02-18 is het akkoord vervallen en staat M-1 niet meer op de lijst', async () => {
+  it('na een nieuwe vastlegging op 2042-02-18 is het akkoord vervallen en staat M-1 niet meer op de lijst (GC-185)', async () => {
     const { geheugen, klok, lijst, oordelen } = opstelling();
     await oordelen.geefAkkoord(TARA, 'M-1');
     const zaak = geheugen.zaken.get('M-1')!;
@@ -349,7 +381,7 @@ describe('R-035 akkoord geven', () => {
 });
 
 describe('R-035 uitzonderen', () => {
-  it('V-V3: zonder reden, zonder einddatum en met de einddatum 2042-02-14: alle drie 422, elk met een auditregel', async () => {
+  it('zonder reden, zonder einddatum en met de einddatum 2042-02-14: alle drie geweigerd, elk met een auditregel (GC-182)', async () => {
     const { geheugen, lijst, oordelen } = opstelling();
 
     await expect(oordelen.zonderUit(TARA, 'M-1', { einddatum: kalenderdatum('2043-02-16') })).rejects.toMatchObject({
@@ -371,7 +403,7 @@ describe('R-035 uitzonderen', () => {
     expect((await lijst.voor(TARA)).zaken).toEqual([M1_OP_DE_LIJST]);
   });
 
-  it('V-V4: uitgezonderd op 2042-02-17 tot en met 2043-02-16: niet op de lijst op 2043-02-16, wel op 2043-02-17', async () => {
+  it('GC-183: M-1 uitgezonderd op 2042-02-17 tot en met 2043-02-16: niet op de lijst op 2043-02-16, wel op 2043-02-17', async () => {
     const { geheugen, lijst, oordelen } = opstelling();
 
     await oordelen.zonderUit(TARA, 'M-1', { reden: ' Synthetische reden ', einddatum: kalenderdatum('2043-02-16') });
@@ -384,7 +416,7 @@ describe('R-035 uitzonderen', () => {
     expect((await lijst.voor(TARA, kalenderdatum('2043-02-17'))).zaken).toEqual([M1_OP_DE_LIJST]);
   });
 
-  it('V-V4: de laatste wijziging van M-1 is na het uitzonderen nog 2027-02-15', async () => {
+  it('de laatste wijziging van M-1 is na het uitzonderen nog 2027-02-15 (GC-183)', async () => {
     const { lijst, oordelen } = opstelling();
     await oordelen.zonderUit(TARA, 'M-1', { reden: 'Synthetische reden', einddatum: kalenderdatum('2043-02-16') });
 

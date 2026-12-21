@@ -1,4 +1,4 @@
-# V-B5: Een melding die nog loopt, heeft geen categorie (concept)
+# GC-176: Een melding die nog loopt, heeft geen categorie
 
 - Regel: R-034
 - Bron: ST4 [P]; B-052 par. 1.4 [F]: de bewaartermijn begint na de afhandeling.
@@ -13,4 +13,4 @@
   - Concept, opgesteld door Claude Code voor de eigenaar. De golden case schrijft Matthijs.
   - [Q] Een melding die nooit wordt afgerond, blijft zo zonder einde. De vraag ligt bij de archiefcollega; afronden
     op "ziet af" is niet gebouwd (R-004).
-- Opgesteld door / datum: voorstel, nog niet beoordeeld (Claude Code, fase A van stap 10, 2026-12-20)
+- Opgesteld door / datum: Matthijs / 2026-12-21

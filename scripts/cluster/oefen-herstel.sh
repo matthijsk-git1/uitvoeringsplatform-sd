@@ -20,7 +20,7 @@
 #   - een document bij het merkteken terug is en de inhoud ervan nog op te halen is, met dezelfde versie
 #     en hetzelfde SHA-256, en dat de objectopslag niets verloor (ADR-0030: herstel zet alleen de database
 #     terug; objecten worden nooit verwijderd);
-#   - vernietigd blijft vernietigd (R-036, ST7; ADR-0041, opties 4A, 5A en 6A; concept-case V-V10): een tweede zaak,
+#   - vernietigd blijft vernietigd (R-036, ST7; ADR-0041, opties 4A, 5A en 6A; golden case GC-189): een tweede zaak,
 #     van vijftien jaar oud met een akkoord en een document met een echt object, staat in de back-up en wordt daarna
 #     met vernietig.sh vernietigd (eerst een proef, die niets verandert). Dat is de eerste echte vernietiging in het
 #     cluster, op een zaak die de oefening zelf maakt. Het object is dan weg uit de objectopslag en de verklaring
@@ -371,7 +371,7 @@ in_api "$opslag_js
   fout "de inhoud van het document is na het herstel niet op te halen met de versie en het SHA-256 uit de database"
 [ "$(versies)" = "$versies_voor" ] || fout "de objectopslag veranderde door het herstel: $versies_voor -> $(versies) versies"
 echo "   ok: het document is terug, de inhoud is op te halen met dezelfde versie en hetzelfde SHA-256, de objectopslag verloor niets"
-# V-V10: de back-up bevatte de vernietigde zaak; na het herstel is ze er niet, en de verklaring staat er nog.
+# GC-189: de back-up bevatte de vernietigde zaak; na het herstel is ze er niet, en de verklaring staat er nog.
 [ "$(sql "gemeente_$gemeente" "select (select count(*) from melding where id = '$merkteken-V')
   + (select count(*) from document where id = '$merkteken-VD') + (select count(*) from aanvraag where id = '$merkteken-VA')
   + (select count(*) from persoon where id = '$merkteken-VP') + (select count(*) from herkomst where id = '$merkteken-VH')")" = 0 ] ||

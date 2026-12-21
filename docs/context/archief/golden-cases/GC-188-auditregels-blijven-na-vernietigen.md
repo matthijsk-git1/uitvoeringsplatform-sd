@@ -1,7 +1,7 @@
-# V-V11: Vernietigen in de ene gemeente raakt de andere niet (concept)
+# GC-188: De auditregels van een vernietigde zaak blijven
 
-- Regel: R-036
-- Bron: ADR-0003; ADR-0012.
+- Regel: R-036; R-024
+- Bron: ST6 [P]; de harde regel over de audittrail (LES-0009).
 - Peildatum: 2042-02-18 (dinsdag)
 - Gegeven: [A] gemeente Vlietdorp, met in het selectiebesluit de categorie 8.1.1 "Wmo-voorziening verstrekt":
   vijftien jaar, grondslag Wmo 2015 art. 5.3.4. Melding `M-1` van Kees de Hoop (`P-1`) heeft meldingsdatum
@@ -9,13 +9,13 @@
   `A-1`. Beschikking `BES-1` is bekendgemaakt op 2027-02-15 (maandag); sindsdien is `M-1` `afgerond`. Toewijzing
   `TW-1` ging dezelfde dag naar de aanbieder en het goedkeurende retourbericht is dezelfde dag verwerkt. Daarna is
   er bij `M-1` niets meer vastgelegd. De laatste wijziging is 2027-02-15 en de vroegste dag van vernietigen
-  2042-02-15 (zaterdag). Op 2042-02-17 (maandag) gaf Tara akkoord op het vernietigen van `M-1`. In Heuvelstad staat
-  melding `M-9` van Anita (`P-3`) op de vernietigingslijst, met akkoord van Hanna. Het beheercommando draait op
-  2042-02-18 alleen voor Vlietdorp.
+  2042-02-15 (zaterdag). Op 2042-02-17 (maandag) gaf Tara akkoord op het vernietigen van `M-1`. In de audit staan
+  regels over `M-1` uit 2027 tot en met 2042. Het beheercommando vernietigt `M-1` op 2042-02-18.
 - Verwacht:
-  1. `M-1` is vernietigd.
-  2. `M-9` bestaat nog in Heuvelstad, met haar documenten, en er is in Heuvelstad geen auditregel en geen verklaring
-     bijgekomen.
+  1. Elke auditregel over `M-1` van vóór de vernietiging staat er nog, ongewijzigd.
+  2. Er is precies één auditregel bij: `vernietigen`, met het actortype `beheer`, voor `M-1`.
+  3. Het aantal auditregels van Vlietdorp is gegroeid, niet gekrompen.
 - Toelichting:
   - Concept, opgesteld door Claude Code voor de eigenaar. De golden case schrijft Matthijs.
-- Opgesteld door / datum: voorstel, nog niet beoordeeld (Claude Code, fase A van stap 10, 2026-12-20)
+  - [Q] Of de auditregels later met een eigen termijn weggaan: archiefcollega en privacy officer (R-036).
+- Opgesteld door / datum: Matthijs / 2026-12-21

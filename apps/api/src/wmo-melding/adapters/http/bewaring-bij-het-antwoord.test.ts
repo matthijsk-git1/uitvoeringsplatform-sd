@@ -22,7 +22,7 @@ import { WerkvoorraadController } from './werkvoorraad.controller.js';
 
 // R-034 (docs/context/archief/regels.md; ADR-0040, optie 4A): de controller voegt de bewaring bij de zaak, de
 // documenten en "mijn zaak", nadat de use case de toegang toetste. Een weigering vraagt de bewaring niet op, en de
-// inwoner krijgt geen datum (V-B1, V-B5, V-B6, V-B8). Synthetische gegevens.
+// inwoner krijgt geen datum (GC-172, GC-176, GC-177, GC-179). Synthetische gegevens.
 const vlietdorp = parseGemeente('vlietdorp', ['vlietdorp']);
 const FATIMA: Gebruiker = { id: 'C-15', gemeente: vlietdorp, rollen: ['consulent'] };
 const KEES = { id: 'I-1', gemeente: vlietdorp, rollen: ['inwoner'], bsn: '000000000' } as unknown as Gebruiker;
@@ -95,7 +95,7 @@ const document = { id: 'D-1', melding: 'M-1' } as Awaited<ReturnType<DocumentenB
 const eigenZaak = { id: 'M-1', status: 'afgerond' } as Awaited<ReturnType<EigenZaakInzien['inzien']>>;
 
 describe('de bewaring bij de zaak in de werkplek (GET /meldingen/:id)', () => {
-  it('V-B1: de categorie, de grondslag, de laatste wijziging en de vroegste dag, op de peildatum van de vraag', async () => {
+  it('de categorie, de grondslag, de laatste wijziging en de vroegste dag, op de peildatum van de vraag (GC-172)', async () => {
     const bewaring = lezer(M1);
 
     const antwoord = await werkvoorraad(async () => detail, bewaring).inzien(FATIMA, 'M-1', '2027-03-01');
@@ -113,7 +113,7 @@ describe('de bewaring bij de zaak in de werkplek (GET /meldingen/:id)', () => {
     expect(bewaring.gevraagd).toEqual([['vlietdorp', 'M-1', '2027-03-01']]);
   });
 
-  it('V-B5: een melding die nog loopt: bewaring null ("geen categorie")', async () => {
+  it('een melding die nog loopt: bewaring null ("geen categorie") (GC-176)', async () => {
     const antwoord = await werkvoorraad(async () => detail, lezer('geen categorie')).inzien(FATIMA, 'M-1', undefined);
 
     expect(antwoord.bewaring).toBeNull();
@@ -130,13 +130,13 @@ describe('de bewaring bij de zaak in de werkplek (GET /meldingen/:id)', () => {
 });
 
 describe('de bewaring bij de documenten (GET /meldingen/:id/documenten)', () => {
-  it('V-B6: elk document neemt de categorie, de grondslag en de vroegste dag van de zaak over, met één afleiding', async () => {
+  it('GC-177: elk document neemt de categorie, de grondslag en de vroegste dag van de zaak over, met één afleiding', async () => {
     const bewaring = lezer(M1);
+    // D-1 is van 2027-01-20; de dag van de zaak telt, niet vijftien jaar na die datum. Een versie van het verslag
+    // V-1 en een bericht hebben geen eigen bewaring in een antwoord: ze gaan mee met de zaak (R-034).
+    const d1 = { ...document, toegevoegdOp: '2027-01-20T10:00:00+01:00' };
 
-    const antwoord = await documenten(async () => [document, { ...document, id: 'D-2' }], bewaring).lijst(
-      FATIMA,
-      'M-1',
-    );
+    const antwoord = await documenten(async () => [d1, { ...document, id: 'D-2' }], bewaring).lijst(FATIMA, 'M-1');
 
     const verwacht = {
       categorie: { nummer: '8.1.1', omschrijving: 'Wmo-voorziening verstrekt' },
@@ -144,10 +144,10 @@ describe('de bewaring bij de documenten (GET /meldingen/:id/documenten)', () => 
       vroegsteDagVanVernietigen: '2042-02-15',
     };
     expect(antwoord).toEqual([
-      { id: 'D-1', melding: 'M-1', bewaring: verwacht },
+      { id: 'D-1', melding: 'M-1', toegevoegdOp: '2027-01-20T10:00:00+01:00', bewaring: verwacht },
       { id: 'D-2', melding: 'M-1', bewaring: verwacht },
     ]);
-    expect(bewaring.gevraagd).toHaveLength(1);
+    expect(bewaring.gevraagd).toEqual([[FATIMA.gemeente, 'M-1']]);
   });
 
   it('zonder documenten wordt de bewaring niet opgevraagd; een weigering ook niet', async () => {
@@ -160,7 +160,7 @@ describe('de bewaring bij de documenten (GET /meldingen/:id/documenten)', () => 
 });
 
 describe('het criterium bij "mijn zaak" in het portaal (GET /portaal/meldingen/:id)', () => {
-  it('V-B8: vijftien jaar en de grondslag, zonder datum en zonder nummer van de categorie', async () => {
+  it('GC-179: bij M-1 vijftien jaar en de grondslag, zonder 2042-02-15 en zonder nummer van de categorie', async () => {
     const antwoord = await portaal(async () => eigenZaak, lezer(M1)).inzien(KEES, 'M-1');
 
     expect(antwoord).toEqual({

@@ -1,4 +1,4 @@
-# V-B4: De laatste wijziging valt op 29 februari (concept)
+# GC-175: De laatste wijziging valt op 29 februari
 
 - Regel: R-034
 - Bron: B-001 art. 5.3.4 lid 1 [F]; de keuze voor 1 maart [A].
@@ -12,4 +12,4 @@
 - Toelichting:
   - Concept, opgesteld door Claude Code voor de eigenaar. De golden case schrijft Matthijs.
   - [Q] 28 februari of 1 maart? Gekozen is 1 maart: dan is er nooit minder dan vijftien jaar bewaard. Voor Matthijs.
-- Opgesteld door / datum: voorstel, nog niet beoordeeld (Claude Code, fase A van stap 10, 2026-12-20)
+- Opgesteld door / datum: Matthijs / 2026-12-21

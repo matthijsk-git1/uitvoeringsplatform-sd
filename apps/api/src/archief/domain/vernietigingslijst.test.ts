@@ -3,10 +3,10 @@ import { kalenderdatum } from '../../wmo-melding/domain/kalenderdatum.js';
 import { type BewaringVanZaak, GEEN_CATEGORIE } from './bewaartermijn.js';
 import { laatsteOordeel, plaatsOpDeLijst, toetsUitzondering, type Vernietigingsoordeel } from './vernietigingslijst.js';
 
-// R-035 De vernietigingslijst en de controle (docs/context/archief/regels.md). De cases zijn concepten in
-// docs/context/archief/wacht-op-plan/ (V-V1, V-V3, V-V4, V-V6); ze krijgen een GC-nummer als Matthijs ze goedkeurt.
+// R-035 De vernietigingslijst en de controle (docs/context/archief/regels.md). De cases GC-180, GC-182, GC-183 en GC-185
+// (docs/context/archief/).
 
-/** De zaak van Kees zoals in V-V1: de laatste wijziging op 15 februari 2027, de vroegste dag op 15 februari 2042. */
+/** De zaak van Kees zoals in GC-180: de laatste wijziging op 15 februari 2027, de vroegste dag op 15 februari 2042. */
 const M1: BewaringVanZaak = {
   categorie: { nummer: '8.1.1', omschrijving: 'Wmo-voorziening verstrekt' },
   grondslag: 'Wmo 2015 art. 5.3.4',
@@ -30,14 +30,14 @@ const uitzondering = (volgnummer: number, dag: string, einddatum: string) =>
   oordeel(volgnummer, dag, { oordeel: 'uitzondering', einddatum: kalenderdatum(einddatum) });
 
 describe('R-035 de vernietigingslijst', () => {
-  it('V-V1: op de vroegste dag van vernietigen staat de zaak nog niet op de lijst (2042-02-15)', () => {
+  it('op de vroegste dag van vernietigen staat de zaak nog niet op de lijst (2042-02-15) (GC-180)', () => {
     expect(plaatsOpDeLijst(M1, [], kalenderdatum('2042-02-15'))).toEqual({
       opDeLijst: false,
       reden: 'termijn loopt nog',
     });
   });
 
-  it('V-V1: de dag erna staat ze erop, met de stand wacht op controle (2042-02-16)', () => {
+  it('de dag erna staat ze erop, met de stand wacht op controle (2042-02-16) (GC-180)', () => {
     expect(plaatsOpDeLijst(M1, [], kalenderdatum('2042-02-16'))).toEqual({
       opDeLijst: true,
       stand: 'wacht op controle',
@@ -62,7 +62,7 @@ describe('R-035 de vernietigingslijst', () => {
     });
   });
 
-  it('V-V4: een uitgezonderde zaak staat tot en met de einddatum niet op de lijst (2043-02-16)', () => {
+  it('een uitgezonderde zaak staat tot en met de einddatum niet op de lijst (2043-02-16) (GC-183)', () => {
     const uitgezonderd = [uitzondering(1, '2042-02-17', '2043-02-16')];
 
     expect(plaatsOpDeLijst(M1, uitgezonderd, kalenderdatum('2042-02-17'))).toEqual({
@@ -75,7 +75,7 @@ describe('R-035 de vernietigingslijst', () => {
     });
   });
 
-  it('V-V4: de dag na de einddatum staat ze er weer, zonder akkoord (2043-02-17)', () => {
+  it('de dag na de einddatum staat ze er weer, zonder akkoord (2043-02-17) (GC-183)', () => {
     expect(plaatsOpDeLijst(M1, [uitzondering(1, '2042-02-17', '2043-02-16')], kalenderdatum('2043-02-17'))).toEqual({
       opDeLijst: true,
       stand: 'wacht op controle',
@@ -83,7 +83,7 @@ describe('R-035 de vernietigingslijst', () => {
     });
   });
 
-  it('V-V4: een akkoord van vóór de uitzondering komt na de einddatum niet terug: het laatste oordeel telt', () => {
+  it('een akkoord van vóór de uitzondering komt na de einddatum niet terug: het laatste oordeel telt (GC-183)', () => {
     const oordelen = [oordeel(1, '2042-02-16'), uitzondering(2, '2042-02-17', '2043-02-16')];
 
     expect(plaatsOpDeLijst(M1, oordelen, kalenderdatum('2043-02-17'))).toMatchObject({ stand: 'wacht op controle' });
@@ -95,7 +95,7 @@ describe('R-035 de vernietigingslijst', () => {
     expect(plaatsOpDeLijst(M1, oordelen, kalenderdatum('2042-02-17'))).toMatchObject({ stand: 'akkoord' });
   });
 
-  it('V-V6: na een nieuwe vastlegging gaat de zaak van de lijst (laatste wijziging 2042-02-18, vroegste dag 2057-02-18)', () => {
+  it('na een nieuwe vastlegging gaat de zaak van de lijst (laatste wijziging 2042-02-18, vroegste dag 2057-02-18) (GC-185)', () => {
     const veranderd: BewaringVanZaak = {
       ...M1,
       laatsteWijziging: kalenderdatum('2042-02-18'),
@@ -108,7 +108,7 @@ describe('R-035 de vernietigingslijst', () => {
     });
   });
 
-  it('V-V6: komt de zaak later terug op de lijst, dan is het oude akkoord vervallen', () => {
+  it('komt de zaak later terug op de lijst, dan is het oude akkoord vervallen (GC-185)', () => {
     const veranderd: BewaringVanZaak = {
       ...M1,
       laatsteWijziging: kalenderdatum('2042-02-18'),
@@ -135,7 +135,7 @@ describe('R-035 de vernietigingslijst', () => {
 describe('R-035 uitzonderen vraagt een reden en een einddatum in de toekomst', () => {
   const vandaag = kalenderdatum('2042-02-17');
 
-  it('V-V3: zonder reden, zonder einddatum en met de einddatum 2042-02-14 wordt het geweigerd', () => {
+  it('zonder reden, zonder einddatum en met de einddatum 2042-02-14 wordt het geweigerd (GC-182)', () => {
     expect(toetsUitzondering(undefined, kalenderdatum('2043-02-16'), vandaag)).toBe('reden ontbreekt');
     expect(toetsUitzondering('  ', kalenderdatum('2043-02-16'), vandaag)).toBe('reden ontbreekt');
     expect(toetsUitzondering('Synthetische reden', null, vandaag)).toBe('einddatum ontbreekt');

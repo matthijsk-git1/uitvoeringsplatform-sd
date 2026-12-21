@@ -1,4 +1,4 @@
-# V-B6: Een document, het verslag en een bericht nemen de categorie van de zaak over (concept)
+# GC-177: Een document, het verslag en een bericht nemen de categorie van de zaak over
 
 - Regel: R-034; R-018
 - Bron: B-052 par. 1.5 [F]; B-038 art. 2.5 [F].
@@ -11,11 +11,14 @@
   er bij `M-1` niets meer vastgelegd. Bij `M-1` horen document `D-1`, toegevoegd op 2027-01-20 (woensdag), verslag
   `V-1` met twee versies, en het bericht `beschikking`.
 - Verwacht:
-  1. `D-1`, beide versies van `V-1` en het bericht hebben de categorie `8.1.1` en de grondslag van `M-1`.
+  1. `D-1`, beide versies van het verslag V-1 en het bericht hebben de categorie `8.1.1` en de grondslag van `M-1`.
   2. Hun vroegste dag van vernietigen is 2042-02-15, de dag van de zaak; niet vijftien jaar na 2027-01-20.
   3. De werkplek toont bij de documenten de categorie, de grondslag en de vroegste dag.
 - Toelichting:
   - Concept, opgesteld door Claude Code voor de eigenaar. De golden case schrijft Matthijs.
   - De Object Lock van `D-1` loopt vijftien jaar vanaf het opslaan en is dus eerder voorbij dan de bewaartermijn; de
     lock is een ondergrens, niet de termijn (ADR-0030, aan te vullen in ADR-0040).
-- Opgesteld door / datum: voorstel, nog niet beoordeeld (Claude Code, fase A van stap 10, 2026-12-20)
+  - Alleen een document toont zijn bewaring in een antwoord; een versie van het verslag en een bericht gaan mee met
+    de zaak. Daarom staat V-1 in "Verwacht" niet tussen backticks (aangepast 2026-12-21, toen de case een GC-nummer
+    kreeg).
+- Opgesteld door / datum: Matthijs / 2026-12-21

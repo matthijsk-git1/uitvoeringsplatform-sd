@@ -237,7 +237,7 @@ describe('hoe lang de gemeente de gegevens bewaart (R-034)', () => {
     bff.routes['GET /api/portaal/meldingen/M-1/aanvraag'] = () => ({ status: 404, lichaam: {} });
   });
 
-  it('V-B8: een afgehandelde zaak: vijftien jaar na de laatste wijziging, met de grondslag, zonder datum', async () => {
+  it('een afgehandelde zaak: vijftien jaar na de laatste wijziging, met de grondslag, zonder datum (GC-179)', async () => {
     window.history.replaceState({}, '', '/meldingen/M-1');
     bff.routes['GET /api/portaal/meldingen/M-1'] = () => ({ status: 200, lichaam: afgerondeZaak });
     render(<App />);
@@ -249,7 +249,7 @@ describe('hoe lang de gemeente de gegevens bewaart (R-034)', () => {
     expect(kaart.textContent).not.toMatch(/20[34]\d/);
   });
 
-  it('V-B5: een zaak die nog loopt, heeft geen categorie: er staat geen zin over bewaren', async () => {
+  it('een zaak die nog loopt, heeft geen categorie: er staat geen zin over bewaren (GC-176)', async () => {
     window.history.replaceState({}, '', '/meldingen/M-1');
     bff.routes['GET /api/portaal/meldingen/M-1'] = () => ({ status: 200, lichaam: zaak });
     render(<App />);

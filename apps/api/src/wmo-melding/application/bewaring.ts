@@ -87,7 +87,7 @@ export function bewaringBijEenDocument(bewaring: Afgeleid): BewaringBijEenDocume
   };
 }
 
-/** Geen datum en geen nummer van de categorie: alleen hoe lang en op grond waarvan (V-B8). */
+/** Geen datum en geen nummer van de categorie: alleen hoe lang en op grond waarvan (GC-179). */
 export function bewaartermijnVoorDeInwoner(bewaring: Afgeleid): BewaartermijnVoorDeInwoner | null {
   if (!heeftCategorie(bewaring)) return null;
   return { jaren: bewaring.bewaartermijnJaren, grondslag: bewaring.grondslag };

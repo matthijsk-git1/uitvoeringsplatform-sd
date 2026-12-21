@@ -1,4 +1,4 @@
-# V-V2: De teamleider ziet de lijst van de eigen teams, zonder inhoud (concept)
+# GC-181: De teamleider ziet de lijst van de eigen teams, zonder inhoud
 
 - Regel: R-035; R-005
 - Bron: ST5 [P]; ADR-0020.
@@ -20,4 +20,4 @@
 - Toelichting:
   - Concept, opgesteld door Claude Code voor de eigenaar. De golden case schrijft Matthijs.
   - [Q] Het doel van deze auditregel legt ADR-0041 vast (R-035).
-- Opgesteld door / datum: voorstel, nog niet beoordeeld (Claude Code, fase A van stap 10, 2026-12-20)
+- Opgesteld door / datum: Matthijs / 2026-12-21

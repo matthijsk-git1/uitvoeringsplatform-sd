@@ -372,7 +372,7 @@ describe('de tabellen van een zaak (migratie 0039)', () => {
 });
 
 describe('vernietigen tegen de database (R-036, ADR-0041)', () => {
-  it('V-V7 en V-V9: een volle zaak met akkoord gaat helemaal weg; de verklaring, het oordeel en de audit blijven', async () => {
+  it('een volle zaak met akkoord gaat helemaal weg; de verklaring, het oordeel en de audit blijven (GC-186 en GC-188)', async () => {
     const { persoon, herkomst } = await maakPersoon();
     const zaak = await maakVolleZaak(persoon);
     const vooraf = await rijenVan(zaak, persoon);
@@ -431,7 +431,7 @@ describe('vernietigen tegen de database (R-036, ADR-0041)', () => {
       await vd.selectFrom('vernietigingsoordeel').select('oordeel').where('zaak', '=', zaak.melding).execute(),
     ).toEqual([{ oordeel: 'akkoord' }]);
 
-    // V-V9: elke auditregel van de zaak staat er nog, en er is er één bij, van beheer.
+    // GC-188: elke auditregel van de zaak staat er nog, en er is er één bij, van beheer.
     expect(await auditVan(zaak.melding)).toEqual([
       ...auditVooraf,
       'beheer vernietigen op melding (bewaartermijn bewaken) door vernietiger_vlietdorp',
@@ -439,7 +439,7 @@ describe('vernietigen tegen de database (R-036, ADR-0041)', () => {
     expect(await auditVan(zaak.document)).toEqual(['medewerker vastleggen op document (besluit nemen)']);
   });
 
-  it('V-V5: zonder akkoord gaat er niets weg: één auditregel met de reden en geen verklaring', async () => {
+  it('zonder akkoord gaat er niets weg: één auditregel met de reden en geen verklaring (GC-184)', async () => {
     const zaak = await maakKaleZaak();
 
     const verslag = await vernietigen().ronde(vlietdorp, { voerUit: true, zaken: [zaak.melding] });
@@ -457,7 +457,7 @@ describe('vernietigen tegen de database (R-036, ADR-0041)', () => {
     ).toEqual([]);
   });
 
-  it('V-V6: een vastlegging na het akkoord: `niet aan de beurt`, en de zaak blijft', async () => {
+  it('een vastlegging na het akkoord: `niet aan de beurt`, en de zaak blijft (GC-185)', async () => {
     const zaak = await maakKaleZaak();
     await geefAkkoord(zaak.melding);
     await audit(vd, vlietdorp, nuAlsTijdstip(), 'document toevoegen', 'melding', zaak.melding);
@@ -504,7 +504,7 @@ describe('vernietigen tegen de database (R-036, ADR-0041)', () => {
     expect(echt.vernietigd).toEqual([zaak.melding]);
   });
 
-  it('V-V8: de persoon blijft als hij nog een melding heeft, en ook met alleen een contactmoment', async () => {
+  it('de persoon blijft als hij nog een melding heeft, en ook met alleen een contactmoment (GC-187)', async () => {
     const metMelding = await maakPersoon();
     const eerste = await maakVolleZaak(metMelding.persoon);
     const tweede = await maakKaleZaak();
@@ -540,7 +540,7 @@ describe('vernietigen tegen de database (R-036, ADR-0041)', () => {
     expect(herkomsten.map((h) => h.id).sort()).toEqual([metMelding.herkomst, metContact.herkomst].sort());
   });
 
-  it('V-V11: een zaak met hetzelfde nummer in een andere gemeente blijft ongemoeid', async () => {
+  it('een zaak met hetzelfde nummer in een andere gemeente blijft ongemoeid (GC-190)', async () => {
     const zaak = await maakKaleZaak();
     await maakKaleZaak(hs, heuvelstad, zaak.melding);
     await geefAkkoord(zaak.melding);
@@ -559,7 +559,7 @@ describe('vernietigen tegen de database (R-036, ADR-0041)', () => {
     expect(await bestaat(hs, zaak.melding)).toBe(true);
   });
 
-  it('V-V12: twee runs tegelijk maken één verklaring en één auditregel `vernietigen`, en geen van beide faalt', async () => {
+  it('twee runs tegelijk maken één verklaring en één auditregel `vernietigen`, en geen van beide faalt (GC-191)', async () => {
     const zaak = await maakKaleZaak();
     await geefAkkoord(zaak.melding);
 

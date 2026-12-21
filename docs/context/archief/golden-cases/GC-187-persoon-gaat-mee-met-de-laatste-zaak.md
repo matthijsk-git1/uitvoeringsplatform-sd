@@ -1,4 +1,4 @@
-# V-V8: De persoon gaat mee met zijn laatste zaak (concept)
+# GC-187: De persoon gaat mee met zijn laatste zaak
 
 - Regel: R-036
 - Bron: P9 [P]; B-020 art. 5 lid 1 onder e [F].
@@ -19,4 +19,4 @@
 - Toelichting:
   - Concept, opgesteld door Claude Code voor de eigenaar. De golden case schrijft Matthijs.
   - Een persoon met een contactmoment blijft ook (R-036).
-- Opgesteld door / datum: voorstel, nog niet beoordeeld (Claude Code, fase A van stap 10, 2026-12-20)
+- Opgesteld door / datum: Matthijs / 2026-12-21

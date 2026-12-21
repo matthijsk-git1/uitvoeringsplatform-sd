@@ -40,6 +40,14 @@ Is de Chromium van Playwright daar een andere versie dan het pakket vraagt, kies
 
 ![Werkvoorraad, Vandaag geselecteerd, alleen M-4 met de volledige termijnuitleg](werkplek/werkvoorraad--vandaag.png)
 
+#### M-550 valt buiten Vandaag. De consulent kan de zoekopdracht uitbreiden
+
+![Werkvoorraad, M-550 valt buiten Vandaag. De consulent kan de zoekopdracht uitbreiden](werkplek/werkvoorraad--zoeken-in-selectie.png)
+
+#### M-550 gevonden in de eigen werkvoorraad, met de mogelijkheid om Vandaag te hervatten
+
+![Werkvoorraad, M-550 gevonden in de eigen werkvoorraad, met de mogelijkheid om Vandaag te hervatten](werkplek/werkvoorraad--zoeken-in-alle.png)
+
 #### Wel meldingen toegewezen, geen met de gekozen termijnstatus
 
 ![Werkvoorraad, Wel meldingen toegewezen, geen met de gekozen termijnstatus](werkplek/werkvoorraad--lege-selectie.png)
@@ -107,6 +115,10 @@ Is de Chromium van Playwright daar een andere versie dan het pakket vraagt, kies
 ![Mijn taken, De taken konden niet worden opgehaald](werkplek/taken--fout.png)
 
 ### Zaak
+
+#### Vanuit de gevonden zaak M-550 terug naar de eerdere termijnkeuze Vandaag
+
+![Zaak, Vanuit de gevonden zaak M-550 terug naar de eerdere termijnkeuze Vandaag](werkplek/zaak--terug-naar-vandaag.png)
 
 #### In behandeling, met hulpvraag, een uitgevoerd onderzoek en taken: van jou of van een collega, een correctieverzoek als link
 

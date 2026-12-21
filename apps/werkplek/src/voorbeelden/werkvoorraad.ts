@@ -29,6 +29,20 @@ export const werkvoorraadMetAlleTermijnstatussen: Werkvoorraad = {
   meldingen: [regelVerstreken, regelVandaag, nieuweRegel, regelInBehandeling, regelOnderzoekUitgevoerd],
 };
 
+/** Dezelfde 64 meldingen als in de proef van het designsysteem. Alleen M-4 verloopt vandaag. */
+export const groteWerkvoorraad: Werkvoorraad = {
+  peildatum,
+  meldingen: [
+    regelVerstreken,
+    regelVandaag,
+    nieuweRegel,
+    ...Array.from({ length: 9 }, (_, i) => ({ ...nieuweRegel, id: `M-${101 + i}` })),
+    regelInBehandeling,
+    ...Array.from({ length: 50 }, (_, i) => ({ ...regelInBehandeling, id: `M-${501 + i}` })),
+    regelOnderzoekUitgevoerd,
+  ],
+};
+
 /** Eén nieuwe melding. */
 export const werkvoorraadMetEenMelding: Werkvoorraad = { peildatum, meldingen: [nieuweRegel] };
 

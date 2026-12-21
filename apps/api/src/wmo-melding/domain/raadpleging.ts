@@ -73,6 +73,8 @@ export const DOEL_TEKST: Readonly<Record<Doel, string>> = {
   'aanvraag doen': 'een aanvraag doen',
   'termijnen bewaken': 'bewaken dat uw melding op tijd wordt behandeld, zonder de inhoud',
   'werk verdelen': 'uw melding aan een consulent toewijzen',
+  // Het doel van stap 10 (ADR-0041, optie 2A). [P] Voorstel; Matthijs stelt de tekst vast (WZ9).
+  'bewaartermijn bewaken': 'nagaan of de bewaartermijn van uw gegevens voorbij is, zonder de inhoud',
   'persoon koppelen': 'vaststellen wie u bent, met uw BSN',
   'levering door aanbieder': 'uw gegevens aan de zorgaanbieder geven die de voorziening levert',
   'eigen zaak volgen': 'uw eigen zaak volgen',

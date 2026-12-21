@@ -100,6 +100,16 @@ Optie B.
   (de taak `retourbericht`, R-032) en leest daarvan alleen `id`, `soort` en `uitgaand_bericht`, om te zien of de taak
   er al is. Ze handelt geen taak af. `migratie-0034.integratie.test.ts` en `migratie-0032.integratie.test.ts` toetsen
   de rechten. [F]
+- Aanvulling (2026-12-21, ADR-0041 optie 3A, migratie 0038): een vijfde rol per gemeente, `vernietiger_<naam>`, voor
+  het beheercommando dat vernietigt; niet voor de API. Ze leest `vernietigingsoordeel` en `bewaarcategorie`, voegt toe
+  aan `vernietigingsverklaring`, `te_vernietigen_object` en `audit`, zet op een verklaring alleen de kolom
+  `objecten_verwijderd_op` en schrapt de rij van een object dat weg is. Op `audit` niets dan toevoegen. Het recht om
+  de rijen van een zaak te lezen en te verwijderen volgt met het commando zelf, met een test per tabel. De app-rol
+  voegt een oordeel toe en leest de oordelen; de verklaring en de objecten ziet ze niet. `01-gemeenten.sh` maakt de
+  rol, in compose en in het cluster (Secret `database-vernietiger`, `VERNIETIGER_<NAAM>_PASSWORD`); migratie 0038
+  weigert zonder de rol, dus een lokaal volume van daarvoor eerst weggooien (`pnpm infra:down`).
+  `migratie-0038.integratie.test.ts` toetst de rechten per rol en per kolom, `test-omgeving.sh` en
+  `gemeente-scheiding.integratie.test.ts` dat de rol alleen bij de eigen gemeente komt. [F]
 
 ## Gevolgen
 

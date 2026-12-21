@@ -52,6 +52,9 @@ export interface Schema {
   retourbericht: RetourberichtTabel;
   nagebootste_keten_aanwijzing: NagebootsteKetenAanwijzingTabel;
   bewaarcategorie: BewaarcategorieTabel;
+  vernietigingsoordeel: VernietigingsoordeelTabel;
+  vernietigingsverklaring: VernietigingsverklaringTabel;
+  te_vernietigen_object: TeVernietigenObjectTabel;
 }
 
 export interface MeldingTabel {
@@ -684,4 +687,57 @@ export interface BewaarcategorieTabel {
   grondslag: string;
   /** verstrekt: het resultaat van de zaak waarbij de categorie hoort; hoogstens één categorie per resultaat. */
   resultaat: string;
+}
+
+/**
+ * Het oordeel van de teamleider over een zaak op de vernietigingslijst (R-035; ADR-0041, optie 1A; migratie 0038).
+ * Alleen toevoegen; het laatste oordeel telt. Geen vreemde sleutel naar `melding`: het oordeel blijft als de zaak
+ * weg is.
+ */
+export interface VernietigingsoordeelTabel {
+  volgnummer: Generated<string>;
+  /** Het ID van de melding. */
+  zaak: string;
+  /** akkoord | uitzondering */
+  oordeel: string;
+  /** Alleen bij een uitzondering; vrije tekst, hoogstens 500 tekens. */
+  reden: string | null;
+  /** Alleen bij een uitzondering: tot en met deze dag staat de zaak niet op de lijst. */
+  einddatum: string | null;
+  /** Intern ID van de teamleider, geen naam. */
+  door: string;
+  tijdstip: ColumnType<Date, string, never>;
+  /** De laatste wijziging van de zaak toen het oordeel viel; een akkoord geldt zolang die dezelfde is. */
+  laatste_wijziging: string;
+}
+
+/**
+ * De verklaring van vernietiging, één per zaak (R-036; B-038 art. 4.2; migratie 0038). Alleen toevoegen; alleen
+ * `objecten_verwijderd_op` wordt daarna één keer gezet (ADR-0041, optie 4A). Geen persoonsgegevens van de inwoner.
+ */
+export interface VernietigingsverklaringTabel {
+  zaak: string;
+  /** Het nummer van de categorie, de omschrijving, de termijn en de grondslag zoals ze golden. */
+  categorie: string;
+  omschrijving: string;
+  bewaartermijn_jaren: number;
+  grondslag: string;
+  laatste_wijziging: string;
+  vroegste_dag: string;
+  /** termijn verstreken */
+  aanleiding: string;
+  akkoord_door: string;
+  akkoord_op: ColumnType<Date, string, never>;
+  vernietigd_op: ColumnType<Date, string, never>;
+  systeem: string;
+  versie: string;
+  wijze: string;
+  aantal_documenten: number;
+  objecten_verwijderd_op: ColumnType<Date | null, string | null | undefined, string | null>;
+}
+
+/** Een object van een vernietigde zaak dat nog uit de objectopslag weg moet (ADR-0041, optie 4A; migratie 0038). */
+export interface TeVernietigenObjectTabel {
+  zaak: string;
+  objectsleutel: string;
 }

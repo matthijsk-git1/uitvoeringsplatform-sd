@@ -5,7 +5,7 @@ import { maakPostgresDatabase } from '../gemeente/gemeente-databases.js';
 import * as m0037 from './migraties/0037-bewaarcategorie.js';
 import type { Schema } from './schema.js';
 
-// Migratie 0040 (R-034; ADR-0040, optie 1A): de bewaarcategorieën van de gemeente. Wat elke rol mag, wat de tabel
+// Migratie 0037 (R-034; ADR-0040, optie 1A): de bewaarcategorieën van de gemeente. Wat elke rol mag, wat de tabel
 // afdwingt, de inhoud voor de testgemeenten, en dat up herhaalbaar is (LES-0014). Als beheerrol in één transactie die
 // altijd teruggaat (LES-0011). Wat de API ermee afleidt: `archief/bewaring.integratie.test.ts`.
 const configuratie = leesConfiguratie(process.env);

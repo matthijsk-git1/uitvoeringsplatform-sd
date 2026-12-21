@@ -230,6 +230,12 @@ for gemeente in "${GEMEENTEN[@]}"; do
   ketenverzender_wachtwoorden+=("--from-literal=KETENVERZENDER_$(hoofdletters "$gemeente")_PASSWORD=$(geheim)")
 done
 secret database-ketenverzender "${ketenverzender_wachtwoorden[@]}"
+# De eigen rol van het beheercommando dat vernietigt, per gemeente (ADR-0041, migratie 0038); niet voor de API.
+vernietiger_wachtwoorden=()
+for gemeente in "${GEMEENTEN[@]}"; do
+  vernietiger_wachtwoorden+=("--from-literal=VERNIETIGER_$(hoofdletters "$gemeente")_PASSWORD=$(geheim)")
+done
+secret database-vernietiger "${vernietiger_wachtwoorden[@]}"
 # De objectopslag (ADR-0030): de sleutel beheer alleen voor de migratie, per gemeente app_<gemeente>.
 secret objectopslag-beheer --from-literal=OBJECTOPSLAG_BEHEER_PASSWORD="$(geheim)"
 objectopslag_geheimen=()

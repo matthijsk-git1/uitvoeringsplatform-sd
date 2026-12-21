@@ -44,6 +44,8 @@ TEAMBEHEER_VLIETDORP_PASSWORD=$(wachtwoord)
 TEAMBEHEER_HEUVELSTAD_PASSWORD=$(wachtwoord)
 KETENVERZENDER_VLIETDORP_PASSWORD=$(wachtwoord)
 KETENVERZENDER_HEUVELSTAD_PASSWORD=$(wachtwoord)
+VERNIETIGER_VLIETDORP_PASSWORD=$(wachtwoord)
+VERNIETIGER_HEUVELSTAD_PASSWORD=$(wachtwoord)
 KEYCLOAK_ADMIN_USER=admin
 KEYCLOAK_ADMIN_PASSWORD=$(wachtwoord)
 OBJECTOPSLAG_BEHEER_PASSWORD=$(wachtwoord)
@@ -183,6 +185,13 @@ for paar in "vlietdorp heuvelstad" "heuvelstad vlietdorp"; do
     ok "ketenverzender_$1 wordt geweigerd bij gemeente_$2"
   else
     nok "ketenverzender_$1 wordt geweigerd bij gemeente_$2 ($uitkomst)"
+  fi
+  # Het beheercommando dat vernietigt (ADR-0041) heeft een eigen rol, ook alleen voor de eigen gemeente.
+  uitkomst=$(psql_als "vernietiger_$1" "VERNIETIGER_$(echo "$1" | tr '[:lower:]' '[:upper:]')_PASSWORD" "gemeente_$2")
+  if echo "$uitkomst" | grep -q "does not have CONNECT privilege"; then
+    ok "vernietiger_$1 wordt geweigerd bij gemeente_$2"
+  else
+    nok "vernietiger_$1 wordt geweigerd bij gemeente_$2 ($uitkomst)"
   fi
 done
 

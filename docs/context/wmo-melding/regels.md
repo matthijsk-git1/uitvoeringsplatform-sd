@@ -637,7 +637,8 @@ zaak volgen`). Wie nog geen persoon is, krijgt een lege lijst zonder auditregel.
     (`twijfels-briefing-d.md`).
   - [Q] Wanneer een correctie juridisch geweigerd mag worden (`twijfels-briefing-d.md`).
   - [Q] Een correctie op initiatief van de consulent, zonder verzoek (`besluiten-briefing-d.md`, punt 20).
-  - [Q] Hoe lang vervangen versies bewaard blijven: de bewaartermijn van het dossier (GC-069).
+  - Hoe lang vervangen versies bewaard blijven: zo lang als de zaak, want ze horen bij de zaak (R-034 en R-036 in
+    `docs/context/archief/regels.md`; GC-069). [Q] Of oude versies eerder weg mogen, staat daar als open vraag.
 - Golden cases: GC-058 t/m GC-061; GC-089 tot en met GC-091, GC-094 en GC-122 (het bericht bij een nieuwe versie). De
   verschillen tussen versies en "concept veranderd" bij verstrekken en verwerken (besluit B5, #273), zonder golden
   case: `tests/specificaties/verslag-versies.feature`, goedgekeurd door Matthijs op 2026-12-08, uitgevoerd sinds
@@ -671,7 +672,9 @@ zaak volgen`). Wie nog geen persoon is, krijgt een lege lijst zonder auditregel.
 - Open vragen:
   - [Q] Een virusscan vóór echte data (`docs/dreigingsmodel/documenten.md`, DOC5).
   - [Q] Vrijgeven intrekken; het formele inzageverzoek (B-001 art. 5.3.2), dat nooit met `404` mag.
-  - [Q] De bewaartermijn en vernietigen (B-001 art. 5.3.4; B-021).
+  - De bewaartermijn en vernietigen: een document hoort bij de zaak en neemt haar categorie en termijn over (R-034
+    in `docs/context/archief/regels.md`); het gaat met de zaak weg, met alle versies in de objectopslag (R-036;
+    B-001 art. 5.3.4, B-022 art. 5.3).
   - [Q] De herkomst bij een onderwerp in het verslag laten verwijzen naar een document (GC-067).
   - In het portaal ziet alleen de cliënt de vrijgegeven documenten, met doel `eigen zaak volgen` en een
     auditregel `raadplegen` per document; zonder herkomst of wie het toevoegde. Niet vrijgegeven of niet
@@ -708,7 +711,9 @@ zaak volgen`). Wie nog geen persoon is, krijgt een lege lijst zonder auditregel.
   - Een latere eigen melding van dezelfde persoon laat het contactmoment staan (GC-035).
 - Open vragen:
   - [Q] De grondslag van het doel `contact vastleggen`; de privacy officer toetst.
-  - [Q] De bewaartermijn van een contactmoment; er wordt nu niets verwijderd.
+  - [Q] De bewaartermijn van een contactmoment: het heeft geen categorie in het selectiebesluit en blijft staan, ook
+    als de melding die eruit ontstond is vernietigd (R-034 en R-036 in `docs/context/archief/regels.md`).
+    Archiefcollega.
   - [Q] Contactmomenten zoeken per persoon; vrije tekst; meer onderwerpen; de twijfelregel ("twijfel is
     melding", `twijfels-briefing-b.md` punt 2).
 - Golden cases: GC-033, GC-034, GC-035; GC-120 en GC-121 (het bericht na registreren)
@@ -916,6 +921,12 @@ zaak volgen`). Wie nog geen persoon is, krijgt een lege lijst zonder auditregel.
     "automatisch", het doel `levering door aanbieder` en de naam van de aanbieder. Dat is een organisatie, geen
     medewerker. Het toewijzen zelf en het verwerken van een retourbericht staan er als "vastgelegd"; een poging die
     mislukte niet (er is niets verstrekt). De tekst "Verstrekt aan <aanbieder>" is een voorstel [P].
+  - Bewaren en vernietigen (sinds stap 10; R-035 en R-036 in `docs/context/archief/regels.md`): de teamleider die de
+    vernietigingslijst bekijkt, staat er als "bekeken" met de rol `teamleider` en het doel `bewaartermijn bewaken`;
+    een akkoord of een uitzondering als "vastgelegd". De proef van het beheercommando staat er als "bekeken" met de
+    rol "beheer". Is de zaak vernietigd, dan toont het scherm haar regels niet meer: de afleiding loopt via de zaak,
+    en die is er niet meer (ADR-0036; ADR-0041, gevolgen). De auditregels zelf blijven. De tekst bij het doel is een
+    voorstel [P].
   - Ook de auditregels van vóór het scherm, op dezelfde manier afgeleid (WZ8 A, B-019 dictum 1).
   - Elke opvraging schrijft één auditregel `raadplegen` op objecttype `raadplegingen`, met de persoon als object en
     doel `eigen zaak volgen`. Zonder persoon in de gemeente: een lege lijst en geen auditregel (WZ5 A).
@@ -925,7 +936,9 @@ zaak volgen`). Wie nog geen persoon is, krijgt een lege lijst zonder auditregel.
   - [Q] Leeftijd: kan een inwoner onder de zestien of de twaalf dit scherm zien, en de wettelijk vertegenwoordiger
     (B-001 art. 5.3.2 lid 2 en 3)? Privacy officer; vóór echte gegevens (actie P6 in `docs/dreigingsmodel/portaal.md`).
   - [Q] Is een geweigerde poging een verwerking die de inwoner moet zien (WZ4)? Privacy officer.
-  - [Q] Hoe lang auditregels bewaard blijven (archiefcollega). Tot dan toont het scherm wat in de audit staat.
+  - [Q] Hoe lang auditregels bewaard blijven (archiefcollega). Tot dan toont het scherm wat in de audit staat. De
+    auditregels van een vernietigde zaak blijven (R-036 in `docs/context/archief/regels.md`, ST6).
+  - [Q] Moet de inwoner de vernietiging zelf kunnen zien? Nu niet: zie de regel hierboven. Privacy officer.
 - Golden cases: GC-070 tot en met GC-074 (Matthijs, 2026-12-07), getoetst in
   `raadplegingen-bekijken.test.ts`. De specificatie: `tests/specificaties/wie-zag-mijn-gegevens.feature`,
   goedgekeurd door Matthijs op 2026-12-07, uitgevoerd sinds 2026-12-08 (via de API, en op twee scenario's na ook via

@@ -35,12 +35,12 @@ type Ik = { id: string } | 'onbekend' | undefined;
 export function ZaakScherm({
   id,
   peildatum,
-  terugNaar = 'de werkvoorraad',
+  terugNaar,
 }: {
   id: string;
   peildatum: string | undefined;
   /** Wat op het startscherm staat, waar de link terug heen gaat (`App.tsx`). */
-  terugNaar?: string;
+  terugNaar: { href: string; naam: string };
 }) {
   const [stand, zetStand] = useState<Stand>({ soort: 'laden' });
   const [bericht, zetBericht] = useState('');
@@ -81,7 +81,7 @@ export function ZaakScherm({
   return (
     <>
       <Paragraph>
-        <Link href={metPeildatum('/', peildatum)}>{`Terug naar ${terugNaar}`}</Link>
+        <Link href={terugNaar.href}>{`Terug naar ${terugNaar.naam}`}</Link>
       </Paragraph>
       <Heading level={1}>Melding {id}</Heading>
       <div role="status">{bericht && <Mededeling soort="info">{bericht}</Mededeling>}</div>

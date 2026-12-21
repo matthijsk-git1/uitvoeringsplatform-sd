@@ -1,7 +1,7 @@
 import { Heading } from '@nl-design-system-candidate/heading-react/css';
 import { Paragraph } from '@nl-design-system-candidate/paragraph-react/css';
 import { type ReactNode, useEffect, useState } from 'react';
-import { leesPad, leesPeildatum, type Padparameters } from './adres';
+import { leesPad, leesPeildatum, metPeildatum, type Padparameters } from './adres';
 import { haalIk, type Ik, logUit } from './bff/ik';
 import { BeheerScherm } from './BeheerScherm';
 import { BesluitenScherm, BesluitScherm } from './BesluitenScherm';
@@ -17,6 +17,7 @@ import { TeamwerkvoorraadScherm } from './TeamwerkvoorraadScherm';
 import { VernietigingslijstScherm } from './VernietigingslijstScherm';
 import { VerslagScherm } from './VerslagScherm';
 import { WerkvoorraadScherm } from './WerkvoorraadScherm';
+import { leesTermijnkeuze } from './werkvoorraadselectie';
 import { ZaakScherm } from './ZaakScherm';
 
 function leesInlogmelding(zoek: string): Inlogmelding {
@@ -59,9 +60,16 @@ function scherm<P extends string>(
   };
 }
 
-/** Wat op het startscherm (`/`) staat, in woorden: met alleen de rol teamleider de teamwerkvoorraad (keuze 5). */
-const startschermVan = (ik: Ik): string =>
-  ik.rollen.includes('teamleider') && !ik.rollen.includes('consulent') ? 'de teamwerkvoorraad' : 'de werkvoorraad';
+/** De teruglink op de zaak gaat altijd naar het eigen startscherm. Alleen een consulent heeft een termijnkeuze. */
+function startschermVan(ik: Ik, peildatum: string | undefined) {
+  const href = metPeildatum('/', peildatum);
+  if (ik.rollen.includes('consulent')) {
+    const keuze = leesTermijnkeuze(window.location.hash);
+    if (keuze.anker) return { href: href + keuze.anker, naam: keuze.label };
+    return { href, naam: 'de werkvoorraad' };
+  }
+  return { href, naam: ik.rollen.includes('teamleider') ? 'de teamwerkvoorraad' : 'de werkvoorraad' };
+}
 
 const teamwerkvoorraad = ({ peildatum }: { peildatum: string | undefined }) => (
   <TeamwerkvoorraadScherm peildatum={peildatum} />
@@ -83,7 +91,7 @@ const SCHERMEN: readonly Scherm[] = [
     <VernietigingslijstScherm peildatum={peildatum} />
   )),
   scherm('/meldingen/:id', null, DOELEN.zaak, ({ parameters, peildatum, ik }) => (
-    <ZaakScherm id={parameters.id} peildatum={peildatum} terugNaar={startschermVan(ik)} />
+    <ZaakScherm id={parameters.id} peildatum={peildatum} terugNaar={startschermVan(ik, peildatum)} />
   )),
   scherm('/meldingen/:id/verslag', null, DOELEN.verslag, ({ parameters, peildatum }) => (
     <VerslagScherm id={parameters.id} peildatum={peildatum} />

@@ -3,7 +3,9 @@ import { beforeEach, describe, expect, it } from 'vitest';
 import { App } from './App';
 import { gebruikNepBff, ok } from './test/nep-bff';
 import { consulent, consulentEnTeamleider } from './voorbeelden/ik';
+import { meldingZonderHulpvraag } from './voorbeelden/melding';
 import {
+  groteWerkvoorraad,
   legeWerkvoorraad,
   werkvoorraad,
   werkvoorraadMetAlleTermijnstatussen,
@@ -111,11 +113,13 @@ describe('werkvoorraad (ingelogd als consulent)', () => {
     render(<App />);
 
     fireEvent.click(await screen.findByRole('radio', { name: 'Let op' }));
+    fireEvent.change(screen.getByRole('searchbox'), { target: { value: 'm 3' } });
     const knop = screen.getByRole('button', { name: 'Oppakken melding M-3' });
     knop.focus();
     fireEvent.click(knop);
 
     await screen.findByText(/Melding M-3 is opgepakt/);
+    expect(screen.getByDisplayValue('m 3')).toBeDefined();
     expect(screen.getByRole('radio', { name: 'Let op', checked: true })).toBeDefined();
     expect(screen.queryByRole('link', { name: 'M-1' })).toBeNull();
     expect(document.activeElement).toBe(screen.getByRole('link', { name: 'M-3' }));
@@ -151,6 +155,7 @@ describe('werkvoorraad (ingelogd als consulent)', () => {
     expect(screen.getByRole('status').textContent).toContain('Melding M-3 is opgepakt');
     expect(screen.queryByRole('table')).toBeNull();
     expect(screen.queryByRole('radio')).toBeNull();
+    expect(screen.queryByRole('searchbox')).toBeNull();
     expect(screen.queryByText(/Peildatum/)).toBeNull();
     expect(screen.queryByRole('button', { name: /Oppakken/ })).toBeNull();
   });
@@ -224,6 +229,7 @@ describe('werkvoorraad (ingelogd als consulent)', () => {
 
     expect(await screen.findByText('Er zijn geen meldingen aan jou toegewezen.')).toBeDefined();
     expect(screen.queryByRole('radio')).toBeNull();
+    expect(screen.queryByRole('searchbox')).toBeNull();
   });
 
   it('lukt het ophalen niet: een foutmelding', async () => {
@@ -231,6 +237,128 @@ describe('werkvoorraad (ingelogd als consulent)', () => {
     render(<App />);
 
     expect((await screen.findByRole('alert')).textContent).toContain('De werkvoorraad kon niet worden opgehaald');
+  });
+});
+
+describe('zoeken op meldingnummer en de eerdere termijnkeuze hervatten', () => {
+  beforeEach(() => {
+    bff.ingelogd();
+    bff.routes['GET /api/werkvoorraad'] = ok(werkvoorraadMetAlleTermijnstatussen);
+  });
+
+  it('zoekt alleen in de nummers binnen de selectie, zonder de zoektekst te versturen of bewaren', async () => {
+    render(<App />);
+    const veld = await screen.findByRole('searchbox', { name: 'Zoek op meldingnummer' });
+    expect(veld.getAttribute('autocomplete')).toBe('off');
+    expect(veld.getAttribute('spellcheck')).toBe('false');
+    const aantal = bff.verzoeken.length;
+    fireEvent.click(screen.getByRole('radio', { name: 'Vandaag' }));
+    fireEvent.change(veld, { target: { value: ' m 4 ' } });
+    expect(within(screen.getByRole('table')).getByRole('link', { name: 'M-4' })).toBeDefined();
+    fireEvent.change(veld, { target: { value: 'onderzoek' } });
+    expect(screen.queryByRole('table')).toBeNull();
+    expect(screen.getByRole('status').textContent).toContain('Geen meldingen gevonden');
+    fireEvent.click(screen.getByRole('button', { name: 'Zoek in alle meldingen' }));
+    expect(screen.queryByRole('table')).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Zoek in alle meldingen' })).toBeNull();
+    expect(window.location.href).not.toContain('onderzoek');
+    expect(JSON.stringify(window.history.state)).not.toContain('onderzoek');
+    expect(window.localStorage.length).toBe(0);
+    expect(window.sessionStorage.length).toBe(0);
+    fireEvent.click(screen.getByRole('button', { name: 'Alles wissen' }));
+    expect(screen.getByRole('radio', { name: 'Alle meldingen', checked: true })).toBeDefined();
+    expect(veld).toBe(document.activeElement);
+    expect(screen.getByDisplayValue('')).toBe(veld);
+    expect(window.location.hash).toBe('');
+    expect(within(screen.getByRole('table')).getAllByRole('link')).toHaveLength(5);
+    expect(bff.verzoeken).toHaveLength(aantal);
+  });
+
+  it('verbreedt alleen op verzoek en keert met één handeling terug naar Vandaag', async () => {
+    bff.routes['GET /api/werkvoorraad'] = ok(groteWerkvoorraad);
+    render(<App />);
+    const veld = await screen.findByRole('searchbox');
+    const aantal = bff.verzoeken.length;
+    fireEvent.click(screen.getByRole('radio', { name: 'Vandaag' }));
+    fireEvent.change(veld, { target: { value: 'M-550' } });
+    expect(screen.queryByRole('table')).toBeNull();
+    expect(screen.getByText('Dit nummer staat niet in de huidige selectie.')).toBeDefined();
+    fireEvent.click(screen.getByRole('button', { name: 'Zoek in alle meldingen' }));
+    expect(screen.getByRole('radio', { name: 'Alle meldingen', checked: true })).toBeDefined();
+    expect(screen.getByDisplayValue('M-550')).toBe(document.activeElement);
+    expect(within(screen.getByRole('table')).getByRole('link').textContent).toBe('M-550');
+    fireEvent.click(screen.getByRole('button', { name: 'Terug naar Vandaag' }));
+    expect(screen.getByRole('radio', { name: 'Vandaag', checked: true })).toBeDefined();
+    expect(within(screen.getByRole('table')).getByRole('link').textContent).toBe('M-4');
+    expect(screen.getByDisplayValue('')).toBe(veld);
+    expect(document.activeElement).toBe(veld);
+    expect(bff.verzoeken).toHaveLength(aantal);
+  });
+
+  it('houdt de volgorde van de API bij een deel van het nummer en bij het leegmaken van het zoekveld', async () => {
+    bff.routes['GET /api/werkvoorraad'] = ok(groteWerkvoorraad);
+    render(<App />);
+    const veld = await screen.findByRole('searchbox');
+    fireEvent.change(veld, { target: { value: 'm-10' } });
+    const nummers = () =>
+      within(screen.getByRole('table'))
+        .getAllByRole('link')
+        .map((link) => link.textContent);
+    expect(nummers()).toEqual(['M-101', 'M-102', 'M-103', 'M-104', 'M-105', 'M-106', 'M-107', 'M-108', 'M-109']);
+    fireEvent.change(veld, { target: { value: '' } });
+    expect(nummers()).toEqual(groteWerkvoorraad.meldingen.map((m) => m.id));
+    expect(screen.queryByRole('button', { name: 'Alles wissen' })).toBeNull();
+  });
+
+  it('haalt bij terugkeer uit de zaak met de dubbelrol de actuele selectie op, zonder oude zoektekst', async () => {
+    bff.ingelogd(consulentEnTeamleider);
+    bff.routes['GET /api/werkvoorraad'] = ok(groteWerkvoorraad);
+    bff.routes['GET /api/meldingen/M-550'] = ok({ ...meldingZonderHulpvraag, id: 'M-550' });
+    window.history.replaceState({}, '', '/?peildatum=2026-11-16');
+    const lijst = render(<App />);
+    fireEvent.click(await screen.findByRole('radio', { name: 'Vandaag' }));
+    fireEvent.change(screen.getByRole('searchbox'), { target: { value: 'm 550' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Zoek in alle meldingen' }));
+    const adres = screen.getByRole('link', { name: 'M-550' }).getAttribute('href');
+    expect(adres).toBe('/meldingen/M-550?peildatum=2026-11-16#werkvoorraad-vandaag');
+    const vorigAdres = window.location.href;
+    lijst.unmount();
+    window.history.replaceState({}, '', adres);
+    const zaak = render(<App />);
+    await screen.findByRole('region', { name: 'Termijnen' });
+    const terug = screen.getByRole('link', { name: 'Terug naar Vandaag' }).getAttribute('href');
+    expect(terug).toBe('/?peildatum=2026-11-16#werkvoorraad-vandaag');
+    expect(new URL(terug ?? '', window.location.href).href).toBe(vorigAdres);
+    zaak.unmount();
+    // Inmiddels zijn M-4 en M-550 niet meer toegewezen. Andere meldingen zijn er wel.
+    bff.routes['GET /api/werkvoorraad'] = ok(werkvoorraad);
+    window.history.replaceState({}, '', terug);
+    render(<App />);
+    await screen.findByText('Geen meldingen met deze termijnstatus.');
+    expect(screen.getByRole('radio', { name: 'Vandaag', checked: true })).toBeDefined();
+    expect(screen.getByDisplayValue('')).toBe(document.activeElement);
+    fireEvent.click(screen.getByRole('button', { name: 'Alles wissen' }));
+    expect(screen.queryByRole('link', { name: 'M-550' })).toBeNull();
+    expect(screen.queryByRole('link', { name: 'M-4' })).toBeNull();
+    expect(bff.verzoeken.map((v) => v.pad)).toEqual([
+      '/auth/ik',
+      '/api/werkvoorraad?peildatum=2026-11-16',
+      '/auth/ik',
+      '/api/meldingen/M-550?peildatum=2026-11-16',
+      '/auth/ik',
+      '/api/werkvoorraad?peildatum=2026-11-16',
+    ]);
+  });
+
+  it('een nieuwe termijnkeuze vervangt de eerdere selectie en laat de zoektekst staan', async () => {
+    render(<App />);
+    fireEvent.click(await screen.findByRole('radio', { name: 'Verstreken' }));
+    fireEvent.change(screen.getByRole('searchbox'), { target: { value: 'M3' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Zoek in alle meldingen' }));
+    fireEvent.click(screen.getByRole('radio', { name: 'Let op' }));
+    expect(screen.getByDisplayValue('M3')).toBeDefined();
+    expect(screen.queryByRole('button', { name: 'Terug naar Verstreken' })).toBeNull();
+    expect(screen.getByRole('link', { name: 'M-3' }).getAttribute('href')).toBe('/meldingen/M-3#werkvoorraad-let-op');
   });
 });
 
@@ -262,7 +390,7 @@ describe('peildatum in de URL', () => {
     fireEvent.click(await screen.findByRole('radio', { name: 'Let op' }));
 
     expect((await screen.findByRole('link', { name: 'M-3' })).getAttribute('href')).toBe(
-      '/meldingen/M-3?peildatum=2026-11-16',
+      '/meldingen/M-3?peildatum=2026-11-16#werkvoorraad-let-op',
     );
     expect(bff.verzoeken.find((v) => v.pad.startsWith('/api/werkvoorraad'))?.pad).toBe(
       '/api/werkvoorraad?peildatum=2026-11-16',

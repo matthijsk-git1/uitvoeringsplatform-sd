@@ -140,7 +140,7 @@ describe('een nieuwe melding', () => {
     fireEvent.click(knop);
     await screen.findByText('in behandeling');
     expect(bff.verzoeken.filter((v) => v.methode === 'POST')).toHaveLength(1);
-    expect(document.activeElement).toBe(screen.getByRole('status'));
+    await waitFor(() => expect(document.activeElement).toBe(screen.getByRole('status')));
   });
 
   it.each([403, 404, 500])(

@@ -93,7 +93,7 @@ describe('mijn taken (ingelogd als consulent)', () => {
     overdracht.focus();
     fireEvent.click(overdracht);
     await waitFor(() => expect(overdracht.isConnected).toBe(false));
-    expect(document.activeElement).toBe(screen.getByRole('status'));
+    await waitFor(() => expect(document.activeElement).toBe(screen.getByRole('status')));
     expect(verzoek.isConnected).toBe(true);
     expect(screen.getAllByRole('link', { name: 'M-1' })).toHaveLength(1);
   });
@@ -104,7 +104,7 @@ describe('mijn taken (ingelogd als consulent)', () => {
     });
     open('?peildatum=2026-11-27#taak-T%2F6');
     const knop = await screen.findByRole('button', { name: /^Taak afhandelen bij melding M-4/ });
-    expect(document.activeElement?.closest('tr')).toBe(knop.closest('tr'));
+    await waitFor(() => expect(document.activeElement?.closest('tr')).toBe(knop.closest('tr')));
     expect(document.activeElement?.textContent).toBe('Retourbericht');
     expect(bff.verzoeken.filter((v) => v.pad.startsWith('/api/')).map((v) => v.pad)).toEqual(['/api/taken']);
     expect(screen.queryByRole('textbox')).toBeNull();

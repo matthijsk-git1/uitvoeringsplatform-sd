@@ -1,10 +1,11 @@
 import { Button } from '@nl-design-system-candidate/button-react';
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import { Kaart } from '../src/Kaart';
 import { Keuzegroep } from '../src/Keuzegroep';
 import { Kop } from '../src/Kop';
 import { Mededeling } from '../src/Mededeling';
 import { Tabel } from '../src/Tabel';
+import { Veld } from '../src/Veld';
 import './werkvoorraad.css';
 
 // Alleen weergavetekst bij de vaste peildatum uit apps/werkplek/src/voorbeelden/werkvoorraadregel.ts.
@@ -59,6 +60,14 @@ const keuzes = [
   { waarde: 'let-op', label: 'Let op' },
 ];
 
+function zoeksleutel(tekst: string) {
+  return tekst.toUpperCase().replace(/[-\s]/g, '');
+}
+
+function label(waarde: string) {
+  return keuzes.find((k) => k.waarde === waarde)?.label;
+}
+
 const kolommen = [
   { kop: 'Melding' },
   { kop: 'Meldingsdatum' },
@@ -73,7 +82,26 @@ export function WerkvoorraadVoorbeeld() {
   const [keuze, kies] = useState('alle');
   const [opgepakt, zetOpgepakt] = useState<string[]>([]);
   const [bericht, zetBericht] = useState('');
-  const zichtbaar = meldingen.filter((m) => keuze === 'alle' || m.signaal === keuze);
+  const veld = useRef<HTMLInputElement>(null);
+  const [zoektekst, zetZoektekst] = useState('');
+  const [vorige, zetVorige] = useState<string>();
+  const zoekterm = zoeksleutel(zoektekst);
+  const zichtbaar = meldingen.filter(
+    (m) => (keuze === 'alle' || m.signaal === keuze) && zoeksleutel(m.nummer).includes(zoekterm),
+  );
+  const geenTreffers = zichtbaar.length === 0;
+
+  function toonSelectie(waarde: string) {
+    kies(waarde);
+    zetVorige(undefined);
+    zetBericht('');
+  }
+
+  function herstelSelectie(waarde: string) {
+    zetZoektekst('');
+    toonSelectie(waarde);
+    veld.current?.focus();
+  }
 
   function wisselStatus(nummer: string) {
     const herstel = opgepakt.includes(nummer);
@@ -117,22 +145,75 @@ export function WerkvoorraadVoorbeeld() {
         <Keuzegroep
           id="termijn"
           legenda="Filter op termijn"
+          indeling={variantA ? 'horizontaal' : 'verticaal'}
           opties={keuzes}
           gekozen={keuze}
-          onKies={(waarde) => {
-            kies(waarde);
-            zetBericht(`Getoonde meldingen: ${keuzes.find((k) => k.waarde === waarde)?.label}.`);
-          }}
+          onKies={toonSelectie}
         />
+        <div className="werkvoorraadvoorbeeld__zoeken">
+          <Veld id="meldingnummer" label="Zoek op meldingnummer">
+            {(koppeling) => (
+              <input
+                {...koppeling}
+                type="search"
+                ref={veld}
+                placeholder="Bijvoorbeeld M-4"
+                autoComplete="off"
+                spellCheck={false}
+                value={zoektekst}
+                onChange={(event) => {
+                  zetZoektekst(event.target.value);
+                  zetBericht('');
+                }}
+              />
+            )}
+          </Veld>
+          {vorige && (
+            <Button purpose="secondary" onClick={() => herstelSelectie(vorige)}>
+              Terug naar {label(vorige)}
+            </Button>
+          )}
+          {(keuze !== 'alle' || zoektekst || vorige) && (
+            <Button purpose="secondary" onClick={() => herstelSelectie('alle')}>
+              Alles wissen
+            </Button>
+          )}
+        </div>
         <div className="uitvoeringsplatform-verborgen" role="status">
-          {bericht}
+          {bericht ||
+            (geenTreffers
+              ? 'Geen meldingen gevonden.'
+              : `${label(keuze)}. ${zoekterm ? 'Meldingen gevonden.' : 'Selectie getoond.'}`)}
         </div>
         <Kaart titel="Toegewezen meldingen">
-          <p className="werkvoorraadvoorbeeld__uitleg">
-            In dit voorbeeld duurt de onderzoekstermijn zes weken vanaf de melding (Wmo 2015, art. 2.3.2). Kies een
-            nummer voor de toelichting.
-          </p>
-          <div className="werkvoorraadvoorbeeld__lijst">
+          {geenTreffers ? (
+            <>
+              <p>
+                <strong>Geen meldingen gevonden.</strong>{' '}
+                {keuze === 'alle'
+                  ? 'Controleer het meldingnummer of wis je zoekopdracht.'
+                  : 'Dit nummer staat niet in de huidige selectie.'}
+              </p>
+              {keuze !== 'alle' && (
+                <Button
+                  purpose="secondary"
+                  onClick={() => {
+                    zetVorige(keuze);
+                    kies('alle');
+                    veld.current?.focus();
+                  }}
+                >
+                  Zoek in alle meldingen
+                </Button>
+              )}
+            </>
+          ) : (
+            <p className="werkvoorraadvoorbeeld__uitleg">
+              In dit voorbeeld duurt de onderzoekstermijn zes weken vanaf de melding (Wmo 2015, art. 2.3.2). Kies een
+              nummer voor de toelichting.
+            </p>
+          )}
+          <div className="werkvoorraadvoorbeeld__lijst" hidden={geenTreffers}>
             <Tabel
               bijschrift="Toegewezen meldingen"
               bijschriftVerborgen

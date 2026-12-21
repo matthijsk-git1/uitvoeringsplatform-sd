@@ -17,6 +17,10 @@ export function datum(kalenderdatum: string): string {
   return datumOpmaak.format(new Date(`${kalenderdatum}T00:00:00Z`));
 }
 
+/** Een datum die de API niet kon bepalen (null) is "onbekend" (ADR-0015, aanvulling 2026-12-22). */
+export const datumOfOnbekend = (kalenderdatum: string | null): string =>
+  kalenderdatum === null ? 'onbekend' : datum(kalenderdatum);
+
 // Een tijdstip (ISO, met tijdzone) in Nederlandse tijd, met de dag en het uur: "12 november 2026 om 10:15".
 const tijdstipOpmaak = new Intl.DateTimeFormat('nl-NL', {
   dateStyle: 'long',

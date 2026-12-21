@@ -53,3 +53,32 @@ expliciet meegegeven".
 - De werkvoorraad van een team en 404 met auditregel ook bij een verkeerde rol: voorgesteld in
   ADR-0020.
 - Omkeerbaarheid: hoog; de keuzes zitten in de use cases en de controller.
+
+## Aanvulling (2026-12-22): lezen buiten de feestdagentabel, en de tabel op tijd aanvullen (#505)
+
+Akkoord van Matthijs op 2026-12-21, op het voorstel bij #505.
+
+- [F] Alleen de werkvoorraad en de zaak in de werkplek toonden een onbekende termijn. "Mijn zaken", één zaak en de
+  aanvraag in het portaal, Besluit voorbereiden, Besluiten en vaststellen gaven een fout bij een datum buiten de
+  tabel (2026 tot en met 2028); één oude zaak liet een hele lijst mislukken.
+- **Lezen:** is een termijn niet te bepalen, dan is haar einddatum `null` en toont het scherm "onbekend" met een
+  uitleg, op elke plek (`binnenDeTabel` in `domain/feestdagen.ts`). De lijst Besluiten zet zo'n zaak onderaan, zoals
+  de werkvoorraad. Na het vaststellen is dan ook onbekend of het binnen de beslistermijn was. De inwoner leest niet
+  waarom; de medewerker wel [P].
+- **Schrijven:** melden, een contactmoment als melding registreren, aanvragen en bekendmaken geven de inwoner een
+  datum. Daar blijft het een fout en verandert er niets: er wordt geen datum gegokt. Zonder 2029 in de tabel lukt
+  melden en bekendmaken niet vanaf 2028-11-18, en aanvragen niet vanaf 2028-12-16. Ook de ketenverzender houdt de fout.
+- R-016 zonder te bepalen einde van de onderzoekstermijn: aanvragen kan als het onderzoek is uitgevoerd, en anders niet
+  [P]. Dat raakt alleen een lopende zaak van vóór 2025-11-20 zonder verslag; die bestaan nu niet.
+- **Een jaar gaat nooit uit de tabel.** Een zaak blijft langer dan haar termijn (R-034 van archief). Zo blijft elke zaak
+  vanaf 2026 te openen met haar eigen termijnen.
+- **Waarschuwen:** `scripts/ci/controleer-feestdagentabel.mjs` faalt in `pnpm controle` vanaf acht weken voor het einde
+  van de tabel (nu 2028-11-06), en als er een jaar ontbreekt. De workflow `feestdagentabel` kijkt elke maandag en maakt
+  vanaf 26 weken voor het einde (nu 2028-07-03) één issue met wat er moet gebeuren. Dit is stap 4.9 uit
+  `docs/reviews/2026-10-28-herstel-en-bewijsplan.md` (T-23).
+- **Aanvullen:** Claude bereidt de pull request voor met de bronnen, Matthijs keurt hem goed. Eén tabel voor alle
+  gemeenten: de feestdagen staan in de Algemene termijnenwet (B-006).
+- [Q] Verschijnt het besluit tot gelijkstelling voor 2029 (de opvolger van B-009) te laat, vullen we 2029 dan aan zonder
+  die dagen? Een termijn kan dan een dag te vroeg eindigen.
+- Afgewogen: geen termijn tonen bij een afgeronde zaak. Dat helpt een lopende zaak en de lijst Besluiten niet, en
+  verbergt een termijn die wel te bepalen is.

@@ -155,3 +155,17 @@ export const zonderMandaat: BeschikkingMetAanvraag = {
   ...conceptVolledig,
   vast: { ...vast, namens: null, mandaatbesluit: null },
 };
+
+/** Een aanvraag buiten de feestdagentabel (#505): de uiterste beslisdatum is onbekend, met de reden. */
+export const zonderEinddatum: BeschikkingMetAanvraag = {
+  ...conceptVolledig,
+  aanvraag: {
+    ...aanvraag,
+    aanvraagdatum: '2010-06-01',
+    beslistermijn: {
+      einddatum: null,
+      uitleg: 'De einddatum is nog niet te bepalen: de feestdagentabel dekt 2010 niet volledig.',
+    },
+  },
+  vast: { ...vast, aanvraagdatum: '2010-06-01' },
+};

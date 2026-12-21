@@ -1,4 +1,8 @@
-import { eigenMeldingen, geenMeldingen } from '../../../apps/portaal/src/voorbeelden/eigen-meldingen.ts';
+import {
+  eigenMeldingen,
+  geenMeldingen,
+  metOudeMelding,
+} from '../../../apps/portaal/src/voorbeelden/eigen-meldingen.ts';
 import { inwoner } from '../../../apps/portaal/src/voorbeelden/ik.ts';
 import { ok, type Scherm } from '../scherm.ts';
 
@@ -15,6 +19,13 @@ export const scherm: Scherm = {
       adres: '/',
       bff: { [LIJST]: ok(eigenMeldingen) },
       klaar: (pagina) => pagina.getByRole('list', { name: 'Uw meldingen' }),
+    },
+    {
+      naam: 'met-oude-melding',
+      beschrijving: 'Een oude melding waarvan de uiterste datum niet te bepalen is: "onbekend" (#505)',
+      adres: '/',
+      bff: { [LIJST]: ok(metOudeMelding) },
+      klaar: (pagina) => pagina.getByText('onbekend'),
     },
     {
       naam: 'geen-meldingen',

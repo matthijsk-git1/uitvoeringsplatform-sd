@@ -25,7 +25,7 @@ import {
   type Uitkomst,
 } from './bff/besluit';
 import type { Ik } from './bff/ik';
-import { datum, tijdstip } from './opmaak';
+import { datum, datumOfOnbekend, tijdstip } from './opmaak';
 import './verslag.css';
 
 // Besluiten (PL6; R-029 en R-030, ADR-0037): wat wacht op de toets (rol toetser) of op vaststellen (rol
@@ -76,7 +76,7 @@ export function BesluitenScherm() {
                 {b.melding}
               </Link>,
               b.voorziening,
-              datum(b.uitersteDatum),
+              datumOfOnbekend(b.uitersteDatum),
               WACHT[b.stand],
             ],
           }))}
@@ -257,7 +257,7 @@ export function BesluitScherm({ aanvraag, ik }: { aanvraag: string; ik: Ik }) {
               <dt>Aanvraagdatum</dt>
               <dd>{datum(besluit.aanvraag.aanvraagdatum)}</dd>
               <dt>Uiterste beslisdatum</dt>
-              <dd>{datum(besluit.aanvraag.beslistermijn.einddatum)}</dd>
+              <dd>{datumOfOnbekend(besluit.aanvraag.beslistermijn.einddatum)}</dd>
               <dt>Stand</dt>
               <dd>{besluit.stand === 'wacht op toets' ? 'wacht op de toets' : besluit.stand}</dd>
             </dl>
@@ -392,8 +392,9 @@ function Bekendmaking({ uitkomst }: { uitkomst: Bekendgemaakt }) {
         <dd>{tijdstip(uitkomst.bekendgemaaktOp)}</dd>
         <dt>Uiterste beslisdatum</dt>
         <dd>
-          {datum(uitkomst.uitersteDatum)} ({uitkomst.binnenBeslistermijn ? 'binnen' : 'na het einde van'} de
-          beslistermijn)
+          {uitkomst.uitersteDatum === null || uitkomst.binnenBeslistermijn === null
+            ? 'onbekend; of dit binnen de beslistermijn was, is niet te bepalen'
+            : `${datum(uitkomst.uitersteDatum)} (${uitkomst.binnenBeslistermijn ? 'binnen' : 'na het einde van'} de beslistermijn)`}
         </dd>
       </dl>
       <Paragraph>De inwoner leest de beschikking als bericht in Mijn Wmo. De melding is afgerond.</Paragraph>

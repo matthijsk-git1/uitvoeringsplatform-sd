@@ -11,6 +11,7 @@ import {
   wachtOpVaststellen,
   zonderAanvraag,
   zonderConcept,
+  zonderEinddatum,
   zonderMandaat,
   zonderToets,
 } from '../../../apps/werkplek/src/voorbeelden/beschikking.ts';
@@ -179,6 +180,13 @@ export const scherm: Scherm = {
       adres,
       bff: { [BESCHIKKING]: ok(zonderMandaat) },
       klaar: (pagina) => pagina.getByText(/Vaststellen kan dan niet\.$/),
+    },
+    {
+      naam: 'zonder-einddatum',
+      beschrijving: 'De uiterste beslisdatum is niet te bepalen: "onbekend", met de reden (#505)',
+      adres,
+      bff: { [BESCHIKKING]: ok(zonderEinddatum) },
+      klaar: (pagina) => pagina.getByText(/feestdagentabel dekt 2010 niet volledig/),
     },
     {
       naam: 'bekendgemaakt',

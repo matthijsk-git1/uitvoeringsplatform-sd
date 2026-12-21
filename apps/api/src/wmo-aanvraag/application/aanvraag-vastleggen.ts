@@ -1,9 +1,9 @@
 import type { AuditRegel } from '../../audit/audittrail.js';
 import { OngeldigeInvoer } from '../../wmo-melding/application/melding-herverdelen.js';
 import type { MeldingGegevens } from '../../wmo-melding/application/poorten.js';
+import { eindeOnderzoekstermijn } from '../../wmo-melding/application/werkvoorraad-regel.js';
 import { type Kalenderdatum, kalenderdatum } from '../../wmo-melding/domain/kalenderdatum.js';
 import { meldingsdatumUit } from '../../wmo-melding/domain/meldingsdatum.js';
-import { bepaalOnderzoekstermijn } from '../../wmo-melding/domain/onderzoekstermijn.js';
 import {
   aanvragenMogelijkOp,
   bevestigOntvangstAanvraag,
@@ -104,7 +104,7 @@ export async function legAanvraagVast(
   const mogelijk = aanvragenMogelijkOp(
     nieuw.aanvraagdatum,
     melding.eersteVerstrekking === null ? null : meldingsdatumUit(melding.eersteVerstrekking),
-    bepaalOnderzoekstermijn(kalenderdatum(melding.meldingsdatum)).einddatum,
+    eindeOnderzoekstermijn(kalenderdatum(melding.meldingsdatum)),
   );
   if (!mogelijk.mogelijk) {
     return { weigering: new AanvraagGeweigerd('aanvragen nog niet mogelijk', NOG_NIET_MOGELIJK) };

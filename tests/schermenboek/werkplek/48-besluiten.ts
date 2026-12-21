@@ -5,7 +5,7 @@ import {
   besluitWachtOpVaststellen,
   besluitZonderVerslag,
 } from '../../../apps/werkplek/src/voorbeelden/besluit.ts';
-import { besluiten, geenBesluiten } from '../../../apps/werkplek/src/voorbeelden/besluiten.ts';
+import { besluiten, geenBesluiten, metOnbekendeDatum } from '../../../apps/werkplek/src/voorbeelden/besluiten.ts';
 import { besluitvormer, toetser, toetserEnBesluitvormer } from '../../../apps/werkplek/src/voorbeelden/ik.ts';
 import { nietGevonden, ok, type Scherm } from '../scherm.ts';
 
@@ -41,6 +41,13 @@ export const scherm: Scherm = {
       adres: '/besluiten',
       bff: { [LIJST]: ok(besluiten) },
       klaar: (pagina) => pagina.getByRole('table', { name: /^Besluiten/ }),
+    },
+    {
+      naam: 'lijst-met-onbekende-datum',
+      beschrijving: 'Een uiterste beslisdatum die niet te bepalen is: "onbekend", onderaan (#505)',
+      adres: '/besluiten',
+      bff: { [LIJST]: ok(metOnbekendeDatum) },
+      klaar: (pagina) => pagina.getByText('onbekend'),
     },
     {
       naam: 'lijst-leeg',

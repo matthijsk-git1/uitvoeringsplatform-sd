@@ -201,7 +201,7 @@ het alleen wat het zou doen.
   feestdagentabel valt (nu 2026 tot en met 2028); alleen de werkvoorraad en de zaak in de werkplek tonen dan
   "onbekend". Een zaak blijft vijftien jaar, de tabel niet: een inwoner met een oude zaak kan zijn zaken dan niet
   meer openen. [P] Het portaal en het besluitscherm tonen dan ook "onbekend", of bij een afgeronde zaak geen termijn.
-  Vastgelegd in issue #505; niet in deze stap.
+  Vastgelegd in issue #505; niet in deze stap. Opgelost op 2026-12-22: overal "onbekend" (ADR-0015, aanvulling).
   Daarom hebben de zaken uit het verleden in de specificatie geen testinwoner als cliënt.
 - [P] Niet in deze stap: de concept-cases van deze stap (nu GC-172 tot en met GC-191) als golden case (een eigen
   stap met een script voor Matthijs, zoals bij stap 8 en 9).

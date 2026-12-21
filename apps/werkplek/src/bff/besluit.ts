@@ -14,7 +14,8 @@ const aanvraagSchema = z.object({
   aanvraagdatum: z.string(),
   weg: z.string(),
   voorziening: voorzieningSchema,
-  beslistermijn: z.object({ einddatum: z.string(), uitleg: z.string() }),
+  /** De einddatum is null als ze niet te bepalen is (ADR-0015, aanvulling 2026-12-22). */
+  beslistermijn: z.object({ einddatum: z.string().nullable(), uitleg: z.string() }),
 });
 
 export const VERPLICHTE_DELEN = ['motivering', 'ingangsdatum', 'einddatum', 'omvang'] as const;
@@ -198,7 +199,7 @@ const besluitInDeLijstSchema = z.object({
   aanvraag: z.string(),
   melding: z.string(),
   voorziening: z.string(),
-  uitersteDatum: z.string(),
+  uitersteDatum: z.string().nullable(),
   stand: z.enum(['wacht op toets', 'wacht op vaststellen']),
 });
 
@@ -235,8 +236,9 @@ export const bekendgemaaktSchema = z.object({
   stand: z.literal('bekendgemaakt'),
   dagtekening: z.string(),
   bekendgemaaktOp: z.string(),
-  uitersteDatum: z.string(),
-  binnenBeslistermijn: z.boolean(),
+  /** Beide null als het einde van de beslistermijn niet te bepalen is. */
+  uitersteDatum: z.string().nullable(),
+  binnenBeslistermijn: z.boolean().nullable(),
 });
 export type Bekendgemaakt = z.infer<typeof bekendgemaaktSchema>;
 

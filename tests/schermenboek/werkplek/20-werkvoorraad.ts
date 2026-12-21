@@ -1,5 +1,6 @@
 import { consulent } from '../../../apps/werkplek/src/voorbeelden/ik.ts';
 import {
+  groteWerkvoorraad,
   legeWerkvoorraad,
   werkvoorraad,
   werkvoorraadMetAlleTermijnstatussen,
@@ -31,6 +32,29 @@ export const scherm: Scherm = {
       bff: { [LIJST]: ok(werkvoorraadMetAlleTermijnstatussen) },
       handeling: (pagina) => pagina.getByRole('radio', { name: 'Vandaag' }).check(),
       klaar: (pagina) => pagina.getByRole('table').getByRole('link', { name: 'M-4', exact: true }),
+    },
+    {
+      naam: 'zoeken-in-selectie',
+      beschrijving: 'M-550 valt buiten Vandaag. De consulent kan de zoekopdracht uitbreiden',
+      adres: `/?peildatum=${PEILDATUM}`,
+      bff: { [LIJST]: ok(groteWerkvoorraad) },
+      async handeling(pagina) {
+        await pagina.getByRole('radio', { name: 'Vandaag' }).check();
+        await pagina.getByRole('searchbox').fill('M-550');
+      },
+      klaar: (pagina) => pagina.getByRole('button', { name: 'Zoek in alle meldingen' }),
+    },
+    {
+      naam: 'zoeken-in-alle',
+      beschrijving: 'M-550 gevonden in de eigen werkvoorraad, met de mogelijkheid om Vandaag te hervatten',
+      adres: `/?peildatum=${PEILDATUM}`,
+      bff: { [LIJST]: ok(groteWerkvoorraad) },
+      async handeling(pagina) {
+        await pagina.getByRole('radio', { name: 'Vandaag' }).check();
+        await pagina.getByRole('searchbox').fill('M-550');
+        await pagina.getByRole('button', { name: 'Zoek in alle meldingen' }).click();
+      },
+      klaar: (pagina) => pagina.getByRole('link', { name: 'M-550', exact: true }),
     },
     {
       naam: 'lege-selectie',

@@ -183,7 +183,8 @@ describe('de routes van de vernietigingslijst (R-035, ADR-0041)', () => {
 
   it('GC-182: M-1 uitzonderen zonder reden, zonder einddatum of met 2042-02-14: alle drie 422, elk met een auditregel', async () => {
     const token = await tara();
-    const pad = '/vernietigingslijst/M-1/uitzonderen';
+    const zaak = 'M-1';
+    const pad = `/vernietigingslijst/${zaak}/uitzonderen`;
 
     const zonderReden = await vraag('POST', pad, token, { einddatum: '2043-02-16' });
     const zonderDatum = await vraag('POST', pad, token, { reden: 'Synthetische reden' });

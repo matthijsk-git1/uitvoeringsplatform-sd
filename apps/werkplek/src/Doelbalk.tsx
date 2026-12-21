@@ -84,6 +84,19 @@ export const DOELEN = {
       'De namen komen per team met dit doel in de audittrail, elke overgedragen melding ook, en een poging die de API ' +
       'inhoudelijk weigert.',
   },
+  // De vernietigingslijst (R-035, ADR-0041), `/vernietigingslijst`: `GET /vernietigingslijst` schrijft per getoonde
+  // zaak `raadplegen` met het doel `bewaartermijn bewaken`, een akkoord `akkoord op vernietigen` en een uitzondering
+  // `uitzonderen van vernietigen`, en een weigering om de inhoud ook (apps/api/src/archief/application/
+  // vernietigingslijst.ts; nagekeken op 2026-12-21). De grondslag van het doel is een eigen lezing (doel.ts, [A]).
+  vernietigingslijst: {
+    code: 'bewaartermijn bewaken',
+    uitleg:
+      'Je ziet van de afgeronde zaken van jouw teams de categorie, de laatste wijziging en vanaf wanneer ze vernietigd ' +
+      'mogen worden, niet de inhoud (Archiefwet 2026, art. 5.3; Wmo 2015, art. 5.3.4).',
+    audit:
+      'Elke zaak in de lijst komt met dit doel in de audittrail; een akkoord, een uitzondering en een poging die de ' +
+      'API inhoudelijk weigert ook.',
+  },
   // Het verslag: zonder verslag schrijft openen geen auditregel, want er zijn geen persoonsgegevens; een weigering,
   // elke keer opslaan en elke poging om te delen wel (R-012, R-014; verslag-opstellen.ts, verslag-verstrekken.ts). Een
   // correctie afhandelen (verwerken of niet overnemen) ook, met hetzelfde doel (R-017; correctie-afhandelen.ts, V4).

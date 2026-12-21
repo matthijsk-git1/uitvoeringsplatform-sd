@@ -14,6 +14,7 @@ import { OverdragenScherm } from './OverdragenScherm';
 import { type Inlogmelding, Startscherm } from './Startscherm';
 import { TakenScherm } from './TakenScherm';
 import { TeamwerkvoorraadScherm } from './TeamwerkvoorraadScherm';
+import { VernietigingslijstScherm } from './VernietigingslijstScherm';
 import { VerslagScherm } from './VerslagScherm';
 import { WerkvoorraadScherm } from './WerkvoorraadScherm';
 import { ZaakScherm } from './ZaakScherm';
@@ -76,6 +77,10 @@ const SCHERMEN: readonly Scherm[] = [
   scherm('/team', 'teamleider', DOELEN.teamwerkvoorraad, teamwerkvoorraad),
   scherm('/team/overdragen', 'teamleider', DOELEN.overdragen, ({ peildatum }) => (
     <OverdragenScherm peildatum={peildatum} />
+  )),
+  // De vernietigingslijst (R-035, ADR-0041): alleen de vaste velden, met het doel `bewaartermijn bewaken`.
+  scherm('/vernietigingslijst', 'teamleider', DOELEN.vernietigingslijst, ({ peildatum }) => (
+    <VernietigingslijstScherm peildatum={peildatum} />
   )),
   scherm('/meldingen/:id', null, DOELEN.zaak, ({ parameters, peildatum, ik }) => (
     <ZaakScherm id={parameters.id} peildatum={peildatum} terugNaar={startschermVan(ik)} />

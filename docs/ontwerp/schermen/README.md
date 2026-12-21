@@ -566,6 +566,40 @@ Is de Chromium van Playwright daar een andere versie dan het pakket vraagt, kies
 
 ![Besluiten, De zaak is niet gevonden, of wacht niet (meer) op jouw rol (404)](werkplek/besluiten--niet-gevonden.png)
 
+### Vernietigingslijst
+
+#### Twee zaken voorbij de bewaartermijn, de vroegste eerst: één wacht op controle, één heeft akkoord
+
+![Vernietigingslijst, Twee zaken voorbij de bewaartermijn, de vroegste eerst: één wacht op controle, één heeft akkoord](werkplek/vernietigingslijst--vol.png)
+
+#### Na een akkoord: de bevestiging, en de zaak heeft akkoord; vernietigen doet beheer
+
+![Vernietigingslijst, Na een akkoord: de bevestiging, en de zaak heeft akkoord; vernietigen doet beheer](werkplek/vernietigingslijst--akkoord.png)
+
+#### Het formulier om een zaak uit te zonderen, met de reden en de einddatum
+
+![Vernietigingslijst, Het formulier om een zaak uit te zonderen, met de reden en de einddatum](werkplek/vernietigingslijst--uitzonderen.png)
+
+#### Uitzonderen zonder reden en zonder einddatum: de fout bij elk veld
+
+![Vernietigingslijst, Uitzonderen zonder reden en zonder einddatum: de fout bij elk veld](werkplek/vernietigingslijst--uitzonderen-leeg.png)
+
+#### Na het uitzonderen: de bevestiging met de einddatum, en de zaak staat niet meer op de lijst
+
+![Vernietigingslijst, Na het uitzonderen: de bevestiging met de einddatum, en de zaak staat niet meer op de lijst](werkplek/vernietigingslijst--uitgezonderd.png)
+
+#### Met een peildatum in het adres: de lijst van die dag, zonder knoppen
+
+![Vernietigingslijst, Met een peildatum in het adres: de lijst van die dag, zonder knoppen](werkplek/vernietigingslijst--peildatum.png)
+
+#### Geen zaak voorbij de bewaartermijn
+
+![Vernietigingslijst, Geen zaak voorbij de bewaartermijn](werkplek/vernietigingslijst--leeg.png)
+
+#### De lijst kon niet worden opgehaald
+
+![Vernietigingslijst, De lijst kon niet worden opgehaald](werkplek/vernietigingslijst--fout.png)
+
 ### Onbekend adres
 
 #### Pagina niet gevonden, met de kop

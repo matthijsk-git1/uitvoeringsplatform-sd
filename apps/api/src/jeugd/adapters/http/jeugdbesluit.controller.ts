@@ -25,6 +25,7 @@ const conceptSchema = z.strictObject({
     .default({ eenheid: '', frequentie: '' }),
 });
 const versieSchema = z.strictObject({ versie });
+const gezienSchema = z.strictObject({ versie, beoordelingsversie: versie });
 const taakSchema = z.strictObject({ taak: keuze });
 
 /**
@@ -102,7 +103,10 @@ export class JeugdbesluitController {
     return metHttpFout(() => this.besluiten.inzien(gebruiker, aanvraag));
   }
 
-  /** Vaststellen en bekendmaken in één handeling; het gezag wordt nu opnieuw opgevraagd. */
+  /**
+   * Vaststellen en bekendmaken in één handeling; het gezag wordt nu opnieuw opgevraagd. 409 als het concept of de beoordeling
+   * intussen veranderde.
+   */
   @Post('besluiten/:id/vaststellen')
   @HttpCode(200)
   @ToegangInUseCase()
@@ -112,7 +116,7 @@ export class JeugdbesluitController {
     @Body() body: unknown,
   ): Promise<JeugdbesluitBekendgemaakt> {
     const aanvraag = leesId(id);
-    const { versie: gezien } = lees(versieSchema, body);
+    const gezien = lees(gezienSchema, body);
     return metHttpFout(() => this.besluiten.stelVast(gebruiker, aanvraag, gezien));
   }
 }

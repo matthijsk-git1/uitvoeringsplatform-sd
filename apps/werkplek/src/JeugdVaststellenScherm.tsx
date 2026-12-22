@@ -55,9 +55,9 @@ export function JeugdVaststellenScherm({ id }: { id: string }) {
     void laad();
   }, [laad]);
 
-  async function vaststellen(versie: number) {
+  async function vaststellen(gezien: JeugdbesluitTerVaststelling) {
     zetFout('');
-    const uitkomst = await stelJeugdbesluitVast(id, versie).catch(() => undefined);
+    const uitkomst = await stelJeugdbesluitVast(id, gezien).catch(() => undefined);
     if (uitkomst?.soort === 'gedaan') {
       zetStand({ soort: 'bekendgemaakt', uitkomst: uitkomst.antwoord });
     } else {
@@ -75,6 +75,9 @@ export function JeugdVaststellenScherm({ id }: { id: string }) {
     if (uitkomst.soort === 'niet gevonden') return `${NIET_GEDAAN}: het wacht niet (meer) op vaststellen.`;
     if (uitkomst.soort === 'past niet' && uitkomst.reden === 'concept veranderd') {
       return `${NIET_GEDAAN}: de consulent heeft het concept intussen veranderd. Lees de laatste versie als die is aangeboden.`;
+    }
+    if (uitkomst.soort === 'past niet' && uitkomst.reden === 'beoordeling veranderd') {
+      return `${NIET_GEDAAN}: de consulent heeft de beoordeling intussen veranderd. Lees haar opnieuw voordat je vaststelt.`;
     }
     if (uitkomst.soort === 'ongeldig') return `${NIET_GEDAAN}. ${waaromNietVaststellen(uitkomst.reden)}`;
     return weigering(id, uitkomst, NIET_GEDAAN);
@@ -127,7 +130,7 @@ function TerVaststelling({
   onVaststellen,
 }: {
   besluit: JeugdbesluitTerVaststelling;
-  onVaststellen: (versie: number) => Promise<void>;
+  onVaststellen: (gezien: JeugdbesluitTerVaststelling) => Promise<void>;
 }) {
   const [vraag, zetVraag] = useState(false);
   const [bezig, zetBezig] = useState(false);
@@ -136,7 +139,7 @@ function TerVaststelling({
   async function ja() {
     if (bezig) return;
     zetBezig(true);
-    await onVaststellen(b.versie);
+    await onVaststellen(b);
     zetBezig(false);
     zetVraag(false);
   }

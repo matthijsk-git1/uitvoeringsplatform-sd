@@ -63,6 +63,8 @@ export const JEUGDBESLUIT_IN_DE_LIJST_VELDEN = [
 /** Wat de jeugdbesluitvormer ziet: het concept, de beoordeling en wat er over het gezag is vastgelegd. Geen documenten. */
 export interface JeugdbesluitTerVaststelling extends JeugdbesluitInDeLijst {
   readonly versie: number;
+  /** De versie van de beoordeling die bij het aanbieden hoort; vaststellen kan alleen met wat de besluitvormer zag. */
+  readonly beoordelingsversie: number;
   readonly concept: Omit<Besluitinhoud, 'aanbieder'> & { readonly aanbieder: string };
   readonly vast: VasteTekst;
   readonly beoordeling: Beoordeling;
@@ -81,6 +83,7 @@ export interface JeugdbesluitTerVaststelling extends JeugdbesluitInDeLijst {
 export const JEUGDBESLUIT_TER_VASTSTELLING_VELDEN = [
   ...JEUGDBESLUIT_IN_DE_LIJST_VELDEN,
   'versie',
+  'beoordelingsversie',
   'concept',
   'vast',
   'beoordeling',
@@ -185,6 +188,7 @@ export class Jeugdbesluiten {
         datumVanOntvangst: zaak.datumVanOntvangst,
         beslissing: zaak.beslissing,
         versie: concept.versie,
+        beoordelingsversie: beoordeling.versie,
         concept: { ...concept.inhoud, aanbieder: await naamVanAanbieder(opslag, ligt) },
         vast: await vasteTekstVan(opslag, besluitvormer.gemeente),
         beoordeling: beoordeling.beoordeling,
@@ -209,8 +213,8 @@ export class Jeugdbesluiten {
   async stelVast(
     besluitvormer: Jeugdmedewerker,
     id: string,
-    /** De versie die de besluitvormer zag. */
-    gezien: number,
+    /** De versies die de besluitvormer zag. */
+    gezien: Pick<JeugdbesluitTerVaststelling, 'versie' | 'beoordelingsversie'>,
   ): Promise<JeugdbesluitBekendgemaakt> {
     const { gemeente } = besluitvormer;
     const tijdstip = this.nu();
@@ -218,8 +222,13 @@ export class Jeugdbesluiten {
 
     const ligtKlaar = async (opslag: Jeugdwerkopslag): Promise<Aangeboden | { readonly weigering: Error }> => {
       const ligt = await aangeboden(opslag, besluitvormer, id);
-      if ('weigering' in ligt || ligt.concept.versie === gezien) return ligt;
-      return { weigering: new JeugdstandPastNiet('concept veranderd') };
+      if ('weigering' in ligt) return ligt;
+      if (ligt.concept.versie !== gezien.versie) return { weigering: new JeugdstandPastNiet('concept veranderd') };
+      // De beoordeling kan veranderen en opnieuw worden aangeboden bij hetzelfde concept.
+      if (ligt.beoordeling.versie !== gezien.beoordelingsversie) {
+        return { weigering: new JeugdstandPastNiet('beoordeling veranderd') };
+      }
+      return ligt;
     };
     const geweigerd = async (opslag: Jeugdwerkopslag, weigering: Error) => {
       await opslag.schrijfAudit(regel(`${VASTSTELLEN} geweigerd`));

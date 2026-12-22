@@ -273,8 +273,9 @@ Labels: [F] feit met bron, [P] voorstel of eigen productregel, [A] aanname, [Q] 
     motivering. De eenheid en de frequentie komen uit de lijsten van iJw (B-062).
   - De jeugdbesluitvormer stelt vast en maakt bekend, in één handeling. Wie een versie van dit concept opsloeg of aanbood, stelt
     het niet vast.
-  - Het systeem weigert vaststellen, met een auditregel, bij: geen aangeboden concept; een ontbrekend deel; geen bevoegde
-    aanvrager (R-039); geen uitkomst `geen bezwaar gebleken` waar die nodig is (R-040); of geen instemming met het portaal.
+  - Het systeem weigert vaststellen, met een auditregel, bij: geen aangeboden concept; een ontbrekend deel; een concept
+    of een beoordeling die veranderde sinds de besluitvormer haar las [P]; geen bevoegde aanvrager (R-039); geen uitkomst
+    `geen bezwaar gebleken` waar die nodig is (R-040); of geen instemming met het portaal.
   - Slaagt het, dan ontstaan in één transactie het besluit met de dagtekening, een bericht voor de aanvrager en de toewijzing
     (R-044). De beschikking noemt de laatste dag voor bezwaar.
   - Het dossier gaat daarmee **niet** dicht (R-046).

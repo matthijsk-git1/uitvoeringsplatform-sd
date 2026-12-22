@@ -156,7 +156,7 @@ const ROUTES: [string, string, unknown?][] = [
   ['GET', '/teams'],
   ['GET', '/besluiten'],
   ['GET', '/besluiten/JA-1'],
-  ['POST', '/besluiten/JA-1/vaststellen', { versie: 1 }],
+  ['POST', '/besluiten/JA-1/vaststellen', { versie: 1, beoordelingsversie: 1 }],
   ...OP_EEN_AANVRAAG.map(([m, p, b]): [string, string, unknown?] => [m, `/aanvragen/JA-1${p}`, b]),
 ];
 
@@ -282,15 +282,28 @@ describe('de route van de medewerkers van Jeugd', () => {
     });
 
     expect(await vraag('GET', '/besluiten', jamila)).toMatchObject({ status: 200, body: [{ id: 'JA-1' }] });
-    expect(await vraag('GET', '/besluiten/JA-1', jamila)).toMatchObject({ status: 200, body: { versie: 2 } });
+    expect(await vraag('GET', '/besluiten/JA-1', jamila)).toMatchObject({
+      status: 200,
+      body: { versie: 2, beoordelingsversie: 1 },
+    });
     const stelVast = (body: unknown) => vraag('POST', '/besluiten/JA-1/vaststellen', jamila, body);
-    expect(await stelVast({ versie: 1 })).toMatchObject({ status: 409, body: { reden: 'concept veranderd' } });
-    expect((await stelVast({})).status).toBe(400);
-    expect(await stelVast({ versie: 2 })).toMatchObject({
+    expect(await stelVast({ versie: 1, beoordelingsversie: 1 })).toMatchObject({
+      status: 409,
+      body: { reden: 'concept veranderd' },
+    });
+    expect(await stelVast({ versie: 2, beoordelingsversie: 0 })).toMatchObject({
+      status: 409,
+      body: { reden: 'beoordeling veranderd' },
+    });
+    for (const body of [{}, { versie: 2 }, { beoordelingsversie: 1 }]) expect((await stelVast(body)).status).toBe(400);
+    expect(await stelVast({ versie: 2, beoordelingsversie: 1 })).toMatchObject({
       status: 200,
       body: { id: 'JA-1', dagtekening: '2027-02-22', bezwaarTot: '2027-04-05' },
     });
-    expect(await stelVast({ versie: 2 })).toMatchObject({ status: 409, body: { reden: 'al bekendgemaakt' } });
+    expect(await stelVast({ versie: 2, beoordelingsversie: 1 })).toMatchObject({
+      status: 409,
+      body: { reden: 'al bekendgemaakt' },
+    });
     expect(await doe('POST', '/taken/afhandelen', { taak: 'iets' })).toMatchObject({
       status: 422,
       body: { reden: 'onbekende taak' },
@@ -410,7 +423,7 @@ describe('elke route met elke rol (V-J21, V-J23)', () => {
     const wie = await token('u-ander', [rol ?? ''], realm);
     for (const [methode, pad, body] of [
       ['GET', '', undefined],
-      ['POST', '/vaststellen', { versie: 1 }],
+      ['POST', '/vaststellen', { versie: 1, beoordelingsversie: 1 }],
     ] as const) {
       const vanaf = opslag.audit.length;
       const bestaat = await vraag(methode, `/besluiten/JA-1${pad}`, wie, body);

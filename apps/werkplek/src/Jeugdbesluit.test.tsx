@@ -308,7 +308,7 @@ describe('vaststellen en bekendmaken (R-043)', () => {
     expect(verstuurd(EEN)).toEqual([]);
   });
 
-  it('eerst lezen, dan bevestigen, dan pas vaststellen met de versie', async () => {
+  it('eerst lezen, dan bevestigen, dan pas vaststellen met de versies die het scherm toonde', async () => {
     bff.routes[EEN] = ok(terVaststelling);
     bff.routes[VASTSTELLEN] = ok(jeugdbesluitBekendgemaakt);
     een();
@@ -322,7 +322,10 @@ describe('vaststellen en bekendmaken (R-043)', () => {
     expect((await screen.findByText(/^Het besluit is vastgesteld en bekendgemaakt/)).textContent).toMatch(
       /22 februari 2027.*5 april 2027/,
     );
-    expect(verstuurd(VASTSTELLEN)[0]?.body).toEqual({ versie: 2 });
+    expect(verstuurd(VASTSTELLEN)[0]?.body).toEqual({
+      versie: 2,
+      beoordelingsversie: terVaststelling.beoordelingsversie,
+    });
     expect(verstuurd(EEN)).toHaveLength(1);
   });
 
@@ -369,6 +372,31 @@ describe('vaststellen en bekendmaken (R-043)', () => {
     expect(await alarm()).toMatch(/de consulent heeft het concept intussen veranderd/);
     expect(await screen.findByText(/^Dit besluit wacht niet meer op vaststellen/)).toBeTruthy();
     expect(screen.queryByRole('button', { name: VRAAG })).toBeNull();
+  });
+
+  it('de beoordeling intussen veranderd en opnieuw aangeboden (409): eerst de nieuwe lezen', async () => {
+    bff.routes[EEN] = ok(terVaststelling);
+    bff.routes[VASTSTELLEN] = () => {
+      bff.routes[EEN] = ok({
+        ...terVaststelling,
+        beoordelingsversie: terVaststelling.beoordelingsversie + 1,
+        beoordeling: { ...terVaststelling.beoordeling, andereWet: 'Toch een andere wet. (synthetisch)' },
+      });
+      return { status: 409, lichaam: { message: 'x', statusCode: 409, reden: 'beoordeling veranderd' } };
+    };
+    een();
+    await klik(VRAAG);
+    await klik(JA);
+
+    expect(await alarm()).toMatch(/de consulent heeft de beoordeling intussen veranderd/);
+    expect(await screen.findByText('Toch een andere wet. (synthetisch)')).toBeTruthy();
+    expect(screen.queryByText(/bekendgemaakt, met als dagtekening/)).toBeNull();
+    await klik(VRAAG);
+    await klik(JA);
+    await waitFor(() => expect(verstuurd(VASTSTELLEN)).toHaveLength(2));
+    expect(verstuurd(VASTSTELLEN)[1]?.body).toMatchObject({
+      beoordelingsversie: terVaststelling.beoordelingsversie + 1,
+    });
   });
 
   it('bestaat niet of niet voor jou (404): dezelfde zin', async () => {

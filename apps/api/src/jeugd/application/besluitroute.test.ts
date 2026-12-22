@@ -135,7 +135,8 @@ async function aangeboden(id = 'JA-1'): Promise<void> {
 const audit = () => opslag.audit.map(({ regel: r }) => [r.actor, r.handeling, r.objecttype, r.objectId, r.doel]);
 const NEMEN = 'jeugdbesluit nemen';
 const redenVan = (fout: unknown) => (fout instanceof Error && 'reden' in fout ? fout.reden : fout);
-const stelVast = (door = JAMILA, versie = 1, id = 'JA-1') => besluiten.stelVast(door, id, versie);
+const stelVast = (door = JAMILA, versie = 1, id = 'JA-1', beoordelingsversie = 1) =>
+  besluiten.stelVast(door, id, { versie, beoordelingsversie });
 const weigering = (werk: Promise<unknown>) =>
   werk.then(
     () => 'geslaagd',
@@ -205,6 +206,27 @@ describe('het concept', () => {
 });
 
 describe('aanbieden', () => {
+  it('een nieuwe beoordeling bij hetzelfde concept, opnieuw aangeboden: eerst lezen, dan pas vaststellen', async () => {
+    await aangeboden();
+    const gezien = await besluiten.inzien(JAMILA, 'JA-1');
+    expect(gezien).toMatchObject({ versie: 1, beoordelingsversie: 1 });
+    await beoordelen.slaOp(JASMIJN, 'JA-1', 1, { ...BEOORDELING, andereWet: 'Toch wel MERKWOORD' });
+    await voorbereiden.biedAan(JASMIJN, 'JA-1', 1);
+    opslag.audit = [];
+
+    expect(await weigering(besluiten.stelVast(JAMILA, 'JA-1', gezien))).toBe('beoordeling veranderd');
+    expect(opslag.besluiten).toEqual([]);
+    expect(audit()).toEqual([['u-jamila', 'vaststellen en bekendmaken geweigerd', 'jeugdbesluit', 'JA-1', NEMEN]]);
+
+    const opnieuw = await besluiten.inzien(JAMILA, 'JA-1');
+    expect(opnieuw).toMatchObject({
+      versie: 1,
+      beoordelingsversie: 2,
+      beoordeling: { andereWet: 'Toch wel MERKWOORD' },
+    });
+    await expect(besluiten.stelVast(JAMILA, 'JA-1', opnieuw)).resolves.toMatchObject({ id: 'JA-1' });
+  });
+
   it('V-J12: het antwoord noemt precies wat er in de beoordeling ontbreekt', async () => {
     await beoordelen.slaOp(JASMIJN, 'JA-1', 0, { ...BEOORDELING, betrokkenheidKind: '' });
     await woonplaats.legVast(JASMIJN, 'JA-1', { uitkomst: 'in deze gemeente', grond: 'woonadres' });

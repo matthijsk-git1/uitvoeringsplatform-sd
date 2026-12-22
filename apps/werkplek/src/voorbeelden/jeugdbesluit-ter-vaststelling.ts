@@ -20,6 +20,7 @@ export const terVaststelling: JeugdbesluitTerVaststelling = {
   datumVanOntvangst,
   beslissing,
   versie: conceptJeugdbesluit.versie,
+  beoordelingsversie: volledigeBeoordeling.versie,
   concept: { aanbieder: 'Jeugdhulp De Vlinder (synthetisch)', motivering, ingangsdatum, einddatum, omvang },
   vast,
   beoordeling: {

@@ -254,14 +254,16 @@ describe('jeugdhulp met gezamenlijk gezag, van portaal tot werkplek en terug', (
     expect((await aanbieden()).status).toBe(200);
 
     const besluit = `/jeugd/besluiten/${aanvraag}`;
-    expect((await vraag('POST', `${besluit}/vaststellen`, 'jasmijn', { versie: 1 })).status).toBe(404);
+    expect(await vraag('GET', besluit, 'jamila')).toMatchObject({ body: { versie: 1, beoordelingsversie: 2 } });
+    const gezien = { versie: 1, beoordelingsversie: 2 };
+    expect((await vraag('POST', `${besluit}/vaststellen`, 'jasmijn', gezien)).status).toBe(404);
     expect((await vraag('GET', '/jeugd/besluiten', 'jasmijn')).status).toBe(403);
     expect((await vraag('GET', '/besluiten', 'jamila')).status).toBe(403);
     expect(await vraag('GET', '/jeugd/besluiten', 'jamila')).toMatchObject({
       body: expect.arrayContaining([expect.objectContaining({ id: aanvraag })]),
     });
-    expect((await vraag('POST', `${besluit}/vaststellen`, 'jamila', { versie: 1 })).status).toBe(200);
-    expect((await vraag('POST', `${besluit}/vaststellen`, 'jamila', { versie: 1 })).status).toBe(409);
+    expect((await vraag('POST', `${besluit}/vaststellen`, 'jamila', gezien)).status).toBe(200);
+    expect((await vraag('POST', `${besluit}/vaststellen`, 'jamila', gezien)).status).toBe(409);
 
     const bericht = (await eigenBerichten()).find((b) => b.soort === 'besluit');
     expect(await vraag('GET', `/portaal/berichten/${bericht?.id}`, 'edwina')).toMatchObject({ status: 200 });

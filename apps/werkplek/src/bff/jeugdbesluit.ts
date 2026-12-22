@@ -103,6 +103,7 @@ export const jeugdbesluitenSchema = z.array(regelSchema);
 export const jeugdbesluitTerVaststellingSchema = regelSchema
   .extend({
     versie: z.number().int(),
+    beoordelingsversie: z.number().int(),
     concept: z.object({ ...inhoud, aanbieder: z.string() }).strict(),
     vast: vastSchema,
     beoordeling: beoordelingsdelenSchema,
@@ -173,9 +174,17 @@ export async function haalJeugdbesluit(aanvraag: string): Promise<JeugdbesluitTe
   return json(antwoord, jeugdbesluitTerVaststellingSchema);
 }
 
-/** Vaststellen en bekendmaken in één handeling; de API vraagt dan opnieuw wie het gezag heeft. */
+/**
+ * Vaststellen en bekendmaken in één handeling, met de versies van het concept en de beoordeling die het scherm toonde; de API
+ * vraagt dan opnieuw wie het gezag heeft.
+ */
 export const stelJeugdbesluitVast = (
   aanvraag: string,
-  versie: number,
+  { versie, beoordelingsversie }: Pick<JeugdbesluitTerVaststelling, 'versie' | 'beoordelingsversie'>,
 ): Promise<Jeugdhandeling<JeugdbesluitBekendgemaakt>> =>
-  stuurHandeling('POST', `${terVaststelling(aanvraag)}/vaststellen`, { versie }, jeugdbesluitBekendgemaaktSchema);
+  stuurHandeling(
+    'POST',
+    `${terVaststelling(aanvraag)}/vaststellen`,
+    { versie, beoordelingsversie },
+    jeugdbesluitBekendgemaaktSchema,
+  );

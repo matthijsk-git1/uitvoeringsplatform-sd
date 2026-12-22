@@ -433,7 +433,7 @@ TypeScript strict; geen `any` zonder reden in een commentaar.
   `andere ouder` en `kind twaalf geworden` zijn afgeleid en staan in de werkvoorraad en bij de aanvraag. Het besluit (R-043 en R-047 van jeugd,
   migraties 0049 tot en met 0051): `POST .../woonplaats` (`uitkomst`, `grond`), `GET` en `PUT .../besluit` (met `versie`), `POST .../besluit/aanbieden`
   (422 met `ontbreekt` of met `reden` zonder woonplaats in deze gemeente, 409 als het concept veranderde) en `POST .../taken/afhandelen`, voor de
-  consulent van de aanvraag; `GET /jeugd/besluiten`, `GET /jeugd/besluiten/:id` en `POST /jeugd/besluiten/:id/vaststellen` (rol `jeugdbesluitvormer`; nooit wie
+  consulent van de aanvraag; `GET /jeugd/besluiten`, `GET /jeugd/besluiten/:id` en `POST /jeugd/besluiten/:id/vaststellen` (met `versie` en `beoordelingsversie`; rol `jeugdbesluitvormer`; nooit wie
   voorbereidde; het gezag opnieuw getoetst; in één transactie het besluit en het bericht voor de aanvrager). `GET /portaal/berichten` geeft de berichten
   van beide domeinen, elk met `domein`; een bericht van Jeugd opent alleen wie nu bevoegd is. Gezag dat volgens de bron in onderzoek is, telt als niet
   bevoegd (R-039 van jeugd). Testinwoners `kees`, `marieke`, `karolien` (heeft als enige het gezag over haar kind Kyona) en

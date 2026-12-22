@@ -256,7 +256,13 @@ Daarna de toewijzing aan de aanbieder (R-044 en R-045). Edwina en Esmee staan op
 18. Open bij Jasmijn de aanvraag. De kaart **Toewijzing aan de aanbieder** zegt eerst dat het bericht klaarstaat. Ververs na een halve minuut: de
     nagebootste aanbieder heeft het geaccepteerd. Of de hulp is begonnen, weet het systeem niet.
 
-Het sluiten van het dossier is nog niet gebouwd (J9). In de audit staat elke poging, met `namens` als de
+Tot slot het dossier (R-046). De kaart **Dossier en bewaren** zegt wat er nog openstaat; staat er niets meer, dan verschijnt de knop.
+
+19. Kies bij Jasmijn **Dossier sluiten** en lees de vraag. Na **Ja, dossier sluiten** staan er de categorie 8.1.2, twintig jaar en de vroegste dag
+    van vernietigen: twintig jaar na het einde van de toekenning, of na de laatste wijziging als die later is. De aanvraag verdwijnt uit de
+    werkvoorraad. Heropenen kan niet, en een dossier van Jeugd wordt in deze proof of concept niet vernietigd.
+
+In de audit staat elke poging, met `namens` als de
 gemeente het kind kent.
 
 ### Bewaren en vernietigen (werkplek, portaal en de opdrachtregel)

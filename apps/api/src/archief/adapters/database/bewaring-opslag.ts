@@ -1,4 +1,5 @@
 import { type Kysely, sql, type Transaction } from 'kysely';
+import type { Domein } from '../../../autorisatie/domain/doelomschrijving.js';
 import type { Schema } from '../../../database/schema.js';
 import type { GemeenteId } from '../../../gemeente/gemeente.js';
 import type { GemeenteDatabases } from '../../../gemeente/gemeente-databases.js';
@@ -37,7 +38,8 @@ export const OBJECTTYPES_VAN_DE_ZAAK = [
 ] as const;
 
 export const GEEN_ZAAK = [
-  // Een aanvraag jeugdhulp is een zaak van een ander domein, met een eigen bewaring (R-046 van jeugd; stap J9).
+  // Een aanvraag jeugdhulp is een zaak van een ander domein, met een eigen bewaring (R-046 van jeugd):
+  // jeugd/adapters/database/jeugddossier-opslag.ts.
   'jeugdaanvraag',
   'jeugdbeoordeling',
   'jeugddocument',
@@ -99,10 +101,15 @@ function spoorUit(r: Spoorrij): Vastleggingsspoor {
   };
 }
 
-export async function leesCategorieen(db: Kysely<Schema> | Transaction<Schema>): Promise<Bewaarcategorie[]> {
+/** De categorieën van één domein: de termijn van het ene geldt nooit voor het andere (R-046 van jeugd). */
+export async function leesCategorieen(
+  db: Kysely<Schema> | Transaction<Schema>,
+  domein: Domein,
+): Promise<Bewaarcategorie[]> {
   const rijen = await db
     .selectFrom('bewaarcategorie')
     .select(['nummer', 'omschrijving', 'bewaartermijn_jaren', 'grondslag', 'resultaat'])
+    .where('domein', '=', domein)
     .orderBy('nummer')
     .execute();
   return rijen.map(categorieUit);
@@ -185,7 +192,7 @@ export class BewaringOpslag implements Bewaringopslag {
   }
 
   async categorieen(gemeente: GemeenteId): Promise<Bewaarcategorie[]> {
-    return leesCategorieen(this.#databases.voor(gemeente));
+    return leesCategorieen(this.#databases.voor(gemeente), 'wmo');
   }
 
   async zaak(gemeente: GemeenteId, melding: string): Promise<ZaakVoorBewaring | undefined> {

@@ -11,6 +11,7 @@ import type { Woonplaats } from '../domain/woonplaats.js';
 import type { Herverdeelreden, HuidigeToewijzing } from '../domain/toewijzen.js';
 import type { Aanbiedertoewijzingsopslag } from './aanbiedertoewijzingsopslag.js';
 import type { Jeugddocument } from './jeugddocument.js';
+import type { Jeugddossieropslag } from './jeugddossieropslag.js';
 import type { Jeugdbericht } from './jeugdbericht.js';
 import type { Bevoegdheidsvaststelling, Jeugdaanvraag } from './jeugdopslag.js';
 
@@ -28,6 +29,10 @@ export interface LaatsteGezag {
 /** Een aanvraag met wie haar nu heeft; null als ze nog niet is toegewezen. */
 export interface JeugdaanvraagMetToewijzing extends Jeugdaanvraag {
   readonly toewijzing: HuidigeToewijzing | null;
+  /** Wanneer het dossier is gesloten (R-046), als ISO-tijdstip; null zolang het open is. */
+  readonly geslotenOp: string | null;
+  /** Hoeveel antwoorden van de aanbieder er bij het sluiten waren; null zolang het dossier open is. */
+  readonly retourenBijSluiten: number | null;
 }
 
 export interface NieuweToewijzing {
@@ -123,6 +128,8 @@ export interface Taakafsluiting {
   readonly taak: AfTeSluitenTaak;
   /** Welke taak over de toewijzing is afgesloten; null bij een andere soort taak. */
   readonly toewijzingstaak: string | null;
+  /** Bij `retourbericht na sluiten`: hoeveel antwoorden van de aanbieder er toen waren; null bij een andere soort taak. */
+  readonly retourenGezien: number | null;
   /** ISO-tijdstip. */
   readonly tijdstip: string;
 }
@@ -139,7 +146,7 @@ export interface ConsulentVanEenTeam {
   readonly naam: string | null;
 }
 
-export interface Jeugdwerkopslag extends Aanbiedertoewijzingsopslag {
+export interface Jeugdwerkopslag extends Aanbiedertoewijzingsopslag, Jeugddossieropslag {
   /**
    * De lock op het team, dezelfde als die van het beheer: een lidmaatschap eindigt niet terwijl iemand toewijst (ADR-0033;
    * R-023, BH8). Altijd vóór de lock op een aanvraag.

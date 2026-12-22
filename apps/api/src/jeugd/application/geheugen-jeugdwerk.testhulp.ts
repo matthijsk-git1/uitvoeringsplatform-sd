@@ -1,4 +1,5 @@
 import type { AuditRegel } from '../../audit/audittrail.js';
+import type { Bewaarcategorie } from '../../archief/domain/bewaartermijn.js';
 import { MeldingBezet } from '../../bezet/melding-bezet.js';
 import type { GemeenteId } from '../../gemeente/gemeente.js';
 import { kalenderdatum } from '../../kalender/domain/kalenderdatum.js';
@@ -62,7 +63,14 @@ export class GeheugenJeugdwerk implements Jeugdwerktransacties {
   teams: { gemeente: string; id: string; naam: string; leiders: string[]; consulenten: string[] }[] = [];
   namen: Record<string, string> = {};
   personen: Record<string, PersoonInHetKort> = {};
+  /** De berichten waarover de kennisgever klaar is. */
+  gemaild = new Set<string>();
+  sluitingen: Parameters<Jeugdwerkopslag['voegSluitingToe']>[0][] = [];
+  categorieen: Bewaarcategorie[] = [];
   audit: { gemeente: GemeenteId; regel: AuditRegel }[] = [];
+  /** De klok van de audit. */
+  nu = (): string => '2027-03-01T10:00:00.000Z';
+  readonly #auditOp = new WeakMap<AuditRegel, string>();
   readonly aanbieder = new Geheugentoewijzingen();
   bezet = false;
 
@@ -81,6 +89,7 @@ export class GeheugenJeugdwerk implements Jeugdwerktransacties {
       berichten: [...this.berichten],
       vaststellingen: [...this.vaststellingen],
       afsluitingen: [...this.afsluitingen],
+      sluitingen: [...this.sluitingen],
       audit: [...this.audit],
     };
     const terug = this.aanbieder.kopie();
@@ -91,6 +100,11 @@ export class GeheugenJeugdwerk implements Jeugdwerktransacties {
       terug();
       throw fout;
     }
+  }
+
+  schrijfAudit(gemeente: GemeenteId, regel: AuditRegel): void {
+    this.#auditOp.set(regel, this.nu());
+    this.audit.push({ gemeente, regel });
   }
 
   #opslag(gemeente: GemeenteId): Jeugdwerkopslag {
@@ -109,6 +123,7 @@ export class GeheugenJeugdwerk implements Jeugdwerktransacties {
         const laatste = this.toewijzingen
           .filter((t) => t.aanvraag === aanvraag.id)
           .sort((a, b) => b.nummer - a.nummer)[0];
+        const sluiting = this.sluitingen.find((s) => s.aanvraag === aanvraag.id);
         return {
           ...aanvraag,
           toewijzing: laatste
@@ -118,6 +133,8 @@ export class GeheugenJeugdwerk implements Jeugdwerktransacties {
                 opgepakt: this.oppakkingen.some((o) => o.aanvraag === aanvraag.id && o.nummer === laatste.nummer),
               }
             : null,
+          geslotenOp: sluiting?.tijdstip ?? null,
+          retourenBijSluiten: sluiting?.retourenGezien ?? null,
         };
       });
     return {
@@ -227,7 +244,29 @@ export class GeheugenJeugdwerk implements Jeugdwerktransacties {
         eis(`aanvraag:${afsluiting.aanvraag}`);
         this.afsluitingen.push(afsluiting);
       },
-      schrijfAudit: async (regel) => void this.audit.push({ gemeente, regel }),
+      voegSluitingToe: async (sluiting) => {
+        eis(`aanvraag:${sluiting.aanvraag}`);
+        this.sluitingen.push(sluiting);
+      },
+      heeftOpenMail: async (aanvraag) => this.berichten.some((b) => b.aanvraag === aanvraag && !this.gemaild.has(b.id)),
+      bewaarcategorieen: async () => this.categorieen,
+      sporen: async (aanvraag) => {
+        const bij = new Set([aanvraag, ...this.documenten.filter((d) => d.aanvraag === aanvraag).map((d) => d.id)]);
+        for (const t of this.aanbieder.toewijzingen.filter((x) => x.aanvraag === aanvraag)) {
+          bij.add(t.id);
+          for (const b of this.aanbieder.berichten.filter((x) => x.toewijzing === t.id)) bij.add(b.id);
+        }
+        return this.audit
+          .filter((a) => bij.has(a.regel.objectId))
+          .map(({ regel }) => ({
+            tijdstip: this.#auditOp.get(regel) ?? '',
+            handeling: regel.handeling,
+            actortype: 'medewerker',
+            objecttype: regel.objecttype,
+            doel: regel.doel,
+          }));
+      },
+      schrijfAudit: async (regel) => void this.schrijfAudit(gemeente, regel),
     };
   }
 }

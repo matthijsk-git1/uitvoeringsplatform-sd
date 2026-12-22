@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { openTaken, type ToetsBijHandeling } from './taken.js';
+import { openTaken, type ToetsBijHandeling, takenNaSluiten } from './taken.js';
 
 // R-039 en R-040 De open taken van een aanvraag: afgeleid, nooit opgeslagen (ADR-0029).
 const zaak = {
@@ -69,5 +69,19 @@ describe('de open taken van een aanvraag', () => {
     expect(openTaken({ ...zaak, toetsen: alleen, bekendgemaakt: true })).toEqual([]);
     const afgesloten = [{ taak: 'bekendmaking aan de andere ouder', tijdstip: '2027-03-15T10:00:00.000Z' }] as const;
     expect(openTaken({ ...zaak, toetsen, bekendgemaakt: true, afgesloten })).toEqual([]);
+  });
+});
+
+describe('na het sluiten (R-046)', () => {
+  it('alleen een antwoord van de aanbieder dat er bij het sluiten nog niet was, is een taak', () => {
+    expect(takenNaSluiten(0, [0])).toEqual([]);
+    expect(takenNaSluiten(1, [1])).toEqual([]);
+    expect(takenNaSluiten(2, [1])).toEqual(['retourbericht na sluiten']);
+  });
+
+  it('is weg na het afsluiten, tot er weer een antwoord komt', () => {
+    expect(takenNaSluiten(1, [0, 1])).toEqual([]);
+    expect(takenNaSluiten(2, [0, 1])).toEqual(['retourbericht na sluiten']);
+    expect(takenNaSluiten(2, [0, 1, 2])).toEqual([]);
   });
 });

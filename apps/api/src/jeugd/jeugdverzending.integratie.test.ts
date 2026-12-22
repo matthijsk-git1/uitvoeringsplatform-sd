@@ -4,7 +4,11 @@ import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { type Gedrag, NagebootsteKeten } from '../berichtenverkeer/adapters/keten/nagebootste-keten.js';
 import type { Keten } from '../berichtenverkeer/application/keten.js';
 import type { Schema } from '../database/schema.js';
-import { leesConfiguratie, leesKetenverzenderConfiguratie } from '../gemeente/configuratie.js';
+import {
+  leesConfiguratie,
+  leesKetenverzenderConfiguratie,
+  leesTeambeheerConfiguratie,
+} from '../gemeente/configuratie.js';
 import { type GemeenteId, parseGemeente } from '../gemeente/gemeente.js';
 import { GemeenteDatabases } from '../gemeente/gemeente-databases.js';
 import { kiesGezagsbron } from '../personen/adapters/gezagsbron-keuze.js';
@@ -14,12 +18,15 @@ import { TESTINWONERS, TESTKINDEREN } from '../personen/adapters/testinwoners.js
 import { vrijeTestnummers } from '../testhulp/bsn.testhulp.js';
 import { beheerdatabase, laatGezagsbronZeggen, zetJeugdaanvraagKlaar } from '../testhulp/jeugd.testhulp.js';
 import { JeugdverzendOpslag } from './adapters/database/jeugdverzend-opslag.js';
+import { OBJECTTYPES_VAN_HET_DOSSIER } from './adapters/database/jeugddossier-opslag.js';
+import { jeugdOpenWerk } from './adapters/database/open-werk.js';
 import { JeugdwerkOpslag } from './adapters/database/jeugdwerk-opslag.js';
 import { IjwBerichten } from './adapters/ijw/ijw-berichten.js';
 import { IjwXsd } from './adapters/ijw/xsd.js';
 import { jeugdaanwijzingUitDatabase } from './adapters/keten/aanwijzing.js';
 import { Beoordelen } from './application/beoordelen.js';
 import { BesluitVoorbereiden } from './application/besluit-voorbereiden.js';
+import { DossierNietTeSluiten, DossierSluiten } from './application/dossier-sluiten.js';
 import { JeugdstandPastNiet } from './application/eigen-aanvraag.js';
 import { gezin } from './application/geheugen-toewijzing.testhulp.js';
 import { Jeugdbesluiten } from './application/jeugdbesluiten.js';
@@ -50,6 +57,7 @@ let voorbereiden: BesluitVoorbereiden;
 let besluiten: Jeugdbesluiten;
 let opnieuw: ToewijzingOpnieuwVersturen;
 let zaken: JeugdzakenBehandelen;
+let dossier: DossierSluiten;
 let wachtrij: JeugdverzendOpslag;
 
 let nu: string;
@@ -94,6 +102,7 @@ beforeAll(() => {
   besluiten = new Jeugdbesluiten(opslag, { vanDeAanvrager }, berichten, klok, randomUUID);
   opnieuw = new ToewijzingOpnieuwVersturen(opslag, berichten, klok);
   zaken = new JeugdzakenBehandelen(opslag, klok);
+  dossier = new DossierSluiten(opslag, klok);
   wachtrij = new JeugdverzendOpslag(verzenddatabases);
 });
 
@@ -353,5 +362,73 @@ describe('van besluit tot antwoord van de aanbieder op een echte database', () =
     await voorbereiden.sluitTaakAf(JASMIJN, aanvraag, taak);
     expect((await zaak()).taken).toEqual([]);
     await expect(voorbereiden.sluitTaakAf(JASMIJN, aanvraag, taak)).rejects.toBeInstanceOf(JeugdstandPastNiet);
+  });
+
+  it('V-J20: sluiten kan na de mail, twee keer tegelijk geeft één sluiting, en een laat antwoord is een taak', async () => {
+    await maakBekend();
+    await zetGedrag('geen antwoord');
+    await ronde('2027-03-15T10:01:00.000Z');
+    await ronde('2027-03-19T10:00:00.000Z');
+    await voorbereiden.sluitTaakAf(JASMIJN, aanvraag, 'toewijzing: uitgebleven');
+    await expect(dossier.sluit(JASMIJN, aanvraag)).rejects.toEqual(new DossierNietTeSluiten(['mail niet verstuurd']));
+    const mail = await beheer
+      .selectFrom('jeugdbericht')
+      .select('id')
+      .where('aanvraag', '=', aanvraag)
+      .executeTakeFirstOrThrow();
+    const poging = (uitkomst: string, reden: string) => ({
+      bericht: mail.id,
+      tijdstip: nu,
+      uitkomst,
+      reden,
+      voorkeur: null,
+    });
+    await beheer.insertInto('jeugdkennisgeving').values(poging('niet verstuurd', 'geen adres')).execute();
+
+    nu = '2027-03-22T10:00:00.000Z';
+    const twee = await Promise.allSettled([dossier.sluit(JASMIJN, aanvraag), dossier.sluit(JASMIJN, aanvraag)]);
+    expect(twee.map((p) => p.status).sort()).toEqual(['fulfilled', 'rejected']);
+    expect(twee.find((p) => p.status === 'rejected')?.reason).toEqual(new JeugdstandPastNiet('dossier gesloten'));
+    // De audit krijgt de klok van de database: de laatste vastlegging is vandaag, en de hulp eindigt later.
+    expect((await zaken.inzien(JASMIJN, aanvraag)).dossier).toMatchObject({
+      geslotenOp: nu,
+      openstaand: [],
+      bezwaarTot: '2027-04-26',
+      bewaring: { categorie: { nummer: '8.1.2' }, bewaartermijnJaren: 20, vroegsteDagVanVernietigen: '2047-09-30' },
+    });
+    expect(await zaken.werkvoorraad(JASMIJN)).toEqual([]);
+    const teambeheer = new GemeenteDatabases(leesTeambeheerConfiguratie(process.env));
+    try {
+      const open = teambeheer
+        .voor(VLIETDORP)
+        .transaction()
+        .execute((trx) => jeugdOpenWerk(trx, `jeugd-${run}`, JASMIJN.id));
+      expect(await open).toBe(0);
+    } finally {
+      await teambeheer.onModuleDestroy();
+    }
+
+    await zetGedrag('goedkeuren');
+    // Ook als de ronde vóór het sluiten begon en het antwoord pas daarna ophaalde.
+    await ronde('2027-03-22T09:59:30.000Z');
+    expect(await zaken.werkvoorraad(JASMIJN)).toMatchObject([
+      { id: aanvraag, stand: 'gesloten', taken: ['retourbericht na sluiten'] },
+    ]);
+    await voorbereiden.sluitTaakAf(JASMIJN, aanvraag, 'retourbericht na sluiten');
+    expect(await zaken.werkvoorraad(JASMIJN)).toEqual([]);
+  });
+
+  it('elke vastlegging over het dossier telt mee voor de bewaartermijn, ook die over de berichten aan de aanbieder', async () => {
+    await maakBekend();
+    await ronde('2027-03-15T10:01:00.000Z');
+    const soorten = await new JeugdwerkOpslag(databases).binnen(VLIETDORP, async (o) =>
+      (await o.sporen(aanvraag)).map((s) => s.objecttype),
+    );
+    const zonderMailEnDocument = OBJECTTYPES_VAN_HET_DOSSIER.filter(
+      (o) => !['jeugdbericht', 'jeugddocument'].includes(o),
+    );
+    expect(new Set(soorten)).toEqual(new Set(zonderMailEnDocument));
+    const elders = await new JeugdwerkOpslag(databases).binnen(VLIETDORP, (o) => o.sporen(`${aanvraag}-anders`));
+    expect(elders).toEqual([]);
   });
 });

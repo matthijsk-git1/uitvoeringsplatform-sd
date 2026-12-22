@@ -25,6 +25,7 @@ import {
 import { auditregelVanMedewerker, JeugdaanvraagNietGevonden, type Jeugdmedewerker } from './jeugdmedewerker.js';
 import type { Jeugdaanvraag } from './jeugdopslag.js';
 import type { Jeugdwerkopslag, Jeugdwerktransacties } from './jeugdwerkopslag.js';
+import { aantalRetouren } from './jeugddossier.js';
 import { takenVan } from './jeugdzaken-behandelen.js';
 import type { Toewijzingsberichten } from './toewijzingsberichten.js';
 
@@ -210,11 +211,21 @@ export class BesluitVoorbereiden {
       const taak = afTeSluiten(welke);
       if (taak === undefined) return { weigering: new JeugdinvoerGeweigerd('onbekende taak') };
       const tijdstip = this.nu();
+      // Eerst tellen, dan toetsen, zoals bij het sluiten (R-046).
+      const retourenGezien =
+        taak === 'retourbericht na sluiten' ? aantalRetouren(await opslag.aanbiedertoewijzing(id)) : null;
       if (!(await takenVan(opslag, aanvraag, tijdstip)).includes(welke as Jeugdtaak)) {
         return { weigering: new JeugdstandPastNiet('taak staat niet open') };
       }
       const toewijzingstaak = taak === 'toewijzing' ? await openTaakBij(opslag, id) : null;
-      await opslag.voegTaakafsluitingToe({ aanvraag: id, taak, toewijzingstaak, tijdstip, actor: consulent.id });
+      await opslag.voegTaakafsluitingToe({
+        aanvraag: id,
+        taak,
+        toewijzingstaak,
+        retourenGezien,
+        tijdstip,
+        actor: consulent.id,
+      });
       return { klaar: { id, taak: welke } };
     });
   }

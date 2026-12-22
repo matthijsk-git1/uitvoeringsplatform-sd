@@ -249,8 +249,9 @@ describe('migraties 0049 en 0050: het besluit, het bericht en de kennisgeving', 
           .insertInto('jeugdtaakafsluiting')
           .values({ aanvraag: 'JA-0049', taak: naam, tijdstip: TIJDSTIP, actor: 'u-proef' })
           .execute();
-      // `toewijzing` hoort bij een taakrij: `migratie-0052.integratie.test.ts`.
-      for (const naam of AF_TE_SLUITEN_TAKEN.filter((t) => t !== 'toewijzing'))
+      // Twee taken vragen er iets bij: `toewijzing` een taakrij (`migratie-0052.integratie.test.ts`) en een laat antwoord een aantal
+      // (`migratie-0053.integratie.test.ts`).
+      for (const naam of AF_TE_SLUITEN_TAKEN.filter((t) => t !== 'toewijzing' && t !== 'retourbericht na sluiten'))
         expect(await fout(taak(naam)), naam).toBe('');
       expect(await fout(taak('andere ouder'))).toMatch(/taak_geldig/);
       await bericht(trx);

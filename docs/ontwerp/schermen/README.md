@@ -786,6 +786,22 @@ Is de Chromium van Playwright daar een andere versie dan het pakket vraagt, kies
 
 ![Aanvraag jeugdhulp, Geen bericht naar de aanbieder, met de reden: de consulent laat het zelf weten](werkplek/jeugd-aanvraag--toewijzing-zonder-bericht.png)
 
+#### Niets meer open: de vraag voor het sluiten, dat niet terug kan (R-046)
+
+![Aanvraag jeugdhulp, Niets meer open: de vraag voor het sluiten, dat niet terug kan (R-046)](werkplek/jeugd-aanvraag--dossier-sluiten.png)
+
+#### Gesloten: de categorie, de grondslag en de vroegste dag van vernietigen
+
+![Aanvraag jeugdhulp, Gesloten: de categorie, de grondslag en de vroegste dag van vernietigen](werkplek/jeugd-aanvraag--dossier-gesloten.png)
+
+#### Gesloten, maar de gemeente heeft voor Jeugd geen categorie: geen termijn
+
+![Aanvraag jeugdhulp, Gesloten, maar de gemeente heeft voor Jeugd geen categorie: geen termijn](werkplek/jeugd-aanvraag--dossier-zonder-categorie.png)
+
+#### De aanbieder antwoordde pas na het sluiten: één taak, en het dossier blijft dicht
+
+![Aanvraag jeugdhulp, De aanbieder antwoordde pas na het sluiten: één taak, en het dossier blijft dicht](werkplek/jeugd-aanvraag--dossier-laat-antwoord.png)
+
 #### Niet aan jou toegewezen, of het nummer bestaat niet: dezelfde zin
 
 ![Aanvraag jeugdhulp, Niet aan jou toegewezen, of het nummer bestaat niet: dezelfde zin](werkplek/jeugd-aanvraag--niet-gevonden.png)

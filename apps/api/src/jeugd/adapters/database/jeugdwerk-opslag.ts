@@ -15,6 +15,7 @@ import { JEUGD_TEAMROLLEN } from '../../domain/jeugdteam.js';
 import { AF_TE_SLUITEN_TAKEN, GETOETSTE_GEMEENTEHANDELINGEN } from '../../domain/taken.js';
 import { WOONPLAATS_GRONDEN, WOONPLAATS_UITKOMSTEN } from '../../domain/woonplaats.js';
 import { aanbiedertoewijzingsopslagIn } from './aanbiedertoewijzing-opslag.js';
+import { jeugddossieropslagIn } from './jeugddossier-opslag.js';
 import {
   aanvraagUit,
   aanvragenVanJeugd,
@@ -47,7 +48,14 @@ const metToewijzing = (trx: Transaction<Schema>) =>
     .leftJoin('jeugdoppakking as p', (join) =>
       join.onRef('p.aanvraag', '=', 'a.id').onRef('p.nummer', '=', 'nu.nummer'),
     )
-    .select(['nu.nummer as toewijzing', 'nu.consulent as consulent', 'p.nummer as opgepakt'])
+    .leftJoin('jeugdsluiting as s', 's.aanvraag', 'a.id')
+    .select([
+      'nu.nummer as toewijzing',
+      'nu.consulent as consulent',
+      'p.nummer as opgepakt',
+      's.tijdstip as gesloten',
+      's.retouren_gezien',
+    ])
     .orderBy('a.id');
 
 type Rij = Awaited<ReturnType<ReturnType<typeof metToewijzing>['execute']>>[number];
@@ -58,6 +66,8 @@ const uitRij = (rij: Rij) => ({
     rij.toewijzing === null || rij.consulent === null
       ? null
       : { nummer: rij.toewijzing, consulent: rij.consulent, opgepakt: rij.opgepakt !== null },
+  geslotenOp: rij.gesloten?.toISOString() ?? null,
+  retourenBijSluiten: rij.retouren_gezien,
 });
 
 const conceptUit = (rij: Selectable<JeugdbesluitconceptTabel>): Besluitconcept => ({
@@ -84,6 +94,7 @@ function opslagIn(trx: Transaction<Schema>, gemeente: GemeenteId): Jeugdwerkopsl
   };
   return {
     ...aanbiedertoewijzingsopslagIn(trx),
+    ...jeugddossieropslagIn(trx, gemeente),
     // Dezelfde sleutel als het beheer (`beheer-opslag.ts`, BE-T3).
     vergrendelTeam: (team) => vergrendel(`verdelen:${team}`),
     vergrendelAanvraag: (aanvraag) => vergrendel(`jeugdaanvraag:${aanvraag}`),
@@ -382,17 +393,21 @@ function opslagIn(trx: Transaction<Schema>, gemeente: GemeenteId): Jeugdwerkopsl
       (
         await trx
           .selectFrom('jeugdtaakafsluiting')
-          .select(['taak', 'toewijzingstaak', 'tijdstip'])
+          .select(['taak', 'toewijzingstaak', 'retouren_gezien', 'tijdstip'])
           .where('aanvraag', '=', aanvraag)
           .orderBy('tijdstip')
           .execute()
       ).map((r) => ({
         taak: uitLijst(AF_TE_SLUITEN_TAKEN, r.taak),
         toewijzingstaak: r.toewijzingstaak,
+        retourenGezien: r.retouren_gezien,
         tijdstip: r.tijdstip.toISOString(),
       })),
-    voegTaakafsluitingToe: async (afsluiting) => {
-      await trx.insertInto('jeugdtaakafsluiting').values(afsluiting).execute();
+    voegTaakafsluitingToe: async ({ retourenGezien, ...afsluiting }) => {
+      await trx
+        .insertInto('jeugdtaakafsluiting')
+        .values({ ...afsluiting, retouren_gezien: retourenGezien })
+        .execute();
     },
     schrijfAudit: async (regel) => {
       await trx.insertInto('audit').values(auditrij(gemeente, regel)).execute();

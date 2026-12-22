@@ -6,7 +6,7 @@ import { AF_TE_SLUITEN_TAKEN, type Jeugdtaak } from './bff/jeugd';
 import { sluitTaakAf } from './bff/jeugdhandeling';
 import { type Handelprops, useHandeling } from './Jeugdhandeling';
 
-// De open taken bij een aanvraag voor jeugdhulp (R-039, R-040 en R-043 tot en met R-045 van jeugd). De API leidt ze af. Een taak
+// De open taken bij een aanvraag voor jeugdhulp (R-039, R-040 en R-043 tot en met R-046 van jeugd). De API leidt ze af. Een taak
 // verdwijnt vanzelf als er niets meer te doen is; vraagt ze een oordeel dat het systeem niet kan zien, dan sluit de consulent haar
 // hier af.
 
@@ -69,6 +69,11 @@ export const JEUGDTAAK: Record<Jeugdtaak, { naam: string; uitleg: string }> = {
     uitleg:
       'Bij het bekendmaken was er geen geldig bericht te maken. Verstuur de toewijzing opnieuw; lukt dat niet, dan staat erbij wat er mist.',
   },
+  'retourbericht na sluiten': {
+    naam: 'Antwoord na het sluiten',
+    uitleg:
+      'De aanbieder antwoordde nadat het dossier was gesloten. Lees het antwoord bij de toewijzing, en regel zo nodig iets met de aanbieder. Het dossier blijft gesloten.',
+  },
 };
 
 const afTeSluiten = (taak: Jeugdtaak) => AF_TE_SLUITEN_TAKEN.find((t) => t === taak);
@@ -87,7 +92,7 @@ export function JeugdTaken({ zaak, onAfloop }: Handelprops) {
             <Paragraph>
               <strong>{naam}.</strong> {uitleg}
             </Paragraph>
-            {zelf && zaak.stand === 'in behandeling' && (
+            {zelf && (zaak.stand === 'in behandeling' || zaak.stand === 'gesloten') && (
               <Button
                 purpose="secondary"
                 aria-label={`Taak afhandelen: ${naam}`}

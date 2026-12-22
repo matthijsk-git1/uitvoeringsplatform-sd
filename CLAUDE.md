@@ -440,7 +440,11 @@ TypeScript strict; geen `any` zonder reden in een commentaar.
   Aanbieden weigert (422 met `ontbreekt`) als er nu geen geldige JW301 te maken is; het concept heeft daarvoor optioneel `telefoonOuder` en
   `redenNietViaBerichtenverkeer` (dan geen bericht, wel een taak). `POST /jeugd/aanvragen/:id/toewijzing/opnieuw-versturen` (`telefoon`, mag
   leeg; de consulent van de aanvraag, vanuit een open taak: een nieuw bericht met hetzelfde toewijzingsnummer; 409 `niets te versturen` of
-  `bericht nog niet verzonden`, 422; R-045 van jeugd). `GET /portaal/berichten` geeft de berichten
+  `bericht nog niet verzonden`, 422; R-045 van jeugd). `POST /jeugd/aanvragen/:id/sluiten` (de consulent van de aanvraag; 409 `er staat nog iets open`
+  met `openstaand`; niet terug te draaien): daarna geeft elke andere handeling 409 `dossier gesloten`, behalve de blokkade en de taak
+  `retourbericht na sluiten`; `GET /jeugd/aanvragen/:id` geeft in `dossier` wat er openstaat, tot wanneer bezwaar kan, en na het sluiten de
+  bewaring (8.1.2, twintig jaar, nooit eerder begonnen dan de einddatum van de toekenning; R-046 van jeugd, migratie 0053: `bewaarcategorie`
+  per domein). `GET /portaal/berichten` geeft de berichten
   van beide domeinen, elk met `domein`; een bericht van Jeugd opent alleen wie nu bevoegd is. Gezag dat volgens de bron in onderzoek is, telt als niet
   bevoegd (R-039 van jeugd). Testinwoners `kees`, `marieke`, `karolien` (heeft als enige het gezag over haar kind Kyona) en
   `karel` (de andere ouder, zonder gezag), `edwina` en `ewald` (samen het gezag over Esmee) (Vlietdorp) en
@@ -506,7 +510,7 @@ TypeScript strict; geen `any` zonder reden in een commentaar.
   toewijzen en herverdelen (`/team`, rol `teamleider`; met alleen die rol ook op `/`), werk overdragen
   (`/team/overdragen`), de vernietigingslijst met akkoord geven en uitzonderen (`/vernietigingslijst`, rol `teamleider`, R-035; vernietigt niets), het contactmoment (`/contactmoment`, rol `consulent`), teams en medewerkers beheren (`/beheer`,
   rol `beheerder`; met die rol ook op `/`; R-023, ADR-0035), Jeugd met de eigen werkvoorraad (`/jeugd`, rol `jeugdconsulent`), één aanvraag
-  (`/jeugd/aanvragen/:id`, met de andere ouder, de blokkade en de woonplaats; `.../beoordeling`, `.../documenten` en `.../besluit`), het team (`/jeugd/team`, rol `jeugdteamleider`; R-041 van jeugd; wie ook voor de Wmo werkt, wisselt in de kop) en de besluiten die op vaststellen wachten
+  (`/jeugd/aanvragen/:id`, met de andere ouder, de blokkade, de woonplaats, de toewijzing en het dossier sluiten, R-046 van jeugd; `.../beoordeling`, `.../documenten` en `.../besluit`), het team (`/jeugd/team`, rol `jeugdteamleider`; R-041 van jeugd; wie ook voor de Wmo werkt, wisselt in de kop) en de besluiten die op vaststellen wachten
   (`/jeugd/besluiten` en `/jeugd/besluiten/:id`, rol `jeugdbesluitvormer`, R-043 van jeugd), besluit voorbereiden met een aanvraag registreren, het
   concept opslaan en aanbieden, en na het bekendmaken de toewijzing aan de aanbieder (`/meldingen/:id/besluit`, W6, R-025, R-028 en R-031) en Besluiten met toetsen en vaststellen
   (`/besluiten` en `/besluiten/:aanvraag`, rol `toetser` of `besluitvormer`, R-029 en R-030, ADR-0037). De kop toont per

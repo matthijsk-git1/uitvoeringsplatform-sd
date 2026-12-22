@@ -92,6 +92,7 @@ describe('de route: toewijzen, zien, oppakken', () => {
       blokkade: null,
       woonplaats: { houdtTegen: 'woonplaats niet vastgelegd', vastgelegd: null },
       toewijzing: null,
+      dossier: { geslotenOp: null, openstaand: ['besluit niet bekendgemaakt'], bezwaarTot: null, bewaring: null },
     });
     // Openen is geen oppakken.
     expect(opslag.oppakkingen).toEqual([]);

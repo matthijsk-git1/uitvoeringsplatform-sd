@@ -83,6 +83,7 @@ describe('dekking van de routes', () => {
       'JeugdWerkplekController.legWoonplaatsVast',
       'JeugdWerkplekController.pakOp',
       'JeugdWerkplekController.slaBeoordelingOp',
+      'JeugdWerkplekController.sluit',
       'JeugdWerkplekController.wijsToe',
       'JeugdbesluitController.besluit',
       'JeugdbesluitController.biedAan',

@@ -9,6 +9,7 @@ import { Mededeling } from '@uitvoeringsplatform/design-system/mededeling';
 import { useCallback, useEffect, useState } from 'react';
 import { haalJeugdzaak, type Jeugdzaak, pakJeugdaanvraagOp } from './bff/jeugd';
 import { useFocusNa } from './focus-na';
+import { JeugdDossier } from './JeugdDossier';
 import { JeugdGezag, JeugdToegang } from './JeugdGezag';
 import { JeugdTaken } from './JeugdTaken';
 import { JeugdToewijzing } from './JeugdToewijzing';
@@ -149,6 +150,7 @@ export function JeugdzaakScherm({ id }: { id: string }) {
               </ul>
             </Kaart>
             <JeugdToegang zaak={zaak} onAfloop={(b) => void naHandeling(b)} />
+            <JeugdDossier zaak={zaak} onAfloop={(b) => void naHandeling(b)} />
           </div>
         </div>
       )}

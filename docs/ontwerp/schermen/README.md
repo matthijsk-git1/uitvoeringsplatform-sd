@@ -172,9 +172,9 @@ Is de Chromium van Playwright daar een andere versie dan het pakket vraagt, kies
 
 ![Zaak, De einddatum is nog niet te bepalen](werkplek/zaak--zonder-einddatum.png)
 
-#### Met een aanvraag: het einde van het onderzoek en van de beslistermijn (R-027)
+#### Aanvraag ontvangen in het zaakverloop en beide termijnen (R-025, R-027)
 
-![Zaak, Met een aanvraag: het einde van het onderzoek en van de beslistermijn (R-027)](werkplek/zaak--met-aanvraag.png)
+![Zaak, Aanvraag ontvangen in het zaakverloop en beide termijnen (R-025, R-027)](werkplek/zaak--met-aanvraag.png)
 
 #### Na afronding blijft de retourtaak bereikbaar. De eerdere termijnen zijn op verzoek te bekijken.
 

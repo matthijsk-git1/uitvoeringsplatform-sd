@@ -101,7 +101,7 @@ describe('ADR-0024 P6: de velden per antwoord van het doel onderzoek', () => {
       ]),
     );
     expect(MELDING_DETAIL_VELDEN).toEqual({
-      melding: [...WERKVOORRAAD_VELDEN, 'hulpvraag', 'eindeOnderzoekstermijn', 'onderzoek', 'taken'],
+      melding: [...WERKVOORRAAD_VELDEN, 'hulpvraag', 'eindeOnderzoekstermijn', 'aanvraagdatum', 'onderzoek', 'taken'],
       onderzoek: ['uitgevoerdOp', 'dag', 'binnenTermijn'],
       taak: ['id', 'soort', 'correctieverzoek', 'retourbericht', 'status', 'eigenaar'],
     });

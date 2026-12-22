@@ -31,7 +31,8 @@ export const scherm: Scherm = {
     },
     {
       naam: 'hulpvraag-taken-onderzoek-uitgevoerd',
-      beschrijving: 'In behandeling met documentmomenten per dag, een verstrekt verslag en een open correctieverzoek',
+      beschrijving:
+        'In behandeling met documentmomenten, reacties op het verslag en een afgehandeld en een open correctieverzoek',
       adres: adres(meldingInBehandeling.id),
       bff: {
         [`GET /api/meldingen/${meldingInBehandeling.id}`]: ok(meldingInBehandeling),

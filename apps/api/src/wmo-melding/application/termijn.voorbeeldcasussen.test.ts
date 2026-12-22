@@ -64,6 +64,8 @@ function opzet(opslag: GeheugenVerslagopslag, vandaag: Kalenderdatum) {
     teamwerkvoorraad: new TeamwerkvoorraadBekijken(teams, lezer, schrijver, () => vandaag),
     inzien: new MeldingInzien(lezer, schrijver, () => vandaag, {
       inhoud: async (_g, id) => ({
+        reactietijden: [],
+        correctietijden: [],
         documenttijden: [],
         hulpvraag: null,
         eersteVerstrekking: eersteVerstrekking(id),

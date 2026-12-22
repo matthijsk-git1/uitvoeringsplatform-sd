@@ -4,13 +4,12 @@ import { Paragraph } from '@nl-design-system-candidate/paragraph-react/css';
 import { Bevestiging } from '@uitvoeringsplatform/design-system/bevestiging';
 import { Kaart } from '@uitvoeringsplatform/design-system/kaart';
 import { Keuzegroep } from '@uitvoeringsplatform/design-system/keuzegroep';
-import { Mededeling } from '@uitvoeringsplatform/design-system/mededeling';
 import { Veld } from '@uitvoeringsplatform/design-system/veld';
-import { type FormEvent, type ReactNode, useRef, useState } from 'react';
-import { ANDERE_OUDER_UITKOMSTEN, BLOKKADEREDENEN, CONTACTMANIEREN, type Jeugdtaak, type Jeugdzaak } from './bff/jeugd';
-import { blokkeer, hefBlokkadeOp, type Jeugdhandeling, legAndereOuderVast } from './bff/jeugdhandeling';
+import { type FormEvent, useState } from 'react';
+import { ANDERE_OUDER_UITKOMSTEN, BLOKKADEREDENEN, CONTACTMANIEREN, type Jeugdzaak } from './bff/jeugd';
+import { blokkeer, hefBlokkadeOp, legAndereOuderVast } from './bff/jeugdhandeling';
 import { useFocusNa } from './focus-na';
-import { type Veldfout, veldfoutBij, type Veldnaam, weigering } from './jeugdeisen';
+import { type Handelprops, hoofdletter, Knoppen, useHandeling } from './Jeugdhandeling';
 import { datum, tijdstip } from './opmaak';
 
 // Het gezag bij een aanvraag voor jeugdhulp, voor de jeugdconsulent (R-039 en R-040 van jeugd): wat de gezagsbron zei, wat
@@ -34,85 +33,11 @@ const HOUDT_TEGEN: Record<NonNullable<Jeugdzaak['andereOuder']['houdtTegen']>, s
   'bezwaar van de andere ouder': 'De andere ouder heeft bezwaar.',
 };
 
-export const JEUGDTAAK: Record<Jeugdtaak, { naam: string; uitleg: string }> = {
-  'andere ouder': {
-    naam: 'Andere ouder',
-    uitleg: 'De andere ouder met gezag heeft bezwaar of is niet bereikt. Leg vast wat er daarna uitkomt.',
-  },
-  'kind twaalf geworden': {
-    naam: 'Kind twaalf geworden',
-    uitleg:
-      'De ouder kan de aanvraag niet meer in het portaal bekijken. De aanvraag gaat bij de gemeente gewoon door; bespreek haar met het kind en de ouder.',
-  },
-};
-
-const hoofdletter = (tekst: string): string => tekst.charAt(0).toUpperCase() + tekst.slice(1);
-
-export interface GezagProps {
-  zaak: Jeugdzaak;
-  /** De handeling is klaar, of niet zeker: het scherm zegt dit en haalt de aanvraag opnieuw op. */
-  onAfloop: (bericht: { soort: 'info' | 'fout'; tekst: string }) => void;
-}
-
-/** Eén handeling tegelijk; een invoerfout en "bezet" laten het formulier open, met wat er mis is. */
-function useHandeling(aanvraag: string, onAfloop: GezagProps['onAfloop']) {
-  const [bezig, zetBezig] = useState(false);
-  const [veldfout, zetVeldfout] = useState<Veldfout>();
-  const [mededeling, zetMededeling] = useState('');
-  const formulier = useRef<HTMLFormElement>(null);
-
-  /** Geeft terug of het formulier dicht kan. */
-  async function doe(
-    werk: () => Promise<Jeugdhandeling<unknown>>,
-    { gedaan, nietGedaan }: { gedaan: string; nietGedaan: string },
-  ): Promise<boolean> {
-    // De knop blijft bij aria-disabled te gebruiken; blokkeer ook een tweede klik.
-    if (bezig) return false;
-    zetBezig(true);
-    zetVeldfout(undefined);
-    zetMededeling('');
-    const uitkomst = await werk().catch(() => undefined);
-    zetBezig(false);
-    if (uitkomst === undefined) {
-      zetMededeling(`${nietGedaan}. Probeer het opnieuw.`);
-      return false;
-    }
-    if (uitkomst.soort === 'gedaan') {
-      onAfloop({ soort: 'info', tekst: gedaan });
-      return true;
-    }
-    if (uitkomst.soort === 'ongeldig') {
-      const fout = veldfoutBij(uitkomst.reden);
-      zetVeldfout(fout);
-      zetMededeling(fout ? `${nietGedaan}. Kijk bij het veld wat er mist.` : `${nietGedaan}: ${uitkomst.reden}.`);
-      if (fout) formulier.current?.querySelector<HTMLElement>(`[data-veld="${fout.veld}"] input`)?.focus();
-      return false;
-    }
-    const tekst = weigering(aanvraag, uitkomst, nietGedaan);
-    if (uitkomst.soort === 'bezet') {
-      zetMededeling(tekst);
-      return false;
-    }
-    onAfloop({ soort: 'fout', tekst });
-    return true;
-  }
-
-  const foutBij = (veld: Veldnaam) => (veldfout?.veld === veld ? veldfout.tekst : undefined);
-  const melding: ReactNode = mededeling && (
-    <Mededeling soort="fout" rol="alert">
-      {mededeling}
-    </Mededeling>
-  );
-  return { bezig, doe, foutBij, melding, formulier };
-}
-
-export function JeugdGezag({ zaak, onAfloop }: GezagProps) {
+/** Wat de gezagsbron zei en wat er over de andere ouder is vastgelegd; alleen lezen, ook voor de jeugdbesluitvormer. */
+export function Gezagsgegevens({ zaak }: { zaak: Pick<Jeugdzaak, 'gezag' | 'andereOuder'> }) {
   const { nodig, houdtTegen, uitkomsten } = zaak.andereOuder;
-  const [open, zetOpen] = useState(false);
-  const focusNa = useFocusNa();
-  const KNOP = 'andere-ouder-vastleggen';
   return (
-    <Kaart variant="overzicht" titel="Gezag">
+    <>
       <dl className="uitvoeringsplatform-gegevens">
         <dt>Volgens de gezagsbron</dt>
         <dd>
@@ -121,6 +46,12 @@ export function JeugdGezag({ zaak, onAfloop }: GezagProps) {
         <dt>Andere ouder nodig voor het besluit</dt>
         <dd>{nodig ? 'ja' : 'nee'}</dd>
       </dl>
+      {zaak.gezag?.inOnderzoek && (
+        <Paragraph>
+          Dit gezag is volgens de bron in onderzoek. Zolang dat zo is, kan de ouder in het portaal niets voor dit kind,
+          en kan het besluit niet worden vastgesteld.
+        </Paragraph>
+      )}
       {houdtTegen !== null && (
         <Paragraph>
           {HOUDT_TEGEN[houdtTegen]} Het besluit kan pas worden vastgesteld als is vastgelegd dat er geen bezwaar is
@@ -139,6 +70,18 @@ export function JeugdGezag({ zaak, onAfloop }: GezagProps) {
           ))}
         </ol>
       )}
+    </>
+  );
+}
+
+export function JeugdGezag({ zaak, onAfloop }: Handelprops) {
+  const { nodig, uitkomsten } = zaak.andereOuder;
+  const [open, zetOpen] = useState(false);
+  const focusNa = useFocusNa();
+  const KNOP = 'andere-ouder-vastleggen';
+  return (
+    <Kaart variant="overzicht" titel="Gezag">
+      <Gezagsgegevens zaak={zaak} />
       {zaak.stand === 'in behandeling' && (nodig || uitkomsten.length > 0) && !open && (
         <Button id={KNOP} purpose="secondary" onClick={() => zetOpen(true)}>
           Uitkomst over de andere ouder vastleggen
@@ -161,7 +104,7 @@ export function JeugdGezag({ zaak, onAfloop }: GezagProps) {
   );
 }
 
-function AndereOuderFormulier({ zaak, onAfloop, onAnnuleren }: GezagProps & { onAnnuleren: () => void }) {
+function AndereOuderFormulier({ zaak, onAfloop, onAnnuleren }: Handelprops & { onAnnuleren: () => void }) {
   const { bezig, doe, foutBij, melding, formulier } = useHandeling(zaak.id, onAfloop);
   const [uitkomst, zetUitkomst] = useState('');
   const [dag, zetDag] = useState('');
@@ -225,13 +168,13 @@ function AndereOuderFormulier({ zaak, onAfloop, onAnnuleren }: GezagProps & { on
 }
 
 /** Een blokkade: de aanvrager mag in het portaal niets meer voor dit kind, wat de gezagsbron ook zegt (R-039). */
-export function JeugdToegang({ zaak, onAfloop }: GezagProps) {
+export function JeugdToegang({ zaak, onAfloop }: Handelprops) {
   const [open, zetOpen] = useState(false);
   const focusNa = useFocusNa();
   const KNOP = 'toegang-aanvrager';
   const { blokkade } = zaak;
 
-  const klaar: GezagProps['onAfloop'] = (bericht) => {
+  const klaar: Handelprops['onAfloop'] = (bericht) => {
     zetOpen(false);
     onAfloop(bericht);
   };
@@ -273,7 +216,7 @@ export function JeugdToegang({ zaak, onAfloop }: GezagProps) {
   );
 }
 
-function BlokkadeFormulier({ zaak, onAfloop, onAnnuleren }: GezagProps & { onAnnuleren: () => void }) {
+function BlokkadeFormulier({ zaak, onAfloop, onAnnuleren }: Handelprops & { onAnnuleren: () => void }) {
   const { bezig, doe, foutBij, melding, formulier } = useHandeling(zaak.id, onAfloop);
   const [reden, zetReden] = useState('');
 
@@ -307,7 +250,7 @@ function BlokkadeFormulier({ zaak, onAfloop, onAnnuleren }: GezagProps & { onAnn
   );
 }
 
-function Opheffen({ zaak, onAfloop, onAnnuleren }: GezagProps & { onAnnuleren: () => void }) {
+function Opheffen({ zaak, onAfloop, onAnnuleren }: Handelprops & { onAnnuleren: () => void }) {
   const { bezig, doe, melding } = useHandeling(zaak.id, onAfloop);
   return (
     <>
@@ -330,14 +273,3 @@ function Opheffen({ zaak, onAfloop, onAnnuleren }: GezagProps & { onAnnuleren: (
     </>
   );
 }
-
-const Knoppen = ({ bezig, ja, onAnnuleren }: { bezig: boolean; ja: string; onAnnuleren: () => void }) => (
-  <div className="uitvoeringsplatform-verslag__knoppen">
-    <Button type="submit" purpose="primary" disabled={bezig}>
-      {ja}
-    </Button>
-    <Button type="button" purpose="secondary" disabled={bezig} onClick={() => !bezig && onAnnuleren()}>
-      Annuleren
-    </Button>
-  </div>
-);

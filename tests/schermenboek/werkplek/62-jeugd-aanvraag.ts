@@ -2,21 +2,29 @@ import { jeugdconsulent } from '../../../apps/werkplek/src/voorbeelden/ik.ts';
 import {
   jeugdzaak,
   jeugdzaakGeblokkeerd,
+  jeugdzaakInAndereGemeente,
   jeugdzaakInBehandeling,
+  jeugdzaakInOnderzoek,
   jeugdzaakMetAndereOuder,
   jeugdzaakMetBezwaar,
+  jeugdzaakMetWoonplaats,
+  jeugdzaakNaHetBesluit,
   jeugdzaakZonderBezwaar,
 } from '../../../apps/werkplek/src/voorbeelden/jeugdzaak.ts';
 import { ok, type Scherm } from '../scherm.ts';
 
 // Eén aanvraag voor jeugdhulp, voor de jeugdconsulent bij wie ze ligt (R-041 van jeugd): de hulpvraag, het kind, de
 // ouder die aanvroeg, het gezag en de beslistermijn. Met gezamenlijk gezag legt de consulent vast wat er over de andere ouder
-// bekend is (R-040), en een blokkade houdt de ouder in het portaal tegen (R-039). Zonder toegang hetzelfde als bij een nummer
+// bekend is (R-040), en een blokkade houdt de ouder in het portaal tegen (R-039). Vóór het besluit legt hij vast waar het
+// kind zijn woonplaats heeft (R-047). Zonder toegang hetzelfde als bij een nummer
 // dat niet bestaat.
 
 const ZAAK = `GET /api/jeugd/aanvragen/${jeugdzaak.id}`;
 const ADRES = `/jeugd/aanvragen/${jeugdzaak.id}`;
 const ANDERE_OUDER = `POST /api/jeugd/aanvragen/${jeugdzaak.id}/andere-ouder`;
+const WOONPLAATS = `POST /api/jeugd/aanvragen/${jeugdzaak.id}/woonplaats`;
+const AFHANDELEN = `POST /api/jeugd/aanvragen/${jeugdzaak.id}/taken/afhandelen`;
+const BEKENDMAKING = 'bekendmaking aan de andere ouder';
 const VASTLEGGEN = 'Uitkomst over de andere ouder vastleggen';
 
 export const scherm: Scherm = {
@@ -36,6 +44,14 @@ export const scherm: Scherm = {
       adres: ADRES,
       bff: { [ZAAK]: ok(jeugdzaakInBehandeling) },
       klaar: (pagina) => pagina.getByText('in behandeling', { exact: true }),
+    },
+    {
+      naam: 'gezag-in-onderzoek',
+      beschrijving:
+        'De bron zegt dat het gezag in onderzoek is: de ouder kan in het portaal niets, en de consulent ziet waarom',
+      adres: ADRES,
+      bff: { [ZAAK]: ok(jeugdzaakInOnderzoek) },
+      klaar: (pagina) => pagina.getByText(/^Dit gezag is volgens de bron in onderzoek\./),
     },
     {
       naam: 'andere-ouder-nodig',
@@ -101,6 +117,61 @@ export const scherm: Scherm = {
       adres: ADRES,
       bff: { [ZAAK]: ok(jeugdzaakGeblokkeerd) },
       klaar: (pagina) => pagina.getByRole('button', { name: 'Blokkade opheffen' }),
+    },
+    {
+      naam: 'woonplaats-vastleggen',
+      beschrijving: 'De woonplaats van het kind vastleggen: waar, en waarop dat rust (R-047)',
+      adres: ADRES,
+      bff: { [ZAAK]: ok(jeugdzaakInBehandeling) },
+      handeling: (pagina) => pagina.getByRole('button', { name: 'Woonplaats vastleggen' }).click(),
+      klaar: (pagina) => pagina.getByRole('form', { name: 'Woonplaats van het kind' }),
+    },
+    {
+      naam: 'woonplaats-vastgelegd',
+      beschrijving: 'De woonplaats vastgelegd in deze gemeente: niets houdt het aanbieden daarop nog tegen',
+      adres: ADRES,
+      bff: {
+        [ZAAK]: (eerder) => ok(eerder.includes(WOONPLAATS) ? jeugdzaakMetWoonplaats : jeugdzaakInBehandeling),
+        [WOONPLAATS]: ok({ id: jeugdzaak.id, uitkomst: 'in deze gemeente' }),
+      },
+      async handeling(pagina) {
+        await pagina.getByRole('button', { name: 'Woonplaats vastleggen' }).click();
+        await pagina.getByRole('radio', { name: 'In deze gemeente' }).check();
+        await pagina.getByRole('radio', { name: 'Het woonadres van het kind' }).check();
+        await pagina.getByRole('button', { name: 'Vastleggen', exact: true }).click();
+      },
+      klaar: (pagina) => pagina.getByRole('button', { name: 'Woonplaats opnieuw vastleggen' }),
+    },
+    {
+      naam: 'andere-gemeente',
+      beschrijving: 'Het kind heeft zijn woonplaats in een andere gemeente: deze gemeente kan niet besluiten',
+      adres: ADRES,
+      bff: { [ZAAK]: ok(jeugdzaakInAndereGemeente) },
+      klaar: (pagina) => pagina.getByText(/^Het kind heeft zijn woonplaats in een andere gemeente\./),
+    },
+    {
+      naam: 'na-het-besluit',
+      beschrijving: 'Het besluit is bekendgemaakt: twee taken die de consulent zelf afsluit',
+      adres: ADRES,
+      bff: { [ZAAK]: ok(jeugdzaakNaHetBesluit) },
+      klaar: (pagina) => pagina.getByRole('button', { name: 'Taak afhandelen: Bevoegdheid veranderd' }),
+    },
+    {
+      naam: 'taak-afgehandeld',
+      beschrijving: 'Eén taak afgehandeld: de bevestiging, en de andere blijft staan',
+      adres: ADRES,
+      bff: {
+        [ZAAK]: (eerder) =>
+          ok(
+            eerder.includes(AFHANDELEN)
+              ? { ...jeugdzaakNaHetBesluit, taken: ['bevoegdheid veranderd'] }
+              : jeugdzaakNaHetBesluit,
+          ),
+        [AFHANDELEN]: ok({ id: jeugdzaak.id, taak: BEKENDMAKING }),
+      },
+      handeling: (pagina) =>
+        pagina.getByRole('button', { name: 'Taak afhandelen: Bekendmaking aan de andere ouder' }).click(),
+      klaar: (pagina) => pagina.getByRole('status').getByText(/is afgehandeld\.$/),
     },
     {
       naam: 'niet-gevonden',

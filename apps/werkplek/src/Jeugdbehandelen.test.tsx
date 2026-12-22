@@ -10,6 +10,7 @@ import {
   jeugdzaak,
   jeugdzaakGeblokkeerd,
   jeugdzaakInBehandeling,
+  jeugdzaakInOnderzoek,
   jeugdzaakMetAndereOuder,
   jeugdzaakMetBezwaar,
   jeugdzaakZonderBezwaar,
@@ -55,6 +56,14 @@ describe('de andere ouder met gezag (R-040)', () => {
     expect(await screen.findByText(/^Eén ouder heeft het gezag \(8 februari 2027/)).toBeTruthy();
     expect(screen.queryByRole('button', { name: VASTLEGGEN })).toBeNull();
     expect(screen.queryByText(/kan pas worden vastgesteld/)).toBeNull();
+  });
+
+  it('V-J25: het gezag is in onderzoek: wat de bron zei, en wat dat betekent voor de ouder en het besluit', async () => {
+    bff.routes[ZAAK] = ok(jeugdzaakInOnderzoek);
+    open();
+
+    expect(await screen.findByText(/^Eén ouder heeft het gezag \(16 februari 2027/)).toBeTruthy();
+    expect(screen.getByText(/^Dit gezag is volgens de bron in onderzoek\./)).toBeTruthy();
   });
 
   it('nog niet opgepakt: het gezag staat er, zonder knoppen om iets vast te leggen', async () => {

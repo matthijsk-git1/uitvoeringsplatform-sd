@@ -14,6 +14,7 @@ import {
 } from '../../application/jeugdzaken-behandelen.js';
 import { Beoordelen, type BeoordelingVoorDeConsulent } from '../../application/beoordelen.js';
 import { GezagBehandelen } from '../../application/gezag-behandelen.js';
+import { WoonplaatsVastleggen } from '../../application/woonplaats-vastleggen.js';
 import type { Jeugdstand } from '../../domain/toewijzen.js';
 import { lees, leesId, metHttpFout } from './werkplek-verzoek.js';
 
@@ -39,6 +40,7 @@ const beoordelingSchema = z.strictObject({
   betrokkenheidKind: onderdeel,
   verantwoordelijke: onderdeel,
 });
+const woonplaatsSchema = z.strictObject({ uitkomst: keuze, grond: keuze });
 const blokkadeSchema = z.strictObject({ reden: keuze });
 
 /**
@@ -52,6 +54,7 @@ export class JeugdWerkplekController {
     @Inject(JeugdwerkVerdelen) private readonly werk: JeugdwerkVerdelen,
     @Inject(GezagBehandelen) private readonly gezag: GezagBehandelen,
     @Inject(Beoordelen) private readonly beoordelen: Beoordelen,
+    @Inject(WoonplaatsVastleggen) private readonly woonplaats: WoonplaatsVastleggen,
   ) {}
 
   @Get('werkvoorraad')
@@ -131,6 +134,20 @@ export class JeugdWerkplekController {
     const aanvraag = leesId(id);
     const invoer = lees(andereOuderSchema, body);
     return metHttpFout(() => this.gezag.legAndereOuderVast(gebruiker, aanvraag, invoer));
+  }
+
+  /** In welke gemeente het kind zijn woonplaats heeft, en op welke grond (R-047); de laatste vastlegging telt. */
+  @Post('aanvragen/:id/woonplaats')
+  @HttpCode(200)
+  @ToegangInUseCase()
+  legWoonplaatsVast(
+    @HuidigeGebruiker() gebruiker: Gebruiker,
+    @Param('id') id: unknown,
+    @Body() body: unknown,
+  ): Promise<{ readonly id: string; readonly uitkomst: string }> {
+    const aanvraag = leesId(id);
+    const invoer = lees(woonplaatsSchema, body);
+    return metHttpFout(() => this.woonplaats.legVast(gebruiker, aanvraag, invoer));
   }
 
   /** De aanvrager mag vanaf het volgende verzoek niets meer voor dit kind (R-039). */

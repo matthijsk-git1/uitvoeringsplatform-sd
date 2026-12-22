@@ -84,6 +84,9 @@ export class Beoordelen {
       id,
       'opslaan',
       async (opslag) => {
+        // Wat aan het besluit ten grondslag lag, blijft zoals het was (R-043).
+        const { bekendmaking } = await opslag.besluitstukken(id);
+        if (bekendmaking !== undefined) return { weigering: new JeugdstandPastNiet('al bekendgemaakt') };
         const toets = toetsBeoordeling(invoer);
         if (!toets.geldig) return { weigering: new JeugdinvoerGeweigerd(toets.fout) };
         const laatste = (await opslag.laatsteBeoordeling(id))?.versie ?? 0;

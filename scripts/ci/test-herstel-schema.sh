@@ -90,13 +90,13 @@ kennisgever_ronde() {
     const { leesKennisgeverConfiguratie } = await import(dist + '/gemeente/configuratie.js');
     const { GemeenteDatabases } = await import(dist + '/gemeente/gemeente-databases.js');
     const { KennisgevingOpslag } = await import(dist + '/wmo-melding/adapters/database/kennisgeving-opslag.js');
-    const { Kennisgever } = await import(dist + '/wmo-melding/application/kennisgever.js');
+    const { Kennisgever } = await import(dist + '/kennisgeving/application/kennisgever.js');
     const configuratie = leesKennisgeverConfiguratie(process.env);
     const databases = new GemeenteDatabases(configuratie);
     const mails = [];
     try {
       const mailer = { verstuur: async (mail) => void mails.push(mail) };
-      const kennisgever = new Kennisgever(new KennisgevingOpslag(databases), mailer, () => 'Proef',
+      const kennisgever = new Kennisgever([new KennisgevingOpslag(databases)], mailer, () => 'Proef',
         'https://portaal.example');
       const verslag = await kennisgever.ronde(configuratie.gemeenten[0].gemeente, new Date().toISOString());
       console.log('mails ' + mails.length + ' niet-verstuurd ' + verslag.nietVerstuurd);

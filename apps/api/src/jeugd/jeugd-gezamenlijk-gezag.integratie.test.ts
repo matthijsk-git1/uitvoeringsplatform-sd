@@ -1,4 +1,5 @@
 import 'reflect-metadata';
+import { randomUUID } from 'node:crypto';
 import type { INestApplication, LoggerService } from '@nestjs/common';
 import { Test } from '@nestjs/testing';
 import type { Kysely } from 'kysely';
@@ -6,13 +7,19 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { AppModule } from '../app.module.js';
 import { pasInstellingenToe } from '../app-instellingen.js';
 import type { Schema } from '../database/schema.js';
+import { leesKennisgeverConfiguratie } from '../gemeente/configuratie.js';
+import { parseGemeente } from '../gemeente/gemeente.js';
+import { GemeenteDatabases } from '../gemeente/gemeente-databases.js';
+import { Kennisgever, type Mail } from '../kennisgeving/application/kennisgever.js';
+import { kiesGezagsbron } from '../personen/adapters/gezagsbron-keuze.js';
 import { TESTINWONERS, TESTKINDEREN } from '../personen/adapters/testinwoners.js';
 import { beheerdatabase, laatGezagsbronZeggen, TESTTEAM_JEUGD, zetJeugdteam } from '../testhulp/jeugd.testhulp.js';
 import { meldAan, type TestGebruiker } from '../testhulp/keycloak.testhulp.js';
+import { JeugdkennisgevingOpslag } from './adapters/database/jeugdkennisgeving-opslag.js';
 
 // Van portaal tot werkplek en terug, met gezamenlijk gezag, tegen de echte Keycloak, database en objectopslag (job omgeving;
-// R-037 tot en met R-042 van jeugd). Edwina en Ewald hebben samen het gezag over Esmee; Edwina vraagt aan. Eigen aanvraag per
-// run; het lidmaatschap van het gedeelde Jeugdteam gaat er na afloop alleen af als deze run het maakte (LES-0011).
+// R-037 tot en met R-043 en R-047 van jeugd). Edwina en Ewald hebben samen het gezag over Esmee; Edwina vraagt aan. Eigen aanvraag per
+// run; de kennisgever draait met zijn eigen rol en een mailer die alleen onthoudt; het lidmaatschap van het gedeelde Jeugdteam gaat er na afloop alleen af als deze run het maakte (LES-0011).
 const log: string[] = [];
 const vang = (...delen: unknown[]) => void log.push(delen.map(String).join(' '));
 const vanger: LoggerService = { log: vang, error: vang, warn: vang, debug: vang, verbose: vang };
@@ -28,6 +35,7 @@ let gebruikers: Record<string, TestGebruiker>;
 let app: INestApplication;
 let basis: string;
 let aanvraag: string;
+let kennisgeverDatabases: GemeenteDatabases;
 const toegevoegd: string[] = [];
 
 const idVan = (naam: string): string => gebruikers[naam]?.id ?? '';
@@ -41,6 +49,7 @@ beforeAll(async () => {
     ['vlietdorp', 'ewald'],
     ['vlietdorp', 'joost'],
     ['vlietdorp', 'jasmijn'],
+    ['vlietdorp', 'jamila'],
   ]);
   for (const [naam, rol] of LEDEN) {
     const nieuw = await beheer
@@ -51,6 +60,7 @@ beforeAll(async () => {
       .executeTakeFirst();
     if (nieuw) toegevoegd.push(nieuw.medewerker);
   }
+  kennisgeverDatabases = new GemeenteDatabases(leesKennisgeverConfiguratie(process.env));
   const module = await Test.createTestingModule({ imports: [AppModule] }).compile();
   app = module.createNestApplication({ logger: vanger });
   pasInstellingenToe(app);
@@ -60,6 +70,7 @@ beforeAll(async () => {
 
 afterAll(async () => {
   await app?.close();
+  await kennisgeverDatabases?.onModuleDestroy();
   if (beheer) await laatGezagsbronZeggen(beheer, KIND);
   if (toegevoegd.length > 0) {
     await beheer
@@ -86,6 +97,30 @@ async function vraag(methode: string, pad: string, gebruiker: string, body?: unk
   return { status: antwoord.status, body: (await antwoord.json()) as unknown };
 }
 
+/** Eén ronde van de kennisgever met de rol kennisgever_vlietdorp; geeft de mails aan dit adres. */
+async function kennisgeverRonde(adres: string): Promise<Mail[]> {
+  const mails: Mail[] = [];
+  const kennisgever = new Kennisgever(
+    [
+      new JeugdkennisgevingOpslag(
+        kennisgeverDatabases,
+        kiesGezagsbron({ GEZAGSBRON: 'nagebootst' }, kennisgeverDatabases),
+        randomUUID,
+      ),
+    ],
+    { verstuur: async (mail) => void mails.push(mail) },
+    () => 'Vlietdorp',
+    'https://portaal.example',
+  );
+  await kennisgever.ronde(parseGemeente('vlietdorp', ['vlietdorp']), new Date().toISOString());
+  return mails.filter((mail) => mail.aan === adres);
+}
+
+const eigenBerichten = async () =>
+  (
+    (await vraag('GET', '/portaal/berichten', 'edwina')).body as { id: string; aanvraag?: string; soort: string }[]
+  ).filter((b) => b.aanvraag === aanvraag);
+
 const zaak = (pad = '') => `/jeugd/aanvragen/${aanvraag}${pad}`;
 const eigen = (pad = '') => `/portaal/jeugd/aanvragen/${aanvraag}${pad}`;
 
@@ -101,6 +136,7 @@ describe('jeugdhulp met gezamenlijk gezag, van portaal tot werkplek en terug', (
       kind: (kinderen.body as { sleutel: string }[])[0]?.sleutel,
       voorziening: 'jeugdhulp-ambulant',
       hulpvraag: 'Synthetische hulpvraag MERKWOORD',
+      instemmingPortaal: true,
     });
     expect(ingediend.status).toBe(201);
     aanvraag = (ingediend.body as { id: string }).id;
@@ -178,6 +214,86 @@ describe('jeugdhulp met gezamenlijk gezag, van portaal tot werkplek en terug', (
     expect(await vraag('GET', '/portaal/jeugd/kinderen', 'ewald')).toMatchObject({ body: [{ voornaam: 'Esmee' }] });
     expect((await vraag('POST', zaak('/blokkade/opheffen'), 'jasmijn', {})).status).toBe(200);
     expect((await vraag('GET', eigen(), 'edwina')).status).toBe(200);
+  });
+
+  it('een ontvangstbevestiging staat bij de berichten van Edwina, en de kennisgever mailt haar daarover', async () => {
+    const adres = `edwina.${randomUUID()}@example.org`;
+    expect((await vraag('PUT', '/portaal/kennisgeving', 'edwina', { adres, wilKennisgeving: true })).status).toBe(200);
+    const [bericht] = await eigenBerichten();
+    expect(bericht).toMatchObject({ soort: 'ontvangstbevestiging', domein: 'jeugd' });
+    const mails = await kennisgeverRonde(adres);
+    const deze = mails.filter((mail) => mail.tekst.includes(`/berichten/${bericht?.id}`));
+    expect(deze).toHaveLength(1);
+    expect(deze[0]?.tekst).not.toMatch(/Esmee|MERKWOORD|jeugd/i);
+    expect(await kennisgeverRonde(adres)).toEqual([]);
+  });
+
+  it('Jasmijn legt de woonplaats vast, bereidt voor en biedt aan; alleen Jamila stelt vast (V-J13, V-J14)', async () => {
+    const beoordeling = Object.fromEntries(
+      ['hulpvraag', 'problemen', 'nodigeHulp', 'eigenMogelijkheden', 'andereWet', 'betrokkenheidKind'].map((veld) => [
+        veld,
+        'Synthetisch MERKWOORD',
+      ]),
+    );
+    const beoordeeld = { ...beoordeling, versie: 1, verantwoordelijke: 'jeugdprofessional' };
+    expect((await vraag('PUT', zaak('/beoordeling'), 'jasmijn', beoordeeld)).status).toBe(200);
+    const concept = {
+      versie: 0,
+      aanbieder: 'aanbieder-vlietdorp',
+      motivering: 'Synthetisch MERKWOORD',
+      ingangsdatum: '2027-04-01',
+      einddatum: '2027-09-30',
+      omvang: { volume: 2, eenheid: 'uur', frequentie: 'per week' },
+    };
+    expect(await vraag('PUT', zaak('/besluit'), 'jasmijn', concept)).toMatchObject({ status: 200 });
+    const aanbieden = () => vraag('POST', zaak('/besluit/aanbieden'), 'jasmijn', { versie: 1 });
+    // Zonder woonplaats kan het niet (R-047).
+    expect(await aanbieden()).toMatchObject({ status: 422, body: { reden: 'woonplaats niet vastgelegd' } });
+    const woonplaats = { uitkomst: 'in deze gemeente', grond: 'woonadres' };
+    expect((await vraag('POST', zaak('/woonplaats'), 'jasmijn', woonplaats)).status).toBe(200);
+    expect((await aanbieden()).status).toBe(200);
+
+    const besluit = `/jeugd/besluiten/${aanvraag}`;
+    expect(await vraag('GET', besluit, 'jamila')).toMatchObject({ body: { versie: 1, beoordelingsversie: 2 } });
+    const gezien = { versie: 1, beoordelingsversie: 2 };
+    expect((await vraag('POST', `${besluit}/vaststellen`, 'jasmijn', gezien)).status).toBe(404);
+    expect((await vraag('GET', '/jeugd/besluiten', 'jasmijn')).status).toBe(403);
+    expect((await vraag('GET', '/besluiten', 'jamila')).status).toBe(403);
+    expect(await vraag('GET', '/jeugd/besluiten', 'jamila')).toMatchObject({
+      body: expect.arrayContaining([expect.objectContaining({ id: aanvraag })]),
+    });
+    expect((await vraag('POST', `${besluit}/vaststellen`, 'jamila', gezien)).status).toBe(200);
+    expect((await vraag('POST', `${besluit}/vaststellen`, 'jamila', gezien)).status).toBe(409);
+
+    const bericht = (await eigenBerichten()).find((b) => b.soort === 'besluit');
+    expect(await vraag('GET', `/portaal/berichten/${bericht?.id}`, 'edwina')).toMatchObject({ status: 200 });
+    expect((await vraag('GET', `/portaal/berichten/${bericht?.id}`, 'ewald')).status).toBe(404);
+    expect(await vraag('GET', zaak(), 'jasmijn')).toMatchObject({
+      body: { taken: ['bekendmaking aan de andere ouder'] },
+    });
+  });
+
+  it('eindigt het gezag van Edwina voor de mail, dan gaat er geen mail en krijgt Jasmijn een taak (V-J15)', async () => {
+    const adres = `edwina.${randomUUID()}@example.org`;
+    expect((await vraag('PUT', '/portaal/kennisgeving', 'edwina', { adres, wilKennisgeving: true })).status).toBe(200);
+    const bericht = (await eigenBerichten()).find((b) => b.soort === 'besluit');
+    await laatGezagsbronZeggen(beheer, KIND, {
+      antwoord: 'eenhoofdig ouderlijk gezag',
+      gezagsdragers: [TESTINWONERS.ewald.persoonslijst],
+    });
+    expect(await kennisgeverRonde(adres)).toEqual([]);
+    expect((await vraag('GET', `/portaal/berichten/${bericht?.id}`, 'edwina')).status).toBe(404);
+    expect(await vraag('GET', zaak(), 'jasmijn')).toMatchObject({
+      body: { taken: ['bevoegdheid veranderd', 'bekendmaking aan de andere ouder'] },
+    });
+    // Ook als het gezag terug is, gaat die mail niet alsnog.
+    await laatGezagsbronZeggen(beheer, KIND);
+    expect(await kennisgeverRonde(adres)).toEqual([]);
+    const afgesloten = { taak: 'bevoegdheid veranderd' };
+    expect((await vraag('POST', zaak('/taken/afhandelen'), 'jasmijn', afgesloten)).status).toBe(200);
+    expect(await vraag('GET', zaak(), 'jasmijn')).toMatchObject({
+      body: { taken: ['bekendmaking aan de andere ouder'] },
+    });
   });
 
   it('geen BSN en geen inhoud in de log (JG-I9)', () => {

@@ -4,8 +4,11 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { leesBeheerConfiguratie, leesConfiguratie } from '../gemeente/configuratie.js';
 import { maakPostgresDatabase } from '../gemeente/gemeente-databases.js';
 import { EENHEDEN, FREQUENTIES } from '../wmo-aanvraag/domain/toewijzingsbericht.js';
+import { maakJeugdLeeg } from '../testhulp/jeugd.testhulp.js';
 import * as m0032 from './migraties/0032-toewijzing-en-uitgaande-wachtrij.js';
 import * as m0034 from './migraties/0034-taak-retourbericht.js';
+import * as m0049 from './migraties/0049-jeugdbesluit.js';
+import * as m0050 from './migraties/0050-jeugdkennisgeving.js';
 import type { Schema } from './schema.js';
 
 // Migratie 0032 (R-031, R-032, R-033; ADR-0038, optie 2A, 3A en 4A): de toewijzing aan de aanbieder, de uitgaande
@@ -558,6 +561,10 @@ describe('migratie 0032: de toewijzing aan de aanbieder en de uitgaande wachtrij
       );
 
       // De taak `retourbericht` (migratie 0034) verwijst naar het uitgaande bericht: die gaat eerst terug.
+      // Een product van Jeugd verwijst naar een aanbieder.
+      await maakJeugdLeeg(trx);
+      await m0050.down(trx);
+      await m0049.down(trx);
       await m0034.down(trx);
       await m0032.down(trx);
       await m0032.down(trx);

@@ -1,0 +1,79 @@
+import { type JeugdbesluitVoorbereiden, jeugdbesluitVoorbereidenSchema } from '../bff/jeugdbesluit';
+
+// Het besluit zoals de jeugdconsulent het voorbereidt (`GET` en `PUT /api/jeugd/aanvragen/:id/besluit`, R-043 van jeugd). Alleen
+// synthetisch: de aanbieders en de functie bestaan niet. Elke andere export dan `schema` is een voorbeeld.
+
+export const schema = jeugdbesluitVoorbereidenSchema;
+
+/** Nog niets opgeslagen; de beoordeling en de woonplaats ontbreken ook. */
+export const leegJeugdbesluit: JeugdbesluitVoorbereiden = {
+  aanvraag: 'JA-1',
+  stand: 'geen concept',
+  versie: 0,
+  opgeslagenOp: null,
+  aanbieders: [
+    { id: 'jeugdhulp-de-vlinder', naam: 'Jeugdhulp De Vlinder (synthetisch)' },
+    { id: 'jeugdhulp-het-kompas', naam: 'Jeugdhulp Het Kompas (synthetisch)' },
+  ],
+  aanbieder: null,
+  motivering: null,
+  ingangsdatum: null,
+  einddatum: null,
+  omvang: { volume: null, eenheid: null, frequentie: null },
+  vast: {
+    wettelijkVoorschrift: 'Jeugdwet, art. 2.3',
+    rechtsmiddelen:
+      'U kunt binnen zes weken na de dag waarop dit besluit is bekendgemaakt bezwaar maken bij het college van burgemeester en wethouders van Vlietdorp (Awb, art. 6:7 en 3:45).',
+    namens: 'namens het college van burgemeester en wethouders van Vlietdorp, teammanager sociaal domein',
+    mandaatbesluit: 'Mandaatbesluit sociaal domein Vlietdorp 2026 (synthetisch)',
+  },
+  ontbreekt: ['aanbieder', 'ingangsdatum', 'einddatum', 'omvang', 'motivering'],
+  beoordelingOntbreekt: ['betrokkenheid van het kind', 'verantwoordelijke'],
+  woonplaatsHoudtTegen: 'woonplaats niet vastgelegd',
+  besluit: null,
+};
+
+/** Alles ingevuld en opgeslagen; aanbieden kan. */
+export const conceptJeugdbesluit: JeugdbesluitVoorbereiden = {
+  ...leegJeugdbesluit,
+  stand: 'concept',
+  versie: 2,
+  opgeslagenOp: '2027-02-18T10:30:00.000Z',
+  aanbieder: 'jeugdhulp-de-vlinder',
+  motivering: 'Het kind heeft hulp nodig bij het slapen en bij het naar school gaan. (synthetisch)',
+  ingangsdatum: '2027-03-08',
+  einddatum: '2027-09-05',
+  omvang: { volume: 2, eenheid: 'uur', frequentie: 'per week' },
+  ontbreekt: [],
+  beoordelingOntbreekt: [],
+  woonplaatsHoudtTegen: null,
+};
+
+export const aangebodenJeugdbesluit: JeugdbesluitVoorbereiden = {
+  ...conceptJeugdbesluit,
+  stand: 'wacht op vaststellen',
+};
+
+export const bekendgemaaktJeugdbesluit: JeugdbesluitVoorbereiden = {
+  ...conceptJeugdbesluit,
+  stand: 'bekendgemaakt',
+  besluit: {
+    sjabloonversie: '2026-12',
+    dagtekening: '2027-02-22',
+    aanvraagdatum: '2027-02-08',
+    voorziening: 'ambulante jeugdhulp',
+    kind: 'Kai Synthetisch',
+    aanbieder: 'Jeugdhulp De Vlinder (synthetisch)',
+    besluit:
+      'Op uw aanvraag van 8 februari 2027 kennen wij ambulante jeugdhulp toe voor Kai Synthetisch, in natura: 2 uur per week, van 8 maart 2027 tot en met 5 september 2027, door Jeugdhulp De Vlinder (synthetisch).',
+    ingangsdatum: '2027-03-08',
+    einddatum: '2027-09-05',
+    omvang: { volume: 2, eenheid: 'uur', frequentie: 'per week' },
+    motivering: 'Het kind heeft hulp nodig bij het slapen en bij het naar school gaan. (synthetisch)',
+    wettelijkVoorschrift: 'Jeugdwet, art. 2.3',
+    rechtsmiddelen: leegJeugdbesluit.vast.rechtsmiddelen,
+    bezwaarTot: '2027-04-05',
+    namens: 'namens het college van burgemeester en wethouders van Vlietdorp, teammanager sociaal domein',
+    mandaatbesluit: 'Mandaatbesluit sociaal domein Vlietdorp 2026 (synthetisch)',
+  },
+};

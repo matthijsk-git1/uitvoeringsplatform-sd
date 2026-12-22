@@ -3,8 +3,10 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { MEDIATYPEN } from '../documentinhoud/domain/inhoud.js';
 import { MAX_ONDERDEEL } from '../jeugd/domain/beoordeling.js';
 import { JEUGDDOCUMENTSOORTEN } from '../jeugd/domain/document.js';
-import { beheerdatabase } from '../testhulp/jeugd.testhulp.js';
+import { beheerdatabase, maakJeugdLeeg } from '../testhulp/jeugd.testhulp.js';
 import * as m0048 from './migraties/0048-jeugd-beoordeling.js';
+import * as m0049 from './migraties/0049-jeugdbesluit.js';
+import * as m0050 from './migraties/0050-jeugdkennisgeving.js';
 import type { Schema } from './schema.js';
 
 // Migratie 0048 (R-042 in docs/context/jeugd/regels.md; ADR-0030): de rechten per rol, de grenzen van de tabellen, en
@@ -158,7 +160,9 @@ describe('migratie 0048: de beoordeling en de documenten', () => {
   it('up mag twee keer; down weigert zolang er iets is vastgelegd, en mag daarna twee keer', async () => {
     await inTerugdraaiendeTransactie(async (trx) => {
       const leeg = sql`truncate jeugddocumentvrijgave, jeugddocument, jeugdbeoordeling`;
-      await leeg.execute(trx);
+      await maakJeugdLeeg(trx);
+      await m0050.down(trx);
+      await m0049.down(trx);
       await aanvraag(trx);
       await m0048.up(trx);
       for (const leg of [beoordeling, document]) {

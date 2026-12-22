@@ -1,7 +1,6 @@
 import type { Doelomschrijving } from '../../autorisatie/domain/doelomschrijving.js';
 
 // R-005 en R-041 De doelen van Jeugd, en welke rol ze mag gebruiken (docs/context/jeugd/regels.md; ADR-0042, optie 3A).
-// De jeugdbesluitvormer krijgt zijn doel met het vaststellen (R-043, stap J6).
 
 export const JEUGD_DOELEN = [
   {
@@ -30,6 +29,12 @@ export const JEUGD_DOELEN = [
     grondslag: 'Eigen productregel (R-041 van jeugd; JB3)',
     omschrijving: 'De jeugdteamleider ziet de aanvragen van het eigen team zonder de inhoud, en wijst ze toe.',
   },
+  {
+    code: 'jeugdbesluit nemen',
+    domein: 'jeugd',
+    grondslag: 'B-007, art. 3:41, 3:46 en 10:3; B-024, art. 2.3',
+    omschrijving: 'De jeugdbesluitvormer stelt een aangeboden besluit vast en maakt het bekend.',
+  },
 ] as const satisfies readonly Doelomschrijving[];
 
 type JeugdDoel = (typeof JEUGD_DOELEN)[number]['code'];
@@ -39,5 +44,5 @@ export const JEUGD_DOELEN_PER_ROL = {
   inwoner: ['jeugdhulp aanvragen', 'jeugd zaak volgen'],
   jeugdconsulent: ['jeugdhulp beoordelen'],
   jeugdteamleider: ['jeugd werk verdelen'],
-  jeugdbesluitvormer: [],
+  jeugdbesluitvormer: ['jeugdbesluit nemen'],
 } as const satisfies Readonly<Record<string, readonly JeugdDoel[]>>;

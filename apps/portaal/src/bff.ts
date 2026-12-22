@@ -104,43 +104,64 @@ const bevestigingSchema = z.object({
   persoonlijkPlan: z.object({ totEnMet: z.string(), uitleg: z.string() }),
   cliëntondersteuning: z.object({ uitleg: z.string() }),
 });
+/** Wat in elk besluit staat, bij de Wmo en bij Jeugd. */
+const besluittekstSchema = z.object({
+  dagtekening: z.string(),
+  aanvraagdatum: z.string(),
+  besluit: z.string(),
+  ingangsdatum: z.string(),
+  einddatum: z.string(),
+  omvang: z.object({ volume: z.number(), eenheid: z.string(), frequentie: z.string() }),
+  motivering: z.string(),
+  wettelijkVoorschrift: z.string(),
+  rechtsmiddelen: z.string(),
+  bezwaarTot: z.string(),
+  namens: z.string(),
+  mandaatbesluit: z.string(),
+});
 // Een bericht hoort bij een melding, behalve het bericht na een herstel (KG9; ADR-0031, aanvulling 2026-11-14). Een
 // bericht `verslag` verwijst naar een verstrekte versie, zonder de inhoud (R-014, R-021; ADR-0031, aanvulling
 // 2026-12-06); bij het openen zegt `nieuwereVersie` of het verslag intussen een latere versie heeft.
-const berichtInDeLijstSchema = z.discriminatedUnion('soort', [
+const wmoBerichtInDeLijstSchema = z.discriminatedUnion('soort', [
   z.object({
+    domein: z.literal('wmo'),
     id: z.string(),
     melding: z.string(),
     soort: z.literal('ontvangstbevestiging'),
     toegankelijkOp: z.string(),
   }),
   z.object({
+    domein: z.literal('wmo'),
     id: z.string(),
     melding: z.null(),
     soort: z.literal('voorkeur opnieuw instellen'),
     toegankelijkOp: z.string(),
   }),
   z.object({
+    domein: z.literal('wmo'),
     id: z.string(),
     melding: z.string(),
     soort: z.literal('verslag'),
     toegankelijkOp: z.string(),
   }),
   z.object({
+    domein: z.literal('wmo'),
     id: z.string(),
     melding: z.string(),
     soort: z.literal('ontvangstbevestiging aanvraag'),
     toegankelijkOp: z.string(),
   }),
   z.object({
+    domein: z.literal('wmo'),
     id: z.string(),
     melding: z.string(),
     soort: z.literal('beschikking'),
     toegankelijkOp: z.string(),
   }),
 ]);
-export const berichtSchema = z.discriminatedUnion('soort', [
+const wmoBerichtSchema = z.discriminatedUnion('soort', [
   z.object({
+    domein: z.literal('wmo'),
     id: z.string(),
     melding: z.string(),
     soort: z.literal('ontvangstbevestiging'),
@@ -148,6 +169,7 @@ export const berichtSchema = z.discriminatedUnion('soort', [
     inhoud: bevestigingSchema,
   }),
   z.object({
+    domein: z.literal('wmo'),
     id: z.string(),
     melding: z.null(),
     soort: z.literal('voorkeur opnieuw instellen'),
@@ -155,6 +177,7 @@ export const berichtSchema = z.discriminatedUnion('soort', [
     inhoud: z.object({ tekst: z.string() }),
   }),
   z.object({
+    domein: z.literal('wmo'),
     id: z.string(),
     melding: z.string(),
     soort: z.literal('verslag'),
@@ -165,6 +188,7 @@ export const berichtSchema = z.discriminatedUnion('soort', [
   // De ontvangstbevestiging van de aanvraag (R-025; Awb 4:3a): wat is aangevraagd en wanneer de gemeente uiterlijk
   // beslist, als momentopname uit de API.
   z.object({
+    domein: z.literal('wmo'),
     id: z.string(),
     melding: z.string(),
     soort: z.literal('ontvangstbevestiging aanvraag'),
@@ -178,25 +202,12 @@ export const berichtSchema = z.discriminatedUnion('soort', [
   // De beschikking (R-030; Awb 3:41, 3:45 tot en met 3:47 en 10:10): de volledige tekst zoals ze is bekendgemaakt,
   // als momentopname uit de API. Zonder naam van een medewerker.
   z.object({
+    domein: z.literal('wmo'),
     id: z.string(),
     melding: z.string(),
     soort: z.literal('beschikking'),
     toegankelijkOp: z.string(),
-    inhoud: z.object({
-      dagtekening: z.string(),
-      aanvraagdatum: z.string(),
-      voorziening: z.object({ naam: z.string() }),
-      besluit: z.string(),
-      ingangsdatum: z.string(),
-      einddatum: z.string(),
-      omvang: z.object({ volume: z.number(), eenheid: z.string(), frequentie: z.string() }),
-      motivering: z.string(),
-      wettelijkVoorschrift: z.string(),
-      rechtsmiddelen: z.string(),
-      bezwaarTot: z.string(),
-      namens: z.string(),
-      mandaatbesluit: z.string(),
-    }),
+    inhoud: besluittekstSchema.extend({ voorziening: z.object({ naam: z.string() }) }),
   }),
 ]);
 const voorkeurSchema = z.object({ adres: z.string().nullable(), wilKennisgeving: z.boolean() });
@@ -257,7 +268,6 @@ const raadplegingSchema = z.object({
 export const raadplegingenSchema = z.array(raadplegingSchema);
 export const eigenMeldingenSchema = z.array(eigenMeldingSchema);
 export const eigenDocumentenSchema = z.array(eigenDocumentSchema);
-export const berichtenSchema = z.array(berichtInDeLijstSchema);
 export const reactieOpgeslagenSchema = z.object({ reactie: reactieSchema });
 export const correctieGevraagdSchema = z.object({
   correctieverzoek: z.string(),
@@ -277,6 +287,8 @@ const eigenJeugdaanvraagSchema = z.object({
   voorziening: z.string(),
   datumVanOntvangst: z.string(),
   beslissing: leestermijnSchema,
+  /** Het besluit, als het is bekendgemaakt (R-043 van jeugd): de dag, en het bericht waar het in staat. */
+  besluit: z.object({ dagtekening: z.string(), bericht: z.string() }).nullable(),
 });
 export const eigenJeugdaanvragenSchema = z.array(eigenJeugdaanvraagSchema);
 export const jeugdaanvraagSchema = eigenJeugdaanvraagSchema.extend({
@@ -290,15 +302,44 @@ const eigenJeugddocumentSchema = gedeeldDocumentSchema.extend({
   soort: z.enum(['informatie van school', 'verslag van een hulpverlener', 'stuk van de ouder', 'ander stuk']),
 });
 export const eigenJeugddocumentenSchema = z.array(eigenJeugddocumentSchema);
+const jeugdontvangstbevestigingSchema = z.object({
+  datumVanOntvangst: z.string(),
+  beslissing: termijnSchema,
+  vertrouwenspersoon: uitlegSchema,
+  acuteNood: uitlegSchema,
+});
 export const jeugdhulpAangevraagdSchema = z.object({
   id: z.string(),
-  ontvangstbevestiging: z.object({
-    datumVanOntvangst: z.string(),
-    beslissing: termijnSchema,
-    vertrouwenspersoon: uitlegSchema,
-    acuteNood: uitlegSchema,
-  }),
+  ontvangstbevestiging: jeugdontvangstbevestigingSchema,
 });
+// De berichten over een aanvraag voor jeugdhulp (R-037 en R-043 van jeugd; ADR-0031, aanvulling 2026-12-22). Ze staan in dezelfde
+// lijst; `domein` zegt welk domein ze stuurde. De API laat een bericht weg zodra deze ouder niet meer voor het kind mag handelen.
+const jeugdberichtBasis = {
+  domein: z.literal('jeugd'),
+  id: z.string(),
+  aanvraag: z.string(),
+  toegankelijkOp: z.string(),
+};
+const jeugdberichtInDeLijstSchema = z.object({
+  ...jeugdberichtBasis,
+  soort: z.enum(['ontvangstbevestiging', 'besluit']),
+});
+const jeugdberichtSchema = z.discriminatedUnion('soort', [
+  z.object({
+    ...jeugdberichtBasis,
+    soort: z.literal('ontvangstbevestiging'),
+    inhoud: jeugdontvangstbevestigingSchema,
+  }),
+  // Het besluit zoals het is bekendgemaakt (R-043; Awb 3:41, 3:45 tot en met 3:47 en 10:10). Zonder naam van een medewerker.
+  z.object({
+    ...jeugdberichtBasis,
+    soort: z.literal('besluit'),
+    inhoud: besluittekstSchema.extend({ voorziening: z.string(), kind: z.string(), aanbieder: z.string() }),
+  }),
+]);
+const berichtInDeLijstSchema = z.union([wmoBerichtInDeLijstSchema, jeugdberichtInDeLijstSchema]);
+export const berichtSchema = z.union([wmoBerichtSchema, jeugdberichtSchema]);
+export const berichtenSchema = z.array(berichtInDeLijstSchema);
 export const planOntvangenSchema = z.object({ ontvangenOp: z.string() });
 
 export type Ik = z.infer<typeof ikSchema>;
@@ -318,6 +359,9 @@ export type EigenJeugddocument = z.infer<typeof eigenJeugddocumentSchema>;
 export type EigenDocument = z.infer<typeof eigenDocumentSchema>;
 export type BerichtInDeLijst = z.infer<typeof berichtInDeLijstSchema>;
 export type Bericht = z.infer<typeof berichtSchema>;
+export type WmoBericht = z.infer<typeof wmoBerichtSchema>;
+export type Jeugdbericht = z.infer<typeof jeugdberichtSchema>;
+export type Besluittekst = z.infer<typeof besluittekstSchema>;
 export type Kennisgevingvoorkeur = z.infer<typeof voorkeurSchema>;
 export type VoorkeurVanDeApi = z.infer<typeof voorkeurVanDeApiSchema>;
 export type Raadpleging = z.infer<typeof raadplegingSchema>;

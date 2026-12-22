@@ -46,7 +46,9 @@ beforeEach(() => {
     'p-kind': { voornamen: 'Kai', achternaam: 'Synthetisch', geboortedatum: '2016-05-01' },
     'p-ouder': { voornamen: 'Olga', achternaam: 'Synthetisch', geboortedatum: '1990-01-01' },
   };
-  opslag.gezag = { [PAAR]: { antwoord: 'gezamenlijk ouderlijk gezag', op: '2027-02-08T09:15:00.000Z' } };
+  opslag.gezag = {
+    [PAAR]: { antwoord: 'gezamenlijk ouderlijk gezag', inOnderzoek: false, op: '2027-02-08T09:15:00.000Z' },
+  };
 });
 
 const zaak = () => zaken.inzien(JASMIJN, 'JA-1');
@@ -55,7 +57,7 @@ const handelingen = () => opslag.audit.map(({ regel: r }) => [r.actor, r.handeli
 describe('de uitkomst over de andere ouder (R-040)', () => {
   it('V-J9: zonder uitkomst staat er waarom er niet kan worden vastgesteld; er is nog geen taak', async () => {
     expect(await zaak()).toMatchObject({
-      gezag: { antwoord: 'gezamenlijk ouderlijk gezag', op: '2027-02-08T09:15:00.000Z' },
+      gezag: { antwoord: 'gezamenlijk ouderlijk gezag', inOnderzoek: false, op: '2027-02-08T09:15:00.000Z' },
       andereOuder: { nodig: true, houdtTegen: 'andere ouder niet vastgelegd', uitkomsten: [] },
       taken: [],
     });
@@ -93,7 +95,7 @@ describe('de uitkomst over de andere ouder (R-040)', () => {
 
   it('heeft nu één ouder het gezag, dan is er geen uitkomst nodig en geen taak', async () => {
     await gezag.legAndereOuderVast(JASMIJN, 'JA-1', BEZWAAR);
-    opslag.gezag[PAAR] = { antwoord: 'eenhoofdig ouderlijk gezag', op: '2027-03-11T09:00:00.000Z' };
+    opslag.gezag[PAAR] = { antwoord: 'eenhoofdig ouderlijk gezag', inOnderzoek: false, op: '2027-03-11T09:00:00.000Z' };
 
     expect(await zaak()).toMatchObject({ andereOuder: { nodig: false, houdtTegen: null }, taken: [] });
   });

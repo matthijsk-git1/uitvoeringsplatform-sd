@@ -6,6 +6,7 @@ import {
   UnprocessableEntityException,
 } from '@nestjs/common';
 import { z } from 'zod';
+import { JeugdbesluitOnvolledig } from '../../application/besluit-voorbereiden.js';
 import { JeugdinvoerGeweigerd, JeugdstandPastNiet } from '../../application/eigen-aanvraag.js';
 import { GeenJeugdrol, JeugdaanvraagNietGevonden } from '../../application/jeugdmedewerker.js';
 import { JeugdtoewijzingVeranderd, ToewijzenGeweigerd } from '../../application/jeugdwerk-verdelen.js';
@@ -37,6 +38,10 @@ function alsHttpFout(fout: unknown): unknown {
   if (fout instanceof JeugdaanvraagNietGevonden) return new NotFoundException();
   if (fout instanceof JeugdtoewijzingVeranderd || fout instanceof JeugdstandPastNiet) {
     return new ConflictException(metReden(new ConflictException(fout.message), fout.reden));
+  }
+  if (fout instanceof JeugdbesluitOnvolledig) {
+    const antwoord = metReden(new UnprocessableEntityException(fout.message), fout.reden);
+    return new UnprocessableEntityException({ ...antwoord, ontbreekt: fout.ontbreekt });
   }
   if (fout instanceof ToewijzenGeweigerd || fout instanceof JeugdinvoerGeweigerd) {
     return new UnprocessableEntityException(metReden(new UnprocessableEntityException(fout.message), fout.reden));

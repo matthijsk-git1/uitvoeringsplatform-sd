@@ -1,5 +1,5 @@
 import { inwoner } from '../../../apps/portaal/src/voorbeelden/ik.ts';
-import { jeugdaanvraag } from '../../../apps/portaal/src/voorbeelden/jeugdaanvraag.ts';
+import { jeugdaanvraag, jeugdaanvraagMetBesluit } from '../../../apps/portaal/src/voorbeelden/jeugdaanvraag.ts';
 import { geenJeugddocumenten, jeugddocumenten } from '../../../apps/portaal/src/voorbeelden/jeugddocumenten.ts';
 import { nietGevonden, ok, type Scherm } from '../scherm.ts';
 
@@ -25,6 +25,13 @@ export const scherm: Scherm = {
       adres,
       bff: { [AANVRAAG]: ok(jeugdaanvraag), [DOCUMENTEN]: ok(jeugddocumenten) },
       klaar: (pagina) => pagina.getByRole('link', { name: 'Informatie van school' }),
+    },
+    {
+      naam: 'met-besluit',
+      beschrijving: 'Het besluit is bekendgemaakt: de dag en een link naar het bericht (R-043)',
+      adres,
+      bff: { [AANVRAAG]: ok(jeugdaanvraagMetBesluit), [DOCUMENTEN]: ok(jeugddocumenten) },
+      klaar: (pagina) => pagina.getByRole('link', { name: 'Lees het besluit' }),
     },
     {
       naam: 'niet-gevonden',

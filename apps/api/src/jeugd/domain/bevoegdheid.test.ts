@@ -10,6 +10,7 @@ const vraag = (anders: Partial<Bevoegdheidsvraag>): Bevoegdheidsvraag => ({
   geblokkeerd: false,
   antwoord: 'eenhoofdig ouderlijk gezag',
   ouderHeeftGezag: true,
+  inOnderzoek: false,
   geboortedatum: KAI,
   dag: kalenderdatum('2027-02-08'),
   ...anders,
@@ -39,6 +40,16 @@ describe('toetsBevoegdheid (R-039)', () => {
   it('V-J3, 7 en V-J7: bij elk antwoord is een ouder die de bron niet noemt, niet bevoegd', () => {
     for (const antwoord of GEZAGSANTWOORDEN) {
       expect(toetsBevoegdheid(vraag({ antwoord, ouderHeeftGezag: false })), antwoord).toEqual({
+        regel: 'R-039',
+        uitkomst: 'niet bevoegd',
+        andereOuderNodig: false,
+      });
+    }
+  });
+
+  it('V-J25: gezag in onderzoek is twijfel: bij elk antwoord niet bevoegd, ook voor een ouder die de bron noemt', () => {
+    for (const antwoord of GEZAGSANTWOORDEN) {
+      expect(toetsBevoegdheid(vraag({ antwoord, inOnderzoek: true })), antwoord).toEqual({
         regel: 'R-039',
         uitkomst: 'niet bevoegd',
         andereOuderNodig: false,

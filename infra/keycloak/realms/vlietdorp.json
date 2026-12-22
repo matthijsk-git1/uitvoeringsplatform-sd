@@ -200,6 +200,16 @@
       "requiredActions": []
     },
     {
+      "username": "jamila",
+      "enabled": true,
+      "emailVerified": true,
+      "firstName": "Jamila",
+      "lastName": "Synthetisch",
+      "email": "jamila@vlietdorp.example",
+      "realmRoles": ["jeugdbesluitvormer"],
+      "requiredActions": []
+    },
+    {
       "username": "bram",
       "enabled": true,
       "emailVerified": true,

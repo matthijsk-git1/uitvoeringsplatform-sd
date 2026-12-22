@@ -27,7 +27,7 @@ relevant() { # pad
     # Adapter van de objectopslag; alleen het cluster spreekt https met de objectopslag.
     apps/api/src/objectopslag/*) return 0 ;;
     # Adapter van SMTP; alleen het cluster spreekt SMTP met TLS met Mailpit.
-    apps/api/src/wmo-melding/adapters/smtp/*) return 0 ;;
+    apps/api/src/kennisgeving/adapters/smtp/*) return 0 ;;
     # De kennisgever draait in het cluster als eigen Deployment.
     apps/api/src/kennisgever/*) return 0 ;;
     # De ketenverzender ook (ADR-0038).

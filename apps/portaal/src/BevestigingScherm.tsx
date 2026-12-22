@@ -3,7 +3,7 @@ import { Link } from '@nl-design-system-candidate/link-react/css';
 import { Paragraph } from '@nl-design-system-candidate/paragraph-react/css';
 import { Kaart } from '@uitvoeringsplatform/design-system/kaart';
 import { useEffect, useRef } from 'react';
-import type { Bericht, Ingediend } from './bff';
+import type { Ingediend, WmoBericht } from './bff';
 import { datum } from './opmaak';
 
 // P2 Ontvangstbevestiging (R-008, Wmo 2015 art. 2.3.2 lid 1–3). De teksten over het onderzoek, het
@@ -35,7 +35,7 @@ export function BevestigingScherm({ ingediend }: { ingediend: Ingediend }) {
 export function Bevestiging({
   bevestiging,
 }: {
-  bevestiging: Extract<Bericht, { soort: 'ontvangstbevestiging' }>['inhoud'];
+  bevestiging: Extract<WmoBericht, { soort: 'ontvangstbevestiging' }>['inhoud'];
 }) {
   return (
     <>

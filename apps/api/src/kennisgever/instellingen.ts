@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import type { SmtpConfiguratie } from '../wmo-melding/adapters/smtp/smtp-mailer.js';
+import type { SmtpConfiguratie } from '../kennisgeving/adapters/smtp/smtp-mailer.js';
 
 // Instellingen van de kennisgever (ADR-0031), naast de databaseverbindingen met de eigen rol
 // (leesKennisgeverConfiguratie). Geen geheimen: Mailpit vraagt geen wachtwoord.

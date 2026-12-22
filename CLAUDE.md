@@ -70,7 +70,7 @@ TypeScript strict; geen `any` zonder reden in een commentaar.
   met willekeurige wachtwoorden (en vult een bestaande `.env` aan met wat ontbreekt), start de infra, migreert, laadt synthetische demomeldingen
   (`DEMO-*`, zonder persoonsgegevens) en geeft het standaardteam, waar portaalmeldingen terechtkomen, per gemeente een
   teamleider en een verdeelregel (Vlietdorp: Tara, op wijk, met Fatima en Daan als consulent; Heuvelstad: Hanna, op caseload
-  met Iris), zet Joost (teamleider), Jasmijn en Jelle (Vlietdorp) en Jorien (Heuvelstad) in Team Jeugd (R-041 van jeugd), zet de testmedewerkers met hun synthetische naam uit de realm in `medewerker` (ADR-0034), zet per start een vers secret voor de clients `werkplek` en
+  met Iris), zet Joost (teamleider), Jasmijn en Jelle (Vlietdorp) en Jorien (Heuvelstad) in Team Jeugd (R-041 van jeugd; Jamila is de jeugdbesluitvormer van Vlietdorp, zonder team, R-043 van jeugd), zet de testmedewerkers met hun synthetische naam uit de realm in `medewerker` (ADR-0034), zet per start een vers secret voor de clients `werkplek` en
   `portaal` en een vers wachtwoord per testgebruiker in Keycloak (alleen in het geheugen en in de
   terminal; ook voor de testbeheerders `bram` (Vlietdorp) en `lotte` (Heuvelstad), met alleen de rol `beheerder`,
   ADR-0035), en start API, BFF en werkplek (5173), en de BFF van het portaal (3002) en het portaal
@@ -254,7 +254,9 @@ TypeScript strict; geen `any` zonder reden in een commentaar.
   `kennisgever_<gemeente>` (`KENNISGEVER_<NAAM>_PASSWORD`); mail via `SMTP_HOST` en `SMTP_PORT`, met TLS tenzij
   `SMTP_TLS=nee`; de link naar het bericht zelf uit `PORTAAL_URL`, en vanaf 2027-01-01 per soort bericht wat het is, wat het betekent en de termijn (Awb 2:10 lid 2; migratie 0024, en 0025 voor het bericht bij het verslag); optioneel `MAIL_AFZENDER`. Stopt netjes bij SIGTERM. In het
   cluster een eigen Deployment met het image van de API, met `KENNISGEVER_HARTSLAG` en een exec-probe
-  (`dist/kennisgever/probe.js`) op die hartslag (ADR-0031, aanvulling 2026-12-05)
+  (`dist/kennisgever/probe.js`) op die hartslag (ADR-0031, aanvulling 2026-12-05). Ook de berichten van Jeugd: vlak voor elke poging toetst ze
+  het gezag opnieuw, dus ze start niet zonder `GEZAGSBRON=nagebootst`; de mail noemt het kind, het nummer en Jeugd niet (ADR-0031, aanvulling
+  2026-12-22)
 - `pnpm --filter @uitvoeringsplatform/api ketenverzender`: de ketenverzender na `pnpm build` (ADR-0038, optie 4A): elke
   `KETENVERZENDER_INTERVAL_SECONDEN` (standaard 60) per gemeente de berichten uit de uitgaande wachtrij aanbieden en de
   retourberichten verwerken, als de rol `ketenverzender_<gemeente>` (`KETENVERZENDER_<NAAM>_PASSWORD`). De keten is
@@ -428,7 +430,13 @@ TypeScript strict; geen `any` zonder reden in een commentaar.
   migratie 0047), `GET` en `PUT .../beoordeling` (met `versie`; 409 `beoordeling veranderd`; R-042, migratie 0048), en `POST` en
   `GET .../documenten`, `GET .../documenten/:doc` en `POST .../documenten/:doc/vrijgeven` (`soort` uit de lijst van Jeugd; 409 `al
   vrijgegeven`); de ouder ziet wat is vrijgegeven via `GET /portaal/jeugd/aanvragen/:id/documenten` en `.../documenten/:doc`. De taken
-  `andere ouder` en `kind twaalf geworden` zijn afgeleid en staan in de werkvoorraad en bij de aanvraag. Testinwoners `kees`, `marieke`, `karolien` (heeft als enige het gezag over haar kind Kyona) en
+  `andere ouder` en `kind twaalf geworden` zijn afgeleid en staan in de werkvoorraad en bij de aanvraag. Het besluit (R-043 en R-047 van jeugd,
+  migraties 0049 tot en met 0051): `POST .../woonplaats` (`uitkomst`, `grond`), `GET` en `PUT .../besluit` (met `versie`), `POST .../besluit/aanbieden`
+  (422 met `ontbreekt` of met `reden` zonder woonplaats in deze gemeente, 409 als het concept veranderde) en `POST .../taken/afhandelen`, voor de
+  consulent van de aanvraag; `GET /jeugd/besluiten`, `GET /jeugd/besluiten/:id` en `POST /jeugd/besluiten/:id/vaststellen` (met `versie` en `beoordelingsversie`; rol `jeugdbesluitvormer`; nooit wie
+  voorbereidde; het gezag opnieuw getoetst; in één transactie het besluit en het bericht voor de aanvrager). `GET /portaal/berichten` geeft de berichten
+  van beide domeinen, elk met `domein`; een bericht van Jeugd opent alleen wie nu bevoegd is. Gezag dat volgens de bron in onderzoek is, telt als niet
+  bevoegd (R-039 van jeugd). Testinwoners `kees`, `marieke`, `karolien` (heeft als enige het gezag over haar kind Kyona) en
   `karel` (de andere ouder, zonder gezag), `edwina` en `ewald` (samen het gezag over Esmee) (Vlietdorp) en
   `anita` (Heuvelstad): personen uit de testset van RvIG, op één plek in `apps/api/src/personen/adapters/testinwoners.ts`
   (ADR-0025, aanvulling 2026-12-02), met het BSN dat geen gemeente kent; een verzonnen persoon in een test krijgt een
@@ -489,7 +497,8 @@ TypeScript strict; geen `any` zonder reden in een commentaar.
   toewijzen en herverdelen (`/team`, rol `teamleider`; met alleen die rol ook op `/`), werk overdragen
   (`/team/overdragen`), de vernietigingslijst met akkoord geven en uitzonderen (`/vernietigingslijst`, rol `teamleider`, R-035; vernietigt niets), het contactmoment (`/contactmoment`, rol `consulent`), teams en medewerkers beheren (`/beheer`,
   rol `beheerder`; met die rol ook op `/`; R-023, ADR-0035), Jeugd met de eigen werkvoorraad (`/jeugd`, rol `jeugdconsulent`), één aanvraag
-  (`/jeugd/aanvragen/:id`, met de andere ouder en de blokkade; `.../beoordeling` en `.../documenten`) en het team (`/jeugd/team`, rol `jeugdteamleider`; R-041 van jeugd; wie ook voor de Wmo werkt, wisselt in de kop), besluit voorbereiden met een aanvraag registreren, het
+  (`/jeugd/aanvragen/:id`, met de andere ouder, de blokkade en de woonplaats; `.../beoordeling`, `.../documenten` en `.../besluit`), het team (`/jeugd/team`, rol `jeugdteamleider`; R-041 van jeugd; wie ook voor de Wmo werkt, wisselt in de kop) en de besluiten die op vaststellen wachten
+  (`/jeugd/besluiten` en `/jeugd/besluiten/:id`, rol `jeugdbesluitvormer`, R-043 van jeugd), besluit voorbereiden met een aanvraag registreren, het
   concept opslaan en aanbieden, en na het bekendmaken de toewijzing aan de aanbieder (`/meldingen/:id/besluit`, W6, R-025, R-028 en R-031) en Besluiten met toetsen en vaststellen
   (`/besluiten` en `/besluiten/:aanvraag`, rol `toetser` of `besluitvormer`, R-029 en R-030, ADR-0037). De kop toont per
   rol de links (Mijn werkvoorraad, Mijn taken en Contactmoment vastleggen; Teamwerkvoorraad, Werk overdragen en Vernietigingslijst;
@@ -506,7 +515,7 @@ TypeScript strict; geen `any` zonder reden in een commentaar.
   de e-mail als er een bericht klaarstaat (`/berichten`, `/berichten/:id`), het verslag met reageren en correctie vragen
   (`/meldingen/:id/verslag`), één correctieverzoek (`/meldingen/:id/correcties/:correctie`) en wie zag mijn gegevens
   (`/raadplegingen`, R-024), jeugdhulp aanvragen voor een kind (`/jeugd/aanvragen`, R-037 van jeugd) en één aanvraag
-  (`/jeugd/aanvragen/:id`), met de lijst onder de meldingen op mijn zaken; de Wmo alleen
+  (`/jeugd/aanvragen/:id`, na het bekendmaken met een link naar het besluit bij de berichten), met de lijst onder de meldingen op mijn zaken; de Wmo alleen
   voor zichzelf melden. In het cluster op
   `https://localhost:5174`, met een eigen image en een eigen BFF-Deployment (`bff-portaal`)
 - Dependencies toevoegen met pnpm 12.11.2 zelf, niet via de versiewissel (LES-0002)

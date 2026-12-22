@@ -32,7 +32,8 @@ type Stand =
   | { soort: 'niet gevonden' }
   | { soort: 'fout' };
 
-const VELDEN: Record<Beoordelingsdeel, { label: string; uitleg?: string }> = {
+/** De naam en de uitleg per onderdeel; de jeugdbesluitvormer leest dezelfde namen. */
+export const BEOORDELINGSVELDEN: Record<Beoordelingsdeel, { label: string; uitleg?: string }> = {
   hulpvraag: { label: 'Hulpvraag', uitleg: 'Wat vraagt de ouder, en wat vraagt het kind?' },
   problemen: { label: 'Problemen', uitleg: 'Welke problemen of stoornissen zijn er?' },
   nodigeHulp: { label: 'Nodige hulp', uitleg: 'Welke hulp is nodig, naar aard en omvang?' },
@@ -185,8 +186,8 @@ function Formulier({
             <Veld
               key={deel}
               id={`beoordeling-${deel}`}
-              label={VELDEN[deel].label}
-              uitleg={VELDEN[deel].uitleg}
+              label={BEOORDELINGSVELDEN[deel].label}
+              uitleg={BEOORDELINGSVELDEN[deel].uitleg}
               fout={fouten[deel]}
             >
               {(koppeling) => {

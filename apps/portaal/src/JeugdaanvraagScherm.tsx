@@ -65,11 +65,25 @@ function Aanvraag({ aanvraag }: { aanvraag: Jeugdaanvraag }) {
         <dd>{aanvraag.voorziening}</dd>
         <dt>Ontvangen op</dt>
         <dd>{datum(aanvraag.datumVanOntvangst)}</dd>
-        <dt>Beslissing uiterlijk op</dt>
-        <dd>{datumOfOnbekend(aanvraag.beslissing.einddatum)}</dd>
+        {aanvraag.besluit === null ? (
+          <>
+            <dt>Beslissing uiterlijk op</dt>
+            <dd>{datumOfOnbekend(aanvraag.beslissing.einddatum)}</dd>
+          </>
+        ) : (
+          <>
+            <dt>Besluit van</dt>
+            <dd>{datum(aanvraag.besluit.dagtekening)}</dd>
+          </>
+        )}
         <dt>Berichten via dit portaal</dt>
         <dd>{aanvraag.instemmingPortaal ? 'ja' : 'nee'}</dd>
       </dl>
+      {aanvraag.besluit !== null && (
+        <Paragraph>
+          <Link href={`/berichten/${encodeURIComponent(aanvraag.besluit.bericht)}`}>Lees het besluit</Link>
+        </Paragraph>
+      )}
       <Kaart titel="Uw hulpvraag">
         <Paragraph className="uitvoeringsplatform-vrije-tekst">{aanvraag.hulpvraag}</Paragraph>
       </Kaart>
@@ -79,7 +93,7 @@ function Aanvraag({ aanvraag }: { aanvraag: Jeugdaanvraag }) {
         naam={naamVanDocument}
         adres={jeugddocumentUrl}
       />
-      <Vervolg {...aanvraag} />
+      <Vervolg {...aanvraag} beslissing={aanvraag.besluit === null ? aanvraag.beslissing : null} />
     </>
   );
 }
@@ -89,12 +103,17 @@ export function Vervolg({
   beslissing,
   vertrouwenspersoon,
   acuteNood,
-}: Pick<Jeugdaanvraag, 'beslissing' | 'vertrouwenspersoon' | 'acuteNood'>) {
+}: Pick<Jeugdaanvraag, 'vertrouwenspersoon' | 'acuteNood'> & {
+  /** Null als er al is beslist. */
+  beslissing: Jeugdaanvraag['beslissing'] | null;
+}) {
   return (
     <>
-      <Kaart titel="Wat gebeurt er nu?">
-        <Paragraph>{beslissing.uitleg}</Paragraph>
-      </Kaart>
+      {beslissing !== null && (
+        <Kaart titel="Wat gebeurt er nu?">
+          <Paragraph>{beslissing.uitleg}</Paragraph>
+        </Kaart>
+      )}
       <Kaart titel="Kan de hulp niet wachten?">
         <Paragraph>{acuteNood.uitleg}</Paragraph>
       </Kaart>

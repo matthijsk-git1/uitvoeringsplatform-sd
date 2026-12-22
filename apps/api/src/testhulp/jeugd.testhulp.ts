@@ -1,4 +1,4 @@
-import { type Kysely, sql } from 'kysely';
+import { type Kysely, sql, type Transaction } from 'kysely';
 import type { Schema } from '../database/schema.js';
 import { leesBeheerConfiguratie, leesConfiguratie } from '../gemeente/configuratie.js';
 import { maakPostgresDatabase } from '../gemeente/gemeente-databases.js';
@@ -40,12 +40,39 @@ export async function zetJeugdteam(beheer: Kysely<Schema>): Promise<void> {
 export async function laatGezagsbronZeggen(
   beheer: Kysely<Schema>,
   kind: string,
-  zegt?: Pick<Gezagsaanwijzing, 'antwoord' | 'gezagsdragers'>,
+  zegt?: Pick<Gezagsaanwijzing, 'antwoord' | 'gezagsdragers'> & Partial<Pick<Gezagsaanwijzing, 'inOnderzoek'>>,
 ): Promise<void> {
   await beheer.transaction().execute(async (trx) => {
     await trx.deleteFrom('nagebootste_gezagsbron_aanwijzing').where('kind', '=', kind).execute();
     if (zegt === undefined) return;
-    await sql`insert into nagebootste_gezagsbron_aanwijzing (kind, antwoord, gezagsdragers)
-      values (${kind}, ${zegt.antwoord}, ${[...zegt.gezagsdragers]})`.execute(trx);
+    await sql`insert into nagebootste_gezagsbron_aanwijzing (kind, antwoord, gezagsdragers, in_onderzoek)
+      values (${kind}, ${zegt.antwoord}, ${[...zegt.gezagsdragers]}, ${zegt.inOnderzoek ?? false})`.execute(trx);
   });
+}
+
+/** Alle tabellen met iets over een aanvraag jeugdhulp, tot en met de laatste migratie. */
+const JEUGDTABELLEN = [
+  'jeugdkennisgeving',
+  'jeugdtaakafsluiting',
+  'jeugdbericht',
+  'jeugdbesluit',
+  'jeugdaanbieding',
+  'jeugdbesluitconcept',
+  'jeugdwoonplaats',
+  'jeugddocumentvrijgave',
+  'jeugddocument',
+  'jeugdbeoordeling',
+  'jeugdblokkade',
+  'jeugdandereouder',
+  'jeugdoppakking',
+  'jeugdtoewijzing',
+  'jeugdbevoegdheid',
+  'jeugdbetrokkenheid',
+  'jeugdaanvraag',
+];
+
+/** Alleen in een transactie die teruggaat: een migratie met Jeugdtabellen kan pas terug als er niets in staat. */
+export async function maakJeugdLeeg(trx: Transaction<Schema>): Promise<void> {
+  await sql`delete from teamlid where rol like 'jeugd%'`.execute(trx);
+  await sql`truncate ${sql.join(JEUGDTABELLEN.map((tabel) => sql.table(tabel)))}`.execute(trx);
 }

@@ -3,7 +3,11 @@ import { beforeEach, describe, expect, it } from 'vitest';
 import { App } from './App';
 import { gebruikNepBff } from './test/nep-bff';
 import { eigenMeldingen, geenMeldingen, metOudeMelding } from './voorbeelden/eigen-meldingen';
-import { eigenJeugdaanvragen, geenJeugdaanvragen } from './voorbeelden/eigen-jeugdaanvragen';
+import {
+  eigenJeugdaanvragen,
+  eigenJeugdaanvragenMetBesluit,
+  geenJeugdaanvragen,
+} from './voorbeelden/eigen-jeugdaanvragen';
 
 // Mijn zaken (`/`): de eigen meldingen.
 
@@ -65,6 +69,15 @@ describe('jeugdhulp voor uw kind, op Mijn zaken (R-039)', () => {
       '/jeugd/aanvragen',
     );
     expect(await screen.findByRole('list', { name: 'Uw meldingen' })).toBeTruthy();
+  });
+
+  it('na het besluit: de dag van het besluit in plaats van de uiterste datum (R-043)', async () => {
+    bff.routes['GET /api/portaal/jeugd/aanvragen'] = () => ({ status: 200, lichaam: eigenJeugdaanvragenMetBesluit });
+    render(<App />);
+
+    const lijst = await screen.findByRole('list', { name: 'Uw aanvragen voor jeugdhulp' });
+    expect(within(lijst).getByText('Besluit van').nextElementSibling?.textContent).toBe('14 december 2026');
+    expect(within(lijst).queryByText('Beslissing uiterlijk op')).toBeNull();
   });
 
   it('geen aanvragen', async () => {

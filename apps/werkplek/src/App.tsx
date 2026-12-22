@@ -10,8 +10,11 @@ import { ContactmomentScherm } from './ContactmomentScherm';
 import { type Doel, Doelbalk, DOELEN } from './Doelbalk';
 import { DocumentenScherm } from './DocumentenScherm';
 import { JeugdbeoordelingScherm } from './JeugdbeoordelingScherm';
+import { JeugdbesluitenScherm } from './JeugdbesluitenScherm';
+import { JeugdbesluitScherm } from './JeugdbesluitScherm';
 import { JeugddocumentenScherm } from './JeugddocumentenScherm';
 import { JeugdteamScherm } from './JeugdteamScherm';
+import { JeugdVaststellenScherm } from './JeugdVaststellenScherm';
 import { JeugdwerkvoorraadScherm } from './JeugdwerkvoorraadScherm';
 import { JeugdzaakScherm } from './JeugdzaakScherm';
 import { Kop } from './Kop';
@@ -140,6 +143,18 @@ const SCHERMEN: readonly Scherm[] = [
   scherm('/jeugd/aanvragen/:id/documenten', null, DOELEN.jeugddocumenten, ({ parameters }) => (
     <JeugddocumentenScherm id={parameters.id} />
   )),
+  scherm('/jeugd/aanvragen/:id/besluit', null, DOELEN.jeugdbesluitVoorbereiden, ({ parameters }) => (
+    <JeugdbesluitScherm id={parameters.id} />
+  )),
+  scherm('/', 'jeugdbesluitvormer', DOELEN.jeugdbesluitNemen, () => <JeugdbesluitenScherm />, '/jeugd/besluiten'),
+  scherm('/jeugd/besluiten', 'jeugdbesluitvormer', DOELEN.jeugdbesluitNemen, () => <JeugdbesluitenScherm />),
+  scherm(
+    '/jeugd/besluiten/:id',
+    'jeugdbesluitvormer',
+    DOELEN.jeugdbesluitNemen,
+    ({ parameters }) => <JeugdVaststellenScherm id={parameters.id} />,
+    '/jeugd/besluiten',
+  ),
   // Met de rol beheerder (en nooit een andere, BH2) is Beheer het startscherm (R-023, ADR-0035).
   scherm('/', 'beheerder', DOELEN.beheer, () => <BeheerScherm />, '/beheer'),
   scherm('/beheer', 'beheerder', DOELEN.beheer, () => <BeheerScherm />),

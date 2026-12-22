@@ -1,5 +1,6 @@
 #!/bin/bash
-# Bewijst in de pipeline dat de hook die specificaties beschermt nog werkt.
+# Bewijst in de pipeline dat de hook die de instellingen en hooks van Claude Code beschermt, nog werkt.
+# Specificaties en golden cases mag Claude Code sinds 2026-12-22 zelf wijzigen (ADR-0006).
 set -uo pipefail
 cd "$(dirname "$0")/../.."
 export CLAUDE_PROJECT_DIR="$PWD"
@@ -12,11 +13,9 @@ check() { # verwachte-exitcode omschrijving json
   if [ "$code" -ne "$1" ]; then echo "FOUT: $2 (verwacht $1, kreeg $code)"; fout=1; else echo "ok: $2"; fi
 }
 
-check 2 "spec bewerken wordt geblokkeerd" '{"tool_name":"Edit","tool_input":{"file_path":"tests/specificaties/werkvoorraad.feature"}}'
-check 2 "golden case schrijven wordt geblokkeerd" '{"tool_name":"Write","tool_input":{"file_path":"docs/context/wmo-melding/golden-cases/GC-001.md"}}'
 check 2 "settings bewerken wordt geblokkeerd" '{"tool_name":"Edit","tool_input":{"file_path":".claude/settings.json"}}'
 check 2 "hook bewerken wordt geblokkeerd" '{"tool_name":"Write","tool_input":{"file_path":".claude/hooks/bescherm-specs.mjs"}}'
-check 2 "spec via sed -i wordt geblokkeerd" '{"tool_name":"Bash","tool_input":{"command":"sed -i s/a/b/ tests/specificaties/x.feature"}}'
+check 2 "hook via sed -i wordt geblokkeerd" '{"tool_name":"Bash","tool_input":{"command":"sed -i s/a/b/ .claude/hooks/bescherm-specs.mjs"}}'
 check 2 "settings overschrijven via shell wordt geblokkeerd" '{"tool_name":"Bash","tool_input":{"command":"echo {} > .claude/settings.json"}}'
 check 0 "applicatiecode bewerken mag" '{"tool_name":"Edit","tool_input":{"file_path":"apps/api/src/main.ts"}}'
 check 0 "woordenlijst bewerken mag" '{"tool_name":"Edit","tool_input":{"file_path":"docs/context/wmo-melding/woordenlijst.md"}}'

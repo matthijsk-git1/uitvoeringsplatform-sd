@@ -1,9 +1,11 @@
 # Concept-specificaties voor de kernhandelingen
 
 Concepten van Claude Code (2026-10-27) voor de drie kernhandelingen uit ADR-0006 (aanvulling
-2026-10-27), gemaakt van de voorbeelden in `../flows-walking-skeleton.md`. Concepten staan hier en niet in
-`tests/specificaties/`: die map is alleen-lezen voor Claude Code, zodat de agent de lat niet kan
-verlagen (ADR-0006). Cucumber leest deze map niet.
+2026-10-27), gemaakt van de voorbeelden in `../flows-walking-skeleton.md`. Cucumber leest deze map niet.
+
+**Sinds 2026-12-22** schrijft Claude Code specificaties direct in `tests/specificaties/`; de merge door Matthijs is de
+goedkeuring (ADR-0006, aanvulling 2026-12-22). Deze map is alleen nog voor een concept dat Matthijs eerst los wil
+lezen. Wat hieronder staat over verplaatsen en alleen-lezen, is hoe het tot die dag ging.
 
 **Stand 2026-10-28:** alle drie goedgekeurd door Matthijs en door hem verplaatst naar `tests/specificaties/`
 (herstelplan 3.2). De keuzes staan in het herstelplan. In `tests/scenarios.ts` zijn ze uitgesteld tot ze in 3.3
@@ -180,8 +182,8 @@ stap J3.
 
 1. Matthijs leest elk scenario na: klopt het gedrag, ontbreekt er iets, staat er iets dat niet hoort?
    Een scenario mag eruit of erbij; dit is een voorstel.
-2. Hij verplaatst het bestand naar `tests/specificaties/` en vervangt de kopregel "CONCEPT ..." door
-   "Goedgekeurd door Matthijs, <datum>".
+2. Claude Code verplaatst het bestand naar `tests/specificaties/` en haalt de kopregel "CONCEPT ..." weg. De merge
+   is de goedkeuring.
 3. Claude Code zet de scenario's in `tests/scenarios.ts` (uitgevoerd of uitgesteld, met reden) en bouwt
    de DSL, de drivers en de stappen. Wat nog niet via de browser kan, komt in `ALLEEN_VIA_DE_API`.
 

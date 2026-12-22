@@ -313,8 +313,8 @@ daar kwam T3 (werk van een afwezige collega) bij als eigen scherm.
 
 ## Voorbeelden voor specificaties
 
-Voorbeelden in gewone taal, om er `.feature`-bestanden van te maken. `tests/specificaties/` blijft
-alleen-lezen voor Claude Code; een mens schrijft en keurt de scenario's.
+Voorbeelden in gewone taal, om er `.feature`-bestanden van te maken. Wie de scenario's schrijft en goedkeurt, staat
+in ADR-0006 (aanvulling 2026-12-22).
 
 1. Een inwoner meldt zich op een vrijdag; de ontvangstbevestiging noemt de uiterste datum van het
    onderzoek, de uiterste datum voor het persoonlijk plan, en de cliëntondersteuning.

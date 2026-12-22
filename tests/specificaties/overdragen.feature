@@ -1,5 +1,5 @@
 # language: nl
-# Goedgekeurd door Matthijs, 2026-12-08. Alleen door een mens te wijzigen.
+# Goedgekeurd door Matthijs, 2026-12-08.
 # Bron: docs/context/wmo-melding/regels.md (R-001, R-005, R-010, R-022); besluiten-briefing-c.md (C-R05, C-R06 met
 #   4a en 4b); ADR-0020, ADR-0027; docs/dreigingsmodel/verdelen.md (R3, T3, T4, E3). De code: de use case
 #   apps/api/src/wmo-melding/application/werk-overdragen.ts en de route POST /teams/:team/overdragen in

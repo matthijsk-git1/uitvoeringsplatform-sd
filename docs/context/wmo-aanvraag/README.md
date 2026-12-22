@@ -30,7 +30,7 @@ beslistermijn, het besluit met de conceptbeschikking, en het toewijzingsbericht 
    concept-cases (A3), de ADR's (A4) en de concept-specificaties (A5).
 5. Stap A2 (2026-12-10): `regels.md` en `woordenlijst.md`. `apps/api/src/regel-ids.test.ts` leest beide contexten en
    weigert een dubbel nummer; `voorbeeldcasussen-dekking.test.ts` leest ook `golden-cases/` van deze context zodra
-   die map bestaat. De golden cases komen daar pas als Matthijs de concepten uit `wacht-op-plan/` goedkeurt.
+   die map bestaat. De golden cases kwamen daar toen pas als Matthijs de concepten uit `wacht-op-plan/` goedkeurde.
 6. Stap A3 (2026-12-10): 42 concept-cases in `wacht-op-plan/`, eerst met een voorlopig nummer (`V-E1` tot en met
    `V-E29`, `V-K1` tot en met `V-K13`), met een README die zegt wat er nog open is.
 7. 2026-12-20: de cases hebben hun GC-nummer (GC-129 tot en met GC-157 en GC-158 tot en met GC-170) en elke case

@@ -1,5 +1,5 @@
 # language: nl
-# Goedgekeurd door Matthijs, 2026-12-07. Alleen door een mens te wijzigen.
+# Goedgekeurd door Matthijs, 2026-12-07.
 # Bron: docs/context/wmo-melding/regels.md (R-005, R-023); ADR-0035 (BH1 tot en met BH10, akkoord 2026-12-07);
 #   dreigingsmodel docs/dreigingsmodel/beheer.md. Eigen productregel [P], geen wettelijke regel: hoe een gemeente het
 #   werk in teams organiseert, regelt de Wmo niet (R-022).

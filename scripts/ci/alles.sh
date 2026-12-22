@@ -36,7 +36,7 @@ trap overzicht EXIT
 stap "Opmaak (ADR-0019)" "Code en configuratie zijn opgemaakt met Prettier"
 pnpm format:controle
 
-stap "Bescherming van specificaties" "De hook blokkeert schrijven in de alleen-lezen paden"
+stap "Bescherming van instellingen en hooks" "De hook blokkeert schrijven in de alleen-lezen paden"
 bash scripts/ci/test-hook.sh
 
 if [ -f pnpm-lock.yaml ]; then

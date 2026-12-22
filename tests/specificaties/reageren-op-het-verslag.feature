@@ -1,5 +1,5 @@
 # language: nl
-# Goedgekeurd door Matthijs, 2026-12-08. Alleen door een mens te wijzigen.
+# Goedgekeurd door Matthijs, 2026-12-08.
 # Bron: docs/context/wmo-melding/regels.md (R-014, R-015, R-016); ADR-0028, ADR-0029. De code: de use cases
 #   apps/api/src/wmo-melding/application/verslag-reageren.ts, eigen-verslag-inzien.ts en eigen-zaak-inzien.ts,
 #   aanvragenMogelijk en toetsReactie in domain/reactie.ts; de routes POST /portaal/meldingen/:id/verslag/reactie,

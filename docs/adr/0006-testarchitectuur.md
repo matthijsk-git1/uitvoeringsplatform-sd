@@ -45,6 +45,23 @@ Akkoord van Matthijs op het voorstel, 2026-12-12. Vervangt de aanvulling van 202
   cluster, en de selectie groeit niet ongemerkt terug naar alles. Elke regel heeft een geval in
   `scripts/ci/test-controles.sh`.
 
+## Aanvulling (2026-12-22, Matthijs): de agent schrijft ook specificaties en golden cases
+
+Keuze van Matthijs op 2026-12-22: "Loslaten, met één grens". Vervangt de laatste zin van het besluit hierboven
+("Specificaties en golden cases zijn alleen-lezen voor de agent") en de werkwijze in de aanvulling van 2026-10-27.
+
+- [F] Claude Code schrijft en wijzigt specificaties en golden cases zelf, in `tests/specificaties/` en
+  `docs/context/*/golden-cases/`. De merge door Matthijs is de goedkeuring; een apart script om goed te keuren is
+  niet meer nodig.
+- [F] De grens: wijzigt of vervalt een bestaand scenario of een bestaande golden case, dan staat dat met de reden
+  bovenaan de pull request. Het gebeurt nooit alleen om een test groen te krijgen.
+- [F] `.claude/settings.json` en `.claude/hooks/` blijven alleen-lezen voor de agent.
+- [P] Waarom een grens: de specificaties zijn de maatstaf voor code die dezelfde agent schrijft. Past hij een
+  scenario stil aan, dan wordt een rode test groen terwijl de fout er nog zit.
+- [F] Niets dwingt de grens af: geen hook en geen controle in de pipeline. Ze rust op `CLAUDE.md` en op wie de pull
+  request leest. De wijziging zelf staat altijd in de diff.
+- Omkeerbaarheid: hoog; de regel en de hook kunnen terug.
+
 ## Aanvulling (2026-10-27, Matthijs): de geselecteerde kernhandelingen
 
 Aanleiding: de drift-check van 2026-10-27 (#134, punt 3) en beslispunt 1 uit `docs/voortgang/review-week-5.md`. Het besluit noemt "geselecteerde kernhandelingen", maar niet welke. Vanaf het melden (R-007 t/m R-021) toetsten alleen integratietests het gedrag, en die schrijft de agent zelf; de waarborg dat de agent de lat niet kan verlagen, gold dus niet voor de walking skeleton.
@@ -60,6 +77,6 @@ Aanleiding: de drift-check van 2026-10-27 (#134, punt 3) en beslispunt 1 uit `do
 
 ## Gevolgen
 
-- Positief: tests overleven UI-wijzigingen; frontendlogica wordt zichtbaar; de agent kan de lat niet verlagen.
+- Positief: tests overleven UI-wijzigingen; frontendlogica wordt zichtbaar; de agent kan de lat niet verlagen (sinds 2026-12-22 niet meer afgedwongen, zie de aanvulling).
 - Negatief: meer opzetwerk aan het begin.
 - Omkeerbaarheid: hoog.

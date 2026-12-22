@@ -1,5 +1,5 @@
 # language: nl
-# Goedgekeurd door Matthijs, 2026-11-14. Alleen door een mens te wijzigen.
+# Goedgekeurd door Matthijs, 2026-11-14.
 # Bron: docs/context/wmo-melding/regels.md (R-005, R-018, R-020); ADR-0020, ADR-0030.
 # Stap 6 van de walking skeleton. Eerst via de API; daarna via de werkplek en het portaal in de browser, wat daar
 # niet kan in ALLEEN_VIA_DE_API, met reden (D2).

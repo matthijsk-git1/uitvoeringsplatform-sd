@@ -20,13 +20,14 @@ Eerste domein: Wmo. Alleen synthetische data. Elke gemeente heeft een eigen data
 - Autorisatie altijd server-side. Elke query draagt tenantcontext; nooit een query zonder
   gemeente.
 - Elke raadpleging of wijziging van persoonsgegevens schrijft naar de audittrail.
-- Alleen-lezen voor jou (een hook blokkeert schrijven, maar draait niet in een
-  clouddraad; de regel geldt daar net zo goed):
-  - `tests/specificaties/`
-  - `docs/context/*/golden-cases/`
-  - `.claude/settings.json` en `.claude/hooks/`
-    Faalt een specificatie, dan pas je de code aan, nooit de specificatie. Denk je dat de
-    specificatie fout is: stop en leg het voor.
+- Specificaties (`tests/specificaties/`) en golden cases (`docs/context/*/golden-cases/`) schrijf en
+  wijzig je zelf; de merge door Matthijs is de goedkeuring. Eén grens (ADR-0006, aanvulling 2026-12-22):
+  - Wijzigt of vervalt een bestaand scenario of een bestaande golden case, dan staat dat met de reden
+    bovenaan de pull request, onder een eigen kop.
+  - Doe dat nooit alleen om een test groen te krijgen. Faalt een specificatie, dan pas je de code aan,
+    tenzij het gevraagde gedrag echt anders is of de specificatie aantoonbaar fout.
+- Alleen-lezen voor jou: `.claude/settings.json` en `.claude/hooks/` (een hook blokkeert schrijven, maar
+  draait niet in een clouddraad; de regel geldt daar net zo goed).
 - Geen nieuwe dependency zonder ADR.
 - Nooit deployen, `tofu apply` of `kubectl apply` naar iets buiten de lokale omgeving.
 - De domeinlaag (`*/domain/`) importeert geen NestJS, React of andere frameworks.

@@ -1,5 +1,5 @@
 # language: nl
-# Goedgekeurd door Matthijs, 2026-10-16. Alleen door een mens te wijzigen.
+# Goedgekeurd door Matthijs, 2026-10-16.
 # Bron: docs/context/wmo-melding/regels.md (R-001, R-002, R-003)
 
 Functionaliteit: Werkvoorraad Wmo-meldingen

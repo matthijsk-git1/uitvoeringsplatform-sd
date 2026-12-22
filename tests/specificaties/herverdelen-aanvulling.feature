@@ -1,5 +1,5 @@
 # language: nl
-# Goedgekeurd door Matthijs, 2026-12-08. Alleen door een mens te wijzigen.
+# Goedgekeurd door Matthijs, 2026-12-08.
 # Bron: docs/context/wmo-melding/regels.md (R-005, R-010, R-022); besluit van de eigenaar 2026-11-13 (T4 en W5 in
 #   docs/dreigingsmodel/verdelen.md); T3, ADR-0015, ADR-0020. De code: de use case
 #   apps/api/src/wmo-melding/application/melding-herverdelen.ts (naarHuidigeConsulent in domain/herverdelen.ts) en

@@ -1,5 +1,5 @@
 # language: nl
-# Goedgekeurd door Matthijs, 2026-12-08. Alleen door een mens te wijzigen.
+# Goedgekeurd door Matthijs, 2026-12-08.
 # Bron: docs/context/wmo-melding/regels.md (R-005, R-022); besluiten-teamleider.md (T1, T5, T6); ADR-0020, ADR-0034.
 #   Eigen productregel [P], geen wettelijke regel: hoe een gemeente het werk in teams organiseert, regelt de Wmo niet.
 #   De code: de use case apps/api/src/wmo-melding/application/mijn-teams-bekijken.ts en consulentenVan en

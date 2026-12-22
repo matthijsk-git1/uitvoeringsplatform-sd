@@ -1,5 +1,5 @@
 # language: nl
-# Goedgekeurd door Matthijs, 2026-12-08. Alleen door een mens te wijzigen.
+# Goedgekeurd door Matthijs, 2026-12-08.
 # Bron: docs/context/wmo-melding/regels.md (R-005, R-008, R-021; R-VB1 in besluiten-briefing-b.md); B-007 art. 2:8,
 #   2:10 lid 1, 2:19 onder b en 2:25; ADR-0031; docs/dreigingsmodel/kennisgeving.md. De code: de use cases
 #   apps/api/src/wmo-melding/application/berichten.ts en kennisgever.ts, het bericht in melding-indienen.ts, de regels in

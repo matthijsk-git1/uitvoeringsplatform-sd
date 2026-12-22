@@ -60,8 +60,9 @@ Dezelfde controles als de pipeline: `pnpm controle`. Met Docker ook `pnpm contro
 Lees eerst [`CLAUDE.md`](CLAUDE.md). De eerste opdracht staat in
 [`docs/eerste-opdracht.md`](docs/eerste-opdracht.md).
 
-Specificaties, golden cases en de Claude Code-instellingen zelf zijn voor de agent
-alleen-lezen. Een hook dwingt dat af. Wijzigen doe je zelf, in je eigen editor.
+Claude Code schrijft en wijzigt ook specificaties en golden cases; jouw merge is de goedkeuring. Wijzigt of
+vervalt er een die al bestond, dan staat dat met de reden bovenaan de pull request (ADR-0006, aanvulling
+2026-12-22). De Claude Code-instellingen en de hooks zijn voor de agent alleen-lezen: die wijzig je zelf.
 
 ## Gerelateerde documenten
 

@@ -6,8 +6,7 @@ import { describe, expect, it } from 'vitest';
 // verwachte uitkomst: de datums, statussen (tussen backticks), meldingen en resterende dagen uit
 // de regel "Verwacht" staan in de test zelf. Een test met alleen het goede nummer in de naam is
 // dus niet genoeg. En elke golden case zegt wie hem opstelde of beoordeelde en wanneer, of dat hij
-// nog een voorstel is (herstelplan 3.4 en 3.5). Dit bestand leest alleen; de golden cases zijn
-// alleen-lezen voor de agent.
+// nog een voorstel is (herstelplan 3.4 en 3.5). Dit bestand leest alleen.
 //
 // De golden cases van elke context tellen mee, en de GC-nummers lopen door over de contexten heen
 // (docs/ontwerp/plan-stap-8-en-9.md). De map van wmo-aanvraag of archief bestaat pas als de eerste concept-case

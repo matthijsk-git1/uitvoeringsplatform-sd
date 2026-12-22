@@ -559,9 +559,9 @@ de bouw bijkwam, staat onder "Bij de bouw".
   laatste dag, en namens wie.
 
 
-## Aanvulling (2026-12-22, voorgesteld): berichten en mail bij Jeugd (R-039 en R-043 van jeugd)
+## Aanvulling (2026-12-22): berichten en mail bij Jeugd (R-039 en R-043 van jeugd)
 
-- Status: voorgesteld. Beslisser: Matthijs.
+- Status: besloten (Matthijs, 2026-12-22: akkoord op het voorstel, opties 1A, 2A, 3A en 4A).
 
 ### Aanleiding
 
@@ -601,7 +601,7 @@ de bouw bijkwam, staat onder "Bij de bouw".
 - **4A. Zonder het kind, het nummer en het woord Jeugd** [P]. Tekst hieronder.
 - **4B. Zoals bij de Wmo, met de wet en het soort hulp.** Voor: concreter. Tegen: een huisgenoot of ex leest dat er jeugdhulp speelt.
 
-### Besluit (voorstel)
+### Besluit
 
 1A, 2A, 3A en 4A.
 

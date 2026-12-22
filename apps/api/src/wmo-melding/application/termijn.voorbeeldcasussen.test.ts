@@ -63,7 +63,12 @@ function opzet(opslag: GeheugenVerslagopslag, vandaag: Kalenderdatum) {
     werkvoorraad: new WerkvoorraadBekijken(lezer, schrijver, () => vandaag),
     teamwerkvoorraad: new TeamwerkvoorraadBekijken(teams, lezer, schrijver, () => vandaag),
     inzien: new MeldingInzien(lezer, schrijver, () => vandaag, {
-      inhoud: async (_g, id) => ({ hulpvraag: null, eersteVerstrekking: eersteVerstrekking(id), taken: [] }),
+      inhoud: async (_g, id) => ({
+        documenttijden: [],
+        hulpvraag: null,
+        eersteVerstrekking: eersteVerstrekking(id),
+        taken: [],
+      }),
     }),
   };
 }

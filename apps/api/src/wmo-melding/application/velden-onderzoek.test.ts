@@ -59,6 +59,11 @@ describe('ADR-0024 P6: de velden per antwoord van het doel onderzoek', () => {
     };
     const inhoud = {
       inhoud: async () => ({
+        documenttijden: [
+          { toegevoegdOp: '2026-10-19T22:15:00Z', vrijgegevenOp: '2026-10-20T22:30:00Z', ...EXTRA },
+          { toegevoegdOp: '2026-10-20T10:00:00Z', vrijgegevenOp: '2026-10-21T22:05:00Z', ...EXTRA },
+          { toegevoegdOp: '2026-10-22T11:00:00Z', vrijgegevenOp: null, ...EXTRA },
+        ],
         hulpvraag: 'Synthetische hulpvraag',
         eersteVerstrekking: '2026-10-20T09:00:00.000Z',
         taken: [
@@ -82,6 +87,11 @@ describe('ADR-0024 P6: de velden per antwoord van het doel onderzoek', () => {
     expect(werkvoorraad.meldingen).toHaveLength(1);
     for (const regel of werkvoorraad.meldingen) expect(sleutels(regel)).toEqual(gesorteerd(WERKVOORRAAD_VELDEN));
     expect(sleutels(detail)).toEqual(gesorteerd(MELDING_DETAIL_VELDEN.melding));
+    expect(detail.documentmomenten).toEqual([
+      { dag: '2026-10-20', soort: 'toegevoegd' },
+      { dag: '2026-10-20', soort: 'toegevoegd' },
+      { dag: '2026-10-21', soort: 'vrijgegeven' },
+    ]);
     expect(sleutels(detail.onderzoek)).toEqual(gesorteerd(MELDING_DETAIL_VELDEN.onderzoek));
     expect(detail.taken.map((t) => t.soort)).toEqual(['correctieverzoek', 'mogelijke dubbele persoon']);
     for (const taak of detail.taken) expect(sleutels(taak)).toEqual(gesorteerd(MELDING_DETAIL_VELDEN.taak));
@@ -101,7 +111,16 @@ describe('ADR-0024 P6: de velden per antwoord van het doel onderzoek', () => {
       ]),
     );
     expect(MELDING_DETAIL_VELDEN).toEqual({
-      melding: [...WERKVOORRAAD_VELDEN, 'hulpvraag', 'eindeOnderzoekstermijn', 'aanvraagdatum', 'onderzoek', 'taken'],
+      melding: [
+        ...WERKVOORRAAD_VELDEN,
+        'hulpvraag',
+        'eindeOnderzoekstermijn',
+        'aanvraagdatum',
+        'documentmomenten',
+        'onderzoek',
+        'taken',
+      ],
+      documentmoment: ['dag', 'soort'],
       onderzoek: ['uitgevoerdOp', 'dag', 'binnenTermijn'],
       taak: ['id', 'soort', 'correctieverzoek', 'retourbericht', 'status', 'eigenaar'],
     });

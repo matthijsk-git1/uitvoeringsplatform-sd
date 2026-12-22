@@ -10,6 +10,7 @@ import * as m0047 from './migraties/0047-jeugd-andere-ouder.js';
 import * as m0048 from './migraties/0048-jeugd-beoordeling.js';
 import * as m0049 from './migraties/0049-jeugdbesluit.js';
 import * as m0050 from './migraties/0050-jeugdkennisgeving.js';
+import * as m0052 from './migraties/0052-jeugdtoewijzing-aan-aanbieder.js';
 import type { Schema } from './schema.js';
 
 // Migratie 0045 (R-037 en R-039 in docs/context/jeugd/regels.md; ADR-0042, ADR-0043): de rechten per rol, de grenzen van de
@@ -94,7 +95,7 @@ const vaststelling = (trx: Transaction<Schema>, anders: Partial<Record<string, s
   });
 
 describe('migratie 0045: de tabellen van Jeugd', () => {
-  it('de app-rol leest en voegt toe; de andere rollen kunnen niets op de hele tabel, op de toets van de kennisgever na', async () => {
+  it('de app-rol leest en voegt toe; de andere rollen kunnen niets op de hele tabel, op de toets van het gezag na', async () => {
     await inTerugdraaiendeTransactie(async (trx) => {
       expect(await rechten(trx, 'app_vlietdorp')).toEqual({
         jeugdaanvraag: 'SI',
@@ -103,15 +104,18 @@ describe('migratie 0045: de tabellen van Jeugd', () => {
         nagebootste_gezagsbron_aanwijzing: 'S',
       });
       const niets = Object.fromEntries([...TABELLEN, 'nagebootste_gezagsbron_aanwijzing'].map((t) => [t, '']));
-      for (const rol of ['teambeheer', 'ketenverzender', 'vernietiger']) {
+      for (const rol of ['teambeheer', 'vernietiger']) {
         expect(await rechten(trx, `${rol}_vlietdorp`), rol).toEqual(niets);
       }
-      // Sinds migratie 0050 toetst de kennisgever vlak voor een mail het gezag en legt hij dat vast; teruglezen kan hij niet.
-      expect(await rechten(trx, 'kennisgever_vlietdorp')).toEqual({
-        ...niets,
-        jeugdbevoegdheid: 'I',
-        nagebootste_gezagsbron_aanwijzing: 'S',
-      });
+      // De kennisgever (0050) en de ketenverzender (0052) toetsen het gezag vlak voor ze iets versturen en leggen dat vast;
+      // teruglezen kunnen ze niet.
+      for (const rol of ['kennisgever', 'ketenverzender']) {
+        expect(await rechten(trx, `${rol}_vlietdorp`), rol).toEqual({
+          ...niets,
+          jeugdbevoegdheid: 'I',
+          nagebootste_gezagsbron_aanwijzing: 'S',
+        });
+      }
     });
   });
 
@@ -195,8 +199,9 @@ describe('migratie 0045: de tabellen van Jeugd', () => {
 
   it('down en up op lege tabellen, twee keer', async () => {
     await inTerugdraaiendeTransactie(async (trx) => {
-      // De tabellen van 0046 tot en met 0048 verwijzen naar die van 0045: die migraties gaan eerst terug.
+      // De tabellen van 0046 tot en met 0052 verwijzen naar die van 0045: die migraties gaan eerst terug.
       await maakJeugdLeeg(trx);
+      await m0052.down(trx);
       await m0050.down(trx);
       await m0049.down(trx);
       await m0048.down(trx);

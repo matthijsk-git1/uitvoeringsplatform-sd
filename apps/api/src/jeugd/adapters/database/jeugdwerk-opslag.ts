@@ -14,6 +14,7 @@ import { EENHEDEN, FREQUENTIES, type Jeugdbesluit } from '../../domain/besluit.j
 import { JEUGD_TEAMROLLEN } from '../../domain/jeugdteam.js';
 import { AF_TE_SLUITEN_TAKEN, GETOETSTE_GEMEENTEHANDELINGEN } from '../../domain/taken.js';
 import { WOONPLAATS_GRONDEN, WOONPLAATS_UITKOMSTEN } from '../../domain/woonplaats.js';
+import { aanbiedertoewijzingsopslagIn } from './aanbiedertoewijzing-opslag.js';
 import {
   aanvraagUit,
   aanvragenVanJeugd,
@@ -71,6 +72,8 @@ const conceptUit = (rij: Selectable<JeugdbesluitconceptTabel>): Besluitconcept =
       eenheid: rij.omvang_eenheid === null ? null : uitLijst(EENHEDEN, rij.omvang_eenheid),
       frequentie: rij.omvang_frequentie === null ? null : uitLijst(FREQUENTIES, rij.omvang_frequentie),
     },
+    redenNietViaBerichtenverkeer: rij.reden_niet_via_berichtenverkeer,
+    telefoonOuder: rij.telefoon_ouder,
   },
   tijdstip: rij.tijdstip.toISOString(),
 });
@@ -80,6 +83,7 @@ function opslagIn(trx: Transaction<Schema>, gemeente: GemeenteId): Jeugdwerkopsl
     await sql`select pg_advisory_xact_lock(hashtextextended(${sleutel}, 0))`.execute(trx);
   };
   return {
+    ...aanbiedertoewijzingsopslagIn(trx),
     // Dezelfde sleutel als het beheer (`beheer-opslag.ts`, BE-T3).
     vergrendelTeam: (team) => vergrendel(`verdelen:${team}`),
     vergrendelAanvraag: (aanvraag) => vergrendel(`jeugdaanvraag:${aanvraag}`),
@@ -333,6 +337,8 @@ function opslagIn(trx: Transaction<Schema>, gemeente: GemeenteId): Jeugdwerkopsl
           omvang_volume: inhoud.omvang.volume,
           omvang_eenheid: inhoud.omvang.eenheid,
           omvang_frequentie: inhoud.omvang.frequentie,
+          reden_niet_via_berichtenverkeer: inhoud.redenNietViaBerichtenverkeer,
+          telefoon_ouder: inhoud.telefoonOuder,
           actor,
           tijdstip,
         })
@@ -376,11 +382,15 @@ function opslagIn(trx: Transaction<Schema>, gemeente: GemeenteId): Jeugdwerkopsl
       (
         await trx
           .selectFrom('jeugdtaakafsluiting')
-          .select(['taak', 'tijdstip'])
+          .select(['taak', 'toewijzingstaak', 'tijdstip'])
           .where('aanvraag', '=', aanvraag)
           .orderBy('tijdstip')
           .execute()
-      ).map((r) => ({ taak: uitLijst(AF_TE_SLUITEN_TAKEN, r.taak), tijdstip: r.tijdstip.toISOString() })),
+      ).map((r) => ({
+        taak: uitLijst(AF_TE_SLUITEN_TAKEN, r.taak),
+        toewijzingstaak: r.toewijzingstaak,
+        tijdstip: r.tijdstip.toISOString(),
+      })),
     voegTaakafsluitingToe: async (afsluiting) => {
       await trx.insertInto('jeugdtaakafsluiting').values(afsluiting).execute();
     },

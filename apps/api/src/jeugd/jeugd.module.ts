@@ -1,5 +1,5 @@
 import { randomUUID } from 'node:crypto';
-import { Module } from '@nestjs/common';
+import { Module, type OnModuleDestroy } from '@nestjs/common';
 import { GemeenteDatabases } from '../gemeente/gemeente-databases.js';
 import { nuAlsTijdstip } from '../klok.js';
 import { Objectopslag } from '../objectopslag/objectopslag.js';
@@ -11,6 +11,8 @@ import { JeugdPortaalController } from './adapters/http/jeugd-portaal.controller
 import { JeugdWerkplekController } from './adapters/http/jeugd-werkplek.controller.js';
 import { JeugdbesluitController } from './adapters/http/jeugdbesluit.controller.js';
 import { JeugddocumentenController } from './adapters/http/jeugddocumenten.controller.js';
+import { IjwBerichten } from './adapters/ijw/ijw-berichten.js';
+import { IjwXsd } from './adapters/ijw/xsd.js';
 import { HmacKindsleutels, leesKindsleutelGeheim } from './adapters/kindsleutel.js';
 import { Beoordelen } from './application/beoordelen.js';
 import { BesluitVoorbereiden } from './application/besluit-voorbereiden.js';
@@ -25,10 +27,13 @@ import { JeugdwerkVerdelen } from './application/jeugdwerk-verdelen.js';
 import { JeugdzakenBehandelen } from './application/jeugdzaken-behandelen.js';
 import { KinderenToetsen } from './application/kinderen-toetsen.js';
 import { KinderenTonen } from './application/kinderen-tonen.js';
+import { ToewijzingOpnieuwVersturen } from './application/toewijzing-volgen.js';
+import { Toewijzingsberichten } from './application/toewijzingsberichten.js';
 import { WoonplaatsVastleggen } from './application/woonplaats-vastleggen.js';
 
 // De context jeugd (ADR-0042, optie 1A): koppelt de applicatielaag aan de adapters, met expliciete tokens. Zonder
-// `GEZAGSBRON` en zonder `KINDSLEUTEL_GEHEIM` start de API niet (ADR-0043; JG-E2).
+// `GEZAGSBRON` en zonder `KINDSLEUTEL_GEHEIM` start de API niet (ADR-0043; JG-E2), en ook niet zonder de XSD's van iJw
+// (`bash scripts/ci/ijw-xsd.sh`; ADR-0044): anders faalt pas het eerste besluit.
 @Module({
   controllers: [JeugdPortaalController, JeugdWerkplekController, JeugdbesluitController, JeugddocumentenController],
   providers: [
@@ -65,14 +70,28 @@ import { WoonplaatsVastleggen } from './application/woonplaats-vastleggen.js';
     },
     {
       provide: BesluitVoorbereiden,
-      useFactory: (opslag: JeugdwerkOpslag) => new BesluitVoorbereiden(opslag, () => nuAlsTijdstip()),
-      inject: [JeugdwerkOpslag],
+      useFactory: (opslag: JeugdwerkOpslag, berichten: Toewijzingsberichten) =>
+        new BesluitVoorbereiden(opslag, berichten, () => nuAlsTijdstip()),
+      inject: [JeugdwerkOpslag, Toewijzingsberichten],
+    },
+    { provide: IjwXsd, useFactory: () => IjwXsd.laad() },
+    {
+      provide: Toewijzingsberichten,
+      useFactory: (xsd: IjwXsd) =>
+        new Toewijzingsberichten(new GesimuleerdeBrp(SYNTHETISCHE_BRP), new IjwBerichten(xsd), randomUUID),
+      inject: [IjwXsd],
+    },
+    {
+      provide: ToewijzingOpnieuwVersturen,
+      useFactory: (opslag: JeugdwerkOpslag, berichten: Toewijzingsberichten) =>
+        new ToewijzingOpnieuwVersturen(opslag, berichten, () => nuAlsTijdstip()),
+      inject: [JeugdwerkOpslag, Toewijzingsberichten],
     },
     {
       provide: Jeugdbesluiten,
-      useFactory: (opslag: JeugdwerkOpslag, toets: KinderenToetsen) =>
-        new Jeugdbesluiten(opslag, toets, () => nuAlsTijdstip(), randomUUID),
-      inject: [JeugdwerkOpslag, KinderenToetsen],
+      useFactory: (opslag: JeugdwerkOpslag, toets: KinderenToetsen, berichten: Toewijzingsberichten) =>
+        new Jeugdbesluiten(opslag, toets, berichten, () => nuAlsTijdstip(), randomUUID),
+      inject: [JeugdwerkOpslag, KinderenToetsen, Toewijzingsberichten],
     },
     {
       provide: Jeugdberichten,
@@ -138,4 +157,11 @@ import { WoonplaatsVastleggen } from './application/woonplaats-vastleggen.js';
   // Voor de lijst met berichten van alle domeinen (ADR-0031, aanvulling 2026-12-22).
   exports: [Jeugdberichten],
 })
-export class JeugdModule {}
+export class JeugdModule implements OnModuleDestroy {
+  constructor(private readonly xsd: IjwXsd) {}
+
+  /** De validators houden geheugen buiten de garbage collector vast (libxml2-wasm). */
+  onModuleDestroy(): void {
+    this.xsd.sluit();
+  }
+}

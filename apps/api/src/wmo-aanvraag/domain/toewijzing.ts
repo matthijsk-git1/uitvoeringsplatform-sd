@@ -1,4 +1,6 @@
+import { tijdInNederland } from '../../kalender/domain/dag-in-nederland.js';
 import type { Kalenderdatum } from '../../kalender/domain/kalenderdatum.js';
+
 import { meldingsdatumUit } from '../../wmo-melding/domain/meldingsdatum.js';
 import type { Conceptinhoud } from './conceptbeschikking.js';
 import type {
@@ -94,21 +96,6 @@ export interface CliëntVoorBericht {
   readonly huisletter?: string | undefined;
   readonly postcode: string;
   readonly plaats: string;
-}
-
-const NEDERLANDSE_TIJD = new Intl.DateTimeFormat('en-GB', {
-  timeZone: 'Europe/Amsterdam',
-  hour: '2-digit',
-  minute: '2-digit',
-  second: '2-digit',
-  hourCycle: 'h23',
-});
-
-/** De tijd in Nederland op een ISO-tijdstip met tijdzone, als UU:MM:SS. */
-export function tijdInNederland(tijdstip: string): string {
-  // Toetst de vorm en de tijdzone, zoals bij de dag.
-  meldingsdatumUit(tijdstip);
-  return NEDERLANDSE_TIJD.format(new Date(tijdstip));
 }
 
 /**

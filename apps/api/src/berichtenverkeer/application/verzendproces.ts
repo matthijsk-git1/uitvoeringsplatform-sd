@@ -107,8 +107,8 @@ export interface Verzenddomein<O extends Verzendopslag> {
    * klaarstaan; het domein maakt hier zelf de taak met de reden. Zonder deze toets mag een bericht altijd weg.
    */
   magWeg?(gemeente: GemeenteId, bericht: string, nu: string, opslag: O): Promise<boolean>;
-  /** Maakt de taak bij de zaak van het bericht, hoogstens één per bericht; false als die er al is. */
-  maakTaak(bericht: string, aanleiding: Aanleiding, opslag: O): Promise<boolean>;
+  /** Maakt de taak bij de zaak van het bericht; false als die er al is. */
+  maakTaak(bericht: string, aanleiding: Aanleiding, opslag: O, nu: string): Promise<boolean>;
 }
 
 export interface Rondeverslag {
@@ -272,7 +272,7 @@ export class Verzendproces<O extends Verzendopslag> {
     });
     await opslag.schrijfAudit(this.#auditregel('retourbericht verwerken', id));
     // R-032: een afkeur wordt meteen een taak; was er al een taak omdat het antwoord uitbleef, dan blijft het bij die.
-    if (retour.uitkomst === 'afgekeurd') await this.#domein.maakTaak(id, 'afgekeurd', opslag);
+    if (retour.uitkomst === 'afgekeurd') await this.#domein.maakTaak(id, 'afgekeurd', opslag, nu);
     return retour.uitkomst;
   }
 
@@ -281,7 +281,7 @@ export class Verzendproces<O extends Verzendopslag> {
     const verzenddag = kalenderdatum(dagInNederland(aangenomenOp));
     const peildatum = kalenderdatum(dagInNederland(nu));
     if (!retourberichtUitgebleven(verzenddag, peildatum)) return false;
-    if (!(await this.#domein.maakTaak(id, 'uitgebleven', opslag))) return false;
+    if (!(await this.#domein.maakTaak(id, 'uitgebleven', opslag, nu))) return false;
     await opslag.schrijfAudit(this.#auditregel('retourbericht uitgebleven', id));
     return true;
   }
@@ -290,7 +290,7 @@ export class Verzendproces<O extends Verzendopslag> {
   async #taakBijNietVerzonden(id: string, dagtekening: string, nu: string, opslag: O): Promise<boolean> {
     const peildatum = kalenderdatum(dagInNederland(nu));
     if (!retourberichtUitgebleven(kalenderdatum(dagtekening), peildatum)) return false;
-    if (!(await this.#domein.maakTaak(id, 'niet verzonden', opslag))) return false;
+    if (!(await this.#domein.maakTaak(id, 'niet verzonden', opslag, nu))) return false;
     await opslag.schrijfAudit(this.#auditregel('bericht niet verzonden', id));
     return true;
   }

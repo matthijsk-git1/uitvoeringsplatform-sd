@@ -274,11 +274,13 @@ aanvraag_met_concept() { # melding en aanvraag met dit ID
 sql_proef "insert into gemeente_instelling (toets, functie) values ('altijd', 'proeffunctie');
   insert into voorziening (id, naam) values ('proefvoorziening', 'Proefvoorziening')"
 aanvraag_met_concept "$merkteken-A"
-# De reeksen van de toewijzing (ADR-0038, aanvulling C7): één nummer vóór de back-up, drie erna.
-sql_proef "select nextval('toewijzingsnummer_reeks'), nextval('berichtidentificatie_reeks')" >/dev/null
+# De reeksen van de toewijzing (ADR-0038, aanvulling C7; voor Jeugd ADR-0044): één nummer vóór de back-up, drie erna.
+nummers="nextval('toewijzingsnummer_reeks'), nextval('berichtidentificatie_reeks'),
+  nextval('jeugdtoewijzingsnummer_reeks'), nextval('jeugdberichtidentificatie_reeks')"
+sql_proef "select $nummers" >/dev/null
 bestand="$map/$proef_gemeente.dump"
 proef_back_up "$bestand"
-sql_proef "select nextval('toewijzingsnummer_reeks'), nextval('berichtidentificatie_reeks') from generate_series(1, 3)" >/dev/null
+sql_proef "select $nummers from generate_series(1, 3)" >/dev/null
 sql_proef "update team set naam = 'Proefteam na de back-up' where id = '$merkteken';
   insert into team (id, naam) values ('$merkteken-NA', 'Proefteam van na de back-up');
   update gemeente_instelling set toets = 'nooit'"
@@ -305,7 +307,7 @@ geval "de app-rol voegt na het herstel toe aan aanvraag en leest de instelling, 
     has_table_privilege('aanvraag', 'INSERT') and has_table_privilege('gemeente_instelling', 'SELECT')
     and not has_table_privilege('aanvraag', 'UPDATE') and not has_table_privilege('gemeente_instelling', 'UPDATE')" 2>&1)" t
 geval "de reeksen van de toewijzing gaan niet terug: een nummer van na de back-up komt niet opnieuw" \
-  "$(sql_proef "select nextval('toewijzingsnummer_reeks') || ' ' || nextval('berichtidentificatie_reeks')")" "5 5"
+  "$(sql_proef "select concat_ws(' ', $nummers)")" "5 5 5 5"
 sql_proef "update team set naam = 'Proefteam na het herstel' where id = '$merkteken'"
 geval "de trigger werkt na het herstel" \
   "$(sql_proef "select count(*) from team_geschiedenis where team = '$merkteken' and naam = 'Proefteam na het herstel'")" 1

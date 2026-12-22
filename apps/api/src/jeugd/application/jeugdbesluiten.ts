@@ -33,13 +33,14 @@ import type {
 } from './jeugdwerkopslag.js';
 import { type JeugdzaakVoorDeConsulent, zaakdeelVan } from './jeugdzaken-behandelen.js';
 import type { KinderenToetsen } from './kinderen-toetsen.js';
+import type { Toewijzingsberichten } from './toewijzingsberichten.js';
 
 // R-043 Vaststellen en bekendmaken, door de jeugdbesluitvormer (docs/context/jeugd/regels.md). Hij werkt op rol en doel, zonder
 // toewijzing, en ziet alleen wat nu ter vaststelling is aangeboden. Elke weigering op een nummer is "bestaat niet", met
 // één auditregel (V-J21).
 // Bij het vaststellen vraagt het systeem opnieuw wie het gezag heeft (R-039), buiten een transactie en pas als al het andere
 // klopt. Daarna in één transactie, onder de lock: nog een keer alles toetsen, het besluit, het bericht voor de aanvrager,
-// de vaststelling van het gezag en één auditregel. De toewijzing aan de aanbieder (R-044) komt in J8.
+// de vaststelling van het gezag en één auditregel, en de toewijzing voor de aanbieder met haar eigen auditregel (R-044).
 
 const DOEL: Doel = 'jeugdbesluit nemen';
 const ROL = 'jeugdbesluitvormer';
@@ -65,7 +66,8 @@ export interface JeugdbesluitTerVaststelling extends JeugdbesluitInDeLijst {
   readonly versie: number;
   /** De versie van de beoordeling die bij het aanbieden hoort; vaststellen kan alleen met wat de besluitvormer zag. */
   readonly beoordelingsversie: number;
-  readonly concept: Omit<Besluitinhoud, 'aanbieder'> & { readonly aanbieder: string };
+  /** Zonder het telefoonnummer van de ouder: dat heeft hij niet nodig. */
+  readonly concept: Omit<Besluitinhoud, 'aanbieder' | 'telefoonOuder'> & { readonly aanbieder: string };
   readonly vast: VasteTekst;
   readonly beoordeling: Beoordeling;
   readonly kind: JeugdzaakVoorDeConsulent['kind'];
@@ -152,6 +154,7 @@ export class Jeugdbesluiten {
   constructor(
     private readonly transacties: Jeugdwerktransacties,
     private readonly toets: Pick<KinderenToetsen, 'vanDeAanvrager'>,
+    private readonly berichten: Pick<Toewijzingsberichten, 'wijsToe'>,
     /** Het tijdstip van nu, ISO met tijdzone. */
     private readonly nu: () => string,
     /** Een willekeurig ID voor het bericht. */
@@ -181,6 +184,8 @@ export class Jeugdbesluiten {
       await opslag.schrijfAudit(this.#regel(besluitvormer, handeling, id));
       if ('weigering' in ligt) return ligt;
       const { aanvraag, concept, beoordeling } = ligt;
+      // Zonder het telefoonnummer van de ouder: dat is alleen voor het bericht aan de aanbieder.
+      const { motivering, ingangsdatum, einddatum, omvang, redenNietViaBerichtenverkeer } = concept.inhoud;
       const zaak = await zaakdeelVan(opslag, aanvraag, this.#vandaag());
       return {
         id,
@@ -189,7 +194,14 @@ export class Jeugdbesluiten {
         beslissing: zaak.beslissing,
         versie: concept.versie,
         beoordelingsversie: beoordeling.versie,
-        concept: { ...concept.inhoud, aanbieder: await naamVanAanbieder(opslag, ligt) },
+        concept: {
+          aanbieder: await naamVanAanbieder(opslag, ligt),
+          motivering,
+          ingangsdatum,
+          einddatum,
+          omvang,
+          redenNietViaBerichtenverkeer,
+        },
         vast: await vasteTekstVan(opslag, besluitvormer.gemeente),
         beoordeling: beoordeling.beoordeling,
         kind: zaak.kind,
@@ -289,6 +301,7 @@ export class Jeugdbesluiten {
             toegankelijkOp: tijdstip,
           });
           await opslag.schrijfAudit(regel(VASTSTELLEN));
+          await this.berichten.wijsToe(opslag, gemeente, aanvraag, concept.inhoud, tijdstip);
           return { klaar: { id, dagtekening, bezwaarTot: besluit.bezwaarTot } };
         }),
       auditInNieuweTransactie(this.transacties, gemeente, regel(`${VASTSTELLEN} bezet`)),

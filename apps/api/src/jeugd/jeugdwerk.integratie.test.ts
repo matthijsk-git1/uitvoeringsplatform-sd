@@ -8,7 +8,7 @@ import { GeheugenInhoudsopslag } from '../documentinhoud/application/geheugen-in
 import { leesConfiguratie, leesTeambeheerConfiguratie } from '../gemeente/configuratie.js';
 import { type GemeenteId, parseGemeente } from '../gemeente/gemeente.js';
 import { GemeenteDatabases } from '../gemeente/gemeente-databases.js';
-import { beheerdatabase } from '../testhulp/jeugd.testhulp.js';
+import { beheerdatabase, zetJeugdaanvraagKlaar } from '../testhulp/jeugd.testhulp.js';
 import { JeugdOpslag } from './adapters/database/jeugd-opslag.js';
 import { JeugdwerkOpslag } from './adapters/database/jeugdwerk-opslag.js';
 import { jeugdOpenWerk } from './adapters/database/open-werk.js';
@@ -87,38 +87,12 @@ beforeEach(async () => {
   JELLE = wie('jelle', 'jeugdconsulent');
   JOOST = wie('joost', 'jeugdteamleider');
   await beheer.transaction().execute(async (trx) => {
-    await trx.insertInto('team').values({ id: team, naam: 'Proef Jeugd', domein: 'jeugd' }).execute();
+    await zetJeugdaanvraagKlaar(trx, run);
     await trx
       .insertInto('teamlid')
       .values([JASMIJN, JELLE, JOOST].map((m) => ({ team, medewerker: m.id, rol: m.rollen[0] ?? '' })))
       .execute();
     await trx.insertInto('medewerker').values({ id: JASMIJN.id, weergavenaam: 'Jasmijn Synthetisch' }).execute();
-    await sql`insert into herkomst (id, soort) values (${`h-${run}`}, 'brp')`.execute(trx);
-    await sql`insert into persoon (id, voornamen, achternaam, geboortedatum, gegevens_herkomst) values
-      (${`kind-${run}`}, 'Kai', 'Synthetisch', '2019-05-01', ${`h-${run}`}),
-      (${`ouder-${run}`}, 'Olga', 'Synthetisch', '1990-01-01', ${`h-${run}`})`.execute(trx);
-    await trx
-      .insertInto('jeugdaanvraag')
-      .values({
-        id: aanvraag,
-        team,
-        weg: 'portaal',
-        ontvangen_op: '2027-02-08T09:15:00Z',
-        datum_van_ontvangst: '2027-02-08',
-        voorziening: 'jeugdhulp-ambulant',
-        hulpvraag: 'Synthetische hulpvraag',
-        instemming_portaal_op: null,
-      })
-      .execute();
-    for (const [rol, persoon] of [
-      ['jeugdige', `kind-${run}`],
-      ['aanvrager', `ouder-${run}`],
-    ] as const) {
-      await trx
-        .insertInto('jeugdbetrokkenheid')
-        .values({ aanvraag, rol, persoon, koppelgrond: 'bsn', koppelherkomst: `h-${run}` })
-        .execute();
-    }
   });
 });
 

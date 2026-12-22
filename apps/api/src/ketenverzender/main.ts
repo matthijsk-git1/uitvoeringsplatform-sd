@@ -1,11 +1,18 @@
+import { randomUUID } from 'node:crypto';
 import { NagebootsteKeten } from '../berichtenverkeer/adapters/keten/nagebootste-keten.js';
 import { rondeLangsDomeinen } from '../berichtenverkeer/application/langs-domeinen.js';
 import { leesKetenverzenderConfiguratie } from '../gemeente/configuratie.js';
 import { GemeenteDatabases } from '../gemeente/gemeente-databases.js';
 import { stopregel } from '../kennisgever/foutregel.js';
+import { JeugdverzendOpslag } from '../jeugd/adapters/database/jeugdverzend-opslag.js';
+import { IjwBerichten } from '../jeugd/adapters/ijw/ijw-berichten.js';
+import { IjwXsd } from '../jeugd/adapters/ijw/xsd.js';
+import { jeugdaanwijzingUitDatabase } from '../jeugd/adapters/keten/aanwijzing.js';
+import { Jeugdverzender } from '../jeugd/application/jeugdverzender.js';
 import { schrijfHartslag } from '../kennisgever/hartslag.js';
 import { nuAlsTijdstip } from '../klok.js';
 import { GEEN_GEMEENTE, log } from '../log/log.js';
+import { kiesGezagsbron } from '../personen/adapters/gezagsbron-keuze.js';
 import { VerzendOpslag } from '../wmo-aanvraag/adapters/database/verzend-opslag.js';
 import { IwmoBerichten } from '../wmo-aanvraag/adapters/iwmo/iwmo-berichten.js';
 import { IwmoXsd } from '../wmo-aanvraag/adapters/iwmo/xsd.js';
@@ -24,17 +31,30 @@ import { leesKetenverzenderInstellingen } from './instellingen.js';
 const configuratie = leesKetenverzenderConfiguratie(process.env);
 const instellingen = leesKetenverzenderInstellingen(process.env);
 const databases = new GemeenteDatabases(configuratie);
-// De XSD's van iWmo (ADR-0039): zonder `bash scripts/ci/iwmo-xsd.sh` start de verzender niet.
+// De XSD's van iWmo en iJw (ADR-0039, ADR-0044): zonder `scripts/ci/iwmo-xsd.sh` en `ijw-xsd.sh` start de verzender niet.
 const xsd = IwmoXsd.laad();
+const ijwXsd = IjwXsd.laad();
 const berichten = new IwmoBerichten(xsd);
-const keten = new NagebootsteKeten(berichten, aanwijzingUitDatabase(databases), () =>
-  meldingsdatumUit(nuAlsTijdstip()),
-);
+const ijwBerichten = new IjwBerichten(ijwXsd);
+const vandaag = () => meldingsdatumUit(nuAlsTijdstip());
+const verzendinstellingen = { opnieuwNaSeconden: instellingen.opnieuwNaSeconden };
 // De domeinen met berichtenverkeer, na elkaar in elke ronde (ADR-0044, optie 2A).
 const verzenders = [
-  new Ketenverzender(new VerzendOpslag(databases), keten, berichten, {
-    opnieuwNaSeconden: instellingen.opnieuwNaSeconden,
-  }),
+  new Ketenverzender(
+    new VerzendOpslag(databases),
+    new NagebootsteKeten(berichten, aanwijzingUitDatabase(databases), vandaag),
+    berichten,
+    verzendinstellingen,
+  ),
+  // Jeugd toetst vlak voor elke poging het gezag (R-044 van jeugd): zonder `GEZAGSBRON` start de verzender niet.
+  new Jeugdverzender(
+    new JeugdverzendOpslag(databases),
+    new NagebootsteKeten(ijwBerichten, jeugdaanwijzingUitDatabase(databases), vandaag),
+    ijwBerichten,
+    kiesGezagsbron(process.env, databases),
+    randomUUID,
+    verzendinstellingen,
+  ),
 ];
 
 // Een fout buiten een ronde (zoals een event zonder luisteraar) stopt het proces. Dan eerst in de log wat het
@@ -90,12 +110,13 @@ while (!stoppen) {
           verslag.goedgekeurd +
           verslag.afgekeurd +
           verslag.uitgebleven +
-          verslag.nietVerzonden >
+          verslag.nietVerzonden +
+          verslag.tegengehouden >
         0;
       if (eerste || iets) {
         log.info(
           gemeente,
-          `${eerste ? 'eerste ' : ''}ronde klaar (aangenomen ${verslag.aangenomen}, transportfout ${verslag.transportfouten}, retour goedgekeurd ${verslag.goedgekeurd}, retour afgekeurd ${verslag.afgekeurd}, retour uitgebleven ${verslag.uitgebleven}, niet verzonden ${verslag.nietVerzonden})`,
+          `${eerste ? 'eerste ' : ''}ronde klaar (aangenomen ${verslag.aangenomen}, transportfout ${verslag.transportfouten}, retour goedgekeurd ${verslag.goedgekeurd}, retour afgekeurd ${verslag.afgekeurd}, retour uitgebleven ${verslag.uitgebleven}, niet verzonden ${verslag.nietVerzonden}, tegengehouden ${verslag.tegengehouden})`,
         );
       }
       for (const bericht of verslag.geweigerdeRetourberichten) {
@@ -113,5 +134,6 @@ while (!stoppen) {
 }
 
 xsd.sluit();
+ijwXsd.sluit();
 await databases.onModuleDestroy();
 log.info(GEEN_GEMEENTE, 'ketenverzender: gestopt');

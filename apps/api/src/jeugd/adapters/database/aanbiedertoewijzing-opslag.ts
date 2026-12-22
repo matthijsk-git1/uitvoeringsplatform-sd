@@ -1,0 +1,161 @@
+import { sql, type Transaction } from 'kysely';
+import { UITKOMSTEN_RETOUR } from '../../../berichtenverkeer/domain/verzending.js';
+import type { Schema } from '../../../database/schema.js';
+import { kalenderdatum } from '../../../kalender/domain/kalenderdatum.js';
+import { personenopslagIn } from '../../../personen/adapters/database/personen-opslag.js';
+import type { Aanbiedertoewijzingsopslag, Berichtaanleiding } from '../../application/aanbiedertoewijzingsopslag.js';
+import { type BerichtMetVerloop, TOEWIJZINGSREDENEN, type Toewijzingstaak } from '../../domain/aanbiedertoewijzing.js';
+import { EENHEDEN, FREQUENTIES } from '../../domain/besluit.js';
+import { uitLijst } from './jeugd-opslag.js';
+
+// De toewijzing aan de aanbieder en de uitgaande wachtrij van Jeugd (R-044 en R-045; migratie 0052; ADR-0044, optie 2A). De app-rol
+// schrijft een bericht en leest het niet terug; alleen de verzender leest de XML.
+
+const AANLEIDINGEN = ['bekendmaking', 'opnieuw versturen'] as const satisfies readonly Berichtaanleiding[];
+
+/** De berichten van een toewijzing met wat ermee gebeurde, zonder de inhoud. */
+export const berichtenMetVerloop = (trx: Transaction<Schema>) =>
+  trx
+    .selectFrom('jeugduitgaandbericht as b')
+    .leftJoin('jeugdretourbericht as r', 'r.bericht', 'b.id')
+    .leftJoinLateral(
+      (eb) =>
+        eb
+          .selectFrom('jeugdverzendpoging as p')
+          .select(({ fn }) => [
+            fn.max('p.tijdstip').as('laatste'),
+            sql<boolean | null>`bool_or(p.uitkomst = 'aangenomen')`.as('aangenomen'),
+          ])
+          .whereRef('p.bericht', '=', 'b.id')
+          .as('v'),
+      (join) => join.onTrue(),
+    )
+    .select(['b.id', 'b.aanleiding', 'b.gemaakt_op', 'v.laatste', 'v.aangenomen', 'r.uitkomst', 'r.retourcodes'])
+    .orderBy('b.gemaakt_op')
+    .orderBy('b.id');
+
+export type Berichtrij = Awaited<ReturnType<ReturnType<typeof berichtenMetVerloop>['execute']>>[number];
+
+export const verloopUit = (rij: Berichtrij): BerichtMetVerloop => ({
+  id: rij.id,
+  aangenomen: rij.aangenomen ?? false,
+  laatstePogingOp: rij.laatste === null ? null : new Date(rij.laatste).toISOString(),
+  retour:
+    rij.uitkomst === null
+      ? null
+      : { uitkomst: uitLijst(UITKOMSTEN_RETOUR, rij.uitkomst), codes: rij.retourcodes ?? [] },
+});
+
+/** De taken over de toewijzing, in volgorde van tijd. */
+export const toewijzingstaken = (trx: Transaction<Schema>) =>
+  trx
+    .selectFrom('jeugdtoewijzingstaak')
+    .select(['id', 'bericht', 'reden', 'tijdstip'])
+    .orderBy('tijdstip')
+    .orderBy('id');
+
+export const toewijzingstaakUit = (
+  rij: Awaited<ReturnType<ReturnType<typeof toewijzingstaken>['execute']>>[number],
+): Toewijzingstaak => ({
+  id: rij.id,
+  bericht: rij.bericht,
+  reden: uitLijst(TOEWIJZINGSREDENEN, rij.reden),
+  tijdstip: rij.tijdstip.toISOString(),
+});
+
+export function aanbiedertoewijzingsopslagIn(trx: Transaction<Schema>): Aanbiedertoewijzingsopslag {
+  return {
+    gemeentecode: async () =>
+      (await trx.selectFrom('gemeente_instelling').select('gemeentecode').executeTakeFirst())?.gemeentecode ?? null,
+    jeugdproduct: async (voorziening, aanbieder) => {
+      const rij = await trx
+        .selectFrom('jeugdproduct as p')
+        .innerJoin('aanbieder as b', 'b.id', 'p.aanbieder')
+        .select(['b.id', 'b.agb_code', 'p.categorie', 'p.code'])
+        .where('p.voorziening', '=', voorziening)
+        .where('p.aanbieder', '=', aanbieder)
+        .executeTakeFirst();
+      return rij && { aanbieder: rij.id, agbCode: rij.agb_code, categorie: rij.categorie, code: rij.code };
+    },
+    bsnVan: (persoon) => personenopslagIn(trx).bsnVan(persoon),
+    volgendToewijzingsnummer: async () => {
+      const { rows } = await sql<{ nummer: string }>`select nextval('jeugdtoewijzingsnummer_reeks') as nummer`.execute(
+        trx,
+      );
+      return Number(rows[0]?.nummer);
+    },
+    volgendeBerichtidentificatie: async () => {
+      const { rows } = await sql<{
+        nummer: string;
+      }>`select nextval('jeugdberichtidentificatie_reeks') as nummer`.execute(trx);
+      return String(rows[0]?.nummer);
+    },
+    aanbiedertoewijzing: async (aanvraag) => {
+      const rij = await trx
+        .selectFrom('jeugdaanbiedertoewijzing as t')
+        .innerJoin('aanbieder as b', 'b.id', 't.aanbieder')
+        .selectAll('t')
+        .select('b.naam')
+        .where('t.aanvraag', '=', aanvraag)
+        .executeTakeFirst();
+      if (rij === undefined) return undefined;
+      const berichten = await berichtenMetVerloop(trx).where('b.toewijzing', '=', rij.id).execute();
+      const taken = await toewijzingstaken(trx).where('toewijzing', '=', rij.id).execute();
+      return {
+        toewijzing: {
+          id: rij.id,
+          aanvraag: rij.aanvraag,
+          toewijzingsnummer: rij.toewijzingsnummer,
+          aanbieder: rij.aanbieder,
+          categorie: rij.categorie,
+          code: rij.code,
+          toegewezenOp: rij.toegewezen_op.toISOString(),
+          ingangsdatum: kalenderdatum(rij.ingangsdatum),
+          einddatum: kalenderdatum(rij.einddatum),
+          omvang: {
+            volume: rij.omvang_volume,
+            eenheid: uitLijst(EENHEDEN, rij.omvang_eenheid),
+            frequentie: uitLijst(FREQUENTIES, rij.omvang_frequentie),
+          },
+          redenNietViaBerichtenverkeer: rij.reden_niet_via_berichtenverkeer,
+        },
+        naamAanbieder: rij.naam,
+        berichten: berichten.map((b) => ({
+          ...verloopUit(b),
+          aanleiding: uitLijst(AANLEIDINGEN, b.aanleiding),
+          gemaaktOp: b.gemaakt_op.toISOString(),
+        })),
+        taken: taken.map(toewijzingstaakUit),
+      };
+    },
+    voegAanbiedertoewijzingToe: async (t) => {
+      await trx
+        .insertInto('jeugdaanbiedertoewijzing')
+        .values({
+          id: t.id,
+          aanvraag: t.aanvraag,
+          toewijzingsnummer: t.toewijzingsnummer,
+          aanbieder: t.aanbieder,
+          categorie: t.categorie,
+          code: t.code,
+          toegewezen_op: t.toegewezenOp,
+          ingangsdatum: t.ingangsdatum,
+          einddatum: t.einddatum,
+          omvang_volume: t.omvang.volume,
+          omvang_eenheid: t.omvang.eenheid,
+          omvang_frequentie: t.omvang.frequentie,
+          reden_niet_via_berichtenverkeer: t.redenNietViaBerichtenverkeer,
+        })
+        .execute();
+    },
+    voegUitgaandBerichtToe: async ({ gemaaktOp, ...bericht }) => {
+      await trx
+        .insertInto('jeugduitgaandbericht')
+        .values({ ...bericht, gemaakt_op: gemaaktOp })
+        .execute();
+    },
+    voegToewijzingstaakToe: async (taak) => {
+      await trx.insertInto('jeugdtoewijzingstaak').values(taak).execute();
+    },
+  };
+}

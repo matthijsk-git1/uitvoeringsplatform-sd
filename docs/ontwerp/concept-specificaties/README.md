@@ -168,7 +168,7 @@ Nieuw bij deze concepten: Tara krijgt in Vlietdorp ook de rollen `toetser` en `b
 
 **Stand 2026-12-22:** één nieuw concept in deze map, van stap J1 van Jeugd (`../plan-jeugd-als-tweede-domein.md`). Er is nog
 niets gebouwd: de regels R-037 tot en met R-046 staan in `docs/context/jeugd/regels.md`, de concept-cases V-J1 tot en met V-J24
-in `docs/context/jeugd/wacht-op-plan/`, en ADR-0042, ADR-0043 en ADR-0044 zijn voorgesteld, nog niet besloten. Het
+in `docs/context/jeugd/wacht-op-plan/`, ADR-0042 en ADR-0043 zijn besloten; ADR-0044 is voorgesteld. Het
 bestand is gelezen met de Gherkin-parser van het project. De personen in dit bestand zijn nieuw; welke testgebruikers het worden, kiest
 stap J3.
 

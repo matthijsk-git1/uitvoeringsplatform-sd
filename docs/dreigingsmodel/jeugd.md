@@ -1,6 +1,6 @@
 # Dreigingsmodel: jeugd
 
-Stand 2026-12-22, bij ADR-0042, ADR-0043 en ADR-0044 (alle drie voorgesteld) en de regels R-037 tot en met R-046
+Stand 2026-12-22, bij ADR-0042 en ADR-0043 (besloten) en ADR-0044 (voorgesteld) en de regels R-037 tot en met R-046
 (`docs/context/jeugd/regels.md`). **Er is nog niets gebouwd:** elke maatregel is een voorstel [P], met de stap erbij uit
 `docs/ontwerp/plan-jeugd-als-tweede-domein.md`.
 

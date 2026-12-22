@@ -4,7 +4,7 @@ Gebruik deze begrippen ook in code. Wijzigingen via een pull request met bron. E
 vanzelf: een aanvraag jeugdhulp is geen melding, en een ouder is geen cliënt.
 
 Stand 2026-12-22: voorstel bij de regels R-037 tot en met R-046; nog niets gebouwd. De namen in de kolom Code zijn een
-voorstel [P] tot ADR-0042, ADR-0043 en ADR-0044 besloten zijn.
+voorstel [P] tot ze in de code staan; ADR-0042 en ADR-0043 zijn besloten.
 
 | Begrip | Code | Betekenis | Bron |
 | --- | --- | --- | --- |

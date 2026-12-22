@@ -1,9 +1,9 @@
 # ADR-0042: Jeugd als eigen context, met eigen rollen, doelen en teams
 
-- Status: voorgesteld
+- Status: besloten
 - Datum: 2026-12-22
-- Beslisser: Matthijs (nog te besluiten). JB2 en JB3 zijn akkoord in `docs/ontwerp/plan-jeugd-als-tweede-domein.md`; dit
-  ADR werkt ze uit tot wat er in de code en de database verandert.
+- Beslisser: Matthijs (akkoord op 2026-12-22). Dit ADR werkt JB2 en JB3 uit `docs/ontwerp/plan-jeugd-als-tweede-domein.md`
+  uit tot wat er in de code en de database verandert.
 
 ## Context
 
@@ -80,7 +80,7 @@ Twee vragen in J2: "wijst er bij jou nog iets naar deze persoon?" (voor het vern
 
 ## Besluit
 
-**Voorstel: 1A, 2A, 3A en 4A.**
+**Besloten: 1A, 2A, 3A en 4A.**
 
 - Jeugd krijgt een eigen module, eigen tabellen met het voorvoegsel `jeugd`, en eigen routes onder `/jeugd` en
   `/portaal/jeugd`. Een test bewaakt dat `jeugd` niets uit `wmo-*` importeert en geen Wmo-tabel in SQL noemt, en andersom.

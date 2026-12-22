@@ -20,10 +20,10 @@ De bronnen staan in `docs/bronnen/bronregister.md` (B-024 en B-057 tot en met B-
 
 1. Gedaan: het plan, met akkoord van Matthijs op JB1 tot en met JB7 (2026-12-22).
 2. Deze regels, de woordenlijst en de concept-cases (stap J1).
-3. ADR-0042, ADR-0043 en ADR-0044 als voorstel, en `docs/dreigingsmodel/jeugd.md` (stap J1). Elk ADR vraagt een eigen
-   akkoord.
+3. ADR-0042 en ADR-0043 zijn besloten (2026-12-22). ADR-0044 is een voorstel en vraagt een eigen akkoord. Het
+   dreigingsmodel staat in `docs/dreigingsmodel/jeugd.md` (stap J1).
 4. De concept-specificatie `jeugdhulp-aanvragen.feature` (stap J1).
-5. Bouwen: J2 na ADR-0042 en ADR-0043, J7 en J8 na ADR-0044.
+5. Bouwen: J2 tot en met J6 kunnen, J7 en J8 na ADR-0044.
 
 In J2 komen `jeugd/regels.md` en de map met golden cases ook in de tests die nummers en dekking bewaken
 (`apps/api/src/regel-ids.test.ts` en `voorbeeldcasussen-dekking.test.ts`). Tot dan bewaakt geen test deze map.

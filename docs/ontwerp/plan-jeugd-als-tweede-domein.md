@@ -2,8 +2,8 @@
 
 - Datum: 2026-12-22
 - **Status: akkoord van Matthijs op JB1 tot en met JB7 (2026-12-22).** Er is geen productiecode geschreven. Stap J1 levert de
-  regels, concept-cases, ADR's, het dreigingsmodel en een concept-feature. ADR-0042, ADR-0043 en ADR-0044 zijn voorgesteld en
-  vragen elk een eigen akkoord; code komt daarna.
+  regels, concept-cases, ADR's, het dreigingsmodel en een concept-feature. ADR-0042 en ADR-0043 zijn besloten;
+  ADR-0044 is voorgesteld en vraagt een eigen akkoord vóór J7.
 - Onderzochte commit: `d623f2f` (`main` na #520). Gelezen in een cloudcontainer; er is niets gedraaid tegen een
   database, Keycloak of cluster.
 - Peildatum van de wetteksten: 2026-12-21. Wat per 2027-01-01 verandert, staat apart.
@@ -831,4 +831,6 @@ Voorlopige hypothesen, niet onderzocht en niet gebouwd [A]:
 | 2026-12-22 | Plan opgesteld, wacht op akkoord | Claude Code |
 | 2026-12-22 | Akkoord op alle adviezen, JB1 tot en met JB7; J1 mag starten, elk ADR vraagt nog een eigen akkoord | Matthijs |
 | 2026-12-22 | Proeven O3 en O4 gedaan, beide gelukt. Gevolg: een eigen toets op de gezagsdrager in het bericht (R-044) | Claude Code |
+| 2026-12-22 | Akkoord op ADR-0042: eigen context, rollen, doelen en teams | Matthijs |
+| 2026-12-22 | Akkoord op ADR-0043: de bevoegdheid per handeling, en `namens` in de audit | Matthijs |
 | 2026-12-22 | Kind kiezen met een uitgerekende sleutel in plaats van een opgeslagen persoon: voorstel in ADR-0043, optie 2A | Claude Code |

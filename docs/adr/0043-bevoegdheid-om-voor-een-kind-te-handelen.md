@@ -1,9 +1,9 @@
 # ADR-0043: De bevoegdheid om voor een kind te handelen
 
-- Status: voorgesteld
+- Status: besloten
 - Datum: 2026-12-22
-- Beslisser: Matthijs (nog te besluiten). JB4, JB5, JB6 en het deel over `namens` van JB7 zijn akkoord in
-  `docs/ontwerp/plan-jeugd-als-tweede-domein.md`; dit ADR zegt hoe.
+- Beslisser: Matthijs (akkoord op 2026-12-22). Dit ADR zegt hoe JB4, JB5, JB6 en het deel over `namens` van JB7 uit
+  `docs/ontwerp/plan-jeugd-als-tweede-domein.md` werken.
 
 ## Context
 
@@ -73,7 +73,7 @@ aanvragen vraagt de API de gezagsbron opnieuw en zoekt het kind waarvan de sleut
 
 ## Besluit
 
-**Voorstel: 1A, 2A, 3A en 4A.**
+**Besloten: 1A, 2A, 3A en 4A.**
 
 - De poort `Gezagsbron` staat in `personen` en geeft alleen het antwoord van de bron. Wat dat betekent (R-039, R-040), staat in
   `jeugd/domain/`. De nagebootste bron kent de zes antwoorden en "niet bereikbaar", en is per test in te stellen.

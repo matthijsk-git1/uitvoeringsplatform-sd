@@ -3,12 +3,20 @@ import { MeldingBezet } from '../../bezet/melding-bezet.js';
 import type { GemeenteId } from '../../gemeente/gemeente.js';
 import { kalenderdatum } from '../../kalender/domain/kalenderdatum.js';
 import type { PersoonInHetKort } from '../../personen/application/personenopslag.js';
-import type { Jeugdaanvraag } from './jeugdopslag.js';
+import { GETOETSTE_GEMEENTEHANDELINGEN } from '../domain/taken.js';
+import type { Jeugddocument } from './jeugddocument.js';
+import type { Jeugdbericht } from './jeugdbericht.js';
+import type { Bevoegdheidsvaststelling, Jeugdaanvraag } from './jeugdopslag.js';
 import type {
   JeugdaanvraagMetToewijzing,
   Jeugdwerkopslag,
   Jeugdwerktransacties,
+  NieuweBeoordeling,
+  NieuweBlokkade,
   NieuweToewijzing,
+  NieuweUitkomst,
+  OuderEnKind,
+  LaatsteGezag,
 } from './jeugdwerkopslag.js';
 
 /** Een aanvraag jeugdhulp met verzonnen inhoud. */
@@ -25,11 +33,31 @@ export const jeugdaanvraag = (id: string, anders: Partial<Jeugdaanvraag> = {}): 
   ...anders,
 });
 
+const paar = ({ ouder, jeugdige }: OuderEnKind): string => `${ouder} ${jeugdige}`;
+
 /** Het werk van Jeugd per gemeente in het geheugen: alles of niets, en schrijven zonder lock faalt (LES-0015). */
 export class GeheugenJeugdwerk implements Jeugdwerktransacties {
   aanvragen: { gemeente: string; aanvraag: Jeugdaanvraag }[] = [];
   toewijzingen: NieuweToewijzing[] = [];
   oppakkingen: { aanvraag: string; nummer: number }[] = [];
+  uitkomsten: NieuweUitkomst[] = [];
+  blokkades: NieuweBlokkade[] = [];
+  beoordelingen: NieuweBeoordeling[] = [];
+  documenten: Jeugddocument[] = [];
+  woonplaatsen: Parameters<Jeugdwerkopslag['voegWoonplaatsToe']>[0][] = [];
+  concepten: Parameters<Jeugdwerkopslag['voegBesluitconceptToe']>[0][] = [];
+  aanbiedingen: Parameters<Jeugdwerkopslag['voegAanbiedingToe']>[0][] = [];
+  besluiten: Parameters<Jeugdwerkopslag['voegBesluitToe']>[0][] = [];
+  berichten: Jeugdbericht[] = [];
+  vaststellingen: Bevoegdheidsvaststelling[] = [];
+  afsluitingen: Parameters<Jeugdwerkopslag['voegTaakafsluitingToe']>[0][] = [];
+  aanbieders = [{ id: 'aanbieder-a', naam: 'Aanbieder A (synthetisch)' }];
+  ondertekening: Awaited<ReturnType<Jeugdwerkopslag['ondertekening']>> = {
+    functie: 'teammanager',
+    mandaatbesluit: 'Mandaatbesluit 2027 (synthetisch)',
+  };
+  /** Wat de bron het laatst zei, per ouder en kind ("p-ouder p-kind"). */
+  gezag: Record<string, LaatsteGezag> = {};
   teams: { gemeente: string; id: string; naam: string; leiders: string[]; consulenten: string[] }[] = [];
   namen: Record<string, string> = {};
   personen: Record<string, PersoonInHetKort> = {};
@@ -40,6 +68,17 @@ export class GeheugenJeugdwerk implements Jeugdwerktransacties {
     const kopie = {
       toewijzingen: [...this.toewijzingen],
       oppakkingen: [...this.oppakkingen],
+      uitkomsten: [...this.uitkomsten],
+      blokkades: [...this.blokkades],
+      beoordelingen: [...this.beoordelingen],
+      documenten: [...this.documenten],
+      woonplaatsen: [...this.woonplaatsen],
+      concepten: [...this.concepten],
+      aanbiedingen: [...this.aanbiedingen],
+      besluiten: [...this.besluiten],
+      berichten: [...this.berichten],
+      vaststellingen: [...this.vaststellingen],
+      afsluitingen: [...this.afsluitingen],
       audit: [...this.audit],
     };
     try {
@@ -98,6 +137,90 @@ export class GeheugenJeugdwerk implements Jeugdwerktransacties {
       voegOppakkingToe: async (aanvraag, nummer) => {
         eis(`aanvraag:${aanvraag}`);
         this.oppakkingen.push({ aanvraag, nummer });
+      },
+      laatsteAntwoordOverGezag: async (wie) => this.gezag[paar(wie)],
+      uitkomstenAndereOuder: async (aanvraag) => this.uitkomsten.filter((u) => u.aanvraag === aanvraag),
+      voegUitkomstAndereOuderToe: async (u) => {
+        eis(`aanvraag:${u.aanvraag}`);
+        this.uitkomsten.push(u);
+      },
+      vergrendelBlokkade: (wie) => vergrendel(`blokkade:${paar(wie)}`),
+      laatsteBlokkade: async (wie) => {
+        const laatste = this.blokkades.filter((b) => paar(b) === paar(wie)).at(-1);
+        return (
+          laatste && {
+            nummer: laatste.nummer,
+            blokkade: laatste.reden === null ? null : { reden: laatste.reden, sinds: laatste.tijdstip },
+          }
+        );
+      },
+      voegBlokkadeToe: async (b) => {
+        eis(`blokkade:${paar(b)}`);
+        this.blokkades.push(b);
+      },
+      laatsteBeoordeling: async (aanvraag) => this.beoordelingen.filter((b) => b.aanvraag === aanvraag).at(-1),
+      voegBeoordelingToe: async (b) => {
+        eis(`aanvraag:${b.aanvraag}`);
+        this.beoordelingen.push(b);
+      },
+      documenten: async (aanvraag) => this.documenten.filter((d) => d.aanvraag === aanvraag),
+      document: async (id) => this.documenten.find((d) => d.id === id),
+      voegDocumentToe: async (document) => {
+        eis(`aanvraag:${document.aanvraag}`);
+        this.documenten.push(document);
+      },
+      geefDocumentVrij: async ({ document, tijdstip }) => {
+        eis(`aanvraag:${this.documenten.find((d) => d.id === document)?.aanvraag ?? ''}`);
+        this.documenten = this.documenten.map((d) => (d.id === document ? { ...d, vrijgegevenOp: tijdstip } : d));
+      },
+      laatsteWoonplaats: async (aanvraag) => this.woonplaatsen.filter((w) => w.aanvraag === aanvraag).at(-1),
+      voegWoonplaatsToe: async (rij) => {
+        eis(`aanvraag:${rij.aanvraag}`);
+        this.woonplaatsen.push(rij);
+      },
+      aanbiedersVoor: async () => this.aanbieders,
+      ondertekening: async () => this.ondertekening,
+      besluitstukken: async (aanvraag) => {
+        const concepten = this.concepten.filter((c) => c.aanvraag === aanvraag);
+        const aanbiedingen = this.aanbiedingen.filter((a) => a.aanvraag === aanvraag);
+        return {
+          laatste: concepten.at(-1),
+          voorbereiders: [...concepten, ...aanbiedingen].map((x) => x.actor),
+          aanbiedingen,
+          bekendmaking: this.besluiten.find((b) => b.aanvraag === aanvraag),
+        };
+      },
+      aanvragenMetAanbieding: async () =>
+        alles.filter(
+          ({ id }) =>
+            this.aanbiedingen.some((a) => a.aanvraag === id) && !this.besluiten.some((b) => b.aanvraag === id),
+        ),
+      voegBesluitconceptToe: async (concept) => {
+        eis(`aanvraag:${concept.aanvraag}`);
+        this.concepten.push(concept);
+      },
+      voegAanbiedingToe: async (aanbieding) => {
+        eis(`aanvraag:${aanbieding.aanvraag}`);
+        this.aanbiedingen.push(aanbieding);
+      },
+      voegBesluitToe: async (besluit) => {
+        eis(`aanvraag:${besluit.aanvraag}`);
+        this.besluiten.push(besluit);
+      },
+      voegBerichtToe: async (bericht) => {
+        eis(`aanvraag:${bericht.aanvraag}`);
+        this.berichten.push(bericht);
+      },
+      voegVaststellingToe: async (vaststelling) => void this.vaststellingen.push(vaststelling),
+      toetsenBijHandelingen: async (aanvraag) =>
+        this.vaststellingen.flatMap((v) => {
+          const handeling = GETOETSTE_GEMEENTEHANDELINGEN.find((h) => h === v.handeling);
+          return v.aanvraag === aanvraag && handeling !== undefined ? [{ ...v, handeling }] : [];
+        }),
+      taakafsluitingen: async (aanvraag) => this.afsluitingen.filter((a) => a.aanvraag === aanvraag),
+      voegTaakafsluitingToe: async (afsluiting) => {
+        eis(`aanvraag:${afsluiting.aanvraag}`);
+        this.afsluitingen.push(afsluiting);
       },
       schrijfAudit: async (regel) => void this.audit.push({ gemeente, regel }),
     };

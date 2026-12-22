@@ -688,6 +688,10 @@ Is de Chromium van Playwright daar een andere versie dan het pakket vraagt, kies
 
 ![Werkvoorraad Jeugd, JA-1 opgepakt: het bericht erboven, en de aanvraag is in behandeling, zonder knop](werkplek/jeugd-werkvoorraad--opgepakt.png)
 
+#### Een aanvraag waarover al is besloten staat onderaan, met de taken die nog open zijn
+
+![Werkvoorraad Jeugd, Een aanvraag waarover al is besloten staat onderaan, met de taken die nog open zijn](werkplek/jeugd-werkvoorraad--besloten.png)
+
 #### Er is geen aanvraag aan jou toegewezen
 
 ![Werkvoorraad Jeugd, Er is geen aanvraag aan jou toegewezen](werkplek/jeugd-werkvoorraad--leeg.png)
@@ -709,6 +713,54 @@ Is de Chromium van Playwright daar een andere versie dan het pakket vraagt, kies
 #### Opgepakt: in behandeling, zonder knop
 
 ![Aanvraag jeugdhulp, Opgepakt: in behandeling, zonder knop](werkplek/jeugd-aanvraag--in-behandeling.png)
+
+#### De bron zegt dat het gezag in onderzoek is: de ouder kan in het portaal niets, en de consulent ziet waarom
+
+![Aanvraag jeugdhulp, De bron zegt dat het gezag in onderzoek is: de ouder kan in het portaal niets, en de consulent ziet waarom](werkplek/jeugd-aanvraag--gezag-in-onderzoek.png)
+
+#### Twee ouders hebben samen het gezag, en er is nog niets over de andere ouder vastgelegd
+
+![Aanvraag jeugdhulp, Twee ouders hebben samen het gezag, en er is nog niets over de andere ouder vastgelegd](werkplek/jeugd-aanvraag--andere-ouder-nodig.png)
+
+#### Vastleggen zonder dag: de API weigert (422) en dat staat bij het veld
+
+![Aanvraag jeugdhulp, Vastleggen zonder dag: de API weigert (422) en dat staat bij het veld](werkplek/jeugd-aanvraag--andere-ouder-fout.png)
+
+#### Vastgelegd dat er geen bezwaar is gebleken: niets houdt het besluit nog tegen
+
+![Aanvraag jeugdhulp, Vastgelegd dat er geen bezwaar is gebleken: niets houdt het besluit nog tegen](werkplek/jeugd-aanvraag--andere-ouder-vastgelegd.png)
+
+#### De andere ouder heeft bezwaar: een taak, en elke eerdere uitkomst blijft staan
+
+![Aanvraag jeugdhulp, De andere ouder heeft bezwaar: een taak, en elke eerdere uitkomst blijft staan](werkplek/jeugd-aanvraag--bezwaar.png)
+
+#### De ouder blokkeren: een reden uit een vaste lijst, geen vrije tekst
+
+![Aanvraag jeugdhulp, De ouder blokkeren: een reden uit een vaste lijst, geen vrije tekst](werkplek/jeugd-aanvraag--blokkeren.png)
+
+#### De ouder is geblokkeerd, en het kind is intussen twaalf
+
+![Aanvraag jeugdhulp, De ouder is geblokkeerd, en het kind is intussen twaalf](werkplek/jeugd-aanvraag--geblokkeerd.png)
+
+#### De woonplaats van het kind vastleggen: waar, en waarop dat rust (R-047)
+
+![Aanvraag jeugdhulp, De woonplaats van het kind vastleggen: waar, en waarop dat rust (R-047)](werkplek/jeugd-aanvraag--woonplaats-vastleggen.png)
+
+#### De woonplaats vastgelegd in deze gemeente: niets houdt het aanbieden daarop nog tegen
+
+![Aanvraag jeugdhulp, De woonplaats vastgelegd in deze gemeente: niets houdt het aanbieden daarop nog tegen](werkplek/jeugd-aanvraag--woonplaats-vastgelegd.png)
+
+#### Het kind heeft zijn woonplaats in een andere gemeente: deze gemeente kan niet besluiten
+
+![Aanvraag jeugdhulp, Het kind heeft zijn woonplaats in een andere gemeente: deze gemeente kan niet besluiten](werkplek/jeugd-aanvraag--andere-gemeente.png)
+
+#### Het besluit is bekendgemaakt: twee taken die de consulent zelf afsluit
+
+![Aanvraag jeugdhulp, Het besluit is bekendgemaakt: twee taken die de consulent zelf afsluit](werkplek/jeugd-aanvraag--na-het-besluit.png)
+
+#### Eén taak afgehandeld: de bevestiging, en de andere blijft staan
+
+![Aanvraag jeugdhulp, Eén taak afgehandeld: de bevestiging, en de andere blijft staan](werkplek/jeugd-aanvraag--taak-afgehandeld.png)
 
 #### Niet aan jou toegewezen, of het nummer bestaat niet: dezelfde zin
 
@@ -755,6 +807,136 @@ Is de Chromium van Playwright daar een andere versie dan het pakket vraagt, kies
 #### De lijst is niet op te halen
 
 ![Teamwerkvoorraad Jeugd, De lijst is niet op te halen](werkplek/jeugd-team--niet-opgehaald.png)
+
+### Beoordeling jeugdhulp
+
+#### Nog niets opgeslagen: alle onderdelen, en wat er ontbreekt
+
+![Beoordeling jeugdhulp, Nog niets opgeslagen: alle onderdelen, en wat er ontbreekt](werkplek/jeugd-beoordeling--leeg.png)
+
+#### Onvolledig opgeslagen als versie 1, met wat er nog ontbreekt
+
+![Beoordeling jeugdhulp, Onvolledig opgeslagen als versie 1, met wat er nog ontbreekt](werkplek/jeugd-beoordeling--opgeslagen.png)
+
+#### Alle onderdelen ingevuld
+
+![Beoordeling jeugdhulp, Alle onderdelen ingevuld](werkplek/jeugd-beoordeling--volledig.png)
+
+#### Een registratienummer bij de verantwoordelijke: de API weigert (422)
+
+![Beoordeling jeugdhulp, Een registratienummer bij de verantwoordelijke: de API weigert (422)](werkplek/jeugd-beoordeling--met-nummer.png)
+
+#### Een ander scherm sloeg intussen op (409): niets gaat verloren
+
+![Beoordeling jeugdhulp, Een ander scherm sloeg intussen op (409): niets gaat verloren](werkplek/jeugd-beoordeling--veranderd.png)
+
+#### Niet aan jou toegewezen, of het nummer bestaat niet
+
+![Beoordeling jeugdhulp, Niet aan jou toegewezen, of het nummer bestaat niet](werkplek/jeugd-beoordeling--niet-gevonden.png)
+
+### Documenten jeugdhulp
+
+#### Eén document gedeeld met de ouder, één nog niet
+
+![Documenten jeugdhulp, Eén document gedeeld met de ouder, één nog niet](werkplek/jeugd-documenten--vol.png)
+
+#### Nog geen documenten
+
+![Documenten jeugdhulp, Nog geen documenten](werkplek/jeugd-documenten--leeg.png)
+
+#### Vrijgeven kan niet terug: eerst de vraag
+
+![Documenten jeugdhulp, Vrijgeven kan niet terug: eerst de vraag](werkplek/jeugd-documenten--bevestigen.png)
+
+#### Vrijgegeven aan de ouder die aanvroeg
+
+![Documenten jeugdhulp, Vrijgegeven aan de ouder die aanvroeg](werkplek/jeugd-documenten--vrijgegeven.png)
+
+#### Toevoegen zonder bestand en soort: de fouten bij de velden
+
+![Documenten jeugdhulp, Toevoegen zonder bestand en soort: de fouten bij de velden](werkplek/jeugd-documenten--zonder-invoer.png)
+
+#### Niet aan jou toegewezen, of het nummer bestaat niet
+
+![Documenten jeugdhulp, Niet aan jou toegewezen, of het nummer bestaat niet](werkplek/jeugd-documenten--niet-gevonden.png)
+
+### Besluit voorbereiden (jeugd)
+
+#### Nog niets opgeslagen: wat er nog moet, ook in de beoordeling en bij de woonplaats
+
+![Besluit voorbereiden (jeugd), Nog niets opgeslagen: wat er nog moet, ook in de beoordeling en bij de woonplaats](werkplek/jeugd-besluit--leeg.png)
+
+#### Alles ingevuld en opgeslagen: aanbieden kan
+
+![Besluit voorbereiden (jeugd), Alles ingevuld en opgeslagen: aanbieden kan](werkplek/jeugd-besluit--concept.png)
+
+#### De einddatum ligt voor de ingangsdatum: de API weigert (422) en dat staat bij het veld
+
+![Besluit voorbereiden (jeugd), De einddatum ligt voor de ingangsdatum: de API weigert (422) en dat staat bij het veld](werkplek/jeugd-besluit--fout-bij-veld.png)
+
+#### Aangeboden: een ander stelt het vast
+
+![Besluit voorbereiden (jeugd), Aangeboden: een ander stelt het vast](werkplek/jeugd-besluit--aangeboden.png)
+
+#### Aanbieden geweigerd: het kind heeft zijn woonplaats in een andere gemeente
+
+![Besluit voorbereiden (jeugd), Aanbieden geweigerd: het kind heeft zijn woonplaats in een andere gemeente](werkplek/jeugd-besluit--niet-aangeboden.png)
+
+#### Intussen in een ander scherm opgeslagen (409): wat hier is geschreven blijft staan
+
+![Besluit voorbereiden (jeugd), Intussen in een ander scherm opgeslagen (409): wat hier is geschreven blijft staan](werkplek/jeugd-besluit--veranderd.png)
+
+#### Het besluit zoals de ouder het kreeg, om te lezen
+
+![Besluit voorbereiden (jeugd), Het besluit zoals de ouder het kreeg, om te lezen](werkplek/jeugd-besluit--bekendgemaakt.png)
+
+#### Niet aan jou toegewezen, of het nummer bestaat niet: dezelfde zin
+
+![Besluit voorbereiden (jeugd), Niet aan jou toegewezen, of het nummer bestaat niet: dezelfde zin](werkplek/jeugd-besluit--niet-gevonden.png)
+
+### Besluiten Jeugd
+
+#### Twee besluiten, wat het eerst besloten moet zijn bovenaan
+
+![Besluiten Jeugd, Twee besluiten, wat het eerst besloten moet zijn bovenaan](werkplek/jeugd-besluiten--vol.png)
+
+#### Er wacht niets
+
+![Besluiten Jeugd, Er wacht niets](werkplek/jeugd-besluiten--leeg.png)
+
+#### De lijst is niet op te halen: een fout, geen lege lijst
+
+![Besluiten Jeugd, De lijst is niet op te halen: een fout, geen lege lijst](werkplek/jeugd-besluiten--niet-opgehaald.png)
+
+### Besluit vaststellen (jeugd)
+
+#### Wat de consulent voorstelt, de beoordeling, het gezag en de woonplaats
+
+![Besluit vaststellen (jeugd), Wat de consulent voorstelt, de beoordeling, het gezag en de woonplaats](werkplek/jeugd-vaststellen--te-lezen.png)
+
+#### De vraag vooraf: vaststellen kan niet worden teruggedraaid
+
+![Besluit vaststellen (jeugd), De vraag vooraf: vaststellen kan niet worden teruggedraaid](werkplek/jeugd-vaststellen--bevestigen.png)
+
+#### Vastgesteld en bekendgemaakt, met de dagtekening en de laatste dag voor bezwaar
+
+![Besluit vaststellen (jeugd), Vastgesteld en bekendgemaakt, met de dagtekening en de laatste dag voor bezwaar](werkplek/jeugd-vaststellen--bekendgemaakt.png)
+
+#### Na het aanbieden kwam er bezwaar van de andere ouder: geen knop
+
+![Besluit vaststellen (jeugd), Na het aanbieden kwam er bezwaar van de andere ouder: geen knop](werkplek/jeugd-vaststellen--bezwaar.png)
+
+#### De gezagsbron zegt nu dat de ouder geen gezag heeft (422): niets vastgesteld
+
+![Besluit vaststellen (jeugd), De gezagsbron zegt nu dat de ouder geen gezag heeft (422): niets vastgesteld](werkplek/jeugd-vaststellen--geen-gezag-meer.png)
+
+#### Intussen bekendgemaakt, of weer bij de consulent (409)
+
+![Besluit vaststellen (jeugd), Intussen bekendgemaakt, of weer bij de consulent (409)](werkplek/jeugd-vaststellen--wacht-niet-meer.png)
+
+#### Niet aangeboden, of het nummer bestaat niet: dezelfde zin
+
+![Besluit vaststellen (jeugd), Niet aangeboden, of het nummer bestaat niet: dezelfde zin](werkplek/jeugd-vaststellen--niet-gevonden.png)
 
 ### Contactmoment
 
@@ -1500,6 +1682,16 @@ Laptop:
 
 ![Berichten, Met een bericht bij elke verstrekte versie van het verslag (R-014) (laptop)](portaal/berichten--met-verslag--laptop.png)
 
+#### Berichten van de Wmo en van Jeugd in één lijst, zonder naam van het kind
+
+Telefoon:
+
+![Berichten, Berichten van de Wmo en van Jeugd in één lijst, zonder naam van het kind (telefoon)](portaal/berichten--twee-domeinen--telefoon.png)
+
+Laptop:
+
+![Berichten, Berichten van de Wmo en van Jeugd in één lijst, zonder naam van het kind (laptop)](portaal/berichten--twee-domeinen--laptop.png)
+
 #### Nog geen berichten
 
 Telefoon:
@@ -1631,6 +1823,26 @@ Telefoon:
 Laptop:
 
 ![Bericht, De beschikking: het besluit, de motivering, bezwaar en namens wie (R-030) (laptop)](portaal/bericht--beschikking--laptop.png)
+
+#### De ontvangstbevestiging van een aanvraag voor jeugdhulp (R-037 van jeugd)
+
+Telefoon:
+
+![Bericht, De ontvangstbevestiging van een aanvraag voor jeugdhulp (R-037 van jeugd) (telefoon)](portaal/bericht--jeugd-ontvangstbevestiging--telefoon.png)
+
+Laptop:
+
+![Bericht, De ontvangstbevestiging van een aanvraag voor jeugdhulp (R-037 van jeugd) (laptop)](portaal/bericht--jeugd-ontvangstbevestiging--laptop.png)
+
+#### Het besluit op een aanvraag voor jeugdhulp, met voor wie, de aanbieder en bezwaar (R-043 van jeugd)
+
+Telefoon:
+
+![Bericht, Het besluit op een aanvraag voor jeugdhulp, met voor wie, de aanbieder en bezwaar (R-043 van jeugd) (telefoon)](portaal/bericht--jeugd-besluit--telefoon.png)
+
+Laptop:
+
+![Bericht, Het besluit op een aanvraag voor jeugdhulp, met voor wie, de aanbieder en bezwaar (R-043 van jeugd) (laptop)](portaal/bericht--jeugd-besluit--laptop.png)
 
 #### Na een herstel uit een back-up: stel uw keuze voor e-mail opnieuw in
 
@@ -1807,6 +2019,26 @@ Telefoon:
 Laptop:
 
 ![Aanvraag voor jeugdhulp, Voor wie, wat, de hulpvraag en de uiterste beslisdatum (laptop)](portaal/jeugdaanvraag--aanvraag--laptop.png)
+
+#### De gemeente deelde een document (R-042)
+
+Telefoon:
+
+![Aanvraag voor jeugdhulp, De gemeente deelde een document (R-042) (telefoon)](portaal/jeugdaanvraag--met-document--telefoon.png)
+
+Laptop:
+
+![Aanvraag voor jeugdhulp, De gemeente deelde een document (R-042) (laptop)](portaal/jeugdaanvraag--met-document--laptop.png)
+
+#### Het besluit is bekendgemaakt: de dag en een link naar het bericht (R-043)
+
+Telefoon:
+
+![Aanvraag voor jeugdhulp, Het besluit is bekendgemaakt: de dag en een link naar het bericht (R-043) (telefoon)](portaal/jeugdaanvraag--met-besluit--telefoon.png)
+
+Laptop:
+
+![Aanvraag voor jeugdhulp, Het besluit is bekendgemaakt: de dag en een link naar het bericht (R-043) (laptop)](portaal/jeugdaanvraag--met-besluit--laptop.png)
 
 #### Bestaat niet, of deze ouder mag nu niet meekijken (404)
 

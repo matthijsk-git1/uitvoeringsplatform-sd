@@ -1,13 +1,7 @@
 import type { AuditRegel } from '../../audit/audittrail.js';
 import type { GemeenteId } from '../../gemeente/gemeente.js';
-import {
-  alsVerslagbericht,
-  type Berichtsoort,
-  GEEN_VOORKEUR,
-  type Kennisgevingvoorkeur,
-  nieuwereVersie,
-  toetsVoorkeur,
-} from '../domain/bericht.js';
+import { GEEN_VOORKEUR, type Kennisgevingvoorkeur, toetsVoorkeur } from '../../kennisgeving/domain/voorkeur.js';
+import { alsVerslagbericht, type Berichtsoort, nieuwereVersie } from '../domain/bericht.js';
 import type { Doel } from '../../autorisatie/domain/doel.js';
 import { toetsDoel } from '../../autorisatie/domain/rol-doel.js';
 import { type ActorVanInwoner, actorVanInwoner } from '../../personen/application/actor-van-inwoner.js';
@@ -91,6 +85,8 @@ function uit<T>(uitkomst: Uitkomst<T>): T {
 }
 
 export class Berichten {
+  readonly domein = 'wmo';
+
   constructor(
     private readonly portaal: PortaalLezer,
     private readonly transacties: Berichttransacties,
@@ -102,6 +98,11 @@ export class Berichten {
   async #persoon(inwoner: Inwoner): Promise<string | undefined> {
     if (!inwoner.rollen.includes('inwoner') || !toetsDoel(inwoner.rollen, DOEL).toegestaan) return undefined;
     return this.portaal.persoonMetBsn(inwoner.gemeente, inwoner.bsn);
+  }
+
+  /** Bestaat dit bericht hier? Alleen om te weten welk domein antwoordt; geen raadpleging. */
+  kent(gemeente: GemeenteId, id: string): Promise<boolean> {
+    return this.transacties.binnen(gemeente, async (opslag) => (await opslag.bericht(id)) !== undefined);
   }
 
   async lijst(inwoner: Inwoner): Promise<BerichtInDeLijst[]> {

@@ -10,7 +10,7 @@ import {
   heeftDoel,
   JeugdaanvraagNietGevonden,
   type Jeugdmedewerker,
-} from './jeugdzaken-behandelen.js';
+} from './jeugdmedewerker.js';
 import type { Jeugdwerktransacties } from './jeugdwerkopslag.js';
 
 // R-041 Verdelen (docs/context/jeugd/regels.md): de jeugdteamleider ziet van de aanvragen van het eigen team vaste velden
@@ -45,6 +45,8 @@ export interface JeugdteamRegel {
   readonly datumVanOntvangst: Kalenderdatum;
   readonly beslissing: Beslissing;
   readonly stand: Jeugdstand;
+  /** Is het besluit bekendgemaakt (R-043)? Dan loopt er geen beslistermijn meer. */
+  readonly bekendgemaakt: boolean;
   /** Intern ID van de jeugdconsulent, of null. */
   readonly consulent: string | null;
 }
@@ -59,7 +61,7 @@ export interface JeugdteamMetWerk {
 /** Vaste velden zonder de inhoud (R-041): geen kind, ouder, voorziening of hulpvraag. Een test bewaakt ze. */
 export const JEUGDTEAM_VELDEN = {
   team: ['id', 'naam', 'consulenten', 'aanvragen'],
-  aanvraag: ['id', 'datumVanOntvangst', 'beslissing', 'stand', 'consulent'],
+  aanvraag: ['id', 'datumVanOntvangst', 'beslissing', 'stand', 'bekendgemaakt', 'consulent'],
 } as const satisfies {
   readonly team: readonly (keyof JeugdteamMetWerk)[];
   readonly aanvraag: readonly (keyof JeugdteamRegel)[];
@@ -95,6 +97,10 @@ export class JeugdwerkVerdelen {
       const ids = teams.map((t) => t.id);
       const consulenten = [...(await opslag.consulentenVan(ids))].sort(opNaamDanId);
       const aanvragen = await opslag.aanvragenInTeams(ids);
+      const bekendgemaakt = new Set<string>();
+      for (const { id } of aanvragen) {
+        if ((await opslag.besluitstukken(id)).bekendmaking !== undefined) bekendgemaakt.add(id);
+      }
       const uit = teams.map((team): JeugdteamMetWerk => ({
         id: team.id,
         naam: team.naam,
@@ -106,9 +112,10 @@ export class JeugdwerkVerdelen {
             datumVanOntvangst: a.datumVanOntvangst,
             beslissing: beslissingVoor(a.datumVanOntvangst),
             stand: standVan(a.toewijzing),
+            bekendgemaakt: bekendgemaakt.has(a.id),
             consulent: a.toewijzing?.consulent ?? null,
           }))
-          .sort(opBeslisdatum),
+          .sort((a, b) => Number(a.bekendgemaakt) - Number(b.bekendgemaakt) || opBeslisdatum(a, b)),
       }));
       for (const team of uit) {
         await opslag.schrijfAudit(auditregelVanMedewerker(teamleider, 'raadplegen', team.id, DOEL, 'team'));

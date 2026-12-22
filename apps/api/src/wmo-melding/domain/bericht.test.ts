@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { toetsVoorkeur } from './bericht.js';
+import { toetsVoorkeur } from '../../kennisgeving/domain/voorkeur.js';
 
 describe('R-021 de voorkeur voor een kennisgeving (B-007 art. 2:10 lid 1)', () => {
   it('een kennisgeving willen kan alleen met een geldig adres', () => {

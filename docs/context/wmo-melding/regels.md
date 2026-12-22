@@ -168,7 +168,7 @@ Code verwijst naar het regel-ID.
     - besluitvormer: `besluit nemen` (R-030)
     - jeugdconsulent: `jeugdhulp beoordelen` (R-041 van jeugd; ADR-0042, optie 2A)
     - jeugdteamleider: `jeugd werk verdelen` (R-041 van jeugd)
-    - jeugdbesluitvormer: nog geen doel; dat komt met het vaststellen (R-043 van jeugd)
+    - jeugdbesluitvormer: `jeugdbesluit nemen` (R-043 van jeugd)
     - inwoner: `eigen zaak volgen`, `melden`, `eigen melding volgen`, `reageren op eigen zaak`
       (R-015), `persoonlijk plan indienen` (R-020), `aanvraag doen` (R-025), en van Jeugd `jeugdhulp aanvragen` en
       `jeugd zaak volgen` (R-037 en R-039 van jeugd; ADR-0042, optie 3A)
@@ -689,7 +689,8 @@ zaak volgen`). Wie nog geen persoon is, krijgt een lege lijst zonder auditregel.
     de cliënt: `404` met `raadplegen geweigerd` op het document (GC-068). Dat is een keuze voor het portaal,
     geen weigering van het wettelijke inzagerecht.
 - Golden cases: GC-067, GC-068; GC-112 tot en met GC-119
-- Code: `apps/api/src/wmo-melding/domain/document.ts`; de use cases in `documenten-consulent.ts`; de routes
+- Code: `apps/api/src/wmo-melding/domain/document.ts`; de inhoud toetsen en teruggeven als bijlage in
+  `apps/api/src/documentinhoud/`, gedeeld met Jeugd; de use cases in `documenten-consulent.ts`; de routes
   in `documenten.controller.ts`; voor de inwoner `documenten-inwoner.ts` en de routes in
   `portaal.controller.ts`; migratie `0014-document.ts`; de inhoud in `apps/api/src/objectopslag/`
 

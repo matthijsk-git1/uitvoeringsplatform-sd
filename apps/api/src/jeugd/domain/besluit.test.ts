@@ -1,0 +1,175 @@
+import { describe, expect, it } from 'vitest';
+import { kalenderdatum } from '../../kalender/domain/kalenderdatum.js';
+import {
+  type Besluitinhoud,
+  JEUGDBESLUIT_VELDEN,
+  LEGE_BESLUITINHOUD,
+  laatsteDagVoorBezwaar,
+  MOTIVERING_MAX,
+  ontbreektInBesluit,
+  redenNietVaststellen,
+  standVanBesluit,
+  stelBesluitOp,
+  toetsBesluitinvoer,
+  vasteTekst,
+} from './besluit.js';
+
+// R-043 Het besluit (docs/context/jeugd/regels.md), met de concept-cases V-J10, V-J13 en V-J14. Synthetische inhoud.
+const AANBIEDERS = ['aanbieder-a', 'aanbieder-b'];
+const VOL = {
+  aanbieder: 'aanbieder-a',
+  motivering: 'Kai krijgt hulp MERKWOORD',
+  ingangsdatum: '2027-04-01',
+  einddatum: '2027-09-30',
+  omvang: { volume: 2, eenheid: 'uur', frequentie: 'per week' },
+};
+const vol = (): Besluitinhoud => {
+  const toets = toetsBesluitinvoer(VOL, AANBIEDERS);
+  if (!toets.geldig) throw new Error(toets.fout);
+  return toets.inhoud;
+};
+const fout = (anders: object) => {
+  const toets = toetsBesluitinvoer({ ...VOL, ...anders }, AANBIEDERS);
+  return toets.geldig ? null : toets.fout;
+};
+
+describe('de invoer van het concept', () => {
+  it('leeg mag, en dan ontbreekt alles in de volgorde van het scherm', () => {
+    const leeg = toetsBesluitinvoer(
+      { aanbieder: ' ', motivering: '', ingangsdatum: '', einddatum: '', omvang: {} },
+      AANBIEDERS,
+    );
+    expect(leeg).toEqual({ geldig: true, inhoud: LEGE_BESLUITINHOUD });
+    expect(ontbreektInBesluit(LEGE_BESLUITINHOUD)).toEqual([
+      'aanbieder',
+      'ingangsdatum',
+      'einddatum',
+      'omvang',
+      'motivering',
+    ]);
+    expect(ontbreektInBesluit(vol())).toEqual([]);
+    expect(ontbreektInBesluit({ ...vol(), omvang: { volume: 2, eenheid: 'uur', frequentie: null } })).toEqual([
+      'omvang',
+    ]);
+  });
+
+  it.each([
+    [{ aanbieder: 'aanbieder-c' }, 'onbekende aanbieder'],
+    [{ motivering: 'x'.repeat(MOTIVERING_MAX + 1) }, 'motivering te lang'],
+    [{ ingangsdatum: '2027-02-30' }, 'ingangsdatum is geen datum'],
+    [{ einddatum: 'morgen' }, 'einddatum is geen datum'],
+    [{ einddatum: '2027-03-31' }, 'einddatum voor de ingangsdatum'],
+    [{ omvang: { volume: 0 } }, 'volume is geen positief geheel getal'],
+    [{ omvang: { volume: 1.5 } }, 'volume is geen positief geheel getal'],
+    [{ omvang: { volume: 10_000 } }, 'volume is geen positief geheel getal'],
+    [{ omvang: { eenheid: 'behandeling' } }, 'eenheid staat niet in de lijst'],
+    [{ omvang: { frequentie: 'per jaar' } }, 'frequentie staat niet in de lijst'],
+  ])('%j geeft "%s"', (anders, verwacht) => {
+    expect(fout(anders)).toBe(verwacht);
+  });
+});
+
+describe('de stand', () => {
+  it.each([
+    [{ versie: 0, aangeboden: false, bekendgemaakt: false }, 'geen concept'],
+    [{ versie: 2, aangeboden: false, bekendgemaakt: false }, 'concept'],
+    [{ versie: 2, aangeboden: true, bekendgemaakt: false }, 'wacht op vaststellen'],
+    [{ versie: 2, aangeboden: true, bekendgemaakt: true }, 'bekendgemaakt'],
+  ] as const)('%j is "%s"', (verloop, stand) => {
+    expect(standVanBesluit(verloop)).toBe(stand);
+  });
+});
+
+describe('wat vaststellen tegenhoudt', () => {
+  const GOED = {
+    eigenZaak: false,
+    ondertekend: true,
+    bevoegdheid: 'bevoegd',
+    andereOuder: null,
+    woonplaats: null,
+    instemmingPortaal: true,
+  } as const;
+
+  it('niets: dan kan het', () => {
+    expect(redenNietVaststellen(GOED)).toBeNull();
+  });
+
+  it.each([
+    [{ eigenZaak: true }, 'eigen zaak'],
+    [{ ondertekend: false }, 'gemeente niet ingesteld'],
+    [{ bevoegdheid: 'niet bevoegd' }, 'aanvrager niet bevoegd'],
+    [{ bevoegdheid: 'niet ondersteund' }, 'kind twaalf geworden'],
+    [{ bevoegdheid: 'bron niet bereikbaar' }, 'gezagsbron niet bereikbaar'],
+    [{ andereOuder: 'bezwaar van de andere ouder' }, 'bezwaar van de andere ouder'],
+    [{ andereOuder: 'andere ouder niet vastgelegd' }, 'andere ouder niet vastgelegd'],
+    [{ woonplaats: 'woonplaats niet vastgelegd' }, 'woonplaats niet vastgelegd'],
+    [{ instemmingPortaal: false }, 'bekendmaken per post is nog niet mogelijk'],
+  ] as const)('%j geeft "%s"', (anders, reden) => {
+    expect(redenNietVaststellen({ ...GOED, ...anders })).toBe(reden);
+  });
+
+  it('de eigen zaak gaat voor: dan staat er niets over de ouders in het antwoord', () => {
+    expect(redenNietVaststellen({ ...GOED, eigenZaak: true, bevoegdheid: 'niet bevoegd' })).toBe('eigen zaak');
+  });
+});
+
+describe('de laatste dag voor bezwaar', () => {
+  it.each([
+    // V-J14: maandag 2027-03-15 plus 42 dagen is een gewone maandag.
+    ['2027-03-15', '2027-04-26'],
+    // 42 dagen later is tweede paasdag 2027-03-29: dan de dinsdag (B-006).
+    ['2027-02-15', '2027-03-30'],
+  ])('bekendgemaakt op %s: tot en met %s', (dagtekening, laatste) => {
+    expect(laatsteDagVoorBezwaar(kalenderdatum(dagtekening))).toBe(laatste);
+  });
+});
+
+describe('de tekst van het besluit', () => {
+  const vast = (anders: object = {}) =>
+    vasteTekst({
+      gemeente: 'Vlietdorp',
+      functie: 'teammanager',
+      mandaatbesluit: 'Mandaatbesluit 2027 (synthetisch)',
+      ...anders,
+    });
+  const aanvraag = {
+    datumVanOntvangst: kalenderdatum('2027-02-08'),
+    voorziening: 'ambulante jeugdhulp',
+    kind: 'Kai Synthetisch',
+    aanbieder: 'Aanbieder Vlietdorp (synthetisch)',
+  };
+
+  it('noemt wat, voor wie, door wie, hoe lang, waarom, de wet, bezwaar en namens wie', () => {
+    const besluit = stelBesluitOp(vast(), aanvraag, vol(), kalenderdatum('2027-03-15'));
+    expect(besluit).toEqual({
+      sjabloonversie: '2026-12',
+      dagtekening: '2027-03-15',
+      aanvraagdatum: '2027-02-08',
+      voorziening: 'ambulante jeugdhulp',
+      kind: 'Kai Synthetisch',
+      aanbieder: 'Aanbieder Vlietdorp (synthetisch)',
+      besluit:
+        'Op uw aanvraag van 8 februari 2027 kennen wij ambulante jeugdhulp toe voor Kai Synthetisch, in natura: ' +
+        '2 uur per week, van 1 april 2027 tot en met 30 september 2027, door Aanbieder Vlietdorp (synthetisch).',
+      ingangsdatum: '2027-04-01',
+      einddatum: '2027-09-30',
+      omvang: { volume: 2, eenheid: 'uur', frequentie: 'per week' },
+      motivering: 'Kai krijgt hulp MERKWOORD',
+      wettelijkVoorschrift: 'Jeugdwet, art. 2.3',
+      rechtsmiddelen:
+        'U kunt binnen zes weken na de dag waarop dit besluit is bekendgemaakt bezwaar maken bij het college van ' +
+        'burgemeester en wethouders van Vlietdorp (Awb, art. 6:7 en 3:45).',
+      bezwaarTot: '2027-04-26',
+      namens: 'namens het college van burgemeester en wethouders van Vlietdorp, teammanager',
+      mandaatbesluit: 'Mandaatbesluit 2027 (synthetisch)',
+    });
+    expect(Object.keys(besluit ?? {}).sort()).toEqual([...JEUGDBESLUIT_VELDEN].sort());
+  });
+
+  it('zonder een verplicht deel of zonder ondertekening is er geen besluit', () => {
+    const dag = kalenderdatum('2027-03-15');
+    expect(stelBesluitOp(vast(), aanvraag, LEGE_BESLUITINHOUD, dag)).toBeUndefined();
+    expect(stelBesluitOp(vast({ functie: null }), aanvraag, vol(), dag)).toBeUndefined();
+    expect(stelBesluitOp(vast({ mandaatbesluit: null }), aanvraag, vol(), dag)).toBeUndefined();
+  });
+});

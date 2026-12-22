@@ -1,23 +1,25 @@
 import type { AuditRegel } from '../../audit/audittrail.js';
 import type { GemeenteId } from '../../gemeente/gemeente.js';
-import type { Kennisgevingvoorkeur } from '../domain/bericht.js';
 import type { Doel } from '../../autorisatie/domain/doel.js';
 import { eisDoel } from '../../autorisatie/domain/rol-doel.js';
 import {
   aanDeBeurt,
   besluit,
-  type BerichtVoorDeMail,
   type Kennisgevingsmail,
   kennisgevingsmail,
+  type Kennisgevingstekst,
   linkNaarBericht,
   type Poging,
   type Reden,
   teLaat,
   type Uitkomst,
 } from '../domain/kennisgeving.js';
-import { meldingsdatumUit } from '../domain/meldingsdatum.js';
+import type { Kennisgevingvoorkeur } from '../domain/voorkeur.js';
+import { dagInNederland } from '../../kalender/domain/dag-in-nederland.js';
+import { kalenderdatum } from '../../kalender/domain/kalenderdatum.js';
 
-// R-021 De kennisgeving per e-mail (docs/context/wmo-melding/regels.md; ADR-0031, aanvulling B3b). De
+// R-021 De kennisgeving per e-mail (docs/context/wmo-melding/regels.md; ADR-0031, aanvulling B3b), voor elk
+// domein met berichten. De
 // kennisgever loopt per gemeente de berichten af die aan de beurt zijn. Per bericht eerst een slot, zodat
 // twee kennisgevers nooit hetzelfde bericht doen; binnen het slot opnieuw kijken of het nog aan de beurt is.
 // Elke poging is een rij en een auditregel van de systeemactor `kennisgever`, doel `kennisgeving sturen`
@@ -36,8 +38,8 @@ export interface OpenBericht {
   readonly persoon: string;
   /** ISO-tijdstip. */
   readonly toegankelijkOp: string;
-  /** De soort en de datums uit de momentopname; niet de rest van de inhoud (KG2). */
-  readonly voorDeMail: BerichtVoorDeMail;
+  /** Uit de soort en de datums van de momentopname; niet uit de rest van de inhoud (KG2). */
+  readonly tekst: Kennisgevingstekst;
 }
 
 /** De laatste voorkeur, met het ID van de rij: daarmee is te bewijzen welk adres gebruikt is. */
@@ -59,11 +61,21 @@ export interface Kennisgevingopslag {
   voorkeur(persoon: string): Promise<Voorkeursrij | undefined>;
   /** Na een herstel: moet de persoon de voorkeur nog opnieuw instellen (KG9; ADR-0031, aanvulling 2026-11-14)? */
   moetOpnieuwInstellen(persoon: string): Promise<boolean>;
+  /**
+   * Mag de inwoner dit bericht nu nog zien? Alleen bij een domein waar dat kan veranderen, vlak voor elke poging (R-039 van
+   * jeugd). `onbekend`: de bron zwijgt.
+   */
+  magNog?(bericht: string, nu: string): Promise<'ja' | 'nee' | 'onbekend'>;
   voegPogingToe(poging: NieuwePoging): Promise<void>;
   schrijfAudit(regel: AuditRegel): Promise<void>;
 }
 
-export interface Kennisgevingtransacties {
+/** De berichten van één domein, met de pogingen erbij (ADR-0031, aanvulling 2026-12-22, optie 1A). */
+export interface Kennisgevingsbron {
+  /** Hoe een bericht van dit domein in de audit heet. */
+  readonly objecttype: string;
+  /** Waar het bericht staat, zoals de inwoner het kent: "Mijn Wmo" of "het portaal". */
+  readonly plek: string;
   /** De berichten die nu aan de beurt kunnen zijn, oudste eerst, hoogstens een vast aantal per ronde. */
   openBerichten(gemeente: GemeenteId, nu: string): Promise<OpenBericht[]>;
   /** Werk in een transactie met een slot op het bericht; undefined als een andere kennisgever het slot heeft. */
@@ -98,14 +110,14 @@ const HANDELING: Record<Uitkomst, string> = {
 };
 
 export class Kennisgever {
-  readonly #transacties: Kennisgevingtransacties;
+  readonly #bronnen: readonly Kennisgevingsbron[];
   readonly #mailer: Mailer;
   readonly #gemeentenaam: (gemeente: GemeenteId) => string;
   readonly #portaalUrl: string;
 
   /** `portaalUrl`: het adres van het portaal; de link in de mail gaat naar `/berichten/:id` daarin. */
   constructor(
-    transacties: Kennisgevingtransacties,
+    bronnen: readonly Kennisgevingsbron[],
     mailer: Mailer,
     gemeentenaam: (gemeente: GemeenteId) => string,
     portaalUrl: string,
@@ -113,7 +125,7 @@ export class Kennisgever {
     eis: typeof eisDoel = eisDoel,
   ) {
     eis(KENNISGEVER, DOEL);
-    this.#transacties = transacties;
+    this.#bronnen = bronnen;
     this.#mailer = mailer;
     this.#gemeentenaam = gemeentenaam;
     this.#portaalUrl = portaalUrl;
@@ -122,6 +134,7 @@ export class Kennisgever {
   /**
    * Eén ronde voor één gemeente. `naElkBericht` loopt na elk bericht, ook als het niet lukte: de hartslag van het
    * proces (ADR-0031, aanvulling 2026-12-05), zodat een lange ronde met een trage mailserver niet als hangend telt.
+   * Een fout bij het ene domein houdt de berichten van het andere niet tegen; de ronde faalt daarna alsnog.
    */
   async ronde(
     gemeente: GemeenteId,
@@ -130,15 +143,23 @@ export class Kennisgever {
   ): Promise<Rondeverslag> {
     const telling: Record<Uitkomst, number> = { verstuurd: 0, mislukt: 0, 'niet verstuurd': 0 };
     const laat: string[] = [];
-    for (const bericht of await this.#transacties.openBerichten(gemeente, nu)) {
-      const uitkomst = await this.#transacties.metSlot(gemeente, bericht.id, (opslag) =>
-        this.#kennisgeving(gemeente, bericht, nu, opslag),
-      );
-      await naElkBericht();
-      if (uitkomst === undefined) continue;
-      telling[uitkomst] += 1;
-      if (uitkomst === 'mislukt' && teLaat(bericht.toegankelijkOp, nu)) laat.push(bericht.id);
+    const fouten: unknown[] = [];
+    for (const bron of this.#bronnen) {
+      try {
+        for (const bericht of await bron.openBerichten(gemeente, nu)) {
+          const uitkomst = await bron.metSlot(gemeente, bericht.id, (opslag) =>
+            this.#kennisgeving(gemeente, bron, bericht, nu, opslag),
+          );
+          await naElkBericht();
+          if (uitkomst === undefined) continue;
+          telling[uitkomst] += 1;
+          if (uitkomst === 'mislukt' && teLaat(bericht.toegankelijkOp, nu)) laat.push(bericht.id);
+        }
+      } catch (fout) {
+        fouten.push(fout);
+      }
     }
+    if (fouten.length > 0) throw fouten[0];
     return {
       verstuurd: telling.verstuurd,
       mislukt: telling.mislukt,
@@ -149,6 +170,7 @@ export class Kennisgever {
 
   async #kennisgeving(
     gemeente: GemeenteId,
+    bron: Kennisgevingsbron,
     bericht: OpenBericht,
     nu: string,
     opslag: Kennisgevingopslag,
@@ -157,11 +179,19 @@ export class Kennisgever {
     const voorkeur = await opslag.voorkeur(bericht.persoon);
     const keuze = besluit(voorkeur, await opslag.moetOpnieuwInstellen(bericht.persoon));
 
+    const mag = keuze.versturen && opslag.magNog ? await opslag.magNog(bericht.id, nu) : 'ja';
+
     let uitkomst: Uitkomst;
     let reden: Reden | null;
     if (!keuze.versturen) {
       uitkomst = 'niet verstuurd';
       reden = keuze.reden;
+    } else if (mag === 'nee') {
+      uitkomst = 'niet verstuurd';
+      reden = 'niet meer bevoegd';
+    } else if (mag === 'onbekend') {
+      uitkomst = 'mislukt';
+      reden = 'gezagsbron';
     } else {
       try {
         await this.#mailer.verstuur({
@@ -169,9 +199,10 @@ export class Kennisgever {
           ...kennisgevingsmail(
             this.#gemeentenaam(gemeente),
             linkNaarBericht(this.#portaalUrl, bericht.id),
-            bericht.voorDeMail,
+            bericht.tekst,
             // De dag van de kennisgeving in Nederlandse tijd, zoals de meldingsdatum (R-001).
-            meldingsdatumUit(nu),
+            kalenderdatum(dagInNederland(nu)),
+            bron.plek,
           ),
         });
         uitkomst = 'verstuurd';
@@ -188,7 +219,7 @@ export class Kennisgever {
       actor: KENNISGEVER.id,
       actortype: 'systeem',
       handeling: HANDELING[uitkomst],
-      objecttype: 'bericht',
+      objecttype: bron.objecttype,
       objectId: bericht.id,
       doel: DOEL,
     });

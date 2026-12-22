@@ -4,12 +4,14 @@ import { App } from './App';
 import { gebruikNepBff } from './test/nep-bff';
 import {
   beschikking,
+  jeugdbesluit,
+  jeugdontvangstbevestiging,
   ontvangstbevestigingAanvraag,
   verslagVersie1,
   verslagVersie1Vervangen,
   verslagVersie2,
 } from './voorbeelden/bericht';
-import { berichtenMetAanvraag, berichtenMetBeschikking } from './voorbeelden/berichten';
+import { berichtenMetAanvraag, berichtenMetBeschikking, berichtenVanTweeDomeinen } from './voorbeelden/berichten';
 
 // De berichten (`/berichten`, `/berichten/:id`) en de keuze voor de kennisgeving per e-mail.
 
@@ -23,7 +25,13 @@ describe('mijn zaken (P3)', () => {
     bff.routes['GET /api/portaal/berichten'] = () => ({
       status: 200,
       lichaam: [
-        { id: 'B-M-1', melding: 'M-1', soort: 'ontvangstbevestiging', toegankelijkOp: '2026-11-20T13:00:00.000Z' },
+        {
+          domein: 'wmo',
+          id: 'B-M-1',
+          melding: 'M-1',
+          soort: 'ontvangstbevestiging',
+          toegankelijkOp: '2026-11-20T13:00:00.000Z',
+        },
       ],
     });
     bff.routes['GET /api/portaal/kennisgeving'] = () => ({
@@ -40,6 +48,7 @@ describe('mijn zaken (P3)', () => {
     bff.routes['GET /api/portaal/berichten/B-M-1'] = () => ({
       status: 200,
       lichaam: {
+        domein: 'wmo',
         id: 'B-M-1',
         melding: 'M-1',
         soort: 'ontvangstbevestiging',
@@ -94,6 +103,7 @@ describe('mijn zaken (P3)', () => {
       status: 200,
       lichaam: [
         {
+          domein: 'wmo',
           id: 'B-HERSTEL-1',
           melding: null,
           soort: 'voorkeur opnieuw instellen',
@@ -119,6 +129,7 @@ describe('mijn zaken (P3)', () => {
     bff.routes['GET /api/portaal/berichten/B-HERSTEL-1'] = () => ({
       status: 200,
       lichaam: {
+        domein: 'wmo',
         id: 'B-HERSTEL-1',
         melding: null,
         soort: 'voorkeur opnieuw instellen',
@@ -168,6 +179,7 @@ describe('het bericht bij het verslag (R-014, R-021; V-KG5, V-KG6)', () => {
       status: 200,
       lichaam: [
         {
+          domein: 'wmo',
           id: verslagVersie1.id,
           melding: verslagVersie1.melding,
           soort: 'verslag',
@@ -313,5 +325,67 @@ describe('de beschikking als bericht (R-030, R-021; GC-155, GC-156)', () => {
     expect(screen.getByRole('link', { name: 'Bekijk uw melding' }).getAttribute('href')).toBe(
       `/meldingen/${beschikking.melding}`,
     );
+  });
+});
+
+describe('berichten van Jeugd in dezelfde lijst (R-037 en R-043 van jeugd; ADR-0031, aanvulling 2026-12-22)', () => {
+  beforeEach(() => bff.ingelogd());
+
+  async function open(bericht: { id: string }) {
+    window.history.replaceState({}, '', `/berichten/${bericht.id}`);
+    bff.routes[`GET /api/portaal/berichten/${bericht.id}`] = () => ({ status: 200, lichaam: bericht });
+    render(<App />);
+  }
+
+  it('beide domeinen door elkaar, in de volgorde van de API; de lijst zegt niet over welk kind het gaat', async () => {
+    window.history.replaceState({}, '', '/berichten');
+    bff.routes['GET /api/portaal/berichten'] = () => ({ status: 200, lichaam: berichtenVanTweeDomeinen });
+    bff.routes['GET /api/portaal/kennisgeving'] = () => ({
+      status: 200,
+      lichaam: { adres: null, wilKennisgeving: true, opnieuwInstellen: false },
+    });
+    render(<App />);
+
+    await screen.findByRole('link', { name: 'Besluit op uw aanvraag voor jeugdhulp van 14 december 2026' });
+    const links = screen.getAllByRole('link').map((l) => [l.textContent, l.getAttribute('href')]);
+    expect(links.filter(([, href]) => href?.startsWith('/berichten/'))).toEqual([
+      ['Besluit op uw aanvraag voor jeugdhulp van 14 december 2026', '/berichten/JB-2'],
+      ['Ontvangstbevestiging van uw aanvraag voor jeugdhulp van 16 november 2026', '/berichten/JB-1'],
+      ['Ontvangstbevestiging van 20 oktober 2026', '/berichten/B-M-1'],
+    ]);
+    expect(document.body.textContent).not.toContain('Kyona');
+  });
+
+  it('de ontvangstbevestiging: de datums, wat er nu gebeurt en waar de ouder terecht kan', async () => {
+    await open(jeugdontvangstbevestiging);
+
+    expect(
+      await screen.findByRole('heading', { level: 1, name: 'Uw aanvraag voor jeugdhulp is ontvangen' }),
+    ).toBeTruthy();
+    expect(screen.getByText('11 januari 2027')).toBeTruthy();
+    for (const titel of ['Wat gebeurt er nu?', 'Kan de hulp niet wachten?', 'Vertrouwenspersoon']) {
+      expect(screen.getByRole('heading', { name: titel })).toBeTruthy();
+    }
+    expect(screen.getByRole('link', { name: 'Bekijk uw aanvraag' }).getAttribute('href')).toBe('/jeugd/aanvragen/JA-1');
+  });
+
+  it('het besluit: voor wie, wat, door wie, waarom, en hoe en tot wanneer bezwaar kan (R-043)', async () => {
+    await open(jeugdbesluit);
+
+    expect(
+      await screen.findByRole('heading', { level: 1, name: 'Besluit op uw aanvraag voor jeugdhulp' }),
+    ).toBeTruthy();
+    for (const tekst of [
+      'Kyona Synthetisch',
+      'ambulante jeugdhulp, in natura',
+      'Jeugdhulp De Linde (synthetisch)',
+      '2 uur per week',
+      'Synthetische motivering: uit het onderzoek volgt dat ambulante hulp nodig is.',
+      'Dit besluit is genomen op grond van: Jeugdwet, art. 2.3.',
+      'Bezwaar maken kan tot en met 25 januari 2027.',
+    ]) {
+      expect(screen.getByText(tekst)).toBeTruthy();
+    }
+    expect(screen.queryByRole('link', { name: 'Bekijk uw melding' })).toBeNull();
   });
 });

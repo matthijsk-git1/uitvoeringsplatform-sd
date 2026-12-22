@@ -3,10 +3,13 @@ import { type Kysely, sql, type Transaction } from 'kysely';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { leesBeheerConfiguratie, leesConfiguratie } from '../gemeente/configuratie.js';
 import { maakPostgresDatabase } from '../gemeente/gemeente-databases.js';
+import { maakJeugdLeeg } from '../testhulp/jeugd.testhulp.js';
 import * as m0029 from './migraties/0029-aanvraag-en-beschikking.js';
 import * as m0032 from './migraties/0032-toewijzing-en-uitgaande-wachtrij.js';
 import * as m0033 from './migraties/0033-nagebootste-keten.js';
 import * as m0034 from './migraties/0034-taak-retourbericht.js';
+import * as m0049 from './migraties/0049-jeugdbesluit.js';
+import * as m0050 from './migraties/0050-jeugdkennisgeving.js';
 import type { Schema } from './schema.js';
 
 // Migratie 0029 (R-025, R-028, R-029, R-030; ADR-0037, optie 2A en 4A): de tabellen van aanvraag en beschikking en de
@@ -416,6 +419,10 @@ describe('migratie 0029: aanvraag en beschikking', () => {
 
       // De toewijzing aan de aanbieder (migratie 0032) verwijst naar de beschikking en de voorziening: die gaat eerst weg.
       // De taak `retourbericht` (migratie 0034) verwijst naar het uitgaande bericht van migratie 0032.
+      // Een product van Jeugd verwijst naar een aanbieder.
+      await maakJeugdLeeg(trx);
+      await m0050.down(trx);
+      await m0049.down(trx);
       await m0034.down(trx);
       // De aanwijzing voor de nagebootste keten (migratie 0033) verwijst naar de aanvraag.
       await m0033.down(trx);

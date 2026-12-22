@@ -44,7 +44,7 @@ export const TIMEOUT_MS = 10_000;
 export const GROTE_TIMEOUT_MS = 45_000;
 
 const GROTE_ROUTES_TIMEOUT: Readonly<Record<App, RegExp>> = {
-  werkplek: /^\/meldingen\/[^/]+\/documenten\/?$/,
+  werkplek: /^\/(meldingen|jeugd\/aanvragen)\/[^/]+\/documenten\/?$/,
   portaal: /^\/portaal\/meldingen\/[^/]+\/persoonlijk-plan\/?$/,
 };
 

@@ -1,19 +1,22 @@
 import { describe, expect, it } from 'vitest';
 import { BERICHTSOORTEN } from './bericht.js';
-import { kalenderdatum } from '../../kalender/domain/kalenderdatum.js';
+import { type Kalenderdatum, kalenderdatum } from '../../kalender/domain/kalenderdatum.js';
 import {
   aanDeBeurt,
   afgerond,
   besluit,
-  type BerichtVoorDeMail,
-  KENNISGEVINGSTEKST,
   kennisgevingsmail,
   LID_2_VANAF,
   linkNaarBericht,
   opnieuwAlsMisluktVoor,
   teLaat,
   uiterlijk,
-} from './kennisgeving.js';
+} from '../../kennisgeving/domain/kennisgeving.js';
+import { type BerichtVoorDeMail, KENNISGEVINGSTEKST, tekstVoor } from './kennisgeving.js';
+
+/** De mail zoals de kennisgever haar voor een bericht van de Wmo maakt. */
+const wmoMail = (gemeente: string, link: string, bericht: BerichtVoorDeMail, peildatum: Kalenderdatum) =>
+  kennisgevingsmail(gemeente, link, tekstVoor(bericht), peildatum, 'Mijn Wmo');
 
 // GC-051: de bevestiging wordt op vrijdag 2026-11-20 om 14:00 Nederlandse tijd (13:00 UTC) toegankelijk.
 const TOEGANKELIJK = '2026-11-20T13:00:00.000Z';
@@ -113,7 +116,7 @@ describe('R-021 de kennisgeving per e-mail (B-007 art. 2:10 lid 1, ADR-0031)', (
 
   describe('vóór 2027-01-01: alleen dat er een bericht klaarstaat (art. 2:10 lid 1)', () => {
     it('de mail noemt alleen de gemeente en de link naar het bericht, niets over de zaak', () => {
-      const mail = kennisgevingsmail('Vlietdorp', LINK, BEVESTIGING, kalenderdatum('2026-12-31'));
+      const mail = wmoMail('Vlietdorp', LINK, BEVESTIGING, kalenderdatum('2026-12-31'));
       expect(mail.onderwerp).toBe('Er staat een bericht voor u klaar bij gemeente Vlietdorp');
       expect(mail.tekst).toContain('Er staat een bericht voor u klaar in Mijn Wmo van gemeente Vlietdorp.');
       expect(mail.tekst.split('\n')).toContain(LINK);
@@ -128,7 +131,7 @@ describe('R-021 de kennisgeving per e-mail (B-007 art. 2:10 lid 1, ADR-0031)', (
     });
 
     it('een ontvangstbevestiging: wat het is, het einde van het onderzoek en de plangelegenheid, en de link', () => {
-      const mail = kennisgevingsmail('Vlietdorp', LINK, BEVESTIGING, kalenderdatum('2027-01-01'));
+      const mail = wmoMail('Vlietdorp', LINK, BEVESTIGING, kalenderdatum('2027-01-01'));
       const regels = mail.tekst.split('\n');
       expect(mail.onderwerp).toBe('Er staat een bericht voor u klaar bij gemeente Vlietdorp');
       expect(regels).toContain('Wat het is: Bevestiging dat wij uw melding voor ondersteuning hebben ontvangen.');
@@ -144,7 +147,7 @@ describe('R-021 de kennisgeving per e-mail (B-007 art. 2:10 lid 1, ADR-0031)', (
     });
 
     it('voorkeur opnieuw instellen: wat het is en wat het betekent, zonder termijn', () => {
-      const mail = kennisgevingsmail('Heuvelstad', LINK, OPNIEUW, kalenderdatum('2027-03-01'));
+      const mail = wmoMail('Heuvelstad', LINK, OPNIEUW, kalenderdatum('2027-03-01'));
       const regels = mail.tekst.split('\n');
       expect(regels).toContain('Wat het is: Uw keuze voor e-mail moet opnieuw worden ingesteld.');
       expect(regels).toContain(
@@ -155,7 +158,7 @@ describe('R-021 de kennisgeving per e-mail (B-007 art. 2:10 lid 1, ADR-0031)', (
     });
 
     it('een verslag, versie 1 (V-KG5): wat het is, dat het onderzoek is uitgevoerd en een aanvraag kan, geen termijn', () => {
-      const mail = kennisgevingsmail('Vlietdorp', LINK, { soort: 'verslag', versie: 1 }, kalenderdatum('2027-01-12'));
+      const mail = wmoMail('Vlietdorp', LINK, { soort: 'verslag', versie: 1 }, kalenderdatum('2027-01-12'));
       const regels = mail.tekst.split('\n');
       expect(mail.onderwerp).toBe('Er staat een bericht voor u klaar bij gemeente Vlietdorp');
       expect(regels).toContain(
@@ -170,7 +173,7 @@ describe('R-021 de kennisgeving per e-mail (B-007 art. 2:10 lid 1, ADR-0031)', (
     });
 
     it('een verslag, een latere versie (V-KG6): een nieuwe versie na een correctieverzoek, geen termijn', () => {
-      const mail = kennisgevingsmail('Vlietdorp', LINK, { soort: 'verslag', versie: 2 }, kalenderdatum('2027-01-19'));
+      const mail = wmoMail('Vlietdorp', LINK, { soort: 'verslag', versie: 2 }, kalenderdatum('2027-01-19'));
       const regels = mail.tekst.split('\n');
       expect(regels).toContain(
         'Wat het is: Een nieuwe versie van het verslag van het onderzoek, na uw verzoek om correctie.',
@@ -184,13 +187,13 @@ describe('R-021 de kennisgeving per e-mail (B-007 art. 2:10 lid 1, ADR-0031)', (
     });
 
     it('een verslag vóór 2027-01-01: alleen dat er een bericht klaarstaat, zoals elke soort', () => {
-      const mail = kennisgevingsmail('Vlietdorp', LINK, { soort: 'verslag', versie: 1 }, kalenderdatum('2026-12-31'));
+      const mail = wmoMail('Vlietdorp', LINK, { soort: 'verslag', versie: 1 }, kalenderdatum('2026-12-31'));
       expect(mail.tekst).not.toContain('verslag');
       expect(mail.tekst.split('\n')).toContain(LINK);
     });
 
     it('de ontvangstbevestiging van een aanvraag: wat het is en de uiterste datum van de beslissing, zonder termijn (R-025, R-026)', () => {
-      const mail = kennisgevingsmail(
+      const mail = wmoMail(
         'Vlietdorp',
         LINK,
         { soort: 'ontvangstbevestiging aanvraag', beslissingTot: kalenderdatum('2027-02-22') },
@@ -207,7 +210,7 @@ describe('R-021 de kennisgeving per e-mail (B-007 art. 2:10 lid 1, ADR-0031)', (
     });
 
     it('de beschikking: wat het is, dat bezwaar kan, zes weken en de laatste dag; niet wat er is beslist (R-030, GC-151)', () => {
-      const mail = kennisgevingsmail(
+      const mail = wmoMail(
         'Vlietdorp',
         LINK,
         { soort: 'beschikking', bezwaarTot: kalenderdatum('2027-03-30') },
@@ -235,7 +238,7 @@ describe('R-021 de kennisgeving per e-mail (B-007 art. 2:10 lid 1, ADR-0031)', (
     });
 
     it('de mail noemt geen naam, kenmerk van de melding of hulpvraag; alleen de gemeente, de soort en de datums', () => {
-      const mail = kennisgevingsmail('Vlietdorp', LINK, BEVESTIGING, kalenderdatum('2027-01-08'));
+      const mail = wmoMail('Vlietdorp', LINK, BEVESTIGING, kalenderdatum('2027-01-08'));
       expect(mail.tekst).not.toMatch(/M-\d|BSN|hulpvraag/i);
     });
   });

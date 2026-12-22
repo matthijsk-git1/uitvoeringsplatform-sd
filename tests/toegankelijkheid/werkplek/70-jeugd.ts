@@ -3,11 +3,24 @@ import { teamnaam } from '../../drivers/context.ts';
 import { zetJeugdaanvraagKlaarAlsTestgegeven } from '../../drivers/database/testgegevens-via-de-database.ts';
 import { type Scherm, TESTGEBRUIKERS, url } from './scherm.ts';
 
-// De werkplek van Jeugd (R-041 van jeugd): Joost wijst een aanvraag van deze run toe aan Jasmijn, zij opent haar en pakt
-// haar op. Een eigen Jeugdteam met een unieke naam per run (LES-0011). Leeg en de weigeringen staan in de componenttests
+// De werkplek van Jeugd (R-041 van jeugd): Joost wijst een aanvraag van deze run toe aan Jasmijn, die haar opent, oppakt en
+// behandelt: de andere ouder, een blokkade, de beoordeling en een document (R-039, R-040, R-042), de woonplaats en het besluit
+// tot en met aanbieden (R-047, R-043). Jamila opent het besluit tot en met de vraag; vaststellen doet de check niet, want het
+// kind en de ouder hebben geen BSN. Een eigen Jeugdteam met een unieke naam per run (LES-0011). Leeg en de weigeringen staan in de componenttests
 // (`apps/werkplek/src/Jeugdschermen.test.tsx`) en het schermenboek. De doelbalk moet het doel van Jeugd noemen.
 
 const TEAM = 'Team Axe Jeugd';
+const ANDERE_OUDER = 'Uitkomst over de andere ouder vastleggen';
+const WOONADRES = 'Het woonadres van het kind';
+const BEOORDELING = [
+  'Hulpvraag',
+  'Problemen',
+  'Nodige hulp',
+  'Eigen mogelijkheden',
+  'Andere wet',
+  'Betrokkenheid van het kind',
+  'Verantwoordelijke',
+];
 const { jeugdconsulent, jeugdteamleider } = TESTGEBRUIKERS;
 let aanvraag = '';
 
@@ -79,6 +92,173 @@ export const scherm: Scherm = {
       async zet(pagina) {
         await oppakken(pagina).click();
         await pagina.getByText('in behandeling', { exact: true }).waitFor();
+      },
+    },
+    {
+      naam: 'jeugd: de uitkomst over de andere ouder, zonder keuze de fout van de API bij het veld',
+      wie: 'jeugdconsulent',
+      async zet(pagina) {
+        await pagina.getByRole('button', { name: ANDERE_OUDER, exact: true }).click();
+        await pagina.getByRole('button', { name: 'Vastleggen', exact: true }).click();
+        await pagina.getByText('Kies een uitkomst.', { exact: true }).waitFor();
+      },
+    },
+    {
+      naam: 'jeugd: niet bereikt vastgelegd, met de taak',
+      wie: 'jeugdconsulent',
+      async zet(pagina) {
+        await pagina.getByRole('radio', { name: 'Niet bereikt', exact: true }).check();
+        await pagina.getByLabel('Dag van het contact', { exact: true }).fill('2026-11-03');
+        await pagina.getByRole('radio', { name: 'Telefoon', exact: true }).check();
+        await pagina.getByRole('button', { name: 'Vastleggen', exact: true }).click();
+        await pagina.getByText('Niet bereikt (telefoon)', { exact: true }).waitFor();
+        await pagina.getByRole('region', { name: 'Taken' }).waitFor();
+      },
+    },
+    {
+      naam: 'jeugd: de ouder blokkeren, het formulier',
+      wie: 'jeugdconsulent',
+      async zet(pagina) {
+        await pagina.getByRole('button', { name: 'Ouder blokkeren', exact: true }).click();
+        await pagina.getByRole('form', { name: 'Ouder blokkeren' }).waitFor();
+      },
+    },
+    {
+      naam: 'jeugd: de ouder geblokkeerd',
+      wie: 'jeugdconsulent',
+      async zet(pagina) {
+        await pagina.getByRole('radio', { name: 'Uitspraak nog niet in de bron', exact: true }).check();
+        await pagina.getByRole('button', { name: 'Blokkeren', exact: true }).click();
+        await pagina.getByRole('button', { name: 'Blokkade opheffen', exact: true }).waitFor();
+      },
+    },
+    {
+      naam: 'jeugd: de beoordeling, onvolledig opgeslagen',
+      wie: 'jeugdconsulent',
+      async zet(pagina) {
+        await pagina.getByRole('link', { name: 'Beoordeling', exact: true }).click();
+        await pagina.getByRole('textbox', { name: 'Hulpvraag', exact: true }).fill('Synthetische hulpvraag.');
+        await pagina.getByRole('button', { name: 'Beoordeling opslaan', exact: true }).click();
+        await pagina.getByText('De beoordeling is opgeslagen als versie 1.', { exact: true }).waitFor();
+      },
+    },
+    {
+      naam: 'jeugd: de documenten, toevoegen zonder bestand en soort',
+      wie: 'jeugdconsulent',
+      async zet(pagina) {
+        await pagina.getByRole('link', { name: 'Terug naar de aanvraag', exact: true }).click();
+        await pagina.getByRole('link', { name: 'Documenten', exact: true }).click();
+        await pagina.getByRole('button', { name: 'Document toevoegen', exact: true }).click();
+        await pagina.getByText('Kies de soort.', { exact: true }).waitFor();
+      },
+    },
+    {
+      naam: 'jeugd: een document toegevoegd, en de vraag bij het vrijgeven',
+      wie: 'jeugdconsulent',
+      async zet(pagina) {
+        await pagina.getByLabel('Bestand', { exact: true }).setInputFiles({
+          name: 'synthetisch.pdf',
+          mimeType: 'application/pdf',
+          buffer: Buffer.from('%PDF-1.4 synthetisch document voor de toegankelijkheidscheck'),
+        });
+        await pagina.getByRole('radio', { name: 'Informatie van school', exact: true }).check();
+        await pagina.getByRole('button', { name: 'Document toevoegen', exact: true }).click();
+        await pagina.getByRole('button', { name: 'Vrijgeven: 1. Informatie van school', exact: true }).click();
+        await pagina.getByRole('button', { name: 'Ja, vrijgeven', exact: true }).waitFor();
+      },
+    },
+    {
+      naam: 'jeugd: de woonplaats vastleggen, zonder keuze de fout van de API bij het veld',
+      wie: 'jeugdconsulent',
+      async zet(pagina) {
+        await pagina.goto(url(`/jeugd/aanvragen/${aanvraag}`));
+        await pagina.getByRole('button', { name: 'Woonplaats vastleggen', exact: true }).click();
+        await pagina.getByRole('button', { name: 'Vastleggen', exact: true }).click();
+        await pagina.getByText('Kies een uitkomst.', { exact: true }).waitFor();
+      },
+    },
+    {
+      naam: 'jeugd: de woonplaats vastgelegd, geen blokkade en geen bezwaar van de andere ouder',
+      wie: 'jeugdconsulent',
+      async zet(pagina) {
+        await pagina.getByRole('radio', { name: 'In deze gemeente', exact: true }).check();
+        await pagina.getByRole('radio', { name: WOONADRES, exact: true }).check();
+        await pagina.getByRole('button', { name: 'Vastleggen', exact: true }).click();
+        await pagina.getByRole('button', { name: 'Woonplaats opnieuw vastleggen', exact: true }).waitFor();
+        await pagina.getByRole('button', { name: 'Blokkade opheffen', exact: true }).click();
+        await pagina.getByRole('button', { name: 'Ja, opheffen', exact: true }).click();
+        await pagina.getByRole('button', { name: 'Ouder blokkeren', exact: true }).waitFor();
+        await pagina.getByRole('button', { name: ANDERE_OUDER, exact: true }).click();
+        await pagina.getByRole('radio', { name: 'Geen bezwaar gebleken', exact: true }).check();
+        await pagina.getByLabel('Dag van het contact', { exact: true }).fill('2026-11-04');
+        await pagina.getByRole('radio', { name: 'Telefoon', exact: true }).check();
+        await pagina.getByRole('button', { name: 'Vastleggen', exact: true }).click();
+        await pagina.getByText('Geen bezwaar gebleken (telefoon)', { exact: true }).waitFor();
+      },
+    },
+    {
+      naam: 'jeugd: de beoordeling, volledig opgeslagen',
+      wie: 'jeugdconsulent',
+      async zet(pagina) {
+        await pagina.getByRole('link', { name: 'Beoordeling', exact: true }).click();
+        for (const deel of BEOORDELING) {
+          await pagina.getByRole('textbox', { name: deel, exact: true }).fill(`Synthetisch: ${deel.toLowerCase()}.`);
+        }
+        await pagina.getByRole('button', { name: 'Beoordeling opslaan', exact: true }).click();
+        await pagina.getByText('De beoordeling is opgeslagen als versie 2.', { exact: true }).waitFor();
+      },
+    },
+    {
+      naam: 'jeugd: het besluit voorbereiden, een leeg concept opgeslagen',
+      wie: 'jeugdconsulent',
+      async zet(pagina) {
+        await pagina.goto(url(`/jeugd/aanvragen/${aanvraag}/besluit`));
+        await pagina.getByRole('button', { name: 'Concept opslaan', exact: true }).click();
+        await pagina.getByText('Het concept is opgeslagen als versie 1.', { exact: true }).waitFor();
+      },
+    },
+    {
+      naam: 'jeugd: het besluit aanbieden, geweigerd met wat er ontbreekt',
+      wie: 'jeugdconsulent',
+      async zet(pagina) {
+        await pagina.getByRole('button', { name: 'Aanbieden om vast te stellen', exact: true }).click();
+        await pagina.getByText(/^Het besluit is niet aangeboden/).waitFor();
+      },
+    },
+    {
+      naam: 'jeugd: het besluit aangeboden',
+      wie: 'jeugdconsulent',
+      async zet(pagina) {
+        const besluit = pagina.getByRole('form', { name: 'Besluit', exact: true });
+        await besluit.getByLabel('Aanbieder', { exact: true }).selectOption('aanbieder-vlietdorp');
+        await besluit.getByLabel('Ingangsdatum', { exact: true }).fill('2027-02-01');
+        await besluit.getByLabel('Einddatum', { exact: true }).fill('2027-07-31');
+        await besluit.getByLabel('Omvang: volume', { exact: true }).fill('2');
+        await besluit.getByLabel('Omvang: eenheid', { exact: true }).selectOption('uur');
+        await besluit.getByLabel('Omvang: frequentie', { exact: true }).selectOption('per week');
+        await besluit.getByLabel('Motivering', { exact: true }).fill('Synthetische motivering.');
+        await besluit.getByRole('button', { name: 'Concept opslaan', exact: true }).click();
+        await pagina.getByText('Het concept is opgeslagen als versie 2.', { exact: true }).waitFor();
+        await besluit.getByRole('button', { name: 'Aanbieden om vast te stellen', exact: true }).click();
+        await pagina.getByText(/^Het besluit is aangeboden\. Een ander stelt het vast/).waitFor();
+      },
+    },
+    {
+      naam: 'jeugd: de besluiten die op vaststellen wachten',
+      wie: 'jeugdbesluitvormer',
+      async zet(pagina) {
+        await pagina.goto(url('/jeugd/besluiten'));
+        await pagina.getByRole('link', { name: aanvraag, exact: true }).waitFor();
+        await pagina.getByText(/Doel: jeugdbesluit nemen/).waitFor();
+      },
+    },
+    {
+      naam: 'jeugd: een besluit vaststellen, met de vraag',
+      wie: 'jeugdbesluitvormer',
+      async zet(pagina) {
+        await pagina.getByRole('link', { name: aanvraag, exact: true }).click();
+        await pagina.getByRole('button', { name: 'Vaststellen en bekendmaken', exact: true }).click();
+        await pagina.getByRole('button', { name: 'Ja, vaststellen en bekendmaken', exact: true }).waitFor();
       },
     },
     {

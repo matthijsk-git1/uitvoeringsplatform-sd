@@ -9,14 +9,8 @@ import {
   JeugdwerkVerdelen,
   ToewijzenGeweigerd,
 } from './jeugdwerk-verdelen.js';
-import {
-  GeenJeugdrol,
-  JeugdaanvraagNietGevonden,
-  type Jeugdmedewerker,
-  JEUGDWERK_VELDEN,
-  JEUGDZAAK_VELDEN,
-  JeugdzakenBehandelen,
-} from './jeugdzaken-behandelen.js';
+import { GeenJeugdrol, JeugdaanvraagNietGevonden, type Jeugdmedewerker } from './jeugdmedewerker.js';
+import { JEUGDWERK_VELDEN, JEUGDZAAK_VELDEN, JeugdzakenBehandelen } from './jeugdzaken-behandelen.js';
 
 // R-041 Behandelen en verdelen (docs/context/jeugd/regels.md), met de concept-cases V-J11, V-J21 en V-J23 uit
 // docs/context/jeugd/wacht-op-plan/ voor zover J4 ze raakt; de beoordeling uit V-J11 komt in J6. Synthetische ID's.
@@ -81,6 +75,8 @@ describe('de route: toewijzen, zien, oppakken', () => {
       datumVanOntvangst: '2027-02-08',
       voorziening: 'ambulante jeugdhulp',
       beslissing: { einddatum: '2027-04-05', uitleg: expect.stringContaining('Algemene wet bestuursrecht') },
+      besluit: 'geen concept',
+      taken: [],
     };
     expect(await zaken.werkvoorraad(JASMIJN)).toEqual([{ ...regel, stand: 'toegewezen' }]);
     expect(await zaken.inzien(JASMIJN, 'JA-1')).toEqual({
@@ -90,6 +86,11 @@ describe('de route: toewijzen, zien, oppakken', () => {
       // Kai wordt pas morgen acht.
       kind: { naam: 'Kai Synthetisch', leeftijd: 7 },
       aanvrager: { naam: 'Olga Synthetisch' },
+      // Over dit gezin is de bron hier nooit bevraagd; dat staat er dan ook (gezag-behandelen.test.ts toetst de rest).
+      gezag: null,
+      andereOuder: { nodig: false, houdtTegen: null, uitkomsten: [] },
+      blokkade: null,
+      woonplaats: { houdtTegen: 'woonplaats niet vastgelegd', vastgelegd: null },
     });
     // Openen is geen oppakken.
     expect(opslag.oppakkingen).toEqual([]);
@@ -120,7 +121,7 @@ describe('de route: toewijzen, zien, oppakken', () => {
     const [regel] = await zaken.werkvoorraad(JASMIJN);
     expect(Object.keys(regel ?? {})).toEqual(JEUGDWERK_VELDEN);
     const zaak = await zaken.inzien(JASMIJN, 'JA-1');
-    expect(Object.keys(zaak)).toEqual(JEUGDZAAK_VELDEN);
+    expect(Object.keys(zaak).sort()).toEqual([...JEUGDZAAK_VELDEN].sort());
     expect(Object.keys(zaak.kind)).toEqual(['naam', 'leeftijd']);
     expect(Object.keys(zaak.aanvrager)).toEqual(['naam']);
   });

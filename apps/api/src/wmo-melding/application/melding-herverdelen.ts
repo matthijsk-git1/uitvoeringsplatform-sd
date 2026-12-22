@@ -1,6 +1,7 @@
 import type { AuditRegel } from '../../audit/audittrail.js';
 import type { Doel } from '../../autorisatie/domain/doel.js';
-import type { Documentfout, Inhoudfout } from '../domain/document.js';
+import type { Inhoudfout } from '../../documentinhoud/domain/inhoud.js';
+import type { Documentfout } from '../domain/document.js';
 import {
   type Consulentfout,
   naarHuidigeConsulent,

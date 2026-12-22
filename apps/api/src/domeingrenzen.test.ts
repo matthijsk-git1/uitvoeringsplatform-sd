@@ -25,6 +25,7 @@ const GEDEELDE_TABELLEN = [
   'persoon',
   'afwezigheid',
   'gemeente_instelling',
+  'aanbieder',
   'instemming_portaal',
   'kennisgevingvoorkeur',
   'bewaarcategorie',

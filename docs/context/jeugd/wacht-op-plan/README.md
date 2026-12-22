@@ -33,3 +33,4 @@ test-BSN kiest stap J3, uit de testset van RvIG (B-030).
 | V-J22 | Een Wmo-zaak vernietigen terwijl de persoon ook bij Jeugd staat | R-046, R-036 |
 | V-J23 | Een Jeugdzaak bestaat niet in een andere gemeente | R-037, R-041 |
 | V-J24 | Het gezag eindigt tussen de lijst en de download | R-039, R-042 |
+| V-J25 | Het gezag is in onderzoek | R-039, R-043 |

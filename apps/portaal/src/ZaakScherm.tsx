@@ -18,6 +18,7 @@ import {
   haalEigenDocumenten,
   haalEigenZaak,
 } from './bff';
+import { GedeeldeDocumenten } from './GedeeldeDocumenten';
 import { datum, datumOfOnbekend, dagVan } from './opmaak';
 
 // Eén eigen melding (P3): alleen voor de cliënt; anders zegt de API 404 en schrijft een auditregel
@@ -83,7 +84,12 @@ export function ZaakScherm({ id }: { id: string }) {
             )}
           </Kaart>
           <PersoonlijkPlan id={stand.zaak.id} plan={stand.zaak.persoonlijkPlan} />
-          <Documenten id={stand.zaak.id} />
+          <GedeeldeDocumenten
+            zaak={stand.zaak.id}
+            haal={haalEigenDocumenten}
+            naam={naamVanDocument}
+            adres={documentUrl}
+          />
           <Bewaren bewaartermijn={stand.zaak.bewaartermijn} />
         </>
       )}
@@ -157,57 +163,13 @@ function Aanvraag({ id, mogelijk }: { id: string; mogelijk: boolean }) {
   );
 }
 
-// R-018: alleen wat de consulent met de inwoner deelde. Ophalen gaat als bijlage (de API zet
-// Content-Disposition); de browser slaat het op en toont het niet in het portaal.
 const SOORT: Record<EigenDocument['soort'], string> = {
   'medisch advies': 'Medisch advies',
   offerte: 'Offerte',
   'persoonlijk plan': 'Persoonlijk plan',
   overig: 'Document',
 };
-const TYPE: Record<EigenDocument['mediatype'], string> = {
-  'application/pdf': 'PDF',
-  'image/jpeg': 'JPEG',
-  'image/png': 'PNG',
-};
-const grootte = (bytes: number) => `${Math.max(1, Math.round(bytes / 1024))} kB`;
-
-function Documenten({ id }: { id: string }) {
-  const [documenten, zetDocumenten] = useState<EigenDocument[] | 'laden' | 'fout'>('laden');
-
-  useEffect(() => {
-    haalEigenDocumenten(id).then(
-      (lijst) => zetDocumenten(lijst ?? 'fout'),
-      () => zetDocumenten('fout'),
-    );
-  }, [id]);
-
-  return (
-    <Kaart titel="Documenten">
-      {documenten === 'laden' && <Paragraph>Bezig met laden…</Paragraph>}
-      {documenten === 'fout' && (
-        <Mededeling soort="fout" rol="alert">
-          De documenten konden niet worden opgehaald. Probeer het later opnieuw.
-        </Mededeling>
-      )}
-      {Array.isArray(documenten) && documenten.length === 0 && (
-        <Paragraph>Er zijn nog geen documenten met u gedeeld.</Paragraph>
-      )}
-      {Array.isArray(documenten) && documenten.length > 0 && (
-        <ul className="uitvoeringsplatform-linklijst">
-          {documenten.map((d) => (
-            <li key={d.id}>
-              <Link href={documentUrl(id, d.id)}>
-                {SOORT[d.soort]}: {d.onderwerp}
-              </Link>{' '}
-              ({TYPE[d.mediatype]}, {grootte(d.grootte)}, gedeeld op {dagVan(d.gedeeldOp)})
-            </li>
-          ))}
-        </ul>
-      )}
-    </Kaart>
-  );
-}
+const naamVanDocument = (d: EigenDocument) => `${SOORT[d.soort]}: ${d.onderwerp}`;
 
 // R-020: de inwoner dient een persoonlijk plan in, ook na de wettelijke plangelegenheid (R-VB3). Alleen PDF,
 // JPEG of PNG tot 5 MB; het portaal toetst de grootte vooraf, de API toetst het type aan de inhoud.

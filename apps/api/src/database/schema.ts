@@ -60,6 +60,20 @@ export interface Schema {
   jeugdbevoegdheid: JeugdbevoegdheidTabel;
   jeugdtoewijzing: JeugdtoewijzingTabel;
   jeugdoppakking: JeugdoppakkingTabel;
+  jeugdandereouder: JeugdandereouderTabel;
+  jeugdblokkade: JeugdblokkadeTabel;
+  jeugdbeoordeling: JeugdbeoordelingTabel;
+  jeugddocument: JeugddocumentTabel;
+  jeugddocumentvrijgave: JeugddocumentvrijgaveTabel;
+  jeugdwoonplaats: JeugdwoonplaatsTabel;
+  jeugdproduct: JeugdproductTabel;
+  jeugdbesluitconcept: JeugdbesluitconceptTabel;
+  jeugdaanbieding: JeugdaanbiedingTabel;
+  jeugdbesluit: JeugdbesluitTabel;
+  jeugdbericht: JeugdberichtTabel;
+  jeugdkennisgeving: JeugdkennisgevingTabel;
+  jeugdbericht_voor_kennisgeving: JeugdberichtVoorKennisgevingView;
+  jeugdtaakafsluiting: JeugdtaakafsluitingTabel;
   nagebootste_gezagsbron_aanwijzing: NagebootsteGezagsbronAanwijzingTabel;
 }
 
@@ -790,6 +804,8 @@ export interface JeugdbevoegdheidTabel {
   handeling: string;
   bron: string;
   antwoord: string;
+  /** Zei de bron erbij dat het gezag in onderzoek is (migratie 0051)? Dan nooit `bevoegd`. */
+  in_onderzoek: Generated<boolean>;
   uitkomst: string;
   tijdstip: ColumnType<Date, string, never>;
 }
@@ -815,10 +831,178 @@ export interface JeugdoppakkingTabel {
   tijdstip: ColumnType<Date, string, never>;
 }
 
+/** Wat de consulent over de andere ouder vastlegde (R-040 van jeugd; migratie 0047). Het hoogste nummer geldt. Alleen toevoegen. */
+export interface JeugdandereouderTabel {
+  aanvraag: string;
+  nummer: number;
+  /** geen bezwaar gebleken | bezwaar | niet bereikt */
+  uitkomst: string;
+  /** Kalenderdatum JJJJ-MM-DD van het contact. */
+  dag: ColumnType<string, string, never>;
+  manier: string;
+  /** Intern ID van de jeugdconsulent. */
+  actor: string;
+  tijdstip: ColumnType<Date, string, never>;
+}
+
+/** Een blokkade voor een ouder en een kind, of het opheffen ervan (R-039 van jeugd; migratie 0047). Alleen toevoegen. */
+export interface JeugdblokkadeTabel {
+  ouder: string;
+  jeugdige: string;
+  nummer: number;
+  /** geblokkeerd | opgeheven */
+  soort: string;
+  /** Uit een vaste lijst; null bij opheffen. */
+  reden: string | null;
+  /** De aanvraag waarbij de consulent dit vastlegde. */
+  aanvraag: string;
+  actor: string;
+  tijdstip: ColumnType<Date, string, never>;
+}
+
+/** Een versie van de beoordeling (R-042 van jeugd; migratie 0048). Vrije tekst over een kind: nooit loggen. */
+export interface JeugdbeoordelingTabel {
+  aanvraag: string;
+  versie: number;
+  hulpvraag: string;
+  problemen: string;
+  nodige_hulp: string;
+  eigen_mogelijkheden: string;
+  andere_wet: string;
+  betrokkenheid_kind: string;
+  /** De functie, zonder cijfers. */
+  verantwoordelijke: string;
+  actor: string;
+  tijdstip: ColumnType<Date, string, never>;
+}
+
+/** Een document bij een aanvraag jeugdhulp; de inhoud staat in de objectopslag (migratie 0048; ADR-0030). */
+export interface JeugddocumentTabel {
+  id: string;
+  aanvraag: string;
+  /** Uit een vaste lijst. */
+  soort: string;
+  mediatype: string;
+  grootte: number;
+  sha256: string;
+  objectsleutel: string;
+  objectversie: string;
+  actor: string;
+  tijdstip: ColumnType<Date, string, never>;
+}
+
+/** Hoogstens één per document: vanaf dan ziet de ouder het, zolang R-039 slaagt. */
+export interface JeugddocumentvrijgaveTabel {
+  document: string;
+  actor: string;
+  tijdstip: ColumnType<Date, string, never>;
+}
+
+/** In welke gemeente het kind zijn woonplaats heeft (R-047 van jeugd; migratie 0049); de laatste rij telt. */
+export interface JeugdwoonplaatsTabel {
+  aanvraag: string;
+  nummer: number;
+  uitkomst: string;
+  grond: string;
+  actor: string;
+  tijdstip: ColumnType<Date, string, never>;
+}
+
+/** Welke aanbieder een voorziening van Jeugd levert (migratie 0049). Alleen de beheerrol schrijft; codes synthetisch. */
+export interface JeugdproductTabel {
+  voorziening: string;
+  aanbieder: string;
+  /** Productcategorie van iJw, twee cijfers. */
+  categorie: string;
+  code: string;
+}
+
+/** Een versie van het conceptbesluit bij een aanvraag jeugdhulp (R-043 van jeugd; migratie 0049); leeg mag. */
+export interface JeugdbesluitconceptTabel {
+  aanvraag: string;
+  versie: number;
+  aanbieder: string | null;
+  /** Vrije tekst over een kind; nooit loggen. */
+  motivering: string | null;
+  ingangsdatum: string | null;
+  einddatum: string | null;
+  omvang_volume: number | null;
+  omvang_eenheid: string | null;
+  omvang_frequentie: string | null;
+  actor: string;
+  tijdstip: ColumnType<Date, string, never>;
+}
+
+/** Aangeboden ter vaststelling: deze versie van het concept, met deze versie van de beoordeling. */
+export interface JeugdaanbiedingTabel {
+  aanvraag: string;
+  concept: number;
+  beoordeling: number;
+  actor: string;
+  tijdstip: ColumnType<Date, string, never>;
+}
+
+/** Hoogstens één per aanvraag. */
+export interface JeugdbesluitTabel {
+  aanvraag: string;
+  concept: number;
+  /** De momentopname, als JSON; nooit loggen. */
+  inhoud: ColumnType<unknown, string, never>;
+  /** De dag van bekendmaken in Nederlandse tijd. */
+  dagtekening: string;
+  bekendgemaakt_op: ColumnType<Date, string, never>;
+  vastgesteld_door: string;
+}
+
+/** Een bericht voor de ouder in het portaal (ADR-0031, aanvulling 2026-12-22). */
+export interface JeugdberichtTabel {
+  id: string;
+  aanvraag: string;
+  persoon: string;
+  /** ontvangstbevestiging | besluit */
+  soort: string;
+  /** De momentopname, als JSON; nooit loggen. */
+  inhoud: ColumnType<unknown, string, never>;
+  /** De datum die de mail noemt. */
+  datum: string;
+  toegankelijk_op: ColumnType<Date, string, never>;
+}
+
+/** Een poging van de kennisgever bij een bericht van Jeugd (migratie 0050); alleen toevoegen. */
+export interface JeugdkennisgevingTabel extends Omit<KennisgevingverzendingTabel, 'reden'> {
+  /** Zoals bij `kennisgevingverzending`, en ook `niet meer bevoegd` en `gezagsbron`. */
+  reden: string | null;
+}
+
+/** Wat de kennisgever leest van een bericht van Jeugd dat nog niet is afgehandeld (migratie 0050); een view. */
+export interface JeugdberichtVoorKennisgevingView {
+  id: ColumnType<string, never, never>;
+  aanvraag: ColumnType<string, never, never>;
+  /** De ouder voor wie het bericht is. */
+  persoon: ColumnType<string, never, never>;
+  soort: ColumnType<string, never, never>;
+  datum: ColumnType<string, never, never>;
+  toegankelijk_op: ColumnType<Date, never, never>;
+  bsn_ouder: ColumnType<string, never, never>;
+  jeugdige: ColumnType<string, never, never>;
+  bsn_jeugdige: ColumnType<string, never, never>;
+  geboortedatum: ColumnType<string, never, never>;
+  geblokkeerd: ColumnType<boolean, never, never>;
+}
+
+/** De consulent sloot een taak af (ADR-0029). */
+export interface JeugdtaakafsluitingTabel {
+  aanvraag: string;
+  taak: string;
+  tijdstip: ColumnType<Date, string, never>;
+  actor: string;
+}
+
 /** Wat de nagebootste gezagsbron over een testkind zegt (ADR-0043). Alleen de beheerrol schrijft. */
 export interface NagebootsteGezagsbronAanwijzingTabel {
   /** Het nummer van de persoonslijst in de testset, geen BSN. */
   kind: string;
   antwoord: string;
   gezagsdragers: string[];
+  in_onderzoek: Generated<boolean>;
 }

@@ -22,6 +22,9 @@ export const jeugdconsulent: Ik = { gemeente: 'vlietdorp', rollen: ['jeugdconsul
 /** Een teamleider van een Jeugdteam, zoals Joost in Vlietdorp. */
 export const jeugdteamleider: Ik = { gemeente: 'vlietdorp', rollen: ['jeugdteamleider'] };
 
+/** Een besluitvormer voor Jeugd, zoals Jamila in Vlietdorp (R-043 van jeugd). */
+export const jeugdbesluitvormer: Ik = { gemeente: 'vlietdorp', rollen: ['jeugdbesluitvormer'] };
+
 /** Een consulent die in beide domeinen werkt: de kop wisselt tussen de Wmo en Jeugd. */
 export const consulentInTweeDomeinen: Ik = { gemeente: 'vlietdorp', rollen: ['consulent', 'jeugdconsulent'] };
 

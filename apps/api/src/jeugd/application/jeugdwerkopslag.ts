@@ -1,11 +1,28 @@
 import type { AuditRegel } from '../../audit/audittrail.js';
 import type { GemeenteId } from '../../gemeente/gemeente.js';
 import type { PersoonInHetKort } from '../../personen/application/personenopslag.js';
+import type { UitkomstOverDeAndereOuder } from '../domain/andere-ouder.js';
+import type { Beoordeling } from '../domain/beoordeling.js';
+import type { Besluitinhoud, Jeugdbesluit } from '../domain/besluit.js';
+import type { Bronantwoord } from '../domain/bevoegdheid.js';
+import type { Blokkade, Blokkadereden } from '../domain/blokkade.js';
+import type { AfTeSluitenTaak, ToetsBijHandeling } from '../domain/taken.js';
+import type { Woonplaats } from '../domain/woonplaats.js';
 import type { Herverdeelreden, HuidigeToewijzing } from '../domain/toewijzen.js';
-import type { Jeugdaanvraag } from './jeugdopslag.js';
+import type { Jeugddocument } from './jeugddocument.js';
+import type { Jeugdbericht } from './jeugdbericht.js';
+import type { Bevoegdheidsvaststelling, Jeugdaanvraag } from './jeugdopslag.js';
 
 // Poort naar de tabellen van Jeugd voor de medewerkers (R-041; ADR-0042, optie 1A). Los van die van de ouder: wat de
 // portaalroutes gebruiken, kan geen werkvoorraad lezen. Alleen lezen en toevoegen.
+
+/** Wat de bron het laatst over dit gezag zei, en of ze erbij zei dat het in onderzoek is. */
+export interface LaatsteGezag {
+  readonly antwoord: Bronantwoord;
+  readonly inOnderzoek: boolean;
+  /** ISO-tijdstip. */
+  readonly op: string;
+}
 
 /** Een aanvraag met wie haar nu heeft; null als ze nog niet is toegewezen. */
 export interface JeugdaanvraagMetToewijzing extends Jeugdaanvraag {
@@ -20,6 +37,89 @@ export interface NieuweToewijzing {
   readonly reden: Herverdeelreden | null;
   readonly toelichting: string | null;
   readonly actor: string;
+  /** ISO-tijdstip. */
+  readonly tijdstip: string;
+}
+
+/** De ouder die aanvroeg en het kind: een blokkade hoort bij die twee samen. */
+export interface OuderEnKind {
+  readonly ouder: string;
+  readonly jeugdige: string;
+}
+
+export interface UitkomstRij extends UitkomstOverDeAndereOuder {
+  readonly nummer: number;
+  /** ISO-tijdstip. */
+  readonly tijdstip: string;
+}
+
+export interface NieuweUitkomst extends UitkomstRij {
+  readonly aanvraag: string;
+  readonly actor: string;
+}
+
+export interface NieuweBlokkade extends OuderEnKind {
+  readonly nummer: number;
+  /** Null heft de blokkade op. */
+  readonly reden: Blokkadereden | null;
+  readonly aanvraag: string;
+  readonly actor: string;
+  /** ISO-tijdstip. */
+  readonly tijdstip: string;
+}
+
+/** Een versie van de beoordeling (R-042). */
+export interface Beoordelingsrij {
+  readonly versie: number;
+  readonly beoordeling: Beoordeling;
+  /** ISO-tijdstip. */
+  readonly tijdstip: string;
+}
+
+export interface NieuweBeoordeling extends Beoordelingsrij {
+  readonly aanvraag: string;
+  readonly actor: string;
+}
+
+/** Een vastlegging van de woonplaats van het kind (R-047); de laatste telt. */
+export interface Woonplaatsrij extends Woonplaats {
+  readonly nummer: number;
+  /** ISO-tijdstip. */
+  readonly tijdstip: string;
+}
+
+/** Een versie van het conceptbesluit (R-043). */
+export interface Besluitconcept {
+  readonly versie: number;
+  readonly inhoud: Besluitinhoud;
+  /** ISO-tijdstip. */
+  readonly tijdstip: string;
+}
+
+/** Aangeboden ter vaststelling: precies deze versie van het concept, met deze versie van de beoordeling. */
+export interface Aanbieding {
+  readonly concept: number;
+  readonly beoordeling: number;
+  /** ISO-tijdstip. */
+  readonly tijdstip: string;
+}
+
+export interface Bekendmaking {
+  readonly besluit: Jeugdbesluit;
+  /** ISO-tijdstip. */
+  readonly bekendgemaaktOp: string;
+}
+
+export interface Besluitstukken {
+  readonly laatste: Besluitconcept | undefined;
+  /** Wie een versie opsloeg of aanbood: interne ID's, alleen om te toetsen. */
+  readonly voorbereiders: readonly string[];
+  readonly aanbiedingen: readonly Aanbieding[];
+  readonly bekendmaking: Bekendmaking | undefined;
+}
+
+export interface Taakafsluiting {
+  readonly taak: AfTeSluitenTaak;
   /** ISO-tijdstip. */
   readonly tijdstip: string;
 }
@@ -55,6 +155,51 @@ export interface Jeugdwerkopslag {
   wieIs(persoon: string): Promise<PersoonInHetKort | null>;
   voegToewijzingToe(toewijzing: NieuweToewijzing): Promise<void>;
   voegOppakkingToe(aanvraag: string, nummer: number, tijdstip: string): Promise<void>;
+  /** Het laatste antwoord van de bron over dit gezag; een keer dat ze zweeg, telt niet. */
+  laatsteAntwoordOverGezag(wie: OuderEnKind): Promise<LaatsteGezag | undefined>;
+  /** Elke uitkomst over de andere ouder bij deze aanvraag. */
+  uitkomstenAndereOuder(aanvraag: string): Promise<readonly UitkomstRij[]>;
+  voegUitkomstAndereOuderToe(uitkomst: NieuweUitkomst): Promise<void>;
+  /** De lock op deze ouder en dit kind; altijd na de lock op de aanvraag. */
+  vergrendelBlokkade(wie: OuderEnKind): Promise<void>;
+  /** De laatste vastlegging: het nummer, en de blokkade of null als ze is opgeheven. */
+  laatsteBlokkade(
+    wie: OuderEnKind,
+  ): Promise<{ readonly nummer: number; readonly blokkade: Blokkade | null } | undefined>;
+  voegBlokkadeToe(blokkade: NieuweBlokkade): Promise<void>;
+  laatsteBeoordeling(aanvraag: string): Promise<Beoordelingsrij | undefined>;
+  voegBeoordelingToe(beoordeling: NieuweBeoordeling): Promise<void>;
+  /** De documenten bij deze aanvraag, in volgorde van toevoegen. */
+  documenten(aanvraag: string): Promise<readonly Jeugddocument[]>;
+  document(id: string): Promise<Jeugddocument | undefined>;
+  voegDocumentToe(document: Jeugddocument & { readonly actor: string }): Promise<void>;
+  geefDocumentVrij(vrijgave: {
+    readonly document: string;
+    readonly actor: string;
+    readonly tijdstip: string;
+  }): Promise<void>;
+  laatsteWoonplaats(aanvraag: string): Promise<Woonplaatsrij | undefined>;
+  voegWoonplaatsToe(rij: Woonplaatsrij & { readonly aanvraag: string; readonly actor: string }): Promise<void>;
+  /** De aanbieders met een product bij deze voorziening. */
+  aanbiedersVoor(voorziening: string): Promise<readonly { readonly id: string; readonly naam: string }[]>;
+  /** Namens wie de gemeente besluit (B-007 art. 10:3 en 10:10); null wat niet is ingesteld. */
+  ondertekening(): Promise<{ readonly functie: string | null; readonly mandaatbesluit: string | null }>;
+  besluitstukken(aanvraag: string): Promise<Besluitstukken>;
+  /** De aanvragen die ooit zijn aangeboden en nog geen besluit hebben. */
+  aanvragenMetAanbieding(): Promise<readonly JeugdaanvraagMetToewijzing[]>;
+  voegBesluitconceptToe(concept: Besluitconcept & { readonly aanvraag: string; readonly actor: string }): Promise<void>;
+  voegAanbiedingToe(aanbieding: Aanbieding & { readonly aanvraag: string; readonly actor: string }): Promise<void>;
+  voegBesluitToe(
+    bekendmaking: Bekendmaking & { readonly aanvraag: string; readonly concept: number; readonly actor: string },
+  ): Promise<void>;
+  voegBerichtToe(bericht: Jeugdbericht): Promise<void>;
+  voegVaststellingToe(vaststelling: Bevoegdheidsvaststelling): Promise<void>;
+  /** De toetsen van het gezag bij een handeling van de gemeente, in volgorde van tijd. */
+  toetsenBijHandelingen(aanvraag: string): Promise<readonly ToetsBijHandeling[]>;
+  taakafsluitingen(aanvraag: string): Promise<readonly Taakafsluiting[]>;
+  voegTaakafsluitingToe(
+    afsluiting: Taakafsluiting & { readonly aanvraag: string; readonly actor: string },
+  ): Promise<void>;
   schrijfAudit(regel: AuditRegel): Promise<void>;
 }
 

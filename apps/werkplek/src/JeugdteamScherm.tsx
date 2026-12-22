@@ -11,7 +11,7 @@ import { useFocusNa } from './focus-na';
 import { type Bericht, berichtNaAfloop } from './herverdeelbericht';
 import { type Afloop, HerverdeelFormulier, handelingVoor } from './HerverdeelFormulier';
 import './herverdelen.css';
-import { datum, datumOfOnbekend } from './opmaak';
+import { datum, datumOfOnbekend, standVanJeugdwerk } from './opmaak';
 import { type Teamnamen, teamnamen } from './teamnamen';
 import './overzicht.css';
 import './werkvoorraad.css';
@@ -153,7 +153,9 @@ function Teamtabel({
 }) {
   return (
     <>
-      <p className="werkvoorraad__volgorde">Op volgorde van de uiterste datum van het besluit.</p>
+      <p className="werkvoorraad__volgorde">
+        Op volgorde van de uiterste datum van het besluit; wat al besloten is, staat onderaan.
+      </p>
       <Tabel
         variant="overzicht"
         bijschriftVerborgen
@@ -171,7 +173,7 @@ function Teamtabel({
               </time>,
               datumOfOnbekend(a.beslissing.einddatum),
               <span key="stand" className="werkvoorraad__status">
-                {a.stand}
+                {standVanJeugdwerk(a.stand, a.bekendgemaakt)}
               </span>,
               namen.toegewezen(a.consulent),
               <Button

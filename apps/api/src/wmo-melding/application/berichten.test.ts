@@ -4,7 +4,7 @@ import { type GemeenteId, parseGemeente } from '../../gemeente/gemeente.js';
 import { GesimuleerdeBrp } from '../../personen/adapters/gesimuleerde-brp.js';
 import { parseBsn } from '../../personen/domain/koppelen.js';
 import { statusVoorWeigering } from '../adapters/http/werkvoorraad.controller.js';
-import type { Kennisgevingvoorkeur } from '../domain/bericht.js';
+import type { Kennisgevingvoorkeur } from '../../kennisgeving/domain/voorkeur.js';
 import { type Bericht, Berichten, type Berichttransacties } from './berichten.js';
 import type { PortaalLezer } from './eigen-zaak-inzien.js';
 import { GeheugenZaakopslag, volgnummers } from './geheugen-zaakopslag.testhulp.js';

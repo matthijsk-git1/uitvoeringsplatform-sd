@@ -44,6 +44,7 @@ describe('R-005 welk doel bij welke rol past (ADR-0024 P6, besluit Q1 en K1)', (
     // Jeugd heeft eigen rollen met eigen doelen (ADR-0042, optie 2A en 3A; R-041 van jeugd).
     ['jeugdconsulent', 'jeugdhulp beoordelen'],
     ['jeugdteamleider', 'jeugd werk verdelen'],
+    ['jeugdbesluitvormer', 'jeugdbesluit nemen'],
     ['systeem', 'persoon koppelen'],
     ['systeem', 'werk verdelen'],
     ['systeem', 'kennisgeving sturen'],
@@ -110,6 +111,8 @@ describe('R-005 welk doel bij welke rol past (ADR-0024 P6, besluit Q1 en K1)', (
     ['jeugdconsulent', 'jeugd werk verdelen'],
     ['jeugdteamleider', 'jeugdhulp beoordelen'],
     ['jeugdbesluitvormer', 'jeugdhulp beoordelen'],
+    ['jeugdconsulent', 'jeugdbesluit nemen'],
+    ['besluitvormer', 'jeugdbesluit nemen'],
     ['inwoner', 'jeugdhulp beoordelen'],
     ['beheerder', 'jeugd werk verdelen'],
     ['jeugdconsulent', 'jeugdhulp aanvragen'],

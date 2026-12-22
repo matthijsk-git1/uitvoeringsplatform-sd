@@ -6,7 +6,8 @@ import { parseBsn } from '../../personen/domain/koppelen.js';
 import { KEES_GEGEVENS, MARIEKE_GEGEVENS, TESTBSN_A, TESTBSN_B } from '../../testhulp/bsn.testhulp.js';
 import { statusVoorWeigering } from '../adapters/http/werkvoorraad.controller.js';
 import { kalenderdatum } from '../../kalender/domain/kalenderdatum.js';
-import { uiterlijk } from '../domain/kennisgeving.js';
+import { uiterlijk } from '../../kennisgeving/domain/kennisgeving.js';
+import { tekstVoor } from '../domain/kennisgeving.js';
 import { meldingsdatumUit } from '../domain/meldingsdatum.js';
 import { LETTERS, type Onderwerp } from '../domain/verslag.js';
 import { type Bericht, Berichten, type Berichttransacties } from './berichten.js';
@@ -17,12 +18,12 @@ import { GeheugenVerslagopslag } from './geheugen-verslagopslag.testhulp.js';
 import { GeheugenZaakopslag, volgnummers } from './geheugen-zaakopslag.testhulp.js';
 import {
   Kennisgever,
-  type Kennisgevingtransacties,
+  type Kennisgevingsbron,
   type Mail,
   type NieuwePoging,
   type OpenBericht,
   type Voorkeursrij,
-} from './kennisgever.js';
+} from '../../kennisgeving/application/kennisgever.js';
 import { MeldingIndienen } from './melding-indienen.js';
 import { PersoonKoppelen } from './persoon-koppelen.js';
 import { ConceptInzien } from './verslag-opstellen.js';
@@ -94,7 +95,9 @@ function opzet(...ids: string[]) {
     meldingenAlsCliënt: async () => [],
   };
 
-  const kennisgevingtransacties: Kennisgevingtransacties = {
+  const kennisgevingsbron: Kennisgevingsbron = {
+    objecttype: 'bericht',
+    plek: 'Mijn Wmo',
     openBerichten: async (_g, tot) =>
       alle()
         .filter((b) => b.toegankelijkOp <= tot)
@@ -105,7 +108,7 @@ function opzet(...ids: string[]) {
               id: b.id,
               persoon: b.persoon,
               toegankelijkOp: b.toegankelijkOp,
-              voorDeMail: { soort: 'verslag', versie },
+              tekst: tekstVoor({ soort: 'verslag', versie }),
             };
           }
           const inhoud = b.inhoud as { onderzoek: { einddatum: string }; persoonlijkPlan: { totEnMet: string } };
@@ -114,11 +117,11 @@ function opzet(...ids: string[]) {
             persoon: b.persoon,
             toegankelijkOp: b.toegankelijkOp,
             // Zoals de opslag: de datums uit de momentopname (migratie 0024).
-            voorDeMail: {
+            tekst: tekstVoor({
               soort: 'ontvangstbevestiging',
               onderzoekTot: kalenderdatum(inhoud.onderzoek.einddatum),
               planTot: kalenderdatum(inhoud.persoonlijkPlan.totEnMet),
-            },
+            }),
           };
         }),
     metSlot: async (gemeente, _bericht, werk) =>
@@ -145,7 +148,7 @@ function opzet(...ids: string[]) {
     vastleggen: new ContactmomentVastleggen(zaken, klok, volgende),
     registreren: new ContactmomentRegistreren(zaken, koppelen, volgende, klok, 'standaard', async () => {}),
     berichten: new Berichten(portaal, berichttransacties, klok),
-    kennisgever: new Kennisgever(kennisgevingtransacties, mailer, () => 'Vlietdorp', PORTAAL_URL),
+    kennisgever: new Kennisgever([kennisgevingsbron], mailer, () => 'Vlietdorp', PORTAAL_URL),
   };
 }
 

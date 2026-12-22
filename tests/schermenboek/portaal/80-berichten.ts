@@ -3,6 +3,7 @@ import {
   berichten,
   berichtenMetVerslag,
   berichtenNaHerstel,
+  berichtenVanTweeDomeinen,
   geenBerichten,
 } from '../../../apps/portaal/src/voorbeelden/berichten.ts';
 import { inwoner } from '../../../apps/portaal/src/voorbeelden/ik.ts';
@@ -35,6 +36,13 @@ export const scherm: Scherm = {
       adres: '/berichten',
       bff: { [BERICHTEN]: ok(berichtenMetVerslag), [VOORKEUR]: ok(kennisgeving) },
       klaar: (pagina) => pagina.getByRole('link', { name: /^Verslag van het onderzoek van / }).first(),
+    },
+    {
+      naam: 'twee-domeinen',
+      beschrijving: 'Berichten van de Wmo en van Jeugd in één lijst, zonder naam van het kind',
+      adres: '/berichten',
+      bff: { [BERICHTEN]: ok(berichtenVanTweeDomeinen), [VOORKEUR]: ok(kennisgeving) },
+      klaar: (pagina) => pagina.getByRole('link', { name: /^Besluit op uw aanvraag voor jeugdhulp van / }),
     },
     {
       naam: 'geen-berichten',

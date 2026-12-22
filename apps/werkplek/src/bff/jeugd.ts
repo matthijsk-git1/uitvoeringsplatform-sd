@@ -9,8 +9,27 @@ import { collegaSchema } from './mijn-teams';
 // De stand en de beslisdatum komen uit de API; de werkplek rekent niets uit.
 
 /** De uiterste beslisdatum met uitleg (R-038 van jeugd); null als ze niet te berekenen is (ADR-0015). */
-const beslissingSchema = z.object({ einddatum: z.string().nullable(), uitleg: z.string() }).strict();
+export const beslissingSchema = z.object({ einddatum: z.string().nullable(), uitleg: z.string() }).strict();
 const standSchema = z.enum(['nog niet toegewezen', 'toegewezen', 'in behandeling']);
+/** Hoe ver het besluit is (R-043 van jeugd). */
+export const besluitstandSchema = z.enum(['geen concept', 'concept', 'wacht op vaststellen', 'bekendgemaakt']);
+/** De taken die een oordeel vragen: die sluit de consulent zelf af (R-039 en R-043 van jeugd). */
+export const AF_TE_SLUITEN_TAKEN = ['bevoegdheid veranderd', 'bekendmaking aan de andere ouder'] as const;
+/** Wat er voor de consulent openstaat (R-039, R-040 en R-043 van jeugd); de API leidt het af. */
+const taakSchema = z.enum(['andere ouder', 'kind twaalf geworden', ...AF_TE_SLUITEN_TAKEN]);
+
+/** De keuzes bij het vastleggen (`apps/api/src/jeugd/domain/andere-ouder.ts` en `blokkade.ts`); de API toetst ze. */
+export const ANDERE_OUDER_UITKOMSTEN = ['geen bezwaar gebleken', 'bezwaar', 'niet bereikt'] as const;
+export const CONTACTMANIEREN = ['telefoon', 'gesprek', 'brief', 'e-mail'] as const;
+export const BLOKKADEREDENEN = ['uitspraak nog niet in de bron', 'onduidelijk wie het gezag heeft'] as const;
+/** R-047 van jeugd (`apps/api/src/jeugd/domain/woonplaats.ts`), de gronden in de volgorde van de wet. */
+export const WOONPLAATS_UITKOMSTEN = ['in deze gemeente', 'in een andere gemeente'] as const;
+export const WOONPLAATS_GRONDEN = [
+  'woonadres',
+  'woonadres voor het verblijf',
+  'inschrijving van de moeder bij de geboorte',
+  'werkelijk verblijf',
+] as const;
 
 const jeugdwerkregelSchema = z
   .object({
@@ -19,16 +38,78 @@ const jeugdwerkregelSchema = z
     voorziening: z.string(),
     beslissing: beslissingSchema,
     stand: standSchema,
+    besluit: besluitstandSchema,
+    taken: z.array(taakSchema),
   })
   .strict();
 export const jeugdwerkvoorraadSchema = z.array(jeugdwerkregelSchema);
+
+// Wat over het kind, het gezag en de woonplaats is vastgelegd: de consulent en de jeugdbesluitvormer zien hetzelfde.
+export const kindSchema = z.object({ naam: z.string(), leeftijd: z.number().nullable() }).strict();
+export const aanvragerSchema = z.object({ naam: z.string() }).strict();
+/** Het laatste antwoord van de gezagsbron over de aanvrager; null als de bron nog nooit antwoordde. */
+export const gezagSchema = z
+  .object({
+    antwoord: z.enum([
+      'eenhoofdig ouderlijk gezag',
+      'gezamenlijk ouderlijk gezag',
+      'gezamenlijk gezag',
+      'voogdij',
+      'niet te bepalen',
+      'tijdelijk geen gezag',
+    ]),
+    /** Zei de bron erbij dat het gezag in onderzoek is? Dan mag de ouder in het portaal nu niets (R-039). */
+    inOnderzoek: z.boolean(),
+    op: z.string(),
+  })
+  .strict()
+  .nullable();
+export const andereOuderSchema = z
+  .object({
+    nodig: z.boolean(),
+    houdtTegen: z
+      .enum(['andere ouder niet vastgelegd', 'andere ouder niet bereikt', 'bezwaar van de andere ouder'])
+      .nullable(),
+    /** De nieuwste eerst; de nieuwste geldt. */
+    uitkomsten: z.array(
+      z
+        .object({
+          uitkomst: z.enum(ANDERE_OUDER_UITKOMSTEN),
+          dag: z.string(),
+          manier: z.enum(CONTACTMANIEREN),
+          vastgelegdOp: z.string(),
+        })
+        .strict(),
+    ),
+  })
+  .strict();
+export const woonplaatsSchema = z
+  .object({
+    houdtTegen: z.enum(['woonplaats niet vastgelegd', 'woonplaats in een andere gemeente']).nullable(),
+    vastgelegd: z
+      .object({
+        uitkomst: z.enum(WOONPLAATS_UITKOMSTEN),
+        grond: z.enum(WOONPLAATS_GRONDEN),
+        vastgelegdOp: z.string(),
+      })
+      .strict()
+      .nullable(),
+  })
+  .strict();
 
 /** Eén aanvraag met de inhoud, voor de jeugdconsulent bij wie ze ligt. Nooit een BSN of geboortedatum. */
 export const jeugdzaakSchema = jeugdwerkregelSchema
   .extend({
     hulpvraag: z.string(),
-    kind: z.object({ naam: z.string(), leeftijd: z.number().nullable() }).strict(),
-    aanvrager: z.object({ naam: z.string() }).strict(),
+    kind: kindSchema,
+    aanvrager: aanvragerSchema,
+    gezag: gezagSchema,
+    andereOuder: andereOuderSchema,
+    blokkade: z
+      .object({ reden: z.enum(BLOKKADEREDENEN), sinds: z.string() })
+      .strict()
+      .nullable(),
+    woonplaats: woonplaatsSchema,
   })
   .strict();
 
@@ -38,6 +119,7 @@ const jeugdteamregelSchema = z
     datumVanOntvangst: z.string(),
     beslissing: beslissingSchema,
     stand: standSchema,
+    bekendgemaakt: z.boolean(),
     consulent: z.string().nullable(),
   })
   .strict();
@@ -62,7 +144,10 @@ export type Jeugdteams = z.infer<typeof jeugdteamsSchema>;
 export type Jeugdteam = Jeugdteams[number];
 export type JeugdToegewezen = z.infer<typeof jeugdToegewezenSchema>;
 
-const aanvraag = (id: string) => `/api/jeugd/aanvragen/${encodeURIComponent(id)}`;
+export type Jeugdtaak = Jeugdzaak['taken'][number];
+export type Besluitstand = Jeugdzaak['besluit'];
+
+export const jeugdaanvraagPad = (id: string): string => `/api/jeugd/aanvragen/${encodeURIComponent(id)}`;
 
 /** De eigen aanvragen; een auditregel per aanvraag met het doel `jeugdhulp beoordelen`. */
 export async function haalJeugdwerkvoorraad(): Promise<Jeugdwerkvoorraad> {
@@ -71,14 +156,14 @@ export async function haalJeugdwerkvoorraad(): Promise<Jeugdwerkvoorraad> {
 
 /** Eén aanvraag; undefined als ze niet bestaat of niet aan jou is toegewezen (404). */
 export async function haalJeugdzaak(id: string): Promise<Jeugdzaak | undefined> {
-  const antwoord = await fetch(aanvraag(id));
+  const antwoord = await fetch(jeugdaanvraagPad(id));
   if (antwoord.status === 404) return undefined;
   return json(antwoord, jeugdzaakSchema);
 }
 
 /** Pakt een aanvraag op en geeft de tekst voor de gebruiker. */
 export async function pakJeugdaanvraagOp(id: string): Promise<string> {
-  const status = await fetch(`${aanvraag(id)}/oppakken`, { method: 'POST', headers: CSRF }).then(
+  const status = await fetch(`${jeugdaanvraagPad(id)}/oppakken`, { method: 'POST', headers: CSRF }).then(
     (antwoord) => antwoord.status,
     () => 0,
   );
@@ -94,4 +179,4 @@ export async function haalJeugdteams(): Promise<Jeugdteams> {
 
 /** Wijst een aanvraag toe, of herverdeelt haar met een reden. */
 export const wijsJeugdaanvraagToe = (id: string, invoer: Herverdeelinvoer): Promise<Herverdeling> =>
-  stuurToewijzing(`${aanvraag(id)}/toewijzen`, invoer, jeugdToegewezenSchema);
+  stuurToewijzing(`${jeugdaanvraagPad(id)}/toewijzen`, invoer, jeugdToegewezenSchema);

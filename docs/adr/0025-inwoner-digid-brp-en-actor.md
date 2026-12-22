@@ -444,3 +444,5 @@ Stap B3 van `docs/ontwerp/plan-testgegevens-brp-v.md`: keuze 6 en 7 uit de aanvu
   Lg01_063, Lg01_055 en Lg01_064). Kyona heeft geen account: een ouder handelt voor haar (R-039 van jeugd, ADR-0043).
 - [F] De gesimuleerde BRP geeft het gezag niet. Dat doet de nagebootste gezagsbron, met dezelfde tabel als bron.
 - [F] De realm van Vlietdorp noemt de twee accounts. Een lokale omgeving van daarvoor vraagt één keer `pnpm infra:down`.
+- [F] Bij stap J5 een tweede gezin, met gezamenlijk gezag: `edwina` en `ewald`, en hun kind Esmee in `TESTKINDEREN` (B-030, versie
+  2026-11-01: Lg01_126, Lg01_125 en Lg01_129). Hun nummers staan in de lijst van B-031. Ook dit vraagt één keer `pnpm infra:down`.

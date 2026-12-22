@@ -1,7 +1,7 @@
 import { type Kysely, sql, type Transaction } from 'kysely';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { HERVERDEELREDENEN } from '../jeugd/domain/toewijzen.js';
-import { beheerdatabase } from '../testhulp/jeugd.testhulp.js';
+import { beheerdatabase, maakJeugdLeeg } from '../testhulp/jeugd.testhulp.js';
 import * as m0046 from './migraties/0046-jeugd-toewijzen.js';
 import type { Schema } from './schema.js';
 
@@ -175,10 +175,7 @@ describe('migratie 0046: behandelen bij Jeugd', () => {
     await inTerugdraaiendeTransactie(async (trx) => {
       await m0046.up(trx);
       await m0046.up(trx);
-      await sql`delete from teamlid where rol like 'jeugd%'`.execute(trx);
-      await sql`truncate jeugdoppakking, jeugdtoewijzing, jeugdbevoegdheid, jeugdbetrokkenheid, jeugdaanvraag`.execute(
-        trx,
-      );
+      await maakJeugdLeeg(trx);
       const lid = { team: 'jeugd-0046', medewerker: 'proef-0046', rol: 'jeugdconsulent' };
       await trx.insertInto('teamlid').values(lid).execute();
       expect(await foutVan(trx, () => m0046.down(trx))).toContain('leden met een rol van Jeugd');

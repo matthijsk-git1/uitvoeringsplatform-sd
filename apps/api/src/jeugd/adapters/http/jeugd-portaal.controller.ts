@@ -9,12 +9,15 @@ import {
   NotFoundException,
   Param,
   Post,
+  Res,
+  type StreamableFile,
   UnprocessableEntityException,
 } from '@nestjs/common';
 import { z } from 'zod';
 import { alsInwoner } from '../../../authenticatie/als-inwoner.js';
 import { HuidigeGebruiker, Rollen } from '../../../authenticatie/decorators.js';
 import type { Gebruiker } from '../../../authenticatie/token-controle.js';
+import { alsBijlage, type DownloadAntwoord } from '../../../documentinhoud/adapters/http/bijlage.js';
 import { GeenInwoner } from '../../../personen/application/inwoner.js';
 import {
   type EigenJeugdaanvraag,
@@ -26,6 +29,7 @@ import {
   JeugdaanvraagGeweigerd,
   JeugdhulpAanvragen,
 } from '../../application/jeugdhulp-aanvragen.js';
+import { type JeugddocumentVoorDeOuder, JeugddocumentenVoorDeOuder } from '../../application/jeugddocumenten-ouder.js';
 import { NietBeschikbaar } from '../../application/kinderen-toetsen.js';
 import { type KindVoorDeOuder, KinderenTonen } from '../../application/kinderen-tonen.js';
 
@@ -39,6 +43,12 @@ const aanvraagSchema = z.strictObject({
   instemmingPortaal: z.boolean().optional(),
 });
 const idSchema = z.string().regex(/^[A-Za-z0-9-]{1,64}$/);
+
+function leesId(waarde: unknown): string {
+  const id = idSchema.safeParse(waarde);
+  if (!id.success) throw new BadRequestException('Ongeldig nummer');
+  return id.data;
+}
 
 /** Mag niet, bestaat niet en "de bron zwijgt" geven dezelfde 404 (JG-I1); zonder reden en zonder gegevens. */
 function alsHttpFout(fout: unknown): unknown {
@@ -63,6 +73,7 @@ export class JeugdPortaalController {
     @Inject(KinderenTonen) private readonly kinderen: KinderenTonen,
     @Inject(JeugdhulpAanvragen) private readonly aanvragen: JeugdhulpAanvragen,
     @Inject(EigenJeugdaanvragen) private readonly eigen: EigenJeugdaanvragen,
+    @Inject(JeugddocumentenVoorDeOuder) private readonly documenten: JeugddocumentenVoorDeOuder,
   ) {}
 
   /** De kinderen voor wie deze ouder nu mag aanvragen; leeg als er geen zijn of de bron zwijgt. */
@@ -95,9 +106,35 @@ export class JeugdPortaalController {
   @Get('aanvragen/:id')
   @Rollen('inwoner')
   eigenAanvraag(@HuidigeGebruiker() gebruiker: Gebruiker, @Param('id') id: unknown): Promise<EigenJeugdaanvraagDetail> {
-    const aanvraag = idSchema.safeParse(id);
-    if (!aanvraag.success) throw new BadRequestException('Ongeldig nummer');
-    return this.#metHttpFout(() => this.eigen.inzien(alsInwoner(gebruiker), aanvraag.data));
+    const aanvraag = leesId(id);
+    return this.#metHttpFout(() => this.eigen.inzien(alsInwoner(gebruiker), aanvraag));
+  }
+
+  /** Alleen wat de gemeente vrijgaf (R-042). */
+  @Get('aanvragen/:id/documenten')
+  @Rollen('inwoner')
+  gedeeldeDocumenten(
+    @HuidigeGebruiker() gebruiker: Gebruiker,
+    @Param('id') id: unknown,
+  ): Promise<JeugddocumentVoorDeOuder[]> {
+    const aanvraag = leesId(id);
+    return this.#metHttpFout(() => this.documenten.lijst(alsInwoner(gebruiker), aanvraag));
+  }
+
+  /** De inhoud als bijlage. Of deze ouder erbij mag, wordt ook na de lijst opnieuw getoetst (V-J24). */
+  @Get('aanvragen/:id/documenten/:document')
+  @Rollen('inwoner')
+  async gedeeldDocument(
+    @HuidigeGebruiker() gebruiker: Gebruiker,
+    @Param('id') id: unknown,
+    @Param('document') document: unknown,
+    @Res({ passthrough: true }) antwoord: DownloadAntwoord,
+  ): Promise<StreamableFile> {
+    const [aanvraag, nummer] = [leesId(id), leesId(document)];
+    return alsBijlage(
+      antwoord,
+      await this.#metHttpFout(() => this.documenten.haal(alsInwoner(gebruiker), aanvraag, nummer)),
+    );
   }
 
   async #metHttpFout<T>(werk: () => Promise<T>): Promise<T> {

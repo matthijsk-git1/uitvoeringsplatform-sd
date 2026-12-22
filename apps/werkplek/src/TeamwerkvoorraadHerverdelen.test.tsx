@@ -351,7 +351,7 @@ describe('andere antwoorden', () => {
 
     expect((await screen.findByRole('alert')).textContent).toBe(
       'Herverdelen van melding M-2 is niet gedaan: de melding ligt intussen bij een andere consulent. ' +
-        'De lijst is opnieuw opgehaald; kijk daar bij wie ze nu ligt.',
+        'De lijst is opnieuw opgehaald. Huidige toewijzing: Fatima Synthetisch.',
     );
     expect(screen.queryByRole('form')).toBeNull();
     expect(aantalKeerOpgehaald()).toBe(2);
@@ -483,9 +483,41 @@ describe('andere antwoorden', () => {
     // NL Design System schakelt de knop uit met aria-disabled; het scherm negeert de klik zelf.
     expect(bevestigen.getAttribute('aria-disabled')).toBe('true');
     fireEvent.click(bevestigen);
+    fireEvent.click(f.getByRole('button', { name: 'Annuleren' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Toewijzen melding M-3' }));
+    expect(screen.getByRole('form', { name: 'Melding M-2 herverdelen' })).toBeDefined();
     globalThis.fetch = echteFetch;
     klaar?.();
     expect(await screen.findByText('Melding M-2 is toegewezen aan Daan Synthetisch.')).toBeDefined();
     expect(bff.verzoeken.filter((v) => v.methode === 'POST')).toHaveLength(1);
   });
+});
+
+it('een collega was eerder, ook buiten de selectie is de actuele toewijzing terug te vinden', async () => {
+  render(<App />);
+  kies(await screen.findByRole('combobox', { name: 'Toewijzing' }), 'nee');
+  fireEvent.click(await knop('Toewijzen melding M-3'));
+  const f = within(await formulier('Melding M-3 toewijzen'));
+  kies(f.getByRole('combobox', { name: 'Consulent' }), 'C-20');
+  kies(f.getByRole('combobox', { name: 'Reden' }), 'afwezig');
+  bff.routes['POST /api/meldingen/M-3/herverdelen'] = () => ({
+    status: 409,
+    lichaam: {
+      message: 'De melding is intussen aan een ander toegewezen',
+      error: 'Conflict',
+      statusCode: 409,
+      reden: 'toewijzing veranderd',
+    },
+  });
+  bff.routes['GET /api/teamwerkvoorraad'] = ok({
+    ...teamwerkvoorraad,
+    meldingen: teamwerkvoorraad.meldingen.map((m) => (m.id === 'M-3' ? { ...m, toegewezenAan: 'C-15' } : m)),
+  });
+  fireEvent.click(f.getByRole('button', { name: 'Bevestigen' }));
+  const fout = await screen.findByRole('alert');
+  expect(fout.textContent).toContain('Fatima Synthetisch');
+  await waitFor(() => expect(focusOpFoutmelding(fout)).toBe(true));
+  fireEvent.click(await knop('Toon M-3 in de lijst'));
+  await waitFor(async () => expect(document.activeElement).toBe(await knop('Herverdelen melding M-3')));
+  expect(aantalKeerOpgehaald()).toBe(2);
 });

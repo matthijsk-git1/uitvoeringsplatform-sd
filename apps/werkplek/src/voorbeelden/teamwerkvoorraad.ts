@@ -32,3 +32,23 @@ export const teamwerkvoorraadMetEenMelding: Teamwerkvoorraad = {
 
 /** Geen meldingen bij jouw teams, of je bent van geen team teamleider (T6). */
 export const legeTeamwerkvoorraad: Teamwerkvoorraad = { peildatum, meldingen: [] };
+
+/** ADR-0038, optie 6A. Na bekendmaking staat er nog een taak open. */
+export const metOpenTaak: Teamwerkvoorraad = {
+  peildatum,
+  meldingen: [
+    ...teamwerkvoorraad.meldingen,
+    {
+      ...regelInBehandeling,
+      id: 'M-10',
+      team: 'zuid',
+      toegewezenAan: 'C-41',
+      status: 'afgerond',
+      termijn: 'beslistermijn',
+      einddatum: null,
+      termijnstatus: null,
+      resterendeDagen: null,
+      uitleg: 'De melding is afgerond: er loopt geen termijn. Ze staat hier omdat er nog een taak open is.',
+    },
+  ],
+};

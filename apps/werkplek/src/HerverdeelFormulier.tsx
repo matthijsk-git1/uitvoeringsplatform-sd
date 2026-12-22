@@ -38,12 +38,16 @@ export function HerverdeelFormulier({
   id: formulierId,
   melding,
   namen,
+  bezig,
+  zetBezig,
   onAfloop,
 }: {
   /** Het ID van het formulier, waar de knop van de regel met `aria-controls` naar wijst. */
   id: string;
   melding: Teamwerkvoorraadregel;
   namen: Teamnamen;
+  bezig: boolean;
+  zetBezig: (bezig: boolean) => void;
   onAfloop: (afloop: Afloop) => void;
 }) {
   const id = useId();
@@ -51,7 +55,7 @@ export function HerverdeelFormulier({
   const [naar, zetNaar] = useState('');
   const [reden, zetReden] = useState('');
   const [toelichting, zetToelichting] = useState('');
-  const [bezig, zetBezig] = useState(false);
+
   const [fouten, zetFouten] = useState<Partial<Record<Veldnaam, string>>>({});
   const [mededeling, zetMededeling] = useState('');
   const kop = useRef<HTMLHeadingElement>(null);
@@ -166,12 +170,26 @@ export function HerverdeelFormulier({
           <textarea {...koppeling} rows={3} value={toelichting} onChange={(e) => zetToelichting(e.target.value)} />
         )}
       </Veld>
-      <Paragraph>De consulent krijgt een taak voor de overdracht. De termijn van het onderzoek loopt door.</Paragraph>
+      <Paragraph>
+        De consulent krijgt een taak voor de overdracht.{' '}
+        {melding.status === 'afgerond'
+          ? 'De melding blijft afgerond.'
+          : melding.termijnstatus === 'onderzoek uitgevoerd'
+            ? 'Het onderzoek is al uitgevoerd.'
+            : melding.termijn === 'beslistermijn'
+              ? 'De beslistermijn loopt door.'
+              : 'De termijn van het onderzoek loopt door.'}
+      </Paragraph>
       <div className="uitvoeringsplatform-herverdelen__knoppen">
         <Button type="submit" purpose="primary" disabled={bezig}>
           Bevestigen
         </Button>
-        <Button type="button" purpose="secondary" onClick={() => onAfloop({ soort: 'geannuleerd' })}>
+        <Button
+          type="button"
+          purpose="secondary"
+          disabled={bezig}
+          onClick={() => !bezig && onAfloop({ soort: 'geannuleerd' })}
+        >
           Annuleren
         </Button>
       </div>

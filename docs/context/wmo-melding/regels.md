@@ -166,6 +166,9 @@ Code verwijst naar het regel-ID.
     - teamleider: `termijnen bewaken`, `werk verdelen` en `bewaartermijn bewaken` (R-035 van archief; ADR-0041, optie 2A)
     - toetser: `besluit toetsen` (R-029)
     - besluitvormer: `besluit nemen` (R-030)
+    - jeugdconsulent: `jeugdhulp beoordelen` (R-041 van jeugd; ADR-0042, optie 2A)
+    - jeugdteamleider: `jeugd werk verdelen` (R-041 van jeugd)
+    - jeugdbesluitvormer: nog geen doel; dat komt met het vaststellen (R-043 van jeugd)
     - inwoner: `eigen zaak volgen`, `melden`, `eigen melding volgen`, `reageren op eigen zaak`
       (R-015), `persoonlijk plan indienen` (R-020), `aanvraag doen` (R-025), en van Jeugd `jeugdhulp aanvragen` en
       `jeugd zaak volgen` (R-037 en R-039 van jeugd; ADR-0042, optie 3A)

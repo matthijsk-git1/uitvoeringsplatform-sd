@@ -13,7 +13,15 @@ const root = process.env.CONTROLE_ROOT
 const map = new URL('infra/keycloak/realms/', root);
 const fouten = [];
 // De rollen van een medewerker, zoals MEDEWERKERSROLLEN in apps/api/src/authenticatie/token-controle.ts.
-const MEDEWERKERSROLLEN = ['consulent', 'teamleider', 'toetser', 'besluitvormer'];
+const MEDEWERKERSROLLEN = [
+  'consulent',
+  'teamleider',
+  'toetser',
+  'besluitvormer',
+  'jeugdconsulent',
+  'jeugdteamleider',
+  'jeugdbesluitvormer',
+];
 
 // De tabel met testinwoners: per account de gemeente en het BSN. Zonder tabel is geen inwoner toegestaan.
 const TABEL = 'apps/api/src/personen/adapters/testinwoners.ts';
@@ -95,5 +103,5 @@ if (fouten.length > 0) {
   process.exit(1);
 }
 console.log(
-  `ok: ${bestanden.length} realm-exports zonder testclient of wachtwoordgrant, met brute-forcebescherming, elke inwoner een testinwoner uit de tabel met het eigen testnummer, het BSN alleen in de client portaal, geen beheerder met een andere rol, geen inwoner die ook medewerker, toetser of besluitvormer is`,
+  `ok: ${bestanden.length} realm-exports zonder testclient of wachtwoordgrant, met brute-forcebescherming, elke inwoner een testinwoner uit de tabel met het eigen testnummer, het BSN alleen in de client portaal, geen beheerder met een andere rol, geen inwoner die ook medewerker is, in welk domein ook`,
 );

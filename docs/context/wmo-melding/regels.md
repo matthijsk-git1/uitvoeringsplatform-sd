@@ -167,7 +167,8 @@ Code verwijst naar het regel-ID.
     - toetser: `besluit toetsen` (R-029)
     - besluitvormer: `besluit nemen` (R-030)
     - inwoner: `eigen zaak volgen`, `melden`, `eigen melding volgen`, `reageren op eigen zaak`
-      (R-015), `persoonlijk plan indienen` (R-020) en `aanvraag doen` (R-025)
+      (R-015), `persoonlijk plan indienen` (R-020), `aanvraag doen` (R-025), en van Jeugd `jeugdhulp aanvragen` en
+      `jeugd zaak volgen` (R-037 en R-039 van jeugd; ADR-0042, optie 3A)
     - beheerder: `toegang inrichten` (R-023)
     - systeemactor: `persoon koppelen`, `werk verdelen` (R-009), `kennisgeving sturen` (R-021) en `levering door aanbieder` (R-031 van wmo-aanvraag; ADR-0038, optie 1A)
     - beheerrol: `toegang inrichten`, `gegevens veiligstellen` en `bewaartermijn bewaken` (vernietigen als beheercommando, R-036 van archief; ADR-0041, optie 6A)

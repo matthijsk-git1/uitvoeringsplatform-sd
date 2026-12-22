@@ -4,6 +4,7 @@ import { Heading } from '@nl-design-system-candidate/heading-react/css';
 import { Link } from '@nl-design-system-candidate/link-react/css';
 import { Paragraph } from '@nl-design-system-candidate/paragraph-react/css';
 import { Kaart } from '@uitvoeringsplatform/design-system/kaart';
+import { Keuzegroep } from '@uitvoeringsplatform/design-system/keuzegroep';
 import { Keuzelijst } from '@uitvoeringsplatform/design-system/keuzelijst';
 // Een mededeling, zoals een fout of een bevestiging; niet te verwarren met een Wmo-melding.
 import { Mededeling } from '@uitvoeringsplatform/design-system/mededeling';
@@ -15,11 +16,13 @@ import {
   beeindigLid,
   type BeheerMedewerker,
   type BeheerTeam,
+  type Domein,
   haalBeheerMedewerkers,
   haalBeheerTeams,
   hernoemTeam,
   maakTeam,
   type Teamrol,
+  TEAMROLLEN,
   voegLidToe,
   voegMedewerkerToe,
   type Wijziging,
@@ -33,11 +36,22 @@ import {
 // erop. Na elke wijziging haalt het scherm teams en medewerkers opnieuw op, zodat het toont wat er nu staat. Een
 // medewerker staat in een keuzelijst met naam en ID: twee medewerkers met dezelfde naam zijn zo te onderscheiden, en
 // na het toevoegen ziet de beheerder de naam bij het ID dat hij intypte (BE-T4).
+// Een team hoort bij één domein, de Wmo of Jeugd, en een lid heeft een rol van dat domein (ADR-0042): het domein kiest de
+// beheerder bij het aanmaken, en de keuzelijst met rollen toont alleen die van het team.
 
 /** De vaste zin bij een 403: zonder de rol beheerder. */
 const GEEN_BEHEERDER = 'Alleen een beheerder kan teams en medewerkers beheren.';
 
-const ROLWOORD: Record<Teamrol, string> = { consulent: 'consulent', teamleider: 'teamleider' };
+const ROLWOORD: Record<Teamrol, string> = {
+  consulent: 'consulent',
+  teamleider: 'teamleider',
+  jeugdconsulent: 'jeugdconsulent',
+  jeugdteamleider: 'jeugdteamleider',
+};
+
+const DOMEINWOORD: Record<Domein, string> = { wmo: 'Wmo', jeugd: 'Jeugd' };
+
+const metHoofdletter = (woord: string): string => woord.charAt(0).toUpperCase() + woord.slice(1);
 
 /** De redenen van een 422 in woorden (`BEHEERFOUTEN` in apps/api/src/beheer/domain/beheer.ts). */
 export const WOORDEN_BIJ_REDEN: Record<string, string> = {
@@ -46,9 +60,10 @@ export const WOORDEN_BIJ_REDEN: Record<string, string> = {
   'geen lid': 'Deze medewerker heeft die rol niet (meer) in dit team. Vernieuw de pagina.',
   'medewerker bestaat al': 'Er is al een medewerker met dit ID. Wijzig zo nodig de naam.',
   'nog werk in dit team':
-    'Deze consulent heeft in dit team nog meldingen die niet zijn afgerond. Vraag de teamleider dat werk eerst over ' +
+    'Deze consulent heeft in dit team nog meldingen of aanvragen die niet zijn afgerond. Vraag de teamleider dat werk eerst over ' +
     'te dragen.',
   'laatste teamleider': 'Dit is de laatste teamleider van het team. Maak eerst iemand anders teamleider.',
+  'rol past niet bij het team': 'Deze rol hoort bij een ander domein dan dit team. Kies een andere rol.',
 };
 
 type Gegevens =
@@ -227,6 +242,7 @@ function Teamkaart({
 
   return (
     <Kaart titel={team.naam} kopniveau={3}>
+      <Paragraph>Domein: {DOMEINWOORD[team.domein]}.</Paragraph>
       {team.leden.length === 0 ? (
         <Paragraph>Dit team heeft nog geen leden.</Paragraph>
       ) : (
@@ -282,10 +298,7 @@ function Teamkaart({
             <Keuzelijst
               koppeling={koppeling}
               leeg="Kies een rol"
-              opties={[
-                { waarde: 'consulent', label: 'Consulent' },
-                { waarde: 'teamleider', label: 'Teamleider' },
-              ]}
+              opties={TEAMROLLEN[team.domein].map((r) => ({ waarde: r, label: metHoofdletter(ROLWOORD[r]) }))}
               gekozen={rol}
               onKies={zetRol}
             />
@@ -311,11 +324,12 @@ function Teamkaart({
 function TeamAanmaken({ bezig, voerUit }: { bezig: boolean; voerUit: VoerUit }) {
   const id = useId();
   const [naam, zetNaam] = useState('');
+  const [domein, zetDomein] = useState<Domein>('wmo');
 
   async function maak(e: FormEvent) {
     e.preventDefault();
     const gelukt = await voerUit(
-      () => maakTeam(naam),
+      () => maakTeam(naam, domein),
       `${naam.trim()} is aangemaakt, nog zonder leden.`,
       'Een naam is hoogstens 200 tekens.',
     );
@@ -328,6 +342,14 @@ function TeamAanmaken({ bezig, voerUit }: { bezig: boolean; voerUit: VoerUit }) 
         <Veld id={`${id}-naam`} label="Naam van het nieuwe team">
           {(koppeling) => <input {...koppeling} type="text" value={naam} onChange={(e) => zetNaam(e.target.value)} />}
         </Veld>
+        <Keuzegroep
+          id={`${id}-domein`}
+          legenda="Domein van het nieuwe team"
+          uitleg="Het domein bepaalt welke rollen er in het team zijn, en kan later niet veranderen."
+          opties={(['wmo', 'jeugd'] as const).map((d) => ({ waarde: d, label: DOMEINWOORD[d] }))}
+          gekozen={domein}
+          onKies={zetDomein}
+        />
         <Button type="submit" purpose="primary" disabled={bezig}>
           Team aanmaken
         </Button>

@@ -11,7 +11,7 @@ import {
   toetsConcept,
 } from '../domain/verslag.js';
 import { OngeldigeInvoer } from './melding-herverdelen.js';
-import { auditInNieuweTransactie, metAuditBijBezet } from './melding-bezet.js';
+import { auditInNieuweTransactie, metAuditBijBezet } from '../../bezet/melding-bezet.js';
 import { MeldingNietGevonden } from './melding-inzien.js';
 import { magBehandelen, type Medewerker } from './poorten.js';
 import type { GegevenReactie, OpgeslagenConcept, Versie, Verslagopslag, Verslagtransacties } from './verslagopslag.js';

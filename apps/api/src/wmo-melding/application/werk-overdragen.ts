@@ -3,7 +3,7 @@ import type { Doel } from '../../autorisatie/domain/doel.js';
 import { overdrachtAanZelfde, teOverdragen, toetsReden } from '../domain/herverdelen.js';
 import { toetsDoel } from '../../autorisatie/domain/rol-doel.js';
 import { isTeamleiderVanTeam } from '../domain/team.js';
-import { auditInNieuweTransactie, metAuditBijBezet } from './melding-bezet.js';
+import { auditInNieuweTransactie, metAuditBijBezet } from '../../bezet/melding-bezet.js';
 import { InvoerMetReden, OngeldigeInvoer } from './melding-herverdelen.js';
 import type { Medewerker } from './poorten.js';
 import type { Verdeeltransacties } from './verdeelopslag.js';

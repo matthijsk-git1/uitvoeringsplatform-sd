@@ -38,7 +38,7 @@ import {
 import { AlVerstrekt } from '../../application/verslag-verstrekken.js';
 import { GeenConsulent, type Werkvoorraad, WerkvoorraadBekijken } from '../../application/werkvoorraad-bekijken.js';
 import { type Overgedragen, TeamNietGevonden, WerkOverdragen } from '../../application/werk-overdragen.js';
-import { type Kalenderdatum, kalenderdatum } from '../../domain/kalenderdatum.js';
+import { type Kalenderdatum, kalenderdatum } from '../../../kalender/domain/kalenderdatum.js';
 
 // Invoer aan de grens altijd met Zod (security.md).
 const peildatumSchema = z

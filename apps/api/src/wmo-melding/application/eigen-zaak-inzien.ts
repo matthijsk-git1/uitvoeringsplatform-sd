@@ -1,8 +1,8 @@
 import type { GemeenteId } from '../../gemeente/gemeente.js';
 import type { Bsn } from '../../personen/domain/koppelen.js';
 import type { Doel } from '../../autorisatie/domain/doel.js';
-import { binnenDeTabel } from '../domain/feestdagen.js';
-import { type Kalenderdatum, kalenderdatum } from '../domain/kalenderdatum.js';
+import { binnenDeTabel } from '../../kalender/domain/feestdagen.js';
+import { type Kalenderdatum, kalenderdatum } from '../../kalender/domain/kalenderdatum.js';
 import { meldingsdatumUit } from '../domain/meldingsdatum.js';
 import { bepaalOnderzoekstermijn } from '../domain/onderzoekstermijn.js';
 import { bepaalPlangelegenheid } from '../domain/plangelegenheid.js';

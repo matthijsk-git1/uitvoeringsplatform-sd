@@ -3,7 +3,7 @@ import type { Schema } from '../../../database/schema.js';
 import type { GemeenteId } from '../../../gemeente/gemeente.js';
 import type { GemeenteDatabases } from '../../../gemeente/gemeente-databases.js';
 import type { Bewaringopslag, ZaakVoorBewaring } from '../../application/bewaring-afleiden.js';
-import { kalenderdatum } from '../../../wmo-melding/domain/kalenderdatum.js';
+import { kalenderdatum } from '../../../kalender/domain/kalenderdatum.js';
 import type { Bewaarcategorie, Resultaat, Vastleggingsspoor } from '../../domain/bewaartermijn.js';
 
 // De bewaring van een zaak (R-034; ADR-0040, optie 1A, 2A en 3A). De audit kent geen kolom voor de melding; per

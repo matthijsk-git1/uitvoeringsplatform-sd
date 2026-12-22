@@ -15,7 +15,7 @@ import type { MeldingGegevens } from '../../application/poorten.js';
 import { toetsReactie } from '../../domain/reactie.js';
 import { parseStatus } from '../../domain/status.js';
 import { type Letter, LETTERS } from '../../domain/verslag.js';
-import { vertaalLockTimeout } from './lock-timeout.js';
+import { vertaalLockTimeout } from '../../../bezet/lock-timeout.js';
 
 // Het verslag in één transactie per gemeente (ADR-0028). Het concept wordt vervangen met een upsert per
 // onderwerp: de app-rol mag het concept bijwerken, maar niets verwijderen.

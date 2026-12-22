@@ -1,12 +1,12 @@
 import type { GemeenteId } from '../../gemeente/gemeente.js';
 import type { Bsn, GegevensZonderBsn } from '../../personen/domain/koppelen.js';
 import type { Doel } from '../../autorisatie/domain/doel.js';
-import type { Kalenderdatum } from '../domain/kalenderdatum.js';
+import type { Kalenderdatum } from '../../kalender/domain/kalenderdatum.js';
 import { meldingsdatumUit } from '../domain/meldingsdatum.js';
 import { bevestigOntvangst, type Ontvangstbevestiging } from '../domain/ontvangstbevestiging.js';
 import { toetsDoel } from '../../autorisatie/domain/rol-doel.js';
 import { actorVanInwoner } from './actor-van-inwoner.js';
-import { metAuditBijBezet } from './melding-bezet.js';
+import { metAuditBijBezet } from '../../bezet/melding-bezet.js';
 import { BsnNietBevestigd, type PersoonKoppelen } from './persoon-koppelen.js';
 import { metNieuwePoging, type Transacties } from './zaakopslag.js';
 

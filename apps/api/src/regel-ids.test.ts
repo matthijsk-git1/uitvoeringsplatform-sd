@@ -14,7 +14,7 @@ const context = new URL('wmo-melding/', contexten);
 const REGELBESTANDEN = ['wmo-melding/regels.md', 'wmo-aanvraag/regels.md', 'archief/regels.md', 'jeugd/regels.md'];
 
 const HULPBESTANDEN: Record<string, string> = {
-  'wmo-melding/domain/kalenderdatum.ts':
+  'kalender/domain/kalenderdatum.ts':
     'het type Kalenderdatum en rekenen met dagen; de regels staan bij wie het gebruikt',
 };
 

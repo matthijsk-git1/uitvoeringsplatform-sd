@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { kalenderdatum } from '../domain/kalenderdatum.js';
+import { kalenderdatum } from '../../kalender/domain/kalenderdatum.js';
 import {
   BEWARING_VELDEN,
   type BewaringVanDeZaak,

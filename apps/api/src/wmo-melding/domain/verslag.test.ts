@@ -1,6 +1,6 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
-import { kalenderdatum } from './kalenderdatum.js';
+import { kalenderdatum } from '../../kalender/domain/kalenderdatum.js';
 import { LETTERS, ONDERWERPEN, onderzoekUitgevoerd, standVan, toetsConcept, toetsVerstrekken } from './verslag.js';
 
 const document = readFileSync(

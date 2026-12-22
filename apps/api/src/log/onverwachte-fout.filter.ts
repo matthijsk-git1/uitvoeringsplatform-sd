@@ -8,7 +8,7 @@ import {
 } from '@nestjs/common';
 import { BaseExceptionFilter } from '@nestjs/core';
 import type { VerzoekMetGebruiker } from '../authenticatie/decorators.js';
-import { MeldingBezet } from '../wmo-melding/application/melding-bezet.js';
+import { MeldingBezet } from '../bezet/melding-bezet.js';
 import { GEEN_GEMEENTE, log } from './log.js';
 
 // De tekst die NestJS bij een onverwachte fout naar de client stuurt (`MESSAGES.UNKNOWN_EXCEPTION_MESSAGE`). De

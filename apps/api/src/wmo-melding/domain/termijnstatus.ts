@@ -1,4 +1,4 @@
-import { type Kalenderdatum, dagenTussen } from './kalenderdatum.js';
+import { type Kalenderdatum, dagenTussen } from '../../kalender/domain/kalenderdatum.js';
 
 // R-002 Termijnrisico in de werkvoorraad (docs/context/wmo-melding/regels.md).
 // Eigen productregel [P], geen wettelijke regel. Resterende kalenderdagen tot de einddatum

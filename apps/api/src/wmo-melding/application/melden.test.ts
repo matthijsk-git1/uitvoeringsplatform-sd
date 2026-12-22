@@ -4,7 +4,7 @@ import { type GemeenteId, parseGemeente } from '../../gemeente/gemeente.js';
 import { GesimuleerdeBrp } from '../../personen/adapters/gesimuleerde-brp.js';
 import type { BrpPersoon } from '../../personen/application/brp.js';
 import { type Bsn, parseBsn } from '../../personen/domain/koppelen.js';
-import { kalenderdatum } from '../domain/kalenderdatum.js';
+import { kalenderdatum } from '../../kalender/domain/kalenderdatum.js';
 import { bevestigOntvangst } from '../domain/ontvangstbevestiging.js';
 import { EigenGegevensInzien, GeenGegevensInDeBrp } from './eigen-gegevens-inzien.js';
 import {

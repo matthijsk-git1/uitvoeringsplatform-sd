@@ -2,7 +2,7 @@ import type { AuditRegel } from '../../audit/audittrail.js';
 import type { GemeenteId } from '../../gemeente/gemeente.js';
 import { BsnBestaatAl, type Herkomstsoort, type NieuwePersoon } from '../../personen/application/personenopslag.js';
 import type { BestaandePersoon, Bsn } from '../../personen/domain/koppelen.js';
-import { MeldingBezet } from './melding-bezet.js';
+import { MeldingBezet } from '../../bezet/melding-bezet.js';
 import {
   type Contactmoment,
   ContactmomentTegelijkGeregistreerd,

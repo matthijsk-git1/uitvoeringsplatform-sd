@@ -8,11 +8,11 @@ import {
   toetsContactmoment,
 } from '../domain/contactmoment.js';
 import type { Doel } from '../../autorisatie/domain/doel.js';
-import type { Kalenderdatum } from '../domain/kalenderdatum.js';
+import type { Kalenderdatum } from '../../kalender/domain/kalenderdatum.js';
 import { meldingsdatumUit } from '../domain/meldingsdatum.js';
 import { bevestigOntvangst, type Ontvangstbevestiging } from '../domain/ontvangstbevestiging.js';
 import { toetsDoel } from '../../autorisatie/domain/rol-doel.js';
-import { auditInNieuweTransactie, metAuditBijBezet } from './melding-bezet.js';
+import { auditInNieuweTransactie, metAuditBijBezet } from '../../bezet/melding-bezet.js';
 import { OngeldigeInvoer } from './melding-herverdelen.js';
 import { MeldingNietGevonden } from './melding-inzien.js';
 import type { PersoonKoppelen } from './persoon-koppelen.js';

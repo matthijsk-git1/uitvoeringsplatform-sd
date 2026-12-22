@@ -1,7 +1,7 @@
 import type { AuditRegel } from '../../audit/audittrail.js';
 import { actorVanInwoner } from '../../wmo-melding/application/actor-van-inwoner.js';
 import type { PortaalLezer } from '../../wmo-melding/application/eigen-zaak-inzien.js';
-import { auditInNieuweTransactie, metAuditBijBezet } from '../../wmo-melding/application/melding-bezet.js';
+import { auditInNieuweTransactie, metAuditBijBezet } from '../../bezet/melding-bezet.js';
 import type { Inwoner } from '../../wmo-melding/application/melding-indienen.js';
 import { MeldingNietGevonden } from '../../wmo-melding/application/melding-inzien.js';
 import type { Doel } from '../../autorisatie/domain/doel.js';

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { kalenderdatum } from '../../wmo-melding/domain/kalenderdatum.js';
+import { kalenderdatum } from '../../kalender/domain/kalenderdatum.js';
 import { TESTBSN_A } from '../../testhulp/bsn.testhulp.js';
 import type { Conceptinhoud } from './conceptbeschikking.js';
 import { maakToewijzing, stelToewijzingsberichtOp, tijdInNederland } from './toewijzing.js';

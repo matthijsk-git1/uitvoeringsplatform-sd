@@ -1,4 +1,4 @@
-import { type Kalenderdatum, formatteerLang } from './kalenderdatum.js';
+import { type Kalenderdatum, formatteerLang } from '../../kalender/domain/kalenderdatum.js';
 import { bepaalOnderzoekstermijn } from './onderzoekstermijn.js';
 import { bepaalPlangelegenheid } from './plangelegenheid.js';
 

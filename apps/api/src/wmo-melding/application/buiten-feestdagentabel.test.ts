@@ -3,8 +3,8 @@ import type { AuditRegel } from '../../audit/audittrail.js';
 import { parseGemeente } from '../../gemeente/gemeente.js';
 import { parseBsn } from '../../personen/domain/koppelen.js';
 import { TESTBSN_A } from '../../testhulp/bsn.testhulp.js';
-import { BuitenFeestdagentabel } from '../domain/feestdagen.js';
-import { kalenderdatum } from '../domain/kalenderdatum.js';
+import { BuitenFeestdagentabel } from '../../kalender/domain/feestdagen.js';
+import { kalenderdatum } from '../../kalender/domain/kalenderdatum.js';
 import { bevestigOntvangst } from '../domain/ontvangstbevestiging.js';
 import { EigenMeldingenBekijken, EigenZaakInzien, type PortaalLezer } from './eigen-zaak-inzien.js';
 

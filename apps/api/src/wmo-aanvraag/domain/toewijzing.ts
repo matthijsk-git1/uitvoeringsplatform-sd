@@ -1,4 +1,4 @@
-import type { Kalenderdatum } from '../../wmo-melding/domain/kalenderdatum.js';
+import type { Kalenderdatum } from '../../kalender/domain/kalenderdatum.js';
 import { meldingsdatumUit } from '../../wmo-melding/domain/meldingsdatum.js';
 import type { Conceptinhoud } from './conceptbeschikking.js';
 import type { Eenheid, Frequentie, Geslacht, Toewijzingsbericht } from './toewijzingsbericht.js';

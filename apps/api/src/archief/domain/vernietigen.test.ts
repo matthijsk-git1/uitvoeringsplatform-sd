@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { kalenderdatum } from '../../wmo-melding/domain/kalenderdatum.js';
+import { kalenderdatum } from '../../kalender/domain/kalenderdatum.js';
 import { type BewaringVanZaak, GEEN_CATEGORIE } from './bewaartermijn.js';
 import { besluitOverVernietigen, HANDELING_BIJ_WEIGERING, VERKLARING_VELDEN, verklaringVoor } from './vernietigen.js';
 import type { Vernietigingsoordeel } from './vernietigingslijst.js';

@@ -1,4 +1,4 @@
-import type { Kalenderdatum } from './kalenderdatum.js';
+import type { Kalenderdatum } from '../../kalender/domain/kalenderdatum.js';
 
 // R-015 De reactie op het verslag (docs/context/wmo-melding/regels.md; besluiten-briefing-d.md punt 4, 12
 // en 20; ADR-0029). Eigen productregel [P]: geen handtekening, maar drie losse antwoorden, per versie.

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { kalenderdatum } from './kalenderdatum.js';
+import { kalenderdatum } from '../../kalender/domain/kalenderdatum.js';
 import { type Verdeelsituatie, kiesConsulent } from './verdelen.js';
 
 const peildatum = kalenderdatum('2026-11-16');

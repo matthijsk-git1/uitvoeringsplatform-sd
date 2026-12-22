@@ -7,7 +7,7 @@ import { TESTBSN_A } from '../../testhulp/bsn.testhulp.js';
 import { VerslagController } from '../adapters/http/verslag.controller.js';
 import { statusVoorWeigering } from '../adapters/http/werkvoorraad.controller.js';
 import { correctiestatus } from '../domain/correctie.js';
-import { kalenderdatum } from '../domain/kalenderdatum.js';
+import { kalenderdatum } from '../../kalender/domain/kalenderdatum.js';
 import { taakVan } from '../domain/taak.js';
 import { LETTERS, type Onderwerp } from '../domain/verslag.js';
 import { ConceptVeranderd } from './concept-veranderd.js';

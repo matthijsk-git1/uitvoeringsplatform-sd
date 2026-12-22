@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { MeldingBezet } from '../../application/melding-bezet.js';
+import { MeldingBezet } from './melding-bezet.js';
 import { vertaalLockTimeout } from './lock-timeout.js';
 
 // ADR-0033, aanvulling 2026-11-14: alleen `55P03` wordt `MeldingBezet`; de rest gaat ongewijzigd door.

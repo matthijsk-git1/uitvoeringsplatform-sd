@@ -12,7 +12,7 @@
 dossier, naast de Wmo. Personen, toegang, audit, kennisgeving, berichtenverkeer, objectopslag en de rekenregel voor bewaren dragen beide
 domeinen. De zaak zelf, de beoordeling en het besluit niet: die zijn van Jeugd, met eigen tabellen, regels en schermen.
 
-- [F] De acceptatietests van de Wmo zijn niet veranderd: geen specificatie en geen golden case is aangepast.
+- [F] Voor de Wmo is geen specificatie en geen golden case aangepast, en ze slagen allemaal.
 - [F] Hergebruik was niet gratis. Zeven onderdelen zaten vast aan de Wmo en moesten eerst los: doelen en rollen, de kalender, het koppelen van
   personen, de kennisgeving, het verzendproces, de XML-code van iStandaarden en de controle van een bestand.
 - [F] Wat overbleef is veel eigen code. De route van Jeugd telt in de API ongeveer 7.200 regels en in de schermen van de werkplek ongeveer 2.600,
@@ -71,7 +71,32 @@ wacht op de goedkeuring van Matthijs; daarna staat ze in `tests/specificaties/`.
 
 ### Uitslagen
 
-@@UITSLAGEN@@
+[F] Gedraaid op 2026-12-22 in een cloudcontainer zonder Docker: de gebouwde API, BFF's, werkplek, portaal, kennisgever en ketenverzender, met een
+echte postgres en met een nagebootste Keycloak, objectopslag en mailserver. Met de echte Keycloak, SeaweedFS en Mailpit draait alles in CI.
+
+| Wat | Uitslag |
+| --- | --- |
+| Jeugd via de API | 16 van 16 |
+| Jeugd via de browser, onder de securityheaders van nginx | 5 van 5 |
+| Wmo en Jeugd in één run via de API | 199 van 199 |
+| Wmo en Jeugd in één run via de browser | @@BROWSER@@ |
+
+In de eerste run van de 199 faalde één scenario van de Wmo, over een transportfout: de verzender stond op vijf minuten wachten in plaats van de ene
+seconde van de omgevingstest. Met die instelling slaagden alle dertien scenario's van dat bestand.
+
+**Worden de scenario's ook rood?** [F] Zes keer is er met opzet een fout in een kopie van de build gezet:
+
+| Fout | Scenario's die rood werden |
+| --- | --- |
+| Wie een nummer kent, mag de aanvraag zien | Een ouder zonder gezag ziet niets; de twee over gezag dat eindigt |
+| Elke ouder telt als gezagsdrager | de twee over gezag dat eindigt |
+| De andere ouder houdt niets tegen | Zonder uitkomst over de andere ouder; De andere ouder heeft bezwaar |
+| Sluiten kijkt niet wat er openstaat | Een jeugddossier met een open taak sluiten kan niet |
+| Een consulent mag ook na het herverdelen verder | Een aanvraag jeugdhulp herverdelen terwijl iemand eraan werkt |
+| De mail noemt jeugdhulp in het onderwerp | De e-mail over het besluit noemt het kind en Jeugd niet |
+
+Bij de tweede fout bleef "Een ouder zonder gezag ziet niets" groen. Dat klopt: die ouder is niet de aanvrager en heeft geen sleutel voor het kind, dus er
+zitten nog twee sloten op de deur.
 
 ## Dubbel werk
 

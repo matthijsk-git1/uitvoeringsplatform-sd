@@ -119,6 +119,29 @@ vulnerabilities:
       bestanden; file capabilities niet nagegaan), en de pod draait met allowPrivilegeEscalation: false, zonder
       capabilities en niet als root. Akkoord eigenaar 2026-12-12 voor een fix die in geen uitgebracht image zit (#246).
     expired_at: 2027-01-02
+  # quay.io/keycloak/keycloak:26.8.4-0
+  - id: CVE-2026-154739
+    purls:
+      - pkg:rpm/redhat/sqlite-libs@3.34.1-12.el9_9
+    statement: >-
+      sqlite-libs 3.34.1-12.el9_9 in Keycloak 26.8.4-0, de nieuwste release (quay.io, 2026-12-21; nagegaan
+      2026-12-22). Opgelost in 3.34.1-13.el9_9 (RHSA-2026:120656, 2026-12-21), maar in geen uitgebracht
+      Keycloak-image. HIGH. Misbruik vraagt eigen SQL op een SQLite-database met zoeken in tekst (FTS5). In het image
+      gebruiken alleen NSS (libsoftokn3) en vier losse testprogramma's van NSS deze bibliotheek (amd64 en arm64
+      nagegaan). De purl noemt de versie. Akkoord eigenaar 2026-12-22 voor een fix die in geen uitgebracht image zit
+      (#527).
+    expired_at: 2027-01-02
+  - id: CVE-2026-154740
+    purls:
+      - pkg:rpm/redhat/sqlite-libs@3.34.1-12.el9_9
+    statement: >-
+      sqlite-libs 3.34.1-12.el9_9 in Keycloak 26.8.4-0, de nieuwste release (quay.io, 2026-12-21; nagegaan
+      2026-12-22). Opgelost in 3.34.1-13.el9_9 (RHSA-2026:120656, 2026-12-21), maar in geen uitgebracht
+      Keycloak-image. HIGH. Misbruik vraagt een vervalste SQLite-database, of eigen SQL met zoeken in tekst (FTS5). In
+      het image gebruiken alleen NSS (libsoftokn3) en vier losse testprogramma's van NSS deze bibliotheek (amd64 en
+      arm64 nagegaan). De purl noemt de versie. Akkoord eigenaar 2026-12-22 voor een fix die in geen uitgebracht image
+      zit (#527).
+    expired_at: 2027-01-02
   # postgres:19.0
   - id: CVE-2025-61726
     purls:

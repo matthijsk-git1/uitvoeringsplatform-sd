@@ -666,3 +666,21 @@ hand ophogen van postgres, Mailpit en SeaweedFS binnen de wachttijd van Dependab
   Bij `libc-bin`, `libc-l10n` en `locales` blijft ze staan, dus het rapport noemt haar nog. Ze blokkeert daar niet, want er is
   geen fix.
 - Omkeerbaarheid: hoog. Komt er een digest met een nieuwere `libc6`, dan ophogen en de uitzondering weghalen.
+
+## Aanvulling (2026-12-22, Keycloak 26.8.4 en twee uitzonderingen voor sqlite)
+
+- [F] De job `images-van-anderen` blokkeert sinds 2026-12-22 op `quay.io/keycloak/keycloak:26.8.3-0`: glibc en
+  `sqlite-libs` hebben bevindingen met HIGH waarvoor Red Hat een fix heeft.
+- [F] Keycloak gaat naar 26.8.4-0 (quay.io, 2026-12-21), in compose en k8s met dezelfde tag en digest. Dat lost de
+  bevindingen in glibc op, en ook 16 CVE's in Keycloak zelf. Het is een ophoging binnen de wachttijd van zeven dagen uit
+  ADR-0009; akkoord van de eigenaar (Matthijs, 2026-12-22, #527).
+- [F] Wat blijft: CVE-2026-154739 en CVE-2026-154740 in `sqlite-libs` 3.34.1-12.el9_9. Red Hat heeft de fix in
+  3.34.1-13.el9_9 (RHSA-2026:120656, 2026-12-21), maar geen uitgebracht Keycloak-image heeft hem.
+- [F] Nagegaan in de lagen van het image, amd64 en arm64: alleen `libsoftokn3` van NSS en vier losse testprogramma's van
+  NSS gebruiken `libsqlite3`, en er zijn geen setuid-bestanden. Misbruik vraagt eigen SQL of een vervalste
+  SQLite-database.
+- [F] Twee uitzonderingen, met `expired_at: 2027-01-02`: ze gelden tot en met 1 januari. Akkoord van de eigenaar
+  (Matthijs, 2026-12-22, #527). De purl noemt de versie, dus een nieuwere `sqlite-libs` valt er niet onder.
+- [F] Getoetst met Trivy 0.77.0 op de SBOM van het nieuwe image: met de twee uitzonderingen blijft geen bevinding met
+  HIGH of CRITICAL en een fix over. De omgeving en het cluster met dit image toetst de CI.
+- Omkeerbaarheid: hoog. Komt er een image met de nieuwe `sqlite-libs`, dan ophogen en de twee uitzonderingen weghalen.

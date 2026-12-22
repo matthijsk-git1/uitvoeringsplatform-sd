@@ -161,8 +161,11 @@ describe('migraties 0049 en 0050: het besluit, het bericht en de kennisgeving', 
             select t || ':' || lower(p) as recht
             from unnest(${[...TABELLEN_0049, ...TABELLEN_0050]}::text[]) t,
               unnest(array['SELECT', 'INSERT', 'UPDATE', 'DELETE', 'TRUNCATE']) p
-            where has_table_privilege(${`${rol}_vlietdorp`}, t, p) order by 1`.execute(trx)
-        ).rows.map((r) => r.recht);
+            where has_table_privilege(${`${rol}_vlietdorp`}, t, p)`.execute(trx)
+        ).rows
+          .map((r) => r.recht)
+          // Hier sorteren: de volgorde van de database hangt af van haar taalinstelling.
+          .sort();
       expect(await rechten('app')).toEqual(
         TABELLEN_0049.flatMap((t) => (t === 'jeugdproduct' ? [`${t}:select`] : [`${t}:insert`, `${t}:select`])),
       );

@@ -67,6 +67,11 @@ opslag, het formaat, de toets vlak voor het verzenden, en wat er gebeurt bij afk
   XSD doet dat niet.
 - De toets vlak voor het verzenden is voor de Wmo altijd ja en voor Jeugd R-039. Is het antwoord nee, dan is er geen poging
   gedaan: het bericht blijft klaarstaan en de consulent krijgt een taak.
+- De taak noemt een reden uit een vaste lijst (R-044; akkoord Matthijs, 2026-12-22).
+- Al bij het **aanbieden** van het besluit toetst de API of er een geldige JW301 te maken is, met dezelfde code als bij het
+  verzenden. Mist er iets, dan weigert ze met wat er mist, en lost de consulent het op vóór het besluit (akkoord Matthijs,
+  2026-12-22). De toets bij het verzenden blijft, want gegevens kunnen intussen veranderen.
+- Een JW301 en een JW302 horen bij het dossier en volgen de termijn van de zaak (R-046; akkoord Matthijs, 2026-12-22).
 - De keten blijft nagebootst in het proces zelf (ADR-0038, optie 5A). Er gaat niets naar buiten.
 
 ## Gevolgen
@@ -75,6 +80,8 @@ opslag, het formaat, de toets vlak voor het verzenden, en wat er gebeurt bij afk
 - Positief: de regel tegen dubbel verzenden wordt voor beide domeinen op dezelfde manier getoetst.
 - Negatief: een fout in de gedeelde module raakt beide domeinen. Een ronde die bij één domein faalt, mag de andere niet
   tegenhouden; daar komt een test voor.
+- Negatief: twee rondes kunnen elkaar inhalen. Een test met twee verzendrondes tegelijk toont dat een bericht één keer weggaat.
+- Negatief: de API vraagt bij het aanbieden de BRP naar kind en ouder. Zwijgt die, dan kan aanbieden even niet.
 - Negatief: de API leest bij de start ook de XSD's van iJw en start niet zonder.
 - Omkeerbaarheid: J7 is één PR zonder migratie en dus met een revert terug te draaien. De tabellen van J8 zijn van Jeugd alleen.
 

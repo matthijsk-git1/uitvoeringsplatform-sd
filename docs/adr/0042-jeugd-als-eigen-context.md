@@ -137,6 +137,15 @@ Twee vragen in J2: "wijst er bij jou nog iets naar deze persoon?" (voor het vern
   "de lijst was verouderd" (409). Niet gedeeld: de tabellen, de routes, de use cases en de stand.
 - [P] Een heel team overdragen (R-010) en afwezigheid zijn voor Jeugd niet gebouwd; R-041 vraagt er niet om.
 
+## Uitgewerkt in J6 (2026-12-22)
+
+- Optie 2A: `jeugdbesluitvormer` ziet alleen wat is aangeboden, op `GET /jeugd/besluiten`. Een `besluitvormer` van de Wmo ziet dat niet, en andersom.
+- Gedeeld gemaakt; van de Wmo-tests veranderde de opzet, geen verwachting: de kennisgever (`kennisgeving/`), de lijst met berichten in het portaal
+  (`berichten/`) en de weergave van een besluittekst in het portaal. Elk domein levert de bron.
+- Use cases naast elkaar gelegd (O6 in het plan): de opzet is gelijk, letterlijk gelijk zijn 9 van 139, 12 van 203 en 30 van 204 regels. [P] Er komt
+  dus geen gedeelde besluitvorming en geen tabel `zaak`.
+- [Q] De functie en het mandaatbesluit voor de ondertekening zijn gedeeld met de Wmo (`gemeente_instelling`).
+
 ## Open punten
 
 - [Q] Het portaal heet nu "Mijn Wmo". De nieuwe naam stelt Matthijs vast; J3 heeft hem niet veranderd.

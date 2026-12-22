@@ -44,6 +44,7 @@ gegevens van echte mensen.
 | `daan` | consulent | Consulent in Team Noord en het standaardteam; twee meldingen, `DEMO-VD-007` en `008` |
 | `joost` | jeugdteamleider | Teamleider van Team Jeugd, waar aanvragen voor jeugdhulp uit het portaal komen. Geen rol voor de Wmo |
 | `jasmijn`, `jelle` | jeugdconsulent | Consulent in Team Jeugd; zien een aanvraag pas als Joost haar toewijst |
+| `jamila` | jeugdbesluitvormer | Stelt een besluit over jeugdhulp vast dat Jasmijn of Jelle aanbood. Ziet geen beschikking van de Wmo |
 | `kees` | inwoner | Kees de Hoop, een gefingeerde persoon uit de testset van RvIG (B-030). Test-BSN `999990329`, in de gesimuleerde BRP en de realm |
 | `marieke` | inwoner | Marieke Zaal, uit dezelfde testset. Test-BSN `999995236` |
 
@@ -237,8 +238,21 @@ Met twee ouders die samen het gezag hebben (R-040 en R-042):
 11. **Documenten**: voeg een PDF toe. Edwina ziet het document pas in haar aanvraag nadat Jasmijn het heeft vrijgegeven.
 12. Blokkeer Edwina op de zaak. Ververs haar scherm in het portaal: de aanvraag en het document zijn weg. Hef de blokkade op en ze zijn terug.
 
-Het besluit en het bericht zijn nog niet gebouwd (J6). In de audit staat wel elke poging, met
-`namens` als de gemeente het kind kent.
+Daarna het besluit (R-043 en R-047). Het bericht komt alleen als Edwina bij het aanvragen instemde met berichten via het portaal; doe dat dus bij
+stap 8, en zet op **Berichten** een e-mailadres op `example.nl` aan voor de mail.
+
+13. **Woonplaats van het kind**: leg vast dat Esmee haar woonplaats in deze gemeente heeft, met de grond. Zonder dat kan het besluit niet worden
+    aangeboden.
+14. Vul de **Beoordeling** helemaal in, open **Besluit**, vul alles in, sla op en kies **Aanbieden om vast te stellen**. Jasmijn kan het zelf niet
+    vaststellen.
+15. Log in als `jamila`. Onder **Besluiten** staat de aanvraag, zonder naam van het kind. Open haar en kies **Vaststellen en bekendmaken**. `tara`,
+    besluitvormer van de Wmo, ziet haar niet.
+16. In Mailpit staat een mail aan Edwina, zonder de naam van het kind en zonder het woord Jeugd. In het portaal staat het besluit bij **Berichten** en
+    bij de aanvraag, met de laatste dag voor bezwaar.
+17. Bij Jasmijn staat nu de taak **bekendmaking aan de andere ouder**, want Ewald heeft ook gezag. Ze sluit haar zelf af.
+
+De toewijzing aan de aanbieder en het sluiten van het dossier zijn nog niet gebouwd (J8 en J9). In de audit staat elke poging, met `namens` als de
+gemeente het kind kent.
 
 ### Bewaren en vernietigen (werkplek, portaal en de opdrachtregel)
 

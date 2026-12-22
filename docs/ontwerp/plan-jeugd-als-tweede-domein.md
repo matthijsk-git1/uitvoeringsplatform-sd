@@ -1,8 +1,8 @@
 # Plan: Jeugd als tweede domein
 
 - Datum: 2026-12-22
-- **Status: akkoord van Matthijs op JB1 tot en met JB7 (2026-12-22).** Er is geen productiecode geschreven. Stap J1 levert de
-  regels, concept-cases, ADR's, het dreigingsmodel en een concept-feature. ADR-0042 en ADR-0043 zijn besloten;
+- **Status: akkoord van Matthijs op JB1 tot en met JB7 (2026-12-22).** Gebouwd tot en met J6; wat er onderweg veranderde, staat in het
+  beslislogboek onderaan. ADR-0042 en ADR-0043 zijn besloten;
   ADR-0044 is voorgesteld en vraagt een eigen akkoord vóór J7.
 - Onderzochte commit: `d623f2f` (`main` na #520). Gelezen in een cloudcontainer; er is niets gedraaid tegen een
   database, Keycloak of cluster.
@@ -417,7 +417,7 @@ domeinen), **eigen Jeugd** en **onbewezen**.
 
 ### 4. Communicatie
 
-- **Nu:** `apps/api/src/wmo-melding/application/berichten.ts`, `apps/api/src/wmo-melding/application/kennisgever.ts`,
+- **Nu:** `apps/api/src/wmo-melding/application/berichten.ts`, `apps/api/src/kennisgeving/` (tot J6 in `wmo-melding`),
   `apps/api/src/wmo-melding/domain/kennisgeving.ts`, `apps/api/src/kennisgever/`.
 - **Gedeeld contract:** wachtrij, 48 uur, pogingen, mail zonder inhoud.
 - **Wmo-aanname:** [F] een bericht is van één persoon, en die mag het altijd openen; de verzender toetst geen
@@ -519,6 +519,19 @@ een gezagsdrager zonder adres of telefoonnummer. Die eisen (B-061 OP002 en OP130
 
 **Uitkomst O4** [F]: met een extra kolom `namens` in `audit` slaagt `scripts/ci/test-herstel-schema.sh`, ook voor back-ups van vóór die
 kolom. Een waarde in `namens` van na de back-up staat er na het herstel nog. Beide proeven waren lokaal; er staat niets van in de repository.
+
+**Uitkomst O6** [F], na J6: de use cases en regels voor het besluit van beide domeinen naast elkaar gelegd, op regels die letterlijk gelijk zijn
+(zonder commentaar, imports en losse haakjes):
+
+| Wmo | Jeugd | Regels bij Jeugd | Letterlijk gelijk |
+| --- | --- | --- | --- |
+| `beschikking-voorbereiden.ts` | `besluit-voorbereiden.ts` | 139 | 9 |
+| `vaststellen.ts` | `jeugdbesluiten.ts` | 203 | 12 |
+| `conceptbeschikking.ts` | `domain/besluit.ts` | 204 | 30 |
+
+De opzet is dezelfde: een versie meesturen, eerst de lock, dan toetsen, dan alles in één transactie. De inhoud niet. Gelijk zijn de controle op
+de datums en de zin over bezwaar en ondertekening. [P] Daarom halen we niets uit elkaar; het telt mee in het bewijsrapport. De meting vindt alleen
+letterlijk gelijke regels en zegt dus niets over code die hetzelfde doet in andere woorden.
 
 ## Dreigingsmodel
 
@@ -725,8 +738,8 @@ Pas na akkoord. Elke PR is zelf te demonstreren en terug te draaien. Omvang: S, 
 | J5 | Beoordelen, één document, uitkomst over de andere ouder | beoordeling, document, taak, gezamenlijk gezag | J4 | D4, D7 | L |
 | J6 | Een besluit, een bericht en een veilige mail | besluit, bericht, kennisgever met bron per domein | J5 | D3, bekendmaking | L |
 | J7 | Geen zichtbaar verschil | verzendproces los van Wmo, zonder ander gedrag | J6 | Wmo-regressie | M |
-| J8 | Toewijzing bij de aanbieder, afkeur en herstel zichtbaar | iJw-adapter, XSD's ophalen, retour, taak, opnieuw versturen | J7 | dubbel verzenden | L |
-| J9 | Dossier sluiten met bewaartermijn | sluiten, categorie 8.1.2, poort van archief | J8 | te vroeg sluiten | S |
+| J8 | Toewijzing bij de aanbieder, afkeur en herstel zichtbaar | iJw-adapter, XSD's ophalen, toets op een geldig bericht al bij het aanbieden, retour, taak met reden, opnieuw versturen | J7 | dubbel verzenden | L |
+| J9 | Dossier sluiten met bewaartermijn | sluiten, categorie 8.1.2 (ook voor de iJw-berichten), termijn niet vóór de einddatum van de toekenning, poort van archief | J8 | te vroeg sluiten | S |
 | J10 | Demo en bewijsrapport | acceptatielaag, toegankelijkheid, demo, metingen | J9 en de goedgekeurde feature | tijd in CI | M |
 
 | Stap | Acceptatietest | Demo | Terugdraaien |
@@ -800,7 +813,7 @@ Deze blokkeren alleen het genoemde onderdeel. Met synthetische gegevens kan de P
 | 5 | Kan een kind van tien zelf om hulp vragen, en wie handelt dan? | jurist, jeugdprofessional | niets: gaat naar een mens |
 | 6 | Hoe concreet moet de mail vanaf 2027-01-01 zijn als "Jeugd" noemen al te veel zegt? | privacy officer, jurist | de tekst in J6 |
 | 7 | Wat ziet een ouder in "wie zag mijn gegevens" over een kind, en ziet die dan de andere ouder? | privacy officer | niet in deze PoC |
-| 8 | Begint de twintig jaar bij het sluiten van de zaak of bij de laatste wijziging, en hoe weeg je "zoveel langer"? | archivaris | alleen vernietigen, dat niet gebouwd wordt |
+| 8 | Begint de twintig jaar bij het sluiten van de zaak, bij de laatste wijziging of bij het einde van de hulp, en hoe weeg je "zoveel langer"? En volgt een los iJw-bericht de termijn van de zaak? | archivaris | alleen vernietigen, dat niet gebouwd wordt |
 | 9 | Mogen Wmo-gegevens voor een Jeugdvraag gebruikt worden? Andersom mag het alleen met uitdrukkelijke toestemming (B-001 art. 5.1.1 lid 4) | privacy officer | niets: de grens blijft dicht |
 
 ## Wat verandert er per 2027-01-01
@@ -848,3 +861,13 @@ Voorlopige hypothesen, niet onderzocht en niet gebouwd [A]:
 | 2026-12-22 | J5: meer dan één document per aanvraag mag; het plan noemde er één | Claude Code |
 | 2026-12-22 | J5: wat voor elk domein gelijk is aan een document is gedeeld (inhoud en bestandscontrole in de API, de lijst en het vrijgeven in werkplek en portaal). De regels, de tabellen en de soorten zijn per domein | Claude Code |
 | 2026-12-22 | J5: de integratietest van de bewaring (Wmo) ving dat twee nieuwe objecttypes in de audit nergens waren ingedeeld. Dat is bewust werk per domein: elk objecttype krijgt een plek | Claude Code |
+| 2026-12-22 | Akkoord op berichten en mail bij Jeugd (ADR-0031, aanvulling): één kennisgever met een bron per domein, en een mail zonder kind, nummer en het woord Jeugd | Matthijs |
+| 2026-12-22 | Akkoord op drie aanvullingen: de woonplaats vastleggen vóór het besluit (R-047, J6), een taak met reden als een toewijzing niet weg kan (R-044, J8), en iJw-berichten die de termijn van de zaak volgen (R-046, J9) | Matthijs |
+| 2026-12-22 | Akkoord op drie aanvullingen: gezag in onderzoek is twijfel (R-039, J6), al bij het aanbieden toetsen of er een geldig bericht te maken is (R-044, J8), en de twintig jaar niet eerder laten beginnen dan de einddatum van de toekenning (R-046, J9) | Matthijs |
+| 2026-12-22 | J6: een nieuwe versie van het concept of de beoordeling trekt de aanbieding in; de jeugdbesluitvormer stuurt niet terug | Claude Code |
+| 2026-12-22 | J6: de functie en het mandaatbesluit zijn dezelfde als bij de Wmo; of dat klopt, is een vraag | Claude Code |
+| 2026-12-22 | J6: één lijst met berichten in het portaal voor beide domeinen; elk domein beslist zelf of je een bericht nu mag openen | Claude Code |
+| 2026-12-22 | J6: de tekst van een besluit wordt in het portaal door één onderdeel getoond, voor Wmo en Jeugd | Claude Code |
+| 2026-12-22 | J6: O6 gemeten. De opzet van voorbereiden en vaststellen is gelijk, de code bijna niet; we halen niets uit elkaar | Claude Code |
+| 2026-12-22 | Grens: verandert het gezag, dan merkt het systeem dat pas bij de volgende handeling. Een abonnement op wijzigingen in de BRP hoort niet bij deze route | Claude Code |
+| 2026-12-22 | Buiten de route, als vervolg: een verzoek van de aanbieder om de toewijzing te wijzigen (JW317), en de controle daarop. Start- en stopberichten staan al bij de grenzen | Claude Code |

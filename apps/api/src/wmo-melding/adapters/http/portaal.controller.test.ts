@@ -124,7 +124,9 @@ const voorkeuren: unknown[] = [];
 const berichten = {
   domein: 'wmo',
   kent: async () => false,
-  lijst: async () => [{ id: 'B-M-1', melding: 'M-1', soort: 'ontvangstbevestiging', toegankelijkOp: '2026-11-18T09:00:00.000Z' }],
+  lijst: async () => [
+    { id: 'B-M-1', melding: 'M-1', soort: 'ontvangstbevestiging', toegankelijkOp: '2026-11-18T09:00:00.000Z' },
+  ],
   inzien: async (_inwoner: Inwoner, id: string) => {
     if (id !== 'B-M-1') throw new MeldingNietGevonden();
     return { id, melding: 'M-1', soort: 'ontvangstbevestiging', inhoud: {}, toegankelijkOp: 'x' };

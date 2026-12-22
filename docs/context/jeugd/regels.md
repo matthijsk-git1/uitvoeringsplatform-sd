@@ -321,6 +321,9 @@ Labels: [F] feit met bron, [P] voorstel of eigen productregel, [A] aanname, [Q] 
     2026-12-22, ADR-0044).
   - De consulent kan bij het voorbereiden "niet via het berichtenverkeer" kiezen, met een reden (OP003). Dan ontstaat de
     toewijzing zonder bericht en met een taak.
+  - Al bij het aanbieden van het besluit (R-043) toetst het systeem of er een geldige JW301 te maken is, en anders weigert het met wat er
+    mist: bijvoorbeeld een leeg verplicht veld of een ouder zonder BSN. Alleen een telefoonnummer als contactgegeven is genoeg. [P]
+    (akkoord 2026-12-22)
   - Vlak voor elke poging geldt R-039. Is de gezagsdrager veranderd, dan gaat het bericht niet weg en ontstaat een taak.
   - Kan of mag een toewijzing niet weg, dan noemt de taak de **reden**, uit een vaste lijst: `gezagsdrager veranderd`, `bron niet
     bereikbaar`, `contactgegeven beoordelen`, `niet via het berichtenverkeer` of `bericht niet geldig`. [P] (akkoord 2026-12-22) Zo weet de
@@ -372,6 +375,8 @@ Labels: [F] feit met bron, [P] voorstel of eigen productregel, [A] aanname, [Q] 
     of zonder bericht is afgehandeld, en er geen taak, mail of verzending openstaat. Anders zegt het systeem wat er openstaat.
   - Een gesloten dossier krijgt de categorie van Jeugd voor "verstrekt": 8.1.2, twintig jaar. De vroegste dag van
     vernietigen is dezelfde dag en maand, twintig jaar na de laatste vastlegging, met dezelfde rekenregel als R-034.
+  - De twintig jaar begint nooit eerder dan de einddatum van de toekenning, ook als het dossier eerder dicht ging. Is die datum niet
+    ingevuld, dan is er geen vroegste dag. [P] (akkoord 2026-12-22)
   - De berichten aan en van de aanbieder (JW301 en JW302) horen bij het dossier. Ze krijgen de categorie en de termijn van de zaak, geen eigen
     termijn. [P] (akkoord 2026-12-22)
   - Een open dossier heeft geen categorie. Heeft de gemeente geen rij voor Jeugd, dan staat er "geen categorie, wordt niet
@@ -382,7 +387,7 @@ Labels: [F] feit met bron, [P] voorstel of eigen productregel, [A] aanname, [Q] 
   - Een persoon blijft zolang er in **enig** domein iets naar hem wijst. Het vernietigen van een Wmo-zaak verwijdert dus nooit een
     persoon die ook in een Jeugdzaak staat, en zegt niet waarom hij blijft.
 - Open vragen:
-  - [Q] Begint de twintig jaar bij het sluiten of bij de laatste wijziging, en wie weegt "zoveel langer"? Archivaris (vraag 8).
+  - [Q] Begint de twintig jaar bij het sluiten, bij de laatste wijziging of bij het einde van de hulp, en wie weegt "zoveel langer"? Archivaris (vraag 8).
   - [Q] Klopt het dat een los iJw-bericht de termijn van de zaak volgt, of telt daarvoor een eigen resultaat? Archivaris.
 - Concept-cases: V-J14, V-J20, V-J22.
 - Code: het behoud van de persoon in `apps/api/src/archief/adapters/database/persoon-in-gebruik.ts` (J2). Het sluiten: nog

@@ -54,8 +54,8 @@ over de grens, in beide richtingen, en een gedeelde module kent geen van beide.
 
 ## Wat de route laat zien
 
-[F] De specificatie [`jeugdhulp-aanvragen.feature`](../ontwerp/concept-specificaties/jeugdhulp-aanvragen.feature) heeft zestien scenario's. Ze
-wacht op de goedkeuring van Matthijs; daarna staat ze in `tests/specificaties/`.
+[F] De specificatie [`jeugdhulp-aanvragen.feature`](../../tests/specificaties/jeugdhulp-aanvragen.feature) heeft zestien scenario's.
+Matthijs keurde ze goed op 2026-12-22.
 
 | Gevraagd | Scenario |
 | --- | --- |
@@ -72,7 +72,7 @@ wacht op de goedkeuring van Matthijs; daarna staat ze in `tests/specificaties/`.
 ### Uitslagen
 
 [F] Gedraaid op 2026-12-22 in een cloudcontainer zonder Docker: de gebouwde API, BFF's, werkplek, portaal, kennisgever en ketenverzender, met een
-echte postgres en met een nagebootste Keycloak, objectopslag en mailserver. Met de echte Keycloak, SeaweedFS en Mailpit draait alles in CI.
+echte postgres en met een nagebootste Keycloak, objectopslag en mailserver.
 
 | Wat | Uitslag |
 | --- | --- |
@@ -85,6 +85,10 @@ Dit zijn de laatste runs, op de code van stap J10 met J1 tot en met J9 op `main`
 opstelling. Eén scenario over een transportfout faalde doordat de verzender vijf minuten wachtte in plaats van de ene seconde van de omgevingstest.
 Dertien browserscenario's faalden doordat tegelijk andere proeven liepen, die de wachtwoorden van dezelfde testgebruikers opnieuw zetten (LES-0011),
 en doordat die run daarna is gestopt.
+
+[F] In CI, met de echte Keycloak, SeaweedFS en Mailpit, waren de uitslagen gelijk: 199 van 199 via de API en 127 van 127 via de browser, in de
+[volle run van PR 540](https://github.com/matthijsk-git1/uitvoeringsplatform-sd/actions/runs/51150991003). In het lokale cluster van die run slaagden
+de 29 gekozen scenario's, waarvan één van Jeugd: een toekenning vaststellen en bekendmaken.
 
 **Worden de scenario's ook rood?** [F] Zes keer is er met opzet een fout in een kopie van de build gezet, op een eerdere versie van stap J10:
 

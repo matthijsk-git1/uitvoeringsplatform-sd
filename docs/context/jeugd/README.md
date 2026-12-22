@@ -26,7 +26,7 @@ De bronnen staan in `docs/bronnen/bronregister.md` (B-024 en B-057 tot en met B-
 2. Deze regels, de woordenlijst en de concept-cases (stap J1).
 3. ADR-0042, ADR-0043 en ADR-0044 zijn besloten (2026-12-22). Het
    dreigingsmodel staat in `docs/dreigingsmodel/jeugd.md` (stap J1).
-4. De concept-specificatie `jeugdhulp-aanvragen.feature` (stap J1).
+4. De specificatie `tests/specificaties/jeugdhulp-aanvragen.feature`: concept in stap J1, goedgekeurd door Matthijs in J10 (2026-12-22).
 5. Bouwen: J2 tot en met J10 zijn gebouwd. Het bewijs over beide domeinen staat in
    [`docs/reviews/2026-12-22-bewijsrapport-jeugd.md`](../../reviews/2026-12-22-bewijsrapport-jeugd.md).
 

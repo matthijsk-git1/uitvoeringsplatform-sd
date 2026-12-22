@@ -1,6 +1,6 @@
 import { type Correctiestatus, correctiestatus } from '../domain/correctie.js';
-import type { Doel } from '../domain/doel.js';
-import { toetsDoel } from '../domain/rol-doel.js';
+import type { Doel } from '../../autorisatie/domain/doel.js';
+import { toetsDoel } from '../../autorisatie/domain/rol-doel.js';
 import { type Letter, ONDERWERPEN, type Stand, standVan } from '../domain/verslag.js';
 import { actorVanInwoner } from './actor-van-inwoner.js';
 import type { PortaalLezer } from './eigen-zaak-inzien.js';

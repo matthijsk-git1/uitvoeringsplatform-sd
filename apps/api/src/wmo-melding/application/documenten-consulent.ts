@@ -1,5 +1,5 @@
 import type { AuditRegel } from '../../audit/audittrail.js';
-import type { Doel } from '../domain/doel.js';
+import type { Doel } from '../../autorisatie/domain/doel.js';
 import {
   type Documentgegevens,
   type DocumentInvoer,

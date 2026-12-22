@@ -1,4 +1,4 @@
-import type { Doel } from '../domain/doel.js';
+import type { Doel } from '../../autorisatie/domain/doel.js';
 import type { Kalenderdatum } from '../domain/kalenderdatum.js';
 import { type Taak, taakVan } from '../domain/taak.js';
 import { type OnderzoekUitgevoerd, onderzoekUitgevoerd } from '../domain/verslag.js';

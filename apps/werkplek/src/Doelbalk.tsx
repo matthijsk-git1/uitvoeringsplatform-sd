@@ -12,7 +12,7 @@ import { Mededeling } from '@uitvoeringsplatform/design-system/mededeling';
 //   `POST /meldingen/:id/verslag/verstrekken`, ook `onderzoek` (verslag-verstrekken.ts);
 // - de documenten, `GET`, `POST /meldingen/:id/documenten`, het ophalen en het vrijgeven: `onderzoek`
 //   (documenten-consulent.ts), met een auditregel per document in de lijst.
-// De omschrijving volgt het doel `onderzoek` in apps/api/src/wmo-melding/domain/doel.ts: het onderzoek na een
+// De omschrijving volgt het doel `onderzoek` in apps/api/src/wmo-melding/domain/wmo-doelen.ts: het onderzoek na een
 // melding uitvoeren, grondslag Wmo 2015 art. 5.1.1 lid 1 (B-001). Kent een scherm meer dan één doel, dan komt het
 // doel eerst als veld in de API; dan is deze tabel weg.
 

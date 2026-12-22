@@ -1,7 +1,7 @@
 import type { GemeenteId } from '../../gemeente/gemeente.js';
 import { type Correctiestatus, correctiestatus, toetsCorrectietekst } from '../domain/correctie.js';
-import type { Doel } from '../domain/doel.js';
-import { toetsDoel } from '../domain/rol-doel.js';
+import type { Doel } from '../../autorisatie/domain/doel.js';
+import { toetsDoel } from '../../autorisatie/domain/rol-doel.js';
 import { type ActorVanInwoner, actorVanInwoner } from './actor-van-inwoner.js';
 import type { PortaalLezer } from './eigen-zaak-inzien.js';
 import { OngeldigeInvoer } from './melding-herverdelen.js';

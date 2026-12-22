@@ -152,7 +152,7 @@ describe('teams (ADR-0020, afgedwongen door de database)', () => {
       .selectAll()
       .where('id', '=', STANDAARDTEAM)
       .execute();
-    expect(team).toEqual([{ id: STANDAARDTEAM, naam: 'Standaardteam' }]);
+    expect(team).toEqual([{ id: STANDAARDTEAM, naam: 'Standaardteam', domein: 'wmo' }]);
     await expect(databases.voor(vlietdorp).selectFrom('teamlid').selectAll().execute()).resolves.toBeDefined();
     await expect(databases.voor(vlietdorp).selectFrom('medewerker').selectAll().execute()).resolves.toBeDefined();
   });

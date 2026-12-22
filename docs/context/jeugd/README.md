@@ -1,7 +1,7 @@
 # Context: jeugd (jeugdhulp aanvragen, besluiten en inzetten)
 
-Stand 2026-12-22. De regels R-037 tot en met R-046 staan in `regels.md`, als concept; er is nog niets gebouwd, er is
-nog geen goedgekeurde golden case en geen code. Dit is de eigen context voor Jeugd, het tweede domein (JB2 in
+Stand 2026-12-22. De regels R-037 tot en met R-046 staan in `regels.md`, als concept. Er is nog geen goedgekeurde golden
+case en geen module `jeugd`; wel is het gedeelde deel voorbereid (J2, zie `docs/adr/0042-jeugd-als-eigen-context.md`). Dit is de eigen context voor Jeugd, het tweede domein (JB2 in
 `docs/ontwerp/plan-jeugd-als-tweede-domein.md`). Ze deelt geen regels met `wmo-melding` en `wmo-aanvraag`.
 
 De route: een ouder met gezag vraagt in het portaal één jeugdhulpvoorziening aan voor een kind onder de twaalf. De
@@ -25,5 +25,5 @@ De bronnen staan in `docs/bronnen/bronregister.md` (B-024 en B-057 tot en met B-
 4. De concept-specificatie `jeugdhulp-aanvragen.feature` (stap J1).
 5. Bouwen: J2 tot en met J6 kunnen, J7 en J8 na ADR-0044.
 
-In J2 komen `jeugd/regels.md` en de map met golden cases ook in de tests die nummers en dekking bewaken
-(`apps/api/src/regel-ids.test.ts` en `voorbeeldcasussen-dekking.test.ts`). Tot dan bewaakt geen test deze map.
+Sinds J2 bewaakt `apps/api/src/regel-ids.test.ts` de nummers in `regels.md`. De map met golden cases komt in
+`voorbeeldcasussen-dekking.test.ts` zodra Matthijs de eerste case heeft goedgekeurd.

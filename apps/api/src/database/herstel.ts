@@ -3,7 +3,7 @@ import { Migrator, type MigrationProvider } from 'kysely/migration';
 import { verwijderZaakMetPersonen } from '../archief/adapters/database/vernietig-opslag.js';
 import type { GemeenteId } from '../gemeente/gemeente.js';
 import { VOORKEUR_OPNIEUW_INSTELLEN } from '../wmo-melding/domain/bericht.js';
-import type { Doel } from '../wmo-melding/domain/doel.js';
+import type { Doel } from '../autorisatie/domain/doel.js';
 
 // Herstel uit een back-up, ook van vóór de laatste migratie (ADR-0021, aanvulling 2026-11-14; LES-0014, variant B).
 // Alles in één transactie, als beheerrol (ADR-0012): faalt een stap, ook een migratie, dan verandert er niets.

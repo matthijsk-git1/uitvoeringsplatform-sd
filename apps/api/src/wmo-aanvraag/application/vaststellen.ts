@@ -4,9 +4,9 @@ import { parseBsn } from '../../personen/domain/koppelen.js';
 import { auditInNieuweTransactie, metAuditBijBezet } from '../../wmo-melding/application/melding-bezet.js';
 import { MeldingNietGevonden } from '../../wmo-melding/application/melding-inzien.js';
 import type { Medewerker } from '../../wmo-melding/application/poorten.js';
-import type { Doel } from '../../wmo-melding/domain/doel.js';
+import type { Doel } from '../../autorisatie/domain/doel.js';
 import { meldingsdatumUit } from '../../wmo-melding/domain/meldingsdatum.js';
-import { eisDoel } from '../../wmo-melding/domain/rol-doel.js';
+import { eisDoel } from '../../autorisatie/domain/rol-doel.js';
 import {
   type Beschikkingbericht,
   bepaalBezwaartermijn,

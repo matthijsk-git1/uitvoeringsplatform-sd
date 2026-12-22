@@ -1,6 +1,6 @@
 import type { AuditRegel } from '../../audit/audittrail.js';
 import { type Correctiestatus, correctiestatus } from '../domain/correctie.js';
-import type { Doel } from '../domain/doel.js';
+import type { Doel } from '../../autorisatie/domain/doel.js';
 import {
   type Letter,
   ONDERWERPEN,

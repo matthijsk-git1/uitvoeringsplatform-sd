@@ -2,7 +2,7 @@ import type { Insertable } from 'kysely';
 import type { AuditTabel } from '../database/schema.js';
 import type { GemeenteId } from '../gemeente/gemeente.js';
 import type { GemeenteDatabases } from '../gemeente/gemeente-databases.js';
-import type { Doel } from '../wmo-melding/domain/doel.js';
+import type { Doel } from '../autorisatie/domain/doel.js';
 
 /**
  * Wat voor actor (ADR-0025, 3A): een medewerker (`sub` uit het token), een persoon (intern ID van de
@@ -22,6 +22,11 @@ export interface AuditRegel {
   objectId: string;
   /** Een doel uit de gesloten lijst (R-005, ADR-0024). */
   doel: Doel;
+  /**
+   * Het interne ID van het kind voor wie een ouder handelt (ADR-0043, optie 3A). Nooit een BSN. Weglaten als niemand
+   * namens iemand handelt, zoals overal bij de Wmo.
+   */
+  namens?: string;
 }
 
 /** De rij voor de audittabel; ook gebruikt waar een wijziging en de auditregel samen in één transactie gaan. */
@@ -34,6 +39,7 @@ export function auditrij(gemeente: GemeenteId, regel: AuditRegel): Insertable<Au
     objecttype: regel.objecttype,
     object_id: regel.objectId,
     doel: regel.doel,
+    ...(regel.namens !== undefined && { namens: regel.namens }),
   };
 }
 

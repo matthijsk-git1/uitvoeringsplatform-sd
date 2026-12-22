@@ -1,5 +1,5 @@
-import { DOELEN, type Doel } from './doel.js';
-import { DOELEN_PER_ROL } from './rol-doel.js';
+import { DOELEN, type Doel } from '../../autorisatie/domain/doel.js';
+import { DOELEN_PER_ROL } from '../../autorisatie/domain/rol-doel.js';
 
 // R-024 Wie zag mijn gegevens (docs/context/wmo-melding/regels.md). Datum en doel van elke raadpleging:
 // B-019 dictum 1 en 2, B-020 art. 15 lid 1. De rol zonder naam, de samenvatting per dag en wat niet getoond

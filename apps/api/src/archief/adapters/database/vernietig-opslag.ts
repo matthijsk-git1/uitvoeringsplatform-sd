@@ -10,6 +10,7 @@ import { kalenderdatum } from '../../../wmo-melding/domain/kalenderdatum.js';
 import { datumInNederland } from '../../../wmo-melding/domain/raadpleging.js';
 import type { Vernietigopslag, Vernietigtransacties } from '../../application/vernietigen.js';
 import { leesCategorieen, leesZaak } from './bewaring-opslag.js';
+import { type PersoonInGebruik, persoonInGebruik } from './persoon-in-gebruik.js';
 
 // Vernietigen in de database van één gemeente (R-036; ADR-0041, opties 3A en 4A; migraties 0038 en 0039), als de rol
 // vernietiger_<gemeente>. Die rol leest alleen sleutels, de status en de audit zonder actor, en verwijdert alleen uit
@@ -74,24 +75,17 @@ async function verwijderRijenVanZaak(trx: Trx, zaak: string): Promise<{ personen
 }
 
 /**
- * R-036 (P9): de persoon gaat mee als er daarna niets meer van hem is: geen melding, geen contactmoment, en ook geen
- * taak, verslag, reactie, correctieverzoek of bericht bij een andere zaak. Geeft de herkomsten van de persoon terug,
- * of undefined als hij blijft. De persoon zelf verwijdert de module personen (ADR-0025).
+ * R-036 (P9): de persoon gaat mee als geen enkel domein hem daarna nog kent (`persoon-in-gebruik.ts`; ADR-0042, optie
+ * 4A). Geeft de herkomsten van de persoon terug, of undefined als hij blijft. De persoon zelf verwijdert de module
+ * personen (ADR-0025).
  */
 async function verwijderPersoonZonderZaak(
   trx: Trx,
   personen: Personenverwijderaar,
   persoon: string,
+  inGebruik: PersoonInGebruik,
 ): Promise<string[] | undefined> {
-  const { rows } = await sql<{ blijft: boolean }>`
-    select exists (select 1 from betrokkenheid where persoon = ${persoon})
-      or exists (select 1 from contactmoment where persoon = ${persoon})
-      or exists (select 1 from taak where persoon = ${persoon} or kandidaat = ${persoon})
-      or exists (select 1 from verslagversie where verstrekt_aan = ${persoon})
-      or exists (select 1 from reactie where persoon = ${persoon})
-      or exists (select 1 from correctieverzoek where persoon = ${persoon})
-      or exists (select 1 from bericht where persoon = ${persoon}) as blijft`.execute(trx);
-  if (rows[0]?.blijft !== false) return undefined;
+  if (await inGebruik(trx, persoon)) return undefined;
 
   await sql`delete from kennisgeving_opnieuw_instellen where persoon = ${persoon}`.execute(trx);
   await sql`delete from kennisgevingverzending
@@ -111,14 +105,18 @@ async function verwijderLozeHerkomst(trx: Trx, personen: Personenverwijderaar, h
 /**
  * Alles wat bij de zaak hoort weg, en elke persoon van de zaak waar daarna niets meer naar wijst. Geeft het aantal
  * verwijderde personen. Ook het herstel gebruikt dit, als de beheerrol, om een zaak met een verklaring opnieuw te
- * vernietigen (ADR-0041, optie 5A).
+ * vernietigen (ADR-0041, optie 5A). `inGebruik` is alleen voor de test anders dan alle domeinen samen.
  */
-export async function verwijderZaakMetPersonen(trx: Trx, melding: string): Promise<{ readonly personen: number }> {
+export async function verwijderZaakMetPersonen(
+  trx: Trx,
+  melding: string,
+  inGebruik: PersoonInGebruik = persoonInGebruik,
+): Promise<{ readonly personen: number }> {
   const personenopslag = personenverwijderaarIn(trx);
   const { personen, herkomsten } = await verwijderRijenVanZaak(trx, melding);
   let weg = 0;
   for (const persoon of personen) {
-    const vanPersoon = await verwijderPersoonZonderZaak(trx, personenopslag, persoon);
+    const vanPersoon = await verwijderPersoonZonderZaak(trx, personenopslag, persoon, inGebruik);
     if (vanPersoon === undefined) continue;
     weg += 1;
     herkomsten.push(...vanPersoon);

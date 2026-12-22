@@ -1,5 +1,5 @@
-import type { Doel } from '../domain/doel.js';
-import { toetsDoel } from '../domain/rol-doel.js';
+import type { Doel } from '../../autorisatie/domain/doel.js';
+import { toetsDoel } from '../../autorisatie/domain/rol-doel.js';
 import { consulentenVan, opNaamDanId, teamsAlsTeamleider } from '../domain/team.js';
 import type { Medewerker, MijnTeamstransacties } from './poorten.js';
 import { GeenTeamleider } from './teamwerkvoorraad-bekijken.js';

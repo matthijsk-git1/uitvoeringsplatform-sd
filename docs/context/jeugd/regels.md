@@ -118,7 +118,8 @@ Labels: [F] feit met bron, [P] voorstel of eigen productregel, [A] aanname, [Q] 
   - [Q] Mag een consulent bij "niet te bepalen" na eigen onderzoek toch toegang geven? Nu niet; dat vraagt een eigen
     besluit over welk bewijs volstaat.
 - Concept-cases: V-J1, V-J3 tot en met V-J8, V-J15, V-J17, V-J24.
-- Code: nog niet gebouwd (J2 de poort, J3 de regel).
+- Code: `namens` in de audit in `apps/api/src/audit/audittrail.ts` en migratie `0043-namens-in-audit` (J2). De poort en de regel:
+  nog niet gebouwd (J3).
 
 ## R-040 De andere ouder met gezag
 
@@ -170,7 +171,7 @@ Labels: [F] feit met bron, [P] voorstel of eigen productregel, [A] aanname, [Q] 
   - De jeugdbesluitvormer ziet alleen wat ter vaststelling is aangeboden.
 - Open vragen: geen.
 - Concept-cases: V-J11, V-J21, V-J23.
-- Code: nog niet gebouwd (J4).
+- Code: het domein van een team in migratie `0044-domein-bij-team` (J2). De rest: nog niet gebouwd (J4).
 
 ## R-042 De beoordeling
 
@@ -310,4 +311,5 @@ Labels: [F] feit met bron, [P] voorstel of eigen productregel, [A] aanname, [Q] 
 - Open vragen:
   - [Q] Begint de twintig jaar bij het sluiten of bij de laatste wijziging, en wie weegt "zoveel langer"? Archivaris (vraag 8).
 - Concept-cases: V-J14, V-J20, V-J22.
-- Code: nog niet gebouwd (J2 het behoud van de persoon, J9 het sluiten).
+- Code: het behoud van de persoon in `apps/api/src/archief/adapters/database/persoon-in-gebruik.ts` (J2). Het sluiten: nog
+  niet gebouwd (J9).

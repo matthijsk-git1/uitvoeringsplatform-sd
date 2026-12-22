@@ -189,8 +189,8 @@ Code verwijst naar het regel-ID.
     regels blijven zo.
 - Golden cases: GC-016, GC-017 en GC-018 (doel bij de rol); GC-012 en GC-014 toetsen het doel bij
   oppakken.
-- Code: `apps/api/src/wmo-melding/domain/doel.ts` en `rol-doel.ts`; het type in
-  `apps/api/src/audit/audittrail.ts`
+- Code: de lijst en de toets in `apps/api/src/autorisatie/domain/doel.ts` en `rol-doel.ts`; de doelen van de Wmo in
+  `apps/api/src/wmo-melding/domain/wmo-doelen.ts` (ADR-0042, optie 3A); het type in `apps/api/src/audit/audittrail.ts`
 
 ## R-006 Koppelen van een persoon (voorlopig)
 
@@ -891,10 +891,12 @@ zaak volgen`). Wie nog geen persoon is, krijgt een lege lijst zonder auditregel.
   - Een lidmaatschap eindigt niet als de consulent in dat team meldingen heeft die niet zijn afgerond, en niet als
     het team dan geen teamleider meer heeft (BH8). Een afgeronde melding met een open taak telt als niet afgerond: de
     taak is nog werk van deze consulent (ADR-0038, optie 6A; besloten door Matthijs op 2026-12-20).
+  - Een team hoort bij één domein, zonder opgave de Wmo, en dat verandert nooit (ADR-0042, migratie 0044). "Nog werk in
+    dit team" telt elk domein mee en noemt er geen.
   - Elke wijziging komt in de geschiedenis en in de audit; de stand van nu bepaalt de toegang (BH5, BH6).
 - Golden cases: nog geen. De specificatie: `tests/specificaties/beheer.feature`, goedgekeurd door Matthijs op 2026-12-07, uitgevoerd sinds 2026-12-08 (via de API, en op drie scenario's na ook via de werkplek). Dat een beheerder geen andere rol
   heeft, regelt ADR-0035 (BH2), niet deze regel.
-- Code: het doel in `apps/api/src/wmo-melding/domain/doel.ts` en `rol-doel.ts`; de rol in
+- Code: het doel in `apps/api/src/autorisatie/domain/gedeelde-doelen.ts` en `rol-doel.ts`; de rol in
   `apps/api/src/authenticatie/token-controle.ts`; de regels in `apps/api/src/beheer/domain/beheer.ts` en de routes in
   `apps/api/src/beheer/`; de geschiedenis en de trigger in migratie `0026-geschiedenis-teams.ts`, de rol
   `teambeheer_<gemeente>` in `0027-rol-teambeheer.ts`; het scherm in `apps/werkplek/src/BeheerScherm.tsx` (`/beheer`).

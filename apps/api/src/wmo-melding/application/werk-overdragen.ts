@@ -1,7 +1,7 @@
 import type { AuditRegel } from '../../audit/audittrail.js';
-import type { Doel } from '../domain/doel.js';
+import type { Doel } from '../../autorisatie/domain/doel.js';
 import { overdrachtAanZelfde, teOverdragen, toetsReden } from '../domain/herverdelen.js';
-import { toetsDoel } from '../domain/rol-doel.js';
+import { toetsDoel } from '../../autorisatie/domain/rol-doel.js';
 import { isTeamleiderVanTeam } from '../domain/team.js';
 import { auditInNieuweTransactie, metAuditBijBezet } from './melding-bezet.js';
 import { InvoerMetReden, OngeldigeInvoer } from './melding-herverdelen.js';

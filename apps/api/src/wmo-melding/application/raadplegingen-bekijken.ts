@@ -1,8 +1,8 @@
 import type { AuditRegel } from '../../audit/audittrail.js';
 import type { GemeenteId } from '../../gemeente/gemeente.js';
-import type { Doel } from '../domain/doel.js';
+import type { Doel } from '../../autorisatie/domain/doel.js';
 import { type Auditspoor, type Raadpleging, samenvatten } from '../domain/raadpleging.js';
-import { toetsDoel } from '../domain/rol-doel.js';
+import { toetsDoel } from '../../autorisatie/domain/rol-doel.js';
 import type { PortaalLezer } from './eigen-zaak-inzien.js';
 import { GeenInwoner, type Inwoner } from './melding-indienen.js';
 

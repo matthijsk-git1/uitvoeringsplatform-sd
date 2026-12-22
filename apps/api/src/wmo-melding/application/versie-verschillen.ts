@@ -1,6 +1,6 @@
 import type { AuditRegel } from '../../audit/audittrail.js';
 import { type Onderwerpinhoud, type Onderwerpverschil, verschillenPerOnderwerp } from '../domain/correctie.js';
-import type { Doel } from '../domain/doel.js';
+import type { Doel } from '../../autorisatie/domain/doel.js';
 import type { Letter } from '../domain/verslag.js';
 import { MeldingNietGevonden } from './melding-inzien.js';
 import { magBehandelen, type Medewerker } from './poorten.js';

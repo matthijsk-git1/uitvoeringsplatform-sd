@@ -99,6 +99,19 @@ Twee vragen in J2: "wijst er bij jou nog iets naar deze persoon?" (voor het vern
   niet waarom. [P] Dat accepteren we: een tweede Wmo-zaak of een contactmoment geeft hetzelfde beeld.
 - Omkeerbaarheid: goed tot J3 (geen gegevens). Daarna is 1A naar 1C een migratie van echte rijen.
 
+## Uitgewerkt in J2 (2026-12-22)
+
+- Optie 3A: `apps/api/src/autorisatie/domain/` telt de gedeelde doelen en die van elk domein op; die van de Wmo staan in
+  `wmo-melding/domain/wmo-doelen.ts`. De lijst en de rollen zijn gelijk gebleven.
+- Optie 4A: `archief/adapters/database/persoon-in-gebruik.ts` vraagt elk domein of het de persoon nog kent, en
+  `beheer-opslag.ts` telt het open werk per domein. Een integratietest legt de kolommen naast elke verwijzing naar `persoon`.
+- `team.domein` in migratie 0044. [P] Een trigger weigert elke wijziging van het domein, voor elke rol. De geschiedenis van teams
+  legt het domein daarom niet apart vast.
+- De grens tussen de domeinen: `apps/api/src/domeingrenzen.test.ts`, op imports en op namen van tabellen.
+- [P] De kalender, de feestdagen en het wachten op een lock verhuizen pas in J3, als Jeugd ze gebruikt.
+- [P] Dat een lid van een Jeugdteam alleen een Jeugdrol heeft, komt in J4 met de rollen zelf. Tot dan kan alleen de beheerrol
+  een Jeugdteam maken.
+
 ## Open punten
 
 - [Q] Het portaal heet nu "Mijn Wmo". De nieuwe naam stelt Matthijs vast in J3.

@@ -5,7 +5,7 @@ import { parseBsn } from '../../personen/domain/koppelen.js';
 import { TESTBSN_A, TESTBSN_B } from '../../testhulp/bsn.testhulp.js';
 import type { AuditRegel } from '../../audit/audittrail.js';
 import { type Bericht, Berichten } from '../../wmo-melding/application/berichten.js';
-import { DoelNietToegestaan } from '../../wmo-melding/domain/rol-doel.js';
+import { DoelNietToegestaan } from '../../autorisatie/domain/rol-doel.js';
 import { MeldingBezet } from '../../wmo-melding/application/melding-bezet.js';
 import { MeldingNietGevonden } from '../../wmo-melding/application/melding-inzien.js';
 import { kalenderdatum } from '../../wmo-melding/domain/kalenderdatum.js';

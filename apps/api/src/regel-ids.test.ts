@@ -11,7 +11,7 @@ const context = new URL('wmo-melding/', contexten);
 
 // Elke context met een eigen regels.md. De nummers lopen door over de contexten heen (PL1 in
 // docs/ontwerp/plan-stap-8-en-9.md, ST1 in plan-stap-10.md): een nummer staat in precies één van deze bestanden.
-const REGELBESTANDEN = ['wmo-melding/regels.md', 'wmo-aanvraag/regels.md', 'archief/regels.md'];
+const REGELBESTANDEN = ['wmo-melding/regels.md', 'wmo-aanvraag/regels.md', 'archief/regels.md', 'jeugd/regels.md'];
 
 const HULPBESTANDEN: Record<string, string> = {
   'wmo-melding/domain/kalenderdatum.ts':
@@ -77,6 +77,7 @@ describe('regel-ID in elk domeinbestand (.claude/rules/domein.md)', () => {
     expect(perBestand['wmo-melding/regels.md']).toContain('R-001');
     expect(perBestand['wmo-aanvraag/regels.md']).toContain('R-025');
     expect(perBestand['archief/regels.md']).toContain('R-034');
+    expect(perBestand['jeugd/regels.md']).toContain('R-037');
   });
 
   it('een regel-ID is één keer uitgegeven, over alle contexten heen', () => {

@@ -1,3 +1,4 @@
+import { WMO_DOELEN_PER_ROL } from '../../wmo-melding/domain/wmo-doelen.js';
 import type { Doel } from './doel.js';
 
 // R-005 Doel van een raadpleging of handeling: welk doel bij welke rol past (ADR-0024 P6).
@@ -24,25 +25,16 @@ export const ROLLEN = [
 
 export type Rol = (typeof ROLLEN)[number];
 
+/** De gedeelde doelen per rol en die van elk domein samen (ADR-0042, optie 3A). */
 export const DOELEN_PER_ROL = {
-  consulent: ['onderzoek', 'besluit voorbereiden', 'persoon koppelen', 'contact vastleggen', 'melding ontvangen'],
+  consulent: [...WMO_DOELEN_PER_ROL.consulent, 'persoon koppelen'],
   // De teamleider koppelt niet (Q1). De vernietigingslijst controleren: ADR-0041, optie 2A (R-035).
-  teamleider: ['termijnen bewaken', 'werk verdelen', 'bewaartermijn bewaken'],
-  // Elk één doel, en geen doel van een ander: wie toetst of besluit, bereidt daarmee niet voor (besluit 5 en 7).
-  toetser: ['besluit toetsen'],
-  besluitvormer: ['besluit nemen'],
-  inwoner: [
-    'eigen zaak volgen',
-    'melden',
-    'eigen melding volgen',
-    'reageren op eigen zaak',
-    'persoonlijk plan indienen',
-    'aanvraag doen',
-  ],
-  // Het automatische koppelen (K1) en verdelen (besluiten-briefing-c.md punt 11; ADR-0027), en de
-  // kennisgeving per e-mail (ADR-0031), en de toewijzing voor de aanbieder (ADR-0038, optie 1A; R-031 in
-  // docs/context/wmo-aanvraag/regels.md).
-  systeem: ['persoon koppelen', 'werk verdelen', 'kennisgeving sturen', 'levering door aanbieder'],
+  teamleider: [...WMO_DOELEN_PER_ROL.teamleider, 'bewaartermijn bewaken'],
+  toetser: WMO_DOELEN_PER_ROL.toetser,
+  besluitvormer: WMO_DOELEN_PER_ROL.besluitvormer,
+  inwoner: ['eigen zaak volgen', ...WMO_DOELEN_PER_ROL.inwoner],
+  // Het automatische koppelen (K1), en de kennisgeving per e-mail (ADR-0031).
+  systeem: ['persoon koppelen', 'kennisgeving sturen', ...WMO_DOELEN_PER_ROL.systeem],
   // Teams, medewerkers en lidmaatschappen inrichten (R-023, ADR-0035).
   beheerder: ['toegang inrichten'],
   // De beheerrol: teams als testgegevens (lokaal.sh, de testdrivers), en back-up en herstel (ADR-0035, BH7), en het

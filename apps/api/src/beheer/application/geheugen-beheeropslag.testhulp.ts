@@ -58,7 +58,7 @@ export class GeheugenBeheeropslag implements Beheertransacties {
           .map((l) => ({ ...l, naam: s.medewerkers.find((m) => m.id === l.medewerker)?.naam ?? null })),
       medewerkers: async () => s.medewerkers.map((m) => ({ ...m })),
       medewerker: async (id) => s.medewerkers.find((m) => m.id === id),
-      openMeldingen: async (team, medewerker) => s.open[`${team}|${medewerker}`] ?? 0,
+      openWerk: async (team, medewerker) => s.open[`${team}|${medewerker}`] ?? 0,
       maakTeam: async (team) => {
         eis(`team:${team.id}`);
         s.teams.push({ ...team });

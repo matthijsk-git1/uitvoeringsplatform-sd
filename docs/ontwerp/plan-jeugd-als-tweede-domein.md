@@ -834,3 +834,4 @@ Voorlopige hypothesen, niet onderzocht en niet gebouwd [A]:
 | 2026-12-22 | Akkoord op ADR-0042: eigen context, rollen, doelen en teams | Matthijs |
 | 2026-12-22 | Akkoord op ADR-0043: de bevoegdheid per handeling, en `namens` in de audit | Matthijs |
 | 2026-12-22 | Kind kiezen met een uitgerekende sleutel in plaats van een opgeslagen persoon: voorstel in ADR-0043, optie 2A | Claude Code |
+| 2026-12-22 | J2: de poort `Gezagsbron` en de verhuizing van de kalender gaan naar J3, waar ze voor het eerst gebruikt worden | Claude Code |

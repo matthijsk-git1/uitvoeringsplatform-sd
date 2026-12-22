@@ -1,7 +1,7 @@
 import type { AuditRegel } from '../../audit/audittrail.js';
 import { metAuditBijBezet } from '../../wmo-melding/application/melding-bezet.js';
-import type { Doel } from '../../wmo-melding/domain/doel.js';
-import { toetsDoel } from '../../wmo-melding/domain/rol-doel.js';
+import type { Doel } from '../../autorisatie/domain/doel.js';
+import { toetsDoel } from '../../autorisatie/domain/rol-doel.js';
 import { opNaamDanId, type Teamrol } from '../../wmo-melding/domain/team.js';
 import { type Beheerfout, magLidmaatschapEindigen, magLidWorden, toetsNaam } from '../domain/beheer.js';
 import type { Beheerder, Beheeropslag, Beheertransacties, LidRij } from './poorten.js';
@@ -183,7 +183,7 @@ export class TeamsBeheren {
       await opslag.vergrendelTeam(team);
       const gevonden = await opslag.team(team);
       if (gevonden === undefined) return { weigering: 'niet gevonden' };
-      const open = invoer.rol === 'consulent' ? await opslag.openMeldingen(team, invoer.medewerker) : 0;
+      const open = invoer.rol === 'consulent' ? await opslag.openWerk(team, invoer.medewerker) : 0;
       const fout = magLidmaatschapEindigen(invoer, await opslag.leden([team]), open);
       if (fout !== null) return { weigering: fout };
       await opslag.beeindigLid(team, invoer.medewerker, invoer.rol);

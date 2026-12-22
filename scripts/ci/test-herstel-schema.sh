@@ -77,7 +77,9 @@ schrijf_via_api() { # merkteken, actortypes...
     try {
       for (const actortype of soorten) {
         await new Audittrail(databases).schrijf(gemeente, { actor: 'proef-' + actortype, actortype,
-          handeling: 'raadplegen', objecttype: 'melding', objectId: merkteken, doel: 'onderzoek' });
+          handeling: 'raadplegen', objecttype: 'melding', objectId: merkteken, doel: 'onderzoek',
+          // Een ouder handelt namens een kind (ADR-0043, migratie 0043): ook die waarde overleeft het herstel.
+          ...(actortype === 'persoon' && { namens: merkteken + '-KIND' }) });
       }
     } finally { await databases.onModuleDestroy(); }" "$PWD/apps/api/dist" "$proef_gemeente" "$@"
 }
@@ -184,6 +186,8 @@ herstel_vanaf() { # stand van de back-up, omschrijving
   geval "herstel meldt de stand van de back-up" "$(echo "$uitvoer" | grep -c ": stand van de back-up $1$")" 1
   geval "elke regel van na de back-up staat er nog, met dezelfde inhoud" "$(regels_na "$max_back_up" "$max_na")" \
     "$regels_voor"
+  geval "de regel met namens staat er nog, met het kind" \
+    "$(sql_proef "select count(*) from audit where namens = '$merkteken-KIND' and actor = 'proef-persoon'")" 1
   geval "herstel meldt de bewaarde regels" "$(echo "$uitvoer" | sed -n 's/^.*: bewaard //p')" "$aantal"
   geval "geen regel wijkt af" "$(echo "$uitvoer" | sed -n 's/^.*: afwijkend //p')" 0
   geval "herstel meldt de voorkeur" "$(echo "$uitvoer" | grep -c ": voorkeur $merkteken-P$")" 1

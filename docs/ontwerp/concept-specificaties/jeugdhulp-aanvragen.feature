@@ -1,139 +1,179 @@
 # language: nl
-# CONCEPT van Claude Code (2026-12-22) ter goedkeuring door Matthijs. Er is nog niets gebouwd.
-# Regels: R-037 tot en met R-046 in docs/context/jeugd/regels.md. Cases: V-J1 tot en met V-J24 in
-# docs/context/jeugd/wacht-op-plan/. Plan: docs/ontwerp/plan-jeugd-als-tweede-domein.md.
-#
-# Personen, allemaal verzonnen: Olga, Pim en Zeger (ouders), Kai (het kind, elf jaar of jonger), Jasmijn en Jelle
-# (jeugdconsulenten), Joost (jeugdteamleider) en Jamila (jeugdbesluitvormer). Fatima is consulent voor de Wmo.
-# [Q] Welke testpersonen met een test-BSN dit worden, kiest stap J3.
-# Het gezag is een testgegeven: de nagebootste gezagsbron krijgt per scenario een antwoord.
-#
-# Voorstel voor de browser: scenario 1, 2, 4, 8 en 12. De andere alleen via de API.
+# CONCEPT van Claude Code (2026-12-22, bijgewerkt bij stap J10), ter goedkeuring door Matthijs.
+#   niet goedgekeurd: Matthijs zet dit bestand zelf in tests/specificaties/, met het script dat Claude daarvoor maakt.
+# Bron: docs/context/jeugd/regels.md (R-037 tot en met R-047), met per regel de openbare bron; ADR-0042 tot en met
+#   ADR-0044. Concept-cases: V-J1 tot en met V-J25 in docs/context/jeugd/wacht-op-plan/. Elk scenario noemt de zijne.
+# De mensen: Karolien, Karel, Edwina en Ewald (ouders) en Kyona en Esmee (kinderen) zijn gefingeerde personen uit de
+#   testset van RvIG (B-030). Jasmijn en Jelle zijn jeugdconsulent, Joost is teamleider van het Jeugdteam, Jamila is
+#   jeugdbesluitvormer, Fatima is consulent voor de Wmo.
+# Het gezag is een testgegeven: de nagebootste gezagsbron zegt per scenario wat het scenario noemt (ADR-0043). Er gaat
+#   niets echt naar buiten: ook de keten is nagebootst (ADR-0044).
+# Een aanvraag toewijzen aan Jasmijn is een testgegeven; toewijzen en herverdelen zelf toetst het laatste scenario.
+# Via de browser (ADR-0006): "Een ouder met gezag vraagt jeugdhulp aan", "Een ouder zonder gezag ziet niets", "Het gezag
+#   eindigt terwijl de ouder is ingelogd", "Een toekenning van jeugdhulp vaststellen en bekendmaken" en
+#   "Het jeugddossier sluiten". De andere alleen via de API; de redenen per scenario staan in tests/scenarios.ts.
+# De testgebruikers zijn gedeeld (LES-0011): elk scenario toetst alleen bij zijn eigen aanvraag.
+# Gewijzigd ten opzichte van het concept van 2026-12-22 (stap J1):
+# - De verzonnen namen zijn testinwoners geworden.
+# - "Geen e-mail als het gezag is geëindigd" (V-J15) is eruit: de kennisgever draait naast de specificaties elke seconde
+#   een ronde, dus het scenario kan niet zeker weten dat het gezag eindigt vóór de mail. De integratietest
+#   jeugd-gezamenlijk-gezag doet zelf de ronde en toetst het wel.
+# - Wat de e-mail over het besluit noemt, is een eigen scenario geworden: bij de run via de browser draait geen
+#   kennisgever.
+# - Dat het portaal naar de gemeente verwijst en dat de start van de hulp niet bekend is, staat alleen op het scherm; de
+#   componenttests toetsen het. Bij het sluiten staat hier wel tot wanneer bezwaar kan.
 
 Functionaliteit: Jeugdhulp aanvragen voor een kind
   Een ouder met gezag vraagt jeugdhulp aan voor een kind. De gemeente beoordeelt en besluit, en de aanbieder krijgt de
   opdracht. Wie geen gezag heeft, ziet niet dat er iets loopt.
 
-  # 1. R-037, R-038, R-039. B-007 art. 4:13, B-057 art. 1:253i lid 3. V-J1.
+  Achtergrond:
+    Gegeven gemeente "Vlietdorp" en gemeente "Heuvelstad"
+    En inwoner "Karolien" woont in gemeente "Vlietdorp"
+    En inwoner "Karel" woont in gemeente "Vlietdorp"
+    En inwoner "Edwina" woont in gemeente "Vlietdorp"
+    En inwoner "Ewald" woont in gemeente "Vlietdorp"
+    En consulent "Fatima" werkt voor gemeente "Vlietdorp"
+    En gemeente "Vlietdorp" heeft een Jeugdteam met teamleider "Joost" en de jeugdconsulenten "Jasmijn" en "Jelle"
+    En jeugdbesluitvormer "Jamila" werkt voor gemeente "Vlietdorp"
+    En "Karolien" heeft als enige het gezag over "Kyona"
+    En "Edwina" en "Ewald" hebben samen het gezag over "Esmee"
+
+  # --- De ouder in het portaal (R-037 tot en met R-039) ---------------------------------
+
+  # R-037, R-038, R-039; B-007 art. 4:13, B-057 art. 1:253i lid 3 [F]. V-J1.
   Scenario: Een ouder met gezag vraagt jeugdhulp aan
-    Gegeven Olga heeft als enige het gezag over Kai
-    Als Olga jeugdhulp aanvraagt voor Kai
-    Dan krijgt Olga een bevestiging met de dag van ontvangst en de uiterste beslisdatum
+    Als "Karolien" jeugdhulp aanvraagt voor "Kyona"
+    Dan krijgt "Karolien" een bevestiging met de dag van ontvangst en de uiterste beslisdatum
     En noemt de bevestiging de vertrouwenspersoon
-    En ziet Olga de aanvraag bij haar zaken
+    En staat de aanvraag jeugdhulp bij de zaken van "Karolien"
 
-  # 2. R-037, R-039. B-057 art. 1:245 en 1:377c, B-064. V-J5.
+  # R-037, R-039; B-057 art. 1:245 en 1:377c, B-064 [F]. V-J5.
   Scenario: Een ouder zonder gezag ziet niets
-    Gegeven Olga heeft als enige het gezag over Kai
-    En Olga heeft jeugdhulp aangevraagd voor Kai
-    Als Zeger de aanvraag probeert te openen
-    Dan krijgt Zeger hetzelfde antwoord als bij een zaak die niet bestaat
-    En kan Zeger geen jeugdhulp aanvragen voor Kai
-    En krijgt Olga geen bericht over de poging
+    Gegeven "Karolien" heeft jeugdhulp aangevraagd voor "Kyona"
+    Als "Karel" die aanvraag jeugdhulp probeert te openen
+    Dan krijgt "Karel" hetzelfde antwoord als bij een aanvraag die niet bestaat
+    En kan "Karel" geen jeugdhulp aanvragen voor "Kyona"
+    En heeft "Karolien" geen bericht over die poging
+    En staat in de audittrail van gemeente "Vlietdorp" dat "Karel" de aanvraag jeugdhulp niet mocht openen
 
-  # 3. R-039. B-067. V-J3.
+  # R-039; B-067 [F]. V-J3.
   Scenario: Het gezag is niet te bepalen
-    Gegeven van Kai is niet te bepalen wie het gezag heeft
-    Als Olga jeugdhulp wil aanvragen voor Kai
-    Dan kan dat niet in het portaal en verwijst het portaal naar de gemeente
-    En is er geen aanvraag
+    Gegeven "Karolien" wil jeugdhulp aanvragen voor "Kyona"
+    Als niet meer te bepalen is wie het gezag heeft over "Kyona"
+    Dan kan "Karolien" geen jeugdhulp aanvragen voor "Kyona"
+    En is er geen aanvraag jeugdhulp voor "Kyona" bij gekomen
 
-  # 4. R-039. B-020 art. 32. V-J7.
+  # R-039; B-020 art. 32 [F]. V-J7.
   Scenario: Het gezag eindigt terwijl de ouder is ingelogd
-    Gegeven Olga heeft als enige het gezag over Kai
-    En Olga bekijkt haar aanvraag voor Kai
-    Als het gezag van Olga eindigt
-    Dan kan Olga de aanvraag niet meer openen
-    En staat de aanvraag niet meer bij haar zaken
+    Gegeven "Karolien" heeft jeugdhulp aangevraagd voor "Kyona"
+    En "Karolien" bekijkt haar aanvraag jeugdhulp
+    Als het gezag over "Kyona" overgaat van "Karolien" naar "Karel"
+    Dan kan "Karolien" de aanvraag jeugdhulp niet meer openen
+    En staat de aanvraag jeugdhulp niet bij de zaken van "Karolien"
 
-  # 5. R-039, R-042. B-020 art. 32. V-J24.
+  # R-039, R-042; B-020 art. 32 [F]. V-J24.
   Scenario: Het gezag eindigt voordat de ouder een document ophaalt
-    Gegeven Olga ziet een gedeeld document bij haar aanvraag voor Kai
-    Als het gezag van Olga eindigt
-    Dan kan Olga het document niet ophalen
+    Gegeven "Karolien" heeft jeugdhulp aangevraagd voor "Kyona"
+    En "Jasmijn" heeft bij die aanvraag jeugdhulp een document gedeeld
+    En "Karolien" ziet dat document bij haar aanvraag jeugdhulp
+    Als het gezag over "Kyona" overgaat van "Karolien" naar "Karel"
+    Dan kan "Karolien" dat document niet ophalen
 
-  # 6. R-040. B-057 art. 1:253i lid 1. V-J9.
+  # --- De andere ouder (R-040) ------------------------------------------------------------
+
+  # R-040; B-057 art. 1:253i lid 1 [F]. V-J9.
   Scenario: Zonder uitkomst over de andere ouder komt er geen besluit
-    Gegeven Olga en Pim hebben samen het gezag over Kai
-    En Jasmijn heeft een toekenning voor Kai aangeboden
-    Als Jamila de toekenning wil vaststellen
-    Dan kan dat niet omdat over de andere ouder nog niets is vastgelegd
+    Gegeven "Jasmijn" heeft een toekenning aangeboden op de aanvraag van "Edwina" voor "Esmee"
+    Als "Jamila" de toekenning van jeugdhulp probeert vast te stellen
+    Dan wordt dat geweigerd omdat over de andere ouder nog niets is vastgelegd
+    En heeft "Edwina" geen besluit bij de berichten
 
-  # 7. R-040. B-057 art. 1:253i lid 1 en 1:253a. V-J10.
+  # R-040; B-057 art. 1:253i lid 1 en 1:253a [F]. V-J10.
   Scenario: De andere ouder heeft bezwaar
-    Gegeven Olga en Pim hebben samen het gezag over Kai
-    En Jasmijn heeft een toekenning voor Kai aangeboden
-    Als Jasmijn vastlegt dat Pim bezwaar heeft
-    Dan kan Jamila de toekenning niet vaststellen
-    En heeft Jasmijn een taak over de andere ouder
-    En ziet Olga alleen dat de aanvraag in behandeling is
+    Gegeven "Jasmijn" heeft een toekenning aangeboden op de aanvraag van "Edwina" voor "Esmee"
+    En "Jasmijn" heeft vastgelegd dat "Ewald" bezwaar heeft
+    Als "Jamila" de toekenning van jeugdhulp probeert vast te stellen
+    Dan wordt dat geweigerd omdat de andere ouder bezwaar heeft
+    En heeft "Jasmijn" bij de aanvraag jeugdhulp een taak "andere ouder"
+    En ziet "Edwina" bij haar aanvraag jeugdhulp niets over "Ewald" of een bezwaar
 
-  # 8. R-043. B-007 art. 3:41, 6:7 en 2:10. V-J14.
-  Scenario: Een toekenning vaststellen en bekendmaken
-    Gegeven Olga heeft als enige het gezag over Kai
-    En Jasmijn heeft een toekenning voor Kai aangeboden
-    Als Jamila de toekenning vaststelt
-    Dan heeft Olga een bericht met de beschikking en de laatste dag voor bezwaar
-    En noemt de e-mail aan Olga Kai en Jeugd niet
-    En is het dossier nog open
+  # --- Het besluit (R-043) ----------------------------------------------------------------
 
-  # 9. R-039, R-043. B-020 art. 32. V-J15.
-  Scenario: Geen e-mail als het gezag is geëindigd
-    Gegeven Jamila heeft een toekenning voor Kai bekendgemaakt aan Olga
-    En de e-mail aan Olga is nog niet verstuurd
-    Als het gezag van Olga eindigt
-    Dan krijgt Olga geen e-mail
-    En heeft Jasmijn een taak over de bevoegdheid
+  # R-043; B-007 art. 3:41 en 6:7 [F]. V-J14.
+  Scenario: Een toekenning van jeugdhulp vaststellen en bekendmaken
+    Gegeven "Jasmijn" heeft een toekenning aangeboden op de aanvraag van "Karolien" voor "Kyona"
+    Als "Jamila" de toekenning van jeugdhulp vaststelt
+    Dan heeft "Karolien" een bericht met het besluit voor "Kyona" en de laatste dag voor bezwaar
+    En is het jeugddossier nog open
 
-  # 10. R-044. B-061 OP001 en OP002. V-J16.
+  # R-043; B-007 art. 2:10 [F]; ADR-0031, aanvulling 2026-12-22 [P]. V-J14.
+  Scenario: De e-mail over het besluit noemt het kind en Jeugd niet
+    Gegeven "Karolien" krijgt een e-mail op een eigen adres als er een bericht klaarstaat
+    En "Jasmijn" heeft een toekenning aangeboden op de aanvraag van "Karolien" voor "Kyona"
+    Als "Jamila" de toekenning van jeugdhulp vaststelt
+    Dan krijgt "Karolien" een e-mail die naar het besluit verwijst
+    En noemt geen e-mail aan "Karolien" het kind "Kyona", de aanvraag of jeugdhulp
+
+  # --- De aanbieder (R-044, R-045) --------------------------------------------------------
+
+  # R-044; B-061 OP001 en OP002 [F]. V-J16.
   Scenario: De aanbieder krijgt alleen wat nodig is
-    Gegeven Olga heeft als enige het gezag over Kai
-    Als Jamila een toekenning voor Kai vaststelt
-    Dan krijgt de aanbieder één toewijzing met Kai als cliënt en Olga als gezagsdrager
-    En staan de hulpvraag en de beoordeling niet in de toewijzing
+    Gegeven "Jasmijn" heeft een toekenning aangeboden op de aanvraag van "Karolien" voor "Kyona"
+    Als "Jamila" de toekenning van jeugdhulp vaststelt
+    Dan krijgt de jeugdhulpaanbieder één bericht met "Kyona" als cliënt en "Karolien" als gezagsdrager
+    En staan de hulpvraag, de beoordeling en de motivering niet in dat bericht
 
-  # 11. R-045. B-061 OP286, IV028 en IV066. V-J18.
-  Scenario: Een afgekeurde toewijzing herstellen
-    Gegeven de aanbieder heeft de toewijzing voor Kai afgekeurd
-    Als Jasmijn de toewijzing opnieuw verstuurt
-    Dan krijgt de aanbieder één nieuw bericht met hetzelfde toewijzingsnummer
-    En is de toewijzing geaccepteerd zodra de aanbieder haar goedkeurt
+  # R-045; B-061 OP286, IV028 en IV066 [F]. V-J18.
+  Scenario: Een afgekeurde toewijzing van jeugdhulp herstellen
+    Gegeven de jeugdhulpaanbieder heeft de toewijzing voor "Kyona" op de aanvraag van "Karolien" afgekeurd
+    Als "Jasmijn" de toewijzing van jeugdhulp opnieuw verstuurt en de aanbieder haar goedkeurt
+    Dan heeft de jeugdhulpaanbieder een tweede bericht met hetzelfde toewijzingsnummer
+    En ziet "Jasmijn" dat de toewijzing van jeugdhulp is geaccepteerd
+    En heeft "Jasmijn" bij de aanvraag jeugdhulp geen taken
 
-  # 12. R-046. B-052, 8.1.2. V-J20.
-  Scenario: Het dossier sluiten
-    Gegeven de aanbieder heeft de toewijzing voor Kai geaccepteerd
-    En er staat niets meer open
-    Als Jasmijn het dossier sluit
-    Dan staat bij het dossier dat het twintig jaar bewaard blijft
-    En staat erbij dat de start van de hulp niet bekend is
+  # --- Het dossier (R-046) ----------------------------------------------------------------
 
-  # 13. R-046. V-J20.
-  Scenario: Een dossier met een open taak sluiten kan niet
-    Gegeven bij de aanvraag voor Kai staat nog een taak open
-    Als Jasmijn het dossier wil sluiten
-    Dan kan dat niet en ziet Jasmijn wat er nog openstaat
+  # R-046; B-052, 8.1.2 [F]. V-J20.
+  Scenario: Het jeugddossier sluiten
+    Gegeven de jeugdhulpaanbieder heeft de toewijzing voor "Kyona" op de aanvraag van "Karolien" geaccepteerd
+    En er is geen e-mail over die aanvraag jeugdhulp meer te versturen
+    Als "Jasmijn" het jeugddossier sluit
+    Dan staat bij het jeugddossier dat het twintig jaar bewaard blijft
+    En staat erbij tot wanneer er bezwaar tegen het besluit kan
 
-  # 14. R-041. B-020 art. 5 lid 1, P7. V-J21.
+  # R-046 [P]. V-J20.
+  Scenario: Een jeugddossier met een open taak sluiten kan niet
+    Gegeven de jeugdhulpaanbieder heeft de toewijzing voor "Kyona" op de aanvraag van "Karolien" afgekeurd
+    Als "Jasmijn" het jeugddossier probeert te sluiten
+    Dan wordt dat geweigerd en staat erbij dat er nog een taak open is
+    En is het jeugddossier nog open
+
+  # --- Wmo en Jeugd naast elkaar, en herverdelen (R-041) ----------------------------------
+
+  # R-041; B-020 art. 5 lid 1 [F]; P7 van ADR-0042. V-J21.
   Scenario: De Wmo ziet niets van Jeugd
-    Gegeven Olga heeft een Wmo-zaak bij Fatima en een aanvraag jeugdhulp bij Jasmijn
-    Als Fatima de aanvraag jeugdhulp probeert te openen
-    Dan krijgt Fatima hetzelfde antwoord als bij een zaak die niet bestaat
-    En staat er in het werk van Fatima niets over Jeugd
+    Gegeven "Karolien" heeft een melding voor de Wmo bij "Fatima" en een aanvraag jeugdhulp voor "Kyona" bij "Jasmijn"
+    Als "Fatima" de aanvraag jeugdhulp probeert te openen
+    Dan krijgt "Fatima" hetzelfde antwoord als bij een aanvraag die niet bestaat
+    En staat in het werk van "Fatima" de melding wel en de aanvraag jeugdhulp niet
 
-  # 15. R-041. B-020 art. 5 lid 1, P7. V-J21.
+  # R-041; B-020 art. 5 lid 1 [F]; P7 van ADR-0042. V-J21.
   Scenario: Jeugd ziet niets van de Wmo
-    Gegeven Olga heeft een Wmo-zaak bij Fatima en een aanvraag jeugdhulp bij Jasmijn
-    Als Jasmijn de Wmo-zaak probeert te openen
-    Dan krijgt Jasmijn hetzelfde antwoord als bij een zaak die niet bestaat
+    Gegeven "Karolien" heeft een melding voor de Wmo bij "Fatima" en een aanvraag jeugdhulp voor "Kyona" bij "Jasmijn"
+    Als "Jasmijn" de melding voor de Wmo probeert te openen
+    Dan krijgt "Jasmijn" hetzelfde antwoord als bij een melding die niet bestaat
+    En staat in het werk van "Jasmijn" de aanvraag jeugdhulp wel en de melding niet
 
-  # 16. R-041. V-J11.
-  Scenario: Herverdelen terwijl iemand aan het werk is
-    Gegeven Jasmijn werkt aan de beoordeling voor Kai
-    Als Joost de aanvraag aan Jelle geeft
-    Dan kan Jasmijn haar beoordeling niet meer opslaan
-    En staan de open taken bij Jelle
+  # R-041, R-042 [P]. V-J11.
+  Scenario: Een aanvraag jeugdhulp herverdelen terwijl iemand eraan werkt
+    Gegeven "Jasmijn" beoordeelt de aanvraag van "Edwina" voor "Esmee"
+    En "Jasmijn" heeft vastgelegd dat "Ewald" niet is bereikt
+    Als teamleider "Joost" de aanvraag jeugdhulp van "Jasmijn" aan "Jelle" geeft
+    Dan kan "Jasmijn" haar beoordeling niet meer opslaan
+    En heeft "Jelle" bij de aanvraag jeugdhulp een taak "andere ouder"
 
   # Niet opgenomen, met de reden:
   # - V-J2 (beslisdatum op een feestdag) en V-J8 (twaalf jaar): vaste datums; de API leest de echte klok (ADR-0015).
-  # - V-J4 (bron ligt stil), V-J6 (blokkade), V-J12, V-J13, V-J17 en V-J19: in de unit- en integratietests.
+  # - V-J4 (bron ligt stil), V-J6 (blokkade), V-J12, V-J13, V-J15, V-J17, V-J19 en V-J25: in de unit- en integratietests.
   # - V-J22 (vernietigen): een integratietest van archief. V-J23 (andere gemeente): in de routetest, voor elke route.

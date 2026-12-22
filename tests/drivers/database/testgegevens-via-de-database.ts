@@ -240,7 +240,8 @@ function database(gemeente: string): Kysely<Schema> {
 }
 
 const beheerdatabases = new Map<string, Kysely<Schema>>();
-function alsBeheerder(gemeente: string): Kysely<Schema> {
+/** Ook voor de testgegevens van Jeugd (`jeugdtestgegevens.ts`): dezelfde verbindingen, dicht met `sluitDatabases`. */
+export function alsBeheerder(gemeente: string): Kysely<Schema> {
   const bestaand = beheerdatabases.get(gemeente);
   if (bestaand) return bestaand;
   const nieuw = new Kysely<Schema>({
@@ -857,7 +858,7 @@ export async function legHulpvraagVastAlsTestgegeven(
   if (gewijzigd.numUpdatedRows !== 1n) throw new Error(`${melding} bestaat niet in ${gemeente}`);
 }
 
-const medewerkerId = (medewerker: string): Promise<string> =>
+export const medewerkerId = (medewerker: string): Promise<string> =>
   gebruikerId(gemeenteVan(medewerker), gebruikersnaam(medewerker));
 
 /**

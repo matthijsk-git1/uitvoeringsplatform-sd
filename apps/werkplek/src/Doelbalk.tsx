@@ -170,6 +170,31 @@ export const DOELEN = {
       'concept (Wmo 2015, art. 5.1.1 lid 1, voor art. 2.3.5; R-030).',
     audit: 'Elke zaak die je ziet komt met dit doel in de audittrail, vaststellen en bekendmaken ook.',
   },
+  // Jeugd (R-041 van jeugd): `GET /jeugd/werkvoorraad`, `GET /jeugd/aanvragen/:id` en oppakken schrijven `jeugdhulp
+  // beoordelen` (jeugdzaken-behandelen.ts); `GET /jeugd/teams` en toewijzen `jeugd werk verdelen` (jeugdwerk-verdelen.ts).
+  // Nagekeken op 2026-12-22. De grondslag volgt jeugd-doelen.ts: B-024 art. 7.4.0 lid 1, voor art. 2.3. Die van `jeugd
+  // werk verdelen` is een open vraag; de balk noemt daarom geen grondslag, zoals bij `werk verdelen`.
+  jeugdwerkvoorraad: {
+    code: 'jeugdhulp beoordelen',
+    uitleg:
+      'Je ziet de aanvragen voor jeugdhulp die aan jou zijn toegewezen (Jeugdwet, art. 7.4.0 lid 1, voor art. 2.3). ' +
+      'Elke aanvraag in de lijst telt als een raadpleging.',
+  },
+  jeugdzaak: {
+    code: 'jeugdhulp beoordelen',
+    uitleg:
+      'Je ziet wat je nodig hebt om deze aanvraag voor jeugdhulp te beoordelen (Jeugdwet, art. 7.4.0 lid 1, voor ' +
+      'art. 2.3).',
+  },
+  jeugdteam: {
+    code: 'jeugd werk verdelen',
+    uitleg:
+      'Je ziet van de aanvragen van jouw Jeugdteams de datums, de stand en bij wie ze liggen, niet de inhoud, en je ' +
+      'verdeelt het werk (R-041 van jeugd).',
+    audit:
+      'Elk team en elke aanvraag in de lijst komt met dit doel in de audittrail, elke toewijzing ook, en een poging die ' +
+      'de API inhoudelijk weigert.',
+  },
 } as const satisfies Record<string, Doel>;
 
 export function Doelbalk({ doel }: { doel: Doel }) {

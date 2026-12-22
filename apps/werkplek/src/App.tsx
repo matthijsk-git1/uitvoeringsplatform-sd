@@ -9,6 +9,9 @@ import { BesluitVoorbereidenScherm } from './BesluitVoorbereidenScherm';
 import { ContactmomentScherm } from './ContactmomentScherm';
 import { type Doel, Doelbalk, DOELEN } from './Doelbalk';
 import { DocumentenScherm } from './DocumentenScherm';
+import { JeugdteamScherm } from './JeugdteamScherm';
+import { JeugdwerkvoorraadScherm } from './JeugdwerkvoorraadScherm';
+import { JeugdzaakScherm } from './JeugdzaakScherm';
 import { Kop } from './Kop';
 import { OverdragenScherm } from './OverdragenScherm';
 import { type Inlogmelding, Startscherm } from './Startscherm';
@@ -121,6 +124,14 @@ const SCHERMEN: readonly Scherm[] = [
     '/besluiten',
   ),
   scherm('/contactmoment', 'consulent', DOELEN.contactmoment, () => <ContactmomentScherm />),
+  // Jeugd (R-041 van jeugd, ADR-0042): een eigen pad per scherm, en nooit een lijst met beide domeinen. Wie alleen een
+  // rol van Jeugd heeft, begint hier; wie in beide werkt, begint bij de Wmo en wisselt in de kop. De zaak heeft geen rol:
+  // de API beslist, met een auditregel.
+  scherm('/', 'jeugdconsulent', DOELEN.jeugdwerkvoorraad, () => <JeugdwerkvoorraadScherm />, '/jeugd'),
+  scherm('/jeugd', 'jeugdconsulent', DOELEN.jeugdwerkvoorraad, () => <JeugdwerkvoorraadScherm />),
+  scherm('/', 'jeugdteamleider', DOELEN.jeugdteam, () => <JeugdteamScherm />, '/jeugd/team'),
+  scherm('/jeugd/team', 'jeugdteamleider', DOELEN.jeugdteam, () => <JeugdteamScherm />),
+  scherm('/jeugd/aanvragen/:id', null, DOELEN.jeugdzaak, ({ parameters }) => <JeugdzaakScherm id={parameters.id} />),
   // Met de rol beheerder (en nooit een andere, BH2) is Beheer het startscherm (R-023, ADR-0035).
   scherm('/', 'beheerder', DOELEN.beheer, () => <BeheerScherm />, '/beheer'),
   scherm('/beheer', 'beheerder', DOELEN.beheer, () => <BeheerScherm />),

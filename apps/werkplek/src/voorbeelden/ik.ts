@@ -16,6 +16,15 @@ export const consulentEnTeamleider: Ik = { gemeente: 'heuvelstad', rollen: ['con
 /** Een beheerder (R-023, ADR-0035): alleen die rol, nooit samen met een andere (BH2). */
 export const beheerder: Ik = { gemeente: 'vlietdorp', rollen: ['beheerder'] };
 
+/** Een jeugdconsulent, zoals Jasmijn in Vlietdorp (R-041 van jeugd, ADR-0042). */
+export const jeugdconsulent: Ik = { gemeente: 'vlietdorp', rollen: ['jeugdconsulent'] };
+
+/** Een teamleider van een Jeugdteam, zoals Joost in Vlietdorp. */
+export const jeugdteamleider: Ik = { gemeente: 'vlietdorp', rollen: ['jeugdteamleider'] };
+
+/** Een consulent die in beide domeinen werkt: de kop wisselt tussen de Wmo en Jeugd. */
+export const consulentInTweeDomeinen: Ik = { gemeente: 'vlietdorp', rollen: ['consulent', 'jeugdconsulent'] };
+
 /** Een medewerker zonder rol voor de werkplek; de API weigert dan elke melding. */
 export const zonderRol: Ik = { gemeente: 'vlietdorp', rollen: [] };
 

@@ -50,8 +50,8 @@ export function JeugdaanvragenLijst() {
               <dl className="uitvoeringsplatform-gegevens">
                 <dt>Aangevraagd</dt>
                 <dd>{a.voorziening}</dd>
-                <dt>Beslissing uiterlijk op</dt>
-                <dd>{datumOfOnbekend(a.beslissing.einddatum)}</dd>
+                <dt>{a.besluit === null ? 'Beslissing uiterlijk op' : 'Besluit van'}</dt>
+                <dd>{a.besluit === null ? datumOfOnbekend(a.beslissing.einddatum) : datum(a.besluit.dagtekening)}</dd>
               </dl>
             </li>
           ))}

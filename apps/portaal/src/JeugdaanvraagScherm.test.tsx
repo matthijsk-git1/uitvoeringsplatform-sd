@@ -2,7 +2,7 @@ import { cleanup, render, screen } from '@testing-library/react';
 import { beforeEach, describe, expect, it } from 'vitest';
 import { App } from './App';
 import { gebruikNepBff } from './test/nep-bff';
-import { jeugdaanvraag } from './voorbeelden/jeugdaanvraag';
+import { jeugdaanvraag, jeugdaanvraagMetBesluit } from './voorbeelden/jeugdaanvraag';
 import { geenJeugddocumenten, jeugddocumenten } from './voorbeelden/jeugddocumenten';
 
 // Eén eigen aanvraag voor jeugdhulp (`/jeugd/aanvragen/:id`, R-039).
@@ -39,6 +39,17 @@ describe('mijn aanvraag voor jeugdhulp (R-039)', () => {
     ]) {
       expect(screen.getByText(tekst)).toBeTruthy();
     }
+  });
+
+  it('na het besluit: de dag en een link naar het besluit, en geen uiterste datum meer (R-043)', async () => {
+    opAanvraag(200, jeugdaanvraagMetBesluit);
+
+    const link = await screen.findByRole('link', { name: 'Lees het besluit' });
+    expect(link.getAttribute('href')).toBe('/berichten/JB-2');
+    expect(screen.getByText('Besluit van').nextElementSibling?.textContent).toBe('14 december 2026');
+    expect(screen.queryByText('Beslissing uiterlijk op')).toBeNull();
+    expect(screen.queryByText(jeugdaanvraag.beslissing.uitleg)).toBeNull();
+    expect(screen.getByText(jeugdaanvraag.vertrouwenspersoon.uitleg)).toBeTruthy();
   });
 
   it('de documenten die de gemeente deelde: de soort, en ophalen als bijlage (R-042)', async () => {

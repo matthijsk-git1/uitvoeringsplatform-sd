@@ -1682,6 +1682,16 @@ Laptop:
 
 ![Berichten, Met een bericht bij elke verstrekte versie van het verslag (R-014) (laptop)](portaal/berichten--met-verslag--laptop.png)
 
+#### Berichten van de Wmo en van Jeugd in één lijst, zonder naam van het kind
+
+Telefoon:
+
+![Berichten, Berichten van de Wmo en van Jeugd in één lijst, zonder naam van het kind (telefoon)](portaal/berichten--twee-domeinen--telefoon.png)
+
+Laptop:
+
+![Berichten, Berichten van de Wmo en van Jeugd in één lijst, zonder naam van het kind (laptop)](portaal/berichten--twee-domeinen--laptop.png)
+
 #### Nog geen berichten
 
 Telefoon:
@@ -1813,6 +1823,26 @@ Telefoon:
 Laptop:
 
 ![Bericht, De beschikking: het besluit, de motivering, bezwaar en namens wie (R-030) (laptop)](portaal/bericht--beschikking--laptop.png)
+
+#### De ontvangstbevestiging van een aanvraag voor jeugdhulp (R-037 van jeugd)
+
+Telefoon:
+
+![Bericht, De ontvangstbevestiging van een aanvraag voor jeugdhulp (R-037 van jeugd) (telefoon)](portaal/bericht--jeugd-ontvangstbevestiging--telefoon.png)
+
+Laptop:
+
+![Bericht, De ontvangstbevestiging van een aanvraag voor jeugdhulp (R-037 van jeugd) (laptop)](portaal/bericht--jeugd-ontvangstbevestiging--laptop.png)
+
+#### Het besluit op een aanvraag voor jeugdhulp, met voor wie, de aanbieder en bezwaar (R-043 van jeugd)
+
+Telefoon:
+
+![Bericht, Het besluit op een aanvraag voor jeugdhulp, met voor wie, de aanbieder en bezwaar (R-043 van jeugd) (telefoon)](portaal/bericht--jeugd-besluit--telefoon.png)
+
+Laptop:
+
+![Bericht, Het besluit op een aanvraag voor jeugdhulp, met voor wie, de aanbieder en bezwaar (R-043 van jeugd) (laptop)](portaal/bericht--jeugd-besluit--laptop.png)
 
 #### Na een herstel uit een back-up: stel uw keuze voor e-mail opnieuw in
 
@@ -1999,6 +2029,16 @@ Telefoon:
 Laptop:
 
 ![Aanvraag voor jeugdhulp, De gemeente deelde een document (R-042) (laptop)](portaal/jeugdaanvraag--met-document--laptop.png)
+
+#### Het besluit is bekendgemaakt: de dag en een link naar het bericht (R-043)
+
+Telefoon:
+
+![Aanvraag voor jeugdhulp, Het besluit is bekendgemaakt: de dag en een link naar het bericht (R-043) (telefoon)](portaal/jeugdaanvraag--met-besluit--telefoon.png)
+
+Laptop:
+
+![Aanvraag voor jeugdhulp, Het besluit is bekendgemaakt: de dag en een link naar het bericht (R-043) (laptop)](portaal/jeugdaanvraag--met-besluit--laptop.png)
 
 #### Bestaat niet, of deze ouder mag nu niet meekijken (404)
 

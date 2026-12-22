@@ -1,5 +1,7 @@
 import {
   beschikking,
+  jeugdbesluit,
+  jeugdontvangstbevestiging,
   ontvangstbevestiging,
   ontvangstbevestigingAanvraag,
   verslagVersie1,
@@ -59,6 +61,21 @@ export const scherm: Scherm = {
       adres: `/berichten/${beschikking.id}`,
       bff: { [api(beschikking.id)]: ok(beschikking) },
       klaar: (pagina) => pagina.getByRole('heading', { level: 1, name: 'Besluit op uw aanvraag' }),
+    },
+    {
+      naam: 'jeugd-ontvangstbevestiging',
+      beschrijving: 'De ontvangstbevestiging van een aanvraag voor jeugdhulp (R-037 van jeugd)',
+      adres: `/berichten/${jeugdontvangstbevestiging.id}`,
+      bff: { [api(jeugdontvangstbevestiging.id)]: ok(jeugdontvangstbevestiging) },
+      klaar: (pagina) => pagina.getByRole('heading', { level: 1, name: 'Uw aanvraag voor jeugdhulp is ontvangen' }),
+    },
+    {
+      naam: 'jeugd-besluit',
+      beschrijving:
+        'Het besluit op een aanvraag voor jeugdhulp, met voor wie, de aanbieder en bezwaar (R-043 van jeugd)',
+      adres: `/berichten/${jeugdbesluit.id}`,
+      bff: { [api(jeugdbesluit.id)]: ok(jeugdbesluit) },
+      klaar: (pagina) => pagina.getByRole('heading', { level: 1, name: 'Besluit op uw aanvraag voor jeugdhulp' }),
     },
     {
       naam: 'voorkeur-opnieuw-instellen',

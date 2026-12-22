@@ -17,8 +17,15 @@ export const jeugdaanvraag: Jeugdaanvraag = {
   voorziening: 'ambulante jeugdhulp',
   datumVanOntvangst,
   beslissing,
+  besluit: null,
   hulpvraag: 'Mijn kind slaapt slecht en wil niet naar school. (synthetisch)',
   instemmingPortaal: true,
   vertrouwenspersoon,
   acuteNood,
+};
+
+/** Het besluit is bekendgemaakt (R-043): de dag, en het bericht waar het in staat. */
+export const jeugdaanvraagMetBesluit: Jeugdaanvraag = {
+  ...jeugdaanvraag,
+  besluit: { dagtekening: '2026-12-14', bericht: 'JB-2' },
 };

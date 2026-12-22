@@ -12,12 +12,14 @@ import { kalenderdatum } from '../../kalender/domain/kalenderdatum.js';
 import { bepaalLopendeTermijn } from '../../wmo-melding/domain/lopende-termijn.js';
 import { BESCHIKKINGTEKST_VELDEN } from '../domain/beschikking.js';
 import type { Toewijzingsbericht } from '../domain/toewijzingsbericht.js';
-import { type Berichtenformaat, OngeldigBericht } from './berichtenformaat.js';
+import { OngeldigBericht } from '../../berichtenverkeer/application/berichtenformaat.js';
+import { KETENVERZENDER } from '../../berichtenverkeer/application/verzendproces.js';
+import type { Berichtenformaat } from './berichtenformaat.js';
 import { BeschikkingVoorbereiden } from './beschikking-voorbereiden.js';
 import { Besluiten } from './besluiten.js';
 import { BeschikkingGeweigerd, GeenRol, StandVeranderd } from './dossier.js';
 import { GeheugenAanvraagopslag } from './geheugen-aanvraagopslag.testhulp.js';
-import { BEKENDGEMAAKT_VELDEN, BeschikkingVaststellen, KETENVERZENDER } from './vaststellen.js';
+import { BEKENDGEMAAKT_VELDEN, BeschikkingVaststellen } from './vaststellen.js';
 
 // Concept-cases GC-144, GC-145, GC-146 en GC-151 tot en met GC-156 (docs/context/wmo-aanvraag/golden-cases/): vaststellen
 // en bekendmaken (R-030). Gemeente Vlietdorp (toets `altijd`) tenzij anders gezegd; ID's synthetisch [A]. M-1 is van

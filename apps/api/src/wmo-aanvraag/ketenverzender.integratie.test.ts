@@ -1,6 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import { type Kysely, sql } from 'kysely';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import type { Keten } from '../berichtenverkeer/application/keten.js';
 import type { Schema } from '../database/schema.js';
 import { leesBeheerConfiguratie, leesConfiguratie, leesKetenverzenderConfiguratie } from '../gemeente/configuratie.js';
 import { type GemeenteId, parseGemeente } from '../gemeente/gemeente.js';
@@ -10,7 +11,7 @@ import { VerzendOpslag } from './adapters/database/verzend-opslag.js';
 import { IwmoBerichten } from './adapters/iwmo/iwmo-berichten.js';
 import { IwmoXsd } from './adapters/iwmo/xsd.js';
 import { aanwijzingUitDatabase, type Gedrag, NagebootsteKeten } from './adapters/keten/nagebootste-keten.js';
-import { Ketenverzender } from './application/ketenverzender.js';
+import { Ketenverzender, type Verzendtransacties } from './application/ketenverzender.js';
 import type { Toewijzingsbericht } from './domain/toewijzingsbericht.js';
 
 // De verzender tegen de echte database, als de rol ketenverzender_<gemeente> (R-032, R-033; ADR-0038, optie 4A en
@@ -420,6 +421,51 @@ describe('de verzender als ketenverzender_<gemeente> (ADR-0038, optie 4A)', () =
     });
 
     expect(uitkomst).toBe('tweede sloeg over');
+  });
+
+  it('twee verzendrondes tegelijk: het bericht gaat één keer weg, met één poging en één verstrekking (KB-T1, ADR-0044)', async () => {
+    const { bericht } = await berichtInWachtrij();
+    const echt = new NagebootsteKeten(xsd, berichten, aanwijzingUitDatabase(databases), () => '2027-02-16');
+    let aangeboden = 0;
+    let isBezig = () => {};
+    const bezig = new Promise<void>((klaar) => (isBezig = klaar));
+    let laatLos = () => {};
+    const vrij = new Promise<void>((klaar) => (laatLos = klaar));
+    // De keten houdt het antwoord op dit ene bericht vast tot de andere ronde klaar is.
+    const traag: Keten = {
+      biedAan: async (gemeente, b) => {
+        if (b.id === bericht) {
+          aangeboden += 1;
+          isBezig();
+          await vrij;
+        }
+        return echt.biedAan(gemeente, b);
+      },
+      haalRetourOp: (gemeente, b) => echt.haalRetourOp(gemeente, b),
+    };
+    const eerste = new Ketenverzender(opslag, traag, berichten).ronde(vlietdorp, NU);
+    await bezig;
+
+    // De eerste heeft het slot en is nog bezig: de tweede ziet het bericht in de wachtrij en slaat het over.
+    expect(await opslag.teVersturen(vlietdorp, NU, 300)).toContain(bericht);
+    await new Ketenverzender(opslag, traag, berichten).ronde(vlietdorp, NU);
+    expect(await pogingen(bericht)).toEqual([]);
+    laatLos();
+    await eerste;
+    // Ook een derde ronde met een lijst van vóór het slot biedt het niet nog eens aan.
+    const oudeLijst: Verzendtransacties = {
+      teVersturen: async () => [bericht],
+      wachtendOpRetour: async () => [],
+      metSlot: (gemeente, id, werk) => opslag.metSlot(gemeente, id, werk),
+    };
+    await new Ketenverzender(oudeLijst, traag, berichten).ronde(vlietdorp, NU);
+
+    expect(aangeboden).toBe(1);
+    expect(await pogingen(bericht)).toEqual([{ volgnummer: 1, uitkomst: 'aangenomen' }]);
+    expect((await audit(bericht)).map((r) => r.handeling)).toEqual([
+      'verstrekken aan aanbieder',
+      'retourbericht verwerken',
+    ]);
   });
 
   it('de database weigert een tweede poging `aangenomen` en een tweede retourbericht (K4)', async () => {

@@ -5,7 +5,7 @@ import type { Beschikkingtekst } from '../domain/beschikking.js';
 import type { Conceptinhoud, Toetsinstelling, Toetsuitkomst } from '../domain/conceptbeschikking.js';
 import type { BerichtVanToewijzing } from '../domain/opnieuw-versturen.js';
 import type { ProductVanGemeente, Toewijzing } from '../domain/toewijzing.js';
-import type { Berichtstand } from '../domain/verzending.js';
+import type { Berichtstand } from '../../berichtenverkeer/domain/verzending.js';
 import type { Aanvraagopslag, OpgeslagenAanvraag } from './aanvraagopslag.js';
 
 // Poort voor de conceptbeschikking, de toets en de beschikking (R-028, R-029, R-030; ADR-0037, optie 2A): vijf tabellen waar alleen aan

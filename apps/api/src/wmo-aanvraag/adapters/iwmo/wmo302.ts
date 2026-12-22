@@ -1,5 +1,5 @@
 import type { XmlDocument } from 'libxml2-wasm';
-import type { Retourbericht } from '../../domain/toewijzingsbericht.js';
+import type { Retourbericht } from '../../../berichtenverkeer/domain/retourbericht.js';
 import { SUBVERSIE, VERSIE } from './wmo301.js';
 import { type Knoop, document } from './xml.js';
 import { BASISSCHEMA_NS, BERICHTEN } from './xsd.js';

@@ -17,7 +17,7 @@ import {
   type Toetsinstelling,
   type Toetsuitkomst,
 } from '../../domain/conceptbeschikking.js';
-import { standVan } from '../../domain/verzending.js';
+import { standVan } from '../../../berichtenverkeer/domain/verzending.js';
 
 // De aanvraag, de conceptbeschikking en de toets in één transactie per gemeente (R-025, R-028, R-029; ADR-0037). De
 // app-rol voegt alleen toe (migratie 0029); de stand wordt afgeleid in de applicatielaag. De

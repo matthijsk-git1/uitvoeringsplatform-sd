@@ -1,7 +1,8 @@
 import { eersteWerkdagVanaf, geenWerkdagVolgensAtw } from '../../kalender/domain/feestdagen.js';
 import { type Kalenderdatum, plusDagen } from '../../kalender/domain/kalenderdatum.js';
 
-// R-032 De retourtermijn (docs/context/wmo-aanvraag/regels.md).
+// R-032 De retourtermijn (docs/context/wmo-aanvraag/regels.md). Voor Jeugd dezelfde termijn, op B-061 OP090 (R-045 in
+// docs/context/jeugd/regels.md); daarom gedeeld (ADR-0044, optie 1A).
 // - [F] B-002, iWmo 3.2 OP090: op elk bericht volgt binnen drie werkdagen na ontvangst een retourbericht; wie het
 //   heenbericht stuurde, merkt zelf op dat het ontbreekt.
 // - [P] K2: een werkdag is maandag tot en met vrijdag, behalve de feestdagen uit de feestdagentabel van R-001; wat een

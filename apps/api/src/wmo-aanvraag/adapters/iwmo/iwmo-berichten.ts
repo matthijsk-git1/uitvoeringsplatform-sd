@@ -1,5 +1,7 @@
-import { type Berichtenformaat, OngeldigBericht } from '../../application/berichtenformaat.js';
-import type { Retourbericht, Toewijzingsbericht } from '../../domain/toewijzingsbericht.js';
+import { OngeldigBericht } from '../../../berichtenverkeer/application/berichtenformaat.js';
+import type { Retourbericht } from '../../../berichtenverkeer/domain/retourbericht.js';
+import type { Berichtenformaat } from '../../application/berichtenformaat.js';
+import type { Toewijzingsbericht } from '../../domain/toewijzingsbericht.js';
 import { schrijfWmo301 } from './wmo301.js';
 import { type Retour, leesWmo302, schrijfWmo302 } from './wmo302.js';
 import { OngeldigTeken } from './xml.js';

@@ -28,3 +28,5 @@ paths:
   portaal), gebruik dan een testgebruiker die het al heeft (LES-0011). Hetzelfde geldt voor een
   gedeelde teller of limiet, zoals de inloglimiet per adres: een controle rekent niet op een vers venster, maar
   slaagt vanuit elke beginstand die een eerdere stap kan achterlaten (LES-0011).
+- Vergelijk geen lijst uit de database op volgorde als die uit `order by` op tekst komt: die volgorde hangt af van de
+  taalinstelling, en die verschilt tussen CI en een lokale postgres. Sorteer in de test (LES-0021).

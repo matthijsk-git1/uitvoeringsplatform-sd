@@ -44,14 +44,14 @@ voorstel, [A] aanname, [Q] open vraag.
 | JG-I3 | G1 | De aanvrager ziet iets van de andere ouder | Portaal kent alleen "in behandeling"; geen naam, adres of uitkomst in een antwoord | J5 | V-J9, V-J10; lijst van velden per antwoord |
 | JG-I4 | G4 | Een huisgenoot of ex leest de mail | Geen kind, zaak of "Jeugd" in onderwerp of tekst; toets vóór elke poging | J6 | V-J14, V-J15; lijst van woorden die niet mogen |
 | JG-I5 | G5 | Een geheim adres gaat naar de aanbieder en via die naar de andere ouder | Adres van de gezagsdrager alleen als het gelijk is aan dat van het kind; anders een mens; OP003 | J8 | V-J16 |
-| JG-I6 | G3 | Een Wmo-collega ziet een Jeugdzaak via zoeken, teller, taak of `/besluiten` | Eigen rollen, tabellen en routes; geen telling over domeinen heen | J4 | V-J21, elke route met elke rol |
+| JG-I6 | G3 | Een Wmo-collega ziet een Jeugdzaak via zoeken, teller, taak of `/besluiten` | Eigen rollen, tabellen en routes; geen telling over domeinen heen | J4, gebouwd | V-J21, elke route met elke rol; `jeugd-werkplek.integratie.test.ts` |
 | JG-I7 | G6 | Beheer of vernietigen verraadt een Jeugdzaak | Antwoord alleen ja of nee, zonder domein; geen reden in de uitvoer | J2, gebouwd | V-J22; tekst van de weigering bij beheer |
 | JG-I8 | G1, G3 | Een aanvraag voor een al bekende persoon gaat merkbaar anders | Zelfde antwoord en zelfde stappen | J3, gebouwd | met en zonder bestaande Wmo-persoon |
 | JG-I9 | alle | De hulpvraag of het antwoord over gezag staat in een log of foutmelding | Vaste foutteksten; geen invoer in excepties | J3, gebouwd | een merkwoord in elk vrij veld, daarna zoeken in log, audit, mail en XML |
 | JG-D1 | G2 | De bron ligt stil en niemand kan meer iets | Portaal dicht, werkplek open; mail en verzending blijven klaarstaan | J3, gebouwd | V-J4 |
 | JG-D2 | G1 | Veel verzoeken om kinderen of nummers te raden | De bestaande inloglimiet; geen verschil tussen antwoorden | J3, gebouwd | V-J5 |
 | JG-D3 | G5 | Een fout in de verzending van Jeugd houdt de Wmo tegen, of andersom | Elk domein een eigen ronde; een fout stopt alleen die | J7 | een domein dat faalt |
-| JG-E1 | G3 | Een dubbelrol geeft samen meer dan elk apart | Het doel bepaalt het domein; elke query blijft binnen één domein | J4 | V-J21 |
+| JG-E1 | G3 | Een dubbelrol geeft samen meer dan elk apart | Het doel bepaalt het domein; elke query blijft binnen één domein | J4, gebouwd | V-J21; wie in beide werkt, ziet per lijst één domein |
 | JG-E2 | G2 | Iemand zet de toets uit bij een storing of voor een demo | Geen instelling om hem uit te zetten; de nagebootste bron start niet zonder expliciete keuze | J3, gebouwd | configuratie zonder bron: API start niet |
 
 ## Wat blijft over

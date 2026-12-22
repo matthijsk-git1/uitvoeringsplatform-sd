@@ -203,7 +203,7 @@ for gemeente in $gemeenten; do
       [ -n "${ID_TARA:-}" ] && [ -n "${ID_FATIMA:-}" ] && [ -n "${ID_DAAN:-}" ] ||
         fout "testgebruiker tara, fatima of daan ontbreekt in vlietdorp"
       [ -n "${ID_JOOST:-}" ] && [ -n "${ID_JASMIJN:-}" ] && [ -n "${ID_JELLE:-}" ] ||
-        fout "testgebruiker joost, jasmijn of jelle ontbreekt in vlietdorp"
+        fout "testgebruiker joost, jasmijn of jelle ontbreekt in vlietdorp (Keycloak heeft nog de oude realm: eerst pnpm infra:down)"
       # Als toewijzing, zodat een fout in medewerkers het script stopt (set -e).
       namen=$(medewerkers tara fatima daan joost jasmijn jelle)
       laad_demogegevens vlietdorp \
@@ -243,7 +243,7 @@ for gemeente in $gemeenten; do
 " ;;
     heuvelstad)
       [ -n "${ID_HANNA:-}" ] && [ -n "${ID_IRIS:-}" ] || fout "testgebruiker hanna of iris ontbreekt in heuvelstad"
-      [ -n "${ID_JORIEN:-}" ] || fout "testgebruiker jorien ontbreekt in heuvelstad"
+      [ -n "${ID_JORIEN:-}" ] || fout "testgebruiker jorien ontbreekt in heuvelstad (Keycloak heeft nog de oude realm: eerst pnpm infra:down)"
       namen=$(medewerkers hanna iris jorien)
       laad_demogegevens heuvelstad \
         "$(standaardteam caseload "$ID_HANNA" teamleider "$ID_IRIS" consulent)

@@ -70,7 +70,7 @@ TypeScript strict; geen `any` zonder reden in een commentaar.
   met willekeurige wachtwoorden (en vult een bestaande `.env` aan met wat ontbreekt), start de infra, migreert, laadt synthetische demomeldingen
   (`DEMO-*`, zonder persoonsgegevens) en geeft het standaardteam, waar portaalmeldingen terechtkomen, per gemeente een
   teamleider en een verdeelregel (Vlietdorp: Tara, op wijk, met Fatima en Daan als consulent; Heuvelstad: Hanna, op caseload
-  met Iris), zet de testmedewerkers met hun synthetische naam uit de realm in `medewerker` (ADR-0034), zet per start een vers secret voor de clients `werkplek` en
+  met Iris), zet Joost (teamleider), Jasmijn en Jelle (Vlietdorp) en Jorien (Heuvelstad) in Team Jeugd (R-041 van jeugd), zet de testmedewerkers met hun synthetische naam uit de realm in `medewerker` (ADR-0034), zet per start een vers secret voor de clients `werkplek` en
   `portaal` en een vers wachtwoord per testgebruiker in Keycloak (alleen in het geheugen en in de
   terminal; ook voor de testbeheerders `bram` (Vlietdorp) en `lotte` (Heuvelstad), met alleen de rol `beheerder`,
   ADR-0035), en start API, BFF en werkplek (5173), en de BFF van het portaal (3002) en het portaal
@@ -333,7 +333,7 @@ TypeScript strict; geen `any` zonder reden in een commentaar.
   `GET /mijn-teams` (teamleider): de eigen teams met hun consulenten op naam, een auditregel per team (ADR-0034).
   Beheer (rol `beheerder`, R-023, ADR-0035; als `teambeheer_<gemeente>`, `TEAMBEHEER_<NAAM>_PASSWORD`): `GET /beheer/teams`
   (alle teams met de leden op naam en rol, een auditregel per team) en `GET /beheer/medewerkers` (een auditregel per
-  medewerker), `POST /beheer/teams` (`naam`; het ID maakt het systeem), `PUT /beheer/teams/:team/naam`,
+  medewerker), `POST /beheer/teams` (`naam`, optioneel `domein`: `wmo` of `jeugd`; het ID maakt het systeem), `PUT /beheer/teams/:team/naam`,
   `POST /beheer/teams/:team/leden` en `.../leden/beeindigen` (`medewerker`, `rol`; 422 `nog werk in dit team` of
   `laatste teamleider`, BH8; een afgeronde melding met een open taak telt als werk, migratie 0036), `POST /beheer/medewerkers` (`id` in de vorm van een UUID, `naam`) en
   `PUT /beheer/medewerkers/:medewerker/naam`; zonder de rol 403 zonder auditregel, een vormfout 400, onbekend 404 en
@@ -419,7 +419,11 @@ TypeScript strict; geen `any` zonder reden in een commentaar.
   hij nu bevoegd is; anders 404, zonder reden, met een auditregel). De auditregel noemt in `namens` het kind. De API start niet zonder
   `GEZAGSBRON=nagebootst` en `KINDSLEUTEL_GEHEIM` (minstens 32 tekens); een rij in `nagebootste_gezagsbron_aanwijzing` (alleen de
   beheerrol schrijft; migratie 0045) laat de bron over een kind iets anders zeggen of zwijgen, en `gemeente_instelling.jeugdteam` noemt
-  het team waar een aanvraag terechtkomt. Testinwoners `kees`, `marieke`, `karolien` (heeft als enige het gezag over haar kind Kyona) en
+  het team waar een aanvraag terechtkomt. In de werkplek (R-041 van jeugd): `GET /jeugd/werkvoorraad` (rol `jeugdconsulent`, alleen wat
+  aan jou is toegewezen), `GET /jeugd/teams` (rol `jeugdteamleider`: de eigen Jeugdteams met consulenten en aanvragen, zonder inhoud), en op
+  één aanvraag `GET /jeugd/aanvragen/:id`, `POST .../oppakken` (de consulent van nu) en `POST .../toewijzen` (de teamleider, met `van`,
+  `naar` en bij herverdelen `reden`; 409 `toewijzing veranderd`, 422 met `reden`); elke weigering daar is een 404 met een auditregel, voor
+  een inwoner 403. Een rol past bij het domein van het team (migratie 0046). Testinwoners `kees`, `marieke`, `karolien` (heeft als enige het gezag over haar kind Kyona) en
   `karel` (de andere ouder, zonder gezag) (Vlietdorp) en
   `anita` (Heuvelstad): personen uit de testset van RvIG, op één plek in `apps/api/src/personen/adapters/testinwoners.ts`
   (ADR-0025, aanvulling 2026-12-02), met het BSN dat geen gemeente kent; een verzonnen persoon in een test krijgt een
@@ -479,7 +483,8 @@ TypeScript strict; geen `any` zonder reden in een commentaar.
   (`/meldingen/:id/documenten`), waar de API beslist wie ze ziet (404 is "niet gevonden"); de teamwerkvoorraad met
   toewijzen en herverdelen (`/team`, rol `teamleider`; met alleen die rol ook op `/`), werk overdragen
   (`/team/overdragen`), de vernietigingslijst met akkoord geven en uitzonderen (`/vernietigingslijst`, rol `teamleider`, R-035; vernietigt niets), het contactmoment (`/contactmoment`, rol `consulent`), teams en medewerkers beheren (`/beheer`,
-  rol `beheerder`; met die rol ook op `/`; R-023, ADR-0035), besluit voorbereiden met een aanvraag registreren, het
+  rol `beheerder`; met die rol ook op `/`; R-023, ADR-0035), Jeugd met de eigen werkvoorraad (`/jeugd`, rol `jeugdconsulent`), één aanvraag
+  (`/jeugd/aanvragen/:id`) en het team (`/jeugd/team`, rol `jeugdteamleider`; R-041 van jeugd; wie ook voor de Wmo werkt, wisselt in de kop), besluit voorbereiden met een aanvraag registreren, het
   concept opslaan en aanbieden, en na het bekendmaken de toewijzing aan de aanbieder (`/meldingen/:id/besluit`, W6, R-025, R-028 en R-031) en Besluiten met toetsen en vaststellen
   (`/besluiten` en `/besluiten/:aanvraag`, rol `toetser` of `besluitvormer`, R-029 en R-030, ADR-0037). De kop toont per
   rol de links (Mijn werkvoorraad, Mijn taken en Contactmoment vastleggen; Teamwerkvoorraad, Werk overdragen en Vernietigingslijst;

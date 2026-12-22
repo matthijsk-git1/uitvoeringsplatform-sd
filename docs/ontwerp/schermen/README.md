@@ -454,6 +454,14 @@ Is de Chromium van Playwright daar een andere versie dan het pakket vraagt, kies
 
 ![Teamwerkvoorraad, Startscherm van een teamleider: vier meldingen van twee teams, twee toegewezen en twee niet, met de namen uit de eigen teams en per regel toewijzen of herverdelen](werkplek/teamwerkvoorraad--vol.png)
 
+#### De nog niet toegewezen melding van Team Zuid waarvan de termijn vandaag afloopt
+
+![Teamwerkvoorraad, De nog niet toegewezen melding van Team Zuid waarvan de termijn vandaag afloopt](werkplek/teamwerkvoorraad--vandaag-te-verdelen.png)
+
+#### Afgeronde melding met een open taak zonder lopende termijn
+
+![Teamwerkvoorraad, Afgeronde melding met een open taak zonder lopende termijn](werkplek/teamwerkvoorraad--open-taak.png)
+
 #### Herverdelen: onder de regel de consulenten van het team van die melding op naam, de reden en de toelichting
 
 ![Teamwerkvoorraad, Herverdelen: onder de regel de consulenten van het team van die melding op naam, de reden en de toelichting](werkplek/teamwerkvoorraad--herverdelen-formulier.png)
@@ -469,6 +477,10 @@ Is de Chromium van Playwright daar een andere versie dan het pakket vraagt, kies
 #### Herverdeeld: de lijst opnieuw opgehaald, en het scherm zegt naar wie de melding ging
 
 ![Teamwerkvoorraad, Herverdeeld: de lijst opnieuw opgehaald, en het scherm zegt naar wie de melding ging](werkplek/teamwerkvoorraad--herverdeeld.png)
+
+#### Na een gelijktijdige toewijzing valt de melding buiten de selectie. De teamleider kan naar de actuele regel springen.
+
+![Teamwerkvoorraad, Na een gelijktijdige toewijzing valt de melding buiten de selectie. De teamleider kan naar de actuele regel springen.](werkplek/teamwerkvoorraad--collega-eerder.png)
 
 #### Geweigerd op toegang (404): de melding ligt niet meer bij jouw team, of de consulent niet
 

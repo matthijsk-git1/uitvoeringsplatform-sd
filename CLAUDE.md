@@ -410,7 +410,17 @@ TypeScript strict; geen `any` zonder reden in een commentaar.
   `vernietigingsoordeel` (migratie 0038) en geen vastlegging bij de zaak; een akkoord vervalt als de zaak daarna
   verandert. De API vernietigt niets (R-036). Bij
   `POST /portaal/meldingen` optioneel `instemmingPortaal` (Awb 2:8); "mijn zaak" geeft
-  `aanvragenMogelijk` (R-016). `GET /ik` ook voor een inwoner, zonder BSN (ADR-0026), en voor de beheerder (ADR-0035). Testinwoners `kees` en `marieke` (Vlietdorp) en
+  `aanvragenMogelijk` (R-016). `GET /ik` ook voor een inwoner, zonder BSN (ADR-0026), en voor de beheerder (ADR-0035). Jeugd (R-037 tot en met R-039 van jeugd, ADR-0042 en
+  ADR-0043; module `jeugd`, rol `inwoner`, met de bevoegdheid bij elk verzoek opnieuw uit de gezagsbron): `GET /portaal/jeugd/kinderen`
+  (de kinderen voor wie deze ouder nu mag aanvragen: sleutel, voornaam en leeftijd, nooit een BSN; leeg als er geen zijn of de bron
+  zwijgt), `POST /portaal/jeugd/aanvragen` (`kind` als sleutel, `voorziening`, `hulpvraag`, optioneel `instemmingPortaal`; 201 met de
+  ontvangstbevestiging en de uiterste beslisdatum, 404 als het niet mag, 422 met `reden` zonder Jeugdteam of bij een onbekende
+  voorziening, 400 bij een extra veld), `GET /portaal/jeugd/aanvragen` en `GET /portaal/jeugd/aanvragen/:id` (alleen de aanvrager, zolang
+  hij nu bevoegd is; anders 404, zonder reden, met een auditregel). De auditregel noemt in `namens` het kind. De API start niet zonder
+  `GEZAGSBRON=nagebootst` en `KINDSLEUTEL_GEHEIM` (minstens 32 tekens); een rij in `nagebootste_gezagsbron_aanwijzing` (alleen de
+  beheerrol schrijft; migratie 0045) laat de bron over een kind iets anders zeggen of zwijgen, en `gemeente_instelling.jeugdteam` noemt
+  het team waar een aanvraag terechtkomt. Testinwoners `kees`, `marieke`, `karolien` (heeft als enige het gezag over haar kind Kyona) en
+  `karel` (de andere ouder, zonder gezag) (Vlietdorp) en
   `anita` (Heuvelstad): personen uit de testset van RvIG, op één plek in `apps/api/src/personen/adapters/testinwoners.ts`
   (ADR-0025, aanvulling 2026-12-02), met het BSN dat geen gemeente kent; een verzonnen persoon in een test krijgt een
   gereserveerd testnummer uit `apps/api/src/testhulp/bsn.testhulp.ts`, nooit een zelfbedacht nummer dat de elfproef
@@ -485,7 +495,8 @@ TypeScript strict; geen `any` zonder reden in een commentaar.
   een aanvraag doen (`/meldingen/:id/aanvragen`, R-025), de berichten met
   de e-mail als er een bericht klaarstaat (`/berichten`, `/berichten/:id`), het verslag met reageren en correctie vragen
   (`/meldingen/:id/verslag`), één correctieverzoek (`/meldingen/:id/correcties/:correctie`) en wie zag mijn gegevens
-  (`/raadplegingen`, R-024); alleen
+  (`/raadplegingen`, R-024), jeugdhulp aanvragen voor een kind (`/jeugd/aanvragen`, R-037 van jeugd) en één aanvraag
+  (`/jeugd/aanvragen/:id`), met de lijst onder de meldingen op mijn zaken; de Wmo alleen
   voor zichzelf melden. In het cluster op
   `https://localhost:5174`, met een eigen image en een eigen BFF-Deployment (`bff-portaal`)
 - Dependencies toevoegen met pnpm 12.11.2 zelf, niet via de versiewissel (LES-0002)

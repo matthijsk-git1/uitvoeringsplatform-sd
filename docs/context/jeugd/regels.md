@@ -3,7 +3,7 @@
 Elke regel heeft een ID, een bron, een geldigheidsperiode en minstens één concept-case. Code verwijst naar het
 regel-ID. De nummers lopen door na die van `docs/context/archief/regels.md` (R-034 tot en met R-036).
 
-Stand 2026-12-22: concept, niets gebouwd. De tekst volgt de besluiten JB1 tot en met JB7 in
+Stand 2026-12-22: concept. Gebouwd zijn R-037, R-038 en het deel van R-039 voor de aanvrager (J3); de rest nog niet. De tekst volgt de besluiten JB1 tot en met JB7 in
 `docs/ontwerp/plan-jeugd-als-tweede-domein.md` (akkoord van Matthijs op 2026-12-22). De concept-cases V-J1 tot en met
 V-J24 staan in `wacht-op-plan/`. Waar deze regels een bestaande regel raken (R-005, R-023, R-034 en R-036), verandert
 die tekst pas in de pull request van de bouwstap.
@@ -47,8 +47,17 @@ Labels: [F] feit met bron, [P] voorstel of eigen productregel, [A] aanname, [Q] 
 - Open vragen:
   - [Q] Mag een portaal vooraf opvragen over welke kinderen iemand gezag heeft? Privacy officer (vraag 2 in het plan).
   - [Q] De tekst over de vertrouwenspersoon en over acute nood stelt Matthijs vast.
+- Keuzes bij het bouwen (J3) [P]:
+  - Is er geen kind om te tonen, om welke reden ook, dan zegt het portaal: "U kunt nu niet via dit portaal jeugdhulp aanvragen",
+    met de verwijzing naar de gemeente en 112. Een weigering bij het versturen geeft hetzelfde scherm.
+  - Zonder ingesteld Jeugdteam kan niemand aanvragen: 422 met een reden, en er ontstaat niets.
+  - De instemming met berichten wordt vastgelegd bij de aanvraag. Het bericht zelf komt in J6; tot dan staat de
+    ontvangstbevestiging alleen op het scherm.
+  - "Wie zag mijn gegevens" (R-024) zegt dat jeugdhulp er nog niet volledig in staat.
 - Concept-cases: V-J1, V-J5, V-J23.
-- Code: nog niet gebouwd (J3).
+- Code: `apps/api/src/jeugd/application/kinderen-tonen.ts` en `jeugdhulp-aanvragen.ts`,
+  `jeugd/domain/voorziening.ts` en `ontvangstbevestiging.ts`, `jeugd/adapters/kindsleutel.ts`, migratie `0045-jeugdaanvraag`;
+  in het portaal `JeugdhulpAanvragenScherm.tsx` (J3). Het bericht: nog niet gebouwd (J6).
 
 ## R-038 De beslistermijn voor een aanvraag jeugdhulp
 
@@ -71,7 +80,7 @@ Labels: [F] feit met bron, [P] voorstel of eigen productregel, [A] aanname, [Q] 
   - [Q] Een verordening kan een kortere termijn stellen. De fictieve gemeenten hebben geen verordening jeugdhulp.
   - [Q] Uitstel melden (B-007 art. 4:14 lid 3) en opschorten (4:15) zijn niet gebouwd.
 - Concept-cases: V-J1, V-J2.
-- Code: nog niet gebouwd (J3).
+- Code: `apps/api/src/jeugd/domain/beslistermijn.ts`, op de gedeelde kalender in `apps/api/src/kalender/` (J3).
 
 ## R-039 De bevoegdheid om voor een kind te handelen
 
@@ -117,9 +126,17 @@ Labels: [F] feit met bron, [P] voorstel of eigen productregel, [A] aanname, [Q] 
   - [Q] Een verzoek van een ouder zonder gezag om informatie (1:377c) is mensenwerk; het portaal verwijst alleen.
   - [Q] Mag een consulent bij "niet te bepalen" na eigen onderzoek toch toegang geven? Nu niet; dat vraagt een eigen
     besluit over welk bewijs volstaat.
+- Keuzes bij het bouwen (J3) [P]:
+  - Noemt de bron een kind helemaal niet, dan telt dat als `bron niet bereikbaar`: dicht bij twijfel.
+  - Alleen de aanvrager ziet de aanvraag, zolang de bron nu zegt dat hij bevoegd is. Wat de andere ouder met gezag ziet,
+    komt bij R-040 (J5).
+  - De kinderen tonen geeft één auditregel `kinderen raadplegen` met de ouder als object, en per kind dat al in de administratie
+    staat een regel met `namens` en een vaststelling.
+  - De bron krijgt twee seconden. Te laat telt als `bron niet bereikbaar`.
 - Concept-cases: V-J1, V-J3 tot en met V-J8, V-J15, V-J17, V-J24.
-- Code: `namens` in de audit in `apps/api/src/audit/audittrail.ts` en migratie `0043-namens-in-audit` (J2). De poort en de regel:
-  nog niet gebouwd (J3).
+- Code: `namens` in de audit in `apps/api/src/audit/audittrail.ts` en migratie `0043-namens-in-audit` (J2). De poort in
+  `apps/api/src/personen/application/gezagsbron.ts`, de regel in `apps/api/src/jeugd/domain/bevoegdheid.ts` en de toets bij elke
+  handeling in `jeugd/application/kinderen-toetsen.ts` (J3). De blokkade en de taken: nog niet gebouwd (J5).
 
 ## R-040 De andere ouder met gezag
 

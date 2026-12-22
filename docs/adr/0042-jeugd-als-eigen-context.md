@@ -112,8 +112,19 @@ Twee vragen in J2: "wijst er bij jou nog iets naar deze persoon?" (voor het vern
 - [P] Dat een lid van een Jeugdteam alleen een Jeugdrol heeft, komt in J4 met de rollen zelf. Tot dan kan alleen de beheerrol
   een Jeugdteam maken.
 
+## Uitgewerkt in J3 (2026-12-22)
+
+- Optie 1A: `apps/api/src/jeugd/` met de tabellen `jeugdaanvraag`, `jeugdbetrokkenheid` en `jeugdbevoegdheid` (migratie 0045) en
+  de routes onder `/portaal/jeugd`. Het Jeugdteam van een gemeente staat in `gemeente_instelling.jeugdteam`.
+- Verhuisd zonder een Wmo-test aan te passen: de kalender en de feestdagen naar `kalender/`, het wachten op een lock naar
+  `database/`, en de inwoner en het koppelen op BSN naar `personen/`.
+- Wmo en Jeugd delen één `persoon` per BSN. `apps/api/src/wmo-en-jeugd.integratie.test.ts` toetst dat op een echte database, ook als
+  beide domeinen dezelfde persoon tegelijk aanmaken.
+- Dat een Jeugdteam het domein `jeugd` heeft, toetst nu alleen de adapter. [P] J4 dwingt het af waar een mens het kan instellen.
+- In het cluster is nog geen Jeugdteam ingesteld: aanvragen geeft daar 422, tot een test of een demo het instelt.
+
 ## Open punten
 
-- [Q] Het portaal heet nu "Mijn Wmo". De nieuwe naam stelt Matthijs vast in J3.
-- [Q] "Wie zag mijn gegevens" (R-024) kent alleen Wmo-objecten. [P] Het scherm zegt vanaf J3 dat het alleen de Wmo toont; Jeugd
+- [Q] Het portaal heet nu "Mijn Wmo". De nieuwe naam stelt Matthijs vast; J3 heeft hem niet veranderd.
+- [Q] "Wie zag mijn gegevens" (R-024) kent alleen Wmo-objecten. [P] Het scherm zegt sinds J3 dat jeugdhulp er nog niet volledig in staat; Jeugd
   erbij is een eigen besluit (vraag 7 in het plan).

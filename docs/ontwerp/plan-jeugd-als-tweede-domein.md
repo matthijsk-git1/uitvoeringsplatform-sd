@@ -835,3 +835,6 @@ Voorlopige hypothesen, niet onderzocht en niet gebouwd [A]:
 | 2026-12-22 | Akkoord op ADR-0043: de bevoegdheid per handeling, en `namens` in de audit | Matthijs |
 | 2026-12-22 | Kind kiezen met een uitgerekende sleutel in plaats van een opgeslagen persoon: voorstel in ADR-0043, optie 2A | Claude Code |
 | 2026-12-22 | J2: de poort `Gezagsbron` en de verhuizing van de kalender gaan naar J3, waar ze voor het eerst gebruikt worden | Claude Code |
+| 2026-12-22 | J3: testgezin Karolien (gezag), Karel (geen gezag) en Kyona (7) uit de testset van RvIG; de concept-cases houden hun verzonnen namen | Claude Code |
+| 2026-12-22 | J3: O5 aangetoond op een echte database. O1 voor ons eigen deel (enkele milliseconden per verzoek); wat een echte gezagsbron erbij doet, is niet te meten, wel begrensd op twee seconden. Route A gaat door | Claude Code |
+| 2026-12-22 | J3: de andere ouder met gezag ziet de aanvraag pas vanaf J5; het bericht en de mail komen in J6 | Claude Code |

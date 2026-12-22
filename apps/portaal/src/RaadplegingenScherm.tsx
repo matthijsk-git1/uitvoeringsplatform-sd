@@ -92,6 +92,7 @@ export function RaadplegingenScherm() {
       )}
       <Mededeling soort="info">
         <p>Namen van medewerkers staan hier niet. Wat u zelf in het portaal deed, staat hier ook niet.</p>
+        <p>Jeugdhulp voor uw kind staat nog niet volledig in deze lijst.</p>
         <p>De gemeente maakt reservekopieën van alle gegevens; die staan ook niet in deze lijst.</p>
         <p>Klopt er iets niet? Neem contact op met de gemeente.</p>
       </Mededeling>

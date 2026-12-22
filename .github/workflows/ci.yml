@@ -60,7 +60,7 @@ jobs:
       # zelf installeren; de zwevende tag v6 wees naar een oudere commit.
       - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
 
-      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version-file: .nvmrc
 
@@ -232,7 +232,7 @@ jobs:
         run: bash scripts/ci/cluster-tools.sh "$RUNNER_TEMP/bin"
       # Voor de specificaties via de browser tegen het cluster (scripts/cluster/specificaties.sh).
       - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
-      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version-file: .nvmrc
       - name: Dependencies installeren
@@ -280,7 +280,7 @@ jobs:
         with:
           persist-credentials: false
       # Voor de lijst en de uitslag (scripts/ci/images-van-anderen.mjs).
-      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version-file: .nvmrc
       - name: cosign (vaste checksum, scripts/ci/cluster-tools.sh)
@@ -318,7 +318,7 @@ jobs:
           persist-credentials: false
       # Voor de migraties en integratietests van de API (ADR-0012).
       - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
-      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version-file: .nvmrc
       - name: Dependencies installeren

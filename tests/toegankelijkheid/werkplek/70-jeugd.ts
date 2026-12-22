@@ -9,7 +9,8 @@ import { type Scherm, TESTGEBRUIKERS, url } from './scherm.ts';
 // De werkplek van Jeugd (R-041 van jeugd): Joost wijst een aanvraag van deze run toe aan Jasmijn, die haar opent, oppakt en
 // behandelt: de andere ouder, een blokkade, de beoordeling en een document (R-039, R-040, R-042), de woonplaats en het besluit
 // tot en met aanbieden (R-047, R-043). Jamila opent het besluit tot en met de vraag; vaststellen doet de check niet, want het
-// kind en de ouder hebben geen BSN; de toewijzing aan de aanbieder (R-044) komt daarom als testgegeven. Een eigen Jeugdteam met een unieke naam per run (LES-0011). Leeg en de weigeringen staan in de componenttests
+// kind en de ouder hebben geen BSN; de toewijzing aan de aanbieder (R-044) komt daarom als testgegeven. Tot slot sluit Jasmijn
+// het dossier (R-046). Een eigen Jeugdteam met een unieke naam per run (LES-0011). Leeg en de weigeringen staan in de componenttests
 // (`apps/werkplek/src/Jeugdschermen.test.tsx`) en het schermenboek. De doelbalk moet het doel van Jeugd noemen.
 
 const TEAM = 'Team Axe Jeugd';
@@ -278,6 +279,26 @@ export const scherm: Scherm = {
         await pagina.getByLabel('Telefoonnummer van de ouder (optioneel)', { exact: true }).fill('112');
         await pagina.getByRole('button', { name: 'Nieuw bericht klaarzetten', exact: true }).click();
         await pagina.getByText(/^Vul een Nederlands telefoonnummer in/).waitFor();
+      },
+    },
+    {
+      naam: 'jeugd: het dossier sluiten, met de vraag',
+      wie: 'jeugdconsulent',
+      async zet(pagina) {
+        await pagina.goto(url(`/jeugd/aanvragen/${aanvraag}`));
+        await pagina
+          .getByRole('button', { name: 'Taak afhandelen: Contactgegeven van de ouder beoordelen', exact: true })
+          .click();
+        await pagina.getByRole('button', { name: 'Dossier sluiten', exact: true }).click();
+        await pagina.getByRole('button', { name: 'Ja, dossier sluiten', exact: true }).waitFor();
+      },
+    },
+    {
+      naam: 'jeugd: het gesloten dossier, met de bewaartermijn',
+      wie: 'jeugdconsulent',
+      async zet(pagina) {
+        await pagina.getByRole('button', { name: 'Ja, dossier sluiten', exact: true }).click();
+        await pagina.getByText('8.1.2 Individuele jeugdhulpvoorziening verstrekt', { exact: true }).waitFor();
       },
     },
     {

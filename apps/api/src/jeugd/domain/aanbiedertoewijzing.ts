@@ -206,7 +206,12 @@ export interface BerichtMetVerloop {
   readonly aangenomen: boolean;
   /** ISO-tijdstip, of null als er nog geen poging was. */
   readonly laatstePogingOp: string | null;
-  readonly retour: { readonly uitkomst: 'goedgekeurd' | 'afgekeurd'; readonly codes: readonly string[] } | null;
+  readonly retour: {
+    readonly uitkomst: 'goedgekeurd' | 'afgekeurd';
+    readonly codes: readonly string[];
+    /** ISO-tijdstip. */
+    readonly ontvangenOp: string;
+  } | null;
 }
 
 export interface Toewijzingstaak {

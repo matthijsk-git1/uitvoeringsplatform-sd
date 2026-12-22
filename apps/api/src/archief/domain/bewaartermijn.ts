@@ -1,5 +1,5 @@
+import { dagInNederland } from '../../kalender/domain/dag-in-nederland.js';
 import { type Kalenderdatum, kalenderdatum } from '../../kalender/domain/kalenderdatum.js';
-import { datumInNederland } from '../../wmo-melding/domain/raadpleging.js';
 
 // R-034 De bewaartermijn van een zaak (docs/context/archief/regels.md).
 // - B-001, Wmo 2015 art. 5.3.4 lid 1: vijftien jaar vanaf de laatste wijziging.
@@ -118,7 +118,7 @@ export function laatsteWijziging(sporen: readonly Vastleggingsspoor[], peildatum
   let laatste: Kalenderdatum | null = null;
   for (const spoor of sporen) {
     if (!isVastlegging(spoor)) continue;
-    const dag = kalenderdatum(datumInNederland(spoor.tijdstip));
+    const dag = kalenderdatum(dagInNederland(spoor.tijdstip));
     if (dag > peildatum) continue;
     if (laatste === null || dag > laatste) laatste = dag;
   }
@@ -151,8 +151,11 @@ export function bewaringVanZaak(
   peildatum: Kalenderdatum,
 ): BewaringVanZaak | typeof GEEN_CATEGORIE {
   const categorie = categorieBij(resultaatVan(zaak, peildatum), categorieen);
-  if (categorie === null) return GEEN_CATEGORIE;
-  const laatste = laatsteWijziging(sporen, peildatum);
+  return categorie === null ? GEEN_CATEGORIE : bewaringBij(categorie, laatsteWijziging(sporen, peildatum));
+}
+
+/** De bewaring bij een categorie en de laatste vastlegging; voor elk domein dezelfde rekenregel. */
+export function bewaringBij(categorie: Bewaarcategorie, laatste: Kalenderdatum | null): BewaringVanZaak {
   if (laatste === null) {
     throw new Error('Een zaak met een categorie heeft geen vastlegging in de audit op of voor de peildatum');
   }

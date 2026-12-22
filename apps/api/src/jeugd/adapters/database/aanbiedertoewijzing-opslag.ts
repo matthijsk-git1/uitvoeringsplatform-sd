@@ -30,7 +30,16 @@ export const berichtenMetVerloop = (trx: Transaction<Schema>) =>
           .as('v'),
       (join) => join.onTrue(),
     )
-    .select(['b.id', 'b.aanleiding', 'b.gemaakt_op', 'v.laatste', 'v.aangenomen', 'r.uitkomst', 'r.retourcodes'])
+    .select([
+      'b.id',
+      'b.aanleiding',
+      'b.gemaakt_op',
+      'v.laatste',
+      'v.aangenomen',
+      'r.uitkomst',
+      'r.retourcodes',
+      'r.ontvangen_op',
+    ])
     .orderBy('b.gemaakt_op')
     .orderBy('b.id');
 
@@ -41,9 +50,13 @@ export const verloopUit = (rij: Berichtrij): BerichtMetVerloop => ({
   aangenomen: rij.aangenomen ?? false,
   laatstePogingOp: rij.laatste === null ? null : new Date(rij.laatste).toISOString(),
   retour:
-    rij.uitkomst === null
+    rij.uitkomst === null || rij.ontvangen_op === null
       ? null
-      : { uitkomst: uitLijst(UITKOMSTEN_RETOUR, rij.uitkomst), codes: rij.retourcodes ?? [] },
+      : {
+          uitkomst: uitLijst(UITKOMSTEN_RETOUR, rij.uitkomst),
+          codes: rij.retourcodes ?? [],
+          ontvangenOp: rij.ontvangen_op.toISOString(),
+        },
 });
 
 /** De taken over de toewijzing, in volgorde van tijd. */

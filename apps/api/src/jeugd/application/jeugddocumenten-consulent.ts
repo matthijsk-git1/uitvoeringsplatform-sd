@@ -142,7 +142,7 @@ export class JeugddocumentenBehandelen {
     const soort = jeugddocumentsoort(invoer.soort);
     const inhoud = toetsInhoud(invoer.inhoud);
     const uitkomst = await this.transacties.binnen(consulent.gemeente, async (opslag) => {
-      const mag = await teBehandelen(opslag, consulent, aanvraag);
+      const mag = await teBehandelen(opslag, consulent, aanvraag, 'toevoegen');
       let weigering: Error | undefined;
       if ('weigering' in mag) weigering = mag.weigering;
       else if (invoer.soort === '') weigering = new JeugdinvoerGeweigerd('soort ontbreekt');

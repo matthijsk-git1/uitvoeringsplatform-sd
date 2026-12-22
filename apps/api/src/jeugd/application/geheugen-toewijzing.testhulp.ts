@@ -59,7 +59,9 @@ export class Geheugentoewijzingen {
           gemaaktOp,
           aangenomen: pogingen.some((p) => p.uitkomst === 'aangenomen'),
           laatstePogingOp: pogingen.at(-1)?.tijdstip ?? null,
-          retour: retour ? { uitkomst: retour.uitkomst, codes: retour.retourcodes } : null,
+          retour: retour
+            ? { uitkomst: retour.uitkomst, codes: retour.retourcodes, ontvangenOp: retour.ontvangenOp }
+            : null,
         };
       });
   }
@@ -152,7 +154,7 @@ export class GeheugenJeugdwachtrij implements Verzendtransacties<Jeugdverzendops
       voegVaststellingToe: async (v) => void this.werk.vaststellingen.push(v),
       voegPogingToe: async (poging) => void aanbieder.pogingen.push(poging),
       voegRetourberichtToe: async (retour) => void aanbieder.retouren.push(retour),
-      schrijfAudit: async (regel) => void this.werk.audit.push({ gemeente, regel }),
+      schrijfAudit: async (regel) => void this.werk.schrijfAudit(gemeente, regel),
     });
   }
 }

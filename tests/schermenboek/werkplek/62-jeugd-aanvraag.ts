@@ -2,13 +2,17 @@ import { jeugdconsulent } from '../../../apps/werkplek/src/voorbeelden/ik.ts';
 import {
   jeugdzaak,
   jeugdzaakGeblokkeerd,
+  jeugdzaakGesloten,
+  jeugdzaakGeslotenZonderCategorie,
   jeugdzaakInAndereGemeente,
   jeugdzaakInBehandeling,
   jeugdzaakInOnderzoek,
+  jeugdzaakLaatAntwoord,
   jeugdzaakMetAndereOuder,
   jeugdzaakMetBezwaar,
   jeugdzaakMetWoonplaats,
   jeugdzaakNaHetBesluit,
+  jeugdzaakTeSluiten,
   jeugdzaakToewijzingAfgekeurd,
   jeugdzaakToewijzingOpnieuw,
   jeugdzaakToewijzingWacht,
@@ -20,8 +24,8 @@ import { ok, type Scherm } from '../scherm.ts';
 // Eén aanvraag voor jeugdhulp, voor de jeugdconsulent bij wie ze ligt (R-041 van jeugd): de hulpvraag, het kind, de
 // ouder die aanvroeg, het gezag en de beslistermijn. Met gezamenlijk gezag legt de consulent vast wat er over de andere ouder
 // bekend is (R-040), en een blokkade houdt de ouder in het portaal tegen (R-039). Vóór het besluit legt hij vast waar het
-// kind zijn woonplaats heeft (R-047). Zonder toegang hetzelfde als bij een nummer
-// dat niet bestaat.
+// kind zijn woonplaats heeft (R-047), en als er niets meer openstaat sluit hij het dossier (R-046). Zonder toegang hetzelfde als
+// bij een nummer dat niet bestaat.
 
 const ZAAK = `GET /api/jeugd/aanvragen/${jeugdzaak.id}`;
 const ADRES = `/jeugd/aanvragen/${jeugdzaak.id}`;
@@ -32,6 +36,7 @@ const OPNIEUW = 'Toewijzing opnieuw versturen';
 const KLAARZETTEN = 'Nieuw bericht klaarzetten';
 const AFHANDELEN = `POST /api/jeugd/aanvragen/${jeugdzaak.id}/taken/afhandelen`;
 const BEKENDMAKING = 'bekendmaking aan de andere ouder';
+const DOSSIER_SLUITEN = 'Dossier sluiten';
 const VASTLEGGEN = 'Uitkomst over de andere ouder vastleggen';
 
 export const scherm: Scherm = {
@@ -238,6 +243,35 @@ export const scherm: Scherm = {
       adres: ADRES,
       bff: { [ZAAK]: ok(jeugdzaakZonderBericht) },
       klaar: (pagina) => pagina.getByRole('button', { name: 'Taak afhandelen: Aanbieder zelf laten weten' }),
+    },
+    {
+      naam: 'dossier-sluiten',
+      beschrijving: 'Niets meer open: de vraag voor het sluiten, dat niet terug kan (R-046)',
+      adres: ADRES,
+      bff: { [ZAAK]: ok(jeugdzaakTeSluiten) },
+      handeling: (pagina) => pagina.getByRole('button', { name: DOSSIER_SLUITEN }).click(),
+      klaar: (pagina) => pagina.getByRole('button', { name: 'Ja, dossier sluiten' }),
+    },
+    {
+      naam: 'dossier-gesloten',
+      beschrijving: 'Gesloten: de categorie, de grondslag en de vroegste dag van vernietigen',
+      adres: ADRES,
+      bff: { [ZAAK]: ok(jeugdzaakGesloten) },
+      klaar: (pagina) => pagina.getByText('Vroegste dag van vernietigen'),
+    },
+    {
+      naam: 'dossier-zonder-categorie',
+      beschrijving: 'Gesloten, maar de gemeente heeft voor Jeugd geen categorie: geen termijn',
+      adres: ADRES,
+      bff: { [ZAAK]: ok(jeugdzaakGeslotenZonderCategorie) },
+      klaar: (pagina) => pagina.getByText(/^Geen categorie: de gemeente/),
+    },
+    {
+      naam: 'dossier-laat-antwoord',
+      beschrijving: 'De aanbieder antwoordde pas na het sluiten: één taak, en het dossier blijft dicht',
+      adres: ADRES,
+      bff: { [ZAAK]: ok(jeugdzaakLaatAntwoord) },
+      klaar: (pagina) => pagina.getByRole('button', { name: 'Taak afhandelen: Antwoord na het sluiten' }),
     },
     {
       naam: 'niet-gevonden',

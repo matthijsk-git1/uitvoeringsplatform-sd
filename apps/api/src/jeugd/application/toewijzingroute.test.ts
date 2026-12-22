@@ -1,4 +1,5 @@
 import { beforeEach, describe, expect, it } from 'vitest';
+import type { Bewaarcategorie } from '../../archief/domain/bewaartermijn.js';
 import type { Aanbieding, Keten } from '../../berichtenverkeer/application/keten.js';
 import type { Toewijzingsbericht } from '../../berichtenverkeer/domain/toewijzingsbericht.js';
 import { OngeldigBericht } from '../../berichtenverkeer/application/berichtenformaat.js';
@@ -10,10 +11,13 @@ import { TESTBSN_A, TESTBSN_B } from '../../testhulp/bsn.testhulp.js';
 import { Beoordelen } from './beoordelen.js';
 import { BesluitVoorbereiden } from './besluit-voorbereiden.js';
 import { JeugdbesluitOnvolledig } from './besluitstukken.js';
+import { DossierNietTeSluiten, DossierSluiten } from './dossier-sluiten.js';
+import { GezagBehandelen } from './gezag-behandelen.js';
 import { GeheugenJeugdwerk, jeugdaanvraag } from './geheugen-jeugdwerk.testhulp.js';
 import { alsJson, GeheugenJeugdwachtrij, gezin, toewijzingsberichtenInDeTest } from './geheugen-toewijzing.testhulp.js';
 import { Jeugdbesluiten } from './jeugdbesluiten.js';
 import { JeugdaanvraagNietGevonden, type Jeugdmedewerker } from './jeugdmedewerker.js';
+import { JeugdwerkVerdelen } from './jeugdwerk-verdelen.js';
 import { Jeugdverzender } from './jeugdverzender.js';
 import { JeugdzakenBehandelen } from './jeugdzaken-behandelen.js';
 import { ToewijzingOpnieuwVersturen } from './toewijzing-volgen.js';
@@ -51,6 +55,7 @@ let voorbereiden: BesluitVoorbereiden;
 let besluiten: Jeugdbesluiten;
 let opnieuw: ToewijzingOpnieuwVersturen;
 let zaken: JeugdzakenBehandelen;
+let dossier: DossierSluiten;
 let verzender: Jeugdverzender;
 let wachtrij: GeheugenJeugdwachtrij;
 /** Wat de keten doet, en wat ze antwoordt per identificatie. */
@@ -72,6 +77,7 @@ beforeEach(async () => {
   gezagsdragers = [TESTBSN_A];
   formaat = alsJson;
   const klok = () => nu;
+  opslag.nu = klok;
   const berichten = toewijzingsberichtenInDeTest(
     { bevraag: async (_, bsn) => (bsn === TESTBSN_B ? brp.kind : ouderInBrp ? brp.ouder : undefined) },
     { maakToewijzingsbericht: (b) => formaat.maakToewijzingsbericht(b) },
@@ -84,6 +90,7 @@ beforeEach(async () => {
   besluiten = new Jeugdbesluiten(opslag, { vanDeAanvrager }, berichten, klok, () => 'bericht-1');
   opnieuw = new ToewijzingOpnieuwVersturen(opslag, berichten, klok);
   zaken = new JeugdzakenBehandelen(opslag, klok);
+  dossier = new DossierSluiten(opslag, klok);
   wachtrij = new GeheugenJeugdwachtrij(opslag);
   const keten: Keten = {
     biedAan: async (_, { id }) => {
@@ -428,5 +435,145 @@ describe('het antwoord en opnieuw versturen (V-J18, V-J19)', () => {
     opslag.bezet = true;
     await expect(opnieuw.verstuurOpnieuw(JASMIJN, 'JA-1', '')).rejects.toBeInstanceOf(MeldingBezet);
     expect(handelingen().at(-1)).toBe('u-jasmijn: opnieuw versturen bezet');
+  });
+});
+
+describe('het dossier sluiten (R-046, V-J20)', () => {
+  const JOOST = wie('u-joost', 'jeugdteamleider');
+  const JEUGD: Bewaarcategorie = {
+    nummer: '8.1.2',
+    omschrijving: 'Individuele jeugdhulpvoorziening verstrekt',
+    bewaartermijnJaren: 20,
+    grondslag: 'Selectielijst 2020, 8.1.2',
+    resultaat: 'verstrekt',
+  };
+  const LAAT = '2027-03-24T08:00:00.000Z';
+  let verdelen: JeugdwerkVerdelen;
+
+  beforeEach(() => {
+    opslag.categorieen = [JEUGD];
+    opslag.teams = [
+      { gemeente: 'vlietdorp', id: 'jeugd', naam: 'Jeugd', leiders: [JOOST.id], consulenten: [JASMIJN.id, 'u-jelle'] },
+    ];
+    verdelen = new JeugdwerkVerdelen(opslag, () => nu);
+  });
+
+  const sluit = async (op: string) => {
+    nu = op;
+    return dossier.sluit(JASMIJN, 'JA-1').then(
+      () => [],
+      (fout: unknown) => (fout instanceof DossierNietTeSluiten ? fout.openstaand : fout),
+    );
+  };
+  const dossierNu = async () => (await zaken.inzien(JASMIJN, 'JA-1')).dossier;
+  const klaarOmTeSluiten = async () => {
+    await bekend();
+    opslag.gemaild.add('bericht-1');
+    retour = { '41': [] };
+    await ronde('2027-03-15T10:01:00.000Z');
+    opslag.audit = [];
+  };
+  /** Gesloten terwijl de aanbieder zweeg, en dan komt er toch een antwoord. */
+  const laatAntwoord = async (codes: string[], begonOp = LAAT) => {
+    await bekend();
+    opslag.gemaild.add('bericht-1');
+    await ronde('2027-03-15T10:01:00.000Z');
+    await ronde('2027-03-19T10:00:00.000Z');
+    await voorbereiden.sluitTaakAf(JASMIJN, 'JA-1', 'toewijzing: uitgebleven');
+    expect(await sluit('2027-03-22T10:00:00.000Z')).toEqual([]);
+    expect(await zaken.werkvoorraad(JASMIJN)).toEqual([]);
+    retour = { '41': codes };
+    await ronde(begonOp);
+  };
+
+  it('kan pas als er niets meer openstaat, en noemt wat dat is', async () => {
+    expect(await sluit('2027-03-15T10:00:00.000Z')).toEqual(['besluit niet bekendgemaakt']);
+    await bekend();
+    expect(await sluit('2027-03-15T10:00:30.000Z')).toEqual(['toewijzing onderweg', 'mail niet verstuurd']);
+    expect(handelingen()).toEqual(['u-jasmijn: dossier sluiten geweigerd']);
+    opslag.gemaild.add('bericht-1');
+    retour = { '41': ['0001'] };
+    await ronde('2027-03-15T10:01:00.000Z');
+    expect(await sluit('2027-03-16T10:00:00.000Z')).toEqual(['open taak']);
+    expect((await dossierNu()).openstaand).toEqual(['open taak']);
+
+    await voorbereiden.sluitTaakAf(JASMIJN, 'JA-1', 'toewijzing: afgekeurd');
+    expect(await sluit('2027-03-22T10:00:00.000Z')).toEqual([]);
+    expect((await zaken.inzien(JASMIJN, 'JA-1')).stand).toBe('gesloten');
+  });
+
+  it('de termijn van Jeugd, vanaf het einde van de toekenning; bezwaar kan nog', async () => {
+    await klaarOmTeSluiten();
+    expect(await dossierNu()).toEqual({ geslotenOp: null, openstaand: [], bezwaarTot: '2027-04-26', bewaring: null });
+    await sluit('2027-03-22T10:00:00.000Z');
+    expect(await dossierNu()).toEqual({
+      geslotenOp: '2027-03-22T10:00:00.000Z',
+      openstaand: [],
+      bezwaarTot: '2027-04-26',
+      bewaring: {
+        categorie: { nummer: '8.1.2', omschrijving: 'Individuele jeugdhulpvoorziening verstrekt' },
+        grondslag: 'Selectielijst 2020, 8.1.2',
+        bewaartermijnJaren: 20,
+        laatsteWijziging: '2027-03-22',
+        // De hulp is toegekend tot en met 2027-09-30.
+        vroegsteDagVanVernietigen: '2047-09-30',
+      },
+    });
+    opslag.categorieen = [];
+    expect((await dossierNu()).bewaring).toBe('geen categorie');
+  });
+
+  it('daarna verandert er niets meer aan; blokkeren kan nog, want de ouder ziet het dossier nog', async () => {
+    await klaarOmTeSluiten();
+    await sluit('2027-03-22T10:00:00.000Z');
+    expect(handelingen()).toEqual(['u-jasmijn: dossier sluiten']);
+    expect(await weigering(dossier.sluit(JASMIJN, 'JA-1'))).toBe('dossier gesloten');
+    expect(await weigering(new Beoordelen(opslag, () => nu).slaOp(JASMIJN, 'JA-1', 1, BEOORDELING))).toBe(
+      'dossier gesloten',
+    );
+    expect(await weigering(opnieuw.verstuurOpnieuw(JASMIJN, 'JA-1', ''))).toBe('dossier gesloten');
+    expect(
+      await weigering(verdelen.wijsToe(JOOST, 'JA-1', { van: JASMIJN.id, naar: 'u-jelle', reden: 'afwezig' })),
+    ).toBe('dossier gesloten');
+    await new GezagBehandelen(opslag, () => nu).blokkeer(JASMIJN, 'JA-1', { reden: 'onduidelijk wie het gezag heeft' });
+    expect(opslag.blokkades).toHaveLength(1);
+    expect(await zaken.werkvoorraad(JASMIJN)).toEqual([]);
+    expect((await verdelen.teams(JOOST))[0]?.aanvragen).toEqual([]);
+  });
+
+  it.each([[[]], [['0001']]])(
+    'een antwoord dat te laat komt (%j), is één taak bij een dossier dat dicht blijft',
+    async (codes) => {
+      await laatAntwoord(codes);
+      const [regel] = await zaken.werkvoorraad(JASMIJN);
+      expect(regel).toMatchObject({ id: 'JA-1', stand: 'gesloten', taken: ['retourbericht na sluiten'] });
+      expect(await zaak()).toMatchObject({ mag: false, taken: ['retourbericht na sluiten'] });
+      expect((await verdelen.teams(JOOST))[0]?.aanvragen).toMatchObject([{ id: 'JA-1', stand: 'gesloten' }]);
+      // Is de consulent er niet meer, dan geeft de teamleider haar aan een ander.
+      await verdelen.wijsToe(JOOST, 'JA-1', { van: JASMIJN.id, naar: 'u-jelle', reden: 'uit dienst' });
+      const JELLE = wie('u-jelle', 'jeugdconsulent');
+      // Behandelen is het niet meer: oppakken kan en hoeft niet.
+      expect(await weigering(zaken.pakOp(JELLE, 'JA-1'))).toBe('dossier gesloten');
+      await voorbereiden.sluitTaakAf(JELLE, 'JA-1', 'retourbericht na sluiten');
+      expect(await zaken.werkvoorraad(JELLE)).toEqual([]);
+      expect((await zaken.inzien(JELLE, 'JA-1')).dossier).toMatchObject({ geslotenOp: '2027-03-22T10:00:00.000Z' });
+    },
+  );
+
+  it('ook een antwoord uit een ronde die vóór het sluiten begon, is een taak', async () => {
+    // De ronde begon om 09:59:30 en haalde het antwoord pas op na het sluiten van 10:00.
+    await laatAntwoord(['0001'], '2027-03-22T09:59:30.000Z');
+    expect(await zaken.werkvoorraad(JASMIJN)).toMatchObject([{ id: 'JA-1', taken: ['retourbericht na sluiten'] }]);
+    await voorbereiden.sluitTaakAf(JASMIJN, 'JA-1', 'retourbericht na sluiten');
+    expect(await zaken.werkvoorraad(JASMIJN)).toEqual([]);
+  });
+
+  it('alleen de consulent met de zaak sluit', async () => {
+    await klaarOmTeSluiten();
+    for (const ander of [wie('u-jelle', 'jeugdconsulent'), JOOST, JAMILA, wie(JASMIJN.id, 'consulent')]) {
+      await expect(dossier.sluit(ander, 'JA-1')).rejects.toBeInstanceOf(JeugdaanvraagNietGevonden);
+    }
+    expect(opslag.sluitingen).toEqual([]);
+    expect(new Set(handelingen().map((h) => h.split(': ')[1]))).toEqual(new Set(['dossier sluiten geweigerd']));
   });
 });

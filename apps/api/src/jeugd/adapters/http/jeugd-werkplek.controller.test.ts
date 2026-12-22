@@ -27,6 +27,7 @@ import { JeugdwerkVerdelen } from '../../application/jeugdwerk-verdelen.js';
 import { JeugdzakenBehandelen } from '../../application/jeugdzaken-behandelen.js';
 import { toewijzingsberichtenInDeTest } from '../../application/geheugen-toewijzing.testhulp.js';
 import { ToewijzingOpnieuwVersturen } from '../../application/toewijzing-volgen.js';
+import { DossierSluiten } from '../../application/dossier-sluiten.js';
 import { WoonplaatsVastleggen } from '../../application/woonplaats-vastleggen.js';
 import { JeugdbesluitController } from './jeugdbesluit.controller.js';
 import { JeugddocumentenController } from './jeugddocumenten.controller.js';
@@ -81,6 +82,7 @@ const berichten = toewijzingsberichtenInDeTest();
       ),
     },
     { provide: GezagBehandelen, useValue: new GezagBehandelen(transacties, () => NU) },
+    { provide: DossierSluiten, useValue: new DossierSluiten(transacties, () => NU) },
   ],
 })
 class TestModule {}
@@ -159,6 +161,7 @@ const OP_EEN_AANVRAAG: [string, string, unknown?][] = [
   ['POST', '/documenten', { soort: 'ander stuk', inhoud: PDF }],
   ['GET', '/documenten/JD-1'],
   ['POST', '/documenten/JD-1/vrijgeven'],
+  ['POST', '/sluiten'],
 ];
 const ROUTES: [string, string, unknown?][] = [
   ['GET', '/werkvoorraad'],
@@ -220,6 +223,20 @@ describe('de route van de medewerkers van Jeugd', () => {
       body: { blokkade, andereOuder: { uitkomsten: [uitkomst] } },
     });
     expect(await doe('/blokkade/opheffen')).toMatchObject({ status: 200, body: { geblokkeerd: false } });
+  });
+
+  it('sluiten kan niet zolang er iets openstaat: 409 met precies wat (R-046)', async () => {
+    const wie = await jasmijn();
+    await vraag('POST', '/aanvragen/JA-1/toewijzen', await joost(), EERSTE);
+    expect(await vraag('POST', '/aanvragen/JA-1/sluiten', wie)).toMatchObject({
+      status: 409,
+      body: { reden: 'nog niet opgepakt' },
+    });
+    await vraag('POST', '/aanvragen/JA-1/oppakken', wie);
+    expect(await vraag('POST', '/aanvragen/JA-1/sluiten', wie)).toMatchObject({
+      status: 409,
+      body: { reden: 'er staat nog iets open', openstaand: ['besluit niet bekendgemaakt'] },
+    });
   });
 
   it('de beoordeling: opslaan, wat er ontbreekt, een oude versie 409 en een fout 422', async () => {

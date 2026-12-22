@@ -105,6 +105,6 @@ export const taaksoort: Record<Taak['soort'], string> = {
   retourbericht: 'Retourbericht',
 };
 
-/** De stand van een aanvraag voor jeugdhulp in een lijst; na het bekendmaken telt alleen dat nog (R-043 van jeugd). */
+/** De stand van een aanvraag voor jeugdhulp in een lijst; na het bekendmaken telt alleen dat nog, tot het dossier dicht is (R-043 en R-046). */
 export const standVanJeugdwerk = (stand: string, bekendgemaakt: boolean): string =>
-  bekendgemaakt ? 'besluit bekendgemaakt' : stand;
+  bekendgemaakt && stand !== 'gesloten' ? 'besluit bekendgemaakt' : stand;

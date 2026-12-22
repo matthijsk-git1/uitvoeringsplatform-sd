@@ -33,4 +33,5 @@ voorstel [P] tot ze in de code staan; ADR-0042 en ADR-0043 zijn besloten.
 | Retourbericht | `JW302` | Het antwoord van de aanbieder op het toewijzingsbericht. | B-061 IV028 [F]; R-045 |
 | Geaccepteerd | `geaccepteerd` | Er is een retourbericht zonder retourcodes. Zegt niet dat de hulp is begonnen. | B-061 IV028 [F]; R-045 |
 | Dossier | `Jeugddossier` | De aanvraag met alles wat erbij is vastgelegd. De eenheid van bewaren. | R-046 [P] |
-| Sluiten | `sluit` | De handeling waarmee een consulent vastlegt dat er niets meer openstaat. | R-046 [P] |
+| Sluiten | `sluit` | De handeling waarmee een consulent vastlegt dat er niets meer openstaat. Kan niet terug. | R-046 [P] |
+| Gesloten | `gesloten` | De stand van een dossier na het sluiten. Pas dan heeft het een bewaarcategorie. | R-046 [P] |

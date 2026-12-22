@@ -13,6 +13,7 @@ import {
   JeugdzakenBehandelen,
 } from '../../application/jeugdzaken-behandelen.js';
 import { Beoordelen, type BeoordelingVoorDeConsulent } from '../../application/beoordelen.js';
+import { DossierSluiten } from '../../application/dossier-sluiten.js';
 import { GezagBehandelen } from '../../application/gezag-behandelen.js';
 import { WoonplaatsVastleggen } from '../../application/woonplaats-vastleggen.js';
 import type { Jeugdstand } from '../../domain/toewijzen.js';
@@ -55,6 +56,7 @@ export class JeugdWerkplekController {
     @Inject(GezagBehandelen) private readonly gezag: GezagBehandelen,
     @Inject(Beoordelen) private readonly beoordelen: Beoordelen,
     @Inject(WoonplaatsVastleggen) private readonly woonplaats: WoonplaatsVastleggen,
+    @Inject(DossierSluiten) private readonly dossier: DossierSluiten,
   ) {}
 
   @Get('werkvoorraad')
@@ -173,5 +175,17 @@ export class JeugdWerkplekController {
   ): Promise<{ readonly id: string; readonly geblokkeerd: boolean }> {
     const aanvraag = leesId(id);
     return metHttpFout(() => this.gezag.hefBlokkadeOp(gebruiker, aanvraag));
+  }
+
+  /** R-046: 409 met wat er nog openstaat; daarna verandert er niets meer aan het dossier. */
+  @Post('aanvragen/:id/sluiten')
+  @HttpCode(200)
+  @ToegangInUseCase()
+  sluit(
+    @HuidigeGebruiker() gebruiker: Gebruiker,
+    @Param('id') id: unknown,
+  ): Promise<{ readonly id: string; readonly stand: Jeugdstand }> {
+    const aanvraag = leesId(id);
+    return metHttpFout(() => this.dossier.sluit(gebruiker, aanvraag));
   }
 }

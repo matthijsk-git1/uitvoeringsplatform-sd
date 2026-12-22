@@ -4,7 +4,7 @@ import { ONZEKER, verstuur } from './documentinhoud';
 import { type AF_TE_SLUITEN_TAKEN, jeugdaanvraagPad } from './jeugd';
 
 // Een handeling op een aanvraag voor jeugdhulp: van de jeugdconsulent op een eigen aanvraag (R-039, R-040, R-042 tot en met
-// R-045 en R-047 van jeugd), of van de jeugdbesluitvormer. Elke route weigert op dezelfde manier: 404 als ze er voor jou niet (meer)
+// R-047 van jeugd), of van de jeugdbesluitvormer. Elke route weigert op dezelfde manier: 404 als ze er voor jou niet (meer)
 // is, 409 en 422 met een vaste `reden`, 503 als ze even bezet is.
 
 export type Jeugdhandeling<T> =
@@ -58,6 +58,7 @@ const woonplaatsSchema = z.object({ id: z.string(), uitkomst: z.string() }).stri
 const taakSchema = z.object({ id: z.string(), taak: z.string() }).strict();
 const opnieuwVerstuurdSchema = z.object({ id: z.string(), stand: z.string() }).strict();
 const andereOuderSchema = z.object({ id: z.string(), uitkomst: z.string() }).strict();
+const geslotenSchema = z.object({ id: z.string(), stand: z.string() }).strict();
 const blokkadeSchema = z.object({ id: z.string(), geblokkeerd: z.boolean() }).strict();
 
 /** Legt vast wat er over de andere ouder met gezag bekend is (R-040); de laatste vastlegging telt. */
@@ -91,7 +92,11 @@ export const verstuurToewijzingOpnieuw = (aanvraag: string, telefoon: string): P
     opnieuwVerstuurdSchema,
   );
 
-/** Sluit een taak die een oordeel vraagt (R-039, R-043, R-044); de andere taken verdwijnen vanzelf. */
+/** Sluit het dossier (R-046); niet terug te draaien. Staat er nog iets open, dan 409. */
+export const sluitDossier = (aanvraag: string): Promise<Jeugdhandeling<unknown>> =>
+  stuurHandeling('POST', `${jeugdaanvraagPad(aanvraag)}/sluiten`, undefined, geslotenSchema);
+
+/** Sluit een taak die een oordeel vraagt (R-039, R-043 tot en met R-046); de andere taken verdwijnen vanzelf. */
 export const sluitTaakAf = (
   aanvraag: string,
   taak: (typeof AF_TE_SLUITEN_TAKEN)[number],

@@ -133,3 +133,9 @@ beschikking en de audit via wat `wmo-melding`, `wmo-aanvraag` en `audit` aanbied
 - [Q] Verslag, beschikking en bericht zijn ook documenten in de zin van de Archiefwet (B-022 art. 1.1) en staan als
   rijen in de database. Of de metadata van art. 2.5 daar per stuk moeten staan, of via de zaak volstaan:
   archiefcollega.
+
+## Aanvulling 2026-12-22: een categorie per domein
+
+Jeugd bewaart een dossier twintig jaar (B-052, 8.1.2; R-046 van jeugd). `bewaarcategorie` heeft daarom een kolom `domein` (migratie 0053), met één
+categorie per domein en resultaat. Een domein neemt nooit de termijn van een ander over: zonder eigen rij is er geen categorie. Voor de Wmo
+verandert er niets. De afleiding uit de audit (optie 2A) is dezelfde.

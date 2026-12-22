@@ -14,6 +14,7 @@ import {
   wachtOpVaststellen,
   zonderAanvraag,
   zonderConcept,
+  zonderEinddatum,
   zonderMandaat,
   zonderToets,
   zonderVoorzieningen,
@@ -537,5 +538,14 @@ describe('de conceptbeschikking (R-028)', () => {
     const inhoud = await kaart('Wat de consulent invulde');
     await waitFor(() => expect(within(inhoud).getByText(motivering)).toBeDefined());
     expect(inhoud.querySelector('b, img')).toBeNull();
+  });
+
+  it('de uiterste beslisdatum is niet te bepalen: "onbekend", met de reden (#505)', async () => {
+    bff.routes[BESCHIKKING] = ok(zonderEinddatum);
+    open();
+
+    const aanvraag = await kaart('Aanvraag');
+    expect(within(aanvraag).getByText('onbekend')).toBeDefined();
+    expect(within(aanvraag).getByText(/feestdagentabel dekt 2010 niet volledig/)).toBeDefined();
   });
 });

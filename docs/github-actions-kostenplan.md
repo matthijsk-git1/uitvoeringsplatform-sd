@@ -33,13 +33,14 @@ Labels: [F] feit met bron of meting, [P] voorstel, [A] aanname, [Q] open vraag.
 
 ### Wat er draait
 
-[F] Twee workflows en de updates van Dependabot. Geen herbruikbare workflows, geen composite actions, geen
+[F] Drie workflows en de updates van Dependabot. Geen herbruikbare workflows, geen composite actions, geen
 matrix, geen macOS of Windows, geen cache en geen larger runner.
 
 | Workflow | Triggers | Jobs | Runner | Time-out | Artifacts |
 | --- | --- | --- | --- | --- | --- |
 | `ci.yml` | `pull_request` (opened, synchronize, reopened, labeled), `push` op main, maandag 06:00 UTC, handmatig | `controles`, `geheimen`, `kwetsbaarheden`, `sast`, `images`, `wijzigingen`, `cluster`, `omgeving` | ubuntu-24.04 | 5 tot 30 min per job | `sbom` (elke run), `browser-sporen-*` (bij een fout), `gitleaks-results.sarif` (door de action) |
 | `images-van-anderen.yml` | `pull_request`, dagelijks 04:23 UTC, handmatig | `nodig`, `scan`, `issue` | ubuntu-24.04 | 5 tot 15 min | `sbom-images-van-anderen` |
+| `feestdagentabel.yml` (sinds 2026-12-22) | maandag 06:11 UTC, handmatig | `issue` | ubuntu-24.04 | 5 min | geen |
 | Dependabot Updates | door GitHub | 1 per ecosystem | ubuntu-latest | n.v.t. | geen |
 
 - [F] Concurrency: per pull request breekt een nieuwe push de vorige run af; op main heeft elke commit een eigen

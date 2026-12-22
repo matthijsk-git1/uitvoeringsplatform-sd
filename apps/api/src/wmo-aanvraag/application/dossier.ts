@@ -1,6 +1,8 @@
 import { OngeldigeInvoer } from '../../wmo-melding/application/melding-herverdelen.js';
 import type { VerstrektVerslag } from '../../wmo-melding/application/meldingpoort.js';
 import type { GemeenteId } from '../../gemeente/gemeente.js';
+import { binnenDeTabel, uitlegBuitenDeTabel } from '../../wmo-melding/domain/feestdagen.js';
+import type { Kalenderdatum } from '../../wmo-melding/domain/kalenderdatum.js';
 import { bepaalBeslistermijn } from '../domain/beslistermijn.js';
 import type { OntbrekendDeel } from '../domain/beschikking.js';
 import {
@@ -117,18 +119,32 @@ export interface AanvraagInBeschikking {
   readonly aanvraagdatum: string;
   readonly weg: string;
   readonly voorziening: { readonly id: string; readonly naam: string };
-  readonly beslistermijn: { readonly einddatum: string; readonly uitleg: string };
+  readonly beslistermijn: BeslistermijnOmTeTonen;
 }
 
+/** De beslistermijn (R-026) om te tonen; zonder einddatum als de feestdagentabel het jaar niet dekt (ADR-0015). */
+export interface BeslistermijnOmTeTonen {
+  readonly einddatum: Kalenderdatum | null;
+  readonly uitleg: string;
+}
+
+export const beslistermijnOmTeTonen = (aanvraagdatum: Kalenderdatum): BeslistermijnOmTeTonen =>
+  binnenDeTabel(
+    () => {
+      const { einddatum, uitleg } = bepaalBeslistermijn(aanvraagdatum);
+      return { einddatum, uitleg };
+    },
+    (fout) => ({ einddatum: null, uitleg: uitlegBuitenDeTabel(fout) }),
+  );
+
 export function aanvraagInBeschikking(aanvraag: OpgeslagenAanvraag): AanvraagInBeschikking {
-  const termijn = bepaalBeslistermijn(aanvraag.aanvraagdatum);
   return {
     id: aanvraag.id,
     melding: aanvraag.melding,
     aanvraagdatum: aanvraag.aanvraagdatum,
     weg: aanvraag.weg,
     voorziening: { id: aanvraag.voorziening.id, naam: aanvraag.voorziening.naam },
-    beslistermijn: { einddatum: termijn.einddatum, uitleg: termijn.uitleg },
+    beslistermijn: beslistermijnOmTeTonen(aanvraag.aanvraagdatum),
   };
 }
 

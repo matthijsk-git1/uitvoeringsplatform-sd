@@ -47,3 +47,15 @@ export const afgerondeZaak: EigenZaak = {
   status: 'afgerond',
   bewaartermijn: { jaren: 15, grondslag: 'Wmo 2015 art. 5.3.4' },
 };
+
+/** Een oude zaak buiten de feestdagentabel (#505): de uiterste datum en de plangelegenheid zijn niet te bepalen. */
+export const oudeZaak: EigenZaak = {
+  ...zaak,
+  id: 'M-0',
+  meldingsdatum: '2010-05-03',
+  onderzoekstermijn: {
+    einddatum: null,
+    uitleg: 'De uiterste datum van het onderzoek is voor deze melding niet te berekenen.',
+  },
+  persoonlijkPlan: { totEnMet: null, ontvangen: [] },
+};

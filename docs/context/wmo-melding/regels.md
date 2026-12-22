@@ -27,7 +27,8 @@ Code verwijst naar het regel-ID.
     Pasen afhangen is de bron de algemeen verbindend verklaarde cao in de Staatscourant, B-053, met B-054 voor
     Hemelvaartsdag: optie B, Matthijs 2026-12-06). Valt een datum die de
     regel moet beoordelen in een jaar dat de tabel niet volledig dekt, dan geeft de code een
-    fout in plaats van een einddatum.
+    fout in plaats van een einddatum. Een scherm dat de termijn alleen toont, zegt dan "onbekend"; melden geeft de fout
+    door (ADR-0015, aanvulling 2026-12-22).
   - De meldingsdatum is de kalenderdatum in Nederlandse tijd (Europe/Amsterdam) waarop de
     melding de gemeente bereikt, ongeacht het kanaal. Niet de datum van registratie en niet
     de datum waarop een contactmoment aan een werkproces wordt gekoppeld (besluit B4).
@@ -582,6 +583,8 @@ zaak volgen`). Wie nog geen persoon is, krijgt een lege lijst zonder auditregel.
   - "Mijn zaak" toont of aanvragen mogelijk is. De API geeft de reden mee (`onderzoek uitgevoerd` of
     `onderzoekstermijn voorbij`); het portaal toont alleen of het kan, met het artikel, niet de reden
     (`ZaakScherm.tsx`). De aanvraag zelf hoort bij briefing E.
+  - Is het einde van de onderzoekstermijn niet te bepalen (een jaar buiten de feestdagentabel), dan kan aanvragen alleen
+    als het onderzoek is uitgevoerd [P] (ADR-0015, aanvulling 2026-12-22).
 - Golden cases: GC-062; GC-085 en GC-095; "mijn zaak" voor en na het verstrekken in `tests/specificaties/reageren-op-het-verslag.feature`
 - Code: `aanvragenMogelijk` in `apps/api/src/wmo-melding/domain/reactie.ts`; `eigen-zaak-inzien.ts`
 

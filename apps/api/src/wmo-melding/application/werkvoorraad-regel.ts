@@ -1,6 +1,6 @@
 import type { TermijnstatusBeslistermijn } from '../../wmo-aanvraag/domain/termijnstatus-beslistermijn.js';
-import { BuitenFeestdagentabel } from '../domain/feestdagen.js';
-import { type Kalenderdatum, jaar, kalenderdatum } from '../domain/kalenderdatum.js';
+import { binnenDeTabel, BuitenFeestdagentabel, uitlegBuitenDeTabel } from '../domain/feestdagen.js';
+import { type Kalenderdatum, kalenderdatum } from '../domain/kalenderdatum.js';
 import { bepaalLopendeTermijn, looptBeslistermijn, type NaamLopendeTermijn } from '../domain/lopende-termijn.js';
 import { meldingsdatumUit } from '../domain/meldingsdatum.js';
 import { bepaalOnderzoekstermijn } from '../domain/onderzoekstermijn.js';
@@ -43,12 +43,10 @@ export const WERKVOORRAAD_VELDEN = [
 
 /** Het einde van de onderzoekstermijn (R-001), of null als de feestdagentabel het jaar niet dekt (ADR-0015). */
 export function eindeOnderzoekstermijn(meldingsdatum: Kalenderdatum): Kalenderdatum | null {
-  try {
-    return bepaalOnderzoekstermijn(meldingsdatum).einddatum;
-  } catch (fout) {
-    if (!(fout instanceof BuitenFeestdagentabel)) throw fout;
-    return null;
-  }
+  return binnenDeTabel(
+    () => bepaalOnderzoekstermijn(meldingsdatum).einddatum,
+    () => null,
+  );
 }
 
 export function regelVoor(melding: MeldingGegevens, peildatum: Kalenderdatum): WerkvoorraadRegel {
@@ -88,7 +86,7 @@ export function regelVoor(melding: MeldingGegevens, peildatum: Kalenderdatum): W
       einddatum: null,
       termijnstatus: uitgevoerd ? ONDERZOEK_UITGEVOERD.status : null,
       resterendeDagen: null,
-      uitleg: `De einddatum is nog niet te bepalen: de feestdagentabel dekt ${jaar(fout.datum)} niet volledig.`,
+      uitleg: uitlegBuitenDeTabel(fout),
     };
   }
 }

@@ -9,6 +9,8 @@ const CSRF = { 'X-Werkplek': '1' };
 export const ikSchema = z.object({ gemeente: z.string(), rollen: z.array(z.string()) });
 export const gemeentenSchema = z.array(z.object({ id: z.string(), naam: z.string() }));
 const termijnSchema = z.object({ einddatum: z.string(), uitleg: z.string() });
+// Bij het lezen kan een termijn onbekend zijn (ADR-0015, aanvulling 2026-12-22); een bevestiging noemt altijd een datum.
+const leestermijnSchema = z.object({ einddatum: z.string().nullable(), uitleg: z.string() });
 export const eigenGegevensSchema = z.object({
   voornamen: z.string(),
   achternaam: z.string(),
@@ -29,7 +31,7 @@ const eigenMeldingSchema = z.object({
   id: z.string(),
   meldingsdatum: z.string(),
   status: z.string(),
-  onderzoekstermijn: termijnSchema,
+  onderzoekstermijn: leestermijnSchema,
 });
 export const eigenZaakSchema = eigenMeldingSchema.extend({
   hulpvraag: z.string().nullable(),
@@ -38,7 +40,7 @@ export const eigenZaakSchema = eigenMeldingSchema.extend({
     mogelijk: z.boolean(),
     reden: z.enum(['onderzoek uitgevoerd', 'onderzoekstermijn voorbij']).nullable(),
   }),
-  persoonlijkPlan: z.object({ totEnMet: z.string(), ontvangen: z.array(z.string()) }),
+  persoonlijkPlan: z.object({ totEnMet: z.string().nullable(), ontvangen: z.array(z.string()) }),
   /**
    * Hoe lang de gemeente de gegevens van deze zaak bewaart en op grond waarvan (R-034 van archief, ST8; AVG art. 15
    * lid 1 onder d): het criterium, zonder datum. Null zolang de zaak geen categorie heeft.
@@ -54,7 +56,7 @@ export const eigenAanvraagSchema = z.object({
       id: z.string(),
       aanvraagdatum: z.string(),
       voorziening: z.object({ naam: z.string() }),
-      beslistermijn: termijnSchema,
+      beslistermijn: leestermijnSchema,
       besluitBekendgemaaktOp: z.string().nullable(),
     })
     .nullable(),

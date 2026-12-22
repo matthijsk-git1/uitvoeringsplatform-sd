@@ -14,13 +14,21 @@ import {
   redenNietVaststellen,
   stelBeschikkingOp,
 } from '../domain/beschikking.js';
-import { bepaalBeslistermijn, binnenBeslistermijn } from '../domain/beslistermijn.js';
+import { binnenBeslistermijn } from '../domain/beslistermijn.js';
 import { type CliëntVoorBericht, maakToewijzing, stelToewijzingsberichtOp } from '../domain/toewijzing.js';
 import type { Berichtenformaat } from './berichtenformaat.js';
 import type { OpgeslagenAanvraag } from './aanvraagopslag.js';
 import type { Beschikkingtransacties } from './beschikkingopslag.js';
 import { isBesluitvormer } from './besluiten.js';
-import { BeschikkingGeweigerd, blokkenVoor, GeenRol, inhoudVan, leesDossier, StandVeranderd } from './dossier.js';
+import {
+  BeschikkingGeweigerd,
+  beslistermijnOmTeTonen,
+  blokkenVoor,
+  GeenRol,
+  inhoudVan,
+  leesDossier,
+  StandVeranderd,
+} from './dossier.js';
 
 // R-030 Vaststellen en bekendmaken (docs/context/wmo-aanvraag/regels.md; besluiten-briefing-e.md punt 4, 6 en 9; PL4,
 // PL5; ADR-0037). Eén handeling, door een medewerker met de rol `besluitvormer`, met het doel `besluit nemen`; op rol
@@ -70,9 +78,12 @@ export interface Bekendgemaakt {
   readonly dagtekening: string;
   /** ISO-tijdstip. */
   readonly bekendgemaaktOp: string;
-  /** Het einde van de beslistermijn (R-026) en of de beschikking daarbinnen is bekendgemaakt; afgeleid (GC-154). */
-  readonly uitersteDatum: string;
-  readonly binnenBeslistermijn: boolean;
+  /**
+   * Het einde van de beslistermijn (R-026) en of de beschikking daarbinnen is bekendgemaakt; afgeleid (GC-154). Beide
+   * null als het einde niet te bepalen is (ADR-0015, aanvulling 2026-12-22).
+   */
+  readonly uitersteDatum: string | null;
+  readonly binnenBeslistermijn: boolean | null;
 }
 
 export const BEKENDGEMAAKT_VELDEN = [
@@ -190,6 +201,7 @@ export class BeschikkingVaststellen {
             const verslag = await opslag.laatsteVerstrekteVersie(bekend.melding);
             const tekst = stelBeschikkingOp(blokkenVoor(gemeente, dossier, verslag), inhoud, dagtekening);
             if (tekst === undefined) throw new Error('Een volledige conceptbeschikking gaf geen beschikking');
+            // De inwoner krijgt deze datum: buiten de feestdagentabel een fout, geen gok, en er verandert niets (ADR-0015).
             const bezwaarTot = bepaalBezwaartermijn(dagtekening).laatsteDag;
             const bericht: Beschikkingbericht = { ...tekst, bezwaarTot };
 
@@ -256,7 +268,7 @@ export class BeschikkingVaststellen {
               objectId: toewijzing.id,
               doel: DOEL_TOEWIJZEN,
             });
-            const einde = bepaalBeslistermijn(bekend.aanvraagdatum).einddatum;
+            const einde = beslistermijnOmTeTonen(bekend.aanvraagdatum).einddatum;
             return {
               gelukt: {
                 aanvraag: bekend.id,
@@ -265,7 +277,7 @@ export class BeschikkingVaststellen {
                 dagtekening,
                 bekendgemaaktOp: tijdstip,
                 uitersteDatum: einde,
-                binnenBeslistermijn: binnenBeslistermijn(dagtekening, einde).binnenTermijn,
+                binnenBeslistermijn: einde === null ? null : binnenBeslistermijn(dagtekening, einde).binnenTermijn,
               },
             };
           })();

@@ -4,7 +4,7 @@ import { Paragraph } from '@nl-design-system-candidate/paragraph-react/css';
 import { Mededeling } from '@uitvoeringsplatform/design-system/mededeling';
 import { useEffect, useState } from 'react';
 import { type EigenMelding, haalEigenMeldingen } from './bff';
-import { datum } from './opmaak';
+import { datum, datumOfOnbekend } from './opmaak';
 
 // P3 Mijn zaak, eenvoudige vorm (ADR-0026): de meldingen waarin u cliënt bent, met status en de
 // uiterste datum van het onderzoek (R-001). Nog zonder de naam van de consulent ([Q] P8).
@@ -51,7 +51,7 @@ export function MijnZakenScherm() {
                 <dt>Status</dt>
                 <dd>{m.status}</dd>
                 <dt>Onderzoek uiterlijk klaar op</dt>
-                <dd>{datum(m.onderzoekstermijn.einddatum)}</dd>
+                <dd>{datumOfOnbekend(m.onderzoekstermijn.einddatum)}</dd>
               </dl>
             </li>
           ))}

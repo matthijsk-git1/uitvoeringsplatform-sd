@@ -3,6 +3,7 @@ import type { PortaalLezer } from '../../wmo-melding/application/eigen-zaak-inzi
 import type { Inwoner } from '../../wmo-melding/application/melding-indienen.js';
 import { MeldingNietGevonden } from '../../wmo-melding/application/melding-inzien.js';
 import type { Doel } from '../../wmo-melding/domain/doel.js';
+import { binnenDeTabel } from '../../wmo-melding/domain/feestdagen.js';
 import { toetsDoel } from '../../wmo-melding/domain/rol-doel.js';
 import type { Voorziening } from '../domain/aanvraag.js';
 import { bepaalBeslistermijn } from '../domain/beslistermijn.js';
@@ -24,7 +25,8 @@ export interface EigenAanvraag {
     /** JJJJ-MM-DD */
     readonly aanvraagdatum: string;
     readonly voorziening: { readonly naam: string };
-    readonly beslistermijn: { readonly einddatum: string; readonly uitleg: string };
+    /** De einddatum is null als ze niet te bepalen is (ADR-0015, aanvulling 2026-12-22). */
+    readonly beslistermijn: { readonly einddatum: string | null; readonly uitleg: string };
     /** De dagtekening van de beschikking (JJJJ-MM-DD), of null zolang ze niet is bekendgemaakt. */
     readonly besluitBekendgemaaktOp: string | null;
   } | null;
@@ -39,6 +41,9 @@ export const EIGEN_AANVRAAG_VELDEN = {
   antwoord: ['aanvraag', 'voorzieningen', 'instemmingPortaal'],
   aanvraag: ['id', 'aanvraagdatum', 'voorziening', 'beslistermijn', 'besluitBekendgemaaktOp'],
 } as const;
+
+/** [P] De tekst voor de inwoner, zonder de reden in het systeem. */
+const ONBEKENDE_TERMIJN = 'De uiterste datum voor het besluit is voor deze aanvraag niet te berekenen.';
 
 export class EigenAanvraagInzien {
   constructor(
@@ -67,7 +72,12 @@ export class EigenAanvraagInzien {
       async function lees(cliënt: string): Promise<EigenAanvraag> {
         const aanvraag = await opslag.aanvraagBij(melding);
         const bekendmaking = aanvraag && (await opslag.bekendmaking(aanvraag.id));
-        const termijn = aanvraag && bepaalBeslistermijn(aanvraag.aanvraagdatum);
+        const termijn =
+          aanvraag &&
+          binnenDeTabel(
+            () => bepaalBeslistermijn(aanvraag.aanvraagdatum),
+            () => ({ einddatum: null, uitleg: ONBEKENDE_TERMIJN }),
+          );
         return {
           aanvraag:
             aanvraag === undefined || termijn === undefined

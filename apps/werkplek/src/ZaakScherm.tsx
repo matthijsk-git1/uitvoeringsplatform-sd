@@ -7,7 +7,7 @@ import { Paragraph } from '@nl-design-system-candidate/paragraph-react/css';
 import { Kaart } from '@uitvoeringsplatform/design-system/kaart';
 // Een mededeling, zoals een fout of een bevestiging; niet te verwarren met een Wmo-melding.
 import { Mededeling } from '@uitvoeringsplatform/design-system/mededeling';
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { metPeildatum } from './adres';
 import { type Besluitmomenten, haalBesluitmomenten } from './bff/besluit';
 import { BffFout } from './bff/basis';
@@ -92,6 +92,40 @@ export function ZaakScherm({
   }
 
   const melding = stand.soort === 'gevonden' ? stand.melding : undefined;
+  // Alleen de hulpvraag en de links wisselen van kolom. Taken en zaakverloop blijven
+  // gemonteerd, ook als iemand inzoomt met geopende besluitmomenten.
+  const [media] = useState(() => window.matchMedia?.('(max-width: 62rem)'));
+  const [smal, zetSmal] = useState(media?.matches ?? true);
+  const links = useRef<HTMLDivElement>(null);
+  const focusHref = useRef<string | null>(null);
+  useEffect(() => {
+    function wissel(event: MediaQueryListEvent) {
+      focusHref.current = links.current?.querySelector<HTMLAnchorElement>('a:focus')?.href ?? null;
+      zetSmal(event.matches);
+    }
+    media?.addEventListener('change', wissel);
+    return () => media?.removeEventListener('change', wissel);
+  }, [media]);
+  useLayoutEffect(() => {
+    if (!focusHref.current) return;
+    links.current?.querySelectorAll('a').forEach((link) => {
+      if (link.href === focusHref.current) link.focus();
+    });
+    focusHref.current = null;
+  }, [smal]);
+
+  const context = melding && (
+    <div ref={links}>
+      <Kaart id="hulpvraag" variant="overzicht" titel="Hulpvraag">
+        {melding.hulpvraag === null ? (
+          <Paragraph>Geen hulpvraag vastgelegd.</Paragraph>
+        ) : (
+          <Paragraph className="uitvoeringsplatform-vrije-tekst">{melding.hulpvraag}</Paragraph>
+        )}
+      </Kaart>
+      <Zaakonderdelen id={id} peildatum={peildatum} />
+    </div>
+  );
   return (
     <div className="uitvoeringsplatform-thema uitvoeringsplatform-werkplek werkplek-overzicht zaak">
       <div className="zaak__terug">
@@ -139,17 +173,11 @@ export function ZaakScherm({
           <Termijnen melding={melding} />
           <div className="zaak__kolom zaak__werk">
             <ZaakTaken melding={melding} ik={ik} peildatum={peildatum} />
+            {smal && context}
             <Zaakverloop key={metPeildatum(melding.id, peildatum)} melding={melding} peildatum={peildatum} />
           </div>
           <div className="zaak__kolom">
-            <Kaart id="hulpvraag" variant="overzicht" titel="Hulpvraag">
-              {melding.hulpvraag === null ? (
-                <Paragraph>Geen hulpvraag vastgelegd.</Paragraph>
-              ) : (
-                <Paragraph className="uitvoeringsplatform-vrije-tekst">{melding.hulpvraag}</Paragraph>
-              )}
-            </Kaart>
-            <Zaakonderdelen id={id} peildatum={peildatum} />
+            {!smal && context}
             <Bewaren bewaring={melding.bewaring} />
           </div>
         </div>

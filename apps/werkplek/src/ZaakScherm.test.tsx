@@ -201,7 +201,7 @@ describe('een melding in behandeling', () => {
       .map((r) =>
         within(r)
           .getAllByRole('cell')
-          .map((c) => c.textContent),
+          .map((c) => c.querySelector('a')?.textContent ?? c.textContent),
       );
   };
 
@@ -266,10 +266,10 @@ describe('een melding in behandeling', () => {
     expect(
       verloop
         .getAllByRole('listitem')
-        .map((item) => [item.firstElementChild?.textContent, item.querySelector('time')?.dateTime]),
+        .map((item) => [item.querySelector('strong')?.textContent, item.querySelector('time')?.dateTime]),
     ).toEqual([
-      ['Melding ontvangen', '2026-10-20'],
       ['Verslag verstrekt', '2026-11-12'],
+      ['Melding ontvangen', '2026-10-20'],
     ]);
     expect(screen.getByRole('link', { name: 'Documenten' }).getAttribute('href')).toBe(
       '/meldingen/M-6/documenten?peildatum=2026-11-23',
@@ -298,6 +298,10 @@ describe('een melding in behandeling', () => {
     const actie = await screen.findByRole('link', { name: /Open in Mijn taken/ });
     expect(actie.getAttribute('href')).toBe('/taken#taak-T%2F6');
     expect(waarde('Status')).toBe('afgerond');
+    expect(screen.getByText('Geen lopende termijn')).toBeDefined();
+    expect(screen.getByText(/De toewijzing is na drie werkdagen/)).toBeDefined();
+    expect(screen.getByText('Uitleg over de termijn').closest('details')?.open).toBe(false);
+    fireEvent.click(screen.getByText('Uitleg over de termijn'));
     expect(waarde('Einde beslistermijn')).toBe('22 februari 2027');
     expect(screen.queryByText(/nog 7 dagen/)).toBeNull();
     expect(waarde('Vroegste dag van vernietigen')).toBe('15 februari 2042');
@@ -453,4 +457,18 @@ describe('bewaren en vernietigen (R-034)', () => {
     expect(kaart.getByText(/^Geen categorie: deze zaak heeft nog geen bewaartermijn/)).toBeDefined();
     expect(waarde('Vroegste dag van vernietigen')).toBeUndefined();
   });
+});
+
+it('toont de bron en de aanleiding zonder extra zaakonderdelen te raadplegen', async () => {
+  await open('M-1', '?peildatum=2026-11-16');
+  expect(await screen.findByText('De inwoner vraagt een correctie op het verslag.')).toBeDefined();
+  expect(screen.getByText('Peildatum 16 november 2026')).toBeDefined();
+  const verloop = within(screen.getByRole('region', { name: 'Zaakverloop' }));
+  fireEvent.click(verloop.getByText('Welke gebeurtenissen zie ik?'));
+  expect(verloop.getByText(/eerste verstrekking/)).toBeDefined();
+  expect(verloop.getAllByRole('listitem')).toHaveLength(2);
+  expect(bff.verzoeken.filter((v) => v.pad.startsWith('/api/')).map((v) => v.pad)).toEqual([
+    '/api/meldingen/M-1?peildatum=2026-11-16',
+    '/api/ik',
+  ]);
 });

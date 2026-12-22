@@ -146,6 +146,14 @@ Twee vragen in J2: "wijst er bij jou nog iets naar deze persoon?" (voor het vern
   dus geen gedeelde besluitvorming en geen tabel `zaak`.
 - [Q] De functie en het mandaatbesluit voor de ondertekening zijn gedeeld met de Wmo (`gemeente_instelling`).
 
+## Uitgewerkt in J9 (2026-12-22)
+
+- `bewaarcategorie` heeft een kolom `domein` en is uniek per domein en resultaat (migratie 0053). Archief kent de categorieën per domein; Jeugd leest
+  alleen de eigen. De rekenregel van R-034 is gedeeld en niet veranderd.
+- Jeugd voegt één ding toe: de termijn begint nooit eerder dan de einddatum van de toekenning (R-046). Dat staat in Jeugd, niet in archief.
+- [P] De Wmo sluit een zaak door bekend te maken, Jeugd met een eigen handeling. Er komt geen gedeeld "sluiten".
+- De vernietigingslijst en het commando dat vernietigt lezen alleen Wmo-zaken (R-035, R-036). Dat blijft zo.
+
 ## Open punten
 
 - [Q] Het portaal heet nu "Mijn Wmo". De nieuwe naam stelt Matthijs vast; J3 heeft hem niet veranderd.

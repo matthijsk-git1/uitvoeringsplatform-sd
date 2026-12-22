@@ -880,5 +880,8 @@ Voorlopige hypothesen, niet onderzocht en niet gebouwd [A]:
 | 2026-12-22 | J8: een extra stand `geen bericht`, voor een toewijzing die een mens zelf moet doorgeven of herstellen | Claude Code |
 | 2026-12-22 | J8: geen auditregel `retourbericht dubbel`: het systeem vraagt zelf om het antwoord en krijgt er dus nooit twee | Claude Code |
 | 2026-12-22 | J8: de verstrekking aan de aanbieder staat bij Jeugd niet in "wie zag mijn gegevens"; dat hoort bij vraag 7 | Claude Code |
+| 2026-12-22 | J9: een dossier van Jeugd krijgt de rekenregel van archief, met een eigen categorie en een later begin; de Wmo-regel is niet veranderd | Claude Code |
+| 2026-12-22 | J9: een gesloten dossier gaat niet meer open. Blokkeren en een laat antwoord van de aanbieder kunnen nog wel | Claude Code |
+| 2026-12-22 | J9: de taak over een kind van twaalf houdt het sluiten niet tegen, want die gaat nooit dicht | Claude Code |
 | 2026-12-22 | Grens: verandert het gezag, dan merkt het systeem dat pas bij de volgende handeling. Een abonnement op wijzigingen in de BRP hoort niet bij deze route | Claude Code |
 | 2026-12-22 | Buiten de route, als vervolg: een verzoek van de aanbieder om de toewijzing te wijzigen (JW317), en de controle daarop. Start- en stopberichten staan al bij de grenzen | Claude Code |

@@ -201,7 +201,8 @@ export function JeugdToegang({ zaak, onAfloop }: Handelprops) {
           </dl>
         </>
       )}
-      {zaak.stand === 'in behandeling' && !open && (
+      {/* Een blokkade geldt voor het kind, ook bij een andere aanvraag; ze mag dus ook als dit dossier dicht is (R-046). */}
+      {(zaak.stand === 'in behandeling' || zaak.stand === 'gesloten') && !open && (
         <Button id={KNOP} purpose="secondary" onClick={() => zetOpen(true)}>
           {blokkade === null ? 'Ouder blokkeren' : 'Blokkade opheffen'}
         </Button>

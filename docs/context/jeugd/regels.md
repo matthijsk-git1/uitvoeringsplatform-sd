@@ -3,7 +3,7 @@
 Elke regel heeft een ID, een bron, een geldigheidsperiode en minstens één concept-case. Code verwijst naar het
 regel-ID. De nummers lopen door na die van `docs/context/archief/regels.md` (R-034 tot en met R-036).
 
-Stand 2026-12-22: concept. Gebouwd zijn R-037 tot en met R-043 en R-047 (J3 tot en met J6), behalve wat bij het verzenden van de toewijzing hoort; R-044 tot en met R-046 nog niet. De tekst volgt de besluiten JB1 tot en met JB7 in
+Stand 2026-12-22: concept. Alle regels zijn gebouwd (J3 tot en met J9). De tekst volgt de besluiten JB1 tot en met JB7 in
 `docs/ontwerp/plan-jeugd-als-tweede-domein.md` (akkoord van Matthijs op 2026-12-22). De concept-cases V-J1 tot en met
 V-J25 staan in `wacht-op-plan/`. Waar deze regels een bestaande regel raken (R-005, R-023, R-034 en R-036), verandert
 die tekst pas in de pull request van de bouwstap.
@@ -383,7 +383,7 @@ Labels: [F] feit met bron, [P] voorstel of eigen productregel, [A] aanname, [Q] 
   - Opnieuw versturen haalt kind en ouder opnieuw uit de BRP. De consulent kan een ander telefoonnummer opgeven; dat staat alleen in
     het bericht.
   - De consulent ziet elk bericht met de stand en de retourcodes, nooit de inhoud.
-  - Een retourbericht na het sluiten van het dossier volgt in J9.
+  - Komt het antwoord pas na het sluiten, dan is dat de taak `retourbericht na sluiten` bij de consulent (R-046, J9).
 - Concept-cases: V-J18, V-J19.
 - Code: `apps/api/src/jeugd/domain/aanbiedertoewijzing.ts`, `application/toewijzing-volgen.ts` en `application/jeugdverzender.ts`; het
   proces zelf staat in `apps/api/src/berichtenverkeer/` (ADR-0044); in de werkplek `JeugdToewijzing.tsx` en `JeugdTaken.tsx` (J8).
@@ -419,9 +419,23 @@ Labels: [F] feit met bron, [P] voorstel of eigen productregel, [A] aanname, [Q] 
 - Open vragen:
   - [Q] Begint de twintig jaar bij het sluiten, bij de laatste wijziging of bij het einde van de hulp, en wie weegt "zoveel langer"? Archivaris (vraag 8).
   - [Q] Klopt het dat een los iJw-bericht de termijn van de zaak volgt, of telt daarvoor een eigen resultaat? Archivaris.
+- Keuzes bij het bouwen (J9) [P]:
+  - `afgekeurd`, `uitgebleven` en `geen bericht` houden het sluiten tegen zolang de taak erover openstaat. Sloot de consulent die taak af, dan
+    is het buiten het systeem geregeld en mag het dossier dicht.
+  - De taak `kind twaalf geworden` houdt niets tegen: die gaat nooit dicht, want het kind blijft twaalf of ouder.
+  - Een lopende bezwaartermijn houdt niets tegen. Het scherm noemt de dag.
+  - Heropenen kan niet. Aan een gesloten dossier verandert niets meer (409 `dossier gesloten`), op twee dingen na: de ouder blokkeren of een
+    blokkade opheffen, want die geldt voor het kind en ook voor een andere aanvraag, en de taak `retourbericht na sluiten` afsluiten.
+  - Die twee schuiven de laatste wijziging op, net als het late antwoord zelf. De dag wordt dus hoogstens later, nooit eerder.
+  - Een gesloten dossier staat in geen lijst met werk en telt niet als open werk bij het beheer van teams. Komt er een laat antwoord, dan staat
+    het weer in de lijst van de consulent en van het team, tot de taak dicht is.
+  - De ouder ziet in het portaal niets van het sluiten; het besluit en de gedeelde documenten blijven te zien zolang hij bevoegd is.
+- [Q] Wie leest een gesloten dossier als de consulent uit het team gaat? Herverdelen kan alleen met een open taak. Voor de PoC niet geregeld.
 - Concept-cases: V-J14, V-J20, V-J22.
-- Code: het behoud van de persoon in `apps/api/src/archief/adapters/database/persoon-in-gebruik.ts` (J2). Het sluiten: nog
-  niet gebouwd (J9).
+- Code: `apps/api/src/jeugd/domain/dossier.ts` (wat openstaat en de bewaring), `application/dossier-sluiten.ts` en `application/jeugddossier.ts`,
+  `adapters/database/jeugddossier-opslag.ts`, migratie `0053-jeugddossier-sluiten`; de rekenregel is die van R-034 in
+  `apps/api/src/archief/domain/bewaartermijn.ts`; in de werkplek `JeugdDossier.tsx` (J9). Het behoud van de persoon staat in
+  `apps/api/src/archief/adapters/database/persoon-in-gebruik.ts` (J2).
 
 ## R-047 De woonplaats van het kind
 

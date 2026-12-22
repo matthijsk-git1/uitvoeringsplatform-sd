@@ -10,7 +10,7 @@ import { collegaSchema } from './mijn-teams';
 
 /** De uiterste beslisdatum met uitleg (R-038 van jeugd); null als ze niet te berekenen is (ADR-0015). */
 export const beslissingSchema = z.object({ einddatum: z.string().nullable(), uitleg: z.string() }).strict();
-const standSchema = z.enum(['nog niet toegewezen', 'toegewezen', 'in behandeling']);
+const standSchema = z.enum(['nog niet toegewezen', 'toegewezen', 'in behandeling', 'gesloten']);
 /** Hoe ver het besluit is (R-043 van jeugd). */
 export const besluitstandSchema = z.enum(['geen concept', 'concept', 'wacht op vaststellen', 'bekendgemaakt']);
 /** Een taak over de toewijzing noemt meteen waarom (R-044 en R-045 van jeugd; `TOEWIJZINGSREDENEN` in de API). */
@@ -24,11 +24,12 @@ const TOEWIJZINGSTAKEN = [
   'toewijzing: niet via het berichtenverkeer',
   'toewijzing: bericht niet geldig',
 ] as const;
-/** De taken die een oordeel vragen: die sluit de consulent zelf af (R-039, R-043, R-044 en R-045 van jeugd). */
+/** De taken die een oordeel vragen: die sluit de consulent zelf af (R-039 en R-043 tot en met R-046 van jeugd). */
 export const AF_TE_SLUITEN_TAKEN = [
   'bevoegdheid veranderd',
   'bekendmaking aan de andere ouder',
   ...TOEWIJZINGSTAKEN,
+  'retourbericht na sluiten',
 ] as const;
 /** Wat er voor de consulent openstaat (R-039, R-040, R-043 en R-044 van jeugd); de API leidt het af. */
 const taakSchema = z.enum(['andere ouder', 'kind twaalf geworden', ...AF_TE_SLUITEN_TAKEN]);
@@ -143,6 +144,38 @@ const toewijzingSchema = z
   })
   .strict();
 
+/** Wat het sluiten van een dossier tegenhoudt (`DOSSIERPUNTEN` in de API). */
+const dossierpuntSchema = z.enum([
+  'besluit niet bekendgemaakt',
+  'toewijzing onderweg',
+  'mail niet verstuurd',
+  'open taak',
+]);
+/** Hoe het met het dossier staat (R-046 van jeugd): wat het sluiten tegenhoudt, en na het sluiten hoe lang het blijft. */
+const dossierSchema = z
+  .object({
+    geslotenOp: z.string().nullable(),
+    openstaand: z.array(dossierpuntSchema),
+    bezwaarTot: z.string().nullable(),
+    /** Null zolang het dossier open is; `geen categorie` als de gemeente er geen heeft ingericht. */
+    bewaring: z
+      .union([
+        z
+          .object({
+            categorie: z.object({ nummer: z.string(), omschrijving: z.string() }).strict(),
+            grondslag: z.string(),
+            bewaartermijnJaren: z.number().int(),
+            laatsteWijziging: z.string(),
+            /** Null als niet vastligt tot wanneer de hulp is toegekend. */
+            vroegsteDagVanVernietigen: z.string().nullable(),
+          })
+          .strict(),
+        z.literal('geen categorie'),
+      ])
+      .nullable(),
+  })
+  .strict();
+
 /** Eén aanvraag met de inhoud, voor de jeugdconsulent bij wie ze ligt. Nooit een BSN of geboortedatum. */
 export const jeugdzaakSchema = jeugdwerkregelSchema
   .extend({
@@ -157,6 +190,7 @@ export const jeugdzaakSchema = jeugdwerkregelSchema
       .nullable(),
     woonplaats: woonplaatsSchema,
     toewijzing: toewijzingSchema.nullable(),
+    dossier: dossierSchema,
   })
   .strict();
 
@@ -192,6 +226,7 @@ export type Jeugdteam = Jeugdteams[number];
 export type JeugdToegewezen = z.infer<typeof jeugdToegewezenSchema>;
 
 export type Jeugdtoewijzing = z.infer<typeof toewijzingSchema>;
+export type Jeugddossier = Jeugdzaak['dossier'];
 export type Jeugdtaak = Jeugdzaak['taken'][number];
 export type Besluitstand = Jeugdzaak['besluit'];
 

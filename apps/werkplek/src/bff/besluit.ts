@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { metPeildatum } from '../adres';
 import { CSRF, json, opnieuwNa } from './basis';
 
 // De aanvraag en de beschikking (R-025, R-028 tot en met R-030; ADR-0037): het scherm Besluit voorbereiden (W6) van
@@ -263,4 +264,20 @@ export function stuurTerug(aanvraag: string, versie: number, reden: string): Pro
 
 export function stelVast(aanvraag: string, versie: number): Promise<Uitkomst<Bekendgemaakt>> {
   return uitkomst(post(`${vanAanvraag(aanvraag)}/vaststellen`, { versie }), bekendgemaaktSchema);
+}
+
+// Alleen dag en soort voor het zaakverloop. Elke klik is een afzonderlijke raadpleging.
+export const besluitmomentenSchema = z.array(
+  z
+    .object({
+      dag: z.string(),
+      soort: z.enum(['aangeboden', 'goedgekeurd', 'teruggestuurd', 'bekendgemaakt']),
+    })
+    .strict(),
+);
+export type Besluitmomenten = z.infer<typeof besluitmomentenSchema>;
+
+export async function haalBesluitmomenten(id: string, peildatum?: string): Promise<Besluitmomenten> {
+  const pad = metPeildatum(`/api/meldingen/${encodeURIComponent(id)}/beschikking/momenten`, peildatum);
+  return json(await fetch(pad), besluitmomentenSchema);
 }

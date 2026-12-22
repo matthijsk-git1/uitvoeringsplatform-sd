@@ -184,6 +184,10 @@ Is de Chromium van Playwright daar een andere versie dan het pakket vraagt, kies
 
 ![Zaak, Afgehandeld met een toekenning: de categorie, de grondslag, de laatste wijziging en de vroegste dag van vernietigen (R-034)](werkplek/zaak--afgerond-met-bewaring.png)
 
+#### Na afzonderlijke raadpleging staan beide aanbiedingen, de toetsmomenten en de bekendmaking in het zaakverloop
+
+![Zaak, Na afzonderlijke raadpleging staan beide aanbiedingen, de toetsmomenten en de bekendmaking in het zaakverloop](werkplek/zaak--besluitmomenten.png)
+
 #### Niet gevonden of niet aan jou toegewezen
 
 ![Zaak, Niet gevonden of niet aan jou toegewezen](werkplek/zaak--niet-gevonden.png)

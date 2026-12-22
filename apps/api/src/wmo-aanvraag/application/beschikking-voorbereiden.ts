@@ -1,3 +1,5 @@
+import { dagInNederland } from '../../kalender/domain/dag-in-nederland.js';
+import type { Kalenderdatum } from '../../kalender/domain/kalenderdatum.js';
 import type { AuditRegel } from '../../audit/audittrail.js';
 import { auditInNieuweTransactie, metAuditBijBezet } from '../../bezet/melding-bezet.js';
 import { MeldingNietGevonden } from '../../wmo-melding/application/melding-inzien.js';
@@ -90,12 +92,55 @@ type Uitkomst =
   | { readonly gelukt: BeschikkingVoorDeConsulent }
   | { readonly weigering: Error; readonly aanvraag?: string | undefined };
 
+export interface Besluitmoment {
+  readonly dag: Kalenderdatum;
+  readonly soort: 'aangeboden' | 'goedgekeurd' | 'teruggestuurd' | 'bekendgemaakt';
+}
+
 export class BeschikkingVoorbereiden {
   constructor(
     private readonly transacties: Beschikkingtransacties,
     /** Het tijdstip van nu, ISO met tijdzone. */
     private readonly nu: () => string,
   ) {}
+
+  /** Afzonderlijke raadpleging op verzoek, met dezelfde lock, toewijzing en doelbinding als de beschikking. */
+  async momenten(
+    medewerker: Medewerker,
+    melding: string,
+    peildatum: Kalenderdatum = dagInNederland(this.nu()),
+  ): Promise<Besluitmoment[]> {
+    const regel = this.#regel(medewerker);
+    const antwoord = await metAuditBijBezet(
+      () =>
+        this.transacties.binnen(medewerker.gemeente, async (opslag): Promise<Besluitmoment[] | null> => {
+          const gegevens = await opslag.vergrendelMelding(melding);
+          if (gegevens === undefined || !magBehandelen(medewerker, gegevens, DOEL)) {
+            await opslag.schrijfAudit(regel('raadplegen geweigerd', 'melding', melding));
+            return null;
+          }
+          const verloop = await opslag.besluitverloop(melding);
+          if (!verloop || verloop.aanvraagdatum > peildatum) {
+            await opslag.schrijfAudit(regel('raadplegen', 'melding', melding));
+            return [];
+          }
+          const momenten: Besluitmoment[] = [];
+          for (const aanbieding of verloop.aanbiedingen) {
+            momenten.push({ dag: dagInNederland(aanbieding.op), soort: 'aangeboden' });
+            if (aanbieding.toets)
+              momenten.push({ dag: dagInNederland(aanbieding.toets.op), soort: aanbieding.toets.uitkomst });
+          }
+          if (verloop.bekendgemaaktOp)
+            momenten.push({ dag: dagInNederland(verloop.bekendgemaaktOp), soort: 'bekendgemaakt' });
+          await opslag.schrijfAudit(regel('raadplegen', 'beschikking', verloop.aanvraag));
+          return momenten.filter((m) => m.dag <= peildatum);
+        }),
+      auditInNieuweTransactie(this.transacties, medewerker.gemeente, regel('raadplegen bezet', 'melding', melding)),
+    );
+    // Pas na het vastleggen van de weigering de transactie verlaten met een fout.
+    if (antwoord === null) throw new MeldingNietGevonden();
+    return antwoord;
+  }
 
   /** De aanvraag, de vaste blokken en het concept; elke raadpleging in de audit. */
   async inzien(medewerker: Medewerker, melding: string): Promise<BeschikkingVoorDeConsulent> {

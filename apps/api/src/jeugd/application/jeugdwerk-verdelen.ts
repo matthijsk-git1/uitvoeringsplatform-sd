@@ -10,8 +10,10 @@ import {
   heeftDoel,
   JeugdaanvraagNietGevonden,
   type Jeugdmedewerker,
-} from './jeugdzaken-behandelen.js';
-import type { Jeugdwerktransacties } from './jeugdwerkopslag.js';
+} from './jeugdmedewerker.js';
+import { JeugdstandPastNiet } from './eigen-aanvraag.js';
+import { isAfgedaan } from './jeugddossier.js';
+import type { JeugdaanvraagMetToewijzing, Jeugdwerktransacties } from './jeugdwerkopslag.js';
 
 // R-041 Verdelen (docs/context/jeugd/regels.md): de jeugdteamleider ziet van de aanvragen van het eigen team vaste velden
 // zonder de inhoud, en wijst toe. In één transactie met een lock op het team en op de aanvraag.
@@ -45,6 +47,8 @@ export interface JeugdteamRegel {
   readonly datumVanOntvangst: Kalenderdatum;
   readonly beslissing: Beslissing;
   readonly stand: Jeugdstand;
+  /** Is het besluit bekendgemaakt (R-043)? Dan loopt er geen beslistermijn meer. */
+  readonly bekendgemaakt: boolean;
   /** Intern ID van de jeugdconsulent, of null. */
   readonly consulent: string | null;
 }
@@ -59,7 +63,7 @@ export interface JeugdteamMetWerk {
 /** Vaste velden zonder de inhoud (R-041): geen kind, ouder, voorziening of hulpvraag. Een test bewaakt ze. */
 export const JEUGDTEAM_VELDEN = {
   team: ['id', 'naam', 'consulenten', 'aanvragen'],
-  aanvraag: ['id', 'datumVanOntvangst', 'beslissing', 'stand', 'consulent'],
+  aanvraag: ['id', 'datumVanOntvangst', 'beslissing', 'stand', 'bekendgemaakt', 'consulent'],
 } as const satisfies {
   readonly team: readonly (keyof JeugdteamMetWerk)[];
   readonly aanvraag: readonly (keyof JeugdteamRegel)[];
@@ -94,7 +98,14 @@ export class JeugdwerkVerdelen {
       const teams = [...(await opslag.teamsGeleidDoor(teamleider.id))].sort(opNaamDanId);
       const ids = teams.map((t) => t.id);
       const consulenten = [...(await opslag.consulentenVan(ids))].sort(opNaamDanId);
-      const aanvragen = await opslag.aanvragenInTeams(ids);
+      const aanvragen: JeugdaanvraagMetToewijzing[] = [];
+      for (const aanvraag of await opslag.aanvragenInTeams(ids)) {
+        if (!(await isAfgedaan(opslag, aanvraag))) aanvragen.push(aanvraag);
+      }
+      const bekendgemaakt = new Set<string>();
+      for (const { id } of aanvragen) {
+        if ((await opslag.besluitstukken(id)).bekendmaking !== undefined) bekendgemaakt.add(id);
+      }
       const uit = teams.map((team): JeugdteamMetWerk => ({
         id: team.id,
         naam: team.naam,
@@ -105,10 +116,11 @@ export class JeugdwerkVerdelen {
             id: a.id,
             datumVanOntvangst: a.datumVanOntvangst,
             beslissing: beslissingVoor(a.datumVanOntvangst),
-            stand: standVan(a.toewijzing),
+            stand: standVan(a.toewijzing, a.geslotenOp),
+            bekendgemaakt: bekendgemaakt.has(a.id),
             consulent: a.toewijzing?.consulent ?? null,
           }))
-          .sort(opBeslisdatum),
+          .sort((a, b) => Number(a.bekendgemaakt) - Number(b.bekendgemaakt) || opBeslisdatum(a, b)),
       }));
       for (const team of uit) {
         await opslag.schrijfAudit(auditregelVanMedewerker(teamleider, 'raadplegen', team.id, DOEL, 'team'));
@@ -137,7 +149,10 @@ export class JeugdwerkVerdelen {
           await opslag.vergrendelTeam(team);
           await opslag.vergrendelAanvraag(id);
           if (!(await opslag.teamsGeleidDoor(teamleider.id)).some((t) => t.id === team)) return nietGevonden();
-          const huidig = (await opslag.aanvraag(id))?.toewijzing ?? null;
+          const aanvraag = await opslag.aanvraag(id);
+          if (aanvraag === undefined) return nietGevonden();
+          if (await isAfgedaan(opslag, aanvraag)) return weiger(new JeugdstandPastNiet('dossier gesloten'));
+          const huidig = aanvraag.toewijzing;
           if ((huidig?.consulent ?? null) !== verzoek.van) return weiger(new JeugdtoewijzingVeranderd());
           const toets = toetsToewijzing(huidig?.consulent ?? null, verzoek);
           if (!toets.geldig) return weiger(new ToewijzenGeweigerd(toets.fout));

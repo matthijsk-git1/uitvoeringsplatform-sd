@@ -7,8 +7,10 @@ import { leeftijdOp } from './leeftijd.js';
 // R-039 (docs/context/jeugd/regels.md), concept-cases V-J3, V-J4, V-J7 en V-J8. Kai is geboren op 2016-05-01.
 const KAI = kalenderdatum('2016-05-01');
 const vraag = (anders: Partial<Bevoegdheidsvraag>): Bevoegdheidsvraag => ({
+  geblokkeerd: false,
   antwoord: 'eenhoofdig ouderlijk gezag',
   ouderHeeftGezag: true,
+  inOnderzoek: false,
   geboortedatum: KAI,
   dag: kalenderdatum('2027-02-08'),
   ...anders,
@@ -45,11 +47,31 @@ describe('toetsBevoegdheid (R-039)', () => {
     }
   });
 
+  it('V-J25: gezag in onderzoek is twijfel: bij elk antwoord niet bevoegd, ook voor een ouder die de bron noemt', () => {
+    for (const antwoord of GEZAGSANTWOORDEN) {
+      expect(toetsBevoegdheid(vraag({ antwoord, inOnderzoek: true })), antwoord).toEqual({
+        regel: 'R-039',
+        uitkomst: 'niet bevoegd',
+        andereOuderNodig: false,
+      });
+    }
+  });
+
   it('V-J4: de bron antwoordt niet: niet bevoegd, met de eigen uitkomst; ook als het kind twaalf is', () => {
     expect(toetsBevoegdheid(vraag({ antwoord: 'bron niet bereikbaar' })).uitkomst).toBe('bron niet bereikbaar');
     expect(
       toetsBevoegdheid(vraag({ antwoord: 'bron niet bereikbaar', dag: kalenderdatum('2028-05-01') })).uitkomst,
     ).toBe('bron niet bereikbaar');
+  });
+
+  it('V-J6: een blokkade gaat voor elk antwoord van de bron, ook als ze zwijgt', () => {
+    for (const antwoord of [...GEZAGSANTWOORDEN, 'bron niet bereikbaar'] as const) {
+      expect(toetsBevoegdheid(vraag({ antwoord, geblokkeerd: true })), antwoord).toEqual({
+        regel: 'R-039',
+        uitkomst: 'niet bevoegd',
+        andereOuderNodig: false,
+      });
+    }
   });
 
   it('V-J8: op de dag dat het kind twaalf wordt, is het niet ondersteund; de dag ervoor nog wel', () => {

@@ -1,0 +1,68 @@
+import { Paragraph } from '@nl-design-system-candidate/paragraph-react/css';
+import { Kaart } from '@uitvoeringsplatform/design-system/kaart';
+import type { BekendgemaaktBesluit, VasteTekst } from './bff/jeugdbesluit';
+import { datum } from './opmaak';
+
+// Delen van het besluit van Jeugd (R-043) die meer dan één scherm toont. Alleen lezen.
+
+/** "2 uur per week". */
+export const omvangInWoorden = (omvang: {
+  volume: number | null;
+  eenheid: string | null;
+  frequentie: string | null;
+}): string => [omvang.volume, omvang.eenheid, omvang.frequentie].filter((d) => d !== null).join(' ') || 'niet ingevuld';
+
+/** Wat het systeem in het besluit zet, uit de wet en de instelling van de gemeente. */
+export function VasteDelen({ vast }: { vast: VasteTekst }) {
+  return (
+    <Kaart titel="Vaste delen van het besluit">
+      <Paragraph>Deze delen vult het systeem in. Je kunt ze hier niet veranderen.</Paragraph>
+      <dl className="uitvoeringsplatform-gegevens">
+        <dt>Wettelijk voorschrift</dt>
+        <dd>{vast.wettelijkVoorschrift}</dd>
+        <dt>Rechtsmiddelen</dt>
+        <dd>{vast.rechtsmiddelen}</dd>
+        <dt>Ondertekening</dt>
+        <dd>
+          {vast.namens ??
+            'De functie van wie namens het college besluit, is voor deze gemeente nog niet ingesteld. Vaststellen kan dan niet.'}
+        </dd>
+        <dt>Mandaatbesluit</dt>
+        <dd>{vast.mandaatbesluit ?? 'Nog niet ingesteld. Vaststellen kan dan niet.'}</dd>
+      </dl>
+    </Kaart>
+  );
+}
+
+/** Het besluit zoals de ouder het kreeg. */
+export function BekendgemaaktJeugdbesluit({ besluit }: { besluit: BekendgemaaktBesluit }) {
+  return (
+    <Kaart titel="Het besluit">
+      <Paragraph>{besluit.besluit}</Paragraph>
+      <dl className="uitvoeringsplatform-gegevens">
+        <dt>Dagtekening</dt>
+        <dd>{datum(besluit.dagtekening)}</dd>
+        <dt>Bezwaar kan tot en met</dt>
+        <dd>{datum(besluit.bezwaarTot)}</dd>
+        <dt>Aanbieder</dt>
+        <dd>{besluit.aanbieder}</dd>
+        <dt>Omvang</dt>
+        <dd>{omvangInWoorden(besluit.omvang)}</dd>
+        <dt>Periode</dt>
+        <dd>
+          {datum(besluit.ingangsdatum)} tot en met {datum(besluit.einddatum)}
+        </dd>
+        <dt>Motivering</dt>
+        <dd className="uitvoeringsplatform-vrije-tekst">{besluit.motivering}</dd>
+        <dt>Wettelijk voorschrift</dt>
+        <dd>{besluit.wettelijkVoorschrift}</dd>
+        <dt>Rechtsmiddelen</dt>
+        <dd>{besluit.rechtsmiddelen}</dd>
+        <dt>Ondertekening</dt>
+        <dd>{besluit.namens}</dd>
+        <dt>Mandaatbesluit</dt>
+        <dd>{besluit.mandaatbesluit}</dd>
+      </dl>
+    </Kaart>
+  );
+}

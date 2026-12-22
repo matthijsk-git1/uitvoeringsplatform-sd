@@ -21,7 +21,7 @@ gegevens van echte mensen.
 
 ## Voorbereiden (vijf minuten)
 
-1. `pnpm lokaal`. Vereist Docker, jq, openssl en de poorten 3000, 3001, 3002, 5173 en 5174 (`CLAUDE.md`). Aan het
+1. `pnpm lokaal`. Vereist Docker, jq, openssl en de poorten 3000, 3001, 3002, 5173 en 5174 (`.claude/rules/lokaal.md`). Aan het
    eind staan de wachtwoorden van de testgebruikers op het scherm. Ze gelden tot de volgende start en staan nergens in
    een bestand: laat de terminal open.
 2. Open **twee browsers** (of één gewoon venster en één privévenster):
@@ -44,6 +44,7 @@ gegevens van echte mensen.
 | `daan` | consulent | Consulent in Team Noord en het standaardteam; twee meldingen, `DEMO-VD-007` en `008` |
 | `joost` | jeugdteamleider | Teamleider van Team Jeugd, waar aanvragen voor jeugdhulp uit het portaal komen. Geen rol voor de Wmo |
 | `jasmijn`, `jelle` | jeugdconsulent | Consulent in Team Jeugd; zien een aanvraag pas als Joost haar toewijst |
+| `jamila` | jeugdbesluitvormer | Stelt een besluit over jeugdhulp vast dat Jasmijn of Jelle aanbood. Ziet geen beschikking van de Wmo |
 | `kees` | inwoner | Kees de Hoop, een gefingeerde persoon uit de testset van RvIG (B-030). Test-BSN `999990329`, in de gesimuleerde BRP en de realm |
 | `marieke` | inwoner | Marieke Zaal, uit dezelfde testset. Test-BSN `999995236` |
 
@@ -226,8 +227,47 @@ Vlietdorp.
    `jelle`, een collega in hetzelfde Jeugdteam, krijgt hetzelfde. Elke poging staat in de audit.
 7. Laat `joost` de aanvraag herverdelen naar Jelle, met een reden. Jasmijn ziet haar daarna niet meer, ook niet via het oude adres.
 
-Het beoordelen, het bericht en het besluit zijn nog niet gebouwd (J5 en J6). In de audit staat wel elke poging, met
-`namens` als de gemeente het kind kent.
+Met twee ouders die samen het gezag hebben (R-040 en R-042):
+
+8. Log in het portaal in als `edwina` en vraag jeugdhulp aan voor Esmee. `ewald`, de andere ouder, kan ook voor Esmee aanvragen, maar ziet
+   de aanvraag van Edwina niet.
+9. Laat `joost` haar toewijzen aan Jasmijn, en laat `jasmijn` haar oppakken. De zaak zegt dat er nog niets over de andere ouder is vastgelegd.
+   Leg **niet bereikt** vast: er ontstaat een taak. Leg daarna **geen bezwaar gebleken** vast: de taak verdwijnt en beide uitkomsten
+   blijven staan. Edwina ziet hier niets van.
+10. **Beoordeling**: vul een deel in en sla op. Het scherm noemt wat er nog ontbreekt.
+11. **Documenten**: voeg een PDF toe. Edwina ziet het document pas in haar aanvraag nadat Jasmijn het heeft vrijgegeven.
+12. Blokkeer Edwina op de zaak. Ververs haar scherm in het portaal: de aanvraag en het document zijn weg. Hef de blokkade op en ze zijn terug.
+
+Daarna het besluit (R-043 en R-047). Het bericht komt alleen als Edwina bij het aanvragen instemde met berichten via het portaal; doe dat dus bij
+stap 8, en zet op **Berichten** een e-mailadres op `example.nl` aan voor de mail.
+
+13. **Woonplaats van het kind**: leg vast dat Esmee haar woonplaats in deze gemeente heeft, met de grond. Zonder dat kan het besluit niet worden
+    aangeboden.
+14. Vul de **Beoordeling** helemaal in, open **Besluit**, vul alles in, sla op en kies **Aanbieden om vast te stellen**. Jasmijn kan het zelf niet
+    vaststellen.
+15. Log in als `jamila`. Onder **Besluiten** staat de aanvraag, zonder naam van het kind. Open haar en kies **Vaststellen en bekendmaken**. `tara`,
+    besluitvormer van de Wmo, ziet haar niet.
+16. In Mailpit staat een mail aan Edwina, zonder de naam van het kind en zonder het woord Jeugd. In het portaal staat het besluit bij **Berichten** en
+    bij de aanvraag, met de laatste dag voor bezwaar.
+17. Bij Jasmijn staat nu de taak **bekendmaking aan de andere ouder**, want Ewald heeft ook gezag. Ze sluit haar zelf af.
+
+Daarna de toewijzing aan de aanbieder (R-044 en R-045). Edwina en Esmee staan op hetzelfde adres, dus een telefoonnummer is niet nodig.
+
+18. Open bij Jasmijn de aanvraag. De kaart **Toewijzing aan de aanbieder** zegt eerst dat het bericht klaarstaat. Ververs na een halve minuut: de
+    nagebootste aanbieder heeft het geaccepteerd. Of de hulp is begonnen, weet het systeem niet.
+
+Tot slot het dossier (R-046). De kaart **Dossier en bewaren** zegt wat er nog openstaat; staat er niets meer, dan verschijnt de knop.
+
+19. Kies bij Jasmijn **Dossier sluiten** en lees de vraag. Na **Ja, dossier sluiten** staan er de categorie 8.1.2, twintig jaar en de vroegste dag
+    van vernietigen: twintig jaar na het einde van de toekenning, of na de laatste wijziging als die later is. De aanvraag verdwijnt uit de
+    werkvoorraad. Heropenen kan niet, en een dossier van Jeugd wordt in deze proof of concept niet vernietigd.
+
+In de audit staat elke poging, met `namens` als de
+gemeente het kind kent.
+
+**Zonder klikken.** Dezelfde route, met de weigeringen, een afgekeurde toewijzing en de Wmo ernaast, staat in de specificatie
+`jeugdhulp-aanvragen.feature`. `pnpm controle:omgeving` draait haar, zodra Matthijs haar heeft goedgekeurd. Wat ze bewijst, staat in het
+[bewijsrapport](../reviews/2026-12-22-bewijsrapport-jeugd.md).
 
 ### Bewaren en vernietigen (werkplek, portaal en de opdrachtregel)
 
@@ -390,6 +430,8 @@ staat in de stand.
 - **Bewaren en vernietigen** (toegevoegd op 2026-12-21) is niet in een browser doorlopen: de cloudomgeving had toen
   geen Docker. De schermen komen uit het schermenboek en de componenttests; het commando is gedraaid tegen een eigen
   postgres en objectopslag.
+- **Jeugdhulp aanvragen voor een kind** (toegevoegd op 2026-12-22) is niet met de hand doorlopen. De route loopt als specificatie via de API, en vijf
+  scenario's ook via de browser, tegen een nagebootste Keycloak en mailserver.
 - **Doorlopen op 2026-12-06**, tegen `main` op `12f6bd4`: `pnpm lokaal` in de cloudomgeving (met een zelf gestarte
   `dockerd`; de images kwamen zonder "429 Too Many Requests"), en de stappen in een Chromium die Playwright bestuurde,
   met een script per hoofdstuk (niet in de repository). Gedaan: het hele verhaal in Vlietdorp, de 422 bij toewijzen

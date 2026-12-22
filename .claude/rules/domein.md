@@ -16,7 +16,7 @@ paths:
 - Regels zijn deterministisch en uitlegbaar. Het regel-ID staat altijd in het commentaar bij de
   regel; een unittest bewaakt dat elk bestand in `domain/` een bestaand regel-ID noemt
   (`regel-ids.test.ts`). Een beslissing geeft de reden mee: welk feit, welke fout. Een veld
-  `regel` in de uitkomst alleen als iemand het leest (een scherm, de audit of een log); de regel
-  in de audit volgt pas met een ADR, bij het besluit (stap 8).
+  `regel` in de uitkomst alleen als iemand het leest (een scherm of een log). De audit heeft
+  geen kolom voor de regel (ADR-0037, optie 5A).
 - Tijd komt binnen als parameter (peildatum). De domeinlaag leest nooit zelf de klok.
 - Bedragen in centen als integer, nooit als float.

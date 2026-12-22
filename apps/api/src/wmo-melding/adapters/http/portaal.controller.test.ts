@@ -19,6 +19,8 @@ import { EigenGegevensInzien, GeenGegevensInDeBrp } from '../../application/eige
 import { CorrectieInzien, CorrectieVragen } from '../../application/correctie-vragen.js';
 import { DocumentenVoorDeInwoner } from '../../application/documenten-inwoner.js';
 import { PersoonlijkPlanIndienen } from '../../application/persoonlijk-plan.js';
+import { PostvakController } from '../../../berichten/postvak.controller.js';
+import { Postvak } from '../../../berichten/postvak.js';
 import { Berichten } from '../../application/berichten.js';
 import { RaadplegingenBekijken } from '../../application/raadplegingen-bekijken.js';
 import { EigenVerslagInzien } from '../../application/eigen-verslag-inzien.js';
@@ -120,7 +122,11 @@ const plan = {
 
 const voorkeuren: unknown[] = [];
 const berichten = {
-  lijst: async () => [{ id: 'B-M-1', melding: 'M-1', soort: 'ontvangstbevestiging', toegankelijkOp: 'x' }],
+  domein: 'wmo',
+  kent: async () => false,
+  lijst: async () => [
+    { id: 'B-M-1', melding: 'M-1', soort: 'ontvangstbevestiging', toegankelijkOp: '2026-11-18T09:00:00.000Z' },
+  ],
   inzien: async (_inwoner: Inwoner, id: string) => {
     if (id !== 'B-M-1') throw new MeldingNietGevonden();
     return { id, melding: 'M-1', soort: 'ontvangstbevestiging', inhoud: {}, toegankelijkOp: 'x' };
@@ -166,7 +172,7 @@ const gegevens = {
 };
 
 @Module({
-  controllers: [PortaalController],
+  controllers: [PortaalController, PostvakController],
   providers: [
     { provide: MeldingIndienen, useValue: melden },
     { provide: EigenZaakInzien, useValue: zaak },
@@ -179,6 +185,7 @@ const gegevens = {
     { provide: DocumentenVoorDeInwoner, useValue: documenten },
     { provide: PersoonlijkPlanIndienen, useValue: plan },
     { provide: Berichten, useValue: berichten },
+    { provide: Postvak, useValue: new Postvak(berichten as unknown as Berichten) },
     { provide: RaadplegingenBekijken, useValue: raadplegingen },
     // Deze test gaat over de guards en de vorm van de invoer; de bewaring staat in bewaring-bij-het-antwoord.test.ts.
     { provide: Bewaringlezer, useValue: { vanMelding: async () => 'geen categorie' } },

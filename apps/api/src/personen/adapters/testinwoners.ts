@@ -132,6 +132,39 @@ export const TESTINWONERS = {
     postcode: '2511CA',
     woonplaats: "'s-Gravenhage",
   },
+  // De ouders van Esmee (TESTKINDEREN), elk op een eigen adres: ze hebben samen het gezag (R-040 van jeugd).
+  edwina: {
+    gemeente: 'vlietdorp',
+    persoonslijst: 'Lg01_126',
+    gemeentecode: '0518',
+    bsn: '999999904',
+    voornamen: 'Edwina',
+    achternaam: 'Ederveen',
+    geslachtsnaam: 'Ederveen',
+    geslacht: 'vrouw',
+    geboortedatum: '1989-12-01',
+    straat: 'Turfmarkt',
+    huisnummer: '51',
+    huisnummerGetal: 51,
+    postcode: '2511CA',
+    woonplaats: "'s-Gravenhage",
+  },
+  ewald: {
+    gemeente: 'vlietdorp',
+    persoonslijst: 'Lg01_125',
+    gemeentecode: '0518',
+    bsn: '999999898',
+    voornamen: 'Ewald',
+    achternaam: 'Egberts',
+    geslachtsnaam: 'Egberts',
+    geslacht: 'man',
+    geboortedatum: '1972-10-01',
+    straat: 'Turfmarkt',
+    huisnummer: '49',
+    huisnummerGetal: 49,
+    postcode: '2511CA',
+    woonplaats: "'s-Gravenhage",
+  },
   anita: {
     gemeente: 'heuvelstad',
     persoonslijst: 'Lg01_288',
@@ -196,9 +229,27 @@ export const NAAMGENOTEN = {
 /**
  * Kinderen uit de testset. Ze loggen niet in; een ouder handelt voor hen (R-039 in docs/context/jeugd/regels.md). Kyona is
  * het kind van Karolien en Karel en woont bij Karolien. [F] B-030, Lg01_064: "ouders gescheiden, moeder gezag vóór
- * scheiding", met als indicatie gezag dat de tweede ouder het heeft; dat is Karolien.
+ * scheiding", met als indicatie gezag dat de tweede ouder het heeft; dat is Karolien. Esmee is het kind van Edwina en Ewald
+ * en woont bij Edwina. [F] B-030, Lg01_129: indicatie gezag 12, dus beide ouders, na een kennisgeving van het
+ * gezagsregister.
  */
 export const TESTKINDEREN = {
+  esmee: {
+    gemeente: 'vlietdorp',
+    persoonslijst: 'Lg01_129',
+    gemeentecode: '0518',
+    bsn: '999999941',
+    voornamen: 'Esmee',
+    achternaam: 'Ederveen',
+    geslachtsnaam: 'Ederveen',
+    geslacht: 'vrouw',
+    geboortedatum: '2020-05-01',
+    straat: 'Turfmarkt',
+    huisnummer: '51',
+    huisnummerGetal: 51,
+    postcode: '2511CA',
+    woonplaats: "'s-Gravenhage",
+  },
   kyona: {
     gemeente: 'vlietdorp',
     persoonslijst: 'Lg01_064',

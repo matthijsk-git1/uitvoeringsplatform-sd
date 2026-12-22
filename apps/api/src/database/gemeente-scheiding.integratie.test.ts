@@ -466,6 +466,17 @@ describe('audittrail is append-only (afgedwongen door de database)', () => {
     ['een toewijzing van Jeugd wijzigen', sql`update jeugdtoewijzing set consulent = 'x'`],
     ['een toewijzing van Jeugd verwijderen', sql`delete from jeugdtoewijzing`],
     ['een oppakking van Jeugd verwijderen', sql`delete from jeugdoppakking`],
+    // Migratie 0047 (R-039 en R-040 van jeugd): een blokkade gaat alleen open met een nieuwe rij.
+    ['een uitkomst over de andere ouder wijzigen', sql`update jeugdandereouder set uitkomst = 'x'`],
+    ['een uitkomst over de andere ouder verwijderen', sql`delete from jeugdandereouder`],
+    ['een blokkade wijzigen', sql`update jeugdblokkade set soort = 'opgeheven', reden = null`],
+    ['een blokkade verwijderen', sql`delete from jeugdblokkade`],
+    // Migratie 0048 (R-042 van jeugd): een eerdere versie blijft, en intrekken van een vrijgave bestaat niet.
+    ['een beoordeling wijzigen', sql`update jeugdbeoordeling set hulpvraag = 'x'`],
+    ['een beoordeling verwijderen', sql`delete from jeugdbeoordeling`],
+    ['een document van Jeugd wijzigen', sql`update jeugddocument set soort = 'ander stuk'`],
+    ['een document van Jeugd verwijderen', sql`delete from jeugddocument`],
+    ['een vrijgave van Jeugd intrekken', sql`delete from jeugddocumentvrijgave`],
     [
       'een aanwijzing voor de nagebootste gezagsbron toevoegen',
       sql`insert into nagebootste_gezagsbron_aanwijzing (kind, antwoord) values ('Lg99_999', 'voogdij')`,

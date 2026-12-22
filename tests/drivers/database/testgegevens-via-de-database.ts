@@ -154,6 +154,17 @@ interface Schema {
     hulpvraag: string;
     instemming_portaal_op: string | null;
   };
+  jeugdbevoegdheid: {
+    id: string;
+    ouder: string;
+    jeugdige: string;
+    aanvraag: string;
+    handeling: string;
+    bron: string;
+    antwoord: string;
+    uitkomst: string;
+    tijdstip: string;
+  };
   jeugdbetrokkenheid: {
     aanvraag: string;
     rol: string;
@@ -229,7 +240,8 @@ function database(gemeente: string): Kysely<Schema> {
 }
 
 const beheerdatabases = new Map<string, Kysely<Schema>>();
-function alsBeheerder(gemeente: string): Kysely<Schema> {
+/** Ook voor de testgegevens van Jeugd (`jeugdtestgegevens.ts`): dezelfde verbindingen, dicht met `sluitDatabases`. */
+export function alsBeheerder(gemeente: string): Kysely<Schema> {
   const bestaand = beheerdatabases.get(gemeente);
   if (bestaand) return bestaand;
   const nieuw = new Kysely<Schema>({
@@ -391,7 +403,9 @@ export async function zetJeugdaanvraagKlaarAlsTestgegeven(
           datum_van_ontvangst: '2026-11-02',
           voorziening: 'jeugdhulp-ambulant',
           hulpvraag: 'Synthetische hulpvraag voor de toegankelijkheidscheck.',
-          instemming_portaal_op: null,
+          // Met instemming, zodat het scherm van de jeugdbesluitvormer de knop om vast te stellen toont (R-043). De check drukt
+          // er niet op: zonder BSN kan de API de gezagsbron niet bevragen.
+          instemming_portaal_op: '2026-11-02T09:15:00.000Z',
         })
         .execute();
       await trx
@@ -403,9 +417,47 @@ export async function zetJeugdaanvraagKlaarAlsTestgegeven(
           ].map((b) => ({ ...b, aanvraag, koppelgrond: 'bsn', koppelherkomst: herkomst })),
         )
         .execute();
+      // Twee ouders met gezag, zoals de API het bij het aanvragen vastlegt: zo is er iets over de andere ouder vast te leggen.
+      await trx
+        .insertInto('jeugdbevoegdheid')
+        .values({
+          id: randomUUID(),
+          ouder,
+          jeugdige: kind,
+          aanvraag,
+          handeling: 'aanvragen',
+          bron: 'nagebootste gezagsbron',
+          antwoord: 'gezamenlijk ouderlijk gezag',
+          uitkomst: 'bevoegd',
+          tijdstip: '2026-11-02T09:15:00.000Z',
+        })
+        .execute();
     });
   for (const naam of Object.keys(leden)) await geefMedewerkerEenNaamAlsTestgegeven(naam, `${naam} Synthetisch`);
   return aanvraag;
+}
+
+/**
+ * Het aangeboden besluit van zo'n aanvraag is bekendgemaakt, met een toewijzing waar nog geen bericht bij is omdat het
+ * contactgegeven van de ouder beoordeeld moet worden (R-043 en R-044 van jeugd). Als testgegeven voor de toegankelijkheidscheck:
+ * vaststellen via de API vraagt een ouder en een kind die de gezagsbron kent. Geen auditregel, net als de andere testgegevens.
+ */
+export async function maakJeugdbesluitBekendAlsTestgegeven(aanvraag: string, gemeente: string): Promise<void> {
+  const toewijzing = randomUUID();
+  const tijdstip = '2026-11-30T10:00:00.000Z';
+  await alsBeheerder(gemeentecode(gemeente))
+    .transaction()
+    .execute(async (trx) => {
+      await sql`insert into jeugdbesluit (aanvraag, concept, inhoud, dagtekening, bekendgemaakt_op, vastgesteld_door)
+        select aanvraag, max(concept), '{}', '2026-11-30', ${tijdstip}, 'u-testgegeven'
+        from jeugdaanbieding where aanvraag = ${aanvraag} group by aanvraag`.execute(trx);
+      await sql`insert into jeugdaanbiedertoewijzing (id, aanvraag, toewijzingsnummer, aanbieder, categorie, code, toegewezen_op,
+          ingangsdatum, einddatum, omvang_volume, omvang_eenheid, omvang_frequentie)
+        values (${toewijzing}, ${aanvraag}, nextval('jeugdtoewijzingsnummer_reeks'), 'aanbieder-vlietdorp', '45', 'VJ45',
+          ${tijdstip}, '2027-02-01', '2027-07-31', 2, 'uur', 'per week')`.execute(trx);
+      await sql`insert into jeugdtoewijzingstaak (toewijzing, reden, tijdstip)
+        values (${toewijzing}, 'contactgegeven beoordelen', ${tijdstip})`.execute(trx);
+    });
 }
 
 /** Wat `zetGedeeldVerslagKlaar` erbij zet: alleen het verslag, een open correctieverzoek, of een verwerkt verzoek. */
@@ -806,7 +858,7 @@ export async function legHulpvraagVastAlsTestgegeven(
   if (gewijzigd.numUpdatedRows !== 1n) throw new Error(`${melding} bestaat niet in ${gemeente}`);
 }
 
-const medewerkerId = (medewerker: string): Promise<string> =>
+export const medewerkerId = (medewerker: string): Promise<string> =>
   gebruikerId(gemeenteVan(medewerker), gebruikersnaam(medewerker));
 
 /**

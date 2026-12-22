@@ -6,7 +6,9 @@ import { eisBijReden } from './documenteisen';
 // De reden van een 422 is een vaste waarde (ADR-0028, aanvulling 2026-12-04); de werkplek leest de zin niet meer
 // (#255). De grenzen die het scherm noemt, staan wel nog dubbel: die legt deze test naast de domeinlaag van de API.
 // Als tekst gelezen, niet geïmporteerd: de werkplek hangt niet aan de code van de API.
-const domein = readFileSync(new URL('../../api/src/wmo-melding/domain/document.ts', import.meta.url), 'utf8');
+const lees = (pad: string) => readFileSync(new URL(`../../api/src/${pad}`, import.meta.url), 'utf8');
+const domein = lees('wmo-melding/domain/document.ts');
+const inhoud = lees('documentinhoud/domain/inhoud.ts');
 
 describe('de eisen van de API bij een document', () => {
   it('een bekende reden geeft een tekst bij het veld', () => {
@@ -23,9 +25,10 @@ describe('de eisen van de API bij een document', () => {
   });
 
   it('de grenzen in de werkplek zijn die van de API', async () => {
-    const { MAX_DOCUMENT_BYTES, MAX_OMSCHRIJVING } = await import('./bff/documenten');
+    const { MAX_OMSCHRIJVING } = await import('./bff/documenten');
+    const { MAX_DOCUMENT_BYTES } = await import('./bff/documentinhoud');
 
-    expect(domein).toContain('export const MAX_DOCUMENT_BYTES = 5 * 1024 * 1024;');
+    expect(inhoud).toContain('export const MAX_DOCUMENT_BYTES = 5 * 1024 * 1024;');
     expect(MAX_DOCUMENT_BYTES).toBe(5 * 1024 * 1024);
     expect(domein).toContain(`export const MAX_ONDERWERP = ${MAX_OMSCHRIJVING};`);
   });

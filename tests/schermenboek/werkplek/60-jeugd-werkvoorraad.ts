@@ -1,5 +1,9 @@
 import { consulentInTweeDomeinen, jeugdconsulent } from '../../../apps/werkplek/src/voorbeelden/ik.ts';
-import { jeugdwerkvoorraad, legeJeugdwerkvoorraad } from '../../../apps/werkplek/src/voorbeelden/jeugdwerkvoorraad.ts';
+import {
+  jeugdwerkvoorraad,
+  jeugdwerkvoorraadMetBesluit,
+  legeJeugdwerkvoorraad,
+} from '../../../apps/werkplek/src/voorbeelden/jeugdwerkvoorraad.ts';
 import { ok, type Scherm } from '../scherm.ts';
 
 // De werkvoorraad van de jeugdconsulent (R-041 van jeugd): de aanvragen die aan jou zijn toegewezen, op volgorde van de
@@ -35,6 +39,13 @@ export const scherm: Scherm = {
       },
       handeling: (pagina) => pagina.getByRole('button', { name: 'Oppakken aanvraag JA-1' }).click(),
       klaar: (pagina) => pagina.getByRole('status').getByText(/JA-1/),
+    },
+    {
+      naam: 'besloten',
+      beschrijving: 'Een aanvraag waarover al is besloten staat onderaan, met de taken die nog open zijn',
+      adres: '/',
+      bff: { [LIJST]: ok([...jeugdwerkvoorraad.slice(1), ...jeugdwerkvoorraadMetBesluit]) },
+      klaar: (pagina) => pagina.getByText('besluit bekendgemaakt', { exact: true }),
     },
     {
       naam: 'leeg',

@@ -46,7 +46,10 @@ export const DOELEN = {
       'Deze raadpleging komt met dit doel in de audittrail; een overdracht afhandelen ook. ' +
       'Een toewijzing opnieuw versturen of een taak retourbericht afhandelen komt erin met het doel besluit voorbereiden.',
   },
+  // GET /meldingen/:id/beschikking/momenten is een afzonderlijke raadpleging op verzoek (ADR-0037).
   zaak: {
+    audit:
+      'Deze raadpleging komt met dit doel in de audittrail. Besluitmomenten bekijken wordt apart vastgelegd met het doel besluit voorbereiden.',
     code: 'onderzoek',
     uitleg: 'Je ziet wat je nodig hebt voor het onderzoek na deze melding (Wmo 2015, art. 5.1.1 lid 1).',
   },
@@ -185,6 +188,38 @@ export const DOELEN = {
     uitleg:
       'Je ziet wat je nodig hebt om deze aanvraag voor jeugdhulp te beoordelen (Jeugdwet, art. 7.4.0 lid 1, voor ' +
       'art. 2.3).',
+    audit: 'Deze raadpleging komt met dit doel in de audittrail; wat je over het gezag vastlegt en een blokkade ook.',
+  },
+  // R-042 van jeugd: `GET` en `PUT /jeugd/aanvragen/:id/beoordeling` (beoordelen.ts) en de routes onder
+  // `/jeugd/aanvragen/:id/documenten` (jeugddocumenten-consulent.ts), ook bij een weigering. Nagekeken op 2026-12-22.
+  jeugdbeoordeling: {
+    code: 'jeugdhulp beoordelen',
+    uitleg:
+      'Je ziet en schrijft de beoordeling van deze aanvraag voor jeugdhulp (Jeugdwet, art. 7.4.0 lid 1, voor art. 2.3).',
+    audit: 'Openen en elke keer opslaan komen met dit doel in de audittrail, zonder wat je schreef.',
+  },
+  jeugddocumenten: {
+    code: 'jeugdhulp beoordelen',
+    uitleg:
+      'Je ziet de documenten bij deze aanvraag voor jeugdhulp (Jeugdwet, art. 7.4.0 lid 1, voor art. 2.3). Elk document ' +
+      'in de lijst telt als een raadpleging.',
+    audit: 'Deze raadpleging komt met dit doel in de audittrail; toevoegen, ophalen en vrijgeven ook.',
+  },
+  // R-043 van jeugd: `GET` en `PUT /jeugd/aanvragen/:id/besluit` en aanbieden (besluit-voorbereiden.ts); de routes onder
+  // `/jeugd/besluiten` (jeugdbesluiten.ts), ook bij een weigering. Nagekeken op 2026-12-22.
+  jeugdbesluitVoorbereiden: {
+    code: 'jeugdhulp beoordelen',
+    uitleg:
+      'Je ziet en schrijft het concept van het besluit op deze aanvraag voor jeugdhulp (Jeugdwet, art. 7.4.0 lid 1, voor ' +
+      'art. 2.3).',
+    audit: 'Openen, elke keer opslaan en aanbieden komen met dit doel in de audittrail, zonder wat je schreef.',
+  },
+  jeugdbesluitNemen: {
+    code: 'jeugdbesluit nemen',
+    uitleg:
+      'Je ziet wat je nodig hebt om op een aanvraag voor jeugdhulp te besluiten (Jeugdwet, art. 2.3; Awb, art. 3:41, ' +
+      '3:46 en 10:3).',
+    audit: 'Elk besluit dat je ziet komt met dit doel in de audittrail, vaststellen en bekendmaken ook.',
   },
   jeugdteam: {
     code: 'jeugd werk verdelen',

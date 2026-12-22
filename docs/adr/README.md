@@ -48,4 +48,4 @@ op basis van `0000-sjabloon.md`. Status: voorgesteld, besloten of vervangen.
 | [0041](0041-vernietigen-proces-rollen-en-wat-blijft.md) | Vernietigen: het proces, de rollen en wat er blijft | besloten |
 | [0042](0042-jeugd-als-eigen-context.md) | Jeugd als eigen context, met eigen rollen, doelen en teams | besloten |
 | [0043](0043-bevoegdheid-om-voor-een-kind-te-handelen.md) | De bevoegdheid om voor een kind te handelen: bij elke handeling, en `namens` in de audit | besloten |
-| [0044](0044-verzendproces-delen-en-ijw.md) | Het verzendproces delen, en iJw als tweede berichtenformaat | voorgesteld |
+| [0044](0044-verzendproces-delen-en-ijw.md) | Het verzendproces delen, en iJw als tweede berichtenformaat | besloten |

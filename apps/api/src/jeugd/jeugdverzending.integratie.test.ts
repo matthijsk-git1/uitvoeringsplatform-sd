@@ -1,0 +1,434 @@
+import { randomUUID } from 'node:crypto';
+import { type Kysely, sql } from 'kysely';
+import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
+import { type Gedrag, NagebootsteKeten } from '../berichtenverkeer/adapters/keten/nagebootste-keten.js';
+import type { Keten } from '../berichtenverkeer/application/keten.js';
+import type { Schema } from '../database/schema.js';
+import {
+  leesConfiguratie,
+  leesKetenverzenderConfiguratie,
+  leesTeambeheerConfiguratie,
+} from '../gemeente/configuratie.js';
+import { type GemeenteId, parseGemeente } from '../gemeente/gemeente.js';
+import { GemeenteDatabases } from '../gemeente/gemeente-databases.js';
+import { kiesGezagsbron } from '../personen/adapters/gezagsbron-keuze.js';
+import type { Gezagsbron } from '../personen/application/gezagsbron.js';
+import { parseBsn } from '../personen/domain/koppelen.js';
+import { TESTINWONERS, TESTKINDEREN } from '../personen/adapters/testinwoners.js';
+import { vrijeTestnummers } from '../testhulp/bsn.testhulp.js';
+import { beheerdatabase, laatGezagsbronZeggen, zetJeugdaanvraagKlaar } from '../testhulp/jeugd.testhulp.js';
+import { JeugdverzendOpslag } from './adapters/database/jeugdverzend-opslag.js';
+import { OBJECTTYPES_VAN_HET_DOSSIER } from './adapters/database/jeugddossier-opslag.js';
+import { jeugdOpenWerk } from './adapters/database/open-werk.js';
+import { JeugdwerkOpslag } from './adapters/database/jeugdwerk-opslag.js';
+import { IjwBerichten } from './adapters/ijw/ijw-berichten.js';
+import { IjwXsd } from './adapters/ijw/xsd.js';
+import { jeugdaanwijzingUitDatabase } from './adapters/keten/aanwijzing.js';
+import { Beoordelen } from './application/beoordelen.js';
+import { BesluitVoorbereiden } from './application/besluit-voorbereiden.js';
+import { DossierNietTeSluiten, DossierSluiten } from './application/dossier-sluiten.js';
+import { JeugdstandPastNiet } from './application/eigen-aanvraag.js';
+import { gezin } from './application/geheugen-toewijzing.testhulp.js';
+import { Jeugdbesluiten } from './application/jeugdbesluiten.js';
+import type { Jeugdmedewerker } from './application/jeugdmedewerker.js';
+import { Jeugdverzender } from './application/jeugdverzender.js';
+import { JeugdwerkVerdelen } from './application/jeugdwerk-verdelen.js';
+import { JeugdzakenBehandelen } from './application/jeugdzaken-behandelen.js';
+import { ToewijzingOpnieuwVersturen } from './application/toewijzing-volgen.js';
+import { Toewijzingsberichten } from './application/toewijzingsberichten.js';
+import { WoonplaatsVastleggen } from './application/woonplaats-vastleggen.js';
+
+// Van besluit tot antwoord van de aanbieder op een echte database (R-044 en R-045 in docs/context/jeugd/regels.md; migratie 0052;
+// ADR-0044): de gemeente als app_<gemeente>, de verzender als ketenverzender_<gemeente>, met de nagebootste keten en de echte
+// XSD's van iJw 3.2 (eerst `bash scripts/ci/ijw-xsd.sh`). Eigen team, gezin en aanvraag per test; elke ronde doet alleen het eigen
+// bericht, zodat een andere test geen last heeft van het gezag dat hier wordt gespeeld (LES-0011).
+const configuratie = leesConfiguratie(process.env);
+const VLIETDORP: GemeenteId = parseGemeente(
+  'vlietdorp',
+  configuratie.gemeenten.map((g) => g.gemeente),
+);
+
+let databases: GemeenteDatabases;
+let verzenddatabases: GemeenteDatabases;
+let beheer: Kysely<Schema>;
+let xsd: IjwXsd;
+let formaat: IjwBerichten;
+let voorbereiden: BesluitVoorbereiden;
+let besluiten: Jeugdbesluiten;
+let opnieuw: ToewijzingOpnieuwVersturen;
+let zaken: JeugdzakenBehandelen;
+let dossier: DossierSluiten;
+let wachtrij: JeugdverzendOpslag;
+
+let nu: string;
+let run: string;
+let aanvraag: string;
+let bsnKind: string;
+let bsnOuder: string;
+let JASMIJN: Jeugdmedewerker;
+let JAMILA: Jeugdmedewerker;
+/** Wie volgens de bron het gezag heeft. */
+let gezagsdragers: string[];
+
+const klok = () => nu;
+const bron: Gezagsbron = {
+  naam: 'proef',
+  gezagOver: async (_, kind) => ({
+    kind,
+    antwoord: 'eenhoofdig ouderlijk gezag',
+    gezagsdragers: gezagsdragers.map(parseBsn),
+    inOnderzoek: false,
+  }),
+  kinderenVan: async () => [],
+};
+
+beforeAll(() => {
+  databases = new GemeenteDatabases(configuratie);
+  verzenddatabases = new GemeenteDatabases(leesKetenverzenderConfiguratie(process.env));
+  beheer = beheerdatabase('vlietdorp');
+  xsd = IjwXsd.laad();
+  formaat = new IjwBerichten(xsd);
+  const opslag = new JeugdwerkOpslag(databases);
+  const berichten = new Toewijzingsberichten(
+    { bevraag: async (_, bsn) => (bsn === bsnKind ? gezin().kind : gezin().ouder) },
+    formaat,
+    randomUUID,
+  );
+  voorbereiden = new BesluitVoorbereiden(opslag, berichten, klok);
+  const vanDeAanvrager = async () => ({
+    bevoegdheid: { regel: 'R-039', uitkomst: 'bevoegd', andereOuderNodig: false } as const,
+    legVast: async () => undefined,
+  });
+  besluiten = new Jeugdbesluiten(opslag, { vanDeAanvrager }, berichten, klok, randomUUID);
+  opnieuw = new ToewijzingOpnieuwVersturen(opslag, berichten, klok);
+  zaken = new JeugdzakenBehandelen(opslag, klok);
+  dossier = new DossierSluiten(opslag, klok);
+  wachtrij = new JeugdverzendOpslag(verzenddatabases);
+});
+
+afterAll(async () => {
+  xsd?.sluit();
+  await beheer?.destroy();
+  await databases?.onModuleDestroy();
+  await verzenddatabases?.onModuleDestroy();
+});
+
+beforeEach(async () => {
+  run = randomUUID().slice(0, 8);
+  aanvraag = `JA-${run}`;
+  nu = '2027-03-15T10:00:00.000Z';
+  const wie = (naam: string, rol: string): Jeugdmedewerker => ({
+    id: `u-${naam}-${run}`,
+    gemeente: VLIETDORP,
+    rollen: [rol],
+  });
+  JASMIJN = wie('jasmijn', 'jeugdconsulent');
+  JAMILA = wie('jamila', 'jeugdbesluitvormer');
+  const JOOST = wie('joost', 'jeugdteamleider');
+  const bekend = new Set((await beheer.selectFrom('persoon').select('bsn').execute()).map((r) => r.bsn));
+  const [eerste, tweede] = vrijeTestnummers().filter((nummer) => !bekend.has(nummer));
+  if (eerste === undefined || tweede === undefined) throw new Error('geen vrij testnummer meer in deze database');
+  [bsnKind, bsnOuder] = [eerste, tweede];
+  gezagsdragers = [bsnOuder];
+  await beheer.transaction().execute(async (trx) => {
+    await zetJeugdaanvraagKlaar(trx, run, { bsnKind, bsnOuder, instemmingPortaalOp: '2027-02-08T09:15:00Z' });
+    await trx
+      .insertInto('teamlid')
+      .values([JASMIJN, JOOST].map((m) => ({ team: `jeugd-${run}`, medewerker: m.id, rol: m.rollen[0] ?? '' })))
+      .execute();
+  });
+  const opslag = new JeugdwerkOpslag(databases);
+  await new JeugdwerkVerdelen(opslag, klok).wijsToe(JOOST, aanvraag, { van: null, naar: JASMIJN.id });
+  await zaken.pakOp(JASMIJN, aanvraag);
+  await new Beoordelen(opslag, klok).slaOp(JASMIJN, aanvraag, 0, {
+    hulpvraag: 'x',
+    problemen: 'x',
+    nodigeHulp: 'x',
+    eigenMogelijkheden: 'x',
+    andereWet: 'x',
+    betrokkenheidKind: 'x',
+    verantwoordelijke: 'jeugdprofessional',
+  });
+  await new WoonplaatsVastleggen(opslag, klok).legVast(JASMIJN, aanvraag, {
+    uitkomst: 'in deze gemeente',
+    grond: 'woonadres',
+  });
+});
+
+const maakBekend = async (anders: object = {}) => {
+  await voorbereiden.slaOp(JASMIJN, aanvraag, 0, {
+    aanbieder: 'aanbieder-vlietdorp',
+    motivering: 'Synthetisch',
+    ingangsdatum: '2027-04-01',
+    einddatum: '2027-09-30',
+    omvang: { volume: 2, eenheid: 'uur', frequentie: 'per week' },
+    ...anders,
+  });
+  await voorbereiden.biedAan(JASMIJN, aanvraag, 1);
+  await besluiten.stelVast(JAMILA, aanvraag, { versie: 1, beoordelingsversie: 1 });
+};
+const berichten = () =>
+  beheer
+    .selectFrom('jeugduitgaandbericht as b')
+    .innerJoin('jeugdaanbiedertoewijzing as t', 't.id', 'b.toewijzing')
+    .select(['b.id', 'b.identificatie', 'b.inhoud', 't.id as toewijzing', 't.toewijzingsnummer'])
+    .where('t.aanvraag', '=', aanvraag)
+    .orderBy('b.gemaakt_op')
+    .orderBy('b.identificatie')
+    .execute();
+const zetGedrag = (gedrag: Gedrag) =>
+  beheer
+    .insertInto('jeugdketen_aanwijzing')
+    .values({ aanvraag, gedrag })
+    .onConflict((c) => c.column('aanvraag').doUpdateSet({ gedrag }))
+    .execute();
+const echteKeten = () =>
+  new NagebootsteKeten(formaat, jeugdaanwijzingUitDatabase(verzenddatabases), () => '2027-03-17');
+/** Een ronde met alleen de berichten van deze test, zoals de wachtrij ze op dat moment geeft. */
+const ronde = async (op: string, keten: Keten = echteKeten(), gezag: Gezagsbron = bron) => {
+  nu = op;
+  const eigen = new Set((await berichten()).map((b) => b.id));
+  const vanMij = async (ids: Promise<string[]>) => (await ids).filter((id) => eigen.has(id));
+  const alleenEigen = {
+    teVersturen: (g: GemeenteId, t: string, n: number) => vanMij(wachtrij.teVersturen(g, t, n)),
+    wachtendOpRetour: (g: GemeenteId) => vanMij(wachtrij.wachtendOpRetour(g)),
+    metSlot: wachtrij.metSlot.bind(wachtrij) as typeof wachtrij.metSlot,
+  };
+  return new Jeugdverzender(alleenEigen, keten, formaat, gezag, randomUUID).ronde(VLIETDORP, op);
+};
+const zaak = async () => {
+  const { toewijzing, taken } = await zaken.inzien(JASMIJN, aanvraag);
+  return { stand: toewijzing?.stand, mag: toewijzing?.magOpnieuwVersturen, taken };
+};
+const auditOver = async (object: string) =>
+  (
+    await databases
+      .voor(VLIETDORP)
+      .selectFrom('audit')
+      .select(['actor', 'handeling', 'doel'])
+      .where('object_id', '=', object)
+      .orderBy('id')
+      .execute()
+  ).map((r) => `${r.actor}: ${r.handeling} (${r.doel})`);
+
+describe('van besluit tot antwoord van de aanbieder op een echte database', () => {
+  it('V-J16: één toewijzing en één geldige JW301; na de verzending en het antwoord leest de verzender het gezin niet meer', async () => {
+    await maakBekend();
+    const [bericht, ...rest] = await berichten();
+    if (bericht === undefined) throw new Error('geen bericht');
+    expect(rest).toEqual([]);
+    expect(bericht.inhoud).toContain(bsnKind);
+    // De ouder staat er als gezagsdrager met naam en adres in, zonder BSN: dat vraagt het bericht niet.
+    expect(bericht.inhoud).toContain('Olga');
+    expect(bericht.inhoud).not.toContain(bsnOuder);
+    expect(await zaak()).toEqual({ stand: 'klaargezet', mag: false, taken: [] });
+
+    expect(await ronde('2027-03-15T10:01:00.000Z')).toMatchObject({ aangenomen: 1, goedgekeurd: 1, tegengehouden: 0 });
+    expect(await zaak()).toEqual({ stand: 'geaccepteerd', mag: false, taken: [] });
+    expect(await wachtrij.metSlot(VLIETDORP, bericht.id, (o) => o.teToetsen(bericht.id))).toBeUndefined();
+    const DOEL = 'jeugdhulp laten leveren';
+    expect(await auditOver(bericht.toewijzing)).toEqual([`ketenverzender: toewijzen (${DOEL})`]);
+    expect(await auditOver(bericht.id)).toEqual([
+      `ketenverzender: verstrekken aan aanbieder (${DOEL})`,
+      `ketenverzender: retourbericht verwerken (${DOEL})`,
+    ]);
+  });
+
+  it('V-J17: na een transportfout is het gezag weg; het bericht blijft liggen, met één taak en pas na langere tijd een nieuwe toets', async () => {
+    await maakBekend();
+    await zetGedrag('transportfout');
+    expect(await ronde('2027-03-15T10:01:00.000Z')).toMatchObject({ transportfouten: 1 });
+    gezagsdragers = [];
+    expect(await ronde('2027-03-15T10:10:00.000Z')).toMatchObject({ transportfouten: 0, tegengehouden: 1 });
+    expect(await zaak()).toEqual({
+      stand: 'klaargezet',
+      mag: false,
+      taken: ['toewijzing: gezagsdrager veranderd'],
+    });
+
+    const id = (await berichten())[0]?.id ?? '';
+    const inDeRij = async (op: string) => (await wachtrij.teVersturen(VLIETDORP, op, 300)).includes(id);
+    expect([await inDeRij('2027-03-15T10:20:00.000Z'), await inDeRij('2027-03-15T11:10:00.000Z')]).toEqual([
+      false,
+      true,
+    ]);
+    gezagsdragers = [bsnOuder];
+    await zetGedrag('goedkeuren');
+    await ronde('2027-03-15T11:10:00.000Z');
+    expect(await zaak()).toEqual({ stand: 'geaccepteerd', mag: false, taken: [] });
+    const { rows } = await sql<{ uitkomst: string }>`
+      select uitkomst from jeugdbevoegdheid where aanvraag = ${aanvraag} and handeling = 'verzenden' order by tijdstip`.execute(
+      beheer,
+    );
+    expect(rows.map((r) => r.uitkomst)).toEqual(['bevoegd', 'niet bevoegd', 'bevoegd']);
+  });
+
+  it('de verzender leest de aanwijzing voor de gezagsbron zelf; een onbekend kind houdt het bericht tegen', async () => {
+    const echt = kiesGezagsbron(process.env, verzenddatabases);
+    const { kyona } = TESTKINDEREN;
+    const over = () => echt.gezagOver(VLIETDORP, parseBsn(kyona.bsn));
+    try {
+      await laatGezagsbronZeggen(beheer, kyona.persoonslijst, { antwoord: 'voogdij', gezagsdragers: [] });
+      expect(await over()).toMatchObject({ antwoord: 'voogdij', gezagsdragers: [] });
+    } finally {
+      await laatGezagsbronZeggen(beheer, kyona.persoonslijst);
+    }
+    expect(await over()).toMatchObject({ gezagsdragers: [TESTINWONERS.karolien.bsn] });
+
+    await maakBekend();
+    expect(await ronde('2027-03-15T10:01:00.000Z', echteKeten(), echt)).toMatchObject({ tegengehouden: 1 });
+    expect((await zaak()).stand).toBe('klaargezet');
+  });
+
+  it('V-J18: afgekeurd geeft een taak; twee keer tegelijk opnieuw versturen geeft één bericht met hetzelfde nummer', async () => {
+    await maakBekend();
+    await zetGedrag('afkeuren');
+    await ronde('2027-03-15T10:01:00.000Z');
+    expect(await zaak()).toEqual({ stand: 'afgekeurd', mag: true, taken: ['toewijzing: afgekeurd'] });
+
+    // De lock op de aanvraag laat het tweede verzoek wachten tot het eerste klaar is (LES-0015).
+    let laatLos = () => {};
+    const vrij = new Promise<void>((klaar) => (laatLos = klaar));
+    let heeftLock = () => {};
+    const gelockt = new Promise<void>((klaar) => (heeftLock = klaar));
+    const houdVast = new JeugdwerkOpslag(databases).binnen(VLIETDORP, async (opslag) => {
+      await opslag.vergrendelAanvraag(aanvraag);
+      heeftLock();
+      await vrij;
+    });
+    await gelockt;
+    nu = '2027-03-15T11:00:00.000Z';
+    const beide = Promise.allSettled([1, 2].map(() => opnieuw.verstuurOpnieuw(JASMIJN, aanvraag, '')));
+    await expect
+      .poll(async () => {
+        const { rows } = await sql<{ n: string }>`select count(*) n from pg_stat_activity
+          where datname = current_database() and cardinality(pg_blocking_pids(pid)) > 0`.execute(beheer);
+        return Number(rows[0]?.n);
+      })
+      .toBe(2);
+    laatLos();
+    await houdVast;
+    const uitkomsten = await beide;
+    expect(uitkomsten.map((u) => u.status).sort()).toEqual(['fulfilled', 'rejected']);
+    expect(uitkomsten.find((u) => u.status === 'rejected')?.reason).toBeInstanceOf(JeugdstandPastNiet);
+
+    const [eerste, tweede, ...rest] = await berichten();
+    expect(rest).toEqual([]);
+    expect(tweede?.toewijzingsnummer).toBe(eerste?.toewijzingsnummer);
+    expect(tweede?.identificatie).not.toBe(eerste?.identificatie);
+    await zetGedrag('goedkeuren');
+    await ronde('2027-03-15T11:01:00.000Z');
+    expect(await zaak()).toEqual({ stand: 'geaccepteerd', mag: false, taken: [] });
+  });
+
+  it('twee verzendrondes tegelijk: het bericht gaat één keer weg, met één toets en één poging', async () => {
+    await maakBekend();
+    const echt = echteKeten();
+    let aangeboden = 0;
+    let isBezig = () => {};
+    const bezig = new Promise<void>((klaar) => (isBezig = klaar));
+    let laatLos = () => {};
+    const vrij = new Promise<void>((klaar) => (laatLos = klaar));
+    const traag: Keten = {
+      biedAan: async (gemeente, bericht) => {
+        aangeboden += 1;
+        isBezig();
+        await vrij;
+        return echt.biedAan(gemeente, bericht);
+      },
+      haalRetourOp: (gemeente, bericht) => echt.haalRetourOp(gemeente, bericht),
+    };
+    const eerste = ronde('2027-03-15T10:01:00.000Z', traag);
+    await bezig;
+    expect(await ronde('2027-03-15T10:01:00.000Z', traag)).toMatchObject({ aangenomen: 0 });
+    laatLos();
+    await eerste;
+    expect(aangeboden).toBe(1);
+    const geteld = await beheer
+      .selectFrom('jeugdbevoegdheid')
+      .select(({ fn }) => fn.countAll<string>().as('n'))
+      .where('aanvraag', '=', aanvraag)
+      .where('handeling', '=', 'verzenden')
+      .executeTakeFirstOrThrow();
+    expect(Number(geteld.n)).toBe(1);
+  });
+
+  it('niet via het berichtenverkeer: een toewijzing met de reden, zonder bericht, en een taak die één keer sluit', async () => {
+    await maakBekend({ nietViaBerichtenverkeer: true, redenNietViaBerichtenverkeer: 'Synthetische reden' });
+    expect(await berichten()).toEqual([]);
+    const taak = 'toewijzing: niet via het berichtenverkeer';
+    expect(await zaak()).toEqual({ stand: 'geen bericht', mag: false, taken: [taak] });
+    expect((await zaken.inzien(JASMIJN, aanvraag)).toewijzing?.redenNietViaBerichtenverkeer).toBe('Synthetische reden');
+    await voorbereiden.sluitTaakAf(JASMIJN, aanvraag, taak);
+    expect((await zaak()).taken).toEqual([]);
+    await expect(voorbereiden.sluitTaakAf(JASMIJN, aanvraag, taak)).rejects.toBeInstanceOf(JeugdstandPastNiet);
+  });
+
+  it('V-J20: sluiten kan na de mail, twee keer tegelijk geeft één sluiting, en een laat antwoord is een taak', async () => {
+    await maakBekend();
+    await zetGedrag('geen antwoord');
+    await ronde('2027-03-15T10:01:00.000Z');
+    await ronde('2027-03-19T10:00:00.000Z');
+    await voorbereiden.sluitTaakAf(JASMIJN, aanvraag, 'toewijzing: uitgebleven');
+    await expect(dossier.sluit(JASMIJN, aanvraag)).rejects.toEqual(new DossierNietTeSluiten(['mail niet verstuurd']));
+    const mail = await beheer
+      .selectFrom('jeugdbericht')
+      .select('id')
+      .where('aanvraag', '=', aanvraag)
+      .executeTakeFirstOrThrow();
+    const poging = (uitkomst: string, reden: string) => ({
+      bericht: mail.id,
+      tijdstip: nu,
+      uitkomst,
+      reden,
+      voorkeur: null,
+    });
+    await beheer.insertInto('jeugdkennisgeving').values(poging('niet verstuurd', 'geen adres')).execute();
+
+    nu = '2027-03-22T10:00:00.000Z';
+    const twee = await Promise.allSettled([dossier.sluit(JASMIJN, aanvraag), dossier.sluit(JASMIJN, aanvraag)]);
+    expect(twee.map((p) => p.status).sort()).toEqual(['fulfilled', 'rejected']);
+    expect(twee.find((p) => p.status === 'rejected')?.reason).toEqual(new JeugdstandPastNiet('dossier gesloten'));
+    // De audit krijgt de klok van de database: de laatste vastlegging is vandaag, en de hulp eindigt later.
+    expect((await zaken.inzien(JASMIJN, aanvraag)).dossier).toMatchObject({
+      geslotenOp: nu,
+      openstaand: [],
+      bezwaarTot: '2027-04-26',
+      bewaring: { categorie: { nummer: '8.1.2' }, bewaartermijnJaren: 20, vroegsteDagVanVernietigen: '2047-09-30' },
+    });
+    expect(await zaken.werkvoorraad(JASMIJN)).toEqual([]);
+    const teambeheer = new GemeenteDatabases(leesTeambeheerConfiguratie(process.env));
+    try {
+      const open = teambeheer
+        .voor(VLIETDORP)
+        .transaction()
+        .execute((trx) => jeugdOpenWerk(trx, `jeugd-${run}`, JASMIJN.id));
+      expect(await open).toBe(0);
+    } finally {
+      await teambeheer.onModuleDestroy();
+    }
+
+    await zetGedrag('goedkeuren');
+    // Ook als de ronde vóór het sluiten begon en het antwoord pas daarna ophaalde.
+    await ronde('2027-03-22T09:59:30.000Z');
+    expect(await zaken.werkvoorraad(JASMIJN)).toMatchObject([
+      { id: aanvraag, stand: 'gesloten', taken: ['retourbericht na sluiten'] },
+    ]);
+    await voorbereiden.sluitTaakAf(JASMIJN, aanvraag, 'retourbericht na sluiten');
+    expect(await zaken.werkvoorraad(JASMIJN)).toEqual([]);
+  });
+
+  it('elke vastlegging over het dossier telt mee voor de bewaartermijn, ook die over de berichten aan de aanbieder', async () => {
+    await maakBekend();
+    await ronde('2027-03-15T10:01:00.000Z');
+    const soorten = await new JeugdwerkOpslag(databases).binnen(VLIETDORP, async (o) =>
+      (await o.sporen(aanvraag)).map((s) => s.objecttype),
+    );
+    const zonderMailEnDocument = OBJECTTYPES_VAN_HET_DOSSIER.filter(
+      (o) => !['jeugdbericht', 'jeugddocument'].includes(o),
+    );
+    expect(new Set(soorten)).toEqual(new Set(zonderMailEnDocument));
+    const elders = await new JeugdwerkOpslag(databases).binnen(VLIETDORP, (o) => o.sporen(`${aanvraag}-anders`));
+    expect(elders).toEqual([]);
+  });
+});

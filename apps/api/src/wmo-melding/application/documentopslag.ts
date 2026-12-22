@@ -1,11 +1,12 @@
 import type { AuditRegel } from '../../audit/audittrail.js';
+import type { Mediatype } from '../../documentinhoud/domain/inhoud.js';
 import type { GemeenteId } from '../../gemeente/gemeente.js';
-import type { Documentsoort, Herkomst, Mediatype } from '../domain/document.js';
+import type { Documentsoort, Herkomst } from '../domain/document.js';
 import type { MeldingGegevens } from './poorten.js';
 import type { Betrokkenheidsrol } from './zaakopslag.js';
 
 // Poorten voor documenten (R-018; ADR-0030). De gegevens in de gemeentedatabase, in één transactie met de
-// audit; de inhoud in de objectopslag, per gemeente met de eigen sleutel.
+// audit; de inhoud in de objectopslag (`documentinhoud/application/inhoudsopslag.ts`).
 
 export interface NieuwDocument {
   readonly id: string;
@@ -48,17 +49,4 @@ export interface Documentopslag {
 
 export interface Documenttransacties {
   binnen<T>(gemeente: GemeenteId, werk: (opslag: Documentopslag) => Promise<T>): Promise<T>;
-}
-
-/** De inhoud in de objectopslag (ADR-0030); de adapter is `Objectopslag`. */
-export interface Inhoudsopslag {
-  bewaar(
-    gemeente: GemeenteId,
-    inhoud: Uint8Array,
-    mediatype: string,
-  ): Promise<{ readonly sleutel: string; readonly versie: string; readonly sha256: string; readonly grootte: number }>;
-  haal(
-    gemeente: GemeenteId,
-    opgeslagen: { readonly sleutel: string; readonly versie: string; readonly sha256: string },
-  ): Promise<Uint8Array>;
 }

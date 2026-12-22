@@ -7,6 +7,7 @@ import type { Medewerker } from '../../wmo-melding/application/poorten.js';
 import type { Doel } from '../../autorisatie/domain/doel.js';
 import { meldingsdatumUit } from '../../wmo-melding/domain/meldingsdatum.js';
 import { eisDoel } from '../../autorisatie/domain/rol-doel.js';
+import { KETENVERZENDER } from '../../berichtenverkeer/application/verzendproces.js';
 import {
   type Beschikkingbericht,
   bepaalBezwaartermijn,
@@ -63,8 +64,6 @@ import {
 const DOEL: Doel = 'besluit nemen';
 const HANDELING = 'vaststellen en bekendmaken';
 
-/** De vaste systeemactor van de toewijzing en het berichtenverkeer (ADR-0038, optie 1A). */
-export const KETENVERZENDER = { id: 'ketenverzender', rollen: ['systeem'] } as const;
 const DOEL_TOEWIJZEN: Doel = 'levering door aanbieder';
 
 /** Het antwoord op vaststellen en bekendmaken: vaste velden, zonder de tekst van de beschikking. */

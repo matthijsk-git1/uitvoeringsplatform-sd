@@ -200,6 +200,16 @@
       "requiredActions": []
     },
     {
+      "username": "jamila",
+      "enabled": true,
+      "emailVerified": true,
+      "firstName": "Jamila",
+      "lastName": "Synthetisch",
+      "email": "jamila@vlietdorp.example",
+      "realmRoles": ["jeugdbesluitvormer"],
+      "requiredActions": []
+    },
+    {
       "username": "bram",
       "enabled": true,
       "emailVerified": true,
@@ -257,6 +267,32 @@
       "email": "karel@vlietdorp.example",
       "attributes": {
         "bsn": ["999998900"]
+      },
+      "realmRoles": ["inwoner"],
+      "requiredActions": []
+    },
+    {
+      "username": "edwina",
+      "enabled": true,
+      "emailVerified": true,
+      "firstName": "Edwina",
+      "lastName": "Ederveen",
+      "email": "edwina@vlietdorp.example",
+      "attributes": {
+        "bsn": ["999999904"]
+      },
+      "realmRoles": ["inwoner"],
+      "requiredActions": []
+    },
+    {
+      "username": "ewald",
+      "enabled": true,
+      "emailVerified": true,
+      "firstName": "Ewald",
+      "lastName": "Egberts",
+      "email": "ewald@vlietdorp.example",
+      "attributes": {
+        "bsn": ["999999898"]
       },
       "realmRoles": ["inwoner"],
       "requiredActions": []

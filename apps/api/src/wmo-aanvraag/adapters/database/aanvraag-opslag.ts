@@ -17,7 +17,7 @@ import {
   type Toetsinstelling,
   type Toetsuitkomst,
 } from '../../domain/conceptbeschikking.js';
-import { standVan } from '../../domain/verzending.js';
+import { standVan } from '../../../berichtenverkeer/domain/verzending.js';
 
 // De aanvraag, de conceptbeschikking en de toets in één transactie per gemeente (R-025, R-028, R-029; ADR-0037). De
 // app-rol voegt alleen toe (migratie 0029); de stand wordt afgeleid in de applicatielaag. De
@@ -144,6 +144,42 @@ function opslagIn(trx: Transaction<Schema>, gemeente: GemeenteId): Beschikkingop
         opgeslagenDoor: r.opgeslagen_door,
         opgeslagenOp: new Date(r.opgeslagen_op).toISOString(),
       }));
+    },
+    besluitverloop: async (melding) => {
+      const rijen = await trx
+        .selectFrom('aanvraag as a')
+        .leftJoin('aanbieding as ab', 'ab.aanvraag', 'a.id')
+        .leftJoin('toets as t', (join) =>
+          join.onRef('t.aanvraag', '=', 'ab.aanvraag').onRef('t.volgnummer', '=', 'ab.volgnummer'),
+        )
+        .leftJoin('beschikking as b', 'b.aanvraag', 'a.id')
+        .select(['a.id', 'a.aanvraagdatum', 'ab.aangeboden_op', 't.getoetst_op', 't.uitkomst', 'b.bekendgemaakt_op'])
+        .where('a.melding', '=', melding)
+        .orderBy('ab.volgnummer')
+        .execute();
+      const eerste = rijen[0];
+      if (!eerste) return undefined;
+      return {
+        aanvraag: eerste.id,
+        aanvraagdatum: kalenderdatum(eerste.aanvraagdatum),
+        aanbiedingen: rijen.flatMap((r) =>
+          r.aangeboden_op === null
+            ? []
+            : [
+                {
+                  op: new Date(r.aangeboden_op).toISOString(),
+                  toets:
+                    r.getoetst_op === null || r.uitkomst === null
+                      ? null
+                      : {
+                          op: new Date(r.getoetst_op).toISOString(),
+                          uitkomst: alsUitkomst(r.uitkomst),
+                        },
+                },
+              ],
+        ),
+        bekendgemaaktOp: eerste.bekendgemaakt_op === null ? null : new Date(eerste.bekendgemaakt_op).toISOString(),
+      };
     },
     aanbiedingen: async (aanvraag) => {
       const rijen = await trx

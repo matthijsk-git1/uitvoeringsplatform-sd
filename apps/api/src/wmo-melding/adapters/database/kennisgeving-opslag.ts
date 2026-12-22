@@ -3,19 +3,21 @@ import { auditrij } from '../../../audit/audittrail.js';
 import type { Schema } from '../../../database/schema.js';
 import type { GemeenteId } from '../../../gemeente/gemeente.js';
 import type { GemeenteDatabases } from '../../../gemeente/gemeente-databases.js';
-import type { Kennisgevingopslag, Kennisgevingtransacties, OpenBericht } from '../../application/kennisgever.js';
+import type {
+  Kennisgevingopslag,
+  Kennisgevingsbron,
+  OpenBericht,
+} from '../../../kennisgeving/application/kennisgever.js';
 import { kalenderdatum } from '../../../kalender/domain/kalenderdatum.js';
-import { type BerichtVoorDeMail, opnieuwAlsMisluktVoor, UITKOMSTEN } from '../../domain/kennisgeving.js';
-import { moetOpnieuwInstellen } from './opnieuw-instellen.js';
+import { krijgtSlot, PER_RONDE, pogingUit, voorkeurIn } from '../../../kennisgeving/adapters/database/gedeeld.js';
+import { opnieuwAlsMisluktVoor } from '../../../kennisgeving/domain/kennisgeving.js';
+import { type BerichtVoorDeMail, tekstVoor } from '../../domain/kennisgeving.js';
 
 // De wachtrij en de pogingen van de kennisgever (R-021; ADR-0031, aanvulling B3b). Draait als de rol
 // kennisgever_<gemeente>: van het bericht alleen ID, persoon, tijdstip, soort, de twee datums (migratie 0024;
 // ADR-0031, aanvulling 2026-12-05, optie b) en het versienummer van een verslag (migratie 0025; aanvulling 2026-12-06), de voorkeur lezen, een poging en een auditregel toevoegen.
 // Twee kennisgevers tegelijk: elk bericht pas na pg_try_advisory_xact_lock; wie het slot niet krijgt, slaat
 // het bericht over.
-
-/** [P] Hoogstens zoveel berichten per gemeente per ronde; de rest volgt in de volgende ronde. */
-export const PER_RONDE = 100;
 
 const tijd = (waarde: Date | string): string => new Date(waarde).toISOString();
 
@@ -59,22 +61,8 @@ function opslagIn(trx: Transaction<Schema>, gemeente: GemeenteId): Kennisgevingo
           .where('bericht', '=', bericht)
           .orderBy('tijdstip')
           .execute()
-      ).map((r) => {
-        const uitkomst = UITKOMSTEN.find((u) => u === r.uitkomst);
-        if (uitkomst === undefined) throw new Error('Onbekende uitkomst van een kennisgeving in de database');
-        return { uitkomst, tijdstip: tijd(r.tijdstip) };
-      }),
-    voorkeur: async (persoon) => {
-      const rij = await trx
-        .selectFrom('kennisgevingvoorkeur')
-        .select(['id', 'adres', 'wil_kennisgeving'])
-        .where('persoon', '=', persoon)
-        .orderBy('tijdstip', 'desc')
-        .orderBy('id', 'desc')
-        .executeTakeFirst();
-      return rij && { id: rij.id, adres: rij.adres, wilKennisgeving: rij.wil_kennisgeving };
-    },
-    moetOpnieuwInstellen: async (persoon) => moetOpnieuwInstellen(trx, persoon),
+      ).map(pogingUit),
+    ...voorkeurIn(trx),
     voegPogingToe: async (poging) => {
       await trx.insertInto('kennisgevingverzending').values(poging).execute();
     },
@@ -84,7 +72,9 @@ function opslagIn(trx: Transaction<Schema>, gemeente: GemeenteId): Kennisgevingo
   };
 }
 
-export class KennisgevingOpslag implements Kennisgevingtransacties {
+export class KennisgevingOpslag implements Kennisgevingsbron {
+  readonly objecttype = 'bericht';
+  readonly plek = 'Mijn Wmo';
   readonly #databases: GemeenteDatabases;
 
   constructor(databases: GemeenteDatabases) {
@@ -127,7 +117,7 @@ export class KennisgevingOpslag implements Kennisgevingtransacties {
       id: r.id,
       persoon: r.persoon,
       toegankelijkOp: tijd(r.toegankelijk_op),
-      voorDeMail: voorDeMail(r),
+      tekst: tekstVoor(voorDeMail(r)),
     }));
   }
 
@@ -140,9 +130,7 @@ export class KennisgevingOpslag implements Kennisgevingtransacties {
       .voor(gemeente)
       .transaction()
       .execute(async (trx) => {
-        const { rows } = await sql<{ slot: boolean }>`
-          select pg_try_advisory_xact_lock(hashtextextended(${`kennisgeving:${bericht}`}, 0)) as slot`.execute(trx);
-        return rows[0]?.slot ? werk(opslagIn(trx, gemeente)) : undefined;
+        return (await krijgtSlot(trx, bericht)) ? werk(opslagIn(trx, gemeente)) : undefined;
       });
   }
 }

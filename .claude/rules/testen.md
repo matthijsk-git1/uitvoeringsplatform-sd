@@ -2,7 +2,8 @@
 paths:
   - "tests/**"
   - "apps/**/*.test.ts"
-  - "apps/**/*.spec.ts"
+  - "apps/**/*.test.tsx"
+  - "packages/**/*.test.tsx"
 ---
 
 # Testen
@@ -18,7 +19,8 @@ paths:
 - Browserdrivers lokaliseren op rol en toegankelijke naam. Test-id's alleen als laatste
   redmiddel.
 - Testdata alleen synthetisch, via data-builders. Nooit geanonimiseerde echte data.
-- Datums in tests altijd expliciet (peildatum), nooit de systeemklok.
+- Datums in tests altijd expliciet (peildatum), nooit de systeemklok, behalve waar de API zelf
+  de echte klok leest en de specificatie "vandaag" zegt.
 - Een falende test die vaker faalt zonder codewijziging is flaky: meld het, niet opnieuw
   draaien tot groen.
 - Testgebruikers (Kees, Marieke, Fatima, ...) zijn gedeeld tussen de integratietests, de specificaties en de
@@ -28,3 +30,11 @@ paths:
   portaal), gebruik dan een testgebruiker die het al heeft (LES-0011). Hetzelfde geldt voor een
   gedeelde teller of limiet, zoals de inloglimiet per adres: een controle rekent niet op een vers venster, maar
   slaagt vanuit elke beginstand die een eerdere stap kan achterlaten (LES-0011).
+- Vergelijk geen lijst uit de database op volgorde als die uit `order by` op tekst komt: die volgorde hangt af van de
+  taalinstelling, en die verschilt tussen CI en een lokale postgres. Sorteer in de test (LES-0021).
+- Testinwoners `kees`, `marieke`, `karolien` (heeft als enige het gezag over haar kind Kyona) en
+  `karel` (de andere ouder, zonder gezag), `edwina` en `ewald` (samen het gezag over Esmee) (Vlietdorp) en
+  `anita` (Heuvelstad): personen uit de testset van RvIG, op één plek in `apps/api/src/personen/adapters/testinwoners.ts`
+  (ADR-0025, aanvulling 2026-12-02), met het BSN dat geen gemeente kent; een verzonnen persoon in een test krijgt een
+  gereserveerd testnummer uit `apps/api/src/testhulp/bsn.testhulp.ts`, nooit een zelfbedacht nummer dat de elfproef
+  haalt; na een realmwijziging eerst `pnpm infra:down`, want Keycloak importeert een bestaande realm niet opnieuw

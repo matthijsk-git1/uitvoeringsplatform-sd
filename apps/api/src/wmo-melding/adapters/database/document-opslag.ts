@@ -1,18 +1,17 @@
 import type { Selectable, Transaction } from 'kysely';
 import { auditrij } from '../../../audit/audittrail.js';
 import type { DocumentTabel, Schema } from '../../../database/schema.js';
+import { MEDIATYPEN } from '../../../documentinhoud/domain/inhoud.js';
 import type { GemeenteId } from '../../../gemeente/gemeente.js';
 import type { GemeenteDatabases } from '../../../gemeente/gemeente-databases.js';
 import type { Documentopslag, Documenttransacties, OpgeslagenDocument } from '../../application/documentopslag.js';
 import type { Betrokkenheidsrol } from '../../application/zaakopslag.js';
-import { DOCUMENTSOORTEN, HERKOMSTEN, type Mediatype } from '../../domain/document.js';
+import { DOCUMENTSOORTEN, HERKOMSTEN } from '../../domain/document.js';
 import { parseStatus } from '../../domain/status.js';
 import { vertaalLockTimeout } from '../../../bezet/lock-timeout.js';
 
 // Documenten in één transactie per gemeente (R-018; ADR-0030). De app-rol voegt alleen toe; de inhoud
 // staat in de objectopslag.
-
-const MEDIATYPES: readonly Mediatype[] = ['application/pdf', 'image/jpeg', 'image/png'];
 
 function kies<T extends string>(lijst: readonly T[], waarde: string, wat: string): T {
   const gevonden = lijst.find((w) => w === waarde);
@@ -28,7 +27,7 @@ const documentUit = (r: Rij): OpgeslagenDocument => ({
   soort: kies(DOCUMENTSOORTEN, r.soort, 'documentsoort'),
   herkomst: kies(HERKOMSTEN, r.herkomst, 'herkomst'),
   onderwerp: r.onderwerp,
-  mediatype: kies(MEDIATYPES, r.mediatype, 'mediatype'),
+  mediatype: kies(MEDIATYPEN, r.mediatype, 'mediatype'),
   grootte: r.grootte,
   sha256: r.sha256,
   objectsleutel: r.objectsleutel,

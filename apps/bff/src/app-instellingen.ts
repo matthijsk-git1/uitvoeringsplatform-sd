@@ -14,14 +14,14 @@ interface GroteRoute {
 }
 
 /**
- * De routes met een grotere body per app. De ene route met een grote body (7 MB; ADR-0030, DOC4): een document
- * toevoegen in de werkplek, een persoonlijk plan indienen in het portaal (R-020). En in de werkplek het concept
+ * De routes met een grotere body per app. De ene handeling met een grote body (7 MB; ADR-0030, DOC4): een document
+ * toevoegen in de werkplek (bij een melding of een aanvraag jeugdhulp), een persoonlijk plan indienen in het portaal (R-020). En in de werkplek het concept
  * van het verslag bijwerken en een correctie verwerken, tot 1 MB (dreigingsmodel verslag D2, VS4). Elders,
  * ook op de routes van de andere app, 100 kB.
  */
 const GROTE_ROUTES: Readonly<Record<App, readonly GroteRoute[]>> = {
   werkplek: [
-    { pad: /^\/api\/meldingen\/[^/]+\/documenten\/?$/, methode: 'POST', limiet: GROTE_JSON_LIMIET },
+    { pad: /^\/api\/(meldingen|jeugd\/aanvragen)\/[^/]+\/documenten\/?$/, methode: 'POST', limiet: GROTE_JSON_LIMIET },
     { pad: /^\/api\/meldingen\/[^/]+\/verslag\/?$/, methode: 'PUT', limiet: VERSLAG_JSON_LIMIET },
     {
       pad: /^\/api\/meldingen\/[^/]+\/verslag\/correcties\/[^/]+\/verwerken\/?$/,

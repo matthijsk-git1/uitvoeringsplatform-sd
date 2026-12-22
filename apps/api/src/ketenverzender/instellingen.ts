@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { OPNIEUW_NA_TRANSPORTFOUT_SECONDEN } from '../wmo-aanvraag/domain/verzending.js';
+import { OPNIEUW_NA_TRANSPORTFOUT_SECONDEN } from '../berichtenverkeer/domain/verzending.js';
 
 // Instellingen van de ketenverzender (ADR-0038, optie 4A), naast de databaseverbindingen met de eigen rol
 // (leesKetenverzenderConfiguratie). Geen geheimen en geen adres van een keten: die is nagebootst (optie 5A).

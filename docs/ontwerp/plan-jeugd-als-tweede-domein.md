@@ -1,9 +1,9 @@
 # Plan: Jeugd als tweede domein
 
 - Datum: 2026-12-22
-- **Status: akkoord van Matthijs op JB1 tot en met JB7 (2026-12-22).** Er is geen productiecode geschreven. Stap J1 levert de
-  regels, concept-cases, ADR's, het dreigingsmodel en een concept-feature. ADR-0042 en ADR-0043 zijn besloten;
-  ADR-0044 is voorgesteld en vraagt een eigen akkoord vóór J7.
+- **Status: akkoord van Matthijs op JB1 tot en met JB7 (2026-12-22).** Gebouwd tot en met J7; wat er onderweg veranderde, staat in het
+  beslislogboek onderaan. ADR-0042, ADR-0043 en ADR-0044
+  zijn besloten.
 - Onderzochte commit: `d623f2f` (`main` na #520). Gelezen in een cloudcontainer; er is niets gedraaid tegen een
   database, Keycloak of cluster.
 - Peildatum van de wetteksten: 2026-12-21. Wat per 2027-01-01 verandert, staat apart.
@@ -346,7 +346,7 @@ Namen zijn voorlopig. Elke tabel groeit alleen (ADR-0029); de rechten per databa
 | `jeugdbericht` | aanvraag, geadresseerde, soort, momentopname | openen vraagt een verse toets |
 | `jeugdtoewijzing`, `jeugd_uitgaand_bericht`, `jeugdretour` | toewijzingsnummer, identificatie, XML, stand | [F] het nummer is uniek per gemeente per domein (B-061 TR332) |
 | `jeugdtaak` | aanvraag, soort, aanleiding, afgehandeld | |
-| `jeugdsluiting` | aanvraag, medewerker, tijdstip | |
+| `jeugdsluiting` | aanvraag, medewerker, tijdstip, aantal antwoorden van de aanbieder | meer antwoorden dan toen: een taak |
 
 Bestaande tabellen die veranderen: `audit` krijgt een kolom `namens` (leeg toegestaan), `team` een kolom `domein` (standaard `wmo`), en
 `bewaarcategorie` een kolom `domein`, met één categorie per domein en resultaat. `persoon` verandert niet, zoals ADR-0024
@@ -417,7 +417,7 @@ domeinen), **eigen Jeugd** en **onbewezen**.
 
 ### 4. Communicatie
 
-- **Nu:** `apps/api/src/wmo-melding/application/berichten.ts`, `apps/api/src/wmo-melding/application/kennisgever.ts`,
+- **Nu:** `apps/api/src/wmo-melding/application/berichten.ts`, `apps/api/src/kennisgeving/` (tot J6 in `wmo-melding`),
   `apps/api/src/wmo-melding/domain/kennisgeving.ts`, `apps/api/src/kennisgever/`.
 - **Gedeeld contract:** wachtrij, 48 uur, pogingen, mail zonder inhoud.
 - **Wmo-aanname:** [F] een bericht is van één persoon, en die mag het altijd openen; de verzender toetst geen
@@ -507,11 +507,14 @@ domeinen), **eigen Jeugd** en **onbewezen**.
 | # | Onzekerheid | Kleinste proef | Verandert het plan als |
 | --- | --- | --- | --- |
 | O1 | Is een verse gezagstoets bij elk verzoek snel en bruikbaar genoeg? | Nagebootste bron met een instelbare vertraging, één route, meten | het scherm merkbaar traag wordt: dan één vraag per scherm, nooit per sessie |
-| O2 | Blijft het verzendproces hetzelfde als je de Wmo-imports eruit haalt? | Alleen `ketenverzender.ts` op een lokale branch verplaatsen en de bestaande tests draaien | de Wmo-tests moeten veranderen: dan een eigen verzender voor Jeugd |
+| O2 | Blijft het verzendproces hetzelfde als je de Wmo-imports eruit haalt? | Alleen `ketenverzender.ts` op een lokale branch verplaatsen en de bestaande tests draaien | de Wmo-tests moeten veranderen: dan een eigen verzender voor Jeugd. **Gedaan in J7, gelukt**; zie onder de tabel |
 | O3 | Past de JW301 met een gezagsdrager door de XSD met onze XML-code? | Eén voorbeeldbericht als test, zonder database | de adapter meer dan de relatie en het product moet wijzigen. **Gedaan op 2026-12-22, gelukt**; zie onder de tabel |
 | O4 | Overleeft het herstel de kolom `namens`? | Alleen de migratie, met `scripts/ci/test-herstel-schema.sh` op een back-up van ervoor | het herstel faalt: dan een aparte tabel naast `audit`. **Gedaan op 2026-12-22, gelukt**; zie onder de tabel |
 | O5 | Kunnen twee domeinen één persoon delen zonder iets te verraden? | De persoon-met-twee-zaken als integratietest, vóór het eerste scherm | tijd, foutcode of audit verschilt |
 | O6 | Hoeveel van de aanvraag en het besluit is echt gelijk? | Na stap J6 de twee use cases naast elkaar leggen | meer dan de Awb-rekenregels gelijk is: dan pas extraheren |
+
+**Uitkomst O2** [F]: ja. Het proces staat in `apps/api/src/berichtenverkeer/` en in de tests van de Wmo veranderden alleen de paden van
+imports. Van de 321 regels van de verzender bleven er ongeveer 60 bij de Wmo: het doel, de naam in de audit en de taak bij de melding.
 
 **Uitkomst O3** [F]: een JW301 uit onze eigen XML-code, met een ouder als relatie, is geldig volgens de XSD van iJw 3.2.0. Naast de
 relatie en het product veranderen alleen de namespaces en de berichtcode. De XSD laat ook een bericht **zonder** gezagsdrager door, en
@@ -519,6 +522,19 @@ een gezagsdrager zonder adres of telefoonnummer. Die eisen (B-061 OP002 en OP130
 
 **Uitkomst O4** [F]: met een extra kolom `namens` in `audit` slaagt `scripts/ci/test-herstel-schema.sh`, ook voor back-ups van vóór die
 kolom. Een waarde in `namens` van na de back-up staat er na het herstel nog. Beide proeven waren lokaal; er staat niets van in de repository.
+
+**Uitkomst O6** [F], na J6: de use cases en regels voor het besluit van beide domeinen naast elkaar gelegd, op regels die letterlijk gelijk zijn
+(zonder commentaar, imports en losse haakjes):
+
+| Wmo | Jeugd | Regels bij Jeugd | Letterlijk gelijk |
+| --- | --- | --- | --- |
+| `beschikking-voorbereiden.ts` | `besluit-voorbereiden.ts` | 139 | 9 |
+| `vaststellen.ts` | `jeugdbesluiten.ts` | 203 | 12 |
+| `conceptbeschikking.ts` | `domain/besluit.ts` | 204 | 30 |
+
+De opzet is dezelfde: een versie meesturen, eerst de lock, dan toetsen, dan alles in één transactie. De inhoud niet. Gelijk zijn de controle op
+de datums en de zin over bezwaar en ondertekening. [P] Daarom halen we niets uit elkaar; het telt mee in het bewijsrapport. De meting vindt alleen
+letterlijk gelijke regels en zegt dus niets over code die hetzelfde doet in andere woorden.
 
 ## Dreigingsmodel
 
@@ -725,8 +741,8 @@ Pas na akkoord. Elke PR is zelf te demonstreren en terug te draaien. Omvang: S, 
 | J5 | Beoordelen, één document, uitkomst over de andere ouder | beoordeling, document, taak, gezamenlijk gezag | J4 | D4, D7 | L |
 | J6 | Een besluit, een bericht en een veilige mail | besluit, bericht, kennisgever met bron per domein | J5 | D3, bekendmaking | L |
 | J7 | Geen zichtbaar verschil | verzendproces los van Wmo, zonder ander gedrag | J6 | Wmo-regressie | M |
-| J8 | Toewijzing bij de aanbieder, afkeur en herstel zichtbaar | iJw-adapter, XSD's ophalen, retour, taak, opnieuw versturen | J7 | dubbel verzenden | L |
-| J9 | Dossier sluiten met bewaartermijn | sluiten, categorie 8.1.2, poort van archief | J8 | te vroeg sluiten | S |
+| J8 | Toewijzing bij de aanbieder, afkeur en herstel zichtbaar | iJw-adapter, XSD's ophalen, toets op een geldig bericht al bij het aanbieden, retour, taak met reden, opnieuw versturen | J7 | dubbel verzenden | L |
+| J9 | Dossier sluiten met bewaartermijn | sluiten, categorie 8.1.2 (ook voor de iJw-berichten), termijn niet vóór de einddatum van de toekenning, poort van archief | J8 | te vroeg sluiten | S |
 | J10 | Demo en bewijsrapport | acceptatielaag, toegankelijkheid, demo, metingen | J9 en de goedgekeurde feature | tijd in CI | M |
 
 | Stap | Acceptatietest | Demo | Terugdraaien |
@@ -800,7 +816,7 @@ Deze blokkeren alleen het genoemde onderdeel. Met synthetische gegevens kan de P
 | 5 | Kan een kind van tien zelf om hulp vragen, en wie handelt dan? | jurist, jeugdprofessional | niets: gaat naar een mens |
 | 6 | Hoe concreet moet de mail vanaf 2027-01-01 zijn als "Jeugd" noemen al te veel zegt? | privacy officer, jurist | de tekst in J6 |
 | 7 | Wat ziet een ouder in "wie zag mijn gegevens" over een kind, en ziet die dan de andere ouder? | privacy officer | niet in deze PoC |
-| 8 | Begint de twintig jaar bij het sluiten van de zaak of bij de laatste wijziging, en hoe weeg je "zoveel langer"? | archivaris | alleen vernietigen, dat niet gebouwd wordt |
+| 8 | Begint de twintig jaar bij het sluiten van de zaak, bij de laatste wijziging of bij het einde van de hulp, en hoe weeg je "zoveel langer"? En volgt een los iJw-bericht de termijn van de zaak? | archivaris | alleen vernietigen, dat niet gebouwd wordt |
 | 9 | Mogen Wmo-gegevens voor een Jeugdvraag gebruikt worden? Andersom mag het alleen met uitdrukkelijke toestemming (B-001 art. 5.1.1 lid 4) | privacy officer | niets: de grens blijft dicht |
 
 ## Wat verandert er per 2027-01-01
@@ -813,6 +829,8 @@ Deze blokkeren alleen het genoemde onderdeel. Met synthetische gegevens kan de P
 - [P] In de eerste bouwstap na 2027-01-01 lees ik deze artikelen opnieuw, in de versie die dan geldt. J1 is van vóór die datum.
 
 ## Wat het bewijsrapport straks moet zeggen
+
+Het rapport staat in [`docs/reviews/2026-12-22-bewijsrapport-jeugd.md`](../reviews/2026-12-22-bewijsrapport-jeugd.md), met de classificatie na de bouw.
 
 Per onderdeel de classificatie voor en na de bouw, met het testresultaat en het aantal gewijzigde Wmo-regels. En wat er nodig is vóór een derde domein.
 
@@ -842,3 +860,33 @@ Voorlopige hypothesen, niet onderzocht en niet gebouwd [A]:
 | 2026-12-22 | J4: de eerste toewijzing vraagt geen reden, herverdelen wel, met de redenen van R-010 | Claude Code |
 | 2026-12-22 | J4: geen gezamenlijke lijst; wie in beide domeinen werkt, wisselt in de kop | Claude Code |
 | 2026-12-22 | J4: het formulier om te herverdelen is gedeeld; de bestaande tests van de Wmo-schermen zijn daarvoor niet aangepast | Claude Code |
+| 2026-12-22 | J5: testgezin met gezamenlijk gezag: Edwina, Ewald en Esmee uit de testset van RvIG | Claude Code |
+| 2026-12-22 | J5: de andere ouder met gezag ziet de aanvraag niet in het portaal; of dat mag of moet, is een vraag voor de privacy officer. Dit vervangt de regel van J3 hierboven | Claude Code |
+| 2026-12-22 | J5: vastleggen, blokkeren en beoordelen kan pas na het oppakken | Claude Code |
+| 2026-12-22 | J5: meer dan één document per aanvraag mag; het plan noemde er één | Claude Code |
+| 2026-12-22 | J5: wat voor elk domein gelijk is aan een document is gedeeld (inhoud en bestandscontrole in de API, de lijst en het vrijgeven in werkplek en portaal). De regels, de tabellen en de soorten zijn per domein | Claude Code |
+| 2026-12-22 | J5: de integratietest van de bewaring (Wmo) ving dat twee nieuwe objecttypes in de audit nergens waren ingedeeld. Dat is bewust werk per domein: elk objecttype krijgt een plek | Claude Code |
+| 2026-12-22 | Akkoord op berichten en mail bij Jeugd (ADR-0031, aanvulling): één kennisgever met een bron per domein, en een mail zonder kind, nummer en het woord Jeugd | Matthijs |
+| 2026-12-22 | Akkoord op drie aanvullingen: de woonplaats vastleggen vóór het besluit (R-047, J6), een taak met reden als een toewijzing niet weg kan (R-044, J8), en iJw-berichten die de termijn van de zaak volgen (R-046, J9) | Matthijs |
+| 2026-12-22 | Akkoord op drie aanvullingen: gezag in onderzoek is twijfel (R-039, J6), al bij het aanbieden toetsen of er een geldig bericht te maken is (R-044, J8), en de twintig jaar niet eerder laten beginnen dan de einddatum van de toekenning (R-046, J9) | Matthijs |
+| 2026-12-22 | J6: een nieuwe versie van het concept of de beoordeling trekt de aanbieding in; de jeugdbesluitvormer stuurt niet terug | Claude Code |
+| 2026-12-22 | J6: de functie en het mandaatbesluit zijn dezelfde als bij de Wmo; of dat klopt, is een vraag | Claude Code |
+| 2026-12-22 | J6: één lijst met berichten in het portaal voor beide domeinen; elk domein beslist zelf of je een bericht nu mag openen | Claude Code |
+| 2026-12-22 | J6: de tekst van een besluit wordt in het portaal door één onderdeel getoond, voor Wmo en Jeugd | Claude Code |
+| 2026-12-22 | J6: O6 gemeten. De opzet van voorbereiden en vaststellen is gelijk, de code bijna niet; we halen niets uit elkaar | Claude Code |
+| 2026-12-22 | Akkoord op ADR-0044: het verzendproces delen, eigen wachtrijen, en de XSD's ophalen met een script | Matthijs |
+| 2026-12-22 | J7: het verzendproces is een gedeelde module; O2 beantwoord zonder een verwachting in een Wmo-test te veranderen | Claude Code |
+| 2026-12-22 | J7: de XML-code en de XSD-toets verhuizen pas in J8, als iJw ze gebruikt | Claude Code |
+| 2026-12-22 | J8: de code voor XML en XSD is nu gedeeld; per domein blijft alleen het verschil tussen iWmo en iJw over | Claude Code |
+| 2026-12-22 | J8: deelt de ouder geen adres met het kind, dan vult de consulent bij het voorbereiden een telefoonnummer in; zonder dat kan het besluit niet worden aangeboden | Claude Code |
+| 2026-12-22 | J8: een extra stand `geen bericht`, voor een toewijzing die een mens zelf moet doorgeven of herstellen | Claude Code |
+| 2026-12-22 | J8: geen auditregel `retourbericht dubbel`: het systeem vraagt zelf om het antwoord en krijgt er dus nooit twee | Claude Code |
+| 2026-12-22 | J8: de verstrekking aan de aanbieder staat bij Jeugd niet in "wie zag mijn gegevens"; dat hoort bij vraag 7 | Claude Code |
+| 2026-12-22 | J9: een dossier van Jeugd krijgt de rekenregel van archief, met een eigen categorie en een later begin; de Wmo-regel is niet veranderd | Claude Code |
+| 2026-12-22 | J9: een gesloten dossier gaat niet meer open. Blokkeren en een laat antwoord van de aanbieder kunnen nog wel | Claude Code |
+| 2026-12-22 | J9: de taak over een kind van twaalf houdt het sluiten niet tegen, want die gaat nooit dicht | Claude Code |
+| 2026-12-22 | J10: de zestien scenario's gebruiken de testinwoners van J3 en J5; wie het gezag heeft, zet elk scenario zelf | Claude Code |
+| 2026-12-22 | J10: V-J15 (gezag weg vóór de mail) blijft een integratietest. Naast een draaiende kennisgever is dat moment niet vast te houden | Claude Code |
+| 2026-12-22 | J10: vijf scenario's lopen ook via de browser, één daarvan in het cluster. De concept-cases V-J1 tot en met V-J25 hebben elk een test; ze als golden case goedkeuren is een eigen stap, zoals bij stap 10 | Claude Code |
+| 2026-12-22 | Grens: verandert het gezag, dan merkt het systeem dat pas bij de volgende handeling. Een abonnement op wijzigingen in de BRP hoort niet bij deze route | Claude Code |
+| 2026-12-22 | Buiten de route, als vervolg: een verzoek van de aanbieder om de toewijzing te wijzigen (JW317), en de controle daarop. Start- en stopberichten staan al bij de grenzen | Claude Code |

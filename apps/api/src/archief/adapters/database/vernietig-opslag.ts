@@ -129,7 +129,7 @@ export async function verwijderZaakMetPersonen(
 
 function opslagIn(trx: Trx, gemeente: GemeenteId): Vernietigopslag {
   return {
-    categorieen: () => leesCategorieen(trx),
+    categorieen: () => leesCategorieen(trx, 'wmo'),
     kandidaten: async () => {
       const { rows } = await sql<{ melding: string; bekendgemaakt_op: string }>`
         select m.id as melding, min(bs.dagtekening) as bekendgemaakt_op

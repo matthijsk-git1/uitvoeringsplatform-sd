@@ -41,7 +41,7 @@ function opslagIn(trx: Transaction<Schema>, gemeente: GemeenteId): Vernietigings
         order by m.id`.execute(trx);
       return rows.map((r) => ({ melding: r.melding, bekendgemaaktOp: kalenderdatum(r.bekendgemaakt_op) }));
     },
-    categorieen: () => leesCategorieen(trx),
+    categorieen: () => leesCategorieen(trx, 'wmo'),
     vergrendelMelding: async (id) =>
       trx.selectFrom('melding').select('team').where('id', '=', id).forNoKeyUpdate().executeTakeFirst(),
     teamrollenVan: async (team, medewerker) =>

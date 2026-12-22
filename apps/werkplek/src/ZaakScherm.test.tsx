@@ -1,5 +1,5 @@
-import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
-import { beforeEach, describe, expect, it } from 'vitest';
+import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { App } from './App';
 import { gebruikNepBff, ok } from './test/nep-bff';
 import { consulentC15 } from './voorbeelden/medewerker';
@@ -41,6 +41,39 @@ beforeEach(() => {
   bff.routes['GET /api/ik'] = ok(consulentC15);
 });
 
+it('geeft op smalle schermen de hulpvraag en de links voorrang op het zaakverloop', async () => {
+  const media = Object.assign(new EventTarget(), { matches: false });
+  vi.stubGlobal('matchMedia', (query: string) => {
+    expect(query).toBe('(max-width: 62rem)');
+    return media;
+  });
+  await open('M-1');
+  function wissel(smal: boolean) {
+    act(() => {
+      media.matches = smal;
+      media.dispatchEvent(Object.assign(new Event('change'), { matches: smal }));
+    });
+  }
+  const koppen = () => screen.getAllByRole('heading', { level: 2 }).map((kop) => kop.textContent);
+  const documenten = () => screen.getByRole('link', { name: 'Documenten' });
+  const breed = ['Termijnen', 'Taken', 'Zaakverloop', 'Hulpvraag', 'Zaakonderdelen', 'Bewaren en vernietigen'];
+  expect(koppen()).toEqual(breed);
+  documenten().focus();
+  wissel(true);
+  expect(document.activeElement).toBe(documenten());
+  expect(koppen()).toEqual([
+    'Termijnen',
+    'Taken',
+    'Hulpvraag',
+    'Zaakonderdelen',
+    'Zaakverloop',
+    'Bewaren en vernietigen',
+  ]);
+  wissel(false);
+  expect(koppen()).toEqual(breed);
+  expect(document.activeElement).toBe(documenten());
+});
+
 describe('de aanvraag en het besluit (R-027, W6)', () => {
   it('een link naar het scherm Besluit voorbereiden, met de peildatum; de zaak vraagt de beschikking niet op', async () => {
     await open('M-1', '?peildatum=2026-11-16');
@@ -52,8 +85,66 @@ describe('de aanvraag en het besluit (R-027, W6)', () => {
     expect(bff.verzoeken.some((v) => v.pad.includes('/beschikking'))).toBe(false);
   });
 
+  it('leest besluitmomenten pas op verzoek en houdt de peildatum vast', async () => {
+    const pad = '/api/meldingen/M-6/beschikking/momenten';
+    bff.routes['GET ' + pad] = ok([
+      { dag: '2026-11-18', soort: 'aangeboden' },
+      { dag: '2026-11-19', soort: 'teruggestuurd' },
+      { dag: '2026-11-20', soort: 'aangeboden' },
+      { dag: '2026-11-21', soort: 'goedgekeurd' },
+      { dag: '2026-11-22', soort: 'bekendgemaakt' },
+    ]);
+    await open('M-6', '?peildatum=2026-11-23');
+    const verloop = within(screen.getByRole('region', { name: 'Zaakverloop' }));
+    expect(bff.verzoeken.some((v) => v.pad.includes('/beschikking'))).toBe(false);
+    expect(verloop.getByText(/besluit voorbereiden/)).toBeDefined();
+    fireEvent.click(verloop.getByRole('button', { name: 'Toon besluitmomenten' }));
+    await verloop.findByText('Beschikking vastgesteld en bekendgemaakt');
+    expect(verloop.getAllByRole('listitem').map((item) => item.querySelector('strong')?.textContent)).toEqual([
+      'Beschikking vastgesteld en bekendgemaakt',
+      'Conceptbesluit goedgekeurd',
+      'Conceptbesluit aangeboden',
+      'Conceptbesluit teruggestuurd',
+      'Conceptbesluit aangeboden',
+      'Aanvraag ontvangen',
+      'Verslag verstrekt',
+      'Melding ontvangen',
+    ]);
+    expect(bff.verzoeken.filter((v) => v.pad.includes('/beschikking')).map((v) => v.pad)).toEqual([
+      pad + '?peildatum=2026-11-23',
+    ]);
+  });
+
+  it('bij geweigerde toegang blijft het zaakverloop leesbaar en een leeg antwoord is herkenbaar', async () => {
+    await open('M-6');
+    fireEvent.click(screen.getByRole('button', { name: 'Toon besluitmomenten' }));
+    await screen.findByText('Je kunt de besluitmomenten niet bekijken.');
+    expect(screen.getByText('Aanvraag ontvangen')).toBeDefined();
+    bff.routes['GET /api/meldingen/M-6/beschikking/momenten'] = ok([]);
+    fireEvent.click(screen.getByRole('button', { name: 'Toon besluitmomenten' }));
+    await screen.findByText('Er zijn nog geen besluitmomenten op deze peildatum.');
+  });
+
+  it('toont stappen op één dag in omgekeerde procesvolgorde en controleert toegang opnieuw na verbergen', async () => {
+    const route = 'GET /api/meldingen/M-6/beschikking/momenten';
+    bff.routes[route] = ok(
+      ['aangeboden', 'goedgekeurd', 'bekendgemaakt'].map((soort) => ({ dag: '2026-11-18', soort })),
+    );
+    await open('M-6');
+    fireEvent.click(screen.getByRole('button', { name: 'Toon besluitmomenten' }));
+    await screen.findByText('Conceptbesluit goedgekeurd');
+    const verloop = within(screen.getByRole('region', { name: 'Zaakverloop' }));
+    expect(verloop.getAllByRole('listitem')[0]?.textContent).toContain('Beschikking vastgesteld en bekendgemaakt');
+    fireEvent.click(screen.getByRole('button', { name: 'Verberg besluitmomenten' }));
+    bff.routes[route] = () => ({ status: 404 });
+    fireEvent.click(screen.getByRole('button', { name: 'Toon besluitmomenten' }));
+    await screen.findByText('Je kunt de besluitmomenten niet bekijken.');
+    expect(screen.queryByText('Conceptbesluit goedgekeurd')).toBeNull();
+  });
+
   it('zonder aanvraag alleen het einde van het onderzoek', async () => {
     await open('M-1');
+    expect(screen.queryByRole('button', { name: 'Toon besluitmomenten' })).toBeNull();
 
     expect(waarde('Einde onderzoek')).toBe('14 december 2026');
     expect(waarde('Einde beslistermijn')).toBeUndefined();
@@ -258,6 +349,39 @@ describe('een melding in behandeling', () => {
       ['Bekijk correctieverzoek', '/meldingen/M-1/verslag?peildatum=2026-11-16#correctieverzoek-CV-1'],
     ]);
     expect(bff.verzoeken.some((v) => v.methode === 'POST')).toBe(false);
+  });
+
+  it('toont verslag- en documentmomenten per dag zonder extra raadpleging', async () => {
+    await open('M-1', '?peildatum=2026-11-16');
+    const verloop = within(screen.getByRole('region', { name: 'Zaakverloop' }));
+    expect(
+      verloop
+        .getAllByRole('listitem')
+        .map((item) => [item.querySelector('strong')?.textContent, item.querySelector('time')?.dateTime]),
+    ).toEqual([
+      ['Document vrijgegeven aan de inwoner', '2026-11-16'],
+      ['Correctieverzoek ontvangen', '2026-11-15'],
+      ['Reactie op verslag ontvangen', '2026-11-15'],
+      ['Correctieverzoek afgehandeld', '2026-11-14'],
+      ['Correctieverzoek ontvangen', '2026-11-13'],
+      ['Reactie op verslag ontvangen', '2026-11-13'],
+      ['Verslag verstrekt', '2026-11-12'],
+      ['Document toegevoegd', '2026-11-12'],
+      ['2 documenten toegevoegd', '2026-11-05'],
+      ['Melding ontvangen', '2026-11-02'],
+    ]);
+    expect(bff.verzoeken.some((v) => v.pad.includes('/documenten'))).toBe(false);
+  });
+
+  it('telt reacties en correctieverzoeken op dezelfde dag afzonderlijk per soort', async () => {
+    const dag = '2026-11-15';
+    const momenten = ['reactie', 'correctieverzoek', 'afhandeling'].map((soort) => ({ dag, soort }));
+    bff.routes['GET /api/meldingen/M-1'] = ok({ ...meldingInBehandeling, verslagmomenten: [...momenten, ...momenten] });
+    await open('M-1');
+    const verloop = within(screen.getByRole('region', { name: 'Zaakverloop' }));
+    expect(verloop.getByText('2 reacties op verslag ontvangen')).toBeDefined();
+    expect(verloop.getByText('2 correctieverzoeken ontvangen')).toBeDefined();
+    expect(verloop.getByText('2 correctieverzoeken afgehandeld')).toBeDefined();
   });
 
   it('het zaakverloop toont de ontvangen aanvraag zonder deadline of extra verzoek', async () => {
@@ -482,7 +606,7 @@ it('toont de bron en de aanleiding zonder extra zaakonderdelen te raadplegen', a
   const verloop = within(screen.getByRole('region', { name: 'Zaakverloop' }));
   fireEvent.click(verloop.getByText('Welke gebeurtenissen zie ik?'));
   expect(verloop.getByText(/eerste verstrekking/)).toBeDefined();
-  expect(verloop.getAllByRole('listitem')).toHaveLength(2);
+  expect(verloop.getByText(/laatste reactie per versie/)).toBeDefined();
   expect(bff.verzoeken.filter((v) => v.pad.startsWith('/api/')).map((v) => v.pad)).toEqual([
     '/api/meldingen/M-1?peildatum=2026-11-16',
     '/api/ik',

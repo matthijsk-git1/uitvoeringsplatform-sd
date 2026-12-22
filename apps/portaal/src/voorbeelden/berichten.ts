@@ -1,6 +1,8 @@
 import { type BerichtInDeLijst, berichtenSchema } from '../bff';
 import {
   beschikking,
+  jeugdbesluit,
+  jeugdontvangstbevestiging,
   ontvangstbevestiging,
   ontvangstbevestigingAanvraag,
   verslagVersie1,
@@ -21,6 +23,7 @@ const inDeLijst = (b: {
   soort: 'ontvangstbevestiging' | 'verslag' | 'ontvangstbevestiging aanvraag' | 'beschikking';
   toegankelijkOp: string;
 }): BerichtInDeLijst => ({
+  domein: 'wmo',
   id: b.id,
   melding: b.melding,
   soort: b.soort,
@@ -32,6 +35,7 @@ export const berichten: BerichtInDeLijst[] = [inDeLijst(ontvangstbevestiging)];
 /** Na een herstel uit een back-up: ook het bericht om de keuze voor e-mail opnieuw in te stellen (KG9). */
 export const berichtenNaHerstel: BerichtInDeLijst[] = [
   {
+    domein: 'wmo',
     id: voorkeurOpnieuwInstellen.id,
     melding: null,
     soort: 'voorkeur opnieuw instellen',
@@ -56,5 +60,17 @@ export const berichtenMetAanvraag: BerichtInDeLijst[] = [
 
 /** Na het bekendmaken (R-030): ook de beschikking, bovenaan. */
 export const berichtenMetBeschikking: BerichtInDeLijst[] = [inDeLijst(beschikking), ...berichtenMetAanvraag];
+
+/** Berichten van twee domeinen door elkaar, de nieuwste eerst (ADR-0031, aanvulling 2026-12-22). */
+export const berichtenVanTweeDomeinen: BerichtInDeLijst[] = [
+  ...[jeugdbesluit, jeugdontvangstbevestiging].map(({ domein, id, aanvraag, soort, toegankelijkOp }) => ({
+    domein,
+    id,
+    aanvraag,
+    soort,
+    toegankelijkOp,
+  })),
+  inDeLijst(ontvangstbevestiging),
+];
 
 export const geenBerichten: BerichtInDeLijst[] = [];

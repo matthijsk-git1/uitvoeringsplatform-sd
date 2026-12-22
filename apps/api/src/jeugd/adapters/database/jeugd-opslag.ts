@@ -2,12 +2,21 @@ import type { Transaction } from 'kysely';
 import { auditrij } from '../../../audit/audittrail.js';
 import { vertaalLockTimeout } from '../../../bezet/lock-timeout.js';
 import type { Schema } from '../../../database/schema.js';
+import { MEDIATYPEN } from '../../../documentinhoud/domain/inhoud.js';
 import type { GemeenteId } from '../../../gemeente/gemeente.js';
 import type { GemeenteDatabases } from '../../../gemeente/gemeente-databases.js';
 import { kalenderdatum } from '../../../kalender/domain/kalenderdatum.js';
 import { isDubbelBsn, personenopslagIn } from '../../../personen/adapters/database/personen-opslag.js';
 import { BsnBestaatAl } from '../../../personen/application/personenopslag.js';
-import type { Jeugdaanvraag, Jeugdopslag, Jeugdtransacties } from '../../application/jeugdopslag.js';
+import { datumVoorDeMail, type Jeugdbericht, JEUGDBERICHTSOORTEN } from '../../application/jeugdbericht.js';
+import type {
+  Bevoegdheidsvaststelling,
+  Jeugdaanvraag,
+  Jeugdopslag,
+  Jeugdtransacties,
+} from '../../application/jeugdopslag.js';
+import type { Jeugddocument } from '../../application/jeugddocument.js';
+import { JEUGDDOCUMENTSOORTEN } from '../../domain/document.js';
 import { jeugdvoorziening } from '../../domain/voorziening.js';
 
 // De tabellen van Jeugd (migratie 0045; ADR-0042, optie 1A) in één transactie per gemeente. De app-rol leest en voegt toe.
@@ -58,6 +67,103 @@ export const aanvragenVanJeugd = (trx: Transaction<Schema>) =>
       'o.persoon as aanvrager',
     ]);
 
+/** De laatste vastlegging over een blokkade; opgeheven telt als geen blokkade. */
+export const blokkadeVan = (trx: Transaction<Schema>, ouder: string, jeugdige: string) =>
+  trx
+    .selectFrom('jeugdblokkade')
+    .select(['nummer', 'soort', 'reden', 'tijdstip'])
+    .where('ouder', '=', ouder)
+    .where('jeugdige', '=', jeugdige)
+    .orderBy('nummer', 'desc')
+    .limit(1)
+    .executeTakeFirst();
+
+/** De documenten met hun vrijgave, in volgorde van toevoegen (migratie 0048). */
+export const documentenVanJeugd = (trx: Transaction<Schema>) =>
+  trx
+    .selectFrom('jeugddocument as d')
+    .leftJoin('jeugddocumentvrijgave as v', 'v.document', 'd.id')
+    .select([
+      'd.id',
+      'd.aanvraag',
+      'd.soort',
+      'd.mediatype',
+      'd.grootte',
+      'd.sha256',
+      'd.objectsleutel',
+      'd.objectversie',
+      'd.tijdstip',
+      'v.tijdstip as vrijgegeven',
+    ])
+    .orderBy('d.tijdstip')
+    .orderBy('d.id');
+
+export const documentUit = ({
+  tijdstip,
+  vrijgegeven,
+  ...rij
+}: Awaited<ReturnType<ReturnType<typeof documentenVanJeugd>['execute']>>[number]): Jeugddocument => ({
+  ...rij,
+  soort: uitLijst(JEUGDDOCUMENTSOORTEN, rij.soort),
+  mediatype: uitLijst(MEDIATYPEN, rij.mediatype),
+  toegevoegdOp: tijdstip.toISOString(),
+  vrijgegevenOp: vrijgegeven?.toISOString() ?? null,
+});
+
+/** De waarde uit de vaste lijst; de database bewaakt dezelfde lijst met een check. */
+export function uitLijst<T extends string>(lijst: readonly T[], waarde: string | null): T {
+  const gevonden = lijst.find((w) => w === waarde);
+  if (gevonden === undefined) throw new Error('Onbekende waarde in een tabel van Jeugd');
+  return gevonden;
+}
+
+export async function voegVaststellingToe(trx: Transaction<Schema>, v: Bevoegdheidsvaststelling): Promise<void> {
+  await trx
+    .insertInto('jeugdbevoegdheid')
+    .values({
+      id: v.id,
+      ouder: v.ouder,
+      jeugdige: v.jeugdige,
+      aanvraag: v.aanvraag,
+      handeling: v.handeling,
+      bron: v.bron,
+      antwoord: v.antwoord,
+      in_onderzoek: v.inOnderzoek,
+      uitkomst: v.uitkomst,
+      tijdstip: v.tijdstip,
+    })
+    .execute();
+}
+
+export async function voegBerichtToe(trx: Transaction<Schema>, b: Jeugdbericht): Promise<void> {
+  await trx
+    .insertInto('jeugdbericht')
+    .values({
+      id: b.id,
+      aanvraag: b.aanvraag,
+      persoon: b.persoon,
+      soort: b.soort,
+      inhoud: JSON.stringify(b.inhoud),
+      datum: datumVoorDeMail(b),
+      toegankelijk_op: b.toegankelijkOp,
+    })
+    .execute();
+}
+
+const berichten = (trx: Transaction<Schema>) =>
+  trx.selectFrom('jeugdbericht').select(['id', 'aanvraag', 'persoon', 'soort', 'inhoud', 'toegankelijk_op']);
+
+const berichtUit = (rij: Awaited<ReturnType<ReturnType<typeof berichten>['execute']>>[number]): Jeugdbericht =>
+  ({
+    id: rij.id,
+    aanvraag: rij.aanvraag,
+    persoon: rij.persoon,
+    soort: uitLijst(JEUGDBERICHTSOORTEN, rij.soort),
+    inhoud: rij.inhoud,
+    toegankelijkOp: rij.toegankelijk_op.toISOString(),
+    // De inhoud is precies wat `voegBerichtToe` schreef; de app-rol kan haar niet wijzigen.
+  }) as Jeugdbericht;
+
 function opslagIn(trx: Transaction<Schema>, gemeente: GemeenteId): Jeugdopslag {
   return {
     personen: personenopslagIn(trx),
@@ -98,22 +204,8 @@ function opslagIn(trx: Transaction<Schema>, gemeente: GemeenteId): Jeugdopslag {
         })
         .execute();
     },
-    voegVaststellingToe: async (v) => {
-      await trx
-        .insertInto('jeugdbevoegdheid')
-        .values({
-          id: v.id,
-          ouder: v.ouder,
-          jeugdige: v.jeugdige,
-          aanvraag: v.aanvraag,
-          handeling: v.handeling,
-          bron: v.bron,
-          antwoord: v.antwoord,
-          uitkomst: v.uitkomst,
-          tijdstip: v.tijdstip,
-        })
-        .execute();
-    },
+    voegVaststellingToe: (v) => voegVaststellingToe(trx, v),
+    isGeblokkeerd: async (ouder, jeugdige) => (await blokkadeVan(trx, ouder, jeugdige))?.soort === 'geblokkeerd',
     aanvraag: async (id) => {
       const rij = await aanvragenVanJeugd(trx).where('a.id', '=', id).executeTakeFirst();
       return rij && aanvraagUit(rij);
@@ -126,6 +218,17 @@ function opslagIn(trx: Transaction<Schema>, gemeente: GemeenteId): Jeugdopslag {
           .orderBy('a.id')
           .execute()
       ).map(aanvraagUit),
+    documenten: async (aanvraag) =>
+      (await documentenVanJeugd(trx).where('d.aanvraag', '=', aanvraag).execute()).map(documentUit),
+    berichtenVan: async (persoon) =>
+      (
+        await berichten(trx).where('persoon', '=', persoon).orderBy('toegankelijk_op', 'desc').orderBy('id').execute()
+      ).map(berichtUit),
+    bericht: async (id) => {
+      const rij = await berichten(trx).where('id', '=', id).executeTakeFirst();
+      return rij && berichtUit(rij);
+    },
+    voegBerichtToe: (b) => voegBerichtToe(trx, b),
     schrijfAudit: async (regel) => {
       await trx.insertInto('audit').values(auditrij(gemeente, regel)).execute();
     },

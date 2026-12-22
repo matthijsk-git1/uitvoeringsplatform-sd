@@ -38,7 +38,14 @@ function opzet(extra: MeldingGegevens[] = []) {
     audit,
     werkvoorraad: new WerkvoorraadBekijken(lezer, schrijver, vandaag),
     inzien: new MeldingInzien(lezer, schrijver, vandaag, {
-      inhoud: async () => ({ hulpvraag: null, eersteVerstrekking: null, taken: [] }),
+      inhoud: async () => ({
+        reactietijden: [],
+        correctietijden: [],
+        documenttijden: [],
+        hulpvraag: null,
+        eersteVerstrekking: null,
+        taken: [],
+      }),
     }),
   };
 }

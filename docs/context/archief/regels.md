@@ -55,6 +55,8 @@ Labels: [F] feit met bron, [P] voorstel of eigen productregel, [A] aanname, [Q] 
     bewaartermijn van de categorie telt. Is de laatste wijziging 29 februari en heeft het jaar van afloop die dag
     niet, dan is het 1 maart [A]. De Algemene termijnenwet verschuift deze dag niet: het is geen termijn voor de
     inwoner [A].
+  - Een categorie hoort bij één domein (migratie 0053). Deze regel gaat over de Wmo; voor Jeugd geldt R-046 in
+    `docs/context/jeugd/regels.md`, met dezelfde rekenregel.
   - De laatste wijziging en de vroegste dag van vernietigen worden afgeleid op een peildatum, niet opgeslagen
     (ADR-0029, ADR-0015). Een latere vastlegging schuift de dag op. Ook het resultaat geldt op de peildatum: op een
     peildatum van vóór het bekendmaken heeft de zaak nog geen categorie [P].

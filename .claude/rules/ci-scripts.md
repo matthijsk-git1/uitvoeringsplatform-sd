@@ -1,0 +1,92 @@
+---
+paths:
+  - "scripts/ci/**"
+  - ".github/**"
+---
+
+# Scripts van de pipeline
+
+- `bash scripts/ci/test-controles.sh`: test elke controle uit `pnpm controle` (lockfile, realms, images,
+  pods, curl, scenario's) op een synthetische opstelling met precies één fout; de controle moet
+  dan falen, met de juiste melding (LES-0003, LES-0007). Elke controle leest daarvoor
+  `CONTROLE_ROOT`; in `pnpm controle`, vereist kubectl
+- `node scripts/ci/controleer-feestdagentabel.mjs`: dekt de feestdagentabel (`feestdagen.md` en `feestdagen.ts`) nog
+  minstens acht weken, en is er geen jaar uit gehaald (ADR-0015, aanvulling 2026-12-22, #505; in `pnpm controle`)? Raakt
+  ze op, dan kan niemand meer melden, aanvragen of een besluit bekendmaken. De workflow `feestdagentabel` kijkt elke
+  maandag en maakt vanaf 26 weken vooraf één issue (`scripts/ci/issue-feestdagentabel.sh`). Vereist node
+- `bash scripts/ci/test-contextcontrole.sh`: test met nep-kubeconfigs dat de clusterscripts alleen de
+  context `kind-uitvoeringsplatform` naar `https://127.0.0.1:<poort>` toelaten, zonder proxy
+  (LES-0007; in `pnpm controle`, vereist kubectl)
+- `bash scripts/ci/test-netwerkcontroles.sh`: test de NetworkPolicy-controles van `controleer-afscherming.sh`
+  (`scripts/cluster/netwerkcontroles.sh`) met een nep-`kubectl`: open waar dicht moet, dicht waar open moet
+  en een exec die mislukt laten hem falen; de controles lopen tegelijk, hoogstens één exec per bron-pod, en
+  de uitkomsten komen in de vaste volgorde. Ook de uitkomst van de herstelpod (`herstelpod_uitkomst`): een doel dat
+  open blijft of een pod zonder uitkomst faalt, en zonder uitkomst staat erbij wat kubectl en de pod zeiden
+  (LES-0007; in `pnpm controle`, vereist node)
+- `node scripts/ci/test-herstel-sonde.mjs`: test de sonde van de herstelpod uit `controleer-afscherming.sh`
+  (`scripts/cluster/herstel-sonde.mjs`) tegen poorten op 127.0.0.1: ze herhaalt de ronde tot het netwerkbeleid van de
+  verse pod actief is (na tien seconden geen nieuwe ronde meer; klaar na hoogstens ongeveer veertien), en meldt een
+  doel dat open blijft, zodat de controle dan faalt (ADR-0021, aanvulling 2026-12-02; in `pnpm controle`, vereist node)
+- `bash scripts/ci/cluster.sh`: de CI-job `cluster`: `cluster:op`, `controleer-afscherming.sh`,
+  `cluster:specificaties`, `controleer-inloglimiet.sh`, `cluster:oefen-herstel` en `cluster:af`; in CI met
+  `scripts/ci/cluster-tools.sh` (kind, flux, cosign, kubectl als release-binary met vaste checksum).
+  Op een PR draait de job alleen als `scripts/ci/cluster-nodig.sh` `ja` zegt of met het label
+  `cluster`; op main als de PR hem oversloeg (niet na een push met alleen documentatie), en in de wekelijkse schedule en handmatig altijd (ADR-0021; getest in
+  `scripts/ci/test-cluster-nodig.sh`, in `pnpm controle`)
+- `bash scripts/ci/wijzigingen.sh`: de job `wijzigingen` van `ci.yml`: zegt per job `ja` of `nee`; elke job draait
+  tenzij hij `nee` krijgt, en ook als `wijzigingen` faalt. Op een PR naar de paden (`cluster`: `cluster-nodig.sh`;
+  `omgeving`, `omgeving-browser`, `schermenboek` en `images`: `zware-jobs-nodig.sh`, alleen `nee` als elk pad onder `docs/` valt of een `.md` in de root
+  is; `images-van-anderen`: `images-van-anderen-nodig.sh`); `controles` en de scans draaien daar altijd. Daarna de poort
+  (`scripts/ci/poort.mjs`): de zware jobs (`images`, `cluster`, `images-van-anderen`, `omgeving`, `omgeving-browser`, `schermenboek`) slaan over zolang de
+  PR niet gemerged kan worden: een draft, of achter op main (live uit de API; bij twijfel open). Met het label
+  `volle-run` draaien ze wel; `ci.yml` start ook op `ready_for_review`. Op main slaat
+  een job over als hij op de PR al groen was op precies dezelfde inhoud (`scripts/ci/al-groen.mjs`: een merge van een
+  bijgewerkte PR, dezelfde tree als de PR-head, de laatste uitslag van die job geslaagd en jonger dan 24 uur; een
+  squash, een directe push of een API die niet antwoordt: alles draait); raakt de push alleen documentatie (de paden
+  tussen `VOOR` en `SHA`, dezelfde regel als `zware-jobs-nodig.sh`), dan slaan `omgeving`, `omgeving-browser`, `schermenboek`, `images` en `cluster` ook
+  over (aanvulling 2026-12-10). In de dagelijkse schedule (dinsdag tot en
+  met zondag) alleen `kwetsbaarheden` en `images`; maandag en handmatig alles. Een nieuwe job in `ci.yml` krijgt
+  dezelfde `needs` en `if`, een output en een regel in `JOBS`; de test bewaakt dat, en de cron. Geeft ook
+  `cluster_scenarios` (`cluster` of `alle`): welke scenario's de job `cluster` draait. Leest `GEBEURTENIS`,
+  `BASE`, `HEAD`, `PR`, `REF`, `SHA`, `VOOR`, `SCHEMA` en `GH_TOKEN` (ADR-0021, aanvullingen 2026-12-08, 2026-12-09, 2026-12-10, 2026-12-12 en 2026-12-21;
+  getest in `scripts/ci/test-wijzigingen.sh`, `test-al-groen.sh`, `test-poort.sh` en `test-zware-jobs-nodig.sh`, in
+  `pnpm controle`; vereist git, node en `gh`)
+- `node scripts/ci/actions-verbruik.mjs [--van JJJJ-MM-DD] [--tot JJJJ-MM-DD]`: het verbruik van GitHub Actions over
+  een periode (standaard de laatste 30 dagen) als Markdown: per workflow, gebeurtenis en job de runs, minuten en
+  kosten, de afgebroken en mislukte runs, en de maten uit `docs/github-actions-kostenplan.md` (hoofdstuk 7). Rekent
+  de minuten na uit de jobs (per job naar boven afgerond); de factuur is leidend. Maandelijks, de uitkomst in
+  `docs/reviews/` met de datum in de naam. Met `--bewaar <map>` en `--gegevens <map>` opnieuw rekenen zonder op te halen. Vereist een
+  ingelogde `gh`; duurt enkele minuten (getest in `scripts/ci/test-actions-verbruik.mjs`, in `pnpm controle`)
+- `bash scripts/ci/testclient.sh`: zet de testclient (wachtwoordgrant, alleen voor tests) in elke
+  realm van een draaiende Keycloak; staat bewust niet in de realm-export (dreigingsmodel M2).
+  Leest `KEYCLOAK_URL`, `KEYCLOAK_ADMIN_USER`, `KEYCLOAK_ADMIN_PASSWORD` en `GEMEENTEN`
+- `bash scripts/ci/iwmo-xsd.sh`: haalt de XSD's van iWmo 3.2 op bij istandaarden.nl (B-056), toetst de sha256 van de
+  zip en pakt `Basisschema.xsd`, `WMO301.xsd` en `WMO302.xsd` uit in `apps/api/iwmo-xsd/` (in `.gitignore`; de XSD's
+  staan niet in de repository, ADR-0039). Nodig voor de unittests van `apps/api/src/wmo-aanvraag/adapters/iwmo/` (zonder
+  de XSD's falen ze met deze aanwijzing), voor de API zelf (ze leest ze bij de start) en voor het image van de API; `pnpm controle` en `scripts/ci/images.sh` roepen
+  het aan. Ligt de zip er al met de juiste checksum, dan haalt het niets op. Vereist curl en unzip (getest in
+  `scripts/ci/test-iwmo-xsd.sh`, in `pnpm controle`)
+- `bash scripts/ci/ijw-xsd.sh`: hetzelfde voor iJw 3.2 (B-062, ADR-0044): `basisschema.xsd`, `JW301.xsd` en `JW302.xsd` van
+  repository.istandaarden.nl op een vaste tag, elk op checksum, in `apps/api/ijw-xsd/` (in `.gitignore`). Nodig voor de unittests van
+  `apps/api/src/jeugd/adapters/ijw/`, de API, de ketenverzender en het image. Vereist curl (getest in `scripts/ci/test-ijw-xsd.sh`)
+- `bash scripts/ci/sast.sh`: SAST met Semgrep CE (ADR-0017, CI-job `sast`); faalt op ernst
+  ERROR, HIGH of CRITICAL; eigen regels in `scripts/ci/semgrep/regels/`; vereist Docker en jq
+- `bash scripts/ci/images.sh`: bouwt de images van API, BFF, werkplek en portaal uit
+  `infra/images/Dockerfile` (een target per image), maakt per image een SBOM (CycloneDX) en
+  scant die met Trivy; faalt op HIGH of CRITICAL (ADR-0022, CI-job `images`), behalve een uitzondering met reden
+  en einddatum in `scripts/ci/trivy/uitzonderingen-images.yaml` (aanvulling 2026-11-23). Daarna de Node-versie in
+  `api` en `bff` tegen de beveiligingsreleases van Node, die Trivy in distroless niet ziet: na zeven dagen een fout
+  (`scripts/ci/controleer-node-versie.mjs`, aanvulling 2026-12-05). Optioneel
+  `IMAGE_PREFIX`, `IMAGE_TAG` en `SBOM_MAP`; vereist Docker en node. De werkplek en het portaal draaien nginx met https op
+  poort 8443 met de securityheaders (M3) en zetten `/auth` en `/api` door naar `BFF_URL` (in het
+  portaal de BFF van het portaal)
+- `bash scripts/ci/images-van-anderen.sh`: SBOM en Trivy-scan van de images van anderen uit
+  `infra/k8s/base/basis/` (postgres, Keycloak, SeaweedFS, Mailpit; niet het gereedschap voor het lokale
+  cluster), met de uitzonderingen uit `scripts/ci/trivy/uitzonderingen-images.yaml` (elk met reden en
+  einddatum, hoogstens 30 dagen na vandaag, 14 onder de kop `# Eigen images`; `pnpm controle` toetst dat). Faalt op HIGH of CRITICAL met een fix (zonder fix alleen
+  gemeld); met `RAPPORT=<bestand>` een rapport met alles en geen fout op een bevinding. Op een PR de job
+  `images-van-anderen` in `ci.yml`: de job `wijzigingen` (`scripts/ci/images-van-anderen-nodig.sh`, bij twijfel ja)
+  laat hem overslaan op een PR die `infra/compose/docker-compose.yml`, `infra/k8s/base/basis/` en de scan
+  niet raakt (ADR-0022, aanvulling 2026-12-08). Workflow `images van anderen`: dagelijks op main met één issue
+  (label `kwetsbaarheid-image`, ADR-0022). Optioneel
+  `SBOM_MAP`; vereist Docker en node

@@ -338,6 +338,7 @@ describe('/api/* naar de API (ADR-0018)', () => {
   // als op een gewone route.
   it.each([
     ['werkplek', '/api/meldingen/M-1/documenten'],
+    ['werkplek', '/api/jeugd/aanvragen/JA-1/documenten'],
     ['portaal', '/api/portaal/meldingen/M-1/persoonlijk-plan'],
   ] as const)('%s, zonder sessie: 401 op %s vóórdat de body binnen is', async (soort, pad) => {
     const { basis, vraag, ontvangen } = await opzet(undefined, soort);
@@ -359,6 +360,7 @@ describe('/api/* naar de API (ADR-0018)', () => {
 
   it.each([
     ['werkplek', '/api/meldingen/M-1/documenten'],
+    ['werkplek', '/api/jeugd/aanvragen/JA-1/documenten'],
     ['portaal', '/api/portaal/meldingen/M-1/persoonlijk-plan'],
   ] as const)('%s, zonder de CSRF-header: 403 op %s vóórdat de body binnen is', async (soort, pad) => {
     const { basis, vraag, sessie, ontvangen } = await opzet(undefined, soort);
@@ -564,6 +566,7 @@ describe('per app alleen de eigen routes (ADR-0026)', () => {
   it.each([
     ['werkplek', '/api/portaal/meldingen/M-1/persoonlijk-plan'],
     ['portaal', '/api/meldingen/M-1/documenten'],
+    ['portaal', '/api/jeugd/aanvragen/JA-1/documenten'],
   ] as const)('%s: 200 kB naar %s (de grote route van de andere app) geeft 413', async (soort, pad) => {
     const { vraag, sessie, ontvangen } = await opzet(() => ({ status: 201, lichaam: {} }), soort);
     const antwoord = await vraag(pad, {
@@ -640,6 +643,7 @@ describe('per app alleen de eigen routes (ADR-0026)', () => {
 describe('de time-out naar de API (B3)', () => {
   it.each([
     ['werkplek', 'POST', '/meldingen/M-1/documenten', GROTE_TIMEOUT_MS],
+    ['werkplek', 'POST', '/jeugd/aanvragen/JA-1/documenten', GROTE_TIMEOUT_MS],
     ['werkplek', 'POST', '/meldingen/M-1/documenten/', GROTE_TIMEOUT_MS],
     ['portaal', 'POST', '/portaal/meldingen/M-1/persoonlijk-plan', GROTE_TIMEOUT_MS],
     ['werkplek', 'GET', '/meldingen/M-1/documenten', TIMEOUT_MS],

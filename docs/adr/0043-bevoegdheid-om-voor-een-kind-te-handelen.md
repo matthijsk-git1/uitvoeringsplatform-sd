@@ -116,6 +116,27 @@ aanvragen vraagt de API de gezagsbron opnieuw en zoekt het kind waarvan de sleut
   2,3 ms (mediaan) antwoord en op een onbekend nummer in 1,4 ms. Het antwoord is gelijk, de tijd niet (dreigingsmodel, "Wat blijft
   over").
 
+## Uitgewerkt in J5 (2026-12-22)
+
+- De blokkade is een rij in `jeugdblokkade`, en opheffen is een nieuwe rij (migratie 0047). De toets leest haar vóór het antwoord van de
+  bron, bij elk verzoek, dus ze werkt meteen: ook voor een lijst die al open stond en voor een download.
+- Gezamenlijk gezag: beide ouders zijn bevoegd om aan te vragen. De ene ziet de aanvraag van de andere niet.
+- Of een uitkomst over de andere ouder nodig is, volgt uit het laatste echte antwoord van de bron. Een storing daarna verandert dat niet.
+- De bevoegdheid van een medewerker staat hier los van: die volgt uit de toewijzing (ADR-0042). Zwijgt de bron, dan werkt de werkplek door.
+
+## Aanvulling: gezag in onderzoek (2026-12-22)
+
+- Status: besloten. Akkoord van Matthijs op 2026-12-22.
+- [F] De BRP API geeft gezag dat in onderzoek is sinds versie 2.6.0 niet meer als "niet te bepalen", maar als het gezag zelf met een
+  aanduiding (B-071). Wie de aanduiding niet leest, laat een ouder toe op gezag dat ter discussie staat.
+- Besluit: gezag in onderzoek is twijfel, dus dicht, wat het antwoord ook is (R-039, stap 4). `GezagOverKind` heeft daarvoor
+  `inOnderzoek`; `jeugdbevoegdheid` onthoudt het, met een check dat er dan nooit `bevoegd` staat (migratie 0051).
+- De ouder krijgt hetzelfde antwoord als altijd. De consulent en de jeugdbesluitvormer zien dat het gezag in onderzoek is.
+- Gevolg [P]: een ouder die wel gezag heeft, kan tijdens een onderzoek niets in het portaal. De route aan de balie is niet gebouwd.
+- [F] De BRP API noemt bij elk gezag ook wie het heeft (B-072); het gezagsveld op de persoonslijst geeft alleen de soort. Onze poort vraagt personen, dus
+  ze past alleen op de API.
+- Grens [P]: verandert het gezag, dan merkt het systeem dat pas bij de volgende handeling. Het krijgt geen bericht uit de BRP.
+
 ## Open punten
 
 - [Q] Mag een gemeente het gezag bevragen voordat er een aanvraag is? Privacy officer (vraag 2 in het plan).

@@ -90,7 +90,16 @@ function inzienOp(
     },
     { schrijf: async (gemeente, regel) => void audit.push({ gemeente, regel }) },
     () => kalenderdatum('2026-11-16'),
-    { inhoud: async () => ({ hulpvraag: null, eersteVerstrekking: null, taken }) },
+    {
+      inhoud: async () => ({
+        reactietijden: [],
+        correctietijden: [],
+        documenttijden: [],
+        hulpvraag: null,
+        eersteVerstrekking: null,
+        taken,
+      }),
+    },
   );
 }
 

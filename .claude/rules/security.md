@@ -1,6 +1,7 @@
 ---
 paths:
   - "apps/api/**"
+  - "apps/bff/**"
   - "packages/**"
 ---
 
@@ -10,7 +11,9 @@ paths:
   Nooit een gemeente uit de URL, body of header vertrouwen.
 - De databaseverbinding wordt per request gekozen op basis van de gemeente uit het token.
   Er bestaat geen code-pad naar een database van een andere gemeente.
-- Autorisatie op rol en toewijzing en doel, nooit op rol alleen. Bij twijfel: weigeren.
+- Autorisatie op rol en toewijzing en doel, nooit op rol alleen. Zonder toewijzing
+  alleen waar een ADR dat besluit, zoals het contactmoment (ADR-0032) en de toetser en besluitvormer
+  (ADR-0037, optie 3A). Bij twijfel: weigeren.
 - Elke raadpleging en wijziging van persoonsgegevens schrijft een auditregel:
   wie, wat, wanneer, gemeente, doel. Append-only; geen update of delete op de audittabel.
 - Logs bevatten geen BSN, namen of adressen. Gebruik interne ID's.

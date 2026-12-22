@@ -1,10 +1,12 @@
 import type { Doel } from '../../autorisatie/domain/doel.js';
+import { dagInNederland } from '../../kalender/domain/dag-in-nederland.js';
 import { kalenderdatum, type Kalenderdatum } from '../../kalender/domain/kalenderdatum.js';
 import { type Taak, taakVan } from '../domain/taak.js';
 import { type OnderzoekUitgevoerd, onderzoekUitgevoerd } from '../domain/verslag.js';
 import {
   type AuditSchrijver,
   type MeldingenLezer,
+  type MeldingInhoud,
   type MeldingInhoudLezer,
   type Medewerker,
   magBehandelen,
@@ -29,6 +31,53 @@ export class MeldingNietGevonden extends Error {
 
 const DOEL: Doel = 'onderzoek';
 
+interface Documentmoment {
+  readonly dag: Kalenderdatum;
+  readonly soort: 'toegevoegd' | 'vrijgegeven';
+}
+
+interface Verslagmoment {
+  readonly dag: Kalenderdatum;
+  readonly soort: 'reactie' | 'correctieverzoek' | 'afhandeling';
+}
+
+function verslagmomenten({ reactietijden, correctietijden }: MeldingInhoud, peildatum: Kalenderdatum): Verslagmoment[] {
+  // R-015: een nieuwere reactie na de peildag mag de toen geldende reactie niet verdringen.
+  const laatste = new Map<number, Kalenderdatum>();
+  for (const { versie, tijdstip } of reactietijden) {
+    const dag = dagInNederland(tijdstip);
+    const vorige = laatste.get(versie);
+    if (dag <= peildatum && (vorige === undefined || dag > vorige)) laatste.set(versie, dag);
+  }
+  const momenten: Verslagmoment[] = [];
+  for (const dag of laatste.values()) momenten.push({ dag, soort: 'reactie' });
+  for (const { ingediendOp, afgehandeldOp } of correctietijden) {
+    const dag = dagInNederland(ingediendOp);
+    if (dag > peildatum) continue;
+    momenten.push({ dag, soort: 'correctieverzoek' });
+    if (afgehandeldOp !== null) {
+      const afhandeling = dagInNederland(afgehandeldOp);
+      if (afhandeling <= peildatum) momenten.push({ dag: afhandeling, soort: 'afhandeling' });
+    }
+  }
+  return momenten.sort((a, b) => a.dag.localeCompare(b.dag) || a.soort.localeCompare(b.soort));
+}
+
+// Sorteer los van de opslagvolgorde zodat toevoeging en vrijgave niet per document gekoppeld blijven.
+function documentmomenten(tijden: MeldingInhoud['documenttijden'], peildatum: Kalenderdatum): Documentmoment[] {
+  const momenten: Documentmoment[] = [];
+  for (const { toegevoegdOp, vrijgegevenOp } of tijden) {
+    const dag = dagInNederland(toegevoegdOp);
+    if (dag > peildatum) continue;
+    momenten.push({ dag, soort: 'toegevoegd' });
+    if (vrijgegevenOp !== null) {
+      const vrijgave = dagInNederland(vrijgegevenOp);
+      if (vrijgave <= peildatum) momenten.push({ dag: vrijgave, soort: 'vrijgegeven' });
+    }
+  }
+  return momenten.sort((a, b) => a.dag.localeCompare(b.dag) || a.soort.localeCompare(b.soort));
+}
+
 /**
  * Een melding zoals de consulent hem inziet en het gesprek voorbereidt (GC-052, D-R01): de regel uit de
  * werkvoorraad, met de hulpvraag, of het onderzoek is uitgevoerd (R-013) en de taken met hun afgeleide
@@ -40,20 +89,35 @@ export interface MeldingDetail extends WerkvoorraadRegel {
   readonly eindeOnderzoekstermijn: Kalenderdatum | null;
   /** De ontvangstdag (R-025), alleen vanaf de aanvraagdatum (R-027). */
   readonly aanvraagdatum: Kalenderdatum | null;
+  readonly documentmomenten: readonly Documentmoment[];
+  readonly verslagmomenten: readonly Verslagmoment[];
   readonly onderzoek: OnderzoekUitgevoerd;
   readonly taken: readonly Taak[];
 }
 
 /**
  * Vaste velden van het detail, ook genest (ADR-0024 P6, aanvulling 2026-12-03): de regel uit de werkvoorraad plus de
- * hulpvraag, de aanvraagdatum, het onderzoek en de taken. Een test bewaakt dat er geen veld bij komt.
+ * hulpvraag, de aanvraagdatum, de document- en verslagmomenten, het onderzoek en de taken. Een test bewaakt dat er geen veld bij komt.
  */
 export const MELDING_DETAIL_VELDEN = {
-  melding: [...WERKVOORRAAD_VELDEN, 'hulpvraag', 'eindeOnderzoekstermijn', 'aanvraagdatum', 'onderzoek', 'taken'],
+  melding: [
+    ...WERKVOORRAAD_VELDEN,
+    'hulpvraag',
+    'eindeOnderzoekstermijn',
+    'aanvraagdatum',
+    'documentmomenten',
+    'verslagmomenten',
+    'onderzoek',
+    'taken',
+  ],
+  documentmoment: ['dag', 'soort'],
+  verslagmoment: ['dag', 'soort'],
   onderzoek: ['uitgevoerdOp', 'dag', 'binnenTermijn'],
   taak: ['id', 'soort', 'correctieverzoek', 'retourbericht', 'status', 'eigenaar'],
 } as const satisfies {
   readonly melding: readonly (keyof MeldingDetail)[];
+  readonly documentmoment: readonly (keyof Documentmoment)[];
+  readonly verslagmoment: readonly (keyof Verslagmoment)[];
   readonly onderzoek: readonly (keyof OnderzoekUitgevoerd)[];
   readonly taak: readonly (keyof Taak)[];
 };
@@ -84,7 +148,8 @@ export class MeldingInzien {
     if (!toegestaan) throw new MeldingNietGevonden();
     const regel = regelVoor(melding, peildatum);
     const eindeOnderzoek = eindeOnderzoekstermijn(regel.meldingsdatum);
-    const { hulpvraag, eersteVerstrekking, taken } = await this.inhoud.inhoud(medewerker.gemeente, id);
+    const inhoud = await this.inhoud.inhoud(medewerker.gemeente, id);
+    const { hulpvraag, eersteVerstrekking, taken, documenttijden } = inhoud;
     return {
       id: regel.id,
       meldingsdatum: regel.meldingsdatum,
@@ -103,6 +168,8 @@ export class MeldingInzien {
         regel.termijn === 'beslistermijn' && melding.aanvraagdatum != null
           ? kalenderdatum(melding.aanvraagdatum)
           : null,
+      documentmomenten: documentmomenten(documenttijden, peildatum),
+      verslagmomenten: verslagmomenten(inhoud, peildatum),
       onderzoek: onderzoekUitgevoerd(eersteVerstrekking, eindeOnderzoek),
       taken: taken.map((t) => taakVan(t, melding.toegewezenAan)),
     };

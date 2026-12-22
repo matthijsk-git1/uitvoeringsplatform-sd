@@ -123,7 +123,7 @@ export function leesMeldingId(waarde: unknown): string {
   return uitkomst.data;
 }
 
-function leesPeildatum(waarde: unknown): Kalenderdatum | undefined {
+export function leesPeildatum(waarde: unknown): Kalenderdatum | undefined {
   const uitkomst = peildatumSchema.safeParse(waarde);
   if (!uitkomst.success) throw new BadRequestException('Ongeldige peildatum');
   if (uitkomst.data === undefined) return undefined;

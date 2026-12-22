@@ -1,9 +1,10 @@
 import type { AuditRegel } from '../../audit/audittrail.js';
 import type { Doel } from '../../autorisatie/domain/doel.js';
-import { type Mediatype, toetsInhoud } from '../domain/document.js';
+import type { Inhoudsopslag } from '../../documentinhoud/application/inhoudsopslag.js';
+import { type Mediatype, toetsInhoud } from '../../documentinhoud/domain/inhoud.js';
 import type { ActorVanInwoner } from '../../personen/application/actor-van-inwoner.js';
 import { alsCliënt } from './correctie-vragen.js';
-import type { Documentopslag, Documenttransacties, Inhoudsopslag } from './documentopslag.js';
+import type { Documentopslag, Documenttransacties } from './documentopslag.js';
 import type { PortaalLezer } from './eigen-zaak-inzien.js';
 import { OngeldigeInvoer } from './melding-herverdelen.js';
 import type { Inwoner } from '../../personen/application/inwoner.js';

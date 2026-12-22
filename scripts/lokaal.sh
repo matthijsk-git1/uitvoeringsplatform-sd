@@ -76,6 +76,7 @@ pnpm --silent --filter @uitvoeringsplatform/api migreer
 # De API leest ze bij de start (ADR-0039); ze staan niet in de repository. Ligt de zip er al, dan haalt het niets op.
 stap "XSD's van iWmo 3.2 (istandaarden.nl, op checksum)"
 bash scripts/ci/iwmo-xsd.sh
+bash scripts/ci/ijw-xsd.sh
 
 stap "Keycloak: secrets van de clients werkplek en portaal en wachtwoorden van de testgebruikers"
 beheertoken=$(curl -sf -X POST "$KEYCLOAK_URL/realms/master/protocol/openid-connect/token" \
@@ -202,10 +203,10 @@ for gemeente in $gemeenten; do
     vlietdorp)
       [ -n "${ID_TARA:-}" ] && [ -n "${ID_FATIMA:-}" ] && [ -n "${ID_DAAN:-}" ] ||
         fout "testgebruiker tara, fatima of daan ontbreekt in vlietdorp"
-      [ -n "${ID_JOOST:-}" ] && [ -n "${ID_JASMIJN:-}" ] && [ -n "${ID_JELLE:-}" ] ||
-        fout "testgebruiker joost, jasmijn of jelle ontbreekt in vlietdorp (Keycloak heeft nog de oude realm: eerst pnpm infra:down)"
+      [ -n "${ID_JOOST:-}" ] && [ -n "${ID_JASMIJN:-}" ] && [ -n "${ID_JELLE:-}" ] && [ -n "${ID_JAMILA:-}" ] ||
+        fout "testgebruiker joost, jasmijn, jelle of jamila ontbreekt in vlietdorp (Keycloak heeft nog de oude realm: eerst pnpm infra:down)"
       # Als toewijzing, zodat een fout in medewerkers het script stopt (set -e).
-      namen=$(medewerkers tara fatima daan joost jasmijn jelle)
+      namen=$(medewerkers tara fatima daan joost jasmijn jelle jamila)
       laad_demogegevens vlietdorp \
         "insert into team (id, naam) values ('demo-noord', 'Team Noord');
          insert into teamlid (team, medewerker, rol) values
@@ -237,8 +238,12 @@ for gemeente in $gemeenten; do
   vlietdorp    joost      teamleider van Team Jeugd: in de werkplek elke aanvraag voor jeugdhulp uit het portaal, zonder
                           de inhoud, om toe te wijzen of te herverdelen; geen melding van de Wmo
   vlietdorp    jasmijn    jeugdconsulent in Team Jeugd: ziet een aanvraag pas als joost haar toewijst; jelle ook
+  vlietdorp    jamila     jeugdbesluitvormer: stelt een besluit over jeugdhulp vast dat jasmijn of jelle aanbood; geen
+                          beschikking van de Wmo
   vlietdorp    karolien   inwoner: in het portaal jeugdhulp aanvragen voor haar kind Kyona (zij heeft als enige het gezag)
   vlietdorp    karel      inwoner: ook ouder van Kyona, zonder gezag; ziet in het portaal geen kind en geen aanvraag
+  vlietdorp    edwina     inwoner: heeft samen met ewald het gezag over Esmee; elk van beiden kan voor haar aanvragen, en de
+                          consulent legt vast wat de andere ouder ervan vindt
   vlietdorp    bram       beheerder (ADR-0035): in de werkplek Teams en medewerkers (/beheer), geen werkvoorraad
 " ;;
     heuvelstad)
@@ -349,7 +354,7 @@ echo "ok: ketenverzender, de keten is nagebootst (er gaat niets naar buiten)"
 cat <<EOT
 
 Alles draait. Open http://localhost:5173 (werkplek) of http://localhost:5174 (portaal, als kees, marieke,
-karolien, karel of anita) en kies een gemeente. De mail van de kennisgever staat in Mailpit: http://127.0.0.1:8025
+karolien, karel, edwina, ewald of anita) en kies een gemeente. De mail van de kennisgever staat in Mailpit: http://127.0.0.1:8025
 
 Testgebruikers (wachtwoorden gelden tot de volgende start):
 $aanmeldgegevens

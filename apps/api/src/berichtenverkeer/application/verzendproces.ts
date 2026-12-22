@@ -1,0 +1,321 @@
+import type { AuditRegel } from '../../audit/audittrail.js';
+import type { Doel } from '../../autorisatie/domain/doel.js';
+import { eisDoel } from '../../autorisatie/domain/rol-doel.js';
+import type { GemeenteId } from '../../gemeente/gemeente.js';
+import { dagInNederland } from '../../kalender/domain/dag-in-nederland.js';
+import { kalenderdatum } from '../../kalender/domain/kalenderdatum.js';
+import { retourberichtUitgebleven } from '../domain/retourtermijn.js';
+import {
+  aanDeBeurt,
+  OPNIEUW_NA_TRANSPORTFOUT_SECONDEN,
+  retourPastBij,
+  type UitkomstPoging,
+  type UitkomstRetour,
+  type Verzendpoging,
+  volgendVolgnummer,
+} from '../domain/verzending.js';
+import { OngeldigBericht, type Retourlezer } from './berichtenformaat.js';
+import type { Aanbieding, BerichtVoorDeKeten, Keten } from './keten.js';
+
+// Het verzendproces voor elk domein met berichtenverkeer (ADR-0044, optie 1A; R-032 en R-033 in
+// docs/context/wmo-aanvraag/regels.md, R-045 in docs/context/jeugd/regels.md). Per gemeente loopt het de wachtrij van één domein af:
+// eerst de berichten die te versturen zijn, dan de berichten die op hun retourbericht wachten. Per bericht eerst een slot, zodat
+// twee verzenders nooit hetzelfde bericht doen; binnen het slot opnieuw kijken of het nog aan de beurt is. Het maakt geen
+// XML en kent geen domein: het domein levert de wachtrij, het formaat, het doel, de toets vlak voor het verzenden en de taak.
+// - Elke poging is een rij en een auditregel van de systeemactor `ketenverzender`, met het doel van het domein. De
+//   verstrekking telt pas als het bericht is aangenomen (GC-167): die regel heet `verstrekken aan aanbieder`; een
+//   transportfout `verstrekken aan aanbieder mislukt`.
+// - Een retourbericht wordt eerst getoetst op het formaat en moet bij het bericht horen (KB-S2, KB-T3). Bewaard
+//   worden alleen de uitkomst, de retourcodes en het kenmerk van het retourbericht, nooit de cliënt erin (KB-I7).
+//   Het verwerken schrijft een auditregel `retourbericht verwerken` (K6).
+// - De reden van een transportfout of van een geweigerd retourbericht komt niet in de database, de audit of de
+//   log: ze kan gegevens uit het bericht bevatten (KB-I3).
+// [A] Mislukt de transactie nadat de keten het bericht aannam, dan gaat het bij de volgende ronde nog eens, met
+// dezelfde identificatie; de keten keurt een dubbele af (TR056).
+// - Een afkeurend retourbericht wordt meteen een taak, in dezelfde transactie. Is een bericht na de retourtermijn, gerekend
+//   vanaf zijn dagtekening, nog door geen keten aangenomen (alleen transportfouten), dan een taak `niet verzonden` met de
+//   auditregel `bericht niet verzonden`; het proces blijft het aanbieden. Blijft het retourbericht uit, dan ontstaat de taak
+//   op de eerste werkdag na de retourtermijn, gerekend vanaf de dag waarop de keten het bericht aannam (Nederlandse tijd), met
+//   een auditregel `retourbericht uitgebleven`. Hoogstens één taak per bericht.
+// [A] Een dag buiten de feestdagentabel geeft een fout (ADR-0015); de ronde van die gemeente stopt dan en staat in
+// de log, tot de tabel is aangevuld.
+
+/** De vaste systeemactor van de toewijzing en het berichtenverkeer (ADR-0038, optie 1A). */
+export const KETENVERZENDER = { id: 'ketenverzender', rollen: ['systeem'] } as const;
+
+/** [A] Zo lang wacht de verzender op één antwoord van de keten; daarna telt het als transportfout (KB-D1). */
+export const KETEN_TIMEOUT_MS = 10_000;
+
+export interface BerichtInWachtrij extends BerichtVoorDeKeten {
+  /** JJJJ-MM-DD: de dagtekening in het bericht. */
+  readonly dagtekening: string;
+}
+
+export interface NieuwePoging {
+  readonly bericht: string;
+  readonly volgnummer: number;
+  readonly tijdstip: string;
+  readonly uitkomst: UitkomstPoging;
+}
+
+export interface NieuwRetourbericht {
+  readonly bericht: string;
+  readonly uitkomst: UitkomstRetour;
+  readonly retourcodes: readonly string[];
+  readonly identificatieRetour: string;
+  readonly dagtekeningRetour: string;
+  readonly ontvangenOp: string;
+}
+
+/**
+ * Waarom een bericht iemand nodig heeft: `afgekeurd`, het antwoord bleef uit na de retourtermijn, of geen keten nam het aan
+ * binnen die termijn.
+ */
+export type Aanleiding = 'afgekeurd' | 'uitgebleven' | 'niet verzonden';
+
+/** Binnen de transactie met het slot op één bericht. Een domein voegt toe wat het voor zijn taak nodig heeft. */
+export interface Verzendopslag {
+  bericht(id: string): Promise<BerichtInWachtrij | undefined>;
+  pogingen(bericht: string): Promise<Verzendpoging[]>;
+  heeftRetourbericht(bericht: string): Promise<boolean>;
+  voegPogingToe(poging: NieuwePoging): Promise<void>;
+  voegRetourberichtToe(retour: NieuwRetourbericht): Promise<void>;
+  schrijfAudit(regel: AuditRegel): Promise<void>;
+}
+
+export interface Verzendtransacties<O extends Verzendopslag> {
+  /** De berichten die nu te versturen kunnen zijn, oudste eerst, hoogstens een vast aantal per ronde. */
+  teVersturen(gemeente: GemeenteId, nu: string, opnieuwNaSeconden: number): Promise<string[]>;
+  /** De berichten die zijn aangenomen en nog geen retourbericht hebben, oudste eerst, hoogstens een vast aantal. */
+  wachtendOpRetour(gemeente: GemeenteId): Promise<string[]>;
+  /** Werk in een transactie met een slot op het bericht; undefined als een andere verzender het slot heeft. */
+  metSlot<T>(gemeente: GemeenteId, bericht: string, werk: (opslag: O) => Promise<T>): Promise<T | undefined>;
+}
+
+/** Wat een domein aan het verzendproces levert (ADR-0044, optie 1A). */
+export interface Verzenddomein<O extends Verzendopslag> {
+  /** Het doel van de verstrekking (R-005): in elke auditregel, en geëist bij het opstarten. */
+  readonly doel: Doel;
+  /** Hoe een bericht van dit domein in de audit heet. */
+  readonly objecttype: string;
+  /** De eigen wachtrij van het domein (optie 2A). */
+  readonly transacties: Verzendtransacties<O>;
+  readonly keten: Keten;
+  readonly formaat: Retourlezer;
+  /**
+   * De toets vlak voor elke poging, binnen het slot. False: het bericht mag nu niet weg. Dan is er geen poging en blijft het
+   * klaarstaan; het domein maakt hier zelf de taak met de reden. Zonder deze toets mag een bericht altijd weg.
+   */
+  magWeg?(gemeente: GemeenteId, bericht: string, nu: string, opslag: O): Promise<boolean>;
+  /** Maakt de taak bij de zaak van het bericht; false als die er al is. */
+  maakTaak(bericht: string, aanleiding: Aanleiding, opslag: O, nu: string): Promise<boolean>;
+}
+
+export interface Rondeverslag {
+  readonly aangenomen: number;
+  readonly transportfouten: number;
+  readonly goedgekeurd: number;
+  readonly afgekeurd: number;
+  /** Berichten waarvan het retourbericht na de retourtermijn nog uitblijft en die nu een taak kregen (R-032). */
+  readonly uitgebleven: number;
+  /** Berichten die na de retourtermijn nog door geen keten zijn aangenomen en die nu een taak kregen (R-032). */
+  readonly nietVerzonden: number;
+  /** Berichten die van het eigen domein nu niet weg mogen: geen poging gedaan. */
+  readonly tegengehouden: number;
+  /** Berichten met een retourbericht dat niet is verwerkt: ongeldig, of het hoort niet bij het bericht (interne ID's). */
+  readonly geweigerdeRetourberichten: readonly string[];
+}
+
+export interface Verzendinstellingen {
+  readonly opnieuwNaSeconden?: number;
+  readonly timeoutMs?: number;
+}
+
+type Verzenduitkomst = { readonly poging: UitkomstPoging; readonly taak: boolean } | 'tegengehouden';
+type Retouruitkomst = UitkomstRetour | 'geweigerd' | 'uitgebleven' | 'geweigerd en uitgebleven';
+
+export class Verzendproces<O extends Verzendopslag> {
+  readonly #domein: Verzenddomein<O>;
+  readonly #opnieuwNaSeconden: number;
+  readonly #timeoutMs: number;
+
+  constructor(
+    domein: Verzenddomein<O>,
+    instellingen: Verzendinstellingen = {},
+    /** De eis van R-005; alleen een test geeft een andere mee, om te zien dat hij bij het opstarten loopt. */
+    eis: typeof eisDoel = eisDoel,
+  ) {
+    eis(KETENVERZENDER, domein.doel);
+    this.#domein = domein;
+    this.#opnieuwNaSeconden = instellingen.opnieuwNaSeconden ?? OPNIEUW_NA_TRANSPORTFOUT_SECONDEN;
+    this.#timeoutMs = instellingen.timeoutMs ?? KETEN_TIMEOUT_MS;
+  }
+
+  /**
+   * Eén ronde voor één gemeente. `naElkBericht` loopt na elk bericht, ook als het niet lukte: de hartslag van het
+   * proces, zodat een lange ronde met een trage keten niet als hangend telt.
+   */
+  async ronde(
+    gemeente: GemeenteId,
+    nu: string,
+    naElkBericht: () => Promise<void> = async () => {},
+  ): Promise<Rondeverslag> {
+    const telling = { aangenomen: 0, transportfout: 0, goedgekeurd: 0, afgekeurd: 0, uitgebleven: 0, nietVerzonden: 0 };
+    let tegengehouden = 0;
+    const geweigerd: string[] = [];
+
+    for (const id of await this.#domein.transacties.teVersturen(gemeente, nu, this.#opnieuwNaSeconden)) {
+      const uitkomst = await this.#domein.transacties.metSlot(gemeente, id, (opslag) =>
+        this.#verstuur(gemeente, id, nu, opslag),
+      );
+      await naElkBericht();
+      if (uitkomst === undefined) continue;
+      if (uitkomst === 'tegengehouden') {
+        tegengehouden += 1;
+        continue;
+      }
+      telling[uitkomst.poging] += 1;
+      if (uitkomst.taak) telling.nietVerzonden += 1;
+    }
+
+    // Ook de berichten die zojuist zijn aangenomen: een keten die meteen antwoordt, is in dezelfde ronde klaar.
+    for (const id of await this.#domein.transacties.wachtendOpRetour(gemeente)) {
+      const uitkomst = await this.#domein.transacties.metSlot(gemeente, id, (opslag) =>
+        this.#verwerkRetour(gemeente, id, nu, opslag),
+      );
+      await naElkBericht();
+      if (uitkomst === undefined) continue;
+      if (uitkomst === 'geweigerd' || uitkomst === 'geweigerd en uitgebleven') geweigerd.push(id);
+      if (uitkomst === 'uitgebleven' || uitkomst === 'geweigerd en uitgebleven') telling.uitgebleven += 1;
+      if (uitkomst === 'goedgekeurd' || uitkomst === 'afgekeurd') telling[uitkomst] += 1;
+    }
+
+    return {
+      aangenomen: telling.aangenomen,
+      transportfouten: telling.transportfout,
+      goedgekeurd: telling.goedgekeurd,
+      afgekeurd: telling.afgekeurd,
+      uitgebleven: telling.uitgebleven,
+      nietVerzonden: telling.nietVerzonden,
+      tegengehouden,
+      geweigerdeRetourberichten: geweigerd,
+    };
+  }
+
+  async #verstuur(gemeente: GemeenteId, id: string, nu: string, opslag: O): Promise<Verzenduitkomst | undefined> {
+    const bericht = await opslag.bericht(id);
+    if (bericht === undefined) return undefined;
+    const pogingen = await opslag.pogingen(id);
+    if (!aanDeBeurt(pogingen, nu, this.#opnieuwNaSeconden)) return undefined;
+    if ((await this.#domein.magWeg?.(gemeente, id, nu, opslag)) === false) return 'tegengehouden';
+
+    let uitkomst: Aanbieding;
+    try {
+      uitkomst = await this.#binnenDeTijd(this.#domein.keten.biedAan(gemeente, bericht));
+    } catch {
+      // Bewust zonder de fout: die kan gegevens uit het bericht bevatten (KB-I3).
+      uitkomst = 'transportfout';
+    }
+
+    await opslag.voegPogingToe({ bericht: id, volgnummer: volgendVolgnummer(pogingen), tijdstip: nu, uitkomst });
+    await opslag.schrijfAudit(
+      this.#auditregel(
+        uitkomst === 'aangenomen' ? 'verstrekken aan aanbieder' : 'verstrekken aan aanbieder mislukt',
+        id,
+      ),
+    );
+    // R-032: nog door geen keten aangenomen na de retourtermijn, gerekend vanaf de dagtekening van het bericht: een
+    // taak, zodat iemand het merkt. De verzender blijft het bericht aanbieden.
+    const taak =
+      uitkomst === 'aangenomen' ? false : await this.#taakBijNietVerzonden(id, bericht.dagtekening, nu, opslag);
+    return { poging: uitkomst, taak };
+  }
+
+  async #verwerkRetour(gemeente: GemeenteId, id: string, nu: string, opslag: O): Promise<Retouruitkomst | undefined> {
+    const bericht = await opslag.bericht(id);
+    if (bericht === undefined) return undefined;
+    // Binnen het slot opnieuw: alleen een bericht dat op retour wacht, en hoogstens één keer (IV028; KB-S2).
+    const aangenomen = (await opslag.pogingen(id)).find((p) => p.uitkomst === 'aangenomen');
+    if (aangenomen === undefined || (await opslag.heeftRetourbericht(id))) return undefined;
+    /** Geen bruikbaar retourbericht in deze ronde: is de retourtermijn voorbij, dan nu de taak (R-032). */
+    const zonderRetour = async (geweigerd: boolean): Promise<Retouruitkomst | undefined> => {
+      const taak = await this.#taakBijUitblijven(id, aangenomen.tijdstip, nu, opslag);
+      if (geweigerd) return taak ? 'geweigerd en uitgebleven' : 'geweigerd';
+      return taak ? 'uitgebleven' : undefined;
+    };
+
+    let inhoud: string | undefined;
+    try {
+      inhoud = await this.#binnenDeTijd(this.#domein.keten.haalRetourOp(gemeente, bericht));
+    } catch {
+      // De volgende ronde vraagt het opnieuw.
+      return zonderRetour(false);
+    }
+    if (inhoud === undefined) return zonderRetour(false);
+
+    let retour;
+    try {
+      retour = this.#domein.formaat.leesRetourbericht(inhoud);
+    } catch (fout) {
+      if (fout instanceof OngeldigBericht) return zonderRetour(true);
+      throw fout;
+    }
+    if (!retourPastBij(bericht, retour)) return zonderRetour(true);
+
+    await opslag.voegRetourberichtToe({
+      bericht: id,
+      uitkomst: retour.uitkomst,
+      retourcodes: retour.retourcodes,
+      identificatieRetour: retour.identificatieRetour,
+      dagtekeningRetour: retour.dagtekeningRetour,
+      ontvangenOp: nu,
+    });
+    await opslag.schrijfAudit(this.#auditregel('retourbericht verwerken', id));
+    // R-032: een afkeur wordt meteen een taak; was er al een taak omdat het antwoord uitbleef, dan blijft het bij die.
+    if (retour.uitkomst === 'afgekeurd') await this.#domein.maakTaak(id, 'afgekeurd', opslag, nu);
+    return retour.uitkomst;
+  }
+
+  /** Maakt de taak `uitgebleven` als de retourtermijn voorbij is en er nog geen taak is; zegt of dat gebeurde. */
+  async #taakBijUitblijven(id: string, aangenomenOp: string, nu: string, opslag: O): Promise<boolean> {
+    const verzenddag = kalenderdatum(dagInNederland(aangenomenOp));
+    const peildatum = kalenderdatum(dagInNederland(nu));
+    if (!retourberichtUitgebleven(verzenddag, peildatum)) return false;
+    if (!(await this.#domein.maakTaak(id, 'uitgebleven', opslag, nu))) return false;
+    await opslag.schrijfAudit(this.#auditregel('retourbericht uitgebleven', id));
+    return true;
+  }
+
+  /** Maakt de taak `niet verzonden` als de retourtermijn sinds de dagtekening voorbij is en er nog geen taak is. */
+  async #taakBijNietVerzonden(id: string, dagtekening: string, nu: string, opslag: O): Promise<boolean> {
+    const peildatum = kalenderdatum(dagInNederland(nu));
+    if (!retourberichtUitgebleven(kalenderdatum(dagtekening), peildatum)) return false;
+    if (!(await this.#domein.maakTaak(id, 'niet verzonden', opslag, nu))) return false;
+    await opslag.schrijfAudit(this.#auditregel('bericht niet verzonden', id));
+    return true;
+  }
+
+  #auditregel(handeling: string, bericht: string): AuditRegel {
+    return {
+      actor: KETENVERZENDER.id,
+      actortype: 'systeem',
+      handeling,
+      objecttype: this.#domein.objecttype,
+      objectId: bericht,
+      doel: this.#domein.doel,
+    };
+  }
+
+  /** Het antwoord van de keten, of een fout als het te lang duurt (KB-D1). */
+  async #binnenDeTijd<T>(antwoord: Promise<T>): Promise<T> {
+    let wekker: NodeJS.Timeout | undefined;
+    const teLaat = new Promise<never>((_, weiger) => {
+      wekker = setTimeout(() => weiger(new Error('de keten antwoordt niet op tijd')), this.#timeoutMs);
+    });
+    try {
+      return await Promise.race([antwoord, teLaat]);
+    } finally {
+      clearTimeout(wekker);
+    }
+  }
+}

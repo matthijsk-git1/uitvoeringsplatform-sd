@@ -1,3 +1,4 @@
+import { naTerugsturen } from '../../../apps/werkplek/src/voorbeelden/besluitmomenten.ts';
 import { consulent } from '../../../apps/werkplek/src/voorbeelden/ik.ts';
 import { consulentC15 } from '../../../apps/werkplek/src/voorbeelden/medewerker.ts';
 import {
@@ -32,7 +33,7 @@ export const scherm: Scherm = {
     {
       naam: 'hulpvraag-taken-onderzoek-uitgevoerd',
       beschrijving:
-        'In behandeling, met hulpvraag, een uitgevoerd onderzoek en taken: van jou of van een collega, een correctieverzoek als link',
+        'In behandeling met documentmomenten, reacties op het verslag en een afgehandeld en een open correctieverzoek',
       adres: adres(meldingInBehandeling.id),
       bff: {
         [`GET /api/meldingen/${meldingInBehandeling.id}`]: ok(meldingInBehandeling),
@@ -152,6 +153,18 @@ export const scherm: Scherm = {
       adres: adres(afgerondeMeldingMetBewaring.id, '2027-02-15'),
       bff: { [`GET /api/meldingen/${afgerondeMeldingMetBewaring.id}`]: ok(afgerondeMeldingMetBewaring) },
       klaar: (pagina) => pagina.getByText('8.1.1 Wmo-voorziening verstrekt'),
+    },
+    {
+      naam: 'besluitmomenten',
+      beschrijving:
+        'Na afzonderlijke raadpleging staan beide aanbiedingen, de toetsmomenten en de bekendmaking in het zaakverloop',
+      adres: adres(afgerondeMeldingMetBewaring.id, '2027-02-15'),
+      bff: {
+        'GET /api/meldingen/M-10': ok(afgerondeMeldingMetBewaring),
+        'GET /api/meldingen/M-10/beschikking/momenten': ok(naTerugsturen),
+      },
+      handeling: (pagina) => pagina.getByRole('button', { name: 'Toon besluitmomenten' }).click(),
+      klaar: (pagina) => pagina.getByText('Beschikking vastgesteld en bekendgemaakt'),
     },
     {
       naam: 'niet-gevonden',

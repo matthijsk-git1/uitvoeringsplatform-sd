@@ -65,7 +65,14 @@ function opzet(meldingen: MeldingGegevens[], eersteVerstrekking: string | null =
     teamwerkvoorraad: new TeamwerkvoorraadBekijken(teams, lezer, schrijver, vandaag),
     inzien: new MeldingInzien(lezer, schrijver, vandaag, {
       // Synthetische hulpvraag; in de lijsten mag ze niet voorkomen.
-      inhoud: async () => ({ hulpvraag: 'Synthetische hulpvraag', eersteVerstrekking, taken: [] }),
+      inhoud: async () => ({
+        reactietijden: [],
+        correctietijden: [],
+        documenttijden: [],
+        hulpvraag: 'Synthetische hulpvraag',
+        eersteVerstrekking,
+        taken: [],
+      }),
     }),
   };
 }

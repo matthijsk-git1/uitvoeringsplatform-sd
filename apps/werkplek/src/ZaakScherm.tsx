@@ -7,8 +7,9 @@ import { Paragraph } from '@nl-design-system-candidate/paragraph-react/css';
 import { Kaart } from '@uitvoeringsplatform/design-system/kaart';
 // Een mededeling, zoals een fout of een bevestiging; niet te verwarren met een Wmo-melding.
 import { Mededeling } from '@uitvoeringsplatform/design-system/mededeling';
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { metPeildatum } from './adres';
+import { type Besluitmomenten, haalBesluitmomenten } from './bff/besluit';
 import { BffFout } from './bff/basis';
 import { haalMedewerker } from './bff/medewerker';
 import { type Bewaring, haalMelding, type Melding } from './bff/melding';
@@ -91,6 +92,40 @@ export function ZaakScherm({
   }
 
   const melding = stand.soort === 'gevonden' ? stand.melding : undefined;
+  // Alleen de hulpvraag en de links wisselen van kolom. Taken en zaakverloop blijven
+  // gemonteerd, ook als iemand inzoomt met geopende besluitmomenten.
+  const [media] = useState(() => window.matchMedia?.('(max-width: 62rem)'));
+  const [smal, zetSmal] = useState(media?.matches ?? true);
+  const links = useRef<HTMLDivElement>(null);
+  const focusHref = useRef<string | null>(null);
+  useEffect(() => {
+    function wissel(event: MediaQueryListEvent) {
+      focusHref.current = links.current?.querySelector<HTMLAnchorElement>('a:focus')?.href ?? null;
+      zetSmal(event.matches);
+    }
+    media?.addEventListener('change', wissel);
+    return () => media?.removeEventListener('change', wissel);
+  }, [media]);
+  useLayoutEffect(() => {
+    if (!focusHref.current) return;
+    links.current?.querySelectorAll('a').forEach((link) => {
+      if (link.href === focusHref.current) link.focus();
+    });
+    focusHref.current = null;
+  }, [smal]);
+
+  const context = melding && (
+    <div ref={links}>
+      <Kaart id="hulpvraag" variant="overzicht" titel="Hulpvraag">
+        {melding.hulpvraag === null ? (
+          <Paragraph>Geen hulpvraag vastgelegd.</Paragraph>
+        ) : (
+          <Paragraph className="uitvoeringsplatform-vrije-tekst">{melding.hulpvraag}</Paragraph>
+        )}
+      </Kaart>
+      <Zaakonderdelen id={id} peildatum={peildatum} />
+    </div>
+  );
   return (
     <div className="uitvoeringsplatform-thema uitvoeringsplatform-werkplek werkplek-overzicht zaak">
       <div className="zaak__terug">
@@ -138,17 +173,11 @@ export function ZaakScherm({
           <Termijnen melding={melding} />
           <div className="zaak__kolom zaak__werk">
             <ZaakTaken melding={melding} ik={ik} peildatum={peildatum} />
-            <Zaakverloop melding={melding} />
+            {smal && context}
+            <Zaakverloop key={metPeildatum(melding.id, peildatum)} melding={melding} peildatum={peildatum} />
           </div>
           <div className="zaak__kolom">
-            <Kaart id="hulpvraag" variant="overzicht" titel="Hulpvraag">
-              {melding.hulpvraag === null ? (
-                <Paragraph>Geen hulpvraag vastgelegd.</Paragraph>
-              ) : (
-                <Paragraph className="uitvoeringsplatform-vrije-tekst">{melding.hulpvraag}</Paragraph>
-              )}
-            </Kaart>
-            <Zaakonderdelen id={id} peildatum={peildatum} />
+            {!smal && context}
             <Bewaren bewaring={melding.bewaring} />
           </div>
         </div>
@@ -157,23 +186,100 @@ export function ZaakScherm({
   );
 }
 
+type Moment = Besluitmomenten[number] | Melding['documentmomenten'][number] | Melding['verslagmomenten'][number];
+
+const titels = {
+  aangeboden: ['Conceptbesluit aangeboden', 'conceptbesluiten aangeboden'],
+  goedgekeurd: ['Conceptbesluit goedgekeurd', 'conceptbesluiten goedgekeurd'],
+  teruggestuurd: ['Conceptbesluit teruggestuurd', 'conceptbesluiten teruggestuurd'],
+  bekendgemaakt: ['Beschikking vastgesteld en bekendgemaakt', 'beschikkingen vastgesteld en bekendgemaakt'],
+  toegevoegd: ['Document toegevoegd', 'documenten toegevoegd'],
+  vrijgegeven: ['Document vrijgegeven aan de inwoner', 'documenten vrijgegeven aan de inwoner'],
+  reactie: ['Reactie op verslag ontvangen', 'reacties op verslag ontvangen'],
+  correctieverzoek: ['Correctieverzoek ontvangen', 'correctieverzoeken ontvangen'],
+  afhandeling: ['Correctieverzoek afgehandeld', 'correctieverzoeken afgehandeld'],
+} satisfies Record<Moment['soort'], [string, string]>;
+
+function gegroepeerdeMijlpalen(momenten: Moment[]) {
+  const groepen = new Map<string, Moment & { aantal: number }>();
+  for (const { dag, soort } of momenten) {
+    const sleutel = dag + soort;
+    const groep = groepen.get(sleutel);
+    if (groep) groep.aantal++;
+    else groepen.set(sleutel, { dag, soort, aantal: 1 });
+  }
+  return Array.from(groepen.values(), ({ dag, soort, aantal }) => {
+    const [enkelvoud, meervoud] = titels[soort];
+    return { dag, titel: aantal === 1 ? enkelvoud : `${aantal} ${meervoud}`, uitleg: null };
+  });
+}
+
 // De aanvraag kan ook vóór de eerste verstrekking binnenkomen (R-025).
-function Zaakverloop({ melding: m }: { melding: Melding }) {
+function Zaakverloop({ melding: m, peildatum }: { melding: Melding; peildatum: string | undefined }) {
+  const [besluit, zetBesluit] = useState<Besluitmomenten | null>(null);
+  const [laden, zetLaden] = useState(false);
+  const [fout, zetFout] = useState('');
+  async function wisselBesluitmomenten() {
+    if (laden) return;
+    if (besluit !== null) {
+      zetBesluit(null);
+      return;
+    }
+    zetFout('');
+    zetLaden(true);
+    try {
+      zetBesluit(await haalBesluitmomenten(m.id, peildatum));
+    } catch (e) {
+      zetFout(
+        e instanceof BffFout && (e.status === 404 || e.status === 403)
+          ? 'Je kunt de besluitmomenten niet bekijken.'
+          : 'De besluitmomenten zijn niet opgehaald. Probeer het later opnieuw.',
+      );
+    } finally {
+      zetLaden(false);
+    }
+  }
+
+  // Toon bij stappen op dezelfde dag de laatst uitgevoerde besluitstap bovenaan.
   const mijlpalen = [
     { dag: m.aanvraagdatum, titel: 'Aanvraag ontvangen', uitleg: 'De beslistermijn begint bij de aanvraag.' },
     { dag: m.onderzoek.dag, titel: 'Verslag verstrekt', uitleg: 'Het onderzoek is uitgevoerd.' },
     { dag: m.meldingsdatum, titel: 'Melding ontvangen', uitleg: 'Start van de melding bij de gemeente.' },
+    ...gegroepeerdeMijlpalen([...m.documentmomenten, ...m.verslagmomenten, ...(besluit ?? []).slice().reverse()]),
   ].flatMap(({ dag, titel, uitleg }) => (dag === null ? [] : [{ dag, titel, uitleg }]));
   mijlpalen.sort((a, b) => b.dag.localeCompare(a.dag));
   return (
     <Kaart variant="overzicht" titel="Zaakverloop">
       <p className="zaak__toelichting">Mijlpalen uit deze melding, nieuwste eerst</p>
+      {m.aanvraagdatum !== null && (
+        <div className="zaak__besluitmomenten">
+          <Button
+            purpose="secondary"
+            aria-disabled={laden}
+            aria-expanded={besluit !== null}
+            aria-describedby="besluitdoel"
+            onClick={() => void wisselBesluitmomenten()}
+          >
+            {besluit === null ? 'Toon besluitmomenten' : 'Verberg besluitmomenten'}
+          </Button>
+          <div id="besluitdoel" className="zaak__toelichting" aria-live="polite">
+            {laden
+              ? 'Besluitmomenten ophalen…'
+              : fout ||
+                (besluit?.length === 0
+                  ? 'Er zijn nog geen besluitmomenten op deze peildatum.'
+                  : besluit !== null
+                    ? 'Besluitmomenten toegevoegd voor het doel besluit voorbereiden.'
+                    : 'Aparte raadpleging voor het doel besluit voorbereiden.')}
+          </div>
+        </div>
+      )}
       <ol className="zaak__verloop">
         {mijlpalen.map(({ dag, titel, uitleg }) => (
-          <li key={titel}>
+          <li key={dag + titel}>
             <time dateTime={dag}>{datum(dag)}</time>
             <strong>{titel}</strong>
-            <span>{uitleg}</span>
+            {uitleg && <span>{uitleg}</span>}
           </li>
         ))}
       </ol>
@@ -181,7 +287,9 @@ function Zaakverloop({ melding: m }: { melding: Melding }) {
         <summary>Welke gebeurtenissen zie ik?</summary>
         <Paragraph>
           Je ziet wanneer de gemeente de melding en een eventuele aanvraag ontving. Bij een verstrekt verslag zie je de
-          dag van de eerste verstrekking. De einddatums staan apart bij Termijnen.
+          dag van de eerste verstrekking en de laatste reactie per versie tot en met de peildatum. Je ziet ook wanneer
+          correctieverzoeken zijn ontvangen en afgehandeld en wanneer documenten zijn toegevoegd of vrijgegeven aan de
+          inwoner. De einddatums staan apart bij Termijnen.
         </Paragraph>
       </details>
     </Kaart>

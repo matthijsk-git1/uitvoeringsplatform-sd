@@ -1,8 +1,8 @@
 # ADR-0044: Het verzendproces delen, en iJw als tweede berichtenformaat
 
-- Status: voorgesteld
+- Status: besloten
 - Datum: 2026-12-22
-- Beslisser: Matthijs (nog te besluiten). Het deel over het verzendproces van JB7 is akkoord in
+- Beslisser: Matthijs (akkoord op 2026-12-22). Het deel over het verzendproces van JB7 is akkoord in
   `docs/ontwerp/plan-jeugd-als-tweede-domein.md`; dit ADR werkt het uit voor J7 en J8.
 
 ## Context
@@ -59,7 +59,7 @@ opslag, het formaat, de toets vlak voor het verzenden, en wat er gebeurt bij afk
 
 ## Besluit
 
-**Voorstel: 1A, 2A en 3A.**
+**1A, 2A en 3A.** Akkoord van Matthijs op 2026-12-22.
 
 - J7 haalt het proces uit `wmo-aanvraag`, nadat Jeugd een besluit kan nemen en voordat het een bericht verstuurt. Moet een
   verwachting in een Wmo-test veranderen, dan stop ik en leg ik 1B voor.
@@ -67,6 +67,11 @@ opslag, het formaat, de toets vlak voor het verzenden, en wat er gebeurt bij afk
   XSD doet dat niet.
 - De toets vlak voor het verzenden is voor de Wmo altijd ja en voor Jeugd R-039. Is het antwoord nee, dan is er geen poging
   gedaan: het bericht blijft klaarstaan en de consulent krijgt een taak.
+- De taak noemt een reden uit een vaste lijst (R-044; akkoord Matthijs, 2026-12-22).
+- Al bij het **aanbieden** van het besluit toetst de API of er een geldige JW301 te maken is, met dezelfde code als bij het
+  verzenden. Mist er iets, dan weigert ze met wat er mist, en lost de consulent het op vóór het besluit (akkoord Matthijs,
+  2026-12-22). De toets bij het verzenden blijft, want gegevens kunnen intussen veranderen.
+- Een JW301 en een JW302 horen bij het dossier en volgen de termijn van de zaak (R-046; akkoord Matthijs, 2026-12-22).
 - De keten blijft nagebootst in het proces zelf (ADR-0038, optie 5A). Er gaat niets naar buiten.
 
 ## Gevolgen
@@ -75,11 +80,48 @@ opslag, het formaat, de toets vlak voor het verzenden, en wat er gebeurt bij afk
 - Positief: de regel tegen dubbel verzenden wordt voor beide domeinen op dezelfde manier getoetst.
 - Negatief: een fout in de gedeelde module raakt beide domeinen. Een ronde die bij één domein faalt, mag de andere niet
   tegenhouden; daar komt een test voor.
+- Negatief: twee rondes kunnen elkaar inhalen. Een test met twee verzendrondes tegelijk toont dat een bericht één keer weggaat.
+- Negatief: de API vraagt bij het aanbieden de BRP naar kind en ouder. Zwijgt die, dan kan aanbieden even niet.
 - Negatief: de API leest bij de start ook de XSD's van iJw en start niet zonder.
 - Omkeerbaarheid: J7 is één PR zonder migratie en dus met een revert terug te draaien. De tabellen van J8 zijn van Jeugd alleen.
+
+## Uitgewerkt in J7 (2026-12-22)
+
+- [F] De module heet `apps/api/src/berichtenverkeer/`. `application/verzendproces.ts` heeft de ronde, `application/keten.ts` de poort
+  naar de keten, `application/berichtenformaat.ts` het lezen van een retourbericht en `domain/` de pogingen, de retourtermijn en
+  het retourbericht. De module importeert van geen enkel domein iets; `apps/api/src/domeingrenzen.test.ts` toetst dat.
+- [F] Een domein levert een `Verzenddomein`: de wachtrij, de keten, het formaat, het doel, de naam in de audit, de taak en zo
+  nodig de toets vlak voor het verzenden. Voor de Wmo is dat `apps/api/src/wmo-aanvraag/application/ketenverzender.ts`, van 321 naar
+  ongeveer 60 regels. De Wmo levert geen toets: haar berichten mogen altijd weg.
+- [F] Mag een bericht van zijn domein niet weg, dan telt de ronde het als `tegengehouden`: geen aanbieding, geen poging en geen
+  verstrekking in de audit. Het domein maakt zelf de taak met de reden.
+- [F] In de bestaande tests van de Wmo veranderden alleen de paden van imports, geen verwachting. Dat was de voorwaarde voor 1A.
+- [F] Een ronde loopt de domeinen na elkaar af (`application/langs-domeinen.ts`). Faalt er een, dan gaan de berichten van het andere
+  toch weg en faalt de ronde daarna alsnog. Getoetst met twee verzonnen domeinen; de kennisgever doet het net zo.
+- [F] Twee verzendrondes tegelijk tegen een echte database: het bericht gaat één keer weg. De test faalt als het slot, of de toets binnen
+  het slot, wordt weggehaald.
+- [P] De XML-code en de toets tegen de XSD staan nog bij de Wmo. Ze verhuizen in J8, als iJw ze voor het eerst gebruikt.
+
+## Uitgewerkt in J8 (2026-12-22)
+
+- [F] De XML-code en de toets tegen de XSD staan nu in `apps/api/src/berichtenverkeer/adapters/istandaard/`, en de nagebootste keten in
+  `adapters/keten/`. Per domein blijft over wat de standaard zelf anders wil: `wmo-aanvraag/adapters/iwmo/` en `jeugd/adapters/ijw/`.
+- [F] Jeugd heeft eigen tabellen voor toewijzing, berichten, pogingen, retourberichten en taken, en twee eigen reeksen (migratie 0052).
+  Bij een herstel uit een back-up gaan die reeksen nooit terug, net als bij de Wmo (`scripts/ci/test-herstel-schema.sh`).
+- [F] `scripts/ci/ijw-xsd.sh` haalt de XSD's van iJw 3.2 op (B-062) en toetst elk bestand op zijn checksum.
+- [F] Eén proces verzendt voor beide domeinen, met één databaserol per gemeente. Van een gezin leest die rol alleen de view
+  `jeugdbericht_te_verzenden`: wie de ouder en het kind zijn, en alleen zolang het bericht nog niet is aangenomen.
+- [F] Het proces start niet zonder `GEZAGSBRON=nagebootst`, want het toetst het gezag vlak voor elke poging. De instelling bestond al; in
+  compose en het cluster hoeft er niets bij.
+- [F] De proef bij het aanbieden, het bericht bij het bekendmaken en het opnieuw versturen gebruiken dezelfde code
+  (`toewijzingsberichten.ts`).
+- [P] De proef weigert het aanbieden, het bekendmaken niet: is er intussen iets veranderd, dan staat het besluit en krijgt de consulent
+  een taak.
+- [P] De nagebootste keten kent geen dubbelen en keurt goed tenzij een aanwijzing iets anders zegt, zoals bij de Wmo.
 
 ## Open punten
 
 - [Q] Bij gezamenlijk gezag: één gezagsdrager als relatie of beide? Servicedesk iStandaarden.
+- [Q] Welk nummer hoort bij een relatie in de JW301? Nu `1`, geen BSN. Servicedesk iStandaarden.
 - [Q] Is B-024 art. 7.4.0 genoeg grondslag om gegevens van kind en ouder te verstrekken? Privacy officer (vraag 4 in het plan). Blokkeert
   echt berichtenverkeer, niet de nagebootste keten.

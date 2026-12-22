@@ -1,0 +1,94 @@
+import type { Page } from 'playwright';
+import { jeugdbesluitvormer } from '../../../apps/werkplek/src/voorbeelden/ik.ts';
+import { jeugdbesluitBekendgemaakt } from '../../../apps/werkplek/src/voorbeelden/jeugdbesluit-bekendgemaakt.ts';
+import {
+  terVaststelling,
+  terVaststellingMetBezwaar,
+  terVaststellingZonderBericht,
+} from '../../../apps/werkplek/src/voorbeelden/jeugdbesluit-ter-vaststelling.ts';
+import { ok, type Scherm } from '../scherm.ts';
+
+// Een besluit van Jeugd vaststellen en bekendmaken (R-043 van jeugd): de jeugdbesluitvormer leest het voorstel, de beoordeling, het
+// gezag en de woonplaats. De API vraagt bij het vaststellen opnieuw wie het gezag heeft.
+
+const ADRES = '/jeugd/besluiten/JA-1';
+const EEN = 'GET /api/jeugd/besluiten/JA-1';
+const VASTSTELLEN = 'POST /api/jeugd/besluiten/JA-1/vaststellen';
+const vraag = (pagina: Page) => pagina.getByRole('button', { name: 'Vaststellen en bekendmaken', exact: true }).click();
+async function stelVast(pagina: Page): Promise<void> {
+  await vraag(pagina);
+  await pagina.getByRole('button', { name: 'Ja, vaststellen en bekendmaken' }).click();
+}
+
+export const scherm: Scherm = {
+  titel: 'Besluit vaststellen (jeugd)',
+  wie: jeugdbesluitvormer,
+  toestanden: [
+    {
+      naam: 'te-lezen',
+      beschrijving: 'Wat de consulent voorstelt, de beoordeling, het gezag en de woonplaats',
+      adres: ADRES,
+      bff: { [EEN]: ok(terVaststelling) },
+      klaar: (pagina) => pagina.getByRole('button', { name: 'Vaststellen en bekendmaken' }),
+    },
+    {
+      naam: 'bevestigen',
+      beschrijving: 'De vraag vooraf: vaststellen kan niet worden teruggedraaid',
+      adres: ADRES,
+      bff: { [EEN]: ok(terVaststelling) },
+      handeling: vraag,
+      klaar: (pagina) => pagina.getByRole('button', { name: 'Ja, vaststellen en bekendmaken' }),
+    },
+    {
+      naam: 'bekendgemaakt',
+      beschrijving: 'Vastgesteld en bekendgemaakt, met de dagtekening en de laatste dag voor bezwaar',
+      adres: ADRES,
+      bff: { [EEN]: ok(terVaststelling), [VASTSTELLEN]: ok(jeugdbesluitBekendgemaakt) },
+      handeling: stelVast,
+      klaar: (pagina) => pagina.getByRole('status').getByText(/^Het besluit is vastgesteld/),
+    },
+    {
+      naam: 'zonder-bericht',
+      beschrijving: 'De consulent koos voor geen bericht naar de aanbieder: de besluitvormer leest de reden',
+      adres: ADRES,
+      bff: { [EEN]: ok(terVaststellingZonderBericht) },
+      klaar: (pagina) => pagina.getByText(/^Zonder bericht\. Reden van de consulent/),
+    },
+    {
+      naam: 'bezwaar',
+      beschrijving: 'Na het aanbieden kwam er bezwaar van de andere ouder: geen knop',
+      adres: ADRES,
+      bff: { [EEN]: ok(terVaststellingMetBezwaar) },
+      klaar: (pagina) => pagina.getByText(/^Vaststellen kan nu niet\./),
+    },
+    {
+      naam: 'geen-gezag-meer',
+      beschrijving: 'De gezagsbron zegt nu dat de ouder geen gezag heeft (422): niets vastgesteld',
+      adres: ADRES,
+      bff: {
+        [EEN]: ok(terVaststelling),
+        [VASTSTELLEN]: {
+          status: 422,
+          lichaam: { message: 'aanvrager niet bevoegd', statusCode: 422, reden: 'aanvrager niet bevoegd' },
+        },
+      },
+      handeling: stelVast,
+      klaar: (pagina) => pagina.getByRole('alert').getByText(/^Het besluit is niet vastgesteld\./),
+    },
+    {
+      naam: 'wacht-niet-meer',
+      beschrijving: 'Intussen bekendgemaakt, of weer bij de consulent (409)',
+      adres: ADRES,
+      bff: { [EEN]: { status: 409, lichaam: { message: 'x', statusCode: 409, reden: 'concept veranderd' } } },
+      klaar: (pagina) => pagina.getByText(/^Dit besluit wacht niet meer op vaststellen/),
+    },
+    {
+      naam: 'niet-gevonden',
+      beschrijving: 'Niet aangeboden, of het nummer bestaat niet: dezelfde zin',
+      adres: ADRES,
+      bff: { [EEN]: { status: 404 } },
+      klaar: (pagina) =>
+        pagina.getByRole('alert').getByText(/niet gevonden, of het wacht niet op vaststellen door jou/),
+    },
+  ],
+};

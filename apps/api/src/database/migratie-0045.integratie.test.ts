@@ -3,11 +3,13 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { GEZAGSANTWOORDEN } from '../personen/domain/gezag.js';
 import { BEVOEGDHEIDSUITKOMSTEN } from '../jeugd/domain/bevoegdheid.js';
 import { JEUGDVOORZIENINGEN } from '../jeugd/domain/voorziening.js';
-import { beheerdatabase } from '../testhulp/jeugd.testhulp.js';
+import { beheerdatabase, maakJeugdLeeg } from '../testhulp/jeugd.testhulp.js';
 import * as m0045 from './migraties/0045-jeugdaanvraag.js';
 import * as m0046 from './migraties/0046-jeugd-toewijzen.js';
 import * as m0047 from './migraties/0047-jeugd-andere-ouder.js';
 import * as m0048 from './migraties/0048-jeugd-beoordeling.js';
+import * as m0049 from './migraties/0049-jeugdbesluit.js';
+import * as m0050 from './migraties/0050-jeugdkennisgeving.js';
 import type { Schema } from './schema.js';
 
 // Migratie 0045 (R-037 en R-039 in docs/context/jeugd/regels.md; ADR-0042, ADR-0043): de rechten per rol, de grenzen van de
@@ -92,7 +94,7 @@ const vaststelling = (trx: Transaction<Schema>, anders: Partial<Record<string, s
   });
 
 describe('migratie 0045: de tabellen van Jeugd', () => {
-  it('de app-rol leest en voegt toe; de andere rollen kunnen niets op de hele tabel', async () => {
+  it('de app-rol leest en voegt toe; de andere rollen kunnen niets op de hele tabel, op de toets van de kennisgever na', async () => {
     await inTerugdraaiendeTransactie(async (trx) => {
       expect(await rechten(trx, 'app_vlietdorp')).toEqual({
         jeugdaanvraag: 'SI',
@@ -101,9 +103,15 @@ describe('migratie 0045: de tabellen van Jeugd', () => {
         nagebootste_gezagsbron_aanwijzing: 'S',
       });
       const niets = Object.fromEntries([...TABELLEN, 'nagebootste_gezagsbron_aanwijzing'].map((t) => [t, '']));
-      for (const rol of ['kennisgever', 'teambeheer', 'ketenverzender', 'vernietiger']) {
+      for (const rol of ['teambeheer', 'ketenverzender', 'vernietiger']) {
         expect(await rechten(trx, `${rol}_vlietdorp`), rol).toEqual(niets);
       }
+      // Sinds migratie 0050 toetst de kennisgever vlak voor een mail het gezag en legt hij dat vast; teruglezen kan hij niet.
+      expect(await rechten(trx, 'kennisgever_vlietdorp')).toEqual({
+        ...niets,
+        jeugdbevoegdheid: 'I',
+        nagebootste_gezagsbron_aanwijzing: 'S',
+      });
     });
   });
 
@@ -188,10 +196,9 @@ describe('migratie 0045: de tabellen van Jeugd', () => {
   it('down en up op lege tabellen, twee keer', async () => {
     await inTerugdraaiendeTransactie(async (trx) => {
       // De tabellen van 0046 tot en met 0048 verwijzen naar die van 0045: die migraties gaan eerst terug.
-      await sql`delete from teamlid where rol like 'jeugd%'`.execute(trx);
-      await sql`truncate jeugddocumentvrijgave, jeugddocument, jeugdbeoordeling, jeugdblokkade, jeugdandereouder, jeugdoppakking, jeugdtoewijzing, jeugdbevoegdheid, jeugdbetrokkenheid, jeugdaanvraag`.execute(
-        trx,
-      );
+      await maakJeugdLeeg(trx);
+      await m0050.down(trx);
+      await m0049.down(trx);
       await m0048.down(trx);
       await m0047.down(trx);
       await m0046.down(trx);

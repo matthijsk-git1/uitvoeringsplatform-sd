@@ -47,9 +47,9 @@ describe('de open taken van een aanvraag', () => {
     it('niet als de bron zwijgt, en niet meer als een latere toets weer goed is', () => {
       const stil = toets('mailen', 'bron niet bereikbaar', '2027-03-15T10:01:00.000Z');
       expect(openTaken({ ...zaak, toetsen: [stil] })).toEqual([]);
-      expect(openTaken({ ...zaak, toetsen: [gestopt, toets('mailen', 'bevoegd', '2027-03-15T11:00:00.000Z')] })).toEqual(
-        [],
-      );
+      expect(
+        openTaken({ ...zaak, toetsen: [gestopt, toets('mailen', 'bevoegd', '2027-03-15T11:00:00.000Z')] }),
+      ).toEqual([]);
     });
 
     it('is weg na het afsluiten, en komt terug als het daarna weer gebeurt', () => {

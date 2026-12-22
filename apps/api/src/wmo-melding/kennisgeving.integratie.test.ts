@@ -13,9 +13,9 @@ import { GemeenteDatabases, maakPostgresDatabase } from '../gemeente/gemeente-da
 import { TESTINWONERS } from '../personen/adapters/testinwoners.js';
 import { meldAan, type TestGebruiker } from '../testhulp/keycloak.testhulp.js';
 import { KennisgevingOpslag } from './adapters/database/kennisgeving-opslag.js';
-import { SmtpMailer } from './adapters/smtp/smtp-mailer.js';
-import { Kennisgever } from './application/kennisgever.js';
-import { uiterlijk } from './domain/kennisgeving.js';
+import { SmtpMailer } from '../kennisgeving/adapters/smtp/smtp-mailer.js';
+import { Kennisgever } from '../kennisgeving/application/kennisgever.js';
+import { uiterlijk } from '../kennisgeving/domain/kennisgeving.js';
 
 // De kennisgeving per e-mail tegen de echte database, Keycloak en Mailpit (job omgeving; GC-051 verwachting 2,
 // R-021, ADR-0031). De kennisgever draait als de eigen rol kennisgever_<gemeente>; de mail komt aan in
@@ -127,7 +127,7 @@ beforeAll(async () => {
   kennisgeverDatabases = new GemeenteDatabases(leesKennisgeverConfiguratie(process.env));
   opslag = new KennisgevingOpslag(kennisgeverDatabases);
   mailer = new SmtpMailer({ ...SMTP, afzender: AFZENDER });
-  kennisgever = new Kennisgever(opslag, mailer, () => 'Vlietdorp', PORTAAL_URL);
+  kennisgever = new Kennisgever([opslag], mailer, () => 'Vlietdorp', PORTAAL_URL);
   const module = await Test.createTestingModule({ imports: [AppModule] }).compile();
   app = module.createNestApplication({ logger: false });
   pasInstellingenToe(app);
@@ -297,7 +297,7 @@ describe('de kennisgeving per e-mail (GC-051 verwachting 2; R-021, ADR-0031)', (
   it('de mailserver is weg: "mislukt", niet opnieuw binnen 5 minuten, daarna wel en dan verstuurd', async () => {
     const kees = await meldMetVoorkeur('kees', true);
     const weg = new SmtpMailer({ host: '127.0.0.1', poort: await dichtePoort(), tls: false, afzender: AFZENDER });
-    const zonderMailserver = new Kennisgever(opslag, weg, () => 'Vlietdorp', PORTAAL_URL);
+    const zonderMailserver = new Kennisgever([opslag], weg, () => 'Vlietdorp', PORTAAL_URL);
     const begin = later(kees.toegankelijkOp, 1);
 
     await zonderMailserver.ronde(vlietdorp, begin);

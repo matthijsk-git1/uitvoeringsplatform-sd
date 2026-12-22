@@ -90,6 +90,40 @@ export async function bekendKind(
 
 const STIL: Bronantwoord = 'bron niet bereikbaar';
 
+/** Undefined als de bron zwijgt of dit kind niet kent. */
+export async function gezagVolgens(
+  bron: Gezagsbron,
+  gemeente: GemeenteId,
+  kind: Bsn,
+): Promise<GezagOverKind | undefined> {
+  try {
+    return await bron.gezagOver(gemeente, kind);
+  } catch {
+    return undefined;
+  }
+}
+
+/** Wat het antwoord van de bron nu voor deze ouder betekent. */
+export function oordeelOver(
+  ouder: Bsn,
+  { geboortedatum, geblokkeerd }: Pick<BekendKind, 'geboortedatum' | 'geblokkeerd'>,
+  /** Geen antwoord over dit kind telt als een bron die zwijgt: dicht bij twijfel. */
+  over: GezagOverKind | undefined,
+  tijdstip: string,
+): Pick<GetoetstKind, 'antwoord' | 'bevoegdheid'> {
+  const antwoord = over?.antwoord ?? STIL;
+  return {
+    antwoord,
+    bevoegdheid: toetsBevoegdheid({
+      geblokkeerd,
+      antwoord,
+      ouderHeeftGezag: over?.gezagsdragers.includes(ouder) ?? false,
+      geboortedatum: kalenderdatum(geboortedatum),
+      dag: dagInNederland(tijdstip),
+    }),
+  };
+}
+
 export class KinderenToetsen {
   constructor(
     /** Met een tijdslimiet (`metTijdslimiet`): te laat telt als niet bereikbaar. */
@@ -101,9 +135,9 @@ export class KinderenToetsen {
 
   /** De bevoegdheid voor één bekend kind, nu. */
   async voorKind(ouder: Inwoner, kind: BekendKind, tijdstip: string): Promise<GetoetstKind> {
-    const over = await this.#gezagOver(ouder.gemeente, kind.bsn);
+    const over = await gezagVolgens(this.bron, ouder.gemeente, kind.bsn);
     const gegevens = await this.brp.bevraag(ouder.gemeente, kind.bsn);
-    return this.#oordeel(ouder.bsn, kind, over, gegevens, tijdstip);
+    return { bsn: kind.bsn, gegevens, ...oordeelOver(ouder.bsn, kind, over, tijdstip) };
   }
 
   /**
@@ -125,8 +159,8 @@ export class KinderenToetsen {
     });
     if (wie === undefined) return undefined;
     const { gevonden, bsn, kind } = wie;
-    const over = await this.#gezagOver(gemeente, kind.bsn);
-    const getoetst = this.#oordeel(bsn, kind, over, undefined, tijdstip);
+    const over = await gezagVolgens(this.bron, gemeente, kind.bsn);
+    const getoetst = oordeelOver(bsn, kind, over, tijdstip);
     return {
       bevoegdheid: getoetst.bevoegdheid,
       legVast: (opslag) =>
@@ -193,8 +227,8 @@ export class KinderenToetsen {
       const geboortedatum = gegevens?.geboortedatum ?? bekend?.geboortedatum;
       if (geboortedatum === undefined) continue;
       // Een blokkade hoort bij een aanvraag van deze ouder, dus zonder eerdere aanvraag is er geen.
-      const kind = { bsn: over.kind, geboortedatum, geblokkeerd: bekend?.geblokkeerd ?? false };
-      getoetst.push(this.#oordeel(ouder.bsn, kind, over, gegevens, tijdstip));
+      const kind = { geboortedatum, geblokkeerd: bekend?.geblokkeerd ?? false };
+      getoetst.push({ bsn: over.kind, gegevens, ...oordeelOver(ouder.bsn, kind, over, tijdstip) });
     }
     for (const kind of eerder.filter((k) => !genoemd.some((over) => over.kind === k.bsn))) {
       getoetst.push(await this.voorKind(ouder, kind, tijdstip));
@@ -208,7 +242,7 @@ export class KinderenToetsen {
    */
   async legVast(
     opslag: Pick<Jeugdopslag, 'voegVaststellingToe'>,
-    getoetst: GetoetstKind,
+    getoetst: Pick<GetoetstKind, 'antwoord' | 'bevoegdheid'>,
     wie: { readonly ouder: string | undefined; readonly jeugdige: string | undefined },
     bij: { readonly aanvraag: string | null; readonly handeling: GetoetsteHandeling; readonly tijdstip: string },
   ): Promise<void> {
@@ -222,38 +256,6 @@ export class KinderenToetsen {
       antwoord: getoetst.antwoord,
       uitkomst: getoetst.bevoegdheid.uitkomst,
     });
-  }
-
-  /** Undefined als de bron zwijgt of dit kind niet kent. */
-  async #gezagOver(gemeente: GemeenteId, kind: Bsn): Promise<GezagOverKind | undefined> {
-    try {
-      return await this.bron.gezagOver(gemeente, kind);
-    } catch {
-      return undefined;
-    }
-  }
-
-  #oordeel(
-    ouder: Bsn,
-    { bsn, geboortedatum, geblokkeerd }: Omit<BekendKind, 'persoon'>,
-    /** Geen antwoord over dit kind telt als een bron die zwijgt: dicht bij twijfel. */
-    over: GezagOverKind | undefined,
-    gegevens: BrpPersoon | undefined,
-    tijdstip: string,
-  ): GetoetstKind {
-    const antwoord = over?.antwoord ?? STIL;
-    return {
-      bsn,
-      antwoord,
-      gegevens,
-      bevoegdheid: toetsBevoegdheid({
-        geblokkeerd,
-        antwoord,
-        ouderHeeftGezag: over?.gezagsdragers.includes(ouder) ?? false,
-        geboortedatum: kalenderdatum(geboortedatum),
-        dag: dagInNederland(tijdstip),
-      }),
-    };
   }
 }
 

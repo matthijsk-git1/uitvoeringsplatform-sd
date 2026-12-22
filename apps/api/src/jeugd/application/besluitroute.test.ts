@@ -374,15 +374,18 @@ describe('vaststellen en bekendmaken', () => {
     ['niet bevoegd', 'aanvrager niet bevoegd', ['bevoegdheid veranderd']],
     ['niet ondersteund', 'kind twaalf geworden', []],
     ['bron niet bereikbaar', 'gezagsbron niet bereikbaar', []],
-  ] as const)('zegt de toets "%s", dan is er geen besluit maar wel een vaststelling', async (uitkomst, reden, taken) => {
-    await aangeboden();
-    bron = { antwoord: 'eenhoofdig ouderlijk gezag', uitkomst };
-    expect(await weigering(stelVast())).toBe(reden);
-    expect([opslag.besluiten, opslag.berichten]).toEqual([[], []]);
-    expect(opslag.vaststellingen).toMatchObject([{ handeling: 'vaststellen', uitkomst }]);
-    expect(audit()).toEqual([['u-jamila', 'vaststellen en bekendmaken geweigerd', 'jeugdbesluit', 'JA-1', NEMEN]]);
-    expect((await zaken.inzien(JASMIJN, 'JA-1')).taken).toEqual(taken);
-  });
+  ] as const)(
+    'zegt de toets "%s", dan is er geen besluit maar wel een vaststelling',
+    async (uitkomst, reden, taken) => {
+      await aangeboden();
+      bron = { antwoord: 'eenhoofdig ouderlijk gezag', uitkomst };
+      expect(await weigering(stelVast())).toBe(reden);
+      expect([opslag.besluiten, opslag.berichten]).toEqual([[], []]);
+      expect(opslag.vaststellingen).toMatchObject([{ handeling: 'vaststellen', uitkomst }]);
+      expect(audit()).toEqual([['u-jamila', 'vaststellen en bekendmaken geweigerd', 'jeugdbesluit', 'JA-1', NEMEN]]);
+      expect((await zaken.inzien(JASMIJN, 'JA-1')).taken).toEqual(taken);
+    },
+  );
 
   it('zonder instemming met het portaal of zonder mandaat: geweigerd zonder de bron te vragen', async () => {
     await aangeboden('JA-2');

@@ -1,10 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import {
-  toetsWoonplaats,
-  WOONPLAATS_GRONDEN,
-  WOONPLAATS_UITKOMSTEN,
-  woonplaatsHoudtTegen,
-} from './woonplaats.js';
+import { toetsWoonplaats, WOONPLAATS_GRONDEN, WOONPLAATS_UITKOMSTEN, woonplaatsHoudtTegen } from './woonplaats.js';
 
 describe('R-047 de woonplaats van het kind', () => {
   it('elke uitkomst kan met elke grond', () => {

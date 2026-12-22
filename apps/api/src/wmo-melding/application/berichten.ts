@@ -1,13 +1,7 @@
 import type { AuditRegel } from '../../audit/audittrail.js';
 import type { GemeenteId } from '../../gemeente/gemeente.js';
-import {
-  alsVerslagbericht,
-  type Berichtsoort,
-  GEEN_VOORKEUR,
-  type Kennisgevingvoorkeur,
-  nieuwereVersie,
-  toetsVoorkeur,
-} from '../domain/bericht.js';
+import { GEEN_VOORKEUR, type Kennisgevingvoorkeur, toetsVoorkeur } from '../../kennisgeving/domain/voorkeur.js';
+import { alsVerslagbericht, type Berichtsoort, nieuwereVersie } from '../domain/bericht.js';
 import type { Doel } from '../../autorisatie/domain/doel.js';
 import { toetsDoel } from '../../autorisatie/domain/rol-doel.js';
 import { type ActorVanInwoner, actorVanInwoner } from '../../personen/application/actor-van-inwoner.js';

@@ -27,7 +27,9 @@ export type Woonplaatsfout = 'uitkomst ontbreekt' | 'onbekende uitkomst' | 'gron
 export function toetsWoonplaats(invoer: {
   readonly uitkomst: string;
   readonly grond: string;
-}): { readonly geldig: true; readonly woonplaats: Woonplaats } | { readonly geldig: false; readonly fout: Woonplaatsfout } {
+}):
+  | { readonly geldig: true; readonly woonplaats: Woonplaats }
+  | { readonly geldig: false; readonly fout: Woonplaatsfout } {
   const fout = (f: Woonplaatsfout) => ({ geldig: false, fout: f }) as const;
   if (invoer.uitkomst === '') return fout('uitkomst ontbreekt');
   const uitkomst = WOONPLAATS_UITKOMSTEN.find((u) => u === invoer.uitkomst);

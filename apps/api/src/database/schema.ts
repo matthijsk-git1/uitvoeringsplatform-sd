@@ -71,6 +71,8 @@ export interface Schema {
   jeugdaanbieding: JeugdaanbiedingTabel;
   jeugdbesluit: JeugdbesluitTabel;
   jeugdbericht: JeugdberichtTabel;
+  jeugdkennisgeving: JeugdkennisgevingTabel;
+  jeugdbericht_voor_kennisgeving: JeugdberichtVoorKennisgevingView;
   jeugdtaakafsluiting: JeugdtaakafsluitingTabel;
   nagebootste_gezagsbron_aanwijzing: NagebootsteGezagsbronAanwijzingTabel;
 }
@@ -962,6 +964,28 @@ export interface JeugdberichtTabel {
   /** De datum die de mail noemt. */
   datum: string;
   toegankelijk_op: ColumnType<Date, string, never>;
+}
+
+/** Een poging van de kennisgever bij een bericht van Jeugd (migratie 0050); alleen toevoegen. */
+export interface JeugdkennisgevingTabel extends Omit<KennisgevingverzendingTabel, 'reden'> {
+  /** Zoals bij `kennisgevingverzending`, en ook `niet meer bevoegd` en `gezagsbron`. */
+  reden: string | null;
+}
+
+/** Wat de kennisgever leest van een bericht van Jeugd dat nog niet is afgehandeld (migratie 0050); een view. */
+export interface JeugdberichtVoorKennisgevingView {
+  id: ColumnType<string, never, never>;
+  aanvraag: ColumnType<string, never, never>;
+  /** De ouder voor wie het bericht is. */
+  persoon: ColumnType<string, never, never>;
+  soort: ColumnType<string, never, never>;
+  datum: ColumnType<string, never, never>;
+  toegankelijk_op: ColumnType<Date, never, never>;
+  bsn_ouder: ColumnType<string, never, never>;
+  jeugdige: ColumnType<string, never, never>;
+  bsn_jeugdige: ColumnType<string, never, never>;
+  geboortedatum: ColumnType<string, never, never>;
+  geblokkeerd: ColumnType<boolean, never, never>;
 }
 
 /** De consulent sloot een taak af (ADR-0029). */

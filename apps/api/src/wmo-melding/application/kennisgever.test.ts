@@ -3,17 +3,18 @@ import type { AuditRegel } from '../../audit/audittrail.js';
 import { type GemeenteId, parseGemeente } from '../../gemeente/gemeente.js';
 import { GesimuleerdeBrp } from '../../personen/adapters/gesimuleerde-brp.js';
 import { parseBsn } from '../../personen/domain/koppelen.js';
-import { uiterlijk } from '../domain/kennisgeving.js';
+import { uiterlijk } from '../../kennisgeving/domain/kennisgeving.js';
+import { tekstVoor } from '../domain/kennisgeving.js';
 import { GeheugenZaakopslag, volgnummers } from './geheugen-zaakopslag.testhulp.js';
 import {
   KENNISGEVER,
   Kennisgever,
-  type Kennisgevingtransacties,
+  type Kennisgevingsbron,
   type Mail,
   type OpenBericht,
   type NieuwePoging,
   type Voorkeursrij,
-} from './kennisgever.js';
+} from '../../kennisgeving/application/kennisgever.js';
 import { MeldingIndienen } from './melding-indienen.js';
 import { DoelNietToegestaan, type eisDoel } from '../../autorisatie/domain/rol-doel.js';
 import { PersoonKoppelen } from './persoon-koppelen.js';
@@ -56,7 +57,9 @@ function opzet(mailserver: 'werkt' | 'weg' = 'werkt', ontvangen = ONTVANGEN) {
   const bezet = new Set<string>();
   // Berichten bij een verstrekte versie van het verslag (R-014, R-021), zoals de opslag ze geeft (migratie 0025).
   const verslagberichten: OpenBericht[] = [];
-  const transacties: Kennisgevingtransacties = {
+  const transacties: Kennisgevingsbron = {
+    objecttype: 'bericht',
+    plek: 'Mijn Wmo',
     openBerichten: async (_g, nu) => [
       ...zaken.berichten
         .filter((b) => b.toegankelijkOp <= nu)
@@ -65,11 +68,11 @@ function opzet(mailserver: 'werkt' | 'weg' = 'werkt', ontvangen = ONTVANGEN) {
           persoon: b.persoon,
           toegankelijkOp: b.toegankelijkOp,
           // Zoals de opslag: de datums uit de momentopname (migratie 0024).
-          voorDeMail: {
+          tekst: tekstVoor({
             soort: b.soort,
             onderzoekTot: b.inhoud.onderzoek.einddatum,
             planTot: b.inhoud.persoonlijkPlan.totEnMet,
-          },
+          }),
         })),
       ...verslagberichten.filter((b) => b.toegankelijkOp <= nu),
     ],
@@ -93,7 +96,7 @@ function opzet(mailserver: 'werkt' | 'weg' = 'werkt', ontvangen = ONTVANGEN) {
       mails.push(mail);
     },
   };
-  const kennisgever = new Kennisgever(transacties, mailer, () => 'Vlietdorp', PORTAAL_URL);
+  const kennisgever = new Kennisgever([transacties], mailer, () => 'Vlietdorp', PORTAAL_URL);
   const meldMetInstemming = () =>
     melden.indienen(KEES, {
       hulpvraag: 'Synthetisch: ik krijg het huishouden niet meer rond.',
@@ -241,7 +244,7 @@ describe('de kennisgeving per e-mail (GC-051 verwachting 2; R-021)', () => {
       id: `B-v${versie}`,
       persoon: 'P-1',
       toegankelijkOp: VERSTREKT,
-      voorDeMail: { soort: 'verslag', versie },
+      tekst: tekstVoor({ soort: 'verslag', versie }),
     });
 
     it('V-KG5: een mail met wat het is en wat het betekent, zonder termijn, met de link naar het bericht', async () => {
@@ -453,7 +456,9 @@ describe('de kennisgeving per e-mail (GC-051 verwachting 2; R-021)', () => {
 });
 
 describe('de systeemactor kennisgever eist zijn doel (R-005)', () => {
-  const geenTransacties: Kennisgevingtransacties = {
+  const geenTransacties: Kennisgevingsbron = {
+    objecttype: 'bericht',
+    plek: 'Mijn Wmo',
     openBerichten: async () => [],
     metSlot: async () => undefined,
   };
@@ -462,7 +467,7 @@ describe('de systeemactor kennisgever eist zijn doel (R-005)', () => {
   it('bij het opstarten: kennisgeving sturen, voor de vaste actor; gooit de eis, dan start hij niet', () => {
     const gevraagd: Parameters<typeof eisDoel>[] = [];
     new Kennisgever(
-      geenTransacties,
+      [geenTransacties],
       geenMail,
       () => 'Vlietdorp',
       PORTAAL_URL,
@@ -476,7 +481,7 @@ describe('de systeemactor kennisgever eist zijn doel (R-005)', () => {
     const weiger = () => {
       throw new DoelNietToegestaan(KENNISGEVER, 'kennisgeving sturen');
     };
-    expect(() => new Kennisgever(geenTransacties, geenMail, () => 'Vlietdorp', PORTAAL_URL, weiger)).toThrow(
+    expect(() => new Kennisgever([geenTransacties], geenMail, () => 'Vlietdorp', PORTAAL_URL, weiger)).toThrow(
       DoelNietToegestaan,
     );
   });

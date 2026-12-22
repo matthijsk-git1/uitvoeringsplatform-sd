@@ -9,7 +9,12 @@ import { kalenderdatum } from '../../../kalender/domain/kalenderdatum.js';
 import { isDubbelBsn, personenopslagIn } from '../../../personen/adapters/database/personen-opslag.js';
 import { BsnBestaatAl } from '../../../personen/application/personenopslag.js';
 import { datumVoorDeMail, type Jeugdbericht, JEUGDBERICHTSOORTEN } from '../../application/jeugdbericht.js';
-import type { Bevoegdheidsvaststelling, Jeugdaanvraag, Jeugdopslag, Jeugdtransacties } from '../../application/jeugdopslag.js';
+import type {
+  Bevoegdheidsvaststelling,
+  Jeugdaanvraag,
+  Jeugdopslag,
+  Jeugdtransacties,
+} from '../../application/jeugdopslag.js';
 import type { Jeugddocument } from '../../application/jeugddocument.js';
 import { JEUGDDOCUMENTSOORTEN } from '../../domain/document.js';
 import { jeugdvoorziening } from '../../domain/voorziening.js';
@@ -216,11 +221,7 @@ function opslagIn(trx: Transaction<Schema>, gemeente: GemeenteId): Jeugdopslag {
       (await documentenVanJeugd(trx).where('d.aanvraag', '=', aanvraag).execute()).map(documentUit),
     berichtenVan: async (persoon) =>
       (
-        await berichten(trx)
-          .where('persoon', '=', persoon)
-          .orderBy('toegankelijk_op', 'desc')
-          .orderBy('id')
-          .execute()
+        await berichten(trx).where('persoon', '=', persoon).orderBy('toegankelijk_op', 'desc').orderBy('id').execute()
       ).map(berichtUit),
     bericht: async (id) => {
       const rij = await berichten(trx).where('id', '=', id).executeTakeFirst();

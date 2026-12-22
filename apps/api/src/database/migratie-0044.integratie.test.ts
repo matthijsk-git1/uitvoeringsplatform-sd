@@ -2,6 +2,7 @@ import { type Kysely, sql, type Transaction } from 'kysely';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { leesBeheerConfiguratie, leesConfiguratie } from '../gemeente/configuratie.js';
 import { maakPostgresDatabase } from '../gemeente/gemeente-databases.js';
+import { maakJeugdLeeg } from '../testhulp/jeugd.testhulp.js';
 import * as m0044 from './migraties/0044-domein-bij-team.js';
 import type { Schema } from './schema.js';
 
@@ -103,10 +104,7 @@ describe('migratie 0044: een team hoort bij één domein', () => {
         .execute();
       expect(await foutVan(trx, () => m0044.down(trx))).toContain('teams van een ander domein');
       // Een andere test kan een Jeugdteam met aanvragen hebben achtergelaten (LES-0011); alleen binnen deze transactie weg.
-      await sql`delete from teamlid where rol like 'jeugd%'`.execute(trx);
-      await sql`truncate jeugddocumentvrijgave, jeugddocument, jeugdbeoordeling, jeugdblokkade, jeugdandereouder, jeugdoppakking, jeugdtoewijzing, jeugdbevoegdheid, jeugdbetrokkenheid, jeugdaanvraag`.execute(
-        trx,
-      );
+      await maakJeugdLeeg(trx);
       await sql`update gemeente_instelling set jeugdteam = null`.execute(trx);
       await sql`delete from team where domein <> 'wmo'`.execute(trx);
       await m0044.down(trx);

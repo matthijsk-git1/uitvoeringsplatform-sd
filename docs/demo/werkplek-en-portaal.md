@@ -21,7 +21,7 @@ gegevens van echte mensen.
 
 ## Voorbereiden (vijf minuten)
 
-1. `pnpm lokaal`. Vereist Docker, jq, openssl en de poorten 3000, 3001, 3002, 5173 en 5174 (`CLAUDE.md`). Aan het
+1. `pnpm lokaal`. Vereist Docker, jq, openssl en de poorten 3000, 3001, 3002, 5173 en 5174 (`.claude/rules/lokaal.md`). Aan het
    eind staan de wachtwoorden van de testgebruikers op het scherm. Ze gelden tot de volgende start en staan nergens in
    een bestand: laat de terminal open.
 2. Open **twee browsers** (of één gewoon venster en één privévenster):

@@ -1,3 +1,4 @@
+import { NagebootsteKeten } from '../berichtenverkeer/adapters/keten/nagebootste-keten.js';
 import { rondeLangsDomeinen } from '../berichtenverkeer/application/langs-domeinen.js';
 import { leesKetenverzenderConfiguratie } from '../gemeente/configuratie.js';
 import { GemeenteDatabases } from '../gemeente/gemeente-databases.js';
@@ -8,7 +9,7 @@ import { GEEN_GEMEENTE, log } from '../log/log.js';
 import { VerzendOpslag } from '../wmo-aanvraag/adapters/database/verzend-opslag.js';
 import { IwmoBerichten } from '../wmo-aanvraag/adapters/iwmo/iwmo-berichten.js';
 import { IwmoXsd } from '../wmo-aanvraag/adapters/iwmo/xsd.js';
-import { aanwijzingUitDatabase, NagebootsteKeten } from '../wmo-aanvraag/adapters/keten/nagebootste-keten.js';
+import { aanwijzingUitDatabase } from '../wmo-aanvraag/adapters/keten/aanwijzing.js';
 import { Ketenverzender } from '../wmo-aanvraag/application/ketenverzender.js';
 import { meldingsdatumUit } from '../wmo-melding/domain/meldingsdatum.js';
 import { leesKetenverzenderInstellingen } from './instellingen.js';
@@ -26,7 +27,7 @@ const databases = new GemeenteDatabases(configuratie);
 // De XSD's van iWmo (ADR-0039): zonder `bash scripts/ci/iwmo-xsd.sh` start de verzender niet.
 const xsd = IwmoXsd.laad();
 const berichten = new IwmoBerichten(xsd);
-const keten = new NagebootsteKeten(xsd, berichten, aanwijzingUitDatabase(databases), () =>
+const keten = new NagebootsteKeten(berichten, aanwijzingUitDatabase(databases), () =>
   meldingsdatumUit(nuAlsTijdstip()),
 );
 // De domeinen met berichtenverkeer, na elkaar in elke ronde (ADR-0044, optie 2A).

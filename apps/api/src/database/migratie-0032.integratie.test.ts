@@ -3,7 +3,7 @@ import { type Kysely, sql, type Transaction } from 'kysely';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { leesBeheerConfiguratie, leesConfiguratie } from '../gemeente/configuratie.js';
 import { maakPostgresDatabase } from '../gemeente/gemeente-databases.js';
-import { EENHEDEN, FREQUENTIES } from '../wmo-aanvraag/domain/toewijzingsbericht.js';
+import { EENHEDEN, FREQUENTIES } from '../berichtenverkeer/domain/toewijzingsbericht.js';
 import { maakJeugdLeeg } from '../testhulp/jeugd.testhulp.js';
 import * as m0032 from './migraties/0032-toewijzing-en-uitgaande-wachtrij.js';
 import * as m0034 from './migraties/0034-taak-retourbericht.js';

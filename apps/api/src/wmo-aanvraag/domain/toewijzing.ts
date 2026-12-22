@@ -1,7 +1,12 @@
 import type { Kalenderdatum } from '../../kalender/domain/kalenderdatum.js';
 import { meldingsdatumUit } from '../../wmo-melding/domain/meldingsdatum.js';
 import type { Conceptinhoud } from './conceptbeschikking.js';
-import type { Eenheid, Frequentie, Geslacht, Toewijzingsbericht } from './toewijzingsbericht.js';
+import type {
+  Eenheid,
+  Frequentie,
+  Geslacht,
+  Toewijzingsbericht,
+} from '../../berichtenverkeer/domain/toewijzingsbericht.js';
 
 // R-031 De toewijzing naar de aanbieder (docs/context/wmo-aanvraag/regels.md; ADR-0038, optie 2A en 3A).
 // - [P] K1, K9: bij het bekendmaken van een toekenning in natura ontstaat precies één toewijzing, met één

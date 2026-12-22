@@ -10,9 +10,10 @@ import { TESTBSN_ZONDER_PERSOON } from '../testhulp/bsn.testhulp.js';
 import { VerzendOpslag } from './adapters/database/verzend-opslag.js';
 import { IwmoBerichten } from './adapters/iwmo/iwmo-berichten.js';
 import { IwmoXsd } from './adapters/iwmo/xsd.js';
-import { aanwijzingUitDatabase, type Gedrag, NagebootsteKeten } from './adapters/keten/nagebootste-keten.js';
+import { type Gedrag, NagebootsteKeten } from '../berichtenverkeer/adapters/keten/nagebootste-keten.js';
+import { aanwijzingUitDatabase } from './adapters/keten/aanwijzing.js';
 import { Ketenverzender, type Verzendtransacties } from './application/ketenverzender.js';
-import type { Toewijzingsbericht } from './domain/toewijzingsbericht.js';
+import type { Toewijzingsbericht } from '../berichtenverkeer/domain/toewijzingsbericht.js';
 
 // De verzender tegen de echte database, als de rol ketenverzender_<gemeente> (R-032, R-033; ADR-0038, optie 4A en
 // 5A; migratie 0032 en 0033), met de nagebootste keten en de echte XSD's van iWmo 3.2 (eerst
@@ -57,7 +58,7 @@ beforeAll(() => {
   opslag = new VerzendOpslag(databases);
   verzender = new Ketenverzender(
     opslag,
-    new NagebootsteKeten(xsd, berichten, aanwijzingUitDatabase(databases), () => '2027-02-16'),
+    new NagebootsteKeten(berichten, aanwijzingUitDatabase(databases), () => '2027-02-16'),
     berichten,
   );
 });
@@ -425,7 +426,7 @@ describe('de verzender als ketenverzender_<gemeente> (ADR-0038, optie 4A)', () =
 
   it('twee verzendrondes tegelijk: het bericht gaat één keer weg, met één poging en één verstrekking (KB-T1, ADR-0044)', async () => {
     const { bericht } = await berichtInWachtrij();
-    const echt = new NagebootsteKeten(xsd, berichten, aanwijzingUitDatabase(databases), () => '2027-02-16');
+    const echt = new NagebootsteKeten(berichten, aanwijzingUitDatabase(databases), () => '2027-02-16');
     let aangeboden = 0;
     let isBezig = () => {};
     const bezig = new Promise<void>((klaar) => (isBezig = klaar));

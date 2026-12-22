@@ -230,7 +230,7 @@ Labels: [F] feit met bron, [P] voorstel of eigen productregel, [A] aanname, [Q] 
 - Code: het sjabloon, de vorm en wat ontbreekt in `apps/api/src/wmo-aanvraag/domain/conceptbeschikking.ts`; opslaan en
   aanbieden in `application/beschikking-voorbereiden.ts` (`GET /meldingen/:id/beschikking`,
   `PUT /meldingen/:id/beschikking/concept` en `POST /meldingen/:id/beschikking/aanbieden`, stap B6). Eenheid en
-  frequentie van de omvang komen sinds stap C3 uit `EENHEDEN` en `FREQUENTIES` in `domain/toewijzingsbericht.ts`; een
+  frequentie van de omvang komen sinds stap C3 uit `EENHEDEN` en `FREQUENTIES` in `berichtenverkeer/domain/toewijzingsbericht.ts`; een
   waarde die stap 8 als vrije tekst opsloeg en die er niet in staat, telt als niet ingevuld. Het scherm
   `apps/werkplek/src/BesluitVoorbereidenScherm.tsx` (`/meldingen/:id/besluit`, stap B9): de vaste delen om te lezen
   (`Beschikkingdelen.tsx`), het formulier, opslaan en aanbieden
@@ -426,9 +426,10 @@ Labels: [F] feit met bron, [P] voorstel of eigen productregel, [A] aanname, [Q] 
     De testset kent het wel (B-030): Marieke Zaal en Paula Prins hebben er een ander naamgebruik, zonder dat het
     contract de naam van een partner geeft.
 - Golden cases: GC-158 tot en met GC-161; GC-170
-- Code: wat er in het bericht gaat in `apps/api/src/wmo-aanvraag/domain/toewijzingsbericht.ts`; de poort
-  `application/berichtenformaat.ts`; de WMO301 schrijven en tegen de XSD toetsen in `adapters/iwmo/` (`wmo301.ts`,
-  `xsd.ts`, `iwmo-berichten.ts`; stap C1, ADR-0039). De tabellen, de sleutels en de rechten
+- Code: wat er in het bericht gaat in `apps/api/src/berichtenverkeer/domain/toewijzingsbericht.ts`; de poort
+  `application/berichtenformaat.ts`; de WMO301 schrijven en tegen de XSD toetsen in
+  `apps/api/src/berichtenverkeer/adapters/istandaard/`, met de codes en checksums van iWmo in `adapters/iwmo/xsd.ts` (stap C1, ADR-0039;
+  gedeeld met iJw sinds ADR-0044). De tabellen, de sleutels en de rechten
   per rol in migratie 0032 (`apps/api/src/database/migraties/0032-toewijzing-en-uitgaande-wachtrij.ts`, stap C2). De
   toewijzing en het bericht bij het bekendmaken (stap C3): `domain/toewijzing.ts` (`maakToewijzing`,
   `stelToewijzingsberichtOp`), in de transactie van `application/vaststellen.ts`, met de systeemactor
@@ -478,7 +479,7 @@ Labels: [F] feit met bron, [P] voorstel of eigen productregel, [A] aanname, [Q] 
     taak bij een afgeronde melding tonen, komt in ADR-0038.
 - Golden cases: GC-162 tot en met GC-166
 - Code: een retourbericht lezen (goedgekeurd of afgekeurd, met de codes) in
-  `apps/api/src/wmo-aanvraag/adapters/iwmo/wmo302.ts`, na de toets tegen de XSD (stap C1). Het verwerken: het
+  `apps/api/src/berichtenverkeer/adapters/istandaard/bericht-302.ts`, na de toets tegen de XSD (stap C1). Het verwerken: het
   verzendproces (`apps/api/src/berichtenverkeer/application/verzendproces.ts`, stap C4; gedeeld sinds ADR-0044) vraagt de keten om het retourbericht bij elk bericht dat is
   aangenomen, toetst het, bewaart de uitkomst en de retourcodes en schrijft de auditregel `retourbericht verwerken`
   (object: het uitgaande bericht). Wat bij een bericht hoort: `domain/verzending.ts` in dezelfde module. De retourtermijn:
@@ -532,7 +533,7 @@ Labels: [F] feit met bron, [P] voorstel of eigen productregel, [A] aanname, [Q] 
   `application/ketenverzender.ts`, als eigen proces (`apps/api/src/ketenverzender/main.ts`) met de rol
   `ketenverzender_<gemeente>`: per bericht een slot, een rij per poging en een auditregel `verstrekken aan aanbieder`
   (bij een transportfout `verstrekken aan aanbieder mislukt`); de nagebootste keten in
-  `adapters/keten/nagebootste-keten.ts` (stap C4). De handeling `opnieuw versturen`:
+  `berichtenverkeer/adapters/keten/nagebootste-keten.ts` (stap C4). De handeling `opnieuw versturen`:
   `application/opnieuw-versturen.ts` met het oordeel in `domain/opnieuw-versturen.ts`, route
   `POST /meldingen/:id/taken/:taak/opnieuw-versturen` (stap C5). Ze maakt het bericht opnieuw uit de toewijzing en de
   cliënt zoals de BRP hem dan kent, want de app-rol leest de XML van het oude bericht niet (ADR-0038, optie 3A); de

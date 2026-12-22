@@ -32,6 +32,16 @@ export interface Personenopslag {
   bsnVan(persoon: string): Promise<Bsn | null>;
   /** De voornamen, om een kind aan te duiden voor de eigen ouder (R-037 van jeugd); null als ze onbekend zijn. */
   voornamenVan(persoon: string): Promise<string | null>;
+  /** Wie dit is, voor een medewerker die zijn zaak behandelt (R-041 van jeugd); null als de persoon er niet is. Geen BSN. */
+  wieIs(persoon: string): Promise<PersoonInHetKort | null>;
+}
+
+/** Naam en geboortedatum van een persoon, zonder BSN en adres. */
+export interface PersoonInHetKort {
+  readonly voornamen: string | null;
+  readonly achternaam: string | null;
+  /** JJJJ-MM-DD */
+  readonly geboortedatum: string | null;
 }
 
 /**

@@ -1,0 +1,64 @@
+import type { AuditRegel } from '../../audit/audittrail.js';
+import type { GemeenteId } from '../../gemeente/gemeente.js';
+import type { PersoonInHetKort } from '../../personen/application/personenopslag.js';
+import type { Herverdeelreden, HuidigeToewijzing } from '../domain/toewijzen.js';
+import type { Jeugdaanvraag } from './jeugdopslag.js';
+
+// Poort naar de tabellen van Jeugd voor de medewerkers (R-041; ADR-0042, optie 1A). Los van die van de ouder: wat de
+// portaalroutes gebruiken, kan geen werkvoorraad lezen. Alleen lezen en toevoegen.
+
+/** Een aanvraag met wie haar nu heeft; null als ze nog niet is toegewezen. */
+export interface JeugdaanvraagMetToewijzing extends Jeugdaanvraag {
+  readonly toewijzing: HuidigeToewijzing | null;
+}
+
+export interface NieuweToewijzing {
+  readonly aanvraag: string;
+  readonly nummer: number;
+  readonly consulent: string;
+  /** Null bij de eerste toewijzing. */
+  readonly reden: Herverdeelreden | null;
+  readonly toelichting: string | null;
+  readonly actor: string;
+  /** ISO-tijdstip. */
+  readonly tijdstip: string;
+}
+
+export interface TeamVanJeugd {
+  readonly id: string;
+  readonly naam: string;
+}
+
+export interface ConsulentVanEenTeam {
+  readonly team: string;
+  readonly id: string;
+  /** De weergavenaam, of null als de medewerker er geen heeft (ADR-0034). */
+  readonly naam: string | null;
+}
+
+export interface Jeugdwerkopslag {
+  /**
+   * De lock op het team, dezelfde als die van het beheer: een lidmaatschap eindigt niet terwijl iemand toewijst (ADR-0033;
+   * R-023, BH8). Altijd vóór de lock op een aanvraag.
+   */
+  vergrendelTeam(team: string): Promise<void>;
+  /** De lock op één aanvraag, vóór elke handeling die iets toevoegt (LES-0015). */
+  vergrendelAanvraag(aanvraag: string): Promise<void>;
+  aanvraag(id: string): Promise<JeugdaanvraagMetToewijzing | undefined>;
+  /** De aanvragen die nu aan deze consulent zijn toegewezen. */
+  aanvragenBij(consulent: string): Promise<readonly JeugdaanvraagMetToewijzing[]>;
+  aanvragenInTeams(teams: readonly string[]): Promise<readonly JeugdaanvraagMetToewijzing[]>;
+  /** De Jeugdteams waarvan deze medewerker jeugdteamleider is. */
+  teamsGeleidDoor(medewerker: string): Promise<readonly TeamVanJeugd[]>;
+  /** De jeugdconsulenten van deze teams. */
+  consulentenVan(teams: readonly string[]): Promise<readonly ConsulentVanEenTeam[]>;
+  wieIs(persoon: string): Promise<PersoonInHetKort | null>;
+  voegToewijzingToe(toewijzing: NieuweToewijzing): Promise<void>;
+  voegOppakkingToe(aanvraag: string, nummer: number, tijdstip: string): Promise<void>;
+  schrijfAudit(regel: AuditRegel): Promise<void>;
+}
+
+export interface Jeugdwerktransacties {
+  /** Alles of niets. Een lock die te lang wacht, wordt `MeldingBezet` (ADR-0033). */
+  binnen<T>(gemeente: GemeenteId, werk: (opslag: Jeugdwerkopslag) => Promise<T>): Promise<T>;
+}

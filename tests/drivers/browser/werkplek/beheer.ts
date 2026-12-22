@@ -20,7 +20,7 @@ const WEIGERINGEN: readonly (readonly [string, Beheerweigering])[] = [
   ['Deze medewerker heeft die rol al in dit team.', 'al lid'],
   ['Deze medewerker heeft die rol niet (meer) in dit team.', 'geen lid'],
   ['Er is al een medewerker met dit ID.', 'medewerker bestaat al'],
-  ['Deze consulent heeft in dit team nog meldingen die niet zijn afgerond.', 'nog werk in dit team'],
+  ['Deze consulent heeft in dit team nog meldingen of aanvragen die niet zijn afgerond.', 'nog werk in dit team'],
   ['Dit is de laatste teamleider van het team.', 'laatste teamleider'],
   ['Niet gevonden: het team of de medewerker bestaat niet (meer).', 'niet gevonden'],
   ['Alleen een beheerder kan teams en medewerkers beheren.', 'geen beheerder'],

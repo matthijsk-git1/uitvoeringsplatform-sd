@@ -128,6 +128,12 @@ inwoner '["inwoner", "besluitvormer"]' '["111111111"]'
 geval "inwoner en besluitvormer" fout "is inwoner en medewerker" node scripts/ci/controleer-realms.mjs
 inwoner '["inwoner", "toetser"]' '["111111111"]'
 geval "inwoner en toetser" fout "is inwoner en medewerker" node scripts/ci/controleer-realms.mjs
+inwoner '["inwoner", "jeugdconsulent"]' '["111111111"]'
+geval "inwoner en jeugdconsulent" fout "is inwoner en medewerker" node scripts/ci/controleer-realms.mjs
+realm '"users": [{"username": "proef", "realmRoles": ["beheerder", "jeugdteamleider"]}],' ""
+geval "beheerder en jeugdteamleider" fout "proef is beheerder en heeft een andere rol" node scripts/ci/controleer-realms.mjs
+realm '"users": [{"username": "proef", "realmRoles": ["consulent", "jeugdconsulent"]}],' ""
+geval "consulent en jeugdconsulent" ok "" node scripts/ci/controleer-realms.mjs
 inwoner '["inwoner", "beheerder"]' '["111111111"]'
 geval "beheerder en inwoner" fout "proef is beheerder en heeft een andere rol" node scripts/ci/controleer-realms.mjs
 inwoner '["consulent"]' '["111111111"]'

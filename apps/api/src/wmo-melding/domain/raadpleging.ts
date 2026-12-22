@@ -89,6 +89,10 @@ export const DOEL_TEKST: Readonly<Record<Doel, string>> = {
   // De doelen van Jeugd (R-037, R-039 in docs/context/jeugd/regels.md). [P] Voorstel; Matthijs stelt de teksten vast (WZ9).
   'jeugdhulp aanvragen': 'jeugdhulp aanvragen voor een kind',
   'jeugd zaak volgen': 'een aanvraag voor een kind volgen',
+  // De doelen van de medewerkers van Jeugd (R-041 van jeugd). [P] Idem. Deze lijst toont nog geen Jeugdzaken (vraag 7 in
+  // docs/ontwerp/plan-jeugd-als-tweede-domein.md).
+  'jeugdhulp beoordelen': 'een aanvraag voor jeugdhulp beoordelen',
+  'jeugd werk verdelen': 'een aanvraag voor jeugdhulp aan een consulent toewijzen, zonder de inhoud',
   // De doelen van beheer (R-023, ADR-0035, BH7). Voorstel van spoor 9; Matthijs stelt de teksten vast (WZ9). De
   // regels van `toegang inrichten` gaan over teams en medewerkers en zijn niet naar een inwoner te herleiden.
   'toegang inrichten': 'vastleggen welke medewerkers in welk team werken',

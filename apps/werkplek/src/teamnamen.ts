@@ -24,10 +24,13 @@ export interface Teamnamen {
   keuzes(team: string, huidig: string | null): Keuze[];
 }
 
+/** Hoe een zaak in dit domein heet: bij de Wmo een melding, bij Jeugd een aanvraag. */
+export type Zaakwoord = 'melding' | 'aanvraag';
+
 const ONBEKEND = 'Naam onbekend';
 
 /** De namen uit de eigen teams. Een consulent in meer teams heeft overal dezelfde naam: die volgt uit zijn ID. */
-export function teamnamen(mijnTeams: MijnTeams): Teamnamen {
+export function teamnamen(mijnTeams: MijnTeams, zaakwoord: Zaakwoord = 'melding'): Teamnamen {
   const namen = new Map<string, string | null>();
   for (const team of mijnTeams.teams) for (const c of team.consulenten) namen.set(c.id, c.naam);
 
@@ -53,7 +56,7 @@ export function teamnamen(mijnTeams: MijnTeams): Teamnamen {
         const nummer = basis.slice(0, i + 1).filter((b) => b === naam).length;
         const telling =
           zelfde > 1 ? ` (${nummer} van ${zelfde} ${c.naam === null ? 'zonder naam' : 'met deze naam'})` : '';
-        const nu = c.id === huidig ? ' (heeft deze melding nu)' : '';
+        const nu = c.id === huidig ? ` (heeft deze ${zaakwoord} nu)` : '';
         return { id: c.id, label: `${naam}${telling}${nu}` };
       });
     },

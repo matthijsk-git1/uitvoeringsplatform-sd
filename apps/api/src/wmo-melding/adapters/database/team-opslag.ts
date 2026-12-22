@@ -4,7 +4,7 @@ import type { Schema } from '../../../database/schema.js';
 import type { GemeenteId } from '../../../gemeente/gemeente.js';
 import type { GemeenteDatabases } from '../../../gemeente/gemeente-databases.js';
 import type { MijnTeamsopslag, MijnTeamstransacties, TeamsLezer } from '../../application/poorten.js';
-import { type Lidmaatschap, parseTeamrol } from '../../domain/team.js';
+import { isTeamrol, type Lidmaatschap, parseTeamrol } from '../../domain/team.js';
 
 /** Teams en lidmaatschappen, alleen lezen; elke aanroep is gebonden aan één gemeente (ADR-0012, ADR-0020). */
 export class TeamOpslag implements TeamsLezer {
@@ -21,7 +21,7 @@ export class TeamOpslag implements TeamsLezer {
       .select(['team', 'rol'])
       .where('medewerker', '=', medewerker)
       .execute();
-    return rijen.map((rij) => ({ team: rij.team, rol: parseTeamrol(rij.rol) }));
+    return rijen.flatMap((rij) => (isTeamrol(rij.rol) ? [{ team: rij.team, rol: rij.rol }] : []));
   }
 }
 
@@ -33,7 +33,7 @@ function mijnTeamsIn(trx: Transaction<Schema>, gemeente: GemeenteId): MijnTeamso
         .select(['team', 'rol'])
         .where('medewerker', '=', medewerker)
         .execute();
-      return rijen.map((rij) => ({ team: rij.team, rol: parseTeamrol(rij.rol) }));
+      return rijen.flatMap((rij) => (isTeamrol(rij.rol) ? [{ team: rij.team, rol: rij.rol }] : []));
     },
     teams: async (ids) => {
       if (ids.length === 0) return [];

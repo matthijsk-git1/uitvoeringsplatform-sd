@@ -123,6 +123,20 @@ Twee vragen in J2: "wijst er bij jou nog iets naar deze persoon?" (voor het vern
 - Dat een Jeugdteam het domein `jeugd` heeft, toetst nu alleen de adapter. [P] J4 dwingt het af waar een mens het kan instellen.
 - In het cluster is nog geen Jeugdteam ingesteld: aanvragen geeft daar 422, tot een test of een demo het instelt.
 
+## Uitgewerkt in J4 (2026-12-22)
+
+- Optie 2A: de rollen `jeugdconsulent`, `jeugdteamleider` en `jeugdbesluitvormer` staan in de realms, de tokencontrole en
+  `GET /ik`. Elke Jeugdrol heeft alleen doelen van Jeugd. Een Wmo-rol kreeg er niets bij.
+- Een rol past bij het domein van het team. Het beheer weigert een andere (422 `rol past niet bij het team`), en migratie 0046 doet dat
+  ook in de database, voor elke rol. Een aanvraag kan alleen bij een Jeugdteam liggen.
+- [P] De beheerder kiest het domein bij het aanmaken van een team; zonder keuze is het de Wmo. Daarna verandert het niet.
+- De routes `GET /jeugd/werkvoorraad`, `GET /jeugd/teams` en die onder `/jeugd/aanvragen/:id`. Op één aanvraag geeft elke weigering
+  dezelfde 404 met een auditregel.
+- [P] Geen gezamenlijke lijst. Wie in beide domeinen werkt, wisselt in de kop van de werkplek; het doel erboven wisselt mee.
+- Gedeeld met de Wmo: het formulier om te herverdelen, de berichten na afloop, de redenen (R-010), het wachten op een lock en de toets
+  "de lijst was verouderd" (409). Niet gedeeld: de tabellen, de routes, de use cases en de stand.
+- [P] Een heel team overdragen (R-010) en afwezigheid zijn voor Jeugd niet gebouwd; R-041 vraagt er niet om.
+
 ## Open punten
 
 - [Q] Het portaal heet nu "Mijn Wmo". De nieuwe naam stelt Matthijs vast; J3 heeft hem niet veranderd.

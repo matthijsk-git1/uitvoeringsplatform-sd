@@ -3,14 +3,24 @@ import { CSRF, json, opnieuwNa, redenVan422 } from './basis';
 
 // Beheer van teams en medewerkers (R-023, ADR-0035; de routes onder `/api/beheer/`). Alleen met de rol `beheerder`;
 // de API toetst alles. De schema's volgen precies de vaste velden van de API (`BEHEER_VELDEN` in
-// apps/api/src/beheer/application/teams-beheren.ts): teams, leden met ID, naam en rol, medewerkers met ID en naam.
+// apps/api/src/beheer/application/teams-beheren.ts): teams met hun domein, leden met ID, naam en rol, medewerkers met ID en naam.
 // `strict`: komt er in de API een veld bij, dan faalt het scherm hardop, en niet stil.
 
+/** De rollen in een team, per domein (`TEAMROLLEN_PER_DOMEIN` in de API; ADR-0042). */
+export const TEAMROLLEN = {
+  wmo: ['consulent', 'teamleider'],
+  jeugd: ['jeugdconsulent', 'jeugdteamleider'],
+} as const;
+
 export const beheerLidSchema = z
-  .object({ medewerker: z.string(), naam: z.string().nullable(), rol: z.enum(['consulent', 'teamleider']) })
+  .object({
+    medewerker: z.string(),
+    naam: z.string().nullable(),
+    rol: z.enum([...TEAMROLLEN.wmo, ...TEAMROLLEN.jeugd]),
+  })
   .strict();
 export const beheerTeamSchema = z
-  .object({ id: z.string(), naam: z.string(), leden: z.array(beheerLidSchema) })
+  .object({ id: z.string(), naam: z.string(), domein: z.enum(['wmo', 'jeugd']), leden: z.array(beheerLidSchema) })
   .strict();
 export const beheerTeamsSchema = z.object({ teams: z.array(beheerTeamSchema) }).strict();
 export const beheerMedewerkerSchema = z.object({ id: z.string(), naam: z.string() }).strict();
@@ -22,6 +32,7 @@ export type BeheerTeams = z.infer<typeof beheerTeamsSchema>;
 export type BeheerMedewerker = z.infer<typeof beheerMedewerkerSchema>;
 export type BeheerMedewerkers = z.infer<typeof beheerMedewerkersSchema>;
 export type Teamrol = BeheerLid['rol'];
+export type Domein = BeheerTeam['domein'];
 
 /** Alle teams van de gemeente met de leden; een auditregel per team met het doel `toegang inrichten`. */
 export async function haalBeheerTeams(): Promise<BeheerTeams> {
@@ -83,7 +94,8 @@ async function wijzig(methode: 'POST' | 'PUT', pad: string, lichaam: unknown): P
 
 const team = (id: string) => `/api/beheer/teams/${encodeURIComponent(id)}`;
 
-export const maakTeam = (naam: string) => wijzig('POST', '/api/beheer/teams', { naam });
+/** Het domein staat bij het aanmaken vast en verandert nooit (ADR-0042). */
+export const maakTeam = (naam: string, domein: Domein) => wijzig('POST', '/api/beheer/teams', { naam, domein });
 export const hernoemTeam = (id: string, naam: string) => wijzig('PUT', `${team(id)}/naam`, { naam });
 export const voegLidToe = (id: string, medewerker: string, rol: Teamrol) =>
   wijzig('POST', `${team(id)}/leden`, { medewerker, rol });

@@ -58,6 +58,8 @@ export interface Schema {
   jeugdaanvraag: JeugdaanvraagTabel;
   jeugdbetrokkenheid: JeugdbetrokkenheidTabel;
   jeugdbevoegdheid: JeugdbevoegdheidTabel;
+  jeugdtoewijzing: JeugdtoewijzingTabel;
+  jeugdoppakking: JeugdoppakkingTabel;
   nagebootste_gezagsbron_aanwijzing: NagebootsteGezagsbronAanwijzingTabel;
 }
 
@@ -196,7 +198,7 @@ export interface TeamlidTabel {
   team: string;
   /** Intern ID van de medewerker (sub uit het token), geen naam. */
   medewerker: string;
-  /** consulent | teamleider, met een check in de database. */
+  /** consulent | teamleider, of in een Jeugdteam jeugdconsulent | jeugdteamleider; de database toetst beide (0046). */
   rol: string;
 }
 
@@ -789,6 +791,27 @@ export interface JeugdbevoegdheidTabel {
   bron: string;
   antwoord: string;
   uitkomst: string;
+  tijdstip: ColumnType<Date, string, never>;
+}
+
+/** Wie een aanvraag jeugdhulp kreeg (R-041 van jeugd; migratie 0046). Het hoogste nummer geldt nu. Alleen toevoegen. */
+export interface JeugdtoewijzingTabel {
+  aanvraag: string;
+  nummer: number;
+  /** Intern ID van de jeugdconsulent, geen naam. */
+  consulent: string;
+  /** Null bij de eerste toewijzing; daarna verplicht, uit een vaste lijst. */
+  reden: string | null;
+  toelichting: string | null;
+  /** Intern ID van de jeugdteamleider. */
+  actor: string;
+  tijdstip: ColumnType<Date, string, never>;
+}
+
+/** De consulent pakte precies deze toewijzing op (R-041 van jeugd; migratie 0046). Alleen toevoegen. */
+export interface JeugdoppakkingTabel {
+  aanvraag: string;
+  nummer: number;
   tijdstip: ColumnType<Date, string, never>;
 }
 

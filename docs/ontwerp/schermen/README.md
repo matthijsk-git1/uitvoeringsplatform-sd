@@ -678,6 +678,84 @@ Is de Chromium van Playwright daar een andere versie dan het pakket vraagt, kies
 
 ![Onbekend adres, Pagina niet gevonden, met de kop](werkplek/onbekend-adres--pagina-niet-gevonden.png)
 
+### Werkvoorraad Jeugd
+
+#### Drie aanvragen: in behandeling, nog op te pakken, en één zonder te berekenen beslisdatum
+
+![Werkvoorraad Jeugd, Drie aanvragen: in behandeling, nog op te pakken, en één zonder te berekenen beslisdatum](werkplek/jeugd-werkvoorraad--vol.png)
+
+#### JA-1 opgepakt: het bericht erboven, en de aanvraag is in behandeling, zonder knop
+
+![Werkvoorraad Jeugd, JA-1 opgepakt: het bericht erboven, en de aanvraag is in behandeling, zonder knop](werkplek/jeugd-werkvoorraad--opgepakt.png)
+
+#### Er is geen aanvraag aan jou toegewezen
+
+![Werkvoorraad Jeugd, Er is geen aanvraag aan jou toegewezen](werkplek/jeugd-werkvoorraad--leeg.png)
+
+#### De lijst is niet op te halen: een fout, geen lege lijst
+
+![Werkvoorraad Jeugd, De lijst is niet op te halen: een fout, geen lege lijst](werkplek/jeugd-werkvoorraad--niet-opgehaald.png)
+
+#### Een consulent die ook voor de Wmo werkt: in de kop de weg naar de Wmo, nooit één gezamenlijke lijst
+
+![Werkvoorraad Jeugd, Een consulent die ook voor de Wmo werkt: in de kop de weg naar de Wmo, nooit één gezamenlijke lijst](werkplek/jeugd-werkvoorraad--twee-domeinen.png)
+
+### Aanvraag jeugdhulp
+
+#### Toegewezen en nog niet opgepakt: openen pakt niet op, daarvoor is de knop
+
+![Aanvraag jeugdhulp, Toegewezen en nog niet opgepakt: openen pakt niet op, daarvoor is de knop](werkplek/jeugd-aanvraag--toegewezen.png)
+
+#### Opgepakt: in behandeling, zonder knop
+
+![Aanvraag jeugdhulp, Opgepakt: in behandeling, zonder knop](werkplek/jeugd-aanvraag--in-behandeling.png)
+
+#### Niet aan jou toegewezen, of het nummer bestaat niet: dezelfde zin
+
+![Aanvraag jeugdhulp, Niet aan jou toegewezen, of het nummer bestaat niet: dezelfde zin](werkplek/jeugd-aanvraag--niet-gevonden.png)
+
+#### De aanvraag is niet op te halen
+
+![Aanvraag jeugdhulp, De aanvraag is niet op te halen](werkplek/jeugd-aanvraag--niet-opgehaald.png)
+
+### Teamwerkvoorraad Jeugd
+
+#### Eén team: JA-2 in behandeling bij Jasmijn, JA-1 nog niet toegewezen
+
+![Teamwerkvoorraad Jeugd, Eén team: JA-2 in behandeling bij Jasmijn, JA-1 nog niet toegewezen](werkplek/jeugd-team--vol.png)
+
+#### Het formulier onder JA-1: alleen de consulent, geen reden
+
+![Teamwerkvoorraad Jeugd, Het formulier onder JA-1: alleen de consulent, geen reden](werkplek/jeugd-team--toewijzen.png)
+
+#### JA-1 toegewezen aan Jelle: de bevestiging, en de lijst opnieuw opgehaald
+
+![Teamwerkvoorraad Jeugd, JA-1 toegewezen aan Jelle: de bevestiging, en de lijst opnieuw opgehaald](werkplek/jeugd-team--toegewezen.png)
+
+#### Het formulier onder JA-2: met een reden, uit dezelfde lijst als bij de Wmo
+
+![Teamwerkvoorraad Jeugd, Het formulier onder JA-2: met een reden, uit dezelfde lijst als bij de Wmo](werkplek/jeugd-team--herverdelen.png)
+
+#### Herverdelen zonder reden: de API weigert (422) en dat staat bij het veld
+
+![Teamwerkvoorraad Jeugd, Herverdelen zonder reden: de API weigert (422) en dat staat bij het veld](werkplek/jeugd-team--zonder-reden.png)
+
+#### Geweigerd op toegang (404): geen teamleider meer van het team, of de consulent zit er niet meer in
+
+![Teamwerkvoorraad Jeugd, Geweigerd op toegang (404): geen teamleider meer van het team, of de consulent zit er niet meer in](werkplek/jeugd-team--geweigerd.png)
+
+#### Er liggen geen aanvragen bij het team
+
+![Teamwerkvoorraad Jeugd, Er liggen geen aanvragen bij het team](werkplek/jeugd-team--zonder-werk.png)
+
+#### Van geen Jeugdteam teamleider
+
+![Teamwerkvoorraad Jeugd, Van geen Jeugdteam teamleider](werkplek/jeugd-team--geen-team.png)
+
+#### De lijst is niet op te halen
+
+![Teamwerkvoorraad Jeugd, De lijst is niet op te halen](werkplek/jeugd-team--niet-opgehaald.png)
+
 ### Contactmoment
 
 #### Het lege formulier, met de uitleg en de doelbalk
@@ -725,6 +803,10 @@ Is de Chromium van Playwright daar een andere versie dan het pakket vraagt, kies
 #### De teams met hun leden op naam en rol (Anker nog zonder leden), en de medewerkers met het ID
 
 ![Teams en medewerkers, De teams met hun leden op naam en rol (Anker nog zonder leden), en de medewerkers met het ID](werkplek/beheer--lijsten.png)
+
+#### Een team van Jeugd en een team van de Wmo, elk met de rollen van het eigen domein (ADR-0042)
+
+![Teams en medewerkers, Een team van Jeugd en een team van de Wmo, elk met de rollen van het eigen domein (ADR-0042)](werkplek/beheer--twee-domeinen.png)
 
 #### Nog geen teams: alleen team aanmaken
 

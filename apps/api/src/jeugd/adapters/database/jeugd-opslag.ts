@@ -25,7 +25,7 @@ interface AanvraagRij {
   aanvrager: string;
 }
 
-function aanvraagUit(rij: AanvraagRij): Jeugdaanvraag {
+export function aanvraagUit(rij: AanvraagRij): Jeugdaanvraag {
   const voorziening = jeugdvoorziening(rij.voorziening);
   if (voorziening === undefined) throw new Error('Onbekende voorziening van een aanvraag jeugdhulp in de database');
   return {
@@ -41,7 +41,7 @@ function aanvraagUit(rij: AanvraagRij): Jeugdaanvraag {
   };
 }
 
-const aanvragen = (trx: Transaction<Schema>) =>
+export const aanvragenVanJeugd = (trx: Transaction<Schema>) =>
   trx
     .selectFrom('jeugdaanvraag as a')
     .innerJoin('jeugdbetrokkenheid as j', (join) => join.onRef('j.aanvraag', '=', 'a.id').on('j.rol', '=', 'jeugdige'))
@@ -115,12 +115,12 @@ function opslagIn(trx: Transaction<Schema>, gemeente: GemeenteId): Jeugdopslag {
         .execute();
     },
     aanvraag: async (id) => {
-      const rij = await aanvragen(trx).where('a.id', '=', id).executeTakeFirst();
+      const rij = await aanvragenVanJeugd(trx).where('a.id', '=', id).executeTakeFirst();
       return rij && aanvraagUit(rij);
     },
     aanvragenVan: async (aanvrager) =>
       (
-        await aanvragen(trx)
+        await aanvragenVanJeugd(trx)
           .where('o.persoon', '=', aanvrager)
           .orderBy('a.ontvangen_op', 'desc')
           .orderBy('a.id')
@@ -132,6 +132,24 @@ function opslagIn(trx: Transaction<Schema>, gemeente: GemeenteId): Jeugdopslag {
   };
 }
 
+/**
+ * Geen databasefout doorgeven: het detail kan de rij noemen, met een BSN of de hulpvraag (JG-I9). Daarom ook geen `cause`.
+ * Een lock die te lang wacht wordt `MeldingBezet`, een dubbel BSN `BsnBestaatAl`.
+ */
+export async function zonderDatabasefout<T>(werk: () => Promise<T>): Promise<T> {
+  try {
+    return await vertaalLockTimeout(werk);
+  } catch (fout) {
+    if (isDubbelBsn(fout)) throw new BsnBestaatAl();
+    if (typeof fout === 'object' && fout !== null && 'code' in fout && 'severity' in fout) {
+      const { code, constraint } = fout as { code?: unknown; constraint?: unknown };
+      // eslint-disable-next-line preserve-caught-error -- zie hierboven
+      throw new Error(`Databasefout in de opslag van Jeugd: ${String(code)} ${String(constraint ?? '')}`.trim());
+    }
+    throw fout;
+  }
+}
+
 export class JeugdOpslag implements Jeugdtransacties {
   readonly #databases: GemeenteDatabases;
 
@@ -140,23 +158,11 @@ export class JeugdOpslag implements Jeugdtransacties {
   }
 
   async binnen<T>(gemeente: GemeenteId, werk: (opslag: Jeugdopslag) => Promise<T>): Promise<T> {
-    try {
-      return await vertaalLockTimeout(() =>
-        this.#databases
-          .voor(gemeente)
-          .transaction()
-          .execute((trx) => werk(opslagIn(trx, gemeente))),
-      );
-    } catch (fout) {
-      if (isDubbelBsn(fout)) throw new BsnBestaatAl();
-      // Geen databasefout doorgeven: het detail kan de rij noemen, met een BSN of de hulpvraag (JG-I9). Daarom ook geen
-      // `cause`.
-      if (typeof fout === 'object' && fout !== null && 'code' in fout && 'severity' in fout) {
-        const { code, constraint } = fout as { code?: unknown; constraint?: unknown };
-        // eslint-disable-next-line preserve-caught-error -- zie hierboven
-        throw new Error(`Databasefout in de opslag van Jeugd: ${String(code)} ${String(constraint ?? '')}`.trim());
-      }
-      throw fout;
-    }
+    return zonderDatabasefout(() =>
+      this.#databases
+        .voor(gemeente)
+        .transaction()
+        .execute((trx) => werk(opslagIn(trx, gemeente))),
+    );
   }
 }

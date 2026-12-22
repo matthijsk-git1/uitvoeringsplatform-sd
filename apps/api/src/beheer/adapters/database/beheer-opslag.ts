@@ -5,8 +5,10 @@ import type { GemeenteId } from '../../../gemeente/gemeente.js';
 import type { GemeenteDatabases } from '../../../gemeente/gemeente-databases.js';
 import { vertaalLockTimeout } from '../../../bezet/lock-timeout.js';
 import { wmoOpenWerk } from '../../../wmo-melding/adapters/database/open-werk.js';
-import { parseTeamrol } from '../../../wmo-melding/domain/team.js';
-import type { Beheeropslag, Beheertransacties } from '../../application/poorten.js';
+import { jeugdOpenWerk } from '../../../jeugd/adapters/database/open-werk.js';
+import { DOMEINEN, type Domein } from '../../../autorisatie/domain/doelomschrijving.js';
+import { parseRolInTeam } from '../../../autorisatie/domain/teamrollen.js';
+import type { Beheeropslag, Beheertransacties, TeamRij } from '../../application/poorten.js';
 
 // De opslag van het beheer (R-023, ADR-0035). `databases` verbindt als teambeheer_<gemeente> (migratie 0027,
 // `leesTeambeheerConfiguratie`), niet als de app-rol: die mag teams alleen lezen. Elke transactie zet eerst de
@@ -21,7 +23,13 @@ const OPEN_WERK_PER_DOMEIN: readonly ((
   trx: Transaction<Schema>,
   team: string,
   medewerker: string,
-) => Promise<number>)[] = [wmoOpenWerk];
+) => Promise<number>)[] = [wmoOpenWerk, jeugdOpenWerk];
+
+function teamUit(rij: { id: string; naam: string; domein: string }): TeamRij {
+  const domein = DOMEINEN.find((d): d is Domein => d === rij.domein);
+  if (domein === undefined) throw new Error(`Onbekend domein van een team: ${JSON.stringify(rij.domein)}`);
+  return { id: rij.id, naam: rij.naam, domein };
+}
 
 function opslagIn(trx: Transaction<Schema>, gemeente: GemeenteId): Beheeropslag {
   return {
@@ -32,8 +40,11 @@ function opslagIn(trx: Transaction<Schema>, gemeente: GemeenteId): Beheeropslag 
     vergrendelMedewerker: async (medewerker) => {
       await sql`select pg_advisory_xact_lock(hashtextextended(${`medewerker:${medewerker}`}, 0))`.execute(trx);
     },
-    teams: async () => trx.selectFrom('team').select(['id', 'naam']).execute(),
-    team: async (id) => trx.selectFrom('team').select(['id', 'naam']).where('id', '=', id).executeTakeFirst(),
+    teams: async () => (await trx.selectFrom('team').select(['id', 'naam', 'domein']).execute()).map(teamUit),
+    team: async (id) => {
+      const rij = await trx.selectFrom('team').select(['id', 'naam', 'domein']).where('id', '=', id).executeTakeFirst();
+      return rij && teamUit(rij);
+    },
     leden: async (teams) => {
       if (teams.length === 0) return [];
       const rijen = await trx
@@ -45,7 +56,7 @@ function opslagIn(trx: Transaction<Schema>, gemeente: GemeenteId): Beheeropslag 
       return rijen.map((r) => ({
         team: r.team,
         medewerker: r.medewerker,
-        rol: parseTeamrol(r.rol),
+        rol: parseRolInTeam(r.rol),
         naam: r.weergavenaam,
       }));
     },

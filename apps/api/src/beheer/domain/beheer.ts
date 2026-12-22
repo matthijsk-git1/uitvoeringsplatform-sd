@@ -1,4 +1,5 @@
-import type { Teamrol } from '../../wmo-melding/domain/team.js';
+import type { Domein } from '../../autorisatie/domain/doelomschrijving.js';
+import { behandelt, leidt, pastBijDomein, type RolInTeam } from '../../autorisatie/domain/teamrollen.js';
 
 // R-023 Beheer van teams en medewerkers (docs/context/wmo-melding/regels.md). Eigen productregel [P], geen wettelijke
 // regel (R-022); ADR-0035, BH1 tot en met BH10 (akkoord Matthijs 2026-12-07). Deterministisch, zonder framework,
@@ -25,6 +26,7 @@ export const BEHEERFOUTEN = [
   'medewerker bestaat al',
   'nog werk in dit team',
   'laatste teamleider',
+  'rol past niet bij het team',
 ] as const;
 
 export type Beheerfout = (typeof BEHEERFOUTEN)[number];
@@ -42,11 +44,15 @@ export function toetsNaam(waarde: string): Naamtoets {
 /** Een lidmaatschap: een medewerker met een rol in een team (R-022). */
 export interface Lid {
   readonly medewerker: string;
-  readonly rol: Teamrol;
+  readonly rol: RolInTeam;
 }
 
-/** R-023: een lidmaatschap toevoegen kan niet als het er al is. */
-export function magLidWorden(nieuw: Lid, leden: readonly Lid[]): Beheerfout | null {
+/**
+ * R-023: een lidmaatschap toevoegen kan niet als het er al is, en niet met een rol van een ander domein dan het team
+ * (ADR-0042; R-041 van jeugd).
+ */
+export function magLidWorden(nieuw: Lid, leden: readonly Lid[], domein: Domein): Beheerfout | null {
+  if (!pastBijDomein(nieuw.rol, domein)) return 'rol past niet bij het team';
   return leden.some((l) => l.medewerker === nieuw.medewerker && l.rol === nieuw.rol) ? 'al lid' : null;
 }
 
@@ -59,10 +65,10 @@ export function magLidWorden(nieuw: Lid, leden: readonly Lid[]): Beheerfout | nu
  */
 export function magLidmaatschapEindigen(lid: Lid, leden: readonly Lid[], openWerk: number): Beheerfout | null {
   if (!leden.some((l) => l.medewerker === lid.medewerker && l.rol === lid.rol)) return 'geen lid';
-  if (lid.rol === 'consulent' && openWerk > 0) return 'nog werk in dit team';
-  if (lid.rol === 'teamleider') {
+  if (behandelt(lid.rol) && openWerk > 0) return 'nog werk in dit team';
+  if (leidt(lid.rol)) {
     const overige = new Set(
-      leden.filter((l) => l.rol === 'teamleider' && l.medewerker !== lid.medewerker).map((l) => l.medewerker),
+      leden.filter((l) => l.rol === lid.rol && l.medewerker !== lid.medewerker).map((l) => l.medewerker),
     );
     if (overige.size === 0) return 'laatste teamleider';
   }

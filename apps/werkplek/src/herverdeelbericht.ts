@@ -1,0 +1,68 @@
+import type { Afloop } from './HerverdeelFormulier';
+import type { Teamnamen, Zaakwoord } from './teamnamen';
+
+// Wat het scherm zegt nadat het formulier om toe te wijzen of te herverdelen dichtging. Voor de teamwerkvoorraad van de
+// Wmo (R-010) en het team van Jeugd (R-041 van jeugd).
+
+export interface Bericht {
+  readonly soort: 'bevestiging' | 'fout';
+  readonly tekst: string;
+}
+
+interface Zaak {
+  readonly woord: Zaakwoord;
+  readonly id: string;
+  /** `toegewezen` of `herverdeeld` (`handelingVoor`). */
+  readonly gedaan: string;
+  /** Hoe de lijst op dit scherm heet. */
+  readonly lijst: string;
+}
+
+const fout = (tekst: string): Bericht => ({ soort: 'fout', tekst });
+
+/**
+ * `opgehaald` is wat de lijst daarna zegt, of undefined als ze niet opnieuw kon worden opgehaald: dan zegt het bericht
+ * dat (review PR #249, punt 1). `ligtBij` is bij wie de zaak nu ligt, of undefined als ze niet meer in de lijst staat.
+ */
+export function berichtNaAfloop(
+  { woord, id, gedaan, lijst }: Zaak,
+  uitkomst: Exclude<Afloop, { soort: 'geannuleerd' }>,
+  opgehaald: { readonly ligtBij: string | undefined } | undefined,
+  namen: Pick<Teamnamen, 'consulent'> | undefined,
+): Bericht {
+  const handeling = `${gedaan === 'toegewezen' ? 'Toewijzen' : 'Herverdelen'} van ${woord} ${id}`;
+  switch (uitkomst.soort) {
+    case 'herverdeeld':
+      return {
+        soort: 'bevestiging',
+        tekst:
+          `${woord.charAt(0).toUpperCase()}${woord.slice(1)} ${id} is toegewezen aan ` +
+          `${namen?.consulent(uitkomst.consulent) ?? 'een consulent'}.`,
+      };
+    case 'niet gevonden':
+      return fout(
+        `${handeling} is geweigerd: de ${woord} ligt niet (meer) bij een team waarvan je teamleider bent, of de gekozen ` +
+          'consulent is geen consulent in dat team. ' +
+          (opgehaald
+            ? 'De lijst is opnieuw opgehaald.'
+            : 'De lijst kon niet opnieuw worden opgehaald; wat er staat, kan verouderd zijn.'),
+      );
+    case 'veranderd':
+      // Besluit 11: de lijst was verouderd. Er is niets gewijzigd; de nieuwe lijst laat zien bij wie ze nu ligt.
+      return fout(
+        `${handeling} is niet gedaan: de ${woord} ligt intussen bij een andere consulent. ` +
+          (opgehaald === undefined
+            ? 'De lijst kon niet opnieuw worden opgehaald; vernieuw de pagina voordat je het opnieuw probeert.'
+            : opgehaald.ligtBij === undefined
+              ? `De ${woord} staat niet meer in ${lijst}.`
+              : `De lijst is opnieuw opgehaald. Huidige toewijzing: ${opgehaald.ligtBij}.`),
+      );
+    case 'onzeker':
+      return fout(
+        `Het is niet zeker of ${woord} ${id} is ${gedaan}: er kwam geen duidelijk antwoord. ` +
+          (opgehaald
+            ? 'De lijst is opnieuw opgehaald; kijk daar eerst voordat je het opnieuw probeert.'
+            : 'De lijst kon ook niet opnieuw worden opgehaald; vernieuw de pagina voordat je het opnieuw probeert.'),
+      );
+  }
+}

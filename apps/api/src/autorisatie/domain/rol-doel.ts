@@ -18,6 +18,9 @@ export const ROLLEN = [
   'teamleider',
   'toetser',
   'besluitvormer',
+  'jeugdconsulent',
+  'jeugdteamleider',
+  'jeugdbesluitvormer',
   'inwoner',
   'beheerder',
   'systeem',
@@ -33,6 +36,10 @@ export const DOELEN_PER_ROL = {
   teamleider: [...WMO_DOELEN_PER_ROL.teamleider, 'bewaartermijn bewaken'],
   toetser: WMO_DOELEN_PER_ROL.toetser,
   besluitvormer: WMO_DOELEN_PER_ROL.besluitvormer,
+  // Eigen rollen voor Jeugd, elk met alleen doelen van Jeugd (ADR-0042, optie 2A; R-041 van jeugd).
+  jeugdconsulent: JEUGD_DOELEN_PER_ROL.jeugdconsulent,
+  jeugdteamleider: JEUGD_DOELEN_PER_ROL.jeugdteamleider,
+  jeugdbesluitvormer: JEUGD_DOELEN_PER_ROL.jeugdbesluitvormer,
   inwoner: ['eigen zaak volgen', ...WMO_DOELEN_PER_ROL.inwoner, ...JEUGD_DOELEN_PER_ROL.inwoner],
   // Het automatische koppelen (K1), en de kennisgeving per e-mail (ADR-0031).
   systeem: ['persoon koppelen', 'kennisgeving sturen', ...WMO_DOELEN_PER_ROL.systeem],

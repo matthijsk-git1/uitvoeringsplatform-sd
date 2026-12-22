@@ -42,6 +42,8 @@ gegevens van echte mensen.
 | `tara` | teamleider | Teamleider van Team Noord en van het standaardteam (waar portaalmeldingen komen). Geen rol consulent, dus haar startscherm is de teamwerkvoorraad. Ook toetser en besluitvormer (ADR-0037): **Besluiten** in de kop |
 | `fatima` | consulent | Consulent in Team Noord en het standaardteam; zes meldingen, `DEMO-VD-001` tot en met `006` |
 | `daan` | consulent | Consulent in Team Noord en het standaardteam; twee meldingen, `DEMO-VD-007` en `008` |
+| `joost` | jeugdteamleider | Teamleider van Team Jeugd, waar aanvragen voor jeugdhulp uit het portaal komen. Geen rol voor de Wmo |
+| `jasmijn`, `jelle` | jeugdconsulent | Consulent in Team Jeugd; zien een aanvraag pas als Joost haar toewijst |
 | `kees` | inwoner | Kees de Hoop, een gefingeerde persoon uit de testset van RvIG (B-030). Test-BSN `999990329`, in de gesimuleerde BRP en de realm |
 | `marieke` | inwoner | Marieke Zaal, uit dezelfde testset. Test-BSN `999995236` |
 
@@ -216,7 +218,15 @@ Vlietdorp.
 3. Log uit en log in als `karel`, de andere ouder, zonder gezag. **Jeugdhulp aanvragen** zegt alleen "U kunt nu niet via dit portaal jeugdhulp
    aanvragen." Het adres van de aanvraag van Karolien geeft "Aanvraag niet gevonden", hetzelfde als een nummer dat niet bestaat.
 
-De behandeling bij de gemeente, het bericht en het besluit zijn nog niet gebouwd (J4 tot en met J6). In de audit staat wel elke poging, met
+4. Log in de werkplek in als `joost`, teamleider van Team Jeugd. De aanvraag van Karolien staat in **Teamwerkvoorraad Jeugd**, zonder kind,
+   ouder of hulpvraag. Kies **Toewijzen** en daarna Jasmijn.
+5. Log in als `jasmijn`. De aanvraag staat in **Werkvoorraad Jeugd**. Open haar: nu staan de hulpvraag en Kyona er wel. **Oppakken** zet haar
+   op `in behandeling`; openen doet dat niet.
+6. Log in als `fatima` (Wmo) en open het adres van die aanvraag (`/jeugd/aanvragen/<nummer>`): "niet gevonden of niet aan jou toegewezen".
+   `jelle`, een collega in hetzelfde Jeugdteam, krijgt hetzelfde. Elke poging staat in de audit.
+7. Laat `joost` de aanvraag herverdelen naar Jelle, met een reden. Jasmijn ziet haar daarna niet meer, ook niet via het oude adres.
+
+Het beoordelen, het bericht en het besluit zijn nog niet gebouwd (J5 en J6). In de audit staat wel elke poging, met
 `namens` als de gemeente het kind kent.
 
 ### Bewaren en vernietigen (werkplek, portaal en de opdrachtregel)

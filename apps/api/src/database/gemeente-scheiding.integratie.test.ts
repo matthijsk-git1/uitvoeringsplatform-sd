@@ -462,6 +462,10 @@ describe('audittrail is append-only (afgedwongen door de database)', () => {
       sql`update jeugdbevoegdheid set uitkomst = 'bevoegd'`,
     ],
     ['een vaststelling van bevoegdheid verwijderen', sql`delete from jeugdbevoegdheid`],
+    // Migratie 0046 (R-041 van jeugd): wie een aanvraag had en wie haar oppakte, blijft staan.
+    ['een toewijzing van Jeugd wijzigen', sql`update jeugdtoewijzing set consulent = 'x'`],
+    ['een toewijzing van Jeugd verwijderen', sql`delete from jeugdtoewijzing`],
+    ['een oppakking van Jeugd verwijderen', sql`delete from jeugdoppakking`],
     [
       'een aanwijzing voor de nagebootste gezagsbron toevoegen',
       sql`insert into nagebootste_gezagsbron_aanwijzing (kind, antwoord) values ('Lg99_999', 'voogdij')`,

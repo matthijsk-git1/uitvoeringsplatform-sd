@@ -180,15 +180,21 @@ Labels: [F] feit met bron, [P] voorstel of eigen productregel, [A] aanname, [Q] 
     toegang tot Jeugd, en een Jeugdrol niet tot de Wmo. Een medewerker mag rollen van beide hebben.
   - Een team hoort bij één domein. Een aanvraag jeugdhulp komt alleen bij een Jeugdteam.
   - De jeugdteamleider ziet van de aanvragen van het eigen team vaste velden zonder inhoud: nummer, datum van ontvangst, uiterste
-    beslisdatum, stand en consulent. Hij wijst toe en herverdeelt, met een reden.
+    beslisdatum, stand en consulent. Hij wijst toe, en herverdeelt met een reden. [P] De eerste keer toewijzen vraagt geen reden:
+    er is dan niemand om de aanvraag van over te nemen. De redenen zijn die van R-010.
   - De jeugdconsulent ziet en behandelt alleen de zaken die nu aan hem zijn toegewezen. **Oppakken** is een eigen handeling;
     openen is dat niet.
+  - De stand volgt uit de toewijzingen [P]: `nog niet toegewezen`, `toegewezen`, of `in behandeling` als de consulent van nu haar
+    heeft opgepakt. Oppakken hoort bij één toewijzing: na herverdelen pakt de nieuwe consulent haar zelf op.
   - Na herverdelen heeft de vorige consulent direct geen toegang meer; opslaan wat nog openstond, wordt geweigerd. Open
     taken horen bij de nieuwe consulent (afgeleid, ADR-0029).
   - De jeugdbesluitvormer ziet alleen wat ter vaststelling is aangeboden.
 - Open vragen: geen.
 - Concept-cases: V-J11, V-J21, V-J23.
-- Code: het domein van een team in migratie `0044-domein-bij-team` (J2). De rest: nog niet gebouwd (J4).
+- Code: het domein van een team in migratie `0044-domein-bij-team`; welke rol bij welk domein past, het Jeugdteam bij een aanvraag, de
+  toewijzingen en het oppakken in `0046-jeugd-toewijzen`; `apps/api/src/autorisatie/domain/teamrollen.ts`;
+  `apps/api/src/jeugd/domain/toewijzen.ts`, `application/jeugdzaken-behandelen.ts` en `jeugdwerk-verdelen.ts`; de schermen
+  `Jeugd*Scherm.tsx` in `apps/werkplek/src/`. De jeugdbesluitvormer bestaat als rol en ziet nog niets (J6).
 
 ## R-042 De beoordeling
 

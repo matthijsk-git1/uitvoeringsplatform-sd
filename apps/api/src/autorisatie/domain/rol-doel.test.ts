@@ -1,5 +1,6 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
+import { MEDEWERKERSROLLEN } from '../../authenticatie/token-controle.js';
 import { DOELEN, type Doel } from './doel.js';
 import { DOELEN_PER_ROL, DoelNietToegestaan, eisDoel, ROLLEN, toetsDoel } from './rol-doel.js';
 
@@ -12,7 +13,7 @@ function doelenPerRolUitRegels(): Record<string, string[]> {
   const r005 = /^## R-005 [\s\S]*?(?=^## )/m.exec(tekst)?.[0] ?? '';
   const lijst: Record<string, string[]> = {};
   for (const [, rol, rest] of r005.matchAll(
-    /^ {4}- (consulent|teamleider|toetser|besluitvormer|inwoner|beheerder|systeemactor|beheerrol): ([\s\S]*?)(?=\n {4}- |\n\n)/gm,
+    /^ {4}- (consulent|teamleider|toetser|besluitvormer|jeugdconsulent|jeugdteamleider|jeugdbesluitvormer|inwoner|beheerder|systeemactor|beheerrol): ([\s\S]*?)(?=\n {4}- |\n\n)/gm,
   )) {
     const code = { systeemactor: 'systeem', beheerrol: 'beheer' }[rol ?? ''] ?? rol ?? '';
     lijst[code] = [...(rest ?? '').matchAll(/`([^`]+)`/g)].map((m) => m[1] ?? '').sort();
@@ -40,6 +41,9 @@ describe('R-005 welk doel bij welke rol past (ADR-0024 P6, besluit Q1 en K1)', (
     ['inwoner', 'aanvraag doen'],
     ['toetser', 'besluit toetsen'],
     ['besluitvormer', 'besluit nemen'],
+    // Jeugd heeft eigen rollen met eigen doelen (ADR-0042, optie 2A en 3A; R-041 van jeugd).
+    ['jeugdconsulent', 'jeugdhulp beoordelen'],
+    ['jeugdteamleider', 'jeugd werk verdelen'],
     ['systeem', 'persoon koppelen'],
     ['systeem', 'werk verdelen'],
     ['systeem', 'kennisgeving sturen'],
@@ -103,6 +107,12 @@ describe('R-005 welk doel bij welke rol past (ADR-0024 P6, besluit Q1 en K1)', (
     ['beheerder', 'levering door aanbieder'],
     ['consulent', 'aanvraag doen'],
     ['inwoner', 'besluit nemen'],
+    ['jeugdconsulent', 'jeugd werk verdelen'],
+    ['jeugdteamleider', 'jeugdhulp beoordelen'],
+    ['jeugdbesluitvormer', 'jeugdhulp beoordelen'],
+    ['inwoner', 'jeugdhulp beoordelen'],
+    ['beheerder', 'jeugd werk verdelen'],
+    ['jeugdconsulent', 'jeugdhulp aanvragen'],
   ] as const)('%s mag %s niet', (rol, doel) => {
     expect(toetsDoel([rol], doel)).toEqual({ regel: 'R-005', toegestaan: false, rol: null });
   });
@@ -142,10 +152,18 @@ describe('R-005 welk doel bij welke rol past (ADR-0024 P6, besluit Q1 en K1)', (
     expect(toetsDoel(tara, 'besluit voorbereiden').toegestaan).toBe(false);
   });
 
+  // R-041 van jeugd, V-J21: een rol van het ene domein geeft geen enkel doel van het andere, ook niet via een combinatie
+  // van rollen (dreigingsmodel `jeugd.md` JG-E1).
+  it('een rol van een medewerker heeft alleen doelen van het eigen domein of gedeelde', () => {
+    const domeinVan = new Map<string, string | null>(DOELEN.map((d) => [d.code, d.domein]));
+    for (const rol of MEDEWERKERSROLLEN) {
+      const eigen = rol.startsWith('jeugd') ? ['jeugd', null] : ['wmo', null];
+      for (const doel of DOELEN_PER_ROL[rol]) expect(eigen, `${rol}: ${doel}`).toContain(domeinVan.get(doel));
+    }
+  });
+
   it('elk doel van een medewerker hoort bij precies één medewerkersrol (ADR-0036; ADR-0037, optie 6)', () => {
-    const doelen = (['consulent', 'teamleider', 'toetser', 'besluitvormer'] as const).flatMap((rol) => [
-      ...DOELEN_PER_ROL[rol],
-    ]);
+    const doelen = MEDEWERKERSROLLEN.flatMap((rol) => [...DOELEN_PER_ROL[rol]]);
     expect(new Set(doelen).size).toBe(doelen.length);
   });
 

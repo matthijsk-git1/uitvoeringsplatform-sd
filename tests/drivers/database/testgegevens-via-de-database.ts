@@ -134,7 +134,33 @@ interface Schema {
     toelichting: string | null;
     actor: string;
   };
-  persoon: { id: string; bsn: string | null; bsn_herkomst: string | null; gegevens_herkomst: string };
+  persoon: {
+    id: string;
+    bsn: ColumnType<string | null, string | null | undefined, string | null>;
+    bsn_herkomst: ColumnType<string | null, string | null | undefined, string | null>;
+    voornamen: ColumnType<string | null, string | null | undefined, string | null>;
+    achternaam: ColumnType<string | null, string | null | undefined, string | null>;
+    geboortedatum: ColumnType<string | null, string | null | undefined, string | null>;
+    gegevens_herkomst: string;
+  };
+  /** Migratie 0045 (R-037 van jeugd). */
+  jeugdaanvraag: {
+    id: string;
+    team: string;
+    weg: string;
+    ontvangen_op: string;
+    datum_van_ontvangst: string;
+    voorziening: string;
+    hulpvraag: string;
+    instemming_portaal_op: string | null;
+  };
+  jeugdbetrokkenheid: {
+    aanvraag: string;
+    rol: string;
+    persoon: string;
+    koppelgrond: string;
+    koppelherkomst: string;
+  };
   verslagconcept: { verslag: string; bijgewerkt: string; bijgewerkt_door: string };
   conceptonderwerp: {
     verslag: string;
@@ -316,6 +342,70 @@ export async function stelJeugdteamInAlsTestgegeven(gemeente: string): Promise<v
     .onConflict((c) => c.column('id').doNothing())
     .execute();
   await db.updateTable('gemeente_instelling').set({ jeugdteam: 'jeugd' }).execute();
+}
+
+/**
+ * Een Jeugdteam van dit scenario met een teamleider en consulenten, en één aanvraag die nog aan niemand is toegewezen
+ * (R-037 en R-041 van jeugd), als synthetisch testgegeven voor de toegankelijkheidscheck van de werkplek. Het kind en de
+ * ouder zijn verzonnen personen zonder BSN. Als beheerrol in één transactie, met vaste datums (testen.md: geen
+ * systeemklok) en zonder auditregel, net als de andere testgegevens. `ruimOp` haalt de lidmaatschappen weg; het team en
+ * de aanvraag blijven staan, zoals bij de Wmo. Geeft het nummer van de aanvraag.
+ */
+export async function zetJeugdaanvraagKlaarAlsTestgegeven(
+  team: string,
+  gemeente: string,
+  leden: Readonly<Record<string, 'jeugdteamleider' | 'jeugdconsulent'>>,
+): Promise<string> {
+  legTeamVast(team, gemeente);
+  const id = idVanTeam(team);
+  const aanvraag = uniekId('JA-axe');
+  const [herkomst, kind, ouder] = [randomUUID(), randomUUID(), randomUUID()];
+  const teamleden = await Promise.all(
+    Object.entries(leden).map(async ([naam, rol]) => ({ team: id, medewerker: await medewerkerId(naam), rol })),
+  );
+  await alsBeheerder(gemeentecode(gemeente))
+    .transaction()
+    .execute(async (trx) => {
+      await trx
+        .insertInto('team')
+        .values({ id, naam: teamnaam(team), domein: 'jeugd' })
+        .execute();
+      await trx.insertInto('teamlid').values(teamleden).execute();
+      await trx.insertInto('herkomst').values({ id: herkomst, soort: 'invoer' }).execute();
+      await trx
+        .insertInto('persoon')
+        .values(
+          [
+            { id: kind, voornamen: 'Kai', geboortedatum: '2019-05-01' },
+            { id: ouder, voornamen: 'Olga', geboortedatum: '1990-01-01' },
+          ].map((p) => ({ ...p, achternaam: 'Synthetisch', gegevens_herkomst: herkomst })),
+        )
+        .execute();
+      await trx
+        .insertInto('jeugdaanvraag')
+        .values({
+          id: aanvraag,
+          team: id,
+          weg: 'portaal',
+          ontvangen_op: '2026-11-02T09:15:00.000Z',
+          datum_van_ontvangst: '2026-11-02',
+          voorziening: 'jeugdhulp-ambulant',
+          hulpvraag: 'Synthetische hulpvraag voor de toegankelijkheidscheck.',
+          instemming_portaal_op: null,
+        })
+        .execute();
+      await trx
+        .insertInto('jeugdbetrokkenheid')
+        .values(
+          [
+            { rol: 'jeugdige', persoon: kind },
+            { rol: 'aanvrager', persoon: ouder },
+          ].map((b) => ({ ...b, aanvraag, koppelgrond: 'bsn', koppelherkomst: herkomst })),
+        )
+        .execute();
+    });
+  for (const naam of Object.keys(leden)) await geefMedewerkerEenNaamAlsTestgegeven(naam, `${naam} Synthetisch`);
+  return aanvraag;
 }
 
 /** Wat `zetGedeeldVerslagKlaar` erbij zet: alleen het verslag, een open correctieverzoek, of een verwerkt verzoek. */

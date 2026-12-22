@@ -8,6 +8,8 @@ import { haalIk, logUit } from './bff';
 import { AanvraagScherm } from './AanvraagScherm';
 import { BerichtenScherm, BerichtScherm } from './BerichtenScherm';
 import { CorrectieScherm } from './CorrectieScherm';
+import { JeugdaanvraagScherm } from './JeugdaanvraagScherm';
+import { JeugdhulpAanvragenScherm } from './JeugdhulpAanvragenScherm';
 import { MeldenScherm } from './MeldenScherm';
 import { MijnZakenScherm } from './MijnZakenScherm';
 import { paginaUitPad } from './opmaak';
@@ -71,6 +73,8 @@ export function App({ navigeer = (url: string) => window.location.assign(url) }:
         {stand.soort === 'ingelogd' && pagina.soort === 'berichten' && <BerichtenScherm />}
         {stand.soort === 'ingelogd' && pagina.soort === 'bericht' && <BerichtScherm id={pagina.id} />}
         {stand.soort === 'ingelogd' && pagina.soort === 'raadplegingen' && <RaadplegingenScherm />}
+        {stand.soort === 'ingelogd' && pagina.soort === 'jeugdhulp aanvragen' && <JeugdhulpAanvragenScherm />}
+        {stand.soort === 'ingelogd' && pagina.soort === 'jeugdaanvraag' && <JeugdaanvraagScherm id={pagina.id} />}
         {stand.soort === 'ingelogd' && pagina.soort === 'correctie' && (
           <CorrectieScherm id={pagina.id} correctie={pagina.correctie} />
         )}

@@ -262,6 +262,35 @@ export const correctieGevraagdSchema = z.object({
   ingediendOp: z.string(),
   status: z.literal('open'),
 });
+// Jeugd (R-037 tot en met R-039; ADR-0042, ADR-0043). Een kind heeft hier alleen een sleutel, een voornaam en een
+// leeftijd: het portaal krijgt nooit een BSN, en geen reden waarom een kind niet in de lijst staat.
+export const kinderenSchema = z.array(
+  z.object({ sleutel: z.string(), voornaam: z.string(), leeftijd: z.number().int() }),
+);
+const uitlegSchema = z.object({ uitleg: z.string() });
+const eigenJeugdaanvraagSchema = z.object({
+  id: z.string(),
+  voornaam: z.string(),
+  voorziening: z.string(),
+  datumVanOntvangst: z.string(),
+  beslissing: leestermijnSchema,
+});
+export const eigenJeugdaanvragenSchema = z.array(eigenJeugdaanvraagSchema);
+export const jeugdaanvraagSchema = eigenJeugdaanvraagSchema.extend({
+  hulpvraag: z.string(),
+  instemmingPortaal: z.boolean(),
+  vertrouwenspersoon: uitlegSchema,
+  acuteNood: uitlegSchema,
+});
+export const jeugdhulpAangevraagdSchema = z.object({
+  id: z.string(),
+  ontvangstbevestiging: z.object({
+    datumVanOntvangst: z.string(),
+    beslissing: termijnSchema,
+    vertrouwenspersoon: uitlegSchema,
+    acuteNood: uitlegSchema,
+  }),
+});
 export const planOntvangenSchema = z.object({ ontvangenOp: z.string() });
 
 export type Ik = z.infer<typeof ikSchema>;
@@ -282,6 +311,11 @@ export type Bericht = z.infer<typeof berichtSchema>;
 export type Kennisgevingvoorkeur = z.infer<typeof voorkeurSchema>;
 export type VoorkeurVanDeApi = z.infer<typeof voorkeurVanDeApiSchema>;
 export type Raadpleging = z.infer<typeof raadplegingSchema>;
+
+export type Kind = z.infer<typeof kinderenSchema>[number];
+export type EigenJeugdaanvraag = z.infer<typeof eigenJeugdaanvraagSchema>;
+export type Jeugdaanvraag = z.infer<typeof jeugdaanvraagSchema>;
+export type JeugdhulpAangevraagd = z.infer<typeof jeugdhulpAangevraagdSchema>;
 
 export class BffFout extends Error {
   /**
@@ -484,6 +518,38 @@ export async function stelVoorkeurIn(voorkeur: Kennisgevingvoorkeur): Promise<Vo
 /** Waar de browser een gedeeld document ophaalt; de API stuurt het als bijlage. */
 export const documentUrl = (melding: string, document: string): string =>
   `/api/portaal/meldingen/${encodeURIComponent(melding)}/documenten/${encodeURIComponent(document)}`;
+
+/** De kinderen voor wie deze ouder nu jeugdhulp mag aanvragen (R-037); leeg als dat niet is vast te stellen. */
+export async function haalKinderen(): Promise<Kind[]> {
+  return json(await fetch('/api/portaal/jeugd/kinderen'), kinderenSchema);
+}
+
+/** Jeugdhulp aanvragen voor een kind uit de lijst (R-037). De API toetst de bevoegdheid opnieuw; 404 als het niet mag. */
+export async function vraagJeugdhulpAan(aanvraag: {
+  kind: string;
+  voorziening: string;
+  hulpvraag: string;
+  instemmingPortaal: boolean;
+}): Promise<JeugdhulpAangevraagd> {
+  const antwoord = await fetch('/api/portaal/jeugd/aanvragen', {
+    method: 'POST',
+    headers: { ...CSRF, 'content-type': 'application/json' },
+    body: JSON.stringify(aanvraag),
+  });
+  return json(antwoord, jeugdhulpAangevraagdSchema);
+}
+
+/** De aanvragen die deze ouder deed, voor kinderen voor wie hij nu mag handelen (R-039). */
+export async function haalEigenJeugdaanvragen(): Promise<EigenJeugdaanvraag[]> {
+  return json(await fetch('/api/portaal/jeugd/aanvragen'), eigenJeugdaanvragenSchema);
+}
+
+/** Eén eigen aanvraag; undefined als die niet bestaat, of als deze ouder nu niet mag meekijken (404). */
+export async function haalJeugdaanvraag(id: string): Promise<Jeugdaanvraag | undefined> {
+  const antwoord = await fetch(`/api/portaal/jeugd/aanvragen/${encodeURIComponent(id)}`);
+  if (antwoord.status === 404) return undefined;
+  return json(antwoord, jeugdaanvraagSchema);
+}
 
 export async function logUit(): Promise<string> {
   const antwoord = await fetch('/auth/uitloggen', { method: 'POST', headers: CSRF });

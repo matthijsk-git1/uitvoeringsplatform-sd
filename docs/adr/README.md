@@ -46,3 +46,6 @@ op basis van `0000-sjabloon.md`. Status: voorgesteld, besloten of vervangen.
 | [0039](0039-xml-en-xsd-voor-iwmo.md) | XML en XSD voor iWmo: de dependency en waar de XSD's staan | besloten |
 | [0040](0040-bewaren-categorie-en-termijn-afleiden.md) | Bewaren: de categorie en de bewaartermijn van een zaak afleiden | besloten |
 | [0041](0041-vernietigen-proces-rollen-en-wat-blijft.md) | Vernietigen: het proces, de rollen en wat er blijft | besloten |
+| [0042](0042-jeugd-als-eigen-context.md) | Jeugd als eigen context, met eigen rollen, doelen en teams | besloten |
+| [0043](0043-bevoegdheid-om-voor-een-kind-te-handelen.md) | De bevoegdheid om voor een kind te handelen: bij elke handeling, en `namens` in de audit | besloten |
+| [0044](0044-verzendproces-delen-en-ijw.md) | Het verzendproces delen, en iJw als tweede berichtenformaat | voorgesteld |

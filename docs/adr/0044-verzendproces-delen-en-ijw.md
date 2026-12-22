@@ -1,0 +1,85 @@
+# ADR-0044: Het verzendproces delen, en iJw als tweede berichtenformaat
+
+- Status: voorgesteld
+- Datum: 2026-12-22
+- Beslisser: Matthijs (nog te besluiten). Het deel over het verzendproces van JB7 is akkoord in
+  `docs/ontwerp/plan-jeugd-als-tweede-domein.md`; dit ADR werkt het uit voor J7 en J8.
+
+## Context
+
+De toewijzing van Jeugd gaat als JW301 naar de aanbieder en komt terug als JW302 (R-044, R-045). De Wmo doet dat al met de
+WMO301 en WMO302 (ADR-0038, ADR-0039).
+
+- [F] De XSD's van de JW301 en WMO301 hebben dezelfde elementen; de inhoud van vier typen verschilt (B-062, B-056).
+- [F] De poorten `Keten` en `Berichtenformaat` kennen geen meldingen. `ketenverzender.ts` wel: het importeert de doelen, de
+  kalender en de aanleidingen van de retourtaak uit `wmo-melding`.
+- [F] De iJw vraagt de gezagsdrager als relatie (B-061 OP001, OP002) met een adres of telefoonnummer (OP130).
+- [F] Een toewijzingsnummer is uniek per gemeente per wettelijk domein (B-061 TR332).
+- [F] Proef op 2026-12-22 met onze XML-code en de XSD's van iJw 3.2.0, met verzonnen gegevens: een JW301 met de ouder als
+  relatie is geldig, met een adres en ook met alleen een telefoonnummer. **Zonder relatie, en met een relatie zonder
+  contactgegeven, is het bericht óók geldig.** Een productcategorie van de Wmo wordt geweigerd.
+- [F] De XSD's van iJw 3.2.0 staan in de openbare repository van het Zorginstituut (B-062). [Q] Of we ze mogen
+  verspreiden, zeggen ze niet; bij iWmo is dat dezelfde vraag (B-055, ADR-0039).
+
+## Opties
+
+### 1. Eén verzendproces of twee?
+
+#### Optie 1A: het proces wordt een gedeelde module `berichtenverkeer`, in een eigen PR (J7)
+Wachtrij aflopen, aanbieden, pogingen, retour koppelen en de retourtermijn staan in de module. Een domein levert per bericht: de
+opslag, het formaat, de toets vlak voor het verzenden, en wat er gebeurt bij afkeur of uitblijven.
+- Voor: "niet dubbel verzenden" staat op één plek, met één testset voor beide. [P]
+- Tegen: verbouwt werkende Wmo-code. Daarom zonder ander gedrag, en met ongewijzigde Wmo-tests. [F]
+
+#### Optie 1B: een eigen verzender voor Jeugd, als kopie
+- Voor: raakt de Wmo niet. [F]
+- Tegen: ruim driehonderd regels dubbel, juist waar fouten duur zijn. Het bewijst ook geen hergebruik. [F]
+
+#### Optie 1C: Jeugd gebruikt de module `wmo-aanvraag`
+- Tegen: dat verbiedt ADR-0042. [F]
+
+### 2. Eén wachtrij of twee?
+
+#### Optie 2A: eigen tabellen per domein, één proces dat ze na elkaar afloopt
+- Voor: de domeinen blijven gescheiden, met eigen nummerreeksen. [P]
+- Tegen: de databaserol `ketenverzender_<gemeente>` leest beide. Dat is een systeemactor zonder scherm. [F]
+
+#### Optie 2B: één tabel met een kolom `domein`
+- Voor: één query. [P]
+- Tegen: verwijzingen naar twee soorten toewijzingen in één tabel, en een migratie van bestaande rijen. [F]
+
+### 3. Waar komen de XSD's vandaan?
+
+#### Optie 3A: zoals bij iWmo: ophalen met een script dat de sha256 per bestand toetst, buiten de repository
+- Voor: dezelfde keuze als ADR-0039, zonder nieuwe afhankelijkheid. [F]
+- Tegen: nog een bron die bereikbaar moet zijn bij het bouwen. [F]
+
+#### Optie 3B: in de repository
+- Tegen: de vraag over verspreiden is open. [Q]
+
+## Besluit
+
+**Voorstel: 1A, 2A en 3A.**
+
+- J7 haalt het proces uit `wmo-aanvraag`, nadat Jeugd een besluit kan nemen en voordat het een bericht verstuurt. Moet een
+  verwachting in een Wmo-test veranderen, dan stop ik en leg ik 1B voor.
+- J8 voegt de adapter voor iJw toe. Onze eigen controle weigert een JW301 zonder gezagsdrager of zonder contactgegeven, want de
+  XSD doet dat niet.
+- De toets vlak voor het verzenden is voor de Wmo altijd ja en voor Jeugd R-039. Is het antwoord nee, dan is er geen poging
+  gedaan: het bericht blijft klaarstaan en de consulent krijgt een taak.
+- De keten blijft nagebootst in het proces zelf (ADR-0038, optie 5A). Er gaat niets naar buiten.
+
+## Gevolgen
+
+- Positief: een derde domein met berichtenverkeer levert een opslag en een formaat.
+- Positief: de regel tegen dubbel verzenden wordt voor beide domeinen op dezelfde manier getoetst.
+- Negatief: een fout in de gedeelde module raakt beide domeinen. Een ronde die bij één domein faalt, mag de andere niet
+  tegenhouden; daar komt een test voor.
+- Negatief: de API leest bij de start ook de XSD's van iJw en start niet zonder.
+- Omkeerbaarheid: J7 is één PR zonder migratie en dus met een revert terug te draaien. De tabellen van J8 zijn van Jeugd alleen.
+
+## Open punten
+
+- [Q] Bij gezamenlijk gezag: één gezagsdrager als relatie of beide? Servicedesk iStandaarden.
+- [Q] Is B-024 art. 7.4.0 genoeg grondslag om gegevens van kind en ouder te verstrekken? Privacy officer (vraag 4 in het plan). Blokkeert
+  echt berichtenverkeer, niet de nagebootste keten.

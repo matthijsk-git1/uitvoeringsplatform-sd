@@ -9,6 +9,7 @@ import { Kaart } from '@uitvoeringsplatform/design-system/kaart';
 import { Mededeling } from '@uitvoeringsplatform/design-system/mededeling';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { metPeildatum } from './adres';
+import { type Besluitmomenten, haalBesluitmomenten } from './bff/besluit';
 import { BffFout } from './bff/basis';
 import { haalMedewerker } from './bff/medewerker';
 import { type Bewaring, haalMelding, type Melding } from './bff/melding';
@@ -138,7 +139,7 @@ export function ZaakScherm({
           <Termijnen melding={melding} />
           <div className="zaak__kolom zaak__werk">
             <ZaakTaken melding={melding} ik={ik} peildatum={peildatum} />
-            <Zaakverloop melding={melding} />
+            <Zaakverloop key={metPeildatum(melding.id, peildatum)} melding={melding} peildatum={peildatum} />
           </div>
           <div className="zaak__kolom">
             <Kaart id="hulpvraag" variant="overzicht" titel="Hulpvraag">
@@ -157,9 +158,13 @@ export function ZaakScherm({
   );
 }
 
-type Moment = Melding['documentmomenten'][number] | Melding['verslagmomenten'][number];
+type Moment = Besluitmomenten[number] | Melding['documentmomenten'][number] | Melding['verslagmomenten'][number];
 
 const titels = {
+  aangeboden: ['Conceptbesluit aangeboden', 'conceptbesluiten aangeboden'],
+  goedgekeurd: ['Conceptbesluit goedgekeurd', 'conceptbesluiten goedgekeurd'],
+  teruggestuurd: ['Conceptbesluit teruggestuurd', 'conceptbesluiten teruggestuurd'],
+  bekendgemaakt: ['Beschikking vastgesteld en bekendgemaakt', 'beschikkingen vastgesteld en bekendgemaakt'],
   toegevoegd: ['Document toegevoegd', 'documenten toegevoegd'],
   vrijgegeven: ['Document vrijgegeven aan de inwoner', 'documenten vrijgegeven aan de inwoner'],
   reactie: ['Reactie op verslag ontvangen', 'reacties op verslag ontvangen'],
@@ -182,17 +187,65 @@ function gegroepeerdeMijlpalen(momenten: Moment[]) {
 }
 
 // De aanvraag kan ook vóór de eerste verstrekking binnenkomen (R-025).
-function Zaakverloop({ melding: m }: { melding: Melding }) {
+function Zaakverloop({ melding: m, peildatum }: { melding: Melding; peildatum: string | undefined }) {
+  const [besluit, zetBesluit] = useState<Besluitmomenten | null>(null);
+  const [laden, zetLaden] = useState(false);
+  const [fout, zetFout] = useState('');
+  async function wisselBesluitmomenten() {
+    if (laden) return;
+    if (besluit !== null) {
+      zetBesluit(null);
+      return;
+    }
+    zetFout('');
+    zetLaden(true);
+    try {
+      zetBesluit(await haalBesluitmomenten(m.id, peildatum));
+    } catch (e) {
+      zetFout(
+        e instanceof BffFout && (e.status === 404 || e.status === 403)
+          ? 'Je kunt de besluitmomenten niet bekijken.'
+          : 'De besluitmomenten zijn niet opgehaald. Probeer het later opnieuw.',
+      );
+    } finally {
+      zetLaden(false);
+    }
+  }
+
+  // Toon bij stappen op dezelfde dag de laatst uitgevoerde besluitstap bovenaan.
   const mijlpalen = [
     { dag: m.aanvraagdatum, titel: 'Aanvraag ontvangen', uitleg: 'De beslistermijn begint bij de aanvraag.' },
     { dag: m.onderzoek.dag, titel: 'Verslag verstrekt', uitleg: 'Het onderzoek is uitgevoerd.' },
     { dag: m.meldingsdatum, titel: 'Melding ontvangen', uitleg: 'Start van de melding bij de gemeente.' },
-    ...gegroepeerdeMijlpalen([...m.documentmomenten, ...m.verslagmomenten]),
+    ...gegroepeerdeMijlpalen([...m.documentmomenten, ...m.verslagmomenten, ...(besluit ?? []).slice().reverse()]),
   ].flatMap(({ dag, titel, uitleg }) => (dag === null ? [] : [{ dag, titel, uitleg }]));
   mijlpalen.sort((a, b) => b.dag.localeCompare(a.dag));
   return (
     <Kaart variant="overzicht" titel="Zaakverloop">
       <p className="zaak__toelichting">Mijlpalen uit deze melding, nieuwste eerst</p>
+      {m.aanvraagdatum !== null && (
+        <div className="zaak__besluitmomenten">
+          <Button
+            purpose="secondary"
+            aria-disabled={laden}
+            aria-expanded={besluit !== null}
+            aria-describedby="besluitdoel"
+            onClick={() => void wisselBesluitmomenten()}
+          >
+            {besluit === null ? 'Toon besluitmomenten' : 'Verberg besluitmomenten'}
+          </Button>
+          <div id="besluitdoel" className="zaak__toelichting" aria-live="polite">
+            {laden
+              ? 'Besluitmomenten ophalen…'
+              : fout ||
+                (besluit?.length === 0
+                  ? 'Er zijn nog geen besluitmomenten op deze peildatum.'
+                  : besluit !== null
+                    ? 'Besluitmomenten toegevoegd voor het doel besluit voorbereiden.'
+                    : 'Aparte raadpleging voor het doel besluit voorbereiden.')}
+          </div>
+        </div>
+      )}
       <ol className="zaak__verloop">
         {mijlpalen.map(({ dag, titel, uitleg }) => (
           <li key={dag + titel}>

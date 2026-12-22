@@ -2,6 +2,7 @@ import 'reflect-metadata';
 import { type INestApplication, Module } from '@nestjs/common';
 import { Test } from '@nestjs/testing';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
+import { LogModule } from '../../../log/log.module.js';
 import { pasInstellingenToe } from '../../../app-instellingen.js';
 import { AuthenticatieModule } from '../../../authenticatie/authenticatie.module.js';
 import { leesAuthenticatieConfiguratie } from '../../../authenticatie/configuratie.js';
@@ -96,7 +97,7 @@ beforeAll(async () => {
     leesAuthenticatieConfiguratie({ KEYCLOAK_URL, API_AUDIENCE: AUDIENCE }, gemeenten),
     sleutels.bron,
   );
-  const module = await Test.createTestingModule({ imports: [AuthenticatieModule, TestModule] })
+  const module = await Test.createTestingModule({ imports: [LogModule, AuthenticatieModule, TestModule] })
     .overrideProvider(TokenControle)
     .useValue(controle)
     .compile();
@@ -184,6 +185,84 @@ async function aangeboden() {
   await vraag('POST', '/meldingen/M-1/beschikking/aanbieden', await fatima(), { versie: 1 });
   opslag.audit = [];
 }
+
+const momentenPad = '/meldingen/M-1/beschikking/momenten';
+
+describe('besluitmomenten in het zaakverloop', () => {
+  it('geeft alleen de dagen en soorten, tot de Nederlandse peildag, met een eigen auditregel', async () => {
+    await aangeboden();
+    opslag.toetsen.push({
+      aanvraag: 'A-1',
+      volgnummer: 1,
+      door: 'u-tara',
+      op: '2027-02-09T23:01:00Z',
+      uitkomst: 'teruggestuurd',
+      reden: 'Synthetische reden',
+    });
+    opslag.aanbiedingen.push({ aanvraag: 'A-1', volgnummer: 2, door: 'u-fatima', op: '2027-02-11T09:00:00Z' });
+    const antwoord = await vraag('GET', momentenPad + '?peildatum=2027-02-10', await fatima());
+    expect(antwoord.status).toBe(200);
+    expect(antwoord.headers.get('cache-control')).toBe('no-store');
+    expect(await antwoord.json()).toEqual([
+      { dag: '2027-02-09', soort: 'aangeboden' },
+      { dag: '2027-02-10', soort: 'teruggestuurd' },
+    ]);
+    expect(opslag.audit.map((a) => a.regel)).toEqual([
+      {
+        actor: 'u-fatima',
+        actortype: 'medewerker',
+        doel: 'besluit voorbereiden',
+        handeling: 'raadplegen',
+        objecttype: 'beschikking',
+        objectId: 'A-1',
+      },
+    ]);
+    expect(await (await vraag('GET', momentenPad, await fatima())).json()).toEqual([
+      { dag: '2027-02-09', soort: 'aangeboden' },
+    ]);
+    expect(await (await vraag('GET', momentenPad + '?peildatum=2027-02-11', await fatima())).json()).toHaveLength(3);
+  });
+
+  it('zonder aanvraag of voor de aanvraag geen momenten, een ongeldige peildatum geeft 400', async () => {
+    expect((await vraag('GET', momentenPad + '?peildatum=2027-02-30', await fatima())).status).toBe(400);
+    expect(await (await vraag('GET', momentenPad + '?peildatum=2027-02-07', await fatima())).json()).toEqual([]);
+    opslag.aanvragen = [];
+    expect(await (await vraag('GET', momentenPad, await fatima())).json()).toEqual([]);
+    expect(handelingen()).toEqual([
+      'vlietdorp: u-fatima raadplegen melding M-1',
+      'vlietdorp: u-fatima raadplegen melding M-1',
+    ]);
+  });
+
+  it('geeft 503 met één auditregel als de melding bezet is', async () => {
+    opslag.bezet.add('M-1');
+    try {
+      const antwoord = await vraag('GET', momentenPad, await fatima());
+      expect(antwoord.status).toBe(503);
+      expect(antwoord.headers.get('retry-after')).toBe('2');
+      expect(handelingen()).toEqual(['vlietdorp: u-fatima raadplegen bezet melding M-1']);
+    } finally {
+      opslag.bezet.delete('M-1');
+    }
+  });
+
+  it('controleert opnieuw de gemeente, rol en toewijzing en audit elke weigering', async () => {
+    await aangeboden();
+    expect((await vraag('GET', momentenPad, undefined)).status).toBe(401);
+    for (const t of [
+      await tara(),
+      await token('u-daan', ['consulent']),
+      await token('u-fatima', ['consulent'], 'heuvelstad'),
+    ]) {
+      expect((await vraag('GET', momentenPad, t)).status).toBe(404);
+    }
+    expect(handelingen()).toEqual([
+      'vlietdorp: u-tara raadplegen geweigerd melding M-1',
+      'vlietdorp: u-daan raadplegen geweigerd melding M-1',
+      'heuvelstad: u-fatima raadplegen geweigerd melding M-1',
+    ]);
+  });
+});
 
 describe('de conceptbeschikking voorbereiden over HTTP (R-028)', () => {
   it('GET: de consulent van de melding ziet de aanvraag en de vaste blokken; no-store; een auditregel', async () => {
@@ -475,6 +554,16 @@ describe('vaststellen en bekendmaken over HTTP (R-030)', () => {
     await vraag('POST', '/besluiten/A-1/goedkeuren', await tara(), { versie: 1 });
     opslag.audit = [];
   }
+
+  it('toont één gezamenlijke mijlpaal voor vaststellen en bekendmaken', async () => {
+    await goedgekeurd();
+    expect((await vraag('POST', '/besluiten/A-1/vaststellen', await hanna(), { versie: 1 })).status).toBe(200);
+    expect(await (await vraag('GET', momentenPad, await fatima())).json()).toEqual([
+      { dag: '2027-02-09', soort: 'aangeboden' },
+      { dag: '2027-02-09', soort: 'goedgekeurd' },
+      { dag: '2027-02-09', soort: 'bekendgemaakt' },
+    ]);
+  });
 
   it('de besluitvormer stelt vast: 200 met vaste velden zonder tekst; no-store; bericht, afgerond en één auditregel', async () => {
     await goedgekeurd();

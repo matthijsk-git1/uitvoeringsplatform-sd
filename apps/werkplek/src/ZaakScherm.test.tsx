@@ -52,8 +52,66 @@ describe('de aanvraag en het besluit (R-027, W6)', () => {
     expect(bff.verzoeken.some((v) => v.pad.includes('/beschikking'))).toBe(false);
   });
 
+  it('leest besluitmomenten pas op verzoek en houdt de peildatum vast', async () => {
+    const pad = '/api/meldingen/M-6/beschikking/momenten';
+    bff.routes['GET ' + pad] = ok([
+      { dag: '2026-11-18', soort: 'aangeboden' },
+      { dag: '2026-11-19', soort: 'teruggestuurd' },
+      { dag: '2026-11-20', soort: 'aangeboden' },
+      { dag: '2026-11-21', soort: 'goedgekeurd' },
+      { dag: '2026-11-22', soort: 'bekendgemaakt' },
+    ]);
+    await open('M-6', '?peildatum=2026-11-23');
+    const verloop = within(screen.getByRole('region', { name: 'Zaakverloop' }));
+    expect(bff.verzoeken.some((v) => v.pad.includes('/beschikking'))).toBe(false);
+    expect(verloop.getByText(/besluit voorbereiden/)).toBeDefined();
+    fireEvent.click(verloop.getByRole('button', { name: 'Toon besluitmomenten' }));
+    await verloop.findByText('Beschikking vastgesteld en bekendgemaakt');
+    expect(verloop.getAllByRole('listitem').map((item) => item.querySelector('strong')?.textContent)).toEqual([
+      'Beschikking vastgesteld en bekendgemaakt',
+      'Conceptbesluit goedgekeurd',
+      'Conceptbesluit aangeboden',
+      'Conceptbesluit teruggestuurd',
+      'Conceptbesluit aangeboden',
+      'Aanvraag ontvangen',
+      'Verslag verstrekt',
+      'Melding ontvangen',
+    ]);
+    expect(bff.verzoeken.filter((v) => v.pad.includes('/beschikking')).map((v) => v.pad)).toEqual([
+      pad + '?peildatum=2026-11-23',
+    ]);
+  });
+
+  it('bij geweigerde toegang blijft het zaakverloop leesbaar en een leeg antwoord is herkenbaar', async () => {
+    await open('M-6');
+    fireEvent.click(screen.getByRole('button', { name: 'Toon besluitmomenten' }));
+    await screen.findByText('Je kunt de besluitmomenten niet bekijken.');
+    expect(screen.getByText('Aanvraag ontvangen')).toBeDefined();
+    bff.routes['GET /api/meldingen/M-6/beschikking/momenten'] = ok([]);
+    fireEvent.click(screen.getByRole('button', { name: 'Toon besluitmomenten' }));
+    await screen.findByText('Er zijn nog geen besluitmomenten op deze peildatum.');
+  });
+
+  it('toont stappen op één dag in omgekeerde procesvolgorde en controleert toegang opnieuw na verbergen', async () => {
+    const route = 'GET /api/meldingen/M-6/beschikking/momenten';
+    bff.routes[route] = ok(
+      ['aangeboden', 'goedgekeurd', 'bekendgemaakt'].map((soort) => ({ dag: '2026-11-18', soort })),
+    );
+    await open('M-6');
+    fireEvent.click(screen.getByRole('button', { name: 'Toon besluitmomenten' }));
+    await screen.findByText('Conceptbesluit goedgekeurd');
+    const verloop = within(screen.getByRole('region', { name: 'Zaakverloop' }));
+    expect(verloop.getAllByRole('listitem')[0]?.textContent).toContain('Beschikking vastgesteld en bekendgemaakt');
+    fireEvent.click(screen.getByRole('button', { name: 'Verberg besluitmomenten' }));
+    bff.routes[route] = () => ({ status: 404 });
+    fireEvent.click(screen.getByRole('button', { name: 'Toon besluitmomenten' }));
+    await screen.findByText('Je kunt de besluitmomenten niet bekijken.');
+    expect(screen.queryByText('Conceptbesluit goedgekeurd')).toBeNull();
+  });
+
   it('zonder aanvraag alleen het einde van het onderzoek', async () => {
     await open('M-1');
+    expect(screen.queryByRole('button', { name: 'Toon besluitmomenten' })).toBeNull();
 
     expect(waarde('Einde onderzoek')).toBe('14 december 2026');
     expect(waarde('Einde beslistermijn')).toBeUndefined();

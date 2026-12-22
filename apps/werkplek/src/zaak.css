@@ -147,6 +147,12 @@
 .zaak__actie a:hover {
   text-decoration: underline;
 }
+.zaak__besluitmomenten {
+  margin-block-start: 0.75rem;
+}
+.zaak__besluitmomenten .zaak__toelichting {
+  margin-block-start: 0.375rem;
+}
 .zaak__verloop {
   margin-block-start: 1rem;
 }

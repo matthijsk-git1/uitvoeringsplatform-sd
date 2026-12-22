@@ -98,7 +98,19 @@ export interface BerichtInOverzicht {
   readonly retourcodes: readonly string[];
 }
 
+export interface Besluitverloop {
+  readonly aanvraag: string;
+  readonly aanvraagdatum: Kalenderdatum;
+  readonly aanbiedingen: readonly {
+    readonly op: string;
+    readonly toets: { readonly op: string; readonly uitkomst: Toetsuitkomst } | null;
+  }[];
+  readonly bekendgemaaktOp: string | null;
+}
+
 export interface Beschikkingopslag extends Aanvraagopslag {
+  /** Alleen de sleutel voor de audit, procesdatums en toetsuitkomsten. */
+  besluitverloop(melding: string): Promise<Besluitverloop | undefined>;
   aanvraag(id: string): Promise<OpgeslagenAanvraag | undefined>;
   /** De lijst met voorzieningen van de gemeente (PL3), op naam. */
   voorzieningen(): Promise<Voorziening[]>;

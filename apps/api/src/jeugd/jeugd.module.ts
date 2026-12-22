@@ -135,5 +135,7 @@ import { WoonplaatsVastleggen } from './application/woonplaats-vastleggen.js';
       inject: [KinderenToetsen, JeugdOpslag],
     },
   ],
+  // Voor de lijst met berichten van alle domeinen (ADR-0031, aanvulling 2026-12-22).
+  exports: [Jeugdberichten],
 })
 export class JeugdModule {}

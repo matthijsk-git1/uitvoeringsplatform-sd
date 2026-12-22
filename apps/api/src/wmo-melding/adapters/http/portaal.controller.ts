@@ -31,12 +31,7 @@ import {
   type Gevraagd,
 } from '../../application/correctie-vragen.js';
 import { type DocumentVoorDeInwoner, DocumentenVoorDeInwoner } from '../../application/documenten-inwoner.js';
-import {
-  Berichten,
-  type BerichtInDeLijst,
-  type BerichtVoorDeInwoner,
-  type VoorkeurVoorDeInwoner,
-} from '../../application/berichten.js';
+import { Berichten, type VoorkeurVoorDeInwoner } from '../../application/berichten.js';
 import { type EigenVerslag, EigenVerslagInzien } from '../../application/eigen-verslag-inzien.js';
 import { type PlanOntvangen, PersoonlijkPlanIndienen } from '../../application/persoonlijk-plan.js';
 import {
@@ -358,29 +353,6 @@ export class PortaalController {
     } catch (fout) {
       if (fout instanceof GeenInwoner) throw new ForbiddenException();
       throw fout;
-    }
-  }
-
-  /** De eigen berichten (R-021, ADR-0031), nieuwste eerst, zonder inhoud; een auditregel per bericht. */
-  @Get('berichten')
-  @Rollen('inwoner')
-  async eigenBerichten(@HuidigeGebruiker() gebruiker: Gebruiker): Promise<BerichtInDeLijst[]> {
-    return this.berichten.lijst(alsInwoner(gebruiker));
-  }
-
-  /** Eén eigen bericht; niet van jou of onbekend: 404 met een auditregel. */
-  @Get('berichten/:id')
-  @Rollen('inwoner')
-  async eigenBericht(
-    @HuidigeGebruiker() gebruiker: Gebruiker,
-    @Param('id') id: unknown,
-  ): Promise<BerichtVoorDeInwoner> {
-    const berichtId = meldingIdSchema.safeParse(id);
-    if (!berichtId.success) throw new BadRequestException('Ongeldig bericht-ID');
-    try {
-      return await this.berichten.inzien(alsInwoner(gebruiker), berichtId.data);
-    } catch (fout) {
-      throw alsHttpFout(fout);
     }
   }
 

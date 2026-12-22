@@ -327,5 +327,7 @@ import { verdeelNaOntvangst } from './verdelen-na-ontvangst.js';
       inject: [GesimuleerdeBrp, PortaalOpslag, Audittrail],
     },
   ],
+  // Voor de lijst met berichten van alle domeinen (ADR-0031, aanvulling 2026-12-22).
+  exports: [Berichten],
 })
 export class WmoMeldingModule {}

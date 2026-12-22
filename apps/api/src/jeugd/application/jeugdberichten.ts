@@ -1,4 +1,5 @@
 import type { Doel } from '../../autorisatie/domain/doel.js';
+import type { GemeenteId } from '../../gemeente/gemeente.js';
 import type { Inwoner } from '../../personen/application/inwoner.js';
 import type { Jeugdbericht, Jeugdberichtsoort } from './jeugdbericht.js';
 import type { Jeugdtransacties } from './jeugdopslag.js';
@@ -47,12 +48,19 @@ const kort = ({ id, aanvraag, soort, toegankelijkOp }: Jeugdbericht): Jeugdberic
 });
 
 export class Jeugdberichten {
+  readonly domein = 'jeugd';
+
   constructor(
     private readonly toets: KinderenToetsen,
     private readonly transacties: Jeugdtransacties,
     /** Het tijdstip van nu, ISO met tijdzone. */
     private readonly nu: () => string,
   ) {}
+
+  /** Bestaat dit bericht hier? Alleen om te weten welk domein antwoordt; geen raadpleging. */
+  kent(gemeente: GemeenteId, id: string): Promise<boolean> {
+    return this.transacties.binnen(gemeente, async (opslag) => (await opslag.bericht(id)) !== undefined);
+  }
 
   /** De berichten over kinderen voor wie deze ouder nu mag handelen; een auditregel per bericht, ook als het wegvalt. */
   async lijst(ouder: Inwoner): Promise<JeugdberichtInDeLijst[]> {

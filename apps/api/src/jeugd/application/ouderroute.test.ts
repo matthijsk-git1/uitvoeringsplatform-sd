@@ -10,10 +10,12 @@ import type { NieuwePersoon } from '../../personen/application/personenopslag.js
 import { GEZAGSANTWOORDEN } from '../../personen/domain/gezag.js';
 import { parseBsn } from '../../personen/domain/koppelen.js';
 import { HmacKindsleutels } from '../adapters/kindsleutel.js';
+import type { Jeugdbesluit } from '../domain/besluit.js';
 import { EIGEN_JEUGDAANVRAAG_VELDEN, EigenJeugdaanvragen } from './eigen-jeugdaanvragen.js';
 import { GeheugenJeugdopslag } from './geheugen-jeugdopslag.testhulp.js';
 import type { Jeugddocument } from './jeugddocument.js';
 import { JeugddocumentenVoorDeOuder } from './jeugddocumenten-ouder.js';
+import { JEUGDBERICHT_IN_DE_LIJST_VELDEN, Jeugdberichten } from './jeugdberichten.js';
 import { JeugdaanvraagGeweigerd, JeugdhulpAanvragen } from './jeugdhulp-aanvragen.js';
 import { KinderenToetsen, NietBeschikbaar } from './kinderen-toetsen.js';
 import { KIND_VELDEN, KinderenTonen } from './kinderen-tonen.js';
@@ -46,6 +48,7 @@ let aanvragen: JeugdhulpAanvragen;
 let eigen: EigenJeugdaanvragen;
 let inhoud: GeheugenInhoudsopslag;
 let documenten: JeugddocumentenVoorDeOuder;
+let berichten: Jeugdberichten;
 
 const drager = (...accounts: ('karolien' | 'karel')[]) => accounts.map((a) => TESTINWONERS[a].persoonslijst);
 const zeg = (antwoord: Gezagsaanwijzing['antwoord'], ...accounts: ('karolien' | 'karel')[]) => {
@@ -94,6 +97,7 @@ beforeEach(() => {
   eigen = new EigenJeugdaanvragen(toets, opslag, () => nu);
   inhoud = new GeheugenInhoudsopslag();
   documenten = new JeugddocumentenVoorDeOuder(toets, opslag, inhoud, () => nu);
+  berichten = new Jeugdberichten(toets, opslag, () => nu);
 });
 
 const sleutelVanKyona = async (): Promise<string> => (await kinderen.toon(KAROLIEN))[0]?.sleutel ?? '';
@@ -113,6 +117,81 @@ async function aangevraagd(): Promise<{ id: string; ouder: string; jeugdige: str
 }
 const regels = () => opslag.audit.map(({ regel }) => regel);
 const uitkomsten = () => opslag.vaststellingen.map((v) => [v.handeling, v.antwoord, v.uitkomst]);
+
+describe('de berichten (R-037, R-043)', () => {
+  const audit = () => regels().map((r) => [r.handeling, r.objecttype, r.objectId, r.doel, r.namens]);
+  const DOEL = 'jeugd zaak volgen';
+
+  it('de ontvangstbevestiging staat als bericht klaar bij wie instemde, precies zoals op het scherm', async () => {
+    const { id, ouder, jeugdige } = await aangevraagd();
+    const [bericht] = await berichten.lijst(KAROLIEN);
+    expect(Object.keys(bericht ?? {})).toEqual(JEUGDBERICHT_IN_DE_LIJST_VELDEN);
+    expect(bericht).toMatchObject({ aanvraag: id, soort: 'ontvangstbevestiging', toegankelijkOp: nu });
+    const heel = await berichten.inzien(KAROLIEN, bericht?.id ?? '');
+    expect(heel).toMatchObject({ ...bericht, inhoud: { datumVanOntvangst: '2027-02-08' } });
+    expect(ouder).not.toBe('');
+    expect(Object.keys(heel)).not.toContain('persoon');
+    expect(audit()).toEqual([1, 2].map(() => ['raadplegen', 'jeugdbericht', bericht?.id, DOEL, jeugdige]));
+    // De link in de mail verraadt niets over de aanvraag.
+    expect(bericht?.id).not.toBe(id);
+  });
+
+  it('zonder instemming is er geen bericht', async () => {
+    await aanvragen.vraagAan(KAROLIEN, { ...invoer(await sleutelVanKyona()), instemmingPortaal: false });
+    expect(opslag.berichten).toEqual([]);
+    expect(await berichten.lijst(KAROLIEN)).toEqual([]);
+  });
+
+  it('een bericht van een ander, en een bericht dat niet bestaat: hetzelfde antwoord', async () => {
+    await aangevraagd();
+    const id = opslag.berichten[0]?.id ?? '';
+    opslag.personen.push(persoonsrij('P-karel', 'karel'));
+    zeg('gezamenlijk ouderlijk gezag', 'karolien', 'karel');
+    const fouten = [];
+    for (const welk of [id, 'bestaat-niet']) fouten.push(await berichten.inzien(KAREL, welk).catch((f: unknown) => f));
+    expect(fouten).toEqual([new NietBeschikbaar(), new NietBeschikbaar()]);
+    expect(regels().map((r) => [r.handeling, r.objectId])).toEqual([
+      ['raadplegen geweigerd', id],
+      ['raadplegen geweigerd', 'bestaat-niet'],
+    ]);
+    expect(await berichten.lijst(KAREL)).toEqual([]);
+    expect([await berichten.kent(VLIETDORP, id), await berichten.kent(VLIETDORP, 'bestaat-niet')]).toEqual([
+      true,
+      false,
+    ]);
+  });
+
+  it.each(['niet bereikbaar', 'voogdij'] as const)(
+    'V-J15: zegt de bron daarna "%s", dan is het bericht weg uit de lijst en doet de oude link niets',
+    async (antwoord) => {
+      const { jeugdige } = await aangevraagd();
+      const id = opslag.berichten[0]?.id ?? '';
+      zeg(antwoord);
+      expect(await berichten.lijst(KAROLIEN)).toEqual([]);
+      await expect(berichten.inzien(KAROLIEN, id)).rejects.toEqual(new NietBeschikbaar());
+      const geweigerd = ['raadplegen geweigerd', 'jeugdbericht', id, DOEL, jeugdige];
+      expect(audit()).toEqual([geweigerd, geweigerd]);
+      expect(opslag.vaststellingen.map((v) => v.handeling)).toEqual(['raadplegen', 'raadplegen']);
+    },
+  );
+
+  it('een medewerker is geen ouder', async () => {
+    const medewerker = { ...KAROLIEN, rollen: ['jeugdconsulent'] };
+    await expect(berichten.lijst(medewerker)).rejects.toBeInstanceOf(GeenInwoner);
+    await expect(berichten.inzien(medewerker, 'x')).rejects.toBeInstanceOf(GeenInwoner);
+  });
+
+  it('een bekendgemaakt besluit staat bij de eigen aanvraag, met het bericht', async () => {
+    const { id, ouder } = await aangevraagd();
+    const besluit = { dagtekening: '2027-03-15', bezwaarTot: '2027-04-26' } as Jeugdbesluit;
+    const basis = { aanvraag: id, persoon: ouder, toegankelijkOp: '2027-03-15T10:00:00.000Z' };
+    opslag.berichten.push({ ...basis, id: 'JB-2', soort: 'besluit', inhoud: besluit });
+    const verwacht = { besluit: { dagtekening: '2027-03-15', bericht: 'JB-2' } };
+    expect(await eigen.bekijk(KAROLIEN)).toMatchObject([verwacht]);
+    expect(await eigen.inzien(KAROLIEN, id)).toMatchObject(verwacht);
+    expect((await berichten.lijst(KAROLIEN)).map((b) => b.soort)).toEqual(['besluit', 'ontvangstbevestiging']);
+  });
+});
 
 describe('een gedeeld document (R-042)', () => {
   const PDF = new TextEncoder().encode('%PDF-1.7 synthetisch');

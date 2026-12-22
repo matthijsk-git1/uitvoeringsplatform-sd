@@ -830,6 +830,8 @@ Deze blokkeren alleen het genoemde onderdeel. Met synthetische gegevens kan de P
 
 ## Wat het bewijsrapport straks moet zeggen
 
+Het rapport staat in [`docs/reviews/2026-12-22-bewijsrapport-jeugd.md`](../reviews/2026-12-22-bewijsrapport-jeugd.md), met de classificatie na de bouw.
+
 Per onderdeel de classificatie voor en na de bouw, met het testresultaat en het aantal gewijzigde Wmo-regels. En wat er nodig is vóór een derde domein.
 
 Voorlopige hypothesen, niet onderzocht en niet gebouwd [A]:
@@ -883,5 +885,8 @@ Voorlopige hypothesen, niet onderzocht en niet gebouwd [A]:
 | 2026-12-22 | J9: een dossier van Jeugd krijgt de rekenregel van archief, met een eigen categorie en een later begin; de Wmo-regel is niet veranderd | Claude Code |
 | 2026-12-22 | J9: een gesloten dossier gaat niet meer open. Blokkeren en een laat antwoord van de aanbieder kunnen nog wel | Claude Code |
 | 2026-12-22 | J9: de taak over een kind van twaalf houdt het sluiten niet tegen, want die gaat nooit dicht | Claude Code |
+| 2026-12-22 | J10: de zestien scenario's gebruiken de testinwoners van J3 en J5; wie het gezag heeft, zet elk scenario zelf | Claude Code |
+| 2026-12-22 | J10: V-J15 (gezag weg vóór de mail) blijft een integratietest. Naast een draaiende kennisgever is dat moment niet vast te houden | Claude Code |
+| 2026-12-22 | J10: vijf scenario's lopen ook via de browser, één daarvan in het cluster. De concept-cases V-J1 tot en met V-J25 hebben elk een test; ze als golden case goedkeuren is een eigen stap, zoals bij stap 10 | Claude Code |
 | 2026-12-22 | Grens: verandert het gezag, dan merkt het systeem dat pas bij de volgende handeling. Een abonnement op wijzigingen in de BRP hoort niet bij deze route | Claude Code |
 | 2026-12-22 | Buiten de route, als vervolg: een verzoek van de aanbieder om de toewijzing te wijzigen (JW317), en de controle daarop. Start- en stopberichten staan al bij de grenzen | Claude Code |

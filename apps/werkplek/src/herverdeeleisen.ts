@@ -1,4 +1,5 @@
 import type { HERVERDEELREDENEN } from './bff/herverdelen';
+import type { Zaakwoord } from './teamnamen';
 
 // De velden van het formulier om te herverdelen (T2), en de tekst bij het veld voor elke reden die de API bij een 422
 // geeft (ADR-0028, aanvulling 2026-12-04: de fout als vaste waarde in `reden`). Een reden die hier niet staat, wordt
@@ -46,7 +47,12 @@ const FOUT_BIJ_VELD: Readonly<Record<Herverdeelfout, Veldfout<Veldnaam>>> = {
   },
 };
 
-/** Het veld en de tekst voor de reden van een 422 bij herverdelen, of `undefined` bij een onbekende reden. */
-export function foutBijHerverdelen(reden: string): Veldfout<Veldnaam> | undefined {
-  return Object.hasOwn(FOUT_BIJ_VELD, reden) ? FOUT_BIJ_VELD[reden as Herverdeelfout] : undefined;
+/**
+ * Het veld en de tekst voor de reden van een 422 bij herverdelen, of `undefined` bij een onbekende reden. De API van
+ * Jeugd geeft dezelfde redenen, over een aanvraag (R-041 van jeugd).
+ */
+export function foutBijHerverdelen(reden: string, woord: Zaakwoord = 'melding'): Veldfout<Veldnaam> | undefined {
+  if (!Object.hasOwn(FOUT_BIJ_VELD, reden)) return undefined;
+  const { veld, tekst } = FOUT_BIJ_VELD[reden as Herverdeelfout];
+  return { veld, tekst: tekst.replace('melding', woord) };
 }

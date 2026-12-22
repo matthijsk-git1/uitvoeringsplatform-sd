@@ -9,13 +9,16 @@ import { Mededeling } from '@uitvoeringsplatform/design-system/mededeling';
 import { Tabel } from '@uitvoeringsplatform/design-system/tabel';
 import { useCallback, useEffect, useState } from 'react';
 import { haalMijnTeams, type MijnTeams } from './bff/mijn-teams';
-import { haalTeamwerkvoorraad, type Teamwerkvoorraad } from './bff/teamwerkvoorraad';
+import { herverdeel } from './bff/herverdelen';
+import { haalTeamwerkvoorraad, type Teamwerkvoorraad, type Teamwerkvoorraadregel } from './bff/teamwerkvoorraad';
 import { type Afloop, HerverdeelFormulier, handelingVoor } from './HerverdeelFormulier';
+import { type Bericht, berichtNaAfloop } from './herverdeelbericht';
 import './herverdelen.css';
 import { datum } from './opmaak';
 import { alles, selecteer, Teamfilters } from './Teamfilters';
 import { teamnamen, zonderNamen } from './teamnamen';
 import { TermijnBadge } from './Termijn';
+import { useFocusNa } from './focus-na';
 import './overzicht.css';
 import './werkvoorraad.css';
 import './teamwerkvoorraad.css';
@@ -47,9 +50,6 @@ const KOLOMMEN = [
 /** De eigen teams: nog niet binnen, binnen, of niet op te halen. */
 type Teams = { soort: 'laden' } | { soort: 'binnen'; teams: MijnTeams } | { soort: 'fout' };
 
-/** Wat het scherm zegt na een handeling buiten het formulier. */
-type Bericht = { soort: 'bevestiging' | 'fout'; tekst: string } | undefined;
-
 /** Het ID van de knop van een regel, voor de focus na het formulier. */
 const knopId = (melding: string) => `herverdelen-${melding}`;
 
@@ -59,16 +59,17 @@ const formulierId = (melding: string) => `herverdelen-formulier-${melding}`;
 /** Het blok met wat het scherm na een handeling zegt; de focus gaat erheen als de regel er niet meer is. */
 const BERICHT_ID = 'herverdelen-bericht';
 
-/**
- * Zet na de volgende render de focus op het element met dit ID, zoals de knop van een regel die na het opnieuw
- * ophalen weer in de lijst staat (WCAG 2.4.3).
- */
-function useFocusNa(): (elementId: string) => void {
-  const [doel, zetDoel] = useState<{ elementId: string } | null>(null);
-  useEffect(() => {
-    if (doel) document.getElementById(doel.elementId)?.focus();
-  }, [doel]);
-  return useCallback((elementId: string) => zetDoel({ elementId }), []);
+/** Wat er met de termijn gebeurt als deze melding naar een ander gaat. */
+function gevolgVanHerverdelen(melding: Teamwerkvoorraadregel): string {
+  const termijn =
+    melding.status === 'afgerond'
+      ? 'De melding blijft afgerond.'
+      : melding.termijnstatus === 'onderzoek uitgevoerd'
+        ? 'Het onderzoek is al uitgevoerd.'
+        : melding.termijn === 'beslistermijn'
+          ? 'De beslistermijn loopt door.'
+          : 'De termijn van het onderzoek loopt door.';
+  return `De consulent krijgt een taak voor de overdracht. ${termijn}`;
 }
 
 export function TeamwerkvoorraadScherm({ peildatum }: { peildatum: string | undefined }) {
@@ -76,7 +77,7 @@ export function TeamwerkvoorraadScherm({ peildatum }: { peildatum: string | unde
   const [fout, zetFout] = useState(false);
   const [teams, zetTeams] = useState<Teams>({ soort: 'laden' });
   const [open, zetOpen] = useState<string | undefined>();
-  const [bericht, zetBericht] = useState<Bericht>();
+  const [bericht, zetBericht] = useState<Bericht | undefined>();
   const focusNa = useFocusNa();
   const [keuze, zetKeuze] = useState(alles);
   const [pagina, zetPagina] = useState(0);
@@ -142,47 +143,14 @@ export function TeamwerkvoorraadScherm({ peildatum }: { peildatum: string | unde
       lijst && keuze.team && !lijst.meldingen.some((m) => m.team === keuze.team) ? { ...keuze, team: '' } : keuze;
     zetKeuze(filters);
 
-    const opgehaald = lijst !== undefined;
-    if (uitkomst.soort === 'herverdeeld') {
-      zetBericht({
-        soort: 'bevestiging',
-        tekst: `Melding ${melding} is toegewezen aan ${namen?.consulent(uitkomst.consulent) ?? 'een consulent'}.`,
-      });
-    } else if (uitkomst.soort === 'niet gevonden') {
-      zetBericht({
-        soort: 'fout',
-        tekst:
-          `${gedaan === 'toegewezen' ? 'Toewijzen' : 'Herverdelen'} van melding ${melding} is geweigerd: de melding ` +
-          'ligt niet (meer) bij een team waarvan je teamleider bent, of de gekozen consulent is geen consulent in ' +
-          (opgehaald
-            ? 'dat team. De lijst is opnieuw opgehaald.'
-            : 'dat team. De lijst kon niet opnieuw worden opgehaald; wat er staat, kan verouderd zijn.'),
-      });
-    } else if (uitkomst.soort === 'veranderd') {
-      // Besluit 11: de lijst was verouderd. Er is niets gewijzigd; de nieuwe lijst laat zien bij wie ze nu ligt.
-      zetBericht({
-        soort: 'fout',
-        tekst:
-          `${gedaan === 'toegewezen' ? 'Toewijzen' : 'Herverdelen'} van melding ${melding} is niet gedaan: de melding ` +
-          'ligt intussen bij een andere consulent. ' +
-          (opgehaald
-            ? actueel
-              ? 'De lijst is opnieuw opgehaald. Huidige toewijzing: ' +
-                (namen ?? zonderNamen).toegewezen(actueel.toegewezenAan) +
-                '.'
-              : 'De melding staat niet meer in je teamwerkvoorraad.'
-            : 'De lijst kon niet opnieuw worden opgehaald; vernieuw de pagina voordat je het opnieuw probeert.'),
-      });
-    } else {
-      zetBericht({
-        soort: 'fout',
-        tekst:
-          `Het is niet zeker of melding ${melding} is ${gedaan}: er kwam geen duidelijk antwoord. ` +
-          (opgehaald
-            ? 'De lijst is opnieuw opgehaald; kijk daar eerst voordat je het opnieuw probeert.'
-            : 'De lijst kon ook niet opnieuw worden opgehaald; vernieuw de pagina voordat je het opnieuw probeert.'),
-      });
-    }
+    zetBericht(
+      berichtNaAfloop(
+        { woord: 'melding', id: melding, gedaan, lijst: 'je teamwerkvoorraad' },
+        uitkomst,
+        lijst && { ligtBij: actueel && (namen ?? zonderNamen).toegewezen(actueel.toegewezenAan) },
+        namen,
+      ),
+    );
     // Behoud de selectie. Volg de regel als die door de nieuwe volgorde op een andere pagina staat.
     const nieuw = selecteer(lijst?.meldingen ?? regels, filters);
     const index = nieuw.findIndex((m) => m.id === melding);
@@ -323,7 +291,11 @@ export function TeamwerkvoorraadScherm({ peildatum }: { peildatum: string | unde
                       onder: namen && open === m.id && (
                         <HerverdeelFormulier
                           id={formulierId(m.id)}
-                          melding={m}
+                          zaak={m}
+                          woord="melding"
+                          verstuur={herverdeel}
+                          metReden
+                          gevolg={gevolgVanHerverdelen(m)}
                           namen={namen}
                           bezig={bezig}
                           zetBezig={zetBezig}

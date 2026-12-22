@@ -15,6 +15,13 @@ export const herverdeeldSchema = z.object({ melding: z.string(), consulent: z.st
 
 export type Herverdeeld = z.infer<typeof herverdeeldSchema>;
 
+/** Bij wie de zaak nu ligt: bij de Wmo een melding, bij Jeugd een aanvraag. */
+export interface TeVerdelenZaak {
+  id: string;
+  team: string;
+  toegewezenAan: string | null;
+}
+
 export interface Herverdeelinvoer {
   /** Het interne ID van de consulent bij wie de melding lag in de lijst die het scherm toonde, of null (niemand). */
   van: string | null;
@@ -26,7 +33,7 @@ export interface Herverdeelinvoer {
 }
 
 export type Herverdeling =
-  | { soort: 'herverdeeld'; herverdeeld: Herverdeeld }
+  | { soort: 'herverdeeld'; consulent: string }
   /** Geen teamleider van het team, de melding bestaat niet, of de consulent zit niet in het team (404, GC-046). */
   | { soort: 'niet gevonden' }
   /**
@@ -56,14 +63,22 @@ function lichaam({ van, naar, reden, toelichting }: Herverdeelinvoer): Record<st
   };
 }
 
+/** Herverdeelt de melding, of wijst een melding zonder consulent toe. */
+export const herverdeel = (melding: string, invoer: Herverdeelinvoer): Promise<Herverdeling> =>
+  stuurToewijzing(`/api/meldingen/${encodeURIComponent(melding)}/herverdelen`, invoer, herverdeeldSchema);
+
 /**
- * Herverdeelt de melding, of wijst een melding zonder consulent toe. Een weigering die het scherm niet apart noemt,
- * gooit `BffFout`.
+ * Stuurt een toewijzing naar deze route. De routes van de Wmo en van Jeugd (`./jeugd.ts`) vragen dezelfde velden en
+ * weigeren op dezelfde manier. Een weigering die het scherm niet apart noemt, gooit `BffFout`.
  */
-export async function herverdeel(melding: string, invoer: Herverdeelinvoer): Promise<Herverdeling> {
+export async function stuurToewijzing(
+  pad: string,
+  invoer: Herverdeelinvoer,
+  schema: z.ZodType<{ consulent: string }>,
+): Promise<Herverdeling> {
   let antwoord: Response;
   try {
-    antwoord = await fetch(`/api/meldingen/${encodeURIComponent(melding)}/herverdelen`, {
+    antwoord = await fetch(pad, {
       method: 'POST',
       headers: { ...CSRF, 'content-type': 'application/json' },
       body: JSON.stringify(lichaam(invoer)),
@@ -78,7 +93,7 @@ export async function herverdeel(melding: string, invoer: Herverdeelinvoer): Pro
   if (antwoord.status === 503) return { soort: 'bezet', opnieuwNa: opnieuwNa(antwoord) };
   if (antwoord.status === 422) return { soort: 'ongeldig', reden: await redenVan422(antwoord) };
   if (!antwoord.ok) throw new BffFout(antwoord.status);
-  const herverdeeld = herverdeeldSchema.safeParse(await antwoord.json().catch(() => null));
+  const herverdeeld = schema.safeParse(await antwoord.json().catch(() => null));
   // Geslaagd, maar niet te lezen: de API deed het wel; het scherm zegt dat het niet zeker is en laadt de lijst.
-  return herverdeeld.success ? { soort: 'herverdeeld', herverdeeld: herverdeeld.data } : { soort: 'onzeker' };
+  return herverdeeld.success ? { soort: 'herverdeeld', consulent: herverdeeld.data.consulent } : { soort: 'onzeker' };
 }

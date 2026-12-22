@@ -9,8 +9,8 @@ import { Tabel } from '@uitvoeringsplatform/design-system/tabel';
 import { useEffect, useState } from 'react';
 import { haalJeugdwerkvoorraad, type Jeugdwerkvoorraad, pakJeugdaanvraagOp } from './bff/jeugd';
 import { useFocusNa } from './focus-na';
-import { JEUGDTAAK } from './JeugdGezag';
-import { datum, datumOfOnbekend } from './opmaak';
+import { JEUGDTAAK } from './JeugdTaken';
+import { datum, datumOfOnbekend, standVanJeugdwerk } from './opmaak';
 import './overzicht.css';
 import './werkvoorraad.css';
 
@@ -84,7 +84,9 @@ export function JeugdwerkvoorraadScherm() {
             <Paragraph>Er zijn geen aanvragen voor jeugdhulp aan jou toegewezen.</Paragraph>
           ) : (
             <>
-              <p className="werkvoorraad__volgorde">Op volgorde van de uiterste datum van het besluit.</p>
+              <p className="werkvoorraad__volgorde">
+                Op volgorde van de uiterste datum van het besluit; wat al besloten is, staat onderaan.
+              </p>
               <Tabel
                 variant="overzicht"
                 bijschrift="Werkvoorraad Jeugd: aanvragen op volgorde van de uiterste datum van het besluit"
@@ -102,7 +104,7 @@ export function JeugdwerkvoorraadScherm() {
                     </time>,
                     datumOfOnbekend(a.beslissing.einddatum),
                     <span key="stand" className="werkvoorraad__status">
-                      {a.stand}
+                      {standVanJeugdwerk(a.stand, a.besluit === 'bekendgemaakt')}
                     </span>,
                     a.taken.length === 0 ? 'geen' : a.taken.map((taak) => JEUGDTAAK[taak].naam).join(', '),
                     a.stand === 'toegewezen' && (

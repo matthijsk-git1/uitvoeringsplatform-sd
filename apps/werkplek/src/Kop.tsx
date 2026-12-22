@@ -26,6 +26,7 @@ const LINKS: readonly { tekst: string; pad: string; rol: string | readonly strin
   { tekst: 'Teams en medewerkers', pad: '/beheer', rol: 'beheerder' },
   { tekst: 'Mijn werkvoorraad', pad: '/jeugd', rol: 'jeugdconsulent', domein: 'Jeugd' },
   { tekst: 'Teamwerkvoorraad', pad: '/jeugd/team', rol: 'jeugdteamleider', domein: 'Jeugd' },
+  { tekst: 'Besluiten', pad: '/jeugd/besluiten', rol: 'jeugdbesluitvormer', domein: 'Jeugd' },
 ];
 
 const domeinVan = (link: { domein?: Domein }): Domein => link.domein ?? 'Wmo';

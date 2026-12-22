@@ -688,6 +688,10 @@ Is de Chromium van Playwright daar een andere versie dan het pakket vraagt, kies
 
 ![Werkvoorraad Jeugd, JA-1 opgepakt: het bericht erboven, en de aanvraag is in behandeling, zonder knop](werkplek/jeugd-werkvoorraad--opgepakt.png)
 
+#### Een aanvraag waarover al is besloten staat onderaan, met de taken die nog open zijn
+
+![Werkvoorraad Jeugd, Een aanvraag waarover al is besloten staat onderaan, met de taken die nog open zijn](werkplek/jeugd-werkvoorraad--besloten.png)
+
 #### Er is geen aanvraag aan jou toegewezen
 
 ![Werkvoorraad Jeugd, Er is geen aanvraag aan jou toegewezen](werkplek/jeugd-werkvoorraad--leeg.png)
@@ -733,6 +737,26 @@ Is de Chromium van Playwright daar een andere versie dan het pakket vraagt, kies
 #### De ouder is geblokkeerd, en het kind is intussen twaalf
 
 ![Aanvraag jeugdhulp, De ouder is geblokkeerd, en het kind is intussen twaalf](werkplek/jeugd-aanvraag--geblokkeerd.png)
+
+#### De woonplaats van het kind vastleggen: waar, en waarop dat rust (R-047)
+
+![Aanvraag jeugdhulp, De woonplaats van het kind vastleggen: waar, en waarop dat rust (R-047)](werkplek/jeugd-aanvraag--woonplaats-vastleggen.png)
+
+#### De woonplaats vastgelegd in deze gemeente: niets houdt het aanbieden daarop nog tegen
+
+![Aanvraag jeugdhulp, De woonplaats vastgelegd in deze gemeente: niets houdt het aanbieden daarop nog tegen](werkplek/jeugd-aanvraag--woonplaats-vastgelegd.png)
+
+#### Het kind heeft zijn woonplaats in een andere gemeente: deze gemeente kan niet besluiten
+
+![Aanvraag jeugdhulp, Het kind heeft zijn woonplaats in een andere gemeente: deze gemeente kan niet besluiten](werkplek/jeugd-aanvraag--andere-gemeente.png)
+
+#### Het besluit is bekendgemaakt: twee taken die de consulent zelf afsluit
+
+![Aanvraag jeugdhulp, Het besluit is bekendgemaakt: twee taken die de consulent zelf afsluit](werkplek/jeugd-aanvraag--na-het-besluit.png)
+
+#### Eén taak afgehandeld: de bevestiging, en de andere blijft staan
+
+![Aanvraag jeugdhulp, Eén taak afgehandeld: de bevestiging, en de andere blijft staan](werkplek/jeugd-aanvraag--taak-afgehandeld.png)
 
 #### Niet aan jou toegewezen, of het nummer bestaat niet: dezelfde zin
 
@@ -831,6 +855,84 @@ Is de Chromium van Playwright daar een andere versie dan het pakket vraagt, kies
 #### Niet aan jou toegewezen, of het nummer bestaat niet
 
 ![Documenten jeugdhulp, Niet aan jou toegewezen, of het nummer bestaat niet](werkplek/jeugd-documenten--niet-gevonden.png)
+
+### Besluit voorbereiden (jeugd)
+
+#### Nog niets opgeslagen: wat er nog moet, ook in de beoordeling en bij de woonplaats
+
+![Besluit voorbereiden (jeugd), Nog niets opgeslagen: wat er nog moet, ook in de beoordeling en bij de woonplaats](werkplek/jeugd-besluit--leeg.png)
+
+#### Alles ingevuld en opgeslagen: aanbieden kan
+
+![Besluit voorbereiden (jeugd), Alles ingevuld en opgeslagen: aanbieden kan](werkplek/jeugd-besluit--concept.png)
+
+#### De einddatum ligt voor de ingangsdatum: de API weigert (422) en dat staat bij het veld
+
+![Besluit voorbereiden (jeugd), De einddatum ligt voor de ingangsdatum: de API weigert (422) en dat staat bij het veld](werkplek/jeugd-besluit--fout-bij-veld.png)
+
+#### Aangeboden: een ander stelt het vast
+
+![Besluit voorbereiden (jeugd), Aangeboden: een ander stelt het vast](werkplek/jeugd-besluit--aangeboden.png)
+
+#### Aanbieden geweigerd: het kind heeft zijn woonplaats in een andere gemeente
+
+![Besluit voorbereiden (jeugd), Aanbieden geweigerd: het kind heeft zijn woonplaats in een andere gemeente](werkplek/jeugd-besluit--niet-aangeboden.png)
+
+#### Intussen in een ander scherm opgeslagen (409): wat hier is geschreven blijft staan
+
+![Besluit voorbereiden (jeugd), Intussen in een ander scherm opgeslagen (409): wat hier is geschreven blijft staan](werkplek/jeugd-besluit--veranderd.png)
+
+#### Het besluit zoals de ouder het kreeg, om te lezen
+
+![Besluit voorbereiden (jeugd), Het besluit zoals de ouder het kreeg, om te lezen](werkplek/jeugd-besluit--bekendgemaakt.png)
+
+#### Niet aan jou toegewezen, of het nummer bestaat niet: dezelfde zin
+
+![Besluit voorbereiden (jeugd), Niet aan jou toegewezen, of het nummer bestaat niet: dezelfde zin](werkplek/jeugd-besluit--niet-gevonden.png)
+
+### Besluiten Jeugd
+
+#### Twee besluiten, wat het eerst besloten moet zijn bovenaan
+
+![Besluiten Jeugd, Twee besluiten, wat het eerst besloten moet zijn bovenaan](werkplek/jeugd-besluiten--vol.png)
+
+#### Er wacht niets
+
+![Besluiten Jeugd, Er wacht niets](werkplek/jeugd-besluiten--leeg.png)
+
+#### De lijst is niet op te halen: een fout, geen lege lijst
+
+![Besluiten Jeugd, De lijst is niet op te halen: een fout, geen lege lijst](werkplek/jeugd-besluiten--niet-opgehaald.png)
+
+### Besluit vaststellen (jeugd)
+
+#### Wat de consulent voorstelt, de beoordeling, het gezag en de woonplaats
+
+![Besluit vaststellen (jeugd), Wat de consulent voorstelt, de beoordeling, het gezag en de woonplaats](werkplek/jeugd-vaststellen--te-lezen.png)
+
+#### De vraag vooraf: vaststellen kan niet worden teruggedraaid
+
+![Besluit vaststellen (jeugd), De vraag vooraf: vaststellen kan niet worden teruggedraaid](werkplek/jeugd-vaststellen--bevestigen.png)
+
+#### Vastgesteld en bekendgemaakt, met de dagtekening en de laatste dag voor bezwaar
+
+![Besluit vaststellen (jeugd), Vastgesteld en bekendgemaakt, met de dagtekening en de laatste dag voor bezwaar](werkplek/jeugd-vaststellen--bekendgemaakt.png)
+
+#### Na het aanbieden kwam er bezwaar van de andere ouder: geen knop
+
+![Besluit vaststellen (jeugd), Na het aanbieden kwam er bezwaar van de andere ouder: geen knop](werkplek/jeugd-vaststellen--bezwaar.png)
+
+#### De gezagsbron zegt nu dat de ouder geen gezag heeft (422): niets vastgesteld
+
+![Besluit vaststellen (jeugd), De gezagsbron zegt nu dat de ouder geen gezag heeft (422): niets vastgesteld](werkplek/jeugd-vaststellen--geen-gezag-meer.png)
+
+#### Intussen bekendgemaakt, of weer bij de consulent (409)
+
+![Besluit vaststellen (jeugd), Intussen bekendgemaakt, of weer bij de consulent (409)](werkplek/jeugd-vaststellen--wacht-niet-meer.png)
+
+#### Niet aangeboden, of het nummer bestaat niet: dezelfde zin
+
+![Besluit vaststellen (jeugd), Niet aangeboden, of het nummer bestaat niet: dezelfde zin](werkplek/jeugd-vaststellen--niet-gevonden.png)
 
 ### Contactmoment
 

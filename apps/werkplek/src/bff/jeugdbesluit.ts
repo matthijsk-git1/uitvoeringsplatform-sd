@@ -1,0 +1,181 @@
+import { z } from 'zod';
+import { json } from './basis';
+import {
+  aanvragerSchema,
+  andereOuderSchema,
+  beslissingSchema,
+  besluitstandSchema,
+  gezagSchema,
+  jeugdaanvraagPad,
+  kindSchema,
+  woonplaatsSchema,
+} from './jeugd';
+import { beoordelingsdelenSchema } from './jeugdbeoordeling';
+import { type Jeugdhandeling, stuurHandeling } from './jeugdhandeling';
+
+// Het besluit bij een aanvraag voor jeugdhulp (R-043 van jeugd): de jeugdconsulent bereidt het voor en biedt het aan
+// (`/api/jeugd/aanvragen/:id/besluit`), de jeugdbesluitvormer stelt het vast en maakt het bekend (`/api/jeugd/besluiten`).
+// De motivering is vrije tekst over een kind: nooit in browseropslag of in een log. De stand, wat ontbreekt en wat er in de
+// weg staat, komen uit de API.
+
+/** De lijsten van iJw 3.2 (`apps/api/src/jeugd/domain/besluit.ts`); een andere waarde weigert de API (422). */
+export const EENHEDEN = ['minuut', 'uur', 'etmaal', 'dagdeel', 'stuks (output)', 'euro', 'stuks (inspanning)'] as const;
+export const FREQUENTIES = ['per dag', 'per week', 'per maand', 'totaal'] as const;
+/** De grens van de API, hier alleen voor de uitleg. */
+export const MOTIVERING_MAX = 10_000;
+
+const inhoud = {
+  aanbieder: z.string().nullable(),
+  motivering: z.string().nullable(),
+  ingangsdatum: z.string().nullable(),
+  einddatum: z.string().nullable(),
+  omvang: z
+    .object({
+      volume: z.number().nullable(),
+      eenheid: z.enum(EENHEDEN).nullable(),
+      frequentie: z.enum(FREQUENTIES).nullable(),
+    })
+    .strict(),
+};
+
+/** Wat het systeem invult; niemand verandert het in de werkplek. */
+const vastSchema = z
+  .object({
+    wettelijkVoorschrift: z.string(),
+    rechtsmiddelen: z.string(),
+    /** Null als de gemeente het nog niet heeft ingesteld; vaststellen kan dan niet. */
+    namens: z.string().nullable(),
+    mandaatbesluit: z.string().nullable(),
+  })
+  .strict();
+
+/** Het besluit zoals het is bekendgemaakt: een momentopname. */
+const bekendgemaaktBesluitSchema = z
+  .object({
+    sjabloonversie: z.string(),
+    dagtekening: z.string(),
+    aanvraagdatum: z.string(),
+    voorziening: z.string(),
+    kind: z.string(),
+    aanbieder: z.string(),
+    besluit: z.string(),
+    ingangsdatum: z.string(),
+    einddatum: z.string(),
+    omvang: z.object({ volume: z.number(), eenheid: z.string(), frequentie: z.string() }).strict(),
+    motivering: z.string(),
+    wettelijkVoorschrift: z.string(),
+    rechtsmiddelen: z.string(),
+    bezwaarTot: z.string(),
+    namens: z.string(),
+    mandaatbesluit: z.string(),
+  })
+  .strict();
+
+/** `BESLUIT_VOORBEREIDEN_VELDEN` in de API. */
+export const jeugdbesluitVoorbereidenSchema = z
+  .object({
+    aanvraag: z.string(),
+    stand: besluitstandSchema,
+    /** 0 als er nog niets is opgeslagen. */
+    versie: z.number().int().nonnegative(),
+    opgeslagenOp: z.string().nullable(),
+    aanbieders: z.array(z.object({ id: z.string(), naam: z.string() }).strict()),
+    ...inhoud,
+    vast: vastSchema,
+    ontbreekt: z.array(z.string()),
+    beoordelingOntbreekt: z.array(z.string()),
+    woonplaatsHoudtTegen: woonplaatsSchema.shape.houdtTegen,
+    besluit: bekendgemaaktBesluitSchema.nullable(),
+  })
+  .strict();
+
+const regelSchema = z
+  .object({
+    id: z.string(),
+    voorziening: z.string(),
+    datumVanOntvangst: z.string(),
+    beslissing: beslissingSchema,
+  })
+  .strict();
+export const jeugdbesluitenSchema = z.array(regelSchema);
+
+/** `JEUGDBESLUIT_TER_VASTSTELLING_VELDEN` in de API; de aanbieder is hier een naam. */
+export const jeugdbesluitTerVaststellingSchema = regelSchema
+  .extend({
+    versie: z.number().int(),
+    concept: z.object({ ...inhoud, aanbieder: z.string() }).strict(),
+    vast: vastSchema,
+    beoordeling: beoordelingsdelenSchema,
+    kind: kindSchema,
+    aanvrager: aanvragerSchema,
+    gezag: gezagSchema,
+    andereOuder: andereOuderSchema,
+    woonplaats: woonplaatsSchema,
+    /** Waarom vaststellen nu niet kan; een vaste reden, of null. Het gezag van dit moment staat er niet in. */
+    houdtTegen: z.string().nullable(),
+  })
+  .strict();
+
+export const jeugdbesluitBekendgemaaktSchema = z
+  .object({ id: z.string(), dagtekening: z.string(), bezwaarTot: z.string() })
+  .strict();
+
+export type JeugdbesluitVoorbereiden = z.infer<typeof jeugdbesluitVoorbereidenSchema>;
+export type Jeugdbesluiten = z.infer<typeof jeugdbesluitenSchema>;
+export type JeugdbesluitTerVaststelling = z.infer<typeof jeugdbesluitTerVaststellingSchema>;
+export type JeugdbesluitBekendgemaakt = z.infer<typeof jeugdbesluitBekendgemaaktSchema>;
+export type BekendgemaaktBesluit = z.infer<typeof bekendgemaaktBesluitSchema>;
+export type VasteTekst = z.infer<typeof vastSchema>;
+
+/** Wat de consulent invult; leeg mag. */
+export interface Besluitinvoer {
+  aanbieder: string;
+  motivering: string;
+  ingangsdatum: string;
+  einddatum: string;
+  omvang: { volume: number | null; eenheid: string; frequentie: string };
+}
+
+const pad = (aanvraag: string) => `${jeugdaanvraagPad(aanvraag)}/besluit`;
+const terVaststelling = (aanvraag: string) => `/api/jeugd/besluiten/${encodeURIComponent(aanvraag)}`;
+
+/** De laatste versie; undefined als de aanvraag niet bestaat of niet aan jou is toegewezen (404). */
+export async function haalBesluitVoorbereiden(aanvraag: string): Promise<JeugdbesluitVoorbereiden | undefined> {
+  const antwoord = await fetch(pad(aanvraag));
+  if (antwoord.status === 404) return undefined;
+  return json(antwoord, jeugdbesluitVoorbereidenSchema);
+}
+
+/** Slaat een nieuwe versie op; `versie` is de versie die het scherm toonde. */
+export const slaBesluitOp = (
+  aanvraag: string,
+  versie: number,
+  invoer: Besluitinvoer,
+): Promise<Jeugdhandeling<JeugdbesluitVoorbereiden>> =>
+  stuurHandeling('PUT', pad(aanvraag), { versie, ...invoer }, jeugdbesluitVoorbereidenSchema);
+
+export const biedBesluitAan = (aanvraag: string, versie: number): Promise<Jeugdhandeling<JeugdbesluitVoorbereiden>> =>
+  stuurHandeling('POST', `${pad(aanvraag)}/aanbieden`, { versie }, jeugdbesluitVoorbereidenSchema);
+
+/** Wat nu op vaststellen wacht; een auditregel per aanvraag met het doel `jeugdbesluit nemen`. */
+export async function haalJeugdbesluiten(): Promise<Jeugdbesluiten> {
+  return json(await fetch('/api/jeugd/besluiten'), jeugdbesluitenSchema);
+}
+
+/**
+ * Eén besluit ter vaststelling. `weg`: het is al bekendgemaakt of ligt weer bij de consulent (409); undefined als het er voor
+ * jou niet is (404).
+ */
+export async function haalJeugdbesluit(aanvraag: string): Promise<JeugdbesluitTerVaststelling | 'weg' | undefined> {
+  const antwoord = await fetch(terVaststelling(aanvraag));
+  if (antwoord.status === 404) return undefined;
+  if (antwoord.status === 409) return 'weg';
+  return json(antwoord, jeugdbesluitTerVaststellingSchema);
+}
+
+/** Vaststellen en bekendmaken in één handeling; de API vraagt dan opnieuw wie het gezag heeft. */
+export const stelJeugdbesluitVast = (
+  aanvraag: string,
+  versie: number,
+): Promise<Jeugdhandeling<JeugdbesluitBekendgemaakt>> =>
+  stuurHandeling('POST', `${terVaststelling(aanvraag)}/vaststellen`, { versie }, jeugdbesluitBekendgemaaktSchema);

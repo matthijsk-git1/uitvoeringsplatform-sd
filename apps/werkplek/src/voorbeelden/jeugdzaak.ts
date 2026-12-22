@@ -16,6 +16,7 @@ export const jeugdzaak: Jeugdzaak = {
       'De gemeente beslist uiterlijk op 5 april 2027: acht weken na de aanvraag van 8 februari 2027 (Algemene wet bestuursrecht, art. 4:13).',
   },
   stand: 'toegewezen',
+  besluit: 'geen concept',
   taken: [],
   hulpvraag: 'Mijn kind slaapt slecht en wil niet naar school. (synthetisch)',
   kind: { naam: 'Kai Synthetisch', leeftijd: 7 },
@@ -23,6 +24,7 @@ export const jeugdzaak: Jeugdzaak = {
   gezag: { antwoord: 'eenhoofdig ouderlijk gezag', op: '2027-02-08T09:15:00.000Z' },
   andereOuder: { nodig: false, houdtTegen: null, uitkomsten: [] },
   blokkade: null,
+  woonplaats: { houdtTegen: 'woonplaats niet vastgelegd', vastgelegd: null },
 };
 
 export const jeugdzaakInBehandeling: Jeugdzaak = { ...jeugdzaak, stand: 'in behandeling' };
@@ -71,4 +73,33 @@ export const jeugdzaakGeblokkeerd: Jeugdzaak = {
   taken: ['kind twaalf geworden'],
   kind: { naam: 'Kai Synthetisch', leeftijd: 12 },
   blokkade: { reden: 'uitspraak nog niet in de bron', sinds: '2027-02-12T14:20:00.000Z' },
+};
+
+export const jeugdzaakMetWoonplaats: Jeugdzaak = {
+  ...jeugdzaakInBehandeling,
+  woonplaats: {
+    houdtTegen: null,
+    vastgelegd: { uitkomst: 'in deze gemeente', grond: 'woonadres', vastgelegdOp: '2027-02-16T09:20:00.000Z' },
+  },
+};
+
+/** Een andere gemeente is verantwoordelijk: deze gemeente kan niet besluiten. */
+export const jeugdzaakInAndereGemeente: Jeugdzaak = {
+  ...jeugdzaakInBehandeling,
+  woonplaats: {
+    houdtTegen: 'woonplaats in een andere gemeente',
+    vastgelegd: {
+      uitkomst: 'in een andere gemeente',
+      grond: 'woonadres voor het verblijf',
+      vastgelegdOp: '2027-02-16T09:20:00.000Z',
+    },
+  },
+};
+
+/** Na het besluit, bij gezamenlijk gezag: twee taken die de consulent zelf afsluit. */
+export const jeugdzaakNaHetBesluit: Jeugdzaak = {
+  ...jeugdzaakZonderBezwaar,
+  besluit: 'bekendgemaakt',
+  taken: ['bevoegdheid veranderd', 'bekendmaking aan de andere ouder'],
+  woonplaats: jeugdzaakMetWoonplaats.woonplaats,
 };

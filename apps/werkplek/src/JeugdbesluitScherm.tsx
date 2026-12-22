@@ -1,0 +1,319 @@
+import { Button } from '@nl-design-system-candidate/button-react';
+import '@nl-design-system-candidate/button-css/button.css';
+import { Heading } from '@nl-design-system-candidate/heading-react/css';
+import { Link } from '@nl-design-system-candidate/link-react/css';
+import { Paragraph } from '@nl-design-system-candidate/paragraph-react/css';
+import { Kaart } from '@uitvoeringsplatform/design-system/kaart';
+import { Keuzelijst } from '@uitvoeringsplatform/design-system/keuzelijst';
+import { Mededeling } from '@uitvoeringsplatform/design-system/mededeling';
+import { Veld, type Veldkoppeling } from '@uitvoeringsplatform/design-system/veld';
+import { type FormEvent, type ReactNode, useEffect, useState } from 'react';
+import type { Besluitstand } from './bff/jeugd';
+import {
+  biedBesluitAan,
+  type Besluitinvoer,
+  EENHEDEN,
+  FREQUENTIES,
+  haalBesluitVoorbereiden,
+  type JeugdbesluitVoorbereiden,
+  MOTIVERING_MAX,
+  slaBesluitOp,
+} from './bff/jeugdbesluit';
+import type { Jeugdhandeling } from './bff/jeugdhandeling';
+import { useFocusNa } from './focus-na';
+import { BekendgemaaktJeugdbesluit, VasteDelen } from './Jeugdbesluitdelen';
+import { waaromNietVaststellen, weigering } from './jeugdeisen';
+import { tijdstip } from './opmaak';
+import './verslag.css';
+
+// Het besluit voorbereiden (R-043 van jeugd): de jeugdconsulent vult het concept in, slaat het op en biedt het aan. Een ander
+// stelt het vast (`./JeugdVaststellenScherm.tsx`). Een nieuwe versie trekt een eerdere aanbieding in. De API zegt wat ontbreekt
+// en wat er in de weg staat; het scherm rekent niets uit. Vrije tekst over een kind: niets in browseropslag of in een log.
+
+type Stand =
+  | { soort: 'laden' }
+  | { soort: 'gevonden'; besluit: JeugdbesluitVoorbereiden }
+  | { soort: 'niet gevonden' }
+  | { soort: 'fout' };
+
+const BERICHT = 'jeugdbesluit-bericht';
+
+const STANDEN: Record<Besluitstand, string> = {
+  'geen concept': 'Er is nog niets opgeslagen.',
+  concept: 'Het concept is opgeslagen en nog niet aangeboden.',
+  'wacht op vaststellen':
+    'Het besluit is aangeboden en wacht op vaststellen. Sla je iets anders op, dan bied je het daarna opnieuw aan.',
+  bekendgemaakt: 'Het besluit is vastgesteld en bekendgemaakt.',
+};
+
+type Formulier = Omit<Besluitinvoer, 'omvang'> & { volume: string; eenheid: string; frequentie: string };
+type Veldnaam = keyof Formulier;
+
+const formulierVan = (b: JeugdbesluitVoorbereiden): Formulier => ({
+  aanbieder: b.aanbieder ?? '',
+  ingangsdatum: b.ingangsdatum ?? '',
+  einddatum: b.einddatum ?? '',
+  volume: b.omvang.volume === null ? '' : String(b.omvang.volume),
+  eenheid: b.omvang.eenheid ?? '',
+  frequentie: b.omvang.frequentie ?? '',
+  motivering: b.motivering ?? '',
+});
+
+/** De fouten van de API (`Besluitfout`), bij het veld waar ze over gaan. */
+const VELDFOUTEN: Readonly<Record<string, { veld: Veldnaam; tekst: string }>> = {
+  'onbekende aanbieder': { veld: 'aanbieder', tekst: 'Kies een aanbieder uit de lijst.' },
+  'motivering te lang': { veld: 'motivering', tekst: `De motivering is langer dan ${MOTIVERING_MAX} tekens.` },
+  'ingangsdatum is geen datum': { veld: 'ingangsdatum', tekst: 'Vul een bestaande dag in.' },
+  'einddatum is geen datum': { veld: 'einddatum', tekst: 'Vul een bestaande dag in.' },
+  'einddatum voor de ingangsdatum': { veld: 'einddatum', tekst: 'De einddatum ligt voor de ingangsdatum.' },
+  'volume is geen positief geheel getal': { veld: 'volume', tekst: 'Vul een heel getal in van 1 tot en met 9999.' },
+  'eenheid staat niet in de lijst': { veld: 'eenheid', tekst: 'Kies een eenheid uit de lijst.' },
+  'frequentie staat niet in de lijst': { veld: 'frequentie', tekst: 'Kies een frequentie uit de lijst.' },
+};
+const veldfoutVan = (reden: string) => (Object.hasOwn(VELDFOUTEN, reden) ? VELDFOUTEN[reden] : undefined);
+const VOLUME_FOUT = 'volume is geen positief geheel getal';
+
+export function JeugdbesluitScherm({ id }: { id: string }) {
+  const [stand, zetStand] = useState<Stand>({ soort: 'laden' });
+
+  useEffect(() => {
+    let actief = true;
+    haalBesluitVoorbereiden(id).then(
+      (b) => actief && zetStand(b ? { soort: 'gevonden', besluit: b } : { soort: 'niet gevonden' }),
+      () => actief && zetStand({ soort: 'fout' }),
+    );
+    return () => {
+      actief = false;
+    };
+  }, [id]);
+
+  return (
+    <>
+      <Paragraph>
+        <Link href={`/jeugd/aanvragen/${encodeURIComponent(id)}`}>Terug naar de aanvraag</Link>
+      </Paragraph>
+      <Heading level={1}>Besluit bij aanvraag {id}</Heading>
+      {stand.soort === 'laden' && <Paragraph>Bezig met laden…</Paragraph>}
+      {stand.soort === 'niet gevonden' && (
+        <Mededeling soort="fout" rol="alert">
+          Deze aanvraag is niet gevonden of niet aan jou toegewezen.
+        </Mededeling>
+      )}
+      {stand.soort === 'fout' && (
+        <Mededeling soort="fout" rol="alert">
+          Het besluit kon niet worden opgehaald. Vernieuw de pagina om het opnieuw te proberen.
+        </Mededeling>
+      )}
+      {stand.soort === 'gevonden' &&
+        (stand.besluit.besluit ? (
+          <>
+            <Paragraph>{STANDEN.bekendgemaakt}</Paragraph>
+            <BekendgemaaktJeugdbesluit besluit={stand.besluit.besluit} />
+          </>
+        ) : (
+          <Voorbereiden besluit={stand.besluit} onVeranderd={(besluit) => zetStand({ soort: 'gevonden', besluit })} />
+        ))}
+    </>
+  );
+}
+
+function Voorbereiden({
+  besluit,
+  onVeranderd,
+}: {
+  besluit: JeugdbesluitVoorbereiden;
+  onVeranderd: (besluit: JeugdbesluitVoorbereiden) => void;
+}) {
+  const { aanvraag, versie } = besluit;
+  const [formulier, zetFormulier] = useState(() => formulierVan(besluit));
+  const [fout, zetFout] = useState<{ veld: Veldnaam; tekst: string }>();
+  const [bericht, zetBericht] = useState<{ soort: 'info' | 'fout'; tekst: string }>();
+  const [bezig, zetBezig] = useState(false);
+  const focusNa = useFocusNa();
+  const opgeslagen = formulierVan(besluit);
+  const gewijzigd = (Object.keys(opgeslagen) as Veldnaam[]).some((v) => formulier[v] !== opgeslagen[v]);
+  const nogTeDoen = [...besluit.beoordelingOntbreekt, ...besluit.ontbreekt];
+
+  // Wie wegklikt met wijzigingen op het scherm, krijgt eerst de vraag van de browser, zoals bij de beoordeling.
+  useEffect(() => {
+    if (!gewijzigd) return undefined;
+    const waarschuw = (gebeurtenis: BeforeUnloadEvent) => {
+      gebeurtenis.preventDefault();
+      gebeurtenis.returnValue = true;
+    };
+    window.addEventListener('beforeunload', waarschuw);
+    return () => window.removeEventListener('beforeunload', waarschuw);
+  }, [gewijzigd]);
+
+  function meld(soort: 'info' | 'fout', tekst: string) {
+    zetBericht({ soort, tekst });
+    focusNa(BERICHT);
+  }
+
+  function weiger(uitkomst: Exclude<Jeugdhandeling<unknown>, { soort: 'gedaan' }>, nietGedaan: string) {
+    if (uitkomst.soort !== 'ongeldig') return meld('fout', weigering(aanvraag, uitkomst, nietGedaan));
+    const bijVeld = veldfoutVan(uitkomst.reden);
+    if (bijVeld) {
+      zetFout(bijVeld);
+      zetBericht({ soort: 'fout', tekst: `${nietGedaan}. Kijk bij het veld wat er mis is.` });
+      return focusNa(`jeugdbesluit-${bijVeld.veld}`);
+    }
+    if (uitkomst.reden === 'onvolledig') {
+      return meld('fout', `${nietGedaan}. Nog niet ingevuld: ${uitkomst.ontbreekt.join(', ')}.`);
+    }
+    return meld('fout', `${nietGedaan}. ${waaromNietVaststellen(uitkomst.reden)}`);
+  }
+
+  /** Eén verzoek tegelijk; de knop blijft bij aria-disabled te gebruiken. */
+  async function doe(
+    werk: () => Promise<Jeugdhandeling<JeugdbesluitVoorbereiden>>,
+    gedaan: (nieuw: JeugdbesluitVoorbereiden) => string,
+    nietGedaan: string,
+  ) {
+    if (bezig) return;
+    zetBezig(true);
+    zetFout(undefined);
+    zetBericht(undefined);
+    const uitkomst = await werk().catch(() => undefined);
+    zetBezig(false);
+    if (uitkomst === undefined) return meld('fout', `${nietGedaan}. Probeer het opnieuw.`);
+    if (uitkomst.soort !== 'gedaan') return weiger(uitkomst, nietGedaan);
+    zetFormulier(formulierVan(uitkomst.antwoord));
+    onVeranderd(uitkomst.antwoord);
+    meld('info', gedaan(uitkomst.antwoord));
+  }
+
+  function opslaan(gebeurtenis: FormEvent) {
+    gebeurtenis.preventDefault();
+    const { volume, eenheid, frequentie, ...rest } = formulier;
+    const getal = volume.trim() === '' ? null : Number(volume.trim());
+    const nietGedaan = 'Het concept is niet opgeslagen';
+    // Een getal dat geen getal is, kan niet eens naar de API; de rest toetst zij.
+    if (getal !== null && !Number.isFinite(getal)) {
+      return weiger({ soort: 'ongeldig', reden: VOLUME_FOUT, ontbreekt: [] }, nietGedaan);
+    }
+    void doe(
+      () => slaBesluitOp(aanvraag, versie, { ...rest, omvang: { volume: getal, eenheid, frequentie } }),
+      (nieuw) => `Het concept is opgeslagen als versie ${nieuw.versie}.`,
+      nietGedaan,
+    );
+  }
+
+  function aanbieden() {
+    const nietGedaan = 'Het besluit is niet aangeboden';
+    if (gewijzigd) return meld('fout', `${nietGedaan}: je hebt iets veranderd. Sla het concept eerst op.`);
+    void doe(
+      () => biedBesluitAan(aanvraag, versie),
+      () => 'Het besluit is aangeboden. Een ander stelt het vast en maakt het bekend.',
+      nietGedaan,
+    );
+  }
+
+  const zet = (veld: Veldnaam) => (waarde: string) => {
+    if (!bezig) zetFormulier((f) => ({ ...f, [veld]: waarde }));
+  };
+  const veld = (
+    naam: Veldnaam,
+    label: string,
+    invoer: (koppeling: Veldkoppeling) => ReactNode,
+    uitleg?: string,
+  ): ReactNode => (
+    <Veld
+      id={`jeugdbesluit-${naam}`}
+      label={label}
+      {...(uitleg === undefined ? {} : { uitleg })}
+      fout={fout?.veld === naam ? fout.tekst : undefined}
+    >
+      {invoer}
+    </Veld>
+  );
+  const kort = (naam: Veldnaam, type: 'date' | 'text') => (koppeling: Veldkoppeling) => (
+    <input
+      type={type}
+      {...(type === 'text' ? { inputMode: 'numeric', autoComplete: 'off' } : {})}
+      className="uitvoeringsplatform-veld__kort"
+      {...koppeling}
+      value={formulier[naam]}
+      readOnly={bezig}
+      onChange={(e) => zet(naam)(e.target.value)}
+    />
+  );
+  const lijst =
+    (naam: Veldnaam, leeg: string, opties: readonly { waarde: string; label: string }[]) =>
+    (koppeling: Veldkoppeling) => (
+      <Keuzelijst koppeling={koppeling} leeg={leeg} opties={opties} gekozen={formulier[naam]} onKies={zet(naam)} />
+    );
+  const alsOpties = (waarden: readonly string[]) => waarden.map((w) => ({ waarde: w, label: w }));
+
+  return (
+    <>
+      <div role="status" id={BERICHT} tabIndex={-1}>
+        {bericht && <Mededeling soort={bericht.soort}>{bericht.tekst}</Mededeling>}
+      </div>
+      <Kaart titel="Stand">
+        <Paragraph>
+          {STANDEN[besluit.stand]}
+          {besluit.opgeslagenOp !== null && ` Versie ${versie}, opgeslagen op ${tijdstip(besluit.opgeslagenOp)}.`}
+        </Paragraph>
+        {nogTeDoen.length > 0 && <Paragraph>Nog niet ingevuld: {nogTeDoen.join(', ')}.</Paragraph>}
+        {besluit.beoordelingOntbreekt.length > 0 && (
+          <Paragraph>
+            Vul eerst de <Link href={`/jeugd/aanvragen/${encodeURIComponent(aanvraag)}/beoordeling`}>beoordeling</Link>{' '}
+            aan.
+          </Paragraph>
+        )}
+        {besluit.woonplaatsHoudtTegen !== null && (
+          <Paragraph>
+            {waaromNietVaststellen(besluit.woonplaatsHoudtTegen)} Zo kan het besluit niet worden aangeboden.
+          </Paragraph>
+        )}
+      </Kaart>
+      <Kaart titel="Wat je invult">
+        <Paragraph>
+          Deze proof of concept kent alleen toekennen, in natura. Je kunt opslaan als nog niet alles is ingevuld.
+        </Paragraph>
+        <form noValidate onSubmit={opslaan} aria-label="Besluit">
+          {veld(
+            'aanbieder',
+            'Aanbieder',
+            lijst(
+              'aanbieder',
+              'Kies een aanbieder',
+              besluit.aanbieders.map((a) => ({ waarde: a.id, label: a.naam })),
+            ),
+          )}
+          {veld('ingangsdatum', 'Ingangsdatum', kort('ingangsdatum', 'date'))}
+          {veld('einddatum', 'Einddatum', kort('einddatum', 'date'))}
+          {veld('volume', 'Omvang: volume', kort('volume', 'text'), 'Een heel getal, zoals 2.')}
+          {veld('eenheid', 'Omvang: eenheid', lijst('eenheid', 'Kies een eenheid', alsOpties(EENHEDEN)))}
+          {veld('frequentie', 'Omvang: frequentie', lijst('frequentie', 'Kies een frequentie', alsOpties(FREQUENTIES)))}
+          {veld(
+            'motivering',
+            'Motivering',
+            (koppeling) => (
+              <textarea
+                {...koppeling}
+                rows={8}
+                value={formulier.motivering}
+                readOnly={bezig}
+                onChange={(e) => zet('motivering')(e.target.value)}
+              />
+            ),
+            'Waarom de gemeente dit besluit neemt. De ouder leest dit in het besluit. Schrijf niets op over de andere ouder.',
+          )}
+          <div className="uitvoeringsplatform-verslag__knoppen">
+            <Button type="submit" purpose="secondary" disabled={bezig}>
+              Concept opslaan
+            </Button>
+            {besluit.stand === 'concept' && (
+              <Button type="button" purpose="primary" disabled={bezig} onClick={aanbieden}>
+                Aanbieden om vast te stellen
+              </Button>
+            )}
+          </div>
+        </form>
+      </Kaart>
+      <VasteDelen vast={besluit.vast} />
+    </>
+  );
+}

@@ -23,19 +23,25 @@ export type Beoordelingsdelen = Record<Beoordelingsdeel, string>;
 export const MAX_ONDERDEEL = 4000;
 export const MAX_VERANTWOORDELIJKE = 100;
 
+const delen = {
+  hulpvraag: z.string(),
+  problemen: z.string(),
+  nodigeHulp: z.string(),
+  eigenMogelijkheden: z.string(),
+  andereWet: z.string(),
+  betrokkenheidKind: z.string(),
+  verantwoordelijke: z.string(),
+};
+/** Alleen de inhoud, zoals de jeugdbesluitvormer haar leest (R-043). */
+export const beoordelingsdelenSchema = z.object(delen).strict();
+
 export const jeugdbeoordelingSchema = z
   .object({
     aanvraag: z.string(),
     /** 0 als er nog niets is opgeslagen. */
     versie: z.number().int().nonnegative(),
     opgeslagenOp: z.string().nullable(),
-    hulpvraag: z.string(),
-    problemen: z.string(),
-    nodigeHulp: z.string(),
-    eigenMogelijkheden: z.string(),
-    andereWet: z.string(),
-    betrokkenheidKind: z.string(),
-    verantwoordelijke: z.string(),
+    ...delen,
     ontbreekt: z.array(z.string()),
   })
   .strict();

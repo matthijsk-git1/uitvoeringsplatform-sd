@@ -1,10 +1,10 @@
 import type { Jeugdhandeling } from './bff/jeugdhandeling';
 
-// Wat het scherm zegt als de API een handeling van de jeugdconsulent weigert: bij het veld (422), of boven de zaak (409,
+// Wat het scherm zegt als de API een handeling op een aanvraag voor jeugdhulp weigert: bij het veld (422), of boven de zaak (409,
 // 503, geen duidelijk antwoord). De API geeft een vaste `reden` (ADR-0028, aanvulling 2026-12-04); een reden die hier niet
 // staat, wordt een algemene zin, geen verkeerde.
 
-export type Veldnaam = 'uitkomst' | 'dag' | 'manier' | 'reden';
+export type Veldnaam = 'uitkomst' | 'dag' | 'manier' | 'reden' | 'grond';
 export interface Veldfout {
   veld: Veldnaam;
   tekst: string;
@@ -22,6 +22,8 @@ const VELDFOUTEN: Readonly<Record<string, Veldfout>> = {
   },
   'manier ontbreekt': { veld: 'manier', tekst: 'Kies hoe het contact was.' },
   'onbekende manier': { veld: 'manier', tekst: 'Kies een manier uit de lijst.' },
+  'grond ontbreekt': { veld: 'grond', tekst: 'Kies waarop dat rust.' },
+  'onbekende grond': { veld: 'grond', tekst: 'Kies een grond uit de lijst.' },
   'reden ontbreekt': { veld: 'reden', tekst: 'Kies een reden.' },
   'onbekende reden': { veld: 'reden', tekst: 'Kies een reden uit de lijst.' },
 };
@@ -31,12 +33,40 @@ const uit = <W>(tabel: Readonly<Record<string, W>>, reden: string): W | undefine
 
 export const veldfoutBij = (reden: string): Veldfout | undefined => uit(VELDFOUTEN, reden);
 
+/** Waarom een besluit nu niet kan worden aangeboden of vastgesteld (R-043; `RedenNietVaststellen` in de API). */
+const NIET_VASTSTELLEN: Readonly<Record<string, string>> = {
+  'eigen zaak': 'Je hebt dit besluit zelf voorbereid. Een ander stelt het vast.',
+  'gemeente niet ingesteld':
+    'Voor deze gemeente is nog niet ingesteld wie namens het college besluit, of met welk mandaatbesluit.',
+  'aanvrager niet bevoegd':
+    'De ouder die aanvroeg heeft volgens de gezagsbron nu geen gezag over het kind, of is geblokkeerd.',
+  'kind twaalf geworden':
+    'Het kind is twaalf geworden. Deze proof of concept kent alleen besluiten voor kinderen jonger dan twaalf.',
+  'gezagsbron niet bereikbaar':
+    'De gezagsbron antwoordt niet. Zonder antwoord kan niet worden vastgesteld wie het gezag heeft; probeer het later opnieuw.',
+  'andere ouder niet vastgelegd': 'Er is nog niets vastgelegd over de andere ouder met gezag.',
+  'andere ouder niet bereikt': 'De andere ouder met gezag is niet bereikt. Geen antwoord is geen instemming.',
+  'bezwaar van de andere ouder': 'De andere ouder met gezag heeft bezwaar.',
+  'woonplaats niet vastgelegd': 'Er is nog niet vastgelegd in welke gemeente het kind zijn woonplaats heeft.',
+  'woonplaats in een andere gemeente': 'Het kind heeft zijn woonplaats in een andere gemeente.',
+  'bekendmaken per post is nog niet mogelijk':
+    'De ouder stemde niet in met berichten via het portaal, en bekendmaken per post is nog niet mogelijk.',
+};
+
+export const waaromNietVaststellen = (reden: string): string =>
+  uit(NIET_VASTSTELLEN, reden) ?? 'Het besluit kan nu niet worden vastgesteld.';
+
 const STAND_PAST_NIET: Readonly<Record<string, string>> = {
   'nog niet opgepakt': 'Pak de aanvraag eerst op.',
   'al geblokkeerd': 'De aanvrager was al geblokkeerd.',
   'geen blokkade': 'Er was geen blokkade meer.',
   'beoordeling veranderd':
     'De beoordeling is intussen in een ander scherm opgeslagen. Kopieer wat je hier schreef en vernieuw de pagina.',
+  'concept veranderd':
+    'Het concept is intussen veranderd. Kopieer wat je hier schreef en vernieuw de pagina om de laatste versie te zien.',
+  'al aangeboden': 'Deze versie was al aangeboden.',
+  'al bekendgemaakt': 'Het besluit is al vastgesteld en bekendgemaakt.',
+  'taak staat niet open': 'De taak was al afgehandeld of is niet meer nodig.',
 };
 
 /** Wat er bij een weigering niet gedaan is, zoals "De uitkomst is niet vastgelegd". */

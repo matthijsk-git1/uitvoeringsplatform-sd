@@ -78,17 +78,15 @@ echte postgres en met een nagebootste Keycloak, objectopslag en mailserver. Met 
 | --- | --- |
 | Jeugd via de API | 16 van 16 |
 | Jeugd via de browser, onder de securityheaders van nginx | 5 van 5 |
-| Wmo en Jeugd naast elkaar via de API | 198 van 199 in één run; de laatste na een instelling |
-| Wmo en Jeugd naast elkaar via de browser | 127 van 127, verdeeld over twee runs |
+| Wmo en Jeugd naast elkaar via de API | 199 van 199, in één run |
+| Wmo en Jeugd naast elkaar via de browser | 127 van 127, in één run |
 
-In de eerste run van de 199 faalde één scenario van de Wmo, over een transportfout: de verzender stond op vijf minuten wachten in plaats van de ene
-seconde van de omgevingstest. Met die instelling slaagden alle dertien scenario's van dat bestand.
+Dit zijn de laatste runs, op de code van stap J10 met J1 tot en met J9 op `main`. Eerdere runs waren niet in één keer groen, en dat lag aan de
+opstelling. Eén scenario over een transportfout faalde doordat de verzender vijf minuten wachtte in plaats van de ene seconde van de omgevingstest.
+Dertien browserscenario's faalden doordat tegelijk andere proeven liepen, die de wachtwoorden van dezelfde testgebruikers opnieuw zetten (LES-0011),
+en doordat die run daarna is gestopt.
 
-De browserrun is niet in één keer groen geweest. In de eerste run slaagden 90 scenario's en faalden er 13. Zes daarvan kwamen niet voorbij het
-inlogformulier: tegelijk liepen andere proeven, die de wachtwoorden van dezelfde testgebruikers opnieuw zetten (LES-0011). De andere zeven braken af
-doordat de run toen is gestopt. Die 13 en de 24 die nog niet aan de beurt waren, slaagden daarna in een tweede run zonder andere scenario's ernaast.
-
-**Worden de scenario's ook rood?** [F] Zes keer is er met opzet een fout in een kopie van de build gezet:
+**Worden de scenario's ook rood?** [F] Zes keer is er met opzet een fout in een kopie van de build gezet, op een eerdere versie van stap J10:
 
 | Fout | Scenario's die rood werden |
 | --- | --- |

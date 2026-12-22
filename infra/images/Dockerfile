@@ -22,11 +22,15 @@ COPY tsconfig.base.json ./
 COPY infra/images/werkplek/default.conf.template infra/images/werkplek/
 COPY apps apps
 COPY packages packages
-# De XSD's van iWmo staan niet in de repository (ADR-0039): scripts/ci/iwmo-xsd.sh haalt ze op, op checksum, vóór de
-# bouw (scripts/ci/images.sh doet dat). De API toetst bij de start elk bestand nog eens op zijn checksum.
+# De XSD's van iWmo en iJw staan niet in de repository (ADR-0039, ADR-0044): scripts/ci/iwmo-xsd.sh en ijw-xsd.sh halen ze
+# op, op checksum, vóór de bouw (scripts/ci/images.sh doet dat). De API toetst bij de start elk bestand nog eens op zijn checksum.
 RUN for b in Basisschema.xsd WMO301.xsd WMO302.xsd; do \
       test -f "apps/api/iwmo-xsd/$b" || { echo "FOUT: apps/api/iwmo-xsd/$b ontbreekt:" \
         "draai eerst bash scripts/ci/iwmo-xsd.sh (ADR-0039)" >&2; exit 1; }; \
+    done; \
+    for b in basisschema.xsd JW301.xsd JW302.xsd; do \
+      test -f "apps/api/ijw-xsd/$b" || { echo "FOUT: apps/api/ijw-xsd/$b ontbreekt:" \
+        "draai eerst bash scripts/ci/ijw-xsd.sh (ADR-0044)" >&2; exit 1; }; \
     done
 RUN pnpm --filter "./apps/**" run build
 # Per Node-app een map met alleen de productie-dependencies.
@@ -43,6 +47,7 @@ COPY --from=bouw /uit/api/package.json ./
 COPY --from=bouw /uit/api/node_modules node_modules
 COPY --from=bouw /bron/apps/api/dist dist
 COPY --from=bouw /bron/apps/api/iwmo-xsd iwmo-xsd
+COPY --from=bouw /bron/apps/api/ijw-xsd ijw-xsd
 USER nonroot
 EXPOSE 3000
 # De migraties en de kennisgever (ADR-0031) draaien met hetzelfde image: CMD ["dist/database/migreer-cli.js"]

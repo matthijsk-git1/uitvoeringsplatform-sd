@@ -34,6 +34,7 @@ trap opruimen EXIT
 
 # De XSD's van iWmo gaan mee in het image van de API; ze staan niet in de repository (ADR-0039).
 bash scripts/ci/iwmo-xsd.sh
+bash scripts/ci/ijw-xsd.sh
 
 mkdir -p "$werk/images"
 for app in api bff werkplek portaal; do

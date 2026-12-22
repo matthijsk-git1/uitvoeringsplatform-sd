@@ -11,6 +11,7 @@ import { haalJeugdzaak, type Jeugdzaak, pakJeugdaanvraagOp } from './bff/jeugd';
 import { useFocusNa } from './focus-na';
 import { JeugdGezag, JeugdToegang } from './JeugdGezag';
 import { JeugdTaken } from './JeugdTaken';
+import { JeugdToewijzing } from './JeugdToewijzing';
 import { JeugdWoonplaats } from './JeugdWoonplaats';
 import { datum, datumOfOnbekend } from './opmaak';
 import './overzicht.css';
@@ -103,6 +104,7 @@ export function JeugdzaakScherm({ id }: { id: string }) {
         <div className="zaak__overzicht">
           <div className="zaak__kolom">
             <JeugdTaken zaak={zaak} onAfloop={(b) => void naHandeling(b)} />
+            <JeugdToewijzing zaak={zaak} onAfloop={(b) => void naHandeling(b)} />
             <Kaart variant="overzicht" titel="Hulpvraag">
               <Paragraph className="uitvoeringsplatform-vrije-tekst">{zaak.hulpvraag}</Paragraph>
             </Kaart>

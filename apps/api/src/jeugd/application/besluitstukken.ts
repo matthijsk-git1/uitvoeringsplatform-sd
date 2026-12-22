@@ -1,11 +1,27 @@
 import type { GemeenteId } from '../../gemeente/gemeente.js';
 import { LEGE_BEOORDELING, type NaamVanDeel, ontbreektInBeoordeling } from '../domain/beoordeling.js';
-import { type Besluitstand, standVanBesluit, type VasteTekst, vasteTekst } from '../domain/besluit.js';
+import {
+  type Besluitdeel,
+  type Besluitstand,
+  standVanBesluit,
+  type VasteTekst,
+  vasteTekst,
+} from '../domain/besluit.js';
+import type { Berichtgebrek } from '../domain/aanbiedertoewijzing.js';
+import { JeugdinvoerGeweigerd } from './eigen-aanvraag.js';
 import type { Beoordelingsrij, Besluitstukken, Jeugdwerkopslag } from './jeugdwerkopslag.js';
 
 // R-043 Wat er over een besluit is vastgelegd, voor de consulent en de jeugdbesluitvormer (docs/context/jeugd/regels.md).
 
 export const JEUGDBESLUIT = 'jeugdbesluit';
+
+/** Er mist iets in het besluit, de beoordeling of het bericht voor de aanbieder: 422 met precies wat (V-J12, V-J16). */
+export class JeugdbesluitOnvolledig extends JeugdinvoerGeweigerd {
+  constructor(readonly ontbreekt: readonly (Besluitdeel | NaamVanDeel | Berichtgebrek)[]) {
+    super('onvolledig');
+    this.name = 'JeugdbesluitOnvolledig';
+  }
+}
 
 export const naamVanGemeente = (gemeente: GemeenteId): string => gemeente.charAt(0).toUpperCase() + gemeente.slice(1);
 

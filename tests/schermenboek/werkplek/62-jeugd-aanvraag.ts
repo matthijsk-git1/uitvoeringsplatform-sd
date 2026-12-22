@@ -9,6 +9,10 @@ import {
   jeugdzaakMetBezwaar,
   jeugdzaakMetWoonplaats,
   jeugdzaakNaHetBesluit,
+  jeugdzaakToewijzingAfgekeurd,
+  jeugdzaakToewijzingOpnieuw,
+  jeugdzaakToewijzingWacht,
+  jeugdzaakZonderBericht,
   jeugdzaakZonderBezwaar,
 } from '../../../apps/werkplek/src/voorbeelden/jeugdzaak.ts';
 import { ok, type Scherm } from '../scherm.ts';
@@ -23,6 +27,9 @@ const ZAAK = `GET /api/jeugd/aanvragen/${jeugdzaak.id}`;
 const ADRES = `/jeugd/aanvragen/${jeugdzaak.id}`;
 const ANDERE_OUDER = `POST /api/jeugd/aanvragen/${jeugdzaak.id}/andere-ouder`;
 const WOONPLAATS = `POST /api/jeugd/aanvragen/${jeugdzaak.id}/woonplaats`;
+const OPNIEUW_VERSTUREN = 'POST /api/jeugd/aanvragen/JA-1/toewijzing/opnieuw-versturen';
+const OPNIEUW = 'Toewijzing opnieuw versturen';
+const KLAARZETTEN = 'Nieuw bericht klaarzetten';
 const AFHANDELEN = `POST /api/jeugd/aanvragen/${jeugdzaak.id}/taken/afhandelen`;
 const BEKENDMAKING = 'bekendmaking aan de andere ouder';
 const VASTLEGGEN = 'Uitkomst over de andere ouder vastleggen';
@@ -151,7 +158,8 @@ export const scherm: Scherm = {
     },
     {
       naam: 'na-het-besluit',
-      beschrijving: 'Het besluit is bekendgemaakt: twee taken die de consulent zelf afsluit',
+      beschrijving:
+        'Het besluit is bekendgemaakt en de toewijzing geaccepteerd: twee taken die de consulent zelf afsluit',
       adres: ADRES,
       bff: { [ZAAK]: ok(jeugdzaakNaHetBesluit) },
       klaar: (pagina) => pagina.getByRole('button', { name: 'Taak afhandelen: Bevoegdheid veranderd' }),
@@ -172,6 +180,64 @@ export const scherm: Scherm = {
       handeling: (pagina) =>
         pagina.getByRole('button', { name: 'Taak afhandelen: Bekendmaking aan de andere ouder' }).click(),
       klaar: (pagina) => pagina.getByRole('status').getByText(/is afgehandeld\.$/),
+    },
+    {
+      naam: 'toewijzing-afgekeurd',
+      beschrijving: 'De aanbieder keurde de toewijzing af: de taak zegt waarom, en opnieuw versturen kan',
+      adres: ADRES,
+      bff: { [ZAAK]: ok(jeugdzaakToewijzingAfgekeurd) },
+      klaar: (pagina) => pagina.getByRole('button', { name: OPNIEUW }),
+    },
+    {
+      naam: 'toewijzing-geen-contactgegeven',
+      beschrijving: 'Opnieuw versturen geweigerd (422): de ouder deelt geen adres met het kind',
+      adres: ADRES,
+      bff: {
+        [ZAAK]: ok(jeugdzaakToewijzingAfgekeurd),
+        [OPNIEUW_VERSTUREN]: {
+          status: 422,
+          lichaam: {
+            message: 'onvolledig',
+            statusCode: 422,
+            reden: 'onvolledig',
+            ontbreekt: ['contactgegeven van de ouder'],
+          },
+        },
+      },
+      async handeling(pagina) {
+        await pagina.getByRole('button', { name: OPNIEUW }).click();
+        await pagina.getByRole('button', { name: KLAARZETTEN }).click();
+      },
+      klaar: (pagina) => pagina.getByRole('alert').getByText(/^Er is geen nieuw bericht gemaakt/),
+    },
+    {
+      naam: 'toewijzing-opnieuw',
+      beschrijving: 'Opnieuw verstuurd: een nieuw bericht staat klaar, met hetzelfde toewijzingsnummer',
+      adres: ADRES,
+      bff: {
+        [ZAAK]: (eerder) =>
+          ok(eerder.includes(OPNIEUW_VERSTUREN) ? jeugdzaakToewijzingOpnieuw : jeugdzaakToewijzingAfgekeurd),
+        [OPNIEUW_VERSTUREN]: ok({ id: jeugdzaak.id, stand: 'klaargezet' }),
+      },
+      async handeling(pagina) {
+        await pagina.getByRole('button', { name: OPNIEUW }).click();
+        await pagina.getByRole('button', { name: KLAARZETTEN }).click();
+      },
+      klaar: (pagina) => pagina.getByRole('status').getByText(/^Er staat een nieuw bericht/),
+    },
+    {
+      naam: 'toewijzing-wacht-op-gezag',
+      beschrijving: 'Vlak voor het versturen klopte het gezag niet meer: het bericht blijft liggen, met een taak',
+      adres: ADRES,
+      bff: { [ZAAK]: ok(jeugdzaakToewijzingWacht) },
+      klaar: (pagina) => pagina.getByRole('button', { name: 'Taak afhandelen: Toewijzing wacht op het gezag' }),
+    },
+    {
+      naam: 'toewijzing-zonder-bericht',
+      beschrijving: 'Geen bericht naar de aanbieder, met de reden: de consulent laat het zelf weten',
+      adres: ADRES,
+      bff: { [ZAAK]: ok(jeugdzaakZonderBericht) },
+      klaar: (pagina) => pagina.getByRole('button', { name: 'Taak afhandelen: Aanbieder zelf laten weten' }),
     },
     {
       naam: 'niet-gevonden',

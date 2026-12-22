@@ -43,6 +43,8 @@ export const GEEN_ZAAK = [
   'jeugddocument',
   'jeugdbesluit',
   'jeugdbericht',
+  'jeugdtoewijzing',
+  'jeugduitgaandbericht',
   'persoon',
   'kennisgeving',
   'contactmoment',

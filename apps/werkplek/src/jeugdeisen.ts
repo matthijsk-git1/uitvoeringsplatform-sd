@@ -4,11 +4,14 @@ import type { Jeugdhandeling } from './bff/jeugdhandeling';
 // 503, geen duidelijk antwoord). De API geeft een vaste `reden` (ADR-0028, aanvulling 2026-12-04); een reden die hier niet
 // staat, wordt een algemene zin, geen verkeerde.
 
-export type Veldnaam = 'uitkomst' | 'dag' | 'manier' | 'reden' | 'grond';
+export type Veldnaam = 'uitkomst' | 'dag' | 'manier' | 'reden' | 'grond' | 'telefoon';
 export interface Veldfout {
   veld: Veldnaam;
   tekst: string;
 }
+
+/** Ook bij het besluit, waar hetzelfde nummer wordt gevraagd. */
+export const TELEFOON_FOUT = 'Vul een Nederlands telefoonnummer in van tien cijfers, zoals 0612345678.';
 
 const VELDFOUTEN: Readonly<Record<string, Veldfout>> = {
   'uitkomst ontbreekt': { veld: 'uitkomst', tekst: 'Kies een uitkomst.' },
@@ -26,6 +29,7 @@ const VELDFOUTEN: Readonly<Record<string, Veldfout>> = {
   'onbekende grond': { veld: 'grond', tekst: 'Kies een grond uit de lijst.' },
   'reden ontbreekt': { veld: 'reden', tekst: 'Kies een reden.' },
   'onbekende reden': { veld: 'reden', tekst: 'Kies een reden uit de lijst.' },
+  'geen Nederlands telefoonnummer': { veld: 'telefoon', tekst: TELEFOON_FOUT },
 };
 
 const uit = <W>(tabel: Readonly<Record<string, W>>, reden: string): W | undefined =>
@@ -56,6 +60,27 @@ const NIET_VASTSTELLEN: Readonly<Record<string, string>> = {
 export const waaromNietVaststellen = (reden: string): string =>
   uit(NIET_VASTSTELLEN, reden) ?? 'Het besluit kan nu niet worden vastgesteld.';
 
+/** Waarom het systeem geen bericht voor de aanbieder kan maken (R-044; `BERICHTGEBREKEN` in de API). */
+const GEEN_BERICHT: Readonly<Record<string, string>> = {
+  'gemeente niet ingesteld': 'Voor deze gemeente is de code voor het berichtenverkeer nog niet ingesteld.',
+  'kind niet in de BRP': 'De BRP kent het kind niet.',
+  'naam van het kind': 'De BRP geeft geen achternaam van het kind.',
+  'adres van het kind': 'De BRP geeft geen volledig adres van het kind.',
+  'ouder zonder BSN': 'Van de ouder is geen BSN bekend.',
+  'ouder niet in de BRP': 'De BRP kent de ouder niet.',
+  'naam van de ouder': 'De BRP geeft geen achternaam van de ouder.',
+  'contactgegeven van de ouder':
+    'De ouder deelt volgens de BRP geen adres met het kind. Bepaal welk telefoonnummer nodig en veilig is, en vul het in.',
+  'bericht niet geldig': 'Met deze gegevens is geen geldig bericht te maken. Neem contact op met beheer.',
+};
+
+/** Wat er mist: eerst wat nog niet is ingevuld, dan waarom er geen bericht voor de aanbieder te maken is. */
+export function watOntbreekt(ontbreekt: readonly string[]): string {
+  const velden = ontbreekt.filter((o) => uit(GEEN_BERICHT, o) === undefined);
+  const zinnen = velden.length === 0 ? [] : [`Nog niet ingevuld: ${velden.join(', ')}.`];
+  return [...zinnen, ...ontbreekt.flatMap((o) => uit(GEEN_BERICHT, o) ?? [])].join(' ');
+}
+
 const STAND_PAST_NIET: Readonly<Record<string, string>> = {
   'nog niet opgepakt': 'Pak de aanvraag eerst op.',
   'al geblokkeerd': 'De aanvrager was al geblokkeerd.',
@@ -67,6 +92,8 @@ const STAND_PAST_NIET: Readonly<Record<string, string>> = {
   'al aangeboden': 'Deze versie was al aangeboden.',
   'al bekendgemaakt': 'Het besluit is al vastgesteld en bekendgemaakt.',
   'taak staat niet open': 'De taak was al afgehandeld of is niet meer nodig.',
+  'bericht nog niet verzonden': 'Er staat al een bericht klaar. Het systeem verstuurt het zelf.',
+  'niets te versturen': 'Er is nu niets om opnieuw te versturen.',
 };
 
 /** Wat er bij een weigering niet gedaan is, zoals "De uitkomst is niet vastgelegd". */

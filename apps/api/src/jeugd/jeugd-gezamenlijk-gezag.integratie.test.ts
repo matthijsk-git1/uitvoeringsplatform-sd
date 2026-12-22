@@ -269,7 +269,11 @@ describe('jeugdhulp met gezamenlijk gezag, van portaal tot werkplek en terug', (
     expect(await vraag('GET', `/portaal/berichten/${bericht?.id}`, 'edwina')).toMatchObject({ status: 200 });
     expect((await vraag('GET', `/portaal/berichten/${bericht?.id}`, 'ewald')).status).toBe(404);
     expect(await vraag('GET', zaak(), 'jasmijn')).toMatchObject({
-      body: { taken: ['bekendmaking aan de andere ouder'] },
+      body: {
+        taken: ['bekendmaking aan de andere ouder'],
+        // R-044: het besluit maakte in dezelfde transactie de toewijzing; Edwina deelt haar adres met Esmee.
+        toewijzing: { redenNietViaBerichtenverkeer: null, berichten: [{ aanleiding: 'bekendmaking' }] },
+      },
     });
   });
 

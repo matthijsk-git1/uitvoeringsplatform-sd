@@ -1,6 +1,11 @@
 import { type Kalenderdatum, kalenderdatum } from '../../kalender/domain/kalenderdatum.js';
 import type { Voorziening } from './aanvraag.js';
-import { EENHEDEN, type Eenheid, FREQUENTIES, type Frequentie } from './toewijzingsbericht.js';
+import {
+  EENHEDEN,
+  type Eenheid,
+  FREQUENTIES,
+  type Frequentie,
+} from '../../berichtenverkeer/domain/toewijzingsbericht.js';
 
 // R-028 Besluit voorbereiden en R-029 Toetsen (docs/context/wmo-aanvraag/regels.md; ADR-0037).
 // De conceptbeschikking komt uit één vast sjabloon [P] (besluit 7). Het systeem vult de vaste blokken: de aanvraag,

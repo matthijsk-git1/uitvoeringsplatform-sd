@@ -10,7 +10,9 @@
   2. Het bericht is geldig tegen de XSD van iJw 3.2.
   3. De hulpvraag, de beoordeling, de motivering en een andere ouder staan er niet in.
   4. Zonder relatie weigert het systeem het bericht zelf, ook al is het geldig tegen de XSD.
-  5. Woont Olga op een ander adres dan Kai, dan gaat er geen bericht weg en krijgt Jasmijn een taak.
+  5. Woont Olga op een ander adres dan Kai, dan kan Jasmijn het besluit pas aanbieden als zij een telefoonnummer invult. Dat nummer gaat
+     dan mee, het adres van Olga niet.
+  6. Verhuist Olga na het aanbieden, dan geldt het besluit, gaat er geen bericht weg en krijgt Jasmijn een taak `contactgegeven beoordelen`.
 - Toelichting:
   - Concept, opgesteld door Claude Code voor de eigenaar. Alle personen en nummers zijn verzonnen.
 - Opgesteld door / datum: voorstel van Claude Code / 2026-12-22 (nog niet beoordeeld)

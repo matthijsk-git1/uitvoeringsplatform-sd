@@ -1,12 +1,15 @@
 import type { Page } from 'playwright';
 import { teamnaam } from '../../drivers/context.ts';
-import { zetJeugdaanvraagKlaarAlsTestgegeven } from '../../drivers/database/testgegevens-via-de-database.ts';
+import {
+  maakJeugdbesluitBekendAlsTestgegeven,
+  zetJeugdaanvraagKlaarAlsTestgegeven,
+} from '../../drivers/database/testgegevens-via-de-database.ts';
 import { type Scherm, TESTGEBRUIKERS, url } from './scherm.ts';
 
 // De werkplek van Jeugd (R-041 van jeugd): Joost wijst een aanvraag van deze run toe aan Jasmijn, die haar opent, oppakt en
 // behandelt: de andere ouder, een blokkade, de beoordeling en een document (R-039, R-040, R-042), de woonplaats en het besluit
 // tot en met aanbieden (R-047, R-043). Jamila opent het besluit tot en met de vraag; vaststellen doet de check niet, want het
-// kind en de ouder hebben geen BSN. Een eigen Jeugdteam met een unieke naam per run (LES-0011). Leeg en de weigeringen staan in de componenttests
+// kind en de ouder hebben geen BSN; de toewijzing aan de aanbieder (R-044) komt daarom als testgegeven. Een eigen Jeugdteam met een unieke naam per run (LES-0011). Leeg en de weigeringen staan in de componenttests
 // (`apps/werkplek/src/Jeugdschermen.test.tsx`) en het schermenboek. De doelbalk moet het doel van Jeugd noemen.
 
 const TEAM = 'Team Axe Jeugd';
@@ -237,6 +240,10 @@ export const scherm: Scherm = {
         await besluit.getByLabel('Omvang: eenheid', { exact: true }).selectOption('uur');
         await besluit.getByLabel('Omvang: frequentie', { exact: true }).selectOption('per week');
         await besluit.getByLabel('Motivering', { exact: true }).fill('Synthetische motivering.');
+        // Het kind en de ouder staan niet in de BRP, dus een bericht aan de aanbieder is er niet te maken (R-044).
+        await besluit
+          .getByLabel('Reden om geen bericht naar de aanbieder te sturen (optioneel)', { exact: true })
+          .fill('Synthetische reden.');
         await besluit.getByRole('button', { name: 'Concept opslaan', exact: true }).click();
         await pagina.getByText('Het concept is opgeslagen als versie 2.', { exact: true }).waitFor();
         await besluit.getByRole('button', { name: 'Aanbieden om vast te stellen', exact: true }).click();
@@ -259,6 +266,18 @@ export const scherm: Scherm = {
         await pagina.getByRole('link', { name: aanvraag, exact: true }).click();
         await pagina.getByRole('button', { name: 'Vaststellen en bekendmaken', exact: true }).click();
         await pagina.getByRole('button', { name: 'Ja, vaststellen en bekendmaken', exact: true }).waitFor();
+      },
+    },
+    {
+      naam: 'jeugd: de toewijzing zonder bericht, en een fout in het telefoonnummer bij het veld',
+      wie: 'jeugdconsulent',
+      async zet(pagina) {
+        await maakJeugdbesluitBekendAlsTestgegeven(aanvraag, jeugdconsulent.gemeente);
+        await pagina.goto(url(`/jeugd/aanvragen/${aanvraag}`));
+        await pagina.getByRole('button', { name: 'Toewijzing opnieuw versturen', exact: true }).click();
+        await pagina.getByLabel('Telefoonnummer van de ouder (optioneel)', { exact: true }).fill('112');
+        await pagina.getByRole('button', { name: 'Nieuw bericht klaarzetten', exact: true }).click();
+        await pagina.getByText(/^Vul een Nederlands telefoonnummer in/).waitFor();
       },
     },
     {

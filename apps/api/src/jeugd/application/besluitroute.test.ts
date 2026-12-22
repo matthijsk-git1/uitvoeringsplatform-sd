@@ -5,9 +5,11 @@ import { kalenderdatum } from '../../kalender/domain/kalenderdatum.js';
 import { JEUGDBESLUIT_VELDEN } from '../domain/besluit.js';
 import type { Bronantwoord } from '../domain/bevoegdheid.js';
 import { Beoordelen } from './beoordelen.js';
-import { BESLUIT_VOORBEREIDEN_VELDEN, BesluitVoorbereiden, JeugdbesluitOnvolledig } from './besluit-voorbereiden.js';
+import { BESLUIT_VOORBEREIDEN_VELDEN, BesluitVoorbereiden } from './besluit-voorbereiden.js';
+import { JeugdbesluitOnvolledig } from './besluitstukken.js';
 import { JeugdinvoerGeweigerd, JeugdstandPastNiet } from './eigen-aanvraag.js';
 import { GeheugenJeugdwerk, jeugdaanvraag } from './geheugen-jeugdwerk.testhulp.js';
+import { toewijzingsberichtenInDeTest } from './geheugen-toewijzing.testhulp.js';
 import { GezagBehandelen } from './gezag-behandelen.js';
 import {
   JEUGDBESLUIT_IN_DE_LIJST_VELDEN,
@@ -99,8 +101,9 @@ beforeEach(async () => {
   gezag = new GezagBehandelen(opslag, klok);
   beoordelen = new Beoordelen(opslag, klok);
   woonplaats = new WoonplaatsVastleggen(opslag, klok);
-  voorbereiden = new BesluitVoorbereiden(opslag, klok);
-  besluiten = new Jeugdbesluiten(opslag, toets, klok, () => 'bericht-1');
+  const berichten = toewijzingsberichtenInDeTest();
+  voorbereiden = new BesluitVoorbereiden(opslag, berichten, klok);
+  besluiten = new Jeugdbesluiten(opslag, toets, berichten, klok, () => 'bericht-1');
   opslag.personen = {
     'p-kind': { voornamen: 'Kai', achternaam: 'Synthetisch', geboortedatum: '2016-05-01' },
     'p-ouder': { voornamen: 'Olga', achternaam: 'Synthetisch', geboortedatum: '1990-01-01' },
@@ -332,7 +335,11 @@ describe('vaststellen en bekendmaken', () => {
       { id: 'bericht-1', aanvraag: 'JA-1', persoon: 'p-ouder', soort: 'besluit', inhoud: besluit, toegankelijkOp: nu },
     ]);
     expect(opslag.vaststellingen).toMatchObject([{ aanvraag: 'JA-1', handeling: 'vaststellen', uitkomst: 'bevoegd' }]);
-    expect(audit()).toEqual([['u-jamila', 'vaststellen en bekendmaken', 'jeugdbesluit', 'JA-1', NEMEN]]);
+    // De toewijzing aan de aanbieder die erbij hoort, toetst `toewijzingroute.test.ts`.
+    expect(audit()).toEqual([
+      ['u-jamila', 'vaststellen en bekendmaken', 'jeugdbesluit', 'JA-1', NEMEN],
+      ['ketenverzender', 'toewijzen', 'jeugdtoewijzing', 'id-2', 'jeugdhulp laten leveren'],
+    ]);
     expect(JSON.stringify(opslag.audit)).not.toContain('MERKWOORD');
 
     expect(await besluiten.lijst(JAMILA)).toEqual([]);

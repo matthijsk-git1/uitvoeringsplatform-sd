@@ -1,10 +1,10 @@
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import type { GemeenteId } from '../../../gemeente/gemeente.js';
 import { TESTINWONERS } from '../../../personen/adapters/testinwoners.js';
-import type { Toewijzingsbericht } from '../../domain/toewijzingsbericht.js';
+import type { Toewijzingsbericht } from '../../../berichtenverkeer/domain/toewijzingsbericht.js';
 import { IwmoBerichten } from '../iwmo/iwmo-berichten.js';
 import { IwmoXsd } from '../iwmo/xsd.js';
-import { type Gedrag, NagebootsteKeten } from './nagebootste-keten.js';
+import { type Gedrag, NagebootsteKeten } from '../../../berichtenverkeer/adapters/keten/nagebootste-keten.js';
 
 // De nagebootste keten (ADR-0038, optie 5A): de vier antwoorden, met de echte XSD's van iWmo 3.2 (B-056; ADR-0039:
 // ontbreken ze, dan faalt deze test met de aanwijzing om `bash scripts/ci/iwmo-xsd.sh` te draaien).
@@ -54,7 +54,6 @@ afterAll(() => {
 function keten(gedrag: Gedrag) {
   const gevraagd: string[] = [];
   const nagebootst = new NagebootsteKeten(
-    xsd,
     berichten,
     async (_, bericht) => {
       gevraagd.push(bericht);

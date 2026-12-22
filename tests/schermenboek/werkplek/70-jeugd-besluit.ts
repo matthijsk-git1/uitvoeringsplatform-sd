@@ -49,6 +49,18 @@ export const scherm: Scherm = {
       klaar: (pagina) => pagina.getByText('De einddatum ligt voor de ingangsdatum.'),
     },
     {
+      naam: 'geen-bericht-mogelijk',
+      beschrijving:
+        'Aanbieden geweigerd (422): zonder contactgegeven van de ouder is er geen bericht voor de aanbieder',
+      adres: ADRES,
+      bff: {
+        [BESLUIT]: ok(conceptJeugdbesluit),
+        [AANBIEDEN]: geweigerd(422, 'onvolledig', { ontbreekt: ['contactgegeven van de ouder'] }),
+      },
+      handeling: (pagina) => pagina.getByRole('button', { name: 'Aanbieden om vast te stellen' }).click(),
+      klaar: (pagina) => pagina.getByText(/^Het besluit is niet aangeboden\. De ouder deelt/),
+    },
+    {
       naam: 'aangeboden',
       beschrijving: 'Aangeboden: een ander stelt het vast',
       adres: ADRES,

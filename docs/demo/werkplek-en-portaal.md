@@ -251,7 +251,12 @@ stap 8, en zet op **Berichten** een e-mailadres op `example.nl` aan voor de mail
     bij de aanvraag, met de laatste dag voor bezwaar.
 17. Bij Jasmijn staat nu de taak **bekendmaking aan de andere ouder**, want Ewald heeft ook gezag. Ze sluit haar zelf af.
 
-De toewijzing aan de aanbieder en het sluiten van het dossier zijn nog niet gebouwd (J8 en J9). In de audit staat elke poging, met `namens` als de
+Daarna de toewijzing aan de aanbieder (R-044 en R-045). Edwina en Esmee staan op hetzelfde adres, dus een telefoonnummer is niet nodig.
+
+18. Open bij Jasmijn de aanvraag. De kaart **Toewijzing aan de aanbieder** zegt eerst dat het bericht klaarstaat. Ververs na een halve minuut: de
+    nagebootste aanbieder heeft het geaccepteerd. Of de hulp is begonnen, weet het systeem niet.
+
+Het sluiten van het dossier is nog niet gebouwd (J9). In de audit staat elke poging, met `namens` als de
 gemeente het kind kent.
 
 ### Bewaren en vernietigen (werkplek, portaal en de opdrachtregel)

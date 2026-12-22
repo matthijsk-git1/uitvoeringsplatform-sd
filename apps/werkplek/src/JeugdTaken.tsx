@@ -6,8 +6,9 @@ import { AF_TE_SLUITEN_TAKEN, type Jeugdtaak } from './bff/jeugd';
 import { sluitTaakAf } from './bff/jeugdhandeling';
 import { type Handelprops, useHandeling } from './Jeugdhandeling';
 
-// De open taken bij een aanvraag voor jeugdhulp (R-039, R-040 en R-043 van jeugd). De API leidt ze af. De meeste verdwijnen
-// vanzelf; twee vragen een oordeel dat het systeem niet kan zien, en die sluit de consulent hier af.
+// De open taken bij een aanvraag voor jeugdhulp (R-039, R-040 en R-043 tot en met R-045 van jeugd). De API leidt ze af. Een taak
+// verdwijnt vanzelf als er niets meer te doen is; vraagt ze een oordeel dat het systeem niet kan zien, dan sluit de consulent haar
+// hier af.
 
 export const JEUGDTAAK: Record<Jeugdtaak, { naam: string; uitleg: string }> = {
   'andere ouder': {
@@ -28,6 +29,45 @@ export const JEUGDTAAK: Record<Jeugdtaak, { naam: string; uitleg: string }> = {
     naam: 'Bekendmaking aan de andere ouder',
     uitleg:
       'De andere ouder heeft ook het gezag, en ziet het besluit niet in het portaal. Bepaal of en hoe die het besluit krijgt.',
+  },
+  'toewijzing: afgekeurd': {
+    naam: 'Toewijzing afgekeurd',
+    uitleg:
+      'De aanbieder keurde het bericht af; het geldt als niet verzonden. Zoek uit wat er mis was, en verstuur de toewijzing daarna opnieuw.',
+  },
+  'toewijzing: uitgebleven': {
+    naam: 'Geen antwoord van de aanbieder',
+    uitleg:
+      'De aanbieder antwoordde niet binnen drie werkdagen op de toewijzing. Vraag het na, en verstuur haar zo nodig opnieuw.',
+  },
+  'toewijzing: niet verzonden': {
+    naam: 'Toewijzing nog niet verzonden',
+    uitleg:
+      'Het bericht komt al dagen niet aan. Het systeem blijft het proberen; laat de aanbieder zo nodig zelf weten welke hulp is toegekend.',
+  },
+  'toewijzing: gezagsdrager veranderd': {
+    naam: 'Toewijzing wacht op het gezag',
+    uitleg:
+      'De ouder die in het bericht staat, mag nu niet voor dit kind handelen. Het bericht gaat niet weg. Zoek uit wie het gezag heeft; klopt het weer, dan verstuurt het systeem het bericht zelf.',
+  },
+  'toewijzing: bron niet bereikbaar': {
+    naam: 'Toewijzing wacht op de gezagsbron',
+    uitleg:
+      'De gezagsbron antwoordde niet, en zonder antwoord gaat het bericht niet weg. Het systeem probeert het zelf opnieuw.',
+  },
+  'toewijzing: contactgegeven beoordelen': {
+    naam: 'Contactgegeven van de ouder beoordelen',
+    uitleg:
+      'De ouder deelt geen adres met het kind, dus er is nog geen bericht. Bepaal welk telefoonnummer nodig en veilig is om te delen, en verstuur de toewijzing daarmee.',
+  },
+  'toewijzing: niet via het berichtenverkeer': {
+    naam: 'Aanbieder zelf laten weten',
+    uitleg: 'Deze toewijzing gaat niet als bericht. Laat de aanbieder zelf weten welke hulp is toegekend.',
+  },
+  'toewijzing: bericht niet geldig': {
+    naam: 'Geen geldig bericht',
+    uitleg:
+      'Bij het bekendmaken was er geen geldig bericht te maken. Verstuur de toewijzing opnieuw; lukt dat niet, dan staat erbij wat er mist.',
   },
 };
 

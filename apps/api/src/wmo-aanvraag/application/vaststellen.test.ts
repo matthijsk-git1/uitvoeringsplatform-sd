@@ -11,7 +11,7 @@ import { MeldingNietGevonden } from '../../wmo-melding/application/melding-inzie
 import { kalenderdatum } from '../../kalender/domain/kalenderdatum.js';
 import { bepaalLopendeTermijn } from '../../wmo-melding/domain/lopende-termijn.js';
 import { BESCHIKKINGTEKST_VELDEN } from '../domain/beschikking.js';
-import type { Toewijzingsbericht } from '../domain/toewijzingsbericht.js';
+import type { Toewijzingsbericht } from '../../berichtenverkeer/domain/toewijzingsbericht.js';
 import { OngeldigBericht } from '../../berichtenverkeer/application/berichtenformaat.js';
 import { KETENVERZENDER } from '../../berichtenverkeer/application/verzendproces.js';
 import type { Berichtenformaat } from './berichtenformaat.js';

@@ -9,6 +9,8 @@ import {
   type JeugdbesluitInDeLijst,
   type JeugdbesluitTerVaststelling,
 } from '../../application/jeugdbesluiten.js';
+import type { Toewijzingsstand } from '../../domain/aanbiedertoewijzing.js';
+import { ToewijzingOpnieuwVersturen } from '../../application/toewijzing-volgen.js';
 import { lees, leesId, metHttpFout } from './werkplek-verzoek.js';
 
 const versie = z.number().int().min(0);
@@ -23,9 +25,13 @@ const conceptSchema = z.strictObject({
   omvang: z
     .strictObject({ volume: z.number().nullable().optional(), eenheid: keuze, frequentie: keuze })
     .default({ eenheid: '', frequentie: '' }),
+  nietViaBerichtenverkeer: z.boolean().default(false),
+  redenNietViaBerichtenverkeer: z.string().max(2_000).default(''),
+  telefoonOuder: keuze,
 });
 const versieSchema = z.strictObject({ versie });
 const gezienSchema = z.strictObject({ versie, beoordelingsversie: versie });
+const opnieuwSchema = z.strictObject({ telefoon: keuze });
 const taakSchema = z.strictObject({ taak: keuze });
 
 /**
@@ -38,6 +44,7 @@ export class JeugdbesluitController {
   constructor(
     @Inject(BesluitVoorbereiden) private readonly voorbereiden: BesluitVoorbereiden,
     @Inject(Jeugdbesluiten) private readonly besluiten: Jeugdbesluiten,
+    @Inject(ToewijzingOpnieuwVersturen) private readonly opnieuw: ToewijzingOpnieuwVersturen,
   ) {}
 
   /** Het concept met wat er nog ontbreekt; versie 0 als er nog geen is. */
@@ -73,6 +80,20 @@ export class JeugdbesluitController {
     const aanvraag = leesId(id);
     const { versie: gezien } = lees(versieSchema, body);
     return metHttpFout(() => this.voorbereiden.biedAan(gebruiker, aanvraag, gezien));
+  }
+
+  /** Een nieuw bericht voor de aanbieder bij dezelfde toewijzing (R-045); 409 als er niets te versturen is. */
+  @Post('aanvragen/:id/toewijzing/opnieuw-versturen')
+  @HttpCode(200)
+  @ToegangInUseCase()
+  verstuurOpnieuw(
+    @HuidigeGebruiker() gebruiker: Gebruiker,
+    @Param('id') id: unknown,
+    @Body() body: unknown,
+  ): Promise<{ readonly id: string; readonly stand: Toewijzingsstand }> {
+    const aanvraag = leesId(id);
+    const { telefoon } = lees(opnieuwSchema, body);
+    return metHttpFout(() => this.opnieuw.verstuurOpnieuw(gebruiker, aanvraag, telefoon));
   }
 
   /** Alleen een taak die een oordeel vraagt; de andere verdwijnen vanzelf. */

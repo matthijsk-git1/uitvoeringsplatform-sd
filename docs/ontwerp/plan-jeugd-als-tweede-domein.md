@@ -875,5 +875,10 @@ Voorlopige hypothesen, niet onderzocht en niet gebouwd [A]:
 | 2026-12-22 | Akkoord op ADR-0044: het verzendproces delen, eigen wachtrijen, en de XSD's ophalen met een script | Matthijs |
 | 2026-12-22 | J7: het verzendproces is een gedeelde module; O2 beantwoord zonder een verwachting in een Wmo-test te veranderen | Claude Code |
 | 2026-12-22 | J7: de XML-code en de XSD-toets verhuizen pas in J8, als iJw ze gebruikt | Claude Code |
+| 2026-12-22 | J8: de code voor XML en XSD is nu gedeeld; per domein blijft alleen het verschil tussen iWmo en iJw over | Claude Code |
+| 2026-12-22 | J8: deelt de ouder geen adres met het kind, dan vult de consulent bij het voorbereiden een telefoonnummer in; zonder dat kan het besluit niet worden aangeboden | Claude Code |
+| 2026-12-22 | J8: een extra stand `geen bericht`, voor een toewijzing die een mens zelf moet doorgeven of herstellen | Claude Code |
+| 2026-12-22 | J8: geen auditregel `retourbericht dubbel`: het systeem vraagt zelf om het antwoord en krijgt er dus nooit twee | Claude Code |
+| 2026-12-22 | J8: de verstrekking aan de aanbieder staat bij Jeugd niet in "wie zag mijn gegevens"; dat hoort bij vraag 7 | Claude Code |
 | 2026-12-22 | Grens: verandert het gezag, dan merkt het systeem dat pas bij de volgende handeling. Een abonnement op wijzigingen in de BRP hoort niet bij deze route | Claude Code |
 | 2026-12-22 | Buiten de route, als vervolg: een verzoek van de aanbieder om de toewijzing te wijzigen (JW317), en de controle daarop. Start- en stopberichten staan al bij de grenzen | Claude Code |

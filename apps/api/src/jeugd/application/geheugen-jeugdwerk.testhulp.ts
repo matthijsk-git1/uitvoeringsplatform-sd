@@ -4,6 +4,7 @@ import type { GemeenteId } from '../../gemeente/gemeente.js';
 import { kalenderdatum } from '../../kalender/domain/kalenderdatum.js';
 import type { PersoonInHetKort } from '../../personen/application/personenopslag.js';
 import { GETOETSTE_GEMEENTEHANDELINGEN } from '../domain/taken.js';
+import { Geheugentoewijzingen } from './geheugen-toewijzing.testhulp.js';
 import type { Jeugddocument } from './jeugddocument.js';
 import type { Jeugdbericht } from './jeugdbericht.js';
 import type { Bevoegdheidsvaststelling, Jeugdaanvraag } from './jeugdopslag.js';
@@ -62,6 +63,7 @@ export class GeheugenJeugdwerk implements Jeugdwerktransacties {
   namen: Record<string, string> = {};
   personen: Record<string, PersoonInHetKort> = {};
   audit: { gemeente: GemeenteId; regel: AuditRegel }[] = [];
+  readonly aanbieder = new Geheugentoewijzingen();
   bezet = false;
 
   async binnen<T>(gemeente: GemeenteId, werk: (opslag: Jeugdwerkopslag) => Promise<T>): Promise<T> {
@@ -81,10 +83,12 @@ export class GeheugenJeugdwerk implements Jeugdwerktransacties {
       afsluitingen: [...this.afsluitingen],
       audit: [...this.audit],
     };
+    const terug = this.aanbieder.kopie();
     try {
       return await werk(this.#opslag(gemeente));
     } catch (fout) {
       Object.assign(this, kopie);
+      terug();
       throw fout;
     }
   }
@@ -117,6 +121,7 @@ export class GeheugenJeugdwerk implements Jeugdwerktransacties {
         };
       });
     return {
+      ...this.aanbieder.opslag((aanvraag) => eis(`aanvraag:${aanvraag}`)),
       vergrendelTeam: (team) => vergrendel(`team:${team}`),
       vergrendelAanvraag: (id) => vergrendel(`aanvraag:${id}`),
       aanvraag: async (id) => alles.find((a) => a.id === id),

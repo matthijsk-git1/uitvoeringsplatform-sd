@@ -1,5 +1,5 @@
 import type { Retourlezer } from '../../berichtenverkeer/application/berichtenformaat.js';
-import type { Toewijzingsbericht } from '../domain/toewijzingsbericht.js';
+import type { Toewijzingsbericht } from '../../berichtenverkeer/domain/toewijzingsbericht.js';
 
 // De poort naar het berichtformaat van de keten (R-031, R-032; ADR-0038, ADR-0039). De applicatielaag kent het
 // toewijzingsbericht en het retourbericht in de woorden van het domein; de adapter maakt en leest de XML van iWmo 3.2

@@ -116,6 +116,7 @@ const taken = () =>
       tijdstip: v.tijdstip,
     })),
     bekendgemaakt: true,
+    toewijzing: null,
     afgesloten: [],
   });
 

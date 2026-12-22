@@ -39,7 +39,8 @@ export interface NieuweJeugdbetrokkenheid {
 }
 
 /** Waarvoor de bevoegdheid getoetst werd. */
-export type GetoetsteHandeling = 'kinderen tonen' | 'aanvragen' | 'raadplegen' | GetoetsteGemeentehandeling;
+export type GetoetsteHandeling =
+  'kinderen tonen' | 'aanvragen' | 'raadplegen' | 'verzenden' | GetoetsteGemeentehandeling;
 
 /** De uitkomst van één toets (R-039). Bewijs van toen, nooit toegang voor nu. */
 export interface Bevoegdheidsvaststelling {

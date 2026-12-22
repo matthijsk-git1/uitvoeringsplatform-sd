@@ -1,16 +1,23 @@
+import type { Toewijzingsreden } from './aanbiedertoewijzing.js';
 import type { AndereOuderUitkomst } from './andere-ouder.js';
 import { type Bevoegdheidsuitkomst, type Bronantwoord, LEEFTIJDSGRENS } from './bevoegdheid.js';
 
-// R-039, R-040 en R-043 De taken van de jeugdconsulent (docs/context/jeugd/regels.md). Een taak volgt uit wat er is
+// R-039, R-040, R-043 en R-044 De taken van de jeugdconsulent (docs/context/jeugd/regels.md). Een taak volgt uit wat er is
 // vastgelegd en staat nergens opgeslagen (ADR-0029): hoogstens één per soort, ze horen vanzelf bij wie de zaak nu heeft
 // (V-J11), en ze verdwijnen zodra er is gedaan wat nodig was. Twee taken vragen een oordeel dat het systeem niet kan zien;
 // die sluit de consulent zelf af, en alleen dat afsluiten is een rij.
 
 /** Wat de consulent zelf afsluit. */
-export const AF_TE_SLUITEN_TAKEN = ['bevoegdheid veranderd', 'bekendmaking aan de andere ouder'] as const;
+export const AF_TE_SLUITEN_TAKEN = ['bevoegdheid veranderd', 'bekendmaking aan de andere ouder', 'toewijzing'] as const;
 export type AfTeSluitenTaak = (typeof AF_TE_SLUITEN_TAKEN)[number];
 
-export type Jeugdtaak = 'andere ouder' | 'kind twaalf geworden' | AfTeSluitenTaak;
+/** Een taak over de toewijzing noemt meteen waarom, zodat de consulent niet hoeft te zoeken (R-044). */
+export type Jeugdtaak =
+  'andere ouder' | 'kind twaalf geworden' | Exclude<AfTeSluitenTaak, 'toewijzing'> | `toewijzing: ${Toewijzingsreden}`;
+
+/** Welke soort de consulent met deze taak afsluit; undefined als ze niet met de hand dichtgaat. */
+export const afTeSluiten = (taak: string): AfTeSluitenTaak | undefined =>
+  AF_TE_SLUITEN_TAKEN.find((t) => (t === 'toewijzing' ? taak.startsWith('toewijzing: ') : t === taak));
 
 /** De handelingen van de gemeente waarbij het gezag opnieuw wordt getoetst (R-039). */
 export const GETOETSTE_GEMEENTEHANDELINGEN = ['vaststellen', 'mailen'] as const;
@@ -34,6 +41,8 @@ export function openTaken(zaak: {
   /** In volgorde van tijd. */
   readonly toetsen: readonly ToetsBijHandeling[];
   readonly bekendgemaakt: boolean;
+  /** Waarom de toewijzing nu iemand nodig heeft, of null (R-044, R-045). */
+  readonly toewijzing: Toewijzingsreden | null;
   /** Wat de consulent afsloot, met het ISO-tijdstip. */
   readonly afgesloten: readonly { readonly taak: AfTeSluitenTaak; readonly tijdstip: string }[];
 }): Jeugdtaak[] {
@@ -44,7 +53,7 @@ export function openTaken(zaak: {
   }
   if (leeftijd !== null && leeftijd >= LEEFTIJDSGRENS) taken.push('kind twaalf geworden');
   // Wat na het afsluiten opnieuw gebeurt, is een nieuwe taak.
-  const open = (taak: AfTeSluitenTaak, sinds: string) =>
+  const open = (taak: Exclude<AfTeSluitenTaak, 'toewijzing'>, sinds: string) =>
     !zaak.afgesloten.some((a) => a.taak === taak && Date.parse(a.tijdstip) >= Date.parse(sinds));
   const laatste = toetsen.at(-1);
   if (laatste?.uitkomst === 'niet bevoegd' && open('bevoegdheid veranderd', laatste.tijdstip)) {
@@ -58,5 +67,6 @@ export function openTaken(zaak: {
   ) {
     taken.push('bekendmaking aan de andere ouder');
   }
+  if (zaak.toewijzing !== null) taken.push(`toewijzing: ${zaak.toewijzing}`);
   return taken;
 }

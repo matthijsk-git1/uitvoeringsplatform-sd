@@ -17,12 +17,13 @@ import {
   haalBesluitVoorbereiden,
   type JeugdbesluitVoorbereiden,
   MOTIVERING_MAX,
+  REDEN_MAX,
   slaBesluitOp,
 } from './bff/jeugdbesluit';
 import type { Jeugdhandeling } from './bff/jeugdhandeling';
 import { useFocusNa } from './focus-na';
 import { BekendgemaaktJeugdbesluit, VasteDelen } from './Jeugdbesluitdelen';
-import { waaromNietVaststellen, weigering } from './jeugdeisen';
+import { TELEFOON_FOUT, waaromNietVaststellen, watOntbreekt, weigering } from './jeugdeisen';
 import { tijdstip } from './opmaak';
 import './verslag.css';
 
@@ -57,6 +58,8 @@ const formulierVan = (b: JeugdbesluitVoorbereiden): Formulier => ({
   eenheid: b.omvang.eenheid ?? '',
   frequentie: b.omvang.frequentie ?? '',
   motivering: b.motivering ?? '',
+  telefoonOuder: b.telefoonOuder ?? '',
+  redenNietViaBerichtenverkeer: b.redenNietViaBerichtenverkeer ?? '',
 });
 
 /** De fouten van de API (`Besluitfout`), bij het veld waar ze over gaan. */
@@ -69,6 +72,11 @@ const VELDFOUTEN: Readonly<Record<string, { veld: Veldnaam; tekst: string }>> = 
   'volume is geen positief geheel getal': { veld: 'volume', tekst: 'Vul een heel getal in van 1 tot en met 9999.' },
   'eenheid staat niet in de lijst': { veld: 'eenheid', tekst: 'Kies een eenheid uit de lijst.' },
   'frequentie staat niet in de lijst': { veld: 'frequentie', tekst: 'Kies een frequentie uit de lijst.' },
+  'geen Nederlands telefoonnummer': { veld: 'telefoonOuder', tekst: TELEFOON_FOUT },
+  'reden te lang': {
+    veld: 'redenNietViaBerichtenverkeer',
+    tekst: `De reden is langer dan ${REDEN_MAX} tekens.`,
+  },
 };
 const veldfoutVan = (reden: string) => (Object.hasOwn(VELDFOUTEN, reden) ? VELDFOUTEN[reden] : undefined);
 const VOLUME_FOUT = 'volume is geen positief geheel getal';
@@ -159,7 +167,7 @@ function Voorbereiden({
       return focusNa(`jeugdbesluit-${bijVeld.veld}`);
     }
     if (uitkomst.reden === 'onvolledig') {
-      return meld('fout', `${nietGedaan}. Nog niet ingevuld: ${uitkomst.ontbreekt.join(', ')}.`);
+      return meld('fout', `${nietGedaan}. ${watOntbreekt(uitkomst.ontbreekt)}`);
     }
     return meld('fout', `${nietGedaan}. ${waaromNietVaststellen(uitkomst.reden)}`);
   }
@@ -227,12 +235,22 @@ function Voorbereiden({
       {invoer}
     </Veld>
   );
-  const kort = (naam: Veldnaam, type: 'date' | 'text') => (koppeling: Veldkoppeling) => (
+  const kort = (naam: Veldnaam, type: 'date' | 'text' | 'tel') => (koppeling: Veldkoppeling) => (
     <input
       type={type}
-      {...(type === 'text' ? { inputMode: 'numeric', autoComplete: 'off' } : {})}
+      {...(type === 'text' ? { inputMode: 'numeric' } : {})}
+      {...(type === 'date' ? {} : { autoComplete: 'off' })}
       className="uitvoeringsplatform-veld__kort"
       {...koppeling}
+      value={formulier[naam]}
+      readOnly={bezig}
+      onChange={(e) => zet(naam)(e.target.value)}
+    />
+  );
+  const tekstvak = (naam: Veldnaam, regels: number) => (koppeling: Veldkoppeling) => (
+    <textarea
+      {...koppeling}
+      rows={regels}
       value={formulier[naam]}
       readOnly={bezig}
       onChange={(e) => zet(naam)(e.target.value)}
@@ -255,7 +273,7 @@ function Voorbereiden({
           {STANDEN[besluit.stand]}
           {besluit.opgeslagenOp !== null && ` Versie ${versie}, opgeslagen op ${tijdstip(besluit.opgeslagenOp)}.`}
         </Paragraph>
-        {nogTeDoen.length > 0 && <Paragraph>Nog niet ingevuld: {nogTeDoen.join(', ')}.</Paragraph>}
+        {nogTeDoen.length > 0 && <Paragraph>{watOntbreekt(nogTeDoen)}</Paragraph>}
         {besluit.beoordelingOntbreekt.length > 0 && (
           <Paragraph>
             Vul eerst de <Link href={`/jeugd/aanvragen/${encodeURIComponent(aanvraag)}/beoordeling`}>beoordeling</Link>{' '}
@@ -290,16 +308,20 @@ function Voorbereiden({
           {veld(
             'motivering',
             'Motivering',
-            (koppeling) => (
-              <textarea
-                {...koppeling}
-                rows={8}
-                value={formulier.motivering}
-                readOnly={bezig}
-                onChange={(e) => zet('motivering')(e.target.value)}
-              />
-            ),
+            tekstvak('motivering', 8),
             'Waarom de gemeente dit besluit neemt. De ouder leest dit in het besluit. Schrijf niets op over de andere ouder.',
+          )}
+          {veld(
+            'telefoonOuder',
+            'Telefoonnummer van de ouder voor de aanbieder (optioneel)',
+            kort('telefoonOuder', 'tel'),
+            'Na het besluit krijgt de aanbieder een bericht met de ouder als gezagsdrager. Deelt de ouder een adres met het kind, dan gaat dat adres mee en is een nummer niet nodig. Vul alleen een nummer in dat nodig en veilig is om te delen.',
+          )}
+          {veld(
+            'redenNietViaBerichtenverkeer',
+            'Reden om geen bericht naar de aanbieder te sturen (optioneel)',
+            tekstvak('redenNietViaBerichtenverkeer', 3),
+            'Alleen als een bericht de veiligheid ernstig in gevaar brengt. Vul je een reden in, dan gaat er na het besluit geen bericht en laat je de aanbieder zelf weten welke hulp is toegekend. De ouder leest de reden niet in het besluit.',
           )}
           <div className="uitvoeringsplatform-verslag__knoppen">
             <Button type="submit" purpose="secondary" disabled={bezig}>

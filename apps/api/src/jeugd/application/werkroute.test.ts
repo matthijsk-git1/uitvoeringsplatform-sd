@@ -91,6 +91,7 @@ describe('de route: toewijzen, zien, oppakken', () => {
       andereOuder: { nodig: false, houdtTegen: null, uitkomsten: [] },
       blokkade: null,
       woonplaats: { houdtTegen: 'woonplaats niet vastgelegd', vastgelegd: null },
+      toewijzing: null,
     });
     // Openen is geen oppakken.
     expect(opslag.oppakkingen).toEqual([]);

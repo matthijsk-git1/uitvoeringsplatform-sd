@@ -152,7 +152,7 @@ Labels: [F] feit met bron, [P] voorstel of eigen productregel, [A] aanname, [Q] 
   handeling in `jeugd/application/kinderen-toetsen.ts` (J3). De blokkade in
   `jeugd/domain/blokkade.ts` en `application/gezag-behandelen.ts`, de taken in `jeugd/domain/taken.ts`, migratie `0047-jeugd-andere-ouder`
   (J5). De taak `bevoegdheid veranderd` en de toets bij het vaststellen en mailen (J6): `jeugd/domain/taken.ts`, `KinderenToetsen.vanDeAanvrager`; gezag in onderzoek: migratie `0051-gezag-in-onderzoek`
-  en `application/jeugdkennisgeving.ts`. De toets bij het verzenden: nog niet gebouwd (J8).
+  en `application/jeugdkennisgeving.ts`. De toets vlak voor het verzenden (J8): `application/jeugdverzender.ts`.
 
 ## R-040 De andere ouder met gezag
 
@@ -331,8 +331,25 @@ Labels: [F] feit met bron, [P] voorstel of eigen productregel, [A] aanname, [Q] 
     consulent wat hij moet doen, zonder de zaak door te zoeken.
 - Open vragen:
   - [Q] Moet bij gezamenlijk gezag ook de andere gezagsouder mee? OP002 zegt "de gezagsdrager". Servicedesk iStandaarden.
+  - [Q] De standaard vraagt een nummer voor elke relatie en zegt niet welk. Wij geven `1`, geen BSN van de ouder. Servicedesk
+    iStandaarden.
+  - [A] Alleen Nederlandse telefoonnummers, met landnummer 0031.
+- Keuzes bij het bouwen (J8) [P]:
+  - De consulent vult het telefoonnummer in bij het voorbereiden, als de ouder geen adres met het kind deelt. Het systeem haalt het nooit
+    zelf ergens vandaan. De jeugdbesluitvormer en de ouder zien het niet.
+  - De reden om geen bericht te sturen (OP003) ziet de jeugdbesluitvormer wel, want die stelt het besluit vast. In de tekst van het
+    besluit staat ze niet.
+  - Lukt het bericht bij het bekendmaken toch niet, bijvoorbeeld omdat de ouder na het aanbieden verhuisde, dan is het besluit genomen en
+    ontstaat de toewijzing zonder bericht, met een taak.
+  - De leeftijd telt op het moment van het besluit. Wordt het kind daarna twaalf, dan gaat het bericht gewoon weg.
+  - Heeft de ouder volgens de bron geen gezag meer, dan toetst de verzender opnieuw na een uur in plaats van na vijf minuten; zweeg de
+    bron, dan na vijf minuten. Klopt het gezag weer, dan gaat het bericht vanzelf weg en vervalt de taak.
+  - Dezelfde reden geeft geen tweede taak, ook niet als de consulent de eerste al afsloot.
 - Concept-cases: V-J14, V-J16, V-J17.
-- Code: nog niet gebouwd (J8).
+- Code: `apps/api/src/jeugd/domain/aanbiedertoewijzing.ts` (het bericht, de redenen en de standen), `application/toewijzingsberichten.ts`
+  (de proef bij het aanbieden, de toewijzing bij het bekendmaken), `application/jeugdverzender.ts` (de toets vlak voor het verzenden),
+  `adapters/ijw/` (de JW301, getoetst tegen de XSD) en migratie `0052-jeugdtoewijzing-aan-aanbieder`; in de werkplek
+  `JeugdbesluitScherm.tsx` en `JeugdToewijzing.tsx` (J8).
 
 ## R-045 Het retourbericht en opnieuw versturen
 
@@ -345,19 +362,31 @@ Labels: [F] feit met bron, [P] voorstel of eigen productregel, [A] aanname, [Q] 
 - Geldig: zie boven.
 - Regel:
   - De toewijzing heeft één van deze standen: `klaargezet`, `verzonden` (de keten nam het bericht aan), `geaccepteerd` (retour zonder
-    codes), `afgekeurd` of `uitgebleven`. Geen van de standen zegt dat de hulp is begonnen.
+    codes), `afgekeurd` of `uitgebleven`. Kwam er geen bericht, dan is de stand `geen bericht`. Geen van de standen zegt dat de hulp is
+    begonnen.
   - Na een transportfout biedt het systeem **hetzelfde** bericht opnieuw aan. Na `afgekeurd` of `uitgebleven` ontstaat
     een taak, en maakt de consulent een **nieuw** bericht: een nieuwe identificatie, hetzelfde toewijzingsnummer.
   - Per taak hoogstens één nieuw bericht, ook als twee verzoeken tegelijk komen.
-  - Een retourbericht hoort bij het heenbericht met dezelfde identificatie. Een tweede retourbericht op hetzelfde heenbericht
-    verandert niets en krijgt een auditregel `retourbericht dubbel`.
+  - Een retourbericht hoort bij het heenbericht met dezelfde identificatie. Hoogstens één per heenbericht: is er al een antwoord, dan
+    verandert een tweede niets.
   - Een laat retourbericht op een ouder bericht verandert de stand van het nieuwste bericht niet. Komt het na het sluiten van
     het dossier, dan ontstaat een taak voor het team; het dossier gaat niet vanzelf open.
 - Open vragen:
   - [Q] Wat als het oude bericht alsnog wordt goedgekeurd terwijl het nieuwe onderweg is? [P] De consulent ziet beide standen; het
     systeem trekt niets in.
+- Keuzes bij het bouwen (J8) [P]:
+  - Het systeem vraagt zelf om het retourbericht en vraagt niets meer als het er is. Een dubbel retourbericht komt dus niet binnen, en de
+    auditregel `retourbericht dubbel` uit het voorstel is er niet. Bij een echte aansluiting, waar berichten binnenkomen, is dat opnieuw
+    een vraag.
+  - Is een bericht na de retourtermijn nog door geen keten aangenomen, dan krijgt de consulent de taak `niet verzonden`. Hij kan dan geen
+    nieuw bericht maken, want het oude staat nog klaar en zou de aanbieder dubbel bereiken.
+  - Opnieuw versturen haalt kind en ouder opnieuw uit de BRP. De consulent kan een ander telefoonnummer opgeven; dat staat alleen in
+    het bericht.
+  - De consulent ziet elk bericht met de stand en de retourcodes, nooit de inhoud.
+  - Een retourbericht na het sluiten van het dossier volgt in J9.
 - Concept-cases: V-J18, V-J19.
-- Code: nog niet gebouwd (J8).
+- Code: `apps/api/src/jeugd/domain/aanbiedertoewijzing.ts`, `application/toewijzing-volgen.ts` en `application/jeugdverzender.ts`; het
+  proces zelf staat in `apps/api/src/berichtenverkeer/` (ADR-0044); in de werkplek `JeugdToewijzing.tsx` en `JeugdTaken.tsx` (J8).
 
 ## R-046 Het dossier sluiten en bewaren
 

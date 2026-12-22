@@ -30,6 +30,19 @@ describe('de nagebootste gezagsbron', () => {
     expect(await bron.gezagOver(VLIETDORP, KAREL)).toBeUndefined();
   });
 
+  it('Edwina en Ewald hebben samen het gezag over Esmee, en de bron noemt ze bij elk van beiden', async () => {
+    const bron = new NagebootsteGezagsbron();
+    const [edwina, ewald] = [parseBsn(TESTINWONERS.edwina.bsn), parseBsn(TESTINWONERS.ewald.bsn)];
+    const over = {
+      kind: parseBsn(TESTKINDEREN.esmee.bsn),
+      antwoord: 'gezamenlijk ouderlijk gezag',
+      gezagsdragers: [edwina, ewald],
+    };
+
+    expect(await bron.kinderenVan(VLIETDORP, edwina)).toEqual([over]);
+    expect(await bron.kinderenVan(VLIETDORP, ewald)).toEqual([over]);
+  });
+
   it('een andere gemeente kent het kind niet (V-J23)', async () => {
     const bron = new NagebootsteGezagsbron();
 

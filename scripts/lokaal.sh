@@ -239,6 +239,8 @@ for gemeente in $gemeenten; do
   vlietdorp    jasmijn    jeugdconsulent in Team Jeugd: ziet een aanvraag pas als joost haar toewijst; jelle ook
   vlietdorp    karolien   inwoner: in het portaal jeugdhulp aanvragen voor haar kind Kyona (zij heeft als enige het gezag)
   vlietdorp    karel      inwoner: ook ouder van Kyona, zonder gezag; ziet in het portaal geen kind en geen aanvraag
+  vlietdorp    edwina     inwoner: heeft samen met ewald het gezag over Esmee; elk van beiden kan voor haar aanvragen, en de
+                          consulent legt vast wat de andere ouder ervan vindt
   vlietdorp    bram       beheerder (ADR-0035): in de werkplek Teams en medewerkers (/beheer), geen werkvoorraad
 " ;;
     heuvelstad)
@@ -349,7 +351,7 @@ echo "ok: ketenverzender, de keten is nagebootst (er gaat niets naar buiten)"
 cat <<EOT
 
 Alles draait. Open http://localhost:5173 (werkplek) of http://localhost:5174 (portaal, als kees, marieke,
-karolien, karel of anita) en kies een gemeente. De mail van de kennisgever staat in Mailpit: http://127.0.0.1:8025
+karolien, karel, edwina, ewald of anita) en kies een gemeente. De mail van de kennisgever staat in Mailpit: http://127.0.0.1:8025
 
 Testgebruikers (wachtwoorden gelden tot de volgende start):
 $aanmeldgegevens

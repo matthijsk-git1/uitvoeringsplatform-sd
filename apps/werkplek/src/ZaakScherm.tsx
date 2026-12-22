@@ -14,7 +14,7 @@ import { haalMedewerker } from './bff/medewerker';
 import { type Bewaring, haalMelding, type Melding } from './bff/melding';
 import { datum, onderzoek } from './opmaak';
 import { pakOpMetMelding } from './oppakken';
-import { Termijn } from './Termijn';
+import { Termijn, TermijnBadge } from './Termijn';
 import { type Ik, ZaakTaken } from './ZaakTaken';
 import './overzicht.css';
 import './zaak.css';
@@ -93,7 +93,10 @@ export function ZaakScherm({
   const melding = stand.soort === 'gevonden' ? stand.melding : undefined;
   return (
     <div className="uitvoeringsplatform-thema uitvoeringsplatform-werkplek werkplek-overzicht zaak">
-      <Link href={terugNaar.href}>{`Terug naar ${terugNaar.naam}`}</Link>
+      <div className="zaak__terug">
+        <Link href={terugNaar.href}>{`Terug naar ${terugNaar.naam}`}</Link>
+        {melding && peildatum && <span>Peildatum {datum(peildatum)}</span>}
+      </div>
       <div className="zaak__kop">
         <Heading level={1}>Melding {id}</Heading>
         {melding && (
@@ -132,6 +135,11 @@ export function ZaakScherm({
       )}
       {melding && (
         <div className="zaak__overzicht">
+          <Termijnen melding={melding} />
+          <div className="zaak__kolom zaak__werk">
+            <ZaakTaken melding={melding} ik={ik} peildatum={peildatum} />
+            <Zaakverloop melding={melding} />
+          </div>
           <div className="zaak__kolom">
             <Kaart id="hulpvraag" variant="overzicht" titel="Hulpvraag">
               {melding.hulpvraag === null ? (
@@ -140,11 +148,6 @@ export function ZaakScherm({
                 <Paragraph className="uitvoeringsplatform-vrije-tekst">{melding.hulpvraag}</Paragraph>
               )}
             </Kaart>
-            <ZaakTaken melding={melding} ik={ik} peildatum={peildatum} />
-            <Zaakverloop melding={melding} />
-          </div>
-          <div className="zaak__kolom">
-            <Termijnen melding={melding} />
             <Zaakonderdelen id={id} peildatum={peildatum} />
             <Bewaren bewaring={melding.bewaring} />
           </div>
@@ -159,42 +162,61 @@ export function ZaakScherm({
 function Zaakverloop({ melding: m }: { melding: Melding }) {
   return (
     <Kaart variant="overzicht" titel="Zaakverloop">
+      <p className="zaak__toelichting">Mijlpalen uit deze melding, nieuwste eerst</p>
       <ol className="zaak__verloop">
-        <li>
-          <span>Melding ontvangen</span>
-          <time dateTime={m.meldingsdatum}>{datum(m.meldingsdatum)}</time>
-        </li>
         {m.onderzoek.dag !== null && (
           <li>
-            <span>Verslag verstrekt</span>
             <time dateTime={m.onderzoek.dag}>{datum(m.onderzoek.dag)}</time>
+            <strong>Verslag verstrekt</strong>
+            <span>Het onderzoek is uitgevoerd.</span>
           </li>
         )}
+        <li>
+          <time dateTime={m.meldingsdatum}>{datum(m.meldingsdatum)}</time>
+          <strong>Melding ontvangen</strong>
+          <span>Start van de melding bij de gemeente.</span>
+        </li>
       </ol>
+      <details>
+        <summary>Welke gebeurtenissen zie ik?</summary>
+        <Paragraph>
+          De melding geeft de ontvangstdatum en, zodra het onderzoek is uitgevoerd, de dag van de eerste verstrekking
+          van het verslag. De einddatums staan apart bij Termijnen.
+        </Paragraph>
+      </details>
     </Kaart>
   );
 }
 
 function Termijnen({ melding: m }: { melding: Melding }) {
+  // Alleen bij een actieve of onbekende termijn is de uitleg direct nodig.
+  const afgerond = m.status === 'afgerond';
+  const datums = (
+    <dl className="zaak__termijnen">
+      {m.termijn === 'beslistermijn' && (
+        <>
+          <dt>Einde beslistermijn</dt>
+          <dd>{m.einddatum ? datum(m.einddatum) : 'onbekend'}</dd>
+        </>
+      )}
+      <dt>Einde onderzoek</dt>
+      <dd>{m.eindeOnderzoekstermijn ? datum(m.eindeOnderzoekstermijn) : 'onbekend'}</dd>
+      <dt>Onderzoek uitgevoerd</dt>
+      <dd>{onderzoek(m.onderzoek)}</dd>
+    </dl>
+  );
   return (
     <Kaart id="termijnen" variant="overzicht" titel="Termijnen">
-      <dl className="zaak__termijnen">
-        {m.termijn === 'beslistermijn' && (
-          <>
-            <dt>Einde beslistermijn</dt>
-            <dd>{m.einddatum ? datum(m.einddatum) : 'onbekend'}</dd>
-          </>
-        )}
-        <dt>Einde onderzoek</dt>
-        <dd>{m.eindeOnderzoekstermijn ? datum(m.eindeOnderzoekstermijn) : 'onbekend'}</dd>
-        <dt>Onderzoek uitgevoerd</dt>
-        <dd>{onderzoek(m.onderzoek)}</dd>
-      </dl>
-      {m.status === 'afgerond' ? (
-        <details>
-          <summary>Uitleg over de termijn</summary>
-          <p className="uitvoeringsplatform-uitleg">{m.uitleg}</p>
-        </details>
+      {!afgerond && datums}
+      {afgerond || (m.termijnstatus === 'onderzoek uitgevoerd' && m.einddatum) ? (
+        <>
+          {afgerond ? <DataBadge>Geen lopende termijn</DataBadge> : <TermijnBadge melding={m} />}
+          <details>
+            <summary>Uitleg over de termijn</summary>
+            {afgerond && datums}
+            <p className="uitvoeringsplatform-uitleg">{m.uitleg}</p>
+          </details>
+        </>
       ) : (
         <Termijn melding={m} />
       )}
@@ -207,15 +229,19 @@ function Zaakonderdelen({ id, peildatum }: { id: string; peildatum: string | und
   const basis = `/meldingen/${encodeURIComponent(id)}`;
   return (
     <Kaart variant="overzicht" titel="Zaakonderdelen">
+      <p className="zaak__toelichting">Je raadpleegt de gegevens pas als je een onderdeel opent.</p>
       <ul className="zaak__links">
         <li>
           <Link href={metPeildatum(`${basis}/verslag`, peildatum)}>Verslag van het onderzoek</Link>
+          <span>Onderzoek en reacties van de inwoner</span>
         </li>
         <li>
           <Link href={metPeildatum(`${basis}/documenten`, peildatum)}>Documenten</Link>
+          <span>Herkomst en zichtbaarheid voor de inwoner</span>
         </li>
         <li>
           <Link href={metPeildatum(`${basis}/besluit`, peildatum)}>Aanvraag en besluit</Link>
+          <span>Aanvraagdatum en stand van het besluit</span>
         </li>
       </ul>
     </Kaart>

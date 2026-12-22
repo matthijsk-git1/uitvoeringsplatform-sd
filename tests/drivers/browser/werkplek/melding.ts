@@ -28,6 +28,9 @@ export async function zaak(
   const hulpvraag = pagina.getByRole('region', { name: 'Hulpvraag' }).getByRole('paragraph');
   const hulpvraagtekst = (await hulpvraag.innerText()).trim();
   const termijnen = pagina.getByRole('region', { name: 'Termijnen' });
+  // Bij een afgeronde melding staan de historische einddatums achter de uitklapknop.
+  const uitleg = termijnen.getByText('Uitleg over de termijn', { exact: true });
+  if (await uitleg.isVisible()) await uitleg.click();
   const waarde = async (begrip: string) =>
     (
       await termijnen

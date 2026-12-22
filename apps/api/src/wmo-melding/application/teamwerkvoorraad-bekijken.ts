@@ -1,9 +1,9 @@
-import type { Doel } from '../domain/doel.js';
-import type { Kalenderdatum } from '../domain/kalenderdatum.js';
-import { toetsDoel } from '../domain/rol-doel.js';
-import { inWerkvoorraad } from '../domain/status.js';
+import type { Doel } from '../../autorisatie/domain/doel.js';
+import type { Kalenderdatum } from '../../kalender/domain/kalenderdatum.js';
+import { toetsDoel } from '../../autorisatie/domain/rol-doel.js';
+import { inTeamwerkvoorraad } from '../domain/status.js';
 import { teamsAlsTeamleider } from '../domain/team.js';
-import type { AuditSchrijver, MeldingenLezer, Medewerker, TeamsLezer } from './poorten.js';
+import type { AuditSchrijver, MeldingenLezer, MeldingGegevens, Medewerker, TeamsLezer } from './poorten.js';
 import { regelVoor, sorteer, type WerkvoorraadRegel } from './werkvoorraad-regel.js';
 
 /** Een melding zoals de teamleider hem ziet: de regel van de consulent, plus team en toewijzing. */
@@ -46,7 +46,23 @@ export class GeenTeamleider extends Error {
 const DOEL: Doel = 'termijnen bewaken';
 
 /**
- * De teamwerkvoorraad (ADR-0020, besluiten-teamleider T4 t/m T6): de niet-afgeronde meldingen
+ * [P] Een afgeronde melding met een open taak (ADR-0038, optie 6A): er loopt geen termijn meer, want het besluit is
+ * bekendgemaakt (R-030 van wmo-aanvraag). De regel noemt daarom geen einddatum en geen termijnstatus, en komt
+ * onderaan (R-003: zonder einddatum). De naam van de termijn blijft die van de laatste die liep.
+ */
+function afgerondMetOpenTaak(melding: MeldingGegevens, peildatum: Kalenderdatum): WerkvoorraadRegel {
+  return {
+    ...regelVoor(melding, peildatum),
+    einddatum: null,
+    termijnstatus: null,
+    resterendeDagen: null,
+    uitleg: 'De melding is afgerond: er loopt geen termijn. Ze staat hier omdat er nog een taak open is.',
+  };
+}
+
+/**
+ * De teamwerkvoorraad (ADR-0020, besluiten-teamleider T4 t/m T6): de niet-afgeronde meldingen, en de afgeronde
+ * met een open taak (ADR-0038, optie 6A),
  * die liggen bij een team waarvan je teamleider bent, toegewezen of niet, gesorteerd volgens
  * R-003. Vereist de rol teamleider in het token én een lidmaatschap als teamleider van het team.
  * Elke getoonde melding geeft een auditregel; een lege lijst geeft er geen.
@@ -69,11 +85,11 @@ export class TeamwerkvoorraadBekijken {
     if (teams.length === 0) return { peildatum, meldingen: [] };
 
     const meldingen = (await this.lezer.bijTeams(teamleider.gemeente, teams)).filter(
-      (melding) => teams.includes(melding.team) && inWerkvoorraad(melding.status),
+      (melding) => teams.includes(melding.team) && inTeamwerkvoorraad(melding.status, melding.openTaak === true),
     );
     const regels = sorteer(
       meldingen.map((melding): TeamwerkvoorraadRegel => ({
-        ...regelVoor(melding, peildatum),
+        ...(melding.status === 'afgerond' ? afgerondMetOpenTaak(melding, peildatum) : regelVoor(melding, peildatum)),
         team: melding.team,
         toegewezenAan: melding.toegewezenAan,
       })),

@@ -1,0 +1,314 @@
+import { Interaction, Question } from '@serenity-js/core';
+import { hoortBij, meldingVan } from './portaal.ts';
+import {
+  BeheerTestgegevens,
+  type BeschikkingVoorDeInwoner,
+  type BesluitInDeLijst,
+  type BesluitVoorDeToets,
+  type BevestigingVanDeAanvraag,
+  type Conceptstand,
+  GebruikHetPortaal,
+  type UitkomstAanvragen,
+  type UitkomstBesluit,
+  WerkMetHetPlatform,
+} from './poorten.ts';
+import { vandaag } from './raadplegingen.ts';
+
+// Taken en vragen voor aanvragen en beschikken (R-025 tot en met R-030; ADR-0037), in domeintaal (screenplay). Een
+// aanvraag en een beschikking horen bij de melding van een inwoner; de taken noemen die inwoner. Geen HTTP-, browser-
+// of databasedetails (.claude/rules/testen.md).
+
+/** De motivering die de consulent in het concept schrijft: synthetisch, zonder naam of voorziening (testen.md). */
+export const MOTIVERING =
+  'Synthetisch: uit het onderzoek blijkt dat ondersteuning nodig is om zelfstandig te blijven wonen.';
+
+interface Aangevraagd {
+  readonly aanvraag: string;
+  readonly voorziening: string;
+  readonly aanvraagdatum: string;
+  readonly uitersteDatum: string;
+  /** De dag in Nederland vlak voor en vlak na het aanvragen: de aanvraagdatum is een van de twee. */
+  readonly dagVoor: string;
+  readonly dagNa: string;
+}
+
+// Per scenario: de aanvraag bij de melding van elke inwoner, de laatste poging per actor en wat elke actor zag.
+const aanvragen = new Map<string, Aangevraagd>();
+const aanvraagpogingen = new Map<string, UitkomstAanvragen>();
+const besluitpogingen = new Map<string, UitkomstBesluit>();
+const lijsten = new Map<string, readonly BesluitInDeLijst[]>();
+const bekeken = new Map<string, BesluitVoorDeToets>();
+export function nieuwScenario(): void {
+  aanvragen.clear();
+  aanvraagpogingen.clear();
+  besluitpogingen.clear();
+  lijsten.clear();
+  bekeken.clear();
+}
+
+const aanvraagBij = (inwoner: string): Aangevraagd => {
+  const aanvraag = aanvragen.get(inwoner);
+  if (!aanvraag) throw new Error(`Bij de melding van ${inwoner} is in dit scenario geen aanvraag vastgelegd`);
+  return aanvraag;
+};
+
+/** Het ID van de aanvraag bij de melding van de inwoner; de beschikking heet in de audittrail bij dat ID (ADR-0037). */
+export const aanvraagVan = (inwoner: string): string => aanvraagBij(inwoner).aanvraag;
+
+/** De uiterste datum van de beslissing uit de bevestiging van de aanvraag (R-026). */
+export const uitersteDatumVan = (inwoner: string): string => aanvraagBij(inwoner).uitersteDatum;
+
+/** De voorziening die bij de melding van de inwoner is aangevraagd, op naam. */
+export const voorzieningVan = (inwoner: string): string => aanvraagBij(inwoner).voorziening;
+
+const gelukt = (uitkomst: UitkomstBesluit, wat: string): string => {
+  if ('geweigerd' in uitkomst) throw new Error(`${wat} is geweigerd: ${uitkomst.geweigerd}`);
+  return uitkomst.stand;
+};
+
+// Taken: de aanvraag (R-025)
+
+async function legVast(
+  inwoner: string,
+  voorziening: string,
+  werk: () => Promise<UitkomstAanvragen>,
+  wat: string,
+): Promise<UitkomstAanvragen> {
+  const dagVoor = vandaag();
+  const uitkomst = await werk();
+  const dagNa = vandaag();
+  if ('geweigerd' in uitkomst) throw new Error(`${wat} is geweigerd: ${uitkomst.geweigerd}`);
+  aanvragen.set(inwoner, { ...uitkomst, voorziening, dagVoor, dagNa });
+  return uitkomst;
+}
+
+export const VraagAan = (voorziening: string) =>
+  Interaction.where(`#actor doet een aanvraag voor ${voorziening}`, async (actor) => {
+    await legVast(
+      actor.name,
+      voorziening,
+      () => GebruikHetPortaal.as(actor).vraagAan(meldingVan(actor.name), voorziening),
+      'De aanvraag',
+    );
+  });
+
+/** Een poging bij de melding van een inwoner: de eigen melding, of die van een ander. */
+export const ProbeerAanTeVragen = (inwoner: string, voorziening: string) =>
+  Interaction.where(`#actor probeert een aanvraag te doen bij de melding van ${inwoner}`, async (actor) => {
+    aanvraagpogingen.set(actor.name, await GebruikHetPortaal.as(actor).vraagAan(meldingVan(inwoner), voorziening));
+  });
+
+export const RegistreerEenAanvraagVan = (inwoner: string, voorziening: string) =>
+  Interaction.where(`#actor registreert een aanvraag van ${inwoner} voor ${voorziening}`, async (actor) => {
+    await legVast(
+      inwoner,
+      voorziening,
+      () => WerkMetHetPlatform.as(actor).registreerAanvraag(meldingVan(inwoner), voorziening, 'vandaag'),
+      'De registratie',
+    );
+  });
+
+export const ProbeerEenAanvraagTeRegistrerenDieMorgenKomt = (inwoner: string, voorziening: string) =>
+  Interaction.where(`#actor probeert een aanvraag van ${inwoner} te registreren, ontvangen morgen`, async (actor) => {
+    aanvraagpogingen.set(
+      actor.name,
+      await WerkMetHetPlatform.as(actor).registreerAanvraag(meldingVan(inwoner), voorziening, 'morgen'),
+    );
+  });
+
+/** Testgegeven: de onderzoekstermijn is verstreken zonder verslag, zodat aanvragen kan (R-016). */
+export const LaatDeOnderzoekstermijnVerstrijken = (inwoner: string) =>
+  Interaction.where(`#actor laat de onderzoekstermijn bij de melding van ${inwoner} verstrijken`, (actor) =>
+    BeheerTestgegevens.as(actor).laatOnderzoekstermijnVerstrijken(meldingVan(inwoner)),
+  );
+
+// Taken: voorbereiden en toetsen (R-028, R-029)
+
+export const BereidEenToekenningVoor = (inwoner: string, metMotivering: boolean) =>
+  Interaction.where(
+    `#actor bereidt een toekenning voor bij de aanvraag van ${inwoner}${metMotivering ? '' : ', zonder motivering'}`,
+    (actor) =>
+      WerkMetHetPlatform.as(actor).bereidToekenningVoor(meldingVan(inwoner), metMotivering ? MOTIVERING : null),
+  );
+
+export const BiedDeConceptbeschikkingAan = (inwoner: string) =>
+  Interaction.where(`#actor biedt de conceptbeschikking voor ${inwoner} aan`, async (actor) => {
+    gelukt(await WerkMetHetPlatform.as(actor).biedConceptAan(meldingVan(inwoner)), 'Aanbieden');
+  });
+
+export const ProbeerDeConceptbeschikkingAanTeBieden = (inwoner: string) =>
+  Interaction.where(`#actor probeert de conceptbeschikking voor ${inwoner} aan te bieden`, async (actor) => {
+    besluitpogingen.set(actor.name, await WerkMetHetPlatform.as(actor).biedConceptAan(meldingVan(inwoner)));
+  });
+
+export const BekijkDeLijstBesluiten = () =>
+  Interaction.where('#actor bekijkt de lijst Besluiten', async (actor) => {
+    lijsten.set(actor.name, await WerkMetHetPlatform.as(actor).besluiten());
+  });
+
+export const BekijkDeConceptbeschikkingVan = (inwoner: string) =>
+  Interaction.where(`#actor bekijkt de conceptbeschikking voor ${inwoner}`, async (actor) => {
+    const besluit = await WerkMetHetPlatform.as(actor).bekijkBesluit(aanvraagVan(inwoner));
+    if (besluit === 'geweigerd') throw new Error(`${actor.name} kon de conceptbeschikking niet bekijken`);
+    bekeken.set(actor.name, besluit);
+  });
+
+export const KeurDeConceptbeschikkingGoed = (inwoner: string) =>
+  Interaction.where(`#actor keurt de conceptbeschikking voor ${inwoner} goed`, async (actor) => {
+    gelukt(await WerkMetHetPlatform.as(actor).keurGoed(aanvraagVan(inwoner)), 'Goedkeuren');
+  });
+
+export const ProbeerDeConceptbeschikkingGoedTeKeuren = (inwoner: string) =>
+  Interaction.where(`#actor probeert de conceptbeschikking voor ${inwoner} goed te keuren`, async (actor) => {
+    besluitpogingen.set(actor.name, await WerkMetHetPlatform.as(actor).keurGoed(aanvraagVan(inwoner)));
+  });
+
+export const StuurDeConceptbeschikkingTerug = (inwoner: string, reden: string) =>
+  Interaction.where(`#actor stuurt de conceptbeschikking voor ${inwoner} terug`, async (actor) => {
+    gelukt(await WerkMetHetPlatform.as(actor).stuurTerug(aanvraagVan(inwoner), reden), 'Terugsturen');
+  });
+
+export const ProbeerTerugTeSturenZonderReden = (inwoner: string) =>
+  Interaction.where(
+    `#actor probeert de conceptbeschikking voor ${inwoner} terug te sturen zonder reden`,
+    async (actor) => {
+      besluitpogingen.set(actor.name, await WerkMetHetPlatform.as(actor).stuurTerug(aanvraagVan(inwoner), null));
+    },
+  );
+
+// Taken: vaststellen en bekendmaken (R-030)
+
+export const StelVastEnMaakBekend = (inwoner: string) =>
+  Interaction.where(`#actor stelt de beschikking voor ${inwoner} vast en maakt haar bekend`, async (actor) => {
+    gelukt(await WerkMetHetPlatform.as(actor).stelVastEnMaakBekend(aanvraagVan(inwoner)), 'Vaststellen en bekendmaken');
+  });
+
+export const ProbeerVastTeStellen = (inwoner: string) =>
+  Interaction.where(`#actor probeert de beschikking voor ${inwoner} vast te stellen`, async (actor) => {
+    besluitpogingen.set(actor.name, await WerkMetHetPlatform.as(actor).stelVastEnMaakBekend(aanvraagVan(inwoner)));
+  });
+
+// Vragen: de aanvraag
+
+/** Of de aanvraagdatum de dag van het aanvragen is, in Nederlandse tijd (R-025). */
+export const AanvraagdatumIsVandaag = (inwoner: string) =>
+  Question.about(`of de aanvraagdatum bij de melding van ${inwoner} vandaag is`, () => {
+    const { aanvraagdatum, dagVoor, dagNa } = aanvraagBij(inwoner);
+    return aanvraagdatum === dagVoor || aanvraagdatum === dagNa;
+  });
+
+/**
+ * Een ruime toets of de uiterste datum van de beslissing bij de aanvraagdatum hoort (R-026): twee weken, of de eerste
+ * werkdag daarna. Welke dag precies, staat in de concept-cases GC-137 tot en met GC-140.
+ */
+export const UitersteDatumHoortBijDeAanvraagdatum = (inwoner: string) =>
+  Question.about(`of de uiterste datum van de beslissing bij de aanvraagdatum van ${inwoner} hoort`, () => {
+    const { aanvraagdatum, uitersteDatum } = aanvraagBij(inwoner);
+    return hoortBij(aanvraagdatum, uitersteDatum, 14);
+  });
+
+/** Waarom de laatste aanvraag van deze actor werd geweigerd, of `(niet geweigerd)`. */
+export const RedenVanDeGeweigerdeAanvraag = () =>
+  Question.about('waarom de aanvraag werd geweigerd', (actor) => {
+    const poging = aanvraagpogingen.get(actor.name);
+    if (!poging) throw new Error(`${actor.name} heeft geen aanvraag geprobeerd`);
+    return 'geweigerd' in poging ? poging.geweigerd : '(niet geweigerd)';
+  });
+
+/** De aanvraag zoals de cliënt haar nu bij de eigen zaak ziet. */
+export const DeEigenAanvraag = () =>
+  Question.about('de aanvraag bij de eigen zaak', (actor) =>
+    GebruikHetPortaal.as(actor).eigenAanvraag(meldingVan(actor.name)),
+  );
+
+export const aanvraagdatumVan = (inwoner: string): string => aanvraagBij(inwoner).aanvraagdatum;
+
+export const BevestigingVanDeAanvraagBijDeBerichten = () =>
+  Question.about(
+    'de ontvangstbevestiging van de aanvraag bij de berichten',
+    async (actor): Promise<Omit<BevestigingVanDeAanvraag, 'bericht'> | null> => {
+      const bericht = await GebruikHetPortaal.as(actor).bevestigingVanDeAanvraag(meldingVan(actor.name));
+      return bericht === null ? null : { voorziening: bericht.voorziening, uitersteDatum: bericht.uitersteDatum };
+    },
+  );
+
+// Vragen: het concept en de toets
+
+export const StandVanDeConceptbeschikking = (inwoner: string) =>
+  Question.about(`de stand van de conceptbeschikking voor ${inwoner}`, (actor): Promise<Conceptstand> =>
+    WerkMetHetPlatform.as(actor).conceptbeschikking(meldingVan(inwoner)),
+  );
+
+/** Hoe de zaak van de inwoner in de lijst Besluiten staat, of null. */
+export const InDeLijstBesluiten = (inwoner: string) =>
+  Question.about(`de zaak van ${inwoner} in de lijst Besluiten`, (actor) => {
+    const lijst = lijsten.get(actor.name);
+    if (!lijst) throw new Error(`${actor.name} heeft de lijst Besluiten niet bekeken`);
+    const regel = lijst.find((b) => b.melding === meldingVan(inwoner));
+    return regel ? { uitersteDatum: regel.uitersteDatum, stand: regel.stand } : null;
+  });
+
+export const HetBekekenBesluit = () =>
+  Question.about('het besluit dat de toetser bekeek', (actor) => {
+    const besluit = bekeken.get(actor.name);
+    if (!besluit) throw new Error(`${actor.name} heeft geen conceptbeschikking bekeken`);
+    return besluit;
+  });
+
+/** De uitkomst van de laatste poging op een conceptbeschikking: de reden van de weigering, of `(niet geweigerd)`. */
+export const RedenVanDeGeweigerdeHandeling = () =>
+  Question.about('waarom de handeling op de conceptbeschikking werd geweigerd', (actor) => {
+    const poging = besluitpogingen.get(actor.name);
+    if (!poging) throw new Error(`${actor.name} heeft niets geprobeerd op een conceptbeschikking`);
+    return 'geweigerd' in poging ? poging.geweigerd : '(niet geweigerd)';
+  });
+
+export const WatErOntbreekt = () =>
+  Question.about('wat er volgens de weigering ontbreekt', (actor) => {
+    const poging = besluitpogingen.get(actor.name);
+    if (!poging) throw new Error(`${actor.name} heeft niets geprobeerd op een conceptbeschikking`);
+    return 'geweigerd' in poging ? poging.ontbreekt : [];
+  });
+
+// Vragen: de beschikking
+
+/** De beschikking zoals de inwoner haar bij de berichten leest, of null als er geen is. */
+export const DeBeschikkingBijDeBerichten = () =>
+  Question.about('de beschikking bij de berichten', (actor): Promise<BeschikkingVoorDeInwoner | null> =>
+    GebruikHetPortaal.as(actor).beschikkingBij(meldingVan(actor.name)),
+  );
+
+/** Met Testbeheer: het ID van het bericht `beschikking` bij de melding van de inwoner. */
+export const BerichtMetDeBeschikkingVan = (gemeente: string, inwoner: string) =>
+  Question.about(`het bericht met de beschikking van ${inwoner}`, async (actor) => {
+    const bericht = await BeheerTestgegevens.as(actor).berichtBij(gemeente, meldingVan(inwoner), 'beschikking');
+    if (bericht === null) throw new Error(`Geen bericht met de beschikking bij de melding van ${inwoner}`);
+    return bericht;
+  });
+
+/** Met Testbeheer: welke toets er gold toen de beschikking werd vastgesteld. */
+export const ToetsBijDeBeschikkingVan = (gemeente: string, inwoner: string) =>
+  Question.about(`welke toets er gold bij de beschikking voor ${inwoner}`, (actor) =>
+    BeheerTestgegevens.as(actor).toetsBijDeBeschikking(gemeente, aanvraagVan(inwoner)),
+  );
+
+/** Met Testbeheer: wat de kennisgever over het bericht met de beschikking schreef; wacht op een ronde. */
+export const KennisgeverOverDeBeschikking = (gemeente: string, inwoner: string, wachtMs: number) =>
+  Question.about(`wat de kennisgever schreef over de beschikking van ${inwoner}`, async (actor) => {
+    const beheer = BeheerTestgegevens.as(actor);
+    const bericht = await beheer.berichtBij(gemeente, meldingVan(inwoner), 'beschikking');
+    if (bericht === null) throw new Error(`Geen bericht met de beschikking bij de melding van ${inwoner}`);
+    return beheer.kennisgeverOverHetBericht(gemeente, bericht, wachtMs);
+  });
+
+/** Met Testbeheer: de auditregels over de aanvraag of de beschikking (hetzelfde ID) bij de melding van de inwoner. */
+export const AuditOverDeAanvraagVan = (gemeente: string, inwoner: string) =>
+  Question.about(`de auditregels in ${gemeente} over de aanvraag van ${inwoner}`, async (actor) =>
+    (await BeheerTestgegevens.as(actor).auditOverDocument(gemeente, meldingVan(inwoner), aanvraagVan(inwoner))).map(
+      ({ handeling, doel, door }) => ({ handeling, doel, door }),
+    ),
+  );
+
+/** Met Testbeheer: de gemeente (als code) waar een medewerker of inwoner uit de achtergrond bij hoort. */
+export const GemeenteVan = (naam: string) =>
+  Question.about(`de gemeente van ${naam}`, (actor) => BeheerTestgegevens.as(actor).gemeenteVan(naam));

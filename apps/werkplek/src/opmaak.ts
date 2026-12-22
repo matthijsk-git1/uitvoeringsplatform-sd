@@ -17,6 +17,10 @@ export function datum(kalenderdatum: string): string {
   return datumOpmaak.format(new Date(`${kalenderdatum}T00:00:00Z`));
 }
 
+/** Een datum die de API niet kon bepalen (null) is "onbekend" (ADR-0015, aanvulling 2026-12-22). */
+export const datumOfOnbekend = (kalenderdatum: string | null): string =>
+  kalenderdatum === null ? 'onbekend' : datum(kalenderdatum);
+
 // Een tijdstip (ISO, met tijdzone) in Nederlandse tijd, met de dag en het uur: "12 november 2026 om 10:15".
 const tijdstipOpmaak = new Intl.DateTimeFormat('nl-NL', {
   dateStyle: 'long',
@@ -62,11 +66,32 @@ export function onderzoek({ dag, binnenTermijn }: Onderzoek): string {
  * persoon bij het koppelen zonder BSN (R-006). Van die laatste niets van de persoon of de kandidaat (besluit 4).
  */
 export const aanleiding: Record<Taak['soort'], string> = {
-  'mogelijke dubbele persoon':
-    'Een persoon zonder BSN bij deze melding lijkt op een persoon die de gemeente al kent. Beoordelen kan nog niet.',
+  'mogelijke dubbele persoon': 'Een persoon zonder BSN bij deze melding lijkt op een persoon die de gemeente al kent.',
   overdracht: 'De teamleider heeft deze melding aan jou toegewezen, herverdeeld of overgedragen.',
   correctieverzoek: 'De inwoner vraagt een correctie op het verslag.',
+  // R-032 van wmo-aanvraag; met de aanleiding erbij: `aanleidingRetourtaak`.
+  retourbericht:
+    'De aanbieder keurde het toewijzingsbericht af, het retourbericht bleef uit, of het bericht is niet verzonden.',
 };
+
+/**
+ * De aanleiding van een taak `retourbericht` (R-032): afgekeurd met de retourcodes van de keten, uitgebleven, of niet
+ * verzonden (het versturen mislukt steeds; het systeem blijft het proberen). Niets van de cliënt.
+ */
+export function aanleidingRetourtaak(retourbericht: {
+  aanleiding: 'afgekeurd' | 'uitgebleven' | 'niet verzonden';
+  retourcodes: string[];
+}): string {
+  if (retourbericht.aanleiding === 'niet verzonden') {
+    return 'De toewijzing is na drie werkdagen nog niet bij de aanbieder aangekomen: het versturen mislukt steeds. Het systeem blijft het proberen.';
+  }
+  if (retourbericht.aanleiding === 'uitgebleven') {
+    return 'De aanbieder reageerde niet binnen drie werkdagen op de toewijzing.';
+  }
+  return retourbericht.retourcodes.length === 0
+    ? 'De aanbieder keurde de toewijzing af.'
+    : `De aanbieder keurde de toewijzing af (retourcode ${retourbericht.retourcodes.join(', ')}).`;
+}
 
 /**
  * De soort van een taak (ADR-0029) zoals de consulent hem leest. Van een mogelijke dubbele persoon alleen dat de taak er
@@ -76,4 +101,6 @@ export const taaksoort: Record<Taak['soort'], string> = {
   'mogelijke dubbele persoon': 'Mogelijke dubbele persoon',
   overdracht: 'Overdracht',
   correctieverzoek: 'Correctieverzoek',
+  // R-032 van wmo-aanvraag: de aanbieder keurde het toewijzingsbericht af, of het retourbericht bleef uit.
+  retourbericht: 'Retourbericht',
 };

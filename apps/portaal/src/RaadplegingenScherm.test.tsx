@@ -2,7 +2,12 @@ import { render, screen, within } from '@testing-library/react';
 import { beforeEach, describe, expect, it } from 'vitest';
 import { App } from './App';
 import { gebruikNepBff } from './test/nep-bff';
-import { raadplegingen, raadplegingenBijEenMeldingNamens, raadplegingenMetBesluit } from './voorbeelden/raadplegingen';
+import {
+  raadplegingen,
+  raadplegingenBijEenMeldingNamens,
+  raadplegingenMetBesluit,
+  raadplegingenMetVerstrekking,
+} from './voorbeelden/raadplegingen';
 
 // Wie zag mijn gegevens (`/raadplegingen`, R-024, ADR-0036): per dag de rol, bekeken of vastgelegd, het aantal en het
 // doel; geen naam, ID of tijdstip. De API beslist wat er staat (WZ3 tot en met WZ7, WZ10); het scherm toont het.
@@ -58,6 +63,22 @@ describe('wie zag mijn gegevens (P5, R-024)', () => {
     expect(within(lijst).getByText('Medewerker die het besluit controleert')).toBeTruthy();
     expect(within(lijst).getByText(/het besluit op uw aanvraag nemen/)).toBeTruthy();
     expect(within(lijst).getByText(/het besluit op uw aanvraag controleren/)).toBeTruthy();
+  });
+
+  it('GC-170: de verstrekking aan de aanbieder: automatisch, met de naam van de aanbieder en het doel (R-031)', async () => {
+    bff.routes[LIJST] = () => ({ status: 200, lichaam: raadplegingenMetVerstrekking });
+    opRaadplegingen();
+
+    const lijst = await screen.findByRole('list', { name: 'Wie uw gegevens zag' });
+    const eerste = within(lijst).getAllByRole('listitem')[0];
+    if (eerste === undefined) throw new Error('Geen regel in de lijst');
+    expect(within(eerste).getByText('Automatisch')).toBeTruthy();
+    expect(within(eerste).getByText('Verstrekt aan Aanbieder Vlietdorp (synthetisch), 1 keer')).toBeTruthy();
+    expect(within(eerste).getByText(/aan de zorgaanbieder geven die de voorziening levert/)).toBeTruthy();
+    // De toewijzing vastleggen noemt de aanbieder niet.
+    const tweede = within(lijst).getAllByRole('listitem')[1];
+    if (tweede === undefined) throw new Error('Geen tweede regel in de lijst');
+    expect(within(tweede).getByText('Vastgelegd, 1 keer')).toBeTruthy();
   });
 
   it('wat er niet staat: namen, de eigen handelingen en de reservekopieën (WZ1, WZ5, WZ7)', async () => {

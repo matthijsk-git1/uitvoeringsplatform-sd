@@ -230,3 +230,38 @@ Akkoord van Matthijs op het plan (`docs/github-actions-kostenplan.md`, Q2), 2026
 - [Q] Een overgangseffect (de update-jobs startten zeven seconden na de merge), of werkt `labels: []` zo
   niet? Dat blijkt bij de wekelijkse run van vrijdag 2026-12-11. Blijven de labels komen, dan gaat
   `labels: []` eruit en volgt een voorstel om het aan de kant van `ci.yml` op te lossen (ADR-0021).
+
+## Aanvulling (2026-12-15, `labels: []` gaat eruit)
+
+Akkoord van Matthijs, 2026-12-15.
+
+- [F] De wekelijkse run van vrijdag 2026-12-11 gaf hetzelfde beeld als 2026-12-08: de pull requests #453,
+  #454, #455 en #456 kregen `dependencies` en het label van het ecosystem, elk twee keer, binnen twee
+  seconden na het openen (de events van de pull requests, gelezen 2026-12-15). Het was dus geen
+  overgangseffect: `labels: []` houdt de labels in deze repository niet tegen.
+- [F] Vóór 2026-12-08 zette Dependabot elk label één keer (#299 en #300 van 2026-11-27: twee events
+  `labeled`, drie runs van `ci`). Met `labels: []` zijn het vier events en vijf runs per pull request,
+  waarvan vier binnen twee seconden afgebroken. De maatregel deed dus het omgekeerde van wat hij moest doen.
+- [Q] Waarom de optie hier niet doet wat de optiereferentie zegt, is niet uitgezocht.
+- Besluit: `labels: []` gaat van elk item en van de groep `images-van-anderen` af. Het bestand is weer
+  gelijk aan dat van vóór 2026-12-08, op het commentaar bovenaan na.
+- [F] De reden voor de maatregel is intussen weg. Sinds de aanvulling van 2026-12-09 op ADR-0021 wacht
+  elke job van `ci.yml` op `wijzigingen`. Een run die binnen een seconde wordt afgebroken, kost daardoor
+  hoogstens één minuut van `wijzigingen` op `ubuntu-slim` ($0,002), niet meer een minuut per job. Op
+  2026-12-11 kreeg bij geen van de vier pull requests een job van de zestien afgebroken runs een runner.
+- [P] Geen oplossing aan de kant van `ci.yml`. `ci.yml` blijft starten op `labeled`, voor de labels
+  `cluster` en `volle-run`. Het alternatief (niet op elk label starten en het label live lezen) scheelt bij
+  ongeveer 27 pull requests van Dependabot per 30 dagen hoogstens $0,11 en maakt de labels trager: een
+  label zou pas bij de volgende push of een handmatige start iets doen.
+- [F] Zonder `labels: []` zet Dependabot elk label weer één keer, zoals vóór 2026-12-08. Gemeten op
+  2026-12-19, na de merge van #471; de merge liet Dependabot meteen draaien. De nieuwe pull request #479
+  kreeg `dependencies` en `javascript` elk één keer: twee events `labeled` en drie runs van `ci`, waarvan
+  twee afgebroken zonder runner. Op #476 van 2026-12-18, toen `labels: []` nog op main stond, waren het
+  vier events en vijf runs. Gemeten op één pull request: de andere dertien runs van Dependabot openden
+  niets nieuws. (Dit stond hier tot 2026-12-21 als aanname, met de run van 2026-12-18 als toets; #471 was
+  toen nog niet gemerged.)
+- Gevolg: de pull requests van Dependabot houden hun labels. Niets in de repository gebruikt ze; ze
+  helpen bij het filteren in de lijst met pull requests. Q2 uit `docs/github-actions-kostenplan.md`
+  vervalt als maatregel; de 178 minuten per 30 dagen die Q2 moest besparen, zijn weg door de wachtende
+  jobs.
+- Omkeerbaarheid: hoog, maar zie de [F]'s hierboven: `labels: []` opnieuw zetten heeft geen zin.

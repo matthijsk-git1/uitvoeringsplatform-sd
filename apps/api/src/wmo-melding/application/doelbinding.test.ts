@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { AuditRegel } from '../../audit/audittrail.js';
 import { type GemeenteId, parseGemeente } from '../../gemeente/gemeente.js';
-import { kalenderdatum } from '../domain/kalenderdatum.js';
+import { kalenderdatum } from '../../kalender/domain/kalenderdatum.js';
 import type { Lidmaatschap } from '../domain/team.js';
 import { MeldingInzien, MeldingNietGevonden } from './melding-inzien.js';
 import type { MeldingGegevens } from './poorten.js';
@@ -58,8 +58,8 @@ function opzet(lidmaatschappen: Record<string, Lidmaatschap[]>) {
 const rubenLeidtTeam1 = { 'MEDEWERKER-2': [{ team: 'TEAM-1', rol: 'teamleider' as const }] };
 
 describe('doelbinding: teamleider en consulent (golden cases GC-016 t/m GC-018)', () => {
-  // GC-016 noemt negen vaste velden. Sinds R-027 (besluit 8 van briefing E) staat de naam van de lopende termijn
-  // erbij, als tiende veld `termijn`; zonder aanvraag is dat `onderzoekstermijn`. [Q] aan Matthijs: GC-016 bijwerken.
+  // Sinds R-027 (besluit 8 van briefing E) staat de naam van de lopende termijn erbij, als tiende veld `termijn`;
+  // zonder aanvraag is dat `onderzoekstermijn`. GC-016 noemt de tien velden sinds 2026-12-20.
   it('GC-016: de teamwerkvoorraad toont alleen de vaste velden, met één auditregel per melding', async () => {
     const { teamwerkvoorraad, audit } = opzet(rubenLeidtTeam1);
 

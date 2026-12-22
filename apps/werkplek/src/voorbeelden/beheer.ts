@@ -14,15 +14,37 @@ const ZONDER_NAAM = '1a2b3c4d-0000-4000-8000-000000000004';
 /** Twee teams: Noord met een teamleider en twee consulenten (één zonder naam), en Anker nog zonder leden. */
 export const beheerTeams: BeheerTeams = {
   teams: [
-    { id: 'anker', naam: 'Anker', leden: [] },
+    { id: 'anker', naam: 'Anker', domein: 'wmo', leden: [] },
     {
       id: 'noord',
       naam: 'Team Noord',
+      domein: 'wmo',
       leden: [
         { medewerker: FATIMA, naam: 'Fatima Synthetisch', rol: 'consulent' },
         { medewerker: TARA, naam: 'Tara Synthetisch', rol: 'teamleider' },
         { medewerker: ZONDER_NAAM, naam: null, rol: 'consulent' },
       ],
+    },
+  ],
+};
+
+/** Een team van de Wmo en een team van Jeugd (ADR-0042), elk met de rollen van het eigen domein. */
+export const teamsVanTweeDomeinen: BeheerTeams = {
+  teams: [
+    {
+      id: 'jeugd',
+      naam: 'Team Jeugd',
+      domein: 'jeugd',
+      leden: [
+        { medewerker: '1a2b3c4d-0000-4000-8000-000000000011', naam: 'Jasmijn Synthetisch', rol: 'jeugdconsulent' },
+        { medewerker: '1a2b3c4d-0000-4000-8000-000000000012', naam: 'Joost Synthetisch', rol: 'jeugdteamleider' },
+      ],
+    },
+    {
+      id: 'noord',
+      naam: 'Team Noord',
+      domein: 'wmo',
+      leden: [{ medewerker: FATIMA, naam: 'Fatima Synthetisch', rol: 'consulent' }],
     },
   ],
 };

@@ -49,7 +49,49 @@ describe('een aanvraag doen (R-025)', () => {
   it('zonder instemming: het portaal zegt dat het besluit nog niet via Mijn Wmo kan komen (besluit 9)', async () => {
     opAanvragen(nogGeenAanvraagZonderInstemming);
 
-    expect(await screen.findByText(/U heeft niet ingestemd met berichten van de gemeente via Mijn Wmo/)).toBeTruthy();
+    expect(
+      await screen.findByText(/U heeft nog niet ingestemd met berichten van de gemeente via Mijn Wmo/),
+    ).toBeTruthy();
+    const vakje = screen.getByRole<HTMLInputElement>('checkbox', {
+      name: 'Ik ontvang berichten van de gemeente via Mijn Wmo',
+    });
+    expect(vakje.checked).toBe(false);
+    expect(vakje.getAttribute('aria-describedby')).toBeTruthy();
+  });
+
+  it('met instemming is er geen keuzevakje', async () => {
+    opAanvragen();
+
+    await screen.findByRole('heading', { level: 1, name: 'Aanvraag doen' });
+    expect(screen.queryByRole('checkbox')).toBeNull();
+  });
+
+  it('alsnog instemmen: het vakje aangekruist gaat mee met de aanvraag', async () => {
+    bff.routes[`POST ${AANVRAAG}`] = () => ({ status: 201, lichaam: aangevraagd });
+    opAanvragen(nogGeenAanvraagZonderInstemming);
+
+    fireEvent.click(await screen.findByRole('radio', { name: 'hulp bij het huishouden' }));
+    fireEvent.click(screen.getByRole('checkbox', { name: 'Ik ontvang berichten van de gemeente via Mijn Wmo' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Aanvraag bevestigen' }));
+
+    expect(await screen.findByRole('heading', { level: 1, name: 'Uw aanvraag is ontvangen' })).toBeTruthy();
+    const verzoek = bff.verzoeken.find((v) => v.methode === 'POST');
+    expect(JSON.parse(verzoek?.lichaam ?? '{}')).toEqual({
+      voorziening: 'hulp-bij-het-huishouden',
+      instemmingPortaal: true,
+    });
+  });
+
+  it('zonder instemming en het vakje niet aangekruist: alleen de voorziening gaat mee', async () => {
+    bff.routes[`POST ${AANVRAAG}`] = () => ({ status: 201, lichaam: aangevraagd });
+    opAanvragen(nogGeenAanvraagZonderInstemming);
+
+    fireEvent.click(await screen.findByRole('radio', { name: 'hulp bij het huishouden' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Aanvraag bevestigen' }));
+
+    await screen.findByRole('heading', { level: 1, name: 'Uw aanvraag is ontvangen' });
+    const verzoek = bff.verzoeken.find((v) => v.methode === 'POST');
+    expect(JSON.parse(verzoek?.lichaam ?? '{}')).toEqual({ voorziening: 'hulp-bij-het-huishouden' });
   });
 
   it('bevestigen zonder keuze: een fout bij de groep, en geen verzoek', async () => {

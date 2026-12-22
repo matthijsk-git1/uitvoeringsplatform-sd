@@ -14,6 +14,7 @@ import {
 } from '../../../authenticatie/sleutels.testhulp.js';
 import { TokenControle } from '../../../authenticatie/token-controle.js';
 import { parseGemeente } from '../../../gemeente/gemeente.js';
+import { Bewaringlezer } from '../../application/bewaring.js';
 import { EigenGegevensInzien, GeenGegevensInDeBrp } from '../../application/eigen-gegevens-inzien.js';
 import { CorrectieInzien, CorrectieVragen } from '../../application/correctie-vragen.js';
 import { DocumentenVoorDeInwoner } from '../../application/documenten-inwoner.js';
@@ -23,10 +24,11 @@ import { RaadplegingenBekijken } from '../../application/raadplegingen-bekijken.
 import { EigenVerslagInzien } from '../../application/eigen-verslag-inzien.js';
 import { VerslagReageren } from '../../application/verslag-reageren.js';
 import { EigenMeldingenBekijken, EigenZaakInzien } from '../../application/eigen-zaak-inzien.js';
-import { type Inwoner, MeldingIndienen, type Meldinginvoer } from '../../application/melding-indienen.js';
+import { MeldingIndienen, type Meldinginvoer } from '../../application/melding-indienen.js';
+import { type Inwoner } from '../../../personen/application/inwoner.js';
 import { OngeldigeInvoer } from '../../application/melding-herverdelen.js';
 import { MeldingNietGevonden } from '../../application/melding-inzien.js';
-import { BsnNietBevestigd } from '../../application/persoon-koppelen.js';
+import { BsnNietBevestigd } from '../../../personen/application/koppel-op-bsn.js';
 import { PortaalController } from './portaal.controller.js';
 import { TESTBSN_A, TESTBSN_B, TESTBSN_ONBEKEND, TESTNUMMER_ZONDER_ELFPROEF } from '../../../testhulp/bsn.testhulp.js';
 
@@ -178,6 +180,8 @@ const gegevens = {
     { provide: PersoonlijkPlanIndienen, useValue: plan },
     { provide: Berichten, useValue: berichten },
     { provide: RaadplegingenBekijken, useValue: raadplegingen },
+    // Deze test gaat over de guards en de vorm van de invoer; de bewaring staat in bewaring-bij-het-antwoord.test.ts.
+    { provide: Bewaringlezer, useValue: { vanMelding: async () => 'geen categorie' } },
   ],
 })
 class PortaalTestModule {}

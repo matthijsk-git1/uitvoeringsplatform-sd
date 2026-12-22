@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import type { AuditRegel } from '../../audit/audittrail.js';
 import { type GemeenteId, parseGemeente } from '../../gemeente/gemeente.js';
 import { TESTBSN_A } from '../../testhulp/bsn.testhulp.js';
-import { kalenderdatum } from '../domain/kalenderdatum.js';
+import { kalenderdatum } from '../../kalender/domain/kalenderdatum.js';
 import { LETTERS, type Onderwerp } from '../domain/verslag.js';
 import { DOCUMENT_VELDEN, DocumentenBekijken } from './documenten-consulent.js';
 import { GeheugenDocumentopslag } from './geheugen-documentopslag.testhulp.js';
@@ -101,9 +101,9 @@ describe('ADR-0024 P6: de velden per antwoord van het doel onderzoek', () => {
       ]),
     );
     expect(MELDING_DETAIL_VELDEN).toEqual({
-      melding: [...WERKVOORRAAD_VELDEN, 'hulpvraag', 'eindeOnderzoekstermijn', 'onderzoek', 'taken'],
+      melding: [...WERKVOORRAAD_VELDEN, 'hulpvraag', 'eindeOnderzoekstermijn', 'aanvraagdatum', 'onderzoek', 'taken'],
       onderzoek: ['uitgevoerdOp', 'dag', 'binnenTermijn'],
-      taak: ['id', 'soort', 'correctieverzoek', 'status', 'eigenaar'],
+      taak: ['id', 'soort', 'correctieverzoek', 'retourbericht', 'status', 'eigenaar'],
     });
   });
 

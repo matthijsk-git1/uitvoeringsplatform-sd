@@ -3,7 +3,7 @@ import type { AuditRegel } from '../../audit/audittrail.js';
 import { type GemeenteId, parseGemeente } from '../../gemeente/gemeente.js';
 import { GesimuleerdeBrp } from '../../personen/adapters/gesimuleerde-brp.js';
 import { parseBsn } from '../../personen/domain/koppelen.js';
-import { kalenderdatum } from '../domain/kalenderdatum.js';
+import { kalenderdatum } from '../../kalender/domain/kalenderdatum.js';
 import type { Status } from '../domain/status.js';
 import { GeheugenZaakopslag, volgnummers } from './geheugen-zaakopslag.testhulp.js';
 import { MeldingIndienen } from './melding-indienen.js';

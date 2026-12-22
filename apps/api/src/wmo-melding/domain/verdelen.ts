@@ -1,4 +1,4 @@
-import type { Kalenderdatum } from './kalenderdatum.js';
+import type { Kalenderdatum } from '../../kalender/domain/kalenderdatum.js';
 import type { Status } from './status.js';
 
 // R-009 Verdelen (docs/context/wmo-melding/regels.md; besluiten-briefing-c.md punt 1 t/m 3; ADR-0027).

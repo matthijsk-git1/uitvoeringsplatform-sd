@@ -32,6 +32,18 @@
         "description": "Medewerker die namens het college een beschikking vaststelt en bekendmaakt (ADR-0037)"
       },
       {
+        "name": "jeugdconsulent",
+        "description": "Medewerker die aanvragen jeugdhulp behandelt; geeft geen toegang tot de Wmo (ADR-0042)"
+      },
+      {
+        "name": "jeugdteamleider",
+        "description": "Medewerker die het werk van een Jeugdteam verdeelt, zonder de inhoud te zien (ADR-0042)"
+      },
+      {
+        "name": "jeugdbesluitvormer",
+        "description": "Medewerker die namens het college een besluit over jeugdhulp vaststelt (ADR-0042)"
+      },
+      {
         "name": "beheerder",
         "description": "Medewerker die teams, medewerkers en lidmaatschappen inricht; geen andere rol (ADR-0035)"
       },
@@ -158,6 +170,36 @@
       "requiredActions": []
     },
     {
+      "username": "jasmijn",
+      "enabled": true,
+      "emailVerified": true,
+      "firstName": "Jasmijn",
+      "lastName": "Synthetisch",
+      "email": "jasmijn@vlietdorp.example",
+      "realmRoles": ["jeugdconsulent"],
+      "requiredActions": []
+    },
+    {
+      "username": "jelle",
+      "enabled": true,
+      "emailVerified": true,
+      "firstName": "Jelle",
+      "lastName": "Synthetisch",
+      "email": "jelle@vlietdorp.example",
+      "realmRoles": ["jeugdconsulent"],
+      "requiredActions": []
+    },
+    {
+      "username": "joost",
+      "enabled": true,
+      "emailVerified": true,
+      "firstName": "Joost",
+      "lastName": "Synthetisch",
+      "email": "joost@vlietdorp.example",
+      "realmRoles": ["jeugdteamleider"],
+      "requiredActions": []
+    },
+    {
       "username": "bram",
       "enabled": true,
       "emailVerified": true,
@@ -189,6 +231,32 @@
       "email": "marieke@vlietdorp.example",
       "attributes": {
         "bsn": ["999995236"]
+      },
+      "realmRoles": ["inwoner"],
+      "requiredActions": []
+    },
+    {
+      "username": "karolien",
+      "enabled": true,
+      "emailVerified": true,
+      "firstName": "Karolien",
+      "lastName": "Kozijn",
+      "email": "karolien@vlietdorp.example",
+      "attributes": {
+        "bsn": ["999999011"]
+      },
+      "realmRoles": ["inwoner"],
+      "requiredActions": []
+    },
+    {
+      "username": "karel",
+      "enabled": true,
+      "emailVerified": true,
+      "firstName": "Karel",
+      "lastName": "Kornelissen",
+      "email": "karel@vlietdorp.example",
+      "attributes": {
+        "bsn": ["999998900"]
       },
       "realmRoles": ["inwoner"],
       "requiredActions": []

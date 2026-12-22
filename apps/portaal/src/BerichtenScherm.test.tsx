@@ -262,7 +262,7 @@ describe('de ontvangstbevestiging van de aanvraag (R-025, R-021)', () => {
   });
 });
 
-describe('de beschikking als bericht (R-030, R-021; V-E27, V-E28)', () => {
+describe('de beschikking als bericht (R-030, R-021; GC-155, GC-156)', () => {
   beforeEach(() => bff.ingelogd());
 
   it('in de lijst, met de dag', async () => {

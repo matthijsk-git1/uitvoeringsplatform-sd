@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { BERICHTSOORTEN } from './bericht.js';
-import { kalenderdatum } from './kalenderdatum.js';
+import { kalenderdatum } from '../../kalender/domain/kalenderdatum.js';
 import {
   aanDeBeurt,
   afgerond,
@@ -206,7 +206,7 @@ describe('R-021 de kennisgeving per e-mail (B-007 art. 2:10 lid 1, ADR-0031)', (
       expect(regels).toContain(LINK);
     });
 
-    it('de beschikking: wat het is, dat bezwaar kan, zes weken en de laatste dag; niet wat er is beslist (R-030, V-E23)', () => {
+    it('de beschikking: wat het is, dat bezwaar kan, zes weken en de laatste dag; niet wat er is beslist (R-030, GC-151)', () => {
       const mail = kennisgevingsmail(
         'Vlietdorp',
         LINK,

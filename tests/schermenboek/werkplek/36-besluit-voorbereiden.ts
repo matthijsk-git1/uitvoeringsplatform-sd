@@ -2,6 +2,8 @@ import type { Page } from 'playwright';
 import {
   aanvraagPerPost,
   bekendgemaakt,
+  bekendgemaaktNaAfkeur,
+  bekendgemaaktNietViaBerichtenverkeer,
   conceptOnvolledig,
   conceptVolledig,
   teruggestuurd,
@@ -9,6 +11,7 @@ import {
   wachtOpVaststellen,
   zonderAanvraag,
   zonderConcept,
+  zonderEinddatum,
   zonderMandaat,
   zonderToets,
 } from '../../../apps/werkplek/src/voorbeelden/beschikking.ts';
@@ -179,11 +182,32 @@ export const scherm: Scherm = {
       klaar: (pagina) => pagina.getByText(/Vaststellen kan dan niet\.$/),
     },
     {
+      naam: 'zonder-einddatum',
+      beschrijving: 'De uiterste beslisdatum is niet te bepalen: "onbekend", met de reden (#505)',
+      adres,
+      bff: { [BESCHIKKING]: ok(zonderEinddatum) },
+      klaar: (pagina) => pagina.getByText(/feestdagentabel dekt 2010 niet volledig/),
+    },
+    {
       naam: 'bekendgemaakt',
       beschrijving: 'Vastgesteld en bekendgemaakt: alleen lezen',
       adres,
       bff: { [BESCHIKKING]: ok(bekendgemaakt) },
       klaar: (pagina) => pagina.getByText('De beschikking is vastgesteld en bekendgemaakt aan de inwoner.'),
+    },
+    {
+      naam: 'bekendgemaakt-na-afkeur',
+      beschrijving: 'De aanbieder keurde het eerste bericht af; opnieuw verstuurd en goedgekeurd (R-032, R-033)',
+      adres,
+      bff: { [BESCHIKKING]: ok(bekendgemaaktNaAfkeur) },
+      klaar: (pagina) => pagina.getByText(/Opnieuw verstuurd van/),
+    },
+    {
+      naam: 'bekendgemaakt-niet-via-berichtenverkeer',
+      beschrijving: 'Een toewijzing die niet via het berichtenverkeer gaat, met de reden (R-031, OP003)',
+      adres,
+      bff: { [BESCHIKKING]: ok(bekendgemaaktNietViaBerichtenverkeer) },
+      klaar: (pagina) => pagina.getByText(/gaat niet via het berichtenverkeer/),
     },
     {
       naam: 'niet-gevonden',

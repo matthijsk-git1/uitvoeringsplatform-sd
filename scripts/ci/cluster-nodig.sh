@@ -30,6 +30,8 @@ relevant() { # pad
     apps/api/src/wmo-melding/adapters/smtp/*) return 0 ;;
     # De kennisgever draait in het cluster als eigen Deployment.
     apps/api/src/kennisgever/*) return 0 ;;
+    # De ketenverzender ook (ADR-0038).
+    apps/api/src/ketenverzender/*) return 0 ;;
     # Het startpunt van de API: luisteradres, poort en wat er bij de start gebeurt.
     apps/api/src/main.ts) return 0 ;;
     # Een npm-bump verandert wat BFF en API draaien (express, openid-client, nodemailer).
@@ -43,6 +45,9 @@ relevant() { # pad
     tests/drivers/*) return 0 ;;
     tests/stappen/*) return 0 ;;
     tests/dsl/*) return 0 ;;
+    # Welke scenario's het cluster draait: de lijsten, waaronder de selectie IN_HET_CLUSTER, en de keuze in Cucumber
+    # (ADR-0021, aanvulling 2026-12-12).
+    tests/scenarios.ts | tests/cucumber.mjs) return 0 ;;
     # axe tegen werkplek en portaal, en Terug na uitloggen: pnpm cluster:specificaties draait ze achter het
     # echte nginx (#259, VS8).
     tests/toegankelijkheid/*) return 0 ;;

@@ -30,6 +30,30 @@ export interface Personenopslag {
   voegToe(persoon: NieuwePersoon): Promise<void>;
   /** Het BSN van een persoon, of null (een persoon zonder BSN). */
   bsnVan(persoon: string): Promise<Bsn | null>;
+  /** De voornamen, om een kind aan te duiden voor de eigen ouder (R-037 van jeugd); null als ze onbekend zijn. */
+  voornamenVan(persoon: string): Promise<string | null>;
+  /** Wie dit is, voor een medewerker die zijn zaak behandelt (R-041 van jeugd); null als de persoon er niet is. Geen BSN. */
+  wieIs(persoon: string): Promise<PersoonInHetKort | null>;
+}
+
+/** Naam en geboortedatum van een persoon, zonder BSN en adres. */
+export interface PersoonInHetKort {
+  readonly voornamen: string | null;
+  readonly achternaam: string | null;
+  /** JJJJ-MM-DD */
+  readonly geboortedatum: string | null;
+}
+
+/**
+ * Poort om een persoon te verwijderen bij het vernietigen van zijn laatste zaak (R-036 van de context archief;
+ * ADR-0041). Alleen het beheercommando dat vernietigt gebruikt haar, met de rol `vernietiger_<gemeente>`; de app-rol
+ * mag een persoon niet verwijderen. Wie aanroept, heeft al vastgesteld dat niets meer naar de persoon verwijst.
+ */
+export interface Personenverwijderaar {
+  /** Verwijdert de persoon. Geeft de ID's van de herkomsten waar hij naar verwees. */
+  verwijder(persoon: string): Promise<string[]>;
+  /** Verwijdert een herkomst als geen persoon er meer naar verwijst; ze noemt alleen een soort en een tijdstip. */
+  verwijderHerkomstZonderPersoon(herkomst: string): Promise<void>;
 }
 
 /** Een ander maakte tegelijk een persoon met hetzelfde BSN aan (RG2); de transactie is teruggedraaid. */

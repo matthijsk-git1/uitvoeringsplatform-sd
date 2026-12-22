@@ -6,11 +6,11 @@ import { leesBeheerConfiguratie, leesConfiguratie } from '../gemeente/configurat
 import { type GemeenteId, parseGemeente } from '../gemeente/gemeente.js';
 import { GemeenteDatabases, maakPostgresDatabase } from '../gemeente/gemeente-databases.js';
 import { parseBsn } from '../personen/domain/koppelen.js';
-import { TESTBSN_A, TESTBSN_B } from '../testhulp/bsn.testhulp.js';
+import { TESTBSN_A, TESTBSN_B, vrijeTestnummers } from '../testhulp/bsn.testhulp.js';
 import { MeldingOpslag } from '../wmo-melding/adapters/database/melding-opslag.js';
 import { PortaalOpslag } from '../wmo-melding/adapters/database/portaal-opslag.js';
 import { RaadplegingenOpslag } from '../wmo-melding/adapters/database/raadplegingen-opslag.js';
-import { MeldingBezet } from '../wmo-melding/application/melding-bezet.js';
+import { MeldingBezet } from '../bezet/melding-bezet.js';
 import { MeldingNietGevonden } from '../wmo-melding/application/melding-inzien.js';
 import { AanvraagOpslag } from './adapters/database/aanvraag-opslag.js';
 import { AanvraagRegistreren } from './application/aanvraag-registreren.js';
@@ -116,16 +116,19 @@ async function persoonMet(bsn: string): Promise<string> {
 /**
  * Een eigen melding van 2027-01-11, toegewezen aan Fatima, met Kees als cliënt en Marieke als melder namens. Met
  * `verstrekt` staat versie 1 van het verslag op 2027-02-01 bij de cliënt, zodat aanvragen kan (R-016). Met
- * `zonderInstemming` is de cliënt een verse persoon zonder BSN die niet instemde met het portaal.
+ * `zonderInstemming` is de cliënt een verse persoon zonder BSN die niet instemde met het portaal. Met `cliëntMetBsn`
+ * is de cliënt de persoon met dat BSN, en krijgt hij hier geen instemming.
  */
-async function maakMelding(opties: { verstrekt?: boolean; zonderInstemming?: boolean } = {}): Promise<{
+async function maakMelding(
+  opties: { verstrekt?: boolean; zonderInstemming?: boolean; cliëntMetBsn?: string } = {},
+): Promise<{
   melding: string;
   kees: string;
 }> {
   teller += 1;
   const melding = id(`M-${teller}`);
   const vers = opties.zonderInstemming ? await nieuwePersoon(null) : undefined;
-  const kees = vers ?? (await persoonMet(TESTBSN_A));
+  const kees = vers ?? (await persoonMet(opties.cliëntMetBsn ?? TESTBSN_A));
   const marieke = await persoonMet(TESTBSN_B);
   const herkomst = (
     await vd.insertInto('herkomst').values({ soort: 'invoer' }).returning('id').executeTakeFirstOrThrow()
@@ -147,7 +150,7 @@ async function maakMelding(opties: { verstrekt?: boolean; zonderInstemming?: boo
       { melding, persoon: marieke, rol: 'melder namens', koppelgrond: 'zonder BSN', koppelherkomst: herkomst },
     ])
     .execute();
-  if (vers === undefined) {
+  if (vers === undefined && opties.cliëntMetBsn === undefined) {
     await vd
       .insertInto('instemming_portaal')
       .values({ persoon: kees, tijdstip: '2027-01-11T09:00:00.000Z', herkomst: 'melden in het portaal' })
@@ -262,6 +265,29 @@ describe('aanvragen in het portaal (R-025)', () => {
       { actor: kees, actortype: 'persoon', handeling: 'aanvragen', objecttype: 'aanvraag', doel: 'aanvraag doen' },
     ]);
     expect(JSON.stringify(await auditOp(vd, antwoord.id))).not.toContain(TESTBSN_A);
+  });
+
+  it('alsnog instemmen bij het aanvragen: de instemming met de herkomst, en de bevestiging als bericht (besluit 9)', async () => {
+    // Een inwoner met een gereserveerd testnummer dat deze database nog niet kent: de database blijft staan, en een
+    // persoon uit een eerdere run kan al hebben ingestemd (LES-0011).
+    const bekend = new Set((await vd.selectFrom('persoon').select('bsn').execute()).map((p) => p.bsn));
+    const bsn = vrijeTestnummers().find((nummer) => !bekend.has(nummer));
+    if (bsn === undefined) throw new Error('Geen vrij testnummer meer in deze database');
+    const { melding, kees: cliënt } = await maakMelding({ cliëntMetBsn: bsn });
+    const inwoner = { id: id('u-alsnog'), gemeente: vlietdorp, rollen: ['inwoner'], bsn: parseBsn(bsn) };
+
+    const antwoord = await doen().aanvragen(inwoner, melding, { voorziening: 'begeleiding', instemmingPortaal: true });
+
+    const instemmingen = await vd
+      .selectFrom('instemming_portaal')
+      .select(['herkomst'])
+      .where('persoon', '=', cliënt)
+      .execute();
+    expect(instemmingen).toEqual([{ herkomst: 'aanvragen in het portaal' }]);
+    expect(await berichtenBij(melding)).toMatchObject([{ persoon: cliënt, beslissing_tot: '2027-02-22' }]);
+    // Geen eigen auditregel voor de instemming: ze hoort bij de handeling aanvragen.
+    expect((await auditOp(vd, antwoord.id)).map((a) => a.handeling)).toEqual(['aanvragen']);
+    expect(JSON.stringify(await auditOp(vd, antwoord.id))).not.toContain(bsn);
   });
 
   it('een tweede keer: AlAangevraagd, geen tweede aanvraag of bericht, een auditregel op de aanvraag', async () => {

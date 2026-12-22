@@ -1,5 +1,5 @@
 import type { Page } from 'playwright';
-import { beheerTeams, geenTeams } from '../../../apps/werkplek/src/voorbeelden/beheer.ts';
+import { beheerTeams, geenTeams, teamsVanTweeDomeinen } from '../../../apps/werkplek/src/voorbeelden/beheer.ts';
 import { beheerMedewerkers } from '../../../apps/werkplek/src/voorbeelden/beheer-medewerkers.ts';
 import { beheerder } from '../../../apps/werkplek/src/voorbeelden/ik.ts';
 import { type Antwoord, ok, type Scherm } from '../scherm.ts';
@@ -41,6 +41,13 @@ export const scherm: Scherm = {
       klaar: (pagina) => pagina.getByRole('table', { name: 'Medewerkers' }),
     },
     {
+      naam: 'twee-domeinen',
+      beschrijving: 'Een team van Jeugd en een team van de Wmo, elk met de rollen van het eigen domein (ADR-0042)',
+      adres: ADRES,
+      bff: { [TEAMS]: ok(teamsVanTweeDomeinen), [MEDEWERKERS]: ok(beheerMedewerkers) },
+      klaar: (pagina) => pagina.getByRole('region', { name: 'Team Jeugd' }),
+    },
+    {
       naam: 'geen-teams',
       beschrijving: 'Nog geen teams: alleen team aanmaken',
       adres: ADRES,
@@ -53,7 +60,7 @@ export const scherm: Scherm = {
       adres: ADRES,
       bff: {
         ...lijsten,
-        'POST /api/beheer/teams': { status: 201, lichaam: { id: 't-1', naam: 'Team Oost', leden: [] } },
+        'POST /api/beheer/teams': { status: 201, lichaam: { id: 't-1', naam: 'Team Oost', domein: 'wmo', leden: [] } },
       },
       async handeling(pagina) {
         const f = pagina.getByRole('form', { name: 'Team aanmaken' });
@@ -77,7 +84,7 @@ export const scherm: Scherm = {
       adres: ADRES,
       bff: { ...lijsten, 'POST /api/beheer/teams/noord/leden/beeindigen': ongeldig('nog werk in dit team') },
       handeling: beeindigFatima,
-      klaar: (pagina) => pagina.getByRole('alert').getByText(/nog meldingen die niet zijn afgerond/),
+      klaar: (pagina) => pagina.getByRole('alert').getByText(/nog meldingen of aanvragen die niet zijn afgerond/),
     },
     {
       naam: 'lid-beeindigd',

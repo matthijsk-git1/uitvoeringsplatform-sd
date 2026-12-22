@@ -5,11 +5,12 @@
 #
 # Elke job wacht op wijzigingen en draait tenzij die uitdrukkelijk `nee` zegt (ADR-0021, aanvulling
 # 2026-12-09): op een pull request als geen pad de job raakt, op main als de job op de pull request al
-# groen was op precies dezelfde inhoud of (omgeving, images en cluster) als de push alleen documentatie raakt
+# groen was op precies dezelfde inhoud of (omgeving, omgeving-browser, schermenboek, images en cluster) als de push alleen documentatie raakt
 # (aanvulling 2026-12-10), en in de dagelijkse schedule alles behalve de twee scans. De poort
 # (tweede aanvulling van 2026-12-09): op een pull request slaan de zware jobs (images, cluster,
-# images-van-anderen en omgeving) ook over zolang hij niet gemerged kan worden: een draft, of achter op
-# main. Met het label volle-run draaien ze wel.
+# images-van-anderen, omgeving, omgeving-browser en schermenboek) ook over zolang hij niet gemerged kan worden: een draft, of achter op
+# main. Met het label volle-run draaien ze wel. Ook schermenboek is zwaar (aanvulling 2026-12-12), en omgeving-browser
+# (aanvulling 2026-12-21).
 # Faalt wijzigingen, dan draait elke job (bij twijfel draaien). !cancelled(): een overgeslagen of
 # gefaalde needs slaat een job anders over, en een overgeslagen job telt als geslaagd. Niet always():
 # dat start de job ook in een afgebroken run. Een nieuwe job krijgt dezelfde `needs` en `if`, een output
@@ -65,6 +66,13 @@ jobs:
 
       - name: Dependencies installeren
         run: pnpm install --frozen-lockfile
+
+      # De XSD's van iWmo staan niet in de repository (ADR-0039). De zip blijft in de cache zolang het script, en
+      # dus de checksum, niet verandert; het script toetst haar elke keer opnieuw.
+      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: apps/api/iwmo-xsd/iwmo-3.2-xsd.zip
+          key: iwmo-xsd-${{ hashFiles('scripts/ci/iwmo-xsd.sh') }}
 
       - name: Controles
         run: pnpm controle
@@ -123,6 +131,12 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
+      # De XSD's van iWmo staan niet in de repository (ADR-0039); het image van de API bevat ze. De zip blijft in de
+      # cache zolang het script, en dus de checksum, niet verandert; het script toetst haar elke keer opnieuw.
+      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: apps/api/iwmo-xsd/iwmo-3.2-xsd.zip
+          key: iwmo-xsd-${{ hashFiles('scripts/ci/iwmo-xsd.sh') }}
       - name: Images bouwen, SBOM maken en scannen
         run: bash scripts/ci/images.sh
         env:
@@ -140,7 +154,7 @@ jobs:
   # scripts cluster-nodig.sh, zware-jobs-nodig.sh en images-van-anderen-nodig.sh, en daarna de poort
   # (scripts/ci/poort.mjs): geen zware job zolang de pull request een draft is of achterloopt op
   # main. Op main: wat op de pull request al groen was op dezelfde inhoud, slaat over
-  # (scripts/ci/al-groen.mjs), en omgeving, images en cluster ook als de push alleen documentatie raakt. In de dagelijkse schedule: alleen kwetsbaarheden en images. Bij
+  # (scripts/ci/al-groen.mjs), en omgeving, omgeving-browser, schermenboek, images en cluster ook als de push alleen documentatie raakt. In de dagelijkse schedule: alleen kwetsbaarheden en images. Bij
   # twijfel ja. De logica staat in
   # scripts/ci/wijzigingen.sh; alles uit de gebeurtenis gaat via env, niet als expressie in run (tegen
   # injectie).
@@ -166,6 +180,9 @@ jobs:
       cluster: ${{ steps.besluit.outputs.cluster }}
       images_van_anderen: ${{ steps.besluit.outputs.images_van_anderen }}
       omgeving: ${{ steps.besluit.outputs.omgeving }}
+      schermenboek: ${{ steps.besluit.outputs.schermenboek }}
+      omgeving_browser: ${{ steps.besluit.outputs.omgeving_browser }}
+      cluster_scenarios: ${{ steps.besluit.outputs.cluster_scenarios }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -192,11 +209,17 @@ jobs:
   # browser en een hersteloefening (ADR-0021, ADR-0022, ADR-0006). Vraagt Docker en netwerk naar
   # GitHub, dl.k8s.io en de registries. Op een pull request alleen als een pad het cluster raakt of
   # met het label cluster; op main als de pull request hem oversloeg, behalve na een push met alleen documentatie.
+  # De scenario's via de browser (ADR-0021 en ADR-0006, aanvullingen 2026-12-12): op een pull request die de uitrol
+  # zelf niet raakt en op main de selectie IN_HET_CLUSTER uit tests/scenarios.ts (SCENARIOS=cluster); alle scenario's
+  # als de pull request infra/ of scripts/cluster/ raakt, met het label cluster, wekelijks en handmatig. wijzigingen
+  # beslist (cluster_scenarios); geeft die niets, dan alles. omgeving-browser draait op elke pull request alle scenario's.
+  # timeout-minutes: 20 met de selectie (ongeveer 13 minuten), 30 met alles (ongeveer 19); dezelfde voorwaarde als
+  # SCENARIOS hieronder (scripts/ci/test-wijzigingen.sh bewaakt dat).
   cluster:
     needs: wijzigingen
     if: ${{ !cancelled() && (needs.wijzigingen.result != 'success' || needs.wijzigingen.outputs.cluster != 'nee' || contains(github.event.pull_request.labels.*.name, 'cluster')) }}
     runs-on: ubuntu-24.04
-    timeout-minutes: 30
+    timeout-minutes: ${{ (needs.wijzigingen.outputs.cluster_scenarios == 'cluster' && !contains(github.event.pull_request.labels.*.name, 'cluster')) && 20 || 30 }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -215,9 +238,16 @@ jobs:
       # Node lost *.localhost niet zelf op; de tests praten met Keycloak op keycloak.localhost.
       - name: keycloak.localhost naar 127.0.0.1
         run: echo "127.0.0.1 keycloak.localhost" | sudo tee -a /etc/hosts
+      # De XSD's van iWmo staan niet in de repository (ADR-0039); het image van de API bevat ze. De zip blijft in de
+      # cache zolang het script, en dus de checksum, niet verandert; het script toetst haar elke keer opnieuw.
+      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: apps/api/iwmo-xsd/iwmo-3.2-xsd.zip
+          key: iwmo-xsd-${{ hashFiles('scripts/ci/iwmo-xsd.sh') }}
       - name: Cluster opbouwen, rooktest, specificaties, herstel oefenen en weggooien
         run: bash scripts/ci/cluster.sh
         env:
+          SCENARIOS: ${{ (needs.wijzigingen.outputs.cluster_scenarios == 'cluster' && !contains(github.event.pull_request.labels.*.name, 'cluster')) && 'cluster' || 'alle' }}
           # Bij een fout in de browser: trace en schermafdrukken (tests/drivers/browser).
           BROWSER_SPOREN: ${{ runner.temp }}/browser-sporen
       - name: Sporen van de browser bewaren
@@ -264,10 +294,13 @@ jobs:
           path: ${{ runner.temp }}/sbom/
           if-no-files-found: ignore
 
+  # De omgevingstest zonder de specificaties via de browser (OMGEVING_DEEL=basis): compose, de scheiding tussen
+  # gemeenten, migreren, de integratietests, het herstel, de specificaties via de API, axe op werkplek en portaal en
+  # Terug na uitloggen. De specificaties via de browser draaien in omgeving-browser, in een eigen omgeving (ADR-0021,
+  # aanvulling 2026-12-21): samen duurden ze 19:56 bij een limiet van 20 minuten.
   # Slaat over op een pull request met alleen documentatie, en op main na de merge ervan: niets in deze job leest
   # docs/.
-  # timeout-minutes: de job duurt gemiddeld ruim elf minuten en groeit met elke specificatie (15 was
-  # de grens tot 2026-12-08).
+  # timeout-minutes: de job duurt naar schatting elf minuten en groeit met elke specificatie.
   omgeving:
     needs: wijzigingen
     if: ${{ !cancelled() && (needs.wijzigingen.result != 'success' || needs.wijzigingen.outputs.omgeving != 'nee') }}
@@ -284,21 +317,21 @@ jobs:
           node-version-file: .nvmrc
       - name: Dependencies installeren
         run: pnpm install --frozen-lockfile
-      # Chromium met de systeembibliotheken van Ubuntu, voor de browserdriver (ADR-0006).
+      # Chromium met de systeembibliotheken van Ubuntu, voor axe en Terug na uitloggen.
       - name: Chromium voor de browserdriver
-        id: chromium
         run: pnpm --filter @uitvoeringsplatform/acceptatietests exec playwright install --with-deps chromium
+      # De XSD's van iWmo staan niet in de repository (ADR-0039); de API leest ze bij de start. De zip blijft in de
+      # cache zolang het script, en dus de checksum, niet verandert; het script toetst haar elke keer opnieuw.
+      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: apps/api/iwmo-xsd/iwmo-3.2-xsd.zip
+          key: iwmo-xsd-${{ hashFiles('scripts/ci/iwmo-xsd.sh') }}
       - name: Lokale omgeving starten en controleren
         run: bash scripts/ci/test-omgeving.sh
         env:
+          OMGEVING_DEEL: basis
           # Bij een fout in de browser: trace en schermafdrukken (tests/drivers/browser).
           BROWSER_SPOREN: ${{ runner.temp }}/browser-sporen
-      # Het schermenboek blijft werken (#266): elk scherm van werkplek en portaal in elke toestand, met de CSP en een
-      # nagebootste BFF, zonder iets te schrijven en zonder vergelijking op pixels (het lettertype verschilt per
-      # machine). Hier omdat deze job Chromium al heeft; geen Docker nodig. Ook na een fout in de omgevingstest.
-      - name: Schermenboek controleren
-        if: ${{ !cancelled() && steps.chromium.outcome == 'success' }}
-        run: pnpm schermenboek --controle
       - name: Sporen van de browser bewaren
         if: ${{ failure() }}
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
@@ -306,3 +339,73 @@ jobs:
           name: browser-sporen-omgeving
           path: ${{ runner.temp }}/browser-sporen/
           if-no-files-found: ignore
+
+  # De specificaties via de werkplek en het portaal in Chromium (ADR-0006), in een eigen omgeving
+  # (OMGEVING_DEEL=browser): compose, migreren, API, BFF's, werkplek en portaal starten, en dan alleen de scenario's via
+  # de browser. Tot 2026-12-21 een deel van omgeving (ADR-0021, aanvulling 2026-12-21). Niet tegelijk met de rest in
+  # één omgeving: de testgebruikers en de inloglimiet van de BFF zijn gedeeld (LES-0011, LES-0016).
+  # Zwaar, met dezelfde regels als omgeving: achter de poort, en niet op een wijziging van alleen documentatie.
+  # timeout-minutes: de job duurt naar schatting dertien minuten en groeit met elke specificatie.
+  omgeving-browser:
+    needs: wijzigingen
+    if: ${{ !cancelled() && (needs.wijzigingen.result != 'success' || needs.wijzigingen.outputs.omgeving_browser != 'nee') }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version-file: .nvmrc
+      - name: Dependencies installeren
+        run: pnpm install --frozen-lockfile
+      # Chromium met de systeembibliotheken van Ubuntu, voor de browserdriver (ADR-0006).
+      - name: Chromium voor de browserdriver
+        run: pnpm --filter @uitvoeringsplatform/acceptatietests exec playwright install --with-deps chromium
+      # De XSD's van iWmo staan niet in de repository (ADR-0039); de API leest ze bij de start. De zip blijft in de
+      # cache zolang het script, en dus de checksum, niet verandert; het script toetst haar elke keer opnieuw.
+      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: apps/api/iwmo-xsd/iwmo-3.2-xsd.zip
+          key: iwmo-xsd-${{ hashFiles('scripts/ci/iwmo-xsd.sh') }}
+      - name: Lokale omgeving starten en de specificaties via de browser
+        run: bash scripts/ci/test-omgeving.sh
+        env:
+          OMGEVING_DEEL: browser
+          # Bij een fout in de browser: trace en schermafdrukken (tests/drivers/browser).
+          BROWSER_SPOREN: ${{ runner.temp }}/browser-sporen
+      - name: Sporen van de browser bewaren
+        if: ${{ failure() }}
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: browser-sporen-omgeving-browser
+          path: ${{ runner.temp }}/browser-sporen/
+          if-no-files-found: ignore
+
+  # Het schermenboek blijft werken (#266): elk scherm van werkplek en portaal in elke toestand, met de CSP en een
+  # nagebootste BFF, zonder iets te schrijven en zonder vergelijking op pixels (het lettertype verschilt per
+  # machine). Tot 2026-12-12 een stap in omgeving; nu een eigen job, zodat omgeving twee minuten korter is en het
+  # een niet meer wacht op of meefaalt met het ander (ADR-0021, aanvulling 2026-12-12). Geen Docker, geen database.
+  # Zwaar, met dezelfde regels als omgeving: achter de poort, en niet op een wijziging van alleen documentatie.
+  schermenboek:
+    needs: wijzigingen
+    if: ${{ !cancelled() && (needs.wijzigingen.result != 'success' || needs.wijzigingen.outputs.schermenboek != 'nee') }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version-file: .nvmrc
+      - name: Dependencies installeren
+        run: pnpm install --frozen-lockfile
+      # Chromium met de systeembibliotheken van Ubuntu.
+      - name: Chromium voor het schermenboek
+        run: pnpm --filter @uitvoeringsplatform/acceptatietests exec playwright install --with-deps chromium
+      - name: Schermenboek controleren
+        run: pnpm schermenboek --controle

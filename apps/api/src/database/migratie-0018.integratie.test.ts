@@ -6,6 +6,8 @@ import { maakPostgresDatabase } from '../gemeente/gemeente-databases.js';
 import { STANDAARDTEAM } from './migraties/0004-team.js';
 import { MigratieGeweigerd } from './migratie-geweigerd.js';
 import * as m0018 from './migraties/0018-taak-zonder-eigenaar.js';
+// De taak `retourbericht` (migratie 0034) kende 0018 nog niet: die gaat eerst terug.
+import * as m0034 from './migraties/0034-taak-retourbericht.js';
 import type { Schema } from './schema.js';
 
 // Migratie 0018 (ADR-0029, aanvulling 2026-11-12): de kolommen `taak.eigenaar` en `taak.status` gaan weg, maar
@@ -76,6 +78,7 @@ async function overdrachttaak(trx: Transaction<Schema>, naam: string, melding: s
 describe('migratie 0018: taak zonder opgeslagen eigenaar en status', () => {
   it("een taak waarvan de melding geen toewijzing heeft: de migratie faalt met de interne ID's en niets verandert", async () => {
     await inTerugdraaiendeTransactie(async (trx) => {
+      await m0034.down(trx);
       await m0018.down(trx);
       await meldingMet(trx, 'M-zonder', null);
       await overdrachttaak(trx, 'T-zonder', 'M-zonder', 'C-15');
@@ -104,6 +107,7 @@ describe('migratie 0018: taak zonder opgeslagen eigenaar en status', () => {
 
   it('geldige rijen: een afwijkende opgeslagen eigenaar wordt geteld, daarna zijn de kolommen en de index weg', async () => {
     await inTerugdraaiendeTransactie(async (trx) => {
+      await m0034.down(trx);
       await m0018.down(trx);
       const afwijkendVoor = (await m0018.controleerEigenaren(trx)).afwijkend;
       await meldingMet(trx, 'M-met', 'C-20');

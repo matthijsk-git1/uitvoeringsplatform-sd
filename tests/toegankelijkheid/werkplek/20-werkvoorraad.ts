@@ -1,3 +1,4 @@
+import { uniekId } from '../../drivers/context.ts';
 import { meldingenToegewezenAan } from '../../drivers/database/testgegevens-via-de-database.ts';
 import { PEILDATUM, type Scherm, TESTGEBRUIKERS, url } from './scherm.ts';
 
@@ -37,11 +38,43 @@ export const scherm: Scherm = {
       },
     },
     {
+      naam: 'werkvoorraad met de termijnkeuze Vandaag',
+      async zet(pagina) {
+        await pagina.goto(url(`/?peildatum=${PEILDATUM}`));
+        await pagina.getByRole('radio', { name: 'Vandaag' }).check();
+        await pagina.getByRole('link', { name: uniekId('T-vandaag'), exact: true }).waitFor();
+      },
+    },
+    {
+      naam: 'een melding zoeken die buiten Vandaag valt',
+      async zet(pagina) {
+        await pagina.getByRole('searchbox', { name: 'Zoek op meldingnummer' }).fill(uniekId(MELDING_LET_OP));
+        await pagina.getByRole('button', { name: 'Zoek in alle meldingen' }).waitFor();
+      },
+    },
+    {
+      naam: 'de gezochte melding in alle eigen meldingen',
+      async zet(pagina) {
+        await pagina.getByRole('button', { name: 'Zoek in alle meldingen' }).click();
+        await pagina.getByRole('link', { name: uniekId(MELDING_LET_OP), exact: true }).waitFor();
+      },
+    },
+    {
+      naam: 'Vandaag hervat vanuit de gevonden zaak',
+      async zet(pagina) {
+        await pagina.getByRole('link', { name: uniekId(MELDING_LET_OP), exact: true }).click();
+        await pagina.getByRole('region', { name: 'Termijnen' }).waitFor();
+        await pagina.getByRole('link', { name: 'Terug naar Vandaag' }).click();
+        await pagina.getByRole('radio', { name: 'Vandaag', checked: true }).waitFor();
+        await pagina.getByRole('link', { name: uniekId('T-vandaag'), exact: true }).waitFor();
+      },
+    },
+    {
       naam: 'werkvoorraad zonder meldingen',
       wie: 'consulent en teamleider',
       async zet(pagina) {
         await pagina.goto(url(`/?peildatum=${PEILDATUM}`));
-        await pagina.getByText('Er zijn geen meldingen aan jou toegewezen.').waitFor();
+        await pagina.getByText('Er zijn geen open meldingen aan jou toegewezen.').waitFor();
       },
     },
   ],

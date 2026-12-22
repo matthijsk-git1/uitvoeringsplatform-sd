@@ -55,7 +55,7 @@ describe('dekking van de routes', () => {
     expect(publiek.sort()).toEqual(['GereedheidController.gereed', 'GezondheidController.status']);
   });
 
-  it('@ToegangInUseCase alleen op routes voor één melding, het verslag een taak, de aanvraag of de beschikking ervan (ADR-0020, ADR-0028, ADR-0029, ADR-0030, ADR-0037)', () => {
+  it('@ToegangInUseCase alleen op routes voor één melding, het verslag een taak, de aanvraag of de beschikking ervan, of voor één aanvraag jeugdhulp (ADR-0020, ADR-0028, ADR-0029, ADR-0030, ADR-0037, ADR-0042)', () => {
     const metToegangInUseCase = alle
       .filter((r) => heeft(TOEGANG_IN_USE_CASE, r.handler, r.controller))
       .map((r) => r.naam);
@@ -73,7 +73,14 @@ describe('dekking van de routes', () => {
       'DocumentenController.lijst',
       'DocumentenController.ophalen',
       'DocumentenController.voegToe',
+      // R-041 van jeugd: één aanvraag jeugdhulp, alleen voor de rollen van Jeugd (ADR-0042).
+      'JeugdWerkplekController.aanvraag',
+      'JeugdWerkplekController.pakOp',
+      'JeugdWerkplekController.wijsToe',
       'TakenController.handelAf',
+      // R-033: opnieuw versturen vanuit een taak bij één melding (ADR-0038, optie 7A).
+      'ToewijzingController.handelAfZonderVersturen',
+      'ToewijzingController.verstuurOpnieuw',
       'VersieVerschillenController.inzien',
       'VerslagController.bijwerken',
       'VerslagController.concept',

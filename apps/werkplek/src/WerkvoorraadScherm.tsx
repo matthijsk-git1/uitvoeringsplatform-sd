@@ -3,94 +3,318 @@ import '@nl-design-system-candidate/button-css/button.css';
 import { Heading } from '@nl-design-system-candidate/heading-react/css';
 import { Link } from '@nl-design-system-candidate/link-react/css';
 import { Paragraph } from '@nl-design-system-candidate/paragraph-react/css';
-// Een mededeling, zoals een fout of een bevestiging; niet te verwarren met een Wmo-melding.
+import { Kaart } from '@uitvoeringsplatform/design-system/kaart';
+import { Keuzegroep } from '@uitvoeringsplatform/design-system/keuzegroep';
+import { Keuzelijst } from '@uitvoeringsplatform/design-system/keuzelijst';
 import { Mededeling } from '@uitvoeringsplatform/design-system/mededeling';
 import { Tabel } from '@uitvoeringsplatform/design-system/tabel';
-import { useCallback, useEffect, useState } from 'react';
+import { Veld } from '@uitvoeringsplatform/design-system/veld';
+import { useEffect, useRef, useState } from 'react';
 import { metPeildatum } from './adres';
 import { haalWerkvoorraad, type Werkvoorraad } from './bff/werkvoorraad';
 import { datum } from './opmaak';
 import { pakOpMetMelding } from './oppakken';
 import { Termijn } from './Termijn';
+import {
+  combineer,
+  SOORTEN,
+  STATUSSEN,
+  leesTermijnkeuze,
+  onthoudTermijnkeuze,
+  TERMIJNKEUZES,
+  type Termijnkeuze,
+  zoeksleutel,
+} from './werkvoorraadselectie';
+import './overzicht.css';
+import './werkvoorraad.css';
 
 const KOLOMMEN = [
-  { kop: 'Melding' },
-  { kop: 'Meldingsdatum' },
-  { kop: 'Einde termijn' },
+  { kop: 'Melding', smal: 'vrij' },
+  { kop: 'Meldingsdatum', labelSmal: 'Gemeld op' },
+  { kop: 'Einde termijn', labelSmal: 'Uiterlijk' },
   { kop: 'Termijn' },
-  { kop: 'Status' },
-  { kop: 'Actie', verborgen: true },
-];
+  { kop: 'Status', smal: 'vrij' },
+  { kop: 'Actie', verborgen: true, smal: 'acties' },
+] as const;
+
+const ALLE = leesTermijnkeuze('');
+
+// Ook na Oppakken vervangt een fout de hele lijst. De vorige toewijzingen kunnen al vervallen zijn.
+async function laad(peildatum: string | undefined): Promise<Werkvoorraad | 'fout'> {
+  return haalWerkvoorraad(peildatum).catch(() => 'fout' as const);
+}
 
 /** De werkvoorraad van de consulent: R-001 t/m R-004 komen uit de API, niet uit de werkplek. */
 export function WerkvoorraadScherm({ peildatum }: { peildatum: string | undefined }) {
-  const [werkvoorraad, zetWerkvoorraad] = useState<Werkvoorraad | undefined>();
-  const [fout, zetFout] = useState(false);
+  const [stand, zetStand] = useState<Werkvoorraad | 'fout'>();
+  const [keuze, kies] = useState(() => leesTermijnkeuze(window.location.hash));
+  const [zoektekst, zetZoektekst] = useState('');
+  const [verbreed, zetVerbreed] = useState(false);
+  const zoekveld = useRef<HTMLInputElement>(null);
+  const hervatten = useRef(Boolean(keuze.anker));
   const [bericht, zetBericht] = useState('');
-  const [bezig, zetBezig] = useState<string | undefined>();
+  const [bezig, zetBezig] = useState(false);
+  const status = useRef<HTMLDivElement>(null);
+  const focusNaOppakken = useRef<{ id: string; knop: HTMLButtonElement }>(undefined);
 
-  const laad = useCallback(async () => {
-    try {
-      zetWerkvoorraad(await haalWerkvoorraad(peildatum));
-      zetFout(false);
-    } catch {
-      zetFout(true);
-    }
+  useEffect(() => {
+    let actief = true;
+    void laad(peildatum).then((lijst) => {
+      if (actief) zetStand(lijst);
+    });
+    return () => {
+      actief = false;
+    };
   }, [peildatum]);
 
   useEffect(() => {
-    void laad();
-  }, [laad]);
+    if (stand && hervatten.current) {
+      hervatten.current = false;
+      if (document.activeElement === document.body) zoekveld.current?.focus();
+    }
+    const actie = focusNaOppakken.current;
+    focusNaOppakken.current = undefined;
+    if (!actie || actie.knop.isConnected) return;
+    (document.getElementById(`melding-${actie.id}`) ?? status.current)?.focus();
+  }, [stand]);
 
-  async function oppakken(id: string) {
-    zetBezig(id);
-    zetBericht(await pakOpMetMelding(id));
-    await laad();
-    zetBezig(undefined);
+  function selecteer(volgende: Termijnkeuze) {
+    kies(volgende);
+    onthoudTermijnkeuze(volgende);
+    zetVerbreed(false);
+    zetBericht('');
   }
 
+  function herstel(terug: Termijnkeuze) {
+    zetZoektekst('');
+    selecteer(terug);
+    zoekveld.current?.focus();
+  }
+
+  async function oppakken(id: string, knop: HTMLButtonElement) {
+    // De NL-knop blijft bij aria-disabled focusbaar. Blokkeer ook een tweede klik.
+    if (bezig) return;
+    zetBezig(true);
+    zetBericht('');
+    const resultaat = await pakOpMetMelding(id);
+    const lijst = await laad(peildatum);
+    if (document.activeElement === knop) focusNaOppakken.current = { id, knop };
+    zetStand(lijst);
+    zetBericht(resultaat);
+    zetBezig(false);
+  }
+
+  const werkvoorraad = stand === 'fout' ? undefined : stand;
+  const meldingen = werkvoorraad?.meldingen ?? [];
+  // Bij verbreden blijft de oorspronkelijke keuze het terugkeerpunt, ook op de zaak.
+  const actief = verbreed ? ALLE : keuze;
+  const zoekterm = zoeksleutel(zoektekst);
+  const zichtbaar = meldingen.filter(
+    (m) =>
+      (actief.waarde === 'alle' || m.termijnstatus === actief.waarde) &&
+      (!actief.status || m.status === actief.status) &&
+      (!actief.soort || m.termijn === actief.soort) &&
+      zoeksleutel(m.id).includes(zoekterm),
+  );
+  const geenResultaat = zoekterm
+    ? 'Geen meldingen gevonden.'
+    : actief.status || actief.soort
+      ? 'Geen meldingen met deze filters.'
+      : 'Geen meldingen met deze termijnstatus.';
+
   return (
-    <>
-      <Heading level={1}>Werkvoorraad</Heading>
-      {werkvoorraad && <Paragraph>Peildatum {datum(werkvoorraad.peildatum)}.</Paragraph>}
-      <div role="status">{bericht && <Mededeling soort="info">{bericht}</Mededeling>}</div>
-      {fout && (
+    <div className="uitvoeringsplatform-thema uitvoeringsplatform-werkplek werkplek-overzicht werkvoorraad">
+      <div className="werkvoorraad__titel">
+        <Heading level={1}>Werkvoorraad</Heading>
+        {werkvoorraad && <span>Peildatum {datum(werkvoorraad.peildatum)}.</span>}
+      </div>
+      <div role="status" ref={status} tabIndex={-1}>
+        {stand === undefined && <Paragraph>Werkvoorraad laden…</Paragraph>}
+        {bezig && <Paragraph>Bezig met oppakken en vernieuwen…</Paragraph>}
+        {bericht && <Mededeling soort="info">{bericht}</Mededeling>}
+        {!bericht && !bezig && meldingen.length > 0 && (
+          <span className="uitvoeringsplatform-verborgen">
+            {actief.label}.{' '}
+            {zichtbaar.length === 0 ? geenResultaat : zoekterm ? 'Meldingen gevonden.' : 'Selectie getoond.'}
+          </span>
+        )}
+      </div>
+      {stand === 'fout' && (
         <Mededeling soort="fout" rol="alert">
           De werkvoorraad kon niet worden opgehaald. Vernieuw de pagina om het opnieuw te proberen.
         </Mededeling>
       )}
-      {werkvoorraad && werkvoorraad.meldingen.length === 0 && (
-        <Paragraph>Er zijn geen meldingen aan jou toegewezen.</Paragraph>
+      {werkvoorraad && meldingen.length === 0 && (
+        <Kaart variant="overzicht" titel="Toegewezen meldingen">
+          <Paragraph>Er zijn geen open meldingen aan jou toegewezen.</Paragraph>
+          <Paragraph>Ook bij een afgeronde melding kan nog een taak openstaan.</Paragraph>
+          <Link href={metPeildatum('/taken', peildatum)}>Bekijk mijn taken</Link>
+        </Kaart>
       )}
-      {werkvoorraad && werkvoorraad.meldingen.length > 0 && (
-        <Tabel
-          bijschrift="Werkvoorraad: meldingen op volgorde van het einde van de lopende termijn"
-          kolommen={KOLOMMEN}
-          rijen={werkvoorraad.meldingen.map((m) => ({
-            sleutel: m.id,
-            cellen: [
-              <Link key="id" href={metPeildatum(`/meldingen/${encodeURIComponent(m.id)}`, peildatum)}>
-                {m.id}
-              </Link>,
-              datum(m.meldingsdatum),
-              m.einddatum ? datum(m.einddatum) : 'onbekend',
-              <Termijn key="termijn" melding={m} />,
-              m.status,
-              m.status === 'nieuw' && (
-                <Button
-                  key="oppakken"
-                  purpose="primary"
-                  aria-label={`Oppakken melding ${m.id}`}
-                  disabled={bezig === m.id}
-                  onClick={() => void oppakken(m.id)}
-                >
-                  Oppakken
-                </Button>
-              ),
-            ],
-          }))}
-        />
+      {meldingen.length > 0 && (
+        <>
+          <Keuzegroep
+            id="termijn"
+            legenda="Filter op termijn"
+            indeling="horizontaal"
+            opties={TERMIJNKEUZES}
+            gekozen={actief.waarde}
+            uitgeschakeld={bezig}
+            onKies={(waarde) => selecteer(combineer(waarde, actief.status, actief.soort))}
+          />
+          <div className="werkvoorraad__zoeken">
+            <Veld id="meldingnummer" label="Zoek op meldingnummer">
+              {(koppeling) => (
+                <input
+                  {...koppeling}
+                  type="search"
+                  ref={zoekveld}
+                  placeholder="Bijvoorbeeld M-4"
+                  autoComplete="off"
+                  spellCheck={false}
+                  disabled={bezig}
+                  value={zoektekst}
+                  onChange={(event) => {
+                    zetZoektekst(event.target.value);
+                    zetBericht('');
+                  }}
+                />
+              )}
+            </Veld>
+            <fieldset disabled={bezig} className="werkvoorraad__filters">
+              <legend className="uitvoeringsplatform-verborgen">Verder filteren</legend>
+              <Veld id="filter-status" label="Status">
+                {(koppeling) => (
+                  <Keuzelijst
+                    koppeling={koppeling}
+                    leeg="Alle statussen"
+                    opties={STATUSSEN}
+                    gekozen={actief.status}
+                    onKies={(status) => selecteer(combineer(actief.waarde, status, actief.soort))}
+                  />
+                )}
+              </Veld>
+              <Veld id="filter-soort" label="Termijnsoort">
+                {(koppeling) => (
+                  <Keuzelijst
+                    koppeling={koppeling}
+                    leeg="Alle termijnsoorten"
+                    opties={SOORTEN}
+                    gekozen={actief.soort}
+                    onKies={(soort) => selecteer(combineer(actief.waarde, actief.status, soort))}
+                  />
+                )}
+              </Veld>
+            </fieldset>
+            {verbreed && (
+              <Button purpose="secondary" htmlDisabled={bezig} onClick={() => herstel(keuze)}>
+                Terug naar {keuze.label}
+              </Button>
+            )}
+            {(keuze.anker || zoektekst) && (
+              <Button purpose="secondary" htmlDisabled={bezig} onClick={() => herstel(ALLE)}>
+                Alles wissen
+              </Button>
+            )}
+          </div>
+          <Kaart variant="overzicht" titel="Toegewezen meldingen">
+            {zichtbaar.length === 0 ? (
+              <>
+                <Paragraph>{geenResultaat}</Paragraph>
+                {zoekterm &&
+                  (!actief.anker ? (
+                    <Paragraph>Controleer het meldingnummer of wis je zoekopdracht.</Paragraph>
+                  ) : (
+                    <>
+                      <Paragraph>Dit nummer staat niet in de huidige selectie.</Paragraph>
+                      <Button
+                        purpose="secondary"
+                        onClick={() => {
+                          zetVerbreed(true);
+                          zetBericht('');
+                          zoekveld.current?.focus();
+                        }}
+                      >
+                        Zoek in alle meldingen
+                      </Button>
+                    </>
+                  ))}
+              </>
+            ) : (
+              <Werkvoorraadtabel
+                meldingen={zichtbaar}
+                peildatum={peildatum}
+                terug={keuze}
+                bezig={bezig}
+                onOppakken={oppakken}
+              />
+            )}
+          </Kaart>
+        </>
       )}
+    </div>
+  );
+}
+
+function Werkvoorraadtabel({
+  meldingen,
+  peildatum,
+  terug,
+  bezig,
+  onOppakken,
+}: {
+  meldingen: Werkvoorraad['meldingen'];
+  peildatum: string | undefined;
+  terug: Termijnkeuze;
+  bezig: boolean;
+  onOppakken: (id: string, knop: HTMLButtonElement) => void;
+}) {
+  return (
+    <>
+      <p className="werkvoorraad__volgorde">Op volgorde van het einde van de lopende termijn.</p>
+      <Tabel
+        variant="overzicht"
+        bijschrift="Werkvoorraad: meldingen op volgorde van het einde van de lopende termijn"
+        bijschriftVerborgen
+        kolommen={KOLOMMEN}
+        rijen={meldingen.map((m) => ({
+          sleutel: m.id,
+          cellen: [
+            <Link
+              key="id"
+              id={`melding-${m.id}`}
+              href={metPeildatum(`/meldingen/${encodeURIComponent(m.id)}`, peildatum) + terug.anker}
+            >
+              {m.id}
+            </Link>,
+            <time key="gemeld" dateTime={m.meldingsdatum}>
+              {datum(m.meldingsdatum)}
+            </time>,
+            m.einddatum ? (
+              <time key="einde" dateTime={m.einddatum}>
+                {datum(m.einddatum)}
+              </time>
+            ) : (
+              'onbekend'
+            ),
+            <Termijn key="termijn" melding={m} />,
+            <span key="status" className="werkvoorraad__status">
+              {m.status}
+            </span>,
+            m.status === 'nieuw' && (
+              <Button
+                key="oppakken"
+                purpose="secondary"
+                aria-label={`Oppakken melding ${m.id}`}
+                disabled={bezig}
+                onClick={(event) => onOppakken(m.id, event.currentTarget)}
+              >
+                Oppakken
+              </Button>
+            ),
+          ],
+        }))}
+      />
     </>
   );
 }

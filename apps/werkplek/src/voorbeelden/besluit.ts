@@ -1,5 +1,5 @@
 import { type Besluit, besluitSchema } from '../bff/besluit';
-import { conceptVolledig } from './beschikking';
+import { conceptVolledig, zonderEinddatum } from './beschikking';
 
 // Voorbeelden van één zaak voor de toetser of de besluitvormer, zoals de BFF ze geeft (`GET /api/besluiten/:aanvraag`,
 // R-029): de aanvraag, het laatst verstrekte verslag en het concept, zonder namen van medewerkers. Alleen synthetisch.
@@ -34,3 +34,10 @@ export const besluitWachtOpVaststellen: Besluit = { ...besluitWachtOpToets, stan
 
 /** Zonder verstrekt verslag bij de melding. */
 export const besluitZonderVerslag: Besluit = { ...besluitWachtOpVaststellen, verslag: null };
+
+/** Een aanvraag buiten de feestdagentabel (#505): de uiterste beslisdatum is onbekend. */
+export const besluitZonderEinddatum: Besluit = {
+  ...besluitWachtOpVaststellen,
+  aanvraag: zonderEinddatum.aanvraag,
+  vast: zonderEinddatum.vast,
+};

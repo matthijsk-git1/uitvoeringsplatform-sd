@@ -9,12 +9,13 @@ import { describe, expect, it } from 'vitest';
 import { parseGemeente } from '../../../gemeente/gemeente.js';
 import { type Geheugenmelding, GeheugenVerdeelopslag } from '../../application/geheugen-verdeelopslag.testhulp.js';
 import { InvoerMetReden, MeldingHerverdelen, OngeldigeInvoer } from '../../application/melding-herverdelen.js';
+import type { Bewaringlezer } from '../../application/bewaring.js';
 import type { MeldingInzien } from '../../application/melding-inzien.js';
 import type { MeldingOppakken } from '../../application/melding-oppakken.js';
 import type { TeamwerkvoorraadBekijken } from '../../application/teamwerkvoorraad-bekijken.js';
 import { WerkOverdragen } from '../../application/werk-overdragen.js';
 import { WerkvoorraadBekijken } from '../../application/werkvoorraad-bekijken.js';
-import { kalenderdatum } from '../../domain/kalenderdatum.js';
+import { kalenderdatum } from '../../../kalender/domain/kalenderdatum.js';
 import { alsHttpFout, WerkvoorraadController } from './werkvoorraad.controller.js';
 
 // ADR-0020, aanvulling 2026-11-13: een vormfout aan de grens (Zod) is 400 zonder auditregel; er wordt geen
@@ -48,6 +49,7 @@ function opzet(werkvoorraad = {} as WerkvoorraadBekijken) {
     {} as TeamwerkvoorraadBekijken,
     new MeldingHerverdelen(opslag, nu),
     new WerkOverdragen(opslag, nu),
+    {} as Bewaringlezer,
   );
   return { opslag, controller };
 }

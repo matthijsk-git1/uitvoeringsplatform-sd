@@ -1,3 +1,4 @@
+import type { RetourtaakInMijnTaken } from '../../../dsl/poorten.ts';
 import { apiId } from '../../context.ts';
 import { type Handeling, werkplek } from './browser.ts';
 
@@ -19,4 +20,62 @@ export const openOverdrachtenInMijnTaken: Handeling<'openOverdrachtenInMijnTaken
   return tabel
     .getByRole('button', { name: new RegExp(`^Overdracht van melding ${escape(apiId(melding))} van .* afhandelen$`) })
     .count();
+};
+
+// De taak `retourbericht` (R-032, R-033 van wmo-aanvraag): een regel met de aanleiding in gewone taal, en de knop
+// "Toewijzing van melding … opnieuw versturen naar de aanbieder".
+
+const AFGEKEURD = /De aanbieder keurde de toewijzing af(?: \(retourcode ([^)]+)\))?\./;
+const UITGEBLEVEN = /De aanbieder reageerde niet binnen drie werkdagen op de toewijzing\./;
+const NIET_VERZONDEN = /De toewijzing is na drie werkdagen nog niet bij de aanbieder aangekomen/;
+
+export const retourtakenInMijnTaken: Handeling<'retourtakenInMijnTaken'> = async (ingelogd, melding) => {
+  const pagina = await ingelogd();
+  await pagina.goto(werkplek('/taken'));
+  const tabel = pagina.getByRole('table', { name: /^Mijn taken/ });
+  const geen = pagina.getByText('Er zijn geen open taken bij de meldingen die aan jou zijn toegewezen.');
+  const fout = pagina.getByRole('alert').first();
+  await tabel.or(geen).or(fout).first().waitFor();
+  if (await fout.isVisible()) throw new Error(`Mijn taken: ${await fout.innerText()}`);
+  if (await geen.isVisible()) return [];
+  const rijen = tabel
+    .getByRole('row')
+    .filter({ has: pagina.getByRole('link', { name: apiId(melding), exact: true }) })
+    .filter({ hasText: 'Retourbericht' });
+  const taken: RetourtaakInMijnTaken[] = [];
+  for (const tekst of await rijen.allInnerTexts()) {
+    const afgekeurd = AFGEKEURD.exec(tekst);
+    if (afgekeurd) {
+      taken.push({ aanleiding: 'afgekeurd', retourcodes: afgekeurd[1]?.split(', ') ?? [], tekst });
+    } else if (UITGEBLEVEN.test(tekst)) {
+      taken.push({ aanleiding: 'uitgebleven', retourcodes: [], tekst });
+    } else if (NIET_VERZONDEN.test(tekst)) {
+      taken.push({ aanleiding: 'niet verzonden', retourcodes: [], tekst });
+    } else {
+      throw new Error('Mijn taken: een taak retourbericht zonder bekende aanleiding');
+    }
+  }
+  return taken;
+};
+
+export const verstuurToewijzingOpnieuw: Handeling<'verstuurToewijzingOpnieuw'> = async (ingelogd, melding) => {
+  const pagina = await ingelogd();
+  await pagina.goto(werkplek('/taken'));
+  const id = apiId(melding);
+  const knop = pagina.getByRole('button', {
+    name: `Toewijzing van melding ${id} opnieuw versturen naar de aanbieder`,
+    exact: true,
+  });
+  await knop.waitFor();
+  await knop.click();
+  // De uitkomst staat in het statusgebied, ook als het niet lukte; ze noemt de melding.
+  const uitkomst = pagina
+    .getByRole('status')
+    .filter({ hasText: `melding ${id}` })
+    .first();
+  await uitkomst.waitFor();
+  const tekst = (await uitkomst.innerText()).trim();
+  if (tekst !== `De toewijzing van melding ${id} wordt opnieuw naar de aanbieder verstuurd. De taak is afgehandeld.`)
+    throw new Error(`Opnieuw versturen: ${tekst}`);
+  return 'opnieuw verstuurd';
 };

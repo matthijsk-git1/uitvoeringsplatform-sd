@@ -58,6 +58,8 @@ describe('scheiding tussen gemeenten', () => {
       eersteVerstrekking: null,
       // Nog geen aanvraag (R-025; voor de lopende termijn, R-027).
       aanvraagdatum: null,
+      // Geen open taak (ADR-0038, optie 6A; voor de teamwerkvoorraad).
+      openTaak: false,
     });
     expect(await opslag.haal(heuvelstad, id)).toBeUndefined();
   });
@@ -91,6 +93,38 @@ describe('de rol teambeheer_<gemeente> (ADR-0035, migratie 0027)', () => {
   });
 });
 
+describe('de rol ketenverzender_<gemeente> (ADR-0038, migratie 0032)', () => {
+  it('verbindt alleen met de eigen gemeente', async () => {
+    const { rows } = await sql<{ rol: string; db: string; mag: boolean }>`
+      select r as rol, d as db, has_database_privilege(r, d, 'CONNECT') as mag
+      from unnest(array['ketenverzender_vlietdorp', 'ketenverzender_heuvelstad']) r,
+        unnest(array['gemeente_vlietdorp', 'gemeente_heuvelstad']) d
+      order by r, d`.execute(databases.voor(vlietdorp));
+    expect(rows).toEqual([
+      { rol: 'ketenverzender_heuvelstad', db: 'gemeente_heuvelstad', mag: true },
+      { rol: 'ketenverzender_heuvelstad', db: 'gemeente_vlietdorp', mag: false },
+      { rol: 'ketenverzender_vlietdorp', db: 'gemeente_heuvelstad', mag: false },
+      { rol: 'ketenverzender_vlietdorp', db: 'gemeente_vlietdorp', mag: true },
+    ]);
+  });
+});
+
+describe('de rol vernietiger_<gemeente> (ADR-0041, migratie 0038)', () => {
+  it('verbindt alleen met de eigen gemeente', async () => {
+    const { rows } = await sql<{ rol: string; db: string; mag: boolean }>`
+      select r as rol, d as db, has_database_privilege(r, d, 'CONNECT') as mag
+      from unnest(array['vernietiger_vlietdorp', 'vernietiger_heuvelstad']) r,
+        unnest(array['gemeente_vlietdorp', 'gemeente_heuvelstad']) d
+      order by r, d`.execute(databases.voor(vlietdorp));
+    expect(rows).toEqual([
+      { rol: 'vernietiger_heuvelstad', db: 'gemeente_heuvelstad', mag: true },
+      { rol: 'vernietiger_heuvelstad', db: 'gemeente_vlietdorp', mag: false },
+      { rol: 'vernietiger_vlietdorp', db: 'gemeente_heuvelstad', mag: false },
+      { rol: 'vernietiger_vlietdorp', db: 'gemeente_vlietdorp', mag: true },
+    ]);
+  });
+});
+
 describe('teams (ADR-0020, afgedwongen door de database)', () => {
   it('een melding zonder team wordt geweigerd', async () => {
     const id = `M-test-${randomUUID()}`;
@@ -118,7 +152,7 @@ describe('teams (ADR-0020, afgedwongen door de database)', () => {
       .selectAll()
       .where('id', '=', STANDAARDTEAM)
       .execute();
-    expect(team).toEqual([{ id: STANDAARDTEAM, naam: 'Standaardteam' }]);
+    expect(team).toEqual([{ id: STANDAARDTEAM, naam: 'Standaardteam', domein: 'wmo' }]);
     await expect(databases.voor(vlietdorp).selectFrom('teamlid').selectAll().execute()).resolves.toBeDefined();
     await expect(databases.voor(vlietdorp).selectFrom('medewerker').selectAll().execute()).resolves.toBeDefined();
   });
@@ -394,6 +428,50 @@ describe('audittrail is append-only (afgedwongen door de database)', () => {
     ['een instelling van de gemeente toevoegen', sql`insert into gemeente_instelling (toets) values ('nooit')`],
     ['een voorziening toevoegen', sql`insert into voorziening (id, naam) values ('indringer', 'Indringer')`],
     ['een voorziening hernoemen', sql`update voorziening set naam = 'x'`],
+    // ADR-0038, migratie 0032: de toewijzing en de wachtrij groeien alleen; de XML leest alleen de verzender, en
+    // alleen de verzender voegt een poging of een retourbericht toe. De configuratie schrijft alleen de beheerrol.
+    ['een toewijzing aan de aanbieder wijzigen (R-031)', sql`update toewijzing_aanbieder set toewijzingsnummer = 1`],
+    ['een toewijzing aan de aanbieder verwijderen', sql`delete from toewijzing_aanbieder`],
+    ['de XML van een uitgaand bericht lezen (ADR-0038, optie 3A)', sql`select inhoud from uitgaand_bericht`],
+    ['een uitgaand bericht wijzigen (R-033)', sql`update uitgaand_bericht set identificatie = 'x'`],
+    ['een uitgaand bericht verwijderen', sql`delete from uitgaand_bericht`],
+    ['een aanwijzing voor de nagebootste keten lezen (migratie 0033)', sql`select * from nagebootste_keten_aanwijzing`],
+    [
+      'een aanwijzing voor de nagebootste keten toevoegen',
+      sql`insert into nagebootste_keten_aanwijzing (aanvraag, gedrag) values ('x', 'afkeuren')`,
+    ],
+    [
+      'een verzendpoging toevoegen',
+      sql`insert into verzendpoging (bericht, volgnummer, tijdstip, uitkomst) values ('x', 1, now(), 'aangenomen')`,
+    ],
+    [
+      'een retourbericht toevoegen (R-032)',
+      sql`insert into retourbericht (bericht, uitkomst, identificatie_retour, dagtekening_retour, ontvangen_op)
+        values ('x', 'goedgekeurd', 'x', '2027-01-01', now())`,
+    ],
+    ['een aanbieder toevoegen', sql`insert into aanbieder (id, naam, agb_code) values ('indringer', 'X', '00000009')`],
+    ['een AGB-code wijzigen', sql`update aanbieder set agb_code = '00000009'`],
+    ['een productcode wijzigen', sql`update voorziening_product set code = 'X'`],
+    ['de gemeentecode wijzigen', sql`update gemeente_instelling set gemeentecode = '0000'`],
+    // ADR-0042, migratie 0045: Jeugd groeit alleen, en wat de nagebootste gezagsbron zegt schrijft alleen de beheerrol.
+    ['een aanvraag jeugdhulp wijzigen (R-037 van jeugd)', sql`update jeugdaanvraag set hulpvraag = 'x'`],
+    ['een aanvraag jeugdhulp verwijderen', sql`delete from jeugdaanvraag`],
+    ['een betrokkene bij Jeugd wijzigen', sql`update jeugdbetrokkenheid set persoon = 'x'`],
+    [
+      'een vaststelling van bevoegdheid wijzigen (R-039 van jeugd)',
+      sql`update jeugdbevoegdheid set uitkomst = 'bevoegd'`,
+    ],
+    ['een vaststelling van bevoegdheid verwijderen', sql`delete from jeugdbevoegdheid`],
+    // Migratie 0046 (R-041 van jeugd): wie een aanvraag had en wie haar oppakte, blijft staan.
+    ['een toewijzing van Jeugd wijzigen', sql`update jeugdtoewijzing set consulent = 'x'`],
+    ['een toewijzing van Jeugd verwijderen', sql`delete from jeugdtoewijzing`],
+    ['een oppakking van Jeugd verwijderen', sql`delete from jeugdoppakking`],
+    [
+      'een aanwijzing voor de nagebootste gezagsbron toevoegen',
+      sql`insert into nagebootste_gezagsbron_aanwijzing (kind, antwoord) values ('Lg99_999', 'voogdij')`,
+    ],
+    ['een aanwijzing voor de nagebootste gezagsbron wijzigen', sql`delete from nagebootste_gezagsbron_aanwijzing`],
+    ['een ander Jeugdteam instellen', sql`update gemeente_instelling set jeugdteam = null`],
     ['een tabel aanmaken', sql`create table indringer (id int)`],
   ])('de app-rol mag geen %s', async (_omschrijving, opdracht) => {
     await expect(opdracht.execute(databases.voor(vlietdorp))).rejects.toThrow(/permission denied/);

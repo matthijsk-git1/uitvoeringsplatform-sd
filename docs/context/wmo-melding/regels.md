@@ -27,7 +27,8 @@ Code verwijst naar het regel-ID.
     Pasen afhangen is de bron de algemeen verbindend verklaarde cao in de Staatscourant, B-053, met B-054 voor
     Hemelvaartsdag: optie B, Matthijs 2026-12-06). Valt een datum die de
     regel moet beoordelen in een jaar dat de tabel niet volledig dekt, dan geeft de code een
-    fout in plaats van een einddatum.
+    fout in plaats van een einddatum. Een scherm dat de termijn alleen toont, zegt dan "onbekend"; melden geeft de fout
+    door (ADR-0015, aanvulling 2026-12-22).
   - De meldingsdatum is de kalenderdatum in Nederlandse tijd (Europe/Amsterdam) waarop de
     melding de gemeente bereikt, ongeacht het kanaal. Niet de datum van registratie en niet
     de datum waarop een contactmoment aan een werkproces wordt gekoppeld (besluit B4).
@@ -149,6 +150,8 @@ Code verwijst naar het regel-ID.
   - Werkvoorraad bekijken, een melding inzien en oppakken: `onderzoek`. De teamwerkvoorraad:
     `termijnen bewaken`. Teams, medewerkers en lidmaatschappen inrichten: `toegang inrichten` (R-023). Een back-up
     maken of terugzetten: `gegevens veiligstellen` (ADR-0035, BH7).
+  - De vernietigingslijst controleren en een zaak vernietigen: `bewaartermijn bewaken` (ADR-0041, optie 2A, besloten
+    2026-12-20). [A] De grondslag is een eigen lezing: B-022 art. 5.3 en B-001 art. 5.3.4.
   - [Q] De grondslag van `toegang inrichten` en `gegevens veiligstellen` is een voorstel, geen feit: B-020 (AVG)
     art. 32 lid 1 onder b en lid 4, en art. 32 lid 1 onder c. Tot de toetsing door de privacy officer staan ze als
     eigen productregel, zoals `werk verdelen` (actie BE-A2 in `docs/dreigingsmodel/beheer.md`). Ook voor de privacy
@@ -160,14 +163,18 @@ Code verwijst naar het regel-ID.
     `besluiten-golden-cases-personen.md`). `rol-doel.test.ts` legt deze lijst naast de code:
     - consulent: `onderzoek`, `besluit voorbereiden`, `persoon koppelen`, `contact vastleggen` en
       `melding ontvangen` (R-019)
-    - teamleider: `termijnen bewaken` en `werk verdelen`
+    - teamleider: `termijnen bewaken`, `werk verdelen` en `bewaartermijn bewaken` (R-035 van archief; ADR-0041, optie 2A)
     - toetser: `besluit toetsen` (R-029)
     - besluitvormer: `besluit nemen` (R-030)
+    - jeugdconsulent: `jeugdhulp beoordelen` (R-041 van jeugd; ADR-0042, optie 2A)
+    - jeugdteamleider: `jeugd werk verdelen` (R-041 van jeugd)
+    - jeugdbesluitvormer: nog geen doel; dat komt met het vaststellen (R-043 van jeugd)
     - inwoner: `eigen zaak volgen`, `melden`, `eigen melding volgen`, `reageren op eigen zaak`
-      (R-015), `persoonlijk plan indienen` (R-020) en `aanvraag doen` (R-025)
+      (R-015), `persoonlijk plan indienen` (R-020), `aanvraag doen` (R-025), en van Jeugd `jeugdhulp aanvragen` en
+      `jeugd zaak volgen` (R-037 en R-039 van jeugd; ADR-0042, optie 3A)
     - beheerder: `toegang inrichten` (R-023)
-    - systeemactor: `persoon koppelen`, `werk verdelen` (R-009) en `kennisgeving sturen` (R-021)
-    - beheerrol: `toegang inrichten` en `gegevens veiligstellen`
+    - systeemactor: `persoon koppelen`, `werk verdelen` (R-009), `kennisgeving sturen` (R-021) en `levering door aanbieder` (R-031 van wmo-aanvraag; ADR-0038, optie 1A)
+    - beheerrol: `toegang inrichten`, `gegevens veiligstellen` en `bewaartermijn bewaken` (vernietigen als beheercommando, R-036 van archief; ADR-0041, optie 6A)
 
     De teamleider koppelt niet. De toetser en de besluitvormer zijn rollen per gemeente, los van het team; ze hebben
     elk één doel en geen doel van een ander, ook niet `besluit voorbereiden`. Een medewerker kan ze naast `consulent`
@@ -176,8 +183,8 @@ Code verwijst naar het regel-ID.
     (ADR-0037, optie 6A). De routes die deze doelen gebruiken, komen in de volgende stappen (R-025 tot en met R-030
     in `docs/context/wmo-aanvraag/regels.md`). De beheerrol is de rol van de database die de beheerscripts, `scripts/lokaal.sh` en de
     testdrivers gebruiken (actortype `beheer` in de audit); ze heeft geen token, en een token met de rol `beheer` is
-    ongeldig, zoals met `systeem`. `levering door aanbieder` en `afstemmen met ander domein` passen nu
-    bij geen rol.
+    ongeldig, zoals met `systeem`. `afstemmen met ander domein` past nu bij geen rol; `levering door aanbieder` hoort
+    sinds stap 9 bij de systeemactor en bij geen medewerker.
   - Het doel hoort vast bij de use case; de aanvrager stuurt het niet mee (K2). Een geweigerde
     poging krijgt het doel van de gevraagde use case (Q2).
   - De beheerscripts (`back-up.sh`, `herstel.sh`) schrijven het doel `gegevens veiligstellen` (ADR-0035, BH7), met
@@ -186,8 +193,8 @@ Code verwijst naar het regel-ID.
     regels blijven zo.
 - Golden cases: GC-016, GC-017 en GC-018 (doel bij de rol); GC-012 en GC-014 toetsen het doel bij
   oppakken.
-- Code: `apps/api/src/wmo-melding/domain/doel.ts` en `rol-doel.ts`; het type in
-  `apps/api/src/audit/audittrail.ts`
+- Code: de lijst en de toets in `apps/api/src/autorisatie/domain/doel.ts` en `rol-doel.ts`; de doelen van de Wmo in
+  `apps/api/src/wmo-melding/domain/wmo-doelen.ts` (ADR-0042, optie 3A); het type in `apps/api/src/audit/audittrail.ts`
 
 ## R-006 Koppelen van een persoon (voorlopig)
 
@@ -424,7 +431,9 @@ zaak volgen`). Wie nog geen persoon is, krijgt een lege lijst zonder auditregel.
   `werk-overdragen.ts`; de routes `POST /meldingen/:id/herverdelen` en `POST /teams/:team/overdragen`
   in `werkvoorraad.controller.ts`; migratie `0009-taak-overdracht.ts`, en `0018-taak-zonder-eigenaar.ts`
   (eigenaar en status van de taak weg, ADR-0029); de taak afhandelen in `overdracht-afhandelen.ts` en
-  `taken.controller.ts`
+  `taken.controller.ts`. Sinds stap C5 (ADR-0038, optie 6A, besloten 2026-12-10) gaat ook een afgeronde melding met
+  een open taak mee bij herverdelen en overdragen, en staat ze in de teamwerkvoorraad, onderaan en zonder termijn
+  (`inTeamwerkvoorraad` in `domain/status.ts`, `teOverdragen`, `teamwerkvoorraad-bekijken.ts`)
 
 ## R-011 Voorbereiden: alleen de eigen melding (voorlopig)
 
@@ -578,6 +587,8 @@ zaak volgen`). Wie nog geen persoon is, krijgt een lege lijst zonder auditregel.
   - "Mijn zaak" toont of aanvragen mogelijk is. De API geeft de reden mee (`onderzoek uitgevoerd` of
     `onderzoekstermijn voorbij`); het portaal toont alleen of het kan, met het artikel, niet de reden
     (`ZaakScherm.tsx`). De aanvraag zelf hoort bij briefing E.
+  - Is het einde van de onderzoekstermijn niet te bepalen (een jaar buiten de feestdagentabel), dan kan aanvragen alleen
+    als het onderzoek is uitgevoerd [P] (ADR-0015, aanvulling 2026-12-22).
 - Golden cases: GC-062; GC-085 en GC-095; "mijn zaak" voor en na het verstrekken in `tests/specificaties/reageren-op-het-verslag.feature`
 - Code: `aanvragenMogelijk` in `apps/api/src/wmo-melding/domain/reactie.ts`; `eigen-zaak-inzien.ts`
 
@@ -633,7 +644,8 @@ zaak volgen`). Wie nog geen persoon is, krijgt een lege lijst zonder auditregel.
     (`twijfels-briefing-d.md`).
   - [Q] Wanneer een correctie juridisch geweigerd mag worden (`twijfels-briefing-d.md`).
   - [Q] Een correctie op initiatief van de consulent, zonder verzoek (`besluiten-briefing-d.md`, punt 20).
-  - [Q] Hoe lang vervangen versies bewaard blijven: de bewaartermijn van het dossier (GC-069).
+  - Hoe lang vervangen versies bewaard blijven: zo lang als de zaak, want ze horen bij de zaak (R-034 en R-036 in
+    `docs/context/archief/regels.md`; GC-069). [Q] Of oude versies eerder weg mogen, staat daar als open vraag.
 - Golden cases: GC-058 t/m GC-061; GC-089 tot en met GC-091, GC-094 en GC-122 (het bericht bij een nieuwe versie). De
   verschillen tussen versies en "concept veranderd" bij verstrekken en verwerken (besluit B5, #273), zonder golden
   case: `tests/specificaties/verslag-versies.feature`, goedgekeurd door Matthijs op 2026-12-08, uitgevoerd sinds
@@ -643,7 +655,8 @@ zaak volgen`). Wie nog geen persoon is, krijgt een lege lijst zonder auditregel.
   `POST /portaal/meldingen/:id/verslag/correcties`,
   `GET /portaal/meldingen/:id/verslag/correcties/:correctie` en
   `POST /meldingen/:id/verslag/correcties/:correctie/verwerken` of `/niet-overnemen`; migratie
-  `0013-correctie.ts`
+  `0013-correctie.ts`, en `0041-correctieafhandeling-zonder-null-gat.ts`: de database weigert nu ook een afhandeling
+  `niet overgenomen` waarvan de uitleg ontbreekt (de check van 0013 liet een uitleg die NULL is door)
 
 ## R-018 Documenten bij een melding (voorlopig)
 
@@ -667,7 +680,9 @@ zaak volgen`). Wie nog geen persoon is, krijgt een lege lijst zonder auditregel.
 - Open vragen:
   - [Q] Een virusscan vóór echte data (`docs/dreigingsmodel/documenten.md`, DOC5).
   - [Q] Vrijgeven intrekken; het formele inzageverzoek (B-001 art. 5.3.2), dat nooit met `404` mag.
-  - [Q] De bewaartermijn en vernietigen (B-001 art. 5.3.4; B-021).
+  - De bewaartermijn en vernietigen: een document hoort bij de zaak en neemt haar categorie en termijn over (R-034
+    in `docs/context/archief/regels.md`); het gaat met de zaak weg, met alle versies in de objectopslag (R-036;
+    B-001 art. 5.3.4, B-022 art. 5.3).
   - [Q] De herkomst bij een onderwerp in het verslag laten verwijzen naar een document (GC-067).
   - In het portaal ziet alleen de cliënt de vrijgegeven documenten, met doel `eigen zaak volgen` en een
     auditregel `raadplegen` per document; zonder herkomst of wie het toevoegde. Niet vrijgegeven of niet
@@ -704,7 +719,9 @@ zaak volgen`). Wie nog geen persoon is, krijgt een lege lijst zonder auditregel.
   - Een latere eigen melding van dezelfde persoon laat het contactmoment staan (GC-035).
 - Open vragen:
   - [Q] De grondslag van het doel `contact vastleggen`; de privacy officer toetst.
-  - [Q] De bewaartermijn van een contactmoment; er wordt nu niets verwijderd.
+  - [Q] De bewaartermijn van een contactmoment: het heeft geen categorie in het selectiebesluit en blijft staan, ook
+    als de melding die eruit ontstond is vernietigd (R-034 en R-036 in `docs/context/archief/regels.md`).
+    Archiefcollega.
   - [Q] Contactmomenten zoeken per persoon; vrije tekst; meer onderwerpen; de twijfelregel ("twijfel is
     melding", `twijfels-briefing-b.md` punt 2).
 - Golden cases: GC-033, GC-034, GC-035; GC-120 en GC-121 (het bericht na registreren)
@@ -876,11 +893,15 @@ zaak volgen`). Wie nog geen persoon is, krijgt een lege lijst zonder auditregel.
     weergavenaam, wijzigt die naam, en voegt lidmaatschappen toe of beëindigt ze, alleen in de eigen gemeente.
   - Een team-ID maakt het systeem; een teamnaam is 1 tot 200 tekens.
   - Een lidmaatschap eindigt niet als de consulent in dat team meldingen heeft die niet zijn afgerond, en niet als
-    het team dan geen teamleider meer heeft (BH8).
+    het team dan geen teamleider meer heeft (BH8). Een afgeronde melding met een open taak telt als niet afgerond: de
+    taak is nog werk van deze consulent (ADR-0038, optie 6A; besloten door Matthijs op 2026-12-20).
+  - Een team hoort bij één domein, zonder opgave de Wmo, en dat verandert nooit (ADR-0042, migratie 0044). "Nog werk in
+    dit team" telt elk domein mee en noemt er geen. De beheerder kiest het domein bij het aanmaken, en een lid krijgt een rol van
+    dat domein; een andere rol wordt geweigerd (R-041 van jeugd, migratie 0046).
   - Elke wijziging komt in de geschiedenis en in de audit; de stand van nu bepaalt de toegang (BH5, BH6).
 - Golden cases: nog geen. De specificatie: `tests/specificaties/beheer.feature`, goedgekeurd door Matthijs op 2026-12-07, uitgevoerd sinds 2026-12-08 (via de API, en op drie scenario's na ook via de werkplek). Dat een beheerder geen andere rol
   heeft, regelt ADR-0035 (BH2), niet deze regel.
-- Code: het doel in `apps/api/src/wmo-melding/domain/doel.ts` en `rol-doel.ts`; de rol in
+- Code: het doel in `apps/api/src/autorisatie/domain/gedeelde-doelen.ts` en `rol-doel.ts`; de rol in
   `apps/api/src/authenticatie/token-controle.ts`; de regels in `apps/api/src/beheer/domain/beheer.ts` en de routes in
   `apps/api/src/beheer/`; de geschiedenis en de trigger in migratie `0026-geschiedenis-teams.ts`, de rol
   `teambeheer_<gemeente>` in `0027-rol-teambeheer.ts`; het scherm in `apps/werkplek/src/BeheerScherm.tsx` (`/beheer`).
@@ -906,6 +927,17 @@ zaak volgen`). Wie nog geen persoon is, krijgt een lege lijst zonder auditregel.
     (WZ5 A); de raadplegingen van een melding waarin de inwoner alleen melder namens is (WZ10 A); de back-up en het
     herstel van de hele database (WZ7 B: daarvoor een vaste zin op het scherm).
   - Nooit: een naam, een ID of het team van een medewerker, een tijdstip (WZ1 B, WZ2 C).
+  - De verstrekking aan de aanbieder (sinds stap C6; R-031 in `docs/context/wmo-aanvraag/regels.md`, B-020 art. 15
+    lid 1 onder c: de ontvangers [F]): een bericht dat de keten aannam, staat er als "verstrekt", met de rol
+    "automatisch", het doel `levering door aanbieder` en de naam van de aanbieder. Dat is een organisatie, geen
+    medewerker. Het toewijzen zelf en het verwerken van een retourbericht staan er als "vastgelegd"; een poging die
+    mislukte niet (er is niets verstrekt). De tekst "Verstrekt aan <aanbieder>" is een voorstel [P].
+  - Bewaren en vernietigen (sinds stap 10; R-035 en R-036 in `docs/context/archief/regels.md`): de teamleider die de
+    vernietigingslijst bekijkt, staat er als "bekeken" met de rol `teamleider` en het doel `bewaartermijn bewaken`;
+    een akkoord of een uitzondering als "vastgelegd". De proef van het beheercommando staat er als "bekeken" met de
+    rol "beheer". Is de zaak vernietigd, dan toont het scherm haar regels niet meer: de afleiding loopt via de zaak,
+    en die is er niet meer (ADR-0036; ADR-0041, gevolgen). De auditregels zelf blijven. De tekst bij het doel is een
+    voorstel [P].
   - Ook de auditregels van vóór het scherm, op dezelfde manier afgeleid (WZ8 A, B-019 dictum 1).
   - Elke opvraging schrijft één auditregel `raadplegen` op objecttype `raadplegingen`, met de persoon als object en
     doel `eigen zaak volgen`. Zonder persoon in de gemeente: een lege lijst en geen auditregel (WZ5 A).
@@ -915,12 +947,15 @@ zaak volgen`). Wie nog geen persoon is, krijgt een lege lijst zonder auditregel.
   - [Q] Leeftijd: kan een inwoner onder de zestien of de twaalf dit scherm zien, en de wettelijk vertegenwoordiger
     (B-001 art. 5.3.2 lid 2 en 3)? Privacy officer; vóór echte gegevens (actie P6 in `docs/dreigingsmodel/portaal.md`).
   - [Q] Is een geweigerde poging een verwerking die de inwoner moet zien (WZ4)? Privacy officer.
-  - [Q] Hoe lang auditregels bewaard blijven (archiefcollega). Tot dan toont het scherm wat in de audit staat.
+  - [Q] Hoe lang auditregels bewaard blijven (archiefcollega). Tot dan toont het scherm wat in de audit staat. De
+    auditregels van een vernietigde zaak blijven (R-036 in `docs/context/archief/regels.md`, ST6).
+  - [Q] Moet de inwoner de vernietiging zelf kunnen zien? Nu niet: zie de regel hierboven. Privacy officer.
 - Golden cases: GC-070 tot en met GC-074 (Matthijs, 2026-12-07), getoetst in
   `raadplegingen-bekijken.test.ts`. De specificatie: `tests/specificaties/wie-zag-mijn-gegevens.feature`,
   goedgekeurd door Matthijs op 2026-12-07, uitgevoerd sinds 2026-12-08 (via de API, en op twee scenario's na ook via
   het portaal).
 - Code: `apps/api/src/wmo-melding/domain/raadpleging.ts`; de use case `application/raadplegingen-bekijken.ts`
-  (`RAADPLEGINGEN_VELDEN`); de afleiding per objecttype in `adapters/database/raadplegingen-opslag.ts`; de route
+  (`RAADPLEGINGEN_VELDEN`, en `RAADPLEGING_VELD_BIJ_VERSTREKKING` voor de aanbieder); de afleiding per objecttype
+  (ook `toewijzing` en `uitgaand bericht`) in `adapters/database/raadplegingen-opslag.ts`; de route
   `GET /portaal/raadplegingen` in `portaal.controller.ts`; migratie `0028-index-audit-object.ts`. Het scherm
   `apps/portaal/src/RaadplegingenScherm.tsx` (`/raadplegingen`, met een link vanuit "Mijn zaken")

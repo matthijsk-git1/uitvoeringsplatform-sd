@@ -3,6 +3,8 @@ import { beforeEach, describe, expect, it } from 'vitest';
 import { App } from './App';
 import { gebruikNepBff } from './test/nep-bff';
 import { documenten } from './voorbeelden/documenten';
+import { oudeAanvraag } from './voorbeelden/aanvraag';
+import { afgerondeZaak, oudeZaak, zaak } from './voorbeelden/zaak';
 
 // Eén eigen melding (`/meldingen/:id`), met de gedeelde documenten en het persoonlijk plan.
 
@@ -27,6 +29,7 @@ describe('mijn zaken (P3)', () => {
         verslagVerstrekt: false,
         aanvragenMogelijk: { mogelijk: false, reden: null },
         persoonlijkPlan: { totEnMet: '2026-10-27', ontvangen: [] },
+        bewaartermijn: null,
       },
     });
     render(<App />);
@@ -51,6 +54,7 @@ describe('mijn zaken (P3)', () => {
         verslagVerstrekt: false,
         aanvragenMogelijk: { mogelijk: false, reden: null },
         persoonlijkPlan: { totEnMet: '2026-10-27', ontvangen: [] },
+        bewaartermijn: null,
       },
     });
     bff.routes['GET /api/portaal/meldingen/M-1/documenten'] = () => ({ status: 200, lichaam: documenten });
@@ -74,6 +78,7 @@ describe('mijn zaken (P3)', () => {
         verslagVerstrekt: false,
         aanvragenMogelijk: { mogelijk: false, reden: null },
         persoonlijkPlan: { totEnMet: '2026-11-27', ontvangen: [] },
+        bewaartermijn: null,
       },
     });
     bff.routes['POST /api/portaal/meldingen/M-1/persoonlijk-plan'] = () => ({
@@ -113,6 +118,7 @@ describe('mijn zaken (P3)', () => {
         verslagVerstrekt: false,
         aanvragenMogelijk: { mogelijk: false, reden: null },
         persoonlijkPlan: { totEnMet: '2026-11-27', ontvangen: [] },
+        bewaartermijn: null,
       },
     });
     bff.routes['POST /api/portaal/meldingen/M-1/persoonlijk-plan'] = () => ({ status: 422 });
@@ -141,6 +147,7 @@ describe('mijn zaken (P3)', () => {
         verslagVerstrekt: false,
         aanvragenMogelijk: { mogelijk: false, reden: null },
         persoonlijkPlan: { totEnMet: '2026-10-27', ontvangen: [] },
+        bewaartermijn: null,
       },
     });
     bff.routes['GET /api/portaal/meldingen/M-1/documenten'] = () => ({ status: 200, lichaam: [] });
@@ -162,6 +169,7 @@ describe('mijn zaken (P3)', () => {
         verslagVerstrekt: true,
         aanvragenMogelijk: { mogelijk: true, reden: 'onderzoek uitgevoerd' },
         persoonlijkPlan: { totEnMet: '2026-10-27', ontvangen: [] },
+        bewaartermijn: null,
       },
     });
     render(<App />);
@@ -202,6 +210,7 @@ describe('even bezet (503)', () => {
         verslagVerstrekt: false,
         aanvragenMogelijk: { mogelijk: false, reden: null },
         persoonlijkPlan: { totEnMet: '2026-11-27', ontvangen: [] },
+        bewaartermijn: null,
       },
     });
     bff.routes['GET /api/portaal/meldingen/M-1/documenten'] = () => ({ status: 200, lichaam: [] });
@@ -218,5 +227,51 @@ describe('even bezet (503)', () => {
       'Uw melding is even bezet. Uw plan is niet verstuurd; probeer het zo opnieuw.',
     );
     expect(screen.queryByText(/Uw persoonlijk plan is ontvangen op/)).toBeNull();
+  });
+});
+
+// R-034 van archief (docs/context/archief/regels.md), ST8: het criterium voor het bewaren, zonder datum.
+describe('hoe lang de gemeente de gegevens bewaart (R-034)', () => {
+  beforeEach(() => {
+    bff.ingelogd();
+    bff.routes['GET /api/portaal/meldingen/M-1/documenten'] = () => ({ status: 200, lichaam: [] });
+    bff.routes['GET /api/portaal/meldingen/M-1/aanvraag'] = () => ({ status: 404, lichaam: {} });
+  });
+
+  it('een afgehandelde zaak: vijftien jaar na de laatste wijziging, met de grondslag, zonder datum (GC-179)', async () => {
+    window.history.replaceState({}, '', '/meldingen/M-1');
+    bff.routes['GET /api/portaal/meldingen/M-1'] = () => ({ status: 200, lichaam: afgerondeZaak });
+    render(<App />);
+
+    const kaart = await screen.findByRole('region', { name: 'Hoe lang bewaart de gemeente uw gegevens?' });
+    expect(kaart.textContent).toContain(
+      'De gemeente bewaart de gegevens van deze melding 15 jaar. Die tijd telt vanaf de laatste keer dat er iets aan is veranderd. Dat staat in de wet: Wmo 2015 art. 5.3.4.',
+    );
+    expect(kaart.textContent).not.toMatch(/20[34]\d/);
+  });
+
+  it('een zaak die nog loopt, heeft geen categorie: er staat geen zin over bewaren (GC-176)', async () => {
+    window.history.replaceState({}, '', '/meldingen/M-1');
+    bff.routes['GET /api/portaal/meldingen/M-1'] = () => ({ status: 200, lichaam: zaak });
+    render(<App />);
+
+    await screen.findByRole('heading', { name: 'Melding van 20 oktober 2026' });
+    expect(screen.queryByRole('region', { name: 'Hoe lang bewaart de gemeente uw gegevens?' })).toBeNull();
+    expect(screen.queryByText(/bewaart de gegevens/)).toBeNull();
+  });
+
+  it('een oude zaak zonder te bepalen termijnen opent: "onbekend" met uitleg, en het plan zonder datum (#505)', async () => {
+    window.history.replaceState({}, '', `/meldingen/${oudeZaak.id}`);
+    bff.routes[`GET /api/portaal/meldingen/${oudeZaak.id}`] = () => ({ status: 200, lichaam: oudeZaak });
+    bff.routes[`GET /api/portaal/meldingen/${oudeZaak.id}/aanvraag`] = () => ({ status: 200, lichaam: oudeAanvraag });
+    render(<App />);
+
+    await screen.findByRole('heading', { name: 'Melding van 3 mei 2010' });
+    expect(screen.getByText('onbekend')).toBeTruthy();
+    expect(screen.getByText(oudeZaak.onderzoekstermijn.uitleg)).toBeTruthy();
+    expect(screen.getByText(/We nemen uw plan altijd aan en betrekken het bij het onderzoek\./)).toBeTruthy();
+    expect(
+      await screen.findByText('De uiterste datum voor het besluit is voor deze aanvraag niet te berekenen.'),
+    ).toBeTruthy();
   });
 });

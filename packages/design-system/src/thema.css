@@ -240,3 +240,20 @@ h3 {
   --uitvoeringsplatform-color-rand-sterk: #6f6f6f;
   --uitvoeringsplatform-kaart-kop-font-size: 1.25rem;
 }
+
+/* Variant A, voorlopig alleen in het bouwstenenoverzicht. Beide klassen op hetzelfde element, zodat
+   ook de --nl-* tokens hierboven de kleuren van de variant gebruiken. */
+.uitvoeringsplatform-thema.uitvoeringsplatform-werkplek {
+  --uitvoeringsplatform-color-text: #142c46;
+  --uitvoeringsplatform-color-ondersteunend: #516680;
+  --uitvoeringsplatform-color-primair: #1256a2;
+  --uitvoeringsplatform-color-primair-hover: #154273;
+  --uitvoeringsplatform-color-rand: #dce4ef;
+  --uitvoeringsplatform-color-vlak: #f4f7fb;
+  --uitvoeringsplatform-color-oppervlak: #fff;
+  --uitvoeringsplatform-color-info-vlak: #eef5ff;
+  --uitvoeringsplatform-color-selectierand: #286abb;
+  --uitvoeringsplatform-kaart-kop-font-size: 1.125rem;
+  --uitvoeringsplatform-kaart-radius: 0.875rem;
+  --nl-button-border-radius: 0.5rem;
+}

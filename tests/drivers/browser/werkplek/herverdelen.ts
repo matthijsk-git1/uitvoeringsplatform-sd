@@ -25,7 +25,7 @@ export const herverdeel: Handeling<'herverdeel'> = async (ingelogd, melding, naa
   const tabel = pagina.getByRole('table', { name: /^Teamwerkvoorraad/ });
   const fout = pagina.getByRole('alert').first();
   await tabel
-    .getByRole('button')
+    .getByRole('button', { name: /^(Toewijzen|Herverdelen) melding / })
     .first()
     .or(fout)
     .or(pagina.getByText('Er liggen geen meldingen bij jouw teams.'))
@@ -33,6 +33,8 @@ export const herverdeel: Handeling<'herverdeel'> = async (ingelogd, melding, naa
     .waitFor();
   if (await fout.isVisible()) throw new Error(`De teamwerkvoorraad: ${await fout.innerText()}`);
   const knop = tabel.getByRole('button', { name: new RegExp(`^(Toewijzen|Herverdelen) melding ${escape(id)}$`) });
+  const volgende = pagina.getByRole('button', { name: 'Volgende', exact: true });
+  while (!(await knop.count()) && (await volgende.isVisible()) && (await volgende.isEnabled())) await volgende.click();
   if ((await knop.count()) !== 1) throw new Error(`De teamwerkvoorraad biedt ${melding} niet aan om te herverdelen`);
   await knop.click();
 

@@ -1,7 +1,7 @@
 import { Heading } from '@nl-design-system-candidate/heading-react/css';
 import { Paragraph } from '@nl-design-system-candidate/paragraph-react/css';
 import { type ReactNode, useEffect, useState } from 'react';
-import { leesPad, leesPeildatum, type Padparameters } from './adres';
+import { leesPad, leesPeildatum, metPeildatum, type Padparameters } from './adres';
 import { haalIk, type Ik, logUit } from './bff/ik';
 import { BeheerScherm } from './BeheerScherm';
 import { BesluitenScherm, BesluitScherm } from './BesluitenScherm';
@@ -9,13 +9,18 @@ import { BesluitVoorbereidenScherm } from './BesluitVoorbereidenScherm';
 import { ContactmomentScherm } from './ContactmomentScherm';
 import { type Doel, Doelbalk, DOELEN } from './Doelbalk';
 import { DocumentenScherm } from './DocumentenScherm';
+import { JeugdteamScherm } from './JeugdteamScherm';
+import { JeugdwerkvoorraadScherm } from './JeugdwerkvoorraadScherm';
+import { JeugdzaakScherm } from './JeugdzaakScherm';
 import { Kop } from './Kop';
 import { OverdragenScherm } from './OverdragenScherm';
 import { type Inlogmelding, Startscherm } from './Startscherm';
 import { TakenScherm } from './TakenScherm';
 import { TeamwerkvoorraadScherm } from './TeamwerkvoorraadScherm';
+import { VernietigingslijstScherm } from './VernietigingslijstScherm';
 import { VerslagScherm } from './VerslagScherm';
 import { WerkvoorraadScherm } from './WerkvoorraadScherm';
+import { leesTermijnkeuze } from './werkvoorraadselectie';
 import { ZaakScherm } from './ZaakScherm';
 
 function leesInlogmelding(zoek: string): Inlogmelding {
@@ -58,9 +63,16 @@ function scherm<P extends string>(
   };
 }
 
-/** Wat op het startscherm (`/`) staat, in woorden: met alleen de rol teamleider de teamwerkvoorraad (keuze 5). */
-const startschermVan = (ik: Ik): string =>
-  ik.rollen.includes('teamleider') && !ik.rollen.includes('consulent') ? 'de teamwerkvoorraad' : 'de werkvoorraad';
+/** De teruglink op de zaak gaat altijd naar het eigen startscherm. Alleen een consulent heeft een termijnkeuze. */
+function startschermVan(ik: Ik, peildatum: string | undefined) {
+  const href = metPeildatum('/', peildatum);
+  if (ik.rollen.includes('consulent')) {
+    const keuze = leesTermijnkeuze(window.location.hash);
+    if (keuze.anker) return { href: href + keuze.anker, naam: keuze.label };
+    return { href, naam: 'de werkvoorraad' };
+  }
+  return { href, naam: ik.rollen.includes('teamleider') ? 'de teamwerkvoorraad' : 'de werkvoorraad' };
+}
 
 const teamwerkvoorraad = ({ peildatum }: { peildatum: string | undefined }) => (
   <TeamwerkvoorraadScherm peildatum={peildatum} />
@@ -77,8 +89,12 @@ const SCHERMEN: readonly Scherm[] = [
   scherm('/team/overdragen', 'teamleider', DOELEN.overdragen, ({ peildatum }) => (
     <OverdragenScherm peildatum={peildatum} />
   )),
+  // De vernietigingslijst (R-035, ADR-0041): alleen de vaste velden, met het doel `bewaartermijn bewaken`.
+  scherm('/vernietigingslijst', 'teamleider', DOELEN.vernietigingslijst, ({ peildatum }) => (
+    <VernietigingslijstScherm peildatum={peildatum} />
+  )),
   scherm('/meldingen/:id', null, DOELEN.zaak, ({ parameters, peildatum, ik }) => (
-    <ZaakScherm id={parameters.id} peildatum={peildatum} terugNaar={startschermVan(ik)} />
+    <ZaakScherm id={parameters.id} peildatum={peildatum} terugNaar={startschermVan(ik, peildatum)} />
   )),
   scherm('/meldingen/:id/verslag', null, DOELEN.verslag, ({ parameters, peildatum }) => (
     <VerslagScherm id={parameters.id} peildatum={peildatum} />
@@ -108,6 +124,14 @@ const SCHERMEN: readonly Scherm[] = [
     '/besluiten',
   ),
   scherm('/contactmoment', 'consulent', DOELEN.contactmoment, () => <ContactmomentScherm />),
+  // Jeugd (R-041 van jeugd, ADR-0042): een eigen pad per scherm, en nooit een lijst met beide domeinen. Wie alleen een
+  // rol van Jeugd heeft, begint hier; wie in beide werkt, begint bij de Wmo en wisselt in de kop. De zaak heeft geen rol:
+  // de API beslist, met een auditregel.
+  scherm('/', 'jeugdconsulent', DOELEN.jeugdwerkvoorraad, () => <JeugdwerkvoorraadScherm />, '/jeugd'),
+  scherm('/jeugd', 'jeugdconsulent', DOELEN.jeugdwerkvoorraad, () => <JeugdwerkvoorraadScherm />),
+  scherm('/', 'jeugdteamleider', DOELEN.jeugdteam, () => <JeugdteamScherm />, '/jeugd/team'),
+  scherm('/jeugd/team', 'jeugdteamleider', DOELEN.jeugdteam, () => <JeugdteamScherm />),
+  scherm('/jeugd/aanvragen/:id', null, DOELEN.jeugdzaak, ({ parameters }) => <JeugdzaakScherm id={parameters.id} />),
   // Met de rol beheerder (en nooit een andere, BH2) is Beheer het startscherm (R-023, ADR-0035).
   scherm('/', 'beheerder', DOELEN.beheer, () => <BeheerScherm />, '/beheer'),
   scherm('/beheer', 'beheerder', DOELEN.beheer, () => <BeheerScherm />),

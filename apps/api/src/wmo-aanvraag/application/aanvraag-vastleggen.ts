@@ -1,9 +1,9 @@
 import type { AuditRegel } from '../../audit/audittrail.js';
 import { OngeldigeInvoer } from '../../wmo-melding/application/melding-herverdelen.js';
 import type { MeldingGegevens } from '../../wmo-melding/application/poorten.js';
-import { type Kalenderdatum, kalenderdatum } from '../../wmo-melding/domain/kalenderdatum.js';
+import { eindeOnderzoekstermijn } from '../../wmo-melding/application/werkvoorraad-regel.js';
+import { type Kalenderdatum, kalenderdatum } from '../../kalender/domain/kalenderdatum.js';
 import { meldingsdatumUit } from '../../wmo-melding/domain/meldingsdatum.js';
-import { bepaalOnderzoekstermijn } from '../../wmo-melding/domain/onderzoekstermijn.js';
 import {
   aanvragenMogelijkOp,
   bevestigOntvangstAanvraag,
@@ -64,6 +64,11 @@ export interface TeLeggenAanvraag {
   readonly geregistreerdDoor: string | null;
   /** De cliënt: voor wie het bericht is. */
   readonly cliënt: string;
+  /**
+   * Het tijdstip waarop de cliënt bij deze aanvraag alsnog instemt met berichten via het portaal (besluit 9), of
+   * undefined als hij dat niet doet. Alleen in het portaal: de cliënt verklaart het zelf (B-007 art. 2:8).
+   */
+  readonly instemmingPortaalOp?: string | undefined;
   /** Het ID en het tijdstip van het bericht, als de cliënt instemde met het portaal. */
   readonly bericht: { readonly id: string; readonly toegankelijkOp: string };
   /** De auditregel bij het slagen; het object is de nieuwe aanvraag. */
@@ -99,7 +104,7 @@ export async function legAanvraagVast(
   const mogelijk = aanvragenMogelijkOp(
     nieuw.aanvraagdatum,
     melding.eersteVerstrekking === null ? null : meldingsdatumUit(melding.eersteVerstrekking),
-    bepaalOnderzoekstermijn(kalenderdatum(melding.meldingsdatum)).einddatum,
+    eindeOnderzoekstermijn(kalenderdatum(melding.meldingsdatum)),
   );
   if (!mogelijk.mogelijk) {
     return { weigering: new AanvraagGeweigerd('aanvragen nog niet mogelijk', NOG_NIET_MOGELIJK) };
@@ -117,6 +122,11 @@ export async function legAanvraagVast(
   };
   const bevestiging = bevestigOntvangstAanvraag(aanvraag);
   await opslag.voegAanvraagToe(aanvraag);
+  // Alsnog instemmen bij het aanvragen (besluit 9): pas nu de aanvraag slaagt, en alleen als de cliënt nog niet
+  // instemde. Hoort bij de handeling aanvragen; geen eigen auditregel (zoals bij het melden, ADR-0028).
+  if (nieuw.instemmingPortaalOp !== undefined && !(await opslag.heeftInstemming(nieuw.cliënt))) {
+    await opslag.voegInstemmingBijAanvragenToe(nieuw.cliënt, nieuw.instemmingPortaalOp);
+  }
   // De bevestiging als bericht alleen als de cliënt instemde met berichten via het portaal (B-007 art. 2:8; R-021).
   if (await opslag.heeftInstemming(nieuw.cliënt)) {
     await opslag.voegAanvraagberichtToe({

@@ -1,11 +1,15 @@
-import { type Kalenderdatum, kalenderdatum } from '../../wmo-melding/domain/kalenderdatum.js';
+import { type Kalenderdatum, kalenderdatum } from '../../kalender/domain/kalenderdatum.js';
 import type { Voorziening } from './aanvraag.js';
+import { EENHEDEN, type Eenheid, FREQUENTIES, type Frequentie } from './toewijzingsbericht.js';
 
 // R-028 Besluit voorbereiden en R-029 Toetsen (docs/context/wmo-aanvraag/regels.md; ADR-0037).
 // De conceptbeschikking komt uit één vast sjabloon [P] (besluit 7). Het systeem vult de vaste blokken: de aanvraag,
 // het wettelijk voorschrift (B-001 art. 2.3.5), de rechtsmiddelen (B-007 art. 3:45, 6:7), namens wie (B-007 art.
 // 10:10) en de verwijzing naar het verstrekte verslag. De consulent vult de motivering (B-007 art. 3:46), de
 // ingangsdatum, de einddatum en de omvang (B-002, R-031). Het systeem toetst alleen de vorm, geen criteria.
+// De eenheid en de frequentie van de omvang komen uit de lijsten van de standaard (B-056), omdat de toewijzing voor de
+// aanbieder ze overneemt (R-031). "Niet via het berichtenverkeer" zet de consulent bij het voorbereiden, met een
+// verplichte reden (R-031; B-002 OP003).
 // De stand wordt afgeleid uit wat er is gebeurd (ADR-0037, optie 2A), niet apart bijgehouden.
 
 /** De versie van het sjabloon; ze gaat mee in de beschikking (R-030). */
@@ -21,15 +25,16 @@ export type Toetsuitkomst = 'goedgekeurd' | 'teruggestuurd';
 
 /** Zoals de motivering van het verslag: ruim, maar begrensd (dreigingsmodel `besluit.md` BS-D2). */
 export const MOTIVERING_MAX = 10_000;
-const KORTE_TEKST_MAX = 40;
+/** De reden bij "niet via het berichtenverkeer": kort; ze kan over de veiligheid van de cliënt gaan, dus nooit loggen. */
+export const REDEN_NIET_VIA_BERICHTENVERKEER_MAX = 500;
 
 export interface Omvang {
   /** Een positief geheel getal. */
   readonly volume: number | null;
-  /** Vrije korte tekst, zoals `uur`. [Q] De codelijsten van B-002 volgen in fase C. */
-  readonly eenheid: string | null;
-  /** Vrije korte tekst, zoals `per week`. */
-  readonly frequentie: string | null;
+  /** Uit de lijst van de standaard, zoals `uur` (B-056). */
+  readonly eenheid: Eenheid | null;
+  /** Uit de lijst van de standaard, zoals `per week` (B-056). */
+  readonly frequentie: Frequentie | null;
 }
 
 /** Wat de consulent invult (R-028). Een concept mag onvolledig zijn. */
@@ -39,6 +44,11 @@ export interface Conceptinhoud {
   readonly ingangsdatum: Kalenderdatum | null;
   readonly einddatum: Kalenderdatum | null;
   readonly omvang: Omvang;
+  /**
+   * De reden waarom de toewijzing niet via het berichtenverkeer gaat (R-031; B-002 OP003), of null: dan gaat ze met
+   * een bericht. Vrije tekst die over de veiligheid van de cliënt kan gaan: nooit loggen.
+   */
+  readonly redenNietViaBerichtenverkeer: string | null;
 }
 
 export interface Conceptinvoer {
@@ -53,6 +63,9 @@ export interface Conceptinvoer {
       }
     | null
     | undefined;
+  readonly nietViaBerichtenverkeer?: boolean | null | undefined;
+  /** Verplicht als `nietViaBerichtenverkeer` waar is; anders telt ze niet. */
+  readonly redenNietViaBerichtenverkeer?: string | null | undefined;
 }
 
 export type Conceptfout =
@@ -61,8 +74,19 @@ export type Conceptfout =
   | 'einddatum is geen datum'
   | 'einddatum voor de ingangsdatum'
   | 'volume is geen positief geheel getal'
-  | 'eenheid te lang'
-  | 'frequentie te lang';
+  | 'eenheid staat niet in de lijst'
+  | 'frequentie staat niet in de lijst'
+  | 'reden niet via het berichtenverkeer ontbreekt'
+  | 'reden niet via het berichtenverkeer te lang';
+
+const isEenheid = (waarde: string): waarde is Eenheid => (EENHEDEN as readonly string[]).includes(waarde);
+const isFrequentie = (waarde: string): waarde is Frequentie => (FREQUENTIES as readonly string[]).includes(waarde);
+
+/** Een waarde uit de opslag van vóór de lijsten (stap 8 liet vrije tekst toe) telt als niet ingevuld. */
+export const eenheidUitOpslag = (waarde: string | null): Eenheid | null =>
+  waarde !== null && isEenheid(waarde) ? waarde : null;
+export const frequentieUitOpslag = (waarde: string | null): Frequentie | null =>
+  waarde !== null && isFrequentie(waarde) ? waarde : null;
 
 const tekst = (waarde: string | null | undefined): string | null => {
   const schoon = (waarde ?? '').trim();
@@ -97,10 +121,29 @@ export function toetsConceptinvoer(
     return { geldig: false, fout: 'volume is geen positief geheel getal' };
   }
   const eenheid = tekst(invoer.omvang?.eenheid);
-  if (eenheid !== null && eenheid.length > KORTE_TEKST_MAX) return { geldig: false, fout: 'eenheid te lang' };
+  if (eenheid !== null && !isEenheid(eenheid)) return { geldig: false, fout: 'eenheid staat niet in de lijst' };
   const frequentie = tekst(invoer.omvang?.frequentie);
-  if (frequentie !== null && frequentie.length > KORTE_TEKST_MAX) return { geldig: false, fout: 'frequentie te lang' };
-  return { geldig: true, inhoud: { motivering, ingangsdatum, einddatum, omvang: { volume, eenheid, frequentie } } };
+  if (frequentie !== null && !isFrequentie(frequentie)) {
+    return { geldig: false, fout: 'frequentie staat niet in de lijst' };
+  }
+  // R-031: zonder reden kan "niet via het berichtenverkeer" niet (GC-160); zonder het vinkje telt de reden niet.
+  const reden = invoer.nietViaBerichtenverkeer === true ? tekst(invoer.redenNietViaBerichtenverkeer) : null;
+  if (invoer.nietViaBerichtenverkeer === true && reden === null) {
+    return { geldig: false, fout: 'reden niet via het berichtenverkeer ontbreekt' };
+  }
+  if (reden !== null && reden.length > REDEN_NIET_VIA_BERICHTENVERKEER_MAX) {
+    return { geldig: false, fout: 'reden niet via het berichtenverkeer te lang' };
+  }
+  return {
+    geldig: true,
+    inhoud: {
+      motivering,
+      ingangsdatum,
+      einddatum,
+      omvang: { volume, eenheid, frequentie },
+      redenNietViaBerichtenverkeer: reden,
+    },
+  };
 }
 
 export const VERPLICHTE_DELEN = ['motivering', 'ingangsdatum', 'einddatum', 'omvang'] as const;
@@ -121,7 +164,8 @@ export function zelfdeInhoud(a: Conceptinhoud, b: Conceptinhoud): boolean {
     a.einddatum === b.einddatum &&
     a.omvang.volume === b.omvang.volume &&
     a.omvang.eenheid === b.omvang.eenheid &&
-    a.omvang.frequentie === b.omvang.frequentie
+    a.omvang.frequentie === b.omvang.frequentie &&
+    a.redenNietViaBerichtenverkeer === b.redenNietViaBerichtenverkeer
   );
 }
 
@@ -164,7 +208,7 @@ export interface VasteBlokken {
   readonly uitkomst: 'toekenning in natura';
   readonly wettelijkVoorschrift: string;
   readonly rechtsmiddelen: string;
-  /** Null als de functie niet is ingesteld; dan weigert vaststellen (R-030, V-E18). */
+  /** Null als de functie niet is ingesteld; dan weigert vaststellen (R-030, GC-146). */
   readonly namens: string | null;
   readonly mandaatbesluit: string | null;
   /** De verwijzing naar het verstrekte verslag; null als er geen is (R-028, open vraag). */

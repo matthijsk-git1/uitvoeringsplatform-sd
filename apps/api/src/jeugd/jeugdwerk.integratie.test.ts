@@ -1,0 +1,248 @@
+import { randomUUID } from 'node:crypto';
+import { type Kysely, sql } from 'kysely';
+import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
+import { BeheerOpslag } from '../beheer/adapters/database/beheer-opslag.js';
+import { BeheerGeweigerd, TeamsBeheren } from '../beheer/application/teams-beheren.js';
+import type { Schema } from '../database/schema.js';
+import { leesConfiguratie, leesTeambeheerConfiguratie } from '../gemeente/configuratie.js';
+import { type GemeenteId, parseGemeente } from '../gemeente/gemeente.js';
+import { GemeenteDatabases } from '../gemeente/gemeente-databases.js';
+import { beheerdatabase } from '../testhulp/jeugd.testhulp.js';
+import { JeugdwerkOpslag } from './adapters/database/jeugdwerk-opslag.js';
+import { jeugdOpenWerk } from './adapters/database/open-werk.js';
+import { JeugdtoewijzingVeranderd, JeugdwerkVerdelen } from './application/jeugdwerk-verdelen.js';
+import {
+  JeugdaanvraagNietGevonden,
+  type Jeugdmedewerker,
+  JeugdzakenBehandelen,
+} from './application/jeugdzaken-behandelen.js';
+
+// Behandelen en verdelen bij Jeugd op een echte database (R-041 in docs/context/jeugd/regels.md; migratie 0046), met de
+// rechten van de app-rol en van het teambeheer. Eigen team, medewerkers en aanvraag per test (LES-0011).
+const configuratie = leesConfiguratie(process.env);
+const toegestaan = configuratie.gemeenten.map((g) => g.gemeente);
+const VLIETDORP: GemeenteId = parseGemeente('vlietdorp', toegestaan);
+const HEUVELSTAD: GemeenteId = parseGemeente('heuvelstad', toegestaan);
+const NU = '2027-02-22T10:00:00.000Z';
+
+let databases: GemeenteDatabases;
+let teambeheer: GemeenteDatabases;
+let beheer: Kysely<Schema>;
+let zaken: JeugdzakenBehandelen;
+let werk: JeugdwerkVerdelen;
+let teams: TeamsBeheren;
+
+let run: string;
+let team: string;
+let aanvraag: string;
+let JASMIJN: Jeugdmedewerker;
+let JELLE: Jeugdmedewerker;
+let JOOST: Jeugdmedewerker;
+const BRAM = { id: 'u-bram-jeugdwerk', gemeente: VLIETDORP, rollen: ['beheerder'] };
+
+beforeAll(() => {
+  databases = new GemeenteDatabases(configuratie);
+  teambeheer = new GemeenteDatabases(leesTeambeheerConfiguratie(process.env));
+  beheer = beheerdatabase('vlietdorp');
+  const opslag = new JeugdwerkOpslag(databases);
+  zaken = new JeugdzakenBehandelen(opslag, () => NU);
+  werk = new JeugdwerkVerdelen(opslag, () => NU);
+  teams = new TeamsBeheren(new BeheerOpslag(teambeheer), randomUUID);
+});
+
+afterAll(async () => {
+  await beheer?.destroy();
+  await databases?.onModuleDestroy();
+  await teambeheer?.onModuleDestroy();
+});
+
+beforeEach(async () => {
+  run = randomUUID().slice(0, 8);
+  team = `jeugd-${run}`;
+  aanvraag = `JA-${run}`;
+  const wie = (naam: string, rol: string): Jeugdmedewerker => ({
+    id: `u-${naam}-${run}`,
+    gemeente: VLIETDORP,
+    rollen: [rol],
+  });
+  JASMIJN = wie('jasmijn', 'jeugdconsulent');
+  JELLE = wie('jelle', 'jeugdconsulent');
+  JOOST = wie('joost', 'jeugdteamleider');
+  await beheer.transaction().execute(async (trx) => {
+    await trx.insertInto('team').values({ id: team, naam: 'Proef Jeugd', domein: 'jeugd' }).execute();
+    await trx
+      .insertInto('teamlid')
+      .values([JASMIJN, JELLE, JOOST].map((m) => ({ team, medewerker: m.id, rol: m.rollen[0] ?? '' })))
+      .execute();
+    await trx.insertInto('medewerker').values({ id: JASMIJN.id, weergavenaam: 'Jasmijn Synthetisch' }).execute();
+    await sql`insert into herkomst (id, soort) values (${`h-${run}`}, 'brp')`.execute(trx);
+    await sql`insert into persoon (id, voornamen, achternaam, geboortedatum, gegevens_herkomst) values
+      (${`kind-${run}`}, 'Kai', 'Synthetisch', '2019-05-01', ${`h-${run}`}),
+      (${`ouder-${run}`}, 'Olga', 'Synthetisch', '1990-01-01', ${`h-${run}`})`.execute(trx);
+    await trx
+      .insertInto('jeugdaanvraag')
+      .values({
+        id: aanvraag,
+        team,
+        weg: 'portaal',
+        ontvangen_op: '2027-02-08T09:15:00Z',
+        datum_van_ontvangst: '2027-02-08',
+        voorziening: 'jeugdhulp-ambulant',
+        hulpvraag: 'Synthetische hulpvraag',
+        instemming_portaal_op: null,
+      })
+      .execute();
+    for (const [rol, persoon] of [
+      ['jeugdige', `kind-${run}`],
+      ['aanvrager', `ouder-${run}`],
+    ] as const) {
+      await trx
+        .insertInto('jeugdbetrokkenheid')
+        .values({ aanvraag, rol, persoon, koppelgrond: 'bsn', koppelherkomst: `h-${run}` })
+        .execute();
+    }
+  });
+});
+
+const geefAan = (naar: Jeugdmedewerker, van: Jeugdmedewerker | null = null) =>
+  werk.wijsToe(JOOST, aanvraag, { van: van?.id ?? null, naar: naar.id, ...(van && { reden: 'afwezig' }) });
+const auditOver = async (gemeente = VLIETDORP) =>
+  (
+    await databases
+      .voor(gemeente)
+      .selectFrom('audit')
+      .select(['actor', 'handeling'])
+      .where('object_id', '=', aanvraag)
+      .orderBy('id')
+      .execute()
+  ).map((r) => [r.actor, r.handeling]);
+const toewijzingen = () =>
+  databases
+    .voor(VLIETDORP)
+    .selectFrom('jeugdtoewijzing')
+    .select(['nummer', 'consulent', 'reden'])
+    .where('aanvraag', '=', aanvraag)
+    .orderBy('nummer')
+    .execute();
+
+describe('behandelen en verdelen op een echte database', () => {
+  it('toewijzen, zien, oppakken, herverdelen: de vorige ziet niets meer en de nieuwe pakt zelf op (V-J11)', async () => {
+    expect(await werk.teams(JOOST)).toMatchObject([
+      {
+        id: team,
+        consulenten: [
+          { id: JASMIJN.id, naam: 'Jasmijn Synthetisch' },
+          { id: JELLE.id, naam: null },
+        ],
+        aanvragen: [{ id: aanvraag, stand: 'nog niet toegewezen', consulent: null }],
+      },
+    ]);
+    await geefAan(JASMIJN);
+    expect(await zaken.inzien(JASMIJN, aanvraag)).toMatchObject({
+      stand: 'toegewezen',
+      kind: { naam: 'Kai Synthetisch', leeftijd: 7 },
+      aanvrager: { naam: 'Olga Synthetisch' },
+    });
+    await zaken.pakOp(JASMIJN, aanvraag);
+    expect(await zaken.werkvoorraad(JASMIJN)).toMatchObject([{ id: aanvraag, stand: 'in behandeling' }]);
+
+    await geefAan(JELLE, JASMIJN);
+    expect(await zaken.werkvoorraad(JASMIJN)).toEqual([]);
+    await expect(zaken.pakOp(JASMIJN, aanvraag)).rejects.toBeInstanceOf(JeugdaanvraagNietGevonden);
+    expect(await zaken.werkvoorraad(JELLE)).toMatchObject([{ id: aanvraag, stand: 'toegewezen' }]);
+    expect(await toewijzingen()).toEqual([
+      { nummer: 1, consulent: JASMIJN.id, reden: null },
+      { nummer: 2, consulent: JELLE.id, reden: 'afwezig' },
+    ]);
+    expect(await auditOver()).toEqual([
+      [JOOST.id, 'raadplegen'],
+      [JOOST.id, 'toewijzen'],
+      [JASMIJN.id, 'raadplegen'],
+      [JASMIJN.id, 'oppakken'],
+      [JASMIJN.id, 'raadplegen'],
+      [JOOST.id, 'herverdelen'],
+      [JASMIJN.id, 'oppakken geweigerd'],
+      [JELLE.id, 'raadplegen'],
+    ]);
+  });
+
+  it('in een andere gemeente bestaat het nummer niet; de auditregel staat daar (V-J23)', async () => {
+    await geefAan(JASMIJN);
+    const voor = await auditOver();
+    await expect(zaken.inzien({ ...JASMIJN, gemeente: HEUVELSTAD }, aanvraag)).rejects.toBeInstanceOf(
+      JeugdaanvraagNietGevonden,
+    );
+    expect(await auditOver(HEUVELSTAD)).toEqual([[JASMIJN.id, 'raadplegen geweigerd']]);
+    expect(await auditOver()).toEqual(voor);
+  });
+
+  it('twee teamleiders tegelijk: één toewijzing, de ander krijgt "toewijzing veranderd"', async () => {
+    const uitkomsten = await Promise.allSettled([geefAan(JASMIJN), geefAan(JELLE)]);
+    expect(uitkomsten.map((u) => u.status).sort()).toEqual(['fulfilled', 'rejected']);
+    const geweigerd = uitkomsten.find((u) => u.status === 'rejected');
+    expect(geweigerd?.reason).toBeInstanceOf(JeugdtoewijzingVeranderd);
+    expect(await toewijzingen()).toHaveLength(1);
+  });
+
+  it('twee keer tegelijk oppakken: één oppakking en één auditregel', async () => {
+    await geefAan(JASMIJN);
+    await Promise.all([zaken.pakOp(JASMIJN, aanvraag), zaken.pakOp(JASMIJN, aanvraag)]);
+    expect((await auditOver()).filter(([, handeling]) => handeling === 'oppakken')).toHaveLength(1);
+  });
+
+  it('oppakken wacht op een herverdeling die loopt, en wordt daarna geweigerd (LES-0015)', async () => {
+    await geefAan(JASMIJN);
+    let door = () => {};
+    const wacht = new Promise<void>((ok) => (door = ok));
+    let heeftLock = () => {};
+    const gelockt = new Promise<void>((ok) => (heeftLock = ok));
+    const herverdeling = new JeugdwerkOpslag(databases).binnen(VLIETDORP, async (opslag) => {
+      await opslag.vergrendelTeam(team);
+      await opslag.vergrendelAanvraag(aanvraag);
+      heeftLock();
+      await wacht;
+      await opslag.voegToewijzingToe({
+        aanvraag,
+        nummer: 2,
+        consulent: JELLE.id,
+        reden: 'afwezig',
+        toelichting: null,
+        actor: JOOST.id,
+        tijdstip: NU,
+      });
+    });
+    await gelockt;
+    const oppakken = zaken.pakOp(JASMIJN, aanvraag).catch((f: unknown) => f);
+    await expect
+      .poll(async () => {
+        const { rows } = await sql<{ n: string }>`select count(*) n from pg_stat_activity
+          where datname = current_database() and cardinality(pg_blocking_pids(pid)) > 0`.execute(beheer);
+        return Number(rows[0]?.n);
+      })
+      .toBeGreaterThan(0);
+    door();
+    await herverdeling;
+    expect(await oppakken).toBeInstanceOf(JeugdaanvraagNietGevonden);
+  });
+
+  it('het beheer houdt een jeugdconsulent met een aanvraag vast, en laat hem gaan na het herverdelen (BH8)', async () => {
+    await geefAan(JASMIJN);
+    const weg = () => teams.beeindigLid(BRAM, team, { medewerker: JASMIJN.id, rol: 'jeugdconsulent' });
+    await expect(weg()).rejects.toEqual(new BeheerGeweigerd('nog werk in dit team'));
+    await geefAan(JELLE, JASMIJN);
+    expect((await weg()).leden.map((l) => l.medewerker)).not.toContain(JASMIJN.id);
+    const tel = (wie: Jeugdmedewerker) =>
+      teambeheer
+        .voor(VLIETDORP)
+        .transaction()
+        .execute((trx) => jeugdOpenWerk(trx, team, wie.id));
+    expect([await tel(JASMIJN), await tel(JELLE)]).toEqual([0, 1]);
+  });
+
+  it('het beheer geeft een Jeugdteam geen Wmo-rol, en ziet het domein van elk team', async () => {
+    await expect(teams.voegLidToe(BRAM, team, { medewerker: JASMIJN.id, rol: 'consulent' })).rejects.toEqual(
+      new BeheerGeweigerd('rol past niet bij het team'),
+    );
+    expect((await teams.teams(BRAM)).teams.find((t) => t.id === team)?.domein).toBe('jeugd');
+  });
+});

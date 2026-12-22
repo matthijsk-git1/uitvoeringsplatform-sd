@@ -3,9 +3,14 @@ import { describe, expect, it } from 'vitest';
 import { App } from './App';
 import type { Ik } from './bff/ik';
 import { gebruikNepBff, ok } from './test/nep-bff';
-import { bekendgemaaktBinnenTermijn } from './voorbeelden/bekendgemaakt';
-import { besluitWachtOpToets, besluitWachtOpVaststellen, besluitZonderVerslag } from './voorbeelden/besluit';
-import { besluiten, geenBesluiten } from './voorbeelden/besluiten';
+import { bekendgemaaktBinnenTermijn, bekendgemaaktZonderEinddatum } from './voorbeelden/bekendgemaakt';
+import {
+  besluitWachtOpToets,
+  besluitWachtOpVaststellen,
+  besluitZonderEinddatum,
+  besluitZonderVerslag,
+} from './voorbeelden/besluit';
+import { besluiten, geenBesluiten, metOnbekendeDatum } from './voorbeelden/besluiten';
 import { besluitvormer, consulent, toetser, toetserEnBesluitvormer } from './voorbeelden/ik';
 
 // Besluiten (PL6) op `/besluiten` en `/besluiten/:aanvraag`: de lijst, één zaak, toetsen (R-029) en vaststellen en
@@ -60,8 +65,13 @@ describe('de lijst Besluiten', () => {
 
     await screen.findByRole('table', { name: /^Besluiten/ });
     const links = within(screen.getByRole('navigation', { name: 'Werkplek' })).getAllByRole('link');
-    expect(links.map((l) => l.textContent)).toEqual(['Teamwerkvoorraad', 'Werk overdragen', 'Besluiten']);
-    expect(links[2]?.getAttribute('aria-current')).toBe('page');
+    expect(links.map((l) => l.textContent)).toEqual([
+      'Teamwerkvoorraad',
+      'Werk overdragen',
+      'Vernietigingslijst',
+      'Besluiten',
+    ]);
+    expect(links[3]?.getAttribute('aria-current')).toBe('page');
     expect(screen.getByText('Doel: besluit toetsen.')).toBeDefined();
   });
 
@@ -87,9 +97,31 @@ describe('de lijst Besluiten', () => {
 
     expect((await screen.findByRole('alert')).textContent).toContain('De besluiten konden niet worden opgehaald.');
   });
+
+  it('een uiterste beslisdatum die niet te bepalen is: "onbekend" (#505)', async () => {
+    bff.routes[LIJST] = ok(metOnbekendeDatum);
+    open('/besluiten', toetserEnBesluitvormer);
+
+    const tabel = await screen.findByRole('table', { name: /^Besluiten/ });
+    const laatste = within(tabel).getAllByRole('row').at(-1) as HTMLElement;
+    expect(
+      within(laatste)
+        .getAllByRole('cell')
+        .map((c) => c.textContent),
+    ).toEqual(['M-0', 'begeleiding', 'onbekend', 'wacht op vaststellen']);
+  });
 });
 
 describe('één zaak', () => {
+  it('een uiterste beslisdatum die niet te bepalen is: "onbekend", met de reden (#505)', async () => {
+    bff.routes[ZAAK] = ok(besluitZonderEinddatum);
+    open('/besluiten/A-6', besluitvormer);
+
+    const aanvraag = await kaart('Aanvraag');
+    expect(within(aanvraag).getByText('onbekend')).toBeDefined();
+    expect(within(aanvraag).getByText(/feestdagentabel dekt 2010 niet volledig/)).toBeDefined();
+  });
+
   it('de aanvraag, het verstrekte verslag, de vaste delen en het concept; één verzoek', async () => {
     bff.routes[ZAAK] = ok(besluitWachtOpToets);
     open('/besluiten/A-6', toetser);
@@ -275,5 +307,19 @@ describe('vaststellen en bekendmaken (R-030)', () => {
 
     expect((await screen.findByRole('alert')).textContent).toContain(tekst);
     expect(screen.getByRole('button', { name: 'Vaststellen en bekendmaken' })).toBeDefined();
+  });
+
+  it('zonder te bepalen einde van de beslistermijn: bekendgemaakt, en of het op tijd was is onbekend (#505)', async () => {
+    bff.routes[ZAAK] = ok(besluitZonderEinddatum);
+    bff.routes[VASTSTELLEN] = ok(bekendgemaaktZonderEinddatum);
+    open('/besluiten/A-6', besluitvormer);
+    fireEvent.click(await screen.findByRole('button', { name: 'Vaststellen en bekendmaken' }));
+    fireEvent.click(await screen.findByRole('button', { name: 'Ja, vaststellen en bekendmaken' }));
+
+    expect(
+      within(await kaart('Bekendgemaakt')).getByText(
+        'onbekend; of dit binnen de beslistermijn was, is niet te bepalen',
+      ),
+    ).toBeDefined();
   });
 });

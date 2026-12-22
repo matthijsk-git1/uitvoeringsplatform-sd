@@ -629,3 +629,117 @@ Akkoord van Matthijs op het voorstel, 2026-12-10.
   `cluster` krijgen `nee`.
 - Omkeerbaarheid: hoog. In `scripts/ci/wijzigingen.sh` het blok "Alleen documentatie" in de tak `push)`
   weghalen: dan draaien de zware jobs na elke merge die ze op de pull request oversloeg.
+
+## Aanvulling (2026-12-12, het schermenboek in een eigen job)
+
+Akkoord van Matthijs op het voorstel, 2026-12-12.
+
+- [F] `omgeving` duurde 16:04 bij een limiet van 20 minuten (run 48982123571, commit `e5fd104`). Daarvan was
+  1:47 de stap "Schermenboek controleren", en ongeveer een minuut de opzet (checkout, pnpm, Node, install en
+  Chromium). De job groeit met elke specificatie.
+- [F] `pnpm schermenboek --controle` gebruikt niets van de omgevingstest: geen Docker, geen database, geen
+  Keycloak. Het stond in `omgeving` omdat die job Chromium al had (#266).
+- [F] Het schermenboek is nu een eigen job `schermenboek` in `ci.yml`, met dezelfde opzet en een limiet van
+  10 minuten. De stap is uit `omgeving` weg.
+- [F] De job is zwaar en volgt dezelfde regels als `omgeving`, zodat de dekking niet verandert: achter de poort
+  (`ZWAAR`), op een pull request dezelfde vraag aan `scripts/ci/zware-jobs-nodig.sh`, op `main` `al-groen.mjs`
+  en de regel voor alleen documentatie (`ALLEEN_DOCUMENTATIE`), en niet in de dagelijkse schedule.
+- [A] `schermenboek --controle` leest `docs/` niet en schrijft er niets: zonder `--controle` schrijft het in
+  `docs/ontwerp/schermen/`, met `--controle` opent het alleen de schermen.
+- De ruil: `omgeving` is ongeveer twee minuten korter en een rood schermenboek en een rode omgevingstest zijn
+  apart te zien. De opzet draait een keer extra: [A] ongeveer een minuut meer betaalde tijd per volle run
+  (per job naar boven afgerond: 3 minuten erbij, 2 eraf).
+- [Q] De ruleset van `main` eist de checks bij naam. `schermenboek` moet daar bij, anders kan een pull request
+  mergen met een rood schermenboek. Dat is een instelling van de eigenaar, niet van de repository.
+- [F] Getest in `scripts/ci/test-wijzigingen.sh` (in `pnpm controle`): de job staat in `JOBS` en `ZWAAR`, heeft
+  dezelfde `needs` en `if`, en slaat over waar `omgeving` overslaat.
+- Omkeerbaarheid: hoog. De stap terug in `omgeving`, en de job, de output en de regels in `wijzigingen.sh` weg.
+
+## Aanvulling (2026-12-12, `cluster` draait op een pull request een selectie van de scenario's)
+
+Akkoord van Matthijs op het voorstel, 2026-12-12.
+
+- [F] `cluster` duurde 19:01 bij een limiet van 30 minuten (de groene run op commit `d2d130c` van pull request
+  457), waarvan ongeveer 7:31 de scenario's via de browser: 117 scenario's, ongeveer 3,8 seconden per scenario.
+  `omgeving` draait dezelfde 117 scenario's via de browser op elke pull request, onder dezelfde headers van nginx.
+- [F] `cluster` draait de scenario's uit `IN_HET_CLUSTER` in `tests/scenarios.ts` (24 van de 117), met
+  `SCENARIOS=cluster` (`tests/cucumber.mjs`). Alleen precies die waarde beperkt de run; `pnpm cluster:specificaties`
+  zonder `SCENARIOS` draait alles, zoals voorheen.
+- [F] Alle scenario's draaien in `cluster`:
+  - als de pull request een pad onder `infra/` of `scripts/cluster/` raakt (de uitrol zelf);
+  - met het label `cluster` op de pull request;
+  - in de wekelijkse schedule en bij een handmatige run.
+  Een pull request die de uitrol niet raakt en een push naar `main` krijgen de selectie. `scripts/ci/wijzigingen.sh`
+  beslist met de output `cluster_scenarios` (`cluster` of `alle`); het label leest `ci.yml` zelf. Bij twijfel
+  alles: geen gewijzigd pad, een diff die faalt, een regel die geen gewoon pad is, een andere tak, een onbekende
+  gebeurtenis, of een job `wijzigingen` die faalt.
+- [F] Het label `volle-run` geeft niet alle scenario's: het opent alleen de poort.
+- [F] Axe (elk scherm van werkplek en portaal, elke schending van de CSP faalt), `terug-na-uitloggen`,
+  `vol-verslag`, de afscherming, de inloglimiet en de hersteloefening draaien in `cluster` zoals voorheen.
+- [F] `scripts/cluster/specificaties.sh` zet in de log en in de samenvatting van de job welke set draaide. Een
+  groene `cluster` met de selectie is geen bewijs voor de andere scenario's in het cluster (LES-0003).
+- [F] Limieten: `cluster` 20 minuten met de selectie en 30 met alles, op dezelfde voorwaarde als `SCENARIOS`.
+- [A] De selectie duurt ongeveer anderhalve minuut, `cluster` dan ongeveer 13 minuten. Te meten op de eerste runs.
+- De ruil: een fout die alleen in het cluster optreedt en alleen een scenario buiten de selectie raakt, komt
+  hooguit een week later boven, in de wekelijkse run op `main`. Een fout in de uitrol zelf raakt elk scenario en
+  vindt de selectie ook. [A] Wat aan één route hangt (een body boven de grens van nginx, een bestand dat niet in
+  het image zit, een verbinding die het netwerkbeleid tegenhoudt), kan de selectie missen; daarom draait een
+  pull request die de uitrol raakt alles. Niet geteld hoe vaak zo'n fout eerder alleen in het cluster optrad.
+- [F] `tests/scenarios.ts` en `tests/cucumber.mjs` staan nu in `scripts/ci/cluster-nodig.sh`: wie de selectie
+  verandert, draait `cluster`.
+- [F] Getest in `scripts/ci/test-wijzigingen.sh` (de output, en dat de limiet en `SCENARIOS` in `ci.yml` aan
+  dezelfde voorwaarde hangen), `scripts/ci/test-cluster-nodig.sh` en `scripts/ci/test-controles.sh` (de
+  bewaking van de selectie, ADR-0006, aanvulling 2026-12-12).
+- Omkeerbaarheid: hoog. `SCENARIOS` uit `ci.yml` weg: dan draait `cluster` weer alles.
+
+## Aanvulling (2026-12-21, de omgevingstest in twee jobs)
+
+Keuze van Matthijs op het voorstel, 2026-12-21: eerst korter maken, niet de limiet verhogen; splitsen in twee jobs.
+
+- [F] `omgeving` brak op pull request 504 af op de limiet van 20 minuten (run 50795478702, commit `9f8b2a7`).
+  Elke controle slaagde; het script was klaar na 19:56. Per deel: opzet en compose 1:54, migreren, integratietests
+  en herstel 2:11, de specificaties via de API 1:13, de BFF's 0:28, de specificaties via de browser 9:25 (119
+  scenario's, mediaan 3,5 seconden, één wachtte 35 seconden op de inloglimiet), axe en de rest 4:45.
+- [F] De job groeit met elke specificatie: 16:04 op 2026-12-12 (117 scenario's via de browser, toen 7:26), en
+  stap 10 brengt er nog drie via de browser bij.
+- [F] De omgevingstest draait nu in twee jobs, elk met een eigen omgeving. `scripts/ci/test-omgeving.sh` leest
+  `OMGEVING_DEEL`:
+  - `basis`, de job `omgeving`: alles behalve de specificaties via de browser. Dus compose, de scheiding tussen
+    gemeenten, migreren, de integratietests van API en BFF, het herstel, de specificaties via de API, de
+    kennisgever en de ketenverzender, axe op werkplek en portaal, Terug na uitloggen en wegklikken uit het verslag.
+  - `browser`, de nieuwe job `omgeving-browser`: de omgeving opzetten (compose, de scheiding, de secrets, migreren,
+    bouwen, API, BFF's, werkplek en portaal starten) en dan alleen de specificaties via de browser, met de
+    ketenverzender ernaast.
+  - zonder, of `alles`: alles in één omgeving, zoals voorheen. Dat draait `pnpm controle:omgeving`.
+  Een andere waarde faalt met exitcode 2, voor er iets start.
+- [F] Samen draaien de twee jobs precies wat `alles` draait. Het opzetten en de goedkope controles van de
+  omgeving zelf (gezond, de scheiding, de secrets, `GET /gereed`) doen ze allebei. De controle dat de tests geen
+  lidmaatschap van een team achterlaten, doet elke job over de eigen tests.
+- [F] Niet tegelijk in één omgeving, en dus niet parallel binnen één job: de testgebruikers en de inloglimiet van
+  de BFF zijn gedeeld (LES-0011, LES-0016). Twee omgevingen delen niets.
+- [A] Duur: `omgeving` ongeveer 11 minuten, `omgeving-browser` ongeveer 13. Beide met een limiet van 20 minuten.
+  Te meten op de eerste volle run.
+- [A] Kosten: het opzetten draait een keer extra, ongeveer 4 betaalde minuten meer per volle run (24 in plaats
+  van 20, per job naar boven afgerond). Te meten op de eerste volle run.
+- [F] `omgeving-browser` is zwaar en volgt dezelfde regels als `omgeving`, zodat de dekking niet verandert:
+  achter de poort (`ZWAAR`), op een pull request dezelfde vraag aan `scripts/ci/zware-jobs-nodig.sh`, op `main`
+  `al-groen.mjs` en de regel voor alleen documentatie (`ALLEEN_DOCUMENTATIE`), en niet in de dagelijkse schedule.
+  De output heet `omgeving_browser`; `al-groen.mjs` noemt de job zoals hij in `ci.yml` heet, en `wijzigingen.sh`
+  vergelijkt daarmee.
+- [F] De volgorde is anders dan in één job: axe en Terug na uitloggen draaien nu zonder de specificaties via de
+  browser ervoor, en de specificaties via de browser zonder de integratietests en de specificaties via de API
+  ervoor. Dat hoort te kunnen: een test zet zelf de toestand die hij toetst (LES-0011). In `cluster` draaien de
+  specificaties via de browser al zonder de integratietests ervoor.
+- [Q] De ruleset van `main` eist de checks bij naam. `omgeving-browser` moet daar bij, anders kan een pull request
+  mergen terwijl de specificaties via de browser rood zijn of niet gedraaid hebben. Dat is een instelling van de
+  eigenaar, niet van de repository.
+- [F] De maat "Duur van `omgeving`" uit `scripts/ci/actions-verbruik.mjs` (kostenplan, hoofdstuk 7) telt vanaf nu
+  alleen de job `omgeving`, dus zonder de specificaties via de browser. Het overzicht per job noemt
+  `omgeving-browser` apart. De maat is niet aangepast.
+- [F] Getest in `scripts/ci/test-wijzigingen.sh` (in `pnpm controle`): de job staat in `JOBS`, `ZWAAR` en
+  `ALLEEN_DOCUMENTATIE`, heeft dezelfde `needs` en `if`, slaat over waar `omgeving` overslaat, de twee jobs geven
+  elk hun eigen `OMGEVING_DEEL` mee, en het script weigert een deel dat het niet kent.
+- De ruil: elke job houdt ruimte onder de limiet en een rode browserrun is apart te zien en apart opnieuw te
+  draaien. Het opzetten kost twee keer tijd, en er is een check meer om op te wachten.
+- Omkeerbaarheid: hoog. `OMGEVING_DEEL` uit de job `omgeving` weg en de job `omgeving-browser`, de output en de
+  regels in `wijzigingen.sh` weg: dan draait `omgeving` weer alles.

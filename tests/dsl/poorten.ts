@@ -8,8 +8,15 @@ export interface Werkvoorraadregel {
   readonly melding: string;
   readonly termijnstatus: string | null;
   readonly uitleg: string;
-  /** De uiterste datum van het onderzoek (JJJJ-MM-DD), of null als die niet te bepalen is (R-001). */
+  /**
+   * De uiterste datum van de termijn die loopt (JJJJ-MM-DD): van het onderzoek, of met een aanvraag van de beslissing
+   * (R-027); null als die niet te bepalen is (R-001).
+   */
   readonly einddatum: string | null;
+  /** `beslistermijn` als die loopt (R-027); anders wat de driver weet, of null. */
+  readonly termijn: string | null;
+  /** Alles wat de regel toont (het antwoord of de rij), voor wat er níet in mag staan. */
+  readonly tekst: string;
 }
 
 export type UitkomstInzien = 'getoond' | 'geweigerd';
@@ -120,6 +127,11 @@ export interface DocumentBijDeMelding {
   readonly soort: Documentsoort;
   readonly herkomst: Herkomst;
   readonly zichtbaarVoorDeInwoner: boolean;
+  /**
+   * De bewaring die het document van zijn zaak overneemt (R-034): null zonder categorie. Alleen de API-driver leest
+   * haar; de scenario's erover draaien alleen via de API.
+   */
+  readonly bewaring?: { readonly categorie: string; readonly vroegsteDagVanVernietigen: string } | null;
 }
 
 export type UitkomstVrijgeven = 'vrijgegeven' | 'geweigerd';
@@ -200,9 +212,173 @@ export interface ZaakVoorDeConsulent {
   readonly onderzoek: { readonly dag: string | null; readonly binnenTermijn: 'ja' | 'nee' | null };
   /** Alles wat de zaak laat zien, als tekst: om te toetsen dat er niets van een andere melding in staat (GC-052). */
   readonly tekst: string;
+  /** De kaart "Bewaren en vernietigen" (R-034): null als de zaak geen categorie heeft. */
+  readonly bewaring: BewaringVanDeZaak | null;
+}
+
+// --- Bewaren en vernietigen (R-034 tot en met R-036; ADR-0040, ADR-0041; bewaren-en-vernietigen.feature) ---
+
+/** De bewaring van een zaak met een categorie: het nummer uit het selectiebesluit en de datums als JJJJ-MM-DD. */
+export interface BewaringVanDeZaak {
+  readonly categorie: string;
+  readonly grondslag: string;
+  readonly laatsteWijziging: string;
+  readonly vroegsteDagVanVernietigen: string;
+}
+
+/** Eén zaak op de vernietigingslijst van de teamleider (R-035), bij haar nummer zoals de gemeente het kent. */
+export interface ZaakOpDeVernietigingslijst extends BewaringVanDeZaak {
+  readonly zaak: string;
+  readonly stand: 'wacht op controle' | 'akkoord';
+  /** Alles wat de lijst over de zaak laat zien, als tekst: om te toetsen dat er geen inhoud van de zaak in staat. */
+  readonly tekst: string;
+}
+
+export type UitkomstOordeel = 'vastgelegd' | 'geweigerd';
+
+/** De vaste zin in het portaal (R-034, ST8): hoe lang en op grond waarvan, en of er een datum bij staat. */
+export interface BewaartermijnVoorDeInwoner {
+  readonly jaren: number;
+  readonly grondslag: string;
+  readonly noemtEenDatum: boolean;
+}
+
+/** Een afgeronde zaak uit het verleden, als testgegeven: haar nummer bij de gemeente en de dag van de laatste wijziging. */
+export interface ZaakUitHetVerleden {
+  readonly zaak: string;
+  readonly laatsteWijziging: string;
+}
+
+/** Wat het beheercommando dat vernietigt deed (R-036): hoe het eindigde en wat het op het scherm zette. */
+export interface Vernietigingsrun {
+  readonly status: number;
+  readonly uitvoer: string;
+}
+
+/** De verklaring van vernietiging (R-036), met alles wat erin staat als tekst. */
+export interface Verklaring {
+  readonly categorie: string;
+  readonly akkoordDoor: string;
+  readonly tekst: string;
+}
+
+/** Een auditregel over een zaak, met het soort actor zoals de audit het vastlegt (`medewerker`, `beheer`, ...). */
+export interface AuditregelOverDeZaak {
+  readonly handeling: string;
+  readonly doel: string;
+  readonly actortype: string;
+  readonly tijdstip: Date;
+}
+
+// --- De toewijzing naar de aanbieder (R-031 tot en met R-033; ADR-0038; toewijzing-naar-aanbieder.feature) ---
+
+/** Een open taak `retourbericht` in Mijn taken (R-032): waarom ze ontstond, en alles wat de consulent erbij leest. */
+export interface RetourtaakInMijnTaken {
+  readonly aanleiding: 'afgekeurd' | 'uitgebleven' | 'niet verzonden';
+  readonly retourcodes: readonly string[];
+  readonly tekst: string;
+}
+
+/** Opnieuw versturen vanuit de taak (R-033): gelukt, of geweigerd (de melding is er voor deze consulent niet). */
+export type UitkomstOpnieuwVersturen = 'opnieuw verstuurd' | 'geweigerd';
+
+/** Wat de nagebootste keten met de berichten van een aanvraag doet (ADR-0038, optie 5A; migratie 0033). */
+export type Ketengedrag = 'goedkeuren' | 'afkeuren' | 'geen antwoord' | 'transportfout';
+
+/** Eén bericht voor de aanbieder in de uitgaande wachtrij, met wat de verzender ermee deed. */
+export interface BerichtVoorDeAanbieder {
+  readonly soort: string;
+  /** De identificatie van het bericht (TR056). */
+  readonly kenmerk: string;
+  readonly aanleiding: 'bekendmaking' | 'opnieuw versturen';
+  /** De XML zoals ze in de wachtrij staat. */
+  readonly inhoud: string;
+  readonly pogingen: readonly ('aangenomen' | 'transportfout')[];
+  readonly retour: 'goedgekeurd' | 'afgekeurd' | null;
+}
+
+/** De toewijzing bij een beschikking, met haar berichten, de oudste eerst. */
+export interface ToewijzingInDeWachtrij {
+  readonly toewijzingsnummer: number;
+  readonly aanbieder: string;
+  readonly berichten: readonly BerichtVoorDeAanbieder[];
+}
+
+/** Waar een stap op wacht bij het laatste bericht van een toewijzing. */
+export type Verzendmoment = 'een transportfout' | 'verzonden' | 'retour verwerkt' | 'een taak';
+
+/** Een auditregel over de toewijzing of een bericht ervan; `door` is een naam uit de specificatie of `het systeem`. */
+export interface AuditregelOverDeToewijzing {
+  readonly handeling: string;
+  readonly doel: string;
+  readonly door: string;
 }
 
 /** Wat een consulent of teamleider op het platform doet, via de API of via de werkplek. */
+// --- Aanvragen en beschikken (R-025 tot en met R-030; ADR-0037; aanvragen-en-beschikken.feature) ---
+
+/**
+ * Een aanvraag die is vastgelegd, met haar ID, de aanvraagdatum en de uiterste datum van de beslissing (JJJJ-MM-DD), of
+ * waarom niet: de vaste reden van de API, `al aangevraagd` bij een tweede aanvraag, of `niet gevonden` als de melding
+ * er voor deze gebruiker niet is.
+ */
+export type UitkomstAanvragen =
+  | { readonly aanvraag: string; readonly aanvraagdatum: string; readonly uitersteDatum: string }
+  | { readonly geweigerd: string };
+
+/** De aanvraag zoals de cliënt haar bij "mijn zaak" ziet. */
+export interface EigenAanvraag {
+  readonly aanvraagdatum: string;
+  readonly voorziening: string;
+}
+
+/** Het bericht `ontvangstbevestiging aanvraag` zoals de inwoner het leest. */
+export interface BevestigingVanDeAanvraag {
+  readonly bericht: string;
+  readonly voorziening: string;
+  readonly uitersteDatum: string;
+}
+
+/** Het bericht `beschikking` zoals de inwoner het leest; `tekst` is alles wat hij kreeg (het antwoord of het scherm). */
+export interface BeschikkingVoorDeInwoner {
+  readonly bericht: string;
+  readonly dagtekening: string;
+  readonly besluit: string;
+  readonly motivering: string;
+  readonly rechtsmiddelen: string;
+  readonly ondertekening: string;
+  readonly tekst: string;
+}
+
+/** De stand van de conceptbeschikking zoals de consulent haar ziet, met de reden als ze is teruggestuurd. */
+export interface Conceptstand {
+  readonly stand: string | null;
+  readonly teruggestuurdMet: string | null;
+}
+
+/**
+ * Een handeling op de conceptbeschikking: de stand erna, of waarom niet. `geweigerd` is de vaste reden van de API,
+ * `geen rol` zonder de rol of `niet gevonden`; `ontbreekt` noemt de delen die nog leeg zijn.
+ */
+export type UitkomstBesluit =
+  { readonly stand: string } | { readonly geweigerd: string; readonly ontbreekt: readonly string[] };
+
+export interface BesluitInDeLijst {
+  readonly melding: string;
+  readonly uitersteDatum: string;
+  readonly stand: string;
+}
+
+/** Wat de toetser of besluitvormer bij één besluit ziet; `tekst` is alles wat hij kreeg. */
+export interface BesluitVoorDeToets {
+  readonly voorziening: string;
+  readonly aanvraagdatum: string;
+  /** De versie van het laatst verstrekte verslag, of null als er geen is. */
+  readonly verslagversie: number | null;
+  readonly motivering: string | null;
+  readonly tekst: string;
+}
+
 export abstract class WerkMetHetPlatform extends Ability {
   /** Aanmelden, zoals de medewerker de werkplek opent (in de browser: inloggen; de werkvoorraad is het startscherm). */
   abstract meldAan(): Promise<void>;
@@ -283,6 +459,43 @@ export abstract class WerkMetHetPlatform extends Ability {
     naam: string,
   ): Promise<{ readonly medewerker: string } | { readonly geweigerd: Beheerweigering }>;
   abstract wijzigNaamVanMedewerker(medewerker: string, naam: string): Promise<UitkomstBeheer>;
+  // Aanvragen en beschikken (R-025 tot en met R-030). Een besluit heet bij het ID van zijn aanvraag.
+  /** Registreert een aanvraag die per post binnenkwam, ontvangen vandaag of (om de weigering te toetsen) morgen. */
+  abstract registreerAanvraag(
+    melding: string,
+    voorziening: string,
+    ontvangen: 'vandaag' | 'morgen',
+  ): Promise<UitkomstAanvragen>;
+  /** Slaat een versie van het concept op: een toekenning met alle delen, met deze motivering of (null) zonder. */
+  abstract bereidToekenningVoor(melding: string, motivering: string | null): Promise<void>;
+  abstract biedConceptAan(melding: string): Promise<UitkomstBesluit>;
+  abstract conceptbeschikking(melding: string): Promise<Conceptstand>;
+  /** De lijst Besluiten; alleen de meldingen van dit scenario. */
+  abstract besluiten(): Promise<readonly BesluitInDeLijst[]>;
+  abstract bekijkBesluit(aanvraag: string): Promise<BesluitVoorDeToets | 'geweigerd'>;
+  abstract keurGoed(aanvraag: string): Promise<UitkomstBesluit>;
+  /** Stuurt terug met een reden; null is zonder reden. */
+  abstract stuurTerug(aanvraag: string, reden: string | null): Promise<UitkomstBesluit>;
+  abstract stelVastEnMaakBekend(aanvraag: string): Promise<UitkomstBesluit>;
+  // De toewijzing naar de aanbieder (toewijzing-naar-aanbieder.feature).
+  /**
+   * Een toekenning voorbereiden met "niet via het berichtenverkeer" (R-031); zonder reden is `reden` null. De stand
+   * erna, of waarom niet.
+   */
+  abstract bereidToekenningVoorBuitenHetBerichtenverkeer(
+    melding: string,
+    motivering: string,
+    reden: string | null,
+  ): Promise<UitkomstBesluit>;
+  /** De open taken `retourbericht` bij de melding in Mijn taken (R-032). */
+  abstract retourtakenInMijnTaken(melding: string): Promise<readonly RetourtaakInMijnTaken[]>;
+  /** De vernietigingslijst van de eigen teams (R-035); `geweigerd` zonder de rol teamleider. */
+  abstract vernietigingslijst(): Promise<readonly ZaakOpDeVernietigingslijst[] | 'geweigerd'>;
+  abstract geefAkkoordOpVernietigen(zaak: string): Promise<UitkomstOordeel>;
+  /** Uitzonderen met een reden en een einddatum (JJJJ-MM-DD); zonder reden weigert het platform (R-035). */
+  abstract zonderUitVanVernietigen(zaak: string, reden: string | null, einddatum: string): Promise<UitkomstOordeel>;
+  /** De toewijzing opnieuw versturen vanuit de taak `retourbericht` bij de melding (R-033). */
+  abstract verstuurToewijzingOpnieuw(melding: string, taak: string): Promise<UitkomstOpnieuwVersturen>;
 }
 
 /** Wat de ontvangstbevestiging noemt (R-008); datums als JJJJ-MM-DD. */
@@ -309,11 +522,14 @@ export type UitkomstMelden = Ontvangstbevestiging | 'geweigerd';
  */
 export interface RaadplegingVoorDeInwoner {
   readonly datum: string;
-  readonly rol: 'consulent' | 'teamleider' | 'automatisch' | 'beheer' | 'melder namens' | 'overig';
-  readonly wat: 'bekeken' | 'vastgelegd';
+  readonly rol:
+    'consulent' | 'teamleider' | 'toetser' | 'besluitvormer' | 'automatisch' | 'beheer' | 'melder namens' | 'overig';
+  readonly wat: 'bekeken' | 'vastgelegd' | 'verstrekt';
   readonly doel: string;
   readonly aantal: number;
   readonly meldingsdatum: string | null;
+  /** Alleen bij `verstrekt`: de naam van de aanbieder die de gegevens kreeg (R-031 van wmo-aanvraag). */
+  readonly aanbieder?: string;
 }
 
 /** Wat de inwoner bij "Wie zag mijn gegevens" krijgt: de regels, en alle tekst zoals hij die krijgt (het antwoord of het scherm). */
@@ -374,6 +590,13 @@ export abstract class GebruikHetPortaal extends Ability {
   abstract dienPersoonlijkPlanIn(melding: string, bestand: Bestand): Promise<void>;
   /** Hoeveel persoonlijke plannen bij de eigen melding als ontvangen staan (R-020). */
   abstract ontvangenPersoonlijkePlannen(melding: string): Promise<number>;
+  // De aanvraag en de beschikking (R-025, R-030).
+  abstract vraagAan(melding: string, voorziening: string): Promise<UitkomstAanvragen>;
+  abstract eigenAanvraag(melding: string): Promise<EigenAanvraag | null>;
+  abstract bevestigingVanDeAanvraag(melding: string): Promise<BevestigingVanDeAanvraag | null>;
+  abstract beschikkingBij(melding: string): Promise<BeschikkingVoorDeInwoner | null>;
+  /** Wat "mijn zaak" zegt over hoe lang de gemeente bewaart (R-034); null zolang de zaak geen categorie heeft. */
+  abstract bewaartermijnBij(melding: string): Promise<BewaartermijnVoorDeInwoner | null>;
 }
 
 /** Wie een handeling in de audittrail deed, gezien vanuit de melding. */
@@ -591,5 +814,72 @@ export abstract class BeheerTestgegevens extends Ability {
     inwoner: string,
   ): Promise<readonly { readonly handeling: string; readonly doel: string }[]>;
   /** Herstelt wat een scenario heeft veranderd: een extra rol, en een verdeelregel of lidmaatschap van het portaalteam. */
+  // Aanvragen en beschikken (R-016, R-021, R-030; aanvragen-en-beschikken.feature).
+  /**
+   * Zet de meldingsdatum van een melding uit het portaal zeven weken terug, zodat de onderzoekstermijn is verstreken en
+   * aanvragen kan zonder verslag (R-016). Als testgegeven, zonder auditregel (ADR-0015).
+   */
+  abstract laatOnderzoekstermijnVerstrijken(melding: string): Promise<void>;
+  /** Het ID van het bericht van deze soort bij de melding, of null. */
+  abstract berichtBij(gemeente: string, melding: string, soort: string): Promise<string | null>;
+  /** Welke toets er gold toen de beschikking werd vastgesteld (`altijd` of `nooit`), of null zonder beschikking. */
+  abstract toetsBijDeBeschikking(gemeente: string, aanvraag: string): Promise<string | null>;
+  // De toewijzing naar de aanbieder (R-031 tot en met R-033; toewijzing-naar-aanbieder.feature).
+  /** Zegt de nagebootste keten wat ze met de berichten van deze aanvraag doet; als testgegeven, als beheerrol. */
+  abstract stuurDeNagebootsteKeten(gemeente: string, aanvraag: string, gedrag: Ketengedrag): Promise<void>;
+  /** De toewijzing bij de beschikking van deze aanvraag met haar berichten, of null. */
+  abstract toewijzingBij(gemeente: string, aanvraag: string): Promise<ToewijzingInDeWachtrij | null>;
+  /**
+   * Wacht tot de verzender bij het laatste bericht van de toewijzing zover is, hoogstens `wachtMs` (LES-0016). Geeft
+   * terug of het moment kwam.
+   */
+  abstract wachtOpDeVerzender(
+    gemeente: string,
+    aanvraag: string,
+    tot: Verzendmoment,
+    wachtMs: number,
+  ): Promise<boolean>;
+  /**
+   * Zet de verzending van het laatste bericht zoveel dagen terug, zodat de retourtermijn is verstreken (R-032). Als
+   * testgegeven, zonder auditregel (ADR-0015).
+   */
+  abstract zetDeVerzendingTerug(gemeente: string, aanvraag: string, dagen: number): Promise<void>;
+  /** De auditregels over de toewijzing van deze aanvraag en over haar berichten, de oudste eerst. */
+  abstract auditOverDeToewijzing(gemeente: string, aanvraag: string): Promise<readonly AuditregelOverDeToewijzing[]>;
+  /** De taak `retourbericht` bij de melding die het laatst ontstond: haar ID en of ze open is, of null. */
+  abstract retourtaakBij(
+    gemeente: string,
+    melding: string,
+  ): Promise<{ readonly id: string; readonly status: 'open' | 'afgehandeld' } | null>;
+  /** Het BSN van een inwoner uit de achtergrond, om te toetsen wat er in een bericht staat; nooit in een melding of log. */
+  /**
+   * Een afgeronde zaak met een toekenning die zoveel jaar geleden is bekendgemaakt, bij een team en een consulent, met
+   * auditregels van toen (R-034: de laatste wijziging komt uit de audit). De cliënt is een synthetische persoon zonder
+   * BSN; met `zelfdePersoonAls` de persoon van een eerdere zaak van dit scenario.
+   */
+  abstract afgerondeZaakUitHetVerleden(
+    zaak: string,
+    consulent: string,
+    team: string,
+    jarenGeleden: number,
+    zelfdePersoonAls: string | null,
+  ): Promise<ZaakUitHetVerleden>;
+  /** Start het beheercommando dat vernietigt voor één gemeente, met `--voer-uit`, alleen voor deze zaken (LES-0011). */
+  abstract vernietig(gemeente: string, zaken: readonly string[]): Promise<Vernietigingsrun>;
+  /** Wat er van een zaak nog in de database van de gemeente staat. */
+  abstract restVanDeZaak(
+    gemeente: string,
+    zaak: string,
+  ): Promise<{
+    readonly melding: boolean;
+    readonly aanvraag: boolean;
+    readonly beschikking: boolean;
+    readonly persoon: boolean;
+  }>;
+  abstract verklaringVanVernietiging(gemeente: string, zaak: string): Promise<Verklaring | null>;
+  abstract auditOverDeZaak(gemeente: string, zaak: string): Promise<readonly AuditregelOverDeZaak[]>;
+  /** Het ID van een medewerker zoals de audit en de verklaring het noemen. */
+  abstract idVanMedewerker(medewerker: string): Promise<string>;
+  abstract bsnVan(inwoner: string): string;
   abstract ruimOp(): Promise<void>;
 }

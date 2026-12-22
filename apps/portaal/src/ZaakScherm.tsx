@@ -18,7 +18,7 @@ import {
   haalEigenDocumenten,
   haalEigenZaak,
 } from './bff';
-import { datum, dagVan } from './opmaak';
+import { datum, datumOfOnbekend, dagVan } from './opmaak';
 
 // Eén eigen melding (P3): alleen voor de cliënt; anders zegt de API 404 en schrijft een auditregel
 // (R-007). Het portaal maakt geen onderscheid tussen "bestaat niet" en "niet van u".
@@ -62,7 +62,7 @@ export function ZaakScherm({ id }: { id: string }) {
             <dt>Status</dt>
             <dd>{stand.zaak.status}</dd>
             <dt>Onderzoek uiterlijk klaar op</dt>
-            <dd>{datum(stand.zaak.onderzoekstermijn.einddatum)}</dd>
+            <dd>{datumOfOnbekend(stand.zaak.onderzoekstermijn.einddatum)}</dd>
           </dl>
           <Paragraph>{stand.zaak.onderzoekstermijn.uitleg}</Paragraph>
           <Kaart titel="Uw hulpvraag">
@@ -84,9 +84,25 @@ export function ZaakScherm({ id }: { id: string }) {
           </Kaart>
           <PersoonlijkPlan id={stand.zaak.id} plan={stand.zaak.persoonlijkPlan} />
           <Documenten id={stand.zaak.id} />
+          <Bewaren bewaartermijn={stand.zaak.bewaartermijn} />
         </>
       )}
     </>
+  );
+}
+
+// R-034 van archief, ST8 (AVG art. 15 lid 1 onder d): hoe lang de gemeente de gegevens van deze zaak bewaart, vanaf
+// wanneer en op grond waarvan. Een vaste zin met het criterium, zonder datum; het aantal jaren en de grondslag komen
+// uit de API. Zolang de zaak geen categorie heeft (ze loopt nog), staat er geen zin: het portaal verzint geen termijn.
+// [P] De tekst is een voorstel; Matthijs stelt hem vast.
+function Bewaren({ bewaartermijn }: { bewaartermijn: EigenZaak['bewaartermijn'] }) {
+  if (bewaartermijn === null) return null;
+  return (
+    <Kaart titel="Hoe lang bewaart de gemeente uw gegevens?">
+      <Paragraph>
+        {`De gemeente bewaart de gegevens van deze melding ${bewaartermijn.jaren} jaar. Die tijd telt vanaf de laatste keer dat er iets aan is veranderd. Dat staat in de wet: ${bewaartermijn.grondslag}.`}
+      </Paragraph>
+    </Kaart>
   );
 }
 
@@ -235,10 +251,17 @@ function PersoonlijkPlan({ id, plan }: { id: string; plan: EigenZaak['persoonlij
 
   return (
     <Kaart titel="Persoonlijk plan">
-      <Paragraph>
-        U kunt een persoonlijk plan indienen: wat u zelf nodig vindt. Wettelijk kan dat in elk geval tot en met{' '}
-        {datum(plan.totEnMet)}; ook daarna nemen we uw plan aan en betrekken we het bij het onderzoek.
-      </Paragraph>
+      {plan.totEnMet === null ? (
+        <Paragraph>
+          U kunt een persoonlijk plan indienen: wat u zelf nodig vindt. We nemen uw plan altijd aan en betrekken het bij
+          het onderzoek.
+        </Paragraph>
+      ) : (
+        <Paragraph>
+          U kunt een persoonlijk plan indienen: wat u zelf nodig vindt. Wettelijk kan dat in elk geval tot en met{' '}
+          {datum(plan.totEnMet)}; ook daarna nemen we uw plan aan en betrekken we het bij het onderzoek.
+        </Paragraph>
+      )}
       {ontvangen.length > 0 && (
         <ul className="uitvoeringsplatform-linklijst">
           {ontvangen.map((op) => (

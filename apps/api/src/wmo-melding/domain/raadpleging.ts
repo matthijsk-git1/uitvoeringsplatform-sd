@@ -1,5 +1,5 @@
-import { DOELEN, type Doel } from './doel.js';
-import { DOELEN_PER_ROL } from './rol-doel.js';
+import { DOELEN, type Doel } from '../../autorisatie/domain/doel.js';
+import { DOELEN_PER_ROL } from '../../autorisatie/domain/rol-doel.js';
 
 // R-024 Wie zag mijn gegevens (docs/context/wmo-melding/regels.md). Datum en doel van elke raadpleging:
 // B-019 dictum 1 en 2, B-020 art. 15 lid 1. De rol zonder naam, de samenvatting per dag en wat niet getoond
@@ -21,6 +21,11 @@ export interface Auditspoor {
   readonly melding: { readonly id: string; readonly meldingsdatum: string } | null;
   /** De rol van de inwoner in die melding; null zonder melding. */
   readonly rolInZaak: 'cliënt' | 'melder namens' | null;
+  /**
+   * De naam van de aanbieder, bij een regel op een toewijzing of een bericht voor de aanbieder (R-031 van
+   * wmo-aanvraag); anders null of afwezig. Een organisatie, geen medewerker (K6).
+   */
+  readonly aanbieder?: string | null;
 }
 
 /** Wie de inwoner zelf is: zijn persoon (als de gemeente hem kent) en de inlog van nu. */
@@ -39,7 +44,12 @@ export type RolInLijst =
   | 'beheer'
   | 'melder namens'
   | 'overig';
-export type Wat = 'bekeken' | 'vastgelegd';
+// `verstrekt`: de gegevens gingen naar een ontvanger buiten de gemeente (R-031 van wmo-aanvraag; B-020 art. 15 lid 1
+// onder c: de ontvangers). [P] Een eigen woord, omdat het geen bekijken of vastleggen door de gemeente is.
+export type Wat = 'bekeken' | 'vastgelegd' | 'verstrekt';
+
+/** De handeling waarmee de ketenverzender een bericht aan de aanbieder gaf (R-031; alleen bij `aangenomen`). */
+const VERSTREKKEN_AAN_AANBIEDER = 'verstrekken aan aanbieder';
 
 /** Eén regel op het scherm: per dag, rol, wat, doel en melding samengevat (WZ2 C). Geen ID, naam, team of tijd. */
 export interface Raadpleging {
@@ -49,6 +59,8 @@ export interface Raadpleging {
   readonly doel: string;
   readonly aantal: number;
   readonly meldingsdatum: string | null;
+  /** Alleen bij `verstrekt`: de naam van de aanbieder die de gegevens kreeg (R-031, K6). Anders is het veld er niet. */
+  readonly aanbieder?: string;
 }
 
 /** De teksten per doel na "Waarvoor:" (WZ9, vastgesteld door Matthijs op 2026-12-07). */
@@ -61,6 +73,8 @@ export const DOEL_TEKST: Readonly<Record<Doel, string>> = {
   'aanvraag doen': 'een aanvraag doen',
   'termijnen bewaken': 'bewaken dat uw melding op tijd wordt behandeld, zonder de inhoud',
   'werk verdelen': 'uw melding aan een consulent toewijzen',
+  // Het doel van stap 10 (ADR-0041, optie 2A). [P] Voorstel; Matthijs stelt de tekst vast (WZ9).
+  'bewaartermijn bewaken': 'nagaan of de bewaartermijn van uw gegevens voorbij is, zonder de inhoud',
   'persoon koppelen': 'vaststellen wie u bent, met uw BSN',
   'levering door aanbieder': 'uw gegevens aan de zorgaanbieder geven die de voorziening levert',
   'eigen zaak volgen': 'uw eigen zaak volgen',
@@ -72,6 +86,13 @@ export const DOEL_TEKST: Readonly<Record<Doel, string>> = {
   'melding ontvangen': 'uw melding vastleggen',
   'kennisgeving sturen': 'u per e-mail laten weten dat er een bericht voor u klaarstaat',
   'afstemmen met ander domein': 'afstemmen met een andere afdeling, met uw toestemming',
+  // De doelen van Jeugd (R-037, R-039 in docs/context/jeugd/regels.md). [P] Voorstel; Matthijs stelt de teksten vast (WZ9).
+  'jeugdhulp aanvragen': 'jeugdhulp aanvragen voor een kind',
+  'jeugd zaak volgen': 'een aanvraag voor een kind volgen',
+  // De doelen van de medewerkers van Jeugd (R-041 van jeugd). [P] Idem. Deze lijst toont nog geen Jeugdzaken (vraag 7 in
+  // docs/ontwerp/plan-jeugd-als-tweede-domein.md).
+  'jeugdhulp beoordelen': 'een aanvraag voor jeugdhulp beoordelen',
+  'jeugd werk verdelen': 'een aanvraag voor jeugdhulp aan een consulent toewijzen, zonder de inhoud',
   // De doelen van beheer (R-023, ADR-0035, BH7). Voorstel van spoor 9; Matthijs stelt de teksten vast (WZ9). De
   // regels van `toegang inrichten` gaan over teams en medewerkers en zijn niet naar een inwoner te herleiden.
   'toegang inrichten': 'vastleggen welke medewerkers in welk team werken',
@@ -115,9 +136,10 @@ export function rolInLijst(spoor: Auditspoor): RolInLijst {
   }
 }
 
-/** "bekeken" bij raadplegen, anders "vastgelegd" (WZ3 B). */
+/** "bekeken" bij raadplegen, "verstrekt" bij een bericht aan de aanbieder (R-031), anders "vastgelegd" (WZ3 B). */
 export function watGebeurde(handeling: string): Wat {
-  return handeling === 'raadplegen' ? 'bekeken' : 'vastgelegd';
+  if (handeling === 'raadplegen') return 'bekeken';
+  return handeling === VERSTREKKEN_AAN_AANBIEDER ? 'verstrekt' : 'vastgelegd';
 }
 
 function isEigen(spoor: Auditspoor, zelf: Zelf): boolean {
@@ -129,6 +151,8 @@ function isEigen(spoor: Auditspoor, zelf: Zelf): boolean {
 /** Wat de inwoner te zien krijgt (WZ4 A, WZ5 A, WZ7 B, WZ10 A). */
 export function isGetoond(spoor: Auditspoor, zelf: Zelf): boolean {
   if (spoor.handeling.endsWith(' geweigerd') || spoor.handeling.endsWith(' bezet')) return false;
+  // Een poging die mislukte (een transportfout, R-033): er is niets verstrekt.
+  if (spoor.handeling.endsWith(' mislukt')) return false;
   if (isEigen(spoor, zelf)) return false;
   if (spoor.objecttype === 'database') return false;
   if (spoor.rolInZaak === 'melder namens') return false;
@@ -151,7 +175,7 @@ export function datumInNederland(tijdstip: string): string {
 
 /**
  * Per dag samengevat, de nieuwste dag eerst; binnen een dag de groep met de laatste regel eerst (WZ2 C).
- * Een groep is datum, rol, wat, doel en melding.
+ * Een groep is datum, rol, wat, doel, melding en (bij een verstrekking) de aanbieder.
  */
 export function samenvatten(sporen: readonly Auditspoor[], zelf: Zelf): Raadpleging[] {
   const groepen = new Map<string, { regel: Raadpleging; laatste: number }>();
@@ -162,11 +186,21 @@ export function samenvatten(sporen: readonly Auditspoor[], zelf: Zelf): Raadpleg
     const wat = watGebeurde(spoor.handeling);
     const doel = tekstVoorDoel(spoor.doel);
     const moment = new Date(spoor.tijdstip).getTime();
-    const sleutel = JSON.stringify([datum, rol, wat, doel, spoor.melding?.id ?? null]);
+    // De naam van de aanbieder alleen bij de verstrekking zelf (GC-170).
+    const aanbieder = wat === 'verstrekt' ? (spoor.aanbieder ?? undefined) : undefined;
+    const sleutel = JSON.stringify([datum, rol, wat, doel, spoor.melding?.id ?? null, aanbieder ?? null]);
     const groep = groepen.get(sleutel);
     if (groep === undefined) {
       groepen.set(sleutel, {
-        regel: { datum, rol, wat, doel, aantal: 1, meldingsdatum: spoor.melding?.meldingsdatum ?? null },
+        regel: {
+          datum,
+          rol,
+          wat,
+          doel,
+          aantal: 1,
+          meldingsdatum: spoor.melding?.meldingsdatum ?? null,
+          ...(aanbieder === undefined ? {} : { aanbieder }),
+        },
         laatste: moment,
       });
     } else {

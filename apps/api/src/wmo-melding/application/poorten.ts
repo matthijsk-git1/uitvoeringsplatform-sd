@@ -1,9 +1,9 @@
 import type { AuditRegel } from '../../audit/audittrail.js';
 import type { GemeenteId } from '../../gemeente/gemeente.js';
-import type { Doel } from '../domain/doel.js';
-import { toetsDoel } from '../domain/rol-doel.js';
+import type { Doel } from '../../autorisatie/domain/doel.js';
+import { toetsDoel } from '../../autorisatie/domain/rol-doel.js';
 import type { Status } from '../domain/status.js';
-import type { OpgeslagenTaak, Taaksoort } from '../domain/taak.js';
+import type { OpgeslagenTaak, Retourtaak, Taaksoort } from '../domain/taak.js';
 import type { LidMetNaam, Lidmaatschap } from '../domain/team.js';
 
 // Poorten van de applicatielaag (ADR-0001). De adapters in ../adapters implementeren ze.
@@ -27,6 +27,11 @@ export interface MeldingGegevens {
    * vult het altijd, met één join op de aanvraag (ADR-0037).
    */
   readonly aanvraagdatum?: string | null;
+  /**
+   * Heeft de melding een open taak? Weggelaten: nee. Een open taak telt ook bij een afgeronde melding (ADR-0038,
+   * optie 6A): de teamwerkvoorraad toont haar dan nog. De opslag vult het altijd.
+   */
+  readonly openTaak?: boolean;
 }
 
 export interface MeldingenLezer {
@@ -56,6 +61,8 @@ export interface OpenTaak {
   readonly soort: Taaksoort;
   readonly melding: string;
   readonly correctieverzoek: string | null;
+  /** Bij een taak `retourbericht` de aanleiding en de retourcodes, anders null of afwezig. */
+  readonly retourbericht?: Retourtaak | null;
   /** Wanneer de taak ontstond (ISO). */
   readonly sinds: string;
 }

@@ -1,14 +1,25 @@
+import { execFile } from 'node:child_process';
 import { randomUUID } from 'node:crypto';
+import { fileURLToPath } from 'node:url';
 import { type ColumnType, Kysely, PostgresDialect, sql } from 'kysely';
 import pg from 'pg';
 import {
   type Auditregel,
+  type AuditregelOverDeToewijzing,
+  type AuditregelOverDeZaak,
   type AuditregelOverMelding,
+  type BerichtVoorDeAanbieder,
+  type Ketengedrag,
+  type ToewijzingInDeWachtrij,
+  type Verzendmoment,
   BeheerTestgegevens,
   type Geschiedenisregel,
   type NieuweAuditregel,
   type Teamrol,
   type Verdeling,
+  type Verklaring,
+  type Vernietigingsrun,
+  type ZaakUitHetVerleden,
 } from '../../dsl/poorten.ts';
 import { gebruikerId, herstelRollen, voegRolToe } from '../api/aanmelden.ts';
 import { bsnVan, ONBEKEND_BSN } from '../bsn.ts';
@@ -60,7 +71,9 @@ interface Schema {
   contactmomentmelding: { contactmoment: string; melding: string };
   verdeelregel: { id: string; versie: number; team: string; soort: string };
   verdeelregel_wijk: { regel: string; versie: number; wijkcode: string; consulent: string };
-  team: { id: string; naam: string };
+  /** Zonder domein is een team van de Wmo (migratie 0044, ADR-0042). */
+  team: { id: string; naam: string; domein?: string };
+  gemeente_instelling: { jeugdteam: string | null };
   teamlid: { team: string; medewerker: string; rol: string };
   medewerker: { id: string; weergavenaam: string };
   /** De geschiedenis van migratie 0026; alleen de beheerrol leest ze (ADR-0035, BE-T2). */
@@ -121,7 +134,33 @@ interface Schema {
     toelichting: string | null;
     actor: string;
   };
-  persoon: { id: string; bsn: string | null; bsn_herkomst: string | null; gegevens_herkomst: string };
+  persoon: {
+    id: string;
+    bsn: ColumnType<string | null, string | null | undefined, string | null>;
+    bsn_herkomst: ColumnType<string | null, string | null | undefined, string | null>;
+    voornamen: ColumnType<string | null, string | null | undefined, string | null>;
+    achternaam: ColumnType<string | null, string | null | undefined, string | null>;
+    geboortedatum: ColumnType<string | null, string | null | undefined, string | null>;
+    gegevens_herkomst: string;
+  };
+  /** Migratie 0045 (R-037 van jeugd). */
+  jeugdaanvraag: {
+    id: string;
+    team: string;
+    weg: string;
+    ontvangen_op: string;
+    datum_van_ontvangst: string;
+    voorziening: string;
+    hulpvraag: string;
+    instemming_portaal_op: string | null;
+  };
+  jeugdbetrokkenheid: {
+    aanvraag: string;
+    rol: string;
+    persoon: string;
+    koppelgrond: string;
+    koppelherkomst: string;
+  };
   verslagconcept: { verslag: string; bijgewerkt: string; bijgewerkt_door: string };
   conceptonderwerp: {
     verslag: string;
@@ -289,6 +328,84 @@ export async function deelDocumentAlsTestgegeven(gemeente: string, melding: stri
     .insertInto('documentvrijgave')
     .values({ document: id, vrijgegeven_door: 'testgegevens', tijdstip: '2026-10-30T10:00:00.000Z' })
     .execute();
+}
+
+/**
+ * Het Jeugdteam waar een aanvraag voor jeugdhulp terechtkomt (R-037 van jeugd): zonder dat team weigert de API de
+ * aanvraag (422). Als beheerrol en herhaalbaar; het team blijft staan, voor een volgende test die Jeugd nodig heeft.
+ */
+export async function stelJeugdteamInAlsTestgegeven(gemeente: string): Promise<void> {
+  const db = alsBeheerder(gemeentecode(gemeente));
+  await db
+    .insertInto('team')
+    .values({ id: 'jeugd', naam: 'Team Jeugd', domein: 'jeugd' })
+    .onConflict((c) => c.column('id').doNothing())
+    .execute();
+  await db.updateTable('gemeente_instelling').set({ jeugdteam: 'jeugd' }).execute();
+}
+
+/**
+ * Een Jeugdteam van dit scenario met een teamleider en consulenten, en één aanvraag die nog aan niemand is toegewezen
+ * (R-037 en R-041 van jeugd), als synthetisch testgegeven voor de toegankelijkheidscheck van de werkplek. Het kind en de
+ * ouder zijn verzonnen personen zonder BSN. Als beheerrol in één transactie, met vaste datums (testen.md: geen
+ * systeemklok) en zonder auditregel, net als de andere testgegevens. `ruimOp` haalt de lidmaatschappen weg; het team en
+ * de aanvraag blijven staan, zoals bij de Wmo. Geeft het nummer van de aanvraag.
+ */
+export async function zetJeugdaanvraagKlaarAlsTestgegeven(
+  team: string,
+  gemeente: string,
+  leden: Readonly<Record<string, 'jeugdteamleider' | 'jeugdconsulent'>>,
+): Promise<string> {
+  legTeamVast(team, gemeente);
+  const id = idVanTeam(team);
+  const aanvraag = uniekId('JA-axe');
+  const [herkomst, kind, ouder] = [randomUUID(), randomUUID(), randomUUID()];
+  const teamleden = await Promise.all(
+    Object.entries(leden).map(async ([naam, rol]) => ({ team: id, medewerker: await medewerkerId(naam), rol })),
+  );
+  await alsBeheerder(gemeentecode(gemeente))
+    .transaction()
+    .execute(async (trx) => {
+      await trx
+        .insertInto('team')
+        .values({ id, naam: teamnaam(team), domein: 'jeugd' })
+        .execute();
+      await trx.insertInto('teamlid').values(teamleden).execute();
+      await trx.insertInto('herkomst').values({ id: herkomst, soort: 'invoer' }).execute();
+      await trx
+        .insertInto('persoon')
+        .values(
+          [
+            { id: kind, voornamen: 'Kai', geboortedatum: '2019-05-01' },
+            { id: ouder, voornamen: 'Olga', geboortedatum: '1990-01-01' },
+          ].map((p) => ({ ...p, achternaam: 'Synthetisch', gegevens_herkomst: herkomst })),
+        )
+        .execute();
+      await trx
+        .insertInto('jeugdaanvraag')
+        .values({
+          id: aanvraag,
+          team: id,
+          weg: 'portaal',
+          ontvangen_op: '2026-11-02T09:15:00.000Z',
+          datum_van_ontvangst: '2026-11-02',
+          voorziening: 'jeugdhulp-ambulant',
+          hulpvraag: 'Synthetische hulpvraag voor de toegankelijkheidscheck.',
+          instemming_portaal_op: null,
+        })
+        .execute();
+      await trx
+        .insertInto('jeugdbetrokkenheid')
+        .values(
+          [
+            { rol: 'jeugdige', persoon: kind },
+            { rol: 'aanvrager', persoon: ouder },
+          ].map((b) => ({ ...b, aanvraag, koppelgrond: 'bsn', koppelherkomst: herkomst })),
+        )
+        .execute();
+    });
+  for (const naam of Object.keys(leden)) await geefMedewerkerEenNaamAlsTestgegeven(naam, `${naam} Synthetisch`);
+  return aanvraag;
 }
 
 /** Wat `zetGedeeldVerslagKlaar` erbij zet: alleen het verslag, een open correctieverzoek, of een verwerkt verzoek. */
@@ -536,6 +653,51 @@ export async function legOverdrachtVastAlsTestgegeven(gemeente: string, melding:
       aangemaakt: '2026-11-13T14:05:00.000Z',
     })
     .execute();
+}
+
+/**
+ * Voor de toegankelijkheidscheck van de werkplek (de taak `retourbericht` en de kaart "Toewijzing aan de aanbieder",
+ * R-031 tot en met R-033): laat de nagebootste keten de berichten van de aanvraag bij deze melding afkeuren. Zo maakt
+ * de ketenverzender na het bekendmaken een taak `retourbericht` (R-032). Als beheerrol: alleen die schrijft de
+ * aanwijzing (migratie 0033). Geeft false als de melding geen aanvraag heeft.
+ */
+export async function laatDeKetenAfkeurenAlsTestgegeven(gemeente: string, melding: string): Promise<boolean> {
+  const gezet = await sql`
+    insert into nagebootste_keten_aanwijzing (aanvraag, gedrag)
+    select a.id, 'afkeuren' from aanvraag a where a.melding = ${melding}
+    on conflict (aanvraag) do update set gedrag = excluded.gedrag`.execute(alsBeheerder(gemeentecode(gemeente)));
+  return (gezet.numAffectedRows ?? 0n) > 0n;
+}
+
+/** Of er bij de aanvraag van deze melding een toewijzing voor de aanbieder is: het besluit is dan bekendgemaakt. */
+export async function heeftToewijzingAlsTestgegeven(gemeente: string, melding: string): Promise<boolean> {
+  const { rows } = await sql<{ aantal: string }>`
+    select count(*) as aantal from toewijzing_aanbieder t join aanvraag a on a.id = t.aanvraag
+    where a.melding = ${melding}`.execute(alsBeheerder(gemeentecode(gemeente)));
+  return Number(rows[0]?.aantal ?? 0) > 0;
+}
+
+/**
+ * Wacht tot de ketenverzender een open taak `retourbericht` bij deze melding maakte, hoogstens `wachtMs`. Geeft false
+ * als ze er dan nog niet is: de verzender draait niet naast de check, of de keten keurde niet af.
+ */
+export async function wachtOpRetourtaakAlsTestgegeven(
+  gemeente: string,
+  melding: string,
+  wachtMs: number,
+): Promise<boolean> {
+  const tot = Date.now() + wachtMs;
+  for (;;) {
+    const { rows } = await sql<{ aantal: string }>`
+      select count(*) as aantal from taak k
+      where k.melding = ${melding} and k.soort = 'retourbericht'
+        and not exists (select 1 from taakafhandeling h where h.taak = k.id)`.execute(
+      alsBeheerder(gemeentecode(gemeente)),
+    );
+    if (Number(rows[0]?.aantal ?? 0) > 0) return true;
+    if (Date.now() >= tot) return false;
+    await new Promise((klaar) => setTimeout(klaar, 250));
+  }
 }
 
 /**
@@ -1449,6 +1611,284 @@ export class BeheerTestgegevensViaDeDatabase extends BeheerTestgegevens {
     return rij.id;
   }
 
+  // Aanvragen en beschikken (R-016, R-021, R-030; aanvragen-en-beschikken.feature).
+
+  async laatOnderzoekstermijnVerstrijken(melding: string): Promise<void> {
+    // Zeven weken terug: de termijn van zes weken is dan voorbij, ook na een verschuiving (R-001). Als beheerrol, zoals
+    // de andere testgegevens; de app-rol mag de meldingsdatum en het ontvangsttijdstip niet wijzigen.
+    const gemeente = await gemeenteVanMelding(melding);
+    const gewijzigd = await sql`
+      update melding
+      set meldingsdatum = meldingsdatum - 49, ontvangen_op = ontvangen_op - interval '49 days'
+      where id = ${melding}`.execute(alsBeheerder(gemeente));
+    if (gewijzigd.numAffectedRows !== 1n) throw new Error(`${melding} bestaat niet in ${gemeente}`);
+  }
+
+  async berichtBij(gemeente: string, melding: string, soort: string): Promise<string | null> {
+    const rij = await database(gemeentecode(gemeente))
+      .selectFrom('bericht')
+      .select('id')
+      .where('melding', '=', melding)
+      .where('soort', '=', soort)
+      .executeTakeFirst();
+    return rij?.id ?? null;
+  }
+
+  async toetsBijDeBeschikking(gemeente: string, aanvraag: string): Promise<string | null> {
+    // Met SQL, zodat het schema van deze driver niet verandert.
+    const { rows } = await sql<{ toets: string }>`select toets from beschikking where aanvraag = ${aanvraag}`.execute(
+      database(gemeentecode(gemeente)),
+    );
+    return rows[0]?.toets ?? null;
+  }
+
+  // De toewijzing naar de aanbieder (ADR-0038). Als beheerrol en met SQL: de app-rol leest de XML niet (optie 3A), en
+  // zo verandert het schema van deze driver niet.
+
+  async stuurDeNagebootsteKeten(gemeente: string, aanvraag: string, gedrag: Ketengedrag): Promise<void> {
+    await sql`
+      insert into nagebootste_keten_aanwijzing (aanvraag, gedrag) values (${aanvraag}, ${gedrag})
+      on conflict (aanvraag) do update set gedrag = excluded.gedrag`.execute(alsBeheerder(gemeentecode(gemeente)));
+  }
+
+  async toewijzingBij(gemeente: string, aanvraag: string): Promise<ToewijzingInDeWachtrij | null> {
+    const db = alsBeheerder(gemeentecode(gemeente));
+    const { rows: toewijzingen } = await sql<{ id: string; toewijzingsnummer: number; aanbieder: string }>`
+      select t.id, t.toewijzingsnummer, a.naam as aanbieder
+      from toewijzing_aanbieder t join aanbieder a on a.id = t.aanbieder
+      where t.aanvraag = ${aanvraag}`.execute(db);
+    const toewijzing = toewijzingen[0];
+    if (!toewijzing) return null;
+    const { rows } = await sql<{
+      soort: string;
+      identificatie: string;
+      aanleiding: BerichtVoorDeAanbieder['aanleiding'];
+      inhoud: string;
+      pogingen: BerichtVoorDeAanbieder['pogingen'] | null;
+      retour: BerichtVoorDeAanbieder['retour'];
+    }>`
+      select b.soort, b.identificatie, b.aanleiding, b.inhoud,
+        (select array_agg(p.uitkomst order by p.volgnummer) from verzendpoging p where p.bericht = b.id) as pogingen,
+        (select r.uitkomst from retourbericht r where r.bericht = b.id) as retour
+      from uitgaand_bericht b where b.toewijzing = ${toewijzing.id}
+      order by b.gemaakt_op, b.identificatie`.execute(db);
+    return {
+      toewijzingsnummer: Number(toewijzing.toewijzingsnummer),
+      aanbieder: toewijzing.aanbieder,
+      berichten: rows.map((r) => ({
+        soort: r.soort,
+        kenmerk: r.identificatie,
+        aanleiding: r.aanleiding,
+        inhoud: r.inhoud,
+        pogingen: r.pogingen ?? [],
+        retour: r.retour,
+      })),
+    };
+  }
+
+  async wachtOpDeVerzender(gemeente: string, aanvraag: string, tot: Verzendmoment, wachtMs: number): Promise<boolean> {
+    const einde = Date.now() + wachtMs;
+    for (;;) {
+      const laatste = (await this.toewijzingBij(gemeente, aanvraag))?.berichten.at(-1);
+      const zover =
+        laatste !== undefined &&
+        (tot === 'een transportfout'
+          ? laatste.pogingen.includes('transportfout')
+          : tot === 'verzonden'
+            ? laatste.pogingen.includes('aangenomen')
+            : tot === 'retour verwerkt'
+              ? laatste.retour !== null
+              : await this.#heeftRetourtaak(gemeente, aanvraag));
+      if (zover || Date.now() >= einde) return zover;
+      await new Promise((klaar) => setTimeout(klaar, 250));
+    }
+  }
+
+  /** Of er een taak `retourbericht` is bij het laatste bericht van de toewijzing. */
+  async #heeftRetourtaak(gemeente: string, aanvraag: string): Promise<boolean> {
+    const { rows } = await sql<{ aantal: string }>`
+      select count(*) as aantal from taak k
+      where k.soort = 'retourbericht' and k.uitgaand_bericht = (
+        select b.id from uitgaand_bericht b join toewijzing_aanbieder t on t.id = b.toewijzing
+        where t.aanvraag = ${aanvraag} order by b.gemaakt_op desc, b.identificatie desc limit 1)`.execute(
+      alsBeheerder(gemeentecode(gemeente)),
+    );
+    return Number(rows[0]?.aantal ?? 0) > 0;
+  }
+
+  async zetDeVerzendingTerug(gemeente: string, aanvraag: string, dagen: number): Promise<void> {
+    // Alleen de poging die is aangenomen: de retourtermijn loopt vanaf de dag van verzenden (R-032).
+    const gewijzigd = await sql`
+      update verzendpoging p set tijdstip = p.tijdstip - make_interval(days => ${dagen})
+      where p.uitkomst = 'aangenomen' and p.bericht in (
+        select b.id from uitgaand_bericht b join toewijzing_aanbieder t on t.id = b.toewijzing
+        where t.aanvraag = ${aanvraag})`.execute(alsBeheerder(gemeentecode(gemeente)));
+    if (gewijzigd.numAffectedRows !== 1n) throw new Error(`Geen verzonden bericht bij aanvraag ${aanvraag}`);
+  }
+
+  async auditOverDeToewijzing(gemeente: string, aanvraag: string): Promise<readonly AuditregelOverDeToewijzing[]> {
+    const { rows } = await sql<{ handeling: string; doel: string; actor: string; actortype: string }>`
+      select a.handeling, a.doel, a.actor, a.actortype from audit a
+      where (a.objecttype = 'toewijzing' and a.object_id in (
+          select t.id from toewijzing_aanbieder t where t.aanvraag = ${aanvraag}))
+        or (a.objecttype = 'uitgaand bericht' and a.object_id in (
+          select b.id from uitgaand_bericht b join toewijzing_aanbieder t on t.id = b.toewijzing
+          where t.aanvraag = ${aanvraag}))
+      order by a.id`.execute(alsBeheerder(gemeentecode(gemeente)));
+    // De medewerkers uit de specificatie die voor deze gemeente werken, op hun ID.
+    const namen = new Map<string, string>();
+    for (const naam of bekendeGebruikers()) {
+      if (gemeenteVan(naam) !== gemeentecode(gemeente)) continue;
+      try {
+        namen.set(await medewerkerId(naam), naam);
+      } catch {
+        // Een inwoner uit de achtergrond is geen medewerker in de realm; die deed dit niet.
+      }
+    }
+    return rows.map((r) => ({
+      handeling: r.handeling,
+      doel: r.doel,
+      door: r.actortype === 'systeem' ? 'het systeem' : (namen.get(r.actor) ?? 'een ander'),
+    }));
+  }
+
+  async retourtaakBij(
+    gemeente: string,
+    melding: string,
+  ): Promise<{ id: string; status: 'open' | 'afgehandeld' } | null> {
+    const { rows } = await sql<{ id: string; afgehandeld: boolean }>`
+      select k.id, exists (select 1 from taakafhandeling h where h.taak = k.id) as afgehandeld
+      from taak k where k.melding = ${melding} and k.soort = 'retourbericht'
+      order by k.aangemaakt desc limit 1`.execute(alsBeheerder(gemeentecode(gemeente)));
+    const taak = rows[0];
+    return taak ? { id: taak.id, status: taak.afgehandeld ? 'afgehandeld' : 'open' } : null;
+  }
+
+  // Bewaren en vernietigen (R-034 tot en met R-036; ADR-0040, ADR-0041). Vijftien jaar wachten kan een test niet: de
+  // zaak uit het verleden zet de beheerrol neer, met auditregels van toen, zoals vernietigen.integratie.test.ts en
+  // scripts/cluster/oefen-herstel.sh. De cliënt is een synthetische persoon zonder BSN: zo komt de oude zaak niet in
+  // "mijn zaken" van een testinwoner, die elk later scenario deelt (LES-0011).
+
+  async afgerondeZaakUitHetVerleden(
+    zaak: string,
+    consulent: string,
+    team: string,
+    jarenGeleden: number,
+    zelfdePersoonAls: string | null,
+  ): Promise<ZaakUitHetVerleden> {
+    const gemeente = gemeenteVanTeam(team);
+    if (gemeenteVan(consulent) !== gemeente) throw new Error(`${consulent} werkt niet voor de gemeente van ${team}`);
+    const id = uniekId(zaak);
+    const aanvraag = aanvraagBijZaak(id);
+    const herkomst = `H-${id}`;
+    const laatsteWijziging = dagJarenGeleden(jarenGeleden);
+    const bekendgemaakt = `${laatsteWijziging}T10:00:00Z`;
+    const consulentId = await medewerkerId(consulent);
+    const bestaand = zelfdePersoonAls === null ? undefined : persoonVanZaak.get(uniekId(zelfdePersoonAls));
+    if (zelfdePersoonAls !== null && bestaand === undefined) {
+      throw new Error(`${zelfdePersoonAls} is geen zaak uit het verleden van dit scenario`);
+    }
+    const persoon = bestaand ?? `P-${id}`;
+    await alsBeheerder(gemeente)
+      .transaction()
+      .execute(async (trx) => {
+        await sql`insert into herkomst (id, soort) values (${herkomst}, 'invoer')`.execute(trx);
+        if (bestaand === undefined) {
+          await sql`
+            insert into persoon (id, achternaam, gegevens_herkomst)
+            values (${persoon}, 'Synthetisch', ${herkomst})`.execute(trx);
+        }
+        await sql`
+          insert into melding (id, meldingsdatum, toegewezen_aan, status, team, hulpvraag)
+          values (${id}, ${laatsteWijziging}::date - 35, ${consulentId}, 'afgerond', ${idVanTeam(team)},
+            ${HULPVRAAG_UIT_HET_VERLEDEN})`.execute(trx);
+        await sql`
+          insert into betrokkenheid (melding, persoon, rol, koppelgrond, koppelherkomst)
+          values (${id}, ${persoon}, 'cliënt', 'zonder BSN', ${herkomst})`.execute(trx);
+        await sql`
+          insert into aanvraag (id, melding, voorziening, aanvraagdatum, weg, ontvangen_op)
+          values (${aanvraag}, ${id}, 'begeleiding', ${laatsteWijziging}::date - 7, 'portaal',
+            ${bekendgemaakt}::timestamptz - interval '7 days')`.execute(trx);
+        await sql`
+          insert into conceptbeschikking (aanvraag, volgnummer, opgeslagen_door, opgeslagen_op)
+          values (${aanvraag}, 1, ${consulentId}, ${bekendgemaakt}::timestamptz)`.execute(trx);
+        await sql`
+          insert into aanbieding (aanvraag, volgnummer, aangeboden_door, aangeboden_op)
+          values (${aanvraag}, 1, ${consulentId}, ${bekendgemaakt}::timestamptz)`.execute(trx);
+        await sql`
+          insert into beschikking (aanvraag, volgnummer, inhoud, sjabloonversie, toets, dagtekening, bekendgemaakt_op,
+            vastgesteld_door)
+          values (${aanvraag}, 1, jsonb_build_object('synthetisch', true), 'testgegeven', 'nooit',
+            ${laatsteWijziging}::date, ${bekendgemaakt}::timestamptz, ${consulentId})`.execute(trx);
+        await sql`
+          insert into audit (tijdstip, gemeente, actor, actortype, handeling, objecttype, object_id, doel) values
+            (${bekendgemaakt}::timestamptz - interval '35 days', ${gemeente}, ${consulentId}, 'medewerker',
+              'melding indienen', 'melding', ${id}, 'besluit nemen'),
+            (${bekendgemaakt}::timestamptz, ${gemeente}, ${consulentId}, 'medewerker',
+              'vaststellen', 'beschikking', ${aanvraag}, 'besluit nemen')`.execute(trx);
+      });
+    persoonVanZaak.set(id, persoon);
+    return { zaak: id, laatsteWijziging };
+  }
+
+  async vernietig(gemeente: string, zaken: readonly string[]): Promise<Vernietigingsrun> {
+    // Nooit zonder --zaak: het commando zou dan elke zaak met akkoord in de gedeelde database vernietigen (LES-0011).
+    if (zaken.length === 0) throw new Error('Het vernietigen in een scenario noemt altijd zijn eigen zaken');
+    const argumenten = [VERNIETIGER, gemeentecode(gemeente), '--voer-uit', ...zaken.map((z) => `--zaak=${z}`)];
+    return new Promise((klaar, mislukt) => {
+      execFile(process.execPath, argumenten, { env: process.env, timeout: 20_000 }, (fout, stdout, stderr) => {
+        const uitvoer = `${stdout}${stderr}`;
+        if (fout === null) klaar({ status: 0, uitvoer });
+        else if (typeof fout.code === 'number') klaar({ status: fout.code, uitvoer });
+        else mislukt(new Error(`Het commando dat vernietigt startte niet (pnpm build?): ${fout.message}`));
+      });
+    });
+  }
+
+  async restVanDeZaak(
+    gemeente: string,
+    zaak: string,
+  ): Promise<{ melding: boolean; aanvraag: boolean; beschikking: boolean; persoon: boolean }> {
+    const persoon = persoonVanZaak.get(zaak);
+    if (persoon === undefined) throw new Error(`${zaak} is geen zaak uit het verleden van dit scenario`);
+    const aanvraag = aanvraagBijZaak(zaak);
+    const { rows } = await sql<{ melding: boolean; aanvraag: boolean; beschikking: boolean; persoon: boolean }>`
+      select exists (select from melding where id = ${zaak}) as melding,
+        exists (select from aanvraag where id = ${aanvraag}) as aanvraag,
+        exists (select from beschikking where aanvraag = ${aanvraag}) as beschikking,
+        exists (select from persoon where id = ${persoon}) as persoon`.execute(alsBeheerder(gemeentecode(gemeente)));
+    const rest = rows[0];
+    if (!rest) throw new Error('De database gaf geen antwoord over de zaak');
+    return rest;
+  }
+
+  async verklaringVanVernietiging(gemeente: string, zaak: string): Promise<Verklaring | null> {
+    const { rows } = await sql<{ categorie: string; akkoord_door: string; tekst: string }>`
+      select categorie, akkoord_door, to_jsonb(v)::text as tekst
+      from vernietigingsverklaring v where zaak = ${zaak}`.execute(alsBeheerder(gemeentecode(gemeente)));
+    if (rows.length > 1) throw new Error(`Meer dan één verklaring van vernietiging voor ${zaak}`);
+    const rij = rows[0];
+    return rij ? { categorie: rij.categorie, akkoordDoor: rij.akkoord_door, tekst: rij.tekst } : null;
+  }
+
+  async auditOverDeZaak(gemeente: string, zaak: string): Promise<readonly AuditregelOverDeZaak[]> {
+    const rijen = await alsBeheerder(gemeentecode(gemeente))
+      .selectFrom('audit')
+      .select(['handeling', 'doel', 'actortype', 'tijdstip'])
+      .where('object_id', 'in', [zaak, aanvraagBijZaak(zaak)])
+      .orderBy('id')
+      .execute();
+    return rijen.map((r) => ({ handeling: r.handeling, doel: r.doel, actortype: r.actortype, tijdstip: r.tijdstip }));
+  }
+
+  idVanMedewerker(medewerker: string): Promise<string> {
+    return medewerkerId(medewerker);
+  }
+
+  bsnVan(inwoner: string): string {
+    return bsnVan(inwoner);
+  }
+
   async kennisgeverOverHetBericht(
     gemeente: string,
     bericht: string,
@@ -1543,6 +1983,22 @@ export class BeheerTestgegevensViaDeDatabase extends BeheerTestgegevens {
         tijdstip: r.tijdstip,
       }));
   }
+}
+
+/** Het gebouwde beheercommando dat vernietigt (ADR-0041, optie 6A): `pnpm build` gaat eraan vooraf. */
+const VERNIETIGER = fileURLToPath(new URL('../../../apps/api/dist/vernietiger/main.js', import.meta.url));
+
+/** De persoon bij een zaak uit het verleden, per ID van de zaak; uniek per scenario, dus nooit op te ruimen. */
+const persoonVanZaak = new Map<string, string>();
+const aanvraagBijZaak = (zaak: string): string => `A-${zaak}`;
+
+/** Zonder iets waaraan de zaak te herkennen is: zo is te toetsen dat de vernietigingslijst geen inhoud toont. */
+export const HULPVRAAG_UIT_HET_VERLEDEN = 'Synthetisch: hulp bij het huishouden, uit een zaak van jaren geleden.';
+
+/** De dag van vandaag in Nederland, zoveel jaar terug (JJJJ-MM-DD); 29 februari wordt 28 februari. */
+function dagJarenGeleden(jaren: number): string {
+  const [jaar, maand, dag] = vandaagInNederland().split('-');
+  return `${Number(jaar) - jaren}-${maand}-${maand === '02' && dag === '29' ? '28' : dag}`;
 }
 
 /** Een vaste meldingsdatum voor een melding van een inwoner zonder datum in de specificatie (testen.md: geen klok). */

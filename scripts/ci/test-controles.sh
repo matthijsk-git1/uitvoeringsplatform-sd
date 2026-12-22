@@ -128,6 +128,12 @@ inwoner '["inwoner", "besluitvormer"]' '["111111111"]'
 geval "inwoner en besluitvormer" fout "is inwoner en medewerker" node scripts/ci/controleer-realms.mjs
 inwoner '["inwoner", "toetser"]' '["111111111"]'
 geval "inwoner en toetser" fout "is inwoner en medewerker" node scripts/ci/controleer-realms.mjs
+inwoner '["inwoner", "jeugdconsulent"]' '["111111111"]'
+geval "inwoner en jeugdconsulent" fout "is inwoner en medewerker" node scripts/ci/controleer-realms.mjs
+realm '"users": [{"username": "proef", "realmRoles": ["beheerder", "jeugdteamleider"]}],' ""
+geval "beheerder en jeugdteamleider" fout "proef is beheerder en heeft een andere rol" node scripts/ci/controleer-realms.mjs
+realm '"users": [{"username": "proef", "realmRoles": ["consulent", "jeugdconsulent"]}],' ""
+geval "consulent en jeugdconsulent" ok "" node scripts/ci/controleer-realms.mjs
 inwoner '["inwoner", "beheerder"]' '["111111111"]'
 geval "beheerder en inwoner" fout "proef is beheerder en heeft een andere rol" node scripts/ci/controleer-realms.mjs
 inwoner '["consulent"]' '["111111111"]'
@@ -399,11 +405,14 @@ curl_script "# $c --retry 3 https://example.org\n"
 geval "alleen in een commentaar" ok "" node scripts/ci/controleer-curl.mjs
 
 echo "== Dekking van de scenario's (ADR-0016)"
-scenarios() { # scenario's in de feature, UITGEVOERD, UITGESTELD, ALLEEN_VIA_DE_API (als TypeScript)
+scenarios() { # scenario's in de feature, UITGEVOERD, UITGESTELD, ALLEEN_VIA_DE_API, [IN_HET_CLUSTER] (als TypeScript)
+  # Zonder vijfde argument staat het scenario `een` in de selectie voor het cluster.
+  local in_het_cluster="['een']"
+  [ $# -lt 5 ] || in_het_cluster="$5"
   nieuw
   { echo "Functionaliteit: proef"; for s in $1; do echo "  Scenario: $s"; done; } | schrijf tests/specificaties/proef.feature
-  printf 'export const UITGEVOERD = %s;\nexport const UITGESTELD = %s;\nexport const ALLEEN_VIA_DE_API = %s;\n' \
-    "$2" "$3" "$4" | schrijf tests/scenarios.ts
+  printf 'export const UITGEVOERD = %s;\nexport const UITGESTELD = %s;\nexport const ALLEEN_VIA_DE_API = %s;\nexport const IN_HET_CLUSTER = %s;\n' \
+    "$2" "$3" "$4" "$in_het_cluster" | schrijf tests/scenarios.ts
 }
 scenarios "een twee" "['een']" "{ twee: 'wacht op het scherm' }" "{}"
 geval "uitgevoerd en uitgesteld met reden" ok "" node tests/controleer-scenarios.ts
@@ -415,6 +424,27 @@ scenarios "een" "['een', 'drie']" "{}" "{}"
 geval "lijst noemt een scenario dat niet bestaat" fout 'scenarios.ts noemt een scenario dat niet bestaat: "drie"' node tests/controleer-scenarios.ts
 scenarios "een twee" "['een']" "{ twee: 'later' }" "{ twee: 'alleen API' }"
 geval "alleen via de API, maar niet uitgevoerd" fout 'scenario alleen via de API staat niet bij uitgevoerd: "twee"' node tests/controleer-scenarios.ts
+# De selectie voor het cluster (ADR-0021, aanvulling 2026-12-12).
+scenarios "een twee drie" "['een', 'twee', 'drie']" "{}" "{ drie: 'alleen API' }" "['een', 'twee']"
+geval "twee van de specificatie in het cluster" ok "" node tests/controleer-scenarios.ts
+scenarios "een" "['een']" "{}" "{ een: 'alleen API' }" "[]"
+geval "een specificatie zonder scenario via de browser hoeft niet in het cluster" ok "" node tests/controleer-scenarios.ts
+scenarios "een twee" "['een', 'twee']" "{}" "{}" "[]"
+geval "specificatie zonder scenario in het cluster" fout 'proef.feature heeft geen scenario in IN_HET_CLUSTER' node tests/controleer-scenarios.ts
+scenarios "een twee drie" "['een', 'twee', 'drie']" "{}" "{}" "['een', 'twee', 'drie']"
+geval "meer dan twee van een specificatie in het cluster" fout "proef.feature heeft 3 scenario's in IN_HET_CLUSTER, hoogstens 2" node tests/controleer-scenarios.ts
+scenarios "een twee" "['een', 'twee']" "{}" "{ twee: 'alleen API' }" "['een', 'twee']"
+geval "in het cluster, maar alleen via de API" fout 'scenario in IN_HET_CLUSTER loopt alleen via de API en draait dus nooit in het cluster: "twee"' node tests/controleer-scenarios.ts
+scenarios "een twee" "['een']" "{ twee: 'later' }" "{}" "['een', 'twee']"
+geval "in het cluster, maar uitgesteld" fout 'scenario in IN_HET_CLUSTER staat niet bij uitgevoerd: "twee"' node tests/controleer-scenarios.ts
+scenarios "een" "['een']" "{}" "{}" "['een', 'vier']"
+geval "het cluster noemt een scenario dat niet bestaat" fout 'IN_HET_CLUSTER noemt een scenario dat niet bestaat: "vier"' node tests/controleer-scenarios.ts
+scenarios "een" "['een']" "{}" "{}" "['een', 'een']"
+geval "dubbel in het cluster" fout 'scenario staat dubbel in IN_HET_CLUSTER: "een"' node tests/controleer-scenarios.ts
+nieuw
+{ echo "Functionaliteit: proef"; echo "  Scenario: een"; } | schrijf tests/specificaties/proef.feature
+printf "export const UITGEVOERD = ['een'];\nexport const UITGESTELD = {};\nexport const ALLEEN_VIA_DE_API = {};\n" | schrijf tests/scenarios.ts
+geval "scenarios.ts zonder de lijst voor het cluster" fout 'tests/scenarios.ts heeft geen lijst IN_HET_CLUSTER' node tests/controleer-scenarios.ts
 
 echo "== Status in de ADR-tabel gelijk aan het ADR-bestand (#99)"
 adrs() { # status in de tabel, status in het bestand, extra rij in de tabel (of leeg), extra bestand (of leeg)
@@ -433,6 +463,53 @@ adrs besloten besloten "" 0002-zonder-rij.md
 geval "ADR-bestand zonder rij" fout "0002-zonder-rij.md: staat niet in de tabel" node scripts/ci/controleer-adr-status.mjs
 adrs besloten besloten "| [0003](0003-weg.md) | Weg | besloten |" ""
 geval "rij zonder bestand" fout "rij voor 0003-weg.md, maar dat bestand bestaat niet" node scripts/ci/controleer-adr-status.mjs
+
+echo "== Feestdagentabel op tijd aangevuld (#505)"
+tabel() { # inhoud van GEDEKTE_JAREN
+  nieuw
+  printf 'export const GEDEKTE_JAREN: readonly number[] = %s;\n' "$1" | schrijf apps/api/src/kalender/domain/feestdagen.ts
+}
+feestdagen() { # vandaag, [vlag]
+  env CONTROLE_VANDAAG="$1" GITHUB_OUTPUT="$map/uit" node scripts/ci/controleer-feestdagentabel.mjs "${@:2}"
+}
+tabel '[2026, 2027, 2028]'
+geval "ruim op tijd" ok "ok: de feestdagentabel loopt tot en met 2028-12-31" feestdagen 2028-07-02
+geval "vanaf 26 weken voor het einde: een waarschuwing" ok "let op: de feestdagentabel loopt tot en met 2028-12-31" feestdagen 2028-07-03
+geval "acht weken voor het einde nog net niet" ok "let op:" feestdagen 2028-11-05
+geval "minder dan acht weken voor het einde" fout "vul de tabel aan" feestdagen 2028-11-06
+geval "na het einde van de tabel" fout "vul de tabel aan" feestdagen 2029-02-01
+geval "een datum die er geen is" fout '"morgen" is geen datum' feestdagen morgen
+geval "rapport: nog geen issue nodig" ok "opraken=nee" feestdagen 2028-07-02 --rapport
+geval "rapport: opraken geeft geen fout, wel een issue" ok "opraken=ja" feestdagen 2028-11-06 --rapport
+if [ "$(tail -n 2 "$map/uit" | tr '\n' ' ')" = "opraken=ja jaar=2029 " ]; then
+  echo "ok: het rapport geeft opraken en het jaar door aan de workflow"
+else
+  echo "FOUT: het rapport geeft opraken of het jaar niet door"; fouten=$((fouten + 1))
+fi
+tabel '[2027, 2028, 2029]'
+geval "het eerste jaar is uit de tabel gehaald" fout "2026 ontbreekt in GEDEKTE_JAREN" feestdagen 2028-01-01
+tabel '[2026, 2028]'
+geval "een gat in de tabel" fout "2027 ontbreekt in GEDEKTE_JAREN" feestdagen 2026-06-01
+tabel 'jarenUit(tabel)'
+geval "de jaren zijn niet te lezen" fout "GEDEKTE_JAREN niet te lezen" feestdagen 2026-06-01
+
+# Het issue, met een nagebootste gh die elke aanroep opschrijft.
+nieuw
+schrijf bin/gh <<'GH'
+#!/bin/bash
+echo "$1 $2" >>"$GH_LOG"
+if [ "$1 $2" = "issue list" ]; then echo "$GH_OPEN"; fi
+if [ "$1 $2" = "issue create" ]; then echo "gemaakt: $4"; fi
+GH
+chmod +x "$map/bin/gh"
+issue() { # jaar, nummer van het open issue (of leeg)
+  env PATH="$map/bin:$PATH" GH_LOG="$map/log" GH_OPEN="$2" JAAR="$1" bash scripts/ci/issue-feestdagentabel.sh
+}
+geval "geen open issue: een nieuw issue" ok "gemaakt: Feestdagentabel aanvullen met 2029" issue 2029 ""
+: >"$map/log"
+geval "er staat al een issue open: niets" ok "issue #7 staat al open" issue 2029 7
+if grep -q "issue create" "$map/log"; then echo "FOUT: een tweede issue"; fouten=$((fouten + 1)); fi
+geval "zonder jaartal geen issue" fout "JAAR is geen jaartal" issue "" ""
 
 echo
 if [ "$fouten" -gt 0 ]; then echo "$fouten geval(len) mislukt."; exit 1; fi

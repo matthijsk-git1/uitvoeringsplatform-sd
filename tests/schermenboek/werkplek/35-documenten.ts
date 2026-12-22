@@ -3,6 +3,7 @@ import {
   fotoVanDeConsulent,
   medischAdvies,
   offerte,
+  offerteMetBewaring,
   persoonlijkPlan,
 } from '../../../apps/werkplek/src/voorbeelden/documenten.ts';
 import { consulent } from '../../../apps/werkplek/src/voorbeelden/ik.ts';
@@ -39,6 +40,14 @@ export const scherm: Scherm = {
       adres: adres(),
       bff: { [lijst]: drie },
       klaar: (pagina) => pagina.getByRole('table', { name: `Documenten bij melding ${id}` }),
+    },
+    {
+      naam: 'met-bewaring',
+      beschrijving:
+        'Bij een afgehandelde zaak: de documenten volgen de zaak, met de categorie, de grondslag en de vroegste dag van vernietigen (R-034)',
+      adres: adres(),
+      bff: { [lijst]: ok([offerteMetBewaring, { ...medischAdvies, bewaring: offerteMetBewaring.bewaring }]) },
+      klaar: (pagina) => pagina.getByText('8.1.1 Wmo-voorziening verstrekt'),
     },
     {
       naam: 'leeg',

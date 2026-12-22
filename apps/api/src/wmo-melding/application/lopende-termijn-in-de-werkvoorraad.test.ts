@@ -1,14 +1,14 @@
 import { describe, expect, it } from 'vitest';
 import type { AuditRegel } from '../../audit/audittrail.js';
 import { type GemeenteId, parseGemeente } from '../../gemeente/gemeente.js';
-import { kalenderdatum } from '../domain/kalenderdatum.js';
-import { MeldingInzien } from './melding-inzien.js';
+import { kalenderdatum } from '../../kalender/domain/kalenderdatum.js';
+import { MeldingInzien, MeldingNietGevonden } from './melding-inzien.js';
 import type { MeldingGegevens } from './poorten.js';
 import { TEAMWERKVOORRAAD_VELDEN, TeamwerkvoorraadBekijken } from './teamwerkvoorraad-bekijken.js';
 import { WerkvoorraadBekijken } from './werkvoorraad-bekijken.js';
 
 // R-027 De beslistermijn in werkvoorraad en teamwerkvoorraad (docs/context/wmo-aanvraag/regels.md; besluit 8 van
-// briefing E). Concept-cases V-E13, V-E14, V-E15 en V-E29 (docs/context/wmo-aanvraag/wacht-op-plan/). Gemeente
+// briefing E). Concept-cases GC-141, GC-142, GC-143 en GC-157 (docs/context/wmo-aanvraag/golden-cases/). Gemeente
 // Vlietdorp; ID's synthetisch [A]. M-1: meldingsdatum 2027-01-11, einde onderzoekstermijn 2027-02-22, verslag verstrekt
 // op 2027-02-01, aanvraag op 2027-02-08 met einde beslistermijn 2027-02-22.
 const vlietdorp = parseGemeente('vlietdorp', ['vlietdorp']);
@@ -71,28 +71,60 @@ function opzet(meldingen: MeldingGegevens[], eersteVerstrekking: string | null =
 }
 
 describe('R-027 de lopende termijn in de werkvoorraad', () => {
-  it.each([
-    ['2027-02-16', 'ruim', 6],
-    ['2027-02-17', 'let op', 5],
-    ['2027-02-21', 'let op', 1],
-    ['2027-02-22', 'vandaag', 0],
-    ['2027-02-23', 'verstreken', -1],
-  ])('V-E13: op %s is de beslistermijn %s (%i dagen resterend)', async (peildatum, termijnstatus, resterendeDagen) => {
-    const { werkvoorraad } = opzet([M1]);
-
-    const [regel] = (await werkvoorraad.voor(FATIMA, d(peildatum))).meldingen;
-
-    expect(regel).toMatchObject({
-      id: 'M-1',
-      termijn: 'beslistermijn',
-      einddatum: '2027-02-22',
-      termijnstatus,
-      resterendeDagen,
+  it('alleen het detail geeft de aanvraagdatum vanaf de ontvangstdag, ook zonder berekenbare einddatum', async () => {
+    const ver = { ...M1, id: 'M-9', meldingsdatum: '2028-10-02', aanvraagdatum: '2028-12-20' };
+    const { inzien, werkvoorraad } = opzet([M1, M2, ver]);
+    expect(await inzien.inzien(FATIMA, 'M-1', d('2027-02-07'))).toMatchObject({ aanvraagdatum: null });
+    expect(await inzien.inzien(FATIMA, 'M-1', d('2027-02-08'))).toMatchObject({ aanvraagdatum: '2027-02-08' });
+    expect(await inzien.inzien(FATIMA, 'M-2')).toMatchObject({ aanvraagdatum: null });
+    expect(await inzien.inzien(FATIMA, 'M-9', d('2028-12-21'))).toMatchObject({
+      aanvraagdatum: '2028-12-20',
+      einddatum: null,
     });
-    expect(regel?.uitleg).toContain('twee weken na de aanvraag van 8 februari 2027');
+    for (const regel of (await werkvoorraad.voor(FATIMA, d('2027-02-09'))).meldingen) {
+      expect(regel).not.toHaveProperty('aanvraagdatum');
+    }
   });
 
-  it('V-E14: een melding met een aanvraag komt omhoog; onderzoek uitgevoerd zonder aanvraag blijft onderaan', async () => {
+  it('ook met een aanvraag blijft de melding afgeschermd en bevat de audit alleen de raadpleging', async () => {
+    const { inzien, audit } = opzet([M1]);
+    for (const medewerker of [TARA, { ...FATIMA, id: 'C-16' }]) {
+      await expect(inzien.inzien(medewerker, 'M-1')).rejects.toBeInstanceOf(MeldingNietGevonden);
+    }
+    expect(await inzien.inzien(FATIMA, 'M-1')).toMatchObject({ aanvraagdatum: '2027-02-08' });
+    const vast = { actortype: 'medewerker', objecttype: 'melding', objectId: 'M-1', doel: 'onderzoek' };
+    expect(audit.map((a) => a.regel)).toEqual([
+      { ...vast, actor: TARA.id, handeling: 'raadplegen geweigerd' },
+      { ...vast, actor: 'C-16', handeling: 'raadplegen geweigerd' },
+      { ...vast, actor: FATIMA.id, handeling: 'raadplegen' },
+    ]);
+  });
+
+  it('GC-141: de termijnstatus van de beslistermijn op de vijf grenzen', async () => {
+    const { werkvoorraad } = opzet([M1]);
+    const grenzen = [
+      { peildatum: '2027-02-16', termijnstatus: 'ruim', resterendeDagen: 6 },
+      { peildatum: '2027-02-17', termijnstatus: 'let op', resterendeDagen: 5 },
+      { peildatum: '2027-02-21', termijnstatus: 'let op', resterendeDagen: 1 },
+      { peildatum: '2027-02-22', termijnstatus: 'vandaag', resterendeDagen: 0 },
+      { peildatum: '2027-02-23', termijnstatus: 'verstreken', resterendeDagen: -1 },
+    ];
+
+    for (const { peildatum, termijnstatus, resterendeDagen } of grenzen) {
+      const [regel] = (await werkvoorraad.voor(FATIMA, d(peildatum))).meldingen;
+
+      expect(regel, peildatum).toMatchObject({
+        id: 'M-1',
+        termijn: 'beslistermijn',
+        einddatum: '2027-02-22',
+        termijnstatus,
+        resterendeDagen,
+      });
+      expect(regel?.uitleg).toContain('twee weken na de aanvraag van 8 februari 2027');
+    }
+  });
+
+  it('GC-142: een melding met een aanvraag komt omhoog; onderzoek uitgevoerd zonder aanvraag blijft onderaan', async () => {
     const { werkvoorraad } = opzet([M3, M2, M1]);
 
     const lijst = (await werkvoorraad.voor(FATIMA, d('2027-02-09'))).meldingen;
@@ -121,7 +153,7 @@ describe('R-027 de lopende termijn in de werkvoorraad', () => {
     expect(regel).toMatchObject({ termijn: 'onderzoekstermijn', termijnstatus: 'onderzoek uitgevoerd' });
   });
 
-  it('V-E15: de teamleider ziet de beslistermijn met de vaste velden, zonder inhoud, met één auditregel', async () => {
+  it('GC-143: de teamleider ziet de beslistermijn met de vaste velden, zonder inhoud, met één auditregel', async () => {
     const { teamwerkvoorraad, audit } = opzet([{ ...M1, ...{ voorziening: 'hulp bij het huishouden' } }]);
 
     const uitkomst = await teamwerkvoorraad.voor(TARA, d('2027-02-17'));
@@ -152,7 +184,7 @@ describe('R-027 de lopende termijn in de werkvoorraad', () => {
     ]);
   });
 
-  it('V-E29: na "ziet af" en zonder aanvraag blijft de melding staan, met onderzoek uitgevoerd', async () => {
+  it('na "ziet af" en zonder aanvraag blijft de melding staan, met onderzoek uitgevoerd (GC-157)', async () => {
     const { werkvoorraad } = opzet([{ ...M1, aanvraagdatum: null }]);
 
     const [regel] = (await werkvoorraad.voor(FATIMA, d('2027-03-08'))).meldingen;

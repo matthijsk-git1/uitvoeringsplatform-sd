@@ -50,6 +50,7 @@ const volledig = {
   ingangsdatum: '2026-12-07',
   einddatum: '2027-12-06',
   omvang: { volume: 3, eenheid: 'uur', frequentie: 'per week' },
+  redenNietViaBerichtenverkeer: null,
 };
 
 /** Een aanvraag via het portaal, nog geen concept. */
@@ -75,6 +76,7 @@ export const conceptOnvolledig: BeschikkingMetAanvraag = {
     ingangsdatum: volledig.ingangsdatum,
     einddatum: null,
     omvang: { volume: null, eenheid: null, frequentie: null },
+    redenNietViaBerichtenverkeer: null,
     opgeslagenOp: '2026-11-18T09:30:00.000Z',
     ontbreekt: ['einddatum', 'omvang'],
   },
@@ -104,10 +106,66 @@ export const wachtOpVaststellen: BeschikkingMetAanvraag = { ...conceptVolledig, 
 /** Een gemeente zonder toets vooraf: na het aanbieden wacht de beschikking meteen op vaststellen. */
 export const zonderToets: BeschikkingMetAanvraag = { ...conceptVolledig, toets: 'nooit' };
 
-export const bekendgemaakt: BeschikkingMetAanvraag = { ...conceptVolledig, stand: 'bekendgemaakt' };
+export const bekendgemaakt: BeschikkingMetAanvraag = {
+  ...conceptVolledig,
+  stand: 'bekendgemaakt',
+  // R-031: de toewijzing voor de aanbieder, met het eerste bericht onderweg. Synthetisch.
+  toewijzing: {
+    toewijzingsnummer: 7,
+    aanbieder: 'Aanbieder Vlietdorp (synthetisch)',
+    redenNietViaBerichtenverkeer: null,
+    berichten: [
+      { aanleiding: 'bekendmaking', gemaaktOp: '2026-11-24T10:00:00.000Z', stand: 'wacht op retour', retourcodes: [] },
+    ],
+  },
+};
+
+/** De aanbieder keurde het eerste bericht af; de consulent verstuurde opnieuw en dat bericht is goedgekeurd (R-033). */
+export const bekendgemaaktNaAfkeur: BeschikkingMetAanvraag = {
+  ...bekendgemaakt,
+  toewijzing: {
+    toewijzingsnummer: 7,
+    aanbieder: 'Aanbieder Vlietdorp (synthetisch)',
+    redenNietViaBerichtenverkeer: null,
+    berichten: [
+      { aanleiding: 'bekendmaking', gemaaktOp: '2026-11-24T10:00:00.000Z', stand: 'afgekeurd', retourcodes: ['0001'] },
+      {
+        aanleiding: 'opnieuw versturen',
+        gemaaktOp: '2026-11-26T09:30:00.000Z',
+        stand: 'goedgekeurd',
+        retourcodes: [],
+      },
+    ],
+  },
+};
+
+/** Niet via het berichtenverkeer (OP003): een toewijzing met de reden, zonder bericht. */
+export const bekendgemaaktNietViaBerichtenverkeer: BeschikkingMetAanvraag = {
+  ...bekendgemaakt,
+  toewijzing: {
+    toewijzingsnummer: 8,
+    aanbieder: 'Aanbieder Vlietdorp (synthetisch)',
+    redenNietViaBerichtenverkeer: 'Synthetische reden: de opdracht is telefonisch afgestemd.',
+    berichten: [],
+  },
+};
 
 /** De functie en het mandaatbesluit zijn voor de gemeente niet ingesteld: vaststellen kan dan niet (R-030). */
 export const zonderMandaat: BeschikkingMetAanvraag = {
   ...conceptVolledig,
   vast: { ...vast, namens: null, mandaatbesluit: null },
+};
+
+/** Een aanvraag buiten de feestdagentabel (#505): de uiterste beslisdatum is onbekend, met de reden. */
+export const zonderEinddatum: BeschikkingMetAanvraag = {
+  ...conceptVolledig,
+  aanvraag: {
+    ...aanvraag,
+    aanvraagdatum: '2010-06-01',
+    beslistermijn: {
+      einddatum: null,
+      uitleg: 'De einddatum is nog niet te bepalen: de feestdagentabel dekt 2010 niet volledig.',
+    },
+  },
+  vast: { ...vast, aanvraagdatum: '2010-06-01' },
 };

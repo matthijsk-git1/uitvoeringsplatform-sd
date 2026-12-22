@@ -1,6 +1,6 @@
 #!/bin/bash
-# Zegt of de zware jobs omgeving en images moeten draaien voor een set gewijzigde paden (ADR-0021,
-# aanvulling 2026-12-08). Op een push naar main ook voor cluster: de paden sinds de vorige commit van main
+# Zegt of de zware jobs omgeving, omgeving-browser, schermenboek en images moeten draaien voor een set gewijzigde paden (ADR-0021,
+# aanvullingen 2026-12-08 en 2026-12-12). Op een push naar main ook voor cluster: de paden sinds de vorige commit van main
 # (aanvulling 2026-12-10). Leest paden van stdin, één per regel, zoals `git diff --name-only`. Schrijft
 # precies `ja` of `nee` op stdout; de reden gaat naar stderr. Exitcode altijd 0.
 #
@@ -12,7 +12,7 @@
 # scripts/ci/test-zware-jobs-nodig.sh.
 set -uo pipefail
 
-# Wat omgeving en images niet lezen. In `case` matcht `*` ook een `/`, dus `docs/*` is alles onder
+# Wat omgeving, omgeving-browser, schermenboek en images niet lezen. In `case` matcht `*` ook een `/`, dus `docs/*` is alles onder
 # docs/, hoe diep ook.
 documentatie() { # pad
   case "$1" in

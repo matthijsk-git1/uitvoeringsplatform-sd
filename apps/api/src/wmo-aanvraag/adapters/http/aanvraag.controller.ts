@@ -3,7 +3,6 @@ import {
   Body,
   ConflictException,
   Controller,
-  ForbiddenException,
   Get,
   HttpCode,
   Inject,
@@ -12,6 +11,7 @@ import {
   UnprocessableEntityException,
 } from '@nestjs/common';
 import { z } from 'zod';
+import { alsInwoner } from '../../../authenticatie/als-inwoner.js';
 import { HuidigeGebruiker, Rollen, ToegangInUseCase } from '../../../authenticatie/decorators.js';
 import type { Gebruiker } from '../../../authenticatie/token-controle.js';
 import { alsHttpFout, leesMeldingId } from '../../../wmo-melding/adapters/http/werkvoorraad.controller.js';
@@ -23,7 +23,7 @@ import { type EigenAanvraag, EigenAanvraagInzien } from '../../application/eigen
 // Invoer aan de grens altijd met Zod (security.md). Alleen de vorm; of de voorziening, de weg en de dag kloppen,
 // toetst de use case, zodat een fout in de inhoud 422 met een auditregel geeft en geen 400 zonder (R-025).
 const veld = (max: number) => z.string().max(max).optional();
-const aanvraagSchema = z.strictObject({ voorziening: veld(64) });
+const aanvraagSchema = z.strictObject({ voorziening: veld(64), instemmingPortaal: z.boolean().optional() });
 const registratieSchema = z.strictObject({ voorziening: veld(64), weg: veld(20), dagVanOntvangst: veld(10) });
 
 function leesBody<T>(schema: z.ZodType<T>, waarde: unknown): T {
@@ -71,14 +71,9 @@ export class AanvraagController {
   ): Promise<Aangevraagd> {
     const melding = leesMeldingId(id);
     const invoer = leesBody(aanvraagSchema, body);
-    // De tokencontrole geeft alleen een inwoner een BSN (ADR-0025).
-    if (gebruiker.bsn === undefined) throw new ForbiddenException();
+    const inwoner = alsInwoner(gebruiker);
     try {
-      return await this.doen.aanvragen(
-        { id: gebruiker.id, gemeente: gebruiker.gemeente, rollen: gebruiker.rollen, bsn: gebruiker.bsn },
-        melding,
-        invoer,
-      );
+      return await this.doen.aanvragen(inwoner, melding, invoer);
     } catch (fout) {
       throw alsHttpFoutVanAanvraag(fout);
     }
@@ -92,12 +87,9 @@ export class AanvraagController {
   @Rollen('inwoner')
   async eigenAanvraag(@HuidigeGebruiker() gebruiker: Gebruiker, @Param('id') id: unknown): Promise<EigenAanvraag> {
     const melding = leesMeldingId(id);
-    if (gebruiker.bsn === undefined) throw new ForbiddenException();
+    const inwoner = alsInwoner(gebruiker);
     try {
-      return await this.inzien.inzien(
-        { id: gebruiker.id, gemeente: gebruiker.gemeente, rollen: gebruiker.rollen, bsn: gebruiker.bsn },
-        melding,
-      );
+      return await this.inzien.inzien(inwoner, melding);
     } catch (fout) {
       throw alsHttpFoutVanAanvraag(fout);
     }

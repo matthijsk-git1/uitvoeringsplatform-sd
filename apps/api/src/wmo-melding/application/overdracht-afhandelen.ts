@@ -1,6 +1,6 @@
 import type { AuditRegel } from '../../audit/audittrail.js';
-import type { Doel } from '../domain/doel.js';
-import { auditInNieuweTransactie, metAuditBijBezet } from './melding-bezet.js';
+import type { Doel } from '../../autorisatie/domain/doel.js';
+import { auditInNieuweTransactie, metAuditBijBezet } from '../../bezet/melding-bezet.js';
 import { MeldingNietGevonden } from './melding-inzien.js';
 import { magBehandelen, type Medewerker } from './poorten.js';
 import type { Taaktransacties } from './taakopslag.js';

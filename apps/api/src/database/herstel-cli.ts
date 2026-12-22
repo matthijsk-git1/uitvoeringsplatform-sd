@@ -9,7 +9,7 @@ import { migraties } from './migraties/index.js';
 // stdin en zet die terug als beheerrol, met dezelfde migraties als `migreer` (ADR-0012). Gebruik:
 //   node dist/database/herstel-cli.js <gemeente> <bestandsnaam> < herstel.sql
 // Elke regel begint met de gemeente (ADR-0003); van een fout alleen de naam en de code. `scripts/cluster/herstel.sh`
-// leest de regels `bewaard`, `afwijkend`, `voorkeur`, `opnieuw instellen`, `zonder persoon` en `herstel klaar`.
+// leest de regels `bewaard`, `afwijkend`, `voorkeur`, `opnieuw instellen`, `zonder persoon`, `reeks verder` en `herstel klaar`.
 
 const [gemeenteNaam, naam] = process.argv.slice(2);
 if (gemeenteNaam === undefined || naam === undefined) {
@@ -47,9 +47,14 @@ try {
   log.info(gemeente, `stand ${uitkomst.stand ?? 'geen'}`);
   log.info(gemeente, `bewaard ${uitkomst.bewaard}`);
   log.info(gemeente, `afwijkend ${uitkomst.afwijkend}`);
+  for (const reeks of uitkomst.reeksenVerder) log.info(gemeente, `reeks verder ${reeks}`);
   for (const persoon of uitkomst.voorkeuren) log.info(gemeente, `voorkeur ${persoon}`);
   log.info(gemeente, `opnieuw instellen ${uitkomst.opnieuwInstellen}`);
   log.info(gemeente, `zonder persoon ${uitkomst.zonderPersoon}`);
+  log.info(gemeente, `oordelen bewaard ${uitkomst.oordelenBewaard}`);
+  log.info(gemeente, `verklaringen bewaard ${uitkomst.verklaringenBewaard}`);
+  // Alleen het aantal: het ID van een zaak staat in de auditregel per zaak.
+  log.info(gemeente, `opnieuw vernietigd ${uitkomst.opnieuwVernietigd.length}`);
   log.info(gemeente, 'herstel klaar');
 } catch (fout) {
   // De tekst van HerstelGeweigerd en MigratieMislukt noemt geen gegevens; die mag in de log. Van andere fouten

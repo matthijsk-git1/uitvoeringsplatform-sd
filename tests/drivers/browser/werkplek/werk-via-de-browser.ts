@@ -1,6 +1,13 @@
 import type { BrowserContext, Page } from 'playwright';
 import {
   type Beheerweigering,
+  type BesluitInDeLijst,
+  type BesluitVoorDeToets,
+  type Conceptstand,
+  type UitkomstAanvragen,
+  type UitkomstBesluit,
+  type UitkomstOordeel,
+  type ZaakOpDeVernietigingslijst,
   type DocumentBijDeMelding,
   type EigenTeam,
   type Teamrol,
@@ -9,6 +16,8 @@ import {
   type NieuwContactmoment,
   type NieuwDocument,
   type ReactieOpHetVerslag,
+  type RetourtaakInMijnTaken,
+  type UitkomstOpnieuwVersturen,
   type ZaakVoorDeConsulent,
   type UitkomstVerwerkenZoalsGeopend,
   type VerschilInEenOnderwerp,
@@ -28,6 +37,7 @@ import {
 } from '../../../dsl/poorten.ts';
 import { gemeenteVan } from '../../context.ts';
 import * as beheerscherm from './beheer.ts';
+import * as besluitscherm from './besluit.ts';
 import { logIn, nieuweContext } from './browser.ts';
 import * as contactmomentscherm from './contactmoment.ts';
 import * as documentenscherm from './documenten.ts';
@@ -36,6 +46,7 @@ import * as meldingscherm from './melding.ts';
 import * as overdragenscherm from './overdragen.ts';
 import * as takenscherm from './taken.ts';
 import * as teamwerkvoorraadscherm from './teamwerkvoorraad.ts';
+import * as vernietigingslijstscherm from './vernietigingslijst.ts';
 import * as verslagscherm from './verslag.ts';
 import * as werkvoorraadscherm from './werkvoorraad.ts';
 
@@ -138,6 +149,21 @@ export class WerkMetHetPlatformViaDeBrowser extends WerkMetHetPlatform {
     return takenscherm.openOverdrachtenInMijnTaken(this.#ingelogd, melding);
   }
 
+  retourtakenInMijnTaken(melding: string): Promise<readonly RetourtaakInMijnTaken[]> {
+    return takenscherm.retourtakenInMijnTaken(this.#ingelogd, melding);
+  }
+
+  // De taak-ID kent het scherm zelf: de knop staat bij de melding.
+  verstuurToewijzingOpnieuw(melding: string, taak: string): Promise<UitkomstOpnieuwVersturen> {
+    return takenscherm.verstuurToewijzingOpnieuw(this.#ingelogd, melding, taak);
+  }
+
+  // Het scherm kent "niet via het berichtenverkeer" alleen met een reden: een leeg veld is "via het berichtenverkeer".
+  // De scenario's hierover draaien alleen via de API (ALLEEN_VIA_DE_API in tests/scenarios.ts).
+  bereidToekenningVoorBuitenHetBerichtenverkeer(): Promise<UitkomstBesluit> {
+    return Promise.reject(new Error('"Niet via het berichtenverkeer" zonder het scherm: alleen via de API'));
+  }
+
   herverdeel(
     melding: string,
     naar: string,
@@ -207,5 +233,59 @@ export class WerkMetHetPlatformViaDeBrowser extends WerkMetHetPlatform {
 
   wijzigNaamVanMedewerker(medewerker: string, naam: string): Promise<UitkomstBeheer> {
     return beheerscherm.wijzigNaamVanMedewerker(this.#ingelogd, medewerker, naam);
+  }
+
+  registreerAanvraag(
+    melding: string,
+    voorziening: string,
+    ontvangen: 'vandaag' | 'morgen',
+  ): Promise<UitkomstAanvragen> {
+    return besluitscherm.registreerAanvraag(this.#ingelogd, melding, voorziening, ontvangen);
+  }
+
+  bereidToekenningVoor(melding: string, motivering: string | null): Promise<void> {
+    return besluitscherm.bereidToekenningVoor(this.#ingelogd, melding, motivering);
+  }
+
+  biedConceptAan(melding: string): Promise<UitkomstBesluit> {
+    return besluitscherm.biedConceptAan(this.#ingelogd, melding);
+  }
+
+  conceptbeschikking(melding: string): Promise<Conceptstand> {
+    return besluitscherm.conceptbeschikking(this.#ingelogd, melding);
+  }
+
+  besluiten(): Promise<readonly BesluitInDeLijst[]> {
+    return besluitscherm.besluiten(this.#ingelogd);
+  }
+
+  bekijkBesluit(aanvraag: string): Promise<BesluitVoorDeToets | 'geweigerd'> {
+    return besluitscherm.bekijkBesluit(this.#ingelogd, aanvraag);
+  }
+
+  keurGoed(aanvraag: string): Promise<UitkomstBesluit> {
+    return besluitscherm.keurGoed(this.#ingelogd, aanvraag);
+  }
+
+  stuurTerug(aanvraag: string, reden: string | null): Promise<UitkomstBesluit> {
+    return besluitscherm.stuurTerug(this.#ingelogd, aanvraag, reden);
+  }
+
+  stelVastEnMaakBekend(aanvraag: string): Promise<UitkomstBesluit> {
+    return besluitscherm.stelVastEnMaakBekend(this.#ingelogd, aanvraag);
+  }
+
+  vernietigingslijst(): Promise<readonly ZaakOpDeVernietigingslijst[] | 'geweigerd'> {
+    return vernietigingslijstscherm.vernietigingslijst(this.#ingelogd);
+  }
+
+  geefAkkoordOpVernietigen(zaak: string): Promise<UitkomstOordeel> {
+    return vernietigingslijstscherm.geefAkkoordOpVernietigen(this.#ingelogd, zaak);
+  }
+
+  // Het scherm houdt een uitzondering zonder reden zelf tegen, zodat de weigering van de API niet in beeld komt. Het
+  // scenario draait alleen via de API (ALLEEN_VIA_DE_API in tests/scenarios.ts).
+  zonderUitVanVernietigen(): Promise<UitkomstOordeel> {
+    return Promise.reject(new Error('Uitzonderen van vernietigen: alleen via de API'));
   }
 }

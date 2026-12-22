@@ -7,7 +7,7 @@ import type { Documentopslag, Documenttransacties, OpgeslagenDocument } from '..
 import type { Betrokkenheidsrol } from '../../application/zaakopslag.js';
 import { DOCUMENTSOORTEN, HERKOMSTEN, type Mediatype } from '../../domain/document.js';
 import { parseStatus } from '../../domain/status.js';
-import { vertaalLockTimeout } from './lock-timeout.js';
+import { vertaalLockTimeout } from '../../../bezet/lock-timeout.js';
 
 // Documenten in één transactie per gemeente (R-018; ADR-0030). De app-rol voegt alleen toe; de inhoud
 // staat in de objectopslag.

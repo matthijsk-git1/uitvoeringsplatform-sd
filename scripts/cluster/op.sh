@@ -224,6 +224,20 @@ for gemeente in "${GEMEENTEN[@]}"; do
   teambeheer_wachtwoorden+=("--from-literal=TEAMBEHEER_$(hoofdletters "$gemeente")_PASSWORD=$(geheim)")
 done
 secret database-teambeheer "${teambeheer_wachtwoorden[@]}"
+# De eigen rol van de ketenverzender per gemeente (ADR-0038, migratie 0032); niet voor de API.
+ketenverzender_wachtwoorden=()
+for gemeente in "${GEMEENTEN[@]}"; do
+  ketenverzender_wachtwoorden+=("--from-literal=KETENVERZENDER_$(hoofdletters "$gemeente")_PASSWORD=$(geheim)")
+done
+secret database-ketenverzender "${ketenverzender_wachtwoorden[@]}"
+# De eigen rol van het beheercommando dat vernietigt, per gemeente (ADR-0041, migratie 0038); niet voor de API.
+vernietiger_wachtwoorden=()
+for gemeente in "${GEMEENTEN[@]}"; do
+  vernietiger_wachtwoorden+=("--from-literal=VERNIETIGER_$(hoofdletters "$gemeente")_PASSWORD=$(geheim)")
+done
+secret database-vernietiger "${vernietiger_wachtwoorden[@]}"
+# Het geheim waarmee de API de sleutel van een kind uitrekent (Jeugd, ADR-0043, optie 2A); alleen voor de API.
+secret kindsleutel --from-literal=KINDSLEUTEL_GEHEIM="$(geheim)"
 # De objectopslag (ADR-0030): de sleutel beheer alleen voor de migratie, per gemeente app_<gemeente>.
 secret objectopslag-beheer --from-literal=OBJECTOPSLAG_BEHEER_PASSWORD="$(geheim)"
 objectopslag_geheimen=()
@@ -394,7 +408,7 @@ for app in api bff werkplek portaal; do
   echo "ok: $app ondertekend door $BOUW_IDENTITEIT en gecontroleerd"
 done
 
-stap "Flux rolt de apps uit: migratie, API, BFF's, werkplek, portaal en kennisgever"
+stap "Flux rolt de apps uit: migratie, API, BFF's, werkplek, portaal, kennisgever en ketenverzender"
 DIGEST_API="$digest_api" DIGEST_BFF="$digest_bff" DIGEST_WERKPLEK="$digest_werkplek" DIGEST_PORTAAL="$digest_portaal" \
   flux envsubst --strict <infra/flux/lokaal-platform.yaml | k apply -f - >/dev/null
 
@@ -464,6 +478,38 @@ done
 kill "$mailpit_pid" >/dev/null 2>&1 || true
 [ "$aantal" -ge 1 ] 2>/dev/null || fout "geen mail van de kennisgever in Mailpit binnen twee minuten"
 echo "ok: kennisgeving in Mailpit, via de kennisgever (eigen rol, TLS naar postgres en Mailpit)"
+
+# De ketenverzender (ADR-0038): uitgerold, de probe ziet een verse hartslag, en de laatste rondes slaagden. Een ronde
+# leest per gemeente de wachtrij als de eigen rol, met TLS: zo is de weg ketenverzender -> postgres getoetst. De hele
+# weg van besluit tot retourbericht toetsen de specificaties (pnpm cluster:specificaties).
+# De verzender start tegelijk met de migratie: een ronde van vóór migratie 0032 mislukt en de volgende probeert het
+# opnieuw, dat is geen fout. De toets kijkt daarom naar de laatste twaalf seconden (minstens twee rondes per gemeente,
+# een ronde per vijf seconden in deze overlay) en wacht hoogstens een minuut tot daar geen mislukte ronde meer in staat.
+k -n "$NS" rollout status deploy/ketenverzender --timeout=120s >/dev/null || fout "de ketenverzender komt niet op"
+verzender_ok=nee
+for _ in $(seq 1 30); do
+  if k -n "$NS" exec deploy/ketenverzender -c ketenverzender -- /nodejs/bin/node /app/dist/ketenverzender/probe.js >/dev/null 2>&1; then
+    verzender_ok=ja
+    break
+  fi
+  sleep 2
+done
+[ "$verzender_ok" = ja ] || fout "de ketenverzender heeft binnen een minuut geen hartslag"
+rondes_ok=nee
+for _ in $(seq 1 12); do
+  if recent=$(k -n "$NS" logs deploy/ketenverzender -c ketenverzender --since=12s 2>/dev/null) &&
+    ! grep -q 'ronde mislukt' <<<"$recent"; then
+    rondes_ok=ja
+    break
+  fi
+  sleep 5
+done
+if [ "$rondes_ok" != ja ]; then
+  # De log van de verzender noemt alleen gemeenten, aantallen en de soort fout (KB-I3).
+  k -n "$NS" logs deploy/ketenverzender -c ketenverzender --tail=20 >&2 || true
+  fout "de rondes van de ketenverzender blijven mislukken (zie kubectl logs deploy/ketenverzender)"
+fi
+echo "ok: ketenverzender uitgerold, hartslag vers, de laatste rondes geslaagd (eigen rol, TLS naar postgres)"
 
 duur=$(($(date +%s) - begin))
 if [ "$duur" -le "$DOELTIJD" ]; then oordeel="binnen de doeltijd van $((DOELTIJD / 60)) minuten"; else oordeel="BOVEN de doeltijd van $((DOELTIJD / 60)) minuten"; fi

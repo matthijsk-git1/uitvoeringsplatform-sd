@@ -7,6 +7,15 @@
 # startcontrole van de kennisgever (ADR-0031) en dezelfde specificaties via de werkplek in Chromium
 # (ADR-0006), met axe op de werkplek en het portaal (ADR-0026) en Terug na uitloggen (VS8). Ruimt altijd op. Vereist Docker, jq,
 # `pnpm install` en de poorten 5173 en 5174 vrij.
+#
+# OMGEVING_DEEL kiest wat er draait (ADR-0021, aanvulling 2026-12-21). Zonder, of met `alles`: alles, zoals
+# `pnpm controle:omgeving`. In CI twee jobs, elk met een eigen omgeving:
+#   `basis`   (job omgeving): alles behalve de specificaties via de browser;
+#   `browser` (job omgeving-browser): de omgeving opzetten en alleen de specificaties via de browser.
+# Samen draaien de twee precies wat `alles` draait; het opzetten (compose, de scheiding, de secrets, migreren, bouwen en
+# starten) doen ze allebei. Niet tegelijk in één omgeving: de testgebruikers en de inloglimiet van de BFF zijn gedeeld
+# (LES-0011, LES-0016). Een andere waarde faalt, vóór er iets start: een deel dat ongemerkt niets draait, telt als
+# geslaagd (LES-0003).
 # In GitHub Actions komt bovenaan de samenvatting van de job elke controle (ok of FOUT), per
 # onderdeel; de tabellen van Vitest staan eronder, met een kop.
 set -uo pipefail
@@ -17,10 +26,29 @@ fout=0
 deel=""
 ok() { echo "ok: $1"; samenvatting_regel "✅" "$deel" "$1"; }
 nok() { echo "FOUT: $1"; samenvatting_regel "❌" "$deel" "$1"; fout=1; }
+omgeving_deel="${OMGEVING_DEEL:-alles}"
+case "$omgeving_deel" in
+  alles) deel_titel="Omgevingstest" deel_uitleg="" ;;
+  basis)
+    deel_titel="Omgevingstest (zonder de specificaties via de browser)"
+    deel_uitleg=" De specificaties via de browser draaien in de job \`omgeving-browser\`."
+    ;;
+  browser)
+    deel_titel="Omgevingstest (alleen de specificaties via de browser)"
+    deel_uitleg=" De integratietests, het herstel, de specificaties via de API, axe en Terug na uitloggen draaien in de job \`omgeving\`."
+    ;;
+  *)
+    echo "FOUT: OMGEVING_DEEL is \"$omgeving_deel\"; verwacht alles, basis of browser." >&2
+    exit 2
+    ;;
+esac
+# Wat alleen in `basis` (en `alles`) draait, en wat alleen in `browser` (en `alles`).
+in_basis() { [ "$omgeving_deel" != browser ]; }
+in_browser() { [ "$omgeving_deel" != basis ]; }
 overzicht() { # uitkomst
-  local toelichting="Elke regel is een controle uit \`scripts/ci/test-omgeving.sh\`, in $(samenvatting_duur "$SECONDS")."
+  local toelichting="Elke regel is een controle uit \`scripts/ci/test-omgeving.sh\`, in $(samenvatting_duur "$SECONDS").$deel_uitleg"
   [ "$1" -eq 0 ] || toelichting="De regels met ❌ faalden. Na een fout draait de rest door waar dat kan; ontbreekt een regel, dan kwam het script er niet aan toe. Zie de log van de stap \"Lokale omgeving starten en controleren\"."
-  samenvatting_schrijven "Omgevingstest" "$1" "$toelichting" "" "Onderdeel" "Controle"
+  samenvatting_schrijven "$deel_titel" "$1" "$toelichting" "" "Onderdeel" "Controle"
 }
 trap 'overzicht $?' EXIT
 
@@ -42,11 +70,17 @@ KENNISGEVER_VLIETDORP_PASSWORD=$(wachtwoord)
 KENNISGEVER_HEUVELSTAD_PASSWORD=$(wachtwoord)
 TEAMBEHEER_VLIETDORP_PASSWORD=$(wachtwoord)
 TEAMBEHEER_HEUVELSTAD_PASSWORD=$(wachtwoord)
+KETENVERZENDER_VLIETDORP_PASSWORD=$(wachtwoord)
+KETENVERZENDER_HEUVELSTAD_PASSWORD=$(wachtwoord)
+VERNIETIGER_VLIETDORP_PASSWORD=$(wachtwoord)
+VERNIETIGER_HEUVELSTAD_PASSWORD=$(wachtwoord)
 KEYCLOAK_ADMIN_USER=admin
 KEYCLOAK_ADMIN_PASSWORD=$(wachtwoord)
 OBJECTOPSLAG_BEHEER_PASSWORD=$(wachtwoord)
 OBJECTOPSLAG_APP_VLIETDORP_PASSWORD=$(wachtwoord)
 OBJECTOPSLAG_APP_HEUVELSTAD_PASSWORD=$(wachtwoord)
+GEZAGSBRON=nagebootst
+KINDSLEUTEL_GEHEIM=$(wachtwoord)
 EOT
 
 dc() {
@@ -59,8 +93,38 @@ werkplek_pid=""
 portaal_bff_pid=""
 portaal_pid=""
 kennisgever_pid=""
+verzender_pid=""
+# De ketenverzender naast de specificaties (ADR-0038; zoals de kennisgever): de scenario's van
+# toewijzing-naar-aanbieder.feature wachten op wat hij schrijft. Elke seconde een ronde en na een transportfout na een
+# seconde opnieuw, zodat een stap binnen zijn time-out klaar is (LES-0016). Ook naast de browserrun: twee scenario's
+# lopen daar. Daarna: geen BSN in zijn log.
+verzender_naast_starten() { # naam van de run
+  verzender_log="$envbestand.ketenverzender-$1.log"
+  KETENVERZENDER_INTERVAL_SECONDEN=1 KETENVERZENDER_OPNIEUW_NA_SECONDEN=1 \
+    node apps/api/dist/ketenverzender/main.js >"$verzender_log" 2>&1 &
+  verzender_pid=$!
+}
+verzender_naast_stoppen() { # omschrijving van de run
+  [ -n "$verzender_pid" ] || return 0
+  kill "$verzender_pid" >/dev/null 2>&1
+  wait "$verzender_pid" 2>/dev/null
+  verzender_pid=
+  if grep -Eq "(^|[^0-9a-f-])[0-9]{9}([^0-9a-f-]|$)" "$verzender_log"; then
+    nok "geen BSN in de log van de ketenverzender naast de specificaties ($1)"
+  else
+    ok "geen BSN in de log van de ketenverzender naast de specificaties ($1)"
+  fi
+  if grep -q "ronde mislukt" "$verzender_log"; then
+    nok "geen mislukte ronde van de ketenverzender naast de specificaties ($1)"
+    tail -5 "$verzender_log"
+  else
+    ok "geen mislukte ronde van de ketenverzender naast de specificaties ($1)"
+  fi
+  rm -f "$verzender_log"
+}
 opruimen() {
   [ -n "$api_pid" ] && kill "$api_pid" >/dev/null 2>&1
+  [ -n "$verzender_pid" ] && kill "$verzender_pid" >/dev/null 2>&1
   [ -n "$kennisgever_pid" ] && kill "$kennisgever_pid" >/dev/null 2>&1
   [ -n "$bff_pid" ] && kill "$bff_pid" >/dev/null 2>&1
   [ -n "$werkplek_pid" ] && kill "$werkplek_pid" >/dev/null 2>&1
@@ -88,7 +152,7 @@ psql_als() { # rol, wachtwoordvariabele, database
   dc exec -T postgres sh -c "PGPASSWORD=\"\$$2\" psql -h 127.0.0.1 -U $1 -d $3 -Atc 'select current_database()'" 2>&1
 }
 
-echo "Omgeving starten (project $project)..."
+echo "Omgeving starten (project $project, deel: $omgeving_deel)..."
 if ! dc up -d --wait --wait-timeout 300 --quiet-pull; then
   nok "de omgeving wordt gezond"
   dc ps
@@ -144,6 +208,20 @@ for paar in "vlietdorp heuvelstad" "heuvelstad vlietdorp"; do
     ok "teambeheer_$1 wordt geweigerd bij gemeente_$2"
   else
     nok "teambeheer_$1 wordt geweigerd bij gemeente_$2 ($uitkomst)"
+  fi
+  # De ketenverzender (ADR-0038) heeft een eigen rol, ook alleen voor de eigen gemeente.
+  uitkomst=$(psql_als "ketenverzender_$1" "KETENVERZENDER_$(echo "$1" | tr '[:lower:]' '[:upper:]')_PASSWORD" "gemeente_$2")
+  if echo "$uitkomst" | grep -q "does not have CONNECT privilege"; then
+    ok "ketenverzender_$1 wordt geweigerd bij gemeente_$2"
+  else
+    nok "ketenverzender_$1 wordt geweigerd bij gemeente_$2 ($uitkomst)"
+  fi
+  # Het beheercommando dat vernietigt (ADR-0041) heeft een eigen rol, ook alleen voor de eigen gemeente.
+  uitkomst=$(psql_als "vernietiger_$1" "VERNIETIGER_$(echo "$1" | tr '[:lower:]' '[:upper:]')_PASSWORD" "gemeente_$2")
+  if echo "$uitkomst" | grep -q "does not have CONNECT privilege"; then
+    ok "vernietiger_$1 wordt geweigerd bij gemeente_$2"
+  else
+    nok "vernietiger_$1 wordt geweigerd bij gemeente_$2 ($uitkomst)"
   fi
 done
 
@@ -211,9 +289,14 @@ else
 fi
 
 deel="API"
+# De API leest de XSD's van iWmo bij de start, en de integratietest van het bekendmaken toetst er de WMO301 tegen
+# (ADR-0039, R-031). Ze staan niet in de repository; het script haalt ze op en toetst de checksum.
+if bash scripts/ci/iwmo-xsd.sh >/dev/null; then ok "XSD's van iWmo aanwezig, checksum klopt"; else nok "XSD's van iWmo aanwezig, checksum klopt"; fi
 if pnpm --silent --filter @uitvoeringsplatform/api migreer; then ok "migraties in elke gemeente"; else nok "migraties in elke gemeente"; fi
-samenvatting_kop "Integratietests API"
-if pnpm --silent --filter @uitvoeringsplatform/api test:integratie; then ok "integratietests API"; else nok "integratietests API"; fi
+if in_basis; then
+  samenvatting_kop "Integratietests API"
+  if pnpm --silent --filter @uitvoeringsplatform/api test:integratie; then ok "integratietests API"; else nok "integratietests API"; fi
+fi
 
 # Acceptatietests: de goedgekeurde specificaties tegen de gebouwde API (ADR-0016).
 api_poort=$(node -e "const s=require('net').createServer().listen(0,'127.0.0.1',()=>{console.log(s.address().port);s.close()})")
@@ -221,11 +304,13 @@ if pnpm --silent --filter @uitvoeringsplatform/api build; then
   # Herstel uit een back-up van vóór een migratie (ADR-0021, aanvulling 2026-11-14; LES-0014): herstel-cli en de
   # echte migraties op een wegwerpgemeente in deze postgres. psql, pg_dump en pg_restore in de container.
   deel="Herstel"
-  if PG_COMMANDO="docker compose -p $project --env-file $envbestand -f infra/compose/docker-compose.yml -f scripts/ci/omgeving-test.override.yml exec -T postgres" \
-    bash scripts/ci/test-herstel-schema.sh; then
-    ok "herstel uit een back-up van vóór een migratie, en een migratie die faalt verandert niets"
-  else
-    nok "herstel uit een back-up van vóór een migratie, en een migratie die faalt verandert niets"
+  if in_basis; then
+    if PG_COMMANDO="docker compose -p $project --env-file $envbestand -f infra/compose/docker-compose.yml -f scripts/ci/omgeving-test.override.yml exec -T postgres" \
+      bash scripts/ci/test-herstel-schema.sh; then
+      ok "herstel uit een back-up van vóór een migratie, en een migratie die faalt verandert niets"
+    else
+      nok "herstel uit een back-up van vóór een migratie, en een migratie die faalt verandert niets"
+    fi
   fi
   deel="API"
   HOST=127.0.0.1 PORT="$api_poort" node apps/api/dist/main.js >"$envbestand.api.log" 2>&1 &
@@ -241,35 +326,39 @@ if pnpm --silent --filter @uitvoeringsplatform/api build; then
       nok "API gereed: de database van elke gemeente antwoordt (kreeg: $gereed)"
     fi
     teamleden_voor=$(teamleden_buiten_standaard)
-    # De kennisgever naast de specificaties via de API (ADR-0031; besluit van Matthijs, 2026-12-09): de scenario's over
-    # de mail in berichten-en-kennisgeving.feature wachten op zijn auditregel en lezen de mail in Mailpit. Elke seconde
-    # een ronde, zodat een stap binnen zijn time-out klaar is (LES-0016). De browserrun heeft hem niet nodig.
-    KENNISGEVER_INTERVAL_SECONDEN=1 PORTAAL_URL=http://localhost:5174 \
-      node apps/api/dist/kennisgever/main.js >"$envbestand.kennisgever-specificaties.log" 2>&1 &
-    kennisgever_pid=$!
-    if pnpm --silent --filter @uitvoeringsplatform/acceptatietests acceptatie; then
-      ok "acceptatietests (specificaties)"
-    else
-      nok "acceptatietests (specificaties)"
-    fi
-    kill "$kennisgever_pid" >/dev/null 2>&1
-    wait "$kennisgever_pid" 2>/dev/null
-    kennisgever_pid=
-    if grep -q "@" "$envbestand.kennisgever-specificaties.log"; then
-      nok "geen e-mailadres in de log van de kennisgever naast de specificaties"
-    else
-      ok "geen e-mailadres in de log van de kennisgever naast de specificaties"
-    fi
-    rm -f "$envbestand.kennisgever-specificaties.log"
-    # Inloggen en /api/* via de BFF van de werkplek en die van het portaal, tegen de echte
-    # Keycloak en deze API (ADR-0018, ADR-0026).
-    deel="BFF"
-    samenvatting_kop "Integratietests BFF"
-    if WERKPLEK_URL=http://localhost:5173 PORTAAL_URL=http://localhost:5174 \
-      pnpm --silent --filter @uitvoeringsplatform/bff test:integratie; then
-      ok "integratietests BFF (inloggen en API)"
-    else
-      nok "integratietests BFF (inloggen en API)"
+    if in_basis; then
+      # De kennisgever naast de specificaties via de API (ADR-0031; besluit van Matthijs, 2026-12-09): de scenario's over
+      # de mail in berichten-en-kennisgeving.feature wachten op zijn auditregel en lezen de mail in Mailpit. Elke seconde
+      # een ronde, zodat een stap binnen zijn time-out klaar is (LES-0016). De browserrun heeft hem niet nodig.
+      KENNISGEVER_INTERVAL_SECONDEN=1 PORTAAL_URL=http://localhost:5174 \
+        node apps/api/dist/kennisgever/main.js >"$envbestand.kennisgever-specificaties.log" 2>&1 &
+      kennisgever_pid=$!
+      verzender_naast_starten api
+      if pnpm --silent --filter @uitvoeringsplatform/acceptatietests acceptatie; then
+        ok "acceptatietests (specificaties)"
+      else
+        nok "acceptatietests (specificaties)"
+      fi
+      verzender_naast_stoppen "via de API"
+      kill "$kennisgever_pid" >/dev/null 2>&1
+      wait "$kennisgever_pid" 2>/dev/null
+      kennisgever_pid=
+      if grep -q "@" "$envbestand.kennisgever-specificaties.log"; then
+        nok "geen e-mailadres in de log van de kennisgever naast de specificaties"
+      else
+        ok "geen e-mailadres in de log van de kennisgever naast de specificaties"
+      fi
+      rm -f "$envbestand.kennisgever-specificaties.log"
+      # Inloggen en /api/* via de BFF van de werkplek en die van het portaal, tegen de echte
+      # Keycloak en deze API (ADR-0018, ADR-0026).
+      deel="BFF"
+      samenvatting_kop "Integratietests BFF"
+      if WERKPLEK_URL=http://localhost:5173 PORTAAL_URL=http://localhost:5174 \
+        pnpm --silent --filter @uitvoeringsplatform/bff test:integratie; then
+        ok "integratietests BFF (inloggen en API)"
+      else
+        nok "integratietests BFF (inloggen en API)"
+      fi
     fi
   else
     nok "API start voor de acceptatietests"
@@ -283,7 +372,8 @@ fi
 # Dezelfde specificaties via de werkplek in de browser (ADR-0006): de gebouwde werkplek in
 # vite preview op localhost:5173 (de redirect-URI van de client werkplek), met /auth en /api
 # naar de BFF. Vereist Chromium van Playwright; in CI installeert ci.yml de systeembibliotheken.
-specificaties_via_de_browser() {
+# De specificaties alleen in het deel `browser`, axe op de werkplek alleen in het deel `basis`.
+werkplek_in_de_browser() {
   deel="Werkplek in de browser"
   if curl -s -o /dev/null "http://localhost:5173/"; then
     nok "poort 5173 is bezet (draait de devserver van de werkplek nog?)"
@@ -304,18 +394,27 @@ specificaties_via_de_browser() {
     tail -20 "$envbestand.werkplek.log"
     return
   fi
-  # Ook het portaal (portaal_starten draait eerst): melden is een kernhandeling via het portaal (ADR-0006).
-  if DRIVER=browser WERKPLEK_URL=http://localhost:5173 PORTAAL_URL=http://localhost:5174 \
-    pnpm --silent --filter @uitvoeringsplatform/acceptatietests acceptatie; then
-    ok "acceptatietests via de browser (specificaties)"
-  else
-    nok "acceptatietests via de browser (specificaties)"
+  if in_browser; then
+    # Ook het portaal (portaal_starten draait eerst): melden is een kernhandeling via het portaal (ADR-0006).
+    verzender_naast_starten browser
+    if DRIVER=browser WERKPLEK_URL=http://localhost:5173 PORTAAL_URL=http://localhost:5174 \
+      pnpm --silent --filter @uitvoeringsplatform/acceptatietests acceptatie; then
+      ok "acceptatietests via de browser (specificaties)"
+    else
+      nok "acceptatietests via de browser (specificaties)"
+    fi
+    verzender_naast_stoppen "via de browser"
   fi
-  # Toegankelijkheid van de werkplek met axe (WCAG A en AA), op dezelfde draaiende werkplek.
-  if WERKPLEK_URL=http://localhost:5173 pnpm --silent --filter @uitvoeringsplatform/acceptatietests toegankelijkheid; then
-    ok "toegankelijkheid werkplek (axe, WCAG A en AA)"
-  else
-    nok "toegankelijkheid werkplek (axe, WCAG A en AA)"
+  if in_basis; then
+    # Toegankelijkheid van de werkplek met axe (WCAG A en AA), op dezelfde draaiende werkplek. Met de ketenverzender
+    # ernaast: de check wacht op de taak retourbericht die hij maakt (ADR-0038, aanvulling 2026-12-20).
+    verzender_naast_starten axe
+    if WERKPLEK_URL=http://localhost:5173 pnpm --silent --filter @uitvoeringsplatform/acceptatietests toegankelijkheid; then
+      ok "toegankelijkheid werkplek (axe, WCAG A en AA)"
+    else
+      nok "toegankelijkheid werkplek (axe, WCAG A en AA)"
+    fi
+    verzender_naast_stoppen "bij axe op de werkplek"
   fi
   rm -f "$envbestand.werkplek.log"
 }
@@ -377,7 +476,6 @@ portaal_toegankelijkheid() {
   else
     nok "wegklikken uit het verslag: de vraag van de browser alleen bij wijzigingen (#272)"
   fi
-  rm -f "$envbestand.portaal.log" "$envbestand.portaal-bff.log"
 }
 
 # De gebouwde kennisgever (ADR-0031): start als de eigen rol, rondt per gemeente een ronde af, schrijft
@@ -426,7 +524,110 @@ kennisgever_controleren() {
   if grep -q "@" "$log"; then nok "geen e-mailadres in de log van de kennisgever"; else ok "geen e-mailadres in de log van de kennisgever"; fi
   rm -f "$log"
 }
-[ -f apps/api/dist/kennisgever/main.js ] && kennisgever_controleren
+in_basis && [ -f apps/api/dist/kennisgever/main.js ] && kennisgever_controleren
+
+# De gebouwde ketenverzender (ADR-0038, optie 4A): start als de eigen rol, leest de XSD's, rondt per gemeente een
+# ronde af, schrijft geen BSN in de log en stopt netjes bij SIGTERM. Wat hij verstuurt en verwerkt, toetsen de
+# integratietests. De keten is nagebootst in het proces zelf: er gaat niets naar buiten.
+ketenverzender_controleren() {
+  deel="Ketenverzender"
+  local log="$envbestand.ketenverzender.log" pid gemeente status
+  local hartslag="$envbestand.hartslag-ketenverzender"
+  KETENVERZENDER_INTERVAL_SECONDEN=1 KETENVERZENDER_HARTSLAG="$hartslag" \
+    node apps/api/dist/ketenverzender/main.js >"$log" 2>&1 &
+  pid=$!
+  for gemeente in vlietdorp heuvelstad; do
+    for _ in $(seq 1 30); do
+      grep -q "^$gemeente: eerste ronde klaar" "$log" && break
+      sleep 1
+    done
+    if grep -q "^$gemeente: eerste ronde klaar" "$log"; then
+      ok "ketenverzender rondt een ronde af in $gemeente"
+    else
+      nok "ketenverzender rondt een ronde af in $gemeente"
+      tail -20 "$log"
+    fi
+  done
+  if KETENVERZENDER_INTERVAL_SECONDEN=1 KETENVERZENDER_HARTSLAG="$hartslag" node apps/api/dist/ketenverzender/probe.js; then
+    ok "probe van de ketenverzender: levend zolang de lus loopt"
+  else
+    nok "probe van de ketenverzender: levend zolang de lus loopt"
+  fi
+  kill -TERM "$pid" >/dev/null 2>&1
+  wait "$pid"
+  status=$?
+  echo $(($(date +%s) * 1000 - 10 * 60 * 1000)) >"$hartslag"
+  if KETENVERZENDER_INTERVAL_SECONDEN=1 KETENVERZENDER_HARTSLAG="$hartslag" node apps/api/dist/ketenverzender/probe.js 2>/dev/null; then
+    nok "probe van de ketenverzender: niet levend met een hartslag van tien minuten oud"
+  else
+    ok "probe van de ketenverzender: niet levend met een hartslag van tien minuten oud"
+  fi
+  rm -f "$hartslag"
+  if [ "$status" -eq 0 ] && grep -q "^-: ketenverzender: gestopt" "$log"; then
+    ok "ketenverzender stopt netjes bij SIGTERM"
+  else
+    nok "ketenverzender stopt netjes bij SIGTERM (status $status)"
+    tail -20 "$log"
+  fi
+  # Een BSN is negen cijfers op een rij; de log noemt alleen gemeenten, aantallen en interne ID's (KB-I3).
+  if grep -Eq "(^|[^0-9a-f-])[0-9]{9}([^0-9a-f-]|$)" "$log"; then nok "geen BSN in de log van de ketenverzender"; else ok "geen BSN in de log van de ketenverzender"; fi
+  rm -f "$log"
+}
+in_basis && [ -f apps/api/dist/ketenverzender/main.js ] && ketenverzender_controleren
+
+# Het gebouwde beheercommando dat vernietigt (ADR-0041, optie 6A), alleen als proef: het start als de eigen rol van
+# één gemeente, zonder het wachtwoord van de andere, toont wat het zou doen en verandert niets. Een tikfout in de
+# opdracht vernietigt niets. Wat het echt vernietigt en weigert, toetsen de integratietests, op eigen zaken.
+vernietiger_controleren() {
+  deel="Vernietiger"
+  local log="$envbestand.vernietiger.log" voor na status
+  voor=$(dc exec -T postgres sh -c "psql -U \"\$POSTGRES_USER\" -d gemeente_vlietdorp -Atc \"select count(*) from melding\"")
+  env -u VERNIETIGER_HEUVELSTAD_PASSWORD node apps/api/dist/vernietiger/main.js vlietdorp >"$log" 2>&1
+  status=$?
+  na=$(dc exec -T postgres sh -c "psql -U \"\$POSTGRES_USER\" -d gemeente_vlietdorp -Atc \"select count(*) from melding\"")
+  if [ "$status" -eq 0 ] && grep -q "^vlietdorp: proef: er wordt niets vernietigd" "$log" &&
+    grep -q "^vlietdorp: klaar: zou vernietigen " "$log" && [ -n "$voor" ] && [ "$voor" = "$na" ]; then
+    ok "vernietiger als proef: toont wat hij zou doen en verandert niets"
+  else
+    nok "vernietiger als proef: toont wat hij zou doen en verandert niets (status $status, meldingen $voor en $na)"
+    tail -20 "$log"
+  fi
+  # Een BSN is negen cijfers op een rij; de log noemt alleen nummers van zaken, redenen en aantallen.
+  if grep -Eq "(^|[^0-9a-f-])[0-9]{9}([^0-9a-f-]|$)" "$log"; then nok "geen BSN in de log van de vernietiger"; else ok "geen BSN in de log van de vernietiger"; fi
+  for opdracht in "" "vlietdorp --voeruit" "vlietdorp heuvelstad --voer-uit" "onbekend --voer-uit"; do
+    # shellcheck disable=SC2086 # de opdracht is bewust in woorden gesplitst
+    node apps/api/dist/vernietiger/main.js $opdracht >"$log" 2>&1
+    status=$?
+    if [ "$status" -eq 2 ]; then
+      ok "vernietiger weigert de opdracht '$opdracht'"
+    else
+      nok "vernietiger weigert de opdracht '$opdracht' (status $status)"
+      tail -5 "$log"
+    fi
+  done
+  # Echt vernietigen vraagt de sleutel beheer van de objectopslag vóór er iets gebeurt (ADR-0041, optie 4A).
+  env -u OBJECTOPSLAG_BEHEER_PASSWORD node apps/api/dist/vernietiger/main.js vlietdorp --voer-uit --zaak=bestaat-niet >"$log" 2>&1
+  status=$?
+  if [ "$status" -eq 2 ] && grep -q "^vlietdorp: de objectopslag is niet ingesteld; er is niets vernietigd" "$log"; then
+    ok "vernietiger weigert --voer-uit zonder de sleutel van de objectopslag"
+  else
+    nok "vernietiger weigert --voer-uit zonder de sleutel van de objectopslag (status $status)"
+    tail -5 "$log"
+  fi
+  # Een echte run op een zaak die niet bestaat: de database en de objectopslag antwoorden, en er verandert niets.
+  node apps/api/dist/vernietiger/main.js vlietdorp --voer-uit --zaak=bestaat-niet >"$log" 2>&1
+  status=$?
+  na=$(dc exec -T postgres sh -c "psql -U \"\$POSTGRES_USER\" -d gemeente_vlietdorp -Atc \"select count(*) from melding\"")
+  if [ "$status" -eq 0 ] && grep -q "^vlietdorp: klaar: vernietigd 0 zaken " "$log" &&
+    grep -q "^vlietdorp: objecten: verwijderd 0 objecten " "$log" && [ "$voor" = "$na" ]; then
+    ok "vernietiger met --voer-uit op een zaak die niet bestaat: niets vernietigd"
+  else
+    nok "vernietiger met --voer-uit op een zaak die niet bestaat: niets vernietigd (status $status, meldingen $voor en $na)"
+    tail -5 "$log"
+  fi
+  rm -f "$log"
+}
+in_basis && [ -f apps/api/dist/vernietiger/main.js ] && vernietiger_controleren
 
 # De gebouwde BFF start met de wegwerpsecrets en noemt de gemeenten (ADR-0018).
 vrije_poort() { node -e "const s=require('net').createServer().listen(0,'127.0.0.1',()=>{console.log(s.address().port);s.close()})"; }
@@ -440,9 +641,11 @@ if pnpm --silent --filter @uitvoeringsplatform/bff build; then
     gemeenten=$(curl -s "http://127.0.0.1:$bff_poort/auth/gemeenten" | jq -c '[.[].id]')
     if [ "$gemeenten" = '["vlietdorp","heuvelstad"]' ]; then ok "BFF start en noemt de gemeenten"; else nok "BFF noemt de gemeenten ($gemeenten)"; fi
     if portaal_starten; then
-      specificaties_via_de_browser
-      portaal_toegankelijkheid
-      # Na de specificaties (API en browser), axe en Terug na uitloggen: geen lidmaatschap van een testteam over.
+      werkplek_in_de_browser
+      in_basis && portaal_toegankelijkheid
+      rm -f "$envbestand.portaal.log" "$envbestand.portaal-bff.log"
+      # Na de specificaties (API en browser), axe en Terug na uitloggen, voor zover dit deel ze draait: geen
+      # lidmaatschap van een testteam over.
       deel="Opruimen"
       teamleden_na=$(teamleden_buiten_standaard)
       if [ -n "${teamleden_voor:-}" ] && [ "$teamleden_na" = "$teamleden_voor" ]; then
@@ -451,7 +654,7 @@ if pnpm --silent --filter @uitvoeringsplatform/bff build; then
         nok "de tests laten geen lidmaatschap van een team achter (ervoor ${teamleden_voor:-onbekend}, erna $teamleden_na)"
       fi
     else
-      nok "specificaties via de browser en axe op het portaal (het portaal draait niet)"
+      nok "de werkplek en het portaal in de browser (het portaal draait niet)"
     fi
   else
     nok "BFF start"

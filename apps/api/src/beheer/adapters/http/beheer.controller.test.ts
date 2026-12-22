@@ -67,10 +67,10 @@ afterAll(async () => {
 beforeEach(() => {
   opslag = new GeheugenBeheeropslag();
   const s = opslag.stand(vlietdorp);
-  s.teams.push({ id: 'noord', naam: 'Team Noord' });
+  s.teams.push({ id: 'noord', naam: 'Team Noord', domein: 'wmo' });
   s.medewerkers.push({ id: FATIMA, naam: 'Fatima Synthetisch' });
   s.leden.push({ team: 'noord', medewerker: FATIMA, rol: 'consulent' });
-  opslag.stand(heuvelstad).teams.push({ id: 'west', naam: 'Team West' });
+  opslag.stand(heuvelstad).teams.push({ id: 'west', naam: 'Team West', domein: 'wmo' });
 });
 
 const tokenVan = (rollen: string[], realm = 'vlietdorp', extra: { verlooptOver?: string } = {}) =>
@@ -145,6 +145,7 @@ describe('de beheerder', () => {
         {
           id: 'noord',
           naam: 'Team Noord',
+          domein: 'wmo',
           leden: [{ medewerker: FATIMA, naam: 'Fatima Synthetisch', rol: 'consulent' }],
         },
       ],
@@ -156,18 +157,18 @@ describe('de beheerder', () => {
 
   it('de beheerder van Heuvelstad ziet alleen Heuvelstad (BE-S2)', async () => {
     const antwoord = await vraag('GET', '/beheer/teams', await tokenVan(['beheerder'], 'heuvelstad'));
-    expect(await antwoord.json()).toEqual({ teams: [{ id: 'west', naam: 'Team West', leden: [] }] });
+    expect(await antwoord.json()).toEqual({ teams: [{ id: 'west', naam: 'Team West', domein: 'wmo', leden: [] }] });
     const wijzig = await vraag('PUT', '/beheer/teams/noord/naam', await tokenVan(['beheerder'], 'heuvelstad'), {
       naam: 'Overgenomen',
     });
     expect(wijzig.status).toBe(404);
-    expect(opslag.stand(vlietdorp).teams).toEqual([{ id: 'noord', naam: 'Team Noord' }]);
+    expect(opslag.stand(vlietdorp).teams).toEqual([{ id: 'noord', naam: 'Team Noord', domein: 'wmo' }]);
   });
 
   it('POST /beheer/teams: 201 met het nieuwe team', async () => {
     const antwoord = await vraag('POST', '/beheer/teams', await tokenVan(['beheerder']), { naam: 'Team Oost' });
     expect(antwoord.status).toBe(201);
-    expect(await antwoord.json()).toEqual({ id: 'nieuw-team', naam: 'Team Oost', leden: [] });
+    expect(await antwoord.json()).toEqual({ id: 'nieuw-team', naam: 'Team Oost', domein: 'wmo', leden: [] });
   });
 
   it('een fout in de inhoud: 422 met de reden als vaste waarde, en een auditregel', async () => {

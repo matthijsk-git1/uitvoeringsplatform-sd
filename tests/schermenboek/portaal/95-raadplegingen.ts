@@ -3,6 +3,7 @@ import {
   geenRaadplegingen,
   raadplegingen,
   raadplegingenMetBesluit,
+  raadplegingenMetVerstrekking,
 } from '../../../apps/portaal/src/voorbeelden/raadplegingen.ts';
 import { ok, type Scherm } from '../scherm.ts';
 
@@ -27,6 +28,13 @@ export const scherm: Scherm = {
       adres: '/raadplegingen',
       bff: { [LIJST]: ok(raadplegingenMetBesluit) },
       klaar: (pagina) => pagina.getByText('Medewerker die het besluit neemt'),
+    },
+    {
+      naam: 'met-verstrekking',
+      beschrijving: 'Na het bekendmaken: de gegevens gingen automatisch naar de aanbieder, met diens naam (R-031)',
+      adres: '/raadplegingen',
+      bff: { [LIJST]: ok(raadplegingenMetVerstrekking) },
+      klaar: (pagina) => pagina.getByText(/Verstrekt aan Aanbieder Vlietdorp/),
     },
     {
       naam: 'leeg',

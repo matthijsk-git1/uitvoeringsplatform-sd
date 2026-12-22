@@ -18,6 +18,16 @@ export function inWerkvoorraad(status: Status): boolean {
   return status !== 'afgerond';
 }
 
+/**
+ * [P] ADR-0038, optie 6A (besloten 2026-12-10): een open taak telt, ook bij een afgeronde melding. De teamwerkvoorraad
+ * toont daarom ook een afgeronde melding zolang ze een open taak heeft, zodat de teamleider haar kan herverdelen en de
+ * taak een eigenaar houdt (R-010; R-032 van wmo-aanvraag). De eigen werkvoorraad van de consulent niet: die ziet de
+ * taak in mijn taken.
+ */
+export function inTeamwerkvoorraad(status: Status, heeftOpenTaak: boolean): boolean {
+  return inWerkvoorraad(status) || heeftOpenTaak;
+}
+
 export interface OppakkenUitkomst {
   readonly regel: 'R-004';
   /** opgepakt: status gewijzigd; ongewijzigd: was al in behandeling (S4); geweigerd: kan niet. */

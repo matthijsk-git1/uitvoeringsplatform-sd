@@ -1,8 +1,8 @@
 import type { AuditRegel } from '../../audit/audittrail.js';
 import type { GemeenteId } from '../../gemeente/gemeente.js';
 import type { Kennisgevingvoorkeur } from '../domain/bericht.js';
-import type { Doel } from '../domain/doel.js';
-import { eisDoel } from '../domain/rol-doel.js';
+import type { Doel } from '../../autorisatie/domain/doel.js';
+import { eisDoel } from '../../autorisatie/domain/rol-doel.js';
 import {
   aanDeBeurt,
   besluit,

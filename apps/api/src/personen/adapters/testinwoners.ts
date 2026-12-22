@@ -39,11 +39,20 @@ export interface Testinwoner {
   readonly voornamen: string;
   /** Voorvoegsel en geslachtsnaam. */
   readonly achternaam: string;
+  /** Het voorvoegsel (element 02.30), als de persoonslijst er een heeft. */
+  readonly voorvoegsel?: string;
+  /** De geslachtsnaam zonder voorvoegsel (element 02.40). */
+  readonly geslachtsnaam: string;
+  /** De geslachtsaanduiding van de persoonslijst (element 04.10: M, V of O), uitgeschreven. */
+  readonly geslacht: 'man' | 'vrouw' | 'onbekend';
   /** JJJJ-MM-DD */
   readonly geboortedatum: string;
   readonly straat: string;
-  /** Huisnummer, met de huisletter erachter als de persoonslijst er een heeft [A]: ons contract heeft één veld. */
+  /** Huisnummer, met de huisletter erachter als de persoonslijst er een heeft: zo tonen we het. */
   readonly huisnummer: string;
+  /** Het huisnummer (element 11.20) en de huisletter (element 11.30) los, voor het ketenbericht (R-031). */
+  readonly huisnummerGetal: number;
+  readonly huisletter?: string;
   /** Zoals in de testset: zonder spatie. */
   readonly postcode: string;
   readonly woonplaats: string;
@@ -61,9 +70,13 @@ export const TESTINWONERS = {
     bsn: '999990329',
     voornamen: 'Kees',
     achternaam: 'de Hoop',
+    voorvoegsel: 'de',
+    geslachtsnaam: 'Hoop',
+    geslacht: 'man',
     geboortedatum: '1967-04-19',
     straat: 'Groenewegje',
     huisnummer: '135',
+    huisnummerGetal: 135,
     postcode: '2515LR',
     woonplaats: "'s-Gravenhage",
   },
@@ -74,10 +87,49 @@ export const TESTINWONERS = {
     bsn: '999995236',
     voornamen: 'Marieke',
     achternaam: 'Zaal',
+    geslachtsnaam: 'Zaal',
+    geslacht: 'vrouw',
     geboortedatum: '1962-05-20',
     straat: 'Javastraat',
     huisnummer: '219B',
+    huisnummerGetal: 219,
+    huisletter: 'B',
     postcode: '2585AK',
+    woonplaats: "'s-Gravenhage",
+  },
+  // De ouders van Kyona (TESTKINDEREN), voor Jeugd (R-039 in docs/context/jeugd/regels.md): gescheiden, elk op een
+  // eigen adres. Karolien heeft als enige het gezag, Karel niet.
+  karolien: {
+    gemeente: 'vlietdorp',
+    persoonslijst: 'Lg01_063',
+    gemeentecode: '0518',
+    bsn: '999999011',
+    voornamen: 'Karolien',
+    achternaam: 'Kozijn',
+    geslachtsnaam: 'Kozijn',
+    geslacht: 'vrouw',
+    geboortedatum: '1988-04-01',
+    straat: 'Turfmarkt',
+    huisnummer: '21a',
+    huisnummerGetal: 21,
+    huisletter: 'a',
+    postcode: '2511CA',
+    woonplaats: "'s-Gravenhage",
+  },
+  karel: {
+    gemeente: 'vlietdorp',
+    persoonslijst: 'Lg01_055',
+    gemeentecode: '0518',
+    bsn: '999998900',
+    voornamen: 'Karel',
+    achternaam: 'Kornelissen',
+    geslachtsnaam: 'Kornelissen',
+    geslacht: 'man',
+    geboortedatum: '1980-04-01',
+    straat: 'Turfmarkt',
+    huisnummer: '21',
+    huisnummerGetal: 21,
+    postcode: '2511CA',
     woonplaats: "'s-Gravenhage",
   },
   anita: {
@@ -87,9 +139,13 @@ export const TESTINWONERS = {
     bsn: '999992958',
     voornamen: 'Anita',
     achternaam: 'van Buren',
+    voorvoegsel: 'van',
+    geslachtsnaam: 'Buren',
+    geslacht: 'vrouw',
     geboortedatum: '1969-12-15',
     straat: 'Bijlmerplein',
     huisnummer: '550',
+    huisnummerGetal: 550,
     postcode: '1102DS',
     woonplaats: 'Amsterdam',
   },
@@ -109,9 +165,12 @@ export const NAAMGENOTEN = {
     bsn: '999990500',
     voornamen: 'Paula',
     achternaam: 'Prins',
+    geslachtsnaam: 'Prins',
+    geslacht: 'vrouw',
     geboortedatum: '1962-05-28',
     straat: 'Looijerstraat',
     huisnummer: '13',
+    huisnummerGetal: 13,
     postcode: '2512CK',
     woonplaats: "'s-Gravenhage",
   },
@@ -122,10 +181,39 @@ export const NAAMGENOTEN = {
     bsn: '999995406',
     voornamen: 'Paula',
     achternaam: 'Prins',
+    geslachtsnaam: 'Prins',
+    geslacht: 'vrouw',
     geboortedatum: '1962-05-28',
     straat: 'Binckhorstlaan',
     huisnummer: '7B',
+    huisnummerGetal: 7,
+    huisletter: 'B',
     postcode: '2516BA',
+    woonplaats: "'s-Gravenhage",
+  },
+} as const satisfies Readonly<Record<string, Testinwoner>>;
+
+/**
+ * Kinderen uit de testset. Ze loggen niet in; een ouder handelt voor hen (R-039 in docs/context/jeugd/regels.md). Kyona is
+ * het kind van Karolien en Karel en woont bij Karolien. [F] B-030, Lg01_064: "ouders gescheiden, moeder gezag vóór
+ * scheiding", met als indicatie gezag dat de tweede ouder het heeft; dat is Karolien.
+ */
+export const TESTKINDEREN = {
+  kyona: {
+    gemeente: 'vlietdorp',
+    persoonslijst: 'Lg01_064',
+    gemeentecode: '0518',
+    bsn: '999999023',
+    voornamen: 'Kyona',
+    achternaam: 'Kornelissen',
+    geslachtsnaam: 'Kornelissen',
+    geslacht: 'vrouw',
+    geboortedatum: '2019-04-01',
+    straat: 'Turfmarkt',
+    huisnummer: '21a',
+    huisnummerGetal: 21,
+    huisletter: 'a',
+    postcode: '2511CA',
     woonplaats: "'s-Gravenhage",
   },
 } as const satisfies Readonly<Record<string, Testinwoner>>;

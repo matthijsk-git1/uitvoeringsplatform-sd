@@ -1,13 +1,13 @@
 import type { AuditRegel } from '../../audit/audittrail.js';
 import type { GemeenteId } from '../../gemeente/gemeente.js';
-import { MeldingBezet } from '../../wmo-melding/application/melding-bezet.js';
-import type { Teamrol } from '../../wmo-melding/domain/team.js';
+import { MeldingBezet } from '../../bezet/melding-bezet.js';
+import type { RolInTeam } from '../../autorisatie/domain/teamrollen.js';
 import type { Beheeropslag, Beheertransacties, MedewerkerRij, TeamRij } from './poorten.js';
 
 /** De stand van één gemeente in het geheugen. Synthetisch. */
 export interface Stand {
   teams: TeamRij[];
-  leden: { team: string; medewerker: string; rol: Teamrol }[];
+  leden: { team: string; medewerker: string; rol: RolInTeam }[];
   medewerkers: MedewerkerRij[];
   /** Per `team|medewerker` het aantal meldingen dat niet is afgerond. */
   open: Record<string, number>;
@@ -58,14 +58,14 @@ export class GeheugenBeheeropslag implements Beheertransacties {
           .map((l) => ({ ...l, naam: s.medewerkers.find((m) => m.id === l.medewerker)?.naam ?? null })),
       medewerkers: async () => s.medewerkers.map((m) => ({ ...m })),
       medewerker: async (id) => s.medewerkers.find((m) => m.id === id),
-      openMeldingen: async (team, medewerker) => s.open[`${team}|${medewerker}`] ?? 0,
+      openWerk: async (team, medewerker) => s.open[`${team}|${medewerker}`] ?? 0,
       maakTeam: async (team) => {
         eis(`team:${team.id}`);
         s.teams.push({ ...team });
       },
       hernoemTeam: async (team) => {
         eis(`team:${team.id}`);
-        s.teams = s.teams.map((t) => (t.id === team.id ? { ...team } : t));
+        s.teams = s.teams.map((t) => (t.id === team.id ? { ...t, naam: team.naam } : t));
       },
       voegLidToe: async (team, medewerker, rol) => {
         eis(`team:${team}`);

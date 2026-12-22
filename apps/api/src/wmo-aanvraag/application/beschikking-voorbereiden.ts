@@ -1,8 +1,8 @@
 import type { AuditRegel } from '../../audit/audittrail.js';
-import { auditInNieuweTransactie, metAuditBijBezet } from '../../wmo-melding/application/melding-bezet.js';
+import { auditInNieuweTransactie, metAuditBijBezet } from '../../bezet/melding-bezet.js';
 import { MeldingNietGevonden } from '../../wmo-melding/application/melding-inzien.js';
 import { magBehandelen, type Medewerker } from '../../wmo-melding/application/poorten.js';
-import type { Doel } from '../../wmo-melding/domain/doel.js';
+import type { Doel } from '../../autorisatie/domain/doel.js';
 import type { Voorziening } from '../domain/aanvraag.js';
 import {
   type Conceptinvoer,
@@ -13,7 +13,7 @@ import {
   type VasteBlokken,
   zelfdeInhoud,
 } from '../domain/conceptbeschikking.js';
-import type { Beschikkingopslag, Beschikkingtransacties } from './beschikkingopslag.js';
+import type { BerichtInOverzicht, Beschikkingopslag, Beschikkingtransacties } from './beschikkingopslag.js';
 import {
   type AanvraagInBeschikking,
   aanvraagInBeschikking,
@@ -48,15 +48,41 @@ export type BeschikkingVoorDeConsulent =
       readonly stand: Stand | null;
       readonly vast: VasteBlokken;
       readonly concept: ConceptInBeschikking | null;
-      /** De reden van de laatste toets, als die terugstuurde (R-029, V-E20). */
+      /** De reden van de laatste toets, als die terugstuurde (R-029, GC-148). */
       readonly teruggestuurd: { readonly reden: string; readonly op: string } | null;
+      /** Na het bekendmaken: de toewijzing voor de aanbieder en hoe haar berichten ervoor staan (R-031, R-032). */
+      readonly toewijzing: ToewijzingInBeschikking | null;
     };
+
+/**
+ * De toewijzing zoals de consulent haar bij de zaak ziet (stap C6): het nummer, de naam van de aanbieder (een
+ * organisatie), en per bericht de aanleiding, wanneer het is gemaakt en de afgeleide stand. Geen XML, geen
+ * berichtidentificatie en niets van de cliënt.
+ */
+export interface ToewijzingInBeschikking {
+  readonly toewijzingsnummer: number;
+  readonly aanbieder: string;
+  /** Niet null: de toewijzing gaat niet via het berichtenverkeer (OP003); er zijn dan geen berichten. */
+  readonly redenNietViaBerichtenverkeer: string | null;
+  readonly berichten: readonly BerichtInOverzicht[];
+}
 
 /** Vaste velden, ook genest; een test bewaakt dat er niets bij komt (zoals ADR-0024 P6). */
 export const BESCHIKKING_CONSULENT_VELDEN = {
-  beschikking: ['aanvraag', 'toets', 'stand', 'vast', 'concept', 'teruggestuurd'],
+  beschikking: ['aanvraag', 'toets', 'stand', 'vast', 'concept', 'teruggestuurd', 'toewijzing'],
+  toewijzing: ['toewijzingsnummer', 'aanbieder', 'redenNietViaBerichtenverkeer', 'berichten'],
+  bericht: ['aanleiding', 'gemaaktOp', 'stand', 'retourcodes'],
   aanvraag: ['id', 'melding', 'aanvraagdatum', 'weg', 'voorziening', 'beslistermijn'],
-  concept: ['versie', 'motivering', 'ingangsdatum', 'einddatum', 'omvang', 'opgeslagenOp', 'ontbreekt'],
+  concept: [
+    'versie',
+    'motivering',
+    'ingangsdatum',
+    'einddatum',
+    'omvang',
+    'redenNietViaBerichtenverkeer',
+    'opgeslagenOp',
+    'ontbreekt',
+  ],
   teruggestuurd: ['reden', 'op'],
 } as const;
 
@@ -106,7 +132,7 @@ export class BeschikkingVoorbereiden {
     });
   }
 
-  /** Slaat een versie van het concept op; onvolledig mag (V-E18). Dezelfde inhoud nog eens voegt geen versie toe. */
+  /** Slaat een versie van het concept op; onvolledig mag (GC-146). Dezelfde inhoud nog eens voegt geen versie toe. */
   async opslaan(medewerker: Medewerker, melding: string, invoer: Conceptinvoer): Promise<BeschikkingVoorDeConsulent> {
     const tijdstip = this.nu();
     return this.#schrijvend(medewerker, melding, async (opslag, dossier) => {
@@ -119,6 +145,14 @@ export class BeschikkingVoorbereiden {
           opgeslagenDoor: medewerker.id,
           opgeslagenOp: tijdstip,
         });
+        // R-031 (B-002 OP003; GC-160): "niet via het berichtenverkeer" zetten is een eigen handeling in de audit. De
+        // reden zelf staat niet in de auditregel.
+        const reden = toets.inhoud.redenNietViaBerichtenverkeer;
+        if (reden !== null && reden !== (dossier.laatste?.redenNietViaBerichtenverkeer ?? null)) {
+          await opslag.schrijfAudit(
+            this.#regel(medewerker)('niet via het berichtenverkeer', 'beschikking', dossier.aanvraag.id),
+          );
+        }
       }
       return undefined;
     });
@@ -212,6 +246,25 @@ export class BeschikkingVoorbereiden {
         dossier.teruggestuurd === undefined
           ? null
           : { reden: dossier.teruggestuurd.reden ?? '', op: dossier.teruggestuurd.op },
+      toewijzing: dossier.stand === 'bekendgemaakt' ? await this.#toewijzing(opslag, dossier) : null,
+    };
+  }
+
+  /** Veld voor veld (ADR-0024, aanvulling 2026-12-03); null als er (nog) geen toewijzing is. */
+  async #toewijzing(opslag: Beschikkingopslag, dossier: Dossier): Promise<ToewijzingInBeschikking | null> {
+    const toewijzing = await opslag.toewijzingBij(dossier.aanvraag.melding);
+    if (toewijzing === undefined) return null;
+    const berichten = await opslag.berichtstandenVan(toewijzing.id);
+    return {
+      toewijzingsnummer: toewijzing.toewijzingsnummer,
+      aanbieder: (await opslag.naamVanAanbieder(toewijzing.aanbieder)) ?? '',
+      redenNietViaBerichtenverkeer: toewijzing.redenNietViaBerichtenverkeer,
+      berichten: berichten.map(({ aanleiding, gemaaktOp, stand, retourcodes }) => ({
+        aanleiding,
+        gemaaktOp,
+        stand,
+        retourcodes: [...retourcodes],
+      })),
     };
   }
 

@@ -1,0 +1,450 @@
+import { beforeEach, describe, expect, it } from 'vitest';
+import { parseGemeente } from '../../gemeente/gemeente.js';
+import { GesimuleerdeBrp, SYNTHETISCHE_BRP } from '../../personen/adapters/gesimuleerde-brp.js';
+import { type Gezagsaanwijzing, NagebootsteGezagsbron } from '../../personen/adapters/nagebootste-gezagsbron.js';
+import { TESTINWONERS, TESTKINDEREN } from '../../personen/adapters/testinwoners.js';
+import type { Gezagsbron } from '../../personen/application/gezagsbron.js';
+import { GeenInwoner, type Inwoner } from '../../personen/application/inwoner.js';
+import type { NieuwePersoon } from '../../personen/application/personenopslag.js';
+import { GEZAGSANTWOORDEN } from '../../personen/domain/gezag.js';
+import { parseBsn } from '../../personen/domain/koppelen.js';
+import { HmacKindsleutels } from '../adapters/kindsleutel.js';
+import { EIGEN_JEUGDAANVRAAG_VELDEN, EigenJeugdaanvragen } from './eigen-jeugdaanvragen.js';
+import { GeheugenJeugdopslag } from './geheugen-jeugdopslag.testhulp.js';
+import { JeugdaanvraagGeweigerd, JeugdhulpAanvragen } from './jeugdhulp-aanvragen.js';
+import { KinderenToetsen, NietBeschikbaar } from './kinderen-toetsen.js';
+import { KIND_VELDEN, KinderenTonen } from './kinderen-tonen.js';
+
+// R-037 tot en met R-039 De route van de ouder (docs/context/jeugd/regels.md), met de concept-cases V-J1, V-J3, V-J4, V-J5,
+// V-J7, V-J8 en V-J23 uit docs/context/jeugd/wacht-op-plan/. De cases noemen verzonnen personen; hier spelen de personen uit
+// de testset (B-030): Karolien heeft het gezag over Kyona, Karel niet.
+const namen = ['vlietdorp', 'heuvelstad'];
+const VLIETDORP = parseGemeente('vlietdorp', namen);
+const HEUVELSTAD = parseGemeente('heuvelstad', namen);
+const KYONA = TESTKINDEREN.kyona;
+const KIND = KYONA.persoonslijst;
+const HULPVRAAG = 'Kyona slaapt slecht MERKWOORD';
+
+const inwoner = (account: 'karolien' | 'karel', gemeente = VLIETDORP): Inwoner => ({
+  id: `sub-${account}`,
+  gemeente,
+  rollen: ['inwoner'],
+  bsn: parseBsn(TESTINWONERS[account].bsn),
+});
+const KAROLIEN = inwoner('karolien');
+const KAREL = inwoner('karel');
+
+let opslag: GeheugenJeugdopslag;
+let aanwijzing: Gezagsaanwijzing | undefined;
+let nu: string;
+let teller: number;
+let kinderen: KinderenTonen;
+let aanvragen: JeugdhulpAanvragen;
+let eigen: EigenJeugdaanvragen;
+
+const drager = (...accounts: ('karolien' | 'karel')[]) => accounts.map((a) => TESTINWONERS[a].persoonslijst);
+const zeg = (antwoord: Gezagsaanwijzing['antwoord'], ...accounts: ('karolien' | 'karel')[]) => {
+  aanwijzing = { kind: KIND, antwoord, gezagsdragers: drager(...accounts) };
+};
+const persoonsrij = (id: string, wie: 'karolien' | 'karel' | 'kyona'): NieuwePersoon => {
+  const p = wie === 'kyona' ? KYONA : TESTINWONERS[wie];
+  return {
+    id,
+    bsn: parseBsn(p.bsn),
+    bsnHerkomst: 'h',
+    voornamen: p.voornamen,
+    achternaam: p.achternaam,
+    geboortedatum: p.geboortedatum,
+    straat: null,
+    huisnummer: p.huisnummer,
+    postcode: p.postcode,
+    woonplaats: null,
+    gegevensHerkomst: 'h',
+  };
+};
+
+beforeEach(() => {
+  opslag = new GeheugenJeugdopslag();
+  aanwijzing = undefined;
+  nu = '2027-02-08T09:00:00.000Z';
+  teller = 0;
+  const nagebootst = new NagebootsteGezagsbron(async (gemeente) =>
+    aanwijzing !== undefined && gemeente === VLIETDORP ? [aanwijzing] : [],
+  );
+  const buitenTransactie = async <T>(vraag: () => Promise<T>): Promise<T> => {
+    expect(opslag.inTransactie, 'de bron wordt buiten een transactie gevraagd').toBe(false);
+    return vraag();
+  };
+  const bron: Gezagsbron = {
+    naam: nagebootst.naam,
+    gezagOver: (g, kind) => buitenTransactie(() => nagebootst.gezagOver(g, kind)),
+    kinderenVan: (g, ouder) => buitenTransactie(() => nagebootst.kinderenVan(g, ouder)),
+  };
+  const brp = new GesimuleerdeBrp(SYNTHETISCHE_BRP);
+  const sleutels = new HmacKindsleutels('een synthetisch geheim van genoeg tekens');
+  const nieuwId = () => String((teller += 1));
+  const toets = new KinderenToetsen(bron, brp, opslag, nieuwId);
+  kinderen = new KinderenTonen(toets, opslag, sleutels, () => nu);
+  aanvragen = new JeugdhulpAanvragen(toets, opslag, sleutels, brp, () => nu, nieuwId);
+  eigen = new EigenJeugdaanvragen(toets, opslag, () => nu);
+});
+
+const sleutelVanKyona = async (): Promise<string> => (await kinderen.toon(KAROLIEN))[0]?.sleutel ?? '';
+const invoer = (kind: string) => ({
+  kind,
+  voorziening: 'jeugdhulp-ambulant',
+  hulpvraag: HULPVRAAG,
+  instemmingPortaal: true,
+});
+/** Karolien vraagt aan; daarna een lege audit en geen vaststellingen, zodat een test alleen het vervolg ziet. */
+async function aangevraagd(): Promise<{ id: string; ouder: string; jeugdige: string }> {
+  const { id } = await aanvragen.vraagAan(KAROLIEN, invoer(await sleutelVanKyona()));
+  const wie = (bsn: string) => opslag.personen.find((p) => p.bsn === bsn)?.id ?? '';
+  opslag.audit = [];
+  opslag.vaststellingen = [];
+  return { id, ouder: wie(KAROLIEN.bsn), jeugdige: wie(KYONA.bsn) };
+}
+const regels = () => opslag.audit.map(({ regel }) => regel);
+const uitkomsten = () => opslag.vaststellingen.map((v) => [v.handeling, v.antwoord, v.uitkomst]);
+
+describe('de kinderen van een ouder', () => {
+  it('Karolien ziet Kyona met voornaam en leeftijd, en verder niets', async () => {
+    const [kind, ...rest] = await kinderen.toon(KAROLIEN);
+
+    expect(rest).toEqual([]);
+    expect(kind).toEqual({ sleutel: expect.any(String), voornaam: 'Kyona', leeftijd: 7 });
+    expect(Object.keys(kind ?? {}).sort()).toEqual([...KIND_VELDEN].sort());
+  });
+
+  it('kijken legt niemand vast in de administratie; wel één auditregel met de inlog', async () => {
+    await kinderen.toon(KAROLIEN);
+
+    expect(opslag.personen).toEqual([]);
+    expect(opslag.vaststellingen).toEqual([]);
+    expect(regels()).toEqual([
+      {
+        actor: 'sub-karolien',
+        actortype: 'inlog',
+        handeling: 'kinderen raadplegen',
+        objecttype: 'inlog',
+        objectId: 'sub-karolien',
+        doel: 'jeugd zaak volgen',
+      },
+    ]);
+  });
+
+  it('Karel, een andere gemeente en een bron die zwijgt geven dezelfde lege lijst (V-J5, V-J23, V-J4)', async () => {
+    expect(await kinderen.toon(KAREL)).toEqual([]);
+    expect(await kinderen.toon(inwoner('karolien', HEUVELSTAD))).toEqual([]);
+    zeg('niet bereikbaar', 'karolien');
+    expect(await kinderen.toon(KAROLIEN)).toEqual([]);
+  });
+
+  it('vanaf de twaalfde verjaardag niet meer (V-J8)', async () => {
+    nu = '2031-03-31T09:00:00.000Z';
+    expect(await kinderen.toon(KAROLIEN)).toHaveLength(1);
+    nu = '2031-04-01T09:00:00.000Z';
+    expect(await kinderen.toon(KAROLIEN)).toEqual([]);
+  });
+
+  it('kent de gemeente beiden al, dan ook een regel namens het kind en de vaststelling', async () => {
+    const { ouder, jeugdige } = await aangevraagd();
+    await kinderen.toon(KAROLIEN);
+
+    expect(regels()[1]).toEqual({
+      actor: ouder,
+      actortype: 'persoon',
+      handeling: 'raadplegen',
+      objecttype: 'persoon',
+      objectId: jeugdige,
+      doel: 'jeugd zaak volgen',
+      namens: jeugdige,
+    });
+    expect(uitkomsten()).toEqual([['kinderen tonen', 'eenhoofdig ouderlijk gezag', 'bevoegd']]);
+  });
+
+  it('zonder de rol inwoner: niets gevraagd en niets geschreven', async () => {
+    await expect(kinderen.toon({ ...KAROLIEN, rollen: ['consulent'] })).rejects.toBeInstanceOf(GeenInwoner);
+    expect(opslag.audit).toEqual([]);
+  });
+});
+
+describe('jeugdhulp aanvragen', () => {
+  it('V-J1: Karolien vraagt aan; aanvraag, betrokkenen, vaststelling en audit in één keer', async () => {
+    const sleutel = await sleutelVanKyona();
+    opslag.audit = [];
+    const antwoord = await aanvragen.vraagAan(KAROLIEN, invoer(sleutel));
+
+    expect(antwoord.ontvangstbevestiging).toMatchObject({
+      datumVanOntvangst: '2027-02-08',
+      beslissing: { einddatum: '2027-04-05' },
+    });
+    expect(opslag.aanvragen).toEqual([
+      {
+        id: antwoord.id,
+        team: 'team-jeugd',
+        ontvangenOp: nu,
+        datumVanOntvangst: '2027-02-08',
+        voorziening: 'jeugdhulp-ambulant',
+        hulpvraag: HULPVRAAG,
+        instemmingPortaalOp: nu,
+      },
+    ]);
+    const id = (bsn: string) => opslag.personen.find((p) => p.bsn === bsn)?.id;
+    expect(opslag.betrokkenheden.map(({ rol, persoon }) => [rol, persoon])).toEqual([
+      ['jeugdige', id(KYONA.bsn)],
+      ['aanvrager', id(KAROLIEN.bsn)],
+    ]);
+    expect(opslag.betrokkenheden.map((b) => opslag.herkomsten.get(b.koppelherkomst))).toEqual(['brp', 'digid']);
+    expect(opslag.vaststellingen).toEqual([
+      {
+        id: expect.stringMatching(/^JV-/),
+        ouder: id(KAROLIEN.bsn),
+        jeugdige: id(KYONA.bsn),
+        aanvraag: antwoord.id,
+        handeling: 'aanvragen',
+        bron: 'nagebootste gezagsbron',
+        antwoord: 'eenhoofdig ouderlijk gezag',
+        uitkomst: 'bevoegd',
+        tijdstip: nu,
+      },
+    ]);
+    expect(regels().at(-1)).toEqual({
+      actor: id(KAROLIEN.bsn),
+      actortype: 'persoon',
+      handeling: 'aanvragen',
+      objecttype: 'jeugdaanvraag',
+      objectId: antwoord.id,
+      doel: 'jeugdhulp aanvragen',
+      namens: id(KYONA.bsn),
+    });
+  });
+
+  it('zonder instemming staat er geen instemming', async () => {
+    await aanvragen.vraagAan(KAROLIEN, { ...invoer(await sleutelVanKyona()), instemmingPortaal: false });
+    expect(opslag.aanvragen[0]?.instemmingPortaalOp).toBeNull();
+  });
+
+  it('de datum van ontvangst is de dag in Nederlandse tijd', async () => {
+    nu = '2027-02-08T23:30:00.000Z';
+    await aanvragen.vraagAan(KAROLIEN, invoer(await sleutelVanKyona()));
+    expect(opslag.aanvragen[0]?.datumVanOntvangst).toBe('2027-02-09');
+  });
+
+  it('JG-I8: het antwoord is hetzelfde als de gemeente beiden al kent, en er komt geen persoon bij', async () => {
+    const zonder = await aanvragen.vraagAan(KAROLIEN, invoer(await sleutelVanKyona()));
+    opslag = Object.assign(opslag, new GeheugenJeugdopslag());
+    opslag.personen = [persoonsrij('P-wmo', 'karolien'), persoonsrij('P-kind', 'kyona')];
+    const met = await aanvragen.vraagAan(KAROLIEN, invoer(await sleutelVanKyona()));
+
+    expect(Object.keys(met).sort()).toEqual(Object.keys(zonder).sort());
+    expect(met.ontvangstbevestiging).toEqual(zonder.ontvangstbevestiging);
+    expect(met.id).toMatch(/^JA-/);
+    expect(opslag.personen).toHaveLength(2);
+    expect(opslag.betrokkenheden.map((b) => b.persoon)).toEqual(['P-kind', 'P-wmo']);
+  });
+
+  it('maakt een ander dezelfde persoon tegelijk aan, dan slaagt de tweede poging met die persoon (RG2)', async () => {
+    opslag.tegelijkAangemaakt = persoonsrij('P-wmo', 'karolien');
+    await aanvragen.vraagAan(KAROLIEN, invoer(await sleutelVanKyona()));
+
+    expect(opslag.aanvragen).toHaveLength(1);
+    expect(opslag.betrokkenheden.find((b) => b.rol === 'aanvrager')?.persoon).toBe('P-wmo');
+  });
+
+  const ANTWOORDEN: readonly (readonly [Gezagsaanwijzing['antwoord'], readonly ('karolien' | 'karel')[], boolean])[] = [
+    ['eenhoofdig ouderlijk gezag', ['karolien'], true],
+    ['gezamenlijk ouderlijk gezag', ['karolien', 'karel'], true],
+    ['gezamenlijk gezag', ['karolien'], false],
+    ['voogdij', ['karolien'], false],
+    ['niet te bepalen', [], false],
+    ['tijdelijk geen gezag', [], false],
+    ['eenhoofdig ouderlijk gezag', ['karel'], false],
+    ['niet bereikbaar', ['karolien'], false],
+  ];
+
+  it.each(ANTWOORDEN)('V-J3, V-J4: zegt de bron nu "%s" bij %j, dan mag het: %s', async (antwoord, bij, mag) => {
+    const sleutel = await sleutelVanKyona();
+    zeg(antwoord, ...bij);
+    const poging = aanvragen.vraagAan(KAROLIEN, invoer(sleutel));
+
+    if (mag) await expect(poging).resolves.toBeDefined();
+    else await expect(poging).rejects.toBeInstanceOf(NietBeschikbaar);
+    expect(opslag.aanvragen).toHaveLength(mag ? 1 : 0);
+    expect(opslag.personen).toHaveLength(mag ? 2 : 0);
+    if (!mag) expect(regels().at(-1)?.handeling).toBe('aanvragen geweigerd');
+  });
+
+  it('de tabel hierboven noemt elk antwoord van de bron', () => {
+    expect(new Set(ANTWOORDEN.map(([a]) => a))).toEqual(new Set([...GEZAGSANTWOORDEN, 'niet bereikbaar']));
+  });
+
+  it('JG-S2: Karel met de sleutel van Karolien, of een verzonnen sleutel: hetzelfde en niets opgeslagen', async () => {
+    const sleutel = await sleutelVanKyona();
+    const fouten = [];
+    for (const [wie, kind] of [
+      [KAREL, sleutel],
+      [KAREL, 'verzonnen'],
+      [KAROLIEN, 'verzonnen'],
+    ] as const) {
+      fouten.push(await aanvragen.vraagAan(wie, invoer(kind)).catch((f: unknown) => f));
+    }
+
+    expect(fouten).toEqual([new NietBeschikbaar(), new NietBeschikbaar(), new NietBeschikbaar()]);
+    expect(opslag.aanvragen).toEqual([]);
+    expect(opslag.personen).toEqual([]);
+  });
+
+  it('V-J4, V-J7: na een eerdere aanvraag legt een weigering vast wat de bron zei, namens het kind', async () => {
+    const sleutel = await sleutelVanKyona();
+    const { ouder, jeugdige } = await aangevraagd();
+    zeg('niet bereikbaar', 'karolien');
+    await expect(aanvragen.vraagAan(KAROLIEN, invoer(sleutel))).rejects.toBeInstanceOf(NietBeschikbaar);
+    zeg('eenhoofdig ouderlijk gezag', 'karel');
+    await expect(aanvragen.vraagAan(KAROLIEN, invoer(sleutel))).rejects.toBeInstanceOf(NietBeschikbaar);
+
+    expect(uitkomsten()).toEqual([
+      ['aanvragen', 'bron niet bereikbaar', 'bron niet bereikbaar'],
+      ['aanvragen', 'eenhoofdig ouderlijk gezag', 'niet bevoegd'],
+    ]);
+    expect(regels().map((r) => [r.actor, r.handeling, r.namens])).toEqual([
+      [ouder, 'aanvragen geweigerd', jeugdige],
+      [ouder, 'aanvragen geweigerd', jeugdige],
+    ]);
+    expect(opslag.aanvragen).toHaveLength(1);
+  });
+
+  it('een voorziening buiten de lijst en een gemeente zonder Jeugdteam: geweigerd met een reden, niets opgeslagen', async () => {
+    const sleutel = await sleutelVanKyona();
+    await expect(aanvragen.vraagAan(KAROLIEN, { ...invoer(sleutel), voorziening: 'verblijf' })).rejects.toEqual(
+      new JeugdaanvraagGeweigerd('onbekende voorziening'),
+    );
+    opslag.team = undefined;
+    await expect(aanvragen.vraagAan(KAROLIEN, invoer(sleutel))).rejects.toEqual(
+      new JeugdaanvraagGeweigerd('gemeente niet ingesteld'),
+    );
+
+    expect(opslag.aanvragen).toEqual([]);
+    expect(opslag.personen).toEqual([]);
+    expect(regels().map((r) => r.handeling)).toEqual([
+      'kinderen raadplegen',
+      'aanvragen geweigerd',
+      'aanvragen geweigerd',
+    ]);
+  });
+});
+
+describe('de eigen aanvragen', () => {
+  it('Karolien ziet haar aanvraag in de lijst en in het geheel', async () => {
+    const { id, ouder, jeugdige } = await aangevraagd();
+
+    expect(await eigen.bekijk(KAROLIEN)).toEqual([
+      {
+        id,
+        voornaam: 'Kyona',
+        voorziening: 'ambulante jeugdhulp',
+        datumVanOntvangst: '2027-02-08',
+        beslissing: { einddatum: '2027-04-05', uitleg: expect.stringContaining('5 april 2027') },
+      },
+    ]);
+    const heel = await eigen.inzien(KAROLIEN, id);
+    expect(heel).toMatchObject({ id, hulpvraag: HULPVRAAG, instemmingPortaal: true });
+    expect(Object.keys(heel).sort()).toEqual([...EIGEN_JEUGDAANVRAAG_VELDEN].sort());
+    expect(regels()).toEqual(
+      [1, 2].map(() => ({
+        actor: ouder,
+        actortype: 'persoon',
+        handeling: 'raadplegen',
+        objecttype: 'jeugdaanvraag',
+        objectId: id,
+        doel: 'jeugd zaak volgen',
+        namens: jeugdige,
+      })),
+    );
+  });
+
+  it('wie niets aanvroeg, krijgt een lege lijst zonder dat de bron iets gevraagd wordt', async () => {
+    expect(await eigen.bekijk(KAREL)).toEqual([]);
+    expect(opslag.audit).toEqual([]);
+  });
+
+  it('V-J5: Karel krijgt op het echte nummer hetzelfde als op een nummer dat niet bestaat', async () => {
+    const { id, jeugdige } = await aangevraagd();
+    opslag.personen.push(persoonsrij('P-karel', 'karel'));
+    const echt = await eigen.inzien(KAREL, id).catch((f: unknown) => f);
+    const verzonnen = await eigen.inzien(KAREL, 'JA-bestaat-niet').catch((f: unknown) => f);
+
+    expect(echt).toEqual(new NietBeschikbaar());
+    expect(verzonnen).toEqual(echt);
+    expect(regels().map((r) => [r.actor, r.handeling, r.objectId, r.namens])).toEqual([
+      ['P-karel', 'raadplegen geweigerd', id, jeugdige],
+      ['P-karel', 'raadplegen geweigerd', 'JA-bestaat-niet', undefined],
+    ]);
+    expect(uitkomsten()).toEqual([['raadplegen', 'eenhoofdig ouderlijk gezag', 'niet bevoegd']]);
+  });
+
+  it('[P] een andere ouder met gezag die niet aanvroeg, ziet de aanvraag in deze stap niet', async () => {
+    const { id } = await aangevraagd();
+    zeg('gezamenlijk ouderlijk gezag', 'karolien', 'karel');
+
+    await expect(eigen.inzien(KAREL, id)).rejects.toBeInstanceOf(NietBeschikbaar);
+    await expect(eigen.inzien(KAROLIEN, id)).resolves.toMatchObject({ id });
+  });
+
+  it.each(['niet bereikbaar', 'eenhoofdig ouderlijk gezag'] as const)(
+    'V-J4, V-J7: zegt de bron daarna "%s" bij Karel, dan ziet Karolien niets meer',
+    async (antwoord) => {
+      const { id, ouder } = await aangevraagd();
+      zeg(antwoord, 'karel');
+
+      expect(await eigen.bekijk(KAROLIEN)).toEqual([]);
+      await expect(eigen.inzien(KAROLIEN, id)).rejects.toEqual(new NietBeschikbaar());
+      expect(regels().map((r) => [r.actor, r.handeling])).toEqual([
+        [ouder, 'raadplegen geweigerd'],
+        [ouder, 'raadplegen geweigerd'],
+      ]);
+      expect(opslag.vaststellingen).toHaveLength(2);
+    },
+  );
+
+  it('V-J23: hetzelfde nummer in een andere gemeente bestaat daar niet', async () => {
+    const { id } = await aangevraagd();
+    const daar = new GeheugenJeugdopslag();
+    const toets = new KinderenToetsen(
+      new NagebootsteGezagsbron(),
+      new GesimuleerdeBrp(SYNTHETISCHE_BRP),
+      daar,
+      () => 'x',
+    );
+    const poging = new EigenJeugdaanvragen(toets, daar, () => nu).inzien(inwoner('karolien', HEUVELSTAD), id);
+
+    await expect(poging).rejects.toBeInstanceOf(NietBeschikbaar);
+    expect(daar.audit.map(({ gemeente, regel }) => [gemeente, regel.handeling])).toEqual([
+      [HEUVELSTAD, 'raadplegen geweigerd'],
+    ]);
+    expect(regels()).toEqual([]);
+  });
+
+  it('een jeugdige die zelf is ingelogd, is geen ouder: niet beschikbaar, zonder vaststelling', async () => {
+    const { id } = await aangevraagd();
+    const kyona: Inwoner = { ...KAROLIEN, id: 'sub-kyona', bsn: parseBsn(KYONA.bsn) };
+
+    await expect(eigen.inzien(kyona, id)).rejects.toBeInstanceOf(NietBeschikbaar);
+    expect(opslag.vaststellingen).toEqual([]);
+    expect(regels()).toHaveLength(1);
+  });
+});
+
+describe('wat nergens terechtkomt', () => {
+  it('JG-I9: geen hulpvraag, naam of BSN in een auditregel, vaststelling of fout', async () => {
+    const sleutel = await sleutelVanKyona();
+    const { id } = await aanvragen.vraagAan(KAROLIEN, invoer(sleutel));
+    await eigen.inzien(KAROLIEN, id);
+    const fout = await aanvragen.vraagAan(KAREL, invoer(sleutel)).catch((f: unknown) => String(f));
+
+    const alles = JSON.stringify([opslag.audit, opslag.vaststellingen, fout]);
+    for (const geheim of ['MERKWOORD', KYONA.bsn, KAROLIEN.bsn, KAREL.bsn, 'Kyona', 'Kozijn', 'Kornelissen']) {
+      expect(alles).not.toContain(geheim);
+    }
+  });
+});

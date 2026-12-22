@@ -1,9 +1,9 @@
 import type { Brp } from '../../personen/application/brp.js';
-import type { Doel } from '../domain/doel.js';
-import { toetsDoel } from '../domain/rol-doel.js';
-import { actorVanInwoner, inwonerAlsObject } from './actor-van-inwoner.js';
+import type { Doel } from '../../autorisatie/domain/doel.js';
+import { toetsDoel } from '../../autorisatie/domain/rol-doel.js';
+import { actorVanInwoner, inwonerAlsObject } from '../../personen/application/actor-van-inwoner.js';
 import type { PortaalLezer } from './eigen-zaak-inzien.js';
-import { GeenInwoner, type Inwoner } from './melding-indienen.js';
+import { GeenInwoner, type Inwoner } from '../../personen/application/inwoner.js';
 import type { AuditSchrijver } from './poorten.js';
 
 // De eigen gegevens uit de gesimuleerde BRP, om het meldformulier vooraf in te vullen (P1, flows stap 1;

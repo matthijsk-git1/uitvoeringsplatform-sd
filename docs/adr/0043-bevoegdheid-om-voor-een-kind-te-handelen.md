@@ -1,0 +1,123 @@
+# ADR-0043: De bevoegdheid om voor een kind te handelen
+
+- Status: besloten
+- Datum: 2026-12-22
+- Beslisser: Matthijs (akkoord op 2026-12-22). Dit ADR zegt hoe JB4, JB5, JB6 en het deel over `namens` van JB7 uit
+  `docs/ontwerp/plan-jeugd-als-tweede-domein.md` werken.
+
+## Context
+
+Bij Jeugd handelt een ouder voor een kind. Het platform kent nu alleen "de persoon in het token is de cliënt" (R-007, R-008).
+R-039 en R-040 zeggen wat er moet gelden.
+
+- [F] De BRP API geeft per kind één van zes antwoorden, en kan ook antwoorden over welke kinderen een volwassene gezag heeft
+  (B-067). De poort `Brp` in `personen/application/brp.ts` geeft geen gezag, ouders of kinderen.
+- [F] Er bestaat een voorziening om wettelijk te vertegenwoordigen met de eigen DigiD; begin 2026 was die een pilot (B-068).
+  [Q] Of ze nu beschikbaar is, is niet bevestigd.
+- [F] Een sessie van de BFF duurt langer dan één handeling (ADR-0018). Gezag kan in die tijd veranderen.
+- [F] `audit` heeft geen "namens wie". Een herstel uit een oudere back-up bewaart de auditregels van daarna; een migratie op
+  `audit` is daar eerder op stukgelopen (LES-0014).
+- [F] Een BSN mag niet in een URL, een log of een auditregel (`.claude/rules/security.md`).
+
+## Opties
+
+### 1. Wanneer vragen we het gezag op?
+
+#### Optie 1A: bij elke handeling, via een poort `Gezagsbron`
+- Voor: een verandering werkt bij het volgende verzoek, ook voor mail, download en verzending. [P]
+- Tegen: een extra bevraging per handeling, en zonder bron kan een ouder niets. [F]
+
+#### Optie 1B: bij het inloggen, en bewaren in de sessie
+- Voor: één bevraging. [F]
+- Tegen: wie het gezag verliest, houdt toegang tot het einde van de sessie. Mail en verzending hebben geen sessie. [F]
+
+#### Optie 1C: een machtiging opslaan met een geldigheidsduur
+- Voor: werkt ook als de bron even stil is. [P]
+- Tegen: elke duur is een gok, en in die tijd geeft het systeem een zekerheid die er niet is. [P]
+
+### 2. Hoe kiest de ouder een kind zonder BSN in de URL?
+
+#### Optie 2A: een sleutel die de server uitrekent
+De lijst met kinderen geeft per kind een sleutel: een HMAC over gemeente, ouder en kind, met een geheim van de API. Bij het
+aanvragen vraagt de API de gezagsbron opnieuw en zoekt het kind waarvan de sleutel klopt.
+- Voor: niets opslaan voordat er een aanvraag is, en de verse toets zit er vanzelf in. [P]
+- Voor: de sleutel zegt niets, en werkt niet voor een andere ouder. [P]
+- Tegen: een geheim erbij in elke omgeving. Zonder geheim is een hash over een BSN na te rekenen, dus het moet er zijn. [F]
+
+#### Optie 2B: het kind meteen als persoon opslaan en zijn ID geven
+- Voor: geen geheim. [P]
+- Tegen: legt gegevens vast van een kind voor wie nog niemand iets vroeg. [F] B-020 art. 5 lid 1 onder c
+
+### 3. Hoe leggen we "namens wie" vast?
+
+#### Optie 3A: een kolom `namens` in `audit`, leeg toegestaan
+- Voor: één gebeurtenis, één regel; te vragen op kind. [P]
+- Voor: [F] een proef op 2026-12-22 met deze kolom als extra migratie: `scripts/ci/test-herstel-schema.sh` slaagt, ook voor een
+  back-up van vóór de kolom en van vóór migratie 0006, en een waarde in `namens` van na de back-up staat er na het herstel nog.
+- Tegen: verandert de tabel waar het herstel het gevoeligst voor is. [F]
+
+#### Optie 3B: een zijtabel naast `audit`
+- Voor: `audit` blijft zoals hij is. [F]
+- Tegen: twee rijen voor één gebeurtenis, en het herstel moet beide apart bewaren. [P]
+
+### 4. Wat doet een medewerker als de bron achterloopt?
+
+#### Optie 4A: alleen strenger, met een blokkade
+- Voor: een vergissing sluit een ouder buiten maar laat nooit een onbevoegde binnen. [P]
+- Tegen: een ouder die wel gezag heeft maar bij wie de bron "niet te bepalen" zegt, komt niet in het portaal. [F] Dat was 16%
+  volgens B-067; de route aan de balie is niet gebouwd.
+
+#### Optie 4B: ook ruimer, met bewijs van de ouder
+- Voor: helpt juist die groep. [P]
+- Tegen: vraagt regels over welk bewijs volstaat, hoe lang en wie het beoordeelt. Die bronnen zijn er niet. [Q]
+
+## Besluit
+
+**Besloten: 1A, 2A, 3A en 4A.**
+
+- De poort `Gezagsbron` staat in `personen` en geeft alleen het antwoord van de bron. Wat dat betekent (R-039, R-040), staat in
+  `jeugd/domain/`. De nagebootste bron kent de zes antwoorden en "niet bereikbaar", en is per test in te stellen.
+- Elke use case voor een ouder begint met dezelfde toets. Een test loopt alle routes onder `/portaal/jeugd` langs met een ouder
+  zonder gezag.
+- De bevraging gebeurt vlak vóór de transactie, zodat niemand op een lock wacht zolang de bron nadenkt. Ze heeft een korte
+  tijdslimiet; te laat telt als "niet bereikbaar". Na de lock toetst de use case de blokkade en de stand van de zaak. [A] Dat het gezag
+  in die fractie van een seconde verandert, accepteren we.
+- `namens` bevat het interne ID van het kind. Bij de Wmo blijft het leeg. Een poging waarbij het kind niet in de administratie
+  staat, krijgt een auditregel zonder `namens`.
+- Een antwoord aan de ouder zegt nooit waarom iets niet mag.
+
+## Gevolgen
+
+- Positief: geen toegang op grond van oud bewijs, ook niet voor mail en ketenbericht.
+- Positief: overstappen op de echte BRP of op de bevoegdheidsverklaringsdienst raakt één adapter.
+- Negatief: ligt de bron stil, dan ligt het portaal voor Jeugd stil. De werkplek van de consulent niet.
+- Negatief: elke bevraging is zelf een verwerking van gegevens over het gezin, met een auditregel. J3 meet hoeveel het er zijn.
+- Omkeerbaarheid: 1A en 2A goed, het is code. De kolom `namens` gaat er niet meer uit zodra er waarden in staan: de audit groeit
+  alleen.
+
+## Uitgewerkt in J2 (2026-12-22)
+
+- Optie 3A: de kolom in migratie 0043 en `namens` in `AuditRegel`. Terugdraaien weigert zodra er een waarde in staat. De rol
+  `vernietiger_<gemeente>` leest de kolom niet. `scripts/ci/test-herstel-schema.sh` schrijft een regel met `namens` na de
+  back-up en toetst dat ze er na het herstel nog staat.
+- De poort `Gezagsbron` komt in J3, samen met de eerste route die haar gebruikt.
+
+## Uitgewerkt in J3 (2026-12-22)
+
+- Optie 1A: de poort in `personen/application/gezagsbron.ts`, met een tijdslimiet van twee seconden. De nagebootste bron leest het
+  gezag uit de testset; een rij in `nagebootste_gezagsbron_aanwijzing` (alleen de beheerrol schrijft) laat haar per kind iets anders
+  zeggen of zwijgen. Zonder `GEZAGSBRON=nagebootst` start de API niet, en er is geen waarde die de toets uitzet.
+- Optie 2A: `KINDSLEUTEL_GEHEIM`, minstens 32 tekens, alleen voor de API. Een nieuw geheim maakt alleen openstaande formulieren
+  ongeldig: de sleutel wordt nergens bewaard.
+- Hoeveel bevragingen: de kinderen tonen is één vraag over de ouder, plus één per kind voor wie die ouder eerder aanvroeg en dat
+  de bron nu niet noemt. Aanvragen toetst opnieuw. De lijst met eigen aanvragen (ook op Mijn zaken) is één vraag per kind
+  met een aanvraag; wie niets aanvroeg, geeft geen vraag.
+- Gemeten op een lokale database, 300 keer per geval, zonder netwerk: een geweigerde ouder krijgt op een bestaand nummer in
+  2,3 ms (mediaan) antwoord en op een onbekend nummer in 1,4 ms. Het antwoord is gelijk, de tijd niet (dreigingsmodel, "Wat blijft
+  over").
+
+## Open punten
+
+- [Q] Mag een gemeente het gezag bevragen voordat er een aanvraag is? Privacy officer (vraag 2 in het plan).
+- [Q] Welk betrouwbaarheidsniveau van DigiD hoort bij Jeugd? De PoC simuleert DigiD.
+- [Q] Bewijst de nagebootste bron genoeg? Ze bewijst onze verwerking van de antwoorden, niet dat de BRP juist of op tijd is.

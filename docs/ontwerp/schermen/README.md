@@ -32,9 +32,33 @@ Is de Chromium van Playwright daar een andere versie dan het pakket vraagt, kies
 
 ### Werkvoorraad
 
-#### Vier meldingen, elk met een andere termijnstatus
+#### Vijf meldingen, elk met een andere termijnstatus
 
-![Werkvoorraad, Vier meldingen, elk met een andere termijnstatus](werkplek/werkvoorraad--vol.png)
+![Werkvoorraad, Vijf meldingen, elk met een andere termijnstatus](werkplek/werkvoorraad--vol.png)
+
+#### Alleen meldingen in behandeling met een beslistermijn
+
+![Werkvoorraad, Alleen meldingen in behandeling met een beslistermijn](werkplek/werkvoorraad--in-behandeling-beslistermijn.png)
+
+#### Vandaag geselecteerd, alleen M-4 met de volledige termijnuitleg
+
+![Werkvoorraad, Vandaag geselecteerd, alleen M-4 met de volledige termijnuitleg](werkplek/werkvoorraad--vandaag.png)
+
+#### M-550 valt buiten Vandaag. De consulent kan de zoekopdracht uitbreiden
+
+![Werkvoorraad, M-550 valt buiten Vandaag. De consulent kan de zoekopdracht uitbreiden](werkplek/werkvoorraad--zoeken-in-selectie.png)
+
+#### M-550 gevonden in de eigen werkvoorraad, met de mogelijkheid om Vandaag te hervatten
+
+![Werkvoorraad, M-550 gevonden in de eigen werkvoorraad, met de mogelijkheid om Vandaag te hervatten](werkplek/werkvoorraad--zoeken-in-alle.png)
+
+#### Wel meldingen toegewezen, geen met de gekozen termijnstatus
+
+![Werkvoorraad, Wel meldingen toegewezen, geen met de gekozen termijnstatus](werkplek/werkvoorraad--lege-selectie.png)
+
+#### De einddatum is onbekend, de uitleg blijft zichtbaar
+
+![Werkvoorraad, De einddatum is onbekend, de uitleg blijft zichtbaar](werkplek/werkvoorraad--zonder-einddatum.png)
 
 #### Een melding met een aanvraag: de beslistermijn loopt en de badge noemt haar (R-027)
 
@@ -52,15 +76,47 @@ Is de Chromium van Playwright daar een andere versie dan het pakket vraagt, kies
 
 ![Werkvoorraad, Oppakken terwijl de melding even bezet is (503): niet gelukt, opnieuw proberen](werkplek/werkvoorraad--oppakken-even-bezet.png)
 
+#### Oppakken gelukt, opnieuw ophalen mislukt. De oude lijst is weg
+
+![Werkvoorraad, Oppakken gelukt, opnieuw ophalen mislukt. De oude lijst is weg](werkplek/werkvoorraad--herladen-mislukt.png)
+
 ### Mijn taken
 
-#### Een taak van elke soort, de oudste eerst
+#### Overdracht en correctieverzoek bij dezelfde melding, en een mogelijke dubbele persoon
 
-![Mijn taken, Een taak van elke soort, de oudste eerst](werkplek/taken--vol.png)
+![Mijn taken, Overdracht en correctieverzoek bij dezelfde melding, en een mogelijke dubbele persoon](werkplek/taken--vol.png)
 
 #### Na het afhandelen van de overdracht: de bevestiging en de lijst zonder die taak
 
 ![Mijn taken, Na het afhandelen van de overdracht: de bevestiging en de lijst zonder die taak](werkplek/taken--overdracht-afgehandeld.png)
+
+#### Taken retourbericht: de aanbieder keurde af, en de aanbieder reageerde niet (R-032)
+
+![Mijn taken, Taken retourbericht: de aanbieder keurde af, en de aanbieder reageerde niet (R-032)](werkplek/taken--retourbericht.png)
+
+#### Een taak retourbericht omdat het versturen steeds mislukt: geen Opnieuw versturen, wel afhandelen (R-032)
+
+![Mijn taken, Een taak retourbericht omdat het versturen steeds mislukt: geen Opnieuw versturen, wel afhandelen (R-032)](werkplek/taken--niet-verzonden.png)
+
+#### De taak afhandelen met een reden terwijl het systeem blijft proberen te versturen (R-032)
+
+![Mijn taken, De taak afhandelen met een reden terwijl het systeem blijft proberen te versturen (R-032)](werkplek/taken--niet-verzonden-afhandelen.png)
+
+#### Na opnieuw versturen: de bevestiging en de lijst zonder die taak (R-033)
+
+![Mijn taken, Na opnieuw versturen: de bevestiging en de lijst zonder die taak (R-033)](werkplek/taken--opnieuw-verstuurd.png)
+
+#### Het formulier om een taak retourbericht af te handelen zonder opnieuw te versturen, met de reden (R-033)
+
+![Mijn taken, Het formulier om een taak retourbericht af te handelen zonder opnieuw te versturen, met de reden (R-033)](werkplek/taken--niet-opnieuw-versturen.png)
+
+#### Afhandelen zonder reden: de fout bij het veld (R-033)
+
+![Mijn taken, Afhandelen zonder reden: de fout bij het veld (R-033)](werkplek/taken--niet-opnieuw-versturen-zonder-reden.png)
+
+#### Na afhandelen zonder opnieuw te versturen: de bevestiging en de lijst zonder die taak (R-033)
+
+![Mijn taken, Na afhandelen zonder opnieuw te versturen: de bevestiging en de lijst zonder die taak (R-033)](werkplek/taken--niet-opnieuw-verstuurd.png)
 
 #### Geen open taken
 
@@ -72,9 +128,17 @@ Is de Chromium van Playwright daar een andere versie dan het pakket vraagt, kies
 
 ### Zaak
 
+#### Vanuit de gevonden zaak M-550 terug naar de eerdere termijnkeuze Vandaag
+
+![Zaak, Vanuit de gevonden zaak M-550 terug naar de eerdere termijnkeuze Vandaag](werkplek/zaak--terug-naar-vandaag.png)
+
 #### In behandeling, met hulpvraag, een uitgevoerd onderzoek en taken: van jou of van een collega, een correctieverzoek als link
 
 ![Zaak, In behandeling, met hulpvraag, een uitgevoerd onderzoek en taken: van jou of van een collega, een correctieverzoek als link](werkplek/zaak--hulpvraag-taken-onderzoek-uitgevoerd.png)
+
+#### Ook het eerdere correctieverzoek blijft te openen bij de afgehandelde taken
+
+![Zaak, Ook het eerdere correctieverzoek blijft te openen bij de afgehandelde taken](werkplek/zaak--afgehandelde-taken.png)
 
 #### Een nieuwe melding, met de knop Oppakken
 
@@ -100,13 +164,25 @@ Is de Chromium van Playwright daar een andere versie dan het pakket vraagt, kies
 
 ![Zaak, Het onderzoek is uitgevoerd na het einde van de termijn](werkplek/zaak--na-de-termijn.png)
 
+#### De onderzoekstermijn is verstreken en er is nog geen verslag verstrekt
+
+![Zaak, De onderzoekstermijn is verstreken en er is nog geen verslag verstrekt](werkplek/zaak--onderzoek-nog-open.png)
+
 #### De einddatum is nog niet te bepalen
 
 ![Zaak, De einddatum is nog niet te bepalen](werkplek/zaak--zonder-einddatum.png)
 
-#### Met een aanvraag: het einde van het onderzoek en van de beslistermijn (R-027)
+#### Aanvraag ontvangen in het zaakverloop en beide termijnen (R-025, R-027)
 
-![Zaak, Met een aanvraag: het einde van het onderzoek en van de beslistermijn (R-027)](werkplek/zaak--met-aanvraag.png)
+![Zaak, Aanvraag ontvangen in het zaakverloop en beide termijnen (R-025, R-027)](werkplek/zaak--met-aanvraag.png)
+
+#### Na afronding blijft de retourtaak bereikbaar. De eerdere termijnen zijn op verzoek te bekijken.
+
+![Zaak, Na afronding blijft de retourtaak bereikbaar. De eerdere termijnen zijn op verzoek te bekijken.](werkplek/zaak--afgerond-met-retourtaak.png)
+
+#### Afgehandeld met een toekenning: de categorie, de grondslag, de laatste wijziging en de vroegste dag van vernietigen (R-034)
+
+![Zaak, Afgehandeld met een toekenning: de categorie, de grondslag, de laatste wijziging en de vroegste dag van vernietigen (R-034)](werkplek/zaak--afgerond-met-bewaring.png)
 
 #### Niet gevonden of niet aan jou toegewezen
 
@@ -117,6 +193,10 @@ Is de Chromium van Playwright daar een andere versie dan het pakket vraagt, kies
 #### Een offerte, een vrijgegeven medisch advies en het persoonlijk plan van de inwoner
 
 ![Documenten, Een offerte, een vrijgegeven medisch advies en het persoonlijk plan van de inwoner](werkplek/documenten--drie-documenten.png)
+
+#### Bij een afgehandelde zaak: de documenten volgen de zaak, met de categorie, de grondslag en de vroegste dag van vernietigen (R-034)
+
+![Documenten, Bij een afgehandelde zaak: de documenten volgen de zaak, met de categorie, de grondslag en de vroegste dag van vernietigen (R-034)](werkplek/documenten--met-bewaring.png)
 
 #### Nog geen documenten, met het formulier
 
@@ -338,9 +418,21 @@ Is de Chromium van Playwright daar een andere versie dan het pakket vraagt, kies
 
 ![Besluit voorbereiden, De functie en het mandaatbesluit zijn voor de gemeente niet ingesteld](werkplek/besluit-voorbereiden--zonder-mandaat.png)
 
+#### De uiterste beslisdatum is niet te bepalen: "onbekend", met de reden (#505)
+
+![Besluit voorbereiden, De uiterste beslisdatum is niet te bepalen: "onbekend", met de reden (#505)](werkplek/besluit-voorbereiden--zonder-einddatum.png)
+
 #### Vastgesteld en bekendgemaakt: alleen lezen
 
 ![Besluit voorbereiden, Vastgesteld en bekendgemaakt: alleen lezen](werkplek/besluit-voorbereiden--bekendgemaakt.png)
+
+#### De aanbieder keurde het eerste bericht af; opnieuw verstuurd en goedgekeurd (R-032, R-033)
+
+![Besluit voorbereiden, De aanbieder keurde het eerste bericht af; opnieuw verstuurd en goedgekeurd (R-032, R-033)](werkplek/besluit-voorbereiden--bekendgemaakt-na-afkeur.png)
+
+#### Een toewijzing die niet via het berichtenverkeer gaat, met de reden (R-031, OP003)
+
+![Besluit voorbereiden, Een toewijzing die niet via het berichtenverkeer gaat, met de reden (R-031, OP003)](werkplek/besluit-voorbereiden--bekendgemaakt-niet-via-berichtenverkeer.png)
 
 #### Niet gevonden of niet aan jou toegewezen (404)
 
@@ -370,6 +462,14 @@ Is de Chromium van Playwright daar een andere versie dan het pakket vraagt, kies
 
 ![Teamwerkvoorraad, Startscherm van een teamleider: vier meldingen van twee teams, twee toegewezen en twee niet, met de namen uit de eigen teams en per regel toewijzen of herverdelen](werkplek/teamwerkvoorraad--vol.png)
 
+#### De nog niet toegewezen melding van Team Zuid waarvan de termijn vandaag afloopt
+
+![Teamwerkvoorraad, De nog niet toegewezen melding van Team Zuid waarvan de termijn vandaag afloopt](werkplek/teamwerkvoorraad--vandaag-te-verdelen.png)
+
+#### Afgeronde melding met een open taak zonder lopende termijn
+
+![Teamwerkvoorraad, Afgeronde melding met een open taak zonder lopende termijn](werkplek/teamwerkvoorraad--open-taak.png)
+
 #### Herverdelen: onder de regel de consulenten van het team van die melding op naam, de reden en de toelichting
 
 ![Teamwerkvoorraad, Herverdelen: onder de regel de consulenten van het team van die melding op naam, de reden en de toelichting](werkplek/teamwerkvoorraad--herverdelen-formulier.png)
@@ -385,6 +485,10 @@ Is de Chromium van Playwright daar een andere versie dan het pakket vraagt, kies
 #### Herverdeeld: de lijst opnieuw opgehaald, en het scherm zegt naar wie de melding ging
 
 ![Teamwerkvoorraad, Herverdeeld: de lijst opnieuw opgehaald, en het scherm zegt naar wie de melding ging](werkplek/teamwerkvoorraad--herverdeeld.png)
+
+#### Na een gelijktijdige toewijzing valt de melding buiten de selectie. De teamleider kan naar de actuele regel springen.
+
+![Teamwerkvoorraad, Na een gelijktijdige toewijzing valt de melding buiten de selectie. De teamleider kan naar de actuele regel springen.](werkplek/teamwerkvoorraad--collega-eerder.png)
 
 #### Geweigerd op toegang (404): de melding ligt niet meer bij jouw team, of de consulent niet
 
@@ -474,6 +578,10 @@ Is de Chromium van Playwright daar een andere versie dan het pakket vraagt, kies
 
 ![Besluiten, Toetser en besluitvormer: wat wacht op de toets en op vaststellen, zonder inhoud](werkplek/besluiten--lijst.png)
 
+#### Een uiterste beslisdatum die niet te bepalen is: "onbekend", onderaan (#505)
+
+![Besluiten, Een uiterste beslisdatum die niet te bepalen is: "onbekend", onderaan (#505)](werkplek/besluiten--lijst-met-onbekende-datum.png)
+
 #### Er wacht niets; een besluitvormer zonder de rol toetser ziet het doel besluit nemen
 
 ![Besluiten, Er wacht niets; een besluitvormer zonder de rol toetser ziet het doel besluit nemen](werkplek/besluiten--lijst-leeg.png)
@@ -530,11 +638,123 @@ Is de Chromium van Playwright daar een andere versie dan het pakket vraagt, kies
 
 ![Besluiten, De zaak is niet gevonden, of wacht niet (meer) op jouw rol (404)](werkplek/besluiten--niet-gevonden.png)
 
+### Vernietigingslijst
+
+#### Twee zaken voorbij de bewaartermijn, de vroegste eerst: één wacht op controle, één heeft akkoord
+
+![Vernietigingslijst, Twee zaken voorbij de bewaartermijn, de vroegste eerst: één wacht op controle, één heeft akkoord](werkplek/vernietigingslijst--vol.png)
+
+#### Na een akkoord: de bevestiging, en de zaak heeft akkoord; vernietigen doet beheer
+
+![Vernietigingslijst, Na een akkoord: de bevestiging, en de zaak heeft akkoord; vernietigen doet beheer](werkplek/vernietigingslijst--akkoord.png)
+
+#### Het formulier om een zaak uit te zonderen, met de reden en de einddatum
+
+![Vernietigingslijst, Het formulier om een zaak uit te zonderen, met de reden en de einddatum](werkplek/vernietigingslijst--uitzonderen.png)
+
+#### Uitzonderen zonder reden en zonder einddatum: de fout bij elk veld
+
+![Vernietigingslijst, Uitzonderen zonder reden en zonder einddatum: de fout bij elk veld](werkplek/vernietigingslijst--uitzonderen-leeg.png)
+
+#### Na het uitzonderen: de bevestiging met de einddatum, en de zaak staat niet meer op de lijst
+
+![Vernietigingslijst, Na het uitzonderen: de bevestiging met de einddatum, en de zaak staat niet meer op de lijst](werkplek/vernietigingslijst--uitgezonderd.png)
+
+#### Met een peildatum in het adres: de lijst van die dag, zonder knoppen
+
+![Vernietigingslijst, Met een peildatum in het adres: de lijst van die dag, zonder knoppen](werkplek/vernietigingslijst--peildatum.png)
+
+#### Geen zaak voorbij de bewaartermijn
+
+![Vernietigingslijst, Geen zaak voorbij de bewaartermijn](werkplek/vernietigingslijst--leeg.png)
+
+#### De lijst kon niet worden opgehaald
+
+![Vernietigingslijst, De lijst kon niet worden opgehaald](werkplek/vernietigingslijst--fout.png)
+
 ### Onbekend adres
 
 #### Pagina niet gevonden, met de kop
 
 ![Onbekend adres, Pagina niet gevonden, met de kop](werkplek/onbekend-adres--pagina-niet-gevonden.png)
+
+### Werkvoorraad Jeugd
+
+#### Drie aanvragen: in behandeling, nog op te pakken, en één zonder te berekenen beslisdatum
+
+![Werkvoorraad Jeugd, Drie aanvragen: in behandeling, nog op te pakken, en één zonder te berekenen beslisdatum](werkplek/jeugd-werkvoorraad--vol.png)
+
+#### JA-1 opgepakt: het bericht erboven, en de aanvraag is in behandeling, zonder knop
+
+![Werkvoorraad Jeugd, JA-1 opgepakt: het bericht erboven, en de aanvraag is in behandeling, zonder knop](werkplek/jeugd-werkvoorraad--opgepakt.png)
+
+#### Er is geen aanvraag aan jou toegewezen
+
+![Werkvoorraad Jeugd, Er is geen aanvraag aan jou toegewezen](werkplek/jeugd-werkvoorraad--leeg.png)
+
+#### De lijst is niet op te halen: een fout, geen lege lijst
+
+![Werkvoorraad Jeugd, De lijst is niet op te halen: een fout, geen lege lijst](werkplek/jeugd-werkvoorraad--niet-opgehaald.png)
+
+#### Een consulent die ook voor de Wmo werkt: in de kop de weg naar de Wmo, nooit één gezamenlijke lijst
+
+![Werkvoorraad Jeugd, Een consulent die ook voor de Wmo werkt: in de kop de weg naar de Wmo, nooit één gezamenlijke lijst](werkplek/jeugd-werkvoorraad--twee-domeinen.png)
+
+### Aanvraag jeugdhulp
+
+#### Toegewezen en nog niet opgepakt: openen pakt niet op, daarvoor is de knop
+
+![Aanvraag jeugdhulp, Toegewezen en nog niet opgepakt: openen pakt niet op, daarvoor is de knop](werkplek/jeugd-aanvraag--toegewezen.png)
+
+#### Opgepakt: in behandeling, zonder knop
+
+![Aanvraag jeugdhulp, Opgepakt: in behandeling, zonder knop](werkplek/jeugd-aanvraag--in-behandeling.png)
+
+#### Niet aan jou toegewezen, of het nummer bestaat niet: dezelfde zin
+
+![Aanvraag jeugdhulp, Niet aan jou toegewezen, of het nummer bestaat niet: dezelfde zin](werkplek/jeugd-aanvraag--niet-gevonden.png)
+
+#### De aanvraag is niet op te halen
+
+![Aanvraag jeugdhulp, De aanvraag is niet op te halen](werkplek/jeugd-aanvraag--niet-opgehaald.png)
+
+### Teamwerkvoorraad Jeugd
+
+#### Eén team: JA-2 in behandeling bij Jasmijn, JA-1 nog niet toegewezen
+
+![Teamwerkvoorraad Jeugd, Eén team: JA-2 in behandeling bij Jasmijn, JA-1 nog niet toegewezen](werkplek/jeugd-team--vol.png)
+
+#### Het formulier onder JA-1: alleen de consulent, geen reden
+
+![Teamwerkvoorraad Jeugd, Het formulier onder JA-1: alleen de consulent, geen reden](werkplek/jeugd-team--toewijzen.png)
+
+#### JA-1 toegewezen aan Jelle: de bevestiging, en de lijst opnieuw opgehaald
+
+![Teamwerkvoorraad Jeugd, JA-1 toegewezen aan Jelle: de bevestiging, en de lijst opnieuw opgehaald](werkplek/jeugd-team--toegewezen.png)
+
+#### Het formulier onder JA-2: met een reden, uit dezelfde lijst als bij de Wmo
+
+![Teamwerkvoorraad Jeugd, Het formulier onder JA-2: met een reden, uit dezelfde lijst als bij de Wmo](werkplek/jeugd-team--herverdelen.png)
+
+#### Herverdelen zonder reden: de API weigert (422) en dat staat bij het veld
+
+![Teamwerkvoorraad Jeugd, Herverdelen zonder reden: de API weigert (422) en dat staat bij het veld](werkplek/jeugd-team--zonder-reden.png)
+
+#### Geweigerd op toegang (404): geen teamleider meer van het team, of de consulent zit er niet meer in
+
+![Teamwerkvoorraad Jeugd, Geweigerd op toegang (404): geen teamleider meer van het team, of de consulent zit er niet meer in](werkplek/jeugd-team--geweigerd.png)
+
+#### Er liggen geen aanvragen bij het team
+
+![Teamwerkvoorraad Jeugd, Er liggen geen aanvragen bij het team](werkplek/jeugd-team--zonder-werk.png)
+
+#### Van geen Jeugdteam teamleider
+
+![Teamwerkvoorraad Jeugd, Van geen Jeugdteam teamleider](werkplek/jeugd-team--geen-team.png)
+
+#### De lijst is niet op te halen
+
+![Teamwerkvoorraad Jeugd, De lijst is niet op te halen](werkplek/jeugd-team--niet-opgehaald.png)
 
 ### Contactmoment
 
@@ -583,6 +803,10 @@ Is de Chromium van Playwright daar een andere versie dan het pakket vraagt, kies
 #### De teams met hun leden op naam en rol (Anker nog zonder leden), en de medewerkers met het ID
 
 ![Teams en medewerkers, De teams met hun leden op naam en rol (Anker nog zonder leden), en de medewerkers met het ID](werkplek/beheer--lijsten.png)
+
+#### Een team van Jeugd en een team van de Wmo, elk met de rollen van het eigen domein (ADR-0042)
+
+![Teams en medewerkers, Een team van Jeugd en een team van de Wmo, elk met de rollen van het eigen domein (ADR-0042)](werkplek/beheer--twee-domeinen.png)
 
 #### Nog geen teams: alleen team aanmaken
 
@@ -681,6 +905,36 @@ Telefoon:
 Laptop:
 
 ![Mijn zaken, Twee eigen meldingen (laptop)](portaal/mijn-zaken--twee-meldingen--laptop.png)
+
+#### Een oude melding waarvan de uiterste datum niet te bepalen is: "onbekend" (#505)
+
+Telefoon:
+
+![Mijn zaken, Een oude melding waarvan de uiterste datum niet te bepalen is: "onbekend" (#505) (telefoon)](portaal/mijn-zaken--met-oude-melding--telefoon.png)
+
+Laptop:
+
+![Mijn zaken, Een oude melding waarvan de uiterste datum niet te bepalen is: "onbekend" (#505) (laptop)](portaal/mijn-zaken--met-oude-melding--laptop.png)
+
+#### Een Wmo-melding van de ouder zelf en een aanvraag voor jeugdhulp voor een kind
+
+Telefoon:
+
+![Mijn zaken, Een Wmo-melding van de ouder zelf en een aanvraag voor jeugdhulp voor een kind (telefoon)](portaal/mijn-zaken--met-jeugdhulp--telefoon.png)
+
+Laptop:
+
+![Mijn zaken, Een Wmo-melding van de ouder zelf en een aanvraag voor jeugdhulp voor een kind (laptop)](portaal/mijn-zaken--met-jeugdhulp--laptop.png)
+
+#### De aanvragen voor jeugdhulp konden niet worden opgehaald; de meldingen staan er wel
+
+Telefoon:
+
+![Mijn zaken, De aanvragen voor jeugdhulp konden niet worden opgehaald; de meldingen staan er wel (telefoon)](portaal/mijn-zaken--jeugdhulp-niet-bereikbaar--telefoon.png)
+
+Laptop:
+
+![Mijn zaken, De aanvragen voor jeugdhulp konden niet worden opgehaald; de meldingen staan er wel (laptop)](portaal/mijn-zaken--jeugdhulp-niet-bereikbaar--laptop.png)
 
 #### Nog geen meldingen
 
@@ -797,6 +1051,26 @@ Telefoon:
 Laptop:
 
 ![Eén eigen melding, Met een verstrekt verslag en een gedeeld document (laptop)](portaal/zaak--met-verslag-en-document--laptop.png)
+
+#### Afgehandeld met een besluit: hoe lang de gemeente de gegevens bewaart en op grond waarvan, zonder datum (R-034)
+
+Telefoon:
+
+![Eén eigen melding, Afgehandeld met een besluit: hoe lang de gemeente de gegevens bewaart en op grond waarvan, zonder datum (R-034) (telefoon)](portaal/zaak--afgerond-met-bewaartermijn--telefoon.png)
+
+Laptop:
+
+![Eén eigen melding, Afgehandeld met een besluit: hoe lang de gemeente de gegevens bewaart en op grond waarvan, zonder datum (R-034) (laptop)](portaal/zaak--afgerond-met-bewaartermijn--laptop.png)
+
+#### Een oude zaak waarvan de termijnen niet te bepalen zijn: "onbekend" met uitleg (#505)
+
+Telefoon:
+
+![Eén eigen melding, Een oude zaak waarvan de termijnen niet te bepalen zijn: "onbekend" met uitleg (#505) (telefoon)](portaal/zaak--termijn-onbekend--telefoon.png)
+
+Laptop:
+
+![Eén eigen melding, Een oude zaak waarvan de termijnen niet te bepalen zijn: "onbekend" met uitleg (#505) (laptop)](portaal/zaak--termijn-onbekend--laptop.png)
 
 #### Nog geen verslag en nog geen gedeelde documenten; een aanvraag kan pas later
 
@@ -930,15 +1204,25 @@ Laptop:
 
 ![Aanvraag doen, De voorziening kiezen, met de gegevens uit de BRP en de instemming met het portaal (laptop)](portaal/aanvragen--formulier--laptop.png)
 
-#### De inwoner stemde niet in met berichten via het portaal: het besluit kan nog niet via Mijn Wmo
+#### De inwoner stemde nog niet in met berichten via het portaal: hij kan dat hier alsnog doen
 
 Telefoon:
 
-![Aanvraag doen, De inwoner stemde niet in met berichten via het portaal: het besluit kan nog niet via Mijn Wmo (telefoon)](portaal/aanvragen--zonder-instemming--telefoon.png)
+![Aanvraag doen, De inwoner stemde nog niet in met berichten via het portaal: hij kan dat hier alsnog doen (telefoon)](portaal/aanvragen--zonder-instemming--telefoon.png)
 
 Laptop:
 
-![Aanvraag doen, De inwoner stemde niet in met berichten via het portaal: het besluit kan nog niet via Mijn Wmo (laptop)](portaal/aanvragen--zonder-instemming--laptop.png)
+![Aanvraag doen, De inwoner stemde nog niet in met berichten via het portaal: hij kan dat hier alsnog doen (laptop)](portaal/aanvragen--zonder-instemming--laptop.png)
+
+#### De inwoner kruist aan dat hij berichten via Mijn Wmo wil ontvangen
+
+Telefoon:
+
+![Aanvraag doen, De inwoner kruist aan dat hij berichten via Mijn Wmo wil ontvangen (telefoon)](portaal/aanvragen--alsnog-instemmen--telefoon.png)
+
+Laptop:
+
+![Aanvraag doen, De inwoner kruist aan dat hij berichten via Mijn Wmo wil ontvangen (laptop)](portaal/aanvragen--alsnog-instemmen--laptop.png)
 
 #### Bevestigen zonder keuze: een fout bij de groep
 
@@ -1400,6 +1684,16 @@ Laptop:
 
 ![Wie zag mijn gegevens, Na een besluit: wie het voorbereidde, controleerde en nam, zonder naam (R-029, R-030) (laptop)](portaal/raadplegingen--met-besluit--laptop.png)
 
+#### Na het bekendmaken: de gegevens gingen automatisch naar de aanbieder, met diens naam (R-031)
+
+Telefoon:
+
+![Wie zag mijn gegevens, Na het bekendmaken: de gegevens gingen automatisch naar de aanbieder, met diens naam (R-031) (telefoon)](portaal/raadplegingen--met-verstrekking--telefoon.png)
+
+Laptop:
+
+![Wie zag mijn gegevens, Na het bekendmaken: de gegevens gingen automatisch naar de aanbieder, met diens naam (R-031) (laptop)](portaal/raadplegingen--met-verstrekking--laptop.png)
+
 #### Nog niets in de lijst
 
 Telefoon:
@@ -1420,6 +1714,120 @@ Laptop:
 
 ![Wie zag mijn gegevens, De lijst kon niet worden opgehaald (laptop)](portaal/raadplegingen--fout--laptop.png)
 
+### Jeugdhulp aanvragen
+
+#### Een ouder met gezag kiest het kind en beschrijft wat er speelt
+
+Telefoon:
+
+![Jeugdhulp aanvragen, Een ouder met gezag kiest het kind en beschrijft wat er speelt (telefoon)](portaal/jeugdhulp-aanvragen--formulier--telefoon.png)
+
+Laptop:
+
+![Jeugdhulp aanvragen, Een ouder met gezag kiest het kind en beschrijft wat er speelt (laptop)](portaal/jeugdhulp-aanvragen--formulier--laptop.png)
+
+#### Versturen zonder keuze en zonder hulpvraag: een fout bij elk veld
+
+Telefoon:
+
+![Jeugdhulp aanvragen, Versturen zonder keuze en zonder hulpvraag: een fout bij elk veld (telefoon)](portaal/jeugdhulp-aanvragen--niet-ingevuld--telefoon.png)
+
+Laptop:
+
+![Jeugdhulp aanvragen, Versturen zonder keuze en zonder hulpvraag: een fout bij elk veld (laptop)](portaal/jeugdhulp-aanvragen--niet-ingevuld--laptop.png)
+
+#### De ontvangstbevestiging, met de uiterste beslisdatum en de vertrouwenspersoon
+
+Telefoon:
+
+![Jeugdhulp aanvragen, De ontvangstbevestiging, met de uiterste beslisdatum en de vertrouwenspersoon (telefoon)](portaal/jeugdhulp-aanvragen--ontvangen--telefoon.png)
+
+Laptop:
+
+![Jeugdhulp aanvragen, De ontvangstbevestiging, met de uiterste beslisdatum en de vertrouwenspersoon (laptop)](portaal/jeugdhulp-aanvragen--ontvangen--laptop.png)
+
+#### Geen kind voor wie deze ouder nu mag aanvragen: geen formulier en geen reden
+
+Telefoon:
+
+![Jeugdhulp aanvragen, Geen kind voor wie deze ouder nu mag aanvragen: geen formulier en geen reden (telefoon)](portaal/jeugdhulp-aanvragen--geen-kind--telefoon.png)
+
+Laptop:
+
+![Jeugdhulp aanvragen, Geen kind voor wie deze ouder nu mag aanvragen: geen formulier en geen reden (laptop)](portaal/jeugdhulp-aanvragen--geen-kind--laptop.png)
+
+#### De API weigert bij het versturen (404): hetzelfde als zonder kind
+
+Telefoon:
+
+![Jeugdhulp aanvragen, De API weigert bij het versturen (404): hetzelfde als zonder kind (telefoon)](portaal/jeugdhulp-aanvragen--geweigerd--telefoon.png)
+
+Laptop:
+
+![Jeugdhulp aanvragen, De API weigert bij het versturen (404): hetzelfde als zonder kind (laptop)](portaal/jeugdhulp-aanvragen--geweigerd--laptop.png)
+
+#### De gemeente heeft nog geen Jeugdteam ingesteld (422)
+
+Telefoon:
+
+![Jeugdhulp aanvragen, De gemeente heeft nog geen Jeugdteam ingesteld (422) (telefoon)](portaal/jeugdhulp-aanvragen--niet-ingesteld--telefoon.png)
+
+Laptop:
+
+![Jeugdhulp aanvragen, De gemeente heeft nog geen Jeugdteam ingesteld (422) (laptop)](portaal/jeugdhulp-aanvragen--niet-ingesteld--laptop.png)
+
+#### De aanvraag kon niet worden verstuurd; wat is ingevuld blijft staan
+
+Telefoon:
+
+![Jeugdhulp aanvragen, De aanvraag kon niet worden verstuurd; wat is ingevuld blijft staan (telefoon)](portaal/jeugdhulp-aanvragen--fout-bij-versturen--telefoon.png)
+
+Laptop:
+
+![Jeugdhulp aanvragen, De aanvraag kon niet worden verstuurd; wat is ingevuld blijft staan (laptop)](portaal/jeugdhulp-aanvragen--fout-bij-versturen--laptop.png)
+
+#### De kinderen konden niet worden opgehaald
+
+Telefoon:
+
+![Jeugdhulp aanvragen, De kinderen konden niet worden opgehaald (telefoon)](portaal/jeugdhulp-aanvragen--fout--telefoon.png)
+
+Laptop:
+
+![Jeugdhulp aanvragen, De kinderen konden niet worden opgehaald (laptop)](portaal/jeugdhulp-aanvragen--fout--laptop.png)
+
+### Aanvraag voor jeugdhulp
+
+#### Voor wie, wat, de hulpvraag en de uiterste beslisdatum
+
+Telefoon:
+
+![Aanvraag voor jeugdhulp, Voor wie, wat, de hulpvraag en de uiterste beslisdatum (telefoon)](portaal/jeugdaanvraag--aanvraag--telefoon.png)
+
+Laptop:
+
+![Aanvraag voor jeugdhulp, Voor wie, wat, de hulpvraag en de uiterste beslisdatum (laptop)](portaal/jeugdaanvraag--aanvraag--laptop.png)
+
+#### Bestaat niet, of deze ouder mag nu niet meekijken (404)
+
+Telefoon:
+
+![Aanvraag voor jeugdhulp, Bestaat niet, of deze ouder mag nu niet meekijken (404) (telefoon)](portaal/jeugdaanvraag--niet-gevonden--telefoon.png)
+
+Laptop:
+
+![Aanvraag voor jeugdhulp, Bestaat niet, of deze ouder mag nu niet meekijken (404) (laptop)](portaal/jeugdaanvraag--niet-gevonden--laptop.png)
+
+#### De aanvraag kon niet worden opgehaald
+
+Telefoon:
+
+![Aanvraag voor jeugdhulp, De aanvraag kon niet worden opgehaald (telefoon)](portaal/jeugdaanvraag--fout--telefoon.png)
+
+Laptop:
+
+![Aanvraag voor jeugdhulp, De aanvraag kon niet worden opgehaald (laptop)](portaal/jeugdaanvraag--fout--laptop.png)
+
 ## Bouwstenen
 
 ### Overzicht
@@ -1433,3 +1841,35 @@ Telefoon:
 Laptop:
 
 ![Overzicht, Alle bouwstenen, met een voorbeeld (laptop)](bouwstenen/overzicht--alle--laptop.png)
+
+### Mijn werkvoorraad als voorbeeld
+
+#### Vijf fictieve meldingen in het huidige thema
+
+Telefoon:
+
+![Mijn werkvoorraad als voorbeeld, Vijf fictieve meldingen in het huidige thema (telefoon)](bouwstenen/werkvoorraad--huidig--telefoon.png)
+
+Laptop:
+
+![Mijn werkvoorraad als voorbeeld, Vijf fictieve meldingen in het huidige thema (laptop)](bouwstenen/werkvoorraad--huidig--laptop.png)
+
+#### Dezelfde meldingen in variant A met vier zichtbare termijnkeuzes
+
+Telefoon:
+
+![Mijn werkvoorraad als voorbeeld, Dezelfde meldingen in variant A met vier zichtbare termijnkeuzes (telefoon)](bouwstenen/werkvoorraad--variant-a--telefoon.png)
+
+Laptop:
+
+![Mijn werkvoorraad als voorbeeld, Dezelfde meldingen in variant A met vier zichtbare termijnkeuzes (laptop)](bouwstenen/werkvoorraad--variant-a--laptop.png)
+
+#### Een nummer zoeken binnen Vandaag en de keuze om breder te zoeken
+
+Telefoon:
+
+![Mijn werkvoorraad als voorbeeld, Een nummer zoeken binnen Vandaag en de keuze om breder te zoeken (telefoon)](bouwstenen/werkvoorraad--geen-treffer--telefoon.png)
+
+Laptop:
+
+![Mijn werkvoorraad als voorbeeld, Een nummer zoeken binnen Vandaag en de keuze om breder te zoeken (laptop)](bouwstenen/werkvoorraad--geen-treffer--laptop.png)

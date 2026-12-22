@@ -1,5 +1,5 @@
-import { eersteWerkdagVanaf, type GeenWerkdag, geenWerkdagVolgensAtw } from '../../wmo-melding/domain/feestdagen.js';
-import { type Kalenderdatum, formatteerLang, plusDagen } from '../../wmo-melding/domain/kalenderdatum.js';
+import { eersteWerkdagVanaf, type GeenWerkdag, geenWerkdagVolgensAtw } from '../../kalender/domain/feestdagen.js';
+import { type Kalenderdatum, formatteerLang, plusDagen } from '../../kalender/domain/kalenderdatum.js';
 
 // R-026 De beslistermijn (docs/context/wmo-aanvraag/regels.md).
 // - B-001, Wmo 2015 art. 2.3.5 lid 2 [F]: de beschikking binnen twee weken na ontvangst van de aanvraag.
@@ -65,7 +65,7 @@ export interface BinnenBeslistermijn {
 
 /**
  * Is de beschikking binnen de beslistermijn bekendgemaakt? De dag van bekendmaken (R-030) ligt op of vóór het einde.
- * Afgeleid, niet opgeslagen; geen dwangsom en geen vlag (R-026; concept-case V-E26).
+ * Afgeleid, niet opgeslagen; geen dwangsom en geen vlag (R-026; concept-case GC-154).
  */
 export function binnenBeslistermijn(dagVanBekendmaken: Kalenderdatum, einddatum: Kalenderdatum): BinnenBeslistermijn {
   return { regel: 'R-026', binnenTermijn: dagVanBekendmaken <= einddatum };

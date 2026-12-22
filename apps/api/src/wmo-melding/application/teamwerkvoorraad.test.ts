@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { AuditRegel } from '../../audit/audittrail.js';
 import { type GemeenteId, parseGemeente } from '../../gemeente/gemeente.js';
-import { kalenderdatum } from '../domain/kalenderdatum.js';
+import { kalenderdatum } from '../../kalender/domain/kalenderdatum.js';
 import type { Lidmaatschap } from '../domain/team.js';
 import type { MeldingGegevens } from './poorten.js';
 import { GeenTeamleider, TEAMWERKVOORRAAD_VELDEN, TeamwerkvoorraadBekijken } from './teamwerkvoorraad-bekijken.js';
@@ -65,6 +65,41 @@ describe('teamwerkvoorraad bekijken (ADR-0020, besluiten-teamleider T4 t/m T6)',
       // V-TS2: een uitgevoerd onderzoek onderaan.
       ['M-7', 'noord', 'u-daan'],
     ]);
+  });
+
+  it('een afgeronde melding staat er alleen in zolang ze een open taak heeft, onderaan en zonder termijn (ADR-0038, optie 6A)', async () => {
+    // Afgerond na het bekendmaken van het besluit, met een open taak (zoals `retourbericht`).
+    meldingen.push({
+      id: 'M-8',
+      meldingsdatum: '2026-09-21',
+      toegewezenAan: 'u-fatima',
+      status: 'afgerond',
+      team: 'noord',
+      eersteVerstrekking: '2026-10-19T09:00:00.000Z',
+      aanvraagdatum: '2026-10-26',
+      openTaak: true,
+    });
+    try {
+      const { teamwerkvoorraad, audit } = opzet(taraLeidtNoord);
+
+      const { meldingen: regels } = await teamwerkvoorraad.voor(tara, peildatum);
+
+      // M-4 is afgerond zonder taak; M-8 is afgerond met een open taak en kan dus nog worden herverdeeld.
+      expect(regels.map((r) => r.id)).toEqual(['M-3', 'M-1', 'M-7', 'M-8']);
+      expect(regels.at(-1)).toMatchObject({
+        id: 'M-8',
+        status: 'afgerond',
+        toegewezenAan: 'u-fatima',
+        einddatum: null,
+        termijnstatus: null,
+        resterendeDagen: null,
+      });
+      expect(regels.at(-1)?.uitleg).toContain('nog een taak open');
+      expect(Object.keys(regels.at(-1) ?? {}).sort()).toEqual([...TEAMWERKVOORRAAD_VELDEN].sort());
+      expect(audit.filter((a) => a.regel.objectId === 'M-8')).toHaveLength(1);
+    } finally {
+      meldingen.pop();
+    }
   });
 
   it('V-TS1: een melding met een uitgevoerd onderzoek heeft de status onderzoek uitgevoerd, net als bij de consulent', async () => {

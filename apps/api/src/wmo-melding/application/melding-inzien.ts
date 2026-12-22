@@ -1,5 +1,5 @@
-import type { Doel } from '../domain/doel.js';
-import type { Kalenderdatum } from '../domain/kalenderdatum.js';
+import type { Doel } from '../../autorisatie/domain/doel.js';
+import { kalenderdatum, type Kalenderdatum } from '../../kalender/domain/kalenderdatum.js';
 import { type Taak, taakVan } from '../domain/taak.js';
 import { type OnderzoekUitgevoerd, onderzoekUitgevoerd } from '../domain/verslag.js';
 import {
@@ -38,18 +38,20 @@ export interface MeldingDetail extends WerkvoorraadRegel {
   readonly hulpvraag: string | null;
   /** Het einde van de onderzoekstermijn (R-001), ook als de beslistermijn loopt (R-027); null zonder feestdagentabel. */
   readonly eindeOnderzoekstermijn: Kalenderdatum | null;
+  /** De ontvangstdag (R-025), alleen vanaf de aanvraagdatum (R-027). */
+  readonly aanvraagdatum: Kalenderdatum | null;
   readonly onderzoek: OnderzoekUitgevoerd;
   readonly taken: readonly Taak[];
 }
 
 /**
  * Vaste velden van het detail, ook genest (ADR-0024 P6, aanvulling 2026-12-03): de regel uit de werkvoorraad plus de
- * hulpvraag, het onderzoek en de taken. Een test bewaakt dat er geen veld bij komt.
+ * hulpvraag, de aanvraagdatum, het onderzoek en de taken. Een test bewaakt dat er geen veld bij komt.
  */
 export const MELDING_DETAIL_VELDEN = {
-  melding: [...WERKVOORRAAD_VELDEN, 'hulpvraag', 'eindeOnderzoekstermijn', 'onderzoek', 'taken'],
+  melding: [...WERKVOORRAAD_VELDEN, 'hulpvraag', 'eindeOnderzoekstermijn', 'aanvraagdatum', 'onderzoek', 'taken'],
   onderzoek: ['uitgevoerdOp', 'dag', 'binnenTermijn'],
-  taak: ['id', 'soort', 'correctieverzoek', 'status', 'eigenaar'],
+  taak: ['id', 'soort', 'correctieverzoek', 'retourbericht', 'status', 'eigenaar'],
 } as const satisfies {
   readonly melding: readonly (keyof MeldingDetail)[];
   readonly onderzoek: readonly (keyof OnderzoekUitgevoerd)[];
@@ -96,6 +98,11 @@ export class MeldingInzien {
       // Het onderzoek toetst op de onderzoekstermijn, ook als intussen de beslistermijn loopt (R-027): een
       // overschreden onderzoekstermijn blijft zo zichtbaar in de zaak.
       eindeOnderzoekstermijn: eindeOnderzoek,
+      // R-027 kiest ook bij een onbekende einddatum de beslistermijn vanaf de ontvangstdag.
+      aanvraagdatum:
+        regel.termijn === 'beslistermijn' && melding.aanvraagdatum != null
+          ? kalenderdatum(melding.aanvraagdatum)
+          : null,
       onderzoek: onderzoekUitgevoerd(eersteVerstrekking, eindeOnderzoek),
       taken: taken.map((t) => taakVan(t, melding.toegewezenAan)),
     };

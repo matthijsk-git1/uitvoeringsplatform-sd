@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { DOELEN } from './doel.js';
-import { DOELEN_PER_ROL } from './rol-doel.js';
+import { DOELEN } from '../../autorisatie/domain/doel.js';
+import { DOELEN_PER_ROL } from '../../autorisatie/domain/rol-doel.js';
 import {
   type Auditspoor,
   DOEL_TEKST,
@@ -286,5 +286,115 @@ describe('R-024 per dag samengevat (WZ2 C), zoals GC-070', () => {
 
   it('een lege audit geeft een lege lijst', () => {
     expect(samenvatten([], ZELF)).toEqual([]);
+  });
+});
+
+// Concept-case GC-170 (docs/context/wmo-aanvraag/golden-cases/): de verstrekking aan de aanbieder (R-031, K6).
+describe('R-024 en R-031: de verstrekking aan de aanbieder (GC-170)', () => {
+  const verstrekking = spoor({
+    tijdstip: '2027-02-15T10:01:00Z',
+    actor: 'ketenverzender',
+    actortype: 'systeem',
+    handeling: 'verstrekken aan aanbieder',
+    doel: 'levering door aanbieder',
+    objecttype: 'uitgaand bericht',
+    melding: { id: 'M-1', meldingsdatum: '2027-01-11' },
+    aanbieder: 'Nagebootste aanbieder Vlietdorp',
+  });
+
+  it('GC-170: automatisch, verstrekt, het doel in gewone taal en de naam van de aanbieder; geen tijd of kenmerk', () => {
+    // De auditregel van de verzender draagt het doel van de verstrekking; de inwoner leest het in gewone taal.
+    expect(verstrekking).toMatchObject({ actor: 'ketenverzender', doel: 'levering door aanbieder' });
+
+    const regels = samenvatten([verstrekking], ZELF);
+
+    expect(regels).toEqual([
+      {
+        datum: '2027-02-15',
+        rol: 'automatisch',
+        wat: 'verstrekt',
+        doel: 'uw gegevens aan de zorgaanbieder geven die de voorziening levert',
+        aantal: 1,
+        meldingsdatum: '2027-01-11',
+        aanbieder: 'Nagebootste aanbieder Vlietdorp',
+      },
+    ]);
+    expect(JSON.stringify(regels)).not.toMatch(/ketenverzender|10:01|uitgaand bericht|M-1/);
+  });
+
+  it('een poging die mislukte (transportfout) is geen verstrekking en staat er niet', () => {
+    const mislukt = { ...verstrekking, handeling: 'verstrekken aan aanbieder mislukt' };
+    expect(samenvatten([mislukt], ZELF)).toEqual([]);
+    expect(isGetoond(mislukt, ZELF)).toBe(false);
+  });
+
+  it('de toewijzing en het retourbericht zijn vastgelegd, automatisch, zonder de naam van de aanbieder', () => {
+    const toewijzen = { ...verstrekking, handeling: 'toewijzen', objecttype: 'toewijzing' };
+    const retour = { ...verstrekking, handeling: 'retourbericht verwerken', tijdstip: '2027-02-15T12:00:00Z' };
+
+    const regels = samenvatten([toewijzen, retour], ZELF);
+
+    expect(regels).toHaveLength(1);
+    expect(regels[0]).toMatchObject({ rol: 'automatisch', wat: 'vastgelegd', aantal: 2 });
+    expect(regels[0]).not.toHaveProperty('aanbieder');
+  });
+
+  it('opnieuw versturen door de consulent (R-033) staat er als vastgelegd door de consulent', () => {
+    const opnieuw = spoor({
+      handeling: 'opnieuw versturen',
+      doel: 'besluit voorbereiden',
+      objecttype: 'toewijzing',
+      aanbieder: 'Nagebootste aanbieder Vlietdorp',
+    });
+    const [regel] = samenvatten([opnieuw], ZELF);
+    expect(regel).toMatchObject({ rol: 'consulent', wat: 'vastgelegd' });
+    expect(regel).not.toHaveProperty('aanbieder');
+  });
+});
+
+describe('R-024 bewaren en vernietigen (R-035 en R-036 van archief)', () => {
+  const DOEL = 'bewaartermijn bewaken';
+  const TEKST = 'nagaan of de bewaartermijn van uw gegevens voorbij is, zonder de inhoud';
+
+  it('de teamleider die de vernietigingslijst bekijkt en akkoord geeft: bekeken en vastgelegd, met het doel in gewone taal', () => {
+    const regels = samenvatten(
+      [
+        spoor({ tijdstip: '2042-02-17T09:00:00+01:00', actor: 'T-1', doel: DOEL }),
+        spoor({ tijdstip: '2042-02-17T09:05:00+01:00', actor: 'T-1', doel: DOEL, handeling: 'akkoord op vernietigen' }),
+      ],
+      ZELF,
+    );
+
+    expect(regels.map((r) => [r.datum, r.rol, r.wat, r.doel, r.aantal])).toEqual([
+      ['2042-02-17', 'teamleider', 'vastgelegd', TEKST, 1],
+      ['2042-02-17', 'teamleider', 'bekeken', TEKST, 1],
+    ]);
+  });
+
+  it('een uitzondering is ook vastgelegd; een geweigerd of bezet oordeel staat er niet', () => {
+    const regels = samenvatten(
+      [
+        spoor({ actor: 'T-1', doel: DOEL, handeling: 'uitzonderen van vernietigen' }),
+        spoor({ actor: 'T-2', doel: DOEL, handeling: 'akkoord op vernietigen geweigerd' }),
+        spoor({ actor: 'T-1', doel: DOEL, handeling: 'akkoord op vernietigen bezet' }),
+      ],
+      ZELF,
+    );
+
+    expect(regels.map((r) => [r.rol, r.wat, r.aantal])).toEqual([['teamleider', 'vastgelegd', 1]]);
+  });
+
+  it('de proef van het beheercommando: beheer, bekeken; een weigering of een bezette zaak staat er niet', () => {
+    const beheer = { actor: 'vernietiger_vlietdorp', actortype: 'beheer', doel: DOEL };
+    const regels = samenvatten(
+      [
+        spoor({ ...beheer }),
+        spoor({ ...beheer, handeling: 'vernietigen geweigerd' }),
+        spoor({ ...beheer, handeling: 'vernietigen bezet' }),
+      ],
+      ZELF,
+    );
+
+    expect(regels.map((r) => [r.rol, r.wat, r.doel, r.aantal])).toEqual([['beheer', 'bekeken', TEKST, 1]]);
   });
 });

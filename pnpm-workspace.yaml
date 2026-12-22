@@ -23,6 +23,10 @@ overrides:
   # @nestjs/platform-express, dat multer vastzet op 2.4.0 (ook 12.2.0, 2026-10-24). 2.5.0 heeft
   # dezelfde dependencies. Weg zodra NestJS multer >=2.5.0 vraagt, uiterlijk 2027-01-24.
   'multer@>=2.0.0 <2.5.0': 2.5.0
+  # parse5 >=7.0.0 <8.1.1 (high, DoS door een verkeerd low-surrogate-paar, GHSA-wp8c-jm64-5g84), alleen in
+  # tests via jsdom (werkplek, portaal, vitest). jsdom 30.1.3 vraagt ^8.0.1; 8.1.1 past daarin (2026-12-21).
+  # Weg zodra de lockfile zonder override parse5 >=8.1.1 heeft, uiterlijk 2027-03-21.
+  'parse5@>=7.0.0 <8.1.1': 8.1.1
 
 # Uitzonderingen op pnpm audit. Alleen met reden en herzieningsdatum; zie ADR-0016.
 audit:

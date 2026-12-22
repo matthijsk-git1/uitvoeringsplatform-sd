@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { inWerkvoorraad, pakOp, parseStatus } from './status.js';
+import { inTeamwerkvoorraad, inWerkvoorraad, pakOp, parseStatus } from './status.js';
 
 describe('R-004 status van een melding', () => {
   it('nieuw + oppakken: in behandeling, met uitleg', () => {
@@ -28,6 +28,13 @@ describe('R-004 status van een melding', () => {
     expect(inWerkvoorraad('nieuw')).toBe(true);
     expect(inWerkvoorraad('in behandeling')).toBe(true);
     expect(inWerkvoorraad('afgerond')).toBe(false);
+  });
+
+  it('de teamwerkvoorraad toont een afgeronde melding alleen zolang ze een open taak heeft (ADR-0038, optie 6A)', () => {
+    expect(inTeamwerkvoorraad('nieuw', false)).toBe(true);
+    expect(inTeamwerkvoorraad('in behandeling', true)).toBe(true);
+    expect(inTeamwerkvoorraad('afgerond', false)).toBe(false);
+    expect(inTeamwerkvoorraad('afgerond', true)).toBe(true);
   });
 
   it('kent precies drie statussen', () => {

@@ -2,7 +2,7 @@ import { fireEvent, render, screen, waitFor, within } from '@testing-library/rea
 import { beforeEach, describe, expect, it } from 'vitest';
 import { App } from './App';
 import { gebruikNepBff, ok, type Route } from './test/nep-bff';
-import { beheerTeams, geenTeams } from './voorbeelden/beheer';
+import { beheerTeams, geenTeams, teamsVanTweeDomeinen } from './voorbeelden/beheer';
 import { beheerMedewerkers } from './voorbeelden/beheer-medewerkers';
 import { beheerder, consulent, teamleider } from './voorbeelden/ik';
 
@@ -115,7 +115,7 @@ describe('de teams', () => {
   it('een team aanmaken: de naam naar de API, de bevestiging, en alles opnieuw opgehaald', async () => {
     bff.routes['POST /api/beheer/teams'] = () => ({
       status: 201,
-      lichaam: { id: 't-1', naam: 'Team Oost', leden: [] },
+      lichaam: { id: 't-1', naam: 'Team Oost', domein: 'wmo', leden: [] },
     });
     render(<App />);
     const f = await formulier('Team aanmaken');
@@ -125,9 +125,35 @@ describe('de teams', () => {
     fireEvent.click(within(f).getByRole('button', { name: 'Team aanmaken' }));
 
     expect(await screen.findByText('Team Oost is aangemaakt, nog zonder leden.')).toBeTruthy();
-    expect(lichaamVan('POST', '/api/beheer/teams')).toEqual({ naam: 'Team Oost' });
+    expect(lichaamVan('POST', '/api/beheer/teams')).toEqual({ naam: 'Team Oost', domein: 'wmo' });
     expect(bff.verzoeken.filter((v) => v.methode === 'GET' && v.pad === '/api/beheer/teams').length).toBe(voor + 1);
     await waitFor(() => expect(document.activeElement?.contains(screen.getByRole('status'))).toBe(true));
+  });
+
+  it('een team van Jeugd aanmaken: het domein gaat mee (ADR-0042)', async () => {
+    bff.routes['POST /api/beheer/teams'] = () => ({ status: 201, lichaam: {} });
+    render(<App />);
+    const f = await formulier('Team aanmaken');
+    typ(within(f).getByRole('textbox', { name: 'Naam van het nieuwe team' }), 'Jeugd Oost');
+    fireEvent.click(within(f).getByRole('radio', { name: 'Jeugd' }));
+    fireEvent.click(within(f).getByRole('button', { name: 'Team aanmaken' }));
+
+    expect(await screen.findByText('Jeugd Oost is aangemaakt, nog zonder leden.')).toBeTruthy();
+    expect(lichaamVan('POST', '/api/beheer/teams')).toEqual({ naam: 'Jeugd Oost', domein: 'jeugd' });
+  });
+
+  it('elk team noemt zijn domein en biedt alleen de rollen van dat domein aan (ADR-0042)', async () => {
+    bff.routes['GET /api/beheer/teams'] = ok(teamsVanTweeDomeinen);
+    render(<App />);
+    const rollen = async (team: string) =>
+      within(within(await formulier(`Lid toevoegen aan ${team}`)).getByRole('combobox', { name: 'Rol in het team' }))
+        .getAllByRole('option')
+        .map((o) => o.textContent);
+
+    expect(await rollen('Team Jeugd')).toEqual(['Kies een rol', 'Jeugdconsulent', 'Jeugdteamleider']);
+    expect(await rollen('Team Noord')).toEqual(['Kies een rol', 'Consulent', 'Teamleider']);
+    expect(within(screen.getByRole('region', { name: 'Team Jeugd' })).getByText('Domein: Jeugd.')).toBeTruthy();
+    expect(within(screen.getByRole('region', { name: 'Team Noord' })).getByText('Domein: Wmo.')).toBeTruthy();
   });
 
   it('een lege naam: het scherm stuurt het toch, en zegt wat de API weigert (422)', async () => {
@@ -139,7 +165,7 @@ describe('de teams', () => {
 
     const alert = await screen.findByRole('alert');
     expect(alert.textContent).toBe('Er is niets veranderd. Vul een naam in van 1 tot 200 tekens.');
-    expect(lichaamVan('POST', '/api/beheer/teams')).toEqual({ naam: '' });
+    expect(lichaamVan('POST', '/api/beheer/teams')).toEqual({ naam: '', domein: 'wmo' });
   });
 
   it('een team hernoemen', async () => {
@@ -218,7 +244,7 @@ describe('de teams', () => {
   });
 
   it.each([
-    ['nog werk in dit team', /nog meldingen die niet zijn afgerond/],
+    ['nog werk in dit team', /nog meldingen of aanvragen die niet zijn afgerond/],
     ['laatste teamleider', /laatste teamleider van het team/],
   ])('beëindigen geweigerd (%s): de reden in woorden', async (reden, tekst) => {
     bff.routes['POST /api/beheer/teams/noord/leden/beeindigen'] = ongeldig(reden);

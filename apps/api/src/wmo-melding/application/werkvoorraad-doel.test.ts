@@ -1,15 +1,15 @@
 import { describe, expect, it, vi } from 'vitest';
 import type { AuditRegel } from '../../audit/audittrail.js';
 import { type GemeenteId, parseGemeente } from '../../gemeente/gemeente.js';
-import { kalenderdatum } from '../domain/kalenderdatum.js';
-import type * as RolDoel from '../domain/rol-doel.js';
+import { kalenderdatum } from '../../kalender/domain/kalenderdatum.js';
+import type * as RolDoel from '../../autorisatie/domain/rol-doel.js';
 import type { MeldingGegevens } from './poorten.js';
 import { GeenConsulent, WerkvoorraadBekijken } from './werkvoorraad-bekijken.js';
 
 // #289.1: de werkvoorraad toetst het doel `onderzoek` zelf (R-005, ADR-0024), niet alleen de rol. Nu hoort
 // `onderzoek` bij `consulent` in DOELEN_PER_ROL; deze test doet alsof dat niet zo is, zodat het wegvallen van dat
 // doel bij de consulent niet ongemerkt blijft. Alleen `toetsDoel` is vervangen, en alleen voor `onderzoek`.
-vi.mock('../domain/rol-doel.js', async (origineel) => {
+vi.mock('../../autorisatie/domain/rol-doel.js', async (origineel) => {
   const echt: typeof RolDoel = await origineel();
   return {
     ...echt,

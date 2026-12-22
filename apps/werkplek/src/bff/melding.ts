@@ -15,22 +15,43 @@ const onderzoekSchema = z.object({
 /** Een taak bij de melding (ADR-0029): de eigenaar is afgeleid in de API, het scherm toont hem (nog) niet. */
 const taakSchema = z.object({
   id: z.string(),
-  soort: z.enum(['mogelijke dubbele persoon', 'overdracht', 'correctieverzoek']),
+  soort: z.enum(['mogelijke dubbele persoon', 'overdracht', 'correctieverzoek', 'retourbericht']),
   correctieverzoek: z.string().nullable(),
+  /** Bij een taak `retourbericht` (R-032): waarom ze ontstond, en bij een afkeur de retourcodes van de keten. */
+  retourbericht: z
+    .object({ aanleiding: z.enum(['afgekeurd', 'uitgebleven', 'niet verzonden']), retourcodes: z.array(z.string()) })
+    .nullish(),
   status: z.enum(['open', 'afgehandeld']),
   eigenaar: z.string().nullable(),
 });
 
 /**
  * Eén melding (`GET /api/meldingen/:id`, `MeldingDetail` in de API): de regel van de werkvoorraad, met de
- * hulpvraag, het onderzoek en de taken (R-011, R-013). Het schema van de regel zelf blijft in `./werkvoorraad.ts`.
+ * hulpvraag, de aanvraagdatum, het onderzoek en de taken (R-011, R-013). Het schema van de regel zelf blijft in `./werkvoorraad.ts`.
  */
+/** De categorie uit het selectiebesluit van de gemeente (R-034 van archief), zoals 8.1.1. */
+export const bewaarcategorieSchema = z.object({ nummer: z.string(), omschrijving: z.string() });
+
+/**
+ * De bewaring van de zaak (R-034 van archief; ADR-0040): afgeleid door de API, het scherm rekent niets uit. Null
+ * betekent "geen categorie": de zaak heeft dan geen vroegste dag van vernietigen.
+ */
+export const bewaringSchema = z.object({
+  categorie: bewaarcategorieSchema,
+  grondslag: z.string(),
+  laatsteWijziging: z.string(),
+  vroegsteDagVanVernietigen: z.string(),
+});
+export type Bewaring = z.infer<typeof bewaringSchema>;
+
 export const meldingSchema = werkvoorraadregelSchema.extend({
   hulpvraag: z.string().nullable(),
   /** Het einde van de onderzoekstermijn (R-001), ook als de beslistermijn loopt (R-027); null als het niet te bepalen is. */
+  aanvraagdatum: z.string().nullable(),
   eindeOnderzoekstermijn: z.string().nullable(),
   onderzoek: onderzoekSchema,
   taken: z.array(taakSchema),
+  bewaring: bewaringSchema.nullable(),
 });
 
 export type Melding = z.infer<typeof meldingSchema>;

@@ -1,11 +1,10 @@
 import type { AuditRegel } from '../../audit/audittrail.js';
-import { auditInNieuweTransactie, metAuditBijBezet } from '../../wmo-melding/application/melding-bezet.js';
+import { auditInNieuweTransactie, metAuditBijBezet } from '../../bezet/melding-bezet.js';
 import { MeldingNietGevonden } from '../../wmo-melding/application/melding-inzien.js';
 import type { Medewerker } from '../../wmo-melding/application/poorten.js';
-import type { Doel } from '../../wmo-melding/domain/doel.js';
-import { toetsDoel } from '../../wmo-melding/domain/rol-doel.js';
+import type { Doel } from '../../autorisatie/domain/doel.js';
+import { toetsDoel } from '../../autorisatie/domain/rol-doel.js';
 import type { Onderwerp } from '../../wmo-melding/domain/verslag.js';
-import { bepaalBeslistermijn } from '../domain/beslistermijn.js';
 import {
   isEigenZaak,
   type Stand,
@@ -19,6 +18,7 @@ import {
   type AanvraagInBeschikking,
   aanvraagInBeschikking,
   BeschikkingGeweigerd,
+  beslistermijnOmTeTonen,
   blokkenVoor,
   type ConceptInBeschikking,
   conceptInBeschikking,
@@ -57,8 +57,8 @@ export interface BesluitInDeLijst {
   /** Het zaaknummer. */
   readonly melding: string;
   readonly voorziening: string;
-  /** Het einde van de beslistermijn (R-026). */
-  readonly uitersteDatum: string;
+  /** Het einde van de beslistermijn (R-026), of null als het niet te bepalen is (ADR-0015, aanvulling 2026-12-22). */
+  readonly uitersteDatum: string | null;
   readonly stand: 'wacht op toets' | 'wacht op vaststellen';
 }
 
@@ -70,7 +70,7 @@ export const BESLUIT_IN_DE_LIJST_VELDEN = [
   'stand',
 ] as const satisfies readonly (keyof BesluitInDeLijst)[];
 
-/** Wat de toetser en de besluitvormer zien (R-029, V-E22). Zonder namen of ID's van medewerkers. */
+/** Wat de toetser en de besluitvormer zien (R-029, GC-150). Zonder namen of ID's van medewerkers. */
 export interface Besluit {
   readonly aanvraag: AanvraagInBeschikking;
   readonly stand: Stand;
@@ -123,13 +123,17 @@ export class Besluiten {
           aanvraag: a.aanvraag,
           melding: a.melding,
           voorziening: a.voorziening,
-          uitersteDatum: bepaalBeslistermijn(a.aanvraagdatum).einddatum,
+          uitersteDatum: beslistermijnOmTeTonen(a.aanvraagdatum).einddatum,
           stand,
           doel,
         });
       }
+      // Zonder uiterste datum onderaan, zoals in de werkvoorraad (ADR-0015).
+      const ONDERAAN = '9999-12-31';
       regels.sort(
-        (a, b) => a.uitersteDatum.localeCompare(b.uitersteDatum, 'en') || a.aanvraag.localeCompare(b.aanvraag, 'en'),
+        (a, b) =>
+          (a.uitersteDatum ?? ONDERAAN).localeCompare(b.uitersteDatum ?? ONDERAAN, 'en') ||
+          a.aanvraag.localeCompare(b.aanvraag, 'en'),
       );
       for (const r of regels) await opslag.schrijfAudit(this.#regel(medewerker, r.doel)('raadplegen', r.aanvraag));
       return {
@@ -178,7 +182,7 @@ export class Besluiten {
     return this.#toets(medewerker, aanvraagId, 'toetsen', invoer.versie, 'goedgekeurd', null);
   }
 
-  /** Terugsturen, met een reden die niet leeg mag zijn (V-E21). De beslistermijn loopt door (V-E20). */
+  /** Terugsturen, met een reden die niet leeg mag zijn (GC-149). De beslistermijn loopt door (GC-148). */
   async stuurTerug(
     medewerker: Medewerker,
     aanvraagId: string,

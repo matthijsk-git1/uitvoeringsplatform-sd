@@ -45,6 +45,34 @@ describe('Veld', () => {
     expect(veld.hasAttribute('aria-invalid')).toBe(false);
   });
 
+  it('houdt het zoekveld herkenbaar aan het label, met uitleg en een gekoppelde fout', () => {
+    render(
+      <Veld id="zoek" label="Meldingnummer" uitleg="Bijvoorbeeld M-4." fout="Controleer het nummer.">
+        {(koppeling) => <input type="search" {...koppeling} />}
+      </Veld>,
+    );
+
+    const zoekveld = screen.getByRole('searchbox', {
+      name: 'Meldingnummer',
+      description: 'Bijvoorbeeld M-4. Controleer het nummer.',
+    });
+    expect(zoekveld.getAttribute('aria-invalid')).toBe('true');
+    zoekveld.focus();
+    expect(document.activeElement).toBe(zoekveld);
+  });
+
+  it('de app kan het zoekveld uitschakelen zonder het label te verliezen', () => {
+    render(
+      <Veld id="zoek" label="Meldingnummer">
+        {(koppeling) => <input type="search" {...koppeling} disabled />}
+      </Veld>,
+    );
+
+    const zoekveld = screen.getByRole('searchbox', { name: 'Meldingnummer' });
+    zoekveld.focus();
+    expect(document.activeElement).not.toBe(zoekveld);
+  });
+
   it('zonder label maakt de app het zelf, en krijgt het de uitleg mee', () => {
     render(
       <Veld id="instemming" uitleg="Alleen als u dat zelf aangeeft.">

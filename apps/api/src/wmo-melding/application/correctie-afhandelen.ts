@@ -1,10 +1,10 @@
 import { randomUUID } from 'node:crypto';
 import type { AuditRegel } from '../../audit/audittrail.js';
 import { toetsCorrectietekst, verschiltVan } from '../domain/correctie.js';
-import type { Doel } from '../domain/doel.js';
+import type { Doel } from '../../autorisatie/domain/doel.js';
 import { LETTERS, type Onderwerp, type OnderwerpInvoer, toetsConcept, toetsVerstrekken } from '../domain/verslag.js';
 import { OngeldigeInvoer } from './melding-herverdelen.js';
-import { auditInNieuweTransactie, metAuditBijBezet } from './melding-bezet.js';
+import { auditInNieuweTransactie, metAuditBijBezet } from '../../bezet/melding-bezet.js';
 import { MeldingNietGevonden } from './melding-inzien.js';
 import { ConceptVeranderd, zelfdeBijgewerkt } from './concept-veranderd.js';
 import { geenInstemming, NietVerstrekt } from './niet-verstrekt.js';

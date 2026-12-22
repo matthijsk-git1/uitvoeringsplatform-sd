@@ -4,8 +4,9 @@ import { GesimuleerdeBrp } from '../../personen/adapters/gesimuleerde-brp.js';
 import type { BrpPersoon } from '../../personen/application/brp.js';
 import { parseBsn } from '../../personen/domain/koppelen.js';
 import { GeheugenZaakopslag, volgnummers } from './geheugen-zaakopslag.testhulp.js';
-import { DoelNietToegestaan, type eisDoel } from '../domain/rol-doel.js';
-import { BsnNietBevestigd, PersoonKoppelen, SYSTEEMACTOR, type Ontvangen } from './persoon-koppelen.js';
+import { DoelNietToegestaan, type eisDoel } from '../../autorisatie/domain/rol-doel.js';
+import { PersoonKoppelen, type Ontvangen } from './persoon-koppelen.js';
+import { BsnNietBevestigd, SYSTEEMACTOR } from '../../personen/application/koppel-op-bsn.js';
 import type { NieuwePersoon } from '../../personen/application/personenopslag.js';
 import {
   KEES_GEGEVENS,
@@ -26,11 +27,22 @@ const BSN = { 'BSN-A': parseBsn(TESTBSN_A), 'BSN-B': parseBsn(TESTBSN_B) } as co
 // GC-021 en GC-022: P-1 is Paula Prins (`BSN-A` in die cases), `BSN-B` is het BSN van haar naamgenoot.
 const PAULA = { 'BSN-A': parseBsn(TESTBSN_PAULA), 'BSN-B': parseBsn(TESTBSN_NAAMGENOOT) } as const;
 
+/** Wat van de BRP bij een persoon wordt bewaard: de naam, de geboortedatum en het adres zoals getoond (R-006). */
+const bewaard = (p: BrpPersoon) => ({
+  voornamen: p.voornamen,
+  achternaam: p.achternaam,
+  geboortedatum: p.geboortedatum,
+  straat: p.straat,
+  huisnummer: p.huisnummer,
+  postcode: p.postcode,
+  woonplaats: p.woonplaats,
+});
+
 const keesDeHoop = (bsn: (typeof BSN)[keyof typeof BSN] | null, adres: Partial<NieuwePersoon> = {}): NieuwePersoon => ({
   id: 'P-1',
   bsn,
   bsnHerkomst: bsn === null ? null : 'BRP-0',
-  ...KEES_GEGEVENS,
+  ...bewaard(KEES_GEGEVENS),
   gegevensHerkomst: 'BRP-0',
   ...adres,
 });
@@ -39,7 +51,7 @@ const paulaPrins = (adres: Partial<NieuwePersoon> = {}): NieuwePersoon => ({
   id: 'P-1',
   bsn: PAULA['BSN-A'],
   bsnHerkomst: 'BRP-0',
-  ...PAULA_GEGEVENS,
+  ...bewaard(PAULA_GEGEVENS),
   gegevensHerkomst: 'BRP-0',
   ...adres,
 });
@@ -123,7 +135,7 @@ describe('koppelen door de systeemactor (golden cases GC-019 t/m GC-022)', () =>
       id: 'P-2',
       bsn: BSN['BSN-B'],
       bsnHerkomst: 'DIGID-1',
-      ...marieke,
+      ...bewaard(marieke),
       gegevensHerkomst: 'BRP-1',
     });
     expect(opslag.herkomsten).toEqual(
@@ -220,7 +232,7 @@ describe('koppelen door de systeemactor (golden cases GC-019 t/m GC-022)', () =>
 
     expect(opslag.personen).toEqual([
       p1,
-      { id: 'P-2', bsn: PAULA['BSN-B'], bsnHerkomst: 'DIGID-1', ...naamgenoot, gegevensHerkomst: 'BRP-1' },
+      { id: 'P-2', bsn: PAULA['BSN-B'], bsnHerkomst: 'DIGID-1', ...bewaard(naamgenoot), gegevensHerkomst: 'BRP-1' },
     ]);
     expect(opslag.betrokkenheden).toEqual([
       {

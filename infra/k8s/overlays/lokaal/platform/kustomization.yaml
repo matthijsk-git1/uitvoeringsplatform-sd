@@ -25,6 +25,13 @@ configMapGenerator:
       # [P] De kennisgever elke 15 seconden in plaats van elke minuut, zodat de rooktest niet lang op
       # de mail wacht; de 48 uur blijven ruim.
       - KENNISGEVER_INTERVAL_SECONDEN=15
+      # [P] De ketenverzender elke 5 seconden en na een transportfout na 5 seconden opnieuw, zodat de rooktest en
+      # de specificaties niet lang op het retourbericht wachten (ADR-0038).
+      - KETENVERZENDER_INTERVAL_SECONDEN=5
+      - KETENVERZENDER_OPNIEUW_NA_SECONDEN=5
+      # De gezagsbron van Jeugd is nagebootst (ADR-0043). Bewust hier en niet in de basis: een omgeving die dit niet zegt,
+      # krijgt een API die niet start (dreigingsmodel `jeugd.md` JG-E2).
+      - GEZAGSBRON=nagebootst
 
 patches:
   - target:

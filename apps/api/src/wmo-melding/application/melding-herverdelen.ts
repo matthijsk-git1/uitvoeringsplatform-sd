@@ -1,5 +1,5 @@
 import type { AuditRegel } from '../../audit/audittrail.js';
-import type { Doel } from '../domain/doel.js';
+import type { Doel } from '../../autorisatie/domain/doel.js';
 import type { Documentfout, Inhoudfout } from '../domain/document.js';
 import {
   type Consulentfout,
@@ -8,9 +8,9 @@ import {
   toetsReden,
   zelfdeToewijzing,
 } from '../domain/herverdelen.js';
-import { toetsDoel } from '../domain/rol-doel.js';
+import { toetsDoel } from '../../autorisatie/domain/rol-doel.js';
 import { isTeamleiderVanTeam } from '../domain/team.js';
-import { auditInNieuweTransactie, metAuditBijBezet } from './melding-bezet.js';
+import { auditInNieuweTransactie, metAuditBijBezet } from '../../bezet/melding-bezet.js';
 import { MeldingNietGevonden } from './melding-inzien.js';
 import type { Medewerker } from './poorten.js';
 import type { Verdeeltransacties } from './verdeelopslag.js';

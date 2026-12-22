@@ -149,8 +149,32 @@ in de kop van elk bestand.
 | `aanvragen-en-beschikken.feature` | Aanvragen, de beslistermijn, voorbereiden, toetsen, vaststellen en bekendmaken (stap 8) | R-025 tot en met R-030 | 18 | Concept ter goedkeuring |
 | `toewijzing-naar-aanbieder.feature` | De toewijzing naar de aanbieder, het retourbericht en opnieuw versturen (stap 9) | R-031, R-032, R-033 | 12 | Concept ter goedkeuring |
 
+**Stand 2026-12-12:** `aanvragen-en-beschikken.feature` is goedgekeurd met 21 scenario's en staat sinds #457 in
+`tests/specificaties/`. `toewijzing-naar-aanbieder.feature` is bij de bouw van stap C8 bijgewerkt naar 13 scenario's
+(wat er veranderde, staat in ADR-0038, aanvulling C8) en de acceptatielaag is gebouwd; Matthijs keurt goed en
+verplaatst, met de 13 scenario's in `tests/scenarios.ts` in dezelfde commit.
+
+**Stand 2026-12-20:** één nieuw concept in deze map, van fase A van stap 10 (`../plan-stap-10.md`, stap A5). Er is
+nog niets gebouwd: de regels R-034 tot en met R-036 staan in `docs/context/archief/regels.md`, de concept-cases V-B1
+tot en met V-B8 en V-V1 tot en met V-V12 in `docs/context/archief/wacht-op-plan/`, en ADR-0040 en ADR-0041 zijn
+voorgesteld, nog niet besloten. Het bestand is gelezen met de Gherkin-parser van het project.
+
+| Bestand (in deze map) | Handeling | Regels | Scenario's | Stand |
+| --- | --- | --- | --- | --- |
+| `bewaren-en-vernietigen.feature` | De bewaartermijn bij de zaak, de vernietigingslijst met de controle, en vernietigen met de verklaring (stap 10) | R-034, R-035, R-036 | 15 | Concept ter goedkeuring |
+
 Nieuw bij deze concepten: Tara krijgt in Vlietdorp ook de rollen `toetser` en `besluitvormer`, Hanna in Heuvelstad
 `besluitvormer` (besluit 5 en 7; stap B1). Er komen geen nieuwe testgebruikers bij.
+
+**Stand 2026-12-22:** één nieuw concept in deze map, van stap J1 van Jeugd (`../plan-jeugd-als-tweede-domein.md`). Er is nog
+niets gebouwd: de regels R-037 tot en met R-046 staan in `docs/context/jeugd/regels.md`, de concept-cases V-J1 tot en met V-J24
+in `docs/context/jeugd/wacht-op-plan/`, ADR-0042 en ADR-0043 zijn besloten; ADR-0044 is voorgesteld. Het
+bestand is gelezen met de Gherkin-parser van het project. De personen in dit bestand zijn nieuw; welke testgebruikers het worden, kiest
+stap J3.
+
+| Bestand (in deze map) | Handeling | Regels | Scenario's | Stand |
+| --- | --- | --- | --- | --- |
+| `jeugdhulp-aanvragen.feature` | Jeugdhulp aanvragen voor een kind, van de aanvraag tot het gesloten dossier, met de weigeringen | R-037 tot en met R-046 | 16 | Concept ter goedkeuring |
 
 ## Overnemen
 

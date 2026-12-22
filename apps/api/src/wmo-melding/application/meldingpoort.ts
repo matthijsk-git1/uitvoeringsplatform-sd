@@ -1,3 +1,4 @@
+import type { AanleidingRetourtaak } from '../domain/taak.js';
 import type { Onderwerp } from '../domain/verslag.js';
 import type { MeldingGegevens } from './poorten.js';
 
@@ -48,6 +49,15 @@ export interface VerstrektVerslag {
   readonly onderwerpen: readonly Onderwerp[];
 }
 
+/** Een taak `retourbericht`: over welk uitgaand bericht ze gaat en of ze al is afgehandeld. */
+export interface Retourtaakverwijzing {
+  readonly id: string;
+  readonly uitgaandBericht: string;
+  /** Waarom de taak ontstond; null als de database een aanleiding geeft die de code niet kent. */
+  readonly aanleiding: AanleidingRetourtaak | null;
+  readonly afgehandeld: boolean;
+}
+
 export interface Meldingpoort {
   /**
    * De eerste stap van elke schrijvende transactie op een melding (ADR-0033): een rij-lock tot het einde van de
@@ -61,6 +71,11 @@ export interface Meldingpoort {
   cliëntVan(melding: string): Promise<string | undefined>;
   /** Heeft de persoon ingestemd met berichten via het portaal (B-007 art. 2:8)? */
   heeftInstemming(persoon: string): Promise<boolean>;
+  /**
+   * Legt vast dat de persoon bij het aanvragen instemde met berichten via het portaal (R-025; B-007 art. 2:8). Er
+   * wordt alleen toegevoegd. Hoort bij de handeling aanvragen: de aanroeper schrijft die auditregel.
+   */
+  voegInstemmingBijAanvragenToe(persoon: string, tijdstip: string): Promise<void>;
   voegAanvraagberichtToe(bericht: NieuwAanvraagbericht | NieuwBeschikkingbericht): Promise<void>;
   /**
    * De melding naar `afgerond` (R-004): bij het bekendmaken van de beschikking (R-030). De aanroeper houdt de lock op
@@ -73,4 +88,14 @@ export interface Meldingpoort {
    * de conceptbeschikking, de toetser en de besluitvormer (R-028, R-029).
    */
   laatsteVerstrekteVersie(melding: string): Promise<VerstrektVerslag | undefined>;
+  /**
+   * De taak `retourbericht` met dit ID bij deze melding (R-032 van wmo-aanvraag), of undefined als ze er niet is of
+   * van een andere soort is.
+   */
+  retourtaak(melding: string, taak: string): Promise<Retourtaakverwijzing | undefined>;
+  /**
+   * Voegt de afhandeling van een taak toe (ADR-0029: alleen toevoegen). De aanroeper houdt de lock op de melding.
+   * `reden` alleen bij een taak `retourbericht` die wordt afgehandeld zonder opnieuw te versturen (R-033).
+   */
+  handelTaakAf(melding: string, taak: string, door: string, tijdstip: string, reden?: string): Promise<void>;
 }

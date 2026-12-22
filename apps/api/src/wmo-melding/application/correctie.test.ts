@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { type GemeenteId, parseGemeente } from '../../gemeente/gemeente.js';
 import { parseBsn } from '../../personen/domain/koppelen.js';
-import { kalenderdatum } from '../domain/kalenderdatum.js';
+import { kalenderdatum } from '../../kalender/domain/kalenderdatum.js';
 import { meldingsdatumUit } from '../domain/meldingsdatum.js';
 import { LETTERS, type Onderwerp } from '../domain/verslag.js';
 import type { AuditRegel } from '../../audit/audittrail.js';
@@ -142,7 +142,14 @@ describe('correctie van het verslag (golden cases GC-058 t/m GC-061)', () => {
     ]);
     const { taken } = await t.melding.inzien(C15, 'M-1');
     expect(taken).toEqual([
-      { id: 'taak-CV-1', soort: 'correctieverzoek', correctieverzoek: 'CV-1', status: 'open', eigenaar: 'C-15' },
+      {
+        id: 'taak-CV-1',
+        soort: 'correctieverzoek',
+        correctieverzoek: 'CV-1',
+        retourbericht: null,
+        status: 'open',
+        eigenaar: 'C-15',
+      },
     ]);
     const versie = (await t.concept.inzien(C15, 'M-1')).versies;
     expect(versie.map((v) => [v.versie, v.status])).toEqual([[1, 'verstrekt']]);

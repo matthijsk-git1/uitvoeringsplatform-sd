@@ -1,8 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import type { AuditRegel } from '../../audit/audittrail.js';
 import { type GemeenteId, parseGemeente } from '../../gemeente/gemeente.js';
-import { geenWerkdagVolgensAtw } from '../domain/feestdagen.js';
-import { type Kalenderdatum, kalenderdatum, plusDagen } from '../domain/kalenderdatum.js';
+import { geenWerkdagVolgensAtw } from '../../kalender/domain/feestdagen.js';
+import { type Kalenderdatum, kalenderdatum, plusDagen } from '../../kalender/domain/kalenderdatum.js';
 import { bepaalOnderzoekstermijn } from '../domain/onderzoekstermijn.js';
 import { LETTERS, type Onderwerp } from '../domain/verslag.js';
 import { GeheugenVerslagopslag } from './geheugen-verslagopslag.testhulp.js';

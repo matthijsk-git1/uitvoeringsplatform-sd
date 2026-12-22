@@ -172,3 +172,252 @@ De vragen bij dit ADR, beantwoord met het akkoord van 2026-12-10 [F]:
 - Omkeerbaarheid: 5 is een adapter en dus goedkoop te vervangen. 2 en de sleutels zijn duur na het eerste echte
   bericht: de identificaties en toewijzingsnummers zijn dan bij een ander bekend. 3A naar 3B kan voor nieuwe
   berichten.
+
+## Aanvulling bij de bouw (C2, 2026-12-12): migratie 0032
+
+- [F] De tabel voor de toewijzing heet `toewijzing_aanbieder`, niet `toewijzing`: die naam heeft de toewijzing van een
+  melding aan een consulent al (migratie 0008). De woordenlijst maakt hetzelfde onderscheid.
+- [F] De toewijzing draagt ook de melding, zodat de verzender later een taak kan maken zonder de aanvraag te lezen
+  (optie 3A en 4A).
+- [F] De toewijzingsnummers en de berichtidentificaties komen uit twee reeksen van de gemeente
+  (`toewijzingsnummer_reeks`, hoogstens negen cijfers; `berichtidentificatie_reeks`), zonder opnieuw te beginnen. De
+  app-rol neemt het nummer vóór ze de XML maakt, want het nummer staat in de XML.
+- [F] Wat de database afdwingt (K4): één toewijzing per beschikking, een uniek toewijzingsnummer, een unieke
+  identificatie per berichtsoort, hoogstens één bericht per toewijzing met de aanleiding `bekendmaking`, hoogstens één
+  poging `aangenomen` per bericht en precies één retourbericht per bericht. "Geen nieuw bericht zolang er een op zijn
+  retourbericht wacht" (R-033) dwingt de handeling af, met de lock op de melding (stap C5).
+- [F] Eenheid en frequentie van de omvang zijn in de toewijzing een waarde uit de lijst van de standaard (B-056), met
+  een check. De conceptbeschikking kent ze nog als vrije korte tekst (R-028); stap C3 brengt die bij elkaar.
+- [F] De configuratie van de twee testgemeenten: de gemeentecode uit de testset (ADR-0025), één aanbieder met een
+  verzonnen AGB-code en per voorziening een eigen productcode. [A] Dat de AGB-codes `00000001` en `00000002` niet
+  zijn uitgegeven, is niet nagegaan.
+- [Q] Na een herstel uit een oudere back-up staan ook de twee reeksen op de stand van de back-up. Een toewijzingsnummer
+  of identificatie die na de back-up al naar de aanbieder ging, kan dan opnieuw worden uitgegeven. [P] In stap C7:
+  het herstel zet de reeksen niet terug onder de hoogste waarde van vóór het herstel, en meldt het.
+
+## Aanvulling bij de bouw (C3, 2026-12-12): de toewijzing bij het bekendmaken
+
+- [F] Optie 1A: `levering door aanbieder` staat bij de systeemactor in `rol-doel.ts` en in R-005. De actor heet
+  `ketenverzender`; `BeschikkingVaststellen` eist het doel bij het opstarten, zoals de andere systeemactoren.
+- [F] Optie 2A en 3A: `vaststellen.ts` maakt in de transactie van het bekendmaken, na de beschikking, het bericht
+  voor de cliënt en `afgerond`, de rij in `toewijzing_aanbieder` (nummer uit `toewijzingsnummer_reeks`) en de rij in
+  `uitgaand_bericht` met de XML, getoetst tegen de XSD (`IwmoBerichten`), en één auditregel `toewijzen`
+  (objecttype `toewijzing`, actor `ketenverzender`, doel `levering door aanbieder`). De berichtidentificatie is het
+  nummer uit `berichtidentificatie_reeks`, als tekst.
+- [P] De cliënt in het bericht komt uit de BRP op het moment van bekendmaken, met het BSN uit `persoon`. De auditregel
+  `toewijzen` dekt die bevraging; een eigen regel `raadplegen` zou de ene handeling als twee tonen (GC-158: precies
+  één regel). De verstrekking zelf krijgt haar regel bij het verzenden (C4).
+- [P] Twee toetsen erbij vóór het bekendmaken, elk `422` met een auditregel: de configuratie (gemeentecode, product
+  en aanbieder bij de voorziening), en met een bericht de cliënt (een BSN, en bekend in de BRP). [Q] in R-031.
+- [P] "Niet via het berichtenverkeer" staat in de versie van het concept (`PUT /meldingen/:id/beschikking/concept`
+  met `nietViaBerichtenverkeer` en `redenNietViaBerichtenverkeer`), niet in een eigen route: zo zien de toetser en de
+  besluitvormer het, en vervalt een goedkeuring als het daarna verandert (R-029). De reden staat nooit in de audit.
+  Er ontstaat dan wel een toewijzing (met het nummer en de reden) en geen bericht; de BRP wordt dan niet bevraagd.
+  Het veld op het scherm volgt in C6; tot dan geeft de werkplek door wat er in het concept stond.
+- [F] De eenheid en de frequentie van de omvang zijn beperkt tot de lijsten van de standaard (R-028): anders kan het
+  bericht de omvang niet uitdrukken. De werkplek heeft er keuzelijsten voor.
+- [F] De API leest de XSD's bij de start (`WmoAanvraagModule`): zonder de XSD's start ze niet. `scripts/lokaal.sh`
+  en `scripts/ci/test-omgeving.sh` roepen daarom `scripts/ci/iwmo-xsd.sh` aan; de jobs `omgeving`, `images` en
+  `cluster` bewaren de zip in de cache.
+- [Q] De BRP wordt bevraagd binnen de transactie, met de lock op de melding. Voor de gesimuleerde BRP is dat geen
+  punt; bij een echte bevraging hoort ze vóór de lock of met een eigen time-out (ADR-0033).
+
+## Aanvulling bij de bouw (C4, 2026-12-12): de verzender en de nagebootste keten
+
+- [F] Optie 4A: `apps/api/src/ketenverzender/main.ts` is het proces, met `KETENVERZENDER_<NAAM>_PASSWORD`,
+  `KETENVERZENDER_INTERVAL_SECONDEN` (standaard 60), `KETENVERZENDER_OPNIEUW_NA_SECONDEN` (standaard 300) en
+  `KETENVERZENDER_HARTSLAG` met de probe `dist/ketenverzender/probe.js`. Het leest de XSD's bij de start, zoals de API.
+  `pnpm lokaal` start het; `test-omgeving.sh` toetst de start, de probe, het stoppen en de log. De Deployment volgt in C7.
+- [F] Een ronde per gemeente: eerst wat te versturen is, dan wat op een retourbericht wacht. Per bericht een slot en
+  binnen het slot opnieuw kijken. Een antwoord van de keten krijgt tien seconden [A]; daarna is het een transportfout.
+- [F] De audit: `verstrekken aan aanbieder` bij een aangenomen bericht, `verstrekken aan aanbieder mislukt` bij een
+  transportfout en `retourbericht verwerken` bij een retourbericht; object het uitgaande bericht, actor
+  `ketenverzender`, doel `levering door aanbieder`. [P] Ook een transportfout krijgt een regel, zoals bij de
+  kennisgever: de verzender las het bericht met de persoonsgegevens. De verstrekking telt alleen bij `aangenomen` (GC-167).
+- [F] Een retourbericht dat niet in het formaat past, of niet de identificatie en de dagtekening van het eigen bericht
+  noemt, wordt niet bewaard; de log noemt het ID van het bericht. Het bericht blijft op retour wachten. [Q] Een eigen
+  auditregel of een taak voor zo'n geweigerd retourbericht: nu niet; het loopt uit op de taak `uitgebleven` (C5).
+- [P] Optie 5A, anders dan het voorstel: het gedrag van de nagebootste keten hangt niet aan de AGB-code van de
+  aanbieder, maar aan een aanwijzing per aanvraag in de tabel `nagebootste_keten_aanwijzing` (migratie 0033):
+  `goedkeuren` (ook zonder rij), `afkeuren`, `geen antwoord` of `transportfout`. Reden: elke gemeente heeft één
+  aanbieder en de testgebruikers zijn gedeeld (LES-0011); met een instelling per aanbieder zou het ene scenario het
+  bericht van het andere afkeuren. De aanvraag bestaat al vóór het bekendmaken, dus de aanwijzing kan er staan voordat
+  het bericht ontstaat. Alleen de beheerrol schrijft de tabel, de verzender leest haar, de API kent haar niet. Er is
+  geen testroute. De keten onthoudt zelf niets: ze leest de aanwijzing bij elke vraag.
+- [A] Wacht een bericht langer dan honderd andere op zijn retourbericht, dan komt het een ronde later aan de beurt.
+- [Q] Een bericht dat de keten blijft weigeren als technische fout wordt elke vijf minuten opnieuw aangeboden, zonder
+  einde. De taak na de retourtermijn (optie 4A, [Q]) komt in C5; of het aanbieden dan stopt, is niet besloten.
+
+## Aanvulling bij de bouw (C5, 2026-12-12): de retourtermijn, de taak en opnieuw versturen
+
+- [F] Optie 4A en 6A: de verzender maakt de taak `retourbericht` zelf, in de ronde waarin hij de afkeur verwerkt of
+  ziet dat de retourtermijn voorbij is (R-032). Migratie 0034 geeft de rol `ketenverzender_<gemeente>` daarvoor
+  `INSERT` op `taak` en lezen van drie kolommen (`id`, `soort`, `uitgaand_bericht`); een unieke index houdt het op één
+  taak per bericht. De taak noemt het bericht en de aanleiding (`afgekeurd` of `uitgebleven`), niets van de cliënt.
+  Bij `uitgebleven` schrijft de verzender de auditregel `retourbericht uitgebleven`; bij een afkeur dekt
+  `retourbericht verwerken` het.
+- [F] Optie 6A: een afgeronde melding met een open taak (van elke soort) staat in de teamwerkvoorraad en gaat mee
+  bij herverdelen en overdragen. [P] Ze staat onderaan, zonder einddatum en zonder termijnstatus: het besluit is
+  bekendgemaakt, er loopt geen termijn. Er komt geen veld bij (GC-016); de uitleg van de regel zegt waarom ze er staat.
+  Lidmaatschap beëindigen (BH8, `nog werk in dit team`) telt een afgeronde melding met een open taak mee sinds
+  migratie 0036 (aanvulling 2026-12-20, "Gebouwd").
+- [F] Optie 7A: `POST /meldingen/:id/taken/:taak/opnieuw-versturen`, voor de consulent van de melding, met het doel
+  `besluit voorbereiden` [A]. Eerst de lock op de melding; dan een nieuw bericht (aanleiding `opnieuw versturen`) met
+  een nieuwe identificatie en hetzelfde toewijzingsnummer, de taak afgehandeld en één auditregel `opnieuw versturen`
+  op de toewijzing. `409` met `reden` als de taak al is afgehandeld of er al een later bericht van de toewijzing is;
+  `422` als de cliënt geen BSN heeft, de BRP hem niet kent of de gemeente niet is ingesteld; `404` met een auditregel
+  voor wie de melding niet heeft.
+- [P] Het nieuwe bericht wordt opnieuw gemaakt, niet gekopieerd: de app-rol leest de XML van het oude bericht niet
+  (optie 3A). De cliënt komt dus uit de BRP van dat moment; de dagtekening is de dag van de handeling.
+- [P] Keurde de aanbieder intussen toch goed, dan handelt de handeling alleen de taak af (auditregel `taak
+  afhandelen`), zonder nieuw bericht. [Q] in R-033, met de andere open vragen van deze stap.
+- Het scherm (de taak met de aanleiding en de knop) volgt in C6; de werkplek kent de taaksoort al.
+
+- [Q] De verzender vraagt per ronde de honderd oudste aangenomen berichten zonder retourbericht na. Blijven er
+  honderd of meer voorgoed zonder antwoord, dan komen nieuwere niet aan de beurt. Met de nagebootste keten gebeurt dat
+  niet. [P] Vóór een echte aansluiting rouleert de verzender, bijvoorbeeld met een tijdstip "laatst nagevraagd" per
+  bericht (een migratie), of stopt hij met navragen als de taak `retourbericht` er is.
+
+## Aanvulling bij de bouw (C6, 2026-12-12): de schermen
+
+- `GET /meldingen/:id/beschikking` geeft na het bekendmaken ook `toewijzing`: het toewijzingsnummer, de aanbieder, de
+  reden als ze niet via het berichtenverkeer gaat, en per bericht de aanleiding, de dag, de afgeleide stand en de
+  retourcodes. Geen XML en geen BSN. De werkplek toont dat bij het besluit ("Toewijzing aan de aanbieder"). [F]
+- De consulent zet "niet via het berichtenverkeer" bij het concept met een veld voor de reden: een ingevulde reden is
+  de keuze, een leeg veld is "via het berichtenverkeer" (optie 7A). Het label is een voorstel [P].
+- "Mijn taken" toont bij een taak `retourbericht` de aanleiding en de retourcodes, met de knop "Opnieuw versturen"
+  (R-033). Eén klik, zonder bevestiging [P]: de handeling maakt een nieuw bericht en is niet terug te draaien, maar een
+  tweede klik geeft 409.
+- "Wie zag mijn gegevens" toont de verstrekking met de aanbieder (ADR-0036, aanvulling 2026-12-12; GC-170).
+- [Q] Bij de zaak zelf staat de taak, maar geen knop: opnieuw versturen kan alleen vanuit "Mijn taken". Genoeg?
+- Besluit van Matthijs (2026-12-12): het gedrag van de nagebootste keten hangt aan de aanvraag, zoals gebouwd in stap
+  C4 (migratie 0033), en niet aan de AGB-code van de aanbieder zoals optie 5A het eerst beschreef. [F]
+
+## Aanvulling bij de bouw (C7, 2026-12-12): de verzender in het cluster, en de reeksen na een herstel
+
+- De ketenverzender is in het cluster een eigen Deployment met het image van de API
+  (`infra/k8s/base/platform/ketenverzender.yaml`), met de eigen rol uit het Secret `database-ketenverzender`, een
+  hartslag en een exec-probe, zoals de kennisgever. Geen Service. [F]
+- Het netwerkbeleid laat de verzender alleen naar postgres; niemand verbindt met hem, en er is geen weg naar buiten.
+  `controleer-afscherming.sh` toetst dat (zes verbindingen, waarvan één open). Een echte aansluiting op een keten
+  vraagt een eigen regel in het netwerkbeleid en een eigen besluit. [F]
+- De rooktest van `cluster:op` toetst dat de verzender opkomt, een verse hartslag heeft en dat de laatste rondes slaagden (een ronde van vóór de migratie mag mislukken: de verzender start tegelijk met de migratie; hersteld op 2026-12-13). De hele
+  weg van besluit tot retourbericht toetsen de specificaties (stap C8). [F]
+- In het lokale cluster draait een ronde elke 5 seconden, en na een transportfout na 5 seconden opnieuw. [P]
+- De [Q] over de reeksen uit de aanvulling bij C2 is gebouwd zoals daar voorgesteld [P]: het herstel zet
+  `toewijzingsnummer_reeks` en `berichtidentificatie_reeks` nooit terug onder de stand van vóór het herstel, en
+  `herstel.sh` meldt het met "LET OP" (getoetst in `scripts/ci/test-herstel-schema.sh`, geval 6). De toewijzingen en
+  berichten van na de back-up zijn na een herstel wel weg, terwijl de aanbieder ze kan hebben gekregen.
+  [Q] Wie gaat dat na, en hoort het herstel die toewijzingen op te sommen (uit de bewaarde auditregels kan dat)?
+- De hersteloefening telt de auditregels van de ketenverzender niet mee, zoals die van de kennisgever: hij draait
+  tijdens de oefening door. [F]
+- [Q] Niet gebouwd (dreigingsmodel KB-E3): een bericht dat in de back-up nog geen poging had en daarna is verstuurd,
+  gaat na een herstel opnieuw uit met dezelfde identificatie. Een echte keten keurt een dubbele af (TR056); de
+  nagebootste keten niet. [P] Het herstel telt en meldt ze, vóór een echte aansluiting.
+
+## Aanvulling bij de bouw (C8, 2026-12-12): de acceptatielaag
+
+- De concept-specificatie `toewijzing-naar-aanbieder.feature` is bij de bouw bijgewerkt, van 12 naar 13 scenario's. [P]
+  Wat veranderde: een eigen scenario voor "niet via het berichtenverkeer" zonder reden (R-031); de retourtermijn
+  getoetst met een bericht dat twee weken geleden is verzonden; herverdelen met een reden uit de lijst van R-010; de
+  aanleiding van de taak bij naam (`afgekeurd`, `uitgebleven`); en de weigering voor een andere consulent "alsof de
+  melding niet bestaat" (404 met een auditregel). Het gedrag van de regels R-031 tot en met R-033 is niet veranderd.
+- Twee scenario's lopen ook via de browser: de inwoner ziet in het portaal dat zijn gegevens naar de aanbieder gingen,
+  en de consulent verstuurt in Mijn taken de toewijzing opnieuw. De andere elf alleen via de API, elk met reden in
+  `ALLEEN_VIA_DE_API`: de wachtrij, het bericht en de audit hebben geen scherm, en een tweede scenario met dezelfde
+  voorgeschiedenis kost de job `omgeving` een minuut (ADR-0021). [P]
+- De scenario's sturen de nagebootste keten met de aanwijzing per aanvraag (optie 5A, aanvulling C6). De verzender
+  biedt aan en verwerkt het retourbericht in één ronde; de stap "de beschikking is bekendgemaakt" zet daarom in deze
+  specificatie eerst de aanwijzing `transportfout`, zodat het bericht blijft staan tot het scenario zegt wat de
+  aanbieder doet. De driver schrijft de aanwijzing als beheerrol, rechtstreeks in de database. [F]
+- "Twee weken geleden verzonden" zet de driver in de database: de tijdstippen van het bericht en de poging gaan terug.
+  De verzender zelf kent geen peildatum. [F]
+- `pnpm controle:omgeving` start de gebouwde ketenverzender naast de specificaties, via de API en via de browser, met
+  elke seconde een ronde; daarna mag zijn log geen BSN en geen mislukte ronde bevatten. In het cluster draait de
+  Deployment van C7, elke 5 seconden. [F]
+- Axe op de taak `retourbericht` in Mijn taken en op de kaart "Toewijzing aan de aanbieder" was hier niet gebouwd: de
+  axe-run maakt zijn toestanden via de API, en deze twee vragen een verzender en een aanwijzing ernaast. Sinds
+  2026-12-20 draait de verzender naast de axe-run van de werkplek (`scripts/ci/test-omgeving.sh`; in het cluster
+  draait hij al) en zet `tests/toegankelijkheid/werkplek/60-besluit.ts` de aanwijzing `afkeuren`: de check toetst de
+  kaart, de taak, het formulier met de reden en het afhandelen. De doelbalk van Mijn taken noemt sindsdien ook het
+  doel `besluit voorbereiden` (#254): opnieuw versturen en een taak retourbericht afhandelen schrijven dat doel.
+
+## Aanvulling (2026-12-20): besluiten over de open punten van fase C
+
+Matthijs gaf op 2026-12-20 akkoord op het voorstel bij de open punten van fase B en C. Wat daarmee vastligt [F]:
+
+- De teksten uit de aanvulling bij C6 blijven zoals gebouwd: "Verstrekt aan <aanbieder>", het label van het veld voor
+  de reden bij "niet via het berichtenverkeer", en de knop "Opnieuw versturen" met één klik, zonder bevestiging.
+- Opnieuw versturen kan alleen vanuit "Mijn taken". Bij de zaak staat de taak, zonder knop.
+- Keurde de aanbieder na een taak `uitgebleven` toch goed, dan handelt "opnieuw versturen" alleen de taak af, zonder
+  nieuw bericht (aanvulling bij C5). De taak vervalt niet vanzelf.
+- Een retourbericht dat niet in het formaat past, krijgt geen eigen auditregel en geen eigen taak (aanvulling bij C4).
+  Het loopt uit op de taak `uitgebleven`.
+- Het doel van "opnieuw versturen" is `besluit voorbereiden` (optie 7A).
+
+Wat wordt opgelost, elk in een eigen pull request [P]:
+
+- Een taak `retourbericht` afhandelen zonder opnieuw te versturen, met een verplichte reden en een auditregel.
+- Lidmaatschap beëindigen (BH8) telt een afgeronde melding met een open taak mee.
+- Axe op de taak `retourbericht` in Mijn taken en op de kaart "Toewijzing aan de aanbieder".
+- Een bericht dat alleen transportfouten geeft: na de retourtermijn, gerekend vanaf het bekendmaken, een taak
+  `retourbericht` met een eigen aanleiding.
+
+Wat is uitgesteld tot een echte aansluiting op de keten of de BRP, elk met een issue [Q]: de verzender rouleert bij
+het navragen van retourberichten (aanvulling bij C5); het herstel telt en meldt berichten die opnieuw uitgaan (KB-E3)
+en somt de toewijzingen van na de back-up op (aanvulling bij C7); de BRP bevragen vóór de lock (aanvulling bij C3);
+een laat retourbericht van een ouder bericht, na opnieuw versturen of na een taak `uitgebleven` (R-032, R-033); en
+nagaan dat de AGB-codes `00000001` en `00000002` niet zijn uitgegeven (aanvulling bij C2).
+
+Wat wacht op een antwoord van buiten, en dus [Q] blijft: de vragen voor de servicedesk van iStandaarden, de privacy
+officer en het klantpanel in R-031 en R-032.
+
+### Gebouwd: een taak `retourbericht` afhandelen zonder opnieuw te versturen (2026-12-20)
+
+- [F] Route `POST /meldingen/:id/taken/:taak/niet-opnieuw-versturen` met `reden`, naast `opnieuw-versturen` in dezelfde
+  use case (`application/opnieuw-versturen.ts`): dezelfde consulent, dezelfde lock op de melding, hetzelfde doel
+  `besluit voorbereiden`. De naam volgt `niet-overnemen` bij een correctieverzoek (R-017).
+- [P] De reden is verplicht, hoogstens 500 tekens (zoals de reden bij "niet via het berichtenverkeer"), zonder de
+  spaties eromheen. Ze staat in `taakafhandeling.reden` (migratie 0035, met een check) en niet in de audit: de audit
+  bevat geen vrije tekst. De app-rol kan een afhandeling niet bijwerken, dus de reden verandert niet meer.
+- [P] De auditregel is `taak afhandelen` op de taak, dezelfde als wanneer "opnieuw versturen" een taak afhandelt omdat
+  de aanbieder intussen goedkeurde. Een weigering schrijft `taak afhandelen geweigerd`: op de melding bij geen toegang
+  of een onbekende taak (404), op de taak bij een taak die al is afgehandeld (409) of zonder geldige reden (422).
+- [P] Afhandelen kan ook als er al een later bericht van de toewijzing onderweg is: de handeling verstuurt niets.
+- [P] In Mijn taken staat naast "Opnieuw versturen" de knop "Niet opnieuw versturen". Die opent onder de tabel een
+  formulier met het veld "Reden" en de knop "Taak afhandelen".
+- [A] De reden is vrije tekst van de consulent en kan iets over de cliënt zeggen, zoals de reden bij het terugsturen
+  van een concept. Ze staat alleen in de database van de gemeente (en dus in back-up en herstel), niet in de audit, de
+  log of een bericht naar de aanbieder.
+- [Q] De reden is nog op geen scherm terug te lezen (niet bij de zaak, niet voor de teamleider). Voorstel: bij de zaak
+  tonen bij de afgehandelde taak, in een volgende stap.
+- [Q] Er is geen scenario in `tests/specificaties/` voor deze handeling; de unittests, de integratietest en de
+  componenttests dekken haar. Een scenario schrijft Matthijs.
+
+### Gebouwd: een taak als het bericht na de retourtermijn nog niet verzonden is (2026-12-20)
+
+- [F] Een bericht dat alleen transportfouten gaf, werd elke vijf minuten opnieuw aangeboden zonder einde en zonder
+  signaal (de [Q] van stap C4 en C5). Nu maakt de verzender na een mislukte poging een taak `retourbericht` met de
+  aanleiding `niet verzonden`, als de retourtermijn van R-032 voorbij is, gerekend vanaf de dagtekening van het bericht
+  (bij het eerste bericht de dag van bekendmaken). Migratie 0042 laat de aanleiding toe.
+- [P] De auditregel is `bericht niet verzonden` op het uitgaande bericht, met de systeemactor en het doel `levering door
+  aanbieder`, zoals `retourbericht uitgebleven`.
+- [P] De verzender blijft het bericht aanbieden. Opnieuw versturen vanuit deze taak geeft `409` met de reden `bericht
+  nog niet verzonden`; de werkplek toont bij deze taak alleen "Taak afhandelen" (met een reden, de route van hierboven).
+- [Q] Wie de taak hoort te krijgen (consulent of beheer) en wat er gebeurt als de keten het bericht daarna alsnog
+  aanneemt: zie R-033 in `docs/context/wmo-aanvraag/regels.md`.
+- [Q] Geen scenario in `tests/specificaties/`: de retourtermijn is drie werkdagen en de acceptatielaag kan de klok van
+  de verzender niet zetten. De unittests van de verzender dekken de termijn.
+
+### Gebouwd: lidmaatschap beëindigen telt een afgeronde melding met een open taak (2026-12-20)
+
+- [F] `openMeldingen` in `beheer/adapters/database/beheer-opslag.ts` telt een melding van de consulent in het team als
+  ze niet is afgerond, of als er een open taak bij is. Dezelfde afleiding als bij overdragen en de teamwerkvoorraad
+  (optie 6A). De weigering blijft `nog werk in dit team` (422): de teamleider draagt het werk eerst over.
+- [F] Migratie 0036: `teambeheer_<gemeente>` leest van `taak` alleen `id`, `melding` en `soort`, en van
+  `taakafhandeling` alleen `taak`. Niet de persoon, de kandidaat, het bericht, de aanleiding of de reden; niets
+  schrijven. De migratie weigert als de rol ontbreekt, zoals 0027.
+- [A] De verzender kan een taak maken nadat het lidmaatschap is beëindigd (het retourbericht komt later). De melding
+  staat dan met een open taak in de teamwerkvoorraad, bij een consulent die geen lid meer is; de teamleider verdeelt
+  haar opnieuw. Dat is hetzelfde als bij een melding die na het beëindigen nog op naam staat, en verandert hier niet.
+

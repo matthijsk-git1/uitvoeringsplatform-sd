@@ -10,7 +10,7 @@ import { TESTBSN_ZONDER_PERSOON } from '../testhulp/bsn.testhulp.js';
 import { PortaalOpslag } from './adapters/database/portaal-opslag.js';
 import { EigenGegevensInzien } from './application/eigen-gegevens-inzien.js';
 import { EigenZaakInzien } from './application/eigen-zaak-inzien.js';
-import { kalenderdatum } from './domain/kalenderdatum.js';
+import { kalenderdatum } from '../kalender/domain/kalenderdatum.js';
 
 // Een inwoner die nog geen persoon is in de gemeente, tegen de echte database als app-rol (ADR-0025, aanvulling
 // 2026-11-12; migratie 0019). De auditregel noemt de inlog, met actortype `inlog`, en de check in de database neemt
@@ -34,9 +34,13 @@ afterAll(async () => {
 const brpPersoon = {
   voornamen: 'Lotte',
   achternaam: 'de Vries',
+  voorvoegsel: 'de',
+  geslachtsnaam: 'Vries',
+  geslacht: 'vrouw' as const,
   geboortedatum: '1990-06-01',
   straat: 'Voorbeeldstraat',
   huisnummer: '3',
+  huisnummerGetal: 3,
   postcode: '0000 ZZ',
   woonplaats: 'Vlietdorp',
 };

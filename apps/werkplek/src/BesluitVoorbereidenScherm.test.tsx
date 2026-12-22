@@ -5,6 +5,8 @@ import { gebruikNepBff, ok } from './test/nep-bff';
 import {
   aanvraagPerPost,
   bekendgemaakt,
+  bekendgemaaktNaAfkeur,
+  bekendgemaaktNietViaBerichtenverkeer,
   conceptOnvolledig,
   conceptVolledig,
   teruggestuurd,
@@ -12,6 +14,7 @@ import {
   wachtOpVaststellen,
   zonderAanvraag,
   zonderConcept,
+  zonderEinddatum,
   zonderMandaat,
   zonderToets,
   zonderVoorzieningen,
@@ -251,22 +254,95 @@ describe('de conceptbeschikking (R-028)', () => {
       if (args[1]?.method === 'PUT') await new Promise<void>((r) => wachtend.push(r));
       return nep(...args);
     });
-    const VELDEN = [
-      'Motivering',
-      'Ingangsdatum',
-      'Einddatum',
-      'Omvang: volume',
-      'Omvang: eenheid',
-      'Omvang: frequentie',
-    ];
+    const VELDEN = ['Motivering', 'Ingangsdatum', 'Einddatum', 'Omvang: volume'];
+    // Een keuzelijst kent geen alleen-lezen: tijdens het opslaan verandert de keuze niet.
+    const LIJSTEN = ['Omvang: eenheid', 'Omvang: frequentie'];
 
     fireEvent.click(screen.getByRole('button', { name: 'Concept opslaan' }));
     await waitFor(() => expect(wachtend).toHaveLength(1));
     for (const naam of VELDEN) expect(veld(naam).readOnly).toBe(true);
+    fireEvent.change(veld('Omvang: eenheid'), { target: { value: 'uur' } });
+    fireEvent.change(veld('Omvang: frequentie'), { target: { value: 'per week' } });
+    for (const naam of LIJSTEN) expect(veld(naam).value).toBe('');
 
     wachtend[0]?.();
     expect((await screen.findByRole('status')).textContent).toContain('Het concept is opgeslagen.');
     for (const naam of VELDEN) expect(veld(naam).readOnly).toBe(false);
+    fireEvent.change(veld('Omvang: eenheid'), { target: { value: 'uur' } });
+    expect(veld('Omvang: eenheid').value).toBe('uur');
+  });
+
+  it('de eenheid en de frequentie zijn keuzelijsten met de lijsten van de standaard (R-031); de keuze gaat mee', async () => {
+    bff.routes[BESCHIKKING] = ok(zonderConcept);
+    bff.routes[OPSLAAN] = ok(conceptOnvolledig);
+    open();
+    await kaart('Wat je invult');
+    const keuzes = (label: string) =>
+      [...(screen.getByLabelText(label) as HTMLSelectElement).options].map((o) => o.textContent);
+
+    expect(keuzes('Omvang: eenheid')).toEqual([
+      'Kies een eenheid',
+      'minuut',
+      'uur',
+      'etmaal',
+      'dagdeel',
+      'stuks (output)',
+      'euro',
+      'stuks (inspanning)',
+    ]);
+    expect(keuzes('Omvang: frequentie')).toEqual(['Kies een frequentie', 'per dag', 'per week', 'per maand', 'totaal']);
+
+    fireEvent.change(veld('Omvang: volume'), { target: { value: '3' } });
+    fireEvent.change(veld('Omvang: eenheid'), { target: { value: 'uur' } });
+    fireEvent.change(veld('Omvang: frequentie'), { target: { value: 'per week' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Concept opslaan' }));
+
+    await screen.findByRole('status');
+    expect(verzoekenNaar(OPSLAAN)[0]?.body).toMatchObject({
+      omvang: { volume: 3, eenheid: 'uur', frequentie: 'per week' },
+    });
+    expect(verzoekenNaar(OPSLAAN)[0]?.body).not.toHaveProperty('nietViaBerichtenverkeer');
+  });
+
+  it('niet via het berichtenverkeer (R-031, OP003): een ingevulde reden gaat mee; de reden leegmaken zet het uit', async () => {
+    bff.routes[BESCHIKKING] = ok(conceptVolledig);
+    bff.routes[OPSLAAN] = ok(conceptVolledig);
+    open();
+    await kaart('Wat je invult');
+    const reden = veld('Reden om de toewijzing niet via het berichtenverkeer te sturen (optioneel)');
+    expect((reden as HTMLTextAreaElement).value).toBe('');
+
+    fireEvent.change(reden, { target: { value: ' Synthetische reden. ' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Concept opslaan' }));
+    await screen.findByRole('status');
+    expect(verzoekenNaar(OPSLAAN)[0]?.body).toMatchObject({
+      nietViaBerichtenverkeer: true,
+      redenNietViaBerichtenverkeer: 'Synthetische reden.',
+    });
+
+    fireEvent.change(reden, { target: { value: '' } });
+    fireEvent.change(veld('Omvang: volume'), { target: { value: '5' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Concept opslaan' }));
+    await waitFor(() => expect(verzoekenNaar(OPSLAAN)).toHaveLength(2));
+    expect(verzoekenNaar(OPSLAAN)[1]?.body).not.toHaveProperty('nietViaBerichtenverkeer');
+  });
+
+  it('niet via het berichtenverkeer: de reden die in het concept stond, staat in het veld en gaat mee', async () => {
+    const reden = 'Synthetische reden.';
+    if (conceptVolledig.concept === null) throw new Error('het voorbeeld heeft geen concept');
+    const met = { ...conceptVolledig, concept: { ...conceptVolledig.concept, redenNietViaBerichtenverkeer: reden } };
+    bff.routes[BESCHIKKING] = ok(met);
+    bff.routes[OPSLAAN] = ok(met);
+    open();
+    await kaart('Wat je invult');
+    fireEvent.change(veld('Omvang: volume'), { target: { value: '4' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Concept opslaan' }));
+
+    await screen.findByRole('status');
+    expect(verzoekenNaar(OPSLAAN)[0]?.body).toMatchObject({
+      nietViaBerichtenverkeer: true,
+      redenNietViaBerichtenverkeer: reden,
+    });
   });
 
   it('een volume dat geen getal is: een fout, geen verzoek', async () => {
@@ -386,6 +462,52 @@ describe('de conceptbeschikking (R-028)', () => {
     expect(within(await kaart('Stand')).getByText(/^Goedgekeurd bij de toets/)).toBeDefined();
   });
 
+  it('bekendgemaakt: de toewijzing met de aanbieder, het nummer en de stand van het bericht (R-031, R-032)', async () => {
+    bff.routes[BESCHIKKING] = ok(bekendgemaakt);
+    open();
+
+    const toewijzing = await kaart('Toewijzing aan de aanbieder');
+    expect(within(toewijzing).getByText('Aanbieder Vlietdorp (synthetisch)')).toBeDefined();
+    expect(within(toewijzing).getByText('7')).toBeDefined();
+    const berichten = within(toewijzing).getByRole('list', { name: 'Berichten naar de aanbieder' });
+    expect(
+      within(berichten)
+        .getAllByRole('listitem')
+        .map((li) => li.textContent),
+    ).toEqual([
+      'Toewijzingsbericht van 24 november 2026 om 11:00: Verstuurd; wacht op het retourbericht van de aanbieder.',
+    ]);
+  });
+
+  it('na een afkeur en opnieuw versturen: beide berichten, met de retourcode en waar opnieuw versturen kan (R-033)', async () => {
+    bff.routes[BESCHIKKING] = ok(bekendgemaaktNaAfkeur);
+    open();
+
+    const berichten = within(await kaart('Toewijzing aan de aanbieder')).getAllByRole('listitem');
+    expect(berichten.map((li) => li.textContent)).toEqual([
+      'Toewijzingsbericht van 24 november 2026 om 11:00: Afgekeurd door de aanbieder (retourcode 0001). Opnieuw versturen kan vanuit de taak in Mijn taken.',
+      'Opnieuw verstuurd van 26 november 2026 om 10:30: Goedgekeurd door de aanbieder.',
+    ]);
+  });
+
+  it('niet via het berichtenverkeer: de reden, en geen lijst met berichten (OP003)', async () => {
+    bff.routes[BESCHIKKING] = ok(bekendgemaaktNietViaBerichtenverkeer);
+    open();
+
+    const toewijzing = await kaart('Toewijzing aan de aanbieder');
+    expect(within(toewijzing).getByText(/gaat niet via het berichtenverkeer/)).toBeDefined();
+    expect(within(toewijzing).getByText('Synthetische reden: de opdracht is telefonisch afgestemd.')).toBeDefined();
+    expect(within(toewijzing).queryByRole('list')).toBeNull();
+  });
+
+  it('vóór het bekendmaken is er geen kaart met de toewijzing', async () => {
+    bff.routes[BESCHIKKING] = ok(wachtOpVaststellen);
+    open();
+
+    await kaart('Stand');
+    expect(screen.queryByRole('region', { name: 'Toewijzing aan de aanbieder' })).toBeNull();
+  });
+
   it('bekendgemaakt: alleen lezen, geen formulier en geen knoppen', async () => {
     bff.routes[BESCHIKKING] = ok(bekendgemaakt);
     open();
@@ -416,5 +538,14 @@ describe('de conceptbeschikking (R-028)', () => {
     const inhoud = await kaart('Wat de consulent invulde');
     await waitFor(() => expect(within(inhoud).getByText(motivering)).toBeDefined());
     expect(inhoud.querySelector('b, img')).toBeNull();
+  });
+
+  it('de uiterste beslisdatum is niet te bepalen: "onbekend", met de reden (#505)', async () => {
+    bff.routes[BESCHIKKING] = ok(zonderEinddatum);
+    open();
+
+    const aanvraag = await kaart('Aanvraag');
+    expect(within(aanvraag).getByText('onbekend')).toBeDefined();
+    expect(within(aanvraag).getByText(/feestdagentabel dekt 2010 niet volledig/)).toBeDefined();
   });
 });

@@ -6,7 +6,7 @@ import { leesBeheerConfiguratie, leesConfiguratie, leesTeambeheerConfiguratie } 
 import { type GemeenteId, parseGemeente } from '../gemeente/gemeente.js';
 import { GemeenteDatabases, maakPool, maakPostgresDatabase } from '../gemeente/gemeente-databases.js';
 import { log } from '../log/log.js';
-import { MeldingBezet } from '../wmo-melding/application/melding-bezet.js';
+import { MeldingBezet } from '../bezet/melding-bezet.js';
 import { BeheerOpslag } from './adapters/database/beheer-opslag.js';
 import type { Beheerder } from './application/poorten.js';
 import { BeheerGeweigerd, NietGevonden, TeamsBeheren } from './application/teams-beheren.js';
@@ -99,7 +99,7 @@ describe('wijzigingen als teambeheer_<gemeente>, met de beheerder als actor', ()
     await beheren().hernoemTeam(BRAM, team, { naam: 'Team Oost-West' });
 
     expect(await vd.selectFrom('team').selectAll().where('id', '=', team).execute()).toEqual([
-      { id: team, naam: 'Team Oost-West' },
+      { id: team, naam: 'Team Oost-West', domein: 'wmo' },
     ]);
     expect(
       await vd
@@ -196,6 +196,49 @@ describe('weigeringen, met een auditregel (BE-R2, BH8)', () => {
       objecttype: 'team',
       doel: 'toegang inrichten',
     });
+  });
+
+  it('een consulent met een afgeronde melding met een open taak: 422 nog werk in dit team; na het afhandelen van de taak eindigt het lidmaatschap (ADR-0038, optie 6A)', async () => {
+    const team = await nieuwTeam();
+    const m = await nieuweMedewerker();
+    await beheren().voegLidToe(BRAM, team, { medewerker: m, rol: 'consulent' });
+    const melding = id(`M-${++teller}`);
+    await vd
+      .insertInto('melding')
+      .values({ id: melding, meldingsdatum: '2026-12-01', toegewezen_aan: m, team, status: 'afgerond' })
+      .execute();
+    const taak = (
+      await vd.insertInto('taak').values({ soort: 'overdracht', melding }).returning('id').executeTakeFirstOrThrow()
+    ).id;
+
+    await expect(beheren().beeindigLid(BRAM, team, { medewerker: m, rol: 'consulent' })).rejects.toEqual(
+      new BeheerGeweigerd('nog werk in dit team'),
+    );
+    expect(await vd.selectFrom('teamlid').select('rol').where('team', '=', team).execute()).toEqual([
+      { rol: 'consulent' },
+    ]);
+
+    // De taak is afgehandeld: de afgeronde melding is geen werk meer.
+    await vd
+      .insertInto('taakafhandeling')
+      .values({ taak, afgehandeld_door: m, tijdstip: '2026-12-02T09:00:00.000Z' })
+      .execute();
+    await beheren().beeindigLid(BRAM, team, { medewerker: m, rol: 'consulent' });
+    expect(await vd.selectFrom('teamlid').select('rol').where('team', '=', team).execute()).toEqual([]);
+  });
+
+  it('een consulent met alleen een afgeronde melding zonder taak: het lidmaatschap eindigt', async () => {
+    const team = await nieuwTeam();
+    const m = await nieuweMedewerker();
+    await beheren().voegLidToe(BRAM, team, { medewerker: m, rol: 'consulent' });
+    await vd
+      .insertInto('melding')
+      .values({ id: id(`M-${++teller}`), meldingsdatum: '2026-12-01', toegewezen_aan: m, team, status: 'afgerond' })
+      .execute();
+
+    await beheren().beeindigLid(BRAM, team, { medewerker: m, rol: 'consulent' });
+
+    expect(await vd.selectFrom('teamlid').select('rol').where('team', '=', team).execute()).toEqual([]);
   });
 
   it('een team van Vlietdorp bestaat niet voor de beheerder van Heuvelstad: 404, de auditregel in Heuvelstad', async () => {

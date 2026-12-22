@@ -1,5 +1,5 @@
 import { type Berichtsoort, GEEN_VOORKEUR, type Kennisgevingvoorkeur } from './bericht.js';
-import { formatteerLang, type Kalenderdatum } from './kalenderdatum.js';
+import { formatteerLang, type Kalenderdatum } from '../../kalender/domain/kalenderdatum.js';
 
 // R-021 De kennisgeving per e-mail (docs/context/wmo-melding/regels.md; ADR-0031, bouw B3b).
 // - Binnen 48 uur nadat een bericht toegankelijk werd een elektronische kennisgeving, tenzij de inwoner liet
@@ -143,8 +143,8 @@ type TekstPerSoort = {
  *   aanvraag (lid 9, R-016). Een latere versie ontstaat nu alleen na een verwerkt correctieverzoek (R-017). Geen termijn:
  *   art. 2.3.2 en R-015 t/m R-017 noemen geen termijn voor een handeling van de inwoner.
  * - Ontvangstbevestiging aanvraag (R-025, R-026): de gemeente beslist binnen twee weken na ontvangst (B-001 art. 2.3.5
- *   lid 2); de datum komt uit de momentopname. Geen termijn voor een handeling van de inwoner. [P] Voorstel van
- *   2026-12-10 (fase B, stap B4); nog vast te stellen door Matthijs.
+ *   lid 2); de datum komt uit de momentopname. Geen termijn voor een handeling van de inwoner. Vastgesteld door Matthijs
+ *   op 2026-12-20 (ADR-0037, aanvulling 2026-12-20).
  */
 export const KENNISGEVINGSTEKST: TekstPerSoort = {
   ontvangstbevestiging: ({ onderzoekTot, planTot }) => ({
@@ -183,7 +183,7 @@ export const KENNISGEVINGSTEKST: TekstPerSoort = {
       '(Wmo 2015, art. 2.3.5 lid 2).',
     termijn: null,
   }),
-  // R-030 [P]: dat het een beschikking is, dat bezwaar kan, zes weken en de laatste dag ([A]: de dagtekening plus 42
+  // R-030 (tekst vastgesteld door Matthijs op 2026-12-20): dat het een beschikking is, dat bezwaar kan, zes weken en de laatste dag ([A]: de dagtekening plus 42
   // dagen, verschoven volgens Atw art. 1). Niet wat er is beslist of over welke voorziening (dreigingsmodel
   // `besluit.md` BS-I4).
   beschikking: ({ bezwaarTot }) => ({

@@ -1,5 +1,5 @@
-import { eersteWerkdagVanaf, type GeenWerkdag, geenWerkdagVolgensAtw } from '../../wmo-melding/domain/feestdagen.js';
-import { type Kalenderdatum, formatteerLang, plusDagen } from '../../wmo-melding/domain/kalenderdatum.js';
+import { eersteWerkdagVanaf, type GeenWerkdag, geenWerkdagVolgensAtw } from '../../kalender/domain/feestdagen.js';
+import { type Kalenderdatum, formatteerLang, plusDagen } from '../../kalender/domain/kalenderdatum.js';
 import type { Voorziening } from './aanvraag.js';
 import {
   type Conceptinhoud,
@@ -34,7 +34,7 @@ export interface Bezwaartermijn {
   readonly bronnen: readonly string[];
 }
 
-/** [A] De laatste dag van de bezwaartermijn (concept-case V-E23). Buiten de feestdagentabel een fout (ADR-0015). */
+/** [A] De laatste dag van de bezwaartermijn (concept-case GC-151). Buiten de feestdagentabel een fout (ADR-0015). */
 export function bepaalBezwaartermijn(dagVanBekendmaken: Kalenderdatum): Bezwaartermijn {
   const zesWekenNaBekendmaken = plusDagen(dagVanBekendmaken, ZES_WEKEN_IN_DAGEN);
   const reden = geenWerkdagVolgensAtw(zesWekenNaBekendmaken);
@@ -51,7 +51,7 @@ export function bepaalBezwaartermijn(dagVanBekendmaken: Kalenderdatum): Bezwaart
 /** Wat er moet zijn om vast te stellen: de delen van de consulent (R-028) en de ondertekening uit de configuratie. */
 export type OntbrekendDeel = VerplichtDeel | 'functie' | 'mandaatbesluit';
 
-/** Wat ontbreekt om vast te stellen (R-030 punt 3; concept-case V-E18); leeg als alles er is. */
+/** Wat ontbreekt om vast te stellen (R-030 punt 3; concept-case GC-146); leeg als alles er is. */
 export function ontbreektVoorVaststellen(
   inhoud: Conceptinhoud,
   ondertekening: { readonly functie: string | null; readonly mandaatbesluit: string | null },
@@ -88,7 +88,7 @@ export function redenNietVaststellen(stand: Stand | null): RedenNietVaststellen 
 
 /**
  * De beschikking zoals ze is vastgesteld en bekendgemaakt: de volledige tekst uit het sjabloon als momentopname. Ze
- * verandert daarna nooit (R-030). Zonder naam of ID van een medewerker (besluit 6; concept-case V-E28).
+ * verandert daarna nooit (R-030). Zonder naam of ID van een medewerker (besluit 6; concept-case GC-156).
  */
 export interface Beschikkingtekst {
   readonly sjabloonversie: string;

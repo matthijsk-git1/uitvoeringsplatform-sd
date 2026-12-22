@@ -44,6 +44,23 @@ export interface Schema {
   aanbieding: AanbiedingTabel;
   toets: ToetsTabel;
   beschikking: BeschikkingTabel;
+  aanbieder: AanbiederTabel;
+  voorziening_product: VoorzieningProductTabel;
+  toewijzing_aanbieder: ToewijzingAanbiederTabel;
+  uitgaand_bericht: UitgaandBerichtTabel;
+  verzendpoging: VerzendpogingTabel;
+  retourbericht: RetourberichtTabel;
+  nagebootste_keten_aanwijzing: NagebootsteKetenAanwijzingTabel;
+  bewaarcategorie: BewaarcategorieTabel;
+  vernietigingsoordeel: VernietigingsoordeelTabel;
+  vernietigingsverklaring: VernietigingsverklaringTabel;
+  te_vernietigen_object: TeVernietigenObjectTabel;
+  jeugdaanvraag: JeugdaanvraagTabel;
+  jeugdbetrokkenheid: JeugdbetrokkenheidTabel;
+  jeugdbevoegdheid: JeugdbevoegdheidTabel;
+  jeugdtoewijzing: JeugdtoewijzingTabel;
+  jeugdoppakking: JeugdoppakkingTabel;
+  nagebootste_gezagsbron_aanwijzing: NagebootsteGezagsbronAanwijzingTabel;
 }
 
 export interface MeldingTabel {
@@ -110,13 +127,17 @@ export interface BetrokkenheidTabel {
  */
 export interface TaakTabel {
   id: Generated<string>;
-  /** mogelijke dubbele persoon | overdracht | correctieverzoek; een check per soort bepaalt de verplichte kolommen. */
+  /** mogelijke dubbele persoon | overdracht | correctieverzoek | retourbericht; een check per soort bepaalt de verplichte kolommen. */
   soort: string;
   melding: string;
   persoon: string | null;
   kandidaat: string | null;
   /** Bij een taak correctieverzoek: het verzoek. */
   correctieverzoek: string | null;
+  /** Bij een taak retourbericht: het uitgaande bericht waar ze over gaat (R-032; migratie 0034). */
+  uitgaand_bericht: ColumnType<string | null, string | null | undefined, never>;
+  /** Bij een taak retourbericht: afgekeurd | uitgebleven | niet verzonden (migratie 0042). */
+  aanleiding: ColumnType<string | null, string | null | undefined, never>;
   aangemaakt: Generated<Date>;
 }
 
@@ -126,6 +147,8 @@ export interface TaakafhandelingTabel {
   /** Intern ID van de medewerker. */
   afgehandeld_door: string;
   tijdstip: ColumnType<Date, string, never>;
+  /** Alleen bij een taak `retourbericht` die is afgehandeld zonder opnieuw te versturen (R-033, migratie 0035). */
+  reden: ColumnType<string | null, string | null | undefined, never>;
 }
 
 /** Kop van het verslag, één per melding (ADR-0028); de app-rol leest en voegt toe. */
@@ -166,6 +189,8 @@ export interface VerslagversieTabel {
 export interface TeamTabel {
   id: string;
   naam: string;
+  /** wmo | jeugd, met een check in de database; zonder opgave wmo. Verandert nooit (ADR-0042, migratie 0044). */
+  domein: ColumnType<string, string | undefined, never>;
 }
 
 /** Lidmaatschap met een rol in het team; alleen-lezen voor de app-rol (ADR-0020). */
@@ -173,7 +198,7 @@ export interface TeamlidTabel {
   team: string;
   /** Intern ID van de medewerker (sub uit het token), geen naam. */
   medewerker: string;
-  /** consulent | teamleider, met een check in de database. */
+  /** consulent | teamleider, of in een Jeugdteam jeugdconsulent | jeugdteamleider; de database toetst beide (0046). */
   rol: string;
 }
 
@@ -236,6 +261,8 @@ export interface AuditTabel {
   objecttype: string;
   object_id: string;
   doel: string;
+  /** Het interne ID van het kind voor wie een ouder handelde; anders null (ADR-0043, migratie 0043). */
+  namens: ColumnType<string | null, string | undefined, never>;
 }
 
 /** Verdeelregel met een versie per team; alleen-lezen voor de app-rol (ADR-0027). */
@@ -299,7 +326,7 @@ export interface InstemmingPortaalTabel {
   id: Generated<string>;
   persoon: string;
   tijdstip: ColumnType<Date, string, never>;
-  /** melden in het portaal, met een check in de database. */
+  /** melden in het portaal of aanvragen in het portaal (migratie 0040), met een check in de database. */
   herkomst: string;
 }
 
@@ -477,6 +504,10 @@ export interface GemeenteInstellingTabel {
   functie: string | null;
   /** De verwijzing naar het mandaatbesluit (R-030); null als ze ontbreekt, en dan weigert vaststellen. */
   mandaatbesluit: string | null;
+  /** De afzender in een bericht aan de keten, vier cijfers (R-031; migratie 0032); synthetisch. */
+  gemeentecode: string | null;
+  /** Het Jeugdteam waar een aanvraag jeugdhulp terechtkomt (R-037 van jeugd; migratie 0045); null als er geen is. */
+  jeugdteam: ColumnType<string | null, string | null | undefined, string | null>;
 }
 
 /** De lijst met voorzieningen van de gemeente (R-025, R-028; PL3). Alleen de beheerrol schrijft. */
@@ -557,4 +588,237 @@ export interface BeschikkingTabel {
   bekendgemaakt_op: ColumnType<Date, string, never>;
   /** Intern ID van de besluitvormer; staat niet op de beschikking (R-030). */
   vastgesteld_door: string;
+}
+
+/** De nagebootste aanbieder van de gemeente (R-031, K8; migratie 0032). Alleen de beheerrol schrijft. */
+export interface AanbiederTabel {
+  id: string;
+  naam: string;
+  /** Synthetische AGB-code, acht cijfers. */
+  agb_code: string;
+}
+
+/** Per voorziening de aanbieder en het product voor het toewijzingsbericht (R-031). Alleen de beheerrol schrijft. */
+export interface VoorzieningProductTabel {
+  voorziening: string;
+  aanbieder: string;
+  /** De productcategorie van de standaard, twee cijfers. */
+  categorie: string;
+  /** De eigen productcode van de gemeente, hoogstens vijf posities. */
+  code: string;
+}
+
+/**
+ * De toewijzing aan de aanbieder voor één beschikking (R-031; ADR-0038, optie 2A). Alleen toevoegen. Niet de
+ * toewijzing van een melding aan een consulent (`toewijzing`).
+ */
+export interface ToewijzingAanbiederTabel {
+  id: Generated<string>;
+  /** De beschikking; haar sleutel is de aanvraag. */
+  aanvraag: string;
+  melding: string;
+  /** Uit `toewijzingsnummer_reeks`; uniek binnen de gemeente, blijft gelijk bij opnieuw versturen (R-033). */
+  toewijzingsnummer: number;
+  aanbieder: string;
+  categorie: string;
+  code: string;
+  /** [P] Het tijdstip van bekendmaken. */
+  toegewezen_op: ColumnType<Date, string, never>;
+  ingangsdatum: string;
+  einddatum: string;
+  omvang_volume: number;
+  /** Een eenheid uit `EENHEDEN` (domein), met een check. */
+  omvang_eenheid: string;
+  /** Een frequentie uit `FREQUENTIES` (domein), met een check. */
+  omvang_frequentie: string;
+  /** OP003: dan is er geen uitgaand bericht. */
+  niet_via_berichtenverkeer: Generated<boolean>;
+  reden_niet_via_berichtenverkeer: string | null;
+}
+
+/**
+ * Eén bericht in de uitgaande wachtrij (R-031, R-033). Alleen toevoegen; de stand wordt afgeleid uit de pogingen en
+ * het retourbericht. De app-rol schrijft `inhoud` en leest haar niet; alleen de verzender leest de XML.
+ */
+export interface UitgaandBerichtTabel {
+  id: Generated<string>;
+  toewijzing: string;
+  /** WMO301 */
+  soort: string;
+  /** Uit `berichtidentificatie_reeks`; uniek per soort (TR056). */
+  identificatie: string;
+  /** De dag waarop het bericht is gemaakt, in Nederlandse tijd. */
+  dagtekening: string;
+  /** bekendmaking | opnieuw versturen */
+  aanleiding: string;
+  /** De XML als momentopname; bevat persoonsgegevens: nooit loggen. */
+  inhoud: string;
+  gemaakt_op: ColumnType<Date, string, never>;
+}
+
+/** Een poging om een bericht aan te bieden (ADR-0038, optie 4A). Hoogstens één `aangenomen` per bericht. */
+export interface VerzendpogingTabel {
+  bericht: string;
+  volgnummer: number;
+  tijdstip: ColumnType<Date, string, never>;
+  /** aangenomen | transportfout */
+  uitkomst: string;
+}
+
+/** Het retourbericht bij één uitgaand bericht (R-032; IV028: precies één). */
+export interface RetourberichtTabel {
+  bericht: string;
+  /** goedgekeurd | afgekeurd */
+  uitkomst: string;
+  retourcodes: ColumnType<string[], string[] | undefined, never>;
+  identificatie_retour: string;
+  dagtekening_retour: string;
+  ontvangen_op: ColumnType<Date, string, never>;
+}
+
+/**
+ * Wat de nagebootste keten doet met de berichten van één aanvraag (ADR-0038, optie 5A; migratie 0033). Zonder rij:
+ * goedkeuren. Alleen de beheerrol schrijft; de verzender leest.
+ */
+export interface NagebootsteKetenAanwijzingTabel {
+  aanvraag: string;
+  /** goedkeuren | afkeuren | geen antwoord | transportfout */
+  gedrag: string;
+}
+
+/**
+ * Een categorie uit het selectiebesluit van de gemeente (R-034; ADR-0040, optie 1A; migratie 0037). Alleen de
+ * beheerrol schrijft; de app-rol leest.
+ */
+export interface BewaarcategorieTabel {
+  /** Het nummer uit het selectiebesluit, zoals 8.1.1 (B-052). */
+  nummer: string;
+  omschrijving: string;
+  bewaartermijn_jaren: number;
+  /** De bron waaruit de bewaartermijn volgt, zoals "Wmo 2015 art. 5.3.4". */
+  grondslag: string;
+  /** verstrekt: het resultaat van de zaak waarbij de categorie hoort; hoogstens één categorie per resultaat. */
+  resultaat: string;
+}
+
+/**
+ * Het oordeel van de teamleider over een zaak op de vernietigingslijst (R-035; ADR-0041, optie 1A; migratie 0038).
+ * Alleen toevoegen; het laatste oordeel telt. Geen vreemde sleutel naar `melding`: het oordeel blijft als de zaak
+ * weg is.
+ */
+export interface VernietigingsoordeelTabel {
+  volgnummer: Generated<string>;
+  /** Het ID van de melding. */
+  zaak: string;
+  /** akkoord | uitzondering */
+  oordeel: string;
+  /** Alleen bij een uitzondering; vrije tekst, hoogstens 500 tekens. */
+  reden: string | null;
+  /** Alleen bij een uitzondering: tot en met deze dag staat de zaak niet op de lijst. */
+  einddatum: string | null;
+  /** Intern ID van de teamleider, geen naam. */
+  door: string;
+  tijdstip: ColumnType<Date, string, never>;
+  /** De laatste wijziging van de zaak toen het oordeel viel; een akkoord geldt zolang die dezelfde is. */
+  laatste_wijziging: string;
+}
+
+/**
+ * De verklaring van vernietiging, één per zaak (R-036; B-038 art. 4.2; migratie 0038). Alleen toevoegen; alleen
+ * `objecten_verwijderd_op` wordt daarna één keer gezet (ADR-0041, optie 4A). Geen persoonsgegevens van de inwoner.
+ */
+export interface VernietigingsverklaringTabel {
+  zaak: string;
+  /** Het nummer van de categorie, de omschrijving, de termijn en de grondslag zoals ze golden. */
+  categorie: string;
+  omschrijving: string;
+  bewaartermijn_jaren: number;
+  grondslag: string;
+  laatste_wijziging: string;
+  vroegste_dag: string;
+  /** termijn verstreken */
+  aanleiding: string;
+  akkoord_door: string;
+  akkoord_op: ColumnType<Date, string, never>;
+  vernietigd_op: ColumnType<Date, string, never>;
+  systeem: string;
+  versie: string;
+  wijze: string;
+  aantal_documenten: number;
+  objecten_verwijderd_op: ColumnType<Date | null, string | null | undefined, string | null>;
+}
+
+/** Een object van een vernietigde zaak dat nog uit de objectopslag weg moet (ADR-0041, optie 4A; migratie 0038). */
+export interface TeVernietigenObjectTabel {
+  zaak: string;
+  objectsleutel: string;
+}
+
+/** Een aanvraag jeugdhulp (R-037 van jeugd; migratie 0045). De app-rol leest en voegt toe. */
+export interface JeugdaanvraagTabel {
+  id: string;
+  team: string;
+  /** portaal */
+  weg: string;
+  ontvangen_op: ColumnType<Date, string, never>;
+  /** Kalenderdatum JJJJ-MM-DD in Nederlandse tijd; dag 0 van de beslistermijn (R-038). */
+  datum_van_ontvangst: ColumnType<string, string, never>;
+  voorziening: string;
+  /** Synthetische vrije tekst; kan gezondheidsgegevens van een kind bevatten. Nooit loggen. */
+  hulpvraag: string;
+  /** Wanneer de aanvrager voor deze aanvraag instemde met berichten via het portaal (B-007 art. 2:8); null als niet. */
+  instemming_portaal_op: ColumnType<Date | null, string | null, never>;
+}
+
+/** Wie het kind en wie de aanvrager is, elk één per aanvraag (R-037 van jeugd). */
+export interface JeugdbetrokkenheidTabel {
+  aanvraag: string;
+  /** jeugdige | aanvrager */
+  rol: string;
+  persoon: string;
+  koppelgrond: string;
+  koppelherkomst: string;
+}
+
+/** De vaststelling van één toets van het gezag (R-039 van jeugd). Bewijs, geen toegang. */
+export interface JeugdbevoegdheidTabel {
+  id: string;
+  ouder: string;
+  jeugdige: string;
+  /** Null zolang er geen aanvraag bij hoort. */
+  aanvraag: string | null;
+  handeling: string;
+  bron: string;
+  antwoord: string;
+  uitkomst: string;
+  tijdstip: ColumnType<Date, string, never>;
+}
+
+/** Wie een aanvraag jeugdhulp kreeg (R-041 van jeugd; migratie 0046). Het hoogste nummer geldt nu. Alleen toevoegen. */
+export interface JeugdtoewijzingTabel {
+  aanvraag: string;
+  nummer: number;
+  /** Intern ID van de jeugdconsulent, geen naam. */
+  consulent: string;
+  /** Null bij de eerste toewijzing; daarna verplicht, uit een vaste lijst. */
+  reden: string | null;
+  toelichting: string | null;
+  /** Intern ID van de jeugdteamleider. */
+  actor: string;
+  tijdstip: ColumnType<Date, string, never>;
+}
+
+/** De consulent pakte precies deze toewijzing op (R-041 van jeugd; migratie 0046). Alleen toevoegen. */
+export interface JeugdoppakkingTabel {
+  aanvraag: string;
+  nummer: number;
+  tijdstip: ColumnType<Date, string, never>;
+}
+
+/** Wat de nagebootste gezagsbron over een testkind zegt (ADR-0043). Alleen de beheerrol schrijft. */
+export interface NagebootsteGezagsbronAanwijzingTabel {
+  /** Het nummer van de persoonslijst in de testset, geen BSN. */
+  kind: string;
+  antwoord: string;
+  gezagsdragers: string[];
 }

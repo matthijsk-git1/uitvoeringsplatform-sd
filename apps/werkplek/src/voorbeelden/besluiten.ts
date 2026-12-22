@@ -25,4 +25,18 @@ export const besluiten: Besluiten = {
   ],
 };
 
+/** Met een aanvraag waarvan de uiterste beslisdatum niet te bepalen is (#505); de API zet haar onderaan. */
+export const metOnbekendeDatum: Besluiten = {
+  besluiten: [
+    ...besluiten.besluiten,
+    {
+      aanvraag: 'A-0',
+      melding: 'M-0',
+      voorziening: 'begeleiding',
+      uitersteDatum: null,
+      stand: 'wacht op vaststellen',
+    },
+  ],
+};
+
 export const geenBesluiten: Besluiten = { besluiten: [] };

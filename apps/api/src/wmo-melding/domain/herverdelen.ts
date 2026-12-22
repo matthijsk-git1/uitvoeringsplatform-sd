@@ -4,7 +4,8 @@ import type { Status } from './status.js';
 // en 5; ADR-0027). Eigen productregel [P].
 // - C-R05: een vaste lijst redenen; bij `anders` is een toelichting verplicht. Een lijst is te tellen
 //   en houdt inhoud over de inwoner uit een veld dat daar niet voor is.
-// - C-R06: bij overdragen gaat alles over wat niet `afgerond` is.
+// - C-R06: bij overdragen gaat alles over wat niet `afgerond` is. [P] ADR-0038, optie 6A (besloten 2026-12-10): ook
+//   een afgeronde melding met een open taak gaat mee, zodat de taak een eigenaar houdt.
 // - [P] Een toelichting is hoogstens 500 tekens: genoeg voor een reden, te kort voor een verslag.
 // - [P] Herverdelen naar de consulent die de melding al heeft, en overdragen met `van` gelijk aan `naar`
 //   (na het weghalen van spaties), verandert niets: een invoerfout. Besluit van de eigenaar (Matthijs,
@@ -43,9 +44,14 @@ export function toetsReden(reden: string | undefined, toelichting: string | unde
   return { geldig: true, reden: bekend, toelichting: tekst === '' ? null : tekst };
 }
 
-/** De meldingen die bij overdragen meegaan: alles wat niet afgerond is (C-R06, 4b). */
-export function teOverdragen(meldingen: readonly { readonly id: string; readonly status: Status }[]): string[] {
-  return meldingen.filter((m) => m.status !== 'afgerond').map((m) => m.id);
+/**
+ * De meldingen die bij overdragen meegaan: alles wat niet afgerond is (C-R06, 4b), en een afgeronde melding met een
+ * open taak (ADR-0038, optie 6A).
+ */
+export function teOverdragen(
+  meldingen: readonly { readonly id: string; readonly status: Status; readonly openTaak?: boolean }[],
+): string[] {
+  return meldingen.filter((m) => m.status !== 'afgerond' || m.openTaak === true).map((m) => m.id);
 }
 
 /**

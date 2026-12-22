@@ -26,5 +26,41 @@ export const takenVanElkeSoort: MijnTaken = {
   ],
 };
 
+/** Twee taken `retourbericht` (R-032): de aanbieder keurde af, en de aanbieder reageerde niet. */
+export const takenMetRetourbericht: MijnTaken = {
+  taken: [
+    {
+      id: 'T-4',
+      soort: 'retourbericht',
+      melding: 'M-1',
+      correctieverzoek: null,
+      retourbericht: { aanleiding: 'afgekeurd', retourcodes: ['0001'] },
+      sinds: '2026-11-25T09:00:00.000Z',
+    },
+    {
+      id: 'T-5',
+      soort: 'retourbericht',
+      melding: 'M-3',
+      correctieverzoek: null,
+      retourbericht: { aanleiding: 'uitgebleven', retourcodes: [] },
+      sinds: '2026-11-27T08:00:00.000Z',
+    },
+  ],
+};
+
+/** Een taak `retourbericht` met de aanleiding `niet verzonden` (R-032): het versturen mislukt steeds. */
+export const takenNietVerzonden: MijnTaken = {
+  taken: [
+    {
+      id: 'T-6',
+      soort: 'retourbericht',
+      melding: 'M-4',
+      correctieverzoek: null,
+      retourbericht: { aanleiding: 'niet verzonden', retourcodes: [] },
+      sinds: '2026-11-27T08:00:00.000Z',
+    },
+  ],
+};
+
 /** Geen open taken. */
 export const geenTaken: MijnTaken = { taken: [] };

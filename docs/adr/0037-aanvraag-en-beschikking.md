@@ -173,7 +173,7 @@ Aanvulling (2026-12-10, migratie 0029, stap B3) [F]:
   aan.
 - De instelling staat in `gemeente_instelling` (één rij) en `voorziening`. De migratie vult ze alleen voor Vlietdorp
   en Heuvelstad, met synthetische inhoud; een gemeente zonder rij kan niet aanvragen of vaststellen. De functie en het
-  mandaatbesluit mogen ontbreken; dan weigert vaststellen (V-E18).
+  mandaatbesluit mogen ontbreken; dan weigert vaststellen (GC-146).
 - `beschikking.toets` legt vast welke instelling van de toets gold (`besluit.md` BS-T6).
 - De database houdt de aanvraagdatum gelijk aan de dag van ontvangst in Nederlandse tijd, en de dagtekening aan de dag
   van bekendmaken. Eenheid en frequentie van de omvang zijn vrije kolommen; welke waarden mogen, volgt in stap B6 en
@@ -252,7 +252,7 @@ Aanvulling (2026-12-10, vaststellen en bekendmaken, stap B7) [F]:
 - De tekst van de beschikking heeft vaste velden zonder naam of ID van een medewerker; `vastgesteld_door` staat alleen
   in de rij en in de audit (besluit 6).
 - Het antwoord heeft vaste velden zonder de tekst: de stand, de dagtekening, het tijdstip, het einde van de
-  beslistermijn en of de bekendmaking daarbinnen viel (afgeleid, V-E26).
+  beslistermijn en of de bekendmaking daarbinnen viel (afgeleid, GC-154).
 - [A] De laatste dag van de bezwaartermijn: de dagtekening plus 42 dagen, verschoven volgens Atw art. 1; ze staat in
   het bericht en in de kolom `bezwaar_tot` voor de kennisgeving (migratie 0031). [Q] voor de juridische toets (R-030).
 - De toewijzing voor de aanbieder (R-031) ontstaat nog niet bij het bekendmaken; dat is fase C.
@@ -287,6 +287,42 @@ Aanvulling (2026-12-10, de werkplek, stap B9) [F]:
   audittrail (#254). Komt het doel als veld in de API, dan vervalt de vaste tekst.
 - De lopende termijn (R-027): de kolom heet "Einde termijn", de badge noemt de beslistermijn, en de zaak toont het
   einde van het onderzoek en van de beslistermijn naast elkaar.
+
+Aanvulling (2026-12-20, besluiten over de open punten van fase B):
+
+Matthijs gaf op 2026-12-20 akkoord op het voorstel bij de open punten van fase B en C. Wat daarmee vastligt [F]:
+
+- De teksten in het portaal bij "wie zag mijn gegevens" voor de rollen `toetser` en `besluitvormer` blijven zoals
+  gebouwd in stap B8: "Medewerker die het besluit controleert" en "Medewerker die het besluit neemt".
+- De teksten van de kennisgeving voor de soorten `ontvangstbevestiging aanvraag` en `beschikking` blijven zoals
+  gebouwd in stap B4 en B7 (`KENNISGEVINGSTEKST` in `apps/api/src/wmo-melding/domain/kennisgeving.ts`). De laatste dag
+  van de bezwaartermijn daarin blijft een [A] met een vraag voor de juridische toets (R-030). Het commentaar in de
+  code noemt de tekst nog een voorstel; dat gaat mee met de eerstvolgende wijziging van de code.
+- Een melding zonder cliënt kan geen aanvraag krijgen (stap B4): een eigen productregel, zonder bron.
+- De doelen in de audit blijven zoals gebouwd: `aanvraag doen` voor de inwoner en `besluit voorbereiden` voor de
+  consulent die registreert (optie 6A; de open vraag in R-025 vervalt).
+- Na terugsturen door de toetser komt er geen taak voor de consulent. De stand `teruggestuurd` en de reden staan bij
+  de zaak en op het scherm Besluit voorbereiden; dat is genoeg in de PoC.
+
+Wat wordt opgelost, in een eigen pull request [P]: alsnog instemmen met het portaal bij het aanvragen (de [Q] van
+stap B8). Zonder die stap kan een inwoner zonder instemming aanvragen, maar kan het besluit daarna niet worden
+bekendgemaakt. De golden case GC-016 (tien velden) past Matthijs zelf aan.
+
+Aanvulling (2026-12-20, alsnog instemmen bij het aanvragen):
+
+- [F] Gebouwd: `POST /portaal/meldingen/:id/aanvraag` neemt optioneel `instemmingPortaal: true`. De instemming komt
+  in `instemming_portaal` met de herkomst `aanvragen in het portaal` (migratie 0040 verruimt de check), in de
+  transactie van de aanvraag en alleen als die slaagt. Geen eigen route: de instemming hoort bij de handeling
+  `aanvragen` en krijgt geen eigen auditregel, zoals bij het melden (ADR-0028). Het scherm Aanvraag doen toont het
+  keuzevakje alleen aan wie nog niet instemde. Uitgewerkt in R-025; concept-case GC-171.
+- [P] De teksten op het scherm ("Ik ontvang berichten van de gemeente via Mijn Wmo" en de uitleg erbij).
+- [Q] Wie al aanvroeg zonder in te stemmen, kan niet alsnog instemmen. Dat vraagt een eigen route en een plek op het
+  scherm van de zaak; het hoort bij de vraag wat er gebeurt als bekendmaken per post nodig is.
+- [Q] Geen scenario in `tests/specificaties/`: een instemming kan niet terug en de testinwoners zijn gedeeld
+  (LES-0011). De unittests, de componenttests en een integratietest met een eigen persoon dekken het gedrag.
+
+Wat wacht op een antwoord van buiten, en dus [Q] blijft: de vragen voor de privacy officer, de juridische toets en het
+klantpanel in R-028, R-029 en R-030. Een eigen veld voor de officiële naam van de gemeente is uitgesteld (een issue).
 
 ## Gevolgen
 

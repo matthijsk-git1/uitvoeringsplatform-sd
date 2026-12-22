@@ -1,0 +1,127 @@
+import { Button } from '@nl-design-system-candidate/button-react';
+import '@nl-design-system-candidate/button-css/button.css';
+import { DataBadge } from '@nl-design-system-candidate/data-badge-react/css';
+import { Heading } from '@nl-design-system-candidate/heading-react/css';
+import { Link } from '@nl-design-system-candidate/link-react/css';
+import { Paragraph } from '@nl-design-system-candidate/paragraph-react/css';
+import { Kaart } from '@uitvoeringsplatform/design-system/kaart';
+import { Mededeling } from '@uitvoeringsplatform/design-system/mededeling';
+import { useCallback, useEffect, useState } from 'react';
+import { haalJeugdzaak, type Jeugdzaak, pakJeugdaanvraagOp } from './bff/jeugd';
+import { useFocusNa } from './focus-na';
+import { datum, datumOfOnbekend } from './opmaak';
+import './overzicht.css';
+import './zaak.css';
+
+// Eén aanvraag voor jeugdhulp, voor de jeugdconsulent bij wie ze ligt (R-041 van jeugd). `GET /api/jeugd/aanvragen/:id`:
+// één verzoek, dus één auditregel per keer openen. Openen is geen oppakken. Wie geen toegang heeft, ziet hetzelfde als bij
+// een nummer dat niet bestaat; ook een teamleider en een medewerker van de Wmo.
+
+type Stand =
+  { soort: 'laden' } | { soort: 'gevonden'; zaak: Jeugdzaak } | { soort: 'niet gevonden' } | { soort: 'fout' };
+
+const STATUS_ID = 'jeugdzaak-bericht';
+
+export function JeugdzaakScherm({ id }: { id: string }) {
+  const [stand, zetStand] = useState<Stand>({ soort: 'laden' });
+  const [bericht, zetBericht] = useState('');
+  const [bezig, zetBezig] = useState(false);
+  const focusNa = useFocusNa();
+
+  const laad = useCallback(async () => {
+    try {
+      const zaak = await haalJeugdzaak(id);
+      zetStand(zaak ? { soort: 'gevonden', zaak } : { soort: 'niet gevonden' });
+    } catch {
+      zetStand({ soort: 'fout' });
+    }
+  }, [id]);
+
+  useEffect(() => {
+    void laad();
+  }, [laad]);
+
+  async function oppakken() {
+    if (bezig) return;
+    zetBezig(true);
+    zetBericht('');
+    zetBericht(await pakJeugdaanvraagOp(id));
+    await laad();
+    zetBezig(false);
+    focusNa(STATUS_ID);
+  }
+
+  const zaak = stand.soort === 'gevonden' ? stand.zaak : undefined;
+  return (
+    <div className="uitvoeringsplatform-thema uitvoeringsplatform-werkplek werkplek-overzicht zaak">
+      <Link href="/jeugd">Terug naar de werkvoorraad</Link>
+      <div className="zaak__kop">
+        <Heading level={1}>Aanvraag {id}</Heading>
+        {zaak && (
+          <dl>
+            <dt className="uitvoeringsplatform-verborgen">Stand</dt>
+            <dd>
+              <DataBadge>{zaak.stand}</DataBadge>
+            </dd>
+          </dl>
+        )}
+        {zaak?.stand === 'toegewezen' && (
+          <Button
+            purpose="primary"
+            aria-label={`Oppakken aanvraag ${id}`}
+            disabled={bezig}
+            onClick={() => void oppakken()}
+          >
+            Oppakken
+          </Button>
+        )}
+      </div>
+      <div role="status" id={STATUS_ID} tabIndex={-1}>
+        {bericht && <Mededeling soort="info">{bericht}</Mededeling>}
+      </div>
+      {stand.soort === 'laden' && <Paragraph>Bezig met laden…</Paragraph>}
+      {stand.soort === 'niet gevonden' && (
+        <Mededeling soort="fout" rol="alert">
+          Deze aanvraag is niet gevonden of niet aan jou toegewezen.
+        </Mededeling>
+      )}
+      {stand.soort === 'fout' && (
+        <Mededeling soort="fout" rol="alert">
+          De aanvraag kon niet worden opgehaald. Vernieuw de pagina om het opnieuw te proberen.
+        </Mededeling>
+      )}
+      {zaak && (
+        <div className="zaak__overzicht">
+          <div className="zaak__kolom">
+            <Kaart variant="overzicht" titel="Hulpvraag">
+              <Paragraph className="uitvoeringsplatform-vrije-tekst">{zaak.hulpvraag}</Paragraph>
+            </Kaart>
+            <Kaart variant="overzicht" titel="Kind en aanvrager">
+              <dl className="uitvoeringsplatform-gegevens">
+                <dt>Kind</dt>
+                <dd>{zaak.kind.naam}</dd>
+                <dt>Leeftijd</dt>
+                <dd>{zaak.kind.leeftijd === null ? 'onbekend' : `${zaak.kind.leeftijd} jaar`}</dd>
+                <dt>Aangevraagd door</dt>
+                <dd>{zaak.aanvrager.naam}</dd>
+              </dl>
+            </Kaart>
+          </div>
+          <div className="zaak__kolom">
+            <Kaart variant="overzicht" titel="Aanvraag">
+              <dl className="uitvoeringsplatform-gegevens">
+                <dt>Voorziening</dt>
+                <dd>{zaak.voorziening}</dd>
+                <dt>Ontvangen op</dt>
+                <dd>{datum(zaak.datumVanOntvangst)}</dd>
+                <dt>Besluit uiterlijk</dt>
+                <dd>{datumOfOnbekend(zaak.beslissing.einddatum)}</dd>
+              </dl>
+              <p className="uitvoeringsplatform-uitleg">{zaak.beslissing.uitleg}</p>
+            </Kaart>
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}

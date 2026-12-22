@@ -100,4 +100,6 @@ Wat dat betekent voor de aannames in het plan:
   heet `Basisschema.xsd`. Op een bestandssysteem dat hoofdletters onderscheidt (Linux, het image) vindt een validator
   het basisschema niet zonder hernoemen of een eigen resolver.
 
-Niet gelezen op 2026-12-10: `WMO302.xsd`, de XSLT's, de codelijsten (Excel) en de voorbeeldberichten. Die horen bij C1.
+Op 2026-12-12 (stap C1) gelezen: `WMO302.xsd` geheel, en uit `Basisschema.xsd` de typen die de WMO301 en de WMO302
+gebruiken (gemeente, AGB-code, BSN, geslacht, adres, datum, tijd, nummer, retourcode). Niet gelezen: de XSLT's, de
+codelijsten (Excel) en de voorbeeldberichten.

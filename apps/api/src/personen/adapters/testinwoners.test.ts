@@ -14,7 +14,15 @@ import {
 } from '../../testhulp/bsn.testhulp.js';
 import { haaltElfproef, parseBsn } from '../domain/koppelen.js';
 import { alsBrpPersoon, GesimuleerdeBrp, SYNTHETISCHE_BRP } from './gesimuleerde-brp.js';
-import { GEMEENTECODES, NAAMGENOTEN, ONBEKEND_BSN, TESTINWONERS, TESTSET } from './testinwoners.js';
+import {
+  GEMEENTECODES,
+  NAAMGENOTEN,
+  ONBEKEND_BSN,
+  type Testinwoner,
+  TESTINWONERS,
+  TESTKINDEREN,
+  TESTSET,
+} from './testinwoners.js';
 
 // De tabel met testinwoners is de ene plek voor hun gegevens (plan-testgegevens-brp-v.md, stap B1 en B2). De realms
 // noemen dezelfde accounts en nummers, maar zijn JSON en kunnen de tabel niet lezen; deze test houdt ze gelijk.
@@ -78,6 +86,30 @@ describe('testinwoners', () => {
     }
   });
 
+  // ADR-0025, aanvulling 2026-12-12: de losse delen voor het ketenbericht (R-031) zeggen hetzelfde als wat we tonen.
+  it('de losse delen van naam en huisnummer vormen samen de achternaam en het huisnummer zoals getoond', () => {
+    const personen: readonly Testinwoner[] = [
+      ...Object.values(TESTINWONERS),
+      ...Object.values(NAAMGENOTEN),
+      ...Object.values(TESTKINDEREN),
+    ];
+    for (const persoon of personen) {
+      const lijst = persoon.persoonslijst;
+      expect([persoon.voorvoegsel, persoon.geslachtsnaam].filter(Boolean).join(' '), lijst).toBe(persoon.achternaam);
+      expect(`${persoon.huisnummerGetal}${persoon.huisletter ?? ''}`, lijst).toBe(persoon.huisnummer);
+      expect(persoon.huisletter ?? 'A', lijst).toMatch(/^[A-Za-z]$/);
+      expect(['man', 'vrouw', 'onbekend'], lijst).toContain(persoon.geslacht);
+    }
+    expect(alsBrpPersoon(TESTINWONERS.kees)).toMatchObject({
+      voorvoegsel: 'de',
+      geslachtsnaam: 'Hoop',
+      geslacht: 'man',
+    });
+    expect(alsBrpPersoon(TESTINWONERS.marieke)).toMatchObject({ huisnummerGetal: 219, huisletter: 'B' });
+    expect(alsBrpPersoon(TESTINWONERS.marieke)).not.toHaveProperty('voorvoegsel');
+    expect(alsBrpPersoon(TESTINWONERS.kees)).not.toHaveProperty('huisletter');
+  });
+
   // Keuze 4: een vaste gemeentecode per gemeente; een testinwoner staat in de testset ingeschreven onder de code van
   // de gemeente waar hij inlogt (ADR-0025, aanvulling 2026-12-02).
   it('elke testinwoner staat in de testset ingeschreven onder de gemeentecode van zijn gemeente', () => {
@@ -92,6 +124,21 @@ describe('testinwoners', () => {
   it('elk account is de voornaam van de testpersoon, in kleine letters', () => {
     for (const [account, inwoner] of inwoners) {
       expect(account).toBe(inwoner.voornamen.toLowerCase());
+    }
+  });
+
+  // R-039 (docs/context/jeugd/regels.md): een kind logt niet in en staat dus niet in de realm, maar is wel een hele
+  // persoon uit de testset, met een eigen nummer.
+  it('een testkind heeft geen account, en een eigen BSN en persoonslijst uit de testset', () => {
+    const kinderen: readonly [string, Testinwoner][] = Object.entries(TESTKINDEREN);
+    const accounts = realms.flatMap((realm) => (realm.users ?? []).map((gebruiker) => gebruiker.username));
+    for (const [naam, kind] of kinderen) {
+      expect(accounts, naam).not.toContain(naam);
+      expect(kind.persoonslijst, naam).toMatch(/^Lg\d\d_\d+$/);
+      expect(kind.bsn, naam).toMatch(/^9999\d{5}$/);
+      expect(haaltElfproef(kind.bsn), naam).toBe(true);
+      expect(kind.gemeentecode, naam).toBe(codes[kind.gemeente]);
+      expect(inwoners.map(([, inwoner]) => inwoner.bsn)).not.toContain(kind.bsn);
     }
   });
 
@@ -167,9 +214,21 @@ describe('testinwoners', () => {
     }
   });
 
-  it('de gesimuleerde BRP geeft naam, geboortedatum en adres, en niet de herkomst of het BSN', () => {
+  it('de gesimuleerde BRP geeft naam, geslacht, geboortedatum en adres, en niet de herkomst of het BSN', () => {
     expect(Object.keys(alsBrpPersoon(TESTINWONERS.kees)).sort()).toEqual(
-      ['achternaam', 'geboortedatum', 'huisnummer', 'postcode', 'straat', 'voornamen', 'woonplaats'].sort(),
+      [
+        'achternaam',
+        'geboortedatum',
+        'geslacht',
+        'geslachtsnaam',
+        'huisnummer',
+        'huisnummerGetal',
+        'postcode',
+        'straat',
+        'voornamen',
+        'voorvoegsel',
+        'woonplaats',
+      ].sort(),
     );
   });
 

@@ -16,6 +16,7 @@ import {
 import { z } from 'zod';
 import { HuidigeGebruiker, Rollen, ToegangInUseCase } from '../../../authenticatie/decorators.js';
 import type { Gebruiker } from '../../../authenticatie/token-controle.js';
+import { type BewaringBijDeZaak, bewaringBijDeZaak, Bewaringlezer } from '../../application/bewaring.js';
 import { AlGeregistreerd } from '../../application/contactmoment.js';
 import { AlAfgehandeld } from '../../application/correctie-afhandelen.js';
 import { AlVrijgegeven } from '../../application/documenten-consulent.js';
@@ -26,7 +27,7 @@ import {
   OngeldigeInvoer,
   ToewijzingVeranderd,
 } from '../../application/melding-herverdelen.js';
-import { MeldingInzien, MeldingNietGevonden } from '../../application/melding-inzien.js';
+import { type MeldingDetail, MeldingInzien, MeldingNietGevonden } from '../../application/melding-inzien.js';
 import { MeldingOppakken, type Opgepakt, OppakkenNietMogelijk } from '../../application/melding-oppakken.js';
 import { NietVerstrekt } from '../../application/niet-verstrekt.js';
 import {
@@ -37,8 +38,7 @@ import {
 import { AlVerstrekt } from '../../application/verslag-verstrekken.js';
 import { GeenConsulent, type Werkvoorraad, WerkvoorraadBekijken } from '../../application/werkvoorraad-bekijken.js';
 import { type Overgedragen, TeamNietGevonden, WerkOverdragen } from '../../application/werk-overdragen.js';
-import type { WerkvoorraadRegel } from '../../application/werkvoorraad-regel.js';
-import { type Kalenderdatum, kalenderdatum } from '../../domain/kalenderdatum.js';
+import { type Kalenderdatum, kalenderdatum } from '../../../kalender/domain/kalenderdatum.js';
 
 // Invoer aan de grens altijd met Zod (security.md).
 const peildatumSchema = z
@@ -148,6 +148,7 @@ export class WerkvoorraadController {
     @Inject(TeamwerkvoorraadBekijken) private readonly teamwerkvoorraad: TeamwerkvoorraadBekijken,
     @Inject(MeldingHerverdelen) private readonly herverdelen: MeldingHerverdelen,
     @Inject(WerkOverdragen) private readonly overdragen: WerkOverdragen,
+    @Inject(Bewaringlezer) private readonly bewaring: Bewaringlezer,
   ) {}
 
   @Get('werkvoorraad')
@@ -183,17 +184,25 @@ export class WerkvoorraadController {
     }
   }
 
-  /** De use case controleert rol en toewijzing; elke weigering is 404 met een auditregel (ADR-0020). */
+  /**
+   * De use case controleert rol en toewijzing; elke weigering is 404 met een auditregel (ADR-0020). Daarna de
+   * bewaring van de zaak erbij (R-034 van archief; ADR-0040, optie 4A): de categorie, de grondslag, de laatste
+   * wijziging en de vroegste dag van vernietigen, of null bij "geen categorie". Geen nieuwe raadpleging: de
+   * auditregel van het inzien dekt het.
+   */
   @Get('meldingen/:id')
   @ToegangInUseCase()
   async inzien(
     @HuidigeGebruiker() gebruiker: Gebruiker,
     @Param('id') id: unknown,
     @Query('peildatum') peildatum: unknown,
-  ): Promise<WerkvoorraadRegel> {
+  ): Promise<MeldingDetail & { readonly bewaring: BewaringBijDeZaak | null }> {
     const meldingId = leesMeldingId(id);
+    const dag = leesPeildatum(peildatum);
     try {
-      return await this.melding.inzien(gebruiker, meldingId, leesPeildatum(peildatum));
+      const detail = await this.melding.inzien(gebruiker, meldingId, dag);
+      const bewaring = bewaringBijDeZaak(await this.bewaring.vanMelding(gebruiker.gemeente, meldingId, dag));
+      return { ...detail, bewaring };
     } catch (fout) {
       if (fout instanceof MeldingNietGevonden) throw new NotFoundException();
       throw fout;

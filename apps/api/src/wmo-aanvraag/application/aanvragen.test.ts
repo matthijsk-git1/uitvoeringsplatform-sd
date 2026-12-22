@@ -3,7 +3,9 @@ import { parseGemeente } from '../../gemeente/gemeente.js';
 import { parseBsn } from '../../personen/domain/koppelen.js';
 import { TESTBSN_A, TESTBSN_ANDERE_GEMEENTE, TESTBSN_B } from '../../testhulp/bsn.testhulp.js';
 import type { PortaalLezer } from '../../wmo-melding/application/eigen-zaak-inzien.js';
-import { MeldingBezet } from '../../wmo-melding/application/melding-bezet.js';
+import { kalenderdatum } from '../../kalender/domain/kalenderdatum.js';
+import { bepaalLopendeTermijn } from '../../wmo-melding/domain/lopende-termijn.js';
+import { MeldingBezet } from '../../bezet/melding-bezet.js';
 import { MeldingNietGevonden } from '../../wmo-melding/application/melding-inzien.js';
 import { NOG_NIET_MOGELIJK } from '../domain/aanvraag.js';
 import { AANGEVRAAGD_VELDEN, AanvraagGeweigerd, AlAangevraagd } from './aanvraag-vastleggen.js';
@@ -11,7 +13,7 @@ import { AanvraagRegistreren } from './aanvraag-registreren.js';
 import { AanvraagDoen } from './aanvragen.js';
 import { GeheugenAanvraagopslag } from './geheugen-aanvraagopslag.testhulp.js';
 
-// Concept-cases V-E1 tot en met V-E8 (docs/context/wmo-aanvraag/wacht-op-plan/): aanvragen in het portaal en
+// Concept-cases GC-129 tot en met GC-136 (docs/context/wmo-aanvraag/golden-cases/): aanvragen in het portaal en
 // registreren door de consulent (R-025, R-016, R-026; ADR-0037). Gemeente Vlietdorp; ID's synthetisch [A]. M-1 is van
 // P-1 (Kees de Hoop), meldingsdatum 2027-01-11, einde onderzoekstermijn 2027-02-22, toegewezen aan C-15 (Fatima),
 // status in behandeling. Verslag V-1 versie 1 is verstrekt op 2027-02-01. P-2 (Marieke) meldde namens P-1.
@@ -67,7 +69,7 @@ const fout = async (belofte: Promise<unknown>): Promise<unknown> =>
   );
 
 describe('R-025 aanvragen in het portaal', () => {
-  it('V-E1: de cliënt vraagt aan na een verstrekt verslag: aanvraag, uiterste datum, bericht en één auditregel', async () => {
+  it('GC-129: de cliënt vraagt aan na een verstrekt verslag: aanvraag, uiterste datum, bericht en één auditregel', async () => {
     const { opslag, doen, audit } = opzet();
 
     const antwoord = await doen.aanvragen(KEES, 'M-1', { voorziening: 'hulp-bij-het-huishouden' });
@@ -133,7 +135,56 @@ describe('R-025 aanvragen in het portaal', () => {
     expect(opslag.berichten).toEqual([]);
   });
 
-  it('V-E2: kort na middernacht telt de dag in Nederland; het einde schuift over het weekend', async () => {
+  it('GC-171: alsnog instemmen bij het aanvragen: de instemming is vastgelegd en de bevestiging komt als bericht', async () => {
+    // Melding van 2027-01-11, verslag verstrekt op 2027-02-01; P-1 stemde bij het melden niet in (besluit 9).
+    const { opslag, doen, audit } = opzet();
+    opslag.instemmingen.clear();
+
+    const antwoord = await doen.aanvragen(KEES, 'M-1', { voorziening: 'begeleiding', instemmingPortaal: true });
+
+    expect(antwoord).toMatchObject({ id: 'A-1', melding: 'M-1' });
+    expect(opslag.aanvragen).toMatchObject([
+      { id: 'A-1', melding: 'M-1', voorziening: { id: 'begeleiding' }, aanvraagdatum: '2027-02-08' },
+    ]);
+    expect([...opslag.instemmingen]).toEqual(['P-1']);
+    expect(opslag.berichten).toMatchObject([
+      { persoon: 'P-1', soort: 'ontvangstbevestiging aanvraag', beslissingTot: '2027-02-22' },
+    ]);
+    // Hoort bij de handeling aanvragen: geen eigen auditregel (zoals bij het melden, ADR-0028).
+    expect(audit()).toEqual([
+      {
+        actor: 'P-1',
+        actortype: 'persoon',
+        handeling: 'aanvragen',
+        objecttype: 'aanvraag',
+        objectId: 'A-1',
+        doel: 'aanvraag doen',
+      },
+    ]);
+  });
+
+  it('instemmingPortaal false of weggelaten legt geen instemming vast', async () => {
+    const { opslag, doen } = opzet();
+    opslag.instemmingen.clear();
+
+    await doen.aanvragen(KEES, 'M-1', { voorziening: 'begeleiding', instemmingPortaal: false });
+
+    expect([...opslag.instemmingen]).toEqual([]);
+    expect(opslag.berichten).toEqual([]);
+  });
+
+  it('een geweigerde aanvraag legt de instemming niet vast (R-016)', async () => {
+    const { opslag, doen } = opzet(MAANDAG_1015, null);
+    opslag.instemmingen.clear();
+
+    const weigering = await fout(doen.aanvragen(KEES, 'M-1', { voorziening: 'begeleiding', instemmingPortaal: true }));
+
+    expect(weigering).toBeInstanceOf(AanvraagGeweigerd);
+    expect([...opslag.instemmingen]).toEqual([]);
+    expect(opslag.aanvragen).toEqual([]);
+  });
+
+  it('kort na middernacht telt de dag in Nederland; het einde schuift over het weekend (GC-130)', async () => {
     // 2027-02-13 (zaterdag) 00:20 Nederlandse tijd is 2027-02-12 23:20 UTC.
     const { doen } = opzet('2027-02-12T23:20:00.000Z');
 
@@ -143,7 +194,7 @@ describe('R-025 aanvragen in het portaal', () => {
     expect(bevestiging.beslistermijn.einddatum).toBe('2027-03-01');
   });
 
-  it('V-E3: vóór het onderzoek en binnen de onderzoekstermijn: 422, geen aanvraag, één auditregel op de melding', async () => {
+  it('GC-131: vóór het onderzoek en binnen de onderzoekstermijn: 422, geen aanvraag, één auditregel op de melding', async () => {
     const { opslag, doen, audit } = opzet('2027-01-25T09:00:00.000Z', null);
 
     const weigering = await fout(doen.aanvragen(KEES, 'M-1', { voorziening: 'begeleiding' }));
@@ -164,21 +215,56 @@ describe('R-025 aanvragen in het portaal', () => {
     ]);
   });
 
-  it('op de laatste dag van de onderzoekstermijn zonder verslag kan het nog niet; de dag erna wel (V-E4)', async () => {
-    const { opslag, doen, klok } = opzet('2027-02-22T09:00:00.000Z', null);
-    expect(await fout(doen.aanvragen(KEES, 'M-1', { voorziening: 'begeleiding' }))).toBeInstanceOf(AanvraagGeweigerd);
+  it('op de laatste dag van de onderzoekstermijn zonder verslag kan het nog niet (GC-132)', async () => {
+    const { opslag, doen } = opzet('2027-02-22T09:00:00.000Z', null);
 
-    // V-E4: 2027-02-23 (dinsdag) om 09:00 Nederlandse tijd.
-    klok.nu = '2027-02-23T08:00:00.000Z';
+    expect(await fout(doen.aanvragen(KEES, 'M-1', { voorziening: 'begeleiding' }))).toBeInstanceOf(AanvraagGeweigerd);
+    expect(opslag.aanvragen).toEqual([]);
+  });
+
+  it('GC-132: de dag na de onderzoekstermijn kan de cliënt aanvragen zonder verslag; een gewone beslistermijn', async () => {
+    // 2027-02-23 (dinsdag) om 09:00 Nederlandse tijd; er is geen verstrekte versie van het verslag.
+    const { opslag, doen } = opzet('2027-02-23T08:00:00.000Z', null);
+
     const { bevestiging } = await doen.aanvragen(KEES, 'M-1', { voorziening: 'begeleiding' });
 
     expect(bevestiging.aanvraagdatum).toBe('2027-02-23');
     expect(bevestiging.beslistermijn.einddatum).toBe('2027-03-09');
     // Een verslag dat daarna alsnog wordt verstrekt, verandert de aanvraag niet: ze is alleen toegevoegd.
-    expect(opslag.aanvragen[0]?.aanvraagdatum).toBe('2027-02-23');
+    expect(opslag.aanvragen[0]).toMatchObject({ id: 'A-1', aanvraagdatum: '2027-02-23' });
+    // En het einde van de beslistermijn blijft staan als het verslag op 2 maart alsnog komt (R-027).
+    const metVerslag = {
+      meldingsdatum: kalenderdatum('2027-01-11'),
+      onderzoekUitgevoerdOp: kalenderdatum('2027-03-02'),
+      aanvraagdatum: kalenderdatum('2027-02-23'),
+    };
+    expect(bepaalLopendeTermijn(metVerslag, kalenderdatum('2027-03-03'))).toMatchObject({
+      termijn: 'beslistermijn',
+      einddatum: '2027-03-09',
+    });
   });
 
-  it('V-E7: een tweede aanvraag bij dezelfde melding: 409, de eerste blijft, de auditregel staat op de eerste', async () => {
+  it('GC-157: na "ziet af" blijft de melding staan met onderzoek uitgevoerd, en kan de cliënt later nog aanvragen', async () => {
+    // Maandag 8 maart 2027, 10:00 Nederlandse tijd. Het verslag is verstrekt op 1 februari; er is geen aanvraag.
+    const { opslag, doen, audit } = opzet('2027-03-08T09:00:00.000Z');
+    const m1 = opslag.meldingen[0];
+    expect(m1).toMatchObject({ id: 'M-1', status: 'in behandeling' });
+    const zonderAanvraag = {
+      meldingsdatum: kalenderdatum('2027-01-11'),
+      onderzoekUitgevoerdOp: kalenderdatum('2027-02-01'),
+      aanvraagdatum: null,
+    };
+    expect(bepaalLopendeTermijn(zonderAanvraag, kalenderdatum('2027-03-08')).status).toBe('onderzoek uitgevoerd');
+
+    const { bevestiging } = await doen.aanvragen(KEES, 'M-1', { voorziening: 'begeleiding' });
+
+    expect(bevestiging.aanvraagdatum).toBe('2027-03-08');
+    expect(bevestiging.beslistermijn.einddatum).toBe('2027-03-22');
+    expect(audit()).toMatchObject([{ actor: 'P-1', handeling: 'aanvragen', objecttype: 'aanvraag' }]);
+    expect(opslag.meldingen[0]?.status).toBe('in behandeling');
+  });
+
+  it('GC-135: een tweede aanvraag bij dezelfde melding: 409, de eerste blijft, de auditregel staat op de eerste', async () => {
     const { opslag, doen, audit, klok } = opzet();
     await doen.aanvragen(KEES, 'M-1', { voorziening: 'hulp-bij-het-huishouden' });
     const eerste = structuredClone(opslag.aanvragen);
@@ -188,6 +274,8 @@ describe('R-025 aanvragen in het portaal', () => {
 
     expect(weigering).toBeInstanceOf(AlAangevraagd);
     expect(opslag.aanvragen).toEqual(eerste);
+    expect(opslag.aanvragen).toMatchObject([{ id: 'A-1', aanvraagdatum: '2027-02-08' }]);
+    expect(opslag.berichten).toMatchObject([{ beslissingTot: '2027-02-22' }]);
     expect(opslag.berichten).toHaveLength(1);
     expect(audit().at(-1)).toEqual({
       actor: 'P-1',
@@ -200,7 +288,7 @@ describe('R-025 aanvragen in het portaal', () => {
     expect(audit()).toHaveLength(2);
   });
 
-  it('V-E8: de melder namens en een inwoner zonder betrokkenheid: 404 met een auditregel; de cliënt kan daarna wel', async () => {
+  it('GC-136: de melder namens en een inwoner zonder betrokkenheid: 404 met een auditregel; de cliënt kan daarna wel', async () => {
     const { opslag, doen, audit } = opzet();
 
     expect(await fout(doen.aanvragen(MARIEKE, 'M-1', { voorziening: 'begeleiding' }))).toBeInstanceOf(
@@ -232,6 +320,7 @@ describe('R-025 aanvragen in het portaal', () => {
 
     await doen.aanvragen(KEES, 'M-1', { voorziening: 'begeleiding' });
     expect(opslag.aanvragen).toHaveLength(1);
+    expect(audit().at(-1)).toMatchObject({ actor: 'P-1', handeling: 'aanvragen', objecttype: 'aanvraag' });
   });
 
   it('een melding die niet bestaat: 404 met een auditregel, ook voor de cliënt van een andere melding', async () => {
@@ -310,11 +399,13 @@ describe('R-025 een aanvraag registreren in de werkplek', () => {
   const WOENSDAG = '2027-02-10T09:00:00.000Z';
   const POST = { voorziening: 'hulp-bij-het-huishouden', weg: 'post', dagVanOntvangst: '2027-02-08' };
 
-  it('V-E5: de dag van ontvangst is de aanvraagdatum, niet de dag van registreren; bericht en één auditregel', async () => {
+  it('GC-133: de dag van ontvangst is de aanvraagdatum, niet de dag van registreren; bericht en één auditregel', async () => {
     const { opslag, registreren, audit } = opzet(WOENSDAG);
 
     const antwoord = await registreren.registreer(FATIMA, 'M-1', POST);
 
+    // Geregistreerd op woensdag 10 februari; de aanvraagdatum is de dag van ontvangst.
+    expect(antwoord.bevestiging.aanvraagdatum).not.toBe('2027-02-10');
     expect(antwoord.bevestiging).toMatchObject({
       aanvraagdatum: '2027-02-08',
       ontvangenOp: null,
@@ -349,7 +440,7 @@ describe('R-025 een aanvraag registreren in de werkplek', () => {
     ]);
   });
 
-  it('V-E5: zonder instemming ontstaat er geen bericht en slaagt het registreren toch', async () => {
+  it('zonder instemming ontstaat er geen bericht en slaagt het registreren toch (GC-133)', async () => {
     const { opslag, registreren } = opzet(WOENSDAG);
     opslag.instemmingen.clear();
 
@@ -359,7 +450,7 @@ describe('R-025 een aanvraag registreren in de werkplek', () => {
     expect(opslag.berichten).toEqual([]);
   });
 
-  it('V-E6: een dag van ontvangst in de toekomst: 422, geen aanvraag, één auditregel op de melding', async () => {
+  it('GC-134: een dag van ontvangst in de toekomst: 422, geen aanvraag, één auditregel op de melding', async () => {
     const { opslag, registreren, audit } = opzet(WOENSDAG);
 
     const weigering = await fout(registreren.registreer(FATIMA, 'M-1', { ...POST, dagVanOntvangst: '2027-02-11' }));

@@ -13,9 +13,24 @@ export const beslissingSchema = z.object({ einddatum: z.string().nullable(), uit
 const standSchema = z.enum(['nog niet toegewezen', 'toegewezen', 'in behandeling']);
 /** Hoe ver het besluit is (R-043 van jeugd). */
 export const besluitstandSchema = z.enum(['geen concept', 'concept', 'wacht op vaststellen', 'bekendgemaakt']);
-/** De taken die een oordeel vragen: die sluit de consulent zelf af (R-039 en R-043 van jeugd). */
-export const AF_TE_SLUITEN_TAKEN = ['bevoegdheid veranderd', 'bekendmaking aan de andere ouder'] as const;
-/** Wat er voor de consulent openstaat (R-039, R-040 en R-043 van jeugd); de API leidt het af. */
+/** Een taak over de toewijzing noemt meteen waarom (R-044 en R-045 van jeugd; `TOEWIJZINGSREDENEN` in de API). */
+const TOEWIJZINGSTAKEN = [
+  'toewijzing: afgekeurd',
+  'toewijzing: uitgebleven',
+  'toewijzing: niet verzonden',
+  'toewijzing: gezagsdrager veranderd',
+  'toewijzing: bron niet bereikbaar',
+  'toewijzing: contactgegeven beoordelen',
+  'toewijzing: niet via het berichtenverkeer',
+  'toewijzing: bericht niet geldig',
+] as const;
+/** De taken die een oordeel vragen: die sluit de consulent zelf af (R-039, R-043, R-044 en R-045 van jeugd). */
+export const AF_TE_SLUITEN_TAKEN = [
+  'bevoegdheid veranderd',
+  'bekendmaking aan de andere ouder',
+  ...TOEWIJZINGSTAKEN,
+] as const;
+/** Wat er voor de consulent openstaat (R-039, R-040, R-043 en R-044 van jeugd); de API leidt het af. */
 const taakSchema = z.enum(['andere ouder', 'kind twaalf geworden', ...AF_TE_SLUITEN_TAKEN]);
 
 /** De keuzes bij het vastleggen (`apps/api/src/jeugd/domain/andere-ouder.ts` en `blokkade.ts`); de API toetst ze. */
@@ -97,6 +112,37 @@ export const woonplaatsSchema = z
   })
   .strict();
 
+export const TOEWIJZINGSSTANDEN = [
+  'geen bericht',
+  'klaargezet',
+  'verzonden',
+  'geaccepteerd',
+  'afgekeurd',
+  'uitgebleven',
+] as const;
+const toewijzingsstandSchema = z.enum(TOEWIJZINGSSTANDEN);
+/** De toewijzing aan de aanbieder na het bekendmaken (R-044 en R-045 van jeugd); niets uit het bericht zelf. */
+const toewijzingSchema = z
+  .object({
+    toewijzingsnummer: z.number().int(),
+    aanbieder: z.string(),
+    stand: toewijzingsstandSchema,
+    redenNietViaBerichtenverkeer: z.string().nullable(),
+    magOpnieuwVersturen: z.boolean(),
+    /** De nieuwste eerst. */
+    berichten: z.array(
+      z
+        .object({
+          aanleiding: z.enum(['bekendmaking', 'opnieuw versturen']),
+          gemaaktOp: z.string(),
+          stand: toewijzingsstandSchema,
+          retourcodes: z.array(z.string()),
+        })
+        .strict(),
+    ),
+  })
+  .strict();
+
 /** Eén aanvraag met de inhoud, voor de jeugdconsulent bij wie ze ligt. Nooit een BSN of geboortedatum. */
 export const jeugdzaakSchema = jeugdwerkregelSchema
   .extend({
@@ -110,6 +156,7 @@ export const jeugdzaakSchema = jeugdwerkregelSchema
       .strict()
       .nullable(),
     woonplaats: woonplaatsSchema,
+    toewijzing: toewijzingSchema.nullable(),
   })
   .strict();
 
@@ -144,6 +191,7 @@ export type Jeugdteams = z.infer<typeof jeugdteamsSchema>;
 export type Jeugdteam = Jeugdteams[number];
 export type JeugdToegewezen = z.infer<typeof jeugdToegewezenSchema>;
 
+export type Jeugdtoewijzing = z.infer<typeof toewijzingSchema>;
 export type Jeugdtaak = Jeugdzaak['taken'][number];
 export type Besluitstand = Jeugdzaak['besluit'];
 

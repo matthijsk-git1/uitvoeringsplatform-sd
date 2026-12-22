@@ -1,4 +1,4 @@
-import { type Jeugdzaak, jeugdzaakSchema } from '../bff/jeugd';
+import { type Jeugdtoewijzing, type Jeugdzaak, jeugdzaakSchema } from '../bff/jeugd';
 
 // Eén aanvraag voor jeugdhulp zoals de jeugdconsulent haar ziet (`GET /api/jeugd/aanvragen/:id`, R-041 van jeugd).
 // Alleen synthetische namen. Elke andere export dan `schema` is een voorbeeld.
@@ -25,6 +25,7 @@ export const jeugdzaak: Jeugdzaak = {
   andereOuder: { nodig: false, houdtTegen: null, uitkomsten: [] },
   blokkade: null,
   woonplaats: { houdtTegen: 'woonplaats niet vastgelegd', vastgelegd: null },
+  toewijzing: null,
 };
 
 export const jeugdzaakInBehandeling: Jeugdzaak = { ...jeugdzaak, stand: 'in behandeling' };
@@ -108,4 +109,65 @@ export const jeugdzaakNaHetBesluit: Jeugdzaak = {
   besluit: 'bekendgemaakt',
   taken: ['bevoegdheid veranderd', 'bekendmaking aan de andere ouder'],
   woonplaats: jeugdzaakMetWoonplaats.woonplaats,
+  toewijzing: {
+    toewijzingsnummer: 12,
+    aanbieder: 'Jeugdhulp De Vlinder (synthetisch)',
+    stand: 'geaccepteerd',
+    redenNietViaBerichtenverkeer: null,
+    magOpnieuwVersturen: false,
+    berichten: [
+      { aanleiding: 'bekendmaking', gemaaktOp: '2027-02-22T10:00:00.000Z', stand: 'geaccepteerd', retourcodes: [] },
+    ],
+  },
 };
+
+const metToewijzing = (taken: Jeugdzaak['taken'], anders: Partial<Jeugdtoewijzing>): Jeugdzaak => ({
+  ...jeugdzaakMetWoonplaats,
+  besluit: 'bekendgemaakt',
+  taken,
+  toewijzing: {
+    toewijzingsnummer: 12,
+    aanbieder: 'Jeugdhulp De Vlinder (synthetisch)',
+    stand: 'geen bericht',
+    redenNietViaBerichtenverkeer: null,
+    magOpnieuwVersturen: false,
+    berichten: [],
+    ...anders,
+  },
+});
+
+/** De aanbieder keurde het bericht af: een taak, en de consulent kan de toewijzing opnieuw versturen (R-045). */
+export const jeugdzaakToewijzingAfgekeurd = metToewijzing(['toewijzing: afgekeurd'], {
+  stand: 'afgekeurd',
+  magOpnieuwVersturen: true,
+  berichten: [
+    { aanleiding: 'bekendmaking', gemaaktOp: '2027-02-22T10:00:00.000Z', stand: 'afgekeurd', retourcodes: ['0001'] },
+  ],
+});
+
+/** Opnieuw verstuurd: het nieuwe bericht staat klaar, met hetzelfde nummer. */
+export const jeugdzaakToewijzingOpnieuw = metToewijzing([], {
+  stand: 'klaargezet',
+  berichten: [
+    {
+      aanleiding: 'opnieuw versturen',
+      gemaaktOp: '2027-02-23T09:30:00.000Z',
+      stand: 'klaargezet',
+      retourcodes: [],
+    },
+    { aanleiding: 'bekendmaking', gemaaktOp: '2027-02-22T10:00:00.000Z', stand: 'afgekeurd', retourcodes: ['0001'] },
+  ],
+});
+
+/** Vlak voor het versturen bleek het gezag veranderd: het bericht blijft liggen (R-044). */
+export const jeugdzaakToewijzingWacht = metToewijzing(['toewijzing: gezagsdrager veranderd'], {
+  stand: 'klaargezet',
+  berichten: [
+    { aanleiding: 'bekendmaking', gemaaktOp: '2027-02-22T10:00:00.000Z', stand: 'klaargezet', retourcodes: [] },
+  ],
+});
+
+/** De consulent koos bij het besluit voor geen bericht: de aanbieder hoort het van hem. */
+export const jeugdzaakZonderBericht = metToewijzing(['toewijzing: niet via het berichtenverkeer'], {
+  redenNietViaBerichtenverkeer: 'Het adres moet geheim blijven. (synthetisch)',
+});

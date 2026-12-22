@@ -4,7 +4,7 @@ import { Mededeling } from '@uitvoeringsplatform/design-system/mededeling';
 import { type ReactNode, useRef, useState } from 'react';
 import type { Jeugdzaak } from './bff/jeugd';
 import type { Jeugdhandeling } from './bff/jeugdhandeling';
-import { type Veldfout, veldfoutBij, type Veldnaam, weigering } from './jeugdeisen';
+import { type Veldfout, veldfoutBij, type Veldnaam, watOntbreekt, weigering } from './jeugdeisen';
 
 // Wat elke handeling op een aanvraag voor jeugdhulp in de werkplek deelt: één tegelijk, de fout van de API bij het veld, en
 // daarna de aanvraag opnieuw.
@@ -47,7 +47,8 @@ export function useHandeling(aanvraag: string, onAfloop: Handelprops['onAfloop']
     if (uitkomst.soort === 'ongeldig') {
       const fout = veldfoutBij(uitkomst.reden);
       zetVeldfout(fout);
-      zetMededeling(fout ? `${nietGedaan}. Kijk bij het veld wat er mist.` : `${nietGedaan}: ${uitkomst.reden}.`);
+      const uitleg = uitkomst.reden === 'onvolledig' ? `. ${watOntbreekt(uitkomst.ontbreekt)}` : `: ${uitkomst.reden}.`;
+      zetMededeling(`${nietGedaan}${fout ? '. Kijk bij het veld wat er mis is.' : uitleg}`);
       if (fout) formulier.current?.querySelector<HTMLElement>(`[data-veld="${fout.veld}"] input`)?.focus();
       return false;
     }

@@ -20,6 +20,8 @@ export const leegJeugdbesluit: JeugdbesluitVoorbereiden = {
   ingangsdatum: null,
   einddatum: null,
   omvang: { volume: null, eenheid: null, frequentie: null },
+  redenNietViaBerichtenverkeer: null,
+  telefoonOuder: null,
   vast: {
     wettelijkVoorschrift: 'Jeugdwet, art. 2.3',
     rechtsmiddelen:

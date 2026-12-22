@@ -26,6 +26,7 @@
 
 .uitvoeringsplatform-veld textarea,
 .uitvoeringsplatform-veld input[type='text'],
+.uitvoeringsplatform-veld input[type='tel'],
 .uitvoeringsplatform-veld input[type='search'] {
   font: inherit;
   color: inherit;
@@ -38,6 +39,7 @@
 
 .uitvoeringsplatform-veld textarea[aria-invalid='true'],
 .uitvoeringsplatform-veld input[type='text'][aria-invalid='true'],
+.uitvoeringsplatform-veld input[type='tel'][aria-invalid='true'],
 .uitvoeringsplatform-veld input[type='search'][aria-invalid='true'] {
   border-color: var(--uitvoeringsplatform-color-fout);
 }

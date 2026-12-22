@@ -3,8 +3,8 @@ import { BffFout, CSRF, opnieuwNa, redenVan422 } from './basis';
 import { ONZEKER, verstuur } from './documentinhoud';
 import { type AF_TE_SLUITEN_TAKEN, jeugdaanvraagPad } from './jeugd';
 
-// Een handeling op een aanvraag voor jeugdhulp: van de jeugdconsulent op een eigen aanvraag (R-039, R-040, R-042, R-043 en
-// R-047 van jeugd), of van de jeugdbesluitvormer. Elke route weigert op dezelfde manier: 404 als ze er voor jou niet (meer)
+// Een handeling op een aanvraag voor jeugdhulp: van de jeugdconsulent op een eigen aanvraag (R-039, R-040, R-042 tot en met
+// R-045 en R-047 van jeugd), of van de jeugdbesluitvormer. Elke route weigert op dezelfde manier: 404 als ze er voor jou niet (meer)
 // is, 409 en 422 met een vaste `reden`, 503 als ze even bezet is.
 
 export type Jeugdhandeling<T> =
@@ -56,6 +56,7 @@ export async function stuurHandeling<T>(
 
 const woonplaatsSchema = z.object({ id: z.string(), uitkomst: z.string() }).strict();
 const taakSchema = z.object({ id: z.string(), taak: z.string() }).strict();
+const opnieuwVerstuurdSchema = z.object({ id: z.string(), stand: z.string() }).strict();
 const andereOuderSchema = z.object({ id: z.string(), uitkomst: z.string() }).strict();
 const blokkadeSchema = z.object({ id: z.string(), geblokkeerd: z.boolean() }).strict();
 
@@ -81,7 +82,16 @@ export const legWoonplaatsVast = (
 ): Promise<Jeugdhandeling<unknown>> =>
   stuurHandeling('POST', `${jeugdaanvraagPad(aanvraag)}/woonplaats`, invoer, woonplaatsSchema);
 
-/** Sluit een taak die een oordeel vraagt (R-039, R-043); de andere taken verdwijnen vanzelf. */
+/** Een nieuw bericht bij dezelfde toewijzing (R-045); een leeg telefoonnummer: wat bij het besluit is ingevuld. */
+export const verstuurToewijzingOpnieuw = (aanvraag: string, telefoon: string): Promise<Jeugdhandeling<unknown>> =>
+  stuurHandeling(
+    'POST',
+    `${jeugdaanvraagPad(aanvraag)}/toewijzing/opnieuw-versturen`,
+    { telefoon },
+    opnieuwVerstuurdSchema,
+  );
+
+/** Sluit een taak die een oordeel vraagt (R-039, R-043, R-044); de andere taken verdwijnen vanzelf. */
 export const sluitTaakAf = (
   aanvraag: string,
   taak: (typeof AF_TE_SLUITEN_TAKEN)[number],

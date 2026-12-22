@@ -754,13 +754,33 @@ Is de Chromium van Playwright daar een andere versie dan het pakket vraagt, kies
 
 ![Aanvraag jeugdhulp, Het kind heeft zijn woonplaats in een andere gemeente: deze gemeente kan niet besluiten](werkplek/jeugd-aanvraag--andere-gemeente.png)
 
-#### Het besluit is bekendgemaakt: twee taken die de consulent zelf afsluit
+#### Het besluit is bekendgemaakt en de toewijzing geaccepteerd: twee taken die de consulent zelf afsluit
 
-![Aanvraag jeugdhulp, Het besluit is bekendgemaakt: twee taken die de consulent zelf afsluit](werkplek/jeugd-aanvraag--na-het-besluit.png)
+![Aanvraag jeugdhulp, Het besluit is bekendgemaakt en de toewijzing geaccepteerd: twee taken die de consulent zelf afsluit](werkplek/jeugd-aanvraag--na-het-besluit.png)
 
 #### Eén taak afgehandeld: de bevestiging, en de andere blijft staan
 
 ![Aanvraag jeugdhulp, Eén taak afgehandeld: de bevestiging, en de andere blijft staan](werkplek/jeugd-aanvraag--taak-afgehandeld.png)
+
+#### De aanbieder keurde de toewijzing af: de taak zegt waarom, en opnieuw versturen kan
+
+![Aanvraag jeugdhulp, De aanbieder keurde de toewijzing af: de taak zegt waarom, en opnieuw versturen kan](werkplek/jeugd-aanvraag--toewijzing-afgekeurd.png)
+
+#### Opnieuw versturen geweigerd (422): de ouder deelt geen adres met het kind
+
+![Aanvraag jeugdhulp, Opnieuw versturen geweigerd (422): de ouder deelt geen adres met het kind](werkplek/jeugd-aanvraag--toewijzing-geen-contactgegeven.png)
+
+#### Opnieuw verstuurd: een nieuw bericht staat klaar, met hetzelfde toewijzingsnummer
+
+![Aanvraag jeugdhulp, Opnieuw verstuurd: een nieuw bericht staat klaar, met hetzelfde toewijzingsnummer](werkplek/jeugd-aanvraag--toewijzing-opnieuw.png)
+
+#### Vlak voor het versturen klopte het gezag niet meer: het bericht blijft liggen, met een taak
+
+![Aanvraag jeugdhulp, Vlak voor het versturen klopte het gezag niet meer: het bericht blijft liggen, met een taak](werkplek/jeugd-aanvraag--toewijzing-wacht-op-gezag.png)
+
+#### Geen bericht naar de aanbieder, met de reden: de consulent laat het zelf weten
+
+![Aanvraag jeugdhulp, Geen bericht naar de aanbieder, met de reden: de consulent laat het zelf weten](werkplek/jeugd-aanvraag--toewijzing-zonder-bericht.png)
 
 #### Niet aan jou toegewezen, of het nummer bestaat niet: dezelfde zin
 
@@ -874,6 +894,10 @@ Is de Chromium van Playwright daar een andere versie dan het pakket vraagt, kies
 
 ![Besluit voorbereiden (jeugd), De einddatum ligt voor de ingangsdatum: de API weigert (422) en dat staat bij het veld](werkplek/jeugd-besluit--fout-bij-veld.png)
 
+#### Aanbieden geweigerd (422): zonder contactgegeven van de ouder is er geen bericht voor de aanbieder
+
+![Besluit voorbereiden (jeugd), Aanbieden geweigerd (422): zonder contactgegeven van de ouder is er geen bericht voor de aanbieder](werkplek/jeugd-besluit--geen-bericht-mogelijk.png)
+
 #### Aangeboden: een ander stelt het vast
 
 ![Besluit voorbereiden (jeugd), Aangeboden: een ander stelt het vast](werkplek/jeugd-besluit--aangeboden.png)
@@ -921,6 +945,10 @@ Is de Chromium van Playwright daar een andere versie dan het pakket vraagt, kies
 #### Vastgesteld en bekendgemaakt, met de dagtekening en de laatste dag voor bezwaar
 
 ![Besluit vaststellen (jeugd), Vastgesteld en bekendgemaakt, met de dagtekening en de laatste dag voor bezwaar](werkplek/jeugd-vaststellen--bekendgemaakt.png)
+
+#### De consulent koos voor geen bericht naar de aanbieder: de besluitvormer leest de reden
+
+![Besluit vaststellen (jeugd), De consulent koos voor geen bericht naar de aanbieder: de besluitvormer leest de reden](werkplek/jeugd-vaststellen--zonder-bericht.png)
 
 #### Na het aanbieden kwam er bezwaar van de andere ouder: geen knop
 

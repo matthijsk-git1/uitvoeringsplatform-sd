@@ -1,0 +1,375 @@
+import { type AnswersQuestions, Interaction, Question, type UsesAbilities } from '@serenity-js/core';
+import { WACHT_OP_DE_KENNISGEVER_MS } from './berichten.ts';
+import {
+  type AndereOuderUitkomst,
+  BeheerJeugdtestgegevens,
+  type Gezag,
+  type Geweigerd,
+  type JeugdaanvraagBevestigd,
+  type Jeugdketengedrag,
+  type JeugdtoewijzingInDeWachtrij,
+  VraagJeugdhulpInHetPortaal,
+  WerkMetJeugd,
+} from './poorten-jeugd.ts';
+import { BeheerTestgegevens } from './poorten.ts';
+import { hoortBij } from './portaal.ts';
+import { vandaag } from './raadplegingen.ts';
+import { WACHT_OP_DE_VERZENDER_MS } from './toewijzing.ts';
+
+// Taken en vragen voor jeugdhulp-aanvragen.feature (R-037 tot en met R-047 van jeugd; ADR-0042 tot en met ADR-0044), in
+// domeintaal (screenplay). Een scenario gaat over één aanvraag; die onthoudt dit bestand, met wie wat probeerde. Geen
+// HTTP-, browser- of databasedetails (.claude/rules/testen.md).
+
+interface Aangevraagd extends JeugdaanvraagBevestigd {
+  readonly ouder: string;
+  readonly kind: string;
+  /** De dag in Nederland vlak voor en vlak na het aanvragen: de dag van ontvangst is een van de twee. */
+  readonly dagen: readonly string[];
+}
+
+/** Een nummer dat niet bestaat, om een weigering mee te vergelijken. */
+const ONBEKEND_NUMMER = 'JA-00000000-0000-4000-8000-000000000000';
+
+// Per scenario.
+let aanvraag: Aangevraagd | undefined;
+let document: string | undefined;
+let consulent: string | undefined;
+let aanvragenVooraf: number | undefined;
+let eerdereToewijzing: JeugdtoewijzingInDeWachtrij | undefined;
+let vastgesteld: { readonly bezwaarTot: string } | undefined;
+let weigering: (Geweigerd & { readonly openstaand?: readonly string[] }) | undefined;
+export function nieuwScenario(): void {
+  aanvraag = undefined;
+  document = undefined;
+  consulent = undefined;
+  aanvragenVooraf = undefined;
+  eerdereToewijzing = undefined;
+  vastgesteld = undefined;
+  weigering = undefined;
+}
+
+function uitEenEerdereStap<T>(waarde: T | undefined, wat: string): T {
+  if (waarde === undefined) throw new Error(`Geen ${wat} uit een eerdere stap`);
+  return waarde;
+}
+const deAanvraag = (): Aangevraagd => uitEenEerdereStap(aanvraag, 'aanvraag jeugdhulp');
+
+/** Het nummer van de aanvraag van dit scenario. */
+export const nummerVanDeAanvraag = (): string => deAanvraag().aanvraag;
+
+/** Een wachtende vraag: herhaalt tot het antwoord klopt of de tijd op is. */
+async function wachtTot<T>(vraag: () => Promise<T>, klaar: (antwoord: T) => boolean, wachtMs: number): Promise<T> {
+  const einde = Date.now() + wachtMs;
+  for (;;) {
+    const antwoord = await vraag();
+    if (klaar(antwoord) || Date.now() >= einde) return antwoord;
+    await new Promise((verder) => setTimeout(verder, 250));
+  }
+}
+
+// Testgegevens
+
+export const ZetHetJeugdteam = (gemeente: string, teamleider: string, consulenten: readonly string[]) =>
+  Interaction.where(`#actor zet het Jeugdteam van ${gemeente} klaar`, (actor) =>
+    BeheerJeugdtestgegevens.as(actor).zetJeugdteam(gemeente, teamleider, consulenten),
+  );
+
+export const LaatDeGezagsbronZeggen = (kind: string, gezag: Gezag) =>
+  Interaction.where(`#actor laat de nagebootste gezagsbron over ${kind} zeggen: ${gezag.soort}`, (actor) =>
+    BeheerJeugdtestgegevens.as(actor).laatDeGezagsbronZeggen(kind, gezag),
+  );
+
+export const WijsDeAanvraagJeugdhulpToe = (gemeente: string, aan: string) =>
+  Interaction.where(`#actor wijst de aanvraag jeugdhulp toe aan ${aan}`, async (actor) => {
+    await BeheerJeugdtestgegevens.as(actor).wijsToe(gemeente, nummerVanDeAanvraag(), aan);
+    consulent = aan;
+  });
+
+export const TelDeAanvragenVoor = (kind: string) =>
+  Interaction.where(`#actor telt de aanvragen jeugdhulp voor ${kind}`, async (actor) => {
+    aanvragenVooraf = await BeheerJeugdtestgegevens.as(actor).aantalAanvragenVoor(kind);
+  });
+
+export const LaatDeJeugdhulpaanbieder = (gemeente: string, gedrag: Jeugdketengedrag) =>
+  Interaction.where(`#actor laat de nagebootste keten bij de aanvraag jeugdhulp: ${gedrag}`, (actor) =>
+    BeheerJeugdtestgegevens.as(actor).stuurDeNagebootsteKeten(gemeente, nummerVanDeAanvraag(), gedrag),
+  );
+
+/** Wacht tot bericht nummer `aantal` een retourbericht heeft, en onthoudt daarna de toewijzing. */
+export const WachtOpHetRetourbericht = (gemeente: string, aantal: number) =>
+  Interaction.where(`#actor wacht op het retourbericht bij bericht ${aantal}`, async (actor) => {
+    const beheer = BeheerJeugdtestgegevens.as(actor);
+    if (!(await beheer.wachtOpHetRetourbericht(gemeente, nummerVanDeAanvraag(), aantal, WACHT_OP_DE_VERZENDER_MS))) {
+      throw new Error(`De ketenverzender verwerkte geen retourbericht bij bericht ${aantal}`);
+    }
+  });
+
+export const OnthoudDeJeugdtoewijzing = (gemeente: string) =>
+  Interaction.where(`#actor onthoudt de toewijzing van jeugdhulp`, async (actor) => {
+    eerdereToewijzing = await toewijzingVan(actor, gemeente);
+  });
+
+export const RondDeEmailsAf = (gemeente: string) =>
+  Interaction.where(`#actor laat geen e-mail over de aanvraag jeugdhulp open staan`, (actor) =>
+    BeheerJeugdtestgegevens.as(actor).rondDeEmailsAf(gemeente, nummerVanDeAanvraag()),
+  );
+
+// De ouder
+
+export const VraagJeugdhulpAan = (kind: string) =>
+  Interaction.where(`#actor vraagt jeugdhulp aan voor ${kind}`, async (actor) => {
+    const voor = vandaag();
+    const bevestigd = await VraagJeugdhulpInHetPortaal.as(actor).vraagAan(kind);
+    aanvraag = { ...bevestigd, ouder: actor.name, kind, dagen: [voor, vandaag()] };
+  });
+
+export const WilJeugdhulpAanvragen = (kind: string) =>
+  Interaction.where(`#actor wil jeugdhulp aanvragen voor ${kind}`, async (actor) => {
+    const kinderen = await VraagJeugdhulpInHetPortaal.as(actor).kinderen();
+    if (!kinderen.includes(kind)) throw new Error(`Het portaal biedt ${actor.name} geen aanvraag voor ${kind} aan`);
+  });
+
+export const BekijkDeAanvraagJeugdhulp = () =>
+  Interaction.where(`#actor bekijkt de aanvraag jeugdhulp`, async (actor) => {
+    const portaal = VraagJeugdhulpInHetPortaal.as(actor);
+    const [deze, onbekend] = [
+      await portaal.antwoordOpAanvraag(nummerVanDeAanvraag()),
+      await portaal.antwoordOpAanvraag(ONBEKEND_NUMMER),
+    ];
+    if (deze === onbekend) throw new Error(`${actor.name} kon de aanvraag niet openen`);
+  });
+
+export const ZieHetGedeeldeDocument = () =>
+  Interaction.where(`#actor ziet het gedeelde document`, async (actor) => {
+    const portaal = VraagJeugdhulpInHetPortaal.as(actor);
+    const gedeeld = uitEenEerdereStap(document, 'gedeeld document');
+    if (!(await portaal.gedeeldeDocumenten(nummerVanDeAanvraag())).includes(gedeeld)) {
+      throw new Error(`${actor.name} ziet het gedeelde document niet`);
+    }
+    if ((await portaal.haalDocumentOp(nummerVanDeAanvraag(), gedeeld)) !== 'opgehaald') {
+      throw new Error(`${actor.name} kon het gedeelde document niet ophalen`);
+    }
+  });
+
+// De medewerkers
+
+export const PakDeAanvraagJeugdhulpOp = () =>
+  Interaction.where(`#actor pakt de aanvraag jeugdhulp op`, (actor) =>
+    WerkMetJeugd.as(actor).pakOp(nummerVanDeAanvraag()),
+  );
+
+export const DeelEenDocument = () =>
+  Interaction.where(`#actor deelt een document bij de aanvraag jeugdhulp`, async (actor) => {
+    document = await WerkMetJeugd.as(actor).deelDocument(nummerVanDeAanvraag());
+  });
+
+export const LegUitkomstAndereOuderVast = (andereOuder: string, uitkomst: AndereOuderUitkomst) =>
+  Interaction.where(`#actor legt over de andere ouder, ${andereOuder}, vast: ${uitkomst}`, (actor) =>
+    WerkMetJeugd.as(actor).legUitkomstAndereOuderVast(nummerVanDeAanvraag(), uitkomst, vandaag()),
+  );
+
+export const BeoordeelDeAanvraag = () =>
+  Interaction.where(`#actor slaat de beoordeling op`, async (actor) => {
+    if ((await WerkMetJeugd.as(actor).beoordeel(nummerVanDeAanvraag())) !== 'opgeslagen') {
+      throw new Error(`${actor.name} kon de beoordeling niet opslaan`);
+    }
+  });
+
+export const BiedEenToekenningVanJeugdhulpAan = () =>
+  Interaction.where(`#actor bereidt een toekenning van jeugdhulp voor en biedt haar aan`, (actor) =>
+    WerkMetJeugd.as(actor).bereidToekenningVoorEnBiedAan(nummerVanDeAanvraag()),
+  );
+
+export const StelDeToekenningVanJeugdhulpVast = () =>
+  Interaction.where(`#actor stelt de toekenning van jeugdhulp vast`, async (actor) => {
+    const uitkomst = await WerkMetJeugd.as(actor).stelVast(nummerVanDeAanvraag());
+    if ('geweigerd' in uitkomst) throw new Error(`Vaststellen is geweigerd: ${uitkomst.geweigerd}`);
+    vastgesteld = uitkomst;
+  });
+
+export const ProbeerDeToekenningVanJeugdhulpVastTeStellen = () =>
+  Interaction.where(`#actor probeert de toekenning van jeugdhulp vast te stellen`, async (actor) => {
+    const uitkomst = await WerkMetJeugd.as(actor).stelVast(nummerVanDeAanvraag());
+    weigering = 'geweigerd' in uitkomst ? uitkomst : { geweigerd: '(niet geweigerd)' };
+  });
+
+export const VerstuurDeJeugdtoewijzingOpnieuw = () =>
+  Interaction.where(`#actor verstuurt de toewijzing van jeugdhulp opnieuw`, (actor) =>
+    WerkMetJeugd.as(actor).verstuurToewijzingOpnieuw(nummerVanDeAanvraag()),
+  );
+
+export const SluitHetJeugddossier = () =>
+  Interaction.where(`#actor sluit het jeugddossier`, async (actor) => {
+    const uitkomst = await WerkMetJeugd.as(actor).sluitDossier(nummerVanDeAanvraag());
+    if (uitkomst !== 'gesloten') {
+      throw new Error(`Sluiten is geweigerd: ${uitkomst.geweigerd} (${uitkomst.openstaand.join(', ')})`);
+    }
+  });
+
+export const ProbeerHetJeugddossierTeSluiten = () =>
+  Interaction.where(`#actor probeert het jeugddossier te sluiten`, async (actor) => {
+    const uitkomst = await WerkMetJeugd.as(actor).sluitDossier(nummerVanDeAanvraag());
+    weigering = uitkomst === 'gesloten' ? { geweigerd: '(niet geweigerd)' } : uitkomst;
+  });
+
+export const HerverdeelDeAanvraagJeugdhulp = (van: string, naar: string) =>
+  Interaction.where(`#actor geeft de aanvraag jeugdhulp van ${van} aan ${naar}`, async (actor) => {
+    await WerkMetJeugd.as(actor).herverdeel(nummerVanDeAanvraag(), van, naar);
+    consulent = naar;
+  });
+
+// Vragen over de aanvraag
+
+export const DagVanOntvangstIsVandaag = () =>
+  Question.about('of de bevestiging vandaag als dag van ontvangst noemt', () =>
+    deAanvraag().dagen.includes(deAanvraag().ontvangenOp),
+  );
+
+/** Acht weken na de ontvangst, of de eerste werkdag daarna (R-038); welke dag precies, staat in V-J1 en V-J2. */
+export const UitersteBeslisdatumHoortBijDeOntvangst = () =>
+  Question.about('of de uiterste beslisdatum bij de dag van ontvangst hoort', () => {
+    const { ontvangenOp, beslissingUiterlijk } = deAanvraag();
+    return hoortBij(ontvangenOp, beslissingUiterlijk, 56);
+  });
+
+export const VertrouwenspersoonInDeBevestiging = () =>
+  Question.about('wat de bevestiging over de vertrouwenspersoon zegt', () => deAanvraag().vertrouwenspersoon);
+
+export const StaatBijDeEigenZaken = () =>
+  Question.about('of de aanvraag jeugdhulp bij de eigen zaken staat', (actor) =>
+    VraagJeugdhulpInHetPortaal.as(actor).staatBijDeZaken(nummerVanDeAanvraag()),
+  );
+
+export const AanvragenLukt = (kind: string) =>
+  Question.about(`of aanvragen voor ${kind} lukt`, async (actor) => {
+    return (await VraagJeugdhulpInHetPortaal.as(actor).probeerAanTeVragen(kind)) === 'aangevraagd';
+  });
+
+export const AantalNieuweAanvragenVoor = (kind: string) =>
+  Question.about(`hoeveel aanvragen jeugdhulp er voor ${kind} bij kwamen`, async (actor) => {
+    const nu = await BeheerJeugdtestgegevens.as(actor).aantalAanvragenVoor(kind);
+    return nu - uitEenEerdereStap(aanvragenVooraf, 'telling van de aanvragen');
+  });
+
+type Acteur = AnswersQuestions & UsesAbilities;
+
+/** Een ouder leest in het portaal, een medewerker in de werkplek. */
+const antwoordOp = (actor: Acteur, wie: 'ouder' | 'medewerker', nummer: string): Promise<string> =>
+  wie === 'ouder'
+    ? VraagJeugdhulpInHetPortaal.as(actor).antwoordOpAanvraag(nummer)
+    : WerkMetJeugd.as(actor).antwoordOpAanvraag(nummer);
+
+export const HetAntwoordOpDeAanvraag = (wie: 'ouder' | 'medewerker') =>
+  Question.about('het antwoord op de aanvraag jeugdhulp', (actor) => antwoordOp(actor, wie, nummerVanDeAanvraag()));
+
+/** Het antwoord op een nummer dat niet bestaat. */
+export const HetAntwoordOpEenOnbekendeAanvraag = (wie: 'ouder' | 'medewerker') =>
+  Question.about('het antwoord op een aanvraag die niet bestaat', (actor) => antwoordOp(actor, wie, ONBEKEND_NUMMER));
+
+export const HetAntwoordOpDeMelding = (melding: string) =>
+  Question.about('het antwoord op de melding voor de Wmo', (actor) =>
+    WerkMetJeugd.as(actor).antwoordOpMelding(melding),
+  );
+
+export const HetAntwoordOpEenOnbekendeMelding = () =>
+  Question.about('het antwoord op een melding die niet bestaat', (actor) =>
+    WerkMetJeugd.as(actor).antwoordOpMelding('00000000-0000-4000-8000-000000000000'),
+  );
+
+export const EigenWerk = (domein: 'Wmo' | 'Jeugd') =>
+  Question.about(`de eigen werkvoorraad en taken (${domein})`, (actor) => WerkMetJeugd.as(actor).eigenWerk(domein));
+
+export const BerichtenOverDeAanvraag = () =>
+  Question.about('de berichten over de aanvraag jeugdhulp', (actor) =>
+    VraagJeugdhulpInHetPortaal.as(actor).berichtenOver(nummerVanDeAanvraag()),
+  );
+
+export const HetGedeeldeDocumentOphalen = () =>
+  Question.about('wat er gebeurt bij het ophalen van het gedeelde document', (actor) =>
+    VraagJeugdhulpInHetPortaal.as(actor).haalDocumentOp(
+      nummerVanDeAanvraag(),
+      uitEenEerdereStap(document, 'gedeeld document'),
+    ),
+  );
+
+export const AuditOverDeAanvraagJeugdhulp = (gemeente: string, wie: string) =>
+  Question.about(`de audittrail van ${wie} over de aanvraag jeugdhulp`, (actor) =>
+    BeheerJeugdtestgegevens.as(actor).auditOver(gemeente, nummerVanDeAanvraag(), wie),
+  );
+
+// Vragen over het besluit
+
+export const RedenVanDeWeigering = () =>
+  Question.about('waarom het werd geweigerd', () => uitEenEerdereStap(weigering, 'poging').geweigerd);
+
+export const WatErOpenstaat = () =>
+  Question.about('wat er volgens de weigering nog openstaat', () => [
+    ...(uitEenEerdereStap(weigering, 'poging').openstaand ?? []),
+  ]);
+
+/** Het besluit in het bericht van de ouder: het kind (de voornaam, zoals in de specificatie) en de laatste dag voor bezwaar. */
+export const HetBesluitInHetBericht = () =>
+  Question.about('het besluit bij de berichten', async (actor) => {
+    const besluit = await VraagJeugdhulpInHetPortaal.as(actor).besluitBij(nummerVanDeAanvraag());
+    return besluit === null ? null : { kind: besluit.kind.split(' ')[0], bezwaarTot: besluit.bezwaarTot };
+  });
+
+/** De laatste dag voor bezwaar zoals het vaststellen hem gaf. */
+export const laatsteDagVoorBezwaar = (): string =>
+  uitEenEerdereStap(vastgesteld, 'besluit dat is bekendgemaakt').bezwaarTot;
+
+/** De mails aan het eigen adres van de ouder; wacht tot er een naar het besluit verwijst. */
+export const MailsOverDeAanvraag = (ouder: string, verwijzing: string) =>
+  Question.about(`de e-mails aan ${ouder}`, (actor) =>
+    wachtTot(
+      () => BeheerTestgegevens.as(actor).mailsAanHetEigenAdres(ouder),
+      (mails) => mails.some((mail) => mail.tekst.includes(verwijzing)),
+      WACHT_OP_DE_KENNISGEVER_MS,
+    ),
+  );
+
+export const VerwijzingNaarHetBesluit = () =>
+  Question.about('waar het besluit bij de berichten staat', async (actor) => {
+    const besluit = await VraagJeugdhulpInHetPortaal.as(actor).besluitBij(nummerVanDeAanvraag());
+    if (besluit === null) throw new Error(`${actor.name} heeft geen besluit bij de berichten`);
+    return `/berichten/${besluit.bericht}`;
+  });
+
+// Vragen over de zaak, de toewijzing en het dossier
+
+export const TakenBijDeAanvraagJeugdhulp = () =>
+  Question.about('de taken bij de aanvraag jeugdhulp', async (actor) => [
+    ...(await WerkMetJeugd.as(actor).zaak(nummerVanDeAanvraag())).taken,
+  ]);
+
+export const StandVanDeJeugdtoewijzing = () =>
+  Question.about('de stand van de toewijzing van jeugdhulp', async (actor) => {
+    return (await WerkMetJeugd.as(actor).zaak(nummerVanDeAanvraag())).toewijzing;
+  });
+
+export const HetJeugddossier = () =>
+  Question.about('het jeugddossier', (actor) => WerkMetJeugd.as(actor).dossier(nummerVanDeAanvraag()));
+
+export const OpslaanVanDeBeoordeling = () =>
+  Question.about('wat er gebeurt bij het opslaan van de beoordeling', (actor) =>
+    WerkMetJeugd.as(actor).beoordeel(nummerVanDeAanvraag()),
+  );
+
+async function toewijzingVan(actor: Acteur, gemeente: string): Promise<JeugdtoewijzingInDeWachtrij> {
+  const gevonden = await BeheerJeugdtestgegevens.as(actor).toewijzingBij(gemeente, nummerVanDeAanvraag());
+  if (gevonden === null) throw new Error('Geen toewijzing bij de aanvraag jeugdhulp');
+  return gevonden;
+}
+
+export const DeJeugdtoewijzing = (gemeente: string) =>
+  Question.about('de toewijzing van jeugdhulp', (actor) => toewijzingVan(actor, gemeente));
+
+export const eerdereJeugdtoewijzing = (): JeugdtoewijzingInDeWachtrij =>
+  uitEenEerdereStap(eerdereToewijzing, 'toewijzing van jeugdhulp');
+
+/** Zoals ze in een bericht aan de aanbieder horen te staan. */
+export const PersoonInHetBerichtVan = (naam: string) =>
+  Question.about(`wie ${naam} is`, (actor) => BeheerJeugdtestgegevens.as(actor).persoon(naam));
+
+/** Wie de aanvraag nu behandelt. */
+export const behandelaar = (): string => uitEenEerdereStap(consulent, 'jeugdconsulent van de aanvraag');

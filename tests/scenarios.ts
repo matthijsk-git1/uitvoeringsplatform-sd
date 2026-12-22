@@ -204,6 +204,23 @@ export const UITGEVOERD: readonly string[] = [
   'De auditregels van een vernietigde zaak blijven',
   'De persoon blijft zolang hij nog een zaak heeft',
   'Vernietigen in de ene gemeente raakt de andere niet',
+  // jeugdhulp-aanvragen.feature (R-037 tot en met R-047 van jeugd; ADR-0042 tot en met ADR-0044)
+  'Een ouder met gezag vraagt jeugdhulp aan',
+  'Een ouder zonder gezag ziet niets',
+  'Het gezag is niet te bepalen',
+  'Het gezag eindigt terwijl de ouder is ingelogd',
+  'Het gezag eindigt voordat de ouder een document ophaalt',
+  'Zonder uitkomst over de andere ouder komt er geen besluit',
+  'De andere ouder heeft bezwaar',
+  'Een toekenning van jeugdhulp vaststellen en bekendmaken',
+  'De e-mail over het besluit noemt het kind en Jeugd niet',
+  'De aanbieder krijgt alleen wat nodig is',
+  'Een afgekeurde toewijzing van jeugdhulp herstellen',
+  'Het jeugddossier sluiten',
+  'Een jeugddossier met een open taak sluiten kan niet',
+  'De Wmo ziet niets van Jeugd',
+  'Jeugd ziet niets van de Wmo',
+  'Een aanvraag jeugdhulp herverdelen terwijl iemand eraan werkt',
 ];
 
 export const UITGESTELD: Readonly<Record<string, string>> = {};
@@ -310,7 +327,29 @@ const UITZONDEREN_ZONDER_REDEN =
 const VERNIETIGEN_IS_EEN_COMMANDO =
   'vernietigen is een beheercommando zonder scherm: de stap start het gebouwde commando naast de API-run; in het cluster vernietigt pnpm cluster:oefen-herstel (R-036, ADR-0041)';
 
+// jeugdhulp-aanvragen.feature: de redenen uit de kop van de specificatie.
+const JEUGD_NIET_AANGEBODEN =
+  'het scherm biedt dit niet aan; de weigering van de API toetst alleen de API-run (R-039, R-041 en R-046 van jeugd)';
+const JEUGD_SCHERM_ELDERS =
+  'het scherm toetsen de componenttest, axe en het schermenboek; een scenario met de hele voorgeschiedenis kost de job omgeving-browser te veel (R-040 en R-045 van jeugd, ADR-0021)';
+const JEUGD_ZONDER_SCHERM =
+  'de e-mail en het bericht voor de aanbieder hebben geen scherm in werkplek of portaal (R-043 en R-044 van jeugd)';
+
 export const ALLEEN_VIA_DE_API: Readonly<Record<string, string>> = {
+  // jeugdhulp-aanvragen.feature. Via de browser lopen "Een ouder met gezag vraagt jeugdhulp aan", "Een ouder zonder gezag
+  // ziet niets", "Het gezag eindigt terwijl de ouder is ingelogd" (portaal), "Een toekenning van jeugdhulp vaststellen en
+  // bekendmaken" (werkplek en portaal) en "Het jeugddossier sluiten" (werkplek).
+  'Het gezag is niet te bepalen': JEUGD_NIET_AANGEBODEN,
+  'Het gezag eindigt voordat de ouder een document ophaalt': JEUGD_NIET_AANGEBODEN,
+  'Zonder uitkomst over de andere ouder komt er geen besluit': JEUGD_SCHERM_ELDERS,
+  'De andere ouder heeft bezwaar': JEUGD_SCHERM_ELDERS,
+  'De e-mail over het besluit noemt het kind en Jeugd niet': JEUGD_ZONDER_SCHERM,
+  'De aanbieder krijgt alleen wat nodig is': JEUGD_ZONDER_SCHERM,
+  'Een afgekeurde toewijzing van jeugdhulp herstellen': JEUGD_SCHERM_ELDERS,
+  'Een jeugddossier met een open taak sluiten kan niet': JEUGD_NIET_AANGEBODEN,
+  'De Wmo ziet niets van Jeugd': JEUGD_NIET_AANGEBODEN,
+  'Jeugd ziet niets van de Wmo': JEUGD_NIET_AANGEBODEN,
+  'Een aanvraag jeugdhulp herverdelen terwijl iemand eraan werkt': JEUGD_SCHERM_ELDERS,
   // bewaren-en-vernietigen.feature. Via de browser lopen "Een melding die nog loopt, heeft geen categorie" (werkplek),
   // "De inwoner ziet hoe lang de gemeente bewaart" (portaal) en "De teamleider geeft akkoord" (werkplek).
   'De consulent ziet bij de zaak hoe lang ze bewaard wordt': KAART_BEWAREN_IN_GEEN_CATEGORIE,
@@ -431,6 +470,8 @@ export const IN_HET_CLUSTER: readonly string[] = [
   // bewaren-en-vernietigen.feature: de kaart op de zaak, en de vernietigingslijst met een akkoord als de app-rol.
   'Een melding die nog loopt, heeft geen categorie',
   'De teamleider geeft akkoord',
+  // jeugdhulp-aanvragen.feature: van de aanvraag in het portaal tot het besluit, het bericht en de toewijzing.
+  'Een toekenning van jeugdhulp vaststellen en bekendmaken',
   // beheer.feature: een wijziging als de rol teambeheer.
   'Een beheerder maakt een consulent lid van een team',
   // berichten-en-kennisgeving.feature: een bericht lezen en de voorkeur voor de kennisgeving schrijven.

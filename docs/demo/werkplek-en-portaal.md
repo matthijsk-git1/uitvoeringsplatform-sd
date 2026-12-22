@@ -265,6 +265,10 @@ Tot slot het dossier (R-046). De kaart **Dossier en bewaren** zegt wat er nog op
 In de audit staat elke poging, met `namens` als de
 gemeente het kind kent.
 
+**Zonder klikken.** Dezelfde route, met de weigeringen, een afgekeurde toewijzing en de Wmo ernaast, staat in de specificatie
+`jeugdhulp-aanvragen.feature`. `pnpm controle:omgeving` draait haar, zodra Matthijs haar heeft goedgekeurd. Wat ze bewijst, staat in het
+[bewijsrapport](../reviews/2026-12-22-bewijsrapport-jeugd.md).
+
 ### Bewaren en vernietigen (werkplek, portaal en de opdrachtregel)
 
 Na de bekendmaking hierboven is de zaak van Kees afgerond met een toekenning. Daarmee heeft ze een categorie uit het
@@ -426,6 +430,8 @@ staat in de stand.
 - **Bewaren en vernietigen** (toegevoegd op 2026-12-21) is niet in een browser doorlopen: de cloudomgeving had toen
   geen Docker. De schermen komen uit het schermenboek en de componenttests; het commando is gedraaid tegen een eigen
   postgres en objectopslag.
+- **Jeugdhulp aanvragen voor een kind** (toegevoegd op 2026-12-22) is niet met de hand doorlopen. De route loopt als specificatie via de API, en vijf
+  scenario's ook via de browser, tegen een nagebootste Keycloak en mailserver.
 - **Doorlopen op 2026-12-06**, tegen `main` op `12f6bd4`: `pnpm lokaal` in de cloudomgeving (met een zelf gestarte
   `dockerd`; de images kwamen zonder "429 Too Many Requests"), en de stappen in een Chromium die Playwright bestuurde,
   met een script per hoofdstuk (niet in de repository). Gedaan: het hele verhaal in Vlietdorp, de 422 bij toewijzen

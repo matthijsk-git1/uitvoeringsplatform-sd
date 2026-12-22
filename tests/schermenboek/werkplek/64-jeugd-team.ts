@@ -1,0 +1,129 @@
+import type { Page } from 'playwright';
+import { jeugdteamleider } from '../../../apps/werkplek/src/voorbeelden/ik.ts';
+import { naarJelle } from '../../../apps/werkplek/src/voorbeelden/jeugd-toegewezen.ts';
+import { geenJeugdteams, jeugdteams, jeugdteamZonderWerk } from '../../../apps/werkplek/src/voorbeelden/jeugdteams.ts';
+import { type Antwoord, ok, type Scherm } from '../scherm.ts';
+
+// De teamwerkvoorraad van de jeugdteamleider (R-041 van jeugd): per Jeugdteam de aanvragen met hun stand en consulent,
+// zonder kind, ouder, voorziening of hulpvraag en zonder link. Toewijzen en herverdelen gaan met het formulier van de Wmo;
+// de eerste keer toewijzen vraagt geen reden.
+
+const TEAMS = 'GET /api/jeugd/teams';
+const TOEWIJZEN = `POST /api/jeugd/aanvragen/${naarJelle.id}/toewijzen`;
+const HERVERDELEN = 'POST /api/jeugd/aanvragen/JA-2/toewijzen';
+
+/** De lijst; na het toewijzen ligt JA-1 bij Jelle. */
+const lijst = (eerder: readonly string[]): Antwoord =>
+  ok(
+    eerder.includes(TOEWIJZEN)
+      ? jeugdteams.map((team) => ({
+          ...team,
+          aanvragen: team.aanvragen.map((a) =>
+            a.id === naarJelle.id ? { ...a, stand: 'toegewezen', consulent: naarJelle.consulent } : a,
+          ),
+        }))
+      : jeugdteams,
+  );
+
+const toewijzen = (pagina: Page) => pagina.getByRole('form', { name: 'Aanvraag JA-1 toewijzen' });
+const herverdelen = (pagina: Page) => pagina.getByRole('form', { name: 'Aanvraag JA-2 herverdelen' });
+const openToewijzen = (pagina: Page) => pagina.getByRole('button', { name: 'Toewijzen aanvraag JA-1' }).click();
+const openHerverdelen = (pagina: Page) => pagina.getByRole('button', { name: 'Herverdelen aanvraag JA-2' }).click();
+
+/** Wijst JA-1 toe aan Jelle. */
+async function wijsToe(pagina: Page): Promise<void> {
+  await openToewijzen(pagina);
+  await toewijzen(pagina).getByRole('combobox', { name: 'Consulent' }).selectOption(naarJelle.consulent);
+  await toewijzen(pagina).getByRole('button', { name: 'Bevestigen' }).click();
+}
+
+export const scherm: Scherm = {
+  titel: 'Teamwerkvoorraad Jeugd',
+  wie: jeugdteamleider,
+  toestanden: [
+    {
+      naam: 'vol',
+      beschrijving: 'Eén team: JA-2 in behandeling bij Jasmijn, JA-1 nog niet toegewezen',
+      adres: '/',
+      bff: { [TEAMS]: ok(jeugdteams) },
+      klaar: (pagina) => pagina.getByRole('table', { name: /^Aanvragen van Team Jeugd/ }),
+    },
+    {
+      naam: 'toewijzen',
+      beschrijving: 'Het formulier onder JA-1: alleen de consulent, geen reden',
+      adres: '/',
+      bff: { [TEAMS]: ok(jeugdteams) },
+      handeling: openToewijzen,
+      klaar: toewijzen,
+    },
+    {
+      naam: 'toegewezen',
+      beschrijving: 'JA-1 toegewezen aan Jelle: de bevestiging, en de lijst opnieuw opgehaald',
+      adres: '/',
+      bff: { [TEAMS]: lijst, [TOEWIJZEN]: ok(naarJelle) },
+      handeling: wijsToe,
+      klaar: (pagina) => pagina.getByRole('status').getByText(/Jelle Synthetisch/),
+    },
+    {
+      naam: 'herverdelen',
+      beschrijving: 'Het formulier onder JA-2: met een reden, uit dezelfde lijst als bij de Wmo',
+      adres: '/',
+      bff: { [TEAMS]: ok(jeugdteams) },
+      handeling: openHerverdelen,
+      klaar: herverdelen,
+    },
+    {
+      naam: 'zonder-reden',
+      beschrijving: 'Herverdelen zonder reden: de API weigert (422) en dat staat bij het veld',
+      adres: '/',
+      bff: {
+        [TEAMS]: ok(jeugdteams),
+        [HERVERDELEN]: {
+          status: 422,
+          lichaam: {
+            message: 'Ongeldige invoer: reden ontbreekt',
+            error: 'Unprocessable Entity',
+            statusCode: 422,
+            reden: 'reden ontbreekt',
+          },
+        },
+      },
+      async handeling(pagina) {
+        await openHerverdelen(pagina);
+        await herverdelen(pagina).getByRole('combobox', { name: 'Consulent' }).selectOption(naarJelle.consulent);
+        await herverdelen(pagina).getByRole('button', { name: 'Bevestigen' }).click();
+      },
+      klaar: (pagina) => herverdelen(pagina).getByText('Kies een reden.', { exact: true }),
+    },
+    {
+      naam: 'geweigerd',
+      beschrijving:
+        'Geweigerd op toegang (404): geen teamleider meer van het team, of de consulent zit er niet meer in',
+      adres: '/',
+      bff: { [TEAMS]: ok(jeugdteams), [TOEWIJZEN]: { status: 404 } },
+      handeling: wijsToe,
+      klaar: (pagina) => pagina.getByRole('alert'),
+    },
+    {
+      naam: 'zonder-werk',
+      beschrijving: 'Er liggen geen aanvragen bij het team',
+      adres: '/',
+      bff: { [TEAMS]: ok(jeugdteamZonderWerk) },
+      klaar: (pagina) => pagina.getByText('Er liggen geen aanvragen bij dit team.'),
+    },
+    {
+      naam: 'geen-team',
+      beschrijving: 'Van geen Jeugdteam teamleider',
+      adres: '/',
+      bff: { [TEAMS]: ok(geenJeugdteams) },
+      klaar: (pagina) => pagina.getByText(/^Je bent van geen enkel Jeugdteam teamleider/),
+    },
+    {
+      naam: 'niet-opgehaald',
+      beschrijving: 'De lijst is niet op te halen',
+      adres: '/',
+      bff: { [TEAMS]: { status: 500 } },
+      klaar: (pagina) => pagina.getByRole('alert').getByText(/kon niet worden opgehaald/),
+    },
+  ],
+};

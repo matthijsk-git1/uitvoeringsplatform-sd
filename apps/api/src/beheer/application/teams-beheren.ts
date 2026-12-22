@@ -2,7 +2,9 @@ import type { AuditRegel } from '../../audit/audittrail.js';
 import { metAuditBijBezet } from '../../bezet/melding-bezet.js';
 import type { Doel } from '../../autorisatie/domain/doel.js';
 import { toetsDoel } from '../../autorisatie/domain/rol-doel.js';
-import { opNaamDanId, type Teamrol } from '../../wmo-melding/domain/team.js';
+import type { Domein } from '../../autorisatie/domain/doelomschrijving.js';
+import { behandelt, type RolInTeam } from '../../autorisatie/domain/teamrollen.js';
+import { opNaamDanId } from '../../volgorde.js';
 import { type Beheerfout, magLidmaatschapEindigen, magLidWorden, toetsNaam } from '../domain/beheer.js';
 import type { Beheerder, Beheeropslag, Beheertransacties, LidRij } from './poorten.js';
 
@@ -43,12 +45,13 @@ export class BeheerGeweigerd extends Error {
 export interface BeheerLid {
   readonly medewerker: string;
   readonly naam: string | null;
-  readonly rol: Teamrol;
+  readonly rol: RolInTeam;
 }
 
 export interface BeheerTeam {
   readonly id: string;
   readonly naam: string;
+  readonly domein: Domein;
   readonly leden: readonly BeheerLid[];
 }
 
@@ -71,7 +74,7 @@ export interface BeheerMedewerkers {
  */
 export const BEHEER_VELDEN = {
   teams: ['teams'],
-  team: ['id', 'naam', 'leden'],
+  team: ['id', 'naam', 'domein', 'leden'],
   lid: ['medewerker', 'naam', 'rol'],
   medewerkers: ['medewerkers'],
   medewerker: ['id', 'naam'],
@@ -113,6 +116,7 @@ export class TeamsBeheren {
         teams: teams.map((team): BeheerTeam => ({
           id: team.id,
           naam: team.naam,
+          domein: team.domein,
           leden: leden
             .filter((l) => l.team === team.id)
             .map(alsLid)
@@ -132,33 +136,39 @@ export class TeamsBeheren {
     });
   }
 
-  /** Een team aanmaken; het ID maakt het systeem. */
-  async maakTeam(beheerder: Beheerder, invoer: { readonly naam: string }): Promise<BeheerTeam> {
+  /** Een team aanmaken; het ID maakt het systeem. Zonder opgave een team van de Wmo; het domein verandert nooit (ADR-0042). */
+  async maakTeam(
+    beheerder: Beheerder,
+    invoer: { readonly naam: string; readonly domein?: Domein | undefined },
+  ): Promise<BeheerTeam> {
     const id = this.maakTeamId();
+    const domein = invoer.domein ?? 'wmo';
     return this.wijzig(beheerder, 'team aanmaken', 'team', id, async (opslag) => {
       const naam = toetsNaam(invoer.naam);
       if (!naam.geldig) return { weigering: naam.fout };
       await opslag.vergrendelTeam(id);
-      await opslag.maakTeam({ id, naam: naam.naam });
-      return { klaar: { id, naam: naam.naam, leden: [] } };
+      await opslag.maakTeam({ id, naam: naam.naam, domein });
+      return { klaar: { id, naam: naam.naam, domein, leden: [] } };
     });
   }
 
   async hernoemTeam(beheerder: Beheerder, team: string, invoer: { readonly naam: string }): Promise<BeheerTeam> {
     return this.wijzig(beheerder, 'team hernoemen', 'team', team, async (opslag) => {
       await opslag.vergrendelTeam(team);
-      if ((await opslag.team(team)) === undefined) return { weigering: 'niet gevonden' };
+      const gevonden = await opslag.team(team);
+      if (gevonden === undefined) return { weigering: 'niet gevonden' };
       const naam = toetsNaam(invoer.naam);
       if (!naam.geldig) return { weigering: naam.fout };
       await opslag.hernoemTeam({ id: team, naam: naam.naam });
-      return { klaar: { id: team, naam: naam.naam, leden: (await opslag.leden([team])).map(alsLid).sort(opLid) } };
+      const leden = (await opslag.leden([team])).map(alsLid).sort(opLid);
+      return { klaar: { ...gevonden, naam: naam.naam, leden } };
     });
   }
 
   async voegLidToe(
     beheerder: Beheerder,
     team: string,
-    invoer: { readonly medewerker: string; readonly rol: Teamrol },
+    invoer: { readonly medewerker: string; readonly rol: RolInTeam },
   ): Promise<BeheerTeam> {
     return this.wijzig(beheerder, 'lid toevoegen', 'team', team, async (opslag) => {
       await opslag.vergrendelTeam(team);
@@ -166,7 +176,7 @@ export class TeamsBeheren {
       if (gevonden === undefined || (await opslag.medewerker(invoer.medewerker)) === undefined) {
         return { weigering: 'niet gevonden' };
       }
-      const fout = magLidWorden(invoer, await opslag.leden([team]));
+      const fout = magLidWorden(invoer, await opslag.leden([team]), gevonden.domein);
       if (fout !== null) return { weigering: fout };
       await opslag.voegLidToe(team, invoer.medewerker, invoer.rol);
       return { klaar: { ...gevonden, leden: (await opslag.leden([team])).map(alsLid).sort(opLid) } };
@@ -177,13 +187,13 @@ export class TeamsBeheren {
   async beeindigLid(
     beheerder: Beheerder,
     team: string,
-    invoer: { readonly medewerker: string; readonly rol: Teamrol },
+    invoer: { readonly medewerker: string; readonly rol: RolInTeam },
   ): Promise<BeheerTeam> {
     return this.wijzig(beheerder, 'lidmaatschap beeindigen', 'team', team, async (opslag) => {
       await opslag.vergrendelTeam(team);
       const gevonden = await opslag.team(team);
       if (gevonden === undefined) return { weigering: 'niet gevonden' };
-      const open = invoer.rol === 'consulent' ? await opslag.openWerk(team, invoer.medewerker) : 0;
+      const open = behandelt(invoer.rol) ? await opslag.openWerk(team, invoer.medewerker) : 0;
       const fout = magLidmaatschapEindigen(invoer, await opslag.leden([team]), open);
       if (fout !== null) return { weigering: fout };
       await opslag.beeindigLid(team, invoer.medewerker, invoer.rol);

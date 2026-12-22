@@ -1,9 +1,9 @@
 # Plan: Jeugd als tweede domein
 
 - Datum: 2026-12-22
-- **Status: akkoord van Matthijs op JB1 tot en met JB7 (2026-12-22).** Gebouwd tot en met J6; wat er onderweg veranderde, staat in het
-  beslislogboek onderaan. ADR-0042 en ADR-0043 zijn besloten;
-  ADR-0044 is voorgesteld en vraagt een eigen akkoord vóór J7.
+- **Status: akkoord van Matthijs op JB1 tot en met JB7 (2026-12-22).** Gebouwd tot en met J7; wat er onderweg veranderde, staat in het
+  beslislogboek onderaan. ADR-0042, ADR-0043 en ADR-0044
+  zijn besloten.
 - Onderzochte commit: `d623f2f` (`main` na #520). Gelezen in een cloudcontainer; er is niets gedraaid tegen een
   database, Keycloak of cluster.
 - Peildatum van de wetteksten: 2026-12-21. Wat per 2027-01-01 verandert, staat apart.
@@ -507,11 +507,14 @@ domeinen), **eigen Jeugd** en **onbewezen**.
 | # | Onzekerheid | Kleinste proef | Verandert het plan als |
 | --- | --- | --- | --- |
 | O1 | Is een verse gezagstoets bij elk verzoek snel en bruikbaar genoeg? | Nagebootste bron met een instelbare vertraging, één route, meten | het scherm merkbaar traag wordt: dan één vraag per scherm, nooit per sessie |
-| O2 | Blijft het verzendproces hetzelfde als je de Wmo-imports eruit haalt? | Alleen `ketenverzender.ts` op een lokale branch verplaatsen en de bestaande tests draaien | de Wmo-tests moeten veranderen: dan een eigen verzender voor Jeugd |
+| O2 | Blijft het verzendproces hetzelfde als je de Wmo-imports eruit haalt? | Alleen `ketenverzender.ts` op een lokale branch verplaatsen en de bestaande tests draaien | de Wmo-tests moeten veranderen: dan een eigen verzender voor Jeugd. **Gedaan in J7, gelukt**; zie onder de tabel |
 | O3 | Past de JW301 met een gezagsdrager door de XSD met onze XML-code? | Eén voorbeeldbericht als test, zonder database | de adapter meer dan de relatie en het product moet wijzigen. **Gedaan op 2026-12-22, gelukt**; zie onder de tabel |
 | O4 | Overleeft het herstel de kolom `namens`? | Alleen de migratie, met `scripts/ci/test-herstel-schema.sh` op een back-up van ervoor | het herstel faalt: dan een aparte tabel naast `audit`. **Gedaan op 2026-12-22, gelukt**; zie onder de tabel |
 | O5 | Kunnen twee domeinen één persoon delen zonder iets te verraden? | De persoon-met-twee-zaken als integratietest, vóór het eerste scherm | tijd, foutcode of audit verschilt |
 | O6 | Hoeveel van de aanvraag en het besluit is echt gelijk? | Na stap J6 de twee use cases naast elkaar leggen | meer dan de Awb-rekenregels gelijk is: dan pas extraheren |
+
+**Uitkomst O2** [F]: ja. Het proces staat in `apps/api/src/berichtenverkeer/` en in de tests van de Wmo veranderden alleen de paden van
+imports. Van de 321 regels van de verzender bleven er ongeveer 60 bij de Wmo: het doel, de naam in de audit en de taak bij de melding.
 
 **Uitkomst O3** [F]: een JW301 uit onze eigen XML-code, met een ouder als relatie, is geldig volgens de XSD van iJw 3.2.0. Naast de
 relatie en het product veranderen alleen de namespaces en de berichtcode. De XSD laat ook een bericht **zonder** gezagsdrager door, en
@@ -869,5 +872,8 @@ Voorlopige hypothesen, niet onderzocht en niet gebouwd [A]:
 | 2026-12-22 | J6: één lijst met berichten in het portaal voor beide domeinen; elk domein beslist zelf of je een bericht nu mag openen | Claude Code |
 | 2026-12-22 | J6: de tekst van een besluit wordt in het portaal door één onderdeel getoond, voor Wmo en Jeugd | Claude Code |
 | 2026-12-22 | J6: O6 gemeten. De opzet van voorbereiden en vaststellen is gelijk, de code bijna niet; we halen niets uit elkaar | Claude Code |
+| 2026-12-22 | Akkoord op ADR-0044: het verzendproces delen, eigen wachtrijen, en de XSD's ophalen met een script | Matthijs |
+| 2026-12-22 | J7: het verzendproces is een gedeelde module; O2 beantwoord zonder een verwachting in een Wmo-test te veranderen | Claude Code |
+| 2026-12-22 | J7: de XML-code en de XSD-toets verhuizen pas in J8, als iJw ze gebruikt | Claude Code |
 | 2026-12-22 | Grens: verandert het gezag, dan merkt het systeem dat pas bij de volgende handeling. Een abonnement op wijzigingen in de BRP hoort niet bij deze route | Claude Code |
 | 2026-12-22 | Buiten de route, als vervolg: een verzoek van de aanbieder om de toewijzing te wijzigen (JW317), en de controle daarop. Start- en stopberichten staan al bij de grenzen | Claude Code |

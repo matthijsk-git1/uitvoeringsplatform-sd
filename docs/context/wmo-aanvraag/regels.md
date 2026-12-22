@@ -478,12 +478,12 @@ Labels: [F] feit met bron, [P] voorstel of eigen productregel, [A] aanname, [Q] 
     taak bij een afgeronde melding tonen, komt in ADR-0038.
 - Golden cases: GC-162 tot en met GC-166
 - Code: een retourbericht lezen (goedgekeurd of afgekeurd, met de codes) in
-  `apps/api/src/wmo-aanvraag/adapters/iwmo/wmo302.ts`, na de toets tegen de XSD (stap C1). Het verwerken: de
-  verzender (`application/ketenverzender.ts`, stap C4) vraagt de keten om het retourbericht bij elk bericht dat is
+  `apps/api/src/wmo-aanvraag/adapters/iwmo/wmo302.ts`, na de toets tegen de XSD (stap C1). Het verwerken: het
+  verzendproces (`apps/api/src/berichtenverkeer/application/verzendproces.ts`, stap C4; gedeeld sinds ADR-0044) vraagt de keten om het retourbericht bij elk bericht dat is
   aangenomen, toetst het, bewaart de uitkomst en de retourcodes en schrijft de auditregel `retourbericht verwerken`
-  (object: het uitgaande bericht). Wat bij een bericht hoort: `domain/verzending.ts`. De retourtermijn:
-  `domain/retourtermijn.ts` (`bepaalRetourtermijn`, `retourberichtUitgebleven`; de verzenddag is de dag van de poging
-  `aangenomen`, in Nederlandse tijd). De taak: de verzender maakt haar in dezelfde ronde (`ketenverzender.ts`; de rol
+  (object: het uitgaande bericht). Wat bij een bericht hoort: `domain/verzending.ts` in dezelfde module. De retourtermijn:
+  `domain/retourtermijn.ts` daar (`bepaalRetourtermijn`, `retourberichtUitgebleven`; de verzenddag is de dag van de poging
+  `aangenomen`, in Nederlandse tijd). De taak: de verzender maakt haar in dezelfde ronde (`application/ketenverzender.ts` van `wmo-aanvraag`; de rol
   mag alleen toevoegen aan `taak`, migratie 0034), hoogstens één per bericht (unieke index); bij `uitgebleven` met de
   auditregel `retourbericht uitgebleven`. De taak in mijn taken en bij de zaak, met de aanleiding en de retourcodes:
   `apps/api/src/wmo-melding/domain/taak.ts` (`Retourtaak`). Een afgeronde melding met een open taak staat in de
@@ -527,8 +527,9 @@ Labels: [F] feit met bron, [P] voorstel of eigen productregel, [A] aanname, [Q] 
     (OP080).
 - Golden cases: GC-167, GC-168 en GC-169
 - Code: de unieke sleutels in migratie 0032 (stap C2). De stand van een bericht en opnieuw aanbieden na een
-  transportfout in `apps/api/src/wmo-aanvraag/domain/verzending.ts` ([A] na vijf minuten, zoals de kennisgever); de
-  verzender in `application/ketenverzender.ts`, als eigen proces (`apps/api/src/ketenverzender/main.ts`) met de rol
+  transportfout in `apps/api/src/berichtenverkeer/domain/verzending.ts` ([A] na vijf minuten, zoals de kennisgever); het
+  verzendproces in `apps/api/src/berichtenverkeer/application/verzendproces.ts` (gedeeld, ADR-0044), met wat van de Wmo is in
+  `application/ketenverzender.ts`, als eigen proces (`apps/api/src/ketenverzender/main.ts`) met de rol
   `ketenverzender_<gemeente>`: per bericht een slot, een rij per poging en een auditregel `verstrekken aan aanbieder`
   (bij een transportfout `verstrekken aan aanbieder mislukt`); de nagebootste keten in
   `adapters/keten/nagebootste-keten.ts` (stap C4). De handeling `opnieuw versturen`:

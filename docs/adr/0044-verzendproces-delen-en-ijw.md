@@ -1,8 +1,8 @@
 # ADR-0044: Het verzendproces delen, en iJw als tweede berichtenformaat
 
-- Status: voorgesteld
+- Status: besloten
 - Datum: 2026-12-22
-- Beslisser: Matthijs (nog te besluiten). Het deel over het verzendproces van JB7 is akkoord in
+- Beslisser: Matthijs (akkoord op 2026-12-22). Het deel over het verzendproces van JB7 is akkoord in
   `docs/ontwerp/plan-jeugd-als-tweede-domein.md`; dit ADR werkt het uit voor J7 en J8.
 
 ## Context
@@ -59,7 +59,7 @@ opslag, het formaat, de toets vlak voor het verzenden, en wat er gebeurt bij afk
 
 ## Besluit
 
-**Voorstel: 1A, 2A en 3A.**
+**1A, 2A en 3A.** Akkoord van Matthijs op 2026-12-22.
 
 - J7 haalt het proces uit `wmo-aanvraag`, nadat Jeugd een besluit kan nemen en voordat het een bericht verstuurt. Moet een
   verwachting in een Wmo-test veranderen, dan stop ik en leg ik 1B voor.
@@ -84,6 +84,23 @@ opslag, het formaat, de toets vlak voor het verzenden, en wat er gebeurt bij afk
 - Negatief: de API vraagt bij het aanbieden de BRP naar kind en ouder. Zwijgt die, dan kan aanbieden even niet.
 - Negatief: de API leest bij de start ook de XSD's van iJw en start niet zonder.
 - Omkeerbaarheid: J7 is één PR zonder migratie en dus met een revert terug te draaien. De tabellen van J8 zijn van Jeugd alleen.
+
+## Uitgewerkt in J7 (2026-12-22)
+
+- [F] De module heet `apps/api/src/berichtenverkeer/`. `application/verzendproces.ts` heeft de ronde, `application/keten.ts` de poort
+  naar de keten, `application/berichtenformaat.ts` het lezen van een retourbericht en `domain/` de pogingen, de retourtermijn en
+  het retourbericht. De module importeert van geen enkel domein iets; `apps/api/src/domeingrenzen.test.ts` toetst dat.
+- [F] Een domein levert een `Verzenddomein`: de wachtrij, de keten, het formaat, het doel, de naam in de audit, de taak en zo
+  nodig de toets vlak voor het verzenden. Voor de Wmo is dat `apps/api/src/wmo-aanvraag/application/ketenverzender.ts`, van 321 naar
+  ongeveer 60 regels. De Wmo levert geen toets: haar berichten mogen altijd weg.
+- [F] Mag een bericht van zijn domein niet weg, dan telt de ronde het als `tegengehouden`: geen aanbieding, geen poging en geen
+  verstrekking in de audit. Het domein maakt zelf de taak met de reden.
+- [F] In de bestaande tests van de Wmo veranderden alleen de paden van imports, geen verwachting. Dat was de voorwaarde voor 1A.
+- [F] Een ronde loopt de domeinen na elkaar af (`application/langs-domeinen.ts`). Faalt er een, dan gaan de berichten van het andere
+  toch weg en faalt de ronde daarna alsnog. Getoetst met twee verzonnen domeinen; de kennisgever doet het net zo.
+- [F] Twee verzendrondes tegelijk tegen een echte database: het bericht gaat één keer weg. De test faalt als het slot, of de toets binnen
+  het slot, wordt weggehaald.
+- [P] De XML-code en de toets tegen de XSD staan nog bij de Wmo. Ze verhuizen in J8, als iJw ze voor het eerst gebruikt.
 
 ## Open punten
 

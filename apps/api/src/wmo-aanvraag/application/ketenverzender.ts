@@ -2,7 +2,7 @@ import type { AuditRegel } from '../../audit/audittrail.js';
 import type { GemeenteId } from '../../gemeente/gemeente.js';
 import type { Doel } from '../../autorisatie/domain/doel.js';
 import { eisDoel } from '../../autorisatie/domain/rol-doel.js';
-import { kalenderdatum } from '../../wmo-melding/domain/kalenderdatum.js';
+import { kalenderdatum } from '../../kalender/domain/kalenderdatum.js';
 import { meldingsdatumUit } from '../../wmo-melding/domain/meldingsdatum.js';
 import type { AanleidingRetourtaak } from '../../wmo-melding/domain/taak.js';
 import { retourberichtUitgebleven } from '../domain/retourtermijn.js';

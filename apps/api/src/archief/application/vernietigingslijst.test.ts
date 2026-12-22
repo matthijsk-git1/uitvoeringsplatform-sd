@@ -1,11 +1,11 @@
 import { describe, expect, it } from 'vitest';
 import type { AuditRegel } from '../../audit/audittrail.js';
 import type { GemeenteId } from '../../gemeente/gemeente.js';
-import { MeldingBezet } from '../../wmo-melding/application/melding-bezet.js';
+import { MeldingBezet } from '../../bezet/melding-bezet.js';
 import { MeldingNietGevonden } from '../../wmo-melding/application/melding-inzien.js';
 import type { Medewerker } from '../../wmo-melding/application/poorten.js';
 import { GeenTeamleider } from '../../wmo-melding/application/teamwerkvoorraad-bekijken.js';
-import { kalenderdatum } from '../../wmo-melding/domain/kalenderdatum.js';
+import { kalenderdatum } from '../../kalender/domain/kalenderdatum.js';
 import { datumInNederland } from '../../wmo-melding/domain/raadpleging.js';
 import type { Teamrol } from '../../wmo-melding/domain/team.js';
 import type { Bewaarcategorie, Vastleggingsspoor } from '../domain/bewaartermijn.js';

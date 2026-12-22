@@ -437,3 +437,10 @@ Stap B3 van `docs/ontwerp/plan-testgegevens-brp-v.md`: keuze 6 en 7 uit de aanvu
   het contract. Voorgelegd aan Matthijs als keuze (2026-12-12).
 - [A] De gesimuleerde BRP geeft deze gegevens aan elke use case die haar bevraagt. Alleen het bekendmaken (R-031)
   gebruikt de nieuwe velden; "mijn gegevens" in het portaal en het koppelen tonen en bewaren ze niet.
+
+## Aanvulling (2026-12-22): een gezin voor Jeugd (stap J3)
+
+- [F] Twee testinwoners erbij in Vlietdorp, `karolien` en `karel`, en hun kind Kyona in `TESTKINDEREN` (B-030, versie 2026-11-01:
+  Lg01_063, Lg01_055 en Lg01_064). Kyona heeft geen account: een ouder handelt voor haar (R-039 van jeugd, ADR-0043).
+- [F] De gesimuleerde BRP geeft het gezag niet. Dat doet de nagebootste gezagsbron, met dezelfde tabel als bron.
+- [F] De realm van Vlietdorp noemt de twee accounts. Een lokale omgeving van daarvoor vraagt één keer `pnpm infra:down`.

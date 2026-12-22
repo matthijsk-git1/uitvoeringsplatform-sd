@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { GemeenteId } from '../../gemeente/gemeente.js';
-import { MeldingBezet } from '../../wmo-melding/application/melding-bezet.js';
-import { type Kalenderdatum, kalenderdatum } from '../../wmo-melding/domain/kalenderdatum.js';
+import { MeldingBezet } from '../../bezet/melding-bezet.js';
+import { type Kalenderdatum, kalenderdatum } from '../../kalender/domain/kalenderdatum.js';
 import { datumInNederland } from '../../wmo-melding/domain/raadpleging.js';
 import { type Bewaarcategorie, bewaringVanZaak, type Vastleggingsspoor } from '../domain/bewaartermijn.js';
 import type { Vernietigingsverklaring } from '../domain/vernietigen.js';

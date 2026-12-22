@@ -12,7 +12,7 @@ import type { PortaalLezer } from './eigen-zaak-inzien.js';
 import { GeheugenDocumentopslag } from './geheugen-documentopslag.testhulp.js';
 import { GeheugenVerdeelopslag } from './geheugen-verdeelopslag.testhulp.js';
 import { CONCEPT_BIJGEWERKT, GeheugenVerslagopslag } from './geheugen-verslagopslag.testhulp.js';
-import { MeldingBezet } from './melding-bezet.js';
+import { MeldingBezet } from '../../bezet/melding-bezet.js';
 import { MeldingHerverdelen } from './melding-herverdelen.js';
 import { MeldingOppakken } from './melding-oppakken.js';
 import { MeldingVerdelen } from './melding-verdelen.js';

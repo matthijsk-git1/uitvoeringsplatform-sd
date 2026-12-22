@@ -55,6 +55,10 @@ export interface Schema {
   vernietigingsoordeel: VernietigingsoordeelTabel;
   vernietigingsverklaring: VernietigingsverklaringTabel;
   te_vernietigen_object: TeVernietigenObjectTabel;
+  jeugdaanvraag: JeugdaanvraagTabel;
+  jeugdbetrokkenheid: JeugdbetrokkenheidTabel;
+  jeugdbevoegdheid: JeugdbevoegdheidTabel;
+  nagebootste_gezagsbron_aanwijzing: NagebootsteGezagsbronAanwijzingTabel;
 }
 
 export interface MeldingTabel {
@@ -500,6 +504,8 @@ export interface GemeenteInstellingTabel {
   mandaatbesluit: string | null;
   /** De afzender in een bericht aan de keten, vier cijfers (R-031; migratie 0032); synthetisch. */
   gemeentecode: string | null;
+  /** Het Jeugdteam waar een aanvraag jeugdhulp terechtkomt (R-037 van jeugd; migratie 0045); null als er geen is. */
+  jeugdteam: ColumnType<string | null, string | null | undefined, string | null>;
 }
 
 /** De lijst met voorzieningen van de gemeente (R-025, R-028; PL3). Alleen de beheerrol schrijft. */
@@ -744,4 +750,52 @@ export interface VernietigingsverklaringTabel {
 export interface TeVernietigenObjectTabel {
   zaak: string;
   objectsleutel: string;
+}
+
+/** Een aanvraag jeugdhulp (R-037 van jeugd; migratie 0045). De app-rol leest en voegt toe. */
+export interface JeugdaanvraagTabel {
+  id: string;
+  team: string;
+  /** portaal */
+  weg: string;
+  ontvangen_op: ColumnType<Date, string, never>;
+  /** Kalenderdatum JJJJ-MM-DD in Nederlandse tijd; dag 0 van de beslistermijn (R-038). */
+  datum_van_ontvangst: ColumnType<string, string, never>;
+  voorziening: string;
+  /** Synthetische vrije tekst; kan gezondheidsgegevens van een kind bevatten. Nooit loggen. */
+  hulpvraag: string;
+  /** Wanneer de aanvrager voor deze aanvraag instemde met berichten via het portaal (B-007 art. 2:8); null als niet. */
+  instemming_portaal_op: ColumnType<Date | null, string | null, never>;
+}
+
+/** Wie het kind en wie de aanvrager is, elk één per aanvraag (R-037 van jeugd). */
+export interface JeugdbetrokkenheidTabel {
+  aanvraag: string;
+  /** jeugdige | aanvrager */
+  rol: string;
+  persoon: string;
+  koppelgrond: string;
+  koppelherkomst: string;
+}
+
+/** De vaststelling van één toets van het gezag (R-039 van jeugd). Bewijs, geen toegang. */
+export interface JeugdbevoegdheidTabel {
+  id: string;
+  ouder: string;
+  jeugdige: string;
+  /** Null zolang er geen aanvraag bij hoort. */
+  aanvraag: string | null;
+  handeling: string;
+  bron: string;
+  antwoord: string;
+  uitkomst: string;
+  tijdstip: ColumnType<Date, string, never>;
+}
+
+/** Wat de nagebootste gezagsbron over een testkind zegt (ADR-0043). Alleen de beheerrol schrijft. */
+export interface NagebootsteGezagsbronAanwijzingTabel {
+  /** Het nummer van de persoonslijst in de testset, geen BSN. */
+  kind: string;
+  antwoord: string;
+  gezagsdragers: string[];
 }

@@ -1,5 +1,5 @@
 import type { GemeenteId } from '../../gemeente/gemeente.js';
-import type { Kalenderdatum } from '../../wmo-melding/domain/kalenderdatum.js';
+import type { Kalenderdatum } from '../../kalender/domain/kalenderdatum.js';
 import {
   type AfhandelingVanZaak,
   type Bewaarcategorie,

@@ -24,10 +24,11 @@ import { RaadplegingenBekijken } from '../../application/raadplegingen-bekijken.
 import { EigenVerslagInzien } from '../../application/eigen-verslag-inzien.js';
 import { VerslagReageren } from '../../application/verslag-reageren.js';
 import { EigenMeldingenBekijken, EigenZaakInzien } from '../../application/eigen-zaak-inzien.js';
-import { type Inwoner, MeldingIndienen, type Meldinginvoer } from '../../application/melding-indienen.js';
+import { MeldingIndienen, type Meldinginvoer } from '../../application/melding-indienen.js';
+import { type Inwoner } from '../../../personen/application/inwoner.js';
 import { OngeldigeInvoer } from '../../application/melding-herverdelen.js';
 import { MeldingNietGevonden } from '../../application/melding-inzien.js';
-import { BsnNietBevestigd } from '../../application/persoon-koppelen.js';
+import { BsnNietBevestigd } from '../../../personen/application/koppel-op-bsn.js';
 import { PortaalController } from './portaal.controller.js';
 import { TESTBSN_A, TESTBSN_B, TESTBSN_ONBEKEND, TESTNUMMER_ZONDER_ELFPROEF } from '../../../testhulp/bsn.testhulp.js';
 

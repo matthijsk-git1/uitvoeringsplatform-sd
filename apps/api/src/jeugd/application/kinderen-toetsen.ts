@@ -1,0 +1,182 @@
+import type { AuditRegel } from '../../audit/audittrail.js';
+import type { Doel } from '../../autorisatie/domain/doel.js';
+import { toetsDoel } from '../../autorisatie/domain/rol-doel.js';
+import { dagInNederland } from '../../kalender/domain/dag-in-nederland.js';
+import { kalenderdatum } from '../../kalender/domain/kalenderdatum.js';
+import { actorVanInwoner, inwonerAlsObject } from '../../personen/application/actor-van-inwoner.js';
+import type { Brp, BrpPersoon } from '../../personen/application/brp.js';
+import type { Gezagsbron, GezagOverKind } from '../../personen/application/gezagsbron.js';
+import { GeenInwoner, type Inwoner } from '../../personen/application/inwoner.js';
+import type { Bsn } from '../../personen/domain/koppelen.js';
+import { type Bevoegdheid, type Bronantwoord, toetsBevoegdheid } from '../domain/bevoegdheid.js';
+import type { GetoetsteHandeling, Jeugdopslag, Jeugdtransacties } from './jeugdopslag.js';
+
+// R-039 De bevoegdheid van een ouder, bij elke handeling opnieuw (docs/context/jeugd/regels.md; ADR-0043). Elke use case voor
+// een ouder begint hier: eerst lezen wat we weten, dan de bron vragen buiten een transactie, zodat niemand op een lock
+// wacht zolang de bron nadenkt, en daarna in één transactie de vaststelling, de auditregel en het werk.
+
+/** Mag niet, bestaat niet, of de bron zwijgt: voor de ouder altijd hetzelfde (JG-I1). De reden staat alleen in de audit. */
+export class NietBeschikbaar extends Error {
+  constructor() {
+    super('Deze gegevens zijn niet beschikbaar');
+    this.name = 'NietBeschikbaar';
+  }
+}
+
+/** Weigert een token zonder de rol inwoner of met een rol die dit doel niet heeft; de route weigert dan al met 403. */
+export function eisOuder(ouder: Inwoner, doel: Doel): void {
+  if (!ouder.rollen.includes('inwoner') || !toetsDoel(ouder.rollen, doel).toegestaan) throw new GeenInwoner();
+}
+
+/** Een kind dat al in de administratie van de gemeente staat. */
+export interface BekendKind {
+  readonly persoon: string;
+  readonly bsn: Bsn;
+  /** JJJJ-MM-DD */
+  readonly geboortedatum: string;
+}
+
+/** Het antwoord van de bron over één kind, en wat dat voor deze ouder betekent. */
+export interface GetoetstKind {
+  readonly bsn: Bsn;
+  readonly antwoord: Bronantwoord;
+  readonly bevoegdheid: Bevoegdheid;
+  /** Wat de BRP van de eigen gemeente over het kind zegt; undefined als het daar niet staat. */
+  readonly gegevens: BrpPersoon | undefined;
+}
+
+export async function persoonMetBsn(opslag: Jeugdopslag, bsn: Bsn): Promise<string | undefined> {
+  return (await opslag.personen.metBsn(bsn))[0]?.id;
+}
+
+/** Het kind van een aanvraag. Het heeft altijd een BSN en een geboortedatum: het kwam uit de BRP. */
+export async function bekendKind(opslag: Jeugdopslag, persoon: string): Promise<BekendKind> {
+  const bsn = await opslag.personen.bsnVan(persoon);
+  const rij = bsn === null ? undefined : (await opslag.personen.metBsn(bsn))[0];
+  if (bsn === null || rij === undefined || rij.geboortedatum === null) {
+    throw new Error('Een jeugdige zonder BSN of geboortedatum in de administratie');
+  }
+  return { persoon, bsn, geboortedatum: rij.geboortedatum };
+}
+
+const STIL: Bronantwoord = 'bron niet bereikbaar';
+
+export class KinderenToetsen {
+  constructor(
+    /** Met een tijdslimiet (`metTijdslimiet`): te laat telt als niet bereikbaar. */
+    private readonly bron: Gezagsbron,
+    private readonly brp: Brp,
+    private readonly transacties: Jeugdtransacties,
+    private readonly nieuwId: () => string,
+  ) {}
+
+  /** De bevoegdheid voor één bekend kind, nu. */
+  async voorKind(ouder: Inwoner, kind: BekendKind, tijdstip: string): Promise<GetoetstKind> {
+    let over: GezagOverKind | undefined;
+    try {
+      over = await this.bron.gezagOver(ouder.gemeente, kind.bsn);
+    } catch {
+      over = undefined;
+    }
+    const gegevens = await this.brp.bevraag(ouder.gemeente, kind.bsn);
+    return this.#oordeel(ouder, kind.bsn, kind.geboortedatum, over, gegevens, tijdstip);
+  }
+
+  /**
+   * De kinderen van wie de bron deze ouder nu als gezagsdrager noemt, en daarbij de kinderen voor wie deze ouder eerder
+   * aanvroeg: is het gezag weg of zwijgt de bron, dan wordt ook dat vastgelegd (V-J4, V-J7).
+   */
+  async alleKinderen(ouder: Inwoner, tijdstip: string): Promise<readonly GetoetstKind[]> {
+    const eerder = await this.transacties.binnen(ouder.gemeente, async (opslag) => {
+      const persoon = await persoonMetBsn(opslag, ouder.bsn);
+      if (persoon === undefined) return [];
+      const kinderen = new Set((await opslag.aanvragenVan(persoon)).map((a) => a.jeugdige));
+      const bekend: BekendKind[] = [];
+      for (const kind of kinderen) bekend.push(await bekendKind(opslag, kind));
+      return bekend;
+    });
+    let genoemd: readonly GezagOverKind[];
+    try {
+      genoemd = await this.bron.kinderenVan(ouder.gemeente, ouder.bsn);
+    } catch {
+      genoemd = [];
+    }
+
+    const getoetst: GetoetstKind[] = [];
+    for (const over of genoemd) {
+      const gegevens = await this.brp.bevraag(ouder.gemeente, over.kind);
+      // Een kind dat niet in de BRP van deze gemeente staat, kennen we niet: ook geen geboortedatum om op te toetsen.
+      const geboortedatum = gegevens?.geboortedatum ?? eerder.find((k) => k.bsn === over.kind)?.geboortedatum;
+      if (geboortedatum === undefined) continue;
+      getoetst.push(this.#oordeel(ouder, over.kind, geboortedatum, over, gegevens, tijdstip));
+    }
+    for (const kind of eerder.filter((k) => !genoemd.some((over) => over.kind === k.bsn))) {
+      getoetst.push(await this.voorKind(ouder, kind, tijdstip));
+    }
+    return getoetst;
+  }
+
+  /**
+   * Legt de toets vast. Alleen als de ouder en het kind allebei in de administratie staan (R-039), en niet als de jeugdige
+   * zelf is ingelogd: dan is er geen ouder om iets over vast te stellen.
+   */
+  async legVast(
+    opslag: Jeugdopslag,
+    getoetst: GetoetstKind,
+    wie: { readonly ouder: string | undefined; readonly jeugdige: string | undefined },
+    bij: { readonly aanvraag: string | null; readonly handeling: GetoetsteHandeling; readonly tijdstip: string },
+  ): Promise<void> {
+    if (wie.ouder === undefined || wie.jeugdige === undefined || wie.ouder === wie.jeugdige) return;
+    await opslag.voegVaststellingToe({
+      id: `JV-${this.nieuwId()}`,
+      ouder: wie.ouder,
+      jeugdige: wie.jeugdige,
+      ...bij,
+      bron: this.bron.naam,
+      antwoord: getoetst.antwoord,
+      uitkomst: getoetst.bevoegdheid.uitkomst,
+    });
+  }
+
+  #oordeel(
+    ouder: Inwoner,
+    bsn: Bsn,
+    geboortedatum: string,
+    /** Geen antwoord over dit kind telt als een bron die zwijgt: dicht bij twijfel. */
+    over: GezagOverKind | undefined,
+    gegevens: BrpPersoon | undefined,
+    tijdstip: string,
+  ): GetoetstKind {
+    const antwoord = over?.antwoord ?? STIL;
+    return {
+      bsn,
+      antwoord,
+      gegevens,
+      bevoegdheid: toetsBevoegdheid({
+        antwoord,
+        ouderHeeftGezag: over?.gezagsdragers.includes(ouder.bsn) ?? false,
+        geboortedatum: kalenderdatum(geboortedatum),
+        dag: dagInNederland(tijdstip),
+      }),
+    };
+  }
+}
+
+/** De auditregel van een ouder. `namens` is het interne ID van het kind, en ontbreekt als de gemeente het niet kent. */
+export function auditregelVanOuder(
+  ouder: Inwoner,
+  persoon: string | undefined,
+  regel: Pick<AuditRegel, 'handeling' | 'doel'> & {
+    readonly namens?: string | undefined;
+    /** Het object; zonder object de ouder zelf. */
+    readonly object?: Pick<AuditRegel, 'objecttype' | 'objectId'>;
+  },
+): AuditRegel {
+  return {
+    ...actorVanInwoner(ouder, persoon),
+    handeling: regel.handeling,
+    ...(regel.object ?? inwonerAlsObject(ouder, persoon)),
+    doel: regel.doel,
+    ...(regel.namens !== undefined && { namens: regel.namens }),
+  };
+}

@@ -1,5 +1,5 @@
-import { eersteWerkdagVanaf, type GeenWerkdag, geenWerkdagVolgensAtw } from '../../wmo-melding/domain/feestdagen.js';
-import { type Kalenderdatum, formatteerLang, plusDagen } from '../../wmo-melding/domain/kalenderdatum.js';
+import { eersteWerkdagVanaf, type GeenWerkdag, geenWerkdagVolgensAtw } from '../../kalender/domain/feestdagen.js';
+import { type Kalenderdatum, formatteerLang, plusDagen } from '../../kalender/domain/kalenderdatum.js';
 
 // R-026 De beslistermijn (docs/context/wmo-aanvraag/regels.md).
 // - B-001, Wmo 2015 art. 2.3.5 lid 2 [F]: de beschikking binnen twee weken na ontvangst van de aanvraag.

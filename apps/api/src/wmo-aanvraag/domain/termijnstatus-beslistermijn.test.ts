@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { kalenderdatum } from '../../wmo-melding/domain/kalenderdatum.js';
+import { kalenderdatum } from '../../kalender/domain/kalenderdatum.js';
 import { bepaalTermijnstatusBeslistermijn } from './termijnstatus-beslistermijn.js';
 
 describe('R-027 termijnstatus van de beslistermijn', () => {

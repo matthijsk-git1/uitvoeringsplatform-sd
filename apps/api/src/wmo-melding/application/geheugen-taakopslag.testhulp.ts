@@ -1,7 +1,7 @@
 import type { AuditRegel } from '../../audit/audittrail.js';
 import type { GemeenteId } from '../../gemeente/gemeente.js';
 import type { OpgeslagenTaak } from '../domain/taak.js';
-import { MeldingBezet } from './melding-bezet.js';
+import { MeldingBezet } from '../../bezet/melding-bezet.js';
 import type { MeldingGegevens } from './poorten.js';
 import type { Taakopslag, Taaktransacties } from './taakopslag.js';
 

@@ -5,7 +5,7 @@ import { GesimuleerdeBrp } from '../../personen/adapters/gesimuleerde-brp.js';
 import { parseBsn } from '../../personen/domain/koppelen.js';
 import { KEES_GEGEVENS, MARIEKE_GEGEVENS, TESTBSN_A, TESTBSN_B } from '../../testhulp/bsn.testhulp.js';
 import { statusVoorWeigering } from '../adapters/http/werkvoorraad.controller.js';
-import { kalenderdatum } from '../domain/kalenderdatum.js';
+import { kalenderdatum } from '../../kalender/domain/kalenderdatum.js';
 import { uiterlijk } from '../domain/kennisgeving.js';
 import { meldingsdatumUit } from '../domain/meldingsdatum.js';
 import { LETTERS, type Onderwerp } from '../domain/verslag.js';

@@ -1,5 +1,5 @@
-import type { AuditRegel } from '../../audit/audittrail.js';
-import type { GemeenteId } from '../../gemeente/gemeente.js';
+import type { AuditRegel } from '../audit/audittrail.js';
+import type { GemeenteId } from '../gemeente/gemeente.js';
 
 // ADR-0033, aanvulling 2026-11-14: een lock_timeout van 5 seconden. Wacht een statement langer op een lock
 // (op de melding of op het team), dan vertaalt de opslag SQLSTATE `55P03` naar `MeldingBezet`. De API geeft dan

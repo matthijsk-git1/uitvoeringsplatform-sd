@@ -4,7 +4,7 @@ import { join } from 'node:path';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { alsBrpPersoon } from '../../../personen/adapters/gesimuleerde-brp.js';
 import { NAAMGENOTEN, type Testinwoner, TESTINWONERS } from '../../../personen/adapters/testinwoners.js';
-import { kalenderdatum } from '../../../wmo-melding/domain/kalenderdatum.js';
+import { kalenderdatum } from '../../../kalender/domain/kalenderdatum.js';
 import { OngeldigBericht } from '../../application/berichtenformaat.js';
 import { maakToewijzing, stelToewijzingsberichtOp } from '../../domain/toewijzing.js';
 import type { Toewijzingsbericht } from '../../domain/toewijzingsbericht.js';

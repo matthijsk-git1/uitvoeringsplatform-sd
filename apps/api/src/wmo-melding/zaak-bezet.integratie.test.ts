@@ -11,7 +11,7 @@ import { KEES_GEGEVENS, willekeurigTestnummer } from '../testhulp/bsn.testhulp.j
 import { STANDAARDTEAM } from '../database/migraties/0004-team.js';
 import { ZaakOpslag } from './adapters/database/zaak-opslag.js';
 import { ContactmomentRegistreren, ContactmomentVastleggen } from './application/contactmoment.js';
-import { MeldingBezet } from './application/melding-bezet.js';
+import { MeldingBezet } from '../bezet/melding-bezet.js';
 import { MeldingIndienen } from './application/melding-indienen.js';
 import { PersoonKoppelen } from './application/persoon-koppelen.js';
 import type { Medewerker } from './application/poorten.js';

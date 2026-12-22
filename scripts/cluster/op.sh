@@ -236,6 +236,8 @@ for gemeente in "${GEMEENTEN[@]}"; do
   vernietiger_wachtwoorden+=("--from-literal=VERNIETIGER_$(hoofdletters "$gemeente")_PASSWORD=$(geheim)")
 done
 secret database-vernietiger "${vernietiger_wachtwoorden[@]}"
+# Het geheim waarmee de API de sleutel van een kind uitrekent (Jeugd, ADR-0043, optie 2A); alleen voor de API.
+secret kindsleutel --from-literal=KINDSLEUTEL_GEHEIM="$(geheim)"
 # De objectopslag (ADR-0030): de sleutel beheer alleen voor de migratie, per gemeente app_<gemeente>.
 secret objectopslag-beheer --from-literal=OBJECTOPSLAG_BEHEER_PASSWORD="$(geheim)"
 objectopslag_geheimen=()

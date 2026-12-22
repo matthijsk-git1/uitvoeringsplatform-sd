@@ -1,7 +1,7 @@
 import type { GemeenteId } from '../../gemeente/gemeente.js';
 import type { Brp, BrpPersoon } from '../application/brp.js';
 import type { Bsn } from '../domain/koppelen.js';
-import { GEMEENTECODES, NAAMGENOTEN, type Testinwoner, TESTINWONERS } from './testinwoners.js';
+import { GEMEENTECODES, NAAMGENOTEN, type Testinwoner, TESTINWONERS, TESTKINDEREN } from './testinwoners.js';
 
 /**
  * Gesimuleerde BRP (ADR-0025, optie 2A): een vaste set gefingeerde personen per gemeente. Tests geven
@@ -45,7 +45,8 @@ export const SYNTHETISCHE_BRP: Readonly<Record<string, Readonly<Record<string, B
   Object.entries(GEMEENTECODES).map(([gemeente, code]) => [
     gemeente,
     Object.fromEntries(
-      [...Object.values<Testinwoner>(TESTINWONERS), ...Object.values<Testinwoner>(NAAMGENOTEN)]
+      [TESTINWONERS, NAAMGENOTEN, TESTKINDEREN]
+        .flatMap((groep) => Object.values<Testinwoner>(groep))
         .filter((inwoner) => inwoner.gemeentecode === code)
         .map((inwoner) => [inwoner.bsn, alsBrpPersoon(inwoner)]),
     ),

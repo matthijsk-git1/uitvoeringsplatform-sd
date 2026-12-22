@@ -192,6 +192,32 @@
       },
       "realmRoles": ["inwoner"],
       "requiredActions": []
+    },
+    {
+      "username": "karolien",
+      "enabled": true,
+      "emailVerified": true,
+      "firstName": "Karolien",
+      "lastName": "Kozijn",
+      "email": "karolien@vlietdorp.example",
+      "attributes": {
+        "bsn": ["999999011"]
+      },
+      "realmRoles": ["inwoner"],
+      "requiredActions": []
+    },
+    {
+      "username": "karel",
+      "enabled": true,
+      "emailVerified": true,
+      "firstName": "Karel",
+      "lastName": "Kornelissen",
+      "email": "karel@vlietdorp.example",
+      "attributes": {
+        "bsn": ["999998900"]
+      },
+      "realmRoles": ["inwoner"],
+      "requiredActions": []
     }
   ],
   "components": {

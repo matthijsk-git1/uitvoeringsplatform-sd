@@ -1,4 +1,4 @@
-import { MeldingBezet } from '../../application/melding-bezet.js';
+import { MeldingBezet } from './melding-bezet.js';
 
 // ADR-0033, aanvulling 2026-11-14: de enige plek die SQLSTATE `55P03` (lock_not_available) vertaalt. Elke
 // transactiewrapper van een opslag met een lock gebruikt deze functie.

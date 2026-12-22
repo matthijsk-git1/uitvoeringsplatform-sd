@@ -18,7 +18,7 @@ import { HuidigeGebruiker, Rollen } from '../../../authenticatie/decorators.js';
 import type { Gebruiker } from '../../../authenticatie/token-controle.js';
 import { MeldingNietGevonden } from '../../../wmo-melding/application/melding-inzien.js';
 import { GeenTeamleider } from '../../../wmo-melding/application/teamwerkvoorraad-bekijken.js';
-import { type Kalenderdatum, kalenderdatum } from '../../../wmo-melding/domain/kalenderdatum.js';
+import { type Kalenderdatum, kalenderdatum } from '../../../kalender/domain/kalenderdatum.js';
 import {
   type Lijstregel,
   OngeldigeUitzondering,

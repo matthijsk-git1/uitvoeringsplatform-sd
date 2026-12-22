@@ -1,5 +1,5 @@
-import { eersteWerkdagVanaf, type GeenWerkdag, geenWerkdagVolgensAtw } from '../../wmo-melding/domain/feestdagen.js';
-import { type Kalenderdatum, formatteerLang, plusDagen } from '../../wmo-melding/domain/kalenderdatum.js';
+import { eersteWerkdagVanaf, type GeenWerkdag, geenWerkdagVolgensAtw } from '../../kalender/domain/feestdagen.js';
+import { type Kalenderdatum, formatteerLang, plusDagen } from '../../kalender/domain/kalenderdatum.js';
 import type { Voorziening } from './aanvraag.js';
 import {
   type Conceptinhoud,

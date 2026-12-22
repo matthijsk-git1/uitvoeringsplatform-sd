@@ -826,6 +826,26 @@ Laptop:
 
 ![Mijn zaken, Een oude melding waarvan de uiterste datum niet te bepalen is: "onbekend" (#505) (laptop)](portaal/mijn-zaken--met-oude-melding--laptop.png)
 
+#### Een Wmo-melding van de ouder zelf en een aanvraag voor jeugdhulp voor een kind
+
+Telefoon:
+
+![Mijn zaken, Een Wmo-melding van de ouder zelf en een aanvraag voor jeugdhulp voor een kind (telefoon)](portaal/mijn-zaken--met-jeugdhulp--telefoon.png)
+
+Laptop:
+
+![Mijn zaken, Een Wmo-melding van de ouder zelf en een aanvraag voor jeugdhulp voor een kind (laptop)](portaal/mijn-zaken--met-jeugdhulp--laptop.png)
+
+#### De aanvragen voor jeugdhulp konden niet worden opgehaald; de meldingen staan er wel
+
+Telefoon:
+
+![Mijn zaken, De aanvragen voor jeugdhulp konden niet worden opgehaald; de meldingen staan er wel (telefoon)](portaal/mijn-zaken--jeugdhulp-niet-bereikbaar--telefoon.png)
+
+Laptop:
+
+![Mijn zaken, De aanvragen voor jeugdhulp konden niet worden opgehaald; de meldingen staan er wel (laptop)](portaal/mijn-zaken--jeugdhulp-niet-bereikbaar--laptop.png)
+
 #### Nog geen meldingen
 
 Telefoon:
@@ -1603,6 +1623,120 @@ Telefoon:
 Laptop:
 
 ![Wie zag mijn gegevens, De lijst kon niet worden opgehaald (laptop)](portaal/raadplegingen--fout--laptop.png)
+
+### Jeugdhulp aanvragen
+
+#### Een ouder met gezag kiest het kind en beschrijft wat er speelt
+
+Telefoon:
+
+![Jeugdhulp aanvragen, Een ouder met gezag kiest het kind en beschrijft wat er speelt (telefoon)](portaal/jeugdhulp-aanvragen--formulier--telefoon.png)
+
+Laptop:
+
+![Jeugdhulp aanvragen, Een ouder met gezag kiest het kind en beschrijft wat er speelt (laptop)](portaal/jeugdhulp-aanvragen--formulier--laptop.png)
+
+#### Versturen zonder keuze en zonder hulpvraag: een fout bij elk veld
+
+Telefoon:
+
+![Jeugdhulp aanvragen, Versturen zonder keuze en zonder hulpvraag: een fout bij elk veld (telefoon)](portaal/jeugdhulp-aanvragen--niet-ingevuld--telefoon.png)
+
+Laptop:
+
+![Jeugdhulp aanvragen, Versturen zonder keuze en zonder hulpvraag: een fout bij elk veld (laptop)](portaal/jeugdhulp-aanvragen--niet-ingevuld--laptop.png)
+
+#### De ontvangstbevestiging, met de uiterste beslisdatum en de vertrouwenspersoon
+
+Telefoon:
+
+![Jeugdhulp aanvragen, De ontvangstbevestiging, met de uiterste beslisdatum en de vertrouwenspersoon (telefoon)](portaal/jeugdhulp-aanvragen--ontvangen--telefoon.png)
+
+Laptop:
+
+![Jeugdhulp aanvragen, De ontvangstbevestiging, met de uiterste beslisdatum en de vertrouwenspersoon (laptop)](portaal/jeugdhulp-aanvragen--ontvangen--laptop.png)
+
+#### Geen kind voor wie deze ouder nu mag aanvragen: geen formulier en geen reden
+
+Telefoon:
+
+![Jeugdhulp aanvragen, Geen kind voor wie deze ouder nu mag aanvragen: geen formulier en geen reden (telefoon)](portaal/jeugdhulp-aanvragen--geen-kind--telefoon.png)
+
+Laptop:
+
+![Jeugdhulp aanvragen, Geen kind voor wie deze ouder nu mag aanvragen: geen formulier en geen reden (laptop)](portaal/jeugdhulp-aanvragen--geen-kind--laptop.png)
+
+#### De API weigert bij het versturen (404): hetzelfde als zonder kind
+
+Telefoon:
+
+![Jeugdhulp aanvragen, De API weigert bij het versturen (404): hetzelfde als zonder kind (telefoon)](portaal/jeugdhulp-aanvragen--geweigerd--telefoon.png)
+
+Laptop:
+
+![Jeugdhulp aanvragen, De API weigert bij het versturen (404): hetzelfde als zonder kind (laptop)](portaal/jeugdhulp-aanvragen--geweigerd--laptop.png)
+
+#### De gemeente heeft nog geen Jeugdteam ingesteld (422)
+
+Telefoon:
+
+![Jeugdhulp aanvragen, De gemeente heeft nog geen Jeugdteam ingesteld (422) (telefoon)](portaal/jeugdhulp-aanvragen--niet-ingesteld--telefoon.png)
+
+Laptop:
+
+![Jeugdhulp aanvragen, De gemeente heeft nog geen Jeugdteam ingesteld (422) (laptop)](portaal/jeugdhulp-aanvragen--niet-ingesteld--laptop.png)
+
+#### De aanvraag kon niet worden verstuurd; wat is ingevuld blijft staan
+
+Telefoon:
+
+![Jeugdhulp aanvragen, De aanvraag kon niet worden verstuurd; wat is ingevuld blijft staan (telefoon)](portaal/jeugdhulp-aanvragen--fout-bij-versturen--telefoon.png)
+
+Laptop:
+
+![Jeugdhulp aanvragen, De aanvraag kon niet worden verstuurd; wat is ingevuld blijft staan (laptop)](portaal/jeugdhulp-aanvragen--fout-bij-versturen--laptop.png)
+
+#### De kinderen konden niet worden opgehaald
+
+Telefoon:
+
+![Jeugdhulp aanvragen, De kinderen konden niet worden opgehaald (telefoon)](portaal/jeugdhulp-aanvragen--fout--telefoon.png)
+
+Laptop:
+
+![Jeugdhulp aanvragen, De kinderen konden niet worden opgehaald (laptop)](portaal/jeugdhulp-aanvragen--fout--laptop.png)
+
+### Aanvraag voor jeugdhulp
+
+#### Voor wie, wat, de hulpvraag en de uiterste beslisdatum
+
+Telefoon:
+
+![Aanvraag voor jeugdhulp, Voor wie, wat, de hulpvraag en de uiterste beslisdatum (telefoon)](portaal/jeugdaanvraag--aanvraag--telefoon.png)
+
+Laptop:
+
+![Aanvraag voor jeugdhulp, Voor wie, wat, de hulpvraag en de uiterste beslisdatum (laptop)](portaal/jeugdaanvraag--aanvraag--laptop.png)
+
+#### Bestaat niet, of deze ouder mag nu niet meekijken (404)
+
+Telefoon:
+
+![Aanvraag voor jeugdhulp, Bestaat niet, of deze ouder mag nu niet meekijken (404) (telefoon)](portaal/jeugdaanvraag--niet-gevonden--telefoon.png)
+
+Laptop:
+
+![Aanvraag voor jeugdhulp, Bestaat niet, of deze ouder mag nu niet meekijken (404) (laptop)](portaal/jeugdaanvraag--niet-gevonden--laptop.png)
+
+#### De aanvraag kon niet worden opgehaald
+
+Telefoon:
+
+![Aanvraag voor jeugdhulp, De aanvraag kon niet worden opgehaald (telefoon)](portaal/jeugdaanvraag--fout--telefoon.png)
+
+Laptop:
+
+![Aanvraag voor jeugdhulp, De aanvraag kon niet worden opgehaald (laptop)](portaal/jeugdaanvraag--fout--laptop.png)
 
 ## Bouwstenen
 

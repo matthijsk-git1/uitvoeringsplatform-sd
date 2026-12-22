@@ -1,24 +1,18 @@
 import type { GemeenteId } from '../../gemeente/gemeente.js';
 import type { Bsn, GegevensZonderBsn } from '../../personen/domain/koppelen.js';
+import { GeenInwoner, type Inwoner } from '../../personen/application/inwoner.js';
 import type { Doel } from '../../autorisatie/domain/doel.js';
-import type { Kalenderdatum } from '../domain/kalenderdatum.js';
+import type { Kalenderdatum } from '../../kalender/domain/kalenderdatum.js';
 import { meldingsdatumUit } from '../domain/meldingsdatum.js';
 import { bevestigOntvangst, type Ontvangstbevestiging } from '../domain/ontvangstbevestiging.js';
 import { toetsDoel } from '../../autorisatie/domain/rol-doel.js';
-import { actorVanInwoner } from './actor-van-inwoner.js';
-import { metAuditBijBezet } from './melding-bezet.js';
-import { BsnNietBevestigd, type PersoonKoppelen } from './persoon-koppelen.js';
+import { actorVanInwoner } from '../../personen/application/actor-van-inwoner.js';
+import { metAuditBijBezet } from '../../bezet/melding-bezet.js';
+import { type PersoonKoppelen } from './persoon-koppelen.js';
+import { BsnNietBevestigd } from '../../personen/application/koppel-op-bsn.js';
 import { metNieuwePoging, type Transacties } from './zaakopslag.js';
 
 // R-007 Melden door een inwoner (docs/context/wmo-melding/regels.md); ADR-0024 P3, ADR-0025.
-
-/** Wie in het portaal is ingelogd: intern ID, gemeente, rollen en het BSN uit de gesimuleerde DigiD. */
-export interface Inwoner {
-  readonly id: string;
-  readonly gemeente: GemeenteId;
-  readonly rollen: readonly string[];
-  readonly bsn: Bsn;
-}
 
 /** Voor wie de melding is. Namens een ander: het BSN van de cliënt, of de gegevens zonder BSN. */
 export type MeldingVoor =
@@ -43,14 +37,6 @@ export interface Ingediend {
   readonly meldingsdatum: Kalenderdatum;
   /** Wat de ontvangstbevestiging noemt (R-008). */
   readonly bevestiging: Ontvangstbevestiging;
-}
-
-/** Zonder de rol inwoner; de route weigert dan al met 403. */
-export class GeenInwoner extends Error {
-  constructor() {
-    super('Geen inwoner');
-    this.name = 'GeenInwoner';
-  }
 }
 
 /** "Namens een ander" met het eigen BSN (RG12). [Q] Corrigeren of als zelfmelding behandelen is open; nu weigeren. */

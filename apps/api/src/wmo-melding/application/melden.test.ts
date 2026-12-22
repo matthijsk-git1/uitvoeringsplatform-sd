@@ -4,7 +4,7 @@ import { type GemeenteId, parseGemeente } from '../../gemeente/gemeente.js';
 import { GesimuleerdeBrp } from '../../personen/adapters/gesimuleerde-brp.js';
 import type { BrpPersoon } from '../../personen/application/brp.js';
 import { type Bsn, parseBsn } from '../../personen/domain/koppelen.js';
-import { kalenderdatum } from '../domain/kalenderdatum.js';
+import { kalenderdatum } from '../../kalender/domain/kalenderdatum.js';
 import { bevestigOntvangst } from '../domain/ontvangstbevestiging.js';
 import { EigenGegevensInzien, GeenGegevensInDeBrp } from './eigen-gegevens-inzien.js';
 import {
@@ -16,9 +16,11 @@ import {
   type PortaalLezer,
 } from './eigen-zaak-inzien.js';
 import { GeheugenZaakopslag, volgnummers } from './geheugen-zaakopslag.testhulp.js';
-import { GeenInwoner, type Inwoner, MeldingIndienen, NamensZichzelf } from './melding-indienen.js';
+import { MeldingIndienen, NamensZichzelf } from './melding-indienen.js';
+import { GeenInwoner, type Inwoner } from '../../personen/application/inwoner.js';
 import { MeldingNietGevonden } from './melding-inzien.js';
-import { BsnNietBevestigd, PersoonKoppelen } from './persoon-koppelen.js';
+import { PersoonKoppelen } from './persoon-koppelen.js';
+import { BsnNietBevestigd } from '../../personen/application/koppel-op-bsn.js';
 import type { NieuwePersoon } from '../../personen/application/personenopslag.js';
 import type { Betrokkenheidsrol } from './zaakopslag.js';
 import { KEES_GEGEVENS, MARIEKE_GEGEVENS, TESTBSN_A, TESTBSN_B } from '../../testhulp/bsn.testhulp.js';

@@ -4,12 +4,12 @@ import type { Schema } from '../../../database/schema.js';
 import type { GemeenteId } from '../../../gemeente/gemeente.js';
 import type { GemeenteDatabases } from '../../../gemeente/gemeente-databases.js';
 import type { Verdeelopslag, Verdeeltransacties } from '../../application/verdeelopslag.js';
-import { kalenderdatum } from '../../domain/kalenderdatum.js';
+import { kalenderdatum } from '../../../kalender/domain/kalenderdatum.js';
 import { parseStatus } from '../../domain/status.js';
 import { TAAKSOORTEN } from '../../domain/taak.js';
 import { parseTeamrol } from '../../domain/team.js';
 import type { Verdeelregel } from '../../domain/verdelen.js';
-import { vertaalLockTimeout } from './lock-timeout.js';
+import { vertaalLockTimeout } from '../../../bezet/lock-timeout.js';
 
 // Verdelen, herverdelen en overdragen in één transactie per gemeente (R-009, R-010; ADR-0027). De lock op het team is een advisory lock
 // voor de duur van de transactie: `select ... for update` op `team` vraagt UPDATE-rechten, en de

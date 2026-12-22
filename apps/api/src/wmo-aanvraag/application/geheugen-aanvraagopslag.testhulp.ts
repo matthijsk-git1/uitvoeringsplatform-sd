@@ -1,6 +1,6 @@
 import type { AuditRegel } from '../../audit/audittrail.js';
 import type { GemeenteId } from '../../gemeente/gemeente.js';
-import { MeldingBezet } from '../../wmo-melding/application/melding-bezet.js';
+import { MeldingBezet } from '../../bezet/melding-bezet.js';
 import type {
   NieuwAanvraagbericht,
   NieuwBeschikkingbericht,

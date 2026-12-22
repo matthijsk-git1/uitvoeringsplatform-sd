@@ -1,4 +1,4 @@
-import type { Kalenderdatum } from '../../wmo-melding/domain/kalenderdatum.js';
+import type { Kalenderdatum } from '../../kalender/domain/kalenderdatum.js';
 import { meldingsdatumUit } from '../../wmo-melding/domain/meldingsdatum.js';
 
 // R-025 De aanvraag (docs/context/wmo-aanvraag/regels.md).

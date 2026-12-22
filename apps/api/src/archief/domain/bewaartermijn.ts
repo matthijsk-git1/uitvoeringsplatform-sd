@@ -1,4 +1,4 @@
-import { type Kalenderdatum, kalenderdatum } from '../../wmo-melding/domain/kalenderdatum.js';
+import { type Kalenderdatum, kalenderdatum } from '../../kalender/domain/kalenderdatum.js';
 import { datumInNederland } from '../../wmo-melding/domain/raadpleging.js';
 
 // R-034 De bewaartermijn van een zaak (docs/context/archief/regels.md).

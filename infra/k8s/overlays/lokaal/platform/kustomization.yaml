@@ -29,6 +29,9 @@ configMapGenerator:
       # de specificaties niet lang op het retourbericht wachten (ADR-0038).
       - KETENVERZENDER_INTERVAL_SECONDEN=5
       - KETENVERZENDER_OPNIEUW_NA_SECONDEN=5
+      # De gezagsbron van Jeugd is nagebootst (ADR-0043). Bewust hier en niet in de basis: een omgeving die dit niet zegt,
+      # krijgt een API die niet start (dreigingsmodel `jeugd.md` JG-E2).
+      - GEZAGSBRON=nagebootst
 
 patches:
   - target:

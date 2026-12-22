@@ -1,4 +1,4 @@
-import { type Kalenderdatum, dagenTussen } from '../../wmo-melding/domain/kalenderdatum.js';
+import { type Kalenderdatum, dagenTussen } from '../../kalender/domain/kalenderdatum.js';
 
 // R-027 De beslistermijn in werkvoorraad en teamwerkvoorraad (docs/context/wmo-aanvraag/regels.md).
 // Eigen productregel [P] (besluit 8), geen wettelijke regel. Resterende kalenderdagen tot het einde van de

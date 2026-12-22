@@ -1,4 +1,4 @@
-import type { Kalenderdatum } from '../../wmo-melding/domain/kalenderdatum.js';
+import type { Kalenderdatum } from '../../kalender/domain/kalenderdatum.js';
 import { type BewaringVanZaak, GEEN_CATEGORIE } from './bewaartermijn.js';
 import { laatsteOordeel, plaatsOpDeLijst, type Vernietigingsoordeel } from './vernietigingslijst.js';
 

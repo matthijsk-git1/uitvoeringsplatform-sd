@@ -5,7 +5,7 @@ import { parseBsn } from '../../personen/domain/koppelen.js';
 import { TESTBSN_A, TESTBSN_B } from '../../testhulp/bsn.testhulp.js';
 import type { Auditspoor } from '../domain/raadpleging.js';
 import type { PortaalLezer } from './eigen-zaak-inzien.js';
-import { GeenInwoner } from './melding-indienen.js';
+import { GeenInwoner } from '../../personen/application/inwoner.js';
 import { RAADPLEGINGEN_VELDEN, RaadplegingenBekijken } from './raadplegingen-bekijken.js';
 
 // R-024 (ADR-0036). Kees is P-1 en bekend bij de gemeente; Marieke niet. Gemeente Vlietdorp; ID's synthetisch.

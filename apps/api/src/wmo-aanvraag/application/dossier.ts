@@ -1,8 +1,8 @@
 import { OngeldigeInvoer } from '../../wmo-melding/application/melding-herverdelen.js';
 import type { VerstrektVerslag } from '../../wmo-melding/application/meldingpoort.js';
 import type { GemeenteId } from '../../gemeente/gemeente.js';
-import { binnenDeTabel, uitlegBuitenDeTabel } from '../../wmo-melding/domain/feestdagen.js';
-import type { Kalenderdatum } from '../../wmo-melding/domain/kalenderdatum.js';
+import { binnenDeTabel, uitlegBuitenDeTabel } from '../../kalender/domain/feestdagen.js';
+import type { Kalenderdatum } from '../../kalender/domain/kalenderdatum.js';
 import { bepaalBeslistermijn } from '../domain/beslistermijn.js';
 import type { OntbrekendDeel } from '../domain/beschikking.js';
 import {

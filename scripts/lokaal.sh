@@ -29,7 +29,7 @@ if [ ! -f .env ]; then
   stap ".env aanmaken met willekeurige wachtwoorden"
   while IFS= read -r regel || [ -n "$regel" ]; do
     case "$regel" in
-      *_PASSWORD=*) echo "${regel%%=*}=$(openssl rand -hex 16)" ;;
+      *_PASSWORD=* | *_GEHEIM=*) echo "${regel%%=*}=$(openssl rand -hex 16)" ;;
       *) echo "$regel" ;;
     esac
   done <.env.example >.env
@@ -43,7 +43,7 @@ else
     esac
     grep -q "^${regel%%=*}=" .env && continue
     case "$regel" in
-      *_PASSWORD=*) echo "${regel%%=*}=$(openssl rand -hex 16)" ;;
+      *_PASSWORD=* | *_GEHEIM=*) echo "${regel%%=*}=$(openssl rand -hex 16)" ;;
       *) echo "$regel" ;;
     esac >>.env
     echo "toegevoegd aan .env: ${regel%%=*}"
@@ -151,6 +151,13 @@ standaardteam() { # soort verdeelregel, dan per lid: ID van de medewerker (gecon
     insert into verdeelregel (id, versie, team, soort)
       select 'demo-standaard', coalesce(max(versie), 0) + 1, 'standaard', '$soort' from verdeelregel where team = 'standaard';"
 }
+# Het Jeugdteam waar een aanvraag jeugdhulp uit het portaal terechtkomt (R-037 van jeugd, ADR-0042). Het blijft staan als
+# het er al is: aanvragen verwijzen ernaar, en het domein van een team verandert nooit (migratie 0044). Nog zonder leden:
+# de rollen van Jeugd komen in een volgende stap.
+jeugdteam() {
+  echo "insert into team (id, naam, domein) values ('jeugd', 'Team Jeugd', 'jeugd') on conflict (id) do nothing;
+    update gemeente_instelling set jeugdteam = 'jeugd';"
+}
 # De testmedewerkers met hun synthetische naam uit de realm in de tabel medewerker (ADR-0034), zodat een teamleider
 # een collega op naam ziet (GET /mijn-teams). Een naam die er al staat, krijgt de naam uit de realm. Alleen letters,
 # spaties en -, omdat de naam in SQL komt.
@@ -196,6 +203,7 @@ for gemeente in $gemeenten; do
          $(lidmaatschap demo-noord "$ID_FATIMA" consulent),
          $(lidmaatschap demo-noord "$ID_DAAN" consulent);
          $(standaardteam wijk "$ID_TARA" teamleider "$ID_FATIMA" consulent "$ID_DAAN" consulent)
+         $(jeugdteam)
          $namen" \
         "$(demomelding DEMO-VD-001 2 "${ID_FATIMA:-}" nieuw demo-noord)" \
         "$(demomelding DEMO-VD-002 12 "${ID_FATIMA:-}" 'in behandeling' demo-noord)" \
@@ -216,6 +224,8 @@ for gemeente in $gemeenten; do
                           GET /api/mijn-teams geeft het Standaardteam en Team Noord, elk met Daan en Fatima op naam;
                           ook toetser en besluitvormer (ADR-0037; Vlietdorp toetst elke beschikking), nog zonder scherm
   (DEMO-VD-009 is aan niemand toegewezen en hoort bij geen consulent te staan)
+  vlietdorp    karolien   inwoner: in het portaal jeugdhulp aanvragen voor haar kind Kyona (zij heeft als enige het gezag)
+  vlietdorp    karel      inwoner: ook ouder van Kyona, zonder gezag; ziet in het portaal geen kind en geen aanvraag
   vlietdorp    bram       beheerder (ADR-0035): in de werkplek Teams en medewerkers (/beheer), geen werkvoorraad
 " ;;
     heuvelstad)
@@ -223,6 +233,7 @@ for gemeente in $gemeenten; do
       namen=$(medewerkers hanna iris)
       laad_demogegevens heuvelstad \
         "$(standaardteam caseload "$ID_HANNA" teamleider "$ID_IRIS" consulent)
+         $(jeugdteam)
          $namen" \
         "$(demomelding DEMO-HS-001 7 "${ID_IRIS:-}" nieuw standaard)" \
         "$(demomelding DEMO-HS-002 30 "${ID_IRIS:-}" nieuw standaard)" \
@@ -322,8 +333,8 @@ echo "ok: ketenverzender, de keten is nagebootst (er gaat niets naar buiten)"
 
 cat <<EOT
 
-Alles draait. Open http://localhost:5173 (werkplek) of http://localhost:5174 (portaal, als kees, marieke
-of anita) en kies een gemeente. De mail van de kennisgever staat in Mailpit: http://127.0.0.1:8025
+Alles draait. Open http://localhost:5173 (werkplek) of http://localhost:5174 (portaal, als kees, marieke,
+karolien, karel of anita) en kies een gemeente. De mail van de kennisgever staat in Mailpit: http://127.0.0.1:8025
 
 Testgebruikers (wachtwoorden gelden tot de volgende start):
 $aanmeldgegevens

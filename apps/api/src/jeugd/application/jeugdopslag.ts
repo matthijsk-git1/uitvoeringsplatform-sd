@@ -5,6 +5,7 @@ import { BsnBestaatAl, type Personenopslag } from '../../personen/application/pe
 import type { Koppelgrond } from '../../personen/domain/koppelen.js';
 import type { Bevoegdheidsuitkomst, Bronantwoord } from '../domain/bevoegdheid.js';
 import type { JeugdvoorzieningId } from '../domain/voorziening.js';
+import type { Jeugddocument } from './jeugddocument.js';
 
 // Poort naar de tabellen van Jeugd in de database van één gemeente (R-037 en R-039; ADR-0042, optie 1A). Alleen lezen en
 // toevoegen. De personen komen via hun eigen poort, in dezelfde transactie.
@@ -65,6 +66,8 @@ export interface Jeugdopslag {
   aanvraag(id: string): Promise<Jeugdaanvraag | undefined>;
   /** De aanvragen die deze persoon deed, nieuwste eerst. */
   aanvragenVan(aanvrager: string): Promise<readonly Jeugdaanvraag[]>;
+  /** De documenten bij deze aanvraag, ook die niet zijn vrijgegeven; de use case laat die weg. */
+  documenten(aanvraag: string): Promise<readonly Jeugddocument[]>;
   schrijfAudit(regel: AuditRegel): Promise<void>;
 }
 

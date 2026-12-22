@@ -104,7 +104,7 @@ describe('migratie 0044: een team hoort bij één domein', () => {
       expect(await foutVan(trx, () => m0044.down(trx))).toContain('teams van een ander domein');
       // Een andere test kan een Jeugdteam met aanvragen hebben achtergelaten (LES-0011); alleen binnen deze transactie weg.
       await sql`delete from teamlid where rol like 'jeugd%'`.execute(trx);
-      await sql`truncate jeugdblokkade, jeugdandereouder, jeugdoppakking, jeugdtoewijzing, jeugdbevoegdheid, jeugdbetrokkenheid, jeugdaanvraag`.execute(
+      await sql`truncate jeugddocumentvrijgave, jeugddocument, jeugdbeoordeling, jeugdblokkade, jeugdandereouder, jeugdoppakking, jeugdtoewijzing, jeugdbevoegdheid, jeugdbetrokkenheid, jeugdaanvraag`.execute(
         trx,
       );
       await sql`update gemeente_instelling set jeugdteam = null`.execute(trx);

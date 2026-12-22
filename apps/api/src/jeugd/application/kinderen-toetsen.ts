@@ -9,7 +9,7 @@ import type { Gezagsbron, GezagOverKind } from '../../personen/application/gezag
 import { GeenInwoner, type Inwoner } from '../../personen/application/inwoner.js';
 import type { Bsn } from '../../personen/domain/koppelen.js';
 import { type Bevoegdheid, type Bronantwoord, toetsBevoegdheid } from '../domain/bevoegdheid.js';
-import type { GetoetsteHandeling, Jeugdopslag, Jeugdtransacties } from './jeugdopslag.js';
+import type { GetoetsteHandeling, Jeugdaanvraag, Jeugdopslag, Jeugdtransacties } from './jeugdopslag.js';
 
 // R-039 De bevoegdheid van een ouder, bij elke handeling opnieuw (docs/context/jeugd/regels.md; ADR-0043). Elke use case voor
 // een ouder begint hier: eerst lezen wat we weten, dan de bron vragen buiten een transactie, zodat niemand op een lock
@@ -45,6 +45,18 @@ export interface GetoetstKind {
   readonly bevoegdheid: Bevoegdheid;
   /** Wat de BRP van de eigen gemeente over het kind zegt; undefined als het daar niet staat. */
   readonly gegevens: BrpPersoon | undefined;
+}
+
+/** Of deze ouder nu bij één eigen aanvraag mag, en wat er over de toets moet worden vastgelegd. */
+export interface ToegangTotAanvraag {
+  /** Het interne ID van de ouder, als de gemeente hem kent. */
+  readonly persoon: string | undefined;
+  /** Het kind van de aanvraag; undefined als de aanvraag niet bestaat. */
+  readonly jeugdige: string | undefined;
+  /** De aanvraag, alleen als deze ouder haar deed en nu bevoegd is. */
+  readonly aanvraag: Jeugdaanvraag | undefined;
+  /** Legt de toets vast, in de transactie van het werk. */
+  readonly legVast: (opslag: Jeugdopslag) => Promise<void>;
 }
 
 export async function persoonMetBsn(opslag: Jeugdopslag, bsn: Bsn): Promise<string | undefined> {
@@ -88,6 +100,32 @@ export class KinderenToetsen {
     }
     const gegevens = await this.brp.bevraag(ouder.gemeente, kind.bsn);
     return this.#oordeel(ouder, kind, over, gegevens, tijdstip);
+  }
+
+  /** De toegang tot één eigen aanvraag, op dit moment (V-J24). De bron wordt buiten een transactie gevraagd. */
+  async voorAanvraag(ouder: Inwoner, id: string, tijdstip: string): Promise<ToegangTotAanvraag> {
+    const { persoon, gevonden, kind } = await this.transacties.binnen(ouder.gemeente, async (opslag) => {
+      const aanvraag = await opslag.aanvraag(id);
+      const wie = await persoonMetBsn(opslag, ouder.bsn);
+      return {
+        persoon: wie,
+        gevonden: aanvraag,
+        kind: aanvraag && (await bekendKind(opslag, aanvraag.jeugdige, wie)),
+      };
+    });
+    // Ook voor wie niet de aanvrager is: dan legt de toets vast wat de bron over deze ouder zei (V-J5).
+    const getoetst = kind && (await this.voorKind(ouder, kind, tijdstip));
+    const mag = gevonden?.aanvrager === persoon && getoetst?.bevoegdheid.uitkomst === 'bevoegd';
+    return {
+      persoon,
+      jeugdige: kind?.persoon,
+      aanvraag: mag ? gevonden : undefined,
+      legVast: async (opslag) => {
+        if (getoetst === undefined) return;
+        const wie = { ouder: persoon, jeugdige: kind?.persoon };
+        await this.legVast(opslag, getoetst, wie, { aanvraag: id, handeling: 'raadplegen', tijdstip });
+      },
+    };
   }
 
   /**

@@ -10,7 +10,15 @@ import type { Jeugdwerkopslag, Jeugdwerktransacties } from '../../application/je
 import { ANDERE_OUDER_UITKOMSTEN, CONTACTMANIEREN } from '../../domain/andere-ouder.js';
 import { BLOKKADEREDENEN } from '../../domain/blokkade.js';
 import { JEUGD_TEAMROLLEN } from '../../domain/jeugdteam.js';
-import { aanvraagUit, aanvragenVanJeugd, blokkadeVan, zonderDatabasefout } from './jeugd-opslag.js';
+import {
+  aanvraagUit,
+  aanvragenVanJeugd,
+  blokkadeVan,
+  documentenVanJeugd,
+  documentUit,
+  uitLijst,
+  zonderDatabasefout,
+} from './jeugd-opslag.js';
 
 // De tabellen van Jeugd voor de medewerkers (migratie 0045 en 0046; R-041) in één transactie per gemeente. De app-rol leest
 // en voegt toe. Een `select ... for update` vraagt het recht om te wijzigen, en dat heeft ze hier niet; daarom een
@@ -44,13 +52,6 @@ const uitRij = (rij: Rij) => ({
       ? null
       : { nummer: rij.toewijzing, consulent: rij.consulent, opgepakt: rij.opgepakt !== null },
 });
-
-/** De waarde uit de vaste lijst; de database bewaakt dezelfde lijst met een check. */
-function uitLijst<T extends string>(lijst: readonly T[], waarde: string | null): T {
-  const gevonden = lijst.find((w) => w === waarde);
-  if (gevonden === undefined) throw new Error('Onbekende waarde in een tabel van Jeugd');
-  return gevonden;
-}
 
 function opslagIn(trx: Transaction<Schema>, gemeente: GemeenteId): Jeugdwerkopslag {
   const vergrendel = async (sleutel: string) => {
@@ -148,6 +149,74 @@ function opslagIn(trx: Transaction<Schema>, gemeente: GemeenteId): Jeugdwerkopsl
         .insertInto('jeugdblokkade')
         .values({ ...b, soort: b.reden === null ? 'opgeheven' : 'geblokkeerd' })
         .execute();
+    },
+    laatsteBeoordeling: async (aanvraag) => {
+      const rij = await trx
+        .selectFrom('jeugdbeoordeling')
+        .selectAll()
+        .where('aanvraag', '=', aanvraag)
+        .orderBy('versie', 'desc')
+        .limit(1)
+        .executeTakeFirst();
+      return (
+        rij && {
+          versie: rij.versie,
+          beoordeling: {
+            hulpvraag: rij.hulpvraag,
+            problemen: rij.problemen,
+            nodigeHulp: rij.nodige_hulp,
+            eigenMogelijkheden: rij.eigen_mogelijkheden,
+            andereWet: rij.andere_wet,
+            betrokkenheidKind: rij.betrokkenheid_kind,
+            verantwoordelijke: rij.verantwoordelijke,
+          },
+          tijdstip: rij.tijdstip.toISOString(),
+        }
+      );
+    },
+    voegBeoordelingToe: async ({ aanvraag, versie, beoordeling: b, actor, tijdstip }) => {
+      await trx
+        .insertInto('jeugdbeoordeling')
+        .values({
+          aanvraag,
+          versie,
+          hulpvraag: b.hulpvraag,
+          problemen: b.problemen,
+          nodige_hulp: b.nodigeHulp,
+          eigen_mogelijkheden: b.eigenMogelijkheden,
+          andere_wet: b.andereWet,
+          betrokkenheid_kind: b.betrokkenheidKind,
+          verantwoordelijke: b.verantwoordelijke,
+          actor,
+          tijdstip,
+        })
+        .execute();
+    },
+    documenten: async (aanvraag) =>
+      (await documentenVanJeugd(trx).where('d.aanvraag', '=', aanvraag).execute()).map(documentUit),
+    document: async (id) => {
+      const rij = await documentenVanJeugd(trx).where('d.id', '=', id).executeTakeFirst();
+      return rij && documentUit(rij);
+    },
+    voegDocumentToe: async (d) => {
+      await trx
+        .insertInto('jeugddocument')
+        .values({
+          id: d.id,
+          aanvraag: d.aanvraag,
+          soort: d.soort,
+          mediatype: d.mediatype,
+          grootte: d.grootte,
+          sha256: d.sha256,
+          objectsleutel: d.objectsleutel,
+          objectversie: d.objectversie,
+          actor: d.actor,
+          tijdstip: d.toegevoegdOp,
+        })
+        .execute();
+    },
+    geefDocumentVrij: async (vrijgave) => {
+      await trx.insertInto('jeugddocumentvrijgave').values(vrijgave).execute();
     },
     schrijfAudit: async (regel) => {
       await trx.insertInto('audit').values(auditrij(gemeente, regel)).execute();

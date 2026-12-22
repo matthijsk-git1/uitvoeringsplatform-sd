@@ -1,6 +1,7 @@
 import type { AuditRegel } from '../../audit/audittrail.js';
 import type { GemeenteId } from '../../gemeente/gemeente.js';
 import { BsnBestaatAl, type Herkomstsoort, type NieuwePersoon } from '../../personen/application/personenopslag.js';
+import type { Jeugddocument } from './jeugddocument.js';
 import type {
   Bevoegdheidsvaststelling,
   Jeugdaanvraag,
@@ -19,6 +20,7 @@ export class GeheugenJeugdopslag implements Jeugdtransacties {
   vaststellingen: Bevoegdheidsvaststelling[] = [];
   /** Paren van ouder en kind met een blokkade. */
   blokkades: (readonly [ouder: string, jeugdige: string])[] = [];
+  documenten: Jeugddocument[] = [];
   audit: { gemeente: GemeenteId; regel: AuditRegel }[] = [];
   team: string | undefined = 'team-jeugd';
   /** Een ander maakt deze persoon aan terwijl de eerste poging loopt (RG2). */
@@ -86,6 +88,7 @@ export class GeheugenJeugdopslag implements Jeugdtransacties {
           .map(heel)
           .filter((a) => a.aanvrager === aanvrager)
           .reverse(),
+      documenten: async (aanvraag) => this.documenten.filter((d) => d.aanvraag === aanvraag),
       schrijfAudit: async (regel) => void this.audit.push({ gemeente, regel }),
     };
   }

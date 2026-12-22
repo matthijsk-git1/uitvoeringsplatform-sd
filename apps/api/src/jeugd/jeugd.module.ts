@@ -2,15 +2,20 @@ import { randomUUID } from 'node:crypto';
 import { Module } from '@nestjs/common';
 import { GemeenteDatabases } from '../gemeente/gemeente-databases.js';
 import { nuAlsTijdstip } from '../klok.js';
+import { Objectopslag } from '../objectopslag/objectopslag.js';
 import { GesimuleerdeBrp, SYNTHETISCHE_BRP } from '../personen/adapters/gesimuleerde-brp.js';
 import { kiesGezagsbron } from '../personen/adapters/gezagsbron-keuze.js';
 import { JeugdOpslag } from './adapters/database/jeugd-opslag.js';
 import { JeugdwerkOpslag } from './adapters/database/jeugdwerk-opslag.js';
 import { JeugdPortaalController } from './adapters/http/jeugd-portaal.controller.js';
 import { JeugdWerkplekController } from './adapters/http/jeugd-werkplek.controller.js';
+import { JeugddocumentenController } from './adapters/http/jeugddocumenten.controller.js';
 import { HmacKindsleutels, leesKindsleutelGeheim } from './adapters/kindsleutel.js';
+import { Beoordelen } from './application/beoordelen.js';
 import { EigenJeugdaanvragen } from './application/eigen-jeugdaanvragen.js';
 import { GezagBehandelen } from './application/gezag-behandelen.js';
+import { JeugddocumentenBehandelen } from './application/jeugddocumenten-consulent.js';
+import { JeugddocumentenVoorDeOuder } from './application/jeugddocumenten-ouder.js';
 import { JeugdhulpAanvragen } from './application/jeugdhulp-aanvragen.js';
 import { JeugdwerkVerdelen } from './application/jeugdwerk-verdelen.js';
 import { JeugdzakenBehandelen } from './application/jeugdzaken-behandelen.js';
@@ -20,7 +25,7 @@ import { KinderenTonen } from './application/kinderen-tonen.js';
 // De context jeugd (ADR-0042, optie 1A): koppelt de applicatielaag aan de adapters, met expliciete tokens. Zonder
 // `GEZAGSBRON` en zonder `KINDSLEUTEL_GEHEIM` start de API niet (ADR-0043; JG-E2).
 @Module({
-  controllers: [JeugdPortaalController, JeugdWerkplekController],
+  controllers: [JeugdPortaalController, JeugdWerkplekController, JeugddocumentenController],
   providers: [
     { provide: JeugdOpslag, useFactory: (d: GemeenteDatabases) => new JeugdOpslag(d), inject: [GemeenteDatabases] },
     {
@@ -42,6 +47,28 @@ import { KinderenTonen } from './application/kinderen-tonen.js';
       provide: GezagBehandelen,
       useFactory: (opslag: JeugdwerkOpslag) => new GezagBehandelen(opslag, () => nuAlsTijdstip()),
       inject: [JeugdwerkOpslag],
+    },
+    {
+      provide: Beoordelen,
+      useFactory: (opslag: JeugdwerkOpslag) => new Beoordelen(opslag, () => nuAlsTijdstip()),
+      inject: [JeugdwerkOpslag],
+    },
+    {
+      provide: JeugddocumentenBehandelen,
+      useFactory: (opslag: JeugdwerkOpslag, inhoud: Objectopslag) =>
+        new JeugddocumentenBehandelen(
+          opslag,
+          inhoud,
+          () => nuAlsTijdstip(),
+          () => `JD-${randomUUID()}`,
+        ),
+      inject: [JeugdwerkOpslag, Objectopslag],
+    },
+    {
+      provide: JeugddocumentenVoorDeOuder,
+      useFactory: (toets: KinderenToetsen, opslag: JeugdOpslag, inhoud: Objectopslag) =>
+        new JeugddocumentenVoorDeOuder(toets, opslag, inhoud, () => nuAlsTijdstip()),
+      inject: [KinderenToetsen, JeugdOpslag, Objectopslag],
     },
     { provide: HmacKindsleutels, useFactory: () => new HmacKindsleutels(leesKindsleutelGeheim(process.env)) },
     {

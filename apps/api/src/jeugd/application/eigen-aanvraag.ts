@@ -5,6 +5,7 @@ import type { HuidigeToewijzing } from '../domain/toewijzen.js';
 import {
   auditregelVanMedewerker,
   heeftDoel,
+  JEUGDAANVRAAG,
   JeugdaanvraagNietGevonden,
   type Jeugdmedewerker,
 } from './jeugdmedewerker.js';
@@ -46,8 +47,25 @@ export class JeugdstandPastNiet extends Error {
   }
 }
 
+/**
+ * De aanvraag als deze consulent er nu aan mag werken, of waarom niet. [P] Eerst bewust oppakken (R-041): zo staat vast wie
+ * de zaak behandelt voordat er iets wordt vastgelegd.
+ */
+export async function teBehandelen(
+  opslag: Pick<Jeugdwerkopslag, 'aanvraag'>,
+  consulent: Jeugdmedewerker,
+  id: string,
+): Promise<{ readonly aanvraag: EigenAanvraag } | { readonly weigering: Error }> {
+  const aanvraag = await eigenAanvraag(opslag, consulent, id);
+  if (aanvraag === undefined) return { weigering: new JeugdaanvraagNietGevonden() };
+  return aanvraag.toewijzing.opgepakt ? { aanvraag } : { weigering: new JeugdstandPastNiet('nog niet opgepakt') };
+}
+
 /** Wat het werk opleverde, of waarom het niet mag. Een weigering slaat niets op behalve haar auditregel. */
-export type Werkuitkomst<T> = { readonly klaar: T } | { readonly weigering: Error };
+export type Werkuitkomst<T> = ({ readonly klaar: T } | { readonly weigering: Error }) & {
+  /** Waar de auditregel over gaat; anders de aanvraag. */
+  readonly object?: Pick<AuditRegel, 'objecttype' | 'objectId'>;
+};
 
 /**
  * Eén schrijvende handeling op een aanvraag die van deze consulent is en die hij heeft opgepakt. Precies één auditregel: de
@@ -59,19 +77,19 @@ export async function werkAanEigenAanvraag<T>(
   id: string,
   handeling: string,
   werk: (opslag: Jeugdwerkopslag, aanvraag: EigenAanvraag) => Promise<Werkuitkomst<T>>,
+  objecttype: string = JEUGDAANVRAAG,
 ): Promise<T> {
-  const regel = (h: string): AuditRegel => auditregelVanMedewerker(consulent, h, id, BEOORDELEN);
+  const regel = (h: string): AuditRegel => auditregelVanMedewerker(consulent, h, id, BEOORDELEN, objecttype);
   const uitkomst = await metAuditBijBezet(
     () =>
       transacties.binnen(consulent.gemeente, async (opslag): Promise<Werkuitkomst<T>> => {
         await opslag.vergrendelAanvraag(id);
-        const aanvraag = await eigenAanvraag(opslag, consulent, id);
-        let gedaan: Werkuitkomst<T>;
-        if (aanvraag === undefined) gedaan = { weigering: new JeugdaanvraagNietGevonden() };
-        // [P] Eerst bewust oppakken (R-041): zo staat vast wie de zaak behandelt voordat er iets wordt vastgelegd.
-        else if (!aanvraag.toewijzing.opgepakt) gedaan = { weigering: new JeugdstandPastNiet('nog niet opgepakt') };
-        else gedaan = await werk(opslag, aanvraag);
-        await opslag.schrijfAudit(regel('klaar' in gedaan ? handeling : `${handeling} geweigerd`));
+        const mag = await teBehandelen(opslag, consulent, id);
+        const gedaan: Werkuitkomst<T> = 'weigering' in mag ? mag : await werk(opslag, mag.aanvraag);
+        await opslag.schrijfAudit({
+          ...regel('klaar' in gedaan ? handeling : `${handeling} geweigerd`),
+          ...gedaan.object,
+        });
         return gedaan;
       }),
     auditInNieuweTransactie(transacties, consulent.gemeente, regel(`${handeling} bezet`)),

@@ -4,6 +4,7 @@ import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { BeheerOpslag } from '../beheer/adapters/database/beheer-opslag.js';
 import { BeheerGeweigerd, TeamsBeheren } from '../beheer/application/teams-beheren.js';
 import type { Schema } from '../database/schema.js';
+import { GeheugenInhoudsopslag } from '../documentinhoud/application/geheugen-inhoudsopslag.testhulp.js';
 import { leesConfiguratie, leesTeambeheerConfiguratie } from '../gemeente/configuratie.js';
 import { type GemeenteId, parseGemeente } from '../gemeente/gemeente.js';
 import { GemeenteDatabases } from '../gemeente/gemeente-databases.js';
@@ -12,8 +13,10 @@ import { JeugdOpslag } from './adapters/database/jeugd-opslag.js';
 import { JeugdwerkOpslag } from './adapters/database/jeugdwerk-opslag.js';
 import { jeugdOpenWerk } from './adapters/database/open-werk.js';
 import { JeugdstandPastNiet } from './application/eigen-aanvraag.js';
+import { Beoordelen } from './application/beoordelen.js';
 import { GezagBehandelen } from './application/gezag-behandelen.js';
 import { JeugdtoewijzingVeranderd, JeugdwerkVerdelen } from './application/jeugdwerk-verdelen.js';
+import { JeugddocumentenBehandelen } from './application/jeugddocumenten-consulent.js';
 import { JeugdaanvraagNietGevonden, type Jeugdmedewerker } from './application/jeugdmedewerker.js';
 import { JeugdzakenBehandelen } from './application/jeugdzaken-behandelen.js';
 
@@ -24,6 +27,19 @@ const toegestaan = configuratie.gemeenten.map((g) => g.gemeente);
 const VLIETDORP: GemeenteId = parseGemeente('vlietdorp', toegestaan);
 const HEUVELSTAD: GemeenteId = parseGemeente('heuvelstad', toegestaan);
 const NU = '2027-02-22T10:00:00.000Z';
+
+/** De inhoud in het geheugen, met sleutels die per run uniek zijn; de echte objectopslag heeft haar eigen test. */
+class GeheugenInhoudsopslagPerRun extends GeheugenInhoudsopslag {
+  constructor(private readonly voorvoegsel: string) {
+    super();
+  }
+
+  override async bewaar(gemeente: GemeenteId, inhoud: Uint8Array) {
+    const bewaard = await super.bewaar(gemeente, inhoud);
+    this.objecten.set(`${gemeente}/${this.voorvoegsel}-${bewaard.sleutel}/v1`, inhoud);
+    return { ...bewaard, sleutel: `${this.voorvoegsel}-${bewaard.sleutel}` };
+  }
+}
 
 let databases: GemeenteDatabases;
 let teambeheer: GemeenteDatabases;
@@ -294,6 +310,46 @@ describe('behandelen en verdelen op een echte database', () => {
         'blokkade opheffen',
       ]);
     });
+  });
+
+  it('de beoordeling en een document (R-042; migratie 0048): versies, vrijgave en twee schermen tegelijk', async () => {
+    await geefAan(JASMIJN);
+    await zaken.pakOp(JASMIJN, aanvraag);
+    const opslag = new JeugdwerkOpslag(databases);
+    const beoordelen = new Beoordelen(opslag, () => NU);
+    const VOL = {
+      hulpvraag: 'a',
+      problemen: 'b',
+      nodigeHulp: 'c',
+      eigenMogelijkheden: 'd',
+      andereWet: 'e',
+      betrokkenheidKind: 'f',
+      verantwoordelijke: 'g',
+    };
+    const twee = await Promise.allSettled([0, 0].map((v) => beoordelen.slaOp(JASMIJN, aanvraag, v, VOL)));
+    expect(twee.map((u) => u.status).sort()).toEqual(['fulfilled', 'rejected']);
+    expect(await beoordelen.inzien(JASMIJN, aanvraag)).toEqual({
+      ...VOL,
+      aanvraag,
+      versie: 1,
+      opgeslagenOp: NU,
+      ontbreekt: [],
+    });
+
+    const id = `JD-${run}`;
+    const documenten = new JeugddocumentenBehandelen(
+      opslag,
+      new GeheugenInhoudsopslagPerRun(run),
+      () => NU,
+      () => id,
+    );
+    const inhoud = new TextEncoder().encode('%PDF-1.7 synthetisch');
+    const toegevoegd = await documenten.voegToe(JASMIJN, aanvraag, { soort: 'stuk van de ouder', inhoud });
+    expect((await documenten.haal(JASMIJN, aanvraag, id)).inhoud).toEqual(inhoud);
+    await documenten.geefVrij(JASMIJN, aanvraag, id);
+    expect(await documenten.lijst(JASMIJN, aanvraag)).toEqual([{ ...toegevoegd, vrijgegevenOp: NU }]);
+    const vanDeOuder = await new JeugdOpslag(databases).binnen(VLIETDORP, (o) => o.documenten(aanvraag));
+    expect(vanDeOuder.map((d) => [d.id, d.soort, d.vrijgegevenOp])).toEqual([[id, 'stuk van de ouder', NU]]);
   });
 
   it('het beheer houdt een jeugdconsulent met een aanvraag vast, en laat hem gaan na het herverdelen (BH8)', async () => {

@@ -62,6 +62,9 @@ export interface Schema {
   jeugdoppakking: JeugdoppakkingTabel;
   jeugdandereouder: JeugdandereouderTabel;
   jeugdblokkade: JeugdblokkadeTabel;
+  jeugdbeoordeling: JeugdbeoordelingTabel;
+  jeugddocument: JeugddocumentTabel;
+  jeugddocumentvrijgave: JeugddocumentvrijgaveTabel;
   nagebootste_gezagsbron_aanwijzing: NagebootsteGezagsbronAanwijzingTabel;
 }
 
@@ -842,6 +845,44 @@ export interface JeugdblokkadeTabel {
   reden: string | null;
   /** De aanvraag waarbij de consulent dit vastlegde. */
   aanvraag: string;
+  actor: string;
+  tijdstip: ColumnType<Date, string, never>;
+}
+
+/** Een versie van de beoordeling (R-042 van jeugd; migratie 0048). Vrije tekst over een kind: nooit loggen. */
+export interface JeugdbeoordelingTabel {
+  aanvraag: string;
+  versie: number;
+  hulpvraag: string;
+  problemen: string;
+  nodige_hulp: string;
+  eigen_mogelijkheden: string;
+  andere_wet: string;
+  betrokkenheid_kind: string;
+  /** De functie, zonder cijfers. */
+  verantwoordelijke: string;
+  actor: string;
+  tijdstip: ColumnType<Date, string, never>;
+}
+
+/** Een document bij een aanvraag jeugdhulp; de inhoud staat in de objectopslag (migratie 0048; ADR-0030). */
+export interface JeugddocumentTabel {
+  id: string;
+  aanvraag: string;
+  /** Uit een vaste lijst. */
+  soort: string;
+  mediatype: string;
+  grootte: number;
+  sha256: string;
+  objectsleutel: string;
+  objectversie: string;
+  actor: string;
+  tijdstip: ColumnType<Date, string, never>;
+}
+
+/** Hoogstens één per document: vanaf dan ziet de ouder het, zolang R-039 slaagt. */
+export interface JeugddocumentvrijgaveTabel {
+  document: string;
   actor: string;
   tijdstip: ColumnType<Date, string, never>;
 }

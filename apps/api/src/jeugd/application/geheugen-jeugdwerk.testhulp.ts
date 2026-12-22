@@ -4,11 +4,13 @@ import type { GemeenteId } from '../../gemeente/gemeente.js';
 import { kalenderdatum } from '../../kalender/domain/kalenderdatum.js';
 import type { PersoonInHetKort } from '../../personen/application/personenopslag.js';
 import type { Bronantwoord } from '../domain/bevoegdheid.js';
+import type { Jeugddocument } from './jeugddocument.js';
 import type { Jeugdaanvraag } from './jeugdopslag.js';
 import type {
   JeugdaanvraagMetToewijzing,
   Jeugdwerkopslag,
   Jeugdwerktransacties,
+  NieuweBeoordeling,
   NieuweBlokkade,
   NieuweToewijzing,
   NieuweUitkomst,
@@ -38,6 +40,8 @@ export class GeheugenJeugdwerk implements Jeugdwerktransacties {
   oppakkingen: { aanvraag: string; nummer: number }[] = [];
   uitkomsten: NieuweUitkomst[] = [];
   blokkades: NieuweBlokkade[] = [];
+  beoordelingen: NieuweBeoordeling[] = [];
+  documenten: Jeugddocument[] = [];
   /** Wat de bron het laatst zei, per ouder en kind ("p-ouder p-kind"). */
   gezag: Record<string, { antwoord: Bronantwoord; op: string }> = {};
   teams: { gemeente: string; id: string; naam: string; leiders: string[]; consulenten: string[] }[] = [];
@@ -52,6 +56,8 @@ export class GeheugenJeugdwerk implements Jeugdwerktransacties {
       oppakkingen: [...this.oppakkingen],
       uitkomsten: [...this.uitkomsten],
       blokkades: [...this.blokkades],
+      beoordelingen: [...this.beoordelingen],
+      documenten: [...this.documenten],
       audit: [...this.audit],
     };
     try {
@@ -130,6 +136,21 @@ export class GeheugenJeugdwerk implements Jeugdwerktransacties {
       voegBlokkadeToe: async (b) => {
         eis(`blokkade:${paar(b)}`);
         this.blokkades.push(b);
+      },
+      laatsteBeoordeling: async (aanvraag) => this.beoordelingen.filter((b) => b.aanvraag === aanvraag).at(-1),
+      voegBeoordelingToe: async (b) => {
+        eis(`aanvraag:${b.aanvraag}`);
+        this.beoordelingen.push(b);
+      },
+      documenten: async (aanvraag) => this.documenten.filter((d) => d.aanvraag === aanvraag),
+      document: async (id) => this.documenten.find((d) => d.id === id),
+      voegDocumentToe: async (document) => {
+        eis(`aanvraag:${document.aanvraag}`);
+        this.documenten.push(document);
+      },
+      geefDocumentVrij: async ({ document, tijdstip }) => {
+        eis(`aanvraag:${this.documenten.find((d) => d.id === document)?.aanvraag ?? ''}`);
+        this.documenten = this.documenten.map((d) => (d.id === document ? { ...d, vrijgegevenOp: tijdstip } : d));
       },
       schrijfAudit: async (regel) => void this.audit.push({ gemeente, regel }),
     };

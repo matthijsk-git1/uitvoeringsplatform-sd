@@ -2,9 +2,11 @@ import type { AuditRegel } from '../../audit/audittrail.js';
 import type { GemeenteId } from '../../gemeente/gemeente.js';
 import type { PersoonInHetKort } from '../../personen/application/personenopslag.js';
 import type { UitkomstOverDeAndereOuder } from '../domain/andere-ouder.js';
+import type { Beoordeling } from '../domain/beoordeling.js';
 import type { Bronantwoord } from '../domain/bevoegdheid.js';
 import type { Blokkade, Blokkadereden } from '../domain/blokkade.js';
 import type { Herverdeelreden, HuidigeToewijzing } from '../domain/toewijzen.js';
+import type { Jeugddocument } from './jeugddocument.js';
 import type { Jeugdaanvraag } from './jeugdopslag.js';
 
 // Poort naar de tabellen van Jeugd voor de medewerkers (R-041; ADR-0042, optie 1A). Los van die van de ouder: wat de
@@ -54,6 +56,19 @@ export interface NieuweBlokkade extends OuderEnKind {
   readonly tijdstip: string;
 }
 
+/** Een versie van de beoordeling (R-042). */
+export interface Beoordelingsrij {
+  readonly versie: number;
+  readonly beoordeling: Beoordeling;
+  /** ISO-tijdstip. */
+  readonly tijdstip: string;
+}
+
+export interface NieuweBeoordeling extends Beoordelingsrij {
+  readonly aanvraag: string;
+  readonly actor: string;
+}
+
 export interface TeamVanJeugd {
   readonly id: string;
   readonly naam: string;
@@ -99,6 +114,17 @@ export interface Jeugdwerkopslag {
     wie: OuderEnKind,
   ): Promise<{ readonly nummer: number; readonly blokkade: Blokkade | null } | undefined>;
   voegBlokkadeToe(blokkade: NieuweBlokkade): Promise<void>;
+  laatsteBeoordeling(aanvraag: string): Promise<Beoordelingsrij | undefined>;
+  voegBeoordelingToe(beoordeling: NieuweBeoordeling): Promise<void>;
+  /** De documenten bij deze aanvraag, in volgorde van toevoegen. */
+  documenten(aanvraag: string): Promise<readonly Jeugddocument[]>;
+  document(id: string): Promise<Jeugddocument | undefined>;
+  voegDocumentToe(document: Jeugddocument & { readonly actor: string }): Promise<void>;
+  geefDocumentVrij(vrijgave: {
+    readonly document: string;
+    readonly actor: string;
+    readonly tijdstip: string;
+  }): Promise<void>;
   schrijfAudit(regel: AuditRegel): Promise<void>;
 }
 

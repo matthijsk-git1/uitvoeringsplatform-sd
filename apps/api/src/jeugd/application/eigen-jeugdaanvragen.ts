@@ -118,40 +118,21 @@ export class EigenJeugdaanvragen {
   async inzien(ouder: Inwoner, id: string): Promise<EigenJeugdaanvraagDetail> {
     eisOuder(ouder, DOEL);
     const tijdstip = this.nu();
-    const { persoon, aanvraag, kind } = await this.transacties.binnen(ouder.gemeente, async (opslag) => {
-      const gevonden = await opslag.aanvraag(id);
-      const wie = await persoonMetBsn(opslag, ouder.bsn);
-      return {
-        persoon: wie,
-        aanvraag: gevonden,
-        kind: gevonden && (await bekendKind(opslag, gevonden.jeugdige, wie)),
-      };
-    });
-    // Ook voor wie niet de aanvrager is: dan legt de toets vast wat de bron over deze ouder zei (V-J5).
-    const getoetst = kind && (await this.toets.voorKind(ouder, kind, tijdstip));
-    const mag =
-      aanvraag !== undefined && aanvraag.aanvrager === persoon && getoetst?.bevoegdheid.uitkomst === 'bevoegd';
+    const { persoon, jeugdige, aanvraag, legVast } = await this.toets.voorAanvraag(ouder, id, tijdstip);
 
     const voornaam = await this.transacties.binnen(ouder.gemeente, async (opslag) => {
-      if (getoetst !== undefined) {
-        await this.toets.legVast(
-          opslag,
-          getoetst,
-          { ouder: persoon, jeugdige: kind?.persoon },
-          { aanvraag: id, handeling: 'raadplegen', tijdstip },
-        );
-      }
+      await legVast(opslag);
       await opslag.schrijfAudit(
         auditregelVanOuder(ouder, persoon, {
-          handeling: mag ? 'raadplegen' : 'raadplegen geweigerd',
+          handeling: aanvraag ? 'raadplegen' : 'raadplegen geweigerd',
           object: { objecttype: OBJECTTYPE, objectId: id },
           doel: DOEL,
-          namens: kind?.persoon,
+          namens: jeugdige,
         }),
       );
-      return mag ? ((await opslag.personen.voornamenVan(aanvraag.jeugdige)) ?? '') : undefined;
+      return aanvraag && ((await opslag.personen.voornamenVan(aanvraag.jeugdige)) ?? '');
     });
-    if (!mag || voornaam === undefined) throw new NietBeschikbaar();
+    if (aanvraag === undefined || voornaam === undefined) throw new NietBeschikbaar();
     return {
       ...kort(aanvraag, voornaam),
       hulpvraag: aanvraag.hulpvraag,

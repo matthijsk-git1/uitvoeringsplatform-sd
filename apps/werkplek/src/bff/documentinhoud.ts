@@ -81,6 +81,8 @@ export async function voegToe<D>(
 export type Vrijgave<D> =
   | { soort: 'vrijgegeven'; document: D }
   | { soort: 'al vrijgegeven' }
+  /** De zaak is na een herverdeling nog niet opgepakt (409; alleen bij Jeugd). */
+  | { soort: 'nog niet opgepakt' }
   | { soort: 'niet gevonden' }
   | { soort: 'bezet'; opnieuwNa: number | null }
   | { soort: 'onzeker' };
@@ -92,7 +94,10 @@ export type Vrijgave<D> =
 export async function geefVrij<D>(adres: string, schema: z.ZodType<D>): Promise<Vrijgave<D>> {
   const antwoord = await verstuur(`${adres}/vrijgeven`, { method: 'POST', headers: CSRF });
   if (antwoord === undefined || ONZEKER.includes(antwoord.status)) return { soort: 'onzeker' };
-  if (antwoord.status === 409) return { soort: 'al vrijgegeven' };
+  if (antwoord.status === 409) {
+    const reden = await redenVan422(antwoord);
+    return { soort: reden === 'nog niet opgepakt' ? reden : 'al vrijgegeven' };
+  }
   if (antwoord.status === 404) return { soort: 'niet gevonden' };
   if (antwoord.status === 503) return { soort: 'bezet', opnieuwNa: opnieuwNa(antwoord) };
   if (!antwoord.ok) throw new BffFout(antwoord.status);

@@ -93,10 +93,13 @@ export function Vrijgeeflijst<D extends { id: string }>({
         onNietGevonden();
         return;
       }
-      focusNa(uitkomst.soort === 'bezet' ? knopId(document) : documentlinkId(document));
+      const kanOpnieuw = uitkomst.soort === 'bezet' || uitkomst.soort === 'nog niet opgepakt';
+      focusNa(kanOpnieuw ? knopId(document) : documentlinkId(document));
       if (uitkomst.soort === 'vrijgegeven') onVrijgegeven(uitkomst.document);
       else if (uitkomst.soort === 'al vrijgegeven') onAlVrijgegeven(document);
       else if (uitkomst.soort === 'onzeker') onOnzeker(document);
+      else if (uitkomst.soort === 'nog niet opgepakt')
+        onFout(`Het document is niet vrijgegeven. Pak de ${zaakwoord} eerst op.`);
       else onFout(bezet(zaakwoord, 'vrijgegeven', uitkomst.opnieuwNa));
     } catch {
       zetBevestigen(null);

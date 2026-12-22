@@ -66,6 +66,7 @@ describe('de werkvoorraad van de jeugdconsulent', () => {
         'Ontvangen op 1 februari 2027',
         'Besluit uiterlijk 29 maart 2027',
         'Stand in behandeling',
+        'Taken Andere ouder',
         '',
       ],
       [
@@ -74,6 +75,7 @@ describe('de werkvoorraad van de jeugdconsulent', () => {
         'Ontvangen op 8 februari 2027',
         'Besluit uiterlijk 5 april 2027',
         'Stand toegewezen',
+        'Taken geen',
         'Oppakken',
       ],
       [
@@ -82,6 +84,7 @@ describe('de werkvoorraad van de jeugdconsulent', () => {
         'Ontvangen op 20 december 2028',
         'Besluit uiterlijk onbekend',
         'Stand toegewezen',
+        'Taken geen',
         'Oppakken',
       ],
     ]);

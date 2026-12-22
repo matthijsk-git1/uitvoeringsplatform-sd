@@ -710,6 +710,30 @@ Is de Chromium van Playwright daar een andere versie dan het pakket vraagt, kies
 
 ![Aanvraag jeugdhulp, Opgepakt: in behandeling, zonder knop](werkplek/jeugd-aanvraag--in-behandeling.png)
 
+#### Twee ouders hebben samen het gezag, en er is nog niets over de andere ouder vastgelegd
+
+![Aanvraag jeugdhulp, Twee ouders hebben samen het gezag, en er is nog niets over de andere ouder vastgelegd](werkplek/jeugd-aanvraag--andere-ouder-nodig.png)
+
+#### Vastleggen zonder dag: de API weigert (422) en dat staat bij het veld
+
+![Aanvraag jeugdhulp, Vastleggen zonder dag: de API weigert (422) en dat staat bij het veld](werkplek/jeugd-aanvraag--andere-ouder-fout.png)
+
+#### Vastgelegd dat er geen bezwaar is gebleken: niets houdt het besluit nog tegen
+
+![Aanvraag jeugdhulp, Vastgelegd dat er geen bezwaar is gebleken: niets houdt het besluit nog tegen](werkplek/jeugd-aanvraag--andere-ouder-vastgelegd.png)
+
+#### De andere ouder heeft bezwaar: een taak, en elke eerdere uitkomst blijft staan
+
+![Aanvraag jeugdhulp, De andere ouder heeft bezwaar: een taak, en elke eerdere uitkomst blijft staan](werkplek/jeugd-aanvraag--bezwaar.png)
+
+#### De ouder blokkeren: een reden uit een vaste lijst, geen vrije tekst
+
+![Aanvraag jeugdhulp, De ouder blokkeren: een reden uit een vaste lijst, geen vrije tekst](werkplek/jeugd-aanvraag--blokkeren.png)
+
+#### De ouder is geblokkeerd, en het kind is intussen twaalf
+
+![Aanvraag jeugdhulp, De ouder is geblokkeerd, en het kind is intussen twaalf](werkplek/jeugd-aanvraag--geblokkeerd.png)
+
 #### Niet aan jou toegewezen, of het nummer bestaat niet: dezelfde zin
 
 ![Aanvraag jeugdhulp, Niet aan jou toegewezen, of het nummer bestaat niet: dezelfde zin](werkplek/jeugd-aanvraag--niet-gevonden.png)
@@ -755,6 +779,58 @@ Is de Chromium van Playwright daar een andere versie dan het pakket vraagt, kies
 #### De lijst is niet op te halen
 
 ![Teamwerkvoorraad Jeugd, De lijst is niet op te halen](werkplek/jeugd-team--niet-opgehaald.png)
+
+### Beoordeling jeugdhulp
+
+#### Nog niets opgeslagen: alle onderdelen, en wat er ontbreekt
+
+![Beoordeling jeugdhulp, Nog niets opgeslagen: alle onderdelen, en wat er ontbreekt](werkplek/jeugd-beoordeling--leeg.png)
+
+#### Onvolledig opgeslagen als versie 1, met wat er nog ontbreekt
+
+![Beoordeling jeugdhulp, Onvolledig opgeslagen als versie 1, met wat er nog ontbreekt](werkplek/jeugd-beoordeling--opgeslagen.png)
+
+#### Alle onderdelen ingevuld
+
+![Beoordeling jeugdhulp, Alle onderdelen ingevuld](werkplek/jeugd-beoordeling--volledig.png)
+
+#### Een registratienummer bij de verantwoordelijke: de API weigert (422)
+
+![Beoordeling jeugdhulp, Een registratienummer bij de verantwoordelijke: de API weigert (422)](werkplek/jeugd-beoordeling--met-nummer.png)
+
+#### Een ander scherm sloeg intussen op (409): niets gaat verloren
+
+![Beoordeling jeugdhulp, Een ander scherm sloeg intussen op (409): niets gaat verloren](werkplek/jeugd-beoordeling--veranderd.png)
+
+#### Niet aan jou toegewezen, of het nummer bestaat niet
+
+![Beoordeling jeugdhulp, Niet aan jou toegewezen, of het nummer bestaat niet](werkplek/jeugd-beoordeling--niet-gevonden.png)
+
+### Documenten jeugdhulp
+
+#### Eén document gedeeld met de ouder, één nog niet
+
+![Documenten jeugdhulp, Eén document gedeeld met de ouder, één nog niet](werkplek/jeugd-documenten--vol.png)
+
+#### Nog geen documenten
+
+![Documenten jeugdhulp, Nog geen documenten](werkplek/jeugd-documenten--leeg.png)
+
+#### Vrijgeven kan niet terug: eerst de vraag
+
+![Documenten jeugdhulp, Vrijgeven kan niet terug: eerst de vraag](werkplek/jeugd-documenten--bevestigen.png)
+
+#### Vrijgegeven aan de ouder die aanvroeg
+
+![Documenten jeugdhulp, Vrijgegeven aan de ouder die aanvroeg](werkplek/jeugd-documenten--vrijgegeven.png)
+
+#### Toevoegen zonder bestand en soort: de fouten bij de velden
+
+![Documenten jeugdhulp, Toevoegen zonder bestand en soort: de fouten bij de velden](werkplek/jeugd-documenten--zonder-invoer.png)
+
+#### Niet aan jou toegewezen, of het nummer bestaat niet
+
+![Documenten jeugdhulp, Niet aan jou toegewezen, of het nummer bestaat niet](werkplek/jeugd-documenten--niet-gevonden.png)
 
 ### Contactmoment
 
@@ -1807,6 +1883,16 @@ Telefoon:
 Laptop:
 
 ![Aanvraag voor jeugdhulp, Voor wie, wat, de hulpvraag en de uiterste beslisdatum (laptop)](portaal/jeugdaanvraag--aanvraag--laptop.png)
+
+#### De gemeente deelde een document (R-042)
+
+Telefoon:
+
+![Aanvraag voor jeugdhulp, De gemeente deelde een document (R-042) (telefoon)](portaal/jeugdaanvraag--met-document--telefoon.png)
+
+Laptop:
+
+![Aanvraag voor jeugdhulp, De gemeente deelde een document (R-042) (laptop)](portaal/jeugdaanvraag--met-document--laptop.png)
 
 #### Bestaat niet, of deze ouder mag nu niet meekijken (404)
 

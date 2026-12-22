@@ -1,10 +1,12 @@
 import { inwoner } from '../../../apps/portaal/src/voorbeelden/ik.ts';
 import { jeugdaanvraag } from '../../../apps/portaal/src/voorbeelden/jeugdaanvraag.ts';
+import { geenJeugddocumenten, jeugddocumenten } from '../../../apps/portaal/src/voorbeelden/jeugddocumenten.ts';
 import { nietGevonden, ok, type Scherm } from '../scherm.ts';
 
 // Eén eigen aanvraag voor jeugdhulp (R-039).
 const adres = `/jeugd/aanvragen/${jeugdaanvraag.id}`;
 const AANVRAAG = `GET /api/portaal/jeugd/aanvragen/${jeugdaanvraag.id}`;
+const DOCUMENTEN = `${AANVRAAG}/documenten`;
 
 export const scherm: Scherm = {
   titel: 'Aanvraag voor jeugdhulp',
@@ -14,8 +16,15 @@ export const scherm: Scherm = {
       naam: 'aanvraag',
       beschrijving: 'Voor wie, wat, de hulpvraag en de uiterste beslisdatum',
       adres,
-      bff: { [AANVRAAG]: ok(jeugdaanvraag) },
-      klaar: (pagina) => pagina.getByRole('heading', { level: 1, name: `Jeugdhulp voor ${jeugdaanvraag.voornaam}` }),
+      bff: { [AANVRAAG]: ok(jeugdaanvraag), [DOCUMENTEN]: ok(geenJeugddocumenten) },
+      klaar: (pagina) => pagina.getByText('Er zijn nog geen documenten met u gedeeld.'),
+    },
+    {
+      naam: 'met-document',
+      beschrijving: 'De gemeente deelde een document (R-042)',
+      adres,
+      bff: { [AANVRAAG]: ok(jeugdaanvraag), [DOCUMENTEN]: ok(jeugddocumenten) },
+      klaar: (pagina) => pagina.getByRole('link', { name: 'Informatie van school' }),
     },
     {
       naam: 'niet-gevonden',

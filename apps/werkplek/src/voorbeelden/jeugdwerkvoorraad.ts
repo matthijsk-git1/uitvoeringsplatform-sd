@@ -18,6 +18,7 @@ export const jeugdwerkvoorraad: Jeugdwerkvoorraad = [
         'De gemeente beslist uiterlijk op 29 maart 2027: acht weken na de aanvraag van 1 februari 2027 (Algemene wet bestuursrecht, art. 4:13).',
     },
     stand: 'in behandeling',
+    taken: ['andere ouder'],
   },
   {
     id: 'JA-1',
@@ -29,6 +30,7 @@ export const jeugdwerkvoorraad: Jeugdwerkvoorraad = [
         'De gemeente beslist uiterlijk op 5 april 2027: acht weken na de aanvraag van 8 februari 2027 (Algemene wet bestuursrecht, art. 4:13).',
     },
     stand: 'toegewezen',
+    taken: [],
   },
   {
     id: 'JA-9',
@@ -39,6 +41,7 @@ export const jeugdwerkvoorraad: Jeugdwerkvoorraad = [
       uitleg: 'De uiterste datum van het besluit is voor deze aanvraag niet te berekenen.',
     },
     stand: 'toegewezen',
+    taken: [],
   },
 ];
 

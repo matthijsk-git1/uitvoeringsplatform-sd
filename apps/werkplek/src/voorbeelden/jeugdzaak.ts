@@ -16,9 +16,59 @@ export const jeugdzaak: Jeugdzaak = {
       'De gemeente beslist uiterlijk op 5 april 2027: acht weken na de aanvraag van 8 februari 2027 (Algemene wet bestuursrecht, art. 4:13).',
   },
   stand: 'toegewezen',
+  taken: [],
   hulpvraag: 'Mijn kind slaapt slecht en wil niet naar school. (synthetisch)',
   kind: { naam: 'Kai Synthetisch', leeftijd: 7 },
   aanvrager: { naam: 'Olga Synthetisch' },
+  gezag: { antwoord: 'eenhoofdig ouderlijk gezag', op: '2027-02-08T09:15:00.000Z' },
+  andereOuder: { nodig: false, houdtTegen: null, uitkomsten: [] },
+  blokkade: null,
 };
 
 export const jeugdzaakInBehandeling: Jeugdzaak = { ...jeugdzaak, stand: 'in behandeling' };
+
+/** Twee ouders hebben samen het gezag, en er is nog niets over de andere ouder vastgelegd. */
+export const jeugdzaakMetAndereOuder: Jeugdzaak = {
+  ...jeugdzaakInBehandeling,
+  gezag: { antwoord: 'gezamenlijk ouderlijk gezag', op: '2027-02-08T09:15:00.000Z' },
+  andereOuder: { nodig: true, houdtTegen: 'andere ouder niet vastgelegd', uitkomsten: [] },
+};
+
+/** Eerst niet bereikt, daarna bezwaar: een taak, en het besluit kan niet worden vastgesteld. */
+export const jeugdzaakMetBezwaar: Jeugdzaak = {
+  ...jeugdzaakMetAndereOuder,
+  taken: ['andere ouder'],
+  andereOuder: {
+    nodig: true,
+    houdtTegen: 'bezwaar van de andere ouder',
+    uitkomsten: [
+      { uitkomst: 'bezwaar', dag: '2027-02-16', manier: 'gesprek', vastgelegdOp: '2027-02-16T13:05:00.000Z' },
+      { uitkomst: 'niet bereikt', dag: '2027-02-11', manier: 'telefoon', vastgelegdOp: '2027-02-11T10:40:00.000Z' },
+    ],
+  },
+};
+
+/** De laatste uitkomst telt: geen bezwaar gebleken, dus niets houdt het besluit tegen. */
+export const jeugdzaakZonderBezwaar: Jeugdzaak = {
+  ...jeugdzaakMetAndereOuder,
+  andereOuder: {
+    nodig: true,
+    houdtTegen: null,
+    uitkomsten: [
+      {
+        uitkomst: 'geen bezwaar gebleken',
+        dag: '2027-02-18',
+        manier: 'telefoon',
+        vastgelegdOp: '2027-02-18T08:30:00.000Z',
+      },
+    ],
+  },
+};
+
+/** De aanvrager is geblokkeerd, en het kind is intussen twaalf. */
+export const jeugdzaakGeblokkeerd: Jeugdzaak = {
+  ...jeugdzaakInBehandeling,
+  taken: ['kind twaalf geworden'],
+  kind: { naam: 'Kai Synthetisch', leeftijd: 12 },
+  blokkade: { reden: 'uitspraak nog niet in de bron', sinds: '2027-02-12T14:20:00.000Z' },
+};

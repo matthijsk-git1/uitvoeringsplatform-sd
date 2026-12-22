@@ -1,12 +1,23 @@
 import { jeugdconsulent } from '../../../apps/werkplek/src/voorbeelden/ik.ts';
-import { jeugdzaak, jeugdzaakInBehandeling } from '../../../apps/werkplek/src/voorbeelden/jeugdzaak.ts';
+import {
+  jeugdzaak,
+  jeugdzaakGeblokkeerd,
+  jeugdzaakInBehandeling,
+  jeugdzaakMetAndereOuder,
+  jeugdzaakMetBezwaar,
+  jeugdzaakZonderBezwaar,
+} from '../../../apps/werkplek/src/voorbeelden/jeugdzaak.ts';
 import { ok, type Scherm } from '../scherm.ts';
 
 // Eén aanvraag voor jeugdhulp, voor de jeugdconsulent bij wie ze ligt (R-041 van jeugd): de hulpvraag, het kind, de
-// ouder die aanvroeg en de beslistermijn. Zonder toegang hetzelfde als bij een nummer dat niet bestaat.
+// ouder die aanvroeg, het gezag en de beslistermijn. Met gezamenlijk gezag legt de consulent vast wat er over de andere ouder
+// bekend is (R-040), en een blokkade houdt de ouder in het portaal tegen (R-039). Zonder toegang hetzelfde als bij een nummer
+// dat niet bestaat.
 
 const ZAAK = `GET /api/jeugd/aanvragen/${jeugdzaak.id}`;
 const ADRES = `/jeugd/aanvragen/${jeugdzaak.id}`;
+const ANDERE_OUDER = `POST /api/jeugd/aanvragen/${jeugdzaak.id}/andere-ouder`;
+const VASTLEGGEN = 'Uitkomst over de andere ouder vastleggen';
 
 export const scherm: Scherm = {
   titel: 'Aanvraag jeugdhulp',
@@ -25,6 +36,71 @@ export const scherm: Scherm = {
       adres: ADRES,
       bff: { [ZAAK]: ok(jeugdzaakInBehandeling) },
       klaar: (pagina) => pagina.getByText('in behandeling', { exact: true }),
+    },
+    {
+      naam: 'andere-ouder-nodig',
+      beschrijving: 'Twee ouders hebben samen het gezag, en er is nog niets over de andere ouder vastgelegd',
+      adres: ADRES,
+      bff: { [ZAAK]: ok(jeugdzaakMetAndereOuder) },
+      klaar: (pagina) => pagina.getByRole('button', { name: VASTLEGGEN }),
+    },
+    {
+      naam: 'andere-ouder-fout',
+      beschrijving: 'Vastleggen zonder dag: de API weigert (422) en dat staat bij het veld',
+      adres: ADRES,
+      bff: {
+        [ZAAK]: ok(jeugdzaakMetAndereOuder),
+        [ANDERE_OUDER]: {
+          status: 422,
+          lichaam: { message: 'dag ontbreekt', error: 'Unprocessable Entity', statusCode: 422, reden: 'dag ontbreekt' },
+        },
+      },
+      async handeling(pagina) {
+        await pagina.getByRole('button', { name: VASTLEGGEN }).click();
+        await pagina.getByRole('radio', { name: 'Niet bereikt' }).check();
+        await pagina.getByRole('radio', { name: 'Telefoon' }).check();
+        await pagina.getByRole('button', { name: 'Vastleggen', exact: true }).click();
+      },
+      klaar: (pagina) => pagina.getByText('Vul de dag van het contact in.'),
+    },
+    {
+      naam: 'andere-ouder-vastgelegd',
+      beschrijving: 'Vastgelegd dat er geen bezwaar is gebleken: niets houdt het besluit nog tegen',
+      adres: ADRES,
+      bff: {
+        [ZAAK]: (eerder) => ok(eerder.includes(ANDERE_OUDER) ? jeugdzaakZonderBezwaar : jeugdzaakMetAndereOuder),
+        [ANDERE_OUDER]: ok({ id: jeugdzaak.id, uitkomst: 'geen bezwaar gebleken' }),
+      },
+      async handeling(pagina) {
+        await pagina.getByRole('button', { name: VASTLEGGEN }).click();
+        await pagina.getByRole('radio', { name: 'Geen bezwaar gebleken' }).check();
+        await pagina.getByLabel('Dag van het contact').fill('2027-02-18');
+        await pagina.getByRole('radio', { name: 'Telefoon' }).check();
+        await pagina.getByRole('button', { name: 'Vastleggen', exact: true }).click();
+      },
+      klaar: (pagina) => pagina.getByText('Geen bezwaar gebleken (telefoon)'),
+    },
+    {
+      naam: 'bezwaar',
+      beschrijving: 'De andere ouder heeft bezwaar: een taak, en elke eerdere uitkomst blijft staan',
+      adres: ADRES,
+      bff: { [ZAAK]: ok(jeugdzaakMetBezwaar) },
+      klaar: (pagina) => pagina.getByText(/^De andere ouder heeft bezwaar\./),
+    },
+    {
+      naam: 'blokkeren',
+      beschrijving: 'De ouder blokkeren: een reden uit een vaste lijst, geen vrije tekst',
+      adres: ADRES,
+      bff: { [ZAAK]: ok(jeugdzaakInBehandeling) },
+      handeling: (pagina) => pagina.getByRole('button', { name: 'Ouder blokkeren' }).click(),
+      klaar: (pagina) => pagina.getByRole('form', { name: 'Ouder blokkeren' }),
+    },
+    {
+      naam: 'geblokkeerd',
+      beschrijving: 'De ouder is geblokkeerd, en het kind is intussen twaalf',
+      adres: ADRES,
+      bff: { [ZAAK]: ok(jeugdzaakGeblokkeerd) },
+      klaar: (pagina) => pagina.getByRole('button', { name: 'Blokkade opheffen' }),
     },
     {
       naam: 'niet-gevonden',

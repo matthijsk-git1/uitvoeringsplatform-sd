@@ -12,6 +12,8 @@ export interface GezagOverKind {
   readonly antwoord: Gezagsantwoord;
   /** Wie het gezag heeft, voor zover de bron personen noemt: één ouder bij eenhoofdig gezag, twee bij gezamenlijk. */
   readonly gezagsdragers: readonly Bsn[];
+  /** Zegt de bron dat dit gezag in onderzoek is? Dan staat het antwoord ter discussie (B-071). */
+  readonly inOnderzoek: boolean;
 }
 
 /** De bron gaf geen antwoord, of niet op tijd. Zonder oorzaak: die kan een BSN bevatten. */

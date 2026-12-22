@@ -39,7 +39,7 @@ const NIET_VASTSTELLEN: Readonly<Record<string, string>> = {
   'gemeente niet ingesteld':
     'Voor deze gemeente is nog niet ingesteld wie namens het college besluit, of met welk mandaatbesluit.',
   'aanvrager niet bevoegd':
-    'De ouder die aanvroeg heeft volgens de gezagsbron nu geen gezag over het kind, of is geblokkeerd.',
+    'De ouder die aanvroeg heeft volgens de gezagsbron nu geen gezag over het kind, het gezag is in onderzoek, of de ouder is geblokkeerd.',
   'kind twaalf geworden':
     'Het kind is twaalf geworden. Deze proof of concept kent alleen besluiten voor kinderen jonger dan twaalf.',
   'gezagsbron niet bereikbaar':

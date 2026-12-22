@@ -804,6 +804,8 @@ export interface JeugdbevoegdheidTabel {
   handeling: string;
   bron: string;
   antwoord: string;
+  /** Zei de bron erbij dat het gezag in onderzoek is (migratie 0051)? Dan nooit `bevoegd`. */
+  in_onderzoek: Generated<boolean>;
   uitkomst: string;
   tijdstip: ColumnType<Date, string, never>;
 }
@@ -1002,4 +1004,5 @@ export interface NagebootsteGezagsbronAanwijzingTabel {
   kind: string;
   antwoord: string;
   gezagsdragers: string[];
+  in_onderzoek: Generated<boolean>;
 }

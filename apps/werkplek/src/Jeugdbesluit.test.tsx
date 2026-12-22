@@ -337,7 +337,10 @@ describe('vaststellen en bekendmaken (R-043)', () => {
   });
 
   it.each([
-    ['aanvrager niet bevoegd', /heeft volgens de gezagsbron nu geen gezag over het kind, of is geblokkeerd\.$/],
+    [
+      'aanvrager niet bevoegd',
+      /heeft volgens de gezagsbron nu geen gezag over het kind, het gezag is in onderzoek, of de ouder is geblokkeerd\.$/,
+    ],
     ['gezagsbron niet bereikbaar', /De gezagsbron antwoordt niet\./],
     ['eigen zaak', /Je hebt dit besluit zelf voorbereid\./],
     ['iets nieuws', /Het besluit kan nu niet worden vastgesteld\.$/],

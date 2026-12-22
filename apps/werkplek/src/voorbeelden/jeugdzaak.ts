@@ -21,7 +21,7 @@ export const jeugdzaak: Jeugdzaak = {
   hulpvraag: 'Mijn kind slaapt slecht en wil niet naar school. (synthetisch)',
   kind: { naam: 'Kai Synthetisch', leeftijd: 7 },
   aanvrager: { naam: 'Olga Synthetisch' },
-  gezag: { antwoord: 'eenhoofdig ouderlijk gezag', op: '2027-02-08T09:15:00.000Z' },
+  gezag: { antwoord: 'eenhoofdig ouderlijk gezag', inOnderzoek: false, op: '2027-02-08T09:15:00.000Z' },
   andereOuder: { nodig: false, houdtTegen: null, uitkomsten: [] },
   blokkade: null,
   woonplaats: { houdtTegen: 'woonplaats niet vastgelegd', vastgelegd: null },
@@ -29,10 +29,16 @@ export const jeugdzaak: Jeugdzaak = {
 
 export const jeugdzaakInBehandeling: Jeugdzaak = { ...jeugdzaak, stand: 'in behandeling' };
 
+/** De bron noemt het gezag, maar zegt erbij dat het in onderzoek is: de ouder kan in het portaal nu niets. */
+export const jeugdzaakInOnderzoek: Jeugdzaak = {
+  ...jeugdzaakInBehandeling,
+  gezag: { antwoord: 'eenhoofdig ouderlijk gezag', inOnderzoek: true, op: '2027-02-16T08:40:00.000Z' },
+};
+
 /** Twee ouders hebben samen het gezag, en er is nog niets over de andere ouder vastgelegd. */
 export const jeugdzaakMetAndereOuder: Jeugdzaak = {
   ...jeugdzaakInBehandeling,
-  gezag: { antwoord: 'gezamenlijk ouderlijk gezag', op: '2027-02-08T09:15:00.000Z' },
+  gezag: { antwoord: 'gezamenlijk ouderlijk gezag', inOnderzoek: false, op: '2027-02-08T09:15:00.000Z' },
   andereOuder: { nodig: true, houdtTegen: 'andere ouder niet vastgelegd', uitkomsten: [] },
 };
 

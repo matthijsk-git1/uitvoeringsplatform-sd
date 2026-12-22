@@ -128,6 +128,7 @@ export async function voegVaststellingToe(trx: Transaction<Schema>, v: Bevoegdhe
       handeling: v.handeling,
       bron: v.bron,
       antwoord: v.antwoord,
+      in_onderzoek: v.inOnderzoek,
       uitkomst: v.uitkomst,
       tijdstip: v.tijdstip,
     })

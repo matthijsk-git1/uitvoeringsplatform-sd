@@ -44,6 +44,8 @@ export interface BekendKind {
 export interface GetoetstKind {
   readonly bsn: Bsn;
   readonly antwoord: Bronantwoord;
+  /** Zei de bron erbij dat het gezag in onderzoek is? */
+  readonly inOnderzoek: boolean;
   readonly bevoegdheid: Bevoegdheid;
   /** Wat de BRP van de eigen gemeente over het kind zegt; undefined als het daar niet staat. */
   readonly gegevens: BrpPersoon | undefined;
@@ -110,14 +112,17 @@ export function oordeelOver(
   /** Geen antwoord over dit kind telt als een bron die zwijgt: dicht bij twijfel. */
   over: GezagOverKind | undefined,
   tijdstip: string,
-): Pick<GetoetstKind, 'antwoord' | 'bevoegdheid'> {
+): Pick<GetoetstKind, 'antwoord' | 'inOnderzoek' | 'bevoegdheid'> {
   const antwoord = over?.antwoord ?? STIL;
+  const inOnderzoek = over?.inOnderzoek ?? false;
   return {
     antwoord,
+    inOnderzoek,
     bevoegdheid: toetsBevoegdheid({
       geblokkeerd,
       antwoord,
       ouderHeeftGezag: over?.gezagsdragers.includes(ouder) ?? false,
+      inOnderzoek,
       geboortedatum: kalenderdatum(geboortedatum),
       dag: dagInNederland(tijdstip),
     }),
@@ -242,7 +247,7 @@ export class KinderenToetsen {
    */
   async legVast(
     opslag: Pick<Jeugdopslag, 'voegVaststellingToe'>,
-    getoetst: Pick<GetoetstKind, 'antwoord' | 'bevoegdheid'>,
+    getoetst: Pick<GetoetstKind, 'antwoord' | 'inOnderzoek' | 'bevoegdheid'>,
     wie: { readonly ouder: string | undefined; readonly jeugdige: string | undefined },
     bij: { readonly aanvraag: string | null; readonly handeling: GetoetsteHandeling; readonly tijdstip: string },
   ): Promise<void> {
@@ -254,6 +259,7 @@ export class KinderenToetsen {
       ...bij,
       bron: this.bron.naam,
       antwoord: getoetst.antwoord,
+      inOnderzoek: getoetst.inOnderzoek,
       uitkomst: getoetst.bevoegdheid.uitkomst,
     });
   }

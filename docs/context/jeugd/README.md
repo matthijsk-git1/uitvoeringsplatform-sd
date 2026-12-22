@@ -1,10 +1,11 @@
 # Context: jeugd (jeugdhulp aanvragen, besluiten en inzetten)
 
-Stand 2026-12-22. De regels R-037 tot en met R-046 staan in `regels.md`, als concept. Er is nog geen goedgekeurde golden
+Stand 2026-12-22. De regels R-037 tot en met R-047 staan in `regels.md`, als concept. Er is nog geen goedgekeurde golden
 case. De module `apps/api/src/jeugd/` bestaat sinds J3: een ouder met gezag vraagt aan en ziet de aanvraag; een ouder zonder
 gezag krijgt niets. Sinds J4 verdeelt een jeugdteamleider de aanvragen en pakt een jeugdconsulent ze op; wie alleen voor de Wmo
 werkt, ziet er niets van. Sinds J5 legt de jeugdconsulent bij gezamenlijk gezag de uitkomst over de andere ouder vast, blokkeert zo
-nodig de aanvrager, beoordeelt en deelt documenten. Dit is de eigen context voor Jeugd, het tweede domein (JB2 in
+nodig de aanvrager, beoordeelt en deelt documenten. Sinds J6 legt hij de woonplaats vast en biedt hij een besluit aan, stelt de
+jeugdbesluitvormer het vast, en leest de ouder het in het portaal. Dit is de eigen context voor Jeugd, het tweede domein (JB2 in
 `docs/ontwerp/plan-jeugd-als-tweede-domein.md`). Ze deelt geen regels met `wmo-melding` en `wmo-aanvraag`.
 
 De route: een ouder met gezag vraagt in het portaal één jeugdhulpvoorziening aan voor een kind onder de twaalf. De
@@ -13,11 +14,11 @@ staat in het plan onder "Grenzen".
 
 | Bestand | Wat erin staat |
 | --- | --- |
-| `regels.md` | De regels R-037 tot en met R-046. De nummers lopen door na `docs/context/archief/regels.md` |
+| `regels.md` | De regels R-037 tot en met R-047. De nummers lopen door na `docs/context/archief/regels.md` |
 | `woordenlijst.md` | De begrippen van deze context, ook voor de code |
-| `wacht-op-plan/` | De concept-cases V-J1 tot en met V-J24; geen golden cases |
+| `wacht-op-plan/` | De concept-cases V-J1 tot en met V-J25; geen golden cases |
 
-De bronnen staan in `docs/bronnen/bronregister.md` (B-024 en B-057 tot en met B-070).
+De bronnen staan in `docs/bronnen/bronregister.md` (B-024 en B-057 tot en met B-072).
 
 ## Hoe verder
 
@@ -26,7 +27,7 @@ De bronnen staan in `docs/bronnen/bronregister.md` (B-024 en B-057 tot en met B-
 3. ADR-0042 en ADR-0043 zijn besloten (2026-12-22). ADR-0044 is een voorstel en vraagt een eigen akkoord. Het
    dreigingsmodel staat in `docs/dreigingsmodel/jeugd.md` (stap J1).
 4. De concept-specificatie `jeugdhulp-aanvragen.feature` (stap J1).
-5. Bouwen: J2 tot en met J5 zijn gebouwd. J6 kan, J7 en J8 na ADR-0044.
+5. Bouwen: J2 tot en met J6 zijn gebouwd. J7 en J8 na ADR-0044.
 
 Sinds J2 bewaakt `apps/api/src/regel-ids.test.ts` de nummers in `regels.md`. De map met golden cases komt in
 `voorbeeldcasussen-dekking.test.ts` zodra Matthijs de eerste case heeft goedgekeurd.

@@ -46,6 +46,12 @@ export function Gezagsgegevens({ zaak }: { zaak: Pick<Jeugdzaak, 'gezag' | 'ande
         <dt>Andere ouder nodig voor het besluit</dt>
         <dd>{nodig ? 'ja' : 'nee'}</dd>
       </dl>
+      {zaak.gezag?.inOnderzoek && (
+        <Paragraph>
+          Dit gezag is volgens de bron in onderzoek. Zolang dat zo is, kan de ouder in het portaal niets voor dit kind,
+          en kan het besluit niet worden vastgesteld.
+        </Paragraph>
+      )}
       {houdtTegen !== null && (
         <Paragraph>
           {HOUDT_TEGEN[houdtTegen]} Het besluit kan pas worden vastgesteld als is vastgelegd dat er geen bezwaar is

@@ -8,6 +8,7 @@ import { leeftijdOp } from './leeftijd.js';
 //   gezagsouder is.
 // - B-067 [F]: de zes antwoorden van de BRP API.
 // - B-058, UAVG art. 5 lid 4 [F]: vanaf twaalf oefent de jeugdige de AVG-rechten ook zelf uit.
+// - B-071 [F]: bij gezag dat in onderzoek is, geeft de BRP API het gezag mét die aanduiding.
 // - Dicht bij twijfel, en alleen kinderen onder de twaalf: eigen productregel [P] (JB4, JB6).
 // Een blokkade gaat voor alles (V-J6). Ze maakt de uitkomst alleen strenger, en de ouder ziet er niets van.
 
@@ -35,13 +36,15 @@ export interface Bevoegdheidsvraag {
   readonly antwoord: Bronantwoord;
   /** Noemt de bron deze ouder als gezagsdrager? */
   readonly ouderHeeftGezag: boolean;
+  /** Zegt de bron dat dit gezag in onderzoek is? Dat telt als twijfel, wat het antwoord ook is. */
+  readonly inOnderzoek: boolean;
   readonly geboortedatum: Kalenderdatum;
   /** De dag van de handeling. */
   readonly dag: Kalenderdatum;
 }
 
 export function toetsBevoegdheid(vraag: Bevoegdheidsvraag): Bevoegdheid {
-  const { geblokkeerd, antwoord, ouderHeeftGezag, geboortedatum, dag } = vraag;
+  const { geblokkeerd, antwoord, ouderHeeftGezag, inOnderzoek, geboortedatum, dag } = vraag;
   const uitkomst = (u: Bevoegdheidsuitkomst, andereOuderNodig = false): Bevoegdheid => ({
     regel: 'R-039',
     uitkomst: u,
@@ -50,7 +53,7 @@ export function toetsBevoegdheid(vraag: Bevoegdheidsvraag): Bevoegdheid {
   if (geblokkeerd) return uitkomst('niet bevoegd');
   if (antwoord === 'bron niet bereikbaar') return uitkomst('bron niet bereikbaar');
   if (leeftijdOp(geboortedatum, dag) >= LEEFTIJDSGRENS) return uitkomst('niet ondersteund');
-  if (!ouderHeeftGezag) return uitkomst('niet bevoegd');
+  if (inOnderzoek || !ouderHeeftGezag) return uitkomst('niet bevoegd');
   if (antwoord === 'eenhoofdig ouderlijk gezag') return uitkomst('bevoegd');
   if (andereOuderNodig(antwoord)) return uitkomst('bevoegd', true);
   return uitkomst('niet bevoegd');

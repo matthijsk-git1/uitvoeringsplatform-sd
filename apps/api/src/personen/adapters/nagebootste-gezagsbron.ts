@@ -14,6 +14,8 @@ export interface Gezagsaanwijzing {
   readonly kind: string;
   readonly antwoord: Gezagsantwoord | 'niet bereikbaar';
   readonly gezagsdragers: readonly string[];
+  /** Zegt de bron erbij dat dit gezag in onderzoek is? */
+  readonly inOnderzoek: boolean;
 }
 
 /** De aanwijzingen van één gemeente; alleen de beheerrol schrijft ze. */
@@ -25,11 +27,13 @@ export const GEZAG_IN_DE_TESTSET: readonly Gezagsaanwijzing[] = [
     kind: TESTKINDEREN.kyona.persoonslijst,
     antwoord: 'eenhoofdig ouderlijk gezag',
     gezagsdragers: [TESTINWONERS.karolien.persoonslijst],
+    inOnderzoek: false,
   },
   {
     kind: TESTKINDEREN.esmee.persoonslijst,
     antwoord: 'gezamenlijk ouderlijk gezag',
     gezagsdragers: [TESTINWONERS.edwina.persoonslijst, TESTINWONERS.ewald.persoonslijst],
+    inOnderzoek: false,
   },
 ];
 
@@ -74,8 +78,8 @@ export class NagebootsteGezagsbron implements Gezagsbron {
     ];
   }
 
-  #alsAntwoord({ kind, antwoord, gezagsdragers }: Gezagsaanwijzing): GezagOverKind {
+  #alsAntwoord({ kind, antwoord, gezagsdragers, inOnderzoek }: Gezagsaanwijzing): GezagOverKind {
     if (antwoord === 'niet bereikbaar') throw new GezagsbronNietBereikbaar();
-    return { kind: bsnVan(kind), antwoord, gezagsdragers: gezagsdragers.map(bsnVan) };
+    return { kind: bsnVan(kind), antwoord, gezagsdragers: gezagsdragers.map(bsnVan), inOnderzoek };
   }
 }

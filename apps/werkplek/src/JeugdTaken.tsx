@@ -22,7 +22,7 @@ export const JEUGDTAAK: Record<Jeugdtaak, { naam: string; uitleg: string }> = {
   'bevoegdheid veranderd': {
     naam: 'Bevoegdheid veranderd',
     uitleg:
-      'De ouder die aanvroeg mocht bij de laatste toets niet meer voor dit kind handelen. Zoek uit wie nu het gezag heeft, en wat dat voor de aanvraag betekent.',
+      'De ouder die aanvroeg mocht bij de laatste toets niet voor dit kind handelen. Bij Gezag staat wat de bron zei. Zoek uit wie nu het gezag heeft, en wat dat voor de aanvraag betekent.',
   },
   'bekendmaking aan de andere ouder': {
     naam: 'Bekendmaking aan de andere ouder',

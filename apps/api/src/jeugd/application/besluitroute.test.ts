@@ -88,6 +88,7 @@ beforeEach(async () => {
             handeling,
             bron: 'test',
             antwoord,
+            inOnderzoek: false,
             uitkomst,
             tijdstip,
           }),
@@ -361,7 +362,7 @@ describe('vaststellen en bekendmaken', () => {
     await expect(stelVast()).resolves.toMatchObject({ id: 'JA-1' });
     // Het besluit ging alleen naar de aanvrager: de consulent beoordeelt of het ook naar de andere ouder moet.
     const taak = 'bekendmaking aan de andere ouder';
-    opslag.gezag['p-ouder p-kind'] = { antwoord: 'gezamenlijk ouderlijk gezag', op: nu };
+    opslag.gezag['p-ouder p-kind'] = { antwoord: 'gezamenlijk ouderlijk gezag', inOnderzoek: false, op: nu };
     expect((await zaken.inzien(JASMIJN, 'JA-1')).taken).toEqual([taak]);
     nu = '2027-03-16T10:00:00.000Z';
     expect(await voorbereiden.sluitTaakAf(JASMIJN, 'JA-1', taak)).toEqual({ id: 'JA-1', taak });

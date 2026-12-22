@@ -52,7 +52,7 @@ let berichten: Jeugdberichten;
 
 const drager = (...accounts: ('karolien' | 'karel')[]) => accounts.map((a) => TESTINWONERS[a].persoonslijst);
 const zeg = (antwoord: Gezagsaanwijzing['antwoord'], ...accounts: ('karolien' | 'karel')[]) => {
-  aanwijzing = { kind: KIND, antwoord, gezagsdragers: drager(...accounts) };
+  aanwijzing = { kind: KIND, antwoord, gezagsdragers: drager(...accounts), inOnderzoek: false };
 };
 const persoonsrij = (id: string, wie: 'karolien' | 'karel' | 'kyona'): NieuwePersoon => {
   const p = wie === 'kyona' ? KYONA : TESTINWONERS[wie];
@@ -407,6 +407,7 @@ describe('jeugdhulp aanvragen', () => {
         handeling: 'aanvragen',
         bron: 'nagebootste gezagsbron',
         antwoord: 'eenhoofdig ouderlijk gezag',
+        inOnderzoek: false,
         uitkomst: 'bevoegd',
         tijdstip: nu,
       },
@@ -475,6 +476,25 @@ describe('jeugdhulp aanvragen', () => {
     expect(opslag.aanvragen).toHaveLength(mag ? 1 : 0);
     expect(opslag.personen).toHaveLength(mag ? 2 : 0);
     if (!mag) expect(regels().at(-1)?.handeling).toBe('aanvragen geweigerd');
+  });
+
+  it('V-J25: is het gezag in onderzoek, dan mag het niet, ook al noemt de bron deze ouder; daarna weer wel', async () => {
+    const sleutel = await sleutelVanKyona();
+    zeg('eenhoofdig ouderlijk gezag', 'karolien');
+    const { id } = await aanvragen.vraagAan(KAROLIEN, invoer(sleutel));
+    aanwijzing = { ...aanwijzing!, inOnderzoek: true };
+
+    await expect(eigen.inzien(KAROLIEN, id)).rejects.toBeInstanceOf(NietBeschikbaar);
+    await expect(aanvragen.vraagAan(KAROLIEN, invoer(sleutel))).rejects.toBeInstanceOf(NietBeschikbaar);
+    expect(await kinderen.toon(KAROLIEN)).toEqual([]);
+    expect(opslag.vaststellingen.at(-1)).toMatchObject({
+      antwoord: 'eenhoofdig ouderlijk gezag',
+      inOnderzoek: true,
+      uitkomst: 'niet bevoegd',
+    });
+
+    aanwijzing = { ...aanwijzing!, inOnderzoek: false };
+    await expect(eigen.inzien(KAROLIEN, id)).resolves.toMatchObject({ id });
   });
 
   it('de tabel hierboven noemt elk antwoord van de bron', () => {

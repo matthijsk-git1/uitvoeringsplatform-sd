@@ -8,7 +8,6 @@ import {
   type UitkomstOverDeAndereOuder,
 } from '../domain/andere-ouder.js';
 import type { Besluitstand } from '../domain/besluit.js';
-import type { Bronantwoord } from '../domain/bevoegdheid.js';
 import type { Blokkade } from '../domain/blokkade.js';
 import { leeftijdOp } from '../domain/leeftijd.js';
 import { type Jeugdtaak, openTaken } from '../domain/taken.js';
@@ -25,7 +24,12 @@ import {
   JeugdaanvraagNietGevonden,
   type Jeugdmedewerker,
 } from './jeugdmedewerker.js';
-import type { JeugdaanvraagMetToewijzing, Jeugdwerkopslag, Jeugdwerktransacties } from './jeugdwerkopslag.js';
+import type {
+  JeugdaanvraagMetToewijzing,
+  Jeugdwerkopslag,
+  Jeugdwerktransacties,
+  LaatsteGezag,
+} from './jeugdwerkopslag.js';
 
 // R-041 Behandelen (docs/context/jeugd/regels.md): de jeugdconsulent ziet en behandelt alleen de aanvragen die nu aan hem
 // zijn toegewezen. Rol, doel en toewijzing samen, bij elk verzoek opnieuw en in dezelfde transactie als het werk. Elke
@@ -55,8 +59,8 @@ export interface JeugdzaakVoorDeConsulent extends JeugdwerkRegel {
   readonly hulpvraag: string;
   readonly kind: { readonly naam: string; readonly leeftijd: number | null };
   readonly aanvrager: { readonly naam: string };
-  /** Wat de bron het laatst over de aanvrager zei, bij een handeling van die ouder; null als ze nog nooit antwoordde. */
-  readonly gezag: { readonly antwoord: Bronantwoord; readonly op: string } | null;
+  /** Wat de bron het laatst over dit gezag zei; null als ze nog nooit antwoordde. */
+  readonly gezag: LaatsteGezag | null;
   readonly andereOuder: {
     /** Is er voor het besluit een uitkomst nodig (R-040)? */
     readonly nodig: boolean;

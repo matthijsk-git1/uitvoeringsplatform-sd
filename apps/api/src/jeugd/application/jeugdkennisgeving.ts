@@ -55,7 +55,7 @@ export async function magNogZien(
   nieuwId: () => string,
 ): Promise<'ja' | 'nee' | 'onbekend'> {
   const over = await gezagVolgens(bron, gemeente, bericht.bsnJeugdige);
-  const { antwoord, bevoegdheid } = oordeelOver(bericht.bsnOuder, bericht, over, tijdstip);
+  const { antwoord, inOnderzoek, bevoegdheid } = oordeelOver(bericht.bsnOuder, bericht, over, tijdstip);
   await opslag.voegVaststellingToe({
     id: `JV-${nieuwId()}`,
     ouder: bericht.ouder,
@@ -65,6 +65,7 @@ export async function magNogZien(
     tijdstip,
     bron: bron.naam,
     antwoord,
+    inOnderzoek,
     uitkomst: bevoegdheid.uitkomst,
   });
   if (bevoegdheid.uitkomst === 'bron niet bereikbaar') return 'onbekend';

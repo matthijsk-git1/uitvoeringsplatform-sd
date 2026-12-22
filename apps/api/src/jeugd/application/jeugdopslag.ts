@@ -51,6 +51,8 @@ export interface Bevoegdheidsvaststelling {
   /** Welke bron het zei (dreigingsmodel `jeugd.md` JG-R2). */
   readonly bron: string;
   readonly antwoord: Bronantwoord;
+  /** Zei de bron erbij dat het gezag in onderzoek is? */
+  readonly inOnderzoek: boolean;
   readonly uitkomst: Bevoegdheidsuitkomst;
   /** ISO-tijdstip. */
   readonly tijdstip: string;

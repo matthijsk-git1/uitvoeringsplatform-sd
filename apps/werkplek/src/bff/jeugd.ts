@@ -58,6 +58,8 @@ export const gezagSchema = z
       'niet te bepalen',
       'tijdelijk geen gezag',
     ]),
+    /** Zei de bron erbij dat het gezag in onderzoek is? Dan mag de ouder in het portaal nu niets (R-039). */
+    inOnderzoek: z.boolean(),
     op: z.string(),
   })
   .strict()

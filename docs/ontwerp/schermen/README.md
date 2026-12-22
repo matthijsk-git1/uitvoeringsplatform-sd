@@ -714,6 +714,10 @@ Is de Chromium van Playwright daar een andere versie dan het pakket vraagt, kies
 
 ![Aanvraag jeugdhulp, Opgepakt: in behandeling, zonder knop](werkplek/jeugd-aanvraag--in-behandeling.png)
 
+#### De bron zegt dat het gezag in onderzoek is: de ouder kan in het portaal niets, en de consulent ziet waarom
+
+![Aanvraag jeugdhulp, De bron zegt dat het gezag in onderzoek is: de ouder kan in het portaal niets, en de consulent ziet waarom](werkplek/jeugd-aanvraag--gezag-in-onderzoek.png)
+
 #### Twee ouders hebben samen het gezag, en er is nog niets over de andere ouder vastgelegd
 
 ![Aanvraag jeugdhulp, Twee ouders hebben samen het gezag, en er is nog niets over de andere ouder vastgelegd](werkplek/jeugd-aanvraag--andere-ouder-nodig.png)

@@ -16,6 +16,14 @@ import type { Bevoegdheidsvaststelling, Jeugdaanvraag } from './jeugdopslag.js';
 // Poort naar de tabellen van Jeugd voor de medewerkers (R-041; ADR-0042, optie 1A). Los van die van de ouder: wat de
 // portaalroutes gebruiken, kan geen werkvoorraad lezen. Alleen lezen en toevoegen.
 
+/** Wat de bron het laatst over dit gezag zei, en of ze erbij zei dat het in onderzoek is. */
+export interface LaatsteGezag {
+  readonly antwoord: Bronantwoord;
+  readonly inOnderzoek: boolean;
+  /** ISO-tijdstip. */
+  readonly op: string;
+}
+
 /** Een aanvraag met wie haar nu heeft; null als ze nog niet is toegewezen. */
 export interface JeugdaanvraagMetToewijzing extends Jeugdaanvraag {
   readonly toewijzing: HuidigeToewijzing | null;
@@ -148,9 +156,7 @@ export interface Jeugdwerkopslag {
   voegToewijzingToe(toewijzing: NieuweToewijzing): Promise<void>;
   voegOppakkingToe(aanvraag: string, nummer: number, tijdstip: string): Promise<void>;
   /** Het laatste antwoord van de bron over dit gezag; een keer dat ze zweeg, telt niet. */
-  laatsteAntwoordOverGezag(
-    wie: OuderEnKind,
-  ): Promise<{ readonly antwoord: Bronantwoord; readonly op: string } | undefined>;
+  laatsteAntwoordOverGezag(wie: OuderEnKind): Promise<LaatsteGezag | undefined>;
   /** Elke uitkomst over de andere ouder bij deze aanvraag. */
   uitkomstenAndereOuder(aanvraag: string): Promise<readonly UitkomstRij[]>;
   voegUitkomstAndereOuderToe(uitkomst: NieuweUitkomst): Promise<void>;

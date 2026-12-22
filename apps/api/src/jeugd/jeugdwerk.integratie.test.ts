@@ -280,7 +280,7 @@ describe('behandelen en verdelen op een echte database', () => {
       await gezag.legAndereOuderVast(JASMIJN, aanvraag, { uitkomst: 'bezwaar', dag: '2027-02-12', manier: 'e-mail' });
 
       expect(await zaken.inzien(JASMIJN, aanvraag)).toMatchObject({
-        gezag: { antwoord: 'gezamenlijk ouderlijk gezag', op: '2027-02-09T09:15:00.000Z' },
+        gezag: { antwoord: 'gezamenlijk ouderlijk gezag', inOnderzoek: false, op: '2027-02-09T09:15:00.000Z' },
         andereOuder: {
           nodig: true,
           houdtTegen: 'bezwaar van de andere ouder',

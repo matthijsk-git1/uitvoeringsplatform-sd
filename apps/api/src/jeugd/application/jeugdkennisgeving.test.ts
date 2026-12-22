@@ -101,7 +101,7 @@ beforeEach(() => {
 });
 
 const zeg = (antwoord: Gezagsaanwijzing['antwoord'], ...dragers: string[]) => {
-  gezag = { kind: kyona.persoonslijst, antwoord, gezagsdragers: dragers };
+  gezag = { kind: kyona.persoonslijst, antwoord, gezagsdragers: dragers, inOnderzoek: false };
 };
 /** De taken van de consulent die uit deze vaststellingen volgen. */
 const taken = () =>
@@ -149,6 +149,20 @@ describe('de mail bij een bericht van Jeugd (ADR-0031, aanvulling 2026-12-22)', 
     expect(mails).toEqual([]);
     expect(pogingen.map((p) => [p.uitkomst, p.reden])).toEqual([['niet verstuurd', 'niet meer bevoegd']]);
     expect(vaststellingen.map((v) => v.uitkomst)).toEqual(['niet bevoegd']);
+    expect(taken()).toEqual(['bevoegdheid veranderd']);
+  });
+
+  it('V-J25: is het gezag in onderzoek, dan gaat er geen mail en krijgt de consulent een taak', async () => {
+    gezag = {
+      kind: kyona.persoonslijst,
+      antwoord: 'eenhoofdig ouderlijk gezag',
+      gezagsdragers: [karolien.persoonslijst],
+      inOnderzoek: true,
+    };
+    await kennisgever.ronde(VLIETDORP, EEN_MINUUT_LATER);
+    expect(mails).toEqual([]);
+    expect(pogingen.map((p) => p.reden)).toEqual(['niet meer bevoegd']);
+    expect(vaststellingen.map((v) => [v.inOnderzoek, v.uitkomst])).toEqual([[true, 'niet bevoegd']]);
     expect(taken()).toEqual(['bevoegdheid veranderd']);
   });
 

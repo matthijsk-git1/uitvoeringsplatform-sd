@@ -128,7 +128,7 @@ function opslagIn(trx: Transaction<Schema>, gemeente: GemeenteId): Jeugdwerkopsl
     laatsteAntwoordOverGezag: async ({ ouder, jeugdige }) => {
       const rij = await trx
         .selectFrom('jeugdbevoegdheid')
-        .select(['antwoord', 'tijdstip'])
+        .select(['antwoord', 'in_onderzoek', 'tijdstip'])
         .where('ouder', '=', ouder)
         .where('jeugdige', '=', jeugdige)
         .where('antwoord', '<>', 'bron niet bereikbaar')
@@ -136,7 +136,13 @@ function opslagIn(trx: Transaction<Schema>, gemeente: GemeenteId): Jeugdwerkopsl
         .orderBy('id', 'desc')
         .limit(1)
         .executeTakeFirst();
-      return rij && { antwoord: uitLijst(GEZAGSANTWOORDEN, rij.antwoord), op: rij.tijdstip.toISOString() };
+      return (
+        rij && {
+          antwoord: uitLijst(GEZAGSANTWOORDEN, rij.antwoord),
+          inOnderzoek: rij.in_onderzoek,
+          op: rij.tijdstip.toISOString(),
+        }
+      );
     },
     uitkomstenAndereOuder: async (aanvraag) =>
       (

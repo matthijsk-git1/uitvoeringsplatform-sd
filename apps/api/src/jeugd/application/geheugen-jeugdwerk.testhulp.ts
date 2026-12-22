@@ -3,7 +3,6 @@ import { MeldingBezet } from '../../bezet/melding-bezet.js';
 import type { GemeenteId } from '../../gemeente/gemeente.js';
 import { kalenderdatum } from '../../kalender/domain/kalenderdatum.js';
 import type { PersoonInHetKort } from '../../personen/application/personenopslag.js';
-import type { Bronantwoord } from '../domain/bevoegdheid.js';
 import { GETOETSTE_GEMEENTEHANDELINGEN } from '../domain/taken.js';
 import type { Jeugddocument } from './jeugddocument.js';
 import type { Jeugdbericht } from './jeugdbericht.js';
@@ -17,6 +16,7 @@ import type {
   NieuweToewijzing,
   NieuweUitkomst,
   OuderEnKind,
+  LaatsteGezag,
 } from './jeugdwerkopslag.js';
 
 /** Een aanvraag jeugdhulp met verzonnen inhoud. */
@@ -57,7 +57,7 @@ export class GeheugenJeugdwerk implements Jeugdwerktransacties {
     mandaatbesluit: 'Mandaatbesluit 2027 (synthetisch)',
   };
   /** Wat de bron het laatst zei, per ouder en kind ("p-ouder p-kind"). */
-  gezag: Record<string, { antwoord: Bronantwoord; op: string }> = {};
+  gezag: Record<string, LaatsteGezag> = {};
   teams: { gemeente: string; id: string; naam: string; leiders: string[]; consulenten: string[] }[] = [];
   namen: Record<string, string> = {};
   personen: Record<string, PersoonInHetKort> = {};

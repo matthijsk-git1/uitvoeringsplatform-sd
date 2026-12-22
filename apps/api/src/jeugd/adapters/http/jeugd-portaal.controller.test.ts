@@ -154,7 +154,9 @@ describe('/portaal/jeugd', () => {
       await vraag(`/aanvragen/${id}`, elders),
       await vraag('/aanvragen', elders, aanvraag(sleutel)),
     ];
-    aanwijzingen = [{ kind: TESTKINDEREN.kyona.persoonslijst, antwoord: 'niet bereikbaar', gezagsdragers: [] }];
+    aanwijzingen = [
+      { kind: TESTKINDEREN.kyona.persoonslijst, antwoord: 'niet bereikbaar', gezagsdragers: [], inOnderzoek: false },
+    ];
     weigeringen.push(await vraag(`/aanvragen/${id}`, token), await vraag('/aanvragen', token, aanvraag(sleutel)));
 
     for (const { status, body } of weigeringen)

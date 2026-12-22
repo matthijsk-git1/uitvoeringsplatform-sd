@@ -40,13 +40,13 @@ export async function zetJeugdteam(beheer: Kysely<Schema>): Promise<void> {
 export async function laatGezagsbronZeggen(
   beheer: Kysely<Schema>,
   kind: string,
-  zegt?: Pick<Gezagsaanwijzing, 'antwoord' | 'gezagsdragers'>,
+  zegt?: Pick<Gezagsaanwijzing, 'antwoord' | 'gezagsdragers'> & Partial<Pick<Gezagsaanwijzing, 'inOnderzoek'>>,
 ): Promise<void> {
   await beheer.transaction().execute(async (trx) => {
     await trx.deleteFrom('nagebootste_gezagsbron_aanwijzing').where('kind', '=', kind).execute();
     if (zegt === undefined) return;
-    await sql`insert into nagebootste_gezagsbron_aanwijzing (kind, antwoord, gezagsdragers)
-      values (${kind}, ${zegt.antwoord}, ${[...zegt.gezagsdragers]})`.execute(trx);
+    await sql`insert into nagebootste_gezagsbron_aanwijzing (kind, antwoord, gezagsdragers, in_onderzoek)
+      values (${kind}, ${zegt.antwoord}, ${[...zegt.gezagsdragers]}, ${zegt.inOnderzoek ?? false})`.execute(trx);
   });
 }
 

@@ -4,6 +4,7 @@ import {
   jeugdzaakGeblokkeerd,
   jeugdzaakInAndereGemeente,
   jeugdzaakInBehandeling,
+  jeugdzaakInOnderzoek,
   jeugdzaakMetAndereOuder,
   jeugdzaakMetBezwaar,
   jeugdzaakMetWoonplaats,
@@ -43,6 +44,14 @@ export const scherm: Scherm = {
       adres: ADRES,
       bff: { [ZAAK]: ok(jeugdzaakInBehandeling) },
       klaar: (pagina) => pagina.getByText('in behandeling', { exact: true }),
+    },
+    {
+      naam: 'gezag-in-onderzoek',
+      beschrijving:
+        'De bron zegt dat het gezag in onderzoek is: de ouder kan in het portaal niets, en de consulent ziet waarom',
+      adres: ADRES,
+      bff: { [ZAAK]: ok(jeugdzaakInOnderzoek) },
+      klaar: (pagina) => pagina.getByText(/^Dit gezag is volgens de bron in onderzoek\./),
     },
     {
       naam: 'andere-ouder-nodig',

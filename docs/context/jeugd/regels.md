@@ -5,7 +5,7 @@ regel-ID. De nummers lopen door na die van `docs/context/archief/regels.md` (R-0
 
 Stand 2026-12-22: concept. Gebouwd zijn R-037 tot en met R-043 en R-047 (J3 tot en met J6), behalve wat bij het verzenden van de toewijzing hoort; R-044 tot en met R-046 nog niet. De tekst volgt de besluiten JB1 tot en met JB7 in
 `docs/ontwerp/plan-jeugd-als-tweede-domein.md` (akkoord van Matthijs op 2026-12-22). De concept-cases V-J1 tot en met
-V-J24 staan in `wacht-op-plan/`. Waar deze regels een bestaande regel raken (R-005, R-023, R-034 en R-036), verandert
+V-J25 staan in `wacht-op-plan/`. Waar deze regels een bestaande regel raken (R-005, R-023, R-034 en R-036), verandert
 die tekst pas in de pull request van de bouwstap.
 
 Geldigheid, voor alle regels hieronder: [A] de regel geldt in het product vanaf de dag dat hij gebouwd is. De
@@ -88,12 +88,13 @@ Labels: [F] feit met bron, [P] voorstel of eigen productregel, [A] aanname, [Q] 
 - Bron:
   - B-057, BW art. 1:245 [F]: een minderjarige staat onder gezag; dat is ouderlijk gezag of voogdij, en wie het heeft,
     vertegenwoordigt het kind. Art. 1:253i lid 1 en 3 [F]: samen, of alleen als er één gezagsouder is.
-  - B-067 [F]: de BRP API geeft per kind één van zes antwoorden over het gezag.
+  - B-067 [F]: de BRP API geeft per kind één van zes antwoorden over het gezag. B-071 [F]: is dat gezag in onderzoek, dan geeft ze
+    het toch, met die aanduiding erbij.
   - B-058, UAVG art. 5 lid 4 [F]: onder twaalf oefent de wettelijk vertegenwoordiger de AVG-rechten uit; van twaalf tot
     zestien kan de jeugdige het zelf én de vertegenwoordiger ook.
   - B-057 art. 1:377c [F]: een ouder zonder gezag krijgt desgevraagd belangrijke informatie, met uitzonderingen.
   - B-020, AVG art. 5 lid 1 onder c en f, en art. 32 [F]: niet meer gegevens dan nodig, en passend beveiligd.
-  - Opnieuw toetsen bij elke handeling, dicht bij twijfel, de blokkade en de grens van twaalf jaar: eigen productregel
+  - Opnieuw toetsen bij elke handeling, dicht bij twijfel (ook bij gezag in onderzoek, akkoord van Matthijs op 2026-12-22), de blokkade en de grens van twaalf jaar: eigen productregel
     [P] (JB4, JB6).
 - Geldig: zie boven.
 - Regel:
@@ -103,9 +104,10 @@ Labels: [F] feit met bron, [P] voorstel of eigen productregel, [A] aanname, [Q] 
     1. er geldt een blokkade voor deze ouder en dit kind: niet bevoegd;
     2. de bron antwoordt niet: niet bevoegd, met de uitkomst `bron niet bereikbaar`;
     3. het kind is twaalf of ouder op de dag van de handeling: niet ondersteund;
-    4. `eenhoofdig ouderlijk gezag` en deze ouder heeft het: bevoegd;
-    5. `gezamenlijk ouderlijk gezag` en deze ouder is een van de twee: bevoegd, met R-040 voor het besluit;
-    6. elk ander antwoord (`gezamenlijk gezag`, `voogdij`, `niet te bepalen`, `tijdelijk geen gezag`), of gezag van
+    4. de bron zegt dat het gezag in onderzoek is, wat het antwoord ook is: niet bevoegd;
+    5. `eenhoofdig ouderlijk gezag` en deze ouder heeft het: bevoegd;
+    6. `gezamenlijk ouderlijk gezag` en deze ouder is een van de twee: bevoegd, met R-040 voor het besluit;
+    7. elk ander antwoord (`gezamenlijk gezag`, `voogdij`, `niet te bepalen`, `tijdelijk geen gezag`), of gezag van
        iemand anders: niet bevoegd in het portaal.
   - Opnieuw getoetst wordt bij: de kinderen tonen, aanvragen, instemmen, de zaak, een bericht of een document openen,
     een document downloaden, vaststellen, elke poging om te mailen en elke poging om de toewijzing te verzenden.
@@ -142,12 +144,14 @@ Labels: [F] feit met bron, [P] voorstel of eigen productregel, [A] aanname, [Q] 
   - De taak `bevoegdheid veranderd` volgt uit de laatste toets bij een handeling van de gemeente. De consulent sluit haar zelf af, omdat
     het systeem niet ziet wat hij deed; mislukt een latere toets, dan is er een nieuwe taak.
   - Zwijgt de bron of is het kind twaalf, dan ontstaat deze taak niet: het eerste gaat over, het tweede heeft een eigen taak.
-- Concept-cases: V-J1, V-J3 tot en met V-J8, V-J15, V-J17, V-J24.
+  - Of het gezag in onderzoek was, staat bij de vaststelling. De consulent en de jeugdbesluitvormer zien het bij het gezag; de ouder krijgt
+    hetzelfde antwoord als altijd. Het besluit kan dan niet worden vastgesteld.
+- Concept-cases: V-J1, V-J3 tot en met V-J8, V-J15, V-J17, V-J24, V-J25.
 - Code: `namens` in de audit in `apps/api/src/audit/audittrail.ts` en migratie `0043-namens-in-audit` (J2). De poort in
   `apps/api/src/personen/application/gezagsbron.ts`, de regel in `apps/api/src/jeugd/domain/bevoegdheid.ts` en de toets bij elke
   handeling in `jeugd/application/kinderen-toetsen.ts` (J3). De blokkade in
   `jeugd/domain/blokkade.ts` en `application/gezag-behandelen.ts`, de taken in `jeugd/domain/taken.ts`, migratie `0047-jeugd-andere-ouder`
-  (J5). De taak `bevoegdheid veranderd` en de toets bij het vaststellen en mailen (J6): `jeugd/domain/taken.ts`, `KinderenToetsen.vanDeAanvrager`
+  (J5). De taak `bevoegdheid veranderd` en de toets bij het vaststellen en mailen (J6): `jeugd/domain/taken.ts`, `KinderenToetsen.vanDeAanvrager`; gezag in onderzoek: migratie `0051-gezag-in-onderzoek`
   en `application/jeugdkennisgeving.ts`. De toets bij het verzenden: nog niet gebouwd (J8).
 
 ## R-040 De andere ouder met gezag

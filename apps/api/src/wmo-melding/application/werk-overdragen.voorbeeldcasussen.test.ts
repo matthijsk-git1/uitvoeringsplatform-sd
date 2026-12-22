@@ -7,7 +7,7 @@ import { RollenGuard } from '../../authenticatie/guards.js';
 import type { Gebruiker } from '../../authenticatie/token-controle.js';
 import { parseGemeente } from '../../gemeente/gemeente.js';
 import { alsHttpFout, statusVoorWeigering, WerkvoorraadController } from '../adapters/http/werkvoorraad.controller.js';
-import { kalenderdatum } from '../domain/kalenderdatum.js';
+import { kalenderdatum } from '../../kalender/domain/kalenderdatum.js';
 import { bepaalOnderzoekstermijn } from '../domain/onderzoekstermijn.js';
 import { taakVan } from '../domain/taak.js';
 import type { Teamrol } from '../domain/team.js';

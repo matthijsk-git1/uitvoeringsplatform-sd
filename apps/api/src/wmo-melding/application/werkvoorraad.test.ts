@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { AuditRegel } from '../../audit/audittrail.js';
 import { type GemeenteId, parseGemeente } from '../../gemeente/gemeente.js';
-import { kalenderdatum } from '../domain/kalenderdatum.js';
+import { kalenderdatum } from '../../kalender/domain/kalenderdatum.js';
 import { MeldingInzien, MeldingNietGevonden } from './melding-inzien.js';
 import type { MeldingGegevens } from './poorten.js';
 import { GeenConsulent, WerkvoorraadBekijken } from './werkvoorraad-bekijken.js';

@@ -71,7 +71,9 @@ interface Schema {
   contactmomentmelding: { contactmoment: string; melding: string };
   verdeelregel: { id: string; versie: number; team: string; soort: string };
   verdeelregel_wijk: { regel: string; versie: number; wijkcode: string; consulent: string };
-  team: { id: string; naam: string };
+  /** Zonder domein is een team van de Wmo (migratie 0044, ADR-0042). */
+  team: { id: string; naam: string; domein?: string };
+  gemeente_instelling: { jeugdteam: string | null };
   teamlid: { team: string; medewerker: string; rol: string };
   medewerker: { id: string; weergavenaam: string };
   /** De geschiedenis van migratie 0026; alleen de beheerrol leest ze (ADR-0035, BE-T2). */
@@ -300,6 +302,20 @@ export async function deelDocumentAlsTestgegeven(gemeente: string, melding: stri
     .insertInto('documentvrijgave')
     .values({ document: id, vrijgegeven_door: 'testgegevens', tijdstip: '2026-10-30T10:00:00.000Z' })
     .execute();
+}
+
+/**
+ * Het Jeugdteam waar een aanvraag voor jeugdhulp terechtkomt (R-037 van jeugd): zonder dat team weigert de API de
+ * aanvraag (422). Als beheerrol en herhaalbaar; het team blijft staan, voor een volgende test die Jeugd nodig heeft.
+ */
+export async function stelJeugdteamInAlsTestgegeven(gemeente: string): Promise<void> {
+  const db = alsBeheerder(gemeentecode(gemeente));
+  await db
+    .insertInto('team')
+    .values({ id: 'jeugd', naam: 'Team Jeugd', domein: 'jeugd' })
+    .onConflict((c) => c.column('id').doNothing())
+    .execute();
+  await db.updateTable('gemeente_instelling').set({ jeugdteam: 'jeugd' }).execute();
 }
 
 /** Wat `zetGedeeldVerslagKlaar` erbij zet: alleen het verslag, een open correctieverzoek, of een verwerkt verzoek. */

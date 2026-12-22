@@ -1,4 +1,4 @@
-import type { Kalenderdatum } from '../../wmo-melding/domain/kalenderdatum.js';
+import type { Kalenderdatum } from '../../kalender/domain/kalenderdatum.js';
 import { type BewaringVanZaak, GEEN_CATEGORIE } from './bewaartermijn.js';
 
 // R-035 De vernietigingslijst en de controle (docs/context/archief/regels.md).

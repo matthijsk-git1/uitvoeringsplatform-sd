@@ -30,6 +30,8 @@ export interface Personenopslag {
   voegToe(persoon: NieuwePersoon): Promise<void>;
   /** Het BSN van een persoon, of null (een persoon zonder BSN). */
   bsnVan(persoon: string): Promise<Bsn | null>;
+  /** De voornamen, om een kind aan te duiden voor de eigen ouder (R-037 van jeugd); null als ze onbekend zijn. */
+  voornamenVan(persoon: string): Promise<string | null>;
 }
 
 /**

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { kalenderdatum } from './kalenderdatum.js';
+import { kalenderdatum } from '../../kalender/domain/kalenderdatum.js';
 import { aanvragenMogelijk, toetsReactie } from './reactie.js';
 
 describe('R-015 de reactie op het verslag (besluiten-briefing-d.md punt 4 en 12)', () => {

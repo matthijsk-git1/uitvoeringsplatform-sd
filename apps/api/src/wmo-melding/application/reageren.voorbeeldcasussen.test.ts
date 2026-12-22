@@ -4,7 +4,7 @@ import { type GemeenteId, parseGemeente } from '../../gemeente/gemeente.js';
 import { parseBsn } from '../../personen/domain/koppelen.js';
 import { TESTBSN_A, TESTBSN_B } from '../../testhulp/bsn.testhulp.js';
 import { statusVoorWeigering } from '../adapters/http/werkvoorraad.controller.js';
-import { kalenderdatum } from '../domain/kalenderdatum.js';
+import { kalenderdatum } from '../../kalender/domain/kalenderdatum.js';
 import { LETTERS, type Onderwerp } from '../domain/verslag.js';
 import { EigenVerslagInzien } from './eigen-verslag-inzien.js';
 import { EigenZaakInzien, type PortaalLezer } from './eigen-zaak-inzien.js';

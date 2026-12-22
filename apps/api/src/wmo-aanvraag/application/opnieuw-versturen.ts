@@ -1,7 +1,7 @@
 import type { AuditRegel } from '../../audit/audittrail.js';
 import type { Brp } from '../../personen/application/brp.js';
 import { parseBsn } from '../../personen/domain/koppelen.js';
-import { auditInNieuweTransactie, metAuditBijBezet } from '../../wmo-melding/application/melding-bezet.js';
+import { auditInNieuweTransactie, metAuditBijBezet } from '../../bezet/melding-bezet.js';
 import { MeldingNietGevonden } from '../../wmo-melding/application/melding-inzien.js';
 import { magBehandelen, type Medewerker } from '../../wmo-melding/application/poorten.js';
 import type { Doel } from '../../autorisatie/domain/doel.js';

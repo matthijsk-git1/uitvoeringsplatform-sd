@@ -1,0 +1,140 @@
+import { fireEvent, render, screen, within } from '@testing-library/react';
+import { beforeEach, describe, expect, it } from 'vitest';
+import { App } from './App';
+import { gebruikNepBff } from './test/nep-bff';
+import { jeugdhulpAangevraagd } from './voorbeelden/jeugdhulp-aangevraagd';
+import { eenKind, geenKinderen } from './voorbeelden/kinderen';
+
+// Jeugdhulp aanvragen voor een kind (`/jeugd/aanvragen`, R-037 en R-038).
+
+const bff = gebruikNepBff();
+const KINDEREN = 'GET /api/portaal/jeugd/kinderen';
+const AANVRAGEN = 'POST /api/portaal/jeugd/aanvragen';
+const HULPVRAAG = 'Mijn kind slaapt slecht. (synthetisch)';
+
+function opAanvragen(kinderen: unknown = eenKind) {
+  window.history.replaceState({}, '', '/jeugd/aanvragen');
+  bff.routes[KINDEREN] = () => ({ status: 200, lichaam: kinderen });
+  render(<App />);
+}
+
+const verstuur = () => fireEvent.click(screen.getByRole('button', { name: 'Aanvraag versturen' }));
+
+async function vulInEnVerstuur() {
+  fireEvent.click(await screen.findByRole('radio', { name: 'Kyona (7 jaar)' }));
+  fireEvent.change(screen.getByRole('textbox', { name: 'Waar heeft uw kind hulp bij nodig?' }), {
+    target: { value: `  ${HULPVRAAG}  ` },
+  });
+  verstuur();
+}
+
+const verstuurd = () => bff.verzoeken.filter((v) => v.methode === 'POST');
+
+describe('jeugdhulp aanvragen voor een kind (R-037)', () => {
+  beforeEach(() => bff.ingelogd());
+
+  it('een ouder die mag: het kind, de hulpvraag en de keuze voor berichten; daarna de ontvangstbevestiging (R-038)', async () => {
+    bff.routes[AANVRAGEN] = () => ({ status: 201, lichaam: jeugdhulpAangevraagd });
+    opAanvragen();
+
+    await vulInEnVerstuur();
+
+    expect(await screen.findByRole('heading', { level: 1, name: 'Uw aanvraag is ontvangen' })).toBeTruthy();
+    expect(screen.getByText('ambulante jeugdhulp voor Kyona')).toBeTruthy();
+    expect(screen.getByText('16 november 2026')).toBeTruthy();
+    expect(screen.getByText('11 januari 2027')).toBeTruthy();
+    const { beslissing, vertrouwenspersoon, acuteNood } = jeugdhulpAangevraagd.ontvangstbevestiging;
+    for (const { uitleg } of [beslissing, vertrouwenspersoon, acuteNood]) expect(screen.getByText(uitleg)).toBeTruthy();
+    expect(screen.getByRole('link', { name: 'Bekijk uw aanvraag' }).getAttribute('href')).toBe('/jeugd/aanvragen/JA-1');
+    const [verzoek] = verstuurd();
+    expect(verzoek?.headers.get('X-Werkplek')).toBe('1');
+    expect(JSON.parse(verzoek?.lichaam ?? '{}')).toEqual({
+      kind: eenKind[0]?.sleutel,
+      voorziening: 'jeugdhulp-ambulant',
+      hulpvraag: HULPVRAAG,
+      instemmingPortaal: false,
+    });
+  });
+
+  it('het vakje aangekruist: de instemming gaat mee (Awb art. 2:8)', async () => {
+    bff.routes[AANVRAGEN] = () => ({ status: 201, lichaam: jeugdhulpAangevraagd });
+    opAanvragen();
+
+    fireEvent.click(
+      await screen.findByRole('checkbox', { name: 'Ik ontvang berichten over deze aanvraag via dit portaal' }),
+    );
+    await vulInEnVerstuur();
+
+    await screen.findByRole('heading', { level: 1, name: 'Uw aanvraag is ontvangen' });
+    expect(JSON.parse(verstuurd()[0]?.lichaam ?? '{}')).toMatchObject({ instemmingPortaal: true });
+  });
+
+  it('zonder keuze en zonder hulpvraag: twee fouten bij de velden, en geen verzoek', async () => {
+    opAanvragen();
+    await screen.findByRole('group', { name: 'Voor wie vraagt u hulp?' });
+
+    verstuur();
+
+    expect(screen.getByText('Kies voor wie u hulp vraagt.')).toBeTruthy();
+    expect(screen.getByText('Vul in waar uw kind hulp bij nodig heeft.')).toBeTruthy();
+    expect(verstuurd()).toEqual([]);
+  });
+
+  it('een te lange hulpvraag: een fout bij het veld, en geen verzoek', async () => {
+    opAanvragen();
+    fireEvent.click(await screen.findByRole('radio', { name: 'Kyona (7 jaar)' }));
+    fireEvent.change(screen.getByRole('textbox'), { target: { value: 'a'.repeat(4001) } });
+
+    verstuur();
+
+    expect(screen.getByText('Uw tekst is te lang. Gebruik hoogstens 4000 tekens.')).toBeTruthy();
+    expect(verstuurd()).toEqual([]);
+  });
+
+  it('geen kind in de lijst: geen formulier en geen reden, wel waar de ouder terecht kan', async () => {
+    opAanvragen(geenKinderen);
+
+    const mededeling = await screen.findByRole('status');
+    expect(within(mededeling).getByText('U kunt nu niet via dit portaal jeugdhulp aanvragen.')).toBeTruthy();
+    expect(within(mededeling).getByText(/contact op met de gemeente/)).toBeTruthy();
+    expect(screen.queryByRole('button', { name: 'Aanvraag versturen' })).toBeNull();
+    expect(screen.queryByText(/gezag/)).toBeNull();
+  });
+
+  it('de API weigert bij het versturen (404): hetzelfde scherm als zonder kind', async () => {
+    bff.routes[AANVRAGEN] = () => ({ status: 404 });
+    opAanvragen();
+
+    await vulInEnVerstuur();
+
+    expect(await screen.findByText('U kunt nu niet via dit portaal jeugdhulp aanvragen.')).toBeTruthy();
+    expect(screen.queryByText(/Kyona/)).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Aanvraag versturen' })).toBeNull();
+  });
+
+  it.each([
+    [422, undefined, /Bij uw gemeente kunt u nog geen jeugdhulp aanvragen/],
+    [503, { 'Retry-After': '2' }, /Het portaal is even bezet. Uw aanvraag is niet verstuurd; probeer het over 2 sec/],
+    [500, undefined, /Uw aanvraag kon niet worden verstuurd/],
+  ])(
+    'een fout bij het versturen (%i): een melding, en wat is ingevuld blijft staan',
+    async (status, headers, tekst) => {
+      bff.routes[AANVRAGEN] = () => ({ status, ...(headers ? { headers } : {}) });
+      opAanvragen();
+
+      await vulInEnVerstuur();
+
+      expect((await screen.findByRole('alert')).textContent).toMatch(tekst);
+      expect(screen.getByRole<HTMLTextAreaElement>('textbox').value).toContain(HULPVRAAG);
+    },
+  );
+
+  it('de lijst kon niet worden opgehaald: een fout, en niet "u kunt niet aanvragen"', async () => {
+    window.history.replaceState({}, '', '/jeugd/aanvragen');
+    bff.routes[KINDEREN] = () => ({ status: 500 });
+    render(<App />);
+
+    expect((await screen.findByRole('alert')).textContent).toMatch(/konden niet worden opgehaald/);
+    expect(screen.queryByRole('status')).toBeNull();
+  });
+});

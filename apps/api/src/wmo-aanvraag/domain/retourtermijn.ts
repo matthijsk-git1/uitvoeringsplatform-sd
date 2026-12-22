@@ -1,5 +1,5 @@
-import { eersteWerkdagVanaf, geenWerkdagVolgensAtw } from '../../wmo-melding/domain/feestdagen.js';
-import { type Kalenderdatum, plusDagen } from '../../wmo-melding/domain/kalenderdatum.js';
+import { eersteWerkdagVanaf, geenWerkdagVolgensAtw } from '../../kalender/domain/feestdagen.js';
+import { type Kalenderdatum, plusDagen } from '../../kalender/domain/kalenderdatum.js';
 
 // R-032 De retourtermijn (docs/context/wmo-aanvraag/regels.md).
 // - [F] B-002, iWmo 3.2 OP090: op elk bericht volgt binnen drie werkdagen na ontvangst een retourbericht; wie het

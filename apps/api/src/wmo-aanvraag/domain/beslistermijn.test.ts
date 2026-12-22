@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { BuitenFeestdagentabel, geenWerkdagVolgensAtw } from '../../wmo-melding/domain/feestdagen.js';
-import { type Kalenderdatum, kalenderdatum, plusDagen } from '../../wmo-melding/domain/kalenderdatum.js';
+import { BuitenFeestdagentabel, geenWerkdagVolgensAtw } from '../../kalender/domain/feestdagen.js';
+import { type Kalenderdatum, kalenderdatum, plusDagen } from '../../kalender/domain/kalenderdatum.js';
 import { aanvraagdatumUit, toetsDagVanOntvangst } from './aanvraagdatum.js';
 import { bepaalBeslistermijn, binnenBeslistermijn } from './beslistermijn.js';
 

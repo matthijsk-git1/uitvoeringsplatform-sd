@@ -354,7 +354,8 @@ const auditVan = async (objectId: string) =>
 describe('de tabellen van een zaak (migratie 0039)', () => {
   it('elke tabel die naar een melding of een persoon verwijst, mag de vernietiger verwijderen', async () => {
     // De vreemde sleutels zijn `no action`: een tabel zonder het recht laat het vernietigen mislukken. Een contactmoment
-    // is geen deel van een zaak (R-034): een persoon met een contactmoment blijft, dus die tabel hoort er niet bij.
+    // is geen deel van een zaak (R-034): een persoon met een contactmoment blijft, dus die tabel hoort er niet bij. Ook de
+    // tabellen van Jeugd niet: kent Jeugd de persoon, dan blijft hij (ADR-0042, optie 4A; R-046 van jeugd).
     const { rows } = await sql<{ tabel: string }>`
       with recursive afhankelijk as (
         select c.conrelid as tabel from pg_constraint c
@@ -365,6 +366,7 @@ describe('de tabellen van een zaak (migratie 0039)', () => {
       )
       select distinct a.tabel::regclass::text as tabel from afhankelijk a
       where a.tabel <> 'contactmoment'::regclass
+        and a.tabel::regclass::text not like 'jeugd%'
         and not has_table_privilege('vernietiger_vlietdorp', a.tabel, 'DELETE')
       order by 1`.execute(vd);
 

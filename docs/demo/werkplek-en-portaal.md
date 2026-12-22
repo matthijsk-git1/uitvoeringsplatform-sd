@@ -204,6 +204,21 @@ Ook te zien:
   keuzevakje; daarna kan het besluit wel worden bekendgemaakt.
 - **Heuvelstad toetst niet:** Iris biedt aan "om vast te stellen" en Hanna (besluitvormer) stelt vast zonder toets.
 
+### Jeugdhulp aanvragen voor een kind (portaal)
+
+Een ouder met gezag en een ouder zonder, naast elkaar (R-037 tot en met R-039 in `docs/context/jeugd/regels.md`; ADR-0043). Kies in het portaal steeds
+Vlietdorp.
+
+1. Log in als `karolien`. Onder **Jeugdhulp voor uw kind** op Mijn zaken staat **Jeugdhulp aanvragen**. Ze ziet Kyona (7 jaar): volgens de
+   nagebootste gezagsbron heeft Karolien als enige het gezag.
+2. Kies Kyona, beschrijf wat er speelt en verstuur. De ontvangstbevestiging noemt de uiterste beslisdatum: acht weken na vandaag, of
+   de eerstvolgende werkdag (R-038). **Bekijk uw aanvraag** toont haar terug.
+3. Log uit en log in als `karel`, de andere ouder, zonder gezag. **Jeugdhulp aanvragen** zegt alleen "U kunt nu niet via dit portaal jeugdhulp
+   aanvragen." Het adres van de aanvraag van Karolien geeft "Aanvraag niet gevonden", hetzelfde als een nummer dat niet bestaat.
+
+De behandeling bij de gemeente, het bericht en het besluit zijn nog niet gebouwd (J4 tot en met J6). In de audit staat wel elke poging, met
+`namens` als de gemeente het kind kent.
+
 ### Bewaren en vernietigen (werkplek, portaal en de opdrachtregel)
 
 Na de bekendmaking hierboven is de zaak van Kees afgerond met een toekenning. Daarmee heeft ze een categorie uit het

@@ -461,7 +461,7 @@ geval "rij zonder bestand" fout "rij voor 0003-weg.md, maar dat bestand bestaat 
 echo "== Feestdagentabel op tijd aangevuld (#505)"
 tabel() { # inhoud van GEDEKTE_JAREN
   nieuw
-  printf 'export const GEDEKTE_JAREN: readonly number[] = %s;\n' "$1" | schrijf apps/api/src/wmo-melding/domain/feestdagen.ts
+  printf 'export const GEDEKTE_JAREN: readonly number[] = %s;\n' "$1" | schrijf apps/api/src/kalender/domain/feestdagen.ts
 }
 feestdagen() { # vandaag, [vlag]
   env CONTROLE_VANDAAG="$1" GITHUB_OUTPUT="$map/uit" node scripts/ci/controleer-feestdagentabel.mjs "${@:2}"

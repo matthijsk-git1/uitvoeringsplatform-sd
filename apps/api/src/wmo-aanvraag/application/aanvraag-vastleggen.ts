@@ -2,7 +2,7 @@ import type { AuditRegel } from '../../audit/audittrail.js';
 import { OngeldigeInvoer } from '../../wmo-melding/application/melding-herverdelen.js';
 import type { MeldingGegevens } from '../../wmo-melding/application/poorten.js';
 import { eindeOnderzoekstermijn } from '../../wmo-melding/application/werkvoorraad-regel.js';
-import { type Kalenderdatum, kalenderdatum } from '../../wmo-melding/domain/kalenderdatum.js';
+import { type Kalenderdatum, kalenderdatum } from '../../kalender/domain/kalenderdatum.js';
 import { meldingsdatumUit } from '../../wmo-melding/domain/meldingsdatum.js';
 import {
   aanvragenMogelijkOp,

@@ -13,7 +13,7 @@ import type {
 } from '../../application/poorten.js';
 import { parseStatus, type Status } from '../../domain/status.js';
 import { alsRetourtaak, alsTaaksoort, TAAKSOORTEN } from '../../domain/taak.js';
-import { vertaalLockTimeout } from './lock-timeout.js';
+import { vertaalLockTimeout } from '../../../bezet/lock-timeout.js';
 
 export interface MeldingRecord {
   id: string;

@@ -1,0 +1,72 @@
+import { describe, expect, it } from 'vitest';
+import { kalenderdatum } from '../../kalender/domain/kalenderdatum.js';
+import { GEZAGSANTWOORDEN } from '../../personen/domain/gezag.js';
+import { type Bevoegdheidsvraag, toetsBevoegdheid } from './bevoegdheid.js';
+import { leeftijdOp } from './leeftijd.js';
+
+// R-039 (docs/context/jeugd/regels.md), concept-cases V-J3, V-J4, V-J7 en V-J8. Kai is geboren op 2016-05-01.
+const KAI = kalenderdatum('2016-05-01');
+const vraag = (anders: Partial<Bevoegdheidsvraag>): Bevoegdheidsvraag => ({
+  antwoord: 'eenhoofdig ouderlijk gezag',
+  ouderHeeftGezag: true,
+  geboortedatum: KAI,
+  dag: kalenderdatum('2027-02-08'),
+  ...anders,
+});
+
+describe('toetsBevoegdheid (R-039)', () => {
+  it('V-J3, 1: eenhoofdig gezag bij deze ouder is bevoegd', () => {
+    expect(toetsBevoegdheid(vraag({}))).toEqual({ regel: 'R-039', uitkomst: 'bevoegd', andereOuderNodig: false });
+  });
+
+  it('V-J3, 2: gezamenlijk ouderlijk gezag is bevoegd, en het besluit vraagt een uitkomst over de andere ouder', () => {
+    expect(toetsBevoegdheid(vraag({ antwoord: 'gezamenlijk ouderlijk gezag' }))).toEqual({
+      regel: 'R-039',
+      uitkomst: 'bevoegd',
+      andereOuderNodig: true,
+    });
+  });
+
+  it.each(['gezamenlijk gezag', 'voogdij', 'niet te bepalen', 'tijdelijk geen gezag'] as const)(
+    'V-J3, 3 tot en met 6: %s is niet bevoegd in het portaal, ook als de bron deze persoon noemt',
+    (antwoord) => {
+      expect(toetsBevoegdheid(vraag({ antwoord })).uitkomst).toBe('niet bevoegd');
+      expect(toetsBevoegdheid(vraag({ antwoord, ouderHeeftGezag: false })).uitkomst).toBe('niet bevoegd');
+    },
+  );
+
+  it('V-J3, 7 en V-J7: bij elk antwoord is een ouder die de bron niet noemt, niet bevoegd', () => {
+    for (const antwoord of GEZAGSANTWOORDEN) {
+      expect(toetsBevoegdheid(vraag({ antwoord, ouderHeeftGezag: false })), antwoord).toEqual({
+        regel: 'R-039',
+        uitkomst: 'niet bevoegd',
+        andereOuderNodig: false,
+      });
+    }
+  });
+
+  it('V-J4: de bron antwoordt niet: niet bevoegd, met de eigen uitkomst; ook als het kind twaalf is', () => {
+    expect(toetsBevoegdheid(vraag({ antwoord: 'bron niet bereikbaar' })).uitkomst).toBe('bron niet bereikbaar');
+    expect(
+      toetsBevoegdheid(vraag({ antwoord: 'bron niet bereikbaar', dag: kalenderdatum('2028-05-01') })).uitkomst,
+    ).toBe('bron niet bereikbaar');
+  });
+
+  it('V-J8: op de dag dat het kind twaalf wordt, is het niet ondersteund; de dag ervoor nog wel', () => {
+    expect(toetsBevoegdheid(vraag({ dag: kalenderdatum('2028-04-30') })).uitkomst).toBe('bevoegd');
+    expect(toetsBevoegdheid(vraag({ dag: kalenderdatum('2028-05-01') })).uitkomst).toBe('niet ondersteund');
+  });
+});
+
+describe('leeftijdOp', () => {
+  it.each([
+    ['2016-05-01', '2027-04-30', 10],
+    ['2016-05-01', '2027-05-01', 11],
+    ['2016-02-29', '2027-02-28', 10],
+    ['2016-02-29', '2027-03-01', 11],
+    ['2016-02-29', '2028-02-29', 12],
+    ['2027-03-01', '2027-02-28', -1],
+  ])('geboren op %s, op %s: %i', (geboren, dag, jaren) => {
+    expect(leeftijdOp(kalenderdatum(geboren), kalenderdatum(dag))).toBe(jaren);
+  });
+});

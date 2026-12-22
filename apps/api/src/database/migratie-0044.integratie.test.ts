@@ -102,7 +102,10 @@ describe('migratie 0044: een team hoort bij één domein', () => {
         .values({ id: `${ID}-j`, naam: 'Proef Jeugd', domein: 'jeugd' })
         .execute();
       expect(await foutVan(trx, () => m0044.down(trx))).toContain('teams van een ander domein');
-      await sql`delete from team where domein <> 'wmo' and id = ${`${ID}-j`}`.execute(trx);
+      // Een andere test kan een Jeugdteam met aanvragen hebben achtergelaten (LES-0011); alleen binnen deze transactie weg.
+      await sql`truncate jeugdbevoegdheid, jeugdbetrokkenheid, jeugdaanvraag`.execute(trx);
+      await sql`update gemeente_instelling set jeugdteam = null`.execute(trx);
+      await sql`delete from team where domein <> 'wmo'`.execute(trx);
       await m0044.down(trx);
       await m0044.down(trx);
       expect(await foutVan(trx, () => sql`select domein from team limit 1`.execute(trx))).toContain('domein');

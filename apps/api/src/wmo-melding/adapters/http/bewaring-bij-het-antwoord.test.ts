@@ -15,7 +15,7 @@ import type { MeldingOppakken } from '../../application/melding-oppakken.js';
 import type { TeamwerkvoorraadBekijken } from '../../application/teamwerkvoorraad-bekijken.js';
 import type { WerkOverdragen } from '../../application/werk-overdragen.js';
 import type { WerkvoorraadBekijken } from '../../application/werkvoorraad-bekijken.js';
-import { kalenderdatum } from '../../domain/kalenderdatum.js';
+import { kalenderdatum } from '../../../kalender/domain/kalenderdatum.js';
 import { DocumentenController } from './documenten.controller.js';
 import { PortaalController } from './portaal.controller.js';
 import { WerkvoorraadController } from './werkvoorraad.controller.js';

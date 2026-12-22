@@ -4,6 +4,7 @@ import { Paragraph } from '@nl-design-system-candidate/paragraph-react/css';
 import { Mededeling } from '@uitvoeringsplatform/design-system/mededeling';
 import { useEffect, useState } from 'react';
 import { type EigenMelding, haalEigenMeldingen } from './bff';
+import { JeugdaanvragenLijst } from './JeugdaanvragenLijst';
 import { datum, datumOfOnbekend } from './opmaak';
 
 // P3 Mijn zaak, eenvoudige vorm (ADR-0026): de meldingen waarin u cliënt bent, met status en de
@@ -57,6 +58,7 @@ export function MijnZakenScherm() {
           ))}
         </ul>
       )}
+      <JeugdaanvragenLijst />
     </>
   );
 }

@@ -10,7 +10,7 @@ import { TESTBSN_A, TESTBSN_B, vrijeTestnummers } from '../testhulp/bsn.testhulp
 import { MeldingOpslag } from '../wmo-melding/adapters/database/melding-opslag.js';
 import { PortaalOpslag } from '../wmo-melding/adapters/database/portaal-opslag.js';
 import { RaadplegingenOpslag } from '../wmo-melding/adapters/database/raadplegingen-opslag.js';
-import { MeldingBezet } from '../wmo-melding/application/melding-bezet.js';
+import { MeldingBezet } from '../bezet/melding-bezet.js';
 import { MeldingNietGevonden } from '../wmo-melding/application/melding-inzien.js';
 import { AanvraagOpslag } from './adapters/database/aanvraag-opslag.js';
 import { AanvraagRegistreren } from './application/aanvraag-registreren.js';

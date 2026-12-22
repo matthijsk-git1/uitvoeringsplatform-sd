@@ -6,7 +6,6 @@ import { DOMEINEN, type Domein } from './autorisatie/domain/doelomschrijving.js'
 // De grens tussen de domeinen (ADR-0042, optie 1A; dreigingsmodel `jeugd.md` JG-I6): code van het ene domein importeert
 // niets van het andere en noemt geen tabel van het andere. Beide kanten. De gedeelde modules (audit, archief, beheer,
 // personen, autorisatie) en de samenstelling in app.module.ts vallen erbuiten: die kennen de domeinen wel.
-// De module `jeugd` komt in stap J3; tot dan toetst deze test de regel zelf op verzonnen bestanden.
 
 const MODULES: Readonly<Record<Domein, readonly string[]>> = {
   wmo: ['wmo-melding', 'wmo-aanvraag'],
@@ -32,6 +31,7 @@ const GEDEELDE_TABELLEN = [
   'vernietigingsoordeel',
   'vernietigingsverklaring',
   'te_vernietigen_object',
+  'nagebootste_gezagsbron_aanwijzing',
 ];
 
 const hier = import.meta.dirname;
@@ -93,6 +93,8 @@ describe('de grens tussen de domeinen (ADR-0042)', () => {
   it('de tabellen en de modules van de Wmo zijn gevonden, en elke gedeelde tabel bestaat', () => {
     expect(tabellen).toContain('melding');
     expect(bestandenVan('wmo').length).toBeGreaterThan(50);
+    expect(tabellen).toContain('jeugdaanvraag');
+    expect(bestandenVan('jeugd').length).toBeGreaterThan(10);
     expect(GEDEELDE_TABELLEN.filter((t) => !tabellen.includes(t))).toEqual([]);
   });
 

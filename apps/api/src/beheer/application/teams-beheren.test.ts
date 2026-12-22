@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it } from 'vitest';
 import { type GemeenteId, parseGemeente } from '../../gemeente/gemeente.js';
-import { MeldingBezet } from '../../wmo-melding/application/melding-bezet.js';
+import { MeldingBezet } from '../../bezet/melding-bezet.js';
 import { GeheugenBeheeropslag } from './geheugen-beheeropslag.testhulp.js';
 import type { Beheerder } from './poorten.js';
 import { BEHEER_VELDEN, BeheerGeweigerd, GeenBeheerder, NietGevonden, TeamsBeheren } from './teams-beheren.js';

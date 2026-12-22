@@ -1,3 +1,4 @@
+import { JEUGD_DOELEN } from '../../jeugd/domain/jeugd-doelen.js';
 import { WMO_DOELEN } from '../../wmo-melding/domain/wmo-doelen.js';
 import type { Doelomschrijving } from './doelomschrijving.js';
 import { GEDEELDE_DOELEN } from './gedeelde-doelen.js';
@@ -10,6 +11,10 @@ import { GEDEELDE_DOELEN } from './gedeelde-doelen.js';
 // De gesloten lijst: de gedeelde doelen en die van elk domein (ADR-0042, optie 3A). Een nieuw domein voegt hier zijn eigen
 // lijst toe. De audit en de use cases kennen alleen deze optelsom.
 
-export const DOELEN = [...GEDEELDE_DOELEN, ...WMO_DOELEN] as const satisfies readonly Doelomschrijving[];
+export const DOELEN = [
+  ...GEDEELDE_DOELEN,
+  ...WMO_DOELEN,
+  ...JEUGD_DOELEN,
+] as const satisfies readonly Doelomschrijving[];
 
 export type Doel = (typeof DOELEN)[number]['code'];

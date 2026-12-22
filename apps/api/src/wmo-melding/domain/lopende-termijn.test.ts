@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { kalenderdatum } from './kalenderdatum.js';
+import { kalenderdatum } from '../../kalender/domain/kalenderdatum.js';
 import { bepaalLopendeTermijn } from './lopende-termijn.js';
 import { sorteerWerkvoorraad } from './werkvoorraad-volgorde.js';
 

@@ -48,12 +48,17 @@ export type Pagina =
   | { soort: 'correctie'; id: string; correctie: string }
   | { soort: 'berichten' }
   | { soort: 'raadplegingen' }
+  | { soort: 'jeugdhulp aanvragen' }
+  | { soort: 'jeugdaanvraag'; id: string }
   | { soort: 'bericht'; id: string };
 
 export function paginaUitPad(pad: string): Pagina {
   if (/^\/melden\/?$/.test(pad)) return { soort: 'melden' };
   if (/^\/berichten\/?$/.test(pad)) return { soort: 'berichten' };
   if (/^\/raadplegingen\/?$/.test(pad)) return { soort: 'raadplegingen' };
+  if (/^\/jeugd\/aanvragen\/?$/.test(pad)) return { soort: 'jeugdhulp aanvragen' };
+  const jeugdaanvraag = /^\/jeugd\/aanvragen\/([^/]+)\/?$/.exec(pad)?.[1];
+  if (jeugdaanvraag) return { soort: 'jeugdaanvraag', id: decodeURIComponent(jeugdaanvraag) };
   const bericht = /^\/berichten\/([^/]+)\/?$/.exec(pad)?.[1];
   if (bericht) return { soort: 'bericht', id: decodeURIComponent(bericht) };
   const correctie = /^\/meldingen\/([^/]+)\/correcties\/([^/]+)\/?$/.exec(pad);

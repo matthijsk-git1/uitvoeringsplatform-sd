@@ -1,5 +1,5 @@
-import { eersteWerkdagVanaf, type GeenWerkdag, geenWerkdagVolgensAtw } from './feestdagen.js';
-import { type Kalenderdatum, plusDagen } from './kalenderdatum.js';
+import { eersteWerkdagVanaf, type GeenWerkdag, geenWerkdagVolgensAtw } from '../../kalender/domain/feestdagen.js';
+import { type Kalenderdatum, plusDagen } from '../../kalender/domain/kalenderdatum.js';
 
 // R-001 (aanvulling) Wettelijke plangelegenheid (docs/context/wmo-melding/regels.md;
 // besluiten-briefing-b.md, vraag 1).

@@ -1,6 +1,6 @@
 import type { TermijnstatusBeslistermijn } from '../../wmo-aanvraag/domain/termijnstatus-beslistermijn.js';
-import { binnenDeTabel, BuitenFeestdagentabel, uitlegBuitenDeTabel } from '../domain/feestdagen.js';
-import { type Kalenderdatum, kalenderdatum } from '../domain/kalenderdatum.js';
+import { binnenDeTabel, BuitenFeestdagentabel, uitlegBuitenDeTabel } from '../../kalender/domain/feestdagen.js';
+import { type Kalenderdatum, kalenderdatum } from '../../kalender/domain/kalenderdatum.js';
 import { bepaalLopendeTermijn, looptBeslistermijn, type NaamLopendeTermijn } from '../domain/lopende-termijn.js';
 import { meldingsdatumUit } from '../domain/meldingsdatum.js';
 import { bepaalOnderzoekstermijn } from '../domain/onderzoekstermijn.js';

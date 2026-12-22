@@ -1,6 +1,6 @@
 import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
-import { kalenderdatum, weekdag } from './wmo-melding/domain/kalenderdatum.js';
+import { kalenderdatum, weekdag } from './kalender/domain/kalenderdatum.js';
 
 // De cases van stap 10, GC-172 tot en met GC-191 (plan-stap-10.md stap A3), noemen datums met een weekdag, en datums
 // die uit R-034 volgen: de vroegste dag van vernietigen is dezelfde dag en maand, vijftien jaar na de laatste

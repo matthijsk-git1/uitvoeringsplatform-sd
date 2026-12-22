@@ -1,4 +1,4 @@
-import { type Kalenderdatum, kalenderdatum } from '../../wmo-melding/domain/kalenderdatum.js';
+import { type Kalenderdatum, kalenderdatum } from '../../kalender/domain/kalenderdatum.js';
 import { type AanvragenMogelijk, aanvragenMogelijk } from '../../wmo-melding/domain/reactie.js';
 import { toetsDagVanOntvangst } from './aanvraagdatum.js';
 import { bepaalBeslistermijn } from './beslistermijn.js';

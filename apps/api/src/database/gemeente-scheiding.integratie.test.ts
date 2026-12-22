@@ -453,6 +453,21 @@ describe('audittrail is append-only (afgedwongen door de database)', () => {
     ['een AGB-code wijzigen', sql`update aanbieder set agb_code = '00000009'`],
     ['een productcode wijzigen', sql`update voorziening_product set code = 'X'`],
     ['de gemeentecode wijzigen', sql`update gemeente_instelling set gemeentecode = '0000'`],
+    // ADR-0042, migratie 0045: Jeugd groeit alleen, en wat de nagebootste gezagsbron zegt schrijft alleen de beheerrol.
+    ['een aanvraag jeugdhulp wijzigen (R-037 van jeugd)', sql`update jeugdaanvraag set hulpvraag = 'x'`],
+    ['een aanvraag jeugdhulp verwijderen', sql`delete from jeugdaanvraag`],
+    ['een betrokkene bij Jeugd wijzigen', sql`update jeugdbetrokkenheid set persoon = 'x'`],
+    [
+      'een vaststelling van bevoegdheid wijzigen (R-039 van jeugd)',
+      sql`update jeugdbevoegdheid set uitkomst = 'bevoegd'`,
+    ],
+    ['een vaststelling van bevoegdheid verwijderen', sql`delete from jeugdbevoegdheid`],
+    [
+      'een aanwijzing voor de nagebootste gezagsbron toevoegen',
+      sql`insert into nagebootste_gezagsbron_aanwijzing (kind, antwoord) values ('Lg99_999', 'voogdij')`,
+    ],
+    ['een aanwijzing voor de nagebootste gezagsbron wijzigen', sql`delete from nagebootste_gezagsbron_aanwijzing`],
+    ['een ander Jeugdteam instellen', sql`update gemeente_instelling set jeugdteam = null`],
     ['een tabel aanmaken', sql`create table indringer (id int)`],
   ])('de app-rol mag geen %s', async (_omschrijving, opdracht) => {
     await expect(opdracht.execute(databases.voor(vlietdorp))).rejects.toThrow(/permission denied/);

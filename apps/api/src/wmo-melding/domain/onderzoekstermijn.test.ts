@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { BuitenFeestdagentabel } from './feestdagen.js';
-import { kalenderdatum } from './kalenderdatum.js';
+import { BuitenFeestdagentabel } from '../../kalender/domain/feestdagen.js';
+import { kalenderdatum } from '../../kalender/domain/kalenderdatum.js';
 import { meldingsdatumUit } from './meldingsdatum.js';
 import { bepaalOnderzoekstermijn } from './onderzoekstermijn.js';
 

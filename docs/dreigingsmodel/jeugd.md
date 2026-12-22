@@ -1,7 +1,8 @@
 # Dreigingsmodel: jeugd
 
 Stand 2026-12-22, bij ADR-0042 en ADR-0043 (besloten) en ADR-0044 (voorgesteld) en de regels R-037 tot en met R-046
-(`docs/context/jeugd/regels.md`). **Er is nog niets gebouwd:** elke maatregel is een voorstel [P], met de stap erbij uit
+(`docs/context/jeugd/regels.md`). Een maatregel met
+"gebouwd" bij de stap staat in de code met een test; elke andere is een voorstel [P], met de stap erbij uit
 `docs/ontwerp/plan-jeugd-als-tweede-domein.md`.
 
 Methode: STRIDE per vertrouwensgrens. Wat al in `portaal.md`, `documenten.md`, `kennisgeving.md`, `besluit.md`, `ketenbericht.md`,
@@ -31,32 +32,34 @@ voorstel, [A] aanname, [Q] open vraag.
 
 | # | Grens | Dreiging | Maatregel [P] | Stap | Test |
 | --- | --- | --- | --- | --- | --- |
-| JG-S1 | G1 | Iemand doet zich voor als vertegenwoordiger | De gezagsbron beslist, niet wat de ouder invult; geen veld voor een BSN | J3 | V-J3, V-J5; een extra veld geeft 400 |
-| JG-S2 | G1 | Een sleutel van een kind wordt door een ander gebruikt of nagerekend | HMAC met een geheim, gebonden aan ouder en gemeente; altijd een verse toets | J3 | sleutel van O bij Z; zelfde kind in een andere gemeente |
+| JG-S1 | G1 | Iemand doet zich voor als vertegenwoordiger | De gezagsbron beslist, niet wat de ouder invult; geen veld voor een BSN | J3, gebouwd | V-J3, V-J5; een extra veld geeft 400 |
+| JG-S2 | G1 | Een sleutel van een kind wordt door een ander gebruikt of nagerekend | HMAC met een geheim, gebonden aan ouder en gemeente; altijd een verse toets | J3, gebouwd | sleutel van O bij Z; zelfde kind in een andere gemeente |
 | JG-S3 | G5 | Een vals of verwisseld retourbericht | Koppelen op identificatie, afzender en gemeente; anders negeren met een auditregel | J8 | V-J19; retour van een andere aanbieder |
 | JG-T1 | G3 | Een medewerker blokkeert een ouder of legt "geen bezwaar" vast zonder contact | Reden, dag en manier verplicht; rij blijft; besluitvormer ziet ze | J5 | V-J6, V-J10 |
 | JG-T2 | G3 | Voorbereider stelt zelf vast | Weigeren op de versies van het concept, niet op de rol | J6 | V-J13 |
-| JG-R1 | G1, G3 | Achteraf is niet te zien wie namens wie handelde | `namens` in de audit; vaststelling met bron en antwoord | J2, J3 | V-J1, V-J5 |
-| JG-R2 | G2 | De audit zegt dat iemand bevoegd was, maar de bron had het mis | Het antwoord en het tijdstip van de bron bewaren, en zo noemen | J3 | V-J3 |
-| JG-I1 | G1 | Een ouder zonder gezag ziet dat er een zaak is | Eén antwoord voor "bestaat niet" en "mag niet"; reden alleen in de audit | J3 | V-J5 op elke route |
-| JG-I2 | G1 | Toegang blijft na het einde van het gezag: sessie, link, terugknop, download | Bij elke handeling opnieuw; `no-store`; geen downloadadres dat los werkt | J3, J5 | V-J7, V-J24; Terug na uitloggen |
+| JG-R1 | G1, G3 | Achteraf is niet te zien wie namens wie handelde | `namens` in de audit; vaststelling met bron en antwoord | J2, J3, gebouwd | V-J1, V-J5 |
+| JG-R2 | G2 | De audit zegt dat iemand bevoegd was, maar de bron had het mis | Het antwoord en het tijdstip van de bron bewaren, en zo noemen | J3, gebouwd | V-J3 |
+| JG-I1 | G1 | Een ouder zonder gezag ziet dat er een zaak is | Eén antwoord voor "bestaat niet" en "mag niet"; reden alleen in de audit | J3, gebouwd | V-J5 op elke route |
+| JG-I2 | G1 | Toegang blijft na het einde van het gezag: sessie, link, terugknop, download | Bij elke handeling opnieuw; `no-store`; geen downloadadres dat los werkt | J3 (gebouwd), J5 | V-J7, V-J24; Terug na uitloggen |
 | JG-I3 | G1 | De aanvrager ziet iets van de andere ouder | Portaal kent alleen "in behandeling"; geen naam, adres of uitkomst in een antwoord | J5 | V-J9, V-J10; lijst van velden per antwoord |
 | JG-I4 | G4 | Een huisgenoot of ex leest de mail | Geen kind, zaak of "Jeugd" in onderwerp of tekst; toets vóór elke poging | J6 | V-J14, V-J15; lijst van woorden die niet mogen |
 | JG-I5 | G5 | Een geheim adres gaat naar de aanbieder en via die naar de andere ouder | Adres van de gezagsdrager alleen als het gelijk is aan dat van het kind; anders een mens; OP003 | J8 | V-J16 |
 | JG-I6 | G3 | Een Wmo-collega ziet een Jeugdzaak via zoeken, teller, taak of `/besluiten` | Eigen rollen, tabellen en routes; geen telling over domeinen heen | J4 | V-J21, elke route met elke rol |
-| JG-I7 | G6 | Beheer of vernietigen verraadt een Jeugdzaak | Antwoord alleen ja of nee, zonder domein; geen reden in de uitvoer | J2 | V-J22; tekst van de weigering bij beheer |
-| JG-I8 | G1, G3 | Een aanvraag voor een al bekende persoon gaat merkbaar anders | Zelfde antwoord en zelfde stappen | J3 | met en zonder bestaande Wmo-persoon |
-| JG-I9 | alle | De hulpvraag of het antwoord over gezag staat in een log of foutmelding | Vaste foutteksten; geen invoer in excepties | J3 | een merkwoord in elk vrij veld, daarna zoeken in log, audit, mail en XML |
-| JG-D1 | G2 | De bron ligt stil en niemand kan meer iets | Portaal dicht, werkplek open; mail en verzending blijven klaarstaan | J3 | V-J4 |
-| JG-D2 | G1 | Veel verzoeken om kinderen of nummers te raden | De bestaande inloglimiet; geen verschil tussen antwoorden | J3 | V-J5 |
+| JG-I7 | G6 | Beheer of vernietigen verraadt een Jeugdzaak | Antwoord alleen ja of nee, zonder domein; geen reden in de uitvoer | J2, gebouwd | V-J22; tekst van de weigering bij beheer |
+| JG-I8 | G1, G3 | Een aanvraag voor een al bekende persoon gaat merkbaar anders | Zelfde antwoord en zelfde stappen | J3, gebouwd | met en zonder bestaande Wmo-persoon |
+| JG-I9 | alle | De hulpvraag of het antwoord over gezag staat in een log of foutmelding | Vaste foutteksten; geen invoer in excepties | J3, gebouwd | een merkwoord in elk vrij veld, daarna zoeken in log, audit, mail en XML |
+| JG-D1 | G2 | De bron ligt stil en niemand kan meer iets | Portaal dicht, werkplek open; mail en verzending blijven klaarstaan | J3, gebouwd | V-J4 |
+| JG-D2 | G1 | Veel verzoeken om kinderen of nummers te raden | De bestaande inloglimiet; geen verschil tussen antwoorden | J3, gebouwd | V-J5 |
 | JG-D3 | G5 | Een fout in de verzending van Jeugd houdt de Wmo tegen, of andersom | Elk domein een eigen ronde; een fout stopt alleen die | J7 | een domein dat faalt |
 | JG-E1 | G3 | Een dubbelrol geeft samen meer dan elk apart | Het doel bepaalt het domein; elke query blijft binnen één domein | J4 | V-J21 |
-| JG-E2 | G2 | Iemand zet de toets uit bij een storing of voor een demo | Geen instelling om hem uit te zetten; de nagebootste bron start niet zonder expliciete keuze | J3 | configuratie zonder bron: API start niet |
+| JG-E2 | G2 | Iemand zet de toets uit bij een storing of voor een demo | Geen instelling om hem uit te zetten; de nagebootste bron start niet zonder expliciete keuze | J3, gebouwd | configuratie zonder bron: API start niet |
 
 ## Wat blijft over
 
-- [A] Timing: een geweigerd verzoek kan iets sneller of langzamer zijn dan een onbekend nummer. J3 meet het verschil; we beloven geen
-  gelijke tijd.
+- [A] Timing: een geweigerd verzoek kan iets sneller of langzamer zijn dan een onbekend nummer. Gemeten in
+  J3 op een lokale database: 2,3 ms tegen 1,4 ms (mediaan). Met een echte gezagsbron wordt het verschil groter, want een onbekend
+  nummer vraagt de bron niets. We beloven geen gelijke tijd. Raden helpt weinig: het nummer is een willekeurige UUID, en het
+  antwoord zelf is gelijk.
 - [A] Wie met een ouder meekijkt op diens scherm, ziet wat die ouder ziet.
 - [Q] Een gezagsbron die achterloopt op een uitspraak van de rechter. De blokkade helpt alleen als de gemeente het hoort.
 - [Q] Een DPIA is nodig voor echt gebruik (B-020 art. 35 lid 3). Voor de PoC met verzonnen gegevens niet.

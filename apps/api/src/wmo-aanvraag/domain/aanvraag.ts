@@ -31,7 +31,8 @@ export interface Voorziening {
 export function aanvragenMogelijkOp(
   aanvraagdatum: Kalenderdatum,
   onderzoekUitgevoerdOp: Kalenderdatum | null,
-  eindeOnderzoekstermijn: Kalenderdatum,
+  /** Null als het einde niet te bepalen is (ADR-0015); dan telt alleen of het onderzoek is uitgevoerd. */
+  eindeOnderzoekstermijn: Kalenderdatum | null,
 ): AanvragenMogelijk {
   const uitgevoerd = onderzoekUitgevoerdOp !== null && onderzoekUitgevoerdOp <= aanvraagdatum;
   return aanvragenMogelijk(uitgevoerd ? onderzoekUitgevoerdOp : null, eindeOnderzoekstermijn, aanvraagdatum);

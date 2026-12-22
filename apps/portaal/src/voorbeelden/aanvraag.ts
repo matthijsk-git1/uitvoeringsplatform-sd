@@ -40,3 +40,17 @@ export const aanvraagMetBesluit: EigenAanvraag = {
   ...aanvraagGedaan,
   aanvraag: aanvraagGedaan.aanvraag && { ...aanvraagGedaan.aanvraag, besluitBekendgemaaktOp: '2026-11-24' },
 };
+
+/** De aanvraag bij een oude zaak: de uiterste beslisdatum is niet te bepalen (#505). */
+export const oudeAanvraag: EigenAanvraag = {
+  ...aanvraagGedaan,
+  aanvraag: aanvraagGedaan.aanvraag && {
+    ...aanvraagGedaan.aanvraag,
+    id: 'A-0',
+    aanvraagdatum: '2010-06-01',
+    beslistermijn: {
+      einddatum: null,
+      uitleg: 'De uiterste datum voor het besluit is voor deze aanvraag niet te berekenen.',
+    },
+  },
+};

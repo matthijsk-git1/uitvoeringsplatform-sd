@@ -30,7 +30,7 @@ import {
   WEGEN,
 } from './bff/besluit';
 import { Beschikkingdelen, DEELNAMEN } from './Beschikkingdelen';
-import { datum, tijdstip } from './opmaak';
+import { datum, datumOfOnbekend, tijdstip } from './opmaak';
 import './verslag.css';
 
 // Besluit voorbereiden (W6; R-025 en R-028, ADR-0037): de consulent van de melding registreert een aanvraag die niet
@@ -409,7 +409,7 @@ function Voorbereiden({
           <dt>Binnengekomen</dt>
           <dd>{b.aanvraag.weg === 'portaal' ? 'Via Mijn Wmo' : (WEGNAMEN[b.aanvraag.weg as Weg] ?? b.aanvraag.weg)}</dd>
           <dt>Uiterste beslisdatum</dt>
-          <dd>{datum(b.aanvraag.beslistermijn.einddatum)}</dd>
+          <dd>{datumOfOnbekend(b.aanvraag.beslistermijn.einddatum)}</dd>
         </dl>
         <p className="uitvoeringsplatform-uitleg">{b.aanvraag.beslistermijn.uitleg}</p>
       </Kaart>

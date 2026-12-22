@@ -11,6 +11,10 @@ export function datum(kalenderdatum: string): string {
   return datumOpmaak.format(new Date(`${kalenderdatum}T00:00:00Z`));
 }
 
+/** Een datum die de API niet kon bepalen (null) is "onbekend" (ADR-0015, aanvulling 2026-12-22). */
+export const datumOfOnbekend = (kalenderdatum: string | null): string =>
+  kalenderdatum === null ? 'onbekend' : datum(kalenderdatum);
+
 const dagOpmaak = new Intl.DateTimeFormat('nl-NL', {
   day: 'numeric',
   month: 'long',

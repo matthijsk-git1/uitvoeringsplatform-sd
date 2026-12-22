@@ -18,7 +18,7 @@ import {
   haalEigenDocumenten,
   haalEigenZaak,
 } from './bff';
-import { datum, dagVan } from './opmaak';
+import { datum, datumOfOnbekend, dagVan } from './opmaak';
 
 // Eén eigen melding (P3): alleen voor de cliënt; anders zegt de API 404 en schrijft een auditregel
 // (R-007). Het portaal maakt geen onderscheid tussen "bestaat niet" en "niet van u".
@@ -62,7 +62,7 @@ export function ZaakScherm({ id }: { id: string }) {
             <dt>Status</dt>
             <dd>{stand.zaak.status}</dd>
             <dt>Onderzoek uiterlijk klaar op</dt>
-            <dd>{datum(stand.zaak.onderzoekstermijn.einddatum)}</dd>
+            <dd>{datumOfOnbekend(stand.zaak.onderzoekstermijn.einddatum)}</dd>
           </dl>
           <Paragraph>{stand.zaak.onderzoekstermijn.uitleg}</Paragraph>
           <Kaart titel="Uw hulpvraag">
@@ -251,10 +251,17 @@ function PersoonlijkPlan({ id, plan }: { id: string; plan: EigenZaak['persoonlij
 
   return (
     <Kaart titel="Persoonlijk plan">
-      <Paragraph>
-        U kunt een persoonlijk plan indienen: wat u zelf nodig vindt. Wettelijk kan dat in elk geval tot en met{' '}
-        {datum(plan.totEnMet)}; ook daarna nemen we uw plan aan en betrekken we het bij het onderzoek.
-      </Paragraph>
+      {plan.totEnMet === null ? (
+        <Paragraph>
+          U kunt een persoonlijk plan indienen: wat u zelf nodig vindt. We nemen uw plan altijd aan en betrekken het bij
+          het onderzoek.
+        </Paragraph>
+      ) : (
+        <Paragraph>
+          U kunt een persoonlijk plan indienen: wat u zelf nodig vindt. Wettelijk kan dat in elk geval tot en met{' '}
+          {datum(plan.totEnMet)}; ook daarna nemen we uw plan aan en betrekken we het bij het onderzoek.
+        </Paragraph>
+      )}
       {ontvangen.length > 0 && (
         <ul className="uitvoeringsplatform-linklijst">
           {ontvangen.map((op) => (

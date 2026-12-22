@@ -1,9 +1,20 @@
 import type { Page } from 'playwright';
-import { aanvraagGedaan, aanvraagMetBesluit, nogGeenAanvraag } from '../../../apps/portaal/src/voorbeelden/aanvraag.ts';
+import {
+  aanvraagGedaan,
+  aanvraagMetBesluit,
+  nogGeenAanvraag,
+  oudeAanvraag,
+} from '../../../apps/portaal/src/voorbeelden/aanvraag.ts';
 import { documenten, geenDocumenten } from '../../../apps/portaal/src/voorbeelden/documenten.ts';
 import { inwoner } from '../../../apps/portaal/src/voorbeelden/ik.ts';
 import { planOntvangen } from '../../../apps/portaal/src/voorbeelden/plan.ts';
-import { afgerondeZaak, zaak, zaakMetPlan, zaakZonderVerslag } from '../../../apps/portaal/src/voorbeelden/zaak.ts';
+import {
+  afgerondeZaak,
+  oudeZaak,
+  zaak,
+  zaakMetPlan,
+  zaakZonderVerslag,
+} from '../../../apps/portaal/src/voorbeelden/zaak.ts';
 import { type Antwoord, nietGevonden, ok, type Scherm } from '../scherm.ts';
 
 // Eén eigen melding: termijn, hulpvraag, de aanvraag (R-016, R-025) en het besluit (R-030), het verslag, het persoonlijk plan (R-020) en wat de
@@ -48,6 +59,17 @@ export const scherm: Scherm = {
       adres,
       bff: { [AANVRAAG]: ok(aanvraagMetBesluit), [ZAAK]: ok(afgerondeZaak), [DOCUMENTEN]: ok(documenten) },
       klaar: (pagina) => pagina.getByRole('region', { name: 'Hoe lang bewaart de gemeente uw gegevens?' }),
+    },
+    {
+      naam: 'termijn-onbekend',
+      beschrijving: 'Een oude zaak waarvan de termijnen niet te bepalen zijn: "onbekend" met uitleg (#505)',
+      adres: `/meldingen/${oudeZaak.id}`,
+      bff: {
+        [`GET /api/portaal/meldingen/${oudeZaak.id}`]: ok(oudeZaak),
+        [`GET /api/portaal/meldingen/${oudeZaak.id}/aanvraag`]: ok(oudeAanvraag),
+        [`GET /api/portaal/meldingen/${oudeZaak.id}/documenten`]: ok(geenDocumenten),
+      },
+      klaar: (pagina) => pagina.getByText(/^De uiterste datum voor het besluit is voor deze aanvraag niet/),
     },
     {
       naam: 'zonder-verslag-en-documenten',

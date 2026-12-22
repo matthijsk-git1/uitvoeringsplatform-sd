@@ -1,6 +1,6 @@
 import { type EigenMelding, eigenMeldingenSchema } from '../bff';
 import { ingediend } from './ingediend';
-import { zaak } from './zaak';
+import { oudeZaak, zaak } from './zaak';
 
 // Mijn zaken (`GET /api/portaal/meldingen`): de meldingen waarin de inwoner cliënt is, nieuwste eerst.
 // Alleen synthetisch, met vaste datums. De componenttests (`../*.test.tsx`) en het schermenboek
@@ -18,6 +18,17 @@ export const eigenMeldingen: EigenMelding[] = [
     onderzoekstermijn: ingediend.bevestiging.onderzoek,
   },
   { id: zaak.id, meldingsdatum: zaak.meldingsdatum, status: zaak.status, onderzoekstermijn: zaak.onderzoekstermijn },
+];
+
+/** Met een oude zaak erbij, waarvan de termijn niet te bepalen is (#505). */
+export const metOudeMelding: EigenMelding[] = [
+  ...eigenMeldingen,
+  {
+    id: oudeZaak.id,
+    meldingsdatum: oudeZaak.meldingsdatum,
+    status: oudeZaak.status,
+    onderzoekstermijn: oudeZaak.onderzoekstermijn,
+  },
 ];
 
 export const geenMeldingen: EigenMelding[] = [];

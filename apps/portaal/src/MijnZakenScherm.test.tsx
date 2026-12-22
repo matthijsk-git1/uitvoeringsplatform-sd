@@ -2,7 +2,7 @@ import { render, screen, within } from '@testing-library/react';
 import { beforeEach, describe, expect, it } from 'vitest';
 import { App } from './App';
 import { gebruikNepBff } from './test/nep-bff';
-import { eigenMeldingen, geenMeldingen } from './voorbeelden/eigen-meldingen';
+import { eigenMeldingen, geenMeldingen, metOudeMelding } from './voorbeelden/eigen-meldingen';
 
 // Mijn zaken (`/`): de eigen meldingen.
 
@@ -31,5 +31,15 @@ describe('mijn zaken (P3)', () => {
     render(<App />);
 
     expect(await screen.findByText('U heeft nog geen meldingen.')).toBeTruthy();
+  });
+
+  it('een oude melding zonder te bepalen termijn: "onbekend", en de andere blijven staan (#505)', async () => {
+    bff.routes['GET /api/portaal/meldingen'] = () => ({ status: 200, lichaam: metOudeMelding });
+    render(<App />);
+
+    const lijst = await screen.findByRole('list', { name: 'Uw meldingen' });
+    expect(within(lijst).getByRole('link', { name: 'Melding van 3 mei 2010' })).toBeTruthy();
+    expect(within(lijst).getByText('onbekend')).toBeTruthy();
+    expect(within(lijst).getByText('1 december 2026')).toBeTruthy();
   });
 });

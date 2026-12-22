@@ -110,6 +110,9 @@ node scripts/ci/controleer-adr-status.mjs
 stap "XSD's van iWmo op checksum (ADR-0039)" "Een andere zip, een pagina zonder download of een zip zonder de XSD laat het script falen, en laat niets achter"
 bash scripts/ci/test-iwmo-xsd.sh
 
+stap "Feestdagentabel op tijd aangevuld (#505)" "De tabel dekt nog minstens acht weken, en er is geen jaar uit gehaald"
+node scripts/ci/controleer-feestdagentabel.mjs
+
 stap "Dekking van de scenario's" "Elk scenario uit de specificaties is uitgevoerd of uitgesteld met reden"
 node tests/controleer-scenarios.ts
 

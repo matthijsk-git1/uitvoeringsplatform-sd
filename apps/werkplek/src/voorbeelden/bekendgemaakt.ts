@@ -15,3 +15,10 @@ export const bekendgemaaktBinnenTermijn: Bekendgemaakt = {
   uitersteDatum: '2026-12-01',
   binnenBeslistermijn: true,
 };
+
+/** Een aanvraag buiten de feestdagentabel (#505): of het binnen de beslistermijn was, is niet te bepalen. */
+export const bekendgemaaktZonderEinddatum: Bekendgemaakt = {
+  ...bekendgemaaktBinnenTermijn,
+  uitersteDatum: null,
+  binnenBeslistermijn: null,
+};

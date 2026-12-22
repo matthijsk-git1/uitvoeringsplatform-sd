@@ -118,7 +118,8 @@ Labels: [F] feit met bron, [P] voorstel of eigen productregel, [A] aanname, [Q] 
   - Valt die dag op een zaterdag, zondag of algemeen erkende feestdag, dan eindigt de termijn op de eerstvolgende dag
     die dat niet is (Atw art. 1 lid 1). Dezelfde feestdagentabel als R-001
     (`docs/context/wmo-melding/feestdagen.md`), en dezelfde aanpak voor een jaar dat de tabel niet volledig dekt: een
-    fout in plaats van een einddatum (ADR-0015).
+    fout in plaats van een einddatum (ADR-0015). Een scherm dat de termijn alleen toont, zegt dan "onbekend", en of de
+    beschikking binnen de termijn was, is dan ook onbekend; aanvragen geeft de fout door (aanvulling 2026-12-22).
   - Atw art. 2 (minstens twee werkdagen in de termijn) is niet gebouwd [A]: bij veertien dagen is dat nooit
     beslissend. Een test loopt elke aanvraagdatum in de jaren van de tabel na.
   - Geen opschorting: de wettelijke einddatum blijft staan, zoals bij R-001 (besluit 3; B3).
@@ -261,7 +262,7 @@ Labels: [F] feit met bron, [P] voorstel of eigen productregel, [A] aanname, [Q] 
     de documenten en niet de werkaantekeningen. Elke raadpleging schrijft een auditregel met het doel `besluit
     toetsen`.
   - De toetser en de besluitvormer vinden hun werk in één lijst (PL6): wat wacht op toetsen of op vaststellen, met
-    vaste velden zonder inhoud (zaaknummer, voorziening, uiterste datum), en een auditregel per getoonde zaak.
+    vaste velden zonder inhoud (zaaknummer, voorziening, uiterste datum; onbekend staat onderaan), en een auditregel per getoonde zaak.
   - De stand van een conceptbeschikking wordt afgeleid uit wat er is gebeurd, niet apart bijgehouden (ADR-0029): [P]
     `concept`, `wacht op toets`, `teruggestuurd`, `wacht op vaststellen` en `bekendgemaakt`. De namen en de opslag
     komen in ADR-0037.
@@ -321,7 +322,8 @@ Labels: [F] feit met bron, [P] voorstel of eigen productregel, [A] aanname, [Q] 
   - De kennisgever stuurt binnen 48 uur een kennisgeving, tenzij de cliënt zich afmeldde (R-021). Vanaf 2027-01-01
     zegt de mail dat het om een beschikking gaat, dat de cliënt bezwaar kan maken, en binnen welke termijn. [P] De
     mail noemt "zes weken" en de laatste dag; [A] die laatste dag is de dagtekening plus 42 dagen, verschoven volgens
-    Atw art. 1.
+    Atw art. 1. Is die dag niet te bepalen (een jaar buiten de feestdagentabel), dan mislukt het bekendmaken als geheel:
+    er wordt geen datum gegokt (ADR-0015).
   - **De ondertekening** noemt alleen de functie en het college: "namens het college van burgemeester en wethouders
     van [gemeente], [functie]". Geen naam van een medewerker.
   - **Het mandaat.** De rol `besluitvormer` staat per gemeente in de realm. De verwijzing naar het (synthetische)

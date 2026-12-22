@@ -1660,8 +1660,8 @@ export class BeheerTestgegevensViaDeDatabase extends BeheerTestgegevens {
 
   // Bewaren en vernietigen (R-034 tot en met R-036; ADR-0040, ADR-0041). Vijftien jaar wachten kan een test niet: de
   // zaak uit het verleden zet de beheerrol neer, met auditregels van toen, zoals vernietigen.integratie.test.ts en
-  // scripts/cluster/oefen-herstel.sh. De cliënt is een synthetische persoon zonder BSN: een zaak van een testinwoner
-  // van vóór de feestdagentabel zou "mijn zaken" van die inwoner breken, voor elk later scenario (LES-0011).
+  // scripts/cluster/oefen-herstel.sh. De cliënt is een synthetische persoon zonder BSN: zo komt de oude zaak niet in
+  // "mijn zaken" van een testinwoner, die elk later scenario deelt (LES-0011).
 
   async afgerondeZaakUitHetVerleden(
     zaak: string,

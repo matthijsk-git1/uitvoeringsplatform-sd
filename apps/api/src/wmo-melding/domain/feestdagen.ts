@@ -72,6 +72,24 @@ export class BuitenFeestdagentabel extends Error {
   }
 }
 
+/**
+ * Rekent een termijn uit om te tonen; dekt de tabel het jaar niet, dan is de uitkomst wat `anders` geeft: een
+ * onbekende termijn, geen gegokte datum (ADR-0015, aanvulling 2026-12-22). Alleen voor lezen. Wat de inwoner een datum
+ * meedeelt of een termijn vastlegt, roept de regel zelf aan en laat de fout door.
+ */
+export function binnenDeTabel<T, A>(bereken: () => T, anders: (fout: BuitenFeestdagentabel) => A): T | A {
+  try {
+    return bereken();
+  } catch (fout) {
+    if (!(fout instanceof BuitenFeestdagentabel)) throw fout;
+    return anders(fout);
+  }
+}
+
+/** Waarom een einddatum onbekend is, voor de medewerker. */
+export const uitlegBuitenDeTabel = (fout: BuitenFeestdagentabel): string =>
+  `De einddatum is nog niet te bepalen: de feestdagentabel dekt ${jaar(fout.datum)} niet volledig.`;
+
 export type GeenWerkdag = { soort: 'zaterdag' } | { soort: 'zondag' } | { soort: 'feestdag'; naam: string };
 
 /** Waarom deze dag voor de Atw geen werkdag is, of null als het een gewone werkdag is. */

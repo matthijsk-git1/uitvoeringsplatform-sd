@@ -410,6 +410,10 @@ Is de Chromium van Playwright daar een andere versie dan het pakket vraagt, kies
 
 ![Besluit voorbereiden, De functie en het mandaatbesluit zijn voor de gemeente niet ingesteld](werkplek/besluit-voorbereiden--zonder-mandaat.png)
 
+#### De uiterste beslisdatum is niet te bepalen: "onbekend", met de reden (#505)
+
+![Besluit voorbereiden, De uiterste beslisdatum is niet te bepalen: "onbekend", met de reden (#505)](werkplek/besluit-voorbereiden--zonder-einddatum.png)
+
 #### Vastgesteld en bekendgemaakt: alleen lezen
 
 ![Besluit voorbereiden, Vastgesteld en bekendgemaakt: alleen lezen](werkplek/besluit-voorbereiden--bekendgemaakt.png)
@@ -553,6 +557,10 @@ Is de Chromium van Playwright daar een andere versie dan het pakket vraagt, kies
 #### Toetser en besluitvormer: wat wacht op de toets en op vaststellen, zonder inhoud
 
 ![Besluiten, Toetser en besluitvormer: wat wacht op de toets en op vaststellen, zonder inhoud](werkplek/besluiten--lijst.png)
+
+#### Een uiterste beslisdatum die niet te bepalen is: "onbekend", onderaan (#505)
+
+![Besluiten, Een uiterste beslisdatum die niet te bepalen is: "onbekend", onderaan (#505)](werkplek/besluiten--lijst-met-onbekende-datum.png)
 
 #### Er wacht niets; een besluitvormer zonder de rol toetser ziet het doel besluit nemen
 
@@ -796,6 +804,16 @@ Laptop:
 
 ![Mijn zaken, Twee eigen meldingen (laptop)](portaal/mijn-zaken--twee-meldingen--laptop.png)
 
+#### Een oude melding waarvan de uiterste datum niet te bepalen is: "onbekend" (#505)
+
+Telefoon:
+
+![Mijn zaken, Een oude melding waarvan de uiterste datum niet te bepalen is: "onbekend" (#505) (telefoon)](portaal/mijn-zaken--met-oude-melding--telefoon.png)
+
+Laptop:
+
+![Mijn zaken, Een oude melding waarvan de uiterste datum niet te bepalen is: "onbekend" (#505) (laptop)](portaal/mijn-zaken--met-oude-melding--laptop.png)
+
 #### Nog geen meldingen
 
 Telefoon:
@@ -921,6 +939,16 @@ Telefoon:
 Laptop:
 
 ![Eén eigen melding, Afgehandeld met een besluit: hoe lang de gemeente de gegevens bewaart en op grond waarvan, zonder datum (R-034) (laptop)](portaal/zaak--afgerond-met-bewaartermijn--laptop.png)
+
+#### Een oude zaak waarvan de termijnen niet te bepalen zijn: "onbekend" met uitleg (#505)
+
+Telefoon:
+
+![Eén eigen melding, Een oude zaak waarvan de termijnen niet te bepalen zijn: "onbekend" met uitleg (#505) (telefoon)](portaal/zaak--termijn-onbekend--telefoon.png)
+
+Laptop:
+
+![Eén eigen melding, Een oude zaak waarvan de termijnen niet te bepalen zijn: "onbekend" met uitleg (#505) (laptop)](portaal/zaak--termijn-onbekend--laptop.png)
 
 #### Nog geen verslag en nog geen gedeelde documenten; een aanvraag kan pas later
 

@@ -144,6 +144,10 @@ TypeScript strict; geen `any` zonder reden in een commentaar.
   pods, curl, scenario's) op een synthetische opstelling met precies één fout; de controle moet
   dan falen, met de juiste melding (LES-0003, LES-0007). Elke controle leest daarvoor
   `CONTROLE_ROOT`; in `pnpm controle`, vereist kubectl
+- `node scripts/ci/controleer-feestdagentabel.mjs`: dekt de feestdagentabel (`feestdagen.md` en `feestdagen.ts`) nog
+  minstens acht weken, en is er geen jaar uit gehaald (ADR-0015, aanvulling 2026-12-22, #505; in `pnpm controle`)? Raakt
+  ze op, dan kan niemand meer melden, aanvragen of een besluit bekendmaken. De workflow `feestdagentabel` kijkt elke
+  maandag en maakt vanaf 26 weken vooraf één issue (`scripts/ci/issue-feestdagentabel.sh`). Vereist node
 - `bash scripts/ci/test-contextcontrole.sh`: test met nep-kubeconfigs dat de clusterscripts alleen de
   context `kind-uitvoeringsplatform` naar `https://127.0.0.1:<poort>` toelaten, zonder proxy
   (LES-0007; in `pnpm controle`, vereist kubectl)

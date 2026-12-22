@@ -113,6 +113,10 @@ export const scherm: Scherm = {
       naam: 'zaak met een open taak correctieverzoek, van jou, met de link naar het verzoek',
       async zet(pagina) {
         await pagina.goto(url(`/meldingen/${uniekId(MET_CORRECTIE)}?peildatum=${PEILDATUM}`));
+        await pagina
+          .getByRole('region', { name: 'Zaakverloop' })
+          .getByText('Correctieverzoek ontvangen', { exact: true })
+          .waitFor();
         await pagina.getByRole('region', { name: 'Taken' }).getByRole('cell', { name: 'van jou' }).first().waitFor();
       },
     },

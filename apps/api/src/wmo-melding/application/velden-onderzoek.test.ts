@@ -59,6 +59,17 @@ describe('ADR-0024 P6: de velden per antwoord van het doel onderzoek', () => {
     };
     const inhoud = {
       inhoud: async () => ({
+        reactietijden: [
+          { versie: 1, tijdstip: '2026-10-21T22:15:00Z', ...EXTRA },
+          { versie: 1, tijdstip: '2026-10-20T22:15:00Z', ...EXTRA },
+          { versie: 2, tijdstip: '2026-10-21T16:00:00Z', ...EXTRA },
+          { versie: 1, tijdstip: '2026-10-20T14:00:00Z', ...EXTRA },
+        ],
+        correctietijden: [
+          { ingediendOp: '2026-10-20T16:00:00Z', afgehandeldOp: '2026-10-20T23:00:00Z', ...EXTRA },
+          { ingediendOp: '2026-10-21T18:00:00Z', afgehandeldOp: '2026-10-21T22:00:00Z', ...EXTRA },
+          { ingediendOp: '2026-10-22T09:00:00Z', afgehandeldOp: null, ...EXTRA },
+        ],
         documenttijden: [
           { toegevoegdOp: '2026-10-19T22:15:00Z', vrijgegevenOp: '2026-10-20T22:30:00Z', ...EXTRA },
           { toegevoegdOp: '2026-10-20T10:00:00Z', vrijgegevenOp: '2026-10-21T22:05:00Z', ...EXTRA },
@@ -87,6 +98,14 @@ describe('ADR-0024 P6: de velden per antwoord van het doel onderzoek', () => {
     expect(werkvoorraad.meldingen).toHaveLength(1);
     for (const regel of werkvoorraad.meldingen) expect(sleutels(regel)).toEqual(gesorteerd(WERKVOORRAAD_VELDEN));
     expect(sleutels(detail)).toEqual(gesorteerd(MELDING_DETAIL_VELDEN.melding));
+    // R-015: alleen de laatste reactie per versie tot en met de Nederlandse peildag.
+    expect(detail.verslagmomenten).toEqual([
+      { dag: '2026-10-20', soort: 'correctieverzoek' },
+      { dag: '2026-10-21', soort: 'afhandeling' },
+      { dag: '2026-10-21', soort: 'correctieverzoek' },
+      { dag: '2026-10-21', soort: 'reactie' },
+      { dag: '2026-10-21', soort: 'reactie' },
+    ]);
     expect(detail.documentmomenten).toEqual([
       { dag: '2026-10-20', soort: 'toegevoegd' },
       { dag: '2026-10-20', soort: 'toegevoegd' },
@@ -117,10 +136,12 @@ describe('ADR-0024 P6: de velden per antwoord van het doel onderzoek', () => {
         'eindeOnderzoekstermijn',
         'aanvraagdatum',
         'documentmomenten',
+        'verslagmomenten',
         'onderzoek',
         'taken',
       ],
       documentmoment: ['dag', 'soort'],
+      verslagmoment: ['dag', 'soort'],
       onderzoek: ['uitgevoerdOp', 'dag', 'binnenTermijn'],
       taak: ['id', 'soort', 'correctieverzoek', 'retourbericht', 'status', 'eigenaar'],
     });

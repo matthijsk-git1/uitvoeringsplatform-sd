@@ -118,7 +118,7 @@ export class MeldingOpslag implements MeldingenSchrijver, MeldingInhoudLezer, Op
   }
 
   /**
-   * Hulpvraag, documenttijden, eerste verstrekking van het verslag en de taken; de use case leest dit pas na de
+   * Hulpvraag, document- en verslagmomenten, eerste verstrekking en de taken; de use case leest dit pas na de
    * toegangscontrole. De eigenaar van een taak leidt de use case af (ADR-0029).
    */
   async inhoud(gemeente: GemeenteId, id: string): Promise<MeldingInhoud> {
@@ -137,6 +137,20 @@ export class MeldingOpslag implements MeldingenSchrijver, MeldingInhoudLezer, Op
       .select((eb) => eb.fn.min('verslagversie.verstrekt_op').as('eerste'))
       .where('verslag.melding', '=', id)
       .executeTakeFirst();
+    // Eén verslag per melding. Lees alleen wat nodig is om per versie en peildatum de laatste reactie te kiezen.
+    const reacties = await db
+      .selectFrom('reactie')
+      .innerJoin('verslag', 'verslag.id', 'reactie.verslag')
+      .select(['reactie.versie', 'reactie.tijdstip'])
+      .where('verslag.melding', '=', id)
+      .execute();
+    const correcties = await db
+      .selectFrom('correctieverzoek as v')
+      .innerJoin('verslag', 'verslag.id', 'v.verslag')
+      .leftJoin('correctieafhandeling as a', 'a.correctieverzoek', 'v.id')
+      .select(['v.ingediend_op', 'a.tijdstip'])
+      .where('verslag.melding', '=', id)
+      .execute();
     const taken = await db
       .selectFrom('taak')
       .leftJoin('taakafhandeling', 'taakafhandeling.taak', 'taak.id')
@@ -156,6 +170,11 @@ export class MeldingOpslag implements MeldingenSchrijver, MeldingInhoudLezer, Op
       .orderBy('taak.id')
       .execute();
     return {
+      reactietijden: reacties.map((r) => ({ versie: r.versie, tijdstip: new Date(r.tijdstip).toISOString() })),
+      correctietijden: correcties.map((v) => ({
+        ingediendOp: new Date(v.ingediend_op).toISOString(),
+        afgehandeldOp: v.tijdstip === null ? null : new Date(v.tijdstip).toISOString(),
+      })),
       documenttijden: tijden.map((t) => ({
         toegevoegdOp: new Date(t.toegevoegd_op).toISOString(),
         vrijgegevenOp: t.tijdstip === null ? null : new Date(t.tijdstip).toISOString(),

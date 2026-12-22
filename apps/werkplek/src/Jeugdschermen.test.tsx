@@ -1,0 +1,334 @@
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import { beforeEach, describe, expect, it } from 'vitest';
+import { App } from './App';
+import { gebruikNepBff, ok, type Route } from './test/nep-bff';
+import {
+  beheerder,
+  consulent,
+  consulentInTweeDomeinen,
+  jeugdconsulent,
+  jeugdteamleider,
+  teamleider,
+} from './voorbeelden/ik';
+import { naarJelle } from './voorbeelden/jeugd-toegewezen';
+import { geenJeugdteams, jeugdteams, jeugdteamZonderWerk } from './voorbeelden/jeugdteams';
+import { jeugdwerkvoorraad, legeJeugdwerkvoorraad } from './voorbeelden/jeugdwerkvoorraad';
+import { jeugdzaak, jeugdzaakInBehandeling } from './voorbeelden/jeugdzaak';
+import { werkvoorraad } from './voorbeelden/werkvoorraad';
+
+// Jeugd in de werkplek (R-041 van jeugd, ADR-0042): de werkvoorraad en de zaak van de jeugdconsulent, het team van de
+// jeugdteamleider, en de grens met de Wmo in de kop en in de adressen. Wat mag, beslist de API; hier wat het scherm vraagt
+// en toont.
+
+const bff = gebruikNepBff();
+
+const WERKVOORRAAD = 'GET /api/jeugd/werkvoorraad';
+const ZAAK = 'GET /api/jeugd/aanvragen/JA-1';
+const OPPAKKEN = 'POST /api/jeugd/aanvragen/JA-1/oppakken';
+const TEAMS = 'GET /api/jeugd/teams';
+const TOEWIJZEN = 'POST /api/jeugd/aanvragen/JA-1/toewijzen';
+const HERVERDELEN = 'POST /api/jeugd/aanvragen/JA-2/toewijzen';
+
+const open = (adres: string) => {
+  window.history.replaceState({}, '', adres);
+  render(<App />);
+};
+const geweigerd =
+  (status: number, reden: string): Route =>
+  () => ({ status, lichaam: { message: 'Geweigerd', statusCode: status, reden } });
+/** De tekst per cel, met het label dat op een smal scherm voor de waarde staat. */
+const cellen = (rij: HTMLElement) =>
+  within(rij)
+    .getAllByRole('cell')
+    .map((c) => c.textContent);
+const links = () =>
+  within(screen.getByRole('navigation', { name: 'Werkplek' }))
+    .getAllByRole('link')
+    .map((l) => [l.textContent, l.getAttribute('href')]);
+const lichaamVan = (route: string) => bff.verzoeken.find((v) => `${v.methode} ${v.pad}` === route)?.body;
+
+beforeEach(() => {
+  bff.ingelogd(jeugdconsulent);
+  bff.routes[WERKVOORRAAD] = ok(jeugdwerkvoorraad);
+  bff.routes[ZAAK] = ok(jeugdzaak);
+  bff.routes[TEAMS] = ok(jeugdteams);
+});
+
+describe('de werkvoorraad van de jeugdconsulent', () => {
+  it('is het startscherm: de aanvragen in de volgorde van de API, met het doel erboven', async () => {
+    open('/');
+
+    const tabel = await screen.findByRole('table', { name: /^Werkvoorraad Jeugd/ });
+    expect(within(tabel).getAllByRole('row').slice(1).map(cellen)).toEqual([
+      [
+        'JA-2',
+        'Voorziening ambulante jeugdhulp',
+        'Ontvangen op 1 februari 2027',
+        'Besluit uiterlijk 29 maart 2027',
+        'Stand in behandeling',
+        '',
+      ],
+      [
+        'JA-1',
+        'Voorziening ambulante jeugdhulp',
+        'Ontvangen op 8 februari 2027',
+        'Besluit uiterlijk 5 april 2027',
+        'Stand toegewezen',
+        'Oppakken',
+      ],
+      [
+        'JA-9',
+        'Voorziening ambulante jeugdhulp',
+        'Ontvangen op 20 december 2028',
+        'Besluit uiterlijk onbekend',
+        'Stand toegewezen',
+        'Oppakken',
+      ],
+    ]);
+    expect(within(tabel).getByRole('link', { name: 'JA-1' }).getAttribute('href')).toBe('/jeugd/aanvragen/JA-1');
+    expect(screen.getByText('Doel: jeugdhulp beoordelen.')).toBeTruthy();
+    expect(screen.getByText('Vlietdorp · Werkplek Jeugd')).toBeTruthy();
+    expect(links()).toEqual([['Mijn werkvoorraad', '/jeugd']]);
+  });
+
+  it('oppakken: met de CSRF-header, de lijst opnieuw, en de focus op de aanvraag', async () => {
+    bff.routes[OPPAKKEN] = () => {
+      bff.routes[WERKVOORRAAD] = ok(
+        jeugdwerkvoorraad.map((a) => (a.id === 'JA-1' ? { ...a, stand: 'in behandeling' } : a)),
+      );
+      return { status: 200, lichaam: { id: 'JA-1', stand: 'in behandeling' } };
+    };
+    open('/jeugd');
+    fireEvent.click(await screen.findByRole('button', { name: 'Oppakken aanvraag JA-1' }));
+
+    expect(await screen.findByText('Aanvraag JA-1 is opgepakt en staat nu in behandeling.')).toBeTruthy();
+    expect(screen.queryByRole('button', { name: 'Oppakken aanvraag JA-1' })).toBeNull();
+    expect(bff.verzoeken.find((v) => v.methode === 'POST')?.headers.get('x-werkplek')).toBe('1');
+    await waitFor(() => expect(document.activeElement).toBe(screen.getByRole('link', { name: 'JA-1' })));
+  });
+
+  it('is de aanvraag intussen herverdeeld, dan zegt het scherm dat en staat ze er niet meer', async () => {
+    bff.routes[OPPAKKEN] = () => {
+      bff.routes[WERKVOORRAAD] = ok(legeJeugdwerkvoorraad);
+      return { status: 404 };
+    };
+    open('/jeugd');
+    fireEvent.click(await screen.findByRole('button', { name: 'Oppakken aanvraag JA-1' }));
+
+    expect(await screen.findByText('Aanvraag JA-1 is niet (meer) aan jou toegewezen.')).toBeTruthy();
+    expect(screen.getByText('Er zijn geen aanvragen voor jeugdhulp aan jou toegewezen.')).toBeTruthy();
+    await waitFor(() => expect(document.activeElement).toBe(screen.getByRole('status')));
+  });
+
+  it('niet op te halen: een fout, geen lege lijst', async () => {
+    bff.routes[WERKVOORRAAD] = () => ({ status: 500 });
+    open('/jeugd');
+    expect((await screen.findByRole('alert')).textContent).toMatch(/kon niet worden opgehaald/);
+    expect(screen.queryByText(/geen aanvragen/)).toBeNull();
+  });
+});
+
+describe('één aanvraag', () => {
+  it('de hulpvraag, het kind, de aanvrager en de beslistermijn; openen pakt niet op', async () => {
+    open('/jeugd/aanvragen/JA-1');
+
+    expect(await screen.findByText(jeugdzaak.hulpvraag)).toBeTruthy();
+    expect(screen.getByRole('heading', { level: 1, name: 'Aanvraag JA-1' })).toBeTruthy();
+    for (const tekst of ['Kai Synthetisch', '7 jaar', 'Olga Synthetisch', '8 februari 2027', '5 april 2027']) {
+      expect(screen.getByText(tekst)).toBeTruthy();
+    }
+    expect(screen.getByText(jeugdzaak.beslissing.uitleg)).toBeTruthy();
+    expect(bff.verzoeken.filter((v) => v.pad.startsWith('/api/')).map((v) => v.methode)).toEqual(['GET']);
+  });
+
+  it('oppakken: in behandeling, zonder knop, met de focus op het bericht', async () => {
+    bff.routes[OPPAKKEN] = () => {
+      bff.routes[ZAAK] = ok(jeugdzaakInBehandeling);
+      return { status: 200, lichaam: { id: 'JA-1', stand: 'in behandeling' } };
+    };
+    open('/jeugd/aanvragen/JA-1');
+    fireEvent.click(await screen.findByRole('button', { name: 'Oppakken aanvraag JA-1' }));
+
+    expect(await screen.findByText('Aanvraag JA-1 is opgepakt en staat nu in behandeling.')).toBeTruthy();
+    await waitFor(() => expect(screen.queryByRole('button', { name: /^Oppakken/ })).toBeNull());
+    await waitFor(() => expect(document.activeElement).toBe(screen.getByRole('status')));
+  });
+
+  it.each([
+    ['een jeugdconsulent bij wie ze niet ligt', jeugdconsulent],
+    ['een jeugdteamleider', jeugdteamleider],
+    ['een consulent van de Wmo', consulent],
+    ['een beheerder', beheerder],
+  ])('%s: de API beslist (404), en het scherm zegt niet welke van de twee', async (_omschrijving, ik) => {
+    bff.ingelogd(ik);
+    bff.routes[ZAAK] = () => ({ status: 404 });
+    open('/jeugd/aanvragen/JA-1');
+
+    expect((await screen.findByRole('alert')).textContent).toBe(
+      'Deze aanvraag is niet gevonden of niet aan jou toegewezen.',
+    );
+    // De poging gaat naar de API, zodat ze in de audittrail komt.
+    expect(bff.verzoeken.some((v) => v.pad === '/api/jeugd/aanvragen/JA-1')).toBe(true);
+  });
+});
+
+describe('het team van de jeugdteamleider', () => {
+  beforeEach(() => bff.ingelogd(jeugdteamleider));
+
+  it('is het startscherm: de aanvragen met stand en consulent op naam, zonder inhoud en zonder link', async () => {
+    open('/');
+
+    const tabel = await screen.findByRole('table', { name: /^Aanvragen van Team Jeugd/ });
+    expect(within(tabel).getAllByRole('row').slice(1).map(cellen)).toEqual([
+      [
+        'JA-2',
+        'Ontvangen op 1 februari 2027',
+        'Besluit uiterlijk 29 maart 2027',
+        'Stand in behandeling',
+        'Consulent Jasmijn Synthetisch',
+        'Herverdelen',
+      ],
+      [
+        'JA-1',
+        'Ontvangen op 8 februari 2027',
+        'Besluit uiterlijk 5 april 2027',
+        'Stand nog niet toegewezen',
+        'Consulent niet toegewezen',
+        'Toewijzen',
+      ],
+    ]);
+    expect(within(tabel).queryByRole('link')).toBeNull();
+    expect(screen.getByText('Doel: jeugd werk verdelen.')).toBeTruthy();
+    expect(links()).toEqual([['Teamwerkvoorraad', '/jeugd/team']]);
+  });
+
+  it('toewijzen: alleen de consulent, geen reden; daarna de lijst opnieuw en naar wie', async () => {
+    bff.routes[TOEWIJZEN] = ok(naarJelle);
+    open('/jeugd/team');
+    fireEvent.click(await screen.findByRole('button', { name: 'Toewijzen aanvraag JA-1' }));
+
+    const f = screen.getByRole('form', { name: 'Aanvraag JA-1 toewijzen' });
+    expect(within(f).queryByRole('combobox', { name: 'Reden' })).toBeNull();
+    expect(within(f).queryByRole('textbox', { name: 'Toelichting' })).toBeNull();
+    fireEvent.change(within(f).getByRole('combobox', { name: 'Consulent' }), { target: { value: 'J-2' } });
+    fireEvent.click(within(f).getByRole('button', { name: 'Bevestigen' }));
+
+    expect(await screen.findByText('Aanvraag JA-1 is toegewezen aan Jelle Synthetisch.')).toBeTruthy();
+    expect(lichaamVan(TOEWIJZEN)).toEqual({ van: null, naar: 'J-2' });
+    expect(bff.verzoeken.filter((v) => v.pad === '/api/jeugd/teams')).toHaveLength(2);
+    await waitFor(() =>
+      expect(document.activeElement).toBe(screen.getByRole('button', { name: 'Toewijzen aanvraag JA-1' })),
+    );
+  });
+
+  it('herverdelen: met een reden, en bij wie de aanvraag lag', async () => {
+    bff.routes[HERVERDELEN] = ok({ id: 'JA-2', consulent: 'J-2' });
+    open('/jeugd/team');
+    fireEvent.click(await screen.findByRole('button', { name: 'Herverdelen aanvraag JA-2' }));
+
+    const f = screen.getByRole('form', { name: 'Aanvraag JA-2 herverdelen' });
+    const consulenten = within(f).getByRole('combobox', { name: 'Consulent' });
+    expect(
+      within(consulenten).getByRole('option', { name: 'Jasmijn Synthetisch (heeft deze aanvraag nu)' }),
+    ).toBeTruthy();
+    fireEvent.change(consulenten, { target: { value: 'J-2' } });
+    fireEvent.change(within(f).getByRole('combobox', { name: 'Reden' }), { target: { value: 'afwezig' } });
+    fireEvent.click(within(f).getByRole('button', { name: 'Bevestigen' }));
+
+    expect(await screen.findByText('Aanvraag JA-2 is toegewezen aan Jelle Synthetisch.')).toBeTruthy();
+    expect(lichaamVan(HERVERDELEN)).toEqual({ van: 'J-1', naar: 'J-2', reden: 'afwezig' });
+  });
+
+  it.each([
+    ['consulent ontbreekt', 'Kies een consulent.'],
+    ['reden ontbreekt', 'Kies een reden.'],
+    ['nieuwe consulent is dezelfde als de huidige', 'Deze consulent heeft de aanvraag al. Kies een andere.'],
+  ])('een weigering van de API (422, %s) staat bij het veld', async (reden, tekst) => {
+    bff.routes[HERVERDELEN] = geweigerd(422, reden);
+    open('/jeugd/team');
+    fireEvent.click(await screen.findByRole('button', { name: 'Herverdelen aanvraag JA-2' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Bevestigen' }));
+
+    expect(await screen.findByText(tekst)).toBeTruthy();
+    expect(screen.getByRole('form', { name: 'Aanvraag JA-2 herverdelen' })).toBeTruthy();
+  });
+
+  it('een verouderde lijst (409): niet gedaan, en bij wie ze nu ligt', async () => {
+    bff.routes[TOEWIJZEN] = () => {
+      bff.routes[TEAMS] = ok(
+        jeugdteams.map((t) => ({
+          ...t,
+          aanvragen: t.aanvragen.map((a) => (a.id === 'JA-1' ? { ...a, stand: 'toegewezen', consulent: 'J-1' } : a)),
+        })),
+      );
+      return geweigerd(409, 'toewijzing veranderd')();
+    };
+    open('/jeugd/team');
+    fireEvent.click(await screen.findByRole('button', { name: 'Toewijzen aanvraag JA-1' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Bevestigen' }));
+
+    expect((await screen.findByRole('alert')).textContent).toBe(
+      'Toewijzen van aanvraag JA-1 is niet gedaan: de aanvraag ligt intussen bij een andere consulent. ' +
+        'De lijst is opnieuw opgehaald. Huidige toewijzing: Jasmijn Synthetisch.',
+    );
+  });
+
+  it('geen werk, geen team en niet op te halen: elk een eigen zin', async () => {
+    bff.routes[TEAMS] = ok(jeugdteamZonderWerk);
+    const { unmount } = render(<App />);
+    expect(await screen.findByText('Er liggen geen aanvragen bij dit team.')).toBeTruthy();
+    unmount();
+    bff.routes[TEAMS] = ok(geenJeugdteams);
+    const tweede = render(<App />);
+    expect(await screen.findByText('Je bent van geen enkel Jeugdteam teamleider.')).toBeTruthy();
+    tweede.unmount();
+    bff.routes[TEAMS] = () => ({ status: 500 });
+    render(<App />);
+    expect((await screen.findByRole('alert')).textContent).toMatch(/kon niet worden opgehaald/);
+  });
+});
+
+describe('Wmo en Jeugd naast elkaar in de werkplek (V-J21)', () => {
+  it.each([
+    ['een consulent van de Wmo', consulent, ['/jeugd', '/jeugd/team']],
+    ['een teamleider van de Wmo', teamleider, ['/jeugd', '/jeugd/team']],
+    ['een jeugdconsulent', jeugdconsulent, ['/taken', '/team', '/besluiten', '/contactmoment', '/jeugd/team']],
+    ['een jeugdteamleider', jeugdteamleider, ['/taken', '/team', '/vernietigingslijst', '/jeugd']],
+  ])('%s: geen scherm van het andere domein, en de werkplek vraagt de API niets', async (_omschrijving, ik, paden) => {
+    bff.ingelogd(ik);
+    for (const pad of paden) {
+      window.history.replaceState({}, '', pad);
+      const { unmount } = render(<App />);
+      expect(await screen.findByText('Dit scherm is er niet voor jouw rol.')).toBeTruthy();
+      unmount();
+    }
+    expect(bff.verzoeken.filter((v) => v.pad.startsWith('/api/'))).toEqual([]);
+  });
+
+  it('wie in beide werkt, begint bij de Wmo en wisselt in de kop; nooit beide lijsten samen', async () => {
+    bff.ingelogd(consulentInTweeDomeinen);
+    bff.routes['GET /api/werkvoorraad'] = ok(werkvoorraad);
+    const { unmount } = render(<App />);
+    expect(await screen.findByText('Vlietdorp · Werkplek Wmo')).toBeTruthy();
+    expect(links()).toEqual([
+      ['Mijn werkvoorraad', '/'],
+      ['Mijn taken', '/taken'],
+      ['Contactmoment vastleggen', '/contactmoment'],
+      ['Naar Jeugd', '/jeugd'],
+    ]);
+    expect(bff.verzoeken.some((v) => v.pad.startsWith('/api/jeugd'))).toBe(false);
+    unmount();
+    bff.verzoeken.length = 0;
+
+    open('/jeugd/aanvragen/JA-1');
+    expect(await screen.findByText('Vlietdorp · Werkplek Jeugd')).toBeTruthy();
+    expect(links()).toEqual([
+      ['Mijn werkvoorraad', '/jeugd'],
+      ['Naar Wmo', '/'],
+    ]);
+    await screen.findByText(jeugdzaak.hulpvraag);
+    expect(bff.verzoeken.filter((v) => v.pad.startsWith('/api/')).every((v) => v.pad.startsWith('/api/jeugd'))).toBe(
+      true,
+    );
+  });
+});

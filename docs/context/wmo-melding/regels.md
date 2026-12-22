@@ -166,6 +166,9 @@ Code verwijst naar het regel-ID.
     - teamleider: `termijnen bewaken`, `werk verdelen` en `bewaartermijn bewaken` (R-035 van archief; ADR-0041, optie 2A)
     - toetser: `besluit toetsen` (R-029)
     - besluitvormer: `besluit nemen` (R-030)
+    - jeugdconsulent: `jeugdhulp beoordelen` (R-041 van jeugd; ADR-0042, optie 2A)
+    - jeugdteamleider: `jeugd werk verdelen` (R-041 van jeugd)
+    - jeugdbesluitvormer: nog geen doel; dat komt met het vaststellen (R-043 van jeugd)
     - inwoner: `eigen zaak volgen`, `melden`, `eigen melding volgen`, `reageren op eigen zaak`
       (R-015), `persoonlijk plan indienen` (R-020), `aanvraag doen` (R-025), en van Jeugd `jeugdhulp aanvragen` en
       `jeugd zaak volgen` (R-037 en R-039 van jeugd; ADR-0042, optie 3A)
@@ -893,7 +896,8 @@ zaak volgen`). Wie nog geen persoon is, krijgt een lege lijst zonder auditregel.
     het team dan geen teamleider meer heeft (BH8). Een afgeronde melding met een open taak telt als niet afgerond: de
     taak is nog werk van deze consulent (ADR-0038, optie 6A; besloten door Matthijs op 2026-12-20).
   - Een team hoort bij één domein, zonder opgave de Wmo, en dat verandert nooit (ADR-0042, migratie 0044). "Nog werk in
-    dit team" telt elk domein mee en noemt er geen.
+    dit team" telt elk domein mee en noemt er geen. De beheerder kiest het domein bij het aanmaken, en een lid krijgt een rol van
+    dat domein; een andere rol wordt geweigerd (R-041 van jeugd, migratie 0046).
   - Elke wijziging komt in de geschiedenis en in de audit; de stand van nu bepaalt de toegang (BH5, BH6).
 - Golden cases: nog geen. De specificatie: `tests/specificaties/beheer.feature`, goedgekeurd door Matthijs op 2026-12-07, uitgevoerd sinds 2026-12-08 (via de API, en op drie scenario's na ook via de werkplek). Dat een beheerder geen andere rol
   heeft, regelt ADR-0035 (BH2), niet deze regel.

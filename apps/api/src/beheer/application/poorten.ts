@@ -1,6 +1,7 @@
 import type { AuditRegel } from '../../audit/audittrail.js';
 import type { GemeenteId } from '../../gemeente/gemeente.js';
-import type { Teamrol } from '../../wmo-melding/domain/team.js';
+import type { Domein } from '../../autorisatie/domain/doelomschrijving.js';
+import type { RolInTeam } from '../../autorisatie/domain/teamrollen.js';
 
 /** Wie beheert: het interne ID uit het token, de gemeente uit de issuer en de rollen (ADR-0014). */
 export interface Beheerder {
@@ -12,12 +13,14 @@ export interface Beheerder {
 export interface TeamRij {
   readonly id: string;
   readonly naam: string;
+  /** Het domein van het team; verandert nooit (ADR-0042). */
+  readonly domein: Domein;
 }
 
 export interface LidRij {
   readonly team: string;
   readonly medewerker: string;
-  readonly rol: Teamrol;
+  readonly rol: RolInTeam;
   /** De weergavenaam, of null als de medewerker geen rij in `medewerker` heeft (ADR-0034). */
   readonly naam: string | null;
 }
@@ -48,9 +51,9 @@ export interface Beheeropslag {
    */
   openWerk(team: string, medewerker: string): Promise<number>;
   maakTeam(team: TeamRij): Promise<void>;
-  hernoemTeam(team: TeamRij): Promise<void>;
-  voegLidToe(team: string, medewerker: string, rol: Teamrol): Promise<void>;
-  beeindigLid(team: string, medewerker: string, rol: Teamrol): Promise<void>;
+  hernoemTeam(team: Pick<TeamRij, 'id' | 'naam'>): Promise<void>;
+  voegLidToe(team: string, medewerker: string, rol: RolInTeam): Promise<void>;
+  beeindigLid(team: string, medewerker: string, rol: RolInTeam): Promise<void>;
   voegMedewerkerToe(medewerker: MedewerkerRij): Promise<void>;
   wijzigNaam(medewerker: MedewerkerRij): Promise<void>;
   schrijfAudit(regel: AuditRegel): Promise<void>;

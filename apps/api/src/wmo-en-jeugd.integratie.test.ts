@@ -2,18 +2,22 @@ import type { Kysely } from 'kysely';
 import { randomUUID } from 'node:crypto';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { persoonInGebruik } from './archief/adapters/database/persoon-in-gebruik.js';
+import { Audittrail } from './audit/audittrail.js';
 import type { Schema } from './database/schema.js';
 import { leesConfiguratie } from './gemeente/configuratie.js';
 import { type GemeenteId, parseGemeente } from './gemeente/gemeente.js';
 import { GemeenteDatabases } from './gemeente/gemeente-databases.js';
 import { JeugdOpslag } from './jeugd/adapters/database/jeugd-opslag.js';
+import { JeugdwerkOpslag } from './jeugd/adapters/database/jeugdwerk-opslag.js';
 import { HmacKindsleutels } from './jeugd/adapters/kindsleutel.js';
 import { EigenJeugdaanvragen } from './jeugd/application/eigen-jeugdaanvragen.js';
 import { JeugdhulpAanvragen } from './jeugd/application/jeugdhulp-aanvragen.js';
+import { JeugdwerkVerdelen } from './jeugd/application/jeugdwerk-verdelen.js';
+import { JeugdaanvraagNietGevonden, JeugdzakenBehandelen } from './jeugd/application/jeugdzaken-behandelen.js';
 import { metNieuwePogingBijBsn } from './jeugd/application/jeugdopslag.js';
 import { KinderenToetsen, NietBeschikbaar } from './jeugd/application/kinderen-toetsen.js';
 import { KinderenTonen } from './jeugd/application/kinderen-tonen.js';
-import { nuAlsTijdstip } from './klok.js';
+import { nuAlsTijdstip, vandaagInNederland } from './klok.js';
 import { GesimuleerdeBrp, SYNTHETISCHE_BRP } from './personen/adapters/gesimuleerde-brp.js';
 import { kiesGezagsbron } from './personen/adapters/gezagsbron-keuze.js';
 import { TESTINWONERS, TESTKINDEREN } from './personen/adapters/testinwoners.js';
@@ -22,7 +26,11 @@ import { koppelOpBsn, type Koppelopslag } from './personen/application/koppel-op
 import { parseBsn } from './personen/domain/koppelen.js';
 import { willekeurigTestnummer } from './testhulp/bsn.testhulp.js';
 import { beheerdatabase, laatGezagsbronZeggen, TESTTEAM_JEUGD, zetJeugdteam } from './testhulp/jeugd.testhulp.js';
+import { MeldingOpslag } from './wmo-melding/adapters/database/melding-opslag.js';
+import { TeamOpslag } from './wmo-melding/adapters/database/team-opslag.js';
 import { ZaakOpslag } from './wmo-melding/adapters/database/zaak-opslag.js';
+import { MeldingInzien, MeldingNietGevonden } from './wmo-melding/application/melding-inzien.js';
+import { TeamwerkvoorraadBekijken } from './wmo-melding/application/teamwerkvoorraad-bekijken.js';
 import { PersoonKoppelen } from './wmo-melding/application/persoon-koppelen.js';
 import { metNieuwePoging } from './wmo-melding/application/zaakopslag.js';
 import { MeldingIndienen } from './wmo-melding/application/melding-indienen.js';
@@ -160,6 +168,63 @@ describe('Wmo en Jeugd naast elkaar', () => {
     expect((await eigen.bekijk(KAROLIEN)).map((a) => a.id)).toContain(id);
     await expect(eigen.inzien(KAROLIEN, melding.id)).rejects.toBeInstanceOf(NietBeschikbaar);
     await expect(auditOver(id)).resolves.toHaveLength(2);
+  });
+
+  it('de medewerkers zien alleen hun eigen domein, ook wie in beide werkt (V-J21; JG-I6)', async () => {
+    const run = randomUUID().slice(0, 8);
+    const melding = await melden.indienen(KAROLIEN, {
+      hulpvraag: 'Synthetische hulpvraag bij de Wmo',
+      melding: { voor: 'zichzelf' },
+      instemmingPortaal: false,
+    });
+    const { id } = await vraagAan(await sleutelVanKyona());
+    // Eén medewerker met alle vier de rollen in het token, teamleider en consulent in beide domeinen: wat ze ziet,
+    // hangt per route af van het domein, niet van de som van haar rollen.
+    const beide = {
+      id: `u-beide-${run}`,
+      gemeente: VLIETDORP,
+      rollen: ['consulent', 'teamleider', 'jeugdconsulent', 'jeugdteamleider'],
+    };
+    const leden = [
+      { team: 'standaard', rol: 'consulent' },
+      { team: 'standaard', rol: 'teamleider' },
+      { team: TESTTEAM_JEUGD, rol: 'jeugdconsulent' },
+      { team: TESTTEAM_JEUGD, rol: 'jeugdteamleider' },
+    ].map((l) => ({ ...l, medewerker: beide.id }));
+    await beheer.insertInto('teamlid').values(leden).execute();
+    try {
+      const wmoOpslag = new MeldingOpslag(databases);
+      const wmoTeams = new TeamOpslag(databases);
+      const audit = new Audittrail(databases);
+      const meldingInzien = new MeldingInzien(wmoOpslag, audit, () => vandaagInNederland(), wmoOpslag);
+      const teamwerkvoorraad = new TeamwerkvoorraadBekijken(wmoTeams, wmoOpslag, audit, () => vandaagInNederland());
+      const jeugd = new JeugdwerkOpslag(databases);
+      const jeugdzaken = new JeugdzakenBehandelen(jeugd, () => nuAlsTijdstip());
+      const jeugdwerk = new JeugdwerkVerdelen(jeugd, () => nuAlsTijdstip());
+
+      expect((await wmoTeams.lidmaatschappenVan(VLIETDORP, beide.id)).map((l) => l.team)).toEqual([
+        'standaard',
+        'standaard',
+      ]);
+      const wmoLijst = JSON.stringify(await teamwerkvoorraad.voor(beide));
+      expect(wmoLijst).toContain(melding.id);
+      expect(wmoLijst).not.toContain(id);
+      const jeugdLijst = await jeugdwerk.teams(beide);
+      expect(jeugdLijst.map((t) => t.id)).toEqual([TESTTEAM_JEUGD]);
+      expect(JSON.stringify(jeugdLijst)).toContain(id);
+      expect(JSON.stringify(jeugdLijst)).not.toContain(melding.id);
+
+      await jeugdwerk.wijsToe(beide, id, { van: null, naar: beide.id });
+      await expect(jeugdzaken.inzien(beide, id)).resolves.toMatchObject({ id });
+      // Een nummer van het andere domein bestaat niet, in beide richtingen.
+      await expect(meldingInzien.inzien(beide, id)).rejects.toBeInstanceOf(MeldingNietGevonden);
+      await expect(jeugdzaken.inzien(beide, melding.id)).rejects.toBeInstanceOf(JeugdaanvraagNietGevonden);
+      await expect(jeugdwerk.wijsToe(beide, melding.id, { van: null, naar: beide.id })).rejects.toBeInstanceOf(
+        JeugdaanvraagNietGevonden,
+      );
+    } finally {
+      await beheer.deleteFrom('teamlid').where('medewerker', '=', beide.id).execute();
+    }
   });
 
   it('Jeugd houdt de ouder en het kind vast als de Wmo iemand wil vernietigen (V-J22)', async () => {

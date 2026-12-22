@@ -49,12 +49,12 @@ describe('BH4: de vorm van het ID van een account', () => {
 
 describe('R-023 lid worden', () => {
   it('een nieuwe rol in het team mag, ook voor wie al een andere rol heeft (R-022)', () => {
-    expect(magLidWorden({ medewerker: 'm-fatima', rol: 'teamleider' }, leden)).toBeNull();
-    expect(magLidWorden({ medewerker: 'm-daan', rol: 'consulent' }, leden)).toBeNull();
+    expect(magLidWorden({ medewerker: 'm-fatima', rol: 'teamleider' }, leden, 'wmo')).toBeNull();
+    expect(magLidWorden({ medewerker: 'm-daan', rol: 'consulent' }, leden, 'wmo')).toBeNull();
   });
 
   it('hetzelfde lidmaatschap nog eens: al lid', () => {
-    expect(magLidWorden({ medewerker: 'm-fatima', rol: 'consulent' }, leden)).toBe('al lid');
+    expect(magLidWorden({ medewerker: 'm-fatima', rol: 'consulent' }, leden, 'wmo')).toBe('al lid');
   });
 });
 

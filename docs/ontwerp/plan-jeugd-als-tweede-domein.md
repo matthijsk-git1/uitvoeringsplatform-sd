@@ -838,3 +838,7 @@ Voorlopige hypothesen, niet onderzocht en niet gebouwd [A]:
 | 2026-12-22 | J3: testgezin Karolien (gezag), Karel (geen gezag) en Kyona (7) uit de testset van RvIG; de concept-cases houden hun verzonnen namen | Claude Code |
 | 2026-12-22 | J3: O5 aangetoond op een echte database. O1 voor ons eigen deel (enkele milliseconden per verzoek); wat een echte gezagsbron erbij doet, is niet te meten, wel begrensd op twee seconden. Route A gaat door | Claude Code |
 | 2026-12-22 | J3: de andere ouder met gezag ziet de aanvraag pas vanaf J5; het bericht en de mail komen in J6 | Claude Code |
+| 2026-12-22 | J4: de stand van een aanvraag volgt uit de toewijzingen; oppakken hoort bij één toewijzing, dus na herverdelen begint het opnieuw | Claude Code |
+| 2026-12-22 | J4: de eerste toewijzing vraagt geen reden, herverdelen wel, met de redenen van R-010 | Claude Code |
+| 2026-12-22 | J4: geen gezamenlijke lijst; wie in beide domeinen werkt, wisselt in de kop | Claude Code |
+| 2026-12-22 | J4: het formulier om te herverdelen is gedeeld; de bestaande tests van de Wmo-schermen zijn daarvoor niet aangepast | Claude Code |

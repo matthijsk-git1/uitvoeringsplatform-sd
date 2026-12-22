@@ -26,6 +26,17 @@ export const scherm: Scherm = {
       klaar: (pagina) => pagina.getByRole('table', { name: /Werkvoorraad/ }),
     },
     {
+      naam: 'in-behandeling-beslistermijn',
+      beschrijving: 'Alleen meldingen in behandeling met een beslistermijn',
+      adres: '/?peildatum=2026-11-23',
+      bff: { [LIJST]: ok(werkvoorraadMetBeslistermijn) },
+      async handeling(pagina) {
+        await pagina.getByRole('combobox', { name: 'Status' }).selectOption('in behandeling');
+        await pagina.getByRole('combobox', { name: 'Termijnsoort' }).selectOption('beslistermijn');
+      },
+      klaar: (pagina) => pagina.getByRole('link', { name: 'M-6', exact: true }),
+    },
+    {
       naam: 'vandaag',
       beschrijving: 'Vandaag geselecteerd, alleen M-4 met de volledige termijnuitleg',
       adres: `/?peildatum=${PEILDATUM}`,

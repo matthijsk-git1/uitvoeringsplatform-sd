@@ -5,6 +5,7 @@ import { Link } from '@nl-design-system-candidate/link-react/css';
 import { Paragraph } from '@nl-design-system-candidate/paragraph-react/css';
 import { Kaart } from '@uitvoeringsplatform/design-system/kaart';
 import { Keuzegroep } from '@uitvoeringsplatform/design-system/keuzegroep';
+import { Keuzelijst } from '@uitvoeringsplatform/design-system/keuzelijst';
 import { Mededeling } from '@uitvoeringsplatform/design-system/mededeling';
 import { Tabel } from '@uitvoeringsplatform/design-system/tabel';
 import { Veld } from '@uitvoeringsplatform/design-system/veld';
@@ -15,6 +16,9 @@ import { datum } from './opmaak';
 import { pakOpMetMelding } from './oppakken';
 import { Termijn } from './Termijn';
 import {
+  combineer,
+  SOORTEN,
+  STATUSSEN,
   leesTermijnkeuze,
   onthoudTermijnkeuze,
   TERMIJNKEUZES,
@@ -33,7 +37,7 @@ const KOLOMMEN = [
   { kop: 'Actie', verborgen: true, smal: 'acties' },
 ] as const;
 
-const ALLE = TERMIJNKEUZES[0];
+const ALLE = leesTermijnkeuze('');
 
 // Ook na Oppakken vervangt een fout de hele lijst. De vorige toewijzingen kunnen al vervallen zijn.
 async function laad(peildatum: string | undefined): Promise<Werkvoorraad | 'fout'> {
@@ -74,8 +78,7 @@ export function WerkvoorraadScherm({ peildatum }: { peildatum: string | undefine
     (document.getElementById(`melding-${actie.id}`) ?? status.current)?.focus();
   }, [stand]);
 
-  function kiesTermijn(waarde: Termijnkeuze['waarde']) {
-    const volgende = TERMIJNKEUZES.find((k) => k.waarde === waarde) ?? ALLE;
+  function selecteer(volgende: Termijnkeuze) {
     kies(volgende);
     onthoudTermijnkeuze(volgende);
     zetVerbreed(false);
@@ -84,7 +87,7 @@ export function WerkvoorraadScherm({ peildatum }: { peildatum: string | undefine
 
   function herstel(terug: Termijnkeuze) {
     zetZoektekst('');
-    kiesTermijn(terug.waarde);
+    selecteer(terug);
     zoekveld.current?.focus();
   }
 
@@ -107,9 +110,17 @@ export function WerkvoorraadScherm({ peildatum }: { peildatum: string | undefine
   const actief = verbreed ? ALLE : keuze;
   const zoekterm = zoeksleutel(zoektekst);
   const zichtbaar = meldingen.filter(
-    (m) => (actief.waarde === 'alle' || m.termijnstatus === actief.waarde) && zoeksleutel(m.id).includes(zoekterm),
+    (m) =>
+      (actief.waarde === 'alle' || m.termijnstatus === actief.waarde) &&
+      (!actief.status || m.status === actief.status) &&
+      (!actief.soort || m.termijn === actief.soort) &&
+      zoeksleutel(m.id).includes(zoekterm),
   );
-  const geenResultaat = zoekterm ? 'Geen meldingen gevonden.' : 'Geen meldingen met deze termijnstatus.';
+  const geenResultaat = zoekterm
+    ? 'Geen meldingen gevonden.'
+    : actief.status || actief.soort
+      ? 'Geen meldingen met deze filters.'
+      : 'Geen meldingen met deze termijnstatus.';
 
   return (
     <div className="uitvoeringsplatform-thema uitvoeringsplatform-werkplek werkplek-overzicht werkvoorraad">
@@ -149,7 +160,7 @@ export function WerkvoorraadScherm({ peildatum }: { peildatum: string | undefine
             opties={TERMIJNKEUZES}
             gekozen={actief.waarde}
             uitgeschakeld={bezig}
-            onKies={kiesTermijn}
+            onKies={(waarde) => selecteer(combineer(waarde, actief.status, actief.soort))}
           />
           <div className="werkvoorraad__zoeken">
             <Veld id="meldingnummer" label="Zoek op meldingnummer">
@@ -170,12 +181,37 @@ export function WerkvoorraadScherm({ peildatum }: { peildatum: string | undefine
                 />
               )}
             </Veld>
+            <fieldset disabled={bezig} className="werkvoorraad__filters">
+              <legend className="uitvoeringsplatform-verborgen">Verder filteren</legend>
+              <Veld id="filter-status" label="Status">
+                {(koppeling) => (
+                  <Keuzelijst
+                    koppeling={koppeling}
+                    leeg="Alle statussen"
+                    opties={STATUSSEN}
+                    gekozen={actief.status}
+                    onKies={(status) => selecteer(combineer(actief.waarde, status, actief.soort))}
+                  />
+                )}
+              </Veld>
+              <Veld id="filter-soort" label="Termijnsoort">
+                {(koppeling) => (
+                  <Keuzelijst
+                    koppeling={koppeling}
+                    leeg="Alle termijnsoorten"
+                    opties={SOORTEN}
+                    gekozen={actief.soort}
+                    onKies={(soort) => selecteer(combineer(actief.waarde, actief.status, soort))}
+                  />
+                )}
+              </Veld>
+            </fieldset>
             {verbreed && (
               <Button purpose="secondary" htmlDisabled={bezig} onClick={() => herstel(keuze)}>
                 Terug naar {keuze.label}
               </Button>
             )}
-            {(keuze.waarde !== 'alle' || zoektekst) && (
+            {(keuze.anker || zoektekst) && (
               <Button purpose="secondary" htmlDisabled={bezig} onClick={() => herstel(ALLE)}>
                 Alles wissen
               </Button>
@@ -186,7 +222,7 @@ export function WerkvoorraadScherm({ peildatum }: { peildatum: string | undefine
               <>
                 <Paragraph>{geenResultaat}</Paragraph>
                 {zoekterm &&
-                  (actief.waarde === 'alle' ? (
+                  (!actief.anker ? (
                     <Paragraph>Controleer het meldingnummer of wis je zoekopdracht.</Paragraph>
                   ) : (
                     <>

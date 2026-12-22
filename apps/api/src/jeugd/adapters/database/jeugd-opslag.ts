@@ -8,7 +8,8 @@ import type { GemeenteDatabases } from '../../../gemeente/gemeente-databases.js'
 import { kalenderdatum } from '../../../kalender/domain/kalenderdatum.js';
 import { isDubbelBsn, personenopslagIn } from '../../../personen/adapters/database/personen-opslag.js';
 import { BsnBestaatAl } from '../../../personen/application/personenopslag.js';
-import type { Jeugdaanvraag, Jeugdopslag, Jeugdtransacties } from '../../application/jeugdopslag.js';
+import { datumVoorDeMail, type Jeugdbericht, JEUGDBERICHTSOORTEN } from '../../application/jeugdbericht.js';
+import type { Bevoegdheidsvaststelling, Jeugdaanvraag, Jeugdopslag, Jeugdtransacties } from '../../application/jeugdopslag.js';
 import type { Jeugddocument } from '../../application/jeugddocument.js';
 import { JEUGDDOCUMENTSOORTEN } from '../../domain/document.js';
 import { jeugdvoorziening } from '../../domain/voorziening.js';
@@ -111,6 +112,52 @@ export function uitLijst<T extends string>(lijst: readonly T[], waarde: string |
   return gevonden;
 }
 
+export async function voegVaststellingToe(trx: Transaction<Schema>, v: Bevoegdheidsvaststelling): Promise<void> {
+  await trx
+    .insertInto('jeugdbevoegdheid')
+    .values({
+      id: v.id,
+      ouder: v.ouder,
+      jeugdige: v.jeugdige,
+      aanvraag: v.aanvraag,
+      handeling: v.handeling,
+      bron: v.bron,
+      antwoord: v.antwoord,
+      uitkomst: v.uitkomst,
+      tijdstip: v.tijdstip,
+    })
+    .execute();
+}
+
+export async function voegBerichtToe(trx: Transaction<Schema>, b: Jeugdbericht): Promise<void> {
+  await trx
+    .insertInto('jeugdbericht')
+    .values({
+      id: b.id,
+      aanvraag: b.aanvraag,
+      persoon: b.persoon,
+      soort: b.soort,
+      inhoud: JSON.stringify(b.inhoud),
+      datum: datumVoorDeMail(b),
+      toegankelijk_op: b.toegankelijkOp,
+    })
+    .execute();
+}
+
+const berichten = (trx: Transaction<Schema>) =>
+  trx.selectFrom('jeugdbericht').select(['id', 'aanvraag', 'persoon', 'soort', 'inhoud', 'toegankelijk_op']);
+
+const berichtUit = (rij: Awaited<ReturnType<ReturnType<typeof berichten>['execute']>>[number]): Jeugdbericht =>
+  ({
+    id: rij.id,
+    aanvraag: rij.aanvraag,
+    persoon: rij.persoon,
+    soort: uitLijst(JEUGDBERICHTSOORTEN, rij.soort),
+    inhoud: rij.inhoud,
+    toegankelijkOp: rij.toegankelijk_op.toISOString(),
+    // De inhoud is precies wat `voegBerichtToe` schreef; de app-rol kan haar niet wijzigen.
+  }) as Jeugdbericht;
+
 function opslagIn(trx: Transaction<Schema>, gemeente: GemeenteId): Jeugdopslag {
   return {
     personen: personenopslagIn(trx),
@@ -151,22 +198,7 @@ function opslagIn(trx: Transaction<Schema>, gemeente: GemeenteId): Jeugdopslag {
         })
         .execute();
     },
-    voegVaststellingToe: async (v) => {
-      await trx
-        .insertInto('jeugdbevoegdheid')
-        .values({
-          id: v.id,
-          ouder: v.ouder,
-          jeugdige: v.jeugdige,
-          aanvraag: v.aanvraag,
-          handeling: v.handeling,
-          bron: v.bron,
-          antwoord: v.antwoord,
-          uitkomst: v.uitkomst,
-          tijdstip: v.tijdstip,
-        })
-        .execute();
-    },
+    voegVaststellingToe: (v) => voegVaststellingToe(trx, v),
     isGeblokkeerd: async (ouder, jeugdige) => (await blokkadeVan(trx, ouder, jeugdige))?.soort === 'geblokkeerd',
     aanvraag: async (id) => {
       const rij = await aanvragenVanJeugd(trx).where('a.id', '=', id).executeTakeFirst();
@@ -182,6 +214,19 @@ function opslagIn(trx: Transaction<Schema>, gemeente: GemeenteId): Jeugdopslag {
       ).map(aanvraagUit),
     documenten: async (aanvraag) =>
       (await documentenVanJeugd(trx).where('d.aanvraag', '=', aanvraag).execute()).map(documentUit),
+    berichtenVan: async (persoon) =>
+      (
+        await berichten(trx)
+          .where('persoon', '=', persoon)
+          .orderBy('toegankelijk_op', 'desc')
+          .orderBy('id')
+          .execute()
+      ).map(berichtUit),
+    bericht: async (id) => {
+      const rij = await berichten(trx).where('id', '=', id).executeTakeFirst();
+      return rij && berichtUit(rij);
+    },
+    voegBerichtToe: (b) => voegBerichtToe(trx, b),
     schrijfAudit: async (regel) => {
       await trx.insertInto('audit').values(auditrij(gemeente, regel)).execute();
     },

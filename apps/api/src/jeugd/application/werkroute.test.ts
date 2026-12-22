@@ -75,6 +75,7 @@ describe('de route: toewijzen, zien, oppakken', () => {
       datumVanOntvangst: '2027-02-08',
       voorziening: 'ambulante jeugdhulp',
       beslissing: { einddatum: '2027-04-05', uitleg: expect.stringContaining('Algemene wet bestuursrecht') },
+      besluit: 'geen concept',
       taken: [],
     };
     expect(await zaken.werkvoorraad(JASMIJN)).toEqual([{ ...regel, stand: 'toegewezen' }]);
@@ -89,6 +90,7 @@ describe('de route: toewijzen, zien, oppakken', () => {
       gezag: null,
       andereOuder: { nodig: false, houdtTegen: null, uitkomsten: [] },
       blokkade: null,
+      woonplaats: { houdtTegen: 'woonplaats niet vastgelegd', vastgelegd: null },
     });
     // Openen is geen oppakken.
     expect(opslag.oppakkingen).toEqual([]);

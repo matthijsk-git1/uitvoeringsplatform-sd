@@ -9,11 +9,15 @@ import { JeugdOpslag } from './adapters/database/jeugd-opslag.js';
 import { JeugdwerkOpslag } from './adapters/database/jeugdwerk-opslag.js';
 import { JeugdPortaalController } from './adapters/http/jeugd-portaal.controller.js';
 import { JeugdWerkplekController } from './adapters/http/jeugd-werkplek.controller.js';
+import { JeugdbesluitController } from './adapters/http/jeugdbesluit.controller.js';
 import { JeugddocumentenController } from './adapters/http/jeugddocumenten.controller.js';
 import { HmacKindsleutels, leesKindsleutelGeheim } from './adapters/kindsleutel.js';
 import { Beoordelen } from './application/beoordelen.js';
+import { BesluitVoorbereiden } from './application/besluit-voorbereiden.js';
 import { EigenJeugdaanvragen } from './application/eigen-jeugdaanvragen.js';
 import { GezagBehandelen } from './application/gezag-behandelen.js';
+import { Jeugdberichten } from './application/jeugdberichten.js';
+import { Jeugdbesluiten } from './application/jeugdbesluiten.js';
 import { JeugddocumentenBehandelen } from './application/jeugddocumenten-consulent.js';
 import { JeugddocumentenVoorDeOuder } from './application/jeugddocumenten-ouder.js';
 import { JeugdhulpAanvragen } from './application/jeugdhulp-aanvragen.js';
@@ -21,11 +25,12 @@ import { JeugdwerkVerdelen } from './application/jeugdwerk-verdelen.js';
 import { JeugdzakenBehandelen } from './application/jeugdzaken-behandelen.js';
 import { KinderenToetsen } from './application/kinderen-toetsen.js';
 import { KinderenTonen } from './application/kinderen-tonen.js';
+import { WoonplaatsVastleggen } from './application/woonplaats-vastleggen.js';
 
 // De context jeugd (ADR-0042, optie 1A): koppelt de applicatielaag aan de adapters, met expliciete tokens. Zonder
 // `GEZAGSBRON` en zonder `KINDSLEUTEL_GEHEIM` start de API niet (ADR-0043; JG-E2).
 @Module({
-  controllers: [JeugdPortaalController, JeugdWerkplekController, JeugddocumentenController],
+  controllers: [JeugdPortaalController, JeugdWerkplekController, JeugdbesluitController, JeugddocumentenController],
   providers: [
     { provide: JeugdOpslag, useFactory: (d: GemeenteDatabases) => new JeugdOpslag(d), inject: [GemeenteDatabases] },
     {
@@ -52,6 +57,28 @@ import { KinderenTonen } from './application/kinderen-tonen.js';
       provide: Beoordelen,
       useFactory: (opslag: JeugdwerkOpslag) => new Beoordelen(opslag, () => nuAlsTijdstip()),
       inject: [JeugdwerkOpslag],
+    },
+    {
+      provide: WoonplaatsVastleggen,
+      useFactory: (opslag: JeugdwerkOpslag) => new WoonplaatsVastleggen(opslag, () => nuAlsTijdstip()),
+      inject: [JeugdwerkOpslag],
+    },
+    {
+      provide: BesluitVoorbereiden,
+      useFactory: (opslag: JeugdwerkOpslag) => new BesluitVoorbereiden(opslag, () => nuAlsTijdstip()),
+      inject: [JeugdwerkOpslag],
+    },
+    {
+      provide: Jeugdbesluiten,
+      useFactory: (opslag: JeugdwerkOpslag, toets: KinderenToetsen) =>
+        new Jeugdbesluiten(opslag, toets, () => nuAlsTijdstip(), randomUUID),
+      inject: [JeugdwerkOpslag, KinderenToetsen],
+    },
+    {
+      provide: Jeugdberichten,
+      useFactory: (toets: KinderenToetsen, opslag: JeugdOpslag) =>
+        new Jeugdberichten(toets, opslag, () => nuAlsTijdstip()),
+      inject: [KinderenToetsen, JeugdOpslag],
     },
     {
       provide: JeugddocumentenBehandelen,

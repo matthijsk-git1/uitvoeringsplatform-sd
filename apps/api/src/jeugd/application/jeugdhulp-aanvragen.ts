@@ -22,7 +22,7 @@ import type { Kindsleutels } from './kindsleutels.js';
 // het Jeugdteam, het kind als jeugdige, de ouder als aanvrager en de vaststelling. Mag het niet, dan ontstaat er niets
 // behalve de auditregel, en de vaststelling als beiden al bekend zijn (V-J5).
 // Kende de gemeente een van beiden al, bijvoorbeeld door de Wmo, dan is het dezelfde persoon; het antwoord is hetzelfde
-// (JG-I8). Het bericht in het portaal en de mail komen in stap J6; de instemming wordt hier al vastgelegd.
+// (JG-I8). Stemde de ouder in met het portaal, dan staat de ontvangstbevestiging ook als bericht klaar.
 
 const DOEL: Doel = 'jeugdhulp aanvragen';
 const HANDELING = 'aanvragen';
@@ -107,6 +107,17 @@ export class JeugdhulpAanvragen {
       ] as const) {
         const { persoon, grond, koppelherkomst } = wie;
         await opslag.voegBetrokkenheidToe({ aanvraag, rol, persoon, grond, koppelherkomst });
+      }
+      // B-007 art. 2:8: alleen wie instemde, krijgt berichten in het portaal.
+      if (invoer.instemmingPortaal) {
+        await opslag.voegBerichtToe({
+          id: this.nieuwId(),
+          aanvraag,
+          persoon: aanvrager.persoon,
+          soort: 'ontvangstbevestiging',
+          inhoud: ontvangstbevestiging,
+          toegankelijkOp: tijdstip,
+        });
       }
       await this.toets.legVast(
         opslag,

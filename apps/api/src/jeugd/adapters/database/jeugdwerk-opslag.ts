@@ -1,15 +1,19 @@
-import { sql, type Transaction } from 'kysely';
+import { type Selectable, sql, type Transaction } from 'kysely';
 import { auditrij } from '../../../audit/audittrail.js';
-import type { Schema } from '../../../database/schema.js';
+import type { JeugdbesluitconceptTabel, Schema } from '../../../database/schema.js';
 import type { GemeenteId } from '../../../gemeente/gemeente.js';
 import type { GemeenteDatabases } from '../../../gemeente/gemeente-databases.js';
 import { kalenderdatum } from '../../../kalender/domain/kalenderdatum.js';
 import { personenopslagIn } from '../../../personen/adapters/database/personen-opslag.js';
 import { GEZAGSANTWOORDEN } from '../../../personen/domain/gezag.js';
-import type { Jeugdwerkopslag, Jeugdwerktransacties } from '../../application/jeugdwerkopslag.js';
+import type { Besluitconcept, Jeugdwerkopslag, Jeugdwerktransacties } from '../../application/jeugdwerkopslag.js';
 import { ANDERE_OUDER_UITKOMSTEN, CONTACTMANIEREN } from '../../domain/andere-ouder.js';
+import { BEVOEGDHEIDSUITKOMSTEN, BRONANTWOORDEN } from '../../domain/bevoegdheid.js';
 import { BLOKKADEREDENEN } from '../../domain/blokkade.js';
+import { EENHEDEN, FREQUENTIES, type Jeugdbesluit } from '../../domain/besluit.js';
 import { JEUGD_TEAMROLLEN } from '../../domain/jeugdteam.js';
+import { AF_TE_SLUITEN_TAKEN, GETOETSTE_GEMEENTEHANDELINGEN } from '../../domain/taken.js';
+import { WOONPLAATS_GRONDEN, WOONPLAATS_UITKOMSTEN } from '../../domain/woonplaats.js';
 import {
   aanvraagUit,
   aanvragenVanJeugd,
@@ -17,6 +21,8 @@ import {
   documentenVanJeugd,
   documentUit,
   uitLijst,
+  voegBerichtToe,
+  voegVaststellingToe,
   zonderDatabasefout,
 } from './jeugd-opslag.js';
 
@@ -51,6 +57,22 @@ const uitRij = (rij: Rij) => ({
     rij.toewijzing === null || rij.consulent === null
       ? null
       : { nummer: rij.toewijzing, consulent: rij.consulent, opgepakt: rij.opgepakt !== null },
+});
+
+const conceptUit = (rij: Selectable<JeugdbesluitconceptTabel>): Besluitconcept => ({
+  versie: rij.versie,
+  inhoud: {
+    aanbieder: rij.aanbieder,
+    motivering: rij.motivering,
+    ingangsdatum: rij.ingangsdatum === null ? null : kalenderdatum(rij.ingangsdatum),
+    einddatum: rij.einddatum === null ? null : kalenderdatum(rij.einddatum),
+    omvang: {
+      volume: rij.omvang_volume,
+      eenheid: rij.omvang_eenheid === null ? null : uitLijst(EENHEDEN, rij.omvang_eenheid),
+      frequentie: rij.omvang_frequentie === null ? null : uitLijst(FREQUENTIES, rij.omvang_frequentie),
+    },
+  },
+  tijdstip: rij.tijdstip.toISOString(),
 });
 
 function opslagIn(trx: Transaction<Schema>, gemeente: GemeenteId): Jeugdwerkopslag {
@@ -217,6 +239,144 @@ function opslagIn(trx: Transaction<Schema>, gemeente: GemeenteId): Jeugdwerkopsl
     },
     geefDocumentVrij: async (vrijgave) => {
       await trx.insertInto('jeugddocumentvrijgave').values(vrijgave).execute();
+    },
+    laatsteWoonplaats: async (aanvraag) => {
+      const rij = await trx
+        .selectFrom('jeugdwoonplaats')
+        .select(['nummer', 'uitkomst', 'grond', 'tijdstip'])
+        .where('aanvraag', '=', aanvraag)
+        .orderBy('nummer', 'desc')
+        .limit(1)
+        .executeTakeFirst();
+      return (
+        rij && {
+          nummer: rij.nummer,
+          uitkomst: uitLijst(WOONPLAATS_UITKOMSTEN, rij.uitkomst),
+          grond: uitLijst(WOONPLAATS_GRONDEN, rij.grond),
+          tijdstip: rij.tijdstip.toISOString(),
+        }
+      );
+    },
+    voegWoonplaatsToe: async (rij) => {
+      await trx.insertInto('jeugdwoonplaats').values(rij).execute();
+    },
+    aanbiedersVoor: async (voorziening) =>
+      trx
+        .selectFrom('jeugdproduct as p')
+        .innerJoin('aanbieder as b', 'b.id', 'p.aanbieder')
+        .select(['b.id', 'b.naam'])
+        .where('p.voorziening', '=', voorziening)
+        .orderBy('b.naam')
+        .execute(),
+    ondertekening: async () =>
+      (await trx.selectFrom('gemeente_instelling').select(['functie', 'mandaatbesluit']).executeTakeFirst()) ?? {
+        functie: null,
+        mandaatbesluit: null,
+      },
+    besluitstukken: async (aanvraag) => {
+      const concepten = await trx
+        .selectFrom('jeugdbesluitconcept')
+        .selectAll()
+        .where('aanvraag', '=', aanvraag)
+        .orderBy('versie')
+        .execute();
+      const aanbiedingen = await trx
+        .selectFrom('jeugdaanbieding')
+        .selectAll()
+        .where('aanvraag', '=', aanvraag)
+        .orderBy('tijdstip')
+        .execute();
+      const besluit = await trx
+        .selectFrom('jeugdbesluit')
+        .select(['inhoud', 'bekendgemaakt_op'])
+        .where('aanvraag', '=', aanvraag)
+        .executeTakeFirst();
+      const laatste = concepten.at(-1);
+      return {
+        laatste: laatste && conceptUit(laatste),
+        voorbereiders: [...new Set([...concepten, ...aanbiedingen].map((r) => r.actor))],
+        aanbiedingen: aanbiedingen.map((a) => ({
+          concept: a.concept,
+          beoordeling: a.beoordeling,
+          tijdstip: a.tijdstip.toISOString(),
+        })),
+        // De inhoud is precies wat `voegBesluitToe` schreef; de app-rol kan haar niet wijzigen.
+        bekendmaking: besluit && {
+          besluit: besluit.inhoud as Jeugdbesluit,
+          bekendgemaaktOp: besluit.bekendgemaakt_op.toISOString(),
+        },
+      };
+    },
+    aanvragenMetAanbieding: async () =>
+      (
+        await metToewijzing(trx)
+          .where('a.id', 'in', (eb) => eb.selectFrom('jeugdaanbieding').select('aanvraag'))
+          .where('a.id', 'not in', (eb) => eb.selectFrom('jeugdbesluit').select('aanvraag'))
+          .execute()
+      ).map(uitRij),
+    voegBesluitconceptToe: async ({ aanvraag, versie, inhoud, actor, tijdstip }) => {
+      await trx
+        .insertInto('jeugdbesluitconcept')
+        .values({
+          aanvraag,
+          versie,
+          aanbieder: inhoud.aanbieder,
+          motivering: inhoud.motivering,
+          ingangsdatum: inhoud.ingangsdatum,
+          einddatum: inhoud.einddatum,
+          omvang_volume: inhoud.omvang.volume,
+          omvang_eenheid: inhoud.omvang.eenheid,
+          omvang_frequentie: inhoud.omvang.frequentie,
+          actor,
+          tijdstip,
+        })
+        .execute();
+    },
+    voegAanbiedingToe: async (aanbieding) => {
+      await trx.insertInto('jeugdaanbieding').values(aanbieding).execute();
+    },
+    voegBesluitToe: async (b) => {
+      await trx
+        .insertInto('jeugdbesluit')
+        .values({
+          aanvraag: b.aanvraag,
+          concept: b.concept,
+          inhoud: JSON.stringify(b.besluit),
+          dagtekening: b.besluit.dagtekening,
+          bekendgemaakt_op: b.bekendgemaaktOp,
+          vastgesteld_door: b.actor,
+        })
+        .execute();
+    },
+    voegBerichtToe: (bericht) => voegBerichtToe(trx, bericht),
+    voegVaststellingToe: (vaststelling) => voegVaststellingToe(trx, vaststelling),
+    toetsenBijHandelingen: async (aanvraag) =>
+      (
+        await trx
+          .selectFrom('jeugdbevoegdheid')
+          .select(['handeling', 'antwoord', 'uitkomst', 'tijdstip'])
+          .where('aanvraag', '=', aanvraag)
+          .where('handeling', 'in', GETOETSTE_GEMEENTEHANDELINGEN)
+          .orderBy('tijdstip')
+          .orderBy('id')
+          .execute()
+      ).map((r) => ({
+        handeling: uitLijst(GETOETSTE_GEMEENTEHANDELINGEN, r.handeling),
+        antwoord: uitLijst(BRONANTWOORDEN, r.antwoord),
+        uitkomst: uitLijst(BEVOEGDHEIDSUITKOMSTEN, r.uitkomst),
+        tijdstip: r.tijdstip.toISOString(),
+      })),
+    taakafsluitingen: async (aanvraag) =>
+      (
+        await trx
+          .selectFrom('jeugdtaakafsluiting')
+          .select(['taak', 'tijdstip'])
+          .where('aanvraag', '=', aanvraag)
+          .orderBy('tijdstip')
+          .execute()
+      ).map((r) => ({ taak: uitLijst(AF_TE_SLUITEN_TAKEN, r.taak), tijdstip: r.tijdstip.toISOString() })),
+    voegTaakafsluitingToe: async (afsluiting) => {
+      await trx.insertInto('jeugdtaakafsluiting').values(afsluiting).execute();
     },
     schrijfAudit: async (regel) => {
       await trx.insertInto('audit').values(auditrij(gemeente, regel)).execute();

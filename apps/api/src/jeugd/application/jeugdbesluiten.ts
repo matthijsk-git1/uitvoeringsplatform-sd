@@ -1,0 +1,305 @@
+import { auditInNieuweTransactie, metAuditBijBezet } from '../../bezet/melding-bezet.js';
+import type { Doel } from '../../autorisatie/domain/doel.js';
+import { dagInNederland } from '../../kalender/domain/dag-in-nederland.js';
+import { type Kalenderdatum, kalenderdatum } from '../../kalender/domain/kalenderdatum.js';
+import { houdtHetBesluitTegen } from '../domain/andere-ouder.js';
+import type { Beoordeling } from '../domain/beoordeling.js';
+import type { Bevoegdheid } from '../domain/bevoegdheid.js';
+import {
+  type Besluitinhoud,
+  type RedenNietVaststellen,
+  redenNietVaststellen,
+  stelBesluitOp,
+  type VasteTekst,
+} from '../domain/besluit.js';
+import { opBeslisdatum } from '../domain/toewijzen.js';
+import { woonplaatsHoudtTegen } from '../domain/woonplaats.js';
+import type { Beslissing } from './beslissing.js';
+import { JEUGDBESLUIT, leesBesluit, vasteTekstVan } from './besluitstukken.js';
+import { JeugdinvoerGeweigerd, JeugdstandPastNiet } from './eigen-aanvraag.js';
+import {
+  auditregelVanMedewerker,
+  GeenJeugdrol,
+  heeftDoel,
+  JeugdaanvraagNietGevonden,
+  type Jeugdmedewerker,
+} from './jeugdmedewerker.js';
+import type {
+  Beoordelingsrij,
+  Besluitconcept,
+  JeugdaanvraagMetToewijzing,
+  Jeugdwerkopslag,
+  Jeugdwerktransacties,
+} from './jeugdwerkopslag.js';
+import { type JeugdzaakVoorDeConsulent, zaakdeelVan } from './jeugdzaken-behandelen.js';
+import type { KinderenToetsen } from './kinderen-toetsen.js';
+
+// R-043 Vaststellen en bekendmaken, door de jeugdbesluitvormer (docs/context/jeugd/regels.md). Hij werkt op rol en doel, zonder
+// toewijzing, en ziet alleen wat nu ter vaststelling is aangeboden. Elke weigering op een nummer is "bestaat niet", met
+// één auditregel (V-J21).
+// Bij het vaststellen vraagt het systeem opnieuw wie het gezag heeft (R-039), buiten een transactie en pas als al het andere
+// klopt. Daarna in één transactie, onder de lock: nog een keer alles toetsen, het besluit, het bericht voor de aanvrager,
+// de vaststelling van het gezag en één auditregel. De toewijzing aan de aanbieder (R-044) komt in J8.
+
+const DOEL: Doel = 'jeugdbesluit nemen';
+const ROL = 'jeugdbesluitvormer';
+const VASTSTELLEN = 'vaststellen en bekendmaken';
+
+/** Een regel in de lijst: vaste velden, zonder inhoud en zonder naam van het kind. */
+export interface JeugdbesluitInDeLijst {
+  readonly id: string;
+  readonly voorziening: string;
+  readonly datumVanOntvangst: Kalenderdatum;
+  readonly beslissing: Beslissing;
+}
+
+export const JEUGDBESLUIT_IN_DE_LIJST_VELDEN = [
+  'id',
+  'voorziening',
+  'datumVanOntvangst',
+  'beslissing',
+] as const satisfies readonly (keyof JeugdbesluitInDeLijst)[];
+
+/** Wat de jeugdbesluitvormer ziet: het concept, de beoordeling en wat er over het gezag is vastgelegd. Geen documenten. */
+export interface JeugdbesluitTerVaststelling extends JeugdbesluitInDeLijst {
+  readonly versie: number;
+  readonly concept: Omit<Besluitinhoud, 'aanbieder'> & { readonly aanbieder: string };
+  readonly vast: VasteTekst;
+  readonly beoordeling: Beoordeling;
+  readonly kind: JeugdzaakVoorDeConsulent['kind'];
+  readonly aanvrager: JeugdzaakVoorDeConsulent['aanvrager'];
+  readonly gezag: JeugdzaakVoorDeConsulent['gezag'];
+  readonly andereOuder: JeugdzaakVoorDeConsulent['andereOuder'];
+  readonly woonplaats: JeugdzaakVoorDeConsulent['woonplaats'];
+  /**
+   * Waarom vaststellen nu niet kan, of null. Het gezag van dit moment staat er niet in: dat vraagt het systeem pas bij het
+   * vaststellen.
+   */
+  readonly houdtTegen: RedenNietVaststellen | null;
+}
+
+export const JEUGDBESLUIT_TER_VASTSTELLING_VELDEN = [
+  ...JEUGDBESLUIT_IN_DE_LIJST_VELDEN,
+  'versie',
+  'concept',
+  'vast',
+  'beoordeling',
+  'kind',
+  'aanvrager',
+  'gezag',
+  'andereOuder',
+  'woonplaats',
+  'houdtTegen',
+] as const satisfies readonly (keyof JeugdbesluitTerVaststelling)[];
+
+export interface JeugdbesluitBekendgemaakt {
+  readonly id: string;
+  /** De dag van bekendmaken in Nederlandse tijd. */
+  readonly dagtekening: string;
+  /** De laatste dag waarop bezwaar kan. */
+  readonly bezwaarTot: string;
+}
+
+interface Aangeboden {
+  readonly aanvraag: JeugdaanvraagMetToewijzing;
+  readonly concept: Besluitconcept;
+  readonly beoordeling: Beoordelingsrij;
+  readonly voorbereiders: readonly string[];
+}
+
+/** De aanvraag als ze nu ter vaststelling ligt, of waarom niet. */
+async function aangeboden(
+  opslag: Jeugdwerkopslag,
+  besluitvormer: Jeugdmedewerker,
+  id: string,
+): Promise<Aangeboden | { readonly weigering: Error }> {
+  const aanvraag = heeftDoel(besluitvormer, ROL, DOEL) ? await opslag.aanvraag(id) : undefined;
+  if (aanvraag === undefined) return { weigering: new JeugdaanvraagNietGevonden() };
+  const { stukken, stand, beoordeling } = await leesBesluit(opslag, id);
+  // Wat nooit is aangeboden, bestaat voor hem niet; wat intussen weer bij de consulent ligt, is veranderd.
+  if (stukken.aanbiedingen.length === 0) return { weigering: new JeugdaanvraagNietGevonden() };
+  if (stand === 'bekendgemaakt') return { weigering: new JeugdstandPastNiet('al bekendgemaakt') };
+  if (stand !== 'wacht op vaststellen' || stukken.laatste === undefined || beoordeling === undefined) {
+    return { weigering: new JeugdstandPastNiet('concept veranderd') };
+  }
+  return { aanvraag, concept: stukken.laatste, beoordeling, voorbereiders: stukken.voorbereiders };
+}
+
+/** Wat het vaststellen tegenhoudt. Een blokkade gaat voor wat de bron zei, ook als ze er net bij kwam (V-J6). */
+async function redenTegen(
+  opslag: Jeugdwerkopslag,
+  besluitvormer: Jeugdmedewerker,
+  { aanvraag, voorbereiders }: Aangeboden,
+  bevoegdheid: Pick<Bevoegdheid, 'uitkomst' | 'andereOuderNodig'>,
+): Promise<RedenNietVaststellen | null> {
+  const { functie, mandaatbesluit } = await opslag.ondertekening();
+  const blokkade = await opslag.laatsteBlokkade({ ouder: aanvraag.aanvrager, jeugdige: aanvraag.jeugdige });
+  const uitkomsten = [...(await opslag.uitkomstenAndereOuder(aanvraag.id))].sort((a, b) => a.nummer - b.nummer);
+  return redenNietVaststellen({
+    eigenZaak: voorbereiders.includes(besluitvormer.id),
+    ondertekend: functie !== null && mandaatbesluit !== null,
+    bevoegdheid: blokkade?.blokkade ? 'niet bevoegd' : bevoegdheid.uitkomst,
+    andereOuder: houdtHetBesluitTegen(bevoegdheid.andereOuderNodig, uitkomsten.at(-1)?.uitkomst),
+    woonplaats: woonplaatsHoudtTegen((await opslag.laatsteWoonplaats(aanvraag.id))?.uitkomst),
+    instemmingPortaal: aanvraag.instemmingPortaalOp !== null,
+  });
+}
+
+export class Jeugdbesluiten {
+  constructor(
+    private readonly transacties: Jeugdwerktransacties,
+    private readonly toets: Pick<KinderenToetsen, 'vanDeAanvrager'>,
+    /** Het tijdstip van nu, ISO met tijdzone. */
+    private readonly nu: () => string,
+    /** Een willekeurig ID voor het bericht. */
+    private readonly nieuwId: () => string,
+  ) {}
+
+  /** Wat nu op vaststellen wacht, wat het eerst besloten moet zijn bovenaan; een auditregel per aanvraag. */
+  async lijst(besluitvormer: Jeugdmedewerker): Promise<JeugdbesluitInDeLijst[]> {
+    if (!heeftDoel(besluitvormer, ROL, DOEL)) throw new GeenJeugdrol();
+    return this.transacties.binnen(besluitvormer.gemeente, async (opslag) => {
+      const regels: JeugdbesluitInDeLijst[] = [];
+      for (const aanvraag of await opslag.aanvragenMetAanbieding()) {
+        if ((await leesBesluit(opslag, aanvraag.id)).stand !== 'wacht op vaststellen') continue;
+        const { id, voorziening, datumVanOntvangst, beslissing } = await zaakdeelVan(opslag, aanvraag, this.#vandaag());
+        regels.push({ id, voorziening, datumVanOntvangst, beslissing });
+      }
+      regels.sort(opBeslisdatum);
+      for (const { id } of regels) await opslag.schrijfAudit(this.#regel(besluitvormer, 'raadplegen', id));
+      return regels;
+    });
+  }
+
+  async inzien(besluitvormer: Jeugdmedewerker, id: string): Promise<JeugdbesluitTerVaststelling> {
+    const gevonden = await this.transacties.binnen(besluitvormer.gemeente, async (opslag) => {
+      const ligt = await aangeboden(opslag, besluitvormer, id);
+      const handeling = 'weigering' in ligt ? 'raadplegen geweigerd' : 'raadplegen';
+      await opslag.schrijfAudit(this.#regel(besluitvormer, handeling, id));
+      if ('weigering' in ligt) return ligt;
+      const { aanvraag, concept, beoordeling } = ligt;
+      const zaak = await zaakdeelVan(opslag, aanvraag, this.#vandaag());
+      return {
+        id,
+        voorziening: zaak.voorziening,
+        datumVanOntvangst: zaak.datumVanOntvangst,
+        beslissing: zaak.beslissing,
+        versie: concept.versie,
+        concept: { ...concept.inhoud, aanbieder: await naamVanAanbieder(opslag, ligt) },
+        vast: await vasteTekstVan(opslag, besluitvormer.gemeente),
+        beoordeling: beoordeling.beoordeling,
+        kind: zaak.kind,
+        aanvrager: zaak.aanvrager,
+        gezag: zaak.gezag,
+        andereOuder: zaak.andereOuder,
+        woonplaats: zaak.woonplaats,
+        houdtTegen: await redenTegen(opslag, besluitvormer, ligt, {
+          uitkomst: 'bevoegd',
+          andereOuderNodig: zaak.andereOuder.nodig,
+        }),
+      };
+    });
+    if ('weigering' in gevonden) {
+      // Openen zegt alleen of het er ligt; bij het vaststellen telt wat er intussen veranderde.
+      throw new JeugdaanvraagNietGevonden();
+    }
+    return gevonden;
+  }
+
+  async stelVast(
+    besluitvormer: Jeugdmedewerker,
+    id: string,
+    /** De versie die de besluitvormer zag. */
+    gezien: number,
+  ): Promise<JeugdbesluitBekendgemaakt> {
+    const { gemeente } = besluitvormer;
+    const tijdstip = this.nu();
+    const regel = (handeling: string) => this.#regel(besluitvormer, handeling, id);
+
+    const ligtKlaar = async (opslag: Jeugdwerkopslag): Promise<Aangeboden | { readonly weigering: Error }> => {
+      const ligt = await aangeboden(opslag, besluitvormer, id);
+      if ('weigering' in ligt || ligt.concept.versie === gezien) return ligt;
+      return { weigering: new JeugdstandPastNiet('concept veranderd') };
+    };
+    const geweigerd = async (opslag: Jeugdwerkopslag, weigering: Error) => {
+      await opslag.schrijfAudit(regel(`${VASTSTELLEN} geweigerd`));
+      return { weigering };
+    };
+
+    // Eerst zonder de bron: wat al niet kan, vraagt geen gezag op.
+    const vooraf = await this.transacties.binnen(gemeente, async (opslag) => {
+      const ligt = await ligtKlaar(opslag);
+      if ('weigering' in ligt) return geweigerd(opslag, ligt.weigering);
+      const reden = await redenTegen(opslag, besluitvormer, ligt, { uitkomst: 'bevoegd', andereOuderNodig: false });
+      return reden === null ? undefined : geweigerd(opslag, new JeugdinvoerGeweigerd(reden));
+    });
+    if (vooraf !== undefined) throw vooraf.weigering;
+    const aanvrager = await this.toets.vanDeAanvrager(gemeente, id, 'vaststellen', tijdstip);
+    if (aanvrager === undefined) throw new Error('Een aangeboden aanvraag jeugdhulp is verdwenen');
+
+    const uitkomst = await metAuditBijBezet(
+      () =>
+        this.transacties.binnen(gemeente, async (opslag) => {
+          await opslag.vergrendelAanvraag(id);
+          const ligt = await ligtKlaar(opslag);
+          if ('weigering' in ligt) return geweigerd(opslag, ligt.weigering);
+          const { aanvraag, concept } = ligt;
+          await opslag.vergrendelBlokkade({ ouder: aanvraag.aanvrager, jeugdige: aanvraag.jeugdige });
+          await aanvrager.legVast(opslag);
+          const reden = await redenTegen(opslag, besluitvormer, ligt, aanvrager.bevoegdheid);
+          if (reden !== null) return geweigerd(opslag, new JeugdinvoerGeweigerd(reden));
+
+          const dagtekening = dagInNederland(tijdstip);
+          const zaak = await zaakdeelVan(opslag, aanvraag, dagtekening);
+          const besluit = stelBesluitOp(
+            await vasteTekstVan(opslag, gemeente),
+            {
+              datumVanOntvangst: aanvraag.datumVanOntvangst,
+              voorziening: zaak.voorziening,
+              kind: zaak.kind.naam,
+              aanbieder: await naamVanAanbieder(opslag, ligt),
+            },
+            concept.inhoud,
+            dagtekening,
+          );
+          if (besluit === undefined) throw new Error('Een aangeboden besluit is niet volledig');
+          await opslag.voegBesluitToe({
+            aanvraag: id,
+            concept: concept.versie,
+            besluit,
+            bekendgemaaktOp: tijdstip,
+            actor: besluitvormer.id,
+          });
+          // B-007 art. 3:41: aan de aanvrager. [Q] De andere ouder met gezag: daarvoor een taak (R-040).
+          await opslag.voegBerichtToe({
+            id: this.nieuwId(),
+            aanvraag: id,
+            persoon: aanvraag.aanvrager,
+            soort: 'besluit',
+            inhoud: besluit,
+            toegankelijkOp: tijdstip,
+          });
+          await opslag.schrijfAudit(regel(VASTSTELLEN));
+          return { klaar: { id, dagtekening, bezwaarTot: besluit.bezwaarTot } };
+        }),
+      auditInNieuweTransactie(this.transacties, gemeente, regel(`${VASTSTELLEN} bezet`)),
+    );
+    if ('weigering' in uitkomst) throw uitkomst.weigering;
+    return uitkomst.klaar;
+  }
+
+  #regel(besluitvormer: Jeugdmedewerker, handeling: string, id: string) {
+    return auditregelVanMedewerker(besluitvormer, handeling, id, DOEL, JEUGDBESLUIT);
+  }
+
+  #vandaag(): Kalenderdatum {
+    return kalenderdatum(dagInNederland(this.nu()));
+  }
+}
+
+async function naamVanAanbieder(opslag: Jeugdwerkopslag, { aanvraag, concept }: Aangeboden): Promise<string> {
+  const aanbieders = await opslag.aanbiedersVoor(aanvraag.voorziening);
+  const naam = aanbieders.find((a) => a.id === concept.inhoud.aanbieder)?.naam;
+  if (naam === undefined) throw new Error('Het aangeboden besluit noemt een aanbieder zonder product');
+  return naam;
+}

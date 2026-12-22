@@ -1,5 +1,5 @@
 import type { Kalenderdatum } from '../../kalender/domain/kalenderdatum.js';
-import type { Gezagsantwoord } from '../../personen/domain/gezag.js';
+import { GEZAGSANTWOORDEN } from '../../personen/domain/gezag.js';
 import { andereOuderNodig } from './andere-ouder.js';
 import { leeftijdOp } from './leeftijd.js';
 
@@ -15,7 +15,8 @@ import { leeftijdOp } from './leeftijd.js';
 export const LEEFTIJDSGRENS = 12;
 
 /** Wat de bron zei over dit kind, of dat ze niets zei. */
-export type Bronantwoord = Gezagsantwoord | 'bron niet bereikbaar';
+export const BRONANTWOORDEN = [...GEZAGSANTWOORDEN, 'bron niet bereikbaar'] as const;
+export type Bronantwoord = (typeof BRONANTWOORDEN)[number];
 
 export const BEVOEGDHEIDSUITKOMSTEN = ['bevoegd', 'niet bevoegd', 'niet ondersteund', 'bron niet bereikbaar'] as const;
 

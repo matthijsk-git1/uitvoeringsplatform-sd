@@ -47,6 +47,7 @@ import * as m0045 from './0045-jeugdaanvraag.js';
 import * as m0046 from './0046-jeugd-toewijzen.js';
 import * as m0047 from './0047-jeugd-andere-ouder.js';
 import * as m0048 from './0048-jeugd-beoordeling.js';
+import * as m0049 from './0049-jeugdbesluit.js';
 
 // Statisch geïmporteerd, zodat de migraties ook na tsc werken (geen bestanden lezen van schijf).
 const alle: Record<string, Migration> = {
@@ -98,6 +99,7 @@ const alle: Record<string, Migration> = {
   '0046-jeugd-toewijzen': m0046,
   '0047-jeugd-andere-ouder': m0047,
   '0048-jeugd-beoordeling': m0048,
+  '0049-jeugdbesluit': m0049,
 };
 
 export const migraties: MigrationProvider = {

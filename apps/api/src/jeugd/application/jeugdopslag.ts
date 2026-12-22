@@ -4,7 +4,9 @@ import type { Kalenderdatum } from '../../kalender/domain/kalenderdatum.js';
 import { BsnBestaatAl, type Personenopslag } from '../../personen/application/personenopslag.js';
 import type { Koppelgrond } from '../../personen/domain/koppelen.js';
 import type { Bevoegdheidsuitkomst, Bronantwoord } from '../domain/bevoegdheid.js';
+import type { GetoetsteGemeentehandeling } from '../domain/taken.js';
 import type { JeugdvoorzieningId } from '../domain/voorziening.js';
+import type { Jeugdbericht } from './jeugdbericht.js';
 import type { Jeugddocument } from './jeugddocument.js';
 
 // Poort naar de tabellen van Jeugd in de database van één gemeente (R-037 en R-039; ADR-0042, optie 1A). Alleen lezen en
@@ -37,7 +39,7 @@ export interface NieuweJeugdbetrokkenheid {
 }
 
 /** Waarvoor de bevoegdheid getoetst werd. */
-export type GetoetsteHandeling = 'kinderen tonen' | 'aanvragen' | 'raadplegen';
+export type GetoetsteHandeling = 'kinderen tonen' | 'aanvragen' | 'raadplegen' | GetoetsteGemeentehandeling;
 
 /** De uitkomst van één toets (R-039). Bewijs van toen, nooit toegang voor nu. */
 export interface Bevoegdheidsvaststelling {
@@ -68,6 +70,10 @@ export interface Jeugdopslag {
   aanvragenVan(aanvrager: string): Promise<readonly Jeugdaanvraag[]>;
   /** De documenten bij deze aanvraag, ook die niet zijn vrijgegeven; de use case laat die weg. */
   documenten(aanvraag: string): Promise<readonly Jeugddocument[]>;
+  /** De berichten voor deze persoon, nieuwste eerst. */
+  berichtenVan(persoon: string): Promise<readonly Jeugdbericht[]>;
+  bericht(id: string): Promise<Jeugdbericht | undefined>;
+  voegBerichtToe(bericht: Jeugdbericht): Promise<void>;
   schrijfAudit(regel: AuditRegel): Promise<void>;
 }
 

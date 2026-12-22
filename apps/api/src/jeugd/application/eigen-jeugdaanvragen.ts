@@ -3,6 +3,7 @@ import type { Inwoner } from '../../personen/application/inwoner.js';
 import { ACUTE_NOOD, VERTROUWENSPERSOON } from '../domain/ontvangstbevestiging.js';
 import { JEUGDVOORZIENINGEN } from '../domain/voorziening.js';
 import { type Beslissing, beslissingVoor } from './beslissing.js';
+import type { Jeugdbericht } from './jeugdbericht.js';
 import type { Jeugdaanvraag, Jeugdtransacties } from './jeugdopslag.js';
 import {
   auditregelVanOuder,
@@ -28,6 +29,8 @@ export interface EigenJeugdaanvraag {
   /** JJJJ-MM-DD */
   readonly datumVanOntvangst: string;
   readonly beslissing: Beslissing;
+  /** Het besluit, als het is bekendgemaakt (R-043): de dag en het bericht waar het in staat. */
+  readonly besluit: { readonly dagtekening: string; readonly bericht: string } | null;
 }
 
 /** Een aanvraag met wat de ouder zelf schreef. */
@@ -44,19 +47,22 @@ export const EIGEN_JEUGDAANVRAAG_VELDEN = [
   'voorziening',
   'datumVanOntvangst',
   'beslissing',
+  'besluit',
   'hulpvraag',
   'instemmingPortaal',
   'vertrouwenspersoon',
   'acuteNood',
 ] as const satisfies readonly (keyof EigenJeugdaanvraagDetail)[];
 
-function kort(aanvraag: Jeugdaanvraag, voornaam: string): EigenJeugdaanvraag {
+function kort(aanvraag: Jeugdaanvraag, voornaam: string, berichten: readonly Jeugdbericht[]): EigenJeugdaanvraag {
+  const besluit = berichten.find((b) => b.aanvraag === aanvraag.id && b.soort === 'besluit');
   return {
     id: aanvraag.id,
     voornaam,
     voorziening: JEUGDVOORZIENINGEN.find((v) => v.id === aanvraag.voorziening)?.naam ?? aanvraag.voorziening,
     datumVanOntvangst: aanvraag.datumVanOntvangst,
     beslissing: beslissingVoor(aanvraag.datumVanOntvangst),
+    besluit: besluit?.soort === 'besluit' ? { dagtekening: besluit.inhoud.dagtekening, bericht: besluit.id } : null,
   };
 }
 
@@ -91,6 +97,7 @@ export class EigenJeugdaanvragen {
 
     return this.transacties.binnen(ouder.gemeente, async (opslag) => {
       const zichtbaar: EigenJeugdaanvraag[] = [];
+      const berichten = gevonden.persoon === undefined ? [] : await opslag.berichtenVan(gevonden.persoon);
       for (const [jeugdige, kind] of getoetst) {
         await this.toets.legVast(
           opslag,
@@ -109,7 +116,10 @@ export class EigenJeugdaanvragen {
             namens: aanvraag.jeugdige,
           }),
         );
-        if (mag) zichtbaar.push(kort(aanvraag, (await opslag.personen.voornamenVan(aanvraag.jeugdige)) ?? ''));
+        if (mag) {
+          const voornaam = (await opslag.personen.voornamenVan(aanvraag.jeugdige)) ?? '';
+          zichtbaar.push(kort(aanvraag, voornaam, berichten));
+        }
       }
       return zichtbaar;
     });
@@ -120,7 +130,7 @@ export class EigenJeugdaanvragen {
     const tijdstip = this.nu();
     const { persoon, jeugdige, aanvraag, legVast } = await this.toets.voorAanvraag(ouder, id, tijdstip);
 
-    const voornaam = await this.transacties.binnen(ouder.gemeente, async (opslag) => {
+    const gevonden = await this.transacties.binnen(ouder.gemeente, async (opslag) => {
       await legVast(opslag);
       await opslag.schrijfAudit(
         auditregelVanOuder(ouder, persoon, {
@@ -130,11 +140,18 @@ export class EigenJeugdaanvragen {
           namens: jeugdige,
         }),
       );
-      return aanvraag && ((await opslag.personen.voornamenVan(aanvraag.jeugdige)) ?? '');
+      return (
+        aanvraag &&
+        kort(
+          aanvraag,
+          (await opslag.personen.voornamenVan(aanvraag.jeugdige)) ?? '',
+          await opslag.berichtenVan(aanvraag.aanvrager),
+        )
+      );
     });
-    if (aanvraag === undefined || voornaam === undefined) throw new NietBeschikbaar();
+    if (aanvraag === undefined || gevonden === undefined) throw new NietBeschikbaar();
     return {
-      ...kort(aanvraag, voornaam),
+      ...gevonden,
       hulpvraag: aanvraag.hulpvraag,
       instemmingPortaal: aanvraag.instemmingPortaalOp !== null,
       vertrouwenspersoon: { uitleg: VERTROUWENSPERSOON },

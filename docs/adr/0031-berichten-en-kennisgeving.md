@@ -558,3 +558,77 @@ de bouw bijkwam, staat onder "Bij de bouw".
 - [F] Het portaal toont het bericht in de lijst en als bericht: het besluit, de motivering, de rechtsmiddelen met de
   laatste dag, en namens wie.
 
+
+## Aanvulling (2026-12-22, voorgesteld): berichten en mail bij Jeugd (R-039 en R-043 van jeugd)
+
+- Status: voorgesteld. Beslisser: Matthijs.
+
+### Aanleiding
+
+- [F] ADR-0042 geeft Jeugd eigen tabellen, dus ook eigen berichten. R-039 van jeugd (JB4) eist dat het gezag vlak voor elke poging om te
+  mailen opnieuw wordt getoetst. De kennisgever kent nu één domein en toetst alleen de voorkeur van de inwoner.
+- [F] De gezagsbron vraagt om het BSN van de ouder en het kind. De kennisgever mag nu geen BSN lezen, omdat hij als enige proces een
+  verbinding naar buiten heeft (dreigingsmodel `kennisgeving.md` KG2). Die twee botsen.
+- [F] Vanaf 2027-01-01 ontsluit de kennisgeving het bericht, of ze noemt de aard, de rechtsgevolgen en zo nodig de termijn (B-007 art.
+  2:10 lid 2). De mail kan in een gedeelde mailbox komen (dreigingsmodel `jeugd.md` JG-I4).
+
+### Opties
+
+**1. Wie de mail van Jeugd verstuurt**
+
+- **1A. Dezelfde kennisgever, met per domein een bron** [P]. Een bron levert de open berichten, de tekst en het antwoord op de vraag "mag
+  dit nog?". Voor: de 48 uur, de pogingen, de voorkeur en het herstel bestaan één keer. Tegen: de code verhuist uit `wmo-melding`.
+- **1B. Een eigen kennisgever voor Jeugd.** Voor: de Wmo verandert niet. Tegen: een tweede proces, met dezelfde regels nog een keer.
+
+**2. Hoe de kennisgever het gezag toetst**
+
+- **2A. Zelf vragen, met een view die alleen de open berichten toont** [P]. De view geeft per Jeugdbericht zonder afgeronde poging het BSN
+  van de ouder en het kind, de geboortedatum en of er een blokkade is. Is de mail weg, dan is de rij uit de view. Voor: de toets is vers en
+  de rechten zijn klein. Tegen: de kennisgever ziet kort een BSN, en een echte gezagsbron vraagt later een tweede verbinding.
+- **2B. De API toetst en zet een vlag.** Voor: de kennisgever ziet geen BSN. Tegen: tussen de vlag en de mail kan het gezag eindigen; dat
+  past niet bij JB4.
+- **2C. Niet toetsen bij het mailen.** De mail zegt niets over het kind en openen toetst wel. Voor: het eenvoudigst. Tegen: past niet bij JB4,
+  en iemand zonder gezag krijgt een mail over een besluit.
+
+**3. De voorkeur voor e-mail**
+
+- **3A. Eén adres en één keuze per persoon, voor beide domeinen** [P]. Voor: de inwoner stelt het één keer in. Tegen: wie voor de Wmo een
+  gedeeld adres opgaf, krijgt daar ook de mail van Jeugd; daarom optie 4A.
+- **3B. Per domein.** Voor: een apart adres kan. Tegen: twee keer instellen, en een vergeten keuze is geen mail.
+
+**4. Wat de mail zegt**
+
+- **4A. Zonder het kind, het nummer en het woord Jeugd** [P]. Tekst hieronder.
+- **4B. Zoals bij de Wmo, met de wet en het soort hulp.** Voor: concreter. Tegen: een huisgenoot of ex leest dat er jeugdhulp speelt.
+
+### Besluit (voorstel)
+
+1A, 2A, 3A en 4A.
+
+- Zegt de bron dat de ouder niet meer bevoegd is, of geldt er een blokkade, dan gaat er geen mail. De uitkomst is `niet verstuurd` met de
+  reden `niet meer bevoegd`, en dat is definitief. De consulent krijgt één taak `bevoegdheid veranderd` (V-J15).
+- Zwijgt de bron, dan gaat er geen mail en telt dat als `mislukt`, met de reden `gezagsbron`. De kennisgever probeert het later opnieuw,
+  zoals bij een mailserver die weg is.
+- De link is dezelfde als bij de Wmo: `/berichten/<ID>`, met een willekeurig ID. Een pad met `jeugd` erin zou het domein verraden. Het
+  portaal toont de berichten van beide domeinen in één lijst; elk domein beslist zelf of de inwoner het bericht nu mag openen.
+- De tekst [P], vast te stellen door Matthijs. Het onderwerp blijft "Er staat een bericht voor u klaar bij gemeente <naam>". In plaats van
+  "in Mijn Wmo" staat er "in het portaal". Vanaf 2027-01-01 staat er ook:
+
+| Bericht | Wat het is | Wat het betekent | Termijn |
+| --- | --- | --- | --- |
+| Ontvangstbevestiging | Bevestiging dat wij een aanvraag van u hebben ontvangen. | De gemeente beslist uiterlijk op <datum>. | geen |
+| Beschikking | Een besluit van de gemeente op een aanvraag van u. | In het bericht leest u wat de gemeente heeft besloten. Bent u het er niet mee eens, dan kunt u bezwaar maken; in het bericht staat hoe. | Bezwaar maken kan tot en met <datum> (Awb, art. 6:7 en 6:8). |
+
+### Gevolgen
+
+- Positief: een derde domein met berichten levert een bron en een tekst.
+- Negatief: de kennisgever leest voor het eerst een BSN, al is het alleen van open Jeugdberichten. KG2 verandert daarmee. Een BSN komt nooit
+  in de log, de mail of de audit.
+- Voor de Wmo verandert er niets: geen andere mail, geen andere rechten op de Wmo-tabellen.
+- Omkeerbaarheid: hoog. Zonder de bron van Jeugd mailt de kennisgever weer alleen voor de Wmo; de berichten blijven in het portaal staan.
+
+### Open punten
+
+- [Q] Noemt "een besluit op een aanvraag van u" genoeg over de aard en de rechtsgevolgen (B-007 art. 2:10 lid 2)? Jurist en privacy officer
+  (vraag 6 in het plan). De link gaat naar het bericht zelf; dat is de andere lezing van hetzelfde lid.
+- [Q] Een echte gezagsbron vraagt een verbinding vanuit het proces dat ook mail verstuurt. Voor echt gebruik opnieuw bekijken.

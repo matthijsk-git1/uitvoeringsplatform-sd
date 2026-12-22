@@ -1,5 +1,5 @@
 import { type Berichtsoort, GEEN_VOORKEUR, type Kennisgevingvoorkeur } from './bericht.js';
-import { formatteerLang, type Kalenderdatum } from './kalenderdatum.js';
+import { formatteerLang, type Kalenderdatum } from '../../kalender/domain/kalenderdatum.js';
 
 // R-021 De kennisgeving per e-mail (docs/context/wmo-melding/regels.md; ADR-0031, bouw B3b).
 // - Binnen 48 uur nadat een bericht toegankelijk werd een elektronische kennisgeving, tenzij de inwoner liet

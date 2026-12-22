@@ -5,7 +5,8 @@ import type { BrpPersoon } from '../../personen/application/brp.js';
 import { parseBsn } from '../../personen/domain/koppelen.js';
 import { GeheugenZaakopslag, volgnummers } from './geheugen-zaakopslag.testhulp.js';
 import { DoelNietToegestaan, type eisDoel } from '../../autorisatie/domain/rol-doel.js';
-import { BsnNietBevestigd, PersoonKoppelen, SYSTEEMACTOR, type Ontvangen } from './persoon-koppelen.js';
+import { PersoonKoppelen, type Ontvangen } from './persoon-koppelen.js';
+import { BsnNietBevestigd, SYSTEEMACTOR } from '../../personen/application/koppel-op-bsn.js';
 import type { NieuwePersoon } from '../../personen/application/personenopslag.js';
 import {
   KEES_GEGEVENS,

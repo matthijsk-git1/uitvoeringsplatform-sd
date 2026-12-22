@@ -6,7 +6,7 @@ import type { GemeenteDatabases } from '../../../gemeente/gemeente-databases.js'
 import type { Taakopslag, Taaktransacties } from '../../application/taakopslag.js';
 import { parseStatus } from '../../domain/status.js';
 import { alsTaaksoort, TAAKSOORTEN } from '../../domain/taak.js';
-import { vertaalLockTimeout } from './lock-timeout.js';
+import { vertaalLockTimeout } from '../../../bezet/lock-timeout.js';
 
 // Een taak afhandelen (ADR-0029, aanvulling 2026-12-05): in één transactie in de database van één gemeente. Eerst de
 // lock op de melding, `for no key update` zoals bij het verslag (ADR-0033), dan de taak lezen en de afhandeling

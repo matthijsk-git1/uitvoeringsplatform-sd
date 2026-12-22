@@ -1,7 +1,7 @@
 import type { AuditRegel } from '../../audit/audittrail.js';
 import type { GemeenteId } from '../../gemeente/gemeente.js';
 import type { Meldingpoort } from '../../wmo-melding/application/meldingpoort.js';
-import type { Kalenderdatum } from '../../wmo-melding/domain/kalenderdatum.js';
+import type { Kalenderdatum } from '../../kalender/domain/kalenderdatum.js';
 import type { Voorziening, Weg } from '../domain/aanvraag.js';
 
 // Poort voor de aanvraag (R-025; ADR-0037, optie 1A en 2A): alles in één transactie in de database van één gemeente.

@@ -1,3 +1,4 @@
+import { JEUGD_DOELEN_PER_ROL } from '../../jeugd/domain/jeugd-doelen.js';
 import { WMO_DOELEN_PER_ROL } from '../../wmo-melding/domain/wmo-doelen.js';
 import type { Doel } from './doel.js';
 
@@ -32,7 +33,7 @@ export const DOELEN_PER_ROL = {
   teamleider: [...WMO_DOELEN_PER_ROL.teamleider, 'bewaartermijn bewaken'],
   toetser: WMO_DOELEN_PER_ROL.toetser,
   besluitvormer: WMO_DOELEN_PER_ROL.besluitvormer,
-  inwoner: ['eigen zaak volgen', ...WMO_DOELEN_PER_ROL.inwoner],
+  inwoner: ['eigen zaak volgen', ...WMO_DOELEN_PER_ROL.inwoner, ...JEUGD_DOELEN_PER_ROL.inwoner],
   // Het automatische koppelen (K1), en de kennisgeving per e-mail (ADR-0031).
   systeem: ['persoon koppelen', 'kennisgeving sturen', ...WMO_DOELEN_PER_ROL.systeem],
   // Teams, medewerkers en lidmaatschappen inrichten (R-023, ADR-0035).

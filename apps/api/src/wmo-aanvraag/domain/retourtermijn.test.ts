@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { BuitenFeestdagentabel } from '../../wmo-melding/domain/feestdagen.js';
-import { kalenderdatum } from '../../wmo-melding/domain/kalenderdatum.js';
+import { BuitenFeestdagentabel } from '../../kalender/domain/feestdagen.js';
+import { kalenderdatum } from '../../kalender/domain/kalenderdatum.js';
 import { bepaalRetourtermijn, retourberichtUitgebleven } from './retourtermijn.js';
 
 // R-032 (docs/context/wmo-aanvraag/regels.md); concept-cases GC-162 en GC-163.

@@ -6,7 +6,7 @@ import { leesBeheerConfiguratie, leesConfiguratie, leesTeambeheerConfiguratie } 
 import { type GemeenteId, parseGemeente } from '../gemeente/gemeente.js';
 import { GemeenteDatabases, maakPool, maakPostgresDatabase } from '../gemeente/gemeente-databases.js';
 import { log } from '../log/log.js';
-import { MeldingBezet } from '../wmo-melding/application/melding-bezet.js';
+import { MeldingBezet } from '../bezet/melding-bezet.js';
 import { BeheerOpslag } from './adapters/database/beheer-opslag.js';
 import type { Beheerder } from './application/poorten.js';
 import { BeheerGeweigerd, NietGevonden, TeamsBeheren } from './application/teams-beheren.js';

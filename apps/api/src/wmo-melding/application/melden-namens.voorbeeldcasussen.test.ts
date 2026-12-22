@@ -12,7 +12,8 @@ import { EigenMeldingenBekijken, type PortaalLezer } from './eigen-zaak-inzien.j
 import { EigenVerslagInzien } from './eigen-verslag-inzien.js';
 import { GeheugenVerslagopslag } from './geheugen-verslagopslag.testhulp.js';
 import { GeheugenZaakopslag, volgnummers } from './geheugen-zaakopslag.testhulp.js';
-import { type Inwoner, MeldingIndienen } from './melding-indienen.js';
+import { MeldingIndienen } from './melding-indienen.js';
+import { type Inwoner } from '../../personen/application/inwoner.js';
 import { MeldingNietGevonden } from './melding-inzien.js';
 import { NietVerstrekt } from './niet-verstrekt.js';
 import { PersoonKoppelen } from './persoon-koppelen.js';

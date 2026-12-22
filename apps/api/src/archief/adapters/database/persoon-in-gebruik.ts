@@ -1,6 +1,10 @@
 import type { Transaction } from 'kysely';
 import type { Schema } from '../../../database/schema.js';
 import {
+  JEUGD_VERWIJZINGEN_NAAR_PERSOON,
+  jeugdKentPersoon,
+} from '../../../jeugd/adapters/database/persoon-in-gebruik.js';
+import {
   WMO_VERWIJZINGEN_NAAR_PERSOON,
   wmoKentPersoon,
 } from '../../../wmo-melding/adapters/database/persoon-in-gebruik.js';
@@ -17,7 +21,10 @@ export type PersoonInGebruik = (trx: Transaction<Schema>, persoon: string) => Pr
 export const DOMEINEN_MET_PERSONEN: readonly {
   readonly kentPersoon: PersoonInGebruik;
   readonly verwijzingen: readonly string[];
-}[] = [{ kentPersoon: wmoKentPersoon, verwijzingen: WMO_VERWIJZINGEN_NAAR_PERSOON }];
+}[] = [
+  { kentPersoon: wmoKentPersoon, verwijzingen: WMO_VERWIJZINGEN_NAAR_PERSOON },
+  { kentPersoon: jeugdKentPersoon, verwijzingen: JEUGD_VERWIJZINGEN_NAAR_PERSOON },
+];
 
 /**
  * Wat bij de persoon zelf hoort en met hem meegaat (`verwijderPersoonZonderZaak`): deze kolommen houden hem niet vast.

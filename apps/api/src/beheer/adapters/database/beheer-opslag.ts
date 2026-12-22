@@ -3,7 +3,7 @@ import { auditrij } from '../../../audit/audittrail.js';
 import type { Schema } from '../../../database/schema.js';
 import type { GemeenteId } from '../../../gemeente/gemeente.js';
 import type { GemeenteDatabases } from '../../../gemeente/gemeente-databases.js';
-import { vertaalLockTimeout } from '../../../wmo-melding/adapters/database/lock-timeout.js';
+import { vertaalLockTimeout } from '../../../bezet/lock-timeout.js';
 import { wmoOpenWerk } from '../../../wmo-melding/adapters/database/open-werk.js';
 import { parseTeamrol } from '../../../wmo-melding/domain/team.js';
 import type { Beheeropslag, Beheertransacties } from '../../application/poorten.js';

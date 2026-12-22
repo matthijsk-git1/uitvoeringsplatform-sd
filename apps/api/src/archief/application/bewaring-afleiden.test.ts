@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { GemeenteId } from '../../gemeente/gemeente.js';
-import { kalenderdatum } from '../../wmo-melding/domain/kalenderdatum.js';
+import { kalenderdatum } from '../../kalender/domain/kalenderdatum.js';
 import type { Bewaarcategorie } from '../domain/bewaartermijn.js';
 import { BewaringAfleiden, type Bewaringopslag, type ZaakVoorBewaring } from './bewaring-afleiden.js';
 

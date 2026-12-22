@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { parseGemeente } from '../../gemeente/gemeente.js';
 import { GeheugenTaakopslag } from './geheugen-taakopslag.testhulp.js';
-import { MeldingBezet } from './melding-bezet.js';
+import { MeldingBezet } from '../../bezet/melding-bezet.js';
 import { MeldingNietGevonden } from './melding-inzien.js';
 import { AFGEHANDELD_VELDEN, OverdrachtAfhandelen, TaakAlAfgehandeld } from './overdracht-afhandelen.js';
 

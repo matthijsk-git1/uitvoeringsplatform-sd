@@ -1,5 +1,5 @@
 import type { GemeenteId } from '../../gemeente/gemeente.js';
-import type { Kalenderdatum } from '../../wmo-melding/domain/kalenderdatum.js';
+import type { Kalenderdatum } from '../../kalender/domain/kalenderdatum.js';
 import type { Voorziening } from '../domain/aanvraag.js';
 import type { Beschikkingtekst } from '../domain/beschikking.js';
 import type { Conceptinhoud, Toetsinstelling, Toetsuitkomst } from '../domain/conceptbeschikking.js';

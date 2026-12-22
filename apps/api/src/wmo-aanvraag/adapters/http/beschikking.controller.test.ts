@@ -17,7 +17,7 @@ import { parseGemeente } from '../../../gemeente/gemeente.js';
 import { alsBrpPersoon, GesimuleerdeBrp } from '../../../personen/adapters/gesimuleerde-brp.js';
 import { TESTINWONERS } from '../../../personen/adapters/testinwoners.js';
 import { TESTBSN_A } from '../../../testhulp/bsn.testhulp.js';
-import { kalenderdatum } from '../../../wmo-melding/domain/kalenderdatum.js';
+import { kalenderdatum } from '../../../kalender/domain/kalenderdatum.js';
 import { BeschikkingVoorbereiden } from '../../application/beschikking-voorbereiden.js';
 import type { Beschikkingtransacties } from '../../application/beschikkingopslag.js';
 import { Besluiten } from '../../application/besluiten.js';

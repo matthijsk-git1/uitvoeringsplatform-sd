@@ -1,5 +1,5 @@
 // Is de feestdagentabel op tijd aangevuld (ADR-0015, aanvulling 2026-12-22; #505)? De termijnen rekenen alleen in jaren
-// die de tabel dekt (GEDEKTE_JAREN in apps/api/src/wmo-melding/domain/feestdagen.ts). Raakt de tabel op, dan kan
+// die de tabel dekt (GEDEKTE_JAREN in apps/api/src/kalender/domain/feestdagen.ts). Raakt de tabel op, dan kan
 // niemand meer melden, aanvragen of een besluit bekendmaken: er wordt geen datum gegokt. De eerste termijn die buiten
 // de tabel valt, begint ongeveer zes weken voor het einde (R-001: zes weken).
 //
@@ -16,7 +16,7 @@ import { pathToFileURL } from 'node:url';
 const EERSTE_JAAR = 2026;
 const WAARSCHUW_DAGEN = 26 * 7;
 const FOUT_DAGEN = 8 * 7;
-const PAD = 'apps/api/src/wmo-melding/domain/feestdagen.ts';
+const PAD = 'apps/api/src/kalender/domain/feestdagen.ts';
 const AANVULLEN = 'vul de tabel aan volgens docs/context/wmo-melding/feestdagen.md, "Bijhouden"';
 
 const root = process.env.CONTROLE_ROOT

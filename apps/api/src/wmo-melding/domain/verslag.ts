@@ -1,5 +1,5 @@
 import { meldingsdatumUit } from './meldingsdatum.js';
-import type { Kalenderdatum } from './kalenderdatum.js';
+import type { Kalenderdatum } from '../../kalender/domain/kalenderdatum.js';
 
 // Het verslag van het onderzoek (docs/context/wmo-melding/regels.md R-012 t/m R-014; besluiten-briefing-d.md;
 // ADR-0028).

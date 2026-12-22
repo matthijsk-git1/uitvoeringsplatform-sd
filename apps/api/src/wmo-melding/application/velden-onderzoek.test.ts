@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import type { AuditRegel } from '../../audit/audittrail.js';
 import { type GemeenteId, parseGemeente } from '../../gemeente/gemeente.js';
 import { TESTBSN_A } from '../../testhulp/bsn.testhulp.js';
-import { kalenderdatum } from '../domain/kalenderdatum.js';
+import { kalenderdatum } from '../../kalender/domain/kalenderdatum.js';
 import { LETTERS, type Onderwerp } from '../domain/verslag.js';
 import { DOCUMENT_VELDEN, DocumentenBekijken } from './documenten-consulent.js';
 import { GeheugenDocumentopslag } from './geheugen-documentopslag.testhulp.js';

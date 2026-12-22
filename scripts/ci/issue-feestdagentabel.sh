@@ -31,7 +31,7 @@ Aanvullen, volgens "Bijhouden" in \`docs/context/wmo-melding/feestdagen.md\`:
 
 1. De datums van $JAAR bij de Rijksoverheid (B-017), en het besluit tot gelijkstelling in de Staatscourant (de opvolger
    van B-009, Algemene termijnenwet art. 3 lid 3). Beide in \`docs/bronnen/bronregister.md\`.
-2. De tabel in \`feestdagen.md\` en in \`apps/api/src/wmo-melding/domain/feestdagen.ts\`, met de bron per dag. Eerdere
+2. De tabel in \`feestdagen.md\` en in \`apps/api/src/kalender/domain/feestdagen.ts\`, met de bron per dag. Eerdere
    jaren blijven staan.
 3. Claude bereidt de pull request voor; Matthijs keurt hem goed.
 

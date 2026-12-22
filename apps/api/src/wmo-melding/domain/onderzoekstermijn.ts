@@ -1,5 +1,5 @@
-import { eersteWerkdagVanaf, type GeenWerkdag, geenWerkdagVolgensAtw } from './feestdagen.js';
-import { type Kalenderdatum, formatteerLang, plusDagen } from './kalenderdatum.js';
+import { eersteWerkdagVanaf, type GeenWerkdag, geenWerkdagVolgensAtw } from '../../kalender/domain/feestdagen.js';
+import { type Kalenderdatum, formatteerLang, plusDagen } from '../../kalender/domain/kalenderdatum.js';
 
 // R-001 Onderzoekstermijn (docs/context/wmo-melding/regels.md).
 // - B-001, Wmo 2015 art. 2.3.2 lid 1: uiterlijk binnen zes weken na de melding.

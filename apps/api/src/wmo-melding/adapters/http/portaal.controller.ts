@@ -15,6 +15,7 @@ import {
   UnprocessableEntityException,
 } from '@nestjs/common';
 import { z } from 'zod';
+import { alsInwoner } from '../../../authenticatie/als-inwoner.js';
 import { HuidigeGebruiker, Rollen } from '../../../authenticatie/decorators.js';
 import type { Gebruiker } from '../../../authenticatie/token-controle.js';
 import { parseBsn } from '../../../personen/domain/koppelen.js';
@@ -50,13 +51,12 @@ import {
   EigenZaakInzien,
 } from '../../application/eigen-zaak-inzien.js';
 import {
-  GeenInwoner,
   type Ingediend,
-  type Inwoner,
   MeldingIndienen,
   type Meldinginvoer,
   NamensZichzelf,
 } from '../../application/melding-indienen.js';
+import { GeenInwoner } from '../../../personen/application/inwoner.js';
 import { MeldingNietGevonden } from '../../application/melding-inzien.js';
 import { type Gereageerd, VerslagReageren } from '../../application/verslag-reageren.js';
 import { RaadplegingenBekijken } from '../../application/raadplegingen-bekijken.js';
@@ -64,7 +64,7 @@ import type { Raadpleging } from '../../domain/raadpleging.js';
 import { alsBijlage, type DownloadAntwoord } from './documenten.controller.js';
 import { bsnInvoer } from './bsn-invoer.js';
 import { alsHttpFout } from './werkvoorraad.controller.js';
-import { BsnNietBevestigd } from '../../application/persoon-koppelen.js';
+import { BsnNietBevestigd } from '../../../personen/application/koppel-op-bsn.js';
 
 // Invoer aan de grens altijd met Zod (security.md). Het BSN alleen in de body, nooit in de URL; een
 // fout in de invoer geeft een vaste melding, zonder de waarden terug (ADR-0024 P4).
@@ -123,12 +123,6 @@ function leesMelding(body: unknown): Meldinginvoer {
     melding: { voor: 'ander', cliënt: 'bsn' in cliënt ? { bsn: parseBsn(cliënt.bsn) } : cliënt },
     instemmingPortaal,
   };
-}
-
-function alsInwoner(gebruiker: Gebruiker): Inwoner {
-  // De tokencontrole geeft alleen een inwoner een BSN (ADR-0025).
-  if (gebruiker.bsn === undefined) throw new ForbiddenException();
-  return { id: gebruiker.id, gemeente: gebruiker.gemeente, rollen: gebruiker.rollen, bsn: gebruiker.bsn };
 }
 
 /**

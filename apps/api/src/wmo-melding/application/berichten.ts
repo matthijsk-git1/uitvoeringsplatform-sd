@@ -10,10 +10,10 @@ import {
 } from '../domain/bericht.js';
 import type { Doel } from '../../autorisatie/domain/doel.js';
 import { toetsDoel } from '../../autorisatie/domain/rol-doel.js';
-import { type ActorVanInwoner, actorVanInwoner } from './actor-van-inwoner.js';
+import { type ActorVanInwoner, actorVanInwoner } from '../../personen/application/actor-van-inwoner.js';
 import type { PortaalLezer } from './eigen-zaak-inzien.js';
 import { OngeldigeInvoer } from './melding-herverdelen.js';
-import type { Inwoner } from './melding-indienen.js';
+import type { Inwoner } from '../../personen/application/inwoner.js';
 import { MeldingNietGevonden } from './melding-inzien.js';
 
 // R-021 Berichten en de kennisgeving voor de inwoner (docs/context/wmo-melding/regels.md; ADR-0031). Alleen

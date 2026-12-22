@@ -23,7 +23,7 @@ import {
 import { TokenControle } from '../authenticatie/token-controle.js';
 import { parseGemeente } from '../gemeente/gemeente.js';
 import { synthetischNummer } from '../testhulp/bsn.testhulp.js';
-import { MeldingBezet } from '../wmo-melding/application/melding-bezet.js';
+import { MeldingBezet } from '../bezet/melding-bezet.js';
 import { LogModule } from './log.module.js';
 
 // Een synthetisch nummer in de melding van een fout, zoals een databasefout met een waarde. Het mag nooit in de

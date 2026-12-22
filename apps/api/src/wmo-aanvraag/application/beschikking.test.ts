@@ -1,8 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import { parseGemeente } from '../../gemeente/gemeente.js';
-import { MeldingBezet } from '../../wmo-melding/application/melding-bezet.js';
+import { MeldingBezet } from '../../bezet/melding-bezet.js';
 import { MeldingNietGevonden } from '../../wmo-melding/application/melding-inzien.js';
-import { kalenderdatum } from '../../wmo-melding/domain/kalenderdatum.js';
+import { kalenderdatum } from '../../kalender/domain/kalenderdatum.js';
 import { BESCHIKKING_CONSULENT_VELDEN, BeschikkingVoorbereiden } from './beschikking-voorbereiden.js';
 import { BESLUIT_IN_DE_LIJST_VELDEN, BESLUIT_VELDEN, Besluiten } from './besluiten.js';
 import { BeschikkingGeweigerd, GeenRol, StandVeranderd } from './dossier.js';

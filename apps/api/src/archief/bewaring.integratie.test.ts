@@ -5,7 +5,7 @@ import type { Schema } from '../database/schema.js';
 import { leesBeheerConfiguratie, leesConfiguratie } from '../gemeente/configuratie.js';
 import { type GemeenteId, parseGemeente } from '../gemeente/gemeente.js';
 import { GemeenteDatabases, maakPostgresDatabase } from '../gemeente/gemeente-databases.js';
-import { kalenderdatum } from '../wmo-melding/domain/kalenderdatum.js';
+import { kalenderdatum } from '../kalender/domain/kalenderdatum.js';
 import { BewaringOpslag, GEEN_ZAAK, OBJECTTYPES_VAN_DE_ZAAK } from './adapters/database/bewaring-opslag.js';
 import { BewaringAfleiden } from './application/bewaring-afleiden.js';
 

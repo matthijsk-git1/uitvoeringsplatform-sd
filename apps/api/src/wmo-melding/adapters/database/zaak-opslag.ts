@@ -7,7 +7,7 @@ import { isDubbelBsn, personenopslagIn } from '../../../personen/adapters/databa
 import { BsnBestaatAl } from '../../../personen/application/personenopslag.js';
 import { ContactmomentTegelijkGeregistreerd, type Transacties, type Zaakopslag } from '../../application/zaakopslag.js';
 import { toetsContactmoment } from '../../domain/contactmoment.js';
-import { vertaalLockTimeout } from './lock-timeout.js';
+import { vertaalLockTimeout } from '../../../bezet/lock-timeout.js';
 
 // Koppelen en melden in één transactie per gemeente (R-006, R-007). Alleen toevoegen; de app-rol
 // mag personen en betrokkenheden ook niet wijzigen (migratie 0005). De personen via de adapter van de

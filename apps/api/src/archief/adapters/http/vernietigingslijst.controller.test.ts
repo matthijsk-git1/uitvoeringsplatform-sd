@@ -15,7 +15,7 @@ import {
 } from '../../../authenticatie/sleutels.testhulp.js';
 import { TokenControle } from '../../../authenticatie/token-controle.js';
 import { type GemeenteId, parseGemeente } from '../../../gemeente/gemeente.js';
-import { kalenderdatum } from '../../../wmo-melding/domain/kalenderdatum.js';
+import { kalenderdatum } from '../../../kalender/domain/kalenderdatum.js';
 import {
   type NieuwOordeel,
   VernietigingOordelen,

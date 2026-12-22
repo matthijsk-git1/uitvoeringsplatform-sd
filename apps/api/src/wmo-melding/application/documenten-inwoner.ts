@@ -1,12 +1,12 @@
 import type { AuditRegel } from '../../audit/audittrail.js';
 import type { Doel } from '../../autorisatie/domain/doel.js';
 import type { Documentsoort, Mediatype } from '../domain/document.js';
-import type { ActorVanInwoner } from './actor-van-inwoner.js';
+import type { ActorVanInwoner } from '../../personen/application/actor-van-inwoner.js';
 import { alsCliënt } from './correctie-vragen.js';
 import type { Documentinhoud } from './documenten-consulent.js';
 import type { Documenttransacties, Inhoudsopslag, OpgeslagenDocument } from './documentopslag.js';
 import type { PortaalLezer } from './eigen-zaak-inzien.js';
-import type { Inwoner } from './melding-indienen.js';
+import type { Inwoner } from '../../personen/application/inwoner.js';
 import { MeldingNietGevonden } from './melding-inzien.js';
 
 // R-018 Documenten in het portaal (docs/context/wmo-melding/regels.md; besluiten-briefing-d.md punt 7 en

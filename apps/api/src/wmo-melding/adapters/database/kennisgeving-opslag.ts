@@ -4,7 +4,7 @@ import type { Schema } from '../../../database/schema.js';
 import type { GemeenteId } from '../../../gemeente/gemeente.js';
 import type { GemeenteDatabases } from '../../../gemeente/gemeente-databases.js';
 import type { Kennisgevingopslag, Kennisgevingtransacties, OpenBericht } from '../../application/kennisgever.js';
-import { kalenderdatum } from '../../domain/kalenderdatum.js';
+import { kalenderdatum } from '../../../kalender/domain/kalenderdatum.js';
 import { type BerichtVoorDeMail, opnieuwAlsMisluktVoor, UITKOMSTEN } from '../../domain/kennisgeving.js';
 import { moetOpnieuwInstellen } from './opnieuw-instellen.js';
 

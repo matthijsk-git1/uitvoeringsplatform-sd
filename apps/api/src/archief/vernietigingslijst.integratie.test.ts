@@ -6,10 +6,10 @@ import { leesBeheerConfiguratie, leesConfiguratie } from '../gemeente/configurat
 import { type GemeenteId, parseGemeente } from '../gemeente/gemeente.js';
 import { GemeenteDatabases, maakPostgresDatabase } from '../gemeente/gemeente-databases.js';
 import { nuAlsTijdstip, vandaagInNederland } from '../klok.js';
-import { MeldingBezet } from '../wmo-melding/application/melding-bezet.js';
+import { MeldingBezet } from '../bezet/melding-bezet.js';
 import { MeldingNietGevonden } from '../wmo-melding/application/melding-inzien.js';
 import type { Medewerker } from '../wmo-melding/application/poorten.js';
-import { kalenderdatum, plusDagen } from '../wmo-melding/domain/kalenderdatum.js';
+import { kalenderdatum, plusDagen } from '../kalender/domain/kalenderdatum.js';
 import { BewaringOpslag } from './adapters/database/bewaring-opslag.js';
 import { VernietigingslijstOpslag } from './adapters/database/vernietigingslijst-opslag.js';
 import { BewaringAfleiden } from './application/bewaring-afleiden.js';

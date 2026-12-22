@@ -1,9 +1,9 @@
-import { actorVanInwoner } from '../../wmo-melding/application/actor-van-inwoner.js';
+import { actorVanInwoner } from '../../personen/application/actor-van-inwoner.js';
 import type { PortaalLezer } from '../../wmo-melding/application/eigen-zaak-inzien.js';
-import type { Inwoner } from '../../wmo-melding/application/melding-indienen.js';
+import type { Inwoner } from '../../personen/application/inwoner.js';
 import { MeldingNietGevonden } from '../../wmo-melding/application/melding-inzien.js';
 import type { Doel } from '../../autorisatie/domain/doel.js';
-import { binnenDeTabel } from '../../wmo-melding/domain/feestdagen.js';
+import { binnenDeTabel } from '../../kalender/domain/feestdagen.js';
 import { toetsDoel } from '../../autorisatie/domain/rol-doel.js';
 import type { Voorziening } from '../domain/aanvraag.js';
 import { bepaalBeslistermijn } from '../domain/beslistermijn.js';

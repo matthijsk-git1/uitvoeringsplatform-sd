@@ -102,6 +102,20 @@ aanvragen vraagt de API de gezagsbron opnieuw en zoekt het kind waarvan de sleut
   back-up en toetst dat ze er na het herstel nog staat.
 - De poort `Gezagsbron` komt in J3, samen met de eerste route die haar gebruikt.
 
+## Uitgewerkt in J3 (2026-12-22)
+
+- Optie 1A: de poort in `personen/application/gezagsbron.ts`, met een tijdslimiet van twee seconden. De nagebootste bron leest het
+  gezag uit de testset; een rij in `nagebootste_gezagsbron_aanwijzing` (alleen de beheerrol schrijft) laat haar per kind iets anders
+  zeggen of zwijgen. Zonder `GEZAGSBRON=nagebootst` start de API niet, en er is geen waarde die de toets uitzet.
+- Optie 2A: `KINDSLEUTEL_GEHEIM`, minstens 32 tekens, alleen voor de API. Een nieuw geheim maakt alleen openstaande formulieren
+  ongeldig: de sleutel wordt nergens bewaard.
+- Hoeveel bevragingen: de kinderen tonen is één vraag over de ouder, plus één per kind voor wie die ouder eerder aanvroeg en dat
+  de bron nu niet noemt. Aanvragen toetst opnieuw. De lijst met eigen aanvragen (ook op Mijn zaken) is één vraag per kind
+  met een aanvraag; wie niets aanvroeg, geeft geen vraag.
+- Gemeten op een lokale database, 300 keer per geval, zonder netwerk: een geweigerde ouder krijgt op een bestaand nummer in
+  2,3 ms (mediaan) antwoord en op een onbekend nummer in 1,4 ms. Het antwoord is gelijk, de tijd niet (dreigingsmodel, "Wat blijft
+  over").
+
 ## Open punten
 
 - [Q] Mag een gemeente het gezag bevragen voordat er een aanvraag is? Privacy officer (vraag 2 in het plan).

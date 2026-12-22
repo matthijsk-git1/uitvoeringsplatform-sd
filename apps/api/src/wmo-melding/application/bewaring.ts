@@ -1,5 +1,5 @@
 import type { GemeenteId } from '../../gemeente/gemeente.js';
-import type { Kalenderdatum } from '../domain/kalenderdatum.js';
+import type { Kalenderdatum } from '../../kalender/domain/kalenderdatum.js';
 
 // De bewaring bij de zaak, de documenten en "mijn zaak" (R-034 in docs/context/archief/regels.md; ADR-0040, optie
 // 4A). De regel en de afleiding staan in de module archief; wmo-melding kent die module niet en vraagt de bewaring

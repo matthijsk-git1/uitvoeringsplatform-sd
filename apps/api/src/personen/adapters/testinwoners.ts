@@ -97,6 +97,41 @@ export const TESTINWONERS = {
     postcode: '2585AK',
     woonplaats: "'s-Gravenhage",
   },
+  // De ouders van Kyona (TESTKINDEREN), voor Jeugd (R-039 in docs/context/jeugd/regels.md): gescheiden, elk op een
+  // eigen adres. Karolien heeft als enige het gezag, Karel niet.
+  karolien: {
+    gemeente: 'vlietdorp',
+    persoonslijst: 'Lg01_063',
+    gemeentecode: '0518',
+    bsn: '999999011',
+    voornamen: 'Karolien',
+    achternaam: 'Kozijn',
+    geslachtsnaam: 'Kozijn',
+    geslacht: 'vrouw',
+    geboortedatum: '1988-04-01',
+    straat: 'Turfmarkt',
+    huisnummer: '21a',
+    huisnummerGetal: 21,
+    huisletter: 'a',
+    postcode: '2511CA',
+    woonplaats: "'s-Gravenhage",
+  },
+  karel: {
+    gemeente: 'vlietdorp',
+    persoonslijst: 'Lg01_055',
+    gemeentecode: '0518',
+    bsn: '999998900',
+    voornamen: 'Karel',
+    achternaam: 'Kornelissen',
+    geslachtsnaam: 'Kornelissen',
+    geslacht: 'man',
+    geboortedatum: '1980-04-01',
+    straat: 'Turfmarkt',
+    huisnummer: '21',
+    huisnummerGetal: 21,
+    postcode: '2511CA',
+    woonplaats: "'s-Gravenhage",
+  },
   anita: {
     gemeente: 'heuvelstad',
     persoonslijst: 'Lg01_288',
@@ -154,6 +189,31 @@ export const NAAMGENOTEN = {
     huisnummerGetal: 7,
     huisletter: 'B',
     postcode: '2516BA',
+    woonplaats: "'s-Gravenhage",
+  },
+} as const satisfies Readonly<Record<string, Testinwoner>>;
+
+/**
+ * Kinderen uit de testset. Ze loggen niet in; een ouder handelt voor hen (R-039 in docs/context/jeugd/regels.md). Kyona is
+ * het kind van Karolien en Karel en woont bij Karolien. [F] B-030, Lg01_064: "ouders gescheiden, moeder gezag vóór
+ * scheiding", met als indicatie gezag dat de tweede ouder het heeft; dat is Karolien.
+ */
+export const TESTKINDEREN = {
+  kyona: {
+    gemeente: 'vlietdorp',
+    persoonslijst: 'Lg01_064',
+    gemeentecode: '0518',
+    bsn: '999999023',
+    voornamen: 'Kyona',
+    achternaam: 'Kornelissen',
+    geslachtsnaam: 'Kornelissen',
+    geslacht: 'vrouw',
+    geboortedatum: '2019-04-01',
+    straat: 'Turfmarkt',
+    huisnummer: '21a',
+    huisnummerGetal: 21,
+    huisletter: 'a',
+    postcode: '2511CA',
     woonplaats: "'s-Gravenhage",
   },
 } as const satisfies Readonly<Record<string, Testinwoner>>;
